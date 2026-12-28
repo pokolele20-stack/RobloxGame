@@ -13,6 +13,7 @@ Hud.init() Windows.init() Camp.build()
 local now = os.time()
 local pets, t = team({ "frost_mammoth:normal:3000:celestial", "crystal_dragon:gold:1200:eternal", "sun_lion:normal:600:apocalyptic", "moss_shoebill:ice:300:mythic", "prism_mantis:normal:80:shadow", "frost_jerboa:rainbow:40:lucky", "leaf_pangolin:normal:40:cosmic", "candy_baku:normal:20:haunted", "crystal_nautilus:normal:20", "storm_wolf:normal:400" })
 if string.sub(what, 1, 4) == "drop" then for i = 1, 60 do pets["z" .. i] = { s = PetData.order[i * i % 19 + 1], m = if i % 9 == 0 then "gold" elseif i % 5 == 0 then "ice" else "normal", x = i * 3 } end end
+if table.find(arg, "packs") then pets, t = team({ "shatter_bull:normal:18000", "hoop_cobra:normal:4100", "shatter_bull:normal:18000:eternal", "frost_mammoth:normal:3000" }) end -- звери наборов; cardN последним словом: открыть карточку N
 local nests = {}
 for i, e in { "egg_snow", "egg_desert", "egg_candy", "egg_crystal", "egg_lava", "egg_space" } do table.insert(nests, { egg = e, at = now + ({ -5, 123, -5, 460, 852, -5 })[i] }) end
 local full = what ~= "nests3"
@@ -37,13 +38,14 @@ for _ = 1, 30 do frame(1 / 30, true) end
 WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 16, 178), Vector3.new(-66, 5, 138))
 local EXTRA = { egg = { "nests", function() Windows.deal(4) end }, sled = { "garage", function() Windows.tell("sled_husky") end },
 	drop = { "pets", function() click("Bulk") click(L.name(PetData.RARITY[2])) end }, dropsure = { "pets", function() click("Bulk") click(L.name(PetData.RARITY[2])) click(10) click(14) click("Drop") end } }
-local tail = (if ru then "_ru" else "") .. (if small then (if table.find(arg, "se") then "_se" else "_phone") else "") .. (if table.find(arg, "low") then "_low" elseif table.find(arg, "pad") then "_pad" else "")
+local tail = (if ru then "_ru" else "") .. (if small then (if table.find(arg, "se") then "_se" else "_phone") else "") .. (if table.find(arg, "low") then "_low" elseif table.find(arg, "pad") then "_pad" elseif table.find(arg, "packs") then "_" .. arg[#arg] else "")
 State.data.boosts.speed = os.time() + 740 Hud.campUpdate(1 / 30)
 if what == "goal" then Hud.follow() shot("ui_goal" .. tail) return done() end
 if what == "" or what == "camp" or what == "0" then shot("ui_camp" .. tail) return done() end
 for _, w in if what == "all" then { "pets", "nests", "index", "garage", "upgrades", "rebirth", "tracks", "trade", "top", "quests", "gifts", "daily", "shop", "potions", "settings", "egg", "sled" } else { if what == "nests3" then "nests" else what } do
 	Windows.open(if EXTRA[w] then EXTRA[w][1] else w)
 	if EXTRA[w] then EXTRA[w][2]() end
+	for _, one in arg do if string.match(one, "^card%d$") then click(tonumber(string.sub(one, 5))) end end
 	for _ = 1, 3 do frame(1 / 30, true) end
 	local list = table.find(arg, "low") and env.gui:FindFirstChild("List", true)
 	if list then
@@ -52,6 +54,9 @@ for _, w in if what == "all" then { "pets", "nests", "index", "garage", "upgrade
 		for _, f in list:GetChildren() do if f:IsA("GuiObject") then up += 1 end end
 		for _, f in list:GetChildren() do if f:IsA("GuiObject") and grid and f.LayoutOrder <= up - 6 then f.Visible = false end end
 	end
+	-- Полоса прокрутки в снимке: видимая высота списка. at240: пролистано на 240.
+	local lane, at = env.gui:FindFirstChild("List", true), string.match("--ARG", "at(%d+)")
+	if lane and lane:IsA("ScrollingFrame") and lane.Size.Y.Scale == 1 and lane.Parent.Size.Y.Offset > 0 then lane:SetAttribute("High", lane.Parent.Size.Y.Offset + lane.Size.Y.Offset) lane:SetAttribute("At", tonumber(at or 0)) end
 	shot("ui_" .. (if what == "nests3" then what else w) .. tail, if what == "all" then "gui" else nil)
 	Windows.close()
 end

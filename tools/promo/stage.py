@@ -42,6 +42,7 @@ def mesh(name, P, N, C, mat):
 def pose(i, line, t, seed=7, yaw=0):
     """Кости зверя в мгновение t. line: [(настроение, секунд, жест, поворот рад/с)]."""
     d = json.loads((root / f'assets/models/{i}.json').read_text()); order = []
+    if not line: return {n: np.array([*v['pivot'], 1, 0, 0, 0, 1, 0, 0, 0, 1], float) for n, v in d['nodes'].items()}     # стоит как вылеплен
     def add(n):
         if n in order: return
         p = d['nodes'][n].get('parent'); p and add(p); order.append(n)

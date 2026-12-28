@@ -284,6 +284,8 @@ Net.On("Announce", function(info: any)
 		end
 	elseif info.kind == "track" then
 		news(L.t("track_by", info.name), true)
+	elseif info.kind == "pack" then
+		Hud.toast(L.t("pack_better"))
 	elseif info.kind == "pass" then
 		Hud.toast(L.t("pass_wait"))
 	end

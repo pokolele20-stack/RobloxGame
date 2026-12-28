@@ -177,7 +177,7 @@ end
 local KIND: { [string]: string } = {
 	frost_jerboa = "face", leaf_pangolin = "face", sand_moloch = "face", ember_tarsier = "face", shroom_armadillo = "face", prism_mantis = "face",
 	moss_shoebill = "fly", crystal_dragon = "fly", inferno_dragon = "fly", moon_moth = "fly", nebula_quetzal = "fly", phoenix = "fly", astral_leviathan = "fly",
-	crystal_nautilus = "slip", frost_narwhal = "slip", candy_glaucus = "slip", candy_hippocampus = "slip", candy_kraken = "slip", toxic_angler = "slip", star_anomalocaris = "slip",
+	crystal_nautilus = "slip", frost_narwhal = "slip", candy_glaucus = "slip", candy_hippocampus = "slip", candy_kraken = "slip", toxic_angler = "slip", star_anomalocaris = "slip", hoop_cobra = "slip",
 }
 function Born.kind(id: string): string
 	return KIND[id] or "heavy"

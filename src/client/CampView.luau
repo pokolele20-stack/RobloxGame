@@ -926,8 +926,8 @@ local function other(player: Player, plot: Plot, dt: number, near: number?)
 			return
 		end
 		built, plot.raced = frames, os.clock()
-		local lent = string.split((player:GetAttribute("Ride") :: string?) or "", "|") -- рулит чужими санями: чьи, упряжка, сани
-		plot.party = Party.new(Party.parse(lent[2] or player:GetAttribute("Team") :: string?), lent[3] or (player:GetAttribute("Sled") :: string?) or "sled_start")
+		local lent = string.split((player:GetAttribute("Ride") :: string?) or "", "|") -- рулит чужими санями: чьи, упряжка, сани, след
+		plot.party = Party.new(Party.parse(lent[2] or player:GetAttribute("Team") :: string?), lent[3] or (player:GetAttribute("Sled") :: string?) or "sled_start", nil, lent[4] or player:GetAttribute("Flair") :: string?)
 	end
 	plot.buried = close()
 	local cx, cy = Track.curve(d)

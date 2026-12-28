@@ -159,18 +159,22 @@ B.PITY = { { rarity = 4, every = 80 }, { rarity = 3, every = 15 }, { rarity = 2,
 B.TREAT_XP = 900
 
 function B.teamPower(team: { { s: string, m: string, x: number?, g: string? } }): number
-	local sum, top, bonds = 0, 1, {}
+	local sum, top = 0, 1
+	local low: number = math.huge
+	local bonds: { { number } } = {}
 	for _, pet in team do
 		local power = PetData.power(pet.s, pet.m, pet.x, pet.g)
 		if PetData.pets[pet.s].bond then
-			table.insert(bonds, power)
+			table.insert(bonds, { power, PetData.pets[pet.s].bond :: number })
 		else
 			sum += power
 			top = math.max(top, power)
+			low = math.min(low, power)
 		end
 	end
-	for _, power in bonds do
-		sum += math.max(power, top)
+	for _, b in bonds do
+		-- Не слабее последнего в упряжке: он занял место того, кто слабее, и команда от него не проигрывает.
+		sum += math.max(b[1], top * b[2], if low < math.huge then low else 0)
 	end
 	return math.max(1, sum)
 end
@@ -200,7 +204,7 @@ end
 
 -- Параметры саней в заезде.
 -- force: сила хода, cruise: та же сила на экране.
-export type RunStats = { speed: number, force: number, cruise: number, shields: number, magnet: number, nitro: number, basket: number, coins: number }
+export type RunStats = { speed: number, force: number, cruise: number, shields: number, magnet: number, nitro: number, basket: number, coins: number, ram: number?, hoop: number? }
 function B.runStats(speed: number, up: { [string]: number }, ride: Sled): RunStats
 	local force = B.force(speed, up.runners or 0) * (1 + ride.speed)
 	return {
@@ -215,18 +219,21 @@ function B.runStats(speed: number, up: { [string]: number }, ride: Sled): RunSta
 	}
 end
 
--- Прибавки ступеней упряжки к параметрам заезда: каждой по одной, большей.
+-- Прибавки ступеней упряжки и зверей из наборов к параметрам заезда: каждой по одной, большей.
 function B.perks(stats: RunStats, team: { any })
-	local best: { [string]: number } = {}
+	local best: { [string]: number }, own: { [string]: number } = {}, {}
 	for _, pet in team do
-		if pet.g then
-			for id, n in PetData.TIER[pet.g].perk do
-				best[id] = math.max(best[id] or 0, n)
-			end
+		for id, n in if pet.g then PetData.TIER[pet.g].perk else {} do
+			best[id] = math.max(best[id] or 0, n)
+		end
+		for id, n in PetData.pets[pet.s].perk or {} do
+			own[id] = math.max(own[id] or 0, n)
 		end
 	end
-	for id, n in best do
-		(stats :: any)[id] += n
+	for _, list in { best, own } do
+		for id, n in list do
+			(stats :: any)[id] = ((stats :: any)[id] or 0) + n
+		end
 	end
 end
 

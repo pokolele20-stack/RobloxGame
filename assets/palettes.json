@@ -392,6 +392,78 @@
 ],
 "id": 98958273415442
 },
+"shatter_bull:normal": {
+"colors": [
+"FFF3E2",
+"C9BCCB",
+"1D3FD0",
+"0E1D6B",
+"FFB72B",
+"C9741A",
+"0F0B26",
+"F3E2C4",
+"7A2450",
+"2A35FF",
+"1FC8FF",
+"D2FBFF",
+"FFD92E"
+],
+"id": 112845829978344
+},
+"shatter_bull:ice": {
+"colors": [
+"DDF8FC",
+"B1E5EF",
+"52A6C2",
+"3A8DAD",
+"AEE3ED",
+"80C8DB",
+"2E7E9F",
+"CEF2F8",
+"51A4C1",
+"55A8C3",
+"93D4E3",
+"D8F6FB",
+"BFEBF3"
+],
+"id": 82074064637344
+},
+"shatter_bull:gold": {
+"colors": [
+"FDE07F",
+"F0C248",
+"C6790E",
+"B26209",
+"EFBF45",
+"DE9E20",
+"A35408",
+"F9D66A",
+"C5780D",
+"C87B0E",
+"E6AC2D",
+"FBDD78",
+"F4CB57"
+],
+"id": 128021344890611
+},
+"shatter_bull:rainbow": {
+"colors": [
+"FDA0D8",
+"F38796",
+"D0764A",
+"BFA23A",
+"D7F284",
+"8CE468",
+"31B146",
+"98FAD6",
+"4AC3CF",
+"4C88D1",
+"7674EA",
+"CB9EFC",
+"F08FF6"
+],
+"id": 105456230701138
+},
 "arrive_chip:normal": {
 "colors": [
 "E88A34",
@@ -4265,6 +4337,90 @@
 "FFFFFF"
 ],
 "id": 129034508178065
+},
+"hoop_cobra:normal": {
+"colors": [
+"2A2470",
+"5546C4",
+"FFB52E",
+"CF7A1B",
+"FFE2A3",
+"0F8F97",
+"35D6CF",
+"C9F6FF",
+"FFFFFF",
+"FFC4EA",
+"8FD8FF",
+"0F0B2A",
+"D0305F",
+"FF5A24",
+"4DFFF0",
+"FFE45A"
+],
+"id": 90320103866133
+},
+"hoop_cobra:ice": {
+"colors": [
+"4397B6",
+"60B1CB",
+"ADE2ED",
+"84CBDD",
+"CEF2F8",
+"6DBBD2",
+"9AD8E6",
+"D3F4FA",
+"E5FCFF",
+"C6EEF5",
+"B5E7F0",
+"2E7E9F",
+"6AB8D0",
+"82C9DC",
+"B7E7F0",
+"C8F0F6"
+],
+"id": 120242471388329
+},
+"hoop_cobra:gold": {
+"colors": [
+"BB6B0B",
+"CF8512",
+"EFBF44",
+"E0A123",
+"F9D66A",
+"D58F16",
+"E8B133",
+"FAD971",
+"FFE68C",
+"F6D05F",
+"F1C54D",
+"A45408",
+"D48C15",
+"DF9F21",
+"F2C64E",
+"F7D263"
+],
+"id": 78989967613219
+},
+"hoop_cobra:rainbow": {
+"colors": [
+"C64090",
+"D75471",
+"F29484",
+"E6AB6B",
+"FAF098",
+"B9DD5C",
+"A1ED78",
+"9BFB9D",
+"A6FFC9",
+"93F8E1",
+"89E4F4",
+"316EB2",
+"5A67DC",
+"8B69E5",
+"CF8AF4",
+"F994F6"
+],
+"id": 126128846659351
 },
 "kit_intro": {
 "colors": [

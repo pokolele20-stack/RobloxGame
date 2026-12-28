@@ -1,6 +1,6 @@
 // Замер вида: сцена красится по видам (хранитель, упряжка, сани), считаются точки экрана. Дополняет page.js.
 import * as T from 'three';
-const flat = c => new T.MeshBasicMaterial({ color: c, side: T.DoubleSide }), RED = flat(0xff0000), GREEN = flat(0x00ff00), BLUE = flat(0x0000ff), NONE = flat(0x000000), W = 192, H = 108;
+const flat = c => new T.MeshBasicMaterial({ color: c, side: T.DoubleSide }), RED = flat(0xff0000), GREEN = flat(0x00ff00), BLUE = flat(0x0000ff), NONE = flat(0x000000), H = 108, W = Math.round(H * innerWidth / innerHeight);
 const px = document.createElement('canvas'); px.width = W; px.height = H; const X = px.getContext('2d', { willReadFrequently: true });
 const shot = (S, cam) => { window.paint(S, cam, W, H); X.clearRect(0, 0, W, H); X.drawImage(document.querySelector('#s canvas'), 0, 0, W, H); return X.getImageData(0, 0, W, H).data; };
 const kind = (a, i) => a[i] > 128 && a[i + 1] < 90 ? 1 : a[i + 1] > 128 && a[i] < 90 && a[i + 2] < 90 ? 2 : a[i + 2] > 128 && a[i] < 90 && a[i + 1] < 90 ? 3 : 0;
@@ -17,6 +17,11 @@ window.measure = f => {
     for (const x of skins) { if (x.guard) continue; let deep = 0, k = 0; for (const m of x.children) { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i += 2) { v.fromBufferAttribute(p, i); if (E.containsPoint(v)) { k++; deep = Math.max(deep, E.max.y - v.y); } } } if (k > 6) out.hit[x.model + ' ' + kinds[id].slice(2).split('/')[0]] = [k, +deep.toFixed(1)]; } }
   const a = shot(S, cam), n = [0, 0, 0, 0]; for (let i = 0; i < a.length; i += 4) n[kind(a, i)]++;
   let hid = 0, all = 0, byG = 0; for (const q of f.q) { v.set(...q).project(cam); if (Math.abs(v.x) > 1 || Math.abs(v.y) > 1 || v.z > 1) continue; all++; const k = kind(a, (Math.floor((1 - v.y) / 2 * H) * W + Math.floor((v.x + 1) / 2 * W)) * 4); if (k == 1) byG++; if (k == 2) hid++; }
+  // Каждый зверь отдельно: какую долю экрана он занимает поверх дороги дальше саней (30–140 вперёд) и какую долю этой дороги закрыл.
+  const edge = [0, 1, 2, 3, 4].flatMap(k => [[k, f.q[k * 5]], [9 - k, f.q[k * 5 + 4]]]).sort((p, q) => p[0] - q[0]).map(([, q]) => { v.set(...q).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H, v.z]; });
+  out.over = {}; if (edge.every(e => e[2] < 1)) { X.clearRect(0, 0, W, H); X.fillStyle = '#fff'; X.beginPath(); edge.forEach((e, i) => i ? X.lineTo(e[0], e[1]) : X.moveTo(e[0], e[1])); X.fill(); const lane = X.getImageData(0, 0, W, H).data; let area = 0; for (let i = 3; i < lane.length; i += 4) if (lane[i] > 128) area++;
+    for (const me of skins) { if (me.guard || /^(arrive|giant)_/.test(me.model)) continue; for (const o of skins) o.visible = o == me; const c = shot(S, cam); let on = 0, all = 0; for (let i = 0; i < c.length; i += 4) if (kind(c, i) == 2) { all++; if (lane[i + 3] > 128) on++; } if (!(all < (out.over[me.model]?.at(3) ?? 1))) out.over[me.model] = [+(on / W / H * 100).toFixed(2), +(on / Math.max(1, area) * 100).toFixed(1), +(all / W / H * 100).toFixed(2), all]; }
+    for (const o of skins) o.visible = true; }
   for (const o of skins) o.visible = false; const b = shot(S, cam); let whole = 0; for (let i = 0; i < b.length; i += 4) if (kind(b, i) == 3) whole++; for (const o of skins) o.visible = true;
   S.background = bg; S.fog = fog;
   return Object.assign(out, { guard: n[1] / W / H, pets: n[2] / W / H, sled: whole ? n[3] / whole : -1, size: whole / W / H, road: all ? hid / all : 0, roadG: all ? byG / all : 0 });

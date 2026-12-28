@@ -13,7 +13,8 @@ export type Pet = {
 	en: string,
 	ru: string,
 	paid: boolean?, -- только за Robux: в счёт альбома не идёт
-	bond: boolean?, -- сила не ниже сильнейшего в упряжке
+	bond: number?, -- сила не ниже такой доли от сильнейшего в упряжке: зверь не устаревает и всегда едет
+	perk: { [string]: number }?, -- прибавка к параметрам заезда, пока зверь в упряжке
 }
 
 local RARITY = {
@@ -51,7 +52,7 @@ local TIER_ORDER = { "lucky", "mythic", "haunted", "apocalyptic", "cosmic", "cel
 local pets: { [string]: Pet } = {}
 local order: { string } = {}
 
-local function add(id: string, zone: number, rarity: number, en: string, ru: string, power: number?, bond: boolean?)
+local function add(id: string, zone: number, rarity: number, en: string, ru: string, power: number?, bond: number?)
 	local r = RARITY[rarity]
 	pets[id] = {
 		id = id, zone = zone, rarity = rarity, en = en, ru = ru, bond = bond, size = r.size,
@@ -101,9 +102,15 @@ add("nebula_quetzal", 8, 3, "Space Bird", "Космическая птица")
 add("astral_leviathan", 8, 4, "Space Leviathan", "Космический левиафан")
 
 -- Из набора за Robux и за события. bond: никогда не устаревают.
-add("storm_wolf", 0, 4, "Storm Wolf", "Грозовой волк", 24, true)
-add("phoenix", 0, 4, "Phoenix", "Феникс", 60, true)
-pets.storm_wolf.paid, pets.phoenix.paid = true, true
+add("storm_wolf", 0, 4, "Storm Wolf", "Грозовой волк", 24, 1)
+add("phoenix", 0, 4, "Phoenix", "Феникс", 60, 1)
+add("shatter_bull", 0, 4, "Shatter Bull", "Бык-осколок", 60, 1)
+add("hoop_cobra", 0, 4, "Hoop Cobra", "Кобра-колесо", 16, 0.5)
+for _, id in { "storm_wolf", "phoenix", "shatter_bull", "hoop_cobra" } do
+	pets[id].paid = true
+end
+pets.shatter_bull.perk = { ram = 1 } -- раз в S.RAM.wait секунд сносит препятствие (Sim.beast)
+pets.hoop_cobra.perk = { hoop = 1, nitro = 1 } -- рывок на секунду дольше, снесённое на нём даёт монеты
 
 add("yeti_king", 0, 5, "Yeti King", "Король йети", 2500)
 add("celestial_qilin", 0, 5, "Sky Qilin", "Небесный цилинь", 6000)
