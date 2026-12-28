@@ -1,32 +1,56 @@
--- Предложение зверя: offer, offer:ru, offer:phone.
-local arg = string.split("--ARG", ":")
-local ru, small = table.find(arg, "ru") ~= nil, table.find(arg, "phone") ~= nil
-mod("L10n").ru = ru
-if small then env.view = Vector2.new(844, 390) end
+-- Окно набора и магазин. Через двоеточие: shop, ru, phone, se, pad, pc, low (новичок, стартовый набор), at240 (пролистать), t40 (кадр на 4.0 с),
+-- full (команда и так сильнее), имя пропуска (куплен), pet=вид (поставить в набор другого зверя: проверить высоких и длинных).
+-- film=0-60: кадры с 0 по 60, 20 в секунду, для ролика.
+local text = "--ARG"
+local arg = string.split(text, ":")
+local function has(k) return table.find(arg, k) ~= nil end
+local L = mod("L10n") L.ru = has("ru")
+env.view = if has("phone") then Vector2.new(844, 390) elseif has("se") then Vector2.new(667, 375) elseif has("pad") then Vector2.new(1024, 768) elseif has("pc") then Vector2.new(1920, 1080) else Vector2.new(1280, 720)
 Hud.init() Windows.init() Camp.build()
-local Offer = mod("Offer")
+local Offer, Packs = mod("Offer"), require(Shared.Packs)
 Offer.init()
-local tail = (if ru then "_ru" else "") .. (if small then "_phone" else "")
-local pets, t = team({ "frost_mammoth:normal:3000", "crystal_dragon:gold:1200", "sun_lion:normal:600" })
+local Products = require(Shared.Products)
+Hud.price = function(key, label) label.Text = utf8.char(0xE002) .. (Products.passes[key] or Products.products[key]).price end -- цены магазина в облаке не спросить
+local new = has("low")
+local pack = Packs.byKey[if new then "StarterPack" else "PhoenixPack"]
+local other = string.match(text, "pet=([%w_]+)")
+if other then pack.pet, pack.en, pack.ru = other, PetData.pets[other].en, PetData.pets[other].ru end
+local pets, t = team(if new then { "snow_markhor:normal:400", "frost_jerboa:normal:300", "leaf_pangolin:normal:60" } elseif has("full") then { "astral_leviathan:gold:90000", "astral_leviathan:gold:90000", "astral_leviathan:gold:90000" } else { "frost_mammoth:normal:3000", "crystal_dragon:normal:1200", "moss_shoebill:normal:600" })
+local tread = if new then 1 else 4
+local pull = {} for _, uid in t do table.insert(pull, pets[uid]) end
 WS:SetAttribute("YetiEvent", 0) WS:SetAttribute("YetiPeriod", 1200)
-local function data(o) for k, v in { speed = 8.01e5, rate = 520, coins = 7500, pets = pets, team = t, best = 3480, runs = 3, hatched = 9, journey = { Step = 8, Have = 1757 } } do o[k] = o[k] or v end State.set(state(o)) end
-data({ runs = 2 })
+State.set(state({ speed = if new then 9200 else 8.01e5, rate = Balance.trainRate(Balance.teamPower(pull), tread, 0), tread = tread, coins = 7500, pets = pets, team = t, best = if new then 9480 else 21480, runs = 3, hatched = 9, sleds = { sled_start = true, sled_husky = true }, sled = "sled_husky", journey = { Step = 8, Have = 1757 } }))
+for _, key in arg do if Products.passes[key] then me.attrs["Pass_" .. key] = true end end
 root.CFrame = State.campSpawn()
 for _ = 1, 30 do frame(1 / 30, true) end
-WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 16, 178), Vector3.new(-66, 5, 138))
-Offer.update(1 / 30)
-assert(not Offer.tick(), "до заезда предлагать нельзя")
-data({ runs = 3 }) assert(Offer.tick(), "после третьего заезда должно выйти")
-for _ = 1, 10 do Offer.update(1 / 30) end
-task.wait(2) -- цена приходит от Roblox
-shot("offer_phoenix" .. tail)
-Offer.close()
-data({ runs = 4 }) assert(not Offer.tick(), "второй раз сразу нельзя")
-data({ purchases = { PhoenixPack = 1 } })
-Offer.show(Offer.pick(State.data))
-for _ = 1, 10 do Offer.update(1 / 30) end
-task.wait(2) -- цена приходит от Roblox
-shot("offer_wolf" .. tail)
-Offer.close()
-data({ purchases = { PhoenixPack = 1, StarterPack = 1 } }) assert(Offer.pick(State.data) == nil, "купленное не предлагаем")
+WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(-8, 14, 150), Vector3.new(-66, 5, 122))
+Hud.campUpdate(1 / 30)
+local name = "offer_" .. string.gsub(string.gsub(text, ":", "_"), "[=-]", "")
+if has("shop") then
+	Windows.open("shop")
+	local at = tonumber(string.match(text, "at(%d+)") or 0)
+	for _ = 1, 3 do frame(1 / 30, true) Windows.update() end
+	local lane = env.gui:FindFirstChild("List", true)
+	lane:SetAttribute("High", lane.Parent.Size.Y.Offset + lane.Size.Y.Offset) lane:SetAttribute("At", at)
+	if at > 0 then for _ = 1, 60 do Windows.update() end end
+	shot(name)
+	return done()
+end
+Offer.show(pack)
+local ask, on = string.match(text, "ask(%d)=(%d+)") -- ask3=20: на 2.0 с нажали третью способность
+local from, to = string.match(text, "film=(%d+)-(%d+)")
+if from then
+	for i = 0, tonumber(to) do
+		if i >= tonumber(from) then shot(string.format("film_%04d", i), "gui") end
+		if ask and i == tonumber(on) * 2 then Offer.ask(tonumber(ask)) end
+		for _ = 1, 3 do Offer.update(1 / 60) end
+	end
+	return done()
+end
+local when = tonumber(string.match(text, ":t(%d+)") or 27) / 10
+for i = 1, when * 30 do
+	if ask and i == tonumber(on) * 3 then Offer.ask(tonumber(ask)) end
+	Offer.update(1 / 30)
+end
+shot(name)
 return done()

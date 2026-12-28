@@ -53,7 +53,7 @@ local function seats(pair: Pair)
 	local front, back, host = pair.wheel, rear(pair), pair.driver
 	front:SetAttribute("Rides", nil)
 	front:SetAttribute("Pal", Duels.id(back))
-	front:SetAttribute("Ride", if front == host then nil else `{Duels.id(host)}|{host:GetAttribute("Team") or ""}|{host:GetAttribute("Sled") or "sled_start"}`)
+	front:SetAttribute("Ride", if front == host then nil else `{Duels.id(host)}|{host:GetAttribute("Team") or ""}|{host:GetAttribute("Sled") or "sled_start"}|{host:GetAttribute("Flair") or ""}`)
 	back:SetAttribute("Pal", nil)
 	back:SetAttribute("Ride", nil)
 	back:SetAttribute("Rides", Duels.id(front))
@@ -71,7 +71,7 @@ function Pairs.begin(driver: Player, guest: Player, world: number): boolean
 	guest:SetAttribute("Running", true)
 	seats(pair)
 	Push("Pair.Start"):Fire(driver, { run = r.data, drive = true, id = Duels.id(guest), name = guest.DisplayName, egg = egg })
-	Push("Pair.Start"):Fire(guest, { run = r.data, drive = false, id = Duels.id(driver), name = driver.DisplayName, team = driver:GetAttribute("Team"), sled = driver:GetAttribute("Sled"), egg = egg })
+	Push("Pair.Start"):Fire(guest, { run = r.data, drive = false, id = Duels.id(driver), name = driver.DisplayName, team = driver:GetAttribute("Team"), sled = driver:GetAttribute("Sled"), flair = driver:GetAttribute("Flair"), egg = egg })
 	return true
 end
 

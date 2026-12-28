@@ -43,58 +43,50 @@ function Goods.bought(data: any, key: string): boolean
 	return if def then def.limit ~= nil and (data.purchases[key] or 0) >= def.limit else Env.player:GetAttribute("Pass_" .. key) == true
 end
 
--- Сколько стоят части набора, если брать их по одной. 0: отдельно не продаются.
-function Goods.apart(pack: Packs.Pack): number
-	local sum = if pack.hours > 0 then Products.products.TrainHour.price * pack.hours else 0
-	for _, def in Products.products do
-		if def.mult == pack.races then
-			sum += def.price
+-- Что лежит в наборе: наклейка, число, имя, знак у числа.
+export type Thing = { pic: string, count: string, name: string, mark: string? }
+function Goods.inside(data: any, pack: Packs.Pack): { Thing }
+	local out: { Thing } = {
+		{ pic = "TrainHour", count = "+" .. L.num(Goods.hour(data, pack)), name = L.t("in_hour"), mark = "s_power" },
+		{ pic = if pack.races >= 60 then "CoinsM" else "CoinsS", count = "+" .. L.num(Goods.coins(data, pack.races)), name = L.t("in_coins"), mark = "coin" },
+	}
+	for _, id in Packs.ITEMS do
+		if pack.items[id] then
+			table.insert(out, { pic = id, count = "×" .. pack.items[id], name = L.item(id) })
 		end
 	end
-	return sum + Products.products.Potions.price
-end
-
--- Что лежит в наборе: { наклейка, число, подпись }.
-function Goods.inside(data: any, pack: Packs.Pack): { { string } }
-	local out = {
-		{ "TrainHour", "+" .. L.num(Goods.hour(data, pack)), L.t("in_hour") },
-		{ if pack.races >= 60 then "CoinsM" else "CoinsS", "+" .. L.num(Goods.coins(data, pack.races)), L.t("in_coins") },
-	}
-	for _, item in pack.items do
-		table.insert(out, { item.id, "×" .. item.count, L.item(item.id) })
-	end
-	table.insert(out, { pack.trail.pic, "", L.name(pack.trail) })
 	return out
 end
 
--- Выгода одного товара: { было, стало } или одно большое число.
-export type Gain = { now: string?, next: string, share: number?, short: string? } -- share: какую долю нового составляет нынешнее, для полосок. short: когда число стоит одно, без «было»
-local function change(now: number, after: number, tail: string): Gain
-	return { now = L.num(now) .. tail, next = L.num(after) .. tail, share = now / after }
+-- Во сколько раз быстрее станет команда и сами числа.
+export type Boost = { times: number, now: number, next: number }
+function Goods.boost(data: any, pack: Packs.Pack): Boost
+	local after = Goods.withPet(data, pack.pet, pack.level)
+	return { times = after / data.rate, now = data.rate, next = after }
 end
+
+-- Выгода одного товара для этого игрока: одно большое число и строка под ним. Нечего посчитать: nil, на карточке словами.
+export type Gain = { big: string, sub: string }
 function Goods.gain(data: any, key: string): Gain?
 	local sec, races = L.t("per_sec"), Balance.distanceCoins(data.best) * data.coinMult
+	local now = L.t("pack_now") .. " " .. L.num(data.rate) .. sec
+	local def = Products.products[key]
 	if key == "SpeedX2" then
-		return change(data.rate, data.rate * 2, sec)
-	elseif key == "Vip" then
-		return change(data.rate, data.rate * 1.2, sec)
+		return { big = L.num(data.rate * 2) .. sec, sub = now }
 	elseif key == "CoinsX2" then
-		return change(races, races * 2, "")
+		return { big = L.num(races * 2), sub = L.t("u_race") }
 	elseif key == "PackLeader" then
-		return { now = tostring(data.slots), next = tostring(data.slots + 2), share = data.slots / (data.slots + 2), short = "+2" }
+		return { big = tostring(data.slots + 2), sub = L.t("u_pets") }
 	elseif key == "Nests" then
-		return { now = tostring(Balance.NEST_SLOTS), next = tostring(Balance.NEST_SLOTS_PASS), share = Balance.NEST_SLOTS / Balance.NEST_SLOTS_PASS, short = "+" .. Balance.NEST_SLOTS_PASS - Balance.NEST_SLOTS }
+		return { big = tostring(Balance.NEST_SLOTS_PASS), sub = L.t("u_nests") }
 	elseif key == "Magnet" then
-		local was = data.stats.magnet
-		return { now = L.num(was), next = L.num(was + 14), share = was / (was + 14), short = "×" .. L.dec((was + 14) / was, 1) }
+		return { big = "×" .. L.dec((data.stats.magnet + 14) / data.stats.magnet, 1), sub = L.t("u_magnet") }
 	elseif key == "Lucky" then
-		return { next = "×1.5" }
+		return { big = "+50%", sub = L.t("u_luck") }
 	elseif key == "TrainHour" then
-		return { next = "+" .. L.num(data.rate * 3600) }
-	elseif key == "Potions" then
-		return { next = "×6" }
-	elseif Products.products[key] and Products.products[key].mult then
-		return { next = "+" .. L.num(Goods.coins(data, Products.products[key].mult)) }
+		return { big = "+" .. L.num(data.rate * 3600), sub = L.t("u_speed") }
+	elseif def and def.mult then
+		return { big = "+" .. L.num(Goods.coins(data, def.mult)), sub = L.t("u_coins") }
 	end
 	return nil
 end

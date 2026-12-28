@@ -1,0 +1,58 @@
+--!strict
+-- Общее у окна предложения и магазина: кнопка с ценой, крестик, вещь с числом, полосы «сейчас» и «станет».
+local Ui = require(script.Parent.Ui)
+local L = require(script.Parent.L10n)
+local Hud = require(script.Parent.Hud)
+local Goods = require(script.Parent.Goods)
+
+local Deal = {}
+local C, V2 = Ui.C, Vector2.new
+local LEFT, RIGHT, MID = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right, V2(0.5, 0.5)
+
+-- Жёлтая кнопка набора: слово слева, цена справа.
+function Deal.buy(parent: Instance, key: string, pos: UDim2, size: UDim2, px: number, anchor: Vector2?): Ui.Button
+	local b = Ui.button(parent, L.t("buy"), pos, size, C.yellow, function()
+		Hud.buy(key)
+	end, { pic = "card", px = px, align = LEFT, anchor = anchor })
+	b.frame.Name = "Buy"
+	b.label.Position, b.right.Position = UDim2.fromOffset(px * 0.5, 0), UDim2.fromOffset(-4, 0)
+	Hud.price(key, b.right)
+	return b
+end
+
+function Deal.close(parent: Instance, pos: UDim2, act: () -> ()): Ui.Button
+	local b = Ui.button(parent, "", pos, UDim2.fromOffset(84, 90), C.yellow, act, { anchor = MID, pic = "octo" })
+	Ui.pic(b.frame, "cross", UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(40, 40), Ui.INK, MID)
+	b.frame.Name, b.frame.Rotation = "Close", 6
+	return b
+end
+
+-- Вещь из набора: наклейка, под ней бирка с числом и имя. at: середина наклейки.
+function Deal.thing(parent: Instance, row: Goods.Thing, at: UDim2, px: number, tilt: number): Frame
+	local box = Ui.box(parent, at, UDim2.fromOffset(px, px), MID)
+	Ui.sticker(box, row.pic, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1.08, 1.08)).Rotation = tilt
+	local size = 27
+	local mark = if row.mark then size * 1.1 else 0
+	local wide = Ui.wide(row.count, size)
+	local tag = Ui.panel(box, UDim2.new(0.5, 0, 1, -2), UDim2.fromOffset(wide + mark + size * 1.1, 48), Ui.INK, MID, "chip")
+	tag.Rotation = 3
+	if row.mark then
+		Ui.sticker(tag, row.mark, UDim2.new(0, size * 0.9, 0.5, -3), UDim2.fromOffset(size * 1.5, size * 1.5))
+	end
+	Ui.text(tag, row.count, UDim2.fromOffset(mark, 0), UDim2.new(1, -mark, 1, -5), size)
+	local name = Ui.text(box, row.name, UDim2.new(0.5, 0, 1, 25), UDim2.fromOffset(px + 34, 28), Ui.fitpx(row.name, px + 30, 23, true), { anchor = V2(0.5, 0) })
+	name.Name = "Name"
+	return box
+end
+
+-- Полоса с подписью и числом. share: какая доля от самой длинной.
+function Deal.bar(parent: Instance, name: string, count: string, pos: UDim2, size: Vector2, px: number, share: number, color: Color3): (Frame, Frame)
+	local bed, fill = Ui.bar(parent, pos, UDim2.fromOffset(size.X, size.Y), color)
+	fill.Size = UDim2.fromScale(share, 1)
+	local wide = Ui.wide(count, px)
+	Ui.text(bed, name, UDim2.fromOffset(14, 0), UDim2.new(1, -wide - 34, 1, 0), Ui.fitpx(name, size.X - wide - 40, px, true), { align = LEFT })
+	Ui.text(bed, count, UDim2.new(), UDim2.new(1, -14, 1, 0), px, { align = RIGHT })
+	return bed, fill
+end
+
+return Deal

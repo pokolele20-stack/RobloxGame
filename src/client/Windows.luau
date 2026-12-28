@@ -3,6 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local LocalizationService = game:GetService("LocalizationService")
 local Workspace = game:GetService("Workspace")
+local HttpService = game:GetService("HttpService")
 local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Balance"))
@@ -31,7 +32,7 @@ local Skills = require(script.Parent.Skills)
 local Advice = require(script.Parent.Advice)
 local Goods = require(script.Parent.Goods)
 local Packs = require(Shared:WaitForChild("Packs"))
-local LOOKS: { [string]: any } = { A = require(script.Parent.looks.A), B = require(script.Parent.looks.B), C = require(script.Parent.looks.C) }
+local Market = require(script.Parent.Market)
 
 local Windows = {}
 local C, V2 = Ui.C, Vector2.new
@@ -152,6 +153,7 @@ end
 ---------------------------------------------------------------------------
 -- Питомцы
 ---------------------------------------------------------------------------
+local goods = "" -- что было на карточках магазина, когда его строили
 local kept: any = nil -- список питомцев: key (что на карточках), uids (по порядку), cards (кнопка по зверю), look (кто как отмечен), run (достраивает ряды)
 local panel: ImageLabel?, tired: TextLabel? = nil, nil -- карточка выбранного и строка, сколько ему отдыхать
 local function resting()
@@ -841,33 +843,34 @@ local WARES = {
 	SpeedX2 = C.blue, CoinsX2 = C.orange, PackLeader = C.red, Vip = C.violet, Nests = C.leaf, Magnet = C.red, Drakkar = C.blue, Lucky = C.leaf,
 	TrainHour = C.blue, CoinsS = C.orange, CoinsM = C.orange, CoinsL = C.orange, Potions = C.leaf, TrackReroll = C.violet, YetiEvent = Ui.EGG.egg_yeti,
 }
--- Ленту рисует вид из looks (A, B или C). Здесь то, что у них общее: что продаётся, что уже куплено, кнопка с ценой.
-Windows.look = "A"
+-- Что продаётся, что уже куплено и кнопка с ценой. Саму ленту раскладывает Market.
 function builders.shop(b: Frame, data: any)
-	local look = LOOKS[Windows.look]
 	-- Список доходит до самого края окна: карточку режет рамка, а не пустое место посреди тела.
 	local deep = if big then 12 else 18
 	local list = Ui.scroll(b, UDim2.new(), UDim2.new(1, 0, 1, deep))
 	list.Name = "List"
-	local all: { Row }, stages: { any } = {}, {}
+	local all: { Row }, stages: { any }, living: { ImageLabel } = {}, {}, {}
 	local allowed = Env.player:GetAttribute("PaidRandomAllowed") ~= false
-	local ctx: any = { list = list, stages = stages, inner = W - 20, high = H - (if look.side then 8 else 24), packs = {}, parts = {} } -- 20: полоса прокрутки и воздух перед ней
+	local ctx: any = { list = list, stages = stages, inner = W - 20, packs = {}, parts = {} } -- 20: полоса прокрутки и воздух перед ней
 	function ctx.row(y: number, h: number, make: () -> ())
 		table.insert(all, { y = y, h = h, make = make })
 	end
-	function ctx.card(parent: Instance, pos: UDim2, size: UDim2, item: any): ImageLabel
-		local f = card(parent, pos, size, if item.owned then C.slate else WARES[item.key], UDim2.fromScale(0.5, 0.4))
+	function ctx.alive(o: ImageLabel)
+		table.insert(living, o)
+	end
+	function ctx.card(pos: UDim2, size: UDim2, item: any): ImageLabel
+		local f = card(list, pos, size, if item.owned then C.slate else WARES[item.key], UDim2.fromScale(0.25, 0.45))
 		if item.owned then
 			tick(f, UDim2.new(1, -24, 0, 24), 40)
 		end
 		return f
 	end
-	function ctx.buy(f: Instance, item: any, pos: UDim2, size: UDim2, px: number, anchor: Vector2)
+	function ctx.buy(f: Instance, item: any, pos: UDim2, size: UDim2, px: number)
 		local made = Ui.button(f, "", pos, size, if item.owned then Ui.INK elseif item.def.id == 0 then C.off else C.yellow, function()
 			if not item.owned then
 				Hud.buy(item.key)
 			end
-		end, { anchor = anchor, px = px })
+		end, { px = px })
 		if item.owned then
 			made.label.Text = L.t("owned")
 		else
@@ -896,29 +899,17 @@ function builders.shop(b: Frame, data: any)
 	end
 	collect(L.t("passes"), Products.passes)
 	collect(L.t("boosts"), Products.products)
-	look.shop(ctx, data)
-	if look.side then
-		local last = all[#all]
-		list.Size = UDim2.new(1, 16, 1, 6)
-		list.ScrollingDirection, list.AutomaticCanvasSize = Enum.ScrollingDirection.X, Enum.AutomaticSize.None
-		list.CanvasSize = UDim2.fromOffset(last.y + last.h + 24, 0)
-		Ui.new("UIPadding", { PaddingTop = UDim.new(0, 6) }, list)
-		table.insert(timers, function()
-			for _, row in all do
-				if not row.done then
-					row.done = true
-					row.make()
-				end
-			end
-		end)
-	else
-		lazy(list, H + deep, all)
-	end
+	Market.fill(ctx, data)
+	lazy(list, H + deep, all)
+	-- Звери на афишах живут, наклейки товаров покачиваются.
 	local was = os.clock()
 	table.insert(timers, function()
 		local now = os.clock()
 		for _, stage in stages do
 			stage:update(math.min(0.1, now - was))
+		end
+		for i, o in living do
+			o.Rotation = -3 + math.sin(now * 1.7 + i * 1.9) * 4
 		end
 		was = now
 	end)
@@ -1556,6 +1547,19 @@ function Windows.rebuild()
 	end
 	local at: Vector2? = nil
 	local list = body:FindFirstChild("List")
+	-- Магазин перестраивается, только когда на карточках что-то изменилось: иначе звери на афишах вздрагивали бы от каждой монеты.
+	if current == "shop" then
+		local data = State.data
+		local key = { tostring(L.ru), L.num(data.rate), tostring(data.best), tostring(data.coinMult), tostring(data.slots), tostring(data.stats.magnet), HttpService:JSONEncode(data.purchases) }
+		for id in Products.passes do
+			table.insert(key, tostring(Goods.bought(data, id)))
+		end
+		local now = table.concat(key, "|")
+		if list and now == goods then
+			return
+		end
+		goods = now
+	end
 	if list and list:IsA("ScrollingFrame") then
 		at = list.CanvasPosition
 	end
