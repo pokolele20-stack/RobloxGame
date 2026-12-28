@@ -257,9 +257,11 @@ local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3, here
 	for _, other in y.pets do
 		if other ~= pet then
 			local at = y.base:PointToObjectSpace(other.at.Position)
-			if other.role ~= "visit" then -- у зверя из упряжки своего распорядка нет: он там, где стоит
+			if other.role ~= "visit" then
 				local x, z = Rules.place(other.role, Rules.rest(other.role, other.c))
 				at = V3(x + other.push.X, 0, z + other.push.Z)
+			elseif other.c >= 0 then -- зверь из упряжки: где остановится, когда двор замрёт. За спиной у камеры его давно не двигали
+				at = other.path(other.rest((other.c + other.owed) % Rules.LONG) % Rules.LONG).at.Position
 			end
 			table.insert(walls, V3(at.X, other.rig.height * 0.42, at.Z))
 		end
@@ -303,7 +305,7 @@ local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3, here
 		for _, r in room or {} do
 			local p = here + turned(turn, V3(r.X, 0, r.Z))
 			for _, w in bars do
-				cost += 6 * max(0, w.Y + r.Y - V3(p.X - w.X, 0, p.Z - w.Z).Magnitude)
+				cost += 12 * max(0, w.Y + r.Y - V3(p.X - w.X, 0, p.Z - w.Z).Magnitude)
 			end
 			cost += 6 * (max(0, abs(p.X) + r.Y - HALF) + max(0, 4 + r.Y - p.Z) + max(0, p.Z + r.Y - OVER) + 8 * (Rules.high(p.X, p.Z) - Rules.FLOOR))
 		end
@@ -656,6 +658,16 @@ local asking: Item?, asked = nil :: Item?, false
 -- Маленькие кнопки вида: чем угощают и мяч.
 local FOOD: { [string]: string } = { frost_jerboa = "treat_nut", snow_markhor = "treat_hay", leaf_pangolin = "treat_honey", storm_wolf = "treat_bone", phoenix = "treat_corn", night_panther = "treat_fish" }
 local extra: { [string]: { Ask.More } } = {}
+-- Сцена с разбегом идёт по ровному: пока зверь на горке или вот-вот туда прыгнет, её не предлагаем.
+local function level(pet: Life.Pet): boolean
+	for ahead = 0, 2, 0.5 do
+		local x, z = Rules.place(pet.role, (pet.c + ahead) % Rules.LONG)
+		if Rules.high(x, z) > Rules.FLOOR + 0.1 then
+			return false
+		end
+	end
+	return true
+end
 local function offer(y: Item, me: Vector3?, clock: number, held: boolean, dt: number)
 	local best, who: any = Rules.REACH, nil
 	if me and (not held or y.hello) and not mine and Hud.free() and Env.player:GetAttribute("Running") ~= true then
@@ -689,11 +701,13 @@ local function offer(y: Item, me: Vector3?, clock: number, held: boolean, dt: nu
 	end
 	if who and me then
 		asking, asked = y, true
-		local more = extra[who.s]
+		local even = level(who)
+		local of = who.s .. (if even then "" else "_")
+		local more = extra[of]
 		if not more then
 			more = {}
 			for n, id in { [Rules.TREAT] = "treat", [Rules.BALL] = "ball" } do
-				if Rules.time(who.s, n) then
+				if Rules.time(who.s, n) and (even or not wayOf(who.s, n).far) then
 					table.insert(more, { id = id, pic = if id == "ball" then "yard_ball" else FOOD[who.s], act = function()
 						local now = asking
 						if now and now.near then
@@ -705,7 +719,7 @@ local function offer(y: Item, me: Vector3?, clock: number, held: boolean, dt: nu
 			table.sort(more, function(p: any, q: any)
 				return p.id > q.id
 			end)
-			extra[who.s] = more
+			extra[of] = more
 		end
 		Ask.show(who.s, who.at, who.rig.height, who.rig.size.Z / 2, me, dt, function()
 			Yard.pet(y.player, y.near :: string)

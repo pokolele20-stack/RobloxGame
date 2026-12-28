@@ -28,7 +28,7 @@ export type Way = {
 	quick: { { number } }?, -- испуг и прыжок: здесь суставам можно быстрее
 	come: number?, after: ((Scene, any, number) -> ())?, -- come: за сколько игрок встаёт на своё место; after: правка игрока, когда зверь уже поставлен
 	fit: { { number } }?, show: { number }?, cam: { { any } }?, warp: { Key }?, live: ((Scene, any, number) -> ())?, cues: { { any } },
-	begin: ((Scene) -> ())?, also: ((Scene, number) -> ())?, room: { Vector3 }?, firm: boolean?, -- firm: лапа у самого снега сгибается быстрее, иначе на посадке ныряет в него; вещи сцены: достать, вести после позы (гость мог уйти: c.man); room: где ещё должно быть пусто (x, радиус, z)
+	begin: ((Scene) -> ())?, also: ((Scene, number) -> ())?, room: { Vector3 }?, firm: boolean?, far: boolean?, -- far: бежит далеко, с горки не начинать; firm: лапа у самого снега сгибается быстрее, иначе на посадке ныряет в него; вещи сцены: достать, вести после позы (гость мог уйти: c.man); room: где ещё должно быть пусто (x, радиус, z)
 }
 export type Scene = {
 	way: Way, rig: Rig.Rig, doll: Puppet.Doll, man: Man.Man?, base: CFrame, t: number, real: number, dt: number, S: number, cue: number, done: boolean,

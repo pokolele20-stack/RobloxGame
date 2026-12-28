@@ -3763,6 +3763,40 @@ local function yard()
 	player.Character:FindFirstChildOfClass("Humanoid").Jump = true
 	check("двор: ушёл посреди сцены", till(function() return not YardC.busy() end, 2))
 	check("двор: зверь отпущен", till(function() return not held() end, 5), player:GetAttribute("Yard"))
+	player.Character:FindFirstChildOfClass("Humanoid").Jump = false
+	-- Угощение и мяч: две маленькие кнопки у волка. У левиафана их не было.
+	local layer = C.gui.YardAsk
+	local function small(id) -- кнопка под рукой: слой виден, сама она видна и держится
+		return till(function()
+			near()
+			local o = layer:FindFirstChild(id, true)
+			if not o or not o.Visible or not layer:FindFirstChildWhichIsA("Frame").Visible then return nil end
+			for _, b in { o, table.unpack(o:GetDescendants()) } do if C.made[b] then return b end end
+			return nil
+		end, 30)
+	end
+	check("двор: у кого сцен нет, кнопок нет", not layer:FindFirstChild("treat", true).Visible and not layer:FindFirstChild("ball", true).Visible)
+	for id, one in data.Pets do if one.s == species then data.Pets[id] = nil end end
+	for i, id in data.Team do if not data.Pets[id] then data.Team[i] = nil end end
+	species = "storm_wolf"
+	role = Rules.ROLE[species]
+	pet(species)
+	sync()
+	check("двор: волк поселился", till(function() return string.find(player:GetAttribute("Home") or "", species, 1, true) and YardC.all[player].by[role] and YardC.all[player].by[role].s == species end, 12), player:GetAttribute("Home"))
+	data.Met[species] = nil
+	tap("двор: угостить", small("treat"), held)
+	check("двор: пока угощает, кнопок нет", YardC.busy() and till(function() return not layer:FindFirstChildWhichIsA("Frame").Visible end))
+	local fed = os.clock()
+	check("двор: угощение досмотрено", till(function() return not YardC.busy() end, 16) and os.clock() - fed > 5 and find(L.t("go"), C.gui.Camp) ~= nil, screenNow())
+	check("двор: угощение знакомства не даёт", not data.Met[species])
+	check("двор: волк пошёл дальше", till(function() return not held() end, 6), player:GetAttribute("Yard"))
+	tap("двор: бросить мяч", small("ball"), held)
+	task.wait(4.5)
+	player.Character:FindFirstChildOfClass("Humanoid").Jump = true
+	check("двор: ушёл посреди броска", till(function() return not YardC.busy() end, 2))
+	player.Character:FindFirstChildOfClass("Humanoid").Jump = false
+	check("двор: волк доиграл и свободен", till(function() return not held() and not YardC.all[player].scene end, 7), player:GetAttribute("Yard"))
+	check("двор: кнопки лагеря на месте", till(function() return find(L.t("go"), C.gui.Camp) end), screenNow())
 end
 
 ---------------------------------------------------------------------------
