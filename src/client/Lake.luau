@@ -1060,6 +1060,7 @@ local function lens(dt: number)
 end
 
 local seen, waited, begun = 0, 0, false
+local skip = 0
 function Lake.update(dt: number)
 	local camp = Hud.home() or cam ~= nil or Env.test
 	if not Lake.ready then
@@ -1093,6 +1094,13 @@ function Lake.update(dt: number)
 			return
 		end
 		seen = 0
+	elseif far > 45 and not me and not cam and next(all) == nil then -- никого нет: рыбина и поплавки через два кадра на третий
+		seen += dt
+		skip = (skip + 1) % 3
+		if skip ~= 0 then
+			return
+		end
+		dt, seen = seen, 0
 	end
 	local now = Lake.now()
 	for _, player in Env.players() do
