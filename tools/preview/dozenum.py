@@ -47,7 +47,7 @@ for i, f in enumerate(F):
             R, p = C3(y[f'Arm{s}3']); 
             pts = [p + R @ (np.array(v) * K) for v in ((0, -.9, -.6), (0, -.9, -1.6), (.5, -.9, -1.6), (-.5, -.9, -1.6))]
             H.append((min(np.linalg.norm(np.maximum(np.abs(body[0].T @ (v - body[1])) - body[2], 0)) for v in pts), T[i], s))
-    feathers = [o for o in f['extra']['things'] if o[0] == 'doze_feather']
+    feathers = [o for o in f['extra']['things'] if o[0] == 'doze_feather' and i and o[1] not in [v[1] for v in F[i - 1]['extra']['things']]]     # торчащие из снега не в счёт
     if kind[i] == 'tickle':
         for o in feathers:
             R, p, s = M(o[1]); tips = [p + R @ (np.array([0, k * s[1], z * s[2]])) for k in (.97, .9) for z in (-1, 0, 1)]; g = []

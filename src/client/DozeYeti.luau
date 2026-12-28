@@ -115,14 +115,14 @@ local function asleep(m: Mood): Pose
 	p.HL += lift
 	p.HR += lift
 	-- Смешинка: сначала дёргается пятка и уголок морды, потом трясёт плечи, потом он хохочет во сне
-	local grin, shake, roar = ease(J / 0.3), ease((J - 0.25) / 0.35), ease((J - 0.68) / 0.27)
+	local grin, shake, roar = ease(J / 0.12), ease((J - 0.06) / 0.25), ease((J - 0.5) / 0.3)
 	local h = t * 8.5
 	local ha = max(0, sin(h)) ^ 0.7 * (0.55 + 0.45 * sin(t * 1.7)) -- «хи-хи-хи» пачками
 	local jig = shake * ha + 0.8 * roar * abs(sin(h * 0.75))
-	add(p, "p", V3(0.14 * roar * sin(t * 5.1), 0.34 * jig, 0.1 * jig))
-	add(p, "chest", V3(0.07 * jig + 0.16 * roar, 0.05 * shake * sin(t * 3.3), 0.09 * roar * sin(t * 5.1)))
-	add(p, "neck", V3(0.12 * jig + 0.4 * roar, 0.16 * shake * sin(t * 2.1), 0.14 * shake * sin(t * 2.9)))
-	add(p, "head", V3(0.08 * jig + 0.42 * roar, 0.12 * shake * sin(t * 2.6), 0.2 * roar * sin(t * 5.1 + 0.6) + 0.1 * grin * sin(t * 1.9)))
+	add(p, "p", V3(0.14 * roar * sin(t * 5.1), 0.6 * jig, 0.1 * jig))
+	add(p, "chest", V3(0.12 * jig + 0.16 * roar, 0.05 * shake * sin(t * 3.3), 0.09 * roar * sin(t * 5.1)))
+	add(p, "neck", V3(0.24 * jig + 0.12 * roar, 0.16 * shake * sin(t * 2.1), 0.14 * shake * sin(t * 2.9)))
+	add(p, "head", V3(0.22 * jig + 0.16 * roar, 0.12 * shake * sin(t * 2.6), 0.2 * roar * sin(t * 5.1 + 0.6) + 0.1 * grin * sin(t * 1.9)))
 	p.jaw += 0.1 * grin + 0.3 * shake * ha + 0.45 * roar * (0.6 + 0.4 * abs(sin(h * 0.75)))
 	p.brow = { -0.5 - 0.7 * grin + 0.5 * grin * sin(t * 7.3), -0.5 - 0.7 * grin - 0.5 * grin * sin(t * 6.1 + 1) }
 	add(p, "beard", V3(0.2 * jig, 0, 0.12 * shake * sin(t * 6.7)))
@@ -130,7 +130,7 @@ local function asleep(m: Mood): Pose
 	-- Одна лапа прижимает мишку, другая хлопает по земле
 	local slap = roar * max(0, sin(h * 0.75 * 0.5 + 0.4)) ^ 2
 	if roar > 0 then
-		local down = palm(V3(9.2, 0.9 + 4.6 * slap, -5.2 - 0.6 * slap), V3(0, -1, 0), V3(0.35, 0, -1))
+		local down = palm(V3(11.4, 0.9 + 4.6 * slap, -3.4 - 0.6 * slap), V3(0, -1, 0), V3(0.35, 0, -1))
 		p.HR = p.HR:Lerp(down, roar)
 		p.gR = { 0.5 + 0.5 * roar, 0.6 + 0.4 * roar, 0.65 + 0.35 * roar, 0.6 + 0.4 * roar, 0.7 + 0.2 * roar }
 	end
@@ -138,12 +138,12 @@ local function asleep(m: Mood): Pose
 	for side, x in SIDES do
 		local k = if side == "L" then m.L else m.R
 		local near = if side == "L" then t else t + 0.9
-		local twitch = k * (0.5 + 0.5 * J)
-		local tug = max(0, sin(near * 2.3)) ^ 5 * twitch -- рывок раз в три секунды
+		local twitch = k * (0.7 + 0.3 * J)
+		local tug = max(0, sin(near * 5.2)) ^ 3 * twitch -- отдёргивает и тут же подставляет снова
 		local f: CFrame = p["F" .. side]
 		local kick = roar * sin(h * 0.75 + x) -- бьёт пятками по снегу
-		f = f * A(0.12 * twitch * sin(near * 13) - 0.3 * tug, 0, 0.16 * twitch * sin(near * 9.5) * x)
-		p["F" .. side] = f + V3(-0.5 * x * tug, 0.55 * tug + 0.7 * max(0, kick), 1.3 * tug + 0.5 * max(0, kick))
+		f = f * A(0.2 * twitch * sin(near * 17) - 0.42 * tug, 0.16 * twitch * sin(near * 11), 0.3 * twitch * sin(near * 12.5) * x)
+		p["F" .. side] = f + V3(-0.5 * x * tug, 0.5 * tug + 0.7 * max(0, kick), 0.6 * tug + 0.5 * max(0, kick))
 	end
 	return p
 end
@@ -179,8 +179,8 @@ local function sneeze(m: Mood, u: number): Pose
 	add(p, "p", V3(0, 0.35 * draw + 0.5 * hit, 0.5 * draw - 1.1 * hit))
 	add(p, "r", V3(0.16 * draw - 0.3 * hit, 0, 0))
 	add(p, "chest", V3(0.24 * draw + sob - 0.34 * hit, 0, 0))
-	add(p, "neck", V3(0.6 * draw + sob - 0.5 * hit + 0.1 * back, 0, 0))
-	add(p, "head", V3(0.6 * draw + sob - 0.35 * hit + 0.1 * back, 0, 0.1 * sin(u * 30) * draw * 0.6))
+	add(p, "neck", V3(0.3 * draw + sob - 0.5 * hit + 0.1 * back, 0, 0))
+	add(p, "head", V3(0.32 * draw + sob - 0.35 * hit + 0.1 * back, 0, 0.1 * sin(u * 30) * draw * 0.6))
 	p.jaw = p.jaw + 0.55 * draw + sob + 0.9 * hit
 	p.brow = { -0.5 + 1.6 * draw + 1.2 * hit, -0.5 + 1.6 * draw + 1.2 * hit }
 	p.lid = { 1 - 0.35 * draw * sin(u * 9) ^ 2, 1 }
@@ -199,6 +199,32 @@ local function sneeze(m: Mood, u: number): Pose
 		p.gR = { 0.1, 0.1, 0.1, 0.15, 0.4 }
 		add(p, "head", V3(0, 0.14 * sin(u * 13) * rub, 0.08 * sin(u * 13) * rub))
 	end
+	return p
+end
+
+-- Лягнул: смех сорвался, нога ушла назад, пятка выстрелила, отдача, чешет ступню о ступню и спит. Пишется для правой.
+local G = Rules.BOOT
+local function kicks(m: Mood, u: number): Pose
+	local p = Kit.blend(asleep({ now = m.now, laugh = 0.97, L = 0, R = 0 }), asleep({ now = m.now, laugh = 0, L = 0, R = 0 }), ease((u - 1) / 0.7))
+	local cock = bell(u, 0.02, 0.3, G - 0.1, G + 0.02)
+	local boot = ease((u - G + 0.1) / 0.12) * (1 - ease((u - G - 0.2) / 0.5))
+	local rub = bell(u, 1.25, 1.55, 2.15, 2.5)
+	local way = Rules.FOOT.R.LookVector
+	add(p, "p", V3(-0.5 * cock, 0.5 * boot, 0.9 * boot + 0.4 * cock))
+	add(p, "r", V3(0.1 * cock + 0.16 * boot, -0.1 * cock + 0.16 * boot, 0.08 * cock))
+	add(p, "neck", V3(-0.2 * cock + 0.2 * boot, 0, 0.1 * boot))
+	add(p, "head", V3(-0.25 * cock + 0.2 * boot, 0, -0.12 * cock))
+	p.jaw = clamp(p.jaw - 0.5 * cock + 0.4 * boot, 0, 1)
+	p.brow = { p.brow[1] + 1.3 * cock - 0.5 * boot, p.brow[2] + 1.5 * cock - 0.5 * boot }
+	add(p, "cape", V3(-0.3 * boot, 0.2 * boot, 0.2 * boot))
+	add(p, "beard", V3(0.3 * cock - 0.6 * boot, 0, 0))
+	p.HR = (p.HR :: CFrame):Lerp(palm(V3(8.6, 7.5, -5.2), V3(-0.2, 0.7, -0.6), V3(0.7, 0.9, 0)), max(cock * 0.6, boot))
+	p.gR = { 1, 1, 1, 1, 0.9 }
+	local f: CFrame = p.FR
+	f = (f - f.Position) * A(0.5 * cock - 0.22 * boot + 0.06 * rub * sin(u * 17), 0, 0.5 * rub) + f.Position
+	p.FR = f + way * (-3 * cock + 4 * boot) + V3(-2.1 * rub, 3.6 * cock + 1.1 * boot + (0.9 + 0.55 * sin(u * 17)) * rub, 0)
+	p.FL = p.FL * A(0, 0, -0.12 * rub)
+	p.knee += 1.6 * cock + 0.5 * boot
 	return p
 end
 
@@ -307,8 +333,8 @@ local function laughs(m: Mood, u: number, held: boolean): Pose
 	add(p, "p", V3(0, 0.6 * burst - 0.3 * squeeze, 0.7 * burst))
 	add(p, "r", V3(0.14 * burst - 0.1 * squeeze, 0, 0))
 	add(p, "chest", V3(0.2 * burst - 0.16 * squeeze, 0, 0))
-	add(p, "neck", V3(0.35 * burst - 0.25 * squeeze, 0, 0))
-	add(p, "head", V3(0.35 * burst - 0.2 * squeeze, 0, 0))
+	add(p, "neck", V3(0.15 * burst - 0.25 * squeeze, 0, 0))
+	add(p, "head", V3(0.15 * burst - 0.2 * squeeze, 0, 0))
 	p.jaw = clamp(p.jaw + 0.3 * burst - 0.3 * squeeze, 0, 1)
 	if held then
 		cradle(p, 1 - ease((u - T + 0.1) / 0.2))
@@ -380,6 +406,8 @@ function Yeti.pose(s: Rules.State, m: Mood, from: CFrame?): Pose
 		return peek(m, u)
 	elseif s.kind == "sneeze" then
 		return sneeze(m, u)
+	elseif s.kind == "kick" then
+		return if Rules.side(s.spot) == "L" then mirror(kicks(m, u)) else kicks(m, u)
 	elseif s.kind == "hold" and from then
 		local left = Rules.side(s.spot) == "L"
 		local f = if left then CF(-from.X, from.Y, from.Z) * from.Rotation else from

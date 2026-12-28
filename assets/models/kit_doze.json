@@ -2,7 +2,7 @@
  "id": "kit_doze",
  "kit": true,
  "assetId": 92042190832908,
- "mark": "75f8ace0734b",
+ "mark": "7997ec70eefd",
  "slots": {
   "Pink": "#FF9DB8",
   "Pink2": "#E8708F",
@@ -139,21 +139,6 @@
     ]
    },
    "tris": 185
-  },
-  "doze_basket": {
-   "size": [
-    4.54,
-    1.42,
-    3.11
-   ],
-   "nodes": {
-    "Body": [
-     -0.0,
-     0.0,
-     0.0
-    ]
-   },
-   "tris": 767
   },
   "doze_trail": {
    "size": [
