@@ -126,9 +126,6 @@ function WAY.also(c: Cuddle.Scene, t: number)
 			local held = hand * CF(0, -0.42, 0)
 			at = CF(held.Position) * (held.Rotation * CFrame.Angles(0, 0, pi / 2)):Lerp(nose.Rotation, ease((t - 1.3) / 0.35))
 			at = (at :: CFrame):Lerp(nose, ease((t - LAY + 0.02) / 0.08))
-			if t > LAY - 0.06 and t < LAY + 0.06 then
-				own.note = string.format("%.2f S %.2f рука %.2f %.2f %.2f нос %.2f %.2f %.2f", t, c.S, held.X - base.X, held.Y - base.Y, held.Z - base.Z, nose.X - base.X, nose.Y - base.Y, nose.Z - base.Z)
-			end
 		end
 	elseif t < FLICK + 0.03 then
 		-- Лежит, качается, как весы.
@@ -140,9 +137,6 @@ function WAY.also(c: Cuddle.Scene, t: number)
 		local from: Vector3 = own.from
 		at = base * CF(from + Props.throw(from, TOP, time) * u - V3(0, Props.G / 2 * u * u, 0)) * CFrame.Angles(0, 0, 2 * pi * u / time) * own.turn
 		own.free = at
-		if t > SNAP - 0.06 then
-			own.note = string.format("%.2f пасть %s", t, tostring(base:PointToObjectSpace(mouth.Position)))
-		end
 	elseif own.free then
 		own.held = own.held or mouth:ToObjectSpace(own.free)
 		at = mouth * (own.held :: CFrame):Lerp(CFrame.identity, ease((t - SNAP) / 0.08))

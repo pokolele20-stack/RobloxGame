@@ -209,10 +209,6 @@ function WAY.also(c: Cuddle.Scene, t: number)
 		end
 		at = base * CF(a + Props.throw(a, b, time) * u - V3(0, G / 2 * u * u, 0)) * CFrame.Angles((t - THROW) * 14, 0, 0) * own.turn
 		own.free = at
-		if t > CATCH - 0.08 then
-			local p = base:PointToObjectSpace(mouth.Position)
-			own.note = string.format("%.2f пасть %.2f %.2f %.2f", t, p.X, p.Y, p.Z)
-		end
 	elseif own.free then
 		own.held = own.held or mouth:ToObjectSpace(own.free)
 		local held: CFrame = own.held
@@ -227,9 +223,6 @@ function WAY.also(c: Cuddle.Scene, t: number)
 			else
 				at = nil
 			end
-		elseif t > GIVE - 0.06 and left and right then
-			local p, q = base:PointToObjectSpace(bitten.Position), base:PointToObjectSpace((left.Position + right.Position) / 2 + V3(0, R + 0.1, 0))
-			own.note = string.format("%.2f отдаёт: мяч %.2f %.2f %.2f ладони %.2f %.2f %.2f", t, p.X, p.Y, p.Z, q.X, q.Y, q.Z)
 		end
 	end
 	if at then

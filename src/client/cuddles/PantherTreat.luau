@@ -180,10 +180,6 @@ function WAY.also(c: Cuddle.Scene, t: number)
 		-- В руке: держит за хвост, рыба продолжает предплечье.
 		own.last = CFrame.fromMatrix((hand * CF(0, -0.12, 0)).Position, -hand.RightVector, -hand.UpVector) * CF(0, -0.12, 0)
 		Props.put(own.fish, own.last, BIG)
-		if t > GRAB - 0.2 then
-			local m, f = c.base:PointToObjectSpace(mouth.Position), c.base:PointToObjectSpace(own.last * V3(0, 2.2 * BIG, 0))
-			own.note = string.format("%.2f пасть %.2f %.2f %.2f рыба %.2f %.2f %.2f", t, m.X, m.Y, m.Z, f.X, f.Y, f.Z)
-		end
 		return
 	end
 	own.rel = own.rel or mouth:ToObjectSpace(own.last or mouth)

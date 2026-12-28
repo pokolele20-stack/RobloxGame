@@ -23,8 +23,8 @@ Yard.TIME = {
 -- Чем ещё заняться со зверем: номер сцены 8 угощение, 9 мяч. Кого здесь нет, у того нет и кнопки.
 Yard.TREAT, Yard.BALL = 8, 9
 Yard.PLAY = {
-	night_panther = { [8] = 7.77 }, phoenix = { [8] = 7.42 },
-	storm_wolf = { [9] = 7.66 },
+	frost_jerboa = { [8] = 7.64 }, snow_markhor = { [8] = 7.32 }, leaf_pangolin = { [8] = 7.34 },
+	night_panther = { [8] = 7.77 }, phoenix = { [8] = 7.42 }, storm_wolf = { [8] = 7.11, [9] = 7.66 },
 } :: { [string]: { [number]: number } }
 function Yard.time(s: string, n: number): number?
 	local list = if n >= Yard.TREAT then Yard.PLAY[s] else Yard.TIME[s]

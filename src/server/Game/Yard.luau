@@ -112,7 +112,9 @@ local function leave(player: Player)
 		met(player, touch.s)
 	end
 	if touch.owner.Parent then
-		stop(touch.owner, touch.clock, Rules.RISE)
+		-- С угощением и мячом зверь может быть далеко от места: доигрывает своё и только потом свободен.
+		local gone = now - touch.from
+		stop(touch.owner, touch.clock, if touch.met or gone < Rules.TURN then Rules.RISE else math.clamp(touch.time - gone, Rules.RISE, 4))
 		Push("Yard.Left"):FireAll({ by = player.UserId, owner = touch.owner.UserId })
 	end
 end

@@ -163,10 +163,6 @@ function WAY.also(c: Cuddle.Scene, t: number)
 			size -= (if i == #BITES then 0.34 else 0.2) * ease((t - b) / 0.06)
 		end
 		Props.put(own.nut, paws * own.held:Lerp(CF(0, 0, 0), ease((t - TAKE) / 0.12)), size * (1 - ease((t - DONE + 0.1) / 0.1)))
-		if t < TAKE + 0.16 then
-			local q, m = c.base:PointToObjectSpace(own.last.Position), c.base:PointToObjectSpace(Cuddle.on(c, "Head", V3(0, 1.78, -1.75)))
-			own.note = string.format("%.2f S %.2f home %.2f %.2f таз %.2f %.2f пасть %.2f %.2f %.2f орех %.2f %.2f %.2f", t, c.S, c.home.LegBL3.Y, c.home.LegBL3.Z, c.home.Body.Y, c.home.Body.Z, m.X, m.Y, m.Z, q.X, q.Y, q.Z)
-		end
 	else
 		Props.hide(own.nut)
 	end

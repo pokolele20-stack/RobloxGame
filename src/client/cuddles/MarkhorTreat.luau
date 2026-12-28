@@ -139,7 +139,6 @@ function WAY.also(c: Cuddle.Scene, t: number)
 			local long = (far - near).Magnitude / LONG
 			local thin = WIDE * math.clamp((WIDE / long) ^ 0.5, 0.75, 1.15)
 			Props.put(own.whole, between(near, far, base.RightVector), V3(thin, long, thin))
-			local e, q = base:PointToObjectSpace(own.end_), base:PointToObjectSpace(mouth.Position) own.note = string.format("%.2f длина %.2f зазор %.2f %.2f / %.2f %.2f", t, (far - near).Magnitude, e.Y, e.Z, q.Y, q.Z)
 		else
 			Props.put(own.whole, mouth * CFrame.Angles(0, 0, pi / 2), WIDE * 0.6) -- гость бросил: всё козлу
 		end
@@ -173,10 +172,6 @@ function WAY.also(c: Cuddle.Scene, t: number)
 			own.on = own.on or skull:ToObjectSpace(own.tuft.at)
 			own.top = skull * own.on:Lerp(CF(0.1, 0.95, 0) * CFrame.Angles(0.15, 0.4, 0.35), ease((t - HAIR[2]) / 0.1))
 			Props.put(own.tuft, own.top, 0.5)
-			if t > PICK - 0.05 then
-				local p, q = base:PointToObjectSpace(own.top.Position), base:PointToObjectSpace(mouth.Position)
-				own.note = string.format("%.2f пучок %.2f %.2f %.2f пасть %.2f %.2f %.2f", t, p.X, p.Y, p.Z, q.X, q.Y, q.Z)
-			end
 		else
 			Props.drop(own.tuft)
 		end
