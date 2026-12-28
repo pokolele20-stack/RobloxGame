@@ -107,12 +107,12 @@ local WAY: Cuddle.Way = {
 		v.turn += V3(0, 0, 0.06 * hill(t, 6.2, 6.5, 9, 10) * sin(t * 6))
 	end,
 	cues = {
-		{ 1.0, function() Sound.play("hic", 1.6, 0.25) end }, { SHOOT + 0.02, function() Sound.play("hic", 1.9, 0.45) end }, { 2.0, function() Sound.play("bo_hum", 2.0, 0.25) end }, { YANK, function() Sound.play("hic", 1.3, 0.45) end },
+		{ 1.0, function() Sound.voice("leaf_pangolin", "puff", nil, 0.25) end }, { SHOOT + 0.02, function() Sound.voice("leaf_pangolin", "puff", nil, 0.45) end }, { 2.0, function() Sound.voice("leaf_pangolin", "soft", nil, 0.25) end }, { YANK, function() Sound.voice("leaf_pangolin", "puff", nil, 0.45) end },
 		{ THUNK, function(c: Cuddle.Scene)
 			Fx.burst(CF(Cuddle.on(c, "Head", V3(0, 3.0, -3.2))), 14, { color = Color3.fromHex("FFC53A"), color2 = Color3.fromHex("FFF0D2"), size = 0.7, life = 0.6, speed = 13, gravity = 26, spread = 180 })
 			Fx.shake(0.25) Sound.play("land", 1.6, 0.6) end },
 		{ 3.5, function(c) Kit.snow(c, 0.8, 0, 5, 0.8, 7) end }, { 3.86, function(c) Kit.snow(c, -0.8, 0, 5, 0.8, 7) end },
-		{ POP, function(c) Sound.play("click", 0.7, 0.7) Kit.snow(c, 0, Z + 0.8, 7, 0.9, 8) end }, { POP + 0.14, function(c) Kit.snow(c, 0, 1.4, 10, 1.1, 9) end }, { LICK + 0.02, function() Sound.play("hic", 1.7, 0.4) end }, { 6.4, function() Sound.play("bo_hum", 1.9, 0.25) end },
+		{ POP, function(c) Sound.play("click", 0.7, 0.7) Kit.snow(c, 0, Z + 0.8, 7, 0.9, 8) end }, { POP + 0.14, function(c) Kit.snow(c, 0, 1.4, 10, 1.1, 9) end }, { LICK + 0.02, function() Sound.voice("leaf_pangolin", "puff", nil, 0.4) end }, { 6.4, function() Sound.voice("leaf_pangolin", "soft", nil, 0.25) end },
 	},
 }
 

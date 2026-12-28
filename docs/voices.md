@@ -8,6 +8,7 @@
 - `tools/sound/voices.py`: качает записи, режет по паузам, накладывает слои, ровняет громкость, пишет `out/sound/voices1.ogg`, `voices2.ogg` и `src/shared/Voices.luau`. Нужны `numpy`, `scipy`, `ffmpeg` и `RBX_KEY_FILE`. `voices.py test yeti_king` пишет только его клипы в `out/sound/v/`.
 - `tools/sound/voices_check.py`: длина, пик, громкость каждого клипа и пары, которые легко спутать.
 - `src/shared/Voices.luau`: где в файлах какой голос. Руками не править.
+- Ласка, угощение и мяч (`src/client/cuddles`) зовут те же `call`, `big`, `soft`, `puff`.
 - `Sound.voice(кто, событие, место?, громче?, слышно до?)` в `src/client/Sound.luau`.
 
 Поменять голос: правка строки в `casting.py`, `voices.py`, `voices_check.py`, загрузка обоих файлов (`tools/roblox/upload_asset.sh out/sound/voices1.ogg Audio audio/ogg "..."`), новые id в `Assets.luau`. Старые id с новой таблицей не играют: места сдвинулись. Загрузок звука в месяц 100, один прогон тратит до двух.

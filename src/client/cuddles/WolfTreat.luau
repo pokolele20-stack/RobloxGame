@@ -103,8 +103,8 @@ local WAY: Cuddle.Way = {
 	end,
 	cues = {
 		{ 0.27, function(c) Kit.snow(c, -1, -2, 4, 0.7, 6) end }, { 0.43, function(c) Kit.snow(c, 1, -2, 4, 0.7, 6) end }, { 0.82, function(c) Kit.snow(c, 0, 2, 10, 1.1, 9) Sound.play("land", 1.3, 0.3) end },
-		{ LAY, function() Sound.play("click", 1.3, 0.35) end }, { 2.7, function() Sound.play("bo_hum", 1.9, 0.25) end }, { NOD + 0.04, function() Sound.play("click", 1.0, 0.45) end }, { FLICK, function() Sound.play("bo_breath", 1.7, 0.35) end },
-		{ 4.14, function(c) Kit.snow(c, 0, 1, 12, 1.2, 12) end }, { SNAP, function() Sound.play("click", 0.8, 0.7) end }, { SNAP + 0.02, function() Sound.play("bo_growl", 1.6, 0.3) end },
+		{ LAY, function() Sound.play("click", 1.3, 0.35) end }, { 2.7, function() Sound.voice("storm_wolf", "soft", nil, 0.25) end }, { NOD + 0.04, function() Sound.play("click", 1.0, 0.45) end }, { FLICK, function() Sound.voice("storm_wolf", "puff", nil, 0.35) end },
+		{ 4.14, function(c) Kit.snow(c, 0, 1, 12, 1.2, 12) end }, { SNAP, function() Sound.play("click", 0.8, 0.7) end }, { SNAP + 0.02, function() Sound.voice("storm_wolf", "call", nil, 0.3) end },
 		{ DOWN, function(c) Kit.snow(c, 0, -3, 24, 1.8, 16) Fx.shake(0.35) Sound.play("land", 0.9, 0.6) end }, { 5.38, function() Sound.play("click", 1.1, 0.35) end }, { 5.63, function() Sound.play("click", 1.15, 0.35) end },
 	},
 }

@@ -123,8 +123,8 @@ local WAY: Cuddle.Way = {
 	end,
 	cues = {
 		{ 0.42, function() Sound.play("click", 1.8, 0.25) end }, { HOP1[1], function(c) Kit.snow(c, 0, 0, 7, 0.9, 8) end }, { HOP1[2], function(c) Kit.snow(c, 0, -0.3, 6, 0.9, 8) Sound.play("land", 1.7, 0.25) end }, { HOP2[1], function(c) Kit.snow(c, 0, -0.3, 9, 1.0, 10) end }, { HOP2[2], function(c) Kit.snow(c, 0, 0.2, 9, 1.0, 9) Sound.play("land", 1.6, 0.3) end },
-		{ UP, function(c) Kit.snow(c, 0, 0.2, 14, 1.2, 12) Sound.play("bo_breath", 1.9, 0.3) end }, { TAKE, function() Sound.play("click", 1.2, 0.5) end }, { ON + 0.02, function(c) Kit.snow(c, 0, Z, 12, 1.1, 10) Sound.play("land", 1.2, 0.5) end },
-		{ DONE, function() Sound.play("bo_hum", 1.9, 0.3) end }, { OFF, function() Sound.play("bo_breath", 1.8, 0.3) end }, { DOWN, function(c) Kit.snow(c, 0, LAND, 14, 1.2, 11) Sound.play("land", 1.5, 0.4) end },
+		{ UP, function(c) Kit.snow(c, 0, 0.2, 14, 1.2, 12) Sound.voice("frost_jerboa", "puff", nil, 0.3) end }, { TAKE, function() Sound.play("click", 1.2, 0.5) end }, { ON + 0.02, function(c) Kit.snow(c, 0, Z, 12, 1.1, 10) Sound.play("land", 1.2, 0.5) end },
+		{ DONE, function() Sound.voice("frost_jerboa", "soft", nil, 0.3) end }, { OFF, function() Sound.voice("frost_jerboa", "puff", nil, 0.3) end }, { DOWN, function(c) Kit.snow(c, 0, LAND, 14, 1.2, 11) Sound.play("land", 1.5, 0.4) end },
 	},
 }
 for i, b in BITES do

@@ -89,12 +89,12 @@ local WAY: Cuddle.Way = {
 		v.hands.R = V3(0.12, 0.1, 0) * hill(t, 6.15, 6.2, 6.4, 6.45) * sin(t * 24)
 	end,
 	cues = {
-		{ 1.0, function() Sound.play("hic", 0.7, 0.3) end }, { GRAB, function() Sound.play("click", 0.9, 0.5) end }, { 2.02, function(c) Kit.snow(c, 0, 0, 8, 1.0, 9) Kit.snow(c, 0, Z + 0.4, 7, 0.9, 8) end }, { 2.62, function(c) Kit.snow(c, 0, Z - 0.8, 9, 1.0, 9) end }, { 3.18, function(c) Kit.snow(c, 0, 1, 10, 1.1, 10) Kit.snow(c, 0, Z + 0.4, 8, 0.9, 8) end },
-		{ 3.3, function() Sound.play("bo_growl", 1.9, 0.25) end },
+		{ 1.0, function() Sound.voice("snow_markhor", "call", nil, 0.3) end }, { GRAB, function() Sound.play("click", 0.9, 0.5) end }, { 2.02, function(c) Kit.snow(c, 0, 0, 8, 1.0, 9) Kit.snow(c, 0, Z + 0.4, 7, 0.9, 8) end }, { 2.62, function(c) Kit.snow(c, 0, Z - 0.8, 9, 1.0, 9) end }, { 3.18, function(c) Kit.snow(c, 0, 1, 10, 1.1, 10) Kit.snow(c, 0, Z + 0.4, 8, 0.9, 8) end },
+		{ 3.3, function() Sound.voice("snow_markhor", "call", nil, 0.25) end },
 		{ TEAR, function(c: Cuddle.Scene)
 			Fx.burst(c.base * CF(0, 3.6, -4.3), 26, { color = Color3.fromHex("EDC468"), color2 = Color3.fromHex("FFF0D2"), size = 0.9, life = 0.9, speed = 20, gravity = 22, spread = 180 })
 			Fx.shake(0.4) Sound.play("snow_hit", 1.5, 0.6) end },
-		{ SITS, function(c) Kit.snow(c, 0, SIT, 22, 1.8, 15) Sound.play("snow_hit", 0.8, 0.6) end }, { 4.3, function() Sound.play("bo_hum", 1.4, 0.3) end }, { PICK, function() Sound.play("click", 1.3, 0.4) end },
+		{ SITS, function(c) Kit.snow(c, 0, SIT, 22, 1.8, 15) Sound.play("snow_hit", 0.8, 0.6) end }, { 4.3, function() Sound.voice("snow_markhor", "soft", nil, 0.3) end }, { PICK, function() Sound.play("click", 1.3, 0.4) end },
 	},
 }
 

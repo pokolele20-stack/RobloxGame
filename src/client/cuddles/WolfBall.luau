@@ -163,9 +163,9 @@ local WAY: Cuddle.Way = {
 		v.hands.R = V3(0.12, 0, 0.22) * hill(t, 6.4, 6.6, 9, 10) * sin(t * 9)
 	end,
 	cues = {
-		{ 0.5, function(c) Kit.snow(c, 0.7, -4, 5, 0.7, 6) end }, { 0.86, function(c) Kit.snow(c, -0.6, -4, 5, 0.7, 6) end }, { THROW, function() Sound.play("bo_breath", 1.6, 0.3) end },
-		{ 1.45, function(c) Kit.snow(c, 0, 2, 12, 1.2, 13) Sound.play("bo_growl", 1.5, 0.3) end }, { BOUNCE, function(c) Kit.snow(c, 2.8, 13, 8, 1, 9) Sound.play("land", 1.5, 0.3) end }, { CATCH, function() Sound.play("click", 0.9, 0.5) end },
-		{ DOWN, function(c) Kit.snow(c, 0, 25, 14, 1.5, 14) end }, { 4.12, function(c) Kit.snow(c, 0, -3, 20, 1.8, 17) Sound.play("steam", 0.8, 0.5) end }, { 4.25, function(c) Kit.snow(c, 0, -7, 26, 2.2, 18) Fx.shake(0.6) Sound.play("snow_hit", 0.8, 0.7) end }, { 5.04, function(c) Kit.snow(c, 0, SIT, 14, 1.2, 12) end }, { 6.5, function() Sound.play("howl", 1.6, 0.3) end },
+		{ 0.5, function(c) Kit.snow(c, 0.7, -4, 5, 0.7, 6) end }, { 0.86, function(c) Kit.snow(c, -0.6, -4, 5, 0.7, 6) end }, { THROW, function() Sound.voice("storm_wolf", "puff", nil, 0.3) end },
+		{ 1.45, function(c) Kit.snow(c, 0, 2, 12, 1.2, 13) Sound.voice("storm_wolf", "call", nil, 0.3) end }, { BOUNCE, function(c) Kit.snow(c, 2.8, 13, 8, 1, 9) Sound.play("land", 1.5, 0.3) end }, { CATCH, function() Sound.play("click", 0.9, 0.5) end },
+		{ DOWN, function(c) Kit.snow(c, 0, 25, 14, 1.5, 14) end }, { 4.12, function(c) Kit.snow(c, 0, -3, 20, 1.8, 17) Sound.play("steam", 0.8, 0.5) end }, { 4.25, function(c) Kit.snow(c, 0, -7, 26, 2.2, 18) Fx.shake(0.6) Sound.play("snow_hit", 0.8, 0.7) end }, { 5.04, function(c) Kit.snow(c, 0, SIT, 14, 1.2, 12) end }, { 6.5, function() Sound.voice("storm_wolf", "big", nil, 0.3) end },
 	},
 }
 
