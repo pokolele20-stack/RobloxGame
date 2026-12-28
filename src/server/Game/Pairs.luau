@@ -26,9 +26,12 @@ local Duels = require(script.Parent.Duels)
 local HotEgg = require(script.Parent.HotEgg)
 
 local T = Net.T
-local Pairs = {}
+local Pairs = {
+	-- Поездка кончилась: сколько проехали от старта и сколько секунд. Ставит Together.
+	rode = nil :: ((driver: Player, guest: Player, far: number, secs: number) -> ())?,
+}
 
-type Pair = { driver: Player, guest: Player, built: number, ready: { [Player]: boolean }, on: boolean, hits: number, heads: number, last: number, saved: boolean, gone: boolean, egg: any, caught: number, given: boolean, foe: number, -- egg, caught, given: горячее яйцо (HotEgg). gone: уже не в санях, и ему заплачено. foe: на какую глыбу друг уже ответил
+type Pair = { driver: Player, guest: Player, built: number, went: number, ready: { [Player]: boolean }, on: boolean, hits: number, heads: number, last: number, saved: boolean, gone: boolean, egg: any, caught: number, given: boolean, foe: number, -- egg, caught, given: горячее яйцо (HotEgg). gone: уже не в санях, и ему заплачено. foe: на какую глыбу друг уже ответил
 	wheel: Player, own: number, heard: number, want: { [Player]: number }, deal: number? } -- кто рулит, сколько раз попал хозяин, когда пришла лента, кто на какой горке просит поменяться и на какой уже решено
 local QUIET, STUCK = 5, 60 -- столько секунд друг за рулём может молчать на ходу и столько, пока сани пойманы
 local SCENE = 5 -- смена мест длится не дольше
@@ -64,7 +67,7 @@ function Pairs.begin(driver: Player, guest: Player, world: number): boolean
 	if not r.ok then
 		return false
 	end
-	local pair: Pair = { driver = driver, guest = guest, built = Runs.now(), ready = {}, on = false, hits = 0, heads = 0, last = 0, saved = false, gone = false, egg = nil, caught = 0, given = false, foe = 0, wheel = driver, own = 0, heard = 0, want = {}, deal = nil }
+	local pair: Pair = { driver = driver, guest = guest, built = Runs.now(), went = 0, ready = {}, on = false, hits = 0, heads = 0, last = 0, saved = false, gone = false, egg = nil, caught = 0, given = false, foe = 0, wheel = driver, own = 0, heard = 0, want = {}, deal = nil }
 	local egg = HotEgg.offer(pair, r.data)
 	pairs[driver], pairs[guest] = pair, pair
 	Runs.held[guest] = true
@@ -93,6 +96,9 @@ local function pay(pair: Pair, s: any)
 		return
 	end
 	local far = math.floor(s.d)
+	if pair.on and Pairs.rode then
+		Pairs.rode(pair.driver, guest, far - s.from, Runs.now() - pair.went)
+	end
 	local most = Zones.list[Zones.indexAt(data.Best)].coin
 	local coins = 0
 	if pair.on and far - s.from >= 100 then
@@ -244,7 +250,7 @@ local function hand(pair: Pair)
 end
 
 local function go(pair: Pair)
-	pair.on = true
+	pair.on, pair.went = true, Runs.now()
 	Runs.go(pair.driver)
 	local at = Workspace:GetServerTimeNow() + Rules.LEAD_IN
 	Push("Pair.Go"):Fire(pair.driver, at)

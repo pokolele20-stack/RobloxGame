@@ -537,7 +537,7 @@ local function home()
 		stop()
 		local root = character()
 		if root then
-			root.CFrame = State.campSpawn()
+			root.CFrame = State.landing()
 			root.AssemblyLinearVelocity = Vector3.zero
 		end
 	end)

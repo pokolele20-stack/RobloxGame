@@ -1481,6 +1481,7 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: number, held: boolea
 	if pet.c < 0 then
 		pet.c = if held then pet.rest(clock) % LONG else clock
 		before = pet.c
+		pet.at = act.base * pet.path(pet.c).at -- двор замер, пока зверя строили: здоровается на своём месте, а не в начале координат
 	end
 	local hold = pet.hold
 	if held then

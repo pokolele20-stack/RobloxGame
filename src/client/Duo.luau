@@ -95,9 +95,10 @@ function Duo.step(dt: number)
 	later.label.Text = if left > 0 then tostring(left) else L.t("duo_later")
 end
 
-function Duo.show(go: (() -> ())?)
+-- again: игрок сам открыл окно ещё раз, закрыть можно сразу.
+function Duo.show(go: (() -> ())?, again: boolean?)
 	Duo.close()
-	after, clock = go, 0
+	after, clock = go, if again then HOLD else 0
 	Hud.quiet(true)
 	local f = Ui.sheet(layer, UDim2.fromScale(0.5, if Ui.phone() then 0.5 else 0.52), UDim2.fromOffset(WIDE, TALL), nil, C.orange, Ui.fill(WIDE, TALL, true))
 	f.Name = "Duo"
@@ -123,13 +124,22 @@ function Duo.show(go: (() -> ())?)
 			hand = DrillHud.mitten(pic)
 		end
 	end
-	-- Шестая клетка: позвать прямо сейчас. Пока приглашать нельзя, кнопка просто закрывает окно.
+	-- Шестая клетка: позвать прямо сейчас. Друг уже здесь: сразу зов в сани или выбор, начатый заезд отменяется, иначе он уехал бы без друга.
+	-- Никого нет: приглашение Roblox. Звать нельзя совсем: кнопка просто закрывает окно.
 	local x, y = 822, 346
 	Ui.sticker(f, "sled_husky", UDim2.fromOffset(x + 197, y + 52), UDim2.fromOffset(136, 136)).Rotation = -5
-	local call = Hud.invite
+	local call = Hud.mate and Hud.mate() ~= nil or Hud.invite ~= nil
 	local big = Ui.button(f, L.t(if call then "duo_call" else "duo_ok"), UDim2.fromOffset(x, y + 100), UDim2.fromOffset(394, 96), C.green, function()
-		if call then
-			call()
+		local kind = Hud.mate and Hud.mate()
+		if Hud.friend_ and (kind == "one" or kind == "many") then
+			after = nil
+			Duo.close()
+			Hud.friend_()
+			return
+		elseif Hud.friend_ and kind then
+			Hud.friend_()
+		elseif Hud.invite then
+			Hud.invite()
 		end
 		leave()
 	end, { px = Ui.fitpx(L.t("duo_call"), 340, 40, true) })

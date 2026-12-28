@@ -79,6 +79,15 @@ function Save.check(all: { [string]: any }): { string }
 	number(data.Gifts, "Sec", 0, 1e6)
 	number(data.HotEgg, "Day", -1, 1e9)
 	number(data.HotEgg, "Got", 0, 1e6, true)
+	number(data.Pals, "Day", -1, 1e9)
+	number(data.Pals, "Got", 0, 1e6, true)
+	if type(data.Pals.List) ~= "table" then
+		data.Pals.List = {}
+		table.insert(fixed, "Pals")
+	end
+	for id in data.Pals.List do
+		number(data.Pals.List, id, 1, 2, true)
+	end
 	for i in Balance.PITY do
 		number(data.Pity, i, 0, 1e6, true)
 	end
