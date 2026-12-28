@@ -304,21 +304,29 @@ local function details(b: Frame, data: any)
 	local uid = selected :: string
 	local pet = data.pets[uid]
 	local rarity = PetData.pets[pet.s].rarity
+	-- Умения картинками: сначала свои, за ними то, что даёт ступень. Нажал на картинку, под ней написано, что она даёт.
+	local skills = Skills.own(pet.s)
+	local own = #skills
+	if pet.g then
+		table.move(Skills.of(pet.g), 1, 9, own + 1, skills)
+	end
+	local rich = #skills > 0
 	local side, wide = aside(b, if pet.g and pet.g ~= "eternal" then Ui.TIER[pet.g] else Ui.RANK[rarity])
 	-- На телефоне карточка ниже и шире: зверь слева, имя и бирки справа от него.
 	Ui.rays(side, if big then UDim2.fromOffset(92, 80) else UDim2.fromScale(0.5, 0.21), 0.3)
 	local level = PetData.level(pet.x)
-	local size = if big then (if pet.g then 164 else 206) elseif pet.g then 162 else 238
-	PetIcon.pet(side, pet.s, pet.m, if big then UDim2.fromOffset(if pet.g then 84 else 100, if pet.g then 72 else 96) else UDim2.new(0.5, 0, 0, if pet.g then 66 else 90), UDim2.fromOffset(size, size))
+	local size = if big then (if rich then 164 else 206) elseif rich then 162 else 238
+	PetIcon.pet(side, pet.s, pet.m, if big then UDim2.fromOffset(if rich then 84 else 100, if rich then 72 else 96) else UDim2.new(0.5, 0, 0, if rich then 66 else 90), UDim2.fromOffset(size, size))
 	local skillY, ageY, goY = if big then 158 else 150, if big then 206 else 234, if big then 246 else 286
 	local tagX, tagY = if big then 190 else -8, if big then 56 else 12
 	if pet.g then
 		local tier = L.name(PetData.TIER[pet.g])
 		Ui.tag(side, tier, UDim2.fromOffset(tagX, tagY + 40), 21, Ui.TIER[pet.g], nil, 3)
-		-- Умения картинками. Нажал на картинку, под ней написано, что она даёт.
-		local skills = Skills.of(pet.g)
+	end
+	if rich then
 		local line = Ui.text(side, "", UDim2.fromOffset(8, skillY + 24), UDim2.new(1, -16, 0, 24), 17)
 		local shown: { any } = {}
+		local step = (wide - 16) / #skills
 		for i, skill in skills do
 			local b: any
 			local function show()
@@ -329,11 +337,11 @@ local function details(b: Frame, data: any)
 				line.Text = skill.text
 				line.TextSize = Ui.fitpx(skill.text, wide - 20, 18, true)
 			end
-			b = Ui.button(side, "", UDim2.new(0.5, (i - (#skills + 1) / 2) * math.min(56, 300 / #skills), 0, skillY), UDim2.fromOffset(math.min(50, 300 / #skills - 4), 52), Ui.INK, show, { anchor = MIDDLE, pic = "octo" })
-			Ui.sticker(b.frame, skill.pic, UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(48, 48))
+			b = Ui.button(side, "", UDim2.new(0.5, (i - (#skills + 1) / 2) * math.min(56, step), 0, skillY), UDim2.fromOffset(math.min(50, step - 4), 52), Ui.INK, show, { anchor = MIDDLE, pic = "octo" })
+			Ui.sticker(b.frame, skill.pic, UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(math.min(48, step), math.min(48, step)))
 			b.frame.Name = "Skill"
 			table.insert(shown, b)
-			if i == math.min(2, #skills) then
+			if i == (if own > 0 then 1 else math.min(2, #skills)) then
 				show()
 			end
 		end

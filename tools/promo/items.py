@@ -42,8 +42,8 @@ def Magnet():
     return '#2f7bff'
 def Drakkar(): prop('sled_drakkar', (0, 0, 0), -38, 1); return '#ffc23a'
 def Lucky(): beast('frost_jerboa', (0, 0, 0), 14, 6, JOY, 1.1, look='gold'); return '#36c25a'
-def StarterPack(): beast('hoop_cobra', (.6, 0, 2), -20, 9, (), 1.2); prop('potion_speed', (-4.4, 0, -4), 0, 1.1, glow=1.4); prop('potion_coins', (-1.4, 0, -5.4), 20, 1.1, glow=1.4); return '#ff9c2a'
-def PhoenixPack(): beast('shatter_bull', (0, 0, 0), 24, 9, (), 1); return '#e8502e'
+def StarterPack(): beast('hoop_cobra', (.6, 0, 2), -20, 9, (), 1.2); prop('potion_speed', (-4.4, 0, -4), 0, 1.1, glow=1.4); prop('potion_coins', (-1.4, 0, -5.4), 20, 1.1, glow=1.4); return '#3e8cf0'
+def PhoenixPack(): beast('shatter_bull', (0, 0, 0), -26, 9, (), 1, glow=.5); return '#e8502e'
 def TrackReroll(): prop('sign', (0, 0, 0), 14, 1); return '#3fa9ff'
 def Lasso():
     T = np.linspace(0, 1, 90); tube([(3.0 * math.cos(a) * 1.15, 4.8 + 2.3 * math.sin(a), .5 * math.sin(a * 2)) for a in np.linspace(-math.pi / 2, 3 * math.pi / 2, 60)], .3, lambda i: '#e0a65a' if i % 4 < 2 else '#b9793a')
