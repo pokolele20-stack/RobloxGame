@@ -42,7 +42,7 @@ local function near(player: Player, plot: number, id: string): boolean
 	return Places.near(player, (Bluff.at(plot, id) * CFrame.new(0, 3, 0)).Position, Bluff.REACH[id])
 end
 local function walk(player: Player, plot: number, id: string): number
-	return math.clamp(Places.far(player, Bluff.at(plot, id) * Bluff.STAND[id]) / Bluff.WALK, 0.35, 2.4)
+	return math.clamp(Places.far(player, Bluff.spot(plot, id)) / Bluff.WALK, 0.35, 2.4)
 end
 
 ---------------------------------------------------------------------------
@@ -153,6 +153,13 @@ local function ready(player: Player): P.Data?
 	local data = P.get(player)
 	return if data and data.Intro then data else nil
 end
+-- Хозяин у шара смотрит сцену: машет вслед или встречает. Уйти можно в любой миг, шар летит сам.
+local function watch(player: Player, kind: string, at: number, long: number)
+	local plot = player:GetAttribute("Plot") :: number?
+	if plot and near(player, plot, "balloon") then
+		Places.set(player, "balloon", kind, plot, walk(player, plot, "balloon"), long, nil, at)
+	end
+end
 -- Летят все свободные, сколько влезло. Выбирать нечего.
 local function send(player: Player): Net.Result
 	local data = ready(player)
@@ -165,6 +172,7 @@ local function send(player: Player): Net.Result
 	end
 	player:SetAttribute("Down", nil)
 	P.changed(player)
+	watch(player, "send", (data.Trek.Fly :: any).from, Bluff.SEND)
 	return Net.ok()
 end
 local function call(player: Player): Net.Result
@@ -186,6 +194,7 @@ local function call(player: Player): Net.Result
 	if data.Trek.Step > got.step then
 		Pets.fillNests(player)
 	end
+	watch(player, "call", data.Trek.Down, Bluff.HOME)
 	return Net.ok(got)
 end
 -- Варит хозяин, даром.
@@ -226,5 +235,6 @@ function Trek.Init()
 	Places.add("scope", { use = look, gone = off(eyes) })
 	Places.add("kettle", { use = eat })
 	Places.add("horn", { use = blow })
+	Places.add("balloon", { use = function() end }) -- сюда ставят только отправка и возвращение
 end
 return Trek

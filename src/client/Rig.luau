@@ -79,6 +79,12 @@ function Rig.tall(id: string): number
 	return if source then (source:GetAttribute("Size") :: Vector3).Y else 8
 end
 
+-- Тело без крыльев и хвоста, каким оно вылеплено.
+function Rig.core(id: string): Vector3
+	local source = Models:FindFirstChild(id)
+	return source and ((source:GetAttribute("Core") or source:GetAttribute("Size")) :: Vector3) or Vector3.one * 5
+end
+
 -- Запасная фигура, если модели ещё нет в сборке.
 local function placeholder(id: string): Model
 	local model = Instance.new("Model")

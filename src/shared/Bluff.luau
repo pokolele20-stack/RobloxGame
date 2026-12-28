@@ -10,20 +10,26 @@ Bluff.Z = 158 -- середина уступа от середины участ�
 Bluff.WIDE, Bluff.EDGE, Bluff.BACK, Bluff.FOOT = 72, -15, 30, 45 -- кромка, конец ровного места, подножие ската к горам
 Bluff.STAIRS = { low = -21.5, high = -8.4, wide = 14 }
 
--- Плоскость снега: x, z и поворот в градусах. stand стоит во дворе.
+-- Плоскость снега: x, z и поворот в градусах. balloon: середина корзины, ткань лежит за ней на скате.
 Bluff.AT = {
-	stove = { 21, 6, 0 }, wheel = { -22.5, 9, 0 }, trail = { 9.5, 19, 180 }, home = { 2.5, 28, 14 }, kettle = { -2.6, 4.5, 0 }, scope = { -33, -10, 8 }, horn = { 14, 27, 160 }, stand = { 18.5, -130, 0 },
+	balloon = { 22, 12, 0 }, stove = { 0, 19, 0 }, wheel = { -21.5, 6, 0 }, home = { -28, 28, 14 }, kettle = { -9.5, -10.5, -90 }, scope = { -33, -12, 8 }, horn = { -15.5, 27, 160 }, stand = { 31, -10, 0 },
 } :: { [string]: { number } }
+Bluff.SIZE = { stove_3 = 0.75, home_2 = 0.8, kettle_2 = 0.75 } :: { [string]: number } -- размер против вылепленного
 -- На каком расстоянии от середины постройки работает её кнопка и где у неё встают (в осях постройки).
-Bluff.REACH = { wheel = 21, kettle = 11, scope = 12, horn = 10, trail = 13, home = 15 } :: { [string]: number }
-Bluff.STAND = { kettle = V3(0, 0, -5.4), scope = V3(0, 0, -5), horn = V3(0, 0, -4), trail = V3(0, 0, -5), home = V3(0, 0, -8) } :: { [string]: Vector3 }
+Bluff.REACH = { balloon = 19, wheel = 21, kettle = 11, scope = 12, horn = 10, home = 15 } :: { [string]: number }
+Bluff.STAND = { balloon = V3(-8.5, 0, -12.5), kettle = V3(0, 0, -4.6), scope = V3(0, 0, -5), horn = V3(0, 0, -4), home = V3(0, 0, -8) } :: { [string]: Vector3 }
+Bluff.CURIO = { 9.5, -12.9, 1.9 } -- находки в ряд по кромке: первая, z и шаг
 
 function Bluff.frame(plot: number): CFrame
 	return Plots.frame(plot) * CF(0, Bluff.HIGH, Bluff.Z)
 end
 function Bluff.at(plot: number, id: string): CFrame
 	local p, m = Bluff.AT[id], -Plots.side(plot)
-	return Bluff.frame(plot) * CF(p[1] * m, if id == "stand" then 0.45 - Bluff.HIGH else 0.12, p[2]) * A(0, math.rad(p[3]) * m, 0)
+	return Bluff.frame(plot) * CF(p[1] * m, 0.12, p[2]) * A(0, math.rad(p[3]) * m, 0)
+end
+function Bluff.spot(plot: number, id: string): Vector3 -- где встаёт игрок
+	local s = Bluff.STAND[id]
+	return Bluff.at(plot, id) * V3(s.X * -Plots.side(plot), s.Y, s.Z)
 end
 
 -- Карусель: место i на ступени stage, пока она не повернулась. ORDER: первые двое садятся друг против друга.
@@ -74,5 +80,6 @@ function Bluff.unpack(a: number): (number, number)
 end
 Bluff.WALK, Bluff.HOP = 5, 0.55 -- шаг к месту, прыжок в седло
 Bluff.EAT, Bluff.BLOW, Bluff.ATE = 3.2, 3.4, 600 -- съел миску, протрубил, сколько держится суп
+Bluff.SEND, Bluff.HOME = 8.4, 6.9 -- сколько хозяин смотрит, как шар улетает и как садится
 
 return Bluff

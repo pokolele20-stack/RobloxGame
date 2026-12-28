@@ -16,4 +16,5 @@ end
 function Env.view(): Vector2
 	return if test then test.view else (Workspace.CurrentCamera :: Camera).ViewportSize
 end
+Env.film = false -- камеру держит сцена у шара
 return Env

@@ -45,6 +45,7 @@ export type Def = {
 	step: ((number, number) -> ())?, -- каждый шаг, пока место близко: до тел
 	after: ((number, number) -> ())?, -- и после тел
 	quit: (() -> ())?,
+	swift: number?, -- за сколько секунд камера игры становится камерой сцены, обычно 1,2
 }
 local defs: { [string]: Def } = {}
 local all: { [Player]: One } = {}
@@ -358,7 +359,7 @@ local function lens(dt: number)
 		local v = cam
 		if at and v then
 			v.t += dt
-			local w = ease(v.t / 1.2)
+			local w = ease(v.t / (def.swift or 1.2))
 			c.CFrame, c.FieldOfView = v.from:Lerp(at, w) * Fx.shakeOffset(dt), v.fov + (fov - v.fov) * w
 			return
 		end

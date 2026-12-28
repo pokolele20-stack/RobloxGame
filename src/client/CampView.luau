@@ -1359,6 +1359,12 @@ function Camp.update(dt: number, inCamp: boolean)
 						p.owed = 0
 						continue
 					end
+					if Env.film and not away and (p.at.Position - eye).Magnitude < 60 then -- камера шара летит над настилом: бегуны ей не мешают
+						p.owed = 0
+						fade(p.mill.model, p.faint, 1, dt)
+						p.faint = fade(p.rig.model, p.faint, 1, dt)
+						continue
+					end
 					if away then
 						-- Звери уехали: на площадке остаются пустые дорожки.
 						if not plot.gone then

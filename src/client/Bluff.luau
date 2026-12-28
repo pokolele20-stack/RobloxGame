@@ -1,5 +1,5 @@
 --!strict
--- Уступ за настилом: стройка хозяина у всех на виду. Строится по одной вещи за кадр по атрибутам игрока (Camp, Out, Stove, Spin, Soup, Stand).
+-- Уступ за настилом: стройка хозяина у всех на виду и его шар. Строится по одной вещи за кадр по атрибутам игрока (Camp, Fly, Down, Stove, Spin, Soup, Stand, Curios).
 -- Садиться на карусель, есть суп, трубить и смотреть в трубу может любой: занятия идут через Place, позы в BluffMan.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -9,6 +9,7 @@ local PetData = require(Shared:WaitForChild("PetData"))
 local Plots = require(Shared:WaitForChild("Plots"))
 local Trek = require(Shared:WaitForChild("Trek"))
 local Animator = require(script.Parent.Animator)
+local Balloon = require(script.Parent.Balloon)
 local Env = require(script.Parent.Env)
 local Fx = require(script.Parent.Fx)
 local Hatch = require(script.Parent.Hatch)
@@ -21,6 +22,7 @@ local Sound = require(script.Parent.Sound)
 local Stance = require(script.Parent.Stance)
 local State = require(script.Parent.State)
 local TrackView = require(script.Parent.TrackView)
+local Ui = require(script.Parent.Ui)
 
 local Bluff = {}
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
@@ -30,17 +32,15 @@ local SOUP = { Color3.fromHex("9BE8FF"), Color3.fromHex("FF9A5C"), Color3.fromHe
 
 local root = Instance.new("Folder")
 root.Name = "Bluffs"
-type Thing = { stage: number, folder: Folder, at: CFrame, born: number?, drop: number }
+type Thing = { stage: number, folder: Folder, at: CFrame, drop: number }
 export type Site = {
-	player: Player, plot: number, folder: Folder, frame: CFrame, camp: string, built: { [string]: number }, things: { [string]: Thing }, todo: { () -> () }, fresh: boolean,
-	wheel: Rig.Rig?, turn: number, spin: string, moved: boolean, eggs: string, list: { { egg: string, at: number, spot: CFrame } }, stand: string, statue: Rig.Rig?,
-	steam: ParticleEmitter?,
+	player: Player, plot: number, folder: Folder, frame: CFrame, step: number, stones: number, built: { [string]: number }, things: { [string]: Thing }, todo: { () -> () },
+	air: Balloon.Air?, host: Balloon.Host?, finds: string, found: Folder?,
+	wheel: Rig.Rig?, turn: number, spin: string, moved: boolean, eggs: string, list: { { egg: string, at: number, spot: CFrame } }, stand: string, statue: Rig.Rig?, pose: CFrame?,
+	steam: ParticleEmitter?, heap: number, -- heap: на сколько камни подняли памятник
 }
 local sites: { [Player]: Site } = {}
 Bluff.sites = sites
--- Окно походов: ставит Windows. id: постройка, к которой прокрутить.
-Bluff.open = nil :: ((id: string?) -> ())?
-
 function Bluff.hear(at: Vector3, name: string, pitch: number?, loud: number?, far: number?)
 	local w = 1 - clamp(((at - Env.camera().CFrame.Position).Magnitude - 40) / (far or 90), 0, 1)
 	if w > 0.02 then
@@ -96,9 +96,26 @@ local function model(id: string, stage: number): string
 			return `{id}_{k}`
 		end
 	end
-	return "stake"
+	return "stand_2"
 end
 Bluff.model = model
+
+-- Камни под памятником: первые двенадцать видно, дальше растёт число на табличке.
+local STONE, SLAB = { Color3.fromHex("8C9ABA"), Color3.fromHex("9DABC9"), Color3.fromHex("7C8AAC") }, 0.62
+local function heap(s: Site, at: CFrame, f: Folder)
+	local n = min(s.stones, Trek.STONES)
+	for i = 1, n do
+		local wide = 12.6 - 0.18 * (n - i) - 0.5 * ((i * 7) % 3)
+		local slab = Make.part(V3(wide, SLAB, wide - 0.6), at * CF(0.25 * sin(i * 2.1), (n - i + 0.5) * SLAB, 0.25 * sin(i * 3.7)) * A(0, i * 1.9 % 0.5 - 0.25, 0), STONE[i % 3 + 1], f)
+		slab.Name = "Slab"
+	end
+	if n > 0 then
+		block(V3(12, n * SLAB, 12), at * CF(0, n * SLAB / 2, 0), f)
+		local plate = Make.part(V3(4.4, 1.9, 0.3), at * CF(0, n * SLAB + 1.1, -5.95), WOOD, f)
+		local g = Ui.new("SurfaceGui", { Face = Enum.NormalId.Front, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 40, LightInfluence = 0.4, MaxDistance = 200 }, plate)
+		Ui.text(g, tostring(s.stones), UDim2.fromScale(0.05, 0.05), UDim2.fromScale(0.9, 0.9), 60).TextScaled = true
+	end
+end
 
 local function place(s: Site, id: string, stage: number)
 	local old = s.things[id]
@@ -106,22 +123,18 @@ local function place(s: Site, id: string, stage: number)
 		old.folder:Destroy()
 		s.things[id] = nil
 	end
-	local own = s.player == Env.player
 	if id == "wheel" and s.wheel then
 		s.wheel:destroy()
 		s.wheel = nil
 	end
-	if stage == 0 and not own or stage == 0 and (id == "stand") then
+	if stage == 0 then
 		return
 	end
 	local f = Instance.new("Folder")
 	f.Name = id
 	local at = Rules.at(s.plot, id)
-	local thing: Thing = { stage = stage, folder = f, at = at, born = if s.fresh then nil else os.clock(), drop = 0 }
-	s.things[id] = thing
-	if stage == 0 then
-		Rig.static("stake", nil, at, nil, f)
-	elseif id == "wheel" then
+	s.things[id] = { stage = stage, folder = f, at = at, drop = 0 }
+	if id == "wheel" then
 		local rig = Rig.new(model(id, stage))
 		s.wheel, s.moved = rig, true
 		rig:place(at)
@@ -130,25 +143,31 @@ local function place(s: Site, id: string, stage: number)
 		p.Shape = Enum.PartType.Cylinder
 	else
 		local name = model(id, stage)
-		Rig.static(name, nil, at, nil, f)
-		Make.support(name, at, 1, f)
+		local k = Balloon.size(name)
+		if id == "stand" then
+			heap(s, at, f)
+			s.heap = min(s.stones, Trek.STONES) * SLAB
+			at *= CF(0, s.heap, 0)
+		end
+		Rig.static(name, Rig.tall(name) * k, at, nil, f)
+		Make.support(name, at, k, f)
 	end
 	if id == "kettle" and stage > 0 then
-		local steam = Make.emitter(Make.anchor(at * CF(0, 7, 0), f), { color = SOUP[stage], color2 = WHITE, size = 1.5, life = 2.4, speed = 4, spread = 16, rate = 6, smoke = true, gravity = -1 })
+		local steam = Make.emitter(Make.anchor(at * CF(0, 5.4, 0), f), { color = SOUP[stage], color2 = WHITE, size = 1.5, life = 2.4, speed = 4, spread = 16, rate = 6, smoke = true, gravity = -1 })
 		steam.Enabled = false
 		s.steam = steam
 	elseif id == "stove" and stage > 0 then
-		Make.emitter(Make.anchor(at * CF(0, ({ 12, 16, 17.5 })[stage], ({ 1, 8, 9.6 })[stage]), f), { color = WHITE, color2 = Color3.fromHex("D6E4F6"), size = 1.4, life = 2.6, speed = 4, spread = 12, rate = 4, smoke = true, gravity = -1 })
+		Make.emitter(Make.anchor(at * CF(0, ({ 12, 16, 17.6 })[stage], ({ 1, 7.6, 7.5 })[stage]), f), { color = WHITE, color2 = Color3.fromHex("D6E4F6"), size = 1.4, life = 2.6, speed = 4, spread = 12, rate = 4, smoke = true, gravity = -1 })
 	elseif id == "home" and stage > 0 then
 		local l = Instance.new("PointLight")
 		l.Color, l.Range, l.Brightness = Color3.fromHex("FFC46B"), 18, 1.4
-		l.Parent = Make.anchor(at * CF(0, 4, -7), f)
+		l.Parent = Make.anchor(at * CF(0, 3.4, -5.6), f)
 	end
 	f.Parent = s.folder
 end
 
 -- Яйца на печи: сидят, а готовое подпрыгивает.
-local NEST: { { { number } } } = { { { -4.9, 0.75, -2 } }, { { 6.6, 0.9, -4.4 }, { -6.6, 0.9, -4.4 } }, { { -7.6, 0.9, -7 }, { 7.6, 0.9, -7 }, { -11.4, 0.9, -5 }, { 11.4, 0.9, -5 } } }
+local NEST: { { { number } } } = { { { -4.9, 0.75, -2 } }, { { 6.6, 0.9, -4.4 }, { -6.6, 0.9, -4.4 } }, { { -5.7, 0.7, -5.3 }, { 5.7, 0.7, -5.3 }, { -8.8, 0.7, -3.8 }, { 8.8, 0.7, -3.8 } } }
 local nests: { [Site]: { { rig: Rig.Rig, at: CFrame, ready: number, hop: boolean } } } = {}
 local function eggs(s: Site)
 	for _, n in nests[s] or {} do
@@ -187,11 +206,55 @@ local function statue(s: Site)
 	end
 	local coat = if COAT[stage] == "" then mutation else COAT[stage]
 	local rig = Rig.new(species :: string, min(7.4, Rig.heightFor(species :: string, 9)), nil, coat, species)
-	local at = Rules.at(s.plot, "stand") * CF(0, ({ 5.45, 5.45, 5.45 })[stage], 0) * A(0, -0.5 * Plots.side(s.plot), 0)
+	local at = Rules.at(s.plot, "stand") * CF(0, 5.45 + s.heap, 0) * A(0, -0.5 * Plots.side(s.plot), 0)
 	for _ = 1, 12 do
 		Animator.step(rig, 1 / 30, at, "idle", 0)
 	end
 	s.statue = rig
+	s.pose = at
+end
+
+-- Находки из мешка стоят в ряд по кромке. Последняя сначала лежит там, куда скатилась.
+local function finds(s: Site)
+	if s.found then
+		s.found:Destroy()
+	end
+	local f = Instance.new("Folder")
+	f.Name = "Finds"
+	local c, m = Rules.CURIO, -Plots.side(s.plot)
+	for k = 1, #s.finds do
+		local w = tonumber(string.sub(s.finds, k, k)) or 1
+		local id = Balloon.FIND[w]
+		if Rig.exists(id) then
+			Rig.static(id, Rig.tall(id) * 0.8, s.frame * CF((c[1] + (w - 1) * c[3]) * m, 0.1, c[2]) * A(0, 0.4 * sin(w * 2.7), 0), nil, f)
+		end
+	end
+	f.Parent = s.folder
+	s.found = f
+end
+
+-- Стоящее вдавлено в снег на y: под упавшим мешком.
+local function lower(s: Site, id: string, y: number)
+	local thing = s.things[id]
+	if not thing or thing.drop == y then
+		return
+	end
+	local step = V3(0, y - thing.drop, 0)
+	thing.drop = y
+	for _, p in thing.folder:GetDescendants() do
+		if p:IsA("BasePart") and p.Name ~= "Firm" then
+			p.CFrame += step
+		end
+	end
+	if id == "wheel" then
+		s.moved = true
+	elseif id == "stand" and s.statue and s.pose then
+		s.statue:place(s.pose + V3(0, y, 0))
+	elseif id == "stove" then
+		for _, n in nests[s] or {} do
+			n.rig:place(n.at + V3(0, y, 0))
+		end
+	end
 end
 
 local function clear(s: Site)
@@ -205,10 +268,42 @@ local function clear(s: Site)
 	if s.statue then
 		s.statue:destroy()
 	end
+	if s.air then
+		Balloon.destroy(s.air)
+	end
 	s.folder:Destroy()
 end
 local function text(player: Player, name: string): string
 	return (player:GetAttribute(name) :: string?) or ""
+end
+-- Пока шар несёт мешок, на уступе стоит прежнее: новое появляется там, где мешок раскрылся.
+local function settle(s: Site, now: number)
+	local step, _, stones = Trek.read(text(s.player, "Camp"))
+	local land = Trek.readDown(text(s.player, "Down"))
+	if land then
+		local next = Trek.next(land.step)
+		if now < land.at + (if next.id == "stand" then Balloon.HIT + 0.05 else Balloon.SHOWN) then
+			step, stones = land.step, land.stones
+		end
+	end
+	if s.step == step and s.stones == stones then
+		return
+	end
+	local was, all = s.built, s.step < 0
+	local pile = s.stones ~= stones
+	s.step, s.stones, s.built = step, stones, Trek.built(step)
+	for _, id in Trek.IDS do
+		if all or was[id] ~= s.built[id] or id == "stand" and pile then
+			table.insert(s.todo, function()
+				place(s, id, s.built[id])
+				if id == "stand" then
+					statue(s)
+				elseif id == "stove" then
+					eggs(s)
+				end
+			end)
+		end
+	end
 end
 local function sync(player: Player)
 	local plot = player:GetAttribute("Plot") :: number?
@@ -224,29 +319,25 @@ local function sync(player: Player)
 	if not s then
 		local f = Instance.new("Folder")
 		f.Name, f.Parent = "Bluff_" .. player.Name, root
-		local new: Site = { player = player, plot = plot, folder = f, frame = Rules.frame(plot), camp = "", built = Trek.read(nil), things = {}, todo = {}, fresh = true, wheel = nil, turn = 0, spin = "", moved = true, eggs = "", list = {}, stand = "", statue = nil, steam = nil }
+		local new: Site = { player = player, plot = plot, folder = f, frame = Rules.frame(plot), step = -1, stones = 0, built = Trek.built(0), things = {}, todo = {}, wheel = nil, turn = 0, spin = "", moved = true, eggs = "", list = {}, stand = "", statue = nil, steam = nil, air = nil, host = nil, finds = "", found = nil, heap = 0, pose = nil }
 		sites[player], s = new, new
 		table.insert(new.todo, function()
 			ground(new)
 		end)
+		table.insert(new.todo, function()
+			local h: Balloon.Host = { player = player, plot = plot, own = player == Env.player, folder = f, step = 0, stones = 0, busy = false, name = model, hear = hear, lower = function(id: string, y: number)
+				lower(new, id, y)
+			end }
+			new.host, new.air = h, Balloon.new(h)
+		end)
 	end
-	local camp = text(player, "Camp")
-	camp = if camp == "" then "1" else camp
-	if s.camp ~= camp then
-		local was, now = s.built, Trek.read(camp)
-		for _, b in Trek.BUILDS do
-			if s.camp == "" or was[b.id] ~= now[b.id] then
-				table.insert(s.todo, function()
-					place(s, b.id, s.built[b.id])
-					if b.id == "stand" then
-						statue(s)
-					elseif b.id == "stove" then
-						eggs(s)
-					end
-				end)
-			end
-		end
-		s.camp, s.built = camp, now
+	settle(s, Place.now())
+	local got = text(player, "Curios")
+	if s.finds ~= got and text(player, "Down") == "" or s.finds == "" and got ~= "" and not s.found and s.step >= 0 and not s.todo[1] and not (s.air and s.air.find) then
+		s.finds = got
+		table.insert(s.todo, function()
+			finds(s)
+		end)
 	end
 	local list, figure = text(player, "Stove"), text(player, "Stand")
 	if s.eggs ~= list then
@@ -287,7 +378,8 @@ local function wheel(s: Site, now: number, seen: boolean)
 			rig:shift(`Seat{k + 1}`, A(0, yaw, 0) * CF(0, Rules.bob(k, turn), 0))
 		end
 	end
-	rig:place(Rules.at(s.plot, "wheel"))
+	local thing = s.things.wheel :: Thing?
+	rig:place(Rules.at(s.plot, "wheel") + V3(0, if thing then thing.drop else 0, 0))
 end
 
 ---------------------------------------------------------------------------
@@ -305,8 +397,7 @@ local function body(one: Place.One): Man.Body
 	return { k = one.doll.k, stand = one.doll.d.stand }
 end
 local function spot(plot: number, id: string): CFrame -- место у постройки, лицом к ней
-	local at = Rules.at(plot, id)
-	local p = at * Rules.STAND[id]
+	local at, p = Rules.at(plot, id), Rules.spot(plot, id)
 	return CFrame.lookAt(p, V3(at.Position.X, p.Y, at.Position.Z))
 end
 local REST = { s = Stance.REST, o = {} }
@@ -376,6 +467,35 @@ local function peer(one: Place.One, m: Place.Mark, t: number): (CFrame, Stance.S
 	return out.at, out.s, out.o, out.name, out.soft
 end
 
+-- У шара: провожает и встречает. Камеру сцены держит Place, пока игрок не сошёл с места.
+local function watch(one: Place.One, m: Place.Mark, t: number): (CFrame, Stance.Spec, any, string, number?)
+	local s = host(m.a)
+	local air = s and s.air
+	if not s or not air then
+		return one.start, REST.s, REST.o, "none", nil
+	end
+	local stand = Rules.spot(m.a, "balloon")
+	local face = air.at.Position
+	local up = air.head.mouth() + V3(0, 5, 0)
+	if m.kind == "call" and air.land then
+		local id = Trek.next(air.land.step).id
+		face = Rules.at(m.a, id).Position
+		up = if t < 2.4 then up elseif t < 4.4 then face + V3(0, 7, 0) else face + V3(0, 11, 0)
+	end
+	local at = CFrame.lookAt(stand, V3(face.X, stand.Y, face.Z))
+	local out = if m.kind == "call" then Man.meet(at, t, m.b, one.start, body(one), up) else Man.send(at, t, m.b, one.start, body(one), up)
+	return out.at, out.s, out.o, out.name, out.soft
+end
+local function film(_: Place.One, m: Place.Mark, t: number): (CFrame?, number)
+	local s = host(m.a)
+	if s and s.air then
+		local at, fov = Balloon.view(s.air, m.kind, t)
+		Env.film = at ~= nil
+		return at, fov
+	end
+	return nil, 70
+end
+
 ---------------------------------------------------------------------------
 -- Кнопка у постройки. Чужое тоже зовёт: карусель, суп, рог, труба
 ---------------------------------------------------------------------------
@@ -398,6 +518,16 @@ local function hatch(slot: number)
 		if got then
 			Hatch.show(got)
 		end
+	end
+end
+local calling = false
+local function sail(name: string)
+	if not calling then
+		calling = true
+		if Hud.ask(name) then
+			Sound.play("click")
+		end
+		calling = false
 	end
 end
 local blown: { [number]: number } = {}
@@ -449,21 +579,16 @@ local function offer(from: Vector3): Place.Offer?
 					end
 				end
 			end
-			if Bluff.open then
-				local open: any = Bluff.open
-				add("trail", Rules.REACH.trail, 6, 4, "pack_full", "camp_trek", "", function()
-					open(nil)
+			-- Одна кнопка у шара: на снегу «Отправить», в небе «Позвать».
+			local state = s.air and Balloon.state(s.air, Place.now())
+			if state == "rest" then
+				add("balloon", Rules.REACH.balloon, 5, 6, "haul_snow", "sky_send", "", function()
+					sail("Balloon.Send")
 				end)
-				for _, one in Trek.BUILDS do
-					local id, stage = one.id, b[one.id]
-					local data = State.data
-					local rich = stage < Trek.STAGES and data and data.trek and data.trek.Goods[one.world[stage + 1]] >= one.cost[stage + 1]
-					if stage == 0 and id ~= "stand" or rich and (id == "stove" or id == "home") then
-						add(id, 10, 4, 4, "stake", "camp_build", "", function()
-							open(id)
-						end)
-					end
-				end
+			elseif state == "sky" then
+				add("balloon", Rules.REACH.balloon, 2, 4, "haul_snow", "sky_call", "", function()
+					sail("Balloon.Call")
+				end)
 			end
 		end
 	end
@@ -514,6 +639,10 @@ local function seen(at: Vector3, size: number): number -- 0: нет в кадр�
 end
 local slow = 0
 function Bluff.tick(dt: number)
+	local one = Place.all[Env.player]
+	if Env.film and not (one and one.mark and one.mark.place == "balloon") then
+		Env.film = false
+	end
 	if not State.data or not State.data.intro and not Env.test then
 		return
 	end
@@ -538,9 +667,6 @@ function Bluff.tick(dt: number)
 		if s.todo[1] and not built then
 			built = true;
 			(table.remove(s.todo, 1) :: () -> ())()
-			if not s.todo[1] then
-				s.fresh = false
-			end
 		end
 		local far = seen(s.frame.Position, 45)
 		wheel(s, now, far > 0)
@@ -560,34 +686,14 @@ function Bluff.tick(dt: number)
 				end
 			end
 		end
-		-- Новая ступень падает с неба на своё место: удар, снег кругом, дрожь
-		for _, thing in s.things do
-			local born = thing.born
-			if born then
-				local t = clock - born
-				local fall = 0.42
-				local up = if t < fall then 26 * (1 - (t / fall) ^ 2) else 1.6 * max(0, sin((t - fall) * 11)) * exp(-(t - fall) * 6)
-				local step = CF(0, up - thing.drop, 0)
-				thing.drop = up
-				for _, p in thing.folder:GetDescendants() do
-					if p:IsA("BasePart") and p.Name ~= "Firm" then
-						p.CFrame = step * p.CFrame
-					end
-				end
-				if t >= fall and t - dt < fall then
-					hear(thing.at.Position, "land", 0.7, 1)
-					hear(thing.at.Position, "snow_hit", 0.8, 0.8)
-					for k = 0, 5 do
-						Bluff.puff(thing.at * A(0, k * math.pi / 3, 0) * CF(0, 0.6, -6) * A(0.5, 0, 0), 6, 2, 16, 40)
-					end
-					if seen(thing.at.Position, 20) > 0 and (thing.at.Position - Env.camera().CFrame.Position).Magnitude < 120 then
-						Fx.shake(0.5)
-					end
-				end
-				if t > 1.6 then
-					thing.born = nil
-				end
+		local air, h = s.air, s.host
+		if air and h then
+			h.step, h.stones, h.busy = s.step, s.stones, s.todo[1] ~= nil
+			if air.mode == "home" then -- шар садится: смену постройки ждём покадрово
+				settle(s, now)
 			end
+			local up = seen(air.at.Position + V3(0, 26, 0), 48)
+			Balloon.step(air, dt, now, max(far, up))
 		end
 	end
 end
@@ -629,6 +735,9 @@ function Bluff.init()
 	Place.add("wheel", { at = MID, far = FAR, build = build, pose = ride, leave = off, offer = offer })
 	Place.add("scope", { at = MID, far = FAR, build = build, pose = peer, offer = none })
 	Place.add("kettle", { at = MID, far = FAR, build = build, pose = eat, jump = stay, roam = still, offer = none, after = after })
+	Place.add("balloon", { at = MID, far = FAR, build = build, pose = watch, view = film, swift = 0.4, jump = stay, roam = function(m: Place.Mark, t: number): boolean
+		return t > 2.5
+	end, offer = none })
 	Place.add("horn", { at = MID, far = FAR, build = build, pose = blow, jump = stay, roam = still, offer = none })
 end
 return Bluff

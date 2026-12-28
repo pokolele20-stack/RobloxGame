@@ -149,4 +149,57 @@ function Man.look(spot: CFrame, t: number, long: number, start: CFrame, b: Body)
 	local s: any = of({ hip = V3(0, -0.28, 0), lean = V3(0.24, 0, 0), back = V3(0.16, 0.3 * turn, 0), look = V3(turn, 0.12, 0.08), lh = V3(-0.25, 0.25, -1.15), rh = V3(-0.25, 0.25, -1.15), lf = V3(0.55, 0, 0.35), rf = V3(0.55, 0, -0.35) })
 	return { at = spot, s = s, o = { step = true }, name = "look", soft = 0.3 }, turn
 end
+
+---------------------------------------------------------------------------
+-- У шара. spot: где стоит, лицом к шару или к месту стройки. up: куда смотрит. Считается от секунды отправки, дорога входит в сцену.
+---------------------------------------------------------------------------
+local EASY = V3(0.35, -1.95, 0)
+local WIDE = V3(1.15, 1.0, -0.35)
+local ALOFT = V3(0.55, 1.95, -0.1)
+local function stage(spot: CFrame, s: any, up: Vector3, name: string): Out
+	return { at = spot, s = of(s), o = { gaze = up }, name = name, soft = 0.22 }
+end
+function Man.send(spot: CFrame, t: number, long: number, start: CFrame, b: Body, up: Vector3): Out
+	if t < long then
+		return go(start, spot, t, long, b)
+	end
+	local snap, heavy = 2.86, 5.12
+	local lean = bell(t, 0.9, 1.6, snap - 0.05, snap + 0.05) -- шар втягивает воздух, и его тянет назад
+	local joy = bell(t, snap, snap + 0.16, 3.4, 3.9)
+	local jolt = bell(t, heavy - 0.02, heavy + 0.1, heavy + 0.14, heavy + 0.5)
+	local wave = bell(t, 6.2, 6.5, 8.6, 9)
+	local hold = V3(0.1, -1.25, -0.85)
+	local s: any = {}
+	s.hip = V3(0.1 * wave * sin(t * 6), -0.12 * lean - 0.4 * jolt + 0.16 * joy, 0.12 * lean)
+	s.lean = V3(-0.16 * lean - 0.12 * joy + 0.22 * jolt - 0.1 * wave, 0, 0.05 * wave * sin(t * 6))
+	s.back = V3(-0.1 * lean - 0.1 * joy + 0.1 * jolt, 0, 0)
+	s.lh = EASY:Lerp(hold, lean):Lerp(WIDE, joy):Lerp(V3(0.9, -0.9, -0.3), jolt)
+	s.rh = EASY:Lerp(hold, lean):Lerp(WIDE, joy):Lerp(V3(0.9, -0.9, -0.3), jolt):Lerp(ALOFT + V3(0.5 * sin(t * 11), 0, 0), wave)
+	s.lf, s.rf = V3(0.5, 0, 0.12), V3(0.5, 0, -0.2)
+	return stage(spot, s, up, "send")
+end
+-- Замахал шару, прикрылся ладонью от солнца, подпрыгнул вместе с землёй и обрадовался.
+function Man.meet(spot: CFrame, t: number, long: number, start: CFrame, b: Body, up: Vector3): Out
+	if t < long then
+		return go(start, spot, t, long, b)
+	end
+	local hit, open = 2.77, 3.37
+	local call = bell(t, long, long + 0.25, 1.2, 1.5)
+	local shade = bell(t, 1.4, 1.7, 2.35, 2.6)
+	local u = clamp((t - hit - 0.04) / 0.46, 0, 1)
+	local air = 4 * u * (1 - u)
+	local dip = bell(t, hit + 0.46, hit + 0.56, hit + 0.6, hit + 0.95)
+	local amaze = bell(t, open, open + 0.2, 4.2, 4.6)
+	local cheer = bell(t, 4.7, 4.95, 8, 8.4)
+	local hop = cheer * math.abs(sin((t - 4.7) * 5.2))
+	local s: any = {}
+	s.hip = V3(0, -0.55 * dip + 0.05 * amaze - 0.12 * cheer * (1 - hop), 0)
+	s.lean = V3(-0.12 * shade - 0.15 * amaze + 0.3 * dip, 0, 0.12 * air)
+	s.back = V3(-0.08 * shade + 0.12 * dip - 0.1 * cheer, 0, 0)
+	s.lh = EASY:Lerp(V3(1.3, 0.9, 0), air):Lerp(V3(0.8, -1.1, -0.4), dip):Lerp(WIDE, amaze):Lerp(ALOFT - V3(0, 0.5 * hop, 0), cheer)
+	s.rh = EASY:Lerp(ALOFT + V3(0.5 * sin(t * 11), 0, 0), call):Lerp(V3(-0.35, 0.72, -0.85), shade):Lerp(V3(1.3, 0.9, 0), air):Lerp(V3(0.8, -1.1, -0.4), dip):Lerp(WIDE, amaze):Lerp(ALOFT - V3(0, 0.5 * hop, 0), cheer)
+	local lift = 0.34 * hop
+	s.lf, s.rf = V3(0.5, 0.35 * air, 0.1), V3(0.5, 0.55 * air, -0.15)
+	return stage(spot * CF(0, (1.7 * air + lift) * b.k, 0), s, up, "meet")
+end
 return Man

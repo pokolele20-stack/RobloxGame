@@ -1344,7 +1344,7 @@ do
 	check("шар: пока взлетает, не позвать", call("Balloon.Call").code == "TooEarly" and t.Fly ~= nil)
 	now += 60
 	r = call("Balloon.Call")
-	check("первый полёт: минута и целая постройка", r.ok and r.data.n == 10 and r.data.step == 0 and t.Step == 1 and t.Have == 0 and player:GetAttribute("Camp") == "1:0" and Rules.level(t, "stove") == 1, player:GetAttribute("Camp"))
+	check("первый полёт: минута и целая постройка", r.ok and r.data.n == 10 and r.data.step == 0 and t.Step == 1 and t.Have == 0 and player:GetAttribute("Camp") == "1:0:0" and Rules.level(t, "stove") == 1, player:GetAttribute("Camp"))
 	local down = Rules.readDown(player:GetAttribute("Down"))
 	check("шар: возвращение видят соседи", player:GetAttribute("Fly") == nil and down and down.n == 10 and down.step == 0 and #down.who == #sky.who and down.curio == nil, player:GetAttribute("Down"))
 	check("шар: повторно не позвать", call("Balloon.Call").code == "Empty" and t.Step == 1)
@@ -1358,22 +1358,33 @@ do
 	call("Pets.Delete", { a })
 	check("отданный питомец из корзины пропал", data.Pets[a] == nil and #t.Fly.who == 1 and #Rules.readFly(player:GetAttribute("Fly")).who == 1)
 	now += 1200
-	check("двадцать минут: один ящик в стройку", call("Balloon.Call").data.n == 1 and t.Have == 1 and player:GetAttribute("Camp") == "1:1", t.Have)
-	now += 20 call("Balloon.Send") now += 9 * 3600
+	check("двадцать минут: один ящик в стройку", call("Balloon.Call").data.n == 1 and t.Have == 1 and player:GetAttribute("Camp") == "1:1:0", t.Have)
+	-- Вышел посреди полёта и вернулся: из сохранения поднимается тот же шар, счёт идёт от взлёта
+	now += 20 call("Balloon.Send") now += 3600
+	local from, crew = t.Fly.from, #t.Fly.who
+	data.Trek = game:GetService("HttpService"):JSONDecode(game:GetService("HttpService"):JSONEncode(data.Trek))
+	local fixed = Rules.fix(data.Trek, now, function() return true end) data.Trek, t = fixed, fixed
+	player:SetAttribute("Fly", nil) player:SetAttribute("Down", nil) P.changed(player)
+	sky = Rules.readFly(player:GetAttribute("Fly"))
+	check("выход и вход посреди полёта: шар в небе, мешок растёт", t.Fly and t.Fly.from == from and #t.Fly.who == crew and sky and math.abs(sky.from - from) < 0.01 and call("Balloon.Send").code == "Busy", player:GetAttribute("Fly"))
+	now += 8 * 3600
 	r = call("Balloon.Call")
 	check("ночь: полный мешок, остаток в следующую", r.data.n == 10 and r.data.have == 1 and t.Step == 2 and t.Have == 1, t.Have)
 	-- Диковинки: на семидесятом ящике наверняка, все разные, потом кончаются
 	local found = 0 t.Miss = 0
 	for k = 1, 7 * 9 do now += 20 call("Balloon.Send") now += 8 * 3600 if call("Balloon.Call").data.curio then found += 1 if k % 7 ~= 0 then found += 100 end end end
-	check("диковинки: каждая седьмая ночь и без повторов", found == math.min(9, 3 * P.world(data)) and Rules.curios(t) == found, found)
-	check("всё построено: ящики лишние, шар летает", t.Step == #Rules.ORDER and t.Have == 0 and Rules.level(t, "stand") == 3, t.Step)
+	check("диковинки: каждая седьмая ночь и без повторов", found == P.world(data) and player:GetAttribute("Curios") == "123" and Rules.writeCurios(t) == "123", found)
+	local whole = 0 for _, one in Rules.ORDER do whole += one.cost end
+	check("всё построено: полный мешок кладёт камень", t.Step == #Rules.ORDER and t.Have == 1 and Rules.level(t, "stand") == 3 and t.Stones == (21 + 630 - whole - 1) / 10 and player:GetAttribute("Camp") == `{t.Step}:1:{t.Stones}`, player:GetAttribute("Camp"))
+	local stones = t.Stones now += 20 call("Balloon.Send") now += 8 * 3600 r = call("Balloon.Call")
+	check("камень: один за полный мешок, повторно не дают", r.ok and t.Stones == stones + 1 and r.data.stones == stones and call("Balloon.Call").code == "Empty" and t.Stones == stones + 1, t.Stones)
 	-- Печь: лишнее яйцо, свой срок, открывается один раз
 	data.Nests = {} for i = 1, 12 do data.Nests[i] = { egg = "egg_snow", at = now + 9e5 } end
 	Inventory.Add(player, "egg_snow", 5)
 	local eggs = Inventory.Count(player, "egg_snow")
 	t.Step, t.Have, t.Eggs = 0, 9, {} now += 20 call("Balloon.Send") now += 60 call("Balloon.Call")
 	check("печь: построена и взяла одно яйцо", t.Step == 1 and #t.Eggs == 1 and t.Eggs[1].at >= os.time() + 8 * 3600 - 5, eggs)
-	check("печь: вторая ступень берёт второе", (function() t.Step, t.Have = 7, 19 now += 20 call("Balloon.Send") now += 1200 return call("Balloon.Call").ok end)() and t.Step == 8 and #t.Eggs == 2 and #string.split(player:GetAttribute("Stove"), ",") == 2)
+	check("печь: вторая ступень берёт второе", (function() t.Step, t.Have, t.Stones = 7, 29, 0 now += 20 call("Balloon.Send") now += 1200 return call("Balloon.Call").ok end)() and t.Step == 8 and #t.Eggs == 2 and #string.split(player:GetAttribute("Stove"), ",") == 2)
 	check("печь: рано не открыть", call("Stove.Open", 1).code == "TooEarly")
 	table.remove(t.Eggs, 2) t.Eggs[1].at = os.time()
 	local pets = P.petCount(data)
@@ -1422,9 +1433,9 @@ do
 	-- Сохранение: своё проходит без правок, испорченное чинится
 	data.Nests = {} Save.check(profile.Data)
 	check("сохранение: поле целое", #Save.check(profile.Data) == 0, table.concat(Save.check(profile.Data), ","))
-	data.Trek = { Step = 99, Have = -4, Gone = 1 / 0, Down = "x", Miss = 2.5, Fly = { from = 1e18, w = 40, who = { "u", 5 } }, Curio = { ["1:1"] = true, ["9:9"] = true }, Eggs = { { egg = "нет", at = 1 } }, Stand = "zzz:normal" }
+	data.Trek = { Step = 99, Have = -4, Stones = "много", Gone = 1 / 0, Down = "x", Miss = 2.5, Fly = { from = 1e18, w = 40, who = { "u", 5 } }, Curio = { ["1:1"] = true, ["9:9"] = true }, Eggs = { { egg = "нет", at = 1 } }, Stand = "zzz:normal" }
 	local said = Save.check(profile.Data) t = data.Trek
-	check("сохранение: испорченное починено", table.find(said, "Trek") and t.Step == #Rules.ORDER and t.Have == 0 and t.Gone == 0 and t.Down == 0 and t.Miss == 2 and t.Fly.w == 8 and t.Fly.from <= os.time() + 2 and #t.Fly.who == 1 and Rules.curios(t) == 1 and #t.Eggs == 0 and t.Stand == nil)
+	check("сохранение: испорченное починено", table.find(said, "Trek") and t.Step == #Rules.ORDER and t.Have == 0 and t.Stones == 0 and t.Gone == 0 and t.Down == 0 and t.Miss == 2 and t.Fly.w == 8 and t.Fly.from <= os.time() + 2 and #t.Fly.who == 1 and Rules.writeCurios(t) == "1" and #t.Eggs == 0 and t.Stand == nil)
 	check("сохранение: второй раз чинить нечего", #Save.check(profile.Data) == 0)
 	Places.now, Places.free = clockwas, freewas
 	guest:Destroy() data.Trek = Rules.default()
