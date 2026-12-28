@@ -93,29 +93,59 @@ local function land(player: Player, aim: Vector3, by: string?, from: number, who
 	end
 end
 
-local function fly(from: number, to: number, aim: Vector3, t: number, big: boolean?): number
-	Push("Snow.Ball"):FireAll({ from = from, to = to, at = aim, t = t, big = big })
-	return t + (if from == Rules.BO then Rules.BO_WIND else Rules.WIND)
+local function fly(from: number, to: number, aim: Vector3, t: number): number
+	Push("Snow.Ball"):FireAll({ from = from, to = to, at = aim, t = t })
+	return t + Rules.WIND
 end
 
--- Кинули в Бо. Он терпит, отвечает, а на третий раз лепит большой ком.
+-- Большой Бо отвечает по одному: пока не докинул и не отсмеялся, следующий ждёт. Кто попал в него третий раз, тому большой ком.
+local line: { Player }, busy = {}, false
+local function answer()
+	while line[1] do
+		local player = table.remove(line, 1) :: Player
+		local at = Snow.place(player)
+		if not at or where(player) ~= "camp" or body(player).frozen > 0 then
+			continue
+		end
+		local b = body(player)
+		local big = b.bo >= Rules.COUNT
+		b.bo = if big then 0 else b.bo
+		local function back(to: Vector3): number
+			return Rules.flight((Snow.BO - to).Magnitude) + (if big then 0.25 else 0)
+		end
+		Push("Snow.Ball"):FireAll({ from = Rules.BO, to = player.UserId, at = at, t = back(at), big = big })
+		Snow.delay((if big then Rules.BO_HEAVE else Rules.BO_WIND) - Rules.BO_AIM, function()
+			local now, way = Snow.place(player)
+			if not now or where(player) ~= "camp" then
+				return
+			end
+			local t = back(now)
+			local aim = now + way * Vector3.new(1, 0, 1) * (t + Rules.BO_AIM)
+			Push("Snow.Ball"):FireAll({ from = Rules.BO, to = player.UserId, at = aim, t = t, aim = true })
+			Snow.delay(t + Rules.BO_AIM, land, player, aim, nil, Rules.BO, big)
+		end)
+		Snow.delay(if big then Rules.BO_LAUGH else Rules.BO_TOSS, answer)
+		return
+	end
+	busy = false
+end
 local function bo(player: Player, at: Vector3)
 	local far = (Snow.BO - at).Magnitude
 	if far > Rules.REACH then
 		return
 	end
-	local b = body(player)
-	local t = Rules.flight(far)
-	Snow.delay(fly(player.UserId, Rules.BO, Snow.BO, t) + 0.5, function()
-		local now, way = Snow.place(player)
-		if not now or where(player) ~= "camp" or b.frozen > 0 then
+	Snow.delay(fly(player.UserId, Rules.BO, Snow.BO, Rules.flight(far)) + 0.2, function()
+		if where(player) ~= "camp" then
 			return
 		end
-		b.bo += 1
-		local big = b.bo % Rules.COUNT == 0
-		local back = Rules.flight((Snow.BO - now).Magnitude) + (if big then 0.35 else 0)
-		local aim = now + way * Vector3.new(1, 0, 1) * (back + Rules.BO_WIND)
-		Snow.delay(fly(Rules.BO, player.UserId, aim, back, big), land, player, aim, nil, Rules.BO, big)
+		body(player).bo += 1
+		if not table.find(line, player) then
+			table.insert(line, player)
+		end
+		if not busy then
+			busy = true
+			answer()
+		end
 	end)
 end
 

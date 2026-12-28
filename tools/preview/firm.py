@@ -9,7 +9,7 @@ CELL, LOW, HIGH = .5, 2.6, 5.4     # над снегом: колено на на
 X0, Z0, X1, Z1 = -380, -200, 380, 390; SHAPE = (int((X1 - X0) / CELL), int((Z1 - Z0) / CELL))
 DEEP, EMPTY = 1.5, 2.75     # на сколько можно войти в вещь; на сколько опора шире видимого
 TREES = 7.0     # ветки у ёлки мягкие, твёрдый ствол
-AWAY = {'spring_bamboo', 'doze_bear', 'doze_cap', 'doze_basket', 'spring_capy', 'tower_cart', 'yard_ball', 'деталь b'}     # живое и то, что ждёт своей сцены в начале координат
+AWAY = {'spring_bamboo', 'doze_bear', 'doze_cap', 'spring_capy', 'tower_cart', 'yard_ball', 'деталь b'}     # живое и то, что ждёт своей сцены в начале координат
 box = np.array([[x, y, z] for x in (-.5, .5) for y in (-.5, .5) for z in (-.5, .5)]); QUADS = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
 BOX = np.concatenate([box[[q[0], q[1], q[2], q[0], q[2], q[3]]] for q in QUADS])
 ring = [(np.cos(a) / 2, np.sin(a) / 2) for a in np.linspace(0, 2 * np.pi, 25)]

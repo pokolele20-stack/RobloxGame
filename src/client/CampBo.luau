@@ -3,9 +3,13 @@
 -- Смотрит на того, кто подошёл ближе всех, и машет ему. Пока никого нет, поглядывает на дорогу, на площадки и на снегиря.
 local Animator = require(script.Parent.Animator)
 local Bo = require(script.Parent.Bo)
+local Toss = require(script.Parent.BoToss)
 local Env = require(script.Parent.Env)
+local Fx = require(script.Parent.Fx)
 local L = require(script.Parent.L10n)
 local Make = require(script.Parent.Make)
+local Man = require(script.Parent.SnowMan)
+local Sound = require(script.Parent.Sound)
 local Ui = require(script.Parent.Ui)
 
 local CampBo = {}
@@ -25,7 +29,8 @@ local waved, glance, owed, faint = -PAUSE, 0, 0, 0
 local greeted: { [Player]: boolean } = {}
 local idle: Vector3? = nil
 local placed = false -- пока его ни разу не ставили, он торчит в середине карты
-local flung, hit = -9, 0 -- когда бросал и сколько ещё улыбается попаданию
+local toss, beat = nil :: string?, 1 -- какой бросок идёт и что в нём случится следующим
+local hit = 0 -- сколько ещё улыбается попаданию
 
 function CampBo.build(folder: Instance)
 	bo = Bo.new(48)
@@ -41,19 +46,61 @@ function CampBo.build(folder: Instance)
 	Ui.text(note, L.t("big_bo_call"), UDim2.new(), UDim2.fromScale(1, 1), 24, { over = true }).TextScaled = true
 end
 
--- Бросает снежок в точку to.
-function CampBo.throw(to: Vector3)
+-- Бросает снежок в точку to, big: большой ком обеими руками. Каждый бросок идёт с самого начала.
+function CampBo.throw(to: Vector3, big: boolean)
 	local b = bo
 	if b then
-		flung, waved, b.act, b.look = b.t, b.t, "throw", to
+		toss, beat, waved, b.look = if big then "heave" else "throw", 1, b.t, to
+		Bo.play(b, toss :: string)
 	end
 end
--- Кисть, из которой он летит.
-function CampBo.hand(): Vector3
-	return if bo then bo.rig:node("ArmR3") * V3(0, -4, 0) + AT.LookVector * 3.5 else AT * V3(8, 20, -8)
+function CampBo.aim(to: Vector3)
+	if bo then
+		bo.look = to
+	end
+end
+-- Где снежок, пока он в руках, и какая его часть уже слеплена.
+function CampBo.ball(radius: number): (Vector3, number)
+	local b, name = bo, toss
+	if not b or not name then
+		return AT * V3(8, 20, -8), 1
+	end
+	local grown = Toss.size(name, b.since[name])
+	local at, up = Bo.palm(b, name == "heave")
+	return if name == "heave" then at else at + up * radius * grown * 0.9, grown
+end
+-- Снег из-под ладоней, хлопки, топот: слышно и видно тем, кто рядом.
+local function beats(b: Bo.Bo, name: string, now: number)
+	local list = Toss.BEATS[name]
+	while list[beat] and now >= list[beat][1] do
+		local what = list[beat][2]
+		beat += 1
+		local at = Bo.palm(b, name == "heave")
+		local near = math.clamp(1.3 - (Env.camera().CFrame.Position - AT.Position).Magnitude / 110, 0, 1)
+		if near == 0 then
+			continue
+		elseif what == "dig" then
+			Man.puff(at, 3)
+			Man.chunks(at, 9, 24, 2.2, AT.Y)
+			Sound.play("snow_man", 0.7, 0.6 * near)
+		elseif what == "pat" then
+			Man.puff(at, 1.6)
+			Sound.play("snow_hit", 0.6, 0.7 * near)
+		elseif what == "stomp" then
+			local foot = b.rig:node(if beat == 5 and name == "heave" then "LegR3" else "LegL3").Position
+			Man.puff(V3(foot.X, AT.Y + 1, foot.Z), 3)
+			Sound.play("snow_hit", 0.4, 0.8 * near)
+			Fx.shake(0.7 * near)
+		else
+			b.happy = 1
+		end
+	end
 end
 function CampBo.laugh()
 	hit = 1.6
+	if bo then
+		bo.jolt = 0
+	end
 end
 
 local function each(b: Bo.Bo, act: (Model) -> ())
@@ -96,7 +143,7 @@ function CampBo.update(dt: number, rare: number, frame: number, film: boolean)
 	if film then
 		note.Enabled = false
 	end
-	if film or placed and (rare == 0 or frame % rare ~= 0) then
+	if film or placed and not toss and (rare == 0 or frame % rare ~= 0) then -- бросок идёт целиком, даже если на Бо не смотрят: снежок летит из руки
 		return
 	end
 	placed = true
@@ -104,7 +151,11 @@ function CampBo.update(dt: number, rare: number, frame: number, film: boolean)
 	local now = b.t
 	local who, spot, far = guest()
 	note.Enabled = who ~= nil and far < TALK
-	if who then
+	if toss then
+		if now >= Toss.LONG[toss] + waved - 0.3 then
+			toss, b.act = nil, nil
+		end
+	elseif who then
 		b.look = spot
 		-- Спиной к нему не здоровается: сначала должен увидеть.
 		if not greeted[who] and far < GREET and now - waved > PAUSE and AT:PointToObjectSpace(spot).Z < -8 then
@@ -118,7 +169,7 @@ function CampBo.update(dt: number, rare: number, frame: number, film: boolean)
 		end
 		b.look = idle
 	end
-	if b.act == "throw" and now - flung > 1.35 or b.act == "wave" and now - waved > 4.3 then
+	if b.act == "wave" and now - waved > 4.3 then
 		b.act = nil
 	end
 	hit = math.max(0, hit - dt)
@@ -126,6 +177,9 @@ function CampBo.update(dt: number, rare: number, frame: number, film: boolean)
 	Animator.step(b.rig, dt, AT, "idle", 0)
 	b.rig.anim.next = 1e9 -- звериные жесты покоя ему не идут: чешется и роет снег
 	Bo.step(b, dt)
+	if toss then
+		beats(b, toss, b.since[toss])
+	end
 
 	-- Камера за спиной игрока заходит в него, когда тот стоит у ног.
 	local eye = AT:PointToObjectSpace(Env.camera().CFrame.Position)
