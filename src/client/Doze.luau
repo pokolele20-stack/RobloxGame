@@ -91,6 +91,14 @@ local function thing(id: string, scale: number): Model
 end
 local glare: Model? = nil
 local glaring = false
+local function plume(i: number): Model
+	local m = plumes[i]
+	if not m then
+		m = thing("doze_feather", 1)
+		plumes[i] = m
+	end
+	return m
+end
 local function build(parent: Folder, todo: { () -> () })
 	folder = parent
 	table.insert(todo, function()
@@ -116,7 +124,10 @@ local function build(parent: Folder, todo: { () -> () })
 		bubble = b
 	end)
 	table.insert(todo, function()
-		Rig.static("doze_basket", Rig.tall("doze_basket") * 1.15, Y * CF(-0.4, 0, -25) * A(0, 0.5, 0), nil, folder)
+		Rig.static("doze_basket", Rig.tall("doze_basket") * 1.15, Rules.BASKET * A(0, 0.5, 0), nil, folder)
+		for i = 1, Rules.SPOTS do
+			plume(i)
+		end
 	end)
 	table.insert(todo, function() -- следы от дороги: идут к пяткам
 		Rig.static("doze_trail", Rig.tall("doze_trail"), Y * CF(1.5, 0, -50) * A(0, pi + 0.06, 0), nil, folder)
@@ -124,14 +135,6 @@ local function build(parent: Folder, todo: { () -> () })
 	table.insert(todo, function()
 		Camp.doze = true
 	end)
-end
-local function plume(i: number): Model
-	local m = plumes[i]
-	if not m then
-		m = thing("doze_feather", 1)
-		plumes[i] = m
-	end
-	return m
 end
 local function heap(i: number): Part
 	local p = heaps[i]
@@ -542,7 +545,12 @@ local function pose(one: Place.One, m: Place.Mark, t: number, dt: number): (CFra
 	local scene: Man.Scene = { now = now, laugh = laugh, sole = sole(Rules.side(i)), face = face(), eye = if state.kind == "eye" then now - state.at else nil, kick = kick }
 	local out: Man.Out
 	if m.kind == "tickle" then
-		out = Man.tickle(i, t, max(m.b, Rules.WALK), one.start, doll.k, doll.arm, scene)
+		local long = max(m.b, Rules.WALK)
+		out = Man.tickle(i, t, long, one.start, doll.k, doll.arm, scene)
+		if Place.once(one, "pluck", long - Rules.creep(i) - Rules.PICK + 0.38, t) then
+			hear("snow_hit", 1.7, 0.4)
+			puff(Man.nest(i) * CF(0, 0.6, 0), 5, 0.6, 4, 50)
+		end
 	elseif m.kind == "blown" then
 		out = Man.blown(i, t, doll.k, scene, one.start)
 		if Place.once(one, "off", 2.02 + Rules.BLAST, t) then
@@ -563,7 +571,8 @@ local function pose(one: Place.One, m: Place.Mark, t: number, dt: number): (CFra
 	return out.at, out.s, out.o, out.name, out.soft
 end
 -- Перо и снег на голове встают после тел: кисть и голова уже на месте.
-local function after(_: number, _: number)
+local lost: { [number]: number }, nested: { [number]: boolean } = {}, {}
+local function after(_: number, now: number)
 	local used: { [number]: boolean } = {}
 	local white: { [number]: boolean } = {}
 	for _, one in Place.all do
@@ -575,10 +584,11 @@ local function after(_: number, _: number)
 				if m.kind == "tickle" and state.kind == "eye" and at == CFrame.identity then -- за спиной, ниже плеч: кончик вниз и вбок
 					local x = if i % 2 == 1 then -1 else 1
 					at = one.shown * CF(-0.75 * x * one.doll.k, (2.75 + out.s.hip.Y) * one.doll.k, 0.72 * one.doll.k) * A(0, 0, -2.05 * x)
-				elseif at == CFrame.identity then -- просто в кулаке, кончиком вверх
-					local l = one.doll.man.limbs.RH
-					local hand = l and Stance.hand(one.doll, "R")
-					at = if hand then CFrame.lookAt(hand.Position, hand.Position + one.shown.LookVector) * A(-0.35, 0, -0.3) * CF(0, -0.3, 0) else AWAY
+				elseif at == CFrame.identity or out.fist then -- просто в кулаке, кончиком вверх
+					local side = if i % 2 == 1 then "L" else "R"
+					local hand = Stance.hand(one.doll, side)
+					local fist = if hand then CFrame.lookAt(hand.Position, hand.Position + one.shown.LookVector) * A(-0.35, 0, if side == "L" then 0.3 else -0.3) * CF(0, -0.3, 0) else AWAY
+					at = if at == CFrame.identity then fist else at:Lerp(fist, out.fist :: number)
 				end
 				used[i] = true
 				move(plume(i), at)
@@ -592,8 +602,18 @@ local function after(_: number, _: number)
 		end
 	end
 	for i, m in plumes do
-		if not used[i] and shownPlume[i] then
-			move(m, AWAY)
+		if not used[i] then
+			-- Отпустил: перо пропало, а через пару секунд выросло из корзины снова
+			local back = if lost[i] then ease((now - lost[i] - 2.5) / 0.5) else 1
+			if shownPlume[i] then
+				lost[i] = now
+				move(m, AWAY)
+			elseif back > 0 and not nested[i] then
+				nested[i] = back >= 1
+				move(m, Man.nest(i) * CF(0, -2.6 * (1 - back), 0))
+			end
+		else
+			nested[i] = false
 		end
 	end
 	for i, p in heaps do
@@ -638,7 +658,9 @@ local function view(one: Place.One, m: Place.Mark, t: number): (CFrame?, number)
 	if m.kind == "tickle" then
 		-- Пока крадётся, взгляд держит его, а не пустую пятку: иначе у корзины игрок уходил за край
 		local off = (man - Y:PointToObjectSpace(Rules.spot(m.a).Position)) * V3(1, 0, 1)
-		see = see:Lerp(V3(man.X, 4.6, man.Z), 0.62 * ease((off.Magnitude - 1) / 5))
+		local w = ease((off.Magnitude - 1) / 5)
+		see = see:Lerp(V3(man.X, 4.2, man.Z), 0.7 * w)
+		at = at:Lerp(V3(man.X, at.Y, man.Z), 0.34 * w)
 	end
 	if m.kind == "blown" then
 		-- Летит: камера провожает и отъезжает

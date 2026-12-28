@@ -16,7 +16,7 @@ local Y, K = Rules.AT, Rules.K
 type Spec = Stance.Spec
 -- Что видит поза: смех, где подошва, где морда, кого держат.
 export type Scene = { now: number, laugh: number, sole: CFrame?, face: Vector3, eye: number?, kick: number } -- eye: секунда с тех пор, как приоткрыл глаз
-export type Out = { at: CFrame, s: Spec, o: any, name: string, soft: number?, feather: CFrame?, snow: number? } -- feather: перо в руке, snow: сколько снега на голове
+export type Out = { at: CFrame, s: Spec, o: any, name: string, soft: number?, feather: CFrame?, fist: number?, snow: number? } -- feather: перо в руке, единичное: просто в кулаке, fist: насколько уже в кулаке, а не там, где сказано, snow: сколько снега на голове
 
 local TICKLE = of({ hip = V3(0, -0.42, 0), lean = V3(0.2, 0, 0), back = V3(0.12, 0, 0), lf = V3(0.62, 0, 0.35), rf = V3(0.6, 0, -0.45), lt = V3(0.25, 0, 0), rt = V3(0.1, 0, 0), lh = V3(0.2, 0.3, -0.95), rh = V3(0.4, -0.6, -1.4) })
 -- Наружный щекочет с колена, пониже: из-за него видно и подошву, и соседа.
@@ -49,15 +49,83 @@ local function stroke(i: number, t: number, laugh: number): Vector3
 	return V3(0.2 * sin(t * 2), 0.4 + 0.9 * sin(t * w * 1.4) ^ 3, 0) + low -- тычками
 end
 
--- Крадётся к пятке: на цыпочках, плечи к ушам, палец у губ, достал перо.
-local function sneak(start: CFrame, goal: CFrame, t: number, k: number, long: number): (CFrame, Spec, Steps.Walk)
-	local w = Steps.go(start, goal, clamp((t - 0.06) / (long - 0.31), 0, 1), k, 2.5 * k, 1.05, 0.42 * k, 0.5)
-	t *= Rules.WALK / long
-	local draw = bell(t, 0.2, 0.55, 0.65, 1.1) -- рука за спину за пером
-	local hush = bell(t, 0.95, 1.2, 1.45, 1.75)
-	local s = of({ hip = V3(0.1 * w.sway, -0.42 + 0.12 * w.bob, 0), lean = V3(0.3, 0, 0.07 * w.sway), back = V3(0.2, 0.12 * w.sway, 0), look = V3(0, 0.12, 0.05 * w.sway),
-		lh = V3(0.75, -0.75 + 0.12 * w.bob, -0.95):Lerp(V3(-0.35, 0.72, -0.95), hush), rh = V3(0.75, -0.7 + 0.12 * w.bob, -0.85):Lerp(V3(0.1, -1.2, 0.85), draw), lf = w.lf, rf = w.rf, lt = w.lt, rt = w.rt })
-	return w.at, s, w
+-- Корзина на пути обходится плавной дугой: наименьший выгиб в ту сторону, где ближе.
+local function around(from: CFrame, to: CFrame): Vector3
+	local a, b = from.Position * V3(1, 0, 1), to.Position * V3(1, 0, 1)
+	local c, way = Rules.BASKET.Position * V3(1, 0, 1), b - a
+	if way.Magnitude < 0.5 then
+		return Vector3.zero
+	end
+	local side = way.Unit:Cross(V3(0, 1, 0))
+	for n = 0, 12 do
+		for _, sign in { 1, -1 } do
+			local arc, clear = side * (0.35 * n * sign), true
+			for i = 1, 9 do
+				local s = i / 10
+				if (a:Lerp(b, s) + arc * math.sin(math.pi * s) - c).Magnitude < 2.35 then
+					clear = false
+					break
+				end
+			end
+			if clear then
+				return arc
+			end
+		end
+	end
+	return side * 4.2
+end
+-- Где торчит перо i, пока его не взяли: каждое наклонено наружу, к своему щекотуну.
+function Man.nest(i: number): CFrame
+	local d = (Rules.pick(i).Position - Rules.BASKET.Position).Unit
+	local at = Rules.BASKET.Position + d * 0.62 + V3(0, 1.2, 0)
+	return CFrame.fromMatrix(at, V3(0, 1, 0):Cross(d).Unit, (V3(0, 1, 0) + d * (if i > 2 then 0.34 else 0.22)).Unit) * A(0, i * 1.9, 0)
+end
+local GRAB = 0.36 -- на этой секунде у корзины кулак сомкнулся
+-- Подошёл к корзине, нагнулся, вытянул перо, поднял к глазам и на цыпочках с пальцем у губ к пятке.
+local function sneak(i: number, start: CFrame, goal: CFrame, t: number, k: number, long: number): Out
+	local left = i % 2 == 1 -- у левой пятки перо в левой
+	local pick, creep = Rules.pick(i), Rules.creep(i)
+	local come = long - Rules.PICK - creep
+	local free, full = V3(0.75, -0.75, -0.95), V3(0.6, -0.35, -1.15) -- рука без пера и с пером
+	local function arms(s: any, a: Vector3, b: Vector3) -- a: рука с пером, b: другая
+		if left then
+			s.lh, s.rh = a, b
+		else
+			s.lh, s.rh = b, a
+		end
+	end
+	local e = t - come
+	if e < 0 then
+		local w = Steps.go(start, pick, clamp((t - 0.04) / max(come - 0.08, 0.1), 0, 1), k, 2.6 * k, 0.8, 0.42 * k, 0.25, nil, nil, around(start, pick))
+		local s = of({ hip = V3(0.08 * w.sway, -0.3 + 0.1 * w.bob, 0), lean = V3(0.25, 0, 0.06 * w.sway), back = V3(0.12, 0.12 * w.sway, 0), look = V3(0, -0.15, 0), lf = w.lf, rf = w.rf, lt = w.lt, rt = w.rt })
+		local swing = V3(0, 0, 0.55 * w.sway)
+		arms(s, V3(0.6, -1.1, -0.5) + swing, V3(0.6, -1.1, -0.5) - swing)
+		return { at = w.at, s = s, o = { gaze = Rules.BASKET.Position + V3(0, 2.5, 0) }, name = "come", feather = nil }
+	end
+	local nest = Man.nest(i)
+	if e < Rules.PICK then
+		local down = ease(e / 0.3) * (1 - ease((e - GRAB - 0.04) / 0.26))
+		local pull = ease((e - GRAB) / 0.24)
+		local show = ease((e - GRAB - 0.16) / 0.2)
+		local s = of({ hip = V3(0, -0.12 - 0.75 * down, 0.3 * down), lean = V3(0.62 * down - 0.08 * show, 0, 0), back = V3(0.3 * down, 0, 0), look = V3(0, -0.2 * down + 0.2 * show, 0), lf = V3(0.42, 0, 0), rf = V3(0.42, 0, 0), lt = V3(0, 0.25, 0), rt = V3(0, 0.25, 0) })
+		arms(s, V3(-0.1, 0.15, -1.45), V3(0.55, -0.9, -0.3):Lerp(V3(0.5, -1.0, -1.0), down))
+		-- Кулак берёт за стержень над снегом и тащит перо вверх вдоль него самого
+		local at = nest * CF(0, 1.9 * pull, 0)
+		local hold = { at = at * V3(0, 0.95 - 0.65 * pull, 0), w = ease((e - 0.04) / 0.22) * (1 - show) }
+		local o: any = { gaze = at * V3(0, 2, 0) }
+		if left then
+			o.lh = hold
+		else
+			o.rh = hold
+		end
+		return { at = pick, s = s, o = o, name = "pick", soft = 0.1, feather = if e >= GRAB then at else nil, fist = show }
+	end
+	local u = e - Rules.PICK
+	local w = Steps.go(pick, goal, clamp((u - 0.02) / (creep - 0.27), 0, 1), k, 2.5 * k, 1.05, 0.42 * k, 0.5, nil, nil, around(pick, goal))
+	local hush = bell(u / creep, 0.3, 0.42, 0.6, 0.76)
+	local s = of({ hip = V3(0.1 * w.sway, -0.42 + 0.12 * w.bob, 0), lean = V3(0.3, 0, 0.07 * w.sway), back = V3(0.2, 0.12 * w.sway, 0), look = V3(0, 0.12, 0.05 * w.sway), lf = w.lf, rf = w.rf, lt = w.lt, rt = w.rt })
+	arms(s, full + V3(0, 0.12 * w.bob, 0), (free + V3(0, 0.12 * w.bob, 0)):Lerp(V3(-0.35, 0.72, -0.95), hush))
+	return { at = w.at, s = s, o = {}, name = "tickle", feather = CF() }
 end
 
 -- Глаз приоткрылся: каждый выкручивается как умеет.
@@ -84,12 +152,13 @@ local function innocent(i: number, e: number): (Spec, number) -- поза и н�
 	return mix(s, of({ hip = V3(0, 0.12, 0.1), lean = V3(-0.15, 0, 0), look = V3(0, 0.3, 0), lh = V3(0.9, 0.6, -0.8), rh = V3(0.9, 0.5, -0.8) }), jump), w
 end
 
--- long: столько он крадётся.
+-- long: столько он идёт к корзине и к пятке.
 function Man.tickle(i: number, t: number, long: number, start: CFrame, k: number, arm: number, c: Scene): Out
 	local goal = Rules.spot(i)
 	local left = i % 2 == 1 -- у левой пятки всё зеркально: перо в левой, лицо к своему зрителю
 	if t < long then
-		local at, s, w = sneak(start, goal, t, k, long)
+		local out = sneak(i, start, goal, t, k, long)
+		local s = out.s
 		local near = clamp((t - long + 0.3) / 0.28, 0, 1)
 		if near > 0 then
 			s = mix(s, base(i), near)
@@ -98,7 +167,8 @@ function Man.tickle(i: number, t: number, long: number, start: CFrame, k: number
 			s.rf += hop
 			s.hip += hop * 0.5
 		end
-		return { at = at, s = s, o = { gaze = c.face }, name = "tickle", feather = if t > 0.6 then CF() else nil }
+		out.s, out.o.gaze = s, out.o.gaze or c.face
+		return out
 	end
 	local e = t - long
 	local L = c.laugh

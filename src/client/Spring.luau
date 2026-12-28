@@ -25,7 +25,7 @@ local folder: Folder
 type Thing = { part: BasePart, size: Vector3, rel: CFrame }
 local rings: { { it: Thing, at: Vector3, from: number, far: number, long: number } } = {}
 local columns: { [number]: { shaft: Thing, run: Thing, top: Thing, boil: Thing } } = {}
-local waves: { { it: Thing, from: CFrame, to: Vector3, at: number } } = {}
+local waves: { { it: Thing, spray: Thing, from: CFrame, to: Vector3, at: number } } = {}
 local towels: { [Player]: Model } = {}
 local spare: { Model } = {}
 local capy: Rig.Rig? = nil
@@ -110,7 +110,7 @@ local function build(parent: Folder, todo: { () -> () })
 	end)
 	table.insert(todo, function()
 		for i = 1, 4 do
-			waves[i] = { it = thing("spring_wave", 0.1), from = CF(), to = V3(), at = -1e6 }
+			waves[i] = { it = thing("spring_wave", 0.16), spray = thing("spring_spray", 0.08), from = CF(), to = V3(), at = -1e6 }
 		end
 	end)
 	table.insert(todo, function()
@@ -459,13 +459,25 @@ local function step(dt: number, now: number)
 	end
 	for _, w in waves do
 		local u = (now - w.at) / (Rules.HIT - Rules.SLAP)
-		if u >= 0 and u < 1.15 then
-			local p = w.from.Position:Lerp(w.to, min(u, 1)) + V3(0, 1.6 * 4 * u * (1 - u) * 0.6 - 1.5 * (1 - min(u, 1)) ^ 2, 0) -- встаёт из воды, лицо того, кто плеснул, не закрывает
-			local k = 0.35 + 0.95 * min(1, u * 1.3)
-			w.it.part.Transparency = 0.1 + 0.9 * ease((u - 0.85) / 0.3)
-			put(w.it, Y * CF(p) * w.from.Rotation * A(-0.35 + 0.5 * u, 0, 0), V3(k, k, k))
-		elseif w.it.part.Position.Y > -400 then
-			w.it.part.CFrame = AWAY
+		if u >= 0 and u < 1.3 then
+			local function on(q: number): Vector3 -- встаёт из воды, лицо того, кто плеснул, не закрывает
+				return w.from.Position:Lerp(w.to, q) + V3(0, 3.84 * q * (1 - q) - 1.5 * max(0, 1 - q) ^ 2, 0)
+			end
+			-- Язык носом по полёту: вытягивается, тает с хвоста и рассыпается на капли, до лица долетают уже они
+			local at = Y * CFrame.lookAt(on(u), on(u + 0.04))
+			local grow, thin = ease(u / 0.3), 1 - ease((u - 0.36) / 0.36)
+			if thin > 0.02 then
+				local fat = (0.12 + 0.8 * grow) * thin
+				put(w.it, at * CF(0, -0.8 * fat, 0) * A(0, 0, 0.12 * sin(u * 9)), V3(fat, fat, 0.4 + 0.75 * grow - 0.25 * (1 - thin)))
+			else
+				w.it.part.CFrame = AWAY
+			end
+			if u > 0.2 then
+				local wide, melt = 0.45 + 1.15 * ease((u - 0.2) / 1.0), 1 - ease((u - 0.95) / 0.35)
+				put(w.spray, at * CF(0, -0.8 * wide, 0) * A(0, 0, u * 1.3), V3(wide, wide, 0.7 + 0.8 * u) * max(0.02, ease((u - 0.2) / 0.2) * melt))
+			end
+		elseif w.spray.part.Position.Y > -400 or w.it.part.Position.Y > -400 then
+			w.it.part.CFrame, w.spray.part.CFrame = AWAY, AWAY
 		end
 	end
 	-- Вода закипает: чем ближе, тем больше пузырей и пара

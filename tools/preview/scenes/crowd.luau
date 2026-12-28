@@ -38,7 +38,7 @@ if place then for _, n in { "Doze", "Hill", "Tower", "Drums", "Spring" } do if C
 if place and place.defs then for n, d in place.defs do each[n] = 0 for _, f in { "step", "after" } do local old = d[f] if old then d[f] = function(...) local a = os.clock() old(...) each[n] += os.clock() - a end end end end end
 local clock_ = 5000 if place then place.now = function() return clock_ end end if lake then lake.now = function() return clock_ end if place then lake.input = function() return Vector3.zero end place.input = lake.input end end
 local function camp() clock_ += DT Camp.update(DT, true) if yards then yards.tick(DT) end if lake then local a = os.clock() lake.update(DT) if place then place.update(DT) end ours += os.clock() - a end Rig.flush() if lake then local a = os.clock() lake.pose(DT) if place then place.pose(DT) end ours += os.clock() - a end end
-for _ = 1, 200 do camp() end
+for _ = 1, 900 do camp() end -- места достраиваются по кусочку в кадр, замер после стройки
 root.CFrame = State.campSpawn() for _ = 1, 60 do frame(DT, true) end camera()
 meter("лагерь, один", 300, camp)
 for i = 2, 8 do

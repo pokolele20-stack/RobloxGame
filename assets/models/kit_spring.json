@@ -2,7 +2,7 @@
  "id": "kit_spring",
  "kit": true,
  "assetId": 111755625329834,
- "mark": "609fbc21c13f",
+ "mark": "84dba64e2a8c",
  "slots": {
   "Snow": "#F8FCFF",
   "Snow2": "#D3E6FC",
@@ -142,9 +142,9 @@
   },
   "spring_wave": {
    "size": [
-    3.76,
-    2.06,
-    2.62
+    3.5,
+    1.62,
+    5.11
    ],
    "nodes": {
     "Body": [
@@ -153,7 +153,22 @@
      0.0
     ]
    },
-   "tris": 360
+   "tris": 1354
+  },
+  "spring_spray": {
+   "size": [
+    2.27,
+    1.99,
+    3.04
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 948
   },
   "spring_towel": {
    "size": [

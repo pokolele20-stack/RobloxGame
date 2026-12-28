@@ -2288,18 +2288,23 @@ local function hopOff(name)
 	check(name .. ": спрыгнуть, спросили", ask(), screenNow())
 	local b = bail()
 	local asked = b and C.last[b]
+	local at = os.clock()
 	press(b, true)
 	if asked and os.clock() - asked < 0.3 then
 		check(name .. ": двойной тычок не прыжок", not C.sim.quit and not Hop.on())
 	end
 	task.wait(0.4)
-	b = bail()
-	if not b or os.clock() - C.last[b] > 2 then
-		ask()
-		task.wait(0.4)
+	if C.sim.quit then -- облако запнулось, второй тычок пришёл позже 0,3 с: это уже честный прыжок, кнопки больше не будет
+		check(name .. ": спрыгнуть", till(function() return Hop.on() and not bail() end, 3), screenNow())
+	else
+		b = bail()
+		if not b or os.clock() - C.last[b] > 2 then
+			ask()
+			task.wait(0.4)
+		end
+		tap(name .. ": спрыгнуть", bail(), function() return C.sim.quit and Hop.on() and not bail() end, 3)
+		at = os.clock()
 	end
-	tap(name .. ": спрыгнуть", bail(), function() return C.sim.quit and Hop.on() and not bail() end, 3)
-	local at = os.clock()
 	check(name .. ": сцена, потом конец", till(function() return not Hop.busy() end, 6) and os.clock() - at > 2, os.clock() - at)
 end
 local function turns(name, code, side)

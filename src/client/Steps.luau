@@ -15,8 +15,8 @@ local function turn(a: number, b: number, w: number): number
 	return a + ((b - a + pi) % (2 * pi) - pi) * w
 end
 export type Walk = { at: CFrame, lf: Vector3, rf: Vector3, lt: Vector3, rt: Vector3, q: number, n: number, sway: number, bob: number }
--- u: доля пути. k: мерка ног (Doll.k), stride: шаг в studs, lift: как высоко носит стопу, wide: стопа от середины, heel: на сколько поднята пятка. back: пятится, лицом не поворачивается. curve: доля пути по доле времени, если разгоняется.
-function Steps.go(from: CFrame, to: CFrame, u: number, k: number, stride: number, lift: number, wide: number, heel: number, back: boolean?, curve: ((number) -> number)?): Walk
+-- u: доля пути. k: мерка ног (Doll.k), stride: шаг в studs, lift: как высоко носит стопу, wide: стопа от середины, heel: на сколько поднята пятка. back: пятится, лицом не поворачивается. curve: доля пути по доле времени, если разгоняется. arc: на сколько путь выгнут посередине, чтобы обойти вещь.
+function Steps.go(from: CFrame, to: CFrame, u: number, k: number, stride: number, lift: number, wide: number, heel: number, back: boolean?, curve: ((number) -> number)?, arc: Vector3?): Walk
 	local a, b = from.Position, to.Position
 	local way = (b - a) * V3(1, 0, 1)
 	local long = way.Magnitude
@@ -26,7 +26,8 @@ function Steps.go(from: CFrame, to: CFrame, u: number, k: number, stride: number
 	local first, last = math.min(0.4, 2 / max(long, 0.1)), max(0.6, 1 - 2.6 / max(long, 0.1))
 	local function on(s: number): CFrame -- точка пути, s 0…1
 		local yaw = if back then turn(y0, y1, ease(s)) else turn(turn(y0, mid, ease(s / first)), y1, ease((s - last) / (1 - last)))
-		return CF(a:Lerp(b, if curve then curve(s) else s)) * A(0, yaw, 0)
+		local p = a:Lerp(b, if curve then curve(s) else s)
+		return CF(if arc then p + arc * sin(pi * s) else p) * A(0, yaw, 0)
 	end
 	local q = clamp(u, 0, 1) * (n + 1)
 	local at = on(clamp(q / (n + 1), 0, 1))

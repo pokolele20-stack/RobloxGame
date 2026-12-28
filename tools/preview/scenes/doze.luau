@@ -25,7 +25,7 @@ local four = what == "four" or has("four")
 if four then for i = 2, 4 do local home = ({ 14, -5, -13 })[i - 1] local p, m = guest(i - 1, ({ 0.86, 1.1, 0.95 })[i - 1]) stand(m, Y * CF(home, 0, -33) * A(0, math.pi, 0)) table.insert(list, p) end end
 table.insert(tickers, function() for _, p in list do local one = Place.all[p] if p ~= me and one and one.mark then stand(p.Character, one.shown) end end end)
 local mine = if has("left") then 1 else 2
-local function sit(i, p, at) set(p, "doze", "tickle", i, Rules.walk(((Rules.spot(i).Position - p.Character.HumanoidRootPart.Position) * V3(1, 0, 1)).Magnitude), at) end
+local function sit(i, p, at) set(p, "doze", "tickle", i, Rules.walk(i, ((Rules.pick(i).Position - p.Character.HumanoidRootPart.Position) * V3(1, 0, 1)).Magnitude), at) end
 local ORDER = if mine == 1 then { 1, 2, 3, 4 } else { 2, 4, 1, 3 }
 local function all(at) for i, p in list do sit(ORDER[i], p, at and at - 0.1 * i) end end
 if what == "map" then
@@ -36,7 +36,7 @@ elseif what == "sleep" then
 elseif what == "tickle" then
 	run(0.3) sit(mine, me) run(1.5) mood(0, 1) run(tonumber(string.match(arg, "_t(%d+)") or "") or 7)
 elseif what == "four" then
-	for i, p in list do sit(ORDER[i], p) run(0.35) end run(0.8) mood(0.3, 4) run(2.3) go("sneeze")
+	for i, p in list do sit(ORDER[i], p) run(0.35) end run(2.4) mood(0.3, 4) run(2.3) go("sneeze")
 	for i, p in list do set(p, "doze", "blown", ORDER[i], 0) end run(4.4) for _, p in list do p.attrs.Place = nil end run(0.6)
 elseif what == "eye" then
 	all(now - 5) mood(0.45, 1) warm(0.6) run(0.3) go("eye") run(2.5) st = { kind = "calm", at = now, from = now, level = 0.5, rate = 0.1, who = 0, spot = 1 } tell() run(0.8)

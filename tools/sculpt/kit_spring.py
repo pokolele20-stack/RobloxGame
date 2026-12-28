@@ -94,13 +94,38 @@ def spring_ring(m):
     n = 28; ring_ = lambda r, z: [A(r * cos(2 * pi * j / n), r * sin(2 * pi * j / n), z) for j in range(n)]; m.net([ring_(.86, 0), ring_(.93, .06), ring_(1, 0)], ['White', 'Water3'], 'round', loop=True) if False else None
     for a, b, c in ((ring_(.84, 0), ring_(.93, .07), 'Water3'), (ring_(.93, .07), ring_(1, 0), 'White')): n0 = len(m.t); m.net([a, b], c, 'round', loop=True); face(m, n0, (0, 0, 1))
 
+def solid(m, n0):
+    """Замкнутое тело лицом наружу: по знаку объёма."""
+    if sum(np.dot(t[1][0], np.cross(t[1][1], t[1][2])) for t in m.t[n0:]) < 0:
+        for t in m.t[n0:]: t[1] = t[1][[0, 2, 1]]
+def blob(m, c, r, d, col, n=6):
+    """Капля: круглый лоб по ходу d, хвост тянется назад и сходит в точку."""
+    d = d / np.linalg.norm(d); a = np.cross(d, A(0, .3, 1)); a /= np.linalg.norm(a); b = np.cross(d, a); n0 = len(m.t)
+    m.net([[c + d * r * q + (a * cos(t) + b * sin(t)) * r * w for t in (2 * pi * k / n for k in range(n))] for q, w in ((1.0, .004), (.75, .68), (.15, 1.0), (-.7, .72), (-1.9, .28), (-3.0, .03))], col, 'round', loop=True); solid(m, n0)
+
 @K.prop
 def spring_wave(m):
-    """Вал воды, который летит в лицо: гребень вперёд (-Y), края загнуты."""
-    U = np.linspace(-1, 1, 11); G = []
-    for h, y in ((0, .5), (.7, .55), (1.4, .25), (1.8, -.3), (1.75, -.85), (1.35, -1.05)): G.append([A(1.7 * u, y + .9 * u * u, h * (1 - .45 * u * u)) for u in U])
-    n0 = len(m.t); m.net(G, lambda i, j, p, v: ('Water2', 'Water', 'Water3', 'White', 'White')[i], 'round'); k = [[c, v[[0, 2, 1]], *r] for c, v, *r in m.t[n0:]]; m.t += k
-    for i in range(8): u = -1 + 2 * i / 7; m.ball((1.75 * u, -1.0 + .8 * u * u - .2 * sin(i * 3), 1.6 * (1 - .4 * u * u) + .35 * sin(i * 2.1)), .17 + .06 * sin(i * 1.7), ('White', 'Water3')[i % 2])
+    """Язык воды в полёте: тонкий хвост, толстая середина, гребень загнут вперёд (-Y) и рвётся на пальцы. Прямых краёв нет."""
+    n = 24; G = []
+    R = ((2.7, .05, .03, .03), (2.3, .1, .12, .07), (1.9, .2, .25, .13), (1.45, .36, .42, .2), (1.0, .56, .6, .25), (.55, .8, .78, .28), (.15, 1.02, .93, .3), (-.25, 1.2, 1.02, .3), (-.6, 1.3, 1.04, .28), (-.9, 1.28, .96, .24), (-1.12, 1.14, .8, .18), (-1.26, .96, .56, .11), (-1.3, .8, .24, .04))
+    for q, (y, z, w, h) in enumerate(R): # струи вдоль тела: борозды и рваный край, к гребню глубже
+        f = q / (len(R) - 1); row = []
+        for k in range(n):
+            t = 2 * pi * k / n; c = cos(t); rag = (.05 + .2 * f) * (.6 * sin(5 * t + 1.3) + .5 * sin(9 * t + 2.6 * q)); W = w * (1 + rag)
+            row.append(A(W * c + .1 * sin(2.4 * y), y + .42 * w * c * c - .3 * f * rag, z + h * sin(t) * (1 + .3 * sin(7 * t + .6 * y)) - .42 * w * c * c + .35 * h * rag))
+        G.append(row)
+    n0 = len(m.t); m.net(G, lambda i, j, p, v: ('Water2', 'Water', 'Water', 'Water3', 'Water', 'White', 'Water3', 'Water')[j % 8] if i < 8 else ('White', 'White', 'Water3')[(j + (i > 9)) % 3], 'round', loop=True); solid(m, n0)
+    for i in range(8): # рваный гребень: пальцы разной длины, с каждого сорвалась капля
+        u = -1 + 2 * i / 7; L = .55 + .42 * sin(i * 2.6); c = A(1.05 * u, -1.0 + .5 * u * u, 1.2 - .5 * u * u); d = A(.75 * u, -1, -.15 + .5 * sin(i * 1.7)); d /= np.linalg.norm(d); r = .17 + .05 * sin(i * 3.3)
+        blob(m, c + d * L, r, d, 'White' if i % 2 else 'Water3'); blob(m, c + d * (L + .62 + .2 * sin(i * 4)) + A(0, 0, -.1), r * .55, d, 'Water3' if i % 2 else 'White', 5)
+    for i in range(6): s = 1 if i % 2 else -1; q = i // 2; blob(m, A(s * (.75 + .28 * q), 1.7 - .8 * q, .1 + .35 * q), .12 + .02 * q, A(s * .35, -1, .1), ('Water3', 'White')[q % 2], 5)
+
+@K.prop
+def spring_spray(m):
+    """Во что рассыпается язык: рой капель, крупные впереди, мелочь вокруг и сзади. Игра раздувает его на лету."""
+    for i in range(26):
+        a = 2.4 * i; r = 1.25 * (((i * 7) % 26 + .5) / 26) ** .6; y = -1.2 + 2.6 * ((i * 11) % 26) / 26; k = (.21 if i % 3 == 0 else .13) * (1 - .18 * y)
+        blob(m, A(r * cos(a), y, .8 + .8 * r * sin(a)), k, A(.35 * r * cos(a), -1, .3 * r * sin(a)), ('Water3', 'White', 'Water')[i % 3], 6 if i % 3 == 0 else 5)
 
 @K.prop
 def spring_towel(m):

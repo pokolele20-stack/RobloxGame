@@ -49,8 +49,8 @@ people[b].duel = true use(b, "tickle", 1) check("на дуэли нельзя", 
 people[b].data.Intro = false use(b, "tickle", 1) check("во вступлении нельзя", kind(b) == nil) people[b].data.Intro = true
 -- Смех
 pass(1) check("пока крадётся, не смешно", Rules.level(st(), clock) == 0)
-pass(4.8) local one = Rules.level(st(), clock) check("один щекочет, смех растёт", one > 0.2 and one < 0.5, one)
-people[b].at, people[c].at = Rules.spot(1) * Vector3.new(0, 3, 3), Rules.spot(3) * Vector3.new(0, 3, 3) use(b, "tickle", 1) use(c, "tickle", 3) pass(2.5) local r1 = st().rate check("втроём быстрее", r1 > Rules.rate("calm", 1) * 1.9, r1)
+pass(5.6) local one = Rules.level(st(), clock) check("один щекочет, смех растёт", one > 0.2 and one < 0.5, one)
+people[b].at, people[c].at = Rules.pick(1) * Vector3.new(0, 3, 0), Rules.pick(3) * Vector3.new(0, 3, 0) use(b, "tickle", 1) use(c, "tickle", 3) pass(4.3) local r1 = st().rate check("втроём быстрее", r1 > Rules.rate("calm", 1) * 1.9, r1)
 leave(a) leave(b) leave(c) check("ушли сразу", kind(a) == nil and kind(b) == nil) pass(0.5) local was = Rules.level(st(), clock) pass(1) check("без щекотки смех гаснет", Rules.level(st(), clock) < was)
 pass(8) check("и спит дальше", st().kind == "calm" and st().rate == 0 and Rules.level(st(), clock) == 0)
 -- Глаз
