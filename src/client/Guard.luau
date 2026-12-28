@@ -40,6 +40,7 @@ local Guard = {
 	stand = nil :: number?, -- сцена с другом: на таком расстоянии за санями он стоит до старта
 	act = nil :: ((number, Sim.State, number) -> any)?, -- сцена ведёт его сама: место, высота, поворот (SwapGuard)
 	prey = nil :: Vector3?, -- сцена с другом: стоит, смотрит сюда и сам ничего не затевает, позу ведёт PairHit
+	roll = false, -- катится кувырком: сносит и арки
 	flank = 0, -- 0..1: сцена ведёт его сбоку вровень с санями, за краем дороги
 	room = 14, -- и на столько дальше края
 	turn = 0, -- и на сколько он там повёрнут к саням
@@ -308,7 +309,7 @@ local BREAKS = { block = true, drop = true, ball = true, fall = true, log = true
 local function trample(s: Sim.State, a: number, b: number, forward: Vector3)
 	for index = math.max(0, math.floor(a / Track.CHUNK)), math.floor(math.max(0, b) / Track.CHUNK) do
 		for _, item in Sim.chunk(s, index) do
-			if item.d > a and item.d <= b and BREAKS[item.kind] and math.abs(item.x - Guard.x) < math.min(Guard.half, 20) + (if item.r > 12 then item.r else 0) then
+			if item.d > a and item.d <= b and (BREAKS[item.kind] or Guard.roll and item.kind == "swing") and math.abs(item.x - Guard.x) < math.min(Guard.half, 20) + (if item.r > 12 then item.r else 0) then
 				if TrackView.smash(item.id, forward * s.v * 0.6, true) then
 					Sound.play("smash", 0.7, 0.6)
 				end

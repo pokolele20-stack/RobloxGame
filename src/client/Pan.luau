@@ -362,7 +362,7 @@ function Pan.tick(dt: number, s: Sim.State, guest: boolean)
 	plumb += ((if Hills.at(s.d) then 1 else 0) - plumb) * (1 - math.exp(-dt * 5))
 	local f: Foe.Foe? = s.foe
 	local c = now
-	if f and kit and (not c or c.id ~= f.id) and not f.over and f.t < 1 then
+	if f and not f.rush and kit and (not c or c.id ~= f.id) and not f.over and f.t < 1 then
 		PanRock.clear()
 		c = {
 			id = f.id, guest = guest, a = f.t, q = f.t - (if guest then Foe.HIT else Foe.END), w = nil, p = 0, qc = 0, kind = "", done = false,

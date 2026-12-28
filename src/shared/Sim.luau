@@ -13,7 +13,7 @@ local Foe = require(script.Parent.Foe)
 local Lesson = require(script.Parent.Lesson)
 
 -- revive и gift тоже ввод: спасение после поимки и полная шкала рывка в уроке. Сервер проигрывает заезд по тем же нажатиям.
--- help: куда попал снежок пассажира (Pair): 1 в хранителя, 2 ему в морду, 3 в дикого зверя. 4: пассажир сам прыгнул на хранителя. 5 и 6: поймал горячее яйцо или упустил (Egg3). 7, 8: отбил глыбу вбок или точно в морду, 9: пассажира больше нет (Foe).
+-- help: куда попал снежок пассажира (Pair): 1 в хранителя, 2 в мишень на нём, 3 в дикого зверя. 4: пассажир сам прыгнул на хранителя. 5 и 6: поймал горячее яйцо или упустил (Egg3). 7, 8: отбил глыбу вбок или точно в морду, 9: пассажира больше нет (Foe). 10: третий собрал с ватрушки столько монет, что рывок накопился быстрее (Tube).
 -- quit: каюр спрыгнул с саней, заезд окончен.
 -- steer: перескочить на полосу влево (-1) или вправо (1), duck: пригнуться, в прыжке это быстро вниз.
 -- swap: 1 на этой горке каюр и друг меняются местами, 2 поводья подхватил тот, кто остался: обмена не будет, а сани полторы секунды ни за что не цепляются.
@@ -38,7 +38,7 @@ export type State = {
 	giant: Strike.Live?, giantNext: number, grace: number, -- кто сейчас бьёт и кто следующий. 0: великанов в этом заезде нет. grace: сколько ещё после удара хранитель не ловит
 	cue: { [number]: number }, live: { Track.Item }, vine: number, low: boolean, -- когда какое препятствие проснулось, какие сейчас живут, сколько ещё держит лоза, невесомость
 	swap: number?, hands: number, -- на какой горке меняются местами и сколько раз руль уже перешёл
-	aid: number, dazed: number, -- на сколько хранитель ещё отстанет от снежков пассажира и сколько из них уже попало
+	aid: number, dazed: number, streak: number, -- на сколько хранитель ещё отстанет от снежков пассажира сколько из них уже попало и сколько мишеней подряд
 	egg3: Egg3.Egg?, egg3at: Egg3.Spec?, hatched: Egg3.Spec?, -- горячее яйцо: что с ним сейчас, где оно ждёт на трассе и довезли ли
 	foe: Foe.Foe?, foeAt: number?, foeSet: boolean, foeId: number, -- глыба хранителя: какая летит, где следующая (nil: едут не вдвоём), выбрано ли место
 	doom: { [number]: Track.Item }, ramAt: number, ram: number?, -- что зверь из набора снесёт (для саней этого на дороге уже нет), с какой секунды бык снова готов и где его удар толкнёт сани
@@ -100,7 +100,7 @@ function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { n
 		shields = stats.shields, coins = 0, coinCount = 0, eggs = {}, combo = 0,
 		nearCount = 0, smashCount = 0, crashes = 0, revives = 0, ghost = 0, held = 0, air = false, fly = false, caught = false, done = false, quit = false, zone = home or 1,
 		giant = nil, giantNext = if intro or calm then 0 else 1, grace = 0,
-		aid = 0, dazed = 0, swap = nil, hands = 0, foe = nil, foeAt = nil, foeSet = false, foeId = 0,
+		aid = 0, dazed = 0, streak = 0, swap = nil, hands = 0, foe = nil, foeAt = nil, foeSet = false, foeId = 0,
 		cue = {}, live = {}, vine = 0, low = false,
 		doom = {}, ramAt = 6, ram = nil,
 		learn = if learn and not intro then table.clone(learn) else {}, learned = {}, lesson = nil, plans = {}, scout = math.floor(from / Track.CHUNK), mild = false,
@@ -571,10 +571,11 @@ function S.toward(s: State, x: number): number
 	return math.sign(math.clamp(math.round(x / LANE), -1, 1) - s.lane)
 end
 
--- Снежок пассажира. Каждое попадание отбрасывает хранителя, каждое пятое сбивает его с ног. Дикого зверя он путает: тот быстрее даётся в руки.
-S.AID = { 1.8, 3, 0, 8 } -- на сколько отстанет: в тело, в морду, от зверя ничего, от самого друга чуть меньше, чем от сбивающего снежка
+-- Снежок пассажира. Попадание в тело его почти не держит, в мишень отбрасывает, три мишени подряд сбивают с шага. Дикого зверя он путает: тот быстрее даётся в руки.
+S.AID = { 0.9, 3.2, 0, 8 } -- на сколько отстанет: в тело, в мишень, от зверя ничего, от самого друга чуть меньше, чем от сбивающего снежка
 S.AID[Foe.SIDE], S.AID[Foe.FACE] = 4, 10 -- от глыбы. За те же секунды меткий снежками отбросил бы его дальше, но дорога сейчас пустая, и вместе выходит поровну (cap.luau)
-S.DAZE, S.STAGGER = 5, 9 -- какое попадание сбивает и на сколько это
+S.DAZE, S.STAGGER = 3, 9 -- сколько мишеней подряд сбивает и на сколько это
+S.TOW, S.FUEL = 10, 0.2 -- третий на ватрушке: что пишет в ленту и какую долю рывка добавляет
 S.SHOVE = 18 -- отстаёт с такой скоростью, а не прыжком
 S.TEASE = 0.22 -- на сколько полнее круг приручения
 function S.help(s: State, kind: number, events: { Event })
@@ -582,6 +583,10 @@ function S.help(s: State, kind: number, events: { Event })
 		if s.wild then
 			s.wild.meter = math.min(1, s.wild.meter + S.TEASE)
 		end
+	elseif kind == S.TOW then
+		s.energy = math.min(1, s.energy + S.FUEL)
+		table.insert(events, { kind = "tow" })
+		return
 	elseif kind > 4 then
 		if kind <= Egg3.DROP then
 			Egg3.hand(s, kind, events)
@@ -601,8 +606,14 @@ function S.help(s: State, kind: number, events: { Event })
 	else
 		s.dazed += 1
 		s.aid += S.AID[kind]
-		if s.dazed % S.DAZE == 0 then
+		s.streak = if kind == 2 then s.streak + 1 else 0
+		if kind == 2 then
+			Foe.mark(s)
+		end
+		if s.streak == S.DAZE then
+			s.streak = 0
 			s.aid += S.STAGGER
+			table.insert(events, { kind = "reel" })
 		end
 	end
 	table.insert(events, { kind = "hit", value = kind })

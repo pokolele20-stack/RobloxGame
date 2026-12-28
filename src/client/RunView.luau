@@ -50,6 +50,7 @@ local Film = require(script.Parent.PairFilm)
 local PairView = require(script.Parent.PairView)
 local PairTape = require(script.Parent.PairTape)
 local Pan = require(script.Parent.Pan)
+local Rush = require(script.Parent.Rush)
 local Sway = require(script.Parent.Sway)
 local Kit = require(script.Parent.IntroKit)
 local Camp = require(script.Parent.CampView)
@@ -844,6 +845,10 @@ local function react(s: Sim.State, events: { Sim.Event })
 		end
 		if Giants.event(e) then
 			giant(s, e)
+		elseif e.kind == "rush_win" or e.kind == "rush_lost" then
+			PairView.rushed(e.kind == "rush_win", s, party)
+		elseif e.kind == "reel" then
+			PairView.tripped(s)
 		elseif string.sub(e.kind, 1, 4) == "egg_" then
 			PairView.egg(e.kind, e.value, s, party)
 		elseif e.kind == "coin" and item then
@@ -1302,7 +1307,7 @@ function RunView.update(dt: number)
 		push(s)
 	end
 	if phase == "ride" and PairView.active and not PairView.drive then
-		dt *= Pan.rate() -- точный удар друга: замедляется только его картинка, лента потом нагоняет
+		dt *= Pan.rate() * Rush.slow() -- точный удар друга: замедляется только его картинка, лента потом нагоняет
 	end
 	clock += dt
 	local real = dt
@@ -1463,6 +1468,7 @@ function RunView.update(dt: number)
 	end
 	if PairView.active then
 		Pan.tick(dt, s, not PairView.drive)
+		Rush.tick(dt, s)
 	end
 	TrackView.update(s.d, s.t, dt, s, party.front)
 	HillView.update(s.d, dt, Guard.d)

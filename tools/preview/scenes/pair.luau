@@ -126,7 +126,7 @@ local function step(rec)
 	local dt = 1 / FPS
 	clock += dt
 	if row and s then s.lane, s.x, s.vx = row, row * 18, 0 end
-	if hold and s then s.lead = hold if what == "foe" then s.held = 1e9 else s.ghost = 9 end end
+	if hold and s then s.lead = hold if what == "foe" or what == "rush" then s.held = 1e9 else s.ghost = 9 end end
 	frame(dt, false)
 	if what ~= "hop" and what ~= "bail" then aside() end
 	Chunks.update(dt)
@@ -585,12 +585,12 @@ else
 			return input
 		end
 		local function answer() if kind and not answered and s.foe and s.foe.t > Foe.HIT - Foe.SWING + 0.42 + 2 * lag then answered = true on["Pair.Help"](kind) end end
-		begin(true) hold = 75 at = math.max(at, s.d + 500) s.foeAt, s.foeSet = at, false
+		begin(true) hold = 75 at = math.max(at, s.d + 500) s.foeId, s.foeAt, s.foeSet = 2, at, false
 		wait_()
 		if driver then go(7, true, answer) return tapeOut() end
 		go(9, false, answer)
 		tape = wire wire = {} RunView.leave() clock = 0
-		begin(false) hold = 75 s.foeAt, s.foeSet = at, false
+		begin(false) hold = 75 s.foeId, s.foeAt, s.foeSet = 2, at, false
 		wait_()
 		if table.find(arg, "gui") then -- shoot.sh pair:foe_1_start_face_gui_phone[_ru]: кнопка и подсказка друга перед ударом
 			for k = 1, 600 do if Pan.q() and Pan.q() > -0.35 then break end feed() step() end
@@ -599,7 +599,38 @@ else
 		end
 		local press = if how == "face" then -Foe.SWING elseif how == "wide" then -Foe.SWING + 0.13 elseif how == "miss" then -0.45 else 99
 		if table.find(arg, "dents") then for _ = 1, 3 do Pan.dent() end end -- сковорода после трёх отбитых
-		go(6.6, true, function() feed() if Pan.q() and Pan.q() >= press and Pan.ready() then PairView.throw(true) end end)
+		go(6.6, true, function() feed() if Pan.q() and Pan.q() >= press and Pan.ready() then PairView.throw() end end)
+		return tapeOut()
+	end
+	if what == "rush" then
+		-- rush_<мир>_<сани>_<win|lost>[_me][_side]: хранитель бросается на сани. win: друг выбивает три мишени.
+		local Foe, Rush = require(game.ReplicatedStorage.Shared.Foe), mod("Rush")
+		local win, sent, at = arg[4] == "win", 0, 1050
+		driver = table.find(arg, "me") ~= nil
+		local function wait_() for k = 1, 3600 do if s.foe then return end feed() step() if k % 12 == 0 then task.wait() end end error("броска нет") end
+		local function helps() if win and s.foe and s.foe.rush and sent < 3 and s.foe.t > 2.6 + 1.1 * sent then sent += 1 on["Pair.Help"](2) end end
+		begin(true) hold = 62 at = math.max(at, s.d + 500) s.foeId, s.foeAt, s.foeSet = 1, at, false
+		wait_() hold = nil s.lead = 62
+		local far = if win then 9 else 10
+		if side then bared, aside = nil, function()
+			local rig = Guard.rig local b = Path3.frame(Guard.d, 0, 0)
+			cam.CFrame, cam.FieldOfView = CFrame.lookAt(b * V3(-62, 20, -14), b * V3(0, 12, -6)), 58
+		end end
+		if driver then go(far, true, function() s.ghost = 3 helps() end) return tapeOut() end
+		go(far + 1, false, function() helps() end)
+		tape = wire wire = {} RunView.leave() clock = 0
+		begin(false) hold = 62 s.foeId, s.foeAt, s.foeSet = 1, at, false
+		wait_() hold = nil s.lead = 62
+		go(far, true, function()
+			feed()
+			local rig = Guard.rig
+			local spot = rig and Rush.mark(rig, rig:node("Body").Position)
+			if win and spot then
+				local v = cam.CFrame:PointToObjectSpace(spot) local f = env.view.Y / 2 / math.tan(math.rad(cam.FieldOfView / 2)) / -v.Z
+				PairView.point(Vector2.new(env.view.X / 2 + v.X * f, env.view.Y / 2 - v.Y * f))
+				PairView.throw()
+			end
+		end)
 		return tapeOut()
 	end
 	begin(true) hold = 60
@@ -620,11 +651,11 @@ else
 		if driver then
 			go(1.6, true, function(q) if q > 0.2 and q < 0.24 then PairView.thrown(1, 0.1, 0) end end)
 		else
-			go(3.2, true, function(q) feed() if q > 0.2 then PairView.throw(true) end end)
+			go(3.2, true, function(q) feed() if q > 0.2 then PairView.throw() end end)
 		end
 	elseif what == "stun" then
-		for _ = 1, 4 do go(0.75, false, feed) PairView.throw(true) end
-		go(2.4, true, function(q) feed() if q > 0.1 and q < 0.2 then PairView.throw(true) end end)
+		for _ = 1, 4 do go(0.75, false, feed) PairView.throw() end
+		go(2.4, true, function(q) feed() if q > 0.1 and q < 0.2 then PairView.throw() end end)
 	elseif what == "catch" or what == "bo" then
 		for k = 1, 900 do feed() trap() if s.caught or s.lead < 6 and zone == 1 then break end step() if k % 12 == 0 then task.wait() end end
 		if what == "bo" then go(2.3, false, function() feed() trap() end) end
@@ -635,7 +666,7 @@ else
 		local Dh, Hits = mod("DuelHud"), mod("Controls")
 		Hits.device = function() return if table.find(arg, "phone") then "touch" else "keys" end
 		go(0.5, false, feed) shot("pr_ride" .. tail)
-		PairView.throw(true) go(0.5, false, feed) shot("pr_throw" .. tail, "gui")
+		PairView.throw() go(0.5, false, feed) shot("pr_throw" .. tail, "gui")
 		RunView.leave() Hud.show(true)
 		root.CFrame = State.campSpawn()
 		for _ = 1, 20 do frame(1 / FPS, true) end
@@ -647,7 +678,7 @@ else
 		return done()
 	elseif what == "wild" then
 		for k = 1, 1200 do feed() if s.wild then break end step() if k % 12 == 0 then task.wait() end end
-		go(3, true, function(q) feed() if q > 0.7 then PairView.throw(true) end end)
+		go(3, true, function(q) feed() if q > 0.7 then PairView.throw() end end)
 	end
 end
 return tapeOut()
