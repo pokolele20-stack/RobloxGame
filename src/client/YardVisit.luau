@@ -10,7 +10,8 @@ local Visit = {}
 local V3, CF = Vector3.new, CFrame.new
 local pi, abs, clamp, max, min = math.pi, math.abs, math.clamp, math.max, math.min
 local LONG = Rules.LONG
-local FIRE = 0.65 -- боком к огню, мордой к хозяину площадки
+local FIRE = 0.65 -- боком к огню, мордой к дороге
+local GATE = 8 -- половина калитки на настил
 local OUT, HOME = 34.6, 54.4 -- уходит и возвращается: за это время вожак, сторож и непоседа освобождают середину
 Visit.OUT = OUT
 
@@ -68,22 +69,22 @@ local function plan(base: CFrame, p: Runner, all: { Runner }): ({ any }?, { any 
 	local face = at.LookVector
 	local x0, y0, z0, yaw0 = at.X, at.Y, at.Z, math.atan2(-face.X, -face.Z)
 	local wide, long, tall = rig.size.X / 2, rig.size.Z / 2, rig.height
-	-- Проход между столбами вывески, слева и посередине или справа от неё.
-	local post = 0.8 + wide + 0.4
-	if long > 11 or post > 15 then
+	if long > 11 or wide > 13.8 then
 		return nil, {}, {}
 	end
-	local left, right = clamp(x0, min(-4, 15 - post), 15 - post), clamp(x0, 15 + post, 26)
-	local ahead, high = false, 0 -- стоит ли кто на прямой дороге во двор
+	-- Калитка посередине забора, между логовом и горкой. Кто в неё не проходит, перелетает забор.
+	local fits = wide < GATE - 1.5
+	local x1 = if fits then clamp(x0, wide + 1.5 - GATE, GATE - 1.5 - wide) else 0
+	local z1 = if fits then 88 else 66 -- куда приземляется
+	local ahead, high = not fits or abs(x1 - x0) > 14, if fits then 0 else 6 -- стоит ли кто на прямой дороге во двор
 	for _, q in all do
 		local o = base:PointToObjectSpace(q.at.Position)
-		if q ~= p and o.Z > z0 + 4 then
+		if q ~= p and o.Z < z0 - 4 then
 			high = max(high, q.rig.height)
 			ahead = ahead or abs(o.X - x0) < 9 * q.mill.scale + wide + 1
 		end
 	end
-	local x1 = if 15 + post < 26 and (abs(right - x0) < abs(left - x0) or ahead and high + tall > 14) then right else left
-	local far = math.sqrt((x1 - x0) ^ 2 + (45 - z0) ^ 2)
+	local far = math.sqrt((x1 - x0) ^ 2 + (z1 - z0) ^ 2)
 	local fly, big = who.way == "fly", wide > 4 or tall > 10
 	local way = if big and who.way ~= "stroll" then "stroll" else who.way
 	local go = if fly then "fly" elseif way == "stroll" then "walk" else "run"
@@ -127,51 +128,55 @@ local function plan(base: CFrame, p: Runner, all: { Runner }): ({ any }?, { any 
 	-- Встал, обернулся на двор и прыгнул: через спины передних или просто с края настила.
 	stop(0, x0, z0, y0, nil, yaw0)
 	stop(0.15, x0, z0, y0, nil, yaw0)
-	stop(0.6, x0, z0, y0, nil, pi)
+	stop(0.6, x0, z0, y0, nil, 0)
 	if ahead then
-		stop(0.3, x0, z0, y0, nil, math.atan2(x0 - x1, z0 - 45))
-		leap(x1, 45, air, arc, span, nil, heavy)
+		stop(0.3, x0, z0, y0, nil, math.atan2(x0 - x1, z0 - z1))
+		leap(x1, z1, air, arc, span, nil, heavy)
 	else
-		local z1 = min(z0 + 6.5 * p.mill.scale + long, 37 - long)
-		if z1 > z0 + 2 then
-			leap(x0, z1, 0.35 + air, 1.6, 0.42, pi, heavy * 0.6)
+		local near = max(z0 - 6.5 * p.mill.scale - long, 101 + long)
+		if near < z0 - 2 then
+			leap(x0, near, 0.35 + air, 1.6, 0.42, 0, heavy * 0.6)
 		end
-		if z < 36 - long then
-			walk(x1, 37.6 - long * 0.5, 0.35 + air)
+		if z > 102 + long then
+			walk(x1, 100.4 + long * 0.5, 0.35 + air)
 		end
-		leap(x1, 45, air, 2, 0.5, nil, heavy)
+		leap(x1, z1, air, 2, 0.5, nil, heavy)
 	end
-	-- Прогулка и главный номер.
+	-- Прогулка и главный номер. Кто ходит вразвалку, до огня не успевает: гуляет у горки.
 	local H = Rules.HILL
 	if way == "stroll" then
-		local fx = if big then 10 else 14 -- перед огнём, спиной к нему не встаёт
-		walk(fx, 56, air)
-		stop(0.5, fx, 56, air, nil, 0.5)
-		stop(act(who.show) + 0.2, fx, 56, air, nil, 0.4)
+		local fx = if big then 8 else 10
+		walk(fx, 60, air)
+		stop(0.5, fx, 60, air, nil, 0.4)
+		stop(act(who.show) + 0.2, fx, 60, air, nil, 0.3)
 	else
-		walk(13.5, 60, air)
-		walk(12.5, 72, air)
+		if z > 70 then
+			walk(2, 72, air)
+		end
 		if fly then
-			walk(17, 86, H.h + 1.5)
+			walk(9, 72, H.h + 1.5)
 		else
-			walk(14, 81, 0)
+			walk(9, 66, 0)
 		end
 		leap(H.x, H.z, H.h + air, 3, 0.7, nil, heavy)
 		stop(0.45, H.x, H.z, H.h + air, nil, 0.35)
 		stop(act(who.show) + 0.1, H.x, H.z, H.h + air, nil, 0.25)
-		leap(14.5, 79, air, 2.2, 0.62, nil, heavy)
-		walk(15.5, 62, air)
+		leap(14, 64, air, 2.2, 0.62, nil, heavy)
+		walk(15.5, 42, air)
 	end
 	if t > 49.4 then
 		return nil, {}, {}
 	end
 	-- У огня: греется, занят своим. Потом домой тем же ходом.
-	-- Крупным и летучим место подальше от ворот: ни столба перед мордой, ни плавника сквозь него.
-	local px, pz = if fly then 15 elseif big then clamp(x1, 4, 10) else 18, if fly or big then 53 else 46.5
+	-- Крупным и летучим место подальше от огня, неспешным у горки.
+	local slow = way == "stroll"
+	local px, pz = if slow then (if big then 6 else 12) elseif fly then 13 else 18, if slow then 56 elseif fly then 29 else 24
 	walk(px, pz, air)
 	local rest = t + 0.5
-	stop(0.5, px, pz, air, nil, if fly then pi else FIRE)
-	local home = HOME - (if ahead then span else 1.1) - math.sqrt((px - x1) ^ 2 + (pz - 45) ^ 2) / pace - 0.75
+	stop(0.5, px, pz, air, nil, if fly then 0 else FIRE)
+	-- Дорога домой: к калитке между горкой и логовом.
+	local back = math.sqrt((px - x1) ^ 2 + (pz - z1) ^ 2)
+	local home = HOME - (if ahead then span else 1.1) - back / pace - 0.75
 	local i = 0
 	local u = t
 	while u < home - 1.1 do
@@ -182,7 +187,7 @@ local function plan(base: CFrame, p: Runner, all: { Runner }): ({ any }?, { any 
 		table.insert(moves, { name = m[1], at = u, time = last, k = m[3] or 0.9, dir = if i % 2 == 0 then 1 else -1 })
 		u += last + 0.3
 	end
-	if fly then -- висеть скучно: кружит над огнём
+	if fly and home - t > 1 then -- висеть скучно: кружит над огнём
 		local r, whole = 4.5, home - t
 		for i = 1, 7 do
 			local w = 2 * pi * i / 8
@@ -190,30 +195,30 @@ local function plan(base: CFrame, p: Runner, all: { Runner }): ({ any }?, { any 
 		end
 		stop(whole / 8, px, pz, air, "fly")
 	else
-		-- Погрел морду, повернулся погреть спину, прошёлся к огню с другой стороны и обратно.
-		local whole = home - t
+		-- Погрел морду, повернулся погреть спину, прошёлся и вернулся.
+		local whole = max(home - t, 0.2)
 		if whole > 6 then
-			local qx, qz = px - 3, pz + 9
+			local qx, qz = px - 3, pz + (if slow then -8 else 9)
 			stop(0.24 * whole, px, pz, air, nil, FIRE)
 			stop(0.9, px, pz, air, nil, FIRE + pi)
 			stop(0.2 * whole, px, pz, air, nil, FIRE + pi + 0.15)
 			walk(qx, qz, air)
 			stop(0.6, qx, qz, air, nil, FIRE - 0.7)
-			local back = math.sqrt((qx - px) ^ 2 + (qz - pz) ^ 2) / pace
-			stop(max(0.3, home - t - back), qx, qz, air, nil, FIRE - 0.6)
+			local again = math.sqrt((qx - px) ^ 2 + (qz - pz) ^ 2) / pace
+			stop(max(0.3, home - t - again), qx, qz, air, nil, FIRE - 0.6)
 			walk(px, pz, air)
 		else
 			stop(whole, px, pz, air, nil, FIRE)
 		end
 	end
-	if abs(px - x1) > 1 or pz > 46 then
-		walk(x1, 45, air)
+	if back > 1 then
+		walk(x1, z1, air)
 	end
-	stop(0.45, x1, 45, air, nil, math.atan2(x1 - x0, 45 - z0))
+	stop(0.45, x1, z1, air, nil, math.atan2(x1 - x0, z1 - z0))
 	if ahead then
 		leap(x0, z0, y0, arc, span, yaw0, heavy)
 	else
-		leap(x1, 37.5 - long * 0.5, 0.35 + air, 2.2, 0.45, nil, heavy * 0.7)
+		leap(x1, 100.5 + long * 0.5, 0.35 + air, 2.2, 0.45, nil, heavy * 0.7)
 		leap(x0, z0, y0, max(3, tall * 0.35), 0.65, yaw0, heavy)
 	end
 	stop(0.4, x0, z0, y0, nil, yaw0)

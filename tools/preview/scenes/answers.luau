@@ -9,7 +9,7 @@ local pets, t = team({ "snow_markhor:normal:200", "frost_jerboa:gold:60", "leaf_
 State.set(state({ speed = 8.4e3, rate = 52, coins = 310, pets = pets, team = t, best = 1230, tread = 2, quests = { { id = "runs5", goal = 5, have = 5, claimed = false } } }))
 root.CFrame = State.campSpawn()
 for _ = 1, 20 do frame(1 / 30, true) end
-WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(-8, 14, 150), Vector3.new(-66, 5, 122))
+WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 16, 178), Vector3.new(-66, 5, 138))
 local pops = gui.Pops:FindFirstChildOfClass("Frame")
 local function clear() for _, o in pops:GetDescendants() do if o:IsA("ImageLabel") and o.Parent and o:FindFirstChildOfClass("TextLabel") then o:Destroy() end end end
 Windows.open("garage") Hud.fail("Sled.Buy", "NotEnough") shot("an_buy" .. tail) clear()

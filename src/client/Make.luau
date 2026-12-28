@@ -1,6 +1,7 @@
 --!strict
 -- Короткие помощники для деталей и частиц.
 local Art = require(script.Parent.Art)
+local Solids = require(script.Parent.Solids)
 local Make = {}
 
 function Make.part(size: Vector3, at: CFrame, color: Color3, parent: Instance, material: Enum.Material?, shape: Enum.PartType?): Part
@@ -14,6 +15,16 @@ function Make.part(size: Vector3, at: CFrame, color: Color3, parent: Instance, m
 	p.Size, p.CFrame, p.Color = size, at, color
 	p.Parent = parent
 	return p
+end
+
+-- Невидимые опоры крупной вещи по её форме (Solids). at: точка модели, k: во сколько раз она увеличена.
+function Make.support(id: string, at: CFrame, k: number, parent: Instance)
+	for _, s in Solids[id] or {} do
+		local round = s[5] == nil
+		local place = at * CFrame.new(Vector3.new(s[1], s[4] / 2, s[2]) * k) * (if round then CFrame.Angles(0, 0, math.pi / 2) else CFrame.Angles(0, math.rad(s[6] or 0), 0))
+		local p = Make.part((if round then Vector3.new(s[4], s[3], s[3]) else Vector3.new(s[3], s[4], s[5])) * k, place, Color3.new(1, 1, 1), parent, nil, if round then Enum.PartType.Cylinder else nil)
+		p.Transparency, p.CanCollide, p.CastShadow = 1, true, false
+	end
 end
 
 -- Острый скол: лёд, стекло, искры, языки огня. Кубики в осколках смотрятся конструктором.

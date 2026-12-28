@@ -17,7 +17,8 @@ local ease, flat, mix = Kit.ease, Kit.flat, Kit.mix
 local G = 100
 local ROAD = V3(0, 0, 1) -- едут от ворот в лагерь
 local LONG, ROLL = 96, 1.6 -- сколько проезжают и за сколько секунд
-local EDGE = 6 -- на столько настил выходит от гнезда к дороге
+local EDGE = 7 -- от гнезда до дороги: помост, за ним бордюр, он выше на CURB
+local CURB = 0.45
 
 local SIT = flat({ hip = { 1.5, 1.3 }, knee = { 1.35, 1.15 }, arm = { 1.7, 1.7 }, folds = { 0.5, 0.5 }, wide = { 0.4, 0.4 }, lean = 0.25, neck = 0.1 })
 local THROWN = flat({ hip = { 1.7, 1.4 }, knee = { 1, 0.8 }, arm = { 2.2, 2 }, folds = { 0.2, 0.2 }, wide = { 0.5, 0.5 }, lean = 0.7, neck = -0.2 })
@@ -34,7 +35,7 @@ function Home.new(o: any): Home
 	local nest: CFrame = o.nest
 	local out, along = nest.LookVector, nest.RightVector
 	local side = if along:Dot(ROAD) < 0 then 1 else -1 -- игрок по эту сторону гнезда, звери по другую, дальше по дороге
-	local stop = (nest.Position + out * 28) * V3(1, 0, 1) - ROAD * 3
+	local stop = (nest.Position + out * 18) * V3(1, 0, 1) - ROAD * 3
 	-- Сугроб, в который они въезжают задком.
 	local drift, lies = {}, {}
 	local dice = Random.new(7)
@@ -69,7 +70,7 @@ function Home.new(o: any): Home
 		bits = bits, drift = drift, lies = lies, heard = {}, stand = CFrame.identity, gone = 0, roll = ROLL,
 	}
 	-- Яйцо: из саней на край настила, оттуда в гнездо.
-	self.hop = nest * V3(side * 0.6, 0, -EDGE + 0.9)
+	self.hop = nest * V3(side * 0.6, CURB, -EDGE + 0.9)
 	self.air, self.leap = 0.6, 0.34
 	self.set = 0.1 + self.air + self.leap + 0.35 -- лежит в гнезде и уже выросло
 	self.spot = nest * V3(side * 5.4, 0, -2.8) -- где встанет игрок
@@ -86,14 +87,15 @@ local function cue(self: Home, key: any, name: string, pitch: number, loud: numb
 		end
 	end
 end
--- Высота пола: снег или настил.
+-- Высота пола: дорога, бордюр или помост.
 local function floor(self: Home, at: Vector3): number
-	return self.nest.Y * ease((self.nest:PointToObjectSpace(at).Z + EDGE + 1) / 1.4)
+	local z = self.nest:PointToObjectSpace(at).Z
+	return self.nest.Y * ease((z + EDGE + 1) / 1.4) + CURB * ease((z + EDGE + 1) / 1.4) * (1 - ease((z + 4.6) / 0.8))
 end
 
 -- Точка пути упряжки: far, сколько осталось до остановки (меньше нуля: дальше неё).
 local function road(self: Home, far: number): Vector3
-	local mid = self.nest.Position + self.out * 40 -- середина дороги
+	local mid = self.nest.Position + self.out * 29 -- середина дороги
 	local at = (self.stop - (self.stop - mid) * V3(1, 0, 1) * (1 - ease(1 - far / 56))) * V3(1, 0, 1)
 	at = V3(at.X, 0, self.stop.Z)
 	local x = (LONG - far) / 30 -- вылетели из облака и коснулись дороги

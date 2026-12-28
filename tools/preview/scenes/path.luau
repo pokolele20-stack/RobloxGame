@@ -116,10 +116,9 @@ else
 			local face = CFrame.new(hrp.Position + Vector3.new(0, 1.5, 0)) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch or -0.3, 0, 0)
 			cam.CFrame = face * CFrame.new(0, 0, zoom or 12.5)
 		end
-		local plot = Plots.frame(1)
-		local _, turn = plot:ToOrientation() turn += math.pi
-		local nest = plot * CFrame.new(-7, 0, -26)
-		hrp.CFrame = CFrame.new((nest * CFrame.new(2, 0, -9)).Position + Vector3.new(0, HIP + 0.8, 0)) * CFrame.Angles(0, turn, 0)
+		local nest = Plots.nest(1, 1)
+		local _, turn = nest:ToOrientation() turn += math.pi
+		hrp.CFrame = CFrame.new((nest * CFrame.new(2, 0, -9)).Position + Vector3.new(0, HIP, 0)) * CFrame.Angles(0, turn, 0)
 		pose("run") step(0.3) follow(turn) snapshot("nest")
 		-- Вылупление настоящим показом: игрок стучит.
 		local e = mod("Hatch").begin({ s = "snow_markhor", m = "normal", x = 0, egg = "egg_snow", new = true })
@@ -140,7 +139,7 @@ else
 		step(0.4) me.attrs.Training, me.attrs.Rate = true, 10 step(1.2, true) follow(0.35, -0.28) snapshot("mill")
 		settings.mill = true o.settings = settings State.set(state(o)) me.attrs.Training = false
 		real.Humanoid:Move(Vector3.new(1, 0, 0)) step(0.1)
-		hrp.CFrame = Plots.mill(1) * CFrame.new(12, HIP - 0.4, -12) step(0.4) follow(-0.5) snapshot("gate")
+		hrp.CFrame = Plots.mill(1) * CFrame.new(0, HIP - 0.4, 12) step(0.4) follow(-0.5) snapshot("gate")
 	else
 		-- Второй заход: фильма нет, сразу лагерь.
 		past() RunView.stop()

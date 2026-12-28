@@ -16,7 +16,7 @@ local function at(name, o, from, to)
 	for k, v in o do s[k] = v end
 	State.set(state(s))
 	for _ = 1, 20 do frame(1 / 30, true) end
-	WS.CurrentCamera.CFrame = CFrame.lookAt(from or Vector3.new(-8, 14, 150), to or Vector3.new(-66, 5, 122))
+	WS.CurrentCamera.CFrame = CFrame.lookAt(from or Vector3.new(0, 16, 178), to or Vector3.new(-66, 5, 138))
 	shot("guide_" .. name .. tail)
 end
 root.CFrame = State.campSpawn()

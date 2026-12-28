@@ -1239,7 +1239,7 @@ PART.phoenix = {
 }
 
 -- Мяч: катится и замедляется. Толкают его на ходу, поэтому секунды те же, что в пути непоседы.
-local KICK = { { 9.75, 1.5, -7, 53.2 }, { 13.2, 1.2, -20.5, 58.4 }, { 22.95, 1.5, -22.5, 47.5 }, { 40.9, 2, -7, 53.2 } } -- { удар, катится, куда }
+local KICK = { { 9.75, 1.5, -7, 27.2 }, { 13.2, 1.2, -20.5, 34 }, { 22.95, 1.5, -22.5, 19.8 }, { 40.9, 2, -7, 27.2 } } -- { удар, катится, куда }
 function Life.ball(t: number): (Vector3, number)
 	local last = KICK[#KICK]
 	local x, z, v = last[3], last[4], 0
@@ -1454,7 +1454,7 @@ local function targetOf(yard: Yard, name: string, clock: number): Vector3?
 	if name == "ball" then
 		return yard.base * (Life.ball(clock))
 	elseif name == "bowl" then
-		return yard.base * V3(-31, 1.5, 58)
+		return yard.base * V3(-28.5, 1.5, 35)
 	end
 	local pet = yard.by[name]
 	return if pet then pet.rig:node("Head").Position else nil

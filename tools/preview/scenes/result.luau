@@ -10,7 +10,7 @@ local base = { speed = 8.4e3, coins = 310, pets = pets, team = t, best = 5230, t
 State.set(state(base))
 root.CFrame = State.campSpawn()
 for _ = 1, 20 do frame(1 / 30, true) end
-WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(-8, 14, 150), Vector3.new(-66, 5, 122))
+WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 16, 178), Vector3.new(-66, 5, 138))
 Hud.result({ coins = 128400, eggs = { "egg_candy", "egg_desert", "egg_pine" }, lost = 3, distance = 5230, best = true, wild = { { s = "dune_secretary", m = "normal" }, { s = "crystal_dragon", m = "gold" } } }, { d = 5230, crashes = 4 }) shot("r_full" .. tail)
 Hud.result({ coins = 1240, eggs = {}, distance = 4100, best = false, wild = {}, lost = 0, lost_pet = "sun_lion" }, { d = 4100 }) shot("r_lasso" .. tail)
 State.set(state((function() base.coins = 24000 base.up = { runners = 3 } return base end)()))

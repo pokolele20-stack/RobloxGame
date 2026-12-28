@@ -117,6 +117,7 @@ assert(not World.indoors and not hrp().Anchored, "после вылуплени�
 reborn() task.wait(0.4) assert((hrp().Position - State.campSpawn().Position).Magnitude < 6, "возродился не у своей площадки")
 -- Сосед едет по трассе и выходит: от его упряжки ничего не остаётся.
 guest.Character = body() guest.Character.HumanoidRootPart.CFrame = CFrame.new(0, 6, -900) guest.attrs.Running = true
+for _ = 1, 60 do local n = #WS.Live:GetDescendants() step(0.3) if #WS.Live:GetDescendants() == n then break end end -- места лагеря достраиваются в фоне
 step(0.2) local alone = #WS.Live:GetDescendants()
 env.players = { me, guest } step(0.5) local both = #WS.Live:GetDescendants()
 env.players = { me } step(0.5) print(`деталей без соседа {alone}, с ним {both}, после выхода {#WS.Live:GetDescendants()}`)
