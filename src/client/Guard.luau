@@ -40,6 +40,10 @@ local Guard = {
 	stand = nil :: number?, -- сцена с другом: на таком расстоянии за санями он стоит до старта
 	act = nil :: ((number, Sim.State, number) -> any)?, -- сцена ведёт его сама: место, высота, поворот (SwapGuard)
 	prey = nil :: Vector3?, -- сцена с другом: стоит, смотрит сюда и сам ничего не затевает, позу ведёт PairHit
+	flank = 0, -- 0..1: сцена ведёт его сбоку вровень с санями, за краем дороги
+	room = 14, -- и на столько дальше края
+	turn = 0, -- и на сколько он там повёрнут к саням
+	drag = 0, -- на сколько он дальше от саней, чем по правилам: сцена двигает только картинку (Fling)
 	near = nil :: number?, -- кидает глыбу: на экране держится на таком расстоянии от саней (Pan)
 	center = false, -- за ним смотрит пассажир: бежит прямо за санями
 	prey = nil :: Vector3?, -- каюр спрыгнул: смотрит на него, а не на сани
@@ -311,7 +315,7 @@ local function trample(s: Sim.State, a: number, b: number, forward: Vector3)
 			end
 		end
 	end
-	for i, at in TrackView.sweep(a, b, Guard.x, Guard.half * 0.7, forward * s.v) do
+	for i, at in TrackView.sweep(a, b, Guard.x, Guard.half * 0.7, forward * s.v, if Guard.drag ~= 0 then 90 else nil) do
 		Fx.smash(at * CFrame.new(0, 4, 0), forward * s.v * 0.5)
 		if i == 1 then
 			Sound.play("smash", 0.4, 0.8)
@@ -366,6 +370,10 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	if Guard.near then
 		lead = Guard.near
 	end
+	if Guard.drag ~= 0 then -- сцена (Fling) держит его ближе или дальше, потом он сам возвращается на место
+		lead = math.max(if Guard.flank > 0 then -20 else 16, lead + Guard.drag)
+		Guard.drag -= math.clamp(Guard.drag, -10 * dt, 10 * dt)
+	end
 	-- Пока идёт выход, хранитель держится на виду, потом занимает своё место.
 	if enter < Guard.ENTER + 0.5 then
 		lead = math.min(lead, if start and Guard.stand then lead else (ENTER[rig.id] or ENTER.forest_leshy).lead or LEAD)
@@ -375,7 +383,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	end
 	-- Отстаёт не быстрее, чем уезжают сани: назад по дороге он не скользит. После посадки с выхода тормозит треть секунды, а не встаёт в один кадр.
 	local brake = if start or enter < Guard.fly then 1 else math.clamp((enter - Guard.fly) / 0.35, 0, 1)
-	Guard.lead = if start then lead else math.min(Guard.lead + (lead - Guard.lead) * (1 - math.exp(-dt * 4)), Guard.lead + s.v * dt * brake)
+	Guard.lead = if start then lead else math.min(Guard.lead + (lead - Guard.lead) * (1 - math.exp(-dt * (if Guard.flank > 0 then 12 else 4))), Guard.lead + s.v * dt * brake)
 	-- Сторону меняет только далеко за камерой и когда сани прижали его надолго, а не от каждого поворота.
 	wish = if s.x * Guard.side > 8 and Guard.lead > 64 then wish + dt else 0
 	if wish > 1.2 then
@@ -386,6 +394,9 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	sway += swayV * dt
 	local aside = sway * (Guard.ASIDE + (if s.intro then 6 else 0)) * math.clamp((95 - Guard.lead) / 40, 0, 1)
 	pull = 2.8 + 1.8 * math.clamp((45 - Guard.lead) / 20, 0, 1) -- вплотную следит за санями внимательнее, издали не повторяет каждый поворот
+	if Guard.flank > 0 then
+		aside = Guard.side * math.max(Guard.ASIDE, Balance.TRACK_HALF + Guard.room - s.x * Guard.side) -- на полосы не заходит
+	end
 	vx += (s.x + aside - Guard.x) * pull * pull * dt - 2 * pull * vx * dt
 	Guard.x += vx * dt
 	local d = s.d - Guard.lead - 4
@@ -609,7 +620,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	-- Сбоку от саней корпус тоже немного повёрнут к ним: бежит на них, а не мимо.
 	local face = if u < 1 then 0 else math.clamp(0.35 * math.atan2(s.x - Guard.x, Guard.lead + 8), -0.22, 0.22) * math.clamp((enter - Guard.fly) / 0.6, 0, 1)
 	-- Вбок идёт, повернувшись туда, а не скользит боком.
-	local at = Path.frame(d, Guard.x, up - 0.2) * CFrame.Angles(0, -math.atan(math.clamp(vx / math.max(speed, 60), -0.4, 0.4)) - face, 0)
+	local at = Path.frame(d, Guard.x, up - 0.2) * CFrame.Angles(0, -math.atan(math.clamp(vx / math.max(speed, 60), -0.4, 0.4)) - face + Guard.turn * Guard.side, 0)
 	if own and own.up then
 		at = at.Rotation + (Path.frame(d, Guard.x, -0.2).Position + Vector3.yAxis * up) -- отвесно, а не по наклону дороги
 		at = at:Lerp(CFrame.lookAlong(at.Position, Vector3.new(at.LookVector.X, 0, at.LookVector.Z)), own.flat)
@@ -636,6 +647,12 @@ function Guard.keepOff(d: number, x: number): number
 	local near = math.clamp((26 - past) / 16, 0, 1)
 	local free = Guard.x - Guard.side * (Guard.half + 9)
 	return if (x - free) * Guard.side > 0 then x + (free - x) * near else x
+end
+
+-- Пока его нет в кадре, переходит на другой бок саней.
+function Guard.cross(side: number, x: number)
+	Guard.side, sway, swayV, vx = side, side, 0, 0
+	Guard.x = x + side * Guard.ASIDE
 end
 
 -- Бросок начался: запоминает, откуда прыгать. side: какой лапой прижмёт сани, она со стороны камеры.

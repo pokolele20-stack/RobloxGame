@@ -664,16 +664,20 @@ end
 
 -- Хранитель бежит обочиной: ломает деревья и вал под собой. Отдаёт места сломанного, не чаще трёх за раз.
 -- Без forward просто убирает: на сцене спасения они закрыли бы камеру.
-function TV.sweep(from: number, to: number, x: number, half: number, forward: Vector3?): { CFrame }
+-- thin: валит одно дерево на столько studs, остальное под ним исчезает: сплошная рубка вдвое удорожала кадр.
+local felled = 0
+function TV.sweep(from: number, to: number, x: number, half: number, forward: Vector3?, thin: number?): { CFrame }
 	local out: { CFrame } = {}
 	for _, chunk in chunks do
 		for i = #chunk.props, 1, -1 do
 			local p = chunk.props[i]
 			if p.d > from and p.d < to and math.abs(p.x - x) < half + (if p.wall then 3 else 5) then
-				if #out < 3 then
+				local whole = not thin or not p.wall and math.abs(p.d - felled) > thin
+				if whole and #out < 3 then
 					table.insert(out, p.model.WorldPivot)
 				end
-				if forward then
+				if forward and whole then
+					felled = p.d
 					Alive.fell(p.model, if p.x > x then 1 else -1, forward)
 				else
 					Alive.forget(p.model)

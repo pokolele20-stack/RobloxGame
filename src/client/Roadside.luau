@@ -39,6 +39,7 @@ local BEHIND = -420 -- пассажир смотрит назад и прово�
 
 local Roadside = {
 	OFF = false,
+	quiet = false, -- друг прыгает на хранителя: обочина молчит
 	only = nil :: string?, -- для просмотра: одна эта сценка
 	scene = nil :: any,
 }
@@ -429,6 +430,10 @@ function Roadside.update(dt: number, s: Sim.State, still: boolean, busy: boolean
 		return
 	end
 	if c.near > NEAR then
+		if Roadside.quiet then
+			stop() -- ещё не видна: встанет дальше, после прыжка
+			return
+		end
 		if not c.shown then
 			c.shown = true
 			c.v, c.s, c.t, c.quick = s.v, s, 0, 1
@@ -469,6 +474,9 @@ function Roadside.update(dt: number, s: Sim.State, still: boolean, busy: boolean
 	if c.q >= 0 then
 		c.q += dt
 	end
+	if Roadside.quiet and (c.q < 0 or c.skit.id == "scope") then -- у норок завязки нет, они смотрят на расстояние
+		c.s = setmetatable({ d = s.d - 1000 }, { __index = s }) -- жителям кажется, что сани далеко: сценка не начинается
+	end
 	c.skit.pose(c, dt)
 	dt /= c.quick
 	for _, a in c.cast do
@@ -487,10 +495,13 @@ function Roadside.spring(u: number, over: number?): number
 end
 -- Пора ли начинать: long секунд от завязки до конца шутки, к STAGE она должна закончиться. more: на сколько studs раньше.
 function Roadside.due(long: number, more: number?): boolean
-	return c.near < STAGE + (more or 0) + long * c.v
+	return not Roadside.quiet and c.near < STAGE + (more or 0) + long * c.v
 end
 -- Пора ли бояться: хранитель у самого места или уже гонит сани сюда. d: где житель.
 function Roadside.feared(d: number, more: number?): boolean
+	if Roadside.quiet then
+		return false
+	end
 	return d - Guard.d < 46 or c.hunted and d - c.s.d < STAGE + (more or 0)
 end
 -- Сколько studs от хранителя до места: меньше нуля, когда он уже пробежал.
@@ -499,6 +510,9 @@ function Roadside.chase(d: number): number
 end
 -- Звук тише с расстоянием.
 function Roadside.sound(name: string, pitch: number, loud: number, near: number)
+	if Roadside.quiet then
+		return
+	end
 	Sound.play(name, pitch, loud * clamp(1.15 - math.abs(near) / 170, 0, 1))
 end
 
