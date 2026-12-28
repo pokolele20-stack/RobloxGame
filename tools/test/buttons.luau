@@ -2915,7 +2915,11 @@ local function admin()
 	local rode = #asked
 	tap("админ: показать фильм", till(function() return win(L.t("admin_film")) end), function() return Intro.active and not Hud.home() end)
 	C.speed = 3
-	tap("админ: пропустить фильм", till(function() return find(L.t("skip"), C.gui:FindFirstChild("Film")) end), function() return not Intro.active and Hud.home() and not RunView.active end, 20)
+	tap("админ: пропустить до хватки", till(function() return find(L.t("skip"), C.gui:FindFirstChild("Film")) end, 10), function() return Intro.at() == 6 end, 4)
+	tap("админ: пропустить фильм", till(function() return find(L.t("skip"), C.gui:FindFirstChild("Film")) end), function()
+		Intro.update(0.05) -- облако не считает время, занятое расчётами: сам фильм шёл бы вдесятеро дольше
+		return not Intro.active and Hud.home() and not RunView.active
+	end, 20)
 	C.speed = 1
 	check("после фильма заезд не начался", #asked == rode, #asked - rode)
 	table.remove(here, table.find(here, friend))
