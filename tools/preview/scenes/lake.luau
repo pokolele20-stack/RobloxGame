@@ -91,6 +91,15 @@ local function lens(dt)
 		cam.CFrame = CFrame.new(at.Position) * CFrame.Angles(0, eye, 0) * CFrame.Angles(-0.32, 0, 0) * CFrame.new(0, 0, 12.5)
 		return
 	end
+	if view == "tail" then -- вплотную за спиной, чуть сбоку: видно, как стоят ноги
+		local _, yaw = r.CFrame:ToEulerAnglesYXZ()
+		eye = eye or yaw
+		eye += math.clamp((yaw - eye + math.pi) % (2 * math.pi) - math.pi, -4 * dt, 4 * dt)
+		local mid = V3(r.Position.X, Rules.ICE + 2.3, r.Position.Z)
+		cam.CameraType = Enum.CameraType.Scriptable
+		cam.CFrame, cam.FieldOfView = CFrame.new(mid) * CFrame.Angles(0, eye + 0.3, 0) * CFrame.Angles(-0.2, 0, 0) * CFrame.new(0, 0, 9), 45
+		return
+	end
 	local v = VIEW[view]
 	local p = if fixed then AT + fixed else (if Lake.all[me] then Lake.all[me].shown.Position else r.Position)
 	p = V3(p.X, Rules.ICE, p.Z)

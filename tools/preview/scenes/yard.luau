@@ -34,7 +34,7 @@ local pets, t = team(if who then { `{string.gsub(who, "-", "_")}:normal:{string.
 State.set(state({ speed = 9e6, best = BEST, rebirths = REB, pets = pets, team = t, tread = 4, runs = 20, hatched = 20, settings = { mill = true } }))
 me.attrs.Best, me.attrs.Rebirths, me.attrs.Home = BEST, REB, "storm_wolf:normal:10,moss_shoebill:normal:10,frost_jerboa:normal:10"
 if string.find(arg, "_solo") then me.attrs.Home = "" end
-local others = string.match(arg, "_g(%w+)") -- _gNM: во дворе живут другие, по букве на вид
+local others = string.match(arg, "_g(%u+)") -- _gNM: во дворе живут другие, по букве на вид
 if others then
 	local names = { N = "frost_narwhal", M = "frost_mammoth", K = "snow_markhor", P = "leaf_pangolin", T = "grove_tortoise", S = "spirit_stag", J = "frost_jerboa", W = "storm_wolf", B = "moss_shoebill", L = "sun_lion", D = "night_panther", Q = "celestial_qilin", A = "dune_ammit", U = "candy_baku", Y = "yeti_king", R = "lava_babirusa", E = "ember_tarsier", O = "sand_moloch", I = "crystal_dimetrodon", V = "void_tarasque", H = "magma_therizino", C = "dune_secretary", Z = "shroom_armadillo", X = "phoenix", G = "nebula_quetzal", F = "inferno_dragon", ["1"] = "toxic_hydra", ["2"] = "astral_leviathan", ["3"] = "prism_mantis", ["4"] = "star_anomalocaris", ["5"] = "crystal_nautilus", ["6"] = "candy_glaucus", ["7"] = "candy_hippocampus", ["8"] = "candy_kraken", ["9"] = "toxic_angler", ["0"] = "moon_moth", a = "crystal_dragon" }
 	me.attrs.Home = string.gsub(others, "%w", function(c) return names[c] .. ":normal:10," end)
@@ -91,6 +91,9 @@ _G.Mark = function(f)
 end
 local STEP = 1 / hz
 if view == "pet" then
+	-- _c93: на какой десятой секунды дня нажали, зверь может быть на бегу.
+	local sec = tonumber(string.match(arg, "_c(%d+)") or "")
+	if sec then at(sec / 10 - 1) for _ = 1, 30 do step(1 / 30) end end
 	-- Игрок подошёл сам: с той стороны, откуда вход во двор.
 	local pet = Yard.all[me].by[one]
 	local p = base:PointToObjectSpace(pet.at.Position)
@@ -108,8 +111,9 @@ if view == "pet" then
 	local stop = tonumber(string.match(arg, "_x(%d+)") or "") -- на какой десятой секунды игрок пошёл
 	local go = false Yard.steer = function() return go end
 	while (Yard.busy() or n < 10) and n < hz * 20 do n += 1 go = stop ~= nil and n / hz * 10 >= stop and n / hz * 10 < stop + 6 if go then real:PivotTo(real:GetPivot() + V3(7 * STEP, 0, 0)) end step(STEP) snap() end
-	me.attrs.Yard = Rules.go(1, pet.c, now)
-	for _ = 1, hz do step(STEP) snap() end
+	Yard.all[me].stop = nil -- часы записи быстрее настоящих
+	me.attrs.Yard = Rules.go(1, sec and sec / 10 or pet.c, now)
+	for _ = 1, hz * (if sec then 2 else 1) do step(STEP) snap() end
 else
 	local long = if two ~= "" then tonumber(two) - tonumber(one) else 5
 	for _ = 1, long * hz do step(STEP) snap() end

@@ -67,7 +67,6 @@ pet(b, 1, "guard", 1, x, z, 1) check("второй раз сразу нельз�
 pass(Rules.TURN + Rules.TIME.storm_wolf[1] + 0.5)
 c, held = Rules.clock(1, a.attrs.Yard, clock) check("пошёл с того же места", not held and math.abs(c - 2) < 0.6, c)
 set(2) to("chief", 2, 40) pet(b, 1, "chief", 1, x, z, 1) check("издалека нельзя", #sent == 1)
-set(24) x, z = to("chief", 24, 5) pet(b, 1, "chief", 1, x, z, 1) check("на бегу нельзя", #sent == 1)
 set(2) x, z = to("chief", 2, 8) pet(b, 1, "chief", 1, x + 30, z, 1) check("чужое место сцены не принимается", #sent == 1)
 b.attrs.Running = true pet(b, 1, "chief", 1, x, z, 1) check("в заезде нельзя", #sent == 1) b.attrs.Running = nil
 people[b].duel = true pet(b, 1, "chief", 1, x, z, 1) check("в гонке вдвоём нельзя", #sent == 1) people[b].duel = nil
@@ -75,6 +74,10 @@ b.attrs.Snowman = 5 pet(b, 1, "chief", 1, x, z, 1) check("снеговиком �
 a.attrs.Home = "frost_jerboa:normal:10" pet(b, 1, "chief", 1, x, z, 1) check("кого нет дома, того не погладишь", #sent == 1)
 a.attrs.Home = "storm_wolf:normal:10" pet(b, 1, "nobody", 1, x, z, 1) pet(b, 77, "chief", 1, x, z, 1) check("чужие имена не роняют сервер", #sent == 1)
 pet(b, 1, "chief", 1, x, z, 1) check("а теперь можно", #sent == 2)
+-- На ходу тоже можно: зверь тормозит. Встреча хозяина не мешает, чужая рука мешает.
+pass(30) set(24) x, z = to("chief", 24, 5) pet(b, 1, "chief", 1, x, z + 5, 1) check("на бегу можно", #sent == 3) table.remove(sent)
+pass(30) a.attrs.Yard = "0:2.000h" x, z = to("chief", 2, 8) pet(b, 1, "chief", 1, x, z, 1) check("во время встречи можно", #sent == 3) table.remove(sent)
+pass(30) a.attrs.Yard = "0:2.000" pet(b, 1, "chief", 1, x, z, 1) check("пока гладит другой, нельзя", #sent == 2) set(2) people[b].data.Met = {} pet(b, 1, "chief", 1, x, z, 1) table.remove(sent)
 -- Знакомство и уход посреди сцены
 pass(30)
 check("досмотрел до конца: знакомы", people[b].data.Met.storm_wolf == true)

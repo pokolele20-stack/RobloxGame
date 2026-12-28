@@ -38,7 +38,7 @@ type Scene = { cuddle: Cuddle.Scene, pet: Life.Pet, char: Model, parts: { any },
 type Item = {
 	base: CFrame, plot: number, player: any, folder: Folder, fresh: boolean, key: string, home: string, pets: { Life.Pet }, by: { [string]: Life.Pet }, todo: { () -> () }, cue: (string, Life.Pet, number) -> (), foot: ((CFrame, string, number) -> ())?,
 	ball: BasePart?, roll: CFrame, spot: Vector3?, flags: { { part: BasePart, at: CFrame, seed: number } }, dig: ParticleEmitter?, wheel: { part: BasePart, at: CFrame, turn: number, speed: number }?, pines: { { at: Vector3, high: number } }, digOff: number,
-	owed: number, scene: Scene?, stop: { at: number, till: number }?, turn: Vector3?, prompt: ProximityPrompt?, handle: Part?, near: string?, mark: string?, hello: boolean, guest: number?, out: Visit.Out?, -- guest: кто из других сейчас гладит
+	owed: number, scene: Scene?, stop: { at: number, till: number }?, turn: Vector3?, prompt: ProximityPrompt?, handle: Part?, near: string?, asks: string?, mark: string?, hello: boolean, guest: number?, out: Visit.Out?, -- guest: кто из других сейчас гладит
 }
 local yards: { [any]: Item } = {}
 Yard.all = yards
@@ -240,8 +240,8 @@ local function backdrop(y: Item, eye: Vector3, see: Vector3, fov: number): numbe
 end
 
 -- Куда повернуть сцену: игрок остаётся со своей стороны, камера и его путь не задевают ни построек, ни соседей, фон за головами чистый.
-local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3): CFrame
-	local here = y.base:PointToObjectSpace(pet.at.Position)
+-- here: где зверь встанет, в осях двора.
+local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3, here: Vector3): CFrame
 	local to = (y.base:PointToObjectSpace(me) - here) * V3(1, 0, 1)
 	local spot = V3(way.spot.X, 0, way.spot.Y)
 	local first = math.atan2(-to.X, -to.Z) - math.atan2(-spot.X, -spot.Z)
@@ -394,7 +394,7 @@ function Yard.pet(player: any, role: string, n: number?)
 	local way = wayOf(pet.s, which)
 	local clock = clockOf(y)
 	y.stop = { at = clock, till = os.clock() + LATE + 1 }
-	local base = choose(y, pet, way, root.Position)
+	local base = choose(y, pet, way, root.Position, Life.call(pet))
 	y.turn = (base * CF(0, 0, -12)).Position
 	local cam = Env.camera()
 	mine = { yard = y, pet = pet, t = 0, base = base, way = way, n = which, calm = false, fov = cam.FieldOfView, out = nil, scene = nil, last = nil, speed = nil, there = false }
@@ -558,6 +558,7 @@ local function seen(info: any)
 	y.turn = nil
 	local base = y.base * CF(info.x, Rules.high(info.x, info.z), info.z) * A(0, info.yaw, 0)
 	y.turn, y.near = (base * CF(0, 0, -12)).Position, info.role
+	Life.call(pet, V3(info.x, 0, info.z))
 	y.guest = info.by
 	local till = os.clock() + LATE
 	local way = wayOf(pet.s, info.n)
@@ -616,18 +617,20 @@ function Yard.drop(player: any)
 	Yard.boards[player] = if player.Parent then Yard.boards[player] else nil
 end
 
--- Кого позвать кнопкой: ближайший, кто сейчас стоит. Кнопка одна на весь двор и ездит за ним.
+-- Кого позвать кнопкой: ближайший, бежит он или стоит. Кнопка одна на весь двор и ездит за ним. Выбранного держится с запасом, чтобы не мигала.
 local asking: Item?, asked = nil :: Item?, false
 local function offer(y: Item, me: Vector3?, clock: number, held: boolean, dt: number)
 	local best, who: any = Rules.REACH, nil
-	if me and not held and not mine and Hud.free() and Env.player:GetAttribute("Running") ~= true then
+	if me and (not held or y.hello) and not mine and Hud.free() and Env.player:GetAttribute("Running") ~= true then
 		for _, pet in y.pets do
 			local far = ((pet.at.Position - me) * V3(1, 0, 1)).Magnitude
-			if far < best and pet.role ~= "visit" and pet.owed < 0.5 and pet.rest(clock) <= clock + 0.01 and not pet.hold then -- owed: он за спиной у камеры, и где он сейчас, экран не знает
+			far -= if pet.role == y.asks then 4 else 0
+			if far < best and pet.role ~= "visit" and (pet.owed < 0.5 or pet.role == y.asks) then -- owed: он за спиной у камеры, и где он сейчас, экран не знает
 				best, who = far, pet
 			end
 		end
 	end
+	y.asks = if who then who.role else nil
 	if who and not y.prompt then
 		y.handle = Make.anchor(who.at, y.folder)
 		local prompt = Ui.new("ProximityPrompt", { ActionText = "", ObjectText = "", MaxActivationDistance = Rules.REACH + 8, RequiresLineOfSight = false, Enabled = false, Style = Enum.ProximityPromptStyle.Custom, KeyboardKeyCode = Enum.KeyCode.E, GamepadKeyCode = Enum.KeyCode.ButtonX }, y.handle) :: ProximityPrompt
@@ -703,7 +706,7 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 		f.Name, f.Parent = "Yard_" .. player.Name, folder
 		y = {
 			base = base, plot = plot, player = player, folder = f, key = key, home = "", pets = {}, by = {}, todo = {}, cue = nil :: any, foot = nil, ball = nil, roll = CFrame.identity, spot = nil, flags = {}, dig = nil, wheel = nil, pines = {}, digOff = 0,
-			owed = 0, fresh = false, look = true, sleep = false, scene = nil, stop = nil, turn = nil, prompt = nil, handle = nil, near = nil, mark = nil, hello = false, guest = nil,
+			owed = 0, fresh = false, look = true, sleep = false, scene = nil, stop = nil, turn = nil, prompt = nil, handle = nil, near = nil, asks = nil :: string?, mark = nil, hello = false, guest = nil,
 		}
 		y.cue = function(name: string, pet: Life.Pet, k: number)
 			cue(y, name, pet, k)

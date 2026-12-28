@@ -1263,6 +1263,7 @@ end
 export type Pet = {
 	role: string, s: string, part: Part, rest: (number) -> number, rig: Rig.Rig, act: Acting.State, path: (number) -> Acting.Place, moves: { any }, c: number, at: CFrame, busy: boolean,
 	hold: { t: number, path: (number) -> Acting.Place, moves: { any }, out: number?, keep: boolean, long: number, mood: string }?,
+	call: { at: number, spot: Vector3, v: Vector3 }?, -- позвали на ходу: в какую секунду своего дня тормозит и где встанет (двор)
 	gaze: Vector3?, owed: number, from: { [string]: CFrame }?, melt: number, soft: number, way: string, limb: { any }, bent: { CFrame }, lite: boolean?,
 	long: { number }, push: Vector3, -- long: нос, хвост, полширины; push: на сколько посторонился. lite: вдали, рывка лапы не видно. from: прежняя поза, из неё перетекает за soft секунд
 }
@@ -1375,8 +1376,10 @@ local function turnTo(from: CFrame, x: number, z: number): number
 end
 
 -- Встал и повернулся к тому, на кого смотрят. keep: лежит и дальше лежит, только открыл глаза.
+local BRAKE = 0.45
 local function stay(pet: Pet, at: CFrame, to: Vector3, moves: { Do }, hop: boolean, mood: string)
 	local p = at.Position
+	local call = pet.call
 	local look = at.LookVector
 	local yaw = math.atan2(-look.X, -look.Z)
 	local want = turnTo(at, to.X, to.Z)
@@ -1387,6 +1390,19 @@ local function stay(pet: Pet, at: CFrame, to: Vector3, moves: { Do }, hop: boole
 	elseif mood == "watch" then
 		far *= max(0, 1 - 0.5 / max(0.5, abs(far))) -- сторонний доворачивает голову, а не всё тело
 		want = yaw + far
+	end
+	if call then
+		-- Бежал: с бега юзом на упёртых лапах, с шага в полшага, и уже на месте поворачивается.
+		local s = call.spot
+		local w = max(BRAKE, (V3(s.X - p.X, 0, s.Z - p.Z)).Magnitude / 14)
+		local high = Rules.high(s.X, s.Z) - Rules.FLOOR
+		want = turnTo(CF(s), to.X, to.Z)
+		local spin = w + 0.35 + 0.34 * abs((want - yaw + pi) % (2 * pi) - pi)
+		local v = call.v
+		pet.call = nil
+		pet.hold = { t = 0, moves = moves, out = nil, keep = false, long = spin, mood = mood, path = Acting.path({ { -BRAKE, p.X - v.X * BRAKE, p.Z - v.Z * BRAKE, y = p.Y, yaw = yaw }, { 0, p.X, p.Z, y = p.Y, yaw = yaw },
+			{ w, s.X, s.Z, y = high, yaw = yaw, how = if v.Magnitude > 7 and w == BRAKE then "slide" else "walk" }, { spin, s.X, s.Z, y = high, yaw = want }, { 600, s.X, s.Z, y = high, yaw = want } }) }
+		return
 	end
 	local spin = 0.35 + 0.34 * abs(far)
 	local stops: { Acting.Stop } = { { 0, p.X, p.Z, y = p.Y, yaw = yaw }, { spin, p.X, p.Z, y = p.Y, yaw = want } }
@@ -1401,6 +1417,32 @@ local function stay(pet: Pet, at: CFrame, to: Vector3, moves: { Do }, hop: boole
 	end
 	table.insert(stops, { 600, p.X, p.Z, y = p.Y, yaw = want })
 	pet.hold = { t = 0, path = Acting.path(stops), moves = moves, out = nil, keep = lying, long = spin, mood = mood }
+end
+
+-- Позвали. Стоит или уже замер: остаётся где есть. Идёт или бежит: встаёт почти сразу, из прыжка сначала приземляется. Возвращает место в осях двора.
+-- to: где он встал на экране того, кто гладит.
+function Life.call(pet: Pet, to: Vector3?): Vector3
+	local here = pet.act.base:PointToObjectSpace(pet.at.Position)
+	if pet.hold or pet.busy or pet.c < 0 or pet.rest(pet.c) <= pet.c + 0.02 then
+		return here
+	end
+	local function spotAt(t: number): Vector3
+		return pet.path(t % LONG).at.Position
+	end
+	local t, spot, v = pet.c, here, Vector3.zero
+	local ball = Life.ball(pet.c)
+	for _ = 1, 40 do
+		local place = pet.path(t % LONG)
+		v = (spotAt(t) - spotAt(t - 0.05)) * V3(20, 0, 20)
+		spot = to or here + (spotAt(t) - spotAt(pet.c)) + v * (BRAKE / 2)
+		-- Не в прыжке и не на мяче.
+		if not place.tau and not place.drag and (to or ((spot - ball) * V3(1, 0, 1)).Magnitude > pet.long[3] + 3) then
+			break
+		end
+		t += 0.05
+	end
+	pet.call = { at = t, spot = spot, v = v }
+	return spot
 end
 
 -- Сколько ещё повернётся, прежде чем сцена начнётся.
@@ -1444,7 +1486,8 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: number, held: boolea
 	if held then
 		if not hold then
 			local rest = pet.rest(pet.c)
-			if pet.c >= rest - 0.02 and eye then
+			local call = pet.call
+			if (pet.c >= rest - 0.02 or call and pet.c >= call.at) and eye then
 				local list: { any } = {}
 				for _, m: any in if mood == "hello" then part.hello elseif mood == "me" then {} else part.watch do
 					table.insert(list, { name = m[1], at = m[2], time = m[3], k = m[4] or 1, dir = m[5] or 1 })
@@ -1456,16 +1499,30 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: number, held: boolea
 			end
 		end
 	elseif hold then
+		pet.call = nil
 		if not hold.out then
 			-- Отпустили: поворачивается обратно и живёт дальше.
 			local here = act.base:ToObjectSpace(pet.at)
+			-- Остановили на ходу: возвращается на свою дорогу чуть впереди, чтобы не топтаться назад.
+			local ahead = pet.path((pet.c + 0.6) % LONG)
+			if ((pet.path(pet.c).at.Position + pet.push - here.Position) * V3(1, 0, 1)).Magnitude > 0.3 and not ahead.tau and not ahead.drag then
+				pet.c = (pet.c + 0.6) % LONG
+				before = pet.c
+			end
 			local home = pet.path(pet.c)
 			local look, to = here.LookVector, home.at.LookVector
 			local a, b = math.atan2(-look.X, -look.Z), math.atan2(-to.X, -to.Z)
 			local p = here.Position
 			local far = abs((b - a + pi) % (2 * pi) - pi)
-			hold.out = hold.t + 0.3 + 0.34 * far
-			hold.path = Acting.path({ { hold.t, p.X, p.Z, y = home.at.Y, yaw = a }, { hold.out, p.X, p.Z, y = home.at.Y, yaw = b }, { 900, p.X, p.Z, y = home.at.Y, yaw = b } })
+			local q = home.at.Position + pet.push
+			local gap = (V3(q.X - p.X, 0, q.Z - p.Z)).Magnitude
+			hold.out = hold.t + 0.3 + 0.34 * far + gap / 7
+			if gap > 0.3 then
+				local next = pet.path((pet.c + 0.3) % LONG).at.Position + pet.push
+				hold.path = Acting.path({ { hold.t, p.X, p.Z, y = p.Y, yaw = a }, { hold.out, q.X, q.Z, y = q.Y, yaw = b }, { hold.t + 0.6 + 0.34 * far + gap / 7, next.X, next.Z, y = next.Y, yaw = b } })
+			else
+				hold.path = Acting.path({ { hold.t, p.X, p.Z, y = home.at.Y, yaw = a }, { hold.out, p.X, p.Z, y = home.at.Y, yaw = b }, { 900, p.X, p.Z, y = home.at.Y, yaw = b } })
+			end
 		elseif hold.t >= (hold.out :: number) then
 			pet.hold, hold = nil, nil
 			act.moves, act.free = pet.moves, false
