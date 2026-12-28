@@ -515,6 +515,6 @@ local function leave(_: Place.One, m: Place.Mark): CFrame?
 	return nil
 end
 function Tower.init()
-	Place.add("tower", { at = (Y * CF(0, 0, -Rules.LONG / 2)).Position, far = 330, build = build, pose = pose, view = view, jump = jump, roam = roam, leave = leave, offer = offer, step = step, after = after })
+	Place.add("tower", { at = (Y * CF(0, 0, -Rules.LONG / 2)).Position, far = 330, idle = (Y * CF(0, Rules.TOP, 0)).Position, build = build, pose = pose, view = view, jump = jump, roam = roam, leave = leave, offer = offer, step = step, after = after })
 end
 return Tower

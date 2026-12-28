@@ -7,7 +7,7 @@ root = pathlib.Path(__file__).resolve().parents[2]; ST = root / 'out/ui/st'; ST.
 pets = re.findall(r'^add\("(\w+)"', (root / 'src/shared/PetData.luau').read_text(), re.M)
 sleds = [p.stem for p in sorted((root / 'assets/rbxm').glob('sled_*.rbxm'))]
 eggs = [p.stem for p in sorted((root / 'assets/rbxm').glob('egg_*.rbxm'))]
-THINGS = {'tower_climb': 20, 'tower_cart': 60, 'drum_jump': 20, 'drum_tall': 30, 'drum_bongo': 20, 'drum_lid': 30, 'spring_towel': 25, 'spring_wave': 30, 'hill_tube1': 24, 'doze_feather': 30, 'doze_bear': 20, 'lake_fish': 64, 'lake_hands': 8, 'nest': 0, 'coin': 20, 'treat': 14, 'tuft': 14, 'sign': 14, 'potion_speed': 14, 'potion_coins': 14, 'potion_luck': 14, 'chest': 30, 'podium': 14, 'flag_gold': 0, 'stall': 24, 'garage': 24, 'mill_1': 34, 'mill_2': 34, 'mill_3': 34, 'mill_4': 34, 'campfire': 0, 'lantern': 0, 'cabin': 24}
+THINGS = {'tower_climb': 20, 'tower_cart': 60, 'drum_jump': 20, 'drum_tall': 205, 'drum_bongo': 20, 'drum_lid': 24, 'spring_towel': 25, 'spring_wave': 155, 'hill_tube1': 24, 'doze_feather': 30, 'doze_bear': 20, 'lake_fish': 64, 'lake_hands': 8, 'nest': 0, 'coin': 20, 'treat': 14, 'tuft': 14, 'sign': 14, 'potion_speed': 14, 'potion_coins': 14, 'potion_luck': 14, 'chest': 30, 'podium': 14, 'flag_gold': 0, 'stall': 24, 'garage': 24, 'mill_1': 34, 'mill_2': 34, 'mill_3': 34, 'mill_4': 34, 'campfire': 0, 'lantern': 0, 'cabin': 24}
 GOODS = [g for g in 'SpeedX2 CoinsX2 PackLeader Vip Nests Magnet Drakkar Lucky StarterPack PhoenixPack TrackReroll Lasso TrainHour CoinsS CoinsM CoinsL Potions YetiEvent Revive SkipHatch Pull50 Pull100'.split()]
 # Миры: островок из дороги, большого предмета, предмета поменьше и камня. (роль, рост, x, z, поворот)
 WORLDS = {w: [('a', 15, -3.4, 3, 20), ('b', 10, 5, 2.5, -20), ('o1', 5.2, 3.4, -4.6, 10), ('bit1', 3.2, -4.6, -5, 0)] for w in 'snow pine crystal desert candy lava shroom space'.split()}
@@ -16,6 +16,16 @@ PLACES = ['lake_fish', 'lake_hands', 'doze_feather', 'doze_bear', 'hill_tube1', 
 LOOKS = ('normal', 'ice', 'gold', 'rainbow')
 names = [f'{p}.normal' for p in pets] + eggs + [n for n in THINGS if n not in PLACES] + sleds + GOODS + ['yeti_king.normal'] * ('yeti_king' not in pets) + [f'{p}.{k}' for k in LOOKS[1:] for p in pets] + [f'w_{w}' for w in WORLDS] + ['s_shield', 's_nitro', 's_power', 'big_bo', 'snow_mitt', 'snow_hero', 'snow_legs', 'forest_leshy.normal', 's_pan']
 names += PLACES
+
+
+# Шкуры барабанов игра кладёт отдельно, чтобы гнулись: место, наклон, радиус, глубина.
+SKINS = {'drum_jump': [((0, 2.02, 0), 0, 2.7, .1)], 'drum_tall': [((0, 1.55 + 2.35 * .6157, -4.05 + 2.35 * .788), 52, 1.66, .1)], 'drum_bongo': [((-.86, 2.2, -1.75), 0, .93, .06), ((.86, 2.3, -1.75), 0, .75, .06)]}
+def skinned(g, n, yaw):
+    import math
+    g['prop'](n, (0, 0, 0), yaw, 1, glow=1.4); key, _, _, *rest = g['props']['drum_skin']['parts'][0]; was = g['props']['drum_skin']
+    for (x, y, z), a, r, d in SKINS[n]:
+        c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); g['props']['drum_skin'] = {'parts': [[key, [x, y - c * d / 2, z - s * d / 2, 1, 0, 0, 0, c, -s, 0, s, c], [2 * r, d, 2 * r], *rest]]}; g['prop']('drum_skin', (0, 0, 0), yaw, 1)
+    g['props']['drum_skin'] = was
 
 
 def render(part, of, only=None):
@@ -33,6 +43,8 @@ def render(part, of, only=None):
             g[n] = lambda: (g['bo'](-8, 16, 0, False), ('#fff', (.02, .74, .58)))[1]
         elif '.' in n:
             i, look = n.split('.'); g[n] = lambda: (g['beast'](i, (0, 0, 0), 24, 8, g['IDLE'], 1.3, look=look), '#fff')[1]
+        elif n in SKINS:
+            g[n] = lambda: (skinned(g, n, THINGS[n]), '#fff')[1]
         elif n not in GOODS:
             g[n] = lambda: (g['prop'](n, (0, 0, 0), -38 if n in sleds else {'snow_hero': -24, 'snow_mitt': 14, 'snow_legs': -40}.get(n, THINGS.get(n, 14)), 1, glow=1.4), '#fff')[1]
         try: g['make'](n, False)

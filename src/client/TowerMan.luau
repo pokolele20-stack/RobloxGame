@@ -130,7 +130,7 @@ end
 -- Стоит у края i-м. ready: гусь уже здесь. front: рост переднего.
 function Man.wait(i: number, from: number, walk: number, t: number, start: CFrame, b: Body, front: number, ready: number): Out
 	local spot = Rules.spot(i)
-		if from > 0 then -- передний ушёл, все подвинулись
+	if from > 0 then -- передний ушёл, все подвинулись
 		start = Y * Rules.spot(from)
 		walk = 0.45
 	end
@@ -168,8 +168,8 @@ function Man.wait(i: number, from: number, walk: number, t: number, start: CFram
 	s.look = V3(-0.3 * peep * side - 0.9 * wave * side, 0.1, 0.1 * peep * side)
 	s.lh, s.rh = V3(0.2, 0.2, -1.5), V3(0.2, 0.2, -1.5)
 	local ahead = Rules.spot(i - 1)
-	o.lh = { at = Y * (ahead * V3(-0.62 * front, 3.2 * front, 0.56 * front)), w = take }
-	o.rh = { at = Y * (ahead * V3(0.62 * front, 3.2 * front, 0.56 * front)), w = take }
+	o.lh = { at = Y * (ahead * V3(-0.48 * front, 2.8 * front, 0.62 * front)), w = take }
+	o.rh = { at = Y * (ahead * V3(0.48 * front, 2.8 * front, 0.62 * front)), w = take }
 	local free = if side > 0 then "rh" else "lh"
 	o[free].w *= 1 - wave
 	s[free] = (s[free] :: Vector3):Lerp(V3(0.95 + 0.3 * sin(e * 12), 1.3, 0), wave)
@@ -225,6 +225,18 @@ local function ankles(o: any, hand: Vector3, rot: CFrame, front: number)
 	o.rh = { at = Y * (CF(hand) * rot * V3(0.42 * front, 0, 0.1)), w = 1 }
 end
 
+-- Рывок в упор кладёт гирлянду вниз: поджал ноги, остаток пролетает над снегом.
+local function skim(b: Body, c: CFrame, s: any): CFrame
+	local up = max(0, c.UpVector.Y)
+	local need = 0.3 + 1.0 * (1 - up) * b.k - (c.Position.Y - b.stand * up)
+	if need <= 0 then
+		return c
+	end
+	local tuck = min(need, 1.5 * b.k) * up * up -- лёжа колени не поджимает: они смотрят в снег
+	s.lf += V3(0, tuck / b.k, -0.3 * tuck)
+	s.rf += V3(0, tuck / b.k, -0.3 * tuck)
+	return c + V3(0, need - tuck, 0)
+end
 local function drive(n: number, i: number, t: number, bodies: { Body }, ready: number): Out
 	local b = bodies[i]
 	local front = if i > 1 then bodies[i - 1].k else 1
@@ -241,8 +253,8 @@ local function drive(n: number, i: number, t: number, bodies: { Body }, ready: n
 			bars(o, CF(Man.bar((Rules.gone(n, t)))), b, ready)
 		else
 			local ahead = Rules.spot(i - 1) * CF(0, -0.35 * crouch, 0.4 * crouch - 0.4 * go)
-			o.lh = { at = Y * (ahead * V3(-0.62 * front, 3.2 * front, 0.56 * front)), w = 1 - go }
-			o.rh = { at = Y * (ahead * V3(0.62 * front, 3.2 * front, 0.56 * front)), w = 1 - go }
+			o.lh = { at = Y * (ahead * V3(-0.48 * front, 2.8 * front, 0.62 * front)), w = 1 - go }
+			o.rh = { at = Y * (ahead * V3(0.48 * front, 2.8 * front, 0.62 * front)), w = 1 - go }
 		end
 		return { at = Y * spot * CF(0, 0, -0.35 * go), s = s, o = o, name = "ready", soft = 0.12 }
 	end
@@ -253,7 +265,7 @@ local function drive(n: number, i: number, t: number, bodies: { Body }, ready: n
 	if u < 1 then
 		-- Сдёрнуло с края: сперва вперёд, потом вниз, иначе прошёл бы сквозь настил
 		local a = spot * CF(0, b.stand - 0.2, -0.35)
-		local wz, wy = ease(u * 1.1), ease((u - 0.4) / 0.6)
+		local wz, wy = ease(u), ease((u - 0.28) / 0.44) -- ныряет под переднего, а не сквозь него
 		local p = V3(c.X * wz, a.Y + (c.Y - a.Y) * wy, a.Z + (c.Z - a.Z) * wz)
 		c = CF(p) * CF():Lerp(c.Rotation, ease(u)) * (if i > 1 then A(-0.9 * sin(pi * u), 0, 0) else CF())
 	end
@@ -274,6 +286,14 @@ local function drive(n: number, i: number, t: number, bodies: { Body }, ready: n
 		ankles(o, hand, rot, front)
 		if u < 1 then
 			o.lh.w, o.rh.w = ease((u - 0.35) / 0.4), ease((u - 0.35) / 0.4)
+		end
+	end
+	if i > 1 and i == n then
+		local brace = 1.1 * ease((t - Rules.stop(n) + 0.22) / 0.2) -- видит упор и поджимает ноги заранее
+		s.lf += V3(0, brace, -0.3 * brace)
+		s.rf += V3(0, brace, -0.3 * brace)
+		if t >= Rules.stop(n) then
+			c = skim(b, c, s)
 		end
 	end
 	return { at = hang(b, c), s = s, o = o, name = "zip", soft = 0.1, snow = if hand.Y < 6 and i > 1 then 0 else nil }
@@ -344,7 +364,7 @@ local function splat(n: number, e: number, bodies: { Body }): Out
 	if e < SIT then -- отклеился: сперва голова и руки, потом весь
 		local u = (e - STICK) / (SIT - STICK)
 		local p = c1.Position:Lerp(sit.Position, u) + V3(0, 9 * u * (1 - u) * 0.6, 0)
-		return { at = hang(b, CF(p) * A(0.5 * sin(pi * u), 0, 0.25 * sin(pi * u))), s = mix(flat_, DIZZY, ease((u - 0.2) / 0.7)), o = o, name = "peel", soft = 0.1 }
+		return { at = hang(b, CF(p) * A(0.5 * sin(pi * u), 0, 0.25 * sin(pi * u))), s = mix(flat_, DIZZY, ease(u * 1.6)), o = o, name = "peel", soft = 0.1 }
 	end
 	local q = e - SIT
 	if q < 1.25 then
@@ -359,7 +379,9 @@ local function splat(n: number, e: number, bodies: { Body }): Out
 	end
 	local u = clamp((q - 1.25) / 0.7, 0, 1)
 	local s = mix(DIZZY, of({ hip = V3(0, -0.3 * (1 - u), 0), lean = V3(0.35 * (1 - u), 0, 0), lh = V3(0.6, -1.2, -0.3), rh = V3(0.1, 1.15, -0.35), look = V3(0, -0.2, 0.2), lf = V3(0.55, 0, 0.1), rf = V3(0.55, 0, -0.1) }), ease(u * 1.3))
-	local p = sit.Position:Lerp((ground * CF(0, b.stand, 0.6)).Position, ease(u))
+	local r = ease(u)
+	s.lf, s.rf = V3(0.7 - 0.15 * r, 1.75 * (1 - r), -1.75 * (1 - r)), V3(0.7 - 0.15 * r, 1.75 * (1 - r), -1.75 * (1 - r)) -- стопы стоят, тело поднимается над ними
+	local p = sit.Position:Lerp((ground * CF(0, b.stand, -1.75 * b.k)).Position, r)
 	return { at = hang(b, CF(p)), s = s, o = o, name = "rise", soft = 0.14 }
 end
 -- Пролетел под колоколом: рыбкой в копну, пропахал, вынул голову, сел, съехал вбок и встал.
@@ -378,9 +400,12 @@ local function heap(n: number, i: number, e: number, bodies: { Body }): Out -- e
 	local dig = on(land.X, land.Z - 5, 0.15)
 	if e < AIR then
 		local u = e / AIR
-		local p = c0.Position:Lerp(on(land.X, land.Z, 0.75 * b.k), u) + V3(0, 4 * 1.1 * u * (1 - u), 0)
+		local p = c0.Position:Lerp(on(land.X, land.Z, 0.75 * b.k), u) + V3(0, 4 * (if i == 2 and n > 2 then 2.1 elseif i == 2 then 1.1 else 0.3) * u * (1 - u), 0)
 		local r = c0.Rotation:Lerp(A(-1.62, 0, 0), ease(u * 1.3))
-		return { at = hang(b, CF(p) * r * A(0, 0.9 * sin(pi * u) * (if i == 2 then 1 else -1), 0)), s = mix(dangle(n, n, slip, 40), fly, ease(u * 3)), o = o, name = "dive", soft = 0.1 }
+		local s = mix(dangle(n, n, slip, 40), fly, ease(u * 3))
+		local spread = bell(u, 0, 0.12, 0.3, 0.6) -- отпустил ноги переднего и развёл руки, чтобы не задеть его
+		s.lh, s.rh = s.lh:Lerp(V3(1.5, 0.4, 0.2), spread), s.rh:Lerp(V3(1.5, 0.4, 0.2), spread)
+		return { at = hang(b, skim(b, CF(p) * r * A(0, 0.9 * sin(pi * u) * (if i == 2 then 1 else -1), 0), s)), s = s, o = o, name = "dive", soft = 0.1 }
 	end
 	local q = e - AIR
 	local tail = of({ look = V3(0, 0.2, 0), lh = V3(0.7, 1.4, 0), rh = V3(0.7, 1.4, 0), lf = V3(0.45, 0.55, 0.5), rf = V3(0.45, 0.4, -0.5), lt = V3(0, 0.6, 0), rt = V3(0, 0.6, 0) })
@@ -419,8 +444,11 @@ local function heap(n: number, i: number, e: number, bodies: { Body }): Out -- e
 	end
 	local u = clamp((q - STOP - 0.05) / 0.5, 0, 1)
 	local on_ = CF(out) * face
-	local p = (on_ * CF(0, b.stand - 1.75 * b.k, 0)).Position:Lerp((on_ * CF(0, b.stand, 0.4)).Position, ease(u))
-	return { at = hang(b, CF(p) * face), s = mix(DIZZY, of({ lean = V3(0.3 * (1 - u), 0, 0), lh = V3(0.6, -1.4, -0.2), rh = V3(0.6, -1.4, -0.2), lf = V3(0.55, 0, 0), rf = V3(0.55, 0, -0.1) }), ease(u * 1.2)), o = o, name = "rise", soft = 0.14 }
+	local p = (on_ * CF(0, b.stand - 1.75 * b.k, 0)).Position:Lerp((on_ * CF(0, b.stand, -1.75 * b.k)).Position, ease(u))
+	local s2: any = mix(DIZZY, of({ lean = V3(0.3 * (1 - u), 0, 0), lh = V3(0.6, -1.4, -0.2), rh = V3(0.6, -1.4, -0.2) }), ease(u * 1.2))
+	local r = ease(u)
+	s2.lf, s2.rf = V3(0.7 - 0.15 * r, 1.75 * (1 - r), -1.75 * (1 - r)), V3(0.7 - 0.15 * r, 1.75 * (1 - r), -1.75 * (1 - r))
+	return { at = hang(b, CF(p) * face), s = s2, o = o, name = "rise", soft = 0.14 }
 end
 function Man.zip(n: number, i: number, t: number, roll: number, bodies: { Body }, ready: number): Out
 	local hit = Rules.hit(n)

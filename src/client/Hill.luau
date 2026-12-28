@@ -396,7 +396,7 @@ local function view(one: Place.One, m: Place.Mark, t: number): (CFrame?, number)
 			local out = ease((time - hit - Man.SLIDE) / 0.9)
 			local eye: Vector3 = FRONT:Lerp(V3(spot.X * 0.8 + 6, 8.4, -149.5), close):Lerp(V3(Rules.OUT[i].X * 0.8 + 8, 8, -168), out)
 			local look: Vector3 = (if kind == "stuck" then spot + V3(0, 1.6, 0) else p + V3(0, 1, 0)):Lerp(Rules.OUT[i] + V3(0, 3, 0), out)
-			if kind == "tada" then -- едет стоя и сходит сам: камера с ним
+			if Rules.ending(m.b) == "tada" then -- едет стоя и сходит сам: камера с ним
 				local man = Y:PointToObjectSpace(one.shown.Position)
 				eye = eye:Lerp(man + V3(6.5, 4.6, -13), close)
 				look = look:Lerp(man + V3(0, 2.6, 0), close)
@@ -433,6 +433,6 @@ local function leave(_: Place.One, m: Place.Mark): CFrame?
 	return if m.kind == "sit" then Y * Rules.seat(m.a) * CF(3.4, 0, 0) else nil
 end
 function Hill.init()
-	Place.add("hill", { at = (Y * CF(0, 0, -60)).Position, far = 300, build = build, pose = pose, view = view, jump = jump, roam = roam, leave = leave, offer = offer, after = after })
+	Place.add("hill", { at = (Y * CF(0, 0, -60)).Position, far = 300, idle = (Y * CF(0, Rules.TOP, 0)).Position, build = build, pose = pose, view = view, jump = jump, roam = roam, leave = leave, offer = offer, after = after })
 end
 return Hill

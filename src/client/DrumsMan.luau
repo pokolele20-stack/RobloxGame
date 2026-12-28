@@ -165,7 +165,7 @@ local function bongo(b: number, phrase: number, u: Body, m: Mood, on: number): O
 		hip = V3(0.06 * roll, 0, 0), lean = V3(0.2 + 0.05 * down - 0.2 * m.hush - 0.15 * glad, 0, 0.07 * roll),
 		back = V3(0.06 * down, (ru - lu) * 0.3, 0.09 * roll), look = V3(0.22 * roll + 0.75 * sin((b - 25.2) * 2.6 + 1) * sag, -0.3 + 0.34 * bob + 0.35 * glad + 0.25 * m.hush, -0.14 * roll),
 		lh = V3(0.4, 0, -1.3), rh = V3(0.4, 0, -1.3),
-		lf = V3(1.55, 0, -1.1), rf = V3(1.55, 0, -1.1), lt = V3(0.45, 0, 0), rt = V3(0.45, 0.28 * (1 - tap), 0),
+		lf = V3(1.5, 0.58, -1.1), rf = V3(1.5, 0.58, -1.1), lt = V3(0.45, 0, 0), rt = V3(0.45, 0.28 * (1 - tap), 0),
 	})
 	local hop = 0.35 * glad * max(0, sin(b * pi * 2)) + 0.25 * m.slam
 	return { at = CF(0, SEAT + 0.42 * u.k - u.stand + hop, 0.15), s = s, o = o, name = "bongo", tools = 0 }
@@ -183,11 +183,11 @@ local function lids(b: number, phrase: number, u: Body, m: Mood, on: number): Ou
 	local function where(h: Rules.Hit): Vector3
 		local n = math.floor(h.at * 2) % 8
 		if h.power > 1.5 or n == 6 then
-			return V3(0, u.stand + 3.35 * u.k, -0.35 * u.k)
+			return V3(0, u.stand + 3.8 * u.k, -0.15 * u.k)
 		elseif n == 5 then
 			return V3(0.55, 2.3 * u.k + 0.6, -1.25 * u.k)
 		end
-		return V3(0, u.stand + 0.7 * u.k, -1.4 * u.k)
+		return V3(0, u.stand + 0.35 * u.k, -1.45 * u.k)
 	end
 	local x = clamp((b - last.at) / (next_.at - last.at), 0, 1)
 	local mid = where(last):Lerp(where(next_), ease((x - 0.15) / 0.7))
@@ -203,13 +203,13 @@ local function lids(b: number, phrase: number, u: Body, m: Mood, on: number): Ou
 	-- После удара на третью долю крутится на пятке
 	local turnIn = last.at % 4 == 3 and last.at < 19 and next_.at - last.at > 1.5
 	local spin = if turnIn then 2 * pi * ease((x - 0.12) / 0.66) else 0
-	local turning = if turnIn then bell(x, 0.08, 0.2, 0.7, 0.82) else 0
+	local turning = if turnIn then bell(x, 0.01, 0.12, 0.76, 0.9) else 0
 	local step = sin(b * pi)
 	local s = of({
 		hip = V3(0.1 * step + shiver, -0.15 - 0.3 * kneel - 0.25 * buzz + 0.15 * a.up, 0), lean = V3(0.12 * buzz - 0.12 * a.up * a.high, 0, 0.06 * step + shiver),
 		back = V3(0.1 * buzz - 0.2 * a.up * a.high, 0, 0), look = V3(shiver * 5 + 0.75 * sin((b - 25.2) * 2.6 + 2) * sag, 0.15 * a.up + 0.35 * glad - 0.15 * kneel, -0.1 * step),
 		lh = V3(1.0, 0.4, -0.8), rh = V3(1.0, 0.4, -0.8),
-		lf = V3(0.5, 0.75 * turning, 0.1 + 0.35 * turning), rf = V3(0.5, 0, -0.1), lt = V3(0.15, 0.7 * turning, 0), rt = V3(0.15, 0.25 * turning, 0),
+		lf = V3(0.5, 0.75 * turning, 0.1 + 0.35 * turning), rf = V3(0.5 * (1 - turning), 1.6 * turning * (1 - turning), -0.1 * (1 - turning)), lt = V3(0.15, 0.7 * turning, 0), rt = V3(0.15, 0.25 * turning, 0),
 	})
 	return { at = CF(0, 0, 0) * A(0, spin, 0), s = s, o = o, name = "lids", tools = 1 }
 end
@@ -239,14 +239,31 @@ function Man.play(i: number, now: number, t: number, walk: number, start: CFrame
 		local v = clamp(e / TAKE, 0, 1)
 		if i == 1 or i == 3 then
 			-- Прыжок на место дугой
-			local p = foot.Position:Lerp(out.at.Position, ease(v)) + V3(0, (if i == 1 then 2.6 else 1.0) * 4 * v * (1 - v) * 0.6, 0)
+			local to = (out.at :: CFrame).Position
+			local p = foot.Position:Lerp(to, ease(v))
+			if i == 3 then -- на сиденье опускается в конце: сперва над краем, потом вниз
+				p = V3(p.X, foot.Position.Y + (to.Y - foot.Position.Y) * ease((v - 0.45) / 0.55), p.Z)
+			end
+			p += V3(0, (if i == 1 then 2.6 else 1.1) * 4 * v * (1 - v) * 0.6, 0)
 			out.at = CF(p) * CF():Lerp(out.at.Rotation, ease(v))
 			o.sunk = true
-			out.s = mix(of({ hip = V3(0, -0.3, 0), lh = V3(0.7, 0.9, -0.2), rh = V3(0.7, 0.9, -0.2), lf = V3(0.5, 0.9, -0.4), rf = V3(0.5, 0.6, 0.2) }), out.s, ease((v - 0.5) / 0.5))
+			out.s = mix(of({ hip = V3(0, -0.3, 0), lh = V3(0.7, 0.9, -0.2), rh = V3(0.7, 0.9, -0.2), lf = V3(0.5, if i == 3 then 1.5 else 0.9, -0.4), rf = V3(0.5, if i == 3 then 1.3 else 0.6, 0.2) }), out.s, ease((v - 0.5) / 0.5))
+			if i == 3 then
+				local up = V3(0, 0.75 * ease((v - 0.5) / 0.3), 0)
+				out.s.lf += up
+				out.s.rf += up
+			end
 		else
 			out.s = mix(REST, out.s, on)
 		end
 	end
+	if i == 3 and e >= TAKE then -- сел, и только потом опустил ноги
+		local up = V3(0, 0.75 * (1 - ease((e - TAKE - 0.05) / 0.25)), 0)
+		out.s.lf += up
+		out.s.rf += up
+	end
+	-- Играет и поглядывает на зрителя: лицо видно из-за рук
+	out.s.look += V3((if Rules.ANGLES[i] > 0 then -0.42 else 0.42) * on * (1 - m.hush), 0, 0)
 	out.at = seat * (out.at :: CFrame)
 	for _, side in { "lh", "rh" } do
 		if o[side] then

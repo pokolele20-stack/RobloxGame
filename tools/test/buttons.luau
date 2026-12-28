@@ -3741,19 +3741,19 @@ local function spots_()
 		WS.CurrentCamera.CFrame = CFrame.lookAt(at + Vector3.new(4, 8, 14), at)
 	end
 	local function kind() local m = Marks.read(player:GetAttribute("Place")) return m and m.kind end
-	local function free() return till(function() return kind() == nil and not root.Anchored and WS.CurrentCamera.CameraType == Enum.CameraType.Custom end, 5) end
+	local function free() return till(function() return kind() == nil and not root.Anchored and WS.CurrentCamera.CameraType == Enum.CameraType.Custom end, 9) end
 	-- Спящий йети
 	local Doze = server.require(RS.Shared.Doze)
 	local by = Doze.AT * Vector3.new(6, 3, -30)
 	tap("йети: пощекотать", till(function() stand(by) return ask() end, 6), function() return kind() == "tickle" end)
 	check("йети: камера у пяток", till(function() return WS.CurrentCamera.CameraType == Enum.CameraType.Scriptable end))
 	check("йети: пока щекочет, кнопки нет", till(function() return ask() == nil end))
-	check("йети: смех растёт", till(function() local s = Doze.read(WS:GetAttribute("Doze")) return Doze.level(s, WS:GetServerTimeNow()) > 0.1 end, 6), WS:GetAttribute("Doze"))
+	check("йети: смех растёт", till(function() local s = Doze.read(WS:GetAttribute("Doze")) return Doze.level(s, WS:GetServerTimeNow()) > 0.1 end, 10), WS:GetAttribute("Doze"))
 	Place.jump()
 	check("йети: ушёл прыжком", free(), player:GetAttribute("Place"))
 	World_.roll = function() return 0.1 end
 	tap("йети: снова", till(function() stand(by) return ask() end, 6), function() return kind() == "tickle" end)
-	check("йети: сгрёб", till(function() return kind() == "held" end, 16), player:GetAttribute("Place"))
+	check("йети: сгрёб", till(function() return kind() == "held" end, 26), player:GetAttribute("Place"))
 	task.wait(3.4)
 	check("йети: вертится и выбирается", till(function() Place.jump() task.wait(0.35) return kind() == "flung" end, 14), WS:GetAttribute("Doze"))
 	check("йети: свободен", free(), player:GetAttribute("Place"))

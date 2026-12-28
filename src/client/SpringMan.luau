@@ -213,6 +213,7 @@ function Man.fly(i: number, roll: number, e: number, u: Body): Out
 	local pop = mix(of({ back = V3(0.4, 0, 0), look = V3(0, -0.3, 0), lh = V3(0.4, -0.8, -0.9), rh = V3(0.4, -0.8, -0.9), lf = V3(0.4, 1.7, -0.9), rf = V3(0.4, 1.7, -0.9) }), of({ lean = V3(-0.1, 0, 0), look = V3(0, 0.5, 0), lh = V3(0.12, 0.72, -0.62), rh = V3(0.12, 0.6, -0.66), lf = V3(0.5, 1.5, -1.4), rf = V3(0.5, 1.5, -1.4) }), ease((w - 0.25) / 0.3))
 	local shake = bell(w, 0.95, 1.05, 1.35, 1.5)
 	local s = mix(pop, soak.s, back)
+	s.lh, s.rh = pop.lh:Lerp(V3(0.75, 0.2, 0.3), back), pop.rh:Lerp(V3(0.75, 0.2, 0.3), back) -- на камни руки ведёт сам край, локти соседа не задевают
 	s.look += V3(0.8 * sin(w * 34) * shake, 0, 0.3 * sin(w * 34 + 1) * shake)
 	o.lh, o.rh = { at = soak.o.lh.at, w = back }, { at = soak.o.rh.at, w = back }
 	local sat = Y:ToObjectSpace(soak.at * CF(0, u.stand, 0))

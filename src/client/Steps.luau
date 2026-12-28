@@ -42,7 +42,8 @@ function Steps.go(from: CFrame, to: CFrame, u: number, k: number, stride: number
 		local up, print_, tip = 0, p0, 0
 		if mine then
 			local p1 = on(clamp(step / n, 0, 1)) * CF(wide * x, 0, 0)
-			local e = ease((w - 0.14) / 0.72) -- сперва оторвать, потом нести, потом поставить
+			local late = if step == 1 then 0.1 else 0 -- с места стопа ещё прижата: первый шаг отрывается дольше
+			local e = ease((w - 0.14 - late) / (0.72 - late)) -- сперва оторвать, потом нести, потом поставить
 			print_ = p0:Lerp(p1, e)
 			up = (1 - (2 * w - 1) ^ 4) * lift
 			tip = 0.35 * sin(pi * w)

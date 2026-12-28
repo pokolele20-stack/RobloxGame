@@ -286,8 +286,13 @@ local function blow(tall: boolean, all: boolean) -- высокие языки у
 	end
 end
 local searched = false
+local still = 0 -- никого: огонёк ушёл, вещи легли на места, дальше считать нечего
 local function step(dt: number, now: number)
 	crew()
+	still = if #seats > 0 then 0 else still + dt
+	if still > 4 then
+		return
+	end
 	local b, phrase = Rules.beat(now)
 	local n = #seats
 	beats(b, phrase)
@@ -319,14 +324,14 @@ local function step(dt: number, now: number)
 		-- К зрителю спиной не встаёт: доворачивается к барабанщику, пока видно лицо
 		local eye = FIRE:PointToObjectSpace(Env.camera().CFrame.Position)
 		local front = math.atan2(-eye.X, -eye.Z)
-		to = front + clamp((to - front + pi) % (2 * pi) - pi, -1, 1)
+		to = front + clamp((to - front + pi) % (2 * pi) - pi, -0.75, 0.75)
 		aim += ((to - aim + pi) % (2 * pi) - pi) * (1 - exp(-dt * 5))
 		local s = Man.spark(b, phrase, n, turn, heat, aim)
 		if heat < 0.02 then
 			rig:place(AWAY)
 			blow(false, false)
 		else
-			local want = (0.78 + 0.11 * n) * s.size
+			local want = (0.72 + 0.11 * n) * s.size
 			if abs(want - size) > 0.03 then
 				local was = size
 				size = want
@@ -385,6 +390,9 @@ local function step(dt: number, now: number)
 end
 -- Колотушки и крышки: в руках или на своих местах
 local function after(dt: number, now: number)
+	if still > 4 then
+		return
+	end
 	local b, phrase = Rules.beat(now)
 	for i = 1, Rules.SEATS do
 		held[i] += ((if table.find(seats, i) then 1 else 0) - held[i]) * (1 - exp(-dt * 14))
@@ -441,8 +449,8 @@ local function view(one: Place.One, m: Place.Mark, t: number): (CFrame?, number)
 	local side = if Rules.ANGLES[i] > 0 then 1 else -1
 	local seat = CF(0, 0, 0) * A(0, Rules.ANGLES[i], 0) * CF(0, 0, Rules.R)
 	local out = 1 + 0.07 * max(0, n - 1)
-	local at = seat * V3(side * (9.4 + 0.7 * sin(t * 0.31)) * out, 5.4 + 0.25 * n, -9.8 * out)
-	local to = seat * V3(0, 3.7, -4.9)
+	local at = seat * V3(side * (8.8 + 0.5 * sin(t * 0.31)) * out, 4.8 + 0.25 * n, -5.9 * out)
+	local to = seat * V3(0, 3.6, -4.7)
 	local all = if n > 1 and t > m.b + 2 then bell(b, 19.5, 21.8, 29, 31) else 0
 	at = at:Lerp(V3(side * 1.6, 5.6, -11 - n), all)
 	to = to:Lerp(V3(0, 4, 1), all)
@@ -450,7 +458,7 @@ local function view(one: Place.One, m: Place.Mark, t: number): (CFrame?, number)
 	at += (at * V3(1, 0, 1)).Unit * 5 * lift - V3(0, 2.8 * lift, 0)
 	to = to:Lerp(V3(0, 7.8 + n, 0) + to * V3(0.4, 0, 0.4), 0.8 * lift)
 	local _ = one
-	return CFrame.lookAt(FIRE * at, FIRE * to), 57 + 4 * all + 4 * lift - 4 * mood.hush
+	return CFrame.lookAt(FIRE * at, FIRE * to), 60 + 2 * all + 4 * lift - 4 * mood.hush
 end
 local function leave(_: Place.One, m: Place.Mark): CFrame?
 	return if m.a == 3 then Rules.seat(3) * CF(0, 0, 2.1) else nil

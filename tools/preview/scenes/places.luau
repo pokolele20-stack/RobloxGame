@@ -43,7 +43,7 @@ if has("r6") then real:Destroy() real = human({ Head = "F5CD30", LeftArm = "F5CD
 if has("small") then real:ScaleTo(0.8) end
 real.Name = "Me" real.Parent = WS me.Character = real
 ready(real)
-local COATS = { { "E0453A", "3A3F63", "F1C6A0" }, { "7A3FD0", "2B2B4A", "9A6A44" }, { "FFB02E", "2E6E4E", "FFD8A8" }, { "2FB58A", "3A2F55", "C98F63" } }
+local COATS = { { "E0453A", "3A3F63", "F1C6A0" }, { "7A3FD0", "2B2B4A", "9A6A44" }, { "FFB02E", "2E6E4E", "FFD8A8" }, { "2FB58A", "3A2F55", "C98F63" }, { "F07FB4", "5A3A2E", "F1C6A0" } }
 local function guest(i, scale)
 	local c = COATS[i]
 	local m = human({ Head = c[3], LeftArm = c[3], RightArm = c[3], Torso = c[1], LeftLeg = c[2], RightLeg = c[2] }, false)

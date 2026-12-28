@@ -4,6 +4,7 @@ local Animator, Party = mod("Animator"), mod("Party")
 local out = {}
 local function say(...) local t = {} for _, x in { ... } do t[#t+1] = if type(x) == "number" then string.format("%.2f", x) else tostring(x) end out[#out+1] = table.concat(t, " ") end
 local steps, ours = 0, 0
+local each = {} -- сколько стоит каждое место, мкс за кадр
 do local old = Animator.step Animator.step = function(...) steps += 1 return old(...) end end
 mod("Fx").smash = function() end -- осколки гаснут по настоящим часам, а кадры здесь идут быстрее: они копились бы и портили счёт
 Hud.init() Windows.init() Camp.build()
@@ -24,15 +25,17 @@ local DT = 1 / 60
 -- prep: перестановка соседей, в счёт не идёт.
 local function meter(label, n, act, prep)
 	local rows, sum = {}, 0
-	steps = 0 ours = 0
+	steps = 0 ours = 0 for n in each do each[n] = 0 end
 	for i = 1, n do if prep then prep(i) end local a = os.clock() act(i) rows[i] = (os.clock() - a) * 1000 sum += rows[i] if i % 60 == 0 then task.wait() end end
 	table.sort(rows)
-	say(label, "| средн", sum / n, "p95", rows[math.ceil(n * 0.95)], "макс", rows[n], "зверей за кадр", steps / n, "| озеро", string.format("%.3f", ours / n * 1000))
+	say(label, "| средн", sum / n, "p95", rows[math.ceil(n * 0.95)], "макс", rows[n], "зверей за кадр", steps / n, "| озеро", string.format("%.3f", ours / n * 1000)) local parts = {} for k, v in each do table.insert(parts, string.format("%s %.0f", k, v / n * 1e6)) end say("    места:", table.concat(parts, ", "))
 end
 local function camera(i) WS.CurrentCamera.CFrame = CFrame.lookAt((State.campSpawn() * CFrame.new(0, 7, 15)).Position, (State.campSpawn() * CFrame.Angles(0, i or 0, 0) * CFrame.new(0, 0, -20)).Position) end
 local lake = Client:FindFirstChild("Lake") and mod("Lake") if lake then lake.init() end
 local place = Client:FindFirstChild("Place") and mod("Place") -- остальные места лагеря: в замере вместе с озером
 if place then for _, n in { "Doze", "Hill", "Tower", "Drums", "Spring" } do if Client:FindFirstChild(n) then mod(n).init() end end place.init() end
+
+if place and place.defs then for n, d in place.defs do each[n] = 0 for _, f in { "step", "after" } do local old = d[f] if old then d[f] = function(...) local a = os.clock() old(...) each[n] += os.clock() - a end end end end end
 local clock_ = 5000 if place then place.now = function() return clock_ end end if lake then lake.now = function() return clock_ end if place then lake.input = function() return Vector3.zero end place.input = lake.input end end
 local function camp() clock_ += DT Camp.update(DT, true) if yards then yards.tick(DT) end if lake then local a = os.clock() lake.update(DT) if place then place.update(DT) end ours += os.clock() - a end Rig.flush() if lake then local a = os.clock() lake.pose(DT) if place then place.pose(DT) end ours += os.clock() - a end end
 for _ = 1, 200 do camp() end

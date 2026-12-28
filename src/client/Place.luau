@@ -40,6 +40,7 @@ export type Def = {
 	jump: ((One, Mark, number) -> string?)?, -- прыжок: "out" уходит, "stay" ничего, иначе это дело для сервера
 	roam: ((Mark, number) -> boolean)?, -- уходит ли от стика
 	offer: ((Vector3) -> Offer?)?,
+	idle: Vector3?, -- где шевелится, когда никого нет: от этого места считается, как часто его двигать
 	again: ((One, Mark, number) -> Offer?)?, -- кнопка для того, кто уже в деле
 	step: ((number, number) -> ())?, -- каждый шаг, пока место близко: до тел
 	after: ((number, number) -> ())?, -- и после тел
@@ -221,12 +222,42 @@ local function pose(one: One, dt: number)
 	end
 end
 local close: { [string]: boolean } = {}
+-- Пустое место живёт реже: рядом каждый кадр, издалека двадцать раз в секунду, за спиной совсем редко. Занятое и ещё не успокоившееся считается всегда.
+local HOT = 16
+local beats: { [string]: { hot: number, wait: number, owed: number, run: boolean } } = {}
+local function due(name: string, def: Def, eye: CFrame, dt: number): boolean
+	local r = beats[name]
+	if not r then
+		r = { hot = HOT, wait = 0, owed = 0, run = true }
+		beats[name] = r
+	end
+	r.hot -= dt
+	r.wait -= 1
+	r.owed += dt
+	local way = (def.idle or def.at) - eye.Position
+	local far = way.Magnitude
+	r.run = r.wait <= 0 or far < 40 and way:Dot(eye.LookVector) > 0
+	if r.run then
+		local behind = far > 25 and way:Dot(eye.LookVector) < -0.2 * far
+		r.wait = if r.hot > 0 then (if behind and far > 60 then 3 else 1) elseif behind then 9 elseif far < 40 then 1 elseif far < 100 then 3 else 5
+	end
+	return r.run
+end
 function Place.pose(dt: number)
 	local eye = Env.camera().CFrame
 	local now = Place.now()
+	for _, one in all do
+		local r = one.mark and beats[one.mark.place]
+		if r then
+			r.hot = HOT
+			if one.player == Env.player then
+				r.wait = 0
+			end
+		end
+	end
 	for name, def in defs do
-		if close[name] and def.step then
-			def.step(dt, now)
+		if close[name] and due(name, def, eye, dt) and def.step then
+			def.step(beats[name].owed, now)
 		end
 	end
 	for player, one in all do
@@ -238,8 +269,12 @@ function Place.pose(dt: number)
 		end
 	end
 	for name, def in defs do
-		if close[name] and def.after then
-			def.after(dt, now)
+		local r = beats[name]
+		if close[name] and r and r.run then
+			if def.after then
+				def.after(r.owed, now)
+			end
+			r.owed = 0
 		end
 	end
 end
