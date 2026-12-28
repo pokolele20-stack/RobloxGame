@@ -160,8 +160,8 @@ export type Air = {
 	host: Host, at: CFrame, m: number, head: BalloonRig.Head, fly: string, down: string, sky: Trek.Sky?, land: Trek.Land?, mode: string, t: number, riders: { Rider }, crew: string, done: { [string]: boolean },
 	sack: Toy?, look: string, size: number, now: number, rope: BasePart?, swing: Vector3, speed: Vector3, last: Vector3?, knot: number,
 	shade: BasePart?, flakes: { any }, frozen: boolean, blink: number,
-	ghost: Toy?, ghostName: string, ghostBorn: number, bar: { gui: BillboardGui, fill: Frame, text: TextLabel, spot: BasePart }?, clock: { gui: BillboardGui, text: TextLabel, spot: BasePart }?,
-	built: Toy?, builtName: string, find: Toy?, findName: string, crates: { Toy }, old: { Toy }, plan: Unload.Plan?, -- crates: лежат на снегу, old: прошлые, plan: кто что несёт
+	ghost: Toy?, ghostName: string, ghostBorn: number, bar: { gui: BillboardGui, fill: Frame, text: TextLabel, spot: BasePart, name: TextLabel }?, clock: { gui: BillboardGui, text: TextLabel, spot: BasePart }?,
+	built: Toy?, builtName: string, find: Toy?, findName: string, crates: { Toy }, old: { Toy }, plan: Unload.Plan?, firm: { BasePart }, -- crates: лежат на снегу, old: прошлые, plan: кто что несёт
 }
 
 local function frame(o: Air, id: string): CFrame -- постройка в осях шара
@@ -484,20 +484,26 @@ local function ghost(o: Air, step: number, have: number, deep: number?): (Trek.S
 end
 local LOW = 3.6 -- полоса висит перед постройкой на уровне глаз: выше её закрыл бы верх экрана
 local GOLD, NIGHT = Color3.fromHex("FFC53A"), Color3.fromHex("26305A")
-local function bar(o: Air, at: Vector3, have: number, cost: number, on: boolean, k: number?)
+-- Издалека табличка крупнее: на телефоне её читают с другого края уступа.
+local function grown(at: Vector3): number
+	return clamp((at - Env.camera().CFrame.Position).Magnitude / 24, 1, 2.6)
+end
+local function bar(o: Air, id: string, at: Vector3, have: number, cost: number, on: boolean, k: number?)
 	local b = o.bar
 	if not b then
 		local spot = Make.anchor(CF(at), o.host.folder)
-		local gui = Ui.new("BillboardGui", { Name = "Boxes", Size = UDim2.fromScale(11, 4.4), LightInfluence = 0, MaxDistance = 260, StudsOffset = V3(0, 0, 9) }, spot) :: BillboardGui
+		local gui = Ui.new("BillboardGui", { Name = "Boxes", Size = UDim2.fromScale(12, 5.4), LightInfluence = 0, MaxDistance = 260, StudsOffset = V3(0, 0, 9) }, spot) :: BillboardGui
 		local plate = Ui.panel(gui, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.94, 0.92), NIGHT, Vector2.new(0.5, 0.5), "world")
-		Ui.sticker(plate, "crate_1", UDim2.fromScale(0.17, 0.46), UDim2.fromScale(0.36, 0.86), Vector2.new(0.5, 0.5))
-		local text = Ui.text(plate, "", UDim2.fromScale(0.35, 0.08), UDim2.fromScale(0.58, 0.44), 40)
+		local name = Ui.text(plate, "", UDim2.fromScale(0.06, 0.07), UDim2.fromScale(0.88, 0.32), 40) -- что строится
+		name.TextScaled = true
+		Ui.sticker(plate, "crate_1", UDim2.fromScale(0.18, 0.64), UDim2.fromScale(0.3, 0.6), Vector2.new(0.5, 0.5))
+		local text = Ui.text(plate, "", UDim2.fromScale(0.35, 0.39), UDim2.fromScale(0.58, 0.28), 40, { color = GOLD })
 		text.TextScaled = true
-		local bed = Ui.new("Frame", { BackgroundColor3 = Color3.fromHex("4A5688"), Position = UDim2.fromScale(0.35, 0.56), Size = UDim2.fromScale(0.58, 0.2), BorderSizePixel = 0 }, plate)
+		local bed = Ui.new("Frame", { BackgroundColor3 = Color3.fromHex("4A5688"), Position = UDim2.fromScale(0.35, 0.68), Size = UDim2.fromScale(0.58, 0.14), BorderSizePixel = 0 }, plate)
 		Ui.new("UICorner", { CornerRadius = UDim.new(0.3, 0) }, bed)
 		local fill = Ui.new("Frame", { BackgroundColor3 = GOLD, Size = UDim2.fromScale(0, 1), BorderSizePixel = 0 }, bed) :: Frame
 		Ui.new("UICorner", { CornerRadius = UDim.new(0.3, 0) }, fill)
-		b = { gui = gui, fill = fill, text = text, spot = spot }
+		b = { gui = gui, fill = fill, text = text, spot = spot, name = name }
 		o.bar = b :: any
 	end
 	local one = b :: any
@@ -506,15 +512,17 @@ local function bar(o: Air, at: Vector3, have: number, cost: number, on: boolean,
 		local text = `{math.floor(have + 0.001)}/{cost}`
 		if one.text.Text ~= text then
 			one.text.Text = text
+			one.name.Text = L.t("build_" .. id)
 		end
 		one.fill.Size = UDim2.fromScale(clamp(have / cost, 0, 1), 1)
-		local z = k or 1
-		one.gui.Size = UDim2.fromScale(11 * z, 4.4 * z)
+		local z = (k or 1) * grown(at)
+		one.gui.Size = UDim2.fromScale(12 * z, 5.4 * z)
 		table.insert(Rig.moveParts, one.spot)
 		table.insert(Rig.moveFrames, CF(at))
 	end
 end
-local function clock(o: Air, at: Vector3?, left: number, first: boolean?)
+-- Табличка у шара: на снегу зовёт за ящиками, в небе считает до первого и до полного мешка. have: сколько уже набралось, nil на снегу.
+local function clock(o: Air, at: Vector3?, left: number, have: number?)
 	local c = o.clock
 	if not at then
 		if c then
@@ -524,22 +532,22 @@ local function clock(o: Air, at: Vector3?, left: number, first: boolean?)
 	end
 	if not c then
 		local spot = Make.anchor(CF(at), o.host.folder)
-		local gui = Ui.new("BillboardGui", { Name = "Clock", Size = UDim2.fromScale(9.5, 3.4), LightInfluence = 0, MaxDistance = 300, StudsOffset = V3(0, 0, 8) }, spot) :: BillboardGui
+		local gui = Ui.new("BillboardGui", { Name = "Clock", Size = UDim2.fromScale(15, 3.8), LightInfluence = 0, MaxDistance = 300, StudsOffset = V3(0, 0, 8) }, spot) :: BillboardGui
 		local plate = Ui.panel(gui, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.96, 0.92), NIGHT, Vector2.new(0.5, 0.5), "world")
-		local text = Ui.text(plate, "", UDim2.fromScale(0.08, 0.14), UDim2.fromScale(0.84, 0.6), 40)
+		local text = Ui.text(plate, "", UDim2.fromScale(0.23, 0.16), UDim2.fromScale(0.71, 0.56), 40)
 		text.TextScaled = true
-		local box = Ui.sticker(plate, "crate_1", UDim2.fromScale(0.17, 0.46), UDim2.fromScale(0.28, 0.8), Vector2.new(0.5, 0.5))
-		c = { gui = gui, text = text, spot = spot, box = box }
+		Ui.sticker(plate, "crate_1", UDim2.fromScale(0.13, 0.46), UDim2.fromScale(0.2, 0.84), Vector2.new(0.5, 0.5))
+		c = { gui = gui, text = text, spot = spot }
 		o.clock = c :: any
 	end
 	local one = c :: any
 	one.gui.Enabled = true
-	local text = if left > 0 then L.time(left) else L.t("sky_full")
-	if one.text.Text ~= text or one.box.Visible ~= (first == true) then
+	local text = if not have then L.t("sky_rest") elseif left <= 0 then L.t("sky_full") elseif have < 1 then L.t("sky_first", L.time(left)) else L.t("sky_have", have, L.time(left))
+	if one.text.Text ~= text then
 		one.text.Text = text
-		one.box.Visible = first == true -- рядом ящик: столько до первого
-		one.text.Position, one.text.Size = UDim2.fromScale(if first then 0.32 else 0.08, 0.14), UDim2.fromScale(if first then 0.62 else 0.84, 0.6)
 	end
+	local z = grown(at)
+	one.gui.Size = UDim2.fromScale(15 * z, 3.8 * z)
 	table.insert(Rig.moveParts, one.spot)
 	table.insert(Rig.moveFrames, CF(at))
 end
@@ -555,7 +563,7 @@ local function plan(o: Air, step: number, have: number)
 			whole(g, at, V3(0.5 + 0.5 * min(1, k), max(0.02, k), 0.5 + 0.5 * min(1, k)))
 		end
 	end
-	bar(o, at.Position + V3(0, LOW, 0), have, next.cost, true)
+	bar(o, next.id, at.Position + V3(0, LOW + (grown(at.Position) - 1) * 2, 0), have, next.cost, true)
 end
 
 ---------------------------------------------------------------------------
@@ -841,8 +849,8 @@ local function sails(o: Air, t: number, now: number, dt: number)
 		cord(o, hook(o), at * V3(0, (TOP + 0.1) * g, 0))
 		if o.host.own then
 			-- Пока пусто, часы ведут счёт до первого ящика, потом до полного мешка.
-			local empty = Trek.load(sky.from, sky.quick, now) < 1
-			clock(o, at * V3(0, 5.2 * g, 0), sky.from + (if empty then Trek.when(1, sky.quick) else Trek.when(Trek.FULL, sky.quick)) - now, empty)
+			local have = Trek.load(sky.from, sky.quick, now)
+			clock(o, at * V3(0, 5.2 * g, 0), sky.from + (if have < 1 then Trek.when(1, sky.quick) else Trek.when(Trek.FULL, sky.quick)) - now, have)
 		end
 	end
 	shade(o, o.head.at.Position.X - o.at.Position.X, 0, 10, 0.3)
@@ -1149,7 +1157,7 @@ local function homes(o: Air, t: number, now: number, dt: number)
 			local move = t > 4.4
 			local pop = if move then min(1.1, spring(t, 4.4, 12, 6)) else 1 + osc(t, HIT, 0.18, 16, 5) - ease((t - 4.2) / 0.2)
 			local high = if t < OPEN then 13 * g + 2 elseif plan and #plan.heap > 4 then 8.6 else 6.2
-			bar(o, if move then site.Position + V3(0, LOW, 0) else at.Position + V3(0, high, 0), count, next.cost, pop > 0.05, pop + (if last > 0 then osc(t, last, 0.22, 16, 6) else 0))
+			bar(o, next.id, if move then site.Position + V3(0, LOW, 0) else at.Position + V3(0, high, 0), count, next.cost, pop > 0.05, pop + (if last > 0 then osc(t, last, 0.22, 16, 6) else 0))
 			clock(o, nil, 0)
 		end
 	elseif own then
@@ -1157,7 +1165,7 @@ local function homes(o: Air, t: number, now: number, dt: number)
 		local count = land.have + (full - land.have) * pour
 		local pop = 1 + osc(t, HIT, 0.18, 16, 5)
 		local high = if t > HIT and t < OPEN then 13 * g + 2 else LOW
-		bar(o, at.Position + V3(0, high, 0), count, next.cost, t < OPEN + (if new or stone then 0.1 else 9), pop)
+		bar(o, next.id, at.Position + V3(0, high, 0), count, next.cost, t < OPEN + (if new or stone then 0.1 else 9), pop)
 		clock(o, nil, 0)
 	end
 	if plan then
@@ -1245,8 +1253,35 @@ function Balloon.new(host: Host): Air
 	return {
 		host = host, at = at, m = -Plots.side(host.plot), head = BalloonRig.new(at), fly = "", down = "", sky = nil, land = nil, mode = "", t = 0, riders = {}, crew = "", done = {},
 		sack = nil, look = "", size = 1.35, now = 0, rope = nil, swing = V3(), speed = V3(), last = nil, knot = -1, shade = nil, flakes = {}, frozen = false, blink = 0,
-		ghost = nil, ghostName = "", ghostBorn = 0, bar = nil, clock = nil, built = nil, builtName = "", find = nil, findName = "", crates = {}, old = {}, plan = nil,
+		ghost = nil, ghostName = "", ghostBorn = 0, bar = nil, clock = nil, built = nil, builtName = "", find = nil, findName = "", crates = {}, old = {}, plan = nil, firm = {},
 	}
+end
+-- Пока шар на снегу, корзина и ткань твёрдые: в корзину не залезть, по ткани ходят сверху. Кто стоял на их месте, того выставляет наружу.
+local FIRM = { { 0, 0, 8.4, 13 }, { 0, 22.5, 14, 1.5 }, { 0, 22.5, 11, 2.9 } } -- x, z, радиус, высота
+local function firm(o: Air, on: boolean)
+	if on == (o.firm[1] ~= nil) then
+		return
+	end
+	for _, p in o.firm do
+		p:Destroy()
+	end
+	table.clear(o.firm)
+	if not on then
+		return
+	end
+	local char = Env.player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local me = root and o.at:PointToObjectSpace(root.Position)
+	for i, f in FIRM do
+		local p = Make.part(V3(f[4], 2 * f[3], 2 * f[3]), o.at * CF(f[1], f[4] / 2, f[2]) * A(0, 0, pi / 2), WHITE, o.host.folder, nil, Enum.PartType.Cylinder)
+		p.Transparency, p.CastShadow, p.CanCollide, p.Name = 1, false, true, "Firm"
+		o.firm[i] = p
+		if char and root and me and me.Y > -2 and me.Y < f[4] + 2 and (V3(me.X - f[1], 0, me.Z - f[2])).Magnitude < f[3] + 1.5 then
+			local to = if i == 1 then V3(0, 4, -f[3] - 3) else V3(me.X, f[4] + 3.5, me.Z)
+			char:PivotTo(CF(o.at * to) * root.CFrame.Rotation)
+			me = to
+		end
+	end
 end
 local function enter(o: Air, mode: string)
 	local was = o.mode
@@ -1311,6 +1346,7 @@ function Balloon.step(o: Air, dt: number, now: number, far: number)
 		t = max(0, now - land.at)
 	end
 	o.t = t
+	firm(o, mode == "rest")
 	if mode ~= o.mode then
 		enter(o, mode)
 	elseif far == 0 and mode ~= "home" and not (mode == "send" and o.host.own) then
@@ -1370,7 +1406,7 @@ function Balloon.step(o: Air, dt: number, now: number, far: number)
 			o.built.model:Destroy()
 			o.built, o.builtName = nil, ""
 		end
-		clock(o, nil, 0)
+		clock(o, (o.at * CF(0, 7.6, 0)).Position, 0)
 		plan(o, o.host.step, select(2, Trek.read(player:GetAttribute("Camp") :: string?)))
 	elseif o.built then
 		o.built.model:Destroy()
@@ -1378,6 +1414,7 @@ function Balloon.step(o: Air, dt: number, now: number, far: number)
 	end
 end
 function Balloon.destroy(o: Air)
+	firm(o, false)
 	drop(o)
 	o.head.destroy()
 end

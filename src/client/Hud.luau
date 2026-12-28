@@ -736,6 +736,8 @@ function Hud.quiet(on: boolean): boolean
 		refs[key].Visible = not on
 	end
 	refs.worlds.Visible = onMill and not on
+	local low = if refs.worlds.Visible then 38 else 0 -- на дорожке сверху полоса до следующего мира
+	refs.sky.Position, refs.event.Position = UDim2.new(0.5, 0, 0, low), UDim2.new(0.5, 0, 0, low + 24)
 	refs.best.Visible = not guided and refs.tip == nil and not onMill
 	local goal = not on and not guided and refs.stepFill:GetAttribute("On") == true
 	refs.step.frame.Visible, refs.stepSmall.frame.Visible = goal and not folded("f_step"), goal and folded("f_step")
