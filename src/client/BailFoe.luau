@@ -14,7 +14,7 @@ local ease, track = Kit.ease, Film.track
 
 type Keys = { { any } }
 type Tip = { at: Vector3, path: Keys, k: Keys, turn: Keys?, yaw: Keys?, fist: Keys?, limb: (string | number)?, chain: { string }?, neck: { string }?, head: string?, point: Vector3 }
-type Act = { body: { [string]: Keys }, bones: { [string]: Keys }?, tips: { Tip } }
+type Act = { body: { [string]: Keys }, bones: { [string]: Keys }?, solid: Keys?, tips: { Tip } }
 -- gap: на сколько он позади сиденья, aside: насколько в стороне от него. back, over: то же от каюра в конце (иначе как у сиденья), tall: камера в конце шире и выше. cap: что стало со снежной шапкой, at: когда. from: какие кости открывают рот.
 export type Foe = { gap: number, aside: number, back: number?, over: number?, tall: number?, away: number?, hit: Act, fin: Act, cap: string, at: number, shake: number? }
 
@@ -206,7 +206,7 @@ function Foe.pose(rig: Rig.Rig, act: Act, q: number, m: number, at: CFrame, o: a
 	end
 	local extra: { [string]: any }, clasp: { [any]: any } = {}, {}
 	for name, keys in act.bones or {} do
-		extra[swap(name, m)] = { track(keys, q), 0, 0 }
+		extra[swap(name, m)] = { track(keys, q), 0, 0, if act.solid then track(act.solid :: Keys, q) else nil } :: any -- solid: насколько поза кости вытесняет её пружину
 	end
 	for _, tip in act.tips do
 		local k = track(tip.k, q)

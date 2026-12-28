@@ -21,6 +21,7 @@ local Trace = require(script.Parent.Trace)
 local Pan = require(script.Parent.Pan)
 local Kit = require(script.Parent.DiveKit)
 local Foe = require(script.Parent.BailFoe)
+local Giants = require(script.Parent.Giants)
 local WAY = require(script.Parent.FlingWays)
 
 local Fling = {}
@@ -32,6 +33,7 @@ local G = 110
 local PUSH, OFF = 0.74, 0.86 -- нога распрямляется, оторвался
 local SLID, CLIMB, SLAP = 0.36, 0.5, 0.84 -- после удара: сполз, полез, закрыл глаз
 local TURNED = 1 -- у каюра хранитель бежит рядом, повернувшись к саням: сзади видно морду, а не затылок
+local HOLD = 0.13 -- столько после удара кадр стоит на морде
 local DODGE, SLOW = 0.24, 0.06 -- перед срывом: отцепился и поджал ноги, сколько из этого замедлено
 local POP, SAT, LIE = 0.42, 0.66, 1.4 -- после падения: выдернул голову, сел, конец
 
@@ -174,6 +176,7 @@ local land = CFrame.identity
 local off = 1 -- с какой стороны от хранителя он падает
 local pile: { { part: BasePart, size: Vector3, mid: Vector3 } } = {}
 local zone = 1
+local glow: Highlight? = nil
 local nose = Vector3.zero -- сглажено для камеры
 local view: { rel: CFrame, fov: number } = { rel = CFrame.identity, fov = 70 }
 
@@ -797,7 +800,7 @@ local stare: { BasePart } = {}
 local function gape()
 	local q = t - hit - way.fall
 	if #stare == 0 then
-		if not way.stare or q < -DODGE or q > 0.3 then
+		if not way.stare or q < -DODGE or q > 0.4 then
 			return
 		end
 		local glow = rig.model:FindFirstChild("GlowEye", true) :: BasePart?
@@ -811,11 +814,12 @@ local function gape()
 		end
 	end
 	local K, base = rig.height / 30, head()
-	local wide = ease((q + DODGE) / 0.1) * (1 - ease((q - 0.02) / 0.06))
+	local wide = ease((q + DODGE) / 0.1) * (1 - ease((q - (way.cross or 0.02)) / 0.06))
+	local cross = if way.cross then ease(q / 0.05) else 0
 	for i, ball in stare do
 		local side = if i % 2 == 1 then 1 else -1
 		local size = (if i < 3 then 2.7 else 1.15) * K * wide
-		local out = V3(side * 0.25 * face.side, 0.35, -1).Unit
+		local out = V3(side * (0.25 * face.side * (1 - cross) - 0.75 * cross), 0.35 - 0.3 * cross, -1).Unit
 		ball.Size = Vector3.one * max(size, 0.05)
 		ball.CFrame = CFrame.new(base * (V3(face.eye.X * side, face.eye.Y, face.eye.Z) * K + out * (if i < 3 then 0.1 else 1.0) * K * wide)) * (if wide > 0 then CFrame.identity else CFrame.new(0, -500, 0))
 	end
@@ -834,7 +838,7 @@ end
 ---------------------------------------------------------------------------
 -- Камера друга: сбоку на санях, следом за ним, вокруг морды, рядом в полёте и у кучи
 ---------------------------------------------------------------------------
-local function frame(rows: any, q: number): (number, number, number, number)
+local function frame(rows: any, q: number): { number }
 	local a, b = rows[1], rows[1]
 	for _, row in rows do
 		a, b = b, row
@@ -843,7 +847,11 @@ local function frame(rows: any, q: number): (number, number, number, number)
 		end
 	end
 	local u = if b[1] > a[1] then ease((q - a[1]) / (b[1] - a[1])) else 1
-	return a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u, a[4] + (b[4] - a[4]) * u, a[5] + (b[5] - a[5]) * u
+	local out = {}
+	for i = 2, 6 do
+		out[i - 1] = (a[i] or 0) + ((b[i] or 0) - (a[i] or 0)) * u
+	end
+	return out
 end
 local function chase(dt: number): (CFrame, number)
 	local K, s = rig.height / 30, on.s
@@ -862,11 +870,9 @@ local function chase(dt: number): (CFrame, number)
 		fov = 62
 		-- Сбоку и спереди от морды, но не впереди саней: иначе кадр закроет упряжка.
 		local far = math.min(13.5 - 2 * ease((t - hit) / way.fall), s.d - ground(nose) - 9)
-		local aim, up, lift, back = 0.6, 0, 0, 0
-		if way.shot and hit < math.huge then
-			aim, up, lift, back = frame(way.shot, t - hit)
-		end
-		look = look:Lerp(nose:Lerp(body, aim - 0.1) + axis * V3((8 + 0.4 * max(0, 12 - far) + 0.4 * back) * hand, 1.2 + lift, -(far + back + 2.5 * ease((t - hit - way.fall + 0.4) / 0.2)) * K), k)
+		local shot = if way.shot and hit < math.huge then frame(way.shot, t - hit) else { 0.6, 0, 0, 0, 0 }
+		local aim, up, lift, back = shot[1], shot[2], shot[3], shot[4]
+		look = look:Lerp(nose:Lerp(body, aim - 0.1) + axis * V3((8 + 0.4 * max(0, 12 - far) + 0.4 * back + shot[5]) * hand, 1.2 + lift, -(far + back + 2.5 * ease((t - hit - way.fall + 0.4) / 0.2)) * K), k)
 		target = target:Lerp(nose:Lerp(body, aim) + axis * V3(0, up * K, 0), k)
 		fov -= 8 * k
 		local w = if way.stare then ease((t - hit - way.fall + DODGE + 0.12) / 0.16) else 0
@@ -874,15 +880,15 @@ local function chase(dt: number): (CFrame, number)
 		target = target:Lerp(nose + axis * V3(0, -0.6, 0) * K, w)
 	else
 		local w, q = t - throw, t - throw - toss
-		local fast, near = ease(w / 0.3), ease((q + 0.55) / 0.35)
+		local fast, near = ease((w - (if way.stare then HOLD else 0)) / (if way.stare then 0.2 else 0.3)), ease((q + 0.55) / 0.35)
 		-- Обходит его вокруг: наверху смотрит вперёд через друга, под ним бежит хранитель, вдали уходят сани.
 		local a = 1.25 + 1.4 * ease((w - 0.25) / 0.6)
 		local side = body + axis * V3(14 * sin(a) * off, 2.5 * ease((w - 0.3) / 0.5) - 2, -14 * cos(a))
 		local ahead = ease((w - 0.35) / 0.5)
 		local tall = clamp(body.Y - land.Position.Y - 3, 0, 26) -- пока он высоко, в кадре и он, и ком под ним
-		local first = nose:Lerp(body, 0.5) + axis * V3(8 * hand, 1.2, -18 * K)
+		local first = if way.stare then nose + axis * V3(6.5 * hand, 0.5, -19) * K else nose:Lerp(body, 0.5) + axis * V3(8 * hand, 1.2, -18 * K)
 		look = first:Lerp(side, fast):Lerp(land * V3((8.5 + 0.8 * tall - 1.5 * ease(q / 0.5)) * off, 3.6 + 0.2 * tall, 3.4 + 0.4 * tall), near)
-		target = (body + axis * V3(-2 * ahead * off, -3 * fast - 4 * ahead, -9 * ahead)):Lerp(land * V3(-1.2 * off, 2.6 + 0.4 * tall, -2.2), near)
+		target = (if way.stare then nose else body):Lerp(body + axis * V3(-2 * ahead * off, -3 * fast - 4 * ahead, -9 * ahead), if way.stare then fast else 1):Lerp(land * V3(-1.2 * off, 2.6 + 0.4 * tall, -2.2), near)
 		fov = 60
 	end
 	local floor = Path.frame(ground(look), 0).Position.Y + 1.6
@@ -926,6 +932,13 @@ function Fling.play(o: any)
 	charge = if o.watch then nil else { lag, -6 }
 	scene = { pal = o.who, dt = 0, mark = { turns = 4 }, stiff = true, easy = true, did = {} }
 	local cam, s = Env.camera(), o.s
+	if not o.watch then -- друг далеко и на тёмной морде: каюру его обводит контур
+		local line = Instance.new("Highlight")
+		line.FillTransparency, line.OutlineColor, line.DepthMode, line.Enabled = 1, Color3.new(1, 1, 1), Enum.HighlightDepthMode.Occluded, false
+		line.Adornee = o.who.model
+		line.Parent = o.who.model
+		glow = line
+	end
 	view = { rel = Path.frame(s.d, s.x, s.y * 0.7):ToObjectSpace(cam.CFrame), fov = cam.FieldOfView }
 end
 
@@ -937,6 +950,8 @@ function Fling.update(dt: number): boolean
 	local real = dt
 	if way.stare and t > hit + way.fall - SLOW - 0.01 and t < hit + way.fall - 0.01 then
 		dt *= 0.3 -- главный миг: друг над лапой, лапа ещё не долетела
+	elseif way.stare and t >= throw and t < throw + HOLD then
+		dt *= 0.5 -- и сам удар: камера ещё на морде, друга над ней уже нет
 	end
 	t += dt
 	if rig == Guard.rig then
@@ -947,7 +962,7 @@ function Fling.update(dt: number): boolean
 	-- Картинка: до удара хранитель держится рядом, от удара сбивается с бега, а сани уезжают.
 	local v = on.s.v
 	local gap = t - hit
-	local run = if gap < 0 then 1 elseif charge and t < throw + 1.2 then (if t < throw then 0.94 else 0.04) elseif way.act and gap > way.fall - 0.4 and t < throw + 0.25 then 0.25 elseif gap < 0.4 then 0.35 elseif t < throw then 0.8 elseif t < throw + 0.9 * toss then 0.75 else 0.35
+	local run = if gap < 0 then 1 elseif charge and t < throw + 1.4 then 0.94 - 0.5 * ease((t - throw) / 0.35) - 0.4 * ease((t - throw - 0.4) / 0.4) elseif way.act and gap > way.fall - 0.4 and t < throw + 0.25 then 0.25 elseif gap < 0.4 then 0.35 elseif t < throw then 0.8 elseif t < throw + 0.35 then 0.35 elseif t < throw + 0.9 * toss then 0.85 else 0.35
 	lag += (1 - run) * v * real
 	if charge and gap < 0 then
 		lag = charge[1] + (charge[2] - charge[1]) * ease(t / 1.05)
@@ -955,7 +970,7 @@ function Fling.update(dt: number): boolean
 	Guard.drag = lag - on.s.lead
 	if charge then
 		Guard.flank = Fling.near()
-		Guard.turn = TURNED * ease((t - 0.7) / 0.45) * (1 - ease((t - throw - 0.7) / 0.4))
+		Guard.turn = TURNED * ease((t - 0.7) / 0.45) * (1 - ease((t - throw - 0.9) / 0.4))
 	end
 	if dt > 0 then
 		pace += ((Guard.d - foeD) / real - pace) * (1 - exp(-dt * 10))
@@ -975,6 +990,15 @@ function Fling.update(dt: number): boolean
 			Foe.limbs(rig, way.act, t - hit - way.fall, if flip then -1 else 1, strike())
 		end
 		gape()
+		if way.shut and rig.anim and t > hit + way.shut[1] and t < hit + way.shut[2] then
+			rig.anim.blink = rig.anim.t -- Beast держит веки закрытыми, пока это время не прошло
+		end
+	end
+	if on.watch and rig == Guard.rig and t > hit + 0.6 and once("clear", 0) then
+		Giants.aside(on.s.d, 700) -- великан у дороги встал бы между камерой и летящим; сейчас она смотрит назад, пропажи не видно
+	end
+	if glow then
+		glow.Enabled = t > OFF
 	end
 	if t < OFF then
 		local mark = Path.frame(Guard.d, Guard.x):PointToObjectSpace(target().Position)
@@ -1060,7 +1084,7 @@ function Fling.view(): (CFrame, number)
 end
 -- У каюра хранитель на это время догоняет сани сбоку, как перед поимкой, а камера остаётся обычной: 0..1.
 function Fling.near(): number
-	return if on and not on.watch then ease(t / 0.4) * (1 - ease((t - throw - 0.7) / 0.4)) else 0
+	return if on and not on.watch then ease(t / 0.4) * (1 - ease((t - throw - 0.9) / 0.4)) else 0
 end
 -- Каюр оглядывается вслед другу: 0..1.
 function Fling.glance(): number
@@ -1073,6 +1097,10 @@ function Fling.clear()
 	end
 	on = nil
 	Guard.flank, Guard.turn = 0, 0
+	if glow then
+		glow:Destroy()
+		glow = nil
+	end
 	for _, ball in stare do
 		ball:Destroy()
 	end
