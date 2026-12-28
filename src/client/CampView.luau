@@ -23,6 +23,7 @@ local Path = require(script.Parent.Path)
 local Yard = require(script.Parent.Yard)
 local Animator = require(script.Parent.Animator)
 local Double = require(script.Parent.Double)
+local Sway = require(script.Parent.Sway)
 local Bye = require(script.Parent.Bye)
 local PairFilm = require(script.Parent.PairFilm)
 local CampBo = require(script.Parent.CampBo)
@@ -746,6 +747,27 @@ end
 local frames = 0
 local built = 0 -- в каком кадре построена последняя чужая упряжка: две за кадр это рывок
 local SEEN = 900 -- дальше чужих саней не видно
+-- Дублёр уже летит дугой, а настоящий игрок до затемнения остаётся на трассе: его не видно, пока он не вернулся в лагерь или не поехал снова.
+local shy: { [Player]: { char: Model, at: number } } = {}
+local function veil(id: number?)
+	for _, player in Env.players() do
+		local char = player.Character
+		if player.UserId == id and char then
+			shy[player] = { char = char, at = os.clock() }
+			Sway.hide(1, char)
+		end
+	end
+end
+local function unveil()
+	for player, s in shy do
+		local root = s.char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not root or root.Position.Z > Path.START_Z + 40 or os.clock() - s.at > 1 and player:GetAttribute("Running") == true then -- секунда: атрибуты пары приходят не разом
+			shy[player] = nil
+			Sway.hide(0, s.char)
+		end
+	end
+end
+
 -- Друг на задке чужих саней: дублёр сидит лицом назад и машет руками в такт дороге.
 local function passenger(player: Player, plot: Plot)
 	local id = if plot.party and not plot.buried then player:GetAttribute("Pal") :: number? else nil
@@ -753,6 +775,7 @@ local function passenger(player: Player, plot: Plot)
 		if plot.pal then
 			local was = plot.was
 			if not id and was and plot.party and not plot.buried and player:GetAttribute("Running") == true then
+				veil(plot.palId)
 				Bye.throw(plot.pal, plot.pal.root.CFrame, was[3], if was[2] < 0 then -1 else 1) -- прыгнул на хранителя: того сосед не видит, только дугу и ком
 			else
 				Double.destroy(plot.pal)
@@ -797,7 +820,9 @@ local function other(player: Player, plot: Plot, dt: number, near: number?)
 				if who then
 					Bye.throw(who, plot.party.frame * CFrame.new(plot.party.seat) * CFrame.new(0, 1.2, -1.5), was[3], side)
 				end
+				veil(player.UserId)
 				if plot.pal then
+					veil(plot.palId)
 					Bye.throw(plot.pal, plot.pal.root.CFrame, was[3], -side)
 					plot.pal = nil
 				end
@@ -1213,6 +1238,7 @@ function Camp.update(dt: number, inCamp: boolean)
 	local busy = false -- за кадр строится один зверь на весь лагерь
 	frames += 1
 	Bye.update(dt)
+	unveil()
 	local now = Workspace:GetServerTimeNow()
 	local t = os.clock()
 	local me = Env.player.Character and Env.player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?

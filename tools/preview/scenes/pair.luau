@@ -260,11 +260,16 @@ elseif what == "bye" then
 	for k, v in { Running = true, Pal = 33, Bails = 0, Team = "storm_wolf:normal:25,snow_markhor:normal:25", Sled = sled, Plot = 2 } do pal.attrs[k] = v end
 	root.CFrame = CFrame.new(0, -600, 0)
 	local Way = mod("Path")
+	local function seen(char, want, note) local n = char.HumanoidRootPart.Parent:FindFirstChildWhichIsA("BasePart").LocalTransparencyModifier print((if n == want then "ok   " else "FAIL ") .. note, n) end
 	for i = 1, 210 do
+		if i == 130 then seen(other, 1, "каюр летит, тела на дороге нет") seen(third.Character, 1, "друг спрыгнул, тела нет") end
+		if i == 200 then other.HumanoidRootPart.CFrame = CFrame.new(0, 8, Way.START_Z + 120) end
+		if i == 205 then seen(other, 0, "каюр в лагере снова виден") end
 		if i == 60 then pal.attrs.Pal, third.attrs.Rides, third.attrs.Running = nil, nil, false end
 		if i == 120 then pal.attrs.Running, pal.attrs.Bails = false, 1 end
 		local d = 300 + math.min(i, 120) * 2
 		if i < 120 then other.HumanoidRootPart.CFrame = Way.frame(d, 4, 0) * CFrame.new(0, 5.5, 0) end
+		if i < 60 then third.Character.HumanoidRootPart.CFrame = Way.frame(d - 3, 4, 0) * CFrame.new(0, 5.5, 0) end
 		local f = Way.frame(d + (if i > 120 then 26 else 0), 4, 0)
 		cam.CFrame, cam.FieldOfView = CFrame.lookAt((f * CFrame.new(-34, 16, -26)).Position, (f * CFrame.new(6, 5, 4)).Position), 60
 		frame(1 / 30, true)
