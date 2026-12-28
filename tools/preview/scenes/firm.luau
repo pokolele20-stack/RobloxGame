@@ -14,7 +14,7 @@ root.CFrame = CFrame.new(0, 4, 60)
 State.data.intro = true
 local lake, place, yards = mod("Lake"), mod("Place"), mod("Yard")
 lake.init() yards.init()
-for _, n in { "Doze", "Hill", "Tower", "Drums", "Spring" } do mod(n).init() end
+for _, n in { "Doze", "Hill", "Tower", "Drums", "Spring", "Bluff" } do if Client:FindFirstChild(n) then mod(n).init() end end
 place.init()
 for _ = 1, 700 do frame(1 / 30, true) lake.update(1 / 30) place.update(1 / 30) yards.tick(1 / 30) end
 Rig.flush()

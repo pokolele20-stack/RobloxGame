@@ -46,6 +46,12 @@ Stats.ROAD = {
 	{ "Reached the Crystals", function(data)
 		return data.Best >= Zones.list[3].start
 	end },
+	{ "First balloon", function(data)
+		return data.Trek.Gone >= 1
+	end },
+	{ "First building", function(data)
+		return data.Trek.Step >= 1
+	end },
 } :: { { any } }
 
 -- Событие не дошло: игре это не мешает.
@@ -70,6 +76,10 @@ function Stats.ride(player: Player, meters: number, from: number)
 	log("LogCustomEvent", player, "Race distance", meters, { [Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = "World " .. from })
 end
 
+-- Шар вернулся или построена ступень: сколько и что.
+function Stats.trek(player: Player, what: string, value: number, field: string)
+	log("LogCustomEvent", player, what, value, { [Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = field })
+end
 -- Счёт по игрокам: открыл приглашение, пришёл по нему, поехал вдвоём.
 function Stats.event(player: Player, name: string)
 	log("LogCustomEvent", player, name, 1)

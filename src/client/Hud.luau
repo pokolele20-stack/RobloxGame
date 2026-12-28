@@ -1504,6 +1504,7 @@ local ERR: { [string]: string } = {
 	TooFast = "busy", Busy = "busy", NotReady = "busy", NetworkError = "no_link",
 	["Codes.Redeem:NotFound"] = "code_bad", ["Codes.Redeem:Invalid"] = "code_bad", ["Codes.Redeem:AlreadyRedeemed"] = "code_used", ["Codes.Redeem:Locked"] = "code_wait",
 	["Run.FreeRevive:Unavailable"] = "taken", ["Pets.Fuse:NotEnough"] = "fuse_why", ["Pets.FuseAll:NotEnough"] = "fuse_why", ["Pets.Feed:NotEnough"] = "none_left", ["Potion.Use:NotEnough"] = "none_left", ["Rebirth:NotEnough"] = "slow",
+	["Balloon.Send:Nobody"] = "sky_nobody",
 }
 function Hud.fail(name: string, code: string)
 	Hud.toast(L.t(ERR[`{name}:{code}`] or ERR[code] or "failed"), nil, C.red)

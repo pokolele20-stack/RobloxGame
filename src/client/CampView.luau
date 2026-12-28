@@ -30,6 +30,7 @@ local CampBo = require(script.Parent.CampBo)
 local TrackView = require(script.Parent.TrackView)
 local Alive = require(script.Parent.Alive)
 local Bodies = require(script.Parent.Bodies)
+local Bluff = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Bluff"))
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 local Walk = require(script.Parent.Walk)
@@ -328,7 +329,7 @@ function Camp.build()
 	local function wood(x: number, z: number, room: number): Instance
 		for i, site in sites do
 			local p = Plots.frame(i):PointToObjectSpace(Vector3.new(x, 0, z))
-			if math.abs(p.X) < Plots.WIDE / 2 + room and p.Z > Plots.FRONT and p.Z < Plots.END + room + 9 then -- крупные звери свисают с настила
+			if math.abs(p.X) < Plots.WIDE / 2 + room and p.Z > Plots.FRONT and p.Z < Bluff.Z + Bluff.FOOT + room then -- за настилом уступ со стройкой
 				return site
 			end
 		end
@@ -1356,6 +1357,12 @@ function Camp.update(dt: number, inCamp: boolean)
 					end
 					if p.out then -- гуляет во дворе: дорожка стоит
 						p.owed = 0
+						continue
+					end
+					if Env.film and not away and (p.at.Position - eye).Magnitude < 60 then -- камера шара летит над настилом: бегуны ей не мешают
+						p.owed = 0
+						fade(p.mill.model, p.faint, 1, dt)
+						p.faint = fade(p.rig.model, p.faint, 1, dt)
 						continue
 					end
 					if away then

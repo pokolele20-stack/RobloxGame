@@ -69,7 +69,26 @@ def main():
     for n, l in rows.items():
         if l: text += f'\t{n} = {{\n' + ''.join('\t\t{ ' + ', '.join(f'{v:.2f}'.rstrip('0').rstrip('.') for v in s) + ' },\n' for s in l) + '\t},\n'; print(n, len(l))
     (root / 'src/client/Solids.luau').write_text(text + '}\nreturn list\n')
+def kit(name):
+    """Набор построек лагеря прямо из лепки, без сцены: solids.py kit_trek. Нужны out/models/<набор>.skin.json и out/parts.txt (RBX_VERSION=$(cat out/draft) bash tools/roblox/run_luau.sh tools/models/parts.luau > out/parts.txt)."""
+    import json, re
+    kits = json.loads((root / f'out/models/{name}.skin.json').read_text()); at = {}
+    for l in (root / 'out/parts.txt').read_text().replace("\\n", '\n').split('\n'):
+        f = re.sub(r"^.*\['", '', l).split()
+        if len(f) >= 8 and f[0] in kits: at[f[0], f[1]] = np.array([float(re.sub(r"[^\d.e-].*", '', v)) for v in f[2:8]])
+    path = root / 'src/client/Solids.luau'; text = path.read_text()
+    for n in [n for n in KITS[name] if n in kits]:
+        P = np.concatenate([(lambda v, c: np.concatenate([v[a] * (1 - u - w) + v[b] * u + v[d] * w for u, w in GRID for a, b, d in [(slice(0, None, 3), slice(1, None, 3), slice(2, None, 3))]]) * c[3:] + c[:3])(np.array(m['p']).reshape(-1, 3), at[n, q]) for q, m in kits[n].items() if (n, q) in at])
+        low = P[(P[:, 1] >= 1.4) & (P[:, 1] <= 6)]; rows = []
+        for x, z, w, d, a in fit(low[:, [0, 2]], 6, 2):
+            t = np.radians(-a); px, pz = P[:, 0] - x, P[:, 2] - z; inside = np.hypot(px, pz) <= w / 2 if d is None else (abs(np.cos(t) * px + np.sin(t) * pz) <= w / 2) & (abs(-np.sin(t) * px + np.cos(t) * pz) <= d / 2)
+            rows.append([x, z, w, max(min(np.percentile(P[inside, 1], 92), 14), 3.3)] + ([] if d is None else [d] + ([a] if a else [])))
+        new = f'\t{n} = {{\n' + ''.join('\t\t{ ' + ', '.join(f'{v:.2f}'.rstrip('0').rstrip('.') for v in r) + ' },\n' for r in rows) + '\t},\n'; print(n, len(rows))
+        text = re.sub(rf'\t{n} = \{{\n(?:\t\t.*\n)*\t\}},\n', '', text); text = text.replace('\n}\nreturn list', '\n' + new.rstrip('\n') + '\n}\nreturn list') if rows else text
+    path.write_text(text)
+KITS = {'kit_trek': [f'{n}_{i}' for n in ('stove', 'home', 'kettle', 'horn', 'scope', 'stand') for i in (1, 2, 3)]}
+GRID = [(u / 6, w / 6) for u in range(7) for w in range(7 - u)]
 def grid(Q): lo = Q[:, [0, 2]].min(0); return lo, ((Q[:, [0, 2]] - lo) / .8).astype(int)
 def raster(Q): lo, i = grid(Q); m = np.zeros(i.max(0) + 1, bool); m[i[:, 0], i[:, 1]] = True; return m
 def pick(Q, lab): lo, i = grid(Q); return lab[i[:, 0], i[:, 1]]
-main()
+kit(sys.argv[1]) if len(sys.argv) > 1 else main()

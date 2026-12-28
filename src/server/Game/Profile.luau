@@ -15,6 +15,7 @@ local Weather = require(Shared.Weather)
 local Zones = require(Shared.Zones)
 local Lesson = require(Shared.Lesson)
 local Yard = require(Shared.Yard)
+local Trek = require(Shared.Trek)
 local LF = ServerScriptService:WaitForChild("LihFolk")
 local PlayerData = require(LF.PlayerData)
 local Inventory = require(LF.Inventory)
@@ -49,6 +50,7 @@ export type Data = {
 	Offered: number, -- в какой день предложение выходило само
 	Mill: number, -- лучшая серия лапок в игре на дорожке
 	Tag: { Text: string, Color: string }?, -- плашка над головой, даёт админ
+	Trek: Trek.Data, -- шар и стройка
 	Unknown: any, -- звери и предметы, которых этот сервер не знает (Save)
 }
 
@@ -77,7 +79,7 @@ function P.default(): Data
 		Wild = { Window = 0, Got = {} }, Trade = { Window = 0, Sold = {} },
 		Nests = {}, Boosts = {}, LastSeen = 0, Quests = { Day = -1, List = {} },
 		Intro = false, Runs = 0, Hatched = 0, FreeRevive = -1, Calls = 0, YetiEvent = 0, Settings = {},
-		Gifts = { Day = -1, Sec = 0, Got = {} }, HotEgg = { Day = -1, Got = 0 }, Pals = { Day = -1, Got = 0, List = {} }, Wins = 0, Duels = {}, Mill = 0, Learned = {}, Met = {}, Did = {}, Road = 0, Packs = {}, Offered = -1,
+		Gifts = { Day = -1, Sec = 0, Got = {} }, HotEgg = { Day = -1, Got = 0 }, Pals = { Day = -1, Got = 0, List = {} }, Wins = 0, Duels = {}, Mill = 0, Learned = {}, Met = {}, Did = {}, Road = 0, Packs = {}, Offered = -1, Trek = Trek.default(),
 	} :: any
 end
 
@@ -287,12 +289,12 @@ function P.starter(player: Player, data: Data)
 	end
 end
 
--- Кто живёт во дворе: сильнейшие из тех, кто не в упряжке, по одному на каждую роль (Shared/Yard).
+-- Кто живёт во дворе: сильнейшие из тех, кто не в упряжке и не в небе, по одному на каждую роль (Shared/Yard).
 function P.home(data: Data): string
 	local best: { [string]: any } = {}
 	for uid, pet in data.Pets do
 		local role = Yard.ROLE[pet.s]
-		if role and not table.find(data.Team, uid) then
+		if role and not table.find(data.Team, uid) and not Trek.flying(data.Trek, uid) then
 			local power = PetData.power(pet.s, pet.m, pet.x, pet.g)
 			if not best[role] or power > best[role].power or power == best[role].power and uid < best[role].uid then
 				best[role] = { power = power, uid = uid, pet = pet }
@@ -333,6 +335,17 @@ function P.publish(player: Player, data: Data)
 	player:SetAttribute("Nests", table.concat(nests, ","))
 	player:SetAttribute("NestSlots", P.nestSlots(player))
 	player:SetAttribute("Tread", data.Tread)
+	local fly, who, stove = data.Trek.Fly, {}, {}
+	for i, uid in if fly then fly.who else {} do
+		who[i] = data.Pets[uid]
+	end
+	for _, nest in data.Trek.Eggs do
+		table.insert(stove, `{nest.egg}@{nest.at}`)
+	end
+	player:SetAttribute("Camp", Trek.write(data.Trek))
+	player:SetAttribute("Fly", if fly then Trek.writeFly(fly.from, fly.w, fly.quick, who) else nil)
+	player:SetAttribute("Stove", table.concat(stove, ","))
+	player:SetAttribute("Curios", Trek.writeCurios(data.Trek))
 	player:SetAttribute("Sled", P.sled(player, data))
 	player:SetAttribute("Flair", P.flair(data))
 	player:SetAttribute("Rebirths", data.Rebirths)
@@ -357,7 +370,7 @@ function P.view(player: Player, data: Data): any
 		sleds = data.Sleds, sled = P.sled(player, data), pity = data.Pity, journey = data.Journey, species = P.species(data),
 		wild = if data.Wild.Window >= P.window() then data.Wild.Got else {}, sold = if data.Trade.Window >= P.window() then data.Trade.Sold else {},
 		friends = around(player), pals = P.near(player), settings = data.Settings, gifts = data.Gifts.Got, mill = data.Mill,
-		offered = data.Offered == P.today(), wins = data.Wins, met = data.Met, purchases = if profile then profile.Data.Purchases else {},
+		offered = data.Offered == P.today(), wins = data.Wins, met = data.Met, trek = data.Trek, purchases = if profile then profile.Data.Purchases else {},
 	}
 end
 
@@ -368,6 +381,7 @@ function P.changed(player: Player)
 		return
 	end
 	PlayerData.MarkDirty(profile)
+	Trek.recall(data.Trek, data.Pets, data.Team)
 	if P.check then
 		P.check(player, data)
 	end

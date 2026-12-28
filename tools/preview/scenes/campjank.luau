@@ -10,6 +10,10 @@ local function wrap(m, name, key)
 	m[key] = function(...) local a = os.clock() local r = table.pack(old(...)) local t = cost[label] t[#t] += (os.clock() - a) * 1000 return table.unpack(r, 1, r.n) end
 end
 local parts = { World = "update", CampView = "update", CampBo = "update", Hud = "campUpdate", Windows = "update", Snow = "update", Aura = "update", Offer = "update", Yard = "update", Guide = "update", Beast = "step", Alive = "nest", Party = "petRig", Bo = "step", Fx = "update" }
+-- Места лагеря: озеро, холм, уступ с шаром и остальные
+local lake, place = Client:FindFirstChild("Lake") and mod("Lake"), Client:FindFirstChild("Place") and mod("Place")
+local bluff = Client:FindFirstChild("Bluff") and mod("Bluff")
+parts.Lake, parts.Place, parts.Bluff = "update", "update", "tick"
 for name, key in parts do if Client:FindFirstChild(name) then wrap(mod(name), name, key) end end
 wrap(Rig, "Rig", "flush") wrap(Rig, "Rig", "new") wrap(Rig, "Rig", "static") wrap(Rig, "Rig", "place")
 table.sort(names)
@@ -21,22 +25,23 @@ State.set(mine)
 Camp.build() Hud.init() Windows.init() mod("Guide").init() mod("Offer").init() mod("Snow").init()
 local HOME = "storm_wolf:normal:10,moss_shoebill:normal:10,frost_jerboa:normal:10" -- кто живёт во дворах
 local yards = Client:FindFirstChild("Yard") and mod("Yard") if yards then yards.init() end
-me.attrs.Home = HOME
+me.attrs.Home, me.attrs.Camp = HOME, "13:0:12"
+if lake and place then lake.init() for _, n in { "Doze", "Hill", "Tower", "Drums", "Spring", "Bluff" } do if Client:FindFirstChild(n) then mod(n).init() end end place.init() end
 State.changed:Fire(mine)
 local function join(i)
 	local c = char:Clone() c.Name = "P" .. i c.Parent = WS
 	c.HumanoidRootPart.CFrame = Plots.mill(i) * CFrame.new(0, 4, 0)
-	return person("P" .. i, { Plot = i, Home = HOME, Team = TEAMS[i % 3 + 1], Nests = "egg_lava@" .. (now + 90) .. ",egg_snow@" .. (now - 9), NestSlots = 3, Tread = i % 8 + 1, Sled = "sled_husky", Rebirths = i % 4, Speed = 1000 * i, Coins = 0, Rate = 1, Best = 700 * i, Running = false, Training = true }, c)
+	return person("P" .. i, { Plot = i, Home = HOME, Camp = "13:0:12", Team = TEAMS[i % 3 + 1], Nests = "egg_lava@" .. (now + 90) .. ",egg_snow@" .. (now - 9), NestSlots = 3, Tread = i % 8 + 1, Sled = "sled_husky", Rebirths = i % 4, Speed = 1000 * i, Coins = 0, Rate = 1, Best = 700 * i, Running = false, Training = true }, c)
 end
 for i = 2, math.min(COUNT, 8) do env.players[i] = join(i) env.players[i].UserId = i end
 root.CFrame = State.campSpawn()
 local slowTick = 0
 local function step(dt)
-	World.update(dt) RunView.update(dt) mod("DuelView").update(dt) Camp.update(dt, true) if yards then yards.tick(dt) end Hud.campUpdate(dt) Windows.update() mod("Snow").update(dt) mod("Aura").update(dt) Rig.flush()
+	World.update(dt) RunView.update(dt) mod("DuelView").update(dt) Camp.update(dt, true) if yards then yards.tick(dt) end Hud.campUpdate(dt) Windows.update() mod("Snow").update(dt) mod("Aura").update(dt) if lake and place then lake.update(dt) place.update(dt) end if bluff then bluff.tick(dt) end Rig.flush()
 	slowTick -= dt if slowTick <= 0 then slowTick = 1 Hud.dot("gifts", Windows.giftReady()) Ui.fit() if Hud.free() then local _ = mod("Guide").tick() or mod("Duel").tick() or mod("Offer").tick() end end
 	mod("Offer").update(dt) mod("Guide").update()
 end
-for _ = 1, 200 do step(1 / 60) end
+for _ = 1, 900 do step(1 / 60) end
 task.wait()
 local made, killed, who, late = 0, 0, {}, true
 game.DescendantAdded:Connect(function(o) made += 1 local k = o.ClassName .. " " .. o.Name .. " в " .. (if o.Parent then o.Parent.Name else "?") who[k] = (who[k] or 0) + 1 end)

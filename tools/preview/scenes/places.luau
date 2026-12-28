@@ -9,7 +9,7 @@ local Place, Walk, Marks = mod("Place"), mod("Walk"), require(Shared.Places)
 _G.Near = 150
 env.view = if has("phone") then Vector2.new(844, 390) else Vector2.new(1500, 700)
 local now = 1000
-for _, n in { "Doze", "Hill", "Tower", "Drums", "Spring" } do mod(n).init() end
+for _, n in { "Doze", "Hill", "Tower", "Drums", "Spring", "Bluff" } do if Client:FindFirstChild(n) then mod(n).init() end end
 Place.now = function() return now end
 mod("Lake").now = Place.now
 State.set(state({ speed = 9e6, best = 40000, runs = 20, hatched = 20, settings = { mill = true } }))
@@ -70,15 +70,18 @@ local function set(p, place, kind, a, b, at) p.attrs.Place = Marks.write({ place
 local cam = WS.CurrentCamera
 local VIEW, base = {}, CF() -- вид сцены: откуда, куда, угол, в осях base
 local follow = nil -- функция: за чем едет камера сцены
-local eye, see, yaw0 = nil, nil, nil
+local eye, see, yaw0, tilt = nil, nil, nil, -0.32
 local function lens(dt)
 	if view == "film" then
-		if cam.CameraType == Enum.CameraType.Scriptable then return end
+		if cam.CameraType == Enum.CameraType.Scriptable then -- после сцены камера игры смотрит туда же, куда смотрела сцена, как в Roblox
+			tilt, eye = cam.CFrame:ToEulerAnglesYXZ()
+			return
+		end
 		local r = real.HumanoidRootPart
 		local at = r.CFrame * CF(real.Humanoid.CameraOffset) + V3(0, 1.5, 0)
 		local _, yaw = r.CFrame:ToEulerAnglesYXZ()
 		eye = eye or yaw0 or yaw
-		cam.CFrame = CF(at.Position) * A(0, eye, 0) * A(-0.32, 0, 0) * CF(0, 0, 12.5)
+		cam.CFrame = CF(at.Position) * A(0, eye, 0) * A(tilt, 0, 0) * CF(0, 0, 12.5)
 		return
 	end
 	local v = VIEW[view]

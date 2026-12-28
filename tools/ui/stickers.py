@@ -13,10 +13,14 @@ GOODS = [g for g in 'SpeedX2 CoinsX2 PackLeader Vip Nests Magnet Drakkar Lucky S
 WORLDS = {w: [('a', 15, -3.4, 3, 20), ('b', 10, 5, 2.5, -20), ('o1', 5.2, 3.4, -4.6, 10), ('bit1', 3.2, -4.6, -5, 0)] for w in 'snow pine crystal desert candy lava shroom space'.split()}
 # Вещи на кнопках мест лагеря. Кадра остальных в рабочей папке нет: python3 -I tools/ui/stickers.py render, потом python3 tools/ui/stickers.py places снимает только их и кладёт отдельным листом.
 PLACES = ['lake_fish', 'lake_hands', 'doze_feather', 'doze_bear', 'hill_tube1', 'tower_climb', 'tower_cart', 'drum_jump', 'drum_tall', 'drum_bongo', 'drum_lid', 'spring_towel', 'spring_wave']
+# Шар и постройки лагеря: отдельный лист, python3 tools/ui/stickers.py trek. Шар снят кадром из сцены (bluff home_film, кадр 30): его лицо живёт на костях, render такое не умеет.
+TREK = ['yeti_balloon', 'haul_snow', 'crate_1', 'wheel_2', 'kettle_2', 'horn_2', 'scope_2']
+TURN = {'haul_snow': 20, 'crate_1': 28, 'wheel_2': 24, 'kettle_2': 26, 'horn_2': -120, 'scope_2': 32}
 PACKS = ['shatter_bull', 'hoop_cobra'] # звери наборов: стоят как вылеплены и лежат отдельным листом, остальные листы не трогает. python3 tools/ui/stickers.py packs
 LOOKS = ('normal', 'ice', 'gold', 'rainbow')
 names = [f'{p}.normal' for p in pets] + eggs + [n for n in THINGS if n not in PLACES] + sleds + GOODS + ['yeti_king.normal'] * ('yeti_king' not in pets) + [f'{p}.{k}' for k in LOOKS[1:] for p in pets] + [f'w_{w}' for w in WORLDS] + ['s_shield', 's_nitro', 's_power', 'big_bo', 'snow_mitt', 'snow_hero', 'snow_legs', 'forest_leshy.normal', 's_pan']
-names += PLACES
+names += PLACES + TREK
+THINGS.update(TURN)
 # Кнопки во дворе: чем угощают и мяч, отдельный лист, python3 tools/ui/stickers.py guest. Снимает tools/ui/guest_st.py: этих вещей нет в out/promo/props.json.
 GUEST = ['treat_fish', 'treat_corn', 'treat_bone', 'treat_nut', 'treat_hay', 'treat_honey', 'yard_ball']
 
@@ -138,6 +142,7 @@ def upload():
     module(json.loads((root / 'out/ui/atlas.json').read_text()))
 
 
+def trek(): places(TREK)
 def packs(): places([f"{p}.{k}" for p in PACKS for k in LOOKS])
 def guest(): places(GUEST)
 def places(PLACES=PLACES):
@@ -165,4 +170,4 @@ def sheet():
 if __name__ == '__main__':
     a = sys.argv[1:]
     if a[0] == 'render': render(*(int(x) for x in (a[1] if len(a) > 1 else '0/1').split('/')))
-    else: globals()[a[0]]()
+    else: globals()[a[0]](*a[1:])

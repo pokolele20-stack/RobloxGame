@@ -63,6 +63,7 @@ require(Game.Spring).Init()
 require(Game.Places).Init()
 require(Game.Events).Init()
 require(Game.Merchant).Init()
+require(Game.Trek).Init()
 require(Game.Store).Init()
 Admin.Init()
 

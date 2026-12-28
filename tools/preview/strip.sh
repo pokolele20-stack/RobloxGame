@@ -10,7 +10,7 @@ cd "$(dirname "$0")/../.."
 a=$1; n=${a//,/_}; mkdir -p out/trailer out/preview
 export RBX_VERSION=${RBX_VERSION:-$(cat out/draft)}
 if [ -z "${DRAW:-}" ]; then
-  { cat tools/preview/head.luau tools/promo/trailer/rec.luau; case ${SCENE:-} in doze|hill|tower|drums|spring|walkrec|quilt) sed "s/--ARG/$a/g" tools/preview/scenes/places.luau;; esac; sed "s/--ARG/$a/g" "tools/preview/scenes/${SCENE:-strip}.luau"; } > "out/trailer/$n.luau"
+  { cat tools/preview/head.luau tools/promo/trailer/rec.luau; case ${SCENE:-} in doze|hill|tower|drums|spring|bluff|walkrec|quilt) sed "s/--ARG/$a/g" tools/preview/scenes/places.luau;; esac; sed "s/--ARG/$a/g" "tools/preview/scenes/${SCENE:-strip}.luau"; } > "out/trailer/$n.luau"
   if [ -n "${OWN:-}" ]; then { cat tools/preview/own.luau; sed 's/game:GetService("Players"):CreateHumanoidModelFromDescription(/OwnBody(/g' "out/trailer/$n.luau"; } > "out/trailer/$n.own"; mv "out/trailer/$n.own" "out/trailer/$n.luau"; fi
   if [ -n "${DRESS:-}" ]; then { cat tools/preview/dress.luau; sed 's/game:GetService("Players"):CreateHumanoidModelFromDescription(/Dressed(/g' "out/trailer/$n.luau"; } > "out/trailer/$n.own"; mv "out/trailer/$n.own" "out/trailer/$n.luau"; fi
   bash tools/roblox/run_luau.sh "out/trailer/$n.luau" > "out/trailer/$n.log" 2>&1 || { head -c 1500 "out/trailer/$n.log"; exit 1; }
@@ -18,6 +18,6 @@ if [ -z "${DRAW:-}" ]; then
 fi
 python3 -I tools/preview/bursts.py "out/trailer/$n.jsonl"
 last=$(($(wc -l < "out/trailer/$n.jsonl") - 1))
-list=$(python3 -c "print(','.join(map(str, range(${FROM:-1}, min(${TO:-$last}, $last) + 1, ${STEP:-5}))))")
+list=${LIST:-$(python3 -c "print(','.join(map(str, range(${FROM:-1}, min(${TO:-$last}, $last) + 1, ${STEP:-5}))))")}
 node tools/promo/trailer/render.mjs "$n" 1 "${WIDE:-480}" "$list"
 python3 -I tools/preview/strip.py "out/preview/$n.jpg" "${COLS:-6}" out/trailer/"$n"/*.jpg
