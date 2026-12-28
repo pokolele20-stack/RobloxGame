@@ -33,7 +33,7 @@ State.set(state(base))
 for _ = 1, 20 do frame(1 / 30, true) end
 root.CFrame = CFrame.new(-30, 3, 150)
 for _ = 1, 20 do frame(1 / 30, true) end
-WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(4, 16, 158), Vector3.new(-66, 8, 118))
+WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(-6, 15, 178), Vector3.new(-84, 4, 128))
 shot(name("0_camp"))
 -- Тренировка. Человек рядом со зверем настоящий: сцена снимает с него копию.
 local look = Instance.new("HumanoidDescription")

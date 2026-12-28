@@ -33,7 +33,7 @@ end
 me.attrs.Speed, me.attrs.Best = 8.01e7, 12480
 root.CFrame = State.campSpawn()
 for _ = 1, 30 do frame(1 / 30, true) end
-WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(-8, 14, 150), Vector3.new(-66, 5, 122))
+WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 16, 178), Vector3.new(-66, 5, 138))
 local EXTRA = { egg = { "nests", function() Windows.deal(4) end }, sled = { "garage", function() Windows.tell("sled_husky") end },
 	drop = { "pets", function() click("Bulk") click(L.name(PetData.RARITY[2])) end }, dropsure = { "pets", function() click("Bulk") click(L.name(PetData.RARITY[2])) click(10) click(14) click("Drop") end } }
 local tail = (if ru then "_ru" else "") .. (if small then (if table.find(arg, "se") then "_se" else "_phone") else "") .. (if table.find(arg, "low") then "_low" elseif table.find(arg, "pad") then "_pad" else "")

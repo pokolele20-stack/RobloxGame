@@ -272,7 +272,7 @@ function Watch.patrol(player: Player)
 	local why = Watch.place(at, speed, player:GetAttribute("Running") == true)
 	if why then
 		local plot = player:GetAttribute("Plot") :: number?
-		root.CFrame = if plot then Plots.frame(plot) * CFrame.new(0, 4, -48) else CFrame.new(0, 4, 120)
+		root.CFrame = if plot then Plots.spawn(plot) else CFrame.new(0, 4, 120)
 		root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
 		if why == "wrong" then
 			Watch.report(player, "place", `место {at}, скорость {speed}`)

@@ -13,7 +13,7 @@ root.CFrame = State.campSpawn()
 local Panel = mod("AdminPanel")
 Panel.init()
 for _ = 1, 30 do frame(1 / 30, true) end
-WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(-8, 14, 150), Vector3.new(-66, 5, 122))
+WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 16, 178), Vector3.new(-66, 5, 138))
 local tail = (if ru then "_ru" else "") .. (if small then "_phone" else "")
 me.attrs.Tag = "FF62B0Best sledder"
 Panel.wear(me.Character) Panel.badge(me)

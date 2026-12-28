@@ -30,7 +30,7 @@ local function stand(at, to, n) -- камера игры: в 15 studs за сп�
 end
 local GATE = Vector3.new(0, 3, -128)
 for _, i in { 1, 2, 5, 7, 8 } do
-	stand((Plots.frame(i) * CFrame.new(0, 3.4, -48)).Position, GATE, 24)
+	stand((Plots.spawn(i) * CFrame.new(0, -0.6, 0)).Position, GATE, 24)
 	shot("cb_plot" .. i, if i == 1 then nil else "3d")
 end
 stand(Vector3.new(0, 3.6, 180), GATE, 24) shot("cb_plaza", "3d")

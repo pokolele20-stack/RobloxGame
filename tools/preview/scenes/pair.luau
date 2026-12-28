@@ -639,7 +639,7 @@ else
 		RunView.leave() Hud.show(true)
 		root.CFrame = State.campSpawn()
 		for _ = 1, 20 do frame(1 / FPS, true) end
-		cam.CFrame = CFrame.lookAt(V3(-8, 14, 150), V3(-66, 5, 122))
+		cam.CFrame = CFrame.lookAt(V3(-6, 15, 178), V3(-84, 4, 128))
 		pal.attrs.Wins = 3
 		Dh.card(pal, 22, function() end, function() end) Dh.cardState("ask") shot("pr_card" .. tail) Dh.cardState("wait") shot("pr_wait" .. tail, "gui") Dh.closeCard()
 		Dh.invite({ id = 22, name = "Olaf", world = 1, ride = true }, function() end) shot("pr_invite" .. tail, "gui") Dh.closeInvite()

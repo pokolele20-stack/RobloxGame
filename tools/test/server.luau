@@ -652,8 +652,8 @@ rate = speedUp(Vector3.new(0, 3, 0)) check("лента пошла: снова т
 for i = 2, 40 do now += 50 calls["Run.Tape"].handler(player, i, EMPTY) end
 rate = speedUp(Vector3.new(0, 3, 0)) check("долгий честный заезд тренирует до конца", math.abs(rate - RUN) < 0.01, rate)
 for i = 1, 8 do
-	local at = Plots.frame(i):PointToObjectSpace(Plots.mill(i).Position)
-	if math.abs(at.X) > 27 or at.Z < -28 or at.Z > -14 then check("дорожка внутри площадки " .. i, false, tostring(at)) end
+	local at = Plots.deck(i):PointToObjectSpace(Plots.mill(i).Position)
+	if math.abs(at.X) > 27 or math.abs(at.Z) > 30 then check("дорожка внутри настила " .. i, false, tostring(at)) end
 end
 ---------------------------------------------------------------------------
 -- Защита: мусор в каждый запрос, траты разом, сторож, сохранение
@@ -903,7 +903,7 @@ do -- персонажи
 	check("игроки проходят друг сквозь друга", base.CollisionGroup == "Players" and hat.CollisionGroup == "Players" and not game:GetService("PhysicsService"):CollisionGroupsAreCollidable("Players", "Players") and game:GetService("PhysicsService"):CollisionGroupsAreCollidable("Players", "Default"))
 	p:SetAttribute("Plot", 4)
 	base.CFrame = CFrame.new(0, -350, 0) Watch.patrol(p)
-	local home = (Plots.frame(4) * CFrame.new(0, 4, -48)).Position
+	local home = Plots.spawn(4).Position
 	check("провалившийся возвращён на свою площадку", (base.Position - home).Magnitude < 1 and Watch.level(p) == 0, base.Position)
 	base.CFrame = CFrame.new(nan, nan, nan) Watch.patrol(p)
 	check("персонаж с NaN возвращён", (base.Position - home).Magnitude < 1, base.Position)

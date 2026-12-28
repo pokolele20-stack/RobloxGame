@@ -66,9 +66,9 @@ State.set(state({ settings = { mill = true }, speed = 8.4e5, rate = 5200, coins 
 me.attrs.Coins = 3.1e5
 local other = person("Mia", { Plot = 2, Team = "inferno_dragon:normal:12,storm_wolf:normal:8,void_tarasque:normal:5", Sled = "sled_comet", Nests = "egg_lava@" .. (now + 90), NestSlots = 3, Tread = 6, Rebirths = 7, Best = 21000 })
 table.insert(env.players, other)
-root.CFrame = CFrame.new(-26, 3.6, 130) * CFrame.Angles(0, math.pi / 2, 0)
+root.CFrame = CFrame.new(-19, 3.6, 158) * CFrame.Angles(0, math.pi / 2, 0)
 for _ = 1, 40 do frame(1 / 30, true) end
-look(Vector3.new(-14, 12, 126), Vector3.new(-60, 4, 120))
+look(Vector3.new(-2, 12, 150), Vector3.new(-40, 4, 144))
 shot("nests")
 WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(30, 26, 158), Vector3.new(-50, 4, 108))
 WS.CurrentCamera.FieldOfView = 70

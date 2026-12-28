@@ -49,7 +49,7 @@ for role, life in Rules.LIFE do
 		local x, z = Rules.place(role, w[1])
 		for t = w[1], w[2], 0.1 do local a, b = Rules.place(role, t) quiet = quiet and math.abs(a - x) + math.abs(b - z) < 0.05 end
 	end
-	for t = 0, Rules.LONG, 0.1 do local a, b = Rules.place(role, t) inside = inside and math.abs(a) < Rules.HALF - 3 and b > Rules.FROM and b < Rules.TO - 3 end
+	for t = 0, Rules.LONG, 0.1 do local a, b = Rules.place(role, t) inside = inside and math.abs(a) < Rules.HALF - 3 and b > 3 and b < Rules.TO - 3 end
 	check(role .. ": в окнах для руки стоит", quiet, string.format("можно гладить %.0f%% дня", part / Rules.LONG * 100))
 	check(role .. ": за забор не выходит", inside)
 end
@@ -57,7 +57,7 @@ check("в доме по одному на роль", #Rules.home("storm_wolf:nor
 -- Рука
 local a, b = person(1, 1), person(2, 4)
 a.attrs.Home = "storm_wolf:normal:10,moss_shoebill:normal:10,frost_jerboa:normal:10"
-local function to(role, c, dx) local x, z = Rules.place(role, c) people[b].at = (Plots.frame(1) * CFrame.new(x + dx, 3, z)).Position return x, z end
+local function to(role, c, dx) local x, z = Rules.place(role, c) people[b].at = (Plots.yard(1) * CFrame.new(x + dx, 3, z)).Position return x, z end
 local function set(c) a.attrs.Yard = Rules.go(1, c, clock) end
 set(2) local x, z = to("chief", 2, 8)
 check("часы ставятся", math.abs((Rules.clock(1, a.attrs.Yard, clock)) - 2) < 0.01)
@@ -67,7 +67,7 @@ pet(b, 1, "guard", 1, x, z, 1) check("второй раз сразу нельз�
 pass(Rules.TURN + Rules.TIME.storm_wolf[1] + 0.5)
 c, held = Rules.clock(1, a.attrs.Yard, clock) check("пошёл с того же места", not held and math.abs(c - 2) < 0.6, c)
 set(2) to("chief", 2, 40) pet(b, 1, "chief", 1, x, z, 1) check("издалека нельзя", #sent == 1)
-set(2) x, z = to("chief", 2, 8) pet(b, 1, "chief", 1, x + 30, z, 1) check("чужое место сцены не принимается", #sent == 1)
+set(2) x, z = to("chief", 2, 8) pet(b, 1, "chief", 1, x + 40, z, 1) check("чужое место сцены не принимается", #sent == 1)
 b.attrs.Running = true pet(b, 1, "chief", 1, x, z, 1) check("в заезде нельзя", #sent == 1) b.attrs.Running = nil
 people[b].duel = true pet(b, 1, "chief", 1, x, z, 1) check("в гонке вдвоём нельзя", #sent == 1) people[b].duel = nil
 b.attrs.Snowman = 5 pet(b, 1, "chief", 1, x, z, 1) check("снеговиком нельзя", #sent == 1) b.attrs.Snowman = nil

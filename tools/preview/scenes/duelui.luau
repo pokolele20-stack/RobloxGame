@@ -18,7 +18,7 @@ me.attrs.Speed, me.attrs.Best, me.attrs.Wins = 8e7, 12480, 4
 Hud.invite = function() end Hud.who()
 root.CFrame = State.campSpawn()
 for _ = 1, 30 do frame(1 / 30, true) end
-WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(-8, 14, 150), Vector3.new(-66, 5, 122))
+WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 16, 178), Vector3.new(-66, 5, 138))
 local tail = (if ru then "_ru" else "") .. (if small then "_phone" else "")
 local fox = env.players[2]
 shot("du_list" .. tail)
