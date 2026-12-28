@@ -124,8 +124,8 @@ local ROPE = 3.2
 Balloon.SHOWN, Balloon.HIT = SHOWN, HIT
 
 -- Куда шар опускается, чтобы звери прыгнули на постройку, и откуда её снимает камера (от постройки; вторая пара для прыжков зверей).
-local DOWN = { stove = { 22, 12 }, home = { -9, 10 }, wheel = { 9, -6 }, kettle = { 10, -2 }, horn = { -5, 6 }, scope = { -14, -15 }, stand = { 13, -2 } } :: { [string]: { number } }
-local EYE = { stove = { 18, -39, 11, -40 }, home = { 24, -36, 8, -40 }, wheel = { -2, -42 }, kettle = { -6, -38 }, horn = { 12.5, -39 }, scope = { 15, -36 }, stand = { -14, -36 } } :: { [string]: { number } }
+local DOWN = { stove = { 22, 12 }, home = { -9, 10 }, wheel = { 9, -6 }, kettle = { 10, -2 }, horn = { -5, 6 }, scope = { -14, -15 }, stand = { 13, -2 }, yard = { 22, 12 } } :: { [string]: { number } }
+local EYE = { stove = { 18, -39, 11, -40 }, home = { 24, -36, 8, -40 }, wheel = { -2, -42 }, kettle = { -6, -38 }, horn = { 12.5, -39 }, scope = { 15, -36 }, stand = { -14, -36 }, yard = { 1, -25, 6, -36 } } :: { [string]: { number } }
 -- Куда лезут звери, от самого лёгкого: x, y, z от постройки. Последнее место для самого тяжёлого, оно на снегу.
 local ROOST = {
 	stove_1 = { { 0, 11, 0.2 }, { 9, 0, -3 }, { -9, 0, -2 }, { 5, 0, -10 } },
@@ -138,8 +138,11 @@ local ROOST = {
 	kettle_2 = { { 7, 0, -1 }, { 6.5, 0, 6 }, { -3, 0, 8.5 }, { 3, 0, 11 } },
 	horn_2 = { { -1, 11.6, 0.4 }, { 8, 0, -2 }, { -6, 0, -9 }, { 5, 0, -10 } },
 	scope_2 = { { 0, 10.9, -0.6 }, { 8, 0, 1 }, { 7, 0, 8 }, { 1, 0, 10 } },
+	yard = { { -7, 0, 1 }, { 6.6, 0, 2 }, { -6.2, 0, -4.8 }, { 6.8, 0, -6 } },
 	stand = { { -8.5, 0, -1 }, { -8, 0, 5.5 }, { -2, 0, 9.5 }, { -11, 0, 10 } },
 } :: { [string]: { { number } } }
+-- Привезённые ящики горкой, лицом к камере: первые шесть пирамидой, остальные за ними.
+local PILE = { { 0, 0, 0, 0.1 }, { -2.7, 0, 0.3, -0.12 }, { 2.7, 0, 0.2, 0.2 }, { -1.3, 2.4, 0.1, 0.16 }, { 1.4, 2.4, 0.2, -0.1 }, { 0.1, 4.8, 0.1, 0.3 }, { -1.4, 0, 2.9, 0.1 }, { 1.5, 0, 3, -0.2 }, { -4.2, 0, 2.6, 0.3 }, { 4.3, 0, 2.6, -0.3 } }
 local FIND = { "res_ice", "res_log", "res_crystal", "res_brick", "res_candy", "res_coal", "res_shroom", "res_star" }
 Balloon.FIND = FIND
 
@@ -159,7 +162,7 @@ export type Air = {
 	sack: Toy?, look: string, size: number, now: number, rope: BasePart?, swing: Vector3, speed: Vector3, last: Vector3?, knot: number,
 	shade: BasePart?, flakes: { any }, frozen: boolean, blink: number,
 	ghost: Toy?, ghostName: string, ghostBorn: number, bar: { gui: BillboardGui, fill: Frame, text: TextLabel, spot: BasePart }?, clock: { gui: BillboardGui, text: TextLabel, spot: BasePart }?,
-	built: Toy?, builtName: string, find: Toy?, findName: string,
+	built: Toy?, builtName: string, find: Toy?, findName: string, crates: { Toy },
 }
 
 local function frame(o: Air, id: string): CFrame -- постройка в осях шара
@@ -527,6 +530,33 @@ local function shade(o: Air, x: number, z: number, r: number, dark: number)
 	table.insert(Rig.moveParts, one)
 	table.insert(Rig.moveFrames, if dark < 0.02 then FAR else o.at * CF(clamp(x, (-35 + r - b[1] * o.m), (35 - r - b[1] * o.m)), 0.16, clamp(z, -14.2 + r - b[2], 29 - r - b[2])) * A(0, 0, pi / 2))
 end
+local function noCrates(o: Air)
+	for _, c in o.crates do
+		c.model:Destroy()
+	end
+	table.clear(o.crates)
+end
+-- Ящики стоят в мешке, а когда он лопнул, видны все. Потом уходят в снег: их уже взяли в стройку.
+local function crates(o: Air, at: CFrame, n: number, t: number)
+	if t < HIT or t > 8.5 then
+		noCrates(o)
+		return
+	end
+	for i = 1, min(n, #PILE) do
+		local c = o.crates[i]
+		if not c then
+			c = toy("crate_1", 1, o.host.folder)
+			o.crates[i] = c
+		end
+		local q = PILE[i]
+		local k = osc(t, OPEN + 0.03 * i, 0.16, 15, 5)
+		whole(c, at * CF(q[1], q[2] * (1 + k) - 8 * ease((t - 7.7) / 0.7) ^ 2, q[3]) * A(0, q[4], 0), if t < OPEN - 0.05 then NIL else V3(1 - k * 0.5, 1 + k, 1 - k * 0.5))
+	end
+	if n > 0 and once(o, "dig", 7.75) then
+		Fx.burst(at * CF(0, 0.3, 0), 14, { color = WHITE, color2 = SNOW, size = 1.4, life = 0.8, speed = 9, smoke = true, spread = 80 })
+		o.host.hear(at.Position, "snow_hit", 1.1, 0.5)
+	end
+end
 local function noFind(o: Air)
 	if o.find then
 		o.find.model:Destroy()
@@ -762,6 +792,11 @@ local AIR2 = { { 0, 1 }, { 9.7, 1 }, { 10.7, 0.72 }, { 12.6, 0 }, { 20, 0 } }
 local PITCH2 = { { 0, 0 }, { 10, 0 }, { 10.5, -0.05 }, { 12.2, 0.94 }, { 12.5, 1.03 }, { 12.8, 1 }, { 20, 1 } }
 local LOOKX2 = { { 0, -0.42 }, { 0.9, -0.45 }, { 1.6, -0.55 }, { 4.6, -0.55 }, { 5.2, -0.3 }, { 7.5, -0.3 }, { 9, 0 }, { 20, 0 } }
 
+-- Мешок не падает на стоящую постройку, если новую ступень из него не построить.
+local function beside(land: Trek.Land): boolean
+	local next = Trek.next(land.step)
+	return land.have + land.n < next.cost and (Trek.built(land.step)[next.id] or 0) > 0
+end
 local WORDS = { "Body", "F0", "F1", "F2", "F3", "F4", "F5", "G0", "G1", "G2", "G3", "G4", "G5", "K" }
 -- Постройка раскладывается: тело пружиной вверх, остальные узлы за ним по очереди снизу вверх, голова последней.
 local LATE = { Wing1 = 0.3, Wing2 = 0.39, Nest1 = 0.5, Nest2 = 0.6, Tail = 0.5, Pipe = 0.62, Head = 0.78 } :: { [string]: number }
@@ -817,11 +852,14 @@ local function homes(o: Air, t: number, now: number, dt: number)
 	local next = Trek.next(land.step)
 	local have = land.have + land.n
 	local new, stone = have >= next.cost and Trek.ORDER[land.step + 1] ~= nil, Trek.ORDER[land.step + 1] == nil and have >= next.cost
-	local stand = next.id == "stand"
+	-- На новую ступень не хватило, а прежняя уже стоит: мешок падает рядом, на свободный снег.
+	local short = beside(land)
+	local place = if short then "yard" else next.id
+	local stand = place == "stand"
 	local name = o.host.name(next.id, next.stage)
-	local at = Rules.at(o.host.plot, next.id)
-	local P = frame(o, next.id)
-	local p, d = P.Position, near(o, next.id)
+	local at = Rules.at(o.host.plot, place)
+	local P = frame(o, place)
+	local p, d = P.Position, near(o, place)
 	local g = o.size
 	-- Путь: заметил хозяина, поднялся с мешком, переплыл к месту стройки, отпустил, опустился рядом, высадил, вернулся к себе и сдулся.
 	local far = (p * FLAT).Magnitude
@@ -889,7 +927,7 @@ local function homes(o: Air, t: number, now: number, dt: number)
 		local gone = ease((t - OPEN - 0.5) / 0.55)
 		if t >= OPEN then
 			local u, u2 = spring(t, OPEN, 9, 5), spring(t, OPEN + 0.05, 8, 5)
-			local spot = Rules.AT[next.id]
+			local spot = Rules.AT[place]
 			local limp = ease((t - OPEN - 0.28) / 0.35) -- лопнувшая ткань съёживается и ложится вокруг
 			for i = 0, 5 do
 				local a = i * pi / 3
@@ -970,7 +1008,7 @@ local function homes(o: Air, t: number, now: number, dt: number)
 				whole(o.ghost :: Toy, at, V3(1 + 0.35 * (1 - over), max(over, 0.02), 1 + 0.35 * (1 - over)))
 			end
 		end
-		if over < 1 then
+		if over < 1 and not short then
 			o.host.lower(next.id, -30 * (1 - over))
 		end
 	elseif new and not stand then
@@ -993,10 +1031,10 @@ local function homes(o: Air, t: number, now: number, dt: number)
 			o.done.up = t >= OPEN + 2.5
 			o.host.lower("stand", if t < OPEN + 0.04 then -30 elseif o.done.up then 0 else -22 * abs(1 - spring(t, OPEN + 0.04, 11, 9)))
 		end
-	elseif next.stage > 1 then -- на новую ступень ящиков не хватило: прежняя стряхнула мешок и встала
+	elseif short then -- прежняя постройка вздрогнула от удара
 		if not o.done.up then
-			o.done.up = t >= OPEN + 1.6
-			o.host.lower(next.id, if t < OPEN + 0.04 then -30 elseif o.done.up then 0 else -22 * abs(1 - spring(t, OPEN + 0.04, 11, 9)))
+			o.done.up = t >= HIT + 1.2
+			o.host.lower(next.id, if o.done.up then 0 else -0.9 * abs(osc(t, HIT + 0.06, 1, 13, 4)))
 		end
 	elseif own then -- ящиков не хватило: призрак поднимается плотнее, чем был
 		ghost(o, land.step, full)
@@ -1011,16 +1049,22 @@ local function homes(o: Air, t: number, now: number, dt: number)
 		local pour = ease((t - HIT - 0.02) / 0.42)
 		local count = land.have + (full - land.have) * pour
 		local pop = 1 + osc(t, HIT, 0.18, 16, 5)
-		bar(o, at.Position + V3(0, (if t > HIT and t < OPEN then 13 * g + 2 else LOW), 0), count, next.cost, t < OPEN + (if new or stone then 0.1 else 9), pop)
+		local high = if t > HIT and t < OPEN then 13 * g + 2 elseif short then 4 + (if land.n > 5 then 7.2 elseif land.n > 3 then 4.8 else 2.4) else LOW
+		local spot = if short and t > 7.6 then Rules.at(o.host.plot, next.id).Position + V3(0, LOW, 0) else at.Position + V3(0, high, 0)
+		bar(o, spot, count, next.cost, t < OPEN + (if new or stone then 0.1 else 9), pop)
 		clock(o, nil, 0)
+	end
+
+	if short then
+		crates(o, at, land.n, t)
 	end
 
 	-- Звери: в корзине, потом прыгают на новую постройку.
 	for i, r in o.riders do
 		if not r.gone then
 			if not r.perch then
-				leaving(o, r, i, if stand then "stand" elseif ROOST[name] then name else "stand", P, flight)
-				if not new and ROOST[name] and r.perch and (r.perch :: Vector3).Y > 1 then -- на призрак не залезть
+				leaving(o, r, i, if short or stand then place elseif ROOST[name] then name else "stand", P, flight)
+				if not new and not short and ROOST[name] and r.perch and (r.perch :: Vector3).Y > 1 then -- на призрак не залезть
 					local q = ({ { -9, 0, -6 }, { 8, 0, -7 }, { -3, 0, -11 }, { 5, 0, -10 } })[i]
 					local list = ROOST[name]
 					ROOST[name] = { q, q, q, q } :: any
@@ -1088,13 +1132,14 @@ function Balloon.new(host: Host): Air
 	return {
 		host = host, at = at, m = -Plots.side(host.plot), head = BalloonRig.new(at), fly = "", down = "", sky = nil, land = nil, mode = "", t = 0, riders = {}, crew = "", done = {},
 		sack = nil, look = "", size = 1.35, now = 0, rope = nil, swing = V3(), speed = V3(), last = nil, knot = -1, shade = nil, flakes = {}, frozen = false, blink = 0,
-		ghost = nil, ghostName = "", ghostBorn = 0, bar = nil, clock = nil, built = nil, builtName = "", find = nil, findName = "",
+		ghost = nil, ghostName = "", ghostBorn = 0, bar = nil, clock = nil, built = nil, builtName = "", find = nil, findName = "", crates = {},
 	}
 end
 local function enter(o: Air, mode: string)
 	local was = o.mode
 	o.mode, o.frozen = mode, false
 	table.clear(o.done)
+	noCrates(o)
 	o.last, o.speed = nil, V3()
 	for _, r in o.riders do
 		r.go, r.perch = nil, nil
@@ -1252,7 +1297,7 @@ function Balloon.view(o: Air, kind: string, t: number): (CFrame?, number)
 	if not land or t > Rules.HOME - 0.1 then
 		return nil, 70
 	end
-	local id = Trek.next(land.step).id
+	local id = if beside(land) then "yard" else Trek.next(land.step).id
 	local p: Vector3, d: Vector3 = frame(o, id).Position, near(o, id)
 	p = V3(p.X * o.m, 0, p.Z)
 	d = V3(d.X * o.m, 0, d.Z)
