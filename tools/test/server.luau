@@ -585,7 +585,8 @@ do
 	r = call("Mill.Play", id, Rules.pack(2000, { { 1000, 5 } })) check("выдуманное нажатие: игра окончена", r.code == "Late" and not Mill.busy(player), r.code)
 	Watch.report = tell
 	id = call("Mill.Start").data.id clock += 3 root.Position = Vector3.new(0, 3, 0)
-	r = call("Mill.Play", id, Rules.pack(2000, {})) check("ушёл с дорожки: игра окончена", r.code == "Late" and not Mill.busy(player), r.code)
+	r = call("Mill.Play", id, Rules.pack(2000, {})) check("только что сошёл с дорожки: последний кусок принят", r.ok, r.code)
+	clock += Mill.TAIL r = call("Mill.Play", id, Rules.pack(4000, {})) check("ушёл с дорожки: игра окончена", r.code == "Late" and not Mill.busy(player), r.code)
 	root.Position = spot id = call("Mill.Start").data.id r = call("Mill.Stop", id) check("игра закончена кнопкой", r.ok and not Mill.busy(player), r.code)
 	-- Время игры в стороне не копится. bank: начать, заняться другим, сдать всё прошедшее идеальной игрой. Ответ: прибавка в секундах прироста.
 	local function perfect(seed, from, time)
@@ -621,7 +622,7 @@ do
 	got = bank(60, function() call("Run.Start") Runs.leave(player) end) check("начал игру и съездил в заезд: прибавка 0", got == 0, got)
 	local uid = P.addPet(data, "storm_wolf", "normal", 0)
 	got = bank(60, function() check("тренировка зверя началась", call("Drill.Start", uid).ok) call("Drill.Stop") end) check("начал игру и потренировал зверя: прибавка 0", got == 0, got)
-	got = bank(1800, function() root.Position = Vector3.new(0, 3, 0) Mill.sweep() root.Position = spot end) check("полчаса вне ленты: прибавка 0", got == 0, got)
+	got = bank(1800, function() root.Position = Vector3.new(0, 3, 0) Mill.sweep() clock += Mill.TAIL Mill.sweep() clock -= Mill.TAIL root.Position = spot end) check("полчаса вне ленты: прибавка 0", got == 0, got)
 	-- Прирост вырос посреди молчания: по новой цене идёт не больше запаса.
 	local tread = data.Tread
 	data.Tread = 1

@@ -19,8 +19,8 @@ local ID = Net.T.integer(1, 2 ^ 31)
 -- now: проверки подставляют свои часы.
 local Mill = { now = os.clock }
 
--- id: номер игры, посылки прошлой в новую не попадают. credit: сколько секунд игры ещё можно оплатить, heard: когда пришла прошлая посылка.
-type Game = { id: number, play: Rules.Play, started: number, credit: number, heard: number }
+-- id: номер игры, посылки прошлой в новую не попадают. credit: сколько секунд игры ещё можно оплатить, heard: когда пришла прошлая посылка, left: когда сошёл с ленты.
+type Game = { id: number, play: Rules.Play, started: number, credit: number, heard: number, left: number? }
 local active: { [Player]: Game } = {}
 local count = 0
 local random = Random.new()
@@ -29,15 +29,21 @@ local AHEAD = 0.5 -- на столько часы игрока могут спе
 -- Клиент шлёт раз в полторы секунды, остальное запас на обрыв связи.
 Mill.HOLD = 12
 
--- Стоит ли игрок на дорожке и не занят ли другим делом.
+Mill.TAIL = 2 -- «Стоп» сразу уводит с ленты, а последний кусок игры ещё в пути: столько секунд он принимается
+
 local function free(player: Player): boolean
-	return Progress.onMill(player) and not Runs.isRunning(player) and not Drill.busy(player)
+	return not Runs.isRunning(player) and not Drill.busy(player)
+end
+-- Идёт ли ещё игра: игрок на ленте или только что с неё сошёл.
+local function alive(player: Player, game: Game): boolean
+	game.left = if Progress.onMill(player) then nil else game.left or Mill.now()
+	return free(player) and (game.left == nil or Mill.now() - game.left < Mill.TAIL)
 end
 
 -- Раз в секунду: кто сошёл со своей ленты, у того игра кончилась, даже если посылок нет.
 function Mill.sweep()
-	for player in active do
-		if not free(player) then
+	for player, game in active do
+		if not alive(player, game) then
 			active[player] = nil
 		end
 	end
@@ -72,7 +78,7 @@ function Mill.Init()
 			while not Progress.onMill(player) and os.clock() < till do
 				task.wait(0.05)
 			end
-			if not free(player) then
+			if not Progress.onMill(player) or not free(player) then
 				return Net.fail("Busy")
 			end
 			local seed, now = random:NextInteger(1, 1e6), Mill.now()
@@ -89,7 +95,7 @@ function Mill.Init()
 			local game, data, profile = active[player], P.get(player)
 			if not game or not data or game.id ~= id then
 				return Net.fail("Late") -- хвост прошлой игры: нынешнюю не трогает
-			elseif not free(player) then
+			elseif not alive(player, game) then
 				active[player] = nil
 				return Net.fail("Late")
 			end

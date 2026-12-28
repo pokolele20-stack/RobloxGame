@@ -1148,6 +1148,18 @@ local function first()
 			end
 		end
 		local skip = HALF ~= 6 and find(L.t("skip"), C.gui:FindFirstChild("Film")) -- шестая часть смотрит пропасть до конца
+		if HALF == 6 and not taught.pull and C.gui:FindFirstChild("Film") and shows(L.t("intro_pull"), "Film") then -- пальцы йети отгибает игрок: без нажатий сцена ждала бы 2,6 секунды и дольше
+			local fast, from, n = C.speed, os.clock(), 0
+			C.speed = 1
+			while C.gui:FindFirstChild("Film") and shows(L.t("intro_pull"), "Film") and n < 40 do
+				key(Enum.KeyCode.Space)
+				task.wait(0.14)
+				n += 1
+			end
+			taught.pull = true
+			check("пальцы отогнуты нажатиями", n >= 8 and os.clock() - from < 5.5, `{n} за {os.clock() - from}`)
+			C.speed = fast
+		end
 		if skip and not C.pressed[C.made[skip].full] then
 			tap("пропустить пропасть", skip, function() return not RunView.active end, 12)
 		end
@@ -1407,7 +1419,11 @@ local function camp()
 	end
 	refused()
 	check("дорожка: игра не началась, есть кнопка и сказано, как управлять", on() and belt("play") and shows(L.t("mill_keys"), "Camp") and shows(L.t("hint_mill"), "Camp"), screenNow())
-	check("дорожка: заезд там же", belt("go"))
+	local run_, went = Hud.run_, false -- сам заезд проверен дальше, здесь важно, что кнопка его зовёт
+	Hud.run_ = function() went = true end
+	press(belt("go"))
+	check("дорожка: заезд там же", went)
+	Hud.run_ = run_
 	task.wait(0.7)
 	C.input.JumpRequest:Fire()
 	task.wait(0.2)
@@ -2922,14 +2938,13 @@ local function slow()
 			LAG = lag
 			local level = Watch.level(player)
 			local function begin()
-				local b = till(function() return find(L.t("play"), C.gui.Camp) end, 6)
 				task.wait(0.4)
 				local card = C.gui.Guide:FindFirstChild("Close", true) -- вышла карточка новости: закрыть, как игрок
 				if card then
 					press(card)
 					task.wait(0.2)
 				end
-				press(b)
+				player.Character.HumanoidRootPart.CFrame = server.require(RS.Shared.Plots).mill(slot) + Vector3.new(0, 4, 0) -- «Стоп» увёл с ленты: шагнул обратно, игра пошла сама
 				return till(Mill.playing, 10)
 			end
 			local d = begin()
