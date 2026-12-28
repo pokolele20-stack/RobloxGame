@@ -62,17 +62,9 @@ def doze_feather(m):
     n = 9; T = np.linspace(0, 1, n); c = lambda t: A(0, .5 * t * t, .7 + 3.0 * t); W = lambda t: .62 * sin(pi * min(1, .12 + .9 * t)) ** .7 * (1 - .15 * t)
     tube(m, [(0, 0, -.35), (0, 0, .3), (0, .02, .9), c(.4), c(.8)], [.075, .07, .06, .045, .02], ['Cream'], 6)
     for s in (1, -1):
-        E = [c(t) + A(s * W(t) * (1.12 if i % 2 else .8), .1, .22) for i, t in enumerate(T)]; M = [c(t) + A(0, -.05, 0) for t in T]; col = lambda i, j, p, v: ('Gold', 'Gold', 'Gold2', 'Gold2', 'Red', 'Red', 'Red2', 'Red2')[i]
+        E = [c(t) + A(s * W(t) * (1.12 if i % 2 else .8), .1, .22) for i, t in enumerate(T)]; M = [c(t) + A(0, -.05, 0) for t in T]; col = lambda i, j, p, v: ('Red2', 'Red', 'Pink2', 'Pink2', 'Pink', 'Pink', 'White', 'White')[i]
         m.net([[a, b] for a, b in zip(E, M)] if s > 0 else [[b, a] for a, b in zip(E, M)], col, 'vane%d' % s); m.net([[b, a] for a, b in zip(E, [q + A(0, .1, 0) for q in M])] if s > 0 else [[a, b] for a, b in zip(E, [q + A(0, .1, 0) for q in M])], col, 'back%d' % s)
     e = c(.8); m.puff(tuple(e + A(0, -.09, -.05)), (.24, .05, .3), ['Patch'], 9, low=-.9, n=3); m.puff(tuple(e + A(0, -.13, -.05)), (.12, .05, .16), ['Dark'], 8, low=-.9, n=3)
-
-@K.prop
-def doze_basket(m):
-    """Корзина у тропы. Перья в неё втыкает игра: каждое можно вынуть."""
-    m.lathe([(1.0, 0), (1.35, .6), (1.5, 1.3), (1.42, 1.32), (1.2, .5), (0, .45)], ['Log2', 'Log', 'Log', 'Dark'], sides=12, group='hard')
-    for z, r in ((.35, 1.22), (.85, 1.42), (1.32, 1.5)): tube(m, [(r * cos(2 * pi * i / 14), r * sin(2 * pi * i / 14), z) for i in range(15)], [.1] * 15, 'Rope', 6)
-    m.puff((0, 0, .9), (1.32, 1.32, .45), ['Snow'], 11, low=0, n=3, wob=.08)
-    m.puff((1.5, -.6, 0), (.9, .7, .4), ['Snow'], 9, low=0, n=3, wob=.1); m.puff((-1.4, .5, 0), (.8, .8, .35), ['Snow2'], 9, low=0, n=3, wob=.1)
 
 @K.prop
 def doze_trail(m):

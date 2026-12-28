@@ -46,7 +46,7 @@ local function use(player: Player, kind: string, a: number)
 			return
 		end
 		spots[a] = player
-		Places.set(player, "doze", "tickle", a, Rules.walk(a, Places.place(player) or Rules.pick(a).Position))
+		Places.set(player, "doze", "tickle", a, Rules.walk(a, Places.place(player) or Rules.spot(a).Position))
 	elseif kind == "wriggle" and held == player and state.kind == "hold" and now - state.at > Rules.GRAB then
 		level(now, Rules.WRIGGLE, state.rate)
 	end
@@ -86,9 +86,22 @@ local function climax(now: number)
 			table.insert(list, i)
 		end
 	end
-	if #list > 0 and Places.roll() < 0.55 then
+	local luck = Places.roll()
+	if #list > 0 and luck < 0.65 then
 		local spot = list[math.clamp(math.floor(Places.roll() * #list) + 1, 1, #list)]
 		local player = spots[spot]
+		if luck > 0.25 then
+			-- Лягнул: достаётся всем у этой пятки
+			go("kick", now, 1, 0, player.UserId, spot)
+			for _, i in list do
+				if Rules.side(i) == Rules.side(spot) then
+					local who = spots[i]
+					spots[i] = nil
+					Places.set(who, "doze", "kicked", i, 0, Rules.KICKED, true, now)
+				end
+			end
+			return
+		end
 		spots[spot] = nil
 		held = player
 		Places.set(player, "doze", "held", spot, 0, nil, nil, now)
@@ -138,9 +151,9 @@ local function tick(now: number)
 			held = nil
 			Places.set(player, "doze", "slid", spot, 0, Rules.SLID, true, now)
 		end
-	elseif kind == "calm" and not peeked and much > 0.5 and n > 0 then
+	elseif kind == "calm" and not peeked and much > 0.5 and n > 1 then -- одному ждать, пока он оглядится, скучно
 		peeked = true
-		if Places.roll() < 0.5 then
+		if Places.roll() < 0.4 then
 			go("eye", now, much, 0, 0, 1)
 		end
 	elseif math.abs(rate - state.rate) > 1e-4 then

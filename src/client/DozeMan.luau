@@ -16,7 +16,7 @@ local Y, K = Rules.AT, Rules.K
 type Spec = Stance.Spec
 -- Что видит поза: смех, где подошва, где морда, кого держат.
 export type Scene = { now: number, laugh: number, sole: CFrame?, face: Vector3, eye: number?, kick: number } -- eye: секунда с тех пор, как приоткрыл глаз
-export type Out = { at: CFrame, s: Spec, o: any, name: string, soft: number?, feather: CFrame?, fist: number?, snow: number? } -- feather: перо в руке, единичное: просто в кулаке, fist: насколько уже в кулаке, а не там, где сказано, snow: сколько снега на голове
+export type Out = { at: CFrame, s: Spec, o: any, name: string, soft: number?, feather: CFrame?, fist: number?, snow: number?, mound: number? } -- mound: сугроб, из которого торчат ноги. feather: перо в руке, единичное: просто в кулаке, fist: насколько уже в кулаке, а не там, где сказано, snow: сколько снега на голове
 
 local TICKLE = of({ hip = V3(0, -0.42, 0), lean = V3(0.2, 0, 0), back = V3(0.12, 0, 0), lf = V3(0.62, 0, 0.35), rf = V3(0.6, 0, -0.45), lt = V3(0.25, 0, 0), rt = V3(0.1, 0, 0), lh = V3(0.2, 0.3, -0.95), rh = V3(0.4, -0.6, -1.4) })
 -- Наружный щекочет с колена, пониже: из-за него видно и подошву, и соседа.
@@ -36,13 +36,13 @@ local function feather(hand: Vector3, tip: Vector3): CFrame
 end
 -- Куда мажет перо по подошве: сверху вниз и поперёк, у каждого своя манера.
 local function stroke(i: number, t: number, laugh: number): Vector3
-	local w = 5.2 + 3 * laugh
+	local w = 8 + 6 * laugh -- чем громче хохот, тем он старательнее
 	local manner = i % 4
 	local low = V3(0, if i > 2 then -0.9 else 0, 0)
 	if manner == 1 then
 		return V3(0.5 * sin(t * w * 0.5), 1.35 * sin(t * w), 0) + low
 	elseif manner == 2 then
-		return V3(1.0 * sin(t * w), 0.35 * sin(t * w * 2) + 0.7, 0) -- между пальцев
+		return V3(1.15 * sin(t * w), 1.1 * sin(t * w * 0.31) + 0.35, 0) -- поперёк, от пятки до пальцев и обратно
 	elseif manner == 3 then
 		return V3(0.75 * cos(t * w * 0.9), 0.75 * sin(t * w * 0.9) - 0.3, 0) + low -- кругами
 	end
@@ -60,58 +60,45 @@ local function around(key: string, from: CFrame, to: CFrame): Vector3
 	arcs[key] = { from = from.Position, arc = arc }
 	return arc
 end
--- Где торчит перо i, пока его не взяли: каждое наклонено наружу, к своему щекотуну.
+-- Где торчит перо i, пока его не взяли: из снега у места щекотуна, со стороны его рабочей руки.
 function Man.nest(i: number): CFrame
-	local d = (Rules.pick(i).Position - Rules.BASKET.Position).Unit
-	local at = Rules.BASKET.Position + d * 0.85 + V3(0, 1.2, 0)
-	return CFrame.fromMatrix(at, V3(0, 1, 0):Cross(d).Unit, (V3(0, 1, 0) + d * (if i > 2 then 0.34 else 0.22)).Unit) * A(0, i * 1.9, 0)
+	local x = if i % 2 == 1 then -1 else 1
+	return Rules.spot(i) * CF(1.75 * x, 0.35, -0.7) * A(-0.12, 0.5 * x, -0.2 * x)
 end
-local GRAB = 0.36 -- на этой секунде у корзины кулак сомкнулся
--- Подошёл к корзине, нагнулся, вытянул перо, поднял к глазам и на цыпочках с пальцем у губ к пятке.
+local GRAB = 0.15 -- столько после остановки: кулак сомкнулся на пере
+-- Подбежал на носках, на последнем шаге нагнулся, выдернул перо и сразу занёс.
 local function sneak(i: number, start: CFrame, goal: CFrame, t: number, k: number, long: number): Out
 	local left = i % 2 == 1 -- у левой пятки перо в левой
-	local pick, creep = Rules.pick(i), Rules.creep(i)
-	local come = long - Rules.PICK - creep
-	local free, full = V3(0.75, -0.75, -0.95), V3(0.6, -0.35, -1.15) -- рука без пера и с пером
-	local function arms(s: any, a: Vector3, b: Vector3) -- a: рука с пером, b: другая
-		if left then
-			s.lh, s.rh = a, b
-		else
-			s.lh, s.rh = b, a
-		end
-	end
+	local come = long - Rules.PICK
+	local far = ((goal.Position - start.Position) * V3(1, 0, 1)).Magnitude
+	local w = Steps.go(start, goal, 1 - (1 - clamp((t - 0.03) / max(come - 0.05, 0.1), 0, 1)) ^ 1.25, k, max(1.5, far / 7) * k, 0.6, 0.45 * k, 0.45, nil, nil, around("come" .. i, start, goal))
+	local run = 1 - ease((t - come + 0.25) / 0.25)
+	local s = of({ hip = V3(0.08 * w.sway, -0.3 + 0.3 * w.bob, 0), lean = V3(0.34 * run + 0.06, 0, 0.05 * w.sway), back = V3(0.14, 0.16 * w.sway, 0), look = V3(0, 0.12, 0), lf = w.lf, rf = w.rf, lt = w.lt, rt = w.rt })
+	-- Бежит крадучись: локти прижаты, кисти перед грудью, как у воришки
+	local swing = V3(0, 0.1 * w.bob, 0.3 * w.sway)
+	local a, b = V3(0.45, -0.55, -1.0) + swing, V3(0.45, -0.55, -1.0) + V3(0, 0.1 * w.bob, -0.3 * w.sway)
 	local e = t - come
-	if e < 0 then
-		local w = Steps.go(start, pick, 1 - (1 - clamp((t - 0.04) / max(come - 0.2, 0.1), 0, 1)) ^ 1.15, k, 1.5 * k, 0.45, 0.42 * k, 0.25, nil, nil, around("come" .. i, start, pick))
-		local s = of({ hip = V3(0.08 * w.sway, -0.36 + 0.3 * w.bob, 0), lean = V3(0.25, 0, 0.06 * w.sway), back = V3(0.12, 0.12 * w.sway, 0), look = V3(0, -0.15, 0), lf = w.lf, rf = w.rf, lt = w.lt, rt = w.rt })
-		local swing = V3(0, 0, 0.55 * w.sway)
-		arms(s, V3(0.6, -1.1, -0.5) + swing, V3(0.6, -1.1, -0.5) - swing)
-		return { at = w.at, s = s, o = { gaze = Rules.BASKET.Position + V3(0, 2.5, 0) }, name = "come", feather = nil }
-	end
 	local nest = Man.nest(i)
-	if e < Rules.PICK then
-		local down = ease(e / 0.3) * (1 - ease((e - GRAB - 0.04) / 0.26))
-		local pull = ease((e - GRAB) / 0.24)
-		local show = ease((e - GRAB - 0.16) / 0.2)
-		local s = of({ hip = V3(0, -0.12 - 0.75 * down, 0.3 * down), lean = V3(0.62 * down - 0.08 * show, 0, 0), back = V3(0.3 * down, 0, 0), look = V3(0, -0.2 * down + 0.2 * show, 0), lf = V3(0.42, 0, 0), rf = V3(0.42, 0, 0), lt = V3(0, 0.25, 0), rt = V3(0, 0.25, 0) })
-		arms(s, V3(-0.1, 0.15, -1.45), V3(0.55, -0.9, -0.3):Lerp(V3(0.5, -1.0, -1.0), down))
-		-- Кулак берёт за стержень над снегом и тащит перо вверх вдоль него самого
-		local at = nest * CF(0, 1.9 * pull, 0)
-		local hold = { at = at * V3(0, 0.95 - 0.65 * pull, 0), w = ease((e - 0.04) / 0.22) * (1 - show) }
-		local o: any = { gaze = at * V3(0, 2, 0) }
-		if left then
-			o.lh = hold
-		else
-			o.rh = hold
-		end
-		return { at = pick, s = s, o = o, name = "pick", soft = 0.1, feather = if e >= GRAB then at else nil, fist = show }
+	local down = ease((e + 0.22) / 0.3) * (1 - ease((e - GRAB) / 0.24))
+	local pull = ease((e - GRAB) / 0.2)
+	local x = if left then -1 else 1
+	s.hip += V3(0.2 * x * down, -0.5 * down, 0)
+	s.lean += V3(0.42 * down, 0, 0.22 * x * down)
+	s.back += V3(0.2 * down, 0, 0)
+	if left then
+		s.lh, s.rh = a, b
+	else
+		s.lh, s.rh = b, a
 	end
-	local u = e - Rules.PICK
-	local w = Steps.go(pick, goal, clamp((u - 0.02) / (creep - 0.27), 0, 1) ^ 1.1, k, 1.7 * k, 0.5, 0.42 * k, 0.5, nil, nil, around("go" .. i, pick, goal))
-	local hush = bell(u / creep, 0.3, 0.42, 0.6, 0.76)
-	local s = of({ hip = V3(0.1 * w.sway, -0.42 + 0.32 * w.bob, 0), lean = V3(0.3, 0, 0.07 * w.sway), back = V3(0.2, 0.12 * w.sway, 0), look = V3(0, 0.12, 0.05 * w.sway), lf = w.lf, rf = w.rf, lt = w.lt, rt = w.rt })
-	arms(s, full + V3(0, 0.12 * w.bob, 0), (free + V3(0, 0.12 * w.bob, 0)):Lerp(V3(-0.35, 0.72, -0.95), hush))
-	return { at = w.at, s = s, o = {}, name = "tickle", feather = CF() }
+	local at = nest * CF(0, 1.4 * pull, 0)
+	local o: any = { gaze = if e < -0.25 then nil else at * V3(0, 1.6, 0) }
+	local hold = { at = at * V3(0, 1.2 - 0.9 * pull, 0), w = ease((e + 0.16) / 0.24) * (1 - ease((e - GRAB - 0.1) / 0.16)) }
+	if left then
+		o.lh = hold
+	else
+		o.rh = hold
+	end
+	return { at = w.at, s = s, o = o, name = "tickle", soft = 0.12, feather = if e >= GRAB then at else nil, fist = if e >= GRAB then ease((e - GRAB - 0.1) / 0.16) else nil }
 end
 
 -- Глаз приоткрылся: каждый выкручивается как умеет.
@@ -145,10 +132,10 @@ function Man.tickle(i: number, t: number, long: number, start: CFrame, k: number
 	if t < long then
 		local out = sneak(i, start, goal, t, k, long)
 		local s = out.s
-		local near = clamp((t - long + 0.3) / 0.28, 0, 1)
+		local near = clamp((t - long + 0.2) / 0.2, 0, 1)
 		if near > 0 then
 			s = mix(s, base(i), near)
-			local hop = V3(0, 0.55 * sin(pi * near), 0) -- в стойку перепрыгивает, а не разъезжается
+			local hop = V3(0, 0.3 * sin(pi * near), 0) -- в стойку перепрыгивает, а не разъезжается
 			s.lf += hop
 			s.rf += hop
 			s.hip += hop * 0.5
@@ -253,6 +240,7 @@ function Man.blown(i: number, t: number, k: number, c: Scene, start: CFrame): Ou
 		from += short
 	end
 	local b = t - Rules.BLAST
+	b = if b > 1.24 then 1.24 + (b - 1.24) * 1.35 else b -- поднимается бодро
 	if b < 0 then
 		-- Воздух тянет к морде: скользит на полшага, упирается, шарахается, закрылся руками
 		local pull = ease((t - 0.25) / 0.8)
@@ -282,6 +270,85 @@ function Man.blown(i: number, t: number, k: number, c: Scene, start: CFrame): Ou
 	s.lean = if b < 1.24 then V3(turn, 0, 0.25 * sin(b * 7) * (1 - w)) else Stance.at(BLOWNLEAN, b)
 	local snow = if b > AIR and b < 2.02 then ease((b - AIR) / 0.1) else 0
 	return { at = at, s = s, o = { sunk = true, quick = true }, name = "blown", soft = 0.1, snow = snow }
+end
+
+---------------------------------------------------------------------------
+-- Пятка: замер с пером, увидел её над собой, шлёп, полёт с полутора оборотами, головой в сугроб, ноги бегут по воздуху, выскочил, отряхнулся
+---------------------------------------------------------------------------
+Man.DIVE = 0.9 -- столько летит
+local STUCK = 1.75 -- столько после удара торчит
+local PLANT = 0.55 -- таз над снегом, когда голова внизу
+function Man.kicked(i: number, t: number, k: number, stand: number, c: Scene, start: CFrame): Out
+	local from, to = Rules.spot(i), Rules.land(i, Rules.FAR - 4)
+	local b = t - Rules.BOOT
+	if b < 0 then
+		local see = ease((t - 0.08) / 0.16)
+		local s = mix(base(i), of({ hip = V3(0, -0.5, 0.35), lean = V3(-0.3, 0, 0), back = V3(-0.2, 0, 0.04 * sin(t * 40)), look = V3(0, 0.75, 0), lh = V3(0.75, 0.75, -0.9), rh = V3(0.8, 0.55, -0.95), lf = V3(0.6, 0, -0.35), rf = V3(0.6, 0, 0.55), rt = V3(0.2, 0.35, 0) }), see)
+		return { at = from, s = s, o = { gaze = if c.sole then c.sole.Position + V3(0, 1.5, 0) else c.face }, name = "uhoh", soft = 0.1, feather = CF() }
+	end
+	local _, y0 = from:ToEulerAnglesYXZ()
+	local _, y1 = to:ToEulerAnglesYXZ()
+	local swing = (y1 - y0 + pi) % (2 * pi) - pi
+	local air = Man.DIVE
+	if b < air then
+		-- Прилип к пятке плашмя, потом сорвался: руки и ноги отстают от живота
+		local stuck = ease(b / 0.07)
+		local w = clamp((b - 0.05) / (air - 0.05), 0, 1)
+		local ground = from.Position:Lerp(to.Position, 0.14 * stuck + 0.86 * w)
+		local high = 4 * 9.5 * w * (1 - w)
+		local turn = -3 * pi * clamp((b - 0.1) / (air - 0.16), 0, 1) ^ 0.92
+		local flail = sin(b * 26)
+		local s = mix(
+			of({ hip = V3(0, -0.1, 0.5), back = V3(0.5, 0, 0), look = V3(0, 0.3, 0), lh = V3(0.8, 0.5, -1.6), rh = V3(0.8, 0.2, -1.6), lf = V3(0.6, 0.5, -1.7), rf = V3(0.6, 0.2, -1.7) }),
+			of({ hip = V3(0, -0.5, 0), back = V3(-0.25, 0, 0), look = V3(0, 0.2, 0), lh = V3(1.5, 0.7 + 0.8 * flail, -0.3), rh = V3(1.5, 0.7 - 0.8 * flail, -0.3), lf = V3(0.7, 0.9 + 0.5 * flail, 0.5), rf = V3(0.7, 0.9 - 0.5 * flail, -0.5) }),
+			ease((b - 0.1) / 0.15)
+		)
+		-- Стопы в осях тела: крутятся вместе с ним вокруг пояса
+		local belt = V3(0, (stand / k) + s.hip.Y, 0)
+		local spin = A(-turn, 0, 0)
+		s.lf, s.rf = belt + spin * (s.lf - belt), belt + spin * (s.rf - belt)
+		local dive = ease((w - 0.8) / 0.2)
+		s.lh, s.rh = s.lh:Lerp(V3(0.4, 1.7, 0), dive), s.rh:Lerp(V3(0.4, 1.7, 0), dive)
+		s.hip += V3(0, (PLANT - stand) / k * dive + 0.5 * dive, 0)
+		s.lean = V3(turn, 0, 0)
+		return { at = CF(ground + V3(0, high, 0)) * A(0, y0 + swing * ease(w), 0), s = s, o = { sunk = true, quick = true, air = 1 }, name = "kicked", soft = 0.05 }
+	end
+	local e = b - air
+	local out = STUCK - air
+	if e < out then
+		-- Торчит: ноги шлёпнулись, повисли, побежали по воздуху, упёрся и тужится
+		local flop = exp(-e * 7) * sin(e * 22)
+		local pedal = ease((e - 0.18) / 0.15) * (1 - ease((e - out + 0.18) / 0.15))
+		local a = e * 19
+		local tense = ease((e - out + 0.2) / 0.18)
+		local hip = V3(0.05 * sin(e * 13), (PLANT - stand) / k - 0.3 * exp(-e * 12) - 0.25 * tense, 0)
+		local top = stand / k + hip.Y
+		local function foot(x: number): Vector3
+			local up = 1.75 - 0.5 * pedal * (0.5 + 0.5 * cos(a + (if x > 0 then pi else 0))) - 0.75 * tense
+			return V3(0.5 + 0.25 * exp(-e * 5), top + up, 0.95 * pedal * sin(a + (if x > 0 then pi else 0)) + 0.9 * flop + 0.35 * tense)
+		end
+		local s = of({ hip = hip, lean = V3(-3 * pi + 0.12 * flop, 0, 0.1 * sin(e * 11) * pedal), lh = V3(0.4, 1.7, 0), rh = V3(0.4, 1.7, 0), lf = foot(-1), rf = foot(1) })
+		return { at = to, s = s, o = { sunk = true, quick = true, air = 1 }, name = "stuck", soft = 0.04, mound = 1 }
+	end
+	-- Выскочил: ещё пол-оборота, приземлился на корточки, отряхнул голову
+	local g = e - out
+	local w = clamp(g / 0.38, 0, 1)
+	if w < 1 then
+		local turn = -3 * pi - pi * ease(w)
+		local rise = V3(0, ((PLANT - stand) / k) * (1 - ease(w * 1.5)) - 0.5 * w, 0)
+		local s = of({ hip = rise, lean = V3(turn, 0, 0), back = V3(0.45, 0, 0), lh = V3(0.6, 1.2, -0.7):Lerp(V3(1, -0.4, -0.9), w), rh = V3(0.6, 1.2, -0.7):Lerp(V3(1, -0.4, -0.9), w) })
+		local belt = V3(0, stand / k + rise.Y, 0)
+		local spin = A(-turn, 0, 0)
+		local tuck = 1.15 + 0.4 * w
+		s.lf, s.rf = belt + spin * V3(0.5, -tuck, -0.5 * (1 - w)), belt + spin * V3(0.5, -tuck, -0.4 * (1 - w))
+		local down = ease((w - 0.45) / 0.45) -- выпрямил ноги к снегу
+		s.lf, s.rf = s.lf:Lerp(V3(0.6, 0, 0), down), s.rf:Lerp(V3(0.6, 0, 0), down)
+		return { at = to + V3(0, 4 * 2.6 * w * (1 - w), 0), s = s, o = { sunk = true, quick = true, air = 1 }, name = "popped", soft = 0.05, mound = 1 - ease(g / 0.3), snow = 1 }
+	end
+	local q = g - 0.38
+	local dip, wag = exp(-q * 6) * sin(clamp(q * 7, 0, pi)), bell(q, 0.12, 0.25, 0.55, 0.7)
+	local s = of({ hip = V3(0, -0.5 * (1 - ease(q / 0.5)) - 0.9 * dip, 0), lean = V3(0.3 * (1 - ease(q / 0.6)) + 0.3 * dip, 0, 0), back = V3(0.3 * wag, 0, 0), look = V3(0.75 * wag * sin(q * 34), 0.1, 0.2 * wag * sin(q * 34 + 1)), lh = V3(0.7, -1.3, -0.6):Lerp(V3(0.35, -1.9, 0), ease((q - 0.4) / 0.4)), rh = V3(0.7, -1.3, -0.6):Lerp(V3(0.35, -1.9, 0), ease((q - 0.4) / 0.4)), lf = V3(0.6, 0, 0), rf = V3(0.6, 0, 0) })
+	return { at = to, s = s, o = { quick = true }, name = "popped", soft = 0.05, snow = 1 - ease((q - 0.28) / 0.12) }
 end
 
 ---------------------------------------------------------------------------
