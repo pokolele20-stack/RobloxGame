@@ -25,12 +25,13 @@ local HatchEgg = require(script.Parent.HatchEgg)
 local HatchCam = require(script.Parent.HatchCam)
 local Acting = require(script.Parent.Acting)
 local Ascend = require(script.Parent.Ascend)
+local Relic = require(script.Parent.Relic)
 local Art = require(script.Parent.Art)
 
 local Hatch = {}
 local STAGE = CFrame.new(0, 2000, 4000) * CFrame.Angles(0, math.pi, 0) -- -Z сцены смотрит на солнце: там стоит камера
 local REACH = { 7.5, 9.5, 12.5, 16, 21 } -- рост зверя на сцене по редкости
-local THEME: { [string]: number } = { storm_wolf = 2, phoenix = 6, yeti_king = 1, celestial_qilin = 5, void_tarasque = 8 } -- мир зверей не из обычных яиц
+local THEME: { [string]: number } = { storm_wolf = 2, phoenix = 6, shatter_bull = 6, hoop_cobra = 4, yeti_king = 1, celestial_qilin = 5, void_tarasque = 8 } -- мир зверей не из обычных яиц
 local Framing = require(script.Parent.HatchFraming)
 local HERO = HatchCam.HERO
 local HIDE = CFrame.new(0, -500, 0)
@@ -391,6 +392,7 @@ local function build(r: any): any
 	e.folder = Instance.new("Folder")
 	e.folder.Name = "Hatch"
 	e.props = e.folder
+	e.relic = Relic.new(rig, { root = e.folder, burst = Fx.burst }) -- звери наборов: черепки, капюшон и колесо
 	local dark = zone.edge:Lerp(zone.sky, 0.4):Lerp(BLACK, 0.74)
 	e.dark = dark
 	local R = math.clamp(math.max(full.X * 0.6, full.Z * 0.62) * (if act.shots then 1.9 else 1), if act.shots then 20 else 11, if act.shots then 46 else 24)
@@ -637,7 +639,13 @@ function Show.step(e: any, dt: number)
 			if e.body then
 				e.body.free = t > e.time + 1.2 and not e.up_ -- имя прочли: дальше зверь живёт сам, своими жестами
 			end
+			if e.relic then
+				e.relic:before(dt, speed or 0)
+			end
 			Animator.step(e.rig, if still then 0 else dt, STAGE * at, mood, speed or 0)
+			if e.relic then
+				e.relic:after(dt, STAGE * at, speed or 0)
+			end
 		else
 			e.rig:place(STAGE * HIDE)
 		end
@@ -681,6 +689,9 @@ end
 
 function Show.destroy(e: any)
 	World.gloom = 0
+	if e.relic then
+		e.relic:destroy()
+	end
 	e.folder:Destroy()
 	e.rig:destroy()
 	if e.shell then

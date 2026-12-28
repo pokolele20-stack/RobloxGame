@@ -1071,9 +1071,9 @@ local function paid(name, sum)
 end
 local prompts = { at = 0, left = 3 } -- окно покупки сервер открывает не чаще раза в две секунды, три подряд с запасом
 local function buys(name, b, key, yes, late)
-	prompts.left = math.min(3, prompts.left + (os.clock() - prompts.at) * 0.45)
+	prompts.left = math.min(3, prompts.left + (os.clock() - prompts.at) * 0.4)
 	if prompts.left < 1 then
-		task.wait((1 - prompts.left) / 0.45)
+		task.wait((1 - prompts.left) / 0.4)
 		prompts.left = 1
 	end
 	prompts.left -= 1
@@ -1238,14 +1238,30 @@ local function guide()
 		data.Settings[id] = true
 	end
 	sync()
-	-- До леса Robux не просим. Доехал, постоял в лагере, и вышло предложение.
-	task.wait(4)
-	check("до леса предложение молчит", not C.gui.Offer:FindFirstChild("Offer", true) and not find(L.name(Products.products.StarterPack), C.gui.Camp), screenNow())
-	data.Best = Balance.REBIRTH_FROM
+	-- До леса не доезжал: сам набор не лезет и кнопки его в лагере нет.
+	local packs = require(RS.Shared.Packs)
+	data.Best = 8000
 	sync()
-	check("предложение вышло само, как доехал до леса", till(function() return C.gui.Offer:FindFirstChild("Offer", true) end, 8), screenNow())
+	check("до леса предложения нет", not till(function() return C.gui.Offer:FindFirstChild("Offer", true) end, 6))
+	check("до леса кнопки набора нет", not find(L.name(Products.products.StarterPack), C.gui.Camp))
+	data.Best = math.max(best, 9100)
+	sync()
+	-- Лес позади: спокойно постоял в лагере, и вышло предложение.
+	check("предложение вышло само после заезда", till(function() return C.gui.Offer:FindFirstChild("Offer", true) end, 8), screenNow())
 	buys("предложение, отказ", C.gui.Offer:FindFirstChild("Buy", true), "PhoenixPack", false)
 	tap("предложение само: крестик", C.gui.Offer:FindFirstChild("Close", true), function() return not C.gui.Offer:FindFirstChild("Offer", true) end)
+	check("предложение: сервер запомнил день", till(function() return State.data.offered == true end, 3))
+	-- Подписи: нажал, и зверь показал именно это.
+	local Offer = C.mod("Offer")
+	local function lit(i)
+		return C.gui.Offer:FindFirstChild("Skill" .. i, true):FindFirstChild("Fill", true).ImageColor3
+	end
+	Offer.show(packs.byKey.PhoenixPack)
+	task.wait(1.8)
+	for i = 3, 1, -1 do
+		tap("способность " .. i, C.gui.Offer:FindFirstChild("Skill" .. i, true), function() return lit(i) ~= lit(i % 3 + 1) end)
+	end
+	Offer.close()
 	data.Runs, data.Best, data.World = runs, best, 1
 	sync()
 end
@@ -1253,7 +1269,7 @@ end
 local function offer()
 	local Offer = C.mod("Offer")
 	local pack = Offer.pick(State.data)
-	check("предложение: сначала феникс", pack and pack.key == "PhoenixPack")
+	check("предложение: сначала большой набор", pack and pack.key == "PhoenixPack")
 	check("предложение: второй раз подряд молчит", not Offer.tick())
 	local function show()
 		Offer.show(pack)
@@ -1261,12 +1277,13 @@ local function offer()
 	show()
 	tap("предложение закрыть", till(function() return C.gui.Offer:FindFirstChild("Close", true) end), function() return not C.gui.Offer:FindFirstChild("Offer", true) end)
 	show()
-	open("pets")
+	Hud.open("pets") -- кнопки меню под предложением не видны: окно открывает подсказка или сообщение
 	check("предложение ушло, когда открыли окно", till(function() return not C.gui.Offer:FindFirstChild("Offer", true) end, 1))
 	press(cross())
 	show()
 	buys("предложение", C.gui.Offer:FindFirstChild("Buy", true), "PhoenixPack", true)
-	check("предложение: феникс у игрока", till(function() return (State.data.purchases.PhoenixPack or 0) > 0 end, 3))
+	hatched("предложение: зверь вышел в лагерь")
+	check("предложение: зверь у игрока", till(function() return (State.data.purchases.PhoenixPack or 0) > 0 end, 3))
 	check("предложение: купленное больше не предлагают", till(function()
 		local next = Offer.pick(State.data)
 		return next and next.key == "StarterPack"
@@ -2639,16 +2656,22 @@ end
 -- 10. Магазин
 ---------------------------------------------------------------------------
 local function shop()
-	data.Best = math.max(data.Best, Balance.REBIRTH_FROM)
+	local Packs = require(RS.Shared.Packs)
+	data.Runs, data.Best = 3, math.max(data.Best, 9100)
 	sync()
 	tap("стартовый набор: показать, что внутри", till(function() return find(L.name(Products.products.StarterPack), C.gui.Camp) end), function() return C.gui.Offer:FindFirstChild("Offer", true) end)
 	check("набор: в окне зверь и вещи", (function()
 		local all = words(C.gui.Offer)
-		return string.find(all, L.name(PetData.pets.storm_wolf), 1, true) and string.find(all, "×3", 1, true), all
+		return string.find(all, L.name(PetData.pets[Packs.byKey.StarterPack.pet]), 1, true) and string.find(all, "×3", 1, true), all
 	end)())
 	buys("набор из окна", C.gui.Offer:FindFirstChild("Buy", true), "StarterPack", false)
 	tap("набор: закрыть окно", C.gui.Offer:FindFirstChild("Close", true), function() return not C.gui.Offer:FindFirstChild("Offer", true) end)
 	tap("набор убрать с экрана", C.gui.Camp:FindFirstChild("CloseStarter", true), function() return not find(L.name(Products.products.StarterPack), C.gui.Camp) end)
+	for _, key in { "PhoenixPack", "StarterPack" } do -- афиша открывает окно своего набора
+		open("shop")
+		tap("афиша " .. key, C.gui.Windows:FindFirstChild("Poster" .. key, true):FindFirstChild("Look"), function() return C.gui.Offer:FindFirstChild("Offer", true) and string.find(words(C.gui.Offer), L.name(Packs.byKey[key]), 1, true) end)
+		tap("афиша " .. key .. ": закрыть окно", C.gui.Offer:FindFirstChild("Close", true), function() return not C.gui.Offer:FindFirstChild("Offer", true) end)
+	end
 	open("shop")
 	local function pets2()
 		return P.petCount(data)
@@ -2671,7 +2694,7 @@ local function shop()
 	for _, key in { "CoinsS", "CoinsM", "CoinsL" } do
 		least[key] = function() return math.max(400, Balance.distanceCoins(data.Best)) * Products.products[key].mult end
 	end
-	local inside2 = { StarterPack = { potion_speed = 3, potion_coins = 3 }, PhoenixPack = { treat = 20, potion_luck = 3 }, Potions = { potion_speed = 3, potion_coins = 3 } }
+	local inside2 = { StarterPack = { potion_speed = 3, potion_coins = 3 }, PhoenixPack = { potion_speed = 3, potion_coins = 3, treat = 20 }, Potions = { potion_speed = 3, potion_coins = 3 } }
 	local gain = {
 		StarterPack = pets2, PhoenixPack = pets2, TrainHour = function() return data.Speed end, CoinsS = money, CoinsM = money, CoinsL = money,
 		Potions = function() return have("potion_speed") end, YetiEvent = function() return WS:GetAttribute("YetiEvent") end, TrackReroll = function() return WS:GetAttribute("Window") end,
@@ -2699,11 +2722,24 @@ local function shop()
 			for id in inside2[key] or {} do
 				items[id] = have(id)
 			end
+			local pack = Packs.byKey[key]
 			local function b()
+				local poster = pack and C.gui.Windows:FindFirstChild("Poster" .. key, true)
+				if pack then
+					return poster and poster:FindFirstChild("Buy", true)
+				end
 				return onCard(name, utf8.char(0xE002) .. lookUp(def.id, if pass then Enum.InfoType.GamePass else Enum.InfoType.Product).PriceInRobux)
 			end
-			check(name .. ": на кнопке настоящая цена", till(b))
+			if pack then
+				local price = utf8.char(0xE002) .. lookUp(def.id, Enum.InfoType.Product).PriceInRobux
+				check(name .. ": на кнопке настоящая цена", till(function() return b() and string.find(words(b()), price, 1, true) end))
+			else
+				check(name .. ": на кнопке настоящая цена", till(b))
+			end
 			buys(name, b, key, true)
+			if pack then
+				hatched(name)
+			end
 			if pass then
 				check(name .. ": теперь твоё", till(function() return player:GetAttribute("Pass_" .. key) and onCard(name, L.t("owned")) end))
 				check(name .. ": действует", till(function() return power[key][1]() >= want end, 1), `{before} -> {power[key][1]()}, ждали {want}`)
@@ -2723,7 +2759,9 @@ local function shop()
 				check("зелья из окна зелий: выдано", till(function() return gain.Potions() >= before + 2 + (want - before) end), gain.Potions())
 				open("shop")
 			end
-			if def.limit then
+			if pack then
+				check(name .. ": второй раз не продаётся", till(function() return not b() end))
+			elseif def.limit then
 				check(name .. ": второй раз не продаётся", till(function() return onCard(name, L.t("owned")) end))
 				local from = #asked
 				press(onCard(name, L.t("owned")))

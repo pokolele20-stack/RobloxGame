@@ -1,4 +1,4 @@
-"""Снимки угощений и мяча для кнопок во дворе: python3 -I tools/ui/guest_st.py -> out/ui/st/<имя>.png, дальше python3 tools/ui/stickers.py places GUEST."""
+"""Снимки угощений и мяча для кнопок во дворе: python3 -I tools/ui/guest_st.py -> out/ui/st/<имя>.png, дальше python3 tools/ui/stickers.py guest."""
 import json, pathlib, sys
 root = pathlib.Path(__file__).resolve().parents[2]; sys.path.insert(0, str(root / 'tools/ui')); import stickers
 POSE = {'treat_fish': (0, 62, 38), 'treat_corn': (0, 24, -34), 'treat_bone': (0, 8, -48), 'treat_nut': (12, 24, 14), 'treat_hay': (0, 30, -32), 'treat_honey': (16, 24, 0), 'yard_ball': (14, 24, 18)}

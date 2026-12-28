@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Balance)
 local Products = require(Shared.Products)
 local PetData = require(Shared.PetData)
+local Packs = require(Shared.Packs)
 local Weather = require(Shared.Weather)
 local Zones = require(Shared.Zones)
 local Lesson = require(Shared.Lesson)
@@ -44,6 +45,8 @@ export type Data = {
 	Road: number, -- докуда дошёл путь новичка в аналитике (Stats)
 	Met: { [string]: boolean }, -- кого из зверей уже гладил: полная сцена бывает один раз (Yard)
 	Help: string?, -- кого тренировали последним: ему достанется помощь, оплата которой дошла после перезахода
+	Packs: { [string]: number }, -- какой состав набора уже выдан (Shared/Packs.VERSION)
+	Offered: number, -- в какой день предложение выходило само
 	Mill: number, -- лучшая серия лапок в игре на дорожке
 	Tag: { Text: string, Color: string }?, -- плашка над головой, даёт админ
 	Unknown: any, -- звери и предметы, которых этот сервер не знает (Save)
@@ -74,7 +77,7 @@ function P.default(): Data
 		Wild = { Window = 0, Got = {} }, Trade = { Window = 0, Sold = {} },
 		Nests = {}, Boosts = {}, LastSeen = 0, Quests = { Day = -1, List = {} },
 		Intro = false, Runs = 0, Hatched = 0, FreeRevive = -1, Calls = 0, YetiEvent = 0, Settings = {},
-		Gifts = { Day = -1, Sec = 0, Got = {} }, HotEgg = { Day = -1, Got = 0 }, Pals = { Day = -1, Got = 0, List = {} }, Wins = 0, Duels = {}, Mill = 0, Learned = {}, Met = {}, Did = {}, Road = 0,
+		Gifts = { Day = -1, Sec = 0, Got = {} }, HotEgg = { Day = -1, Got = 0 }, Pals = { Day = -1, Got = 0, List = {} }, Wins = 0, Duels = {}, Mill = 0, Learned = {}, Met = {}, Did = {}, Road = 0, Packs = {}, Offered = -1,
 	} :: any
 end
 
@@ -84,6 +87,10 @@ function P.get(player: Player): (Data?, any)
 		return nil, nil
 	end
 	return profile.Data.Game :: Data, profile
+end
+
+function P.today(): number
+	return math.floor(os.time() / 86400)
 end
 
 -- Окно трассы и его погода.
@@ -302,6 +309,16 @@ function P.home(data: Data): string
 end
 
 -- Показ: атрибуты видят все игроки, полное состояние только владелец -----------
+-- Чей след тянется за санями: набор, который стоит в списке выше. nil: обычный снег.
+function P.flair(data: Data): string?
+	for _, pack in Packs.list do
+		if (data.Packs[pack.key] or 0) > 0 then
+			return pack.key
+		end
+	end
+	return nil
+end
+
 function P.publish(player: Player, data: Data)
 	local team = {}
 	for _, pet in P.team(player, data) do
@@ -317,6 +334,7 @@ function P.publish(player: Player, data: Data)
 	player:SetAttribute("NestSlots", P.nestSlots(player))
 	player:SetAttribute("Tread", data.Tread)
 	player:SetAttribute("Sled", P.sled(player, data))
+	player:SetAttribute("Flair", P.flair(data))
 	player:SetAttribute("Rebirths", data.Rebirths)
 	player:SetAttribute("Speed", data.Speed)
 	player:SetAttribute("Best", data.Best)
@@ -334,12 +352,12 @@ function P.view(player: Player, data: Data): any
 		quests = data.Quests.List, intro = data.Intro, runs = data.Runs, hatched = data.Hatched,
 		items = if profile then profile.Data.Inventory.Stacks else {}, coins = Currency.Get(player, "Coins") or 0,
 		coinMult = P.coinMult(player) * Weather.of(P.trail[player] or P.window()).coins / P.weather().coins, luck = P.luck(player, data), stats = P.runStats(player, data),
-		freeRevive = data.FreeRevive ~= math.floor(os.time() / 86400) or Shop.OwnsPass(player, "Vip") or Products.products.Revive.id == 0, -- пока спасение не продаётся, оно бесплатное раз за заезд
+		freeRevive = data.FreeRevive ~= P.today() or Shop.OwnsPass(player, "Vip") or Products.products.Revive.id == 0, -- пока спасение не продаётся, оно бесплатное раз за заезд
 		calls = data.Calls, -- оплаченные зовы Большого Бо, которые ещё не пригодились
 		sleds = data.Sleds, sled = P.sled(player, data), pity = data.Pity, journey = data.Journey, species = P.species(data),
 		wild = if data.Wild.Window >= P.window() then data.Wild.Got else {}, sold = if data.Trade.Window >= P.window() then data.Trade.Sold else {},
 		friends = around(player), pals = P.near(player), settings = data.Settings, gifts = data.Gifts.Got, mill = data.Mill,
-		wins = data.Wins, met = data.Met, purchases = if profile then profile.Data.Purchases else {},
+		offered = data.Offered == P.today(), wins = data.Wins, met = data.Met, purchases = if profile then profile.Data.Purchases else {},
 	}
 end
 

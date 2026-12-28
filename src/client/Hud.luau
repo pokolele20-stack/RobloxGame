@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Balance"))
 local Zones = require(Shared:WaitForChild("Zones"))
 local Products = require(Shared:WaitForChild("Products"))
+local Packs = require(Shared:WaitForChild("Packs"))
 local Sim = require(Shared:WaitForChild("Sim"))
 local PetData = require(Shared:WaitForChild("PetData"))
 local Eggs = require(Shared:WaitForChild("Eggs"))
@@ -571,7 +572,7 @@ local function buildCamp()
 	refs.potions = potions
 	refs.snowCamp = snowButton(camp, UDim2.new(0.5, 160, 1, -24), 100, V2(0, 1))
 	refs.potionCount = Ui.tag(potions.frame, "00", UDim2.new(1, 8, 0, -12), 22, C.red, V2(1, 0), 5)
-	-- Стартовый набор: волк крупно, под ним ценник.
+	-- Стартовый набор: зверь крупно, под ним ценник. До леса не показывается.
 	local starter = Ui.button(camp, "", UDim2.new(1, -24, 1, -24), UDim2.fromOffset(172, 142), C.orange, function()
 		-- Сначала показываем, что внутри. Покупка кнопкой в самом окне.
 		if Hud.offer then
@@ -580,7 +581,7 @@ local function buildCamp()
 	end, { pic = "card", anchor = V2(1, 1) })
 	starter.frame.Name = "Starter"
 	Ui.rays(starter.frame, UDim2.fromScale(0.5, 0.45), 0.22)
-	PetIcon.pet(starter.frame, "storm_wolf", "normal", UDim2.fromScale(0.5, 0.26), UDim2.fromOffset(160, 160))
+	PetIcon.pet(starter.frame, Packs.byKey.StarterPack.pet, "normal", UDim2.fromScale(0.5, 0.26), UDim2.fromOffset(160, 160))
 	local price = Ui.panel(starter.frame, UDim2.new(0.5, 0, 1, 6), UDim2.fromOffset(188, 46), C.yellow, V2(0.5, 1))
 	Ui.text(price, L.name(Products.products.StarterPack), UDim2.fromOffset(12, 0), UDim2.new(1, -24, 1, -5), Ui.fitpx(L.name(Products.products.StarterPack), 104, 19, true), { align = LEFT, color = Ui.INK })
 	refs.starterPrice = Ui.text(price, "", UDim2.fromOffset(12, 0), UDim2.new(1, -24, 1, -5), 19, { align = RIGHT, color = Ui.INK })
@@ -728,7 +729,7 @@ function Hud.quiet(on: boolean): boolean
 	refs.starter.frame.Visible = not on and not shut and refs.starterPrice:GetAttribute("On") == true
 	local data = State.data
 	local menu = data ~= nil and data.settings.g_done == true and folded("f_menu")
-	refs.post.Visible = not menu
+	refs.post.Visible = not menu and not (on and Ui.phone()) -- на телефоне окно во весь экран: кнопка из-под него торчала углом
 	refs.menu.frame.Visible = not on and data ~= nil and data.settings.g_done == true
 	refs.menu.frame.Position = UDim2.fromOffset(if menu then 16 else 222, 132)
 	refs.menuArrow.Rotation = if menu then 0 else 180
@@ -883,7 +884,7 @@ function Hud.refresh(data: any)
 	Hud.showStep(data)
 	showTip(data)
 	Hud.showWorlds(data)
-	refs.starterPrice:SetAttribute("On", Hud.sold("StarterPack") and (data.purchases.StarterPack or 0) == 0 and data.best >= Zones.list[2].start) -- до леса ничего не предлагаем
+	refs.starterPrice:SetAttribute("On", Hud.sold("StarterPack") and (data.purchases.StarterPack or 0) == 0 and Packs.ready(data.best))
 	Hud.price("StarterPack", refs.starterPrice)
 	local up = Balance.treadmills[data.tread + 1] ~= nil and data.coins >= Balance.treadmills[data.tread + 1].cost
 	for _, id in Balance.UPGRADE_ORDER do

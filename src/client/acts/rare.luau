@@ -670,4 +670,191 @@ E.void_tarasque = { time = 5.1, hero = { turn = 0.46, high = 0.13, look = 0.33, 
 	end
 end }
 
+-- Бык-осколок. Вырвался, разбежался и разбил глыбу вместе с собой; черепки слетаются на место, он подходит, встаёт на дыбы и ударом растит кристаллы.
+E.shatter_bull = { time = 5, hero = { turn = 0.46, high = 0.1, look = 0.37, see = 1.4 }, shots = {
+	-- Профиль: слева бык, справа глыба.
+	{ t = 0, turn = 0.05, high = 0.12, look = 0.36, see = 1.55, on = 0.3 },
+	{ t = 0.7, turn = 0, high = 0.09, look = 0.3, see = 1.4, on = 0.25 },
+	{ t = 1.35, turn = -0.05, high = 0.08, look = 0.31, see = 1.25, on = 0.4 },
+	{ t = 1.62, turn = -0.08, high = 0.08, look = 0.32, see = 1.3, on = 0.6 },
+	-- Морда крупно, черепки садятся на место.
+	{ t = 1.95, turn = 0.75, high = 0.12, look = 0.02, see = 0.66, node = "Head", fov = 34, cut = true },
+	{ t = 2.75, turn = 0.6, high = 0.1, look = 0.02, see = 0.58, node = "Head", fov = 34 },
+	-- Дыбы снизу.
+	{ t = 2.78, turn = 0.3, high = 0.05, look = 0.33, see = 1.12, on = 0.7, cut = true },
+	{ t = 3.4, turn = 0.34, high = 0.05, look = 0.52, see = 1.42, on = 0.7 },
+	{ t = 3.98, turn = 0.4, high = 0.06, look = 0.46, see = 1.36 },
+}, play = function(e: any): Move
+	local h = e.tall
+	local relic = e.relic
+	local ice, deep = c("5CF0FF"), c("2A5BFF")
+	e.world.want, e.world.light = 0.34, 0.34
+	local HIT = 1.4
+	local play = e:path({
+		{ 0, 0, 0, yaw = 1.2, y = 1 },
+		{ 0.5, h * 0.55, h * 0.12, how = "leap", high = h * 0.12, yaw = 1.45, sink = 0.01, set = 0.3 },
+		{ 0.92, h * 0.6, h * 0.12, yaw = 1.5 },
+		{ HIT, -h * 0.02, h * 0.12, how = "run", yaw = 1.5 },
+		{ 1.8, -h * 0.2, h * 0.12, how = "slide", yaw = 1.5 },
+		{ 2.3, -h * 0.2, h * 0.12, yaw = 1.45 },
+		{ 3.1, 0, 0, yaw = 0.3 },
+		{ 4.3, 0, 0, yaw = 0.25 },
+		{ 5.6, 0, 0, yaw = 0.05 },
+	}, 0, 0.42)
+	-- Глыба этого мира выросла из земли, пока он целился.
+	local rock = e:prop(`{e.zone.id}_o1`, h * 0.44, HIDE)
+	local spot = V3(-h * 0.55, 0, h * 0.12)
+	e:cue(0.1, function()
+		e:slam(V3(h * 0.3, 0, 0), 0.7, "crash")
+		e:puff_(V3(0, 0, 0), 10, 4, 18)
+	end)
+	e:cue(0.5, function()
+		e:slam(V3(h * 0.55, 0, h * 0.12), 0.9, "land")
+	end)
+	e:cue(HIT - relic.HIT, function()
+		relic:act()
+	end)
+	e:cue(0.95, function()
+		e:boom(0.3, "roar", 1.45)
+		e:spray(V3(h * 0.7, 0, h * 0.12), V3(12, 0, 0), 6, 1)
+	end)
+	e:cue(HIT, function()
+		e.freeze = 0.11
+		e:flash(ice)
+		e:slam(spot, 1.3, "smash")
+		e:burst(spot + V3(0, h * 0.2, 0), 16, e.zone.ground, h * 1.1, 1.8, true)
+		e:burst(spot + V3(h * 0.1, h * 0.25, 0), 12, ice, h * 1.4, 1.2, true)
+		Sound.play("glass", 0.7)
+	end)
+	for i = 0, 3 do -- черепки щёлкают на место
+		e:cue(HIT + 0.46 + i * 0.1, function()
+			Sound.play("tok", 0.9 + i * 0.16)
+		end)
+	end
+	local fall = e:act_("rear", 2.8, 1.5, 1.1)
+	e:act_("roar", fall + 0.12, 1.1, 0.8)
+	e:pose(lanes({
+		look = { { 1.7, 0 }, { 2.1, -0.35 }, { 2.7, -0.2 }, { 3.1, 0 }, { 4.2, 0 }, { 4.7, -0.45 }, { 5.6, -0.4 } },
+		jaw = { { 1.95, 0 }, { 2.3, -0.4 }, { 2.55, 0 } },
+	}, 5.6))
+	-- Кристаллы растут друзами за спиной и по бокам, спереди чисто. Стоят до конца сцены.
+	local grown = {}
+	for i = 1, 27 do
+		local bush, k = (i - 1) // 3, (i - 1) % 3 -- девять друз по три: высокий и два пониже
+		local a = (bush - 4) / 4 * 2.05
+		local rear = math.cos(a * 0.75) -- 1 за спиной
+		local r = h * (0.62 + 0.13 * (bush % 2))
+		local high = h * (0.17 + 0.34 * rear) * (if k == 0 then 1 else 0.62 - 0.12 * k) * (0.85 + 0.3 * (bush * 7 % 5) / 5)
+		local p = e:shard(Vector3.one, HIDE, if k == 1 then deep else ice:Lerp(WHITE, 0.3 * (k // 2)), true)
+		local side = if k == 0 then 0 elseif k == 1 then -1 else 1
+		grown[i] = { p = p, at = CF(polar(a, r)) * A(0, a, 0) * CF(side * h * 0.05, 0, 0) * A(0.2, 0, -0.32 * side), high = high, wide = h * (if k == 0 then 0.085 else 0.06), from = fall + 0.02 + 0.045 * math.abs(bush - 4) + 0.04 * k, k = 0 }
+	end
+	e:cue(fall, function()
+		e:flash(ice)
+		e:slam(V3(0, 0, -h * 0.2), 1.7, "crash")
+		Sound.play("glass", 0.55)
+		e:gust(V3(0, 0, 0), 0.7)
+		e.world.want = 1
+	end)
+	e:cue(fall + 0.4, function()
+		e:boom(1.1, "roar", 0.7)
+	end)
+	local light = e:glow(V3(0, h * 0.2, 0), ice, h * 1.3, 0)
+	return function(t: number, dt: number): ...any
+		local at, mood, speed = play(t, dt)
+		local up = pop(t, 0.42, 0.78)
+		e:put(rock, if t < HIT and up > 0 then CF(spot + V3(0, -h * 0.46 * (1 - up), 0)) * A(0, 1.5, 0) else HIDE)
+		relic.scatter = 0.3 * hump(t, fall, fall + 0.1, fall + 0.25, fall + 0.8)
+		for _, one in grown do
+			local k = pop(t, one.from, one.from + 0.28)
+			if k > 0.02 and k ~= one.k then
+				one.k = k
+				one.p.Size = V3(one.wide, one.high * k, one.wide)
+				e:put(one.p, one.at * CF(0, one.high * k * 0.42, 0))
+			end
+		end
+		light.Brightness = 3 * hump(t, HIT - 0.05, HIT + 0.05, HIT + 0.2, HIT + 0.9) + 3.4 * hump(t, fall, fall + 0.08, fall + 0.6, fall + 1.8)
+		return at, mood, speed
+	end
+end }
+
+-- Кобра-колесо. Выкатилась колесом, обошла помост, размоталась и затаилась у земли; поднялась и распахнула капюшон, и стало светло.
+E.hoop_cobra = { time = 4.8, hero = { turn = 0.34, high = 0.08, look = 0.4, see = 1.42 }, shots = {
+	{ t = 0, turn = 0.1, high = 0.12, look = 0.4, see = 1.6, on = 0.4 },
+	{ t = 0.75, turn = 0.05, high = 0.14, look = 0.34, see = 1.75, on = 0.4 },
+	{ t = 1.45, turn = 0, high = 0.09, look = 0.36, see = 1.6, on = 0.55 },
+	{ t = 2.1, turn = 0.15, high = 0.05, look = 0.36, see = 1.25, on = 0.8 },
+	{ t = 2.5, turn = 0.25, high = 0.05, look = 0.3, see = 1.15 },
+	-- У самой земли: морда, язык, за ней трещит погремушка.
+	{ t = 2.56, turn = 0.62, high = 0.1, look = 0.02, see = 0.62, node = "Head", fov = 34, cut = true },
+	{ t = 3.3, turn = 0.5, high = 0.08, look = 0.02, see = 0.5, node = "Head", fov = 34 },
+	{ t = 3.32, turn = 0.2, high = 0.04, look = 0.4, see = 1.2, cut = true },
+	{ t = 3.6, turn = 0.24, high = 0.04, look = 0.5, see = 1.34 },
+	{ t = 3.86, turn = 0.28, high = 0.05, look = 0.5, see = 1.3 },
+	{ t = 4.1, turn = 0.32, high = 0.06, look = 0.42, see = 1.34 },
+}, play = function(e: any): Move
+	local h = e.tall
+	local relic = e.relic
+	local gold, sea = c("FFD45A"), c("4DFFF0")
+	e.world.want, e.world.light = 0.36, 0.36
+	local STOP, RISE, OPEN = 2.15, 3.36, 3.86
+	local play = e:path({
+		{ 0, 0, 0, yaw = -0.4, y = 0.6 },
+		{ 0.42, h * 0.08, 0, how = "run", yaw = -1.4 },
+		{ 0.85, h * 0.72, h * 0.42, how = "run", yaw = -2.75 },
+		{ 1.2, h * 0.3, h * 1.02, how = "run", yaw = -4.2 },
+		{ 1.55, -h * 0.5, h * 0.9, how = "run", yaw = -5.3 },
+		{ 1.85, -h * 0.5, h * 0.36, how = "run", yaw = -6.5 },
+		{ STOP, 0, 0, how = "run", yaw = -7.1 },
+		{ 2.8, 0, 0, yaw = -6.6 },
+		{ 6, 0, 0, yaw = -TAU },
+	}, 0, 0.4)
+	relic:act(STOP - 0.2)
+	-- У земли голова ходит из стороны в сторону, примеряется.
+	e:pose(lanes({ look = { { 2.4, 0 }, { 2.75, -0.3 }, { 3.08, 0.28 }, { 3.32, 0 }, { 6, 0 } }, tilt = { { 2.6, 0 }, { 2.9, 0.12 }, { 3.2, -0.1 }, { 3.35, 0 } } }, 6))
+	relic.shut = 0
+	e:cue(0.02, function()
+		e:puff_(V3(0, 0, 0), 10, 4, 18)
+		e:boom(0.6, "nitro", 1.1)
+	end)
+	for i = 0, 11 do -- из-под колеса летит песок
+		e:cue(0.55 + i * 0.13, function()
+			local p = e.here
+			e:puff_(V3(p.X, 0, p.Z), 3, h * 0.05, h * 0.5)
+			e:spray(V3(p.X, 0, p.Z), V3(sin(i) * 4, 5, 0), 2, 0.7)
+		end)
+	end
+	e:cue(STOP + 0.28, function()
+		e:slam(V3(0, 0, -h * 0.15), 0.9, "land")
+	end)
+	for i = 0, 5 do -- погремушка
+		e:cue(2.62 + i * 0.11, function()
+			Sound.play("tok", 1.9 + i % 2 * 0.2, 0.5)
+		end)
+	end
+	e:cue(RISE, function()
+		e:boom(0.4, "whip", 0.8)
+	end)
+	e:cue(OPEN, function()
+		e:flash(gold)
+		e:boom(1.4, "roar", 1.35)
+		Sound.play("glass", 1.2)
+		e:gust(V3(0, 0, 0), 0.7)
+		e:slam(V3(0, 0, 0), 0.8, "zone")
+		e:burst(V3(0, h * 0.55, h * 0.1), 14, gold, h * 0.9, 1.1)
+		e:burst(V3(0, h * 0.55, h * 0.1), 10, sea, h * 1.2, 0.9, true)
+		e.world.want = 1
+	end)
+	local light = e:glow(V3(0, h * 0.6, -h * 0.2), gold, h * 1.4, 0)
+	return function(t: number, dt: number): ...any
+		local at, mood, speed = play(t, dt)
+		relic.dive = soft(t, STOP + 0.05, STOP + 0.4) * (1 - pop(t, RISE, RISE + 0.5))
+		relic.shut = soft(t, STOP + 0.05, STOP + 0.4) * (1 - pop(t, OPEN - 0.06, OPEN + 0.2))
+		relic.rattle = hump(t, 2.5, 2.62, 3.3, 3.5) + 0.7 * hump(t, OPEN, OPEN + 0.1, OPEN + 0.7, OPEN + 1.1)
+		relic.flare = hump(t, OPEN - 0.05, OPEN + 0.08, OPEN + 0.45, OPEN + 1)
+		light.Brightness = 1.4 * hump(t, 2.6, 2.8, 3.2, 3.4) + 1.7 * hump(t, OPEN - 0.05, OPEN + 0.05, OPEN + 0.5, OPEN + 1.6)
+		return at, mood, speed
+	end
+end }
+
 return E

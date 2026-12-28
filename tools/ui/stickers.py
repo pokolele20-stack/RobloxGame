@@ -13,10 +13,11 @@ GOODS = [g for g in 'SpeedX2 CoinsX2 PackLeader Vip Nests Magnet Drakkar Lucky S
 WORLDS = {w: [('a', 15, -3.4, 3, 20), ('b', 10, 5, 2.5, -20), ('o1', 5.2, 3.4, -4.6, 10), ('bit1', 3.2, -4.6, -5, 0)] for w in 'snow pine crystal desert candy lava shroom space'.split()}
 # Вещи на кнопках мест лагеря. Кадра остальных в рабочей папке нет: python3 -I tools/ui/stickers.py render, потом python3 tools/ui/stickers.py places снимает только их и кладёт отдельным листом.
 PLACES = ['lake_fish', 'lake_hands', 'doze_feather', 'doze_bear', 'hill_tube1', 'tower_climb', 'tower_cart', 'drum_jump', 'drum_tall', 'drum_bongo', 'drum_lid', 'spring_towel', 'spring_wave']
+PACKS = ['shatter_bull', 'hoop_cobra'] # звери наборов: стоят как вылеплены и лежат отдельным листом, остальные листы не трогает. python3 tools/ui/stickers.py packs
 LOOKS = ('normal', 'ice', 'gold', 'rainbow')
 names = [f'{p}.normal' for p in pets] + eggs + [n for n in THINGS if n not in PLACES] + sleds + GOODS + ['yeti_king.normal'] * ('yeti_king' not in pets) + [f'{p}.{k}' for k in LOOKS[1:] for p in pets] + [f'w_{w}' for w in WORLDS] + ['s_shield', 's_nitro', 's_power', 'big_bo', 'snow_mitt', 'snow_hero', 'snow_legs', 'forest_leshy.normal', 's_pan']
 names += PLACES
-# Кнопки во дворе: чем угощают и мяч, отдельный лист, python3 tools/ui/stickers.py places GUEST. Снимает tools/ui/guest_st.py: этих вещей нет в out/promo/props.json.
+# Кнопки во дворе: чем угощают и мяч, отдельный лист, python3 tools/ui/stickers.py guest. Снимает tools/ui/guest_st.py: этих вещей нет в out/promo/props.json.
 GUEST = ['treat_fish', 'treat_corn', 'treat_bone', 'treat_nut', 'treat_hay', 'treat_honey', 'yard_ball']
 
 
@@ -44,7 +45,7 @@ def render(part, of, only=None):
         elif n == 'big_bo':
             g[n] = lambda: (g['bo'](-8, 16, 0, False), ('#fff', (.02, .74, .58)))[1]
         elif '.' in n:
-            i, look = n.split('.'); g[n] = lambda: (g['beast'](i, (0, 0, 0), 24, 8, g['IDLE'], 1.3, look=look), '#fff')[1]
+            i, look = n.split('.'); g[n] = lambda: (g['beast'](i, (0, 0, 0), 24, 8, () if i in PACKS else g['IDLE'], 1.3, look=look), '#fff')[1]
         elif n in SKINS:
             g[n] = lambda: (skinned(g, n, THINGS[n]), '#fff')[1]
         elif n not in GOODS:
@@ -137,15 +138,17 @@ def upload():
     module(json.loads((root / 'out/ui/atlas.json').read_text()))
 
 
-def places(group='PLACES'):
-    """Лист для одной группы (PLACES, GUEST): дописывается к уже выложенным, остальные листы не трогает."""
+def packs(): places([f"{p}.{k}" for p in PACKS for k in LOOKS])
+def guest(): places(GUEST)
+def places(PLACES=PLACES):
+    """Лист для одних PLACES: дописывается к уже выложенным, остальные листы не трогает."""
     import subprocess
     from PIL import Image
-    f = root / 'assets/stickers.json'; ids = json.loads(f.read_text()); lua = root / 'src/client/Stickers.luau'; t = lua.read_text(); rows = re.findall(r'\["([^"]+)"\] = \{ (\d+), (\d+), (\d+) \}', t); at = {k: [int(x) for x in v] for k, *v in rows if k not in globals()[group]}
+    f = root / 'assets/stickers.json'; ids = json.loads(f.read_text()); lua = root / 'src/client/Stickers.luau'; t = lua.read_text(); rows = re.findall(r'\["([^"]+)"\] = \{ (\d+), (\d+), (\d+) \}', t); at = {k: [int(x) for x in v] for k, *v in rows if k not in PLACES}
     (root / 'out/preview/icons').mkdir(parents=True, exist_ok=True)
-    for i in range(0, len(globals()[group]), 9):
+    for i in range(0, len(PLACES), 9):
         n = max(v[0] for v in at.values()) + 1; im = Image.new('RGBA', (1024, 1024), (255, 255, 255, 0))
-        for k, name in enumerate(globals()[group][i:i + 9]): im.paste(sticker(ST / f'{name}.png'), (k % 3 * CELL, k // 3 * CELL)); at[name] = [n, k % 3 * CELL, k // 3 * CELL]
+        for k, name in enumerate(PLACES[i:i + 9]): im.paste(sticker(ST / f'{name}.png'), (k % 3 * CELL, k // 3 * CELL)); at[name] = [n, k % 3 * CELL, k // 3 * CELL]
         p = root / f'out/ui/atlas_{n}.png'; im.save(p); r = subprocess.run(['bash', str(root / 'tools/roblox/upload_asset.sh'), str(p), 'Image', 'image/png', f'stickers {n}'], capture_output=True, text=True).stdout.split('\n')[-2]; ids[str(n)] = r.split()[0]; ids.pop(f'{n}h', 0); print(n, r)
         (root / f'out/preview/icons/{ids[str(n)]}.png').write_bytes(p.read_bytes())
     f.write_text(json.dumps(ids)); module(at)
@@ -162,4 +165,4 @@ def sheet():
 if __name__ == '__main__':
     a = sys.argv[1:]
     if a[0] == 'render': render(*(int(x) for x in (a[1] if len(a) > 1 else '0/1').split('/')))
-    else: globals()[a[0]](*a[1:])
+    else: globals()[a[0]]()

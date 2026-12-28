@@ -13,5 +13,7 @@
 	"yeti_king": { "tight": 99 },
 	"moon_moth": { "tight": 99 },
 	"candy_baku": { "tight": 98 },
-	"inferno_dragon": { "tight": 70 }
+	"inferno_dragon": { "tight": 70 },
+	"hoop_cobra": { "tilt": 78, "tight": 80, "keep": ["Chest", "Neck", "Body"] },
+	"shatter_bull": { "tight": 80, "keep": ["Body", "Chest", "Neck", "Sh"] }
 }

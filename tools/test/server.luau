@@ -451,7 +451,7 @@ do -- «Путь каюра»: сделанное до цели засчитан
 	check("прежний счёт цели сохранён", held == 2 and data.Journey.Step == step and data.Journey.Have == 3, `{held} {data.Journey.Have}`)
 	data.Index, data.Album = {}, 1000
 	for id in PetData.pets do data.Index[id .. ":normal"] = true end
-	check("альбом полон без купленных", P.species(data) == PetData.FREE and PetData.FREE == #PetData.order - 2, P.species(data))
+	check("альбом полон без купленных", P.species(data) == PetData.FREE and PetData.FREE == #PetData.order - 4, P.species(data))
 	data.Journey, data.Did, data.Index, data.Album = kept, did, index, album
 	local Stats, road = require(G.Stats), data.Road
 	check("путь новичка в аналитике идёт по делам", road >= 10, road)
@@ -486,6 +486,51 @@ check("у каждого товара есть выдача", count == have, cou
 r = call("State.Get") check("состояние клиента", r.ok and r.data.stats ~= nil, r.code)
 for _ = 1, 8 do P.addPet(data, "leaf_pangolin", "normal") end
 r = call("Pets.FuseAll") check("слить всё", r.ok and r.data.count >= 2, r.ok and r.data.count or r.code)
+-- наборы: состав из Packs, след, один раз досылка прежним покупателям
+do
+	local Packs, Store = require(RS.Shared.Packs), require(G.Store)
+	local old, bought = table.clone(data), profile.Data.Purchases
+	for _, pack in Packs.list do
+		local function mine() local best for _, pet in data.Pets do if pet.s == pack.pet and (not best or pet.x > best.x) then best = pet end end return best end
+		local function have() local out = {} for _, id in Packs.ITEMS do out[id] = Inventory.Count(player, id) end return out end
+		local function more(was, need) for _, id in Packs.ITEMS do if Inventory.Count(player, id) ~= was[id] + math.max(0, need(id)) then return false end end return true end
+		data.Pets, data.Team, data.Packs = {}, {}, {}
+		P.addPet(data, "snow_markhor", "normal")
+		P.equipBest(player, data)
+		local was, coins, speed = have(), Cur.Get(player, "Coins"), data.Speed
+		check(pack.key .. ": выдача прошла", grants[pack.key](player, profile, {}) == true)
+		check(pack.key .. ": зверь нужного уровня и сразу в упряжке", mine() and PetData.level(mine().x) == pack.level and #data.Team == 2, mine() and PetData.level(mine().x))
+		check(pack.key .. ": вещи", more(was, function(id) return pack.items[id] or 0 end))
+		check(pack.key .. ": час скорости уже с новым зверем", data.Speed - speed >= P.rate(player, data) * 3600 * pack.hours * 0.99, data.Speed - speed)
+		check(pack.key .. ": монеты", Cur.Get(player, "Coins") - coins >= math.max(400, Balance.distanceCoins(data.Best)) * pack.races, Cur.Get(player, "Coins") - coins)
+		check(pack.key .. ": след виден всем", player:GetAttribute("Flair") == pack.key, player:GetAttribute("Flair"))
+		-- Купил прежний набор: зверь первого уровня, вещи старые, отметки нет.
+		profile.Data.Purchases = { [pack.key] = 1 }
+		check(pack.key .. ": новому покупателю досылать нечего", Store.top(player, profile) == false)
+		data.Packs = {}
+		mine().x = 0
+		local n = P.petCount(data)
+		was, coins, speed = have(), Cur.Get(player, "Coins"), data.Speed
+		check(pack.key .. ": прежнему досылается", Store.top(player, profile) == true)
+		check(pack.key .. ": его зверь дорос, второго нет", P.petCount(data) == n and PetData.level(mine().x) == pack.level)
+		check(pack.key .. ": вещей ровно недостающее", more(was, function(id) return (pack.items[id] or 0) - (pack.was.items[id] or 0) end))
+		check(pack.key .. ": скорость и монеты досланы", data.Speed > speed and Cur.Get(player, "Coins") > coins)
+		coins, was = Cur.Get(player, "Coins"), have()
+		check(pack.key .. ": второй раз не приходит", Store.top(player, profile) == false and Cur.Get(player, "Coins") == coins and more(was, function() return 0 end))
+		check(pack.key .. ": отметка переживает проверку сохранения", #require(G.Save).check(profile.Data) == 0 and data.Packs[pack.key] == Packs.VERSION)
+		-- Отпустил зверя и купил прежний набор: приходит нынешний зверь.
+		data.Packs, data.Pets, data.Team = {}, {}, {}
+		P.addPet(data, "snow_markhor", "normal")
+		check(pack.key .. ": отпустил зверя, пришёл новый", Store.top(player, profile) == true and mine() ~= nil and PetData.level(mine().x) == pack.level)
+	end
+	profile.Data.Purchases = {}
+	check("не покупал: ничего не приходит", Store.top(player, profile) == false)
+	check("предложение: сегодня ещё не было", P.view(player, data).offered == false)
+	r = call("Offer.Seen") check("предложение: день запомнен", r.ok and P.view(player, data).offered == true, r.code)
+	data.Offered -= 1 check("предложение: завтра снова можно", P.view(player, data).offered == false)
+	data.Packs, data.Pets, data.Team, profile.Data.Purchases = {}, old.Pets, old.Team, bought
+	P.changed(player)
+end
 -- ступени: шанс, сила, слияние, способность в заезде, сохранение
 do
 	local n, seen = 400000, {}
@@ -513,7 +558,39 @@ do
 	check("вечный: магнит, щит, рывок, яйцо, монеты", s1.magnet == s0.magnet + 9 and s1.shields == s0.shields + 2 and s1.basket == s0.basket + 1 and math.abs(s1.nitro - s0.nitro - 1) < 1e-9 and math.abs(s1.coins - s0.coins - 0.25) < 1e-9)
 	local two = P.addPet(data, "storm_wolf", "normal", 0, "mythic") data.Team = { plain, two }
 	check("одинаковые прибавки не складываются", P.runStats(player, data).magnet == s1.magnet)
-	P.changed(player) check("ступень видна соседям", string.find(player:GetAttribute("Team"), "storm_wolf:normal:1:eternal", 1, true) ~= nil, player:GetAttribute("Team"))
+	-- звери наборов: сила считается от сильнейшего, умение работает в заезде
+	local Sim = require(RS.Shared.Sim)
+	local big = P.addPet(data, "astral_leviathan", "normal", 90000) data.Team = { big }
+	local one = P.runStats(player, data)
+	local top, bull, cobra = Balance.teamPower(P.team(player, data)), P.addPet(data, "shatter_bull", "normal"), P.addPet(data, "hoop_cobra", "normal")
+	data.Team = { big, bull } check("бык силён как сильнейший", math.abs(Balance.teamPower(P.team(player, data)) / top - 2) < 1e-6, Balance.teamPower(P.team(player, data)) / top)
+	local ram = P.runStats(player, data)
+	local small = P.addPet(data, "frost_jerboa", "normal") data.Team = { big, small } local pair = Balance.teamPower(P.team(player, data)) / top
+	data.Team = { big, small, cobra } check("кобра вдвое слабее сильнейшего", math.abs(Balance.teamPower(P.team(player, data)) / top - pair - 0.5) < 1e-6, Balance.teamPower(P.team(player, data)) / top)
+	data.Team = { big, cobra } check("кобра не слабее слабейшего в упряжке", math.abs(Balance.teamPower(P.team(player, data)) / top - 2) < 1e-6)
+	local hoop = P.runStats(player, data)
+	check("бык сносит, кобра даёт монеты и секунду рывка", ram.ram == 1 and not ram.hoop and hoop.hoop == 1 and not hoop.ram and math.abs(hoop.nitro - one.nitro - 1) < 1e-9)
+	local function ride(stats, nitro) -- прямо по средней полосе; снесённое быком не должно задеть сани
+		local n = { ram = 0, hoop = 0, crash = 0, bad = 0, last = -99, least = 99 }
+		for seed = 1, 6 do
+			local s, broken = Sim.new(seed, stats), {} n.last = -99
+			for _ = 1, 60 * 60 do
+				for _, e in Sim.step(s, 1 / 60, { steer = 0, jump = false, nitro = nitro }) do
+					if n[e.kind] then n[e.kind] += 1 end
+					if e.kind == "ram" or e.kind == "hoop" then broken[e.item.id] = true elseif e.item and broken[e.item.id] then n.bad += 1 end
+					if e.kind == "hoop" and s.nitro <= 0 then n.bad += 1 end
+					if e.kind == "ram" then n.least = math.min(n.least, s.t - n.last) n.last = s.t end
+				end
+				if s.done then break end
+			end
+		end
+		return n
+	end
+	local a, b, c = ride(ram, false), ride(hoop, true), ride(one, false)
+	check("бык: сносит не чаще раза в 12 секунд", a.ram > 5 and a.least >= Sim.RAM.wait and a.crash < c.crash, `{a.ram} снёс, перерыв {a.least}, врезался {a.crash} против {c.crash}`)
+	check("кобра: сносит на рывке", b.hoop > 0, b.hoop)
+	check("снесённое саней не задевает, кобра без рывка не сносит", a.bad == 0 and b.bad == 0, `{a.bad} {b.bad}`)
+	data.Team = { plain, two } P.changed(player) check("ступень видна соседям", string.find(player:GetAttribute("Team"), "storm_wolf:normal:1:eternal", 1, true) ~= nil, player:GetAttribute("Team"))
 	local box = { Game = table.clone(data) } box.Game.Pets = { x1 = { s = "storm_wolf", m = "normal", x = 0, g = "eternal" }, x2 = { s = "storm_wolf", m = "normal", x = 0, g = "взлом" } }
 	require(G.Save).check(box) check("сохранение: своя ступень остаётся, чужая убрана", box.Game.Pets.x1 ~= nil and box.Game.Pets.x2 == nil)
 	data.Pets, data.Team = pets, team P.changed(player)
@@ -527,7 +604,7 @@ check("счётчик удачи: эпический за 15 яиц", top >= 3, 
 local bad = {}
 for i, step in Steps.steps do if step.item and not Eggs.eggs[step.item] and not Config.Inventory.items[step.item] then table.insert(bad, i) end end
 check("награды пути существуют", #bad == 0, table.concat(bad, ","))
-check("грозовой волк в упряжке", string.find(player:GetAttribute("Team") or "", "storm_wolf") ~= nil, player:GetAttribute("Team"))
+check("зверь из набора в упряжке", string.find(player:GetAttribute("Team") or "", require(RS.Shared.Packs).byKey.StarterPack.pet) ~= nil, player:GetAttribute("Team"))
 -- отказы, которые игрок видит словами: код должен быть ровно тот, для которого в Hud есть текст
 data.Nests = {}
 r = call("Nest.Open", 1) check("пустое гнездо", r.code == "Empty", r.code)
@@ -562,6 +639,7 @@ do -- отпустить оптом: уходят только свои и не 
 	call("Pets.Delete", { list[5] })
 end
 Inventory.RemoveStack(player, "treat", Inventory.Count(player, "treat"))
+data.Pets[data.Team[1]].x = 0 -- зверь из набора приходит сразу взрослым, лакомство ему уже ни к чему
 r = call("Pets.Feed", data.Team[1]) check("лакомств нет", r.code == "NotEnough", r.code)
 Inventory.RemoveStack(player, "potion_luck", Inventory.Count(player, "potion_luck"))
 r = call("Potion.Use", "potion_luck") check("зелья нет", r.code == "NotEnough", r.code)
@@ -828,6 +906,7 @@ do -- траты разом: монет хватает ровно на одну
 	-- одну и ту же вещь дважды разом
 	use(copy(start)) profile.Data.Inventory.Stacks.treat = 1
 	local fed = 0
+	data.Pets[data.Team[1]].x = 0
 	for _ = 1, 10 do task.spawn(function() if call("Pets.Feed", data.Team[1]).ok then fed += 1 end end) end
 	check("одно лакомство десятью запросами съедено один раз", fed == 1, fed)
 	use(copy(start))

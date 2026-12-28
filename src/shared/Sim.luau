@@ -41,6 +41,7 @@ export type State = {
 	aid: number, dazed: number, -- на сколько хранитель ещё отстанет от снежков пассажира и сколько из них уже попало
 	egg3: Egg3.Egg?, egg3at: Egg3.Spec?, hatched: Egg3.Spec?, -- горячее яйцо: что с ним сейчас, где оно ждёт на трассе и довезли ли
 	foe: Foe.Foe?, foeAt: number?, foeSet: boolean, foeId: number, -- глыба хранителя: какая летит, где следующая (nil: едут не вдвоём), выбрано ли место
+	doom: { [number]: Track.Item }, ramAt: number, ram: number?, -- что зверь из набора снесёт (для саней этого на дороге уже нет), с какой секунды бык снова готов и где его удар толкнёт сани
 	learn: { [string]: number }, learned: { [string]: number }, lesson: Lesson.Lesson?, plans: { Lesson.Plan }, scout: number, mild: boolean, -- уроки (Lesson): чего игрок не знает и сколько раз показано, что изменилось за заезд, какой идёт, какие впереди, докуда просмотрена трасса; лоза урока не тормозит
 	tamed: { [number]: boolean }, taken: { [number]: boolean }, near: { [number]: boolean }, chunks: { [number]: { Track.Item } },
 }
@@ -54,6 +55,10 @@ S.TURN = 12 -- как резко сани уходят на соседнюю п�
 S.THIN = { 0.25, 0.62 } -- через столько секунд лёд или плита трескается и проваливается под санями
 S.LATE = 0.6 -- ушёл с полосы не раньше, чем за столько до препятствия: это впритирку
 S.SWERVE = { 0.5, 9 } -- два рывка подряд быстрее первого числа выбрасывают друга за борт, но не чаще раза в столько секунд, сколько второе
+-- Звери из наборов. Бык сносит препятствие раз в wait секунд, его удар толкает сани на boost секунд. Препятствие на полосе он берёт за see секунд, room: сколько от саней до его рогов.
+-- Кобра на рывке сносит полосу перед собой и за каждое препятствие даёт coins монеток.
+S.RAM = { wait = 12, see = { 0.45, 1.1 }, room = 40, boost = 1.5, coins = 6 }
+S.SOLID = { block = true, log = true, bar = true, roller = true } -- что они сносят заранее
 S.MIN_ENERGY = 0.3 -- с какой доли шкалы можно рвануть
 
 -- Сколько секунд надо держаться за зверем каждой редкости, и сколько он терпит.
@@ -97,6 +102,7 @@ function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { n
 		giant = nil, giantNext = if intro or calm then 0 else 1, grace = 0,
 		aid = 0, dazed = 0, swap = nil, hands = 0, foe = nil, foeAt = nil, foeSet = false, foeId = 0,
 		cue = {}, live = {}, vine = 0, low = false,
+		doom = {}, ramAt = 6, ram = nil,
 		learn = if learn and not intro then table.clone(learn) else {}, learned = {}, lesson = nil, plans = {}, scout = math.floor(from / Track.CHUNK), mild = false,
 		taken = {}, near = {}, chunks = {},
 	}
@@ -460,6 +466,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	end
 
 	S.school(s, events)
+	S.beast(s, events)
 	S.pieces(s, dt, before, events)
 	S.chase(s, dt, events)
 	S.strike(s, dt, before, events)
@@ -779,11 +786,55 @@ function S.strike(s: State, dt: number, before: number, events: { Event })
 	table.insert(events, { kind = "giant_end", value = if g.hit then 0 elseif near then 2 else 1 })
 end
 
+-- Зверь из набора сносит препятствие впереди: для саней и счёта его больше нет, на экране оно разлетится, когда зверь до него добежит.
+function S.beast(s: State, events: { Event })
+	local stats = s.stats
+	if s.race or s.intro or not (stats.ram or stats.hoop) then
+		return
+	end
+	for id, item in s.doom do
+		if s.d > item.d + 10 then
+			s.doom[id] = nil
+		end
+	end
+	if s.ram and s.d >= s.ram then
+		s.boost, s.ram = math.max(s.boost, S.RAM.boost), nil
+		table.insert(events, { kind = "ram_push" })
+	end
+	local roll = stats.hoop and s.nitro > 0
+	local ready = stats.ram and s.t >= s.ramAt
+	if s.lesson or s.caught or not (roll or ready) then
+		return
+	end
+	local near, far = s.d + (if roll then 4 else S.RAM.room + s.v * S.RAM.see[1]), s.d + S.RAM.room + s.v * (if roll then 0.15 else S.RAM.see[2])
+	local plan = s.plans[1]
+	for index = math.floor(near / Track.CHUNK), math.floor(far / Track.CHUNK) do
+		for _, item in S.chunk(s, index) do
+			if S.SOLID[item.kind] and not s.taken[item.id] and item.d > near and item.d < far and not (plan and item.d > plan.from - 8)
+				and math.abs(S.itemX(item, s.t) - s.lane * LANE) < item.r + SLED - 1 then
+				s.taken[item.id], s.doom[item.id] = true, item
+				s.smashCount += 1
+				if roll then
+					s.coins += Zones.list[item.zone].coin * S.RAM.coins
+					table.insert(events, { kind = "hoop", item = item })
+				else
+					s.ramAt, s.ram = s.t + S.RAM.wait, item.d - S.RAM.room
+					table.insert(events, { kind = "ram", item = item })
+					return
+				end
+			end
+		end
+	end
+end
+
 -- Сани влетели в препятствие.
 function S.hit(s: State, item: Track.Item, events: { Event })
 	s.taken[item.id] = true
 	if s.nitro > 0 and not s.race or s.ghost > 0 then -- в гонке рывок это только скорость: насквозь он не проносит
 		s.smashCount += 1
+		if s.nitro > 0 and s.stats.hoop then
+			s.coins += Zones.list[item.zone].coin * S.RAM.coins
+		end
 		table.insert(events, { kind = "smash", item = item })
 	elseif spare(s, item.d) then
 		table.insert(events, { kind = "soft", item = item })
