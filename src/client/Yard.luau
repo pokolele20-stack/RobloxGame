@@ -565,6 +565,8 @@ local function wide(y: Item, pet: Life.Pet, way: Cuddle.Way, base: CFrame, me: V
 		local at = here:PointToObjectSpace(V3(w.X, 0, w.Z))
 		table.insert(block, { at.X, w.Y, at.Z, up[i] })
 	end
+	local ball = here:PointToObjectSpace((Life.ball(pet.c)))
+	table.insert(block, { ball.X, 1.9, ball.Z, 3.6 })
 	-- Пока гость идёт, зверь поворачивается к нему, и крылья метут вместе с ним.
 	local wings, look = {}, base:VectorToObjectSpace(pet.at.LookVector)
 	local spin = math.atan2(-look.X, -look.Z)

@@ -69,6 +69,7 @@ function Wide.pick(walk: { Vector3 }, r: number, tall: number, aspect: number, n
 			end
 			for _, p in walk do
 				if cost < least then
+					cost += 12 * min(1, hits(eye, Vector3.zero, p.X, p.Z, 1.3, 99)) -- и сам гость не проходит перед зверем
 					clear(eye, p)
 				end
 			end
