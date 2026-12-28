@@ -2804,6 +2804,7 @@ local function admin()
 			press(close)
 		end
 	end
+	C.mod("Offer").tick = function() return false end -- и больше не выходит
 	-- Нажатие на строку списка открывает этого игрока.
 	local seen = till(function() return find(friend.DisplayName, C.gui.Camp) end)
 	check("админ: список игроков на экране", seen ~= nil, screenNow())
@@ -3133,7 +3134,7 @@ local function duel()
 		return nil
 	end
 	local function named(name)
-		local o = C.gui.Duel:FindFirstChild(name, true)
+		local o = C.gui.Duel:FindFirstChild(name, true) or C.gui.Call:FindFirstChild(name, true)
 		return if o and C.made[o] then o else nil
 	end
 	local function line()
@@ -3580,8 +3581,8 @@ local function pair()
 		friend.heard = {}
 		ahead += 700
 		says("Duel.Ask", player.UserId, 1, true)
-		check("сани: друг зовёт", till(function() return shows(L.t("pair_wants"), "Duel") end), screenNow())
-		tap("сани: сажусь", till(function() return find(L.t("pair_yes"), C.gui.Duel) end), function() return RunView.active and heard("Pair.Start") end, 4)
+		check("сани: друг зовёт", till(function() return shows(L.t("pair_wants"), "Call") end), screenNow())
+		tap("сани: сажусь", till(function() return find(L.t("pair_yes"), C.gui.Call) end), function() return RunView.active and heard("Pair.Start") end, 4)
 		C.speed = 2
 		local me = drives()
 		check("сани: еду пассажиром", me and till(function() return on("Pair", "Throw") and find(L.t("pair_off"), C.gui.Pair) and C.sim.t > 1 end, 12), screenNow())
@@ -3619,7 +3620,7 @@ local function pair()
 		ahead += 700
 		C.speed = 1
 		says("Duel.Ask", player.UserId, 1, true)
-		press(till(function() return find(L.t("pair_yes"), C.gui.Duel) end))
+		press(till(function() return find(L.t("pair_yes"), C.gui.Call) end))
 		C.speed = 2
 		me = drives()
 		check("сани: снова еду", me and till(function() return on("Pair", "Throw") and C.sim.t > 6 end, 15), screenNow())
@@ -3642,7 +3643,7 @@ local function pair()
 		his.Speed, his.Best, data.Speed, data.Best = desert.need, desert.start + 10, desert.need, desert.start + 10
 		sync()
 		says("Duel.Ask", player.UserId, 4, true)
-		press(till(function() return find(L.t("pair_yes"), C.gui.Duel) end))
+		press(till(function() return find(L.t("pair_yes"), C.gui.Call) end))
 		C.speed = 2
 		me = drives()
 		check("прыжок: мы в пустыне", me and me.s.home == 4 or me and me.s.zone == 4, me and me.s.zone)
@@ -3916,6 +3917,167 @@ local function spots_()
 end
 
 ---------------------------------------------------------------------------
+-- 12д. Друзья: одна кнопка в лагере и на листе итога, выбор, полоска ожидания, встреча. Правила сервера проверяет together.luau.
+---------------------------------------------------------------------------
+local function mates_()
+	data.Settings.g_done, data.Settings.duel_hint, data.Intro, data.Speed = true, true, true, 1e4
+	data.Best = math.max(data.Best, 1500)
+	sync()
+	local Tog, Plots = server.require(G.Together), server.require(RS.Shared.Plots)
+	local function friendly(screen) -- та самая кнопка
+		return function()
+			local o = C.gui[screen]:FindFirstChild("Friend", true)
+			return if o and C.made[o] then o else nil
+		end
+	end
+	local function arrives(name, id)
+		local one = newPlayer(name, id)
+		one.mute, one.Parent = true, Players
+		one.Character.HumanoidRootPart.Anchored = true
+		one.Character:PivotTo(CFrame.new(600, 5, 600))
+		table.insert(here, one)
+		Players.PlayerAdded:Fire(one)
+		local his = till(function() return P.get(one) end, 10)
+		his.Intro, his.Speed, his.Settings.g_done = true, 1e4, true
+		return one, his
+	end
+	local function says(who, name, ...)
+		local r = remotes:FindFirstChild(name)
+		if r.ClassName == "RemoteFunction" then
+			return r.OnServerInvoke(who, wire(...))
+		end
+		r.OnServerEvent:Fire(who, wire(...))
+		return nil
+	end
+	local function heard(who, name)
+		for i = #who.heard, 1, -1 do
+			if who.heard[i][1] == name then
+				return who.heard[i][2] or true
+			end
+		end
+		return nil
+	end
+	local function on(screen, name)
+		local o = C.gui[screen]:FindFirstChild(name, true)
+		return if o and C.made[o] then o else nil
+	end
+	for _, name in { "Offer", "Guide" } do C.mod(name).tick = function() return false end end -- карточки, которые выходят сами, закрыли бы лагерь посреди проверки
+	C.invited = nil
+	check("друзья: на пустом сервере кнопка есть", till(function() return shows(L.t("to_friend"), "Camp") end), screenNow())
+	tap("друзья: зовём из Roblox", friendly("Camp")(), function() return C.invited end)
+	-- Пришёл друг: на кнопке его имя, одно нажатие.
+	P.isFriend = function() return true end
+	local friend = arrives("Friend", 104)
+	P.meet(player, {}) P.meet(friend, { player })
+	sync()
+	check("друзья: на кнопке имя", till(function() return shows(L.t("to_name", "Friend"), "Camp") end), screenNow())
+	tap("друзья: одно нажатие, и он видит карточку", friendly("Camp")(), function() return heard(friend, "Duel.Invite") and heard(friend, "Duel.Invite").ride == true and on("Call", "Stop") end)
+	check("друзья: подарок обещан", heard(friend, "Duel.Invite").gift == true)
+	tap("друзья: передумал", on("Call", "Stop"), function() return heard(friend, "Duel.Off") and heard(friend, "Duel.Off").kind == "gone" and not on("Call", "Stop") end)
+	-- С листа итога, пока друг едет: зов ждёт.
+	friend.heard = {}
+	ahead += 700
+	says(friend, "Run.Start")
+	C.sim = nil
+	press(go())
+	driving("друзья: свой заезд", 10)
+	catch()
+	press(find(L.t("give_up"), C.gui.Over))
+	till(function() return find(L.t("again"), C.gui.Over) end, 5)
+	tap("друзья: позвать с листа итога", friendly("Over")(), function() return not sheet() and shows(L.t("to_later", "Friend"), "Pops") end, 4)
+	check("друзья: в заезде карточки у него нет", heard(friend, "Duel.Invite") == nil)
+	server.require(G.Runs).leave(friend)
+	check("друзья: вернулся, карточка пришла сама", till(function() return heard(friend, "Duel.Invite") and on("Call", "Stop") end, 6), screenNow())
+	-- Он зовёт, пока открыт лист итога: карточка поверх листа и нажимается.
+	press(on("Call", "Stop"))
+	ahead += 700
+	task.wait(0.6)
+	C.mod("Hud").result({ coins = 5, eggs = {}, distance = 900, best = false, wild = {}, lost = 0 }, { d = 900, zone = 1 })
+	says(friend, "Duel.Ask", player.UserId, 1, true)
+	check("друзья: карточка поверх листа", till(function() return shows(L.t("pair_wants"), "Call") end), screenNow())
+	tap("друзья: не сейчас", on("Call", "No"), function() return not on("Call", "No") end)
+	press(find(L.t("camp"), C.gui.Over))
+	-- Друг и ещё один игрок: выбор.
+	local other = arrives("Other", 105)
+	P.isFriend = function(x, y) return x ~= other and y ~= other end
+	P.part(other) P.meet(other, { player, friend })
+	sync()
+	ahead += 700
+	check("друзья: двое, на кнопке снова общие слова", till(function() return shows(L.t("to_friend"), "Camp") end), screenNow())
+	tap("друзья: выбор", friendly("Camp")(), function() return on("Duel", "Mate1") and on("Duel", "Mate2") and on("Duel", "Out") end)
+	tap("друзья: закрыть выбор", on("Duel", "Close"), function() return not on("Duel", "Mate1") end)
+	press(friendly("Camp")())
+	C.invited = nil
+	tap("друзья: друг не здесь", till(function() return on("Duel", "Out") end), function() return C.invited and not on("Duel", "Out") end)
+	press(friendly("Camp")())
+	-- Из выбора можно снова открыть окно «Вдвоём»: закрыть его можно сразу, «Позвать друга» в нём та же кнопка, что в лагере.
+	tap("друзья: чем вдвоём лучше", till(function() return on("Duel", "How") end), function() return C.gui.Duo:FindFirstChild("Duo", true) and not on("Duel", "Mate1") end)
+	tap("друзья: окно закрывается сразу", on("Duo", "Later"), function() return not C.gui.Duo:FindFirstChild("Duo", true) and Hud.free() end)
+	press(friendly("Camp")())
+	press(till(function() return on("Duel", "How") end))
+	tap("друзья: из окна обратно в выбор", till(function() return on("Duo", "Call") end), function() return on("Duel", "Mate1") and not C.gui.Duo:FindFirstChild("Duo", true) end)
+	tap("друзья: закрыть выбор второй раз", on("Duel", "Close"), function() return not on("Duel", "Mate1") end)
+	local went = false
+	C.mod("Duo").show(function() went = true end)
+	tap("друзья: из окна снова в выбор, заезд не начался", till(function() return on("Duo", "Call") end), function() return on("Duel", "Mate1") and not C.gui.Duo:FindFirstChild("Duo", true) and not went end)
+	other.heard = {}
+	tap("друзья: не друга тоже можно", till(function() return on("Duel", "Mate2") end), function() return heard(other, "Duel.Invite") and on("Call", "Stop") end)
+	press(on("Call", "Stop"))
+	task.wait(2)
+	press(friendly("Camp")())
+	friend.heard = {}
+	tap("друзья: первым в ряду друг", till(function() return on("Duel", "Mate1") end), function() return heard(friend, "Duel.Invite") end)
+	says(friend, "Duel.Answer", false, 1)
+	check("друзья: отказ виден, полоска ушла", till(function() return shows(L.t("duel_refused", "Friend"), "Pops") and not on("Call", "Stop") end), screenNow())
+	-- Я сам пришёл по приглашению друга: стою рядом, карточка от него без нажатий.
+	ahead += 700
+	friend:SetAttribute("Plot", 4)
+	Tog.join = function() return { ReferredByPlayerId = 104 } end
+	task.spawn(Tog.arrive, player)
+	check("друзья: встал рядом с другом", till(function() return (player.Character.HumanoidRootPart.Position - Plots.spawn(4).Position).Magnitude < 9 end, 4), screenNow())
+	check("друзья: другу сказано, кто пришёл", heard(friend, "Together.Came") and heard(friend, "Together.Came").new == false)
+	tap("друзья: сажусь к тому, кто звал", till(function() return on("Call", "Yes") end, 5), function() return RunView.active and heard(friend, "Pair.Start") and heard(friend, "Pair.Start").drive == true end, 5)
+	says(friend, "Pair.Ready")
+	check("друзья: поехали вместе", till(function() return heard(friend, "Pair.Go") end, 8))
+end
+
+-- Новичок по приглашению: фильм и первая погоня как у всех, потом он рядом с другом и сразу садится к нему.
+local function guest()
+	local Tog, Plots = server.require(G.Together), server.require(RS.Shared.Plots)
+	local friend = newPlayer("Friend", 104)
+	friend.mute, friend.Parent = true, Players
+	table.insert(here, friend)
+	Players.PlayerAdded:Fire(friend)
+	local his = till(function() return P.get(friend) end, 10)
+	his.Intro, his.Speed, his.Settings.g_done = true, 1e4, true
+	friend:SetAttribute("Plot", 4)
+	local function heard(name)
+		for i = #friend.heard, 1, -1 do
+			if friend.heard[i][1] == name then
+				return friend.heard[i][2] or true
+			end
+		end
+		return nil
+	end
+	Tog.join = function() return { ReferredByPlayerId = 104 } end
+	task.spawn(Tog.arrive, player)
+	check("гость: другу сказано, что он смотрит начало", till(function() return heard("Together.Came") end, 3) and heard("Together.Came").new == true)
+	first()
+	check("гость: после погони стоит рядом с другом", till(function() return (player.Character.HumanoidRootPart.Position - Plots.spawn(4).Position).Magnitude < 9 end, 3), tostring(player.Character.HumanoidRootPart.Position))
+	local yes = till(function()
+		local o = C.gui.Call:FindFirstChild("Yes", true)
+		return if o and C.made[o] then o else nil
+	end, 6)
+	check("гость: в карточке обещан подарок", yes and shows(L.t("to_gift"), "Call"), screenNow())
+	tap("гость: садится", yes, function() return RunView.active and heard("Pair.Start") and heard("Pair.Start").drive == true end, 5)
+	remotes:FindFirstChild("Pair.Ready").OnServerEvent:Fire(friend)
+	check("гость: поехали", till(function() return heard("Pair.Go") end, 8))
+	-- Друг вышел: гость снова в лагере, и обучение идёт с того же места.
+	server.require(G.Runs).leave(friend)
+	check("гость: вернулся к обучению", till(function() return not RunView.active and Hud.home() and shows(L.t("g_nest"), "Guide") end, 12), screenNow())
+end
+
+---------------------------------------------------------------------------
 -- 13. Есть ли в коде кнопка, которую проверка не видела или не нажала
 ---------------------------------------------------------------------------
 local places, pressed, count = {}, {}, 0
@@ -3929,7 +4091,11 @@ end
 ---------------------------------------------------------------------------
 local ok, err = pcall(function()
 	client("Newbie", 101, {})
-	first()
+	if HALF == 12 then
+		guest()
+	else
+		first()
+	end
 	data.Settings.duo = true -- окно «Вдвоём» проверяет runs, остальным оно не мешает
 	if HALF == 3 then
 		snow()
@@ -3944,6 +4110,10 @@ local ok, err = pcall(function()
 		places_()
 	elseif HALF == 10 then
 		spots_()
+	elseif HALF == 11 then
+		mates_()
+	elseif HALF == 12 then
+		tally()
 	elseif HALF == 5 then
 		data.Settings.g_done = true -- обучение в лагере пройдено: без этого кнопка зелий спрятана
 		sync()

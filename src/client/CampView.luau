@@ -1462,8 +1462,10 @@ function Camp.update(dt: number, inCamp: boolean)
 			root.CFrame, root.AssemblyLinearVelocity = home, Vector3.zero
 		end
 		-- Только что поставлен в лагерь: камера сразу смотрит на свою площадку.
-		if not arrived and (root.Position - home.Position).Magnitude < 8 then
+		local spot = State.at or home
+		if not arrived and (root.Position - spot.Position).Magnitude < 8 then
 			arrived = true
+			home = spot
 			Env.camera().CFrame = CFrame.lookAt((home * CFrame.new(0, 7, 15)).Position, (home * CFrame.new(0, 0, -20)).Position)
 		end
 		train(dt, mine, root)

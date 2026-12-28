@@ -38,6 +38,7 @@ export type Data = {
 	Intro: boolean, Runs: number, Hatched: number, FreeRevive: number, Calls: number, YetiEvent: number, Settings: { [string]: boolean },
 	Gifts: { Day: number, Sec: number, Got: { number } }, -- посылки за сегодня: сколько секунд сыграно, какие взяты
 	HotEgg: { Day: number, Got: number }, -- сколько горячих яиц довёз за сегодня
+	Pals: { Day: number, Got: number, List: { [string]: number } }, -- с кем ехал вдвоём: 1 ехали, 2 подарок получен. Got: сколько новых за сутки (Together)
 	Wins: number, Duels: { [string]: { number } }, -- кубки гонки вдвоём и когда за какого соперника платили
 	Learned: { [string]: number }, -- уроки препятствий: сколько раз показаны (Lesson)
 	Did: { [string]: number }, -- сколько раз делал то, что «Путь каюра» просит сделать хоть раз (Journey.EVER)
@@ -76,7 +77,7 @@ function P.default(): Data
 		Wild = { Window = 0, Got = {} }, Trade = { Window = 0, Sold = {} },
 		Nests = {}, Boosts = {}, LastSeen = 0, Quests = { Day = -1, List = {} },
 		Intro = false, Runs = 0, Hatched = 0, FreeRevive = -1, Calls = 0, YetiEvent = 0, Settings = {},
-		Gifts = { Day = -1, Sec = 0, Got = {} }, HotEgg = { Day = -1, Got = 0 }, Wins = 0, Duels = {}, Mill = 0, Learned = {}, Met = {}, Did = {}, Road = 0, Packs = {}, Offered = -1,
+		Gifts = { Day = -1, Sec = 0, Got = {} }, HotEgg = { Day = -1, Got = 0 }, Pals = { Day = -1, Got = 0, List = {} }, Wins = 0, Duels = {}, Mill = 0, Learned = {}, Met = {}, Did = {}, Road = 0, Packs = {}, Offered = -1,
 	} :: any
 end
 
@@ -142,6 +143,18 @@ local function around(player: Player): number
 		n += 1
 	end
 	return math.min(FRIENDS, n)
+end
+
+-- Имена друзей на этом сервере и дружат ли двое.
+function P.near(player: Player): { string }
+	local out = {}
+	for other in pals[player] or {} do
+		table.insert(out, other.Name)
+	end
+	return out
+end
+function P.friends(a: Player, b: Player): boolean
+	return pals[a] ~= nil and pals[a][b] == true
 end
 
 function P.trainMult(player: Player, data: Data): number
@@ -343,7 +356,7 @@ function P.view(player: Player, data: Data): any
 		calls = data.Calls, -- оплаченные зовы Большого Бо, которые ещё не пригодились
 		sleds = data.Sleds, sled = P.sled(player, data), pity = data.Pity, journey = data.Journey, species = P.species(data),
 		wild = if data.Wild.Window >= P.window() then data.Wild.Got else {}, sold = if data.Trade.Window >= P.window() then data.Trade.Sold else {},
-		friends = around(player), settings = data.Settings, gifts = data.Gifts.Got, mill = data.Mill,
+		friends = around(player), pals = P.near(player), settings = data.Settings, gifts = data.Gifts.Got, mill = data.Mill,
 		offered = data.Offered == P.today(), wins = data.Wins, met = data.Met, purchases = if profile then profile.Data.Purchases else {},
 	}
 end

@@ -31,6 +31,7 @@ local Duel = require(script.Parent.Duel)
 local DuelHud = require(script.Parent.DuelHud)
 local DuelView = require(script.Parent.DuelView)
 local Duo = require(script.Parent.Duo)
+local Together = require(script.Parent.Together)
 local Intro = require(script.Parent.Intro)
 local Kit = require(script.Parent.IntroKit)
 local PairView = require(script.Parent.PairView)
@@ -68,6 +69,7 @@ Guide.init()
 Offer.init()
 Duo.init()
 Duel.init()
+Together.init()
 Snow.init()
 Yard.init()
 Lake.init()
@@ -377,7 +379,7 @@ if State.data.intro then
 		task.wait()
 	end
 	task.wait(0.2)
-	body().CFrame = State.campSpawn()
+	body().CFrame = State.landing(true)
 	-- Озеро и места на карте тоже строятся под экраном загрузки, по восемь миллисекунд за кадр: полоса не замирает.
 	local since = os.clock()
 	local function rest()
@@ -393,7 +395,7 @@ if not Env.test then
 	Loading.ready(Env.gui, State.data.intro)
 end
 if State.data.intro then
-	body().CFrame = State.campSpawn()
+	body().CFrame = State.landing()
 	Hud.show(true)
 	Sound.music("camp")
 	if ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > Workspace:GetServerTimeNow() then

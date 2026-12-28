@@ -30,5 +30,17 @@ end
 function State.campSpawn(): CFrame
 	return Plots.spawn((Env.player:GetAttribute("Plot") :: number?) or 1)
 end
+-- Куда поставить того, кто только что вошёл или вернулся из заезда. Пришёл к другу: первый раз рядом с его местом.
+State.near = nil :: number? -- номер места друга (Together)
+State.at = nil :: CFrame? -- где поставили в последний раз: туда смотрит камера
+function State.landing(keep: boolean?): CFrame
+	local near = State.near
+	local at = if near then Plots.spawn(near) * CFrame.new(5, 0, 0) else State.campSpawn()
+	if not keep then
+		State.near = nil
+	end
+	State.at = at
+	return at
+end
 
 return State

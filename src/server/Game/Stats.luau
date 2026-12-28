@@ -70,4 +70,9 @@ function Stats.ride(player: Player, meters: number, from: number)
 	log("LogCustomEvent", player, "Race distance", meters, { [Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = "World " .. from })
 end
 
+-- Счёт по игрокам: открыл приглашение, пришёл по нему, поехал вдвоём.
+function Stats.event(player: Player, name: string)
+	log("LogCustomEvent", player, name, 1)
+end
+
 return Stats
