@@ -165,4 +165,16 @@ for _, name in { "walk", "jog", "run" } do
 	print(string.format("симметрия %s: %.3f рад", name, odd))
 	assert(odd < 0.12, name .. ": левая и правая ноги идут по-разному")
 end
+-- Сцена переставила игрока, и луч к земле на четверть секунды попал в чужое тело (дублёр после сцены): стопы не остаются на высоте пояса.
+do
+	local r = BODIES[1][2]
+	local g = Gait.new(r.body, 0)
+	local high
+	for n = 1, 90 do
+		Gait.step(g, 1 / 60, CF(if n > 20 then 9 else 0, r.body.stand, 0), V3(), if n > 20 and n <= 35 then 2.2 else 0, V3(0, 1, 0))
+	end
+	high = math.max(g.feet[1].pos.Y, g.feet[2].pos.Y) + r.body.stand
+	print(string.format("после чужого тела под лучом стопа на высоте %.2f", high))
+	assert(high < r.body.sole + 0.1, "ноги остались поджаты")
+end
 print("походка в порядке")

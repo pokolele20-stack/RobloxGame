@@ -260,7 +260,7 @@ function Gait.step(g: Gait, dt: number, at: CFrame, vel: Vector3, floor: number?
 		for i, f in feet do
 			local home = V3(b.hips[i].X * 1.35, 0, (i * 2 - 3) * 0.13 * k)
 			local spot = at:PointToObjectSpace(f.spot)
-			local miss = max(V3(spot.X - home.X, 0, spot.Z + b.toe - home.Z).Magnitude / (0.3 * k), abs(wrap(f.yaw - yaw)) / 0.6)
+			local miss = max(V3(spot.X - home.X, 0, spot.Z + b.toe - home.Z).Magnitude / (0.3 * k), abs(wrap(f.yaw - yaw)) / 0.6, abs(spot.Y - height(spot)) / (0.3 * k)) -- высоту тоже сверяет: земля под стопой могла оказаться ложной
 			if miss > worst then
 				worst, who = miss, i
 			end

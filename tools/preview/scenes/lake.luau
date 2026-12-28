@@ -78,7 +78,7 @@ Net.Send = function(name, kind)
 end
 local cam = WS.CurrentCamera
 local eye, see = nil, nil
-local VIEW = { side = { V3(-3, 5, 15), V3(0, 2.4, 0), 40 }, near = { V3(-8.5, 4, 7), V3(0, 2.4, 0), 40 }, top = { V3(2, 15, 11), V3(-1, 0, 0), 48 }, front = { V3(2, 5, -14), V3(0, 2.4, 0), 46 }, wide = { V3(30, 20, 34), V3(0, 1, 0), 60 }, left = { V3(-11, 4.6, -4), V3(0, 2.4, 0), 46 } }
+local VIEW = { side = { V3(-3, 5, 15), V3(0, 2.4, 0), 40 }, near = { V3(-8.5, 4, 7), V3(0, 2.4, 0), 40 }, top = { V3(2, 15, 11), V3(-1, 0, 0), 48 }, front = { V3(2, 5, -14), V3(0, 2.4, 0), 46 }, wide = { V3(30, 20, 34), V3(0, 1, 0), 60 }, back = { V3(1.5, 4.2, 10), V3(0, 2.2, 0), 40 }, left = { V3(-11, 4.6, -4), V3(0, 2.4, 0), 46 } }
 local fixed = nil -- точка озера, на которую смотрит камера сцены
 local function lens(dt)
 	if cam.CameraType == Enum.CameraType.Scriptable and view == "film" then return end

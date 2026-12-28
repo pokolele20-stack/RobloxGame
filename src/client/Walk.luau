@@ -14,6 +14,7 @@ local all: { [Player]: One | Model } = {} -- просто модель: тело
 local later = 0
 local params = RaycastParams.new()
 params.RespectCanCollide = true
+params.CollisionGroup = "Players" -- дублёр после сцены стоит в игроке, и Humanoid включает ему столкновения: без группы стопы вставали на его пояс
 
 -- Мерки и шарниры. nil: R6 или тело ещё грузится.
 local function measure(char: Model): One?
