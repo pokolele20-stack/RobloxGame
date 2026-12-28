@@ -16,6 +16,6 @@ if [ -z "${DRAW:-}" ]; then
 fi
 python3 -I tools/preview/bursts.py "out/trailer/$n.jsonl"
 last=$(($(wc -l < "out/trailer/$n.jsonl") - 1))
-list=$(python3 -c "print(','.join(map(str, range(${FROM:-1}, min(${TO:-$last}, $last) + 1, ${STEP:-5}))))")
+list=${LIST:-$(python3 -c "print(','.join(map(str, range(${FROM:-1}, min(${TO:-$last}, $last) + 1, ${STEP:-5}))))")}
 node tools/promo/trailer/render.mjs "$n" 1 "${WIDE:-480}" "$list"
 python3 -I tools/preview/strip.py "out/preview/$n.jpg" "${COLS:-6}" out/trailer/"$n"/*.jpg

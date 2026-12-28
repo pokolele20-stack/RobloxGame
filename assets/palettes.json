@@ -527,6 +527,36 @@
 ],
 "id": 89696167739687
 },
+"yeti_balloon:normal": {
+"colors": [
+"F4F9FF",
+"CFE2FB",
+"93B8EE",
+"5B7FD0",
+"46589C",
+"6F86CC",
+"2B3568",
+"171A38",
+"FFFFFF",
+"1B2350",
+"FFF1CF",
+"8E2450",
+"F0638A",
+"7A66B8",
+"C3B4EE",
+"FF9FB2",
+"E2483D",
+"FF8A5C",
+"D8964A",
+"A8642C",
+"F0BD72",
+"F0D9A4",
+"8A5530",
+"E9D3A0",
+"FFD98A"
+],
+"id": 76653870284484
+},
 "giant_whale:normal": {
 "colors": [
 "35BFD0",

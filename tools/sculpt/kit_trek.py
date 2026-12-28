@@ -64,7 +64,8 @@ def stove_1(m):
     nest(m, (4.9, -2.0, 0), 1.55); drift(m, (-4.0, 1.2, 0), (1.9, 2.2, 1.2), 5); drift(m, (3.4, 2.8, 0), (2.4, 1.8, 1.3), 6)
     for i, (x, z) in enumerate(((-4.9, .55), (-3.9, .55), (-4.4, 1.35))): log(m, (x, -3.4, z), (x, -1.2, z), .5, ('Log', 'Log2')[i % 2], 0, sides=6)
 
-@K.prop(nodes={'Head': (0, -3.6, 9.0)})
+# узлы кроме головы: наседка раскладывается из мешка, как книжка (сцена возвращения шара)
+@K.prop(nodes={'Head': (0, -3.6, 9.0), 'Wing1': (4.7, -2.6, 5.4), 'Wing2': (-4.7, -2.6, 5.4), 'Tail': (0, 5.2, 5.4), 'Pipe': (0, 7.2, 0), 'Nest1': (6.6, -4.4, 0), 'Nest2': (-6.6, -4.4, 0)})
 def stove_2(m):
     """Белёная наседка: распушилась на двух гнёздах, на спине лежанка с красным одеялом, хвост-веер прикрывает трубу."""
     white = lambda i, j, p, v: 'Cream' if v[2] > -.1 else 'Rope'
@@ -78,12 +79,14 @@ def stove_2(m):
     m.on(n0, 'Head')
     mouth(m, (0, -6.55, 1.3), 3.6, 3.9, deep=1.5)
     for s in (1, -1):                                                                                          # крылья: снизу длинные синие, сверху красное плечо
+        n0 = len(m.t)
         for r_, (z, x, l, w, c) in enumerate(((2.9, 6.1, 7.6, 2.3, 'Blue2'), (4.5, 5.8, 6.6, 2.3, 'Blue'), (6.1, 5.0, 5.4, 2.4, 'Red'))):
             for q in range(3): feather(m, (s * (x - q * .25), -3.6 + q * .5 + r_ * .3, z + q * .75), (s * (.1 - .05 * r_), 1, -.2 + q * .16), l - q * .5, w, [(c, c), (c, c), (c, c), 'Cream'], (s, -.1, .3 + .12 * r_), .5)
-        m.puff((s * 4.7, -2.7, 5.9), (1.7, 2.1, 2.2), ['Red'], 9, (0, s * 20, 0), low=-.7, n=4)
-        nest(m, (s * 6.6, -4.4, 0), 2.0, seed=s + 2)
+        m.puff((s * 4.7, -2.7, 5.9), (1.7, 2.1, 2.2), ['Red'], 9, (0, s * 20, 0), low=-.7, n=4); m.on(n0, 'Wing1' if s > 0 else 'Wing2'); n0 = len(m.t)
+        nest(m, (s * 6.6, -4.4, 0), 2.0, seed=s + 2); m.on(n0, 'Nest1' if s > 0 else 'Nest2')
+    n0 = len(m.t)
     for i in range(7): t = (i - 3) / 3; feather(m, (t * 1.8, 5.0, 5.6), (t * .85, .42, 1.1 - .22 * abs(t)), 7.4 - 1.0 * abs(t), 2.4, [('Blue2', 'Blue'), ('Blue', 'Blue2'), ('Blue', 'Blue2'), ('Red', 'Red2')], (0, -1, .4), .5)
-    tube(m, [(0, 7.0, 3.5), (0, 7.2, 9), (0, 7.4, 14.6)], [1.35, 1.2, 1.15], lambda i, j: ('Stone', 'Stone2')[(i + j) % 2], 7, 'Night'); m.box((0, 7.4, 14.9), (3.2, 3.2, .8), 'Stone2', bevel=.15); drift(m, (0, 7.4, 15.2), (1.3, 1.3, .5), 3)
+    m.on(n0, 'Tail'); n0 = len(m.t); tube(m, [(0, 7.0, 3.5), (0, 7.2, 9), (0, 7.4, 14.6)], [1.35, 1.2, 1.15], lambda i, j: ('Stone', 'Stone2')[(i + j) % 2], 7, 'Night'); m.box((0, 7.4, 14.9), (3.2, 3.2, .8), 'Stone2', bevel=.15); drift(m, (0, 7.4, 15.2), (1.3, 1.3, .5), 3); m.on(n0, 'Pipe')
     quilt(m, lambda u, v: (-3.4 + 6.8 * u, -.9 + 5.0 * v, 8.75 - 1.4 * (2 * u - 1) ** 2 - .6 * (v - .3) ** 2), (0, 0, 1), 5, 4, .7, 'Red', 'Red2', 4, .2, .5, group='cloth')
     for s in (1, -1): m.puff((s * 1.8, -.5, 8.8), (1.4, .75, .8), ['Snow'], 8, low=-.3)
     for i, (x, y, a, b, c) in enumerate(((-6.4, 3.0, 2.6, 3.4, 1.8), (6.5, 3.2, 2.4, 3.0, 1.6), (0, 9.0, 4.0, 1.8, 1.7))): drift(m, (x, y, 0), (a, b, c), i + 7)
@@ -428,5 +431,30 @@ def bluff(m):
     for s in (1, -1): face(m, 'Stone2', [A(s * 35.3, -15, 0), A(s * 35.3, 45, 0), A(s * 35.3, 30, H - .7), A(s * 35.3, -15, H - .7)], A(s, 0, 0), 'side')
     for i in range(9): y, z = -20.8 + 1.45 * i, 1.0 * (i + 1); tube(m, [(-6.6, y, z - .55), (0, y, z - .52), (6.6, y, z - .55)], [.62, .66, .62], ('Log', 'Log2')[i % 2], 8, 'End'); m.box((0, y + .8, z - .45), (13.0, 1.5, .8), 'Snow2', bevel=0)
     plate(m, 'Red', [[(-2.6, -.02), (2.6, -.02), (2.6, 3.4), (-2.6, 3.4)]], (0, -8.4, H + .02), (0, 0, 1), .05, (0, 1, 0), inset=.98)
+
+# ---------- мешок под шаром ----------
+HN = 6; HP = [(2.4, 0), (4.4, .7), (5.5, 2.4), (5.6, 4.4), (4.7, 6.4), (3.0, 7.9), (1.35, 8.9), (.95, 9.5)]
+def haul(m, main, seam, pat):
+    """Мешок из шести полотнищ. На земле узел развязывается, и полотнища F0…F5 ложатся вокруг лепестками: нижний край каждого на петле, G0…G5 их верхние половины. K узел с петлёй верёвки."""
+    lump = lambda a, z: 1 + .07 * sin(a * 3 + z * 1.3) + .05 * sin(a * 5 - z * .9)
+    pt = lambda a, r, z, o=0: A(sin(a) * (r * lump(a, z) + o), -cos(a) * (r * lump(a, z) + o), z)
+    for i in range(HN):
+        a0, a1 = 2 * pi * (i - .5) / HN, 2 * pi * (i + .5) / HN
+        for k in range(len(HP) - 1):
+            n0 = len(m.t); (r0, z0), (r1, z1) = HP[k], HP[k + 1]
+            for j in range(4):
+                b0, b1 = a0 + (a1 - a0) * j / 4, a0 + (a1 - a0) * (j + 1) / 4; q = [pt(b0, r0, z0), pt(b1, r0, z0), pt(b1, r1, z1), pt(b0, r1, z1)]; c = main if i % 2 else pat if k in (2, 3) and j in (1, 2) else main; [m.t.append([c, np.array([q[x] for x in f]), [{'Body': 1.0}] * 3, 'web_round_haul']) for f in ((0, 1, 2), (0, 2, 3))]
+            m.pipe([pt(a0, r0, z0, .05), pt(a0, r1, z1, .05)], lambda u: .17, [seam], 'Body', 'seam', n=1, sides=4, tip=False, mirror=False); m.on(n0, f'{"F" if k < 3 else "G"}{i}')
+    n0 = len(m.t); m.lathe([(1.15, 0), (1.3, .35), (1.15, .7)], ['Red', 'Red2'], (0, 0, 9.1), sides=8); m.lathe([(.95, 0), (1.9, 1.0), (1.6, 1.5), (0, 1.1)], [main, seam, seam], (0, 0, 9.6), sides=9, wob=.12, seed=4); hoop(m, (0, 0, 11.0), (0, 1, 0), .7, .16, 'Rope', 9); m.on(n0, 'K')
+    for i in range(HN): a = 2 * pi * i / HN; n0 = len(m.t); face(m, seam, [A(0, 0, .05), pt(a - pi / HN, 2.4, .05), pt(a, 2.4, .05), pt(a + pi / HN, 2.4, .05)], A(0, 0, 1), 'floor')
+HNODES = {**{f'F{i}': (2.3 * sin(2 * pi * i / HN), -2.3 * cos(2 * pi * i / HN), .1) for i in range(HN)}, **{f'G{i}': (5.6 * sin(2 * pi * i / HN), -5.6 * cos(2 * pi * i / HN), 4.4) for i in range(HN)}, 'K': (0, 0, 9.3)}
+@K.prop(nodes=HNODES)
+def haul_snow(m): haul(m, 'Log2', 'Dark', 'Red')
+@K.prop(nodes=HNODES)
+def haul_candy(m): haul(m, 'Pink', 'Red2', 'Cream')
+@K.prop(nodes=HNODES)
+def haul_lava(m): haul(m, 'Clay2', 'Night', 'Gold')
+@K.prop
+def crate_1(m): m.box((0, 0, 1.2), (2.2, 2.2, 2.2), 'End', bevel=0); [m.box((x * 1.05, y * 1.05, 1.2), (.42, .42, 2.5), 'Log2', bevel=.05) for x in (-1, 1) for y in (-1, 1)]; [m.box((0, y * 1.05, z), (2.2, .36, .42), 'Rope', bevel=.04) for y in (-1, 1) for z in (.21, 2.19)]; [m.box((x * 1.05, 0, z), (.36, 2.2, .42), 'Rope', bevel=.04) for x in (-1, 1) for z in (.21, 2.19)]
 
 K.done()

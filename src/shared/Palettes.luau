@@ -238,6 +238,7 @@ return {
 	["void_tarasque:ice"] = "rbxassetid://107496062783818",
 	["void_tarasque:normal"] = "rbxassetid://132284879127962",
 	["void_tarasque:rainbow"] = "rbxassetid://72592058704903",
+	["yeti_balloon:normal"] = "rbxassetid://76653870284484",
 	["yeti_king:gold"] = "rbxassetid://72625782451395",
 	["yeti_king:ice"] = "rbxassetid://114875340220263",
 	["yeti_king:normal"] = "rbxassetid://77332795024621",
