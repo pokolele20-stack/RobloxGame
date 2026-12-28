@@ -140,8 +140,10 @@ function Ui.paint(o: Instance, color: Color3)
 end
 
 -- Лучи внутри карточки, расходятся от точки at. Кладутся сразу после карточки, под остальное.
-function Ui.rays(parent: Instance, at: UDim2, strength: number?): ImageLabel
-	local clip = Ui.box(parent, UDim2.fromOffset(9, 9), UDim2.new(1, -18, 1, -25))
+-- Угол плиты срезан, поэтому лучи со всех сторон отступают на половину среза: иначе светлые квадратики торчат за углы. cut: срез, у окна 31 точка, у карточки 19.
+function Ui.rays(parent: Instance, at: UDim2, strength: number?, cut: number?): ImageLabel
+	local c = math.ceil((cut or 19) / 2)
+	local clip = Ui.box(parent, UDim2.fromOffset(c, c), UDim2.new(1, -c * 2, 1, -c * 2 - (if cut then 11 else 7)))
 	clip.ClipsDescendants = true
 	return new("ImageLabel", { BackgroundTransparency = 1, Image = "rbxassetid://" .. PIC.rays.id, ImageTransparency = 1 - (strength or 0.16), Position = at, Size = UDim2.fromOffset(1500, 1500), AnchorPoint = Vector2.new(0.5, 0.5) }, clip)
 end
@@ -390,7 +392,7 @@ Ui.HEAD = 76
 function Ui.sheet(parent: Instance?, pos: UDim2, size: UDim2, head: Color3?, color: Color3?, k: number?): ImageLabel
 	local f = slab("ImageLabel", parent, "win", pos, size, color or Ui.C.cyan, Vector2.new(0.5, 0.5))
 	f.Active = true -- нажатие по листу не уходит в гнездо, которое стоит за ним
-	Ui.rays(f, UDim2.fromScale(0.5, 0.5), 0.12)
+	Ui.rays(f, UDim2.fromScale(0.5, 0.5), 0.12, 31)
 	if head then
 		local cap = Ui.box(f, UDim2.new(), UDim2.new(1, 0, 0, Ui.HEAD))
 		cap.ClipsDescendants = true

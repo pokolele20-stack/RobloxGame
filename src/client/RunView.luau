@@ -276,7 +276,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	end
 	TrackView.start(seed, intro, s.from, s.stop, if s.stop then (open :: number) + 1 else nil, if intro or guest then nil else GateFilm.fresh(s.from, s.stop), s.taken)
 	-- Первый заезд везёт взятая взаймы легендарная упряжка: видно, к чему идти.
-	party = crew or Party.new(Party.parse(if intro then HERO_TEAM elseif guest then (pair :: any).team else Env.player:GetAttribute("Team") :: string?), if intro then "sled_husky" elseif guest then (pair :: any).sled or "sled_start" else (Env.player:GetAttribute("Sled") :: string?) or "sled_start");
+	party = crew or Party.new(Party.parse(if intro then HERO_TEAM elseif guest then (pair :: any).team else Env.player:GetAttribute("Team") :: string?), if intro then "sled_husky" elseif guest then (pair :: any).sled or "sled_start" else (Env.player:GetAttribute("Sled") :: string?) or "sled_start", nil, if intro then nil elseif guest then (pair :: any).flair else Env.player:GetAttribute("Flair") :: string?);
 	(party :: any).loud = true
 	tall, away = (party :: any):view()
 	local event = not intro and ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > Workspace:GetServerTimeNow()

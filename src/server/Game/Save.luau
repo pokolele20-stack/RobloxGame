@@ -57,6 +57,10 @@ function Save.check(all: { [string]: any }): { string }
 	number(data, "Speed", 0, Balance.MAX_STAT)
 	number(data, "Best", 0, 200000, true)
 	number(data, "Rebirths", 0, 100, true)
+	number(data, "Offered", -1, 1e6, true)
+	for key in table.clone(data.Packs) do
+		number(data.Packs, key, 0, 1000, true)
+	end
 	number(data, "Tread", 1, 100, true)
 	number(data, "Road", 0, 100, true)
 	for kind in data.Did do

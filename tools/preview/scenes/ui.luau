@@ -52,6 +52,9 @@ for _, w in if what == "all" then { "pets", "nests", "index", "garage", "upgrade
 		for _, f in list:GetChildren() do if f:IsA("GuiObject") then up += 1 end end
 		for _, f in list:GetChildren() do if f:IsA("GuiObject") and grid and f.LayoutOrder <= up - 6 then f.Visible = false end end
 	end
+	-- Полоса прокрутки в снимке: видимая высота списка. at240: пролистано на 240.
+	local lane, at = env.gui:FindFirstChild("List", true), string.match("--ARG", "at(%d+)")
+	if lane and lane:IsA("ScrollingFrame") and lane.Size.Y.Scale == 1 and lane.Parent.Size.Y.Offset > 0 then lane:SetAttribute("High", lane.Parent.Size.Y.Offset + lane.Size.Y.Offset) lane:SetAttribute("At", tonumber(at or 0)) end
 	shot("ui_" .. (if what == "nests3" then what else w) .. tail, if what == "all" then "gui" else nil)
 	Windows.close()
 end

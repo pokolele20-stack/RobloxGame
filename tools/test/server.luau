@@ -486,6 +486,51 @@ check("у каждого товара есть выдача", count == have, cou
 r = call("State.Get") check("состояние клиента", r.ok and r.data.stats ~= nil, r.code)
 for _ = 1, 8 do P.addPet(data, "leaf_pangolin", "normal") end
 r = call("Pets.FuseAll") check("слить всё", r.ok and r.data.count >= 2, r.ok and r.data.count or r.code)
+-- наборы: состав из Packs, след, один раз досылка прежним покупателям
+do
+	local Packs, Store = require(RS.Shared.Packs), require(G.Store)
+	local old, bought = table.clone(data), profile.Data.Purchases
+	for _, pack in Packs.list do
+		local function mine() local best for _, pet in data.Pets do if pet.s == pack.pet and (not best or pet.x > best.x) then best = pet end end return best end
+		local function have() local out = {} for _, id in Packs.ITEMS do out[id] = Inventory.Count(player, id) end return out end
+		local function more(was, need) for _, id in Packs.ITEMS do if Inventory.Count(player, id) ~= was[id] + math.max(0, need(id)) then return false end end return true end
+		data.Pets, data.Team, data.Packs = {}, {}, {}
+		P.addPet(data, "snow_markhor", "normal")
+		P.equipBest(player, data)
+		local was, coins, speed = have(), Cur.Get(player, "Coins"), data.Speed
+		check(pack.key .. ": выдача прошла", grants[pack.key](player, profile, {}) == true)
+		check(pack.key .. ": зверь нужного уровня и сразу в упряжке", mine() and PetData.level(mine().x) == pack.level and #data.Team == 2, mine() and PetData.level(mine().x))
+		check(pack.key .. ": вещи", more(was, function(id) return pack.items[id] or 0 end))
+		check(pack.key .. ": час скорости уже с новым зверем", data.Speed - speed >= P.rate(player, data) * 3600 * pack.hours * 0.99, data.Speed - speed)
+		check(pack.key .. ": монеты", Cur.Get(player, "Coins") - coins >= math.max(400, Balance.distanceCoins(data.Best)) * pack.races, Cur.Get(player, "Coins") - coins)
+		check(pack.key .. ": след виден всем", player:GetAttribute("Flair") == pack.key, player:GetAttribute("Flair"))
+		-- Купил прежний набор: зверь первого уровня, вещи старые, отметки нет.
+		profile.Data.Purchases = { [pack.key] = 1 }
+		check(pack.key .. ": новому покупателю досылать нечего", Store.top(player, profile) == false)
+		data.Packs = {}
+		mine().x = 0
+		local n = P.petCount(data)
+		was, coins, speed = have(), Cur.Get(player, "Coins"), data.Speed
+		check(pack.key .. ": прежнему досылается", Store.top(player, profile) == true)
+		check(pack.key .. ": его зверь дорос, второго нет", P.petCount(data) == n and PetData.level(mine().x) == pack.level)
+		check(pack.key .. ": вещей ровно недостающее", more(was, function(id) return (pack.items[id] or 0) - (pack.was.items[id] or 0) end))
+		check(pack.key .. ": скорость и монеты досланы", data.Speed > speed and Cur.Get(player, "Coins") > coins)
+		coins, was = Cur.Get(player, "Coins"), have()
+		check(pack.key .. ": второй раз не приходит", Store.top(player, profile) == false and Cur.Get(player, "Coins") == coins and more(was, function() return 0 end))
+		check(pack.key .. ": отметка переживает проверку сохранения", #require(G.Save).check(profile.Data) == 0 and data.Packs[pack.key] == Packs.VERSION)
+		-- Отпустил зверя и купил прежний набор: приходит нынешний зверь.
+		data.Packs, data.Pets, data.Team = {}, {}, {}
+		P.addPet(data, "snow_markhor", "normal")
+		check(pack.key .. ": отпустил зверя, пришёл новый", Store.top(player, profile) == true and mine() ~= nil and PetData.level(mine().x) == pack.level)
+	end
+	profile.Data.Purchases = {}
+	check("не покупал: ничего не приходит", Store.top(player, profile) == false)
+	check("предложение: сегодня ещё не было", P.view(player, data).offered == false)
+	r = call("Offer.Seen") check("предложение: день запомнен", r.ok and P.view(player, data).offered == true, r.code)
+	data.Offered -= 1 check("предложение: завтра снова можно", P.view(player, data).offered == false)
+	data.Packs, data.Pets, data.Team, profile.Data.Purchases = {}, old.Pets, old.Team, bought
+	P.changed(player)
+end
 -- ступени: шанс, сила, слияние, способность в заезде, сохранение
 do
 	local n, seen = 400000, {}
@@ -562,6 +607,7 @@ do -- отпустить оптом: уходят только свои и не 
 	call("Pets.Delete", { list[5] })
 end
 Inventory.RemoveStack(player, "treat", Inventory.Count(player, "treat"))
+data.Pets[data.Team[1]].x = 0 -- зверь из набора приходит сразу взрослым, лакомство ему уже ни к чему
 r = call("Pets.Feed", data.Team[1]) check("лакомств нет", r.code == "NotEnough", r.code)
 Inventory.RemoveStack(player, "potion_luck", Inventory.Count(player, "potion_luck"))
 r = call("Potion.Use", "potion_luck") check("зелья нет", r.code == "NotEnough", r.code)
@@ -828,6 +874,7 @@ do -- траты разом: монет хватает ровно на одну
 	-- одну и ту же вещь дважды разом
 	use(copy(start)) profile.Data.Inventory.Stacks.treat = 1
 	local fed = 0
+	data.Pets[data.Team[1]].x = 0
 	for _ = 1, 10 do task.spawn(function() if call("Pets.Feed", data.Team[1]).ok then fed += 1 end end) end
 	check("одно лакомство десятью запросами съедено один раз", fed == 1, fed)
 	use(copy(start))

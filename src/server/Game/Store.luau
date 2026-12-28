@@ -8,6 +8,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Balance)
 local Products = require(Shared.Products)
+local Packs = require(Shared.Packs)
+local PetData = require(Shared.PetData)
+local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local LF = ServerScriptService:WaitForChild("LihFolk")
 local PlayerData = require(LF.PlayerData)
 local Receipts = require(LF.Receipts)
@@ -78,6 +81,49 @@ function Store.verify(player: Player, key: string, again: boolean?)
 	mine[key] = nil :: any
 end
 
+-- Наборы ----------------------------------------------------------------------
+-- Опыт зверя из набора. Секунда сверху: ровно на границе уровень мог бы округлиться вниз.
+local function grown(pack: Packs.Pack): number
+	return PetData.levelXp(pack.level) + 1
+end
+-- Скорость и монеты набора. Считаются, когда зверь уже в упряжке: час с ним и обещан в окне.
+local function earn(player: Player, data: P.Data, pack: Packs.Pack)
+	Progress.addSpeed(data, P.rate(player, data) * 3600 * pack.hours)
+	Currency.Earn(player, "Coins", math.max(400, Balance.distanceCoins(data.Best)) * pack.races, `product:{pack.key}`)
+	data.Packs[pack.key] = Packs.VERSION -- след за санями тоже отсюда (P.publish)
+	P.changed(player)
+end
+-- Кто купил набор до того, как он вырос, один раз получает недостающее. Отметка и вещи лежат в одном сохранении: второй раз не придёт.
+-- Свой зверь из набора дорастает до обещанного уровня. Зверь в наборе сменился или прежнего отпустили: приходит нынешний.
+function Store.top(player: Player, profile: any): boolean
+	local data, some = profile.Data.Game :: P.Data, false
+	for _, pack in Packs.list do
+		if (profile.Data.Purchases[pack.key] or 0) == 0 or (data.Packs[pack.key] or 0) >= Packs.VERSION then
+			continue
+		end
+		local mine: P.PetRow? = nil
+		for _, pet in data.Pets do
+			if pet.s == pack.pet and (not mine or pet.x > mine.x) then
+				mine = pet
+			end
+		end
+		if mine then
+			mine.x = math.max(mine.x, grown(pack))
+		else
+			Pets.give(player, data, pack.pet, "normal", grown(pack))
+		end
+		for id, count in pack.items do
+			local more = count - (pack.was.items[id] or 0)
+			if more > 0 then
+				Inventory.Add(player, id, more, { force = true })
+			end
+		end
+		earn(player, data, pack)
+		some = true
+	end
+	return some
+end
+
 function Store.Init()
 	local owns = Shop.OwnsPass
 	Shop.OwnsPass = function(player: Player, key: string): boolean
@@ -91,6 +137,12 @@ function Store.Init()
 		end
 	end)
 	PlayerData.Loaded:Connect(function(player: Player, profile: any)
+		-- Чуть позже входа: пропуска уже проверены, значит час скорости посчитан с ними, а экран загрузки ушёл и сообщение видно.
+		task.delay(6, function()
+			if P.get(player) and Store.top(player, profile) then
+				Push("Announce"):Fire(player, { kind = "pack" })
+			end
+		end)
 		for key in table.clone(profile.Data.Watch.Claimed) do
 			if Products.passes[key] then
 				task.spawn(Store.verify, player, key, true)
@@ -112,30 +164,34 @@ function Store.Init()
 			end)
 		end
 	end
-	Receipts.SetCustomGrant("StarterPack", function(player: Player): boolean
-		local data = P.get(player)
-		if not data then
-			return false
-		end
-		Pets.give(player, data, "storm_wolf", "normal")
-		Inventory.Add(player, "potion_speed", 3, { force = true })
-		Inventory.Add(player, "potion_coins", 3, { force = true })
-		P.equipBest(player, data)
-		P.changed(player)
-		return true
-	end)
-	Receipts.SetCustomGrant("PhoenixPack", function(player: Player): boolean
-		local data = P.get(player)
-		if not data then
-			return false
-		end
-		Pets.give(player, data, "phoenix", "normal")
-		Inventory.Add(player, "treat", 20, { force = true })
-		Inventory.Add(player, "potion_luck", 3, { force = true })
-		P.equipBest(player, data)
-		P.changed(player)
-		return true
-	end)
+	for _, pack in Packs.list do
+		Receipts.SetCustomGrant(pack.key, function(player: Player): boolean
+			local data = P.get(player)
+			if not data then
+				return false
+			end
+			Pets.give(player, data, pack.pet, "normal", grown(pack))
+			for id, count in pack.items do
+				Inventory.Add(player, id, count, { force = true })
+			end
+			P.equipBest(player, data)
+			earn(player, data, pack)
+			return true
+		end)
+	end
+	Net.Handle("Offer.Seen", {
+		rate = { burst = 3, perSecond = 0.5 },
+		args = {},
+		handler = function(player: Player)
+			local data = P.get(player)
+			if not data then
+				return Net.fail("NotReady")
+			end
+			data.Offered = P.today()
+			P.changed(player)
+			return Net.ok()
+		end,
+	})
 	Receipts.SetCustomGrant("TrackReroll", function(player: Player): boolean
 		return Runs.reroll(player.DisplayName)
 	end)

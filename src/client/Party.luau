@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PetData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PetData"))
 local Balance = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Balance"))
 local Zones = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Zones"))
+local Packs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Packs"))
 local Rig = require(script.Parent.Rig)
 local Harness: { [string]: { any } } = require(script.Parent.Harness)
 local Make = require(script.Parent.Make)
@@ -114,8 +115,9 @@ local function chest(rig: Rig.Rig): CFrame
 	return rig:node(ring[1]) * CFrame.new(mid :: Vector3 * rig.scale)
 end
 
+-- flair: ключ набора (shared/Packs), из которого цветной след за полозьями.
 -- kit: упряжка гонки вдвоём, у обоих одна и та же. paint: цвет постромок и флажка, по нему видно, чьи сани, reach: рост зверей.
-function Party.new(team: { Member }, sled: string, kit: { paint: string, reach: number }?): Party
+function Party.new(team: { Member }, sled: string, kit: { paint: string, reach: number }?, flair: string?): Party
 	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, weigh = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, climb = 0, drop = nil, yay = 99, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, tuck = 0, clock = 0, past = {}, spots = {}, jolt = nil }, Party)
 	self.sled = Rig.new(sled, Rig.tall(sled) * SLED)
 	self.tow = TOW[sled] or { 1.6, 3 }
@@ -218,6 +220,18 @@ function Party.new(team: { Member }, sled: string, kit: { paint: string, reach: 
 		trail.Lifetime = 0.8
 		trail.Parent = self.holder
 		table.insert(self.trails, trail)
+	end
+	local pack = flair and Packs.byKey[flair]
+	if pack then
+		self.flair = true
+		local one, two = Color3.fromHex(pack.trail[1]), Color3.fromHex(pack.trail[2])
+		for _, trail in self.trails do
+			trail.Color, trail.Transparency = ColorSequence.new(one, two), NumberSequence.new(0.1, 1)
+			trail.Lifetime, trail.LightEmission = 1.1, 0.5
+			trail.WidthScale = NumberSequence.new(1.5, 0.3)
+		end
+		self.spark = Make.emitter(self.holder, { color = one, color2 = two, size = 1.3, life = 0.8, speed = 9, spread = 40, rate = 22, gravity = -6, glow = 0.7 })
+		self.spark.Enabled = false
 	end
 	return self
 end
@@ -446,7 +460,10 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	end
 	self.snow.Enabled = not air and v > 20
 	for _, trail in self.trails do
-		trail.Enabled = not air and not (self.loud and Trace.on) -- вместо полос настоящая колея
+		trail.Enabled = not air and (self.flair or not (self.loud and Trace.on)) -- вместо белых полос настоящая колея, след из набора виден всегда
+	end
+	if self.spark then
+		self.spark.Enabled = not air and v > 20
 	end
 	local out = -math.sign(vx)
 	self.carve.Enabled = not air and v > 20 and math.abs(vx) > 22

@@ -164,6 +164,13 @@ local function dumpGui(o)
 		d.p, d.s, d.a, d.b, d.bt, d.z, d.r, d.lo = u2(o.Position), u2(o.Size), { o.AnchorPoint.X, o.AnchorPoint.Y }, o.BackgroundColor3:ToHex(), o.BackgroundTransparency, o.ZIndex, o.Rotation, o.LayoutOrder
 		d.cl = o.ClipsDescendants or nil
 	elseif o:IsA("ScreenGui") then d.z = o.DisplayOrder end
+	if o:IsA("ScrollingFrame") then
+		-- Полоса прокрутки: направление, толщина, где бегунок и какой длины. At: докуда сцена пролистала.
+		local flat, long, at = o.ScrollingDirection == Enum.ScrollingDirection.X, 0, o:GetAttribute("At") or 0
+		for _, ch in o:GetChildren() do if ch:IsA("GuiObject") then long = math.max(long, if flat then ch.Position.X.Offset + ch.Size.X.Offset else ch.Position.Y.Offset + ch.Size.Y.Offset) end end
+		local high = o:GetAttribute("High") or 1e9
+		if long > high then d.bar, d.cp = { if flat then "X" else "Y", o.ScrollBarThickness, at / long, high / long }, if flat then { at, 0 } else { 0, at } end
+	end
 	if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
 		d.x, d.px, d.tc, d.ax, d.ay, d.w, d.tt = o.Text, o.TextSize, o.TextColor3:ToHex(), o.TextXAlignment.Name, o.TextYAlignment.Name, o.TextWrapped, o.TextTransparency
 		d.f = string.match(o.FontFace.Family, "families/(%w+)") or "Fira"
