@@ -80,5 +80,9 @@ end
 function Stats.trek(player: Player, what: string, value: number, field: string)
 	log("LogCustomEvent", player, what, value, { [Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = field })
 end
+-- Счёт по игрокам: открыл приглашение, пришёл по нему, поехал вдвоём.
+function Stats.event(player: Player, name: string)
+	log("LogCustomEvent", player, name, 1)
+end
 
 return Stats

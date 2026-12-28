@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SocialService = game:GetService("SocialService")
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Rules = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Duel"))
+local Friends = require(ReplicatedStorage.Shared:WaitForChild("Together"))
 local DuelHud = require(script.Parent.DuelHud)
 local DuelView = require(script.Parent.DuelView)
 local Env = require(script.Parent.Env)
@@ -171,6 +172,7 @@ function Duel.clear()
 	target = nil
 	DuelHud.closeCard()
 	DuelHud.closeInvite()
+	DuelHud.closeStrip()
 	Windows.close()
 	Hud.closeResult()
 end
@@ -192,6 +194,7 @@ function Duel.init()
 		DuelHud.again("call")
 	end)
 	Net.On("Duel.Off", function(info: any)
+		DuelHud.closeStrip()
 		if info.kind == "bye" then
 			DuelHud.again("gone")
 		elseif info.kind == "broken" then
@@ -203,18 +206,24 @@ function Duel.init()
 			if target and state == "wait" then
 				set(if info.kind == "busy" then "Busy" else "Cooldown")
 			end
+			if not Hud.home() then
+				return -- уехал сам, не дождавшись: в заезде об этом не напоминаем
+			end
 			Hud.toast(L.t(if info.kind == "late" then "duel_late" else "duel_refused", info.name), nil, nil, true)
 		end
 	end)
-	-- Друга на сервере нет: приглашение самого Roblox.
+	-- Друга на сервере нет: приглашение самого Roblox. С ним едет номер того, кто звал: войдя, друг попадёт к нему и в его сани (Together).
+	local options = Instance.new("ExperienceInviteOptions")
+	options.LaunchData, options.PromptMessage = Friends.pack(Env.player.UserId), L.t("to_prompt")
 	task.spawn(function()
 		local ok, can = pcall(function()
 			return SocialService:CanSendGameInviteAsync(Env.player)
 		end)
 		if ok and can then
 			Hud.invite = function()
+				Net.Send("Together.Open")
 				pcall(function()
-					SocialService:PromptGameInvite(Env.player)
+					SocialService:PromptGameInvite(Env.player, options)
 				end)
 			end
 			Hud.who()

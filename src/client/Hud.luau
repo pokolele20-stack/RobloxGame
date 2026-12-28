@@ -377,6 +377,57 @@ local function showTip(data: any)
 	end)
 end
 
+-- Кнопка «Позвать друга»: в лагере и на листе итога. Кого звать, знает Together. Друг на сервере один: на кнопке его лицо и имя.
+Hud.mate = nil :: (() -> (string?, Player?))? -- one: зовём этого друга, many: выбор, out: приглашение Roblox, nil: звать некого и нельзя
+Hud.friend_ = nil :: (() -> ())?
+local function friendButton(parent: Instance, kind: string, who: Player?, pos: UDim2, size: Vector2, anchor: Vector2, px: number): Ui.Button
+	local b = Ui.button(parent, "", pos, UDim2.fromOffset(size.X, size.Y), C.blue, function()
+		if Hud.friend_ then
+			Hud.friend_()
+		end
+	end, { anchor = anchor })
+	b.frame.Name = "Friend"
+	local name = if kind == "one" and who then who.DisplayName else nil
+	local text = if name then L.t("to_name", name) else L.t("to_friend")
+	local left = 12
+	if who and name then
+		local ring = Ui.new("Frame", { BackgroundColor3 = C.yellow, BorderSizePixel = 0, AnchorPoint = V2(0, 0.5), Position = UDim2.new(0, 10, 0.5, -3), Size = UDim2.fromOffset(size.Y - 26, size.Y - 26) }, b.frame)
+		local pic = Ui.new("ImageLabel", { BackgroundColor3 = C.slate, BorderSizePixel = 0, Image = `rbxthumb://type=AvatarHeadShot&id={who.UserId}&w=150&h=150`, Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -6) }, ring)
+		for _, o in { ring, pic } do
+			Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, o)
+		end
+		left = size.Y - 10
+	end
+	local wide = size.X - left - 10
+	Ui.text(b.frame, text, UDim2.fromOffset(left, 0), UDim2.new(1, -left - 10, 1, -7), Ui.fitpx(text, wide, px), { wrap = true, raw = name ~= nil })
+	return b
+end
+-- Кнопка в лагере слева от старта. Сменился сервер или друзья на нём: рисуется заново.
+local friendKey = ""
+function Hud.friends()
+	local kind: string?, who: Player? = nil, nil
+	if Hud.mate then
+		kind, who = Hud.mate()
+	end
+	local data = State.data
+	if not data or data.settings.g_done ~= true and data.rebirths == 0 then
+		kind = nil -- идёт обучение: лишняя кнопка сбивает
+	end
+	local key = `{kind}:{if who then who.UserId else 0}`
+	if key == friendKey then
+		return
+	end
+	friendKey = key
+	if refs.friend then
+		refs.friend.frame:Destroy()
+		refs.friend = nil
+	end
+	if kind then
+		refs.friend = friendButton(refs.bottom, kind, who, UDim2.new(0.5, -160, 1, -8), V2(172, 80), V2(1, 1), if kind == "one" then 23 else 28)
+		refs.friend.frame.Visible = refs.go.frame.Visible
+	end
+end
+
 -- Круглая кнопка действия: картинка, слово и клавиша над ней. Стикер рисуется крупнее значка.
 local function big(parent: Instance, text: string, key: string, pic: string, turn: number, pos: UDim2, size: number, color: Color3, act: () -> ()): Ui.Button
 	local b = Ui.button(parent, text, pos, UDim2.fromOffset(size, size), color, act, { anchor = V2(1, 1), px = Ui.fitpx(text, size * 0.76, size * 0.21, true), pic = "octo" })
@@ -691,6 +742,9 @@ function Hud.belt(on: boolean)
 	end
 	onMill = on
 	refs.belt.Visible, refs.go.frame.Visible = on, not on
+	if refs.friend then
+		refs.friend.frame.Visible = not on
+	end
 	if on then
 		local device = Controls.device()
 		refs.playHow.Text = L.t("mill_" .. device)
@@ -847,6 +901,7 @@ function Hud.refresh(data: any)
 		count += 1
 	end
 	Hud.dot("pets", #data.team < data.slots and count > #data.team)
+	Hud.friends()
 	Hud.quiet(not refs.bottom.Visible)
 end
 
@@ -1761,16 +1816,24 @@ function Hud.result(result: any, s: any)
 			link:Disconnect()
 		end)
 	end
-Ui.button(f, L.t("camp"), UDim2.new(0, 30, 1, -36), UDim2.fromOffset(190, 76), C.slate, function()
+	-- Внизу три дела: в лагерь, с другом, ещё раз.
+	local kind: string?, who: Player? = nil, nil
+	if Hud.mate and data and (data.settings.g_done == true or data.rebirths > 0) then
+		kind, who = Hud.mate()
+	end
+	Ui.button(f, L.t("camp"), UDim2.new(0, 30, 1, -36), UDim2.fromOffset(if kind then 142 else 190, 76), C.slate, function()
 		Hud.closeResult()
 		Hud.duo()
-	end, { anchor = V2(0, 1), px = 28 })
-	Ui.button(f, L.t("again"), UDim2.new(1, -30, 1, -34), UDim2.fromOffset(430, 88), C.green, function()
+	end, { anchor = V2(0, 1), px = if kind then 24 else 28 })
+	if kind then
+		friendButton(f, kind, who, UDim2.new(0, 180, 1, -36), V2(210, 76), V2(0, 1), if kind == "one" then 25 else 29)
+	end
+	Ui.button(f, L.t("again"), UDim2.new(1, -30, 1, -34), UDim2.fromOffset(if kind then 268 else 430, 88), C.green, function()
 		Hud.closeResult()
 		if Hud.run_ and not Hud.duo(Hud.run_) then
 			Hud.run_()
 		end
-	end, { anchor = V2(1, 1), px = 42 })
+	end, { anchor = V2(1, 1), px = if kind then 36 else 42 })
 	if Env.test then
 		return
 	end
