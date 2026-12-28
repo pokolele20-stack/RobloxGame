@@ -536,7 +536,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			end
 		elseif not s.on and not s.u then
 			-- Лапу держала поза, прыжок или бег: ставится на своё место.
-			s.u, s.from, s.time, s.lift = 0.35, flat * V3(l.a.X + s.off.X, 0, l.a.Z + key[2] * l.len + s.off.Z), 0.26, 0.1
+			s.u, s.yaw, s.from, s.time, s.lift = 0.35, yaw, flat * V3(l.a.X + s.off.X, 0, l.a.Z + key[2] * l.len + s.off.Z), 0.26, 0.1
 		end
 		if a.drag and s.on then
 			s.p += vel * dt -- юз: лапы упёрты и едут вместе с телом, снег из-под них кидает сцена
@@ -608,6 +608,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			local hop = sin(pi * u ^ 0.8)
 			key[1], key[2], key[3] = s.lift * hop, (q.Z - l.a.Z) / l.len, if speed > 0.4 then -0.7 * sin(pi * min(1, u / 0.6)) * (if u < 0.6 then 1 else 0) + 0.22 * sin(pi * clamp((u - 0.55) / 0.45, 0, 1)) else -0.3 * hop
 			a.aside[l.name] = q.X - l.a.X
+			a.twist[l.name] = clamp((s.yaw - yaw + pi) % TAU - pi, -0.7, 0.7) * (1 - ease(u)) -- ступня доворачивается за шаг, а не за кадр
 			-- Вес уходит на стоящие лапы, таз и плечи покачиваются.
 			local side = hill(u, 0, 0.4, 0.6, 1)
 			o.shift -= 0.016 * l.side * side
