@@ -161,7 +161,8 @@ function Stance.put(p: Doll, at: CFrame, s: Spec, dt: number, o: { from: CFrame?
 	end
 	pelvis += V3(0, math.min(lift, 1.4), 0)
 	-- Колено складывается не дальше, чем пускают толстые бёдра: на земле выше держится таз, в воздухе дальше уходит стопа.
-	local legs: any, rise = {}, 0
+	-- Опорная стопа стоит плашмя: короткая нога не достаёт, значит таз садится ниже, а не пятка идёт вверх.
+	local legs: any, rise, drop = {}, 0, 0
 	for side, f in { L = { s.lf, s.lt }, R = { s.rf, s.rt } } :: { [string]: { Vector3 } } do
 		local l = man.limbs[side .. "F"]
 		local p = at * (V3(f[1].X * (if side == "L" then -1 else 1), f[1].Y, f[1].Z) * k)
@@ -175,10 +176,14 @@ function Stance.put(p: Doll, at: CFrame, s: Spec, dt: number, o: { from: CFrame?
 			if air < 1 and not opt.sunk then
 				local low = math.sqrt(math.max(0, least * least - way.X ^ 2 - way.Z ^ 2))
 				rise = math.max(rise, (spread(way.Y, low) - way.Y) * (1 - air))
+				local full = (l.l1 + l.l2) * 0.985
+				local high = math.sqrt(math.max(0, full * full - way.X ^ 2 - way.Z ^ 2))
+				drop = math.max(drop, (way.Y - high) * (1 - air) * clamp(1 - f[2].Y / 0.12, 0, 1))
 			end
 			legs[side].way, legs[side].least = way, least
 		end
 	end
+	rise -= math.min(drop, 0.35)
 	pelvis += V3(0, math.min(rise, 0.9), 0)
 	for _, f in legs do
 		if f.way and f.free > 0 then
