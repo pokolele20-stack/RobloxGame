@@ -12,6 +12,35 @@ L10n.choose(string.find("--ARG", "ru") ~= nil, if string.find("--ARG", "ru") the
 World.init() Hud.init() Windows.init() Camp.build() Yard.init() DH.init()
 World.zone(1)
 local cam = WS.CurrentCamera
+if string.find("--ARG", "blink") then -- числа: игрок день ходит за зверем, сколько раз гасла и загоралась каждая кнопка
+	for _, role in { "chief", "imp" } do
+		local seen, flips, shortest, since = {}, {}, {}, {}
+		for f = 1, 1500 do
+			local pet = Yard.all[me] and Yard.all[me].by[role]
+			if pet then
+				local at = pet.at.Position
+				local stand = Vector3.new(at.X + 6, 3, at.Z - 4)
+				char:PivotTo(CFrame.lookAt(stand, Vector3.new(at.X, 3, at.Z)))
+				cam.CameraType, cam.FieldOfView = Enum.CameraType.Scriptable, 70
+				cam.CFrame = CFrame.lookAt(stand + Vector3.new(9, 8, -9), stand + Vector3.new(0, 3, 0))
+			end
+			now += 1 / 30
+			World.update(1 / 30) Camp.update(1 / 30, true) Hud.campUpdate(1 / 30) Yard.tick(1 / 30) Rig.flush()
+			local layer = gui:FindFirstChild("YardAsk", true)
+			for _, id in { "PetHim", "treat", "ball" } do
+				local o = layer and layer:FindFirstChild(id, true)
+				local on = o ~= nil and layer:FindFirstChildWhichIsA("Frame").Visible and o.Visible
+				if seen[id] ~= on then
+					if seen[id] ~= nil then flips[id] = (flips[id] or 0) + 1 shortest[id] = math.min(shortest[id] or 99, now - (since[id] or 0)) end
+					seen[id], since[id] = on, now
+				end
+			end
+		end
+		for id, n in flips do print("мигание", role, id, n, "короче всего", shortest[id]) end
+		print("мигание", role, "всё")
+	end
+	return done()
+end
 for i, role in { "chief", "imp" } do
 	local pet = Yard.all[me] and Yard.all[me].by[role]
 	for _ = 1, 60 do
