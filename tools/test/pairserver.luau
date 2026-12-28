@@ -206,10 +206,13 @@ s = catch(PairRules.NEED + 2) call(b, "Pair.Jump") local free, kept = da.FreeRev
 -- Глыба хранителя: один верный ответ на каждую, чужой, ранний и повторный не в счёт
 check("снова вместе", board2().ok) call(a, "Pair.Ready") call(b, "Pair.Ready") now += 5 table.clear(signals)
 do
-	local foes, early, got, backs, seen = 0, 0, 0, 0, nil
-	s = ride(90, function(t, mine)
-		if math.floor(t / 0.9) ~= math.floor((t - 1 / 60) / 0.9) then call(b, "Pair.Hit", 1) end
+	local foes, early, got, backs, seen, won, lost = 0, 0, 0, 0, nil, 0, 0
+	s = ride(150, function(t, mine)
 		local sim = Runs.sim(a)
+		for _, x in { mine, sim } do x.lead = 90 end -- поимка здесь ни при чём
+		-- На броске друг бьёт в мишень, в остальное время в тело.
+		if math.floor(t / 0.9) ~= math.floor((t - 1 / 60) / 0.9) then call(b, "Pair.Hit", if sim.foe and sim.foe.rush then 2 else 1) end
+		if mine.foe and mine.foe.over and mine.foe.rush and mine.foe ~= seen then seen = mine.foe if mine.foe.rush >= Foe.MARKS then won += 1 else lost += 1 end end
 		local f = sim and sim.foe
 		if mine.foe and mine.foe.over and mine.foe.back and mine.foe ~= seen then seen = mine.foe backs += 1 end
 		if not f then return nil end
@@ -225,6 +228,7 @@ do
 	end)
 	if s.foe and s.foe.back and not s.foe.over then backs += 1 end -- заезд кончился, пока отбитая летела обратно
 	check("глыбу отбивают один раз и вовремя", foes > 0 and early == 0 and backs == foes, `{foes}, рано {early}, у каюра {backs}`)
+	check("бросок хранителя друг останавливает тремя мишенями", won > 0 and lost == 0, `{won} из {won + lost}`)
 	check("отбитая глыба одна и та же у каюра и на сервере", math.abs(Runs.sim(a).d - s.d) < 1 and math.abs(Runs.sim(a).aid - s.aid) < 0.5, `{math.floor(s.d)}`)
 	check("чего нет в ответах, не принято", not call(b, "Pair.Bat", 4).ok and not call(b, "Pair.Bat", 9).ok)
 	check("сторож молчит", next(signals) == nil, next(signals))
