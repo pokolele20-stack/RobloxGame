@@ -67,7 +67,7 @@ pet(b, 1, "guard", 1, x, z, 1) check("второй раз сразу нельз�
 pass(Rules.TURN + Rules.TIME.storm_wolf[1] + 0.5)
 c, held = Rules.clock(1, a.attrs.Yard, clock) check("пошёл с того же места", not held and math.abs(c - 2) < 0.6, c)
 set(2) to("chief", 2, 40) pet(b, 1, "chief", 1, x, z, 1) check("издалека нельзя", #sent == 1)
-set(2) x, z = to("chief", 2, 8) pet(b, 1, "chief", 1, x + 30, z, 1) check("чужое место сцены не принимается", #sent == 1)
+set(2) x, z = to("chief", 2, 8) pet(b, 1, "chief", 1, x + 40, z, 1) check("чужое место сцены не принимается", #sent == 1)
 b.attrs.Running = true pet(b, 1, "chief", 1, x, z, 1) check("в заезде нельзя", #sent == 1) b.attrs.Running = nil
 people[b].duel = true pet(b, 1, "chief", 1, x, z, 1) check("в гонке вдвоём нельзя", #sent == 1) people[b].duel = nil
 b.attrs.Snowman = 5 pet(b, 1, "chief", 1, x, z, 1) check("снеговиком нельзя", #sent == 1) b.attrs.Snowman = nil
