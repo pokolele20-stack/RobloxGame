@@ -52,7 +52,7 @@ for level = only or 1, only or 3 do
 					-- Сколько секунд между камерой и сценой стоит огонь, вещь или другой зверь.
 					local base = y.base * CFrame.new(got[4], Rules.high(got[4], got[5]), got[5]) * CFrame.Angles(0, turn, 0)
 					local shut, by = 0, ""
-					local tall = { { 22.5, 36, 2.2, "огонь", 9 } }
+					local tall = { { 22.5, 36, 2.2, "огонь", 9 }, level > 1 and { -26.5, 14.5, 2.8, "обруч", 7 } or nil }
 					for i, k in Land.solid(y) do if k[4] > 2.4 then table.insert(tall, { k[1], k[2], math.min(k[3], k[5] or 99) * 0.5, "вещь" .. i, k[4] }) end end
 					for _, o in y.pets do if o ~= pet then local a, b = Rules.place(o.role == "visit" and "imp" or o.role, Rules.rest(o.role == "visit" and "imp" or o.role, o.c)) if o.role ~= "visit" then table.insert(tall, { a, b, o.rig.height * 0.3, o.s, o.rig.height }) end end end
 					for t = 0, way.long, 0.1 do

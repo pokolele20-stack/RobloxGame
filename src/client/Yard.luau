@@ -243,12 +243,13 @@ local function backdrop(y: Item, eye: Vector3, see: Vector3, fov: number): numbe
 	return cost + max(0, abs(back.X) - 29.5, back.Z - 96) * 0.7 + max(0, -8 - back.Z) * 0.3
 end
 
+local HOOP = V3(-26.5, 3.6, 14.5) -- цирковой обруч: опоры у него нет, а в кадр лезет
 -- Камера угощения и мяча: если между ней и сценой встаёт огонь, доска или сосед, она в этом месте едет ближе и шире.
 local function closer(y: Item, pet: Life.Pet, way: Cuddle.Way, here: Vector3, turn: number): Cuddle.Way
-	local tall: { Vector3 } = { V3(22.5, 3.4, 36) }
+	local tall: { Vector3 } = if (y :: any).level > 1 then { V3(22.5, 3.4, 36), HOOP } else { V3(22.5, 3.4, 36) }
 	for _, k in Land.solid(y) do
 		if k[4] > 2.4 then
-			table.insert(tall, V3(k[1], min(k[3], k[5] or k[3]) / 2 + 0.5, k[2]))
+			table.insert(tall, V3(k[1], min(k[3], k[5] or k[3]) / 2 + (if k[4] < 8 then 0.5 else 2.2), k[2])) -- на столбах висят обруч и вертушка
 		end
 	end
 	for _, other in y.pets do
@@ -302,6 +303,14 @@ local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3, here
 	for _, p in y.pines do
 		local at = y.base:PointToObjectSpace(p.at)
 		table.insert(walls, V3(at.X, 4.5, at.Z))
+	end
+	if near and (y :: any).level > 1 then
+		table.insert(walls, HOOP)
+	end
+	for _, k in if near then Land.solid(y) else {} do
+		if k[4] >= 8 then
+			table.insert(walls, V3(k[1], 4, k[2]))
+		end
 	end
 	for _, other in y.pets do
 		if other ~= pet then
