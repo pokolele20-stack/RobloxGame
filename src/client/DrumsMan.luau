@@ -145,7 +145,7 @@ end
 local SEAT = 1.56
 local function bongo(b: number, phrase: number, u: Body, m: Mood, on: number): Out
 	local l, r = arm(3, b, phrase, -1), arm(3, b, phrase, 1)
-	local o: any = { sunk = true, quick = true }
+	local o: any = { sunk = true, quick = true, step = true }
 	local glad, sag = cheer(b, m), lost(b, m)
 	local lu, ru = l.up * l.high, r.up * r.high
 	local function palm(up: number, side: number): Vector3

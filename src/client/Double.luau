@@ -5,7 +5,7 @@ local Rig = require(script.Parent.Rig)
 
 local Double = {}
 local V3, A = Vector3.new, CFrame.Angles
-local sin, cos, pi, max, clamp = math.sin, math.cos, math.pi, math.max, math.clamp
+local sin, cos, pi, abs, max, clamp = math.sin, math.cos, math.pi, math.abs, math.max, math.clamp
 
 type Leg = { side: number, hip: Vector3, thigh: number, shin: number, sole: number } -- hip от середины корня, sole: высота щиколотки над подошвой
 type Joint = { motor: Motor6D, base: CFrame, live: boolean? } -- live: шарнир настоящего персонажа, поверх его анимаций
@@ -112,6 +112,20 @@ end
 function Double.of(char: Model): Double?
 	local root, humanoid = char:FindFirstChild("HumanoidRootPart") :: BasePart?, char:FindFirstChildOfClass("Humanoid")
 	return if root and humanoid then measure(char, humanoid, root, true) else nil
+end
+-- Мерки ещё верны? Сразу после появления тело приходит раньше своего роста и своих ног, поэтому замер того мига потом негоден.
+function Double.same(d: Double): boolean
+	local humanoid = d.model:FindFirstChildOfClass("Humanoid")
+	if not humanoid or d.knees and abs(d.stand - humanoid.HipHeight - d.root.Size.Y / 2) > 0.02 then
+		return false
+	end
+	for _, j in d.joints :: any do
+		local now = if j.motor:IsA("Motor6D") then j.base elseif j.motor.Attachment0 then j.motor.Attachment0.CFrame else nil
+		if not now or not j.motor.Parent or (now.Position - j.base.Position).Magnitude > 0.02 then
+			return false
+		end
+	end
+	return true
 end
 -- Подмешивает поворот одного шарнира. w: 0 оставляет анимацию как есть, 1 ставит только этот поворот. У дублёра поза каждый кадр сначала ставится заново.
 function Double.mix(d: Double, name: string, x: number, y: number, z: number, w: number)

@@ -45,6 +45,10 @@ local function ease(u: number): number
 	return u * u * (3 - 2 * u)
 end
 Stance.ease = ease
+-- x не меньше low, подходит к нему плавно.
+local function spread(x: number, low: number): number
+	return if x > low + 0.15 then x else low + 0.15 * math.exp((x - low - 0.15) / 0.15)
+end
 -- Ключи { секунда, значение }: проходит через каждый без остановки, на краях стоит. hold: остановиться на ключе.
 function Stance.at(keys: { any }, t: number): any
 	local n = #keys
@@ -134,7 +138,7 @@ local function sole(man: Man.Man, l: any): number
 	local half = part.Size / 2
 	return at.Y - math.abs(at.RightVector.Y) * half.X - math.abs(at.UpVector.Y) * half.Y - math.abs(at.LookVector.Y) * half.Z
 end
-function Stance.put(p: Doll, at: CFrame, s: Spec, dt: number, o: { from: CFrame?, lh: Grip?, rh: Grip?, gaze: Vector3?, quick: boolean?, sunk: boolean?, ground: number? }?)
+function Stance.put(p: Doll, at: CFrame, s: Spec, dt: number, o: { from: CFrame?, lh: Grip?, rh: Grip?, gaze: Vector3?, quick: boolean?, sunk: boolean?, ground: number?, step: boolean? }?) -- step: стопы стоят на ступенях или на бочке, хоть и высоко
 	local man, k = p.man, p.k
 	local opt: any = o or {}
 	local tilted = at * A(0, 0, -s.tilt.X) * A(-s.tilt.Y, 0, 0)
@@ -156,6 +160,34 @@ function Stance.put(p: Doll, at: CFrame, s: Spec, dt: number, o: { from: CFrame?
 		end
 	end
 	pelvis += V3(0, math.min(lift, 1.4), 0)
+	-- Колено складывается не дальше, чем пускают толстые бёдра: на земле выше держится таз, в воздухе дальше уходит стопа.
+	local legs: any, rise = {}, 0
+	for side, f in { L = { s.lf, s.lt }, R = { s.rf, s.rt } } :: { [string]: { Vector3 } } do
+		local l = man.limbs[side .. "F"]
+		local p = at * (V3(f[1].X * (if side == "L" then -1 else 1), f[1].Y, f[1].Z) * k)
+		local air = if opt.step then 0 else ease((f[1].Y - 0.2) / 0.4)
+		legs[side] = { at = p, free = if f[2].Z ~= 0 then 0 else air }
+		if l and l.b and f[2].Z == 0 then
+			local from = (if man.root then pelvis * man.root.base * man.root.own else pelvis) * l.a.at
+			local up = V3(0, l.toe * math.sin(clamp(f[2].Y, 0, 1.2)) - l.edge.Y, 0)
+			local way = from - p - up
+			local least = math.sqrt(l.l1 ^ 2 + l.l2 ^ 2 - l.l1 * l.l2)
+			if air < 1 and not opt.sunk then
+				local low = math.sqrt(math.max(0, least * least - way.X ^ 2 - way.Z ^ 2))
+				rise = math.max(rise, (spread(way.Y, low) - way.Y) * (1 - air))
+			end
+			legs[side].way, legs[side].least = way, least
+		end
+	end
+	pelvis += V3(0, math.min(rise, 0.9), 0)
+	for _, f in legs do
+		if f.way and f.free > 0 then
+			local way = f.way + V3(0, math.min(rise, 0.9), 0)
+			local far = way.Magnitude
+			local dir = if far > 0.05 then (way / far + pelvis.UpVector * 0.35 * clamp(1.4 - far / f.least, 0, 1)).Unit else pelvis.UpVector
+			f.at -= (dir * spread(far, f.least) - way) * f.free
+		end
+	end
 	p.last = pelvis
 	local chest = A(0, s.back.Y, 0) * A(-s.back.X, 0, -s.back.Z)
 	-- Где грудь окажется: от неё считаются кисти.
@@ -179,7 +211,7 @@ function Stance.put(p: Doll, at: CFrame, s: Spec, dt: number, o: { from: CFrame?
 	local _, yaw = at:ToOrientation()
 	for side, f in { L = { s.lf, s.lt }, R = { s.rf, s.rt } } :: { [string]: { Vector3 } } do
 		local x = if side == "L" then -1 else 1
-		feet[side] = { at = at * (V3(f[1].X * x, f[1].Y, f[1].Z) * k), yaw = yaw - x * f[2].X, roll = f[2].Y, seat = if f[2].Z ~= 0 then f[2].Z else nil }
+		feet[side] = { at = legs[side].at, free = legs[side].free, yaw = yaw - x * f[2].X, roll = f[2].Y, seat = if f[2].Z ~= 0 then f[2].Z else nil }
 	end
 	local gaze: Vector3? = opt.gaze
 	if not gaze then

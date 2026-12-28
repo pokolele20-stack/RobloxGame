@@ -86,7 +86,7 @@ function Man.climb(roll: number, walk: number, t: number, start: CFrame, b: Body
 	end
 	s.lf, s.rf = foot_(lf, lb), foot_(rf, rb)
 	s.lt, s.rt = V3(0.25, 0.1, 0), V3(0.25, 0.1, 0)
-	local o: any = { quick = true, sunk = true, ground = -50 }
+	local o: any = { quick = true, sunk = true, ground = -50, step = true }
 	local function grip(r: number, lift: number, x: number): any
 		local h = (r + (if b.k > 0.9 then 3 else 2)) * H
 		return { at = Y * V3(0.85 * x, min(h, top), ladder + 0.12 + 0.4 * lift), w = 1 }

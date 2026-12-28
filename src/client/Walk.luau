@@ -9,7 +9,7 @@ local Gait = require(script.Parent.Gait)
 local Walk = { mill = false, off = {} :: { [any]: boolean? } } -- mill: свой персонаж на дорожке
 local FAR = 120 -- дальше обычная анимация: разницы не видно
 type Part = { motor: any, base: CFrame?, back: CFrame? }
-type One = { char: Model, root: BasePart, hum: Humanoid, body: Gait.Body, g: Gait.Gait, parts: { [string]: Part }, own: { [string]: boolean }?, w: number, ask: number, emote: boolean, level: number, skip: number }
+type One = { char: Model, d: Double.Double, root: BasePart, hum: Humanoid, body: Gait.Body, g: Gait.Gait, parts: { [string]: Part }, own: { [string]: boolean }?, w: number, ask: number, emote: boolean, level: number, skip: number }
 local all: { [Player]: One | Model } = {} -- просто модель: тело без колен или ещё не собралось
 local later = 0
 local params = RaycastParams.new()
@@ -45,7 +45,7 @@ local function measure(char: Model): One?
 		end
 		own = set
 	end
-	return { char = char, root = d.root, hum = hum, body = body, g = Gait.new(body, math.random() * 60), parts = parts, own = own, w = 0, ask = 0, emote = false, level = 9, skip = 0 }
+	return { char = char, d = d, root = d.root, hum = hum, body = body, g = Gait.new(body, math.random() * 60), parts = parts, own = own, w = 0, ask = 0, emote = false, level = 9, skip = 0 }
 end
 
 local function emote(one: One): boolean
@@ -128,7 +128,7 @@ function Walk.step(dt: number)
 		if not char then
 			all[player] = nil
 			continue
-		elseif not one or (one.char or one) ~= char or (not one.char and fresh) then
+		elseif not one or (one.char or one) ~= char or fresh and (not one.char or not Double.same(one.d)) then
 			one = measure(char) or char
 			all[player] = one
 		end

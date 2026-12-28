@@ -8,11 +8,11 @@ local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local clamp, sqrt, max, min, abs = math.clamp, math.sqrt, math.max, math.min, math.abs
 
 type Bone = { motor: any, live: boolean?, base: CFrame, at: Vector3, turn: CFrame, own: CFrame, was: CFrame? }
-type Limb = { a: Bone, b: Bone?, c: Bone?, v1: Vector3, v2: Vector3, edge: Vector3, l1: number, l2: number, side: number, arm: boolean, side0: Vector3?, dir0: Vector3?, hand: Vector3?, heel: number? }
+type Limb = { a: Bone, b: Bone?, c: Bone?, v1: Vector3, v2: Vector3, edge: Vector3, l1: number, l2: number, side: number, arm: boolean, side0: Vector3?, dir0: Vector3?, hand: Vector3?, heel: number?, toe: number, back: number } -- toe, back: от щиколотки до носка и до пятки
 export type Man = { d: Double.Double, limbs: { [string]: Limb }, root: Bone?, waist: Bone?, neck: Bone?, stand: number, chest: CFrame, pelvis: CFrame, head: CFrame, hip: { Vector3 }, look: Vector3 }
 -- at и n: куда приходит низ кисти и куда смотрит поверхность под ней. turn: насколько ладонь ложится по поверхности.
 export type Hand = { at: Vector3, n: Vector3?, turn: number, pole: Vector3?, swing: number? }
-export type Foot = { at: Vector3, yaw: number, roll: number, seat: number?, stay: boolean? } -- at: точка под щиколоткой на земле, roll: больше нуля пятка вверх
+export type Foot = { at: Vector3, yaw: number, roll: number, seat: number?, stay: boolean?, free: number? } -- at: точка под щиколоткой на земле, roll: больше нуля пятка вверх, free: стопа в воздухе и держится голени
 export type Body = { pelvis: CFrame, chest: CFrame, gaze: Vector3?, tilt: number, nod: number, hands: { L: Hand, R: Hand }, feet: { L: Foot, R: Foot }, quick: boolean?, behind: boolean?, from: CFrame? } -- behind: цель бывает за спиной
 
 local NAMES: { [string]: { string } } = {
@@ -43,12 +43,13 @@ function Man.new(d: Double.Double): Man
 			local tip = d.model:FindFirstChild(n[4]) :: BasePart
 			local edge = V3(0, -tip.Size.Y / 2, 0)
 			local v1 = (a.base.Rotation * a.own * b.base).Position
+			local mid = (c.base.Rotation * c.own).Position.Z
 			local v2 = (b.base.Rotation * b.own * c.base).Position
-			limbs[name] = { a = a, b = b, c = c, v1 = v1, v2 = v2, edge = (c.base.Rotation * c.own * edge), l1 = v1.Magnitude, l2 = v2.Magnitude, side = side, arm = arm }
+			limbs[name] = { a = a, b = b, c = c, v1 = v1, v2 = v2, edge = (c.base.Rotation * c.own * edge), l1 = v1.Magnitude, l2 = v2.Magnitude, side = side, arm = arm, toe = tip.Size.Z / 2 - mid, back = tip.Size.Z / 2 + mid }
 		elseif a then
 			local tip = d.model:FindFirstChild(n[5]) :: BasePart
 			local v1 = if tip then (a.base.Rotation * a.own * CF(0, -tip.Size.Y / 2, 0)).Position else V3(0, -2, 0)
-			limbs[name] = { a = a, v1 = v1, v2 = Vector3.zero, edge = Vector3.zero, l1 = v1.Magnitude, l2 = 0, side = side, arm = arm }
+			limbs[name] = { a = a, v1 = v1, v2 = Vector3.zero, edge = Vector3.zero, l1 = v1.Magnitude, l2 = 0, side = side, arm = arm, toe = 0.5, back = 0.5 }
 		end
 	end
 	local self: Man = { d = d, limbs = limbs, root = bone(d, "Root") or bone(d, "RootJoint"), waist = bone(d, "Waist"), neck = bone(d, "Neck"), stand = d.stand, chest = CFrame.identity, pelvis = CFrame.identity, head = CFrame.identity, hip = {}, look = V3(0, 0, -1) }
@@ -251,7 +252,7 @@ function Man.pose(m: Man, b: Body, dt: number)
 		local full = (l.l1 + l.l2) * 0.995
 		local ankle, sole = Vector3.zero, CFrame.identity
 		local function stand(roll: number): number
-			local toe = V3(0, 0, if roll > 0 then -0.42 else 0.42)
+			local toe = V3(0, 0, if roll > 0 then -0.85 * l.toe else 0.85 * l.back)
 			sole = face * A(-roll, 0, 0)
 			ankle = f.at + face * toe + sole * (V3(0, high1, 0) - toe)
 			return (ankle - from).Magnitude
@@ -298,6 +299,9 @@ function Man.pose(m: Man, b: Body, dt: number)
 			bend()
 		end
 		ankleTurn = ankleTurn:Lerp(A(-1.2, 0, 0), lay)
+		if f.free and f.free > 0 then -- в воздухе стопа не держится за землю: носок чуть вытянут по голени
+			ankleTurn = ankleTurn:Lerp(A(-0.2 - 0.45 * clamp(f.roll, 0, 1), 0, 0), f.free)
+		end
 		local fast = if f.stay then 18 else QUICK
 		slow(l.a, low.Rotation:Inverse() * r1, dt, fast)
 		slow(l.b :: Bone, (r1 * l.a.turn):Inverse() * r2, dt, fast)
