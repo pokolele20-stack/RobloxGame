@@ -2738,12 +2738,16 @@ local function admin()
 	check("админ: всем видно, кто вошёл", till(function() return shows(L.t("admin_in", player.DisplayName), "Pops") end, 3), screenNow())
 	check("админ: метка над головой", till(function() return player.Character.Head:FindFirstChild("AdminTag") end, 3) and not friend.Character.Head:FindFirstChild("AdminTag"))
 	till(function() return not shows(L.t("admin_in", player.DisplayName), "Pops") end, 8)
-	-- Скорость за проверку выросла, и карточка нового мира могла выйти поверх лагеря.
-	local news = C.gui.Guide:FindFirstChild("Close", true)
-	if news then
-		press(news)
+	-- Скорость за проверку выросла, и карточка нового мира или предложение могли выйти поверх лагеря.
+	for _, layer in { C.gui.Guide, C.gui.Offer } do
+		local close = layer:FindFirstChild("Close", true)
+		if close then
+			press(close)
+		end
 	end
 	-- Нажатие на строку списка открывает этого игрока.
+	local seen = till(function() return find(friend.DisplayName, C.gui.Camp) end)
+	check("админ: список игроков на экране", seen ~= nil, screenNow())
 	tap("админ: игрок из списка справа", till(function() return find(friend.DisplayName, C.gui.Camp) end), function() return title() == L.t("admin") and win(L.t("admin_give")) end)
 	press(cross())
 	task.wait(0.4)
