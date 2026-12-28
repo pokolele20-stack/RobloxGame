@@ -113,6 +113,9 @@ do
 	check("у кого мяча нет, тому не бросают", offer("phoenix:normal:10", 9) == count + 2) check("у кого угощения нет, того не кормят", offer("sun_lion:normal:10", 8) == count + 2)
 	check("номер между сценами не принят", offer("storm_wolf:normal:10", 7) == count + 2)
 	pass(30) people[a].at = people[b].at pet(a, 1, "chief", 8, x, z, 1) check("своего тоже можно", #sent == count + 3 and sent[#sent].by == 1)
+	pass(30) set(2) to("chief", 2, 6) a.attrs.Down = string.format("%.2f:4:0:0:0:1::storm_wolf.normal.|frost_jerboa.gold.|", clock)
+	pet(b, 1, "chief", 8, x, z, 1) pet(b, 1, "chief", 9, x, z, 1) pet(b, 1, "chief", 1, x, z, 1) check("носит ящики с шара: ни угостить, ни бросить мяч, ни погладить", #sent == count + 3)
+	pass(16) set(2) to("chief", 2, 6) pet(b, 1, "chief", 8, x, z, 1) check("ящики донёс: можно", #sent == count + 4) a.attrs.Down = nil count += 1
 	pass(30) set(2) to("chief", 2, 40) pet(b, 1, "chief", 8, x, z, 1) check("угостить издалека нельзя", #sent == count + 3)
 	people[d] = nil
 end

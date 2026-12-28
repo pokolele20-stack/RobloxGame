@@ -41,6 +41,32 @@ if string.find("--ARG", "blink") then -- числа: игрок день ход�
 	end
 	return done()
 end
+if string.find("--ARG", "crates") then -- шар сел, волк носит ящики: во дворе его нет, кнопок тоже, потом приходит домой
+	local function look(secs)
+		local on, there = false, false
+		for _ = 1, secs * 30 do
+			now += 1 / 30
+			local pet = Yard.all[me] and Yard.all[me].by.chief
+			there = pet ~= nil
+			local stand = if pet then Vector3.new(pet.at.Position.X + 6, 3, pet.at.Position.Z - 4) else char:GetPivot().Position
+			char:PivotTo(CFrame.lookAt(stand, if pet then pet.at.Position * Vector3.new(1, 0, 1) + Vector3.new(0, 3, 0) else stand + Vector3.zAxis))
+			cam.CameraType, cam.FieldOfView = Enum.CameraType.Scriptable, 70
+			cam.CFrame = CFrame.lookAt(stand + Vector3.new(9, 8, -9), stand + Vector3.new(0, 3, 0))
+			World.update(1 / 30) Camp.update(1 / 30, true) Hud.campUpdate(1 / 30) Yard.tick(1 / 30) Rig.flush()
+			local layer = gui:FindFirstChild("YardAsk", true)
+			on = layer ~= nil and layer:FindFirstChildWhichIsA("Frame").Visible
+		end
+		return there, on and Yard.all[me].by[Yard.all[me].near].s
+	end
+	local all = "storm_wolf:normal:10,frost_jerboa:normal:10"
+	me.attrs.Home = all
+	print("до шара: волк во дворе, кнопки у", look(3))
+	me.attrs.Home = "frost_jerboa:normal:10"
+	print("в корзине: волк во дворе, кнопки у", look(2))
+	me.attrs.Down = string.format("%.2f:4:0:0:0:1::storm_wolf.normal.|", now) me.attrs.Home = all
+	print("носит ящики: волк во дворе, кнопки у", look(8)) print("ещё носит: волк во дворе, кнопки у", look(5)) print("донёс: волк во дворе, кнопки у", look(5))
+	return done()
+end
 for i, role in { "chief", "imp" } do
 	local pet = Yard.all[me] and Yard.all[me].by[role]
 	for _ = 1, 60 do

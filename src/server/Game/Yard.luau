@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rules = require(Shared.Yard)
 local Plots = require(Shared.Plots)
+local Trek = require(Shared.Trek)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local P = require(script.Parent.Profile)
 local Duels = require(script.Parent.Duels)
@@ -68,7 +69,7 @@ local function pet(player: Player, id: number, role: string, n: number, x: numbe
 		return
 	end
 	local who: string? = nil
-	for _, one in Rules.home(owner:GetAttribute("Home") :: string?) do
+	for _, one in Rules.home(Trek.landed((owner:GetAttribute("Home") :: string?) or "", owner:GetAttribute("Down") :: string?, now)) do
 		who = if one.role == role then one.s else who
 	end
 	local long = who and Rules.time(who, n)

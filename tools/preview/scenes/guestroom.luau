@@ -14,6 +14,9 @@ local ways = { { "storm_wolf", 9, "WolfBall" }, { "night_panther", 8, "PantherTr
 local only, crew = tonumber(string.match("--ARG", "%d")), string.find("--ARG", "t") ~= nil
 if crew then me.attrs.Team = "shatter_bull:normal:20,hoop_cobra:normal:20,shatter_bull:gold:20,hoop_cobra:ice:20" end
 local walks, near = 0, -99
+local Bluff = require(Shared.Bluff)
+local front = yard:PointToObjectSpace((Bluff.frame(1) * CFrame.new(0, 0, Bluff.STAIRS.low)).Position).Z
+local ledge, lens = 999, 999
 for level = only or 1, only or 3 do
 	for _, w in ways do
 		local s, n = w[1], w[2]
@@ -22,7 +25,7 @@ for level = only or 1, only or 3 do
 		local rest = {} for _, o in { "moss_shoebill", "frost_jerboa", "storm_wolf" } do if Rules.ROLE[o] ~= role then table.insert(rest, o .. ":normal:10") end end
 		me.attrs.Best, me.attrs.Rebirths, me.attrs.Home, me.UserId = 1, ({ 0, 1, 3 })[level], s .. ":normal:10," .. table.concat(rest, ","), 1
 		Yard.drop(me)
-		local worst, bad, many, told, hid, hides = -99, 0, 0, "", 0, 0
+		local worst, bad, many, told, hid, hides, no = -99, 0, 0, "", 0, 0, 0
 		for try = 0, 23 do
 			local d = Rules.LONG / 240
 			for _ = 1, if try == 0 then 40 else 10 do now += d WS.CurrentCamera.CFrame = CFrame.lookAt((yard * CFrame.new(0, 45, -35)).Position, (yard * CFrame.new(0, 0, 45)).Position) World.update(d) Camp.update(d, true) Yard.tick(d) end
@@ -35,7 +38,7 @@ for level = only or 1, only or 3 do
 				local at = pet.at.Position + Vector3.new(math.sin(a), 0, math.cos(a)) * 8
 				char:PivotTo(CFrame.new(at.X, 3, at.Z))
 				got = nil
-				Yard.pet(me, role, n)
+				if Yard.fits(y, pet, way) then Yard.pet(me, role, n) else no += 1 end
 				if got then
 					many += 1
 					local here, turn = Vector3.new(got[4], 0, got[5]), got[6]
@@ -44,7 +47,7 @@ for level = only or 1, only or 3 do
 						local p = here + CFrame.Angles(0, turn, 0) * Vector3.new(r.X, 0, r.Z)
 						local function hit(x, z, wide, name) local d = wide + r.Y - Vector3.new(p.X - x, 0, p.Z - z).Magnitude if d > deep then deep, what = d, name end end
 						for i, k in Land.solid(y) do hit(k[1], k[2], math.max(k[3], k[5] or 0) * 0.5, "вещь" .. i) end
-						hit(24 * -require(Shared.Plots).side(y.plot), 61, 5, "шар")
+						ledge = math.min(ledge, front - p.Z - r.Y) -- до лестницы уступа, где стройка и шар
 						for _, o in y.pets do if o ~= pet then local q = y.base:PointToObjectSpace(o.at.Position) if o.role ~= "visit" then local a, b = Rules.place(o.role, Rules.rest(o.role, o.c)) q = Vector3.new(a, 0, b) elseif o.c >= 0 then q = o.path(o.rest(o.c) % Rules.LONG).at.Position end local was = deep hit(q.X, q.Z, o.rig.height * 0.35, o.s) if o.role == "visit" then walks += 1 near = math.max(near, o.rig.height * 0.35 + r.Y - Vector3.new(p.X - q.X, 0, p.Z - q.Z).Magnitude) end end end
 						local out = math.max(math.abs(p.X) + r.Y - Rules.HALF, 3 + r.Y - p.Z, p.Z + r.Y - Rules.TO + 3)
 						if out > deep then deep, what = out, "забор" end
@@ -58,6 +61,7 @@ for level = only or 1, only or 3 do
 					for t = 0, way.long, 0.1 do
 						local cf = mod("Cuddle").camera({ way = Yard.way or way, base = base, t = t, flip = Yard.flip } :: any)
 						local eye = y.base:PointToObjectSpace(cf.Position)
+						lens = math.min(lens, front - eye.Z)
 						local dir = y.base:VectorToObjectSpace(cf.LookVector)
 						for _, w in tall do
 							local along = ((Vector3.new(w[1], 0, w[2]) - eye) * Vector3.new(1, 0, 1)):Dot((dir * Vector3.new(1, 0, 1)).Unit)
@@ -74,8 +78,9 @@ for level = only or 1, only or 3 do
 				if y.scene then y.scene = nil end y.stop = nil
 			end
 		end
-		print(string.format("ступень %d %s: сцен %d, задевает больше 0,8: %d, худшее %.1f, заслонено %d сцен, %.1f с%s", level, w[3], many, bad, worst, hid, hides, string.sub(told, 1, 900)))
+		print(string.format("ступень %d %s: сцен %d, не предложено %d, задевает больше 0,8: %d, худшее %.1f, заслонено %d сцен, %.1f с%s", level, w[3], many, no, bad, worst, hid, hides, string.sub(told, 1, 900)))
 	end
 end
+print("ступень: до лестницы уступа сцене", ledge, "камере", lens)
 print("ступень: гулял зверь из упряжки, проверок", walks, "ближе всего к сцене", near)
 return done()

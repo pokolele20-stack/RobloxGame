@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rules = require(Shared:WaitForChild("Yard"))
+local Trek = require(Shared:WaitForChild("Trek"))
 local PetData = require(Shared:WaitForChild("PetData"))
 local Plots = require(Shared:WaitForChild("Plots"))
 local Zones = require(Shared:WaitForChild("Zones"))
@@ -340,8 +341,6 @@ local function around(y: Item, pet: Life.Pet, near: boolean): ({ Vector3 }, { Ve
 			table.insert(firm, V3(k[1], max(k[3], k[5] or 0) * 0.5, k[2]))
 			table.insert(bars, V3(k[1], max(k[3], k[5] or 0) * 0.6, k[2]))
 		end
-		table.insert(bars, V3(24 * -Plots.side(y.plot), 5, 61)) -- место шара
-		table.insert(firm, bars[#bars])
 		for _, p in Env.players() do
 			local who = p ~= Env.player and p.Character and p.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if who then
@@ -419,7 +418,8 @@ local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3, here
 			cost += 6 * (max(0, abs(p.X) + r.Y - HALF) + max(0, 4 + r.Y - p.Z) + max(0, p.Z + r.Y - OVER) + 8 * (Rules.high(p.X, p.Z) - Rules.FLOOR))
 		end
 		if near and cost < most then
-			cost += 60 * max(0, deep(way, here, turn, firm) - TIGHT + 0.2)
+			local into = deep(way, here, turn, firm)
+			cost += 60 * max(0, into - TIGHT + 0.2) + (if into < TIGHT then 0 else 1000)
 		end
 		if cost < most then
 			best, most = turn, cost
@@ -991,7 +991,7 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 		yards[player] = y
 		Land.build(y, worlds, stars)
 	end
-	local home = if y.look then (player:GetAttribute("Home") :: string?) or "" else y.home
+	local home = if y.look then Trek.landed((player:GetAttribute("Home") :: string?) or "", player:GetAttribute("Down") :: string?, Yard.now()) else y.home
 	y.look = false
 	if y.home ~= home and not y.scene and not y.todo[1] then
 		y.home = home
