@@ -111,7 +111,7 @@ local function sneak(i: number, start: CFrame, goal: CFrame, t: number, k: numbe
 	end
 	local e = t - come
 	if e < 0 then
-		local w = Steps.go(start, pick, clamp((t - 0.04) / max(come - 0.2, 0.1), 0, 1), k, 1.8 * k, 0.45, 0.42 * k, 0.25, nil, nil, around("come" .. i, start, pick))
+		local w = Steps.go(start, pick, 1 - (1 - clamp((t - 0.04) / max(come - 0.2, 0.1), 0, 1)) ^ 1.3, k, 1.8 * k, 0.45, 0.42 * k, 0.25, nil, nil, around("come" .. i, start, pick))
 		local s = of({ hip = V3(0.08 * w.sway, -0.14 + 0.1 * w.bob, 0), lean = V3(0.25, 0, 0.06 * w.sway), back = V3(0.12, 0.12 * w.sway, 0), look = V3(0, -0.15, 0), lf = w.lf, rf = w.rf, lt = w.lt, rt = w.rt })
 		local swing = V3(0, 0, 0.55 * w.sway)
 		arms(s, V3(0.6, -1.1, -0.5) + swing, V3(0.6, -1.1, -0.5) - swing)
