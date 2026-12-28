@@ -260,8 +260,8 @@ if what == "go" then
 			local w = t * 21
 			for i, n in { "L", "R" } do
 				local g = if i == 1 then 0 else pi
-				node(bun, "LegB" .. n .. "1", 0.5 * kick + (0.85 * kick + 0.5 * hang) * sin(w * (1 - 0.35 * hang) + g), 0, 0.35 * kick * (i * 2 - 3)) node(bun, "LegB" .. n .. "2", -0.5 * kick + 0.7 * kick * sin(w + g + 1), 0, 0)
-				node(bun, "Arm" .. n .. "1", 0.3 * kick + 0.8 * kick * sin(w * 1.1 + g + 0.6) + 0.5 * hang, 0, (i * 2 - 3) * (0.9 * kick + 0.5 * hang)) 
+				node(bun, "LegB" .. n .. "1", 0.55 * kick + (0.5 * kick + 0.5 * hang) * sin(w * (1 - 0.35 * hang) + g), 0, 0.35 * kick * (i * 2 - 3)) node(bun, "LegB" .. n .. "2", -0.5 * kick + 0.7 * kick * sin(w + g + 1), 0, 0)
+				node(bun, "Arm" .. n .. "1", -0.7 * kick + 0.55 * kick * sin(w * 1.1 + g + 0.6) + 0.5 * hang, 0, (i * 2 - 3) * (1.2 * kick + 0.5 * hang)) 
 				node(bun, "Ear" .. n .. "1", -0.5 * kick + 0.25 * kick * sin(w * 0.5 + g) - 0.2 * hang, 0, (i * 2 - 3) * (0.7 * kick)) node(bun, "Ear" .. n .. "2", -0.4 * kick, 0, (i * 2 - 3) * 0.3 * kick)
 			end
 			node(bun, "Head", 0.35 * kick + 0.1 * sin(w * 0.5) * kick, 0.35 * kick * sin(t * 5), 0) node(bun, "Jaw", -0.45 * kick, 0, 0)
@@ -312,7 +312,7 @@ if what == "go" then
 		else bun.pack:place(on) end
 	end)
 	cues = { { 1.84, function() snowburst(J.X, 0.2, J.Z, 10, 0.7, 7) end }, { SLAM, function() snowburst(J.X + 1.9, 0.3, J.Z - 0.2, 34, 1.5, 15, 88) FxRec.shake(0.5) end }, { 3.12, function() snowburst(J.X + 1.9, 0.2, J.Z - 0.2, 8, 0.8, 6) end }, { 6.06, function() snowburst(0.9, 0.2, 12.4, 10, 0.7, 6) end } }
-	camera = lens({ { 0, V3(5.2, 5.4, -3.6), V3(-0.8, 3.2, 9), 50 }, { 0.9, V3(5.2, 5.0, -3.4), V3(-0.4, 3.6, 9), 50 }, { 1.7, V3(5.0, 3.6, -1.8), V3(0.2, 3.3, 10), 48 }, { 2.6, V3(2.2, 3.0, 0.4), V3(0.7, 2.7, 10.6), 42 }, { 3.0, V3(1.8, 3.4, 1.0), V3(1.5, 2.2, 10.8), 34 }, { 4.1, V3(1.5, 3.2, 1.4), V3(1.8, 2.4, 10.8), 35 }, { 5.0, V3(3.2, 3.2, -1.6), V3(1.6, 3.2, 11.5), 52 }, { 6.2, V3(1.8, 3.8, -2.4), V3(1.2, 3.2, 12), 54 }, { 7.6, V3(0.6, 5.4, -4.6), V3(0.2, 4.0, 14), 60 }, { 10.6, V3(-0.6, 8.2, -7.5), V3(-0.6, 8.5, 22), 66 } })
+	camera = lens({ { 0, V3(5.2, 5.4, -3.6), V3(-0.8, 3.2, 9), 50 }, { 0.9, V3(5.2, 5.0, -3.4), V3(-0.4, 3.6, 9), 50 }, { 1.7, V3(5.0, 3.6, -1.8), V3(0.2, 3.3, 10), 48 }, { 2.6, V3(2.2, 3.0, 0.4), V3(0.7, 2.7, 10.6), 42 }, { 3.0, V3(1.8, 3.4, 1.0), V3(3.1, 2.3, 10.8), 34 }, { 4.1, V3(1.5, 3.2, 1.4), V3(3.2, 2.5, 10.8), 36 }, { 5.0, V3(3.2, 3.2, -1.6), V3(2.0, 3.2, 11.5), 52 }, { 6.2, V3(1.8, 3.8, -2.4), V3(1.2, 3.2, 12), 54 }, { 7.6, V3(0.6, 5.4, -4.6), V3(0.2, 4.0, 14), 60 }, { 10.6, V3(-0.6, 8.2, -7.5), V3(-0.6, 8.5, 22), 66 } })
 	run(10.4)
 end
 if what == "back" then
@@ -331,7 +331,7 @@ if what == "back" then
 	local headTop = function() return man.flat.Position.Y - G.Position.Y end
 	-- Зайчик выныривает на макушку игрока со звездой над головой.
 	local star = Rig.new("res_star") star = Rig.new("res_star", 2.3) star:place(CF(0, -300, 0))
-	local SEAT = V3(0, 5.15, 3)
+	local SEAT = V3(0, 4.35, 3)
 	bun.post = function(t, at)
 		if t < 3.7 then
 			local k = hill(t, 2.5, 2.8, 3.6, 3.7)
