@@ -253,6 +253,48 @@ elseif what == "beside" then
 		if i % 20 == 0 then shot(`beside{i // 20}`, "3d") end
 	end
 	return done()
+elseif what == "bye" then
+	-- bye_1_start: чужие сани с обочины. На второй секунде друг прыгает на хранителя, на четвёртой спрыгивает каюр: дуги, комья, пустые сани.
+	local third = person("Mika", { Running = true, Rides = 22, Plot = 3, Team = "frost_narwhal:normal:12", Sled = "sled_start" }, human("3FA34D", "C68642", "2B2B4A", "block")) third.UserId = 33
+	table.insert(env.players, third)
+	for k, v in { Running = true, Pal = 33, Bails = 0, Team = "storm_wolf:normal:25,snow_markhor:normal:25", Sled = sled, Plot = 2 } do pal.attrs[k] = v end
+	root.CFrame = CFrame.new(0, -600, 0)
+	local Way = mod("Path")
+	for i = 1, 210 do
+		if i == 60 then pal.attrs.Pal, third.attrs.Rides, third.attrs.Running = nil, nil, false end
+		if i == 120 then pal.attrs.Running, pal.attrs.Bails = false, 1 end
+		local d = 300 + math.min(i, 120) * 2
+		if i < 120 then other.HumanoidRootPart.CFrame = Way.frame(d, 4, 0) * CFrame.new(0, 5.5, 0) end
+		local f = Way.frame(d + (if i > 120 then 26 else 0), 4, 0)
+		cam.CFrame, cam.FieldOfView = CFrame.lookAt((f * CFrame.new(-34, 16, -26)).Position, (f * CFrame.new(6, 5, 4)).Position), 60
+		frame(1 / 30, true)
+		snap()
+		if i % 12 == 0 then task.wait() end
+	end
+elseif what == "glow" then
+	-- glow_1_start: белый контур друга у каюра снимается при любом исходе. Печатает ok и FAIL.
+	local function lines() local n = 0 for _, o in game:GetDescendants() do local good, is = pcall(o.IsA, o, "Highlight") if good and is then n += 1 end end return n end
+	local before, bad = lines(), 0
+	local function check(name, cond, note) if not cond then bad += 1 end print((if cond then "ok   " else "FAIL ") .. name, note or "") end
+	local ends = {
+		{ "сцена доиграна", function() go(7) end },
+		{ "друг вышел", function() PairView.gone() go(0.1) end },
+		{ "каюр ушёл в лагерь", function() RunView.leave() end },
+		{ "заезд кончился", function() RunView.stop() end },
+		{ "вторая сцена поверх первой", function() Hop.clear() end },
+		{ "каюр спрыгнул следом", function() Hud.bail_() go(0.2) Hud.bail_() go(9) end },
+	}
+	for _, e in ends do
+		begin(true) hold = 60 go(8) hold = nil
+		local ok = RunView.hop()
+		go(1.6)
+		check(e[1] .. ": во время прыжка контур один", ok and lines() == before + 1, `{lines() - before} hop={ok} on={Hop.on()}`)
+		e[2]()
+		check(e[1] .. ": контура нет", lines() == before, lines() - before)
+		pcall(RunView.leave) task.wait(1.5)
+	end
+	check("итого", bad == 0, `ошибок {bad}`)
+	return done()
 elseif what == "bail" then
 	_G.Tint = true
 	-- Каюр спрыгивает с саней.

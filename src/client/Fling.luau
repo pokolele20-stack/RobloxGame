@@ -176,6 +176,12 @@ local off = 1 -- с какой стороны от хранителя он па�
 local pile: { { part: BasePart, size: Vector3, mid: Vector3 } } = {}
 local zone = 1
 local glow: Highlight? = nil
+local function dark()
+	if glow then
+		glow:Destroy()
+		glow = nil
+	end
+end
 local loosed: number? = nil -- когда его отлепили
 local nose = Vector3.zero -- сглажено для камеры
 local view: { rel: CFrame, fov: number } = { rel = CFrame.identity, fov = 70 }
@@ -1086,7 +1092,11 @@ function Fling.update(dt: number): boolean
 			release()
 		end
 	end
-	return t >= throw + toss + (if on.watch then LIE else 0)
+	local over = t >= throw + toss + (if on.watch then LIE else 0)
+	if over then
+		dark()
+	end
+	return over
 end
 function Fling.view(): (CFrame, number)
 	return chase(0)
@@ -1106,10 +1116,7 @@ function Fling.clear()
 	end
 	on = nil
 	Guard.flank, Guard.turn = 0, 0
-	if glow then
-		glow:Destroy()
-		glow = nil
-	end
+	dark()
 	for _, ball in stare do
 		ball:Destroy()
 	end

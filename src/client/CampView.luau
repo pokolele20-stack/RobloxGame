@@ -23,6 +23,7 @@ local Path = require(script.Parent.Path)
 local Yard = require(script.Parent.Yard)
 local Animator = require(script.Parent.Animator)
 local Double = require(script.Parent.Double)
+local Bye = require(script.Parent.Bye)
 local PairFilm = require(script.Parent.PairFilm)
 local CampBo = require(script.Parent.CampBo)
 local TrackView = require(script.Parent.TrackView)
@@ -52,6 +53,7 @@ type Plot = {
 	pal: Double.Double?, palId: number?, -- друг на задке саней
 	goes: TextLabel?, -- «скорость саней» на вывеске дорожки: видно, зачем бегать
 	buried: boolean, -- упряжка спрятана под снегом
+	bails: number?, was: { number }?, -- сколько раз хозяин спрыгивал; где, на какой полосе и как быстро его сани ехали в прошлом кадре
 	todo: { () -> () }, -- какие звери ещё не построены: по одному за кадр
 	fast: number?, -- скорость саней, которая сейчас написана на вывеске
 }
@@ -749,7 +751,12 @@ local function passenger(player: Player, plot: Plot)
 	local id = if plot.party and not plot.buried then player:GetAttribute("Pal") :: number? else nil
 	if plot.palId ~= id then
 		if plot.pal then
-			Double.destroy(plot.pal)
+			local was = plot.was
+			if not id and was and plot.party and not plot.buried and player:GetAttribute("Running") == true then
+				Bye.throw(plot.pal, plot.pal.root.CFrame, was[3], if was[2] < 0 then -1 else 1) -- прыгнул на хранителя: того сосед не видит, только дугу и ком
+			else
+				Double.destroy(plot.pal)
+			end
 			plot.pal = nil
 		end
 		plot.palId = id
@@ -782,8 +789,23 @@ local function other(player: Player, plot: Plot, dt: number, near: number?)
 	if player:GetAttribute("Running") ~= true or far > SEEN + 100 and far < 1e5 then
 		lastX[player] = nil
 		if plot.party then
-			plot.party:destroy()
-			plot.party = nil
+			local was = plot.was
+			if was and char and not plot.buried and ((player:GetAttribute("Bails") :: number?) or 0) > (plot.bails or 0) and (plot.party.frame.Position - Env.camera().CFrame.Position).Magnitude < 500 then
+				-- Спрыгнул сам: вместо пропавших саней прыжок, ком у дороги и пустые сани вдаль.
+				local side = if was[2] < 0 then -1 else 1
+				local who = Double.cast(char)
+				if who then
+					Bye.throw(who, plot.party.frame * CFrame.new(plot.party.seat) * CFrame.new(0, 1.2, -1.5), was[3], side)
+				end
+				if plot.pal then
+					Bye.throw(plot.pal, plot.pal.root.CFrame, was[3], -side)
+					plot.pal = nil
+				end
+				Bye.roll(plot.party, was[1], was[2], was[3])
+			else
+				plot.party:destroy()
+			end
+			plot.party, plot.was = nil, nil
 		end
 		passenger(player, plot)
 		return
@@ -840,7 +862,9 @@ local function other(player: Player, plot: Plot, dt: number, near: number?)
 	lastX[player] = x
 	local speed = root.AssemblyLinearVelocity.Magnitude
 	local y = if plot.buried then -500 else math.clamp(at.Y - cy - 5.5, 0, 30)
-	plot.party:update(dt, d, x, y, if speed < 1000 then math.max(30, speed) else 30, math.clamp((x - before) / math.max(dt, 0.001), -60, 60), "run", nil, nil, bones)
+	local v = if speed < 1000 then math.max(30, speed) else 30
+	plot.bails, plot.was = (player:GetAttribute("Bails") :: number?) or 0, { d, x, v }
+	plot.party:update(dt, d, x, y, v, math.clamp((x - before) / math.max(dt, 0.001), -60, 60), "run", nil, nil, bones)
 	passenger(player, plot)
 end
 
@@ -1188,6 +1212,7 @@ function Camp.update(dt: number, inCamp: boolean)
 	local seen: { [Player]: boolean } = {}
 	local busy = false -- за кадр строится один зверь на весь лагерь
 	frames += 1
+	Bye.update(dt)
 	local now = Workspace:GetServerTimeNow()
 	local t = os.clock()
 	local me = Env.player.Character and Env.player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
