@@ -82,7 +82,7 @@ local function pet(player: Player, id: number, role: string, n: number, x: numbe
 	end
 	local px, pz = Rules.place(role, clock)
 	local me = Plots.yard(plotOf(owner)):PointToObjectSpace(at)
-	if (Vector3.new(me.X - px, 0, me.Z - pz)).Magnitude > Rules.REACH + 12 or (Vector3.new(x - px, 0, z - pz)).Magnitude > 14 then -- до шести зверь сторонится соседей, на бегу тормозит ещё шагов пять
+	if (Vector3.new(me.X - x, 0, me.Z - z)).Magnitude > Rules.REACH + 20 or (Vector3.new(x - px, 0, z - pz)).Magnitude > 34 then -- после сцены зверь ещё догоняет свой путь: место считается от гостя
 		return
 	end
 	local time = Rules.TURN + times[n]
