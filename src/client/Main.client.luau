@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local LocalizationService = game:GetService("LocalizationService")
+local LogService = game:GetService("LogService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -54,6 +55,23 @@ local Lake = require(script.Parent.Lake)
 local L = require(script.Parent.L10n)
 
 local player = Env.player
+-- Ошибки на телефоне игрока отсюда не видны: первые несколько уходят на сервер без имён (Faults).
+do
+	local sent: { [string]: boolean }, many = {}, 0
+	LogService.MessageOut:Connect(function(text: string, kind: Enum.MessageType)
+		if kind ~= Enum.MessageType.MessageError or many >= 6 then
+			return
+		end
+		for _, one in Env.players() do
+			text = string.gsub(text, one.Name, "player")
+		end
+		text = string.sub(text, 1, 400)
+		if not sent[text] then
+			sent[text], many = true, many + 1
+			Net.Send("Fault", text)
+		end
+	end)
+end
 -- Язык и настройки известны до постройки экрана: другой язык включается при следующем входе.
 State.load()
 Ui.auto = L.choose(State.data.settings.ru == true, LocalizationService.RobloxLocaleId)

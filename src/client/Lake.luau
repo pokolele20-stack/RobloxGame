@@ -883,7 +883,7 @@ function Lake.pose(dt: number)
 		if one.char.Parent and one.w > 0 then
 			local way = one.root.Position - eye.Position
 			if player == Env.player or way.Magnitude < SEE and (way.Magnitude < 14 or way:Dot(eye.LookVector) > 0) then
-				pose(one, dt)
+				Env.safe(pose, one, dt)
 			end
 		end
 	end

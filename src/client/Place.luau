@@ -258,14 +258,14 @@ function Place.pose(dt: number)
 	end
 	for name, def in defs do
 		if close[name] and due(name, def, eye, dt) and def.step then
-			def.step(beats[name].owed, now)
+			Env.safe(def.step, beats[name].owed, now)
 		end
 	end
 	for player, one in all do
 		if one.char.Parent and (one.mark or one.w > 0) then
 			local way = one.shown.Position - eye.Position
 			if player == Env.player or way.Magnitude < SEE and (way.Magnitude < 20 or way:Dot(eye.LookVector) > 0) then
-				pose(one, dt)
+				Env.safe(pose, one, dt)
 			end
 		end
 	end
@@ -273,7 +273,7 @@ function Place.pose(dt: number)
 		local r = beats[name]
 		if close[name] and r and r.run then
 			if def.after then
-				def.after(r.owed, now)
+				Env.safe(def.after, r.owed, now)
 			end
 			r.owed = 0
 		end
@@ -494,7 +494,7 @@ function Place.init()
 	local under = Snow.under
 	Snow.under = function(dt: number)
 		if under then
-			under(dt)
+			Env.safe(under, dt)
 		end
 		Place.pose(dt)
 	end

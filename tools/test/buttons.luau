@@ -501,7 +501,7 @@ local function join(name, id, o)
 	end
 	player = newPlayer(name, id)
 	player.Parent = Players
-	local render = signal()
+	local render, stepped = signal(), signal()
 	local before = {}
 	for _, o2 in WS:GetChildren() do
 		before[o2] = true
@@ -509,7 +509,7 @@ local function join(name, id, o)
 	C = newSide({
 		Players = setmetatable({ LocalPlayer = player }, { __index = Players }), MarketplaceService = market, UserInputService = input,
 		RunService = setmetatable({
-			RenderStepped = render,
+			RenderStepped = render, Stepped = stepped, -- в облаке Stepped сам не идёт: без подмены позы тел не считались бы
 			BindToRenderStep = function(_, _, _, fn) render:Connect(fn) end,
 			IsServer = function() return false end,
 			IsClient = function() return true end,
@@ -531,6 +531,7 @@ local function join(name, id, o)
 		while side.alive do
 			local dt = task.wait()
 			for _ = 1, if side.alive then side.speed else 0 do
+				stepped:Fire(os.clock(), dt)
 				render:Fire(dt)
 			end
 			ahead += dt * math.max(0, side.speed - 1)
@@ -4190,6 +4191,91 @@ local function guest()
 end
 
 ---------------------------------------------------------------------------
+-- 14. Тела: два игрока бегают и катаются, друг приходит по кускам, теряет детали и гибнет. Мои позы не должны останавливаться.
+-- Однажды тело, загруженное не целиком, гасило позы всех мест у всех.
+---------------------------------------------------------------------------
+local function bodies_()
+	local Place, Lake = C.mod("Place"), C.mod("Lake")
+	local root = player.Character.HumanoidRootPart
+	data.Settings.g_done = true data.Intro = true
+	sync()
+	till(function() return Place.ready end, 20)
+	local n, under = 0, C.mod("Place").pose
+	C.mod("Place").pose = function(dt) n += 1 under(dt) end
+	local friend = newPlayer("Friend", 102)
+	friend.mute, friend.Parent = true, Players
+	table.insert(here, friend)
+	Players.PlayerAdded:Fire(friend)
+	till(function() return P.get(friend) end, 10).Intro = true
+	local LakeR = server.require(RS.Shared.Lake)
+	root.Anchored = false
+	local function go(name, sec, fn)
+		local before, t = n, 0
+		while t < sec do
+			local dt = task.wait() t += dt
+			fn(t, dt)
+		end
+		check("тела: " .. name .. ", позы идут", n - before > sec * 20, n - before)
+	end
+	local fr = friend.Character.HumanoidRootPart
+	local function cam(at) if WS.CurrentCamera.CameraType ~= Enum.CameraType.Scriptable then WS.CurrentCamera.CFrame = CFrame.lookAt(at + Vector3.new(4, 8, 24), at) end end
+	local base = Vector3.new(0, 4, 90)
+	local r = Random.new(3)
+	local vel = Vector3.zero
+	go("бег обоих", 8, function(t, dt)
+		if r:NextNumber() < 0.03 then vel = Vector3.new(r:NextNumber(-30, 30), r:NextNumber(-50, 50), r:NextNumber(-30, 30)) end
+		for i, o in { root, fr } do
+			local p = o.Position + vel * dt * (if i == 1 then 1 else -1)
+			o.CFrame = CFrame.lookAlong(Vector3.new(math.clamp(p.X, -30, 30), math.clamp(p.Y, 2.9, 14), math.clamp(p.Z, 60, 120)), Vector3.new(vel.X, 0, vel.Z + 0.01))
+			o.AssemblyLinearVelocity = vel * (if i == 1 then 1 else -1)
+		end
+		cam(base)
+	end)
+	local mid = LakeR.AT + Vector3.new(10, 3, -20)
+	go("лёд обоих", 6, function(t, dt)
+		if r:NextNumber() < 0.03 then vel = Vector3.new(r:NextNumber(-30, 30), 0, r:NextNumber(-30, 30)) end
+		for i, o in { root, fr } do
+			local p = o.Position + vel * dt * (if i == 1 then 1 else -1)
+			o.CFrame = CFrame.lookAlong(Vector3.new(math.clamp(p.X, mid.X - 20, mid.X + 20), LakeR.AT.Y + LakeR.ICE + 3, math.clamp(p.Z, mid.Z - 20, mid.Z + 20)), Vector3.new(vel.X, 0, vel.Z + 0.01))
+			o.AssemblyLinearVelocity = vel * (if i == 1 then 1 else -1)
+		end
+		cam(mid)
+	end)
+	fr.Anchored = true
+	local function fresh()
+		local char = Real:GetService("Players"):CreateHumanoidModelFromDescription(LOOK, Enum.HumanoidRigType.R15)
+		char.Name = "Friend"
+		return char
+	end
+	-- Друг появляется по кускам, как при загрузке с сервера
+	local char = fresh()
+	local kids = char:GetDescendants()
+	for _, o in kids do if o:IsA("AnimationConstraint") then (o :: any).Attachment1 = nil end end
+	friend.Character:Destroy() friend.Character = char char.Parent = WS
+	char.HumanoidRootPart.Anchored = true char:PivotTo(CFrame.new(mid + Vector3.new(5, 0, 0)))
+	go("друг без второго крепления", 3, function() cam(mid) end)
+	for _, name in { "LeftHand", "UpperTorso", "LeftFoot", "LowerTorso", "Head", "HumanoidRootPart" } do
+		local c = fresh()
+		c[name]:Destroy()
+		friend.Character:Destroy() friend.Character = c c.Parent = WS
+		if c.PrimaryPart then c.PrimaryPart.Anchored = true end
+		c:PivotTo(CFrame.new(mid + Vector3.new(5, 0, 0)))
+		go("друг без " .. name, 2, function() cam(mid) end)
+	end
+	local c = fresh()
+	friend.Character:Destroy() friend.Character = c c.Parent = WS c.HumanoidRootPart.Anchored = true c:PivotTo(CFrame.new(mid + Vector3.new(5, 0, 0)))
+	go("друг целый", 2, function() cam(mid) end)
+	c.LeftUpperArm:Destroy()
+	go("друг потерял руку", 2, function() cam(mid) end)
+	c.Humanoid.Health = 0
+	go("друг погиб", 2, function() cam(mid) end)
+	friend.Character = nil
+	go("друга нет", 1, function() cam(mid) end)
+	local one = Lake.all[player]
+	check("тела: на льду своя поза, а не бег Roblox", one and one.w >= 1 and one.doll.name ~= nil and one.doll.name ~= "", one and one.doll.name)
+end
+
+---------------------------------------------------------------------------
 -- 13. Есть ли в коде кнопка, которую проверка не видела или не нажала
 ---------------------------------------------------------------------------
 local places, pressed, count = {}, {}, 0
@@ -4228,6 +4314,8 @@ local ok, err = pcall(function()
 		tally()
 	elseif HALF == 13 then
 		bluff_()
+	elseif HALF == 14 then
+		bodies_()
 	elseif HALF == 5 then
 		data.Settings.g_done = true -- обучение в лагере пройдено: без этого кнопка зелий спрятана
 		sync()
