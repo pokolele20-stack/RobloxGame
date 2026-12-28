@@ -6,6 +6,8 @@ for i = 2, count do
 		Best = if i % 3 == 0 then 0 else 40000, Rebirths = if i % 3 == 1 then 3 else 0 }, nil) -- дворы всех трёх ступеней
 end
 State.set(state({ settings = {} }))
+for _, p in env.players do p.attrs.Camp = "13:0:12" end -- на уступах стоит всё, что строится
+me.attrs.Camp = "13:0:12"
 Hud.init() Windows.init() Camp.build() Hud.quiet(false)
 for _ = 1, if count > 1 then 400 else 120 do frame(1 / 30, true) end task.wait() -- дворы строятся по частям
 local lake = Client:FindFirstChild("Lake") and mod("Lake") -- места грузятся после входа
@@ -16,9 +18,10 @@ if lake then
 	print("озеро построено", lake.ready)
 	if Client:FindFirstChild("Place") then
 		local place = mod("Place")
-		for _, n in { "Doze", "Hill", "Tower", "Drums", "Spring" } do if Client:FindFirstChild(n) then mod(n).init() end end
+		for _, n in { "Doze", "Hill", "Tower", "Drums", "Spring", "Bluff" } do if Client:FindFirstChild(n) then mod(n).init() end end
 		place.init()
 		for _ = 1, 600 do place.update(1 / 30) if place.ready then break end end
+		if Client:FindFirstChild("Bluff") then for _ = 1, 600 do mod("Bluff").tick(1 / 30) end end
 		print("остальные места построены", place.ready)
 	end
 	task.wait()
@@ -30,6 +33,10 @@ local home = State.campSpawn().Position
 local from = { x = math.floor(home.X / STEP), z = math.floor(home.Z / STEP), y = under(home.X, 4, home.Z) }
 -- Обход. up: на сколько персонаж перелезает: сам или прыжком. Возвращает места, дыры, упоры в стены и места, откуда домой уже не выбраться.
 local began = os.clock()
+-- Луч, пущенный изнутри детали, её не видит: место, где тело стоит внутри твёрдого, это стена, а не пол.
+local probe = Instance.new("Part") probe.Anchored, probe.CanCollide, probe.CanQuery, probe.Size, probe.Parent = true, false, false, Vector3.new(1, 1.6, 1), WS
+local solid = OverlapParams.new() solid.RespectCanCollide = true solid.FilterDescendantsInstances = { char }
+local function inside(x, y, z) probe.CFrame = CFrame.new(x, y + KNEE + 0.9, z) return #WS:GetPartsInPart(probe, solid) > 0 end
 local function walk(ups)
 	local seen, queue, holes, walls = { [from.x .. ":" .. from.z] = from }, { from }, 0, 0
 	from.back = {}
@@ -49,6 +56,7 @@ local function walk(ups)
 			local next = seen[key]
 			if not next then
 				if y <= -1 then holes += 1 seen[key] = { back = {} } continue end
+				if inside(nx * STEP, y, nz * STEP) then walls += 1 continue end
 				next = { x = nx, z = nz, y = y, back = {} }
 				seen[key] = next
 				table.insert(queue, next)

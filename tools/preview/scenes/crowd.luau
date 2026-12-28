@@ -33,7 +33,7 @@ end
 local function camera(i) WS.CurrentCamera.CFrame = CFrame.lookAt((State.campSpawn() * CFrame.new(0, 7, 15)).Position, (State.campSpawn() * CFrame.Angles(0, i or 0, 0) * CFrame.new(0, 0, -20)).Position) end
 local lake = Client:FindFirstChild("Lake") and mod("Lake") if lake then lake.init() end
 local place = Client:FindFirstChild("Place") and mod("Place") -- остальные места лагеря: в замере вместе с озером
-if place then for _, n in { "Doze", "Hill", "Tower", "Drums", "Spring" } do if Client:FindFirstChild(n) then mod(n).init() end end place.init() end
+if place then for _, n in { "Doze", "Hill", "Tower", "Drums", "Spring", "Bluff" } do if Client:FindFirstChild(n) then mod(n).init() end end place.init() end
 
 if place and place.defs then for n, d in place.defs do each[n] = 0 for _, f in { "step", "after" } do local old = d[f] if old then d[f] = function(...) local a = os.clock() old(...) each[n] += os.clock() - a end end end end end
 local clock_ = 5000 if place then place.now = function() return clock_ end end if lake then lake.now = function() return clock_ end if place then lake.input = function() return Vector3.zero end place.input = lake.input end end

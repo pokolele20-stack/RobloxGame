@@ -67,6 +67,9 @@ local function solid()
 			end
 		end
 	end
+	-- Щели в пол-шага за вершиной и у края соседнего уступа: туда не провалиться
+	block(V3(5, 22, 4), Y:Inverse() * CF(303, 11, 201.5))
+	block(V3(13, 9, 4), Y:Inverse() * CF(257, 4.5, 179))
 	-- Трамплин
 	local y0, y1 = Rules.height(72), Rules.height(Rules.LIP)
 	local a, b = V3(0, y0, -73), V3(0, y1, -Rules.LIP)

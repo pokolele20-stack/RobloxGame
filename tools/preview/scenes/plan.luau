@@ -29,7 +29,7 @@ local function step(n) for _ = 1, n do t0 += 1 / 30 frame(1 / 30, true) yards.ti
 step(500) task.wait()
 if arg == "top" then
 	local place = mod("Place") mod("Lake").init()
-	for _, n in { "Doze", "Hill", "Tower", "Drums", "Spring" } do mod(n).init() end
+	for _, n in { "Doze", "Hill", "Tower", "Drums", "Spring", "Bluff" } do if Client:FindFirstChild(n) then mod(n).init() end end
 	place.init() mod("Lake").now = function() return t0 end place.now = mod("Lake").now
 	for _ = 1, 900 do mod("Lake").update(1 / 30) place.update(1 / 30) end
 end
