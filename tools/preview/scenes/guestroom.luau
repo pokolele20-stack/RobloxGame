@@ -1,0 +1,55 @@
+-- Числа: хватает ли сценам с разбегом места. Для каждой ступени двора и разных минут дня: куда легла дорога, на сколько она задевает вещи, зверей, шар, забор.
+local Yard, Land = mod("Yard"), mod("YardLand")
+local Rules, Zones = require(Shared.Yard), require(Shared.Zones)
+local now, got = 14.3, nil
+Yard.now = function() return now end
+Net.Send = function(name, ...) if name == "Yard.Pet" then got = { ... } end end
+State.set(state({ speed = 9e6, best = 1, rebirths = 0, coins = 3.1e6, pets = {}, team = {}, tread = 4, runs = 20, hatched = 20 }))
+World.init() Hud.init() Windows.init() Camp.build() Yard.init()
+World.zone(1)
+local ways = { { "storm_wolf", 9, "WolfBall" }, { "night_panther", 8, "PantherTreat" }, { "phoenix", 8, "PhoenixTreat" }, { "frost_jerboa", 8, "JerboaTreat" }, { "snow_markhor", 8, "MarkhorTreat" }, { "leaf_pangolin", 8, "PangolinTreat" } }
+for level = 1, 3 do
+	for _, w in ways do
+		local s, n = w[1], w[2]
+		local way = require(Client.cuddles[w[3]])
+		local role = Rules.ROLE[s]
+		local rest = {} for _, o in { "moss_shoebill", "frost_jerboa", "storm_wolf" } do if Rules.ROLE[o] ~= role then table.insert(rest, o .. ":normal:10") end end
+		me.attrs.Best, me.attrs.Rebirths, me.attrs.Home, me.UserId = 1, ({ 0, 1, 3 })[level], s .. ":normal:10," .. table.concat(rest, ","), 1
+		Yard.drop(me)
+		local worst, bad, many, told = -99, 0, 0, ""
+		for try = 0, 23 do
+			now += Rules.LONG / 24 + 0.01
+			for _ = 1, if try == 0 then 40 else 4 do now += 1 / 30 World.update(1 / 30) Camp.update(1 / 30, true) Yard.tick(1 / 30) end
+			local y = Yard.all[me]
+			local pet = y and y.by[role]
+			if pet then
+				local a = try * 2.4
+				local at = pet.at.Position + Vector3.new(math.sin(a), 0, math.cos(a)) * 8
+				char:PivotTo(CFrame.new(at.X, 3, at.Z))
+				got = nil
+				Yard.pet(me, role, n)
+				if got then
+					many += 1
+					local here, turn = Vector3.new(got[4], 0, got[5]), got[6]
+					local deep, what = -99, ""
+					for _, r in way.room or { Vector3.new(0, 3, 0), Vector3.new(way.spot.X, 2, way.spot.Y) } do
+						local p = here + CFrame.Angles(0, turn, 0) * Vector3.new(r.X, 0, r.Z)
+						local function hit(x, z, wide, name) local d = wide + r.Y - Vector3.new(p.X - x, 0, p.Z - z).Magnitude if d > deep then deep, what = d, name end end
+						for i, k in Land.solid(y) do hit(k[1], k[2], math.max(k[3], k[5] or 0) * 0.5, "вещь" .. i) end
+						hit(24 * -require(Shared.Plots).side(y.plot), 61, 5, "шар")
+						for _, o in y.pets do if o ~= pet and o.role ~= "visit" then local q = y.base:PointToObjectSpace(o.at.Position) hit(q.X, q.Z, o.rig.height * 0.35, o.s) end end
+						local out = math.max(math.abs(p.X) + r.Y - Rules.HALF, 3 + r.Y - p.Z, p.Z + r.Y - Rules.TO + 3)
+						if out > deep then deep, what = out, "забор" end
+					end
+					if deep > 0.8 then bad += 1 told ..= string.format(" [%.0f,%.0f %s %.1f]", here.X, here.Z, what, deep) end
+					worst = math.max(worst, deep)
+				end
+				Yard.quit()
+				for _ = 1, 3 do Yard.tick(1 / 30) end
+				if y.scene then y.scene = nil end y.stop = nil
+			end
+		end
+		print(string.format("ступень %d %s: сцен %d, задевает больше 0,8: %d, худшее %.1f%s", level, w[3], many, bad, worst, string.sub(told, 1, 400)))
+	end
+end
+return done()

@@ -1264,7 +1264,7 @@ export type Pet = {
 	role: string, s: string, part: Part, rest: (number) -> number, rig: Rig.Rig, act: Acting.State, path: (number) -> Acting.Place, moves: { any }, c: number, at: CFrame, busy: boolean,
 	hold: { t: number, path: (number) -> Acting.Place, moves: { any }, out: number?, keep: boolean, long: number, mood: string }?,
 	call: { at: number, spot: Vector3, v: Vector3 }?, -- позвали на ходу: в какую секунду своего дня тормозит и где встанет (двор)
-	gaze: Vector3?, owed: number, from: { [string]: CFrame }?, melt: number, soft: number, way: string, limb: { any }, bent: { CFrame }, lite: boolean?,
+	gaze: Vector3?, owed: number, from: { [string]: CFrame }?, low: CFrame?, melt: number, soft: number, way: string, limb: { any }, bent: { CFrame }, lite: boolean?,
 	long: { number }, push: Vector3, -- long: нос, хвост, полширины; push: на сколько посторонился. lite: вдали, рывка лапы не видно. from: прежняя поза, из неё перетекает за soft секунд
 }
 export type Yard = { base: CFrame, plot: number, pets: { Pet }, by: { [string]: Pet }, cue: (string, Pet, number) -> (), foot: ((CFrame, string, number) -> ())? }
@@ -1468,7 +1468,7 @@ local function keep(pet: Pet, soft: number, legs: boolean)
 			from[node.name] = node.rot
 		end
 	end
-	pet.from, pet.melt, pet.soft = from, 0, soft
+	pet.from, pet.melt, pet.soft, pet.low = from, 0, soft, nil
 end
 
 -- clock: часы двора, held: стоят. eye: на кого смотреть, когда зверь замер (мир). mood: "watch" гладят другого, "hello" хозяин вернулся, "me" гладят этого.
@@ -1504,6 +1504,11 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: number, held: boolea
 		if not hold.out then
 			-- Отпустили: поворачивается обратно и живёт дальше.
 			local here = act.base:ToObjectSpace(pet.at)
+			-- Отстал от часов двора: идёт сразу туда, где он нужен сейчас.
+			local late, due = (clock - pet.c + LONG / 2) % LONG - LONG / 2, pet.path(clock)
+			if late > 0.5 and not due.tau and not due.drag then
+				pet.c, before = clock, clock
+			end
 			-- Остановили на ходу: возвращается на свою дорогу чуть впереди, чтобы не топтаться назад.
 			local ahead = pet.path((pet.c + 0.6) % LONG)
 			if ((pet.path(pet.c).at.Position + pet.push - here.Position) * V3(1, 0, 1)).Magnitude > 0.3 and not ahead.tau and not ahead.drag then
@@ -1517,10 +1522,12 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: number, held: boolea
 			local far = abs((b - a + pi) % (2 * pi) - pi)
 			local q = home.at.Position + pet.push
 			local gap = (V3(q.X - p.X, 0, q.Z - p.Z)).Magnitude
-			hold.out = hold.t + 0.3 + 0.34 * far + gap / 7
+			local back = min(3.4, 0.3 + 0.34 * far + gap / 7) -- дольше нельзя: часы двора уйдут вперёд больше чем на 4 секунды, и зверь перескочит
+			local out = hold.t + back
+			hold.out = out
 			if gap > 0.3 then
 				local next = pet.path((pet.c + 0.3) % LONG).at.Position + pet.push
-				hold.path = Acting.path({ { hold.t, p.X, p.Z, y = p.Y, yaw = a }, { hold.out, q.X, q.Z, y = q.Y, yaw = b }, { hold.t + 0.6 + 0.34 * far + gap / 7, next.X, next.Z, y = next.Y, yaw = b } })
+				hold.path = Acting.path({ { hold.t, p.X, p.Z, y = p.Y, yaw = a }, { hold.out, q.X, q.Z, y = q.Y, yaw = b }, { out + 0.3, next.X, next.Z, y = next.Y, yaw = b } })
 			else
 				hold.path = Acting.path({ { hold.t, p.X, p.Z, y = home.at.Y, yaw = a }, { hold.out, p.X, p.Z, y = home.at.Y, yaw = b }, { 900, p.X, p.Z, y = home.at.Y, yaw = b } })
 			end
@@ -1628,8 +1635,14 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: number, held: boolea
 				node.rot = from:Lerp(node.rot, w)
 			end
 		end
+		local low = pet.low
+		if low then -- сидел или лежал: таз тоже поднимается, а не прыгает
+			pet.rig:place(pet.rig.root :: CFrame)
+			local now = pet.rig:node("Body")
+			pet.rig.root = low:Lerp(now, w) * now:Inverse() * (pet.rig.root :: CFrame)
+		end
 		if w >= 1 then
-			pet.from = nil
+			pet.from, pet.low = nil, nil
 		end
 		moved = true
 	end
@@ -1677,6 +1690,7 @@ end
 function Life.give(pet: Pet, at: CFrame)
 	pet.busy = false
 	keep(pet, 0.45, false)
+	pet.low = pet.rig:node("Body")
 	table.clear(pet.bent)
 	pet.at = at
 	table.clear(pet.act.legs)
@@ -1685,6 +1699,7 @@ function Life.give(pet: Pet, at: CFrame)
 	local look = p.LookVector
 	local yaw = math.atan2(-look.X, -look.Z)
 	if pet.hold then
+		pet.hold.out = nil -- позвали, пока он шёл домой после прошлой сцены: идти будет заново, отсюда
 		pet.hold.path = Acting.path({ { 0, p.X, p.Z, y = p.Y, yaw = yaw }, { 900, p.X, p.Z, y = p.Y, yaw = yaw } })
 	end
 end

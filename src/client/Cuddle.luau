@@ -688,7 +688,9 @@ end
 -- Где зверь остался стоять: отсюда он живёт дальше.
 function Cuddle.last(c: Scene): CFrame
 	local at, turn = three(c.way.body, c.t), three(c.way.turn, c.t)
-	return c.base * CF(at.X, 0, at.Z) * A(0, turn.Y, 0)
+	-- Сцена вертит зверя вокруг таза, а живёт он от середины под собой.
+	local seat = c.home[c.doll.root] * V3(1, 0, 1)
+	return c.base * CF(V3(at.X, 0, at.Z) + seat) * A(0, turn.Y, 0) * CF(-seat)
 end
 
 -- Камера игрока: { секунда, откуда x y z, куда x y z, угол }. Едет одной кривой, без стыков.
