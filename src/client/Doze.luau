@@ -579,7 +579,7 @@ local function after(_: number, now: number)
 		local m, out = one.mark, one.gap.out :: Man.Out?
 		if m and m.place == "doze" and out then
 			local i = one.gap.i :: number
-			if out.feather then
+			if out.feather and (m.kind == "tickle" or shownPlume[i]) then -- чихнул раньше, чем дошли до корзины: пера в руке и не было
 				local at: CFrame = out.feather
 				if m.kind == "tickle" and state.kind == "eye" and at == CFrame.identity then -- за спиной, ниже плеч: кончик вниз и вбок
 					local x = if i % 2 == 1 then -1 else 1
@@ -655,12 +655,12 @@ local function view(one: Place.One, m: Place.Mark, t: number): (CFrame?, number)
 	-- Слева чужая площадка: камера стоит у самого её края, поэтому ближе и сильнее спереди.
 	local at: Vector3, see: Vector3, fov = if left then V3(-17, 5, -28) else V3(24, 5, -22), if left then V3(-4, 7.6, -12) else V3(4.5, 7.6, -12.5), if left then 60 else 54
 	local man = Y:PointToObjectSpace(one.shown.Position)
-	if m.kind == "tickle" then
-		-- Пока крадётся, взгляд держит его, а не пустую пятку: иначе у корзины игрок уходил за край
-		local off = (man - Y:PointToObjectSpace(Rules.spot(m.a).Position)) * V3(1, 0, 1)
+	if m.kind == "tickle" or m.kind == "blown" then
+		-- Пока крадётся, взгляд держит его, а не пустую пятку: иначе у корзины игрок уходил за край. Чих застал в дороге: камера остаётся, где была
+		local off = ((if m.kind == "blown" then Y:PointToObjectSpace(one.start.Position) else man) - Y:PointToObjectSpace(Rules.spot(m.a).Position)) * V3(1, 0, 1)
 		local w = ease((off.Magnitude - 1) / 5)
 		see = see:Lerp(V3(man.X, 4.2, man.Z), 0.7 * w)
-		at = at:Lerp(V3(man.X, at.Y, man.Z), 0.34 * w)
+		at = at:Lerp(V3(if left then -9.5 else 9.5, 4.8, -35.5), ease((off.Magnitude - 1) / 7)) -- у корзины смотрит с дороги: рука с пером с этой стороны
 	end
 	if m.kind == "blown" then
 		-- Летит: камера провожает и отъезжает

@@ -21,16 +21,19 @@ function Steps.go(from: CFrame, to: CFrame, u: number, k: number, stride: number
 	local way = (b - a) * V3(1, 0, 1)
 	local long = way.Magnitude
 	local y0, y1 = yawOf(from), yawOf(to)
-	local n = clamp(math.round(long / stride), 1, 9) -- издалека шаг длиннее: ноги не успевают за слишком частыми
+	local real = if arc then math.sqrt(long * long + (2.2 * arc.Magnitude) ^ 2) else long -- дугой дальше
+	local n = clamp(math.round(real / stride), 1, if arc then 11 else 9) -- издалека шаг длиннее: ноги не успевают за слишком частыми
 	local mid = if long > 2.2 and not back then yawOf(CFrame.lookAt(Vector3.zero, way)) else turn(y0, y1, 0.5)
-	local first, last = math.min(0.4, 2 / max(long, 0.1)), max(0.6, 1 - 2.6 / max(long, 0.1))
+	local slow = if arc then 1.9 else 1 -- по дуге разворачивается дольше: иначе стопа не поспевает за телом
+	local first, last = math.min(0.45, 2 * slow / max(long, 0.1)), max(0.5, 1 - 2.6 * slow / max(long, 0.1))
 	local function on(s: number): CFrame -- точка пути, s 0…1
-		local yaw = if back then turn(y0, y1, ease(s)) else turn(turn(y0, mid, ease(s / first)), y1, ease((s - last) / (1 - last)))
+		local yaw = if back then turn(y0, y1, ease(s)) else turn(turn(y0, mid, ease(s / first)), y1, ease((s - last) / ((if arc then 0.88 else 1) - last)))
 		local p = a:Lerp(b, if curve then curve(s) else s)
 		return CF(if arc then p + arc * sin(pi * s) else p) * A(0, yaw, 0)
 	end
 	local q = clamp(u, 0, 1) * (n + 1)
-	local at = on(clamp(q / (n + 1), 0, 1))
+	-- По дуге тело держится посередине между стопами: отставало на целый шаг, нога не доставала, и стопа вставала на носок, а потом шлёпалась
+	local at = on(if arc then clamp((q - 0.5) / n, 0, 1) else clamp(q / (n + 1), 0, 1))
 	local yaw = yawOf(at)
 	local step = math.floor(math.min(q, n + 0.9999)) + 1
 	local w = q - (step - 1)

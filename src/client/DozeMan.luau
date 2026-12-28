@@ -20,7 +20,7 @@ export type Out = { at: CFrame, s: Spec, o: any, name: string, soft: number?, fe
 
 local TICKLE = of({ hip = V3(0, -0.42, 0), lean = V3(0.2, 0, 0), back = V3(0.12, 0, 0), lf = V3(0.62, 0, 0.35), rf = V3(0.6, 0, -0.45), lt = V3(0.25, 0, 0), rt = V3(0.1, 0, 0), lh = V3(0.2, 0.3, -0.95), rh = V3(0.4, -0.6, -1.4) })
 -- Наружный щекочет с колена, пониже: из-за него видно и подошву, и соседа.
-local KNEEL = of({ hip = V3(0, -1.2, 0.05), lean = V3(0.12, 0, 0), back = V3(0.15, 0, 0), lf = V3(0.6, 0, -0.7), rf = V3(0.5, 0, 0.8), rt = V3(0, 0.9, 0), lh = V3(0.2, 0.3, -0.95), rh = V3(0.4, -0.6, -1.4) })
+local KNEEL = of({ hip = V3(0, -1.08, 0.05), lean = V3(0.12, 0, 0), back = V3(0.15, 0, 0), lf = V3(0.6, 0, -0.7), rf = V3(0.5, 0, 0.8), rt = V3(0, 0.9, 0), lh = V3(0.2, 0.3, -0.95), rh = V3(0.4, -0.6, -1.4) })
 local function base(i: number): Spec
 	local s = if i > 2 then KNEEL else TICKLE
 	return if i % 2 == 1 then Stance.flip(s) else s
@@ -49,35 +49,50 @@ local function stroke(i: number, t: number, laugh: number): Vector3
 	return V3(0.2 * sin(t * 2), 0.4 + 0.9 * sin(t * w * 1.4) ^ 3, 0) + low -- тычками
 end
 
--- Корзина на пути обходится плавной дугой: наименьший выгиб в ту сторону, где ближе.
-local function around(from: CFrame, to: CFrame): Vector3
-	local a, b = from.Position * V3(1, 0, 1), to.Position * V3(1, 0, 1)
-	local c, way = Rules.BASKET.Position * V3(1, 0, 1), b - a
-	if way.Magnitude < 0.5 then
-		return Vector3.zero
-	end
-	local side = way.Unit:Cross(V3(0, 1, 0))
-	for n = 0, 12 do
-		for _, sign in { 1, -1 } do
-			local arc, clear = side * (0.35 * n * sign), true
-			for i = 1, 9 do
-				local s = i / 10
-				if (a:Lerp(b, s) + arc * math.sin(math.pi * s) - c).Magnitude < 2.35 then
-					clear = false
-					break
-				end
+-- Корзина и чужие места у неё обходятся плавной дугой: та, что меньше всех заденет. Считается раз на дорогу.
+local FLAT = V3(1, 0, 1)
+local function crowd(a: Vector3, b: Vector3, arc: Vector3): number -- насколько дуга лезет в чужое
+	local sum = 0.04 * arc.Magnitude
+	for n = 1, 9 do
+		local p = a:Lerp(b, n / 10) + arc * math.sin(math.pi * n / 10)
+		sum += 6 * max(0, 2.6 - (p - Rules.BASKET.Position * FLAT).Magnitude)
+		for i = 1, Rules.SPOTS do
+			local q = Rules.pick(i).Position * FLAT
+			if (q - a).Magnitude > 1 and (q - b).Magnitude > 1 then
+				sum += max(0, 3.2 - (p - q).Magnitude)
 			end
-			if clear then
-				return arc
+			q = Rules.spot(i).Position * FLAT -- и те, кто уже щекочет
+			if (q - b).Magnitude > 1 then
+				sum += max(0, 4 - (p - q).Magnitude)
 			end
 		end
 	end
-	return side * 4.2
+	return sum
+end
+local arcs: { [string]: { from: Vector3, arc: Vector3 } } = {}
+local function around(key: string, from: CFrame, to: CFrame): Vector3
+	local a, b = from.Position * FLAT, to.Position * FLAT
+	local old = arcs[key]
+	if old and (old.from - a).Magnitude < 0.05 then
+		return old.arc
+	end
+	local way, arc = b - a, Vector3.zero
+	if way.Magnitude > 0.5 then
+		local side, least = way.Unit:Cross(V3(0, 1, 0)), math.huge
+		for n = -12, 12 do
+			local cost = crowd(a, b, side * (0.4 * n))
+			if cost < least then
+				arc, least = side * (0.4 * n), cost
+			end
+		end
+	end
+	arcs[key] = { from = a, arc = arc }
+	return arc
 end
 -- Где торчит перо i, пока его не взяли: каждое наклонено наружу, к своему щекотуну.
 function Man.nest(i: number): CFrame
 	local d = (Rules.pick(i).Position - Rules.BASKET.Position).Unit
-	local at = Rules.BASKET.Position + d * 0.62 + V3(0, 1.2, 0)
+	local at = Rules.BASKET.Position + d * 0.85 + V3(0, 1.2, 0)
 	return CFrame.fromMatrix(at, V3(0, 1, 0):Cross(d).Unit, (V3(0, 1, 0) + d * (if i > 2 then 0.34 else 0.22)).Unit) * A(0, i * 1.9, 0)
 end
 local GRAB = 0.36 -- на этой секунде у корзины кулак сомкнулся
@@ -96,8 +111,8 @@ local function sneak(i: number, start: CFrame, goal: CFrame, t: number, k: numbe
 	end
 	local e = t - come
 	if e < 0 then
-		local w = Steps.go(start, pick, clamp((t - 0.04) / max(come - 0.08, 0.1), 0, 1), k, 2.6 * k, 0.8, 0.42 * k, 0.25, nil, nil, around(start, pick))
-		local s = of({ hip = V3(0.08 * w.sway, -0.3 + 0.1 * w.bob, 0), lean = V3(0.25, 0, 0.06 * w.sway), back = V3(0.12, 0.12 * w.sway, 0), look = V3(0, -0.15, 0), lf = w.lf, rf = w.rf, lt = w.lt, rt = w.rt })
+		local w = Steps.go(start, pick, clamp((t - 0.04) / max(come - 0.2, 0.1), 0, 1), k, 1.8 * k, 0.45, 0.42 * k, 0.25, nil, nil, around("come" .. i, start, pick))
+		local s = of({ hip = V3(0.08 * w.sway, -0.14 + 0.1 * w.bob, 0), lean = V3(0.25, 0, 0.06 * w.sway), back = V3(0.12, 0.12 * w.sway, 0), look = V3(0, -0.15, 0), lf = w.lf, rf = w.rf, lt = w.lt, rt = w.rt })
 		local swing = V3(0, 0, 0.55 * w.sway)
 		arms(s, V3(0.6, -1.1, -0.5) + swing, V3(0.6, -1.1, -0.5) - swing)
 		return { at = w.at, s = s, o = { gaze = Rules.BASKET.Position + V3(0, 2.5, 0) }, name = "come", feather = nil }
@@ -121,9 +136,9 @@ local function sneak(i: number, start: CFrame, goal: CFrame, t: number, k: numbe
 		return { at = pick, s = s, o = o, name = "pick", soft = 0.1, feather = if e >= GRAB then at else nil, fist = show }
 	end
 	local u = e - Rules.PICK
-	local w = Steps.go(pick, goal, clamp((u - 0.02) / (creep - 0.27), 0, 1), k, 2.5 * k, 1.05, 0.42 * k, 0.5, nil, nil, around(pick, goal))
+	local w = Steps.go(pick, goal, clamp((u - 0.02) / (creep - 0.27), 0, 1) ^ 1.1, k, 1.7 * k, 0.5, 0.42 * k, 0.5, nil, nil, around("go" .. i, pick, goal))
 	local hush = bell(u / creep, 0.3, 0.42, 0.6, 0.76)
-	local s = of({ hip = V3(0.1 * w.sway, -0.42 + 0.12 * w.bob, 0), lean = V3(0.3, 0, 0.07 * w.sway), back = V3(0.2, 0.12 * w.sway, 0), look = V3(0, 0.12, 0.05 * w.sway), lf = w.lf, rf = w.rf, lt = w.lt, rt = w.rt })
+	local s = of({ hip = V3(0.1 * w.sway, -0.2 + 0.12 * w.bob, 0), lean = V3(0.3, 0, 0.07 * w.sway), back = V3(0.2, 0.12 * w.sway, 0), look = V3(0, 0.12, 0.05 * w.sway), lf = w.lf, rf = w.rf, lt = w.lt, rt = w.rt })
 	arms(s, full + V3(0, 0.12 * w.bob, 0), (free + V3(0, 0.12 * w.bob, 0)):Lerp(V3(-0.35, 0.72, -0.95), hush))
 	return { at = w.at, s = s, o = {}, name = "tickle", feather = CF() }
 end
@@ -273,6 +288,13 @@ function Man.blown(i: number, t: number, k: number, c: Scene, start: CFrame): Ou
 		local s = mix(base(i), of({ hip = V3(0, -0.6, 0.25), lean = V3(-0.35, 0, 0), back = V3(0.3, 0, 0.05 * sin(t * 21)), look = V3(0, 0.25, 0), lf = V3(0.55, 0, -0.4), rf = V3(0.6, 0, 0.7), rt = V3(0.3, 0.3, 0), lh = V3(0.3, 0.55, -1.25), rh = V3(0.35, 0.35, -1.3) }), pull)
 		local wind = 0.06 * sin(t * 17) * pull
 		s.lh += V3(wind, wind, 0)
+		-- Застигнут на ходу: доворачивается к морде подскоком, а не рывком
+		local round = ease(t / 0.3)
+		if short.Magnitude > 0.4 and round < 1 then
+			local hop = V3(0, 0.6 * sin(pi * round), 0)
+			s.lf, s.rf, s.hip = s.lf + hop, s.rf + hop, s.hip + hop * 0.6
+			from = CF(from.Position) * start.Rotation:Lerp(from.Rotation, round)
+		end
 		return { at = from, s = s, o = { gaze = c.face }, name = "gasp", soft = 0.2, feather = if t < 0.5 then CF() else nil }
 	end
 	local w = clamp(b / AIR, 0, 1)

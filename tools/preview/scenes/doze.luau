@@ -36,8 +36,10 @@ elseif what == "sleep" then
 elseif what == "tickle" then
 	run(0.3) sit(mine, me) run(1.5) mood(0, 1) run(tonumber(string.match(arg, "_t(%d+)") or "") or 7)
 elseif what == "four" then
-	for i, p in list do sit(ORDER[i], p) run(0.35) end run(2.4) mood(0.3, 4) run(2.3) go("sneeze")
+	for i, p in list do sit(ORDER[i], p) run(0.35) end run(4.2) mood(0.3, 4) run(2.3) go("sneeze")
 	for i, p in list do set(p, "doze", "blown", ORDER[i], 0) end run(4.4) for _, p in list do p.attrs.Place = nil end run(0.6)
+elseif what == "caught" then -- чих застал в дороге: кого у корзины, кого на полпути
+	for i, p in list do sit(ORDER[i], p) run(0.35) end run(1.6) mood(0.8, 1) go("sneeze") for i, p in list do set(p, "doze", "blown", ORDER[i], 0) end run(4.4) for _, p in list do p.attrs.Place = nil end run(0.6)
 elseif what == "eye" then
 	all(now - 5) mood(0.45, 1) warm(0.6) run(0.3) go("eye") run(2.5) st = { kind = "calm", at = now, from = now, level = 0.5, rate = 0.1, who = 0, spot = 1 } tell() run(0.8)
 elseif what == "sneeze" then

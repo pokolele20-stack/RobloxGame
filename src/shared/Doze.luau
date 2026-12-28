@@ -19,20 +19,20 @@ local SPOT = { spot(Doze.FOOT.L, 1.1, -0.75), spot(Doze.FOOT.R, -1.1, 0.75), spo
 function Doze.spot(i: number): CFrame
 	return SPOT[i]
 end
--- Корзина с перьями: к ней подходят, вынимают своё перо и с ним крадутся к пятке. pick: где у неё стоит щекотун, лицом к ней и боком к своей камере: видно и руку, и перо.
+-- Корзина с перьями: к ней подходят, вынимают своё перо и с ним крадутся к пятке. pick: где у неё стоит щекотун, лицом к ней. Внутренние сбоку, ближе к королю, наружные у дороги: уходя к пяткам, никто не проходит сквозь соседа.
 Doze.BASKET = Doze.AT * CF(-0.4, 0, -25)
 function Doze.pick(i: number): CFrame
-	local a = ({ -0.45, 0.45, -1.4, 1.4 })[i] or 0
-	local at = Doze.BASKET * CF(2.5 * math.sin(a), 0, -2.5 * math.cos(a))
+	local a = ({ -2.2, 2.2, -0.68, 0.68 })[i] or 0
+	local at = Doze.BASKET * CF(2.8 * math.sin(a), 0, -2.8 * math.cos(a))
 	return CFrame.lookAt(at.Position, Doze.BASKET.Position)
 end
 Doze.PICK = 0.95 -- нагнулся, вынул, полюбовался
 Doze.WALK = 1.9 -- короче не бывает
 function Doze.creep(i: number): number -- от корзины до пятки
-	return math.clamp((Doze.spot(i).Position - Doze.pick(i).Position).Magnitude / 4.4, 1.4, 2.6)
+	return math.clamp((Doze.spot(i).Position - Doze.pick(i).Position).Magnitude / 3.5, 1.8, 3.3)
 end
 function Doze.walk(i: number, far: number): number -- far: сколько идти до корзины. Издалека дольше: ноги должны успеть
-	return math.clamp(far / 6.5, 0.45, 2.4) + Doze.PICK + Doze.creep(i)
+	return math.clamp(far / 4.2, 0.8, 3.8) + Doze.PICK + Doze.creep(i)
 end
 function Doze.side(i: number): string
 	return if i % 2 == 1 then "L" else "R"
