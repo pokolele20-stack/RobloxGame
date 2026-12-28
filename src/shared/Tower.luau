@@ -5,7 +5,7 @@
 local Tower = {}
 local V3, CF = Vector3.new, CFrame.new
 local clamp, sin, cos, exp, max, pi = math.clamp, math.sin, math.cos, math.exp, math.max, math.pi
-Tower.AT = CFrame.lookAt(V3(-268, 0, 31), V3(-268 + 0.766, 0, 31 + 0.642))
+Tower.AT = CFrame.lookAt(V3(-268, 0, 31), V3(-268 + 0.736, 0, 31 + 0.677))
 Tower.TOP = 26 -- площадка
 Tower.HALF = 6.5 -- половина площадки
 Tower.LONG = 262 -- столько до упора
@@ -27,6 +27,7 @@ Tower.HANG = 0.7 -- дошёл и берётся за ручку (или за п
 Tower.BAR = 1.3 -- ручка ниже каната
 Tower.SLIP = 0.1 -- задних срывает раньше, чем первый долетит до колокола
 Tower.JUMP = 0.95 -- присел, качнулся, шагнул с края
+Tower.YANK = 0.3 -- следующего сдёргивает с края через столько
 Tower.KICK = 0.3 -- от упора до колокола
 Tower.LAND = 4.2 -- от колокола до «на ногах»
 Tower.FREE = 3.0 -- отсюда можно уйти

@@ -2,7 +2,7 @@
 Ладони и ручка гуся или щиколотки переднего, стопы на месте, щелчки суставов, статуи, тела друг в друге."""
 import json, sys, numpy as np
 src = open('tools/preview/dozenum.py').read().split('H, G, B = ')[0].replace('-(p + (C * s) @ R.T)[:, 1].min()', 'FLOOR(p) - (p + (C * s) @ R.T)[:, 1].min()').replace('if a[:, 1].min() < .06 and b[:, 1].min() < .06', 'if a[:, 1].min() - FLOOR(p) < .06 and b[:, 1].min() - FLOOR(p) < .06')
-ORG = np.array([-268, 0, 31]); FWD = np.array([.766, 0, .642])
+ORG = np.array([-268, 0, 31]); FWD = np.array([.736, 0, .677])
 def FLOOR(p): d = (p - ORG) @ FWD; return 26 if d < 6.7 and p[1] > 24 else 0 if d < 270 else -9
 exec(src)
 B, H = [], []

@@ -1,0 +1,123 @@
+"""Горячий источник. Главная мысль: в чаше сидит невозмутимая капибара с мандарином, вода под всеми закипает и выносит их на столбах.
+Оси игры: вход со стороны -Z, здесь это -Y. at(x, d, y): d вперёд, к лагерю."""
+import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from props import *
+from kit_tower import at, face, face_out, tube, drift, log, bulbs
+from kit_drums import bow, tilt, ring, fan
+
+K = Kit('spring', {'Snow': '#F8FCFF', 'Snow2': '#D3E6FC', 'Stone': '#8292B4', 'Stone2': '#66749A', 'Stone3': '#A5B4D0', 'Log': '#A9653A', 'Log2': '#CF8D4E', 'Log3': '#7E4A34', 'End': '#F4D08F', 'Bam': '#8CCB5E', 'Bam2': '#5E9E46', 'Red': '#EE3F52', 'Red2': '#AE264C', 'White': '#FFFFFF', 'Dark': '#3E2A3E', 'Fur': '#B87A4B', 'Fur2': '#9A5F3B', 'Fur3': '#D9A06C', 'Nose': '#5B3A38', 'Orange': '#FF9A2B', 'Orange2': '#E9761A', 'Leaf': '#4CB04F', 'Water': '#53D3E6', 'Water2': '#37B6DC', 'Water3': '#8BEAF0', 'Pink': '#FF9FB0', 'Deep': '#2B8DB8', 'GlowWarm': '#FFD978', 'Glow': '#FFF3B0'})
+pi, sin, cos = math.pi, math.sin, math.cos
+POOL, RIM, WATER = 8.4, 2.35, 2.0
+
+@K.prop
+def spring_pool(m):
+    """Чаша: два ряда камней, снаружи снежный скат, мосток со ступенькой, фонарики, ворота с полотенцами, сосна над водой."""
+    n = 26
+    for i in range(n):
+        a = 2 * pi * i / n + .05; gate = abs((a + pi / 2 + pi) % (2 * pi) - pi) < .2; r = POOL + .85 + .2 * sin(i * 2.7); s = 1.15 + .22 * sin(i * 1.9)
+        if gate: continue
+        m.stone((r * cos(a), r * sin(a), 1.1), (s, 1.05, 1.35 + .16 * sin(i * 3.1)), ('Stone', 'Stone2', 'Stone3')[i % 3], i, 12, rot=(0, 0, math.degrees(a) + 90), flat=-.7, top='Snow' if i % 4 != 1 else None, topn=.75)
+    n0 = len(m.t); G = [[A(r * (1 + .05 * sin(4 * t + k)) * cos(t), r * (1 + .05 * sin(4 * t + k)) * sin(t), z) for t in (2 * pi * j / 40 for j in range(40))] for k, (r, z) in enumerate(((13.6, -.1), (12.4, .55), (11.0, 1.25), (9.9, 1.75), (9.0, 1.6)))]
+    G = [[p if not (abs((math.atan2(p[1], p[0]) + pi / 2 + pi) % (2 * pi) - pi) < .3) else A(p[0], p[1], min(p[2], .05)) for p in row] for row in G]
+    m.net(G, lambda i, j, p, v: 'Snow' if i > 0 else 'Snow2', 'round', loop=True)
+    for t in m.t[n0:]:
+        if np.cross(t[1][1] - t[1][0], t[1][2] - t[1][0])[2] < 0: t[1] = t[1][[0, 2, 1]]
+    m.cyl((0, 0, .02), (0, 0, .08), POOL + .6, POOL + .6, 'Deep', 30)
+    # мосток
+    for i in range(5): m.beam(at(-1.72 + .86 * i, 7.7, RIM - .18), at(-1.72 + .86 * i, 10.4, RIM - .18), .8, .34, ('Log2', 'Log', 'End')[i % 3], up=(0, 0, 1), bevel=.07)
+    for d in (8.2, 9.9): m.beam(at(-2.2, d, RIM - .55), at(2.2, d, RIM - .55), .45, .45, 'Log3', bevel=.06)
+    for s in (1, -1):
+        for d in (8.2, 9.9): log(m, at(s * 1.9, d, -.2), at(s * 1.9, d, RIM - .4), .26, 'Log3', 7)
+    m.beam(at(-1.7, 11.2, 1.05), at(1.7, 11.2, 1.05), 1.0, .34, 'Log2', up=(0, 0, 1), bevel=.07); [m.box(tuple(at(s * 1.3, 11.2, .45)), (.4, .8, .9), 'Log3', bevel=.05) for s in (1, -1)]
+    # ворота с полотенцами
+    for s in (1, -1):
+        log(m, at(s * 3.6, 11.0, -.3), at(s * 3.4, 11.0, 8.4), .38, 'Red', 9); m.cyl(tuple(at(s * 3.6, 11, 0)), tuple(at(s * 3.6, 11, .9)), .52, .48, 'Dark', 9); drift(m, at(s * 3.6, 11, 0), (1.1, 1.0, .6), 3 + s)
+    m.beam(at(-3.9, 11, 7.0), at(3.9, 11, 7.0), .5, .5, 'Red2', bevel=.08); tube(m, [at(x, 11, 8.7 + .035 * x * x) for x in np.linspace(-5.2, 5.2, 9)], .46, 'Red', 8); m.puff(tuple(at(0, 11, 9.1)), (4.4, .6, .35), ['Snow'], 12, low=0, n=2, wob=.04)
+    for i, (x, c) in enumerate(((-2.2, 'White'), (0, 'Red'), (2.2, 'White'))): m.box(tuple(at(x, 11, 5.95)), (1.9, .12, 1.7), c, bevel=.03); m.box(tuple(at(x, 11.02, 5.5)), (1.92, .16, .3), ('Red', 'White')[i % 2], bevel=.02)
+    for s in (1, -1): m.ball(tuple(at(s * 4.7, 11, 7.6)), .55, 'GlowWarm'); m.box(tuple(at(s * 4.7, 11, 8.25)), (.75, .75, .2), 'Dark', bevel=.04); log(m, at(s * 4.7, 11, 8.3), at(s * 4.7, 11, 9.1), .07, 'Dark', 5)
+    # фонари на камнях
+    for a in (-2.55, 2.55, -.95 + pi / 2 - .62, pi - .0): 
+        p = A((POOL + 2.1) * cos(a), (POOL + 2.1) * sin(a), 1.5) if False else None
+    for x, d in ((9.6, 3.4), (-9.6, 3.4), (5.6, -8.6)):
+        m.stone(tuple(at(x, d, 1.7)), (.9, .9, .7), 'Stone2', 5, 10, flat=-.6); m.box(tuple(at(x, d, 2.7)), (1.1, 1.1, .25), 'Stone', bevel=.05); m.box(tuple(at(x, d, 3.25)), (.8, .8, .85), 'GlowWarm', bevel=.04); m.puff(tuple(at(x, d, 3.8)), (1.0, 1.0, .5), ['Snow'], 9, low=-.1, n=3)
+    # сосна склонилась над водой
+    P = [at(-9.8, -8.6, .6), at(-9.4, -8.0, 3.4), at(-8.0, -7.2, 6.0), at(-5.8, -6.6, 8.0), at(-3.4, -6.4, 9.2)]; tube(m, P, [.8, .66, .5, .36, .2], 'Log3', 9)
+    for (x, d, y), s in (((-3.0, -6.4, 9.5), 1.5), ((-5.6, -7.4, 8.9), 1.8), ((-7.4, -6.0, 7.5), 1.7), ((-8.9, -8.4, 8.0), 2.0)):
+        m.puff(tuple(at(x, d, y - .35)), (s * 1.25, s * 1.1, s * .5), ['Bam2'], 11, low=-.5, n=3, wob=.12, seed=int(-x * 3)); m.puff(tuple(at(x, d, y + .1)), (s * 1.12, s, s * .5), ['Snow'], 10, low=-.05, n=3, wob=.1, seed=int(-x * 5))
+
+@K.prop
+def spring_water(m):
+    """Вода: круг с поясами, края светлее. Плоская, ноль на поверхности."""
+    n = 36; R = (0, 3.2, 5.8, 7.6, 8.5); c = ('Water', 'Water', 'Water2', 'Water3')
+    for k in range(4):
+        n0 = len(m.t); R0 = max(R[k], .003); G = [[A(R0 * (1 + .03 * sin(5 * t + k)) * cos(t), R0 * (1 + .03 * sin(5 * t + k)) * sin(t), 0) for t in (2 * pi * j / n for j in range(n))], [A(R[k + 1] * (1 + .03 * sin(5 * t + k + 1)) * cos(t), R[k + 1] * (1 + .03 * sin(5 * t + k + 1)) * sin(t), 0) for t in (2 * pi * j / n for j in range(n))]]
+        m.net(G, c[k], 'round', loop=True); face(m, n0, (0, 0, 1))
+    m.cyl((0, 0, -.12), (0, 0, -.06), 8.4, 8.4, 'Water2', 24)
+
+@K.prop
+def spring_column(m):
+    """Столб воды высотой 1: крученые жилы. Игра растягивает по высоте."""
+    n = 16; G = [[A((1.0 + .16 * sin(4 * t + 5 * z)) * cos(t), (1.0 + .16 * sin(4 * t + 5 * z)) * sin(t), z) for t in (2 * pi * j / n for j in range(n))] for z in np.linspace(0, 1, 9)]
+    m.net(G, lambda i, j, p, v: ('Water', 'White', 'Water3', 'Water2')[(j + i // 2) % 4], 'round', loop=True); face_out(m, 0, A(0, 0, .5))
+
+@K.prop
+def spring_foam(m):
+    """Верх столба: пенная чаша, на ней сидят, струи загибаются наружу."""
+    m.puff((0, 0, -.1), (1.5, 1.5, .7), ['White'], 12, low=-.9, n=4, wob=.1)
+    for i in range(9): a = 2 * pi * i / 9; d = A(cos(a), sin(a), 0); tube(m, [d * .9 + A(0, 0, -.1), d * 1.6 + A(0, 0, .45), d * 2.3 + A(0, 0, .1), d * 2.6 + A(0, 0, -1.0)], [.4, .42, .34, .06], ('Water3', 'White', 'Water')[i % 3], 7); m.ball(tuple(d * (2.5 + .3 * sin(i)) + A(0, 0, .8 + .3 * cos(i * 2))), .2, 'White')
+
+@K.prop
+def spring_ring(m):
+    """Кольцо ряби радиусом 1."""
+    n = 28; ring_ = lambda r, z: [A(r * cos(2 * pi * j / n), r * sin(2 * pi * j / n), z) for j in range(n)]; m.net([ring_(.86, 0), ring_(.93, .06), ring_(1, 0)], ['White', 'Water3'], 'round', loop=True) if False else None
+    for a, b, c in ((ring_(.84, 0), ring_(.93, .07), 'Water3'), (ring_(.93, .07), ring_(1, 0), 'White')): n0 = len(m.t); m.net([a, b], c, 'round', loop=True); face(m, n0, (0, 0, 1))
+
+@K.prop
+def spring_wave(m):
+    """Вал воды, который летит в лицо: гребень вперёд (-Y), края загнуты."""
+    U = np.linspace(-1, 1, 11); G = []
+    for h, y in ((0, .5), (.7, .55), (1.4, .25), (1.8, -.3), (1.75, -.85), (1.35, -1.05)): G.append([A(1.7 * u, y + .9 * u * u, h * (1 - .45 * u * u)) for u in U])
+    n0 = len(m.t); m.net(G, lambda i, j, p, v: ('Water2', 'Water', 'Water3', 'White', 'White')[i], 'round'); k = [[c, v[[0, 2, 1]], *r] for c, v, *r in m.t[n0:]]; m.t += k
+    for i in range(8): u = -1 + 2 * i / 7; m.ball((1.75 * u, -1.0 + .8 * u * u - .2 * sin(i * 3), 1.6 * (1 - .4 * u * u) + .35 * sin(i * 2.1)), .17 + .06 * sin(i * 1.7), ('White', 'Water3')[i % 2])
+
+@K.prop
+def spring_towel(m):
+    """Полотенце на голове: сложено вчетверо, красная кайма."""
+    m.box((0, 0, .1), (1.15, .85, .2), 'White', bevel=.06); m.box((0, .02, .27), (1.05, .78, .18), 'White', bevel=.06)
+    for s in (1, -1): m.box((s * .36, 0, .19), (.14, .9, .42), 'Red', bevel=.04)
+
+@K.prop
+def spring_orange(m):
+    """Мандарин с листиком."""
+    m.puff((0, 0, .42), (.5, .5, .42), lambda i, j, p, v: 'Orange' if v[2] > -.4 else 'Orange2', 11, low=-.95, n=6); m.cyl((0, 0, .8), (.04, 0, .98), .06, .05, 'Log3', 6); m.puff((.22, 0, .95), (.26, .13, .07), ['Leaf'], 7, low=-.9, n=3, rot=(0, -20, 0))
+
+@K.prop(nodes={'Head': (0, -1.0, 1.9), 'EarL': (.48, -.72, 2.85), 'EarR': (-.48, -.72, 2.85), 'Shut': (0, -1.6, 2.6), 'Open': (0, -1.6, 2.6), 'ArmL': (.75, -.9, .75), 'ArmR': (-.75, -.9, .75)})
+def spring_capy(m):
+    """Капибара сидит в воде: бочонок, тупая морда, глаза полузакрыты. Ноль под ней."""
+    m.puff((0, .35, 1.1), (1.35, 1.65, 1.2), lambda i, j, p, v: 'Fur' if v[2] > -.3 else 'Fur2', 13, low=-.95, n=6, wob=.03); m.puff((0, -.62, 1.35), (.95, .8, .95), ['Fur3'], 10, low=-.95, n=5)
+    # голова одним куском: брусок с тупой широкой мордой, губа светлее
+    S = ((-.32, .05, .05, 2.5), (-.34, .5, .42, 2.5), (-.6, .74, .6, 2.48), (-1.3, .78, .64, 2.45), (-1.9, .7, .58, 2.38), (-2.35, .64, .53, 2.3), (-2.62, .56, .45, 2.27), (-2.72, .36, .3, 2.27), (-2.78, .006, .006, 2.27)); sg = lambda x: math.copysign(abs(x) ** .62, x)
+    G = [[A(w * sg(cos(t)), y + .1 * sin(t) * (y < -2.2), z + h * sg(sin(t))) for t in (2 * pi * (j + .5) / 16 for j in range(16))] for y, w, h, z in S]
+    n0 = len(m.t); m.net(G, lambda i, j, p, v: 'Fur3' if p[1] < -1.75 and p[2] < 2.36 + .12 * (p[1] < -2.3) else 'Fur', 'round', loop=True, bone='Head'); mid = A(0, -1.5, 2.42)
+    for t in m.t[n0:]:
+        q = t[1].mean(0) - mid; q[1] = q[1] if t[1][:, 1].max() < -2.55 or t[1][:, 1].min() > -.62 else 0
+        if np.dot(np.cross(t[1][1] - t[1][0], t[1][2] - t[1][0]), q) < 0: t[1] = t[1][[0, 2, 1]]
+    m.puff((0, -2.6, 2.6), (.42, .2, .2), ['Nose'], 9, low=-.95, n=4, bone='Head')
+    for s in (1, -1):
+        m.ball((s * .17, -2.77, 2.6), .06, 'Dark', bone='Head'); m.puff((s * .74, -1.75, 2.2), (.12, .2, .15), ['Pink'], 7, low=-.95, n=3, bone='Head')
+        E = 'EarL' if s > 0 else 'EarR'; m.puff((s * .5, -.72, 2.98), (.22, .15, .27), ['Fur2'], 8, low=-.95, n=4, bone=E); m.puff((s * .5, -.83, 2.98), (.12, .08, .17), ['Pink'], 7, low=-.95, n=3, bone=E)
+        m.puff((s * .73, -1.72, 2.68), (.1, .24, .22), ['Dark'], 9, low=-.95, n=4, bone='Open'); m.ball((s * .8, -1.82, 2.76), .06, 'White', bone='Open'); m.puff((s * .74, -1.72, 2.8), (.13, .29, .13), ['Fur2'], 8, low=-.95, n=4, bone='Open')
+        tube(m, [(s * .77, -1.96, 2.68), (s * .79, -1.72, 2.6), (s * .77, -1.48, 2.68)], .06, 'Dark', 6, 'Shut')
+        W = 'ArmL' if s > 0 else 'ArmR'; tube(m, [(s * .8, -.75, .95), (s * .95, -1.25, .55), (s * .8, -1.7, .55)], [.36, .32, .28], 'Fur2', 8, W); m.ball((s * .8, -1.68, .55), .35, 'Fur2', bone=W); m.puff((s * .85, .1, .2), (.5, .8, .3), ['Fur2'], 9, low=-.95, n=4)
+    tube(m, [(.36, -2.78, 2.22), (.16, -2.88, 2.1), (0, -2.87, 2.18), (-.16, -2.88, 2.1), (-.36, -2.78, 2.22)], .045, 'Dark', 5, 'Head')
+
+@K.prop(nodes={'Pipe': (0, 0, 2.3)})
+def spring_bamboo(m):
+    """Бамбуковая качалка: наполнилась, клюнула, стукнула о камень. Носик к -Y."""
+    for s in (1, -1): m.cyl((s * .55, 0, -.2), (s * .55, 0, 3.0), .16, .15, 'Bam2', 8); m.cyl((s * .55, 0, 1.4), (s * .55, 0, 1.5), .19, .19, 'Bam', 8)
+    m.cyl((-.75, 0, 2.3), (.75, 0, 2.3), .1, .1, 'Log3', 6); m.stone((0, 1.6, .5), (.8, .7, .7), 'Stone', 4, 11, flat=-.6, top='Snow', topn=.8)
+    for i, (a, b) in enumerate(((-2.2, -.8), (-.8, .6), (.6, 1.9))): m.cyl((0, a, 2.3), (0, b, 2.3), .36, .36, 'Bam', 10, bone='Pipe'); m.cyl((0, a - .06, 2.3), (0, a + .08, 2.3), .41, .41, 'Bam2', 10, bone='Pipe')
+    m.cyl((0, 1.86, 2.3), (0, 1.98, 2.3), .4, .4, 'Bam2', 10, bone='Pipe'); m.cyl((0, -2.24, 2.3), (0, -2.2, 2.3), .26, .26, 'Dark', 9, bone='Pipe')
+    tube(m, [(0, 2.6, -.2), (0, 2.5, 3.6), (0, 1.9, 4.3), (0, -.9, 3.7)], [.24, .22, .2, .18], 'Bam', 8); tube(m, [(0, -.9, 3.7), (0, -1.5, 3.4), (0, -1.75, 2.75)], [.14, .13, .1], 'Water3', 6); drift(m, (.9, .9, 0), (.8, .8, .5), 4); drift(m, (-1.0, .4, 0), (.7, .8, .45), 7)
+
+if __name__ == '__main__': K.done()

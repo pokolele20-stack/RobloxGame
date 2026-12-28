@@ -3657,6 +3657,33 @@
 ],
 "id": 129332036697343
 },
+"kit_drums": {
+"colors": [
+"F8FCFF",
+"D3E6FC",
+"A9653A",
+"CF8D4E",
+"7E4A34",
+"F4D08F",
+"EAD09A",
+"3E2A3E",
+"EE3F52",
+"AE264C",
+"FFFFFF",
+"3C8DE8",
+"3CCB9A",
+"FFC53A",
+"F08A24",
+"FF9FB0",
+"C9D8EE",
+"FBE8C4",
+"EFCB96",
+"FF8A2A",
+"FFC23D",
+"FFF0A0"
+],
+"id": 98048062791937
+},
 "kit_pine": {
 "colors": [
 "1E7F5A",
@@ -3712,6 +3739,7 @@
 "colors": [
 "F8FCFF",
 "D3E6FC",
+"A9C8EE",
 "A9653A",
 "CF8D4E",
 "7E4A34",
@@ -3729,7 +3757,41 @@
 "FFD978",
 "FFF3B0"
 ],
-"id": 123185586665892
+"id": 124573802422744
+},
+"kit_spring": {
+"colors": [
+"F8FCFF",
+"D3E6FC",
+"8292B4",
+"66749A",
+"A5B4D0",
+"A9653A",
+"CF8D4E",
+"7E4A34",
+"F4D08F",
+"8CCB5E",
+"5E9E46",
+"EE3F52",
+"AE264C",
+"FFFFFF",
+"3E2A3E",
+"B87A4B",
+"9A5F3B",
+"D9A06C",
+"5B3A38",
+"FF9A2B",
+"E9761A",
+"4CB04F",
+"53D3E6",
+"37B6DC",
+"8BEAF0",
+"FF9FB0",
+"2B8DB8",
+"FFD978",
+"FFF3B0"
+],
+"id": 92836935918572
 },
 "kit_sled_c": {
 "colors": [

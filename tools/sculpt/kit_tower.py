@@ -3,7 +3,7 @@
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from props import *
 
-K = Kit('tower', {'Snow': '#F8FCFF', 'Snow2': '#D3E6FC', 'Log': '#A9653A', 'Log2': '#CF8D4E', 'Log3': '#7E4A34', 'End': '#F4D08F', 'Rope': '#EAD09A', 'Dark': '#3E2A3E', 'Red': '#EE3F52', 'Red2': '#AE264C', 'White': '#FFFFFF', 'Blue': '#3C8DE8', 'Mint': '#3CCB9A', 'Gold': '#FFC53A', 'Gold2': '#F08A24', 'Gold3': '#B85E1E', 'GlowWarm': '#FFD978', 'Glow': '#FFF3B0'})
+K = Kit('tower', {'Snow': '#F8FCFF', 'Snow2': '#D3E6FC', 'Print': '#A9C8EE', 'Log': '#A9653A', 'Log2': '#CF8D4E', 'Log3': '#7E4A34', 'End': '#F4D08F', 'Rope': '#EAD09A', 'Dark': '#3E2A3E', 'Red': '#EE3F52', 'Red2': '#AE264C', 'White': '#FFFFFF', 'Blue': '#3C8DE8', 'Mint': '#3CCB9A', 'Gold': '#FFC53A', 'Gold2': '#F08A24', 'Gold3': '#B85E1E', 'GlowWarm': '#FFD978', 'Glow': '#FFF3B0'})
 pi, sin, cos = math.pi, math.sin, math.cos
 TOP, HALF, LONG, HIGH, LOW, SAG, LADDER, RUNG = 26, 6.5, 262, 32.6, 13.2, 4, 7.35, 1.45
 def rope(d): u = d / LONG; return HIGH + (LOW - HIGH) * u - 4 * SAG * u * (1 - u)
@@ -63,7 +63,7 @@ def tower_body(m):
     for s in (1, -1): m.beam(at(s * t, -t - .9, TOP + 10.0), at(s * t, t + .9, TOP + 10.0), .7, .7, 'Log', bevel=.1)
     R = [(8.6, 0), (8.0, .75), (5.4, 2.6), (2.7, 4.9), (.5, 6.9)]; G = [[at(0, 0, TOP + 10.3 + h) + A(r * cos(2 * pi * (j + .5) / 16) / max(abs(cos(2 * pi * (j + .5) / 16)), abs(sin(2 * pi * (j + .5) / 16))) ** .55, r * sin(2 * pi * (j + .5) / 16) / max(abs(cos(2 * pi * (j + .5) / 16)), abs(sin(2 * pi * (j + .5) / 16))) ** .55, .22 * sin(j * 2.3 + i)) for j in range(16)] for i, (r, h) in enumerate(R)]
     n0 = len(m.t); m.net(G, lambda i, j, p, v: 'Snow' if i else 'Snow2', 'round', loop=True); face_out(m, n0, at(0, 0, TOP + 8))
-    n0 = len(m.t); m.net([[at(0, 0, TOP + 9.9)] , G[0]], 'Log3', 'hard', loop=True); face(m, n0, (0, 0, -1))
+    n0 = len(m.t); m.faces([at(0, 0, TOP + 9.9)] + G[0], [(0, 1 + j, 1 + (j + 1) % 16) for j in range(16)], 'Log3'); face(m, n0, (0, 0, -1))
     log(m, at(0, 0, TOP + 16.6), at(0, 0, TOP + 21.5), .16, 'Log3', 6); n0 = len(m.t); m.net([[at(.1 + 1.1 * i, .28 * sin(i * 1.5), TOP + 21.3 - .2 * i), at(.1 + 1.1 * i, .28 * sin(i * 1.5), TOP + 18.9 + .2 * i)] for i in range(5)], lambda i, j, p, v: ('Red', 'Gold')[i % 2], 'round'); n1 = len(m.t); m.t += [[c, v[[0, 2, 1]] , *r] for c, v, *r in m.t[n0:n1]]
     for i in range(7):
         x = -4.8 + 1.6 * i; p = at(x, t + .5, TOP + 9.75); m.faces([p + A(.62, 0, 0), p - A(.62, 0, 0), p - A(0, 0, 1.5), p + A(.62, .1, 0), p + A(-.62, .1, 0), p + A(0, .1, -1.5)], [(0, 1, 2), (3, 4, 5), (0, 1, 4, 3), (1, 2, 5, 4), (0, 2, 5, 3)], ('Gold', 'Blue', 'Mint')[i % 3])
@@ -85,12 +85,12 @@ def tower_end(m):
     """Конец каната: ворота с упором, рама колокола, копна снега за ней. Ось d та же, ноль под колоколом, d = -7.5 у упора."""
     s0 = -7.5 + 1.3
     for s in (1, -1):
-        pole(m, at(s * 5.0, s0, -.3), LOW + 1.6, .55); drift(m, at(s * 5.0, s0, 0), (1.7, 1.6, 1.0), 9 + s)
-        for y0, y1 in ((0, 1),): log(m, at(s * 8.4, s0 + 1.2, -.2), at(s * 5.0, s0, LOW - 1.2), .3, 'Log3', 6)
+        pole(m, at(s * 8.2, s0, -.3), LOW + 1.6, .55); drift(m, at(s * 8.2, s0, 0), (1.7, 1.6, 1.0), 9 + s)
+        for y0, y1 in ((0, 1),): log(m, at(s * 11.2, s0 - .6, -.2), at(s * 8.2, s0, LOW - 1.2), .3, 'Log3', 6)
         for i in range(3): a, b = at(s * 7.4, 0, -.3), at(s * 6.1, 0, 18.4); log(m, a + (b - a) * i / 3, a + (b - a) * (i + 1) / 3, .8 - .06 * i, ('Log', 'Log2')[i % 2])
-        log(m, at(s * 7.0, -3.6, -.2), at(s * 6.3, 0, 13), .42, 'Log3', 7); drift(m, at(s * 7.4, 0, 0), (2.4, 2.4, 1.5), 20 + s)
-    for i in range(7): x = -5.1 + 1.7 * i; m.beam(at(x - .85, s0, LOW + .55), at(x + .85, s0, LOW + .55), 1.0, 1.0, ('Red', 'White')[i % 2], bevel=.1)
-    m.puff(tuple(at(0, s0, LOW + 1.0)), (5.6, .8, .5), ['Snow'], 12, low=0, n=2, wob=.05); m.lathe([(.75, 0), (.75, .5), (.5, .5), (.5, 1.1)], ['Red2', 'Dark'], tuple(at(0, s0 - .5, LOW)), (90, 0, 0), 10, group='hard')
+        log(m, at(s * 7.6, 3.8, -.2), at(s * 6.4, 0, 13), .42, 'Log3', 7); drift(m, at(s * 7.4, 0, 0), (2.4, 2.4, 1.5), 20 + s)
+    for i in range(11): x = -8.5 + 1.7 * i; m.beam(at(x - .85, s0, LOW + .55), at(x + .85, s0, LOW + .55), 1.0, 1.0, ('Red', 'White')[i % 2], bevel=.1)
+    m.puff(tuple(at(0, s0, LOW + 1.0)), (8.8, .8, .5), ['Snow'], 14, low=0, n=2, wob=.05); m.lathe([(.75, 0), (.75, .5), (.5, .5), (.5, 1.1)], ['Red2', 'Dark'], tuple(at(0, s0 - .5, LOW)), (90, 0, 0), 10, group='hard')
     m.beam(at(-7.6, 0, 18.4), at(7.6, 0, 18.4), 1.3, 1.3, 'Log2', bevel=.16); m.puff(tuple(at(0, 0, 18.95)), (8.0, 1.05, .8), ['Snow'], 14, low=0, n=3, wob=.06)
     for s in (1, -1): log(m, at(s * 6.4, 0, 14.2), at(s * 3.2, 0, 18.0), .34, 'Log3', 7); m.ball(tuple(at(s * 7.1, -.2, 16.9)), .6, 'GlowWarm'); m.box(tuple(at(s * 7.1, -.2, 17.6)), (.8, .8, .22), 'Dark', bevel=.05)
     # копна: широкий вал, на дальнем краю выше
@@ -110,7 +110,7 @@ def tower_bell(m):
     y = -6.2
     m.lathe([(3.25, y - 2.9), (3.35, y - 2.6), (2.75, y - 1.7), (2.35, y - .4), (2.2, y + .6), (1.85, y + 1.5), (1.1, y + 2.25), (.0, y + 2.5)], ['Gold2', 'Gold', 'Gold2', 'Gold', 'Gold', 'Gold2', 'Gold'], sides=18, group='round')
     m.lathe([(0, y - 1.0), (1.9, y - 1.4), (3.0, y - 2.8), (3.25, y - 2.9)], ['Gold3'], sides=18, group='round') if False else None
-    n0 = len(m.t); m.net([[A(0, 0, y - .6)], [A(1.9 * cos(2 * pi * j / 18), 1.9 * sin(2 * pi * j / 18), y - 1.2) for j in range(18)], [A(3.2 * cos(2 * pi * j / 18), 3.2 * sin(2 * pi * j / 18), y - 2.9) for j in range(18)]], 'Gold3', 'round', loop=True); face(m, n0, (0, 0, -1))
+    n0 = len(m.t); m.faces([A(0, 0, y - .6)] + [A(1.9 * cos(2 * pi * j / 18), 1.9 * sin(2 * pi * j / 18), y - 1.2) for j in range(18)], [(0, 1 + j, 1 + (j + 1) % 18) for j in range(18)], 'Gold3'); m.net([[A(1.9 * cos(2 * pi * j / 18), 1.9 * sin(2 * pi * j / 18), y - 1.2) for j in range(18)], [A(3.2 * cos(2 * pi * j / 18), 3.2 * sin(2 * pi * j / 18), y - 2.9) for j in range(18)]], 'Gold3', 'round', loop=True); face(m, n0, (0, 0, -1))
     m.lathe([(2.3, y - .15), (2.52, y + .1), (2.45, y + .55), (2.15, y + .75)], ['Red', 'Red', 'Red2'], sides=18, group='round')
     for s in (1, -1): m.puff((s * .75, -2.45, y + .35), (.75, .35, .5), ['Red'], 8, low=-.6, n=3); m.box((s * .5, -2.6, y - .75), (.5, .16, 1.3), 'Red2', rot=(6, s * 14, 0), bevel=.04)
     m.ball((0, -2.6, y + .35), .34, 'Red2'); tube(m, [(0, 0, y + 2.3), (0, 0, -1.4), (0, 0, .2)], .3, 'Rope', 7); m.cyl((-1.1, 0, 0), (1.1, 0, 0), .42, .42, 'Dark', 9)
@@ -129,6 +129,18 @@ def tower_cart(m):
         for i, (w, y0, c) in enumerate(((3.1, -.55, 'White'), (2.7, .15, 'Snow2'), (2.1, .8, 'White'))): m.box((s * (.9 + w / 2), y0, 1.8 - .05 * i), (w, .74, .2), c, rot=(0, 0, s * (6 + 9 * i)), bevel=.08, bone=W)
         tube(m, [(s * .42, 0, .7), (s * .75, 0, -.4), (s * 1.02, 0, -1.3)], .1, 'Rope', 6, 'Bar'); m.cyl((s * 1.25, 0, -1.3), (s * 1.42, 0, -1.3), .26, .26, 'Red', 9, bone='Bar')
     m.cyl((-1.25, 0, -1.3), (1.25, 0, -1.3), .16, .16, 'Log', 8, bone='Bar')
+
+@K.prop
+def tower_print(m):
+    """След упавшего плашмя: человечек звездой, вокруг выдавленный вал. Голова к -Y."""
+    S = [((0, 1.2), (0, -1.1), .95), ((0, -2.0), (0, -2.05), .72), ((.8, -.7), (2.1, -2.0), .42), ((-.8, -.7), (-2.1, -2.0), .42), ((.5, 1.3), (1.35, 3.4), .48), ((-.5, 1.3), (-1.35, 3.4), .48)]
+    def dist(p): return min(np.linalg.norm(p - (np.array(a) + (np.array(b) - a) * np.clip((p - a) @ (np.array(b) - a) / max(1e-6, (np.array(b) - a) @ (np.array(b) - a)), 0, 1))) - r for a, b, r in S)
+    for i, (a, b, r) in enumerate(S):
+        d = unit(np.array(b, float) - a); o = np.array([-d[1], d[0]]); ang = np.linspace(-pi / 2, pi / 2, 7); z = .05 + .004 * i
+        P = [A(*(np.array(b) + (d * cos(t) + o * sin(t)) * r), z) for t in ang] + [A(*(np.array(a) + (-d * cos(t) - o * sin(t)) * r), z) for t in ang]; n0 = len(m.t); m.faces(P + [sum(P) / len(P)], [(j, (j + 1) % len(P), len(P)) for j in range(len(P))], 'Print'); face(m, n0, (0, 0, 1))
+    n = 40; k = 0
+    for j in range(n): # вал: идём лучами из середины до края следа
+        t = 2 * pi * j / n; d = np.array([cos(t), sin(t)]); c = np.array([0, .3]); r = max([q for q in np.linspace(.3, 5, 95) if dist(c + d * q) < .12]); p = c + d * (r + .2); k += 1; s = .34 + .09 * sin(j * 2.7); m.puff((p[0], p[1], .02), (s * 1.25, s * 1.25, s), ['Snow'], 7, low=0, n=2, rot=(0, 0, j * 37))
 
 @K.prop
 def tower_climb(m):

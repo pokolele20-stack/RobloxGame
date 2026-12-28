@@ -40,6 +40,7 @@ export type Def = {
 	jump: ((One, Mark, number) -> string?)?, -- прыжок: "out" уходит, "stay" ничего, иначе это дело для сервера
 	roam: ((Mark, number) -> boolean)?, -- уходит ли от стика
 	offer: ((Vector3) -> Offer?)?,
+	again: ((One, Mark, number) -> Offer?)?, -- кнопка для того, кто уже в деле
 	step: ((number, number) -> ())?, -- каждый шаг, пока место близко: до тел
 	after: ((number, number) -> ())?, -- и после тел
 	quit: (() -> ())?,
@@ -269,6 +270,11 @@ local function invite(dt: number)
 				best = best or def.offer(root.Position)
 			end
 		end
+	end
+	local m = one and one.mark
+	if one and m and Place.now() > asked then
+		local again = defs[m.place].again
+		best = again and again(one, m, Place.now() - m.at)
 	end
 	seen = if best and offer and best.key == offer.key then seen + dt else 0
 	offer = best

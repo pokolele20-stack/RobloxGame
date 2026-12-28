@@ -40,7 +40,7 @@ local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
 local World = require(script.Parent.World)
 
-local Camp = { places = {} :: { () -> () }, yeti = nil :: Rig.Rig?, doze = false } -- places: что бросить, когда игрок уходит из лагеря в заезд или на тренировку. yeti и doze: король у пещеры и ведёт ли его Doze
+local Camp = { places = {} :: { () -> () }, yeti = nil :: Rig.Rig?, doze = false, drums = false } -- places: что бросить, когда игрок уходит из лагеря в заезд или на тренировку. yeti и doze: король у пещеры и ведёт ли его Doze. drums: в костре огонёк
 local folder = Instance.new("Folder")
 folder.Name = "Camp"
 
@@ -1344,6 +1344,9 @@ function Camp.update(dt: number, inCamp: boolean)
 			local base = item.at.Position * Vector3.new(1, 0, 1)
 			local u = math.clamp((base - eye):Dot(way) / math.max(way:Dot(way), 0.01), 0, 0.75)
 			faint = if (eye + way * u - base).Magnitude < 4.5 then 1 else 0
+		end
+		if Camp.drums and item.spark then -- за барабанами костёр прячет не камера, а огонёк (Drums)
+			faint = 0
 		end
 		item.faint = fade(item.model, item.faint, faint, dt)
 		if item.spark and item.spark.Enabled == (item.faint > 0.3) then -- искры растаявшего костра летели поверх игрока

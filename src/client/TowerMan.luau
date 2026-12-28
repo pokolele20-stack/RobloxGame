@@ -168,8 +168,8 @@ function Man.wait(i: number, from: number, walk: number, t: number, start: CFram
 	s.look = V3(-0.3 * peep * side - 0.9 * wave * side, 0.1, 0.1 * peep * side)
 	s.lh, s.rh = V3(0.2, 0.2, -1.5), V3(0.2, 0.2, -1.5)
 	local ahead = Rules.spot(i - 1)
-	o.lh = { at = Y * (ahead * V3(-0.95 * front, 3.35 * front, 0.42 * front)), w = take }
-	o.rh = { at = Y * (ahead * V3(0.95 * front, 3.35 * front, 0.42 * front)), w = take }
+	o.lh = { at = Y * (ahead * V3(-0.62 * front, 3.2 * front, 0.56 * front)), w = take }
+	o.rh = { at = Y * (ahead * V3(0.62 * front, 3.2 * front, 0.56 * front)), w = take }
 	local free = if side > 0 then "rh" else "lh"
 	o[free].w *= 1 - wave
 	s[free] = (s[free] :: Vector3):Lerp(V3(0.95 + 0.3 * sin(e * 12), 1.3, 0), wave)
@@ -210,12 +210,13 @@ local function dangle(n: number, i: number, t: number, v: number): Spec
 	local free = if held then 0 else 1
 	local start = 1 - ease((s - 0.9) / 0.6) -- первую секунду бежит по воздуху
 	local fast = ease(v / 40)
+	local hop = 0.9 * bell(s - Rules.YANK * (i - 1), -0.04, 0.04, 0.25, 0.5) -- поджал ноги, срываясь с края
 	local flap = 0.1 * sin(s * 17 + i) * fast
 	return of({
 		back = V3(-0.12 * fast, 0.1 * sin(s * 1.9 + i), 0), look = V3(0.35 * sin(s * 1.3 + i * 2), 0.25 + 0.2 * sin(s * 2.3), 0.1 * sin(s * 1.9)),
 		lh = V3(0.12, 1.7, -0.1), rh = V3(0.12, 1.7, -0.1),
-		lf = V3(0.38 + 0.12 * free, 0.1 + free * (0.5 * start * max(0, kick) + 0.12), free * (0.75 * start * kick + 0.18 * sin(s * 5.2)) + 0.25 * fast + flap),
-		rf = V3(0.38 + 0.12 * free, 0.1 + free * (0.5 * start * max(0, -kick) + 0.12), free * (-0.75 * start * kick - 0.18 * sin(s * 5.2)) + 0.25 * fast - flap),
+		lf = V3(0.38 + 0.12 * free, 0.1 + hop + free * (0.5 * start * max(0, kick) + 0.12), free * (0.75 * start * kick + 0.18 * sin(s * 5.2)) + 0.25 * fast + flap),
+		rf = V3(0.38 + 0.12 * free, 0.1 + hop + free * (0.5 * start * max(0, -kick) + 0.12), free * (-0.75 * start * kick - 0.18 * sin(s * 5.2)) + 0.25 * fast - flap),
 		lt = V3(0.1, 0.6, 0), rt = V3(0.1, 0.6, 0),
 	})
 end
@@ -228,7 +229,7 @@ local function drive(n: number, i: number, t: number, bodies: { Body }, ready: n
 	local b = bodies[i]
 	local front = if i > 1 then bodies[i - 1].k else 1
 	local o = air()
-	local away = Rules.JUMP + 0.12 * (i - 1)
+	local away = Rules.JUMP + Rules.YANK * (i - 1)
 	local spot = Rules.spot(i)
 	if t < away then
 		-- Раз: осел назад, два: качнулся, три: шагнул с края
@@ -240,15 +241,15 @@ local function drive(n: number, i: number, t: number, bodies: { Body }, ready: n
 			bars(o, CF(Man.bar((Rules.gone(n, t)))), b, ready)
 		else
 			local ahead = Rules.spot(i - 1) * CF(0, -0.35 * crouch, 0.4 * crouch - 0.4 * go)
-			o.lh = { at = Y * (ahead * V3(-0.95 * front, 3.35 * front, 0.42 * front)), w = 1 - go }
-			o.rh = { at = Y * (ahead * V3(0.95 * front, 3.35 * front, 0.42 * front)), w = 1 - go }
+			o.lh = { at = Y * (ahead * V3(-0.62 * front, 3.2 * front, 0.56 * front)), w = 1 - go }
+			o.rh = { at = Y * (ahead * V3(0.62 * front, 3.2 * front, 0.56 * front)), w = 1 - go }
 		end
 		return { at = Y * spot * CF(0, 0, -0.35 * go), s = s, o = o, name = "ready", soft = 0.12 }
 	end
 	local hand, rot, v = Man.link(n, i, t, bodies)
 	local c = pocket(b, hand, rot)
 	local s = dangle(n, i, t, v)
-	local u = clamp((t - away) / (0.34 + 0.12 * (i - 1)), 0, 1)
+	local u = clamp((t - away) / (0.34 + 0.1 * (i - 1)), 0, 1)
 	if u < 1 then
 		-- Сдёрнуло с края: сперва вперёд, потом вниз, иначе прошёл бы сквозь настил
 		local a = spot * CF(0, b.stand - 0.2, -0.35)
@@ -447,7 +448,7 @@ function Man.drop(n: number, i: number, at0: number, t: number, bodies: { Body }
 	local b = bodies[i]
 	local o = air()
 	local c, land, AIR = Man.fall(n, i, at0, bodies)
-	local lie = CF(land + V3(0, 0.62 * b.k, 0)) * A(-1.5, 0, 0)
+	local lie = CF(land + V3(0, 0.42 * b.k, 0)) * A(-1.57, 0, 0)
 	local star = of({ look = V3(0.5, 0.1, 0), lh = V3(1.6, 0.9, 0), rh = V3(1.6, 0.9, 0), lf = V3(1.2, 0.3, 0.1), rf = V3(1.2, 0.3, 0.1), lt = V3(0.4, 0.4, 0), rt = V3(0.4, 0.4, 0) })
 	if t < AIR then
 		local u = t / AIR
@@ -469,6 +470,6 @@ function Man.drop(n: number, i: number, at0: number, t: number, bodies: { Body }
 	local shake = bell(e, 2.3, 2.38, 2.6, 2.75)
 	local s = mix(star, of({ lh = V3(0.6, -1.5, -0.4), rh = V3(0.6, -1.5, -0.4), lf = V3(0.55, 0, -0.3), rf = V3(0.55, 0, 0.3), look = V3(0.8 * sin(e * 34) * shake, 0, 0) }), ease(u * 1.4))
 	s.lf += V3(0, 0.6 * sin(pi * u), 0)
-	return { at = hang(b, CF(p) * A(-1.5 * (1 - ease(u * 1.1)), 0, 0)), s = s, o = o, name = "rise", soft = 0.14, snow = if e < 2.45 then 1 else nil }
+	return { at = hang(b, CF(p) * A(-1.57 * (1 - ease(u * 1.1)), 0, 0)), s = s, o = o, name = "rise", soft = 0.14, snow = if e < 2.45 then 1 else nil }
 end
 return Man

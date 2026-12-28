@@ -2,10 +2,11 @@
  "id": "kit_tower",
  "kit": true,
  "assetId": 109696412211309,
- "mark": "b7676605e3be",
+ "mark": "34a090606dbd",
  "slots": {
   "Snow": "#F8FCFF",
   "Snow2": "#D3E6FC",
+  "Print": "#A9C8EE",
   "Log": "#A9653A",
   "Log2": "#CF8D4E",
   "Log3": "#7E4A34",
@@ -37,7 +38,7 @@
      0.0
     ]
    },
-   "tris": 4600
+   "tris": 4616
   },
   "tower_rope": {
    "size": [
@@ -67,7 +68,7 @@
      0.0
     ]
    },
-   "tris": 2334
+   "tris": 2572
   },
   "tower_bell": {
    "size": [
@@ -87,7 +88,7 @@
      0.0
     ]
    },
-   "tris": 696
+   "tris": 750
   },
   "tower_cart": {
    "size": [
@@ -123,6 +124,36 @@
     ]
    },
    "tris": 1188
+  },
+  "tower_print": {
+   "size": [
+    6.1,
+    0.43,
+    8.1
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 912
+  },
+  "tower_climb": {
+   "size": [
+    3.38,
+    6.91,
+    1.18
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 216
   }
  }
 }

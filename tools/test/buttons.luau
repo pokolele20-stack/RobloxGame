@@ -3771,6 +3771,41 @@ local function spots_()
 	Place.jump()
 	check("горка: спрыгнул на ходу", till(function() return kind() == "spill" end, 3), player:GetAttribute("Place"))
 	check("горка: свободен", free(), player:GetAttribute("Place"))
+	-- Вышка
+	local Tower = server.require(RS.Shared.Tower)
+	local low, edge = Tower.AT * Vector3.new(3, 3, 13), Tower.AT * Vector3.new(2, Tower.TOP + 3, 2)
+	tap("вышка: наверх", till(function() stand(low) return ask() end, 6), function() return kind() == "climb" end)
+	check("вышка: долез", till(function() return kind() == nil end, 9) and free() and root.Position.Y > Tower.TOP, root.Position.Y)
+	tap("вышка: взяться", till(function() stand(edge) return ask() end, 6), function() return kind() == "hang" end)
+	check("вышка: камера у края", till(function() return WS.CurrentCamera.CameraType == Enum.CameraType.Scriptable end))
+	Place.jump()
+	check("вышка: отошёл прыжком", free(), player:GetAttribute("Place"))
+	tap("вышка: снова", till(function() stand(edge) return ask() end, 6), function() return kind() == "hang" end)
+	check("вышка: поехал", till(function() return kind() == "zip" end, 22), player:GetAttribute("Place"))
+	task.wait(2.6)
+	Place.jump()
+	check("вышка: отпустил руки", till(function() return kind() == "drop" end, 3), player:GetAttribute("Place"))
+	check("вышка: свободен", free(), player:GetAttribute("Place"))
+	-- Барабаны
+	local Drums = server.require(RS.Shared.Drums)
+	for i = 1, 4 do
+		local by = (Drums.seat(i) * CFrame.new(0, 3, if i == 1 then 4.2 else 3)).Position
+		tap("барабаны: сесть " .. i, till(function() stand(by) return ask() end, 6), function() return kind() == "play" end)
+		if i == 1 then
+			check("барабаны: камера", till(function() return WS.CurrentCamera.CameraType == Enum.CameraType.Scriptable end))
+			task.wait(3)
+		end
+		Place.jump()
+		check("барабаны: встал " .. i, free(), player:GetAttribute("Place"))
+	end
+	-- Источник
+	local Spring = server.require(RS.Shared.Spring)
+	local foot = (Spring.AT * Spring.FOOT * CFrame.new(1, 3, 2)).Position
+	tap("источник: залезть", till(function() stand(foot) return ask() end, 6), function() return kind() == "sit" end)
+	tap("источник: брызнуть", till(ask, Spring.ENTER + 6), function() return player:GetAttribute("Splash") ~= nil end)
+	check("источник: кнопка вернулась", till(ask, 4) ~= nil)
+	Place.jump()
+	check("источник: вышел", free(), player:GetAttribute("Place"))
 	check("места: кнопки лагеря на месте", till(function() return find(L.t("go"), C.gui.Camp) end), screenNow())
 end
 

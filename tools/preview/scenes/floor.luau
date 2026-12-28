@@ -16,7 +16,7 @@ if lake then
 	print("озеро построено", lake.ready)
 	if Client:FindFirstChild("Place") then
 		local place = mod("Place")
-		for _, n in { "Doze", "Hill", "Tower" } do if Client:FindFirstChild(n) then mod(n).init() end end
+		for _, n in { "Doze", "Hill", "Tower", "Drums", "Spring" } do if Client:FindFirstChild(n) then mod(n).init() end end
 		place.init()
 		for _ = 1, 600 do place.update(1 / 30) if place.ready then break end end
 		print("остальные места построены", place.ready)

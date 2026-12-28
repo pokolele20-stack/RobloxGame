@@ -10,7 +10,7 @@ Doze.SPOTS = 4 -- по двое на пятку
 Doze.REACH = 17 -- с какого расстояния зовёт кнопка
 Doze.WALK = 1.9 -- столько крадётся к пятке, если стоял рядом
 function Doze.walk(far: number): number -- издалека дольше: ноги должны успеть
-	return math.clamp(far / 4.6, Doze.WALK, 4)
+	return math.clamp(far / 4, Doze.WALK, 4.6)
 end
 -- Стопы сидящего в осях места, в мерках лепки: щиколотка и куда глядит подошва.
 Doze.FOOT = { L = CF(-5.4, 1.75, -7) * A(0, 0.42, 0), R = CF(5.4, 1.75, -7) * A(0, -0.42, 0) }
@@ -18,7 +18,7 @@ local function spot(foot: CFrame, x: number, turn: number): CFrame -- turn: ра
 	local at = foot * CF(x, 0, -3.9)
 	return Doze.AT * CF(at.X * Doze.K, 0, at.Z * Doze.K) * at.Rotation * A(0, math.pi + turn, 0)
 end
-local SPOT = { spot(Doze.FOOT.L, 1.1, -0.75), spot(Doze.FOOT.R, -1.1, 0.75), spot(Doze.FOOT.L, -1.9, -0.5), spot(Doze.FOOT.R, 1.9, 0.5) }
+local SPOT = { spot(Doze.FOOT.L, 1.1, -0.75), spot(Doze.FOOT.R, -1.1, 0.75), spot(Doze.FOOT.L, -2.3, -0.45), spot(Doze.FOOT.R, 2.3, 0.45) }
 -- Где стоит щекотун: вполоборота к подошве. Нечётные у левой, чётные у правой; сначала занимают внутренние: зритель сбоку, подошву видно.
 function Doze.spot(i: number): CFrame
 	return SPOT[i]

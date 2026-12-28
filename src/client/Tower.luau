@@ -23,6 +23,8 @@ local folder: Folder
 local goose: Rig.Rig? = nil
 local gong: Rig.Rig? = nil
 local caps: { Part } = {}
+local prints: { { m: Model, till: number } } = {} -- человечки в снегу от тех, кто отпустил руки
+local printed = 0
 local trip = { at = -100, n = 1, roll = 0 } -- последняя гирлянда: по ней летит гусь и качается колокол
 local ready = 1 -- гусь ждёт у края
 local BACK = 6.5 -- столько он возвращается
@@ -57,7 +59,7 @@ local function solid()
 		for z = -1, 1, 2 do
 			block(V3(1.5, T, 1.5), CF(x * 7.25, T / 2, z * 7.25) * A(-z * 0.104, 0, x * 0.104))
 		end
-		block(V3(1.2, 15, 1.2), CF(x * 5, 7.5, -(END - 6.2)))
+		block(V3(1.2, 15, 1.2), CF(x * 8.2, 7.5, -(END - 6.2)))
 		block(V3(1.7, 18, 1.7), CF(x * 6.8, 9, -END))
 	end
 	block(V3(4, T - 1, 0.6), CF(0, T / 2 - 0.5, Rules.LADDER))
@@ -76,6 +78,14 @@ local function build(parent: Folder, todo: { () -> () })
 	end
 	table.insert(todo, function()
 		Rig.static("tower_end", Rig.tall("tower_end"), Y * CF(0, 0, -END), nil, folder)
+	end)
+	table.insert(todo, function()
+		for i = 1, 3 do
+			local m = Rig.static("tower_print", Rig.tall("tower_print"), CF(), nil, folder)
+			m.WorldPivot = CF()
+			m:PivotTo(AWAY)
+			prints[i] = { m = m, till = 0 }
+		end
 	end)
 	table.insert(todo, function()
 		gong = Rig.new("tower_bell", Rig.tall("tower_bell"))
@@ -155,6 +165,12 @@ local function noise(one: Place.One, m: Place.Mark, t: number, dt: number, out: 
 			hear(at.Position, "oops", 0.95, 0.8)
 		elseif once(one, "flat", air, t) then
 			local p = Y * CF(land)
+			local mark = prints[printed % #prints + 1]
+			printed += 1
+			if mark then
+				mark.till = Place.now() + 14
+				mark.m:PivotTo(p)
+			end
 			hear(p.Position, "snow_hit", 0.8, 1)
 			puff(p, 16, 2.6, 19, 80)
 			lumps(p, 12, 26)
@@ -214,7 +230,7 @@ local function noise(one: Place.One, m: Place.Mark, t: number, dt: number, out: 
 		end
 	else
 		local slip = stop + Rules.SLIP
-		if once(one, "yank", Rules.JUMP + 0.12 * (i - 1), t) then
+		if once(one, "yank", Rules.JUMP + Rules.YANK * (i - 1), t) then
 			hear(at.Position, "oops", 1.1 + 0.15 * i, 0.7)
 		elseif once(one, "dig", slip + 0.62, t) then
 			hear(at.Position, "snow_hit", 0.8, 1)
@@ -343,6 +359,12 @@ local function step(dt: number, now: number)
 	if goose then
 		fly(goose, now, dt)
 	end
+	for _, m in prints do -- заметает: след уходит под снег
+		if m.till > 0 and now > m.till then
+			m.till = 0
+			m.m:PivotTo(AWAY)
+		end
+	end
 	if gong then
 		if first then
 			first, rested = false, false
@@ -373,7 +395,7 @@ local function after(_: number, _: number)
 				p.CastShadow = false
 				caps[cap] = p
 			end
-			p.Size = V3(1.5, 1.0, 1.5) * one.doll.k
+			p.Size = V3(1.3, 0.8, 1.3) * one.doll.k
 			p.CFrame = head * CF(0, 0.55 * one.doll.k, 0) * A(0.2, 0, 0.12)
 		end
 	end
@@ -409,7 +431,7 @@ end
 -- Камера
 ---------------------------------------------------------------------------
 local function view(one: Place.One, m: Place.Mark, t: number): (CFrame?, number)
-	local at: Vector3, to: Vector3, fov = V3(-5.2, Rules.TOP + 5.4, -15), V3(0.4, Rules.TOP + 3.3, -3), 56
+	local at: Vector3, to: Vector3, fov = V3(5.4, Rules.TOP + 5, -14.5), V3(-0.3, Rules.TOP + 3.3, -3), 56
 	if m.kind == "climb" then
 		local walk = m.a / 100
 		local e = t - walk
@@ -438,12 +460,12 @@ local function view(one: Place.One, m: Place.Mark, t: number): (CFrame?, number)
 	local size = 4.4 + 4 * (n - 1) -- высота гирлянды
 	local mid = hand + rot:VectorToWorldSpace(V3(0, -size * 0.5, 0))
 	-- Летим рядом, чуть впереди: видно и лица, и лагерь за ними
-	local w = ease((t - Rules.JUMP - 0.25) / 1.5)
+	local w = ease((t - Rules.JUMP + 0.25) / 1.25)
 	local by = mid + V3(12.5 + 2.6 * (n - 1), 1.2, -7.5 + 3 * sin(t * 0.5))
 	at, to, fov = at:Lerp(by, w), to:Lerp(mid + V3(0, 0.4, 0), w), fov + 8 * w
 	-- Колокол встречаем сбоку
-	local q = ease((d - (Rules.LONG - 62)) / 50)
-	at, to, fov = at:Lerp(V3(18.5, 8.6, -(Rules.LONG + 2)), q), to:Lerp(V3(0, 9, -(Rules.LONG + 1.5)), q), fov + (56 - fov) * q
+	local q = ease((d - (Rules.LONG - 44)) / 40)
+	at, to, fov = at:Lerp(V3(13.5, 7.4, -(Rules.LONG - 7.5)), q), to:Lerp(V3(0, 9.2, -(Rules.LONG + 2.5)):Lerp(mid, 0.45), q), fov + (56 - fov) * q
 	local e = t - Rules.hit(n)
 	if e > 0 then
 		local x = ease((e - 0.55) / 0.9)
@@ -453,10 +475,10 @@ local function view(one: Place.One, m: Place.Mark, t: number): (CFrame?, number)
 			at = at:Lerp(V3(land.X + (if i == 2 then -13 else 13), 7.5, land.Z + 9), x):Lerp(Rules.OUTS[i] + V3(if i == 2 then -9 else 9, 5, 10), out)
 			to = to:Lerp(V3(land.X, 3.2, land.Z - 3), x):Lerp(Rules.OUTS[i] + V3(0, 2.4, 0), out)
 		elseif Rules.ending(m.b) == "flip" then
-			at, to = at:Lerp(V3(9, 6.5, -(Rules.LONG + 3)), x), to:Lerp(V3(0, 4.2, -(Rules.LONG - 9.5)), x)
+			at, to = at:Lerp(V3(6, 5.2, -(Rules.LONG + 0.5)), x), to:Lerp(V3(0, 3.8, -(Rules.LONG - 10.5)), x)
 		else
-			x = ease((e - 1) / 0.9)
-			at, to = at:Lerp(V3(8.5, 5.4, -(Rules.LONG - 9)), x), to:Lerp(V3(0, 3.4, -(Rules.LONG + 2)), x)
+			x = ease((e - 1) / 1)
+			at, to = at:Lerp(V3(3.4, 4.3, -(Rules.LONG + 14)), x) + V3(7.5 * sin(math.pi * x), 0, 0), to:Lerp(V3(0, 3.5, -(Rules.LONG + 1)), x)
 		end
 	end
 	return CFrame.lookAt(Y * (at :: Vector3), Y * (to :: Vector3)), fov

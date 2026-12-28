@@ -367,7 +367,7 @@ end
 -- Камера: лица наверху, погоня за спиной, а прыжок встречаем внизу, лицом к летящим
 ---------------------------------------------------------------------------
 local FRONT = V3(13, 9.5, -160)
-local function view(_: Place.One, m: Place.Mark, t: number): (CFrame?, number)
+local function view(one: Place.One, m: Place.Mark, t: number): (CFrame?, number)
 	local top, see = V3(-7, Rules.TOP + 3.6, -9.5), V3(0.8, Rules.TOP + 1.7, 4)
 	local at: Vector3, to: Vector3, fov = top, see, 56
 	if m.kind ~= "sit" then
@@ -383,10 +383,10 @@ local function view(_: Place.One, m: Place.Mark, t: number): (CFrame?, number)
 		local w = ease((time - Rules.PUSH + 0.75) / 1.1)
 		at, to, fov = at:Lerp(chase, w), to:Lerp(ahead, w), 56 + 14 * w
 		if m.kind == "spill" then
-			local x = p.X * 0.3 + 5
-			local d = min(-Rules.tube(n, i, m.b).Position.Z + 14, 80)
-			local q = ease(t / 0.8)
-			at, to, fov = at:Lerp(V3(-9, Rules.ground(d) + 9, -d - 13), q), V3(x, Rules.ground(d) + 2, -d):Lerp(V3(x, Rules.ground(d) + 2, -d), q), 60
+			-- Спрыгнул: камера бросает поезд и провожает его кубарем до снега
+			local man = Y:PointToObjectSpace(one.shown.Position)
+			local q = ease(t / 0.6)
+			at, to, fov = at:Lerp(man + V3(-7.5, 6, -11), q), to:Lerp(man + V3(0, 1.8, 0), q), fov + (54 - fov) * q
 		else
 			local jump = Rules.jump(n, i)
 			local q = ease((time - jump.at + 0.7) / 0.9)
@@ -394,13 +394,18 @@ local function view(_: Place.One, m: Place.Mark, t: number): (CFrame?, number)
 			local hit = Rules.hit(n, i)
 			local close = ease((time - hit - 0.1) / 1.1)
 			local out = ease((time - hit - Man.SLIDE) / 0.9)
-			local eye = FRONT:Lerp(V3(spot.X * 0.8 + 6, 8.4, -149.5), close):Lerp(V3(Rules.OUT[i].X * 0.8 + 8, 8, -168), out)
-			local look = (if kind == "stuck" then spot + V3(0, 1.6, 0) else p + V3(0, 1, 0)):Lerp(Rules.OUT[i] + V3(0, 3, 0), out)
-			at, to, fov = at:Lerp(eye, q) + V3(0, 6 * sin(math.pi * q) ^ 2, 0), to:Lerp(look, q), fov
+			local eye: Vector3 = FRONT:Lerp(V3(spot.X * 0.8 + 6, 8.4, -149.5), close):Lerp(V3(Rules.OUT[i].X * 0.8 + 8, 8, -168), out)
+			local look: Vector3 = (if kind == "stuck" then spot + V3(0, 1.6, 0) else p + V3(0, 1, 0)):Lerp(Rules.OUT[i] + V3(0, 3, 0), out)
+			if kind == "tada" then -- едет стоя и сходит сам: камера с ним
+				local man = Y:PointToObjectSpace(one.shown.Position)
+				eye = eye:Lerp(man + V3(6.5, 4.6, -13), close)
+				look = look:Lerp(man + V3(0, 2.6, 0), close)
+			end
+			at, to = at:Lerp(eye :: Vector3, q) + V3(0, 6 * sin(math.pi * q) ^ 2, 0), to:Lerp(look :: Vector3, q)
 			fov += (clamp(math.deg(2 * math.atan((8.5 + 1.5 * out) / (look - at).Magnitude)), 15, 48) - fov) * min(1, q * 2.2) -- далеко: длинный объектив, люди в кадре всегда крупно
 		end
 	end
-	return CFrame.lookAt(Y * at, Y * to), fov
+	return CFrame.lookAt(Y * (at :: Vector3), Y * (to :: Vector3)), fov
 end
 local function jump(_: Place.One, m: Place.Mark, t: number): string?
 	if m.kind == "sit" then
