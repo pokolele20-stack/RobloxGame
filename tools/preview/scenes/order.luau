@@ -97,10 +97,10 @@ for _ = 1, 900 do if not RunView.active then break end step(1 / 30) if _ % 30 ==
 task.wait(0.4)
 assert(not RunView.active and (hrp().Position - State.campSpawn().Position).Magnitude < 40, "после приезда не у своей площадки")
 assert(not hrp().Anchored and hum().WalkSpeed > 0 and not hum().Sit, "после приезда не ходит")
-do -- доска над двором: имя хозяина
+do -- табличка над двором: свой лагерь
 	local named = false
-	for _, t in WS.Live:FindFirstChild("Plot_" .. me.Name, true):GetDescendants() do if t:IsA("TextLabel") and string.find(t.Text, me.DisplayName, 1, true) then named = true end end
-	assert(named, "на доске нет имени игрока")
+	for _, t in WS.Live:FindFirstChild("Plot_" .. me.Name, true):GetDescendants() do if t:IsA("TextLabel") and t.Text == mod("L10n").t("camp_yours") then named = true end end
+	assert(named, "над двором нет таблички")
 end
 step(0.2) print(`шарф после приезда: {scarf()} звеньев`) assert(scarf() == 14, "шапка и шарф не остались на игроке")
 State.data.intro = true

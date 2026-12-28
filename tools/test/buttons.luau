@@ -520,7 +520,11 @@ local function join(name, id, o)
 		LocalizationService = { RobloxLocaleId = o.locale or "en-us" },
 		SocialService = { CanSendGameInviteAsync = function() return true end, PromptGameInvite = function() C.invited = true end },
 		TextChatService = { WaitForChild = function() return nil end },
-		ContentProvider = { PreloadAsync = function() end },
+		ContentProvider = { PreloadAsync = function(_, list, done)
+			for _ in if done then list else {} do
+				done("", Enum.AssetFetchStatus.Success)
+			end
+		end },
 		ReplicatedFirst = { WaitForChild = function(_, n) return Real:GetService("ReplicatedFirst"):WaitForChild(n) end, RemoveDefaultLoadingScreen = function() end },
 	}, true)
 	C.player, C.input, C.gui, C.touch, C.view, C.alive, C.speed, C.before = player, input, player.gui, o.touch, o.view or C.view, true, 1, before
@@ -2556,6 +2560,7 @@ local function runs()
 	data.Settings.g_done, data.Settings.duo = true, nil
 	sync()
 	till(function() return State.data.settings.g_done == true and State.data.settings.duo == nil end, 3)
+	C.mod("Duo").load() -- картинки приходят на старте заезда, а этот начался раньше, чем стёрли отметку
 	tap("итог: в лагерь", find(L.t("camp"), C.gui.Over), function() return not sheet() and duo("Duo") end)
 	press(duo("Later"))
 	check("вдвоём: сразу не закрыть", duo("Duo") ~= nil, screenNow())
@@ -2909,7 +2914,9 @@ local function admin()
 	-- Фильм для админа: идёт до конца или до пропуска, потом снова лагерь, заезд не начался.
 	local rode = #asked
 	tap("админ: показать фильм", till(function() return win(L.t("admin_film")) end), function() return Intro.active and not Hud.home() end)
-	tap("админ: пропустить фильм", till(function() return find(L.t("skip"), C.gui:FindFirstChild("Film")) end), function() return not Intro.active and Hud.home() and not RunView.active end, 10)
+	C.speed = 3
+	tap("админ: пропустить фильм", till(function() return find(L.t("skip"), C.gui:FindFirstChild("Film")) end), function() return not Intro.active and Hud.home() and not RunView.active end, 20)
+	C.speed = 1
 	check("после фильма заезд не начался", #asked == rode, #asked - rode)
 	table.remove(here, table.find(here, friend))
 	Players.PlayerRemoving:Fire(friend)
@@ -2942,6 +2949,8 @@ local function phone()
 	check("под листом нет «Старт»", not go())
 	C.sim = nil
 	player.Character.HumanoidRootPart.CFrame = CFrame.new(0, 4, C.mod("Path").START_Z + 72)
+	check("ворота спрашивают, в какой мир", till(function() return title() == L.t("tracks") end, 4), title())
+	tap("мир выбран у ворот", win(L.t("world_go")), function() return RunView.active end, 3)
 	driving("от ворот мимо листа")
 	check("лист не остался поверх заезда", not find(L.t("great"), C.gui.Windows))
 	-- Палец ведёт сани, большие пальцы жмут кнопки.
@@ -3980,7 +3989,14 @@ local function bluff_()
 	check("шар: первая постройка", data.Trek.Step == 1 and player:GetAttribute("Camp") == "1:0:0", player:GetAttribute("Camp"))
 	check("шар: пока несёт мешок, кнопки нет", ask("sky_send") == nil and ask("sky_call") == nil)
 	check("шар: встретил, управление вернулось", free(), player:GetAttribute("Place"))
-	check("шар: полоса следующей постройки", till(function() local g = WS:FindFirstChild("Boxes", true) return g and g.Enabled and g:FindFirstChildWhichIsA("TextLabel", true).Text == "0/10" end, 10))
+	check("шар: полоса следующей постройки", till(function()
+		local g = WS:FindFirstChild("Boxes", true)
+		local seen = {}
+		for _, o in if g and g.Enabled then g:GetDescendants() else {} do
+			seen[if o:IsA("TextLabel") then o.Text else ""] = true
+		end
+		return seen["0/10"] and seen[L.t("build_" .. Trek.ORDER[2].id)]
+	end, 10))
 	-- Вышел из сцены прыжком: шар улетает сам
 	off("шар: отправить снова", function() return kind() == "send" end)
 	task.wait(3)
@@ -3991,7 +4007,7 @@ local function bluff_()
 	task.wait(9)
 	local function left() stand(by) local g = WS:FindFirstChild("Clock", true) return g and g.Enabled and g:FindFirstChildWhichIsA("TextLabel", true).Text end
 	check("шар: мешок пуст, звать нечем", not data.Trek.Fly.quick and till(function() return left() end, 8) and ask("sky_call") == nil, left())
-	check("шар: часы до первого ящика", till(function() local a = left() return a and a ~= "" and Trek.when(1) < 1200 and a == L.time(data.Trek.Fly.from + Trek.when(1) - Place.now()) end, 4), left())
+	check("шар: часы до первого ящика", till(function() local a = left() return a and a ~= "" and Trek.when(1) < 1200 and a == L.t("sky_first", L.time(data.Trek.Fly.from + Trek.when(1) - Place.now())) end, 4), left())
 	data.Trek.Fly.from -= 1200
 	sync()
 	check("шар: первый ящик есть, можно звать", till(function() stand(by) return ask("sky_call") end, 6) ~= nil)
@@ -4318,6 +4334,9 @@ local ok, err = pcall(function()
 		today()
 		settings()
 		offer()
+	elseif HALF == 15 then
+		data.Settings.g_done = true
+		sync()
 		pets()
 	else
 		runs()
