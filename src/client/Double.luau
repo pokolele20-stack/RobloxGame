@@ -27,7 +27,7 @@ local function measure(model: Model, humanoid: Humanoid, root: BasePart, live: b
 	for _, o in model:GetDescendants() do
 		if o:IsA("Motor6D") then
 			joints[(string.gsub(o.Name, " ", ""))] = { motor = o, base = o.C0, live = live }
-		elseif live and o:IsA("AnimationConstraint") and o.Attachment0 then
+		elseif live and o:IsA("AnimationConstraint") and o.Attachment0 and o.Attachment1 then
 			joints[(string.gsub(o.Name, " ", ""))] = { motor = o :: any, base = o.Attachment0.CFrame, live = true }
 		end
 	end

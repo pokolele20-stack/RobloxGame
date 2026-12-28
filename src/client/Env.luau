@@ -16,5 +16,14 @@ end
 function Env.view(): Vector2
 	return if test then test.view else (Workspace.CurrentCamera :: Camera).ViewportSize
 end
+-- Выполняет кусок кадра. Ошибка в нём пишется в журнал один раз и не останавливает остальные куски.
+local told: { [string]: boolean }, many = {}, 0
+function Env.safe<A...>(fn: (A...) -> (), ...: A...)
+	local ok, why: any = (xpcall :: any)(fn, debug.traceback, ...)
+	if not ok and not told[why] and many < 20 then
+		told[why], many = true, many + 1
+		task.spawn(error, why, 0)
+	end
+end
 Env.film = false -- камеру держит сцена у шара
 return Env

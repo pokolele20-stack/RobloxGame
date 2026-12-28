@@ -587,11 +587,11 @@ function Snow.init()
 	Net.On("Snow.Roll", rolled)
 	Trail.init()
 	RunService.Stepped:Connect(function(_, dt: number)
-		Walk.step(dt) -- сначала походка, броски поверх неё
+		Env.safe(Walk.step, dt) -- сначала походка, броски поверх неё
 		if Snow.under then
-			Snow.under(dt) -- места лагеря, где игрока ведут не ноги
+			Env.safe(Snow.under, dt) -- места лагеря, где игрока ведут не ноги
 		end
-		Move.step(dt)
+		Env.safe(Move.step, dt)
 	end)
 	UserInputService.InputBegan:Connect(function(input: InputObject, used: boolean)
 		if UserInputService:GetFocusedTextBox() then

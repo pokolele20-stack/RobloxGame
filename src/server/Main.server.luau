@@ -40,6 +40,7 @@ Daily.evaluate = function(last: number, streak: number, today: number, _: number
 end
 Daily.Init(Config.Daily)
 
+require(Game.Faults).Init()
 require(Game.Profile).Init()
 require(Game.Journey).Init()
 require(Game.DailyQuests).Init()

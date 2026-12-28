@@ -10,7 +10,8 @@ local Walk = { mill = false, off = {} :: { [any]: boolean? } } -- mill: свой
 local FAR = 120 -- дальше обычная анимация: разницы не видно
 type Part = { motor: any, base: CFrame?, back: CFrame? }
 type One = { char: Model, d: Double.Double, root: BasePart, hum: Humanoid, body: Gait.Body, g: Gait.Gait, parts: { [string]: Part }, own: { [string]: boolean }?, w: number, ask: number, emote: boolean, level: number, skip: number }
-local all: { [Player]: One | Model } = {} -- просто модель: тело без колен или ещё не собралось
+local all: { [Player]: One } = {}
+local bare: { [Player]: Model } = {} -- тело без колен или ещё не собралось: меряется заново раз в секунду
 local later = 0
 local params = RaycastParams.new()
 params.RespectCanCollide = true
@@ -103,6 +104,39 @@ local function move(one: One, dt: number, silent: boolean)
 	Walk.put(one.parts, pose, one.w * one.w * (3 - 2 * one.w))
 end
 
+local function each(player: Player, cam: CFrame, dt: number, fresh: boolean)
+	local char = player.Character
+	local one = all[player] :: One?
+	if not char then
+		all[player], bare[player] = nil, nil
+		return
+	elseif if one then one.char ~= char or fresh and not Double.same(one.d) else fresh or bare[player] ~= char then
+		one = measure(char)
+		all[player], bare[player] = one :: any, if one then nil else char
+	end
+	if not one or not one.root.Parent then
+		return
+	end
+	local way = one.root.Position - cam.Position
+	local far = way.Magnitude
+	one.skip += dt
+	if player ~= Env.player and (far > FAR + 10 or far > 12 and way:Dot(cam.LookVector) < 0) then
+		return -- далеко или за спиной камеры
+	end
+	if one.skip > 0.3 then
+		one.g = Gait.new(one.body, one.g.clock)
+	end
+	one.skip = 0
+	one.ask -= dt
+	if one.ask <= 0 then
+		one.ask = 0.1
+		one.emote = emote(one)
+	end
+	local silent = quiet(player, one) or far > FAR and player ~= Env.player
+	if one.w > 0 or not silent then
+		move(one, dt, silent)
+	end
+end
 -- Каждый шаг после анимаций персонажей (RunService.Stepped).
 function Walk.step(dt: number)
 	later -= dt
@@ -121,40 +155,15 @@ function Walk.step(dt: number)
 				all[player] = nil
 			end
 		end
+		for player in bare do
+			if not player.Parent then
+				bare[player] = nil
+			end
+		end
 	end
 	local cam = Env.camera().CFrame
 	for _, player in Env.players() do
-		local char = player.Character
-		local one: any = all[player]
-		if not char then
-			all[player] = nil
-			continue
-		elseif not one or (one.char or one) ~= char or fresh and (not one.char or not Double.same(one.d)) then
-			one = measure(char) or char
-			all[player] = one
-		end
-		if not one.char or not one.root.Parent then
-			continue
-		end
-		local way = one.root.Position - cam.Position
-		local far = way.Magnitude
-		one.skip += dt
-		if player ~= Env.player and (far > FAR + 10 or far > 12 and way:Dot(cam.LookVector) < 0) then
-			continue -- далеко или за спиной камеры
-		end
-		if one.skip > 0.3 then
-			one.g = Gait.new(one.body, one.g.clock)
-		end
-		one.skip = 0
-		one.ask -= dt
-		if one.ask <= 0 then
-			one.ask = 0.1
-			one.emote = emote(one)
-		end
-		local silent = quiet(player, one) or far > FAR and player ~= Env.player
-		if one.w > 0 or not silent then
-			move(one, dt, silent)
-		end
+		Env.safe(each, player, cam, dt, fresh)
 	end
 end
 
