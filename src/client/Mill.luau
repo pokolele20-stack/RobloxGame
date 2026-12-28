@@ -1,6 +1,6 @@
 --!strict
 -- Игра на беговой дорожке: связывает сцену, экран, нажатия и сервер. Считает здесь теми же правилами, что на сервере (Shared.Mill),
--- и раз в полторы секунды отсылает, докуда доиграно и что нажато. Чем бы всё ни кончилось, игрок снова бежит на своей дорожке в лагере.
+-- и раз в полторы секунды отсылает, докуда доиграно и что нажато. Чем бы всё ни кончилось, игрок стоит в лагере рядом с дорожкой.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -325,7 +325,7 @@ local function finish(d: any)
 	end)
 end
 
--- Возвращается, когда игрок снова на дорожке в лагере. lesson: сюда привёл шаг обучения.
+-- Возвращается, когда игрок снова в лагере, рядом с дорожкой. lesson: сюда привёл шаг обучения.
 function Mill.start(lesson: boolean?)
 	local char = Env.player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -397,8 +397,8 @@ function Mill.start(lesson: boolean?)
 		end
 		Hud.quiet(was)
 		Hud.training, Hud.milling = false, false
-		if Hud.onMill then
-			Hud.onMill()
+		if Hud.leaveMill then
+			Hud.leaveMill() -- вышел из игры, вышел и с дорожки
 		end
 	end)
 end

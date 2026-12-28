@@ -1390,30 +1390,45 @@ local function camp()
 	local function on() return Plots.onMill(slot, root.Position) end
 	local function belt(text) return find(L.t(text), C.gui.Camp) end
 	check("дорожка: игра началась сама", till(function() return playing() and Server.busy(player) end, 4), screenNow())
+	-- Вышел из игры: он уже рядом с дорожкой, и сама она снова не начинается.
+	local function off() return not on() and not playing() and not Hud.training and not root.Anchored and not belt("play") and belt("go") and not Server.busy(player) end
 	press(find(L.t("stop"), C.gui.Mill))
-	check("дорожка: после игры предложена ещё одна и сказано, как ею управлять", till(function() return belt("play") and shows(L.t("mill_keys"), "Camp") and shows(L.t("hint_mill"), "Camp") end, 4), screenNow())
+	check("дорожка: после игры стоит рядом с ней", till(off, 5), screenNow())
+	task.wait(1.5)
+	check("дорожка: сама снова не взяла", off() and (root.Position - spot.Position).Magnitude < 16, screenNow())
+	-- Сервер игру не начал: игрок остаётся на ленте, внизу «Играть» и «Стоп».
+	local function refused()
+		local ask = Hud.ask
+		Hud.ask = function(name, ...) if name ~= "Mill.Start" then return ask(name, ...) end return nil end
+		root.CFrame = spot
+		till(function() return belt("play") and player:GetAttribute("Training") end, 4)
+		Hud.ask = ask
+	end
+	refused()
+	check("дорожка: игра не началась, есть кнопка и сказано, как управлять", on() and belt("play") and shows(L.t("mill_keys"), "Camp") and shows(L.t("hint_mill"), "Camp"), screenNow())
 	check("дорожка: заезд там же", belt("go"))
 	task.wait(0.7)
 	C.input.JumpRequest:Fire()
 	task.wait(0.2)
 	check("прыжок с дорожки не сбивает", on())
 	tap("дорожка: сойти кнопкой", belt("stop"), function() return not on() and not belt("play") and belt("go") end)
-	-- how: чем начать ещё одну. Без него игрок только что встал, и игра начинается сама.
+	-- how: чем начать, если сама не началась. Без него игрок только что встал, и игра начинается сама.
 	local function begin(name, how)
-		root.CFrame = spot
-		if how then
-			till(function() return belt("play") and player:GetAttribute("Training") end, 3)
+		if not how then
+			root.CFrame = spot
+		else
+			refused()
 			task.wait(0.7)
 			how()
 		end
 		return check(name, till(function() return playing() and Server.busy(player) end, 4), screenNow())
 	end
-	-- После игры он снова бежит на дорожке с теми же кнопками.
+	-- После игры он стоит рядом с дорожкой.
 	local function over(name, how)
 		how()
-		check(name, till(function() return not playing() and not Hud.training and belt("play") and belt("stop") and belt("go") and not Server.busy(player) end, 5), screenNow())
+		check(name, till(off, 5), screenNow())
 		task.wait(1.2)
-		check(name .. ": остался на дорожке и бежит", on() and belt("play") and player:GetAttribute("Training"))
+		check(name .. ": сошёл с дорожки", off())
 	end
 	-- Бег: конец круга переходит в начало без скачка, и нигде в круге нет шага больше втрое против среднего.
 	local run, most, sum = C.mod("Double").run, 0, 0
@@ -1498,7 +1513,6 @@ local function camp()
 	over("игра: уйти назад", function() key(Enum.KeyCode.S, 0.6) end)
 	begin("игра на дорожке: перед обрывом", function() press(belt("play")) end)
 	over("игра: сервер забыл игру, игрок в лагере", function() C.require(RS.LihFolk.Net).Request("Mill.Stop", playing().id) end)
-	tap("дорожка: второй «Стоп» сводит", belt("stop"), function() return not on() and belt("go") and not belt("play") end)
 	-- По шагу обучения игра учит и кончается сама: дальше следующий шаг.
 	data.Settings.l_mill = true
 	sync()
@@ -1507,10 +1521,10 @@ local function camp()
 	local own = playing()
 	check("игра: без обучения сама не кончается", own and own.lesson == nil)
 	press(find(L.t("stop"), C.gui.Mill))
-	till(function() return belt("play") end, 5)
+	till(off, 5)
+	refused()
 	task.spawn(Hud.mill_, true)
-	check("игра: по шагу обучения кончается сама", till(playing, 4) and till(function() return not playing() and belt("play") end, 16), screenNow())
-	press(belt("stop"))
+	check("игра: по шагу обучения кончается сама", till(playing, 4) and till(off, 16), screenNow())
 	root.CFrame = home
 end
 
