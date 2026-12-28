@@ -314,7 +314,7 @@ local look: Giants.Look = {
 	end,
 	cues = {
 		{ at = START + 0.5, act = function()
-			Sound.play("roar", 1.7, 0.5)
+			Sound.voice("giant_whale", "effort", nil, 0.5)
 			Sound.play("boost", 0.4, 0.8)
 		end },
 		{ at = -2.7, act = function(g: G)
@@ -343,7 +343,7 @@ local look: Giants.Look = {
 			Fx.shake(4)
 		end },
 		{ at = 2.1, act = function()
-			Sound.play("roar", 2, 0.35)
+			Sound.voice("giant_whale", "win", nil, 0.35)
 		end },
 	},
 }

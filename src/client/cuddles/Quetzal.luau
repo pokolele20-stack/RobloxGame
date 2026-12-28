@@ -122,7 +122,7 @@ local WAY: Cuddle.Way = {
 		{ 5.0, function() Sound.play("chomp", 1.6, 0.3) end }, { 5.24, function() Sound.play("chomp", 1.7, 0.3) end }, { 5.7, function() Sound.play("creak", 1.5, 0.25) end },
 		{ SPIN, function(c: Cuddle.Scene) Kit.snow(c, 0, 0, 22, 1.8, 17) stars(c, 5, 22, 12) Sound.play("bo_fly", 1.3, 0.5) end }, { SPIN + 0.35, function(c: Cuddle.Scene) for i = 1, 6 do local a = i / 6 * 2 * pi Fx.burst(c.base * CF(6 * cos(a), 7, 6 * sin(a)), 4, { color = NIGHT, color2 = ROSE, size = 0.8, life = 1.2, speed = 3, gravity = 0, spread = 180, glow = 1 }) end end },
 		{ DOWN, function(c: Cuddle.Scene) Kit.snow(c, 0, -0.4, 16, 1.6, 14) stars(c, 7, 34, 18) Fx.shake(0.25) Sound.play("win", 1.2, 0.4) end }, { 7.2, function(c: Cuddle.Scene) flash(c, "h", V3(0, 0.15, -1.3)) end }, { 7.38, function(c: Cuddle.Scene) flash(c, "h", V3(0, 0.15, -1.3)) end }, { 7.55, function(c: Cuddle.Scene) flash(c, "h", V3(0, 0.15, -1.3)) end },
-		{ 8.45, function() Sound.play("bo_hum", 1.8, 0.3) end }, { 9.45, function(c: Cuddle.Scene) stars(c, 7, 8, 5) Sound.play("snow_man", 1.3, 0.3) end },
+		{ 8.45, function() Sound.voice("nebula_quetzal", "soft", nil, 0.3) end }, { 9.45, function(c: Cuddle.Scene) stars(c, 7, 8, 5) Sound.play("snow_man", 1.3, 0.3) end },
 	},
 }
 local bones: any = WAY.bones

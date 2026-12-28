@@ -100,14 +100,14 @@ local HOOP: Cuddle.Way = {
 		end
 	end,
 	cues = {
-		{ 0.6, function() Sound.play("bo_breath", 0.8, 0.4) end }, { BLOW, function(c: Cuddle.Scene) kit.puff(c, NOSE, 4, 0.8) Sound.play("steam", 1.2, 0.35) end }, { ON, function(c: Cuddle.Scene) Kit.snow(c, 0, Z, 5, 0.9, 7) Sound.play("boing", 1.1, 0.35) end },
+		{ 0.6, function() Sound.voice("inferno_dragon", "puff", nil, 0.4) end }, { BLOW, function(c: Cuddle.Scene) kit.puff(c, NOSE, 4, 0.8) Sound.play("steam", 1.2, 0.35) end }, { ON, function(c: Cuddle.Scene) Kit.snow(c, 0, Z, 5, 0.9, 7) Sound.play("boing", 1.1, 0.35) end },
 		{ 2.7, function() Sound.play("near", 1.2, 0.25) end }, { 3.55, function() Sound.play("near", 1.3, 0.25) end }, { 4.3, function() Sound.play("near", 1.4, 0.25) end },
 		{ POP, function(c: Cuddle.Scene)
 			local at = if c.man then (c.man :: any).pelvis.Position else c.base * V3(0, 3, Z)
 			Fx.burst(CF(at), 16, { color = kit.HOT, color2 = kit.COAL, size = 0.6, life = 0.6, speed = 10, gravity = 10, spread = 180, glow = 1 })
 			Fx.burst(CF(at), 8, { color = Color3.fromHex("A9A2AE"), size = 1.3, life = 0.8, speed = 5, gravity = -3, spread = 180 })
-			Sound.play("tame", 1.3, 0.3)
-		end }, { 5.0, function(c: Cuddle.Scene) kit.puff(c, NOSE, 3, 0.8) Sound.play("bo_growl", 1.3, 0.3) end },
+			Sound.voice("inferno_dragon", "soft", nil, 0.3)
+		end }, { 5.0, function(c: Cuddle.Scene) kit.puff(c, NOSE, 3, 0.8) Sound.voice("inferno_dragon", "call", nil, 0.3) end },
 	},
 }
 kit.wings(HOOP.bones, { { 0, kit.OPEN }, { 0.85, kit.WIDE }, { BLOW, kit.WIDE }, { 2.0, kit.OPEN }, { 2.7, kit.FOLD }, { POP, kit.FOLD }, { POP + 0.2, kit.WIDE }, { 5.4, kit.OPEN }, { 7, kit.OPEN } })
@@ -171,9 +171,9 @@ local TICKLE: Cuddle.Way = {
 		v.man.chest += V3(0.06 * hill(t, 4.1, 4.3, 5.4, 6) * sin(t * 15), 0, 0)
 	end,
 	cues = {
-		{ FIND + 0.1, function() Sound.play("bo_growl", 1.4, 0.35) end }, { 1.9, function(c: Cuddle.Scene) Kit.snow(c, -1.4, -1, 8, 1.2, 9) Fx.shake(0.1) Sound.play("bo_growl", 1.6, 0.35) Sound.play("snow_hit", 0.8, 0.4) end }, { 2.25, function(c: Cuddle.Scene) Kit.snow(c, 1.4, -1, 8, 1.2, 9) Fx.shake(0.1) Sound.play("snow_hit", 0.8, 0.4) end },
-		{ 2.55, function(c: Cuddle.Scene) Kit.snow(c, -1.4, -1, 8, 1.2, 9) Fx.shake(0.12) Sound.play("bo_growl", 1.7, 0.35) Sound.play("snow_hit", 0.7, 0.4) end }, { 2.9, function(c: Cuddle.Scene) Kit.snow(c, 1.4, -1, 8, 1.2, 9) Fx.shake(0.12) Sound.play("snow_hit", 0.7, 0.4) end },
-		{ SIT + 0.05, function(c: Cuddle.Scene) Kit.snow(c, 0, 2, 30, 2.4, 20) Fx.shake(0.5) Sound.play("bo_fall", 0.9, 0.7) end }, { SIT + 0.1, function() Sound.play("boing", 1, 0.4) end }, { SIT + 0.62, function(c: Cuddle.Scene) Kit.snow(c, 0, B - 4.8, 12, 1.3, 10) Sound.play("snow_hit", 1.1, 0.45) end }, { 4.2, function() Sound.play("bo_growl", 1.5, 0.25) end },
+		{ FIND + 0.1, function() Sound.voice("inferno_dragon", "call", nil, 0.35) end }, { 1.9, function(c: Cuddle.Scene) Kit.snow(c, -1.4, -1, 8, 1.2, 9) Fx.shake(0.1) Sound.voice("inferno_dragon", "call", nil, 0.35) Sound.play("snow_hit", 0.8, 0.4) end }, { 2.25, function(c: Cuddle.Scene) Kit.snow(c, 1.4, -1, 8, 1.2, 9) Fx.shake(0.1) Sound.play("snow_hit", 0.8, 0.4) end },
+		{ 2.55, function(c: Cuddle.Scene) Kit.snow(c, -1.4, -1, 8, 1.2, 9) Fx.shake(0.12) Sound.voice("inferno_dragon", "call", nil, 0.35) Sound.play("snow_hit", 0.7, 0.4) end }, { 2.9, function(c: Cuddle.Scene) Kit.snow(c, 1.4, -1, 8, 1.2, 9) Fx.shake(0.12) Sound.play("snow_hit", 0.7, 0.4) end },
+		{ SIT + 0.05, function(c: Cuddle.Scene) Kit.snow(c, 0, 2, 30, 2.4, 20) Fx.shake(0.5) Sound.play("bo_fall", 0.9, 0.7) end }, { SIT + 0.1, function() Sound.play("boing", 1, 0.4) end }, { SIT + 0.62, function(c: Cuddle.Scene) Kit.snow(c, 0, B - 4.8, 12, 1.3, 10) Sound.play("snow_hit", 1.1, 0.45) end }, { 4.2, function() Sound.voice("inferno_dragon", "call", nil, 0.25) end },
 	},
 }
 kit.wings(TICKLE.bones, { { 0, kit.OPEN }, { FIND, kit.OPEN }, { FIND + 0.2, kit.WIDE }, { 1.6, kit.OPEN }, { SIT - 0.2, kit.WIDE }, { SIT + 0.3, kit.SAG }, { 4.2, kit.FOLD }, { 7, kit.FOLD } })

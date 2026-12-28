@@ -46,9 +46,9 @@ local PLOUGH: Cuddle.Way = {
 		v.man.at += V3(0.05 * on * sin(t * 19 + 0.5), 0.04 * hill(t, 4, 4.15, 4.7, 5) * sin(t * 28), 0)
 	end,
 	cues = {
-		{ 1.05, function() Sound.play("bo_growl", 1.8, 0.3) end }, { 1.35, function() Sound.play("bo_growl", 1.4, 0.4) end },
-		{ 3.1, function(c: Cuddle.Scene) Kit.puff(c, "Head", V3(0, 2.7, -5), V3(0, 3, -22), 16, 1.2, 20) kit.fire(c, 10) Sound.play("sneeze", 0.7, 0.55) end },
-		{ 3.4, function(c: Cuddle.Scene) Kit.snow(c, 0, -17.2, 12, 1.5, 14) Sound.play("land", 1.1, 0.45) end }, { 4.0, function() Sound.play("bo_growl", 2.0, 0.3) end },
+		{ 1.05, function() Sound.voice("lava_babirusa", "call", nil, 0.3) end }, { 1.35, function() Sound.voice("lava_babirusa", "call", nil, 0.4) end },
+		{ 3.1, function(c: Cuddle.Scene) Kit.puff(c, "Head", V3(0, 2.7, -5), V3(0, 3, -22), 16, 1.2, 20) kit.fire(c, 10) Sound.voice("lava_babirusa", "puff", nil, 0.55) end },
+		{ 3.4, function(c: Cuddle.Scene) Kit.snow(c, 0, -17.2, 12, 1.5, 14) Sound.play("land", 1.1, 0.45) end }, { 4.0, function() Sound.voice("lava_babirusa", "call", nil, 0.3) end },
 	},
 }
 for i = 0, 6 do -- пашут снег: и копыта, и пятки
@@ -96,9 +96,9 @@ local HIPS: Cuddle.Way = {
 		v.man.at += V3(0, 0.04 * hill(t, 3.9, 4.05, 4.7, 5) * sin(t * 28), 0)
 	end,
 	cues = {
-		{ ONE, function(c: Cuddle.Scene) Kit.snow(c, -2.4, 1.5, 6, 0.9, 8) Sound.play("snow_hit", 1.3, 0.35) end }, { TWO + 0.02, function(c: Cuddle.Scene) Kit.snow(c, -2, 1.5, 6, 0.9, 8) Sound.play("snow_hit", 1.4, 0.4) end }, { 2.45, function() Sound.play("bo_growl", 1.8, 0.35) end },
+		{ ONE, function(c: Cuddle.Scene) Kit.snow(c, -2.4, 1.5, 6, 0.9, 8) Sound.play("snow_hit", 1.3, 0.35) end }, { TWO + 0.02, function(c: Cuddle.Scene) Kit.snow(c, -2, 1.5, 6, 0.9, 8) Sound.play("snow_hit", 1.4, 0.4) end }, { 2.45, function() Sound.voice("lava_babirusa", "call", nil, 0.35) end },
 		{ THREE, function(c: Cuddle.Scene) kit.fire(c, 16) Kit.snow(c, -2, 1.5, 12, 1.5, 14) Fx.shake(0.4) Sound.play("boing", 0.8, 0.5) end },
-		{ 3.34, function(c: Cuddle.Scene) Kit.snow(c, SX - 5.3, SZ - 1, 18, 1.8, 16) Sound.play("snow_hit", 0.8, 0.55) end }, { 3.7, function() Sound.play("bo_growl", 2.0, 0.35) end },
+		{ 3.34, function(c: Cuddle.Scene) Kit.snow(c, SX - 5.3, SZ - 1, 18, 1.8, 16) Sound.play("snow_hit", 0.8, 0.55) end }, { 3.7, function() Sound.voice("lava_babirusa", "call", nil, 0.35) end },
 	},
 }
 Kit.ears(HIPS.bones, "EarL", "EarR", { { 0, 0, 0, 0 }, { 1.0, 0, -0.3, 0.4 }, { 2.0, 0, 0.4, 0, 0.1 }, { 2.7, 0, 0.4, -0.5 }, { 2.9, 0, 0.6, 0.4 }, { 3.4, 0, -0.3, 0.4, 0.2 }, { 5, 0, 0, 0.2 } })

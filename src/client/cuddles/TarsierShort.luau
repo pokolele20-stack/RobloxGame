@@ -64,7 +64,7 @@ local BOOS: Cuddle.Way = {
 		v.add("Tail", 0, 0.16 * sin(t * 2.7), 0)
 	end,
 	cues = {
-		{ 1.0, function() Sound.play("hic", 1.7, 0.2) end }, { BOO, function(c: Cuddle.Scene) Kit.snow(c, 0, 0, 8, 1, 10) Sound.play("boing", 1.6, 0.45) end }, { 2.32, function(c: Cuddle.Scene) Kit.snow(c, 0, -7, 8, 1.1, 9) Sound.play("land", 1.3, 0.35) end },
+		{ 1.0, function() Sound.voice("ember_tarsier", "call", nil, 0.2) end }, { BOO, function(c: Cuddle.Scene) Kit.snow(c, 0, 0, 8, 1, 10) Sound.play("boing", 1.6, 0.45) end }, { 2.32, function(c: Cuddle.Scene) Kit.snow(c, 0, -7, 8, 1.1, 9) Sound.play("land", 1.3, 0.35) end },
 		{ ME + 0.1, function(c: Cuddle.Scene) Kit.snow(c, 0, 0, 8, 1, 10) Sound.play("boing", 1.2, 0.4) end }, { 4.2, function() Sound.play("step", 1.6, 0.25) end }, { 4.44, function() Sound.play("step", 1.7, 0.25) end }, { 4.68, function() Sound.play("step", 1.6, 0.25) end },
 	},
 }
@@ -122,7 +122,7 @@ local GUESS: Cuddle.Way = {
 	end,
 	cues = {
 		{ 1.06, function(c: Cuddle.Scene) Kit.snow(c, 0, 0, 8, 1, 10) Sound.play("jump", 1.5, 0.45) end }, { SIT, function(c: Cuddle.Scene) Kit.snow(c, 0, -6.8, 8, 1.1, 9) Sound.play("boing", 1.2, 0.4) end },
-		{ 2.3, function() Sound.play("step", 1.2, 0.25) end }, { 2.7, function() Sound.play("step", 1.1, 0.25) end }, { 3.1, function() Sound.play("step", 1.2, 0.25) end }, { 3.5, function() Sound.play("step", 1.1, 0.25) end }, { 4.42, function() Sound.play("hic", 1.9, 0.3) end },
+		{ 2.3, function() Sound.play("step", 1.2, 0.25) end }, { 2.7, function() Sound.play("step", 1.1, 0.25) end }, { 3.1, function() Sound.play("step", 1.2, 0.25) end }, { 3.5, function() Sound.play("step", 1.1, 0.25) end }, { 4.42, function() Sound.voice("ember_tarsier", "call", nil, 0.3) end },
 	},
 }
 Kit.ears(GUESS.bones, "EarL", "EarR", { { 0, 0, 0, 0 }, { 1.0, 0, 0.5, -0.4 }, { SIT, 0, 0.4, 0 }, { 2, 0, 0, 0, 0.1 }, { 4.3, 0, 0, 0 }, { 4.5, 0, -0.3, 0.3 }, { 5, 0, 0, 0 } })

@@ -509,7 +509,7 @@ local function sounds(o: Scene)
 	end
 	if once(o, "wow", math.max(0.33, (Chase.window()))) then
 		o.after = 0
-		Sound.play("bo_growl", 1.3, 0.8)
+		Sound.voice("pal", "effort", nil, 0.7)
 	end
 	if once(o, "meet", o.move.meet) then
 		Sound.play("snow_hit", 1.35, 0.7) -- ладони в ладони, с варежек летит снег

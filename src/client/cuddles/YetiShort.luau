@@ -75,7 +75,7 @@ local FIST: Cuddle.Way = {
 		v.hands.L = V3(-0.2 * hill(t, 3.45, 3.6, 5, 6) * sin(t * 16), 0, 0)
 	end,
 	cues = {
-		{ 1.0, function() Sound.play("bo_growl", 0.6, 0.45) end }, { 1.5, function() Sound.play("bo_fly", 1.2, 0.5) end }, { HIT + 0.02, function(c: Cuddle.Scene) Fx.shake(0.35) Kit.puff(c, "ArmL3", V3(-7.3, 0.4, -5), V3(0, 4, -26), 18, 1.4, 30, 30) Kit.snow(c, 0, Z - 1, 10, 1.3, 15) Sound.play("bo_push", 1, 0.45) end },
+		{ 1.0, function() Sound.voice("yeti_king", "call", nil, 0.45) end }, { 1.5, function() Sound.play("bo_fly", 1.2, 0.5) end }, { HIT + 0.02, function(c: Cuddle.Scene) Fx.shake(0.35) Kit.puff(c, "ArmL3", V3(-7.3, 0.4, -5), V3(0, 4, -26), 18, 1.4, 30, 30) Kit.snow(c, 0, Z - 1, 10, 1.3, 15) Sound.play("bo_push", 1, 0.45) end },
 		{ TOK, function() Sound.play("click", 1, 0.6) end }, { TOK + 0.06, function() Sound.play("boing", 0.9, 0.5) end }, { 3.18, function(c: Cuddle.Scene) Kit.snow(c, 0, Z - 3.6, 10, 1.3, 12) Sound.play("land", 1.1, 0.4) end },
 	},
 }
@@ -162,7 +162,7 @@ local DRUM: Cuddle.Way = {
 		end
 	end,
 	cues = {
-		{ 2.8, function() Sound.play("bo_fall", 1.4, 0.35) end }, { CATCH + 0.02, function() Sound.play("caught", 1.1, 0.45) end }, { 3.7, function() Sound.play("bo_hum", 0.9, 0.4) end }, { 4.78, function(c: Cuddle.Scene) Kit.snow(c, 0, DZ - 2.2, 8, 1.1, 10) Sound.play("land", 1.2, 0.35) end },
+		{ 2.8, function() Sound.play("bo_fall", 1.4, 0.35) end }, { CATCH + 0.02, function() Sound.play("caught", 1.1, 0.45) end }, { 3.7, function() Sound.voice("yeti_king", "soft", nil, 0.4) end }, { 4.78, function(c: Cuddle.Scene) Kit.snow(c, 0, DZ - 2.2, 8, 1.1, 10) Sound.play("land", 1.2, 0.35) end },
 	},
 }
 for i, b in BEAT do

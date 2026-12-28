@@ -220,11 +220,11 @@ local WAY: Cuddle.Way = {
 		v.hang = { k = hill(t, LAUNCH - 0.04, LAUNCH + 0.06, LAND - 0.09, LAND + 0.01), L = V3(-spread, ankle, front + 0.12), R = V3(spread, ankle, front - 0.12) }
 	end,
 	cues = {
-		{ 0.9, function() Sound.play("bo_growl", 1.3, 0.3) end },
+		{ 0.9, function() Sound.voice("candy_kraken", "call", nil, 0.3) end },
 		{ LAUNCH, function(c: Cuddle.Scene) Kit.snow(c, 0, STAND, 18, 1.5, 14) Fx.shake(0.25) Sound.play("boing", 0.8, 0.55) end }, { LAUNCH + 0.1, function() Sound.play("bo_fall", 1.5, 0.35) end },
-		{ LANDED, function() Sound.play("splat", 1.1, 0.4) end }, { TICK + 0.1, function() Sound.play("bo_hum", 2.1, 0.35) end },
-		{ 7.1, function() Sound.play("bo_hum", 2.4, 0.3) end }, { LAND, function(c: Cuddle.Scene) Kit.snow(c, 0, -8.75, 10, 1.2, 10) Sound.play("land", 1.3, 0.4) end },
-		{ SLAP, function(c: Cuddle.Scene) Fx.shake(0.25) Fx.burst(CF(Cuddle.on(c, "TentBL3", TIP)), 16, { color = CANDY, color2 = WHITE, size = 0.8, life = 0.5, speed = 15, spread = 180, glow = 1 }) Sound.play("smash", 1.7, 0.45) end }, { SHAKE + 0.2, function() Sound.play("bo_hum", 1.7, 0.35) end },
+		{ LANDED, function() Sound.play("splat", 1.1, 0.4) end }, { TICK + 0.1, function() Sound.voice("candy_kraken", "soft", nil, 0.35) end },
+		{ 7.1, function() Sound.voice("candy_kraken", "soft", nil, 0.3) end }, { LAND, function(c: Cuddle.Scene) Kit.snow(c, 0, -8.75, 10, 1.2, 10) Sound.play("land", 1.3, 0.4) end },
+		{ SLAP, function(c: Cuddle.Scene) Fx.shake(0.25) Fx.burst(CF(Cuddle.on(c, "TentBL3", TIP)), 16, { color = CANDY, color2 = WHITE, size = 0.8, life = 0.5, speed = 15, spread = 180, glow = 1 }) Sound.play("smash", 1.7, 0.45) end }, { SHAKE + 0.2, function() Sound.voice("candy_kraken", "soft", nil, 0.35) end },
 	},
 }
 for i = 0, 11 do

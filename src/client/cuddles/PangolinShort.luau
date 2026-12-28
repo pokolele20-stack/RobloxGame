@@ -74,7 +74,7 @@ local RIDE: Cuddle.Way = {
 		{ 1.95, function(c: Cuddle.Scene) kit.snow(c, 0, 5.6, 14, 1.6, 15) Sound.play("snow_hit", 0.8, 0.5) end },
 		{ 2.46, function() Sound.play("jump", 1.2, 0.5) end }, { 2.74, function() Sound.play("boing", 1.1, 0.4) end },
 		{ 4.05, function(c: Cuddle.Scene) kit.snow(c, 0, -13.1, 14, 1.7, 16) Sound.play("land", 1, 0.5) end },
-		{ 4.38, function(c: Cuddle.Scene) kit.snow(c, 0, -7.2, 8, 1.2, 11) Sound.play("hic", 1.4, 0.3) end },
+		{ 4.38, function(c: Cuddle.Scene) kit.snow(c, 0, -7.2, 8, 1.2, 11) Sound.voice("leaf_pangolin", "call", nil, 0.3) end },
 	},
 }
 for i = 0, 2 do
@@ -134,7 +134,7 @@ local BELLY: Cuddle.Way = {
 	cues = {
 		{ 0.46, function() Sound.play("jump", 1.6, 0.35) end },
 		{ 0.9, function(c: Cuddle.Scene) kit.snow(c, 0, 0, 14, 1.6, 15) kit.leaves(c, V3(0, 1.5, 0), 8) Sound.play("land", 1.1, 0.5) end },
-		{ 1.5, function() Sound.play("hic", 1.3, 0.25) end }, { 2.0, function() Sound.play("hic", 1.5, 0.25) end },
+		{ 1.5, function() Sound.voice("leaf_pangolin", "call", nil, 0.25) end }, { 2.0, function() Sound.voice("leaf_pangolin", "call", nil, 0.25) end },
 		{ 2.48, function() Sound.play("boing", 1.6, 0.35) end }, { 2.85, function() Sound.play("splat", 1.9, 0.3) end },
 		{ 3.8, function(c: Cuddle.Scene) kit.snow(c, -1.7, 0, 8, 1.2, 11) Sound.play("land", 1.5, 0.35) end },
 	},

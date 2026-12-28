@@ -29,7 +29,7 @@ local function purr(c: Cuddle.Scene, x: number, z: number, k: number)
 		Kit.snow(c, x + 4.6 * math.cos(a), z + 4.6 * sin(a), 2, 0.8 + 0.4 * k, 6 + 4 * k)
 	end
 	Fx.shake(0.18 + 0.14 * k)
-	Sound.play("bo_growl", 0.5 + 0.05 * k, 0.35 + 0.15 * k)
+	Sound.voice("sun_lion", "call", nil, 0.35 + 0.15 * k)
 end
 
 local FEET = Kit.legs()
@@ -103,13 +103,13 @@ local WAY: Cuddle.Way = {
 		v.add("Neck", 0, 0, 0.1 * shake * sin(t * 25 + 0.6))
 	end,
 	cues = {
-		{ 0.85, function() Sound.play("bo_breath", 0.7, 0.3) end }, { 1.95, function() Sound.play("bo_breath", 0.6, 0.35) end },
+		{ 0.85, function() Sound.voice("sun_lion", "puff", nil, 0.3) end }, { 1.95, function() Sound.voice("sun_lion", "puff", nil, 0.35) end },
 		{ 3.18, function(c: Cuddle.Scene) sun(c, V3(-1.1, 2.8, -6.3), 12, 9) Sound.play("steam", 1.5, 0.15) Sound.play("coin", 0.7, 0.35) end },
 		{ 3.8, function(c: Cuddle.Scene) sun(c, V3(1.1, 2.7, -6.3), 18, 12) Kit.snow(c, 0, -6.4, 8, 1.1, 9) Sound.play("coin", 0.9, 0.4) end },
 		{ 4.84, function(c: Cuddle.Scene) sun(c, V3(0, 5.6, -7), 16, 12) Sound.play("win", 1.1, 0.35) end },
 		{ 5.3, function(c: Cuddle.Scene) Kit.snow(c, 0, -7, 14, 1.5, 12) Fx.shake(0.3) Sound.play("land", 0.8, 0.5) end },
 		{ 5.62, function(c: Cuddle.Scene) purr(c, 0, -4, 0.3) end }, { 6.0, function(c: Cuddle.Scene) purr(c, 0, -4, 0.6) end }, { 6.36, function(c: Cuddle.Scene) purr(c, 0, -4, 0.9) end }, { 6.7, function(c: Cuddle.Scene) purr(c, 0, -4, 1.1) end },
-		{ 7.2, function() Sound.play("hic", 0.6, 0.3) end }, { 7.9, function(c: Cuddle.Scene) Fx.burst(CF(Cuddle.on(c, "Head", V3(0, 12, 0))), 14, { color = GOLD, color2 = FIRE, size = 0.7, life = 0.9, speed = 12, gravity = 4, spread = 180, glow = 1 }) Sound.play("bo_breath", 0.6, 0.35) end },
+		{ 7.2, function() Sound.voice("sun_lion", "call", nil, 0.3) end }, { 7.9, function(c: Cuddle.Scene) Fx.burst(CF(Cuddle.on(c, "Head", V3(0, 12, 0))), 14, { color = GOLD, color2 = FIRE, size = 0.7, life = 0.9, speed = 12, gravity = 4, spread = 180, glow = 1 }) Sound.voice("sun_lion", "puff", nil, 0.35) end },
 	},
 }
 local kit: any = WAY

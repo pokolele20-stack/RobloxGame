@@ -183,7 +183,7 @@ local WAY: Cuddle.Way = {
 			Fx.shake(0.45)
 			Sound.play("timber", 1.5, 0.6)
 		end },
-		{ 5.7, function() Sound.play("hic", 0.9, 0.35) end },
+		{ 5.7, function() Sound.voice("snow_markhor", "call", nil, 0.35) end },
 		{ 6.5, function(c) snow(c, -1.1, -5.2, 5, 1, 9) Sound.play("near", 1.5, 0.35) end },
 		{ 8.34, function(c) snow(c, 0, 0, 10, 1.6, 14) Sound.play("jump", 1.2, 0.6) end },
 		{ 8.88, function(c) snow(c, 0, 0.6, 12, 1.7, 14) Sound.play("land", 1.2, 0.5) end },

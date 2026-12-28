@@ -751,12 +751,12 @@ local function sends(o: Air, t: number, dt: number)
 		end
 	end
 	if once(o, "suck", 0.3) or once(o, "suck2", 1.5) then
-		o.host.hear(o.head.mouth(), "bo_breath", 0.8, 0.9)
+		o.host.hear(o.head.mouth(), "balloon.breath", 0.8, 0.9)
 	end
 	if once(o, "snap", SNAP + 0.04) then
 		shake(o, 0.45)
 		o.host.hear(o.head.mouth(), "boing", 0.6, 1)
-		o.host.hear(o.head.mouth(), "bo_hum", 1.25, 0.7, 200)
+		o.host.hear(o.head.mouth(), "balloon.hum", 1.25, 0.7, 200)
 		for x = -12, 12, 4 do
 			puff(o, x, 0.4, 4 + 3 * sin(x * 2), 6, 1.3, 12, 75)
 		end
@@ -1072,7 +1072,7 @@ local function homes(o: Air, t: number, now: number, dt: number)
 				local pos = V3(from.Position.X + (rest.X - from.Position.X) * u, from.Position.Y - (from.Position.Y - rest.Y) * u * u + hop, from.Position.Z + (rest.Z - from.Position.Z) * u)
 				whole(f, CF(pos) * from.Rotation:Lerp(o.at.Rotation * A(0, 2.4, 0), ease(u)), ONE)
 				if once(o, "find", OPEN + 0.62) then
-					o.host.hear(rest, "tame", 1, 0.7)
+					o.host.hear(rest, "balloon.laugh", 1, 0.7)
 				end
 			end
 			if t < OPEN then
@@ -1218,7 +1218,7 @@ local function homes(o: Air, t: number, now: number, dt: number)
 	shade(o, flight(t).X, flight(t).Z, 10 + 3 * ease(t / 1.4), 0.3 + 0.38 * ease(t / 1) * (1 - calm) - 0.3 * ease((t - 8.6) / 0.8))
 	-- Удары.
 	if once(o, "hey", 0.34) then
-		o.host.hear(o.head.mouth(), "bo_hum", 1.5, 0.6, 200)
+		o.host.hear(o.head.mouth(), "balloon.hum", 1.5, 0.6, 200)
 	end
 	if once(o, "hit", HIT) then
 		shake(o, 1)
@@ -1240,7 +1240,7 @@ local function homes(o: Air, t: number, now: number, dt: number)
 		o.host.hear(o.at.Position, "land", 0.9, 0.7)
 	end
 	if once(o, "sigh", 9.8) then
-		o.host.hear(o.head.mouth(), "bo_breath", 0.65, 0.8)
+		o.host.hear(o.head.mouth(), "balloon.breath", 0.65, 0.8)
 	end
 end
 

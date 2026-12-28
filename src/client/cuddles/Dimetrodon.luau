@@ -104,11 +104,11 @@ local WAY: Cuddle.Way = {
 	cues = {},
 }
 local cues: { any } = {
-	{ 1.2, function(c: Cuddle.Scene) ring(c, 5, 0.3) end }, { 1.5, function(c: Cuddle.Scene) ring(c, 6, 0.35) end }, { 1.75, function() Sound.play("bo_breath", 1.5, 0.3) end },
+	{ 1.2, function(c: Cuddle.Scene) ring(c, 5, 0.3) end }, { 1.5, function(c: Cuddle.Scene) ring(c, 6, 0.35) end }, { 1.75, function() Sound.voice("crystal_dimetrodon", "puff", nil, 0.3) end },
 	{ 3.0, function(c: Cuddle.Scene) Kit.snow(c, -3, -1, 14, 1.5, 11) Kit.snow(c, -3, 2.5, 10, 1.3, 9) Sound.play("bo_fall", 1.3, 0.4) end },
 	{ 3.56, function(c: Cuddle.Scene) ring(c, 1, 0.5) end }, { 3.96, function(c: Cuddle.Scene) ring(c, 2, 0.5) end },
-	{ 5.42, function() Sound.play("bo_hum", 1.4, 0.45) end }, { 6.05, function(c: Cuddle.Scene) Kit.snow(c, 0, 0, 16, 1.6, 13) Sound.play("land", 0.9, 0.45) end },
-	{ 5.62, function(c: Cuddle.Scene) for i = 1, 6 do ring(c, i, 0.16, 1.9) end end }, { 8.7, function() Sound.play("bo_hum", 1.25, 0.45) end },
+	{ 5.42, function() Sound.voice("crystal_dimetrodon", "soft", nil, 0.45) end }, { 6.05, function(c: Cuddle.Scene) Kit.snow(c, 0, 0, 16, 1.6, 13) Sound.play("land", 0.9, 0.45) end },
+	{ 5.62, function(c: Cuddle.Scene) for i = 1, 6 do ring(c, i, 0.16, 1.9) end end }, { 8.7, function() Sound.voice("crystal_dimetrodon", "soft", nil, 0.45) end },
 }
 for i, t in { RUN0 + 0.02, RUN0 + 0.18, RUN0 + 0.4, RUN0 + 0.64, RUN1 - 0.1 } do
 	table.insert(cues, { t, function(c: Cuddle.Scene) ring(c, i + 1, 0.55, 1.5) end })

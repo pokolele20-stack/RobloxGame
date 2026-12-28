@@ -282,7 +282,7 @@ function scene.touch(c: any, t: number, was: number)
 	end
 	if now(t, was, KICK) then
 		Sound.play("smash", 0.6)
-		Sound.play("roar", 1.1)
+		Sound.voice(c.rig.id, "effort")
 		Fx.shake(2)
 		local p = ROCKS[1][2]
 		Fx.burst(Path.frame(c.origin + p.X - 4, c.side * (p.Z - 5), p.Y - 14), 26, { color = DUST, color2 = STAR, size = 3.4, life = 1, speed = 44, spread = 180, gravity = 0 })
@@ -310,7 +310,7 @@ function scene.touch(c: any, t: number, was: number)
 	end
 	if now(t, was, LEAP) then
 		Sound.play("whoosh", 0.6)
-		Sound.play("roar", 1.2)
+		Sound.voice(c.rig.id, "roar")
 	end
 	if now(t, was, KICK + KNOCK) then
 		Sound.play("crack", 0.6)
@@ -350,7 +350,7 @@ function scene.land(c: any)
 	Fx.burst(at, 16, { color = DUST, color2 = WHITE, size = 7, life = 0.7, speed = 36, spread = 90, smoke = true })
 	Fx.shake(4)
 	Sound.play("smash", 0.5)
-	Sound.play("roar")
+	Sound.voice(c.rig.id, "roar")
 	c.rig.anim.hit = -9
 end
 

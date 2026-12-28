@@ -240,7 +240,7 @@ function scene.touch(c: any, t: number, was: number)
 		Sound.play("whoosh", 1.5, 0.6)
 	end
 	if now(t, was, SNEEZE) then
-		Sound.play("sneeze", 0.7)
+		Sound.voice(c.rig.id, "pain")
 		Sound.play("splat", 0.8)
 		Fx.shake(4)
 		local at = rig:node("HeadBL") * CF(0, -0.4 * K, -2.6 * K)
@@ -257,7 +257,7 @@ function scene.touch(c: any, t: number, was: number)
 		end
 	end
 	if now(t, was, ROAR) then
-		Sound.play("roar", 1.1)
+		Sound.voice(c.rig.id, "roar")
 	end
 	if now(t, was, LEAP) then
 		Sound.play("land", 0.6)
@@ -287,7 +287,7 @@ function scene.land(c: any)
 	Fx.smash(at, Vector3.zero)
 	Fx.burst(at, 30, { color = SPORE, color2 = MINT, size = 6, life = 0.9, speed = 44, spread = 90, smoke = true })
 	Sound.play("smash", 0.6)
-	Sound.play("roar")
+	Sound.voice(c.rig.id, "effort")
 	c.rig.anim.hit = -9
 end
 

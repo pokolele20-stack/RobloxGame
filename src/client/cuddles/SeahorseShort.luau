@@ -106,10 +106,10 @@ local NOZZLE: Cuddle.Way = {
 		end
 	end,
 	cues = {
-		{ DOWN, function() Sound.play("bo_breath", 1.8, 0.45) end }, { DOWN + 0.45, function() Sound.play("bo_breath", 2.1, 0.45) end }, { AIM, function() Sound.play("boing", 0.7, 0.35) end },
+		{ DOWN, function() Sound.voice("candy_hippocampus", "puff", nil, 0.45) end }, { DOWN + 0.45, function() Sound.voice("candy_hippocampus", "puff", nil, 0.45) end }, { AIM, function() Sound.play("boing", 0.7, 0.35) end },
 		{ LAST, function(c: Cuddle.Scene) Kit.puff(c, "Head", TIP, V3(-0.4, 4.2, Z), 22, 1.6, 34, 8) Sound.play("snow_throw", 0.7, 0.55) end }, { LAST + 0.09, function(c: Cuddle.Scene) Fx.shake(0.3) Kit.snow(c, -0.4, Z, 16, 1.5, 12) Sound.play("snow_hit", 0.8, 0.6) end },
 		{ 4.32, function(c: Cuddle.Scene) if c.man then Fx.burst(c.man.head, 10, { color = WHITE, color2 = FROST, size = 0.9, life = 0.6, speed = 7, smoke = true, gravity = 20, spread = 120 }) end end },
-		{ SHAKE, function(c: Cuddle.Scene) if c.man then Fx.burst(c.man.chest, 26, { color = WHITE, color2 = FROST, size = 1.3, life = 0.8, speed = 14, smoke = true, gravity = 20, spread = 180 }) end Sound.play("snow_shake", 1.1, 0.5) end }, { 5.2, function() Sound.play("bo_hum", 2.1, 0.35) end },
+		{ SHAKE, function(c: Cuddle.Scene) if c.man then Fx.burst(c.man.chest, 26, { color = WHITE, color2 = FROST, size = 1.3, life = 0.8, speed = 14, smoke = true, gravity = 20, spread = 180 }) end Sound.play("snow_shake", 1.1, 0.5) end }, { 5.2, function() Sound.voice("candy_hippocampus", "soft", nil, 0.35) end },
 	},
 }
 for i, s in SHOTS do
@@ -218,10 +218,10 @@ local BRASS: Cuddle.Way = {
 	end,
 	cues = {
 		{ 1.0, function() Sound.play("click", 1.8, 0.35) end }, { 1.15, function() Sound.play("click", 1.8, 0.35) end },
-		{ LONG, function(c: Cuddle.Scene) dust(c, Cuddle.on(c, "Head", TIP), 14, 12) Sound.play("bo_hum", 2.4, 0.6) Sound.play("near", 1.5, 0.4) end }, { CUT, function() Sound.play("near", 2.4, 0.4) end }, { BOW + 0.1, function() Sound.play("bo_hum", 1.6, 0.3) end },
+		{ LONG, function(c: Cuddle.Scene) dust(c, Cuddle.on(c, "Head", TIP), 14, 12) Sound.voice("candy_hippocampus", "soft", nil, 0.6) Sound.play("near", 1.5, 0.4) end }, { CUT, function() Sound.play("near", 2.4, 0.4) end }, { BOW + 0.1, function() Sound.voice("candy_hippocampus", "soft", nil, 0.3) end },
 	},
 }
 for i, n in NOTES do
-	table.insert(BRASS.cues, 2 + i, { n[1], function() Sound.play("bo_hum", 1.3 * n[2], 0.45) end })
+	table.insert(BRASS.cues, 2 + i, { n[1], function() Sound.voice("candy_hippocampus", "soft", nil, 0.45) end })
 end
 return { NOZZLE, BRASS }

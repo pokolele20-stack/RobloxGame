@@ -190,7 +190,7 @@ local WAY: Cuddle.Way = {
 			Sound.play("crash", 0.75, 0.6)
 		end },
 		{ 3.95, function(c) snow(c, 1, 0.6, 14, 2.6, 16) end },
-		{ 6.95, function() Sound.play("howl", 2, 0.5) end }, -- взвизгнул
+		{ 6.95, function() Sound.voice("storm_wolf", "big", nil, 0.5) end }, -- взвизгнул
 		{ 7.22, spark },
 		{ 8.2, function(c) snow(c, 0, -1, 10, 1.8, 12) end },
 		{ 8.65, function(c) snow(c, 0, -2, 1, 2.2, 14) end },

@@ -73,7 +73,7 @@ local BEARD: Cuddle.Way = {
 	end,
 	cues = {
 		{ 0.5, function() Sound.play("near", 1.7, 0.3) end },
-		{ 2.72, function() Sound.play("hic", 0.7, 0.45) end },
+		{ 2.72, function() Sound.voice("snow_markhor", "call", nil, 0.45) end },
 		{ 2.94, function(c) snow(c, 0, 2.6, 18, 2, 17) Fx.shake(0.35) Sound.play("snow_hit", 0.8, 0.6) end },
 	},
 }

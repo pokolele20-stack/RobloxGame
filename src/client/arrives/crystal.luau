@@ -243,7 +243,7 @@ function scene.touch(c: any, t: number, was: number, s: any, sled: CFrame)
 		end
 	end
 	if now(t, was, SHAKE + 0.14) then
-		Sound.play("roar", 0.8)
+		Sound.voice(c.rig.id, "roar")
 	end
 	if now(t, was, LEAP) then
 		Fx.burst(Path.frame(c.d, c.x, -1), 14, { color = WHITE, color2 = hex("B48CFF"), size = 5, life = 0.7, speed = 30, spread = 80, smoke = true })
@@ -266,7 +266,7 @@ function scene.land(c: any)
 	Fx.smash(Path.frame(Guard.d, Guard.x, 1), Vector3.zero)
 	Fx.burst(Path.frame(Guard.d, Guard.x, 1), 30, { color = WHITE, color2 = hex("CDB8FF"), size = 7, life = 0.8, speed = 42, smoke = true })
 	Sound.play("smash", 0.6)
-	Sound.play("roar")
+	Sound.voice(c.rig.id, "effort")
 	c.rig.anim.hit = -9
 end
 

@@ -151,10 +151,10 @@ local WAY: Cuddle.Way = {
 		end
 	end,
 	cues = {
-		{ BOW + 0.25, function() Sound.play("bo_hum", 2, 0.35) end }, { TAKE + 0.05, function() Sound.play("step", 1.9, 0.35) end }, { GO, function() Sound.play("near", 1.6, 0.4) end }, { GO + 0.85, function() Sound.play("near", 2, 0.35) end }, { GO + 1.7, function() Sound.play("near", 2.4, 0.35) end },
+		{ BOW + 0.25, function() Sound.voice("candy_hippocampus", "soft", nil, 0.35) end }, { TAKE + 0.05, function() Sound.play("step", 1.9, 0.35) end }, { GO, function() Sound.play("near", 1.6, 0.4) end }, { GO + 0.85, function() Sound.play("near", 2, 0.35) end }, { GO + 1.7, function() Sound.play("near", 2.4, 0.35) end },
 		{ TWIRL + 0.12, function(c: Cuddle.Scene) dust(c, (c.base * CF(0, 6, -4)).Position, 10, 9) Sound.play("bo_fly", 1.7, 0.45) end }, { TWIRL + 0.7, function() Sound.play("bo_fly", 2, 0.4) end },
 		{ DIP + 0.22, function(c: Cuddle.Scene) Kit.snow(c, 0, -5, 10, 1.2, 9) Sound.play("bo_fall", 1.5, 0.4) end }, { NOSE + 0.15, function(c: Cuddle.Scene) dust(c, Cuddle.on(c, "Head", V3(0, 6.8, -4)), 12, 7) Sound.play("near", 2.7, 0.45) end },
-		{ UPP + 0.1, function() Sound.play("bo_fly", 1.4, 0.35) end }, { HUG + 0.1, function() Sound.play("bo_hum", 1.8, 0.35) end },
+		{ UPP + 0.1, function() Sound.play("bo_fly", 1.4, 0.35) end }, { HUG + 0.1, function() Sound.voice("candy_hippocampus", "soft", nil, 0.35) end },
 	},
 }
 local kit: any = WAY

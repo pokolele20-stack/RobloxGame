@@ -170,13 +170,13 @@ local WAY: Cuddle.Way = {
 		{ 0.88, function() Sound.play("snow_man", 1.5, 0.4) end },
 		{ 1.34, function(c: Cuddle.Scene) snow(c, 0, -0.4, 14, 1.5, 14) leaves(c, V3(0, 2.5, -1.4), 8) Sound.play("land", 1.3, 0.5) end },
 		{ 1.79, function() Sound.play("click", 0.7, 0.7) end }, { 2.01, function() Sound.play("click", 0.8, 0.7) end },
-		{ 2.72, function() Sound.play("hic", 1.4, 0.25) end },
+		{ 2.72, function() Sound.voice("leaf_pangolin", "call", nil, 0.25) end },
 		{ 3.88, function(c: Cuddle.Scene) snow(c, 0, 0.3, 10, 1.3, 13) Sound.play("boing", 1.2, 0.45) end },
 		{ 4.44, function(c: Cuddle.Scene) leaves(c, V3(0, 3.6, -5.6), 14) Sound.play("snow_hit", 0.9, 0.5) end },
 		{ 5.09, function(c: Cuddle.Scene) snow(c, 0, -8.2, 18, 1.9, 17) Fx.shake(0.25) Sound.play("land", 0.9, 0.6) end },
 		{ 5.48, function(c: Cuddle.Scene) snow(c, 0, LAP, 8, 1.2, 11) Sound.play("land", 1.4, 0.35) end }, { 5.75, function() Sound.play("splat", 1.8, 0.3) end }, { 6.1, function() Sound.play("splat", 2.0, 0.3) end }, { 6.5, function() Sound.play("splat", 1.9, 0.3) end },
 		{ 7.24, function(c: Cuddle.Scene) snow(c, 0, LAP + 1.1, 7, 1, 9) Sound.play("land", 1.6, 0.3) end },
-		{ 8.12, function(c: Cuddle.Scene) snow(c, 0, LAP + 0.7, 10, 1.3, 12) leaves(c, V3(0, 2.6, LAP), 6) Sound.play("snow_man", 1.6, 0.35) end }, { 8.9, function() Sound.play("hic", 1.5, 0.3) end },
+		{ 8.12, function(c: Cuddle.Scene) snow(c, 0, LAP + 0.7, 10, 1.3, 12) leaves(c, V3(0, 2.6, LAP), 6) Sound.play("snow_man", 1.6, 0.35) end }, { 8.9, function() Sound.voice("leaf_pangolin", "call", nil, 0.3) end },
 	},
 }
 -- Из чего собраны и короткие встречи.

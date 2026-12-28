@@ -63,9 +63,9 @@ local STARE: Cuddle.Way = {
 		v.hands.R = V3(0.3 * both * w, 0, 0)
 	end,
 	cues = {
-		{ LEAN + 0.05, function() Sound.play("bo_hum", 1.7, 0.35) end }, { 1.5, function() Sound.play("creak", 1.8, 0.2) end }, { DRIFT + 0.2, function() Sound.play("boing", 2.1, 0.2) end }, { DRIFT + 0.5, function() Sound.play("boing", 1.8, 0.2) end },
+		{ LEAN + 0.05, function() Sound.voice("star_anomalocaris", "soft", nil, 0.35) end }, { 1.5, function() Sound.play("creak", 1.8, 0.2) end }, { DRIFT + 0.2, function() Sound.play("boing", 2.1, 0.2) end }, { DRIFT + 0.5, function() Sound.play("boing", 1.8, 0.2) end },
 		{ POKE, function(c: Cuddle.Scene) if c.man then Fx.burst(c.man.head * CFrame.new(0, 0, -0.8), 10, { color = HUE[3], color2 = WHITE, size = 0.55, life = 0.45, speed = 8, spread = 120, glow = 1 }) end Sound.play("near", 2.4, 0.5) Sound.play("boing", 1.5, 0.35) end },
-		{ POKE + 0.25, function() Sound.play("bo_hum", 2.3, 0.4) end }, { 3.55, function() Sound.play("oops", 1.3, 0.25) end }, { HORNS + 0.05, function() Sound.play("near", 1.8, 0.35) end }, { HORNS + 0.45, function() Sound.play("near", 2.2, 0.35) end }, { 4.95, function() Sound.play("near", 1.8, 0.35) end }, { 5.35, function() Sound.play("near", 2.4, 0.35) end },
+		{ POKE + 0.25, function() Sound.voice("star_anomalocaris", "soft", nil, 0.4) end }, { 3.55, function() Sound.play("oops", 1.3, 0.25) end }, { HORNS + 0.05, function() Sound.play("near", 1.8, 0.35) end }, { HORNS + 0.45, function() Sound.play("near", 2.2, 0.35) end }, { 4.95, function() Sound.play("near", 1.8, 0.35) end }, { 5.35, function() Sound.play("near", 2.4, 0.35) end },
 	},
 }
 
@@ -156,9 +156,9 @@ local ROW: Cuddle.Way = {
 		end
 	end,
 	cues = {
-		{ UP - 0.25, function(c: Cuddle.Scene) Kit.snow(c, -3.4, 1.5, 9, 1.1, 9) Sound.play("jump", 1.2, 0.4) end }, { UP + 0.02, function() Sound.play("bo_hum", 2.2, 0.35) end },
+		{ UP - 0.25, function(c: Cuddle.Scene) Kit.snow(c, -3.4, 1.5, 9, 1.1, 9) Sound.play("jump", 1.2, 0.4) end }, { UP + 0.02, function() Sound.voice("star_anomalocaris", "soft", nil, 0.35) end },
 		{ OFF, function() Sound.play("boing", 1.2, 0.4) end }, { SPIN - 0.1, function(c: Cuddle.Scene) Fx.shake(0.3) Kit.snow(c, 7, -3.6, 26, 1.7, 17) Sound.play("snow_kick", 0.7, 0.55) end }, { 4.1, function(c: Cuddle.Scene) Kit.snow(c, 5.6, 0, 18, 1.5, 14) end },
-		{ DOWN, function(c: Cuddle.Scene) Kit.snow(c, -5.4, -4.6, 16, 1.4, 12) Sound.play("snow_hit", 1.1, 0.45) end }, { 5.35, function() Sound.play("near", 2.2, 0.4) Sound.play("bo_hum", 1.8, 0.35) end },
+		{ DOWN, function(c: Cuddle.Scene) Kit.snow(c, -5.4, -4.6, 16, 1.4, 12) Sound.play("snow_hit", 1.1, 0.45) end }, { 5.35, function() Sound.play("near", 2.2, 0.4) Sound.voice("star_anomalocaris", "soft", nil, 0.35) end },
 	},
 }
 for i, b in { R1, R2, R3 } do

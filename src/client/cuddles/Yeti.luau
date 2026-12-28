@@ -147,8 +147,8 @@ local WAY: Cuddle.Way = {
 		end
 	end,
 	cues = {
-		{ 0.95, function() Sound.play("bo_breath", 0.6, 0.5) end }, { 1.15, function() Sound.play("roar", 0.65, 0.6) end }, { 2.12, function(c: Cuddle.Scene) Fx.shake(0.8) Kit.snow(c, -6.7, -5.5, 14, 2, 16) Kit.snow(c, 6.7, -5.5, 14, 2, 16) Sound.play("smash", 0.7, 0.5) end }, { 2.4, function() Sound.play("bo_breath", 0.9, 0.35) end },
-		{ 3.05, function() Sound.play("near", 1.4, 0.3) end }, { GRAB, function(c: Cuddle.Scene) Kit.snow(c, 0, Z, 12, 1.4, 12) Sound.play("caught", 1, 0.45) end }, { HUG + 0.1, function() Sound.play("bo_hum", 0.8, 0.5) end }, { HUG + 0.4, function() Sound.play("boing", 1.5, 0.3) end }, { HUG + 1.0, function() Sound.play("boing", 1.7, 0.3) end },
+		{ 0.95, function() Sound.voice("yeti_king", "puff", nil, 0.5) end }, { 1.15, function() Sound.voice("yeti_king", "big", nil, 0.6) end }, { 2.12, function(c: Cuddle.Scene) Fx.shake(0.8) Kit.snow(c, -6.7, -5.5, 14, 2, 16) Kit.snow(c, 6.7, -5.5, 14, 2, 16) Sound.play("smash", 0.7, 0.5) end }, { 2.4, function() Sound.voice("yeti_king", "puff", nil, 0.35) end },
+		{ 3.05, function() Sound.play("near", 1.4, 0.3) end }, { GRAB, function(c: Cuddle.Scene) Kit.snow(c, 0, Z, 12, 1.4, 12) Sound.play("caught", 1, 0.45) end }, { HUG + 0.1, function() Sound.voice("yeti_king", "soft", nil, 0.5) end }, { HUG + 0.4, function() Sound.play("boing", 1.5, 0.3) end }, { HUG + 1.0, function() Sound.play("boing", 1.7, 0.3) end },
 		{ FREE - 0.05, function(c: Cuddle.Scene) Kit.snow(c, 0, Z, 6, 1, 8) Sound.play("land", 1.4, 0.3) end }, { PAT, function(c: Cuddle.Scene) Fx.shake(0.5) Kit.snow(c, 0, Z, 26, 2, 16) Sound.play("snow_hit", 0.8, 0.6) end }, { PAT + 0.2, function() Sound.play("oops", 0.8, 0.5) end },
 		{ POP, function(c: Cuddle.Scene) Kit.snow(c, 0, Z, 18, 1.6, 16) Sound.play("snow_out", 1.1, 0.5) end }, { POP + 0.42, function() Sound.play("land", 1.3, 0.3) end },
 	},

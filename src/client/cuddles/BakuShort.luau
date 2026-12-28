@@ -56,9 +56,9 @@ local HAND: Cuddle.Way = {
 		v.add("Tail", 0, 0.14 * sin(t * 2) + 0.4 * on * sin(w / 2), 0)
 	end,
 	cues = {
-		{ 0.65, function() Sound.play("bo_breath", 1.3, 0.3) end }, { GRAB, function() Sound.play("step", 1.5, 0.35) end },
+		{ 0.65, function() Sound.voice("candy_baku", "puff", nil, 0.3) end }, { GRAB, function() Sound.play("step", 1.5, 0.35) end },
 		{ FREE + 0.03, function(c: Cuddle.Scene) kit.cloud(c, 6, 8) Sound.play("boing", 1.2, 0.45) end }, { 3.36, function(c: Cuddle.Scene) Kit.snow(c, 0, -11.8, 7, 1.1, 10) Sound.play("land", 1.3, 0.35) end },
-		{ 3.7, function() Sound.play("hic", 1.0, 0.3) end }, { 4.15, function() Sound.play("bo_breath", 0.8, 0.4) end },
+		{ 3.7, function() Sound.voice("candy_baku", "call", nil, 0.3) end }, { 4.15, function() Sound.voice("candy_baku", "puff", nil, 0.4) end },
 	},
 }
 for name, keys in Kit.chain(TRUNK, 0.04, { { 0, LOW }, { 0.45, { -0.1, -0.1, 0, 0, 0 } }, { 0.75, { 0.3, 0.3, 0.2, -0.1, 0 } }, { GRAB, HELLO }, { FREE, HELLO }, { 3.14, HORN }, { 3.5, LOW }, { 3.95, LOW }, { 4.3, UP }, { 5, UP } }) do
@@ -126,7 +126,7 @@ local CLOUD: Cuddle.Way = {
 	cues = {
 		{ 0.5, function(c: Cuddle.Scene) Kit.snow(c, 0, -0.6, 14, 1.7, 12) Sound.play("land", 0.8, 0.4) end }, { 0.94, function() Sound.play("jump", 1.1, 0.5) end },
 		{ ONE, function(c: Cuddle.Scene) kit.cloud(c, 14, 11) Sound.play("boing", 0.9, 0.5) end }, { TWO, function(c: Cuddle.Scene) kit.cloud(c, 18, 14) Sound.play("boing", 1.05, 0.55) end }, { THREE, function(c: Cuddle.Scene) kit.cloud(c, 14, 10) Sound.play("boing", 0.8, 0.45) end },
-		{ 3.35, function() Sound.play("bo_breath", 1.2, 0.3) end }, { 4.35, function(c: Cuddle.Scene) kit.snore(c, 0.9) end },
+		{ 3.35, function() Sound.voice("candy_baku", "puff", nil, 0.3) end }, { 4.35, function(c: Cuddle.Scene) kit.snore(c, 0.9) end },
 	},
 }
 for name, keys in Kit.chain(TRUNK, 0.04, { { 0, LOW }, { 0.5, { 0.3, 0.2, 0.25, 0.1, 0 } }, { ONE - 0.05, { 0.25, 0.15, 0.2, 0.1, 0 } }, { ONE + 0.12, HORN }, { 1.85, { 0.25, 0.15, 0.2, 0.1, 0 } }, { TWO + 0.12, HORN }, { 2.65, { 0.25, 0.15, 0.2, 0.1, 0 } }, { THREE + 0.12, HORN }, { 3.5, { 0.2, 0.15, 0.2, 0.1, 0 } }, { 4.35, HORN }, { 5, { 0.2, 0.15, 0.2, 0.1, 0 } } }) do

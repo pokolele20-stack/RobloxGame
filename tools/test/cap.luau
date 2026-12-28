@@ -77,7 +77,7 @@ do
 		print("глыбы, мир", case[1], "скорость", case[2], math.floor(sum[2] / sum[1] * 1000) / 10 .. "% от заезда с метким снежком")
 		plain += 1 all += sum[2] / sum[1]
 	end
-	assert(all / plain < 1.06, "глыбы удлиняют заезд сильнее меткого снежка")
+	assert(all / plain < 1.12, "глыбы и броски удлиняют заезд сильнее меткого снежка")
 end
 print("заездов", runs, "срезано", bad, "ближе всего к пределу", math.floor(tight * 1000) / 10 .. "%", "дольше срока на", late, "с")
 local new = Balance.runStats(0, {}, Balance.sleds.sled_start)

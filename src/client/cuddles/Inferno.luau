@@ -125,12 +125,12 @@ local WAY: Cuddle.Way = {
 		end
 	end,
 	cues = {
-		{ 0.25, function() Sound.play("bo_growl", 0.8, 0.45) end }, { 1.15, function() Sound.play("bo_breath", 0.8, 0.45) end }, { PFFT, function(c: Cuddle.Scene) puff(c, NOSE, 5, 1.1) sparks(c, "Head", NOSE, 3, 5) Sound.play("steam", 1.7, 0.35) end },
-		{ 2.25, function(c: Cuddle.Scene) puff(c, NOSE, 2, 0.7) end }, { HIC, function(c: Cuddle.Scene) puff(c, NOSE, 3, 0.8) sparks(c, "Head", NOSE, 2, 6) Sound.play("hic", 0.7, 0.45) end }, { 3.2, function() Sound.play("bo_hum", 0.8, 0.3) end },
+		{ 0.25, function() Sound.voice("inferno_dragon", "call", nil, 0.45) end }, { 1.15, function() Sound.voice("inferno_dragon", "puff", nil, 0.45) end }, { PFFT, function(c: Cuddle.Scene) puff(c, NOSE, 5, 1.1) sparks(c, "Head", NOSE, 3, 5) Sound.play("steam", 1.7, 0.35) end },
+		{ 2.25, function(c: Cuddle.Scene) puff(c, NOSE, 2, 0.7) end }, { HIC, function(c: Cuddle.Scene) puff(c, NOSE, 3, 0.8) sparks(c, "Head", NOSE, 2, 6) Sound.voice("inferno_dragon", "call", nil, 0.45) end }, { 3.2, function() Sound.voice("inferno_dragon", "soft", nil, 0.3) end },
 		{ 3.85, function(c: Cuddle.Scene) sparks(c, "Chest", V3(0.75, 8.1, -3.7), 2, 5) Sound.play("boing", 0.7, 0.25) end }, { 4.02, function(c: Cuddle.Scene) sparks(c, "Chest", V3(0.75, 8.1, -3.7), 3, 6) Sound.play("boing", 0.8, 0.25) end },
 		{ SLAP, function(c: Cuddle.Scene) sparks(c, "Chest", V3(0.2, 8.2, -3.8), 16, 11) Fx.shake(0.1) Sound.play("smash", 1.3, 0.35) end }, { SLAP + 0.15, function() Sound.play("near", 0.6, 0.4) end },
-		{ BOOM, function(c: Cuddle.Scene) Fx.shake(0.45) Kit.snow(c, 0, -2, 22, 2, 18) Sound.play("fire", 0.8, 0.8) Sound.play("roar", 0.9, 0.55) end }, { BOOM + 0.8, function() Fx.shake(0.2) Sound.play("fire", 0.7, 0.6) end },
-		{ OUT + 0.1, function(c: Cuddle.Scene) puff(c, NOSE, 6, 1.4) Sound.play("steam", 0.9, 0.4) end }, { 7.5, function(c: Cuddle.Scene) puff(c, NOSE, 3, 0.9) end }, { 8.4, function(c: Cuddle.Scene) sparks(c, "Head", NOSE, 4, 4) Sound.play("fire", 1.7, 0.25) end }, { 9.3, function() Sound.play("bo_hum", 0.9, 0.3) end },
+		{ BOOM, function(c: Cuddle.Scene) Fx.shake(0.45) Kit.snow(c, 0, -2, 22, 2, 18) Sound.play("fire", 0.8, 0.8) Sound.voice("inferno_dragon", "big", nil, 0.55) end }, { BOOM + 0.8, function() Fx.shake(0.2) Sound.play("fire", 0.7, 0.6) end },
+		{ OUT + 0.1, function(c: Cuddle.Scene) puff(c, NOSE, 6, 1.4) Sound.play("steam", 0.9, 0.4) end }, { 7.5, function(c: Cuddle.Scene) puff(c, NOSE, 3, 0.9) end }, { 8.4, function(c: Cuddle.Scene) sparks(c, "Head", NOSE, 4, 4) Sound.play("fire", 1.7, 0.25) end }, { 9.3, function() Sound.voice("inferno_dragon", "soft", nil, 0.3) end },
 	},
 }
 wings(WAY.bones, { { 0, OPEN }, { 0.9, OPEN }, { 1.5, WIDE }, { PFFT, WIDE }, { 2.2, OPEN }, { 2.7, WIDE }, { 3.2, SAG }, { 5.1, SAG }, { BOOM - 0.1, FOLD }, { BOOM + 0.12, WIDE, snap = true }, { OUT, WIDE }, { 7.6, OPEN }, { 8.3, FOLD }, { 12, FOLD } })

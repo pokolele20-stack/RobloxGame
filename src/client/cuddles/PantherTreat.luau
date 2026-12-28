@@ -141,13 +141,13 @@ local WAY: Cuddle.Way = {
 		v.man.at += V3(0, 0.12 * max(0, sin((t - 5.6) * 11)) * hill(t, 5.6, 5.66, 5.8, 5.92), 0)
 	end,
 	cues = {
-		{ 0.5, function() Sound.play("bo_growl", 1.3, 0.2) end },
+		{ 0.5, function() Sound.voice("night_panther", "call", nil, 0.2) end },
 		{ 1.75, function(c) Kit.snow(c, -1.2, -4, 4, 0.7, 6) Kit.snow(c, 1.2, -4, 4, 0.7, 6) end },
-		{ GO, function(c) Kit.snow(c, -1.2, 3.4, 12, 1.3, 14) Kit.snow(c, 1.2, 3.4, 12, 1.3, 14) Sound.play("bo_breath", 0.9, 0.5) end },
+		{ GO, function(c) Kit.snow(c, -1.2, 3.4, 12, 1.3, 14) Kit.snow(c, 1.2, 3.4, 12, 1.3, 14) Sound.voice("night_panther", "puff", nil, 0.5) end },
 		{ GRAB, function(c) K.spark(c, "Head", V3(0, 6, -5.4), 12) Fx.burst(CF(Cuddle.on(c, "Head", MOUTH)), 10, { color = Color3.fromHex("DFF4FF"), color2 = Color3.fromHex("9FDCFF"), size = 0.4, life = 0.6, speed = 9, gravity = 20, spread = 180 }) Sound.play("land", 1.6, 0.5) end },
 		{ LAND, function(c) Kit.snow(c, 0, FAR - 3.5, 18, 1.6, 15) Sound.play("land", 0.9, 0.6) Fx.shake(0.4) end },
 		{ LAND + 0.1, function(c) Kit.snow(c, 0, FAR - 1, 14, 1.4, 15) end }, { LAND + 0.2, function(c) Kit.snow(c, -0.6, FAR - 6, 16, 1.5, 15) end }, { LAND + 0.32, function(c) Kit.snow(c, -0.8, FAR - 6.5, 14, 1.4, 13) end },
-		{ 5.62, function() Sound.play("click", 0.8, 0.4) end }, { 6.75, function(c) Kit.puff(c, "Head", V3(0, 6.2, -6), V3(0, 3.6, -15), 6, 0.45, 5) Sound.play("sneeze", 1.4, 0.3) end },
+		{ 5.62, function() Sound.play("click", 0.8, 0.4) end }, { 6.75, function(c) Kit.puff(c, "Head", V3(0, 6.2, -6), V3(0, 3.6, -15), 6, 0.45, 5) Sound.voice("night_panther", "puff", nil, 0.3) end },
 	},
 }
 -- Голова идёт за рыбой: та же дорожка, что у руки, чуть позже.

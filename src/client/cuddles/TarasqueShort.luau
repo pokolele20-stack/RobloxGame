@@ -96,7 +96,7 @@ local TAP: Cuddle.Way = {
 	end,
 	cues = {
 		{ T1, function() Sound.play("splat", 1.6, 0.35) end }, { T2, function() Sound.play("splat", 1.4, 0.35) end }, { GOT, function() Sound.play("splat", 1, 0.45) end }, { 3.45, function() Sound.play("jump", 0.8, 0.45) end },
-		{ 4.2, function() Sound.play("bo_growl", 0.8, 0.35) end }, { 5.02, function(c: Cuddle.Scene) Kit.snow(c, 0, Z, 12, 1.3, 11) Sound.play("land", 1.2, 0.45) end },
+		{ 4.2, function() Sound.voice("void_tarasque", "call", nil, 0.35) end }, { 5.02, function(c: Cuddle.Scene) Kit.snow(c, 0, Z, 12, 1.3, 11) Sound.play("land", 1.2, 0.45) end },
 	},
 }
 tail(TAP.bones, { { 0, FREE }, { 0.7, FREE }, { 1.2, RIGHT, 0.82 }, { T1 - 0.03, RIGHT }, { T1 + 0.05, RIGHT, 0.95 }, { T1 + 0.3, HIDE, 0.8 }, { 1.95, HIDE, 0.8 }, { T2 - 0.03, LEFT }, { T2 + 0.05, LEFT, 0.94 }, { T2 + 0.32, HIDE }, { 2.9, HIDE }, { 3.18, GRAB, 0.96 }, { GOT, GRAB }, { 3.48, GRAB, 1.02 }, { 3.85, LIFT }, { 4.55, LIFT }, { 4.86, GRAB }, { 5.05, LIFT }, { 5.5, HIDE, 0.5 }, { 6, HIDE, 0.4 } })
@@ -176,9 +176,9 @@ local SNORE: Cuddle.Way = {
 		end
 	end,
 	cues = {
-		{ IN1, function() Sound.play("bo_breath", 0.55, 0.6) end }, { STUCK, function() Fx.shake(0.15) Sound.play("splat", 0.9, 0.5) end }, { OUT, function() Fx.shake(0.4) Sound.play("bo_breath", 0.75, 0.75) Sound.play("oops", 1, 0.35) end },
-		{ 2.86, function(c: Cuddle.Scene) Kit.snow(c, 0, -21.8, 16, 1.6, 14) Sound.play("land", 1, 0.5) end }, { IN2, function() Sound.play("bo_breath", 0.55, 0.35) end }, { 4.15, function() Sound.play("bo_growl", 0.5, 0.35) end },
-		{ 4.75, function(c: Cuddle.Scene) Kit.snow(c, 0, -15.4, 8, 1.1, 9) Sound.play("snow_man", 1, 0.35) end }, { 5.0, function() Sound.play("bo_breath", 0.55, 0.3) end },
+		{ IN1, function() Sound.voice("void_tarasque", "puff", nil, 0.6) end }, { STUCK, function() Fx.shake(0.15) Sound.play("splat", 0.9, 0.5) end }, { OUT, function() Fx.shake(0.4) Sound.voice("void_tarasque", "puff", nil, 0.75) Sound.play("oops", 1, 0.35) end },
+		{ 2.86, function(c: Cuddle.Scene) Kit.snow(c, 0, -21.8, 16, 1.6, 14) Sound.play("land", 1, 0.5) end }, { IN2, function() Sound.voice("void_tarasque", "puff", nil, 0.35) end }, { 4.15, function() Sound.voice("void_tarasque", "call", nil, 0.35) end },
+		{ 4.75, function(c: Cuddle.Scene) Kit.snow(c, 0, -15.4, 8, 1.1, 9) Sound.play("snow_man", 1, 0.35) end }, { 5.0, function() Sound.voice("void_tarasque", "puff", nil, 0.3) end },
 	},
 }
 return { TAP, SNORE }

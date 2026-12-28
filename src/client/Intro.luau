@@ -69,8 +69,8 @@ local GRAB_CAM: { Key } = {
 	{ t = 4.6, p = V3(-11.3, 6.8, -14.9), l = V3(-0.5, 11.7, 1.8), f = 58, r = 0 },
 }
 local GRAB_CUES: { Cue } = {
-	{ 0.02, "ride", 1, 0.7 }, { 0.02, "bo_gallop", 1.1, 0.8, 0.6 }, { 0.4, "bo_gallop", 1.05, 1, 0.9 }, { 0.85, "roar", 0.9, 1, 0.6 },
-	{ 0.95, "bo_fly", 0.8, 1 }, { 1.65, "crash", 0.55, 0.7, 0.8 }, { 1.9, "peep", 0.75, 0.8 }, { 2.2, "bo_breath", 0.6, 1 }, { 2.95, "bo_growl", 0.6, 0.5 },
+	{ 0.02, "ride", 1, 0.7 }, { 0.02, "bo_gallop", 1.1, 0.8, 0.6 }, { 0.4, "bo_gallop", 1.05, 1, 0.9 }, { 0.85, "yeti_king.roar", 0.9, 1, 0.6 },
+	{ 0.95, "bo_fly", 0.8, 1 }, { 1.65, "crash", 0.55, 0.7, 0.8 }, { 1.9, "peep", 0.75, 0.8 }, { 2.2, "bo.breath", 0.6, 1 }, { 2.95, "yeti_king.effort", 0.6, 0.5 },
 }
 local BACK_CUES: { Cue } = { { 0.05, "rewind", 1, 1 } }
 -- 2. Отмотка. Та же история назад, до спящего йети.
@@ -158,16 +158,16 @@ local h: any = nil -- состояние кражи для IntroHeist
 local v, idle, seen, caught, wait, leave = 0, 0, 0, 0, 0, 0
 local SWAP_CUES: { Cue } = {
 	{ 0.75, "creak", 1.5, 0.35 }, { 1.15, "creak", 1.2, 0.45 }, { Heist.POP, "boing", 1.2, 0.6 }, { 1.7, "peep", 1.1, 0.35 }, { 1.9, "sniff", 0.8, 0.5 }, { 2.45, "snow_hit", 0.7, 0.5, 0.1 }, { 2.9, "snow_kick", 0.95, 0.7 },
-	{ Heist.CATCH, "snow_hit", 0.8, 0.7, 0.15 }, { 3.9, "bo_hum", 1.1, 0.7 },
+	{ Heist.CATCH, "snow_hit", 0.8, 0.7, 0.15 }, { 3.9, "bo.hum", 1.1, 0.7 },
 }
-local LEAVE_CUES: { Cue } = { { 0.15, "bo_breath", 0.7, 0.8 }, { 1.4, "peep", 1, 0.7 }, { 1.05, "creak", 1.7, 0.4 }, { 1.05 + 0.92, "ice", 1.1, 0.8, 0.35 } }
+local LEAVE_CUES: { Cue } = { { 0.15, "bo.breath", 0.7, 0.8 }, { 1.4, "peep", 1, 0.7 }, { 1.05, "creak", 1.7, 0.4 }, { 1.05 + 0.92, "ice", 1.1, 0.8, 0.35 } }
 local snored, stepped, slapped = 0, 0, false
 local HUSH, FALLS = 2.8, 1.05 -- уходит, оборачивается, палец к губам; FALLS: срывается сосулька
 local function sneak(at: number, dt: number): boolean
 	h.b += dt
 	if h.calm > 0.5 and h.b > snored and not h.stir then -- храпит в такт груди
 		snored = h.b + 3.4
-		Sound.play("snore", 1, 0.55)
+		Sound.play("doze.snore", 1, 0.55)
 	end
 	if math.floor(h.s / 1.3) ~= stepped then
 		stepped = math.floor(h.s / 1.3)
@@ -185,7 +185,7 @@ local function sneak(at: number, dt: number): boolean
 			if wait > Heist.TELL and not slapped then
 				slapped = true
 				if seen == 1 then
-					Sound.play("bo_breath", 1.15, 1)
+					Sound.play("bo.breath", 1.15, 1)
 					Fx.burst(Kit.on(cast.yeti, "Head", Story.NOSE + V3(0, -3.2, -2.4)) * CFrame.Angles(-1.8, 0, 0), 14, { color = Color3.new(1, 1, 1), size = 1.6, life = 0.9, speed = 13, spread = 24, smoke = true, drag = 2 })
 				elseif seen == 2 then -- повернул голову: с гривы сыплется иней
 					Sound.play("snow_shake", 0.8, 0.6)
@@ -234,7 +234,7 @@ local function sneak(at: number, dt: number): boolean
 				seen += 1
 				wait = 0
 				slapped = false
-				Sound.play(if seen == 3 then "snow_shake" elseif seen == 2 then "bo_hum" else "sniff", 0.9, 0.8)
+				Sound.play(if seen == 3 then "snow_shake" elseif seen == 2 then "bo.hum" else "sniff", 0.9, 0.8)
 			end
 		end
 		v += math.clamp((if go then math.min(PACE, 0.5 + 4 * (Heist.NEAR - h.s)) else 0) - v, -dt * 16, dt * 9)
@@ -296,7 +296,7 @@ local WAKE_CAM: { Key } = {
 	{ t = 4.85, p = L0 * V3(-6.4, 1.9, -16.5), l = L0 * V3(-6.4, 5, 8), f = 62, on = "world" },
 }
 local WAKE_CUES: { Cue } = {
-	{ 0.05, "drip", 0.8, 0.4 }, { 0.62, "drip", 1, 1 }, { 1.45, "bo_hum", 1.3, 0.7 }, { 1.95, "splat", 1.1, 0.5 }, { 3.02, "bo_breath", 0.8, 0.8 }, { 3.42, "roar", 0.8, 1, 2.6 }, { 3.5, "bo_hit", 0.8, 0.7 }, { 4, "roar", 0.62, 0.8, 1.6 },
+	{ 0.05, "drip", 0.8, 0.4 }, { 0.62, "drip", 1, 1 }, { 1.45, "bo.hum", 1.3, 0.7 }, { 1.95, "splat", 1.1, 0.5 }, { 3.02, "bo.breath", 0.8, 0.8 }, { 3.42, "yeti_king.roar", 0.8, 1, 2.6 }, { 3.5, "bo_hit", 0.8, 0.7 }, { 4, "yeti_king.roar", 0.62, 0.8, 1.6 },
 }
 -- Название вбивает рёвом: буквы летят на экран и дрожат, пока он ревёт.
 local TITLE, HIT = "Race a Yeti", 3.46
@@ -343,8 +343,8 @@ local FLEE_CAM: { Key } = {
 	{ t = 6.34, p = Story.base(-2.65) * V3(-14.8, 3.2, -21), l = Story.base(-2.65) * V3(2.8, 6.1, 3.6), f = 64.4, on = "world" }, -- за концом сцены: камера не тормозит на стыке
 }
 local FLEE_CUES: { Cue } = {
-	{ 0.12, "snow_kick", 1.4, 0.5 }, { 1.13, "snow_throw", 1.3, 0.5 }, { 1.3, "bo_gallop", 1, 0.7, 0.5 }, { 2.04, "bo_hit", 0.7, 1, 1.4 }, { 2.3, "roar", 1.05, 0.9, 0.8 }, { 2.5, "creak", 0.7, 0.8 },
-	{ 2.9, "smash", 0.6, 1, 2.2 }, { 2.92, "snow_hit", 1.2, 0.7 }, { 3.35, "bo_gallop", 1.05, 0.8, 0.6 }, { 3.8, "bo_gallop", 1.05, 1, 0.9 }, { 4.28, "boing", 0.9, 0.5 }, { 4.4, "bo_hit", 0.8, 0.9, 1.4 }, { 4.42, "bo_fly", 0.9, 0.7 }, { 5.09, "land", 0.9, 1, 1 }, { 5.12, "crash", 1.1, 0.5 }, { 5.42, "boost", 0.9, 0.9 }, { 5.6, "roar", 0.95, 0.7 },
+	{ 0.12, "snow_kick", 1.4, 0.5 }, { 1.13, "snow_throw", 1.3, 0.5 }, { 1.3, "bo_gallop", 1, 0.7, 0.5 }, { 2.04, "bo_hit", 0.7, 1, 1.4 }, { 2.3, "yeti_king.roar", 1.05, 0.9, 0.8 }, { 2.5, "creak", 0.7, 0.8 },
+	{ 2.9, "smash", 0.6, 1, 2.2 }, { 2.92, "snow_hit", 1.2, 0.7 }, { 3.35, "bo_gallop", 1.05, 0.8, 0.6 }, { 3.8, "bo_gallop", 1.05, 1, 0.9 }, { 4.28, "boing", 0.9, 0.5 }, { 4.4, "bo_hit", 0.8, 0.9, 1.4 }, { 4.42, "bo_fly", 0.9, 0.7 }, { 5.09, "land", 0.9, 1, 1 }, { 5.12, "crash", 1.1, 0.5 }, { 5.42, "boost", 0.9, 0.9 }, { 5.6, "yeti_king.roar", 0.95, 0.7 },
 }
 for i, step in Flee.steps do -- каждый шаг слышно
 	local at = step.a - Flee.START
@@ -352,8 +352,8 @@ for i, step in Flee.steps do -- каждый шаг слышно
 		table.insert(FLEE_CUES, { at, "step", 1.5 - 0.15 * math.clamp(at, 0, 2) + 0.06 * step.side, if step.slip > 0.4 then 0.45 else 0.75 })
 	end
 end
-local AGAIN_CUES: { Cue } = { { 0.1, "bo_gallop", 1.1, 0.7, 0.5 }, { 0.55, "bo_gallop", 1.1, 0.9, 0.6 }, { 1, "bo_gallop", 1.05, 1, 0.8 }, { 1.45, "bo_gallop", 1, 1, 1 }, { 2.1, "roar", 0.9, 1, 0.6 }, { 2.3, "bo_fly", 0.8, 1 }, { 3.02, "crash", 0.55, 0.7, 0.6 }, { 3.4, "bo_breath", 0.6, 0.9 } }
-local DODGE_CUES: { Cue } = { { 0.03, "creak", 1.4, 0.7 }, { 0.17, "boing", 0.8, 0.7 }, { 0.24, "peep", 1.1, 0.8 }, { Story.HIT, "land", 0.8, 1, 1.6 }, { Story.HIT + 0.01, "crash", 0.9, 0.6 }, { 0.43, "lane", 1, 1 }, { 0.45, "nitro", 1, 0.8 }, { 0.56, "bo_hit", 0.9, 1, 2.6 }, { 0.6, "snow_out", 0.8, 1 }, { Story.SLAM, "land", 1.1, 0.9, 0.8 }, { 1.1, "snow_shake", 0.7, 0.9 }, { 1.45, "roar", 0.95, 0.8 } }
+local AGAIN_CUES: { Cue } = { { 0.1, "bo_gallop", 1.1, 0.7, 0.5 }, { 0.55, "bo_gallop", 1.1, 0.9, 0.6 }, { 1, "bo_gallop", 1.05, 1, 0.8 }, { 1.45, "bo_gallop", 1, 1, 1 }, { 2.1, "yeti_king.roar", 0.9, 1, 0.6 }, { 2.3, "bo_fly", 0.8, 1 }, { 3.02, "crash", 0.55, 0.7, 0.6 }, { 3.4, "bo.breath", 0.6, 0.9 } }
+local DODGE_CUES: { Cue } = { { 0.03, "creak", 1.4, 0.7 }, { 0.17, "boing", 0.8, 0.7 }, { 0.24, "peep", 1.1, 0.8 }, { Story.HIT, "land", 0.8, 1, 1.6 }, { Story.HIT + 0.01, "crash", 0.9, 0.6 }, { 0.43, "lane", 1, 1 }, { 0.45, "nitro", 1, 0.8 }, { 0.56, "bo_hit", 0.9, 1, 2.6 }, { 0.6, "snow_out", 0.8, 1 }, { Story.SLAM, "land", 1.1, 0.9, 0.8 }, { 1.1, "snow_shake", 0.7, 0.9 }, { 1.45, "yeti_king.roar", 0.95, 0.8 } }
 -- 6. Снова хватка. Время вязнет и ждёт, куда свернёт игрок; не нажал, сани уходят сами.
 local AGAIN = { { 0, -3, 1 }, { 0.6, -2.3, 1.2 }, { 1.2, -1.6, 1.1 }, { 2.2, -0.45, 0.75 }, { 2.8, -0.12, 0.12 }, { 5.3, -0.01, 0.02 } }
 local WAITS = 5.1

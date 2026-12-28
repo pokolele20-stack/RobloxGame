@@ -485,7 +485,7 @@ local look: Giants.Look = {
 			Sound.play("smash", 0.6, 0.7)
 		elseif now == 4 and g.since > 0.62 and not data.said then
 			data.said = true
-			Sound.play("roar", if g.track == "hit" then 1.35 else 1.7, 0.45)
+			Sound.voice("giant_mole", if g.track == "hit" then "win" else "pain", nil, 0.7)
 		end
 	end,
 	-- Голова выскакивает рядом с санями: камера обходит её с другой стороны.
@@ -516,7 +516,7 @@ local look: Giants.Look = {
 			Fx.shake(1.2)
 		end },
 		{ at = -3.2, act = function()
-			Sound.play("roar", 0.85, 0.8)
+			Sound.voice("giant_mole", "roar", nil, 0.8)
 		end },
 		{ at = -2.76, act = function(g: G)
 			puff(g, "burst", g.home * CFrame.new(0, 1, -22), 0.15)
@@ -531,7 +531,7 @@ local look: Giants.Look = {
 			Sound.play("near", 0.6, 0.8)
 		end },
 		{ at = -1.36, act = function()
-			Sound.play("roar", 1.15, 0.5)
+			Sound.voice("giant_mole", "effort", nil, 0.5)
 		end },
 		{ at = -0.9, act = function(g: G)
 			puff(g, "burst", g.home * CFrame.new(0, 2, 0), 0.3)

@@ -440,7 +440,7 @@ return function(T: any): any
 		T.soar(h, t)
 		T.grow(h, t)
 		if h.take == 1 and now(STOP + 0.95) or h.take == 3 and now(STOP + 0.6) then
-			Sound.play("roar", if h.take == 1 then 0.9 else 0.8)
+			Sound.voice("inferno_dragon", "roar")
 			Sound.play("fire", 1)
 			Fx.shake(3)
 		elseif h.take == 2 and now(STOP + 1.32) then

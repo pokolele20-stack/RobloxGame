@@ -587,7 +587,7 @@ E.ember_tarsier = { time = 3.35, hero = { turn = 0.3, high = 0.34, look = 0.41, 
 	end
 	e:cue(JUMP, function()
 		e:boom(0.4, "jump", 1.5)
-		Sound.play("wild", 1.9, 0.6)
+		Sound.voice(e.rig.id, "call", nil, 0.6)
 	end)
 	e:cue(DOWN, function()
 		e:puff_(V3(0, 0, 0), 9, 2.2, 13)

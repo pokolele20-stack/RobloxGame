@@ -139,9 +139,9 @@ local WAY: Cuddle.Way = {
 		{ 1.0, function(c: Cuddle.Scene) sparks(c, 5, 7) Sound.play("near", 2.1, 0.35) end }, { 1.42, function() Sound.play("step", 1.6, 0.35) end }, { 1.88, function() Sound.play("step", 1.8, 0.35) end },
 		{ BOOP, function(c: Cuddle.Scene) sparks(c, 8, 9) Sound.play("boing", 1.7, 0.45) end },
 		{ GRAB, function(c: Cuddle.Scene) sparks(c, 6, 8) Sound.play("chomp", 1.5, 0.4) end }, { GRAB + 0.15, function() Sound.play("creak", 1.2, 0.45) end },
-		{ UP - 0.1, function(c: Cuddle.Scene) Kit.snow(c, 0, Z + 0.6, 12, 1.4, 12) Fx.shake(0.15) Sound.play("boing", 0.7, 0.5) end }, { UP + 0.35, function() Sound.play("bo_hum", 1.6, 0.4) end }, { 4.4, function() Sound.play("creak", 1.6, 0.3) end }, { 5.0, function() Sound.play("creak", 1.7, 0.3) end },
+		{ UP - 0.1, function(c: Cuddle.Scene) Kit.snow(c, 0, Z + 0.6, 12, 1.4, 12) Fx.shake(0.15) Sound.play("boing", 0.7, 0.5) end }, { UP + 0.35, function() Sound.voice("toxic_angler", "soft", nil, 0.4) end }, { 4.4, function() Sound.play("creak", 1.6, 0.3) end }, { 5.0, function() Sound.play("creak", 1.7, 0.3) end },
 		{ FREE + 0.06, function(c: Cuddle.Scene) Kit.snow(c, 0, Z + 1.3, 9, 1.2, 10) Sound.play("snow_hit", 1.2, 0.45) end },
-		{ CHIN + 0.15, function() Sound.play("bo_hum", 1.2, 0.35) end }, { 7.7, function() Sound.play("bo_hum", 1.1, 0.35) end },
+		{ CHIN + 0.15, function() Sound.voice("toxic_angler", "soft", nil, 0.35) end }, { 7.7, function() Sound.voice("toxic_angler", "soft", nil, 0.35) end },
 		{ HAT + 0.12, function(c: Cuddle.Scene) sparks(c, 14, 11) Sound.play("near", 2.4, 0.4) end }, { HAT + 0.8, function() Sound.play("click", 0.9, 0.35) end }, { HAT + 1.25, function() Sound.play("click", 0.85, 0.35) end },
 	},
 }

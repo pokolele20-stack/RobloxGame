@@ -351,7 +351,7 @@ return function(T: any): any
 			end)
 		end
 		if now(0.12) then
-			Sound.play("roar", 0.95)
+			Sound.voice("crystal_dimetrodon", "effort")
 			Fx.burst(T.lay(h, 0, 0.8, mid + 1.5 * K), 14, { color = h.ground, color2 = shard, size = 4.5, life = 0.5, speed = 36, spread = 70, smoke = true })
 		elseif now(TOUCH) then
 			Sound.play("chomp", 0.6)
@@ -415,13 +415,13 @@ return function(T: any): any
 				Fx.burst(spot * A(-pi / 2, 0, 0), 9, { color = Color3.fromHex("8A5A33"), color2 = Color3.fromHex("D9A05B"), size = 1.6, life = 0.7, speed = 40, spread = 22 })
 			end
 		elseif h.take == 2 and now(STOP + 1) then
-			Sound.play("bo_growl", 1.1)
+			Sound.voice("crystal_dimetrodon", "pain")
 			Sound.play("creak", 1.2)
 		elseif h.take == 3 and now(STOP + 1.76) then
 			Sound.play("chomp", 0.6)
 			Fx.shake(4)
 		elseif h.take == 3 and now(STOP + 1.05) then
-			Sound.play("roar", 0.7)
+			Sound.voice("crystal_dimetrodon", "roar")
 		end
 		if n.shiver > 0.5 and (h.rang or 0) <= 0.5 then
 			Sound.play("ice", 1.2)

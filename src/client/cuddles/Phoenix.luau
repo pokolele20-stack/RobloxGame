@@ -196,12 +196,12 @@ local WAY: Cuddle.Way = {
 		v.man.chest += V3(0.06 * hill(t, 8.95, 9.2, 12, 13) * sin(t * 11), 0, 0)
 	end,
 	cues = {
-		{ 0.5, function(c: Cuddle.Scene) embers(c, "Head", V3(0, 12, -1), 8) end }, { 1.3, function() Sound.play("bo_hum", 1.5, 0.3) end }, { 1.9, function(c: Cuddle.Scene) embers(c, "Head", V3(0, 11, -2), 8) end }, { 2.75, function() Sound.play("howl", 1.7, 0.35) end },
+		{ 0.5, function(c: Cuddle.Scene) embers(c, "Head", V3(0, 12, -1), 8) end }, { 1.3, function() Sound.voice("phoenix", "soft", nil, 0.3) end }, { 1.9, function(c: Cuddle.Scene) embers(c, "Head", V3(0, 11, -2), 8) end }, { 2.75, function() Sound.voice("phoenix", "big", nil, 0.35) end },
 		{ GONE - 0.08, function(c: Cuddle.Scene) fire(c, 0, 3, -0.6, 36, 13, 1.3) Fx.burst(c.base * CF(0, 1.5, -0.6), 26, { color = ASH, color2 = Color3.fromHex("A7A3B2"), size = 2, life = 1.1, speed = 9, smoke = true, gravity = 3, spread = 80 }) Sound.play("steam", 0.8, 0.5) end },
-		{ 4.12, function() Sound.play("oops", 0.9, 0.4) end }, { 5.36, function(c: Cuddle.Scene) fire(c, 0, 2, -1.6, 5, 5, 0.5) Sound.play("coin", 0.8, 0.25) end }, { 5.57, function(c: Cuddle.Scene) fire(c, 0, 2, -1.6, 9, 7, 0.6) Sound.play("coin", 1, 0.3) end }, { 6.05, function() Sound.play("bo_growl", 0.8, 0.4) end }, { 6.3, function(c: Cuddle.Scene) fire(c, 0, 1.6, -0.6, 12, 8, 0.7) Fx.shake(0.15) end },
-		{ BIRTH, function(c: Cuddle.Scene) fire(c, 0, 1, -0.4, 60, 26, 1.7) Kit.snow(c, 0, -0.5, 26, 2.2, 20) Fx.burst(c.base * CF(0, 1, -0.6), 20, { color = ASH, color2 = FIRE, size = 1.8, life = 1, speed = 18, smoke = true, gravity = 8, spread = 80 }) Fx.shake(0.7) Sound.play("fire", 0.8, 0.7) end }, { BIRTH + 0.2, function() Sound.play("roar", 1.6, 0.5) end },
+		{ 4.12, function() Sound.play("oops", 0.9, 0.4) end }, { 5.36, function(c: Cuddle.Scene) fire(c, 0, 2, -1.6, 5, 5, 0.5) Sound.play("coin", 0.8, 0.25) end }, { 5.57, function(c: Cuddle.Scene) fire(c, 0, 2, -1.6, 9, 7, 0.6) Sound.play("coin", 1, 0.3) end }, { 6.05, function() Sound.voice("phoenix", "call", nil, 0.4) end }, { 6.3, function(c: Cuddle.Scene) fire(c, 0, 1.6, -0.6, 12, 8, 0.7) Fx.shake(0.15) end },
+		{ BIRTH, function(c: Cuddle.Scene) fire(c, 0, 1, -0.4, 60, 26, 1.7) Kit.snow(c, 0, -0.5, 26, 2.2, 20) Fx.burst(c.base * CF(0, 1, -0.6), 20, { color = ASH, color2 = FIRE, size = 1.8, life = 1, speed = 18, smoke = true, gravity = 8, spread = 80 }) Fx.shake(0.7) Sound.play("fire", 0.8, 0.7) end }, { BIRTH + 0.2, function() Sound.voice("phoenix", "big", nil, 0.5) end },
 		{ BIRTH + 0.36, function(c: Cuddle.Scene) Kit.snow(c, 0, SEAT + 0.4, 16, 1.7, 13) Sound.play("snow_hit", 1.1, 0.45) for x = -9, 9, 6 do fire(c, x, 11, 0, 7, 6, 0.8) end end }, { BIRTH + 0.74, function(c: Cuddle.Scene) Kit.snow(c, 0, -0.4, 14, 1.8, 14) Fx.shake(0.3) Sound.play("land", 0.8, 0.5) end },
-		{ 8.95, function() Sound.play("bo_hum", 1.6, 0.35) end }, { 9.3, function(c: Cuddle.Scene) embers(c, "Head", V3(0, 11, -2), 10) end },
+		{ 8.95, function() Sound.voice("phoenix", "soft", nil, 0.35) end }, { 9.3, function(c: Cuddle.Scene) embers(c, "Head", V3(0, 11, -2), 10) end },
 	},
 }
 local bones: any = WAY.bones

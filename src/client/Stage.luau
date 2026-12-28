@@ -79,7 +79,7 @@ ACTS.ram = {
 		local hit, dir = go + self.relic.HIT, -self.back
 		if once(self, "go", t >= go) then
 			self.relic:act()
-			say(self, "roar", 1.5, 0.3)
+			say(self, "shatter_bull.call", 1, 0.5)
 		end
 		local off = smooth(t / 0.42)
 		local rush = math.clamp((t - hit + 0.62) / 0.62, 0, 1) ^ 1.7 -- разбег копится и кончается ударом
@@ -118,7 +118,7 @@ ACTS.stomp = {
 			self.jolt = 1.6
 			self:burst(V3(0, 0.3, -z * 1.3), 18, 15)
 			say(self, "smash", 0.6)
-			say(self, "roar", 1.1, 0.5)
+			say(self, "shatter_bull.big", 1, 0.6)
 		end
 		for i, p in self.flame do
 			local n = (i - 1) // 15 -- три круга, дальние выше и позже
@@ -254,6 +254,7 @@ ACTS.dash = {
 		if once(self, "go", t > 0.38) then
 			self.jolt = 1
 			say(self, "nitro")
+			say(self, "hoop_cobra.big", 1, 0.6)
 		end
 		if once(self, "more", t > 1.55) then
 			self.jolt = 1.2

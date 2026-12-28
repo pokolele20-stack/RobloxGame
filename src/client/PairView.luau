@@ -542,7 +542,7 @@ local function reel(rig: Rig.Rig, dir: number)
 	streak, cheer = 0, 1
 	wound(rig, 5, dir)
 	local floor = Path.frame(Guard.d, Guard.x, 1)
-	Sound.play("roar", 1.45, 0.9)
+	Sound.voice(rig.id, "roar", nil, 0.9)
 	Fx.shake(2)
 	Fx.burst(floor, 24, { color = Color3.new(1, 1, 1), size = 7, life = 0.8, speed = 34, smoke = true })
 end
@@ -576,7 +576,7 @@ local function strike(s: Shot, rig: Rig.Rig, p: Vector3)
 	local soft = if Guard.lead > 60 then 0.7 else 1
 	Sound.play(s.spec.sound, s.spec.pitch * (if head then 1 else 1.15), soft)
 	if head then
-		Sound.play("roar", 1.7, 0.45)
+		Sound.voice(rig.id, "pain", nil, 0.8)
 	end
 	wound(rig, if head and not onHead then 1 else s.kind, dir)
 	if onHead then

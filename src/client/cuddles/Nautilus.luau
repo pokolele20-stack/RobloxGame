@@ -192,12 +192,12 @@ local WAY: Cuddle.Way = {
 		v.hands.R = V3(0, 0, 0.3 * hill(t, 2.3, 2.4, 2.75, 2.85) * abs(sin((t - 2.3) * 14)))
 	end,
 	cues = {
-		{ 0.85, function() Sound.play("near", 1.5, 0.2) end }, { PEEP, function() Sound.play("hic", 1.7, 0.2) end }, { TURN + 0.02, function(c: Cuddle.Scene) Kit.snow(c, 0, 1, 10, 1.1, 10) Sound.play("glass", 1.4, 0.3) end },
+		{ 0.85, function() Sound.play("near", 1.5, 0.2) end }, { PEEP, function() Sound.voice("crystal_nautilus", "call", nil, 0.2) end }, { TURN + 0.02, function(c: Cuddle.Scene) Kit.snow(c, 0, 1, 10, 1.1, 10) Sound.play("glass", 1.4, 0.3) end },
 		{ 2.42, function(c: Cuddle.Scene) glitter(c, "Body", V3(0, 3, 3.2), 2, 5) Sound.play("coin", 1.2, 0.3) end }, { 2.64, function(c: Cuddle.Scene) glitter(c, "Body", V3(0, 3, 3.2), 2, 5) Sound.play("coin", 1.35, 0.3) end },
 		{ PUSH + 0.1, function() Sound.play("creak", 1.3, 0.35) end }, { 4.0, function(c: Cuddle.Scene) Kit.snow(c, 0, 1.4, 8, 1, 9) Sound.play("snow_kick", 1.1, 0.35) end },
 		{ GO, function(c: Cuddle.Scene) Fx.shake(0.3) Kit.snow(c, 0, 1.4, 24, 1.6, 18) glitter(c, "Body", V3(0, 3, 1), 14, 20) Sound.play("bo_fly", 1.4, 0.5) Sound.play("win", 1.4, 0.3) end },
 		{ GO + 0.56, function(c: Cuddle.Scene) Kit.snow(c, SEAT.X, SEAT.Z, 16, 1.5, 12) Sound.play("snow_hit", 1.1, 0.5) end }, { 6.4, function(c: Cuddle.Scene) glitter(c, "Body", V3(0, 3, 1), 8, 16) Sound.play("glass", 1.7, 0.25) end },
-		{ 7.5, function() Sound.play("creak", 1.6, 0.25) end }, { DIZZY + 0.2, function(c: Cuddle.Scene) Kit.snow(c, 0, 0, 10, 1.1, 8) Sound.play("oops", 1.4, 0.35) end }, { 9.2, function(c: Cuddle.Scene) glitter(c, "Head", V3(0, 2.8, -2), 4, 7) Sound.play("tame", 1.3, 0.35) end },
+		{ 7.5, function() Sound.play("creak", 1.6, 0.25) end }, { DIZZY + 0.2, function(c: Cuddle.Scene) Kit.snow(c, 0, 0, 10, 1.1, 8) Sound.play("oops", 1.4, 0.35) end }, { 9.2, function(c: Cuddle.Scene) glitter(c, "Head", V3(0, 2.8, -2), 4, 7) Sound.voice("crystal_nautilus", "soft", nil, 0.35) end },
 	},
 }
 table.sort(path, function(a: any, b: any) return a[1] < b[1] end)

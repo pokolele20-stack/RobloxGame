@@ -232,7 +232,7 @@ function scene.land(c: any)
 	Fx.smash(Path.frame(Guard.d, Guard.x, 1), Vector3.zero)
 	Fx.burst(Path.frame(Guard.d, Guard.x, 1), 30, { color = WHITE, color2 = SAND, size = 7, life = 0.8, speed = 42, smoke = true })
 	Sound.play("smash", 0.6)
-	Sound.play("roar")
+	Sound.voice(c.rig.id, "roar")
 	c.rig.anim.hit = -9
 end
 

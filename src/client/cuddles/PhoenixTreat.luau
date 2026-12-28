@@ -95,8 +95,8 @@ local WAY: Cuddle.Way = {
 			K.fire(c, 0, TOP.Y - 1, TOP.Z, 40, 22, 1.4) Kit.snow(c, 0, -3, 22, 1.8, 18)
 			Fx.burst(c.base * CF(TOP), 12, { color = Color3.fromHex("FFFFFF"), color2 = Color3.fromHex("FFE9B0"), size = 1.6, life = 0.5, speed = 16, smoke = true, gravity = 2, spread = 180 })
 			Fx.shake(0.6) Sound.play("fire", 1.1, 0.7) end },
-		{ POP + 0.06, function() Sound.play("roar", 1.7, 0.4) end }, { CATCH, function() Sound.play("click", 1.1, 0.5) end }, { SNAP1, function() Sound.play("click", 1.3, 0.4) end }, { SNAP2, function() Sound.play("click", 1.35, 0.4) end }, { PICK, function() Sound.play("click", 1.5, 0.4) end },
-		{ 6.35, function(c) K.embers(c, "Head", V3(0, 11, -2), 10) Sound.play("bo_hum", 1.6, 0.35) end },
+		{ POP + 0.06, function() Sound.voice("phoenix", "big", nil, 0.4) end }, { CATCH, function() Sound.play("click", 1.1, 0.5) end }, { SNAP1, function() Sound.play("click", 1.3, 0.4) end }, { SNAP2, function() Sound.play("click", 1.35, 0.4) end }, { PICK, function() Sound.play("click", 1.5, 0.4) end },
+		{ 6.35, function(c) K.embers(c, "Head", V3(0, 11, -2), 10) Sound.voice("phoenix", "soft", nil, 0.35) end },
 	},
 }
 

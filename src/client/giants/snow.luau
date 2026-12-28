@@ -228,7 +228,7 @@ local look: Giants.Look = {
 			Fx.shake(1.2)
 		end },
 		{ at = -3.75, act = function()
-			Sound.play("roar", 0.62, 0.9)
+			Sound.voice("giant_walrus", "roar", nil, 0.9)
 		end },
 		{ at = -3.1, act = function(g: G)
 			puff(g, "burst", g.home * CFrame.new(0, 2, -24), 0.18)
@@ -242,7 +242,7 @@ local look: Giants.Look = {
 			Sound.play("boost", 0.5, 1)
 		end },
 		{ at = -0.6, act = function()
-			Sound.play("roar", 0.95, 0.5)
+			Sound.voice("giant_walrus", "effort", nil, 0.5)
 		end },
 		{ at = -0.14, act = function(g: G)
 			Giants.crush(g, 44, 22, 34)

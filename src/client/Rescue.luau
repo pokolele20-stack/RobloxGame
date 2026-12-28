@@ -34,7 +34,7 @@ local LEAP, HIT, THAW, CUT = 2.26, 3.05, 3.135, Act.CUT -- прыжок, уда�
 -- Звуки стоят на долях музыки: до толчка ровно четыре такта, такт 1,579 с. Что звучит между прыжком и вставанием, знает приём.
 local CUES: { { any } } = {
 	{ 0.284, "bo_far" }, { 0.679, "bo_far" }, { 1.074, "bo_gallop" }, { 1.468, "bo_gallop" }, { 1.863, "bo_gallop" },
-	{ CUT, "bo_hum" }, { 5.82, "bo_breath" }, { PUSH, "bo_push" },
+	{ CUT, "bo.hum" }, { 5.82, "bo.breath" }, { PUSH, "bo_push" },
 }
 local WARM: { [number]: number } = { [6] = 3, [7] = 4, [8] = 4 } -- яркость тёплого света на лице Бо у саней по мирам
 local LAST = 6.1 -- пропуск переводит сюда: толчок виден всегда
@@ -230,7 +230,7 @@ function Rescue.play(o: Options)
 		table.move(list, 1, #list, #cues + 1, cues)
 	end
 	if stand ~= "hush" then
-		table.insert(cues, { 4.95, "bo_growl" })
+		table.insert(cues, { 4.95, "bo.growl" })
 	end
 	trail = nil
 	perch = nose(o.party)

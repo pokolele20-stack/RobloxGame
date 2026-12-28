@@ -65,7 +65,7 @@ local BARBER: Cuddle.Way = {
 		v.man.chest += V3(0.05 * busy * sin(t * 17), 0, 0)
 		v.add("Jaw", -0.12 * busy * abs(sin(t * 14)), 0, 0)
 	end,
-	cues = { { 0.85, function() Sound.play("chomp", 1.8, 0.25) end }, { 2.95, function() Sound.play("bo_hum", 1.8, 0.25) end },
+	cues = { { 0.85, function() Sound.play("chomp", 1.8, 0.25) end }, { 2.95, function() Sound.voice("nebula_quetzal", "soft", nil, 0.25) end },
 		{ SHOW + 0.08, function(c: Cuddle.Scene) kit.flash(c, "w", V3(-6, 6, -13)) Fx.burst(crown(c, 1), 16, { color = kit.NIGHT, color2 = kit.ROSE, size = 0.6, life = 0.9, speed = 6, gravity = 2, spread = 180, glow = 1 }) Sound.play("win", 1.4, 0.3) end },
 		{ 3.75, function(c: Cuddle.Scene) kit.flash(c, "w", V3(-6, 6, -13)) end }, { 4.15, function(c: Cuddle.Scene) kit.flash(c, "w", V3(-6, 6, -13)) end } },
 }
@@ -131,7 +131,7 @@ local BATTLE: Cuddle.Way = {
 	cues = {
 		{ A1, function(c: Cuddle.Scene) kit.flash(c, "h", V3(-1, 1.4, 0)) end }, { B1 + 0.08, function(c: Cuddle.Scene) kit.stars(c, 7, 8, 7) Sound.play("click", 1.1, 0.45) end }, { A2 + 0.02, function(c: Cuddle.Scene) kit.flash(c, "h", V3(-1, 1.6, 0)) Kit.snow(c, 0, FAR, 7, 1, 9) end },
 		{ B2 + 0.05, function(c: Cuddle.Scene) kit.stars(c, 7, 30, 16) Kit.snow(c, 0, 0, 12, 1.5, 13) Fx.shake(0.15) Sound.play("win", 1.2, 0.35) end }, { A3 + 0.1, function() Sound.play("jump", 1.5, 0.3) end }, { 3.3, function() Sound.play("oops", 1.3, 0.35) end },
-		{ FELL + 0.06, function(c: Cuddle.Scene) Kit.snow(c, 0, FAR, 14, 1.4, 11) Sound.play("snow_hit", 1.2, 0.45) end }, { 4.35, function(c: Cuddle.Scene) Kit.snow(c, 0, FAR + 1.8, 4, 0.8, 6) end }, { 4.95, function(c: Cuddle.Scene) Kit.snow(c, 0, FAR + 1.8, 4, 0.8, 6) end }, { 4.4, function() Sound.play("bo_hum", 1.7, 0.35) end },
+		{ FELL + 0.06, function(c: Cuddle.Scene) Kit.snow(c, 0, FAR, 14, 1.4, 11) Sound.play("snow_hit", 1.2, 0.45) end }, { 4.35, function(c: Cuddle.Scene) Kit.snow(c, 0, FAR + 1.8, 4, 0.8, 6) end }, { 4.95, function(c: Cuddle.Scene) Kit.snow(c, 0, FAR + 1.8, 4, 0.8, 6) end }, { 4.4, function() Sound.voice("nebula_quetzal", "soft", nil, 0.35) end },
 	},
 }
 table.sort(BATTLE.cues, function(a: any, b: any)

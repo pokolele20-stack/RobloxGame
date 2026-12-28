@@ -221,8 +221,8 @@ local WAY: Cuddle.Way = {
 		end
 	end,
 	cues = {
-		{ LOOK, function() Sound.play("bo_hum", 1.6, 0.35) end }, { 1.3, function() Sound.play("boing", 1.7, 0.25) end }, { 1.45, function() Sound.play("boing", 2.0, 0.25) end }, { 2.0, function() Sound.play("near", 2.6, 0.3) end }, { 2.55, function() Sound.play("bo_fly", 1.5, 0.35) end },
-		{ SLID + 0.05, function() Sound.play("bo_hum", 2.0, 0.45) end }, { TICK, function() Sound.play("snow_shake", 1.7, 0.4) end }, { 7.4, function() Sound.play("snow_shake", 1.9, 0.35) end }, { LOOSE + 0.12, function(c: Cuddle.Scene) Kit.snow(c, -5, -5.4, 8, 1, 9) Sound.play("jump", 1.3, 0.35) end },
+		{ LOOK, function() Sound.voice("star_anomalocaris", "soft", nil, 0.35) end }, { 1.3, function() Sound.play("boing", 1.7, 0.25) end }, { 1.45, function() Sound.play("boing", 2.0, 0.25) end }, { 2.0, function() Sound.play("near", 2.6, 0.3) end }, { 2.55, function() Sound.play("bo_fly", 1.5, 0.35) end },
+		{ SLID + 0.05, function() Sound.voice("star_anomalocaris", "soft", nil, 0.45) end }, { TICK, function() Sound.play("snow_shake", 1.7, 0.4) end }, { 7.4, function() Sound.play("snow_shake", 1.9, 0.35) end }, { LOOSE + 0.12, function(c: Cuddle.Scene) Kit.snow(c, -5, -5.4, 8, 1, 9) Sound.play("jump", 1.3, 0.35) end },
 		{ 8.5, function(c: Cuddle.Scene) Kit.snow(c, -6.3, -6.9, 10, 1.1, 10) Sound.play("step", 1.0, 0.4) end }, { 8.87, function() Sound.play("near", 1.2, 0.3) Sound.play("near", 1.5, 0.3) end }, { 9.34, function() Sound.play("near", 1.35, 0.3) Sound.play("near", 1.8, 0.3) end },
 		{ CHORD, function(c: Cuddle.Scene)
 			for i = 1, 9 do

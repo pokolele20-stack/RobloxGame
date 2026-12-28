@@ -108,7 +108,7 @@ local SYRUP: Cuddle.Way = {
 	cues = {
 		{ RUN, function() Sound.play("bo_fly", 1.6, 0.3) end }, { 1.5, function() Sound.play("splat", 1.5, 0.25) end }, { 2.0, function() Sound.play("splat", 1.7, 0.25) end },
 		{ SLIP, function(c: Cuddle.Scene) splat((c.base * CF(0, 0.4, MID.Z + RING)).Position, 6, 7) Sound.play("oops", 1.3, 0.4) end }, { SLIP + 0.1, function() Sound.play("bo_fly", 1.2, 0.35) end }, { 3.4, function() Sound.play("bo_fly", 1.5, 0.35) end },
-		{ BUMP, function(c: Cuddle.Scene) Fx.shake(0.25) splat((c.base * CF(0, 3.4, -6.8)).Position, 14, 13) Sound.play("splat", 0.8, 0.55) Sound.play("boing", 1.1, 0.35) end }, { 4.8, function() Sound.play("bo_hum", 1.9, 0.35) end },
+		{ BUMP, function(c: Cuddle.Scene) Fx.shake(0.25) splat((c.base * CF(0, 3.4, -6.8)).Position, 14, 13) Sound.play("splat", 0.8, 0.55) Sound.play("boing", 1.1, 0.35) end }, { 4.8, function() Sound.voice("candy_glaucus", "soft", nil, 0.35) end },
 	},
 }
 
@@ -184,9 +184,9 @@ local HORNS: Cuddle.Way = {
 		fins(v, t, pat + 0.35 * giggle, 0.16, 5)
 	end,
 	cues = {
-		{ BOTH, function(c: Cuddle.Scene) splat(Cuddle.on(c, "Head", V3(0, 3, -2.4)), 5, 6) Sound.play("boing", 1.9, 0.4) end }, { PEER + 0.25, function() Sound.play("bo_hum", 2.3, 0.25) end },
+		{ BOTH, function(c: Cuddle.Scene) splat(Cuddle.on(c, "Head", V3(0, 3, -2.4)), 5, 6) Sound.play("boing", 1.9, 0.4) end }, { PEER + 0.25, function() Sound.voice("candy_glaucus", "soft", nil, 0.25) end },
 		{ BONK, function(c: Cuddle.Scene) Fx.shake(0.2) Fx.burst(CF(Cuddle.on(c, "Head", V3(0, 2.8, -3.4))), 14, { color = kit.SHINE, color2 = kit.GUM, size = 0.8, life = 0.5, speed = 12, spread = 180, glow = 1 }) Sound.play("boing", 1.2, 0.5) Sound.play("near", 2, 0.35) end },
-		{ 4.9, function() Sound.play("bo_hum", 1.9, 0.35) end },
+		{ 4.9, function() Sound.voice("candy_glaucus", "soft", nil, 0.35) end },
 	},
 }
 for i, k in POKES do

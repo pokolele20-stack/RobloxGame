@@ -136,7 +136,7 @@ function Rock.tick(c: any, dt: number, s: Sim.State, f: Foe.Foe?)
 		axis = how.axis or V3(1, 0.2, -0.3).Unit
 		rate = how.rate or 5
 		Sound.play("bo_fly", 0.8, 0.9)
-		Sound.play("roar", 1.2, 0.6)
+		Sound.voice((rig :: Rig.Rig).id, "effort", nil, 0.6)
 		if thing and thing.ammo.trail then
 			thing.ammo.trail.Enabled = true
 		end
@@ -381,7 +381,7 @@ function Rock.guard(c: any, rig: Rig.Rig, o: any, foot: any)
 			reel(rig, o, foot, how, t)
 			if t > 1.42 and not c.did.mad then
 				c.did.mad = true
-				Sound.play("roar", 0.95, 1)
+				Sound.voice(rig.id, "roar")
 			end
 		else
 			anim.busy, anim.extra = nil, nil

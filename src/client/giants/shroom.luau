@@ -520,19 +520,19 @@ local look: Giants.Look = {
 			Fx.shake(1.4)
 		end },
 		{ at = -0.84, act = function()
-			Sound.play("near", 0.7, 1)
+			Sound.voice("giant_caterpillar", "effort")
 		end },
 		{ at = -0.6, act = function()
 			Sound.play("boost", 0.42, 1.3)
 		end },
 		{ at = -0.02, act = function(g: G)
 			Sound.play("nitro", 0.6, 1.5)
-			Sound.play("boost", 0.7, 1.3)
+			Sound.voice("giant_caterpillar", "roar", nil, 1.3)
 			puff(g, "spores", g.root * CFrame.new(0, 34, -26), 0.35)
 			Fx.shake(2.4)
 		end },
 		{ at = 2.1, act = function()
-			Sound.play("near", 0.55, 0.6)
+			Sound.voice("giant_caterpillar", "win", nil, 0.6)
 		end },
 	},
 }

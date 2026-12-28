@@ -59,9 +59,9 @@ local HELLO: Cuddle.Way = {
 		end
 	end,
 	cues = {
-		{ HI + 0.1, function() Sound.play("bo_fly", 2.4, 0.2) end }, { BACK - 0.2, function() Sound.play("bo_hum", 0.7, 0.45) end }, { GUST + 0.06, function(c: Cuddle.Scene) Fx.shake(0.55) Kit.snow(c, -1, Z, 20, 1.6, 18) Sound.play("bo_fly", 0.6, 0.65) end },
+		{ HI + 0.1, function() Sound.play("bo_fly", 2.4, 0.2) end }, { BACK - 0.2, function() Sound.voice("astral_leviathan", "soft", nil, 0.45) end }, { GUST + 0.06, function(c: Cuddle.Scene) Fx.shake(0.55) Kit.snow(c, -1, Z, 20, 1.6, 18) Sound.play("bo_fly", 0.6, 0.65) end },
 		{ GUST + 0.62, function(c: Cuddle.Scene) Kit.snow(c, -0.3, Z - 3.6, 18, 1.6, 13) Sound.play("snow_hit", 0.9, 0.5) end }, { 2.98, function() Sound.play("snow_shake", 1.4, 0.35) end }, { 3.0, function() Sound.play("oops", 0.6, 0.35) end },
-		{ TAP, function(c: Cuddle.Scene) stars(Cuddle.on(c, "FinAL2", TIP), 18, 9) Sound.play("near", 2.3, 0.45) end }, { TAP + 0.25, function() Sound.play("bo_hum", 1.0, 0.4) end },
+		{ TAP, function(c: Cuddle.Scene) stars(Cuddle.on(c, "FinAL2", TIP), 18, 9) Sound.play("near", 2.3, 0.45) end }, { TAP + 0.25, function() Sound.voice("astral_leviathan", "soft", nil, 0.4) end },
 	},
 }
 
@@ -130,8 +130,8 @@ local SWING: Cuddle.Way = {
 		end
 	end,
 	cues = {
-		{ LOWER - 0.1, function(c: Cuddle.Scene) Kit.snow(c, -7, -7, 12, 1.4, 9) Sound.play("bo_hum", 0.8, 0.4) end }, { SIT + 0.1, function() Sound.play("splat", 1.3, 0.35) end }, { 1.55, function() Sound.play("bo_fly", 1.0, 0.35) end }, { 2.45, function() Sound.play("bo_fly", 1.15, 0.4) end }, { 3.3, function() Sound.play("bo_fly", 1.3, 0.5) end },
-		{ JUMP, function(c: Cuddle.Scene) stars(Cuddle.on(c, "FinAL2", PAD), 18, 13) Sound.play("boing", 1.2, 0.45) end }, { LAND, function(c: Cuddle.Scene) Fx.shake(0.25) Kit.snow(c, LX, LZ, 20, 1.5, 14) Sound.play("snow_hit", 1.1, 0.5) end }, { 5.1, function() Sound.play("win", 1.3, 0.35) end }, { 5.15, function() Sound.play("bo_hum", 1.1, 0.35) end },
+		{ LOWER - 0.1, function(c: Cuddle.Scene) Kit.snow(c, -7, -7, 12, 1.4, 9) Sound.voice("astral_leviathan", "soft", nil, 0.4) end }, { SIT + 0.1, function() Sound.play("splat", 1.3, 0.35) end }, { 1.55, function() Sound.play("bo_fly", 1.0, 0.35) end }, { 2.45, function() Sound.play("bo_fly", 1.15, 0.4) end }, { 3.3, function() Sound.play("bo_fly", 1.3, 0.5) end },
+		{ JUMP, function(c: Cuddle.Scene) stars(Cuddle.on(c, "FinAL2", PAD), 18, 13) Sound.play("boing", 1.2, 0.45) end }, { LAND, function(c: Cuddle.Scene) Fx.shake(0.25) Kit.snow(c, LX, LZ, 20, 1.5, 14) Sound.play("snow_hit", 1.1, 0.5) end }, { 5.1, function() Sound.play("win", 1.3, 0.35) end }, { 5.15, function() Sound.voice("astral_leviathan", "soft", nil, 0.35) end },
 	},
 }
 return { HELLO, SWING }

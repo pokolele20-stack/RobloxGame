@@ -142,7 +142,7 @@ local CHU: Cuddle.Way = {
 		{ 1.0, function() Sound.play("near", 1.9, 0.25) end },
 		{ 1.52, function() Sound.play("click", 1.8, 0.4) end },
 		{ 2.3, function(c)
-			Sound.play("sneeze", 1.4, 0.7)
+			Sound.voice("frost_jerboa", "puff", nil, 0.7)
 			Fx.shake(0.45)
 			for i = 0, 3 do -- струя: от носа до лица игрока
 				task.delay(0.03 * i, puff, c, i)

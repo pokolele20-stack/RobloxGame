@@ -87,8 +87,8 @@ local WREST: Cuddle.Way = {
 		end
 	end,
 	cues = {
-		{ GRAB, function() Sound.play("splat", 1.6, 0.35) end }, { 1.35, function() Sound.play("creak", 1.1, 0.35) end }, { YAWN + 0.15, function() Sound.play("bo_breath", 0.9, 0.5) end }, { SHOVE + 0.15, function(c: Cuddle.Scene) Kit.snow(c, -0.4, -10.4, 8, 1, 8) Sound.play("snow_kick", 0.9, 0.4) end },
-		{ SLAM + 0.06, function(c: Cuddle.Scene) Fx.shake(0.45) Kit.snow(c, -3.6, -7.4, 26, 1.7, 17) Kit.snow(c, 0, -3, 14, 1.8, 13) Sound.play("smash", 0.9, 0.6) Sound.play("bo_growl", 1.6, 0.3) end },
+		{ GRAB, function() Sound.play("splat", 1.6, 0.35) end }, { 1.35, function() Sound.play("creak", 1.1, 0.35) end }, { YAWN + 0.15, function() Sound.voice("candy_kraken", "puff", nil, 0.5) end }, { SHOVE + 0.15, function(c: Cuddle.Scene) Kit.snow(c, -0.4, -10.4, 8, 1, 8) Sound.play("snow_kick", 0.9, 0.4) end },
+		{ SLAM + 0.06, function(c: Cuddle.Scene) Fx.shake(0.45) Kit.snow(c, -3.6, -7.4, 26, 1.7, 17) Kit.snow(c, 0, -3, 14, 1.8, 13) Sound.play("smash", 0.9, 0.6) Sound.voice("candy_kraken", "call", nil, 0.3) end },
 		{ WIN + 0.3, function(c: Cuddle.Scene) Fx.burst(c.base * CF(-1.2, 7, -10), 20, { color = GOLD, color2 = WHITE, size = 0.7, life = 0.8, speed = 14, spread = 180, gravity = 14, glow = 1 }) Sound.play("win", 1.2, 0.35) end },
 		{ CLAP + 0.12, function() Sound.play("splat", 1.7, 0.4) end }, { CLAP + 0.42, function() Sound.play("splat", 1.8, 0.4) end }, { CLAP + 0.72, function() Sound.play("splat", 1.7, 0.4) end }, { CLAP + 1.02, function() Sound.play("splat", 1.8, 0.35) end },
 	},
@@ -198,7 +198,7 @@ local SHAKES: Cuddle.Way = {
 	end,
 	cues = {
 		{ TIE + 0.12, function() Sound.play("boing", 0.7, 0.4) end }, { 3.7, function() Sound.play("creak", 1.3, 0.4) end },
-		{ YANK, function(c: Cuddle.Scene) Fx.shake(0.25) Kit.snow(c, 0, -9.2, 14, 1.3, 12) Sound.play("boing", 1.2, 0.55) Sound.play("bo_fall", 1.8, 0.3) end }, { YANK + 0.35, function(c: Cuddle.Scene) Kit.snow(c, 0, -9.2, 8, 1, 9) end }, { STOP + 0.1, function() Sound.play("splat", 1.3, 0.4) end }, { 5.4, function() Sound.play("bo_hum", 1.9, 0.35) end },
+		{ YANK, function(c: Cuddle.Scene) Fx.shake(0.25) Kit.snow(c, 0, -9.2, 14, 1.3, 12) Sound.play("boing", 1.2, 0.55) Sound.play("bo_fall", 1.8, 0.3) end }, { YANK + 0.35, function(c: Cuddle.Scene) Kit.snow(c, 0, -9.2, 8, 1, 9) end }, { STOP + 0.1, function() Sound.play("splat", 1.3, 0.4) end }, { 5.4, function() Sound.voice("candy_kraken", "soft", nil, 0.35) end },
 	},
 }
 for i, m in MEET do

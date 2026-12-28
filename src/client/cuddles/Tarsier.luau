@@ -140,10 +140,10 @@ local WAY: Cuddle.Way = {
 		mount(v, hill(t, 7.2, UP, 11, 12))
 	end,
 	cues = {
-		{ 1.62, function() Sound.play("hic", 1.7, 0.2) end }, { 2.2, function() Sound.play("hic", 1.9, 0.2) end }, { 3.02, function(c: Cuddle.Scene) Kit.snow(c, 0, 0, 8, 1.1, 10) Sound.play("jump", 1.5, 0.5) end },
+		{ 1.62, function() Sound.voice("ember_tarsier", "call", nil, 0.2) end }, { 2.2, function() Sound.voice("ember_tarsier", "call", nil, 0.2) end }, { 3.02, function(c: Cuddle.Scene) Kit.snow(c, 0, 0, 8, 1.1, 10) Sound.play("jump", 1.5, 0.5) end },
 		{ HIT, function(c: Cuddle.Scene) Fx.shake(0.4) Kit.snow(c, 0, -6, 10, 1.2, 10) Sound.play("smash", 1.6, 0.3) Sound.play("boing", 1.3, 0.4) end }, { 3.72, function() Sound.play("step", 1.1, 0.3) end }, { 3.98, function() Sound.play("step", 1.2, 0.3) end }, { 4.24, function() Sound.play("step", 1.1, 0.3) end },
-		{ HANG, function() Sound.play("boing", 0.9, 0.35) end }, { 5.5, function() Sound.play("snow_shake", 1.3, 0.35) end }, { 5.9, function() Sound.play("snow_shake", 1.5, 0.35) end }, { 6.45, function() Sound.play("bo_breath", 1.5, 0.3) end },
-		{ UP, function(c: Cuddle.Scene) Kit.snow(c, 0, -6.8, 7, 1, 8) Sound.play("boing", 1.2, 0.35) end }, { 8.12, function() Sound.play("hic", 1.7, 0.2) end }, { 8.78, function() Sound.play("hic", 1.9, 0.2) end },
+		{ HANG, function() Sound.play("boing", 0.9, 0.35) end }, { 5.5, function() Sound.play("snow_shake", 1.3, 0.35) end }, { 5.9, function() Sound.play("snow_shake", 1.5, 0.35) end }, { 6.45, function() Sound.voice("ember_tarsier", "puff", nil, 0.3) end },
+		{ UP, function(c: Cuddle.Scene) Kit.snow(c, 0, -6.8, 7, 1, 8) Sound.play("boing", 1.2, 0.35) end }, { 8.12, function() Sound.voice("ember_tarsier", "call", nil, 0.2) end }, { 8.78, function() Sound.voice("ember_tarsier", "call", nil, 0.2) end },
 	},
 }
 for i = 0, 5 do -- болтается, и с хвоста сыплются искры

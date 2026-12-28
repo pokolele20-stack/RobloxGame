@@ -631,7 +631,7 @@ local function snap(e: any, p: any)
 	end
 	Sound.play("land", 0.55 + 0.1 * rnd() - 0.08 * (power - 1), 0.35 + 0.3 * (power - 1))
 	if power > 2 then
-		Sound.play("roar", clamp(1.5 - rig.height * 0.03, 0.7, 1.4), 0.6)
+		Sound.voice(rig.id, "effort", nil, 0.8)
 	end
 end
 
@@ -1035,7 +1035,7 @@ local function shove(e: any, dt: number): number
 	elseif not e.risen then
 		e.risen = true
 		Fx.shake(3)
-		Sound.play("roar", 0.75, 1.3)
+		Sound.voice(rig.id, "big", nil, 1.2)
 		for _ = 1, 14 do
 			e:spray(road(behind + rnd() * 10, (rnd() - 0.5) * tall, 1).Position, 1, 34)
 		end
@@ -1356,7 +1356,7 @@ local function growth(e: any, dt: number)
 	if was < 0.2 and g.t >= 0.2 then
 		rig.anim.want, rig.anim.next = "roar", rig.anim.t
 		Sound.play("level")
-		Sound.play("roar", clamp(1.4 - rig.height * 0.025, 0.7, 1.4), 0.9)
+		Sound.voice(rig.id, "big", nil, 0.9)
 		Fx.shake(1.2)
 		e:salute(e.s)
 	end

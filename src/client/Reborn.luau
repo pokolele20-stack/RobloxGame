@@ -510,7 +510,7 @@ local function build(e: any)
 		end
 	end)
 	e:cue(0.3, function()
-		Sound.play("bo_breath", 1.4, 0.5)
+		Sound.voice("bo", "breath", nil, 0.5)
 	end)
 	e:cue(1.2, function()
 		Sound.bend(0.5)

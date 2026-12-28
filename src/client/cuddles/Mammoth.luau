@@ -140,14 +140,14 @@ local WAY: Cuddle.Way = {
 		{ 1.1, function() Sound.play("steam", 1.8, 0.2) end },
 		{ 1.72, function(c: Cuddle.Scene) -- фыркнул в лицо
 			Fx.burst(CFrame.lookAt(Cuddle.on(c, "Trunk4", V3(0, 3.1, -9.6)), (c.base * CF(0, 5, -13)).Position) * A(-pi / 2, 0, 0), 9, { color = Color3.fromHex("FFFFFF"), size = 0.9, life = 0.5, speed = 12, smoke = true, gravity = 4, spread = 20 })
-			Sound.play("sneeze", 0.7, 0.4)
+			Sound.voice("frost_mammoth", "puff", nil, 0.4)
 		end },
 		{ 3.46, function() Sound.play("jump", 1.0, 0.5) end },
 		{ 4.44, function(c: Cuddle.Scene) snow(c, -1.6, -1.9, 5, 1.2, 9) Sound.play("land", 0.8, 0.35) end }, { 4.84, function(c) snow(c, 1.6, -1.9, 5, 1.2, 9) Sound.play("land", 0.8, 0.35) end },
-		{ 5.5, function() Sound.play("roar", 1.45, 0.6) end },
+		{ 5.5, function() Sound.voice("frost_mammoth", "big", nil, 0.6) end },
 		{ 6.2, function(c: Cuddle.Scene) snow(c, 0, -2.2, 26, 2.8, 24) Fx.shake(0.8) Sound.play("crash", 0.8, 0.7) end },
 		{ 7.18, function(c: Cuddle.Scene) snow(c, 0, -11, 6, 1, 9) Sound.play("land", 1.4, 0.35) end },
-		{ 8.2, function() Sound.play("bo_breath", 1.3, 0.3) end },
+		{ 8.2, function() Sound.voice("frost_mammoth", "puff", nil, 0.3) end },
 	},
 }
 return WAY

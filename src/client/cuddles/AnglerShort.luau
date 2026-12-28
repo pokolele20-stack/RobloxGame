@@ -67,7 +67,7 @@ local LAMP: Cuddle.Way = {
 		v.add("Rod2", 0.07 * hill(t, 4.75, 4.85, 5.4, 6) * sin(t * 14), 0, 0)
 	end,
 	cues = {
-		{ OFF, function() Sound.play("click", 0.9, 0.7) end }, { OFF + 0.15, function() Sound.play("bo_hum", 0.6, 0.3) end },
+		{ OFF, function() Sound.play("click", 0.9, 0.7) end }, { OFF + 0.15, function() Sound.voice("toxic_angler", "soft", nil, 0.3) end },
 		{ FLOP, function(c: Cuddle.Scene) Fx.shake(0.2) Kit.snow(c, 0, -2, 18, 1.7, 13) Sound.play("snow_hit", 0.7, 0.6) end },
 		{ ON, function(c: Cuddle.Scene) kit.sparks(c, 16, 16) Sound.play("click", 1.1, 0.7) end }, { ON + 0.08, function(c: Cuddle.Scene) Fx.shake(0.2) Kit.snow(c, 0, -2, 12, 1.4, 12) Sound.play("laser", 1.3, 0.3) Sound.play("jump", 0.8, 0.45) end },
 		{ 4.75, function() Sound.play("step", 1.9, 0.25) end }, { 5.15, function() Sound.play("step", 2, 0.25) end },
@@ -122,7 +122,7 @@ local DENT: Cuddle.Way = {
 		end
 	end,
 	cues = {
-		{ OPEN + 0.1, function() Sound.play("bo_hum", 1.3, 0.35) end }, { 1.4, function(c: Cuddle.Scene) Kit.snow(c, 0, TEETH, 5, 0.9, 6) Sound.play("snow_kick", 1.3, 0.35) end },
+		{ OPEN + 0.1, function() Sound.voice("toxic_angler", "soft", nil, 0.35) end }, { 1.4, function(c: Cuddle.Scene) Kit.snow(c, 0, TEETH, 5, 0.9, 6) Sound.play("snow_kick", 1.3, 0.35) end },
 		{ RUB + 0.1, function() Sound.play("creak", 2.1, 0.35) end }, { RUB + 0.5, function() Sound.play("creak", 2.3, 0.35) end }, { RUB + 0.9, function() Sound.play("creak", 2.5, 0.35) end },
 		{ 3.2, function() Sound.play("click", 0.8, 0.4) end }, { 3.5, function() Sound.play("click", 0.75, 0.4) end },
 		{ SHINE + 0.02, function(c: Cuddle.Scene) Fx.burst(CF(Cuddle.on(c, "Jaw", V3(0, 2.3, -3.6))), 10, { color = Color3.new(1, 1, 1), color2 = kit.LAMP, size = 1, life = 0.5, speed = 12, spread = 180, glow = 1 }) Sound.play("near", 2.8, 0.5) end },

@@ -136,8 +136,8 @@ local ACHOO: Cuddle.Way = {
 		v.add("Jaw", -0.5 * own - 0.25 * hill(t, 3.25, 3.5, MINE - 0.05, MINE), 0, 0)
 	end,
 	cues = {
-		{ HIS + 0.02, function(c: Cuddle.Scene) Kit.puff(c, "Head", V3(0, 13, -10.5), V3(0, 14, 0), 12, 0.9, 18, 40) Fx.shake(0.2) Sound.play("sneeze", 1.5, 0.5) end }, { 2.77, function(c: Cuddle.Scene) Kit.snow(c, 0, -8.6, 8, 1.1, 9) Sound.play("coin", 0.8, 0.3) end },
-		{ 3.3, function() Sound.play("bo_breath", 0.8, 0.4) end }, { MINE + 0.04, function(c: Cuddle.Scene) Fx.shake(0.6) Kit.puff(c, "Jaw", V3(0, 13.6, -8), V3(0, 2, -22), 22, 1.8, 34, 34) glow(c, "Jaw", V3(0, 13.6, -8), 30, 20) Sound.play("sneeze", 0.6, 0.7) end },
+		{ HIS + 0.02, function(c: Cuddle.Scene) Kit.puff(c, "Head", V3(0, 13, -10.5), V3(0, 14, 0), 12, 0.9, 18, 40) Fx.shake(0.2) Sound.voice("celestial_qilin", "puff", nil, 0.5) end }, { 2.77, function(c: Cuddle.Scene) Kit.snow(c, 0, -8.6, 8, 1.1, 9) Sound.play("coin", 0.8, 0.3) end },
+		{ 3.3, function() Sound.voice("celestial_qilin", "puff", nil, 0.4) end }, { MINE + 0.04, function(c: Cuddle.Scene) Fx.shake(0.6) Kit.puff(c, "Jaw", V3(0, 13.6, -8), V3(0, 2, -22), 22, 1.8, 34, 34) glow(c, "Jaw", V3(0, 13.6, -8), 30, 20) Sound.voice("celestial_qilin", "puff", nil, 0.7) end },
 		{ MINE + 0.55, function(c: Cuddle.Scene) Kit.snow(c, 0, SZ - 5.2, 16, 1.7, 14) Sound.play("land", 1, 0.5) end },
 	},
 }

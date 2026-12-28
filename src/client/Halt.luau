@@ -1354,7 +1354,7 @@ do
 				Fx.burst(h.sled * CF(0, 0.5, -h.size.Z / 2), 14, { color = snow, size = 3.6, life = 0.6, speed = 26, smoke = true })
 			end
 			if now(STOP + 0.55) and h.take == 1 or now(STOP + 1.13) and h.take == 3 then
-				Sound.play("roar", if h.take == 1 then 0.95 else 1.5)
+				Sound.voice(h.rig.id, "roar")
 				Fx.shake(if h.take == 1 then 2.6 else 1.8)
 				local mouth = h.rig:node("Jaw") * CF(0, 0, -5 * K)
 				Fx.burst(CFrame.lookAt(mouth.Position, (h.sled * CF(h.eye)).Position) * A(-pi / 2, 0, 0), 16, { color = Color3.fromHex("DDF3FF"), size = 1.6, life = 0.55, speed = 52, spread = 16, smoke = true })

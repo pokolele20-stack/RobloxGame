@@ -25,7 +25,7 @@ local function cloud(c: Cuddle.Scene, count: number, speed: number) -- пух с
 end
 local function snore(c: Cuddle.Scene, size: number)
 	Kit.puff(c, "Trunk5", V3(0, 3.9, -5.4), V3(-3, 9, -14), 5, size, 6, 40)
-	Sound.play("bo_growl", 0.75, 0.3)
+	Sound.voice("candy_baku", "call", nil, 0.3)
 end
 
 local FEET = Kit.legs()
@@ -117,13 +117,13 @@ local WAY: Cuddle.Way = {
 		v.add("Tail", 0, 0.14 * sin(t * 2) + 0.3 * hill(t, 8.4, 8.7, 9.7, 10) * sin(t * 8), 0)
 	end,
 	cues = {
-		{ 0.95, function() Sound.play("bo_growl", 0.8, 0.22) end }, { 2.45, function() Sound.play("bo_breath", 0.8, 0.45) end }, { 3.3, function() Sound.play("bo_breath", 1.6, 0.35) end }, { 3.95, function() Sound.play("bo_breath", 0.7, 0.45) end },
+		{ 0.95, function() Sound.voice("candy_baku", "call", nil, 0.22) end }, { 2.45, function() Sound.voice("candy_baku", "puff", nil, 0.45) end }, { 3.3, function() Sound.voice("candy_baku", "puff", nil, 0.35) end }, { 3.95, function() Sound.voice("candy_baku", "puff", nil, 0.45) end },
 		{ 4.8, function(c: Cuddle.Scene) Kit.snow(c, 0, -0.6, 20, 2.0, 14) cloud(c, 6, 6) Fx.shake(0.25) Sound.play("land", 0.75, 0.5) end }, { 5.02, function(c: Cuddle.Scene) Kit.snow(c, -3, -0.6, 7, 1.1, 9) Sound.play("land", 1.3, 0.3) end },
 		{ 5.42, function(c: Cuddle.Scene) snore(c, 0.7) end }, { 6.12, function(c: Cuddle.Scene) snore(c, 1.1) end },
 		{ 7.3, function(c: Cuddle.Scene)
 			local head = (c.base * CF(-3.4, 2.6, -0.6)).Position
 			Fx.burst(CFrame.lookAt(head, (c.base * CF(-14, 2, -2)).Position) * CFrame.Angles(-pi / 2, 0, 0), 12, { color = Color3.fromHex("FFFFFF"), size = 0.7, life = 0.4, speed = 20, smoke = true, spread = 24 })
-			Sound.play("sneeze", 1.25, 0.6)
+			Sound.voice("candy_baku", "puff", nil, 0.6)
 		end },
 		{ 7.5, function(c: Cuddle.Scene) cloud(c, 16, 14) Kit.snow(c, 0, 0, 18, 1.8, 16) Sound.play("boing", 1.1, 0.45) end },
 		{ 7.93, function(c: Cuddle.Scene) Kit.snow(c, 0.3, 0.4, 20, 2, 16) Fx.shake(0.4) Sound.play("land", 0.8, 0.55) end }, { 7.98, function(c: Cuddle.Scene) Kit.snow(c, -4.8, -4.5, 7, 1.1, 10) end },

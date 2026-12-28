@@ -141,7 +141,7 @@ local CHIME: Cuddle.Way = {
 		v.man.at += V3(0, 0.05 * hill(t, HOME + 0.4, HOME + 0.5, 6, 7) * abs(sin(t * 14)), 0)
 	end,
 	cues = {
-		{ FACE, function() Sound.play("hic", 1.7, 0.3) end },
+		{ FACE, function() Sound.voice("crystal_nautilus", "call", nil, 0.3) end },
 		{ 4.24, function(c: Cuddle.Scene) glitter(c, "TentCL2", V3(-0.35, 1.7, -3.9), 5, 7) Sound.play("boing", 1.7, 0.3) end },
 		{ HOME + 0.7, function(c: Cuddle.Scene) Kit.snow(c, 0, 1, 10, 1.2, 9) end },
 	},

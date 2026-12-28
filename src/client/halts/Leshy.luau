@@ -564,7 +564,7 @@ return function(T: any): any
 			p.CFrame = face * A(0, 0, i / 6 * 2 * pi) * A(1.35 - 1.25 * open, 0, 0) * CF(0, 0.4 * size, 0) * A(-pi / 2, 0, 0) * CF(0, 0, -0.75 * size)
 		end
 		if g and g.puff > 0.5 and (h.puffed or 0) <= 0.5 then
-			Sound.play("sneeze", 1.5)
+			Sound.voice("forest_leshy", "pain")
 			Fx.burst(face * A(-pi / 2, 0, 0), 16, { color = hex("FFE27A"), color2 = hex("FFF6D0"), size = 1.6, life = 0.8, speed = 22, spread = 45, smoke = true })
 		end
 		h.puffed = g and g.puff or 0
@@ -631,7 +631,7 @@ return function(T: any): any
 			end)
 		end
 		if now(0.14) then
-			Sound.play("roar", 0.75)
+			Sound.voice("forest_leshy", "roar")
 			Fx.burst(T.lay(h, 0, 0.8, mid + 5 * K), 14, { color = h.ground, color2 = LEAF[1], size = 4.5, life = 0.5, speed = 36, spread = 70, smoke = true })
 		elseif now(TOUCH) then
 			Sound.play("smash", 0.6)

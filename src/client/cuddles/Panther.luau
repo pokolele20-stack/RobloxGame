@@ -108,11 +108,11 @@ local WAY: Cuddle.Way = {
 		v.man.at += V3(0, 0.05 * hill(t, 8.6, 8.7, 10, 11) * abs(sin(t * 12)), 0)
 	end,
 	cues = {
-		{ 0.7, function() Sound.play("bo_breath", 1.5, 0.15) end },
-		{ 3.62, function(c: Cuddle.Scene) Kit.puff(c, "Head", V3(0, 6.3, -6), V3(0.4, 4.9, -9), 7, 0.6, 9) Sound.play("bo_breath", 1.3, 0.4) end }, { 3.82, function(c: Cuddle.Scene) Kit.snow(c, 0, -10.3, 8, 1.1, 10) Sound.play("oops", 1.2, 0.4) end },
-		{ 4.22, function(c: Cuddle.Scene) Kit.snow(c, -0.7, -9.2, 6, 1, 8) Sound.play("land", 1.3, 0.3) end }, { 4.75, function() Sound.play("bo_growl", 0.7, 0.35) end }, { 5.3, function() Sound.play("bo_growl", 0.75, 0.35) end },
+		{ 0.7, function() Sound.voice("night_panther", "puff", nil, 0.15) end },
+		{ 3.62, function(c: Cuddle.Scene) Kit.puff(c, "Head", V3(0, 6.3, -6), V3(0.4, 4.9, -9), 7, 0.6, 9) Sound.voice("night_panther", "puff", nil, 0.4) end }, { 3.82, function(c: Cuddle.Scene) Kit.snow(c, 0, -10.3, 8, 1.1, 10) Sound.play("oops", 1.2, 0.4) end },
+		{ 4.22, function(c: Cuddle.Scene) Kit.snow(c, -0.7, -9.2, 6, 1, 8) Sound.play("land", 1.3, 0.3) end }, { 4.75, function() Sound.voice("night_panther", "call", nil, 0.35) end }, { 5.3, function() Sound.voice("night_panther", "call", nil, 0.35) end },
 		{ 5.68, function(c: Cuddle.Scene) spark(c, "TailR3", V3(1.9, 9, 8.2), 12) Sound.play("click", 1.2, 0.5) end }, { 7.0, function(c: Cuddle.Scene) Kit.snow(c, -2.8, -10.8, 9, 1.2, 10) Sound.play("land", 1.1, 0.4) end },
-		{ 7.9, function() Sound.play("sneeze", 1.4, 0.35) end }, { 8.3, function(c: Cuddle.Scene) Kit.snow(c, 0, 0, 8, 1.2, 8) Sound.play("bo_growl", 0.7, 0.3) end },
+		{ 7.9, function() Sound.voice("night_panther", "puff", nil, 0.35) end }, { 8.3, function(c: Cuddle.Scene) Kit.snow(c, 0, 0, 8, 1.2, 8) Sound.voice("night_panther", "call", nil, 0.3) end },
 	},
 }
 for i = 0, 8 do -- снег из-под волчка и звёзды с бока

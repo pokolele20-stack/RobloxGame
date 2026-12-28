@@ -461,7 +461,7 @@ function Chase.marks(st: State)
 	if once(st, "go", st.go) then
 		crumble(8, 24)
 		Fx.burst(at(hill.lip - 2, 0, 1), 26, { color = white, color2 = tint, size = 7, life = 0.8, speed = 34, smoke = true, gravity = 16 })
-		Sound.play("roar", 1.1, 0.7)
+		Sound.voice((Guard.rig :: Rig.Rig).id, "effort", nil, 0.7)
 	end
 	if way.wings and once(st, "open", st.arcs[#st.arcs].at) then
 		Sound.play("near", 0.45, 1)

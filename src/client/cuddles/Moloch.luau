@@ -183,11 +183,11 @@ local WAY: Cuddle.Way = {
 		end
 	end,
 	cues = {
-		{ 0.5, function() Sound.play("bo_breath", 1.7, 0.25) end }, { 1.0, function() Sound.play("bo_breath", 1.9, 0.25) end }, { 1.48, function(c: Cuddle.Scene) Kit.snow(c, 0, Z + 1.7, 6, 1, 6) Sound.play("snow_kick", 1.2, 0.35) end },
-		{ THROW1 + 0.04, function() Sound.play("snow_throw", 1.2, 0.4) end }, { HIT1, function(c: Cuddle.Scene) Kit.puff(c, "Hump", V3(0, 4.2, -0.6), V3(0, 12, 0), 12, 1.4, 9, 80) Sound.play("snow_hit", 1.2, 0.4) end }, { 2.2, function() Sound.play("hic", 1.5, 0.3) end }, { 2.3, function(c: Cuddle.Scene) Kit.snow(c, 0, Z + 1.75, 10, 1.3, 8) Sound.play("snow_kick", 1, 0.45) end },
+		{ 0.5, function() Sound.voice("sand_moloch", "puff", nil, 0.25) end }, { 1.0, function() Sound.voice("sand_moloch", "puff", nil, 0.25) end }, { 1.48, function(c: Cuddle.Scene) Kit.snow(c, 0, Z + 1.7, 6, 1, 6) Sound.play("snow_kick", 1.2, 0.35) end },
+		{ THROW1 + 0.04, function() Sound.play("snow_throw", 1.2, 0.4) end }, { HIT1, function(c: Cuddle.Scene) Kit.puff(c, "Hump", V3(0, 4.2, -0.6), V3(0, 12, 0), 12, 1.4, 9, 80) Sound.play("snow_hit", 1.2, 0.4) end }, { 2.2, function() Sound.voice("sand_moloch", "call", nil, 0.3) end }, { 2.3, function(c: Cuddle.Scene) Kit.snow(c, 0, Z + 1.75, 10, 1.3, 8) Sound.play("snow_kick", 1, 0.45) end },
 		{ THROW2 + 0.04, function() Sound.play("snow_throw", 1, 0.45) end }, { HIT2, function(c: Cuddle.Scene) Kit.puff(c, "Hump", V3(0, 4.2, -0.6), V3(0, 12, 0), 16, 1.9, 10, 85) Kit.puff(c, "Body", V3(0, 3, 0.8), V3(0, 12, 2), 10, 1.6, 9, 85) Sound.play("snow_hit", 0.9, 0.5) end },
 		{ FULL, function(c: Cuddle.Scene) Fx.burst(CF(Cuddle.on(c, "Body", V3(0, 3, 0))), 26, { color = WATER, color2 = FOAM, size = 0.9, life = 0.8, speed = 16, spread = 180, glow = 1, gravity = 6 }) Sound.play("boing", 1.2, 0.4) Sound.play("win", 1.2, 0.25) end },
-		{ 5.7, function() Sound.play("bo_hum", 1.9, 0.3) end }, { SHAKE + 0.05, function() Fx.shake(0.35) Sound.play("snow_shake", 1, 0.6) end }, { SHAKE + 0.4, function() Sound.play("splat", 1.3, 0.4) end }, { SHAKE + 0.75, function() Sound.play("splat", 1.5, 0.3) end },
+		{ 5.7, function() Sound.voice("sand_moloch", "soft", nil, 0.3) end }, { SHAKE + 0.05, function() Fx.shake(0.35) Sound.play("snow_shake", 1, 0.6) end }, { SHAKE + 0.4, function() Sound.play("splat", 1.3, 0.4) end }, { SHAKE + 0.75, function() Sound.play("splat", 1.5, 0.3) end },
 		{ 7.14, function(c: Cuddle.Scene) Kit.snow(c, 0, SIT, 12, 1.4, 12) Sound.play("land", 1.1, 0.45) end }, { BOOP, function(c: Cuddle.Scene) Fx.burst(CF(Cuddle.on(c, "Jaw", V3(0, 2.8, -3.8))), 5, { color = WATER, color2 = FOAM, size = 0.6, life = 0.5, speed = 6, gravity = 20, glow = 1 }) Sound.play("coin", 1.6, 0.3) end },
 		{ 8.6, function(c: Cuddle.Scene)
 			local man = c.man
@@ -195,7 +195,7 @@ local WAY: Cuddle.Way = {
 				Fx.burst(man.head * CF(0, 0.3, 0), 18, { color = WATER, color2 = FOAM, size = 1.2, life = 0.6, speed = 16, gravity = 34, glow = 0.8 })
 			end
 			Sound.play("snow_shake", 1.6, 0.4)
-		end }, { 9.3, function() Sound.play("hic", 1.3, 0.25) end },
+		end }, { 9.3, function() Sound.voice("sand_moloch", "call", nil, 0.25) end },
 	},
 }
 for i = 0, 3 do -- глотки

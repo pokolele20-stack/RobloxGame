@@ -308,7 +308,7 @@ local look: Giants.Look = {
 	end,
 	cues = {
 		{ at = -4.72, act = function()
-			Sound.play("wild", 0.55, 0.7)
+			Sound.voice("giant_hippo", "effort", nil, 0.7)
 		end },
 		{ at = -4.12, act = function(g: G)
 			puff(g, "steam", CFrame.new(g.home.Position), 0.35)
@@ -324,7 +324,7 @@ local look: Giants.Look = {
 			Sound.play("feed", 0.6, 0.9)
 		end },
 		{ at = -2.85, act = function()
-			Sound.play("roar", 0.62, 0.9)
+			Sound.voice("giant_hippo", "roar", nil, 0.9)
 		end },
 		{ at = -2.13, act = function()
 			Sound.play("step", 0.9, 1.2)
@@ -353,7 +353,7 @@ local look: Giants.Look = {
 			Sound.play("land", 0.5, 1.3)
 		end },
 		{ at = 2.0, act = function(g: G)
-			Sound.play(if g.hit then "roar" else "wild", if g.hit then 1 else 0.6, 0.8)
+			Sound.voice("giant_hippo", if g.hit then "win" else "pain", nil, 0.8)
 		end },
 		{ at = 3.05, act = function(g: G)
 			if not g.hit then

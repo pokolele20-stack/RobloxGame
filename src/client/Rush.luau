@@ -21,45 +21,46 @@ local C, V2, V3, A = Ui.C, Vector2.new, Vector3.new, CFrame.Angles
 local sin, cos, pi, abs, max, min, clamp, exp = math.sin, math.cos, math.pi, math.abs, math.max, math.min, math.clamp, math.exp
 local ease, gate = Kit.ease, Kit.gate
 
--- Как валится. axis: через голову (x), бочонком (z) или волчком на брюхе (y), turns: сколько оборотов, time: за сколько, high: подлёт в долях роста, lie: сколько потом едет на брюхе.
+-- Как валится. axis: через голову (x), бочонком (z) или волчком на брюхе (y), turns: сколько оборотов, time: за сколько, high: подлёт в долях роста, low: на сколько долей роста потом ложится, lie: сколько едет на брюхе.
 -- rear: насколько вскидывается перед броском, front, back: куда откидывает лапы, пока лежит.
-type Way = { axis: string, turns: number, time: number, high: number, lie: number, rear: number, live: ((any, number, number) -> ())? }
+type Way = { axis: string, turns: number, time: number, high: number, low: number, lie: number, rear: number, live: ((any, number, number) -> ())? }
 local WAY: { [string]: Way } = {
-	yeti_king = { axis = "x", turns = 1, time = 0.95, high = 0.1, lie = 0.85, rear = 0.3, live = function(add, w, t)
+	yeti_king = { axis = "x", turns = 1, time = 0.95, high = 0.1, low = 0.36, lie = 0.85, rear = 0.3, live = function(add, w, t)
 		add("Cape*", -0.9 * w, 0, 0.4 * w)
 	end },
-	forest_leshy = { axis = "z", turns = 1, time = 1.05, high = 0.08, lie = 0.8, rear = 0.2, live = function(add, w, t)
+	forest_leshy = { axis = "z", turns = 1, time = 1.05, high = 0.08, low = 0.32, lie = 0.8, rear = 0.2, live = function(add, w, t)
 		add("Crown*", 0.35 * w * sin(t * 15), 0, 0)
 		add("Beard", 0.5 * w * sin(t * 11))
 	end },
-	crystal_dimetrodon = { axis = "y", turns = 1.5, time = 1.1, high = 0.05, lie = 0.6, rear = 0.34, live = function(add, w, t)
+	crystal_dimetrodon = { axis = "y", turns = 2, time = 1.3, high = 0.05, low = 0.38, lie = 0.6, rear = 0.34, live = function(add, w, t)
 		add("Tail", 0, 0.7 * w * sin(t * 9))
 		add("Tail2", 0, 0.7 * w * sin(t * 9 - 0.8))
 	end },
-	dune_ammit = { axis = "z", turns = 2, time = 1.2, high = 0.08, lie = 0.7, rear = 0.3, live = function(add, w, t)
+	dune_ammit = { axis = "z", turns = 2, time = 1.2, high = 0.08, low = 0.36, lie = 0.7, rear = 0.3, live = function(add, w, t)
 		add("Tail", 0.4 * w, 0.4 * w * sin(t * 10))
 	end },
-	candy_kraken = { axis = "y", turns = 2, time = 1.35, high = 0.1, lie = 0.6, rear = 0.22, live = function(add, w, t)
+	candy_kraken = { axis = "y", turns = 3, time = 1.6, high = 0.1, low = 0.24, lie = 0.6, rear = 0.22, live = function(add, w, t)
 		for i, name in { "TentA*", "TentB*", "TentC*", "TentD*" } do
 			add(name, 0.25 * w * sin(t * 14 + i * 1.6), 0, 0.55 * w)
 		end
 	end },
-	inferno_dragon = { axis = "x", turns = 1, time = 1.05, high = 0.16, lie = 0.8, rear = 0.32, live = function(add, w, t)
+	inferno_dragon = { axis = "x", turns = 1, time = 1.05, high = 0.16, low = 0.34, lie = 0.8, rear = 0.32, live = function(add, w, t)
 		add("Wing*1", 0.25 * w * sin(t * 13), 0, 0.5 * w * cos(t * 13))
 		add("Wing*2", 0, 0, -0.5 * w * cos(t * 13 - 0.9))
 	end },
-	toxic_hydra = { axis = "y", turns = 1, time = 1, high = 0.06, lie = 0.95, rear = 0.3, live = function(add, w, t)
+	toxic_hydra = { axis = "y", turns = 2, time = 1.35, high = 0.06, low = 0.34, lie = 0.95, rear = 0.3, live = function(add, w, t)
 		-- Головы тянут в разные стороны и сталкиваются.
 		add("NeckA", 0.4 * w * sin(t * 9))
 		add("NeckBL", 0.35 * w * sin(t * 12), 0.6 * w * sin(t * 8))
 		add("NeckBR", 0.35 * w * sin(t * 10 + 2), 0.6 * w * sin(t * 7 + 1))
 	end },
-	void_tarasque = { axis = "x", turns = 2, time = 1.25, high = 0.05, lie = 0.65, rear = 0.34, live = function(add, w, t)
+	void_tarasque = { axis = "x", turns = 2, time = 1.25, high = 0.05, low = 0.36, lie = 0.65, rear = 0.34, live = function(add, w, t)
 		add("Neck", -0.8 * w)
 		add("Tail", -0.6 * w)
 	end },
 }
 local TRIP = 0.16 -- споткнулся: ещё на ногах
+local DROP = 110 -- тянет вниз: studs за секунду в квадрате, пополам
 local UP = 0.45 -- и столько встаёт
 
 -- Куда садится мишень: первое, что у этого хранителя есть.
@@ -71,7 +72,7 @@ local plate: BillboardGui?, disk: Frame, count: TextLabel? = nil, nil :: any, ni
 local shown = -1
 local clock = 0
 type Live = { id: number, t: number, from: number, mine: number, did: { [string]: boolean } }
-type Fall = { q: number, d: number, v: number, way: Way, rig: Rig.Rig, sign: number, did: { [string]: boolean }, puff: number, own: ((number, Sim.State, number) -> any)?, long: number, high: number, wide: number }
+type Fall = { q: number, d: number, v: number, way: Way, rig: Rig.Rig, sign: number, did: { [string]: boolean }, puff: number, air: number, own: ((number, Sim.State, number) -> any)?, long: number, high: number, wide: number }
 type Blow = { t: number, dir: number, party: any, did: boolean }
 local live: Live? = nil
 local fall: Fall? = nil
@@ -244,7 +245,10 @@ local function step(dt: number, s: Sim.State, lead: number): any
 		return { d = f.d }
 	end
 	local up, turn, mood = nil :: number?, nil :: CFrame?, nil :: string?
-	if u >= 0 and q < lying + way.lie then
+	if q < 0 then
+		local t = q + math.sqrt(f.air / DROP)
+		mood, up = "air", max(0, f.air - DROP * t * t)
+	elseif u >= 0 and q < lying + way.lie then
 		mood, up = "air", 0
 		local a = way.turns * 2 * pi * rolled(u)
 		local mid = f.high * 0.42
@@ -258,8 +262,12 @@ local function step(dt: number, s: Sim.State, lead: number): any
 		up = (up :: number) + way.high * f.high * 4 * clamp(u, 0, 1) * (1 - clamp(u, 0, 1))
 	end
 	-- Удары о дорогу: лёг, ещё раз на каждом обороте, и дальше борозда.
-	if once(f, "trip", 0.05) then
+	if once(f, "trip", 0) then
 		dust(f, 16, 5, 26)
+		if f.air > 6 then
+			Fx.shake(4)
+			Sound.play("smash", 0.45, 1)
+		end
 		Sound.play("step", 0.5, 1)
 	end
 	for i = 1, math.ceil(way.turns * 2) do
@@ -290,10 +298,10 @@ local function start(rig: Rig.Rig, s: Sim.State)
 		return -- хранитель занят другой сценой
 	end
 	local d = s.d - Guard.lead - 4
-	fall = { q = 0, d = d, v = s.v, way = WAY[rig.id] or WAY.yeti_king, rig = rig, sign = if math.random() < 0.5 then -1 else 1, did = {}, puff = 0, own = step, long = size.Z * 0.42, high = rig.height, wide = size.X * 0.36 }
+	local air = max(0, Guard.high) -- сбили в прыжке через арку: сначала падает
+	fall = { q = -math.sqrt(air / DROP), d = d, v = s.v, way = WAY[rig.id] or WAY.yeti_king, rig = rig, sign = if math.random() < 0.5 then -1 else 1, did = {}, puff = 0, air = air, own = step, long = size.Z * 0.42, high = rig.height, wide = size.X * 0.36 }
 	Guard.act, Guard.roll = step, true
-	Sound.play("roar", 1.5, 1)
-	Sound.play("oops", 0.6, 0.8)
+	Sound.voice(rig.id, "pain", nil, 1.2)
 end
 
 -- Поза поверх общей. Зовётся из anim.tweak.
@@ -317,7 +325,7 @@ function Rush.pose(rig: Rig.Rig, o: any, foot: { [string]: { number } })
 			o[name] *= 1 - 0.85 * w
 		end
 		o.pitch += -0.42 * trip + 0.03 * lie * sin(q * 21)
-		o.lift += -0.1 * trip - 0.27 * lie
+		o.lift += -0.1 * trip - way.low * lie
 		o.chest += 0.35 * trip - 0.4 * roll + 0.1 * lie
 		o.neck += 0.3 * trip - 0.55 * roll + 0.25 * lie
 		o.head += -0.2 * trip - 0.5 * roll + 0.15 * lie
@@ -329,7 +337,8 @@ function Rush.pose(rig: Rig.Rig, o: any, foot: { [string]: { number } })
 		o.tilt += 0.35 * dizzy * sin(q * 15 + 0.9)
 		o.roll += 0.12 * dizzy * sin(q * 7)
 		o.pitch -= 0.1 * dizzy
-		local flying = q > TRIP and q < up
+		roll = max(roll, ease(-q / 0.1))
+		local flying = q < 0 or q > TRIP and q < up
 		if flying then
 			anim.meltMood, anim.meltFast = "air", false
 		elseif anim.mood == "air" then
@@ -418,7 +427,7 @@ function Rush.tick(dt: number, s: Sim.State)
 			l = { id = f.id, t = f.t, from = Guard.lead, mine = 0, did = {} }
 			live = l
 			wait, stay = 0, HURRY
-			Sound.play("roar", 0.8, 1)
+			Sound.voice(rig.id, "roar", nil, 1.1)
 			Fx.shake(2)
 		end
 		local on = l :: Live
@@ -431,7 +440,7 @@ function Rush.tick(dt: number, s: Sim.State)
 		for i = 1, 3 do
 			if not on.did["roar" .. i] and on.t > Foe.TELL + i * 1.25 then
 				on.did["roar" .. i] = true
-				Sound.play("near", 0.7 + 0.1 * i, 0.8)
+				Sound.voice(rig.id, "effort")
 			end
 		end
 	elseif live and not (f and f.rush) then
@@ -472,7 +481,7 @@ function Rush.over(win: boolean, s: Sim.State, party: any)
 	else
 		live = nil
 		blow = { t = 0, dir = if s.x > Guard.x then 1 else -1, party = party, did = false }
-		Sound.play("roar", 1.05, 1)
+		Sound.voice(rig.id, "effort", nil, 1.2)
 	end
 end
 -- Сцена, при которой в хранителя кидать нечего.

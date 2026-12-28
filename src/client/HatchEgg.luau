@@ -521,7 +521,7 @@ function ACT.breath(e, n, at, out, level)
 			local p, o = spot(n, l)
 			burst(e, p + o, 5, { color = n.color:Lerp(WHITE, 0.7), size = 1.3, life = 0.8, speed = 11, smoke = true, drag = 2, tex = Art.smoke, glow = 0.6 })
 		end
-		Sound.play("roar", 1.45, 0.45)
+		Sound.voice(e.rig.id, "puff", nil, 0.7)
 		Fx.shake(0.7)
 	end)
 end

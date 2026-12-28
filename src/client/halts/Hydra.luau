@@ -440,7 +440,7 @@ return function(T: any): any
 			end)
 		end
 		if now(0.14) then
-			Sound.play("roar", 1.15)
+			Sound.voice("toxic_hydra", "effort")
 			Fx.burst(T.lay(h, 0, 0.8, mid + 1 * K), 12, { color = slime, color2 = h.ground, size = 4, life = 0.5, speed = 34, spread = 70, smoke = true })
 		elseif now(TOUCH) or now(FAR) then
 			local side = if now(TOUCH) then m else -m
@@ -499,14 +499,14 @@ return function(T: any): any
 			Fx.shake(4)
 			Fx.burst(seat * CF(0, 7.5, 3), 12, { color = Color3.fromHex("FFE84A"), color2 = Color3.new(1, 1, 1), size = 2.4, life = 0.7, speed = 30, spread = 180 })
 		elseif h.take == 2 and now(STOP + 1.17) then
-			Sound.play("sneeze", 0.8)
+			Sound.voice("toxic_hydra", "pain")
 			Fx.shake(4)
 			local nose = h.rig:node("HeadA") * CF(0, -0.6 * K, -3.4 * K)
 			Fx.burst(CFrame.lookAt(nose.Position, seat.Position) * A(-pi / 2, 0, 0), 22, { color = slime, color2 = dark, size = 1.3, life = 0.8, speed = 46, spread = 34, gravity = 50 })
 		elseif h.take == 3 then
 			for i, a in { 0.5, 0.7, 0.9 } do
 				if now(STOP + a) then
-					Sound.play("roar", 1.35 - 0.2 * i)
+					Sound.voice("toxic_hydra", "roar")
 					Fx.shake(1.5 + i)
 				end
 			end

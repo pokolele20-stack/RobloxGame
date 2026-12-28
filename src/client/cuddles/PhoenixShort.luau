@@ -110,7 +110,7 @@ local FLIGHT: Cuddle.Way = {
 		v.add("Jaw", -0.3 * laugh * (0.6 + 0.4 * sin(t * 14)), 0, 0)
 		v.body += V3(0, 0.05 * sin(t * 2.2) + 0.08 * laugh * abs(sin(t * 12)), 0)
 	end,
-	cues = { { 0.95, function() Sound.play("snow_shake", 1.5, 0.25) end }, { SIT, function(c: Cuddle.Scene) Kit.snow(c, 0, Z - 1, 24, 2, 16) Fx.shake(0.25) Sound.play("snow_hit", 0.9, 0.6) end }, { 3.62, function() Sound.play("oops", 1.1, 0.4) end }, { 4.45, function() Sound.play("bo_hum", 1.7, 0.35) end } },
+	cues = { { 0.95, function() Sound.play("snow_shake", 1.5, 0.25) end }, { SIT, function(c: Cuddle.Scene) Kit.snow(c, 0, Z - 1, 24, 2, 16) Fx.shake(0.25) Sound.play("snow_hit", 0.9, 0.6) end }, { 3.62, function() Sound.play("oops", 1.1, 0.4) end }, { 4.45, function() Sound.voice("phoenix", "soft", nil, 0.35) end } },
 }
 do
 	local man: any = FLIGHT.man

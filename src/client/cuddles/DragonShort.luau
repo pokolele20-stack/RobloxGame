@@ -95,10 +95,10 @@ local PEARL: Cuddle.Way = {
 		ball.CFrame = c.base * CF(at) * CFrame.Angles(-t * 9, 0, 0)
 	end,
 	cues = {
-		{ 0.7, function() Sound.play("snow_man", 1.5, 0.35) end }, { 1.05, function() Sound.play("bo_hum", 1.5, 0.3) end }, { T1, function() Sound.play("snow_throw", 1.1, 0.4) end }, { NOSE1, function(c: Cuddle.Scene) shine(c, Cuddle.on(c, "Head", SNOUT), 8, 8) Sound.play("coin", 1.1, 0.35) end }, { T2, function() Sound.play("boing", 1.5, 0.35) end },
+		{ 0.7, function() Sound.play("snow_man", 1.5, 0.35) end }, { 1.05, function() Sound.voice("crystal_dragon", "soft", nil, 0.3) end }, { T1, function() Sound.play("snow_throw", 1.1, 0.4) end }, { NOSE1, function(c: Cuddle.Scene) shine(c, Cuddle.on(c, "Head", SNOUT), 8, 8) Sound.play("coin", 1.1, 0.35) end }, { T2, function() Sound.play("boing", 1.5, 0.35) end },
 		{ HEAD, function(c: Cuddle.Scene) shine(c, c.base * V3(0, 6, Z), 8, 8) Sound.play("coin", 1.4, 0.4) end }, { BITE, function(c: Cuddle.Scene) Fx.burst(CF(Cuddle.on(c, "Jaw", V3(0, 9, -7.6))), 18, { color = WHITE, color2 = FROST, size = 1, life = 0.6, speed = 11, spread = 140, smoke = true, gravity = 18 }) Sound.play("chomp", 0.8, 0.55) end },
 		{ COLD + 0.05, function(c: Cuddle.Scene) shine(c, Cuddle.on(c, "Head", V3(0, 13, -5)), 14, 10) Sound.play("glass", 1.7, 0.4) end }, { COLD + 0.35, function() Sound.play("creak", 1.8, 0.3) end },
-		{ POOF, function(c: Cuddle.Scene) Fx.shake(0.35) Kit.puff(c, "Head", V3(0, 9.4, -9.4), V3(0, 3.4, Z), 24, 1.6, 30, 9) Kit.snow(c, 0, Z, 14, 1.4, 11) Sound.play("sneeze", 0.8, 0.55) end },
+		{ POOF, function(c: Cuddle.Scene) Fx.shake(0.35) Kit.puff(c, "Head", V3(0, 9.4, -9.4), V3(0, 3.4, Z), 24, 1.6, 30, 9) Kit.snow(c, 0, Z, 14, 1.4, 11) Sound.voice("crystal_dragon", "puff", nil, 0.55) end },
 	},
 }
 
@@ -193,9 +193,9 @@ local BOW: Cuddle.Way = {
 		end
 	end,
 	cues = {
-		{ TAKE + 0.1, function() Sound.play("bo_hum", 1.3, 0.3) end }, { TIE, function() Sound.play("creak", 1.9, 0.3) end }, { KNOT - 0.05, function(c: Cuddle.Scene) shine(c, c.mark.knot and c.mark.knot.Position or c.base * V3(0, 3, -12), 14, 9) Sound.play("coin", 1.6, 0.4) end },
-		{ VAIN + 0.15, function() Sound.play("bo_hum", 1.6, 0.4) end }, { 3.7, function() Sound.play("near", 1.9, 0.3) end }, { TICK + 0.15, function() Sound.play("bo_breath", 1.3, 0.45) end }, { TICK + 0.42, function() Sound.play("bo_breath", 1.6, 0.45) end },
-		{ ACHOO, function(c: Cuddle.Scene) Fx.shake(0.45) Kit.puff(c, "Head", V3(0, 9.4, -9.4), V3(0, 3.4, W), 24, 1.5, 34, 9) shine(c, Cuddle.on(c, "Head", V3(0, 9.4, -9.6)), 26, 22) Kit.snow(c, 0, W, 16, 1.4, 13) Sound.play("sneeze", 0.7, 0.6) end },
+		{ TAKE + 0.1, function() Sound.voice("crystal_dragon", "soft", nil, 0.3) end }, { TIE, function() Sound.play("creak", 1.9, 0.3) end }, { KNOT - 0.05, function(c: Cuddle.Scene) shine(c, c.mark.knot and c.mark.knot.Position or c.base * V3(0, 3, -12), 14, 9) Sound.play("coin", 1.6, 0.4) end },
+		{ VAIN + 0.15, function() Sound.voice("crystal_dragon", "soft", nil, 0.4) end }, { 3.7, function() Sound.play("near", 1.9, 0.3) end }, { TICK + 0.15, function() Sound.voice("crystal_dragon", "puff", nil, 0.45) end }, { TICK + 0.42, function() Sound.voice("crystal_dragon", "puff", nil, 0.45) end },
+		{ ACHOO, function(c: Cuddle.Scene) Fx.shake(0.45) Kit.puff(c, "Head", V3(0, 9.4, -9.4), V3(0, 3.4, W), 24, 1.5, 34, 9) shine(c, Cuddle.on(c, "Head", V3(0, 9.4, -9.6)), 26, 22) Kit.snow(c, 0, W, 16, 1.4, 13) Sound.voice("crystal_dragon", "puff", nil, 0.6) end },
 	},
 }
 return { PEARL, BOW }

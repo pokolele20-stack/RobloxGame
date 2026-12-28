@@ -133,8 +133,8 @@ local WAY: Cuddle.Way = {
 	end,
 	cues = {
 		{ 1.95, function(c: Cuddle.Scene) snow(c, -2.2, -3.4, 7, 1.4, 9) Sound.play("land", 0.7, 0.35) end },
-		{ 2.4, function() Sound.play("bo_breath", 0.8, 0.4) end }, { 2.5, function(c: Cuddle.Scene) wind(c, true, 9) end }, { 2.68, function(c: Cuddle.Scene) wind(c, true, 9) end },
-		{ 2.88, function(c: Cuddle.Scene) wind(c, false, 14) Sound.play("roar", 0.8, 0.35) end }, { 3.02, function(c: Cuddle.Scene) wind(c, false, 12) end }, { 3.16, function(c: Cuddle.Scene) wind(c, false, 8) end },
+		{ 2.4, function() Sound.voice("grove_tortoise", "puff", nil, 0.4) end }, { 2.5, function(c: Cuddle.Scene) wind(c, true, 9) end }, { 2.68, function(c: Cuddle.Scene) wind(c, true, 9) end },
+		{ 2.88, function(c: Cuddle.Scene) wind(c, false, 14) Sound.voice("grove_tortoise", "big", nil, 0.35) end }, { 3.02, function(c: Cuddle.Scene) wind(c, false, 12) end }, { 3.16, function(c: Cuddle.Scene) wind(c, false, 8) end },
 		{ 3.42, function(c: Cuddle.Scene) snow(c, 0, -15.7, 9, 1.3, 11) Sound.play("land", 1.2, 0.45) end },
 		{ 3.66, function(c: Cuddle.Scene) snow(c, 0, -9, 18, 2.2, 15) Fx.shake(0.35) Sound.play("snow_hit", 0.6, 0.6) end },
 		{ 4.14, function() Sound.play("jump", 1.1, 0.5) end },
@@ -143,7 +143,7 @@ local WAY: Cuddle.Way = {
 		{ 7.52, function(c: Cuddle.Scene) snow(c, 0, -9, 26, 2.6, 20) leaves(c, 10, 0, -2) Fx.shake(0.7) Sound.play("crash", 0.7, 0.6) end },
 		{ 7.6, function() Sound.play("boing", 0.8, 0.35) end },
 		{ 8.0, function(c: Cuddle.Scene) snow(c, 0, -11.4, 12, 1.6, 14) Sound.play("land", 1.1, 0.45) end },
-		{ 8.3, function() Sound.play("bo_growl", 0.7, 0.25) end }, { 9.8, function() Sound.play("bo_growl", 0.7, 0.25) end },
+		{ 8.3, function() Sound.voice("grove_tortoise", "call", nil, 0.25) end }, { 9.8, function() Sound.voice("grove_tortoise", "call", nil, 0.25) end },
 	},
 }
 local kit: any = WAY

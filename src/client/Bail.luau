@@ -339,7 +339,7 @@ local function hat(road: CFrame)
 			local leshy = rig.id == "forest_leshy"
 			snow(mouth, 14, 1.7, 60, 14, dir)
 			snow(root.Position + V3(0, 1, 0), if leshy then 34 else 18, 1.4, 44, 22, dir)
-			Sound.play(if leshy then "sneeze" else "roar", if leshy then 0.7 else 0.95, 1.1)
+			Sound.voice(rig.id, "roar", nil, 1.1)
 			Fx.shake(1.5)
 		elseif kind == "soot" then
 			for i = 1, 3 do
@@ -354,7 +354,7 @@ local function hat(road: CFrame)
 					part.Color = part.Color:Lerp(Color3.fromHex("2A2427"), 0.72)
 				end
 			end
-			Sound.play("bo_breath", 0.7, 1.2)
+			Sound.voice(rig.id, "effort", nil, 1.2)
 		else
 			clean()
 			Soil.puff(zone, top, 1.1)

@@ -129,11 +129,11 @@ local WAY: Cuddle.Way = {
 		v.add("ArmR1", 0.12 * raar, 0, 0)
 	end,
 	cues = {
-		{ 0.6, function(c: Cuddle.Scene) Kit.snow(c, 0, 0.6, 7, 1.1, 10) Sound.play("hic", 0.6, 0.35) end }, { 1.3, function() Sound.play("snow_man", 1.2, 0.25) end }, { 1.9, function() Sound.play("snow_man", 1.1, 0.25) end },
+		{ 0.6, function(c: Cuddle.Scene) Kit.snow(c, 0, 0.6, 7, 1.1, 10) Sound.voice("magma_therizino", "call", nil, 0.35) end }, { 1.3, function() Sound.play("snow_man", 1.2, 0.25) end }, { 1.9, function() Sound.play("snow_man", 1.1, 0.25) end },
 		{ MEET, function(c: Cuddle.Scene) ember(c, "ArmL3", CLAW, 14) Sound.play("coin", 0.7, 0.4) end },
 		{ 4.16, function() Sound.play("jump", 0.8, 0.45) end }, { 4.44, function(c: Cuddle.Scene) Kit.snow(c, 0, -0.4, 16, 1.8, 15) Fx.shake(0.4) Sound.play("land", 0.7, 0.55) end },
-		{ 5.12, function() Sound.play("snow_man", 1, 0.45) end }, { 5.3, function() Sound.play("oops", 0.7, 0.35) end }, { 6.3, function() Sound.play("splat", 1.6, 0.2) end }, { 6.7, function() Sound.play("bo_growl", 0.9, 0.35) end },
-		{ 9.05, function() Sound.play("roar", 1.4, 0.4) end },
+		{ 5.12, function() Sound.play("snow_man", 1, 0.45) end }, { 5.3, function() Sound.play("oops", 0.7, 0.35) end }, { 6.3, function() Sound.play("splat", 1.6, 0.2) end }, { 6.7, function() Sound.voice("magma_therizino", "call", nil, 0.35) end },
+		{ 9.05, function() Sound.voice("magma_therizino", "big", nil, 0.4) end },
 	},
 }
 local bones: any = WAY.bones
