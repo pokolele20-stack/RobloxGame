@@ -282,9 +282,10 @@ function jugs.pose(c: any, dt: number)
 end
 
 -- СМЕЛЬЧАК. Верблюжонок дремлет на ковре. Ковёр принюхивается к саням краем, натягивается и срывается в полёт вместе с ним.
--- Верблюжонок распластался и держится всеми ногами; рядом с санями ковёр крутит петлю. Понравилось: встал и правит стоя.
+-- Верблюжонок лежит на нём животом и держит передний край зубами; рядом с санями ковёр крутит петлю, наверху зад отрывается и болтается, зубы держат. Понравилось: встал и правит стоя.
 -- От хранителя ковёр сворачивается в рулон вместе с хозяином, наружу торчит голова.
 local SNIFF, TAKE, LOOP, STAND = 0.0, 0.26, 0.95, 1.65
+local RUG = 13 / 3 -- длина трети ковра
 local carpet = { id = "carpet", cast = { "arrive_camel" }, tall = 3.4, aside = 33, broad = 22, late = 0.6, room = { 66, 80 } }
 function carpet.set(c: any)
 	local a = c.cast[1]
@@ -329,12 +330,16 @@ function carpet.pose(c: any, dt: number)
 	local w = q * 15
 	local amp = 0.16 * fly + 0.02
 	local sniff = hill(q, SNIFF, 0.1, TAKE - 0.04, TAKE + 0.05)
-	local p1 = amp * sin(w) - 0.55 * sniff * (0.8 + 0.2 * sin(q * 40))
+	-- Середина ковра всегда под животом, волной ходят края; передний загнут вверх, за него и держится.
+	local curl = 0.44 * ease((q - TAKE + 0.05) / 0.14) * (1 - 0.75 * ease((q - STAND) / 0.22))
+	local lead = 1.1 * amp * sin(w - 1.4) - 0.62 * sniff * (0.8 + 0.2 * sin(q * 40)) - curl
+	local trail = 1.4 * amp * sin(w - 2.8)
 	local rolled = clamp(z / 0.3, 0, 1)
 	if rolled < 0.5 then
-		a:fly("Rug1", deck * CF(0, 0.7 * amp * K * sin(w + 1), -6.5 * K) * A(-p1, 0, 0))
-		a:bone("Rug2", 1.1 * amp * sin(w - 1.4) + 0.62 * sniff + 1.4 * rolled)
-		a:bone("Rug3", 1.1 * amp * sin(w - 2.8) + 1.4 * rolled)
+		local bend = lead - 1.4 * rolled
+		a:fly("Rug1", deck * (CF(0, 0, RUG * K) * A(bend, 0, 0) * CF(0, 0, 0.5 * RUG * K)):Inverse())
+		a:bone("Rug2", bend)
+		a:bone("Rug3", (if fly > 0.5 then trail else min(0, trail)) - 1.4 * rolled)
 		a:fly("Roll", AWAY)
 	else
 		a:fly("Rug1", AWAY)
@@ -360,10 +365,11 @@ function carpet.pose(c: any, dt: number)
 	local flat = (1 - stood) * (1 - ease(z / 0.05))
 	local cling = ease((q - TAKE + 0.05) / 0.14) * flat
 	local shake = sin(w * 1.7)
+	local hang = hill(u, 0.22, 0.42, 0.6, 0.82) -- вниз головой: зад отвис, держат зубы
 	local body: CFrame
 	local calm = if z > 0 then ease((-far - 34) / 16) else 0
 	if rolled < 0.5 then
-		body = deck * CF(0, (0.12 - 1.55 * flat * ease((q - TAKE) / 0.3) + 0.25 * stood * abs(sin(q * 7))) * K, (0.6 + 0.4 * tug) * K)
+		body = deck * CF(0, (0.12 + 0.2 * stood - 1.38 * flat * ease((q - TAKE + 0.05) / 0.14) + 0.25 * stood * abs(sin(q * 7))) * K, mix(0.6, 0.05, cling) * K) * CF(0, 1.6 * K, -1.7 * K) * A(-0.42 * hang, 0, 0) * CF(0, -1.6 * K, 1.7 * K)
 	else
 		-- Внутри рулона, головой к дороге.
 		body = Roadside.at(a.d, a.x) * CF(0, 2.05 * K, 0) * A(0, c.side * (pi / 2 + 0.35), 0) * CF(0, (-2.75 + 1.0 * (1 - ease((z - 0.12) / 0.2)) + 0.04 * sin(q * 46) * (1 - calm)) * K, 0.6 * K)
@@ -377,15 +383,15 @@ function carpet.pose(c: any, dt: number)
 		see = c.side * -0.5 * calm
 	end
 	a:bone("Chest", 0.06 * shake * cling)
-	a:bone("Neck", mix(mix(-0.25, 0.2, stood), -0.75 - 0.1 * shake, max(cling * 0.9, asleep)) - 0.9 * side + 0.35 * calm, see * 0.35)
-	a:bone("Head", mix(0.05, 0.55, max(cling, asleep)) + 0.55 * side - 0.05 * shake * cling, see * 0.6, 0.1 * stood * sin(q * 7))
-	a:bone("Jaw", -0.65 * cling * (0.8 + 0.2 * shake) - 0.45 * stood - 0.3 * side * (1 - calm))
+	a:bone("Neck", mix(mix(-0.25, 0.2, stood), -0.72 + 0.4 * hang, max(cling, asleep)) - 0.9 * side + 0.35 * calm, see * 0.35)
+	a:bone("Head", mix(0.05, 0.5, max(cling, asleep)) + 0.55 * side, see * 0.6, 0.1 * stood * sin(q * 7))
+	a:bone("Jaw", -0.12 * cling - 0.45 * stood - 0.3 * side * (1 - calm))
 	for _, s in { "L", "R" } do
 		local m = if s == "L" then -1 else 1
-		local wide = max(cling, asleep * 0.8) * 1.15
+		local wide = max(cling, asleep * 0.8) * 1.3
 		local ride = stood * 0.35
-		a:bone("LegF" .. s, 0.9 * flat + ride + 1.4 * side, 0, m * (wide + 0.2 * stood))
-		a:bone("LegB" .. s, -0.9 * flat - ride - 1.4 * side, 0, m * (wide + 0.2 * stood))
+		a:bone("LegF" .. s, 1.15 * flat + ride + 1.4 * side, 0, m * (wide + 0.2 * stood))
+		a:bone("LegB" .. s, -0.9 * flat - ride - 1.4 * side + 0.3 * hang * sin(q * 24 + m), 0, m * (wide * 1.14 + 0.2 * stood))
 		a:bone("Ear" .. s, -0.4 * cling, 0, m * (0.3 * shake * cling + 0.2 * sin(c.t * 5)))
 	end
 	a:bone("Hump1", 0.22 * sin(w * 0.9) * fly + 0.4 * tug, 0, 0.18 * sin(w * 0.7) * fly)

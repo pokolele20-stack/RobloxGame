@@ -3,7 +3,7 @@
 import sys; sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from critter import *
 E = [((.66, -1.2, 5.25), .45, 'Head', '')]; B, P = biped(w=.8, head=1.0, arm=.9, leg=.9)
-m = new('arrive_mouse', dict(Main='#fff0dc', Deep='#e0a890', Ear='#ff9ac0', EarD='#e86a9a', Nose='#ff4a78', Scarf='#ff3a4a', ScarfL='#ffd23a', Gold='#ffb52e', Glass='#7ff0ff', Strap='#6a3a2a', Iris='#7a3ae8'), {**B,
+m = new('arrive_mouse', dict(Main='#fff0dc', Deep='#e0a890', Ear='#ff4f9e', EarD='#d42a7c', Nose='#ff4a78', Scarf='#ffe03a', ScarfL='#ff3a4a', Gold='#ffb52e', Glass='#7ff0ff', Strap='#6a3a2a', Iris='#7a3ae8'), {**B,
  'EarL': ('Head', (.95, .05, 5.95), (1.8, .2, 7.2)), 'Tail': ('Body', (0, 1.1, .8), (0, 3.0, .8)), 'Tail2': ('Tail', (0, 3.0, .8), (0, 5.2, 2.2)), 'Scarf1': ('Spine', (0, .8, 4.0), (0, 2.2, 4.1)), 'Scarf2': ('Scarf1', (0, 2.2, 4.1), (0, 3.7, 4.1)), 'Scarf3': ('Scarf2', (0, 3.7, 4.1), (0, 5.2, 4.1))}, E)
 skin(m, P + [('l', 'Head', (0, -.9, 4.9), (0, -1.85, 4.8), .72, .34, .4)], (0, -2.7, -.1), (2.4, 1.8, 6.9), 1150)
 m.poly('Deep', [(-.8, .5), (.8, .5), (.95, 1.6), (.7, 3.1), (-.7, 3.1), (-.95, 1.6)], 'front', far=-.3, both=False)

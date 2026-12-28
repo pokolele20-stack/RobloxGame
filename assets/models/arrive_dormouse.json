@@ -2,12 +2,12 @@
  "id": "arrive_dormouse",
  "skin": true,
  "assetId": 136707203933334,
- "mark": "3fd97b3f6d28",
- "tris": 4626,
+ "mark": "dd216fd9ae1a",
+ "tris": 4660,
  "size": [
   11.49,
   12.34,
-  70.97
+  72.48
  ],
  "core": [
   4.16,
@@ -205,6 +205,8 @@
   "Cap": "#ff3f7f",
   "CapD": "#b81f5f",
   "Dot": "#fff6e0",
+  "Fly": "#fff2a8",
+  "FlyD": "#ff9a3c",
   "Gill": "#ffd9a8",
   "Stem": "#fff0d0",
   "StemD": "#e0b080",

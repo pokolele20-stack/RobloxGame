@@ -2,12 +2,12 @@
  "id": "arrive_ermine",
  "skin": true,
  "assetId": 140472900616851,
- "mark": "1c4ef69111d2",
- "tris": 3180,
+ "mark": "bd0613a2f74a",
+ "tris": 3306,
  "size": [
-  8.01,
+  6.53,
   8.78,
-  7.75
+  6.39
  ],
  "core": [
   3.01,
@@ -176,10 +176,10 @@
   }
  },
  "slots": {
-  "Main": "#fff8ec",
-  "Deep": "#d8cfd6",
-  "Back": "#eadccb",
-  "Pale": "#ffffff",
+  "Main": "#8f5a30",
+  "Deep": "#5e3822",
+  "Back": "#b0733c",
+  "Pale": "#fff6e6",
   "Nose": "#e8607c",
   "Ear": "#ffb3c4",
   "Tip": "#1c1726",

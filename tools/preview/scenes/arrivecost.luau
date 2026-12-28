@@ -28,10 +28,33 @@ State.set(state({ speed = Zones.list[goal].need * 1.3, world = goal - 1, pets = 
 local stats = Balance.runStats(State.data.speed, {}, Balance.sledList[2])
 Controls.read = function() return { steer = 0, jump = false, nitro = false } end
 local own = 0
-if not plain then local old = Roadside.update Roadside.update = function(...) local a = os.clock() old(...) own += os.clock() - a end end
+if Roadside.update then local old = Roadside.update Roadside.update = function(...) local a = os.clock() old(...) own += os.clock() - a end end
 if what == "gate" then for _, k in { "prepare", "begin", "update", "view", "settle" } do local old = Arrive[k] if old then Arrive[k] = function(...) local a = os.clock() local q = table.pack(old(...)) own += os.clock() - a return table.unpack(q, 1, q.n) end end end end
 local DT, n = 1 / 60, 0
 local function step() frame(DT, false) n += 1 if n % 30 == 0 then task.wait() end end
+-- Предметы перед камерой: видимые детали, из них полупрозрачные, работающие частицы. Считается между кадрами, время не портит.
+local stock = { 0, 0, 0, 0 }
+local function census()
+	local cam = WS.CurrentCamera.CFrame
+	stock[1] += 1
+	for i, o in WS:GetDescendants() do
+		if o:IsA("BasePart") and o.Transparency < 1 then
+			local p = cam:PointToObjectSpace(o.Position)
+			if p.Z < 0 and p.Z > -900 and math.abs(p.X) < -p.Z * 1.3 + 20 then stock[2] += 1 if o.Transparency > 0 then stock[3] += 1 end end
+		elseif o:IsA("ParticleEmitter") and o.Enabled then stock[4] += 1 end
+	end
+end
+-- Мерка машины: одна и та же работа между кадрами. Облако выдаёт то быструю, то медленную, без поправки разброс до 20 %.
+local yard, mule = {}, {}
+for i = 1, 40 do local p = Instance.new("Part") p.Anchored = true p.CFrame = CFrame.new(i * 3, -400, 0) p.Parent = WS mule[i] = p end
+local function gauge()
+	local a = os.clock()
+	local cf, bag, spots = CFrame.new(1, 2, 3), {}, {}
+	for i = 1, 1500 do cf = cf * CFrame.Angles(0.01, 0.02, 0) bag[i] = { cf.Position, math.sin(i) } end
+	for i, p in mule do spots[i] = CFrame.new(i * 3, -400, bag[i][2]) end
+	for _ = 1, 4 do WS:BulkMoveTo(mule, spots, Enum.BulkMoveMode.FireCFrameChanged) for i, p in mule do p.CFrame = spots[i] end end
+	yard[#yard + 1] = (os.clock() - a) * 1000
+end
 local seen, busyRows = {}, { {}, {} } -- кадры, когда сценка на виду: те же самые кадры без неё
 local rows, mineRows, kinds, made = { {}, {} }, {}, {}, 0
 WS.DescendantAdded:Connect(function(o) if string.find(o:GetFullName(), "arrive_") then made += 1 end end)
@@ -52,6 +75,8 @@ for pass = 0, 4 do -- нулевой проход греет запас, в сч
 			if pass > 0 and seen[i] then local r = busyRows[if on then 2 else 1] r[#r + 1] = list[#list] end
 		end
 		if DEBUG and on and i % 600 == 0 then out[#out + 1] = `т {math.floor(s.t)} d {math.floor(s.d)} zone {s.zone} egg3 {s.egg3 ~= nil} foe {s.foe ~= nil} giant {s.giant ~= nil} wild {s.wild ~= nil} swap {s.swap ~= nil} lesson {s.lesson ~= nil} lead {s.lead}` end
+		if pass > 0 and i % 60 == 0 then gauge() end
+		if plain and pass > 0 and i % 450 == 0 then census() end
 		if on and pass > 0 and (what ~= "gate" or Arrive.on) then
 			mineRows[#mineRows + 1] = own * 1000
 			local c = Roadside.scene
@@ -69,5 +94,7 @@ if #busyRows[1] > 0 then
 	local c1, c2 = line("кадры без", busyRows[1]) local e1, e2 = line("кадры с", busyRows[2])
 	out[#out + 1] = string.format("только пока сценка на виду, кадров %d: средн %+.1f %%, p95 %+.1f %%", #busyRows[1], (e1 / c1 - 1) * 100, (e2 / c2 - 1) * 100)
 end
+do table.sort(yard) local m = yard[math.ceil(#yard / 2)] or 1 local w1, w2 = b1 / m, b2 / m out[#out + 1] = string.format("мерка машины %.3f, в мерках: средн %.4f p95 %.4f", m, w1, w2) end
+if stock[1] > 0 then out[#out + 1] = string.format("предметы перед камерой %.0f, полупрозрачных %.1f, частиц %.1f", stock[2] / stock[1], stock[3] / stock[1], stock[4] / stock[1]) end
 out[#out + 1] = "сценки: " .. table.concat(kinds, "; ")
 print(table.concat(out, "\n")) return "[]"

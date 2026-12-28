@@ -152,7 +152,7 @@ function bounce.pose(c: any, _dt: number)
 				air = if u < 1 then 1 else 0
 			end
 		end
-		local para = CF(at) * foot.Rotation * A(0, 0, roll) * CF(0, 8.6 * K, 0)
+		local para = CF(at) * foot.Rotation * A(0, 0, roll) * CF(0, 9.3 * K, 0)
 		if not fat then
 			local pop = Roadside.spring((q - FIRE - 0.2) * 2, 10)
 			if glide > 0.02 then
@@ -390,7 +390,7 @@ function ride.pose(c: any, dt: number)
 	local wheelie = hill(q, GO, GO + 0.12, GO + 0.36, GO + 0.52)
 	local open = hill(q, FLYUP - 0.12, FLYUP, SHUTTER, SHUTTER + 0.05)
 	local stuck = hill(q, SHUTTER + 0.02, SHUTTER + 0.05, DROP, DROP + 0.04) -- повисли и смотрят вниз
-	local top = 7.2 * K
+	local top = 4.0 * K -- мышата над ним не выше шляпок за спиной
 	local high = if q < FLYUP then 0 elseif q < DROP then top * ease((q - FLYUP) / 0.45) + 0.4 * K * sin(q * 14) * open else top * (1 - clamp((q - DROP) / (PLOP - DROP), 0, 1) ^ 2)
 	local splat = if q > PLOP then exp(-(q - PLOP) * 6) else 0
 	local ground = if high <= 0.01 then 1 else 0
@@ -452,7 +452,7 @@ function ride.pose(c: any, dt: number)
 		local first = i == 1
 		local mine, other = if first then -1.15 else 1.3, if first then 1.5 else -0.95
 		local along = mix(mine, other, ease(swap))
-		local over = 4 * swap * (1 - swap) * (if first then 3.4 else 5.4)
+		local over = 4 * swap * (1 - swap) * (if first then 1.9 else 3.0)
 		-- Малыш на свечке летит сзади, вытянувшись, и держится за хвост старшего.
 		local flag = if first then 0 else hill(q, GO + 0.04, GO + 0.16, FLYUP + 0.12, FLYUP + 0.3)
 		local hop = 0.35 * abs(sin(w + i)) * running

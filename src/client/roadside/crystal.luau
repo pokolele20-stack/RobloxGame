@@ -9,7 +9,8 @@ local AWAY = CF(0, -900, 0)
 
 -- ХОР. Три летучие мыши висят на хрустальной дуге и поют саням по очереди. Набрали воздуха, грянули вместе, а маленькая тянет ноту выше всех,
 -- большие зажимают уши. Дуга лопается посередине: вспышка, осколки, половины провисают. Все трое падают, у земли раскрывают крылья и садятся на то, что осталось, головой не туда.
--- Стоят и моргают. От хранителя опрокидываются обратно вниз головой, заворачиваются в крылья и качаются гроздью.
+-- Стоят и моргают. От хранителя опрокидываются обратно вниз головой, заворачиваются в крылья и качаются гроздью,
+-- ближний приоткрывает крыло, как занавеску, выглядывает одним глазом и захлопывается.
 local SEAT = { -5.3, 5.3, 0 } -- где кто на дуге, в мерках модели; маленькая посередине
 local CHORD, SOLO, BREAK, HOME = 0.35, 0.66, 1.15, 0.72
 local choir = { id = "choir", cast = { "arrive_bat", "arrive_bat", "arrive_bat" }, broad = 34, pace = 1.2, tall = 2.8, each = { 2.8, 2.8, 2.15 }, aside = 38, room = { 74, 34 } }
@@ -80,6 +81,7 @@ function choir.pose(c: any, _dt: number)
 		local swing = 0.07 * sin(c.t * 2.4) -- качаются в лад
 		local off = V3(0, 0, 0)
 		a.d, a.x, a.yaw = c.d, c.x, c.face
+		local peep = 0
 		local see = Roadside.look(a, c.s.d, c.s.x, 1.2)
 		-- Распевка: каждый на свою долю.
 		local beat = (c.t / 1.2 + (i - 1) / 3) % 1
@@ -159,13 +161,19 @@ function choir.pose(c: any, _dt: number)
 			over = 2 * pi + pi * ease(z / 0.34)
 			yaw = 2 * pi + pi * ease((z - 0.22) / 0.34)
 			local hung = max(0, z - 0.3)
-			swing = 0.5 * exp(-hung * 2.2) * sin(hung * 9) * (if hung > 0 then 1 else 0) + 0.02 * sin(q * 46 + i) * (1 - calm)
+			swing = (0.5 * exp(-hung * 2.2) + 0.12) * sin(hung * 9 - 0.4 * i) * (if hung > 0 then 1 else 0) + 0.03 * sin(q * 46 + i) * (1 - calm)
 			wrap = mix(0.5, if small then 1.35 - 0.7 * calm else 1.35 - 0.4 * calm, ease((z - 0.12) / 0.26))
 			spread, jaw = 0, 0
 			ears = -0.8 * ease(z / 0.2) * (1 - calm)
 			up = -0.4 * ease(z / 0.3) * (1 - calm)
 			shut = ease(z / 0.12) * (1 - calm)
 			see *= calm
+			if i ~= 2 or far < 30 then -- выглядывают по очереди, чаще ближний
+				peep = hill((z + (if i == 1 then 0.0 else 0.55)) % 1.25, 0.44, 0.56, 0.98, 1.06) * (if z > 0.3 then 1 - calm else 0)
+				shut *= 1 - peep
+				up = mix(up, 0.3, peep)
+				see = mix(see, 0.9 * sin(z * 7), peep)
+			end
 			if z > 0.3 and once(a, "hung") then
 				Roadside.sound("glass", 0.9 + 0.1 * i, 0.3, c.near)
 			end
@@ -181,8 +189,10 @@ function choir.pose(c: any, _dt: number)
 		a:bone("Head", up, see * down * 0.9, 0.08 * sin(c.t * 2.4 + i))
 		a:bone("Jaw", jaw)
 		local w = q * 22 + i
+		local all = wrap
 		for _, side in { "L", "R" } do
 			local m = if side == "L" then -1 else 1
+			wrap = all * (1 - 0.8 * peep * (if (m > 0) == (c.side > 0) then 1 else 0.15))
 			local beatIt = flap * sin(w)
 			a:bone("Wing" .. side, 0.35 * flap * cos(w), m * (wrap * (1 - spread * 0.6) + 0.55 * clasp), m * (0.75 * spread + 0.75 * beatIt + 1.5 * clasp - 0.25 * wrap))
 			a:bone("Wing" .. side .. "2", 0, m * (1.15 * wrap * (1 - spread) + 1.0 * clasp), m * (0.3 * spread + 0.6 * flap * sin(w - 0.9)))
@@ -224,7 +234,8 @@ function choir.pose(c: any, _dt: number)
 end
 
 -- ЮВЕЛИР. Аксолотль качает педаль и точит камень. Завидев сани, поднимает его над головой, а камень скользкий: выскользнул, ладонь, макушка.
--- Камень падает на крутящийся круг, вылетает из-под него уже короной и садится мастеру на голову. Мастер косит глаза вверх, щупает зубцы и важничает.
+-- Камень падает на крутящийся круг, вылетает из-под него уже короной и садится мастеру на голову. Мастер щупает зубцы то одной лапой, то другой,
+-- корона съезжает ему на глаз, он подпихивает её обратно и важничает.
 -- От хранителя мастер падает за станок и держит корону двумя руками.
 local LIFT, SLIP = 0.1, 0.56
 local TOSS = { { 0.56, 0.24, 3 }, { 0.8, 0.26, 3.6 }, { 1.06, 0.24, 2.4 }, { 1.3, 0.62, 11 } } -- когда, сколько летит, как высоко
@@ -243,7 +254,7 @@ function jewel.pose(c: any, dt: number)
 	end
 	local q = c.q
 	local far = Roadside.chase(c.d)
-	if q > CROWN + 0.75 and not c.scare and Roadside.feared(c.d, -25) then
+	if q > CROWN + 1.3 and not c.scare and Roadside.feared(c.d, -25) then
 		c.scare = q
 	end
 	a.yaw = c.side * 2.35
@@ -337,20 +348,27 @@ function jewel.pose(c: any, dt: number)
 		-- Корона. Присел от удара, скосил глаза вверх, понял, расправил плечи.
 		local z = q - CROWN
 		local hit = exp(-z * 7) * cos(z * 20)
-		local feel = hill(z, 0.12, 0.24, 0.46, 0.6) -- глаза на лоб, лапы щупают зубцы
-		local proud = ease((z - 0.5) / 0.22)
+		local left = hill(z, 0.12, 0.22, 0.34, 0.46) -- глаза на лоб, лапы щупают зубцы по очереди
+		local right = hill(z, 0.34, 0.45, 0.56, 0.68)
+		local over = hill(z, 0.6, 0.7, 1.02, 1.12) -- от щупанья съехала на глаз
+		local push = hill(z, 0.84, 0.98, 1.12, 1.3) -- и правая лапа пихает её на место
+		local feel = max(left, right)
+		local proud = ease((z - 1.16) / 0.2)
+		a.over = over
 		bend = 0.35 * hit - 0.2 * proud
-		head = mix(0.3 * feel - 0.25 * hit, 0.14, proud)
-		tilt = 0.16 * feel * sin(q * 11)
+		head = mix(-0.34 * max(feel, push) - 0.25 * hit - 0.15 * over, 0.14, proud) -- наклоняет голову под лапу
+		tilt = 0.2 * (left - right) + 0.22 * over - 0.3 * hill(z, 1.02, 1.1, 1.14, 1.3)
 		see *= proud
-		eyesUp = 1.5 * (1 - proud)
+		eyesUp = 1.5 * (1 - proud) * (1 - over)
+		see += 0.4 * over
 		gill = 0.6 * proud + 0.15 * sin(q * 5) * proud
-		jaw = -0.35 * proud - 0.5 * feel
+		jaw = -0.35 * proud - 0.5 * feel - 0.25 * over
 		tail = 0.5 * sin(q * 6) * proud
 		tailUp = 0.4 * proud
-		arms.L, arms.R = 0.35 + 2.45 * feel, 0.35 + 2.45 * feel
-		out.L, out.R = 0.95 * proud + 0.35 * feel, 0.95 * proud + 0.35 * feel
-		hands.L, hands.R = 1.2 * proud, 1.2 * proud
+		arms.L, arms.R = 0.35 + 2.45 * left, 0.35 + 2.45 * max(right, push)
+		out.L, out.R = 0.95 * proud + 0.35 * left + 0.7 * over, 0.95 * proud + 0.35 * max(right, push)
+		hop += 0.35 * hill(z, 1.02, 1.1, 1.14, 1.28)
+		hands.L, hands.R = 1.2 * proud - 0.35 * left, 1.2 * proud - 0.35 * max(right, push)
 		if once(a, "crown") then
 			Roadside.sound("bong", 1.5, 0.7, c.near)
 			Roadside.sound("sparkle", 1.2, 0.6, c.near)
@@ -407,7 +425,8 @@ function jewel.pose(c: any, dt: number)
 	if q >= CROWN then
 		local z = q - CROWN
 		local h: CFrame = a.rig:node("Head")
-		gem = h * CF(0, (2.35 + 0.3 * exp(-z * 6) * abs(sin(z * 16))) * K, -0.25 * K) * A(0, 0, 0.16 * exp(-z * 3) * sin(z * 14))
+		local over: number = a.over
+		gem = h * CF(0.95 * K * over, (2.35 - 1.0 * over + 0.3 * exp(-z * 6) * abs(sin(z * 16))) * K, (-0.25 - 0.45 * over) * K) * A(-0.2 * over, 0, 0.16 * exp(-z * 3) * sin(z * 14) - 0.6 * over)
 	end
 	local made = q >= TOSS[4][1] -- из-под круга вышла корона
 	a:fly("Gemma", if made then AWAY else gem)
