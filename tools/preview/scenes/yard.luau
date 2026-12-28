@@ -11,9 +11,25 @@ local now = 0
 do -- физики в записи нет: корень ведём сами, ноги ставит походка игры
 	local Lake, Walk, Gait = mod("Lake"), mod("Walk"), mod("Gait")
 	local one, vel = nil, V3()
+	local joints, led = {}, false
+	-- Походка пишет Transform, а в запись идут места деталей: на кадр поворот ложится в сам шарнир, перед следующим шагом снимается.
+	for _, o in real:GetDescendants() do
+		if o:IsA("AnimationConstraint") then
+			local m = Instance.new("Motor6D")
+			m.Name, m.C0, m.C1, m.Part0, m.Part1 = o.Name, o.Attachment0.CFrame, o.Attachment1.CFrame, o.Attachment0.Parent, o.Attachment1.Parent
+			m.Parent = o.Parent o:Destroy()
+		end
+	end
+	for _, o in real:GetDescendants() do if o:IsA("Motor6D") then joints[o] = o.C0 end end
+	_G.Bare = function() for m, c0 in joints do m.C0 = c0 end led = false end
+	_G.Posed = function(dt) -- никто не ведёт: стоит и переминается своей стойкой, как в игре
+		if not led and one then vel = vel:Lerp(V3(), 1 - math.exp(-dt * 16)) local at = one.g and real.HumanoidRootPart.CFrame Walk.put(one.parts, Gait.step(one.g, dt, at, vel, at.Y - one.body.stand, nil), 1) end
+		for m, c0 in joints do m.C0 = c0 * m.Transform end
+	end
 	Lake.input = function() return V3() end
 	Lake.move = function(o, vx, vz, yaw)
 		one = one or assert(Walk.measure(real))
+		led = true
 		local h = 1 / hz / 2
 		for _ = 1, 2 do
 			vel = vel:Lerp(V3(vx, 0, vz), 1 - math.exp(-h * 16))
@@ -64,7 +80,9 @@ local function lens()
 end
 local function step(dt)
 	now += dt tapeClock += dt
+	_G.Bare()
 	World.update(dt) lens() Camp.update(dt, true) Yard.tick(dt) lens() FxRec.update(dt) Rig.flush()
+	_G.Posed(dt)
 end
 lens()
 do -- дальнего в кадре не видно, а запись перебирает всё на каждом кадре

@@ -21,6 +21,8 @@ LOOKS = ('normal', 'ice', 'gold', 'rainbow')
 names = [f'{p}.normal' for p in pets] + eggs + [n for n in THINGS if n not in PLACES] + sleds + GOODS + ['yeti_king.normal'] * ('yeti_king' not in pets) + [f'{p}.{k}' for k in LOOKS[1:] for p in pets] + [f'w_{w}' for w in WORLDS] + ['s_shield', 's_nitro', 's_power', 'big_bo', 'snow_mitt', 'snow_hero', 'snow_legs', 'forest_leshy.normal', 's_pan']
 names += PLACES + TREK
 THINGS.update(TURN)
+# Кнопки во дворе: чем угощают и мяч, отдельный лист, python3 tools/ui/stickers.py guest. Снимает tools/ui/guest_st.py: этих вещей нет в out/promo/props.json.
+GUEST = ['treat_fish', 'treat_corn', 'treat_bone', 'treat_nut', 'treat_hay', 'treat_honey', 'yard_ball']
 
 
 # Шкуры барабанов игра кладёт отдельно, чтобы гнулись: место, наклон, радиус, глубина.
@@ -142,6 +144,7 @@ def upload():
 
 def trek(): places(TREK)
 def packs(): places([f"{p}.{k}" for p in PACKS for k in LOOKS])
+def guest(): places(GUEST)
 def places(PLACES=PLACES):
     """Лист для одних PLACES: дописывается к уже выложенным, остальные листы не трогает."""
     import subprocess

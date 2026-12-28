@@ -215,6 +215,17 @@ function Trek.readDown(text: string?): Land?
 	return if at then { at = tonumber(at) or 0, n = tonumber(n) or 0, step = math.min(tonumber(step) or 0, #Trek.ORDER), have = tonumber(have) or 0, stones = tonumber(stones) or 0, w = math.clamp(tonumber(w) or 1, 1, Trek.WORLDS), curio = if curio ~= "" then curio else nil, who = riders(who :: string) } else nil
 end
 
+-- Кто сейчас во дворе (атрибут Home): тех, кто ещё сидит в корзине или носит ящики, там нет.
+function Trek.landed(home: string, down: string?, now: number): string
+	local land = Trek.readDown(down)
+	if land and now - land.at < Trek.LAND then
+		for _, who in land.who do
+			home = string.gsub(home, `{who.s}:{who.m}:[^,]*,?`, "")
+		end
+	end
+	return home
+end
+
 -- Раздел из сохранения приводится к возможному. Возвращает, было ли что чинить. known: знает ли сервер такое яйцо.
 function Trek.fix(raw: any, now: number, known: (any) -> boolean): (Data, boolean)
 	if raw == nil then -- сохранение до шара

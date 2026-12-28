@@ -6,6 +6,7 @@ local Puppet = require(script.Parent.Parent.Puppet)
 
 local Kit = {}
 local V3, CF = Vector3.new, CFrame.new
+local sin, cos, pi, ease = math.sin, math.cos, math.pi, Cuddle.ease
 export type Legs = { [string]: { Cuddle.Key } }
 type Bones = { [string]: { Cuddle.Key } }
 
@@ -65,6 +66,30 @@ function Kit.walk(legs: Legs, path: { any }, t0: number, t1: number, beat: numbe
 		until last
 	end
 end
+-- Галоп: задние толкают парой, передние ловят парой, потом все четыре в воздухе. Стопа стоит ровно там, над чем в середине касания проедет тело.
+local GALLOP: { [string]: number } = { LegBL = 0, LegBR = 0.1, LegFL = 0.42, LegFR = 0.54 }
+local DOWN = 0.27 -- какую долю шага лапа на снегу
+function Kit.gallop(legs: Legs, path: { any }, t0: number, t1: number, beat: number, lift: number)
+	for name, shift in GALLOP do
+		local keys = legs[name]
+		local t = t0 + shift * beat
+		while t < t1 do
+			local x, z, yaw = Puppet.at(path, t + 0.5 * DOWN * beat)
+			table.insert(keys, { t, "s", x, z, yaw, lift = lift })
+			table.insert(keys, { t + DOWN * beat, "s", x, z, yaw })
+			t += beat
+		end
+	end
+end
+-- Тело на галопе: подлёт, когда лапы собраны, нос вверх на толчке, вниз на ловле, спина гнётся следом. w: насколько он сейчас в галопе.
+function Kit.bound(v: any, t: number, t0: number, beat: number, w: number, k: number)
+	local p = 2 * math.pi * ((t - t0) / beat)
+	v.body += V3(0, 0.42 * k * w * math.cos(p - 5.8), 0)
+	v.turn += V3(0.1 * k * w * math.cos(p - 1.4), 0, 0)
+	v.add("Chest", -0.16 * k * w * math.cos(p - 0.7), 0, 0)
+	v.add("Neck", -0.05 * k * w * math.cos(p - 1.6), 0, 0)
+	v.add("Head", 0.1 * k * w * math.cos(p - 1.1), 0, 0)
+end
 -- Тело по той же дорожке. back: где корень по z в studs, low: высота.
 function Kit.trail(body: { any }, turn: { any }, path: { any }, t0: number, t1: number, back: number, low: (t: number) -> number)
 	local n = math.ceil((t1 - t0) / 0.12)
@@ -97,4 +122,29 @@ function Kit.ears(bones: Bones, left: string, right: string, list: { any })
 	end
 	bones[left], bones[right] = l, r
 end
+-- Гость уже на месте, а зверь ещё поворачивается: достаёт угощение и играет им в руках. how: откуда каждая рука его достаёт (в мерках ключей R и L),
+-- bob и hz: как качает в руках, sway: как переминается сам. К началу сцены всё сходит на нет.
+function Kit.wait(c: any, v: any, u: number, how: any)
+	local own, way = c.own, c.way.man
+	own.wait = own.wait or c.left
+	local w = ease(u / 0.2) * ease(c.left / 0.25)
+	local time = math.min(0.45, own.wait - 0.1)
+	local out = if time > 0.2 then 1 - ease(u / time) else 0
+	local frame = c.base.Rotation * CFrame.Angles(0, v.man.turn.Y, 0)
+	for s = -1, 1, 2 do
+		local side = if s < 0 then "L" else "R"
+		local k, from = way[side][1], how[side]
+		local move = V3(0, w * how.bob * sin(u * how.hz * 2 * pi + 0.5 * s), -0.4 * w * how.bob * cos(u * how.hz * 2 * pi + 0.5 * s))
+		if from then
+			move += (from - V3(k[3], k[4], k[5])) * out
+		end
+		v.hands[side] = frame:VectorToWorldSpace(V3(move.X * s, move.Y, move.Z))
+	end
+	local lean = w * how.sway * sin(u * 5.2)
+	v.man.at += V3(-1.1 * lean, -0.05 * w * (1 - cos(u * 10.4)), 0)
+	v.man.turn += V3(0, 0.6 * lean, 0.5 * lean)
+	v.man.chest += V3(0.06 * w * sin(u * how.hz * 2 * pi), -0.9 * lean - 0.35 * out, -0.4 * lean)
+	v.man.nod += V3(0, 0, 0.9 * lean)
+end
+
 return Kit
