@@ -86,7 +86,7 @@ def kit(name):
         new = f'\t{n} = {{\n' + ''.join('\t\t{ ' + ', '.join(f'{v:.2f}'.rstrip('0').rstrip('.') for v in r) + ' },\n' for r in rows) + '\t},\n'; print(n, len(rows))
         text = re.sub(rf'\t{n} = \{{\n(?:\t\t.*\n)*\t\}},\n', '', text); text = text.replace('\n}\nreturn list', '\n' + new.rstrip('\n') + '\n}\nreturn list') if rows else text
     path.write_text(text)
-KITS = {'kit_trek': [f'{n}_{i}' for n in ('stove', 'trail', 'home', 'kettle', 'horn', 'scope', 'stand') for i in (1, 2, 3)]}
+KITS = {'kit_trek': [f'{n}_{i}' for n in ('stove', 'home', 'kettle', 'horn', 'scope', 'stand') for i in (1, 2, 3)]}
 GRID = [(u / 6, w / 6) for u in range(7) for w in range(7 - u)]
 def grid(Q): lo = Q[:, [0, 2]].min(0); return lo, ((Q[:, [0, 2]] - lo) / .8).astype(int)
 def raster(Q): lo, i = grid(Q); m = np.zeros(i.max(0) + 1, bool); m[i[:, 0], i[:, 1]] = True; return m
