@@ -23,7 +23,8 @@ local folder: Folder
 type Ring = { parts: { { part: BasePart, rest: CFrame, size: Vector3 } }, busy: boolean, out: boolean }
 local rings: { { Ring } } = { {}, {}, {}, {}, {} } -- по цвету места
 local caps: { Part } = {}
-local spare: Ring? = nil -- ждёт следующего
+local STACK, ONTOP = V3(11.5, Rules.TOP + 4.85, Rules.BACK - 6.5), 0.4 -- верх стопки запасных (kit_hill.py), сколько там полежала
+local spare = 0 -- какое место ждёт следующего
 local spareIn = 0
 local built = false
 
@@ -269,6 +270,7 @@ local function after(dt: number, now: number)
 		end
 	end
 	local waiting = 0
+	local clear = true -- поезд ушёл с площадки
 	local cap = 0
 	for _, one in Place.all do
 		local m = one.mark
@@ -281,6 +283,7 @@ local function after(dt: number, now: number)
 				put(take(i), Man.parked(i, from, t, if from > 0 then 0.5 else long + Rules.PLOP))
 			else
 				local n, i = train(m)
+				clear = clear and Rules.gone(n, max(t, 0)) - Rules.gone(n, 0) > Rules.GAP * n + 1
 				if m.kind == "spill" then -- пустая едет дальше сама
 					local at, kind = Rules.tube(n, i, t + m.b)
 					if kind ~= "stuck" then
@@ -312,24 +315,27 @@ local function after(dt: number, now: number)
 	for i = cap + 1, #caps do
 		caps[i].CFrame = AWAY
 	end
-	-- Следующая ватрушка уже лежит и ждёт: съезжает к поезду из стопки
+	-- Следующая лежит на самом верху стопки. Поезд ушёл: спрыгивает к своему месту поверх остальных
 	if built and waiting < Rules.SEATS then
 		local i = waiting + 1
 		local r = take(i)
-		if r ~= spare then
-			spare, spareIn = r, 0
+		if i ~= spare then
+			spare, spareIn = i, 0
 		end
-		spareIn += dt
-		local u = clamp(spareIn / 0.5, 0, 1)
+		spareIn = if clear then spareIn + dt else min(spareIn + dt, ONTOP)
+		local pop = clamp(spareIn / 0.22, 0, 1)
+		local w = spareIn - ONTOP
+		local crouch = Man.bell(w, 0, 0.14, 0.18, 0.26) -- присела и прыгнула
+		local u = clamp((w - 0.2) / 0.62, 0, 1)
 		local home = Rules.seat(i)
-		local from = CF(9, Rules.TOP + 3, Rules.BACK - 7)
-		local at = CF(from.Position:Lerp(home.Position, u) + V3(0, 4 * 2.4 * u * (1 - u), 0)) * A(0, 4 * (1 - u), 0)
-		local q = max(0, spareIn - 0.5)
+		local at = CF(STACK:Lerp(home.Position, u) + V3(0, 4 * 3 * u * (1 - u), 0)) * A(0.5 * sin(2 * math.pi * u), 2 * math.pi * (1 - ease(u)), 0)
+		local q = max(0, w - 0.82)
 		local hop = 0.16 * max(0, sin(now % 60 * 2.1)) ^ 6 -- изредка подпрыгивает: зовёт
-		local squash = 0.28 * math.exp(-7 * q) * math.cos(16 * q) * (if u >= 1 then 1 else 0)
-		put(r, { at = at * CF(0, hop * 2, 0), wide = 1 + squash * 0.4, high = 1 - squash })
+		local squash = 0.28 * math.exp(-7 * q) * math.cos(16 * q) * (if u >= 1 then 1 else 0) + 0.3 * crouch
+		local big = pop + 0.25 * sin(math.pi * pop)
+		put(r, { at = at * CF(0, if u >= 1 then hop * 2 else 0, 0), wide = big * (1 + squash * 0.4), high = big * (1 - squash) })
 	else
-		spare = nil
+		spare = 0
 	end
 	for _, list in rings do
 		for _, r in list do

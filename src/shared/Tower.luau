@@ -13,7 +13,8 @@ Tower.HIGH, Tower.LOW, Tower.SAG = 32.6, 13.2, 4 -- канат у мачты, у
 Tower.FROM = 5.3 -- отсюда стартует тележка: ручка над носками первого
 Tower.MEN = 3
 Tower.GAP = 2.35 -- в очереди друг за другом
-Tower.EDGE = -5.6 -- носки первого
+Tower.EDGE = -5.6 -- край настила
+Tower.BACK = 1.2 -- ждёт на шаг от края: ручка перед грудью, руки к ней вытянуты
 -- Лестница сзади, лицом вперёд
 Tower.LADDER = 7.35 -- ступени стоят здесь по Z
 Tower.RUNG = 1.45
@@ -122,7 +123,7 @@ function Tower.walk(far: number): number
 	return clamp(far / 6, Tower.WALK, 2.6)
 end
 function Tower.spot(i: number): CFrame -- место i в очереди у края
-	return CF(0, Tower.TOP, Tower.EDGE + 0.5 + Tower.GAP * (i - 1))
+	return CF(0, Tower.TOP, Tower.EDGE + 0.5 + Tower.BACK + Tower.GAP * (i - 1))
 end
 Tower.FOOT = CF(0, 0, Tower.LADDER + 1.05) -- тут начинает лезть
 Tower.HOME = CF(0, Tower.TOP, Tower.LADDER - 3.6) -- сюда вылезает

@@ -138,7 +138,7 @@ local function sole(man: Man.Man, l: any): number
 	local half = part.Size / 2
 	return at.Y - math.abs(at.RightVector.Y) * half.X - math.abs(at.UpVector.Y) * half.Y - math.abs(at.LookVector.Y) * half.Z
 end
-function Stance.put(p: Doll, at: CFrame, s: Spec, dt: number, o: { from: CFrame?, lh: Grip?, rh: Grip?, gaze: Vector3?, quick: boolean?, sunk: boolean?, ground: number?, step: boolean? }?) -- step: стопы стоят на ступенях или на бочке, хоть и высоко
+function Stance.put(p: Doll, at: CFrame, s: Spec, dt: number, o: { from: CFrame?, lh: Grip?, rh: Grip?, gaze: Vector3?, quick: boolean?, sunk: boolean?, ground: number?, step: boolean?, air: number? }?) -- step: стопы стоят на ступенях или на бочке, хоть и высоко, air: насколько висят, хоть и низко
 	local man, k = p.man, p.k
 	local opt: any = o or {}
 	local tilted = at * A(0, 0, -s.tilt.X) * A(-s.tilt.Y, 0, 0)
@@ -165,7 +165,7 @@ function Stance.put(p: Doll, at: CFrame, s: Spec, dt: number, o: { from: CFrame?
 	for side, f in { L = { s.lf, s.lt }, R = { s.rf, s.rt } } :: { [string]: { Vector3 } } do
 		local l = man.limbs[side .. "F"]
 		local p = at * (V3(f[1].X * (if side == "L" then -1 else 1), f[1].Y, f[1].Z) * k)
-		local air = if opt.step then 0 else ease((f[1].Y - 0.2) / 0.4)
+		local air = if opt.step then 0 else math.max(opt.air or 0, ease((f[1].Y - 0.2) / 0.4))
 		legs[side] = { at = p, free = if f[2].Z ~= 0 then 0 else air }
 		if l and l.b and f[2].Z == 0 then
 			local from = (if man.root then pelvis * man.root.base * man.root.own else pelvis) * l.a.at

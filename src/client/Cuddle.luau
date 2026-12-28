@@ -238,6 +238,13 @@ function Cuddle.new(way: Way, rig: Rig.Rig, base: CFrame, double: Double.Double?
 	return c
 end
 
+-- Куда игроку подойти самому, пока зверь поворачивается: ближайшее к нему место на пути, которым сцена поведёт его к зверю. Точка и поворот в системе сцены.
+function Cuddle.door(way: Way, me: Vector3): (Vector3, number)
+	local a, b = three(way.man.at, 0) * V3(1, 0, 1), three(way.man.at, 0.5 * (way.come or COME)) * V3(1, 0, 1)
+	local go = b - a
+	return a + go * clamp((me - a):Dot(go) / max(0.01, go:Dot(go)), 0, 1), (three(way.man.turn, 0)).Y
+end
+
 -- Точка на звере: v в мерках модели.
 function Cuddle.on(c: Scene, bone: string, v: Vector3): Vector3
 	return (c.doll.at[bone] or c.base * CF(c.home[bone])) * (v * c.S - c.home[bone])

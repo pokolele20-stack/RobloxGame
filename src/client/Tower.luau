@@ -89,9 +89,11 @@ local function build(parent: Folder, todo: { () -> () })
 	end)
 	table.insert(todo, function()
 		gong = Rig.new("tower_bell", Rig.tall("tower_bell"))
+		gong:place(Rules.AT * Man.gong(99))
 	end)
 	table.insert(todo, function()
 		goose = Rig.new("tower_cart", Rig.tall("tower_cart"))
+		goose:place(AWAY)
 	end)
 end
 

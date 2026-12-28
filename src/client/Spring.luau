@@ -115,8 +115,13 @@ local function build(parent: Folder, todo: { () -> () })
 	end)
 	table.insert(todo, function()
 		local rig = Rig.new("spring_capy", Rig.tall("spring_capy"))
+		-- Сразу на своё место: пока камера далеко, источник не шагает, и вещь без места стояла бы посреди дороги
+		local at = Y * Rules.seat(0) * CF(0, Rules.FLOOR + 0.35, 0.6)
+		rig:place(at)
 		capy = rig
-		orange = model("spring_orange")
+		local m = model("spring_orange")
+		m:PivotTo(rig:node("Head") * CF(0, 1.12, -0.15))
+		orange = m
 		bamboo = Rig.new("spring_bamboo", Rig.tall("spring_bamboo"))
 		if bamboo then
 			bamboo:place(Y * CF(9.2, 0.9, 0.6) * A(0, pi / 2, 0))

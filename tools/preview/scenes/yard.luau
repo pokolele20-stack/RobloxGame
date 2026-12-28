@@ -8,6 +8,21 @@ _G.Near = 130
 env.view = Vector2.new(1500, 700)
 if string.find(arg, "phone") then env.view = Vector2.new(844, 390) end
 local now = 0
+do -- физики в записи нет: корень ведём сами, ноги ставит походка игры
+	local Lake, Walk, Gait = mod("Lake"), mod("Walk"), mod("Gait")
+	local one, vel = nil, V3()
+	Lake.input = function() return V3() end
+	Lake.move = function(o, vx, vz, yaw)
+		one = one or assert(Walk.measure(real))
+		local h = 1 / hz / 2
+		for _ = 1, 2 do
+			vel = vel:Lerp(V3(vx, 0, vz), 1 - math.exp(-h * 16))
+			local at = CFrame.new(o.root.Position + vel * h) * CFrame.Angles(0, yaw, 0)
+			o.root.CFrame = at
+			Walk.put(one.parts, Gait.step(one.g, h, at, vel, at.Y - one.body.stand, nil), 1)
+		end
+	end
+end
 Yard.now = function() return now end
 local function at(clock) now = clock - 17 + 50 * (tonumber(string.match(arg, "_k(%d)") or "") or 0) end -- площадка 1. _k2: на два дня позже, во двор идёт другой зверь
 if view == "pet" then at(tonumber(({ chief = 31, guard = 1, imp = 44 })[one]) or 0) else at((tonumber(one) or 0) - 1.2) end
@@ -80,6 +95,7 @@ if view == "pet" then
 	local pet = Yard.all[me].by[one]
 	local p = base:PointToObjectSpace(pet.at.Position)
 	local to = (V3(2, 0, 46) - V3(p.X, 0, p.Z)).Unit * 10.5
+	to = CFrame.Angles(0, math.rad(tonumber(string.match(arg, "_w(%d+)") or "") or 0), 0) * to -- _w120: игрок стоит с другой стороны
 	local p1 = p + to
 	real:PivotTo(CFrame.lookAt((base * CFrame.new(p1.X, 3.4, p1.Z)).Position, (base * CFrame.new(p.X, 3.4, p.Z)).Position))
 	cam.CFrame = CFrame.lookAt((real:GetPivot() * CFrame.new(0, 5.5, 11.5)).Position, (real:GetPivot() * CFrame.new(0, 1.5, 0)).Position) cam.FieldOfView = 70

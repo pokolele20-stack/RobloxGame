@@ -15,6 +15,7 @@ local Env = require(script.Parent.Env)
 local Fx = require(script.Parent.Fx)
 local Hud = require(script.Parent.Hud)
 local L = require(script.Parent.L10n)
+local Lake = require(script.Parent.Lake)
 local Land = require(script.Parent.YardLand)
 local Life = require(script.Parent.YardLife)
 local Make = require(script.Parent.Make)
@@ -33,7 +34,7 @@ local moveParts, moveFrames = Rig.moveParts, Rig.moveFrames
 local folder = Instance.new("Folder")
 folder.Name = "Yards"
 
-type Scene = { cuddle: Cuddle.Scene, pet: Life.Pet, char: Model, parts: { any }, mine: boolean, double: Double.Double? } -- double: пока игрок в сцене
+type Scene = { cuddle: Cuddle.Scene, pet: Life.Pet, char: Model, parts: { any }, mine: boolean, double: Double.Double?, live: Double.Double?, soft: number } -- double: пока игрок в сцене. live: с позы живого персонажа дублёр начинает, soft: сколько уже перетекает
 type Item = {
 	base: CFrame, plot: number, player: any, folder: Folder, fresh: boolean, key: string, home: string, pets: { Life.Pet }, by: { [string]: Life.Pet }, todo: { () -> () }, cue: (string, Life.Pet, number) -> (), foot: ((CFrame, string, number) -> ())?,
 	ball: BasePart?, roll: CFrame, spot: Vector3?, flags: { { part: BasePart, at: CFrame, seed: number } }, dig: ParticleEmitter?, wheel: { part: BasePart, at: CFrame, turn: number, speed: number }?, pines: { { at: Vector3, high: number } }, digOff: number,
@@ -47,7 +48,7 @@ end
 
 -- Моё поглаживание: сначала зверь поворачивается ко мне, потом идёт сцена.
 -- calm: стоял ли с начала: клавишу мог нажать на ходу.
-local mine: { yard: Item, pet: Life.Pet, t: number, base: CFrame, way: Cuddle.Way, n: number, calm: boolean, fov: number, out: number?, scene: Scene?, last: CFrame? }? = nil
+local mine: { yard: Item, pet: Life.Pet, t: number, base: CFrame, way: Cuddle.Way, n: number, calm: boolean, fov: number, out: number?, scene: Scene?, last: CFrame?, speed: number?, there: boolean }? = nil -- speed: скорость, пока его ведут к месту, there: дошёл
 -- Сцены вида: первая полная, для первой встречи, дальше короткие.
 local cuddles: any = script.Parent.cuddles
 local WAYS: { [string]: string } = { storm_wolf = "Wolf", moss_shoebill = "Bird", frost_jerboa = "Jerboa", snow_markhor = "Markhor", frost_narwhal = "Narwhal", frost_mammoth = "Mammoth",
@@ -80,7 +81,7 @@ end
 function Yard.steer(): boolean
 	local char = Env.player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	return hum ~= nil and (hum.MoveDirection.Magnitude > 0.1 or hum.Jump)
+	return hum ~= nil and (Lake.input().Magnitude > 0.1 or hum.Jump)
 end
 
 local function c(hex: string): Color3
@@ -300,7 +301,7 @@ local function start(y: Item, pet: Life.Pet, way: Cuddle.Way, base: CFrame, char
 		end
 	end
 	Life.take(pet)
-	local s: Scene = { cuddle = Cuddle.new(way, pet.rig, base, double, from), pet = pet, char = char, parts = parts, mine = own, double = double }
+	local s: Scene = { cuddle = Cuddle.new(way, pet.rig, base, double, from), pet = pet, char = char, parts = parts, mine = own, double = double, live = Double.of(char), soft = 0 }
 	y.scene = s
 	return s
 end
@@ -354,6 +355,7 @@ local function leave(y: Item)
 	end
 end
 
+local LATE = 3.2 -- дольше игрока к месту не ведём: дорогу что-то загородило
 local function clockOf(y: Item): (number, boolean)
 	local clock, held = Rules.clock(y.plot, y.player:GetAttribute("Yard"), Yard.now())
 	local s = y.stop
@@ -391,11 +393,11 @@ function Yard.pet(player: any, role: string, n: number?)
 	local which = n or pick(pet.s)
 	local way = wayOf(pet.s, which)
 	local clock = clockOf(y)
-	y.stop = { at = clock, till = os.clock() + 2.5 }
+	y.stop = { at = clock, till = os.clock() + LATE + 1 }
 	local base = choose(y, pet, way, root.Position)
 	y.turn = (base * CF(0, 0, -12)).Position
 	local cam = Env.camera()
-	mine = { yard = y, pet = pet, t = 0, base = base, way = way, n = which, calm = false, fov = cam.FieldOfView, out = nil, scene = nil, last = nil }
+	mine = { yard = y, pet = pet, t = 0, base = base, way = way, n = which, calm = false, fov = cam.FieldOfView, out = nil, scene = nil, last = nil, speed = nil, there = false }
 	y.near, y.hello = role, false
 	if which == 1 then
 		Hud.show(false) -- короткая сцена кнопок не прячет
@@ -406,6 +408,34 @@ function Yard.pet(player: any, role: string, n: number?)
 	local _, yaw = y.base:ToObjectSpace(base):ToEulerAnglesYXZ()
 	local at = y.base:PointToObjectSpace(base.Position)
 	Net.Send("Yard.Pet", player.UserId, role, which, at.X, at.Z, yaw)
+end
+
+-- Игрок сам идёт к месту, обходя зверя по кругу, и встаёт к нему лицом.
+local function approach(m: any, root: BasePart, hum: Humanoid, dt: number)
+	if not m.speed then
+		m.speed, hum.AutoRotate = hum.WalkSpeed, false
+	end
+	local p = m.base:PointToObjectSpace(root.Position) * V3(1, 0, 1)
+	local goal, yaw = Cuddle.door(m.way, p)
+	local r = max(1, p.Magnitude)
+	local round = (math.atan2(goal.X, goal.Z) - math.atan2(p.X, p.Z) + pi) % (2 * pi) - pi
+	local v = V3(p.Z, 0, -p.X) / r * round * max(r, goal.Magnitude) + p / r * (goal.Magnitude - r)
+	local far = v.Magnitude
+	m.there = m.there or far < 0.5
+	v = if m.there then Vector3.zero else m.base:VectorToWorldSpace(v / far * math.clamp(far * 7, 6, 22))
+	local _, now = root.CFrame:ToEulerAnglesYXZ()
+	local _, face = m.base:ToEulerAnglesYXZ()
+	face = if far > 1.5 and not m.there then math.atan2(-v.X, -v.Z) else face + yaw
+	Lake.move({ hum = hum, root = root }, v.X, v.Z, now + ((face - now + pi) % (2 * pi) - pi) * (1 - math.exp(-12 * dt)))
+end
+local function halt(m: any)
+	local char = Env.player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if m.speed and hum then
+		hum.WalkSpeed, hum.AutoRotate = m.speed, true
+		hum:Move(Vector3.zero, false)
+	end
+	m.speed = nil
 end
 
 local BACK = 0.35 -- за столько камера возвращается за спину
@@ -456,6 +486,7 @@ end
 
 -- Сцена кончилась или игрок пошёл: кнопки и камера снова его.
 local function let(m: any, early: boolean)
+	halt(m)
 	m.yard.turn, m.last, m.out = nil, m.last or Env.camera().CFrame, 0
 	Hud.show(true)
 	if early then
@@ -476,9 +507,14 @@ local function handle(dt: number)
 	if go and (m.calm or m.t > 0.35) or not root or m.n > 1 and not Hud.free() then
 		let(m, true)
 	elseif not m.scene then
-		if m.t > 3 then
+		local hum = (char :: Model):FindFirstChildOfClass("Humanoid")
+		if m.t > LATE + 1.3 or not hum then
 			let(m, true)
-		elseif Life.ready(m.pet) and m.t > 0.35 then
+			return
+		end
+		approach(m, root :: BasePart, hum, dt)
+		if Life.ready(m.pet) and m.t > 0.35 and (m.there or m.t > LATE) then
+			halt(m)
 			m.scene = start(m.yard, m.pet, m.way, m.base, char :: Model, true)
 		end
 	elseif not m.yard.scene then
@@ -523,13 +559,20 @@ local function seen(info: any)
 	local base = y.base * CF(info.x, Rules.high(info.x, info.z), info.z) * A(0, info.yaw, 0)
 	y.turn, y.near = (base * CF(0, 0, -12)).Position, info.role
 	y.guest = info.by
-	local till = os.clock() + 2.5
+	local till = os.clock() + LATE
+	local way = wayOf(pet.s, info.n)
+	local function here(): boolean -- гость ещё идёт к месту своими ногами
+		local char: any = (guest :: any).Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		local p = root and base:PointToObjectSpace(root.Position) * V3(1, 0, 1)
+		return p == nil or ((Cuddle.door(way, p)) - p).Magnitude < 1.2
+	end
 	task.spawn(function()
-		while not Life.ready(pet) and os.clock() < till do
+		while not (Life.ready(pet) and here()) and os.clock() < till do
 			task.wait()
 		end
 		if yards[owner] == y and y.by[info.role] == pet and not y.scene and y.guest == info.by and guest.Character then
-			start(y, pet, wayOf(pet.s, info.n), base, guest.Character, false)
+			start(y, pet, way, base, guest.Character, false)
 		end
 	end)
 end
@@ -765,6 +808,10 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 			s.cuddle.guest = if head then head.Position else s.cuddle.guest
 		end
 		Cuddle.step(s.cuddle, dt)
+		if s.double and s.live and s.soft < 1 then -- первые мгновения перетекает из позы живого
+			s.soft += dt / MELT
+			Double.melt(s.double, s.live, 1 - ease(s.soft))
+		end
 		if s.cuddle.done or not s.char.Parent then
 			finish(y)
 		end

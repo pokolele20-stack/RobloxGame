@@ -12,7 +12,8 @@ Drums.REACH = 13
 Drums.BEAT = 0.5
 Drums.PHRASE = 32
 Drums.ROLL, Drums.HUSH, Drums.SLAM, Drums.AGAIN = 20, 22, 24, 28
-Drums.TAKE = 0.45 -- взял колотушки, вспрыгнул, сел
+Drums.TAKE = 0.45 -- вспрыгнул, сел
+Drums.GRIP, Drums.LIFT = 0.42, 0.5 -- наклонился и взялся за ручки, поднял
 -- 1 батут, 2 большой с колотушками, 3 пара под ладони, 4 крышки. Подковой: со стороны дороги к костру открыто, оттуда же смотрит камера.
 Drums.ANGLES = { -0.56, 0.56, -1.72, 1.72 }
 function Drums.seat(i: number): CFrame -- ноль под ногами, -Z к костру

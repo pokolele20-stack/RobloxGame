@@ -38,17 +38,17 @@ local function stroke(u: number, fast: number): Spec
 		return V3(0.35 + 1.15 * b - 0.95 * f, -1.8 + 1.75 * b * far + 1.1 * f * far, (1.15 * b - 1.5 * f) * far)
 	end
 	return of({
-		hip = V3(-0.34 + 0.3 * max(0, u - 0.7) - 0.1 * press, -0.62 - 0.2 * press - 0.14 * fast, 0.22 + 0.1 * fast),
+		hip = V3(-0.34 + 0.3 * max(0, u - 0.7) - 0.1 * press, -0.38 - 0.18 * press - 0.12 * fast, 0.2 + 0.1 * fast),
 		lean = V3(0.5 + 0.2 * fast, -0.1 * sway, -0.12 * press), back = V3(0.24 + 0.1 * fast, 0.42 * arm, 0.12 * press), look = V3(-0.05 * arm, 0.1, 0.04 * sway),
 		lh = swing(-arm), rh = swing(arm),
 		lf = V3(0.12 + 0.1 * u, 0, -0.12 + 0.3 * u), lt = V3(-0.05, 0, 0),
-		rf = V3(0.34 + 1.5 * out, 0.55 * up, 0.05 + 1.35 * out + 0.35 * up), rt = V3(0.62 * out, 0.25 * out * ease((u - 0.3) / 0.3) + 0.9 * up, 0),
+		rf = V3(0.34 + 1.35 * out, 0.32 * up, 0.05 + 1.2 * out + 0.2 * up), rt = V3(0.62 * out, 0.25 * out * ease((u - 0.3) / 0.3) + 0.3 * up, 0),
 	})
 end
 
 local function glide(t: number, fast: number): Spec
 	local w = sin(t * 1.7)
-	return of({ hip = V3(0.05 * w, -0.5 - 0.12 * fast, 0.12), lean = V3(0.34 + 0.12 * fast, 0, 0.04 * w), back = V3(0.12, 0.05 * w, -0.04 * w), look = V3(0, 0.02, 0),
+	return of({ hip = V3(0.05 * w, -0.36 - 0.1 * fast, 0.1), lean = V3(0.34 + 0.12 * fast, 0, 0.04 * w), back = V3(0.12, 0.05 * w, -0.04 * w), look = V3(0, 0.02, 0),
 		lh = V3(1.15, -1.45 + 0.1 * w, 0.35), rh = V3(1.15, -1.45 - 0.1 * w, 0.35), lf = V3(0.34, 0, -0.3 + 0.08 * w), rf = V3(0.34, 0, 0.28 - 0.08 * w) })
 end
 
@@ -67,7 +67,7 @@ end
 -- Встал боком и режет лёд. side: 1 едет вправо от себя.
 local function brake(t: number, power: number): Spec
 	local shake = 0.03 * sin(t * 47) * power
-	return of({ hip = V3(-0.1, -0.95 + shake, 0.3), lean = V3(0.42, 0, 0), back = V3(0.18, 0.35, -0.24 * power), look = V3(-0.75, 0, 0), tilt = V3(-0.42 * power, 0, 0),
+	return of({ hip = V3(-0.1, -0.46 + shake, 0.2), lean = V3(0.42, 0, 0), back = V3(0.18, 0.35, -0.24 * power), look = V3(-0.75, 0, 0), tilt = V3(-0.42 * power, 0, 0),
 		lh = V3(1.7, 0.45, -0.55), rh = V3(1.35, -0.75, -0.95), lf = V3(0.55, 0, 0.12), rf = V3(0.72, 0, -0.28), lt = V3(0.05, 0, 0), rt = V3(0.05, 0, 0) })
 end
 
@@ -93,7 +93,7 @@ function Skate.ride(m: Move): (string, Spec, number)
 	local w = ease(abs(lean) / 0.55)
 	if w > 0.02 then
 		-- Вправо: левая нога снаружи и сзади, правая рука у льда.
-		local c = of({ hip = V3(0.05, -0.95, 0.15), lean = V3(0.4, -0.15, 0), back = V3(0.2, -0.28, 0.2), look = V3(-0.4, 0.05, -0.1),
+		local c = of({ hip = V3(0.05, -0.4, 0.08), lean = V3(0.4, -0.15, 0), back = V3(0.2, -0.28, 0.2), look = V3(-0.4, 0.05, -0.1),
 			lh = V3(1.6, 0.4, 0.35), rh = V3(1.3, -1.28, -0.35), lf = V3(0.95, 0, 0.35), rf = V3(0.05, 0, -0.35), lt = V3(-0.1, 0, 0) })
 		local keep = if m.push then 0.62 else 1
 		s = mix(s, if lean > 0 then c else Stance.flip(c), w * keep)

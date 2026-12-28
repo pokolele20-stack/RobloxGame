@@ -9,7 +9,7 @@ cd "$(dirname "$0")/../.."
 a=$1; n=${a//,/_}; mkdir -p out/trailer out/preview
 export RBX_VERSION=${RBX_VERSION:-$(cat out/draft)}
 if [ -z "${DRAW:-}" ]; then
-  { cat tools/preview/head.luau tools/promo/trailer/rec.luau; case ${SCENE:-} in doze|hill|tower|drums|spring) sed "s/--ARG/$a/g" tools/preview/scenes/places.luau;; esac; sed "s/--ARG/$a/g" "tools/preview/scenes/${SCENE:-strip}.luau"; } > "out/trailer/$n.luau"
+  { cat tools/preview/head.luau tools/promo/trailer/rec.luau; case ${SCENE:-} in doze|hill|tower|drums|spring|walkrec) sed "s/--ARG/$a/g" tools/preview/scenes/places.luau;; esac; sed "s/--ARG/$a/g" "tools/preview/scenes/${SCENE:-strip}.luau"; } > "out/trailer/$n.luau"
   if [ -n "${OWN:-}" ]; then { cat tools/preview/own.luau; sed 's/game:GetService("Players"):CreateHumanoidModelFromDescription(/OwnBody(/g' "out/trailer/$n.luau"; } > "out/trailer/$n.own"; mv "out/trailer/$n.own" "out/trailer/$n.luau"; fi
   bash tools/roblox/run_luau.sh "out/trailer/$n.luau" > "out/trailer/$n.log" 2>&1 || { head -c 1500 "out/trailer/$n.log"; exit 1; }
   python3 -I tools/promo/trailer/tape.py "out/trailer/$n"

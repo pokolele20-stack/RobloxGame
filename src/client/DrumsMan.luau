@@ -35,6 +35,10 @@ Man.arm = arm
 Man.TALL = V3(0, 3.02, -2.2)
 Man.FACE = CF(0, 1.55, -4.05) * A(math.rad(52), 0, 0) -- ось бочки, шкура на 2,35 вверх
 Man.STICK = 1.7
+-- Где лежат ручки, пока никто не играет: колотушки на шкуре ручками к игроку, крышки на жерди. В осях места.
+function Man.rest(i: number, side: number): CFrame
+	return if i == 2 then Man.FACE * CF(0.78 * side, 2.52, 1.0) * A(0.12, -0.3 * side, 0) else CF(0.85 * side, 1.55, -2.1) * A(0.12, pi, 0)
+end
 Man.BONGO = { V3(-0.86, 2.24, -1.75), V3(0.86, 2.34, -1.75) }
 
 -- Общее настроение: что сейчас с фразой. hush: замерли с поднятыми руками, after: секунда от общего удара.
@@ -65,6 +69,13 @@ end
 -- 1. Батут
 ---------------------------------------------------------------------------
 local TOP = Rules.TOP[1]
+-- Прыжки: ножницы (рука против ноги), пятки назад с прогибом, ноги врозь, винт вытянувшись.
+local LEAPS = {
+	of({ hip = V3(0, -0.05, 0), lean = V3(-0.04, 0, 0), back = V3(-0.05, 0.3, 0), look = V3(0, 0.15, 0), lh = V3(0.9, 0.5, 1.0), rh = V3(0.6, 0.9, -1.3), lf = V3(0.42, 0.45, -1.15), rf = V3(0.42, 0.5, 1.1), lt = V3(0.1, 0.5, 0), rt = V3(0.1, 0.9, 0) }),
+	of({ hip = V3(0, 0, -0.1), lean = V3(-0.12, 0, 0), back = V3(-0.22, 0, 0), look = V3(0, 0.35, 0), lh = V3(0.9, 1.5, 0.1), rh = V3(0.9, 1.5, 0.1), lf = V3(0.45, 0.75, 0.95), rf = V3(0.45, 0.75, 0.95), lt = V3(0, 0.9, 0), rt = V3(0, 0.9, 0) }),
+	of({ hip = V3(0, -0.05, 0), lean = V3(0.12, 0, 0), back = V3(0.1, 0, 0), look = V3(0, 0.1, 0), lh = V3(1.5, 0.45, -0.7), rh = V3(1.5, 0.45, -0.7), lf = V3(1.5, 0.55, -0.35), rf = V3(1.5, 0.55, -0.35), lt = V3(0.5, 0.2, 0), rt = V3(0.5, 0.2, 0) }),
+	of({ back = V3(-0.05, 0, 0), look = V3(0, 0.1, 0), lh = V3(-0.55, 0.1, -0.95), rh = V3(-0.55, -0.1, -0.95), lf = V3(0.3, 0.1, -0.05), rf = V3(0.24, 0.16, 0.1), lt = V3(0, 0.7, 0), rt = V3(0, 0.7, 0) }),
+}
 local function jump(b: number, phrase: number, u: Body, m: Mood, on: number): Out
 	local last, next_ = Rules.near(1, b, phrase, 0)
 	local e, left = (b - last.at) * Rules.BEAT, (next_.at - b) * Rules.BEAT
@@ -78,7 +89,7 @@ local function jump(b: number, phrase: number, u: Body, m: Mood, on: number): Ou
 	local squash = if e < press then sin(pi * e / press) else 0
 	local ready = ease((0.16 - left) / 0.16) -- ноги ищут шкуру
 	local big = next_.power > 1.5
-	local tuck = bell(fly, 0.05, 0.3, 0.55, 0.85) * (if big then 0 else 1)
+	local open = bell(fly, 0.04, 0.3, 0.6, 0.88) * (if big then 0 else 1) -- фигура в воздухе: раскрылся и собрался к шкуре
 	local star = (if big then bell(fly, 0.1, 0.35, 0.8, 0.97) else 0)
 	local glad = cheer(b, m)
 	local sag = lost(b, m)
@@ -91,16 +102,18 @@ local function jump(b: number, phrase: number, u: Body, m: Mood, on: number): Ou
 		lean = V3(0.22 * squash - 0.1 * air, 0, 0), back = V3(0.18 * squash - 0.15 * star, 0, 0), look = V3(0, -0.25 * squash + 0.2 * star, 0),
 		lh = V3(0.5, -1.2, 0.5):Lerp(V3(0.75, 1.2 + 0.2 * wave, -0.2), air ^ 0.5):Lerp(V3(1.35, 1.35, 0), star),
 		rh = V3(0.5, -1.2, 0.5):Lerp(V3(0.75, 1.2 - 0.2 * wave, -0.2), air ^ 0.5):Lerp(V3(1.35, 1.35, 0), star),
-		lf = V3(0.6, 0, 0):Lerp(V3(0.5, 1.25, -0.35), tuck):Lerp(V3(1.45, 0.35, 0), star),
-		rf = V3(0.6, 0, 0):Lerp(V3(0.5, if n % 2 == 0 then 1.25 else 0.55, if n % 2 == 0 then -0.35 else 0.5), tuck):Lerp(V3(1.45, 0.35, 0), star),
+		lf = V3(0.6, 0, 0):Lerp(V3(1.45, 0.35, 0), star), rf = V3(0.6, 0, 0):Lerp(V3(1.45, 0.35, 0), star),
 		lt = V3(0.15, 0.5 * air * (1 - ready), 0), rt = V3(0.15, 0.5 * air * (1 - ready), 0),
 	})
+	if open > 0 then
+		s = mix(s, if twist ~= 0 then LEAPS[4] else LEAPS[n % 3 + 1], open)
+	end
 	if glad > 0 or sag > 0 then
 		s.lh = s.lh:Lerp(V3(0.75, 1.55, -0.2 + 0.2 * sin(b * 9)), glad):Lerp(V3(0.35, -1.75, -0.1), sag)
 		s.rh = s.rh:Lerp(V3(0.75, 1.55, -0.2 - 0.2 * sin(b * 9)), glad):Lerp(V3(0.6, 1.1, -0.25), sag)
 		s.look += V3(0.7 * sin((b - 25.2) * 2.6) * sag, 0.4 * glad, 0.15 * sag)
 	end
-	return { at = CF(0, y, 0) * A(0, twist, 0), s = s, o = { quick = true, sunk = air > 0.02 or squash > 0, ground = 0 }, name = "jump", tools = 0 }
+	return { at = CF(0, y, 0) * A(0, twist, 0), s = s, o = { quick = true, sunk = air > 0.02 or squash > 0, ground = 0, air = if e > press then 1 - ready else 0 }, name = "jump", tools = 0 }
 end
 
 ---------------------------------------------------------------------------
@@ -165,7 +178,7 @@ local function bongo(b: number, phrase: number, u: Body, m: Mood, on: number): O
 		hip = V3(0.06 * roll, 0, 0), lean = V3(0.2 + 0.05 * down - 0.2 * m.hush - 0.15 * glad, 0, 0.07 * roll),
 		back = V3(0.06 * down, (ru - lu) * 0.3, 0.09 * roll), look = V3(0.22 * roll + 0.75 * sin((b - 25.2) * 2.6 + 1) * sag, -0.3 + 0.34 * bob + 0.35 * glad + 0.25 * m.hush, -0.14 * roll),
 		lh = V3(0.4, 0, -1.3), rh = V3(0.4, 0, -1.3),
-		lf = V3(1.5, 0.92, -1.1), rf = V3(1.5, 0.92, -1.1), lt = V3(0.45, 0, 0), rt = V3(0.45, 0.28 * (1 - tap), 0),
+		lf = V3(1.42, 1.02 / u.k, -0.34), rf = V3(1.42, 1.02 / u.k, -0.34), lt = V3(0.95, 0, 0), rt = V3(0.95, 0.28 * (1 - tap), 0),
 	})
 	local hop = 0.35 * glad * max(0, sin(b * pi * 2)) + 0.25 * m.slam
 	return { at = CF(0, SEAT + 0.42 * u.k - u.stand + hop, 0.15), s = s, o = o, name = "bongo", tools = 0 }
@@ -211,7 +224,11 @@ local function lids(b: number, phrase: number, u: Body, m: Mood, on: number): Ou
 		lh = V3(1.0, 0.4, -0.8), rh = V3(1.0, 0.4, -0.8),
 		lf = V3(0.5, 0.75 * turning, 0.1 + 0.35 * turning), rf = V3(0.5 * (1 - turning), 1.6 * turning * (1 - turning), -0.1 * (1 - turning)), lt = V3(0.15, 0.7 * turning, 0), rt = V3(0.15, 0.25 * turning, 0),
 	})
-	return { at = CF(0, 0, 0) * A(0, spin, 0), s = s, o = o, name = "lids", tools = 1 }
+	-- Кисти заданы в осях места, поэтому в развороте едут вместе с телом.
+	for _, g in { o.lh, o.rh } do
+		g.at = A(0, spin, 0) * g.at
+	end
+	return { at = A(0, spin, 0), s = s, o = o, name = "lids", tools = 1 }
 end
 
 local PLAY = { jump, tall, bongo, lids }
@@ -232,10 +249,21 @@ function Man.play(i: number, now: number, t: number, walk: number, start: CFrame
 		return { at = w.at, s = of({ hip = V3(0.06 * w.sway, -0.12 + 0.1 * w.bob, 0), lean = V3(0.12, 0, 0.04 * w.sway), back = V3(0, 0.2 * w.sway, 0), lh = V3(0.4, -1.55, -0.75 * w.sway - 0.2), rh = V3(0.4, -1.55, 0.75 * w.sway - 0.2), lf = w.lf, rf = w.rf, lt = w.lt, rt = w.rt }), o = { quick = true }, name = "walk", soft = 0.14, tools = 0 }
 	end
 	local e = t - walk
-	local on = ease(e / TAKE)
+	local tool = i == 2 or i == 4
+	local on = if tool then ease((e - Rules.GRIP) / Rules.LIFT) else ease(e / TAKE)
 	local out = PLAY[i](b, phrase, u, m, on)
 	local o = out.o
-	if e < TAKE then
+	if tool and e < Rules.GRIP + Rules.LIFT then
+		-- Наклонился, взялся за ручки, вес пошёл в руки, поднял
+		local down = ease(e / (Rules.GRIP * 0.8))
+		local tug = bell(e, Rules.GRIP * 0.75, Rules.GRIP, Rules.GRIP + 0.08, Rules.GRIP + 0.3)
+		local reach = of({ hip = V3(0, -0.3 - 0.16 * tug, 0.32 + 0.1 * tug), lean = V3(if i == 4 then 0.62 else 0.3, 0, 0), back = V3(if i == 4 then 0.3 else 0.16, 0, 0), look = V3(0, -0.45, 0), lh = V3(0.3, -0.7, -1.2), rh = V3(0.3, -0.7, -1.2), lf = V3(0.6, 0, -0.35), rf = V3(0.6, 0, 0.3), lt = V3(0.15, 0, 0), rt = V3(0.25, 0.1, 0) })
+		out.s = mix(mix(REST, reach, down), out.s, on)
+		local held = ease((e - 0.06) / (Rules.GRIP - 0.14))
+		for side, g in { [-1] = o.lh, [1] = o.rh } :: any do
+			g.at, g.w = Man.rest(i, side).Position:Lerp(g.at, on), held
+		end
+	elseif e < TAKE then
 		local v = clamp(e / TAKE, 0, 1)
 		if i == 1 or i == 3 then
 			-- Прыжок на место дугой
@@ -253,8 +281,6 @@ function Man.play(i: number, now: number, t: number, walk: number, start: CFrame
 				out.s.lf += up
 				out.s.rf += up
 			end
-		else
-			out.s = mix(REST, out.s, on)
 		end
 	end
 	if i == 3 and e >= TAKE then -- сел, и только потом опустил ноги

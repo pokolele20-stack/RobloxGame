@@ -25,9 +25,8 @@ local FIRE = CF(Rules.FIRE)
 local folder: Folder
 type Skin = { part: BasePart, size: Vector3, rel: CFrame, rim: CFrame, r: number, deep: number, seat: number, side: number }
 local skins: { Skin } = {}
-type Tool = { model: Model, rest: CFrame, seat: number, side: number }
+type Tool = { model: Model, rest: CFrame, seat: number, side: number, off: Vector3?, last: CFrame?, fly: number }
 local tools: { Tool } = {}
-local held = { 0, 0, 0, 0 } -- насколько предметы места уже в руках
 local flame: Rig.Rig? = nil
 local eyes: { [string]: { BasePart } } = { Shut = {}, Open = {} }
 local light: PointLight? = nil
@@ -88,8 +87,8 @@ local function build(parent: Folder, todo: { () -> () })
 	table.insert(todo, function()
 		for _, side in { -1, 1 } do
 			local s = Rules.seat(2)
-			table.insert(tools, { model = thing("drum_mallet"), rest = s * CF(2.35 * side, 1.35, -3.2) * A(-0.5, 0.2 * side, 0), seat = 2, side = side })
-			table.insert(tools, { model = thing("drum_lid", 0.62), rest = Rules.seat(4) * CF(0.85 * side, 1.55, -2.1) * A(0.12, pi, 0), seat = 4, side = side })
+			table.insert(tools, { model = thing("drum_mallet"), rest = s * Man.rest(2, side), seat = 2, side = side, fly = 0 })
+			table.insert(tools, { model = thing("drum_lid", 0.62), rest = Rules.seat(4) * Man.rest(4, side), seat = 4, side = side, fly = 0 })
 		end
 		for _, t in tools do
 			t.model:PivotTo(t.rest)
@@ -153,7 +152,7 @@ local function crew()
 	for i = 1, Rules.SEATS do
 		local one = who[i]
 		local m = one and one.mark
-		if m and now - m.at > m.b + Rules.TAKE * 0.6 then
+		if m and now - m.at > m.b + (if i == 2 or i == 4 then Rules.GRIP + 0.8 * Rules.LIFT else 0.6 * Rules.TAKE) then
 			table.insert(seats, i)
 		end
 	end
@@ -365,7 +364,7 @@ local function step(dt: number, now: number)
 			end
 		end
 		if light then
-			light.Brightness = if s.gone then 0 else heat * (1.1 + 1.9 * exp(-7 * (b % 1) * Rules.BEAT) + 2.5 * mood.slam) * (0.7 + 0.14 * n)
+			light.Brightness = if s.gone then 0 else heat * (0.55 + 0.6 * exp(-7 * (b % 1) * Rules.BEAT) + 0.8 * mood.slam) * (0.7 + 0.1 * n)
 		end
 	end
 	-- Зайцы: чем больше играют, тем больше их в норах. Выглядывают на слабую долю, в тишине торчат одни уши.
@@ -388,41 +387,55 @@ local function step(dt: number, now: number)
 		hare:place(FIRE * A(0, a, 0) * CF(0, y * heat - 2.6 * (1 - heat), 15.6) * A(-2 * pi * ease(if fly > 0 then e / 1.2 else 0), 0.35 * sin(b * pi / 2 + i), 0.16 * sin(b * pi)))
 	end
 end
--- Колотушки и крышки: в руках или на своих местах
+-- Колотушки и крышки: лежат, пока кисть не взялась за ручку, дальше едут с кистью. Ушёл: бросает их через голову обратно на место.
+local TOSS = 0.62
 local function after(dt: number, now: number)
 	if still > 4 then
 		return
 	end
 	local b, phrase = Rules.beat(now)
-	for i = 1, Rules.SEATS do
-		held[i] += ((if table.find(seats, i) then 1 else 0) - held[i]) * (1 - exp(-dt * 14))
-	end
 	for _, t in tools do
-		local w = held[t.seat]
-		local one = who[t.seat]
-		local at = t.rest
-		if one and w > 0.01 then
-			local hand = Stance.hand(one.doll, if t.side < 0 then "L" else "R")
-			if hand then
-				local p = hand.Position
-				local seat = Rules.seat(t.seat)
-				local to: CFrame
-				if t.seat == 2 then
-					local arm = Man.arm(2, b, phrase, t.side)
-					local hit = seat * (Man.TALL + V3(0.62 * t.side, 0, 0))
-					local up = clamp(arm.up * arm.high, 0, 1)
-					local back = seat:VectorToWorldSpace(V3(-0.25 * t.side, 0.75, 0.75)).Unit
-					local dir = (hit - p).Unit:Lerp(back, ease(up * 1.15))
-					to = CFrame.lookAt(p, p + dir)
-				else
-					local other = Stance.hand(one.doll, if t.side < 0 then "R" else "L")
-					local q = if other then other.Position else p + V3(1, 0, 0)
-					to = if (q - p).Magnitude > 0.05 then CFrame.lookAt(p, q) else hand
-				end
-				at = t.rest:Lerp(to, ease(w))
+		local one, rest = who[t.seat], t.rest
+		local m = one and one.mark
+		local e = if m then now - m.at - m.b - Rules.GRIP else -1
+		local hand = if one and e >= 0 then Stance.hand(one.doll, if t.side < 0 then "L" else "R") else nil
+		local at = rest
+		if one and hand then
+			local p = hand.Position
+			local seat = Rules.seat(t.seat)
+			local to: CFrame
+			if t.seat == 2 then
+				local arm = Man.arm(2, b, phrase, t.side)
+				local hit = seat * (Man.TALL + V3(0.62 * t.side, 0, 0))
+				local up = clamp(arm.up * arm.high, 0, 1)
+				local back = seat:VectorToWorldSpace(V3(-0.25 * t.side, 0.75, 0.75)).Unit
+				local dir = (hit - p).Unit:Lerp(back, ease(up * 1.15))
+				to = CFrame.lookAt(p, p + dir)
+			else
+				local other = Stance.hand(one.doll, if t.side < 0 then "R" else "L")
+				local q = if other then other.Position else p + V3(1, 0, 0)
+				to = if (q - p).Magnitude > 0.05 then CFrame.lookAt(p, q) else hand
 			end
-		elseif w > 0.01 then
-			at = t.model:GetPivot():Lerp(t.rest, 1 - w)
+			t.off = t.off or rest.Position - p
+			local w = ease(e / Rules.LIFT)
+			at = CF(p + (t.off :: Vector3) * (1 - w)) * rest.Rotation:Lerp(to.Rotation, w)
+			t.last, t.fly = at, 0
+		elseif t.last then
+			t.fly += dt
+			t.off = nil
+			local u, from = t.fly / TOSS, t.last :: CFrame
+			if u < 1 then
+				at = CF(from.Position:Lerp(rest.Position, u) + V3(0, 7 * u * (1 - u), 0)) * from.Rotation:Lerp(rest.Rotation, ease(u)) * A(-2 * pi * u, 0, 0)
+			else
+				if t.fly - dt < TOSS then
+					hear(rest.Position, if t.seat == 2 then "knock" else "glass", 1.1 + 0.1 * t.side, 0.35)
+				end
+				local s = t.fly - TOSS -- лёг и покачался
+				at = rest * CF(0, 0.12 * exp(-7 * s) * abs(sin(16 * s)), 0) * A(0.22 * exp(-6 * s) * sin(19 * s), 0, 0)
+				if s > 0.8 then
+					t.last = nil
+				end
+			end
 		end
 		t.model:PivotTo(at)
 	end

@@ -72,20 +72,20 @@ function Man.climb(roll: number, walk: number, t: number, start: CFrame, b: Body
 	local rf, rb = rung(0)
 	local top = Rules.TOP + 2.6 -- выше ступеней нет, держатся за концы жердей
 	local ladder = Rules.LADDER
-	local base = CF(0, y, ladder + 1.18 * b.k)
+	local base = CF(0, y, ladder + 0.92 * b.k)
 	local shake = fear * 0.05 * sin(e * 43)
 	local s: any = of({
-		hip = V3(0.13 * sin(p * pi) + shake, -0.34 * b.k + 0.05 * sin(p * 2 * pi), 0.25 - 0.3 * fear),
+		hip = V3(0.13 * sin(p * pi) + shake, -0.12 * b.k + 0.05 * sin(p * 2 * pi), 0.12 - 0.15 * fear),
 		lean = V3(0.12 + 0.12 * fear, 0, 0.07 * sin(p * pi)),
 		back = V3(0.05, 0.16 * sin(p * pi), shake),
 		look = V3(0, 0.45, 0):Lerp(V3(0.75, -0.75, 0.2 + shake * 2), fear),
 	})
 	local function foot_(r: number, lift: number): Vector3 -- стопа на ступени под телом
 		local h = max(0, (r + STARTS) * H - y)
-		return V3(0.42, min(h, 2.3 * b.k) / b.k, (-1.02 + 0.45 * lift) / b.k)
+		return V3(0.52, min(h, 2.3 * b.k) / b.k, (-0.76 + 0.4 * lift) / b.k)
 	end
 	s.lf, s.rf = foot_(lf, lb), foot_(rf, rb)
-	s.lt, s.rt = V3(0.25, 0.1, 0), V3(0.25, 0.1, 0)
+	s.lt, s.rt = V3(0.4, 0.1, 0), V3(0.4, 0.1, 0)
 	local o: any = { quick = true, sunk = true, ground = -50, step = true }
 	local function grip(r: number, lift: number, x: number): any
 		local h = (r + (if b.k > 0.9 then 3 else 2)) * H
@@ -123,7 +123,7 @@ function Man.bar(d: number): Vector3
 	return V3(0, Rules.rope(d) - Rules.BAR, -d)
 end
 local function bars(o: any, at: CFrame, b: Body, w: number)
-	local x = min(0.95, 0.8 * b.k + 0.1)
+	local x = min(1.12, 0.8 * b.k + 0.27) -- на ширине плеч: уже руки выворачивало
 	o.lh = { at = Y * (at * V3(-x, 0, 0)), w = w }
 	o.rh = { at = Y * (at * V3(x, 0, 0)), w = w }
 end
@@ -148,8 +148,8 @@ function Man.wait(i: number, from: number, walk: number, t: number, start: CFram
 		local peek = bell(c, 0.6, 1.0, 1.7, 2.0) -- глянул вниз, отшатнулся
 		local back = bell(c, 1.75, 1.95, 2.2, 2.6)
 		local wave = bell(c, 3.0, 3.3, 4.4, 4.8)
-		s.hip += V3(0, -0.12 * bounce, 0.25 * back)
-		s.lean = V3(0.22 * peek - 0.2 * back, 0, 0.05 * sin(e * 2.1))
+		s.hip += V3(0, -0.12 * bounce, 0.25 * back + 0.35 * peek) -- выглядывает под ручкой, головой в неё не лезет
+		s.lean = V3(0.16 * peek - 0.2 * back, 0, 0.05 * sin(e * 2.1))
 		s.look = V3(-0.5 * wave, -0.75 * peek + 0.35 * back, 0)
 		s.lt, s.rt = V3(-0.25 * bounce, 0, 0), V3(-0.25 * bounce, 0.15 * bounce, 0)
 		-- Ждёт гуся: руки вверху, хватает воздух; прилетел, взялся
@@ -253,11 +253,11 @@ local function drive(n: number, i: number, t: number, bodies: { Body }, ready: n
 		if i == 1 then
 			bars(o, CF(Man.bar((Rules.gone(n, t)))), b, ready)
 		else
-			local ahead = Rules.spot(i - 1) * CF(0, -0.35 * crouch, 0.4 * crouch - 0.4 * go)
+			local ahead = Rules.spot(i - 1) * CF(0, -0.35 * crouch, 0.4 * crouch - (0.4 + Rules.BACK) * go)
 			o.lh = { at = Y * (ahead * V3(-0.48 * front, 2.8 * front, 0.62 * front)), w = 1 - go }
 			o.rh = { at = Y * (ahead * V3(0.48 * front, 2.8 * front, 0.62 * front)), w = 1 - go }
 		end
-		return { at = Y * spot * CF(0, 0, -0.35 * go), s = s, o = o, name = "ready", soft = 0.12 }
+		return { at = Y * spot * CF(0, 0, -(0.35 + Rules.BACK) * go), s = s, o = o, name = "ready", soft = 0.12 }
 	end
 	local hand, rot, v = Man.link(n, i, t, bodies)
 	local c = pocket(b, hand, rot, i)
@@ -265,7 +265,7 @@ local function drive(n: number, i: number, t: number, bodies: { Body }, ready: n
 	local u = clamp((t - away) / (0.34 + 0.1 * (i - 1)), 0, 1)
 	if u < 1 then
 		-- Сдёрнуло с края: сперва вперёд, потом вниз, иначе прошёл бы сквозь настил
-		local a = spot * CF(0, b.stand - 0.2, -0.35)
+		local a = spot * CF(0, b.stand - 0.2, -0.35 - Rules.BACK)
 		local wz, wy = ease(u), ease((u - 0.28) / 0.44) -- ныряет под переднего, а не сквозь него
 		local p = V3(c.X * wz, a.Y + (c.Y - a.Y) * wy, a.Z + (c.Z - a.Z) * wz)
 		c = CF(p) * CF():Lerp(c.Rotation, ease(u)) * (if i > 1 then A(-0.9 * sin(pi * u), 0, 0) else CF())

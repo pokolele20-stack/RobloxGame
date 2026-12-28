@@ -169,10 +169,18 @@ function Gait.step(g: Gait, dt: number, at: CFrame, vel: Vector3, floor: number?
 	local clock = g.clock
 	local breath = sin(clock * 1.9)
 	local bob = -mix(e, -0.09, 0.11, 0.16) * cos(2 * pi * (phase * 2 - duty * mix(e, 1, 0.8, 0.6))) * go * ground * k
-	local lean = mix(e, 0.05 * go, 0.27, 0.72) * (if ahead > 0 then 0.35 + 0.65 * ahead else 0.35 + 0.45 * ahead)
+	local lean = mix(e, 0.05 * go, 0.2, 0.44) * (if ahead > 0 then 0.35 + 0.65 * ahead else 0.35 + 0.45 * ahead)
 	local shove = push * ((0.45 + 1.2 * clamp(push:Dot(dir) - 0.15, 0, 1) * ground) * min(1, 0.8 / max(0.01, push.Magnitude)))
 	shove = shove:Lerp(at:VectorToObjectSpace(g.slow) * (-0.42 / max(1, g.slow.Magnitude)), g.brace)
-	local tiltTo = (dir * lean * (1 - 0.6 * g.fly) + shove * (1 - 0.7 * g.fly)) + V3(0, 0, -(0.12 * jump + 0.3 * fall) * g.fly - clamp(g.low / long - 0.2, 0, 0.4) * 1.3 * (1 - g.brace))
+	-- В повороте кренится внутрь чуть-чуть, а вместе с наклоном вперёд не больше трети прямого угла: иначе корпус ложится, а ноги остаются.
+	local aside = shove:Dot(side)
+	shove += side * (clamp(aside * 0.6, -0.2, 0.2) - aside)
+	local bow = dir * lean * (1 - 0.6 * g.fly) + shove * (1 - 0.7 * g.fly)
+	local much = bow.Magnitude
+	if much > 0.36 then
+		bow *= (0.36 + 0.2 * (1 - exp((0.36 - much) / 0.2))) / much
+	end
+	local tiltTo = bow + V3(0, 0, -(0.12 * jump + 0.3 * fall) * g.fly - clamp(g.low / long - 0.2, 0, 0.4) * 1.3 * (1 - g.brace))
 	g.tiltV += ((tiltTo - g.tilt) * 300 - g.tiltV * 32) * dt
 	g.tilt += g.tiltV * dt
 	local tilt = g.tilt
@@ -276,7 +284,7 @@ function Gait.step(g: Gait, dt: number, at: CFrame, vel: Vector3, floor: number?
 			local far = soft(p.Y) * long
 			return hip + dir * (sin(p.X) * far) + V3(0, -cos(p.X) * far, 0) + side * p.Z
 		end
-		local line = (A(0, g.hip, 0) * V3(b.hips[i].X * mix(e, 0.95, 0.75, 0.55), 0, 0) + V3(-tilt.X, 0, 0) * 0.5 * k - hip):Dot(side) -- на бегу стопы ближе к одной линии, в повороте выносятся наружу
+		local line = (A(0, g.hip, 0) * V3(b.hips[i].X * mix(e, 0.95, 0.86, 0.76), 0, 0) + V3(-tilt.X, 0, 0) * 0.5 * k - hip):Dot(side) -- на бегу стопы ближе к одной линии, в повороте выносятся наружу
 		local q = max(0, (u - duty) / (1 - duty))
 		local function free(at_: number): Vector3
 			local p = swing(legs, at_)

@@ -1,7 +1,7 @@
 -- Барабаны. Дела: play1…play4 подошёл и играет, solo1…solo4 посреди партии, slam общий удар (_out погас, иначе взлёт), look вид. _four: играют четверо, _two двое.
 local Rules = require(Shared.Drums)
 base = CF(Rules.FIRE)
-VIEW = { side = { V3(13, 7, -13), V3(0, 3.5, 3), 60 }, wide = { V3(20, 24, -30), V3(0, 2, 0), 55 }, near = { V3(5, 4.6, -5.6), V3(0, 3, 0), 50 }, prof = { V3(9, 4.2, 0.5), V3(0, 3.2, -0.8), 45 }, fire = { V3(0, 5.5, -13), V3(0, 5.5, 0), 50 }, back = { V3(-6, 6, 9), V3(0, 3, 0), 55 } }
+VIEW = { leap = { V3(12, 6, -5), V3(0, 6.6, 0), 55 }, side = { V3(13, 7, -13), V3(0, 3.5, 3), 60 }, wide = { V3(20, 24, -30), V3(0, 2, 0), 55 }, near = { V3(5, 4.6, -5.6), V3(0, 3, 0), 50 }, prof = { V3(9, 4.2, 0.5), V3(0, 3.2, -0.8), 45 }, fire = { V3(0, 5.5, -13), V3(0, 5.5, 0), 50 }, back = { V3(-6, 6, 9), V3(0, 3, 0), 55 } }
 local i = tonumber(string.match(what, "%d")) or 1
 yaw0 = Rules.ANGLES[i]
 local list = { me }
@@ -14,7 +14,7 @@ extra = function(put)
 	for _, m in Rig.root:GetDescendants() do if m:IsA("BasePart") and (string.find(m.Parent.Name, "drum_mallet") or string.find(m.Parent.Name, "drum_lid") or string.find(m.Parent.Name, "drum_skin")) then table.insert(o.things, { m.Parent.Name, put(m) }) end end
 	return o
 end
-if view == "near" or view == "prof" or view == "back" then follow = function() return Rules.seat(i) end end
+if view == "near" or view == "prof" or view == "back" or view == "leap" then follow = function() return Rules.seat(i) end end
 -- Часы сцены ставим на нужную долю фразы
 local want = if has("out") then "out" else "leap"
 local function to(beat)
