@@ -306,7 +306,7 @@ PART.frost_narwhal = {
 		end
 		-- Бочка на горке, на снегу перекат на спину и обратно: лежит кверху брюхом и болтает плавниками.
 		local belly = turn(30.6, 31.3) * (1 - turn(33.2, 33.9)) + turn(1.2, 1.9) * (1 - turn(4.4, 5.1))
-		out.Body = V3(0.05 * sin(t * 1.6), 0, (2 * pi * turn(15.6, 17) + 0.86 * pi * belly) * w)
+		out.Body = V3(0.05 * sin(t * 1.6), 0, (2 * pi * (if t < 17 then turn(15.6, 17) else 0) + 0.86 * pi * belly) * w) -- полный оборот и есть ноль, иначе на зов он крутил бы бочку назад
 		local wave, row1 = sin(t * 2.6), sin(t * 9) * belly
 		for side, s in { L = -1, R = 1 } :: { [string]: number } do
 			local fold = 0.9 * hill(t, 15.4, 15.8, 16.8, 17.2)
@@ -1355,7 +1355,7 @@ function Life.wrap(yard: Yard, role: string, rig: Rig.Rig, path: (number) -> Act
 	local act = Acting.new(yard.base * CF(0, Rules.FLOOR, 0))
 	local limb = {}
 	for _, node in rig.nodes :: any do
-		if string.sub(node.name, 1, 3) == "Leg" or string.sub(node.name, 1, 4) == "Wing" then
+		if string.sub(node.name, 1, 3) == "Leg" or string.sub(node.name, 1, 4) == "Wing" or string.find(node.name, "^Arm%a3$") then -- у того, кто ходит на руках, ладонь ставится как стопа
 			table.insert(limb, node)
 		end
 	end
