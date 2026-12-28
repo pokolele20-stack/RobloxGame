@@ -28,8 +28,12 @@ real.HumanoidRootPart.Anchored = true
 real:PivotTo(CF(0, -300, 0))
 char:Destroy()
 -- Поляна чистая: ёлки и сугробы долины с неё убраны, дальнее мелкое не пишется.
+if not STILL then -- чужой зверь убирается целиком: без одной кости просмотр не нарисует и остальных
+	for _, m in WS:GetDescendants() do if m:IsA("Model") and m:GetAttribute("Skin") and m.Parent and G0:PointToObjectSpace(m:GetPivot().Position).Magnitude > 110 then m:Destroy() end end
+end
+local function skinned(m) while m and m ~= WS do if m:GetAttribute("Skin") then return true end m = m.Parent end return false end
 for _, m in Rig.root:GetDescendants() do
-	if m:IsA("BasePart") and m.Parent then
+	if m:IsA("BasePart") and m.Parent and not skinned(m) then
 		local up = m:FindFirstAncestorWhichIsA("Model")
 		local p = G0:PointToObjectSpace(if up and up ~= WS and #up:GetChildren() < 40 then up:GetPivot().Position else m.Position)
 		local small = max(m.Size.X, m.Size.Z) < 60
