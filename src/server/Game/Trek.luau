@@ -71,14 +71,20 @@ local function sit(player: Player, kind: string, plot: number)
 	if kind ~= "sit" or not host or stage == 0 or not near(player, plot, "wheel") then
 		return
 	end
+	-- Ближнее из свободных: к дальнему пришлось бы идти сквозь середину.
+	local at, spun = Bluff.at(plot, "wheel"), Bluff.readSpin(host:GetAttribute("Spin") :: string?)
+	local best, close = nil :: number?, math.huge
 	for i = 1, Rules.SEATS[stage] do
-		local a = Bluff.pack(plot, i)
-		if not seats[a] then
-			seats[a] = player
-			Places.set(player, "wheel", "sit", a, math.clamp((Places.far(player, Bluff.at(plot, "wheel").Position) - 8) / Bluff.WALK, 0.35, 2.4))
-			spin(plot)
-			return
+		local far = Places.far(player, at * Bluff.ride(stage, i, (Bluff.turn(spun, Places.now() + 1))).Position)
+		if not seats[Bluff.pack(plot, i)] and far < close then
+			best, close = i, far
 		end
+	end
+	if best then
+		local a = Bluff.pack(plot, best)
+		seats[a] = player
+		Places.set(player, "wheel", "sit", a, math.clamp((close - 3) / Bluff.WALK, 0.35, 2.4))
+		spin(plot)
 	end
 end
 local function off(list: { [number]: Player }): (Player, Places.Busy) -> ()

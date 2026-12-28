@@ -26,14 +26,28 @@ function Bluff.at(plot: number, id: string): CFrame
 	return Bluff.frame(plot) * CF(p[1] * m, if id == "stand" then 0.45 - Bluff.HIGH else 0.12, p[2]) * A(0, math.rad(p[3]) * m, 0)
 end
 
--- Карусель: место i на ступени stage, пока она не повернулась. Нечётные и чётные идут через одно, чтобы двое сели друг против друга.
-local ORDER = { { 1, 2 }, { 1, 3, 2, 4 }, { 1, 4, 2, 5, 3, 6 } }
+-- Карусель: место i на ступени stage, пока она не повернулась. ORDER: первые двое садятся друг против друга.
+local ORDER = { { 0, 1 }, { 0, 2, 1, 3 }, { 0, 3, 1, 4, 2, 5 } }
+local WAY = { -1, -1, 1 } -- санки первых ступеней смотрят по часовой, резные звери против
+local RING, TOP = { 8.1, 7.7, 8.9 }, { 2.45, 2.55, 7.0 } -- середина места и верх сиденья
+Bluff.RIM = { 11.6, 11.6, 14.6 } -- где встают перед прыжком в седло
 function Bluff.seat(stage: number, i: number): CFrame
-	local n = Trek.SEATS[stage]
-	local k = ORDER[stage][i] - 1
-	local a = 2 * math.pi * k / n + (if stage == 1 then math.pi / 2 elseif stage == 2 then math.pi / 4 else math.pi / 6)
-	local r, y = if stage == 1 then 8.1 elseif stage == 2 then 8.4 else 8.9, if stage == 1 then 1.9 elseif stage == 2 then 2.4 else 6.2 + 0.9 * (k % 2)
-	return A(0, a, 0) * CF(0, y, -r) * A(0, -math.pi / 2, 0) -- лицом по ходу
+	local k = ORDER[stage][i]
+	local a = 2 * math.pi * k / Trek.SEATS[stage] + (if stage == 1 then math.pi else if stage == 2 then math.pi / 4 else math.pi / 6)
+	local at = V3(-RING[stage] * math.cos(a), TOP[stage] + (if stage == 3 then 0.9 * (k % 2) else 0), RING[stage] * math.sin(a))
+	local way = V3(math.sin(a), 0, math.cos(a)) * WAY[stage]
+	return CFrame.lookAt(at, at + way) * CF(0, 0, if stage == 3 then 1.05 else 0) -- верхом сидят позади шеста
+end
+-- Насколько подскочил резной зверь на этом повороте. k: номер детали с нуля.
+function Bluff.bob(k: number, turn: number): number
+	return 0.5 * math.sin(3 * turn + k * 2.1)
+end
+-- Поворот самой постройки и место, повёрнутое вместе с ней.
+function Bluff.yaw(stage: number, turn: number): number
+	return WAY[stage] * turn
+end
+function Bluff.ride(stage: number, i: number, turn: number): CFrame
+	return A(0, WAY[stage] * turn, 0) * CF(0, if stage == 3 then Bluff.bob(ORDER[3][i], turn) else 0, 0) * Bluff.seat(stage, i)
 end
 -- Ход карусели строкой у хозяина: с какой секунды, какой был угол, с какой скорости и на какую переходит.
 export type Spin = { at: number, turn: number, from: number, to: number }

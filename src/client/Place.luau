@@ -30,7 +30,7 @@ export type One = {
 	player: Player, char: Model, root: BasePart, hum: Humanoid, doll: Stance.Doll, joints: { any }, text: string?, mark: Mark?, was: Mark?, since: number, start: CFrame, shown: CFrame, w: number,
 	hits: { [string]: boolean }, gap: { [string]: any }, face: BasePart?,
 }
-export type Offer = { key: string, at: CFrame, high: number, long: number, icon: string, say: string, use: string, a: number }
+export type Offer = { key: string, at: CFrame, high: number, long: number, icon: string, say: string, use: string, a: number, press: (() -> ())? } -- press: дело не в месте, а в окне или запросе
 export type Def = {
 	at: Vector3, far: number, -- дальше far место не считается
 	build: (Folder, { () -> () }) -> (), -- кладёт в список постройку по вещи за кадр
@@ -290,6 +290,10 @@ local function press()
 	local o = offer
 	if o then
 		asked = Place.now() + 0.8
+		if o.press then
+			o.press()
+			return
+		end
 		Net.Send("Place.Use", string.match(o.key, "^%w+") :: string, o.use, o.a)
 	end
 end
