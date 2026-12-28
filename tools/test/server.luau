@@ -1436,7 +1436,8 @@ do
 	check("из корзины в упряжку", call("Team.Toggle", b).ok and #t.Fly.who == 2)
 	call("Pets.Delete", { a })
 	check("отданный питомец из корзины пропал", data.Pets[a] == nil and #t.Fly.who == 1 and #Rules.readFly(player:GetAttribute("Fly")).who == 1)
-	now += 1200
+	now += 60 check("шар: пустой мешок не позвать", call("Balloon.Call").code == "TooEarly" and t.Fly ~= nil)
+	now += 1140
 	check("двадцать минут: один ящик в стройку", call("Balloon.Call").data.n == 1 and t.Have == 1 and player:GetAttribute("Camp") == "1:1:0", t.Have)
 	-- Вышел посреди полёта и вернулся: из сохранения поднимается тот же шар, счёт идёт от взлёта
 	now += 20 call("Balloon.Send") now += 3600

@@ -178,6 +178,8 @@ function Man.send(spot: CFrame, t: number, long: number, start: CFrame, b: Body,
 	s.lf, s.rf = V3(0.5, 0, 0.12), V3(0.5, 0, -0.2)
 	return stage(spot, s, up, "send")
 end
+local JOY = { { 3.78, 0.46, 1.9, 1 }, { 4.62, 0.4, 1.25, 0.8 }, { 5.98, 0.42, 1.5, 0.9 } } -- прыжки от радости: когда, сколько в воздухе, как высоко, насколько приседает
+local PUMP = { { 5.24, 5.6 } } -- между ними кулаком в такт: с какой по какую секунду
 -- Замахал шару, прикрылся ладонью от солнца, подпрыгнул вместе с землёй и обрадовался.
 function Man.meet(spot: CFrame, t: number, long: number, start: CFrame, b: Body, up: Vector3): Out
 	if t < long then
@@ -189,17 +191,46 @@ function Man.meet(spot: CFrame, t: number, long: number, start: CFrame, b: Body,
 	local u = clamp((t - hit - 0.04) / 0.46, 0, 1)
 	local air = 4 * u * (1 - u)
 	local dip = bell(t, hit + 0.46, hit + 0.56, hit + 0.6, hit + 0.95)
-	local amaze = bell(t, open, open + 0.2, 4.2, 4.6)
-	local cheer = bell(t, 4.7, 4.95, 8, 8.4)
-	local hop = cheer * math.abs(sin((t - 4.7) * 5.2))
+	local amaze = bell(t, open, open + 0.15, open + 0.18, open + 0.4)
+	-- Радость: присел с замахом, подпрыгнул с кулаком, приземлился в согнутые ноги, ещё прыжок пониже, потом кулаком в такт и на каждый удар оседает.
 	local s: any = {}
-	s.hip = V3(0, -0.55 * dip + 0.05 * amaze - 0.12 * cheer * (1 - hop), 0)
-	s.lean = V3(-0.12 * shade - 0.15 * amaze + 0.3 * dip, 0, 0.12 * air)
-	s.back = V3(-0.08 * shade + 0.12 * dip - 0.1 * cheer, 0, 0)
-	s.lh = EASY:Lerp(V3(1.3, 0.9, 0), air):Lerp(V3(0.8, -1.1, -0.4), dip):Lerp(WIDE, amaze):Lerp(ALOFT - V3(0, 0.5 * hop, 0), cheer)
-	s.rh = EASY:Lerp(ALOFT + V3(0.5 * sin(t * 11), 0, 0), call):Lerp(V3(-0.35, 0.72, -0.85), shade):Lerp(V3(1.3, 0.9, 0), air):Lerp(V3(0.8, -1.1, -0.4), dip):Lerp(WIDE, amaze):Lerp(ALOFT - V3(0, 0.5 * hop, 0), cheer)
-	local lift = 0.34 * hop
-	s.lf, s.rf = V3(0.5, 0.35 * air, 0.1), V3(0.5, 0.55 * air, -0.15)
+	local lift, crouch, reach, punch, twist = 0, 0, 0, 0, 0
+	for i, j in JOY do
+		local at, long, high = j[1], j[2], j[3]
+		local v = (t - at) / long
+		crouch += 0.62 * j[4] * bell(t, at - 0.24, at - 0.09, at - 0.05, at + 0.05) + 0.78 * j[4] * bell(t, at + long - 0.03, at + long + 0.08, at + long + 0.11, at + long + 0.34)
+		if v > 0 and v < 1 then
+			lift += high * 4 * v * (1 - v)
+		end
+		reach += bell(t, at - 0.02, at + 0.12, at + long - 0.05, at + long + 0.16)
+		twist += (if i % 2 == 0 then -1 else 1) * bell(t, at - 0.2, at + 0.1, at + long, at + long + 0.3)
+	end
+	local beat = 0
+	for _, j in PUMP do
+		local on = bell(t, j[1], j[1] + 0.12, j[2], j[2] + 0.18)
+		if on > 0 then
+			local c = ((t - j[1]) / 0.42) % 1
+			beat, punch = on, on * (if c < 0.3 then ease(c / 0.3) else 1 - ease((c - 0.3) / 0.7))
+			crouch += 0.16 * on * (1 - punch)
+		end
+	end
+	crouch = min(crouch, 1)
+	local glad = bell(t, JOY[1][1] - 0.24, JOY[1][1], 6.5, 6.9)
+	local calm = ease((t - 6.6) / 0.5) -- отпускает к обычной стойке: дальше игрок сам
+	local breath = calm * sin(t * 2.3)
+	local tuck = V3(0.75, -0.75, 0.35) -- замах: локти назад
+	local fist = ALOFT + V3(-0.25, 0.1, -0.1)
+	local rest = V3(0.62, -0.15, -0.75) -- кулак у груди
+	s.hip = V3(0.05 * twist + 0.09 * calm * sin(t * 1.5), -0.55 * dip + 0.05 * amaze - 0.62 * crouch - 0.05 * calm + 0.035 * breath, 0.1 * crouch)
+	s.lean = V3(-0.12 * shade - 0.15 * amaze + 0.3 * dip + 0.34 * crouch - 0.14 * reach - 0.08 * punch, 0.22 * twist, 0.12 * air - 0.05 * calm * sin(t * 1.5))
+	s.back = V3(-0.08 * shade + 0.12 * dip + 0.1 * crouch - 0.12 * reach - 0.08 * punch, 0.26 * twist + 0.2 * punch + 0.1 * calm * sin(t * 1.1), 0)
+	s.lh = EASY:Lerp(V3(1.3, 0.9, 0), air):Lerp(V3(0.8, -1.1, -0.4), dip):Lerp(WIDE, amaze):Lerp(V3(0.75, -0.7, -0.35), glad):Lerp(tuck, min(1, crouch * 1.3) * glad):Lerp(V3(1.25, 0.55, -0.1), min(1, reach))
+	s.rh = EASY:Lerp(ALOFT + V3(0.5 * sin(t * 11), 0, 0), call):Lerp(V3(-0.35, 0.72, -0.85), shade):Lerp(V3(1.3, 0.9, 0), air):Lerp(V3(0.8, -1.1, -0.4), dip):Lerp(WIDE, amaze):Lerp(rest, glad):Lerp(tuck, min(1, crouch * 1.3) * glad * (1 - beat)):Lerp(fist, min(1, reach + punch))
+	local sway = calm * V3(0.06 * sin(t * 1.5), 0.05 * breath, 0.14 * sin(t * 1.5 + 0.6))
+	s.lh += sway
+	s.rh += V3(-sway.X, sway.Y, -sway.Z)
+	local fold = clamp(lift / 1.2, 0, 1)
+	s.lf, s.rf = V3(0.5, 0.35 * air + 0.7 * fold, 0.1 + 0.35 * fold), V3(0.5, 0.55 * air + 0.3 * fold, -0.15 + 0.1 * fold)
 	return stage(spot * CF(0, (1.7 * air + lift) * b.k, 0), s, up, "meet")
 end
 return Man

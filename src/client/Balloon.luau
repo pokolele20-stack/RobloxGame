@@ -18,6 +18,7 @@ local Puppet = require(script.Parent.Puppet)
 local Rig = require(script.Parent.Rig)
 local Sound = require(script.Parent.Sound)
 local Ui = require(script.Parent.Ui)
+local Unload = require(script.Parent.Unload)
 
 local Balloon = {}
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
@@ -138,11 +139,9 @@ local ROOST = {
 	kettle_2 = { { 7, 0, -1 }, { 6.5, 0, 6 }, { -3, 0, 8.5 }, { 3, 0, 11 } },
 	horn_2 = { { -1, 11.6, 0.4 }, { 8, 0, -2 }, { -6, 0, -9 }, { 5, 0, -10 } },
 	scope_2 = { { 0, 10.9, -0.6 }, { 8, 0, 1 }, { 7, 0, 8 }, { 1, 0, 10 } },
-	yard = { { -7, 0, 1 }, { 6.6, 0, 2 }, { -6.2, 0, -4.8 }, { 6.8, 0, -6 } },
+	yard = { { 12, 0, 7.6 }, { -5.4, 0, -3.6 }, { 8.6, 0, 1 }, { 1.6, 0, 1.5 } }, -- кому ящика не досталось
 	stand = { { -8.5, 0, -1 }, { -8, 0, 5.5 }, { -2, 0, 9.5 }, { -11, 0, 10 } },
 } :: { [string]: { { number } } }
--- Привезённые ящики горкой, лицом к камере: первые шесть пирамидой, остальные за ними.
-local PILE = { { 0, 0, 0, 0.1 }, { -2.7, 0, 0.3, -0.12 }, { 2.7, 0, 0.2, 0.2 }, { -1.3, 2.4, 0.1, 0.16 }, { 1.4, 2.4, 0.2, -0.1 }, { 0.1, 4.8, 0.1, 0.3 }, { -1.4, 0, 2.9, 0.1 }, { 1.5, 0, 3, -0.2 }, { -4.2, 0, 2.6, 0.3 }, { 4.3, 0, 2.6, -0.3 } }
 local FIND = { "res_ice", "res_log", "res_crystal", "res_brick", "res_candy", "res_coal", "res_shroom", "res_star" }
 Balloon.FIND = FIND
 
@@ -162,7 +161,7 @@ export type Air = {
 	sack: Toy?, look: string, size: number, now: number, rope: BasePart?, swing: Vector3, speed: Vector3, last: Vector3?, knot: number,
 	shade: BasePart?, flakes: { any }, frozen: boolean, blink: number,
 	ghost: Toy?, ghostName: string, ghostBorn: number, bar: { gui: BillboardGui, fill: Frame, text: TextLabel, spot: BasePart }?, clock: { gui: BillboardGui, text: TextLabel, spot: BasePart }?,
-	built: Toy?, builtName: string, find: Toy?, findName: string, crates: { Toy },
+	built: Toy?, builtName: string, find: Toy?, findName: string, crates: { Toy }, old: { Toy }, plan: Unload.Plan?, -- crates: лежат на снегу, old: прошлые, plan: кто что несёт
 }
 
 local function frame(o: Air, id: string): CFrame -- постройка в осях шара
@@ -257,9 +256,11 @@ local function mirror(o: Air, stops: { any }): { any }
 end
 -- По лестнице наверх к шару и в корзину, каждый по-своему.
 local SPOT = { { -11, -5 }, { -18.5, -6 }, { -15.6, 3 }, { -23.5, 4.5 } }
+local TIGHT = { { -11, -5 }, { -18.5, -6 }, { -15, -9.5 }, { -17, -15 } } -- печка уже стоит, во дворе могут лежать ящики: ждут правее
 local function boarding(o: Air, r: Rider, i: number)
 	local k = if i == #o.riders then 4 else i
-	local spot, t0, x = SPOT[k], 0.05 + 0.16 * (4 - k), -22 + ({ 3, -3.2, 0.4, -0.8 })[k]
+	local tight = o.host.step > 0 or o.crates[1] ~= nil
+	local spot, t0, x = (if tight then TIGHT else SPOT)[k], 0.05 + 0.16 * (4 - k), -22 + (if tight then { 5.6, 2.8, 1.6, 0.4 } else { 3, -3.2, 0.4, -0.8 })[k]
 	local stops: { any } = {
 		{ 0, x, -39, y = -9, yaw = pi }, { t0, x, -39, y = -9, yaw = pi }, { t0 + 0.32, x, -33.6, "run", y = -9, yaw = pi }, { t0 + 1.05, x, -20.2, "run", yaw = pi }, { t0 + 1.95, spot[1], spot[2], "run", yaw = -1.9 }, { 2.7, spot[1], spot[2], yaw = -1.7 },
 	}
@@ -270,7 +271,7 @@ local function boarding(o: Air, r: Rider, i: number)
 			table.insert(stops, p)
 		end
 	else
-		local wait, from = ({ 0, 3.35, 3.55, 3.7 })[k], ({ { 0, 0 }, { -12.4, -4.6 }, { -10.6, 1.2 }, { -12.8, 3.6 } })[k]
+		local wait, from = ({ 0, 3.35, 3.55, 3.7 })[k], (if tight then { { 0, 0 }, { -12.4, -4.6 }, { -10, -0.4 }, { -10.6, -3 } } else { { 0, 0 }, { -12.4, -4.6 }, { -10.6, 1.2 }, { -12.8, 3.6 } })[k]
 		table.insert(stops, { wait, spot[1], spot[2], yaw = -1.6 })
 		table.insert(stops, { r.land - (if k == 4 then 0.62 else 0.6), from[1], from[2], "run", yaw = -1.5 })
 	end
@@ -288,25 +289,54 @@ local function boarding(o: Air, r: Rider, i: number)
 		end
 	end
 end
+local OFFS = { 4.93, 4.65, 4.78, 5.1 } -- кто когда спрыгивает
+local function yard(o: Air): CFrame -- уступ в мире
+	return Rules.frame(o.host.plot) * CF(0, 0.12, 0)
+end
+local function mirrored(o: Air, p: Vector3): Vector3
+	return V3(p.X * o.m, p.Y, p.Z)
+end
+local function who(r: Rider, i: number, n: number): Unload.Who
+	return { id = r.rig.id, scale = r.rig.scale, fly = r.fly, land = OFFS[if i == n then 4 else i] + 0.68 }
+end
 -- Из корзины на новую постройку, потом вниз по лестнице домой.
 local function leaving(o: Air, r: Rider, i: number, name: string, P: CFrame, flight: (number) -> CFrame)
 	local n = #o.riders
 	local k = if i == n then 4 else i
+	r.off = OFFS[k]
 	local list = ROOST[name] or ROOST.stand
 	local q = list[k]
-	local to = P * V3(q[1] * o.m, q[2], q[3])
-	r.off = ({ 4.93, 4.65, 4.78, 5.1 })[k]
+	local job = if o.plan then o.plan.jobs[i] else nil
+	local to = if job then o.at:PointToObjectSpace(yard(o) * mirrored(o, Unload.perch(job))) else P * V3(q[1] * o.m, q[2], q[3])
 	local from = flight(r.off) * V3(r.seat[1] * o.m, 2, r.seat[2])
 	r.land = r.off + clamp((to - from).Magnitude / 38, 0.5, 0.68)
 	r.perch = to
 	local m = o.m
-	local turn = if k == 4 then -0.15 else -0.3
+	local turn = if job then job.yaw elseif k == 4 then -0.15 else -0.3
 	local stops: { any } = {
 		{ 0, from.X * m, from.Z, y = from.Y, yaw = r.seat[3] }, { r.off, from.X * m, from.Z, y = from.Y, yaw = r.seat[3] },
 		{ r.land, to.X * m, to.Z, if r.fly then "fly" else "leap", high = if to.Y > 1 then 3.2 else 2.4, y = to.Y, yaw = turn, sink = 0.14, set = 0.25 },
 	}
+	if job then -- ящик ждёт перед мордой: понёс, поставил и домой
+		local b = Rules.AT.balloon
+		for _, p in job.stops do
+			p[2] -= b[1]
+			p[3] -= b[2]
+			table.insert(stops, p)
+		end
+		r.home = job.home
+		r.go = Acting.path(mirror(o, stops))
+		r.act = Acting.new(o.at)
+		r.act.keys = Unload.pose(job, m) :: any
+		r.rig.anim.act = nil
+		if job.grab - r.land > 1.3 then
+			Acting.add(r.act, ({ "shake", "flare", "roar", "stomp" })[k], r.land + 0.3, min(1, job.grab - r.land - 0.4), 0.8, if k % 2 == 0 then -1 else 1)
+		end
+		Acting.add(r.act, "land", r.land, 0.5, 0.6)
+		return
+	end
 	-- Домой: слез, добежал до лестницы и сбежал во двор.
-	local out = 7.3 + 0.3 * (n - i)
+	local out = if o.plan then max(7.3, o.plan.last + 0.4) + 0.3 * (n - i) else 7.3 + 0.3 * (n - i) -- без ящика: радуется, пока другие носят
 	local x = -22 + ({ 2.6, -2.8, 0.6, -0.6 })[k]
 	local foot = V3(to.X * m, 0, to.Z)
 	table.insert(stops, { out, foot.X, foot.Z, y = to.Y, yaw = turn })
@@ -321,10 +351,18 @@ local function leaving(o: Air, r: Rider, i: number, name: string, P: CFrame, fli
 	table.insert(stops, { out, x, -20.2, "run", yaw = 0 })
 	table.insert(stops, { out + 0.75, x, -33.6, "run", y = -9, yaw = 0 })
 	table.insert(stops, { out + 1.2, x, -43, "run", y = -9, yaw = 0 })
-	r.home = out + 1.2
+	r.home = min(out + 1.2, 14.9)
 	r.go = Acting.path(mirror(o, stops))
 	r.act = Acting.new(o.at)
 	r.rig.anim.act = nil
+	if o.plan then
+		for j = 1, 4 do
+			local at = r.land + 0.6 + 1.25 * j
+			if at + 1 < out - 0.7 then
+				Acting.add(r.act, ({ "look", "tilt", "roar", "shake" })[(j + k) % 4 + 1], at, 1, 0.8, if j % 2 == 0 then -1 else 1)
+			end
+		end
+	end
 	-- Радуется каждый по-своему.
 	Acting.add(r.act, ({ "shake", "flare", "roar", "stomp" })[k], r.land + 0.32, ({ 0.9, 1, 1.1, 1 })[k], 0.8, if k % 2 == 0 then -1 else 1)
 end
@@ -414,11 +452,11 @@ local function noGhost(o: Air)
 	end
 	o.ghost, o.ghostName = nil, ""
 end
-local function ghost(o: Air, step: number, have: number): (Trek.Step, CFrame) -- что строится и где
+local function ghost(o: Air, step: number, have: number, deep: number?): (Trek.Step, CFrame) -- что строится и где
 	local next = Trek.next(step)
 	local at = Rules.at(o.host.plot, next.id)
 	local name = o.host.name(next.id, next.stage)
-	if next.stage > 1 then -- прежняя ступень стоит на этом месте сама, второй поверх неё не надо
+	if next.stage > 1 and not deep then -- прежняя ступень стоит на этом месте сама, второй поверх неё не надо
 		noGhost(o)
 		return next, at
 	end
@@ -431,8 +469,8 @@ local function ghost(o: Air, step: number, have: number): (Trek.Step, CFrame) --
 		o.knot = -1
 	end
 	local g = o.ghost :: Toy
-	local clear = 0.7 - 0.45 * have / next.cost
-	if o.knot ~= clear then
+	local clear = deep or 0.7 - 0.45 * have / next.cost
+	if o.knot ~= clear and (abs(o.knot - clear) > 0.02 or not deep) then
 		o.knot = clear
 		fade(g, clear)
 	end
@@ -470,7 +508,7 @@ local function bar(o: Air, at: Vector3, have: number, cost: number, on: boolean,
 		table.insert(Rig.moveFrames, CF(at))
 	end
 end
-local function clock(o: Air, at: Vector3?, left: number)
+local function clock(o: Air, at: Vector3?, left: number, first: boolean?)
 	local c = o.clock
 	if not at then
 		if c then
@@ -484,14 +522,17 @@ local function clock(o: Air, at: Vector3?, left: number)
 		local plate = Ui.panel(gui, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.96, 0.92), NIGHT, Vector2.new(0.5, 0.5), "world")
 		local text = Ui.text(plate, "", UDim2.fromScale(0.08, 0.14), UDim2.fromScale(0.84, 0.6), 40)
 		text.TextScaled = true
-		c = { gui = gui, text = text, spot = spot }
+		local box = Ui.sticker(plate, "crate_1", UDim2.fromScale(0.17, 0.46), UDim2.fromScale(0.28, 0.8), Vector2.new(0.5, 0.5))
+		c = { gui = gui, text = text, spot = spot, box = box }
 		o.clock = c :: any
 	end
 	local one = c :: any
 	one.gui.Enabled = true
 	local text = if left > 0 then L.time(left) else L.t("sky_full")
-	if one.text.Text ~= text then
+	if one.text.Text ~= text or one.box.Visible ~= (first == true) then
 		one.text.Text = text
+		one.box.Visible = first == true -- рядом ящик: столько до первого
+		one.text.Position, one.text.Size = UDim2.fromScale(if first then 0.32 else 0.08, 0.14), UDim2.fromScale(if first then 0.62 else 0.84, 0.6)
 	end
 	table.insert(Rig.moveParts, one.spot)
 	table.insert(Rig.moveFrames, CF(at))
@@ -530,31 +571,50 @@ local function shade(o: Air, x: number, z: number, r: number, dark: number)
 	table.insert(Rig.moveParts, one)
 	table.insert(Rig.moveFrames, if dark < 0.02 then FAR else o.at * CF(clamp(x, (-35 + r - b[1] * o.m), (35 - r - b[1] * o.m)), 0.16, clamp(z, -14.2 + r - b[2], 29 - r - b[2])) * A(0, 0, pi / 2))
 end
-local function noCrates(o: Air)
-	for _, c in o.crates do
+local function noCrates(list: { Toy })
+	for _, c in list do
 		c.model:Destroy()
 	end
-	table.clear(o.crates)
+	table.clear(list)
 end
--- Ящики стоят в мешке, а когда он лопнул, видны все. Потом уходят в снег: их уже взяли в стройку.
-local function crates(o: Air, at: CFrame, n: number, t: number)
-	if t < HIT or t > 8.5 then
-		noCrates(o)
+-- Мешок лопнул, ящики раскатились: каждому зверю свой, лишние столбиком. Дальше их несут звери.
+local function crates(o: Air, plan: Unload.Plan, t: number)
+	if t < OPEN - 0.05 then
 		return
 	end
-	for i = 1, min(n, #PILE) do
-		local c = o.crates[i]
+	local base = yard(o)
+	local n = 0
+	local function one(at: CFrame, still: boolean, k: number)
+		n += 1
+		local c = o.crates[n]
 		if not c then
 			c = toy("crate_1", 1, o.host.folder)
-			o.crates[i] = c
+			o.crates[n] = c
 		end
-		local q = PILE[i]
-		local k = osc(t, OPEN + 0.03 * i, 0.16, 15, 5)
-		whole(c, at * CF(q[1], q[2] * (1 + k) - 8 * ease((t - 7.7) / 0.7) ^ 2, q[3]) * A(0, q[4], 0), if t < OPEN - 0.05 then NIL else V3(1 - k * 0.5, 1 + k, 1 - k * 0.5))
+		if not (still and c.gone) then
+			c.gone = still -- лежит: больше не двигаем
+			whole(c, at, V3(1 - k * 0.5, 1 + k, 1 - k * 0.5))
+		end
 	end
-	if n > 0 and once(o, "dig", 7.75) then
-		Fx.burst(at * CF(0, 0.3, 0), 14, { color = WHITE, color2 = SNOW, size = 1.4, life = 0.8, speed = 9, smoke = true, spread = 80 })
-		o.host.hear(at.Position, "snow_hit", 1.1, 0.5)
+	local out = ease((t - OPEN) / 0.4)
+	for i, r in o.riders do
+		local job = plan.jobs[i]
+		if job then
+			local k = osc(t, OPEN + 0.05 * i, 0.16, 15, 5) + osc(t, job.set, -0.13, 18, 7)
+			local at
+			if t < job.grab or r.gone or not r.rig.root then
+				local lie = if t < job.grab then job.from else job.to
+				at = base * CF(mirrored(o, lie * (if t < OPEN + 0.4 then 0.55 + 0.45 * out else 1))) * A(0, (if t < job.grab then job.yaw else job.turn) * o.m, 0)
+			else
+				at = Unload.crate(job, who(r, i, #o.riders), r.rig, base, o.m, r.rig.root, t)
+			end
+			one(at, t > job.set + 0.8, k)
+		end
+	end
+	for i, at in plan.heap do
+		local k = osc(t, OPEN + 0.06 * i, 0.16, 15, 5)
+		local p = at.Position
+		one(base * CF(mirrored(o, p)) * A(0, (select(2, at:ToOrientation())) * o.m, 0), t > OPEN + 1.6, k)
 	end
 end
 local function noFind(o: Air)
@@ -774,7 +834,9 @@ local function sails(o: Air, t: number, now: number, dt: number)
 		whole(bag, at, V3(g * swell, g, g * swell))
 		cord(o, hook(o), at * V3(0, (TOP + 0.1) * g, 0))
 		if o.host.own then
-			clock(o, at * V3(0, 5.2 * g, 0), sky.from + (if sky.quick then Trek.QUICK else Trek.TIME) - now)
+			-- Пока пусто, часы ведут счёт до первого ящика, потом до полного мешка.
+			local empty = Trek.load(sky.from, sky.quick, now) < 1
+			clock(o, at * V3(0, 5.2 * g, 0), sky.from + (if empty then Trek.when(1, sky.quick) else Trek.when(Trek.FULL, sky.quick)) - now, empty)
 		end
 	end
 	shade(o, o.head.at.Position.X - o.at.Position.X, 0, 10, 0.3)
@@ -794,8 +856,7 @@ local LOOKX2 = { { 0, -0.42 }, { 0.9, -0.45 }, { 1.6, -0.55 }, { 4.6, -0.55 }, {
 
 -- Мешок не падает на стоящую постройку, если новую ступень из него не построить.
 local function beside(land: Trek.Land): boolean
-	local next = Trek.next(land.step)
-	return land.have + land.n < next.cost and (Trek.built(land.step)[next.id] or 0) > 0
+	return land.have + land.n < Trek.next(land.step).cost
 end
 local WORDS = { "Body", "F0", "F1", "F2", "F3", "F4", "F5", "G0", "G1", "G2", "G3", "G4", "G5", "K" }
 -- Постройка раскладывается: тело пружиной вверх, остальные узлы за ним по очереди снизу вверх, голова последней.
@@ -852,10 +913,21 @@ local function homes(o: Air, t: number, now: number, dt: number)
 	local next = Trek.next(land.step)
 	local have = land.have + land.n
 	local new, stone = have >= next.cost and Trek.ORDER[land.step + 1] ~= nil, Trek.ORDER[land.step + 1] == nil and have >= next.cost
-	-- На новую ступень не хватило, а прежняя уже стоит: мешок падает рядом, на свободный снег.
+	-- На ступень не хватило: мешок падает на свободный снег, а ящики к стройке разносят звери.
 	local short = beside(land)
 	local place = if short then "yard" else next.id
 	local stand = place == "stand"
+	if short and not o.plan and #o.riders > 0 then
+		local list = {}
+		for i, q in o.riders do
+			list[i] = who(q, i, #o.riders)
+		end
+		o.plan = Unload.plan(next.id, next.stage, land.n, list)
+	end
+	local plan = o.plan
+	if t > 1.3 and o.old[1] then -- прошлые ящики ушли в стройку, пока все смотрят вверх
+		noCrates(o.old)
+	end
 	local name = o.host.name(next.id, next.stage)
 	local at = Rules.at(o.host.plot, place)
 	local P = frame(o, place)
@@ -1002,7 +1074,7 @@ local function homes(o: Air, t: number, now: number, dt: number)
 	local over = if t < LETGO then 1 elseif t >= HIT then 0 else clamp((1 - ((t - LETGO) / (HIT - LETGO)) ^ 2) * 1.9, 0, 1)
 	local full = min(have, next.cost)
 	if t < HIT then
-		if own then
+		if own and not short then
 			ghost(o, land.step, land.have)
 			if o.ghost then
 				whole(o.ghost :: Toy, at, V3(1 + 0.35 * (1 - over), max(over, 0.02), 1 + 0.35 * (1 - over)))
@@ -1031,32 +1103,67 @@ local function homes(o: Air, t: number, now: number, dt: number)
 			o.done.up = t >= OPEN + 2.5
 			o.host.lower("stand", if t < OPEN + 0.04 then -30 elseif o.done.up then 0 else -22 * abs(1 - spring(t, OPEN + 0.04, 11, 9)))
 		end
-	elseif short then -- прежняя постройка вздрогнула от удара
+	elseif short and next.stage > 1 then -- прежняя постройка вздрогнула от удара
 		if not o.done.up then
 			o.done.up = t >= HIT + 1.2
 			o.host.lower(next.id, if o.done.up then 0 else -0.9 * abs(osc(t, HIT + 0.06, 1, 13, 4)))
 		end
-	elseif own then -- ящиков не хватило: призрак поднимается плотнее, чем был
-		ghost(o, land.step, full)
-		if o.ghost and not o.done.back then
-			o.done.back = t > OPEN + 2
-			o.ghostBorn = -9
-			local k = max(0, spring(t, OPEN + 0.04, 12, 5.5))
-			whole(o.ghost :: Toy, at, if t < OPEN then NIL else V3(0.55 + 0.45 * min(1.1, k), max(k, 0.02), 0.55 + 0.45 * min(1.1, k)))
-		end
 	end
-	if own then
+	if short then
+		if plan then
+			crates(o, plan, t)
+		end
+		if own then
+			-- Счёт: лишние уже у стройки, остальные прибавляются по одному, когда зверь поставил свой.
+			local site = Rules.at(o.host.plot, next.id)
+			local count, last = land.have, -9
+			if plan then
+				count += min(#plan.heap, max(0, math.floor((t - OPEN) / 0.07)))
+				for _, job in plan.order do
+					if t >= job.set then
+						count, last = count + 1, max(last, job.set)
+					end
+				end
+			end
+			local beat = hill(t, last - 0.01, last + 0.07, last + 0.22, last + 0.65)
+			-- Силуэт на каждом ящике густеет. Поверх прежней ступени он виден, только пока носят.
+			local thick = 0.7 - 0.45 * count / next.cost
+			if next.stage == 1 then
+				ghost(o, land.step, count, thick - (thick - 0.12) * beat)
+			elseif plan and t > plan.first - 0.9 and t < plan.last + 0.9 then
+				ghost(o, land.step, count, 1 - 0.24 * hill(t, plan.first - 0.9, plan.first - 0.5, plan.last + 0.4, plan.last + 0.9) - 0.5 * beat)
+			else
+				noGhost(o)
+			end
+			if o.ghost then
+				local k = 1.012 + 0.03 * beat
+				whole(o.ghost :: Toy, site, V3(k, k + 0.03 * osc(t, last, 1, 16, 5), k))
+			end
+			-- Полоса сначала над ящиками, потом у стройки.
+			local move = t > 4.4
+			local pop = if move then min(1.1, spring(t, 4.4, 12, 6)) else 1 + osc(t, HIT, 0.18, 16, 5) - ease((t - 4.2) / 0.2)
+			local high = if t < OPEN then 13 * g + 2 elseif plan and #plan.heap > 4 then 8.6 else 6.2
+			bar(o, if move then site.Position + V3(0, LOW, 0) else at.Position + V3(0, high, 0), count, next.cost, pop > 0.05, pop + (if last > 0 then osc(t, last, 0.22, 16, 6) else 0))
+			clock(o, nil, 0)
+		end
+	elseif own then
 		local pour = ease((t - HIT - 0.02) / 0.42)
 		local count = land.have + (full - land.have) * pour
 		local pop = 1 + osc(t, HIT, 0.18, 16, 5)
-		local high = if t > HIT and t < OPEN then 13 * g + 2 elseif short then 4 + (if land.n > 5 then 7.2 elseif land.n > 3 then 4.8 else 2.4) else LOW
-		local spot = if short and t > 7.6 then Rules.at(o.host.plot, next.id).Position + V3(0, LOW, 0) else at.Position + V3(0, high, 0)
-		bar(o, spot, count, next.cost, t < OPEN + (if new or stone then 0.1 else 9), pop)
+		local high = if t > HIT and t < OPEN then 13 * g + 2 else LOW
+		bar(o, at.Position + V3(0, high, 0), count, next.cost, t < OPEN + (if new or stone then 0.1 else 9), pop)
 		clock(o, nil, 0)
 	end
-
-	if short then
-		crates(o, at, land.n, t)
+	if plan then
+		for i, job in plan.order do
+			if once(o, "set" .. i, job.set) then
+				local p = yard(o) * mirrored(o, job.to)
+				local q = o.at:PointToObjectSpace(p)
+				puff(o, q.X, 0.3, q.Z, 9, 1, 8, 75)
+				o.host.hear(p, "tok", 0.9 + 0.08 * i, 1)
+				o.host.hear(p, "snow_hit", 1.2, 0.35)
+			end
+		end
 	end
 
 	-- Звери: в корзине, потом прыгают на новую постройку.
@@ -1132,14 +1239,17 @@ function Balloon.new(host: Host): Air
 	return {
 		host = host, at = at, m = -Plots.side(host.plot), head = BalloonRig.new(at), fly = "", down = "", sky = nil, land = nil, mode = "", t = 0, riders = {}, crew = "", done = {},
 		sack = nil, look = "", size = 1.35, now = 0, rope = nil, swing = V3(), speed = V3(), last = nil, knot = -1, shade = nil, flakes = {}, frozen = false, blink = 0,
-		ghost = nil, ghostName = "", ghostBorn = 0, bar = nil, clock = nil, built = nil, builtName = "", find = nil, findName = "", crates = {},
+		ghost = nil, ghostName = "", ghostBorn = 0, bar = nil, clock = nil, built = nil, builtName = "", find = nil, findName = "", crates = {}, old = {}, plan = nil,
 	}
 end
 local function enter(o: Air, mode: string)
 	local was = o.mode
 	o.mode, o.frozen = mode, false
 	table.clear(o.done)
-	noCrates(o)
+	if mode == "home" then -- ящики прошлого раза ещё лежат
+		noCrates(o.old)
+		o.old, o.crates, o.plan = o.crates, {}, nil
+	end
 	o.last, o.speed = nil, V3()
 	for _, r in o.riders do
 		r.go, r.perch = nil, nil
@@ -1181,6 +1291,9 @@ function Balloon.step(o: Air, dt: number, now: number, far: number)
 	end
 	if down ~= o.down then
 		o.down, o.land = down, Trek.readDown(down)
+	end
+	if o.crates[1] and o.mode ~= "home" and (Env.camera().CFrame.Position - o.at.Position).Magnitude > 190 then
+		noCrates(o.crates) -- лежат, пока игрок рядом
 	end
 	local sky, land = o.sky, o.land
 	local mode: string, t: number = "rest", 0
@@ -1270,6 +1383,23 @@ function Balloon.state(o: Air, now: number): string
 	return o.mode
 end
 
+-- Набрался ли в мешке первый ящик: раньше звать незачем.
+function Balloon.loaded(o: Air): boolean
+	local sky = o.sky
+	return sky ~= nil and Trek.load(sky.from, sky.quick, o.now) >= 1
+end
+-- Куда смотреть хозяину, пока носят ящики: на того, чья сейчас очередь.
+function Balloon.busy(o: Air, t: number): Vector3?
+	local plan = o.plan
+	for _, job in if plan then plan.order else {} do
+		if t < job.set + 0.35 then
+			local p = job.from:Lerp(job.to, ease((t - job.go) / (job.set - job.go)))
+			return yard(o) * V3(p.X * o.m, 2, p.Z)
+		end
+	end
+	return nil
+end
+
 ---------------------------------------------------------------------------
 -- Камера хозяина. Числа в осях шара
 ---------------------------------------------------------------------------
@@ -1297,7 +1427,8 @@ function Balloon.view(o: Air, kind: string, t: number): (CFrame?, number)
 	if not land or t > Rules.HOME - 0.1 then
 		return nil, 70
 	end
-	local id = if beside(land) then "yard" else Trek.next(land.step).id
+	local short, next = beside(land), Trek.next(land.step)
+	local id = if short then "yard" else next.id
 	local p: Vector3, d: Vector3 = frame(o, id).Position, near(o, id)
 	p = V3(p.X * o.m, 0, p.Z)
 	d = V3(d.X * o.m, 0, d.Z)
@@ -1306,6 +1437,21 @@ function Balloon.view(o: Air, kind: string, t: number): (CFrame?, number)
 	local far = e.Unit * 64
 	local both: Vector3 = p:Lerp(d, 0.46)
 	local dist = 38 + 0.55 * (p - d).Magnitude
+	if short then
+		-- Поверх кромки во двор: сверху видно, кто какой ящик несёт. Последняя точка уже за спиной игрока, у памятника выше: там звери идут перед ним. Поэтому вернуть камеру недалеко и на пути ничего нет.
+		local site = Unload.middle(next.id, next.stage)
+		local east = next.id == "stand"
+		local b = Rules.AT.balloon
+		local function bluff(x: number, y: number, z: number): Vector3
+			return V3(x - b[1], y, z - b[2])
+		end
+		local eye, aim = if east then bluff(4.5, 17, -14) else bluff(17, 13, -21), if east then bluff(17, 2, -1.5) else bluff(clamp(site.X * 0.5, -10, 0) + 1.5, 2.5, 3 + 0.25 * max(0, site.Z - 9))
+		return lens(o, {
+			{ 0, V3(-13, 8, -60), V3(-1, 32, 0), 62 }, { 0.5, V3(-13, 8, -60), V3(-1, 32.5, 0), 62 }, { 1.7, p + far + V3(0, 6.5, 0), p + V3(0, 33, 0), 64 }, { LETGO, p + far * 0.98 + V3(0, 6, 0), p + V3(0, 28, 0), 63 },
+			{ HIT + 0.05, p + e + V3(0, 6.6, 0), p + V3(0, 10.5, 0), 62 }, { OPEN, p + e * 0.92 + V3(0, 7.6, 0), p + V3(0, 9, 0), 60 }, { 4.15, p + e * 0.92 + V3(0, 8, 0), p + V3(0, 10, 0), 60 },
+			{ 4.85, both + last.Unit * (dist - 6) + V3(0, 12.5, 0), both + V3(0, 14, 0), 68 }, { 5.3, both + last.Unit * (dist - 9) + V3(0, 15, 0), both + V3(0, 11, 0), 68 }, { 6.35, eye, aim, 66 }, { 8, eye, aim, 66 },
+		}, t)
+	end
 	return lens(o, {
 		{ 0, V3(-13, 8, -60), V3(-1, 32, 0), 62 }, { 0.5, V3(-13, 8, -60), V3(-1, 32.5, 0), 62 }, { 1.7, p + far + V3(0, 6.5, 0), p + V3(0, 33, 0), 64 }, { LETGO, p + far * 0.98 + V3(0, 6, 0), p + V3(0, 28, 0), 63 },
 		{ HIT + 0.05, p + e + V3(0, 6.6, 0), p + V3(0, 10.5, 0), 62 }, { OPEN, p + e * 0.92 + V3(0, 7.6, 0), p + V3(0, 9, 0), 60 }, { 4.15, p + e * 0.92 + V3(0, 8, 0), p + V3(0, 10, 0), 60 },

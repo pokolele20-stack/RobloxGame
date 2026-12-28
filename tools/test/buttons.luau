@@ -3968,6 +3968,14 @@ local function bluff_()
 	Place.jump() C.mod("Place").input = function() return Vector3.new(0, 0, 1) end
 	check("шар: ушёл посреди сцены", till(function() return kind() == nil end, 5) and data.Trek.Fly ~= nil, player:GetAttribute("Place"))
 	C.mod("Place").input = function() return Vector3.zero end
+	-- Мешок пуст 18 минут: вместо кнопки часы до первого ящика
+	task.wait(9)
+	local function left() stand(by) local g = WS:FindFirstChild("Clock", true) return g and g.Enabled and g:FindFirstChildWhichIsA("TextLabel", true).Text end
+	check("шар: мешок пуст, звать нечем", not data.Trek.Fly.quick and till(function() return left() end, 8) and ask("sky_call") == nil, left())
+	check("шар: часы до первого ящика", till(function() local a = left() return a and a ~= "" and Trek.when(1) < 1200 and a == L.time(data.Trek.Fly.from + Trek.when(1) - Place.now()) end, 4), left())
+	data.Trek.Fly.from -= 1200
+	sync()
+	check("шар: первый ящик есть, можно звать", till(function() stand(by) return ask("sky_call") end, 6) ~= nil)
 	-- Постройки
 	data.Trek.Step = 7
 	sync()

@@ -477,7 +477,7 @@ local function watch(one: Place.One, m: Place.Mark, t: number): (CFrame, Stance.
 	if m.kind == "call" and air.land then
 		local id = Trek.next(air.land.step).id
 		face = Rules.at(m.a, id).Position
-		up = if t < 2.4 then up elseif t < 4.4 then face + V3(0, 7, 0) else face + V3(0, 11, 0)
+		up = if t < 2.4 then up elseif t < 4.4 then face + V3(0, 7, 0) else Balloon.busy(air, t) or face + V3(0, 11, 0)
 	end
 	local at = CFrame.lookAt(stand, V3(face.X, stand.Y, face.Z))
 	local out = if m.kind == "call" then Man.meet(at, t, m.b, one.start, body(one), up) else Man.send(at, t, m.b, one.start, body(one), up)
@@ -576,13 +576,13 @@ local function offer(from: Vector3): Place.Offer?
 					end
 				end
 			end
-			-- Одна кнопка у шара: на снегу «Отправить», в небе «Позвать».
+			-- Одна кнопка у шара: на снегу «Отправить», в небе «Позвать», когда в мешке есть хоть один ящик.
 			local state = s.air and Balloon.state(s.air, Place.now())
 			if state == "rest" then
 				add("balloon", Rules.REACH.balloon, 5, 6, "yeti_balloon", "sky_send", "", function()
 					sail("Balloon.Send")
 				end)
-			elseif state == "sky" then
+			elseif s.air and state == "sky" and Balloon.loaded(s.air) then
 				add("balloon", Rules.REACH.balloon, 2, 4, "haul_snow", "sky_call", "", function()
 					sail("Balloon.Call")
 				end)

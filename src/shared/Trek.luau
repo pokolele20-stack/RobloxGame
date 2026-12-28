@@ -135,6 +135,9 @@ function Trek.call(t: Data, now: number, roll: number, pick: number): (string?, 
 		return "TooEarly", nil
 	end
 	local n = Trek.load(fly.from, fly.quick, now)
+	if n < 1 then -- мешок пустой, звать незачем
+		return "TooEarly", nil
+	end
 	local got: Got = { n = n, step = t.Step, have = t.Have, stones = t.Stones, w = fly.w }
 	t.Fly, t.Down = nil, now
 	t.Have += n
