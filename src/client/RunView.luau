@@ -74,6 +74,8 @@ local camPos: Spot?, camLook: Spot? = nil, nil
 local fov = 72
 local tall, away = 0, 0 -- на сколько камера поднята и отодвинута: звери растут с уровнем, и дорогу за ними иначе не видно
 local tape = Tape.new()
+-- Сколько раз кто спрыгивал к началу заезда: от этого зависит, как он сделает это сейчас. Запоминается на старте: по ходу сервер уже прибавит.
+local bails: { [number]: number } = {}
 local saved = false -- спасён: следующий кадр ленты начинается со спасения
 local held = 0 -- 0..1: сани пойманы, скользят и разворачиваются
 local skid = 0 -- сколько studs они ещё проедут
@@ -265,6 +267,9 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	sim = s
 	if pair then
 		Foe.begin(s)
+	end
+	for _, player in Env.players() do
+		bails[player.UserId] = (player:GetAttribute("Bails") :: number?) or 0
 	end
 	TrackView.start(seed, intro, s.from, s.stop, if s.stop then (open :: number) + 1 else nil, if intro or guest then nil else GateFilm.fresh(s.from, s.stop), s.taken)
 	-- Первый заезд везёт взятая взаймы легендарная упряжка: видно, к чему идти.
@@ -768,7 +773,7 @@ local function hopOff(s: Sim.State)
 	end
 	if r and not Hop.on() then -- друг уже в прыжке: досматривает свой
 		local a = r.at
-		Hop.play({ kind = "drop", who = r.d, s = s, party = party, watch = true, pose = Film.flat({ hip = { a.hip, a.hip }, knee = { a.knee, a.knee }, arm = { a.arm + a.skew, a.arm - a.skew }, fold = a.fold, splay = a.splay, lean = a.lean, neck = a.neck, turn = a.turn, twist = a.twist }) })
+		Hop.play({ kind = "drop", who = r.d, s = s, party = party, watch = true, turn = bails[if PairView.active and not PairView.drive then PairView.id() or 0 else Env.player.UserId], pose = Film.flat({ hip = { a.hip, a.hip }, knee = { a.knee, a.knee }, arm = { a.arm + a.skew, a.arm - a.skew }, fold = a.fold, splay = a.splay, lean = a.lean, neck = a.neck, turn = a.turn, twist = a.twist }) })
 	end
 	camPos, camLook = nil, nil
 end
@@ -1255,6 +1260,9 @@ function RunView.update(dt: number)
 	end
 	clock += dt
 	local real = dt
+	if phase == "hop" then
+		dt *= Hop.rate() -- лента уже кончилась: замедляется только картинка
+	end
 	-- Замедление: поимка и выход нового хранителя идут как в кино.
 	if phase == "caught" and Guard.halt then
 		dt *= Guard.halt:rate(clock)
@@ -1468,7 +1476,7 @@ function RunView.update(dt: number)
 		end
 		Guard.calm = Lessons.busy() or Giants.busy(1.8)
 		-- Выход хранителя идёт с обычной скоростью, даже когда сани замедлены.
-		Guard.chase(if enterAt >= 0 and clock - enterAt < TURN + Guard.pre then real else dt, s, phase == "start", if film then film.hold elseif phase == "hop" then Hop.hold() elseif gate then Zones.list[gate].start - 34 else nil)
+		Guard.chase(if enterAt >= 0 and clock - enterAt < TURN + Guard.pre then real else dt, s, phase == "start", if film then film.hold elseif gate then Zones.list[gate].start - 34 else nil)
 	end
 	PairView.step(if phase == "start" then dt else real, s, party, phase, if wild and not wild.out then wild else nil, tail <= 0 and not gate and not opening and not glide)
 	if Hop.update(real) then

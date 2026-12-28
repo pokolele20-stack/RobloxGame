@@ -386,6 +386,10 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	if own then
 		d = own.d
 		Guard.lead = s.d - d - 4
+		if own.x then
+			vx = if dt > 0 then (own.x - Guard.x) / dt else 0
+			Guard.x = own.x
+		end
 	end
 	if hold then
 		-- Тормозит плавно и рычит вслед.

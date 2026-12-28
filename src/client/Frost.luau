@@ -284,6 +284,16 @@ function Frost.jolt(push: Vector3)
 	nod = 0
 end
 
+-- Упал с саней: с него слетает всё, и больше на нём не копится, снег теперь даёт сцена.
+function Frost.strip(model: Model, push: Vector3, v: Vector3)
+	for _, p in piles do
+		if p.weld and p.part:IsDescendantOf(model) then
+			shed(p, push, v, 1)
+			p.max = 0
+		end
+	end
+end
+
 -- Зверь отряхивается: волна от головы к хвосту, лапы бегут дальше, как бежали.
 local function shiver(k: number, t: number, extra: any)
 	for i, name in { "Head", "Neck", "Chest", "Body", "Tail" } do
