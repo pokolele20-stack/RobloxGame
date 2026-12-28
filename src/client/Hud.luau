@@ -677,7 +677,7 @@ function Hud.quiet(on: boolean): boolean
 	refs.starter.frame.Visible = not on and not shut and refs.starterPrice:GetAttribute("On") == true
 	local data = State.data
 	local menu = data ~= nil and data.settings.g_done == true and folded("f_menu")
-	refs.post.Visible = not menu
+	refs.post.Visible = not menu and not (on and Ui.phone()) -- на телефоне окно во весь экран: кнопка из-под него торчала углом
 	refs.menu.frame.Visible = not on and data ~= nil and data.settings.g_done == true
 	refs.menu.frame.Position = UDim2.fromOffset(if menu then 16 else 222, 132)
 	refs.menuArrow.Rotation = if menu then 0 else 180

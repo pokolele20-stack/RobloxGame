@@ -8,7 +8,7 @@ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftsha
 const list = JSON.parse(fs.readFileSync(`${out}/${name}.json`, 'utf8'));
 async function work() { let p, key; for (let d; (d = list.shift());) {
   if (key !== d.view.join()) { // страница одна на все кадры одного размера: геометрия миров весит 55 МБ, читать её на каждый кадр долго
-    await p?.close(); key = d.view.join(); p = await b.newPage({ viewport: { width: d.view[0], height: d.view[1] } });
+    await p?.close(); key = d.view.join(); p = await b.newPage({ viewport: { width: d.view[0], height: d.view[1] }, deviceScaleFactor: +(process.env.DPR || 1) });
     p.on('pageerror', e => console.log('ошибка страницы', e.message));
     await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForFunction('window.ready');
   }
