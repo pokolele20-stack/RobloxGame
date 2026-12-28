@@ -13,7 +13,7 @@ export type Man = { d: Double.Double, limbs: { [string]: Limb }, root: Bone?, wa
 -- at и n: куда приходит низ кисти и куда смотрит поверхность под ней. turn: насколько ладонь ложится по поверхности.
 export type Hand = { at: Vector3, n: Vector3?, turn: number, pole: Vector3?, swing: number? }
 export type Foot = { at: Vector3, yaw: number, roll: number, seat: number?, stay: boolean?, free: number? } -- at: точка под щиколоткой на земле, roll: больше нуля пятка вверх, free: стопа в воздухе и держится голени
-export type Body = { pelvis: CFrame, chest: CFrame, gaze: Vector3?, tilt: number, nod: number, hands: { L: Hand, R: Hand }, feet: { L: Foot, R: Foot }, quick: boolean?, behind: boolean?, from: CFrame? } -- behind: цель бывает за спиной
+export type Body = { pelvis: CFrame, chest: CFrame, gaze: Vector3?, tilt: number, nod: number, hands: { L: Hand, R: Hand }, feet: { L: Foot, R: Foot }, stiff: boolean?, quick: boolean?, behind: boolean?, from: CFrame? } -- behind: цель бывает за спиной
 
 local NAMES: { [string]: { string } } = {
 	LH = { "LeftShoulder", "LeftElbow", "LeftWrist", "LeftHand", "Left Arm" }, RH = { "RightShoulder", "RightElbow", "RightWrist", "RightHand", "Right Arm" },
@@ -290,7 +290,7 @@ function Man.pose(m: Man, b: Body, dt: number)
 		-- Глубокий присед: щиколотка дальше не гнётся, пятка плавно поднимается, носок стоит.
 		local over = max(0, bend() - 0.95) * (1 - lay)
 		local heel = l.heel or over
-		heel += (min(over, 0.8) - heel) * (1 - math.exp(-dt * 9))
+		heel += (min(over, 0.8) - heel) * (1 - math.exp(-dt * (if b.stiff then 40 else 9)))
 		l.heel = heel
 		if heel > 0.001 then
 			stand(most + heel)

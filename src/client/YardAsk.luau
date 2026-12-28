@@ -1,6 +1,8 @@
 --!strict
 -- Кнопка «Погладить» во дворе: наша наклейка вместо серой плашки Roblox. Клавишу и геймпад слушает ProximityPrompt, сам он ничего не рисует.
+-- Под ней до двух маленьких: угостить и мяч. Их клавиши слушает этот файл.
 -- Стоит под зверем или сбоку: не ложится на игрока, на морду и на кнопки экрана.
+local UserInputService = game:GetService("UserInputService")
 local Controls = require(script.Parent.Controls)
 local Env = require(script.Parent.Env)
 local L = require(script.Parent.L10n)
@@ -13,8 +15,16 @@ local HIGH, PX = 46, 24
 local BIG = 1.35 -- под палец крупнее
 -- Сколько занято кнопками по краям, в точках экрана 720.
 local LEFT, RIGHT, TOP, BOTTOM = 232, 392, 236, 162
-local layer: Frame, box: Frame, chip: Ui.Button, icon: ImageLabel, cap: ImageLabel, key: TextLabel, pop: UIScale
+local layer: Frame, box: Frame, main: Frame, chip: Ui.Button, icon: ImageLabel, cap: ImageLabel, key: TextLabel, pop: UIScale
 local press: (() -> ())? = nil
+export type More = { id: string, pic: string, act: () -> () }
+-- Маленькие: наклейка, цвет, клавиши.
+local SIDE, GAP = 60, 8
+local MORE: { [string]: any } = {
+	treat = { color = Ui.C.orange, key = Enum.KeyCode.R, pad = Enum.KeyCode.DPadUp, hint = "R" }, ball = { color = Ui.C.violet, key = Enum.KeyCode.T, pad = Enum.KeyCode.DPadRight, hint = "T" },
+}
+local small: { [string]: { frame: GuiObject, cap: ImageLabel, pic: ImageLabel?, act: (() -> ())? } } = {}
+local line = "" -- какие из них сейчас видны
 local shown, s, word, kind = false, "", "", ""
 local wide, tall, size, side, at, grow = 0, HIGH, 1, 0, V2(), 0
 
@@ -24,33 +34,82 @@ local function build()
 	box = Ui.box(layer, UDim2.new(), UDim2.fromOffset(100, HIGH), V2(0.5, 0.5))
 	box.Name = "Pet"
 	pop = Ui.scale(box, 0)
-	chip = Ui.button(box, "", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), Ui.C.green, function()
+	main = Ui.box(box, UDim2.new(), UDim2.fromOffset(100, HIGH), V2(0.5, 0))
+	chip = Ui.button(main, "", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), Ui.C.green, function()
 		if press then
 			press()
 		end
 	end, { anchor = V2(0.5, 0.5), px = PX })
 	chip.frame.Name = "PetHim"
-	cap = Ui.panel(box, UDim2.new(0, 9, 0.5, -3), UDim2.fromOffset(32, 32), Ui.WHITE, V2(0, 0.5), "chip")
+	cap = Ui.panel(main, UDim2.new(0, 9, 0.5, -3), UDim2.fromOffset(32, 32), Ui.WHITE, V2(0, 0.5), "chip")
 	key = Ui.text(cap, "E", UDim2.new(), UDim2.new(1, 0, 1, -4), 20, { color = Ui.INK })
+	for id, m in MORE do
+		local b = Ui.button(box, "", UDim2.new(), UDim2.fromOffset(SIDE, SIDE), m.color, function()
+			local one = small[id]
+			if one.act then
+				one.act()
+			end
+		end, { anchor = V2(0.5, 0.5), pic = "chip" })
+		b.frame.Name = id
+		local hint = Ui.panel(b.frame, UDim2.new(1, 5, 0, -5), UDim2.fromOffset(24, 24), Ui.WHITE, V2(1, 0), "chip")
+		hint.ZIndex = 2
+		Ui.text(hint, m.hint, UDim2.new(), UDim2.new(1, 0, 1, -3), 15, { color = Ui.INK })
+		small[id] = { frame = b.frame, cap = hint, pic = nil, act = nil }
+	end
+	UserInputService.InputBegan:Connect(function(input: InputObject, taken: boolean)
+		if shown and not taken and not UserInputService:GetFocusedTextBox() then
+			for id, m in MORE do
+				local act = small[id].act
+				if act and (input.KeyCode == m.key or input.KeyCode == m.pad) then
+					act()
+				end
+			end
+		end
+	end)
 end
 
 -- Подпись и значок под того, кого гладим, и под то, чем играют.
-local function dress(species: string, say: string)
+local function dress(species: string, say: string, more: { More })
 	local text, device = L.t(say), if Env.test and Ui.phone() then "touch" else Controls.device()
-	if species == s and text == word and device == kind then
+	local ids = ""
+	for id in small do
+		small[id].act = nil
+	end
+	for _, m in more do
+		small[m.id].act = m.act
+		ids ..= m.id .. " "
+	end
+	if species == s and text == word and device == kind and ids == line then
 		return
 	end
+	line = ids
 	s, word, kind = species, text, device
 	if icon then
 		icon:Destroy()
 	end
-	icon = Ui.sticker(box, if say == "yard_pet" then species .. ".normal" else species, UDim2.new(0, -6, 0.5, -4), UDim2.fromOffset(52, 52), V2(0, 0.5))
+	icon = Ui.sticker(main, if say == "yard_pet" then species .. ".normal" else species, UDim2.new(0, -6, 0.5, -4), UDim2.fromOffset(52, 52), V2(0, 0.5))
 	icon.Visible, cap.Visible = device == "touch", device ~= "touch"
 	key.Text = if device == "pad" then "X" else "E"
 	size = if device == "touch" then BIG else 1
 	local long = Ui.wide(text, PX) + 74
-	wide, tall = long * size, HIGH * size
-	box.Size = UDim2.fromOffset(long, HIGH)
+	-- Большая сверху, маленькие рядом под ней.
+	local row = #more * (SIDE + GAP) - GAP
+	local full, high = max(long, row), HIGH + (if row > 0 then GAP + SIDE else 0)
+	wide, tall = full * size, high * size
+	box.Size = UDim2.fromOffset(full, high)
+	main.Size, main.Position = UDim2.fromOffset(long, HIGH), UDim2.fromScale(0.5, 0)
+	for _, one in small do
+		one.frame.Visible, one.cap.Visible = false, device == "keys"
+	end
+	for i, m in more do
+		local one = small[m.id]
+		local b = one.frame
+		if one.pic then
+			one.pic:Destroy()
+		end
+		one.pic = Ui.sticker(b, m.pic, UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(SIDE * 0.86, SIDE * 0.86), V2(0.5, 0.5))
+		b.Visible, b.Position = true, UDim2.new(0.5, (i - 0.5) * (SIDE + GAP) - (row + GAP) / 2, 1, -SIDE / 2)
+	end
 	chip.label.Text, chip.label.TextXAlignment = text, Enum.TextXAlignment.Left
 	chip.label.Position, chip.label.Size = UDim2.fromOffset(48, 0), UDim2.new(1, -52, 1, 0)
 end
@@ -59,13 +118,13 @@ end
 local function over(a: Vector2, b: Vector2, mid: Vector2, half: Vector2): number
 	return max(0, a.X + half.X - abs(b.X - mid.X)) * max(0, a.Y + half.Y - abs(b.Y - mid.Y))
 end
--- species: чья наклейка, say: слово на кнопке, без него «Погладить». pet: где стоит зверь, high и long: его рост и длина от середины до морды, me: где игрок.
-function Ask.show(species: string, pet: CFrame, high: number, long: number, me: Vector3, dt: number, act: () -> (), say: string?)
+-- species: чья наклейка, say: слово на кнопке, без него «Погладить». pet: где стоит зверь, high и long: его рост и длина от середины до морды, me: где игрок. more: маленькие кнопки под ней.
+function Ask.show(species: string, pet: CFrame, high: number, long: number, me: Vector3, dt: number, act: () -> (), say: string?, more: { More }?)
 	if not layer then
 		build()
 	end
 	press = act
-	dress(species, say or "yard_pet")
+	dress(species, say or "yard_pet", more or {})
 	local cam, view = Env.camera(), Env.view()
 	local k = 1 / layer.Size.Y.Scale -- точка экрана 720 в пикселях
 	local lens = view.Y / (2 * math.tan(math.rad(cam.FieldOfView / 2)))

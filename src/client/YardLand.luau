@@ -36,9 +36,14 @@ local PINES: { { { any } } } = {
 	{ { -28.5, 28.5, 0.5, "snow_a" }, { 28, 95, 0.5, "snow_a" } },
 }
 
+function Land.solid(y: any): { { number } }
+	return SOLID[y.level]
+end
+
 function Land.build(y: any, worlds: number, stars: number)
 	local f, base = y.folder, y.base
 	local level = Rules.level(worlds, stars)
+	y.level = level
 	local small = level == 1
 	local function add(fn: () -> ())
 		table.insert(y.todo, fn)

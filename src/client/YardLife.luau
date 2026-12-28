@@ -306,7 +306,7 @@ PART.frost_narwhal = {
 		end
 		-- Бочка на горке, на снегу перекат на спину и обратно: лежит кверху брюхом и болтает плавниками.
 		local belly = turn(30.6, 31.3) * (1 - turn(33.2, 33.9)) + turn(1.2, 1.9) * (1 - turn(4.4, 5.1))
-		out.Body = V3(0.05 * sin(t * 1.6), 0, (2 * pi * turn(15.6, 17) + 0.86 * pi * belly) * w)
+		out.Body = V3(0.05 * sin(t * 1.6), 0, (2 * pi * (if t < 17 then turn(15.6, 17) else 0) + 0.86 * pi * belly) * w) -- полный оборот и есть ноль, иначе на зов он крутил бы бочку назад
 		local wave, row1 = sin(t * 2.6), sin(t * 9) * belly
 		for side, s in { L = -1, R = 1 } :: { [string]: number } do
 			local fold = 0.9 * hill(t, 15.4, 15.8, 16.8, 17.2)
@@ -1264,7 +1264,7 @@ export type Pet = {
 	role: string, s: string, part: Part, rest: (number) -> number, rig: Rig.Rig, act: Acting.State, path: (number) -> Acting.Place, moves: { any }, c: number, at: CFrame, busy: boolean,
 	hold: { t: number, path: (number) -> Acting.Place, moves: { any }, out: number?, keep: boolean, long: number, mood: string }?,
 	call: { at: number, spot: Vector3, v: Vector3 }?, -- позвали на ходу: в какую секунду своего дня тормозит и где встанет (двор)
-	gaze: Vector3?, owed: number, from: { [string]: CFrame }?, melt: number, soft: number, way: string, limb: { any }, bent: { CFrame }, lite: boolean?,
+	gaze: Vector3?, owed: number, from: { [string]: CFrame }?, low: CFrame?, melt: number, soft: number, way: string, limb: { any }, bent: { CFrame }, lite: boolean?,
 	long: { number }, push: Vector3, -- long: нос, хвост, полширины; push: на сколько посторонился. lite: вдали, рывка лапы не видно. from: прежняя поза, из неё перетекает за soft секунд
 }
 export type Yard = { base: CFrame, plot: number, pets: { Pet }, by: { [string]: Pet }, cue: (string, Pet, number) -> (), foot: ((CFrame, string, number) -> ())? }
@@ -1355,7 +1355,7 @@ function Life.wrap(yard: Yard, role: string, rig: Rig.Rig, path: (number) -> Act
 	local act = Acting.new(yard.base * CF(0, Rules.FLOOR, 0))
 	local limb = {}
 	for _, node in rig.nodes :: any do
-		if string.sub(node.name, 1, 3) == "Leg" or string.sub(node.name, 1, 4) == "Wing" then
+		if string.sub(node.name, 1, 3) == "Leg" or string.sub(node.name, 1, 4) == "Wing" or string.find(node.name, "^Arm%a3$") then -- у того, кто ходит на руках, ладонь ставится как стопа
 			table.insert(limb, node)
 		end
 	end
@@ -1419,12 +1419,22 @@ local function stay(pet: Pet, at: CFrame, to: Vector3, moves: { Do }, hop: boole
 	pet.hold = { t = 0, path = Acting.path(stops), moves = moves, out = nil, keep = lying, long = spin, mood = mood }
 end
 
--- Позвали. Стоит или уже замер: остаётся где есть. Идёт или бежит: встаёт почти сразу, из прыжка сначала приземляется. Возвращает место в осях двора.
--- to: где он встал на экране того, кто гладит.
-function Life.call(pet: Pet, to: Vector3?): Vector3
+-- Запомнить позу. legs: только ноги.
+local function keep(pet: Pet, soft: number, legs: boolean)
+	local from = {}
+	for _, node in pet.rig.nodes :: any do
+		if not legs or string.sub(node.name, 1, 3) == "Leg" then
+			from[node.name] = node.rot
+		end
+	end
+	pet.from, pet.melt, pet.soft, pet.low = from, 0, soft, nil
+end
+
+-- Когда и где встал бы, если позвать сейчас (секунда его дня, место во дворе, скорость). Стоит: без секунды.
+function Life.halt(pet: Pet, to: Vector3?): (number?, Vector3, Vector3)
 	local here = pet.act.base:PointToObjectSpace(pet.at.Position)
 	if pet.hold or pet.busy or pet.c < 0 or pet.rest(pet.c) <= pet.c + 0.02 then
-		return here
+		return nil, here, Vector3.zero
 	end
 	local function spotAt(t: number): Vector3
 		return pet.path(t % LONG).at.Position
@@ -1441,13 +1451,34 @@ function Life.call(pet: Pet, to: Vector3?): Vector3
 		end
 		t += 0.05
 	end
-	pet.call = { at = t, spot = spot, v = v }
+	return t, spot, v
+end
+-- Позвали. Стоит или уже замер: остаётся где есть. Идёт или бежит: встаёт почти сразу, из прыжка сначала приземляется. Возвращает место в осях двора.
+-- to: где он встал на экране того, кто гладит.
+function Life.call(pet: Pet, to: Vector3?): Vector3
+	local here = pet.act.base:PointToObjectSpace(pet.at.Position)
+	local home = pet.hold
+	if home and not pet.busy then -- замер лицом к другому или шёл домой после прошлой сцены: поворачивается заново, отсюда
+		local v = (home.path(home.t).at.Position - home.path(home.t - 0.05).at.Position) * V3(20, 0, 20)
+		local spot = to or here + v * (BRAKE / 2)
+		keep(pet, 0.4, false)
+		pet.hold, pet.call = nil, { at = pet.c, spot = spot, v = v }
+		return spot
+	end
+	local t, spot, v = Life.halt(pet, to)
+	if t then
+		pet.call = { at = t, spot = spot, v = v }
+	end
 	return spot
 end
 
--- Сколько ещё повернётся, прежде чем сцена начнётся.
+-- Сколько ещё поворачивается и бросает своё занятие, прежде чем сцена его возьмёт. nil: ещё не остановился.
+function Life.left(pet: Pet): number?
+	local hold = pet.hold
+	return if hold and not hold.out then max(0, max(hold.long, 0.55) + 0.05 - hold.t) else nil
+end
 function Life.ready(pet: Pet): boolean
-	return pet.hold ~= nil and pet.hold.t > pet.hold.long + 0.05
+	return Life.left(pet) == 0
 end
 
 local function targetOf(yard: Yard, name: string, clock: number): Vector3?
@@ -1458,17 +1489,6 @@ local function targetOf(yard: Yard, name: string, clock: number): Vector3?
 	end
 	local pet = yard.by[name]
 	return if pet then pet.rig:node("Head").Position else nil
-end
-
--- Запомнить позу. legs: только ноги.
-local function keep(pet: Pet, soft: number, legs: boolean)
-	local from = {}
-	for _, node in pet.rig.nodes :: any do
-		if not legs or string.sub(node.name, 1, 3) == "Leg" then
-			from[node.name] = node.rot
-		end
-	end
-	pet.from, pet.melt, pet.soft = from, 0, soft
 end
 
 -- clock: часы двора, held: стоят. eye: на кого смотреть, когда зверь замер (мир). mood: "watch" гладят другого, "hello" хозяин вернулся, "me" гладят этого.
@@ -1504,6 +1524,11 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: number, held: boolea
 		if not hold.out then
 			-- Отпустили: поворачивается обратно и живёт дальше.
 			local here = act.base:ToObjectSpace(pet.at)
+			-- Отстал от часов двора: идёт сразу туда, где он нужен сейчас.
+			local late, due = (clock - pet.c + LONG / 2) % LONG - LONG / 2, pet.path(clock)
+			if late > 0.5 and not due.tau and not due.drag then
+				pet.c, before = clock, clock
+			end
 			-- Остановили на ходу: возвращается на свою дорогу чуть впереди, чтобы не топтаться назад.
 			local ahead = pet.path((pet.c + 0.6) % LONG)
 			if ((pet.path(pet.c).at.Position + pet.push - here.Position) * V3(1, 0, 1)).Magnitude > 0.3 and not ahead.tau and not ahead.drag then
@@ -1517,10 +1542,12 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: number, held: boolea
 			local far = abs((b - a + pi) % (2 * pi) - pi)
 			local q = home.at.Position + pet.push
 			local gap = (V3(q.X - p.X, 0, q.Z - p.Z)).Magnitude
-			hold.out = hold.t + 0.3 + 0.34 * far + gap / 7
+			local back = min(3.4, 0.3 + 0.34 * far + gap / 7) -- дольше нельзя: часы двора уйдут вперёд больше чем на 4 секунды, и зверь перескочит
+			local out = hold.t + back
+			hold.out = out
 			if gap > 0.3 then
 				local next = pet.path((pet.c + 0.3) % LONG).at.Position + pet.push
-				hold.path = Acting.path({ { hold.t, p.X, p.Z, y = p.Y, yaw = a }, { hold.out, q.X, q.Z, y = q.Y, yaw = b }, { hold.t + 0.6 + 0.34 * far + gap / 7, next.X, next.Z, y = next.Y, yaw = b } })
+				hold.path = Acting.path({ { hold.t, p.X, p.Z, y = p.Y, yaw = a }, { hold.out, q.X, q.Z, y = q.Y, yaw = b }, { out + 0.3, next.X, next.Z, y = next.Y, yaw = b } })
 			else
 				hold.path = Acting.path({ { hold.t, p.X, p.Z, y = home.at.Y, yaw = a }, { hold.out, p.X, p.Z, y = home.at.Y, yaw = b }, { 900, p.X, p.Z, y = home.at.Y, yaw = b } })
 			end
@@ -1628,8 +1655,14 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: number, held: boolea
 				node.rot = from:Lerp(node.rot, w)
 			end
 		end
+		local low = pet.low
+		if low then -- сидел или лежал: таз тоже поднимается, а не прыгает
+			pet.rig:place(pet.rig.root :: CFrame)
+			local now = pet.rig:node("Body")
+			pet.rig.root = low:Lerp(now, w) * now:Inverse() * (pet.rig.root :: CFrame)
+		end
 		if w >= 1 then
-			pet.from = nil
+			pet.from, pet.low = nil, nil
 		end
 		moved = true
 	end
@@ -1677,6 +1710,7 @@ end
 function Life.give(pet: Pet, at: CFrame)
 	pet.busy = false
 	keep(pet, 0.45, false)
+	pet.low = pet.rig:node("Body")
 	table.clear(pet.bent)
 	pet.at = at
 	table.clear(pet.act.legs)
@@ -1685,6 +1719,7 @@ function Life.give(pet: Pet, at: CFrame)
 	local look = p.LookVector
 	local yaw = math.atan2(-look.X, -look.Z)
 	if pet.hold then
+		pet.hold.out = nil -- позвали, пока он шёл домой после прошлой сцены: идти будет заново, отсюда
 		pet.hold.path = Acting.path({ { 0, p.X, p.Z, y = p.Y, yaw = yaw }, { 900, p.X, p.Z, y = p.Y, yaw = yaw } })
 	end
 end
