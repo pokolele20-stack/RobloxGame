@@ -531,7 +531,6 @@ local TEXT: { [string]: { string } } = {
 	z_space = { "Space", "Космос" },
 	-- Магазин: что даёт товар, одной строкой
 	training = { "Speed", "Скорость" },
-	pack_bond = { "As strong as your best pet", "Сила как у лучшего питомца" },
 	buy = { "Buy", "Купить" },
 	in_hour = { "1 hour of speed", "Час скорости" },
 	in_coins = { "Coins", "Монеты" },
