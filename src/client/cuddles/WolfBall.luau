@@ -188,8 +188,8 @@ local DIP = 0.12
 function WAY.idle(c: Cuddle.Scene, v: any, u: number)
 	local own = c.own
 	Kit.wait(c, v, u, { R = V3(0.1, -1.35, 0.7), bob = 0.03, hz = 2, sway = 0.1 })
-	if not own.toss and u > 0.2 and c.left > 0.62 then
-		own.toss, own.up, own.long = u, nil, math.clamp(c.left - DIP - 0.14, 0.36, 0.54)
+	if not own.toss and u > 0.08 and c.left > 0.5 then
+		own.toss, own.up, own.long = u, nil, math.clamp(c.left - DIP - 0.1, 0.28, 0.54)
 	end
 	-- Ладонь выше: мяч лежит на ней.
 	local move = V3(-0.05, 0.75, 0.25) * ease(u / 0.2) * ease(c.left / 0.2)

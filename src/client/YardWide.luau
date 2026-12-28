@@ -55,8 +55,9 @@ function Wide.pick(walk: { Vector3 }, r: number, tall: number, aspect: number, n
 			local out = r + more
 			local eye = side * out + V3(0, 4.5 + 0.12 * out + lift * (3 + 0.2 * out), 0)
 			local turn = (home - a + pi) % (2 * pi) - pi
-			-- Сбоку: гость не перед зверем и не за ним. Подъезд к сцене короткий.
-			local cost = 5 * lift + 45 * (side:Dot((last * FLAT).Unit)) ^ 2 + 22 * abs(turn)
+			-- Сбоку: гость не перед зверем и не за ним, и не спиной к камере: видно, что у него в руках. Подъезд к сцене короткий.
+			local by = side:Dot((last * FLAT).Unit)
+			local cost = 5 * lift + 45 * by ^ 2 + 60 * max(0, by) + 36 * abs(turn)
 			local function clear(from: Vector3, p: Vector3) -- между камерой и гостем ни зверя, ни вещей
 				cost += 90 * max(0, NEAR + 2.5 - ((from - p) * FLAT).Magnitude) + 60 * min(1, hits(from, p, 0, 0, min(r, (p * FLAT).Magnitude - 0.5) * 0.95, 99))
 				for _, b in block do

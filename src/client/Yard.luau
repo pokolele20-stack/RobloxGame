@@ -53,7 +53,7 @@ end
 
 -- Моё поглаживание: сначала зверь поворачивается ко мне, потом идёт сцена.
 -- calm: стоял ли с начала: клавишу мог нажать на ходу.
-local mine: { yard: Item, pet: Life.Pet, t: number, base: CFrame, way: Cuddle.Way, n: number, calm: boolean, wide: Wide.Shot?, ride: number, push: number, fov: number, out: number?, scene: Scene?, last: CFrame?, speed: number?, there: boolean }? = nil -- speed: скорость, пока его ведут к месту, there: дошёл
+local mine: { yard: Item, pet: Life.Pet, t: number, base: CFrame, way: Cuddle.Way, n: number, calm: boolean, wide: Wide.Shot?, ride: number, long: number, push: number, fov: number, out: number?, scene: Scene?, last: CFrame?, speed: number?, there: boolean }? = nil -- speed: скорость, пока его ведут к месту, there: дошёл
 -- Сцены вида: первая полная, для первой встречи, дальше короткие.
 local cuddles: any = script.Parent.cuddles
 local WAYS: { [string]: string } = { storm_wolf = "Wolf", moss_shoebill = "Bird", frost_jerboa = "Jerboa", snow_markhor = "Markhor", frost_narwhal = "Narwhal", frost_mammoth = "Mammoth",
@@ -501,7 +501,7 @@ local function leave(y: Item)
 	end
 end
 
-local RIDE = 1 -- за столько общий план переходит в камеру сцены
+local RIDE = 1 -- к этой секунде сцены общий план перешёл в её камеру
 local LATE = 3.2 -- дольше игрока к месту не ведём: дорогу что-то загородило
 local function clockOf(y: Item): (number, boolean)
 	local clock, held = Rules.clock(y.plot, y.player:GetAttribute("Yard"), Yard.now())
@@ -581,7 +581,7 @@ function Yard.pet(player: any, role: string, n: number?)
 	Yard.way = way
 	y.turn = (base * CF(0, 0, -12)).Position
 	local cam = Env.camera()
-	mine = { yard = y, pet = pet, t = 0, base = base, way = way, n = which, calm = false, fov = cam.FieldOfView, out = nil, scene = nil, last = nil, speed = nil, there = false, wide = if which >= Rules.TREAT then wide(y, pet, way, base, root.Position) else nil, ride = 0, push = 0 }
+	mine = { yard = y, pet = pet, t = 0, base = base, way = way, n = which, calm = false, fov = cam.FieldOfView, out = nil, scene = nil, last = nil, speed = nil, there = false, wide = if which >= Rules.TREAT then wide(y, pet, way, base, root.Position) else nil, ride = 0, long = RIDE, push = 0 }
 	y.near, y.hello = role, false
 	if which == 1 or which >= Rules.TREAT then
 		Hud.show(false) -- короткая сцена кнопок не прячет
@@ -667,11 +667,16 @@ local function lens(dt: number)
 	if shot then
 		local c = m.scene and m.scene.cuddle
 		at, fov = Cuddle.camera(if c then c else { way = m.way, base = m.base, t = 0 } :: any)
-		if c and not c.wait then
+		-- Чем дальше объезжать, тем раньше тронулась: пока гость ждёт, но уже стоит.
+		local a, b = shot.eye, m.base:PointToObjectSpace(at.Position)
+		local ride = RIDE + 0.6 * math.clamp((abs((math.atan2(a.X, a.Z) - math.atan2(b.X, b.Z) + pi) % (2 * pi) - pi) - 0.8) / 1.4, 0, 1)
+		m.long = if m.ride == 0 then ride else m.long
+		ride = m.long
+		if c and (not c.wait or c.left < ride - RIDE) then
 			m.ride += dt
 		end
 		local points = {}
-		if m.ride < RIDE and root then
+		if m.ride < ride and root then
 			local walker = if m.scene and m.scene.double then m.scene.double.root else root
 			local right = Env.camera().CFrame.RightVector * 1.6
 			points = { walker.Position + right + V3(0, 2.4, 0), walker.Position - right + V3(0, 2.4, 0), walker.Position + right - V3(0, 3, 0), walker.Position - right - V3(0, 3, 0) }
@@ -682,8 +687,8 @@ local function lens(dt: number)
 		if m.ride == 0 then
 			Wide.hold(shot, m.base, points, aspect(), dt)
 		end
-		if m.ride < RIDE then
-			at, fov = Wide.ride(m.base, shot, at, fov, ease(m.ride / RIDE))
+		if m.ride < ride then
+			at, fov = Wide.ride(m.base, shot, at, fov, ease(m.ride / ride))
 		end
 		-- Раскрыл крыло у самого объектива: камера отступает, потом возвращается.
 		local near = 0
