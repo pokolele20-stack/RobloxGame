@@ -1,9 +1,8 @@
 """Сводка касания: python3 -I tools/promo/trailer/touch.py <клип> [...]. Замер: node tools/promo/trailer/render.mjs <клип> 1 480 touch.
 Печатает по каждому клипу: зазор рук и тела до хранителя, пока друг на нём, самый глубокий провал, вертикальное ускорение в полёте, самый низ тела над дорогой, самую долгую застывшую позу."""
-import json, sys
-F = 30
+import json, re, sys
 for arg in sys.argv[1:]:  # клип или клип:fall, если друг висит не 1,46 с
-    name, fall = (arg.split(':') + ['1.46'])[:2]; fall = float(fall)
+    name, fall = (arg.split(':') + ['1.46'])[:2]; fall = float(fall); F = int((re.search(r'_f(\d+)', name) or [0, 30])[1])  # hop_1_start_f60: 60 кадров в секунду
     R = [r for r in json.load(open(f'out/trailer/{name}.check.json')) if r.get('at')]
     hang = [r for r in R if r.get('hit') is not None and 0 <= r['hit'] <= fall - .02]
     print(f'== {name}: {len(R)} кадров')

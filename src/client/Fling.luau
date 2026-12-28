@@ -508,7 +508,8 @@ end
 local function tumble(dt: number)
 	local u = clamp((t - throw) / toss, 0, 1)
 	local w = u * toss
-	local road = Path.frame(path.d + (path.d2 - path.d) * u + 8 * sin(pi * u), path.x + (path.x2 - path.x) * u)
+	local out = 8 * sin(pi * u) + (if way.trip then 6 * ease(w / 0.12) * (1 - u) else 0) -- мимо морды
+	local road = Path.frame(path.d + (path.d2 - path.d) * u + out, path.x + (path.x2 - path.x) * u)
 	local high = path.y + path.up * w - G / 2 * w * w
 	local spin = land.Rotation * A(0, pi + 0.5 * sin(pi * u), 0) * A(track(TURN, u) * fin.turn / (3 * pi), 0, 0) * A(0, 0.5 * sin(2 * pi * u), 0)
 	pose = mix(held, play(AIR, u), ease(w / 0.12))
@@ -602,7 +603,10 @@ local function seat(rest: number, wave: number, y: number?): (CFrame, Film.Flat)
 		up[5], up[6] = up[6], up[5]
 	end
 	up[12] += 0.12 * exp(-3 * rest) * sin(rest * 16) + 0.05 * sin(rest * 5)
-	up[11] += 0.04 * sin(rest * 5) -- отдувается
+	local puff = 0.09 * sin(rest * 5) * ease(rest / 0.3) -- отдувается
+	up[5] += puff
+	up[6] += puff
+	up[11] += puff
 	up[13] += 0.2 * sin(rest * 3.5)
 	return land * CFrame.new(0, (y or 1.75) - 0.4 * exp(-9 * rest) * cos(17 * rest), 0.3) * A(0, -1.05 * off, 0), up
 end
