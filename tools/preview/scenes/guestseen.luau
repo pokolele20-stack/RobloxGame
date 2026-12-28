@@ -51,7 +51,7 @@ local function watch(y, pet, base) -- где зверь, гость и вещи 
 	while y.scene do
 		local item = 0
 		for _, o in c.props or {} do item += #o.list end
-		table.insert(list, { c.t, base:PointToObjectSpace(pet.rig:node("Head").Position), y.scene.double ~= nil, item })
+		if not c.wait then table.insert(list, { c.t, base:PointToObjectSpace(pet.rig:node("Head").Position), y.scene.double ~= nil, item }) end
 		step()
 	end
 	return list

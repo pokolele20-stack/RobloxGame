@@ -48,7 +48,7 @@ function Wide.pick(walk: { Vector3 }, r: number, tall: number, aspect: number, n
 	local best: Shot, least = { eye = next, see = V3(0, 3, 0), fov = 60 }, math.huge
 	local home = math.atan2(next.X, next.Z)
 	for i = 0, 35 do
-		local a = i * pi / 18
+		local a = home + (if i % 2 == 0 then 1 else -1) * ((i + 1) // 2) * pi / 18 -- от ближних к сцене углов: дальние отпадают сразу
 		local side = V3(sin(a), 0, cos(a))
 		for j = 0, 11 do -- четыре удаления, с каждого обычный взгляд и два повыше, поверх костра и поленниц
 			local more, lift = FAR[j // 3 + 1], j % 3
@@ -60,11 +60,11 @@ function Wide.pick(walk: { Vector3 }, r: number, tall: number, aspect: number, n
 			local cost = 5 * lift + 45 * by ^ 2 + 60 * max(0, by) + 36 * abs(turn)
 			local function clear(from: Vector3, p: Vector3) -- между камерой и гостем ни зверя, ни вещей
 				cost += 90 * max(0, NEAR + 2.5 - ((from - p) * FLAT).Magnitude) + 60 * min(1, hits(from, p, 0, 0, min(r, (p * FLAT).Magnitude - 0.5) * 0.95, 99))
-				for _, b in block do
+				for _, b in if cost < least then block else {} do
 					cost += 45 * min(1.5, hits(from, p, b[1], b[3], b[2], b[4]))
 				end
 			end
-			for _, b in block do
+			for _, b in if cost < least then block else {} do
 				cost += 25 * min(2, hits(eye, Vector3.zero, b[1], b[3], b[2], b[4])) + 40 * max(0, b[2] + 1.5 - V3(eye.X - b[1], 0, eye.Z - b[3]).Magnitude)
 			end
 			for _, p in walk do

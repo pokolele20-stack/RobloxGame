@@ -550,7 +550,7 @@ local function wide(y: Item, pet: Life.Pet, way: Cuddle.Way, base: CFrame, me: V
 		if node.parent and string.sub(node.name, 1, 4) == "Wing" then -- перья идут и дальше последней кости
 			local root = pet.rig:node((pet.rig.nodes :: any)[node.parent].name).Position
 			for k = 0.5, 1.5, 0.5 do
-				local p = base:PointToObjectSpace(root:Lerp(bone, k))
+				local p = base:VectorToObjectSpace(root:Lerp(bone, k) - pet.at.Position)
 				table.insert(wing, p)
 			end
 		end
@@ -567,16 +567,22 @@ local function wide(y: Item, pet: Life.Pet, way: Cuddle.Way, base: CFrame, me: V
 	end
 	local ball = here:PointToObjectSpace((Life.ball(pet.c)))
 	table.insert(block, { ball.X, 1.9, ball.Z, 3.6 })
-	-- Пока гость идёт, зверь поворачивается к нему, и крылья метут вместе с ним.
+	-- Пока гость идёт, зверь тормозит у своего места и поворачивается к нему, крылья метут вместе с ним.
+	local off = base:PointToObjectSpace(pet.at.Position)
 	local wings, look = {}, base:VectorToObjectSpace(pet.at.LookVector)
 	local spin = math.atan2(-look.X, -look.Z)
 	local slow = (0.6 + 0.34 * abs(spin)) / max(0.3, (goal - p).Magnitude / 15) -- во сколько раз дольше он поворачивается, чем гость идёт
 	for i = 1, if wing[1] then 6 else 0 do
 		local list = {}
 		for k, q in wing do
-			list[k] = turned(-spin * (i - 1) / 5, q)
+			list[k] = turned(-spin * (i - 1) / 5, q) + off * max(0, 1 - (i - 1) / 2)
 		end
-		wings[i] = { at = walk[min(#walk, 1 + math.round((i - 1) * slow))], list = list }
+		local at = 1 + math.round((i - 1) * slow)
+		for k = at - 1, at + 1 do -- гость может оказаться на шаг раньше или позже
+			if k == at or k > 0 and k <= #walk then
+				table.insert(wings, { at = walk[min(#walk, k)], list = list })
+			end
+		end
 	end
 	local next = base:PointToObjectSpace((Cuddle.camera({ way = way, base = base, t = RIDE } :: any)).Position)
 	return Wide.pick(walk, r, tall, aspect(), next, wings, 0.13 * pet.rig.height, block, function(eye: Vector3, see: Vector3, fov: number): number

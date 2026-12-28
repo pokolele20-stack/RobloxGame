@@ -65,7 +65,10 @@ for try = 0, tonumber(string.match("--ARG", "_n(%d+)")) or 15 do
 	_G.Stop()
 	real:PivotTo(CFrame.new(at.X, 3 + (y.base * V3(0, Rules.high(q.X, q.Z), 0)).Y, at.Z) * CFrame.Angles(0, a, 0))
 	held = Rules.clock(1, nil, now)
+	local clock = os.clock()
 	Yard.pet(me, role, n)
+	_G.Press = _G.Press or {}
+	table.insert(_G.Press, os.clock() - clock)
 	if not got then print("не началась", try) continue end
 	me.attrs.Yard = `0:{held}`
 	local tall, tops = { V3(22.5, 2.4, 36) }, { 5 }
@@ -148,6 +151,7 @@ for try = 0, tonumber(string.match("--ARG", "_n(%d+)")) or 15 do
 	me.attrs.Yard = nil
 	for _ = 1, 300 do step() end
 end
+table.sort(_G.Press)
 for _, l in lines do print(l) end
-print(string.format("%s: вызовов %d, ближе всего к объективу %.1f, не влез до %.2f с, заслонён до %.2f с, столбом до %.2f с", "--ARG", many, tight, cut, hid, idle))
+print(string.format("%s: вызовов %d, ближе всего к объективу %.1f, не влез до %.2f с, заслонён до %.2f с, столбом до %.2f с, нажатие обычно %.1f, до %.1f мс", "--ARG", many, tight, cut, hid, idle, _G.Press[#_G.Press // 2] * 1000, _G.Press[#_G.Press] * 1000))
 return done()
