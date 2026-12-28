@@ -346,6 +346,12 @@ local function leaving(o: Air, r: Rider, i: number, name: string, P: CFrame, fli
 		out += 0.6
 		table.insert(stops, { out, foot.X, foot.Z, "leap", high = 2.5, y = 0, sink = 0.14, set = 0.15 })
 	end
+	if o.plan and foot.X > -8 then -- стоял за игроком: обходит его со двора
+		local round = V3(-11, 0, -6)
+		out += (round - foot).Magnitude / 16
+		foot = round
+		table.insert(stops, { out, foot.X, foot.Z, "run" })
+	end
 	local far = (V3(x, 0, -20.2) - foot).Magnitude
 	out += max(0.3, far / 23)
 	table.insert(stops, { out, x, -20.2, "run", yaw = 0 })
