@@ -12,6 +12,7 @@ export type Pet = {
 	size: number, -- рост взрослого в studs
 	en: string,
 	ru: string,
+	paid: boolean?, -- только за Robux: в счёт альбома не идёт
 	bond: boolean?, -- сила не ниже сильнейшего в упряжке
 }
 
@@ -102,6 +103,7 @@ add("astral_leviathan", 8, 4, "Space Leviathan", "Космический лев�
 -- Из набора за Robux и за события. bond: никогда не устаревают.
 add("storm_wolf", 0, 4, "Storm Wolf", "Грозовой волк", 24, true)
 add("phoenix", 0, 4, "Phoenix", "Феникс", 60, true)
+pets.storm_wolf.paid, pets.phoenix.paid = true, true
 
 add("yeti_king", 0, 5, "Yeti King", "Король йети", 2500)
 add("celestial_qilin", 0, 5, "Sky Qilin", "Небесный цилинь", 6000)
@@ -111,6 +113,10 @@ pets.crystal_dragon.size *= 1.5 -- свёрнут кольцом: по рост�
 local M = {}
 M.pets = pets
 M.order = order
+M.FREE = 0 -- сколько видов собирается без Robux
+for _, pet in pets do
+	M.FREE += if pet.paid then 0 else 1
+end
 M.RARITY = RARITY
 M.MUTATION = MUTATION
 M.TIER = TIER

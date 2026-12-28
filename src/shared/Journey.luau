@@ -1,6 +1,8 @@
 --!strict
 -- «Путь каюра»: одна ближайшая цель всегда на экране, награда приходит сразу.
 -- kind: far — рекорд заезда, wild — диких зверей поймано, tread / sled / rebirth / level / index — достигнутый уровень, остальное — счётчики.
+local PetData = require(script.Parent.PetData)
+
 export type Step = { kind: string, goal: number, item: string?, count: number?, runs: number? } -- runs: монет как за столько лучших заездов
 
 local function item(kind: string, goal: number, id: string, count: number?): Step
@@ -11,6 +13,8 @@ local function coins(kind: string, goal: number, runs: number): Step
 end
 
 local J = {}
+-- Эти дела считаются с первого дня, а не с той минуты, когда до них дошла цель: пойманного раньше зверя второй раз ловить не просим.
+J.EVER = { drill = true, wild = true, fuse = true, event = true } :: { [string]: boolean }
 J.steps = {
 	coins("hatch", 1, 1), item("drill", 1, "treat"), coins("far", 2500, 1), item("sled", 2, "treat"), item("wild", 1, "egg_snow"), coins("tread", 2, 2),
 	item("near", 10, "potion_coins"), item("far", 9000, "egg_pine"), item("hatch", 4, "treat", 2), coins("up", 3, 3), item("level", 5, "egg_pine"),
@@ -21,10 +25,10 @@ J.steps = {
 	item("index", 14, "treat", 5), coins("sled", 5, 10), item("far", 42000, "egg_candy", 3), item("combo", 20, "potion_coins", 3), item("hatch", 60, "egg_yeti", 2),
 	coins("tread", 5, 12), item("sled", 6, "treat", 6), item("far", 55000, "egg_lava", 3), item("rebirth", 8, "tuft", 2), item("wild", 30, "egg_lava", 3),
 	item("index", 24, "egg_yeti", 3), item("far", 69000, "egg_shroom", 3), item("sled", 8, "potion_luck", 5), item("far", 84000, "egg_space", 3), item("level", 20, "egg_space", 3),
-	item("index", 37, "egg_yeti", 10),
+	item("index", PetData.FREE, "egg_yeti", 10),
 } :: { Step }
 
 -- Призы альбома за число видов.
-J.album = { { at = 10, item = "egg_yeti", count = 1 }, { at = 20, item = "egg_yeti", count = 3 }, { at = 30, item = "potion_luck", count = 10 }, { at = 37, item = "egg_space", count = 10 } }
+J.album = { { at = 10, item = "egg_yeti", count = 1 }, { at = 20, item = "egg_yeti", count = 3 }, { at = 30, item = "potion_luck", count = 10 }, { at = PetData.FREE, item = "egg_space", count = 10 } }
 
 return J

@@ -269,6 +269,18 @@ do
 	Runs.leave(player)
 	data.Speed = 0 now += 60
 	start = call("Run.Start", 3).data check("после перерождения старт сначала, а миры открыты", start.home == 1 and start.open == 3, `{start.home} {start.open}`)
+	-- На лес хватает, а доехать ещё не вышло: без выбора едем от ворот леса, по выбору с начала.
+	local kept = { data.Speed, data.Best }
+	Runs.leave(player) now += 60
+	data.Speed, data.Best = Zones.list[2].need, 4000
+	start = call("Run.Start").data
+	local near = Sim.new(start.seed, start.stats, false, start.done, start.home, start.open, start.calm, start.learn)
+	check("на лес хватает: старт перед его воротами", start.home == 1.5 and near.from == Balance.NEAR and near.d == Balance.NEAR and near.home == 1 and near.zone == 1, `{start.home} {near.from}`)
+	s, out, last = ride(start, { secs = 8 })
+	r = finish(last) check("с середины платят только за проеханное", r.ok and r.data.trip == r.data.distance - Balance.NEAR and data.Best == r.data.distance, r.code or r.data.trip)
+	data.Best = 4000 now += 60
+	start = call("Run.Start", 1).data check("первый мир выбран: старт с самого начала", start.home == 1, start.home)
+	data.Speed, data.Best = kept[1], kept[2]
 	Runs.leave(player)
 	check("номер мира не выдумать", not calls["Run.Start"].args[1](9) and not calls["Run.Start"].args[1](1.5) and calls["Run.Start"].args[1](nil))
 	data.Speed, data.Best, data.World = 5e5, Zones.list[2].start + 10, 1
@@ -424,7 +436,34 @@ do
 end
 r = call("Up.Buy", "hack") check("чужой ключ отклонён", r.code == "BadArg1")
 r = call("Rebirth") check("рано переродиться", r.code == "NotEnough")
-data.Speed = 31000
+do -- «Путь каюра»: сделанное до цели засчитано, начатое не теряется. Альбом без купленных за Robux
+	local Journey, kept, did, index, album = require(G.Journey), data.Journey, data.Did, data.Index, data.Album
+	data.Did, data.Journey = {}, { Step = 1000, Have = 0 }
+	Journey.report(player, "wild", 1)
+	local at = nil for i, step in Steps.steps do if step.kind == "wild" and not at then at = i end end
+	data.Journey = { Step = at, Have = 0 } P.changed(player)
+	check("зверь пойман раньше цели: засчитан", data.Journey.Step > at, data.Journey.Step)
+	data.Did, data.Journey = {}, { Step = 1000, Have = 0 }
+	for i, step in Steps.steps do if step.kind == "wild" and step.goal == 4 then data.Journey = { Step = i, Have = 2 } end end
+	local step = data.Journey.Step
+	P.changed(player) local held = data.Journey.Have
+	Journey.report(player, "wild", 1)
+	check("прежний счёт цели сохранён", held == 2 and data.Journey.Step == step and data.Journey.Have == 3, `{held} {data.Journey.Have}`)
+	data.Index, data.Album = {}, 1000
+	for id in PetData.pets do data.Index[id .. ":normal"] = true end
+	check("альбом полон без купленных", P.species(data) == PetData.FREE and PetData.FREE == #PetData.order - 2, P.species(data))
+	data.Journey, data.Did, data.Index, data.Album = kept, did, index, album
+	local Stats, road = require(G.Stats), data.Road
+	check("путь новичка в аналитике идёт по делам", road >= 10, road)
+	data.Road = 0 Stats.look(player, data) check("игравший раньше новичком не считается", data.Road == #Stats.ROAD, data.Road)
+	data.Road = road
+	local need = {} for i = 0, 40 do table.insert(need, Balance.rebirthNeed(i)) end
+	local up = need[41] < Balance.MAX_STAT for i = 2, 16 do up = up and need[i] > need[i - 1] end
+	check("перерождения не упираются в предел скорости", up, need[41])
+end
+data.Speed, data.Best = 31000, 100
+r = call("Rebirth") check("до леса не перерождаются", r.code == "NotEnough", r.code)
+data.Best = math.max(data.Best, Balance.REBIRTH_FROM)
 r = call("Rebirth") check("перерождение", r.ok and data.Rebirths == 1 and data.Speed == 0 and Cur.Get(player, "Coins") == 0, r.code)
 for _ = 1, 4 do P.addPet(data, "frost_jerboa", "normal") end
 r = call("Pets.Fuse", "frost_jerboa", "normal") check("слияние 4 в 1", r.ok and r.data.m == "ice", r.code)

@@ -232,7 +232,7 @@ function simulate(who, seed, hours, pass, log)
 		end
 		trades(false)
 		check()
-		if speed >= Balance.rebirthNeed(rebirths) then
+		if OLD and speed >= Balance.rebirthNeed(rebirths) or Balance.canRebirth(speed, best, rebirths) then
 			trades(true)
 			rebirths += 1 speed, coins, eggMoney = 0, 0, 0
 			mark("ребёрт " .. rebirths)
@@ -245,7 +245,7 @@ function simulate(who, seed, hours, pass, log)
 	pets[1].g = nil
 	newday()
 	item("egg_snow", 1, "заезд")
-	local prices = {}
+	local prices, came = {}, {}
 	local function race()
 		local window = math.floor(clock() / Balance.WINDOW) * 10 + 777770 + seed * 1000
 		if wildWindow ~= window then wildWindow, wildDone = window, {} end
@@ -255,9 +255,9 @@ function simulate(who, seed, hours, pass, log)
 		local event = clock() % (Balance.EVENT_PERIOD or 1200) < 240 and math.floor(clock() / (Balance.EVENT_PERIOD or 1200)) or nil
 		-- Горячее яйцо: HOT = { chance, day, luck }, все заезды вдвоём. Стоит столько же, сколько обычное яйцо этого мира.
 		local hot = nil
-		if HOT and hotDay < HOT.day and runs >= 2 and math.random() < HOT.chance then hot = Egg3.place(window * 7 + 13, Zones.from(speed, best), open, stats.cruise, math.random) end
+		if HOT and hotDay < HOT.day and runs >= 2 and math.random() < HOT.chance then hot = Egg3.place(window * 7 + 13, (OLD and Zones.from or Zones.launch)(speed, best), open, stats.cruise, math.random) end
 		hotSeen += if hot then 1 else 0
-		local s, born = playRun(stats, skill, window * 7 + 13, wildDone, Zones.from(speed, best), open, runs < 2, hot)
+		local s, born = playRun(stats, skill, window * 7 + 13, wildDone, (OLD and Zones.from or Zones.launch)(speed, best), open, runs < 2, hot)
 		if born then
 			hotDay += 1
 			got["горячее"] = (got["горячее"] or 0) + 1
@@ -276,6 +276,7 @@ function simulate(who, seed, hours, pass, log)
 			report("wild", 1)
 		end
 		best = math.max(best, s.d)
+		for w = 2, 8 do if best >= Zones.list[w].start and not came[w] then came[w] = t / 60 end end
 		local income = (Balance.distanceCoins(s.d, s.from) + s.coins * (1 + stats.coins)) * was
 		coins += income
 		eggMoney += income * 0.35
@@ -349,7 +350,7 @@ function simulate(who, seed, hours, pass, log)
 			end
 		end
 	end
-	return { opened = opened, got = got, units = units, runs = runs, hatched = hatched, t = t, ridden = ridden, rebirths = rebirths, tread = tread, buys = buys, dry = dry / 60, dryAt = wait / 60, gotAt = gotAt, hatchAt = hatchAt, prices = prices, speed = speed, crew = Balance.teamPower(team()), jstep = jstep, bag = bag, species = count(species), best = best, trend = rate() }
+	return { came = came, opened = opened, got = got, units = units, runs = runs, hatched = hatched, t = t, ridden = ridden, rebirths = rebirths, tread = tread, buys = buys, dry = dry / 60, dryAt = wait / 60, gotAt = gotAt, hatchAt = hatchAt, prices = prices, speed = speed, crew = Balance.teamPower(team()), jstep = jstep, bag = bag, species = count(species), best = best, trend = rate() }
 end
 local function main()
 	SESSION = SESSION or 120
@@ -368,6 +369,15 @@ local function main()
 		local av = {}
 		for w = 2, 8 do local a, n = 0, 0 for _, r in list do if r.opened[w] then a += r.opened[w] n += 1 end end table.insert(av, if n == 0 then "-" else string.format("%.0f%s", a / n, if n < seeds then "(" .. n .. ")" else "")) end
 		print("СРЕДНЕЕ " .. table.concat(av, " "))
+		-- Когда доехал сам: середина и девятый из десяти.
+		local ride = {}
+		for w = 2, 8 do
+			local a = {}
+			for _, r in list do table.insert(a, r.came[w] or math.huge) end
+			table.sort(a)
+			table.insert(ride, string.format("%.0f/%.0f", a[math.ceil(#a / 2)], a[math.ceil(#a * 0.9)]))
+		end
+		print("ДОЕХАЛ " .. table.concat(ride, " "))
 		local bags = 0 for _, r in list do for id, n in r.bag do if Eggs.eggs[id] then bags += n end end end print("лежит яиц в сумке в конце: " .. bags / seeds)
 		local function sum(field) local out, all = {}, 0 for _, r in list do for k, v in r[field] do out[k] = (out[k] or 0) + v all += v end end return out, all end
 		local g = sum("got")

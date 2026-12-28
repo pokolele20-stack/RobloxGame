@@ -815,9 +815,7 @@ end
 -- Отметки «здесь что-то ждёт» и цифры лагеря.
 function Hud.refresh(data: any)
 	showPotions(data)
-	local need = Balance.rebirthNeed(data.rebirths)
-	local ready = data.speed >= need
-	Hud.dot("rebirth", ready)
+	Hud.dot("rebirth", Balance.canRebirth(data.speed, data.best, data.rebirths))
 	refs.best.Text = if data.best > 0 then L.t("best_far", L.far(data.best)) else ""
 	refs.mult.Text = if data.coinMult > 1.01 then "×" .. L.num(data.coinMult) else ""
 	Hud.dot("garage", (function()
@@ -831,7 +829,7 @@ function Hud.refresh(data: any)
 	Hud.showStep(data)
 	showTip(data)
 	Hud.showWorlds(data)
-	refs.starterPrice:SetAttribute("On", Hud.sold("StarterPack") and (data.purchases.StarterPack or 0) == 0 and data.runs >= 3)
+	refs.starterPrice:SetAttribute("On", Hud.sold("StarterPack") and (data.purchases.StarterPack or 0) == 0 and data.best >= Zones.list[2].start) -- до леса ничего не предлагаем
 	Hud.price("StarterPack", refs.starterPrice)
 	local up = Balance.treadmills[data.tread + 1] ~= nil and data.coins >= Balance.treadmills[data.tread + 1].cost
 	for _, id in Balance.UPGRADE_ORDER do
