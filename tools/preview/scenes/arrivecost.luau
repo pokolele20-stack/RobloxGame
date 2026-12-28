@@ -55,6 +55,7 @@ local function gauge()
 	for _ = 1, 4 do WS:BulkMoveTo(mule, spots, Enum.BulkMoveMode.FireCFrameChanged) for i, p in mule do p.CFrame = spots[i] end end
 	yard[#yard + 1] = (os.clock() - a) * 1000
 end
+local best = { {}, {} } -- тот же кадр пути в разных проходах: меньшее время, без случайных задержек машины
 local seen, busyRows = {}, { {}, {} } -- кадры, когда сценка на виду: те же самые кадры без неё
 local rows, mineRows, kinds, made = { {}, {} }, {}, {}, 0
 WS.DescendantAdded:Connect(function(o) if string.find(o:GetFullName(), "arrive_") then made += 1 end end)
@@ -75,6 +76,7 @@ for pass = 0, 4 do -- нулевой проход греет запас, в сч
 			if pass > 0 and seen[i] then local r = busyRows[if on then 2 else 1] r[#r + 1] = list[#list] end
 		end
 		if DEBUG and on and i % 600 == 0 then out[#out + 1] = `т {math.floor(s.t)} d {math.floor(s.d)} zone {s.zone} egg3 {s.egg3 ~= nil} foe {s.foe ~= nil} giant {s.giant ~= nil} wild {s.wild ~= nil} swap {s.swap ~= nil} lesson {s.lesson ~= nil} lead {s.lead}` end
+		if pass > 0 then local r = best[if on then 2 else 1] r[i] = math.min(r[i] or math.huge, list[#list]) end
 		if pass > 0 and i % 60 == 0 then gauge() end
 		if plain and pass > 0 and i % 450 == 0 then census() end
 		if on and pass > 0 and (what ~= "gate" or Arrive.on) then
@@ -93,6 +95,14 @@ out[#out + 1] = string.format("разница: средн %+.1f %%, p95 %+.1f %%
 if #busyRows[1] > 0 then
 	local c1, c2 = line("кадры без", busyRows[1]) local e1, e2 = line("кадры с", busyRows[2])
 	out[#out + 1] = string.format("только пока сценка на виду, кадров %d: средн %+.1f %%, p95 %+.1f %%", #busyRows[1], (e1 / c1 - 1) * 100, (e2 / c2 - 1) * 100)
+end
+do
+	local d1, d2 = line("чистые", best[2])
+	if not plain then
+		local e1, e2 = line("чистые без", best[1]) out[#out + 1] = string.format("ЧИСТАЯ РАЗНИЦА: средн %+.1f %%, p95 %+.1f %%", (d1 / e1 - 1) * 100, (d2 / e2 - 1) * 100)
+		if what == "side" then local p, q = {}, {} for i in seen do if best[1][i] and best[2][i] then p[#p + 1], q[#q + 1] = best[1][i], best[2][i] end end
+			if #p > 0 then local g1, g2 = line("на виду без", p) local h1, h2 = line("на виду с", q) out[#out + 1] = string.format("ЧИСТАЯ НА ВИДУ: средн %+.1f %%, p95 %+.1f %%", (h1 / g1 - 1) * 100, (h2 / g2 - 1) * 100) end end
+	end
 end
 do table.sort(yard) local m = yard[math.ceil(#yard / 2)] or 1 local w1, w2 = b1 / m, b2 / m out[#out + 1] = string.format("мерка машины %.3f, в мерках: средн %.4f p95 %.4f", m, w1, w2) end
 if stock[1] > 0 then out[#out + 1] = string.format("предметы перед камерой %.0f, полупрозрачных %.1f, частиц %.1f", stock[2] / stock[1], stock[3] / stock[1], stock[4] / stock[1]) end

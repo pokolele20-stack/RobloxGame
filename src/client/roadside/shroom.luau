@@ -328,7 +328,7 @@ function lamps.pose(c: any, _dt: number)
 		a.x = mix(a.x, c.x + rel.X, hang)
 		a.y = mix(a.y, rel.Y + (3.3 + 0.07 * sin(q * 40) - 1.1 * hill((z + 0.35) % 0.9, 0.5, 0.58, 0.74, 0.82)) * K, hang)
 		a.yaw, a.pitch = front, 0
-		a.roll = pi * hang
+		a.roll = c.side * pi * hang
 	end
 	-- Свет сзади: на толчке отдан фонарю.
 	local own = if c.scare then calm > 0.3 elseif q < KICK then true else not lampOn
