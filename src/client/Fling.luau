@@ -970,6 +970,7 @@ function Fling.update(dt: number): boolean
 	Guard.drag = lag - on.s.lead
 	if charge then
 		Guard.flank = Fling.near()
+		Guard.room = way.room or 14
 		Guard.turn = TURNED * ease((t - 0.7) / 0.45) * (1 - ease((t - throw - 0.9) / 0.4))
 	end
 	if dt > 0 then

@@ -40,6 +40,7 @@ local Guard = {
 	act = nil :: ((number, Sim.State, number) -> any)?, -- сцена ведёт его сама: место, высота, поворот (SwapGuard)
 	prey = nil :: Vector3?, -- сцена с другом: стоит, смотрит сюда и сам ничего не затевает, позу ведёт PairHit
 	flank = 0, -- 0..1: сцена ведёт его сбоку вровень с санями, за краем дороги
+	room = 14, -- и на столько дальше края
 	turn = 0, -- и на сколько он там повёрнут к саням
 	drag = 0, -- на сколько он дальше от саней, чем по правилам: сцена двигает только картинку (Fling)
 	near = nil :: number?, -- кидает глыбу: на экране держится на таком расстоянии от саней (Pan)
@@ -387,7 +388,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	local aside = sway * (Guard.ASIDE + (if s.intro then 6 else 0)) * math.clamp((95 - Guard.lead) / 40, 0, 1)
 	pull = 2.8 + 1.8 * math.clamp((45 - Guard.lead) / 20, 0, 1) -- вплотную следит за санями внимательнее, издали не повторяет каждый поворот
 	if Guard.flank > 0 then
-		aside = Guard.side * math.max(Guard.ASIDE, Balance.TRACK_HALF + 14 - s.x * Guard.side) -- на полосы не заходит
+		aside = Guard.side * math.max(Guard.ASIDE, Balance.TRACK_HALF + Guard.room - s.x * Guard.side) -- на полосы не заходит
 	end
 	vx += (s.x + aside - Guard.x) * pull * pull * dt - 2 * pull * vx * dt
 	Guard.x += vx * dt

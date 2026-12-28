@@ -17,7 +17,7 @@ export type Hold = {
 	move: ((Film.Flat, number, number) -> ())?, -- что болтается поверх позы: q, общее время
 	free: ((number, (string) -> CFrame, number, CFrame, number) -> CFrame?)?, -- не держится, а его крутят: место в мире по q, костям, росту, осям бега и стороне
 }
-export type Way = { fall: number, act: any?, hold: Hold?, mark: { node: string, at: Vector3 }?, fin: string?, stare: boolean?, shot: any?, toss: number?, shut: { number }?, cross: number? } -- shot: камера друга { q, доля друга в прицеле, прицел выше, камера выше, дальше, вбок } в мерках K; toss: как далеко вперёд улетает, в ростах хранителя; shut: с q до q глаза зажмурены; cross: сколько после удара глаза косят к носу
+export type Way = { fall: number, act: any?, hold: Hold?, mark: { node: string, at: Vector3 }?, fin: string?, stare: boolean?, shot: any?, toss: number?, shut: { number }?, cross: number?, room: number? } -- shot: камера друга { q, доля друга в прицеле, прицел выше, камера выше, дальше, вбок } в мерках K; toss: как далеко вперёд улетает, в ростах хранителя; shut: с q до q глаза зажмурены; cross: сколько после удара глаза косят к носу; room: насколько дальше края дороги бежит у каюра, чтобы морда не легла на полосу
 
 local WAY: { [string]: Way } = {}
 
@@ -43,7 +43,7 @@ end
 
 -- Йети: вслепую замахивается по другу лапой и попадает себе по носу. Как друг висит, играет сам Fling.
 WAY.yeti_king = {
-	fall = 1.46, stare = true, fin = "head",
+	fall = 1.46, room = 17, stare = true, fin = "head",
 	act = {
 		body = {
 			neck = { { -0.3, 0 }, { -0.08, 0.15 }, { 0.05, -0.45 }, { 0.2, 0.3 }, { 0.45, -0.1 }, { 0.9, 0 } },
@@ -123,7 +123,7 @@ local BELL = flat({ hip = { 0.35, 0.1 }, knee = { 0.6, 0.9 }, arm = { 2.95, 2.9 
 local TUG = flat({ hip = { 1.35, 1.15 }, knee = { 1.5, 1.3 }, arm = { 2.6, 2.6 }, folds = { 0.9, 0.9 }, wide = { 0.15, 0.15 }, lean = 0.25, neck = 0.3 })
 local WHIP = flat({ hip = { -0.35, -0.5 }, knee = { 0.15, 0.4 }, arm = { 3.1, 3.05 }, folds = { 0.08, 0.08 }, wide = { 0.1, 0.1 }, lean = -0.45, neck = 0.6 })
 WAY.forest_leshy = {
-	fall = 1.62, fin = "deep", shot = { { 0, 0.6, 0, 0, 0 }, { 0.12, 0.6, 0, 0, 0 }, { 0.3, 0.75, 0, 1, 9, -8 }, { 1.62, 0.7, 0, 1, 9, -8 } }, mark = { node = "Head", at = V3(0, 0, -10) },
+	fall = 1.62, room = 18, fin = "deep", shot = { { 0, 0.6, 0, 0, 0 }, { 0.12, 0.6, 0, 0, 0 }, { 0.3, 0.75, 0, 1, 9, -8 }, { 1.62, 0.7, 0, 1, 9, -8 } }, mark = { node = "Head", at = V3(0, 0, -10) },
 	hold = {
 		at = {
 			on(0, "Head", V3(0.3, 1.9, -12.1), V3(0, 1, 0.3), V3(0, 0.3, -1)), on(0.12, "Head", V3(0.3, 1.6, -12.1), V3(0, 1, 0.3), V3(0, 0.3, -1)),
@@ -166,7 +166,7 @@ WAY.forest_leshy = {
 local RIDE = flat({ hip = { 1.1, 1.0 }, knee = { 1.2, 1.1 }, arm = { 1.7, 1.7 }, folds = { 0.8, 0.8 }, wide = { 0.25, 0.25 }, lean = 0.35, neck = 0.3 })
 local PEEK = flat({ hip = { 1.1, 1.0 }, knee = { 1.2, 1.1 }, arm = { 1.6, 1.6 }, folds = { 0.6, 0.6 }, wide = { 0.3, 0.3 }, lean = 0.1, neck = -0.3, turn = 0.9 })
 WAY.crystal_dimetrodon = {
-	fall = 1.5, fin = "slide", mark = { node = "Head", at = V3(0, 5, -10) },
+	fall = 1.5, room = 23, fin = "slide", mark = { node = "Head", at = V3(0, 5, -10) },
 	hold = {
 		at = {
 			on(0, "Head", V3(0, 7.2, -10.7), V3(0, 0.5, 0.86), V3(0, 0.86, -0.5)), on(0.12, "Head", V3(0, 6.5, -10.5), V3(0, 0.5, 0.86), V3(0, 0.86, -0.5)),
@@ -359,7 +359,7 @@ WAY.inferno_dragon = {
 -- Тараск: растянулся на переносице и закрыл оба глаза. Тот вслепую путается в шести лапах, пашет подбородком дорогу, а друг летит дальше.
 local BLIND = flat({ hip = { 0.3, 0.2 }, knee = { 0.5, 0.75 }, arm = { 1.75, 1.75 }, folds = { 0.2, 0.2 }, wide = { 1.35, 1.35 }, lean = 0, neck = 0.25 })
 WAY.void_tarasque = {
-	fall = 1.62, shut = { 0.44, 1.4 }, fin = "hover", toss = 0.75, shot = { { 0, 0.6, 0, 0, 0 }, { 0.4, 0.6, -0.5, 4, 0 }, { 1.62, 0.6, -0.5, 4, 1 } }, mark = { node = "Head", at = V3(0, 0, -10) },
+	fall = 1.62, room = 32, shut = { 0.44, 1.4 }, fin = "hover", toss = 0.75, shot = { { 0, 0.6, 0, 0, 0 }, { 0.4, 0.6, -0.5, 4, 0 }, { 1.62, 0.6, -0.5, 4, 1 } }, mark = { node = "Head", at = V3(0, 0, -10) },
 	hold = {
 		at = {
 			on(0, "Head", V3(0, 4.5, -9), V3(0, 0.85, 0.53), V3(0, 0.53, -0.84)), on(0.12, "Head", V3(0, 4.3, -8.9), V3(0, 0.85, 0.53), V3(0, 0.53, -0.84)),
