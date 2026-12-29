@@ -1628,6 +1628,9 @@ local function fall(pet: Pet, home: CFrame): Acting.Place?
 		end
 		local a, u = yawOf(d.from), ease(t / d.time)
 		local p = (d.from.Position + d.walk * 0.12 * (1 - math.exp(-d.t / 0.12))):Lerp(home.Position, u) -- докатывается, а не встаёт колом
+		if d.from.Y < -0.05 then -- парящий висел низко: сперва всплывает, лапы не остаются в снегу
+			p = V3(p.X, d.from.Y + (home.Y - d.from.Y) * ease(d.t / min(d.sink + d.time, 0.5)), p.Z)
+		end
 		return { at = CF(p) * CFrame.Angles(0, a + Walk.wrap(yawOf(home) - a) * u, 0), mood = "idle", speed = 0, tau = nil, up = 0, drag = false }
 	end
 	if t > d.time + 0.35 then
