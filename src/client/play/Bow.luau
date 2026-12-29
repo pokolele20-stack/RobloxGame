@@ -284,7 +284,30 @@ local function coda(k: any)
 	k:pose(a, a + 0.3 * d, a + 0.6 * d, b, pose)
 	k:look(a + 0.62 * d, "owner", 0.95)
 end
+-- Лишнее время Kit отдаёт началу (lead). Стоять и смотреть его скучно: обнюхивает вещь понизу, вытягивается к верхушке, склоняет голову, ведёт ухом, переминается.
+local function eye(k: any)
+	local lead = k.lead
+	if lead < 0.45 then
+		return
+	end
+	local n = math.max(1, math.floor(lead / 0.62 + 0.5))
+	local pace = lead / n
+	local soft = if k.kind == "heavy" or k.kind == "tent" then 0.6 elseif k.air then 0.75 else 1
+	table.insert(k.looks, 1, { -lead + 0.12, "", 0 })
+	table.insert(k.looks, 1, { -lead, "thing", 0.9 })
+	for i = 1, n do
+		local a, d = -lead + pace * (i - 1), if i % 2 == 1 then k.dir else -k.dir
+		local up = (i + k.info.seed) % 2 == 0 and n > 1
+		k:pose(a, a + 0.42 * pace, a + 0.66 * pace, a + 1.12 * pace, if up then { neck = 0.3 * soft, head = 0.12 * soft, look = -0.3 * d * soft, tilt = 0.3 * d * soft, chest = 0.06 * soft, ears = 0.7, tail = 0.3, lift = 0.008 } else { neck = -0.5 * soft, head = -0.1 * soft, look = 0.42 * d * soft, tilt = -0.28 * d * soft, chestY = 0.14 * d * soft, ears = -0.3, lift = -0.035 * soft, whip = 0.5 * d })
+		if not up then -- втягивает воздух
+			k:curve(a + 0.3 * pace, a + 0.8 * pace, "head", function(now: number): number
+				return 0.045 * math.sin(20 * (now - a)) * Kit.hill(now, a + 0.3 * pace, a + 0.42 * pace, a + 0.7 * pace, a + 0.8 * pace)
+			end)
+		end
+	end
+end
 function Bow.done(k: any): any
+	eye(k)
 	slant(k)
 	coda(k)
 	Bow.fit(k)

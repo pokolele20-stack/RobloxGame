@@ -140,12 +140,36 @@ return {
 			body.hop(boom + 0.25, 1.1)
 			local stop = Acts.recoil(k, boom + 0.05, 2.2)
 			k:pose(boom + 0.35, boom + 0.55, boom + 1, boom + 1.3, { ears = 0.9, flash = 0.6, tilt = 0.25 * k.dir, neck = 0.1 })
-			local hug = max(stop + 0.3, boom + 1.1)
+			local hug = max(stop + 0.05, boom + 0.75)
 			local s = k:last()
 			local near = Acts.walk(k, hug, s[2], z, 1, 0.7, 0)
-			local over = max(near + 1, k.long - 0.9)
-			k:pose(near - 0.2, near + 0.35, over - 0.2, over + 0.2, { spread = 0.8, beat = -0.25, neck = 0.08, roll = -0.05 * k.dir, tilt = 0.3 * k.dir, shut = 0.9, tail = 0.3 })
-			breath(near + 0.4, near + 0.8, near + 1.1, 0.25)
+			-- Понравилось: пыхают по очереди, каждый раз сильнее. Дракон колечком, гриб облачком. Под конец чихают вместе.
+			local over = max(near + 1, k.long - 1.5)
+			local n = clamp(math.floor((over - near) / 1.15), 0, 4)
+			local pace = if n > 0 then (over - near) / n else 1
+			k:look(near - 0.1, "", 0)
+			for i = 1, n do
+				local q, p, d = near + pace * (i - 1), 0.4 + 0.2 * i, if i % 2 == 1 then k.dir else -k.dir
+				local his, own2 = q + 0.42 * pace, q + 0.9 * pace
+				k:pose(q, his - 0.12, his - 0.05, his + 0.03, { slide = 0.03 * p, pitch = 0.07 * p, neck = 0.16, head = 0.1, chest = 0.14 * p, spread = 0.7 * p, tilt = 0.25 * d })
+				k:pose(his - 0.03, his + 0.06, his + 0.12, his + 0.3, { slide = -0.07 * p, neck = -0.5 * p, pitch = -0.06 * p, jaw = -0.5, beat = 0.4 * p, tail = 0.5 })
+				Touch.burst(k, his, function(): Vector3
+					return k:now("nose")
+				end, "snow", 4 + 2 * i, 0.7 + 0.2 * i)
+				k:cue(his, "gust", 0.25 + 0.1 * i)
+				body.lean(his + 0.05, toward, 0.14 * p + 0.05, 11, 3)
+				breath(his + 0.12, own2 - 0.08, own2, 0.35 * p)
+				puff(own2, 0.35 * p)
+				k:pose(own2, own2 + 0.07, own2 + 0.12, own2 + 0.1 + 0.3 * pace, { slide = 0.08 * p, neck = 0.34 * p, pitch = 0.05 * p, shut = 1, ears = -0.7, tilt = -0.25 * d, lift = -0.03 * p })
+			end
+			local both = over + 0.5
+			breath(over, both - 0.06, both, 0.8)
+			k:pose(over, both - 0.14, both - 0.06, both + 0.02, { pitch = 0.1, neck = 0.3, chest = 0.12, spread = 1, slide = 0.05, shut = 0.8 })
+			k:pose(both - 0.02, both + 0.06, both + 0.12, both + 0.45, { pitch = -0.1, neck = -0.32, slide = -0.05, beat = 0.9, jaw = -0.7, tail = 0.8, lift = -0.05 })
+			k:cue(both, "sneeze")
+			puff(both, 1.1)
+			body.hop(both + 0.03, 1.4)
+			over = both + 0.5
 			k:finish(over)
 			return Bow.done(k)
 		end

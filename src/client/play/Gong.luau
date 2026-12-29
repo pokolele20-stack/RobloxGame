@@ -193,7 +193,7 @@ return {
 			t = Acts.walk(k, t, far.X, far.Z, 1, 1, yaw) - 0.1
 		end
 		local on, how = Acts.strike(k, t, spot, yaw, 9, 1)
-		local power = clamp(0.24 + 0.014 * k.h, 0.26, 0.5)
+		local power = clamp(0.34 + 0.014 * k.h, 0.4, 0.58)
 		table.insert(hits, { on, power })
 		bom(on, 0.7 + power)
 		if k.joke or k.temper == "naughty" or k.temper == "sleepy" or k.temper == "stern" then

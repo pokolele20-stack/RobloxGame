@@ -47,7 +47,7 @@ function Acts.stand(k: any, point: string, goal: Vector3, yaw: number, top: numb
 	local x, z = Bow.stand(k, point, goal, yaw, slack or 0.9)
 	local back = (look:Inverse() * (V3(x, 0, z) - goal * V3(1, 0, 1))).Z
 	if not k.air then
-		back = max(back, 0.25 - Touch.front(k, top, 1.6))
+		back = max(back, 0.25 - Touch.front(k, top, if k.s == "prism_mantis" then 3 else 1.6)) -- у богомола вперёд торчат клешни
 	end
 	local p = goal + look * V3(0, 0, back)
 	return p.X, p.Z

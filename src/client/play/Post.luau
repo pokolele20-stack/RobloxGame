@@ -247,6 +247,69 @@ local function rub(k: any, how: string): any?
 	return Bow.done(k)
 end
 
+-- Йети чешется как медведь: спиной с приседаниями, потом повернулся и дотирает бок, навалился, столб хлестнул вслед.
+local function bear(k: any): any?
+	local c = k:at(BASE.X, 0, BASE.Z)
+	local d = k.dir
+	local rump, side = k:tip("rump").Z, k:tip(if d > 0 then "sideR" else "sideL")
+	local z1 = c.Z + R + rump
+	local z2, x2 = c.Z + R + abs(side.X), c.X - side.Z * d
+	if not Kit.free(k.info, c.X, z1 + 1, d * pi) then
+		return nil
+	end
+	k.straight = true
+	local t = k:notice(true)
+	local on1, off1, on2, off2, lean = 0, 0, 0, 0, 0
+	local w = 2 * pi * 1.55
+	local function one(now: number): number
+		return hill(now, on1 - 0.05, on1 + 0.2, off1 - 0.15, off1 + 0.05)
+	end
+	local function two(now: number): number
+		return hill(now, on2 - 0.05, on2 + 0.2, lean, lean + 0.2)
+	end
+	post(k, "Leg", function(now: number): Vector3 -- мех тянется за тем, что по нему ездит
+		return V3(0.16 * sin(w * (now - on1)) * one(now) - 0.2 * d * cos(w * 0.5 * (now - on2)) * two(now), 0, 0)
+	end)
+	on1 = k:spin(t - 0.1, c.X, z1 + 0.9, d * pi)
+	on1 = k:go(on1, c.X, z1 - 0.7, d * pi, 1)
+	off1 = on1 + 1.3
+	k:curve(on1 - 0.05, off1 + 0.05, "lift", function(now: number): number -- вверх и вниз по столбу, приседая
+		return (0.075 * cos(w * (now - on1)) - 0.085) * one(now)
+	end)
+	k:curve(on1 - 0.05, off1 + 0.05, "roll", function(now: number): number
+		return 0.12 * sin(w * 0.5 * (now - on1)) * one(now)
+	end)
+	k:pose(on1 - 0.1, on1 + 0.2, off1 - 0.15, off1 + 0.1, { pitch = 0.12, neck = 0.3, shut = 1, jaw = -0.3, arms = 0.5, ears = -0.3 })
+	-- Мало: повернулся боком.
+	k:wait(off1)
+	on2 = k:go(off1, x2, z2 + 0.9, d * pi / 2, 1.3)
+	on2 = k:go(on2, x2, z2 - 0.5, d * pi / 2, 1)
+	lean = on2 + 1.05
+	off2 = lean + 0.5
+	k:curve(on2 - 0.05, lean + 0.2, "lift", function(now: number): number
+		return (0.05 * cos(w * 1.2 * (now - on2)) - 0.11) * two(now)
+	end)
+	k:curve(on2 - 0.05, lean + 0.2, "slide", function(now: number): number
+		return 0.13 * cos(w * 0.5 * (now - on2)) * two(now)
+	end)
+	k:pose(on2, on2 + 0.25, lean, lean + 0.2, { roll = -0.12 * d, neck = 0.16, tilt = 0.35 * d, shut = 1, jaw = -0.2 })
+	k:go(lean - 0.1, x2, z2 - 1.7, d * pi / 2, 0.8)
+	k:pose(lean - 0.05, lean + 0.35, off2 - 0.02, off2 + 0.14, { roll = -0.2 * d, neck = 0.28, lift = -0.05, jaw = -0.45 })
+	for i, a in { on1 + 0.35, on1 + 0.85, on2 + 0.35, on2 + 0.8 } do
+		table.insert(k.hats, { a, 0.4 + 0.15 * i })
+		k:cue(a, "peck", 0.5)
+	end
+	k:wait(off2)
+	local gone = off2 + 0.45
+	table.insert(k.stops, { gone, x2 - d * 0.8, z2 + 1.4, y = 0, yaw = d * pi / 2 })
+	let(k, off2 + 0.06, 4.2, 0.1)
+	k:cue(gone, "thud", 0.6)
+	k:pose(off2, off2 + 0.12, gone, gone + 0.4, { neck = 0.16, jaw = -0.4, arms = 0.3 })
+	k:look(gone, "thing", 0.9)
+	k:finish(gone + 0.3)
+	return Bow.done(k)
+end
+
 -- Лоб: потёрся, отступил, разбежался, БАМ. Столб уехал, вернулся и дал сдачи.
 local function butt(k: any): any?
 	local c = k:at(BASE.X, 0, BASE.Z)
@@ -646,10 +709,11 @@ local function sniff(k: any): any
 			local s0 = k:last()
 			-- Переступил вбок и чуть ближе, морда у снега, ведёт носом на вещь.
 			k:go(a, 0.06 * k.h * d, s0[3] + (z * 0.45) / n, 0.16 * d, 1)
-			k:pose(a, a + 0.4 * pace, a + 0.6 * pace, a + 1.1 * pace, { neck = if i == 2 then 0.12 else -0.36, head = if i == 2 then 0.12 else -0.05, look = 0.4 * d, tilt = -0.25 * d, chestY = 0.14 * d, lift = if i == 2 then 0 else -0.025, tail = 0.4, whip = 0.6 * d })
+			local up = i % 2 == 0 -- низ у снега, потом шапка, потом опять низ
+			k:pose(a, a + 0.38 * pace, a + 0.62 * pace, a + 1.05 * pace, { neck = if up then 0.34 else -0.62, head = if up then 0.22 else -0.16, look = 0.62 * d, tilt = -0.4 * d, chestY = 0.2 * d, chest = if up then 0.05 else -0.08, lift = if up then 0.01 else -0.045, pitch = if up then 0.03 else -0.05, tail = 0.4, whip = 0.6 * d })
 			k:pose(a + 0.25 * pace, a + 0.4 * pace, a + 0.5 * pace, a + 0.8 * pace, { ears = if i % 2 == 1 then 0.9 else -0.7, jaw = -0.08 })
 		end
-		k:look(t - 0.1, "thing", 0.35)
+		k:look(t - 0.1, "", 0)
 		k:look(t + spare - 0.2, "thing", 0.9)
 		k:curve(t, t + spare, "head", function(now: number): number -- втягивает воздух
 			return 0.05 * sin(2 * pi * 3 * (now - t)) * hill(now, t, t + 0.2, t + spare - 0.15, t + spare)
@@ -723,7 +787,9 @@ return {
 		local scene
 		if s == "void_tarasque" or k.big and (kind == "paw" or kind == "hoof" or kind == "heavy" or kind == "low" or kind == "hand" or kind == "fly") then
 			return sniff(k)
-		elseif kind == "paw" or s == "yeti_king" then
+		elseif s == "yeti_king" then
+			scene = bear(k)
+		elseif kind == "paw" then
 			scene = claws(k)
 		elseif kind == "hop" then
 			scene = boxer(k)
