@@ -12,7 +12,7 @@ local HOOK = V3(0, 10.2, -0.14) -- на чём висит лампа (оси в�
 local GLASS = V3(0, 7.75, -0.14) -- середина стекла
 local W0 = 4.2 -- сколько раз качается
 
-type Life = { hits: { { any } }, off: { { number } }?, flash: { number }?, twirl: { number }?, shy: { number }?, done: number? }
+type Life = { ride: ((number) -> CFrame?)?, hits: { { any } }, off: { { number } }?, flash: { number }?, twirl: { number }?, shy: { number }?, done: number? }
 -- Лампа живая. hits { секунда, сила, куда (оси сцены)? }: качнули; off { с, по }: не горит; flash: вспышки; twirl { с, по, оборотов }: крутится на крюке; shy { с, по }: дрожит от страха.
 -- Возвращает, где сейчас точка лампы, данная в осях вещи.
 local function alive(k: any, b: any, o: Life): (number, Vector3?) -> Vector3
@@ -27,6 +27,10 @@ local function alive(k: any, b: any, o: Life): (number, Vector3?) -> Vector3
 		ways[i] = side(q)
 	end
 	local function lamp(t: number): CFrame
+		local away = if o.ride then o.ride(t) else nil -- лампу унесли: место крюка (оси вещи)
+		if away then
+			return CF(-HOOK) * away
+		end
 		local v = Vector3.zero
 		for i, q in o.hits do
 			local u = t - q[1]
@@ -83,15 +87,15 @@ local function alive(k: any, b: any, o: Life): (number, Vector3?) -> Vector3
 		return if f > 0.05 and dark(t) == 0 then where(t) else nil, 0.4 + 0.6 * f
 	end, 0.72, true)
 	local last = o.done or k.long
-	b:put("disc", V3(8.5, 0.12, 8.5), "FFF0B4", function(t: number): (any, any) -- круг света на снегу едет за лампой
+	b:light(8.5, "FFE08A", function(t: number): (Vector3?, number?, number?) -- круг света на снегу едет за лампой, гаснет и вспыхивает вместе с ней
 		local s = hill(t, first, first + 0.3, last - 0.6, last)
 		if s < 0.02 or dark(t) > 0 then
-			return nil, nil
+			return nil
 		end
-		local p = where(t)
+		local p, f = where(t), flare(t)
 		local c = k:at(0, 0, 0)
-		return CF(c.X + 2.4 * (p.X - c.X), 0.09, c.Z + 2.4 * (p.Z - c.Z)), V3(s * (1 + 0.2 * flare(t)), 1, s * (1 + 0.2 * flare(t)))
-	end, 0.45)
+		return V3(c.X + 2.4 * (p.X - c.X), 0, c.Z + 2.4 * (p.Z - c.Z)), (0.7 + 0.3 * s) * (1 + 0.25 * f) * clamp(p.Y / GLASS.Y, 0.8, 1.5), 0.2 + 0.8 * f
+	end)
 	return where
 end
 
@@ -220,13 +224,15 @@ function SCENE.paw(k, b)
 		k:cue(at, "thud", 0.7)
 		k:snow(at, V3(0.62 * d * wide, 0, reachZ), 0.12 * k.h, 0.7)
 	end
-	b:put("ball", clamp(0.1 * k.h, 0.7, 1.6), "FFCB2E", function(t: number): (any, any) -- на носу
+	for i, look in { { 1, 0 }, { 2.1, 0.66 } } do -- искра и ореол вокруг неё
+	b:put("ball", clamp(0.15 * k.h, 1.05, 2.4) * look[1], if i == 1 then "FFCB2E" else "FFE58A", function(t: number): (any, any) -- на носу
 		if t < nose or t > out + 0.3 then
 			return nil, nil
 		end
 		local n = b:tip("nose") + V3(0, 0.03 * k.h, 0)
 		return if t > out then b:fly(n, where, out, out + 0.3, 0.1 * k.h, t) else n, 1 + 0.12 * sin(t * 16)
-	end, 0, true)
+	end, look[2], true)
+	end
 	k:pose(hits[#hits] + 0.12, nose + 0.1, nose + 0.12, nose + 0.35, { neck = 0.14, look = 0.2 * s, ears = 0.4 }) -- где он?
 	k:pose(nose + 0.15, nose + 0.4, out - 0.25, out - 0.1, { neck = 0.16, head = -0.2, tilt = 0.16 * s, ears = -0.3, lift = -0.02 }) -- скосил глаза на нос
 	k:pose(out - 0.32, out - 0.08, out - 0.04, out + 0.04, { neck = 0.3, head = 0.16, jaw = -0.3, shut = 0.8 })
@@ -440,7 +446,7 @@ function SCENE.fly(k, b)
 	end
 	local side = V3(k.dir, 0, 0)
 	local spin = h + 2.35
-	local over = spin + 0.75
+	local over = spin + (if k.big then 1.25 else 0.8)
 	local where = alive(k, b, { hits = { { h, 1.1, side }, { over, 0.3, side } }, twirl = { spin + 0.1, over + 0.15, 2 }, flash = { h, over } })
 	if plan then
 		Craft.taps(k, plan, { h }, near(k, plan, where))
@@ -463,7 +469,7 @@ function SCENE.fly(k, b)
 			p.at = CF(0.09 * k.h * x * u, 0, 0) * p.at * A(0, 0, -0.17 * x * u)
 		end
 	end
-	k:glide(spin - 0.2, 0, 0.1 * k.h, z)
+	k:glide(spin - 0.45, 0, 0.1 * k.h, z)
 	k:glide(spin + 0.05, 0, high, z)
 	k:glide(over, 0, high, z)
 	if k.s ~= "crystal_dragon" then
@@ -606,6 +612,142 @@ local function scare(k: any, b: any): any
 	return Ways.shed(k, b, hit + 1)
 end
 
+-- Хобот накрыл лампу, как колпачок: темно. Снял: светло! Ещё раз. А на третий она вспыхнула сама, прямо в глаза.
+local function cap(k: any, b: any): any
+	local t = begin(k, 0.6)
+	local plan = reach(k, { "trunk" })
+	if not plan then
+		return SCENE.heavy(k, b)
+	end
+	local h = Craft.come(k, t, plan, 0.6)
+	local up = h + 0.75
+	local two = up + 0.95
+	local out = two + 0.7
+	local bang = out + 0.75
+	local where = alive(k, b, { hits = { { h, 0.12 }, { two, 0.12 }, { bang, 0.4 } }, off = { { h, up }, { two, out } }, flash = { up, out, bang, bang + 0.2 } })
+	local function top(now: number): Vector3
+		return where(now, V3(0, 9.25, HOOK.Z)) + V3(0, 0, 0.7)
+	end
+	for i, q in { { h, up }, { two, out } } do
+		Craft.lay(k, "trunk", plan, q[1] - 0.45, q[1], q[2] - 0.02, q[2] + 0.35, top)
+		k:cue(q[1], "peck", 0.7)
+		k:cue(q[2], "yip", 0.6 + 0.2 * i)
+		k:pose(q[1] - 0.05, q[1] + 0.2, q[2] - 0.1, q[2], { tilt = 0.2 * k.dir, ears = -0.3 })
+		k:pose(q[2], q[2] + 0.1, q[2] + 0.4, q[2] + 0.6, { ears = 1, neck = 0.08, jaw = -0.4 })
+		b:burst(q[2], where, 10, "spark", { speed = 10, spread = 90 })
+	end
+	Craft.show(k, "trunk", out + 0.35, out + 0.6, bang + 0.5, bang + 0.95, function(now: number): Vector3
+		return Craft.at(k, now) * V3(0, 0.5 * k.h, k:tip("nose").Z - 0.14 * k.h)
+	end, 1.3)
+	k:look(h, "", 0)
+	k:look(up + 0.15, "owner", 0.8)
+	k:look(two - 0.4, "", 0)
+	k:cue(bang, "toss", 0.8)
+	b:burst(bang, where, 18, "spark", { speed = 15, spread = 100 })
+	Ways.start(k, bang, 1.6)
+	k:pose(bang, bang + 0.1, bang + 0.5, bang + 0.8, { shut = 1, ears = -0.6 })
+	Craft.aside(k, bang + 0.05, 0.9, 0.15)
+	Ways.joy(k, bang + 0.7, bang + 1.3)
+	return Ways.shed(k, b, bang + 0.8)
+end
+
+-- Олень поддел лампу лбом, она взлетела и повисла на роге: рог светится. Покрасовался, мотнул головой, и лампа улетела обратно на крюк.
+local function horn(k: any, b: any): any
+	local s = k.dir
+	local point = if s > 0 then "hornR" else "hornL"
+	local t = begin(k, 0.6)
+	local free, h, high, plan = shove(k, t, { "nose", "brow" })
+	Craft.aside(k, free, 1.1, 0)
+	local on = h + 0.6 -- повисла
+	local show = on + 0.45
+	local flick = max(show + 1.3, k:last()[1])
+	local back = flick + 0.6
+	local hook = k.thing * HOOK
+	local function tine(): Vector3
+		return b:tip(point)
+	end
+	local where = alive(k, b, { hits = { { h, if high then 0 else 0.2 }, { back, 1 } }, flash = { h, on, show + 0.5, back }, ride = function(now: number): CFrame?
+		if now < h or now > back then
+			return nil
+		end
+		local p = if now < on then b:fly(hook, tine, h, on, 0.12 * k.h + 1.5, now) elseif now > flick then b:fly(tine, hook, flick, back, 0.1 * k.h + 1.5, now) else tine()
+		local u = now - on
+		local swing = if u < 0 then 0 else exp(-1.1 * u) + 0.25
+		return CF(k.thing:PointToObjectSpace(p)) * A(0.4 * swing * sin(u * 7), 0, 0.45 * swing * cos(u * 6.3) * min(1, max(0, u * 6)))
+	end })
+	if plan then
+		Craft.taps(k, plan, { h }, near(k, plan, where))
+	end
+	k:cue(h, "peck", 1)
+	k:cue(h + 0.02, "toss", 0.7)
+	k:cue(on, "peck", 0.8)
+	k:cue(flick, "toss", 0.8)
+	k:cue(back, "peck", 1)
+	b:put("ball", clamp(0.3 * k.h, 3, 8), "FFE58A", function(now: number): (any, any) -- рог светится
+		local v = hill(now, on, on + 0.12, flick, flick + 0.1)
+		return if v > 0.05 then tine() - V3(0, 1.5, 0) else nil, v * (1 + 0.06 * sin(now * 12))
+	end, 0.74, true)
+	b:burst(on, tine, 14, "spark", { speed = 10, spread = 100 })
+	b:spray(on + 0.2, flick, 0.2, tine, 3, "spark", { speed = 7, spread = 90 })
+	k:look(h + 0.05, "", 0)
+	k:pose(h + 0.02, h + 0.12, on - 0.12, on, { neck = 0.16, ears = 0.7 })
+	k:pose(on - 0.05, on + 0.07, on + 0.15, on + 0.4, { neck = -0.08, tilt = 0.14 * s, lift = -0.02, ears = -0.3 }) -- клац
+	k:look(show - 0.05, "owner", 0.55)
+	k:look(flick - 0.4, "", 0)
+	k:pose(show - 0.1, show + 0.2, flick - 0.45, flick - 0.25, { neck = 0.02, chest = 0.06, tail = 0.5, ears = 0.6 }) -- смотрите, корона
+	k:pose(flick - 0.35, flick - 0.1, flick - 0.06, flick + 0.05, { neck = 0.16, tilt = -0.2 * s })
+	k:pose(flick - 0.04, flick + 0.08, flick + 0.2, flick + 0.5, { neck = -0.2, tilt = 0.12 * s, tail = 0.3 })
+	b:burst(back, where, 14, "spark", { speed = 13, spread = 90 })
+	Ways.joy(k, back + 0.15, back + 0.9)
+	return Ways.shed(k, b, back + 0.55)
+end
+
+-- Топнул: фонарь погас. Топнул: зажёгся! Топ-топ-топ, и он мигает в такт.
+local function stomp(k: any, b: any): any
+	local t = begin(k, 0.5)
+	local go = Craft.walk(k, t, max(0, Craft.room(k, 0, 0.15, 0.6)))
+	local z = k:last()[3]
+	local hits = {}
+	local function hop(at: number, high: number): number
+		if k.kind == "hoof" then
+			local h = at + 0.62
+			k:rear(at, h - 0.22, h, 0.26 + 0.05 * high)
+			return h
+		end
+		return k:leap(at, 0, z, 0, (0.5 + 0.06 * k.h) * high)
+	end
+	local many = if (k.hurry or 0) > 0.5 then 1 else 2
+	hits[1] = hop(go + 0.1, 1.3)
+	hits[2] = hop(hits[1] + 0.75, 1)
+	for i = 1, many do
+		hits[i + 2] = hop(hits[i + 1] + (if i == 1 then 0.55 else 0.16), 0.7 + 0.5 * (i - 1))
+	end
+	local last = hits[#hits]
+	local off = { { hits[1], hits[2] } }
+	if many == 2 then
+		table.insert(off, { hits[3], hits[4] })
+	else
+		table.insert(off, { hits[3], hits[3] + 0.35 })
+		last += 0.35
+	end
+	local shakes = {}
+	for i, h in hits do
+		table.insert(shakes, { h, 0.35 + 0.1 * i, V3(if i % 2 == 0 then 1 else -1, 0, 0) })
+		k:cue(h, "thud", 1.6)
+		k:cue(h + 0.02, "gust", 0.3)
+		k:snow(h, V3(0, 0, z + (if #k.legs > 0 then k:front(1).a.Z else 0)), 0.13 * k.h, 0.8)
+		k:pose(h - 0.02, h + 0.07, h + 0.14, h + 0.4, { lift = -0.045, neck = -0.08, ears = -0.5 })
+	end
+	local where = alive(k, b, { hits = shakes, off = off, flash = { hits[2], last, last + 0.2 } })
+	k:look(go, "", 0)
+	k:pose(hits[1] + 0.12, hits[1] + 0.35, hits[2] - 0.55, hits[2] - 0.35, { neck = 0.12, tilt = 0.32 * k.dir, ears = 0.7 }) -- это я?
+	k:cue(hits[2] + 0.05, "yip", 0.7)
+	k:cue(last + 0.05, "yip", 0.9)
+	b:burst(last, where, 18, "spark", { speed = 15, spread = 90 })
+	Ways.joy(k, last + 0.3, last + 1.1)
+	return Ways.shed(k, b, last + 0.75)
+end
+
 -- Квезаль встаёт в круг света, три позы на три вспышки. Лампа перегорела, она глянула строго, и та зажглась ярче.
 local function quetzal(k: any, b: any): any
 	local t = begin(k, 1)
@@ -700,7 +842,15 @@ return {
 		elseif k.s == "moon_moth" then
 			return moth(k, b)
 		elseif k.big then
-			return scare(k, b)
+			if k.kind == "paw" then
+				return scare(k, b)
+			elseif k:has("trunk") then
+				return cap(k, b)
+			elseif k:has("hornR") then
+				return horn(k, b)
+			elseif k.kind == "hoof" or k.kind == "hop" or k.kind == "low" then
+				return stomp(k, b)
+			end
 		elseif k.joke then
 			return firefly(k, b)
 		end

@@ -5,6 +5,7 @@
 --   b:fly(from, to, a, z, up, t)              где предмет, брошенный в a и пойманный в z; to может ехать
 --   b:jet(с, по, from, to, up)                струя: капли одной дугой
 --   b:burst(секунда, место, сколько, вид)     брызги один раз. Виды: water snow steam spark leaf food heart
+--   b:light(ширина, цвет, f)                  мягкое пятно света на снегу
 --   b:bite(), b:tip("nose")                   где сейчас пасть и любая точка зверя
 local Workspace = game:GetService("Workspace")
 local Art = require(script.Parent.Parent.Art)
@@ -12,6 +13,7 @@ local Carry = require(script.Parent.Parent.Carry)
 local Fx = require(script.Parent.Parent.Fx)
 local Make = require(script.Parent.Parent.Make)
 local Rig = require(script.Parent.Parent.Rig)
+local YardDecor = require(script.Parent.Parent.YardDecor)
 local Points = require(script.Parent.Points)
 
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
@@ -117,11 +119,44 @@ local KINDS: { [string]: (string) -> { any } } = {
 		return list
 	end,
 }
-type Item = { kind: string, size: any, color: string, f: (number) -> (any, any), parts: { any }?, clear: number?, neon: boolean? }
+KINDS.round = function(c) -- круг: size { поперёк, высота, поперёк }
+	return { { "tube", Vector3.one, A(0, 0, pi / 2), c } }
+end
+type Item = { kind: string, size: any, color: string, f: (number) -> (any, any), parts: { any }?, clear: number?, neon: boolean?, copy: { any }? }
 function Bits:put(kind: string, size: any, color: string, f: (number) -> (any, any), clear: number?, neon: boolean?): Item
 	local item: Item = { kind = kind, size = size, color = color, f = f, clear = clear, neon = neon, parts = nil }
 	table.insert(self.list, item)
 	return item
+end
+-- Мягкое пятно света на снегу: круги друг в друге, к середине гуще. f(t): где, во сколько раз шире и как ярко (0..1). Места нет: света нет.
+function Bits:light(wide: number, color: string, f: (number) -> (Vector3?, number?, number?))
+	for i, part in { 1, 0.84, 0.68, 0.5, 0.32 } do
+		self:put("round", V3(wide, 0.04, wide), color, function(t: number): (any, any)
+			local p, w, power = f(t)
+			if not p or i > 2 + 3 * (power or 0.5) + 0.01 then
+				return nil, nil
+			end
+			local v = part * (w or 1)
+			return p + V3(0, 0.05 + 0.025 * i, 0), V3(v, 1, v)
+		end, 0.84)
+	end
+end
+-- Ещё одна такая же часть вещи: сетка та же. f(t): как согнута и растянута, счёт как у k:toy, вокруг оси своего узла.
+function Bits:twin(node: string, name: string, f: (number) -> (CFrame?, Vector3?))
+	local info = self.k.info
+	local yard = YardDecor.all[info.yard.player]
+	for _, it in if yard then yard.items else {} do
+		if it.t.id == info.thing.id and it.t.cx == info.thing.cx and it.t.cz == info.thing.cz and it.model then
+			local at = it.tree[node]
+			for _, piece in it.pieces do
+				if piece.node == node and string.match(piece.part.Name, "__(.+)$") == name then
+					local item = self:put("copy", 1, "FFFFFF", f)
+					item.copy = { piece, if at then at.pivot else Vector3.zero, self.k.thing }
+				end
+			end
+			return
+		end
+	end
 end
 -- Палка между двумя точками: язык, нитка.
 function Bits:rod(wide: number, color: string, f: (number) -> (Vector3?, Vector3?))
@@ -199,6 +234,9 @@ function Bits:spray(a: number, z: number, gap: number, where: any, many: number,
 	end
 end
 
+local function whole(d: any, size: Vector3): Vector3
+	return if d[1] == "tube" then V3(size.Y, size.X, size.Z) else d[2] * size
+end
 function Bits:step(t: number)
 	local world: CFrame = self.world
 	self.end_ = nil
@@ -221,17 +259,35 @@ function Bits:step(t: number)
 		local base = world * (if typeof(p) == "Vector3" then CF(p) else p)
 		local size: any = if typeof(item.size) == "Vector3" then item.size else V3(item.size, item.size, item.size)
 		size *= if k == nil then 1 else k
+		if item.copy then -- место части, как у YardDecor
+			local piece, pivot: Vector3, thing: CFrame = item.copy[1], item.copy[2], item.copy[3]
+			if not item.parts then
+				local part = piece.part:Clone()
+				part:SetAttribute("Whole", piece.size)
+				part.Parent = Rig.root
+				item.parts = { { part = part, was = Vector3.zero } }
+			end
+			local r = CF(pivot) * p * CF((piece.rel.Position - pivot) * k) * piece.rel.Rotation
+			local wide = piece.size * V3((r.RightVector * k).Magnitude, (r.UpVector * k).Magnitude, (r.LookVector * k).Magnitude)
+			local q = (item.parts :: any)[1]
+			if (q.was - wide).Magnitude > 0.02 then
+				q.part.Size, q.was = wide, wide
+			end
+			table.insert(Rig.moveParts, q.part)
+			table.insert(Rig.moveFrames, world * thing * r)
+			continue
+		end
 		if not item.parts then
 			item.parts = {}
 			for _, d in KINDS[item.kind](item.color) do
-				local part = Make.part(d[2] * size, base, hex(d[4]), Rig.root, if item.neon then Enum.Material.Neon else nil, if d[1] == "ball" then Enum.PartType.Ball else nil)
+				local part = Make.part(whole(d, size), base, hex(d[4]), Rig.root, if item.neon then Enum.Material.Neon else nil, if d[1] == "ball" then Enum.PartType.Ball elseif d[1] == "tube" then Enum.PartType.Cylinder else nil)
 				part.CastShadow, part.Transparency = item.clear == nil and not item.neon, item.clear or 0
 				table.insert(item.parts, { part = part, d = d, was = size })
 			end
 		end
 		for _, q in item.parts do
 			if (q.was - size).Magnitude > 0.02 then
-				q.part.Size, q.was = q.d[2] * size, size
+				q.part.Size, q.was = whole(q.d, size), size
 			end
 			local rel: CFrame = q.d[3]
 			table.insert(Rig.moveParts, q.part)
