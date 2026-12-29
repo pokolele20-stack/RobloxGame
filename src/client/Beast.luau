@@ -1952,7 +1952,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				local _, angle = (was:Inverse() * want):ToAxisAngle()
 				node.slew = if angle > a.slew * dt then was:Lerp(want, a.slew * dt / angle) else want
 				node.rot = node.slew
-			elseif play and string.sub(node.name, 1, 4) == "Tail" then -- в сцене хвост отстаёт, но не щёлкает
+			elseif play and (string.sub(node.name, 1, 4) == "Tail" or b.gait ~= "fly" and string.sub(node.name, 1, 4) == "Wing") then -- в сцене хвост и тяжёлые крылья отстают, но не щёлкают
 				local want = CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z)
 				local _, angle = (node.rot:Inverse() * want):ToAxisAngle()
 				node.rot = if angle > 13 * dt then node.rot:Lerp(want, 13 * dt / angle) else want
