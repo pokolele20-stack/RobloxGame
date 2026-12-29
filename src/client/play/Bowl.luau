@@ -172,11 +172,7 @@ function SCENE.heavy(k: any, b: any): any
 	k:cue(h, "thud", 1.4)
 	k:snow(h, V3(0, 0, c.Z), 3.2, 1)
 	b:burst(h + 0.02, V3(0, SOUP, c.Z), 22, "food", { speed = 18, spread = 35 })
-	local mouths = if k.s == "toxic_hydra" then { "HeadA", "HeadB" } else { "" }
-	local bite = V3(0, 0, 0)
-	if #mouths > 1 then
-		bite = (k:tip("nose") - k.rig.nodes[k.rig.index.HeadA].home) / k.rig.scale
-	end
+	local mouths = if k.s == "toxic_hydra" then { "nose", "noseBL", "noseBR" } else { "" }
 	local z = 0
 	for i = 0, 5 do
 		local a, to = h + 0.03, h + 0.72 + i * 0.13
@@ -188,7 +184,7 @@ function SCENE.heavy(k: any, b: any): any
 				return nil, nil
 			end
 			return CF(b:fly(start, function()
-				return start:Lerp(if mouth == "" then b:bite() else b:bone(mouth, bite), ease((now - a) / (to - a)))
+				return start:Lerp(if mouth == "" then b:bite() else b:tip(mouth), ease((now - a) / (to - a)))
 			end, a, to, 2.5 + 0.35 * k.h + i * 0.35, now)) * A((now - a) * 9, now * 3, 0), nil
 		end)
 		k:cue(to, "chomp", 0.7)
