@@ -93,7 +93,7 @@ function Touch.rod(k: any, pivot: Vector3, long: number, r: number, skin: Skin?,
 				for _, p in skin.list do
 					local q = p - pivot
 					local s = q:Dot(axis)
-					if s > 1 and s < long then
+					if s > 1 and s < (rod.long or long) then
 						local side = (q - axis * s) * V3(1, 0, 1)
 						local along = side:Dot(away)
 						local off = (side - away * along).Magnitude

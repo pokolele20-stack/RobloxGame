@@ -19,9 +19,10 @@ local function post(k: any, skip: string?, lean: ((number) -> Vector3)?): (any, 
 	k:toy("Hat", function(t: number): (CFrame, Vector3?)
 		local y, u, one = Touch.pop(hats, t)
 		local now = rod.turn(t)
+		rod.long = if (k.wear and t > k.wear[1] - 0.1 and t < k.wear[4] - 0.1) then LONG else LONG + 1.7 -- шапку тоже отодвигают
 		local w = k.wear -- шапка на голове: { слетела, села, снял, вернулась }
 		if w and t > w[1] and t < w[4] then
-			local head = Touch.bone(k, w.bone) * CF(w.top)
+			local head = Touch.bone(k, w.bone) * CF(w.top) * CFrame.Angles(w.tilt or 0, 0, 0)
 			local function own(turn: CFrame): CFrame
 				return CF(BASE) * turn * CF(PIN - BASE)
 			end
@@ -54,6 +55,13 @@ local function post(k: any, skip: string?, lean: ((number) -> Vector3)?): (any, 
 end
 -- Столб отпустили с силой: шапка улетает, мех сыплется, пружина кивает.
 local function let(k: any, at: number, high: number)
+	if k.joke and not k.wear then -- редкая шутка: шапка села на него самого
+		local head = Touch.crown(k)
+		k.wear = { at + 0.05, at + 0.75, at + 1.4, at + 1.85, bone = head[1], top = head[2], high = high }
+		k:pose(at + 0.72, at + 0.8, at + 0.86, at + 1.05, { neck = -0.18, lift = -0.04, ears = -0.7 })
+		k:pose(at + 0.9, at + 1.05, at + 1.15, at + 1.3, { tilt = 0.35 * k.dir })
+		k:pose(at + 1.26, at + 1.42, at + 1.46, at + 1.7, { neck = 0.32, ears = 0.8, pitch = 0.05 })
+	end
 	table.insert(k.hats, { at + 0.05, high, k.dir * (if high > 2.5 then 1 else 0) })
 	Touch.burst(k, at, function(): Vector3
 		return k.post.spot(4.5, V3(0, 0, R))
@@ -310,8 +318,9 @@ local function peck(k: any): any
 	k:pose(hits[4][1] - 0.1, hits[4][1], big - 0.5, big - 0.4, { lift = -0.03, pitch = -0.05, ears = -0.5, tail = -0.25, beat = 0.12, shut = 1 })
 	k:pose(big - 0.48, big - 0.18, big - 0.1, big, { pitch = 0.2, neck = 0.3, slide = 0.05, beat = 0.7, tail = 0.4 })
 	k:pose(big - 0.02, big + 0.04, big + 0.1, big + 0.35, { pitch = -0.1, slide = -0.03, beat = -0.2 })
-	let(k, big, 0.01)
-	table.remove(k.hats)
+	Touch.burst(k, big, function(): Vector3
+		return rod.spot(4.5, V3(0, 0, R))
+	end, "fluff", 14, 0.8 + 0.03 * k.h)
 	-- Шапка на голове: замер, пощупал, стряхнул.
 	local sit, shake = big + 0.62, big + 1.35
 	local head = Touch.crown(k)
@@ -390,7 +399,7 @@ local function hug(k: any): any
 			local late = 0.09 * i
 			k:touch(name, t + late, on + late, off, off + 0.4, function(now: number): Vector3
 				local round = side * (0.9 + 0.45 * row)
-				return rod.spot(6 - 1.35 * row, V3(R * sin(round), 0, R * cos(round)))
+				return rod.spot(5.7 - 1.35 * row, V3(R * sin(round), 0, R * cos(round)))
 			end, 1.1)
 		end
 	end
@@ -504,16 +513,12 @@ local function slap(k: any): any?
 	end
 	local final = hits[#hits]
 	k:touch("tail", on, hits[1], final + 0.05, final + 0.45, function(now: number): Vector3
-		local far, wide = 1, 1
-		for i, q in hits do
-			local big = if i == #hits then 1.5 else 1
-			local u = if now < q then (q - now) / 0.13 else (now - q) / 0.3
-			if u < far then
-				far, wide = u, big
-			end
+		local far = 1
+		for _, q in hits do
+			far = min(far, if now < q then (q - now) / 0.19 else (now - q) / 0.34)
 		end
-		far = ease(far) * wide
-		return rod.spot(high - BASE.Y - 0.8 * far, V3(-d * (R + 0.55 * reach * far), 0, 0.4 + 0.3 * reach * far))
+		far = ease(far) * (1 + 0.5 * hill(now, final - 0.5, final - 0.24, final - 0.2, final))
+		return rod.spot(high - BASE.Y - 0.8 * far, V3(-d * (R + 0.42 * reach * far), 0, 0.4 + 0.24 * reach * far))
 	end, 0.85)
 	for i, q in hits do
 		local big = i == #hits
@@ -589,46 +594,53 @@ local function hands(k: any): any
 	return k:done()
 end
 
--- Великан: столб ему по грудь. Кладёт подбородок и чешет, жмурится, столб выскальзывает и щёлкает по носу.
-local function chin(k: any): any
+-- Великан: столб ему по грудь. Нюхает шапку, она прилипает к носу. Косится на неё одним глазом, другим и чихает.
+local function sniff(k: any): any
 	local c = k:at(BASE.X, 0, BASE.Z)
-	local rod = post(k)
 	local t = k:notice(true)
-	local high = clamp(k:tip("chin").Y * 0.72, 4.2, 7.6)
-	local x, z = k:stand("chin", V3(c.X, high, c.Z + R * 0.6), 0, 0.9)
-	x, z = c.X, max(z, if k.air then -99 else c.Z + 2.2 - k.foot.toe)
-	local on = k:go(t - 0.15, x, z, 0, 0.8) + 0.15
-	local off = max(on + 1.3, k.long - 1.7)
-	local lean = off - 0.5
-	local w = 2 * pi * 0.95
-	local function wave(now: number): number
-		return hill(now, on, on + 0.35, lean - 0.1, lean + 0.2)
+	local high = clamp(k:tip("nose").Y * 0.8, 6.2, 8.2)
+	local x, z = k:stand("nose", V3(c.X, high, c.Z + R), 0, 0.97)
+	x, z = c.X, max(z, if k.air then -99 else c.Z + 3 - k.foot.toe)
+	local on = max(t + 0.35, k:go(t - 0.15, x, z, 0, 0.8) + 0.1)
+	local sneeze = max(on + 2, k.long - 1.35)
+	local take = min(on + 1.15, sneeze - 1.1)
+	local w = 2 * pi * 2.4
+	local function breath(now: number): number
+		return hill(now, on, on + 0.2, take - 0.25, take - 0.1)
 	end
-	k:touch("chin", on - 0.7, on, off - 0.03, off + 0.25, function(now: number): Vector3
-		local deep = ease((now - lean) / 0.45)
-		return rod.spot(high - BASE.Y + 0.5 * sin(2 * w * (now - on)) * wave(now) - 0.8 * deep, V3(0.13 * k.h * sin(w * (now - on)) * wave(now), 0, R * 0.8 - 1.2 * deep))
+	local rod = post(k, nil, function(now: number): Vector3 -- вдохнул: столб тянется к носу, выдохнул: отъехал
+		return V3(0, 0, 0.13 * sin(w * (now - on)) * breath(now) + 0.3 * hill(now, take - 0.3, take - 0.04, take, take + 0.02))
+	end)
+	k:touch("nose", on - 0.6, on, take, take + 0.3, function(now: number): Vector3
+		return rod.spot(high - BASE.Y, V3(0.25 * sin(w * 0.5 * (now - on)) * breath(now), 0, R + 0.1 + 0.02 * k.h * max(0, sin(w * (now - on) + 1.5)) * breath(now)))
 	end, 0.9)
-	k:curve(on, lean, "tilt", function(now: number): number
-		return 0.3 * cos(w * (now - on)) * wave(now)
+	k:curve(on, take, "head", function(now: number): number
+		return 0.05 * sin(w * (now - on)) * breath(now)
 	end)
-	k:curve(on, lean, "roll", function(now: number): number
-		return 0.045 * sin(w * (now - on) - 0.6) * wave(now)
-	end)
-	k:curve(on, lean, "shift", function(now: number): number
-		return 0.03 * sin(w * (now - on)) * wave(now)
-	end)
-	k:pose(on - 0.1, on + 0.25, off - 0.1, off + 0.05, { shut = 1, ears = -0.4, tail = 0.2, lift = -0.05 })
-	k:pose(lean, lean + 0.4, off - 0.02, off + 0.12, { slide = -0.05, lift = -0.05, neck = -0.1, jaw = 0.05 })
-	for a = on + 0.4, lean, 0.52 do
-		table.insert(k.hats, { a, 0.7 })
-		k:cue(a, "peck", 0.35)
-	end
-	let(k, off, 5.5)
-	k:pose(off, off + 0.14, off + 0.3, off + 0.75, { neck = 0.3, pitch = 0.07, slide = 0.04, ears = 0.9, jaw = -0.35, tail = 0.5 })
-	k:cue(off + 0.02, "thud", 0.6)
-	k:look(off + 0.1, "thing", 0.9)
-	k:finish(off + 0.6)
-	return k:done()
+	k:pose(on - 0.5, on - 0.1, take - 0.2, take, { lift = -0.03, ears = 0.3, tail = 0.2 })
+	k:pose(take - 0.3, take - 0.08, take, take + 0.15, { slide = 0.02, chest = 0.05 })
+	-- Поднял голову: шапка на носу.
+	local tip = k:tip("nose")
+	local bone = if k.rig.index.Head then "Head" else "HeadA"
+	local home = k.rig.nodes[k.rig.index[bone]].home
+	k.wear = { take, take + 0.05, sneeze, sneeze + 0.85, bone = bone, top = tip - home + V3(0, 0, 0.35), tilt = -1.05, high = 4 }
+	k:pose(take + 0.02, take + 0.4, sneeze - 0.5, sneeze - 0.35, { neck = 0.2, head = 0.06, ears = 0.5 })
+	k:pose(take + 0.35, take + 0.52, take + 0.68, take + 0.8, { tilt = 0.34 * k.dir, look = 0.16 * k.dir })
+	k:pose(take + 0.72, take + 0.88, sneeze - 0.55, sneeze - 0.4, { tilt = -0.34 * k.dir, look = -0.16 * k.dir })
+	k:look(take, "", 0)
+	-- Чих: столб сдуло, шапка в небо.
+	k:move("sneeze", sneeze - 0.62 * 1.1, 1.1, 1)
+	k:pose(sneeze - 0.35, sneeze - 0.08, sneeze - 0.03, sneeze + 0.05, { slide = 0.04, pitch = 0.06, neck = 0.1 })
+	k:cue(sneeze, "sneeze")
+	table.insert(rod.kicks, { sneeze + 0.03, V3(0, 0, -7.5) })
+	Touch.burst(k, sneeze, function(): Vector3
+		return k:now("nose")
+	end, "snow", 12, 1.5)
+	k:look(sneeze + 0.3, "thing", 0.9)
+	k:finish(sneeze + 0.5)
+	local scene = k:done()
+	scene.worn = { Hat = true }
+	return scene
 end
 
 return {
@@ -636,7 +648,7 @@ return {
 		local kind, s = k.kind, k.s
 		local scene
 		if s == "void_tarasque" or k.big and (kind == "paw" or kind == "hoof" or kind == "heavy" or kind == "low" or kind == "hand" or kind == "fly") then
-			return chin(k)
+			return sniff(k)
 		elseif kind == "paw" or s == "yeti_king" then
 			scene = claws(k)
 		elseif kind == "hop" then
@@ -656,6 +668,10 @@ return {
 		elseif k:tip("tail").Z < k:tip("rump").Z + 0.12 * k.h then
 			scene = rub(k, "rump")
 		end
-		return scene or rub(k, "side") or chin(k)
+		scene = scene or rub(k, "side") or sniff(k)
+		if k.wear then
+			scene.worn = { Hat = true }
+		end
+		return scene
 	end,
 }
