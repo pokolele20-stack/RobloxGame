@@ -150,8 +150,8 @@ static void field(Mesh& m) {
       const float e = 3.1e-4f; int i0 = max(0, int((min(ax0, min(bx, cx)) - O[u]) / CELL)), i1 = min(m.n[u] - 1, int((max(ax0, max(bx, cx)) - O[u]) / CELL) + 1), j0 = max(0, int((min(ay0, min(by, cy)) - O[v]) / CELL)), j1 = min(m.n[v] - 1, int((max(ay0, max(by, cy)) - O[v]) / CELL) + 1);
       for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) { float x = O[u] + i * CELL + e, y = O[v] + j * CELL + e * 1.7f, p = ((x - ax0) * (cy - ay0) - (cx - ax0) * (y - ay0)) / D, q = ((bx - ax0) * (y - ay0) - (x - ax0) * (by - ay0)) / D;
         if (p >= 0 && q >= 0 && p + q <= 1) hit[size_t(j) * m.n[u] + i].push_back({P[0][ax] + p * (P[1][ax] - P[0][ax]) + q * (P[2][ax] - P[0][ax]), D > 0 ? 1 : -1}); } }
-    for (int j = 0; j < m.n[v]; j++) for (int i = 0; i < m.n[u]; i++) { auto& h = hit[size_t(j) * m.n[u] + i]; if (h.empty()) continue; std::sort(h.begin(), h.end()); size_t k = 0; int s = 0;
-      for (int g = 0; g < m.n[ax]; g++) { float at = O[ax] + g * CELL; while (k < h.size() && h[k].first < at) s += h[k++].second; if (s) { int c[3]; c[ax] = g; c[u] = i; c[v] = j; in[id(c[0], c[1], c[2])]++; } } } }
+    for (int j = 0; j < m.n[v]; j++) for (int i = 0; i < m.n[u]; i++) { auto& h = hit[size_t(j) * m.n[u] + i]; if (h.empty()) continue; std::sort(h.begin(), h.end()); size_t k = 0; int s = 0, all = 0; for (auto& q : h) all += q.second; // шкурка вещи местами не замкнута: внутри только то, что закрыто с обеих сторон луча
+      for (int g = 0; g < m.n[ax]; g++) { float at = O[ax] + g * CELL; while (k < h.size() && h[k].first < at) s += h[k++].second; if (s && all - s != 0 && k < h.size()) { int c[3]; c[ax] = g; c[u] = i; c[v] = j; in[id(c[0], c[1], c[2])]++; } } } }
   for (size_t i = 0; i < in.size(); i++) if (in[i] >= 2) m.sdf[i] = -m.sdf[i];
   std::ofstream o(f, std::ios::binary); o.write((char*)&m.lo, 12); o.write((char*)m.n, 12); o.write((char*)m.sdf.data(), m.sdf.size() * 4);
 }
