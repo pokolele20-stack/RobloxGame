@@ -478,22 +478,54 @@ function Acts.sneeze(k: any, t: number, power: number): number
 	return hit
 end
 -- Танцует с a до b, beat: секунд на удар. У каждого тела свой танец.
+-- Раскачка в такт, видная по силуэту: на каждый удар тело переваливается на другую сторону, одно крыло или рука вверх, другая вниз. dir: в какую сторону первый удар.
+function Acts.sway(k: any, a: number, b: number, beat: number, amp: number, dir: number)
+	local function side(now: number): number -- от -1 до 1, на ударе уже там
+		local p = (now - a) / beat
+		local n = math.floor(p)
+		local to = if n % 2 == 0 then dir else -dir
+		return (if n == 0 then 0 else -to) + (if n == 0 then to else 2 * to) * ease((p - n) / 0.45)
+	end
+	local function on(now: number): number
+		return hill(now, a, a + 0.1, b - 0.25, b)
+	end
+	k:curve(a, b, "roll", function(now: number): number
+		return 0.2 * amp * side(now) * on(now)
+	end)
+	k:curve(a, b, "tilt", function(now: number): number -- голова держится прямее тела
+		return -0.16 * amp * side(now) * on(now)
+	end)
+	k:raw(function(now: number, out: { [string]: Vector3 })
+		if now > a and now < b then
+			local s = side(now) * on(now)
+			for _, q in { { "R", 1 }, { "L", -1 } } do
+				local up = math.clamp(-s * (q[2] :: number), -0.35, 1) * amp
+				out["Wing" .. q[1]] = V3(0, 0, (q[2] :: number) * 0.75 * up)
+				out["Arm" .. q[1]] = V3(0.9 * up, 0, (q[2] :: number) * 0.55 * up)
+			end
+		end
+	end)
+end
 function Acts.dance(k: any, a: number, b: number, beat: number, on: ((number, number) -> ())?, amp: number?): number
 	local m = amp or 1
 	local n = 0
 	local t = a
 	local s = k:last()
 	local kind = k.kind
-	if kind == "hop" or k.s == "shroom_armadillo" then -- подскоки с поворотом
+	if kind == "hop" or k.s == "shroom_armadillo" then -- подскоки из стороны в сторону с поворотом, последний на место
+		Acts.sway(k, a, a + beat * math.ceil((b - a) / beat - 0.01), beat, m, k.dir)
 		while t + beat < b do
 			n += 1
-			local yaw = s.yaw + (if n % 4 == 1 then 0.5 elseif n % 4 == 3 then -0.5 else 0) * k.dir
+			local side = if n % 2 == 1 then k.dir else -k.dir
+			local wide = if t + 2 * beat >= b then 0 else side
+			local yaw = s.yaw + 0.45 * m * wide
 			local keep = k.body.sink
 			k.body.sink = 0.09
-			local down = k:leap(t, s[2], s[3], 0, min(1.6, Kit.G * (beat - 0.2) ^ 2 / 8), yaw)
+			local down = k:leap(t, s[2] + 0.07 * k.h * wide, s[3], 0, min(1.6, Kit.G * (beat - 0.2) ^ 2 / 8), yaw)
 			k.body.sink = keep
 			k:cue(down, "thud", 0.25)
-			k:pose(down - 0.2, down - 0.1, down - 0.04, down + 0.05, { arms = 0.8, ears = 0.6, tilt = 0.25 * (if n % 2 == 0 then 1 else -1) })
+			k:pose(t, down - 0.1, down + 0.02, down + beat * 0.7, { ears = 0.6, tail = 0.8, whip = 0.8 * side, curl = 0.3 * side })
+			k:pose(down - 0.02, down + 0.06, down + 0.08, down + 0.2, { lift = -0.06 })
 			if on then
 				on(down, n)
 			end
@@ -502,6 +534,9 @@ function Acts.dance(k: any, a: number, b: number, beat: number, on: ((number, nu
 		return t
 	end
 	local steps = k.legs
+	if (kind == "bird" or kind == "hand") and b - a > beat then
+		Acts.sway(k, a, a + beat * math.floor((b - a) / beat + 0.01), beat, m, k.dir)
+	end
 	while t + beat <= b do
 		n += 1
 		local side = if n % 2 == 0 then k.dir else -k.dir
@@ -529,7 +564,7 @@ function Acts.dance(k: any, a: number, b: number, beat: number, on: ((number, nu
 			end
 			if l and #steps >= 4 then
 				local rest = A(0, s.yaw, 0) * V3(l.a.X, 0, l.a.Z) + V3(s[2], 0, s[3])
-				k:paw(l, hit - beat * 0.42, hit + 0.02, { { hit - beat * 0.14, rest + V3(0, 0.26 * k.len, 0), -0.4 }, { hit, rest, 0, hit = true } })
+				k:paw(l, hit - beat * 0.42, hit + 0.02, { { hit - beat * 0.14, rest + V3(0, (if m > 2 then 0.4 else 0.26) * k.len, 0), -0.4 }, { hit, rest, 0, hit = true } })
 			end
 			k:cue(hit, "thud", if heavy then 0.45 else 0.2)
 		end

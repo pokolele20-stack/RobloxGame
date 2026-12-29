@@ -5,11 +5,78 @@ local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
 local Acts = require(script.Parent.Acts)
 local Touch = require(script.Parent.Touch)
+local Make = require(script.Parent.Parent.Make)
+local Rig = require(script.Parent.Parent.Rig)
+local Points = require(script.Parent.Points)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
 local pi, min, max, sin, cos, abs, clamp, exp = math.pi, math.min, math.max, math.sin, math.cos, math.abs, math.clamp, math.exp
 local ease, hill = Kit.ease, Kit.hill
 local MID, END, TOP, SIDE = 2.66, 6.2, 5.1, 2.8
-local FITS = { frost_jerboa = true, ember_tarsier = true, leaf_pangolin = true, shroom_armadillo = true, candy_glaucus = true, moon_moth = true }
+local FITS = { frost_jerboa = true, ember_tarsier = true, leaf_pangolin = true, shroom_armadillo = true, candy_glaucus = true }
+
+-- Рёбра вязки: где по длине и какого цвета. Где внутри зверь, там ребро вспухает шаром, концы и колёса своего размера.
+local RIBS = { { -5.4, "E84855" }, { -3.6, "32C1AB" }, { -1.8, "FFF0D3" }, { 0, "2FB6A6" }, { 1.8, "FFF0D3" }, { 3.6, "32C1AB" }, { 5.4, "E84855" } }
+local function ribs(k: any, swell: (number, number) -> number) -- swell(t, z): насколько вспухло, 0 ничего, 1 на треть
+	local parts: { Part } = {}
+	local function drop()
+		for _, p in parts do
+			p:Destroy()
+		end
+		table.clear(parts)
+	end
+	local before, leave = k.each, k.leave
+	k.each = function(t: number)
+		if before then
+			before(t)
+		end
+		local base: CFrame? = nil
+		for i, q in RIBS do
+			local f = swell(t, q[1] :: number)
+			if f > 0.03 and not parts[1] then
+				for n, r in RIBS do
+					local p = Make.part(Vector3.one, CFrame.identity, Color3.fromHex(r[2] :: string), Rig.root)
+					Instance.new("SpecialMesh", p).MeshType = Enum.MeshType.Sphere
+					parts[n] = p
+				end
+			end
+			local p = parts[i]
+			if p then
+				base = base or k.info.pet.act.base * k.info.spot * k.thing
+				local high = 2.25 + 1.05 * f
+				p.Size = if f > 0.03 then V3(2 * (2.5 + 1.05 * min(f, 1.2)), 2 * high, 3.5) else V3(0.02, 0.02, 0.02)
+				p.CFrame = (base :: CFrame) * CF(0, max(MID, high + 0.3), q[1] :: number)
+			end
+		end
+	end
+	k.leave = function()
+		if leave then
+			leave()
+		end
+		drop()
+	end
+end
+
+-- Насколько поднять ребро z, чтобы накрыло зверя под ним: макушку, спину, круп.
+local function under(k: any): (number) -> number
+	local tops: { any } = {}
+	local crown = Touch.crown(k)
+	table.insert(tops, { k.rig.index[crown[1]], crown[2] })
+	for _, name in { "back", "rump" } do
+		local p = (Points :: any)[k.s][name]
+		if p then
+			table.insert(tops, { k.rig.index[p[1]], V3(p[2], p[3], p[4]) * k.rig.scale })
+		end
+	end
+	return function(z: number): number
+		local base = k.info.pet.act.base * k.info.spot * k.thing
+		local f = 0
+		for _, p in tops do
+			local at = base:PointToObjectSpace(k.rig.nodes[p[1]].world * p[2])
+			f = max(f, clamp((at.Y + 0.9 - 4.8) / 2.1, 0.7, 1.9) * (1 - ease((abs(z - at.Z) - 1.5) / 2)) * (1 - ease((abs(at.Z) - END) / 1.2)))
+		end
+		return f
+	end
+end
 
 local function sock(k: any): any
 	local own = k.thing
@@ -93,6 +160,16 @@ local function dash(k: any): any?
 	end)
 	k:look(ready, "", 0)
 	local rush = max(b.run, 13)
+	local inside: { { number } } = {}
+	local cover = under(k)
+	ribs(k, function(now: number, z: number): number -- бугор едет вместе с ним
+		for _, q in inside do
+			if now > q[1] - 0.2 and now < q[2] + 0.4 then
+				return cover(z)
+			end
+		end
+		return 0
+	end)
 	-- Пробежка от a к z мордой yaw. Возвращает секунду, когда целиком снаружи.
 	local function run(from: number, a: Vector3, z: Vector3, yaw: number, side: number): number
 		local time = (z - a).Magnitude / rush + 0.1
@@ -101,14 +178,15 @@ local function dash(k: any): any?
 		local long = (z - a).Magnitude
 		local into = from + time * (0.9 / long)
 		local out = from + time * (1 - 1 / long)
-		k:pose(into - 0.15, into + 0.05, out - 0.2, out + 0.05, { lift = -0.17, neck = -0.34, head = 0.16, ears = -1.6, fold = 1, spread = -0.5, arms = -0.3, beat = -0.3, tail = -0.1 })
-		o.fat(into - 0.05, into + 0.12, out - 0.1, out + 0.04, if k.air then 0.35 else 0.58)
+		k:pose(into - 0.15, into + 0.05, out, out + 0.14, { lift = -0.22, neck = -0.34, head = 0.16, ears = -1.6, fold = 1, spread = -0.5, arms = -0.3, beat = -0.3 })
+		table.insert(inside, { into, out })
+		o.fat(into - 0.05, into + 0.12, out - 0.1, out + 0.04, 0.05)
 		o.flare(into, -0.12)
 		o.puff(out - 0.12, side, 1)
 		Touch.sound(k, into, "whoosh", 1.25, 0.4)
 		Touch.sound(k, out - 0.1, "boing", 1.2, 0.5)
 		k:snow(out - 0.05, k:at(0, 0.1, side * (END + 0.6)), 1.4, 0.5)
-		k:pose(out - 0.12, out + 0.06, out + 0.2, out + 0.4, { neck = 0.22, ears = 0.9, tail = 0.8, arms = 1, spread = 1, jaw = -0.4, flash = 0.4 })
+		k:pose(out, out + 0.14, out + 0.26, out + 0.45, { neck = 0.22, ears = 0.9, tail = 0.8, arms = 1, spread = 1, jaw = -0.4, flash = 0.4 })
 		return from + time
 	end
 	local function turn(at: number, p: Vector3, yaw: number): number
@@ -121,6 +199,13 @@ local function dash(k: any): any?
 		k:cue(down, "thud", 0.35)
 		return down
 	end
+	k:raw(function(now: number, out: { [string]: Vector3 }) -- хвост тянется следом, а не торчит вверх
+		for _, q in inside do
+			if now > q[1] - 0.3 and now < q[2] + 0.35 then
+				out.Tail = V3(0.8 * hill(now, q[1] - 0.3, q[1] - 0.05, q[2] + 0.1, q[2] + 0.35), 0, 0)
+			end
+		end
+	end)
 	local first = run(ready + 0.45, near, far, o.yaw, -o.e)
 	local back = turn(first, far, o.yaw + pi * d)
 	-- Шерсть дыбом от вязки: встряхнулся, сунул нос назад: ещё!
@@ -198,7 +283,24 @@ local function echo(k: any, afar: boolean?): any?
 	local calm = shout(ready, 1)
 	if k.long - calm > 3 and not blow then -- кто там? Ещё раз, во всю глотку
 		k:pose(calm, calm + 0.2, calm + 0.45, calm + 0.7, { neck = -0.1, tilt = -0.36 * d, ears = 0.8, lift = -0.03 })
-		calm = shout(Acts.walk(k, calm + 0.4, x, z, 1, 0.6, o.yaw), 2)
+		local from = Acts.walk(k, calm + 0.4, x, z, 1, 0.6, o.yaw)
+		local boom = from + 0.55
+		k:look(from, "", 0)
+		if not afar then
+			k:touch(tool, from - 0.35, from + 0.05, boom, boom + 0.12, goal + o.out * (0.12 * h), 0.85)
+		end
+		k:pose(from, boom - 0.12, boom - 0.02, boom + 0.03, { pitch = 0.12, chest = 0.16, slide = 0.07, ears = 0.5, jaw = -0.35, tail = 0.5 }) -- набрал воздуха
+		o.fat(boom - 0.16, boom, boom + 0.06, boom + 0.3, 0.3) -- и тут труба крикнула сама
+		o.puff(boom, o.e, 1.6)
+		Touch.burst(k, boom + 0.03, o.mouth + o.out * 0.6, "snow", 10, 1.4)
+		k:cue(boom, "gust", 1.2)
+		Touch.sound(k, boom, "boing", 0.5, 0.9)
+		o.body.lean(boom, -o.out, 0.07, 16, 4)
+		k:look(boom + 0.1, "thing", 0.9)
+		local down = Acts.startle(k, boom + 0.04, 1.3)
+		k:cue(down, "thud", 0.6)
+		k:pose(down - 0.03, down + 0.12, down + 0.55, down + 0.85, { pitch = if k.air then 0.06 else 0.3, hinge = if k.air then 0 else -1, lift = if k.air then 0 else -0.14, B = if #k.legs >= 4 then { 0, -0.35, 0 } else nil, neck = 0.05, ears = 1, flash = 0.7, jaw = -0.25 }) -- сел
+		calm = down + 0.4
 	elseif k.joke or k.long - calm > 1.4 then -- вдогонку тихонько ещё раз: «...ау»
 		local late = calm + 0.45
 		k:pose(calm, calm + 0.2, late, late + 0.1, { neck = -0.1, tilt = -0.36 * d, ears = 0.8 })
@@ -409,7 +511,7 @@ local function snout(k: any): any?
 	k:cue(on, "peck", 0.6)
 	o.flare(on, 0.2)
 	-- Надет: устье на кончике морды, труба висит и отстаёт от головы.
-	local point = (require(script.Parent.Points) :: any)[k.s].nose
+	local point = (Points :: any)[k.s].nose
 	local tip = V3(point[2], point[3], point[4]) * k.rig.scale
 	local long = k.long - 1.5
 	local shot = max(on + 2.5, long)
@@ -523,14 +625,28 @@ local function nap(k: any): any?
 	local inside = k:go(stuck + 0.55, deep.X, deep.Z, o.yaw, 1.5)
 	o.puff(inside - 0.1, -o.e, 0.8)
 	-- Спит: чулок поднимается и опускается, на выдохе из дальнего конца облачко.
-	local wake = max(inside + 1.7, k.long - 4.3)
+	local wake = clamp(k.long - 3, inside + 1.9, inside + 3)
 	local hit = wake + 0.85
 	k:lie(inside, inside + 0.4, hit - 0.15, hit)
 	k:pose(inside, inside + 0.4, hit - 0.2, hit, { lift = k:low(), pitch = -0.03, B = { 0, -0.5, 0 }, tail = -0.5, shut = 1, ears = -1 })
-	table.insert(o.body.layers, function(now: number): (CFrame, Vector3)
+	local cover = under(k)
+	local function breath(now: number): number -- 1 вдохнул, 0 выдохнул
+		return 0.5 + 0.5 * sin(2 * pi * (now - inside) / 1.15 - 1.2)
+	end
+	ribs(k, function(now: number, z: number): number -- над ним вязка ходит вверх и вниз, на выдохе шаром раздувается дальний конец
+		if now < ready or now > hit + 0.3 then
+			return 0
+		end
 		local w = hill(now, stuck + 0.6, inside, hit - 0.1, hit)
-		local f = w * (0.22 + 0.15 * sin(2 * pi * (now - inside) / 1.15 - 1.2)) + 0.34 * hill(now, hit - 0.35, hit - 0.04, hit, hit + 0.15)
-		return CFrame.identity, V3(1 + f, 1 + f, 1 + 0.1 * f)
+		local far = ease((0.5 - z * o.e) / 4)
+		local all = 1.2 * hill(now, hit - 0.35, hit - 0.04, hit, hit + 0.15)
+		return max(cover(z) * (1 + 0.45 * w * (breath(now) - 0.5)), 1.5 * w * far * (1 - breath(now)), all)
+	end)
+	k:curve(inside + 0.3, wake, "pitch", function(now: number): number -- бока ходят, зад поднимается и оседает
+		return 0.06 * (breath(now) - 0.5) * hill(now, inside + 0.3, inside + 0.7, wake - 0.2, wake)
+	end)
+	k:curve(inside + 0.3, wake, "tail", function(now: number): number
+		return 0.8 * breath(now) * hill(now, inside + 0.3, inside + 0.7, wake - 0.2, wake)
 	end)
 	for i = 0, 3 do
 		local q = inside + 0.55 + 1.15 * i
@@ -564,16 +680,10 @@ local function nap(k: any): any?
 	k:pose(hit, hit + 0.12, down - 0.1, down + 0.1, { pitch = 0.2, neck = 0.3, ears = 1, flash = 1, jaw = -0.5, tail = 0.8, F = { 0, -0.5, 0 }, B = { 0, 0.4, 0 } })
 	k:cue(down, "thud", 1.1)
 	k:snow(down, clear + V3(0, 0.1, 0), 2.4, 1)
-	-- Сидит, моргает. Чулок звенит. Веки потяжелели, уснул где сел.
+	-- Сидит, моргает, чулок звенит.
 	k:look(down + 0.1, "thing", 0.9)
 	k:pose(down, down + 0.12, down + 0.5, down + 0.8, { neck = 0.12, ears = 0.8, flash = 0.6, tilt = 0.2 * d })
-	local doze = down + 0.75
-	if k.full - doze > 1.2 then
-		k:look(doze, "", 0)
-		k:lie(doze, doze + 0.45, k.full - 0.5, k.full)
-		k:pose(doze, doze + 0.45, k.full - 0.5, k.full, { lift = k:low(), neck = -0.3, shut = 1, ears = -0.8, tail = -0.4, B = { 0, -0.5, 0 }, F = { 0, 0.4, 0 } })
-	end
-	k:finish(max(k.full - 0.75, down + 0.5))
+	k:finish(down + 0.55)
 	_ = s
 	return Bow.done(k)
 end

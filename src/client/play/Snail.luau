@@ -7,7 +7,8 @@ local Touch = require(script.Parent.Touch)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
 local pi, min, max, sin, cos, abs, clamp, exp, floor = math.pi, math.min, math.max, math.sin, math.cos, math.abs, math.clamp, math.exp, math.floor
 local ease, hill = Kit.ease, Kit.hill
-local SONG = { 1, 1.26, 1.5, 1.26, 1.68, 1.5, 1.26, 1.12 } -- мотив по ступеням лада
+-- Мотив из восьми нот, по одной на удар: напев ведёт колокол, отвечает деревяшка, последней пружина.
+local SONG = { { "bong", 1 }, { "tok", 1 }, { "bong", 1.26 }, { "tok", 1.26 }, { "bong", 1.5 }, { "bong", 1.68 }, { "bong", 1.5 }, { "boing", 0.8 } }
 local PIPE = V3(0, 4.9, 1.3)
 
 local function player(k: any, beat: number): any
@@ -33,8 +34,9 @@ local function player(k: any, beat: number): any
 		if f <= 0 then
 			return CFrame.identity, V3(1, 1, 1)
 		end
-		local s = exp(-5 * (p % 1)) * f -- присела на ударе, выпрямилась, качнулась в другую сторону
-		return A(0, 0, 0.055 * sin(pi * p) * f), V3(1 + 0.05 * s, 1 - 0.09 * s, 1 + 0.05 * s)
+		local u = p % 1
+		local s = (hill(u, -0.02, 0.06, 0.1, 0.42) - 0.75 * hill(u, 0.35, 0.62, 0.7, 1)) * f -- присела на ударе, вытянулась, качнулась в другую сторону
+		return A(0, 0, 0.085 * sin(pi * p) * f), V3(1 + 0.12 * s, 1 - 0.2 * s, 1 + 0.12 * s)
 	end)
 	k:toy("Pipe", function(t: number): (CFrame, Vector3?)
 		local p, f = phase(t)
@@ -67,11 +69,8 @@ local function player(k: any, beat: number): any
 			if i % 2 == 0 then
 				Touch.burst(k, t + 0.04, horn, "note", if i % 4 == 0 then 3 else 2, 1)
 			end
-			Touch.sound(k, t, "tok", if i % 4 == 0 then 0.8 else 1.1, if i % 2 == 0 then 0.5 else 0.3)
-			Touch.sound(k, t, "bong", SONG[i % #SONG + 1], 0.4)
-			if i % 4 == 2 then
-				Touch.sound(k, t + beat / 2, "bong", SONG[(i + 3) % #SONG + 1], 0.28)
-			end
+			local note = SONG[i % #SONG + 1]
+			Touch.sound(k, t, note[1], note[2], if i % 4 == 0 then 0.55 else 0.42)
 		end
 	end
 	function o.blow(t: number, count: number, size: number)
@@ -174,8 +173,12 @@ local function boogie(k: any, o: any, a: number, b: number): number
 	end
 	if k.big or k.kind == "hop" or k.s == "shroom_armadillo" then
 		return Acts.dance(k, a, b, beat, function(hit: number)
-			o.body.hop(hit, if k.big then 0.3 else 0.1)
-		end, 1.7)
+			o.body.hop(hit, if k.big then 0.6 else 0.15)
+			if k.big then -- притопнул: снег из-под лапы, улитка подскочила
+				k:cue(hit, "thud", 0.7)
+				k:snow(hit, V3(x, 0.1, z + k.foot.front), 1.4, 0.4)
+			end
+		end, if k.big then 2.3 else 1.4)
 	end
 	local t = a
 	while t + beat <= b + 0.02 do
@@ -192,7 +195,7 @@ local function boogie(k: any, o: any, a: number, b: number): number
 			k:pose(t, t + 0.12, down - 0.05, down + 0.12, { tail = 0.8, whip = 0.8 * side, ears = 0.7, arms = 1.1, spread = 0.9, tilt = 0.32 * side, neck = 0.16, curl = 0.5 * side })
 			t = max(down + 0.03, t + beat)
 		end
-		t = Acts.dance(k, t, min(b + 0.02, t + 2 * beat + 0.02), beat, nil, 1.6)
+		t = Acts.dance(k, t, min(b + 0.02, t + 2 * beat + 0.02), beat, nil, if k.kind == "hoof" then 1.7 else 2.3)
 	end
 	return t
 end
@@ -214,7 +217,7 @@ local function party(k: any): any?
 		k:pose(hit + 0.1, hit + 0.22, hit + 0.4, hit + 0.6, { neck = 0.24, ears = 0.9, tilt = 0.28 * k.dir, flash = 0.4 })
 		local s = k:last()
 		local back = Acts.room(k, s[2], s[3], 0, 0.8 + 0.1 * h)
-		down = Acts.walk(k, hit + 0.35, s[2], s[3] + back, 1, 0.8, 0)
+		down = if k.big then hit + 0.3 else Acts.walk(k, hit + 0.35, s[2], s[3] + back, 1, 0.8, 0) -- выросший притопывает сразу
 	end
 	k:look(hit + 0.1, "", 0)
 	local quick = (k.hurry or 0) > 0.5
@@ -274,43 +277,40 @@ local function scared(k: any): any?
 		return 0.05 * sin(12 * (now - t)) * hill(now, t, t + 0.15, t + 0.75, t + 0.9)
 	end)
 	k:pose(t, t + 0.2, t + 0.9, t + 1.1, { arms = 0.5, ears = -0.5, neck = -0.12, tail = 0.4 })
-	local hit = start(k, o, t + 0.45)
+	local hit = start(k, o, t)
 	local at = k:last()
 	local down = k:leap(hit + 0.06, at[2], at[3] + Acts.room(k, at[2], at[3], 0, 1.6), 0, 5, 0)
 	local air = Acts.time(5)
 	k:cue(down - air, "yip", 1)
 	k:pose(down - air - 0.05, down - air + 0.05, down - 0.2, down, { arms = 1.3, ears = 1, flash = 1, jaw = -0.6, neck = 0.2, tail = 0.9 })
-	local stop = k.long - 1.1
+	local stop = min(k.long, 7.3 - (k.lead or 0.8)) - 1.1
 	o.play(hit, stop)
 	o.next(down)
 	k:cue(down, "thud", 0.5)
 	k:look(down, "", 0)
 	-- Лицо испуганное до самого конца.
 	k:pose(down - 0.05, down + 0.1, stop + 0.6, stop + 0.9, { flash = 0.5, neck = 0.06 })
-	local ear = o.next(down + 0.3)
-	local dance = ear + 4 * beat
+	local ear = o.next(down + 0.1)
+	local dance = ear + 2 * beat
 	k:pose(down, down + 0.12, dance - 0.2, dance, { lift = -0.06, arms = -0.2, tail = -0.2 })
 	k:raw(function(now: number, out: { [string]: Vector3 }) -- сперва одно ухо, потом оба
 		if now > ear and now < dance + 0.2 then
 			local p = (now - ear) / beat
 			local tick = exp(-5 * (p % 1)) * 0.7
 			out["Ear" .. (if d > 0 then "R" else "L")] = V3(tick, 0, 0)
-			if p >= 2 then
+			if p >= 1 then
 				out["Ear" .. (if d > 0 then "L" else "R")] = V3(tick, 0, 0)
 			end
 		end
 	end)
-	k:curve(ear + 2 * beat, dance, "arms", function(now: number): number -- пальцы
-		return 0.35 * abs(sin(pi * (now - ear) / beat)) * hill(now, ear + 2 * beat, ear + 2 * beat + 0.1, dance - 0.1, dance)
+	k:curve(ear + beat, dance, "arms", function(now: number): number -- пальцы
+		return 0.35 * abs(sin(pi * (now - ear) / beat)) * hill(now, ear + beat, ear + beat + 0.1, dance - 0.1, dance)
 	end)
 	k:curve(down + 0.1, dance, "whip", function(now: number): number -- дрожит кончик хвоста
 		return 0.18 * sin(17 * now)
 	end)
-	local mid = o.next(dance + (stop - dance) * 0.5)
-	local b = Acts.dance(k, dance, mid + 0.02, beat)
-	b = o.next(solo(k, o, b))
-	local e = Acts.dance(k, b, stop + 0.02, beat)
-	o.off = max(stop, e)
+	local b = Acts.dance(k, dance, max(dance + 2 * beat, stop - 0.75) + 0.02, beat, nil, 1.4)
+	o.off = max(stop, solo(k, o, b)) -- волчок напоследок, и замер
 	-- Пластинка кончилась. Замер, скосил глаза на хозяина.
 	k:pose(o.off - 0.05, o.off + 0.08, o.off + 0.6, o.off + 0.9, { lift = -0.05, arms = -0.2, ears = 0.8, tail = -0.2 })
 	k:look(o.off + 0.35, "owner", 0.8)

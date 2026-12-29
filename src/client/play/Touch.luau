@@ -280,25 +280,51 @@ function Touch.burst(k: any, at: number, where: any, kind: string, count: number
 	end
 	table.insert(k.bursts, { at, where, kind, if kind == "leaf" then math.ceil(count * 0.7) else count, size or 1 })
 end
--- Звук вещи в секунду at. У двора свой набор звуков зверя (cue), а у вещи свои: гонг, патефон.
+-- Звук вещи в секунду at. У двора свой набор звуков зверя (cue), а у вещи свои: гонг, патефон. Одна вещь не чаще раза в 0,25 с, во всём лагере не больше трёх сразу.
+local LOUD: { any } = {}
 function Touch.sound(k: any, at: number, name: string, pitch: number, loud: number)
 	if not k.sounds then
 		k.sounds = {}
-		local before = k.each
+		local before, leave = k.each, k.leave
 		local last: number? = nil
+		local rest = -9 -- когда звучала в прошлый раз
 		k.each = function(t: number)
 			if before then
 				before(t)
 			end
+			local due: any = nil
 			for _, q in k.sounds do
-				if last and last < q[1] and t >= q[1] and t - q[1] < 0.3 then
-					local far = (workspace.CurrentCamera.CFrame.Position - (k.info.pet.act.base * k.info.spot * k.thing).Position).Magnitude
-					if far < 75 then
-						Sound.play(q[2], q[3], q[4] * (1 - far / 75))
-					end
+				if last and last < q[1] and t >= q[1] and t - q[1] < 0.3 and (not due or q[4] > due[4]) then
+					due = q
 				end
 			end
 			last = t
+			if not due or t - rest < 0.25 then
+				return
+			end
+			for i = #LOUD, 1, -1 do
+				if not LOUD[i][1].IsPlaying then
+					table.remove(LOUD, i)
+				end
+			end
+			local far = (workspace.CurrentCamera.CFrame.Position - (k.info.pet.act.base * k.info.spot * k.thing).Position).Magnitude
+			if far < 75 and #LOUD < 3 then
+				rest = t
+				local s = Sound.play(due[2], due[3], due[4] * (1 - far / 75))
+				if s then
+					table.insert(LOUD, { s, k })
+				end
+			end
+		end
+		k.leave = function() -- сцену оборвали: вещь замолкает
+			if leave then
+				leave()
+			end
+			for _, q in LOUD do
+				if q[2] == k then
+					q[1]:Stop()
+				end
+			end
 		end
 	end
 	table.insert(k.sounds, { at, name, pitch, loud })

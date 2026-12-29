@@ -103,8 +103,24 @@ end
 -- Мелочь сцен (play/Bits) и брызги: только на лентах.
 local solid = {}
 local function code(c) return string.format("%02X%02X%02X", math.clamp(c.R, 0, 1) * 255, math.clamp(c.G, 0, 1) * 255, math.clamp(c.B, 0, 1) * 255) end
-local function cube(hex, glow)
+local function cube(hex, glow, round)
 	if glow then hex = hex .. "g" end
+	if round then -- шар: вязаный бугор трубы
+		if not solid[hex .. "o"] then
+			local v, f, N, M = {}, {}, 20, 10
+			for j = 0, M do for i = 0, N - 1 do local a, b = 2 * math.pi * i / N, math.pi * j / M table.insert(v, string.pack("<fff", 0.5 * math.sin(b) * math.cos(a), 0.5 * math.cos(b), 0.5 * math.sin(b) * math.sin(a))) end end
+			for j = 0, M - 1 do for i = 0, N - 1 do local a, b, c, d = j * N + i, j * N + (i + 1) % N, (j + 1) * N + i, (j + 1) * N + (i + 1) % N for _, q in { a, b, c, b, d, c } do table.insert(f, string.pack("<i4", q)) end end end
+			local n = tonumber(string.sub(hex, 1, 6), 16) :: number
+			local out = { string.pack("<i4i4i4", #v, #f // 3, 0), table.concat(v) }
+			for _ = 1, #v do table.insert(out, string.pack("<i4i4i4i4", 0, 0, 0, 0)) end
+			for _ = 1, #v do table.insert(out, string.pack("<ffff", 1, 0, 0, 0)) end
+			table.insert(out, table.concat(f))
+			for _ = 1, #f do table.insert(out, string.pack("<BBBB", n // 65536, n // 256 % 256, n % 256, 0)) end
+			lab.write("out/lab/_ball_" .. hex .. ".mesh", table.concat(out))
+			solid[hex .. "o"] = lab.mesh("out/lab/_ball_" .. hex .. ".mesh")
+		end
+		return solid[hex .. "o"]
+	end
 	if not solid[hex] then
 		local v, out = {}, { string.pack("<i4i4i4", 8, 12, 0) }
 		for i = 0, 7 do table.insert(out, string.pack("<fff", (i % 2) - 0.5, (i // 2 % 2) - 0.5, (i // 4) - 0.5)) end
@@ -122,7 +138,7 @@ local function trinkets()
 	local n = 0
 	for _, p in Rig.root:GetChildren() do
 		if p.ClassName == "Part" and p.Size and p.Size.Magnitude > 0.01 and (p.Transparency or 0) < 0.9 then
-			if p.Shape then lab.dot(p.CFrame.Position, p.Size.X / 2, code(p.Color), 1 - (p.Transparency or 0)) else n += 1 lab.rigid(100 + n, cube(code(p.Color), string.find(tostring(p.Material), "Neon") ~= nil), p.CFrame, p.Size) lab.draw(100 + n) end
+			if p:FindFirstChildOfClass("SpecialMesh") then n += 1 lab.rigid(100 + n, cube(code(p.Color), false, true), p.CFrame, p.Size) lab.draw(100 + n) elseif p.Shape then lab.dot(p.CFrame.Position, p.Size.X / 2, code(p.Color), 1 - (p.Transparency or 0)) else n += 1 lab.rigid(100 + n, cube(code(p.Color), string.find(tostring(p.Material), "Neon") ~= nil), p.CFrame, p.Size) lab.draw(100 + n) end
 		end
 	end
 	for i, q in W.sparks do if q.tex and n < 90 then -- лист: пластинка, а не точка

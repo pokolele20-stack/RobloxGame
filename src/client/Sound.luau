@@ -92,10 +92,11 @@ function Sound.voice(who: string, event: string, at: Vector3?, loud: number?, re
 end
 
 -- Одинаковые звуки накладываются: до трёх голосов сразу. loud множит громкость. Имя с точкой это голос: "bo.hum".
-function Sound.play(name: string, pitch: number?, loud: number?)
+function Sound.play(name: string, pitch: number?, loud: number?): Sound?
 	local who, event = string.match(name, "^(.+)%.(.+)$")
 	if who and event then
-		return Sound.voice(who, event, nil, loud)
+		Sound.voice(who, event, nil, loud)
+		return nil
 	end
 	local voices = pool[name] or {}
 	pool[name] = voices
@@ -103,12 +104,13 @@ function Sound.play(name: string, pitch: number?, loud: number?)
 	turn[name] = i
 	local s = voices[i] or clip(name)
 	if not s then
-		return
+		return nil
 	end
 	voices[i] = s
 	s.PlaybackSpeed = pitch or (0.96 + math.random() * 0.08)
 	s.Volume = (VOLUME[name] or 0.7) * (loud or 1)
 	s:Play()
+	return s
 end
 
 -- Шаги тяжёлых зверей: не чаще 14 раз в секунду, иначе упряжка превращается в шум.
