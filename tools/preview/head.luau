@@ -260,3 +260,24 @@ local function drawSigns()
 		fit(box, w, h, k)
 	end
 end
+-- Двор сцены: план зверям считает тот же Walk, что и сервер. who: у кого Decor и Home в атрибутах, clock: который час. Гостя зовёт who.attrs.Out = "вид:мутация:номер:рост".
+local function walkPlan(Yard, clock, seed)
+	local Walk, Decor, Rules = require(Shared.Walk), require(Shared.Decor), require(Shared.Yard)
+	local all = {}
+	Yard.plan = function(who)
+		local now, a = Rules.clock(who.attrs.Yard, clock()).t, who.attrs
+		if not a.Home then return nil end
+		local y = all[who]
+		if not y or y.home ~= a.Home or now < y.at - 1 then
+			y = { S = Walk.new(Decor.unpack(a.Decor), seed or 7, now), home = a.Home, L = a.Decor, at = now, fresh = true } all[who] = y
+			for _, one in Rules.home(a.Home) do if not Walk.add(y.S, one) then print("не поместился", one.s) end end
+		end
+		y.at = now
+		if y.L ~= a.Decor then y.L = a.Decor y.fresh = true Walk.edit(y.S, Decor.unpack(a.Decor), now) end
+		if y.out ~= a.Out then y.out = a.Out local s, m, n, k = string.match(a.Out or "", "([%w_]+):(%w+):(%d+):([%d%.]+)") if s then y.fresh = true print("гость", Walk.guest(y.S, { s = s, m = m }, tonumber(n), tonumber(k), now)) end end
+		local least = math.huge for _, p in y.S.pets do least = math.min(least, p.next) end
+		if y.fresh or least < now + 20 then while Walk.step(y.S, now + 45) do end Walk.trim(y.S, now) y.text = Walk.write(y.S.pets, now) y.fresh = false end
+		return y.text
+	end
+	return all
+end

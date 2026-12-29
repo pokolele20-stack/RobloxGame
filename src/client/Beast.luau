@@ -1450,7 +1450,8 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			local side = if haul and haul.wide and l.front then l.side * min(abs(l.a.X), haul.wide) elseif act then l.a.X + (act.aside[l.name] or 0) elseif hunt then l.a.X + (hunt.aside[l.name] or 0) else l.a.X
 			local reach = l.a.Z + f.Y * l.len
 			local x = (if hunt and not act then side else l.a.X) * across + reach * along
-			local spot = Vector3.new(side, max(min(f.X * l.len, l.room) + (if hunt then rise else l.a.Y * cos(lean)) + earth(x, x), rise + earth(x - l.half, x + l.half)) + l.up, reach + l.a.Y * sin(lean) + roll)
+			local sole = l.up + (if act then act.under[l.name] or 0 else 0) -- опора под этой лапой выше или ниже тела
+			local spot = Vector3.new(side, max(min(f.X * l.len, l.room) + (if hunt then rise else l.a.Y * cos(lean)) + earth(x, x), rise + earth(x - l.half, x + l.half)) + sole, reach + l.a.Y * sin(lean) + roll)
 			local hold = if l.down then grip else 0
 			if rest[l.name] then
 				hold = rest[l.name]
@@ -1476,7 +1477,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				end
 				for try = 1, if l.tip then 4 else 2 do
 					local up, move = Hunt.stand(l, turn, tilt)
-					local on = max(lift + up + earth(x, x), up + earth(x - l.half, x + l.half)) + l.up - above * (if rest[l.name] then hold else 0)
+					local on = max(lift + up + earth(x, x), up + earth(x - l.half, x + l.half)) + sole - above * (if rest[l.name] then hold else 0)
 					local place = Vector3.new(side, on, reach) + move
 					local shank: CFrame, short: number
 					pose[l.bones[1]], pose[l.bones[2]], shank, short = Hunt.solve(if fast or firm and not clasp then hunt else nil, l, base, home, (inverse * place):Lerp(place, 1 - hold))
@@ -1582,6 +1583,12 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			local row = bone:VectorToObjectSpace(high) -- высота точки: row · точка + начало кости
 			local y0 = dot(high, bone.Position) + shift.Y + above
 			local low, tip = y0 - g.reach, ZERO
+			if act and act.over then -- под этой костью верх вещи, а не снег
+				local spot = shift * bone.Position
+				local up = if leg and act.under[leg.name] then act.under[leg.name] else act.over(spot.X, spot.Z)
+				y0 -= up
+				low -= up
+			end
 			local need, mixed = 0, false -- need: с какой высоты точная уже ни на что не влияет
 			if road then
 				local x = abs(middle + dot(wide, bone.Position))

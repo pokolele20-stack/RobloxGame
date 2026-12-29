@@ -40,7 +40,12 @@ do -- физики в записи нет: корень ведём сами, н�
 	end
 end
 Yard.now = function() return now end
-local function at(clock) now = clock - 17 + 50 * (tonumber(string.match(arg, "_k(%d)") or "") or 0) end -- площадка 1. _k2: на два дня позже, во двор идёт другой зверь
+-- _d2: готовый двор номер 2 (0 пусто, 4 случайный густой), _s5: другой случай
+local Decor, Things = require(Shared.Decor), mod("YardDecor")
+local field = tonumber(string.match(arg, "_d(%d)") or "") or 2
+local seed = tonumber(string.match(arg, "_s(%d+)") or "") or 7
+walkPlan(Yard, function() return now end, seed)
+local function at(clock) now = 1000 + clock end
 if view == "pet" then at(tonumber(({ chief = 31, guard = 1, imp = 44 })[one]) or 0) else at((tonumber(one) or 0) - 1.2) end
 local level = tonumber(string.match(arg, "_l(%d)") or "") or 2
 if string.find(arg, "_five") then pets, t = team({ "sun_lion:normal:60", "snow_markhor:normal:40", "leaf_pangolin:normal:30", "frost_narwhal:normal:40", "grove_tortoise:normal:30" }) end
@@ -56,7 +61,9 @@ if others then
 	me.attrs.Home = string.gsub(others, "%w", function(c) return names[c] .. ":normal:10," end)
 end
 me.UserId = 1
-World.init() Hud.init() Windows.init() Camp.build() Yard.init()
+local function thick() local r, list = Random.new(seed), {} for _ = 1, 400 do if #list < 40 then local t = { id = Decor.order[r:NextInteger(1, #Decor.order)], cx = r:NextInteger(0, 17), cz = r:NextInteger(0, 27), r = r:NextInteger(0, 3) } if Decor.free(list, t) then table.insert(list, t) end end end return Decor.pack(list) end
+me.attrs.Decor = if field == 0 then "" elseif field == 4 then thick() else Decor.pack(Decor.START[field])
+World.init() Hud.init() Windows.init() Camp.build() Things.init() Yard.init()
 World.zone(1)
 char:Destroy()
 real.Name = "Me" real.Parent = WS me.Character = real
@@ -81,7 +88,7 @@ end
 local function step(dt)
 	now += dt tapeClock += dt
 	_G.Bare()
-	World.update(dt) lens() Camp.update(dt, true) Yard.tick(dt) lens() FxRec.update(dt) Rig.flush()
+	World.update(dt) lens() Camp.update(dt, true) Things.update(dt, true) Yard.tick(dt) lens() FxRec.update(dt) Rig.flush()
 	_G.Posed(dt)
 end
 lens()
@@ -96,7 +103,7 @@ for _ = 1, 36 do step(1 / 30) end -- достроился
 ready = true
 _G.Mark = function(f)
 	local y = Yard.all[me]
-	f.p = { t = now + 17, pets = {} }
+	f.p = { t = now, pets = {} }
 	for _, pet in y.pets do
 		local k = {} for _, n in pet.rig.nodes do local w = { n.world:GetComponents() } for i = 1, 12 do w[i] = math.floor(w[i] * 1e4 + 0.5) / 1e4 end k[n.name] = w end
 		f.p.pets[pet.role] = { k, pet.c, if pet.hold then 1 else 0, pet.busy }

@@ -164,7 +164,7 @@ function Walk.boxes(list: { Decor.Thing }): { Box }
 		end
 		local w, d = Decor.size(t.id, t.r)
 		local function box(cx: number, cz: number, w: number, d: number)
-			table.insert(out, { x = (cx + w / 2) * 3.5 - 31.5, z = (cz + d / 2) * 3.5, hx = w * 1.75, hz = d * 1.75, h = it.h, t = t, i = i })
+			table.insert(out, { x = (cx + w / 2) * 3.5 - 31.5, z = (cz + d / 2) * 3.5, hx = w * 1.75, hz = d * 1.75, h = it.tall or it.h, t = t, i = i })
 		end
 		if t.id == "arch" then
 			box(t.cx, t.cz, 1, 1)
@@ -1887,7 +1887,7 @@ function Walk.free(tracks: { Track }, t: Decor.Thing, now: number): number
 		for s = 0, 2.8, 0.05 do
 			if Walk.here(k, now + s) then
 				local x, z, w, y = Walk.place(k, now + s)
-				if y < Decor.items[t.id].h + 0.4 and z < 95 and not fits(only, k.body, x, z, w, 0.12) then
+				if y < (Decor.items[t.id].tall or Decor.items[t.id].h) + 0.4 and z < 95 and not fits(only, k.body, x, z, w, 0.12) then
 					free = max(free, now + s + 0.15)
 				end
 			end

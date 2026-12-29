@@ -117,9 +117,9 @@ local function visitor(player: Player, y: Yard, now: number)
 end
 
 -- Одно решение за другим, пока план не готов. Внутри решения Walk.rest отдаёт кадр.
-local till = 0
+local till, busy = 0, nil :: thread?
 Walk.rest = function()
-	if os.clock() > till and coroutine.isyieldable() then
+	if os.clock() > till and coroutine.running() == busy then
 		coroutine.yield()
 	end
 end
@@ -231,7 +231,9 @@ function Paths.step()
 		till = since + (if y.hurry then HURRY else SLICE)
 		local job = y.job
 		if job and os.clock() < till then
+			busy = job
 			local ok, why = coroutine.resume(job)
+			busy = nil
 			if not ok or coroutine.status(job) == "dead" then
 				y.job = nil
 			end

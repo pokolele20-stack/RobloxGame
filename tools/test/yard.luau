@@ -18,8 +18,10 @@ local clock, queue = 1000, {}
 Yard.now = function() return clock end
 Yard.delay = function(t, f) table.insert(queue, { at = clock + t, f = f }) end
 local function pass(secs)
-	clock += secs
-	for i = #queue, 1, -1 do if queue[i].at <= clock then table.remove(queue, i).f() end end
+	for _ = 1, math.round(secs * 20) do
+		clock += 0.05
+		for i = #queue, 1, -1 do if queue[i].at <= clock then table.remove(queue, i).f() end end
+	end
 end
 local people = {}
 local function person(id, plot)
@@ -125,7 +127,7 @@ do
 	pass(3) pass(Rules.BACK + 0.8) check("прибежал: двор свободен", not now().held)
 	check("у кого мяча нет, тому не бросают", offer("phoenix:normal:10", 9) == count + 2) check("у кого угощения нет, того не кормят", offer("sun_lion:normal:10", 8) == count + 2)
 	check("номер между сценами не принят", offer("storm_wolf:normal:10", 7) == count + 2)
-	pass(30) people[a].at = people[b].at pet(a, 1, "chief", 8, x, z, 1, two) check("своего тоже можно", #sent == count + 3 and sent[#sent].by == 1)
+	pass(30) set(two) x, z = to("chief", two, 8) people[a].at = people[b].at pet(a, 1, "chief", 8, x, z, 1, two) check("своего тоже можно", #sent == count + 3 and sent[#sent].by == 1)
 	pass(30) set(two) to("chief", two, 40) pet(b, 1, "chief", 8, x, z, 1, two) check("угостить издалека нельзя", #sent == count + 3)
 	pass(30) set(two) x, z = to("chief", two, 8) pet(b, 1, "chief", Rules.CLOSE, x, z, 1, two) check("тесно: короткая сцена без знакомства", #sent == count + 4 and sent[#sent].n == 0) count += 1 pass(8) check("и двор скоро свободен", not now().held)
 	people[d] = nil

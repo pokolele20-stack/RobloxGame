@@ -20,11 +20,13 @@ export type State = {
 	still: number, extra: { [string]: { number } }, move: { [string]: CFrame }, -- extra: свои углы любой кости после пружин, move: сдвиг кости целиком (корона), оба ставит сцена
 	free: boolean?, crawl: number, whip: number, curl: number, reach: number, drag: boolean, lead: Vector3?,
 	onFoot: ((string, Vector3, number) -> ())?, -- лапа встала: имя, место на помосте, сила
+	ground: ((x: number, z: number) -> number)?, -- высота опоры в точке помоста, когда он не ровный: верх вещи. Лапа встаёт на неё, брюхо и хвост в неё не уходят
+	under: { [string]: number }, over: ((x: number, z: number) -> number)?, -- то же от уровня тела, под каждой лапой и в точке зверя, считает pose
 	raw: { [string]: Vector3 }?, -- кости, которые сцена гнёт сама: имя, прибавка углов x y z. Для того, чего нет в каналах: клешни, хребет дракона, хохолок
 }
 
 function Acting.new(base: CFrame): State
-	return { base = base, t = 0, keys = {}, moves = {}, legs = {}, aside = {}, twist = {}, vel = Vector3.zero, still = 9, extra = {}, move = {}, crawl = 0, whip = 0, curl = 0, reach = 0, drag = false }
+	return { base = base, t = 0, keys = {}, moves = {}, legs = {}, aside = {}, twist = {}, vel = Vector3.zero, still = 9, extra = {}, move = {}, crawl = 0, whip = 0, curl = 0, reach = 0, drag = false, under = {} }
 end
 
 local function ease(u: number): number
@@ -465,6 +467,14 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 	a.vel = a.vel:Lerp(vel, 1 - exp(-dt * 16))
 	local speed = a.vel.Magnitude
 	a.crawl += flat:VectorToObjectSpace(vel).Z * dt / -max(0.5, h * 0.3)
+	table.clear(a.under)
+	local ground, level = a.ground, pos.Y - (if tau and tau > 0 and tau < 1 then anim.up or 0 else 0)
+	local function over(p: Vector3): number
+		return if ground then ground(p.X, p.Z) - level else 0
+	end
+	a.over = if ground then function(x: number, z: number): number
+		return over(flat * V3(x, 0, z))
+	end else nil
 	a.still = if speed > 0.4 or abs(anim.turn or 0) > 0.15 then 0 else a.still + dt
 
 	-- Наклон идёт вокруг середины между лапами, hinge сдвигает ось к тазу или к плечам.
@@ -605,6 +615,10 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			end
 			goal += lead
 			local q = flat:PointToObjectSpace(s.from:Lerp(goal, ease(u)))
+			if ground then -- на ступень лапа поднимается сразу, со ступени опускается в конце
+				local low, high = over(s.from), over(goal)
+				a.under[l.name] = low + (high - low) * ease(if high > low then u / 0.55 else (u - 0.45) / 0.55)
+			end
 			local hop = sin(pi * u ^ 0.8)
 			key[1], key[2], key[3] = s.lift * hop, (q.Z - l.a.Z) / l.len, if speed > 0.4 then -0.7 * sin(pi * min(1, u / 0.6)) * (if u < 0.6 then 1 else 0) + 0.22 * sin(pi * clamp((u - 0.55) / 0.45, 0, 1)) else -0.3 * hop
 			a.aside[l.name] = q.X - l.a.X
@@ -626,6 +640,9 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 		elseif s.on then
 			local q = flat:PointToObjectSpace(s.p)
 			local back = (q.Z - l.a.Z) / l.len
+			if ground then
+				a.under[l.name] = over(s.p)
+			end
 			key[1], key[2], key[3] = 0, back, -clamp((back - 0.3) * 1.5, 0, 0.85) -- отставшая лапа поднимается на носок
 			a.aside[l.name] = q.X - l.a.X
 			a.twist[l.name] = clamp((s.yaw - yaw + pi) % TAU - pi, -0.7, 0.7)
