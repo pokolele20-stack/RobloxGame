@@ -44,7 +44,10 @@ function Reach.split(all: { any }, rig: any, legs: { any }, pose: { [string]: Ve
 	return if #early > 0 then early else nil, after, own
 end
 
-function Reach.solve(aims: { Aim }, rig: any, pose: { [string]: Vector3 }, root: CFrame, world: (number?) -> CFrame, fresh: () -> ())
+-- Довод каждой кости от кадра к кадру: was прошлый, now нынешний, most сколько успевает за кадр. Без него шея у предела сгиба щёлкала на другую сторону.
+export type Keep = { was: { [string]: CFrame }, now: { [string]: CFrame }, most: number }
+
+function Reach.solve(aims: { Aim }, rig: any, pose: { [string]: Vector3 }, root: CFrame, world: (number?) -> CFrame, fresh: () -> (), keep: Keep?)
 	for _, aim in aims do
 		local tip = rig.index[aim.bone]
 		if aim.k <= 0.001 or not tip then
@@ -84,6 +87,20 @@ function Reach.solve(aims: { Aim }, rig: any, pose: { [string]: Vector3 }, root:
 				end
 				pose[name] = euler(next)
 				fresh()
+			end
+		end
+		if keep then
+			for name, base in own do
+				local r = pose[name]
+				local turn = base:Inverse() * CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z)
+				local was = keep.was[name] or CFrame.identity
+				local _, far = (was:Inverse() * turn):ToAxisAngle()
+				if math.abs(far) > keep.most then
+					turn = was:Lerp(turn, keep.most / math.abs(far))
+					pose[name] = euler(base * turn)
+					fresh()
+				end
+				keep.now[name] = turn
 			end
 		end
 	end
