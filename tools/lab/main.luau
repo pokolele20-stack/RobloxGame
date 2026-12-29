@@ -153,7 +153,8 @@ local function measure(id, s, big, side, seed, opt)
 	local was, last, feet, still = {}, nil, {}, 0
 	local rest, moved, air, stats = opt.rest, {}, nil, { high = 0, touch = 99, act = false, moved = 0 }
 	local legs, fly
-	local slip = {}
+	local slip, reachs, hand = {}, {}, -9 -- hand: когда зверь последний раз касался вещи
+	local spring, wave, where = false, {}, {} -- spring: вещь ещё доживает толчок; wave: её скорость за последние полсекунды
 	local hang, base = 0, 0
 	local hop: { any } = {}
 	local rise = opt.rise or {}
@@ -257,6 +258,7 @@ local function measure(id, s, big, side, seed, opt)
 				local cup = if id == "bowl" and b then item.pieces[i].part.CFrame:PointToObjectSpace(p) else nil -- место в самой миске, она качается
 				local soup = cup and cup.Y > -1.4 and math.sqrt(cup.X ^ 2 + cup.Z ^ 2) < 2.35 and not string.find(m.bones[b :: any], "Leg") -- еда внутри стенок и над дном: морду и хобот в неё макают, лапу нет. Стенка и дно считаются как у любой вещи
 				if soup then d = math.min(0, d + 0.9) end
+				if d < 0.3 and t > 0 then hand = t end
 				note(if t < 0 or t > long then "0 насквозь вне дела" else "4 насквозь", -d, soft, t, if b then m.bones[b] .. " в " .. string.gsub(names[i], "__.*", "") else "")
 			end
 			local low, b = lab.low(1)
@@ -267,7 +269,32 @@ local function measure(id, s, big, side, seed, opt)
 				note("4 под снегом", deep, 0.35, t, name)
 			end
 		end
-		-- Вещь тронулась: в этот миг её кто-то касается.
+		-- Касание: точка тела хоть раз пришла туда, куда тянулась.
+		if not from and t > 0 and t < long then
+			local now = {}
+			for _, q in (pet.act and pet.act.aims) or {} do
+				if q.k > 0.9 then
+					local miss = (rig:node(q.bone) * q.tip - q.at).Magnitude
+					now[q.bone] = math.min(reachs[q.bone] or 99, miss)
+				end
+			end
+			for bone, v in reachs do if not now[bone] then note("6 не дотянулся", v, 0.45, t, bone) end end
+			reachs = now
+		end
+		-- Вещь тронулась: её касаются или коснулись только что (0,5 с), рядом чихнули или дунули, либо она на пружине и её ход только стихает.
+		local speed, push = 0, t - hand < 0.5
+		for i, p in item.pieces do
+			local cf = p.part.CFrame
+			if where[i] then speed = math.max(speed, (cf.Position - where[i].Position).Magnitude * HZ + (cf.LookVector - where[i].LookVector).Magnitude * HZ) end
+			where[i] = cf
+		end
+		for _, q in pet.doing and pet.doing.scene.cues or {} do
+			if (q[2] == "sneeze" or q[2] == "gust" or q[2] == "howl" or q[2] == "roar") and t - q[1] > -0.05 and t - q[1] < 0.5 then push = true end
+		end
+		local most = 0
+		for _, v in wave do most = math.max(most, v) end
+		spring = push or spring and most > 0.05 and speed <= most * 1.05
+		table.insert(wave, speed) if #wave > 0.5 * HZ then table.remove(wave, 1) end
 		for i, p in item.pieces do
 			local r = rest[i] or { p.part.CFrame, p.part.Size }
 			rest[i] = r
@@ -278,7 +305,9 @@ local function measure(id, s, big, side, seed, opt)
 			if d > 0.06 and not moved[i] then
 				local gap = 99
 				for j = 1, n do gap = math.min(gap, (lab.gap(1, 10 + j))) end -- бочка мнётся под шкурой: касания любой части хватает
-				note("5 вещь тронулась сама", gap, 0.3, t, names[i])
+				if gap <= 0.3 then hand = t end
+				local why = spring
+				if not why then note("5 вещь тронулась сама", gap, 0.3, t, names[i]) end
 				moved[i] = t
 			elseif d > 0.01 then moved[i] = moved[i] and t elseif moved[i] and t - moved[i] > 0.3 then moved[i] = nil end
 		end
