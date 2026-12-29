@@ -112,8 +112,8 @@ local function cube(hex)
 		for _, i in { 0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5 } do table.insert(out, string.pack("<i4", i)) end
 		local n = tonumber(hex, 16) :: number
 		for _ = 1, 36 do table.insert(out, string.pack("<BBBB", n // 65536, n // 256 % 256, n % 256, 0)) end
-		lab.write("out/lab/_cube.mesh", table.concat(out))
-		solid[hex] = lab.mesh("out/lab/_cube.mesh")
+		lab.write("out/lab/_cube_" .. hex .. ".mesh", table.concat(out))
+		solid[hex] = lab.mesh("out/lab/_cube_" .. hex .. ".mesh")
 	end
 	return solid[hex]
 end
@@ -239,7 +239,11 @@ local function measure(id, s, big, side, seed, opt)
 				local d, p, b = lab.gap(1, 10 + i)
 				if id == "drum" and d < 0 and p.Y > FLOOR + 0.8 and names[i] ~= "Top__Skin" and ((p - Decor.at(item.t).Position) * V3(1, 0, 1)).Magnitude < 4.1 then d = 0 end -- под шкурой пусто
 				stats.touch = math.min(stats.touch, d)
-				note("4 насквозь", -d, soft, t, if b then m.bones[b] .. " в " .. string.gsub(names[i], "__.*", "") else "")
+				local worn = pet.doing and pet.doing.scene.worn -- сцена надела эту часть на зверя: шапка на голове, коробка на морде
+				if worn and worn[string.gsub(names[i], "__.*", "")] and t > (worn.a or 0) and t < (worn.b or 99) + 1.7 then d = 0 end
+				local soup = id == "bowl" and b and p.Y > FLOOR + 0.6 and ((p - Decor.at(item.t).Position) * V3(1, 0, 1)).Magnitude < 2.7 and not string.find(m.bones[b], "Leg") -- в похлёбку морду и хобот макают, лапу нет
+				if soup then d = math.min(0, d + 0.9) end
+				note(if t < 0 or t > long then "0 насквозь вне дела" else "4 насквозь", -d, soft, t, if b then m.bones[b] .. " в " .. string.gsub(names[i], "__.*", "") else "")
 			end
 			local low, b = lab.low(1)
 			if low then
@@ -335,6 +339,39 @@ if mode == "check" then
 	local parts = {} for k, v in count do table.insert(parts, `{k}: {v}`) end table.sort(parts)
 	print(string.format("прогонов %d, нарушений %d, %.0f с | %s", n, #rows, os.clock() - t0, table.concat(parts, "; ")))
 	for id, k in made do print("со сценой", id, k) end
+elseif mode == "skin" then -- поверхность вещей по высотам с шестнадцати сторон -> src/client/play/Skins.luau
+	local out = { "--!strict", "-- Где у вещи поверхность: шестнадцать сторон (угол от +z вещи к +x через 22,5 градуса), в строке расстояния от оси на высотах 0,25 0,75 1,25... в десятых долях, 0: пусто. Пишет tools/lab/run.sh skin вещь,вещь; читает Acts.", "return {" }
+	for _, id in string.split(WHAT, ",") do
+		local done = false
+		run(id, "storm_wolf", false, 0, 0, function(_, _, item)
+			if done then return false end
+			done = true
+			local n, at, rows = #pieces(item, id), Decor.at(item.t), {}
+			for j = 0, 15 do
+				local a, row = j * math.pi / 8, {}
+				local d, side = V3(math.sin(a), 0, math.cos(a)), V3(math.cos(a), 0, -math.sin(a))
+				for y = 0.25, Decor.items[id].h + 0.5, 0.5 do
+					local far = 0
+					for _, x in { -0.4, 0, 0.4 } do
+						local r = 9
+						while r > far do
+							local p = at * (d * r + side * x + V3(0, y, 0)) p = V3(p.X, FLOOR + y, p.Z)
+							local gap = 99
+							for i = 1, n do gap = math.min(gap, lab.near(p, 10 + i)) end
+							if gap < 0.04 then far = math.max(far, r) break end
+							r -= math.max(0.03, gap)
+						end
+					end
+					table.insert(row, math.round(far * 10))
+				end
+				table.insert(rows, '"' .. table.concat(row, " ") .. '"')
+			end
+			table.insert(out, `\t{id} = \{ {table.concat(rows, ", ")} \},`)
+			return false
+		end)
+	end
+	table.insert(out, "} :: { [string]: { string } }\n")
+	lab.write("src/client/play/Skins.luau", table.concat(out, "\n"))
 elseif mode == "trace" then
 	run(WHAT, pick(species, WHO)[1], SIZE == "grown", num(5, 0), num(6, 0), function(t, pet, item)
 		local a = pet.rig.anim
