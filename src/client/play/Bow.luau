@@ -10,12 +10,15 @@ local min, max, clamp, abs, sqrt = math.min, math.max, math.clamp, math.abs, mat
 local Bow = {}
 local LOG = false
 
-export type Lean = { lift: number, slide: number, pitch: number }
+export type Lean = { lift: number, slide: number, pitch: number, hinge: number? } -- hinge: сцена сама наклоняет вокруг таза (-1) или плеч (1), как в Acting; nil: вокруг середины
 -- Насколько промахнулась точка, если стоять в place с наклоном lean: вектор от точки до цели в осях зверя.
 local function miss(k: any, bone: string, tip: Vector3, chain: { string }, most: number, off: Vector3, place: CFrame, lean: Lean, goal: Vector3): Vector3
 	local rig, pose = k.rig, {}
 	local h = rig.height
 	local hinge = V3(0, 0.35 * h, 0)
+	if lean.hinge and lean.hinge ~= 0 and #k.legs > 0 and not k.air then
+		hinge = V3(0, k.legs[1].h.Y * 0.9, k.foot.mid - k.foot.half * clamp(lean.hinge, -1, 1))
+	end
 	local turn = A(lean.pitch, 0, 0)
 	local shift = turn + V3(0, lean.lift * h, lean.slide * h) + hinge - turn * hinge
 	local root = place * CF(off) * shift
@@ -45,7 +48,7 @@ local function solve(k: any, bone: string, tip: Vector3, chain: { string }, most
 	local low = if k.air then -min(0.3, k:room() / h) else -0.42 * leg
 	local lean = { lift = 0, slide = 0, pitch = 0 }
 	local function sum(): Lean
-		return { lift = old.lift + lean.lift, slide = old.slide + lean.slide, pitch = old.pitch + lean.pitch }
+		return { lift = old.lift + lean.lift, slide = old.slide + lean.slide, pitch = old.pitch + lean.pitch, hinge = old.hinge }
 	end
 	local rest = miss(k, bone, tip, chain, most, off, place, sum(), goal)
 	for _ = 1, 4 do
@@ -65,7 +68,7 @@ local function float(k: any, point: string): Vector3
 end
 -- Что уже делает корпус в этот миг.
 local function busy(k: any, t: number): Lean
-	local o: any = { lift = 0, slide = 0, pitch = 0 }
+	local o: any = { lift = 0, slide = 0, pitch = 0, hinge = 0 }
 	for _, q in k.hills do
 		local w = Kit.hill(t, q[1], q[2], q[3], q[4])
 		if w > 0 then
@@ -124,6 +127,9 @@ function Bow.fit(k: any)
 		local ok, goal = true, where
 		if type(where) == "function" then
 			ok, goal = pcall(where, q.b)
+		end
+		if q.own then -- сцена уже сама нагнулась под это касание или тянется вверх на показ
+			continue
 		end
 		if string.sub(q.bone, 1, 4) == "Tent" then -- щупальце длинное само, а их сразу шесть
 			continue
@@ -209,7 +215,7 @@ end
 local WIDE = { yeti_king = 0.52, void_tarasque = 0.52 }
 local function slant(k: any)
 	local a = WIDE[k.s]
-	if not a or k.straight or #k.touches == 0 and next(k.paws) == nil then
+	if not a or k.straight or #k.touches == 0 and next(k.paws) == nil and not k.aslant then -- aslant: касаний нет, а повернуться просит (рык на миску)
 		return
 	end
 	local function away(s: any): boolean
