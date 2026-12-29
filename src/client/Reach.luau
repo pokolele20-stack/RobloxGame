@@ -10,6 +10,40 @@ local function euler(r: CFrame): Vector3
 	return Vector3.new(r:ToEulerAnglesYXZ())
 end
 
+-- Делит касания: aims те, что гнут кость с ногами на ней (их считают до ног), after всё, что остаётся после ног. own: поза цепочек до касания.
+-- rest у цели: кости цепочки, которые ног не несут.
+function Reach.split(all: { any }, rig: any, legs: { any }, pose: { [string]: Vector3 }): ({ any }?, { any }, { [string]: Vector3 }?)
+	local early, after, own: { [string]: Vector3 } = {}, {}, {}
+	for _, aim in all do
+		local rest = {}
+		for _, name in aim.chain do
+			local carries, i = false, rig.index[name]
+			for _, l in legs do
+				local up = if l.down then l.parent else nil
+				while up and not carries do
+					carries = up == i
+					up = rig.nodes[up].parent
+				end
+			end
+			if not carries then
+				table.insert(rest, name)
+			end
+		end
+		if #rest < #aim.chain then
+			local one = table.clone(aim)
+			one.rest = rest
+			table.insert(early, one)
+			for _, name in aim.chain do
+				own[name] = pose[name] or Vector3.zero
+			end
+			aim = table.clone(aim)
+			aim.chain = rest
+		end
+		table.insert(after, aim)
+	end
+	return if #early > 0 then early else nil, after, own
+end
+
 function Reach.solve(aims: { Aim }, rig: any, pose: { [string]: Vector3 }, root: CFrame, world: (number?) -> CFrame, fresh: () -> ())
 	for _, aim in aims do
 		local tip = rig.index[aim.bone]

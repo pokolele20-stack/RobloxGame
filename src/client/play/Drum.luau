@@ -27,7 +27,7 @@ local function jumper(k: any, fit: number): any
 	local function fly(h: number): number
 		return 2 * math.sqrt(2 * h / Kit.G)
 	end
-	local tail = fly(down0) + 2 * k.body.sink + fly(high) + 0.12 + 0.6 * k.body.set + 1.55 -- всё, кроме отскоков
+	local tail = fly(down0) + 2 * k.body.sink + fly(high) + 0.12 + 0.6 * k.body.set + 0.4 + pi * max(0.34, 0.8 / k.body.whirl) -- всё, кроме отскоков
 	local t = max(0.3, min(k:notice(true), k.full - tail - fly(highs[1]) - fly(highs[2]) - 0.55))
 	local mid = k.foot.mid
 	k:pose(t - 0.1, t + 0.2, t + 0.2, t + 0.5, { tail = 0.4, ears = 0.4 })
@@ -130,7 +130,7 @@ local function drummer(k: any): any
 		-- Опускается сколько можно, не задев снег плавниками, остальное добирает поклоном и шеей.
 		local need = tip.Y - TOP - 0.1 * k.h
 		local down = math.clamp(need / max(1, -tip.Z), -0.1, 0.32)
-		local drop = math.clamp(need + tip.Z * sin(down), -0.6 * k.h, 0.26 * k.h)
+		local drop = math.clamp(need + tip.Z * sin(down), -0.6 * k.h, k:room())
 		ready = t + max(0.6, math.abs(drop) / 9)
 		z = edge.Z - tip.Z * math.cos(down) - 0.3
 		k:pose(t, ready, k.long - 1.3, k.long - 0.7, { pitch = -down })
@@ -221,7 +221,7 @@ end
 -- Не влез. Проба: осторожно нажал, шкура просела и подбросила то, чем нажал. Удивился, замахнулся и ударил всем весом: шкура до дна, снег из-под краёв.
 -- Проба и удар у каждого тела свои: лапы, лоб, хобот и нога, хвост, клюв и нога.
 type Push = { at: number, press: number, amp: number, slow: boolean }
-local WAY: { [string]: { string } } = { paw = { "paw", "slam" }, hand = { "paw", "slam" }, hoof = { "paw", "brow" }, heavy = { "nose", "stomp" }, low = { "nose", "tail" }, bird = { "nose", "stomp" }, hop = { "paw", "stomp" } }
+local WAY: { [string]: { string } } = { paw = { "paw", "slam" }, hand = { "paw", "slam" }, hoof = { "paw", "brow" }, heavy = { "nose", "stomp" }, low = { "nose", "slam" }, bird = { "nose", "stomp" }, hop = { "paw", "stomp" } }
 local OWN: { [string]: { string } } = { frost_mammoth = { "trunk", "stomp" }, candy_baku = { "nose", "slam" }, toxic_hydra = { "paw", "slam" }, void_tarasque = { "paw", "slam" }, grove_tortoise = { "nose", "stomp" }, lava_babirusa = { "nose", "slam" } }
 local function giant(k: any): any
 	local c = k:at(0, 0, 0)
@@ -369,7 +369,7 @@ local function tortoise(k: any, fit: number): any
 	k.hops[1].up = math.sqrt(2 * Kit.G * 0.5)
 	k:wait(up + 0.5)
 	local air = 2 * k.hops[1].up / Kit.G
-	table.insert(k.stops, { up + 0.5 + air, s[2], s[3], how = "leap", high = 0.5, y = TOP, yaw = 0, sink = 0.45, set = 0.4 })
+	table.insert(k.stops, { up + 0.5 + air, s[2], s[3], how = "leap", high = 0.5, y = TOP, yaw = 0, sink = 0.45, set = 0.4, flat = { 1, 1 } })
 	local down = up + 0.5 + air
 	table.insert(k.hops, { at = down, press = 9, down = k.hops[1].up * 1.6, up = 0, x = s[2], z = s[3], y = TOP, yaw = 0 })
 	k:cue(down, "thud", 1.2)
