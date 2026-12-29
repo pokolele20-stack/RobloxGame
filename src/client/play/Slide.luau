@@ -99,7 +99,9 @@ local function up(k: any, t: number, fit: number, yaw: number): number
 			end
 			high += 0.3
 		end
-		on = k:leap(t, x, z, TOP, high, face)
+		local w = face + math.clamp(turn, -0.8, 0.8) -- в прыжке доворачивает к языку, остальное уже наверху
+		x, z = spot(w)
+		on = k:leap(t, x, z, TOP, high, w)
 		k:cue(on, "thud", 0.45)
 	end
 	if abs(turn) > 0.05 then
@@ -158,7 +160,7 @@ local function rider(k: any, fit: number): any
 	local r = Ride.run(k, go, { way = function(s: number): (number, number, number)
 		local x, z, w = way(s)
 		return x, z, w + spin * ease((s - 2) / (long - 3))
-	end, long = long, push = 2.5, hold = straight, most = 13 + 0.15 * k.h, tilt = if spin ~= 0 then 0.6 else 1 })
+	end, long = long, push = 5, hold = straight, most = 13 + 0.15 * k.h, tilt = if spin ~= 0 then 0.6 else 1 })
 	local land = r.when(2.6 + FAR - k.foot.half)
 	if king then -- едет стоя, морда всё ещё гордая, копыта разъезжаются. На снегу встаёт по колено
 		k:pose(go - 0.1, go + 0.12, r.t - 0.1, r.t + 0.3, { neck = 0.3, chest = 0.08, head = -0.06, shut = 1, tail = 0.6, F = { 0, -0.28, 0 }, B = { 0, 0.24, 0 }, lift = -0.05 })
@@ -317,7 +319,15 @@ return {
 		if k.air then
 			return glider(k)
 		end
-		local fit = min(1, 1.45 / k.foot.wide, 2.9 / k.foot.half)
+		k.slope = function(x: number, z: number): number -- тело держит ровно, пока ноги на площадке
+			local p = k.thing:Inverse() * (k.info.spot:Inverse() * V3(x, 0, z))
+			if abs(p.X) < 3.4 and p.Z > -0.6 and p.Z < 6.4 then
+				return TOP
+			end
+			local q = k:at(if abs(p.X) < 3 then 0 else p.X, 0, p.Z)
+			return k:top(q.X, q.Z)
+		end
+		local fit = min(1, 1.45 / k.foot.wide, 2.6 / k.foot.half)
 		if #k.legs > 0 and fit >= 0.54 and k.h < 15 and k.body.w < 4.2 then
 			return rider(k, fit)
 		end

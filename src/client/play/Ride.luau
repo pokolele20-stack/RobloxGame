@@ -9,28 +9,32 @@ local Ride = {}
 export type Way = (s: number) -> (number, number, number)
 export type Run = { a: number, t: number, s: (number) -> number, v: (number) -> number, when: (number) -> number, top: number }
 
--- Высота под передними и задними лапами в точке пути: средняя и наклон.
+-- Высота и наклон тела в точке пути: прямая через передние и задние лапы, поднятая так, чтобы ничто между ними не торчало сквозь неё. k.slope(x, z) в осях двора: по чему едет тело, если не по самой вещи.
 function Ride.under(k: any, x: number, z: number, yaw: number, t: number): (number, number)
-	local f = k.foot
 	local look = A(0, yaw, 0)
-	local half = max(0.6, f.half * 0.9)
-	local function high(along: number): number
+	local half = max(0.6, k.foot.half * 0.9)
+	local up = {}
+	for i = -4, 4 do
 		local sum = 0
-		for i = -2, 2 do
-			local at = V3(x, 0, z) + look * V3(0, 0, along + i * 0.16 * k.len)
+		for j = -1, 1 do
+			local at = V3(x, 0, z) + look * V3(0, 0, half * i / 4 + j * 0.12 * k.len)
 			local p = k:yard(at)
-			local up = if k.floor then k.floor(p.X, p.Z) else k:top(at.X, at.Z)
-			sum += (if k.dip then max(0, up - k.dip(p.X, p.Z, t)) else up) / 5
+			local y = if k.slope then k.slope(p.X, p.Z) elseif k.floor then k.floor(p.X, p.Z) else k:top(at.X, at.Z)
+			sum += (if k.dip then max(0, y - k.dip(p.X, p.Z, t)) else y) / 3
 		end
-		return sum
+		up[i] = sum
 	end
-	local a, b = high(-half), high(half)
-	return (a + b) / 2, atan2(a - b, 2 * half)
+	local tan = (up[-4] - up[4]) / (2 * half) -- лицо к -z: спереди выше, значит нос вверх
+	local y = -1e9
+	for i = -4, 4 do
+		y = max(y, up[i] + tan * half * i / 4)
+	end
+	return y, atan2(up[-4] - up[4], 2 * half)
 end
 
 function Ride.run(k: any, t: number, o: { way: Way, long: number, push: number, hold: number, pull: number?, rub: number?, most: number?, tilt: number? }): Run
 	k:wait(t)
-	local a = k:last()[1]
+	local a, p0 = k:last()[1], k:last().y
 	local way = o.way
 	local list, s, v = { { 0, o.push } }, 0, o.push
 	local dt, pull, rub = 1 / 60, o.pull or 46, o.rub or 5
@@ -80,13 +84,24 @@ function Ride.run(k: any, t: number, o: { way: Way, long: number, push: number, 
 			before(now, p)
 		end
 		if now >= a and now <= b then
-			p.at, p.drag, p.tau, p.up = place(now), true, nil, 0
+			local at = place(now)
+			local u = (now - a) / 0.3
+			if u < 1 then -- трогается с того места, где стоял
+				at = CF(at.X, p0 + (at.Y - p0) * u * u * (3 - 2 * u), at.Z) * at.Rotation
+			end
+			p.at, p.drag, p.tau, p.up = at, true, nil, 0
 		end
 	end
 	k:curve(a, b + 0.04, "pitch", function(now: number): number
 		local _, slope = place(clamp(now, a, b))
-		return slope * (o.tilt or 1)
+		return slope * (o.tilt or 1) * clamp((now - a) / 0.15, 0, 1)
 	end)
+	for _, name in { "F", "B" } do -- ступни лежат по склону
+		k:curve(a, b + 0.04, name, function(now: number): any
+			local _, slope = place(clamp(now, a, b))
+			return { 0, 0, slope * (o.tilt or 1) * clamp((now - a) / 0.15, 0, 1) }
+		end)
+	end
 	return r
 end
 -- Гладкая линия: прямо по направлению yaw от точки, потом поворот дугой радиуса r на угол turn.

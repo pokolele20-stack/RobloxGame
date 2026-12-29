@@ -485,6 +485,13 @@ elseif mode == "strip" then
 			local side = look:Cross(V3(0, 1, 0))
 			local dir = if view == "front" then look * 0.9 + side * 0.35 elseif view == "back" then -look * 0.9 + side * 0.3 elseif view == "top" then side * 0.2 + V3(0, 2.2, 0) else side * 0.95 - look * 0.2
 			dir += V3(0, 0.42, 0)
+			local deg = tonumber(string.match(view, "^a(%-?%d+)$")) -- a50: камера от лица вещи на 50 градусов вправо, смотрит на вещь
+			if deg then
+				local w = math.rad(deg)
+				dir = Decor.at(item.t).Rotation * V3(math.sin(w), 0.5, -math.cos(w))
+				mid = thing + V3(0, math.max(body.tall, it.h) * 0.4, 0)
+				span = math.max(math.max(it.w, it.d) * 3.5 + body.nose + body.back, it.h * 1.6)
+			end
 			cam = CFrame.lookAt(mid + dir.Unit * span * 1.55 * num(14, 1.25), mid)
 		end
 		lab.draw(1)

@@ -272,7 +272,7 @@ function K:climb(t: number, x: number, z: number, y: number, yaw: number?, rate:
 		local sum = 0
 		for i = -3, 3 do -- край не ступенькой: тело поднимается, пока лапа переступает
 			local p = self:yard(at * V3(0, 0, along + i * 0.13 * self.len))
-			sum += (if self.floor then self.floor(p.X, p.Z) else Tops.yard(self.info.thing, p.X, p.Z)) / 7
+			sum += (if self.slope then self.slope(p.X, p.Z) elseif self.floor then self.floor(p.X, p.Z) else Tops.yard(self.info.thing, p.X, p.Z)) / 7
 		end
 		return sum
 	end
@@ -401,8 +401,8 @@ end
 function K:cue(at: number, name: string, power: number?)
 	table.insert(self.cuelist, { at, name, power or 1 })
 end
--- Канал позы, который ведёт функция: от from до to.
-function K:curve(from: number, to: number, name: string, f: (number) -> number)
+-- Канал позы, который ведёт функция: от from до to. Для лап (F, B, FL) она отдаёт { вверх, назад, наклон }.
+function K:curve(from: number, to: number, name: string, f: (number) -> any)
 	table.insert(self.curves, { from, to, name, f })
 end
 -- Лапы в кучку: стойка в k раз короче с a..b по c..d.
@@ -643,7 +643,12 @@ local function compile(hills: { any }, curves: { any }): { any }
 		end
 		for _, q in curves do
 			if t >= q[1] and t <= q[2] then
-				p[q[3]] = (p[q[3]] or 0) + q[4](t)
+				if FOOT[q[3]] then
+					local o, v = p[q[3]] or { 0, 0, 0 }, (q[4] :: any)(t)
+					p[q[3]] = { o[1] + v[1], o[2] + v[2], o[3] + v[3] }
+				else
+					p[q[3]] = (p[q[3]] or 0) + q[4](t)
+				end
 			end
 		end
 		table.insert(keys, { t, p })
