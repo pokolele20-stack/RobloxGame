@@ -1,5 +1,6 @@
 --!strict
 -- Прыг-барабан: кто помещается, прыгает на нём, остальные в него бьют. Шкура прогибается под тем, кто её давит, и бросает его обратно.
+local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
 local CF, V3 = CFrame.new, Vector3.new
 local pi, min, max, exp, sin = math.pi, math.min, math.max, math.exp, math.sin
@@ -76,7 +77,7 @@ local function jumper(k: any, fit: number): any
 	end)
 	k:cue(down, "thud", 0.5)
 	k:finish(down + k.body.set * 0.6)
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Барабанит: чем бьёт, когда и как сильно. Шкура отзывается на каждый удар.
@@ -215,7 +216,7 @@ local function drummer(k: any): any
 		final = q.at
 	end
 	k:finish(final + 0.45)
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Не влез. Проба: осторожно нажал, шкура просела и подбросила то, чем нажал. Удивился, замахнулся и ударил всем весом: шкура до дна, снег из-под краёв.
@@ -360,7 +361,7 @@ local function giant(k: any): any
 		rest = max(rest, 0.42 + 0.72)
 	end
 	k:finish(up + rest)
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Барабан подскочил от удара: летит по одной дуге, шкура с ним. high: насколько.
@@ -447,7 +448,7 @@ local function fist(k: any): any
 	k:snow(blow, V3(c.X, 0, c.Z), 4.6, 1.7)
 	jolt(k, sag, up, 1.6)
 	k:finish(up + (if spare < -0.85 then 0.75 else 1.15))
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Гидра. Головы бьют по очереди, как палочки: левая, правая, средняя. Между ударами корпус опускается. В конце поднялась и ударила всеми тремя.
@@ -523,7 +524,7 @@ local function heads(k: any): any
 	k:snow(final, V3(c.X, 0, c.Z), 4.6, 1.4)
 	jolt(k, sag, final + 0.1, 0.7)
 	k:finish(final + 0.65)
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Любимец: черепаха. Влезла по одной ноге, постояла, подумала, присела, подпрыгнула на полстада, а шкура ещё долго её качает.
@@ -561,7 +562,7 @@ local function tortoise(k: any, fit: number): any
 		return k:sag(now)
 	end)
 	k:finish(low)
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Парящий ныряет на шкуру брюхом, она бросает его вверх.
@@ -607,11 +608,11 @@ local function diver(k: any): any
 	skin(k, sag)
 	k:glide(at + 0.25, 0, 0, 0)
 	k:finish(at + 0.05)
-	return k:done()
+	return Bow.done(k)
 end
 
 return {
-	drum = function(k: any): any
+	drum = Bow.hurry(function(k: any): any
 		-- Опора: круг шкуры. Она прогибается вся сразу, лапы едут вместе с ней.
 		local at = k:yard(k:at(0, 0, 0))
 		k.floor = function(x: number, z: number): number
@@ -636,5 +637,5 @@ return {
 			return heads(k)
 		end
 		return giant(k)
-	end,
+	end),
 }

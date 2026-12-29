@@ -1,6 +1,7 @@
 --!strict
 -- Горка-язык: забрался, съехал по ледяному языку, каждый на своём. Язык под ним гнётся, а когда съехали, щёлкает кончиком вверх.
 -- Кто не помещается, жмёт сверху на макушку: язык выскакивает и кидает снегом.
+local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
 local Ride = require(script.Parent.Ride)
 local Acts = require(script.Parent.Acts)
@@ -206,7 +207,7 @@ local function rider(k: any, fit: number): any
 		done = at
 	end
 	k:finish(done)
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Парящий: взлетел над макушкой, лёг брюхом на язык, соскользнул и взмыл.
@@ -269,7 +270,7 @@ local function glider(k: any): any
 	k:glide((peak + back) / 2, half.X, 1.2, half.Z, w * 0.4)
 	k:glide(back, 0, 0, 0, 0)
 	k:finish(back - 0.2)
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Не влез. Нажал на макушку: горка просела, язык выскочил. Удивился. Нажал всем весом: язык хлестнул и кинул снег.
@@ -310,12 +311,12 @@ local function giant(k: any): any
 		return CFrame.identity, V3(1 + 0.6 * s, 1 - s, 1 + 0.6 * s)
 	end)
 	k:finish(two + 0.75)
-	return k:done()
+	return Bow.done(k)
 end
 
 
 return {
-	slide = function(k: any): any
+	slide = Bow.hurry(function(k: any): any
 		if k.air then
 			return glider(k)
 		end
@@ -332,5 +333,5 @@ return {
 			return rider(k, fit)
 		end
 		return giant(k)
-	end,
+	end),
 }
