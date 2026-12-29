@@ -118,9 +118,11 @@ local function deep(skin: any, c: Vector3, p: Vector3): number
 	return if r <= 0 then -9 else r - math.sqrt(d2)
 end
 
--- Насколько парящий висит выше, чем стоит модель: доля роста.
-local HANG = { astral_leviathan = 0.055, candy_glaucus = 0.08, candy_hippocampus = 0.11, candy_kraken = 0.09, crystal_dragon = 0.08, crystal_nautilus = 0.13, frost_narwhal = 0.05, moon_moth = 0.06, star_anomalocaris = 0.06, toxic_angler = 0.12, prism_mantis = 0.04 }
-Craft.HANG = HANG
+-- Насколько парящий висит выше, чем стоит модель.
+local function hover(k: any): number
+	return if k.air then k:now("belly").Y - k:tip("belly").Y else 0
+end
+Craft.hover = hover
 
 -- Как достать точкой тела до goal (оси сцены): где встать, насколько наклониться и присесть, чтобы больше ничем вещь не задеть. Шею гнёт так же, как потом Reach.
 -- soft: насколько в неё можно уйти. Парящий поднимается сам: y.
@@ -133,13 +135,17 @@ function Craft.plan(k: any, point: string, goal: Vector3, soft: number?, most: n
 	local function bump(p: Vector3, q: Vector3): number -- точка и место на полпути к кости: клок длинный, его середина тоже задевает
 		return max(deep(skin, c, p), deep(skin, c, p:Lerp(q, 0.45)))
 	end
-	local hang = if k.air then (HANG[k.s] or 0) * k.h else 0
+	local hang = hover(k)
+	local off = if k.air then k:now(point) - tip - V3(0, hang, 0) else Vector3.zero -- в воздухе голова держится не там, где у модели: выше и ближе, чем тело
+	if k.air then
+		goal -= off
+	end
 	local home: { Vector3 } = {}
 	for j, name in list do
 		home[j] = k.rig.nodes[k.rig.index[name]].home
 	end
 	local long = (tip - home[n]).Magnitude
-	local back = if #k.legs > 0 then V3(0, k.legs[1].h.Y * 0.9, k.foot.mid + k.foot.half * 0.8) else V3(0, 0.45 * k.h, 0)
+	local back = Bow.axis(k, -1)
 	local spots = shape(k, list)
 	local best: Plan? = nil
 	local cost = 1e9
@@ -219,7 +225,7 @@ function Craft.plan(k: any, point: string, goal: Vector3, soft: number?, most: n
 						local dy, dz = q.p.Y - h.Y, q.p.Z - h.Z
 						p = V3(q.p.X, py[q.j] + cj * dy - sj * dz, pz[q.j] + sj * dy + cj * dz)
 						under = max(under, min(q.p.Y, 0.15) - p.Y) -- бивни и подбородок не пашут снег
-						deepest = max(deepest, bump(p, V3(0, py[q.j], pz[q.j])))
+						deepest = max(deepest, bump(p + off, off + V3(0, py[q.j], pz[q.j])))
 						continue
 					else
 						p = V3(q.p.X, back.Y + ca * (q.p.Y - back.Y) - sa * (q.p.Z - back.Z) + y + hang, back.Z + sa * (q.p.Y - back.Y) + ca * (q.p.Z - back.Z) + z)
@@ -241,10 +247,10 @@ function Craft.room(k: any, tilt: number?, neck: number?, gap: number?): number
 	local list = chain(k, "nose")
 	local skin, c = Craft.skin(k), k:at(0, 0, 0)
 	local a = tilt or 0
-	local back = if #k.legs > 0 then V3(0, k.legs[1].h.Y * 0.9, k.foot.mid + k.foot.half * 0.8) else V3(0, 0.45 * k.h, 0)
+	local back = Bow.axis(k, -1)
 	local root: Vector3 = k.rig.nodes[k.rig.index[list[#list]]].home
 	local turn, bend = A(a, 0, 0), A(a + (neck or 0), 0, 0)
-	local lift = V3(0, if k.air then (HANG[k.s] or 0) * k.h else 0, 0)
+	local lift = V3(0, hover(k), 0)
 	local spots = {}
 	for _, q in shape(k, list) do
 		table.insert(spots, lift + (if q.leg and not k.air then q.p elseif q.head then back + turn * (root - back) + bend * (q.p - root) else back + turn * (q.p - back)))
@@ -280,11 +286,11 @@ function Craft.lay(k: any, point: string, plan: Plan, a: number, hit: number, c:
 	k:pose(a, hit, c, d, { pitch = plan.tilt, hinge = -1, lift = -plan.drop })
 	k:touch(point, a, hit, c, d, where, most or 0.8)
 	k.touches[#k.touches].chain = plan.chain
-	k.touches[#k.touches].own = (plan.miss or 0) < 0.6 and k.s ~= "toxic_angler" -- наклон уже подобран с оглядкой на снег и на саму вещь
+	k.touches[#k.touches].own = not k.air and (plan.miss or 0) < 0.6 -- наклон уже подобран с оглядкой на снег и на саму вещь
 end
 
 -- Чем этот зверь любит трогать вещи: первое в списке ближе к его повадке, если неудобно, берёт следующее.
-local OWN: { [string]: { string } } = { yeti_king = { "paw", "nose" }, magma_therizino = { "nose", "brow" }, frost_narwhal = { "chin", "nose" }, toxic_angler = { "chin", "nose" }, star_anomalocaris = { "armL", "nose" }, crystal_dragon = { "nose", "chin" } }
+local OWN: { [string]: { string } } = { astral_leviathan = { "nose", "chin" }, yeti_king = { "paw", "nose" }, magma_therizino = { "nose", "brow" }, frost_narwhal = { "chin", "nose" }, toxic_angler = { "chin", "nose" }, star_anomalocaris = { "armL", "nose" }, crystal_dragon = { "nose", "chin" } }
 local WAYS: { [string]: { string } } = {
 	hop = { "armL", "nose" }, paw = { "paw", "brow", "nose" }, hoof = { "paw", "brow", "nose" }, heavy = { "trunk", "nose", "brow" }, low = { "armL", "nose", "brow" },
 	hand = { "armL", "paw", "nose", "brow" }, bird = { "nose", "brow" }, fly = { "nose", "brow" }, tent = { "tentAL", "nose" },
@@ -431,7 +437,7 @@ end
 -- Повернулся к вещи задом и откинулся на неё спиной под углом tilt: на каком z стоять, чтобы спина как раз легла.
 function Craft.rump(k: any, tilt: number): number
 	local skin, c = Craft.skin(k), k:at(0, 0, 0)
-	local back = V3(0, k.legs[1].h.Y * 0.9, k.foot.mid + k.foot.half * 0.8)
+	local back = Bow.axis(k, -1)
 	local ca, sa, z = cos(tilt), sin(tilt), -99
 	for _, q in shape(k, { "Head" }) do
 		if not q.leg and abs(q.p.X) < 0.25 * k.h then
@@ -607,7 +613,7 @@ function Craft.bump(k: any, t: number, o: Bump): any
 				return where(now, x)
 			end, if k.kind == "tent" then 1.5 else 0.85)
 			k.touches[#k.touches].chain = chain(k, name)
-			k.touches[#k.touches].own = (plan.miss or 0) < 0.6 and k.s ~= "toxic_angler"
+			k.touches[#k.touches].own = not k.air and (plan.miss or 0) < 0.6
 		end
 	end
 	k:pose(go - 0.1, hit - 0.24, hit - 0.2, hit, { slide = 0.04, neck = 0.12, ears = -0.4, arms = if both then 0.5 else 0 }) -- отвёл назад
@@ -696,11 +702,11 @@ function Craft.clear(k: any): number
 	for _, q in shape(k, { "Head" }) do
 		far = max(far, V3(q.p.X, q.p.Y - mid, 0).Magnitude)
 	end
-	return max(0, far * 1.05 - mid - (HANG[k.s] or 0) * k.h) + 0.3
+	return max(0, far * 1.05 - mid - hover(k)) + 0.3
 end
 function Craft.roll(k: any, a: number, z: number, turns: number)
 	local was = k.over
-	local mid = V3(0, (0.42 + (HANG[k.s] or 0)) * k.h, 0)
+	local mid = V3(0, 0.42 * k.h + hover(k), 0)
 	k.over = function(t: number, p: any)
 		if was then
 			was(t, p)

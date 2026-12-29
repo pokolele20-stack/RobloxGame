@@ -433,7 +433,7 @@ function SCENE.fly(k: any, b: any): any
 	local s = k:last()
 	local mid = c.Z - (k:tip("belly").Z + k:tip("rump").Z) / 2 * 0.5
 	mid = max(mid, s[3] - 1.3 * k.h)
-	local hang = (Craft.HANG[k.s] or 0) * k.h
+	local hang = Craft.hover(k)
 	local top = t + 0.75
 	local h = top + 0.42
 	k:wait(t)
@@ -729,7 +729,7 @@ local function narwhal(k: any, b: any): any
 	local t = Craft.notice(k)
 	local c = k:at(0, 0, 0)
 	local s = k:last()
-	local hang = (Craft.HANG[k.s] or 0) * k.h
+	local hang = Craft.hover(k)
 	local tusk = "nose"
 	local look = t + 0.75 + 0.01 * k.h -- завис над краем и смотрит вдоль бивня: мелко
 	local free = look + 0.75
