@@ -25,7 +25,7 @@ local function stance(t, body, side)
 	local a = (side % 4 + (if side < 4 then 0 else 0.5)) * math.pi / 2
 	local ux, uz = math.sin(a), math.cos(a)
 	local e = math.min(if math.abs(ux) > 1e-6 then o.hx / math.abs(ux) else 1e9, if math.abs(uz) > 1e-6 then o.hz / math.abs(uz) else 1e9)
-	local d = e + body.front + 0.35
+	local d = e + body.nose + 0.35
 	return o.x + ux * d, o.z + uz * d, a, o.x, o.z
 end
 local mesh = {}
