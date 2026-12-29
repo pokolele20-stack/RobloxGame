@@ -1,0 +1,293 @@
+--!strict
+-- Душ-мамонтёнок: ткнул в бок, он охнул, сплющился и пустил из хобота струю на того, кто ткнул. Каждое тело моется по-своему. Большому струя приходится в один нос.
+local Acts = require(script.Parent.Acts)
+local Bits = require(script.Parent.Bits)
+local Kit = require(script.Parent.Kit)
+local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
+local pi, min, max, exp, sin, cos, clamp = math.pi, math.min, math.max, math.exp, math.sin, math.cos, math.clamp
+local hill = Kit.hill
+local NECK, TIP = V3(0, 3.7, -1.45), V3(0, 6.7, -2.6) -- откуда растёт хобот и где его конец (оси вещи)
+
+-- Душ живой: hits { секунда, сила } толчки в бок, puff(t) насколько надут (0..1), bend(t) насколько хобот тянется к зверю. Возвращает, где сейчас конец хобота.
+local function alive(k: any, hits: { { number } }, puff: (number) -> number, bend: (number) -> number): (number) -> Vector3
+	local away = (k:at(0, 0, 0) * V3(1, 0, 1)).Unit
+	local to = k.thing:VectorToObjectSpace(-away)
+	local side = clamp(math.atan2(-to.X, -to.Z), -0.75, 0.75)
+	local function body(t: number): (CFrame, Vector3)
+		local lean, flat = 0, 0
+		for _, q in hits do
+			local u = t - q[1]
+			if u > 0 then
+				local v = max(0, u - 0.34) -- распрямляется, когда морда уже ушла
+				local ring = exp(-5 * v) * sin(17 * v)
+				lean += q[2] * (0.1 * hill(u, 0, 0.08, 0.2, 0.5) - 0.03 * ring)
+				flat += q[2] * (0.13 * hill(u, 0, 0.08, 0.16, 0.42) - 0.07 * ring)
+			end
+		end
+		local p = puff(t)
+		return Bits.tilt(k, if lean >= 0 then away else -away, math.abs(lean), 2.8), V3(1 + 0.25 * flat + 0.13 * p, 1 - flat + 0.1 * p, 1 + 0.25 * flat + 0.13 * p)
+	end
+	local function trunk(t: number): CFrame
+		local u = bend(t)
+		return A(0, side * u, 0) * A(-0.3 * u + 0.05 * u * sin(t * 21), 0, 0)
+	end
+	k:toy("Body", function(t: number): (CFrame, Vector3?)
+		local at, size = body(t)
+		return at, size
+	end)
+	k:toy("Trunk", function(t: number): (CFrame, Vector3?)
+		return trunk(t), nil
+	end)
+	return function(t: number): Vector3
+		local at, size = body(t)
+		return Bits.on(k, at, (NECK + trunk(t) * (TIP - NECK)) * size)
+	end
+end
+local function none(_: number): number
+	return 0
+end
+-- Струя с брызгами там, куда попала.
+local function wash(k: any, b: any, a: number, z: number, from: any, to: any, up: number)
+	k:cue(a, "spout", 1)
+	local on, off = b:jet(a, z, from, to, up, 0.8, nil, 13)
+	b:spray(on, off, 0.13, to, 5, "water", { speed = 10 })
+	return on, off
+end
+
+-- Чем кто занят под струёй с a по z.
+local BATH: { [string]: (any, any, number, number) -> () } = {
+	paw = function(k, _, a, z) -- жмурится, подставляет то одну щёку, то другую
+		k:pose(a, a + 0.25, z, z + 0.3, { shut = 1, ears = -0.6, neck = 0.12, tail = 0.2 })
+		k:pose(a + 0.2, a + 0.45, (a + z) / 2, (a + z) / 2 + 0.25, { tilt = 0.4 * k.dir, look = 0.12 * k.dir })
+		k:pose((a + z) / 2, (a + z) / 2 + 0.3, z, z + 0.25, { tilt = -0.4 * k.dir, look = -0.12 * k.dir })
+	end,
+	hoof = function(k, _, a, z) -- пьёт прямо из струи
+		k:pose(a - 0.1, a + 0.2, z, z + 0.3, { neck = 0.16, head = 0.22, jaw = -0.55, ears = 0.4 })
+		for t = a + 0.25, z - 0.1, 0.28 do
+			k:pose(t, t + 0.1, t + 0.12, t + 0.26, { neck = 0.05, jaw = 0.3, tail = 0.12 })
+			k:cue(t, "chomp", 0.35)
+		end
+	end,
+	heavy = function(k, _, a, z) -- качается, уши хлопают
+		k:curve(a, z + 0.3, "roll", function(t: number): number
+			return 0.05 * sin((t - a) * 7) * hill(t, a, a + 0.3, z - 0.1, z + 0.3)
+		end)
+		k:curve(a, z + 0.3, "ears", function(t: number): number
+			return 0.7 * sin((t - a) * 14) * hill(t, a, a + 0.3, z - 0.1, z + 0.3)
+		end)
+		k:pose(a, a + 0.3, z, z + 0.3, { neck = 0.1, shut = 1, tail = 0.3 })
+	end,
+	low = function(k, _, a, z) -- распластался: брюхо в луже
+		k:pose(a, a + 0.25, z, z + 0.3, { lift = -0.09, neck = 0.16, head = 0.1, jaw = -0.4, shut = 1 })
+		k:curve(a, z + 0.3, "tail", function(t: number): number
+			return 0.35 * sin((t - a) * 12) * hill(t, a, a + 0.25, z, z + 0.3)
+		end)
+		k:curve(a, z + 0.3, "tilt", function(t: number): number
+			return 0.25 * sin((t - a) * 6) * hill(t, a, a + 0.25, z, z + 0.3)
+		end)
+	end,
+	hand = function(k, _, a, z) -- трёт макушку то одной рукой, то другой
+		for i = 0, 1 do
+			local s = if i == 0 then "armL" else "armR"
+			local from, to = a + i * (z - a) / 2, a + (i + 1) * (z - a) / 2
+			if k:has(s) then
+				local mid = k:tip("brow") + V3(0, 0, 0)
+				local at = k:last()
+				Acts.hold(k, s, from, from + 0.3, to - 0.1, to + 0.25, function(t: number): Vector3
+					return V3(0.14 * k.h * sin(t * 15), mid.Y + 0.05 * k.h, mid.Z + at[3] - 0.03 * k.h)
+				end, 1.4)
+			end
+		end
+		k:pose(a, a + 0.25, z, z + 0.3, { shut = 1, neck = 0.05, head = -0.1, tail = 0.3 })
+	end,
+	bird = function(k, _, a, z) -- растопырился и плещет крыльями, как в луже
+		k:pose(a, a + 0.2, z, z + 0.3, { spread = 0.8, neck = 0.1, shut = 1, ears = 0.5 })
+		k:curve(a, z + 0.3, "beat", function(t: number): number
+			return (0.3 + 0.32 * sin((t - a) * 17)) * hill(t, a, a + 0.2, z, z + 0.3)
+		end)
+		k:curve(a, z + 0.3, "roll", function(t: number): number
+			return 0.05 * sin((t - a) * 8.5) * hill(t, a, a + 0.2, z, z + 0.3)
+		end)
+	end,
+	fly = function(k, _, a, z) -- вкручивается в струю
+		Acts.roll(k, a + 0.25, z, k.dir)
+		k:pose(a, a + 0.3, z, z + 0.4, { shut = 1, spread = 0.6, tail = 0.4 })
+	end,
+	tent = function(k, _, a, z) -- машет щупальцами в струе
+		k:pose(a, a + 0.3, z, z + 0.4, { spread = 0.9, neck = 0.1, shut = 1 })
+		k:curve(a, z + 0.4, "roll", function(t: number): number
+			return 0.13 * sin((t - a) * 7) * hill(t, a, a + 0.3, z, z + 0.4)
+		end)
+	end,
+}
+
+-- Отряхнулся: капли веером во все стороны.
+local function dry(k: any, b: any, t: number): any
+	k:finish(max(t, Acts.back(k, t - 0.35)))
+	b:spray(t + 0.1, t + 0.7, 0.12, function()
+		return b:tip("back")
+	end, 8, "water", { speed = 17, spread = 80 })
+	return k:done()
+end
+
+local function normal(k: any, b: any): any
+	local t = Acts.notice(k)
+	local m = Acts.bump(k, t, { y = 1.4, top = 5.4, hold = 0.12 })
+	local h = m.hit
+	local a, z = h + 0.4, h + 1.9
+	local from = alive(k, { { h, 1 } }, function(now: number): number
+		return 0.4 * hill(now, a - 0.05, a + 0.1, z - 0.2, z + 0.1)
+	end, function(now: number): number
+		return hill(now, h, h + 0.22, z, z + 0.5)
+	end)
+	k:cue(h, "thud", 0.6)
+	local spot = if k.kind == "hoof" then "bite" elseif k.kind == "low" or k.kind == "paw" or k.kind == "tent" then "brow" else "back"
+	local function to(): Vector3
+		return if spot == "bite" then b:bite() else b:tip(spot)
+	end
+	local on, off = wash(k, b, a, z, from, to, 2.2 + 0.12 * k.h)
+	if k.kind == "fly" then
+		k.stops[#k.stops] = nil
+		k:glide(on + 0.35, 0, Acts.clear(k), max(m.z, Acts.room(k, 0, 0, 1)) + 0.08 * k.h)
+		k:glide(off, 0, Acts.clear(k), k:last()[3])
+	elseif k.kind ~= "hop" then
+		Acts.aside(k, m.free + 0.1, nil, 0.1)
+	end
+	k:look(h + 0.1, "", 0)
+	if k.kind == "hop" then -- подскочил от холодной воды, а потом понравилось
+		local high = 1.6 + 0.12 * k.h
+		local land = k:leap(on - k.body.sink, 0, k:last()[3], 0, high)
+		k:pose(on, on + 0.12, land - 0.15, land + 0.1, { ears = 0.9, arms = 1, neck = 0.15 })
+		k:pose(land, land + 0.2, off, off + 0.3, { shut = 1, ears = -0.8, neck = 0.1 })
+		k:curve(land, off + 0.2, "tilt", function(now: number): number
+			return 0.3 * sin((now - land) * 9) * hill(now, land, land + 0.15, off, off + 0.2)
+		end)
+		off = max(off, land + 0.4)
+	else
+		(BATH[k.kind] or BATH.paw)(k, b, on, off)
+	end
+	if k.joke then -- шутка: вода кончилась, и тут остаток, прямо в нос
+		local again = off + 0.5
+		b:burst(again, function()
+			return b:bite()
+		end, 14, "water", { speed = 14 })
+		b:jet(again - 0.3, again, from, function()
+			return b:bite()
+		end, 1.6, 0.9, nil, 6)
+		k:cue(again, "sneeze", 0.8)
+		k:pose(again - 0.02, again + 0.08, again + 0.2, again + 0.5, { neck = 0.2, ears = -0.9, shut = 1, slide = 0.04 })
+		off = again + 0.25
+	end
+	return dry(k, b, off + 0.12)
+end
+
+-- Большой: ткнул, а оттуда капля. Наклонился поглядеть, что там, и получил всю струю в нос.
+local function giant(k: any, b: any): any
+	local t = Acts.notice(k)
+	local m = Acts.bump(k, t, { y = 2.4, top = 5.4, hold = 0.12 })
+	local h = m.hit
+	local drip, shot = h + 0.35, h + 1.35
+	local z = shot + 0.75
+	local from = alive(k, { { h, 0.8 }, { shot, 0.9 } }, function(now: number): number
+		return 0.9 * hill(now, h + 0.6, shot - 0.1, shot, shot + 0.3)
+	end, function(now: number): number
+		return 0.5 * hill(now, h, h + 0.2, h + 0.4, h + 0.7) + hill(now, shot - 0.3, shot - 0.05, z, z + 0.4)
+	end)
+	k:cue(h, "thud", 0.7)
+	b:put("ball", 0.7, "8FD8FF", function(now: number): (any, any) -- одна капля
+		local u = (now - drip) / 0.55
+		if u < 0 or u > 1 then
+			return nil, nil
+		end
+		return from(drip) + V3(0, -6.3 * u * u, 0), min(1, u * 5)
+	end, 0.1)
+	Acts.aside(k, m.free + 0.1)
+	k:cue(drip + 0.55, "peck", 0.4)
+	k:pose(drip, drip + 0.35, shot - 0.08, shot + 0.02, { neck = -0.1, tilt = 0.4 * k.dir, ears = 0.6, slide = -0.02 })
+	local on, off = wash(k, b, shot, z, from, function()
+		return b:tip("nose")
+	end, 1)
+	k:look(on, "", 0)
+	k:pose(on - 0.02, on + 0.1, off, off + 0.35, { neck = 0.24, head = 0.12, shut = 1, ears = -0.9, slide = 0.05, jaw = -0.3, beat = 0.4 })
+	k:curve(on, off + 0.2, "look", function(now: number): number
+		return 0.16 * sin((now - on) * 13) * hill(now, on, on + 0.12, off, off + 0.2)
+	end)
+	k:pose(off + 0.05, off + 0.2, off + 0.24, off + 0.4, { neck = -0.18, jaw = -0.4 })
+	k:cue(off + 0.2, "sneeze", 1)
+	b:burst(off + 0.2, function()
+		return b:tip("nose")
+	end, 14, "steam", { speed = 12 })
+	return dry(k, b, off + 0.4)
+end
+
+-- Любимец: мамонт. Потрогал хоботом хобот, помылся, заткнул струю, малыш раздулся; отпустил, и фонтан выше ёлки. Погладил.
+local function mammoth(k: any, b: any): any
+	local t = Acts.notice(k) + 0.15
+	local c = k:at(0, 0, 0)
+	local function near(now: number, from: any): Vector3
+		return from(now)
+	end
+	local from: any
+	local plan = Acts.plan(k, "trunk", k:at(0, 0, 0) + V3(0, 5.4, 2.4), 0.3)
+	local go = Acts.walk(k, t, plan.z)
+	local hi = go + 0.7
+	local press = hi + 1.1
+	local a, plug = press + 0.15, press + 2.1
+	local free = plug + 1.25
+	local z = free + 1.1
+	local pat = z + 0.55
+	from = alive(k, { { press, 1 }, { free, 1.3 }, { pat, 0.35 }, { pat + 0.45, 0.35 } }, function(now: number): number
+		return 0.35 * hill(now, a, a + 0.15, plug - 0.1, plug + 0.1) + 1.7 * hill(now, plug + 0.1, free - 0.1, free, free + 0.25)
+	end, function(now: number): number
+		return 0.8 * hill(now, hi - 0.4, hi - 0.1, plug + 0.2, free) - 0.35 * hill(now, free, free + 0.12, z, z + 0.4)
+	end)
+	k:touch("trunk", go - 0.1, hi, hi + 0.45, hi + 0.8, function(now: number): Vector3
+		return near(now, from)
+	end, 1.3)
+	k:cue(hi, "peck", 0.5)
+	k:pose(hi, hi + 0.2, hi + 0.5, hi + 0.8, { ears = 0.8, tail = 0.3, tilt = 0.12 * k.dir })
+	local skin = Acts.skin(k)
+	local side = V3(0, 3, c.Z + skin(3))
+	k:touch("trunk", press - 0.35, press, press + 0.12, press + 0.45, side, 1.3)
+	k:cue(press, "thud", 0.6)
+	wash(k, b, a, plug, from, function()
+		return b:tip("back")
+	end, 3)
+	BATH.heavy(k, b, a + 0.35, plug - 0.3)
+	k:touch("trunk", plug - 0.45, plug, free, free + 0.3, function(now: number): Vector3
+		return near(now, from)
+	end, 1.4)
+	k:pose(plug, plug + 0.4, free - 0.05, free + 0.1, { lift = -0.02, ears = 0.8, neck = -0.03 })
+	k:curve(plug + 0.4, free, "shift", function(now: number): number
+		return 0.006 * sin(now * 40) * hill(now, plug + 0.4, free - 0.2, free - 0.05, free)
+	end)
+	k:cue(free, "spout", 1.5)
+	b:jet(free, z, from, function(now: number)
+		return from(now) + V3(2.2 * sin(now * 31), -4.5, 2.2 * cos(now * 23))
+	end, 11, 1, nil, 20)
+	b:spray(free, z, 0.12, from, 9, "water", { speed = 30, spread = 25 })
+	b:spray(free + 0.5, z + 0.5, 0.15, function()
+		return b:tip("back")
+	end, 5, "water")
+	k:pose(free, free + 0.12, free + 0.5, free + 1, { neck = 0.16, ears = -0.8, slide = 0.03, head = 0.1 })
+	k:cue(free + 0.35, "trumpet", 0.9)
+	local head = V3(0, 5.6, c.Z + 1.2)
+	k:touch("trunk", pat - 0.5, pat, pat + 0.6, pat + 1, function(now: number): Vector3
+		return head + V3(0, 0.5 * math.abs(sin((now - pat) * pi / 0.45)), 0)
+	end, 1.3)
+	k:pose(pat - 0.2, pat, pat + 0.6, pat + 1, { tilt = 0.14 * k.dir, ears = 0.5, tail = 0.4 })
+	b:burst(pat + 0.1, V3(0, 7.4, c.Z), 4, "heart")
+	return dry(k, b, pat + 0.95)
+end
+
+return {
+	shower = Acts.scene(function(k: any): any
+		local b = Bits.new(k)
+		if k.fan and k.s == "frost_mammoth" then
+			return mammoth(k, b)
+		elseif k.big then
+			return giant(k, b)
+		end
+		return normal(k, b)
+	end),
+}

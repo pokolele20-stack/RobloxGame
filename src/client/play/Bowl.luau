@@ -276,7 +276,7 @@ function SCENE.hand(k: any, b: any): any
 		return k.thing:Inverse() * frame(now), nil
 	end)
 	for _, side in { -1, 1 } do
-		k:touch(arm .. (if side < 0 then "L" else "R"), h - 0.3, h, down, down + 0.4, function(now: number): Vector3
+		Acts.hold(k, arm .. (if side < 0 then "L" else "R"), h - 0.3, h, down, down + 0.4, function(now: number): Vector3
 			return frame(now) * spin:Inverse() * V3(side * wide, RIM - 0.35, 1.2)
 		end, 1.5)
 	end

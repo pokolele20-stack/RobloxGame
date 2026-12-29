@@ -67,7 +67,7 @@ local function chain(k: any, point: string): { string }
 end
 
 -- Шкура зверя точками в покое (оси сцены, стоит в нуле). head: кость гнётся вместе с шеей list; лапы отдельно, они остаются на снегу.
-type Spot = { p: Vector3, head: boolean, leg: boolean }
+type Spot = { p: Vector3, head: boolean, leg: boolean, j: number } -- j: на какой кости цепочки сидит, 0: на теле
 local function shape(k: any, list: { string }): { Spot }
 	local top = list[#list]
 	local out: { Spot } = {}
@@ -83,9 +83,13 @@ local function shape(k: any, list: { string }): { Spot }
 			continue
 		end
 		local head, leg, up = false, false, i
+		local on = 0
 		while up do
 			local node = k.rig.nodes[up]
 			head = head or node.name == top
+			if on == 0 then
+				on = table.find(list, node.name) or 0
+			end
 			leg = leg or legs[node.name] == true
 			up = node.parent
 		end
@@ -94,7 +98,7 @@ local function shape(k: any, list: { string }): { Spot }
 			table.insert(n, tonumber(q) :: number / 10)
 		end
 		for j = 1, #n, 3 do
-			table.insert(out, { p = home + V3(n[j], n[j + 1], n[j + 2]) * k.rig.scale, head = head, leg = leg })
+			table.insert(out, { p = home + V3(n[j], n[j + 1], n[j + 2]) * k.rig.scale, head = head, leg = leg, j = on })
 		end
 	end
 	return out
@@ -114,16 +118,23 @@ end
 local HANG = { astral_leviathan = 0.055, candy_glaucus = 0.08, candy_hippocampus = 0.11, candy_kraken = 0.09, crystal_dragon = 0.08, crystal_nautilus = 0.13, frost_narwhal = 0.05, moon_moth = 0.06, star_anomalocaris = 0.06, toxic_angler = 0.12, prism_mantis = 0.04 }
 Acts.HANG = HANG
 
--- Как достать точкой тела до goal (оси сцены): где встать, насколько наклониться, чтобы больше ничем вещь не задеть.
+-- Как достать точкой тела до goal (оси сцены): где встать, насколько наклониться и присесть, чтобы больше ничем вещь не задеть. Шею гнёт так же, как потом Reach.
 -- soft: насколько в неё можно уйти. Парящий поднимается сам: y.
 export type Plan = { point: string, z: number, y: number, tilt: number, cost: number, deep: number, chain: { string }, drop: number }
-function Acts.plan(k: any, point: string, goal: Vector3, soft: number?): Plan
+local PASS = { 0.4, 0.4, 0.75, 0.75, 1 }
+function Acts.plan(k: any, point: string, goal: Vector3, soft: number?, most: number?): Plan
 	local skin, c = Acts.skin(k), k:at(0, 0, 0)
 	local tip, list = k:tip(point), chain(k, point)
+	local n, limit = #list, most or 0.85
+	local function bump(p: Vector3, q: Vector3): number -- точка и место на полпути к кости: клок длинный, его середина тоже задевает
+		return max(deep(skin, c, p), deep(skin, c, p:Lerp(q, 0.45)))
+	end
 	local hang = if k.air then (HANG[k.s] or 0) * k.h else 0
-	local root: Vector3 = k.rig.nodes[k.rig.index[list[#list]]].home
-	local arm = tip - root
-	local long = arm.Magnitude
+	local home: { Vector3 } = {}
+	for j, name in list do
+		home[j] = k.rig.nodes[k.rig.index[name]].home
+	end
+	local long = (tip - home[n]).Magnitude
 	local back = if #k.legs > 0 then V3(0, k.legs[1].h.Y * 0.9, k.foot.mid + k.foot.half * 0.8) else V3(0, 0.45 * k.h, 0)
 	local spots = shape(k, list)
 	local best: Plan? = nil
@@ -135,60 +146,90 @@ function Acts.plan(k: any, point: string, goal: Vector3, soft: number?): Plan
 			floorY = min(floorY, q.p.Y)
 		end
 	end
+	local py, pz, ang, rel = table.create(n + 1, 0), table.create(n + 1, 0), table.create(n, 0), table.create(n, 0)
 	for i = if air then -14 elseif point == "trunk" then 0 elseif #k.legs == 2 then -9 else -7, 7 do
 		local a = i * 0.05
-		local turn = A(a, 0, 0)
-		local r = back + turn * (root - back)
-		local want = turn * arm
+		local ca, sa = cos(a), sin(a)
 		local sag = 0 -- насколько наклон опускает нижнюю точку парящего
 		if air then
 			sag = 9
 			for _, q in spots do
-				sag = min(sag, (back + turn * (q.p - back)).Y)
+				sag = min(sag, back.Y + ca * (q.p.Y - back.Y) - sa * (q.p.Z - back.Z))
 			end
 			sag = floorY - sag
 		end
+		local ty = back.Y + ca * (tip.Y - back.Y) - sa * (tip.Z - back.Z)
+		local tz = back.Z + sa * (tip.Y - back.Y) + ca * (tip.Z - back.Z)
 		for low = 0, if air then 0 elseif #k.legs == 2 then 4 else 2 do -- насколько присел
-		for step = -5, if air then -5 else 11 do
 			local squat = -0.05 * low * k.h
-			local z = if air then goal.Z - (r + want).Z else step * 0.05 * k.h
-			local y = if air then clamp(goal.Y - hang - (r + want).Y, sag - hang - floorY + 0.1 + 0.05 * k.h, 0.9 * k.h) else squat
-			local need = V3(0, goal.Y - hang - y, goal.Z - z) - V3(0, r.Y, r.Z)
-			local d = need.Magnitude / long
-			local bend = math.acos(clamp(need.Unit:Dot(want.Unit), -1, 1))
-			local v = max(0, d - 0.97) * 16 + max(0, 0.75 - d) * 6 + max(0, bend - 0.6 * #list) * 5 + 1.6 * abs(a) + 0.4 * bend + (if air then 0.1 elseif k.two then 1 else 0.4) * abs(z) / k.h + 0.12 * low
-			if v < cost then
-				local most, under = -9, 0
-				local flat = V3(0, arm.Y, arm.Z)
-				local tail = need.Unit * long
-				local swing = if flat.Magnitude > 0.1 and (V3(0, tail.Y, tail.Z) - V3(0, want.Y, want.Z)).Magnitude > 0.02 then math.atan2(need.Y, -need.Z) - math.atan2(want.Y, -want.Z) else 0
-				local neck = A(swing, 0, 0) * turn
-				local base = V3(0, y + hang, z)
+			for step = -5, if air then -3 else 11 do
+				local z = if air then goal.Z - tz + (step + 4) * 0.07 * k.h else step * 0.05 * k.h
+				local y = if air then clamp(goal.Y - hang - ty, sag - hang - floorY + 0.1 + 0.05 * k.h, 0.9 * k.h) else squat
+				local v = 1.6 * abs(a) + (if air then 0.1 elseif k.two then 1 else 0.4) * abs(z) / k.h + 0.12 * low
+				if v >= cost or not air and V3(0, goal.Y - y - ty, goal.Z - z - tz).Magnitude > 1.6 * long then
+					continue
+				end
+				-- Цепочка доворачивается, как в Reach.
+				for j = 1, n + 1 do
+					local h = if j > n then tip else home[j]
+					py[j] = back.Y + ca * (h.Y - back.Y) - sa * (h.Z - back.Z) + y + hang
+					pz[j] = back.Z + sa * (h.Y - back.Y) + ca * (h.Z - back.Z) + z
+					if j <= n then
+						ang[j], rel[j] = a, 0
+					end
+				end
+				for _, share in PASS do
+					for j = 1, n do
+						local ay, az, by, bz = py[n + 1] - py[j], pz[n + 1] - pz[j], goal.Y - py[j], goal.Z - pz[j]
+						local turn = math.atan2(ay * bz - az * by, ay * by + az * bz) * share
+						local to = clamp(rel[j] + turn, -limit, limit)
+						turn = to - rel[j]
+						rel[j] = to
+						local cc, ss = cos(turn), sin(turn)
+						for m = 1, j do
+							ang[m] += turn
+							if m < j then
+								local dy, dz = py[m] - py[j], pz[m] - pz[j]
+								py[m], pz[m] = py[j] + cc * dy - ss * dz, pz[j] + ss * dy + cc * dz
+							end
+						end
+						py[n + 1], pz[n + 1] = py[j] + cc * ay - ss * az, pz[j] + ss * ay + cc * az
+					end
+				end
+				local miss = math.sqrt((py[n + 1] - goal.Y) ^ 2 + (pz[n + 1] - goal.Z) ^ 2)
+				v += 6 * max(0, miss - 0.05)
+				for j = 1, n do
+					v += 0.35 * abs(rel[j])
+				end
+				if v >= cost then
+					continue
+				end
+				local deepest, under = -9, 0
 				for _, q in spots do
 					local p: Vector3
 					if q.leg and not air then
 						p = q.p + V3(0, 0, z)
-					elseif q.head then
-						p = r + neck * (q.p - root) + base
-						under = max(under, 0.15 - p.Y) -- бивни и подбородок не пашут снег
-						if (p - goal).Magnitude < 0.07 * k.h + 0.2 then
-							continue
-						end
+					elseif q.j > 0 then
+						local h, cj, sj = home[q.j], cos(ang[q.j]), sin(ang[q.j])
+						local dy, dz = q.p.Y - h.Y, q.p.Z - h.Z
+						p = V3(q.p.X, py[q.j] + cj * dy - sj * dz, pz[q.j] + sj * dy + cj * dz)
+						under = max(under, min(q.p.Y, 0.15) - p.Y) -- бивни и подбородок не пашут снег
+						deepest = max(deepest, bump(p, V3(0, py[q.j], pz[q.j])))
+						continue
 					else
-						p = back + turn * (q.p - back) + base
+						p = V3(q.p.X, back.Y + ca * (q.p.Y - back.Y) - sa * (q.p.Z - back.Z) + y + hang, back.Z + sa * (q.p.Y - back.Y) + ca * (q.p.Z - back.Z) + z)
 						under = max(under, min(q.p.Y, 0.15) - p.Y)
 					end
-					most = max(most, deep(skin, c, p))
+					deepest = max(deepest, deep(skin, c, p))
 				end
-				v += 4 * max(0, most + 0.15 - (soft or 0)) + 3 * under
+				v += 4 * max(0, deepest + 0.15 - (soft or 0)) + 3 * under
 				if v < cost then
-					cost, best = v, { point = point, z = z, y = y + hang, tilt = a, cost = v, deep = most, chain = list, drop = 0.05 * low }
+					cost, best = v, { point = point, z = z, y = y + hang, tilt = a, cost = v, deep = deepest, chain = list, drop = if air then 0 else 0.05 * low }
 				end
 			end
 		end
-		end
 	end
-	return best :: Plan
+	return best or { point = point, z = 0, y = hang, tilt = 0, cost = 99, deep = 0, chain = list, drop = 0 }
 end
 -- Сколько отойти назад, чтобы стойка с наклоном тела tilt и шеи neck (вверх плюс) не задевала вещь: место z.
 function Acts.room(k: any, tilt: number?, neck: number?, gap: number?): number
@@ -309,36 +350,57 @@ function Acts.scene(build: (any) -> any): (any) -> any
 	end
 end
 
-export type Bump = { y: number, ways: { string }?, hold: number?, depth: number?, soft: number?, flat: boolean?, where: ((number, number) -> Vector3)?, wind: number? }
+-- y..top: на каких высотах можно трогать, берёт удобнейшую.
+export type Bump = { y: number, top: number?, ways: { string }?, hold: number?, depth: number?, soft: number?, flat: boolean?, where: ((number, number) -> Vector3)?, wind: number? }
+-- Чем и на какой высоте удобнее всего тронуть. Считается один раз на зверя у этой стороны вещи.
+local found: { [string]: any } = {}
+function Acts.find(k: any, o: Bump): (Plan, Vector3)
+	local skin, c = Acts.skin(k), k:at(0, 0, 0)
+	local ways = o.ways or OWN[k.s] or WAYS[k.kind]
+	local key = string.format("%s %s %s %.1f %.1f %.1f %.1f %.1f %.1f %d %s", k.s, tostring(k.big), k.info.thing.id, k.thing.LookVector.X, k.thing.LookVector.Z, c.Z, o.y, o.top or 0, (o.depth or 0) + 10 * (o.soft or 0), k.dir, table.concat(ways, " "))
+	local was = found[key]
+	if was then
+		return was[1], was[2]
+	end
+	local best: Plan?, at = nil, V3(0, o.y, c.Z + skin(o.y) - (o.depth or 0))
+	for y = o.y, o.top or o.y, 0.8 do
+		local p = V3(0, y, c.Z + skin(y) - (o.depth or 0))
+		for i, way in ways do
+			local plan: Plan
+			if way == "paw" then
+				if #k.legs == 0 or k.air or not o.flat and k.s ~= "yeti_king" then -- на стену лапу плашмя не кладёт
+					continue
+				end
+				plan = pawplan(k, p, o.soft)
+			elseif k:has(way) then
+				plan = Acts.plan(k, way, p, o.soft, if k.kind == "tent" then 1.5 else 0.85)
+			else
+				continue
+			end
+			plan.cost += (i - 1) * 0.3
+			if not best or plan.cost < best.cost then
+				best, at = plan, p
+			end
+		end
+	end
+	best = best or Acts.plan(k, "nose", at, o.soft)
+	local over = (best :: Plan).deep - (o.soft or 0) - 0.15 -- чуб и рога длиннее носа: касаются они, а нос не доходит
+	if over > 0 and (best :: Plan).point ~= "paw" then
+		at += V3(0, 0, min(over, 0.9))
+		best = Acts.plan(k, (best :: Plan).point, at, o.soft)
+	end
+	found[key] = { best, at }
+	return best :: Plan, at
+end
 -- Подошёл, замахнулся и ткнул в вещь на высоте o.y. o.where(t, x): где это место, когда вещь уже поехала. Возвращает { hit, free, p, tool, z }.
 function Acts.bump(k: any, t: number, o: Bump): any
-	local skin = Acts.skin(k)
 	local c = k:at(0, 0, 0)
-	local p = V3(0, o.y, c.Z + skin(o.y) - (o.depth or 0))
+	local hold = o.hold or 0.1
+	local wind = ((o.wind or 0.36) + 0.008 * k.h) * (0.6 + 0.4 * (k.tight or 1))
+	local plan, p = Acts.find(k, o)
 	local where = o.where or function(_: number, x: number): Vector3
 		return p + V3(x, 0, 0)
 	end
-	local hold = o.hold or 0.1
-	local wind = ((o.wind or 0.36) + 0.008 * k.h) * (0.6 + 0.4 * (k.tight or 1))
-	local best: Plan? = nil
-	for i, way in o.ways or OWN[k.s] or WAYS[k.kind] do
-		local plan: Plan
-		if way == "paw" then
-			if #k.legs == 0 or k.air or not o.flat and k.s ~= "yeti_king" then -- на стену лапу плашмя не кладёт
-				continue
-			end
-			plan = pawplan(k, p, o.soft)
-		elseif k:has(way) then
-			plan = Acts.plan(k, way, p, o.soft)
-		else
-			continue
-		end
-		plan.cost += (i - 1) * 0.3
-		if not best or plan.cost < best.cost then
-			best = plan
-		end
-	end
-	local plan = best or Acts.plan(k, "nose", p, o.soft)
 	local out: any = { tool = plan.point, p = p, z = plan.z, cost = plan.cost, deep = plan.deep, chain = plan.chain, tilt = plan.tilt }
 	local go = t
 	if k.air then
@@ -373,7 +435,7 @@ function Acts.bump(k: any, t: number, o: Bump): any
 		local name = if side == 1 then string.sub(plan.point, 1, -2) .. "R" else plan.point
 		if k:has(name) then
 			local x = side * min(0.9, 0.11 * k.h)
-			k:touch(name, hit - 0.24, hit, free, free + 0.4, function(now: number): Vector3
+			k:touch(name, hit - 0.24, hit, free, free + 0.32, function(now: number): Vector3
 				return where(now, x)
 			end, if k.kind == "tent" then 1.5 else 0.85)
 			k.touches[#k.touches].chain = chain(k, name)
@@ -414,6 +476,27 @@ function Acts.slam(k: any, t: number, o: Bump): any
 	k:pose(go + 0.05, hit - 0.24, hit - 0.16, hit, { neck = 0.12, ears = 0.6, jaw = -0.3 })
 	k:pose(hit - 0.04, hit + 0.05, free, free + 0.4, { neck = -0.12, lift = -0.03, ears = -0.5, tail = 0.3 })
 	return { hit = hit, free = free, p = p, z = plan.z, tool = "slam", cost = plan.cost, deep = plan.deep, chain = plan.chain, tilt = plan.tilt }
+end
+
+-- Отступил на шаг, чтобы дальше крутить головой и не задевать вещь: место z. tilt, neck: как высоко будет держать голову.
+function Acts.aside(k: any, t: number, gap: number?, neck: number?): number
+	local s = k:last()
+	local z = max(s[3], Acts.room(k, 0, neck, (gap or 0.3) + 0.03 * k.h))
+	if k.air then
+		k:wait(t)
+		k:glide(t + 0.5 + 0.008 * k.h, 0, s.y, z)
+		return k:last()[1]
+	end
+	return if z - s[3] < 0.3 then t else walk(k, t, z)
+end
+-- Рука или щупальце берётся за место с hit до c. У йети руки и есть передние ноги.
+function Acts.hold(k: any, point: string, a: number, hit: number, c: number, d: number, where: any, most: number?)
+	if k.s == "yeti_king" then
+		local l = k:front(if string.sub(point, -1) == "L" then -1 else 1)
+		k:paw(l, a, d, { { hit, where, 0, hit = true }, { c, where, 0 } })
+	else
+		k:touch(point, a, hit, c, d, where, most or 1.4)
+	end
 end
 
 -- Парящий крутит бочку вокруг своей середины: с a по z, turns оборотов. На какой высоте для этого лететь, говорит Acts.clear.

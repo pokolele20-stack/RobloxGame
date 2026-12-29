@@ -12,6 +12,7 @@ local Carry = require(script.Parent.Parent.Carry)
 local Fx = require(script.Parent.Parent.Fx)
 local Make = require(script.Parent.Parent.Make)
 local Rig = require(script.Parent.Parent.Rig)
+local Points = require(script.Parent.Points)
 
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
 local pi, max, min, floor, sqrt = math.pi, math.max, math.min, math.floor, math.sqrt
@@ -52,8 +53,8 @@ end
 Bits.at = at
 -- Точка зверя в осях сцены, как она стоит в этот кадр.
 function Bits:tip(point: string): Vector3
-	local k = self.k
-	return self.world:PointToObjectSpace(k.info.pet.at * k:now(point))
+	local p = (Points[self.k.s] or {})[point]
+	return if p then self:bone(p[1], V3(p[2], p[3], p[4])) else self.world:PointToObjectSpace(self.k.info.pet.at * self.k:tip(point))
 end
 function Bits:bone(name: string, v: Vector3?): Vector3
 	local k = self.k
