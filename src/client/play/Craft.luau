@@ -149,7 +149,7 @@ function Craft.plan(k: any, point: string, goal: Vector3, soft: number?, most: n
 		end
 	end
 	local py, pz, ang, rel = table.create(n + 1, 0), table.create(n + 1, 0), table.create(n, 0), table.create(n, 0)
-	for i = if air then -14 elseif point == "trunk" then 0 elseif #k.legs == 2 then -9 elseif #k.legs > 4 then -2 else -7, 7 do -- короткие столбы под бахромой: низко не кланяется, иначе ноги отрываются
+	for i = if air and limit > 1.1 then -25 elseif air then -14 elseif point == "trunk" then 0 elseif #k.legs == 2 then -9 elseif #k.legs > 4 then -2 else -7, 7 do -- короткие столбы под бахромой: низко не кланяется, иначе ноги отрываются
 		local a = i * 0.05
 		local ca, sa = cos(a), sin(a)
 		local sag = 0 -- насколько наклон опускает нижнюю точку парящего
@@ -164,7 +164,7 @@ function Craft.plan(k: any, point: string, goal: Vector3, soft: number?, most: n
 		local tz = back.Z + sa * (tip.Y - back.Y) + ca * (tip.Z - back.Z)
 		for low = 0, if air or #k.legs > 4 then 0 elseif #k.legs == 2 then 4 else 2 do -- насколько присел
 			local squat = -0.05 * low * k.h
-			for step = -5, if air then -3 else 11 do
+			for step = if (soft or 0) >= 9 then -14 else -5, if air then -3 else 11 do
 				local z = if air then goal.Z - tz + (step + 4) * 0.07 * k.h else step * 0.05 * k.h
 				local y = if air then clamp(goal.Y - hang - ty, sag - hang - floorY + 0.1 + 0.05 * k.h, 0.9 * k.h) else squat
 				local v = 1.6 * abs(a) + (if air then 0.1 elseif k.kind == "hop" then 1 else 0.4) * abs(z) / k.h + 0.12 * low
@@ -497,6 +497,7 @@ function Craft.back(k: any, t: number): number
 	if k.air then
 		local s = k:last()
 		if abs(s[3]) + s.y > 0.05 then
+			t = max(t, s[1])
 			k:wait(t)
 			k:glide(t + max(0.5, 0.09 * V3(0, s.y, s[3]).Magnitude), 0, 0, 0)
 		end
@@ -522,20 +523,20 @@ function Craft.scene(build: (any) -> any): (any) -> any
 end
 
 -- y..top: на каких высотах можно трогать, берёт удобнейшую.
-export type Bump = { y: number, top: number?, ways: { string }?, hold: number?, depth: number?, soft: number?, flat: boolean?, where: ((number, number) -> Vector3)?, wind: number? }
+export type Bump = { y: number, top: number?, ways: { string }?, hold: number?, depth: number?, r: number?, soft: number?, flat: boolean?, where: ((number, number) -> Vector3)?, wind: number? }
 -- Чем и на какой высоте удобнее всего тронуть. Считается один раз на зверя у этой стороны вещи.
 local found: { [string]: any } = {}
 function Craft.find(k: any, o: Bump): (Plan, Vector3)
 	local skin, c = Craft.skin(k), k:at(0, 0, 0)
 	local ways = o.ways or OWN[k.s] or WAYS[k.kind]
-	local key = string.format("%s %s %s %.1f %.1f %.1f %.1f %.1f %.1f %d %s", k.s, tostring(k.big), k.info.thing.id, k.thing.LookVector.X, k.thing.LookVector.Z, c.Z, o.y, o.top or 0, (o.depth or 0) + 10 * (o.soft or 0), k.dir, table.concat(ways, " "))
+	local key = string.format("%s %s %s %.1f %.1f %.1f %.1f %.1f %.1f %d %s", k.s, tostring(k.big), k.info.thing.id, k.thing.LookVector.X, k.thing.LookVector.Z, c.Z, o.y, o.top or 0, (o.r or o.depth or 0) + 10 * (o.soft or 0), k.dir, table.concat(ways, " "))
 	local was = found[key]
 	if was then
 		return was[1], was[2]
 	end
-	local best: Plan?, at = nil, V3(0, o.y, c.Z + skin(o.y) - (o.depth or 0))
+	local best: Plan?, at = nil, V3(0, o.y, c.Z + (o.r or skin(o.y) - (o.depth or 0)))
 	for y = o.y, o.top or o.y, 0.8 do
-		local p = V3(0, y, c.Z + skin(y) - (o.depth or 0))
+		local p = V3(0, y, c.Z + (o.r or skin(y) - (o.depth or 0)))
 		for i, way in ways do
 			local plan: Plan
 			if way == "paw" then
@@ -627,7 +628,7 @@ end
 -- Встал на дыбы и рухнул обеими передними на край или верх вещи (плоское место на высоте o.y). Возвращает то же, что bump.
 function Craft.slam(k: any, t: number, o: Bump): any
 	local skin, c = Craft.skin(k), k:at(0, 0, 0)
-	local p = V3(0, o.y, c.Z + skin(o.y) - (o.depth or 0))
+	local p = V3(0, o.y, c.Z + (o.r or skin(o.y) - (o.depth or 0)))
 	local turn = CFrame.identity
 	local where = o.where or function(_: number, x: number): Vector3
 		return p + turn * V3(x, 0, 0)

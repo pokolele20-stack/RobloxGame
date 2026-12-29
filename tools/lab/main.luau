@@ -289,7 +289,7 @@ local function measure(id, s, big, side, seed, opt)
 			for bone, v in reachs do if not now[bone] then note("6 не дотянулся", v, 0.45, t, bone) end end
 			reachs = now
 		end
-		-- Вещь тронулась: её касаются или коснулись только что (0,5 с), рядом чихнули или дунули, либо она на пружине и её ход только стихает.
+		-- Вещь тронулась: её касаются или коснулись только что (0,5 с), рядом чихнули, дунули или великан топнул (стук от 1,4), либо она на пружине и её ход только стихает.
 		local speed, push = 0, t - hand < 0.5
 		for i, p in item.pieces do
 			local cf = p.part.CFrame
@@ -297,7 +297,7 @@ local function measure(id, s, big, side, seed, opt)
 			where[i] = cf
 		end
 		for _, q in pet.doing and pet.doing.scene.cues or {} do
-			if (q[2] == "sneeze" or q[2] == "gust" or q[2] == "howl" or q[2] == "roar") and t - q[1] > -0.05 and t - q[1] < 0.5 then push = true end
+			if (q[2] == "sneeze" or q[2] == "gust" or q[2] == "howl" or q[2] == "roar" or q[2] == "thud" and (q[3] or 1) >= 1.4) and t - q[1] > -0.05 and t - q[1] < 0.5 then push = true end
 		end
 		local most = 0
 		for _, v in wave do most = math.max(most, v) end
