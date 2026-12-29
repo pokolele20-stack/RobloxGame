@@ -1,11 +1,11 @@
 --!strict
--- Повадки девяти тел, общие для многих вещей: как кто ловит еду, радуется, пугается, отряхивается и греется. Сцены вещей собираются из них и из касаний (Acts).
+-- Повадки девяти тел, общие для многих вещей: как кто ловит еду, радуется, пугается, отряхивается и греется. Сцены вещей собираются из них и из касаний (Craft).
 --   Ways.catch(k, b, { at = h, from = место, kind = "bagel", ... })   еда вылетела в секунду h, зверь поймал её по-своему и проглотил. Возвращает, когда свободен
 --   Ways.joy(k, a, z)          радуется на месте с a по z
 --   Ways.start(k, t, power)    отпрянул
 --   Ways.shed(k, b, t, look)   конец сцены: отряхнулся, look летит во все стороны
 --   Ways.fed(k, b, t, chews)   конец сцены: дожевал
-local Acts = require(script.Parent.Acts)
+local Craft = require(script.Parent.Craft)
 local Bits = require(script.Parent.Bits)
 local Kit = require(script.Parent.Kit)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
@@ -18,13 +18,13 @@ local Ways = {}
 ---------------------------------------------------------------------------
 function Ways.fed(k: any, _: any, t: number, chews: number?): any
 	k:pose(t, t + 0.2, t + 0.5, t + 0.9, { ears = 0.4, tail = 0.3, neck = 0.06 })
-	local home = Acts.back(k, t + 0.1)
+	local home = Craft.back(k, t + 0.1)
 	local free = Bits.chew(k, t, clamp(floor((k.long - t - 0.95) / (0.24 + 0.006 * k.h)), 1, chews or 3))
 	k:finish(max(free, home))
 	return k:done()
 end
 function Ways.shed(k: any, b: any, t: number, look: string?): any
-	k:finish(max(t, Acts.back(k, t - 0.3)))
+	k:finish(max(t, Craft.back(k, t - 0.3)))
 	if look then
 		b:spray(t + 0.1, t + 0.7, 0.13, function()
 			return b:tip("back")
@@ -162,7 +162,7 @@ function CATCH.hoof(k, b, f) -- на лоб, балансирует, подки�
 	for i = 0, 1 do
 		local a, s = sit + 0.06 + i * 0.29, if i == 0 then k.dir else -k.dir
 		k:pose(a, a + 0.15, a + 0.17, a + 0.36, { tilt = 0.3 * s, shift = 0.035 * s, roll = -0.09 * s, look = 0.14 * s, ears = 0.6, tail = 0.35, lift = -0.02 })
-		Acts.step(k, a, s, 0.22)
+		Craft.step(k, a, s, 0.22)
 	end
 	k:pose(toss - 0.24, toss - 0.08, toss - 0.06, toss + 0.06, { neck = -0.22, lift = -0.03 })
 	k:pose(toss - 0.04, toss + 0.1, z - 0.02, z + 0.3, { neck = 0.28, head = 0.2, pitch = 0.07, tail = 0.3 })
@@ -175,7 +175,7 @@ function CATCH.heavy(k, b, f) -- хоботом или пастью, не схо
 		local grab = z
 		z = grab + 0.65
 		local r = food(k, f)
-		local spot = Acts.here(k) * V3(0, 0.95 * k.h, k:tip("nose").Z - 0.1 * k.h)
+		local spot = Craft.here(k) * V3(0, 0.95 * k.h, k:tip("nose").Z - 0.1 * k.h)
 		b:put(f.kind, r, f.color, function(t: number): (any, any)
 			if t < f.at or t > z then
 				return nil, nil
@@ -240,7 +240,7 @@ function CATCH.hand(k, b, f) -- поймал рукой, рассмотрел, �
 	local grab = f.at + 0.85
 	local z = grab + 0.85
 	local r = food(k, f)
-	local high = Acts.here(k) * (k:tip("nose") + V3(0.12 * k.h * k.dir, 0.1 * k.h, -0.16 * k.h))
+	local high = Craft.here(k) * (k:tip("nose") + V3(0.12 * k.h * k.dir, 0.1 * k.h, -0.16 * k.h))
 	local function palm(): Vector3
 		return if k.s == "yeti_king" then b:frame(if k.dir > 0 then "ArmR2" else "ArmL2").Position + V3(0, 0.3, 0) else b:tip(side)
 	end
@@ -252,7 +252,7 @@ function CATCH.hand(k, b, f) -- поймал рукой, рассмотрел, �
 		end
 		return palm(), 1 - 0.5 * ease((t - z + 0.12) / 0.12)
 	end)
-	Acts.hold(k, side, f.at + 0.2, grab - 0.06, z, z + 0.45, function(t: number): Vector3
+	Craft.hold(k, side, f.at + 0.2, grab - 0.06, z, z + 0.45, function(t: number): Vector3
 		return high:Lerp(b:bite(), ease((t - z + 0.35) / 0.3))
 	end, 1.5)
 	k:pose(grab, grab + 0.15, z - 0.35, z - 0.1, { tilt = 0.25 * k.dir, ears = 0.4 })
@@ -289,12 +289,12 @@ function CATCH.fly(k, b, f) -- бочкой навстречу
 	if k.s == "crystal_dragon" then
 		k:pose(f.at + 0.2, z - 0.1, z + 0.1, z + 0.5, { neck = 0.2, roll = 0.2 * k.dir, tail = 0.3 })
 	else
-		local high = max(Acts.clear(k), 0.12 * k.h)
-		local back = max(s[3], Acts.room(k, 0, 0, 0.8))
+		local high = max(Craft.clear(k), 0.12 * k.h)
+		local back = max(s[3], Craft.room(k, 0, 0, 0.8))
 		k:wait(f.at)
 		k:glide(f.at + 0.45, 0, high, back)
 		k:glide(z + 0.15, 0, high, back)
-		Acts.roll(k, f.at + 0.3, z - 0.05, k.dir)
+		Craft.roll(k, f.at + 0.3, z - 0.05, k.dir)
 	end
 	k:pose(z, z + 0.15, z + 0.25, z + 0.6, { neck = 0.1, tail = 0.4, fold = 0.3 })
 	return z + 0.2
@@ -305,7 +305,7 @@ function CATCH.tent(k, b, f) -- щупальцем, передал другом�
 	local z = pass + 0.45
 	local r = food(k, f)
 	local y, front = 0.62 * k.h, k:tip("nose").Z - 0.24 * k.h
-	local one, two = Acts.here(k) * V3(-0.2 * k.h, y, front), Acts.here(k) * V3(0.2 * k.h, y, front)
+	local one, two = Craft.here(k) * V3(-0.2 * k.h, y, front), Craft.here(k) * V3(0.2 * k.h, y, front)
 	b:put(f.kind, r, f.color, function(t: number): (any, any)
 		if t < f.at or t > z + 0.03 then
 			return nil, nil

@@ -1,6 +1,6 @@
 --!strict
 -- Печка-бубличница: пузатая, с усами и трубой. Ткнут в бок, она надуется, усы завертятся, и из трубы вылетает бублик. Дальше каждый ловит его по-своему (Ways).
-local Acts = require(script.Parent.Acts)
+local Craft = require(script.Parent.Craft)
 local Bits = require(script.Parent.Bits)
 local Kit = require(script.Parent.Kit)
 local Ways = require(script.Parent.Ways)
@@ -101,11 +101,11 @@ local function bagel(k: any, at: number, from: any, up: number?): any
 end
 
 local function normal(k: any, b: any): any
-	local t = Acts.notice(k)
+	local t = Craft.notice(k)
 	local kind = k.kind
 	local hits, m = {}, nil
 	if kind == "bird" then -- стучит клювом, как в дверь
-		m = Acts.bump(k, t, { y = 3, top = 6.2, hold = 0.72, wind = 0.24 })
+		m = Craft.bump(k, t, { y = 3, top = 6.2, hold = 0.72, wind = 0.24 })
 		for i = 0, 2 do
 			table.insert(hits, { m.hit + i * 0.27, 0.45 })
 			k:cue(m.hit + i * 0.27, "peck", 0.9)
@@ -114,18 +114,18 @@ local function normal(k: any, b: any): any
 			end
 		end
 	elseif kind == "tent" then -- обхватил и сжал
-		m = Acts.bump(k, t, { y = 2.4, top = 4.6, ways = { "tentAL", "nose" }, hold = 0.6 })
+		m = Craft.bump(k, t, { y = 2.4, top = 4.6, ways = { "tentAL", "nose" }, hold = 0.6 })
 		hits = { { m.hit, 0.5 } }
 		k:pose(m.hit + 0.1, m.hit + 0.4, m.free, m.free + 0.3, { slide = -0.03, spread = 0.6, shut = 0.6 })
 	else
-		m = Acts.bump(k, t, { y = 2, top = 5.6, hold = 0.12, ways = if kind == "paw" or kind == "hoof" then { "brow", "nose" } else nil })
+		m = Craft.bump(k, t, { y = 2, top = 5.6, hold = 0.12, ways = if kind == "paw" or kind == "hoof" then { "brow", "nose" } else nil })
 		hits = { { m.hit, if kind == "heavy" or kind == "hoof" then 1.2 else 1 } }
 	end
 	k:cue(m.hit, "thud", 0.7)
 	local at = m.free + 0.5
 	local top = alive(k, { hits = hits, pops = { at }, swell = nil })
 	pop(k, b, at, top)
-	Acts.aside(k, m.free + 0.05, 0.7, 0.2)
+	Craft.aside(k, m.free + 0.05, 0.7, 0.2)
 	Ways.start(k, at + 0.02, 0.6)
 	if k.joke and kind ~= "tent" then -- шутка: бублик сел на макушку, а он ищет его в небе
 		local sit = at + 0.85
@@ -162,10 +162,10 @@ end
 
 -- Йети присел, обнял печку и жмёт, как тюбик: бублик вылез вверх, он поймал его пастью. Выросший выжал три подряд.
 local function yeti(k: any, b: any): any
-	local t = 0.3 * Acts.notice(k)
+	local t = 0.3 * Craft.notice(k)
 	local c = k:at(0, 0, 0)
 	local l = k:front(-1)
-	local go, F, W = Acts.beside(k, t, clamp(c.Z + 2.4 - l.a.Z - 0.1 * k.len, -0.2 * k.h, 0.3 * k.h), c)
+	local go, F, W = Craft.beside(k, t, clamp(c.Z + 2.4 - l.a.Z - 0.1 * k.len, -0.2 * k.h, 0.3 * k.h), c)
 	local h = go + 0.45
 	local many = if k.big then 3 else 1
 	local beat = 0.62
@@ -190,7 +190,7 @@ local function yeti(k: any, b: any): any
 			return hug(now) + W * V3(side * 0.12 * k.h, 0.04 * k.h, 0.05 * k.h)
 		end, 0 }, { h, hug, 0, hit = true }, { off, hug, 0 } })
 	end
-	Acts.squat(k, h - 0.55, h - 0.1, off + 0.1, off + 0.6)
+	Craft.squat(k, h - 0.55, h - 0.1, off + 0.1, off + 0.6)
 	k:cue(h, "thud", 0.6)
 	k:look(h, "", 0)
 	for i, p in pops do
@@ -208,7 +208,7 @@ end
 
 -- Большой заткнул трубу носом: печка раздувается, усы дрожат, он отпустил, и бублики летят очередью прямо в пасть.
 local function plug(k: any, b: any, plan: any): any
-	local t = 0.7 * Acts.notice(k)
+	local t = 0.7 * Craft.notice(k)
 	local c = k:at(0, 0, 0)
 	local spot = V3(0, TOP, c.Z)
 	local go
@@ -218,7 +218,7 @@ local function plug(k: any, b: any, plan: any): any
 		k:glide(go, 0, plan.y + 0.1 * k.h, plan.z + 0.08 * k.h)
 		k:glide(go + 0.45, 0, plan.y, plan.z)
 	else
-		go = Acts.walk(k, t, plan.z, c)
+		go = Craft.walk(k, t, plan.z, c)
 	end
 	local h = go + 0.45
 	local free = h + 1.15
@@ -235,7 +235,7 @@ local function plug(k: any, b: any, plan: any): any
 		k:glide(free + 0.4, 0, plan.y + 0.05 * k.h, plan.z + 0.14 * k.h)
 	end
 	k:cue(h, "peck", 0.7)
-	Acts.lay(k, plan.point, plan, h - 0.4, h, free, free + 0.25, function(now: number): Vector3
+	Craft.lay(k, plan.point, plan, h - 0.4, h, free, free + 0.25, function(now: number): Vector3
 		return top(now) + V3(0, 0.12, 0)
 	end, 0.9)
 	k:look(h, "", 0)
@@ -260,9 +260,9 @@ end
 
 -- Кому до трубы не дотянуться: топнул, печка подпрыгнула от испуга и высыпала бублики.
 local function stomp(k: any, b: any): any
-	local t = 0.7 * Acts.notice(k)
-	local z0 = max(k:last()[3], Acts.room(k, 0, 0.1, 0.6))
-	local go = if k.air or k.kind == "hop" or z0 < 0.4 then t else Acts.walk(k, t, z0)
+	local t = 0.7 * Craft.notice(k)
+	local z0 = max(k:last()[3], Craft.room(k, 0, 0.1, 0.6))
+	local go = if k.air or k.kind == "hop" or z0 < 0.4 then t else Craft.walk(k, t, z0)
 	local h
 	if k.kind == "hop" then
 		h = k:leap(t, 0, z0, 0, 1.6 + 0.1 * k.h)
@@ -292,8 +292,8 @@ end
 
 -- Гидра: бублик упал на среднюю голову короной, боковые тянутся отнять, она уворачивается; печка сжалилась, и хватило всем.
 local function hydra(k: any, b: any): any
-	local t = 0.7 * Acts.notice(k)
-	local m = Acts.bump(k, t, { y = 2, top = 5.6, hold = 0.1 })
+	local t = 0.7 * Craft.notice(k)
+	local m = Craft.bump(k, t, { y = 2, top = 5.6, hold = 0.1 })
 	local at = m.free + 0.45
 	local sit = at + 0.8
 	local more = sit + 1.75
@@ -302,7 +302,7 @@ local function hydra(k: any, b: any): any
 	pop(k, b, at, top)
 	pop(k, b, more, top)
 	k:cue(more + 0.2, "toss", 0.6)
-	Acts.aside(k, m.free + 0.05, 0.7, 0.2)
+	Craft.aside(k, m.free + 0.05, 0.7, 0.2)
 	local r = clamp(0.2 * k.h, 1.6, 3.2)
 	local function crown(): Vector3
 		return b:tip("brow") + V3(0, 0.12 * r, 0.05 * k.h)
@@ -345,7 +345,7 @@ local function hydra(k: any, b: any): any
 				return b:tip(name)
 			end, p, z, 2 + 0.25 * k.h, now)) * A((now - p) * 8, 0, 0), nil
 		end)
-		k:touch(name, p + 0.15, z - 0.08, z + 0.05, z + 0.4, Acts.here(k) * (k:tip(name) + V3(0.05 * k.h * x, 0.16 * k.h, 0.02 * k.h)), 0.9)
+		k:touch(name, p + 0.15, z - 0.08, z + 0.05, z + 0.4, Craft.here(k) * (k:tip(name) + V3(0.05 * k.h * x, 0.16 * k.h, 0.02 * k.h)), 0.9)
 		k:cue(z, "chomp", 0.9)
 	end
 	k:pose(drop - 0.2, drop - 0.06, drop - 0.04, drop + 0.08, { neck = -0.18 })
@@ -356,14 +356,14 @@ end
 
 -- Любимец: лесной олень. Бублики один за другим садятся на рога, дзынь; он держит их ровно, показывает хозяину и один съедает.
 local function stag(k: any, b: any): any
-	local t = Acts.notice(k)
+	local t = Craft.notice(k)
 	k:pose(t - 0.4, t - 0.2, t, t + 0.3, { ears = 0.9, neck = 0.1 })
-	local m = Acts.bump(k, t, { y = 2, top = 5.6, hold = 0.12, ways = { "nose", "brow" } })
+	local m = Craft.bump(k, t, { y = 2, top = 5.6, hold = 0.12, ways = { "nose", "brow" } })
 	local at = m.free + 0.5
 	local pops = { at, at + 0.7, at + 1.4 }
 	local top = alive(k, { hits = { { m.hit, 0.8 } }, pops = pops })
 	k:cue(m.hit, "thud", 0.5)
-	Acts.aside(k, m.free + 0.05, 1.2, 0.3)
+	Craft.aside(k, m.free + 0.05, 1.2, 0.3)
 	local r = clamp(0.19 * k.h, 1.6, 3)
 	local horns = { if k.dir > 0 then "hornR" else "hornL", if k.dir > 0 then "hornL" else "hornR", "brow" }
 	local show = pops[3] + 1.1
@@ -394,7 +394,7 @@ local function stag(k: any, b: any): any
 		b:burst(sit, hang, 5, "spark", { speed = 7 })
 		k:pose(p + 0.1, p + 0.4, sit, sit + 0.25, { neck = 0.1, tilt = 0.22 * side, look = 0.1 * side })
 		k:pose(sit, sit + 0.07, sit + 0.1, sit + 0.35, { neck = -0.08, tilt = 0.12 * side, lift = -0.015, shut = 1, ears = 0.5 })
-		Acts.step(k, sit + 0.05, if side == 0 then k.dir else side, 0.2)
+		Craft.step(k, sit + 0.05, if side == 0 then k.dir else side, 0.2)
 	end
 	k:look(show - 0.1, "owner", 0.9) -- бери
 	k:pose(show, show + 0.4, show + 1, toss - 0.15, { neck = -0.22, lift = -0.03, ears = 0.6, tail = 0.4 })
@@ -408,7 +408,7 @@ local function stag(k: any, b: any): any
 end
 
 return {
-	stove = Acts.scene(function(k: any): any
+	stove = Craft.scene(function(k: any): any
 		local b = Bits.new(k)
 		if k.fan and k.s == "spirit_stag" then
 			return stag(k, b)
@@ -417,7 +417,7 @@ return {
 		elseif k.s == "toxic_hydra" then
 			return hydra(k, b)
 		elseif k.big then
-			local plan = Acts.plan(k, "nose", V3(0, TOP, k:at(0, 0, 0).Z), 0.3)
+			local plan = Craft.plan(k, "nose", V3(0, TOP, k:at(0, 0, 0).Z), 0.3)
 			return if plan.cost < 4 then plug(k, b, plan) else stomp(k, b)
 		end
 		return normal(k, b)

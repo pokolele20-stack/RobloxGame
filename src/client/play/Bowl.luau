@@ -1,6 +1,6 @@
 --!strict
 -- Большая миска: у каждого тела свой способ достать еду, а миска от этого качается, плещет и подбрасывает куски. Лапы стоят на снегу, в миску лезет только морда, лапа или хобот.
-local Acts = require(script.Parent.Acts)
+local Craft = require(script.Parent.Craft)
 local Bits = require(script.Parent.Bits)
 local Kit = require(script.Parent.Kit)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
@@ -57,10 +57,10 @@ local function done(k: any, b: any, t: number, chews: number): any
 		end, 9, "food", { speed = 6 })
 		k:pose(a + 0.2, a + 0.3, a + 0.6, a + 0.8, { shut = 1, ears = -0.6, neck = 0.1 })
 		k:move("shake", a + 0.75, 0.7, 0.6)
-		k:finish(max(a + 1.1, Acts.back(k, a + 1.4)))
+		k:finish(max(a + 1.1, Craft.back(k, a + 1.4)))
 		return k:done()
 	end
-	local home = Acts.back(k, t + 0.1)
+	local home = Craft.back(k, t + 0.1)
 	local free = Bits.chew(k, t, math.clamp(math.floor((k.long - t - 0.95) / (0.24 + 0.006 * k.h)), 1, chews)) -- дожёвывает, сколько есть времени
 	k:finish(max(free, home))
 	return k:done()
@@ -70,8 +70,8 @@ local SCENE: { [string]: (any, any) -> any } = {}
 
 -- Мягкая лапа: шлёпнул по краю, миска клюнула и выстрелила куском, встал на дыбы и поймал.
 function SCENE.paw(k: any, b: any): any
-	local t = Acts.notice(k)
-	local m = Acts.bump(k, t, { y = RIM, flat = true, ways = { "paw" }, hold = 0.12 })
+	local t = Craft.notice(k)
+	local m = Craft.bump(k, t, { y = RIM, flat = true, ways = { "paw" }, hold = 0.12 })
 	local h = m.hit
 	rock(k, { { h, 0.24 } })
 	k:cue(h, "thud", 0.8)
@@ -88,8 +88,8 @@ end
 
 -- Копыто: топнул по краю, кусок сел на лоб между рогами; балансирует, подкинул и проглотил.
 function SCENE.hoof(k: any, b: any): any
-	local t = Acts.notice(k)
-	local m = Acts.bump(k, t, { y = RIM, flat = true, ways = { "paw" }, hold = 0.1 })
+	local t = Craft.notice(k)
+	local m = Craft.bump(k, t, { y = RIM, flat = true, ways = { "paw" }, hold = 0.1 })
 	local h = m.hit
 	rock(k, { { h, 0.22 } })
 	k:cue(h, "thud", 0.8)
@@ -121,7 +121,7 @@ function SCENE.hoof(k: any, b: any): any
 		local a = sit + 0.06 + i * 0.27
 		local q = if i % 2 == 0 then k.dir else -k.dir
 		k:pose(a, a + 0.15, a + 0.17, a + 0.36, { tilt = 0.3 * q, shift = 0.035 * q, roll = -0.09 * q, look = 0.14 * q, ears = 0.6, tail = 0.35, lift = -0.02 })
-		Acts.step(k, a, q, 0.22)
+		Craft.step(k, a, q, 0.22)
 	end
 	k:pose(toss - 0.26, toss - 0.08, toss - 0.06, toss + 0.06, { neck = -0.24, lift = -0.03 })
 	k:pose(toss - 0.04, toss + 0.1, z - 0.02, z + 0.3, { neck = 0.3, head = 0.22, pitch = 0.08, tail = 0.3 })
@@ -132,9 +132,9 @@ end
 
 -- Хобот: втянул похлёбку, хобот вверх, струя себе в рот.
 local function trunk(k: any, b: any): any
-	local t = Acts.notice(k)
+	local t = Craft.notice(k)
 	local c = k:at(0, 0, 0)
-	local m = Acts.bump(k, t, { y = SOUP - 0.1, depth = 1.1, ways = { "trunk" }, hold = 0.75, soft = 0.4 })
+	local m = Craft.bump(k, t, { y = SOUP - 0.1, depth = 1.1, ways = { "trunk" }, hold = 0.75, soft = 0.4 })
 	local h = m.hit
 	rock(k, { { h, 0.06 } })
 	b:spray(h, h + 0.6, 0.15, V3(0, SOUP, c.Z + 1.4), 4, "food", { speed = 6, size = 0.45 })
@@ -164,9 +164,9 @@ function SCENE.heavy(k: any, b: any): any
 	if k:has("trunk") then
 		return trunk(k, b)
 	end
-	local t = Acts.notice(k)
+	local t = Craft.notice(k)
 	local c = k:at(0, 0, 0)
-	local m = Acts.slam(k, t - 0.1, { y = RIM, soft = 0.2 })
+	local m = Craft.slam(k, t - 0.1, { y = RIM, soft = 0.2 })
 	local h = m.hit
 	rock(k, { { h, 0.3 } })
 	k:cue(h, "thud", 1.4)
@@ -197,7 +197,7 @@ end
 
 -- Язык стрелой: раз, два, а третий кусок больше головы.
 function SCENE.low(k: any, b: any): any
-	local t = Acts.notice(k)
+	local t = Craft.notice(k)
 	local c = k:at(0, 0, 0)
 	local list = { { 0.95, "ball", MEAT }, { 1.05, "fish", FISH }, { 1.7, "ball", MEAT } }
 	local at = t + 0.35
@@ -242,15 +242,15 @@ function SCENE.hand(k: any, b: any): any
 	if not arm then
 		return SCENE.heavy(k, b)
 	end
-	local t = Acts.notice(k)
+	local t = Craft.notice(k)
 	local c = k:at(0, 0, 0)
 	local wide = min(2.8, 0.3 * k.h)
-	local plan = Acts.plan(k, arm .. "L", V3(0, RIM - 0.2, c.Z + 2.2), 0.2)
+	local plan = Craft.plan(k, arm .. "L", V3(0, RIM - 0.2, c.Z + 2.2), 0.2)
 	local go = t + 0.35
 	if k.air then
 		k:glide(go, 0, max(0, plan.y), plan.z)
 	else
-		go = Acts.walk(k, t, plan.z)
+		go = Craft.walk(k, t, plan.z)
 	end
 	local h = go + 0.45
 	local up, z = h + 0.55, h + 1.6
@@ -274,7 +274,7 @@ function SCENE.hand(k: any, b: any): any
 		return k.thing:Inverse() * frame(now), nil
 	end)
 	for _, side in { -1, 1 } do
-		Acts.hold(k, arm .. (if side < 0 then "L" else "R"), h - 0.3, h, down, down + 0.4, function(now: number): Vector3
+		Craft.hold(k, arm .. (if side < 0 then "L" else "R"), h - 0.3, h, down, down + 0.4, function(now: number): Vector3
 			return frame(now) * spin:Inverse() * V3(side * wide, RIM - 0.35, 1.2)
 		end, 1.5)
 	end
@@ -294,13 +294,13 @@ function SCENE.hand(k: any, b: any): any
 	b:burst(down + 0.55, function()
 		return b:bite()
 	end, 6, "steam")
-	k:finish(max(down + 0.6, Acts.back(k, down + 0.3)))
+	k:finish(max(down + 0.6, Craft.back(k, down + 0.3)))
 	return k:done()
 end
 
 -- Клюв: выдернул рыбу за хвост, запрокинул голову, подкинул, поймал, проглотил волной по шее.
 function SCENE.bird(k: any, b: any): any
-	local t = Acts.notice(k)
+	local t = Craft.notice(k)
 	local c = k:at(0, 0, 0)
 	if k.s == "moss_shoebill" then -- замер над миской, как на охоте: один глаз, другой, моргнул, и вдруг
 		local s = k.dir
@@ -311,10 +311,10 @@ function SCENE.bird(k: any, b: any): any
 			k:pose(a + 0.08, a + 0.2, a + 0.24, a + 0.4, { ears = 0.8, tail = 0.25 })
 			s = -s
 		end
-		Acts.step(k, t + 0.2, k.dir, 0.3)
+		Craft.step(k, t + 0.2, k.dir, 0.3)
 		t += 0.85
 	end
-	local m = Acts.bump(k, t, { y = SOUP + 0.3, depth = 0.5, ways = { "nose" }, hold = 0.12, soft = 0.3, wind = if k.s == "moss_shoebill" then 0.16 else nil })
+	local m = Craft.bump(k, t, { y = SOUP + 0.3, depth = 0.5, ways = { "nose" }, hold = 0.12, soft = 0.3, wind = if k.s == "moss_shoebill" then 0.16 else nil })
 	local h = m.hit
 	rock(k, { { h, 0.1 }, { h + 0.22, -0.08 } })
 	k:cue(h, "peck", 1)
@@ -343,15 +343,15 @@ function SCENE.bird(k: any, b: any): any
 	k:pose(z, z + 0.14, z + 0.18, z + 0.4, { neck = 0.12, head = -0.1 })
 	k:pose(z + 0.2, z + 0.36, z + 0.4, z + 0.7, { neck = -0.16, chest = 0.06, shut = 1 })
 	k:move("flare", z + 0.35, 1, 0.55)
-	k:finish(max(z + 0.7, Acts.back(k, z + 0.3)))
+	k:finish(max(z + 0.7, Craft.back(k, z + 0.3)))
 	return k:done()
 end
 
 -- Парящий: нырнул мордой в похлёбку, всплеск стеной, вынырнул с куском на носу, бочка, проглотил.
 function SCENE.fly(k: any, b: any): any
-	local t = Acts.notice(k)
+	local t = Craft.notice(k)
 	local c = k:at(0, 0, 0)
-	local m = Acts.bump(k, t, { y = SOUP - 0.1, depth = 1.3, hold = 0.15, soft = 0.5 })
+	local m = Craft.bump(k, t, { y = SOUP - 0.1, depth = 1.3, hold = 0.15, soft = 0.5 })
 	local h = m.hit
 	rock(k, { { h, 0.14 } })
 	k:cue(h, "spout", 0.8)
@@ -359,11 +359,11 @@ function SCENE.fly(k: any, b: any): any
 	local up = m.free + 0.65
 	local z = up + 0.85
 	k.stops[#k.stops] = nil
-	local high = max(0.3 * k.h, Acts.clear(k))
+	local high = max(0.3 * k.h, Craft.clear(k))
 	k:glide(up, 0, high, m.z + 0.12 * k.h, 0)
 	k:glide(z, 0, high, m.z + 0.16 * k.h, 0)
 	k:pose(m.free, m.free + 0.3, up, up + 0.4, { pitch = 0.3, tail = -0.3, beat = 0.5, spread = 0.8 })
-	Acts.roll(k, up - 0.2, z, k.dir)
+	Craft.roll(k, up - 0.2, z, k.dir)
 	morsel(k, b, m.free, z, high * 0.6 + 2, "ball", 1.4, MEAT, V3(0, SOUP, c.Z + 1.2))
 	k:pose(z, z + 0.15, z + 0.25, z + 0.6, { neck = 0.1, tail = 0.4, fold = 0.3 })
 	b:burst(z, function()
@@ -374,9 +374,9 @@ end
 
 -- Щупальца: левое присосалось к куску и несёт под бороду, а правое уже тянется за следующим; третий кусок тащат вдвоём.
 function SCENE.tent(k: any, b: any): any
-	local t = Acts.notice(k)
+	local t = Craft.notice(k)
 	local c = k:at(0, 0, 0)
-	local plan = Acts.plan(k, "tentAL", V3(0, SOUP + 0.3, c.Z + 1.7), 0.5, 1.5)
+	local plan = Craft.plan(k, "tentAL", V3(0, SOUP + 0.3, c.Z + 1.7), 0.5, 1.5)
 	local go = t + 0.45
 	k:glide(go, 0, max(0, plan.y), plan.z)
 	local one, two, three = go + 0.3, go + 0.75, go + 1.4 -- присосалось
@@ -393,8 +393,8 @@ function SCENE.tent(k: any, b: any): any
 		return b:bite() + over
 	end
 	local x = 0.09 * k.h
-	local left = Acts.route({ { go - 0.2, spot(-x) + V3(0, 1.5, 0.5) }, { one, spot(-x) }, { one + 0.08, spot(-x) }, { one + 0.36, by }, { one + TIME, mouth }, { one + TIME + 0.1, mouth }, { one + 0.95, by }, { three, spot(-x) }, { three + 0.1, spot(-x) }, { three + 0.45, by }, { out, mouth } })
-	local right = Acts.route({ { two - 0.35, spot(x) + V3(0, 1.8, 0.5) }, { two, spot(x) }, { two + 0.08, spot(x) }, { two + 0.36, by }, { two + TIME, mouth }, { two + TIME + 0.05, mouth }, { three, spot(x) }, { three + 0.1, spot(x) }, { three + 0.45, by }, { out, mouth } })
+	local left = Craft.route({ { go - 0.2, spot(-x) + V3(0, 1.5, 0.5) }, { one, spot(-x) }, { one + 0.08, spot(-x) }, { one + 0.36, by }, { one + TIME, mouth }, { one + TIME + 0.1, mouth }, { one + 0.95, by }, { three, spot(-x) }, { three + 0.1, spot(-x) }, { three + 0.45, by }, { out, mouth } })
+	local right = Craft.route({ { two - 0.35, spot(x) + V3(0, 1.8, 0.5) }, { two, spot(x) }, { two + 0.08, spot(x) }, { two + 0.36, by }, { two + TIME, mouth }, { two + TIME + 0.05, mouth }, { three, spot(x) }, { three + 0.1, spot(x) }, { three + 0.45, by }, { out, mouth } })
 	k:touch("tentAL", go - 0.35, one, out, out + 0.5, left, 1.5)
 	k:touch("tentAR", two - 0.5, two, out, out + 0.5, right, 1.5)
 	rock(k, { { one, 0.08 }, { two, 0.08 }, { three, 0.16 } })
@@ -434,11 +434,11 @@ end
 
 -- Йети садится, поднимает миску двумя лапами над мордой и опрокидывает в пасть. Выросшему это на один глоток.
 local function yeti(k: any, b: any): any
-	local t = 0.25 * Acts.notice(k)
+	local t = 0.25 * Craft.notice(k)
 	local c = k:at(0, 0, 0)
 	local l = k:front(-1)
 	local grab = if k.big then 2 else 2.5 -- за бока, на ширине миски
-	local go, F, W = Acts.beside(k, t, clamp(c.Z + 0.9 - l.a.Z - 0.15 * k.len, -0.35 * k.h, 0.3 * k.h), c)
+	local go, F, W = Craft.beside(k, t, clamp(c.Z + 0.9 - l.a.Z - 0.15 * k.len, -0.35 * k.h, 0.3 * k.h), c)
 	local h = go + 0.4
 	local up = h + 0.6
 	local z = up + 0.6 + 0.7 * (k.tight or 1)
@@ -468,8 +468,8 @@ local function yeti(k: any, b: any): any
 			return hold(now) + W * V3(side * 0.12 * k.h, 0.05 * k.h, 0)
 		end, -0.2 }, { h, hold, 0, hit = true }, { down, hold, 0 } })
 	end
-	Acts.squat(k, h - 0.55, h - 0.12, h + 0.05, up)
-	Acts.sit(k, h + 0.12, up + 0.12, z - 0.1, down - 0.2)
+	Craft.squat(k, h - 0.55, h - 0.12, h + 0.05, up)
+	Craft.sit(k, h + 0.12, up + 0.12, z - 0.1, down - 0.2)
 	k:pose(up - 0.1, up + 0.4, z - 0.1, z + 0.25, { neck = 0.02, head = 0.1, jaw = -0.7, shut = 1 })
 	k:look(h, "", 0)
 	k:cue(h, "peck", 0.8)
@@ -483,17 +483,17 @@ local function yeti(k: any, b: any): any
 		k:cue(a + 0.05, "chomp", 0.8)
 	end
 	k:cue(down, "thud", 1)
-	Acts.squat(k, down - 0.32, down - 0.02, down + 0.1, down + 0.5)
+	Craft.squat(k, down - 0.32, down - 0.02, down + 0.1, down + 0.5)
 	b:lick(down + 0.25, down + 0.75)
 	k:move("yard_wag", down + 0.3, 0.8, 0.6)
-	k:finish(max(down + 0.5, Acts.back(k, down + 0.4)))
+	k:finish(max(down + 0.5, Craft.back(k, down + 0.4)))
 	return k:done()
 end
 
 -- Прыгун: обеими лапками надавил на край, кусок улетел выше головы, подпрыгнул и снял его с неба.
 function SCENE.hop(k: any, b: any): any
-	local t = Acts.notice(k)
-	local m = Acts.bump(k, t, { y = RIM, hold = 0.12, soft = 0.2 })
+	local t = Craft.notice(k)
+	local m = Craft.bump(k, t, { y = RIM, hold = 0.12, soft = 0.2 })
 	local h = m.hit
 	rock(k, { { h, 0.3 } })
 	k:cue(h, "thud", 0.6)
@@ -512,9 +512,9 @@ end
 
 -- Большому миска на один нос: сунул морду, вдохнул всё разом, миска присосалась. Поднял голову вместе с ней, не видит, потряс, она слетела на место.
 local function giant(k: any, b: any): any
-	local t = Acts.notice(k)
+	local t = Craft.notice(k)
 	local c = k:at(0, 0, 0)
-	local m = Acts.bump(k, t, { y = SOUP + 0.45, depth = 1.3, ways = { "nose", "chin", "brow" }, hold = 0.35, soft = 1.2 })
+	local m = Craft.bump(k, t, { y = SOUP + 0.45, depth = 1.3, ways = { "nose", "chin", "brow" }, hold = 0.35, soft = 1.2 })
 	local h = m.hit
 	local up = m.free + 0.7
 	local off = up + 1.25
@@ -558,7 +558,7 @@ local function giant(k: any, b: any): any
 	k:cue(land, "thud", 1.2)
 	b:burst(land, V3(0, 0.4, c.Z), 14, "snow")
 	k:pose(land, land + 0.1, land + 0.15, land + 0.5, { ears = -0.5, neck = 0.08, lift = -0.015 })
-	k:finish(max(land + 0.35, Acts.back(k, off + 0.25)))
+	k:finish(max(land + 0.35, Craft.back(k, off + 0.25)))
 	local scene = k:done()
 	local rate = scene.ended / k.ended -- длинную сцену основа играет живее
 	scene.worn = { Body = true, a = h * rate, b = land * rate }
@@ -567,9 +567,9 @@ end
 
 -- Выросший тараск до миски не нагибается: рыкнул на неё, она подпрыгнула, и вся еда сама прилетела в пасть.
 local function roarer(k: any, b: any): any
-	local t = 0.4 * Acts.notice(k)
+	local t = 0.4 * Craft.notice(k)
 	local c = k:at(0, 0, 0)
-	local go = Acts.walk(k, t, 0.03 * k.h, 0.35 * c)
+	local go = Craft.walk(k, t, 0.03 * k.h, 0.35 * c)
 	local r = go + 0.62 -- рык
 	k:look(go - 0.2, "", 0)
 	k:pose(go - 0.2, r - 0.15, r - 0.1, r + 0.06, { neck = 0.42, head = 0.14, pitch = 0.05, slide = 0.05, chest = 0.06, ears = 0.5, tail = 0.3 }) -- набрал воздуха
@@ -625,15 +625,15 @@ local function roarer(k: any, b: any): any
 	b:burst(z + 0.65, function()
 		return b:bite()
 	end, 8, "steam", { size = 0.07 * k.h, speed = 14 })
-	k:finish(max(z + 0.9, Acts.back(k, z + 0.35)))
+	k:finish(max(z + 0.9, Craft.back(k, z + 0.35)))
 	return k:done()
 end
 
 -- Любимец: волк. Поймал мясо, учуял что-то на дне, роет носом, и оттуда вылетает кость с него длиной.
 local function wolf(k: any, b: any): any
-	local t = Acts.notice(k)
+	local t = Craft.notice(k)
 	local c = k:at(0, 0, 0)
-	local m = Acts.bump(k, t, { y = RIM, flat = true, ways = { "paw" }, hold = 0.12 })
+	local m = Craft.bump(k, t, { y = RIM, flat = true, ways = { "paw" }, hold = 0.12 })
 	local h = m.hit
 	local z = h + 1.05
 	morsel(k, b, h + 0.03, z, 3 + 0.35 * k.h, "ball", 1.5, MEAT)
@@ -641,7 +641,7 @@ local function wolf(k: any, b: any): any
 	k:rear(h + 0.5, z - 0.05, z + 0.5, 0.5)
 	k:pose(z - 0.35, z - 0.05, z + 0.02, z + 0.3, { neck = 0.16, head = 0.2 })
 	k:cue(z + 0.5, "thud", 0.5)
-	local n = Acts.bump(k, z + 0.75, { y = SOUP, depth = 0.9, ways = { "nose" }, hold = 0.75, soft = 0.6 })
+	local n = Craft.bump(k, z + 0.75, { y = SOUP, depth = 0.9, ways = { "nose" }, hold = 0.75, soft = 0.6 })
 	b:spray(n.hit, n.free, 0.14, V3(0, SOUP, c.Z + 1.6), 5, "food")
 	k:move("yard_wag", n.hit - 0.1, 1.1, 1)
 	for i = 0, 2 do
@@ -677,7 +677,7 @@ local function wolf(k: any, b: any): any
 end
 
 return {
-	bowl = Acts.scene(function(k: any): any
+	bowl = Craft.scene(function(k: any): any
 		local b = Bits.new(k)
 		if k.big and k:has("trunk") then
 			return trunk(k, b)

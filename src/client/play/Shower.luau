@@ -1,6 +1,6 @@
 --!strict
 -- Душ-мамонтёнок: ткнул в бок, он охнул, сплющился и пустил из хобота струю на того, кто ткнул. Каждое тело моется по-своему. Большому струя приходится в один нос.
-local Acts = require(script.Parent.Acts)
+local Craft = require(script.Parent.Craft)
 local Bits = require(script.Parent.Bits)
 local Kit = require(script.Parent.Kit)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
@@ -95,7 +95,7 @@ local BATH: { [string]: (any, any, number, number) -> () } = {
 			if k:has(s) then
 				local mid = k:tip("brow") + V3(0, 0, 0)
 				local at = k:last()
-				Acts.hold(k, s, from, from + 0.3, to - 0.1, to + 0.25, function(t: number): Vector3
+				Craft.hold(k, s, from, from + 0.3, to - 0.1, to + 0.25, function(t: number): Vector3
 					return V3(0.14 * k.h * sin(t * 15), mid.Y + 0.05 * k.h, mid.Z + at[3] - 0.03 * k.h)
 				end, 1.4)
 			end
@@ -133,7 +133,7 @@ local BATH: { [string]: (any, any, number, number) -> () } = {
 			k:pose(a, a + 0.3, z, z + 0.4, { shut = 1, neck = 0.14, tail = 0.4 })
 			return
 		end
-		Acts.roll(k, a + 0.25, z, k.dir)
+		Craft.roll(k, a + 0.25, z, k.dir)
 		k:pose(a, a + 0.3, z, z + 0.4, { shut = 1, spread = 0.6, tail = 0.4 })
 	end,
 	tent = function(k, _, a, z) -- машет щупальцами в струе
@@ -146,7 +146,7 @@ local BATH: { [string]: (any, any, number, number) -> () } = {
 
 -- Отряхнулся: капли веером во все стороны.
 local function dry(k: any, b: any, t: number): any
-	k:finish(max(t, Acts.back(k, t - 0.35)))
+	k:finish(max(t, Craft.back(k, t - 0.35)))
 	b:spray(t + 0.1, t + 0.7, 0.12, function()
 		return b:tip("back")
 	end, 8, "water", { speed = 17, spread = 80 })
@@ -154,8 +154,8 @@ local function dry(k: any, b: any, t: number): any
 end
 
 local function normal(k: any, b: any): any
-	local t = Acts.notice(k)
-	local m = Acts.bump(k, t, { y = 1.4, top = 5.4, hold = 0.12 })
+	local t = Craft.notice(k)
+	local m = Craft.bump(k, t, { y = 1.4, top = 5.4, hold = 0.12 })
 	local h = m.hit
 	local a, z = h + 0.4, h + 1.9
 	local from = alive(k, { { h, 1 } }, function(now: number): number
@@ -171,10 +171,10 @@ local function normal(k: any, b: any): any
 	local on, off = wash(k, b, a, z, from, to, 2.2 + 0.12 * k.h)
 	if k.kind == "fly" then
 		k.stops[#k.stops] = nil
-		k:glide(on + 0.35, 0, Acts.clear(k), max(m.z, Acts.room(k, 0, 0, 1)) + 0.08 * k.h)
-		k:glide(off, 0, Acts.clear(k), k:last()[3])
+		k:glide(on + 0.35, 0, Craft.clear(k), max(m.z, Craft.room(k, 0, 0, 1)) + 0.08 * k.h)
+		k:glide(off, 0, Craft.clear(k), k:last()[3])
 	elseif k.kind ~= "hop" then
-		Acts.aside(k, m.free + 0.1, nil, 0.1)
+		Craft.aside(k, m.free + 0.1, nil, 0.1)
 	end
 	k:look(h + 0.1, "", 0)
 	if k.kind == "hop" then -- подскочил от холодной воды, а потом понравилось
@@ -206,9 +206,9 @@ end
 
 -- Йети чешет спину о душ, как медведь о сосну: повернулся задом, сел и откинулся, трётся и скребёт пузо, со шкуры валит снег. Душ не выдержал и окатил. Встряхнулся.
 local function yeti(k: any, b: any): any
-	local t = 0.15 * Acts.notice(k)
+	local t = 0.15 * Craft.notice(k)
 	local LEAN = 0.6
-	local h = k:spin(t, 0, Acts.rump(k, LEAN) - 0.1, pi * 0.98 * k.dir) + 0.45
+	local h = k:spin(t, 0, Craft.rump(k, LEAN) - 0.1, pi * 0.98 * k.dir) + 0.45
 	local rub = 0.95 + 0.4 * (k.tight or 1)
 	local shot, z = h + rub, h + rub + 0.6
 	local beat = 0.42
@@ -245,7 +245,7 @@ local function yeti(k: any, b: any): any
 		return b:tip("brow")
 	end, 2 + 0.25 * k.h)
 	k:pose(on, on + 0.1, on + 0.25, on + 0.45, { neck = 0.2, ears = -0.8, jaw = -0.6, lift = 0.03, slide = -0.04 }) -- ой
-	Acts.wring(k, on + 0.35, on + 1.15, 1)
+	Craft.wring(k, on + 0.35, on + 1.15, 1)
 	b:spray(on + 0.5, on + 1.2, 0.1, function()
 		return b:tip("back")
 	end, 8, "water", { speed = 12 + 0.6 * k.h, spread = 90, size = 0.7 + 0.03 * k.h })
@@ -258,10 +258,10 @@ end
 
 -- Выросший йети берёт душ двумя лапами, как лейку, и поливает себе морду.
 local function kettle(k: any, b: any): any
-	local t = 0.25 * Acts.notice(k)
+	local t = 0.25 * Craft.notice(k)
 	local c = k:at(0, 0, 0)
 	local l = k:front(-1)
-	local go, F, W = Acts.beside(k, t, clamp(c.Z + 1.6 - l.a.Z - 0.15 * k.len, -0.35 * k.h, 0.3 * k.h), c)
+	local go, F, W = Craft.beside(k, t, clamp(c.Z + 1.6 - l.a.Z - 0.15 * k.len, -0.35 * k.h, 0.3 * k.h), c)
 	local h = go + 0.4
 	local up = h + 0.65
 	local shot, z = up, up + 0.75 + 0.7 * (k.tight or 1)
@@ -291,9 +291,9 @@ local function kettle(k: any, b: any): any
 			return grab(now) + W * V3(side * 0.12 * k.h, 0.05 * k.h, 0)
 		end, -0.2 }, { h, grab, 0, hit = true }, { down, grab, 0 } })
 	end
-	Acts.squat(k, h - 0.55, h - 0.12, h + 0.05, up)
-	Acts.sit(k, h + 0.12, up + 0.12, z - 0.1, down - 0.2)
-	Acts.squat(k, down - 0.32, down - 0.02, down + 0.1, down + 0.5)
+	Craft.squat(k, h - 0.55, h - 0.12, h + 0.05, up)
+	Craft.sit(k, h + 0.12, up + 0.12, z - 0.1, down - 0.2)
+	Craft.squat(k, down - 0.32, down - 0.02, down + 0.1, down + 0.5)
 	k:cue(h, "peck", 0.8)
 	local on, off = wash(k, b, shot, z, from, function()
 		return b:tip("brow") + V3(0, -0.2 * k.h, 0)
@@ -307,7 +307,7 @@ local function kettle(k: any, b: any): any
 		return 0.3 * cos((now - on) * 6) * hill(now, on, on + 0.2, off - 0.2, off)
 	end)
 	k:cue(down, "thud", 1)
-	k:finish(max(down + 0.2, Acts.back(k, down + 0.4)))
+	k:finish(max(down + 0.2, Craft.back(k, down + 0.4)))
 	b:spray(down + 0.3, down + 0.9, 0.12, function()
 		return b:tip("brow")
 	end, 8, "water", { speed = 20, spread = 80, size = 1.3 })
@@ -316,8 +316,8 @@ end
 
 -- Большой: ткнул, а оттуда капля. Наклонился поглядеть, что там, и получил всю струю в нос.
 local function giant(k: any, b: any): any
-	local t = Acts.notice(k)
-	local m = Acts.bump(k, t, { y = 2.4, top = 5.4, hold = 0.12 })
+	local t = Craft.notice(k)
+	local m = Craft.bump(k, t, { y = 2.4, top = 5.4, hold = 0.12 })
 	local h = m.hit
 	local drip, shot = h + 0.35, h + 1.35
 	local z = shot + 0.75
@@ -334,9 +334,9 @@ local function giant(k: any, b: any): any
 		end
 		return from(drip) + V3(0, -6.3 * u * u, 0), min(1, u * 5)
 	end, 0.1)
-	Acts.aside(k, m.free + 0.1)
+	Craft.aside(k, m.free + 0.1)
 	k:cue(drip + 0.55, "peck", 0.4)
-	Acts.eager(k, drip + 0.1, shot)
+	Craft.eager(k, drip + 0.1, shot)
 	k:pose(drip, drip + 0.35, shot - 0.08, shot + 0.02, { neck = -0.1, tilt = 0.4 * k.dir, ears = 0.6, slide = -0.02 })
 	local on, off = wash(k, b, shot, z, from, function()
 		return b:tip("nose")
@@ -356,8 +356,8 @@ end
 
 -- Выросший рогач подставил рога, как ветки под дождь: вода бежит с отростка на отросток, а он ловит последнюю каплю языком.
 local function antlers(k: any, b: any): any
-	local t = 0.6 * Acts.notice(k)
-	local m = Acts.bump(k, t, { y = 2.4, top = 5.4, hold = 0.1 })
+	local t = 0.6 * Craft.notice(k)
+	local m = Craft.bump(k, t, { y = 2.4, top = 5.4, hold = 0.1 })
 	local h = m.hit
 	local a, z = h + 0.45, h + 2.25
 	local s = k.dir
@@ -375,7 +375,7 @@ local function antlers(k: any, b: any): any
 		return b:tip(top)
 	end
 	local on, off = wash(k, b, a, z, from, crown, 0.22 * k.h)
-	Acts.aside(k, m.free + 0.05, 0.6, 0.1)
+	Craft.aside(k, m.free + 0.05, 0.6, 0.1)
 	-- С верхнего отростка на нижний, оттуда на нос, с носа в рот.
 	local way = { crown, function(): Vector3
 		return crown():Lerp(b:tip("brow"), 0.5) + V3(0, 0.02 * k.h, 0)
@@ -404,7 +404,7 @@ local function antlers(k: any, b: any): any
 		return 0.05 * sin((now - on) * 5) * hill(now, on + 0.2, on + 0.5, off - 0.3, off)
 	end)
 	for i = 0, 3 do
-		Acts.step(k, on + 0.25 + 0.42 * i, if i % 2 == 0 then s else -s, 0.26)
+		Craft.step(k, on + 0.25 + 0.42 * i, if i % 2 == 0 then s else -s, 0.26)
 	end
 	k:pose(off - 0.1, off + 0.2, off + 0.45, off + 0.7, { neck = 0.06, head = 0.14, jaw = -0.4, tilt = -0.2 * s })
 	b:lick(off + 0.12, off + 0.6)
@@ -414,14 +414,14 @@ end
 
 -- Любимец: мамонт. Потрогал хоботом хобот, помылся, заткнул струю, малыш раздулся; отпустил, и фонтан выше ёлки. Погладил.
 local function mammoth(k: any, b: any): any
-	local t = Acts.notice(k) + 0.15
+	local t = Craft.notice(k) + 0.15
 	local c = k:at(0, 0, 0)
 	local function near(now: number, from: any): Vector3
 		return from(now)
 	end
 	local from: any
-	local plan = Acts.plan(k, "trunk", k:at(0, 0, 0) + V3(0, 5.4, 2.4), 0.3)
-	local go = Acts.walk(k, t, plan.z)
+	local plan = Craft.plan(k, "trunk", k:at(0, 0, 0) + V3(0, 5.4, 2.4), 0.3)
+	local go = Craft.walk(k, t, plan.z)
 	local hi = go + 0.7
 	local press = hi + 1.1
 	local a, plug = press + 0.15, press + 2.1
@@ -438,7 +438,7 @@ local function mammoth(k: any, b: any): any
 	end, 1.3)
 	k:cue(hi, "peck", 0.5)
 	k:pose(hi, hi + 0.2, hi + 0.5, hi + 0.8, { ears = 0.8, tail = 0.3, tilt = 0.12 * k.dir })
-	local skin = Acts.skin(k)
+	local skin = Craft.skin(k)
 	local side = V3(0, 3, c.Z + skin(3))
 	k:touch("trunk", press - 0.35, press, press + 0.12, press + 0.45, side, 1.3)
 	k:cue(press, "thud", 0.6)
@@ -473,7 +473,7 @@ local function mammoth(k: any, b: any): any
 end
 
 return {
-	shower = Acts.scene(function(k: any): any
+	shower = Craft.scene(function(k: any): any
 		local b = Bits.new(k)
 		if k.fan and k.s == "frost_mammoth" then
 			return mammoth(k, b)

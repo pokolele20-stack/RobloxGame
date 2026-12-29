@@ -1,0 +1,235 @@
+--!strict
+-- Большой гонг: бьёт каждый чем умеет. БОМ: солнце качается, волна сдувает шерсть, зверь дрожит вместе с гонгом. Замахнулся слишком близко: гонг вернулся и стукнул по носу. Великан щёлкает его одним пальцем, и солнце делает полный оборот.
+local Bow = require(script.Parent.Bow)
+local Kit = require(script.Parent.Kit)
+local Acts = require(script.Parent.Acts)
+local Touch = require(script.Parent.Touch)
+local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
+local pi, min, max, sin, cos, abs, clamp, exp = math.pi, math.min, math.max, math.sin, math.cos, math.abs, math.clamp, math.exp
+local ease, hill = Kit.ease, Kit.hill
+local PIN, MID, THICK = 7.5, 4.4, 0.55
+
+return {
+	gong = Bow.hurry(function(k: any): any
+		local own = k.thing
+		local p = own:PointToObjectSpace(Vector3.zero)
+		-- К лицу или к спине, что ближе. Место перед диском: зверь обходит раму, если стоял сбоку.
+		local face = if p.Z > 0 then 1 else -1
+		local out = own:VectorToWorldSpace(V3(0, 0, face))
+		local yaw = math.atan2(out.X, out.Z)
+		if not k.fan and not Kit.free(k.info, (own * V3(0, 0, face * (2 - k.body.front))).X, (own * V3(0, 0, face * (2 - k.body.front))).Z, yaw) and Kit.free(k.info, (own * V3(0, 0, -face * (2 - k.body.front))).X, (own * V3(0, 0, -face * (2 - k.body.front))).Z, yaw + pi) then
+			face, out = -face, -out
+			yaw = math.atan2(out.X, out.Z)
+		end
+		local c = k:at(0, 0, 0)
+		local hits: { { number } } = {}
+		-- Маятник: сила в радианах, один удар догоняет другой. over: полный оборот за сколько секунд.
+		local over: { number }? = nil
+		local twirl: { number }? = nil
+		local function swing0(t: number): number
+			local a = 0
+			for _, q in hits do
+				local u = t - q[1]
+				if u > 0 then
+					a += q[2] * sin(5.2 * u) * exp(-(q[3] or 0.55) * u)
+				end
+			end
+			if over and t > over[1] then
+				local u = min(1, (t - over[1]) / over[2])
+				a += 2 * pi * (1 - (1 - u) ^ 1.7) + (if u >= 1 then 0.5 * sin(5.2 * (t - over[1] - over[2])) * exp(-1.6 * (t - over[1] - over[2])) else 0)
+			end
+			return a
+		end
+		-- Тело отодвигает солнце от себя, а не проходит сквозь него.
+		local skin, extra, before = Touch.skin(k), 0, nil :: number?
+		local free = swing0
+		local frame = CF(own * V3(0, PIN, 0)) * own.Rotation
+		local function swing(t: number): number
+			return free(t) + extra
+		end
+		local function shove(t: number)
+			extra *= exp(-6 * (if before then clamp(t - before, 0, 0.05) else 0.016))
+			before = t
+			if over and t > over[1] and t < over[1] + over[2] then
+				extra = 0
+				return
+			end
+			local a = free(t)
+			skin.fresh()
+			for _, v in skin.list do
+				local q = frame:PointToObjectSpace(v)
+				local r = Vector2.new(q.Y, q.Z).Magnitude
+				if q.Y < 1 and r < 6.3 and abs(q.X) < 3.1 and q.X * q.X + (r - PIN + MID) ^ 2 < 10 then
+					local own2 = math.atan2(-q.Z * face, -q.Y) -- угол этой точки от отвеса, в сторону от зверя
+					local need = own2 + (THICK + 0.05) / max(1, r)
+					if need > a + extra and need < a + extra + 1.2 and need < 1.3 then
+						extra = need - a
+					end
+				end
+			end
+		end
+		k:toy("Gong", function(t: number): (CFrame, Vector3?)
+			shove(t)
+			local hum = 0
+			for _, q in hits do
+				local u = t - q[1]
+				if u > 0 then
+					hum += q[2] * sin(75 * u) * exp(-1.8 * u)
+				end
+			end
+			local spin = 0
+			if twirl and t > twirl[1] then
+				local u = min(1, (t - twirl[1]) / twirl[2])
+				spin = 4 * pi * (1 - (1 - u) ^ 2.2)
+			end
+			return A(face * swing(t), spin, 0) * CF(0.12 * hum, 0, 0), V3(1 + 0.05 * hum, 1 - 0.05 * hum, 1)
+		end)
+		-- Место на диске, когда он качнулся (оси сцены), y от середины.
+		local function disc(t: number, y: number, x: number): Vector3
+			local r = PIN - MID - y
+			local a = swing(t)
+			return own * V3(x, PIN - r * cos(a) + THICK * sin(a) * 0, face * (THICK - r * sin(a)))
+		end
+		k.floor = function(): number
+			return 0
+		end
+		local t = k:notice(true)
+		local function bom(at: number, power: number)
+			k:cue(at, "gong", power)
+			k:cue(at, "thud", power)
+			Touch.burst(k, at, function(): Vector3
+				return own * V3(0, MID, face * 0.8)
+			end, "spark", math.floor(8 + 10 * power), 1 + 0.3 * power)
+		end
+		-- Дрожит вместе с гонгом.
+		local function hum(a: number, b: number, power: number)
+			for name, amp in { roll = 0.05, tilt = 0.12, chestY = 0.05, look = 0.05 } do
+				k:curve(a, b, name, function(now: number): number
+					return amp * power * sin(39 * (now - a) + (if name == "tilt" then 1.5 else 0)) * exp(-1.6 * (now - a)) * hill(now, a, a + 0.04, b - 0.2, b)
+				end)
+			end
+			k:pose(a, a + 0.06, b - 0.3, b, { ears = 0.9, flash = 0.5, jaw = -0.2 })
+		end
+		local goal = own * V3(0, clamp(k:tip("nose").Y * 0.8, 2.4, MID + 0.6), face * THICK)
+		local nose = if k:has("trunk") then "trunk" else "nose"
+		if k.big and abs(p.X) > 1.3 * abs(p.Z) then
+			-- Великан пришёл сбоку: обходить крошечные воротца лень, тюкнул столбик. Рама накренилась, солнце на верёвках закрутилось волчком.
+			local side = if p.X > 0 then 1 else -1
+			local flank = own:VectorToWorldSpace(V3(side, 0, 0))
+			local turn = math.atan2(flank.X, flank.Z)
+			local pole = own * V3(side * 5.05, 5.6, 0)
+			local x, z = Acts.stand(k, nose, pole + flank * 0.9, turn, 9, 0.85)
+			local ready = Acts.walk(k, t, x, z, 1, 1, turn)
+			k:touch(nose, ready - 0.3, ready + 0.15, ready + 0.5, ready + 0.7, pole + flank * 1.1, 0.7)
+			k:pose(ready, ready + 0.2, ready + 0.45, ready + 0.65, { tilt = 0.3 * k.dir, ears = 0.5 })
+			local on = Acts.strike(k, ready + 0.55, pole, turn, 9, 0.6)
+			local body = Acts.thing(k, "Body")
+			body.lean(on, -flank, 0.3, 11, 2.2)
+			twirl = { on, 1.5 }
+			bom(on, 1.2)
+			hum(on + 0.05, on + 0.9, 0.6)
+			local s = Acts.startle(k, on + 0.28, 0.5)
+			k:look(on + 0.2, "thing", 0.9)
+			k:curve(on + 0.7, on + 1.5, "look", function(now: number): number -- голова ходит за волчком
+				return 0.22 * sin(9 * (now - on)) * hill(now, on + 0.7, on + 0.85, on + 1.3, on + 1.5)
+			end)
+			k:finish(s + 0.75)
+			return Bow.done(k)
+		end
+		if k.big then
+			-- Великан: наклонился, рассмотрел себя, щёлкнул. Солнце крутанулось вокруг перекладины и тюкнуло его.
+			local x, z = Acts.stand(k, nose, goal + out * 0.8, yaw, 9, 0.85)
+			local ready = Acts.walk(k, t, x, z, 1, 1, yaw)
+			local time = k.long - ready > 3.4
+			if time then
+				k:touch(nose, ready - 0.3, ready + 0.2, ready + 0.55, ready + 0.8, goal + out * 0.9, 0.7)
+				k:pose(ready, ready + 0.2, ready + 0.5, ready + 0.75, { tilt = 0.3 * k.dir, ears = 0.4, neck = -0.05 })
+			end
+			local on = Acts.strike(k, if time then ready + 0.62 else ready, goal, yaw, 9, 0.6)
+			table.insert(hits, { on, 0.02 })
+			over = { on, 0.95 }
+			bom(on, 1.2)
+			hum(on, on + 0.9, 0.7)
+			k:look(on, "", 0)
+			k:pose(on + 0.08, on + 0.25, on + 0.6, on + 0.9, { neck = 0.22, head = 0.05, lift = 0.01, ears = 0.8 })
+			k:curve(on + 0.1, on + 1.1, "tilt", function(now: number): number -- голова ходит за солнцем
+				return 0.3 * sin(2 * pi * (now - on) / 0.95) * hill(now, on + 0.1, on + 0.3, on + 0.9, on + 1.1)
+			end)
+			local back = on + 0.98
+			k:cue(back, "peck", 0.8)
+			local s = Acts.startle(k, back, 0.55)
+			k:look(back + 0.1, "thing", 0.9)
+			k:finish(s + 0.45)
+			return Bow.done(k)
+		end
+		if k.fan then
+			-- Волк: обнюхал отражение, отступил, лбом. Трясётся вместе с гонгом, потом сел и подвывает в ту же ноту.
+			local x, z = Acts.stand(k, "nose", goal + out * 0.5, yaw, 9, 0.85)
+			local ready = Acts.walk(k, t, x, z, 1, 0.9, yaw)
+			k:touch("nose", ready - 0.25, ready, ready + 0.8, ready + 1, function(now: number): Vector3
+				return goal + out * (0.45 + 0.12 * sin(16 * now)) + V3(0, 0.6 * sin(3 * (now - ready)), 0)
+			end, 0.8)
+			k:pose(ready, ready + 0.3, ready + 0.7, ready + 0.95, { tilt = 0.32 * k.dir, tail = 0.4, ears = 0.6 })
+			local on = Acts.strike(k, ready + 1, goal, yaw, 9, 1.1, "ram")
+			table.insert(hits, { on, 0.5, 0.3 })
+			bom(on, 1.4)
+			local stop = Acts.recoil(k, on + 0.08, 2.6)
+			hum(on, on + 1.7, 1.5)
+			local cry = max(stop + 1, on + 1.5)
+			local long = max(1.7, k.long - cry - 0.9)
+			for i = 0, math.max(0, math.floor(long / 1.7) - 1) do
+				k:move("howl", cry + 1.7 * i, 1.65, 1)
+				k:cue(cry + 1.7 * i + 0.45, "howl", 0.9)
+			end
+			k:pose(cry - 0.3, cry, cry + long - 0.2, cry + long, { B = { 0, 0.1, 0 }, lift = -0.05, pitch = 0.16, hinge = -1, tail = 0.25, shut = 0.8 })
+			k:finish(cry + long)
+			return Bow.done(k)
+		end
+		local y = goal.Y - MID
+		local spot = disc(0, y, 0)
+		if abs((yaw + pi) % (2 * pi) - pi) > 0.6 then -- сперва обошёл раму поодаль, потом шагнул к диску
+			local tool = V3(0, 0, max(1.2, -k.foot.front + 2.6))
+			local far = spot + out * tool.Z
+			t = Acts.walk(k, t, far.X, far.Z, 1, 1, yaw) - 0.1
+		end
+		local on, how = Acts.strike(k, t, spot, yaw, 9, 1)
+		local power = clamp(0.24 + 0.014 * k.h, 0.26, 0.5)
+		table.insert(hits, { on, power })
+		bom(on, 0.7 + power)
+		if k.joke or k.temper == "naughty" or k.temper == "sleepy" or k.temper == "stern" then
+			-- Засмотрелся: гонг качнулся обратно и стукнул. Полпериода маятника: 0.6 секунды туда, на пути обратно встречает нос.
+			hum(on, on + 0.55, 0.8)
+			k:pose(on + 0.05, on + 0.2, on + 0.45, on + 0.6, { neck = 0.05, tilt = 0.28 * k.dir, ears = 0.6 })
+			if how == "kick" then
+				k:finish(Acts.startle(k, on + 0.72, 1) + 0.35)
+				return Bow.done(k)
+			end
+			local back = on + 0.64
+			k:touch("nose", back - 0.3, back - 0.03, back + 0.02, back + 0.12, function(now: number): Vector3
+				return disc(now, y, 0) + out * 0.1
+			end, 0.7)
+			k:cue(back, "gong", 0.5)
+			k:cue(back, "peck", 0.8)
+			table.insert(hits, { back, 0.16 })
+			local stop = Acts.recoil(k, back + 0.04, 1.2 + 0.08 * k.h)
+			hum(back, back + 1.1, 1.2)
+			k:pose(back, back + 0.05, back + 0.5, back + 0.8, { shut = 1, neck = 0.2 })
+			k:look(stop + 0.3, "thing", 0.9)
+			k:finish(max(stop + 0.3, back + 0.75))
+			return Bow.done(k)
+		end
+		-- Сам испугался силы удара: отскок, дрожь, потом гордится.
+		local down = if how == "ram" or how == "dash" then Acts.recoil(k, on + 0.07, 1.5 + 0.1 * k.h) elseif how == "kick" then on + 0.3 else Acts.startle(k, on + 0.14, 0.9)
+		hum(on, on + 1.4, 1.2)
+		local calm = down + 0.55
+		if k.long - calm > 2.4 then -- время есть: ещё раз, уже смелее
+			local again, _ = Acts.strike(k, calm, disc(calm + 1, y, 0), yaw, 9, 1.1)
+			table.insert(hits, { again, power * 1.1 })
+			bom(again, 0.9 + power)
+			hum(again, again + 1, 1)
+			calm = again + 0.45
+		end
+		k:finish(calm)
+		return Bow.done(k)
+	end),
+}
