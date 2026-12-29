@@ -19,7 +19,7 @@ Walk.SIDE, Walk.FROM, Walk.TO, Walk.GATE = 29.2, 2, 95.6, 8 -- до забора
 Walk.PAD = 89 -- где стоит гость из упряжки: z площадки у калитки
 
 export type Box = { x: number, z: number, hx: number, hz: number, h: number, t: Decor.Thing?, i: number }
-export type Body = { front: number, back: number, tail: number, w: number, tall: number, leg: number, R: number, discs: { { number } }, speed: number, run: number, spin: number, whirl: number, acc: number, sink: number, set: number }
+export type Body = { front: number, nose: number, back: number, tail: number, w: number, tall: number, leg: number, R: number, mass: number, discs: { { number } }, speed: number, run: number, spin: number, whirl: number, acc: number, sink: number, set: number }
 type Point = { number }
 export type Leg = {
 	how: string, a: number, b: number, -- walk, run, back, leap: с какой по какую секунду
@@ -71,6 +71,18 @@ local SIZE: { [string]: { number } } = {
 	star_anomalocaris = { 8.37, 5.48, 5.48, 2.04, 7.26, 0 },
 }
 Walk.SIZE = SIZE
+-- Морда у вещи: насколько вперёд от точки зверя выходит твёрдое (нос, клюв, бивни), когда он стоит и смотрит. Без усов, хобота, ушей и рогов.
+-- Меряет сцена yardnose у 37 видов, мелких и выросших, у вещей до и после дела.
+local NOSE: { [string]: number } = {
+	storm_wolf = 6.7, moss_shoebill = 3.5, frost_jerboa = 2.9, snow_markhor = 4.7, frost_narwhal = 12.5, frost_mammoth = 11.5,
+	leaf_pangolin = 4.7, grove_tortoise = 8.8, spirit_stag = 6.1, lava_babirusa = 7.5, candy_baku = 8.7, sun_lion = 7.1,
+	ember_tarsier = 2.5, night_panther = 6.5, dune_ammit = 6.6, celestial_qilin = 8.2, yeti_king = 11.3, sand_moloch = 5.2,
+	crystal_dimetrodon = 8.7, void_tarasque = 14.4, magma_therizino = 4.5, dune_secretary = 3.0, shroom_armadillo = 6.5, phoenix = 4.9,
+	nebula_quetzal = 6.3, inferno_dragon = 5.2, toxic_hydra = 6.5, toxic_angler = 5.4, moon_moth = 3.1, crystal_nautilus = 4.0,
+	prism_mantis = 7.1, candy_glaucus = 5.9, candy_hippocampus = 4.3, candy_kraken = 4.2, crystal_dragon = 10.5, astral_leviathan = 11.2,
+	star_anomalocaris = 8.6,
+}
+Walk.NOSE = NOSE
 Walk.ACTS = { "look", "meet", "push", "climb", "enter", "pass", "step", "eat", "warm", "lie", "sniff", "peek", "sit", "listen", "scratch", "gone" }
 local GROUP: { [string]: string } = { food = "eat", light = "warm", rest = "lie", nature = "sniff", fence = "peek", home = "sit", pretty = "listen", play = "scratch" }
 local KIND: { [string]: string } = { roll = "push", top = "climb", inside = "enter", under = "pass", flat = "step" }
@@ -124,11 +136,21 @@ function Walk.body(s: string, k: number?): Body
 	for _, o in discs do
 		R = max(R, abs(o[1]) + o[2])
 	end
+	local mass = R -- без головы: от него ход, поворот и нрав
+	local nose = max(discs[1][2] - discs[1][1], (NOSE[s] or 0) * u)
+	if nose > front + 0.4 then -- голова уже тела
+		local slim = min(wide, 0.09 * tall)
+		local m = ceil((nose - front) / (slim * 1.2))
+		for i = 1, m do
+			table.insert(discs, { slim - front - (nose - front) * i / m, slim })
+		end
+		R = max(R, nose)
+	end
 	-- Шаг не длиннее двух ног в секунду, на месте крупный поворачивается медленнее: иначе лапы не успевают переступать.
 	return {
-		front = front, back = back, tail = tail, w = wide, tall = tall, leg = leg, R = R, discs = discs,
+		front = front, nose = nose, back = back, tail = tail, w = wide, tall = tall, leg = leg, R = R, mass = mass, discs = discs,
 		speed = if leg > 0 then clamp(leg * 1.9, 5, 9) else clamp(tall, 6, 9), run = if leg > 0 then clamp(min(tall * 2.2, leg * 4.4), 10, 17) else clamp(tall * 2.2, 13, 17),
-		spin = clamp(16 / R, 1.6, 3.4), whirl = clamp(11 / R, 1.1, 2.6), acc = clamp(46 / R, 5, 13),
+		spin = clamp(16 / mass, 1.6, 3.4), whirl = clamp(11 / mass, 1.1, 2.6), acc = clamp(46 / mass, 5, 13),
 		sink = 0.2 + 0.02 * tall, set = 0.25 + 0.02 * tall,
 	}
 end
@@ -880,8 +902,8 @@ local function meets(S: State, a: Pet, legs: { Leg }, hop: boolean?): boolean
 		end
 		local t, stop = legs[1].a, min(gone, max(finish(tmp), finish(o)))
 		while true do
-			local x, z, w, y = Walk.place(tmp, t)
-			local x2, z2, w2, y2 = Walk.place(o, t)
+			local x, z, w, y, fly = Walk.place(tmp, t)
+			local x2, z2, w2, y2, fly2 = Walk.place(o, t)
 			local gap = sqrt((x - x2) ^ 2 + (z - z2) ^ 2) - b.R - o.body.R - ROOM
 			if gap < 0 and y < y2 + o.body.tall and y2 < y + b.tall and touch(b, x, z, w, o.body, x2, z2, w2, ROOM) then
 				return true
@@ -889,7 +911,7 @@ local function meets(S: State, a: Pet, legs: { Leg }, hop: boolean?): boolean
 			if t >= stop then
 				break
 			end
-			t = min(stop, t + clamp(gap / 60, if y + y2 > 0 then 0.03 else 0.08, 2)) -- быстрее два прыгуна не сойдутся
+			t = min(stop, t + clamp(gap / 60, if fly or fly2 then 0.03 else 0.08, 2)) -- быстрее два прыгуна не сойдутся
 		end
 	end
 	return false
@@ -935,7 +957,7 @@ end
 local function approach(F: Field, b: Body, o: Box, a: number, need: number, act: string, extra: number): Goal?
 	local ux, uz = sin(a), cos(a)
 	local e = min(if abs(ux) > 1e-6 then o.hx / abs(ux) else 1e9, if abs(uz) > 1e-6 then o.hz / abs(uz) else 1e9)
-	local at = e + b.front + extra
+	local at = e + b.nose + extra
 	local sx, sz = o.x + ux * at, o.z + uz * at
 	if pad(b, sx, sz) or not fits(F, b, sx, sz, a) then -- смотрит на вещь: ось назад совпадает с лучом
 		return nil
@@ -1167,7 +1189,7 @@ local function choices(S: State, a: Pet, need: number, cost: { number }): { Goal
 		local seen = table.find(a.last, `{t.cx},{t.cz}`)
 		local fan = Decor.items[t.id].fan == a.s
 		if if fresh then t == fresh else not seen or fan and seen > 1 then
-			local w = (if fan then 5 else 1) / (12 + sqrt((o.x - a.qx) ^ 2 + (o.z - a.qz) ^ 2)) ^ (if b.R > 7 then 2 else 1) -- большому далеко ходить долго
+			local w = (if fan then 5 else 1) / (12 + sqrt((o.x - a.qx) ^ 2 + (o.z - a.qz) ^ 2)) ^ (if b.mass > 7 then 2 else 1) -- большому далеко ходить долго
 			whole += w
 			table.insert(pool, { o, w })
 		end
@@ -1175,7 +1197,7 @@ local function choices(S: State, a: Pet, need: number, cost: { number }): { Goal
 	for i, t in S.list do
 		if Decor.items[t.id].kind == "flat" and (if fresh then t == fresh else not table.find(a.last, `{t.cx},{t.cz}`)) then
 			local w, d = Decor.size(t.id, t.r)
-			local k = (if Decor.items[t.id].fan == a.s then 5 else 0.6) / 40 ^ (if b.R > 7 then 2 else 1)
+			local k = (if Decor.items[t.id].fan == a.s then 5 else 0.6) / 40 ^ (if b.mass > 7 then 2 else 1)
 			whole += k
 			table.insert(pool, { { x = (t.cx + w / 2) * 3.5 - 31.5, z = (t.cz + d / 2) * 3.5, hx = 0, hz = 0, h = 0, t = t, i = i } :: Box, k })
 		end
@@ -1293,7 +1315,7 @@ local function decide(S: State, a: Pet): boolean
 				continue
 			end
 			local long = f.cost[g.k] / 10 * STEP
-			local how = if b.R < 9.5 and long > 9 and (soon or r() < a.chance or long > 45) then "run" else "walk"
+			local how = if b.mass < 9.5 and long > 9 and (soon or r() < a.chance or long > 45) then "run" else "walk"
 			local p = part(how, x0, z0, w0)
 			if g.k ~= from then
 				local way = trace(F, f, g.k, rhos[i])
@@ -1518,7 +1540,7 @@ local function decide(S: State, a: Pet): boolean
 		if hop(x, z, yaw) then
 			table.insert(a.been, 1, { x0, z0 })
 			a.been[4] = nil
-			doing(S, a, "look", 1.5 + r() * 2 + b.R * 0.2, x0, z0)
+			doing(S, a, "look", 1.5 + r() * 2 + b.mass * 0.2, x0, z0)
 			return true
 		end
 		left -= 1
@@ -1708,7 +1730,7 @@ function Walk.edit(S: State, list: { Decor.Thing }, now: number): boolean
 			end
 		end
 		local x, z, w, y = Walk.place(a, at)
-		if #boxes > 0 and y == 0 and z < 95 and Walk.here(a, at) and not fits(only, a.body, x, z, w, 0) then
+		if #boxes > 0 and y == 0 and z < 95 and (Walk.here(a, at) or a.guest and a.from > at) and not fits(only, a.body, x, z, w, 0) then
 			stuck[a] = true
 		end
 		for _, act in a.acts do
@@ -1746,7 +1768,7 @@ function Walk.edit(S: State, list: { Decor.Thing }, now: number): boolean
 			a.legs[#a.legs] = nil
 		end
 		local l = a.legs[#a.legs]
-		local t = at
+		local t = max(at, a.from + TICK) -- гость ещё в прыжке с настила: отскочит, как встанет
 		a.away, a.cur = nil, nil
 		if l and l.b > at then
 			local n = ceil((at - l.a) / DT - 1e-4)
@@ -1852,7 +1874,7 @@ function Walk.guest(S: State, one: { s: string, m: string, g: string? }, n: numb
 	local at = tick(now + LEAD)
 	k = math.round(k * 1000) / 1000
 	local b = Walk.body(one.s, k)
-	if b.R > 11 or not fits(S.F, b, 0, Walk.PAD, 0) then
+	if b.mass > 11 or not fits(S.F, b, 0, Walk.PAD, 0) then
 		return false
 	end
 	for _, o in S.pets do -- на площадке никого и никто к ней не идёт
@@ -1884,7 +1906,7 @@ function Walk.free(tracks: { Track }, t: Decor.Thing, now: number): number
 	local only = Walk.field(Walk.boxes({ t }))
 	local free = now
 	for _, k in tracks do
-		for s = 0, 2.8, 0.05 do
+		for s = 0, 3.6, 0.05 do
 			if Walk.here(k, now + s) then
 				local x, z, w, y = Walk.place(k, now + s)
 				if y < (Decor.items[t.id].tall or Decor.items[t.id].h) + 0.4 and z < 95 and not fits(only, k.body, x, z, w, 0.12) then

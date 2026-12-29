@@ -20,12 +20,15 @@ local NEAR, FAR = 130, 420 -- ближе вещи живые и видна ме�
 local TALL = 6 -- крупное
 local WHITE, FLAT = Color3.new(1, 1, 1), V3(1, 0, 1)
 
-type Piece = { part: BasePart, rel: CFrame, size: Vector3, was: Vector3 }
+type Piece = { part: BasePart, rel: CFrame, size: Vector3, was: Vector3, node: string }
+type Node = { pivot: Vector3, up: string? } -- ось узла в системе вещи и к чему он прикреплён
+-- Как сцена согнула вещь: узел -> поворот и сдвиг вокруг его оси, растяжение по осям вещи. left: сцена кончилась, сколько секунд отыгрывает пружина.
+export type Toy = { nodes: { [string]: { turn: CFrame, size: Vector3 } }, left: number?, item: Item }
 -- p и v: место в системе двора и скорость, yaw: поворот сейчас, s и sv: сплющенность. hold: держат в руке, gone: сколько секунд схлопывается, wait: ждёт своей очереди упасть.
 export type Item = {
 	t: Decor.Thing, model: Model?, pieces: { Piece }, solid: Folder?, shade: Part?,
 	p: Vector3, v: Vector3, yaw: number, spin: number, s: number, sv: number, lean: Vector3,
-	wait: number, awake: boolean, fresh: boolean, hold: Vector3?, gone: number?, shown: boolean,
+	wait: number, awake: boolean, fresh: boolean, hold: Vector3?, gone: number?, shown: boolean, tree: { [string]: Node }, toys: { Toy },
 }
 -- loose: вещи вне расстановки: схлопываются или едут с полки под пальцем. loud: громкость по расстоянию.
 type Yard = { base: CFrame, L: string?, list: { Decor.Thing }, items: { Item }, loose: { Item }, folder: Folder, look: number, loud: number }
@@ -122,12 +125,95 @@ local function goal(t: Decor.Thing): (Vector3, number)
 	return Decor.at(t).Position, t.r * math.pi / 2
 end
 
+-- Вещь отвечает зверю. Сцена берёт её (toy), каждый кадр говорит, как согнуты узлы, и отпускает (free): узлы возвращаются пружиной за полсекунды.
+-- Одну вещь могут держать двое: их сгибы складываются. Опора под игроком при этом остаётся на месте.
+function YardDecor.toy(player: any, thing: Decor.Thing): Toy?
+	local y = YardDecor.all[player]
+	for _, it in if y then y.items else {} do
+		if it.t.id == thing.id and it.t.cx == thing.cx and it.t.cz == thing.cz and it.model and not it.gone then
+			local toy: Toy = { nodes = {}, left = nil, item = it }
+			table.insert(it.toys, toy)
+			return toy
+		end
+	end
+	return nil
+end
+function YardDecor.bend(toy: Toy, node: string, turn: CFrame, size: Vector3?)
+	local n = toy.nodes[node]
+	if n then
+		n.turn, n.size = turn, size or Vector3.one
+	else
+		toy.nodes[node] = { turn = turn, size = size or Vector3.one }
+	end
+end
+function YardDecor.free(toy: Toy)
+	toy.left = toy.left or 0
+end
+local BACK = 0.6
+-- Насколько узел согнут сейчас всеми сценами сразу.
+local function bent(it: Item, name: string): (CFrame, Vector3)
+	local turn, size = CFrame.identity, Vector3.one
+	for _, toy in it.toys do
+		local n = toy.nodes[name]
+		if n then
+			local t = toy.left
+			if t then
+				local k = math.exp(-7 * t) * math.cos(17 * t) * (1 - t / BACK)
+				local axis, angle = n.turn:ToAxisAngle()
+				turn *= CF(n.turn.Position * k) * CFrame.fromAxisAngle(axis, angle * k)
+				size *= Vector3.one + (n.size - Vector3.one) * k
+			else
+				turn *= n.turn
+				size *= n.size
+			end
+		end
+	end
+	return turn, size
+end
+
 local moveParts: { BasePart }, moveFrames: { CFrame } = {}, {}
+local function pose(it: Item, at: CFrame, whole: Vector3)
+	local done: { [string]: CFrame }, wide: { [string]: Vector3 } = {}, {}
+	local _, body = bent(it, "Body")
+	local function frame(name: string): CFrame
+		local own = done[name]
+		if not own then
+			local node = it.tree[name]
+			local turn, size = bent(it, name)
+			wide[name] = if name == "Body" then Vector3.one else size
+			if node then
+				own = (if node.up then frame(node.up) else CFrame.identity) * CF(node.pivot) * turn * CF(-node.pivot)
+			else
+				own = turn
+			end
+			done[name] = own
+		end
+		return own
+	end
+	local k = whole * body
+	for _, piece in it.pieces do
+		local own = frame(piece.node)
+		local w, node = wide[piece.node], it.tree[piece.node]
+		local pivot = if node then node.pivot else V3()
+		local r = own * (CF(pivot + (piece.rel.Position - pivot) * w) * piece.rel.Rotation)
+		local s = k * w
+		local size = piece.size * V3((r.RightVector * s).Magnitude, (r.UpVector * s).Magnitude, (r.LookVector * s).Magnitude)
+		if not size:FuzzyEq(piece.was, 1e-4) then
+			piece.part.Size, piece.was = size, size
+		end
+		table.insert(moveParts, piece.part)
+		table.insert(moveFrames, at * CF(r.Position * k) * r.Rotation)
+	end
+end
 local function put(y: Yard, it: Item)
 	local s = math.max(0.03, it.s)
 	local fat = 1 / math.sqrt(math.max(0.35, s))
 	local k = V3(fat, s, fat)
 	local at = y.base * CF(it.p) * A(it.lean.Z, 0, -it.lean.X) * A(0, it.yaw, 0)
+	if #it.toys > 0 then
+		pose(it, at, k)
+		return
+	end
 	for _, piece in it.pieces do
 		local r = piece.rel
 		local size = if s == 1 then piece.size else piece.size * V3((r.RightVector * k).Magnitude, (r.UpVector * k).Magnitude, (r.LookVector * k).Magnitude)
@@ -256,14 +342,20 @@ local function make(t: Decor.Thing, fresh: boolean): Item
 	local at, yaw = goal(t)
 	return {
 		t = t, pieces = {}, p = if fresh then at + V3(0, SKY, 0) else at, v = if fresh then V3(0, -34, 0) else V3(), yaw = yaw, spin = 0, s = 1, sv = 0, lean = V3(),
-		wait = 0, awake = true, fresh = fresh, shown = true,
+		wait = 0, awake = true, fresh = fresh, shown = true, tree = {}, toys = {},
 	}
 end
 local function raise(y: Yard, it: Item)
 	local model = YardDecor.model(it.t.id)
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
-			table.insert(it.pieces, { part = part, rel = part.CFrame, size = part.Size, was = part.Size })
+			table.insert(it.pieces, { part = part, rel = part.CFrame, size = part.Size, was = part.Size, node = string.match(part.Name, "^(.-)__") or "Body" })
+		end
+	end
+	for name, v in model:GetAttributes() do
+		local node = string.match(name, "^P_(.+)$")
+		if node then
+			it.tree[node] = { pivot = v :: any, up = model:GetAttribute("U_" .. node) :: any }
 		end
 	end
 	it.model, model.Parent = model, y.folder
@@ -414,7 +506,16 @@ function YardDecor.update(dt: number, camp: boolean)
 			end
 			if not it.model then
 				continue
-			elseif it.awake then
+			end
+			local played = #it.toys > 0
+			for i = #it.toys, 1, -1 do
+				local toy = it.toys[i]
+				toy.left = if toy.left then toy.left + dt else nil
+				if toy.left and toy.left > BACK then
+					table.remove(it.toys, i)
+				end
+			end
+			if it.awake then
 				local moving = step(y, it, dt)
 				put(y, it)
 				shade(y, it)
@@ -427,6 +528,8 @@ function YardDecor.update(dt: number, camp: boolean)
 						solid.Parent, it.solid = y.folder, solid
 					end
 				end
+			elseif played then -- и в тот кадр, когда отпустила последняя: вещь ровно в покое
+				put(y, it)
 			elseif look and seen(it) ~= it.shown then
 				it.shown = not it.shown
 				it.model.Parent = if it.shown then y.folder else nil
