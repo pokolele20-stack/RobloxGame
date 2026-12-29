@@ -181,7 +181,7 @@ for k = 1, N do
 end
 function Walk.field(boxes: { Box }): Field
 	local D = table.clone(EDGE)
-	local bucket: { { Box } } = table.create(BW * BH)
+	local bucket: { { Box } } = table.create(BW * BH) :: any
 	for i = 1, BW * BH do
 		bucket[i] = {}
 	end
@@ -492,7 +492,7 @@ type Goal = { k: number, sx: number, sz: number, yaw: number?, t: Decor.Thing?, 
 type Flood = { cost: { number }, prev: { number } }
 local WAY, PRICE = { 1, -1, W, -W, W + 1, W - 1, 1 - W, -W - 1 }, { 10, 10, 10, 10, 14, 14, 14, 14 }
 local RING = 40
-local ring: { { number } } = table.create(RING)
+local ring: { { number } } = table.create(RING) :: any
 for i = 1, RING do
 	ring[i] = {}
 end
@@ -648,6 +648,7 @@ local function swing(F: Field, b: Body, x: number, z: number, yaw: number): (num
 	end
 	return ends[1], ends[2]
 end
+Walk.swing = swing
 local function turn(p: Part, b: Body, d: number)
 	local L = p.list
 	local last = L[#L]
@@ -983,7 +984,7 @@ local function nest(S: State, a: Pet, x: number, z: number, from: number, yaw0: 
 			end
 		end
 	end
-	table.sort(list, function(p, q)
+	table.sort(list, function(p: any, q: any)
 		return if p[1] == q[1] then p[2] < q[2] else p[1] < q[1]
 	end)
 	for _, one in list do
@@ -1259,6 +1260,7 @@ local function gather(S: State)
 end
 
 -- Решение одного зверя: куда теперь. true, если пошёл.
+Walk.rest = function() end -- сервер отдаёт здесь кадр: одно решение бывает длиннее отведённого
 local function decide(S: State, a: Pet): boolean
 	local F, b, D, r = S.F, a.body, S.F.D, S.r
 	local from = cell(a.qx, a.qz)
@@ -1276,12 +1278,17 @@ local function decide(S: State, a: Pet): boolean
 	end
 	local tries, goals, crowd = 0, {} :: { Goal }, 0 -- crowd: сколько дорог закрыли соседи, а не вещи
 	local function go(g: Goal, soon: boolean?): boolean
+		Walk.rest()
 		for i = 1, 3 do
 			if i < 3 and (D[g.k] < rhos[i] or D[from] < rhos[i]) then
 				continue
 			end
-			local f = floods[i] or Walk.flood(F, from, rhos[i], goals)
-			floods[i] = f
+			local f = floods[i]
+			if not f then
+				f = Walk.flood(F, from, rhos[i], goals :: any)
+				floods[i] = f
+				Walk.rest()
+			end
 			if f.cost[g.k] == math.huge then
 				continue
 			end
@@ -1339,7 +1346,7 @@ local function decide(S: State, a: Pet): boolean
 			end
 			local trail: { Point } = {}
 			local l = legs[#legs]
-			local far, px, pz = 0, nil, nil
+			local far, px, pz = 0, nil :: any, nil :: any
 			for t = l.b, l.a, -0.1 do -- до первого места, где можно развернуться, но не дальше 16
 				local x, z, w = along(l, t)
 				far += if px then sqrt((x - px) ^ 2 + (z - pz) ^ 2) else 0
@@ -1456,6 +1463,7 @@ local function decide(S: State, a: Pet): boolean
 	-- Пешком некуда: прыгает через то, что ему не выше груди. Сперва прямо к вещи, потом просто на свободное место.
 	local most = if a.fail >= 3 then 16 else b.tall * 0.55 + 3
 	local function hop(x: number, z: number, yaw: number): boolean
+		Walk.rest()
 		local parts = table.clone(before)
 		local by = spin(atan2(x0 - x, z0 - z)) -- развернулся и прыгнул, а в тесноте разворот в воздухе
 		if by then
@@ -1807,7 +1815,7 @@ function Walk.call(S: State, t: Decor.Thing, now: number): boolean
 			table.insert(order, { max(0, finish(a) - at) + sqrt((x - tx) ^ 2 + (z - tz) ^ 2) / a.body.run, a })
 		end
 	end
-	table.sort(order, function(p, q)
+	table.sort(order, function(p: any, q: any)
 		return p[1] < q[1]
 	end)
 	S.meetAt = max(S.meetAt, at + 12)
@@ -1834,7 +1842,12 @@ function Walk.call(S: State, t: Decor.Thing, now: number): boolean
 	S.t, S.fresh, S.eager = at, nil, nil
 	return went
 end
--- Гость из упряжки спрыгивает с настила на площадку у калитки. n: который он в упряжке, k: во сколько раз больше дворового. now: секунда двора.
+-- Состав двора меняется с этой секунды: остальные решают дальше заново.
+function Walk.again(S: State, now: number)
+	forget(S, tick(now + LEAD))
+end
+-- Гость из упряжки спрыгивает с настила на площадку у калитки. n: который он в упряжке, k: во сколько раз больше дворового. Встанет там через JUMP секунд: прыжок рисует экран.
+Walk.JUMP = 2.4
 function Walk.guest(S: State, one: { s: string, m: string, g: string? }, n: number, k: number, now: number): boolean
 	local at = tick(now + LEAD)
 	k = math.round(k * 1000) / 1000
@@ -1860,8 +1873,8 @@ function Walk.guest(S: State, one: { s: string, m: string, g: string? }, n: numb
 	end
 	forget(S, at) -- остальные решают дальше уже при нём
 	table.insert(S.pets, {
-		role = "visit", s = one.s, m = one.m, g = one.g or "", n = n, k = k, body = b, legs = {}, acts = {}, x = qx(0), z = qz(Walk.PAD), w = 0, from = at, cur = nil,
-		next = at + 0.6, last = {}, fail = 0, stuck = nil, trail = nil, qx = qx(0), qz = qz(Walk.PAD), guest = { till = at + 26, seen = 0 }, away = nil, been = {}, chance = 0.6,
+		role = "visit", s = one.s, m = one.m, g = one.g or "", n = n, k = k, body = b, legs = {}, acts = {}, x = qx(0), z = qz(Walk.PAD), w = 0, from = tick(at + Walk.JUMP), cur = nil,
+		next = at + Walk.JUMP + 0.6, last = {}, fail = 0, stuck = nil, trail = nil, qx = qx(0), qz = qz(Walk.PAD), guest = { till = at + Walk.JUMP + 26, seen = 0 }, away = nil, been = {}, chance = 0.6,
 	})
 	return true
 end

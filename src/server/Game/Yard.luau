@@ -1,5 +1,5 @@
 --!strict
--- Дворы: кого и где гладят. Сервер сам считает, где сейчас питомец (Shared/Yard), и пускает только того, кто рядом.
+-- Дворы: кого и где гладят. Сервер сам знает, где питомец в эту секунду (Paths, Walk.place), и пускает только того, кто рядом.
 -- Пока гладят, часы двора стоят: отметка "Yard" у хозяина. Награды за это нет.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -7,12 +7,13 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rules = require(Shared.Yard)
 local Plots = require(Shared.Plots)
-local Trek = require(Shared.Trek)
+local Walk = require(Shared.Walk)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local P = require(script.Parent.Profile)
 local Duels = require(script.Parent.Duels)
 local Runs = require(script.Parent.Runs)
 local Drill = require(script.Parent.Drill)
+local Paths = require(script.Parent.Paths)
 local Push = require(script.Parent.Push)
 
 local T = Net.T
@@ -29,20 +30,29 @@ local Yard = {
 }
 local HELLO = 6 -- столько двор встречает хозяина после заезда
 local hands: { [Player]: number } = {} -- до какого времени рука занята
-type Touch = { owner: Player, clock: number, from: number, time: number, s: string, met: boolean } -- met: поглаживание, а не игра
+type Touch = { owner: Player, clock: number, from: number, time: number, s: string, met: boolean } -- clock: секунда, на которой стоит двор, met: поглаживание, а не игра
 local touches: { [Player]: Touch } = {} -- кто кого сейчас гладит
 local turns: { [Player]: number } = {} -- номер остановки двора: старая не должна отпустить новую
 
 local function plotOf(owner: Player): number
 	return (owner:GetAttribute("Plot") :: number?) or 0
 end
+local function mark(owner: Player): string?
+	return owner:GetAttribute("Yard") :: string?
+end
+-- Двор замирает на секунде clock, через time сцена кончается, звери расходятся по местам, и часы идут дальше с той же секунды.
 local function stop(owner: Player, clock: number, time: number, hello: boolean?)
 	local turn = (turns[owner] or 0) + 1
 	turns[owner] = turn
-	owner:SetAttribute("Yard", string.format("0:%.3f", clock) .. (if hello then "h" else ""))
+	owner:SetAttribute("Yard", Rules.hold(mark(owner), clock, if hello then "h" else ""))
 	Yard.delay(time, function()
 		if turns[owner] == turn and owner.Parent then
-			owner:SetAttribute("Yard", Rules.go(plotOf(owner), clock, Yard.now()))
+			owner:SetAttribute("Yard", Rules.hold(mark(owner), clock, "o"))
+			Yard.delay(Rules.BACK, function()
+				if turns[owner] == turn and owner.Parent then
+					owner:SetAttribute("Yard", Rules.go(clock, Yard.now()))
+				end
+			end)
 		end
 	end)
 end
@@ -61,35 +71,40 @@ local function met(player: Player, s: string)
 	end
 end
 
-local function pet(player: Player, id: number, role: string, n: number, x: number, z: number, yaw: number)
+local NEAR = 6 -- настолько зверь на экране гостя может расходиться с планом
+-- stop: на какой секунде плана гость остановил двор, x z yaw: где и как встанет сцена.
+local function pet(player: Player, id: number, role: string, n: number, x: number, z: number, yaw: number, want: number)
 	local owner = Duels.find(id)
 	local at = Yard.place(player)
 	local now = Yard.now()
-	if not owner or not at or not Rules.LIFE[role] or plotOf(owner) == 0 or not free(player) or now < (hands[player] or 0) then
+	if not owner or not at or plotOf(owner) == 0 or not free(player) or now < (hands[player] or 0) then
 		return
 	end
-	local who: string? = nil
-	for _, one in Rules.home(Trek.landed((owner:GetAttribute("Home") :: string?) or "", owner:GetAttribute("Down") :: string?, now)) do
-		who = if one.role == role then one.s else who
+	local tracks = Paths.tracks(owner)
+	local c = Rules.clock(mark(owner), now)
+	-- Занят другим гостем. Встреча хозяина после заезда не мешает.
+	if c.held and c.flag ~= "h" then
+		return
+	end
+	local clock = if c.held then c.stop :: number elseif want > c.t - 0.3 and want < c.t + 4 and math.abs(Walk.calm(tracks, want) - want) < 0.01 then want else Walk.calm(tracks, c.t + 0.5)
+	local who: string?, px, pz = nil, 0, 0
+	for _, one in tracks do
+		if one.role == role and role ~= "visit" and Walk.here(one, clock) then
+			who, px, pz = one.s, Walk.place(one, clock)
+		end
 	end
 	local long = who and Rules.time(who, n)
 	if not who or not long then
 		return
 	end
-	local clock, held = Rules.clock(plotOf(owner), owner:GetAttribute("Yard") :: string?, now)
-	-- Занят другим гостем. Встреча хозяина после заезда не мешает.
-	if held and string.sub(owner:GetAttribute("Yard") :: string, -1) ~= "h" then
-		return
-	end
-	local px, pz = Rules.place(role, clock)
 	local me = Plots.yard(plotOf(owner)):PointToObjectSpace(at)
-	if (Vector3.new(me.X - x, 0, me.Z - z)).Magnitude > Rules.REACH + 20 or (Vector3.new(x - px, 0, z - pz)).Magnitude > 34 then -- после сцены зверь ещё догоняет свой путь: место считается от гостя
+	if (Vector3.new(me.X - x, 0, me.Z - z)).Magnitude > Rules.REACH + 20 or (Vector3.new(x - px, 0, z - pz)).Magnitude > NEAR then
 		return
 	end
-	local time = Rules.TURN + long
+	local time = (if n == Rules.CLOSE then 0 else Rules.TURN) + long + math.max(0, clock - c.t)
 	hands[player] = now + time
 	stop(owner, clock, time + 0.4)
-	local touch: Touch = { owner = owner, clock = clock, from = now, time = time, s = who, met = n < Rules.TREAT }
+	local touch: Touch = { owner = owner, clock = clock, from = now, time = time, s = who, met = n > 0 and n < Rules.TREAT }
 	touches[player] = touch
 	Yard.delay(time, function()
 		if touches[player] == touch then
@@ -122,11 +137,10 @@ end
 
 local function watch(player: Player)
 	player:GetAttributeChangedSignal("Running"):Connect(function()
-		local plot = plotOf(player)
-		if player:GetAttribute("Running") ~= true and plot > 0 then
-			local clock, held = Rules.clock(plot, player:GetAttribute("Yard") :: string?, Yard.now())
-			if not held then
-				stop(player, clock, HELLO, true)
+		if player:GetAttribute("Running") ~= true and plotOf(player) > 0 then
+			local c = Rules.clock(mark(player), Yard.now())
+			if not c.held then
+				stop(player, Walk.calm(Paths.tracks(player), c.t + 0.5), HELLO, true)
 			end
 		end
 	end)
@@ -134,7 +148,7 @@ end
 
 function Yard.Init()
 	local num = T.number(-200, 200)
-	Net.Listen("Yard.Pet", { rate = { burst = 3, perSecond = 1 }, args = { T.integer(0, 2 ^ 53), T.string(12), T.integer(1, 9), num, num, num }, handler = pet })
+	Net.Listen("Yard.Pet", { rate = { burst = 3, perSecond = 1 }, args = { T.integer(0, 2 ^ 53), T.string(12), T.integer(0, 9), num, num, num, T.number(-1e12, 1e12) }, handler = pet })
 	Net.Listen("Yard.Leave", { rate = { burst = 3, perSecond = 1 }, args = {}, handler = leave })
 	Push("Yard.Petted")
 	Push("Yard.Left")
