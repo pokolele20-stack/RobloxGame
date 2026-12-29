@@ -113,6 +113,8 @@ local function visitor(player: Player, y: Yard, now: number)
 	local k = math.min(pet.size * grown, 24) / ((6 + (pet.size - 6) * 0.55) * PetData.grown(10)) -- рост на дорожке к росту во дворе, как в CampView
 	if Walk.guest(y.S, { s = s :: string, m = m :: string, g = g }, y.turn, k, now) then
 		y.goal, y.hurry = now + SOON, true
+	else
+		y.visitAt = now + 4 -- площадка занята или велик для неё: скоро попробует следующий
 	end
 end
 
