@@ -49,7 +49,7 @@ end
 -- Струя с брызгами там, куда попала.
 local function wash(k: any, b: any, a: number, z: number, from: any, to: any, up: number)
 	k:cue(a, "spout", 1)
-	local on, off = b:jet(a, z, from, to, up, 0.8, nil, 13)
+	local on, off = b:jet(a, z, from, to, up, 1.05, nil, 16)
 	b:spray(on, off, 0.13, to, 5, "water", { speed = 10 })
 	return on, off
 end

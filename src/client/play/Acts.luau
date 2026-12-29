@@ -278,7 +278,7 @@ function Acts.lay(k: any, point: string, plan: Plan, a: number, hit: number, c: 
 end
 
 -- Чем этот зверь любит трогать вещи: первое в списке ближе к его повадке, если неудобно, берёт следующее.
-local OWN: { [string]: { string } } = { frost_narwhal = { "chin", "nose" }, toxic_angler = { "chin", "nose" }, star_anomalocaris = { "armL", "nose" }, crystal_dragon = { "nose", "chin" } }
+local OWN: { [string]: { string } } = { yeti_king = { "paw", "nose" }, frost_narwhal = { "chin", "nose" }, toxic_angler = { "chin", "nose" }, star_anomalocaris = { "armL", "nose" }, crystal_dragon = { "nose", "chin" } }
 local WAYS: { [string]: { string } } = {
 	hop = { "armL", "nose" }, paw = { "paw", "brow", "nose" }, hoof = { "paw", "brow", "nose" }, heavy = { "trunk", "nose", "brow" }, low = { "armL", "nose", "brow" },
 	hand = { "armL", "paw", "nose", "brow" }, bird = { "nose", "brow" }, fly = { "nose", "brow" }, tent = { "tentAL", "nose" },
