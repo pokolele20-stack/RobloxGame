@@ -102,7 +102,7 @@ local function up(k: any, t: number, fit: number, yaw: number): number
 	if abs(home.X) < 3 and not light then -- лезет: спереди по льду, сзади по ступеням
 		local x, z = spot(face)
 		on = k:climb(t, x, z, TOP, face, if home.Z < 0 then 2 else 2.2)
-		k:pose(t, t + 0.2, on - 0.25, on, { neck = 0.08, ears = -0.3, tail = 0.4, lift = -0.03 })
+		k:pose(t, t + 0.2, on - 0.25, on, { neck = 0.35, head = 0.1, ears = -0.3, tail = 0.4, lift = -0.03 })
 	else
 		local x, z = spot(face)
 		local high = 1.4 + 0.05 * k.h
@@ -341,10 +341,12 @@ local function giant(k: any): any
 		local horn = k:has("trunk")
 		local up = b + (if horn then 1.25 else 0.95)
 		local s = k:last()
-		local back = Acts.room(k, s[2], s[3], s.yaw, 1.5)
+		local paws = max(1.5, edge + 0.4 + 0.5 * k.len - min(k.foot.front, k.foot.toe) - s[3]) -- вытянутые передние не должны лечь в горку
+		local back = Acts.room(k, s[2], s[3], s.yaw, paws)
 		k:skid(a, b - a, s[2], s[3] + back, s.yaw)
 		sit(k, a, b, up + 0.05, up + 0.45, if horn then 0.85 else 0.62, { 0.3, -0.45, -0.5 })
 		k:pose(a, a + 0.2, b - 0.1, b + 0.05, { neck = 0.2, head = -0.1 })
+		k:pose(a - 0.05, a + 0.12, a + 0.2, b + 0.1, { F = { 0.4, 0.2, 0 } }) -- лапу сперва вверх и к себе: горка ещё перед ней
 		k:pose(b - 0.02, b + 0.08, b + 0.12, b + 0.35, { neck = -0.22, chest = -0.08, lift = -0.012, ears = -0.6, tail = 0.4 }) -- клюнул носом от удара
 		if horn then
 			Acts.trumpet(k, b + 0.42, b) -- сел и затрубил от обиды
