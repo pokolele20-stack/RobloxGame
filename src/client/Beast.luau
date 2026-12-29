@@ -195,7 +195,7 @@ local function sort(rig: any): any
 		for _, x in list do
 			if x.depth >= (from or 0) then
 				local own = w * big / (1 + 0.16 * x.depth)
-				table.insert(soft, { p = x, name = x.name, dir = x.dir, mass = x.dir:Dot(x.dir) + 0.6, deep = x.depth > 0, ww = own * own, zz = 2 * z * own, g = g, x = ZERO, v = ZERO, acc = nil :: Vector3?, up = nil })
+				table.insert(soft, { p = x, name = x.name, dir = x.dir, mass = x.dir:Dot(x.dir) + 0.6, deep = x.depth > 0, ww = own * own, zz = 2 * z * own, g = g, x = ZERO, v = ZERO, acc = nil :: Vector3?, up = nil, wing = false })
 			end
 		end
 	end
@@ -208,6 +208,9 @@ local function sort(rig: any): any
 	spring(kind.Tent, if aft then 10 else 18, 0.4, 0.35) -- короткие передние щупальца успевают сжаться за время приседа
 	spring(kind.Fin, 15, 0.4, 0.25)
 	spring(kind.Wing, 24, 0.55, 0.06, 1)
+	for _, s in soft do
+		s.wing = s.p.name and string.sub(s.p.name, 1, 4) == "Wing"
+	end
 	spring(kind.Other, 12, 0.26, 0.45)
 	local at: { [number]: any } = {}
 	for _, s in soft do
@@ -1059,7 +1062,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		o.slide *= 1 - jump
 		o.jaw += (-0.45 - o.jaw) * jump * (if tau and tau > 0 and tau < 1 then (if soar then 0.5 else 1) else 0.3)
 		o.ears += (-0.9 * j.pitch - 0.3 - o.ears) * jump
-		o.beat = j.beat
+		o.beat = if act then o.beat + (j.beat - o.beat) * jump else j.beat
 		if b.jump ~= "leap" then
 			o.arms += (j.arms - o.arms) * jump
 		end
@@ -1352,11 +1355,11 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	a.turnWas = a.turn
 	local steps = if dt > 0.022 then 2 else 1
 	local sd = dt / steps
-	local jolt = V3(0, spin, 0)
+	local jolt, tight = V3(0, spin, 0), V3(0, if act and act.face then spin * 0.25 else spin, 0) -- в сцене крылья прижаты: разворот у вещи их не раскидывает
 	for _ = 1, steps do
 		for _, s in b.soft do
 			local v, was = s.v, s.x
-			local force = (s.dir:Cross(-push) / s.mass - jolt) * s.g
+			local force = (s.dir:Cross(-push) / s.mass - (if s.wing then tight else jolt)) * s.g
 			local acc: any = s.ww * ((pose[s.name] or ZERO) - was) - s.zz * v + vector.clamp(force :: any, -MOST, MOST) :: any
 			local up = s.up
 			if up and up.acc and s.deep then

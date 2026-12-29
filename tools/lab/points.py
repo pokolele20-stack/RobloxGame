@@ -38,7 +38,7 @@ for s in sorted(pets):
         if m.any(): q = p[m]; put(key, last, q[np.linalg.norm(q - base, axis=1).argmax()])
     end('trunk', r'Trunk\d?', 0); end('tail', next((x for x in (r'Tail\d?', r'TailA\d?', r'TailAL\d?', r'TailL\d?', r'Spine\d', r'Abdo\d') if any(re.fullmatch(x, y) for y in names)), 'none'), 0)
     for side in 'LR':
-        for key, pats in (('arm', (rf'Arm{side}\d', rf'Claw{side}\d')), ('fin', (rf'FinA{side}\d', rf'Fin{side}\d', rf'FinA{side}', rf'WingF{side}\d', rf'Wing{side}\d', rf'FinB{side}\d')), ('horn', (rf'Horn{side}',))):
+        for key, pats in (('arm', (rf'Arm{side}\d', rf'Claw{side}\d') + ((rf'LegF{side}\d',) if s == 'candy_hippocampus' else ())), ('fin', (rf'FinA{side}\d', rf'Fin{side}\d', rf'FinA{side}', rf'WingF{side}\d', rf'Wing{side}\d', rf'FinB{side}\d')), ('horn', (rf'Horn{side}',))):
             pat = next((x for x in pats if any(re.fullmatch(x, y) for y in names)), None)
             if pat: end(key + side, pat, 0)
         for letter in 'ABCD': end(f'tent{letter}{side}', rf'Tent{letter}{side}\d?', 0)

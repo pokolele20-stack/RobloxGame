@@ -565,7 +565,7 @@ function K:finish(from: number): number
 	if turn < 1 then
 		self:move(if self.kind == "heavy" or self.temper == "proud" or self.temper == "stern" then "tilt" else "shake", from, 0.95, 0.8)
 	else -- голова поворачивается первой, хвост последним
-		self:pose(from, from + 0.3, t - 0.3, t + 0.2, { ears = 0.4, tail = 0.35, neck = 0.08 })
+		self:pose(from, from + 0.3, t - 0.3, t + 0.2, { ears = 0.4, tail = if self.body.back > 0.75 * self.h then 1.1 else 0.35, neck = 0.08, fold = 0.9 })
 		self:move("yard_wag", t - 0.45, 0.8, 0.7)
 	end
 	self:look(from, "owner", 0.95)
