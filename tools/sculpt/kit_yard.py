@@ -26,15 +26,15 @@ def ground(m, away):
             for e in EDGE:
                 if abs(d - e) < cell * .5 and 0 < i < len(Z) - 1 and 0 < j < len(X) - 1:
                     g = np.array((away(x + .1, z) - away(x - .1, z), away(x, z + .1) - away(x, z - .1))) / .2; k = (e - d) / max(g @ g, .3); x, z = x + np.clip(g[0] * k, -.82, .82), z + np.clip(g[1] * k, -.82, .82); break
-            row.append(at(x, z, FLOOR - .05 * ((i * 7 + j * 3) % 4) / 3))     # рябь в 5 сотых: иначе сборка сольёт поле в длинные треугольники и тени поползут
+            row.append(at(x, z, FLOOR - .05 * ((i * 7919 ^ j * 6151) % 7) / 6))     # рябь в 5 сотых: иначе сборка сольёт поле в длинные треугольники и тени поползут
         G.append(row)
     def color(i, j, c, n): d = away(-c[0], c[1]); return 'Path' if d < EDGE[0] else 'Snow2' if d < EDGE[1] else 'Snow'
     m.net(G, color, 'round')
     rim = G[0] + [r[-1] for r in G[1:]] + G[-1][-2::-1] + [r[0] for r in G[-2::-1]]; m.net([[p, A(p[0], p[1], -.4)][::-1] for p in rim], 'Snow2', 'edge')     # борт по кругу: снаружи двор не пустой
 def field(blobs):
-    """Поле двора: снег по краям и островками, дорога от входа и от калитки открыта."""
+    """Поле двора: снег по краям и островками, у входа и у калитки он сходит на нет."""
     def away(x, z):
-        gate = min(max(abs(x) - 7.5, z - 9), max(abs(x) - 7.5, 90 - z)); d = min(max(abs(x) - 28.4, 3.2 - z, z - 94.2), gate) + .75 * math.sin(x * .5 + 1.7 * math.sin(z * .37)) * math.cos(z * .41)
+        w = 4.4 * min(1, max(0, (abs(x) - 7) / 13)) - .9; d = max(abs(x) - 28.4, w - z, z - 98 + w) +  .75 * math.sin(x * .5 + 1.7 * math.sin(z * .37)) * math.cos(z * .41)
         return max([d] + [r + .35 * math.sin(2 * math.atan2(z - b, x - a) + a) - math.hypot(x - a, z - b) for a, b, r in blobs])
     return away
 def put(m, f, x, z, yaw=0.0, k=1.0, y=FLOOR): n0 = len(m.t); f(m); m.turn(n0, (0, 0, yaw), at(x, z, y), k)     # yaw в градусах, 0: лицом к дороге

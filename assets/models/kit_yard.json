@@ -2,7 +2,7 @@
  "id": "kit_yard",
  "kit": true,
  "assetId": 92736492157270,
- "mark": "10e16f940cc9",
+ "mark": "d7d9cb5851a4",
  "slots": {
   "Snow": "#F6FBFF",
   "Snow2": "#C4DCFB",
@@ -66,7 +66,7 @@
      0.0
     ]
    },
-   "tris": 5508
+   "tris": 5837
   },
   "court_2": {
    "size": [
@@ -81,7 +81,7 @@
      0.0
     ]
    },
-   "tris": 9552
+   "tris": 10037
   },
   "court_3": {
    "size": [
@@ -96,7 +96,7 @@
      0.0
     ]
    },
-   "tris": 13336
+   "tris": 13881
   },
   "print_paw": {
    "size": [
