@@ -179,6 +179,108 @@ local function under(g: G, x: number, d: number, wide: number): number
 	return long * (1 - step(math.abs(x - g.ride.x - (g.data.shove or 0)), wide, wide + 9))
 end
 
+-- Что он делает у себя до удара: ворочает пнём, отряхивается, нюхает, болтает лапами над норой. t: часы первой атаки, у второй они идут быстрее.
+local function life(g: G, t: number, clock: number)
+	-- Пень ворочается, глаза из-под него смотрят влево и вправо.
+	local stir = math.clamp((t + 4.8) / 0.2, 0, 1) * math.clamp((-4.4 - t) / 0.2, 0, 1)
+	add(g, "Hat", 0, 0, math.sin(clock * 34) * 7 * stir)
+	local spy = math.clamp((t + 4.15) / 0.1, 0, 1) * math.clamp((-3.7 - t) / 0.1, 0, 1)
+	if spy > 0 then
+		local a = math.sin((t + 4.15) * 13)
+		add(g, "Head", 0, a * 24 * spy, a * 4 * spy)
+		add(g, "EyeL", 0, a * 16 * spy)
+		add(g, "EyeR", 0, a * 16 * spy)
+	end
+	-- Отряхивается: волна идёт от плеч к носу, пень догоняет.
+	local wag = math.clamp((t + 2.62) / 0.12, 0, 1) * math.clamp((-1.95 - t) / 0.25, 0, 1)
+	if wag > 0 then
+		local a, b = math.sin((t + 2.62) * 25), math.sin((t + 2.62) * 25 - 0.9)
+		add(g, "Chest", 0, a * 6 * wag, a * 5 * wag)
+		add(g, "Neck", 0, a * 12 * wag, a * 9 * wag)
+		add(g, "Head", 0, b * 20 * wag, b * 14 * wag)
+		add(g, "LidL", -50 * wag)
+		add(g, "LidR", -50 * wag)
+	end
+	-- Нюхает: нос-звезда дёргается, голова ведёт следом.
+	local sniff = math.clamp((t + 1.9) / 0.1, 0, 1) * math.clamp((-1.3 - t) / 0.15, 0, 1)
+	if sniff > 0 then
+		local a = math.max(0, math.sin((t + 1.9) * 31))
+		add(g, "Nose", -8 * a * sniff, 0, 0, 0, 0.14 * a * sniff, -0.16 * a * sniff)
+		add(g, "Head", 5 * a * sniff)
+	end
+	-- Задние лапы болтаются над норой.
+	local kick = math.clamp((t + 0.92) / 0.06, 0, 1) * math.clamp((-0.5 - t) / 0.06, 0, 1)
+	if kick > 0 then
+		local a = math.sin((t + 0.92) * 40)
+		add(g, "LegL1", 34 * a * kick)
+		add(g, "LegR1", -34 * a * kick)
+		add(g, "LegL2", -30 * math.max(0, a) * kick)
+		add(g, "LegR2", -30 * math.max(0, -a) * kick)
+		add(g, "Body", 0, 5 * a * kick)
+	end
+	if t > -1.44 and t < -1.18 then
+		add(g, "Head", math.sin(clock * 60) * 1.1)
+	end
+end
+
+-- Бегущий ход к бугру i: вал из четырёх костей едет по дуге, гонит комья и траву.
+local function hump(g: G, i: number, run: { number }, clock: number)
+	local t, k = g.t, g.rig.scale
+	local u = math.clamp((t - run[1]) / (run[2] - run[1]), 0, 1)
+	u = u ^ 1.1
+	local fall = math.clamp((t - run[2]) / 0.16, 0, 1)
+	local bones = { "HumpA", "HumpB", "HumpC", "HumpD" }
+	local x1, d1 = route(g, i, u)
+	local x0, d0 = route(g, i, math.max(0, u - 0.02))
+	local head = Vector3.new(x1, 0, d1)
+	local back = Vector3.new(x0 - x1, 0, d0 - d1)
+	back = if back.Magnitude > 0.01 then back.Unit else Vector3.new(1, 0, 0)
+	local seek = u
+	local deep = 0 -- чему ещё нет места на дуге, то под землёй: хвост не торчит из ямы назад
+	for n, name in bones do
+		-- Каждая следующая кость едет по той же дуге на своём расстоянии позади.
+		local x, d = head.X, head.Z
+		if n > 1 then
+			local need = 3.4 * k
+			local px, pd = x, d
+			while need > 0 and seek > 0 do
+				seek = math.max(0, seek - 0.02)
+				local nx, nd = route(g, i, seek)
+				local long = math.sqrt((nx - px) ^ 2 + (nd - pd) ^ 2)
+				if long >= need then
+					nx, nd = px + (nx - px) * need / long, pd + (nd - pd) * need / long
+					seek += 0.02 * (1 - need / long)
+				end
+				need -= long
+				px, pd = nx, nd
+			end
+			if need > 0 then
+				px, pd = px + back.X * need, pd + back.Z * need
+				deep -= 5 + need
+			end
+			back = Vector3.new(px - x, 0, pd - d).Unit
+			x, d = px, pd
+		end
+		local wave = math.sin(clock * 34 - n * 1.5)
+		-- Хвост вала ещё под норой, а по краю дороги вал ниже: бугор там не выше метки. Под упряжкой только дрожит земля.
+		local young = math.clamp((t - run[1]) / 0.06, 0, 1)
+		local up = -15 * (1 - young) - (if i == 1 then 4 * step(-math.abs(x), -34, -22) else 6.5) - 18 * under(g, x, d, 11) - 16 * fall + wave * 0.8 + deep
+		local at = Path.frame(d, x, math.min(0.2, Giants.floor(x)) + up)
+		local look = Path.frame(d - back.Z, x - back.X, math.min(0.2, Giants.floor(x)) + up).Position
+		g.fixed[name] = CFrame.lookAt(at.Position, look) * CFrame.Angles(wave * 0.04, 0, math.sin(clock * 27 - n) * 0.07)
+		head = Vector3.new(x, 0, d)
+	end
+	if i == 1 then
+		Giants.shake(d1, x1, 34, 0.7) -- кусты и бортик вздрагивают, когда он проходит мимо
+	end
+	if fall == 0 then
+		local nose = Path.frame(d1 - back.Z * 4, x1 - back.X * 4, 0)
+		puff(g, "trail", nose * CFrame.new(0, 3, 0), 0.1)
+		puff(g, "spray", nose * CFrame.new(0, 7, 0), 0.08)
+		puff(g, "turf", nose * CFrame.new(0, 7, 0), 0.08)
+	end
+end
+
 local look: Giants.Look = {
 	id = "giant_mole", height = 43.5, x = HOME, d = 17, yaw = 30, reach = 0, turn = 1.24, sole = 1.1,
 	poses = poses,
@@ -257,46 +359,7 @@ local look: Giants.Look = {
 		add(g, "Chest", 0.8 * breath)
 		add(g, "Head", -0.7 * math.sin(clock * 2.4 - 0.7))
 		if g.track == "main" then
-			-- Пень ворочается, глаза из-под него смотрят влево и вправо.
-			local stir = math.clamp((t + 4.8) / 0.2, 0, 1) * math.clamp((-4.4 - t) / 0.2, 0, 1)
-			add(g, "Hat", 0, 0, math.sin(clock * 34) * 7 * stir)
-			local spy = math.clamp((t + 4.15) / 0.1, 0, 1) * math.clamp((-3.7 - t) / 0.1, 0, 1)
-			if spy > 0 then
-				local a = math.sin((t + 4.15) * 13)
-				add(g, "Head", 0, a * 24 * spy, a * 4 * spy)
-				add(g, "EyeL", 0, a * 16 * spy)
-				add(g, "EyeR", 0, a * 16 * spy)
-			end
-			-- Отряхивается: волна идёт от плеч к носу, пень догоняет.
-			local wag = math.clamp((t + 2.62) / 0.12, 0, 1) * math.clamp((-1.95 - t) / 0.25, 0, 1)
-			if wag > 0 then
-				local a, b = math.sin((t + 2.62) * 25), math.sin((t + 2.62) * 25 - 0.9)
-				add(g, "Chest", 0, a * 6 * wag, a * 5 * wag)
-				add(g, "Neck", 0, a * 12 * wag, a * 9 * wag)
-				add(g, "Head", 0, b * 20 * wag, b * 14 * wag)
-				add(g, "LidL", -50 * wag)
-				add(g, "LidR", -50 * wag)
-			end
-			-- Нюхает: нос-звезда дёргается, голова ведёт следом.
-			local sniff = math.clamp((t + 1.9) / 0.1, 0, 1) * math.clamp((-1.3 - t) / 0.15, 0, 1)
-			if sniff > 0 then
-				local a = math.max(0, math.sin((t + 1.9) * 31))
-				add(g, "Nose", -8 * a * sniff, 0, 0, 0, 0.14 * a * sniff, -0.16 * a * sniff)
-				add(g, "Head", 5 * a * sniff)
-			end
-			-- Задние лапы болтаются над норой.
-			local kick = math.clamp((t + 0.92) / 0.06, 0, 1) * math.clamp((-0.5 - t) / 0.06, 0, 1)
-			if kick > 0 then
-				local a = math.sin((t + 0.92) * 40)
-				add(g, "LegL1", 34 * a * kick)
-				add(g, "LegR1", -34 * a * kick)
-				add(g, "LegL2", -30 * math.max(0, a) * kick)
-				add(g, "LegR2", -30 * math.max(0, -a) * kick)
-				add(g, "Body", 0, 5 * a * kick)
-			end
-			if t > -1.44 and t < -1.18 then
-				add(g, "Head", math.sin(clock * 60) * 1.1)
-			end
+			life(g, t, clock)
 		elseif g.track == "hit" and g.since > 0.6 and g.since < 2.3 then
 			local a = math.sin(g.since * 21)
 			add(g, "Chest", 4 * a)
@@ -324,59 +387,7 @@ local look: Giants.Look = {
 			for i, run in RUNS do
 				if t > run[1] and t < run[2] + 0.16 then
 					shown = true
-					local u = math.clamp((t - run[1]) / (run[2] - run[1]), 0, 1)
-					u = u ^ 1.1
-					local fall = math.clamp((t - run[2]) / 0.16, 0, 1)
-					local bones = { "HumpA", "HumpB", "HumpC", "HumpD" }
-					local x1, d1 = route(g, i, u)
-					local x0, d0 = route(g, i, math.max(0, u - 0.02))
-					local head = Vector3.new(x1, 0, d1)
-					local back = Vector3.new(x0 - x1, 0, d0 - d1)
-					back = if back.Magnitude > 0.01 then back.Unit else Vector3.new(1, 0, 0)
-					local seek = u
-					local deep = 0 -- чему ещё нет места на дуге, то под землёй: хвост не торчит из ямы назад
-					for n, name in bones do
-						-- Каждая следующая кость едет по той же дуге на своём расстоянии позади.
-						local x, d = head.X, head.Z
-						if n > 1 then
-							local need = 3.4 * k
-							local px, pd = x, d
-							while need > 0 and seek > 0 do
-								seek = math.max(0, seek - 0.02)
-								local nx, nd = route(g, i, seek)
-								local long = math.sqrt((nx - px) ^ 2 + (nd - pd) ^ 2)
-								if long >= need then
-									nx, nd = px + (nx - px) * need / long, pd + (nd - pd) * need / long
-									seek += 0.02 * (1 - need / long)
-								end
-								need -= long
-								px, pd = nx, nd
-							end
-							if need > 0 then
-								px, pd = px + back.X * need, pd + back.Z * need
-								deep -= 5 + need
-							end
-							back = Vector3.new(px - x, 0, pd - d).Unit
-							x, d = px, pd
-						end
-						local wave = math.sin(clock * 34 - n * 1.5)
-						-- Хвост вала ещё под норой, а по краю дороги вал ниже: бугор там не выше метки. Под упряжкой только дрожит земля.
-						local young = math.clamp((t - run[1]) / 0.06, 0, 1)
-						local up = -15 * (1 - young) - (if i == 1 then 4 * step(-math.abs(x), -34, -22) else 6.5) - 18 * under(g, x, d, 11) - 16 * fall + wave * 0.8 + deep
-						local at = Path.frame(d, x, math.min(0.2, Giants.floor(x)) + up)
-						local look = Path.frame(d - back.Z, x - back.X, math.min(0.2, Giants.floor(x)) + up).Position
-						g.fixed[name] = CFrame.lookAt(at.Position, look) * CFrame.Angles(wave * 0.04, 0, math.sin(clock * 27 - n) * 0.07)
-						head = Vector3.new(x, 0, d)
-					end
-					if i == 1 then
-						Giants.shake(d1, x1, 34, 0.7) -- кусты и бортик вздрагивают, когда он проходит мимо
-					end
-					if fall == 0 then
-						local nose = Path.frame(d1 - back.Z * 4, x1 - back.X * 4, 0)
-						puff(g, "trail", nose * CFrame.new(0, 3, 0), 0.1)
-						puff(g, "spray", nose * CFrame.new(0, 7, 0), 0.08)
-						puff(g, "turf", nose * CFrame.new(0, 7, 0), 0.08)
-					end
+					hump(g, i, run, clock)
 				end
 			end
 		end
@@ -566,4 +577,5 @@ for i = 1, 3 do
 		Fx.shake(if i == 3 then 4.5 else 3)
 	end })
 end
+look.kin = { life = life, hump = hump, under = under, bust = BUST }
 return look

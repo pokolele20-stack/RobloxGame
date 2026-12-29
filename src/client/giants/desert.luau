@@ -123,6 +123,17 @@ end
 
 local PETALS = { { "FrilA", 0, 1 }, { "FrilBL", -0.85, 0.53 }, { "FrilBR", 0.85, 0.53 }, { "FrilCL", -0.88, -0.47 }, { "FrilCR", 0.88, -0.47 } } :: { { any } }
 
+-- Воротник: open 0 прижат, 1 торчит кольцом. fast: треплет ветром. Заодно шевелятся усы.
+local function frill(g: G, open: number, clock: number, fast: boolean)
+	for n, petal in PETALS do
+		local r = Vector3.new(petal[2], petal[3], 0)
+		local ripple = math.sin(clock * 3.1 + n * 1.3) * 3 + (if fast then math.sin(clock * 40 + n * 2) * 4 else 0)
+		Giants.swing(g, petal[1], Vector3.zAxis:Cross(r), (open - 0.5) * 82 + ripple)
+	end
+	add(g, "FeelL1", math.sin(clock * 2.6) * 6, math.sin(clock * 1.9) * 5)
+	add(g, "FeelR1", math.sin(clock * 2.6 + 1) * 6, -math.sin(clock * 1.9 + 1) * 5)
+end
+
 local function frame(g: G, dt: number)
 	local t, data, k = g.t, g.data, g.rig.scale
 	local clock = (data.clock or 0) + dt
@@ -219,13 +230,7 @@ local function frame(g: G, dt: number)
 	end
 	Giants.squeeze(g, dt, low, high)
 	-- Воротник: в покое полураскрыт на 45 градусов, 0 прижат к шее, 1 торчит кольцом.
-	for n, petal in PETALS do
-		local r = Vector3.new(petal[2], petal[3], 0)
-		local ripple = math.sin(clock * 3.1 + n * 1.3) * 3 + (if w > 0 then math.sin(clock * 40 + n * 2) * 4 else 0)
-		Giants.swing(g, petal[1], Vector3.zAxis:Cross(r), (way[5] - 0.5) * 82 + ripple)
-	end
-	add(g, "FeelL1", math.sin(clock * 2.6) * 6, math.sin(clock * 1.9) * 5)
-	add(g, "FeelR1", math.sin(clock * 2.6 + 1) * 6, -math.sin(clock * 1.9 + 1) * 5)
+	frill(g, way[5], clock, w > 0)
 	-- Песок у нор: вспухает перед рывком, дрожит, пока идёт тело, и оседает следом.
 	local hum = math.sin(clock * 39) * 0.05
 	if away then
@@ -363,4 +368,5 @@ look = {
 		end },
 	},
 }
+look.kin = { neck = neck, heap = heap, boom = boom, frill = frill }
 return look

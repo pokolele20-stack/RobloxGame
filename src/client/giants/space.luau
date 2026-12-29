@@ -347,4 +347,5 @@ local look: Giants.Look = {
 		end },
 	},
 }
+look.kin = { along = along, room = room } -- второму удару: полёт рядом с санями и чистое место у дороги
 return look

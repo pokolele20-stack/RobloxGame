@@ -500,5 +500,6 @@ local look: Giants.Look = {
 			Sound.voice("giant_octopus", if g.hit then "win" else "pain", nil, 0.8)
 		end },
 	},
+	kin = { limb = limb, shapes = SHAPES, flat = FLAT }, -- для второго удара: лапа по семи точкам и позы лап
 }
 return look

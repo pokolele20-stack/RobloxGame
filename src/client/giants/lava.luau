@@ -136,21 +136,12 @@ local function arc(t: number): number
 	return PEAK + (DEEP - PEAK) * u ^ 1.6 -- чуть раньше настоящего: наверху не висит
 end
 
-local function frame(g: G, dt: number)
-	local t, data, k = g.t, g.data, g.rig.scale
-	local clock = (data.clock or 0) + dt
-	data.clock = clock
-	local away = g.track == "hit" or g.track == "miss"
-	if away and g.since > 0.02 and not data.moved then
-		data.moved = true
-		Giants.move(g, Giants.far(g, 3.45), -87, -124)
-		Giants.crush(g, -80, 52, 95, g.at - 36)
-	end
+local function alive(g: G, clock: number, flying: boolean)
+	local t, k = g.t, g.rig.scale
 	-- Дышит: спина ходит вверх и вниз, бока раздаются, ноздри шевелятся, сопка пыхает на выдохе.
 	local calm = if t < -4.3 then 1 else 0.6
 	local rate = if t < -4.3 then 1.9 else 3
 	local breath = math.sin(clock * rate)
-	local flying = g.track == "main" and t > JUMP and t < LAND
 	if not flying then
 		add(g, "Root", 0, 0, 0, 0, breath * 1.3 * calm)
 		add(g, "FlankL", 0, 0, 0, -0.1 * breath)
@@ -166,20 +157,53 @@ local function frame(g: G, dt: number)
 	add(g, "EarL", 0, 0, flick)
 	add(g, "EarR", 0, 0, -flick * 0.6)
 	add(g, "Tail", math.sin(clock * 3.3) * 8, math.sin(clock * 5.1) * 26)
+end
+local function shed(g: G, t: number)
+	local k = g.rig.scale
+	-- Отряхивается, как пёс: волна идёт от морды к хвосту.
+	local shake = step(t, -3.5, -3.36) * (1 - step(t, -3.02, -2.82))
+	if shake > 0 then
+		local a = (t + 3.5) * 34
+		add(g, "Head", 0, 0, math.sin(a) * 24 * shake)
+		add(g, "Chest", 0, 0, math.sin(a - 0.8) * 9 * shake)
+		add(g, "Hip", 0, 0, math.sin(a - 1.8) * 11 * shake)
+		add(g, "CheekL", 0, 0, 0, math.sin(a - 0.7) * 0.4 * shake, math.cos(a - 0.7) * 0.3 * shake)
+		add(g, "CheekR", 0, 0, 0, math.sin(a - 0.7) * 0.4 * shake, -math.cos(a - 0.7) * 0.3 * shake)
+		add(g, "EarL", 0, 0, math.sin(a - 0.6) * 50 * shake)
+		add(g, "EarR", 0, 0, math.sin(a - 0.6) * 50 * shake)
+		puff(g, "shed", g.rig:node("Body") * CFrame.new(0, 1.5 * k, 0), 0.1)
+	end
+end
+-- x: сколько секунд назад озеро всплеснуло, power: насколько высоко.
+local function waves(g: G, clock: number, lake: CFrame, x: number, power: number)
+	local k = g.rig.scale
+	for i, late in { 0, 0.09, 0.04, 0.13 } do
+		-- Языки растут вразнобой, загибаются наружу и опадают в озеро, у каждого меньше полусекунды.
+		local u = math.clamp((x - late) / 0.44, 0, 1)
+		local tall = if u > 0 and u < 1 then math.sin(u ^ 0.6 * math.pi) else 0
+		local q = (i - 1) * math.pi / 2 + 0.3 + math.pi / 8
+		local out = Vector3.new(-math.sin(q), 0, -math.cos(q))
+		g.fixed["Wave" .. i] = lake * CFrame.new(out * (3.9 + 1.6 * u) * k + UP * (-6.4 + 6.9 * tall * power) * k) * CFrame.fromAxisAngle(UP:Cross(out), -0.15 + 0.85 * u * u)
+	end
+	-- Следом по озеру расходится кольцо.
+	local ring = step(x, 0.02, 0.16) * (1 - step(x, 0.3, 0.75))
+	g.fixed.Swell = lake * CFrame.new(0, (-1.5 + 1.6 * ring * power) * k, 0) * CFrame.Angles(math.sin(clock * 21) * 0.05, clock * 0.7, math.cos(clock * 17) * 0.05)
+end
+
+local function frame(g: G, dt: number)
+	local t, data, k = g.t, g.data, g.rig.scale
+	local clock = (data.clock or 0) + dt
+	data.clock = clock
+	local away = g.track == "hit" or g.track == "miss"
+	if away and g.since > 0.02 and not data.moved then
+		data.moved = true
+		Giants.move(g, Giants.far(g, 3.45), -87, -124)
+		Giants.crush(g, -80, 52, 95, g.at - 36)
+	end
+	local flying = g.track == "main" and t > JUMP and t < LAND
+	alive(g, clock, flying)
 	if g.track == "main" then
-		-- Отряхивается, как пёс: волна идёт от морды к хвосту.
-		local shake = step(t, -3.5, -3.36) * (1 - step(t, -3.02, -2.82))
-		if shake > 0 then
-			local a = (t + 3.5) * 34
-			add(g, "Head", 0, 0, math.sin(a) * 24 * shake)
-			add(g, "Chest", 0, 0, math.sin(a - 0.8) * 9 * shake)
-			add(g, "Hip", 0, 0, math.sin(a - 1.8) * 11 * shake)
-			add(g, "CheekL", 0, 0, 0, math.sin(a - 0.7) * 0.4 * shake, math.cos(a - 0.7) * 0.3 * shake)
-			add(g, "CheekR", 0, 0, 0, math.sin(a - 0.7) * 0.4 * shake, -math.cos(a - 0.7) * 0.3 * shake)
-			add(g, "EarL", 0, 0, math.sin(a - 0.6) * 50 * shake)
-			add(g, "EarR", 0, 0, math.sin(a - 0.6) * 50 * shake)
-			puff(g, "shed", g.rig:node("Body") * CFrame.new(0, 1.5 * k, 0), 0.1)
-		end
+		shed(g, t)
 		if t > -2.72 and t < -2.3 then -- язык и челюсть дрожат в конце зевка
 			add(g, "Jaw", math.sin(clock * 38) * 1.6)
 		end
@@ -212,17 +236,7 @@ local function frame(g: G, dt: number)
 	elseif data.moved then
 		x, power = g.since - 0.58, 0.55
 	end
-	for i, late in { 0, 0.09, 0.04, 0.13 } do
-		-- Языки растут вразнобой, загибаются наружу и опадают в озеро, у каждого меньше полусекунды.
-		local u = math.clamp((x - late) / 0.44, 0, 1)
-		local tall = if u > 0 and u < 1 then math.sin(u ^ 0.6 * math.pi) else 0
-		local q = (i - 1) * math.pi / 2 + 0.3 + math.pi / 8
-		local out = Vector3.new(-math.sin(q), 0, -math.cos(q))
-		g.fixed["Wave" .. i] = lake * CFrame.new(out * (3.9 + 1.6 * u) * k + UP * (-6.4 + 6.9 * tall * power) * k) * CFrame.fromAxisAngle(UP:Cross(out), -0.15 + 0.85 * u * u)
-	end
-	-- Следом по озеру расходится кольцо.
-	local ring = step(x, 0.02, 0.16) * (1 - step(x, 0.3, 0.75))
-	g.fixed.Swell = lake * CFrame.new(0, (-1.5 + 1.6 * ring * power) * k, 0) * CFrame.Angles(math.sin(clock * 21) * 0.05, clock * 0.7, math.cos(clock * 17) * 0.05)
+	waves(g, clock, lake, x, power)
 	drops(g)
 	data.rim.OutlineTransparency = 1 - 0.85 * step(t, -1.4, -1.2) * (1 - step(t, -0.62, -0.5))
 	if flying then
@@ -259,6 +273,7 @@ end
 local look: Giants.Look = {
 	id = "giant_hippo", height = 46, x = 87, d = 18, ahead = { 0.22, 0, 1e4 }, yaw = 30, reach = 0, turn = 1.05,
 	poses = poses,
+	kin = { alive = alive, shed = shed, waves = waves }, -- для второго удара, lava2.luau
 	main = {
 		{ at = -4.95, pose = "sleep" }, { at = -4.75, pose = "stir" }, { at = -4.48, pose = "stir" }, { at = -4.22, pose = "sink" }, { at = -3.84, pose = "rise", ease = "rise" }, { at = -3.56, pose = "settle" },
 		{ at = -3.3, pose = "stand", ease = "back" }, { at = -2.95, pose = "stand" }, { at = -2.62, pose = "yawn" }, { at = -2.28, pose = "yawn" }, { at = -2.12, pose = "notice", ease = "fall" }, { at = -1.96, pose = "notice" },

@@ -109,7 +109,8 @@ local function ahead(s: Sim.State, d: number, x: number, v: number, body: Body?)
 	if g and body and g.how == "jump" then
 		local blow = g.blows[#g.blows]
 		local a, b = Strike.span(blow, g.t)
-		local wait = ((a + b) / 2 - d) / (v + blow.run)
+		-- Через скакалку все прыгают разом: она проходит под всей упряжкой в один миг.
+		local wait = if g.shape == "rope" then Strike.WARN - g.t else ((a + b) / 2 - d) / (v + blow.run)
 		if wait > LATE * 1.6 and g.t + wait < blow.at + blow.hold then
 			local mid = d + v * wait
 			local pad = (4 + long * 0.3) * v / (v + blow.run)

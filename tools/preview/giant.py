@@ -36,6 +36,43 @@ apart = np.isin(B[:, 0], [i for i, n in enumerate(bn) if 'parent' not in spec['n
 def skin(fr):
     R = np.array([[float(x) for x in q.split(',')] for q in fr[2].split(';')])[at]; k = float(fr[1].split()[6]); M = R[:, 3:].reshape(-1, 3, 3); T = R[:, :3]
     L = P[:, None] * k - home[B] * k; return (((M[B] @ L[..., None])[..., 0] + T[B]) * W[..., None]).sum(1)
+def ball(n=8, m=12):
+    g = lambda i, j: (math.sin(math.pi * i / n) * math.cos(2 * math.pi * j / m) / 2, -math.cos(math.pi * i / n) / 2, math.sin(math.pi * i / n) * math.sin(2 * math.pi * j / m) / 2); T = []
+    for i in range(n):
+        for j in range(m): a, b, c, d = g(i, j), g(i + 1, j), g(i + 1, j + 1), g(i, j + 1); T += [(a, b, c), (a, c, d)]
+    return np.array(T)
+def cyl(m=12):
+    T = []; g = lambda x, j: (x, math.cos(2 * math.pi * j / m) / 2, math.sin(2 * math.pi * j / m) / 2)
+    for j in range(m): a, b, c, d = g(-.5, j), g(.5, j), g(.5, j + 1), g(-.5, j + 1); T += [(a, b, c), (a, c, d), ((-.5, 0, 0), a, d), ((.5, 0, 0), c, b)]
+    return np.array(T)
+def block():
+    T = []
+    for k in range(3):
+        for sg in (-.5, .5):
+            q = []
+            for u, v in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5)): p = [0, 0, 0]; p[k] = sg; p[(k + 1) % 3] = u; p[(k + 2) % 3] = v; q.append(tuple(p))
+            q = q if sg > 0 else q[::-1]; T += [(q[0], q[1], q[2]), (q[0], q[2], q[3])]
+    return np.array(T)
+def shard(): A_, B__, C_, D_, E_ = (-.5, -.5, -.5), (.5, -.5, -.5), (.5, -.5, .5), (-.5, -.5, .5), (.5, .5, -.5); return np.array([(A_, E_, B__), (B__, E_, C_), (C_, E_, D_), (D_, E_, A_), (A_, B__, C_), (A_, C_, D_)])
+FORM = {'Ball': ball(), 'Cylinder': cyl(), 'Block': block(), 'Shard': shard()}; KIN = {}
+def other(i):
+    if i not in KIN:
+        k, e = json.loads((root / f'out/models/{i}.skin.json').read_text()), json.loads((root / f'assets/models/{i}.json').read_text()); o = []
+        def ad(n):
+            if n not in o: (ad(e['nodes'][n]['parent']) if 'parent' in e['nodes'][n] else 0); o.append(n)
+        [ad(n) for n in e['nodes']]; ms = k['meshes'].values(); cat = lambda c, w: np.concatenate([np.array(m[c]).reshape(-1, w) for m in ms]); w = cat('w', 4)
+        KIN[i] = (cat('p', 3), cat('b', 4), w / w.sum(1, keepdims=True), np.array([[int(h[q:q + 2], 16) for q in (1, 3, 5)] for h in e['slots'].values()], float)[np.concatenate([np.array(m['c'])[::3] for m in ms])] * (.62 + .5 * cat('s', 3).mean(1))[:, None], [o.index(n) for n in k['bones']], np.array(list(k['bones'].values())))
+    return KIN[i]
+def extra(fr):      # детали и чужие сетки: треугольники, цвет, светится ли
+    T, C_, N = [np.zeros((0, 3, 3))], [np.zeros((0, 3))], [np.zeros(0, bool)]
+    for b in filter(None, fr[3].split(';')):
+        q = b.split(',')
+        if float(q[1]) < .4 or float(q[16]) > .05: continue
+        n = [float(g) for g in q[:15]]; t = FORM[q[17]] * np.array(n[:3]); t = t @ np.array(n[6:15]).reshape(3, 3).T + np.array(n[3:6]); T.append(t); C_.append(np.tile([int(q[15][:2], 16), int(q[15][2:4], 16), int(q[15][4:], 16)], (len(t), 1))); N.append(np.full(len(t), q[18] == 'Neon'))
+    for r in filter(None, fr[6].split('#') if len(fr) > 6 else []):
+        i, k, rows = r.split('|'); k = float(k); p, b_, w, c, at_, h = other(i); R = np.array([[float(x) for x in q.split(',')] for q in rows.split(';')])[at_]; M = R[:, 3:].reshape(-1, 3, 3); L = p[:, None] * k - h[b_] * k
+        T.append((((M[b_] @ L[..., None])[..., 0] + R[:, :3][b_]) * w[..., None]).sum(1).reshape(-1, 3, 3)); C_.append(c); N.append(np.full(len(c), i == 'giant_goo'))
+    return np.concatenate(T), np.concatenate(C_), np.concatenate(N)
 info = [l for l in lines if l.startswith('ВСТРЕЧА')][0].split('\t'); D = float(info[1]) + float(os.environ.get('SHIFT', 0)); H = 27.5
 floor = lambda x: np.where(np.abs(x) < 28, .05, np.where(np.abs(x) < 31.5, 1.4, -2.4))
 def cam(fr):
@@ -77,18 +114,27 @@ def draw(fr):
     for k in range(-888, 888, 24): quad([(-H, 0, -(D + k)), (H, 0, -(D + k)), (H, 0, -(D + k + 24)), (-H, 0, -(D + k + 24))], mixc(ZC[0], 1) if k // 24 % 2 else mixc(ZC[0], .94))
     quad([(-31, 1.4, far), (-28, 1.4, far), (-28, 1.4, near), (-31, 1.4, near)], '#' + ZC[2]); quad([(28, 1.4, far), (31, 1.4, far), (31, 1.4, near), (28, 1.4, near)], '#' + ZC[2])
     for b in filter(None, fr[3].split(';')):
-        q = b.split(','); n = [float(g) for g in q[:15]]; M = np.array(n[6:15]).reshape(3, 3); c = np.array(n[3:6]); X, Z = M[:, 0] * n[0] / 2, M[:, 2] * n[2] / 2; h = q[15]; quad([c + X + Z, c + X - Z, c - X - Z, c - X + Z], (int(h[:2], 16), int(h[2:4], 16), int(h[4:], 16), int(255 * (1 - float(q[16])))))
-    t = v.reshape(-1, 3, 3); m = t.mean(1); ok = m[:, 1] > floor(m[:, 0]) - .2; sh = t.copy(); sh[..., 1] = floor(m[:, 0])[:, None]; s, dz = pr(sh)
+        q = b.split(',')
+        if float(q[1]) >= .4: continue
+        n = [float(g) for g in q[:15]]; M = np.array(n[6:15]).reshape(3, 3); c = np.array(n[3:6]); X, Z = M[:, 0] * n[0] / 2, M[:, 2] * n[2] / 2; h = q[15]; quad([c + X + Z, c + X - Z, c - X - Z, c - X + Z], (int(h[:2], 16), int(h[2:4], 16), int(h[4:], 16), int(255 * (1 - float(q[16])))))
+    ex, ec, en = extra(fr); t = np.concatenate([v.reshape(-1, 3, 3), ex]); rgb_ = np.concatenate([rgb, ec]); m = t.mean(1); ok = m[:, 1] > floor(m[:, 0]) - .2; sh = t.copy(); sh[..., 1] = floor(m[:, 0])[:, None]; s, dz = pr(sh)
     lay = Image.new('L', (wide, tall)); dl = ImageDraw.Draw(lay)
     for i in np.nonzero(ok & (dz.min(1) > 2))[0]: dl.polygon([tuple(p) for p in s[i]], fill=70)
     im.paste(Image.new('RGB', im.size, mixc(ZC[1], .45)), mask=lay); dr = ImageDraw.Draw(im, 'RGBA')
-    no = np.cross(t[:, 2] - t[:, 0], t[:, 1] - t[:, 0]); no /= np.maximum(np.linalg.norm(no, axis=1, keepdims=True), 1e-9); face = ((eye - m) * no).sum(1) > 0; li = .66 + .42 * np.maximum(0, no @ light); col = np.clip(rgb * li[:, None], 0, 255).astype(int); s, dz = pr(t); see = ok & face & (dz.min(1) > 2)
+    no = np.cross(t[:, 2] - t[:, 0], t[:, 1] - t[:, 0]); no /= np.maximum(np.linalg.norm(no, axis=1, keepdims=True), 1e-9); face = ((eye - m) * no).sum(1) > 0; li = .66 + .42 * np.maximum(0, no @ light); li[len(rgb):][en] = 1; col = np.clip(rgb_ * li[:, None], 0, 255).astype(int); s, dz = pr(t); see = ok & face & (dz.min(1) > 2)
     items = []; d, sx, sy = (float(q) for q in fr[1].split()[3:6])
     for x0, x1, y0, y1, d0, d1, c in ((-3, 3, 0, 5, -6, 6, (200, 60, 50)), (-5, 5, 0, 7, 12, 34, (90, 90, 190))):     # сани и упряжка коробками
         for nx, q in ((0, [(x0, y1, d0), (x1, y1, d0), (x1, y1, d1), (x0, y1, d1)]), (1, [(x1, y0, d0), (x1, y1, d0), (x1, y1, d1), (x1, y0, d1)]), (2, [(x0, y0, d0), (x1, y0, d0), (x1, y1, d0), (x0, y1, d0)]), (1, [(x0, y0, d0), (x0, y1, d0), (x0, y1, d1), (x0, y0, d1)])):
             p, e = pr([(sx + u[0], sy + u[1], -(d + u[2])) for u in q])
             if e.min() > 2: items.append((e, p, tuple(int(g * (1, .8, .7)[nx]) for g in c)))
     im.paste(solid(im, s[see], dz[see], col[see], items)); dr = ImageDraw.Draw(im, 'RGBA')
+    for b in filter(None, fr[3].split(';')):
+        q = b.split(',')
+        if float(q[1]) < .4 or float(q[16]) <= .05: continue
+        n = [float(g) for g in q[:15]]; T_ = FORM[q[17]] * np.array(n[:3]) @ np.array(n[6:15]).reshape(3, 3).T + np.array(n[3:6]); p, e = pr(T_)
+        if e.min() < 2: continue
+        lay = Image.new('L', im.size); dl = ImageDraw.Draw(lay); [dl.polygon([tuple(w) for w in u], fill=int(255 * (1 - float(q[16])))) for u in p]; im.paste(Image.new('RGB', im.size, '#' + q[15]), mask=lay)
+    dr = ImageDraw.Draw(im, 'RGBA')
     for b in filter(None, fr[4].split(';')):
         q = b.split(','); p, e = pr([[float(g) for g in q[1:4]]]); w = float(q[4]) * 1.6 * foc / max(e[0], 1); dr.ellipse((p[0][0] - w, p[0][1] - w, p[0][0] + w, p[0][1] + w), fill=(*(int(q[5][i:i + 2], 16) for i in (0, 2, 4)), 110))
     g = fr[1].split(); dr.text((6, 4), f't {float(g[0]):+.2f} {g[1]} {float(g[2]):.2f}' if g[1] != 'main' else f't {float(g[0]):+.2f}', fill='#123' if zone not in ('shroom', 'space', 'lava') else '#fff', font=ImageFont.load_default(14)); return im
@@ -120,6 +166,22 @@ for i, fr in enumerate(frames):
     was = [*(was or []), c][-2:]
 print('низ тела против земли (мин и нижние 2 % точек):'); print(' | '.join(f'{q[0]:+.1f}{"" if q[1] == "main" else q[1][0]}:{q[3]:.1f} {q[2]}/{q[4]:.1f}' for q in low[::15])); print('ближе всего к упряжке по ширине', round(close, 1), 'на t', round(when, 2)); print('сетка в санях или упряжке:', ', '.join(f'{k[0]} {k[1]} {min(q):.2f}..{max(q):.2f}' for k, q in into.items()) or 'нет'); print('\n'.join(rep[:12]))
 print('события', ' | '.join(f'{fr[1].split()[0]} {fr[5]}' for fr in frames if len(fr) > 5 and fr[5]))
+low = {}; near = []
+for fr in frames:
+    ex = extra(fr)[0]; v = np.concatenate([skin(fr), ex.reshape(-1, 3)]); g = fr[1].split(); t = float(g[0]); d, x = float(g[3]), float(g[4]); q = v[(np.abs(v[:, 0]) < 19) & (v[:, 1] > -30)]
+    if len(q): low[round(t, 2)] = (q[:, 1].min(), q[:, 0].min(), q[:, 0].max(), q[:, 1].max())
+    m = ex.mean(1) if len(ex) else np.zeros((0, 3))
+    for nm, r, h, d0, d1 in (('сани', 3.4, 7.4, -7, 7), ('упряжка', 6, 7.4, 12, 40)):
+        q = (np.abs(m[:, 0] - x) < r) & (m[:, 1] > .4) & (m[:, 1] < h) & (-m[:, 2] - d > d0) & (-m[:, 2] - d < d1)
+        if q.any(): near.append(f'{nm} {t:.2f}')
+if os.environ.get('DEBUG'):
+    for fr in frames[::6]:
+        v = skin(fr); t = float(fr[1].split()[0])
+        if -.4 < t < 1.3:
+            q = (np.abs(v[:, 0]) < 19); r = {}
+            for i in np.nonzero(q)[0]: n = bn[B[i, 0]]; r[n] = min(r.get(n, 99), v[i, 1])
+            print(f'{t:.2f}', {k: round(float(x), 1) for k, x in r.items()})
+print('над дорогой: низ, слева, справа, верх:', ' | '.join(f'{t:+.2f}: {a:.1f} {b:.0f}..{c:.0f} {e:.0f}' for i, (t, (a, b, c, e)) in enumerate(low.items()) if i % 4 == 0)); print('детали в санях:', near[:3], len(near))
 pick = []; last = -99
 for fr in frames:
     g = fr[1].split(); t = float(g[0])

@@ -95,6 +95,7 @@ function K:ToHSV()
 end
 function K:Lerp(b, t) return Color3.new(self.R + (b.R - self.R) * t, self.G + (b.G - self.G) * t, self.B + (b.B - self.B) * t) end
 function K:ToHex() return string.format("%02x%02x%02x", self.R * 255 + 0.5, self.G * 255 + 0.5, self.B * 255 + 0.5) end
+local task = { spawn = function(f) end }
 local warn = function(...) print("ВНИМАНИЕ", ...) end
 local Enum = setmetatable({}, { __index = function() return setmetatable({}, { __index = function(_, k) return k end }) end })
 local Obj = {}
@@ -117,6 +118,7 @@ local function require(m) local n = if type(m) == "table" then m.Name else m if 
 -- ---------- клиентские соседи ----------
 local JSON_RIG = --RIG
 local BARS = {}
+local RIGS = {}
 local Rig = { root = Instance.new("Folder") }
 Rig.__index = Rig
 function Rig.exists(id) return JSON_RIG[id] ~= nil end
@@ -134,6 +136,7 @@ function Rig.new(id)
 		self.nodes[i] = { name = n[1], parent = if n[2] > 0 then n[2] else nil, offset = CFrame.new(home - up), home = home, rot = CFrame.identity, world = CFrame.identity }
 		self.index[n[1]] = i
 	end
+	table.insert(RIGS, self)
 	return self
 end
 function Rig.resize(self, k)
@@ -155,7 +158,8 @@ __c.Rig = Rig
 local NEWS = {}
 local function news(k) return function(a, b, c) table.insert(NEWS, k .. (if type(a) == "string" then ":" .. a .. ":" .. tostring(b) else "")) return {} end end
 __c.Make = {
-	part = function(size, at, color) local p = Instance.new("Part") p.Size, p.CFrame, p.Color, p.Transparency = size, at, color, 0 table.insert(BARS, p) return p end,
+	part = function(size, at, color, _, mat, shape) local p = Instance.new("Part") p.Size, p.CFrame, p.Color, p.Transparency, p.Shape, p.Material = size, at, color, 0, shape or "Block", mat or "SmoothPlastic" table.insert(BARS, p) return p end,
+	shard = function(size, at, color, _, neon) local p = Instance.new("Part") p.Size, p.CFrame, p.Color, p.Transparency, p.Shape, p.Material = size, at, color, 0, "Shard", if neon then "Neon" else "SmoothPlastic" table.insert(BARS, p) return p end,
 	anchor = function(at) local p = Instance.new("Part") p.CFrame = at return p end,
 	soft = function(p, d) local e = Instance.new("ParticleEmitter") e.soft, e.at = d, p return e end,
 }
@@ -227,9 +231,19 @@ for k = 1, 60 * 14 do
 	local rows = {}
 	for i, n in G.rig.nodes do rows[i] = out(row(n.world)) end
 	local bars = {}
-	for _, b in BARS do if b.Transparency < 0.97 then table.insert(bars, out({ b.Size.X, b.Size.Y, b.Size.Z }) .. "," .. out(row(b.CFrame)) .. "," .. b.Color:ToHex() .. "," .. string.format("%.2f", b.Transparency)) end end
+	for _, b in BARS do if b.Transparency < 0.97 and b.CFrame.Y > -200 then table.insert(bars, out({ b.Size.X, b.Size.Y, b.Size.Z }) .. "," .. out(row(b.CFrame)) .. "," .. b.Color:ToHex() .. "," .. string.format("%.2f,%s,%s", b.Transparency, b.Shape or "Block", b.Material or "Neon")) end end
 	local puffs = {}
 	for n, d in G.dust do if d[2].Enabled then local a = d[1].CFrame table.insert(puffs, n .. "," .. out({ a.X, a.Y, a.Z, d[2].soft.size }) .. "," .. d[2].soft.colors[1]) end end
-	print("К", string.format("%.3f %s %.3f %.2f %.2f %.2f %.3f %.2f", G.t, G.track, G.since, s.d, s.x + (Giants.shove(1 / 60)), s.y, G.rig.scale, s.v) .. string.format(" %.1f %d", G.at - spot.d, G.side) .. string.format(" %.2f %.2f %.2f %.2f %.2f %.2f %.2f", s.d + camPos.d, camPos.x, camPos.y, s.d + camLook.d, camLook.x, camLook.y, fov), table.concat(rows, ";"), table.concat(bars, ";"), table.concat(puffs, ";"), table.concat(NEWS, " "))
+	print("К", string.format("%.3f %s %.3f %.2f %.2f %.2f %.3f %.2f", G.t, G.track, G.since, s.d, s.x + (Giants.shove(1 / 60)), s.y, G.rig.scale, s.v) .. string.format(" %.1f %d", G.at - spot.d, G.side) .. string.format(" %.2f %.2f %.2f %.2f %.2f %.2f %.2f", s.d + camPos.d, camPos.x, camPos.y, s.d + camLook.d, camLook.x, camLook.y, fov), table.concat(rows, ";"), table.concat(bars, ";"), table.concat(puffs, ";"), table.concat(NEWS, " "), (function()
+		local t = {}
+		for _, r in RIGS do
+			if r ~= G.rig and r.root and r.root.Y > -200 then
+				local q = {}
+				for i, n in r.nodes do q[i] = out(row(n.world)) end
+				table.insert(t, r.id .. "|" .. r.scale .. "|" .. table.concat(q, ";"))
+			end
+		end
+		return table.concat(t, "#")
+	end)())
 	table.clear(NEWS)
 end

@@ -89,12 +89,12 @@ local LEGS = { "AL", "AR", "BL", "BR", "CL", "CR" }
 local TURN = { 1, 2, 2, 1, 1, 2 }
 local AR = 2 -- нога, которой топает: со стороны дороги
 
--- Место ноги под телом: сдвиг тела к дороге и ширина стойки.
-local function under(g: G, k: number, x: number, wide: number): Vector3
+-- Место ноги под телом: сдвиг тела к дороге, ширина стойки, поворот сверх своего.
+local function under(g: G, k: number, x: number, wide: number, turn: number?): Vector3
 	local node = g.rig.nodes[g.rig.index["Leg" .. LEGS[k] .. "3"]]
 	local home = node.home :: Vector3
 	local road = Path.frame(g.spot.d + g.look.d)
-	local at = CFrame.new(g.look.x + x, 0, 0) * CFrame.Angles(0, math.rad(90 + g.look.yaw), 0) * Vector3.new(home.X * wide, 0, home.Z * wide)
+	local at = CFrame.new(g.look.x + x, 0, 0) * CFrame.Angles(0, math.rad(90 + g.look.yaw + (turn or 0)), 0) * Vector3.new(home.X * wide, 0, home.Z * wide)
 	local side = math.abs(at.X)
 	-- Башмак большой: на бортике он стоит с края дороги.
 	return road * Vector3.new(at.X, (if side < 30 then 0.05 else Giants.floor(side)) + home.Y, at.Z)
@@ -126,6 +126,20 @@ local function walk(g: G, k: number, from: Vector3, steps: { Step }, t: number):
 	return at
 end
 
+-- Дышит, усы и глаза живут отдельно.
+local function alive(g: G, clock: number)
+	local breath = math.sin(clock * 2.6)
+	add(g, "Root", 0, 0, 0, 0, 0.35 * breath)
+	add(g, "StalkL", 1.5 * math.sin(clock * 3.1), 0, 1.5 * math.sin(clock * 2.3))
+	add(g, "StalkR", 1.5 * math.sin(clock * 2.7 + 1), 0, 1.5 * math.sin(clock * 2.1 + 2))
+	add(g, "MustL", 0, 0, 2.5 * math.sin(clock * 4))
+	add(g, "MustR", 0, 0, -2.5 * math.sin(clock * 4 + 0.6))
+	-- Глаза на стеблях поворачиваются за санями дальше тела.
+	local w = g.now[g.slot.Gaze + 1]
+	add(g, "StalkL", 0, g.yaw * 0.7 * w)
+	add(g, "StalkR", 0, g.yaw * 0.7 * w)
+end
+
 local PARTS = { "WaveA", "WaveB", "WaveC", "WaveD", "WaveE" }
 
 local look: Giants.Look = {
@@ -133,6 +147,7 @@ local look: Giants.Look = {
 	-- Волна встаёт там, откуда ей ровно секунда до встречи с санями: чем быстрее сани, тем дальше.
 	ahead = { -STOMP * 0.25, 0, 1e4 },
 	poses = poses,
+	kin = { poses = poses, alive = alive, under = under, big = BIG }, -- для второго удара, crystal2.luau
 	-- Дорожки после удара начинаются с позы на нуле: сдвиг тела добавляет frame, из прошлого кадра его брать нельзя.
 	main = {
 		{ at = -4.7, pose = "sleep" }, { at = -4.45, pose = "peek", ease = "back" }, { at = -4.2, pose = "peek" }, { at = -4.05, pose = "both", ease = "back" }, { at = -3.8, pose = "both" }, { at = -3.62, pose = "dip" },
@@ -239,17 +254,7 @@ local look: Giants.Look = {
 			add(g, "Root", 0, 0, 0, -math.sign(GO) * 7 * tuck)
 		end
 
-		-- Дышит, усы и глаза живут отдельно.
-		local breath = math.sin(clock * 2.6)
-		add(g, "Root", 0, 0, 0, 0, 0.35 * breath)
-		add(g, "StalkL", 1.5 * math.sin(clock * 3.1), 0, 1.5 * math.sin(clock * 2.3))
-		add(g, "StalkR", 1.5 * math.sin(clock * 2.7 + 1), 0, 1.5 * math.sin(clock * 2.1 + 2))
-		add(g, "MustL", 0, 0, 2.5 * math.sin(clock * 4))
-		add(g, "MustR", 0, 0, -2.5 * math.sin(clock * 4 + 0.6))
-		-- Глаза на стеблях поворачиваются за санями дальше тела.
-		local w = g.now[g.slot.Gaze + 1]
-		add(g, "StalkL", 0, g.yaw * 0.7 * w)
-		add(g, "StalkR", 0, g.yaw * 0.7 * w)
+		alive(g, clock)
 		if g.track == "main" then
 			local wake = math.clamp((t + 4.75) / 0.1, 0, 1) * math.clamp((-4.3 - t) / 0.2, 0, 1)
 			add(g, "Crys", 0, 0, math.sin(clock * 46) * 1.6 * wake)

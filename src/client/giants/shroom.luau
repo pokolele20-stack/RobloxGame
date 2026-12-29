@@ -535,5 +535,6 @@ local look: Giants.Look = {
 			Sound.voice("giant_caterpillar", "win", nil, 0.6)
 		end },
 	},
+	kin = { coil = coil, hub = HUB, round = ROUND, hop = hop }, -- для второго удара: клубок и подскоки
 }
 return look

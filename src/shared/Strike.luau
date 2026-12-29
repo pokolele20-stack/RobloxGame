@@ -195,7 +195,7 @@ end
 -- Хвост лежит поперёк дороги. Перед ним пузырь невесомости в одном ряду: кто в нём, того перенесёт. Остальным прыгать.
 function MAKE.tail(spot, v, add)
 	local q = spot.dice
-	add("lift", -0.1, (math.floor(q[1] * 3) - 1) * Balance.LANE, 8, { long = 30, hold = 0.6 })
+	add("lift", -0.2, (math.floor(q[1] * 3) - 1) * Balance.LANE, 8, { long = math.clamp(v * 0.4 - 18, 6, 30), hold = 0.6 }) -- въехал сбоку в последний миг, и всё равно успел подняться
 	add("hit", 0.1, 0, HALF, { long = 6, hold = 1.4, h = 7, stay = true, after = 0.34 })
 end
 
