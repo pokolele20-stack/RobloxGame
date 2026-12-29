@@ -27,6 +27,7 @@ local PetIcon = require(script.Parent.PetIcon)
 local Advice = require(script.Parent.Advice)
 
 local Hud = {
+	aim = nil :: string?, -- вкладка, куда ведёт шаг обучения
 	open = nil :: ((string, boolean?) -> ())?, -- открыть окно по имени, ставит Windows
 	run_ = nil :: ((world: number?) -> ())?, -- начать заезд, ставит Main
 	offer = nil :: ((string) -> ())?, -- показать, что в наборе, ставит Offer
@@ -92,7 +93,7 @@ local function buildSignpost(parent: Instance)
 		local text = L.t(sign.id)
 		local b = Ui.button(post, "", UDim2.fromOffset(0, (i - 1) * 80), UDim2.fromOffset(200, 70), sign.color, function()
 			if Hud.open then
-				Hud.open(sign.tabs[1]) -- всегда то, что написано на кнопке; где что-то ждёт, показывает значок на вкладке
+				Hud.open(if Hud.aim and table.find(sign.tabs :: { string }, Hud.aim) then Hud.aim else sign.tabs[1]) -- aim: вкладка шага обучения. Иначе всегда то, что написано на кнопке; где что-то ждёт, показывает значок на вкладке
 			end
 		end)
 		local shine = Ui.pic(b.frame, "slant", UDim2.new(1, -9, 0, 5), UDim2.fromOffset(52, 54), Ui.WHITE, V2(1, 0))

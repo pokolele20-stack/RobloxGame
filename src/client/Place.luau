@@ -167,11 +167,13 @@ local function go(one: One)
 	one.text = one.player:GetAttribute("Place") :: string?
 	change(one, nil)
 end
--- Началось другое дело (заезд, тренировка, дуэль).
+-- Началось другое дело (заезд, тренировка, дуэль). left: сервер ещё не стёр эту запись, второй раз по ней не садимся.
+local left: string? = nil
 function Place.quit()
 	local one = all[Env.player]
 	if one then
 		if one.mark then
+			left = one.text
 			Net.Send("Place.Leave")
 			one.root.Anchored = false
 		end
@@ -479,7 +481,11 @@ function Place.update(dt: number)
 			part(one)
 			one = nil :: any
 		end
-		if not char or not one and not player:GetAttribute("Place") then
+		local text = player:GetAttribute("Place") :: string?
+		if player == Env.player and text ~= left then
+			left = nil
+		end
+		if not char or not one and (not text or player == Env.player and text == left) then
 			continue
 		end
 		local it = one or meet(player, char)

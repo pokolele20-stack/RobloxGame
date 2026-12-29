@@ -177,6 +177,8 @@ function Duel.clear()
 	Hud.closeResult()
 end
 
+function Duel.leave() end -- закрывает дела лагеря, ставит Main
+
 function Duel.init()
 	DuelHud.init()
 	DuelView.show = result
@@ -185,6 +187,7 @@ function Duel.init()
 	end)
 	Net.On("Duel.Start", function(info: any)
 		Duel.clear()
+		Duel.leave()
 		DuelView.begin(info)
 	end)
 	Net.On("Duel.Go", DuelView.go)

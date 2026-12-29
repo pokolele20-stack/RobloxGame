@@ -799,6 +799,8 @@ function Hatch.show(result: any)
 	end)
 end
 
+function Hatch.leave() end -- закрывает дела лагеря (карусель, котёл, зверь), ставит Main
+
 -- make строит сцену. Сцены идут по одной, после последней камера, интерфейс и свет возвращаются.
 function Hatch.play(make: () -> any)
 	table.insert(queue, make)
@@ -806,9 +808,10 @@ function Hatch.play(make: () -> any)
 		return
 	end
 	busy = true
-	while not Hud.home() do
-		task.wait(0.2) -- ответ сервера пришёл уже в заезде: сцена подождёт возвращения
+	while not Hud.home() or Hud.training do
+		task.wait(0.2) -- ответ сервера пришёл уже в заезде или в тренировке: сцена подождёт возвращения
 	end
+	Hatch.leave()
 	-- Остальной интерфейс прячется: он закрыл бы сцену, а сообщение сервера выдало бы зверя раньше времени.
 	local was = Hud.quiet(true)
 	local hidden = {}
@@ -824,7 +827,6 @@ function Hatch.play(make: () -> any)
 	-- Игрок стоит: клавиши движения и пробел сейчас стучат по яйцу, а не ведут его к воротам.
 	local char = Env.player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local held = root ~= nil and root.Anchored
 	if root then
 		root.Anchored = true
 	end
@@ -864,7 +866,7 @@ function Hatch.play(make: () -> any)
 	scene = nil
 	World.indoors = false
 	if root then
-		root.Anchored = held
+		root.Anchored = false
 	end
 	-- Сцена бывает только в лагере, там камера всегда у игрока. Прежний режим не возвращаем: его мог держать показ места из обучения.
 	cam.CameraType, cam.FieldOfView, cam.CFrame = Enum.CameraType.Custom, fov, at

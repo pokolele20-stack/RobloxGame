@@ -3,6 +3,7 @@
 -- Свой бросок начинается сразу, не дожидаясь ответа: сервер потом только поправляет, куда летит.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local StarterPlayer = game:GetService("StarterPlayer")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local Rules = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Snow"))
@@ -38,7 +39,7 @@ local ready = 0 -- когда снова можно бросать
 local foe: number? = nil -- кто попал последним: месть вперёд остальных
 local target: number? = nil
 local kind: string? = nil
-local held: { hum: Humanoid, walk: number, jump: number, high: number }? = nil
+local held: { hum: Humanoid }? = nil
 local roll: { t: number, way: Vector3 }? = nil
 local face: { char: Model, to: Vector3, left: number }? = nil
 local look = 0
@@ -97,15 +98,16 @@ end
 local function hold(on: boolean)
 	local _, hum = rootOf(Env.player)
 	if on and hum and not held then
-		held = { hum = hum, walk = hum.WalkSpeed, jump = hum.JumpPower, high = hum.JumpHeight }
+		held = { hum = hum }
 		hum.WalkSpeed, hum.JumpPower, hum.JumpHeight, hum.AutoRotate = 0, 0, 0, false
 	elseif not on and held then
 		local h = held
 		held, roll = nil, nil
 		if h.hum.Parent then
-			h.hum.JumpPower, h.hum.JumpHeight, h.hum.AutoRotate = h.jump, h.high, true
+			-- Обычные числа, а не прежние: слепить могли на льду или лежащего, там скорость и прыжок другие.
+			h.hum.JumpPower, h.hum.JumpHeight, h.hum.AutoRotate = StarterPlayer.CharacterJumpPower, StarterPlayer.CharacterJumpHeight, true
 			if h.hum.WalkSpeed == 0 and not h.hum.Sit then
-				h.hum.WalkSpeed = h.walk
+				h.hum.WalkSpeed = 28
 			end
 		end
 	end

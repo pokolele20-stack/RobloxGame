@@ -330,10 +330,12 @@ local function view(on: boolean)
 		Hud.show(true)
 	end
 end
--- Началось другое дело (заезд, тренировка, дуэль): всё отпускается разом.
+-- Началось другое дело (заезд, тренировка, дуэль): всё отпускается разом. left: сервер ещё не стёр эту запись, второй раз по ней не начинаем.
+local left: string? = nil
 function Lake.quit()
 	local one = mine()
 	if one then
+		left = one.text
 		if one.mark and one.mark.kind ~= "fling" or own then
 			Net.Send("Lake.Leave")
 		end
@@ -706,6 +708,12 @@ local function read(one: One)
 	local text = one.player:GetAttribute("Lake") :: string?
 	if text ~= one.text then
 		one.text = text
+		if one.player == Env.player then
+			if text and text == left then
+				return
+			end
+			left = nil
+		end
 		local m = Rules.read(text)
 		if one.player == Env.player and m and own and m.kind == own.kind then
 			own.a = if own.kind == "fall" then m.a else own.a -- сервер решил, что подо льдом рыбина

@@ -351,7 +351,7 @@ function Drill.start(uid: string)
 		return
 	end
 	-- Остальной интерфейс прячется вместе с кнопками Roblox для ходьбы, персонаж не уходит, пока игрок жмёт A и D.
-	local was, still = Hud.quiet(true), root.Anchored
+	local was = Hud.quiet(true)
 	root.Anchored = true
 	local hidden: { ScreenGui } = {}
 	for _, gui in Env.gui:GetChildren() do
@@ -426,7 +426,7 @@ function Drill.start(uid: string)
 		end
 		keys:Disconnect()
 		bought:Disconnect()
-		root.Anchored = still
+		root.Anchored = false -- не прежнее значение: игрока могло держать место лагеря, а оно уже кончилось
 		for _, gui in hidden do
 			gui.Enabled = true
 		end

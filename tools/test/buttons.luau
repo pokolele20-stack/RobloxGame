@@ -1221,7 +1221,7 @@ local function guide()
 	open("upgrades")
 	press(cross())
 	step("g_trail")
-	open("tracks")
+	tap("обучение: кнопка со стрелкой открывает миры", Hud.sign("m_pets"), function() return title() == L.t("tracks") end)
 	press(cross())
 	step("g_again")
 	check("обучение: открытые окна помнит сервер", till(function() return data.Settings.g_team and data.Settings.g_sled and data.Settings.g_trail end, 3), Http:JSONEncode(data.Settings))
@@ -3912,6 +3912,22 @@ local function bluff_()
 	tap("карусель: сесть", till(function() stand(Rules.at(plot, "wheel") * Vector3.new(0, 3, -13)) return ask("camp_ride") end, 6), function() return kind() == "sit" end)
 	Place.jump()
 	check("карусель: свободен", free(), player:GetAttribute("Place"))
+	-- Ушёл тренировать прямо из карусели: потом ноги свободны.
+	local seat = till(function() stand(Rules.at(plot, "wheel") * Vector3.new(0, 3, -13)) return ask("camp_ride") end, 6)
+	tap("карусель: сесть ещё раз", seat, function() return kind() == "sit" end)
+	local uid = next(data.Pets)
+	data.Pets[uid].t = nil
+	sync()
+	task.spawn(function() Hud.train_(uid) end)
+	check("карусель: началась тренировка", till(function() return C.gui:FindFirstChild("Drill") and Hud.training end, 6), screenNow())
+	press(till(function()
+		for _, row in buttons() do
+			if row.screen == "Drill" and row.o.Size.Y.Offset == 46 then return row.o end
+		end
+		return nil
+	end, 12))
+	press(till(function() return find(L.t("camp"), C.gui.Drill) end))
+	check("карусель: после тренировки ходит", till(function() return not Hud.training end, 8) and not root.Anchored and not player:GetAttribute("Place"), `якорь {root.Anchored}, место {player:GetAttribute("Place")}`)
 	check("уступ: кнопки лагеря на месте", till(function() return find(L.t("go"), C.gui.Camp) end), screenNow())
 end
 

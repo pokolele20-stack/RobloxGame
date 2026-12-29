@@ -186,23 +186,23 @@ for _, way in { "вышел сам", "пропал", "молчит", "порти
 end
 
 -- Хозяин ушёл, пока рулит друг: друг доезжает
-for _, way in { "прыгнул", "пропал", "спас" } do
+for _, way in { "прыгнул", "пропал", "спас", "бо" } do
 	me = start() climb(me) you = change(me) for _ = 1, 30 do step(you) end
 	if you.reel.n > 0 then send(you) end
-	if way == "спас" then
+	if way == "спас" or way == "бо" then
 		for i = 1, 9 do now += 1 call(if i < 5 then a else b, "Pair.Hit", 1) call(a, "Pair.Hit", 1) end
 		for _, s in { you.s, Runs.sim(a) } do s.lead, s.ghost, s.held, s.grace, s.aid = 0.01, 0, 0, 0, 0 end
 		while not you.s.caught do step(you) end
 	end
 	table.clear(signals) cash, had = Cur.Get(a, "Coins"), Cur.Get(b, "Coins") local d = Runs.sim(a).d
-	if way == "прыгнул" then r = call(a, "Pair.Leave") check("прыжок хозяина", r.ok and r.data == true, r.code) elseif way == "пропал" then Runs.leave(a) else call(a, "Pair.Jump") end
+	if way == "прыгнул" then r = call(a, "Pair.Leave") check("прыжок хозяина", r.ok and r.data == true, r.code) elseif way == "спас" then call(a, "Pair.Jump") else if way == "бо" then Runs.canRevive(a) check("бо: вызван", Runs.grantRevive(a)) end Runs.leave(a) end
 	check(way .. ": глыб больше не кидают", last(b, "Pair.Help") == Foe.ALONE, last(b, "Pair.Help"))
 	check(way .. ": друг едет дальше", Runs.isRunning(b) and Runs.sim(b) ~= nil and b:GetAttribute("Running") == true and last(b, "Pair.Wheel") == you.reel.part and b:GetAttribute("Ride") ~= nil, last(b, "Pair.Wheel"))
-	if way ~= "пропал" then
+	if way ~= "пропал" and way ~= "бо" then
 		now += 500 r = call(a, "Run.Finish", me.reel.part, buffer.create(8)) check(way .. ": итог хозяина на этом месте", r.ok and r.data.distance == math.floor(d) and Cur.Get(a, "Coins") - cash == r.data.coins, r.code or r.data.distance)
-	else check("пропал: итог хозяина посчитан", Cur.Get(a, "Coins") > cash) end
+	else check(way .. ": итог хозяина посчитан", Cur.Get(a, "Coins") > cash) end
 	check(way .. ": хозяин свободен", idle(a))
-	if way == "спас" then step(you, { revive = true }) send(you) check("спас: сани едут", not you.s.caught and not Runs.sim(b).caught) elseif way == "прыгнул" then step(you, { help = 4 }) end
+	if way == "спас" or way == "бо" then step(you, { revive = true }) send(you) check(way .. ": сани едут", not you.s.caught and not Runs.sim(b).caught) elseif way == "прыгнул" then step(you, { help = 4 }) end
 	for _ = 1, 90 do step(you) end if you.reel.n > 0 then send(you) end
 	check(way .. ": лента друга принята", Runs.sim(b).d == you.s.d and calm(), (select(2, calm())))
 	local runs, record = db.Runs, db.Best

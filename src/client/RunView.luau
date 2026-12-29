@@ -83,6 +83,7 @@ local tape = Tape.new()
 -- Сколько раз кто спрыгивал к началу заезда: от этого зависит, как он сделает это сейчас. Запоминается на старте: по ходу сервер уже прибавит.
 local bails: { [number]: number } = {}
 local saved = false -- спасён: следующий кадр ленты начинается со спасения
+local owed = false -- сцена спасения прошла, а вписать его должен второй: пропадёт он, впишу я
 local held = 0 -- 0..1: сани пойманы, скользят и разворачиваются
 local skid = 0 -- сколько studs они ещё проедут
 local enterAt = -1 -- когда начался выход нового хранителя
@@ -685,7 +686,8 @@ end
 local function push(s: Sim.State)
 	local cam = Env.camera()
 	local guest = PairView.active and not PairView.drive
-	saved = not PairView.watching() -- само спасение проходит через ленту, в кадре заезда ниже
+	owed = PairView.watching()
+	saved = not owed -- само спасение проходит через ленту, в кадре заезда ниже
 	flight = false
 	phase = "ride"
 	held, enterAt, asked, tail = 0, -1, -1, TAIL
@@ -1224,7 +1226,7 @@ end
 -- Дальше ленту пишу я, с куска part.
 local function reins(s: Sim.State, part: number)
 	PairTape.rest(PairView.reel, s)
-	tape, saved, bail = Tape.new(), false, 0
+	tape, saved, bail = Tape.new(), owed and s.caught, 0
 	tape.part = part
 	Controls.read() -- нажатое, пока рулил другой, в ленту не идёт
 	PairView.turn()
@@ -1388,6 +1390,7 @@ function RunView.update(dt: number)
 			party.cower = math.max(party.cower, 0.4 * math.min(u, 1))
 		end
 	end
+	owed = owed and s.caught
 	local mood: Animator.Mood = "run"
 	if phase == "start" and PairView.active then
 		-- Друга пинком отправляют в сани, и они срываются с места.

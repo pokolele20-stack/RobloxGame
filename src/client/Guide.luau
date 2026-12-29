@@ -192,6 +192,7 @@ function Guide.show(id: string?, at: Vector3?, dt: number)
 	-- Нужная кнопка: стрелка сбоку от неё.
 	local sign = if step and step.sign and free then Hud.sign(step.sign) else nil
 	pointer.Visible = sign ~= nil
+	Hud.aim = if sign and step then step.window else nil
 	if sign then
 		pointer.Parent, pointer.Position = sign, UDim2.new(1, 12 + math.abs(math.sin(clock * 4)) * 18, 0.5, 0)
 	end

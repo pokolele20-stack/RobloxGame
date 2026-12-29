@@ -9,6 +9,7 @@ local Balance = require(Shared.Balance)
 local Zones = require(Shared.Zones)
 local Eggs = require(Shared.Eggs)
 local PetData = require(Shared.PetData)
+local Products = require(Shared.Products)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local Push = require(script.Parent.Push)
 local LF = ServerScriptService:WaitForChild("LihFolk")
@@ -68,6 +69,16 @@ function Progress.train(player: Player, dt: number)
 	player:SetAttribute("Rate", rate)
 end
 
+-- Roblox ответил, какие пропуска куплены.
+function Progress.known(player: Player): boolean
+	for key in Products.passes do
+		if player:GetAttribute("Pass_" .. key) == nil then
+			return false
+		end
+	end
+	return true
+end
+
 local function onLoaded(player: Player, profile: any)
 	local data = profile.Data.Game :: P.Data
 	P.starter(player, data)
@@ -92,8 +103,34 @@ local function onLoaded(player: Player, profile: any)
 		local gain = P.rate(player, data) / P.weather().train * away * Balance.OFFLINE_RATE
 		Progress.addSpeed(data, gain)
 		Progress.grow(player, P.team(player, data), away * Balance.OFFLINE_RATE)
+		-- Ответ Roblox о купленных пропусках часто приходит позже сохранения: недостающее по ним доплачиваем, когда он пришёл.
+		-- Множатся только пропуска: зелье, выпитое сразу после входа, на прошедшие часы не действует.
+		local had: { [string]: boolean } = {}
+		for _, key in { "SpeedX2", "Vip", "PackLeader" } do
+			had[key] = Shop.OwnsPass(player, key)
+		end
+		local power = Balance.teamPower(P.team(player, data) :: any)
 		task.delay(2, function()
-			Push("Offline"):Fire(player, { seconds = away, speed = gain })
+			for _ = 1, 16 do
+				if Progress.known(player) then
+					break
+				end
+				task.wait(0.25)
+			end
+			if P.get(player) ~= data then
+				return
+			end
+			local function came(key: string): boolean
+				return not had[key] and Shop.OwnsPass(player, key)
+			end
+			local mult = (if came("SpeedX2") then 2 else 1) * (if came("Vip") then 1.2 else 1)
+			if came("PackLeader") and power > 0 then
+				mult *= math.max(1, Balance.teamPower(P.team(player, data) :: any) / power)
+			end
+			local more = gain * (mult - 1)
+			Progress.addSpeed(data, more)
+			P.changed(player)
+			Push("Offline"):Fire(player, { seconds = away, speed = gain + more })
 		end)
 	end
 	Pets.fillNests(player)

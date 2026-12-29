@@ -23,12 +23,12 @@ local Snow = {
 }
 Snow.BO = Vector3.new(-82, 26, -146) -- грудь Большого Бо (CampBo.AT)
 
-type Body = { next: number, count: number, till: number, safe: number, frozen: number, kicked: number, bo: number }
+type Body = { next: number, count: number, till: number, safe: number, frozen: number, kicked: number, rolls: number, bo: number }
 local bodies: { [Player]: Body } = {}
 local function body(player: Player): Body
 	local b = bodies[player]
 	if not b then
-		b = { next = 0, count = 0, till = 0, safe = 0, frozen = 0, kicked = 0, bo = 0 }
+		b = { next = 0, count = 0, till = 0, safe = 0, frozen = 0, kicked = 0, rolls = 0, bo = 0 }
 		bodies[player] = b
 	end
 	return b
@@ -70,7 +70,7 @@ local function wait(player: Player)
 end
 local function freeze(player: Player, by: string?)
 	local b = body(player)
-	b.frozen = Snow.now() + Rules.FROZEN
+	b.frozen, b.rolls = Snow.now() + Rules.FROZEN, 0
 	Push("Snow.Hit"):FireAll({ to = player.UserId, by = by, name = player.DisplayName, n = Rules.COUNT, frozen = true })
 	wait(player)
 end
@@ -200,9 +200,10 @@ local function kick(player: Player, id: number)
 	end
 	local b = body(other)
 	local way = (him - me) * Vector3.new(1, 0, 1)
-	if b.frozen <= now or now - b.kicked < Rules.KICK_COOL or way.Magnitude > Rules.KICK + 5 then
+	if b.frozen <= now or b.rolls >= Rules.KICKS or now - b.kicked < Rules.KICK_COOL or way.Magnitude > Rules.KICK + 5 then
 		return
 	end
+	b.rolls += 1
 	b.kicked, b.frozen = now, math.max(b.frozen, now + Rules.ROLL_TIME + 0.5) -- пока катится, не растает
 	Push("Snow.Roll"):FireAll({ to = id, from = player.UserId, by = player.DisplayName, way = if way.Magnitude > 0.1 then way.Unit else Vector3.zAxis })
 end

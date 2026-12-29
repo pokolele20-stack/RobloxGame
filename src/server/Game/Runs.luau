@@ -248,10 +248,10 @@ function Runs.lend(host: Player, run: Run?, guest: Player, loan: (Sim.State) -> 
 	end
 	local new = table.clone(run)
 	new.sim, new.loan, new.away, new.gift, new.freeUsed, new.asked, new.marks, new.mark, new.dug, new.told = Sim.copy(run.sim), loan, nil, false, false, false, {}, 1, {}, {}
-	new.help, new.later, new.called, new.revives = table.clone(run.help), {}, {}, run.sim.revives
-	if run.called[run.revives] == FRIEND and run.revives > run.sim.revives then -- хозяин прыгнул сам: спасение ещё не вписано в ленту
-		new.revives += 1
-		new.called[new.revives] = FRIEND
+	new.help, new.later, new.called, new.revives = table.clone(run.help), {}, {}, run.revives
+	-- Спасение выдано, но в ленту ещё не вписано: впишет друг. Зов не его, возвращать ему нечего.
+	for i = run.sim.revives + 1, run.revives do
+		new.called[i] = FRIEND
 	end
 	new.swap = 1
 	run.halted = true

@@ -30,7 +30,9 @@ local function givePlot(player: Player)
 end
 
 function Events.Init()
-	Workspace:SetAttribute("YetiEvent", 0)
+	-- Сервер мог открыться посреди события.
+	local ends = math.floor(os.time() / PERIOD) * PERIOD + LENGTH
+	Workspace:SetAttribute("YetiEvent", if ends > os.time() then ends else 0)
 	Workspace:SetAttribute("YetiPeriod", PERIOD)
 	Players.PlayerAdded:Connect(givePlot)
 	for _, player in Players:GetPlayers() do

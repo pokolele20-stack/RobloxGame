@@ -77,8 +77,9 @@ call(a, "Snow.Kick", 22) check("издалека не пнуть", count("Snow.R
 people[a].at = Vector3.new(24, 3, 0)
 call(a, "Snow.Kick", 22) call(a, "Snow.Kick", 22)
 check("пинок один за паузу и от того, кто пнул", count("Snow.Roll", function(m) return (m.way - Vector3.xAxis).Magnitude < 1e-3 end) == 1, count("Snow.Roll"))
+pass(0.8) call(a, "Snow.Kick", 22) pass(0.8) call(a, "Snow.Kick", 22) check("третий пинок не в счёт", count("Snow.Roll") == 2, count("Snow.Roll"))
 pass(6) check("сам растаял", b.attrs.Snowman == nil)
-call(a, "Snow.Kick", 22) check("обычного игрока не пнуть", count("Snow.Roll") == 1)
+call(a, "Snow.Kick", 22) check("обычного игрока не пнуть", count("Snow.Roll") == 2)
 hits = count("Snow.Hit") call(a, "Snow.Throw", 22) pass(1) check("после снеговика передышка", count("Snow.Hit") == hits)
 pass(6)
 -- Вырывается сам.

@@ -30,6 +30,7 @@ local World = require(script.Parent.World)
 local Camp = require(script.Parent.CampView)
 local RunView = require(script.Parent.RunView)
 local Duel = require(script.Parent.Duel)
+local Hatch = require(script.Parent.Hatch)
 local DuelHud = require(script.Parent.DuelHud)
 local DuelView = require(script.Parent.DuelView)
 local Duo = require(script.Parent.Duo)
@@ -103,6 +104,10 @@ Bluff.init()
 Place.init()
 table.insert(Camp.places, Place.quit)
 PairView.init()
+Hatch.leave, Duel.leave = Camp.leave, function()
+	Camp.leave()
+	Snow.leave()
+end
 Hud.show(false)
 pcall(function()
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
@@ -151,8 +156,8 @@ local function stay(launch: any)
 end
 -- launch: чем кончилось начало игры (Intro): упряжка, место и скорость. Она же едет дальше.
 local function begin(r: any, launch: any)
-	if DuelView.active then
-		return -- пока сервер отвечал, друг согласился на гонку: её не трогаем
+	if DuelView.active or PairView.active then
+		return -- пока сервер отвечал, друг согласился на гонку или на общие сани: их не трогаем
 	elseif r.ok then
 		if not r.data.intro then
 			Hud.show(false) -- уже не в лагере: сцена вылупления не начнётся посреди затемнения
@@ -354,34 +359,35 @@ end)
 local wasActive = false
 local slowTick = 0
 local calm = 0
+local safe = Env.safe -- ошибка в одном куске кадра не останавливает остальные
 RunService.RenderStepped:Connect(function(real: number)
 	local dt = math.min(real, 0.1)
-	World.update(dt)
-	Intro.update(dt)
-	RunView.update(dt)
-	DuelView.update(real)
+	safe(World.update, dt)
+	safe(Intro.update, dt)
+	safe(RunView.update, dt)
+	safe(DuelView.update, real)
 	if wasActive ~= RunView.active then
 		wasActive = RunView.active
 		if not wasActive then
-			Camp.far(true)
+			safe(Camp.far, true)
 			local cam = Env.camera()
 			cam.CameraType = Enum.CameraType.Custom
 			cam.FieldOfView = 70
 		end
 	end
-	Camp.update(dt, not RunView.active and not Hud.training)
-	Yard.tick(dt)
-	Lake.update(dt)
-	Place.update(dt)
-	Bluff.tick(dt)
-	Bodies.step(dt, not RunView.active and not Hud.training and not Yard.busy())
+	safe(Camp.update, dt, not RunView.active and not Hud.training)
+	safe(Yard.tick, dt)
+	safe(Lake.update, dt)
+	safe(Place.update, dt)
+	safe(Bluff.tick, dt)
+	safe(Bodies.step, dt, not RunView.active and not Hud.training and not Yard.busy())
 	if not RunView.active and not Intro.active and not Hud.training then
-		Hud.campUpdate(dt)
-		Windows.update()
+		safe(Hud.campUpdate, dt)
+		safe(Windows.update)
 	end
-	Snow.update(dt)
-	Aura.update(dt)
-	Rig.flush()
+	safe(Snow.update, dt)
+	safe(Aura.update, dt)
+	safe(Rig.flush)
 	slowTick -= dt
 	if slowTick <= 0 then
 		slowTick = 1

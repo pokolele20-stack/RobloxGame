@@ -28,7 +28,7 @@ function Controls.init()
 		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 or JUMP[input.KeyCode] then
 			Controls.tap = true
 		end
-		if input.UserInputType == Enum.UserInputType.Touch and not used and not touch then
+		if input.UserInputType == Enum.UserInputType.Touch and not used then -- прежнее касание могло зависнуть: конец его не приходит, если игру свернули
 			touch = input
 			anchor = Vector2.new(input.Position.X, input.Position.Y)
 			return

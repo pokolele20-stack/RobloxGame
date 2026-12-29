@@ -1067,6 +1067,12 @@ do -- посылки, упряжка, погода, трасса, пропуск
 		PlayerData.Loaded:Fire(player, profile) task.wait() table.insert(gains, data.Speed)
 	end
 	P.weather = real
+	task.wait(7) -- прежние входы доплатили своё
+	data.Speed, data.LastSeen = 0, os.time() - 7200
+	PlayerData.Loaded:Fire(player, profile) task.wait() local first = data.Speed
+	paid.SpeedX2 = true data.Boosts = { Speed = os.time() + 600, speed = os.time() + 600 } task.wait(7) data.Boosts = {}
+	check("отсутствие: пропуск узнали позже, доплатили", first > 0 and math.abs(data.Speed / first - 2) < 0.05, data.Speed / first)
+	paid.SpeedX2 = nil
 	check("отсутствие: погода входа не множит", gains[1] > 0 and math.abs(gains[2] / gains[1] - 1) < 0.02, gains[2] / gains[1])
 	-- переход на сервер с меньшим номером той же трассы
 	local window = P.window()
