@@ -23,6 +23,7 @@ local Tops = require(script.Parent.Parent.Tops)
 local Walk = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Walk"))
 local YardDecor = require(script.Parent.Parent.YardDecor)
 local Points = require(script.Parent.Points)
+local Hover = require(script.Parent.Hover)
 
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
 local sin, cos, max, min, abs, exp, sqrt, clamp = math.sin, math.cos, math.max, math.min, math.abs, math.exp, math.sqrt, math.clamp
@@ -179,10 +180,15 @@ function K:tip(point: string): Vector3
 	local node = self.rig.nodes[self.rig.index[p[1]]]
 	return node.home + V3(p[2], p[3], p[4]) * self.rig.scale
 end
--- То же в нынешней позе.
+-- То же у парящего, как он висит в покое (стойка модели ему не указ). У остальных то же, что tip.
 function K:now(point: string): Vector3
-	local p = (Points[self.s] or {})[point]
-	return if p then self.info.pet.at:PointToObjectSpace(self.rig:node(p[1]) * (V3(p[2], p[3], p[4]) * self.rig.scale)) else self:tip(point)
+	local p = (Hover[self.s] or {})[point]
+	return if p then V3(p[1], p[2], p[3]) * self.rig.scale else self:tip(point)
+end
+-- На сколько парящий может опуститься, не чиркнув по снегу лапами и плавниками.
+function K:room(): number
+	local p = (Hover[self.s] or {}).low
+	return if p then max(0, p[2] * self.rig.scale - 0.3) else 0
 end
 local function chain(rig: any, bone: string, stopAt: { [string]: boolean }, most: number): { string }
 	local list, i = {}, rig.index[bone]
@@ -253,7 +259,7 @@ end
 function K:spin(t: number, x: number, z: number, yaw: number): number
 	self:wait(t)
 	local s = self:last()
-	local time = max(0.35, 0.25 + 0.36 * abs(yaw - s.yaw), V3(x - s[2], 0, z - s[3]).Magnitude / (self.body.speed * 0.8) * 1.25)
+	local time = max(0.35, 0.25 + abs(yaw - s.yaw) * max(0.36, 0.8 / self.body.whirl), V3(x - s[2], 0, z - s[3]).Magnitude / (self.body.speed * 0.8) * 1.25)
 	table.insert(self.stops, { s[1] + time, x, z, y = s.y, yaw = yaw })
 	return s[1] + time
 end
@@ -290,7 +296,7 @@ function K:leap(t: number, x: number, z: number, y: number, up: number, yaw: num
 	if #self.hops > 0 and not self.off then -- с упругой вещи: она распрямляется и подталкивает
 		self.off, self.shove = s[1], (4 * up + y - s.y) / time
 	end
-	table.insert(self.stops, { s[1] + time, x, z, how = "leap", high = up, y = y, yaw = yaw or s.yaw, sink = sink, set = self.body.set })
+	table.insert(self.stops, { s[1] + time, x, z, how = "leap", high = up, y = y, yaw = yaw or s.yaw, sink = sink, set = self.body.set, flat = { if s.y > 0.3 then 1 else 0, if y > 0.3 then 1 else 0 } })
 	if self.kind == "bird" then -- крылом о снег не бьёт: садится с поднятыми
 		self:pose(s[1] + time - 0.16, s[1] + time, s[1] + time + 0.12, s[1] + time + 0.4, { beat = 0.6 })
 	end
@@ -332,7 +338,7 @@ function K:bounce(highs: { number }, deep: number, turn: number?, set: number?):
 		yaw += (turn or 0) / #highs
 		local to = mid - A(0, yaw, 0) * V3(0, 0, self.foot.mid)
 		x, z = to.X, to.Z
-		table.insert(self.stops, { t + time, x, z, how = "leap", high = high, y = y, yaw = yaw, sink = 0.2, set = set or self.body.set })
+		table.insert(self.stops, { t + time, x, z, how = "leap", high = high, y = y, yaw = yaw, sink = 0.2, set = set or self.body.set, flat = { 1, 1 } })
 		t += time
 		v = out
 	end
@@ -443,10 +449,15 @@ end
 function K:rear(a: number, b: number, hit: number, angle: number, busy: { [any]: boolean }?)
 	self:pose(a - 0.12, a + 0.08, a + 0.1, a + 0.28, { pitch = -0.12 * angle, lift = -0.05, neck = -0.15 })
 	self:pose(a + 0.05, b, max(b, hit - 0.16), hit, { pitch = angle, hinge = -1, tail = -0.2, arms = 1, spread = 1, beat = 0.6 })
+	local back = -99
 	for _, l in self.legs do
-		if l.front and #self.legs > 2 and not (busy and busy[l]) then
+		back = max(back, l.a.Z)
+	end
+	for _, l in self.legs do -- у шестиногого поднимаются и средние, каждая на столько, на сколько ушёл вверх корпус над ней
+		if back - l.a.Z > 0.6 * self.len and #self.legs > 2 and not (busy and busy[l]) then
+			local high = (back - l.a.Z) * sin(angle) + 0.2 * self.len
 			local function up(now: number): Vector3
-				return self:home(l, now) + V3(0, 0.75 * self.len + self.len * angle * 0.6 + 0.12 * self.len * sin(now * 9 + l.side), -0.25 * self.len)
+				return self:home(l, now) + V3(0, high + 0.12 * self.len * sin(now * 9 + l.side), -0.1 * self.len)
 			end
 			self:paw(l, a + 0.02, hit + 0.02, { { max(a + 0.2, b - 0.05), up, -0.8 }, { max(b, hit - 0.14), up, -0.8 }, { hit, function(now: number): Vector3
 				return self:home(l, now)
@@ -519,7 +530,7 @@ function K:finish(from: number): number
 	local t = from
 	if far > 0.05 or turn > 0.05 then
 		self:wait(from)
-		t = from + max(0.35, far / (self.body.speed * 0.6) * 1.25, 0.25 + 0.34 * turn) -- поворот как у зверя, которого позвали
+		t = from + max(0.35, far / (self.body.speed * 0.6) * 1.25, 0.25 + turn * max(0.34, 0.8 / self.body.whirl)) -- поворот как у зверя, которого позвали
 		table.insert(self.stops, { t, 0, 0, y = 0, yaw = s.yaw - Walk.wrap(s.yaw) })
 	end
 	local calm = max(from + 0.8, t)
@@ -630,6 +641,12 @@ function K:done(): any
 		self:pose(-lead * 0.75, -lead * 0.5, -lead * 0.45, -lead * 0.15, { tilt = 0.24 * dir, look = 0.12 * dir, tail = 0.2 })
 		self:move("yard_wag", -lead + 0.1, lead + 0.2, 0.5)
 	end
+	-- Сцена длиннее дела: играется целиком, но живее. Время снаружи короче, внутри прежнее.
+	local over = (self.ended or self.long) / max(0.1, info.long - lead - 0.05)
+	local rate = math.clamp(over, 1, 1.3)
+	if rate > 1 then
+		self.long = max(self.long, self.ended)
+	end
 	local base = Acting.path(self.stops)
 	self.base = base
 	local hops, own = self.hops, info.spot :: CFrame
@@ -650,6 +667,7 @@ function K:done(): any
 					p.up = 0
 					if i < #hops and not q.stand then
 						local u = (t - q.at) / q.press
+						p.flat = 1
 						p.tau = if u < 0.5 then 1 + 0.42 * u / 0.5 else -0.45 * (1 - u) / 0.5
 					end
 				end
@@ -699,7 +717,7 @@ function K:done(): any
 		local grip: { [string]: { any } }? = nil
 		for name, list in paws do
 			for _, q in list do
-				if t > q.from and t < q.to then
+				if t > q.from and t <= q.to then
 					local here = path(t).at
 					local rest = here * V3(q.l.a.X, 0, q.l.a.Z)
 					local was: { any }, next: { any }? = { q.from, rest, 0 }, nil
@@ -736,36 +754,37 @@ function K:done(): any
 	local raws = self.raws
 	local keys = compile(self.hills, self.curves)
 	for _, q in keys do
-		q[1] += lead
+		q[1] = q[1] / rate + lead
 	end
 	for _, q in self.moves do
-		q.at += lead
+		q.at = q.at / rate + lead
+		q.time /= rate
 	end
 	for i, q in self.looks do
-		q[1] = if i == 1 and q[1] <= 0 then 0 else q[1] + lead
+		q[1] = if i == 1 and q[1] <= 0 then 0 else q[1] / rate + lead
 	end
 	for _, q in self.cuelist do
-		q[1] += lead
+		q[1] = q[1] / rate + lead
 	end
 	return {
-		moves = self.moves, keys = keys, look = self.looks, cues = self.cuelist, ended = (self.ended or self.long) + lead,
+		moves = self.moves, keys = keys, look = self.looks, cues = self.cuelist, ended = (self.ended or self.long) / rate + lead,
 		path = function(t: number): Acting.Place
-			return path(max(0, t - lead))
+			return path(max(0, t - lead) * rate)
 		end,
 		ground = if self.air and not self.stands then nil else function(x: number, z: number, t: number): number
-			return ground(x, z, t - lead)
+			return ground(x, z, (t - lead) * rate)
 		end,
 		raw = if #raws > 0 then function(t: number, w: number, out: { [string]: Vector3 })
 			local own2 = {}
 			for _, f in raws do
-				f(t - lead, own2)
+				f((t - lead) * rate, own2)
 			end
 			for name, v in own2 do
 				out[name] = (out[name] or Vector3.zero) + v * w
 			end
 		end else nil,
 		step = function(t: number, dt: number)
-			step(t - lead, dt)
+			step((t - lead) * rate, dt * rate)
 		end,
 		stop = function()
 			act.aims, act.grip, act.close = nil, nil, nil
