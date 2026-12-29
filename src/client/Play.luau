@@ -74,7 +74,7 @@ function Play.act(info: Info): Scene?
 	local ok, scene = pcall(build, k)
 	local spare = info.long - (k.ended or info.long) - 0.15
 	if ok and scene and spare > 0.3 then -- сцена короче дела: начинает позже, а не стоит после конца
-		ok, scene = pcall(build, Kit.new(info, math.min(spare, 1.6)))
+		ok, scene = pcall(build, Kit.new(info, math.min(spare, 0.8)))
 	end
 	if not ok then
 		warn(`Play {(info.thing :: any).id} {info.pet.s}: {scene}`)

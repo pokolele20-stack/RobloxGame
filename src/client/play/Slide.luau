@@ -35,14 +35,15 @@ end
 type Pose = (k: any, a: number, b: number, land: number) -> ()
 local RIDE: { [string]: Pose } = {}
 function RIDE.belly(k, a, b, _) -- на пузе, лапы вперёд и назад, морда вперёд
-	local down = max(0.5 * k.len, k:tip("belly").Y - 0.15) / k.h -- брюхом на лёд
-	k:pose(a - 0.3, a + 0.02, b - 0.1, b + 0.45, { lift = -down, neck = 0.16, ears = -0.8, tail = 0.5, F = { 0.1, -0.62, -0.5 }, B = { 0.1, 0.5, 0.6 } })
+	k:lie(a - 0.3, a + 0.02, b - 0.1, b + 0.45)
+	k:pose(a - 0.3, a + 0.02, b - 0.1, b + 0.45, { lift = k:low(), neck = 0.16, ears = -0.8, tail = 0.5, F = { 0.1, -0.62, -0.5 }, B = { 0.1, 0.5, 0.6 } })
 	k:curve(a, b, "roll", function(t: number): number
 		return 0.07 * sin(11 * (t - a)) * hill(t, a, a + 0.2, b - 0.3, b)
 	end)
 end
 function RIDE.rump(k, a, b, _) -- сел, копыта вперёд, едет на заду
-	k:pose(a - 0.1, a + 0.2, b - 0.12, b + 0.5, { pitch = 0.5, hinge = -1, lift = -0.42 * k.len / k.h, neck = -0.2, ears = 0.8, jaw = -0.4, tail = -0.3, F = { 0.45, -0.35, -0.7 }, B = { 0.1, -0.45, -0.4 } })
+	k:lie(a - 0.3, a + 0.05, b - 0.05, b + 0.5)
+	k:pose(a - 0.3, a + 0.05, b - 0.05, b + 0.5, { pitch = 0.5, hinge = -1, lift = k:low(), neck = -0.2, ears = 0.8, jaw = -0.4, tail = -0.3, F = { 0.45, -0.35, -0.7 }, B = { 0.1, -0.45, -0.4 } })
 	k:curve(a, b, "roll", function(t: number): number
 		return 0.08 * sin(9 * (t - a)) * hill(t, a, a + 0.2, b - 0.3, b)
 	end)
@@ -259,7 +260,8 @@ local function glider(k: any): any
 		k:glide(last, p.X, y, p.Z, yaw)
 	end
 	local go, land = rise, last
-	k:pose(go - 0.1, go + 0.25, land - 0.2, land + 0.05, { pitch = -0.42, fold = 0.5, tail = 0.4, ears = -0.6, jaw = -0.3 })
+	k:pose(go - 0.1, go + 0.25, go + 0.1 + 3.2 * step, land - 0.12, { pitch = -0.42 }) -- к низу выравнивается, челюсть не пашет снег
+	k:pose(go - 0.1, go + 0.25, land - 0.2, land + 0.05, { fold = 0.5, tail = 0.4, ears = -0.6, jaw = -0.3 })
 	-- Взмыл, на верхушке довернул и домой.
 	local side = if (k.thing:Inverse() * V3()).X < 0 then -1 else 1
 	local p = k:at(side * 1.5, 0, -11.5)
@@ -314,7 +316,8 @@ local function giant(k: any): any
 	k:cue(two, "thud", 1.4)
 	k:snow(two, V3(c.X, 0, c.Z), 6, 1.4)
 	k:snow(two + 0.12, k:at(0, 1, -8), 1.6, 1.5)
-	k:pose(two + 0.12, two + 0.3, two + 0.6, two + 1, { neck = 0.26, ears = 0.9, jaw = -0.5, tail = 0.6 })
+	-- Язык хлестнул у самых лап: большой отскочил от маленькой горки.
+	local down = Acts.startle(k, two + 0.1, if k.kind == "heavy" then 0.55 else 0.8)
 	tongue(k, function(): number
 		return 0
 	end, { { hit, 0.09 }, { two, 0.3 } })
@@ -322,7 +325,7 @@ local function giant(k: any): any
 		local s = sag(now)
 		return CFrame.identity, V3(1 + 0.6 * s, 1 - s, 1 + 0.6 * s)
 	end)
-	k:finish(two + 0.75)
+	k:finish(down + 0.35)
 	return Bow.done(k)
 end
 
@@ -338,10 +341,14 @@ return {
 				return TOP
 			end
 			local q = k:at(if abs(p.X) < 3 then 0 else p.X, 0, p.Z)
-			return k:top(q.X, q.Z)
+			local y = k:top(q.X, q.Z)
+			if abs(p.X) < 3 and p.Z < -7.2 and p.Z > -11 then -- с кончика языка слетает плавно, а не проваливается ступенькой
+				y = max(min(y, 0.75), 0.75 * (1 - ease((-7.2 - p.Z) / 3.8)))
+			end
+			return y
 		end
 		local fit = min(1, 1.45 / k.foot.wide, 2.6 / k.foot.half)
-		k.start = math.clamp(k.foot.half * fit + 0.5, 0.9, 2.6) -- где стоит на площадке перед языком
+		k.start = math.clamp(k.foot.half * fit + max(0.5, k.foot.front - k.foot.toe - 0.2), 0.9, max(2.6, 5.7 - k.foot.half * fit)) -- где стоит на площадке перед языком: пальцы не свисают
 		if #k.legs > 0 and fit >= 0.54 and k.h < 15 and k.body.w < 4.2 then
 			return rider(k, fit)
 		end
