@@ -1476,6 +1476,11 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	local keep: Reach.Keep? = nil
 	local afloat = act and act.soft and gaitName == "fly"
 	if act and act.aims and #act.aims > 0 then
+		if act.duck and act.duck > 0.01 then
+			for _, aim in act.aims do
+				aim.at += Vector3.new(0, act.duck * aim.k, 0)
+			end
+		end
 		aims, after, own = Reach.split(act.aims, rig, legs, pose)
 		if act.soft and dt > 0 then
 			local last = act.keep
@@ -1857,6 +1862,14 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	end
 	if after then -- сцена двора: нос, лапа или щупальце ложатся точно на вещь
 		Reach.solve(after, rig, pose, at * floor, world, fresh, keep)
+		if act and keep then -- тянулся к вещи и ушёл бивнем или челюстью в снег: касается той же вещи повыше
+			local deep = 0
+			local high = floor:VectorToObjectSpace(Vector3.yAxis)
+			for _, q in act.face or {} do
+				deep = max(deep, (act.snow or 0) - dot(high, world(q[1]) * q[2]) - floor.Y - above)
+			end
+			act.duck = clamp((act.duck or 0) * exp(-dt * 3) + deep * 0.6, 0, 0.3 * h)
+		end
 	end
 	local joints: { [string]: boolean }? = if haul or act or hunt or not fast then nil else b.joints
 	local soften = 1 - exp(-dt * (if tau then 95 else 38)) -- в приседе корпус падает быстро: отставшая нога уходила бы под дорогу

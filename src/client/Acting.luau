@@ -24,6 +24,9 @@ export type State = {
 	ground: ((x: number, z: number) -> number)?, -- высота опоры в точке помоста, когда он не ровный: верх вещи. Лапа встаёт на неё, брюхо и хвост в неё не уходят
 	under: { [string]: number }, over: ((x: number, z: number) -> number)?, -- то же от уровня тела, под каждой лапой и в точке зверя, считает pose
 	keep: any, -- прошлый довод касаний (Reach.Keep)
+	face: { any }?, -- нижние точки морды: { кость, место }
+	duck: number?, -- на сколько выше целится морда, чтобы бивни и челюсть не ушли в снег
+	snow: number?, -- высота снега от уровня зверя
 	aims: { any }?, -- куда тянутся нос, хобот, щупальце (Reach.Aim), ставит сцена
 	grip: { [string]: { any } }?, -- лапу ведёт сцена: { место в осях base, наклон стопы, доля }. Отпустила: лапа встаёт на своё место
 	close: number?, -- лапы в кучку: во сколько раз стойка короче обычной (1 и nil: как всегда)
@@ -480,6 +483,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 	a.crawl += flat:VectorToObjectSpace(vel).Z * dt / -max(0.5, h * 0.3)
 	table.clear(a.under)
 	local ground, level = a.ground, pos.Y - (if tau and tau > 0 and tau < 1 then anim.up or 0 else 0)
+	a.snow = if ground then -level else 0
 	local function over(p: Vector3): number
 		return if ground then ground(p.X, p.Z) - level else 0
 	end
