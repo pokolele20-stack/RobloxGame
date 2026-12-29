@@ -1676,8 +1676,11 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 			hold = pet.hold
 		end
 	elseif hold then
-		if not hold.out then
+		if pet.drop and not pet.drop.walk then
+			hold.t = min(hold.t, hold.long) -- ещё спрыгивает: сперва сядет
+		elseif not hold.out then
 			-- Отпустили: возвращается на своё место в плане и живёт дальше с той же секунды.
+			pet.drop = nil
 			pet.off, pet.turn = Vector3.zero, 0
 			local here, home = act.base:ToObjectSpace(pet.at), planned(pet, pet.c)
 			local p, q = here.Position, home.at.Position
