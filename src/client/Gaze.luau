@@ -6,6 +6,7 @@ local Gaze = {}
 
 -- На сколько радиан может довернуть одна кость.
 local NECK, HEAD = 0.45, 0.8
+local SWIFT = 5 -- радиан в секунду: быстрее взгляд во дворе не переводят
 
 -- Кратчайший поворот от направления a к направлению b, доля k, не больше top.
 local function arc(a: Vector3, b: Vector3, k: number, top: number): CFrame
@@ -28,9 +29,12 @@ function Gaze.aim(rig: any, kind: any, pose: { [string]: Vector3 }, frame: CFram
 	end
 	local k = a.gazeK
 	if k < 0.01 or not a.gazeAt then
+		a.gazeTurn = nil
 		return
 	end
 	local goal = frame:PointToObjectSpace(a.gazeAt)
+	a.gazeTurn = a.gazeTurn or {}
+	local turns: { [string]: CFrame } = a.gazeTurn
 	for _, x in kind.Head do
 		local chain = {}
 		local i = rig.nodes[x.i].parent
@@ -46,6 +50,12 @@ function Gaze.aim(rig: any, kind: any, pose: { [string]: Vector3 }, frame: CFram
 			local now = head:VectorToWorldSpace(V3(math.sin(0.42 * x.side), 0, -math.cos(0.42 * x.side))) -- боковые головы вылеплены мордами врозь
 			local turn = arc(now, (goal - head.Position).Unit, own * (if last then 1 else 0.4), if last then HEAD else NECK)
 			local node = rig.nodes[at]
+			if a.act then -- во дворе цель бывает и за спиной: голова переводит взгляд через нос, а не щелчком с плеча на плечо
+				local was: CFrame = turns[node.name] or turn
+				local _, gap = (was:Inverse() * turn):ToAxisAngle()
+				turn = if gap > SWIFT * dt then was:Lerp(turn, SWIFT * dt / gap) else turn
+				turns[node.name] = turn
+			end
 			local base = world(node.parent).Rotation
 			local rx, ry, rz = (base:Inverse() * turn * world(at).Rotation):ToEulerAnglesYXZ()
 			pose[node.name] = V3(rx, ry, rz)

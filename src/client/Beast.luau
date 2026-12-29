@@ -1014,7 +1014,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	local tau: number? = a.tau
 	local j: { [string]: number }? = nil
 	if tau then
-		if (not a.tauWas and tau > -0.85) or (a.tauWas and tau < a.tauWas - 0.3) then
+		if (not a.tauWas and (tau > -0.85 or act and act.face ~= nil)) or (a.tauWas and tau < a.tauWas - 0.3) then
 			a.mix, a.held = 1, a.leap or { w = 0 }
 			b.leap = nil -- прежняя поза остаётся в held, новая пишется в другую таблицу
 		end
@@ -1035,7 +1035,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		end
 		a.leap, j = want, want
 	elseif a.leap then
-		a.leap.w -= dt / 0.12
+		a.leap.w -= dt / (if act and act.face ~= nil then 0.24 else 0.12)
 		j = if a.leap.w > 0 then a.leap else nil
 		a.leap = j
 	end
@@ -1936,6 +1936,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		a.melt *= exp(-dt * (if firm then 60 else 9))
 		melt = 1 - exp(-dt * 16) * a.melt
 	end
+	local play = act and act.face ~= nil and dt > 0
 	for _, node: any in rig.nodes do
 		local r = pose[node.name]
 		if r then
@@ -1948,6 +1949,10 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				local _, angle = (was:Inverse() * want):ToAxisAngle()
 				node.slew = if angle > a.slew * dt then was:Lerp(want, a.slew * dt / angle) else want
 				node.rot = node.slew
+			elseif play and string.sub(node.name, 1, 4) == "Tail" then -- в сцене хвост отстаёт, но не щёлкает
+				local want = CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z)
+				local _, angle = (node.rot:Inverse() * want):ToAxisAngle()
+				node.rot = if angle > 13 * dt then node.rot:Lerp(want, 13 * dt / angle) else want
 			elseif joints and joints[node.name] then
 				-- Суставы ног не щёлкают: резкий поворот за один кадр растягивается на два-три.
 				node.rot = node.rot:Lerp(CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z), soften)

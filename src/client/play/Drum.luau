@@ -230,7 +230,7 @@ local function giant(k: any): any
 	local function sag(now: number): number
 		local s = 0
 		for _, q in list do
-			local u = now - q.at
+			local u = now - q.at - 0.03 -- удар доходит на два кадра позже замысла
 			if u > 0 then
 				if u < q.press then
 					s += q.amp * (if q.slow then ease(u / q.press) else sin(pi / 2 * min(1, u / (q.press * 0.6))))
@@ -390,7 +390,7 @@ local function fist(k: any): any
 	local function sag(now: number): number
 		local s = 0
 		for _, q in hits do
-			local u = now - q[1]
+			local u = now - q[1] - 0.04
 			if u > 0 then
 				s += if u < 0.12 then q[2] * sin(pi / 2 * u / 0.12) else q[2] * math.cos(27 * (u - 0.12)) * exp(-6.5 * (u - 0.12))
 			end
@@ -439,7 +439,7 @@ local function fist(k: any): any
 	end)
 	k:rear(t, t + 0.55, blow, 0.5, { [l] = true })
 	k:pose(t, t + 0.45, blow - 0.2, blow, { roll = 0.1 * side, chestY = -0.35 * side, look = 0.25 * side, jaw = -0.4, ears = 0.4 })
-	k:pose(blow - 0.16, blow + 0.02, up, up + 0.22, { pitch = -0.12, chestY = 0.28 * side, neck = -0.16, lift = -0.05, shut = 1 })
+	k:pose(blow - 0.16, blow + 0.02, up, up + 0.22, { pitch = -0.05, chestY = 0.28 * side, neck = -0.16, lift = 0, shut = 1 })
 	k:pose(up, up + 0.16, up + 0.3, up + 0.6, { pitch = 0.1, neck = 0.3, slide = 0.05, jaw = -0.7, ears = 0.8 })
 	k:pose(up + 0.45, up + 0.7, up + 1.05, up + 1.35, { tilt = -0.4 * side, neck = -0.05 })
 	k:look(up + 0.1, "thing", 0.95)
