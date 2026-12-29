@@ -11,6 +11,7 @@ local Acting = require(script.Parent.Acting)
 local Gaze = require(script.Parent.Gaze)
 local Hunt = require(script.Parent.Hunt)
 local Reach = require(script.Parent.Reach)
+local Points = require(script.Parent.play.Points)
 
 type Part = { name: string, i: number, depth: number, side: number, seg: number, row: number, dir: Vector3 }
 type Leg = { name: string, parent: number?, bones: { string }, h: Vector3, a: Vector3, toe: number, heel: number, up: number, held: number?, half: number, room: number, steep: number, tight: boolean, l1: number, l2: number, f1: number, f2: number, bend: number, len: number, high: number, stilt: number, side: number, off: number, front: boolean, down: boolean, tip: Vector3?, foot: { number }, step: Vector3, arm: boolean, keys: { string }? } -- foot: куда тянется стопа, step: то же после перехода поз
@@ -266,6 +267,19 @@ local function sort(rig: any): any
 				if bends and hunt and hunt.bones[x.name] then -- щупальце, на котором хранитель бежит: в погоне это нога, а не хвост
 					low[#low].limb = low[#low].bend
 				end
+			end
+		end
+	end
+	-- Концы крыльев, которые на дороге до земли не доставали: во дворе птица кренится у вещи и сидит низко.
+	for _, side in { "finL", "finR" } do
+		local own: any = (Points :: any)[rig.id]
+		local p = own and own[side]
+		local i = p and rig.index[p[1]]
+		if i and rig.ground and not rig.ground.low[p[1]] and BEND[string.match(p[1], "^%u%l+") or ""] then
+			local q = V3(p[2], p[3], p[4]) * rig.scale
+			local flat = V3(q.X, 0, q.Z)
+			if flat.Magnitude > 0.05 then
+				table.insert(low, { i = i, name = p[1], q = { q }, far = max(0.3, flat.Magnitude), reach = q.Magnitude, fix = 0, bend = V3(-flat.Z, 0, flat.X) / flat.Magnitude, yard = true })
 			end
 		end
 	end
@@ -1730,6 +1744,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		local middle = if road then road + shift.X * across + shift.Z * along else 0
 		local planted = hunt ~= nil and (grip > 0.99 or hunt.firm == true) and not tau
 		for _, g in b.low do
+			if g.yard and not (act and act.soft) then
+				continue
+			end
 			local leg = if afloat then nil else g.leg -- парящий ног не ставит: ими он не упирается, а поднимается весь
 			if busy and busy[g.i] then -- эту кость держит сцена: лапа лежит на вещи, нос касается. Корпус она не поднимает
 				continue

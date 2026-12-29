@@ -20,6 +20,8 @@ for s in sorted(pets):
     m = of(f'{head}'); q = p[m]; mid = q[np.abs(q[:, 0]) < max(0.35, 0.25 * np.abs(q[:, 0]).max())]
     if len(mid) < 4: mid = q
     front = mid[mid[:, 2] < mid[:, 2].min() + 0.02 * tall]; put('nose', head, front.mean(0))
+    for x in names: # остальные головы гидры
+        if re.fullmatch('Head[B-Z]\\w*', x): q2 = p[of(x)]; put('nose' + x[4:], x, q2[q2[:, 2] < q2[:, 2].min() + 0.02 * tall].mean(0))
     score = mid[:, 1] * .75 - mid[:, 2] * .65; put('brow', head, mid[score > score.max() - 0.02 * tall].mean(0))
     jaw = [x for x in names if re.fullmatch('Jaw(A)?', x)]
     if jaw: tip('chin', jaw[0], (0, -1, -.25))
