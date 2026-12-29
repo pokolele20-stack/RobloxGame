@@ -62,8 +62,10 @@ const ONE = [
 ];
 function build(raw) { let b = 0; return raw.map(s => { const o = { ...s, a: Math.round(b * BEAT) }; b += s.beats; o.b = Math.round(b * BEAT); o.sec = (o.b - o.a) / FPS; o.t0 = s.t[0]; const K = s.k || [[0, 1], [1, 1]]; let sum = 0; for (let i = 1; i < K.length; i++) sum += (K[i][0] - K[i - 1][0]) * (K[i][1] + K[i - 1][1]) / 2; o.K = K.map(([u, v]) => [u, v * (s.t[1] - s.t[0]) / sum / o.sec]); return o; }); }
 // Вертикальные ролики для TikTok: погоня и Бо в tt.mjs, питомцы (tt1, tt2) в pets.mjs.
-const FIRST = build(ONE), RAW = CUT == 'bo' ? bo(FIRST) : OWN ? OWN.SHOTS : TT[CUT] || PETS[CUT]?.shots || ROAD[CUT]?.shots || ONE;
-export const TALL = !!OWN || CUT in TT || CUT in PETS || CUT in ROAD, SHOTS = RAW == ONE ? FIRST : build(RAW), FRAMES = SHOTS[SHOTS.length - 1].b;
+const FIRST = build(ONE), RAW = CUT == 'bo' ? bo(FIRST) : OWN ? OWN.SHOTS.map(s => s.long ? { ...s, beats: s.long * FPS / BEAT } : s) : TT[CUT] || PETS[CUT]?.shots || ROAD[CUT]?.shots || ONE;
+// WIDE: лёжа, как в игре. GAME: без приписанных гор, снега и лучей. beats в таком файле даны секундами.
+export const GAME = !!OWN?.GAME;
+export const TALL = !!OWN && !OWN.WIDE || CUT in TT || CUT in PETS || CUT in ROAD, SHOTS = RAW == ONE ? FIRST : build(RAW), FRAMES = SHOTS[SHOTS.length - 1].b;
 export const speed = (s, u) => { const K = s.K; if (u <= 0) return K[0][1]; for (let i = 1; i < K.length; i++) if (u <= K[i][0]) return mix(K[i - 1][1], K[i][1], (u - K[i - 1][0]) / (K[i][0] - K[i - 1][0] || 1)); return K[K.length - 1][1]; };
 export const gone = (s, u) => { let r = 0; for (let i = 1; i < s.K.length; i++) { const [a, p] = s.K[i - 1], [b, q] = s.K[i]; if (u <= a) break; const e = Math.min(u, b), v = mix(p, q, (e - a) / (b - a || 1)); r += (e - a) * (p + v) / 2; } return r * s.sec; };
 // Момент ролика в секундах, когда в плане наступает миг дубля T0.

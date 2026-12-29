@@ -15,6 +15,7 @@ local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
 local Guard = require(script.Parent.Guard)
 local Halt = require(script.Parent.Halt)
+local Face = require(script.Parent.Face)
 local Double = require(script.Parent.Double)
 local Dive = require(script.Parent.Dive)
 local Hop = require(script.Parent.Hop)
@@ -735,6 +736,7 @@ local function want(s: Sim.State, party: any): Film.Flat
 		-- Каюр спрыгнул, сани несут дальше: машет руками и ногами.
 		return Kit.flail(clock, 0.8)
 	elseif Guard.halt then
+		Guard.halt.pair = true
 		return Film.flat(Halt.pal(Guard.halt, clock))
 	elseif dodge > 0.1 then
 		-- Поймали: сжался у спины каюра, руки над головой.
@@ -1323,6 +1325,43 @@ function third(phase: string)
 	end
 end
 -- Каждый кадр, когда сани и хранитель уже стоят на своих местах. calm: других сцен нет, местами меняться можно.
+-- Лица обоих: каждая сцена сама знает, что сейчас чувствует её герой, вне сцен решает расстояние до хранителя.
+local function moods(dt: number, phase: string)
+	local grabbed = phase == "caught" or phase == "waiting"
+	local near = Guard.rig ~= nil and Guard.lead < 34 and phase == "ride"
+	local flash = near and clock % 2.6 < 0.7 -- оглянулся глазами
+	local f = film
+	local talk = if grabbed and Guard.halt then Halt.talk(Guard.halt) else nil
+	if pal then
+		local mood, x, y = Hop.mood(), 0, 0
+		if not mood then
+			mood, x, y = Egg.mood()
+		end
+		mood = mood or Pan.mood()
+		if not mood and f then
+			mood = if f.t < f.land - 0.25 then "grin" elseif f.t < f.kick - 0.55 then "scream" elseif f.t < f.kick then "effort" elseif f.t < f.down then "scream" elseif f.t < f.down + 0.35 then "oof" else "dizzy"
+		end
+		if not mood then
+			mood = if Swap.flying() then "cheer" elseif Swap.on() then "effort" elseif talk then (if talk < 0.3 then "worry" elseif talk < 0.95 then "shock" else "firm") elseif grabbed then "scared" elseif near then "worry" else "grin"
+		end
+		Face.set(pal, mood :: string, x, y)
+	end
+	if mate then
+		local mood = if grabbed then (if talk then "worry" else "scared")
+			elseif Swap.flying() then "cheer"
+			elseif Swap.on() then "effort"
+			elseif f and f.t > f.land and f.t < f.down then "scared"
+			elseif flash then "scared"
+			elseif near then "firm"
+			elseif Egg.joy() then "cheer"
+			else "grin"
+		local side = if Guard.halt then Guard.halt.m or 1 else 1
+		-- Йети держит сани: каюр косится на друга, потом на морду.
+		Face.set(mate.d, mood, if flash then 0.9 elseif talk and talk < 0.95 then 0.95 * side else 0, if talk and talk >= 0.95 then 0.6 else 0)
+	end
+	Face.update(dt)
+end
+
 function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild: Prey?, calm: boolean?)
 	if not PairView.active then
 		return
@@ -1397,6 +1436,7 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	if PairView.tail then
 		third(phase)
 	end
+	moods(dt, phase)
 	if PairView.drive then
 		return
 	end

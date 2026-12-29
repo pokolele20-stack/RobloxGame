@@ -310,6 +310,17 @@ function Pan.probe(): any
 	return if now then { c = now, pan = pan, limbs = body.mark.limbs, held = body.held, rock = { PanRock.where() } } else nil
 end
 -- Можно ли сейчас бить.
+-- Лицо друга в этот миг (Face).
+function Pan.mood(): string?
+	local c = now
+	if not c or c.done then
+		return nil
+	elseif not c.w then
+		return if c.q < -0.75 then "scared" else "firm"
+	end
+	local q = c.w - W
+	return if q < 0.3 then "effort" elseif c.kind == "miss" then "shock" elseif q < 1.7 then (if c.kind == "face" then "cheer" else "grin") else "grin"
+end
 function Pan.ready(): boolean
 	local c = now
 	return c ~= nil and c.guest and c.w == nil and c.q > -1.2

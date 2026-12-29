@@ -323,6 +323,32 @@ function M.watch(): boolean
 	return if at then t < long else m.shell ~= nil and m.t < 4
 end
 -- Поймали с яйцом в руках: до рывка он ещё держит его, и ведёт его по-прежнему эта сцена.
+-- Лицо друга в этот миг (Face) и куда он смотрит: вбок и вверх.
+function M.mood(): (string?, number, number)
+	local m = me
+	if not m then
+		return nil, 0, 0
+	elseif m.mode == "roll" then
+		return "firm", 0, -0.5
+	elseif m.mode == "grab" then
+		return if m.t < 0.9 then "effort" else "cheer", 0, -0.4
+	elseif m.mode == "hold" then
+		return "grin", 0, -0.35
+	elseif m.mode == "air" then
+		return "scared", 0, 0.9
+	elseif m.mode == "catch" then
+		return if m.t < 0.45 then "effort" else "cheer", 0, 0
+	elseif m.mode == "hatch" then
+		local q = if m.pop then m.t - m.pop else nil
+		if q then
+			local face = m.kind == "face"
+			return if q < 0.22 then "oof" elseif q < (if face then 0.62 else 0.74) then "shock" elseif face and q < 1.02 then "worry" elseif q < (if face then 1.8 else 1.5) then "oof" else "cheer", 0, if q < 1.1 then 1 else 0
+		end
+		local t = m.t
+		return if t < 0.45 then "worry" elseif t < 0.9 then "smug" elseif t < 1.12 then "shock" elseif t < 1.5 then "worry" else "scared", if t > 0.45 and t < 0.9 then 0.7 else 0, if t < 0.45 or t > 0.9 then -0.5 else 0
+	end
+	return nil, 0, 0
+end
 function M.clings(): boolean
 	return me ~= nil and me.cling == true
 end

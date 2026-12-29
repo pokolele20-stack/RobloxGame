@@ -216,6 +216,11 @@ function Flee.run(d: any, r: number, q: number): Out
 	local late = sin(2 * pi * (u - 0.2)) * fast
 	local arm = ease((q - START) / 0.4)
 	local egg = root * HOLD:Lerp(UNDER, arm) * CF(0, 0.1 * late + 0.25 * fall, -0.2 * fall) * A(0.05 * late, 0, 0.06 * beat * fast)
+	-- Споткнулся: яйцо выскользнуло вперёд и вниз, поймал обеими руками и прижал подбородком.
+	local lose, chin = bell(q, -5.98, -5.82, -5.78, -5.6), bell(q, -5.72, -5.52, -5.28, -4.98)
+	egg = egg:Lerp(root * CF(0.15, -1.35, -2.55) * A(-0.55, 0, 0.5), lose):Lerp(root * CF(0.05, -0.85, -1.85) * A(-0.2, 0, 0.06 * beat), chin)
+	shape[12] -= 0.55 * chin
+	shape[11] += 0.08 * chin
 	holds.RH = { egg * V3(r * 0.9, 1.15, 0.2) }
 	-- Левая: колесом на льду, потом машет в такт бегу, хватает шапку, ловит равновесие.
 	local a = (q - START) * 19
@@ -227,6 +232,7 @@ function Flee.run(d: any, r: number, q: number): Out
 	hand = hand:Lerp(Flee.HAT.Position + V3(0, 0.2, 0), bell(q, -7.86, Flee.SNATCH, Flee.SNATCH + 0.02, -7.45))
 	hand = hand:Lerp(root * V3(-0.55, 2.7, -0.25), bell(q, -7.56, -7.36, Flee.WORN, -7.05))
 	hand = (egg * V3(-r, 1.35, 0.25)):Lerp(hand, ease((q - START) / 0.22))
+	hand = hand:Lerp(egg * V3(-r, 1.1, 0.2), max(chin, 0.6 * lose))
 	local shoulder = root * V3(-1.1, 0.75, 0)
 	local far = hand - shoulder
 	holds.LH = { shoulder + far.Unit * clamp(far.Magnitude, 1, 1.95), nil, root:VectorToWorldSpace(V3(-0.7, -0.6, 0.9)) }

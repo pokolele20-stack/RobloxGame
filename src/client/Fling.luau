@@ -1134,6 +1134,28 @@ function Fling.glance(): number
 	return if on then gate(t, 0.7, 1.7, 0.15, 0.3) else 0
 end
 
+-- Лицо друга в этот миг (Face).
+function Fling.mood(): string?
+	if not on then
+		return nil
+	elseif t < OFF - 0.42 then
+		return "smug"
+	elseif t < OFF then
+		return "effort"
+	elseif throw == math.huge or t < throw then
+		local q = t - hit
+		if q < 0 then
+			return "cheer"
+		elseif q < SLID then
+			return "oof"
+		elseif way.hold then
+			return if q < way.fall - 0.5 then "effort" else "scared"
+		end
+		return if q < SLAP then "effort" elseif q < way.fall - DODGE - 0.1 then "grin" else "shock"
+	end
+	local q = t - throw - toss
+	return if q < 0 then "scream" elseif q < fin.pop + 0.15 then "oof" else "dizzy"
+end
 function Fling.clear()
 	if on and way.act and rig.anim then
 		rig.anim.clasp, rig.anim.extra = nil, nil
