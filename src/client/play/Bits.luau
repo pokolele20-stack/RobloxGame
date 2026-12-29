@@ -129,22 +129,45 @@ function Bits:fly(from: Where, to: Where, a: number, z: number, up: number, t: n
 	local u = math.clamp((t - a) / (z - a), 0, 1)
 	return at(from, a):Lerp(at(to, t), u) + V3(0, 4 * up * u * (1 - u), 0)
 end
--- Струя: капли летят одна за другой той же дугой. from и to спрашивают в миг вылета капли.
+-- Струя: гибкая нить из бегущих кусков, у конца тоньше. from и to спрашивают в миг, когда кусок вылетел; едет цель, едет и струя.
 function Bits:jet(a: number, z: number, from: Where, to: Where, up: number, size: number?, color: string?, many: number?)
-	local n, d = many or 11, size or 0.75
+	local n, d = many or 12, 0.55 * (size or 0.75)
 	local fall = sqrt(max(0.4, 8 * up / 60))
 	for i = 1, n do
-		self:put("ball", d * (0.75 + 0.5 * ((i * 0.618) % 1)), color or (if i % 3 == 0 then "E4F6FF" else "8FD8FF"), function(t: number): (any, any)
+		self:put("box", 1, color or (if i % 3 == 0 then "E4F6FF" else "8FD8FF"), function(t: number): (any, any)
 			local u = (t - a) / fall - i / n
 			local e = a + (floor(u) + i / n) * fall
 			if u < 0 or e > z then
 				return nil, nil
 			end
 			u %= 1
-			return at(from, e):Lerp(at(to, e), u) + V3(0, 4 * up * u * (1 - u), 0), 0.7 + 0.5 * u
-		end, 0.15)
+			local p, q = at(from, e), at(to, e)
+			local v = min(1, u + 1.25 / n)
+			local one, two = p:Lerp(q, u) + V3(0, 4 * up * u * (1 - u), 0), p:Lerp(q, v) + V3(0, 4 * up * v * (1 - v), 0)
+			if (two - one).Magnitude < 0.05 then
+				return nil, nil
+			end
+			local w = d * (0.75 + 0.35 * u + 0.12 * math.sin(i * 2.4))
+			return CFrame.lookAt((one + two) / 2, two), V3(w, w, (two - one).Magnitude)
+		end, 0.25, true)
 	end
 	return a + fall, z + fall
+end
+-- Облизывается: язык обошёл морду дугой с a по z.
+function Bits:lick(a: number, z: number, dir: number?)
+	local k = self.k
+	local s, w = dir or k.dir, 0.045 * k.h
+	self:rod(w, "FF7D9C", function(t: number): (Vector3?, Vector3?)
+		if t < a or t > z then
+			return nil, nil
+		end
+		local u = (t - a) / (z - a)
+		local out = 0.13 * k.h * min(1, 5 * u, 5 * (1 - u))
+		local bite = self:bite()
+		local swing = 1.5 * math.cos(u * pi) * s
+		return bite, bite + V3(math.sin(swing) * out, (0.75 * math.cos(swing) - 0.15) * out, -0.45 * out)
+	end)
+	k:pose(a, a + 0.12, z - 0.1, z + 0.1, { jaw = -0.25, shut = 0.6, ears = 0.3 })
 end
 function Bits:burst(t: number, where: any, many: number, look: string?, more: { [string]: any }?)
 	local o = LOOK[look or "water"]

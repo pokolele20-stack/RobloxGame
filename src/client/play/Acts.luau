@@ -9,6 +9,7 @@ local Skins = require(script.Parent.Skins)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
 local pi, max, min, abs, sin, cos, clamp, floor = math.pi, math.max, math.min, math.abs, math.sin, math.cos, math.clamp, math.floor
 local Acts = {}
+local ease, hill = Kit.ease, Kit.hill
 
 local parsed: { [string]: { { number } } } = {}
 -- Расстояние от оси вещи до её поверхности со стороны, откуда смотрит зверь.
@@ -71,6 +72,7 @@ type Spot = { p: Vector3, head: boolean, leg: boolean, j: number } -- j: на к
 local function shape(k: any, list: { string }): { Spot }
 	local top = list[#list]
 	local out: { Spot } = {}
+	local claws = k.s == "magma_therizino" and top ~= "ArmL1" and top ~= "ArmR1" -- когти поджаты назад, см. tuck
 	local legs = {}
 	for _, l in k.legs do
 		for _, name in l.bones do
@@ -79,7 +81,7 @@ local function shape(k: any, list: { string }): { Spot }
 	end
 	for bone, text in (Hull :: any)[k.s] or {} do
 		local i = k.rig.index[bone]
-		if not i then
+		if not i or claws and string.sub(bone, 1, 3) == "Arm" then
 			continue
 		end
 		local head, leg, up = false, false, i
@@ -204,11 +206,12 @@ function Acts.plan(k: any, point: string, goal: Vector3, soft: number?, most: nu
 				if v >= cost then
 					continue
 				end
-				local deepest, under = -9, 0
+				local deepest, under, toes = -9, 0, -9
 				for _, q in spots do
 					local p: Vector3
 					if q.leg and not air then
-						p = q.p + V3(0, 0, z)
+						toes = max(toes, deep(skin, c, q.p + V3(0, 0, z)))
+						continue
 					elseif q.j > 0 then
 						local h, cj, sj = home[q.j], cos(ang[q.j]), sin(ang[q.j])
 						local dy, dz = q.p.Y - h.Y, q.p.Z - h.Z
@@ -222,7 +225,7 @@ function Acts.plan(k: any, point: string, goal: Vector3, soft: number?, most: nu
 					end
 					deepest = max(deepest, deep(skin, c, p))
 				end
-				v += 4 * max(0, deepest + 0.15 - (soft or 0)) + 3 * under
+				v += 4 * max(0, deepest + 0.15 - (soft or 0)) + 14 * under + 8 * max(0, toes + 0.2) -- нога в вещи не стоит никогда
 				if v < cost then
 					cost, best = v, { point = point, z = z, y = y + hang, tilt = a, cost = v, deep = deepest, chain = list, drop = if air then 0 else 0.05 * low }
 				end
@@ -278,7 +281,7 @@ function Acts.lay(k: any, point: string, plan: Plan, a: number, hit: number, c: 
 end
 
 -- Чем этот зверь любит трогать вещи: первое в списке ближе к его повадке, если неудобно, берёт следующее.
-local OWN: { [string]: { string } } = { yeti_king = { "paw", "nose" }, frost_narwhal = { "chin", "nose" }, toxic_angler = { "chin", "nose" }, star_anomalocaris = { "armL", "nose" }, crystal_dragon = { "nose", "chin" } }
+local OWN: { [string]: { string } } = { yeti_king = { "paw", "nose" }, magma_therizino = { "nose", "brow" }, frost_narwhal = { "chin", "nose" }, toxic_angler = { "chin", "nose" }, star_anomalocaris = { "armL", "nose" }, crystal_dragon = { "nose", "chin" } }
 local WAYS: { [string]: { string } } = {
 	hop = { "armL", "nose" }, paw = { "paw", "brow", "nose" }, hoof = { "paw", "brow", "nose" }, heavy = { "trunk", "nose", "brow" }, low = { "armL", "nose", "brow" },
 	hand = { "armL", "paw", "nose", "brow" }, bird = { "nose", "brow" }, fly = { "nose", "brow" }, tent = { "tentAL", "nose" },
@@ -306,9 +309,133 @@ local function pawplan(k: any, goal: Vector3, soft: number?): (Plan, any)
 	return best :: Plan, l
 end
 
+-- Дело короче отведённого: пока ждёт, не стоит столбом, а примеряется к вещи по-своему. С a по z (до нуля сцены).
+local function step(k: any, t: number, dir: number, high: number, ahead: number?) -- переступил или копнул
+	local l = k:front(dir)
+	if #k.legs == 0 or k.air then
+		return
+	end
+	k:paw(l, t, t + 0.36, { { t + 0.17, function(now: number): Vector3
+		return k:home(l, now) + V3(0, high * k.len, -(ahead or 0) * k.len)
+	end, -0.4 } })
+end
+Acts.step = step
+local EAGER: { [string]: (any, number, number) -> () } = {
+	hop = function(k, a, z) -- уши и топоток
+		k:curve(a, z, "ears", function(t: number): number
+			return 0.5 * sin((t - a) * 15) * hill(t, a, a + 0.2, z - 0.2, z)
+		end)
+		k:pose(a, a + 0.2, z - 0.2, z, { arms = 0.7, lift = -0.03, neck = -0.05 })
+	end,
+	paw = function(k, a, z) -- припал и виляет задом
+		k:pose(a, a + 0.25, z - 0.25, z, { lift = -0.06, pitch = -0.05, neck = 0.08, ears = 0.5 })
+		k:move("yard_wag", a, z - a, 1.3)
+	end,
+	hoof = function(k, a, z) -- роет копытом
+		for t = a + 0.05, z - 0.4, 0.42 do
+			step(k, t, k.dir, 0.3, 0.25)
+			k:pose(t, t + 0.15, t + 0.2, t + 0.4, { neck = -0.1, tail = 0.25 })
+		end
+	end,
+	heavy = function(k, a, z) -- с ноги на ногу
+		k:curve(a, z, "roll", function(t: number): number
+			return 0.04 * sin((t - a) * 6) * hill(t, a, a + 0.3, z - 0.3, z)
+		end)
+		k:curve(a, z, "ears", function(t: number): number
+			return 0.5 * sin((t - a) * 9) * hill(t, a, a + 0.3, z - 0.3, z)
+		end)
+	end,
+	low = function(k, a, z) -- припал, голова туда-сюда, хвост метёт
+		k:pose(a, a + 0.25, z - 0.25, z, { lift = -0.05, neck = 0.08 })
+		k:curve(a, z, "look", function(t: number): number
+			return 0.3 * sin((t - a) * 5) * hill(t, a, a + 0.25, z - 0.25, z)
+		end)
+		k:curve(a, z, "tail", function(t: number): number
+			return 0.4 * sin((t - a) * 9) * hill(t, a, a + 0.25, z - 0.25, z)
+		end)
+	end,
+	hand = function(k, a, z) -- потирает руки
+		k:pose(a, a + 0.25, z - 0.25, z, { neck = -0.08, tail = 0.2 })
+		k:curve(a, z, "arms", function(t: number): number
+			return (0.5 + 0.2 * sin((t - a) * 13)) * hill(t, a, a + 0.25, z - 0.25, z)
+		end)
+	end,
+	bird = function(k, a, z) -- рывками: одним глазом, другим
+		local s = k.dir
+		for t = a, z - 0.34, 0.4 do
+			k:pose(t, t + 0.08, t + 0.32, t + 0.4, { tilt = 0.42 * s, look = 0.3 * s, neck = -0.05 })
+			k:pose(t + 0.12, t + 0.16, t + 0.18, t + 0.24, { shut = 1 })
+			k:pose(t + 0.1, t + 0.2, t + 0.24, t + 0.38, { ears = 0.7, tail = 0.2 })
+			s = -s
+		end
+	end,
+	fly = function(k, a, z)
+		k:curve(a, z, "roll", function(t: number): number
+			return 0.16 * sin((t - a) * 5) * hill(t, a, a + 0.3, z - 0.3, z)
+		end)
+		k:pose(a, a + 0.3, z - 0.3, z, { neck = -0.08, tail = 0.35, spread = 0.4 })
+	end,
+	tent = function(k, a, z)
+		k:curve(a, z, "roll", function(t: number): number
+			return 0.09 * sin((t - a) * 6) * hill(t, a, a + 0.3, z - 0.3, z)
+		end)
+		k:pose(a, a + 0.3, z - 0.3, z, { spread = 0.7 })
+	end,
+}
+-- Теризино держит когти поджатыми назад: иначе они висят прямо в вещи.
+local function tuck(k: any)
+	local lead = k.lead
+	k:raw(function(t: number, out: { [string]: Vector3 })
+		local u = hill(t, -lead - 0.05, -lead + 0.35, k.long - 0.4, k.long)
+		out.ArmL1, out.ArmR1 = V3(-0.95 * u, 0, 0), V3(-0.95 * u, 0, 0)
+	end)
+end
 -- Заметил и решился. Времени мало: решается быстрее.
 function Acts.notice(k: any): number
+	if k.lead > 0.5 then
+		EAGER[k.kind](k, -k.lead + 0.1, 0.05)
+	end
+	if k.s == "magma_therizino" and k.info.thing.id ~= "bowl" then
+		tuck(k)
+	end
 	return k:notice(true) * (k.tight or 1)
+end
+-- Дорога точки: { { секунда, место или f(t) }, ... }, между ними плавно, дугой вверх на up.
+function Acts.route(list: { { any } }, up: number?): (number) -> Vector3
+	return function(t: number): Vector3
+		local n = #list
+		local function at(i: number): Vector3
+			local w = list[i][2]
+			return if type(w) == "function" then w(t) else w
+		end
+		if t <= list[1][1] then
+			return at(1)
+		end
+		for i = 2, n do
+			if t < list[i][1] then
+				local u = ease((t - list[i - 1][1]) / (list[i][1] - list[i - 1][1]))
+				return at(i - 1):Lerp(at(i), u) + V3(0, 4 * (up or 0) * u * (1 - u), 0)
+			end
+		end
+		return at(n)
+	end
+end
+-- Повернулся к вещи задом и откинулся на неё спиной под углом tilt: на каком z стоять, чтобы спина как раз легла.
+function Acts.rump(k: any, tilt: number): number
+	local skin, c = Acts.skin(k), k:at(0, 0, 0)
+	local back = V3(0, k.legs[1].h.Y * 0.9, k.foot.mid + k.foot.half * 0.8)
+	local ca, sa, z = cos(tilt), sin(tilt), -99
+	for _, q in shape(k, { "Head" }) do
+		if not q.leg and abs(q.p.X) < 0.25 * k.h then
+			local dy, dz = q.p.Y - back.Y, q.p.Z - back.Z
+			local y = back.Y + ca * dy - sa * dz
+			local r = if y > 0.5 then skin(y) else 0
+			if r > 0 then
+				z = max(z, back.Z + sa * dy + ca * dz + r)
+			end
+		end
+	end
+	return c.Z + z
 end
 -- Идёт к точке по прямой. Крупному нужен шаг спокойнее, иначе он приседает на вытянутых ногах.
 local function walk(k: any, t: number, z: number): number

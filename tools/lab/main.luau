@@ -103,15 +103,16 @@ end
 -- Мелочь сцен (play/Bits) и брызги: только на лентах.
 local solid = {}
 local function code(c) return string.format("%02X%02X%02X", math.clamp(c.R, 0, 1) * 255, math.clamp(c.G, 0, 1) * 255, math.clamp(c.B, 0, 1) * 255) end
-local function cube(hex)
+local function cube(hex, glow)
+	if glow then hex = hex .. "g" end
 	if not solid[hex] then
 		local v, out = {}, { string.pack("<i4i4i4", 8, 12, 0) }
 		for i = 0, 7 do table.insert(out, string.pack("<fff", (i % 2) - 0.5, (i // 2 % 2) - 0.5, (i // 4) - 0.5)) end
 		for _ = 1, 8 do table.insert(out, string.pack("<i4i4i4i4", 0, 0, 0, 0)) end
 		for _ = 1, 8 do table.insert(out, string.pack("<ffff", 1, 0, 0, 0)) end
 		for _, i in { 0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5 } do table.insert(out, string.pack("<i4", i)) end
-		local n = tonumber(hex, 16) :: number
-		for _ = 1, 36 do table.insert(out, string.pack("<BBBB", n // 65536, n // 256 % 256, n % 256, 0)) end
+		local n = tonumber(string.sub(hex, 1, 6), 16) :: number
+		for _ = 1, 36 do table.insert(out, string.pack("<BBBB", n // 65536, n // 256 % 256, n % 256, if glow then 1 else 0)) end
 		lab.write("out/lab/_cube_" .. hex .. ".mesh", table.concat(out))
 		solid[hex] = lab.mesh("out/lab/_cube_" .. hex .. ".mesh")
 	end
@@ -121,7 +122,7 @@ local function trinkets()
 	local n = 0
 	for _, p in Rig.root:GetChildren() do
 		if p.ClassName == "Part" and p.Size and p.Size.Magnitude > 0.01 and (p.Transparency or 0) < 0.9 then
-			if p.Shape then lab.dot(p.CFrame.Position, p.Size.X / 2, code(p.Color), 1 - (p.Transparency or 0)) else n += 1 lab.rigid(100 + n, cube(code(p.Color)), p.CFrame, p.Size) lab.draw(100 + n) end
+			if p.Shape then lab.dot(p.CFrame.Position, p.Size.X / 2, code(p.Color), 1 - (p.Transparency or 0)) else n += 1 lab.rigid(100 + n, cube(code(p.Color), string.find(tostring(p.Material), "Neon") ~= nil), p.CFrame, p.Size) lab.draw(100 + n) end
 		end
 	end
 	for _, q in W.sparks do lab.dot(q.p, if q.smoke then q.size * (0.5 + 0.5 * q.age / q.life) else 0.35 * q.size * (1 - 0.7 * q.age / q.life), code(q.color), (if q.smoke then 0.45 else 0.95) * (1 - (q.age / q.life) ^ 2)) end

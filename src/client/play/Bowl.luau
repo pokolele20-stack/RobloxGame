@@ -5,6 +5,7 @@ local Bits = require(script.Parent.Bits)
 local Kit = require(script.Parent.Kit)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
 local pi, min, max, exp, sin, cos = math.pi, math.min, math.max, math.exp, math.sin, math.cos
+local clamp = math.clamp
 local ease, hill = Kit.ease, Kit.hill
 local RIM, SOUP = 1.42, 1.35 -- высота края и похлёбки
 local MEAT, BONE, FISH = "8A4B2C", "F4EBD8", "5FA8E8"
@@ -92,8 +93,8 @@ function SCENE.hoof(k: any, b: any): any
 	local h = m.hit
 	rock(k, { { h, 0.22 } })
 	k:cue(h, "thud", 0.8)
-	local sit, toss = h + 0.75, h + 1.65
-	local z = toss + 0.75
+	local sit, toss = h + 0.7, h + 1.36
+	local z = toss + 0.6
 	local c = k:at(0, 0, 0)
 	local start = V3(0.3 * k.dir, SOUP, c.Z)
 	local r = 0.65
@@ -116,10 +117,11 @@ function SCENE.hoof(k: any, b: any): any
 	k:look(h + 0.1, "", 0)
 	k:pose(h + 0.3, sit - 0.05, sit, sit + 0.2, { neck = 0.2, head = 0.05 })
 	k:pose(sit, sit + 0.08, sit + 0.1, sit + 0.35, { neck = -0.14, lift = -0.02, shut = 1 })
-	for i = 0, 2 do -- ловит равновесие
-		local a = sit + 0.12 + i * 0.26
-		local s = if i % 2 == 0 then 1 else -1
-		k:pose(a, a + 0.13, a + 0.15, a + 0.32, { tilt = 0.16 * s, shift = 0.012 * s, look = 0.08 * s, ears = 0.4, tail = 0.2 })
+	for i = 0, 1 do -- ловит равновесие всем телом: голова в одну сторону, круп в другую, нога переступает
+		local a = sit + 0.06 + i * 0.27
+		local q = if i % 2 == 0 then k.dir else -k.dir
+		k:pose(a, a + 0.15, a + 0.17, a + 0.36, { tilt = 0.3 * q, shift = 0.035 * q, roll = -0.09 * q, look = 0.14 * q, ears = 0.6, tail = 0.35, lift = -0.02 })
+		Acts.step(k, a, q, 0.22)
 	end
 	k:pose(toss - 0.26, toss - 0.08, toss - 0.06, toss + 0.06, { neck = -0.24, lift = -0.03 })
 	k:pose(toss - 0.04, toss + 0.1, z - 0.02, z + 0.3, { neck = 0.3, head = 0.22, pitch = 0.08, tail = 0.3 })
@@ -304,7 +306,19 @@ end
 function SCENE.bird(k: any, b: any): any
 	local t = Acts.notice(k)
 	local c = k:at(0, 0, 0)
-	local m = Acts.bump(k, t, { y = SOUP + 0.3, depth = 0.5, ways = { "nose" }, hold = 0.12, soft = 0.3 })
+	if k.s == "moss_shoebill" then -- замер над миской, как на охоте: один глаз, другой, моргнул, и вдруг
+		local s = k.dir
+		for i = 0, 1 do
+			local a = t + i * 0.42
+			k:pose(a, a + 0.07, a + 0.34, a + 0.42, { tilt = 0.5 * s, look = 0.32 * s, neck = -0.06 - 0.05 * i })
+			k:pose(a + 0.14, a + 0.18, a + 0.2, a + 0.27, { shut = 1 })
+			k:pose(a + 0.08, a + 0.2, a + 0.24, a + 0.4, { ears = 0.8, tail = 0.25 })
+			s = -s
+		end
+		Acts.step(k, t + 0.2, k.dir, 0.3)
+		t += 0.85
+	end
+	local m = Acts.bump(k, t, { y = SOUP + 0.3, depth = 0.5, ways = { "nose" }, hold = 0.12, soft = 0.3, wind = if k.s == "moss_shoebill" then 0.16 else nil })
 	local h = m.hit
 	rock(k, { { h, 0.1 }, { h + 0.22, -0.08 } })
 	k:cue(h, "peck", 1)
@@ -362,39 +376,123 @@ function SCENE.fly(k: any, b: any): any
 	return done(k, b, z + 0.15, 2)
 end
 
--- Щупальца: придержал край, жонглирует тремя кусками и съедает по одному.
+-- Щупальца: левое присосалось к куску и несёт под бороду, а правое уже тянется за следующим; третий кусок тащат вдвоём.
 function SCENE.tent(k: any, b: any): any
 	local t = Acts.notice(k)
 	local c = k:at(0, 0, 0)
-	local m = Acts.bump(k, t, { y = RIM, ways = { "tentAL" }, hold = 2.1, soft = 0.4 })
-	local h = m.hit
-	rock(k, { { h, 0.12 }, { m.free, 0.06 } })
-	k:cue(h, "thud", 0.5)
-	local a = h + 0.15
-	local turn = 0.78
-	local ends = { a + 1.75, a + 2.05, a + 2.35 }
-	local mid = V3(0, 0.62 * k.h, (m.z + k:tip("nose").Z + c.Z) / 2 - 0.4)
-	for i = 1, 3 do
-		local start = V3((i - 2) * 0.8, SOUP, c.Z + 0.8)
-		local go = a + (i - 1) * 0.12
-		b:burst(go, start, 6, "food")
-		b:put(if i == 2 then "fish" else "ball", 1.15, if i == 2 then FISH else MEAT, function(now: number): (any, any)
-			if now < go or now > ends[i] + 0.03 then
+	local plan = Acts.plan(k, "tentAL", V3(0, SOUP + 0.3, c.Z + 1.7), 0.5, 1.5)
+	local go = t + 0.45
+	k:glide(go, 0, max(0, plan.y), plan.z)
+	local one, two, three = go + 0.3, go + 0.75, go + 1.4 -- присосалось
+	local TIME = 0.55
+	local out = three + 0.8
+	local function spot(x: number): Vector3
+		return V3(x, SOUP + 0.25, c.Z + 1.7)
+	end
+	local over = V3(0, 0.12 * k.h, -0.22 * k.h) -- проносит перед собой, не сквозь себя
+	local function mouth(): Vector3
+		return b:bite() + V3(0, 0, -0.03 * k.h)
+	end
+	local function by(): Vector3
+		return b:bite() + over
+	end
+	local x = 0.09 * k.h
+	local left = Acts.route({ { go - 0.2, spot(-x) + V3(0, 1.5, 0.5) }, { one, spot(-x) }, { one + 0.08, spot(-x) }, { one + 0.36, by }, { one + TIME, mouth }, { one + TIME + 0.1, mouth }, { one + 0.95, by }, { three, spot(-x) }, { three + 0.1, spot(-x) }, { three + 0.45, by }, { out, mouth } })
+	local right = Acts.route({ { two - 0.35, spot(x) + V3(0, 1.8, 0.5) }, { two, spot(x) }, { two + 0.08, spot(x) }, { two + 0.36, by }, { two + TIME, mouth }, { two + TIME + 0.05, mouth }, { three, spot(x) }, { three + 0.1, spot(x) }, { three + 0.45, by }, { out, mouth } })
+	k:touch("tentAL", go - 0.35, one, out, out + 0.5, left, 1.5)
+	k:touch("tentAR", two - 0.5, two, out, out + 0.5, right, 1.5)
+	rock(k, { { one, 0.08 }, { two, 0.08 }, { three, 0.16 } })
+	-- Кусок сидит в кольце щупальца, пока не дошёл до рта.
+	local function carried(kind: string, size: number, color: string, from: number, to: number, hand: () -> Vector3)
+		b:burst(from + 0.06, function()
+			return hand()
+		end, 7, "food")
+		b:put(kind, size, color, function(now: number): (any, any)
+			if now < from or now > to + 0.12 then
 				return nil, nil
 			end
-			local phase = (now - a) / turn * 2 * pi + i * 2 * pi / 3
-			local p = mid + V3(0.24 * k.h * cos(phase), 0.17 * k.h * sin(phase), 0)
-			p = start:Lerp(p, ease((now - go) / 0.35))
-			p = p:Lerp(b:bite(), ease((now - ends[i] + 0.28) / 0.28))
-			return CF(p) * A(0, 0, phase), nil
+			return CF(hand():Lerp(b:bite(), ease((now - to + 0.1) / 0.1))) * A(0, now * 2, 0), 1 - 0.85 * ease((now - to) / 0.12)
 		end)
-		k:pose(ends[i] - 0.2, ends[i] - 0.06, ends[i] - 0.02, ends[i] + 0.06, { jaw = -0.5 })
-		k:cue(ends[i], "chomp", 0.8)
+		k:cue(from, "peck", 0.6)
+		k:pose(to - 0.26, to - 0.08, to - 0.02, to + 0.08, { jaw = -0.55, neck = -0.05 })
+		k:pose(to + 0.04, to + 0.14, to + 0.16, to + 0.36, { neck = 0.08, lift = 0.02, shut = 1 })
+		k:cue(to, "chomp", 0.9)
 	end
-	k:curve(a, ends[3], "roll", function(now: number): number
-		return 0.08 * sin((now - a) / turn * 2 * pi) * hill(now, a, a + 0.3, ends[3] - 0.3, ends[3])
+	local r = 0.13 * k.h
+	carried("ball", r, MEAT, one, one + TIME, function()
+		return b:tip("tentAL") + V3(0, 0, 0.2 * r)
 	end)
-	return done(k, b, ends[3] + 0.05, 2)
+	carried("fish", 1.2 * r, FISH, two, two + TIME, function()
+		return b:tip("tentAR") + V3(0, 0, 0.2 * r)
+	end)
+	carried("ball", 1.8 * r, MEAT, three, out, function()
+		return (b:tip("tentAL") + b:tip("tentAR")) / 2
+	end)
+	k:look(go, "", 0)
+	k:pose(one, one + 0.15, one + 0.4, one + 0.6, { roll = 0.06 })
+	k:pose(two, two + 0.15, two + 0.4, two + 0.6, { roll = -0.06 })
+	k:pose(three - 0.1, three + 0.1, three + 0.3, out, { lift = -0.03, pitch = -0.04 }) -- тяжёлый, упёрся
+	b:lick(out + 0.3, out + 0.75)
+	return done(k, b, out + 0.45, 2)
+end
+
+-- Йети садится, поднимает миску двумя лапами над мордой и опрокидывает в пасть. Выросшему это на один глоток.
+local function yeti(k: any, b: any): any
+	local t = Acts.notice(k)
+	local c = k:at(0, 0, 0)
+	local l = k:front(-1)
+	local grab = if k.big then 2.5 else 2.7 -- за бока, на ширине миски
+	local go = Acts.walk(k, t, clamp(c.Z + 0.9 - l.a.Z + 0.15 * k.len, -0.1 * k.h, 0.3 * k.h))
+	local h = go + 0.5
+	local up = h + 0.7
+	local z = up + 1.35
+	local down = z + 0.6
+	local rest = CF(c.X, 0, c.Z)
+	local spin = k.thing.Rotation
+	local function cup(now: number): CFrame -- миска в осях сцены: перед пастью и выше неё, край к морде
+		local u = ease((now - h - 0.04) / (up - h - 0.04)) * (1 - ease((now - z) / (down - z)))
+		if u <= 0 then
+			return rest
+		end
+		local a = 0.8 * hill(now, up - 0.05, up + 0.45, z - 0.2, z + 0.15)
+		local bite = b:bite()
+		local edge = V3(0, bite.Y - 0.07 * k.h, bite.Z - 0.05 * k.h) -- где ближний край
+		local high = CF(edge) * A(a, 0, 0) * CF(0, -RIM, -2.9)
+		return CF(rest.Position:Lerp(high.Position, u)) * CFrame.identity:Lerp(high.Rotation, u)
+	end
+	k:toy("Body", function(now: number): (CFrame, Vector3?)
+		return k.thing:Inverse() * cup(now) * spin, nil
+	end)
+	for _, side in { -1, 1 } do
+		local arm = k:front(side)
+		local function hold(now: number): Vector3
+			return cup(now) * V3(side * grab, RIM - 0.5, 0.6)
+		end
+		k:paw(arm, h - 0.45, down + 0.4, { { h - 0.12, function(now: number): Vector3
+			return hold(now) + V3(side * 0.12 * k.h, 0.05 * k.h, 0)
+		end, -0.2 }, { h, hold, 0, hit = true }, { down, hold, 0 } })
+	end
+	k:pose(h - 0.45, h - 0.05, h + 0.05, up, { pitch = -0.04, hinge = -1, lift = -0.05, neck = -0.1 })
+	k:pose(h + 0.12, up + 0.12, z - 0.1, down - 0.1, { pitch = 0.3, hinge = -1, lift = -0.05, slide = 0.03 })
+	k:pose(up - 0.1, up + 0.4, z - 0.1, z + 0.25, { neck = 0.02, head = 0.1, jaw = -0.7, shut = 1 })
+	k:look(h, "", 0)
+	k:cue(h, "peck", 0.8)
+	b:jet(up + 0.35, z - 0.25, function(now: number): Vector3
+		return cup(now) * V3(0, SOUP, 2.6)
+	end, function()
+		return b:bite()
+	end, 0.2, 1 + 0.05 * k.h, "F2A24A", 6)
+	for i = 0, 2 do
+		local a = up + 0.45 + i * 0.27
+		k:pose(a, a + 0.1, a + 0.12, a + 0.25, { neck = 0.05, chest = 0.04 })
+		k:cue(a + 0.05, "chomp", 0.8)
+	end
+	k:cue(down, "thud", 1)
+	k:pose(down - 0.25, down, down + 0.05, down + 0.4, { pitch = -0.04, hinge = -1, lift = -0.05 })
+	b:lick(down + 0.25, down + 0.75)
+	k:move("yard_wag", down + 0.3, 0.8, 0.6)
+	k:finish(max(down + 0.55, Acts.back(k, down + 0.35)))
+	return k:done()
 end
 
 -- Прыгун: обеими лапками надавил на край, кусок улетел выше головы, подпрыгнул и снял его с неба.
@@ -526,10 +624,12 @@ return {
 			return trunk(k, b)
 		elseif k.big and k.kind == "tent" then
 			return SCENE.hand(k, b)
-		elseif k.big and not k:has("armL") then
+		elseif k.big and k.s ~= "yeti_king" and not k:has("armL") then
 			return giant(k, b)
 		elseif k.fan and k.s == "storm_wolf" then
 			return wolf(k, b)
+		elseif k.s == "yeti_king" then
+			return yeti(k, b)
 		end
 		return (SCENE[k.kind] or SCENE.heavy)(k, b)
 	end),
