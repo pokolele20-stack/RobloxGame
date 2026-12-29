@@ -8,6 +8,7 @@ local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local LF = ServerScriptService:WaitForChild("LihFolk")
 local Currency = require(LF.Currency)
 local Inventory = require(LF.Inventory)
+local Policy = require(LF.Policy)
 local P = require(script.Parent.Profile)
 local Pets = require(script.Parent.Pets)
 local Quests = require(script.Parent.DailyQuests)
@@ -33,6 +34,9 @@ function M.Init()
 				return Net.fail("SoldOut")
 			end
 			local id, cost = Goods.offer(good, data.Best, data.Rebirths)
+			if Goods.random(id) and not Policy.CanBuyPaidRandom(player) then
+				return Net.fail("Restricted")
+			end
 			if not Currency.Spend(player, "Coins", cost, "merchant") then
 				return Net.fail("NotEnough")
 			end

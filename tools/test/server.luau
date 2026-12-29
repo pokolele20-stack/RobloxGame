@@ -63,6 +63,7 @@ PlayerData.Get = function(p) return people[p] end
 PlayerData.MarkDirty = function() end
 local data = profile.Data.Game
 P.starter(player, data)
+require(LF.Policy).CanBuyPaidRandom = function() return not people.barred end
 local function call(name, ...)
 	local spec = calls[name]
 	clock += 1 -- общий лимит запросов: проверка нажимает раз в секунду
@@ -152,6 +153,9 @@ r = call("Sled.Buy", "sled_yeti") check("трон без шерсти не ку�
 Inventory.Add(player, "tuft", 5, { force = true })
 r = call("Sled.Buy", "sled_yeti") check("трон йети за шерсть, сила от нарт", r.ok and data.Sled == "sled_yeti" and P.runStats(player, data).basket == 2, r.code)
 r = call("Sled.Wear", "sled_aurora") check("чужие сани не надеть", r.code == "NotOwned", r.code)
+people.barred = true
+r = call("Trade.Buy", 1) check("где случайное за деньги запрещено, яйцо у торговца не купить", r.code == "Restricted", r.code)
+people.barred = nil
 r = call("Trade.Buy", 3) check("торговец продал лакомства", r.ok and r.data.item == "treat", r.code)
 call("Trade.Buy", 3) call("Trade.Buy", 3)
 r = call("Trade.Buy", 3) check("товар кончился", r.code == "SoldOut", r.code)

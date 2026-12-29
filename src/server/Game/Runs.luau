@@ -491,7 +491,7 @@ local function settle(player: Player, run: Run): Net.Result
 	end
 	escaped[player] = if s.lost then wild[s.lost].pet else nil :: any
 	-- Событие йети: проехал 800 во время события — яйцо йети, один раз за событие.
-	if run.event > 0 and trip >= 800 and data.YetiEvent ~= run.event then
+	if run.event > 0 and trip >= Balance.YETI_RIDE and data.YetiEvent ~= run.event then
 		data.YetiEvent = run.event
 		local egg = Eggs.fit("egg_yeti", Zones.indexAt(data.Best))
 		Inventory.Add(player, egg, 1)
