@@ -77,6 +77,11 @@ local function held(act: any, legs: { any }, nodes: { any }, index: { [string]: 
 			out[index[l.bones[2]]] = true
 		end
 	end
+	for _, name in act.curled or {} do -- свёрнутый хвост: снег его не разгибает
+		if index[name] then
+			out[index[name]] = true
+		end
+	end
 	for _, aim in act.aims or {} do
 		local i = index[aim.bone]
 		if i and aim.k > 0.3 then
@@ -1582,6 +1587,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				end
 				continue
 			end
+			local lax = if act and act.soft and act.grip and act.grip[l.name] then act.grip[l.name][4] or 0 else 0 -- лёг: нога вытянута по снегу, таз почти на нём (Touch.lay)
 			local f = l.step
 			local lean = if hunt then f.Z else max(f.Z * (1 - 0.35 * l.high) - f.Y * 0.75 * l.high, -l.steep)
 			-- Повёрнутая ступня катится через носок или пятку: щиколотка поднимается, носок не уходит в землю.
@@ -1599,7 +1605,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				local cloud = "HornCloud" .. string.sub(l.name, 4)
 				if rig.index[cloud] then -- цилинь стоит на облачках: копыто клонится, а облачко лежит на снегу ровно
 					pose[cloud] = V3(-clamp(lean, -0.5, 0.5), 0, 0)
-					need = 0
+					need *= lax
 				end
 				rise = l.a.Y + (if need > 0 then max(0, need - max(0, l.a.Y + floor0)) else need)
 				knuckle = min(knuckle, rise) -- носок кверху, а пятки у прыгуна нет: щиколотка ниже, иначе вся стопа висит
@@ -1609,7 +1615,6 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			local side = if haul and haul.wide and l.front then l.side * min(abs(l.a.X), haul.wide) elseif act then l.a.X + (act.aside[l.name] or 0) elseif hunt then l.a.X + (hunt.aside[l.name] or 0) else l.a.X
 			local reach = l.a.Z + f.Y * l.len
 			local x = (if hunt and not act then side else l.a.X) * across + reach * along
-			local lax = if act and act.soft and act.grip and act.grip[l.name] then act.grip[l.name][4] or 0 else 0 -- лёг: нога вытянута по снегу, таз почти на нём (Touch.lay)
 			local sole = l.up + (if act then act.under[l.name] or 0 else 0) -- опора под этой лапой выше или ниже тела
 			local spot = Vector3.new(side, max(min(f.X * l.len, l.room + 2 * lax * l.len) + (if hunt then rise else knuckle) + earth(x, x), rise + earth(x - l.half, x + l.half)) + sole, reach + l.a.Y * sin(lean) + roll)
 			local hold = if l.down then grip else 0

@@ -861,7 +861,7 @@ function K:done(): any
 			step((t - lead) * rate, dt * rate)
 		end,
 		stop = function()
-			act.aims, act.grip, act.close, act.face, act.duck, act.slope, act.lie = nil, nil, nil, nil, nil, nil, nil
+			act.aims, act.grip, act.close, act.face, act.duck, act.slope, act.lie, act.curled = nil, nil, nil, nil, nil, nil, nil, nil
 			if toy then
 				YardDecor.free(toy)
 			end
