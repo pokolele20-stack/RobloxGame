@@ -705,9 +705,9 @@ end
 local function stomp(k: any, b: any): any
 	local t = 0.6 * Craft.notice(k)
 	local c = k:at(0, 0, 0)
-	local go = if k.air then t else Craft.walk(k, t, max(k:last()[3], Craft.room(k, 0, 0.1, 0.4)))
+	local go = Craft.near(k, t)
 	local four = #k.legs > 2 and not k.air
-	local first = go + (if four then 0.75 else 0.6)
+	local first = go + (if k.air then 0.75 + 0.008 * k.h elseif four then 0.75 else 0.6)
 	local up = 8 + 0.25 * k.h
 	local fly = 2 * math.sqrt(2 * up / 60)
 	local many = clamp(floor((k.long - 1.3 - first) / (fly + 0.08)), 1, 3)
@@ -715,7 +715,10 @@ local function stomp(k: any, b: any): any
 	for i = 0, many - 1 do
 		local h = first + i * (fly + 0.08)
 		local a, p = h + 0.08, 1 + 0.12 * i
-		if four then
+		if k.air then
+			local s = k:last()
+			Craft.flop(k, max(s[1], h - 0.75 - 0.008 * k.h))
+		elseif four then
 			k:rear(h - 0.7, h - 0.25, h, if #k.legs > 4 then 0.14 else 0.32 + 0.05 * i)
 		else
 			k:pose(h - 0.6, h - 0.12, h - 0.08, h, { neck = 0.2, tail = 0.4 })

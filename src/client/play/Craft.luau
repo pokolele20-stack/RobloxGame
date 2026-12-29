@@ -653,6 +653,23 @@ function Craft.slam(k: any, t: number, o: Bump): any
 	return { hit = hit, free = free, p = p, z = plan.z, tool = "slam", cost = plan.cost, deep = plan.deep, chain = plan.chain, tilt = plan.tilt }
 end
 
+-- Топот великана у вещи: подходит вплотную, лапы у самого края, морда над ней. Возвращает, когда готов. Парящий плюхается пузом: Craft.flop.
+function Craft.near(k: any, t: number, neck: number?): number
+	return if k.air then t else walk(k, t, Craft.room(k, 0, neck or 0.25, 0.5))
+end
+-- Плюхнулся пузом в снег у самой вещи. at: миг удара (раньше t + 0.7 не выйдет), возвращает его.
+function Craft.flop(k: any, t: number): number
+	local z = Craft.room(k, 0, 0, 0.5)
+	local h = t + 0.75 + 0.008 * k.h
+	k:wait(t)
+	k:glide(t + 0.4, 0, 0.22 * k.h, z)
+	k:glide(h, 0, -0.8 * k:room(), z)
+	k:glide(h + 0.45, 0, 0.12 * k.h, z)
+	k:pose(t + 0.05, t + 0.35, t + 0.45, h, { pitch = 0.12, beat = 0.7, fold = 0.2, tail = 0.4 })
+	k:pose(h - 0.05, h + 0.05, h + 0.12, h + 0.45, { pitch = -0.04, beat = 0.5, tail = -0.3, shut = 1 })
+	return h
+end
+
 -- Отступил на шаг, чтобы дальше крутить головой и не задевать вещь: место z. tilt, neck: как высоко будет держать голову.
 function Craft.aside(k: any, t: number, gap: number?, neck: number?): number
 	local s = k:last()

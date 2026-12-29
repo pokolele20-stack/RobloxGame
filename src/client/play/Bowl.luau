@@ -519,7 +519,7 @@ local function giant(k: any, b: any): any
 	local hop = Craft.find(k, way).cost > 9 and #k.legs > 2 -- шеей до миски не нагнуться: топнул, и миска сама прыгнула ему на морду
 	local m, thud = nil :: any, 0
 	if hop then
-		local go = Craft.walk(k, t, Craft.room(k, 0, 0, 0.5))
+		local go = Craft.near(k, t, 0.1)
 		thud = go + 0.75
 		k:rear(go + 0.05, thud - 0.25, thud, 0.36)
 		k:cue(thud, "thud", 1.5)

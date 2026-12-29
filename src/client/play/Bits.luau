@@ -36,6 +36,7 @@ local LOOK: { [string]: any } = {
 	berry = { color = hex("E0344E"), color2 = hex("FF8FA0"), size = 0.55, life = 0.6, speed = 11, spread = 70, gravity = 44, tex = Art.glow, glow = 0.1 },
 }
 
+local TONGUE = "FF7D9C"
 function Bits.new(k: any): any
 	local self = setmetatable({ k = k, world = k.info.pet.act.base * k.info.spot, list = {}, shots = {}, was = -1 }, Bits)
 	k.bits = self
@@ -126,6 +127,7 @@ end
 function Bits:rod(wide: number, color: string, f: (number) -> (Vector3?, Vector3?))
 	return self:put("box", 1, color, function(t: number): (any, any)
 		local a, b = f(t)
+		self.end_ = if color == TONGUE then b else self.end_
 		if not a or not b or (b - a).Magnitude < 0.05 then
 			return nil, nil
 		end
@@ -168,7 +170,7 @@ end
 function Bits:lick(a: number, z: number, dir: number?)
 	local k = self.k
 	local s, w = dir or k.dir, 0.045 * k.h
-	self:rod(w, "FF7D9C", function(t: number): (Vector3?, Vector3?)
+	self:rod(w, TONGUE, function(t: number): (Vector3?, Vector3?)
 		if t < a or t > z then
 			return nil, nil
 		end
@@ -199,6 +201,7 @@ end
 
 function Bits:step(t: number)
 	local world: CFrame = self.world
+	self.end_ = nil
 	local far = (Workspace.CurrentCamera :: Camera).CFrame.Position - world.Position
 	local see = far.Magnitude < NEAR
 	for _, item in self.list do
@@ -235,6 +238,7 @@ function Bits:step(t: number)
 			table.insert(Rig.moveFrames, base * CF(rel.Position * size) * rel.Rotation)
 		end
 	end
+	self.k.info.pet.lick = if self.end_ then world * self.end_ else nil -- кончик языка: прибор считает его касанием
 	for _, s in self.shots do
 		if see and s[1] > self.was and s[1] <= t and t - s[1] < 0.3 then
 			local p = s[2]
@@ -245,6 +249,7 @@ function Bits:step(t: number)
 	self.was = t
 end
 function Bits:clear()
+	self.k.info.pet.lick = nil
 	for _, item in self.list do
 		for _, q in item.parts or {} do
 			q.part:Destroy()
