@@ -253,7 +253,8 @@ local function measure(id, s, big, side, seed, opt)
 				stats.touch = math.min(stats.touch, d)
 				local worn = pet.doing and pet.doing.scene.worn -- сцена надела эту часть на зверя: шапка на голове, коробка на морде
 				if worn and worn[string.gsub(names[i], "__.*", "")] and t > (worn.a or 0) and t < (worn.b or 99) + 1.7 then d = 0 end
-				local soup = id == "bowl" and b and p.Y > FLOOR + 0.6 and ((p - Decor.at(item.t).Position) * V3(1, 0, 1)).Magnitude < 2.7 and not string.find(m.bones[b], "Leg") -- в похлёбку морду и хобот макают, лапу нет
+				local cup = if id == "bowl" and b then item.pieces[i].part.CFrame:PointToObjectSpace(p) else nil -- место в самой миске, она качается
+				local soup = cup and cup.Y > -1.4 and math.sqrt(cup.X ^ 2 + cup.Z ^ 2) < 2.35 and not string.find(m.bones[b :: any], "Leg") -- еда внутри стенок и над дном: морду и хобот в неё макают, лапу нет. Стенка и дно считаются как у любой вещи
 				if soup then d = math.min(0, d + 0.9) end
 				note(if t < 0 or t > long then "0 насквозь вне дела" else "4 насквозь", -d, soft, t, if b then m.bones[b] .. " в " .. string.gsub(names[i], "__.*", "") else "")
 			end

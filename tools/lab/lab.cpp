@@ -1,3 +1,4 @@
+#include <thread>
 // Местный Roblox для зверей двора: Luau с настоящими Vector3 и CFrame, сетки зверей и вещей, замеры касаний и кадры без видеокарты.
 // Собирает tools/lab/build.sh, сценарий tools/lab/main.luau. Ничего общего с самой игрой: её модули читаются из src как есть.
 #include "lua.h"
@@ -143,16 +144,11 @@ static void field(Mesh& m) {
     int q[3][2]; float A[3] = {a.x, a.y, a.z}, B[3] = {b.x, b.y, b.z}, D[3] = {c.x, c.y, c.z}, O[3] = {lo.x, lo.y, lo.z};
     for (int i = 0; i < 3; i++) { q[i][0] = max(0, int((min(A[i], min(B[i], D[i])) - BAND - O[i]) / CELL)); q[i][1] = min(m.n[i] - 1, int((max(A[i], max(B[i], D[i])) + BAND - O[i]) / CELL) + 1); }
     for (int y = q[1][0]; y <= q[1][1]; y++) for (int z = q[2][0]; z <= q[2][1]; z++) for (int x = q[0][0]; x <= q[0][1]; x++) { float d = triDist(lo + V{x * CELL, y * CELL, z * CELL}, a, b, c); float& s = m.sdf[id(x, y, z)]; if (d < s) s = d; } }
-  // Внутри: по трём осям считается, сколько раз луч вошёл и вышел; верим двум из трёх.
-  for (int ax = 0; ax < 3; ax++) { int u = (ax + 1) % 3, v = (ax + 2) % 3; vector<vector<std::pair<float, int>>> hit(size_t(m.n[u]) * m.n[v]); float O[3] = {lo.x, lo.y, lo.z};
-    for (size_t t = 0; t < m.tri.size(); t += 3) { float P[3][3]; for (int k = 0; k < 3; k++) { V p = m.p[m.tri[t + k]]; P[k][0] = p.x; P[k][1] = p.y; P[k][2] = p.z; }
-      float ax0 = P[0][u], ay0 = P[0][v], bx = P[1][u], by = P[1][v], cx = P[2][u], cy = P[2][v], D = (bx - ax0) * (cy - ay0) - (cx - ax0) * (by - ay0); if (fabsf(D) < 1e-9f) continue;
-      const float e = 3.1e-4f; int i0 = max(0, int((min(ax0, min(bx, cx)) - O[u]) / CELL)), i1 = min(m.n[u] - 1, int((max(ax0, max(bx, cx)) - O[u]) / CELL) + 1), j0 = max(0, int((min(ay0, min(by, cy)) - O[v]) / CELL)), j1 = min(m.n[v] - 1, int((max(ay0, max(by, cy)) - O[v]) / CELL) + 1);
-      for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) { float x = O[u] + i * CELL + e, y = O[v] + j * CELL + e * 1.7f, p = ((x - ax0) * (cy - ay0) - (cx - ax0) * (y - ay0)) / D, q = ((bx - ax0) * (y - ay0) - (x - ax0) * (by - ay0)) / D;
-        if (p >= 0 && q >= 0 && p + q <= 1) hit[size_t(j) * m.n[u] + i].push_back({P[0][ax] + p * (P[1][ax] - P[0][ax]) + q * (P[2][ax] - P[0][ax]), D > 0 ? 1 : -1}); } }
-    for (int j = 0; j < m.n[v]; j++) for (int i = 0; i < m.n[u]; i++) { auto& h = hit[size_t(j) * m.n[u] + i]; if (h.empty()) continue; std::sort(h.begin(), h.end()); size_t k = 0; int s = 0, all = 0; for (auto& q : h) all += q.second; // шкурка вещи местами не замкнута: внутри только то, что закрыто с обеих сторон луча
-      for (int g = 0; g < m.n[ax]; g++) { float at = O[ax] + g * CELL; while (k < h.size() && h[k].first < at) s += h[k++].second; if (s && all - s != 0 && k < h.size()) { int c[3]; c[ax] = g; c[u] = i; c[v] = j; in[id(c[0], c[1], c[2])]++; } } } }
-  for (size_t i = 0; i < in.size(); i++) if (in[i] >= 2) m.sdf[i] = -m.sdf[i];
+  // Внутри: телесный угол, под которым из ячейки видна вся шкурка, больше половины полного. Лучи врали: шкурки вещей местами не замкнуты. Снизу вещи открыты, низ закрывает отражение в снегу.
+  float floor = lo.y + BAND; auto angle = [&](V q) { double w = 0; for (size_t t = 0; t < m.tri.size(); t += 3) { V a = m.p[m.tri[t]] - q, b = m.p[m.tri[t + 1]] - q, c = m.p[m.tri[t + 2]] - q; float A = len(a), B = len(b), C = len(c); w += atan2f(dot(a, cross(b, c)), A * B * C + dot(a, b) * C + dot(b, c) * A + dot(c, a) * B); } return w; };
+  auto part = [&](int from, int step) { for (int y = from; y < Y; y += step) for (int z = 0; z < Z; z++) for (int x = 0; x < X; x++) { V q = lo + V{x * CELL, y * CELL, z * CELL}; if (q.y >= floor && fabs(angle(q) + angle({q.x, 2 * floor - q.y, q.z})) > M_PI) in[id(x, y, z)] = 1; } };
+  vector<std::thread> all; for (int i = 0; i < 4; i++) all.emplace_back(part, i, 4); for (auto& q : all) q.join();
+  for (size_t i = 0; i < in.size(); i++) if (in[i]) m.sdf[i] = -m.sdf[i];
   std::ofstream o(f, std::ios::binary); o.write((char*)&m.lo, 12); o.write((char*)m.n, 12); o.write((char*)m.sdf.data(), m.sdf.size() * 4);
 }
 static float sample(const Mesh& m, V p) { // расстояние до поверхности, дальше BAND: BAND
