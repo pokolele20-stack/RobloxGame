@@ -125,10 +125,13 @@ local function trinkets()
 			if p.Shape then lab.dot(p.CFrame.Position, p.Size.X / 2, code(p.Color), 1 - (p.Transparency or 0)) else n += 1 lab.rigid(100 + n, cube(code(p.Color), string.find(tostring(p.Material), "Neon") ~= nil), p.CFrame, p.Size) lab.draw(100 + n) end
 		end
 	end
-	for _, q in W.sparks do lab.dot(q.p, if q.smoke then q.size * (0.5 + 0.5 * q.age / q.life) else 0.35 * q.size * (1 - 0.7 * q.age / q.life), code(q.color), (if q.smoke then 0.45 else 0.95) * (1 - (q.age / q.life) ^ 2)) end
+	for i, q in W.sparks do if q.tex and n < 90 then -- лист: пластинка, а не точка
+			n += 1 local s = q.size * (1 - 0.8 * q.age / q.life)
+			lab.rigid(100 + n, cube(code(q.color)), CF(q.p) * CFrame.Angles(i + 3 * q.age, 2 * i + 2 * q.age, i * 1.7), V3(0.75 * s, 0.04, 0.45 * s)) lab.draw(100 + n)
+		else lab.dot(q.p, if q.smoke then q.size * (0.5 + 0.5 * q.age / q.life) else 0.35 * q.size * (1 - 0.7 * q.age / q.life), code(q.color), (if q.smoke then 0.45 else 0.95) * (1 - (q.age / q.life) ^ 2)) end end
 end
 local function fall(dt)
-	for i = #W.sparks, 1, -1 do local q = W.sparks[i] q.age += dt if q.age > q.life then table.remove(W.sparks, i) else q.v -= V3(0, q.g * dt, 0) q.p += q.v * dt end end
+	for i = #W.sparks, 1, -1 do local q = W.sparks[i] q.age += dt if q.age > q.life then table.remove(W.sparks, i) else q.v = (q.v - V3(0, q.g * dt, 0)) * math.exp(-(q.drag or 0) * dt) q.p += q.v * dt end end
 end
 
 -- Усы, удочка, хвост, хобот, грива, щупальца: мягкие, ложатся на снег и уходят в него. Лапы, тело, голова: твёрдые, норма прежняя.

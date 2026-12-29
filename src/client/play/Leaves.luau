@@ -291,15 +291,18 @@ local function whirl(k: any): any?
 	end)
 	o.wag(spin + 0.2, spin + loop + 0.4, 0.6, 15)
 	local e = spin + loop
-	k:glide(e + 0.4, c.X, rise, c.Z + r, 0)
-	k:pose(e, e + 0.16, e + 0.4, e + 0.7, { pitch = 0.18, neck = 0.24, spread = 1, beat = 0.6, jaw = -0.3, ears = 0.7 })
-	o.poof(e, c + V3(0, 3.5, 0), 2, 1)
-	o.rain(e + 0.2, e + 1.2, h * 0.9 + 3, 0.2 * h + 1.4)
-	k:glide(e + 1.1, c.X, 0, c.Z + r, 0)
-	local f = shake(k, e + 1.05)
-	o.wag(e + 0.8, f + 0.4, 0.4, 13)
-	k:look(f - 0.2, "thing", 0.95)
-	k:finish(f)
+	k:glide(e + 0.35, c.X, rise, c.Z + r, 0)
+	k:pose(e - 0.1, e + 0.12, e + 0.3, e + 0.5, { pitch = 0.18, neck = 0.24, spread = 1, beat = 0.6, jaw = -0.3, ears = 0.7 })
+	o.poof(e - 0.1, c + V3(0, 3.5, 0), 2, 1)
+	-- Вихрь осыпался, один лист лёг на рог. Скосил глаза, боднул воздух: не слезает. Так и уплыл с листом.
+	local on = e + 0.6
+	Touch.leaf(k, e + 0.05, on, k.long + 0.2, if k.s == "frost_narwhal" then 0.8 else 0.35)
+	k:pose(on - 0.05, on + 0.08, on + 0.3, on + 0.45, { neck = -0.14, head = -0.1, tilt = 0.4 * d, ears = 0.4 })
+	k:pose(on + 0.4, on + 0.55, on + 0.6, on + 0.8, { neck = 0.26, tilt = -0.3 * d, roll = -0.08 * d })
+	k:glide(e + 0.95, c.X, 0, c.Z + r, 0)
+	o.wag(e + 0.5, on + 1.4, 0.4, 13)
+	k:look(on + 0.7, "thing", 0.95)
+	k:finish(on + 0.75)
 	return Bow.done(k)
 end
 

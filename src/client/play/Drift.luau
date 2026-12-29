@@ -292,21 +292,26 @@ local function pillow(k: any): any?
 	local t = k:notice(true)
 	local a = Acts.walk(k, t, x, z, 1, 1, 0)
 	k:pose(a - 0.1, a + 0.15, a + 0.35, a + 0.5, { neck = 0.22, tilt = 0.25 * k.dir, ears = 0.4 }) -- примерился
-	local hit = a + 0.72
+	local hit = a + 0.62
 	if k.air then
 		local y = clamp(goal.Y + 0.6 - k:now(chin).Y, -k:room(), 6)
 		k:wait(a + 0.35)
 		k:glide(hit, x, y, z, 0)
 	end
 	local sighs = if (k.hurry or 0) > 0.5 then 1 else 2
-	local pace = 0.95
+	local pace = 1
 	local boom = hit + 0.55 + sighs * pace + 0.55
+	for i = 1, if k.air then 0 else sighs do -- вдох: спина горбом и голова всплывает; выдох: осел ниже прежнего, перелёг на другую щёку, хвост шлёпнул
+		local p, side = hit + 0.45 + pace * (i - 1), if i % 2 == 0 then -k.dir else k.dir
+		k:pose(p, p + 0.4 * pace, p + 0.5 * pace, p + 0.72 * pace, { lift = 0.03, pitch = 0.05, chest = 0.1, ears = 0.3, tail = 0.4, spread = 0.25 })
+		k:pose(p + 0.5 * pace, p + 0.78 * pace, p + pace, p + pace + 0.3, { lift = -0.035, pitch = -0.04, roll = 0.05 * side, tilt = 0.3 * side, tail = -0.3, ears = -0.6 })
+	end
 	local function swell(now: number): number -- вдох и выдох
 		local u = (now - hit - 0.45) / pace
 		return if u < 0 or u > sighs then 0 else sin(pi * (u % 1)) ^ 2
 	end
 	k:touch(chin, a + 0.3, hit, boom - 0.5, boom - 0.15, function(now: number): Vector3
-		return goal + V3(0, 2.4 * (1 - ease((now - hit + 0.16) / 0.16)) + 0.35 * swell(now), 0.2)
+		return goal + V3(0, 2.4 * (1 - ease((now - hit + 0.16) / 0.16)) + (0.35 + 0.03 * h) * swell(now), 0.2)
 	end, 0.92)
 	k:pose(hit - 0.03, hit + 0.06, hit + 0.12, hit + 0.4, { lift = -0.05, ears = 0.8, tail = 0.4, neck = -0.05 })
 	k:pose(hit + 0.1, hit + 0.45, boom - 0.65, boom - 0.45, { shut = 1, ears = -0.4, lift = -0.05, tail = 0.15 })
@@ -315,14 +320,17 @@ local function pillow(k: any): any?
 	o.body.press(hit, hit + 0.07, 0.42, 0.08)
 	k:cue(hit, "thud", 1)
 	table.insert(o.body.layers, function(now: number): (CFrame, Vector3)
-		local s = 0.3 * hill(now, hit, hit + 0.1, boom - 0.45, boom) - 0.1 * swell(now)
+		local s = 0.3 * hill(now, hit, hit + 0.1, boom - 0.45, boom) - 0.26 * swell(now)
 		return CFrame.identity, V3(1 + 0.35 * s, 1 - s, 1 + 0.35 * s)
 	end)
 	local bone = if k.rig.index.Head then "Head" else "HeadA"
 	local tip = k:tip("nose") - k.rig.nodes[k.rig.index[bone]].home
 	local time = Acts.time(3.4)
+	local crown = o.hat.head(-0.1, 0.1)
 	local function nose(now: number): CFrame
-		return Touch.bone(k, bone) * CFrame.new(tip + V3(0, 0.1, 0.4)) * A(-0.25, 0, 0) * CFrame.new(0, 1.3 * max(0, swell(now) - 0.15), 0)
+		local slid = ease((now - hit - 0.45 - 0.55 * pace) / 0.35) -- села на лоб, на первом выдохе съехала на кончик носа
+		local rest = Touch.bone(k, bone) * CFrame.new(tip + V3(0, 0.1, 0.4)) * A(-0.25, 0, 0) * CFrame.new(0, 1.3 * max(0, swell(now) - 0.15), 0)
+		return crown(now):Lerp(rest, slid)
 	end
 	o.hat.fly(hit + 0.02, time, nose, 1)
 	k:cue(hit + time, "peck", 0.5)
