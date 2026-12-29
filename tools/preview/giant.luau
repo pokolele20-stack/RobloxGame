@@ -122,6 +122,11 @@ Rig.__index = Rig
 function Rig.exists(id) return JSON_RIG[id] ~= nil end
 function Rig.new(id)
 	local d = JSON_RIG[id]
+	if not d then -- вал моржа: восемь плашек там, где его куски
+		local bits = {}
+		for i = 1, 8 do bits[`Bit{i}`] = __c.Make.part(V.new(7.2, 1, 7.6), CFrame.new(0, -90, 0), Color3.fromHex("FFFFFF")) end
+		return { model = Instance.new("Model"), shift = function(_, n, by) bits[n].by = by end, place = function(_, at) for i = 1, 8 do local b = bits[`Bit{i}`] b.CFrame = at * CFrame.new(29 - 7.25 * (i - 0.5), 4.3, 0) * b.by end end, destroy = function() end }
+	end
 	local self = setmetatable({ id = id, nodes = {}, index = {}, scale = 1, height = d.height, model = Instance.new("Model") }, Rig)
 	for i, n in d.nodes do
 		local home = V.new(n[3], n[4], n[5])
@@ -155,7 +160,7 @@ __c.Make = {
 	soft = function(p, d) local e = Instance.new("ParticleEmitter") e.soft, e.at = d, p return e end,
 }
 __c.Fx = setmetatable({}, { __index = function(_, k) return news(k) end })
-__c.Sound = { play = news("sound") }
+__c.Sound = { play = news("sound"), voice = news("voice") }
 __c.Alive = { push = news("push") }
 __c.TrackView = { sweep = function(...) return {} end, clearing = function() end }
 __c.Path = { START_Z = -190, frame = function(d, x, y) return CFrame.new(x or 0, y or 0, -d) end }
@@ -166,14 +171,14 @@ local ZONE, MODE, SPEED, FPS = --ARGS
 for i, z in Zones.list do if z.id == ZONE then ZONE = i end end
 Strike.AWAKE[ZONE] = true
 local seed, spot
-local SIDE = --SIDE
+local SIDE, ACT = --SIDE
 for n = 1, 300 do
 	for _, s in Track.giantsOf(n * 70 + 13) do
-		if s.zone == ZONE and (s.dice[1] < 0.5) == (SIDE ~= "right") then seed, spot = n * 70 + 13, s break end
+		if s.zone == ZONE and s.act == ACT and (s.dice[1] < 0.5) == (SIDE ~= "right") then seed, spot = n * 70 + 13, s break end
 	end
 	if spot then break end
 end
-local s = Sim.new(seed, { speed = 0, cruise = SPEED, shields = 0, magnet = 0, nitro = 1, basket = 1, coins = 0 }, false, { 1, 2, 3, 4, 5, 6, 7, 8 }, spot.zone)
+local s = Sim.new(seed, { speed = 0, force = SPEED, cruise = SPEED, shields = 0, magnet = 0, nitro = 1, basket = 1, coins = 0 }, false, { 1, 2, 3, 4, 5, 6, 7, 8 }, spot.zone)
 s.d, s.v, s.lead, s.ghost, s.wildNext, s.x, s.giantNext = spot.d - SPEED * 5.4, SPEED, 200, 0, 999, if MODE == "hit" then 6 else -2, spot.id
 Sim.clear(s, { 50, SPEED * 9 })
 local function row(c, scale) return { c.p.X, c.p.Y, c.p.Z, unpack(c.r) } end
@@ -184,16 +189,17 @@ local struck, camPos, camLook = {}, nil, nil
 for k = 1, 60 * 14 do
 	s.v, s.lead, s.shield = if MODE == "hit" and s.giant and s.giant.hit then s.v else SPEED, 200, 0
 	local g = s.giant
-	local steer, jump = 0, false
+	local steer, jump, duck = 0, false, false
 	if g and MODE == "hit" and g.t > 0.3 and not g.hit then
-		steer = if g.shape == "wind" then -1 else Sim.toward(s, g.blows[1].x) -- прямо в метку
+		steer = if g.how == "wind" then -1 else Sim.toward(s, g.blows[1].x) -- прямо в метку
 	end
 	if g and MODE == "dodge" then
-		local to = if g.shape == "wind" then 4 else Strike.free(g, s.x, 2) or Strike.free(g, s.x, 0.6) -- у змейки проезд уже
+		local to
+		to, jump, duck = Strike.play(g, s.d, s.x, s.v, 0.6)
+		if g.how == "wind" then to = 4 end
 		steer = if to and g.t > 0.4 then Sim.toward(s, to) else 0
-		jump = g.shape == "wave" and (Strike.span(g.blows[1], g.t) - s.d) / (s.v + g.blows[1].run) < 0.3
 	end
-	local events = Sim.step(s, 1 / 60, { steer = steer, jump = jump, nitro = false })
+	local events = Sim.step(s, 1 / 60, { steer = steer, jump = jump, duck = duck, nitro = false })
 	for _, e in events do if Giants.event(e) then table.insert(NEWS, e.kind .. (if e.value then ":" .. e.value else "")) end end
 	Giants.update(1 / 60, s)
 	G = Giants.now()

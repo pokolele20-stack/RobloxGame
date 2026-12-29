@@ -19,7 +19,9 @@ local function ride(w, seed, skill, grab, careful, spec, learn)
 		if g and not seen[g] then seen[g] = math.random() < skill and 1 or 2 end
 		if g and g.t > 0.35 then
 			if seen[g] == 1 then
-				if g.shape == "wave" then jump = (Strike.span(g.blows[1], g.t) - s.d) / (s.v + g.blows[1].run) < 0.3 else target = Strike.free(g, s.x, 1) or target end
+				local to
+				to, jump, duck = Strike.play(g, s.d, s.x, s.v)
+				target = to or target
 			end
 		elseif egg and egg.mode == "roll" then target = egg.spec.lane * Balance.LANE jump = false
 		else target = to end

@@ -9,7 +9,8 @@ local UI = PHONE or ARGS[2] == "lesson"
 if PHONE then env.view = Vector2.new(844, 390) elseif not UI then env.view = Vector2.new(640, 360) end -- лист из мелких кадров
 local zone, mode = 1, ARGS[2] or "dodge"
 local HIT = mode == "hit" or mode == "phonehit"
-for i, z in Zones.list do if z.id == ARGS[1] then zone = i end end
+local act = if string.sub(ARGS[1], -1) == "2" then 2 else 1 -- мир с двойкой: второй удар
+for i, z in Zones.list do if z.id == (string.gsub(ARGS[1], "2$", "")) then zone = i end end
 Strike.AWAKE[zone] = true
 local part = tonumber(ARGS[4]) -- ответ облака не больше 4 МБ: длинная встреча снимается частями по 24 кадра (в кристаллах и грибах по 15, с интерфейсом по 14)
 local s
@@ -26,11 +27,11 @@ local pick
 for n = 1, 60 do
 	local try = n * 70 + 13
 	for _, spot in Track.giantsOf(try) do
-		if spot.zone == zone and not pick and (tonumber(ARGS[3]) == nil and spot.dice[1] < 0.5 or tonumber(ARGS[3]) == n) then seed, pick = try, spot end
+		if spot.zone == zone and spot.act == act and not pick and (tonumber(ARGS[3]) == nil and spot.dice[1] < 0.5 or tonumber(ARGS[3]) == n) then seed, pick = try, spot end
 	end
 	if pick then break end
 end
-local go = { steer = 0, jump = false, nitro = false }
+local go = { steer = 0, jump = false, duck = false, nitro = false }
 Controls.read = function() return table.clone(go) end
 RunView.begin(false, seed, Balance.runStats(State.data.speed, {}, Balance.sledList[2]), nil, nil, zone, zone)
 for _ = 1, 80 do frame(1 / 30, false) end
@@ -80,11 +81,12 @@ for k = 1, math.floor((9.5 + slow) * 32) do
 	s.lead = math.max(s.lead, 60)
 	local g = s.giant
 	if g and not HIT then
-		local to = if g.shape == "wind" then 4 else Strike.free(g, s.x, 2) or Strike.free(g, s.x, 0.6) -- против ветра рулят к середине, у змейки проезд уже
+		local to, jump, duck = Strike.play(g, s.d, s.x, s.v, 0.6)
+		if g.how == "wind" then to = 4 end -- против ветра рулят к середине
 		local wait = if mode == "lesson" then 0.5 else 0.45
 		go.steer = if to and g.t > wait then Sim.toward(s, to) else 0
-		go.jump = g.shape == "wave" and (Strike.span(g.blows[1], g.t) - s.d) / (s.v + g.blows[1].run) < 0.3
-	else go.steer, go.jump = if g and g.t > 0.3 and not g.hit and g.shape == "wind" then -1 elseif g and g.t > 0.3 and not g.hit then Sim.toward(s, g.blows[1].x) else 0, false end -- едут прямо в метку
+		go.jump, go.duck = jump, duck
+	else go.steer, go.jump, go.duck = if g and g.t > 0.3 and not g.hit and g.how == "wind" then -1 elseif g and g.t > 0.3 and not g.hit then Sim.toward(s, g.blows[1].x) else 0, false, false end -- едут прямо в метку
 	frame(1 / 32, false)
 	if k == 40 then TrackView.open(s.d - 50, s.d + v * 5) end
 	local G = Giants.now()

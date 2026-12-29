@@ -107,6 +107,46 @@ local function spray(g: G, name: string, at: CFrame, time: number)
 	puff(g, name, at, time)
 end
 
+-- Общее для обоих ударов: дыхание, дрожь холма, отряхивание, сугроб.
+local function alive(g: G, dt: number): number
+	local t = g.t
+	local clock = g.data.clock or 0
+	clock += dt
+	g.data.clock = clock
+	-- Дышит всегда: пузо и бока ходят, голова чуть плывёт.
+	local breath = math.sin(clock * 2.3)
+	add(g, "BellyC", 0, 0, 0, 0, 0.05 * breath, -0.12 * breath)
+	add(g, "FlankL", 0, 0, 0, -0.1 * breath)
+	add(g, "FlankR", 0, 0, 0, 0.1 * breath)
+	add(g, "Chest", 0.8 * breath)
+	add(g, "Head", -0.7 * math.sin(clock * 2.3 - 0.7))
+	-- Холм дрожит перед тем, как встать.
+	local shake = math.clamp((t + 4.7) / 0.5, 0, 1) * math.clamp((-3.95 - t) / 0.2, 0, 1)
+	if shake > 0 then
+		add(g, "Root", 0, 0, math.sin(clock * 43) * 1.2 * shake, 0, math.sin(clock * 31) * 0.5 * shake)
+		for i, tree in { "TreeA", "TreeB", "TreeC" } do
+			add(g, tree, math.sin(clock * 24 + i) * 9 * shake, 0, math.cos(clock * 21 + i * 2) * 9 * shake)
+		end
+	end
+	-- Отряхивается: голова и шея мотаются, щёки и усы догоняют.
+	local wag = if g.track == "main" then math.clamp((t + 2.75) / 0.12, 0, 1) * math.clamp((-2.1 - t) / 0.25, 0, 1) else 0
+	if wag > 0 then
+		local a = math.sin((t + 2.75) * 26)
+		add(g, "Chest2", 0, a * 7 * wag, a * 4 * wag)
+		add(g, "Neck", 0, a * 14 * wag, a * 9 * wag)
+		add(g, "Head", 0, math.sin((t + 2.75) * 26 - 0.8) * 20 * wag, math.sin((t + 2.75) * 26 - 0.8) * 13 * wag)
+		add(g, "LidL", -50 * wag)
+		add(g, "LidR", -50 * wag)
+	end
+	-- Сугроб стоит на месте всегда: спящего моржа он прячет, при рывке вздувается, под ушедшим оседает.
+	local rise = math.clamp((t + 4.08) / 0.24, 0, 1)
+	local gone = if g.track == "main" then 0 else math.clamp((g.since - 3.1) / 0.8, 0, 1)
+	local high = 1.8 * (1 - (1 - rise) ^ 2) - 0.8 * math.clamp((t + 3.84) / 0.3, 0, 1)
+	local home = g.home * CFrame.new(0, 0, 1.5 * g.rig.scale)
+	g.fixed.Mound = home * CFrame.new(0, -1.6 + 1.6 * high - 1.6 * gone, 0)
+	return clock
+end
+
 local look: Giants.Look = {
 	id = "giant_walrus", height = 50, x = 80, d = 17, yaw = 26, reach = 49,
 	poses = poses,
@@ -124,6 +164,7 @@ local look: Giants.Look = {
 		BellyC = { 13, 0.24, 0.02 }, FlankL = { 13, 0.24, 0.02 }, FlankR = { 13, 0.24, 0.02 }, Tail = { 13, 0.5, 0.01 }, Tail2 = { 10, 0.4, 0.02 }, FlukeL = { 11, 0.3, 0.05 }, FlukeR = { 11, 0.3, 0.05 },
 		BrowL = { 22, 0.3, 0.02 }, BrowR = { 22, 0.3, 0.02 }, Jaw = { 24, 0.35, 0.02 },
 	},
+	kin = { poses = poses, alive = alive, stand = STAND, flat = FLAT },
 	feet = { { "FlipL1", "FlipL2", "FlipL3" }, { "FlipR1", "FlipR2", "FlipR3" } },
 	gaze = { neck = "Neck", head = "Head", eyes = { "EyeL", "EyeR" }, lids = { "LidL", "LidR" }, up = 9 },
 	build = function(g: G)
@@ -134,35 +175,7 @@ local look: Giants.Look = {
 		Giants.cloud(g, "breath", Vector3.new(4, 3, 4), { tex = "smoke", colors = WHITE, size = 6, rate = 24, life = 0.8, speed = 9, up = 6, spin = 40, alpha = 0.35, grow = 1.8 })
 	end,
 	frame = function(g: G, dt: number)
-		local t = g.t
-		local clock = g.data.clock or 0
-		clock += dt
-		g.data.clock = clock
-		-- Дышит всегда: пузо и бока ходят, голова чуть плывёт.
-		local breath = math.sin(clock * 2.3)
-		add(g, "BellyC", 0, 0, 0, 0, 0.05 * breath, -0.12 * breath)
-		add(g, "FlankL", 0, 0, 0, -0.1 * breath)
-		add(g, "FlankR", 0, 0, 0, 0.1 * breath)
-		add(g, "Chest", 0.8 * breath)
-		add(g, "Head", -0.7 * math.sin(clock * 2.3 - 0.7))
-		-- Холм дрожит перед тем, как встать.
-		local shake = math.clamp((t + 4.7) / 0.5, 0, 1) * math.clamp((-3.95 - t) / 0.2, 0, 1)
-		if shake > 0 then
-			add(g, "Root", 0, 0, math.sin(clock * 43) * 1.2 * shake, 0, math.sin(clock * 31) * 0.5 * shake)
-			for i, tree in { "TreeA", "TreeB", "TreeC" } do
-				add(g, tree, math.sin(clock * 24 + i) * 9 * shake, 0, math.cos(clock * 21 + i * 2) * 9 * shake)
-			end
-		end
-		-- Отряхивается: голова и шея мотаются, щёки и усы догоняют.
-		local wag = if g.track == "main" then math.clamp((t + 2.75) / 0.12, 0, 1) * math.clamp((-2.1 - t) / 0.25, 0, 1) else 0
-		if wag > 0 then
-			local a = math.sin((t + 2.75) * 26)
-			add(g, "Chest2", 0, a * 7 * wag, a * 4 * wag)
-			add(g, "Neck", 0, a * 14 * wag, a * 9 * wag)
-			add(g, "Head", 0, math.sin((t + 2.75) * 26 - 0.8) * 20 * wag, math.sin((t + 2.75) * 26 - 0.8) * 13 * wag)
-			add(g, "LidL", -50 * wag)
-			add(g, "LidR", -50 * wag)
-		end
+		local t, clock = g.t, alive(g, dt)
 		-- Держит воздух на самом верху: мелкая дрожь от натуги.
 		if g.track == "main" and t > -0.6 and t < -0.3 then
 			add(g, "Head", math.sin(clock * 60) * 1.1)
@@ -195,12 +208,6 @@ local look: Giants.Look = {
 		elseif g.track == "miss" and g.since > 0.85 and g.since < 1.25 then
 			add(g, "Head", 0, math.sin((g.since - 0.85) * 32) * 12)
 		end
-		-- Сугроб стоит на месте всегда: спящего моржа он прячет, при рывке вздувается, под ушедшим оседает.
-		local rise = math.clamp((t + 4.08) / 0.24, 0, 1)
-		local gone = if g.track == "main" then 0 else math.clamp((g.since - 3.1) / 0.8, 0, 1)
-		local high = 1.8 * (1 - (1 - rise) ^ 2) - 0.8 * math.clamp((t + 3.84) / 0.3, 0, 1)
-		local home = g.home * CFrame.new(0, 0, 1.5 * g.rig.scale)
-		g.fixed.Mound = home * CFrame.new(0, -1.6 + 1.6 * high - 1.6 * gone, 0)
 		-- Снежный вал расходится от шлепка вдоль дороги и оседает.
 		local w = math.clamp(t / 0.75, 0, 1)
 		local mark: CFrame = if t < 0 then g.root else (g.data.fall or g.root)

@@ -748,7 +748,7 @@ function S.strike(s: State, dt: number, before: number, events: { Event })
 				S.turn(s, math.sign(blow.x), events, true)
 			end
 		elseif blow.kind == "hit" and on and over then
-			local gap = if s.y < blow.h then Strike.miss(blow, s.d, s.x, g.t) else 0.01 -- перепрыгнул
+			local gap = if blow.low and s.duck > 0 or s.y >= blow.h then 0.01 else Strike.miss(blow, s.d, s.x, g.t) -- перепрыгнул или проехал под ударом
 			g.gap = math.min(g.gap, gap)
 			if gap < 0 and not g.hit then
 				g.hit = true

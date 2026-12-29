@@ -282,13 +282,13 @@ function L.route(id: string, items: { Track.Item }, lane: number, d: number, v: 
 			end
 		end
 	elseif id == "giant" and giant then
-		if giant.shape == "wind" then
+		if giant.how == "wind" then
 			go(1, d) -- ветер сдувает влево: держаться правее
-		elseif giant.shape == "wave" then
-			local blow = giant.blows[1] -- волна бежит навстречу: прыгать там, где с ней встретимся
+		elseif giant.how ~= "steer" then
+			local blow = giant.blows[#giant.blows] -- волна бежит навстречу: прыгать там, где с ней встретимся
 			local wait = ((blow.a + blow.b) / 2 + (blow.at - giant.t) * blow.run - d) / (v + blow.run)
 			if wait > 0 then
-				step(d + v * (wait - L.JUMP), nil, "jump")
+				step(d + v * (wait - (if giant.how == "duck" then L.DUCK else L.JUMP)), nil, giant.how)
 			end
 		else
 			local spot = Strike.free(giant, now * LANE, 0.5)

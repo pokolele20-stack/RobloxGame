@@ -106,14 +106,14 @@ local function ahead(s: Sim.State, d: number, x: number, v: number, body: Body?)
 	end
 	-- Волна великана бежит навстречу: прыжок там, где зверь с ней встретится.
 	local g = s.giant
-	if g and body and g.shape == "wave" then
-		local blow = g.blows[1]
+	if g and body and g.how == "jump" then
+		local blow = g.blows[#g.blows]
 		local a, b = Strike.span(blow, g.t)
 		local wait = ((a + b) / 2 - d) / (v + blow.run)
 		if wait > LATE * 1.6 and g.t + wait < blow.at + blow.hold then
 			local mid = d + v * wait
 			local pad = (4 + long * 0.3) * v / (v + blow.run)
-			table.insert(list, { a = mid - pad, b = mid + pad, mid = mid, need = 7.5 })
+			table.insert(list, { a = mid - pad, b = mid + pad, mid = mid, need = blow.h + 3 })
 		end
 	end
 	table.sort(list, function(p: Wall, q: Wall)

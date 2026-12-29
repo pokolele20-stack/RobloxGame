@@ -1,6 +1,6 @@
 --!strict
 -- Великаны у дороги на экране: просыпаются заранее, бьют точно в миг из Sim, отвечают на промах и попадание, уходят.
--- Исход решает Sim (правила в shared/Strike.luau), здесь только рисунок. Каждый великан это файл giants/<мир>.luau: позы, ключи, свои эффекты.
+-- Исход решает Sim (правила в shared/Strike.luau), здесь только рисунок. Удар великана это файл giants/<мир>.luau, второй его удар giants/<мир>2.luau: позы, ключи, свои эффекты.
 -- Как добавить нового: docs/giants.md.
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -46,6 +46,9 @@ export type Look = {
 	far: number?, -- за сколько studs до места уже нужен на экране: кто обгоняет сани, тот появляется рядом с ними
 	side: ((Strike.Spot) -> number)?, -- 1 справа от дороги, -1 слева. Позы пишутся для правой стороны
 	lift: { number }?, -- камера поднимает взгляд, пока великан высоко: { с какой секунды, до какой, на сколько }
+	pure: boolean?, -- ответ начинается с позы без добавок кадра: взгляд и дрожь продолжаются сами и не складываются дважды
+	prop: string?, -- вещь сцены, её модель качается заранее вместе с великаном
+	kin: any?, -- что файл первого удара отдаёт второму: позы, дыхание, своё тело
 	wake: number?, -- за сколько секунд до удара хранитель и камера уступают место, если больше трёх
 }
 export type Giant = {
@@ -70,8 +73,8 @@ local last = 0 -- кого уже показали
 
 -- Файлы великанов сами просят этот модуль, поэтому берутся при первой встрече, а не при загрузке.
 local folder = script.Parent:WaitForChild("giants") :: Instance
-local function lookOf(id: string): Look?
-	local module = folder:FindFirstChild(id)
+local function lookOf(zone: number, act: number): Look?
+	local module = folder:FindFirstChild(Zones.list[zone].id .. (if act == 2 then "2" else ""))
 	return if module then (require :: any)(module) else nil
 end
 
@@ -83,16 +86,18 @@ local function warm(zone: number)
 		return
 	end
 	warmed[zone] = true
-	local ok, look = pcall(lookOf, z.id)
+	local ok, look = pcall(lookOf, zone, 1)
+	local fine, second = pcall(lookOf, zone, 2)
 	local models = ReplicatedStorage:FindFirstChild("Models")
-	local model = ok and look and models and models:FindFirstChild(look.id)
-	if model then
-		task.spawn(function()
-			pcall(function()
-				ContentProvider:PreloadAsync({ model })
-			end)
-		end)
+	local list = {}
+	for _, id in { ok and look and look.id, fine and second and second.prop } :: { any } do
+		table.insert(list, id and models and models:FindFirstChild(id) or nil)
 	end
+	task.spawn(function()
+		pcall(function()
+			ContentProvider:PreloadAsync(list)
+		end)
+	end)
 end
 
 local EASE: { [string]: (number) -> number } = {
@@ -123,7 +128,7 @@ end
 -- after: где стоит следующий великан.
 local function spawn(spot: Strike.Spot, s: Sim.State, after: number): Giant?
 	local zone = Zones.list[spot.zone]
-	local look = lookOf(zone.id)
+	local look = lookOf(spot.zone, spot.act)
 	if not look or not Rig.exists(look.id) then
 		return nil
 	end
@@ -205,13 +210,6 @@ function Giants.puff(g: Giant, name: string, at: CFrame, time: number)
 	d[1].CFrame, d[2].Enabled, d[3] = at, true, time
 end
 
-local function switch(g: Giant, track: string)
-	if g.track ~= track then
-		g.track, g.since = track, 0
-		table.move(g.now, 1, #g.now, 1, g.from)
-	end
-end
-
 local function sample(g: Giant)
 	local list: { Key } = (g.look :: any)[g.track]
 	local t = if g.track == "main" then g.t else g.since
@@ -236,6 +234,16 @@ local function sample(g: Giant)
 	local to, out = g.dense[b.pose], g.now
 	for i = 1, #out do
 		out[i] = from[i] + (to[i] - from[i]) * u
+	end
+end
+
+local function switch(g: Giant, track: string)
+	if g.track ~= track then
+		if g.look.pure then
+			sample(g)
+		end
+		g.track, g.since = track, 0
+		table.move(g.now, 1, #g.now, 1, g.from)
 	end
 end
 
@@ -421,6 +429,7 @@ local function colors(_zone: Zones.Zone): (Color3, Color3)
 end
 
 -- Удар на земле: кайма сразу во весь размер, внутри полосы растут к мигу удара и мигают всё чаще. Пятно отличается от полосы самой каймой.
+local LOW = 7.5 -- проём под занавесом, как у низких балок
 local function blowMark(zone: Zones.Zone, live: Strike.Live, blow: Strike.Blow)
 	local wait = blow.at - live.t
 	if wait > Strike.WARN or live.t > blow.at + math.min(blow.hold, 0.14) then
@@ -432,6 +441,13 @@ local function blowMark(zone: Zones.Zone, live: Strike.Live, blow: Strike.Blow)
 	local beat = math.sin(live.t * (9 + 22 * u * u))
 	local clear = if wait < 0.22 then 0 else 0.2 + 0.2 * beat
 	local thick = (2.6 + 0.5 * beat) * (0.4 + 0.6 * come) -- кайма дышит вместе с заливкой
+	if blow.low then
+		-- Закрыто над головой: занавес висит, низ белый. Тот же знак, что у высокого луча.
+		local at = (blow.a + blow.b) / 2
+		bar(Vector3.new(HALF * 2, 9 * come, 0.6), Path.frame(at, 0, LOW + 4.5 * come), main, 0.45 + 0.15 * beat)
+		bar(Vector3.new(HALF * 2, thick * 0.35, 1), Path.frame(at, 0, LOW), rim, 1 - come)
+		return
+	end
 	local a, b = Strike.span(blow, math.min(live.t, blow.at))
 	local mid, long = (a + b) / 2, b - a
 	local left, right = math.max(-HALF, blow.x - blow.r), math.min(HALF, blow.x + blow.r)
@@ -472,17 +488,17 @@ Giants.bar, Giants.blow, Giants.colors = bar, blowMark, colors -- из них в
 local GAP = 24
 local function arrows(live: Strike.Live, s: Sim.State)
 	local first = live.blows[1]
-	if live.shape == "chain" or live.t > first.at + first.hold then
+	if live.shape == "chain" or live.how == "duck" or live.t > first.at + first.hold then
 		return
 	end
 	local main, rim = SAFE, WHITE
-	local ahead = live.shape == "wave"
-	local to = if live.shape == "wind" then 22 elseif ahead then nil else Strike.free(live, s.x, 1)
+	local ahead = live.how == "jump"
+	local to = if live.how == "wind" then 22 elseif ahead then nil else Strike.free(live, s.x, 1)
 	local way = if ahead then 0 elseif to and math.abs(to - s.x) > 1.5 then math.sign(to - s.x) else nil
-	if not way or live.shape == "wind" and live.t < first.at - 1.2 then
+	if not way or live.how == "wind" and live.t < first.at - 1.2 then
 		return
 	end
-	local a = if live.shape == "wind" then s.d + 170 else first.a - 6
+	local a = if live.how == "wind" then s.d + 170 else first.a - 6
 	-- Чем быстрее, тем реже и крупнее, чтобы не сливались.
 	local big = math.clamp(s.v / 150, 1, 2.4)
 	local gap = GAP * math.ceil(big * 2) / 2
@@ -609,7 +625,7 @@ function Giants.update(dt: number, s: Sim.State)
 		-- Новичок видит только холм: великаны проснутся в следующем заезде.
 		local all = Track.giantsOf(s.seed)
 		for i, spot in all do
-			local look = lookOf(Zones.list[spot.zone].id)
+			local look = lookOf(spot.zone, spot.act)
 			if spot.d > s.d + math.clamp(s.v * 4.8, SEE, look and look.far or 1040) then
 				break
 			elseif spot.id > last and spot.d > s.d + 60 and (not s.stop or spot.d < s.stop) then

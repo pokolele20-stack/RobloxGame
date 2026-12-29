@@ -1,5 +1,5 @@
 """Великан без облака и Studio: настоящий Giants.luau и файл великана исполняются в luau CLI, здесь только рисуются. Секунды вместо минут.
-python3 -I tools/preview/giant.py snow [dodge|hit|still] [вид: game|side|near|front|top|back|left] [кадров в секунду] [от,до в секундах от удара]
+python3 -I tools/preview/giant.py snow|snow2 [dodge|hit|still] [вид: game|side|near|front|top|back|left] [кадров в секунду] [от,до в секундах от удара]
 Лист: out/giant_<мир>_<режим>_<вид>.jpg. В отчёте: насколько тело уходит под землю или висит, рывки, самое близкое к саням место, когда сетка пересекла сани или упряжку.
 game это камера заезда вместе с поправками великана, PHONE=1 даёт пропорции телефона. SPEED: скорость саней, WIDE: ширина кадра, FOV, SHIFT: сдвиг неподвижной камеры вдоль дороги.
 SIDE=right: удар с другой стороны (dice[1] > 0,5). Окончательный вид всё равно смотри сценой giant (shoot.sh): там свет, земля, частицы и камера игры."""
@@ -7,7 +7,7 @@ import sys, json, re, pathlib, subprocess, os, math
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 root = pathlib.Path(__file__).resolve().parents[2]; a = sys.argv[1:] + [''] * 5
-zone, mode, view, fps = a[0] or 'snow', a[1] or 'dodge', a[2] or 'side', int(a[3] or 8); lo, hi = map(float, (a[4] or '-5,5.2').split(',')); speed = float(os.environ.get('SPEED', 95))
+file = a[0] or 'snow'; zone, act, mode, view, fps = file.rstrip('2'), 2 if file.endswith('2') else 1, a[1] or 'dodge', a[2] or 'side', int(a[3] or 8); lo, hi = map(float, (a[4] or '-5,5.2').split(',')); speed = float(os.environ.get('SPEED', 95))
 src = {p.stem: p.read_text() for p in [*(root / 'src/shared').glob('*.luau'), root / 'src/client/Giants.luau', *(root / f'src/client/{n}.luau' for n in ('Thread', 'Goo', 'Breeze', 'Art')), *(root / 'src/client/giants').glob('*.luau')] if p.stem not in ('Net', 'L10n')}
 ids = [m for z in (root / 'src/client/giants').glob('*.luau') for m in re.findall(r'id = "(\w+)"', z.read_text())] + ['giant_goo']; rigs = []
 for i in ids:
@@ -17,14 +17,14 @@ for i in ids:
     [add(n) for n in names]
     rigs.append('%s = { height = %s, nodes = { %s } }' % (i, j['core'][1], ', '.join('{ "%s", %d, %s }' % (n, order.index(j['nodes'][n]['parent']) + 1 if 'parent' in j['nodes'][n] else 0, ', '.join(map(str, j['nodes'][n]['pivot']))) for n in order)))
 clean = lambda s: re.sub(r'(?<![\w.])(Balance|Track|Sim|Zones|PetData|Eggs|Weather|Journey|Merchant|Strike|Giants|Rig|Make|Thread|Goo|Breeze)\.([A-Z][A-Z_]*[a-z]\w*)(?=\??\s*[,)}=\n]| \|)', 'any', re.sub(r'^\s*export type', 'type', s, flags=re.M))
-head = (root / 'tools/preview/giant.luau').read_text().replace('--RIG', '{ ' + ', '.join(rigs) + ' }').replace('--SIDE', repr(os.environ.get('SIDE', '')).replace("'", '"')).replace('--ARGS', f'"{zone}", "{mode}", {speed}, {fps}')
+head = (root / 'tools/preview/giant.luau').read_text().replace('--RIG', '{ ' + ', '.join(rigs) + ' }').replace('--SIDE', repr(os.environ.get('SIDE', '')).replace("'", '"') + f', {act}').replace('--ARGS', f'"{zone}", "{mode}", {speed}, {fps}')
 top, tail = head.split('-- ---------- клиентские соседи ----------')
 code = 'local __m, __c = {}, {}\n' + top + '\n'.join(f'__m["{n}"] = function()\n{clean(s)}\nend' for n, s in src.items()) + '\n' + tail
-f = root / 'out/giant.luau'; f.parent.mkdir(exist_ok=True); f.write_text(code)
+f = root / f'out/giant_{file}.luau'; f.parent.mkdir(exist_ok=True); f.write_text(code)
 r = subprocess.run([os.environ.get('LUAU', str(pathlib.Path('/root/lt/luau'))), str(f)], capture_output=True, text=True)
 lines = r.stdout.splitlines(); frames = [l.split('\t') for l in lines if l.startswith('К\t')]; print(*[l for l in lines if not l.startswith('К\t')], r.stderr[:1500], sep='\n')
 if not frames: sys.exit('нет кадров')
-me = re.search(r'id = "(\w+)"', (root / f'src/client/giants/{zone}.luau').read_text())[1]; sk = json.loads((root / f'out/models/{me}.skin.json').read_text()); spec = json.loads((root / f'assets/models/{me}.json').read_text()); slots = list(spec['slots'].values())
+me = re.search(r'id = "(giant_\w+)"', (root / f'src/client/giants/{zone}.luau').read_text())[1]; sk = json.loads((root / f'out/models/{me}.skin.json').read_text()); spec = json.loads((root / f'assets/models/{me}.json').read_text()); slots = list(spec['slots'].values())
 bn = list(sk['bones']); order = []
 def add(n):
     if n not in order: (add(spec['nodes'][n]['parent']) if 'parent' in spec['nodes'][n] else 0); order.append(n)
@@ -126,4 +126,4 @@ for fr in frames:
     if lo <= t <= hi and t - last >= 1 / fps - 1e-3: pick.append(fr); last = t
 cols = 6; sheet = Image.new('RGB', (cols * wide, -(-len(pick) // cols) * tall))
 for i, fr in enumerate(pick): sheet.paste(draw(fr), (i % cols * wide, i // cols * tall))
-o = root / f'out/giant_{zone}_{mode}_{view}.jpg'; sheet.save(o, quality=88); print(o, len(pick), 'кадров')
+o = root / f'out/giant_{file}_{mode}_{view}.jpg'; sheet.save(o, quality=88); print(o, len(pick), 'кадров')

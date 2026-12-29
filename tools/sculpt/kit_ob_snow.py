@@ -126,4 +126,23 @@ def ob_ammo_ice(m):
     m.puff((0, 0, 1.3), (.56, .52, .24), ['Snow'], 8, low=.1, n=2, wob=.1)
     for x, y, l in ((.5, .34, .7), (-.42, -.4, .5), (.3, -.45, .62), (-.45, .3, .55)): m.lock([(x, y, 1.34), (x * 1.3, y * 1.4, 1.34 - l * .5), (x * 1.26, y * 1.36, 1.34 - l)], .17, .12, (x, y, 0), ['Snow'], 'Body', 'drip', n=3, sides=5, w0=.9, peak=.7, mirror=False)
     m.turn(0, (0, 0, 24)); floor(m)
+# ---------- вал, который оставляет морж, проехав дорогу на пузе ----------
+N8, WIDE8 = 8, 58.0
+@K.prop(nodes={f'Bit{i + 1}': (-WIDE8 / 2 + WIDE8 / N8 * (i + .5), 0, 0) for i in range(N8)})
+def ob_snow_bank(m):
+    # восемь кусков подряд, гребень загнут к саням; каждый встаёт отдельно, когда мимо проехал морж
+    m.lit = lambda v: .5 + .09 * v[2]; r = np.random.default_rng(12); step = WIDE8 / N8
+    prof = [(-3.6, 0), (-2.9, 1.5), (-1.7, 3.2), (-.2, 4.25), (1.25, 4.3), (2.1, 3.55), (1.55, 2.7), (2.3, 1.2), (3.3, 0)]
+    for i in range(N8):
+        n0 = len(m.t); a = -WIDE8 / 2 + step * i; rows = []
+        for u in (-.12, .3, .7, 1.12):      # куски заходят друг в друга, края ниже
+            k = 1 - .14 * abs(2 * u - 1) ** 2 + r.uniform(-.05, .03); rows.append([A(a + step * u, y * (.96 + r.uniform(-.06, .1)) + .5 * math.sin(i * 1.7 + 3 * u), z * k) for y, z in prof])
+        m.net(rows, lambda i, j, c, n: ('SnowD' if n[2] < .12 else 'Ice' if c[2] < 2.6 else 'Snow') if c[1] > 1.2 else 'SnowB' if c[1] < -2 else 'Snow', 'round')      # к саням синий срез под белой шапкой: на снегу его видно издали
+        for e, o in ((rows[0], -1), (rows[-1], 1)): c = sum(e) / len(e); [W.tri(m, 'SnowB', (c, e[q], e[q + 1]), (o, 0, 0), 'snow') for q in range(len(e) - 1)]
+        x = a + step * .5
+        for dx, y, q in ((-2.2, 3.3, .95), (1.6, 3.9, .7), (2.6, -3.4, .9)): m.puff((x + dx, y, 0), (q * 1.3, q, q * 1.1), ['Snow'], 6, low=.0, n=2, wob=.16, seed=i * 5 + 1)
+        if i in (1, 4, 6): m.box((x + .8, 1.9, 4.2), (1.7, 1.3, 1.3), 'Pale', (r.uniform(-30, 30), 24, r.uniform(0, 90)), .18)      # льдинки в гребне
+        m.on(n0, f'Bit{i + 1}')
+    n0 = len(m.t); W.minifir(m, (-14.6, .2, 3.0), 4.6, 1.9, 3, 5, .3); m.on(n0, 'Bit3')
+    floor(m)
 K.done()
