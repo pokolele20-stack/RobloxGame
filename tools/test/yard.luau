@@ -153,8 +153,13 @@ do
 	run(3) local list = read()
 	check("план готов за 3 с, трое дома", #list == 3 and list[1].legs[1] ~= nil, #list .. ", знаков " .. #me.Walk.Value)
 	run(100, function() for _, k in keep(me) do guest = guest or k.role == "visit" end end)
-	local far = math.huge for _, k in read() do far = math.min(far, if k.legs[#k.legs] then k.legs[#k.legs].b - T else 0) end
-	check("гость выходил", guest) check("план всегда впереди", far > 15, far)
+	-- Решено наперёд: конец последнего пути или дела, что позже. Долго лежит у костра: пути нет, а дело есть.
+	local far, whose = math.huge, "" for _, k in read() do
+		local l, a = k.legs[#k.legs], k.acts[#k.acts]
+		local till = math.max(if l then l.b - T else -99, if a then a.b - T else -99)
+		if till < far then far, whose = till, `{k.s} {k.role} путь {l and l.b - T} дело {a and a.act} {a and a.b - T}` end
+	end
+	check("гость выходил", guest) check("план всегда впереди", far > 15, whose)
 	print(string.format("спокойный двор: %.1f мс на 50 с, худший кадр %.1f мс", busy / 103 * 50 * 1000, worst * 1000)) worst = 0
 	-- Новая вещь: план пришёл сразу, к вещи подошли, и никто не прыгнул с места на место
 	local L = Decor.unpack(me:GetAttribute("Decor")) local before = read()
