@@ -29,6 +29,7 @@ export type Mark = Marks.Mark
 export type One = {
 	player: Player, char: Model, root: BasePart, hum: Humanoid, doll: Stance.Doll, joints: { any }, text: string?, mark: Mark?, was: Mark?, since: number, start: CFrame, shown: CFrame, w: number,
 	hits: { [string]: boolean }, gap: { [string]: any }, face: BasePart?,
+	left: Vector3?, -- дело кончилось: где корень тела был в прошлом кадре, пока он не доехал по сети. nil: доехал
 }
 export type Offer = { key: string, at: CFrame, high: number, long: number, icon: string, say: string, use: string, a: number, press: (() -> ())? } -- press: дело не в месте, а в окне или запросе
 export type Def = {
@@ -128,6 +129,7 @@ local function change(one: One, m: Mark?)
 	local was = one.mark
 	one.was, one.mark = was or one.was, m
 	one.start, one.since = one.shown, 0
+	one.left = if m or one.player == Env.player then nil else one.root.Position
 	table.clear(one.hits)
 	if not (was and m and was.place == m.place) then
 		table.clear(one.gap)
@@ -192,7 +194,17 @@ local function pose(one: One, dt: number)
 	local m = one.mark
 	local doll = one.doll
 	one.since += dt
-	one.w = clamp(one.w + (if m then dt * 4.5 else -dt * 3.6), 0, 1)
+	-- Корень друга ещё не доехал по сети: у всех, кроме него самого, он стоит там, где дело началось, и едет оттуда в два-три кадра. Тело ждёт его там, где кончило.
+	local left = one.left
+	if left then
+		local step = (one.root.Position - left).Magnitude
+		local moved = one.gap.moved or step > 2
+		one.gap.moved = moved
+		local wait = one.since < 2 and ((one.root.Position - one.shown.Position) * V3(1, 0, 1)).Magnitude > 7 and (not moved or step > 2)
+		one.left = if wait then one.root.Position else nil
+	end
+	local late = one.left ~= nil
+	one.w = clamp(one.w + (if m or late then dt * 4.5 else -dt * 3.6), 0, 1)
 	local at: CFrame, spec: Stance.Spec, o: any, name: string, soft: number? = CF(), Stance.REST, nil, "", nil
 	if m then
 		at, spec, o, name, soft = defs[m.place].pose(one, m, Place.now() - m.at, dt)
@@ -203,7 +215,7 @@ local function pose(one: One, dt: number)
 	else -- дело кончилось: последняя поза перетекает в походку
 		local root = one.root
 		local _, yaw = root.CFrame:ToEulerAnglesYXZ()
-		at = CF(root.Position - V3(0, doll.d.stand, 0)) * A(0, yaw, 0)
+		at = if late then one.shown else CF(root.Position - V3(0, doll.d.stand, 0)) * A(0, yaw, 0)
 		one.shown = at
 		spec, o, name = doll.spec or Stance.REST, {}, "out"
 	end
@@ -264,7 +276,8 @@ function Place.pose(dt: number)
 	for player, one in all do
 		if one.char.Parent and (one.mark or one.w > 0) then
 			local way = one.shown.Position - eye.Position
-			if player == Env.player or way.Magnitude < SEE and (way.Magnitude < 20 or way:Dot(eye.LookVector) > 0) then
+			-- Уехал далеко от начала: без позы его тело повисло бы там, где он садился.
+			if player == Env.player or (one.root.Position - one.shown.Position).Magnitude > 8 or way.Magnitude < SEE and (way.Magnitude < 20 or way:Dot(eye.LookVector) > 0) then
 				Env.safe(pose, one, dt)
 			end
 		end

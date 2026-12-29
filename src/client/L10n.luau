@@ -96,7 +96,6 @@ local TEXT: { [string]: { string } } = {
 	pair_stun = { "Knocked back", "Сбили с ног" },
 	egg_near = { "Drive next to the egg", "Едь рядом с яйцом" },
 	egg_grab = { "Hot egg ahead", "Впереди горячее яйцо" },
-	egg_soft = { "No sharp moves", "Без резких движений" },
 	egg_tap = { "Catch it if it slips", "Выскользнет, лови" },
 	egg_both = { "You both got %s", "У вас обоих новый питомец: %s" },
 	pair_leap = { "%s jumped on the guardian", "%s прыгает на хранителя" },

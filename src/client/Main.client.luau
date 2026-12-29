@@ -14,6 +14,7 @@ local Products = require(Shared:WaitForChild("Products"))
 local Weather = require(Shared:WaitForChild("Weather"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Loading = require(ReplicatedFirst:WaitForChild("First"):WaitForChild("Loading"))
+local Toy = require(ReplicatedFirst:WaitForChild("First"):WaitForChild("Toy"))
 local Aura = require(script.Parent.Aura)
 local Bodies = require(script.Parent.Bodies)
 local HatchWorld = require(script.Parent.HatchWorld)
@@ -408,6 +409,13 @@ State.changed:Connect(function(data: any)
 	Sound.mute(data.settings.sound == true, data.settings.music == true)
 end)
 State.changed:Fire(State.data)
+-- С этого места игра снежками на экране загрузки звучит: выключен ли звук, уже известно.
+Toy.heard = function(kind: string)
+	if kind == "sneeze" then
+		Sound.play("doze.sneeze", nil, 1.2)
+	end
+	Sound.play("snow_hit", if kind == "sneeze" then 0.6 else nil, 0.8)
+end
 task.spawn(Windows.loadDaily)
 
 -- Персонаж берётся заново каждый раз: за время загрузки он мог погибнуть и родиться другим.

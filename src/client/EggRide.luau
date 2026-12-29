@@ -2018,7 +2018,7 @@ local function words(m: Me, s: any)
 			(far :: TextLabel).Text = text
 		end
 	end
-	local key = if m.mode == "roll" then (if m.drive then "egg_near" else "egg_grab") elseif m.mode == "hold" and m.t < 3 then (if m.drive then "egg_soft" else "egg_tap") elseif m.mode == "air" and not m.drive then "egg_tap" else nil
+	local key = if m.mode == "roll" then (if m.drive then "egg_near" else "egg_grab") elseif not m.drive and (m.mode == "hold" and m.t < 3 or m.mode == "air") then "egg_tap" else nil
 	if key then
 		Teach.tip("egg", { act = if key == "egg_near" then "steer" elseif key == "egg_tap" then "throw" else "none", text = L.t(key), pic = if key == "egg_tap" then M.zone() else nil })
 	end

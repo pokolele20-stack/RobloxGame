@@ -1133,6 +1133,7 @@ stores.LB_Best_v3 = { ["555"] = Http:JSONEncode({ v = 4321 }) }
 stores.LB_Rebirths_v1 = { ["556"] = Http:JSONEncode({ v = 7 }) }
 local function first()
 	check("фильм начался", till(function() return Intro and Intro.active end, 40))
+	check("экран загрузки ушёл", till(function() return not C.gui:FindFirstChild("Loading") end, 20)) -- фильм стоит под ним с самого начала
 	-- Снежное облако закрывает экран, за ним уже погоня.
 	tap("пропустить фильм", find(L.t("skip"), C.gui.Film), function() return RunView.active end, 10)
 	C.speed = 2

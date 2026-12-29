@@ -19,6 +19,7 @@ local Land = require(script.Parent.CampLand)
 local Guide = require(script.Parent.Guide)
 local Path = require(script.Parent.Path)
 local Yard = require(script.Parent.Yard)
+local Turn = require(script.Parent.Turn)
 local Animator = require(script.Parent.Animator)
 local Double = require(script.Parent.Double)
 local Sway = require(script.Parent.Sway)
@@ -48,7 +49,7 @@ type Nest = { rig: Rig.Rig, at: CFrame, ready: number, label: TextLabel, left: n
 type Plot = { -- base: середина настила
 	key: string, team: string, built: number, members: { Party.Member }, folder: Folder, pets: { Runner },
 	eggs: string, nests: { Nest }, party: any, raced: number, number: number, base: CFrame,
-	owed: number, late: number, still: number, gone: boolean, give: number, -- сколько не считались позы зверей площадки и упряжки на трассе, сколько упряжка не двигалась; звери уехали
+	owed: number, late: number, still: number, gone: boolean, -- сколько не считались позы зверей площадки и упряжки на трассе, сколько упряжка не двигалась; звери уехали
 	pal: Double.Double?, palId: number?, -- друг на задке саней
 	buried: boolean, -- упряжка спрятана под снегом
 	bails: number?, was: { number }?, -- сколько раз хозяин спрыгивал; где, на какой полосе и как быстро его сани ехали в прошлом кадре
@@ -730,7 +731,7 @@ local function makePlot(player: Player, key: string, old: { Runner }?): Plot
 	local tread = (player:GetAttribute("Tread") :: number?) or 1
 	local team = (player:GetAttribute("Team") :: string?) or ""
 	local own = player == Env.player
-	local plot: Plot = { key = key, team = team, built = -math.huge, members = Party.parse(team), folder = f, pets = old or {}, todo = {}, eggs = "", nests = {}, party = nil, raced = -math.huge, buried = false, number = number, base = base, owed = 0, late = 0, still = 0, gone = false, give = 0 }
+	local plot: Plot = { key = key, team = team, built = -math.huge, members = Party.parse(team), folder = f, pets = old or {}, todo = {}, eggs = "", nests = {}, party = nil, raced = -math.huge, buried = false, number = number, base = base, owed = 0, late = 0, still = 0, gone = false }
 	-- Настил цвета дорожек в деревянной раме.
 	local function deck(wide: number, long: number, high: number, at: CFrame)
 		firm(Make.part(Vector3.new(wide, 1, long), at * CFrame.new(0, high - 0.7, 0), WOOD, f))
@@ -1141,6 +1142,7 @@ function Camp.update(dt: number, inCamp: boolean)
 	local seen: { [Player]: boolean } = {}
 	local busy = false -- за кадр строится один зверь на весь лагерь
 	frames += 1
+	Turn.frame()
 	if frames % 6 == 0 then
 		sizes()
 	end
@@ -1168,7 +1170,7 @@ function Camp.update(dt: number, inCamp: boolean)
 			if player ~= Env.player then
 				other(player, plot, dt, near)
 			end
-			local rare = if inCamp then every(plot.base.Position, 52, 95) else 0
+			local rare = if inCamp then every(plot.base.Position, 52, 200) else 0
 			if player == Env.player then
 				rare = math.min(rare, 1) -- свои звери всегда плавно, как бы далеко ни стояла камера
 			end
@@ -1189,8 +1191,6 @@ function Camp.update(dt: number, inCamp: boolean)
 				local away = player:GetAttribute("Running") == true
 				local dt = plot.owed
 				plot.owed = 0
-				-- В кадр, когда позу взял зверь во дворе, один бегун с дальней дорожки ждёт следующего: кадр не дорожает.
-				local give, spare = if Yard.worked == frames then plot.give + 1 else math.huge, 2 -- издалека уступают двое
 				for i, p in plot.pets do
 					p.owed = math.min(p.owed + dt, 0.2)
 					if p.prompt and p.click then
@@ -1216,26 +1216,21 @@ function Camp.update(dt: number, inCamp: boolean)
 						if every(p.at.Position, p.wide, math.huge) == 0 then
 							continue -- площадка в кадре, а этого зверя не видно
 						end
-						-- Тело за краем кадра, видна разве что тень: такой шагает раз в четыре кадра, а пока живёт двор, раз в восемь.
-						-- Соседский дальше 65 studs шагает через кадр, дальше ещё реже. Настил стоит за двором: в кадр, когда живёт двор, через один шагают и свои, если до них далеко.
+						-- Тело за краем кадра, видна разве что тень: такой шагает раз в шесть кадров. Остальные по очереди (Turn).
 						local seen = Env.camera().CFrame:PointToObjectSpace(p.at.Position)
 						local whole = p.rig.full or p.rig.size
 						local gone = seen.Z > 4 or every(p.at.Position + Vector3.new(0, whole.Y / 2, 0), whole.Magnitude * 0.55, math.huge) == 0
-						if (frames + i) % (if give < math.huge then 8 else 4) ~= 0 and gone or seen.Magnitude > (if give < math.huge then 48 elseif player == Env.player then math.huge else 65) and (frames // rare + i) % (if player ~= Env.player and rare == 1 and seen.Magnitude > (if give < math.huge then 70 else 85) then 3 elseif rare == 2 and seen.Magnitude < 110 then 1 else 2) ~= 0 then
+						if if gone then (frames + i) % 6 ~= 0 else not Turn.due(p.owed, seen.Magnitude, false) then
 							continue
 						end
-						if i >= give and seen.Magnitude > 14 then
-							plot.give, spare = i % #plot.pets, spare - 1
-							give = if spare > 0 and seen.Magnitude > 34 then i + 1 else math.huge
-							continue
-						end
-						local dt = p.owed
+						local dt, since = p.owed, os.clock()
 						-- Темп по росту: на общей быстрой ленте коротконогие частили и дёргались.
 						local pace = math.clamp(p.rig.height * 2, 12, 24)
 						Animator.step(p.rig, dt, p.at, "run", pace)
 						-- Полотно едет под лапами: сдвиг на шаг планки незаметен.
 						p.mill:shift("Belt", CFrame.new(0, 0, (t * pace % (BELT * p.mill.scale))))
 						p.mill:place(p.base)
+						Turn.done(since)
 					end
 					p.owed = 0
 					-- Игрок ходит между дорожками. Зверь или щит дорожки между ним и камерой закрыл бы его целиком: такой исчезает.

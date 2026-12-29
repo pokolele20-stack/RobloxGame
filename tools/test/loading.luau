@@ -41,4 +41,29 @@ for name, who in { new = new, old = old } do
 		ok("вернувшийся: следующий мир раньше прежних", table.find(c, "candy_a") < table.find(c, "pine_a"))
 	end
 end
+-- Игра снежками: быстрые нажатия не ломают кадр, восьмой снежок будит чихом, чужой глаз после загрузки закрыт.
+do
+	local Toy = require(game:GetService("ReplicatedFirst").First.Toy)
+	local screen = Loading.draw(game:GetService("Workspace"))
+	local fine, why = pcall(function()
+		for i = 1, 900 do
+			local t = i / 60
+			if i % 3 == 0 then
+				Toy.toss(Vector2.new(math.random(-900, 900), math.random(-400, 400)), t, Vector2.new(640, 360), true)
+			end
+			Loading.paint(t, i / 900, Vector2.new(1280, 720))
+		end
+	end)
+	ok("снежки 15 секунд подряд без ошибок", fine, why)
+	local big = 0
+	for i = 1, 300 do
+		local t = 100 + i / 60
+		if i % 20 == 1 and i < 240 then
+			Toy.toss(Vector2.new(0, 120), t, Vector2.new(640, 360), true)
+		end
+		big = math.max(big, Toy.paint(t, Vector2.new(640, 360), 1, 0))
+	end
+	ok("йети просыпается и засыпает", big == 1 and Toy.paint(110, Vector2.new(640, 360), 1, 0) == 0, big)
+	screen:Destroy()
+end
 return table.concat(out, "\n")

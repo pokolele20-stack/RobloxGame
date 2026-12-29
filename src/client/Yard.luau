@@ -12,6 +12,7 @@ local Zones = require(Shared:WaitForChild("Zones"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Alive = require(script.Parent.Alive)
 local Bodies = require(script.Parent.Bodies)
+local Turn = require(script.Parent.Turn)
 local Cuddle = require(script.Parent.Cuddle)
 local Props = require(script.Parent.cuddles.Props)
 local Double = require(script.Parent.Double)
@@ -31,7 +32,7 @@ local Ask = require(script.Parent.YardAsk)
 local Visit = require(script.Parent.YardVisit)
 local Wide = require(script.Parent.YardWide)
 
-local Yard = { worked = -1, way = nil :: Cuddle.Way? } -- worked: в какой кадр зверь во дворе брал позу; way: последняя выбранная сцена с её камерой, для проверок
+local Yard = { way = nil :: Cuddle.Way? }
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local sin, cos, pi, abs, max, min = math.sin, math.cos, math.pi, math.abs, math.max, math.min
 local ease = Life.ease
@@ -995,7 +996,6 @@ local function visit(y: Item, team: { any }, stay: boolean, clock: number, held:
 	end
 end
 
-local turnOf, spare, crowd, count, posed = 0, 1, 0, 0, 0 -- posed: сколько поз уже в этом кадре. Кадр, сколько дальних поз в нём ещё можно, сколько дальних было в прошлом и насчитано в этом
 -- every: раз в сколько кадров считать то, что стоит там-то (CampView). busy: на этом кадре уже что-то строили.
 function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, frames: number, every: (Vector3, number, number) -> number, busy: boolean, team: { any }, stay: boolean): boolean
 	local plot = (player:GetAttribute("Plot") :: number?) or 1
@@ -1050,9 +1050,7 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 		end
 	end
 	local middle = (base * CF(0, 4, 46)).Position
-	local rare = if y.scene or mine and mine.yard == y then 1 elseif inCamp then every(middle, 58, 55) else 0
-	-- Чужой двор вдали: зверь в нём размером с ноготь.
-	rare = if rare == 2 then 3 elseif rare == 3 then 6 else rare
+	local rare = if y.scene or mine and mine.yard == y then 1 elseif inCamp then every(middle, 58, 200) else 0 -- реже каждого кадра только двор, где зверь размером с ноготь
 	if player == Env.player then
 		rare = min(rare, 1) -- своих видно всегда плавно
 	end
@@ -1090,40 +1088,25 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 	local eyes = Env.camera().CFrame.Position
 	for i, pet in y.pets do
 		local far = (pet.at.Position - eyes).Magnitude
-		-- Вблизи на бегу поза каждый кадр (второму бегущему через кадр, если он не вплотную), стоя и дальше через кадр, вдали ещё реже: тело при этом едет плавно.
-		-- Дальних много: каждый шевелится чуть реже, но не реже раза в 0,15 с, и на кадр приходится одна поза, кто дольше ждал.
-		local skip = if s or y.turn then 1 elseif far < 28 and (posed == 0 or far < 16) and not held and pet.act.vel.Magnitude > 0.5 then 1 elseif far < 42 then 2 elseif far < 60 then (if pet.act.vel.Magnitude > 0.5 then 2 elseif far < 48 then 3 else 4) else math.clamp(crowd * 1.5, if far < 80 then (if pet.act.vel.Magnitude > 0.5 then 4 else 6) else 8, 9)
 		local seen = every(pet.at.Position, pet.rig.height, math.huge) > 0
 		local skin = (pet.rig :: any).skin :: BasePart?
 		if skin and skin.CastShadow ~= (far < 95) then
 			skin.CastShadow = far < 95
 		end
-		if frames ~= turnOf then
-			turnOf, spare, crowd, count, posed = frames, math.ceil(count / 9), count, 0, 0
-		end
-		if seen and far >= 60 then
-			count += 1
-		end
-		local late = pet.owed + dt < (skip - 0.5) / 60 or far >= 60 and spare <= 0
-		-- Двое разом не считаются, если второй может подождать кадр. Когда кадры редкие, ждать уже заметно.
-		late = late or skip > 1 and posed > 0 and dt < 1 / 45 and pet.owed + dt < (if far < 42 then skip + 3.5 else 9) / 60
+		-- Сцена и тот, кого зовут, без очереди. Кому рано, у того тело всё равно едет плавно.
+		local late = seen and not s and not y.turn and not pet.hold and not Turn.due(pet.owed + dt, far, held or pet.act.vel.Magnitude < 0.5)
 		if pet.c >= 0 and pet.owed <= 0.5 and seen and late then
 			pet.owed += dt
-			if far < 70 or (frames + i) % 2 == 0 then
-				Life.glide(pet)
-			end
+			Life.glide(pet)
 		elseif s or seen or y.turn or pet.c < 0 or pet.owed > 4 then -- кого не видно, тот живёт только по часам
 			if pet.owed > 0.4 then
 				table.clear(pet.act.legs)
 			end
 			local me = y.near == pet.role and y.turn ~= nil
 			pet.lite = far > 42
-			posed += 1
-			Yard.worked = frames
-			if far >= 60 then
-				spare -= 1
-			end
+			local since = os.clock()
 			Life.step(y :: any, pet, dt + pet.owed, clock, held, if me and not pet.hold then y.turn else eye, if me then "me" elseif y.hello then "hello" else "watch")
+			Turn.done(since)
 			pet.owed = 0
 		else
 			pet.owed += dt

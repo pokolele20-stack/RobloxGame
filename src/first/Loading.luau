@@ -1,14 +1,16 @@
 --!strict
 -- Экран загрузки. Полоса честная: сначала считает модели, пришедшие с сервера, потом файлы моделей, картинок и звуков.
 -- Живёт отдельно от остального кода: игры на компьютере игрока ещё нет, поэтому рисует из простых рамок, без загруженных картинок.
--- Слов нет: настройки языка к этому моменту тоже не пришли.
+-- Слов нет: настройки языка к этому моменту тоже не пришли. Пока грузится, в йети кидают снежки (Toy).
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
+local Toy = require(script.Parent:WaitForChild("Toy"))
 
 local Loading = {}
 
@@ -115,7 +117,9 @@ function Loading.draw(parent: Instance): ScreenGui
 	end
 	-- Йети наклейкой: силуэт рисуется трижды, чернилами, белым кантом и цветом.
 	local beast = box(all, at(0, 60), px(10, 10), WHITE, { BackgroundTransparency = 1 })
-	parts.beast = beast
+	parts.beast, parts.beastScale = beast, Instance.new("UIScale")
+	parts.beastScale.Parent = beast
+	parts.eyes, parts.lids, parts.pupils, parts.brows, parts.letters = {}, {}, {}, {}, {}
 	local body: { { any } } = {}
 	for side = -1, 1, 2 do
 		-- Рог завивается вниз.
@@ -137,20 +141,19 @@ function Loading.draw(parent: Instance): ScreenGui
 	end
 	box(beast, mid(0, 50), px(280, 190), hex("2C2A6B"), { round = 80 })
 	for side = -1, 1, 2 do
-		box(beast, mid(side * 72, -14), px(120, 34), hex("E4F1FF"), { Rotation = side * -9, round = 12 })
+		parts.brows[side] = box(beast, mid(side * 72, -14), px(120, 34), hex("E4F1FF"), { Rotation = side * -9, round = 12 })
 		-- Веко дугой вниз: спит.
 		local lid = box(beast, mid(side * 66, 24), px(70, 30), WHITE, { BackgroundTransparency = 1 })
 		for _, a in { { -24, -5, 34 }, { 0, 3, 0 }, { 24, -5, -34 } } do
 			box(lid, mid(a[1], a[2]), px(32, 10), hex("9DEBFF"), { Rotation = a[3], round = 5 })
 		end
-		if side > 0 then
-			parts.lid = lid
-			parts.eye = box(beast, mid(side * 66, 24), px(62, 0), hex("FFE23D"), { Rotation = 6, round = 13 })
-			box(parts.eye, UDim2.fromScale(0.5, 0.5), UDim2.new(0, 11, 0.84, 0), INK, { round = 4 })
-		end
+		parts.lids[side] = lid
+		parts.eyes[side] = box(beast, mid(side * 66, 24), px(62, 0), hex("FFE23D"), { Rotation = side * 6, round = 13 })
+		parts.pupils[side] = box(parts.eyes[side], UDim2.fromScale(0.5, 0.5), UDim2.new(0, 11, 0.84, 0), INK, { round = 4 })
 		box(beast, mid(side * 17, 62), px(20, 14), INK, { round = 7 })
 		box(beast, mid(side * 74, 98), px(24, 54), WHITE, { Rotation = side * 6, round = 9 })
 	end
+	parts.mouth = box(beast, mid(0, 108), px(66, 0), INK, { round = 30, Visible = false })
 	for i, name in { "z1", "z2", "z3" } do
 		parts[name] = text(all, "z", at(170, -120), px(90, 90), 44 + i * 16, WHITE)
 		parts[name .. "s"] = parts[name]:FindFirstChildOfClass("UIStroke")
@@ -165,7 +168,7 @@ function Loading.draw(parent: Instance): ScreenGui
 	lowScale.Parent = low
 	-- Название на красной плите, буквы вразнобой.
 	local sign = slab(low, UDim2.new(0.5, 0, 0, 112), 640, 136, 30, hex("FF4D5E"))
-	sign.Rotation = -2
+	parts.sign = sign
 	local BIG, wide = 122, 0
 	for _, letter in NAME do
 		wide += letter[2] * BIG
@@ -174,6 +177,7 @@ function Loading.draw(parent: Instance): ScreenGui
 	for i, letter in NAME do
 		local label = text(sign, letter[1], UDim2.fromOffset(x + letter[2] * BIG / 2, 66 + (i % 3 - 1) * 4), px(120, 130), BIG, if i > 7 then hex("FFE23D") else WHITE)
 		label.Rotation, label.ZIndex = ({ -4, 3, -2, 4, -3 })[i % 5 + 1], 3
+		table.insert(parts.letters, { label = label, x = x + letter[2] * BIG / 2, y = 66 + (i % 3 - 1) * 4, r = label.Rotation })
 		x += letter[2] * BIG
 	end
 	-- Полоса: по чернильному жёлобу катится яйцо.
@@ -188,6 +192,18 @@ function Loading.draw(parent: Instance): ScreenGui
 	parts.egg = egg
 	parts.number = text(low, "0%", UDim2.new(0.5, 0, 1, -40), px(220, 46), 40, WHITE)
 	parts.scale, parts.lowScale, parts.all, parts.low, parts.back = scale, lowScale, all, low, back
+	Toy.build(parts, back, box, text)
+	-- Прозрачная кнопка на весь экран: ловит бросок и не пускает нажатия к кнопкам игры под экраном.
+	local catch = Instance.new("TextButton")
+	catch.Name, catch.Text, catch.BackgroundTransparency, catch.AutoButtonColor, catch.Size = "Catch", "", 1, false, UDim2.fromScale(1, 1)
+	catch.Parent = back
+	parts.catch = catch
+	catch.InputBegan:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			local p = V2(input.Position.X, input.Position.Y) - back.AbsolutePosition - back.AbsoluteSize / 2
+			Toy.toss(p / scale.Scale, os.clock() - began, back.AbsoluteSize / 2 / scale.Scale, true)
+		end
+	end)
 	screen.Parent = parent
 	return screen
 end
@@ -197,15 +213,13 @@ function Loading.paint(t: number, k: number, view: Vector2)
 	local s = math.clamp(math.min(view.Y / 720, view.X / 1180), 0.5, 1.6)
 	parts.scale.Scale, parts.lowScale.Scale = s, s
 	parts.low.Size = UDim2.fromScale(1 / s, 1 / s)
-	parts.beast.Position = at(0, 64 + 7 * math.sin(t * 1.5))
 	parts.fill.Size = UDim2.fromScale(k, 1)
 	parts.egg.Position = UDim2.fromScale(k, 0.5)
 	parts.egg.Rotation = k * 1100
 	parts.number.Text = `{math.floor(k * 100 + 0.5)}%`
 	-- Загрузилось: открылся один глаз.
 	local open = math.clamp((k - 0.985) / 0.015, 0, 1)
-	parts.eye.Size = px(62, 34 * open)
-	parts.eye.Visible, parts.lid.Visible = open > 0, open == 0
+	open = math.max(open, Toy.paint(t, view / 2 / s, s, open))
 	for i, name in { "z1", "z2", "z3" } do
 		local u = (t * 0.32 + i / 3) % 1
 		parts[name].Position = at(190 + u * 190, -96 - u * 44 + 8 * math.sin(u * 9)) -- в сторону: выше висит вывеска и отрезала бы буквы
@@ -518,10 +532,18 @@ function Loading.open()
 	if player.Character then
 		task.spawn(pin, player.Character)
 	end
+	-- Пробел и геймпад кидают в нос.
+	local keys = UserInputService.InputBegan:Connect(function(input: InputObject)
+		if input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.ButtonA then
+			local size = parts.back.AbsoluteSize
+			Toy.toss(V2(math.random(-90, 90), math.random(70, 170)), os.clock() - began, size / 2 / parts.scale.Scale, true)
+		end
+	end)
 	local link: RBXScriptConnection
 	link = RunService.RenderStepped:Connect(function(dt: number)
 		if not gui then
 			link:Disconnect()
+			keys:Disconnect()
 			return
 		end
 		-- Последние проценты за постройкой лагеря: сто и открытый глаз только тогда, когда правда пора.
@@ -575,6 +597,7 @@ function Loading.close()
 		return
 	end
 	held = false
+	parts.catch.Visible = false -- экран уезжает, нажатия уже для игры
 	local char = Players.LocalPlayer.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if root then
