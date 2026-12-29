@@ -504,7 +504,7 @@ local function heads(k: any): any
 	end
 	for i = 1, n do
 		local q = hits[i]
-		local side = wide[q[2]] / 1.9
+		local side = wide[q[2] :: string] / 1.9
 		k:pose(q[1] - 0.26, q[1] - 0.1, q[1] - 0.08, q[1] + 0.02, { pitch = 0.07, lift = 0.012 })
 		k:pose(q[1] - 0.08, q[1] + 0.03, q[1] + 0.08, q[1] + 0.3, { pitch = -0.09, lift = -0.03, roll = 0.06 * side, tail = 0.35 })
 		k:cue(q[1], "thud", 0.55)
