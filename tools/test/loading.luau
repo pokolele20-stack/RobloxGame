@@ -14,6 +14,10 @@ local function ok(name, good, note) table.insert(out, (if good then "ok   " else
 local function me(o) return { GetAttribute = function(_, k) return o[k] end } end
 local function sum(list) local n = 0 for _, id in list do n += files[id] or 0 end return n end
 local function where(id, ...) for i, list in { ... } do if table.find(list, id) then return i end end return 0 end
+local vest, look = Instance.new("MeshPart"), Instance.new("SurfaceAppearance")
+look.Parent = vest
+pcall(function() look.ColorMap = "rbxassetid://1" end)
+ok("одежда с SurfaceAppearance загрузку не держит", Loading.has({ vest }))
 local whole = 0
 for id, n in files do whole += n end
 local new = me({ Intro = false, Speed = 0, Best = 0, Tread = 1, Team = "frost_jerboa:normal:1", Nests = "", Sled = "sled_start" })

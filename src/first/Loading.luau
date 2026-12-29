@@ -320,10 +320,10 @@ function Loading.plan(me: any, zones: { any }, names: { string }, eggs: any): ({
 	return first, near, rest
 end
 
--- Что в вещи качается из сети.
+-- Что в вещи качается из сети. SurfaceAppearance сюда нельзя: её ColorMap игре читать запрещено, и такая одежда на персонаже роняла загрузку.
 local CONTENT: { [string]: { string } } = {
 	MeshPart = { "MeshId", "TextureID" }, SpecialMesh = { "MeshId", "TextureId" }, Decal = { "Texture" }, Texture = { "Texture" }, Shirt = { "ShirtTemplate" }, Pants = { "PantsTemplate" },
-	ShirtGraphic = { "Graphic" }, SurfaceAppearance = { "ColorMap" }, ParticleEmitter = { "Texture" }, Trail = { "Texture" }, Beam = { "Texture" }, Sound = { "SoundId" }, ImageLabel = { "Image" },
+	ShirtGraphic = { "Graphic" }, ParticleEmitter = { "Texture" }, Trail = { "Texture" }, Beam = { "Texture" }, Sound = { "SoundId" }, ImageLabel = { "Image" },
 }
 -- Модель разбирается на файлы: полоса считает файлы, и одна тяжёлая модель не сходит за один зависший файл. Скачанное второй раз не просим.
 local got: { [string]: boolean } = {}
@@ -547,7 +547,7 @@ function Loading.ready(also: Instance, camp: boolean, last: (() -> ())?)
 		pictures = true
 	end)
 	task.spawn(function()
-		around()
+		pcall(around) -- сломалось на чьей-то вещи: игра всё равно начинается
 		world = true
 	end)
 	while true do
