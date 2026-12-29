@@ -71,6 +71,27 @@ local function pool(k: any, o: Pool): (number) -> CFrame
 		local r = 0.55 + 0.45 * min(1, full) -- пруд мелеет к середине
 		return CF(0, -0.42 * (1 - full) + 0.1 * up, 0) * A(0.035 * lean, 0, 0.03 * lean), V3(r, 1 + max(-0.5, 0.8 * up), r)
 	end)
+	if o.level then -- вода ушла: белый лёд, галька и рыбка, которая бьётся, пока воду не вернут
+		local b, floorY = k.bits, 0.16
+		local function dry(t: number): boolean
+			return t > first and (o.level :: any)(t) < 0.8
+		end
+		b:put("disc", V3(10.6, 0.34, 10.6), "F4FAFF", function(t: number): (any, any)
+			return if dry(t) then V3(c.X, floorY, c.Z) else nil, nil
+		end)
+		for i, q in { { 2.9, 1.2, 0.9, "9FB4C8" }, { 3.3, 0.2, 0.6, "C3CFDB" }, { -0.6, -2.8, 1, "8EA6BD" }, { 0.5, 3.2, 0.7, "B4C4D4" }, { -3.1, -1.4, 0.75, "9FB4C8" } } do
+			b:put("box", V3(1.2, 0.6, 1) * q[3], q[4], function(t: number): (any, any)
+				return if dry(t) then CF(c.X + q[1], floorY + 0.3, c.Z + q[2]) * A(0, i * 1.3, 0) else nil, nil
+			end)
+		end
+		b:put("fish", 1.9, "FF9A3D", function(t: number): (any, any)
+			if not dry(t) then
+				return nil, nil
+			end
+			local u = (t - first) * 9
+			return CF(c.X + 1 + 0.3 * sin(u * 0.31), floorY + 0.5 + 0.9 * abs(sin(u)), c.Z + 0.6) * A(0.3, u * 0.35, 0.5 * cos(u)), nil
+		end)
+	end
 	k:look(0, "thing", 0.9)
 	return duck
 end
@@ -122,7 +143,8 @@ function SCENE.paw(k: any, b: any): any
 	local h = m.hit
 	local up = 5 + 0.45 * k.h
 	local z = h + 2 * math.sqrt(2 * up / 60)
-	pool(k, { hits = { { h, 1.4 }, { z, 0.7 } }, duck = hop(h, z, up, 1) })
+	local spit = z + 0.42
+	local duck = pool(k, { hits = { { h, 1.4 }, { z, 0.7 }, { spit, 0.25 } }, duck = hop(h, z, up, 1) })
 	k:cue(h, "thud", 0.8)
 	wall(k, b, h, V3(0, WET, m.p.Z - 0.5), 1.25)
 	k:pose(h + 0.02, h + 0.1, h + 0.25, h + 0.5, { shut = 1, ears = -0.8 })
@@ -133,7 +155,22 @@ function SCENE.paw(k: any, b: any): any
 	k:look(z, "thing", 0.9)
 	k:cue(z, "chomp", 0.6)
 	b:burst(z, k:at(DUCK.X, 0.6, DUCK.Z), 14, "water")
-	return Ways.shed(k, b, z + 0.45, "water")
+	-- Наклонился к ней, а она брызнула в ответ: отскочил.
+	k:pose(z + 0.15, z + 0.35, spit + 0.05, spit + 0.16, { neck = -0.2, slide = -0.05, ears = 0.8, tail = 0.4 })
+	k:cue(spit, "spout", 0.7)
+	local wet = b:jet(spit, spit + 0.4, function(now: number): Vector3
+		return duck(now).Position + V3(0, 0.9, 0)
+	end, function()
+		return b:tip("nose")
+	end, 1.6, 0.6)
+	b:burst(wet, function()
+		return b:tip("nose")
+	end, 16, "water", { speed = 12, spread = 80 })
+	k:pose(wet - 0.02, wet + 0.08, wet + 0.35, wet + 0.6, { shut = 1, neck = 0.16, ears = -0.9 })
+	local off = k:leap(max(wet + 0.05, k:last()[1]), 0, k:last()[3] + 0.3 * k.h, 0, 1.4 + 0.08 * k.h)
+	k:cue(off, "yip", 0.8)
+	k:pose(off, off + 0.08, off + 0.14, off + 0.4, { lift = -0.05, ears = -0.5 })
+	return Ways.shed(k, b, off + 0.2, "water")
 end
 
 -- Копытный: шлёпнул копытом, волной прибило утку. Поддел её лбом и носит, как корону.
@@ -231,11 +268,11 @@ end
 
 -- Низкий: лакает длинным языком, язык прилип к утке. Тянет, утка на резинке, чмок, уехала крутиться.
 function SCENE.low(k: any, b: any): any
-	local t = Craft.notice(k)
+	local t = 0.4 * Craft.notice(k)
 	local z0 = max(Craft.room(k, 0, 0.05, 0.3), k:last()[3])
 	local go = Craft.walk(k, t, z0)
-	local one = go + 0.35
-	local stick = one + 0.75
+	local one = go + 0.3 -- выстрелил языком и промахнулся
+	local stick = one + 0.85
 	local kiss = stick + 1.05
 	local free = kiss + 0.3
 	local home = k:at(DUCK.X, 1, DUCK.Z)
@@ -255,12 +292,10 @@ function SCENE.low(k: any, b: any): any
 	local duck = function(now: number): Vector3
 		return if now < kiss - 0.35 then home:Lerp(float + V3(0, 0.6, 0.6), ease((now - stick) / (kiss - 0.35 - stick))) else (float + V3(0, 0.6, 0.6)):Lerp(front + V3(0, 0.3, 0.7), ease((now - kiss + 0.35) / 0.35))
 	end
+	local past = home + V3(if home.X > 0 then -2.1 else 2.1, -0.4, 0.7) -- мимо утки
 	local tongue = function(now: number): Vector3?
-		for i = 0, 1 do -- лакнул дважды
-			local a = one - 0.1 + i * 0.3
-			if now > a and now < a + 0.24 then
-				return b:bite():Lerp(near(k, 0.5 * sin(i * 3), 0.7), hill(now, a, a + 0.1, a + 0.13, a + 0.24))
-			end
+		if now > one - 0.12 and now < one + 0.26 then
+			return b:bite():Lerp(past, hill(now, one - 0.12, one, one + 0.08, one + 0.26))
 		end
 		if now > stick - 0.12 and now < free then
 			return b:bite():Lerp(duck(now), ease((now - stick + 0.12) / 0.12))
@@ -271,11 +306,11 @@ function SCENE.low(k: any, b: any): any
 		local p = tongue(now)
 		return if p then b:bite() else nil, p
 	end)
-	k:pose(one - 0.2, one - 0.08, one + 0.42, stick - 0.1, { jaw = -0.4, neck = -0.1, slide = -0.03 })
-	for i = 0, 1 do
-		k:cue(one + i * 0.3, "chomp", 0.5)
-		b:burst(one + i * 0.3, near(k, 0, 0.7), 7, "water", { speed = 9 })
-	end
+	k:pose(one - 0.45, one - 0.2, one - 0.16, one, { neck = 0.14, slide = 0.04, ears = 0.6, tail = 0.3 }) -- прицелился
+	k:pose(one - 0.14, one, one + 0.12, one + 0.3, { jaw = -0.5, neck = -0.06, slide = -0.03 })
+	k:cue(one, "chomp", 0.7)
+	b:burst(one, past, 14, "water", { speed = 13 })
+	k:pose(one + 0.2, one + 0.36, one + 0.5, stick - 0.18, { tilt = -0.35 * k.dir, shut = 0.5, neck = 0.08, tail = -0.2 }) -- не понял
 	k:cue(stick, "peck", 0.9)
 	k:pose(stick - 0.15, stick, free - 0.05, free + 0.1, { jaw = -0.5 })
 	k:pose(stick, stick + 0.15, stick + 0.3, stick + 0.5, { ears = 0.9, shut = 0, tilt = 0.18 * k.dir })
@@ -350,47 +385,88 @@ function SCENE.hand(k: any, b: any): any
 	return Ways.shed(k, b, z + 0.35, "water")
 end
 
--- Йети сел у края, зачерпнул пригоршнями и вылил на голову.
+-- Йети сел у края мордой к пруду, зачерпнул пригоршней и вылил на голову. Понравилось: вторую подбросил, и она упала дождём.
 local function yeti(k: any, b: any): any
-	local t = 0.3 * Craft.notice(k)
+	local t = 0.1 * Craft.notice(k)
 	local edge = near(k, 0, 0.1)
 	local l = k:front(-1)
-	local go, F, W = Craft.beside(k, t, clamp(near(k, 0, -2.3).Z - l.a.Z, -0.7 * k.h, 0.4 * k.h), edge)
-	local h = go + 0.45
-	local over = h + 0.7
-	local z = over + 0.75
+	local go, F, W = Craft.beside(k, t, clamp(near(k, 0, -2.3).Z - l.a.Z, -0.7 * k.h, 0.4 * k.h), edge, 0.3)
+	local many = if k.big and (k.hurry or 0) > 0.8 then 1 else 2
+	local beat = 1.4
+	local first = go + 0.34
 	local wide = min(1.8, abs(l.a.X) * 0.8)
-	pool(k, { hits = { { h, 1 }, { over + 0.4, 0.5 } }, level = function(now: number): number
-		return 1 - 0.45 * ease((now - h) / 0.3) + 0.45 * ease((now - over - 0.2) / 0.8)
-	end })
-	Craft.squat(k, h - 0.5, h - 0.1, h + 0.08, h + 0.45)
-	Craft.sit(k, h + 0.12, over - 0.05, z - 0.05, z + 0.4)
-	local function hand(side: number): (number) -> Vector3
-		return function(_: number): Vector3
-			return b:tip("brow") + W * V3(side * 0.1 * k.h, 0.12 * k.h, -0.13 * k.h)
-		end
+	local hits, last = {}, first + (many - 1) * beat + 1.1
+	for i = 0, many - 1 do
+		table.insert(hits, { first + i * beat, 1 })
+		table.insert(hits, { first + i * beat + 1.1, 0.5 })
 	end
-	for _, side in { -1, 1 } do
-		local low = F * V3(side * wide, WET, edge.Z)
-		k:paw(k:front(side), h - 0.45, z + 0.5, { { h - 0.12, low + V3(0, 1.4, 0.2), -0.2 }, { h, low, 0, hit = true }, { h + 0.08, low, 0 }, { over, hand(side), 0.9 }, { z - 0.05, hand(side), 0.9 } })
+	pool(k, { hits = hits, level = function(now: number): number
+		local full = 1
+		for i = 0, many - 1 do
+			local h = first + i * beat
+			full -= 0.45 * (ease((now - h) / 0.3) - ease((now - h - 0.9) / 0.5))
+		end
+		return full
+	end })
+	local function hand(side: number, high: number): (number) -> Vector3
+		return function(_: number): Vector3
+			return b:tip("brow") + W * V3(side * 0.1 * k.h, high * k.h, -0.13 * k.h)
+		end
 	end
 	local function cup(): Vector3
 		return b:tip("brow") + W * V3(0, 0.15 * k.h, -0.12 * k.h)
 	end
-	k:cue(h, "thud", 0.6)
-	k:cue(h, "chomp", 0.8)
-	b:burst(h, F * V3(0, WET, edge.Z), 24, "water", { speed = 18 })
-	k:look(h, "", 0)
-	k:cue(over, "spout", 1.1)
-	b:jet(over, z - 0.05, cup, function()
-		return b:tip("brow")
-	end, 0.5, 2, nil, 8)
-	b:spray(over + 0.08, z + 0.2, 0.09, function()
-		return b:tip("brow")
-	end, 12, "water", { speed = 14, spread = 80 })
-	k:pose(over - 0.1, over + 0.1, z, z + 0.3, { shut = 1, jaw = -0.5, ears = -0.4 })
-	k:cue(z + 0.1, "howl", 0.6)
-	return Ways.shed(k, b, z + 0.45, "water")
+	for _, side in { -1, 1 } do
+		local low = F * V3(side * wide, WET, edge.Z)
+		local keys: { any } = {}
+		for i = 0, many - 1 do
+			local h = first + i * beat
+			local over = h + 0.62
+			table.insert(keys, { h - 0.12, low + V3(0, 1.4, 0.2), -0.2 })
+			table.insert(keys, { h, low, 0, hit = true })
+			table.insert(keys, { h + 0.08, low, 0 })
+			table.insert(keys, { over, hand(side, if i == 1 then 0.24 else 0.12), 0.9 })
+			table.insert(keys, { over + 0.5, hand(side, if i == 1 then 0.3 else 0.12), 0.9 })
+		end
+		k:paw(k:front(side), first - 0.45, last + 0.45, keys)
+	end
+	for i = 0, many - 1 do
+		local h = first + i * beat
+		local over = h + 0.62
+		local z = over + 0.55
+		Craft.squat(k, h - 0.42, h - 0.1, h + 0.08, h + 0.4)
+		Craft.sit(k, h + 0.1, over - 0.05, z - 0.05, z + 0.36)
+		k:cue(h, "thud", 0.6)
+		k:cue(h, "chomp", 0.8)
+		b:burst(h, F * V3(0, WET, edge.Z), 24, "water", { speed = 18 })
+		k:cue(over, "spout", 1.1)
+		if i == 0 then
+			b:jet(over, z - 0.05, cup, function()
+				return b:tip("brow")
+			end, 0.5, 2, nil, 8)
+		else
+			for n = 1, 9 do -- подбросил: капли с кулак вверх и на него же
+				local a = n * 2.4
+				local r = (0.05 + 0.02 * (n % 4)) * k.h
+				local down = over + 0.62 + 0.03 * (n % 5)
+				b:put("ball", 0.75 + 0.05 * k.h, if n % 3 == 0 then "D8F2FF" else "7CCBFA", function(now: number): (any, any)
+					if now < over or now > down then
+						return nil, nil
+					end
+					return b:fly(cup, function()
+						return b:tip("brow") + V3(cos(a) * r, 0, sin(a) * r)
+					end, over, down, 0.16 * k.h + 0.4 * (n % 3), now), nil
+				end, 0.1)
+			end
+		end
+		b:spray(over + (if i == 0 then 0.08 else 0.6), z + 0.25, 0.09, function()
+			return b:tip("brow")
+		end, 12, "water", { speed = 14, spread = 80 })
+		k:pose(over - 0.1, over + 0.1, z, z + 0.3, { shut = if i == 0 then 1 else 0.3, jaw = -0.55, ears = -0.4, neck = 0.1 * i })
+	end
+	k:look(first, "", 0)
+	k:cue(last, "howl", 0.6)
+	return Ways.shed(k, b, last + 0.2, "water")
 end
 
 -- Птица: набрала в клюв, запрокинула голову, ещё раз; потом хлопнула крыльями по воде.

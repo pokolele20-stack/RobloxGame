@@ -452,8 +452,8 @@ function Craft.rump(k: any, tilt: number): number
 	return c.Z + z
 end
 -- Вполоборота широких ставит Bow.done, повернув готовую дорогу. Но когда йети держит вещь на весу, вместе с ним надо повернуть и её: такая сцена поворачивается сама с начала.
-local function askew(k: any, z: number, p: Vector3): (number, number, number) -- yaw, x, z
-	local w = if k.big then 0.44 else 0.52
+local function askew(k: any, z: number, p: Vector3, turn: number?): (number, number, number) -- yaw, x, z
+	local w = turn or (if k.big then 0.44 else 0.52)
 	k.straight = true
 	local open = if (k.info.spot:Inverse() * V3(0, 0, 0)).X > 0 then -1 else 1 -- лицом к середине двора: там стоит хозяин
 	for _, s in { open, 0.6 * open, -0.6 * open } do
@@ -486,8 +486,8 @@ function Craft.squat(k: any, a: number, b: number, c: number, d: number)
 	k:pose(a, b, c, d, { pitch = 0.05, hinge = -1, lift = -0.2, slide = 0.16, neck = -0.05 })
 end
 -- Подошёл боком к предмету с серединой p, который возьмёт в лапы. F переводит «как стоял бы прямо» в оси сцены, W только поворот.
-function Craft.beside(k: any, t: number, z: number, p: Vector3): (number, CFrame, CFrame)
-	local w, x, far = askew(k, z, p)
+function Craft.beside(k: any, t: number, z: number, p: Vector3, turn: number?): (number, CFrame, CFrame)
+	local w, x, far = askew(k, z, p, turn)
 	local W = A(0, w, 0)
 	return k:go(t, x, far, w, 1.1), CF(p) * W * CF(-p), W
 end
@@ -499,7 +499,7 @@ local function walk(k: any, t: number, z: number): number
 		end
 		return k:leap(t, 0, z, 0, 0.5 + 0.05 * k.h) + 0.12
 	end
-	return k:go(t, 0, z, 0, if k.s == "yeti_king" then 1.1 elseif k.s == "celestial_qilin" then 0.6 elseif k.big or k.kind == "heavy" then 0.8 else 0.95)
+	return k:go(t, 0, z, 0, if k.s == "yeti_king" then 1.1 elseif k.big or k.kind == "heavy" then 0.8 else 0.95)
 end
 Craft.walk = walk
 -- Конец сцены: возвращается на место шагом, пока дожёвывает или радуется, потом отдача.

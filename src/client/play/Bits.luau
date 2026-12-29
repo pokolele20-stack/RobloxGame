@@ -38,6 +38,7 @@ local LOOK: { [string]: any } = {
 
 function Bits.new(k: any): any
 	local self = setmetatable({ k = k, world = k.info.pet.act.base * k.info.spot, list = {}, shots = {}, was = -1 }, Bits)
+	k.bits = self
 	k.each = function(t: number)
 		self:step(t)
 	end
@@ -107,6 +108,13 @@ local KINDS: { [string]: (string) -> { any } } = {
 	bone = function(c) return { { "box", V3(1, 0.26, 0.26), CFrame.identity, c }, { "ball", V3(0.42, 0.42, 0.42), CF(0.5, 0.14, 0), c }, { "ball", V3(0.42, 0.42, 0.42), CF(0.5, -0.14, 0), c }, { "ball", V3(0.42, 0.42, 0.42), CF(-0.5, 0.14, 0), c }, { "ball", V3(0.42, 0.42, 0.42), CF(-0.5, -0.14, 0), c } } end,
 	fish = function(c) return { { "ball", V3(0.62, 0.62, 0.62), CF(0.12, 0, 0), c }, { "box", V3(0.5, 0.44, 0.3), CF(-0.2, 0, 0), c }, { "box", V3(0.26, 0.6, 0.14), CF(-0.54, 0, 0) * A(0, 0, 0.1), c } } end,
 	box = function(c) return { { "box", Vector3.one, CFrame.identity, c } } end,
+	disc = function(c) -- восьмиугольник: сплющенный шар Roblox не рисует
+		local list = {}
+		for i = 0, 3 do
+			table.insert(list, { "box", V3(0.924, 1, 0.383), A(0, i * pi / 4, 0), c })
+		end
+		return list
+	end,
 }
 type Item = { kind: string, size: any, color: string, f: (number) -> (any, any), parts: { any }?, clear: number?, neon: boolean? }
 function Bits:put(kind: string, size: any, color: string, f: (number) -> (any, any), clear: number?, neon: boolean?): Item
