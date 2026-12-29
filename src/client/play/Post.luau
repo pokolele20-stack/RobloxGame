@@ -302,6 +302,9 @@ local function peck(k: any): any
 	local c = k:at(BASE.X, 0, BASE.Z)
 	local high = clamp(k:tip("nose").Y * 0.92, 2.6, 6)
 	local x, z = Bow.stand(k, "nose", V3(c.X, high, c.Z + R), 0, 0.93)
+	if k.big then -- высокая птица клюёт издали: иначе лоб и хохолок нависают над столбом и кладут его
+		z += 0.11 * k.h
+	end
 	local rod = post(k, "Leg")
 	local t = k:notice(true)
 	local on = max(t + 0.2, k:go(t - 0.15, x, z, 0, 0.9)) + 0.2
@@ -629,7 +632,7 @@ local function sniff(k: any): any
 	local x, z = Bow.stand(k, "nose", V3(c.X, high, c.Z + R), 0, 0.97)
 	x, z = c.X, max(z, if k.air then -99 else c.Z + 3 - k.foot.toe)
 	local on = max(t + 0.35, k:go(t - 0.15, x, z, 0, 0.8) + 0.1)
-	local take = clamp(k.long - 2.75, on + 0.9, on + 1.5)
+	local take = clamp(k.long - 2.75, on + 0.8, on + 1.15)
 	local sneeze = take + 1.38
 	local w = 2 * pi * 2.4
 	local function breath(now: number): number
@@ -662,9 +665,10 @@ local function sniff(k: any): any
 	end
 	k:look(take, "", 0)
 	-- Чих: столб сдуло, шапка в небо.
-	k:move("sneeze", sneeze - 0.62 * 1.1, 1.1, 1)
-	k:pose(sneeze - 0.4, sneeze - 0.1, sneeze - 0.04, sneeze + 0.03, { slide = 0.07, pitch = 0.12, neck = 0.24, head = 0.14, ears = 0.7, lift = 0.02 })
-	k:pose(sneeze - 0.03, sneeze + 0.05, sneeze + 0.1, sneeze + 0.4, { slide = -0.05, pitch = -0.1, neck = -0.12, tail = 0.7, lift = -0.03 })
+	local j = if k.kind == "hoof" then 0.45 else 0.8 -- на тонких прямых ногах корпусу некуда нырять
+	k:move("sneeze", sneeze - 0.62 * 1.1, 1.1, if k.kind == "hoof" then 0.45 else 1)
+	k:pose(sneeze - 0.4, sneeze - 0.1, sneeze - 0.04, sneeze + 0.03, { slide = 0.07 * j, pitch = 0.12 * j, neck = 0.24, head = 0.14, ears = 0.7, lift = 0.02 * j })
+	k:pose(sneeze - 0.05, sneeze + 0.07, sneeze + 0.12, sneeze + 0.45, { slide = -0.05 * j, pitch = -0.1 * j, neck = -0.12, tail = 0.7, lift = -0.03 })
 	table.insert(rod.catch, { sneeze + 0.85, k.lands })
 	table.insert(k.hats, { sneeze + 0.85, 0.5 })
 	k:cue(sneeze, "sneeze")

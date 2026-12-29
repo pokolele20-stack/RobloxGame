@@ -120,6 +120,9 @@ function Bow.fit(k: any)
 		if type(where) == "function" then
 			ok, goal = pcall(where, q.b)
 		end
+		if string.sub(q.bone, 1, 4) == "Tent" then -- щупальце длинное само, а их сразу шесть
+			continue
+		end
 		if not ok or typeof(goal) ~= "Vector3" or q.d - q.a < 0.05 then
 			continue
 		end

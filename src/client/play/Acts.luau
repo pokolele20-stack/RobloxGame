@@ -57,7 +57,7 @@ end
 -- Вещь на пружине
 ---------------------------------------------------------------------------
 export type Thing = {
-	lean: (number, Vector3, number, number?, number?) -> (), press: (number, number, number, number) -> (), puff: (number, number) -> (), hop: (number, number) -> number, layers: { (number) -> (CFrame, Vector3?) }, state: (number) -> (CFrame, Vector3),
+	lean: (number, Vector3, number, number?, number?) -> (), press: (number, number, number, number) -> (), puff: (number, number) -> (), round: ({ { number } }, Vector3?) -> (), hop: (number, number) -> number, layers: { (number) -> (CFrame, Vector3?) }, state: (number) -> (CFrame, Vector3),
 }
 function Acts.thing(k: any, node: string): Thing
 	local own = k.thing
@@ -115,6 +115,43 @@ function Acts.thing(k: any, node: string): Thing
 			end
 		end
 		return cf, size
+	end
+	-- Тело толкает её: list радиусы по высоте { y, r }. Отъезжает сразу, возвращается сама.
+	function o.round(list: { { number } }, middle: Vector3?)
+		local skin, mid = Touch.skin(k), middle or Vector3.zero
+		local lean, before = Vector3.zero, nil :: number?
+		table.insert(o.layers, function(t: number): CFrame
+			lean *= exp(-7 * (if before then clamp(t - before, 0, 0.05) else 0.016))
+			before = t
+			skin.fresh()
+			local top = list[#list][1]
+			local far, push = 0, Vector3.zero
+			for _, v in skin.list do
+				local q = own:PointToObjectSpace(v) - mid
+				if q.Y < 0.5 or q.Y > top then
+					continue
+				end
+				q -= V3(lean.X, 0, lean.Z) * q.Y
+				local r = list[1][2]
+				for i = 2, #list do
+					if q.Y <= list[i][1] then
+						local a, b = list[i - 1], list[i]
+						r = a[2] + (b[2] - a[2]) * clamp((q.Y - a[1]) / (b[1] - a[1]), 0, 1)
+						break
+					end
+				end
+				local side = V3(q.X, 0, q.Z)
+				local deep = (r - side.Magnitude) / q.Y
+				if deep > far and side.Magnitude > 0.05 then
+					far, push = deep, -side.Unit
+				end
+			end
+			lean += push * min(far, 0.12)
+			if lean.Magnitude > 0.42 then
+				lean = lean.Unit * 0.42
+			end
+			return CFrame.fromAxisAngle(if lean.Magnitude > 1e-4 then V3(lean.Z, 0, -lean.X).Unit else Vector3.xAxis, lean.Magnitude)
+		end)
 	end
 	k:toy(node, function(t: number): (CFrame, Vector3?)
 		local cf, size = o.state(t)
@@ -247,7 +284,7 @@ function Acts.startle(k: any, t: number, power: number, far: number?): number
 		down = t + 0.6
 	else
 		local keep = k.body.sink
-		k.body.sink = min(keep, 0.07 + 0.009 * k.h)
+		k.body.sink = min(keep, 0.15 + 0.01 * k.h)
 		down = k:leap(t, p.X, p.Z, 0, (0.45 + 0.045 * k.h) * power, yaw)
 		k.body.sink = keep
 		k:cue(down, "thud", 0.5)
@@ -268,10 +305,11 @@ end
 -- Чих: щекотно, вдох, вдох, апчхи. Возвращает секунду чиха; тело отбросило назад.
 function Acts.sneeze(k: any, t: number, power: number): number
 	local hit = t + 0.85
+	local j = if k.kind == "hoof" then 0.4 else 0.85 -- на тонких прямых ногах корпусу некуда нырять
 	k:pose(t, t + 0.18, t + 0.24, t + 0.38, { neck = 0.14, head = 0.1, shut = 0.6, ears = 0.3, jaw = -0.12 })
 	k:pose(t + 0.32, t + 0.5, t + 0.54, t + 0.64, { neck = 0.22, head = 0.16, shut = 0.8, ears = 0.4, jaw = -0.25, pitch = 0.03 })
-	k:pose(t + 0.56, hit - 0.08, hit - 0.03, hit + 0.02, { neck = 0.36, head = 0.24, shut = 1, ears = 0.6, jaw = -0.5, pitch = 0.12, slide = 0.06, lift = 0.02, chest = 0.06 })
-	k:pose(hit - 0.03, hit + 0.05, hit + 0.12, hit + 0.42, { neck = -0.34, head = -0.3, shut = 1, ears = -1, jaw = -0.6, pitch = -0.14, slide = -0.05, lift = -0.08, tail = 0.8, chest = -0.08, spread = 0.7, arms = 0.6 })
+	k:pose(t + 0.56, hit - 0.08, hit - 0.03, hit + 0.02, { neck = 0.36, head = 0.24, shut = 1, ears = 0.6, jaw = -0.5, pitch = 0.12 * j, slide = 0.06 * j, lift = 0.02 * j, chest = 0.06 })
+	k:pose(hit - 0.05, hit + 0.06, hit + 0.12, hit + 0.42, { neck = -0.34, head = -0.3, shut = 1, ears = -1, jaw = -0.6, pitch = -0.14 * j, slide = -0.05 * j, lift = -0.08 * j, tail = 0.8, chest = -0.08, spread = 0.7, arms = 0.6 })
 	k:cue(hit, "sneeze", power)
 	return hit
 end
