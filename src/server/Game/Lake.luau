@@ -25,6 +25,10 @@ local Lake = {
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		return if root then root.Position else nil
 	end,
+	pace = function(player: Player): Vector3
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		return if root then root.AssemblyLinearVelocity else Vector3.zero
+	end,
 }
 type Ring = { ring: Rules.Ring, who: { Player }, by: { [Player]: number } }
 type Busy = { kind: string, till: number, ring: Ring?, seat: number? }
@@ -107,7 +111,8 @@ local function join(player: Player, other: Player)
 		if not p or not q then
 			return
 		end
-		local mid = (p + q) / 2 - Rules.AT
+		-- Середина там, куда оба докатятся: иначе тот, кто ехал, вставал бы как вкопанный.
+		local mid = (p + q) / 2 - Rules.AT + (Lake.pace(player) + Lake.pace(other)) * 0.15
 		local a = math.atan2(mid.Z, mid.X)
 		local far = math.min(math.sqrt(mid.X ^ 2 + mid.Z ^ 2), Rules.edge(a) - 9)
 		local x, z = math.cos(a) * far, math.sin(a) * far
@@ -121,14 +126,16 @@ local function join(player: Player, other: Player)
 			end
 		end
 		count = count % 1e6 + 1
-		local to = q - Rules.AT
-		r = { ring = { id = count, n = 2, x = x, z = z, phi = math.atan2(to.Z - z, to.X - x), w = Rules.CALM, at = Lake.now() }, who = { other }, by = {} }
+		local to = q - p
+		r = { ring = { id = count, n = 2, x = x, z = z, phi = math.atan2(to.Z, to.X), w = Rules.CALM, at = Lake.now() }, who = { other }, by = {} }
 		busy[other] = { kind = "ring", till = math.huge, ring = r }
 	end
 	local ring = r :: Ring
 	table.insert(ring.who, player)
 	busy[player] = { kind = "ring", till = math.huge, ring = ring }
-	tell(ring)
+	-- Третьему за быстрым кругом не угнаться: взяли его и сами притормозили.
+	local _, w = Rules.spin(ring.ring, Lake.now())
+	tell(ring, Rules.CALM + (w - Rules.CALM) * 0.4)
 end
 
 -- Подал руку: ближайший, кто уже держит свою или кружится, берёт её. Никого нет: рука ждёт.
@@ -139,7 +146,9 @@ local function hand(player: Player)
 	end
 	local best, who = Rules.REACH + 4, nil :: Player?
 	for other, b in busy do
-		local at = other ~= player and (b.kind == "hand" and Lake.now() < b.till or b.ring ~= nil and #b.ring.who < Rules.MOST) and on(other, 6)
+		local r = b.ring
+		-- Хоровод там, где его середина: сами игроки для сервера остались, где взялись за руки.
+		local at = other ~= player and (if r then #r.who < Rules.MOST and Rules.AT + Vector3.new(r.ring.x, me.Y - Rules.AT.Y, r.ring.z) else b.kind == "hand" and Lake.now() < b.till and on(other, 6))
 		if at and (at - me).Magnitude < best then
 			best, who = (at - me).Magnitude, other
 		end
