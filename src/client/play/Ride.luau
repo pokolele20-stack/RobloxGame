@@ -96,11 +96,12 @@ function Ride.run(k: any, t: number, o: { way: Way, long: number, push: number, 
 		local _, slope = place(clamp(now, a, b))
 		return slope * (o.tilt or 1) * clamp((now - a) / 0.15, 0, 1)
 	end)
-	for _, name in { "F", "B" } do -- ступни лежат по склону
-		k:curve(a, b + 0.04, name, function(now: number): any
-			local _, slope = place(clamp(now, a, b))
-			return { 0, 0, slope * (o.tilt or 1) * clamp((now - a) / 0.15, 0, 1) }
-		end)
+	k.incline = function(now: number): number? -- ступни лежат по склону
+		if now < a or now > b then
+			return nil
+		end
+		local _, slope = place(now)
+		return slope * (o.tilt or 1)
 	end
 	return r
 end

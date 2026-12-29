@@ -791,6 +791,7 @@ function K:done(): any
 			end
 		end
 		act.grip = grip
+		act.slope = if self.incline then self.incline(t) else nil
 		local close = 1
 		for _, q in self.closes do
 			close += (q[5] - 1) * hill(t, q[1], q[2], q[3], q[4])
@@ -838,7 +839,7 @@ function K:done(): any
 			step((t - lead) * rate, dt * rate)
 		end,
 		stop = function()
-			act.aims, act.grip, act.close, act.face, act.duck = nil, nil, nil, nil, nil
+			act.aims, act.grip, act.close, act.face, act.duck, act.slope = nil, nil, nil, nil, nil, nil
 			if toy then
 				YardDecor.free(toy)
 			end

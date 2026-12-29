@@ -25,6 +25,7 @@ export type State = {
 	under: { [string]: number }, over: ((x: number, z: number) -> number)?, -- то же от уровня тела, под каждой лапой и в точке зверя, считает pose
 	keep: any, -- прошлый довод касаний (Reach.Keep)
 	face: { any }?, -- нижние точки морды: { кость, место }
+	slope: number?, tipped: number?, -- slope: склон под лапами (нос вверх плюс), ставит сцена; tipped: ступни уже легли по нему
 	duck: number?, -- на сколько выше целится морда, чтобы бивни и челюсть не ушли в снег
 	snow: number?, -- высота снега от уровня зверя
 	aims: { any }?, -- куда тянутся нос, хобот, щупальце (Reach.Aim), ставит сцена
@@ -476,6 +477,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 	o.blink = o.blink or p.shut > 0.5
 	o.spread = min(o.spread, 1)
 	a.whip, a.curl, a.reach = p.whip, p.curl, p.reach
+	a.tipped = if a.slope or a.tipped then (a.tipped or 0) + ((a.slope or 0) - (a.tipped or 0)) * (1 - exp(-dt * 24)) else nil
 
 	-- Где зверь стоит на помосте и как движется.
 	local here = a.base:ToObjectSpace(at)

@@ -35,8 +35,8 @@ end
 type Pose = (k: any, a: number, b: number, land: number) -> ()
 local RIDE: { [string]: Pose } = {}
 function RIDE.belly(k, a, b, _) -- на пузе, лапы вперёд и назад, морда вперёд
-	local leg = k.len / k.h
-	k:pose(a - 0.12, a + 0.2, b - 0.1, b + 0.45, { lift = -0.62 * leg, neck = 0.16, ears = -0.8, tail = 0.5, F = { 0.12, -0.62, -0.7 }, B = { 0.12, 0.62, 0.8 } })
+	local down = max(0.5 * k.len, k:tip("belly").Y - 0.15) / k.h -- брюхом на лёд
+	k:pose(a - 0.3, a + 0.02, b - 0.1, b + 0.45, { lift = -down, neck = 0.16, ears = -0.8, tail = 0.5, F = { 0.1, -0.62, -0.5 }, B = { 0.1, 0.5, 0.6 } })
 	k:curve(a, b, "roll", function(t: number): number
 		return 0.07 * sin(11 * (t - a)) * hill(t, a, a + 0.2, b - 0.3, b)
 	end)
@@ -67,7 +67,7 @@ local OWN: { [string]: string } = { sun_lion = "rump", inferno_dragon = "surf", 
 local function up(k: any, t: number, fit: number, yaw: number): number
 	local mid = k.foot.mid
 	local home = k.thing:Inverse() * V3(0, 0, 0) -- где стоит он в осях вещи
-	local goal = k:at(0, 0, 2.6)
+	local goal = k:at(0, 0, k.start)
 	local s = k:last()
 	local d = goal - V3(0, 0, 0)
 	local face = Kit.face(d)
@@ -144,8 +144,8 @@ local function rider(k: any, fit: number): any
 	end
 	-- Дорога: по языку прямо, на снегу заносит в сторону своего места.
 	local home = k.thing:Inverse() * V3(0, 0, 0)
-	local from = k:at(0, 0, 2.6)
-	local straight = 2.6 + FAR + 0.4 * k.foot.half
+	local from = k:at(0, 0, k.start)
+	local straight = k.start + FAR + 0.4 * k.foot.half
 	local side = if abs(home.X) > 3 then math.sign(home.X) elseif home.Z > 0 then k.dir else 0
 	local way, long
 	for _, q in { { side * 1.5, 3 }, { side * 0.9, 2.6 }, { 0, 3 }, { -side * 1.2, 2.6 }, { 0, 1.5 } } do
@@ -161,8 +161,8 @@ local function rider(k: any, fit: number): any
 	local r = Ride.run(k, go, { way = function(s: number): (number, number, number)
 		local x, z, w = way(s)
 		return x, z, w + spin * ease((s - 2) / (long - 3))
-	end, long = long, push = 5, hold = straight, most = 13 + 0.15 * k.h, tilt = if spin ~= 0 then 0.6 else 1 })
-	local land = r.when(2.6 + FAR - k.foot.half)
+	end, long = long, push = 6, hold = straight, most = 13 + 0.15 * k.h, tilt = if spin ~= 0 then 0.6 else 1 })
+	local land = r.when(k.start + FAR - k.foot.half)
 	if king then -- едет стоя, морда всё ещё гордая, копыта разъезжаются. На снегу встаёт по колено
 		k:pose(go - 0.1, go + 0.12, r.t - 0.1, r.t + 0.3, { neck = 0.3, chest = 0.08, head = -0.06, shut = 1, tail = 0.6, F = { 0, -0.28, 0 }, B = { 0, 0.24, 0 }, lift = -0.05 })
 		k:pose(r.t - 0.15, r.t + 0.05, r.t + 0.75, r.t + 1.1, { lift = -0.1, neck = 0.2 })
@@ -173,7 +173,7 @@ local function rider(k: any, fit: number): any
 	k:cue(go + 0.05, "skid", 0.7)
 	k:cue(land, "skid", 0.5)
 	-- Вес бежит по языку, кончик под ним ниже. Съехал: язык щёлкнул вверх и стряхнул снег.
-	local off = r.when(2.6 + FAR + 0.6 * k.foot.half)
+	local off = r.when(k.start + FAR + 0.6 * k.foot.half)
 	local heavy = 0.012 + 0.0025 * k.h
 	tongue(k, function(now: number): number
 		return heavy * hill(now, go + 0.1, land, off - 0.02, off + 0.06)
@@ -329,6 +329,7 @@ return {
 			return k:top(q.X, q.Z)
 		end
 		local fit = min(1, 1.45 / k.foot.wide, 2.6 / k.foot.half)
+		k.start = math.clamp(k.foot.half * fit + 0.5, 0.9, 2.6) -- где стоит на площадке перед языком
 		if #k.legs > 0 and fit >= 0.54 and k.h < 15 and k.body.w < 4.2 then
 			return rider(k, fit)
 		end
