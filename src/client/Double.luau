@@ -101,13 +101,6 @@ function Double.cast(who: Model?): Double?
 	return self
 end
 
--- Настоящий персонаж вместо копии: позу надо ставить каждый шаг после его анимаций (RunService.Stepped), корень при этом закреплён.
-function Double.wear(): Double?
-	local char = Env.player.Character
-	local root, humanoid = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?, char and char:FindFirstChildOfClass("Humanoid")
-	return if char and root and humanoid then measure(char, humanoid, root, true) else nil
-end
-
 -- Чужой живой персонаж: броски и пинки ложатся поверх его анимаций (SnowMove), корень не трогается.
 function Double.of(char: Model): Double?
 	local root, humanoid = char:FindFirstChild("HumanoidRootPart") :: BasePart?, char:FindFirstChildOfClass("Humanoid")

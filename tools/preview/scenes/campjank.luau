@@ -30,7 +30,7 @@ if lake and place then lake.init() for _, n in { "Doze", "Hill", "Tower", "Drums
 State.changed:Fire(mine)
 local function join(i)
 	local c = char:Clone() c.Name = "P" .. i c.Parent = WS
-	c.HumanoidRootPart.CFrame = Plots.mill(i) * CFrame.new(0, 4, 0)
+	c.HumanoidRootPart.CFrame = Plots.spawn(i)
 	return person("P" .. i, { Plot = i, Home = HOME, Camp = "13:0:12", Team = TEAMS[i % 3 + 1], Nests = "egg_lava@" .. (now + 90) .. ",egg_snow@" .. (now - 9), NestSlots = 3, Tread = i % 8 + 1, Sled = "sled_husky", Rebirths = i % 4, Speed = 1000 * i, Coins = 0, Rate = 1, Best = 700 * i, Running = false, Training = true }, c)
 end
 for i = 2, math.min(COUNT, 8) do env.players[i] = join(i) env.players[i].UserId = i end

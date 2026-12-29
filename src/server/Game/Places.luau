@@ -39,7 +39,7 @@ end
 -- Свободен ли для лагерных дел.
 function Places.free(player: Player): boolean
 	local data = P.get(player)
-	return data ~= nil and data.Intro and not Runs.where(player) and not Duels.busy(player) and not Drill.busy(player) and player:GetAttribute("Running") ~= true and not player:GetAttribute("Training") and player:GetAttribute("Snowman") == nil and player:GetAttribute("Lake") == nil
+	return data ~= nil and data.Intro and not Runs.where(player) and not Duels.busy(player) and not Drill.busy(player) and player:GetAttribute("Running") ~= true and player:GetAttribute("Snowman") == nil and player:GetAttribute("Lake") == nil
 end
 -- Свободен, ничем не занят и стоит не дальше far от точки.
 function Places.near(player: Player, at: Vector3, far: number): boolean

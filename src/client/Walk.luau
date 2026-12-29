@@ -1,12 +1,12 @@
 --!strict
 -- Кому сейчас ставить походку (Gait): свой персонаж и все чужие рядом. Поза ложится после анимаций Roblox и до бросков (SnowMove).
--- Молчит, когда персонажа ведёт другой код: сидит, на дорожке, в заезде, в снеговике, закреплён сценой, показывает эмоцию. R6 ходит по-старому.
+-- Молчит, когда персонажа ведёт другой код: сидит, в заезде, в снеговике, закреплён сценой, показывает эмоцию. R6 ходит по-старому.
 local Workspace = game:GetService("Workspace")
 local Double = require(script.Parent.Double)
 local Env = require(script.Parent.Env)
 local Gait = require(script.Parent.Gait)
 
-local Walk = { mill = false, off = {} :: { [any]: boolean? } } -- mill: свой персонаж на дорожке
+local Walk = { off = {} :: { [any]: boolean? } }
 local FAR = 120 -- дальше обычная анимация: разницы не видно
 type Part = { motor: any, base: CFrame?, back: CFrame? }
 type One = { char: Model, d: Double.Double, root: BasePart, hum: Humanoid, body: Gait.Body, g: Gait.Gait, parts: { [string]: Part }, own: { [string]: boolean }?, w: number, ask: number, emote: boolean, level: number, skip: number }
@@ -64,8 +64,8 @@ end
 
 local function quiet(player: Player, one: One): boolean
 	local hum = one.hum
-	return one.emote or hum.Sit or hum.PlatformStand or hum.Health <= 0 or one.root.Anchored or player:GetAttribute("Running") == true or player:GetAttribute("Training") ~= nil and player:GetAttribute("Training") ~= false
-		or Walk.off[player] == true or ((player:GetAttribute("Snowman") :: number?) or 0) > Workspace:GetServerTimeNow() or player == Env.player and (Walk.mill or hum.WalkSpeed == 0)
+	return one.emote or hum.Sit or hum.PlatformStand or hum.Health <= 0 or one.root.Anchored or player:GetAttribute("Running") == true
+		or Walk.off[player] == true or ((player:GetAttribute("Snowman") :: number?) or 0) > Workspace:GetServerTimeNow() or player == Env.player and hum.WalkSpeed == 0
 end
 
 -- Ставит позу. w: 1 только походка, меньше смешивает с тем, что уже стоит.

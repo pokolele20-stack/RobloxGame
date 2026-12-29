@@ -29,7 +29,6 @@ local function drilled(data: any): number
 	end
 	return n
 end
-local milled = false -- бежал по дорожке с начала повторного обучения
 -- Второй аргумент: что было, когда обучение запустили заново. В первый раз это нули.
 local STEPS: { Step } = {
 	{ id = "g_nest", pic = "nest", done = function(data, was)
@@ -37,9 +36,6 @@ local STEPS: { Step } = {
 	end },
 	{ id = "g_ride", pic = "sled_start", sign = "go", done = function(data, was)
 		return data.runs > was.runs + 1
-	end },
-	{ id = "g_mill", pic = "mill_1", done = function(data, was)
-		return data.settings.mill == true and (was.fresh or milled)
 	end },
 	{ id = "g_drill", pic = "treat", done = function(data, was)
 		return drilled(data) > was.drills
@@ -51,7 +47,7 @@ local STEPS: { Step } = {
 		return data.runs > was.runs + 2
 	end },
 }
-local ZERO = { hatched = 0, runs = 0, drills = 0, fresh = true }
+local ZERO = { hatched = 0, runs = 0, drills = 0 }
 local was: any = ZERO
 
 local layer: Frame, card: ImageLabel?, text: TextLabel, count: TextLabel, pic: ImageLabel, pointer: ImageLabel
@@ -74,6 +70,12 @@ local function has(data: any, key: string): boolean
 	return data.settings[key] == true or sent[key] == true
 end
 
+-- Новичок в лагере первый раз: спросить, хочет ли он обучение.
+local asking = false
+local function fresher(data: any): boolean
+	return not has(data, "g_ask") and data.runs <= 1 and data.hatched == 0
+end
+
 -- Шаг, который сейчас идёт. can: можно ли его сделать прямо сейчас (все звери устали, яиц нет: шаг пропускается).
 function Guide.now(data: any, can: (string) -> boolean): string?
 	-- Кто уже начинал заново, игру знает: ему обучение только по кнопке.
@@ -82,6 +84,9 @@ function Guide.now(data: any, can: (string) -> boolean): string?
 	elseif was == ZERO and data.rebirths > 0 then
 		mark("g_done") -- без отметки у него навсегда пропадали снежки и кнопка меню
 		return nil
+	end
+	if fresher(data) then
+		return nil -- сначала сам решает, проходить ли
 	end
 	for i, step in STEPS do
 		local done = i < reached or if step.done then step.done(data, was) else has(data, step.id)
@@ -112,13 +117,30 @@ function Guide.skip()
 	Guide.show(nil, nil, 0)
 end
 
+-- Раз в секунду, когда новичок свободен в лагере. true: окно с вопросом вышло.
+function Guide.ask(): boolean
+	local data = State.data
+	if not data or has(data, "g_done") or data.rebirths > 0 or not fresher(data) then
+		return false
+	end
+	asking = true
+	Windows.open("guide")
+	return true
+end
+
 -- Ещё раз с начала: сделанное раньше не считается.
 function Guide.again()
+	mark("g_ask")
+	if asking then
+		asking = false
+		Windows.close()
+		return
+	end
 	local data = State.data
 	Windows.close()
-	was, milled = { hatched = data.hatched, runs = data.runs - 1, drills = drilled(data), fresh = false }, false
+	was = { hatched = data.hatched, runs = data.runs - 1, drills = drilled(data) }
 	reached = 1
-	for _, key in { "g_done", "g_team", "g_sled", "g_trail" } do
+	for _, key in { "g_done", "g_team", "g_sled", "g_trail", "duo" } do -- duo: окно «Вдвоём» выйдет и после повтора
 		sent[key] = nil
 		if data.settings[key] then
 			data.settings[key] = false
@@ -143,7 +165,6 @@ function Guide.show(id: string?, at: Vector3?, dt: number)
 		return -- сцена проверки строит лагерь без обучения
 	end
 	clock += dt
-	milled = milled or Env.player:GetAttribute("Training") == true
 	if id ~= shown then
 		stopLook()
 		shown, fresh, seen = id, id ~= nil, 0
@@ -291,6 +312,11 @@ end
 
 -- Поверх карточки открыли окно или уехали: она уходит.
 function Guide.update()
+	-- Закрыл вопрос крестом: это тоже отказ.
+	if asking and Hud.window ~= "guide" then
+		asking = false
+		Guide.skip()
+	end
 	if box and (Hud.window or not Hud.home()) then
 		Guide.closeNews()
 	end
@@ -331,19 +357,22 @@ end
 -- Окно «Как играть»
 ---------------------------------------------------------------------------
 local CARDS: { { any } } = {
-	{ "how_egg", "egg_snow", C.blue }, { "how_pull", "frost_mammoth.normal", C.violet }, { "how_mill", "mill_2", C.orange }, { "how_drill", "sun_lion.normal", C.red },
+	{ "how_egg", "egg_snow", C.blue }, { "how_pull", "frost_mammoth.normal", C.violet }, { "how_speed", "mill_2", C.orange }, { "how_drill", "sun_lion.normal", C.red },
 	{ "how_sled", "sled_husky", C.leaf }, { "how_far", "yeti_king.normal", C.slate }, { "how_fuse", "crystal_dragon.gold", C.pink }, { "how_over", "tuft", C.gold },
 }
 local function manual(b: Frame)
-	b = Windows.fold(b, 478)
+	local small = Ui.phone() -- карточка ниже, картинка меньше, чтобы не лезла под слова
 	for i, row in CARDS do
 		local x, y = (i - 1) % 4, (i - 1) // 4
-		local f = Ui.panel(b, UDim2.fromOffset(x * 220, y * 200), UDim2.fromOffset(212, 192), row[3])
+		local f = Ui.panel(b, UDim2.new(x / 4, 4, y / 2, -38 * y), UDim2.new(0.25, -8, 0.5, -46), row[3])
 		Ui.rays(f, UDim2.fromScale(0.5, 0.4), 0.2)
-		Ui.sticker(f, row[2], UDim2.new(0.5, 0, 0, 62), UDim2.fromOffset(156, 156))
-		Ui.text(f, L.t(row[1]), UDim2.fromOffset(12, 122), UDim2.new(1, -24, 0, 58), 20, { wrap = true })
+		Ui.sticker(f, row[2], if small then UDim2.new(0.5, 0, 0, 36) else UDim2.new(0.5, 0, 0, 62), if small then UDim2.fromOffset(108, 108) else UDim2.fromOffset(156, 156))
+		Ui.text(f, L.t(row[1]), UDim2.new(0, 12, 1, -70), UDim2.new(1, -24, 0, 58), 20, { wrap = true })
 	end
-	Ui.button(b, L.t("how_again"), UDim2.new(0.5, 0, 1, 4), UDim2.fromOffset(360, 68), C.green, Guide.again, { anchor = V2(0.5, 1), px = 28 })
+	if asking then
+		Ui.button(b, L.t("skip"), UDim2.new(0.5, 118, 1, 4), UDim2.fromOffset(200, 68), C.slate, Windows.close, { anchor = V2(0, 1), px = 28 })
+	end
+	Ui.button(b, L.t("how_again"), UDim2.new(0.5, if asking then -78 else 0, 1, 4), UDim2.fromOffset(360, 68), C.green, Guide.again, { anchor = V2(0.5, 1), px = 28 })
 end
 
 function Guide.init()

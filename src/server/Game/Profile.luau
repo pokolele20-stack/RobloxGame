@@ -48,7 +48,6 @@ export type Data = {
 	Help: string?, -- кого тренировали последним: ему достанется помощь, оплата которой дошла после перезахода
 	Packs: { [string]: number }, -- какой состав набора уже выдан (Shared/Packs.VERSION)
 	Offered: number, -- в какой день предложение выходило само
-	Mill: number, -- лучшая серия лапок в игре на дорожке
 	Tag: { Text: string, Color: string }?, -- плашка над головой, даёт админ
 	Trek: Trek.Data, -- шар и стройка
 	Unknown: any, -- звери и предметы, которых этот сервер не знает (Save)
@@ -56,7 +55,7 @@ export type Data = {
 
 local P = {
 	check = nil :: ((Player, Data) -> ())?, -- «Путь каюра» смотрит цели после каждого изменения
-	Away = Signal.new(), -- игрок занялся другим делом (заезд, тренировка зверя, перерождение): игра на дорожке на этом кончается (Mill)
+	Away = Signal.new(), -- игрок занялся другим делом (заезд, тренировка зверя, перерождение): снеговик тает
 	trail = {} :: { [Player]: number }, -- кто сейчас в заезде и в каком окне выехал: монеты считаются по той погоде (Runs)
 }
 local statePush: any = nil
@@ -66,9 +65,9 @@ local pals: { [Player]: { [Player]: boolean } } = {} -- кто из присут
 
 -- Настройки и отметки «это обучение уже было».
 local again: { [Player]: number } = {} -- когда игрок в последний раз просил показать подсказки снова
-local SETTINGS = { "music", "sound", "ru", "en", "t_aim", "t_mark", "t_tow", "t_egg", "t_swap", "t_pan", "t_fork", "l_steer", "l_jump", "l_mush", "l_roller", "l_swing", "l_pulse", "l_drop", "l_mud", "l_bounce", "l_ramp", "l_egg", "l_power", "l_wild", "l_giant", "l_duck", "l_ball", "l_thin", "l_slab", "l_fall", "l_crack", "l_pit", "l_column", "l_jelly", "l_wheel", "l_flame", "l_cap", "l_vine", "l_portal", "l_float", "l_drill", "l_mill",
+local SETTINGS = { "music", "sound", "ru", "en", "t_aim", "t_mark", "t_tow", "t_egg", "t_swap", "t_pan", "t_fork", "l_steer", "l_jump", "l_mush", "l_roller", "l_swing", "l_pulse", "l_drop", "l_mud", "l_bounce", "l_ramp", "l_egg", "l_power", "l_wild", "l_giant", "l_duck", "l_ball", "l_thin", "l_slab", "l_fall", "l_crack", "l_pit", "l_column", "l_jelly", "l_wheel", "l_flame", "l_cap", "l_vine", "l_portal", "l_float", "l_drill",
 	"g_done", "g_team", "g_sled", "g_trail", "g_fuse", "g_rebirth", "g_world", "g_trade", "g_potion",
-	"f_menu", "f_step", "f_who", "f_tip", "duel_off", "duel_hint", "snow_off", "duo" } -- f_: панель лагеря свёрнута, duel_hint: подсказка про гонку показана, duo: окно «Вдвоём» показано, snow_off: снежки в него не летят
+	"f_menu", "f_step", "f_who", "f_tip", "duel_off", "duel_hint", "snow_off", "duo", "g_ask" } -- g_ask: согласился пройти обучение, f_: панель лагеря свёрнута, duel_hint: подсказка про гонку показана, duo: окно «Вдвоём» показано, snow_off: снежки в него не летят
 
 function P.default(): Data
 	-- Первый зверь выдаётся в P.starter: всё, что лежит здесь, дописывается в каждое сохранение при каждом входе.
@@ -79,7 +78,7 @@ function P.default(): Data
 		Wild = { Window = 0, Got = {} }, Trade = { Window = 0, Sold = {} },
 		Nests = {}, Boosts = {}, LastSeen = 0, Quests = { Day = -1, List = {} },
 		Intro = false, Runs = 0, Hatched = 0, FreeRevive = -1, Calls = 0, YetiEvent = 0, Settings = {},
-		Gifts = { Day = -1, Sec = 0, Got = {} }, HotEgg = { Day = -1, Got = 0 }, Pals = { Day = -1, Got = 0, List = {} }, Wins = 0, Duels = {}, Mill = 0, Learned = {}, Met = {}, Did = {}, Road = 0, Packs = {}, Offered = -1, Trek = Trek.default(),
+		Gifts = { Day = -1, Sec = 0, Got = {} }, HotEgg = { Day = -1, Got = 0 }, Pals = { Day = -1, Got = 0, List = {} }, Wins = 0, Duels = {}, Learned = {}, Met = {}, Did = {}, Road = 0, Packs = {}, Offered = -1, Trek = Trek.default(),
 	} :: any
 end
 
@@ -369,7 +368,7 @@ function P.view(player: Player, data: Data): any
 		calls = data.Calls, -- оплаченные зовы Большого Бо, которые ещё не пригодились
 		sleds = data.Sleds, sled = P.sled(player, data), pity = data.Pity, journey = data.Journey, species = P.species(data),
 		wild = if data.Wild.Window >= P.window() then data.Wild.Got else {}, sold = if data.Trade.Window >= P.window() then data.Trade.Sold else {},
-		friends = around(player), pals = P.near(player), settings = data.Settings, gifts = data.Gifts.Got, mill = data.Mill,
+		friends = around(player), pals = P.near(player), settings = data.Settings, gifts = data.Gifts.Got,
 		offered = data.Offered == P.today(), wins = data.Wins, met = data.Met, trek = data.Trek, purchases = if profile then profile.Data.Purchases else {},
 	}
 end

@@ -9,7 +9,6 @@ local Balance = require(Shared.Balance)
 local Zones = require(Shared.Zones)
 local Eggs = require(Shared.Eggs)
 local PetData = require(Shared.PetData)
-local Plots = require(Shared.Plots)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local Push = require(script.Parent.Push)
 local LF = ServerScriptService:WaitForChild("LihFolk")
@@ -27,7 +26,6 @@ local Watch = require(script.Parent.Watch)
 local T = Net.T
 local Progress = {}
 local joined: { [Player]: number } = {} -- начало сегодняшней игры: сейчас минус всё, что сыграно за день
-local awake: { [Player]: number } = {} -- когда игрок последний раз ехал или играл
 local POTION = { potion_speed = "speed", potion_coins = "coins", potion_luck = "luck" }
 
 function Progress.addSpeed(data: P.Data, amount: number)
@@ -49,53 +47,25 @@ function Progress.grow(player: Player, team: { P.PetRow }, xp: number): boolean
 	return up
 end
 
--- Стоит ли игрок на своей дорожке. Место персонажа сервер видит сам, клиента не спрашивает.
-function Progress.onMill(player: Player): boolean
-	local plot = player:GetAttribute("Plot") :: number?
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	return plot ~= nil and root ~= nil and Plots.onMill(plot, root.Position)
-end
-
--- Игрок что-то делает: едет, тянет груз, жмёт на дорожке. Без этого дорожка через Balance.IDLE тренирует как стоянка.
-function Progress.wake(player: Player)
-	awake[player] = os.clock()
-end
-function Progress.awake(player: Player): boolean
-	awake[player] = awake[player] or os.clock()
-	return os.clock() - awake[player] < Balance.IDLE
-end
-
 function Progress.train(player: Player, dt: number)
 	local data, profile = P.get(player)
 	if not data then
 		return
 	end
-	local running = Runs.isRiding(player)
-	if running or Drill.isPulling(player) then
-		Progress.wake(player)
-	end
-	local mill = not running and Progress.onMill(player)
-	local work = if running then Balance.RUN_TRAIN elseif Drill.isPulling(player) then Balance.DRILL_TRAIN elseif mill and Progress.awake(player) then Balance.MILL_TRAIN else Balance.PASSIVE
+	local work = if Runs.isRiding(player) then Balance.RUN_TRAIN elseif Drill.isPulling(player) then Balance.DRILL_TRAIN else Balance.PASSIVE
 	local rate = P.rate(player, data) * work
 	Progress.addSpeed(data, rate * dt)
 	PlayerData.MarkDirty(profile)
-	-- Упряжка взрослеет за работой. Первая тренировка запоминается: подсказки больше не нужны.
-	local learned = mill and not data.Settings.mill
-	if learned then
-		data.Settings.mill = true
-	end
 	if joined[player] then
 		data.Gifts.Sec = os.time() - joined[player]
 		data.LastSeen = os.time() -- если сервер упадёт, прощальной записи не будет
 	end
-	if Progress.grow(player, P.team(player, data), dt * work) or learned or Zones.ready(data.Speed) > data.World then
+	-- Упряжка взрослеет за работой.
+	if Progress.grow(player, P.team(player, data), dt * work) or Zones.ready(data.Speed) > data.World then
 		P.changed(player)
 	end
 	player:SetAttribute("Speed", data.Speed)
 	player:SetAttribute("Rate", rate)
-	player:SetAttribute("Work", work) -- клиенту: на что поделить Rate, чтобы получить прирост команды без бега
-	player:SetAttribute("Training", mill)
 end
 
 local function onLoaded(player: Player, profile: any)
@@ -134,7 +104,7 @@ function Progress.Init()
 	Push("Level")
 	PlayerData.Loaded:Connect(onLoaded)
 	Players.PlayerRemoving:Connect(function(player: Player)
-		joined[player], awake[player] = nil, nil
+		joined[player] = nil
 	end)
 	task.spawn(function()
 		local last = os.clock()

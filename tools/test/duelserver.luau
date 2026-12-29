@@ -32,7 +32,7 @@ Config.Leaderboard.boards.Best.source, Config.Leaderboard.boards.Rebirths.source
 Leaderboard.Init(Config.Leaderboard)
 require(LF.Codes).Init(Secrets.Codes)
 require(LF.DailyRewards).Init(Config.Daily)
-for _, n in { "Profile", "DailyQuests", "Pets", "Runs", "Progress", "Drill", "Mill", "Duels", "Snow", "Events", "Store", "Journey", "Merchant", "Admin" } do require(G[n]).Init() end
+for _, n in { "Profile", "DailyQuests", "Pets", "Runs", "Progress", "Drill", "Duels", "Snow", "Events", "Store", "Journey", "Merchant", "Admin" } do require(G[n]).Init() end
 
 local P, Runs, Duels, Drill, Pets = require(G.Profile), require(G.Runs), require(G.Duels), require(G.Drill), require(G.Pets)
 local Rules, Sim, Tape, Save, Cur = require(RS.Shared.Duel), require(RS.Shared.Sim), require(RS.Shared.Tape), require(G.Save), require(LF.Currency)
@@ -40,7 +40,6 @@ local Track = require(RS.Shared.Track)
 --RACER
 Racer = Racer(Sim)
 local people, ids = {}, {}
-local Mill = require(G.Mill)
 PlayerData.Get = function(p) return people[p] end
 PlayerData.MarkDirty = function() end
 local function newbie(name, id, speed)
@@ -184,7 +183,6 @@ pass(70) call(a, "Duel.Cancel") pass(2000) call(a, "Duel.Ask", 2, 1) wipe()
 r = call(b, "Duel.Ask", 3, 1) check("меня зовут, а я зову другого: можно", r.ok, r.code)
 r = call(c, "Duel.Answer", true, 1) check("тот, кто ждал ответа, узнал сразу", r.ok and last(a, "Duel.Off") and last(a, "Duel.Off").kind == "busy", r.code)
 call(b, "Duel.Leave") wipe() pass(2000)
-do local real = Mill.busy Mill.busy = function(p) return p == b end r = call(a, "Duel.Can", 2) check("играет на дорожке: занят", r.code == "Training", r.code) Mill.busy = real end
 
 -- Гонка
 wipe() call(a, "Duel.Ask", 2, 8) r = call(b, "Duel.Answer", true, 8)

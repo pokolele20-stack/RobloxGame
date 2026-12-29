@@ -43,9 +43,5 @@ elseif ARG == "ride" then
 	loop("ride", function(lap) RunView.begin(false, 900 + lap, State.data.stats) end, function(_, dt) frame(dt, false) end, 12, function() RunView.stop() Camp.far(true) for _ = 1, 5 do frame(1 / 60, true) end end)
 elseif ARG == "wins" then
 	loop("окна", function(lap) Windows.open(({ "pets", "index", "shop", "garage", "tracks" })[lap % 5 + 1]) end, function() Windows.update() end, 1, function() Windows.close() end)
-elseif ARG == "mill" then
-	local MillScene, MillHud, Rules = mod("MillScene"), mod("MillHud"), require(Shared.Mill)
-	loop("mill", function() local d = { play = Rules.new(5) } d.hud = MillHud.begin(1000, 0) d.scene = MillScene.begin({ tier = 4, worlds = { 1, 2, 3 }, team = mod("Party").parse(me.attrs.Team) }) d.scene.aim = d.hud.aim return d end,
-		function(d, dt) d.t = (d.t or 0) + dt local ev = {} Rules.step(d.play, d.t, ev) for _, e in ev do if e.kind == "hit" then d.scene:hit(e) else d.scene:take(e) end end d.scene:step(dt, d.t, d.play) d.hud:step(dt) Aura.update(dt) Rig.flush() end, 6, function(d) d.scene:destroy() d.hud:destroy() end)
 end
 print(table.concat(out, "\n")) return "[]"

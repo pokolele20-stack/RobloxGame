@@ -183,9 +183,7 @@ local function hurt(hit: Hit)
 		foe = hit.from
 		Fx.shake(0.7)
 	end
-	if not (mine and player:GetAttribute("Training")) then -- на дорожке поза занята бегом
-		Move.play(player.Character, "hit", if way.Magnitude > 0.1 then way.Unit else Vector3.zAxis)
-	end
+	Move.play(player.Character, "hit", if way.Magnitude > 0.1 then way.Unit else Vector3.zAxis)
 	Man.stick(player.Character :: Model, from or root.Position - way, 2 + hit.n)
 end
 
@@ -570,7 +568,7 @@ function Snow.update(dt: number)
 		kind, target = nil, nil
 		if men[Env.player] then
 			kind = "out"
-		elseif Hud.free() and me and data and data.settings.g_done and not data.settings.snow_off and not Hud.training and not Env.player:GetAttribute("Training") then
+		elseif Hud.free() and me and data and data.settings.g_done and not data.settings.snow_off and not Hud.training then
 			kind, target = choose(me)
 		end
 		if not Trail.on() then

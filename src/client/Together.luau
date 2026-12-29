@@ -164,7 +164,7 @@ function Together.init()
 			-- Ещё не поставлен (вход, первая погоня): туда его поставит тот, кто ставит.
 			local char = Env.player.Character
 			local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if State.near and root and not Env.player:GetAttribute("Training") then
+			if State.near and root then
 				Hud.fade(function()
 					root.CFrame = State.landing()
 				end)

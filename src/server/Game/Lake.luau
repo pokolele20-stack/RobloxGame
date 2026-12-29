@@ -34,7 +34,7 @@ local count = 0
 
 local function free(player: Player): boolean
 	local data = P.get(player)
-	return data ~= nil and data.Intro and not Runs.where(player) and not Duels.busy(player) and not Drill.busy(player) and player:GetAttribute("Running") ~= true and not player:GetAttribute("Training") and player:GetAttribute("Snowman") == nil and player:GetAttribute("Place") == nil
+	return data ~= nil and data.Intro and not Runs.where(player) and not Duels.busy(player) and not Drill.busy(player) and player:GetAttribute("Running") ~= true and player:GetAttribute("Snowman") == nil and player:GetAttribute("Place") == nil
 end
 local function on(player: Player, room: number): Vector3?
 	local at = Lake.place(player)

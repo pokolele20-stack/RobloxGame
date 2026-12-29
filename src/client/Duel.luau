@@ -138,7 +138,7 @@ local function nearest(): (Player?, BasePart?)
 	for _, player in if me then Env.players() else {} do
 		local char = player ~= Env.player and player.Character
 		local part = char and char:FindFirstChild("Head") :: BasePart?
-		if part and me and not player:GetAttribute("Running") and not player:GetAttribute("Training") then
+		if part and me and not player:GetAttribute("Running") then
 			local far = (part.Position - me.Position).Magnitude
 			if far < best then
 				best, who, head = far, player, part

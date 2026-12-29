@@ -1,7 +1,6 @@
 -- Полный симулятор хозяйства: заезды настоящей физикой + лавка, посылки, дела, Путь каюра, событие йети, дикие звери, слияния, зелья, АФК и офлайн.
 local Egg3 = require("Egg3")
 local Balance, Sim, Track, Zones, PetData, Eggs, Weather, Drill, Strike, Pilot, Journey, QuestPool, Merchant = require("Balance"), require("Sim"), require("Track"), require("Zones"), require("PetData"), require("Eggs"), require("Weather"), require("Drill"), require("Strike"), require("Pilot"), require("Journey"), require("QuestPool"), require("Merchant")
-Balance.IDLE_AFTER, Balance.IDLE_RATE = Balance.IDLE, Balance.PASSIVE
 if TUNE then TUNE(Balance, Zones, Eggs) end
 local function playRun(stats, skill, seed, done, home, open, calm, hot)
 	local s = Sim.new(seed, stats, false, done, home, open, calm)
@@ -30,9 +29,6 @@ local function playRun(stats, skill, seed, done, home, open, calm, hot)
 	return s, hatched
 end
 local SKIP = nil
--- прибавка от лапок за секунду: Mill.luau, замер tools/test/mill.luau (на прежнем MILL_TRAIN=2: 1,26 / 1,75 / 2,9)
-local K = require("Mill").PAW / 0.4
-local PLAY = { none = 0.52 * K, normal = 1.5 * K, ideal = 3.8 * K }
 local POTION = { potion_speed = "speed", potion_coins = "coins", potion_luck = "luck" }
 
 function simulate(who, seed, hours, pass, log)
@@ -42,7 +38,7 @@ function simulate(who, seed, hours, pass, log)
 	local up, owned, pets, bag, nests, boosts = {}, { sled_start = true }, {}, {}, {}, {}
 	local pity, index, species, hatched = { 0, 0, 0 }, {}, {}, 0
 	local t, gone, runs, ridden = 60, 0, 0, 0 -- t: минуты за игрой. gone: сколько времени прошло без игрока
-	local since, session, gifts = 0, 0, {} -- since: сколько секунд без дела
+	local session, gifts = 0, {}
 	local hotDay, hotSeen = 0, 0
 	local quests, jstep, jhave, album = {}, 1, 0, 0
 	local wildWindow, wildDone, trade, tradeWindow, yeti, tuft = -1, {}, {}, -1, -1, 0
@@ -80,15 +76,8 @@ function simulate(who, seed, hours, pass, log)
 		units[source] = (units[source] or 0) + sec * mult
 		for _, pet in crew do pet.x += sec * mult end
 	end
-	-- в лагере без дела: сперва полный прирост, потом (новое правило) как офлайн
-	local function camp(source, sec, mult, extra)
-		local full = if Balance.IDLE_AFTER then math.clamp(Balance.IDLE_AFTER - since, 0, sec) else sec
-		add(source, full, mult + (extra or 0))
-		if full < sec then
-			local tail = math.clamp((Balance.IDLE_MAX or 1e9) - math.max(since, Balance.IDLE_AFTER), 0, sec - full)
-			add("afk", tail, Balance.IDLE_RATE)
-		end
-		since += sec
+	local function camp(source, sec)
+		add(source, sec, Balance.PASSIVE)
 		t += sec
 	end
 	local function give(id, m, luckNow)
@@ -182,11 +171,9 @@ function simulate(who, seed, hours, pass, log)
 				pet.t = window
 				for _ = 1, 100 do pet.x += Drill.xp(PetData.level(pet.x)) end
 				if not pet.flag then pet.flag = true treats += 1 end
-				since = 0
 				add("питомец", 35, Balance.DRILL_TRAIN)
 				t += 35
-				camp("лагерь", 8, Balance.PASSIVE)
-				since = 0
+				camp("лагерь", 8)
 				report("drill", 1)
 				return true
 			end
@@ -264,7 +251,6 @@ function simulate(who, seed, hours, pass, log)
 			got["горячее"] = (got["горячее"] or 0) + 1
 			give(Eggs.species(Eggs.eggs[Eggs.forZone(hot.zone)], 1, math.random()), Eggs.mutation(math.random(), 1), 1)
 		end
-		since = 0
 		local sky = weather()
 		local was = coinMult()
 		add("заезд", s.t, Balance.RUN_TRAIN)
@@ -303,31 +289,24 @@ function simulate(who, seed, hours, pass, log)
 	while t < hours * 3600 do
 		local at = t
 		if who == "afk" and t > 600 then
-			camp("дорожка", 60, Balance.MILL_TRAIN, PLAY.none)
+			camp("лагерь", 60)
 			world()
 		elseif who == "lazy" and t > 600 then -- раз в 20 минут подходит: покупки и один заезд
 			shop()
 			local s = race()
 			shop()
-			for _ = 1, 20 do camp("дорожка", 60, Balance.MILL_TRAIN, PLAY.none) world() end
+			for _ = 1, 20 do camp("лагерь", 60) world() end
 		else
 			local s = race()
 			shop()
 			local share = if who == "mixed" then 0.35 else 0.6
 			local rest = s.t * (1 / share - 1)
 			local menu = math.min(rest, if who == "mixed" then 30 else 20)
-			camp("лагерь", menu, Balance.PASSIVE)
+			camp("лагерь", menu)
 			rest -= menu
 			tick += 1
 			if rest > 20 and (who == "mixed" or tick % 2 == 0) and drill() then rest -= 43 end
-			if rest > 0 then
-				if who == "mixed" then
-					camp("дорожка", rest / 2, Balance.MILL_TRAIN)
-					since = 0
-					camp("игра", rest / 2, Balance.MILL_TRAIN, PLAY.normal)
-				else camp("игра", rest, Balance.MILL_TRAIN, PLAY.normal) end
-				since = 0
-			end
+			camp("лагерь", math.max(rest, 0))
 			world()
 			shop()
 		end

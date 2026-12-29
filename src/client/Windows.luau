@@ -827,62 +827,85 @@ function builders.potions(b: Frame, data: any)
 	end
 end
 
--- Цвета карточек: каждая характеристика узнаётся по цвету.
-local STAT = { tread = C.violet, runners = C.orange, sled = C.gold, magnet = C.red, nitro = C.leaf, team = C.pink, drill = C.red, fuse = C.violet, rebirth = C.leaf, potion = C.cyan } :: { [string]: Color3 }
--- Все характеристики в одном месте: что даёт, сейчас и потом, цена. Что делается в другом окне, туда ведёт кнопка.
+-- Окно «Прокачка»: слева картинка, справа ряд блоков, купил и закрасился следующий. Порядок строк и цвета.
+local STEPS: { { any } } = { { "tread", C.violet }, { "runners", C.orange }, { "sled", C.gold }, { "magnet", C.red }, { "nitro", C.leaf } }
+-- Сколько блоков закрашено и сколько всего.
+local function steps(data: any, id: string): (number, number)
+	if id == "tread" then
+		return data.tread, #Balance.treadmills
+	elseif id == "sled" then
+		local all = 0
+		for _, sled in Balance.sledList do
+			all = math.max(all, sled.tier)
+		end
+		return Balance.bestSled(data.sleds).tier, all
+	end
+	return data.up[id] or 0, Balance.upgrades[id].max
+end
+local filled: { [string]: number } = {} -- сколько было закрашено в прошлый раз: новый блок впрыгивает
 function builders.upgrades(b: Frame, data: any)
-	local list = Ui.scroll(b, UDim2.new(), UDim2.fromScale(1, 1))
-	list.Name = "List"
-	-- На телефоне карточка выше: кнопка под палец (40 точек) и строка «что это даёт» в 12–13 точек.
-	local phone = Ui.phone()
-	local cell = V2(if big then (W - 24) / 2 else 424, if phone then 188 else 136)
-	local first, stats = Advice.pick(data), Advice.all(data)
-	grid(list, W, H, cell, 10, #stats, function(i: number, at: UDim2)
-		local stat = stats[i]
-		local f = card(list, at, UDim2.fromOffset(cell.X, cell.Y), STAT[stat.id], UDim2.fromScale(0.13, 0.42))
-		f.Name, f.LayoutOrder = "Stat_" .. stat.id, i
-		Ui.sticker(f, stat.pic, UDim2.fromOffset(56, if phone then 70 else 58), UDim2.fromOffset(120, 120)).Rotation = -4
-		Ui.text(f, stat.name, UDim2.fromOffset(118, 8), UDim2.new(1, -130, 0, 32), Ui.fitpx(stat.name, 280, 26, true), { align = LEFT })
-		if phone then
-			Ui.text(f, stat.what, UDim2.fromOffset(118, 38), UDim2.new(1, -126, 0, 54), 24, { align = LEFT, color = Ui.DIM, wrap = true })
+	-- Все пять строк видны сразу. На телефоне строка ниже, поэтому имя и числа стоят слева от блоков, а не над ними.
+	local gap = if big then 5 else 8
+	local high = math.min(88, (H - gap * (#STEPS - 1)) / #STEPS)
+	local pos, size = UDim2.new(1, -88, 1, if big then -14 else -15), UDim2.fromOffset(146, if big then 52 else 56)
+	local left, px, words = 118, 25, if big then 244 else 0
+	local at = left + words
+	local room = W - at - size.X.Offset - 38
+	local first = if big then words - 12 else room * 0.58 -- ширина имени
+	local by: { [string]: any } = {}
+	for _, stat in Advice.all(data) do
+		by[stat.id] = stat
+	end
+	for i, step in STEPS do
+		local id, stat = step[1] :: string, by[step[1]]
+		local have, all = steps(data, id)
+		local f = card(b, UDim2.fromOffset(0, (i - 1) * (high + gap)), UDim2.fromOffset(W, high), step[2], UDim2.fromOffset(52, 40))
+		f.Name = "Stat_" .. id
+		Ui.sticker(f, stat.pic, UDim2.fromOffset(56, high / 2 - 6), UDim2.fromOffset(high * 1.18, high * 1.18)).Rotation = -4
+		Ui.text(f, stat.name, UDim2.fromOffset(left, if big then 3 else 6), UDim2.fromOffset(first, px * 1.3), Ui.fitpx(stat.name, first, px, true), { align = LEFT })
+		if big then
+			Ui.change(f, stat.now, stat.next, left, 30, first, px - 2)
 		else
-			Ui.text(f, stat.what, UDim2.fromOffset(118, 38), UDim2.new(1, -130, 0, 24), Ui.fitpx(stat.what, 286, 18, true), { align = LEFT, color = Ui.DIM })
+			Ui.change(f, stat.now, stat.next, left + room * 0.61, 6, room * 0.39, px - 1)
 		end
-		if first and first.id == stat.id and stat.can then
-			Ui.tag(f, L.t("first"), UDim2.fromOffset(-6, if phone then 98 else 94), if phone then 21 else 16, C.yellow, nil, -4)
+		local space = if all > 12 then 5 else 7
+		local w = (room - (all - 1) * space) / all
+		for k = 1, all do
+			local next = k == have + 1
+			local block = Ui.new("Frame", { Name = if k <= have then "Full" else "Block", BackgroundColor3 = if k <= have then C.yellow elseif next then Ui.WHITE else Ui.INK, BackgroundTransparency = if k <= have then 0 elseif next then 0.45 else 0.62, Position = UDim2.fromOffset(at + (k - 0.5) * w + (k - 1) * space, if big then high / 2 - 3 else high - 31), Size = UDim2.fromOffset(w, if big then 36 else 27), AnchorPoint = MIDDLE, BorderSizePixel = 0 }, f)
+			Ui.new("UICorner", { CornerRadius = UDim.new(0, 5) }, block)
+			if next and stat.can then
+				table.insert(timers, function()
+					block.BackgroundTransparency = 0.4 + math.sin(os.clock() * 5) * 0.25 -- хватает монет: зовёт
+				end)
+			elseif k == have and k == (filled[id] or k) + 1 then
+				block.ZIndex, block.BackgroundColor3 = 3, Ui.WHITE
+				local s = Ui.scale(block, 2)
+				Ui.tween(s, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+				Ui.tween(block, 0.45, { BackgroundColor3 = C.yellow })
+			end
 		end
-		if phone then
-			Ui.change(f, stat.now, stat.next, 14, 132, 224, 30)
-		else
-			Ui.change(f, stat.now, stat.next, 118, 72, 152, 27)
-		end
-		local pos, wide = UDim2.new(1, if phone then -100 else -83, 1, -16), UDim2.fromOffset(if phone then 168 else 138, if phone then 76 else 54)
+		filled[id] = have
 		if stat.max then
-			tile(f, L.t("max"), pos, wide, 22)
-			return
+			tile(f, L.t("max"), pos, size, 22)
+			continue
 		end
-		local px = if phone then 30 else 25
 		local function act()
-			if stat.cost or stat.ask then
-				if ask(table.unpack(stat.ask :: { any })) then
-					Sound.play("buy")
-					if stat.id == "sled" then
-						Hud.prize(L.t("sled_new"), stat.pic, stat.name)
-					end
-				end
-			elseif stat.train and Hud.train_ then
-				Hud.train_(stat.train)
-			else
+			if not stat.ask then
 				Windows.open(stat.window)
+			elseif ask(table.unpack(stat.ask :: { any })) then
+				Sound.play("buy")
+				if id == "sled" then
+					Hud.prize(L.t("sled_new"), stat.pic, stat.name)
+				end
 			end
 		end
 		if stat.cost then
-			pay(f, stat.cost, data.coins, pos, wide, px, act)
+			pay(f, stat.cost, data.coins, pos, size, px + 1, act)
 		else
-			local verb = stat.verb or ""
-			Ui.button(f, verb, pos, wide, if stat.can then C.green else C.blue, act, { anchor = V2(0.5, 1), px = Ui.fitpx(verb, wide.X.Offset - 24, px - 1, true) })
+			Ui.button(f, stat.verb :: string, pos, size, C.blue, act, { anchor = V2(0.5, 1), px = Ui.fitpx(stat.verb :: string, size.X.Offset - 24, px, true) })
 		end
-	end)
+	end
 end
 
 ---------------------------------------------------------------------------

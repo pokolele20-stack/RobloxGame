@@ -20,6 +20,19 @@ local function two(n: number): string
 	return L.dec(n, 2)
 end
 
+-- Кого из команды сейчас можно тренировать: самый младший.
+function Advice.pupil(data: any): string?
+	local window = (Workspace:GetAttribute("Window") :: number?) or 0
+	local pupil, young = nil :: string?, math.huge
+	for _, uid in data.team do
+		local pet = data.pets[uid]
+		if pet and not Drill.grown(pet) and Drill.rested(pet, window) and (pet.x or 0) < young then
+			pupil, young = uid, pet.x or 0
+		end
+	end
+	return pupil
+end
+
 -- Больше ли монет, чем стоит. По порядку: сначала то, что покупается за монеты.
 function Advice.all(data: any): { Stat }
 	local out: { Stat } = {}
@@ -61,8 +74,7 @@ function Advice.all(data: any): { Stat }
 	-- Остальное делается в других окнах.
 	local count, spare = 0, nil :: string?
 	local same: { [string]: number } = {}
-	local window = (Workspace:GetAttribute("Window") :: number?) or 0
-	local pupil, young = nil :: string?, math.huge
+	local pupil = Advice.pupil(data)
 	for uid, pet in data.pets do
 		count += 1
 		local kind = `{pet.s}.{pet.m}`
@@ -72,9 +84,6 @@ function Advice.all(data: any): { Stat }
 		end
 		if pet.m ~= "rainbow" then
 			same[kind] = (same[kind] or 0) + 1
-		end
-		if mine and not Drill.grown(pet) and Drill.rested(pet, window) and (pet.x or 0) < young then
-			pupil, young = uid, pet.x or 0
 		end
 	end
 	local free = spare ~= nil and #data.team < data.slots and count > #data.team
@@ -133,7 +142,7 @@ function Advice.pick(data: any, only: { string }?): Stat?
 	return list[1]
 end
 
--- После заезда: что именно помешало уехать дальше и что это лечит. stat без can: копить дольше, чем бежать, поэтому кнопка ведёт на дорожку.
+-- После заезда: что именно помешало уехать дальше и что это лечит. stat без can: копить дольше, чем бежать, поэтому кнопка ведёт тренировать питомца.
 -- s: заезд, каким он кончился. result: ответ сервера.
 function Advice.after(data: any, s: any, result: any): (string, Stat?)
 	local shut = Zones.list[(data.world or 1) + 1]

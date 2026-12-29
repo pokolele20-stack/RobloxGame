@@ -24,7 +24,6 @@ for n, list in BIG do
 			local d = (root.Position - from).Magnitude
 			if d > worst then worst, where = d, name end
 		end
-		for z = -5, 9, 2 do stand("дорожка " .. z, Plots.mill(plot) * CFrame.new(0, 0, z)) end
 		for z = -30, 66, 8 do stand("проход " .. z, Plots.frame(plot) * CFrame.new(-Plots.side(plot) * Plots.AISLE, 0, z)) end
 		for i = 1, 6 do stand("гнездо " .. i, Plots.nest(plot, i) * CFrame.new(0, 0, -6)) end
 		local calm, still, count = worst, 0, 0

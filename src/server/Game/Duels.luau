@@ -19,7 +19,6 @@ local Leaderboard = require(LF.Leaderboard)
 local P = require(script.Parent.Profile)
 local Pets = require(script.Parent.Pets)
 local Drill = require(script.Parent.Drill)
-local Mill = require(script.Parent.Mill)
 local Runs = require(script.Parent.Runs)
 local Push = require(script.Parent.Push)
 
@@ -68,7 +67,7 @@ local function busy(player: Player): string?
 		return "Dueling"
 	elseif Runs.isRunning(player) then
 		return "Racing"
-	elseif Drill.busy(player) or Mill.busy(player) then
+	elseif Drill.busy(player) then
 		return "Training"
 	elseif Pets.hatching(player) then
 		return "Hatching"
@@ -196,7 +195,7 @@ local function agreed(player: Player, other: Player)
 	if row and row.rival ~= other then
 		forget(player)
 	end
-	P.Away:Fire(player) -- бежал на дорожке: игра на ней кончается
+	P.Away:Fire(player)
 end
 
 local function begin(a: Player, aWorld: number, b: Player, bWorld: number)

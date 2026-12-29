@@ -31,7 +31,7 @@ for _, name in { "Guide", "Offer", "Duel", "Snow", "PairView", "Yard" } do local
 step("State.changed", function() State.changed:Fire(State.data) end)
 local Plots = require(Shared.Plots)
 for i = 2, COUNT do
-	local c = char:Clone() c.Name = "P" .. i c.Parent = WS c.HumanoidRootPart.CFrame = Plots.mill(i) * CFrame.new(0, 4, 0)
+	local c = char:Clone() c.Name = "P" .. i c.Parent = WS c.HumanoidRootPart.CFrame = Plots.spawn(i)
 	env.players[i] = person("P" .. i, { Plot = i, Team = "storm_wolf:gold:10,snow_markhor:rainbow:10,sun_lion:normal:10,crystal_dragon:normal:25,yeti_king:normal:25", Nests = "", NestSlots = 3, Tread = i, Sled = "sled_husky", Rebirths = 1, Speed = 1000 * i, Coins = 0, Rate = 1, Best = 700 * i, Running = false, Training = true }, c) env.players[i].UserId = i
 end
 root.CFrame = State.campSpawn()

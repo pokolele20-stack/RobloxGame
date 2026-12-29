@@ -38,7 +38,6 @@ local Kit = require(script.Parent.IntroKit)
 local PairView = require(script.Parent.PairView)
 local Hop = require(script.Parent.Hop)
 local Drill = require(script.Parent.Drill)
-local Mill = require(script.Parent.Mill)
 local Controls = require(script.Parent.Controls)
 local Rig = require(script.Parent.Rig)
 local Sound = require(script.Parent.Sound)
@@ -293,18 +292,6 @@ Hud.train_ = function(uid: string)
 	Camp.leave()
 	Drill.start(uid)
 end
-Hud.mill_ = function(lesson: boolean?)
-	if Snow.frozen() or starting or Hud.training or RunView.active or Intro.active or World.indoors then
-		return
-	end
-	Hud.closeResult()
-	Yard.quit()
-	for _, quit in Camp.places do
-		quit()
-	end
-	Mill.start(lesson)
-end
-
 -- Новости не ложатся поверх фильма, тренировки, приборов заезда и доски урока.
 -- raw: в строке имя игрока, Roblox её не переводит.
 local function news(text: string, raw: boolean?)
@@ -400,7 +387,14 @@ RunService.RenderStepped:Connect(function(real: number)
 		Hud.dot("gifts", Windows.giftReady())
 		Ui.fit()
 		-- Свободен в лагере третью секунду подряд: новое объяснение или предложение, но не то и другое разом.
-		calm = if Hud.free() and not DuelHud.open() and not Guide.active() and not Hud.training and not Intro.active and not RunView.active and not World.indoors and not player:GetAttribute("Training") then calm + 1 else 0
+		calm = if Hud.free() and not DuelHud.open() and not Guide.active() and not Hud.training and not Intro.active and not RunView.active and not World.indoors then calm + 1 else 0
+		-- Обучение пройдено или пропущено: сразу окно «Вдвоём». Ролики качаются, пока оно идёт.
+		if Guide.active() or Hud.window == "guide" or calm == 1 then
+			Duo.load()
+		end
+		if calm >= 1 and (Guide.ask() or Hud.duo()) then
+			calm = 0
+		end
 		if calm >= 3 and (Guide.tick() or Duel.tick() or Offer.tick()) then
 			calm = 0
 		end

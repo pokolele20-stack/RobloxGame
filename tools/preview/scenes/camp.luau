@@ -40,20 +40,7 @@ few, two = team({ "snow_markhor:normal:30", "frost_jerboa:normal:0" })
 fresh.pets, fresh.team, fresh.hatched, fresh.nests, fresh.rate = few, two, 1, {}, 9
 State.set(state(fresh))
 for _ = 1, 20 do frame(1 / 30, true) end
-shot("new_mill")
--- Встал на дорожку.
-root.CFrame = Plots.mill(1) * CFrame.new(3, 3, 0)
-for _ = 1, 20 do frame(1 / 30, true) end
-me.attrs.Training, me.attrs.Rate = true, 18 swing = 0.8
-frame(1 / 30, true) task.wait(0.3) frame(1 / 30, true)
-look((root.CFrame * CFrame.new(5, 5, 14)).Position, (root.CFrame * CFrame.new(0, 0, -8)).Position)
-shot("mill_run")
-look((root.CFrame * CFrame.new(20, 7, -10)).Position, root.Position)
-shot("mill_side", "3d")
--- Дорожка освоена: дальше ворота.
-fresh.settings = { mill = true }
-State.set(state(fresh)) swing = 0
-frame(1 / 30, false) me.attrs.Training = false
+shot("new_drill")
 root.CFrame = CFrame.new(-6, 3.4, 60) * CFrame.Angles(0, 0.1, 0)
 for _ = 1, 10 do frame(1 / 30, true) end
 look(Vector3.new(-6, 13, 80), Vector3.new(-3, 4, 20))

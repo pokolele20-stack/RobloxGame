@@ -53,7 +53,6 @@ P.get = function(p) return people[p] and people[p].data end
 Runs.where = function(p) return people[p].d end
 Duels.busy = function(p) return people[p].duel or false end
 Duels.find = function(id) for p in people do if p.UserId == id then return p end end return nil end
-Progress.onMill = function(p) return people[p].mill or false end
 Snow.place = function(p) return people[p].at, people[p].way end
 Snow.Init()
 local function call(p, name, ...)
@@ -100,7 +99,6 @@ call(a, "Snow.Throw", 999) check("в ушедшего не кинуть", count(
 people[b].data.Settings.snow_off = true call(a, "Snow.Throw", 22) check("выключил снежки: не трогают", count("Snow.Ball") == balls) people[b].data.Settings.snow_off = nil
 people[b].duel = true call(a, "Snow.Throw", 22) check("в гонке вдвоём не трогают", count("Snow.Ball") == balls) people[b].duel = nil
 people[b].data.Intro = false call(a, "Snow.Throw", 22) check("новичка на уроке не трогают", count("Snow.Ball") == balls) people[b].data.Intro = true
-people[b].mill = true for _ = 1, 4 do call(a, "Snow.Throw", 22) pass(1) end check("на дорожке не замерзает", b.attrs.Snowman == nil) people[b].mill = nil
 pass(20) for _ = 1, 3 do call(a, "Snow.Throw", 22) pass(1) end
 P.Away:Fire(b) check("уехал: снеговик снят", b.attrs.Snowman == nil)
 pass(20)

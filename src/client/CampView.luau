@@ -4,8 +4,6 @@
 -- Здесь же своя беговая дорожка игрока и указатели новичку: готовое яйцо, дорожка, ворота.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
-local UserInputService = game:GetService("UserInputService")
-local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Balance"))
 local PetData = require(Shared:WaitForChild("PetData"))
@@ -33,7 +31,6 @@ local Bodies = require(script.Parent.Bodies)
 local Bluff = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Bluff"))
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
-local Walk = require(script.Parent.Walk)
 local Hud = require(script.Parent.Hud)
 local Hatch = require(script.Parent.Hatch)
 local Zones = require(Shared:WaitForChild("Zones"))
@@ -41,7 +38,6 @@ local HatchWorld = require(script.Parent.HatchWorld)
 local L = require(script.Parent.L10n)
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
-local World = require(script.Parent.World)
 
 local Camp = { places = {} :: { () -> () }, yeti = nil :: Rig.Rig?, doze = false, drums = false } -- places: что бросить, когда игрок уходит из лагеря в заезд или на тренировку. yeti и doze: король у пещеры и ведёт ли его Doze. drums: в костре огонёк
 local folder = Instance.new("Folder")
@@ -51,14 +47,12 @@ type Runner = { rig: Rig.Rig, at: CFrame, mill: Rig.Rig, base: CFrame, block: Pa
 type Nest = { rig: Rig.Rig, at: CFrame, ready: number, label: TextLabel, left: number?, prompt: ProximityPrompt?, click: ClickDetector? }
 type Plot = { -- base: середина настила
 	key: string, team: string, built: number, members: { Party.Member }, folder: Folder, pets: { Runner },
-	eggs: string, nests: { Nest }, party: any, raced: number, number: number, base: CFrame, mill: Rig.Rig, sign: BillboardGui?,
+	eggs: string, nests: { Nest }, party: any, raced: number, number: number, base: CFrame,
 	owed: number, late: number, still: number, gone: boolean, give: number, -- сколько не считались позы зверей площадки и упряжки на трассе, сколько упряжка не двигалась; звери уехали
 	pal: Double.Double?, palId: number?, -- друг на задке саней
-	goes: TextLabel?, -- «скорость саней» на вывеске дорожки: видно, зачем бегать
 	buried: boolean, -- упряжка спрятана под снегом
 	bails: number?, was: { number }?, -- сколько раз хозяин спрыгивал; где, на какой полосе и как быстро его сани ехали в прошлом кадре
 	todo: { () -> () }, -- какие звери ещё не построены: по одному за кадр
-	fast: number?, -- скорость саней, которая сейчас написана на вывеске
 }
 type Station = { window: string, at: Vector3, ring: Part, sign: BillboardGui, inside: boolean }
 local plots: { [Player]: Plot } = {}
@@ -497,7 +491,6 @@ local function clearPlot(plot: Plot, keep: boolean?)
 		end
 	end
 	clearNests(plot)
-	plot.mill:destroy()
 	if plot.party then
 		plot.party:destroy()
 	end
@@ -559,7 +552,7 @@ local function fillPets(player: Player, plot: Plot, tread: number, now: boolean?
 		return Party.reach(plot.members[a], 6, 1) > Party.reach(plot.members[b], 6, 1)
 	end)
 	local rows = if #order > 4 then 3 else 2
-	local lane = 54 / rows
+	local lane = 62 / rows -- у входа с прохода остаётся полоса, чтобы пройти
 	local millId = "mill_" .. math.ceil(tread / 2)
 	local i = 0
 	for line = 1, rows do
@@ -737,8 +730,7 @@ local function makePlot(player: Player, key: string, old: { Runner }?): Plot
 	local tread = (player:GetAttribute("Tread") :: number?) or 1
 	local team = (player:GetAttribute("Team") :: string?) or ""
 	local own = player == Env.player
-	local mill = Rig.new("mill_" .. math.ceil(tread / 2), Rig.tall("mill_" .. math.ceil(tread / 2)) * Plots.MILL)
-	local plot: Plot = { key = key, team = team, built = -math.huge, members = Party.parse(team), folder = f, pets = old or {}, todo = {}, eggs = "", nests = {}, party = nil, raced = -math.huge, buried = false, number = number, base = base, mill = mill, sign = nil, owed = 0, late = 0, still = 0, gone = false, give = 0 }
+	local plot: Plot = { key = key, team = team, built = -math.huge, members = Party.parse(team), folder = f, pets = old or {}, todo = {}, eggs = "", nests = {}, party = nil, raced = -math.huge, buried = false, number = number, base = base, owed = 0, late = 0, still = 0, gone = false, give = 0 }
 	-- Настил цвета дорожек в деревянной раме.
 	local function deck(wide: number, long: number, high: number, at: CFrame)
 		firm(Make.part(Vector3.new(wide, 1, long), at * CFrame.new(0, high - 0.7, 0), WOOD, f))
@@ -752,19 +744,6 @@ local function makePlot(player: Player, key: string, old: { Runner }?): Plot
 	deck(10.5 * many - 1.5, 7.6, 0.8, Plots.nest(number, (many + 1) / 2) * CFrame.new(0, -0.8, 0))
 	fillPets(player, plot, tread, own and not old)
 	fillNests(player, plot)
-	-- Дорожка для самого игрока. Вывеска только над своей: на чужой не побежишь.
-	local spot = Plots.mill(number)
-	mill:place(spot)
-	solid(Vector3.new(8, Plots.BELT, 14), spot * CFrame.new(0, Plots.BELT / 2, 0), f)
-	Make.support("mill_" .. math.ceil(tread / 2), spot, Plots.MILL, f)
-	if own then
-		plot.sign = Ui.new("BillboardGui", { Size = UDim2.fromScale(21, 6), LightInfluence = 0, MaxDistance = 300 }, Make.anchor(spot * CFrame.new(0, 17.5, 0), f)) :: BillboardGui
-		local plate = Ui.panel(plot.sign, UDim2.new(), UDim2.fromScale(1, 1), Ui.C.red, nil, "world")
-		Ui.text(plate, L.t("run_here"), UDim2.fromScale(0.07, 0.09), UDim2.fromScale(0.86, 0.45), 24).TextScaled = true
-		local goes = Ui.text(plate, "", UDim2.fromScale(0.07, 0.53), UDim2.fromScale(0.86, 0.27), 24, { color = Ui.C.yellow })
-		goes.TextScaled = true
-		plot.goes = goes
-	end
 	-- Арка с табличкой хозяина над проходом. Отдельной моделью: поглаживание во дворе убирает её из кадра.
 	local board = Instance.new("Model")
 	board.Name, board.Parent = "Board", f
@@ -1012,180 +991,11 @@ local function sync(player: Player): Plot
 	return plot
 end
 
----------------------------------------------------------------------------
--- Игрок на своей дорожке
----------------------------------------------------------------------------
--- play: встал и ещё не играет: игра начинается сама. lesson: встал по шагу обучения. fresh: с прошлого раза успел выйти. free: когда экран последний раз был занят окном: та же клавиша, что его закрыла, с дорожки не сводит. back: сколько секунд уже идёт назад. body: его тело, бег по ленте считает код: круг замкнут, на повторе ничего не дёргается.
-local gym = { on = false, play = false, lesson = false, fresh = true, from = 0, free = 0, since = 0, clock = 0, still = 0, back = 0, stride = 0, root = nil :: BasePart?, body = nil :: Double.Double?, track = nil :: AnimationTrack?, hum = nil :: Humanoid? }
-
-local BELT_SPEED = 24
--- Поза ставится после анимаций персонажа, поверх них.
-function Camp.pose(dt: number)
-	local body = gym.body
-	Walk.mill = gym.on
-	if gym.on and body and body.root.Parent then
-		gym.stride += dt * 2.5 -- шагов в секунду ровно столько, чтобы стопа шла вровень с лентой
-		local pose = Double.run(gym.stride)
-		pose.run = true
-		Double.mode(body, "run", dt)
-		body.root.AssemblyLinearVelocity, body.root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
-		-- Закреплённый корень не дрожит. Первые полсекунды он свободен: закреплённое место на сервер не уходит, а тот должен увидеть игрока на ленте.
-		if not body.root.Anchored and os.clock() - gym.from > 0.6 then
-			body.root.Anchored = true
-		end
-		Double.act(body, Plots.mill((Env.player:GetAttribute("Plot") :: number?) or 1) * CFrame.new(0, Plots.BELT + 0.02, 1) * CFrame.Angles(0, 0, pose.side), pose)
-	end
-end
-RunService.Stepped:Connect(function(_, dt: number)
-	Camp.pose(dt)
-end)
-
--- Соседям бег показывает обычная анимация: поза из кода до них не доходит. Она берётся из стандартного сценария персонажа. own = false или своего нет: обычный бег Roblox.
-local function legs(hum: Humanoid, own: boolean): AnimationTrack?
-	local animate = (hum.Parent :: Instance):FindFirstChild("Animate")
-	local set = if own and animate then animate:FindFirstChild("run") else nil
-	local anim = if set then set:FindFirstChildOfClass("Animation") else nil
-	local animator = hum:FindFirstChildOfClass("Animator")
-	if not animator then
-		return nil
-	end
-	local run = anim or Instance.new("Animation")
-	if not anim then
-		run.AnimationId = if hum.RigType == Enum.HumanoidRigType.R6 then "rbxassetid://180426354" else "rbxassetid://913376220"
-	end
-	local track = animator:LoadAnimation(run)
-	track.Priority, track.Looped = Enum.AnimationPriority.Action, true
-	return track
-end
-
-local function pace(hum: Humanoid, own: boolean)
-	if gym.track then
-		gym.track:Stop(0)
-	end
-	gym.hum, gym.track = hum, legs(hum, own)
-	if gym.track then
-		gym.track:Play(0.15)
-		gym.track:AdjustSpeed(1.25)
-	end
-end
-
-local function leaveMill()
-	if gym.on then
-		gym.on, gym.body = false, nil
-		if gym.root then
-			gym.root.Anchored = false
-		end
-		Hud.belt(false)
-		if gym.track then
-			gym.track:Stop(0.15)
-		end
-	end
-end
-
--- Сойти: игрок встаёт за лентой, у прохода.
+-- Уходит из лагеря или занят другим: сцены двора и мест кончаются.
 function Camp.leave()
 	Yard.quit()
 	for _, quit in Camp.places do
 		quit()
-	end
-	local root = gym.root
-	if gym.on and root and root.Parent then
-		local number = (Env.player:GetAttribute("Plot") :: number?) or 1
-		leaveMill()
-		root.CFrame = Plots.mill(number) * CFrame.new(0, 3, 12)
-	end
-end
-Hud.leaveMill = Camp.leave
--- Игра не началась: он остаётся на ленте с кнопками «играть» и «стоп».
-function Hud.onMill()
-	gym.back, gym.free, gym.play = -1, os.clock(), false
-	if gym.on then
-		Hud.belt(true)
-	end
-end
--- Встать на свою дорожку, где бы игрок ни был.
-function Hud.goMill()
-	local char = Env.player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if root and not gym.on then
-		gym.fresh = true
-		root.CFrame = Plots.mill((Env.player:GetAttribute("Plot") :: number?) or 1) * CFrame.new(0, 5, 1)
-	end
-end
-
--- С клавиатуры и геймпада: играть и сойти. Пальцем и мышью нажимают кнопки внизу.
-UserInputService.InputBegan:Connect(function(input: InputObject)
-	if not gym.on or Hud.training or World.indoors or UserInputService:GetFocusedTextBox() or os.clock() - gym.free < 0.2 then
-		return
-	end
-	if (input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonX) and Hud.mill_ then
-		Hud.mill_()
-	elseif input.KeyCode == Enum.KeyCode.ButtonB or input.KeyCode == Enum.KeyCode.Backspace then
-		Camp.leave()
-	end
-end)
-
-local function train(dt: number, plot: Plot, root: BasePart)
-	local number = (Env.player:GetAttribute("Plot") :: number?) or 1
-	local hum = (root.Parent :: Instance):FindFirstChildOfClass("Humanoid")
-	if not hum or hum.Health <= 0 then
-		leaveMill()
-		return
-	end
-	if not gym.on then
-		local inside = Plots.onMill(number, root.Position)
-		-- Остановился на полотне, не успев сойти: снова бежит, а не стоит столбом на едущей ленте.
-		gym.still = if inside and hum.MoveDirection.Magnitude < 0.1 then gym.still + dt else 0
-		if inside and (gym.fresh or gym.still > 0.25) then
-			gym.on, gym.fresh, gym.from, gym.since, gym.clock, gym.back = true, false, os.clock(), os.clock(), 0, 0
-			gym.play, gym.lesson = true, Guide.on("g_mill")
-			gym.root, gym.body = root, Double.wear()
-			pace(hum, true)
-			Sound.play("level")
-		elseif not inside then
-			gym.fresh = true
-		end
-		return
-	end
-	local spot = Plots.mill(number)
-	-- Админ перенёс игрока: дорожка его больше не держит.
-	if (root.Position - spot.Position).Magnitude > 25 then
-		leaveMill()
-		return
-	end
-	if not Hud.free() or os.clock() - gym.from < 0.3 then
-		gym.free = os.clock()
-	elseif gym.play then
-		-- Встал и пробежал пару шагов: игра начинается сама. Не началась: внизу те же кнопки, что после неё.
-		gym.play = false
-		if Hud.mill_ then
-			task.spawn(Hud.mill_, gym.lesson)
-		end
-		if not Hud.training then
-			Hud.belt(true)
-		end
-	end
-	-- Шаг назад сводит с дорожки: назад от ленты или к камере, но не случайное касание. Остальные движения и прыжок не сводят.
-	local go, look = hum.MoveDirection, Env.camera().CFrame.LookVector
-	gym.back = if go.Magnitude > 0.3 and (go:Dot(spot.LookVector) < -0.6 or go:Dot((look * Vector3.new(1, 0, 1)).Unit) < -0.8) and os.clock() - gym.since > 0.4 then gym.back + dt else 0
-	-- Своя анимация так и не загрузилась или её остановил другой сценарий: обычный бег.
-	if os.clock() - gym.since > 1.5 and gym.track and (gym.track.Length == 0 or not gym.track.IsPlaying) then
-		gym.since = os.clock()
-		pace(hum, false)
-	end
-	if gym.back > 0.3 then
-		leaveMill()
-		root.CFrame = spot * CFrame.new(0, 3, 12) -- за лентой
-	else
-		if not gym.body then
-			local hip = if hum.RigType == Enum.HumanoidRigType.R6 then 3 else hum.HipHeight + root.Size.Y / 2
-			root.CFrame = spot * CFrame.new(0, Plots.BELT + hip, 1)
-		end
-		gym.clock += dt
-		if gym.clock > 1 then
-			gym.clock -= 1
-			rise(spot * CFrame.new(5, Plots.BELT + 1, 0), "+" .. L.num((Env.player:GetAttribute("Rate") :: number?) or 0), c("FFC94A"), 1.1) -- сбоку: над головой цифра ложилась на строку погоды
-		end
 	end
 end
 
@@ -1251,12 +1061,10 @@ local function spotOf(plot: Plot, step: string, now: number): Vector3?
 				return p.at.Position + Vector3.new(0, p.rig.height + 4, 0)
 			end
 		end
-	elseif step == "g_mill" then
-		return Plots.mill((Env.player:GetAttribute("Plot") :: number?) or 1).Position + Vector3.new(0, 7, 2)
 	end
 	return nil
 end
-local PLACES = { g_nest = true, g_drill = true, g_mill = true } -- остальные шаги это кнопки на экране
+local PLACES = { g_nest = true, g_drill = true } -- остальные шаги это кнопки на экране
 
 -- Шаг обучения и его место. После обучения остаётся одна подсказка: новичку о готовом яйце.
 local function goal(plot: Plot, now: number): (string?, Vector3?)
@@ -1278,9 +1086,9 @@ local function guide(plot: Plot, root: BasePart, now: number, t: number, dt: num
 		buildGuide()
 	end
 	local step, to = goal(plot, now)
-	Hud.hint = if gym.on then "hint_mill" elseif not step and to then "hint_nest" else ""
-	Guide.show(if gym.on then nil else step, to, dt)
-	local on = to ~= nil and not gym.on
+	Hud.hint = if not step and to then "hint_nest" else ""
+	Guide.show(step, to, dt)
+	local on = to ~= nil
 	if on ~= shown then
 		shown = on
 		for _, piece in arrow do
@@ -1348,7 +1156,6 @@ function Camp.update(dt: number, inCamp: boolean)
 	if tongue ~= L.ru then -- язык сменили: надписи пишутся заново
 		tongue = L.ru
 		for _, plot in plots do
-			plot.fast = nil
 			for _, n in plot.nests do
 				n.left = nil
 			end
@@ -1370,7 +1177,7 @@ function Camp.update(dt: number, inCamp: boolean)
 				busy = true
 				(table.remove(plot.todo, 1) :: () -> ())()
 			end
-			busy = Yard.update(player, Plots.yard(plot.number), dt, inCamp, frames, every, busy, plot.pets, player:GetAttribute("Running") == true or #plot.todo > 0 or player == Env.player and (gym.on or opening or Hud.training == true))
+			busy = Yard.update(player, Plots.yard(plot.number), dt, inCamp, frames, every, busy, plot.pets, player:GetAttribute("Running") == true or #plot.todo > 0 or player == Env.player and (opening or Hud.training == true))
 			if inCamp and not plot.gone and me and (plot.base.Position - me.Position).Magnitude < 62 then
 				for _, p in plot.pets do
 					if not p.out then
@@ -1387,7 +1194,7 @@ function Camp.update(dt: number, inCamp: boolean)
 				for i, p in plot.pets do
 					p.owed = math.min(p.owed + dt, 0.2)
 					if p.prompt and p.click then
-						local ready = not away and not gym.on and not opening and trainee(p.row) ~= nil
+						local ready = not away and not opening and trainee(p.row) ~= nil
 						p.prompt.Enabled, p.click.MaxActivationDistance = ready, if ready then 90 else 0
 					end
 					if p.out then -- гуляет во дворе: дорожка стоит
@@ -1438,27 +1245,6 @@ function Camp.update(dt: number, inCamp: boolean)
 					p.faint = fade(p.rig.model, p.faint, if within then 1 else 0, dt)
 				end
 				plot.gone = away
-				local belt = 0
-				if player:GetAttribute("Training") or player == Env.player and gym.on then
-					belt = t * BELT_SPEED % (BELT * Plots.MILL)
-				end
-				plot.mill:shift("Belt", CFrame.new(0, 0, belt))
-				plot.mill:place(Plots.mill((player:GetAttribute("Plot") :: number?) or 1))
-			end
-			if inCamp and (rare > 0 or player == Env.player) then
-				if plot.sign then
-					plot.sign.Enabled = not gym.on
-					if plot.goes and State.data then
-						local fast = Balance.force((player:GetAttribute("Speed") :: number?) or 0, State.data.up.runners or 0)
-						if fast ~= plot.fast then
-							plot.fast = fast
-							plot.goes.Text = L.t("run_sled", string.format("%.1f", fast))
-						end
-					end
-					-- Кто дорожку уже освоил, тому большая вывеска ни к чему: вблизи она ложится на надписи вверху экрана.
-					local known = State.data ~= nil and State.data.settings.mill == true
-					plot.sign.Size, plot.sign.StudsOffsetWorldSpace = if known then UDim2.fromScale(11, 3.2) else UDim2.fromScale(21, 6), Vector3.new(0, if known then -3 else 0, 0)
-				end
 			end
 			if inCamp and (player == Env.player or every(Plots.nest(plot.number, 2).Position, 24, math.huge) > 0) then -- гнёзда у дороги видны и без настила
 				for i, n in plot.nests do
@@ -1489,9 +1275,6 @@ function Camp.update(dt: number, inCamp: boolean)
 	-- На время фильма персонаж спрятан под землёй: ни указателей, ни кругов, ни возврата домой.
 	local root = if Camp.film then nil else char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not inCamp then
-		if not Hud.milling then -- в игре на дорожке он на ней и остаётся: сервер это проверяет
-			leaveMill()
-		end
 		Guide.show(nil, nil, dt)
 		arrived = false
 		return
@@ -1510,7 +1293,6 @@ function Camp.update(dt: number, inCamp: boolean)
 			home = spot
 			Env.camera().CFrame = CFrame.lookAt((home * CFrame.new(0, 7, 15)).Position, (home * CFrame.new(0, 0, -20)).Position)
 		end
-		train(dt, mine, root)
 		guide(mine, root, now, t, dt)
 	end
 	eye *= Vector3.new(1, 0, 1)

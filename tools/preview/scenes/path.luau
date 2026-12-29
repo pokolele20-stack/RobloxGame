@@ -135,11 +135,8 @@ else
 		o.pets, o.team, o.hatched, o.nests, o.rate, o.journey, o.coins = few, two, 1, {}, 5, { Step = 2, Have = 0 }, 160
 		State.set(state(o))
 		pose("stand") step(0.4) follow(turn) snapshot("next")
-		hrp.CFrame = (Plots.mill(1) * CFrame.new(3, HIP, 0)) pose("run")
-		step(0.4) me.attrs.Training, me.attrs.Rate = true, 10 step(1.2, true) follow(0.35, -0.28) snapshot("mill")
-		settings.mill = true o.settings = settings State.set(state(o)) me.attrs.Training = false
 		real.Humanoid:Move(Vector3.new(1, 0, 0)) step(0.1)
-		hrp.CFrame = Plots.mill(1) * CFrame.new(0, HIP - 0.4, 12) step(0.4) follow(-0.5) snapshot("gate")
+		hrp.CFrame = Plots.spawn(1) * CFrame.new(0, HIP - 4.4, 0) step(0.4) follow(-0.5) snapshot("gate")
 	else
 		-- Второй заход: фильма нет, сразу лагерь.
 		past() RunView.stop()

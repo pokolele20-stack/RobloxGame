@@ -8,7 +8,6 @@ local Rules = require(ReplicatedStorage:WaitForChild("Shared").Snow)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local P = require(script.Parent.Profile)
 local Duels = require(script.Parent.Duels)
-local Progress = require(script.Parent.Progress)
 local Runs = require(script.Parent.Runs)
 local Push = require(script.Parent.Push)
 
@@ -85,8 +84,7 @@ local function land(player: Player, aim: Vector3, by: string?, from: number, who
 	end
 	b.count = if now > b.till then 1 else b.count + 1
 	b.till = now + Rules.MEMORY
-	-- Кто бежит на своей дорожке, того не останавливают: он просто весь в снегу.
-	if (whole or b.count >= Rules.COUNT) and not Progress.onMill(player) then
+	if whole or b.count >= Rules.COUNT then
 		freeze(player, by)
 	else
 		Push("Snow.Hit"):FireAll({ to = player.UserId, from = from, by = by, n = math.min(b.count, Rules.COUNT - 1) })

@@ -171,7 +171,7 @@ end
 -- Пора ли: обучение пройдено, свои заезды уже были, окна ещё не видел.
 function Duo.due(): boolean
 	local data = State.data
-	return data ~= nil and (ready or Env.test) and data.settings.duo ~= true and data.runs >= 2 and (data.settings.g_done == true or data.rebirths > 0)
+	return data ~= nil and (ready or Env.test) and data.settings.duo ~= true and data.runs >= 1 and (data.settings.g_done == true or data.rebirths > 0)
 end
 
 function Duo.update(dt: number)

@@ -22,8 +22,8 @@ Stats.ROAD = {
 	{ "First own race", function(data)
 		return data.Runs >= 2
 	end },
-	{ "Treadmill", function(data)
-		return data.Settings.mill == true
+	{ "Second egg opened", function(data)
+		return data.Hatched >= 2
 	end },
 	{ "Pet trained", function(data)
 		return (data.Did.drill or 0) >= 1
