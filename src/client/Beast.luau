@@ -1786,9 +1786,14 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			local low, tip = y0 - g.reach, ZERO
 			if act and act.over then -- под этой костью верх вещи, а не снег
 				local spot = shift * bone.Position
-				local up = if leg and act.under[leg.name] then act.under[leg.name] else act.over(spot.X, spot.Z)
+				local up = if leg and act.under[leg.name] and not act.slope then act.under[leg.name] else act.over(spot.X, spot.Z)
 				y0 -= up
 				low -= up
+				if leg and act.slope then -- на склоне ступня меряется от него, а не от ровного места под щиколоткой
+					local tan = math.tan(act.slope)
+					row += bone:VectorToObjectSpace(shift:VectorToObjectSpace(Vector3.zAxis)) * tan
+					low -= g.reach * abs(tan)
+				end
 			end
 			local need, mixed = 0, false -- need: с какой высоты точная уже ни на что не влияет
 			if road then

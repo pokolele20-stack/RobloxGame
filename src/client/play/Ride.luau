@@ -13,7 +13,7 @@ export type Run = { a: number, t: number, s: (number) -> number, v: (number) -> 
 -- Высота и наклон тела в точке пути: прямая через передние и задние лапы, поднятая так, чтобы ничто между ними не торчало сквозь неё. k.slope(x, z) в осях двора: по чему едет тело, если не по самой вещи.
 function Ride.under(k: any, x: number, z: number, yaw: number, t: number): (number, number)
 	local look = A(0, yaw, 0)
-	local half = max(0.6, k.foot.half * 0.9)
+	local half = max(1.2, 0.13 * k.h, k.foot.half * 0.9) -- двуногий тоже переезжает край плавно, на всю ступню
 	local up = {}
 	for i = -4, 4 do
 		local sum = 0
@@ -95,7 +95,7 @@ function Ride.run(k: any, t: number, o: { way: Way, long: number, push: number, 
 	end
 	local when, here, tan = -1, CF(), 0
 	local own = k.info.spot:Inverse()
-	local wide = max(0.6, k.foot.half) * 1.15 + 0.12 * k.len
+	local wide = max(1.2, 0.13 * k.h, k.foot.half) * 1.15 + 0.12 * k.len
 	k.line = function(x: number, z: number, now: number): number?
 		if now < a + 0.02 or now > b then
 			return nil

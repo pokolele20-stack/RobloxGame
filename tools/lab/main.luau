@@ -252,7 +252,13 @@ local function measure(id, s, big, side, seed, opt)
 				if N > 6 then note("1 висит", 85 / math.max(1, -g * HZ * HZ), 1.6, air.a, `ускорение {math.round(g * HZ * HZ)}`) end
 				air = nil
 			end
-			hang = if all > 0.3 and not flying and #legs > 0 then hang + 1 / HZ else 0
+			local lies = false -- лежит на вещи пузом или сидит на ней: не висит
+			if all > 0.3 and not flying and #legs > 0 then
+				for i = 1, n do lies = lies or (lab.gap(1, 10 + i)) < 0.12 end
+				local seat, own = lab.low(1)
+				lies = lies or seat ~= nil and seat.Y - FLOOR < 0.12 and not SOFTY(m.bones[own])
+			end
+			hang = if all > 0.3 and not flying and #legs > 0 and not lies then hang + 1 / HZ else 0
 			note("1 висит без прыжка", hang, 0.12, t, "")
 		end
 		-- Тело в вещи и в снегу.

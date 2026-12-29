@@ -597,6 +597,10 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 		end
 		if a.drag and s.on then
 			s.p += vel * dt -- юз: лапы упёрты и едут вместе с телом, снег из-под них кидает сцена
+			if a.slope then -- едет по языку: ноги сходятся, как велено, и заворачивают вместе с телом
+				local to = spot()
+				s.p, s.yaw = s.p:Lerp(V3(to.X, s.p.Y, to.Z), 1 - exp(-dt * 16)), yaw
+			end
 		end
 		if s.u then
 			air += 1

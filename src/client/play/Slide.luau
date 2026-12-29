@@ -42,7 +42,7 @@ function RIDE.belly(k, a, b, _) -- на пузе, лапы вперёд и на�
 	end)
 end
 function RIDE.rump(k, a, b, _) -- сел, копыта вперёд, едет на заду
-	k:pose(a - 0.1, a + 0.2, b - 0.12, b + 0.5, { pitch = 0.5, hinge = -1, lift = -0.42 * k.len / k.h, neck = -0.2, ears = 0.8, jaw = -0.4, tail = -0.3, F = { 0.45, -0.35, -0.7 }, B = { 0, -0.45, -0.4 } })
+	k:pose(a - 0.1, a + 0.2, b - 0.12, b + 0.5, { pitch = 0.5, hinge = -1, lift = -0.42 * k.len / k.h, neck = -0.2, ears = 0.8, jaw = -0.4, tail = -0.3, F = { 0.45, -0.35, -0.7 }, B = { 0.1, -0.45, -0.4 } })
 	k:curve(a, b, "roll", function(t: number): number
 		return 0.08 * sin(9 * (t - a)) * hill(t, a, a + 0.2, b - 0.3, b)
 	end)
@@ -184,6 +184,8 @@ local function rider(k: any, fit: number): any
 		k:snow(r.when(min(long - 0.1, straight + 1 + i * 1.3)), V3(x, 0, z), 0.6 + 0.12 * k.h, 0.9 - 0.2 * i)
 	end
 	k.closes[1][3], k.closes[1][4] = land, land + 0.3
+	local slim = min(fit, 1.1 / k.foot.wide) -- язык уже площадки: на нём ноги ещё ближе
+	k:tuck(go - 0.25, go + 0.05, land, land + 0.3, 1 + slim - fit)
 	local done = r.t
 	if king then
 		k:look(done + 0.1, "owner", 0.4)
