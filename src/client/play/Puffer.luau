@@ -62,10 +62,11 @@ return {
 			k:cue(at, "gust", 0.6 + 0.6 * power)
 			body.press(at, at + 0.06, 0.16 * power, 0.07)
 			body.lean(at, toward, 0.13 * power, 13, 4)
-			for i = -1, 1 do
-				Touch.burst(k, at + 0.03 * abs(i), function(): Vector3
-					return c + V3(1.5 * i, 2.7 + 0.5 * abs(i), 0) - toward * 2.6
-				end, "spore", math.floor(5 + 5 * power), 0.9 + 0.35 * power)
+			-- Облачко: густое и мелкое у рта, дальше редкие большие клубы, каждый своего размера.
+			for i, q in { { 0, 0, 0.5, "mist", 6, 1 }, { 0, 0.5, 0.9, "spore", 3, 0.55 }, { 0.05, -0.8, 1.4, "spore", 2, 0.95 }, { 0.09, 0.9, 1.7, "spore", 2, 1.45 } } do
+				Touch.burst(k, at + q[1], function(): Vector3
+					return c + V3(q[2], 2.5 + 0.35 * (i % 3), 0) - toward * (2 + q[3])
+				end, q[4], math.floor(q[5] * (0.5 + 0.6 * power) + 0.5), q[6] * (0.8 + 0.35 * power))
 			end
 		end
 		local t = k:notice(true)
@@ -206,6 +207,80 @@ return {
 			k:look(boom + 1.1, "thing", 1)
 			k:finish(boom + 1.5)
 			return Bow.done(k)
+		end
+		if k.s == "candy_baku" then
+			-- Пожиратель снов: ткнул в щёку, гриб пыхнул, а он втянул облачко хоботом. Раздулся, терпит, чихнул розовым.
+			local goal = c - toward * 2.5 + V3(0, 2.7, 0)
+			local x, z = Acts.stand(k, "trunk", goal, 0, 5.5, 0.86)
+			local a = Acts.walk(k, t, x, z, 1, 0.9, 0)
+			local hit = a + 0.95
+			for i, p in { a + 0.05, a + 0.38 } do -- тычет хоботом: раз, два
+				body.lean(p, toward, 0.07 * i, 12, 5)
+				k:cue(p, "toss", 0.3)
+			end
+			breath(a + 0.3, hit - 0.08, hit, 1)
+			puff(hit, 1.1)
+			local sip = hit + 0.95
+			k:touch("trunk", a - 0.45, a, sip, sip + 0.35, function(now: number): Vector3
+				if now < hit then
+					return goal - toward * 0.8 * abs(sin(9.5 * (now - a))) * (1 - ease((now - hit + 0.3) / 0.2))
+				end
+				local u = now - hit -- водит хоботом по облачку и всасывает
+				return goal - toward * (1 + 0.5 * ease(u / 0.3)) + V3(0.9 * sin(7 * u), 0.7 + 0.5 * sin(9 * u), 0) * ease(u / 0.2)
+			end, 0.85)
+			for i = 0, 4 do -- клубы тянутся к хоботу и тают в нём
+				local p = hit + 0.2 + 0.14 * i
+				Touch.burst(k, p, function(): Vector3
+					return k:now("trunk") + V3(0.6 * sin(5 * i), 0.4, 0) + toward * 0.9
+				end, "mist", 2, 0.8)
+			end
+			k:look(hit, "", 0)
+			-- Глоток за глотком круглеет: грудь вперёд, щёки, загривок; потом балансирует на цыпочках.
+			for i = 0, 2 do
+				local p = hit + 0.2 + 0.25 * i
+				k:pose(p, p + 0.12, p + 0.14, p + 0.28, { neck = 0.1, pitch = 0.04, chest = 0.08, ears = 0.6 })
+			end
+			local full = sip + 0.75
+			k:pose(hit + 0.15, sip, full, full + 0.2, { chest = 0.2, pitch = 0.09, lift = 0.03, neck = 0.14, spread = 0.8, shut = 0.5, tail = 0.6, arms = 0.4 })
+			k:curve(sip - 0.1, full + 0.1, "roll", function(now: number): number
+				return 0.09 * sin(8 * (now - sip)) * hill(now, sip - 0.1, sip + 0.1, full - 0.1, full + 0.1)
+			end)
+			k:curve(sip, full + 0.3, "tilt", function(now: number): number
+				return 0.06 * sin(33 * now) * ease((now - sip) / 0.7) * hill(now, sip, sip + 0.1, full, full + 0.3)
+			end)
+			local boom = Acts.sneeze(k, full - 0.35, 1.5)
+			for i, q in { { "mist", 7, 1.1 }, { "spore", 3, 0.7 }, { "spore", 3, 1.2 }, { "spore", 2, 1.7 } } do
+				Touch.burst(k, boom + 0.03 * i, function(): Vector3
+					return k:now("trunk") + toward * (0.3 * i)
+				end, q[1], q[2], q[3])
+			end
+			body.lean(boom + 0.05, toward, 0.36, 10, 2.8)
+			table.insert(flies, { at = boom + 0.07, time = 0.62, turns = 1, axis = own:VectorToObjectSpace(V3(1, 0, 0)) })
+			k:cue(boom + 0.69, "chomp", 0.6)
+			local stop = Acts.recoil(k, boom + 0.05, 1.8)
+			k:pose(boom + 0.4, boom + 0.55, boom + 0.75, boom + 1.1, { ears = 0.8, tilt = 0.3 * k.dir, flash = 0.5 })
+			k:look(boom + 0.4, "thing", 0.9)
+			k:finish(max(stop + 0.35, boom + 0.85))
+			return Bow.done(k)
+		end
+		-- Щупальца по очереди тычут в щёки: слева, справа, а он только морщится.
+		if k.s == "candy_kraken" then
+			local x, z = Acts.stand(k, "tentAL", c - toward * 2.4 + V3(0, 2.6, 0), 0, 5.5, 0.84)
+			local a = Acts.walk(k, t, x, z, 1, 0.9, 0) + 0.15
+			for i = 0, 3 do
+				local side = if i % 2 == 0 then -1 else 1
+				local p = a + 0.42 * i
+				local cheek = c + V3(2.3 * side, 2.2, 0) - toward * 1.3
+				k:touch(if side < 0 then "tentAL" else "tentAR", p - 0.32, p, p + 0.05, p + 0.36, function(now: number): Vector3
+					local far = if now < p then ease((p - now) / 0.16) else ease((now - p) / 0.3)
+					return cheek + V3(1.3 * side, 0.9, 0) * far - toward * 1.1 * far
+				end, 0.95)
+				body.lean(p, V3(-side, 0, 0), 0.08 + 0.03 * i, 12, 4)
+				k:cue(p, "peck", 0.35)
+				k:pose(p - 0.2, p - 0.02, p + 0.05, p + 0.3, { tilt = -0.2 * side, roll = 0.05 * side, chestY = -0.1 * side })
+			end
+			breath(a + 0.2, a + 1.3, a + 1.65, 0.8)
+			t = a + 1.35
 		end
 		-- Обычный: стукнул по шляпке, чем умеет.
 		local high = clamp(k:tip("nose").Y * 0.7, 2.9, 4.4)

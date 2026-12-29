@@ -54,7 +54,7 @@ local function solve(k: any, bone: string, tip: Vector3, chain: { string }, most
 		end
 		local ahead = max(0.25 * h, -tip.Z - (k.rig.nodes[k.rig.index[bone]] :: any).home.Z)
 		lean.pitch = clamp(lean.pitch + 0.55 * rest.Y / ahead, -0.34, 0.16)
-		lean.lift = clamp(lean.lift + 0.6 * rest.Y / h, low - old.lift, 0.03)
+		lean.lift = clamp(lean.lift + 0.6 * rest.Y / h, min(0.03, low - old.lift), 0.03)
 		lean.slide = clamp(lean.slide + 0.8 * rest.Z / h, -(if k.air then 0.12 else 0.3 * leg), 0.1)
 		rest = miss(k, bone, tip, chain, most, off, place, sum(), goal)
 	end
@@ -292,7 +292,7 @@ local function eye(k: any)
 	end
 	local n = math.max(1, math.floor(lead / 0.62 + 0.5))
 	local pace = lead / n
-	local soft = if k.kind == "heavy" or k.kind == "tent" then 0.6 elseif k.air then 0.75 else 1
+	local soft = if k.s == "prism_mantis" then 0.12 elseif k.kind == "heavy" or k.kind == "tent" then 0.6 elseif k.air then 0.75 else 1
 	table.insert(k.looks, 1, { -lead + 0.12, "", 0 })
 	table.insert(k.looks, 1, { -lead, "thing", 0.9 })
 	for i = 1, n do

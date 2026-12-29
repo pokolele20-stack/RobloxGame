@@ -94,6 +94,11 @@ return {
 			return 0
 		end
 		local t = k:notice(true)
+		if k.s == "prism_mantis" then -- клешни врозь, пока не ударит: иначе они толкают диск уже с места
+			k:pose(-k.lead - 0.1, -k.lead, t + 0.5, t + 1, { arms = -0.8, spread = 0.6 })
+		end
+		k.beside = if k.big and k.kind == "paw" then 0.36 elseif k.s == "void_tarasque" or k.s == "yeti_king" then 0.16 else nil
+		local way = if k.s == "void_tarasque" then "paw" else nil
 		local function bom(at: number, power: number)
 			k:cue(at, "gong", power)
 			k:cue(at, "thud", power)
@@ -109,6 +114,14 @@ return {
 				end)
 			end
 			k:pose(a, a + 0.06, b - 0.3, b, { ears = 0.9, flash = 0.5, jaw = -0.2 })
+			if k.kind == "bird" then -- хохолок дыбом, перья звенят и затихают
+				k:curve(a, b, "spread", function(now: number): number
+					return power * (0.35 + 0.3 * sin(44 * (now - a))) * exp(-1.5 * (now - a)) * hill(now, a, a + 0.05, b - 0.2, b)
+				end)
+				k:curve(a, b, "ears", function(now: number): number
+					return power * 0.4 * sin(44 * (now - a) + 1) * exp(-1.3 * (now - a)) * hill(now, a, a + 0.05, b - 0.2, b)
+				end)
+			end
 		end
 		local goal = own * V3(0, clamp(k:tip("nose").Y * 0.8, 2.4, MID + 0.6), face * THICK)
 		local nose = if k:has("trunk") then "trunk" else "nose"
@@ -139,13 +152,13 @@ return {
 		if k.big then
 			-- Великан: наклонился, рассмотрел себя, щёлкнул. Солнце крутанулось вокруг перекладины и тюкнуло его.
 			local x, z = Acts.stand(k, nose, goal + out * 0.8, yaw, 9, 0.85)
-			local ready = Acts.walk(k, t, x, z, 1, 1, yaw)
-			local time = k.long - ready > 3.4
+			local ready = if k.beside then t else Acts.walk(k, t, x, z, 1, 1, yaw)
+			local time = k.long - ready > 3.4 and not k.beside
 			if time then
 				k:touch(nose, ready - 0.3, ready + 0.2, ready + 0.55, ready + 0.8, goal + out * 0.9, 0.7)
 				k:pose(ready, ready + 0.2, ready + 0.5, ready + 0.75, { tilt = 0.3 * k.dir, ears = 0.4, neck = -0.05 })
 			end
-			local on = Acts.strike(k, if time then ready + 0.62 else ready, goal, yaw, 9, 0.6)
+			local on = Acts.strike(k, if time then ready + 0.62 else ready, goal, yaw, 9, 0.6, way)
 			table.insert(hits, { on, 0.02 })
 			over = { on, 0.95 }
 			bom(on, 1.2)
@@ -156,6 +169,16 @@ return {
 				return 0.3 * sin(2 * pi * (now - on) / 0.95) * hill(now, on + 0.1, on + 0.3, on + 0.9, on + 1.1)
 			end)
 			local back = on + 0.98
+			if k.beside then -- солнце вернулось: что внутри? Нос к диску, а он ещё гудит
+				back = on + 1.75
+				k:touch(nose, on + 0.95, on + 1.4, back, back + 0.12, function(now: number): Vector3
+					return disc(now, goal.Y - MID, 0) + out * 0.15
+				end, 0.8)
+				k:pose(on + 1, on + 1.4, back - 0.05, back + 0.05, { tilt = 0.3 * k.dir, ears = 0.5, slide = -0.02 })
+				k:cue(back, "gong", 0.45)
+				table.insert(hits, { back, 0.12 })
+				hum(back, back + 0.8, 1)
+			end
 			k:cue(back, "peck", 0.8)
 			local s = Acts.startle(k, back, 0.55)
 			k:look(back + 0.1, "thing", 0.9)
@@ -175,25 +198,38 @@ return {
 			bom(on, 1.4)
 			local stop = Acts.recoil(k, on + 0.08, 2.6)
 			hum(on, on + 1.7, 1.5)
-			local cry = max(stop + 1, on + 1.5)
-			local long = max(1.7, k.long - cry - 0.9)
-			for i = 0, math.max(0, math.floor(long / 1.7) - 1) do
-				k:move("howl", cry + 1.7 * i, 1.65, 1)
-				k:cue(cry + 1.7 * i + 0.45, "howl", 0.9)
+			-- Слушает: ухо к гонгу, голова ходит за солнцем, лапа поджата и забыта.
+			local cry = max(stop + 0.9, on + 1.9)
+			k:look(on + 0.6, "", 0)
+			local function listen(a: number, b: number, dir: number)
+				k:curve(a, b, "look", function(now: number): number
+					return -0.3 * dir * sin(5.2 * (now - on)) * hill(now, a, a + 0.25, b - 0.2, b)
+				end)
+				k:pose(a, a + 0.3, b - 0.25, b, { tilt = 0.42 * dir, neck = -0.1, ears = 0.8, chest = 0.05, tail = 0.35, [if dir > 0 then "FL" else "FR"] = { 0.3, -0.12, -0.5 } })
 			end
-			k:pose(cry - 0.3, cry, cry + long - 0.2, cry + long, { B = { 0, 0.1, 0 }, lift = -0.05, pitch = 0.16, hinge = -1, tail = 0.25, shut = 0.8 })
-			k:finish(cry + long)
+			listen(stop - 0.1, cry, k.dir)
+			k:move("howl", cry, 1.65, 1)
+			k:cue(cry + 0.45, "howl", 0.9)
+			local gap = clamp(k.long - cry - 1.65 - 1.15 - 0.9, 0.35, 0.8)
+			local next = cry + 1.65 + gap
+			listen(cry + 1.5, next, -k.dir)
+			-- Подобрал ноту: второй раз короче и выше.
+			k:move("howl", next, 1.15, 1)
+			k:cue(next + 0.3, "howl", 0.75)
+			k:pose(cry - 0.2, cry + 0.1, cry + 1.4, cry + 1.7, { B = { 0, 0.1, 0 }, lift = -0.05, pitch = 0.16, hinge = -1, tail = 0.25, shut = 0.8 })
+			k:pose(next - 0.1, next + 0.2, next + 0.9, next + 1.2, { B = { 0, 0.1, 0 }, lift = -0.05, pitch = 0.2, hinge = -1, tail = 0.4, shut = 0.8 })
+			k:finish(next + 1.15)
 			return Bow.done(k)
 		end
 		local y = goal.Y - MID
 		local spot = disc(0, y, 0)
 		if abs((yaw + pi) % (2 * pi) - pi) > 0.6 then -- сперва обошёл раму поодаль, потом шагнул к диску
-			local tool = V3(0, 0, max(1.2, -k.foot.front + 2.6))
+			local tool = V3(0, 0, max(1.2, -k.foot.front + 2.6, if k.s == "prism_mantis" then 1.6 - Touch.front(k, 9, 3) else 0))
 			local far = spot + out * tool.Z
 			t = Acts.walk(k, t, far.X, far.Z, 1, 1, yaw) - 0.1
 		end
-		local on, how = Acts.strike(k, t, spot, yaw, 9, 1)
-		local power = clamp(0.34 + 0.014 * k.h, 0.4, 0.58)
+		local on, how = Acts.strike(k, t, spot, yaw, 9, 1, way)
+		local power = if how == "peck" then 0.62 else clamp(0.34 + 0.014 * k.h, 0.4, 0.58)
 		table.insert(hits, { on, power })
 		bom(on, 0.7 + power)
 		if k.joke or k.temper == "naughty" or k.temper == "sleepy" or k.temper == "stern" then
@@ -219,8 +255,8 @@ return {
 			return Bow.done(k)
 		end
 		-- Сам испугался силы удара: отскок, дрожь, потом гордится.
-		local down = if how == "ram" or how == "dash" then Acts.recoil(k, on + 0.07, 1.5 + 0.1 * k.h) elseif how == "kick" then on + 0.3 else Acts.startle(k, on + 0.14, 0.9)
-		hum(on, on + 1.4, 1.2)
+		local down = if how == "ram" or how == "dash" then Acts.recoil(k, on + 0.07, 1.5 + 0.1 * k.h) elseif how == "kick" then on + 0.3 else Acts.startle(k, on + (if how == "peck" then 0.32 else 0.14), 0.9)
+		hum(on, on + (if k.kind == "bird" then 2 else 1.4), 1.2)
 		local calm = down + 0.55
 		if k.long - calm > 2.4 then -- время есть: ещё раз, уже смелее
 			local again, _ = Acts.strike(k, calm, disc(calm + 1, y, 0), yaw, 9, 1.1)

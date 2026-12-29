@@ -219,7 +219,8 @@ function Acts.strike(k: any, t: number, goal: Vector3, yaw: number, top: number,
 		local len = k.len
 		local reach = 0.62 * len
 		local back = max(-l.a.Z + reach, 0.3 - Touch.front(k, top, 1.6))
-		local p = goal + look * V3(-l.a.X * 0.8, 0, back)
+		local aside = (k.beside or 0) * k.h
+		local p = goal + look * V3(-l.a.X * 0.8 - d * aside, 0, if aside > 0 then max(0.8 * back, 0.3 - Touch.front(k, top, 1.6)) else back)
 		local ready = Acts.walk(k, t, p.X, p.Z, 1, 0.8, yaw)
 		local hit = ready + 0.58 + 0.012 * k.h
 		local up = clamp((goal.Y - 0.6 * len) / max(1, k.foot.back - k.foot.front), 0, 0.55)
@@ -230,7 +231,7 @@ function Acts.strike(k: any, t: number, goal: Vector3, yaw: number, top: number,
 		end
 		k:pose(hit - 0.4, hit - 0.12, hit - 0.08, hit + 0.02, { chestY = 0.2 * d, look = -0.15 * d, ears = -0.5, jaw = -0.3 })
 		k:pose(hit - 0.05, hit + 0.04, hit + 0.1, hit + 0.4, { chestY = -0.2 * d, roll = -0.08 * d, neck = -0.1, tail = 0.4 })
-		k:paw(l, hit - 0.5, hit + 0.5, { { hit - 0.12, at(d * 1.2, 0.5 * len * power, 0.75 * len), -0.9 }, { hit, at(0, 0, 0.05), -0.5, hit = true }, { hit + 0.05, at(-d * 0.2, -0.1, 0), -0.4 }, { hit + 0.2, at(-d * 0.6, -0.2 * goal.Y, 0.5 * len), -0.3 } })
+		k:paw(l, hit - 0.5, hit + 0.5, { { hit - 0.12, at(d * (1.2 + 0.6 * aside), 0.5 * len * power, 0.75 * len), -0.9 }, { hit, at(0, 0, 0.05), -0.5, hit = true }, { hit + 0.05, at(-d * 0.2, -0.1, 0), -0.4 }, { hit + 0.2, at(-d * 0.6, -0.2 * goal.Y, 0.5 * len), -0.3 } })
 		return hit, how
 	elseif how == "kick" then -- в прыжке двумя ногами
 		local len = k.len
@@ -258,8 +259,14 @@ function Acts.strike(k: any, t: number, goal: Vector3, yaw: number, top: number,
 	local side = if how == "arm" then d else 0
 	k:touch(tool, hit - 0.55, hit - 0.2, hit + 0.05, hit + 0.4, function(now: number): Vector3
 		local far = if now < hit then ease((hit - now) / 0.09) else ease((now - hit) / 0.16) * 0.7
+		if how == "peck" then -- вся шея назад и вверх, потом клюв летит вперёд
+			return at(0, 0.24 * h * far * power, (0.05 + 0.3 * h) * far)
+		end
 		return at(side * 0.14 * h * far, 0.16 * h * far * power, (0.05 + 0.17 * h) * far)
 	end, 0.95)
+	if how == "peck" then
+		k:pose(hit - 0.5, hit - 0.2, hit - 0.09, hit, { pitch = 0.12 * power, slide = 0.05, lift = -0.03, ears = -0.6, tail = 0.4 })
+	end
 	k:pose(hit - 0.45, hit - 0.16, hit - 0.08, hit, { pitch = 0.16 * power, slide = 0.05, neck = 0.2, tail = 0.3, chestY = 0.22 * side, ears = 0.5, beat = 0.2, arms = 0.4 })
 	k:pose(hit - 0.04, hit + 0.03, hit + 0.07, hit + 0.3, { pitch = -0.12 * power, slide = -0.035, tail = -0.2, chestY = -0.22 * side, neck = -0.08 })
 	return hit, how
