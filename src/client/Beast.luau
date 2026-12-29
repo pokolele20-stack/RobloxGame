@@ -1186,7 +1186,8 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		end
 		local deep = -lift * h
 		if most < 1e8 and deep > 0.65 * most then
-			lift = -(0.65 + 0.27 * (1 - exp((0.65 - deep / most) / 0.27))) * most / h
+			local held = -(0.65 + 0.27 * (1 - exp((0.65 - deep / most) / 0.27))) * most / h
+			lift = held + (lift - held) * (act.lie or 0) -- лёг или сел: ноги разложены и тело не держат
 		end
 	end
 	if act and act.soft and legs[1] and legs[1].l1 and h > 0 then -- выпрямляется не быстрее, чем разгибается колено: иначе стопы отрываются до толчка

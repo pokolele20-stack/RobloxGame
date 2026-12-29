@@ -13,7 +13,7 @@ export type Run = { a: number, t: number, s: (number) -> number, v: (number) -> 
 -- Высота и наклон тела в точке пути: прямая через передние и задние лапы, поднятая так, чтобы ничто между ними не торчало сквозь неё. k.slope(x, z) в осях двора: по чему едет тело, если не по самой вещи.
 function Ride.under(k: any, x: number, z: number, yaw: number, t: number): (number, number)
 	local look = A(0, yaw, 0)
-	local half = max(1.2, 0.13 * k.h, k.foot.half * 0.9) -- двуногий тоже переезжает край плавно, на всю ступню
+	local half = max(1.2, 0.13 * k.h, k.foot.half * 0.9, 2 * (k.foot.front - k.foot.toe)) -- двуногий тоже переезжает край плавно, на всю ступню
 	local up = {}
 	for i = -4, 4 do
 		local sum = 0
@@ -94,6 +94,7 @@ function Ride.run(k: any, t: number, o: { way: Way, long: number, push: number, 
 		end
 	end
 	local when, here, tan = -1, CF(), 0
+	local toe, turn = max(0.3, k.foot.front - k.foot.toe), k.info.spot.Rotation
 	local own = k.info.spot:Inverse()
 	local wide = max(1.2, 0.13 * k.h, k.foot.half) * 1.15 + 0.12 * k.len
 	k.line = function(x: number, z: number, now: number): number?
@@ -108,7 +109,13 @@ function Ride.run(k: any, t: number, o: { way: Way, long: number, push: number, 
 		local p = here.Rotation:Inverse() * (own * V3(x, 0, z) - V3(here.X, 0, here.Z))
 		local y = max(0, here.Y - p.Z * tan)
 		if math.abs(p.Z) < wide and math.abs(p.X) < k.foot.wide * 1.3 + 0.5 then
-			return y
+			-- Каждая ступня лежит там, где под ней опора: под своим наклоном она касается самой высокой точки под собой.
+			local own, look = -1e9, here.Rotation
+			for d = -1, 1, 0.5 do
+				local q = V3(x, 0, z) + turn * look * V3(0, 0, d * toe)
+				own = max(own, (if k.slope then k.slope(q.X, q.Z) elseif k.floor then k.floor(q.X, q.Z) else Tops.yard(k.info.thing, q.X, q.Z)) - (if k.dip then k.dip(q.X, q.Z, now) else 0) + d * toe * tan)
+			end
+			return max(0, own)
 		end
 		return if (V3(p.X, 0, p.Z)).Magnitude < 1.5 * k.h then min(y, Tops.yard(k.info.thing, x, z)) else nil -- круп и хвост над краем, который тело уже переехало: он их не поднимает
 	end

@@ -132,7 +132,7 @@ function Kit.new(info: any, lead: number?): K
 	local self: any = setmetatable({
 		info = info, s = pet.s, kind = Kit.KIND[pet.s] or "paw", temper = Kit.TEMPER[pet.s] or "brave", big = pet.track.k > 1.4, h = rig.height, body = info.body, long = info.long - (lead or 0), lead = lead or 0, full = info.long, seed = info.seed, rig = rig,
 		fan = info.fan, air = info.body.leg == 0, two = b.jump == "hop", thing = info.spot:Inverse() * CF(own.X, 0, own.Z) * own.Rotation, item = Decor.items[thing.id], dir = if info.seed % 2 == 0 then 1 else -1, legs = legs,
-		len = if legs[1] then legs[1].len else rig.height * 0.35, foot = f :: any, stops = { { 0, 0, 0, y = 0, yaw = 0 } }, hills = {}, moves = {}, looks = {}, cuelist = {}, touches = {}, paws = {}, toys = {}, closes = {}, hops = {}, raws = {}, curves = {}, climbs = {}, snows = {},
+		len = if legs[1] then legs[1].len else rig.height * 0.35, foot = f :: any, stops = { { 0, 0, 0, y = 0, yaw = 0 } }, hills = {}, moves = {}, looks = {}, cuelist = {}, touches = {}, paws = {}, toys = {}, closes = {}, lies = {}, hops = {}, raws = {}, curves = {}, climbs = {}, snows = {},
 	}, K)
 	if #legs == 0 or self.air then
 		f.front, f.back, f.wide = -0.2 * rig.height, 0.2 * rig.height, 0.1 * rig.height
@@ -409,6 +409,14 @@ end
 -- Лапы в кучку: стойка в k раз короче с a..b по c..d.
 function K:tuck(a: number, b: number, c: number, d: number, k: number)
 	table.insert(self.closes, { a, b, c, d, k })
+end
+-- Лежит или сидит с b до c: тело опускается до самой опоры, хоть ноги так и не складываются (их уносит поза). Насколько ниже: k:low().
+function K:lie(a: number, b: number, c: number, d: number)
+	table.insert(self.lies, { a, b, c, d })
+end
+-- lift позы, с которым брюхо ложится на опору.
+function K:low(gap: number?): number
+	return -max(0.3 * self.len, self:tip("belly").Y - (gap or 0.12)) / self.h
 end
 -- Свои углы костей: f(t, out).
 function K:raw(f: (number, { [string]: Vector3 }) -> ())
@@ -799,6 +807,11 @@ function K:done(): any
 		end
 		act.grip = grip
 		act.slope = if self.incline then self.incline(t) else nil
+		local lie = 0
+		for _, q in self.lies do
+			lie = max(lie, hill(t, q[1], q[2], q[3], q[4]))
+		end
+		act.lie = if lie > 0 then lie else nil
 		local close = 1
 		for _, q in self.closes do
 			close += (q[5] - 1) * hill(t, q[1], q[2], q[3], q[4])
@@ -846,7 +859,7 @@ function K:done(): any
 			step((t - lead) * rate, dt * rate)
 		end,
 		stop = function()
-			act.aims, act.grip, act.close, act.face, act.duck, act.slope = nil, nil, nil, nil, nil, nil
+			act.aims, act.grip, act.close, act.face, act.duck, act.slope, act.lie = nil, nil, nil, nil, nil, nil, nil
 			if toy then
 				YardDecor.free(toy)
 			end
