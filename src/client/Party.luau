@@ -446,7 +446,8 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	self.arc += (want * self.soft - self.arc) * (1 - math.exp(-dt * (if want > self.arc then 22 else 11)))
 	self.soft = 1 -- камера пассажира просит задирать нос меньше: он сидит к носу спиной, и сани закрыли бы ему хранителя
 	lift += math.max(0, math.abs(math.sin(self.arc)) * self.sled.size.Z / 2 - math.max(0, up)) -- край полоза не уходит под дорогу
-	local at = Path.frame(d, math.clamp(x + slip, -27, 27), y + 0.1 + hop + lift)
+	local over = Path.room(d)
+	local at = Path.frame(d, math.clamp(x + slip, -27 - over, 27 + over), y + 0.1 + hop + lift)
 	at *= CFrame.new(0, 0, 0.5 * self.climb * free * math.sin(self.clock * 11)) * CFrame.Angles(rear + self.arc, 0.05 * wag * math.sin(self.clock * 7), 0.07 * wag * math.sin(self.clock * 9)) -- в гору упряжка тянет рывками
 	local lean = self.tilt * (0.2 + 0.8 * free) -- на стоящих людях сани в поворот почти не ложатся
 	local roll = -lean * 0.3 + self.bank + 0.014 * rough * math.noise(d / 9, 11)
@@ -525,7 +526,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		p.fore = p.lane * math.sin(p.lean)
 		local ahead = d + p.ahead + p.fore + (p.push or 0) -- push: в сцене зверь подался вперёд или назад
 		p.gate = if s and s.zone == 8 then through(s, ahead, s.x) else 0
-		local px = math.clamp(p.x + p.gate + p.lane * math.cos(p.lean) + side, -32, 32)
+		local px = math.clamp(p.x + p.gate + p.lane * math.cos(p.lean) + side, -32 - over, 32 + over)
 		local up = own
 		local anim: any = p.rig.anim
 		if s then
@@ -566,12 +567,12 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		-- У края дороги лапы встают на бордюр. Повёрнутый зверь достаёт до него и длиной.
 		local turn = self.cower * (if p.lane > 0 then 2.5 else -2.5) + p.lean
 		anim.face = turn
-		anim.road = if math.abs(px) + p.body.half + p.rig.size.Z * 0.5 * math.abs(math.sin(turn)) > Balance.TRACK_HALF - 1 then px else nil
+		anim.road = if math.abs(px) + p.body.half + p.rig.size.Z * 0.5 * math.abs(math.sin(turn)) > Balance.TRACK_HALF - 1 + over then px else nil
 		if jolt then
 			-- Удар бежит по упряжке от саней к вожаку: припал к дороге, подскочил, шатнулся и выровнял бег.
 			local t = jolt.t - 0.04 - p.row * 0.05
 			anim.crouch = math.max(anim.crouch, math.exp(-math.max(t, 0) * 5) * math.clamp(t / 0.06, 0, 1) * jolt.power)
-			px = math.clamp(px + spring(t, 8, 4.5) * 2.4 * jolt.side * jolt.power, -30, 30)
+			px = math.clamp(px + spring(t, 8, 4.5) * 2.4 * jolt.side * jolt.power, -30 - over, 30 + over)
 			local u = math.clamp((t - 0.1) / 0.3, 0, 1)
 			up += 4 * u * (1 - u) * 1.5 * jolt.power
 			turn -= spring(t, 9, 4) * 0.3 * jolt.side * jolt.power

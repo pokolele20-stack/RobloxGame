@@ -596,8 +596,8 @@ local function floorAt(p: Vector3): number
 	if p.Z > Path.START_Z then
 		return 0.3
 	end
-	local cx, cy = Track.curve(Path.START_Z - p.Z)
-	local off = math.abs(p.X - cx)
+	local cx, cy = Path.curve(Path.START_Z - p.Z)
+	local off = Path.off(Path.START_Z - p.Z, p.X)
 	return if off < HALF + 4 or Alive.duel and math.abs(p.X - cx - Alive.duel.gap) < HALF + 4 then cy else cy - 2.4
 end
 

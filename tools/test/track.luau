@@ -10,6 +10,7 @@ for seed = 1, SEEDS do
 	local hard, soft = {}, {}
 	for index = 0, FAR // Track.CHUNK do
 		for _, it in Track.chunk(seed * 7 + 13, index) do
+			if it.side then continue end -- развилку проверяет fork.luau
 			if HARD[it.kind] then table.insert(hard, it) else table.insert(soft, it) end
 		end
 	end

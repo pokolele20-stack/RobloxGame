@@ -959,8 +959,10 @@ local function other(player: Player, plot: Plot, dt: number, near: number?)
 		plot.party = Party.new(Party.parse(lent[2] or player:GetAttribute("Team") :: string?), lent[3] or (player:GetAttribute("Sled") :: string?) or "sled_start", nil, lent[4] or player:GetAttribute("Flair") :: string?)
 	end
 	plot.buried = close()
-	local cx, cy = Track.curve(d)
-	local x = math.clamp(at.X - cx, -Balance.TRACK_HALF, Balance.TRACK_HALF)
+	Path.hold = if at.X > (Path.curve(d, nil, 0)) then 1 else -1 -- на развилке соседи едут каждый по своей дороге
+	local cx, cy = Path.curve(d)
+	local wide = Balance.TRACK_HALF + Path.room(d)
+	local x = math.clamp(at.X - cx, -wide, wide)
 	local before = lastX[player] or x
 	lastX[player] = x
 	local speed = root.AssemblyLinearVelocity.Magnitude
@@ -968,6 +970,7 @@ local function other(player: Player, plot: Plot, dt: number, near: number?)
 	local v = if speed < 1000 then math.max(30, speed) else 30
 	plot.bails, plot.was = (player:GetAttribute("Bails") :: number?) or 0, { d, x, v }
 	plot.party:update(dt, d, x, y, v, math.clamp((x - before) / math.max(dt, 0.001), -60, 60), "run", nil, nil, bones)
+	Path.hold = nil
 	passenger(player, plot)
 end
 

@@ -11,6 +11,7 @@ local Hills = require(script.Parent.Hills)
 local Egg3 = require(script.Parent.Egg3)
 local Foe = require(script.Parent.Foe)
 local Lesson = require(script.Parent.Lesson)
+local Fork = require(script.Parent.Fork)
 
 -- revive и gift тоже ввод: спасение после поимки и полная шкала рывка в уроке. Сервер проигрывает заезд по тем же нажатиям.
 -- help: куда попал снежок пассажира (Pair): 1 в хранителя, 2 в мишень на нём, 3 в дикого зверя. 4: пассажир сам прыгнул на хранителя. 5 и 6: поймал горячее яйцо или упустил (Egg3). 7, 8: отбил глыбу вбок или точно в морду, 9: пассажира больше нет (Foe). 10: третий собрал с ватрушки столько монет, что рывок накопился быстрее (Tube).
@@ -43,6 +44,7 @@ export type State = {
 	foe: Foe.Foe?, foeAt: number?, foeSet: boolean, foeId: number, -- глыба хранителя: какая летит, где следующая (nil: едут не вдвоём), выбрано ли место
 	doom: { [number]: Track.Item }, ramAt: number, ram: number?, -- что зверь из набора снесёт (для саней этого на дороге уже нет), с какой секунды бык снова готов и где его удар толкнёт сани
 	learn: { [string]: number }, learned: { [string]: number }, lesson: Lesson.Lesson?, plans: { Lesson.Plan }, scout: number, mild: boolean, -- уроки (Lesson): чего игрок не знает и сколько раз показано, что изменилось за заезд, какой идёт, какие впереди, докуда просмотрена трасса; лоза урока не тормозит
+	way: { [number]: number }, -- какую дорогу выбрали на каждой развилке: -1 левую, 1 правую
 	tamed: { [number]: boolean }, taken: { [number]: boolean }, near: { [number]: boolean }, chunks: { [number]: { Track.Item } },
 }
 
@@ -105,7 +107,7 @@ function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { n
 		cue = {}, live = {}, vine = 0, low = false, spry = false,
 		doom = {}, ramAt = 6, ram = nil,
 		learn = if learn and not intro then table.clone(learn) else {}, learned = {}, lesson = nil, plans = {}, scout = math.floor(from / Track.CHUNK), mild = false,
-		taken = {}, near = {}, chunks = {},
+		way = {}, taken = {}, near = {}, chunks = {},
 	}
 	-- Великаны позади старта не в счёт.
 	local giants = if s.giantNext > 0 then Track.giantsOf(seed) else {}
@@ -147,6 +149,15 @@ function S.chunk(s: State, index: number): { Track.Item }
 	local c = s.chunks[index]
 	if not c then
 		c = if s.race then s.race.chunk(s.seed, index) else Track.chunk(s.seed, index, s.intro, s.stop)
+		if not s.race and not s.intro then
+			for i = #c, 1, -1 do -- предметы другой дороги саней не касаются
+				local side = c[i].side
+				local fork = side and Track.forkOver(s.seed, c[i].d, c[i].d)
+				if fork and s.way[fork.id] and s.way[fork.id] ~= side then
+					table.remove(c, i)
+				end
+			end
+		end
 		s.chunks[index] = c
 		s.chunks[index - 4] = nil
 	end
@@ -244,7 +255,7 @@ function S.school(s: State, events: { Event })
 				local a, b = Lesson.room(plan)
 				for index = math.max(0, a // Track.CHUNK), b // Track.CHUNK do
 					for _, item in Track.chunk(s.seed, index, false, s.stop) do
-						if item.d > a and item.d < b and (item.d < plan.from - 8 or item.d > plan.to + 8) and not STAYS[item.kind] and not GIFTS[item.kind] then
+						if item.d > a and item.d < b and (item.d < plan.from - 8 or item.d > plan.to + 8) and not STAYS[item.kind] and not GIFTS[item.kind] and not item.side then
 							s.taken[item.id] = true
 						end
 					end
@@ -404,13 +415,16 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		end
 	end
 
+	S.fork(s, before, events)
+
 	-- Полосы. Сани тянет к своей полосе пружиной без перелёта.
 	if input.steer ~= 0 then
 		S.turn(s, if input.steer > 0 then 1 else -1, events)
 	end
 	local turn = if s.race then S.RACE else S.TURN
-	s.vx += (turn * turn * (s.lane * LANE - s.x) - 2 * turn * s.vx) * dt
-	s.x = math.clamp(s.x + s.vx * dt, -HALF + SLED, HALF - SLED)
+	s.vx += (turn * turn * (S.goal(s) - s.x) - 2 * turn * s.vx) * dt
+	local base = S.base(s)
+	s.x = math.clamp(s.x + s.vx * dt, math.min(0, base) - HALF + SLED, math.max(0, base) + HALF - SLED)
 
 	-- Пригнуться. В прыжке сани сначала падают на дорогу.
 	s.duck = math.max(0, s.duck - dt)
@@ -537,6 +551,43 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	return events
 end
 
+-- Развилка: в точке выбора полоса саней становится полосой своей дороги, дальше их везёт за собой сама дорога.
+function S.fork(s: State, before: number, events: { Event })
+	local f = if s.race or s.intro then nil else Track.forkOver(s.seed, s.d, s.d)
+	if not f or s.d < f.at then
+		return
+	end
+	local side = s.way[f.id]
+	if not side then
+		side = Fork.side(f, s.lane)
+		s.way[f.id] = side
+		local lane = s.lane - side
+		s.lane, s.left = math.clamp(lane, -1, 1), s.left - side * LANE
+		for _, list in s.chunks do
+			for i = #list, 1, -1 do
+				if list[i].side and list[i].side ~= side and list[i].d > f.at and list[i].d < f.to then
+					table.remove(list, i)
+				end
+			end
+		end
+		table.insert(events, { kind = "fork", value = side })
+		if lane ~= s.lane then -- ту сторону засыпало: сани уходят в объезд
+			table.insert(events, { kind = "lane", value = side })
+		end
+	end
+	s.x += side * (Fork.base(f, s.d) - (if before < f.at then LANE else Fork.base(f, before)))
+end
+-- На сколько середина своей дороги ещё отстоит от нуля: первые секунды после развилки.
+function S.base(s: State): number
+	local f = if s.race or s.intro then nil else Track.forkOver(s.seed, s.d, s.d)
+	local side = f and s.way[f.id]
+	return if f and side then side * Fork.base(f, s.d) else 0
+end
+-- Куда сани тянет.
+function S.goal(s: State): number
+	return s.lane * LANE + S.base(s)
+end
+
 -- Рывок на соседнюю полосу. blown: сдуло ветром, а не игрок.
 function S.turn(s: State, way: number, events: { Event }, blown: boolean?)
 	local lane = math.clamp(s.lane + way, -1, 1)
@@ -553,7 +604,7 @@ function S.turn(s: State, way: number, events: { Event }, blown: boolean?)
 		end
 	end
 	local quick = s.t - s.leftAt < S.SWERVE[1]
-	s.left, s.leftAt, s.lane = s.lane * LANE, s.t, lane
+	s.left, s.leftAt, s.lane = S.goal(s), s.t, lane
 	table.insert(events, { kind = "lane", value = way })
 	if quick and s.t >= s.swerve and not s.air and not s.egg3 then
 		s.swerve = s.t + S.SWERVE[2]
@@ -563,7 +614,7 @@ end
 
 -- На сколько сани ещё сместятся вбок за wait секунд, если больше не нажимать.
 function S.drift(s: State, wait: number): number
-	local goal = s.lane * LANE
+	local goal = S.goal(s)
 	local off, turn = s.x - goal, if s.race then S.RACE else S.TURN
 	return goal + (off + (s.vx + turn * off) * wait) * math.exp(-turn * wait) - s.x
 end
@@ -824,7 +875,7 @@ function S.beast(s: State, events: { Event })
 	for index = math.floor(near / Track.CHUNK), math.floor(far / Track.CHUNK) do
 		for _, item in S.chunk(s, index) do
 			if S.SOLID[item.kind] and not s.taken[item.id] and item.d > near and item.d < far and not (plan and item.d > plan.from - 8)
-				and math.abs(S.itemX(item, s.t) - s.lane * LANE) < item.r + SLED - 1 then
+				and math.abs(S.itemX(item, s.t) - S.goal(s)) < item.r + SLED - 1 then
 				s.taken[item.id], s.doom[item.id] = true, item
 				s.smashCount += 1
 				if roll then

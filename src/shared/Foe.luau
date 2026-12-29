@@ -82,6 +82,10 @@ local function busy(s: any, a: number, b: number, rush: boolean): number?
 	if hill then
 		return hill.to + 41
 	end
+	local fork = Track.forkOver(s.seed, a - 40, b)
+	if fork then
+		return fork.to + 41
+	end
 	-- Горячее яйцо выбрало дорогу первым: глыба ждёт, пока его довезут.
 	local egg = s.egg3at or s.egg3 and s.egg3.spec
 	if egg and b > egg.at - 60 then

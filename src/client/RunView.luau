@@ -21,6 +21,7 @@ local Trap = require(script.Parent.Trap)
 local Alive = require(script.Parent.Alive)
 local Party = require(script.Parent.Party)
 local Hatch = require(script.Parent.Hatch)
+local Track = require(Shared:WaitForChild("Track"))
 local Path = require(script.Parent.Path)
 local Leap = require(Shared:WaitForChild("Leap"))
 local Guard = require(script.Parent.Guard)
@@ -782,7 +783,7 @@ local function canBail(s: Sim.State): boolean
 	local next = Zones.list[s.zone + 1]
 	return phase == "ride" and not s.intro and not PairView.watching() and not Hop.on() and not s.swap and not Swap.on()
 		and s.d - s.from > 120 and tail <= 0 and not glide and not gate and not opening and not Arrive.on and (enterAt < 0 or clock - enterAt > 4)
-		and not (next and next.start < far) and not (s.stop and s.stop < far) and not Hills.over(s.d, far) and not Giants.busy(2) and not Giants.shown()
+		and not (next and next.start < far) and not (s.stop and s.stop < far) and not Hills.over(s.d, far) and not Track.forkOver(s.seed, s.d, far) and not Giants.busy(2) and not Giants.shown()
 end
 Hud.bail_ = function()
 	bail = 1.5
@@ -1296,6 +1297,7 @@ function RunView.update(dt: number)
 		act(dt)
 		return
 	end
+	Path.steer(s.d, s.lane, s.way, dt)
 	if takeover and not PairView.drive and not Swap.flying() and PairTape.part(PairView.reel) >= takeover then
 		assume(s)
 	end

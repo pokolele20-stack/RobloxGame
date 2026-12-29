@@ -110,7 +110,7 @@ function L.alone(seed: number, a: number, b: number, id: string): boolean
 			return false
 		end
 	end
-	return not Track.giantAt(Track.giantsOf(seed), a, b) and not Hills.over(a, b)
+	return not Track.giantAt(Track.giantsOf(seed), a, b) and not Hills.over(a, b) and not Track.forkOver(seed, a, b)
 end
 -- Сколько дороги вокруг урока освобождается от соседей. Горка и так пустая.
 function L.room(plan: Plan): (number, number)
