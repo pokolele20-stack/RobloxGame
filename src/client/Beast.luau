@@ -1530,6 +1530,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	end
 	local busy = if act and act.soft and (act.grip or aims or after) then held(act, legs, nodes, rig.index) else nil
 	local sunk, rose = a.dip or 0, a.raise or 0
+	local lying = act ~= nil and (act.lie or 0) > 0.4 -- туловище на опоре: вес не на лапах, и лапы его не поднимают
 	-- Во дворе морда, ушедшая в снег (роет, спит), приподнимается сама: иначе весь зверь взлетал с лап.
 	local soft = act ~= nil and act.soft == true
 	local nod, bow = (a.nod or 0) * exp(-dt * 7), {}
@@ -1887,23 +1888,27 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				end
 				if knee then -- во дворе колено чуть тонет, зато остальные лапы не отрываются
 					low += 0.02 * h
-				elseif not firm then
-					hard = max(hard, -low - (if act and act.soft and g.beard then 0.1 * h else 0))
+				elseif not firm and not (lying and leg) then
+					hard = max(hard, -low - (if lying then 0.2 else 0) - (if act and act.soft and g.beard then 0.1 * h else 0))
 				end
 				if still and leg and leg.tight then
 					room = min(room, low)
 				end
-				if leg and (post or not (leg.tight and low < 0)) then
+				if leg and (post or lying or not (leg.tight and low < 0)) then
 					if low < 0 or pass == 1 then
 						leg.held = if low < 0 then 0 else min((leg.held or 1) + dt / 3, 1)
 						leg.up = clamp(leg.up - (if low < 0 then low else min(leg.up * (if act and act.soft then 1 - exp(-dt * (if leg.bones[3] == "" then 40 else 14)) else relax), max(0, low - loose)) * (if still then (leg.held :: number) ^ 2 else 1)), 0, (if haul and leg.bones[3] ~= "" then 0.03 else 0.3) * h) -- в тяге стопа уже рассчитана, поправка складывала бы ногу
 					end
+				elseif lying and knee then -- лежит на брюхе: колено мнёт снег, туловище от него не поднимается
+					room = min(room, max(0, low + 0.08 * h))
 				elseif firm then
 					if not g.beard then -- шерсть на брюхе и борода чиркают по снегу, тело из-за них не подскакивает
 						room = min(room, low + 0.045 * h)
 					end
 				elseif act and act.soft and g.beard then -- борода ложится на вещь и на снег, зверя она не поднимает
 					room = min(room, low + 0.1 * h)
+				elseif lying and not leg then -- шерсть и бока чуть мнутся
+					room = min(room, low + 0.2)
 				else
 					room = min(room, if low < 0 and not leg and not knee and g.shin then low * 2 else low) -- подъём корпуса двигает колено вполовину
 				end

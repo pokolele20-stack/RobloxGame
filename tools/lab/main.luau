@@ -198,6 +198,7 @@ local function measure(id, s, big, side, seed, opt)
 				for i = 1, n do top = math.max(top, lab.top(10 + i, p) or FLOOR) end
 				gap = math.max(1.2, p.Y - top)
 			end
+			local hang = gap
 			if gap > 1.15 or act.slope and gap > 0.15 then -- стоит на краю или переезжает его: нижняя точка стопы свисла с вещи, а держит середина или пятка
 				for _, b in q.set do for i = 1, n do gap = math.min(gap, math.max(0, (lab.gap(1, 10 + i, b)))) end end
 			end
@@ -211,6 +212,7 @@ local function measure(id, s, big, side, seed, opt)
 				box = if box then { math.min(box[1], p.X), math.max(box[2], p.X), math.min(box[3], p.Z), math.max(box[4], p.Z) } else { p.X, p.X, p.Z, p.Z }
 				if q.since and t - q.since > 0.12 then
 					note("2 лапа от опоры", gap, 0.15, t, q.l.name)
+					if hang > gap + 0.01 then note("2 носок свис", hang, if big then 0.8 else 0.6, t, q.l.name) end -- сама стопа на опоре, а край висит
 					if q.vert then
 						local d = (lab.vertex(1, q.vert) - q.p) * V3(1, 0, 1)
 						if not act.drag then note("3 лапа едет", d.Magnitude, 0.12, t, q.l.name) end
@@ -230,9 +232,13 @@ local function measure(id, s, big, side, seed, opt)
 		end
 		if #legs >= 2 and not tau and not fly and (box or fr % 3 == 0) then
 			local mass = lab.mass(1) -- не кость Body: у йети она в тазу, и он висел носом вперёд, а прибор молчал
-			local seat, own = lab.low(1)
-			if seat and seat.Y - FLOOR < 0.5 and not SOFTY(m.bones[own]) then -- сел или лёг: держит и то, чем лежит
+			local seat = lab.hard(1, SOFTS(m)) -- хвост под ней не заслоняет, что зверь сидит
+			if seat and seat.Y - FLOOR < 0.5 then -- сел или лёг: держит и то, чем лежит
 				box = if box then { math.min(box[1], seat.X), math.max(box[2], seat.X), math.min(box[3], seat.Z), math.max(box[4], seat.Z) } else { seat.X, seat.X, seat.Z, seat.Z }
+			end
+			if (act.lie or 0) > 0.4 then
+				local a, b, c, d = lab.base(1, SOFTS(m), FLOOR, n)
+				if a then box = if box then { math.min(box[1], a), math.max(box[2], b), math.min(box[3], c), math.max(box[4], d) } else { a, b, c, d } end
 			end
 			if box then
 				local over = math.max(box[1] - mass.X, mass.X - box[2], box[3] - mass.Z, mass.Z - box[4])
@@ -258,8 +264,8 @@ local function measure(id, s, big, side, seed, opt)
 			local lies = false -- лежит на вещи пузом или сидит на ней: не висит
 			if all > 0.3 and not flying and #legs > 0 then
 				for i = 1, n do lies = lies or (lab.gap(1, 10 + i)) < 0.12 end
-				local seat, own = lab.low(1)
-				lies = lies or seat ~= nil and seat.Y - FLOOR < 0.12 and not SOFTY(m.bones[own])
+				local seat = lab.hard(1, SOFTS(m))
+				lies = lies or seat ~= nil and seat.Y - FLOOR < 0.12
 			end
 			hang = if all > 0.3 and not flying and #legs > 0 and not lies then hang + 1 / HZ else 0
 			note("1 висит без прыжка", hang, 0.12, t, "")
@@ -510,6 +516,12 @@ elseif mode == "strip" then
 				span = math.max(math.max(it.w, it.d) * 3.5 + body.nose + body.back, it.h * 1.6)
 			end
 			cam = CFrame.lookAt(mid + dir.Unit * span * 1.55 * num(14, 1.25), mid)
+		end
+		local ride = tonumber(string.match(view, "^f(%-?%d+)$")) -- f75: то же, но камера едет вместе со зверем, он на полкадра
+		if ride then
+			local w = math.rad(ride)
+			mid = (pet.at * CFrame.new(0, body.tall * 0.42, 0)).Position
+			cam = CFrame.lookAt(mid + (Decor.at(item.t).Rotation * V3(math.sin(w), 0.36, -math.cos(w))).Unit * math.max(body.tall, body.nose + body.back) * 1.55 * num(14, 1.25), mid)
 		end
 		lab.draw(1)
 		for j = 1, #pieces(item, WHAT) do lab.draw(10 + j) end
