@@ -8,13 +8,17 @@
 --   k:press(1, удар, держит до, место)       правая передняя лапа, -1 левая
 --   k:toy("Top", function(t) return CFrame, растяжение end)          узел вещи отвечает; из покоя выходит не раньше касания
 --   k:pose(a, b, c, d, { neck = .2 })        поза держится с b до c, входит с a, выходит к d; k:move("shake", с, длина); k:look; k:cue(с, "thud", сила)
---   k:finish(t)                              вернулся на место, своё движение вида, взгляд на хозяина
+--   t = k:descend(t, up)                     спрыгнул с вещи туда, куда смотрит (повернуться к снегу: k:bounce(..., k:away())), развернётся уже на снегу
+--   k:rear(с, наверху, удар, угол)           встал на дыбы и опустил передние; k:snow(с, середина, радиус, сила) снег из-под краёв
+--   k:finish(t)                              отдача до секунды, взгляд на хозяина, шагом на место. После него стоять нечему: лишнее время Play сам отдаёт началу (lead)
+--   k.full всё время дела: по нему считать, сколько раз повторить; k.long меньше на сдвиг начала
 -- Меры только от тела: k.h рост, k.len нога, k.foot, k.body.front, k:tip("nose"). k.kind тело (hop paw hoof heavy low hand bird fly tent), k.temper нрав, k.fan любимая вещь, k.joke редкая шутка, k.big выросший.
 -- Мерить: tools/lab/run.sh check drum. Смотреть: tools/lab/run.sh play:drum:storm_wolf; рядами: tools/lab/rows.sh drum small "storm_wolf phoenix".
 -- Всё, что собирает набор, считается от t и ничего не помнит: кто зашёл посреди сцены, видит то же.
 -- Оси сцены как в Play: x вправо от зверя, z назад, 0 его место у вещи, y от снега. Оси вещи: лицо к -z.
 local Acting = require(script.Parent.Parent.Acting)
 local Decor = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Decor"))
+local Fx = require(script.Parent.Parent.Fx)
 local Tops = require(script.Parent.Parent.Tops)
 local Walk = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Walk"))
 local YardDecor = require(script.Parent.Parent.YardDecor)
@@ -77,14 +81,41 @@ type Hill = { number | { [string]: any } }
 export type K = {
 	info: any, s: string, kind: string, temper: string, big: boolean, h: number, body: any, long: number, seed: number, rig: any, fan: boolean, air: boolean, two: boolean,
 	thing: CFrame, item: any, dir: number, legs: { any }, len: number, foot: { front: number, back: number, mid: number, half: number, wide: number, r: number, toe: number },
-	stops: { any }, hills: { any }, moves: { any }, looks: { any }, cuelist: { any }, touches: { any }, paws: { [string]: { any } }, toys: { any }, closes: { any }, hops: { any }, raws: { any }, curves: { any }, climbs: { any },
+	stops: { any }, hills: { any }, moves: { any }, looks: { any }, cuelist: { any }, touches: { any }, paws: { [string]: { any } }, toys: { any }, closes: { any }, hops: { any }, raws: { any }, curves: { any }, climbs: { any }, snows: { any }, lead: number, full: number, ended: number?, -- full: всё время дела; сколько раз что-то сделать, считать по нему, а не по long, иначе со сдвигом начала счёт другой
+	
 	dip: ((number, number, number) -> number)?, floor: ((x: number, z: number) -> number)?, draw: number?, [string]: any,
 }
+-- Поместится ли тело в точке сцены (yaw влево от взгляда), не задев других вещей и зверей за всё дело. Своя вещь не считается.
+function Kit.free(info: any, x: number, z: number, yaw: number?): boolean
+	local at = info.spot * CF(x, 0, z) * A(0, yaw or 0, 0)
+	local look, others = at.LookVector, {}
+	local w = math.atan2(-look.X, -look.Z)
+	for _, t in info.yard.list do
+		if t ~= info.thing then
+			table.insert(others, t)
+		end
+	end
+	if not Walk.fits(Walk.field(Walk.boxes(others)), info.body, at.X, at.Z, w, 0.1) then
+		return false
+	end
+	for _, k in info.yard.tracks or {} do
+		if k.role ~= info.pet.role then
+			for t = info.from, info.to, 0.25 do
+				local a, b, c = Walk.place(k, t)
+				if Walk.here(k, t) and Walk.touch(info.body, at.X, at.Z, w, k.body, a, b, c, 0.1) then
+					return false
+				end
+			end
+		end
+	end
+	return true
+end
 local K = {}
 K.__index = K
 Kit.K = K
 
-function Kit.new(info: any): K
+-- lead: сколько секунд он ещё присматривается до начала. Сцена короче своего времени стоит в конце дела, а не застывает после него (Play.act).
+function Kit.new(info: any, lead: number?): K
 	local pet, thing = info.pet, info.thing :: Decor.Thing
 	local rig = pet.rig
 	local b = rig.anim.b or require(script.Parent.Parent.Beast).ready(rig)
@@ -98,9 +129,9 @@ function Kit.new(info: any): K
 	end
 	local own = Decor.at(thing)
 	local self: any = setmetatable({
-		info = info, s = pet.s, kind = Kit.KIND[pet.s] or "paw", temper = Kit.TEMPER[pet.s] or "brave", big = pet.track.k > 1.4, h = rig.height, body = info.body, long = info.long, seed = info.seed, rig = rig,
+		info = info, s = pet.s, kind = Kit.KIND[pet.s] or "paw", temper = Kit.TEMPER[pet.s] or "brave", big = pet.track.k > 1.4, h = rig.height, body = info.body, long = info.long - (lead or 0), lead = lead or 0, full = info.long, seed = info.seed, rig = rig,
 		fan = info.fan, air = info.body.leg == 0, two = b.jump == "hop", thing = info.spot:Inverse() * CF(own.X, 0, own.Z) * own.Rotation, item = Decor.items[thing.id], dir = if info.seed % 2 == 0 then 1 else -1, legs = legs,
-		len = if legs[1] then legs[1].len else rig.height * 0.35, foot = f :: any, stops = { { 0, 0, 0, y = 0, yaw = 0 } }, hills = {}, moves = {}, looks = {}, cuelist = {}, touches = {}, paws = {}, toys = {}, closes = {}, hops = {}, raws = {}, curves = {}, climbs = {},
+		len = if legs[1] then legs[1].len else rig.height * 0.35, foot = f :: any, stops = { { 0, 0, 0, y = 0, yaw = 0 } }, hills = {}, moves = {}, looks = {}, cuelist = {}, touches = {}, paws = {}, toys = {}, closes = {}, hops = {}, raws = {}, curves = {}, climbs = {}, snows = {},
 	}, K)
 	if #legs == 0 or self.air then
 		f.front, f.back, f.wide = -0.2 * rig.height, 0.2 * rig.height, 0.1 * rig.height
@@ -216,6 +247,14 @@ function K:go(t: number, x: number, z: number, yaw: number?, rate: number?, y: n
 		return s[1]
 	end
 	table.insert(self.stops, { s[1] + time, x, z, y = y or s.y, yaw = s.yaw + Walk.wrap((yaw or s.yaw) - s.yaw) })
+	return s[1] + time
+end
+-- Поворачивается на месте переступая, как на зов хозяина, и подходит к точке.
+function K:spin(t: number, x: number, z: number, yaw: number): number
+	self:wait(t)
+	local s = self:last()
+	local time = max(0.35, 0.25 + 0.36 * abs(yaw - s.yaw), V3(x - s[2], 0, z - s[3]).Magnitude / (self.body.speed * 0.8) * 1.25)
+	table.insert(self.stops, { s[1] + time, x, z, y = s.y, yaw = yaw })
 	return s[1] + time
 end
 -- Влезает или слезает шагом: высота и наклон тела по тому, что под передними и задними лапами. y: на какой высоте встанет.
@@ -400,6 +439,21 @@ function K:paw(l: any, from: number, to: number, points: { { any } })
 	local mid = min(0.22, (to - from) * 0.25)
 	self:pose(from - 0.12, from + mid, to - mid, to + 0.12, { shift = -0.03 * l.side, roll = 0.03 * l.side, slide = if l.front then 0.02 else -0.02 })
 end
+-- Встаёт на дыбы: с секунды a поднимается, к b наверху, в hit передние лапы снова внизу. angle: насколько. busy: эту лапу ведёт уже кто-то другой.
+function K:rear(a: number, b: number, hit: number, angle: number, busy: { [any]: boolean }?)
+	self:pose(a - 0.12, a + 0.08, a + 0.1, a + 0.28, { pitch = -0.12 * angle, lift = -0.05, neck = -0.15 })
+	self:pose(a + 0.05, b, max(b, hit - 0.16), hit, { pitch = angle, hinge = -1, tail = -0.2, arms = 1, spread = 1, beat = 0.6 })
+	for _, l in self.legs do
+		if l.front and #self.legs > 2 and not (busy and busy[l]) then
+			local function up(now: number): Vector3
+				return self:home(l, now) + V3(0, 0.75 * self.len + self.len * angle * 0.6 + 0.12 * self.len * sin(now * 9 + l.side), -0.25 * self.len)
+			end
+			self:paw(l, a + 0.02, hit + 0.02, { { max(a + 0.2, b - 0.05), up, -0.8 }, { max(b, hit - 0.14), up, -0.8 }, { hit, function(now: number): Vector3
+				return self:home(l, now)
+			end, 0 } })
+		end
+	end
+end
 function K:home(l: any, t: number): Vector3
 	return self.path(t).at * V3(l.a.X, 0, l.a.Z)
 end
@@ -458,24 +512,45 @@ function K:notice(short: boolean?): number
 	self:pose(0.6, 0.85, 1, 1.2, { neck = -0.1, look = -0.35 * dir, tilt = -0.15 * dir })
 	return if short then 0.9 else 1.05
 end
--- Дело сделано: своё движение вида, взгляд на хозяина. Возвращается на место и мордой к вещи. from: с какой секунды свободен.
-function K:finish(from: number)
+-- Дело сделано: отдача, взгляд на хозяина, шагом на место и мордой к вещи. from: с какой секунды свободен. Дольше секунды после главного мига не стоит: остаток времени сцена берёт себе в начало.
+function K:finish(from: number): number
 	local s = self:last()
+	local far, turn = V3(s[2], 0, s[3]).Magnitude, abs(Walk.wrap(s.yaw))
 	local t = from
-	if abs(s[2]) + abs(s[3]) > 0.05 or abs(Walk.wrap(s.yaw)) > 0.05 then
-		t = self:go(from, 0, 0, 0, 1, 0)
+	if far > 0.05 or turn > 0.05 then
+		self:wait(from)
+		t = from + max(0.35, far / (self.body.speed * 0.6) * 1.25, 0.25 + 0.34 * turn) -- поворот как у зверя, которого позвали
+		table.insert(self.stops, { t, 0, 0, y = 0, yaw = s.yaw - Walk.wrap(s.yaw) })
 	end
-	local hello = self.info.pet.part.hello
-	local first = hello[1 + self.seed % #hello]
-	local room = self.long - from - 0.4
-	if room > first[3] * 0.85 then
-		self:move(first[1], from + 0.1, min(first[3], room), 0.85 * (first[4] or 1), first[5])
-	elseif room > 0.7 then -- своё не успеть: коротко кивнул набок
-		self:move("tilt", from + 0.1, min(1.3, room), 0.8)
+	local calm = max(from + 0.8, t)
+	if turn < 1 then
+		self:move(if self.kind == "heavy" or self.temper == "proud" or self.temper == "stern" then "tilt" else "shake", from, 0.95, 0.8)
+	else -- голова поворачивается первой, хвост последним
+		self:pose(from, from + 0.3, t - 0.3, t + 0.2, { ears = 0.4, tail = 0.35, neck = 0.08 })
+		self:move("yard_wag", t - 0.45, 0.8, 0.7)
 	end
 	self:look(from, "owner", 0.95)
+	self.ended = calm
 	self:wait(max(t, self.long))
-	return t
+	return calm
+end
+-- Спрыгивает туда, куда смотрит, и разворачивается уже на снегу (finish). Стоит на вещи мордой от неё: поворот до того делает K:away. Возвращает секунду касания.
+function K:descend(t: number, up: number): number
+	local s = self:last()
+	local away = abs(Walk.wrap(s.yaw)) > 1.6
+	local z = if away then max(0, self.body.back - self.body.front - 0.2) else 0
+	if z > 0 and not Kit.free(self.info, 0, z, s.yaw) then
+		z = 0
+	end
+	return self:leap(t, 0, z, 0, up, s.yaw)
+end
+-- На сколько повернуться на вещи, чтобы спрыгнуть мордой вперёд. 0: сзади тесно, спрыгнет задом.
+function K:away(): number
+	return if Kit.free(self.info, 0, max(0, self.body.back - self.body.front - 0.2), math.pi) then self.dir * math.pi * 0.97 else 0
+end
+-- Снег из-под краёв вещи в секунду at: middle середина, r радиус (оси сцены).
+function K:snow(at: number, middle: Vector3, r: number, power: number)
+	table.insert(self.snows, { at, middle, r, power })
 end
 
 ---------------------------------------------------------------------------
@@ -531,11 +606,30 @@ local function compile(hills: { any }, curves: { any }): { any }
 	return keys
 end
 
+-- Снег веером из-под краёв. Издали не видно, не сыплется.
+local SNOW = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("E3F0FF"), size = 1, life = 0.55, speed = 9, smoke = true, spread = 50, gravity = 16 }
+local function burst(at: Vector3, r: number, power: number)
+	if (workspace.CurrentCamera.CFrame.Position - at).Magnitude > 110 then
+		return
+	end
+	local o = table.clone(SNOW)
+	o.size, o.speed = 0.6 + 0.5 * power, 6 + 5 * power
+	for i = 1, 5 do
+		Fx.burst(CF(at) * A(0, i * 1.257, 0) * CF(0, 0.3, -r), math.floor(2 + 3 * power), o)
+	end
+end
 -- Из всего собранного получается сцена для YardLife.
 function K:done(): any
 	local info = self.info
 	local pet = info.pet
 	local act = pet.act
+	local lead = self.lead
+	if lead > 0 then -- присматривается: вытянул шею, понюхал, отвёл голову
+		local dir = self.dir
+		self:pose(-lead, -lead + 0.35, -0.3, 0.15, { neck = -0.12, slide = -0.012, ears = 0.3 })
+		self:pose(-lead * 0.75, -lead * 0.5, -lead * 0.45, -lead * 0.15, { tilt = 0.24 * dir, look = 0.12 * dir, tail = 0.2 })
+		self:move("yard_wag", -lead + 0.1, lead + 0.2, 0.5)
+	end
 	local base = Acting.path(self.stops)
 	self.base = base
 	local hops, own = self.hops, info.spot :: CFrame
@@ -576,8 +670,15 @@ function K:done(): any
 	end
 	local world = act.base * own
 	local toy: any, tried = nil, false
-	local touches, paws = self.touches, self.paws
+	local touches, paws, snows = self.touches, self.paws, self.snows
+	local before: number? = nil
 	local function step(t: number, _: number)
+		for _, q in snows do
+			if before and before < q[1] and t >= q[1] and t - q[1] < 0.3 then
+				burst(world * q[2], q[3], q[4])
+			end
+		end
+		before = t
 		if #self.toys > 0 and not tried then
 			tried, toy = true, YardDecor.toy(info.yard.player, thing)
 		end
@@ -633,18 +734,39 @@ function K:done(): any
 		end
 	end
 	local raws = self.raws
+	local keys = compile(self.hills, self.curves)
+	for _, q in keys do
+		q[1] += lead
+	end
+	for _, q in self.moves do
+		q.at += lead
+	end
+	for i, q in self.looks do
+		q[1] = if i == 1 and q[1] <= 0 then 0 else q[1] + lead
+	end
+	for _, q in self.cuelist do
+		q[1] += lead
+	end
 	return {
-		moves = self.moves, keys = compile(self.hills, self.curves), path = path, ground = if self.air and not self.stands then nil else ground, look = self.looks, cues = self.cuelist,
+		moves = self.moves, keys = keys, look = self.looks, cues = self.cuelist, ended = (self.ended or self.long) + lead,
+		path = function(t: number): Acting.Place
+			return path(max(0, t - lead))
+		end,
+		ground = if self.air and not self.stands then nil else function(x: number, z: number, t: number): number
+			return ground(x, z, t - lead)
+		end,
 		raw = if #raws > 0 then function(t: number, w: number, out: { [string]: Vector3 })
 			local own2 = {}
 			for _, f in raws do
-				f(t, own2)
+				f(t - lead, own2)
 			end
 			for name, v in own2 do
 				out[name] = (out[name] or Vector3.zero) + v * w
 			end
 		end else nil,
-		step = step,
+		step = function(t: number, dt: number)
+			step(t - lead, dt)
+		end,
 		stop = function()
 			act.aims, act.grip, act.close = nil, nil, nil
 			if toy then

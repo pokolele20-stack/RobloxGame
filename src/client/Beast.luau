@@ -1523,7 +1523,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			local wide = l.a.X - l.h.X
 			local deep = -max(0.2, goal.X * goal.X + goal.Y * goal.Y - wide * wide) ^ 0.5
 			local dist = clamp(Vector2.new(deep, goal.Z).Magnitude, abs(l.l1 - l.l2) + 0.05, (l.l1 + l.l2) * (if haul then 0.998 else 2))
-			if act and act.soft and l.down and hold > 0.99 and not tau then
+			if act and act.soft and l.down and hold > 0.99 and not tau and act.legs[l.name] and act.legs[l.name].on then -- лапа в воздухе корпус вниз не тянет
 				lack = max(lack, dist - (l.l1 + l.l2) * 0.985)
 			end
 			-- Столбовая нога без щиколотки: согнутое колено кренит всю ступню. Стоя, она не гнётся, а уходит вверх под мех.
