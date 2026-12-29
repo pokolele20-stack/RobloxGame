@@ -2,11 +2,12 @@
   base 1            снять дорогу мира 1 (нужны RBX_KEY_FILE, WEB, черновик)
   studio 1 [id,..]  каждый предмет с четырёх сторон (сторона игрока первая) -> out/preview/ob1_studio.jpg
   road 1 [кадр,..]  предметы на дороге по obst_plan.py -> out/preview/ob1_road.jpg
+  SHOW=<папка>      класть кадры и урезанные kits.json, geo.json туда: без неё затрёт полные в out/preview
   real 1            те же кадры, но модели настоящие, из черновика места -> out/preview/ob1_real.jpg"""
 import sys, json, math, pathlib, subprocess, os, glob
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-root = pathlib.Path(__file__).resolve().parents[2]; out = root / 'out/preview'; models = root / 'out/models'; os.chdir(root); sys.path.insert(0, str(root / 'tools/preview'))
+root = pathlib.Path(__file__).resolve().parents[2]; out = root / os.environ.get('SHOW', 'out/preview'); models = root / 'out/models'; os.chdir(root); sys.path.insert(0, str(root / 'tools/preview'))
 WORLDS = ('snow', 'pine', 'crystal', 'desert', 'candy', 'lava', 'shroom', 'space')
 GROUND = ('D3E3F1', '9BE36A', 'CDB8FF', 'FFD98A', 'FFC4E6', '6B4A4A', '4E8C86', '4B4F9E'); SKY = ('8FD3FF', '7CC8FF', 'A78BFF', 'FFC98A', 'FFB3E1', 'FF8A5C', '2B3A7A', '1A1640'); FOG = ('CFEBFF', 'BDEBC8', 'D8C6FF', 'FFE6BF', 'FFE0F3', '8A3B2C', '31507A', '2B2260')
 def mat(c): M = np.eye(4); M[:3, 3] = c[:3]; M[:3, :3] = np.array(c[3:12]).reshape(3, 3); return M

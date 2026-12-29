@@ -72,7 +72,7 @@ local c: any = nil -- нынешняя сцена
 local weight, twist = 0, nil :: number?
 
 -- Земля нового мира позади ворот, далеко от дороги: камера смотрит вбок, и земля прежнего мира не должна торчать за сценой. Плита одна, собрана при запуске игры.
-local rug = Make.part(V3(1100, 4, 520), CFrame.new(0, -500, 0), Color3.new(1, 1, 1), nil :: any)
+local rug = Make.part(V3(1100, 0.5, 520), CFrame.new(0, -500, 0), Color3.new(1, 1, 1), nil :: any)
 rug.CastShadow = false
 local function cover()
 	local z = Zones.list[c.index]

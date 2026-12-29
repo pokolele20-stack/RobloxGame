@@ -103,7 +103,7 @@ local function road(show: Show, a: number, b: number)
 		local even = i % 4 < 2
 		local dip = if i % 2 == 0 then 0 else -0.04
 		local row: Row = { d = d + STEP / 2, parts = {}, mid = mid, spin = V(math.sin(d) * 1.1, math.cos(d * 1.7) * 0.5, math.sin(d * 2.3) * 1.3) }
-		slab(show, row, V(HALF * 2 + 2, 4, long + 1), mid * CFrame.new(0, -2 + dip, 0), hex(if even then look.a else look.b), true)
+		slab(show, row, V(HALF * 2 + 2, 4, long + 1), mid * CFrame.new(0, -2 + dip, 0), TrackView.tone(hex(look.a):Lerp(hex(look.b), 0.5), d, 0), true)
 		for lane = -1, 1, 2 do
 			if i % 2 == 0 then
 				slab(show, row, V(0.9, 0.2, 7), mid * CFrame.new(lane * HALF / 3, 0.02, 0), hex(look.dash))

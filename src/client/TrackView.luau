@@ -189,19 +189,25 @@ end
 -- Цвет дороги в этом месте: у границы миров кусок красится целиком.
 TV.FAR = HALF + 670 -- середина дальней земли от дороги
 function TV.farAt(index: number): number
-	return -5.1 + 0.07 * index
+	return -3.15 + 0.05 * index
 end
 function TV.ground(d: number): Color3
 	return zoneOf(math.floor(d / Track.CHUNK) * Track.CHUNK).ground
 end
+-- Плавный оттенок земли вдоль пути: соседние плиты почти одного цвета, стык между ними не виден. salt: свой узор у дороги и у каждой обочины.
+function TV.tone(color: Color3, d: number, salt: number): Color3
+	local n = math.noise(d / 170, salt * 7.3) * 0.11
+	return if n < 0 then color:Lerp(Color3.new(0, 0, 0), -n) else color:Lerp(Color3.new(1, 1, 1), n)
+end
+local LEVEL = 0.4 -- полотно почти одного цвета, ему хватает меньшей ступеньки, чем бортику: ступенька видна чертой
 -- Плита дороги с бордюрами, i: которая в куске. Плитки лежат внахлёст: каждая вторая чуть ниже, а бортик ещё и чуть дальше от дороги, иначе стык мерцает.
 local function plate(chunk: Chunk, i: number)
 	local from = chunk.index * Track.CHUNK
 	local z, even = zoneOf(from), i % 2 == 0
 	local dip = if even then 0 else -0.05
-	local color = if even then z.ground else z.ground:Lerp(Color3.new(0, 0, 0), 0.055)
+	local color = TV.tone(z.ground, from + (i + 0.5) * SEG, 0)
 	local at = Path.frame(from + (i + 0.5) * SEG)
-	local road, new = slab(chunk, "road", Vector3.new(HALF * 2 + 2, 5, SEG + 1.4), at * CFrame.new(0, -2.5 + dip, 0), color)
+	local road, new = slab(chunk, "road", Vector3.new(HALF * 2 + 2, 5, SEG + 1.4), at * CFrame.new(0, -2.5 + dip * LEVEL, 0), color)
 	tint(road, new, color)
 	-- Штрихи полос: по ним видно скорость.
 	for lane = -1, 1, 2 do
@@ -209,6 +215,45 @@ local function plate(chunk: Chunk, i: number)
 	end
 	for side = -1, 1, 2 do
 		slab(chunk, "curb", Vector3.new(3.4, 4.4, SEG + 1.2), at * CFrame.new(side * (HALF + 2.2 - dip), -0.8 + dip, 0), if even then z.edge else Color3.new(1, 1, 1))
+	end
+end
+
+-- Пятна земли вразброс: на дороге и на обочине своего тона, а у границы миров цвета соседнего мира, чем ближе к ней, тем гуще.
+local SHAPES = { "blot_a", "blot_b", "blot_c", "blot_d" }
+local BLEND = 130 -- на столько studs до ворот и после них земля смешана
+local function blots(chunk: Chunk, from: number, free: (number, number) -> boolean)
+	local rand = Track.rng(chunk.index * 97 + 23) -- свой ряд чисел: остальной декор стоит где стоял
+	local here = zoneOf(from)
+	local hem, other = nil, nil :: Zones.Zone?
+	for i, zone in Zones.list do
+		if i > 1 and math.abs(from + Track.CHUNK / 2 - zone.start) < Track.CHUNK / 2 + BLEND then
+			hem, other = zone.start, if from < zone.start then zone else Zones.list[i - 1]
+		end
+	end
+	for i = 1, if hem then 100 else 16 do
+		breathe()
+		local d, road = from + rand() * Track.CHUNK, i % 2 == 0
+		local side = if rand() < 0.5 then -1 else 1
+		local x = side * (if road then rand() * (HALF - 9) else HALF + 15 + rand() * 62)
+		local shape, turn, k = SHAPES[1 + math.floor(rand() * #SHAPES)], rand(), 0.75 + rand() * 0.6
+		local dark, mix = rand() < 0.6, rand()
+		local close = if hem then math.max(0, 1 - math.abs(d - hem) / BLEND) else 0
+		local base = if other and mix < close * 0.85 then other else here
+		if i > 16 and base == here or not free(d, x) then
+			continue
+		end
+		local color = if road then base.ground else base.side
+		if base == here then
+			color = color:Lerp(if dark then Color3.new(0, 0, 0) else Color3.new(1, 1, 1), 0.05 + 0.045 * turn)
+		end
+		-- Дорога гнётся, поэтому вдоль неё пятно не длиннее плиты.
+		local model = decor(chunk, shape, nil, Path.frame(d, x, if road then 0 else -2.4) * CFrame.Angles(0, (if turn < 0.5 then 0 else math.pi) + (turn % 0.5 - 0.25) * 1.2, 0), k, false)
+		for _, part in model:GetChildren() do
+			if part:IsA("MeshPart") then
+				part.TextureID = ""
+				part.Color = color
+			end
+		end
 	end
 end
 
@@ -261,7 +306,7 @@ local function build(index: number, chunk: Chunk)
 	local z = zoneOf(from)
 	local rand = Track.rng(index * 131 + 7)
 	local items = pieces(index)
-	local gaps = {}
+	local gaps: { { number } } = {}
 	for _, list in { items, pieces(index - 1) } do -- длинный обрыв и плиты над лавой заходят из прошлого куска
 		for _, item in list do
 			if (item.kind == "gap" or item.model == "slab") and not goneNow[item.id] then
@@ -296,20 +341,32 @@ local function build(index: number, chunk: Chunk)
 		for _, g in gaps do
 			hole = if mid > g[1] and mid < g[2] then g else hole
 		end
-		local even = i % 2 == 0
-		local dip = if even then 0 else -0.05
+		local dip = if i % 2 == 0 then 0 else -0.05
 		if hole then
 			table.insert(chunk.holes, { from = hole[1], to = hole[2], i = i })
 		elseif not (hill and mid > hill.a and mid < hill.foot) then
 			plate(chunk, i)
 		end
 		for side = -1, 1, 2 do
-			slab(chunk, "land", Vector3.new(150, 6, SEG + 3), at * CFrame.new(side * (HALF + 78), -5.4 + dip, 0), if even then z.side else z.side:Lerp(z.ground, 0.12)).CastShadow = false
+			slab(chunk, "land", Vector3.new(150, 6, SEG + 3), at * CFrame.new(side * (HALF + 78), -5.4 + dip * LEVEL, 0), TV.tone(z.side:Lerp(z.ground, 0.06), mid, side)).CastShadow = false
 		end
 	end
-	-- Дальше обочины земля до самого горизонта: одна плита на кусок с каждой стороны. Нахлёст закрывает повороты, на границе миров новый мир лежит поверх прежнего: из него не видно чужой земли.
+	blots(chunk, from, function(d: number, x: number): boolean
+		if hill and d > hill.a - 14 and d < hill.foot + 14 then
+			return false
+		end
+		for _, g in gaps do
+			if d > g[1] - 34 and d < g[2] + 16 then
+				return false
+			end
+		end
+		return true
+	end)
+	-- Дальше обочины земля до самого горизонта: одна плита на кусок с каждой стороны. Тонкая: на холмах куски стоят ступенькой, и торец толстой плиты темнел полосой. Нахлёст закрывает повороты, на границе миров новый мир лежит поверх прежнего: из него не видно чужой земли.
+	-- Первая плита мира начинается ровно у ворот: иначе её край вылезал углом на землю прежнего.
+	local ahead = if from > 0 and zoneOf(from - Track.CHUNK) ~= z then 130 else 0
 	for side = -1, 1, 2 do
-		local far = slab(chunk, "far", Vector3.new(1100, 4, Track.CHUNK + 260), Path.frame(from + Track.CHUNK / 2, side * TV.FAR, TV.farAt(Zones.indexAt(math.max(0, from + 60))), true), z.side:Lerp(z.ground, 0.06))
+		local far = slab(chunk, "far", Vector3.new(1100, 0.5, Track.CHUNK + 260), Path.frame(from + Track.CHUNK / 2 + ahead, side * TV.FAR, TV.farAt(Zones.indexAt(math.max(0, from + 60))), true), z.side:Lerp(z.ground, 0.06))
 		far.CastShadow = false
 	end
 	-- Вал вдоль дороги, у пропасти его нет.

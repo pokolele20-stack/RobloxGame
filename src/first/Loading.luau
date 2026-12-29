@@ -21,7 +21,7 @@ local DRESS = 30 -- столько ждём одежду персонажа
 
 -- Новичку. FILM и CAVE: всё, что видно в фильме, его ждёт полоса. Лагерь, первое яйцо и дорога качаются, пока фильм идёт.
 local FILM = { "yeti_king", "egg_snow", "intro_hat", "sled_husky", "inferno_dragon", "astral_leviathan", "spirit_stag", "storm_wolf", "clod_a", "clod_b", "start_gate", "board", "lantern", "flag", "fence",
-	"snow_a", "snow_b", "snow_c", "snow_side", "snow_side2", "snow_bit1", "snow_bit2", "mount_a", "mount_b", "coin", "ramp", "boost", "flag_gold" }
+	"snow_a", "snow_b", "snow_c", "snow_side", "snow_side2", "snow_bit1", "snow_bit2", "mount_a", "mount_b", "coin", "ramp", "boost", "flag_gold", "blot_a", "blot_b", "blot_c", "blot_d" }
 local CAVE = { "den", "den_face", "den_shell", "den_wall", "den_spike", "den_rock", "sled_start", "chest", "snow_o1", "snow_o2", "snow_r", "snow_s", "snow_big", "snowball", "cave", "nest" }
 -- Всем остальным: лагерь. Полноту стережёт around(): он проходит по тому, что правда стоит вокруг.
 local CAMP = { "start_gate", "campfire", "lodge", "cabin", "garage", "stall", "podium", "board", "nest", "fence", "lantern", "flag", "sign", "yeti_king", "cave", "sled_crystal",

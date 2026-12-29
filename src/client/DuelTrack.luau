@@ -81,7 +81,7 @@ local function build(lane: Lane, chunk: Chunk)
 		local dip = if even then 0 else -0.05
 		local at, long = Path.frame(mid), reach(a, a + long1, 0)
 		if not (pit and mid > pit[1] and mid < pit[2]) then
-			local color = if even then z.ground else z.ground:Lerp(Color3.new(0, 0, 0), 0.055)
+			local color = TrackView.tone(z.ground, mid, 0)
 			local road, new = slab("road", Vector3.new(HALF * 2 + 2, 5, long + 1.4), at * CFrame.new(0, -2.5 + dip, 0), color)
 			TrackView.tint(road, new, color)
 			for k = -1, 1, 2 do
@@ -96,7 +96,7 @@ local function build(lane: Lane, chunk: Chunk)
 	for i = 0, CHUNK / SEG / 2 - 1 do
 		local a = from + i * SEG * 2
 		local even = i % 2 == 0
-		local at, long, color = Path.frame(a + SEG, 0, if even then -5.4 else -5.45), reach(a, a + SEG * 2, 0), if even then z.side else z.side:Lerp(z.ground, 0.12)
+		local at, long, color = Path.frame(a + SEG, 0, if even then -5.4 else -5.45), reach(a, a + SEG * 2, 0), TrackView.tone(z.side:Lerp(z.ground, 0.06), a + SEG, lane.side)
 		for _, k in lane.outer do
 			slab("land", Vector3.new(150, 6, long + 6), at * CFrame.new(k * (HALF + 78), 0, 0), color).CastShadow = false
 		end
@@ -105,7 +105,7 @@ local function build(lane: Lane, chunk: Chunk)
 		end
 	end
 	for _, k in lane.outer do
-		slab("far", Vector3.new(1100, 4, CHUNK + 260), Path.frame(from + CHUNK / 2, k * (HALF + 670), -4.55), z.side:Lerp(z.ground, 0.06)).CastShadow = false
+		slab("far", Vector3.new(1100, 0.5, CHUNK + 260), Path.frame(from + CHUNK / 2, k * (HALF + 670), -2.8), z.side:Lerp(z.ground, 0.06)).CastShadow = false
 	end
 	local rare = lane.side == 2 -- у соперника украшений и теней меньше: он дальше от глаз
 	-- Вал: снаружи свой, посередине у каждого мира своя половина, лицом к своей дорожке.

@@ -222,7 +222,7 @@ function Camp.build()
 	for i = 0, 18 do
 		local long = if i == 18 then 16 else 20
 		local z = 186 - i * 20 - long / 2
-		local road = firm(Make.part(Vector3.new(44, 0.6, long), CFrame.new(0, 0.05, z), if i % 2 == 0 then c("CFDDEA") else c("BFD0E1"), folder))
+		local road = firm(Make.part(Vector3.new(44, 0.6, long), CFrame.new(0, 0.05, z), TrackView.tone(c("C7D7E6"), z, 3), folder))
 		TrackView.studs(road, road.Color)
 		for side = -1, 1, 2 do
 			firm(Make.part(Vector3.new(3, 2.2, long), CFrame.new(side * 23.5, 0.15, z), if i % 2 == 0 then c("C8423C") else c("E9EEF3"), folder))
@@ -241,7 +241,7 @@ function Camp.build()
 	for i = 0, 24 do
 		local d = i * 20 + 10
 		local at = Path.frame(d)
-		local road = Make.part(Vector3.new(Balance.TRACK_HALF * 2 + 2, 5, 21.4), at * CFrame.new(0, -2.55, 0), if i % 2 == 0 then c("D3E3F1") else c("C6D9EA"), folder)
+		local road = Make.part(Vector3.new(Balance.TRACK_HALF * 2 + 2, 5, 21.4), at * CFrame.new(0, -2.55, 0), TrackView.tone(c("D3E3F1"), d, 0), folder)
 		road.Name = "Far"
 		for side = -1, 1, 2 do
 			Make.part(Vector3.new(3.4, 3.6, 21.2), at * CFrame.new(side * (Balance.TRACK_HALF + 2.2), -0.45, 0), if i % 2 == 0 then c("5FB8FF") else Color3.new(1, 1, 1), folder).Name = "Far"
@@ -277,7 +277,7 @@ function Camp.build()
 			local q = slope * Vector3.new(bend(b), 0, -b * LONG / math.cos(pitch))
 			local at = CFrame.lookAt((p + q) / 2, q, slope.UpVector)
 			local long = (q - p).Magnitude + 5
-			Make.part(Vector3.new(Balance.TRACK_HALF * 2 + 2, 5, long), at * CFrame.new(0, -2.55, 0), if i % 2 == 0 then c("D3E3F1") else c("C6D9EA"), vista).CastShadow = false
+			Make.part(Vector3.new(Balance.TRACK_HALF * 2 + 2, 5, long), at * CFrame.new(0, -2.55, 0), TrackView.tone(c("D3E3F1"), 500 + a * LONG, 0), vista).CastShadow = false
 			for side = -1, 1, 2 do
 				Make.part(Vector3.new(3.4, 3.6, long), at * CFrame.new(side * (Balance.TRACK_HALF + 2.2), -0.45, 0), if i % 2 == 0 then c("5FB8FF") else Color3.new(1, 1, 1), vista).CastShadow = false
 			end

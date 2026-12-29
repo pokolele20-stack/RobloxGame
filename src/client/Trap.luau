@@ -29,6 +29,7 @@ export type Sled = { d: number, x: number, y: number, v: number, front: number, 
 
 Trap.BEAM = { snow = "ob_snow_beam", pine = "ob_root_arch", crystal = "ob_crystal_beam", desert = "ob_desert_beam", candy = "ob_candy_beam", lava = "ob_lava_beam", shroom = "ob_shroom_beam", space = "ob_space_beam" }
 local RAY = { [3] = "FF9BF2", [8.5] = "8CFFF4" } -- высота луча и его цвет, как у излучателя
+local VEIL = 8 -- на столько вверх затянуто светом над верхним лучом
 
 -- Ставит модель. d и x: место на дороге, y: выше неё, yaw: поворот, long: сколько она занимает вперёд.
 local breathe: () -> () = function() end -- стройка раздаётся по кадрам (TrackView)
@@ -223,6 +224,10 @@ local function rays(view: any, item: Track.Item, high: number)
 		part.Transparency = if i == 1 then 0 else 0.45
 		view.beams[i] = part
 	end
+	-- Занятая сторона затянута светом: нижний луч до земли, верхний вверх. Где пусто, туда и ехать.
+	local veil = Make.part(V(1, 1, 0.3), AWAY, hex(RAY[high]), Alive.box(view), Enum.Material.Neon)
+	veil.CastShadow, veil.Transparency = false, 1
+	view.veil = veil
 	view.sparks = dust(view, Path.frame(item.d, 0, high), { color = hex(RAY[high]), color2 = WHITE, size = 0.8, life = 0.5, speed = 9, rate = 0, glow = 1 })
 end
 function BUILD.log(view, item, z)
@@ -267,6 +272,11 @@ local function shine(view: any, item: Track.Item, t: number, dt: number, sled: S
 		part.CFrame = if u > 0 then Path.frame(item.d, 0, view.high) else AWAY
 		part.Transparency = if i == 1 then 1 - e else 1 - 0.5 * e
 	end
+	local w = if view.lit then clamp((t - view.lit - 0.25) / 0.4, 0, 1) else 0
+	local tall = (if view.high > 5 then VEIL else view.high) * w * (2 - w)
+	view.veil.Size = V(reach * 2, math.max(0.1, tall), 0.3)
+	view.veil.CFrame = if w > 0 then Path.frame(item.d, 0, view.high + (if view.high > 5 then tall else -tall) / 2) else AWAY
+	view.veil.Transparency = 0.66 + 0.05 * sin(t * 9)
 	view.sparks.Rate = if u > 0 and u < 1 then 90 else 0
 	view.sparks.Enabled = u > 0 and u < 1
 end
