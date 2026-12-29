@@ -221,10 +221,10 @@ function Acts.strike(k: any, t: number, goal: Vector3, yaw: number, top: number,
 		local back = max(-l.a.Z + reach, 0.3 - Touch.front(k, top, 1.6))
 		local p = goal + look * V3(-l.a.X * 0.8, 0, back)
 		local ready = Acts.walk(k, t, p.X, p.Z, 1, 0.8, yaw)
-		local hit = ready + 0.5 + 0.012 * k.h
+		local hit = ready + 0.58 + 0.012 * k.h
 		local up = clamp((goal.Y - 0.6 * len) / max(1, k.foot.back - k.foot.front), 0, 0.55)
 		if up > 0.08 and #k.legs >= 4 then
-			k:rear(ready, hit - 0.24, hit + 0.12, up + 0.1, { [l] = true })
+			k:rear(ready + 0.12, hit - 0.24, hit + 0.12, up + 0.1, { [l] = true })
 		else
 			k:pose(ready, hit - 0.15, hit - 0.1, hit + 0.02, { pitch = 0.08, slide = 0.04, neck = 0.14, lift = 0.01 })
 		end
@@ -376,7 +376,7 @@ end
 function Acts.recoil(k: any, t: number, far: number): number
 	local s = k:last()
 	local yaw = s.yaw
-	local back = Acts.room(k, s[2], s[3], yaw, far)
+	local back = Acts.room(k, s[2], s[3], yaw, if k.air then far else min(far, 2.2))
 	local p = V3(s[2], 0, s[3]) + A(0, yaw, 0) * V3(0, 0, back)
 	if k.air then
 		k:wait(t)
@@ -386,7 +386,7 @@ function Acts.recoil(k: any, t: number, far: number): number
 	elseif back < 0.3 then
 		return t + 0.2
 	end
-	local stop = k:skid(t, 0.3 + 0.06 * back, p.X, p.Z, yaw)
+	local stop = k:skid(t, max(0.3 + 0.06 * back, back / 3), p.X, p.Z, yaw)
 	k:cue(t + 0.05, "skid", 0.6)
 	k:snow(t + 0.08, (V3(s[2], 0.1, s[3]) + p) / 2, 1.4, 0.7)
 	k:pose(t - 0.03, t + 0.1, stop - 0.05, stop + 0.25, { pitch = 0.16, neck = 0.2, lift = -0.05, ears = 0.8, jaw = -0.35, F = { 0, -0.3, 0 }, B = { 0, -0.25, 0 } })
