@@ -107,7 +107,7 @@ local function reach(g: G, w: number, t: number)
 	local to = road:VectorToObjectSpace(final - s)
 	local last = Vector3.new(to.X, to.Y, -to.Z)
 	-- Попал: кристаллы разлетелись о сани, клешню отбрасывает тем же путём назад.
-	local back = if data.smash then 1 - (1 - math.clamp((t - data.smash) / 0.34, 0, 1)) ^ 3 else 0
+	local back = if data.smash then 1 - (1 - math.clamp((t - data.smash :: number) / 0.34, 0, 1)) ^ 3 else 0
 	local u = going(t) * (1 - back)
 	local way = world(sweep(u, last.Unit))
 	local wrist = c.Position:Lerp(s + way * ((l1 + l2) * (0.72 + 0.22 * step(t, -0.9, WIND)) * (1 - u) + math.min(last.Magnitude, (l1 + l2) * 0.995) * u), w)

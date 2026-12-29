@@ -95,7 +95,21 @@ check("каждый получил своё", Cur.Get(a, "Coins") - cash == r.da
 check("рекорд друга не тронут", db.Best == others) check("все свободны", idle(a) and idle(b))
 
 -- Горячее яйцо после смены: рулит друг, поэтому держит и ловит яйцо хозяин, а ответ вписывает в ленту друг
+-- Яйцо здесь кладётся руками, мимо Egg3.place, поэтому трасса берётся та, где там, где оно катится, нет великана, дикого зверя и развилки: с ними оно не катится.
+local quiet = 0
+do
+	local from = Hills.list[1].lip
+	local to = from + 10 * require(RS.Shared.Balance).paceAt(from)
+	local function free(seed)
+		if Track.giantAt(Track.giantsOf(seed), from, to) or Track.forkBusy(seed, from, to) then return false end
+		for _, w in Track.wildOf(seed) do if w.pet ~= "" and w.d > from - 1500 and w.d < to then return false end end
+		return true
+	end
+	repeat quiet += 1 until free(quiet) or quiet > 300
+	check("нашлась спокойная трасса", quiet <= 300, quiet)
+end
 for _, way in { "довезли", "поймали", "упустил", "друг бросил руль" } do
+	workspace:SetAttribute("TrackSeed", quiet)
 	hill = Hills.list[1] me = start() climb(me) you = change(me) table.clear(signals)
 	for _, d in { da, db } do d.HotEgg = { Day = 0, Got = 0 } end
 	local v = you.s.stats.cruise
@@ -103,7 +117,7 @@ for _, way in { "довезли", "поймали", "упустил", "друг 
 	for _, x in { you.s, Runs.sim(a) } do x.held, x.lead, x.foeAt, x.plans, x.giantNext, x.wildNext = 999, 90, nil, {}, 0, x.wildNext Sim.clear(x, { 0, 9000 }) Sim.clear(x, { 0, 9000 }, "road") Egg3.begin(x, spec, Sim.clear) end
 	local function mode() return you.s.egg3 and you.s.egg3.mode end
 	local function go(secs, done, steer) for i = 1, secs * 60 do if done() then break end step(you, { steer = if steer then steer(i) else Sim.toward(you.s, 0) }) end if you.reel.n > 0 then send(you) end end
-	go(12, function() return mode() == "hold" end) check(way .. ": яйцо в руках", mode() == "hold" and Runs.sim(a).egg3.mode == "hold", mode())
+	go(12, function() return mode() == "hold" end) check(way .. ": яйцо в руках", mode() == "hold" and Runs.sim(a).egg3.mode == "hold", `{mode()} зерно {workspace:GetAttribute("TrackSeed")} d {you.s.d // 1} яйцо {spec.at // 1} x {you.s.x // 1} y {you.s.y // 1} | {you.s.lesson} {you.s.giant} {you.s.wild} {you.s.foe} {you.s.swap} {you.s.ghost} {you.s.quit} {you.s.caught}`)
 	local toA, toB = count(a, "Pair.Help"), count(b, "Pair.Help")
 	now += 1 call(a, "Pair.Hit", 1) call(b, "Pair.Hit", 1) check(way .. ": с яйцом в руках не кидают", count(a, "Pair.Help") == toA and count(b, "Pair.Help") == toB)
 	if way == "поймали" then
