@@ -1,6 +1,7 @@
 --!strict
 -- Готовые куски для сцен у вещей: подойти, ударить тем, чем это тело бьёт, испугаться, чихнуть, танцевать. И вещь, которая отвечает: кренится, сминается, подпрыгивает.
 -- yaw всюду: куда зверь смотрит в деле. Вещь стоит перед ним.
+local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
 local Touch = require(script.Parent.Touch)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
@@ -43,12 +44,9 @@ end
 -- Встать мордой к точке goal так, чтобы точка тела достала и ничего не задело вещь выше снега и ниже top. Возвращает x, z.
 function Acts.stand(k: any, point: string, goal: Vector3, yaw: number, top: number, slack: number?): (number, number)
 	local look = A(0, yaw, 0)
-	local back = 0
-	if k.air then
-		back = -k:now(point).Z
-	else
-		local x, z = k:stand(point, goal, yaw, slack or 0.9)
-		back = (look:Inverse() * (V3(x, 0, z) - goal * V3(1, 0, 1))).Z
+	local x, z = Bow.stand(k, point, goal, yaw, slack or 0.9)
+	local back = (look:Inverse() * (V3(x, 0, z) - goal * V3(1, 0, 1))).Z
+	if not k.air then
 		back = max(back, 0.25 - Touch.front(k, top, 1.6))
 	end
 	local p = goal + look * V3(0, 0, back)

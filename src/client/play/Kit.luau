@@ -424,7 +424,7 @@ end
 function K:touch(point: string, a: number, hit: number, c: number, d: number, where: Where, most: number?)
 	local p = (Points[self.s] or {})[point]
 	if p then
-		table.insert(self.touches, { bone = p[1], tip = V3(p[2], p[3], p[4]) * self.rig.scale, chain = self:chain(point), most = most or 0.75, a = a, b = hit, c = max(hit, c), d = d, where = where })
+		table.insert(self.touches, { point = point, bone = p[1], tip = V3(p[2], p[3], p[4]) * self.rig.scale, chain = self:chain(point), most = most or 0.75, a = a, b = hit, c = max(hit, c), d = d, where = where })
 	end
 end
 -- Передняя лапа (или нога двуногого) со стороны dir.

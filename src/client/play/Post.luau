@@ -1,5 +1,6 @@
 --!strict
 -- Столб-чесун: гнётся от того, кто об него чешется, и отвечает: отпустили, он хлещет назад. Шапка сверху подскакивает.
+local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
 local Touch = require(script.Parent.Touch)
 local CF, V3 = CFrame.new, Vector3.new
@@ -159,7 +160,7 @@ local function claws(k: any): any
 	k:pose(gone + 0.36, gone + 0.46, gone + 0.52, gone + 0.85, { lift = -0.05, neck = 0.14, ears = 0.3 })
 	k:look(gone + 0.2, "thing", 0.9)
 	k:finish(gone + 0.7)
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Боком или задом. yaw: как повернулся; tip: какой точкой жмётся. Трётся вверх и вниз, потом наваливается, отходит, и столб шлёпает его вдогонку.
@@ -244,14 +245,14 @@ local function rub(k: any, how: string): any?
 	k:pose(off, off + 0.12, gone, gone + 0.4, { ears = 0.9, tail = 0.8, neck = 0.16, jaw = -0.4 })
 	k:look(gone, "thing", 0.9)
 	k:finish(gone + k.body.set * 0.8)
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Лоб: потёрся, отступил, разбежался, БАМ. Столб уехал, вернулся и дал сдачи.
 local function butt(k: any): any?
 	local c = k:at(BASE.X, 0, BASE.Z)
 	local high = clamp(k:tip("nose").Y * 0.85, 2.6, 5.8)
-	local x, z = k:stand("nose", V3(c.X, high, c.Z + R), 0, 0.96)
+	local x, z = Bow.stand(k, "nose", V3(c.X, high, c.Z + R), 0, 0.96)
 	x = c.X
 	local back = z + 1.6 + 0.12 * k.h
 	if not Kit.free(k.info, 0, back, 0) then
@@ -293,14 +294,14 @@ local function butt(k: any): any?
 	k:cue(bonk, "peck", 1)
 	k:pose(bonk - 0.04, bonk + 0.08, bonk + 0.16, bonk + 0.6, { neck = 0.34, head = 0.2, pitch = 0.12, slide = 0.06, lift = -0.06, ears = 0.8, tail = -0.2, jaw = -0.3 })
 	k:finish(max(far, bonk + 0.45))
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Клюв: дятел. Три раза примерился, дробь, последний со всей силы, и шапка садится на самого дятла.
 local function peck(k: any): any
 	local c = k:at(BASE.X, 0, BASE.Z)
 	local high = clamp(k:tip("nose").Y * 0.92, 2.6, 6)
-	local x, z = k:stand("nose", V3(c.X, high, c.Z + R), 0, 0.93)
+	local x, z = Bow.stand(k, "nose", V3(c.X, high, c.Z + R), 0, 0.93)
 	local rod = post(k, "Leg")
 	local t = k:notice(true)
 	local on = max(t + 0.2, k:go(t - 0.15, x, z, 0, 0.9)) + 0.2
@@ -357,7 +358,7 @@ local function peck(k: any): any
 	k:pose(shake - 0.1, shake + 0.05, shake + 0.1, shake + 0.35, { neck = 0.35, pitch = 0.12, beat = 0.8, spread = 1, tail = 0.3 })
 	k:look(big, "", 0)
 	k:finish(shake + 0.2)
-	local scene = k:done()
+	local scene = Bow.done(k)
 	scene.worn = { Hat = true }
 	return scene
 end
@@ -397,7 +398,7 @@ local function spiral(k: any): any?
 	local s = k:last()
 	k:glide(to + 0.55, 0, 0.3, 0, s.yaw - d * pi / 2)
 	k:finish(to + 0.55)
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Щупальца: обнял со всех сторон и трясёт, как погремушку.
@@ -443,7 +444,7 @@ local function hug(k: any): any
 	k:glide(off + 0.35, 0, lift * 0.6, max(0.6, z + 0.8))
 	k:glide(off + 0.8, 0, 0, 0)
 	k:finish(off + 0.8)
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Зайчик боксирует: двойка, двойка, с двух ног. Груша возвращается и роняет его на хвост.
@@ -452,7 +453,7 @@ local function boxer(k: any): any
 	local rod = post(k, "Leg")
 	local t = k:notice(true)
 	local high = clamp(k:tip("armR").Y * 1.25, 2.2, 6)
-	local x, z = k:stand("armR", V3(c.X + 0.4, high, c.Z + R), 0, 0.98)
+	local x, z = Bow.stand(k, "armR", V3(c.X + 0.4, high, c.Z + R), 0, 0.98)
 	z += 0.05 * k.h
 	local on = k:go(t - 0.2, c.X, z, 0, 1.2) + 0.25
 	local list = {}
@@ -508,7 +509,7 @@ local function boxer(k: any): any
 	k:pose(bonk + 0.15, bonk + 0.25, bonk + 0.5, bonk + 0.8, { tilt = 0.4 * k.dir })
 	k:look(kick, "thing", 0.8)
 	k:finish(bonk + 0.65)
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Хвостом: повернулся и шлёпает наотмашь.
@@ -560,7 +561,7 @@ local function slap(k: any): any?
 	k:look(on - 0.3, "thing", 0.8)
 	k:pose(final + 0.3, final + 0.5, final + 0.8, final + 1.1, { neck = 0.2, jaw = -0.3 })
 	k:finish(final + 0.55)
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Руками: перебирает по столбу сверху вниз, потом обхватывает и тянет к себе.
@@ -569,7 +570,7 @@ local function hands(k: any): any
 	local rod
 	local t = k:notice(true)
 	local high = clamp(k:tip("armR").Y * 1.3, 4, 6.3)
-	local x, z = k:stand("armR", V3(c.X, high, c.Z + R), 0, 0.9)
+	local x, z = Bow.stand(k, "armR", V3(c.X, high, c.Z + R), 0, 0.9)
 	z = min(z, c.Z + R + 0.8 * k.body.front)
 	local on = k:go(t - 0.2, c.X, z, 0, 0.9) + 0.2
 	local list = {}
@@ -617,7 +618,7 @@ local function hands(k: any): any
 	k:pose(gone + 0.05, gone + 0.2, gone + 0.4, gone + 0.8, { pitch = 0.14, arms = 0.8, neck = 0.15, jaw = -0.3 })
 	k:look(gone, "thing", 0.8)
 	k:finish(gone + 0.65)
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Великан: столб ему по грудь. Нюхает шапку, она прилипает к носу. Косится на неё одним глазом, другим и чихает.
@@ -625,7 +626,7 @@ local function sniff(k: any): any
 	local c = k:at(BASE.X, 0, BASE.Z)
 	local t = k:notice(true)
 	local high = clamp(k:tip("nose").Y * 0.8, 6.2, 8.2)
-	local x, z = k:stand("nose", V3(c.X, high, c.Z + R), 0, 0.97)
+	local x, z = Bow.stand(k, "nose", V3(c.X, high, c.Z + R), 0, 0.97)
 	x, z = c.X, max(z, if k.air then -99 else c.Z + 3 - k.foot.toe)
 	local on = max(t + 0.35, k:go(t - 0.15, x, z, 0, 0.8) + 0.1)
 	local take = clamp(k.long - 2.75, on + 0.9, on + 1.5)
@@ -673,7 +674,7 @@ local function sniff(k: any): any
 	end, "snow", 12, 1.5)
 	k:look(sneeze + 0.3, "thing", 0.9)
 	k:finish(sneeze + 0.5)
-	local scene = k:done()
+	local scene = Bow.done(k)
 	scene.worn = { Hat = true }
 	return scene
 end

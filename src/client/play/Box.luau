@@ -1,5 +1,6 @@
 --!strict
 -- Коробка с бантом: внутри кто-то живёт. Тронули: захлопнулась, повернулась к зверю и смотрит. Полез носом: выскочила. Великана цапнула за нос и висит.
+local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
 local Touch = require(script.Parent.Touch)
 local Walk = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Walk"))
@@ -116,7 +117,7 @@ local function wake(k: any, o: any, point: string): (number, number)
 	local t = k:notice(true)
 	local c = o.c
 	local high = clamp(k:tip(point).Y * 0.6, 1.3, 2.3)
-	local x, z = k:stand(point, V3(c.X, high, c.Z + reach(o)), 0, 0.95)
+	local x, z = Bow.stand(k, point, V3(c.X, high, c.Z + reach(o)), 0, 0.95)
 	local fit = max(z, c.Z + reach(o) + 0.35 - min(0, k.foot.toe)) -- пальцы не под коробкой
 	if point ~= "nose" or k.air then
 		fit = z
@@ -150,7 +151,7 @@ end
 local function boo(k: any, o: any, from: number, wait: number): (number, number)
 	local c = o.c
 	local goal = V3(c.X, clamp(k:tip("nose").Y * 0.75, 2.7, 4.6), c.Z + HALF + 0.7)
-	local _, z = k:stand("nose", goal, 0, 0.93)
+	local _, z = Bow.stand(k, "nose", goal, 0, 0.93)
 	z = max(z, c.Z + HALF + 0.5 - min(0, k.foot.toe))
 	local near = max(from + 0.5, walk(k, from + 0.1, c.X, z, 0.7, 0.75))
 	local bang = near + wait
@@ -225,7 +226,7 @@ local function hush(k: any, o: any, from: number, to: number): number
 			k:paw(leg, hold - 0.24, to + 0.4, { { hold, at, -0.1 }, { to, at, -0.1 } })
 		end
 	else
-		local _, z = k:stand(tool, top, 0, 0.9)
+		local _, z = Bow.stand(k, tool, top, 0, 0.9)
 		z = max(z, c.Z + HALF + 0.4 - min(0, k.foot.toe))
 		hold = max(from + 0.35, walk(k, from, c.X, z, 1.3, 0.5)) + 0.1
 		for s, name in if arms then { [1] = "armR", [-1] = "armL" } else { [1] = "nose" } :: any do
@@ -261,7 +262,7 @@ local function peek(k: any): any
 		o.hop(fun + 0.15, 0.6, Vector3.zero, 0)
 		k:pose(land + 0.3, land + 0.5, land + 0.8, land + 1.1, { tilt = 0.35 * k.dir, neck = 0.08 })
 		k:finish(land + 0.6)
-		return k:done()
+		return Bow.done(k)
 	end
 	local to = max(land + 1.5, k.long - 0.95)
 	hush(k, o, max(land + 0.42, fun - 0.25), to)
@@ -270,7 +271,7 @@ local function peek(k: any): any
 	o.clap(to + 0.55)
 	o.hop(to + 0.3, 0.7, Vector3.zero, 0)
 	k:finish(to + 0.15)
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Заяц и коробка: кто выше. Он прыгнул, она ответила, и так всё выше.
@@ -307,7 +308,7 @@ local function mirror(k: any): any
 	local fun = o.laugh(land + 0.1, 2)
 	o.hop(max(fun, land + 0.75) + 0.1, 0.6, Vector3.zero, 0)
 	k:finish(land + 0.45)
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Тук-тук. Клюнул дважды, она дважды хлопнула. Клюнул трижды, трижды. Полез спросить: «бу».
@@ -316,7 +317,7 @@ local function knock(k: any): any
 	local face = wake(k, o, "nose")
 	local c = o.c
 	local goal = V3(c.X + 0.9 * k.dir, clamp(k:tip("nose").Y * 0.55, 1.6, 2.4), c.Z + HALF)
-	local _, z = k:stand("nose", goal, 0, 0.93)
+	local _, z = Bow.stand(k, "nose", goal, 0, 0.93)
 	z = max(z, c.Z + HALF + 0.3 - min(0, k.foot.toe))
 	local on = max(face + 0.42, walk(k, face + 0.08, c.X, z, 1, 0.45) + 0.15)
 	local hits = {}
@@ -348,7 +349,7 @@ local function knock(k: any): any
 	local fun = o.laugh(land - 0.05, 3)
 	o.hop(fun + 0.12, 0.6, Vector3.zero, 0)
 	k:finish(land + 0.7)
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Цапнула за нос и висит. Поднял голову вместе с ней, косится, трясёт, стряхнул: она улетела на своё место.
@@ -359,7 +360,7 @@ local function bite(k: any, point: string): any
 	local tip = k:tip(point)
 	local high = clamp(tip.Y * 0.62, 3.2, 6.5)
 	local goal = V3(c.X, high, c.Z + 2.9)
-	local _, z = k:stand(point, goal, 0, 0.9)
+	local _, z = Bow.stand(k, point, goal, 0, 0.9)
 	if #k.legs > 0 and not k.air then
 		z = max(z, c.Z + HALF + 0.6 - min(0, k.foot.toe))
 	end
@@ -493,7 +494,7 @@ local function bite(k: any, point: string): any
 		k:glide(off + 0.75, 0, 0, 0)
 	end
 	k:finish(off + 0.5)
-	local scene = k:done()
+	local scene = Bow.done(k)
 	scene.worn = { Body = true, Lid = true, a = jump, b = off + 0.12 }
 	return scene
 end
@@ -590,7 +591,7 @@ local function cat(k: any): any
 	o.laugh(down + 0.05, 2)
 	o.hop(down + 1, 0.6, Vector3.zero, 0)
 	k:finish(down + 0.15)
-	local scene = k:done()
+	local scene = Bow.done(k)
 	scene.worn = { Lid = true, a = fall, b = home }
 	return scene
 end

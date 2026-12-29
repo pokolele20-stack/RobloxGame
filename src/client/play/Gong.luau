@@ -1,5 +1,6 @@
 --!strict
 -- Большой гонг: бьёт каждый чем умеет. БОМ: солнце качается, волна сдувает шерсть, зверь дрожит вместе с гонгом. Замахнулся слишком близко: гонг вернулся и стукнул по носу. Великан щёлкает его одним пальцем, и солнце делает полный оборот.
+local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
 local Acts = require(script.Parent.Acts)
 local Touch = require(script.Parent.Touch)
@@ -110,15 +111,16 @@ return {
 			k:pose(a, a + 0.06, b - 0.3, b, { ears = 0.9, flash = 0.5, jaw = -0.2 })
 		end
 		local goal = own * V3(0, clamp(k:tip("nose").Y * 0.8, 2.4, MID + 0.6), face * THICK)
+		local nose = if k:has("trunk") then "trunk" else "nose"
 		if k.big and abs(p.X) > 1.3 * abs(p.Z) then
 			-- Великан пришёл сбоку: обходить крошечные воротца лень, тюкнул столбик. Рама накренилась, солнце на верёвках закрутилось волчком.
 			local side = if p.X > 0 then 1 else -1
 			local flank = own:VectorToWorldSpace(V3(side, 0, 0))
 			local turn = math.atan2(flank.X, flank.Z)
 			local pole = own * V3(side * 5.05, 5.6, 0)
-			local x, z = Acts.stand(k, "nose", pole + flank * 0.9, turn, 9, 0.85)
+			local x, z = Acts.stand(k, nose, pole + flank * 0.9, turn, 9, 0.85)
 			local ready = Acts.walk(k, t, x, z, 1, 1, turn)
-			k:touch("nose", ready - 0.3, ready + 0.15, ready + 0.5, ready + 0.7, pole + flank * 1.1, 0.7)
+			k:touch(nose, ready - 0.3, ready + 0.15, ready + 0.5, ready + 0.7, pole + flank * 1.1, 0.7)
 			k:pose(ready, ready + 0.2, ready + 0.45, ready + 0.65, { tilt = 0.3 * k.dir, ears = 0.5 })
 			local on = Acts.strike(k, ready + 0.55, pole, turn, 9, 0.6)
 			local body = Acts.thing(k, "Body")
@@ -132,15 +134,15 @@ return {
 				return 0.22 * sin(9 * (now - on)) * hill(now, on + 0.7, on + 0.85, on + 1.3, on + 1.5)
 			end)
 			k:finish(s + 0.75)
-			return k:done()
+			return Bow.done(k)
 		end
 		if k.big then
 			-- Великан: наклонился, рассмотрел себя, щёлкнул. Солнце крутанулось вокруг перекладины и тюкнуло его.
-			local x, z = Acts.stand(k, "nose", goal + out * 0.8, yaw, 9, 0.85)
+			local x, z = Acts.stand(k, nose, goal + out * 0.8, yaw, 9, 0.85)
 			local ready = Acts.walk(k, t, x, z, 1, 1, yaw)
 			local time = k.long - ready > 3.4
 			if time then
-				k:touch("nose", ready - 0.3, ready + 0.2, ready + 0.55, ready + 0.8, goal + out * 0.9, 0.7)
+				k:touch(nose, ready - 0.3, ready + 0.2, ready + 0.55, ready + 0.8, goal + out * 0.9, 0.7)
 				k:pose(ready, ready + 0.2, ready + 0.5, ready + 0.75, { tilt = 0.3 * k.dir, ears = 0.4, neck = -0.05 })
 			end
 			local on = Acts.strike(k, if time then ready + 0.62 else ready, goal, yaw, 9, 0.6)
@@ -158,7 +160,7 @@ return {
 			local s = Acts.startle(k, back, 0.55)
 			k:look(back + 0.1, "thing", 0.9)
 			k:finish(s + 0.45)
-			return k:done()
+			return Bow.done(k)
 		end
 		if k.fan then
 			-- Волк: обнюхал отражение, отступил, лбом. Трясётся вместе с гонгом, потом сел и подвывает в ту же ноту.
@@ -181,7 +183,7 @@ return {
 			end
 			k:pose(cry - 0.3, cry, cry + long - 0.2, cry + long, { B = { 0, 0.1, 0 }, lift = -0.05, pitch = 0.16, hinge = -1, tail = 0.25, shut = 0.8 })
 			k:finish(cry + long)
-			return k:done()
+			return Bow.done(k)
 		end
 		local y = goal.Y - MID
 		local spot = disc(0, y, 0)
@@ -200,7 +202,7 @@ return {
 			k:pose(on + 0.05, on + 0.2, on + 0.45, on + 0.6, { neck = 0.05, tilt = 0.28 * k.dir, ears = 0.6 })
 			if how == "kick" then
 				k:finish(Acts.startle(k, on + 0.72, 1) + 0.35)
-				return k:done()
+				return Bow.done(k)
 			end
 			local back = on + 0.64
 			k:touch("nose", back - 0.3, back - 0.03, back + 0.02, back + 0.12, function(now: number): Vector3
@@ -214,7 +216,7 @@ return {
 			k:pose(back, back + 0.05, back + 0.5, back + 0.8, { shut = 1, neck = 0.2 })
 			k:look(stop + 0.3, "thing", 0.9)
 			k:finish(max(stop + 0.3, back + 0.75))
-			return k:done()
+			return Bow.done(k)
 		end
 		-- Сам испугался силы удара: отскок, дрожь, потом гордится.
 		local down = if how == "ram" or how == "dash" then Acts.recoil(k, on + 0.07, 1.5 + 0.1 * k.h) elseif how == "kick" then on + 0.3 else Acts.startle(k, on + 0.14, 0.9)
@@ -228,6 +230,6 @@ return {
 			calm = again + 0.45
 		end
 		k:finish(calm)
-		return k:done()
+		return Bow.done(k)
 	end,
 }

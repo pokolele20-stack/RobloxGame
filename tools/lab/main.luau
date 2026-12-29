@@ -122,7 +122,7 @@ local function measure(id, s, big, side, seed, opt)
 	local was, last, feet, still = {}, nil, {}, 0
 	local rest, moved, air, stats = opt.rest, {}, nil, { high = 0, touch = 99, act = false, moved = 0 }
 	local legs, fly
-	local slip = {}
+	local slip, reachs = {}, {}
 	local hang, base = 0, 0
 	local hop: { any } = {}
 	local rise = opt.rise or {}
@@ -231,6 +231,18 @@ local function measure(id, s, big, side, seed, opt)
 				if SOFTY(name) then note("4 мягкое в снегу", deep - math.max(0, base), 0.35 + 0.06 * h, t, name) local at, own = lab.hard(1, SOFTS(m)) deep, name = if at then FLOOR - at.Y else 0, if own then m.bones[own] else "" end
 				note("4 под снегом", deep, 0.35, t, name)
 			end
+		end
+		-- Касание: точка тела хоть раз пришла туда, куда тянулась.
+		if not from and t > 0 and t < long then
+			local now = {}
+			for _, q in (pet.act and pet.act.aims) or {} do
+				if q.k > 0.9 then
+					local miss = (rig:node(q.bone) * q.tip - q.at).Magnitude
+					now[q.bone] = math.min(reachs[q.bone] or 99, miss)
+				end
+			end
+			for bone, v in reachs do if not now[bone] then note("6 не дотянулся", v, 0.45, t, bone) end end
+			reachs = now
 		end
 		-- Вещь тронулась: в этот миг её кто-то касается.
 		for i, p in item.pieces do

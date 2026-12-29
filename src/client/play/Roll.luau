@@ -1,5 +1,6 @@
 --!strict
 -- Круглое: снежный ком и мяч-великан. Катятся без проскальзывания, подлетают дугой с тяжестью двора, сминаются от удара и под лапой.
+local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
 local Touch = require(script.Parent.Touch)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
@@ -181,7 +182,7 @@ local function keepy(k: any, o: Ball, point: string): any
 		k:pose(on - 0.34, on - 0.12, on - 0.05, on + 0.12, { slide = 0.03, neck = -0.14, head = -0.06, ears = 0.4, pitch = -0.02 })
 		k:pose(on - 0.04, on + 0.08, on + 0.12, on + 0.3, { slide = -0.02, neck = 0.1, pitch = 0.05, tail = 0.4 })
 	else
-		_, z = k:stand(point, V3(c.X, low.Y, low.Z), 0, 0.85)
+		_, z = Bow.stand(k, point, V3(c.X, low.Y, low.Z), 0, 0.85)
 		if #k.legs > 0 then
 			z = max(z, c.Z + r * 0.55 + 0.3 - min(0, k.foot.toe))
 		end
@@ -269,7 +270,7 @@ local function keepy(k: any, o: Ball, point: string): any
 	k:look(hold + 0.05, "thing", 0.9)
 	k:pose(drop + 0.05, drop + 0.2, drop + 0.4, drop + 0.7, { neck = 0.2, chest = 0.05, tail = 0.5, ears = 0.4 })
 	k:finish(drop + 0.3)
-	return k:done()
+	return Bow.done(k)
 end
 
 ---------------------------------------------------------------------------
@@ -337,7 +338,7 @@ local function bat(k: any, o: Ball): any
 	k:look(down, "thing", 0.95)
 	k:pose(bonk + 0.35, bonk + 0.5, bonk + 0.8, bonk + 1.05, { tilt = 0.35 * k.dir, neck = 0.08 })
 	k:finish(bonk + 0.5)
-	return k:done()
+	return Bow.done(k)
 end
 
 ---------------------------------------------------------------------------
@@ -465,7 +466,7 @@ local function ride(k: any, o: Ball, hug: boolean?): any
 		o.home()
 		k:finish(down + k.body.set * 0.7 + 0.1)
 	end
-	return k:done()
+	return Bow.done(k)
 end
 
 ---------------------------------------------------------------------------
@@ -476,7 +477,7 @@ local function ram(k: any, o: Ball): any
 	local t = k:notice(true)
 	local high = clamp(k:tip("nose").Y * 0.8, 1.6, 2 * r * 0.72)
 	local face = c.Z + sqrt(max(0.1, r * r - (high - r) ^ 2))
-	local _, z = k:stand("nose", V3(c.X, high, face), 0, 0.95)
+	local _, z = Bow.stand(k, "nose", V3(c.X, high, face), 0, 0.95)
 	z = max(z, c.Z + r * 0.5 + 0.3 - min(0, k.foot.toe))
 	local back = room(k, z, 2 + 0.16 * k.h)
 	local on = max(t + 0.25, walk(k, t - 0.15, c.X, z + 0.1, 0.9, 0.7) + 0.1)
@@ -513,7 +514,7 @@ local function ram(k: any, o: Ball): any
 	k:pose(stop + 0.05, stop + 0.25, stop + 0.6, stop + 0.85, { tilt = 0.35 * k.dir, lift = -0.03 })
 	k:look(stop, "thing", 0.95)
 	k:finish(stop + 0.6)
-	return k:done()
+	return Bow.done(k)
 end
 
 ---------------------------------------------------------------------------
@@ -568,7 +569,7 @@ local function squish(k: any, o: Ball): any
 	k:cue(down, "thud", 0.5)
 	k:pose(bonk - 0.01, bonk + 0.1, bonk + 0.2, bonk + 0.6, { neck = 0.32, head = 0.2, pitch = 0.09, slide = 0.05, ears = -0.8, shut = 0.9, tail = 0.4 })
 	k:finish(max(bonk + 0.45, up + 0.5))
-	return k:done()
+	return Bow.done(k)
 end
 
 local function point(k: any): string
