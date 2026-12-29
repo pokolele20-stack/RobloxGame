@@ -292,7 +292,7 @@ local function print(foot: Foot): boolean
 	if not p0 or foot.best > (if rig.anim.hunter then 0.22 * big else HIGH) then
 		return true
 	end
-	if math.abs(p0.X - Path.frame(Path.START_Z - p0.Z - Path.fore).Position.X) > Balance.TRACK_HALF - 1 then
+	if (if Path.fore == 0 and Path.lane == 0 then Path.off(Path.START_Z - p0.Z, p0.X) else math.abs(p0.X - Path.frame(Path.START_Z - p0.Z - Path.fore).Position.X)) > Balance.TRACK_HALF - 1 then
 		return true -- бордюр и обочина
 	end
 	local ahead = p0 + V3(foot.look.X, 0, foot.look.Z).Unit

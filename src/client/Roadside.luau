@@ -256,7 +256,7 @@ end
 local function fits(s: Sim.State, skit: Skit, d: number): boolean
 	local from, to = d - (QUIET[1] - (skit.late or 0)) * s.v, d + (QUIET[2] + (skit.late or 0)) * s.v
 	local zone = Zones.indexAt(d)
-	if s.stop and to > s.stop - 200 or Zones.indexAt(math.max(0, d - 260)) ~= zone or Zones.indexAt(d + 260) ~= zone or Hills.over(d - 220, d + 220) or Track.giantAt(Track.giantsOf(s.seed), from - 60, to + 60) then
+	if s.stop and to > s.stop - 200 or Zones.indexAt(math.max(0, d - 260)) ~= zone or Zones.indexAt(d + 260) ~= zone or Hills.over(d - 220, d + 220) or Track.forkOver(s.seed, from - 60, to + 60) or Track.giantAt(Track.giantsOf(s.seed), from - 60, to + 60) then
 		return false
 	end
 	for _, w in Track.wildOf(s.seed) do
@@ -264,7 +264,7 @@ local function fits(s: Sim.State, skit: Skit, d: number): boolean
 			return false
 		end
 	end
-	local a, b, m = Track.curve(d - 70, true), Track.curve(d + 70, true), Track.curve(d, true)
+	local a, b, m = Path.curve(d - 70, true), Path.curve(d + 70, true), Path.curve(d, true)
 	if math.abs(a + b - 2 * m) > 5 then
 		return false
 	end

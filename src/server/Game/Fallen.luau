@@ -38,7 +38,7 @@ end
 
 -- Свободно ли у края дороги: рядом нет препятствий, ворот, великанов и других отметок.
 local function free(seed: number, chunks: { [number]: { Track.Item } }, out: { Mark }, d: number, side: number): boolean
-	if d < SHORT or Track.giantAt(Track.giantsOf(seed), d - 30, d + 30) then
+	if d < SHORT or Track.giantAt(Track.giantsOf(seed), d - 30, d + 30) or Track.forkOver(seed, d - 30, d + 30) then
 		return false
 	end
 	for _, z in Zones.list do

@@ -21,6 +21,7 @@ local Trap = require(script.Parent.Trap)
 local Alive = require(script.Parent.Alive)
 local Party = require(script.Parent.Party)
 local Hatch = require(script.Parent.Hatch)
+local Track = require(Shared:WaitForChild("Track"))
 local Path = require(script.Parent.Path)
 local Leap = require(Shared:WaitForChild("Leap"))
 local Guard = require(script.Parent.Guard)
@@ -782,7 +783,7 @@ local function canBail(s: Sim.State): boolean
 	local next = Zones.list[s.zone + 1]
 	return phase == "ride" and not s.intro and not PairView.watching() and not Hop.on() and not s.swap and not Swap.on()
 		and s.d - s.from > 120 and tail <= 0 and not glide and not gate and not opening and not Arrive.on and (enterAt < 0 or clock - enterAt > 4)
-		and not (next and next.start < far) and not (s.stop and s.stop < far) and not Hills.over(s.d, far) and not Giants.busy(2) and not Giants.shown()
+		and not (next and next.start < far) and not (s.stop and s.stop < far) and not Hills.over(s.d, far) and not Track.forkOver(s.seed, s.d, far) and not Giants.busy(2) and not Giants.shown()
 end
 Hud.bail_ = function()
 	bail = 1.5
@@ -944,6 +945,9 @@ local function react(s: Sim.State, events: { Sim.Event })
 			Sound.play("jump", 0.8)
 		elseif e.kind == "lane" then
 			Sound.play("lane", 0.94 + math.random() * 0.12)
+		elseif e.kind == "fork" then
+			Teach.done("fork")
+			Sound.play("jump", 0.7, 0.5)
 		elseif e.kind == "swerve" then
 			PairView.swerve(e.value :: number)
 		elseif e.kind == "duck" then
@@ -1296,6 +1300,7 @@ function RunView.update(dt: number)
 		act(dt)
 		return
 	end
+	Path.steer(s.d, s.lane, s.way, dt)
 	if takeover and not PairView.drive and not Swap.flying() and PairTape.part(PairView.reel) >= takeover then
 		assume(s)
 	end
@@ -1603,6 +1608,10 @@ function RunView.update(dt: number)
 		if phase == "off" then
 			return
 		end
+	end
+	local fork = Track.forkOver(s.seed, s.d, s.d + s.v * 2.2)
+	if fork and s.d < fork.at and not s.caught and not s.intro then
+		Teach.tip("fork", { act = "steer" })
 	end
 	if given and PairView.active and PairView.drive and not s.caught then
 		if s.lane == given then

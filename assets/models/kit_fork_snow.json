@@ -1,0 +1,123 @@
+{
+ "id": "kit_fork_snow",
+ "kit": true,
+ "look": "kit_snow",
+ "assetId": 78653336020892,
+ "mark": "f745681535f7",
+ "slots": {
+  "Snow": "#F6FAFF",
+  "SnowB": "#B3D4F6",
+  "SnowD": "#7FA9E0",
+  "Fir": "#23877F",
+  "FirD": "#12525C",
+  "FirL": "#49B79A",
+  "Bark": "#7A4B36",
+  "BarkD": "#4E2F2E",
+  "Pale": "#BCEBFF",
+  "Ice": "#58BFF6",
+  "Ice2": "#2B83E0",
+  "IceD": "#2450B4",
+  "Rock": "#56688F",
+  "RockD": "#38456F",
+  "Red": "#EE3B4C",
+  "Red2": "#AE2145",
+  "Gold": "#FFC23A",
+  "Fish": "#FF7F2E",
+  "Fish2": "#D94A22",
+  "Coal": "#2B2E48",
+  "Glow": "#8FF6FF",
+  "GlowWarm": "#FFD767"
+ },
+ "props": {
+  "snow_heap": {
+   "size": [
+    58.8,
+    6.23,
+    11.2
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1152
+  },
+  "snow_wall": {
+   "size": [
+    62.91,
+    24.71,
+    26.08
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1355
+  },
+  "fork_post": {
+   "size": [
+    5.78,
+    17.6,
+    5.38
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 155
+  },
+  "fork_way": {
+   "size": [
+    14.6,
+    6.0,
+    2.06
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 396
+  },
+  "fork_coin": {
+   "size": [
+    14.6,
+    6.0,
+    3.04
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 548
+  },
+  "fork_no": {
+   "size": [
+    12.0,
+    6.0,
+    2.1
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 268
+  }
+ }
+}

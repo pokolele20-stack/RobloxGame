@@ -18,7 +18,7 @@ local BEFORE, AFTER = L.LEAD, 0.9 -- сколько секунд пустой д
 L.OF = { ball = "ball", thin = "thin", fall = "fall", roots = "roots", beam = "beam", glass = "crack", pit = "pit", column = "column", jelly = "jelly", wheel = "wheel", sink = "slab", flame = "flame", caps = "cap", vine = "vine", portal = "portal", float = "float" } :: { [string]: string }
 L.IDS = { "steer", "duck", "ramp", "hill", "giant", "ball", "thin", "fall", "roots", "beam", "crack", "pit", "column", "jelly", "wheel", "slab", "flame", "cap", "vine", "portal", "float" }
 -- Подсказки без правил: только картинка и клавиша (Teach.tip). aim: пассажир учится кидать.
-L.TIPS = { "mark", "egg", "swap", "pan", "tow" }
+L.TIPS = { "mark", "egg", "swap", "pan", "tow", "fork" }
 
 export type Plan = { id: string, from: number, to: number }
 -- Урок в заезде. first: первый показ, удар прощается. hit: задел. void: проехал неуязвимым, такой показ не считается.
@@ -110,7 +110,7 @@ function L.alone(seed: number, a: number, b: number, id: string): boolean
 			return false
 		end
 	end
-	return not Track.giantAt(Track.giantsOf(seed), a, b) and not Hills.over(a, b)
+	return not Track.giantAt(Track.giantsOf(seed), a, b) and not Hills.over(a, b) and not Track.forkOver(seed, a, b)
 end
 -- Сколько дороги вокруг урока освобождается от соседей. Горка и так пустая.
 function L.room(plan: Plan): (number, number)

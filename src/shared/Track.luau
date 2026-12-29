@@ -7,6 +7,7 @@ local PetData = require(script.Parent.PetData)
 local Strike = require(script.Parent.Strike)
 local Hills = require(script.Parent.Hills)
 local Pieces = require(script.Parent.Pieces)
+local Fork = require(script.Parent.Fork)
 
 export type Item = {
 	kind: string, -- препятствия миров описаны в Pieces, остальное: block | log | bar | roller | swing | pulse | drop | mud | bounce | coin | boost | power | rage | egg | ramp | gap
@@ -22,6 +23,7 @@ export type Item = {
 	id: number,
 	cue: number?, -- когда проснулся (Pieces)
 	on: number?, -- сколько секунд сани на нём едут
+	side: number?, -- на какой из двух дорог развилки лежит
 }
 
 local T = {}
@@ -212,6 +214,21 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 		end
 	end
 
+	-- Развилка: у каждой из двух дорог своё. Номера от 700, обычные предметы куска до них не доходят.
+	local fork = T.forkOver(seed, from, from + T.CHUNK)
+	if fork then
+		local count = 700
+		Fork.fill(fork, rng(seed * 7 + fork.id * 911), function(side: number)
+			return function(kind: string, d: number, x: number, r: number, h: number, y: number, model: string?): any
+				count += 1
+				if d >= from and d < from + T.CHUNK then
+					table.insert(items, { kind = kind, d = d, x = x + side * Fork.base(fork, d), r = r, h = h, y = y, model = model, zone = zone, id = index * 1000 + count, side = side })
+				end
+				return nil
+			end
+		end)
+	end
+
 	-- Большое препятствие мира. Хвост прошлого заходит в этот кусок: до него дорога уже занята.
 	local piece = T.piece(seed, index)
 	local tail = T.piece(seed, index - 1)
@@ -245,7 +262,7 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 	local border = z.start > from - T.CHUNK and z.start > 0 or Zones.indexAt(from + T.CHUNK) > zone -- у ворот мира пропасти нет: там стартуют
 	local giants = T.giantsOf(seed)
 	-- Перед великаном пропасти нет подольше: иначе сани прилетят к удару с трамплина.
-	local gapHere = index % 8 == 3 and not calm and not border and not T.giantAt(giants, from + 50, from + 210 + pace * 1.6) and not Hills.over(from + 50, from + 210 + pace * 1.6)
+	local gapHere = index % 8 == 3 and not calm and not border and not T.giantAt(giants, from + 50, from + 210 + pace * 1.6) and not Hills.over(from + 50, from + 210 + pace * 1.6) and not T.forkOver(seed, from + 30, from + 210 + pace * 1.6)
 	-- Одно яйцо на 20–48 кусков, чем дальше мир, тем реже: за заезд попадается одно-два.
 	local eggAt = if index == 1 or (index + seed) % (16 + 4 * zone) == 7 then from + T.CHUNK * (0.3 + rand() * 0.4) else nil
 	-- У ворот мира пусто: камера наезжает на замок, а потом возвращается к саням, и врезаться в это время было бы нечестно.
@@ -261,6 +278,10 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 		local ahead = Hills.over(d, d + 8)
 		if ahead then
 			d = ahead.to + 1
+			continue
+		end
+		if fork and d > fork.from - step * 0.6 and d < fork.to + step * 0.4 then
+			d = fork.to + step * 0.4
 			continue
 		end
 		if T.giantAt(giants, d, d + 6) or quiet(d) then
@@ -342,7 +363,7 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 		for try = 0, 9 do
 			local d2 = from + 16 + (at - from - 16 + try * 37) % (T.CHUNK - 32)
 			-- Под ударом великана подарок не лежит: Sim расчищает это место, и подобрать его было бы нельзя.
-			for _, x2 in if T.giantAt(giants, d2 - 14, d2 + 14) or Hills.at(d2) then {} else { x, 0, -x } do
+			for _, x2 in if T.giantAt(giants, d2 - 14, d2 + 14) or Hills.at(d2) or T.forkOver(seed, d2 - 14, d2 + 14) then {} else { x, 0, -x } do
 				if free(d2, x2, 3.4) then
 					add(kind, d2, x2, 3.4, 99, 3, model)
 					return
@@ -357,6 +378,13 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 		-- Подарок на дороге: ярость, щит или магнит.
 		local which = 1 + math.floor(rand() * 3)
 		gift("power", from + T.CHUNK * (0.25 + rand() * 0.5), some() * LANE, ({ "rage", "shield", "magnet" })[which])
+	end
+	if fork then -- ряд монет мог зайти на развилку: ни на одной из её дорог он не лежит
+		for i = #items, 1, -1 do
+			if not items[i].side and items[i].d > fork.at - 20 and items[i].d < fork.to then
+				table.remove(items, i)
+			end
+		end
 	end
 	for i = #items, 1, -1 do
 		local coin = items[i]
@@ -386,7 +414,7 @@ function T.piece(seed: number, index: number): Piece?
 	local kinds = Pieces.OF[zone]
 	local which = kinds[if rand() < 0.5 then 1 else 2]
 	local to = Pieces.place(which, from, pace, rand, nothing, nothing)
-	if from < T.EASY or T.giantAt(T.giantsOf(seed), from - 30, to + pace * 1.2) or Hills.over(from - 30, to + pace * 0.3) then
+	if from < T.EASY or T.giantAt(T.giantsOf(seed), from - 30, to + pace * 1.2) or Hills.over(from - 30, to + pace * 0.3) or T.forkOver(seed, from - pace * 0.8, to + pace * 1.2) then
 		return nil
 	end
 	for _, z in Zones.list do
@@ -406,11 +434,26 @@ end
 local lastSeed = -1
 local lastWild: { Wild } = {}
 local lastGiants: { Strike.Spot } = {}
+local lastForks: { Fork.Fork } = {}
+local forkNear: { [number]: Fork.Fork }, bendNear: { [number]: Fork.Bend } = {}, {} -- по кускам трассы
 local function recall(seed: number)
 	if lastSeed ~= seed then
 		lastSeed = seed
 		lastWild = T.wild(seed) :: { Wild }
 		lastGiants = T.giants(seed, lastWild) :: { Strike.Spot }
+		local bends: { Fork.Bend }
+		lastForks, bends = T.ways(seed, lastWild, lastGiants)
+		forkNear, bendNear = {}, {}
+		for _, f in lastForks do
+			for k = f.from // T.CHUNK, f.to // T.CHUNK do
+				forkNear[k] = f
+			end
+		end
+		for _, b in bends do
+			for k = b.from // T.CHUNK, b.to // T.CHUNK do
+				bendNear[k] = b
+			end
+		end
 	end
 end
 function T.wildOf(seed: number): { Wild }
@@ -448,6 +491,98 @@ function T.giantAt(giants: { Strike.Spot }, d: number, stop: number?): Strike.Sp
 		end
 	end
 	return nil
+end
+
+-- Развилки и дуги трассы: по очереди, между ними несколько секунд прямой. Там, где великан, горка, ворота или дикий зверь, их нет.
+function T.ways(seed: number, wild: { Wild }, giants: { Strike.Spot }): ({ Fork.Fork }, { Fork.Bend })
+	local rand = rng(seed * 41 + 19)
+	rand()
+	local forks: { Fork.Fork }, bends: { Fork.Bend } = {}, {}
+	-- Свободен ли отрезок. Возвращает, где кончается помеха.
+	local function busy(a: number, b: number): number?
+		for _, w in wild do
+			local stop = w.d + Balance.paceAt(w.d) * 8
+			if w.pet ~= "" and stop > a and w.d - 100 < b then
+				return stop
+			end
+		end
+		local hill = Hills.over(a, b)
+		if hill then
+			return hill.to
+		end
+		local giant = T.giantAt(giants, a, b)
+		if giant then
+			local _, stop = Strike.room(giant)
+			return stop
+		end
+		return nil
+	end
+	for zone, z in Zones.list do
+		local pace = Balance.paceAt(z.start)
+		local stop = if Zones.list[zone + 1] then Zones.list[zone + 1].start - 420 else z.start + 60000
+		local d = if zone == 1 then T.EASY + rand() * 200 else z.start + pace * (9 + 3 * rand())
+		-- После развилки две дуги: между развилками нужно место глыбам хранителя, горячему яйцу и урокам.
+		local turn = math.floor(rand() * 2)
+		local kind = math.floor(rand() * 3)
+		while d < stop do
+			pace = Balance.paceAt(d)
+			local side = if rand() < 0.5 then -1 else 1
+			local split = turn % 3 == 0
+			local f = Fork.fork(#forks + 1, zone, d, Fork.KINDS[kind % 3 + 1], side)
+			local bend: Fork.Bend = { from = d, to = d + pace * (Fork.BEND[1] + rand() * (Fork.BEND[2] - Fork.BEND[1])), side = side, wide = 0 }
+			bend.wide = (bend.to - bend.from) * 0.115
+			local to = if split then f.to else bend.to
+			if to > stop then
+				break
+			end
+			local clash = busy(d - pace * 0.5, to + pace * 0.4)
+			if clash then
+				-- Развилке нужно много места: не влезла, пробует дуга, она короче.
+				if split and not busy(d - pace * 0.3, bend.to + pace * 0.3) then
+					table.insert(bends, bend)
+					d = bend.to + pace * (1 + rand() * 2)
+				else
+					d = math.max(clash + pace * 0.55, d + 20)
+				end
+				continue
+			end
+			if split then
+				table.insert(forks, f)
+				kind += 1
+			else
+				table.insert(bends, bend)
+			end
+			turn += 1
+			d = to + pace * (1.5 + rand() * 3)
+		end
+	end
+	return forks, bends
+end
+function T.forksOf(seed: number): { Fork.Fork }
+	recall(seed)
+	return lastForks
+end
+-- Развилка, которая задевает отрезок от d до stop.
+function T.forkOver(seed: number, d: number, stop: number): Fork.Fork?
+	recall(seed)
+	for k = d // T.CHUNK, stop // T.CHUNK do
+		local f = forkNear[k]
+		if f and f.to > d and f.from < stop then
+			return f
+		end
+	end
+	return nil
+end
+-- То же, но без схождения: там дорога уже одна на вид, и яйцу с глыбой на ней место есть.
+function T.forkBusy(seed: number, d: number, stop: number): number?
+	local f = T.forkOver(seed, d, stop)
+	local clear = f and f.back + (f.to - f.back) * 0.3
+	return if clear and clear > d then clear else nil
+end
+function T.bendAt(seed: number, d: number): Fork.Bend?
+	recall(seed)
+	local b = bendNear[d // T.CHUNK]
+	return if b and d > b.from and d < b.to then b else nil
 end
 
 -- Сколько монеток лежит до расстояния d и сколько стоит каждая (для проверки на сервере).
