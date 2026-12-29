@@ -1,0 +1,359 @@
+--!strict
+-- Готовые куски для сцен у вещей: подойти, ударить тем, чем это тело бьёт, испугаться, чихнуть, танцевать. И вещь, которая отвечает: кренится, сминается, подпрыгивает.
+-- yaw всюду: куда зверь смотрит в деле. Вещь стоит перед ним.
+local Kit = require(script.Parent.Kit)
+local Touch = require(script.Parent.Touch)
+local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
+local pi, min, max, sin, cos, abs, clamp, sqrt, exp = math.pi, math.min, math.max, math.sin, math.cos, math.abs, math.clamp, math.sqrt, math.exp
+local ease, hill = Kit.ease, Kit.hill
+
+local Acts = {}
+
+-- Дойти шагом, но не дольше срока.
+function Acts.walk(k: any, t: number, x: number, z: number, rate: number, most: number, yaw: number?): number
+	local s = k:last()
+	local far = V3(x - s[2], 0, z - s[3]).Magnitude
+	if k.air then
+		local time = max(0.45, min(most, far / 7 + 0.2))
+		k:wait(t)
+		k:glide(max(t, s[1]) + time, x, s.y, z, yaw)
+		return max(t, s[1]) + time
+	end
+	local turn = abs((yaw or 0) - s.yaw)
+	return k:go(t, x, z, yaw or 0, min(if turn > 0.6 then 1.15 else 1.9, max(rate, far * 1.25 / (k.body.speed * 0.62 * most))))
+end
+-- Сколько свободного места за спиной, не больше far.
+function Acts.room(k: any, x: number, z: number, yaw: number, far: number): number
+	local back = A(0, yaw, 0) * V3(0, 0, 1)
+	while far > 0.3 and not Kit.free(k.info, x + back.X * far, z + back.Z * far, yaw) do
+		far -= 0.4
+	end
+	return max(0, far)
+end
+-- Где начинается вещь на прямой от зверя к ней: z в осях сцены, где её верх выше y.
+function Acts.edge(k: any, y: number, x: number?): number
+	local c = k:at(0, 0, 0)
+	for z = 0, c.Z, -0.2 do
+		if k:top(x or c.X, z) > y then
+			return z
+		end
+	end
+	return c.Z
+end
+-- Встать мордой к точке goal так, чтобы точка тела достала и ничего не задело вещь выше снега и ниже top. Возвращает x, z.
+function Acts.stand(k: any, point: string, goal: Vector3, yaw: number, top: number, slack: number?): (number, number)
+	local look = A(0, yaw, 0)
+	local back = 0
+	if k.air then
+		back = -k:now(point).Z
+	else
+		local x, z = k:stand(point, goal, yaw, slack or 0.9)
+		back = (look:Inverse() * (V3(x, 0, z) - goal * V3(1, 0, 1))).Z
+		back = max(back, 0.25 - Touch.front(k, top, 1.6))
+	end
+	local p = goal + look * V3(0, 0, back)
+	return p.X, p.Z
+end
+
+---------------------------------------------------------------------------
+-- Вещь на пружине
+---------------------------------------------------------------------------
+export type Thing = {
+	lean: (number, Vector3, number, number?, number?) -> (), press: (number, number, number, number) -> (), puff: (number, number) -> (), hop: (number, number) -> number, layers: { (number) -> (CFrame, Vector3?) }, state: (number) -> (CFrame, Vector3),
+}
+function Acts.thing(k: any, node: string): Thing
+	local own = k.thing
+	local leans, presses, puffs, hops = {}, {}, {}, {}
+	local o: any = { layers = {} }
+	-- Качнулась от удара в сторону dir на amp радиан. w: частота, calm: как быстро стихает.
+	function o.lean(at: number, dir: Vector3, amp: number, w: number?, calm: number?)
+		table.insert(leans, { at, (own:VectorToObjectSpace(dir) * V3(1, 0, 1)).Unit, amp, w or 16, calm or 4 })
+	end
+	-- Смята по высоте на amp с at по to, потом распрямляется с дрожью. soft: за сколько мнётся.
+	function o.press(at: number, to: number, amp: number, soft: number)
+		table.insert(presses, { at, to, amp, soft })
+	end
+	-- Раздулась и опала.
+	function o.puff(at: number, amp: number)
+		table.insert(puffs, { at, amp })
+	end
+	function o.hop(at: number, high: number): number
+		local time = sqrt(8 * high / Kit.G)
+		table.insert(hops, { at, time, high })
+		o.press(at + time - 0.02, at + time + 0.05, 0.08, 0.04)
+		return at + time
+	end
+	function o.state(t: number): (CFrame, Vector3)
+		local cf, y, s, fat = CFrame.identity, 0, 0, 0
+		for _, q in leans do
+			local u = t - q[1]
+			if u > 0 then
+				local a = q[3] * sin(q[4] * u) * exp(-q[5] * u)
+				cf = CFrame.fromAxisAngle(V3(q[2].Z, 0, -q[2].X), a) * cf
+			end
+		end
+		for _, q in presses do
+			local u = t - q[1] + q[4]
+			if u > 0 then
+				s += if t < q[2] then q[3] * ease(u / q[4]) else q[3] * cos(22 * (t - q[2])) * exp(-6 * (t - q[2])) * ease(u / q[4])
+			end
+		end
+		for _, q in puffs do
+			fat += q[2] * Kit.ring(t, q[1], 1, 20, 5)
+		end
+		for _, q in hops do
+			local u = t - q[1]
+			if u > 0 and u < q[2] then
+				y += 4 * q[3] * (u / q[2]) * (1 - u / q[2])
+			end
+		end
+		local size = V3(1 + 0.45 * s + fat, max(0.15, 1 - s + fat * 0.6), 1 + 0.45 * s + fat)
+		cf = CF(0, y, 0) * cf
+		for _, f in o.layers do
+			local a, b = f(t)
+			cf *= a
+			if b then
+				size *= b
+			end
+		end
+		return cf, size
+	end
+	k:toy(node, function(t: number): (CFrame, Vector3?)
+		local cf, size = o.state(t)
+		return cf, if (size - Vector3.one).Magnitude > 1e-4 then size else nil
+	end)
+	return o
+end
+
+---------------------------------------------------------------------------
+-- Удар тем, чем это тело бьёт
+---------------------------------------------------------------------------
+-- goal: место удара на поверхности вещи, top: высота вещи (тело ниже неё не заходит за край), power: 0.5 легонько, 1 от души.
+-- Возвращает секунду удара. Каким способом: "paw" "ram" "peck" "arm" "tent" "kick" "dash" "trunk".
+function Acts.way(k: any): string
+	local kind = k.kind
+	if kind == "tent" then
+		return "tent"
+	elseif k:has("trunk") then
+		return "trunk"
+	elseif k.air then
+		return "dash"
+	elseif kind == "hand" and k:has("armR") and k.s ~= "yeti_king" then
+		return "arm"
+	elseif kind == "bird" then
+		return "peck"
+	elseif k.two then
+		return "kick"
+	elseif kind == "paw" or k.s == "yeti_king" or k.s == "toxic_hydra" then
+		return "paw"
+	end
+	return "ram"
+end
+function Acts.strike(k: any, t: number, goal: Vector3, yaw: number, top: number, power: number, way: string?): (number, string)
+	local how = way or Acts.way(k)
+	local look = A(0, yaw, 0)
+	local d = k.dir
+	local function at(x: number, y: number, z: number): Vector3
+		return goal + look * V3(x, 0, z) + V3(0, y, 0)
+	end
+	if how == "ram" or how == "dash" then -- отошёл, разбежался, лбом
+		local tool = if k.air or k.kind == "low" then "nose" else "brow"
+		local high = goal.Y
+		local x, z = Acts.stand(k, tool, goal, yaw, top)
+		local s = k:last()
+		local wind = Acts.room(k, x, z, yaw, (1.4 + 0.13 * k.h) * (0.5 + 0.5 * power))
+		local p = V3(x, 0, z) + look * V3(0, 0, wind)
+		local ready = if V3(p.X - s[2], 0, p.Z - s[3]).Magnitude > 0.4 or abs(yaw - s.yaw) > 0.1 then Acts.walk(k, t, p.X, p.Z, 1, 0.8, yaw) else t
+		local dig = if k.air then 0.35 else 0.45
+		k:pose(ready - 0.15, ready + 0.1, ready + dig - 0.05, ready + dig + 0.1, { lift = -0.06, neck = 0.12, head = -0.2, slide = 0.08, ears = -0.9, tail = 0.5, pitch = 0.05, fold = 0.5 })
+		k:curve(ready, ready + dig, "roll", function(now: number): number
+			return 0.06 * sin(20 * (now - ready)) * hill(now, ready, ready + 0.1, ready + dig - 0.12, ready + dig)
+		end)
+		k:wait(ready + dig)
+		local hit = ready + dig + max(0.26, wind / 13)
+		local over = look * V3(0, 0, -0.25)
+		local y = if k.air then clamp(goal.Y - k:now(tool).Y, -k:room(), 6) else 0
+		table.insert(k.stops, { hit, x + over.X, z + over.Z, y = y, yaw = yaw, how = if k.air then "fly" else "run" })
+		local follow = look * V3(0, 0, -0.45) -- вес доезжает вслед за ударом
+		table.insert(k.stops, { hit + 0.1, x + over.X + follow.X, z + over.Z + follow.Z, y = y, yaw = yaw, how = if k.air then "fly" else nil })
+		k:pose(hit - 0.18, hit - 0.03, hit + 0.05, hit + 0.25, { neck = -0.26, head = -0.34, pitch = -0.08, ears = -0.9, slide = -0.03, beat = 0.6 })
+		k:touch(tool, hit - 0.13, hit, hit + 0.03, hit + 0.2, V3(goal.X, high, goal.Z), 0.9)
+		return hit, how
+	elseif how == "paw" then
+		local l = k:front(d)
+		local len = k.len
+		local reach = 0.62 * len
+		local back = max(-l.a.Z + reach, 0.3 - Touch.front(k, top, 1.6))
+		local p = goal + look * V3(-l.a.X * 0.8, 0, back)
+		local ready = Acts.walk(k, t, p.X, p.Z, 1, 0.8, yaw)
+		local hit = ready + 0.5 + 0.012 * k.h
+		local up = clamp((goal.Y - 0.6 * len) / max(1, k.foot.back - k.foot.front), 0, 0.55)
+		if up > 0.08 and #k.legs >= 4 then
+			k:rear(ready, hit - 0.24, hit + 0.12, up + 0.1, { [l] = true })
+		else
+			k:pose(ready, hit - 0.15, hit - 0.1, hit + 0.02, { pitch = 0.08, slide = 0.04, neck = 0.14, lift = 0.01 })
+		end
+		k:pose(hit - 0.4, hit - 0.12, hit - 0.08, hit + 0.02, { chestY = 0.2 * d, look = -0.15 * d, ears = -0.5, jaw = -0.3 })
+		k:pose(hit - 0.05, hit + 0.04, hit + 0.1, hit + 0.4, { chestY = -0.2 * d, roll = -0.08 * d, neck = -0.1, tail = 0.4 })
+		k:paw(l, hit - 0.5, hit + 0.5, { { hit - 0.12, at(d * 1.2, 0.5 * len * power, 0.75 * len), -0.9 }, { hit, at(0, 0, 0.05), -0.5, hit = true }, { hit + 0.05, at(-d * 0.2, -0.1, 0), -0.4 }, { hit + 0.2, at(-d * 0.6, -0.2 * goal.Y, 0.5 * len), -0.3 } })
+		return hit, how
+	elseif how == "kick" then -- в прыжке двумя ногами
+		local len = k.len
+		local z = max(0.75 * len + 0.6, 0.6 - Touch.front(k, top, 1.6))
+		local p = goal + look * V3(0, 0, z)
+		local ready = Acts.walk(k, t, p.X, p.Z, 1, 0.8, yaw)
+		local high = max(1.2, goal.Y - 0.25 * len)
+		local b = p + look * V3(0, 0, min(1.2, Acts.room(k, p.X, p.Z, yaw, 1.2)))
+		local down = k:leap(ready + 0.15, b.X, b.Z, 0, high, yaw)
+		local time = sqrt(8 * high / Kit.G)
+		local hit = down - time / 2
+		for _, l in k.legs do
+			local own = at(l.side * 0.55, 0, 0.1)
+			k:paw(l, hit - 0.17, hit + 0.18, { { hit - 0.05, own + look * V3(0, 0, 0.8), -0.9 }, { hit, own, -1.1, hit = true }, { hit + 0.05, own, -1.1 } })
+		end
+		k:pose(hit - 0.15, hit - 0.02, hit + 0.03, hit + 0.2, { pitch = 0.35, ears = -0.9, tail = 0.8, jaw = -0.3, arms = 0.8 })
+		return hit, how
+	end
+	-- Клюв, рука, хобот, щупальце: замах, миг тишины, удар.
+	local tool = if how == "arm" then (if d > 0 then "armR" else "armL") elseif how == "trunk" then "trunk" elseif how == "tent" then "tentAL" else "nose"
+	local x, z = Acts.stand(k, tool, goal, yaw, top, if how == "peck" then 0.86 else 0.84)
+	local ready = Acts.walk(k, t, x, z, 1, 0.8, yaw)
+	local hit = ready + 0.5 + 0.008 * k.h
+	local h = k.h
+	local side = if how == "arm" then d else 0
+	k:touch(tool, hit - 0.55, hit - 0.2, hit + 0.05, hit + 0.4, function(now: number): Vector3
+		local far = if now < hit then ease((hit - now) / 0.09) else ease((now - hit) / 0.16) * 0.7
+		return at(side * 0.14 * h * far, 0.16 * h * far * power, (0.05 + 0.17 * h) * far)
+	end, 0.95)
+	k:pose(hit - 0.45, hit - 0.16, hit - 0.08, hit, { pitch = 0.16 * power, slide = 0.05, neck = 0.2, tail = 0.3, chestY = 0.22 * side, ears = 0.5, beat = 0.2, arms = 0.4 })
+	k:pose(hit - 0.04, hit + 0.03, hit + 0.07, hit + 0.3, { pitch = -0.12 * power, slide = -0.035, tail = -0.2, chestY = -0.22 * side, neck = -0.08 })
+	return hit, how
+end
+
+---------------------------------------------------------------------------
+-- Чувства
+---------------------------------------------------------------------------
+-- Испугался: подскок назад на всех лапах, приземлился присев. Возвращает секунду касания.
+function Acts.startle(k: any, t: number, power: number, far: number?): number
+	local s = k:last()
+	local yaw = s.yaw
+	local back = Acts.room(k, s[2], s[3], yaw, far or (0.8 + 0.11 * k.h) * power)
+	local p = V3(s[2], 0, s[3]) + A(0, yaw, 0) * V3(0, 0, back)
+	k:pose(t, t + 0.07, t + 0.3, t + 0.6, { ears = 0.9, neck = 0.24, head = 0.06, jaw = -0.45, flash = 0.6, arms = 0.9, spread = 1, beat = 0.6, tail = 0.7 })
+	local down
+	if k.air then
+		k:wait(t)
+		k:glide(t + 0.28, p.X, s.y * 0.3 + (0.6 + 0.05 * k.h) * power, p.Z, yaw)
+		k:glide(t + 0.75, p.X, 0, p.Z, yaw)
+		k:pose(t, t + 0.1, t + 0.25, t + 0.6, { pitch = 0.25 })
+		down = t + 0.6
+	else
+		local keep = k.body.sink
+		k.body.sink = min(keep, 0.07 + 0.009 * k.h)
+		down = k:leap(t, p.X, p.Z, 0, (0.45 + 0.045 * k.h) * power, yaw)
+		k.body.sink = keep
+		k:cue(down, "thud", 0.5)
+	end
+	k:pose(down - 0.05, down + 0.1, down + 0.3, down + 0.6, { lift = -0.05, slide = 0.03, neck = 0.1 })
+	return down
+end
+-- Ветер в морду: шерсть, уши, хвост назад, глаза закрыты, упёрся.
+function Acts.blown(k: any, a: number, b: number, power: number)
+	k:pose(a, a + 0.08, b - 0.1, b + 0.2, { ears = -1, shut = 1, neck = 0.1 * power, head = 0.08, slide = 0.06 * power, tail = -0.2, whip = 0.3, lift = -0.03, arms = -0.3 })
+	k:curve(a, b, "tilt", function(now: number): number
+		return 0.09 * power * sin(31 * (now - a)) * hill(now, a, a + 0.1, b - 0.15, b)
+	end)
+	k:curve(a, b, "roll", function(now: number): number
+		return 0.035 * power * sin(23 * (now - a) + 1) * hill(now, a, a + 0.1, b - 0.15, b)
+	end)
+end
+-- Чих: щекотно, вдох, вдох, апчхи. Возвращает секунду чиха; тело отбросило назад.
+function Acts.sneeze(k: any, t: number, power: number): number
+	local hit = t + 0.85
+	k:pose(t, t + 0.18, t + 0.24, t + 0.38, { neck = 0.14, head = 0.1, shut = 0.6, ears = 0.3, jaw = -0.12 })
+	k:pose(t + 0.32, t + 0.5, t + 0.54, t + 0.64, { neck = 0.22, head = 0.16, shut = 0.8, ears = 0.4, jaw = -0.25, pitch = 0.03 })
+	k:pose(t + 0.56, hit - 0.08, hit - 0.03, hit + 0.02, { neck = 0.36, head = 0.24, shut = 1, ears = 0.6, jaw = -0.5, pitch = 0.12, slide = 0.06, lift = 0.02, chest = 0.06 })
+	k:pose(hit - 0.03, hit + 0.05, hit + 0.12, hit + 0.42, { neck = -0.34, head = -0.3, shut = 1, ears = -1, jaw = -0.6, pitch = -0.14, slide = -0.05, lift = -0.08, tail = 0.8, chest = -0.08, spread = 0.7, arms = 0.6 })
+	k:cue(hit, "sneeze", power)
+	return hit
+end
+-- Танцует с a до b, beat: секунд на удар. У каждого тела свой танец.
+function Acts.dance(k: any, a: number, b: number, beat: number, on: ((number, number) -> ())?): number
+	local n = 0
+	local t = a
+	local s = k:last()
+	local kind = k.kind
+	if kind == "hop" or k.s == "shroom_armadillo" then -- подскоки с поворотом
+		while t + beat < b do
+			n += 1
+			local yaw = s.yaw + (if n % 4 == 1 then 0.5 elseif n % 4 == 3 then -0.5 else 0) * k.dir
+			local keep = k.body.sink
+			k.body.sink = 0.09
+			local down = k:leap(t, s[2], s[3], 0, min(1.6, Kit.G * (beat - 0.2) ^ 2 / 8), yaw)
+			k.body.sink = keep
+			k:cue(down, "thud", 0.25)
+			k:pose(down - 0.2, down - 0.1, down - 0.04, down + 0.05, { arms = 0.8, ears = 0.6, tilt = 0.25 * (if n % 2 == 0 then 1 else -1) })
+			if on then
+				on(down, n)
+			end
+			t = down + max(0.06, beat - (down - t) - 0.02)
+		end
+		return t
+	end
+	local steps = k.legs
+	while t + beat <= b do
+		n += 1
+		local side = if n % 2 == 0 then k.dir else -k.dir
+		local hit = t + beat * 0.5
+		if on then
+			on(hit, n)
+		end
+		if k.air then -- покачивается и закладывает виражи
+			k:pose(t, hit, hit + 0.04, t + beat * 1.3, { roll = 0.26 * side, lift = -0.03, tail = 0.5, look = 0.2 * side, beat = 0.5, tilt = -0.2 * side })
+		elseif kind == "bird" then -- кивает и приподнимает крылья
+			k:pose(t, hit, hit + 0.04, t + beat, { neck = -0.24, head = 0.12, lift = -0.05, tilt = 0.2 * side, spread = 0.7, beat = 0.5, tail = 0.4 })
+			k:pose(hit, hit + beat * 0.4, hit + beat * 0.45, hit + beat * 0.9, { neck = 0.14, shift = 0.03 * side, roll = 0.05 * side })
+		elseif kind == "hand" then -- руки вверх и вниз
+			k:pose(t, hit, hit + 0.04, t + beat, { arms = if n % 2 == 0 then 1.2 else 0.3, reach = 0.5, lift = -0.05, roll = 0.09 * side, chestY = 0.2 * side, tilt = 0.2 * side, neck = 0.08 })
+		elseif kind == "tent" then
+			k:pose(t, hit, hit + 0.04, t + beat, { roll = 0.13 * side, lift = -0.05, arms = 0.9, curl = 0.5 * side, tilt = 0.22 * side, spread = 0.6 })
+		else -- топает по очереди, бёдра в одну сторону, голова в другую
+			local heavy = kind == "heavy"
+			k:pose(t, hit, hit + 0.04, t + beat * 1.2, { roll = (if heavy then 0.1 else 0.07) * side, shift = 0.03 * side, lift = -0.045, chestY = 0.12 * side, look = -0.2 * side, tilt = 0.22 * side, neck = if n % 2 == 0 then 0.1 else -0.08, tail = 0.5, whip = 0.6 * side, ears = 0.4 * side })
+			local l = steps[1]
+			for _, q in steps do
+				if q.side == side and q.front == (n % 4 < 2) then
+					l = q
+				end
+			end
+			if l and #steps >= 4 then
+				local rest = A(0, s.yaw, 0) * V3(l.a.X, 0, l.a.Z) + V3(s[2], 0, s[3])
+				k:paw(l, hit - beat * 0.42, hit + 0.02, { { hit - beat * 0.14, rest + V3(0, 0.26 * k.len, 0), -0.4 }, { hit, rest, 0, hit = true } })
+			end
+			k:cue(hit, "thud", if heavy then 0.45 else 0.2)
+		end
+		t += beat
+	end
+	return t
+end
+-- Отбросило назад на лапах. Возвращает, когда остановился.
+function Acts.recoil(k: any, t: number, far: number): number
+	local s = k:last()
+	local yaw = s.yaw
+	local back = Acts.room(k, s[2], s[3], yaw, far)
+	local p = V3(s[2], 0, s[3]) + A(0, yaw, 0) * V3(0, 0, back)
+	if k.air then
+		k:wait(t)
+		k:glide(t + 0.5, p.X, 0, p.Z, yaw)
+		k:pose(t, t + 0.12, t + 0.3, t + 0.7, { pitch = 0.2, tail = 0.5 })
+		return t + 0.5
+	elseif back < 0.3 then
+		return t + 0.2
+	end
+	local stop = k:skid(t, 0.3 + 0.06 * back, p.X, p.Z, yaw)
+	k:cue(t + 0.05, "skid", 0.6)
+	k:snow(t + 0.08, (V3(s[2], 0.1, s[3]) + p) / 2, 1.4, 0.7)
+	k:pose(t - 0.03, t + 0.1, stop - 0.05, stop + 0.25, { pitch = 0.16, neck = 0.2, lift = -0.05, ears = 0.8, jaw = -0.35, F = { 0, -0.3, 0 }, B = { 0, -0.25, 0 } })
+	return stop
+end
+return Acts

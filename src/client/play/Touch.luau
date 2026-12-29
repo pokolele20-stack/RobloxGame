@@ -79,6 +79,23 @@ function Touch.clear(k: any, from: Vector3, dir: Vector3, r: number, most: numbe
 	return far
 end
 
+-- Самое переднее место тела в покое среди точек ниже top и не дальше wide от середины (z в осях зверя, вперёд отрицательное): ближе него к вещи вставать нельзя.
+function Touch.front(k: any, top: number, wide: number): number
+	local far = 0
+	for bone, list in hull(k.s) do
+		local i = k.rig.index[bone]
+		if i then
+			for _, p in list do
+				local q = k.rig.nodes[i].home + p * k.rig.scale
+				if q.Y < top and abs(q.X) < wide then
+					far = min(far, q.Z)
+				end
+			end
+		end
+	end
+	return far
+end
+
 -- Столб на пружине. pivot: ось внизу (оси сцены), long: высота от оси, r: радиус. lean(t): куда он сам хочет стоять (синусы наклона по x и z), nil: прямо.
 export type Rod = { a: Vector3, v: Vector3, at: (number) -> Vector3, spot: (number, Vector3) -> Vector3, turn: (number, Vector3?) -> CFrame, kicks: { any }, catch: { any } }
 function Touch.rod(k: any, pivot: Vector3, long: number, r: number, skin: Skin?, lean: ((number) -> Vector3)?, stiff: number?, calm: number?): Rod
