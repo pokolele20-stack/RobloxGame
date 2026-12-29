@@ -16,8 +16,8 @@ export function P(d, x = 0, y = 0) { const [cx, cy] = curve(d), a = curve(d - 3)
 const tapes = {};
 // Манжеты, молнию и швы куртки облако цепляет к голове; здесь они возвращаются на свою часть тела (reel/people.luau, те же места).
 function sew(t) { const seen = {}, body = o => /^m:(Double|Player)\/(\w+)$/.exec(o.d[1]);
-  const GLOVE = { '7ed321': 'ff8a1f', ffc21f: 'e8414f' }, BOOT = { '4a3a8c': '3a2a5e', '2c3e7a': '5a3a2a' };
-  for (const o of t.objs) { const b = body(o)?.[2] || '', c = (/Hand$/.test(b) ? GLOVE : /Foot$/.test(b) ? BOOT : {})[(o.d[4] || '').toLowerCase()]; if (c) o.d = Object.assign([...o.d], { 4: c }); }
+  const GLOVE = { '7ed321': 'ff8a1f', ffc21f: 'e8414f' }, BOOT = { '4a3a8c': '3a2a5e', '2c3e7a': '5a3a2a' }, HIP = { '7ed321': '4a3a8c', ffc21f: '2c3e7a' }; // таз в цвет штанов, иначе подол куртки торчит на бедре
+  for (const o of t.objs) { const b = body(o)?.[2] || '', c = (/Hand$/.test(b) ? GLOVE : /Foot$/.test(b) ? BOOT : b == 'LowerTorso' ? HIP : {})[(o.d[4] || '').toLowerCase()]; if (c) o.d = Object.assign([...o.d], { 4: c }); }
   for (const o of [...t.objs].sort((a, b) => a.id - b.id || a.from - b.from)) { const n = o.d[1].slice(2); if (body(o)) { if (body(o)[2] == 'UpperTorso') seen.k = {}; (seen.p ||= []).push(o); continue; } if (!/^r_(cuff|zip|seam)$/.test(n)) continue;
     const near = part => t.objs.filter(q => q.id < o.id && body(q)?.[2] == part).sort((a, b) => b.id - a.id)[0], arm = n == 'r_cuff' && o.d[3][1] < .3, key = n + arm, own = (seen.own ||= {}), root = near('UpperTorso'), c = (own[root?.id] ||= {}), k = c[key] = (c[key] ?? -1) + 1, side = k ? 'Right' : 'Left';
     const to = n == 'r_cuff' ? near(side + (arm ? 'LowerArm' : 'LowerLeg')) : root; if (!to) { o.to = o.from; continue; } const z = to.d[3], y = n == 'r_cuff' ? -z[1] / 2 + (arm ? .12 : .14) : n == 'r_seam' ? z[1] * (k ? .22 : -.3) : 0, dz = n == 'r_zip' ? -z[2] / 2 - .01 : 0;
@@ -30,7 +30,7 @@ async function tape(name) { if (tapes[name]) return tapes[name];
   const need = new Set(); for (const f of F) for (const d of f.ad) if (d[1][0] == 's') need.add(d[1]); for (const k of need) await window.need({ k });
   const t0 = F[0].t || 0; F.forEach((f, i) => { f.t = f.t === undefined ? i / 30 : f.t - t0;
     for (const id of f.rm) if (t.live[id]) { t.live[id].to = i; delete t.live[id]; }
-    for (const d of f.ad) { if (t.live[d[0]]) t.live[d[0]].to = i; const o = { id: d[0], d, from: i, to: F.length, at: [i], val: [d[2]] }; t.live[d[0]] = o; t.objs.push(o); }
+    for (const d of f.ad) { const l = t.live[d[0]]; if (l && l.d[1] == d[1] && l.d[4] == d[4] && l.at[l.at.length - 1] == i - 1 && Math.hypot(...[0, 1, 2].map(n => l.val[l.val.length - 1][n] - d[2][n])) < 12) { l.at.push(i); l.val.push(d[2]); (l.size ||= [[l.from, l.d[3]]]).push([i, d[3]]); continue; } /* та же вещь сменила размер: дорожка не рвётся */ if (l) l.to = i; const o = { id: d[0], d, from: i, to: F.length, at: [i], val: [d[2]] }; t.live[d[0]] = o; t.objs.push(o); }
     for (const m of f.mv) { const o = t.live[m[0]]; if (!o) continue; if (o.at[o.at.length - 1] == i) o.val[o.val.length - 1] = m[1]; else { o.at.push(i); o.val.push(m[1]); } if (m[2]) (o.glow ||= []).push([i, m[2]]); if (m[3] && m[3] != (o.size ? o.size[o.size.length - 1][1] : o.d[3])) (o.size ||= []).push([i, m[3]]); } });
   for (const o of t.objs) { o.move = o.at.length > 1; o.skin = o.d[1][0] == 's' ? o.d[1].slice(2) : null; }
   if (F.some(f => f.face)) sew(t);
