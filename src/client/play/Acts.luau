@@ -160,6 +160,60 @@ function Acts.thing(k: any, node: string): Thing
 	return o
 end
 
+-- Деталь вещи (шапка, хвост, колпак), которая умеет слетать. pin: её шарнир в осях вещи, body: Acts.thing тела, на котором она сидит.
+-- o.fly(с секунды, летит, куда, оборотов): куда nil домой, иначе функция(t) -> место шарнира в осях вещи (o.head() голова). o.idle(t): как живёт дома.
+function Acts.part(k: any, body: any, node: string, pin: Vector3): any
+	local o: any = { list = {} }
+	local from: { [any]: CFrame } = {}
+	function o.fly(at: number, time: number, to: any, turns: number?)
+		table.insert(o.list, { at = at, time = time, to = to, turns = turns or 0 })
+		table.sort(o.list, function(a, b)
+			return a.at < b.at
+		end)
+	end
+	-- На голове: up и ahead сдвигают от макушки, tilt: сползла вперёд.
+	function o.head(tilt: number?, up: number?, ahead: number?): (number) -> CFrame
+		local crown = Touch.crown(k)
+		local place = CF(crown[2] + V3(0, up or 0, -(ahead or 0))) * A(tilt or 0, 0, 0)
+		return function(): CFrame
+			return Touch.bone(k, crown[1]) * place
+		end
+	end
+	k:toy(node, function(t: number): (CFrame, Vector3?)
+		local cf, size = body.state(t)
+		local home = cf * CF(pin * size)
+		local now: any = nil
+		for _, q in o.list do
+			if t < q.at then
+				break
+			end
+			now = q
+		end
+		if not now or not now.to and t >= now.at + now.time then
+			local u = if now then t - now.at - now.time else 9
+			local drop = if u < 0.7 then CF(0, 0.35 * abs(sin(16 * u)) * exp(-7 * u), 0) * A(0.12 * sin(18 * u) * exp(-6 * u), 0, 0) else CFrame.identity
+			o.last = home * drop
+			return if o.idle and u > 0.7 then drop * o.idle(t) else drop, nil
+		end
+		local goal = if now.to then now.to(t) else home
+		local at: CFrame
+		if t < now.at + now.time then
+			from[now] = from[now] or o.last or home
+			at = Touch.arc(from[now], goal, now.time, (t - now.at) / now.time, now.turns)
+		else
+			at = goal * CF(0, 0.3 * Touch.pop({ { now.at + now.time, 0.7 } }, t), 0)
+		end
+		o.last = at
+		local own = cf:Inverse() * at
+		return CF(own.Position / size - pin) * own.Rotation, nil
+	end)
+	return o
+end
+-- Летит вверх и обратно за time: на столько поднимется.
+function Acts.time(high: number): number
+	return sqrt(8 * high / Kit.G)
+end
+
 ---------------------------------------------------------------------------
 -- Удар тем, чем это тело бьёт
 ---------------------------------------------------------------------------
