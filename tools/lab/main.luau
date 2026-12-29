@@ -184,6 +184,8 @@ local function measure(id, s, big, side, seed)
 				local d, p, b = lab.gap(1, 10 + i)
 				if id == "drum" and d < 0 and p.Y > FLOOR + 0.8 and names[i] ~= "Top__Skin" and ((p - Decor.at(item.t).Position) * V3(1, 0, 1)).Magnitude < 4.1 then d = 0 end -- под шкурой пусто
 				stats.touch = math.min(stats.touch, d)
+				local worn = pet.doing and pet.doing.scene.worn -- сцена надела эту часть на зверя: шапка на голове, коробка на морде
+				if worn and worn[string.gsub(names[i], "__.*", "")] and t > 0 then d = 0 end
 				note("4 насквозь", -d, soft, t, if b then m.bones[b] .. " в " .. string.gsub(names[i], "__.*", "") else "")
 			end
 			local low, b = lab.low(1)
@@ -199,7 +201,7 @@ local function measure(id, s, big, side, seed)
 			stats.moved = math.max(stats.moved, d)
 			if d > 0.06 and not moved[i] then
 				local gap = 99
-				for j = 1, n do if names[j] == names[i] then gap = math.min(gap, (lab.gap(1, 10 + j))) end end
+				for j = 1, n do gap = math.min(gap, (lab.gap(1, 10 + j))) end -- узлы сцеплены: тронули столб, поехала и шапка
 				note("5 вещь тронулась сама", gap, 0.3, t, names[i])
 				moved[i] = t
 			elseif d > 0.01 then moved[i] = moved[i] and t elseif moved[i] and t - moved[i] > 0.3 then moved[i] = nil end
