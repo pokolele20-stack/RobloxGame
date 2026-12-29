@@ -100,7 +100,7 @@ return {
 		k.beside = if k.big and k.kind == "paw" then 0.36 elseif k.s == "void_tarasque" or k.s == "yeti_king" then 0.16 else nil
 		local way = if k.s == "void_tarasque" then "paw" else nil
 		local function bom(at: number, power: number)
-			k:cue(at, "gong", power)
+			Touch.sound(k, at, "bong", 0.55, power)
 			k:cue(at, "thud", power)
 			Touch.burst(k, at, function(): Vector3
 				return own * V3(0, MID, face * 0.8)
@@ -205,7 +205,7 @@ return {
 					return disc(now, goal.Y - MID, 0) + out * 0.15
 				end, 0.8)
 				k:pose(on + 1, on + 1.4, back - 0.05, back + 0.05, { tilt = 0.3 * k.dir, ears = 0.5, slide = -0.02 })
-				k:cue(back, "gong", 0.45)
+				Touch.sound(k, back, "bong", 0.55, 0.45)
 				table.insert(hits, { back, 0.12 })
 				hum(back, back + 0.8, 1)
 			end
@@ -274,7 +274,7 @@ return {
 			k:touch("nose", back - 0.3, back - 0.03, back + 0.02, back + 0.12, function(now: number): Vector3
 				return disc(now, y, 0) + out * 0.1
 			end, 0.7)
-			k:cue(back, "gong", 0.5)
+			Touch.sound(k, back, "bong", 0.55, 0.5)
 			k:cue(back, "peck", 0.8)
 			table.insert(hits, { back, 0.16 })
 			local stop = Acts.recoil(k, back + 0.04, 1.2 + 0.08 * k.h)

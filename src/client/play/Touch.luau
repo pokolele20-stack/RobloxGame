@@ -5,6 +5,7 @@ local Art = require(script.Parent.Parent.Art)
 local Fx = require(script.Parent.Parent.Fx)
 local Make = require(script.Parent.Parent.Make)
 local Rig = require(script.Parent.Parent.Rig)
+local Sound = require(script.Parent.Parent.Sound)
 local Hull = require(script.Parent.Hull)
 
 local CF, V3 = CFrame.new, Vector3.new
@@ -278,6 +279,29 @@ function Touch.burst(k: any, at: number, where: any, kind: string, count: number
 		end
 	end
 	table.insert(k.bursts, { at, where, kind, if kind == "leaf" then math.ceil(count * 0.7) else count, size or 1 })
+end
+-- Звук вещи в секунду at. У двора свой набор звуков зверя (cue), а у вещи свои: гонг, патефон.
+function Touch.sound(k: any, at: number, name: string, pitch: number, loud: number)
+	if not k.sounds then
+		k.sounds = {}
+		local before = k.each
+		local last: number? = nil
+		k.each = function(t: number)
+			if before then
+				before(t)
+			end
+			for _, q in k.sounds do
+				if last and last < q[1] and t >= q[1] and t - q[1] < 0.3 then
+					local far = (workspace.CurrentCamera.CFrame.Position - (k.info.pet.act.base * k.info.spot * k.thing).Position).Magnitude
+					if far < 75 then
+						Sound.play(q[2], q[3], q[4] * (1 - far / 75))
+					end
+				end
+			end
+			last = t
+		end
+	end
+	table.insert(k.sounds, { at, name, pitch, loud })
 end
 -- Один настоящий лист: с at падает, качаясь, к on ложится на морду (ahead: 0 макушка, 1 кончик носа), в off его стряхнули.
 function Touch.leaf(k: any, at: number, on: number, off: number, ahead: number)

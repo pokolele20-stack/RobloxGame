@@ -7,6 +7,7 @@ local Touch = require(script.Parent.Touch)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
 local pi, min, max, sin, cos, abs, clamp, exp, floor = math.pi, math.min, math.max, math.sin, math.cos, math.abs, math.clamp, math.exp, math.floor
 local ease, hill = Kit.ease, Kit.hill
+local SONG = { 1, 1.26, 1.5, 1.26, 1.68, 1.5, 1.26, 1.12 } -- мотив по ступеням лада
 local PIPE = V3(0, 4.9, 1.3)
 
 local function player(k: any, beat: number): any
@@ -60,14 +61,17 @@ local function player(k: any, beat: number): any
 	-- Музыка с on до off; ноты вылетают из трубы на каждый второй удар.
 	function o.play(on: number, off: number)
 		o.on, o.off = on, off
-		k:cue(on, "tune", 0.7)
 		local n = floor((off - on) / beat)
 		for i = 0, n do
 			local t = on + beat * i
 			if i % 2 == 0 then
 				Touch.burst(k, t + 0.04, horn, "note", if i % 4 == 0 then 3 else 2, 1)
 			end
-			k:cue(t, "beat", if i % 4 == 0 then 0.5 else 0.3)
+			Touch.sound(k, t, "tok", if i % 4 == 0 then 0.8 else 1.1, if i % 2 == 0 then 0.5 else 0.3)
+			Touch.sound(k, t, "bong", SONG[i % #SONG + 1], 0.4)
+			if i % 4 == 2 then
+				Touch.sound(k, t + beat / 2, "bong", SONG[(i + 3) % #SONG + 1], 0.28)
+			end
 		end
 	end
 	function o.blow(t: number, count: number, size: number)
@@ -83,7 +87,7 @@ end
 -- Тронул раковину чем привык. Возвращает секунду касания.
 local function start(k: any, o: any, t: number): number
 	local z = Acts.edge(k, 2)
-	local y = clamp(0.42 * k.h, 1.6, if k.big then 4 else 3)
+	local y = clamp(0.42 * k.h, 1.6, if k.big then 4.8 else 3)
 	return (Acts.strike(k, t, V3(o.c.X, y, z - 0.35), 0, 3.6, if k.big then 0.55 else 0.45))
 end
 
@@ -92,9 +96,9 @@ local function solo(k: any, o: any, t: number): number
 	local s, kind, d, beat = k:last(), k.kind, k.dir, o.beat
 	local x, z, h = s[2], s[3], k.h
 	if k.air then -- бочка через крыло
-		local time = 0.75 + 0.01 * h
+		local time = 0.95 + 0.01 * h
 		k:wait(t)
-		k:glide(t + time * 0.5, x, s.y + 0.5 + 0.06 * h, z, 0)
+		k:glide(t + time * 0.5, x, s.y + max(1.2 + 0.4 * h, 0.9 * k:tip("nose").Y), z, 0)
 		k:glide(t + time, x, s.y, z, 0)
 		k:raw(function(now: number, out: { [string]: Vector3 })
 			if now > t and now < t + time then
@@ -127,7 +131,7 @@ local function solo(k: any, o: any, t: number): number
 	elseif (kind == "paw" or kind == "low") and Kit.free(k.info, x, z, pi) then -- прыжком задом к улитке, виляет хвостом в такт, прыжком обратно
 		local up = 0.9 + 0.05 * h
 		local mid = V3(x, 0, z + k.foot.mid)
-		local there = k:leap(t, x, mid.Z + k.foot.mid, 0, up, pi * d)
+		local there = k:leap(t, x, mid.Z + k.foot.mid + Acts.room(k, x, z, 0, 0.8 + 0.45 * h), 0, up, pi * d)
 		local wag = there + 0.05
 		local out = wag + 3 * beat
 		k:pose(there, there + 0.1, out - 0.15, out, { pitch = -0.1, lift = -0.04, tail = 0.8, look = 0.5 * d, neck = 0.14 })
@@ -148,13 +152,57 @@ local function solo(k: any, o: any, t: number): number
 	return down
 end
 
+-- Танец куплетами: прыжок боком в одну сторону и в другую, потом два притопа. Парящий ходит перед трубой восьмёркой.
+local function boogie(k: any, o: any, a: number, b: number): number
+	local beat, s = o.beat, k:last()
+	local x, z, yaw = s[2], s[3], s.yaw
+	if k.air then
+		local wide = clamp(0.5 + 0.13 * k.h, 1, 2.6)
+		while wide > 0.6 and not (Acts.open(k, V3(x - wide, 0, z), V3(x + wide, 0, z), 0)) do
+			wide -= 0.4
+		end
+		local n, t = floor((b - a) / beat + 0.05), a
+		k:wait(a)
+		for i = 1, n do
+			local side = if i % 2 == 1 then k.dir else -k.dir
+			local last = i == n
+			k:glide(t + beat, if last then x else x + wide * side, s.y + (if last then 0 else 0.25 + 0.03 * k.h), z, if last then 0 else -0.22 * side)
+			k:pose(t, t + beat * 0.5, t + beat * 0.55, t + beat * 1.3, { roll = -0.34 * side, tail = 0.6 * (if i % 2 == 0 then 1 else -0.4), look = 0.25 * side, beat = 0.7, spread = 0.4, tilt = 0.25 * side, neck = 0.1 })
+			t += beat
+		end
+		return t
+	end
+	if k.big or k.kind == "hop" or k.s == "shroom_armadillo" then
+		return Acts.dance(k, a, b, beat, function(hit: number)
+			o.body.hop(hit, if k.big then 0.3 else 0.1)
+		end, 1.7)
+	end
+	local t = a
+	while t + beat <= b + 0.02 do
+		for i = 1, 2 do
+			if b - t < beat * (3 - i) - 0.02 then
+				break
+			end
+			local keep = k.body.sink
+			k.body.sink = 0.1
+			local down = k:leap(t, x, z, 0, min(1.5, 0.7 * Kit.G * (beat - 0.16) ^ 2 / 8), yaw + (if i == 1 then 0.6 * k.dir else 0))
+			k.body.sink = keep
+			k:cue(down, "thud", 0.35)
+			local side = if i == 1 then k.dir else -k.dir
+			k:pose(t, t + 0.12, down - 0.05, down + 0.12, { tail = 0.8, whip = 0.8 * side, ears = 0.7, arms = 1.1, spread = 0.9, tilt = 0.32 * side, neck = 0.16, curl = 0.5 * side })
+			t = max(down + 0.03, t + beat)
+		end
+		t = Acts.dance(k, t, min(b + 0.02, t + 2 * beat + 0.02), beat, nil, 1.6)
+	end
+	return t
+end
+
 local function party(k: any): any?
 	local h = k.h
 	local beat = 0.42 + 0.006 * h
 	local o = player(k, beat)
 	local t = k:notice(true)
 	local hit = start(k, o, t)
-	local full = max(k.long, hit + 3.4)
 	local off = o.on
 	o.on = hit
 	-- Труба расправилась у самой морды.
@@ -174,7 +222,7 @@ local function party(k: any): any?
 	o.play(hit, off)
 	local a = o.next(down + 0.05)
 	local mid = o.next(a + (off - a) * (if quick then 0.25 else 0.4))
-	local b = Acts.dance(k, a, mid + 0.02, beat)
+	local b = boogie(k, o, a, mid + 0.02)
 	if k.joke then -- заело: дёргается на одном шаге вместе с трубой, топнул, и пошло дальше
 		o.stuck = { b, b + beat * 2 }
 		for i = 0, 5 do
@@ -202,7 +250,7 @@ local function party(k: any): any?
 	else
 		b = o.next(solo(k, o, b))
 	end
-	local e = if off - b > beat * 1.5 then Acts.dance(k, b, off + 0.02, beat) else b
+	local e = if off - b > beat * 1.5 then boogie(k, o, b, off + 0.02) else b
 	off = max(off, e)
 	o.off = off
 	-- Последний удар: замерли красиво, улитка подпрыгнула. Труба сникла, он наклонил голову: ещё?
@@ -212,7 +260,6 @@ local function party(k: any): any?
 	k:pose(off + 0.5, off + 0.72, off + 0.9, off + 1.1, { tilt = 0.34 * k.dir, neck = -0.06, ears = 0.5 })
 	k:look(off + 0.45, "thing", 1)
 	k:finish(off + 0.7)
-	_ = full
 	return Bow.done(k)
 end
 

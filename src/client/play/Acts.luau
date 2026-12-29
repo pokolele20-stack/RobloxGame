@@ -478,7 +478,8 @@ function Acts.sneeze(k: any, t: number, power: number): number
 	return hit
 end
 -- Танцует с a до b, beat: секунд на удар. У каждого тела свой танец.
-function Acts.dance(k: any, a: number, b: number, beat: number, on: ((number, number) -> ())?): number
+function Acts.dance(k: any, a: number, b: number, beat: number, on: ((number, number) -> ())?, amp: number?): number
+	local m = amp or 1
 	local n = 0
 	local t = a
 	local s = k:last()
@@ -509,17 +510,17 @@ function Acts.dance(k: any, a: number, b: number, beat: number, on: ((number, nu
 			on(hit, n)
 		end
 		if k.air then -- покачивается и закладывает виражи
-			k:pose(t, hit, hit + 0.04, t + beat * 1.3, { roll = 0.26 * side, lift = -0.03, tail = 0.5, look = 0.2 * side, beat = 0.5, tilt = -0.2 * side })
+			k:pose(t, hit, hit + 0.04, t + beat * 1.3, { roll = 0.26 * m * side, lift = -0.03, tail = 0.5, look = 0.2 * side, beat = 0.5, tilt = -0.2 * side })
 		elseif kind == "bird" then -- кивает и приподнимает крылья
-			k:pose(t, hit, hit + 0.04, t + beat, { neck = -0.24, head = 0.12, lift = -0.05, tilt = 0.2 * side, spread = 0.7, beat = 0.5, tail = 0.4 })
-			k:pose(hit, hit + beat * 0.4, hit + beat * 0.45, hit + beat * 0.9, { neck = 0.14, shift = 0.03 * side, roll = 0.05 * side })
+			k:pose(t, hit, hit + 0.04, t + beat, { neck = -0.24 * m, head = 0.12, lift = -0.05 * m, tilt = 0.2 * m * side, spread = 0.7, beat = 0.5, tail = 0.4 })
+			k:pose(hit, hit + beat * 0.4, hit + beat * 0.45, hit + beat * 0.9, { neck = 0.14 * m, shift = 0.03 * m * side, roll = 0.05 * m * side })
 		elseif kind == "hand" then -- руки вверх и вниз
-			k:pose(t, hit, hit + 0.04, t + beat, { arms = if n % 2 == 0 then 1.2 else 0.3, reach = 0.5, lift = -0.05, roll = 0.09 * side, chestY = 0.2 * side, tilt = 0.2 * side, neck = 0.08 })
+			k:pose(t, hit, hit + 0.04, t + beat, { arms = if n % 2 == 0 then 1.2 else 0.3, reach = 0.5, lift = -0.05 * m, roll = 0.09 * m * side, chestY = 0.2 * m * side, tilt = 0.2 * side, neck = 0.08 })
 		elseif kind == "tent" then
-			k:pose(t, hit, hit + 0.04, t + beat, { roll = 0.13 * side, lift = -0.05, arms = 0.9, curl = 0.5 * side, tilt = 0.22 * side, spread = 0.6 })
+			k:pose(t, hit, hit + 0.04, t + beat, { roll = 0.13 * m * side, lift = -0.05, arms = 0.9, curl = 0.5 * side, tilt = 0.22 * side, spread = 0.6 })
 		else -- топает по очереди, бёдра в одну сторону, голова в другую
 			local heavy = kind == "heavy"
-			k:pose(t, hit, hit + 0.04, t + beat * 1.2, { roll = (if heavy then 0.1 else 0.07) * side, shift = 0.03 * side, lift = -0.045, chestY = 0.12 * side, look = -0.2 * side, tilt = 0.22 * side, neck = if n % 2 == 0 then 0.1 else -0.08, tail = 0.5, whip = 0.6 * side, ears = 0.4 * side })
+			k:pose(t, hit, hit + 0.04, t + beat * 1.2, { roll = (if heavy then 0.1 else 0.07) * m * side, shift = 0.03 * m * side, lift = -0.045, chestY = 0.12 * m * side, look = -0.2 * m * side, tilt = 0.22 * m * side, neck = (if n % 2 == 0 then 0.1 else -0.08) * (2 * m - 1), tail = 0.5, whip = 0.6 * side, ears = 0.4 * side })
 			local l = steps[1]
 			for _, q in steps do
 				if q.side == side and q.front == (n % 4 < 2) then
