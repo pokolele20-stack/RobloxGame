@@ -389,7 +389,8 @@ local function build(index: number, chunk: Chunk)
 			plate(chunk, i)
 		end
 		if turn then -- земля вбок не повёрнута: повёрнутые плиты разошлись бы с внешней стороны веером. Край прячется под дорогой
-			local flat = CFrame.lookAt(at.Position, at.Position + Vector3.new(0, at.LookVector.Y, at.LookVector.Z))
+			local mean = if split then Path.frame(mid, 0, 0, nil, 0) else at
+			local flat = CFrame.lookAt(mean.Position, mean.Position + Vector3.new(0, at.LookVector.Y, at.LookVector.Z))
 			for side = -1, 1 do
 				local wide = apart(mid)
 				if side ~= 0 or wide > HALF then
@@ -468,6 +469,37 @@ local function build(index: number, chunk: Chunk)
 			continue
 		end
 		table.insert(chunk.props, { model = decor(chunk, id, tall, Path.frame(d, x, -2.5, true, 0) * CFrame.Angles(0, turn, 0), nil, not small), d = d, x = x, wall = false })
+	end
+	for _, id in { z.id .. "_heap", z.id .. "_wall", "fork_post", "fork_way", "fork_coin", "fork_no" } do
+		Rig.warm(id)
+	end
+	if fork then
+		-- Указатель на носу острова: доска над каждой дорогой. Крест: проезда нет, монета: трудно, но богато.
+		local nose = fork.at + fork.split * 0.5
+		while apart(nose) < HALF + 13 do
+			nose += 4
+		end
+		if nose >= from and nose < from + Track.CHUNK then
+			local foot = Path.frame(nose, 0, -2.6, true, 0)
+			decor(chunk, "fork_post", nil, foot, nil, true)
+			for side = -1, 1, 2 do
+				local id = if side == fork.open then "fork_way" elseif fork.kind == "shut" then "fork_no" else "fork_coin"
+				decor(chunk, id, nil, foot * CFrame.new(side * 0.9, if side < 0 then 12.9 else 13.5, 0) * CFrame.Angles(0, if side > 0 then math.pi + 0.16 else -0.16, 0), nil, true)
+			end
+		end
+		-- Сам нос: камень закрывает место, где сходятся бровки.
+		local tip = fork.at
+		while apart(tip) < HALF + 5 do
+			tip += 2
+		end
+		if tip >= from and tip < from + Track.CHUNK then
+			decor(chunk, z.id .. "_c", 9, Path.frame(tip, 0, -2.6, true, 0), nil, true)
+		end
+		-- Закрытую дорогу завалило до верха сразу за поворотом.
+		local shut = fork.at + fork.split * 0.95
+		if fork.kind == "shut" and shut >= from and shut < from + Track.CHUNK then
+			decor(chunk, z.id .. "_wall", nil, Path.frame(shut, 0, -0.4, nil, -fork.open), nil, true)
+		end
 	end
 	-- Между дорогами развилки: полоска той же земли с деревьями, посередине самые высокие.
 	if fork then
@@ -567,7 +599,11 @@ local function build(index: number, chunk: Chunk)
 			Make.emitter(beam, { color = Color3.fromHex(egg.shell), size = 1.6, life = 1.4, speed = 3, rate = 14 })
 		elseif item.kind == "block" then
 			local id = z.id .. "_" .. (item.model :: string)
-			model(id, math.min(Leap.HURDLE.block.top, Rig.tall(id)), at * CFrame.new(0, -0.3, 0) * CFrame.Angles(0, (item.id % 5 - 2) * 0.22, 0))
+			if item.model == "heap" then
+				model(id, nil, at * CFrame.new(0, -0.3, 0) * CFrame.Angles(0, if item.id % 2 == 0 then 0 else 0.03, 0))
+			else
+				model(id, math.min(Leap.HURDLE.block.top, Rig.tall(id)), at * CFrame.new(0, -0.3, 0) * CFrame.Angles(0, (item.id % 5 - 2) * 0.22, 0))
+			end
 		elseif item.kind == "roller" then
 			view.rig = Alive.lend(z.id .. "_r", ROLL * 2)
 		elseif item.kind == "swing" then
@@ -781,6 +817,10 @@ function TV.smash(id: number, forward: Vector3, by: boolean?): boolean
 		at = hit
 	elseif view.kind == "pulse" then
 		Alive.chips(at, forward, 14) -- жерло остаётся, бьётся только край
+	elseif view.item.model == "heap" then -- завал во всю дорогу: крошка летит по всей ширине
+		for x = -2, 2 do
+			Alive.chips(at * CFrame.new(x * 11, 2, 0), forward, 8)
+		end
 	elseif Alive.smash(view, forward) then
 		view.rig, view.model = nil, nil -- куски теперь у Alive
 	end

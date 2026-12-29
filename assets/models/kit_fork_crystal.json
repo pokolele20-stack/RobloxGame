@@ -1,0 +1,64 @@
+{
+ "id": "kit_fork_crystal",
+ "kit": true,
+ "look": "kit_crystal",
+ "assetId": 72335213902080,
+ "mark": "e2d5c1badf00",
+ "slots": {
+  "Rock": "#46338C",
+  "RockD": "#2B1B60",
+  "RockL": "#6F58C9",
+  "Mint": "#5CEBC9",
+  "MintD": "#1E9E9C",
+  "PinkL": "#FFC9F3",
+  "Pink": "#FF62CF",
+  "PinkM": "#D934B2",
+  "PinkD": "#8B1F96",
+  "TealL": "#BFFFF6",
+  "Teal": "#38DDE6",
+  "TealM": "#169BCB",
+  "TealD": "#17569F",
+  "AmbL": "#FFF1A6",
+  "Amb": "#FFC22E",
+  "AmbM": "#FF8B1F",
+  "AmbD": "#C74A1E",
+  "White": "#FFF7FF",
+  "Ink": "#1C1040",
+  "Plum": "#4A1766",
+  "Glow": "#8CFFF4",
+  "GlowPink": "#FF9BF2",
+  "GlowGold": "#FFE874"
+ },
+ "props": {
+  "crystal_heap": {
+   "size": [
+    58.55,
+    6.25,
+    10.42
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 405
+  },
+  "crystal_wall": {
+   "size": [
+    65.15,
+    24.24,
+    19.43
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 431
+  }
+ }
+}

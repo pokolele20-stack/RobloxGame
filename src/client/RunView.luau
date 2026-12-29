@@ -945,6 +945,9 @@ local function react(s: Sim.State, events: { Sim.Event })
 			Sound.play("jump", 0.8)
 		elseif e.kind == "lane" then
 			Sound.play("lane", 0.94 + math.random() * 0.12)
+		elseif e.kind == "fork" then
+			Teach.done("fork")
+			Sound.play("jump", 0.7, 0.5)
 		elseif e.kind == "swerve" then
 			PairView.swerve(e.value :: number)
 		elseif e.kind == "duck" then
@@ -1605,6 +1608,10 @@ function RunView.update(dt: number)
 		if phase == "off" then
 			return
 		end
+	end
+	local fork = Track.forkOver(s.seed, s.d, s.d + s.v * 2.2)
+	if fork and s.d < fork.at and not s.caught and not s.intro then
+		Teach.tip("fork", { act = "steer" })
 	end
 	if given and PairView.active and PairView.drive and not s.caught then
 		if s.lane == given then
