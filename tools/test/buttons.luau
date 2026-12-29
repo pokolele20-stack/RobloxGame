@@ -1086,7 +1086,17 @@ local function buys(name, b, key, yes, late)
 	end
 	prompts.left -= 1
 	prompts.at = os.clock()
+	local find = b
 	b = if type(b) == "function" then b() else b
+	if key == "TrackReroll" or key == "YetiEvent" then -- сначала страница с шансами
+		tap(name .. ": открыть шансы", b, function() return win(L.t("buy")) end, 3)
+		local again
+		tap(name .. ": назад", win(L.t("back")), function() again = if type(find) == "function" then find() else win(L.name(Products.products[key])) return again end, 3)
+		b = again
+		tap(name .. ": шансы", b, function() return win(L.t("buy")) end, 3)
+		check(name .. ": проценты видны", holds("%", "Windows"))
+		b = win(L.t("buy"))
+	end
 	local id = (Products.products[key] or Products.passes[key]).id
 	tap(name .. ": окно покупки", b, function() return dialog ~= nil end, 3)
 	check(name .. ": товар " .. key, dialog ~= nil and dialog.id == id, dialog and dialog.name)
@@ -2026,14 +2036,22 @@ local function trail()
 	data.Best = 3500
 	coins(0)
 	open("trade")
-	tap("торговец: нет монет", cell(0, 26), said(L.t("not_enough")))
+	tap("торговец: нет монет", cell(2 / 5, 26), said(L.t("not_enough")))
+	tap("торговец: шансы яйца", cell(0, 26), function() return win(L.t("back")) end)
+	tap("торговец: назад", win(L.t("back")), function() return cell(0, 26) end)
 	coins(1e9)
 	local goods = server.require(RS.Shared.Merchant).goods(WS:GetAttribute("Window"))
 	for i, good in goods do
 		local before = money()
 		local id = server.require(RS.Shared.Merchant).offer(good, data.Best, data.Rebirths)
 		local n = owned(id)
-		tap("купить у торговца " .. good.kind, cell((i - 1) / 5, 26), function() return data.Trade.Sold[i] == 1 and money() < before end)
+		local b = cell((i - 1) / 5, 26)
+		if string.sub(id, 1, 4) == "egg_" then
+			local _, cost = server.require(RS.Shared.Merchant).offer(good, data.Best, data.Rebirths)
+			tap("яйцо у торговца: шансы", b, function() return win(L.t("back")) and holds("%", "Windows") end)
+			b = win(L.num(cost))
+		end
+		tap("купить у торговца " .. good.kind, b, function() return data.Trade.Sold[i] == 1 and money() < before end)
 		check("сказано, что куплено", till(said("+1 " .. L.item(id))))
 		check("торговец отдал " .. id, owned(id) == n + 1, `{n} -> {owned(id)}`)
 		task.wait(0.2)
@@ -2926,7 +2944,7 @@ local function slow()
 	open("garage")
 	twice("сани", onCard(L.name(Balance.sleds.sled_husky)), "Sled.Buy")
 	open("trade")
-	twice("торговец", cell(0, 26), "Trade.Buy")
+	twice("торговец", cell(2 / 5, 26), "Trade.Buy")
 	open("quests")
 	twice("дело", win(L.t("claim")), "Quest.Claim")
 	open("pets")

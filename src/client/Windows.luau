@@ -12,6 +12,7 @@ local Products = require(Shared:WaitForChild("Products"))
 local Zones = require(Shared:WaitForChild("Zones"))
 local Track = require(Shared:WaitForChild("Track"))
 local Merchant = require(Shared:WaitForChild("Merchant"))
+local Weather = require(Shared:WaitForChild("Weather"))
 local Drill = require(Shared:WaitForChild("Drill"))
 local Journey = require(Shared:WaitForChild("Journey"))
 local QuestPool = require(Shared:WaitForChild("QuestPool"))
@@ -631,16 +632,75 @@ end
 ---------------------------------------------------------------------------
 -- Гнёзда
 ---------------------------------------------------------------------------
+local function pay(parent: Instance, cost: number, have: number, pos: UDim2, size: UDim2, px: number, act: () -> ()): Ui.Button
+	return Ui.button(parent, L.num(cost), pos, size, if have >= cost then C.green else C.off, act, { anchor = V2(0.5, 1), px = px, coin = true })
+end
+
+-- Что ещё бывает у зверя сверх вида: окрас строкой, ступени плашками. Возвращает низ.
+local function extras(hold: Frame, x0: number, span: number, y: number, luck: number): number
+	local boost = math.max(luck, Weather.of((Workspace:GetAttribute("Window") :: number?) or 0).mutation)
+	local coats = {}
+	for i = 2, #PetData.MUTATION_ORDER do
+		local coat = PetData.MUTATION[PetData.MUTATION_ORDER[i]]
+		table.insert(coats, `{L.name(coat)} {L.percent(coat.chance * boost * 100)}`)
+	end
+	local text = L.t("tier_odds", table.concat(coats, ", "))
+	Ui.text(hold, text, UDim2.fromOffset(x0 + 2, y), UDim2.fromOffset(span - 14, 22), Ui.fitpx(text, span - 20, 17), { align = LEFT })
+	local tall = if big then 58 else 38
+	for i, id in PetData.TIER_ORDER do
+		local chip = Ui.panel(hold, UDim2.fromOffset(x0 + (i - 1) % 4 * span / 4, y + 23 + (i - 1) // 4 * tall), UDim2.fromOffset(span / 4 - 11, tall - 2), Ui.TIER[id], nil, "plank")
+		local tier = L.name(PetData.TIER[id])
+		local dark = if id == "eternal" then Ui.INK else nil
+		Ui.text(chip, tier, UDim2.fromOffset(4, if big then 3 else -1), UDim2.new(1, -8, 0, if big then 25 else 19), Ui.fitpx(tier, 115, 16), { color = dark, plain = dark ~= nil })
+		local odd = L.t("tier_odd", L.far(1 / (PetData.TIER[id].chance * luck) + 0.5))
+		Ui.text(chip, odd, UDim2.fromOffset(4, if big then 26 else 15), UDim2.new(1, -8, 0, if big then 24 else 18), Ui.fitpx(odd, 115, 15), { color = dark, plain = dark ~= nil })
+	end
+	return y + 23 + tall * 2
+end
+-- Страница перед покупкой, где решает случай: слева вещь, справа шансы, внизу «Назад» и цена. На телефоне шансы листаются, кнопки стоят на месте.
+-- fill рисует шансы и возвращает их высоту.
+local function chances(b: Frame, pic: string, color: Color3, name: string, luck: number, back: () -> (), fill: (Frame, number, number) -> number): TextLabel
+	local left = card(b, UDim2.fromOffset(5, 12), UDim2.new(0, 280, 1, -20), color, UDim2.fromScale(0.5, 0.36))
+	Ui.sticker(left, pic, UDim2.new(0.5, 0, 0, if big then 104 else 150), UDim2.fromOffset(if big then 230 else 320, if big then 230 else 320)).Rotation = -4
+	Ui.text(left, name, UDim2.new(0, 14, 1, -154), UDim2.new(1, -28, 0, 44), Ui.fitpx(name, 240, 34, true))
+	if luck > 1 then
+		Ui.tag(left, L.t("luck", L.num(luck)), UDim2.fromOffset(-6, 6), 22, C.leaf, nil, -4)
+	end
+	local note = tile(left, "", UDim2.new(0.5, 0, 1, -22), UDim2.new(1, -40, 0, 64), 34)
+	local hold, x0, span = b, 300, 570
+	if big then
+		local list = Ui.scroll(b, UDim2.fromOffset(300, 0), UDim2.new(1, -300, 1, -88))
+		list.Name = "List"
+		hold, x0, span = Ui.box(list, UDim2.new(), UDim2.new(1, -16, 0, 424)), 0, W - 316
+	end
+	local tall = fill(hold, x0, span)
+	if big then
+		hold.Size = UDim2.new(1, -16, 0, tall)
+	end
+	Ui.button(b, L.t("back"), UDim2.new(0, 300, 1, -4), UDim2.fromOffset(170, 78), C.slate, back, { anchor = V2(0, 1), px = 28 })
+	return note
+end
+-- Кто выйдет из яйца.
+local function inside(egg: any, luck: number): (Frame, number, number) -> number
+	return function(hold: Frame, x0: number, span: number): number
+		local odds = Eggs.odds(egg, luck)
+		local cols = math.ceil(#odds / 2)
+		for i, row in odds do
+			local x, y = (i - 1) % cols, (i - 1) // cols
+			local pet = PetData.pets[row.id]
+			local f = card(hold, UDim2.fromOffset(x0 + x * span / cols, 12 + y * 138), UDim2.fromOffset(span / cols - 12, 130), Ui.RANK[pet.rarity], UDim2.fromScale(0.3, 0.42))
+			PetIcon.pet(f, row.id, "normal", UDim2.new(0.31, 0, 0, 48), UDim2.fromOffset(118, 118))
+			Ui.text(f, L.percent(row.chance), UDim2.fromScale(0.56, 0.2), UDim2.fromScale(0.42, 0.3), if cols > 2 then 25 else 34)
+			Ui.text(f, L.name(pet), UDim2.new(0, 8, 1, -38), UDim2.new(1, -16, 0, 30), Ui.fitpx(L.name(pet), span / cols - 36, 23, true))
+		end
+		return extras(hold, x0, span, 283, luck)
+	end
+end
 -- Перед покупкой «Сразу»: чьё это яйцо и кто из него выйдет, с шансами.
 local function egg(b: Frame, data: any, nest: any)
-	local left = card(b, UDim2.fromOffset(5, 12), UDim2.new(0, 280, 1, -20), Ui.EGG[nest.egg], UDim2.fromScale(0.5, 0.36))
-	Ui.sticker(left, nest.egg, UDim2.new(0.5, 0, 0, if big then 104 else 150), UDim2.fromOffset(if big then 230 else 320, if big then 230 else 320)).Rotation = -4
-	local name = L.name(Eggs.eggs[nest.egg])
-	Ui.text(left, name, UDim2.new(0, 14, 1, -154), UDim2.new(1, -28, 0, 44), Ui.fitpx(name, 240, 34, true))
-	if data.luck > 1 then
-		Ui.tag(left, L.t("luck", L.num(data.luck)), UDim2.fromOffset(-6, 6), 22, C.leaf, nil, -4)
-	end
-	local time = tile(left, "", UDim2.new(0.5, 0, 1, -22), UDim2.new(1, -40, 0, 64), 34)
+	local time = chances(b, nest.egg, Ui.EGG[nest.egg], L.name(Eggs.eggs[nest.egg]), data.luck, function()
+		Windows.deal(nil)
+	end, inside(Eggs.of(nest.egg, Zones.indexAt(data.best)), data.luck))
 	table.insert(timers, function()
 		local wait = nest.at - Workspace:GetServerTimeNow()
 		time.Text = L.time(wait)
@@ -648,37 +708,6 @@ local function egg(b: Frame, data: any, nest: any)
 			task.defer(refresh) -- дождались: дальше открывают даром
 		end
 	end)
-	local odds = Eggs.odds(Eggs.of(nest.egg, Zones.indexAt(data.best)), data.luck)
-	local cols = math.ceil(#odds / 2)
-	-- На телефоне звери и ступени листаются, кнопки стоят на месте.
-	local hold, x0, span = b, 300, 570
-	if big then
-		local list = Ui.scroll(b, UDim2.fromOffset(300, 0), UDim2.new(1, -300, 1, -88))
-		list.Name = "List"
-		hold, x0, span = Ui.box(list, UDim2.new(), UDim2.new(1, -16, 0, 424)), 0, W - 316
-	end
-	for i, row in odds do
-		local x, y = (i - 1) % cols, (i - 1) // cols
-		local pet = PetData.pets[row.id]
-		local f = card(hold, UDim2.fromOffset(x0 + x * span / cols, 12 + y * 138), UDim2.fromOffset(span / cols - 12, 130), Ui.RANK[pet.rarity], UDim2.fromScale(0.3, 0.42))
-		PetIcon.pet(f, row.id, "normal", UDim2.new(0.31, 0, 0, 48), UDim2.fromOffset(118, 118))
-		Ui.text(f, L.percent(row.chance), UDim2.fromScale(0.56, 0.2), UDim2.fromScale(0.42, 0.3), if cols > 2 then 25 else 34)
-		Ui.text(f, L.name(pet), UDim2.new(0, 8, 1, -38), UDim2.new(1, -16, 0, 30), Ui.fitpx(L.name(pet), span / cols - 36, 23, true))
-	end
-	-- Ступени выпадают сверх этого, шансы у всех яиц одни.
-	Ui.text(hold, L.t("tier_odds"), UDim2.fromOffset(x0 + 2, 283), UDim2.fromOffset(556, 22), 17, { align = LEFT })
-	local tall = if big then 58 else 38
-	for i, id in PetData.TIER_ORDER do
-		local chip = Ui.panel(hold, UDim2.fromOffset(x0 + (i - 1) % 4 * span / 4, 306 + (i - 1) // 4 * tall), UDim2.fromOffset(span / 4 - 11, tall - 2), Ui.TIER[id], nil, "plank")
-		local tier = L.name(PetData.TIER[id])
-		local dark = if id == "eternal" then Ui.INK else nil
-		Ui.text(chip, tier, UDim2.fromOffset(4, if big then 3 else -1), UDim2.new(1, -8, 0, if big then 25 else 19), Ui.fitpx(tier, 115, 16), { color = dark, plain = dark ~= nil })
-		local odd = L.t("tier_odd", L.far(1 / (PetData.TIER[id].chance * data.luck) + 0.5))
-		Ui.text(chip, odd, UDim2.fromOffset(4, if big then 26 else 15), UDim2.new(1, -8, 0, if big then 24 else 18), Ui.fitpx(odd, 115, 15), { color = dark, plain = dark ~= nil })
-	end
-	Ui.button(b, L.t("back"), UDim2.new(0, 300, 1, -4), UDim2.fromOffset(170, 78), C.slate, function()
-		Windows.deal(nil)
-	end, { anchor = V2(0, 1), px = 28 })
 	local buy = Ui.button(b, L.t("hatch_now"), UDim2.new(0, 482, 1, -4), UDim2.fromOffset(376, 86), C.yellow, function()
 		if ask("Nest.Skip", deal.i) then
 			Hud.buy("SkipHatch")
@@ -686,6 +715,127 @@ local function egg(b: Frame, data: any, nest: any)
 	end, { anchor = V2(0, 1), px = 36, align = LEFT })
 	buy.label.Position, buy.right.Position = UDim2.fromOffset(28, 0), UDim2.fromOffset(0, 0)
 	Hud.price("SkipHatch", buy.right)
+end
+
+-- Шансы товара key или яйца торговца. slot: место у торговца, window: его товары.
+local odds: any = nil
+local spot: Vector2? = nil -- докуда был пролистан магазин: туда же и вернуть
+local function turn(to: any): Vector2?
+	local list = body and body:FindFirstChild("List")
+	local at = if list and list:IsA("ScrollingFrame") then list.CanvasPosition else nil
+	if list and not kept then
+		list:Destroy() -- у страницы шансов своя прокрутка
+	end
+	odds = to
+	Windows.rebuild()
+	return at
+end
+function Windows.gamble(key: string, slot: number?)
+	spot = turn({ key = key, slot = slot, window = Workspace:GetAttribute("Window") })
+end
+local function leave()
+	turn(nil)
+	local list = body and body:FindFirstChild("List")
+	if spot and list and list:IsA("ScrollingFrame") then
+		list.CanvasPosition = spot
+	end
+end
+local function chips(hold: Frame, x0: number, span: number, y: number, head: string, rows: { { any } }): number
+	Ui.text(hold, head, UDim2.fromOffset(x0 + 2, y), UDim2.fromOffset(span - 14, 24), 20, { align = LEFT })
+	local tall = if big then 48 else 34
+	for i, row in rows do
+		local chip = Ui.panel(hold, UDim2.fromOffset(x0 + (i - 1) % 3 * span / 3, y + 25 + (i - 1) // 3 * tall), UDim2.fromOffset(span / 3 - 11, tall - 3), row[3], nil, "plank")
+		local text = `{row[1]} {L.percent(row[2])}`
+		Ui.text(chip, text, UDim2.fromOffset(4, 0), UDim2.new(1, -8, 1, -4), Ui.fitpx(text, span / 3 - 24, if big then 21 else 17, true))
+	end
+	return y + 25 + math.ceil(#rows / 3) * tall
+end
+-- Новая трасса: дикие звери, погода и торговец.
+local function track(data: any): (Frame, number, number) -> number
+	return function(hold: Frame, x0: number, span: number): number
+		local zone = math.max(2, data.world)
+		Ui.text(hold, L.t("odds_wild", L.t("z_" .. Zones.list[zone].id)), UDim2.fromOffset(x0 + 2, 6), UDim2.fromOffset(span - 14, 24), 20, { align = LEFT })
+		for i = 1, #Track.CHANCE + 1 do
+			local chance = Track.CHANCE[i]
+			local f = card(hold, UDim2.fromOffset(x0 + (i - 1) * span / 5, 32), UDim2.fromOffset(span / 5 - 9, 118), if chance then Ui.RANK[i] else C.slate)
+			local id = nil
+			for _, pet in PetData.order do
+				if chance and PetData.pets[pet].zone == zone and PetData.pets[pet].rarity == i then
+					id = pet
+				end
+			end
+			if id then
+				PetIcon.pet(f, id, "normal", UDim2.new(0.5, 0, 0, 40), UDim2.fromOffset(84, 84), not Hud.knows(data, id))
+			end
+			Ui.text(f, L.percent(if chance then chance * Track.SHOWS else 100 - 100 * Track.SHOWS), UDim2.new(0, 4, 1, -52), UDim2.new(1, -8, 0, 26), 22)
+			local name = if chance then L.name(PetData.RARITY[i]) else L.t("odds_empty")
+			Ui.text(f, name, UDim2.new(0, 4, 1, -29), UDim2.new(1, -8, 0, 20), Ui.fitpx(name, span / 5 - 24, 16))
+		end
+		Ui.text(hold, L.t("odds_rest"), UDim2.fromOffset(x0 + 2, 152), UDim2.fromOffset(span - 14, 22), Ui.fitpx(L.t("odds_rest"), span - 20, 17), { align = LEFT })
+		local sky, trade = {}, {}
+		for _, row in Weather.list do
+			table.insert(sky, { L.name(row), row.weight, C.blue })
+		end
+		local y = chips(hold, x0, span, 178, L.t("odds_sky"), sky)
+		for _, id in { "potion_speed", "potion_coins", "potion_luck" } do
+			table.insert(trade, { L.t(id), 100 / 3, tint(id) })
+		end
+		for _, kind in { "egg_next", "egg_yeti" } do
+			local id = Merchant.offer({ kind = kind, stock = 1, runs = 1 }, data.best, data.rebirths)
+			table.insert(trade, { L.item(id), (if kind == "egg_next" then Merchant.RARE.egg_next else Merchant.RARE.egg_yeti) * 100, Ui.EGG[id] })
+		end
+		table.insert(trade, { L.t("treat"), 100 - (Merchant.RARE.egg_next + Merchant.RARE.egg_yeti) * 100, C.pink })
+		y = chips(hold, x0, span, y + 4, L.t("odds_trade"), trade)
+		return if big then extras(hold, x0, span, y + 6, data.luck) else y
+	end
+end
+-- Рисует страницу шансов. Нет её или товар уже сменился: вернёт false.
+local function gambled(b: Frame, data: any): boolean
+	local o = odds
+	if not o then
+		return false
+	end
+	local zone = Zones.indexAt(data.best)
+	if o.slot then
+		local window = (Workspace:GetAttribute("Window") :: number?) or 0
+		local good = Merchant.goods(window)[o.slot]
+		if window ~= o.window or good.stock <= ((data.sold[o.slot] :: number?) or 0) then
+			odds = nil
+			return false
+		end
+		local id, cost = Merchant.offer(good, data.best, data.rebirths)
+		local note = chances(b, id, Ui.EGG[id], L.item(id), data.luck, leave, inside(Eggs.of(id, zone), data.luck))
+		note.Text = "×" .. good.stock
+		pay(b, cost, data.coins, UDim2.new(0, 670, 1, -4), UDim2.fromOffset(376, 86), 36, function()
+			local got = ask("Trade.Buy", o.slot)
+			if got then
+				Sound.play("buy")
+				Hud.toast("+1 " .. L.item(got.item))
+				leave()
+			end
+		end)
+		return true
+	end
+	local note: any = nil
+	if o.key == "YetiEvent" then
+		local id = Eggs.fit("egg_yeti", zone)
+		note = chances(b, id, Ui.EGG[id], L.item(id), data.luck, leave, inside(Eggs.of(id, zone), data.luck))
+		local text = L.t("yeti_how", L.far(Balance.YETI_RIDE))
+		note.Text, note.TextSize = text, 22
+	else
+		note = chances(b, o.key, C.violet, L.name(Products.products[o.key]), 1, leave, track(data))
+		table.insert(timers, function()
+			note.Text = L.time(((Workspace:GetAttribute("WindowEnds") :: number?) or 0) - Workspace:GetServerTimeNow())
+		end)
+	end
+	local buy = Ui.button(b, L.t("buy"), UDim2.new(0, 482, 1, -4), UDim2.fromOffset(376, 86), C.yellow, function()
+		if Hud.buy(o.key) then
+			leave()
+		end
+	end, { anchor = V2(0, 1), px = 36, align = LEFT })
+	buy.label.Position, buy.right.Position = UDim2.fromOffset(28, 0), UDim2.fromOffset(0, 0)
+	Hud.price(o.key, buy.right)
+	return true
 end
 
 function Windows.deal(i: number?)
@@ -775,10 +925,6 @@ end
 -- Мастерская
 ---------------------------------------------------------------------------
 -- Кнопка с ценой в монетах: зелёная, когда хватает.
-local function pay(parent: Instance, cost: number, have: number, pos: UDim2, size: UDim2, px: number, act: () -> ()): Ui.Button
-	return Ui.button(parent, L.num(cost), pos, size, if have >= cost then C.green else C.off, act, { anchor = V2(0.5, 1), px = px, coin = true })
-end
-
 -- Зелья: сколько есть, что делает, сколько ещё действует. Пустую бутылку берут у торговца.
 function builders.potions(b: Frame, data: any)
 	local tall = H - (if big then 62 else 78)
@@ -940,7 +1086,11 @@ function builders.shop(b: Frame, data: any)
 	function ctx.buy(f: Instance, item: any, pos: UDim2, size: UDim2, px: number)
 		local made = Ui.button(f, "", pos, size, if item.owned then Ui.INK elseif item.def.id == 0 then C.off else C.yellow, function()
 			if not item.owned then
-				Hud.buy(item.key)
+				if item.def.paidRandom then
+					Windows.gamble(item.key)
+				else
+					Hud.buy(item.key)
+				end
 			end
 		end, { px = px })
 		if item.owned then
@@ -1296,7 +1446,15 @@ function builders.trade(b: Frame, data: any)
 		Ui.text(f, name, UDim2.fromOffset(12, if big then 148 else 246), UDim2.new(1, -24, 0, 66), Ui.fitpx(name, 134, 28), { wrap = true })
 		if left > 0 then
 			Ui.tag(f, "×" .. left, UDim2.new(1, -10, 0, if big then 104 else 190), 29, Ui.INK, V2(1, 0), 5)
+			if Merchant.random(id) and Env.player:GetAttribute("PaidRandomAllowed") == false then
+				tile(f, L.t("restricted"), UDim2.new(0.5, 0, 1, -19), UDim2.new(1, -28, 0, 60), 15).TextWrapped = true
+				continue
+			end
 			pay(f, cost, data.coins, UDim2.new(0.5, 0, 1, -19), UDim2.new(1, -28, 0, 62), Ui.fitpx(L.num(cost), 80, 28, true), function()
+				if Eggs.eggs[id] then
+					Windows.gamble(id, i) -- сначала шансы
+					return
+				end
 				local got = ask("Trade.Buy", i)
 				if got then
 					Sound.play("buy")
@@ -1361,9 +1519,9 @@ function builders.tracks(b: Frame, data: any)
 		end
 	end
 	untilNext(b, "tracks_new")
-	if Hud.sold("TrackReroll") then
+	if Hud.sold("TrackReroll") and Env.player:GetAttribute("PaidRandomAllowed") ~= false then
 		local again = Ui.button(b, L.name(Products.products.TrackReroll), UDim2.new(1, -5, 1, 2), UDim2.fromOffset(330, 58), C.yellow, function()
-			Hud.buy("TrackReroll")
+			Windows.gamble("TrackReroll")
 		end, { anchor = V2(1, 1), px = 23, align = LEFT })
 		Hud.price("TrackReroll", again.right)
 	end
@@ -1626,7 +1784,9 @@ function Windows.rebuild()
 	local at: Vector2? = nil
 	local list = body:FindFirstChild("List")
 	-- Магазин перестраивается, только когда на карточках что-то изменилось: иначе звери на афишах вздрагивали бы от каждой монеты.
-	if current == "shop" then
+	if odds then
+		goods = ""
+	elseif current == "shop" then
 		local data = State.data
 		local key = { tostring(L.ru), L.num(data.rate), tostring(data.best), tostring(data.coinMult), tostring(data.slots), tostring(data.stats.magnet), HttpService:JSONEncode(data.purchases) }
 		for id in Products.passes do
@@ -1649,7 +1809,9 @@ function Windows.rebuild()
 	end
 	panel, tired, home = nil, nil, nil
 	Ui.least(if big then zoom else nil)
-	builders[current](body, State.data)
+	if not gambled(body, State.data) then
+		builders[current](body, State.data)
+	end
 	Ui.least()
 	local fresh = body:FindFirstChild("List")
 	local to = at or home
@@ -1750,7 +1912,7 @@ function Windows.open(name: string, stay: boolean?)
 		end
 		return
 	end
-	doomed, deal, told, picking, going = nil, nil, nil, nil, false
+	doomed, deal, odds, told, picking, going = nil, nil, nil, nil, nil, false
 	Hud.closeResult()
 	Windows.close()
 	frame = build(name)

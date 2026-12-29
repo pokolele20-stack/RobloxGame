@@ -75,6 +75,7 @@ end
 -- Дикие звери: не больше одного на мир, в первом мире всегда, в остальных через раз (pet == "" значит пусто). Зверь ждёт на расстоянии d, дальше бежит перед санями.
 export type Wild = { zone: number, d: number, pet: string, phase: number }
 local CHANCE = { 55, 28, 13, 4 }
+T.CHANCE, T.SHOWS = CHANCE, 0.55 -- какой редкости дикий зверь и как часто он вообще есть (в первом мире всегда)
 function T.wild(seed: number): { Wild }
 	local rand = rng(seed * 17 + 3)
 	rand()
@@ -95,7 +96,7 @@ function T.wild(seed: number): { Wild }
 				pet = id
 			end
 		end
-		if rand() > 0.55 and zone > 1 then
+		if rand() > T.SHOWS and zone > 1 then
 			pet = ""
 		end
 		-- В первом мире зверь близко: его видно уже во втором заезде. В остальных в ближней половине, куда доезжают от ворот.
