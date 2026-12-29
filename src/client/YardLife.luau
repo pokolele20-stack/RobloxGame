@@ -1564,12 +1564,13 @@ local function over(pet: Pet)
 end
 -- Долёт после обрыва. nil: сел, дальше решает down.
 local function soar(d: Drop, fly: Fly, dt: number): Acting.Place?
-	fly.t += dt
-	if fly.way then
+	if fly.way then -- часы сцены в миг обрыва уже стоят на этом кадре
 		local place = fly.way(fly.t)
+		fly.t += dt
 		place.at = fly.spot * place.at
 		return if place.tau and place.tau > 0 and place.tau < 1 then place else nil
 	end
+	fly.t += dt
 	local p = d.from.Position + fly.vel * min(fly.t, fly.set or fly.t)
 	local y = d.from.Y + d.fall * fly.t - d.g / 2 * fly.t * fly.t
 	if y <= 0 then

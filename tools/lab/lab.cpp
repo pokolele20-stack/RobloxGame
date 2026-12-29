@@ -190,6 +190,11 @@ static int lLow(lua_State* L) { // нижняя вершина зверя или
   Slot& a = slot(L, 1); int only = int(luaL_optinteger(L, 2, 0)); const Mesh& m = meshes[a.mesh]; int at = -1; for (size_t i = 0; i < a.p.size(); i++) if ((!only || m.own[i] + 1 == only) && (at < 0 || a.p[i].y < a.p[at].y)) at = int(i);
   if (at < 0) return 0; pv(L, a.p[at]); lua_pushinteger(L, m.own[at] + 1); lua_pushinteger(L, at + 1); return 3;
 }
+static int lHard(lua_State* L) { // нижняя вершина без костей из списка (номер -> true)
+  Slot& a = slot(L, 1); const Mesh& m = meshes[a.mesh]; vector<char> skip(m.bones.size() + 1); for (size_t i = 0; i < skip.size(); i++) { lua_rawgeti(L, 2, int(i) + 1); skip[i] = lua_toboolean(L, -1); lua_pop(L, 1); }
+  int at = -1; for (size_t i = 0; i < a.p.size(); i++) if (!skip[m.own[i]] && (at < 0 || a.p[i].y < a.p[at].y)) at = int(i);
+  if (at < 0) return 0; pv(L, a.p[at]); lua_pushinteger(L, m.own[at] + 1); return 2;
+}
 static int lVertex(lua_State* L) { Slot& a = slot(L, 1); pv(L, a.p[luaL_checkinteger(L, 2) - 1]); return 1; }
 static int lMoved(lua_State* L) { // самая прыткая точка за кадр и чья она
   Slot& a = slot(L, 1); const Mesh& m = meshes[a.mesh]; float d = 0; int at = 0; for (size_t i = 0; i < a.p.size(); i += 3) { float s = len(a.p[i] - a.was[i]); if (s > d) d = s, at = int(i); } lua_pushnumber(L, d); lua_pushinteger(L, m.own[at] + 1); return 2;
@@ -241,7 +246,7 @@ int main(int argc, char** argv) {
   lib(L, nullptr, ct); lua_pushstring(L, "CFrame"); lua_setfield(L, -2, "__type"); lua_setuserdatametatable(L, TAG);
   luaL_Reg vl[] = {{"new", vNew}, {0, 0}}; lib(L, nullptr, vl); struct { const char* n; V v; } k[] = {{"zero", {0, 0, 0}}, {"one", {1, 1, 1}}, {"xAxis", {1, 0, 0}}, {"yAxis", {0, 1, 0}}, {"zAxis", {0, 0, 1}}}; for (auto& q : k) { pv(L, q.v); lua_setfield(L, -2, q.n); } lua_setglobal(L, "Vector3");
   luaL_Reg cl[] = {{"new", cNew}, {"Angles", cXYZ}, {"fromEulerAnglesXYZ", cXYZ}, {"fromEulerAnglesYXZ", cYXZ}, {"fromOrientation", cYXZ}, {"fromEulerAngles", cEuler}, {"fromAxisAngle", cAxisA}, {"lookAt", cLookAt}, {"lookAlong", cAlong}, {"fromMatrix", cMatrix}, {"fromRotationBetweenVectors", cBetween}, {0, 0}}; lib(L, nullptr, cl); pc(L, ONE); lua_setfield(L, -2, "identity"); lua_setglobal(L, "CFrame");
-  luaL_Reg ll[] = {{"read", lRead}, {"write", lWrite}, {"load", lLoad}, {"mesh", lMesh}, {"body", lBody}, {"rigid", lRigid}, {"clear", lClear}, {"gap", lGap}, {"near", lNear}, {"low", lLow}, {"vertex", lVertex}, {"moved", lMoved}, {"box", lBox}, {"top", lTop}, {"draw", lDraw}, {"dot", lDot}, {"sheet", lSheet}, {"save", lSave}, {"shoot", lShoot}, {0, 0}}; lib(L, "lab", ll);
+  luaL_Reg ll[] = {{"read", lRead}, {"write", lWrite}, {"load", lLoad}, {"mesh", lMesh}, {"body", lBody}, {"rigid", lRigid}, {"clear", lClear}, {"gap", lGap}, {"near", lNear}, {"low", lLow}, {"hard", lHard}, {"vertex", lVertex}, {"moved", lMoved}, {"box", lBox}, {"top", lTop}, {"draw", lDraw}, {"dot", lDot}, {"sheet", lSheet}, {"save", lSave}, {"shoot", lShoot}, {0, 0}}; lib(L, "lab", ll);
   lua_newtable(L); for (int i = 2; i < argc; i++) { lua_pushstring(L, argv[i]); lua_rawseti(L, -2, i - 1); } lua_setglobal(L, "arg");
   std::ifstream in(argv[1]); std::stringstream s; s << in.rdbuf(); if (!compile(L, s.str(), "=main") || lua_pcall(L, 0, 0, 0)) { fprintf(stderr, "%s\n", lua_tostring(L, -1)); return 1; } return 0;
 }

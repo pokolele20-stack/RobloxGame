@@ -53,28 +53,7 @@ function Play.ground(info: Info, dip: ((x: number, z: number, t: number) -> numb
 end
 -- Поместится ли тело в точке сцены (yaw влево от взгляда), не задев других вещей и зверей за всё дело. Своя вещь не считается.
 function Play.free(info: Info, x: number, z: number, yaw: number?): boolean
-	local at = info.spot * CFrame.new(x, 0, z) * CFrame.Angles(0, yaw or 0, 0)
-	local look, others = at.LookVector, {}
-	local w = math.atan2(-look.X, -look.Z)
-	for _, t in info.yard.list do
-		if t ~= info.thing then
-			table.insert(others, t)
-		end
-	end
-	if not Walk.fits(Walk.field(Walk.boxes(others)), info.body, at.X, at.Z, w, 0.1) then
-		return false
-	end
-	for _, k in info.yard.tracks or {} do
-		if k.role ~= info.pet.role then
-			for t = info.from, info.to, 0.25 do
-				local a, b, c = Walk.place(k, t)
-				if Walk.here(k, t) and Walk.touch(info.body, at.X, at.Z, w, k.body, a, b, c, 0.1) then
-					return false
-				end
-			end
-		end
-	end
-	return true
+	return Kit.free(info, x, z, yaw)
 end
 
 -- Сцены вещей: src/client/play, по файлу на вещь или группу. Файл возвращает { вещь = function(k) }, k собирает Kit.
@@ -91,7 +70,12 @@ function Play.act(info: Info): Scene?
 	if not build or info.long < 3.4 then -- за три секунды сцену не сыграть
 		return nil
 	end
-	local ok, scene = pcall(build, Kit.new(info))
+	local k = Kit.new(info)
+	local ok, scene = pcall(build, k)
+	local spare = info.long - (k.ended or info.long) - 0.15
+	if ok and scene and spare > 0.3 then -- сцена короче дела: начинает позже, а не стоит после конца
+		ok, scene = pcall(build, Kit.new(info, math.min(spare, 1.6)))
+	end
 	if not ok then
 		warn(`Play {(info.thing :: any).id} {info.pet.s}: {scene}`)
 	end

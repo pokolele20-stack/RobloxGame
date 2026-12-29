@@ -6,42 +6,50 @@ local pi, min, max, exp, sin = math.pi, math.min, math.max, math.exp, math.sin
 local ease, hill = Kit.ease, Kit.hill
 local TOP, ROOM = 2.45, 3.25 -- высота шкуры и сколько места лапам от середины
 
--- Шкура: узел Top едет вниз ровно на столько, на сколько прогнулась опора.
+-- Шкура: узел Top едет вниз ровно на столько, на сколько прогнулась опора. Бочка сама сминается на треть этого и раздаётся вширь.
+local SQUASH = 0.14
 local function skin(k: any, sag: (number) -> number)
 	k:toy("Top", function(t: number): (CFrame, Vector3?)
-		return CF(0, -sag(t), 0), nil
+		return CF(0, -sag(t) * (1 - SQUASH * TOP), 0), nil
 	end)
 	k:toy("Body", function(t: number): (CFrame, Vector3?)
-		local s = sag(t) * 0.02
-		return CFrame.identity, V3(1 + s, 1 - s, 1 + s)
+		local s = sag(t) * SQUASH
+		return CFrame.identity, V3(1 + 0.6 * s, 1 - s, 1 + 0.6 * s)
 	end)
 end
 
 -- Прыгает сам. Высоты по телу: заяц всё выше, слон один раз и тяжело.
-local HIGH: { [string]: { number } } = { hop = { 1.8, 2.7, 3.6 }, paw = { 1.4, 2.4 }, hoof = { 0.9, 1.3, 2 }, heavy = { 0.7, 1 }, low = { 1.5, 2.4 }, hand = { 1.3, 2 }, bird = { 1.6, 2.8 } }
+local HIGH: { [string]: { number } } = { hop = { 1.8, 2.7, 3.6 }, paw = { 1.4, 2.4 }, hoof = { 1.1, 1.6, 2.2 }, heavy = { 1, 1.3 }, low = { 1.5, 2.4 }, hand = { 1.3, 2 }, bird = { 1.6, 2.8 } }
 local function jumper(k: any, fit: number): any
 	local c = k:at(0, 0, 0)
-	local t = k:notice(true)
+	local highs = HIGH[k.kind] or HIGH.paw
+	local high, down0 = 1.7 + 0.11 * k.h, 1.2 + 0.09 * k.h
+	local function fly(h: number): number
+		return 2 * math.sqrt(2 * h / Kit.G)
+	end
+	local tail = fly(down0) + 2 * k.body.sink + fly(high) + 0.12 + 0.6 * k.body.set + 1.55 -- всё, кроме отскоков
+	local t = max(0.3, min(k:notice(true), k.full - tail - fly(highs[1]) - fly(highs[2]) - 0.55))
 	local mid = k.foot.mid
 	k:pose(t - 0.1, t + 0.2, t + 0.2, t + 0.5, { tail = 0.4, ears = 0.4 })
 	k:tuck(t + 0.1, t + k.body.sink, 999, 1000, fit)
-	local high = 1.7 + 0.11 * k.h
 	local on = k:leap(t, c.X, c.Z - mid, TOP, high, 0)
-	local highs = HIGH[k.kind] or HIGH.paw
 	if k.joke then -- шутка: шкура поддала так, что он сам не ждал
 		highs = { highs[1], 7.5 }
 	end
-	local list, room = {}, k.long - on - 2.6
-	for _, h in highs do
-		local time = 2 * math.sqrt(2 * h / Kit.G) + 0.25
-		if room > time then
-			table.insert(list, h)
-			room -= time
+	local list, room = {}, k.full - on - (tail - fly(high) - k.body.sink)
+	local n = 1
+	while #list < 6 do -- высоты кончились, а время есть: ещё пара таких же
+		local h = highs[n] or highs[#highs] * (if n % 2 == 0 then 0.72 else 1)
+		local time = fly(h) + 0.25
+		if n > 2 and room < time or k.joke and n > 2 then
+			break
 		end
+		table.insert(list, h)
+		room -= time
+		n += 1
 	end
-	local round = 2 * pi * k.dir
-	local share = round * #list / (#list + 1)
-	local last = k:bounce(list, 0.85 + 0.01 * k.h, share)
+	local away = k:away()
+	local last = k:bounce(list, 0.85 + 0.01 * k.h, away)
 	for i, q in k.hops do
 		k:cue(q.at, "thud", 0.5 + 0.25 * i)
 		if i < #k.hops then
@@ -59,19 +67,15 @@ local function jumper(k: any, fit: number): any
 		end
 	end
 	k.weight = 0.02 * k.h
-	local off = last + max(0.75, min(1.1, k.long - last - 2))
-	k:pose(last + 0.3, last + 0.55, off - 0.25, off, { neck = 0.14, tail = 0.3, look = 0.4 * k.dir })
+	local off = last + 0.12 + k.body.sink
 	k:look(on + 0.2, "", 0)
-	k:look(last + 0.25, "owner", 0.8)
-	k:look(off - 0.2, "", 0)
-	local s = k:last()
-	local down = k:leap(off - k.body.sink, 0, 0, 0, 1.2 + 0.09 * k.h, s.yaw + round - share)
+	local down = k:descend(off - k.body.sink, down0)
 	k.closes[1][3], k.closes[1][4] = down - 0.3, down
 	skin(k, function(t: number): number
 		return k:sag(t)
 	end)
 	k:cue(down, "thud", 0.5)
-	k:finish(down + k.body.set)
+	k:finish(down + k.body.set * 0.6)
 	return k:done()
 end
 
@@ -95,6 +99,11 @@ local function drummer(k: any): any
 	else
 		tools = { "paw" }
 	end
+	if k.air and k.kind ~= "tent" and k:has("armL") then
+		tools = { "armL", "armR" }
+	elseif k.air and k.kind ~= "tent" and k:tip("chin").Y < k:tip("nose").Y then
+		tools = { "chin" } -- пасть ниже носа: носом бил бы сквозь шкуру
+	end
 	local hits: { Hit } = {}
 	local function sag(now: number): number
 		local s = 0
@@ -117,22 +126,22 @@ local function drummer(k: any): any
 	local ready
 	if k.air then
 		local tip = k:now(tools[1])
-		local rise = max(0, TOP + 0.12 * k.h - tip.Y)
 		k:wait(t - 0.2)
-		ready = t + 0.6
-		if tools[1] == "nose" then -- шея короткая: кланяется всем телом
-			local down = math.asin(math.clamp((tip.Y + rise - TOP - 0.05 * k.h) / max(1, -tip.Z), 0, 0.6))
-			z = edge.Z - tip.Z * math.cos(down) - 0.2
-			k:pose(t, ready, k.long - 1.2, k.long - 0.6, { pitch = -down })
-		end
-		k:glide(ready, x, rise, z)
+		-- Опускается сколько можно, не задев снег плавниками, остальное добирает поклоном и шеей.
+		local need = tip.Y - TOP - 0.1 * k.h
+		local down = math.clamp(need / max(1, -tip.Z), -0.1, 0.32)
+		local drop = math.clamp(need + tip.Z * sin(down), -0.6 * k.h, 0.26 * k.h)
+		ready = t + max(0.6, math.abs(drop) / 9)
+		z = edge.Z - tip.Z * math.cos(down) - 0.3
+		k:pose(t, ready, k.long - 1.3, k.long - 0.7, { pitch = -down })
+		k:glide(ready, x, -drop, z)
 	else
 		ready = max(t, k:go(t - 0.2, x, z, 0, 0.9))
 	end
 	-- Ритм: раз, раз, раз-два-три. Каждый зверь держит свой темп: крупный медленнее.
 	local beat = 0.3 + 0.012 * k.h
 	local at = ready + 0.45
-	local last = k.long - 1.5
+	local last = k.full - 1.45
 	local plan = { 0, 2, 3, 4, 6, 7, 8, 9, 10 }
 	for i, n in plan do
 		local when = at + n * beat
@@ -205,19 +214,150 @@ local function drummer(k: any): any
 		k:cue(q.at, "thud", 0.35 + q.amp * 0.5)
 		final = q.at
 	end
-	k:finish(final + 0.6)
+	k:finish(final + 0.45)
+	return k:done()
+end
+
+-- Не влез. Проба: осторожно нажал, шкура просела и подбросила то, чем нажал. Удивился, замахнулся и ударил всем весом: шкура до дна, снег из-под краёв.
+-- Проба и удар у каждого тела свои: лапы, лоб, хобот и нога, хвост, клюв и нога.
+type Push = { at: number, press: number, amp: number, slow: boolean }
+local WAY: { [string]: { string } } = { paw = { "paw", "slam" }, hand = { "paw", "slam" }, hoof = { "paw", "brow" }, heavy = { "nose", "stomp" }, low = { "nose", "tail" }, bird = { "nose", "stomp" }, hop = { "paw", "stomp" } }
+local OWN: { [string]: { string } } = { frost_mammoth = { "trunk", "stomp" }, candy_baku = { "nose", "slam" }, toxic_hydra = { "paw", "slam" }, void_tarasque = { "paw", "slam" }, grove_tortoise = { "nose", "stomp" }, lava_babirusa = { "nose", "slam" } }
+local function giant(k: any): any
+	local c = k:at(0, 0, 0)
+	local way = OWN[k.s] or WAY[k.kind] or WAY.paw
+	local list: { Push } = {}
+	local function sag(now: number): number
+		local s = 0
+		for _, q in list do
+			local u = now - q.at
+			if u > 0 then
+				if u < q.press then
+					s += q.amp * (if q.slow then ease(u / q.press) else sin(pi / 2 * min(1, u / (q.press * 0.6))))
+				else
+					local v = u - q.press
+					s += q.amp * math.cos(27 * v) * exp(-6.5 * v)
+				end
+			end
+		end
+		return s
+	end
+	-- Где лежит то, чем нажал: едет вместе со шкурой, потом она его подбрасывает. pop: на сколько.
+	local function under(x: number, z: number, q: Push, pop: number): (number) -> Vector3
+		return function(now: number): Vector3
+			local v = now - q.at - q.press - 0.05
+			return V3(x, TOP - sag(min(now, q.at + q.press + 0.05)) + (if v > 0 then pop * sin(pi / 2 * min(1, v / 0.2)) else 0), z)
+		end
+	end
+	local near = c.Z + 2.4
+	local stand = c.Z + 4.95 - k.foot.toe
+	local t = k:notice(true)
+	local first, last = way[1], way[2]
+	local x, z = 0, stand
+	if first ~= "paw" then
+		x, z = k:stand(first, V3(0, TOP, near), 0)
+		x, z = 0, max(z, stand)
+	end
+	t = max(t, k:go(t - 0.15, x, z, 0, 1.1))
+	local big = 0.35 + 0.004 * k.h -- крупный медленнее
+
+	-- Сколько всё займёт. Времени мало: короче удивление и отдача, совсем мало: бьёт без пробы.
+	local wind = 0.72 + 0.006 * k.h
+	local back = max(0.8, V3(x, 0, z).Magnitude / (k.body.speed * 0.6) * 1.25) + (if last == "tail" then 2.4 else 0)
+	local spare = k.long - t - (big + 0.57 + 0.62 + wind + 0.21 + 0.5 + back)
+	local pause = 0.62 + max(-0.27, min(0, spare))
+	local rest = 0.5 + max(-0.35, min(0, spare + 0.27))
+	local quick = spare < -0.62 - 0.1
+
+	-- Проба.
+	local probe: Push = { at = t + big + 0.1, press = 0.42, amp = 0.75, slow = true }
+	if quick then
+		k:pose(t - 0.1, t + 0.2, t + 0.25, t + 0.5, { neck = -0.12, tilt = 0.2 * k.dir, ears = 0.3 })
+		t += 0.25
+	else
+	table.insert(list, probe)
+	local free = probe.at + probe.press + 0.05
+	k:pose(t - 0.1, t + 0.25, probe.at, probe.at + 0.2, { neck = -0.1, tilt = 0.2 * k.dir, ears = 0.3 })
+	if first == "paw" then
+		local l = k:front(k.dir)
+		local px = l.a.X * 0.55
+		local at = under(px, near, probe, 0.5 * k.len)
+		k:paw(l, probe.at - big, free + 0.62, { { probe.at - 0.1, function(): Vector3
+			return V3(px, TOP + 0.3 * k.len, near + 0.05 * k.len)
+		end, -0.3 }, { probe.at, at, 0 }, { free, at, 0 }, { free + 0.2, at, -0.7 } })
+	else
+		k:touch(first, probe.at - big, probe.at, free + 0.2, free + 0.5, under(0, near, probe, 0.3 * k.h), 0.9)
+	end
+	k:cue(probe.at + probe.press, "thud", 0.35)
+	-- Удивился: отпрянул, голова вверх, уши торчком.
+	k:look(free, "", 0)
+	k:look(free + 0.3, "thing", 0.95)
+	k:pose(free - 0.03, free + 0.16, free + 0.34, free + 0.75, { neck = 0.34, head = 0.1, pitch = 0.07, slide = 0.05, ears = 0.9, jaw = -0.4, tail = 0.4, lift = 0.02 })
+	t = free + pause
+	end
+
+	-- Удар всем весом.
+	if last == "tail" then -- бьёт хвостом: поворачивается к барабану задом
+		local tail, reach = k:tip("tail"), 0
+		for _, name in k:chain("tail") do
+			reach = max(reach, (k.rig.nodes[k.rig.index[name]].home - tail).Magnitude)
+		end
+		z = max(c.Z + 4.9 + k.foot.back, near + tail.Z - 0.12 * reach)
+		t = k:spin(t, 0, z, pi * 0.97 * k.dir)
+		k:look(t - 0.8, "", 0)
+	end
+	local blow: Push = { at = t + wind, press = 0.16, amp = 1.45, slow = false }
+	table.insert(list, blow)
+	local up = blow.at + blow.press + 0.05
+	local own: { [any]: boolean } = {}
+	local function legs(both: boolean, high: number)
+		for _, side in if both then { -1, 1 } else { -k.dir } do
+			local l = k:front(side)
+			local px = l.a.X * 0.55
+			local at = under(px, near, blow, 0.4 * k.len)
+			own[l] = true
+			k:paw(l, t, up + 0.6, { { blow.at - 0.15, function(): Vector3
+				return V3(px, TOP + high, near + 0.8 * k.len)
+			end, -0.9 }, { blow.at, at, 0, hit = true }, { up, at, 0 }, { up + 0.18, at, -0.6 } })
+		end
+	end
+	if last == "slam" then
+		legs(true, 1.7 * k.len)
+		k:rear(t, blow.at - 0.3, blow.at, 0.66, own)
+		k:pose(t + 0.1, blow.at - 0.22, blow.at - 0.15, blow.at, { neck = -0.05, head = -0.12, ears = -0.5, jaw = -0.5 })
+	elseif last == "stomp" then
+		legs(false, 1.5 * k.len)
+		k:rear(t, blow.at - 0.3, blow.at, if #k.legs > 2 then 0.5 else 0.12, own)
+		k:pose(t, blow.at - 0.22, blow.at - 0.15, blow.at, { neck = 0.2, ears = 0.6, roll = -0.06 * k.dir, jaw = -0.3 })
+	elseif last == "brow" then
+		k:rear(t, blow.at - 0.3, blow.at - 0.03, 0.45)
+		k:pose(t, blow.at - 0.24, blow.at - 0.16, blow.at - 0.01, { slide = 0.05, neck = 0.3, ears = -0.7 })
+		k:touch("brow", blow.at - 0.16, blow.at, up + 0.18, up + 0.45, under(0, near, blow, 0.2 * k.h), 0.9)
+	else
+		k:touch("tail", t - 0.1, t + 0.25, up + 0.2, up + 0.6, function(now: number): Vector3
+			local u = (blow.at - now) / 0.26 -- хвост висит в замахе и падает
+			return if u > 0 then V3(0, TOP + 0.42 * k.h * min(1, u) ^ 0.6, near + 0.5 * min(1, u)) else under(0, near, blow, 0.3 * k.h)(now)
+		end, 0.9)
+		k:pose(t, blow.at - 0.2, blow.at - 0.12, blow.at, { pitch = -0.08, neck = -0.1, tail = 0.8, shut = 1 })
+	end
+	k:pose(blow.at - 0.04, blow.at + 0.05, up, up + 0.16, { pitch = if last == "tail" then 0.08 else -0.11, neck = -0.2, lift = -0.035, ears = 0.3, shut = 1, beat = -0.6 })
+	k:pose(up, up + 0.16, up + 0.25, up + 0.7, { pitch = if last == "tail" then -0.05 else 0.1, neck = 0.24, lift = 0.02, ears = 0.8, jaw = -0.45, tail = 0.5 }) -- шкура бросила обратно
+	k:cue(blow.at, "thud", 1.7)
+	k:snow(blow.at, V3(c.X, 0, c.Z), 4.6, 1.5)
+	skin(k, sag)
+	k:finish(up + rest)
 	return k:done()
 end
 
 -- Любимец: черепаха. Влезла по одной ноге, постояла, подумала, присела, подпрыгнула на полстада, а шкура ещё долго её качает.
 local function tortoise(k: any, fit: number): any
 	local c = k:at(0, 0, 0)
-	local t = 0.7
+	local t = 0.35
 	k:look(0, "thing", 0.95)
-	k:pose(0.05, 0.3, 0.5, 0.75, { neck = 0.14, ears = 0.4 })
+	k:pose(0.02, 0.2, 0.35, 0.6, { neck = 0.14, ears = 0.4 })
 	k:tuck(t, t + 1.4, 900, 901, fit)
-	k.weight = 0.35
-	local on = k:climb(t, c.X, c.Z - k.foot.mid, TOP, 0, 1.5)
+	k.weight = 0.75
+	local on = k:climb(t, c.X, c.Z - k.foot.mid, TOP, 0, 2.1)
 	local s = k:last()
 	table.insert(k.hops, { at = on, press = 9, down = 0, up = 0, x = s[2], z = s[3], y = TOP, yaw = 0, stand = true })
 	k:look(on, "", 0)
@@ -264,7 +404,7 @@ local function diver(k: any): any
 	local hits = {}
 	local y = low
 	local n = 1
-	while at < k.long - 2.1 and n <= 3 do
+	while (n == 1 or at < k.full - 1.75) and n <= 5 do
 		table.insert(hits, at)
 		k:glide(at, 0, y, z)
 		k:glide(at + 0.11, 0, y - 0.5, z)
@@ -272,7 +412,7 @@ local function diver(k: any): any
 		k:pose(at - 0.35, at - 0.06, at, at + 0.2, { pitch = -0.12, tail = 0.4, fold = 0.5 })
 		k:pose(at + 0.1, at + 0.26, at + 0.4, at + 0.75, { pitch = 0.22, spread = 1, beat = 0.6, tail = -0.3 })
 		k:cue(at, "thud", 0.6)
-		local rise = 1.8 + 0.7 * n
+		local rise = 1.8 + 0.7 * min(n, 3)
 		k:glide(at + 0.62, 0, y + rise, z)
 		at += 1.05
 		n += 1
@@ -288,8 +428,8 @@ local function diver(k: any): any
 		return s
 	end
 	skin(k, sag)
-	k:glide(at + 0.35, 0, 0, 0)
-	k:finish(at + 0.2)
+	k:glide(at + 0.25, 0, 0, 0)
+	k:finish(at + 0.05)
 	return k:done()
 end
 
@@ -313,6 +453,6 @@ return {
 		elseif fit >= 0.6 and k.h < 15 and k.kind ~= "tent" then
 			return jumper(k, fit)
 		end
-		return drummer(k)
+		return giant(k)
 	end,
 }

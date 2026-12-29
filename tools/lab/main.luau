@@ -1,4 +1,5 @@
 -- Звери двора у вещей без Roblox. Как звать: tools/lab/run.sh.
+-- check ... auto 60 cut: ещё и обрыв в пяти случайных мигах (три раза дело пропало, два раза гладят) и опоздавший зритель
 --   check <вещь|all> <зверь|all> [small|grown|both] [стороны через запятую 0..7] : нарушения docs/build/check.md, худшие сверху
 --   strip <вещь> <зверь> [small|grown] [сторона] [зерно] [с] [по] [шаг] [камера]   : лента кадров в out/lab/strip.ppm и подписи рядом
 --   trace <вещь> <зверь> [small|grown] [сторона] [зерно]                          : числа по кадрам
@@ -57,12 +58,22 @@ local function run(id, s, big, side, seed, eye, opt)
 		pet = Life.new(yard, track)
 	end
 	yard.pets = { pet }
+	if opt.rest then for i, p in Dec.all[who].items[1].pieces do opt.rest[i] = { p.part.CFrame, p.part.Size } end end
 	local clock = { t = a - 1, rate = 1, held = false, flag = "", stop = nil }
 	local owner = CF(mid) * V3(9, 4.5, 16)
-	for f = 0, (long + 2.2) * HZ do
-		clock.t = a - 1 + f / HZ
+	local start = a + (opt.late or -1)
+	local off, held = 0, 0
+	for f = 0, (long + 2.2 - (opt.late or 0)) * HZ do
+		clock.t = start + (f - off) / HZ
+		if opt.cut and clock.t - a >= opt.cut then
+			if not opt.pat then track.acts = {} -- вещь взяли или план переписали
+			elseif held < 1.6 * HZ then -- гладят: часы двора встали, зверь повернулся, потом отпустили
+				held += 1 off += 1
+				clock.stop, clock.held, clock.rate = clock.t, true, 0
+			else clock.stop, clock.held, clock.rate = nil, false, 1 opt.pat = nil track.acts = { act } end
+		end
 		if opt.each then opt.each(clock, pet, who, f) end
-		Life.step(yard, pet, 1 / HZ, clock, owner, "watch")
+		Life.step(yard, pet, 1 / HZ, clock, owner, if clock.held then "me" else "watch")
 		Rig.flush()
 		Dec.update(1 / HZ, true)
 		if eye(clock.t - a, pet, Dec.all[who].items[1], long, body, yard) == false then break end
@@ -89,18 +100,30 @@ local function pieces(item, id) -- части вещи местами 11, 12, ..
 	return out
 end
 
-local function measure(id, s, big, side, seed)
+-- Усы, удочка, хвост, хобот, грива, щупальца: мягкие, ложатся на снег и уходят в него. Лапы, тело, голова: твёрдые, норма прежняя.
+local LIST = { "Whisk", "Rod", "Tail", "Mane", "Beard", "Feel", "Tent", "Trunk", "Hair", "Fringe" }
+function SOFTY(name) for _, q in LIST do if string.sub(name, 1, #q) == q then return true end end return false end
+function SOFTS(m) if not m.soft then m.soft = {} for i, b in m.bones do m.soft[i] = SOFTY(b) end end return m.soft end
+local function measure(id, s, big, side, seed, opt)
+	opt = opt or {}
+	opt.rest = {}
+	local from = opt.cut or opt.late
+	local mark = if opt.cut then (if opt.pat then "9 гладят: " else "9 обрыв: ") else "14 опоздал: "
 	local bad = {}
 	local function note(row, value, norm, t, what) -- худшее по каждой строке
+		if from then
+			if t < from or string.sub(row, 1, 1) == "5" then return end
+			row = mark .. row what = string.format("%s (в %.2f)", what, from)
+		end
 		local k = value / norm
 		if k > 1 and (not bad[row] or bad[row].k < k) then bad[row] = { k = k, v = value, t = t, what = what } end
 	end
 	local soft = SOFT[id] or 0.3
 	local was, last, feet, still = {}, nil, {}, 0
-	local rest, moved, air, stats = {}, {}, nil, { high = 0, touch = 99, act = false, moved = 0 }
+	local rest, moved, air, stats = opt.rest, {}, nil, { high = 0, touch = 99, act = false, moved = 0 }
 	local legs, fly
 	local slip = {}
-	local hang = 0
+	local hang, base = 0, 0
 	local fr = 0
 	run(id, s, big, side, seed, function(t, pet, item, long, body)
 		fr += 1
@@ -122,6 +145,7 @@ local function measure(id, s, big, side, seed)
 				end
 			end
 		end
+		if pet.doing and pet.doing.scene.ended then note("13 сцена длиннее дела", pet.doing.scene.ended / long, 1.001, 0, "") note("13 стоит после сцены", long - pet.doing.scene.ended, 0.7, pet.doing.scene.ended, "") end
 		stats.scene = pet.doing and pet.doing.scene.path ~= nil or stats.scene
 		local at, act = pet.at, pet.act
 		local tau = rig.anim.tau
@@ -189,7 +213,12 @@ local function measure(id, s, big, side, seed)
 				note("4 насквозь", -d, soft, t, if b then m.bones[b] .. " в " .. string.gsub(names[i], "__.*", "") else "")
 			end
 			local low, b = lab.low(1)
-			if low then note("4 под снегом", FLOOR - low.Y, 0.35, t, m.bones[b]) end
+			if low then
+				local name, deep = m.bones[b], FLOOR - low.Y
+				if t < 0 then base = math.max(base, deep) end -- и в покое стелется по снегу
+				if SOFTY(name) then note("4 мягкое в снегу", deep - math.max(0, base), 0.35 + 0.06 * h, t, name) local at, own = lab.hard(1, SOFTS(m)) deep, name = if at then FLOOR - at.Y else 0, if own then m.bones[own] else "" end
+				note("4 под снегом", deep, 0.35, t, name)
+			end
 		end
 		-- Вещь тронулась: в этот миг её кто-то касается.
 		for i, p in item.pieces do
@@ -229,7 +258,7 @@ local function measure(id, s, big, side, seed)
 			note("9 не вернулся", ((p - V3(z.x, FLOOR, z.z))).Magnitude, 0.3, t, "")
 			for i, r in rest do note("9 вещь не в покое", (item.pieces[i].part.CFrame.Position - r[1].Position).Magnitude + (item.pieces[i].part.Size - r[2]).Magnitude, 0.02, t, names[i]) end
 		end
-	end)
+	end, opt)
 	return bad, stats
 end
 
@@ -254,9 +283,18 @@ if mode == "check" then
 						table.insert(rows, { k = 999, text = `ОШИБКА {id} {s}: {bad}` })
 						continue
 					end
+					if arg[7] == "cut" and ok then -- обрыв в пять случайных мигов (два раза гладят) и опоздавший
+						for j = 1, 6 do
+							local at = 0.4 + ((i * 7919 + j * 104729 + (if big then 31 else 0)) % 997 / 997) * 4.4
+							local ok2, more = pcall(measure, id, s, big, d, i % 5, if j == 6 then { late = at } else { cut = at, pat = j > 3 })
+							if not ok2 then table.insert(rows, { k = 999, text = `ОШИБКА {id} {s}: {more}` }) else
+								for row, b in more do if not bad[row] or bad[row].k < b.k then bad[row] = b end end
+							end
+						end
+					end
 					if stats.scene then made[id] = (made[id] or 0) + 1 end
 					for row, b in bad do
-						table.insert(rows, { k = b.k, text = string.format("%5.1fx  %-24s %-9s %-20s %-5s ст%d з%d  %.2f на %.2f с  %s", b.k, row, id, s, if big then "вырос" else "", d, i % 5, b.v, b.t, b.what) })
+						table.insert(rows, { k = b.k, text = string.format("%5.1fx  %-34s %-9s %-20s %-5s ст%d з%d  %.2f на %.2f с  %s", b.k, row, id, s, if big then "вырос" else "", d, i % 5, b.v, b.t, b.what) })
 					end
 				end
 			end
