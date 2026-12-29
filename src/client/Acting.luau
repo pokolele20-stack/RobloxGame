@@ -17,17 +17,20 @@ type Leg = { on: boolean, p: Vector3, yaw: number, from: Vector3, off: Vector3, 
 type Move = { name: string, at: number, time: number, k: number, dir: number }
 export type State = {
 	base: CFrame, t: number, keys: { Key }, moves: { Move }, legs: { [string]: Leg }, aside: { [string]: number }, twist: { [string]: number }, pos: Vector3?, vel: Vector3,
-	still: number, extra: { [string]: { number } }, move: { [string]: CFrame }, -- extra: свои углы любой кости после пружин, move: сдвиг кости целиком (корона), оба ставит сцена
+	still: number, extra: { [string]: { number } }, move: { [string]: CFrame }, tuck: { [string]: CFrame }, -- extra: свои углы любой кости после пружин, move: сдвиг кости целиком (корона), оба ставит сцена; tuck: насколько столбовая нога ушла под мех, считает Beast
 	sag: number?, soft: boolean?, -- двор: ходьба, бег и прыжок сменяются на ходу, лапа переходит из одного в другое без щелчка
 	free: boolean?, crawl: number, whip: number, curl: number, reach: number, drag: boolean, lead: Vector3?,
 	onFoot: ((string, Vector3, number) -> ())?, -- лапа встала: имя, место на помосте, сила
 	ground: ((x: number, z: number) -> number)?, -- высота опоры в точке помоста, когда он не ровный: верх вещи. Лапа встаёт на неё, брюхо и хвост в неё не уходят
 	under: { [string]: number }, over: ((x: number, z: number) -> number)?, -- то же от уровня тела, под каждой лапой и в точке зверя, считает pose
+	aims: { any }?, -- куда тянутся нос, хобот, щупальце (Reach.Aim), ставит сцена
+	grip: { [string]: { any } }?, -- лапу ведёт сцена: { место в осях base, наклон стопы, доля }. Отпустила: лапа встаёт на своё место
+	close: number?, -- лапы в кучку: во сколько раз стойка короче обычной (1 и nil: как всегда)
 	raw: { [string]: Vector3 }?, -- кости, которые сцена гнёт сама: имя, прибавка углов x y z. Для того, чего нет в каналах: клешни, хребет дракона, хохолок
 }
 
 function Acting.new(base: CFrame): State
-	return { base = base, t = 0, keys = {}, moves = {}, legs = {}, aside = {}, twist = {}, vel = Vector3.zero, still = 9, extra = {}, move = {}, crawl = 0, whip = 0, curl = 0, reach = 0, drag = false, under = {} }
+	return { base = base, t = 0, keys = {}, moves = {}, legs = {}, aside = {}, twist = {}, vel = Vector3.zero, still = 9, extra = {}, move = {}, tuck = {}, crawl = 0, whip = 0, curl = 0, reach = 0, drag = false, under = {} }
 end
 
 local SAG = 0.06 -- на сколько ростов тело приседает на ходу, чтобы стопа доставала
@@ -500,6 +503,9 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 	local function later(s: number): CFrame
 		return CF(a.vel * s) * CF(flat.Position) * CFrame.Angles(0, yaw + rate * s, 0)
 	end
+	local close = a.close or 1
+	local middle = if count[1] > 0 and count[2] > 0 then (ends[1] / count[1] + ends[2] / count[2]) / 2 else 0
+	local grip = a.grip
 	local air, busy = 0, false
 	local want: { { any } } = {}
 	for _, l in legs do
@@ -508,7 +514,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 		end
 		local key = foot[l.name]
 		local s: Leg = a.legs[l.name]
-		local home = V3(l.a.X, 0, l.a.Z)
+		local home = V3(l.a.X * close, 0, middle + (l.a.Z - middle) * close)
 		if not s then
 			s = { on = true, p = flat * home, yaw = yaw, from = Vector3.zero, off = Vector3.zero, age = 9, time = 0.3, lift = 0, wait = 0, u = nil, high = 0, tilt = 0, wasUp = 0, wasTilt = 0, far = 1e9 } :: Leg
 			a.legs[l.name] = s
@@ -517,7 +523,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 		local far = if a.soft and l.l1 then max(0.25 * l.len, max(0, ((l.l1 + l.l2) * 0.97) ^ 2 - (l.h.Y - l.a.Y - (if l.bones[3] == "" then 0 else SAG * h)) ^ 2) ^ 0.5) else 1e9
 		s.far = far
 		local function spot(): Vector3
-			return flat * V3(l.a.X, 0, clamp(l.a.Z + key[2] * l.len, l.h.Z - far, l.h.Z + far))
+			return flat * V3(home.X, 0, clamp(home.Z + key[2] * l.len * close, l.h.Z - far, l.h.Z + far))
 		end
 		local function plant(at: Vector3, power: number)
 			s.on, s.p, s.yaw, s.u, s.wait = true, at, yaw, nil, 0
@@ -531,7 +537,10 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 				s.on, s.u, s.age, s.off = false, nil, 0, V3(q.X - l.a.X, 0, q.Z - l.a.Z - key[2] * l.len)
 			end
 		end
-		local up = free[l] or (if a.free and key[1] > 0.02 then key else nil) -- жест от себя: лапу поднимает он
+		if a.soft and tau and tau > 0.6 and tau < 1.2 and (b.jump == "hop" or close < 0.97) then -- скорости вперёд нет: ноги садятся под тело, иначе до опоры не достают или встают мимо вещи
+			key[2] *= 1 - (if b.jump == "hop" then 0.7 else 0.9) * ease((tau - 0.6) / 0.34)
+		end
+		local up = free[l] or (if grip and grip[l.name] then { 0, 0, 0 } else nil) or (if a.free and key[1] > 0.02 then key else nil) -- жест от себя: лапу поднимает он
 		if up then
 			key[1], key[2], key[3] = up[1], up[2], up[3]
 			release()
@@ -619,7 +628,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 		if s.u then
 			local u = min(1, s.u + dt / s.time)
 			local left = (1 - u) * s.time
-			local home = V3(l.a.X, 0, l.a.Z)
+			local home = V3(l.a.X * close, 0, middle + (l.a.Z - middle) * close)
 			local goal = later(left) * home
 			local lead = later(left + s.time * 0.95) * home - goal
 			local most = min(0.46 * l.len, s.far)
@@ -665,8 +674,17 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 		else
 			s.age += dt
 			local k = exp(-s.age * 14)
-			key[2] += s.off.Z / l.len * k
-			a.aside[l.name] = s.off.X * k
+			key[2] = key[2] * close + ((middle - l.a.Z) * (1 - close) + s.off.Z * k) / l.len
+			a.aside[l.name] = l.a.X * (close - 1) + s.off.X * k
+			local hold = if grip then grip[l.name] else nil
+			if hold then -- лапу держит сцена: где велено, там и она
+				local q, w = flat:PointToObjectSpace(V3(hold[1].X, 0, hold[1].Z)), hold[3]
+				key[1] += (max(0, hold[1].Y - level) / l.len - key[1]) * w
+				key[2] += ((q.Z - l.a.Z) / l.len - key[2]) * w
+				key[3] += (hold[2] - key[3]) * w
+				a.aside[l.name] += (q.X - l.a.X - a.aside[l.name]) * w
+				s.off, s.age = V3(a.aside[l.name], 0, key[2] * l.len), 0
+			end
 		end
 		if a.soft then
 			-- Лапу повёл другой (шаг, бег, прыжок): высота и наклон стопы переходят, а не щёлкают.

@@ -12,6 +12,7 @@ local Decor = require(Shared:WaitForChild("Decor"))
 local Walk = require(Shared:WaitForChild("Walk"))
 local Acting = require(script.Parent.Acting)
 local Tops = require(script.Parent.Tops)
+local Kit = require(script.Parent.play.Kit)
 
 local Play = {}
 
@@ -76,8 +77,25 @@ function Play.free(info: Info, x: number, z: number, yaw: number?): boolean
 	return true
 end
 
-function Play.act(_: Info): Scene?
-	return nil
+-- Сцены вещей: src/client/play, по файлу на вещь или группу. Файл возвращает { вещь = function(k) }, k собирает Kit.
+-- Функция возвращает k:done() или nil, если этому зверю тут нечего играть.
+local SCENES: { [string]: (any) -> Scene? } = {}
+for _, file in { script.Parent.play.Drum } :: { any } do
+	for id, build in require(file) :: any do
+		SCENES[id] = build
+	end
+end
+Play.SCENES = SCENES
+function Play.act(info: Info): Scene?
+	local build = if info.thing then SCENES[info.thing.id] else nil
+	if not build or info.long < 3.4 then -- за три секунды сцену не сыграть
+		return nil
+	end
+	local ok, scene = pcall(build, Kit.new(info))
+	if not ok then
+		warn(`Play {(info.thing :: any).id} {info.pet.s}: {scene}`)
+	end
+	return if ok then scene else nil
 end
 
 return Play
