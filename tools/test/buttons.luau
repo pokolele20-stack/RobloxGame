@@ -506,6 +506,8 @@ local function join(name, id, o)
 	for _, o2 in WS:GetChildren() do
 		before[o2] = true
 	end
+	local menu = { LocaleId = o.locale or "en-us" } -- язык игры в меню Roblox
+	player.LocaleId = menu.LocaleId
 	C = newSide({
 		Players = setmetatable({ LocalPlayer = player }, { __index = Players }), MarketplaceService = market, UserInputService = input,
 		RunService = setmetatable({
@@ -517,7 +519,7 @@ local function join(name, id, o)
 		}, { __index = function(_, key) return (Real:GetService("RunService") :: any)[key] end }),
 		GuiService = { GetGuiInset = function() return Vector2.new(0, 58), Vector2.zero end, TopbarInset = Rect.new(200, 0, 1280, 58) },
 		StarterGui = { SetCoreGuiEnabled = function() end },
-		LocalizationService = { RobloxLocaleId = o.locale or "en-us" },
+		LocalizationService = { GetTranslatorForPlayerAsync = function() return menu end },
 		SocialService = { CanSendGameInviteAsync = function() return true end, PromptGameInvite = function() C.invited = true end },
 		TextChatService = { WaitForChild = function() return nil end },
 		ContentProvider = { PreloadAsync = function(_, list, done)
@@ -527,7 +529,7 @@ local function join(name, id, o)
 		end },
 		ReplicatedFirst = { WaitForChild = function(_, n) return Real:GetService("ReplicatedFirst"):WaitForChild(n) end, RemoveDefaultLoadingScreen = function() end },
 	}, true)
-	C.player, C.input, C.gui, C.touch, C.view, C.alive, C.speed, C.before = player, input, player.gui, o.touch, o.view or C.view, true, 1, before
+	C.player, C.input, C.gui, C.touch, C.view, C.alive, C.speed, C.before, C.menu = player, input, player.gui, o.touch, o.view or C.view, true, 1, before, menu
 	table.insert(here, player)
 	Players.PlayerAdded:Fire(player)
 	local side = C
@@ -1673,10 +1675,12 @@ end
 ---------------------------------------------------------------------------
 local function cards()
 	local out = {}
-	local list = C.gui.Windows:FindFirstChild("List", true)
-	for _, o in list and list:GetChildren() or {} do
-		if o:IsA("ImageButton") then
-			table.insert(out, o)
+	for _, name in { "Strip", "List" } do -- команда и запас
+		local list = C.gui.Windows:FindFirstChild(name, true)
+		for _, o in list and list:GetChildren() or {} do
+			if o:IsA("ImageButton") and o.Name ~= "Empty" then
+				table.insert(out, o)
+			end
 		end
 	end
 	table.sort(out, function(a, b) return a.LayoutOrder < b.LayoutOrder end)
@@ -1750,6 +1754,7 @@ local function bulk()
 		return nil
 	end
 	check("оптом: никто не отмечен", drop(0)())
+	check("оптом: команда на месте", named("Strip") and card(data.Team[1]))
 	tap("оптом: отпускать некого", named("Drop"), said(L.t("drop_who")))
 	tap("оптом: зверь из команды не отмечается", card(data.Team[1]), said(L.t("drop_team")))
 	tap("оптом: купленный не отмечается", card(bond), said(L.t("drop_bond")))
@@ -1819,12 +1824,21 @@ local function pets()
 	open("pets")
 	local uid = pick(spare)
 	check("выбран зверь из запаса", uid == strong)
-	tap("упряжка полна", win(L.t("equip")), said(L.t("full")))
+	local other = pick(function(id, _, on) return not on and id ~= uid end)
+	tap("мест нет: слабейший уступает", win(L.t("equip")), function() return table.find(data.Team, other) and #data.Team == 3 and shows(L.t("team_swap", L.name(PetData.pets.snow_markhor)), "Pops") end)
+	sync()
 	uid = pick(harnessed)
 	tap("распрячь", win(L.t("unequip")), function() return not table.find(data.Team, uid) end)
 	sync()
 	uid = pick(spare)
 	tap("запрячь", win(L.t("equip")), function() return table.find(data.Team, uid) end)
+	sync()
+	-- Пустое место берёт сильнейшего из запаса.
+	uid = pick(harnessed)
+	press(win(L.t("unequip")))
+	till(function() return #data.Team == 2 end)
+	sync()
+	tap("пустое место", till(function() return C.gui.Windows:FindFirstChild("Empty", true) end), function() return #data.Team == 3 and table.find(data.Team, strong) end)
 	sync()
 	-- В упряжке один слабый: «Лучшие» ставят сильного и занимают все места.
 	for id, row in data.Pets do
@@ -1930,6 +1944,7 @@ end
 -- 4½. Тренировка вдвоём: из окна, у зверя в лагере, крест, итог, «Дальше» и «В лагерь». Счёт и помощь за Robux проверяет drillplay.
 ---------------------------------------------------------------------------
 local function drill()
+	C.mod("Offer").tick = function() return false end -- предложение, вышедшее само, закрыло бы кнопки посреди проверки
 	for _, side in { C, server } do
 		side.require(RS.Shared.Drill).TIME = 5
 	end
@@ -2106,7 +2121,8 @@ local function garage()
 	check("купленные сани показаны на доске", till(function() return shows(L.t("sled_new"), "Pops") end))
 	tap("надеть другие сани", till(function() return onCard(name("sled_start"), L.t("wear")) end), function() return data.Sled == "sled_start" end)
 	check("сани далёкого мира: сказано, куда доехать", shows(L.t("garage_zone", L.t("z_pine")), "Windows") and not onCard(name("sled_moss")))
-	tap("сани йети: не хватает шерсти", onCard(name("sled_yeti")), said(L.t("s_tufts", 0, 5)))
+	task.wait(0.5) -- после надевания список перерисовывается
+	tap("сани йети: не хватает шерсти", till(function() return onCard(name("sled_yeti")) end), said(L.t("s_tufts", 0, 5)))
 	give("tuft", 5)
 	tap("сани йети за шерсть", onCard(name("sled_yeti")), function() return data.Sleds.sled_yeti and have("tuft") == 0 end)
 	buys("драккар", onCard(name("sled_drakkar")), "Drakkar", true)
@@ -2248,11 +2264,20 @@ local function settings()
 	tap("русский включить", win("Русский"), function() return L.ru and title() == "Настройки" and find("Питомцы", C.gui.Camp) and data.Settings.ru == true end)
 	task.wait(0.3)
 	tap("английский вернуть", till(function() return win("English") end), function() return not L.ru and title() == "Settings" and find("Pets", C.gui.Camp) and not data.Settings.ru end)
-	for _, row in { { false, "ru-ru", false, false }, { true, "ru-ru", true, false }, { true, "es-es", false, true }, { true, "en-us", true, false }, { false, "es-es", false, false } } do
-		local auto = L.choose(row[1], row[2])
-		check(`язык {row[1]} {row[2]}`, L.ru == row[3] and auto == row[4], `{L.ru} {auto}`)
+	-- Язык сменили в меню Roblox: экран идёт следом, прежний выбор в наших настройках снят.
+	C.menu.LocaleId = "ru-ru"
+	check("меню Roblox: русский", till(function() return L.ru and title() == "Настройки" and find("Питомцы", C.gui.Camp) end, 3), title())
+	tap("английский в настройках сильнее меню", win("English"), function() return not L.ru and data.Settings.en == true and title() == "Settings" end)
+	C.menu.LocaleId = "de-de"
+	check("меню Roblox: немецкий переводит Roblox", till(function() return C.mod("Ui").auto and not L.ru and data.Settings.en == false end, 3))
+	C.menu.LocaleId = "en-us"
+	check("меню Roblox: английский", till(function() return not C.mod("Ui").auto and not L.ru end, 3))
+	for _, row in { { {}, "en-us", false, false }, { {}, "ru-ru", true, false }, { {}, "es-es", false, true }, { { ru = true }, "en-us", true, false }, { { en = true }, "es-es", false, false }, { { en = true, ru = true }, "ru-ru", false, false } } do
+		L.locale = row[2]
+		local auto = L.pick(row[1])
+		check(`язык {row[2]} en {row[1].en} ru {row[1].ru}`, L.ru == row[3] and auto == row[4], `{L.ru} {auto}`)
 	end
-	L.ru = false
+	L.ru, L.locale = false, "en-us"
 	-- Окно «Как играть» и обучение с начала.
 	tap("подсказки снова", onCard(L.t("how"), L.t("hints_again")), function() return data.Learned.ball == 1 and shows(L.t("hints_ok"), "Pops") end)
 	tap("как играть", onCard(L.t("how"), L.t("how_open")), function() return title() == L.t("guide") end)
@@ -2673,6 +2698,7 @@ end
 -- 10. Магазин
 ---------------------------------------------------------------------------
 local function shop()
+	C.mod("Offer").tick = function() return false end -- предложение, вышедшее само, закрыло бы кнопки посреди проверки
 	local Packs = require(RS.Shared.Packs)
 	data.Runs, data.Best = 3, math.max(data.Best, 9100)
 	sync()
@@ -2955,6 +2981,11 @@ local function phone()
 	finger.Position = Vector3.new(260, 200, 0)
 	C.input.InputChanged:Fire(finger, false)
 	check("палец вправо", till(function() return C.sim.vx > 15 end, 1))
+	for name, side in { Steerleft = -1, Steerright = 1 } do
+		press(C.gui.Ride:FindFirstChild(name, true))
+		check(name .. " рулит", till(function() return C.sim.vx * side > 15 end, 1), C.sim.vx)
+		check(name .. ": одна полоса", till(function() return math.abs(C.sim.vx) < 3 end, 2), C.sim.vx)
+	end
 	jumps("прыжок вторым пальцем", function() press(find(L.t("jump"), C.gui.Ride)) end)
 	mushes("рывок вторым пальцем", function() press(find(L.t("mush"), C.gui.Ride)) end)
 	check("палец проведён, полоса сменилась одна", C.sim.lane == 1 and till(function() return math.abs(C.sim.vx) < 3 end, 1), `{C.sim.lane} {C.sim.vx}`)
@@ -3814,7 +3845,7 @@ local function yard()
 	check("двор: угощение досмотрено", till(function() return not YardC.busy() end, 16) and os.clock() - fed > 5 and find(L.t("go"), C.gui.Camp) ~= nil, screenNow())
 	check("двор: угощение знакомства не даёт", not data.Met[species])
 	check("двор: волк пошёл дальше", till(function() return not held() end, 6), player:GetAttribute("Yard"))
-	tap("двор: бросить мяч", small("ball"), held)
+	tap("двор: бросить мяч", till(function() return small("ball") end, 6), held)
 	task.wait(4.5)
 	player.Character:FindFirstChildOfClass("Humanoid").Jump = true
 	check("двор: ушёл посреди броска", till(function() return not YardC.busy() end, 2))
@@ -4390,11 +4421,11 @@ local ok, err = pcall(function()
 		trail()
 		today()
 		settings()
-		offer()
 	elseif HALF == 15 then
 		data.Settings.g_done = true
 		sync()
 		pets()
+		offer()
 	else
 		runs()
 	end

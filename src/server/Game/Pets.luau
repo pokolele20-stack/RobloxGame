@@ -282,7 +282,22 @@ function Pets.Init()
 				end
 				table.remove(data.Team, at)
 			elseif #data.Team >= P.teamSlots(player, data) then
-				return Net.fail("EquipFull")
+				-- Мест нет: самый слабый уступает своё.
+				if at then
+					table.remove(data.Team, at)
+				end
+				local low, least = 1, math.huge
+				for i = 1, P.teamSlots(player, data) do
+					local pet = data.Pets[data.Team[i]]
+					local power = PetData.power(pet.s, pet.m, pet.x, pet.g)
+					if power < least then
+						low, least = i, power
+					end
+				end
+				local out = data.Pets[data.Team[low]].s
+				data.Team[low] = uid
+				P.changed(player)
+				return Net.ok({ out = out })
 			else
 				table.insert(data.Team, uid)
 			end

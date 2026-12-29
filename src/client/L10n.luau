@@ -18,7 +18,7 @@ local TEXT: { [string]: { string } } = {
 	fuse_why = { "Need 4 of the same pet", "Нужно 4 одинаковых питомца" },
 	fuse_have = { "Merge %d/4", "Соединить %d/4" },
 	pulls = { "Power %s", "Сила %s" },
-	in_harness = { "Team %d/%d", "Команда %d/%d" },
+	in_harness = { "Your team %d/%d", "Твоя команда %d/%d" },
 	not_sold = { "Coming soon", "Скоро" },
 	haul_none = { "Nothing this time", "Ничего" },
 	caught_at = { "%s m", "%s м" },
@@ -39,6 +39,7 @@ local TEXT: { [string]: { string } } = {
 	far = { "%s m", "%s м" },
 	rate = { "+%s/s", "+%s/с" },
 	jump = { "Jump", "Прыжок" },
+	duck = { "Duck", "Пригнись" },
 	mush = { "Boost", "Рывок" },
 	m_today = { "Today", "Сегодня" },
 	m_up = { "Upgrade", "Прокачка" },
@@ -245,8 +246,11 @@ local TEXT: { [string]: { string } } = {
 	settings = { "Settings", "Настройки" },
 	codes = { "Codes", "Коды" },
 	best_team = { "Equip best", "Взять лучших" },
-	equip = { "Equip", "Взять" },
-	unequip = { "Unequip", "Убрать" },
+	equip = { "Add to team", "В команду" },
+	unequip = { "Off the team", "Из команды" },
+	team_swap = { "%s left the team", "%s теперь в запасе" },
+	spare = { "Not on the team: %d", "В запасе: %d" },
+	spare_none = { "Hatch eggs to get more pets", "Открывай яйца, и питомцев станет больше" },
 	fuse = { "Merge", "Соединить" },
 	delete = { "Release", "Отпустить" },
 	sure = { "Sure?", "Точно?" },
@@ -300,7 +304,6 @@ local TEXT: { [string]: { string } } = {
 	offline_info = { "You were away for %s", "Тебя не было %s" },
 	great = { "OK", "Ок" },
 	not_enough = { "Not enough coins", "Не хватает монет" },
-	full = { "Your team is full", "В команде нет места" },
 	bag_full = { "Your bag is full", "Сумка полная" },
 	pass_wait = { "Purchase is loading", "Покупка загружается" },
 	restricted = { "Not sold in your region", "В твоём регионе не продаётся" },
@@ -419,7 +422,7 @@ local TEXT: { [string]: { string } } = {
 	l_float = { "Steer in the air", "Рули в полёте" },
 	l_giant = { "Keep off the red", "Не попади на красное" },
 	l_move = { "Change lanes", "Смени полосу" },
-	l_hold = { "Follow the arrows", "По стрелкам" },
+	l_hold = { "Follow the green arrows", "По зелёным стрелкам" },
 	l_hill = { "Steer in the air", "Рули в полёте" },
 	l_loose = { "Swerve to break free", "Вильни в сторону" },
 	l_free = { "First hit is free", "Первый удар не в счёт" },
@@ -525,15 +528,12 @@ local TEXT: { [string]: { string } } = {
 	play = { "Play", "Играть" },
 	stop = { "Stop", "Стоп" },
 	mill_keys = { "A, D and Space", "A, D и пробел" },
-	mill_touch = { "Swipe or tap", "Проведи вбок или нажми" },
+	mill_touch = { "Use the arrows", "Жми на стрелки" },
 	mill_pad = { "Stick and A", "Стик и A" },
 	mill_catch = { "Catch the paws", "Лови лапки" },
 	mill_left = { "Go left", "Беги влево" },
 	mill_right = { "Go right", "Беги вправо" },
-	mill_left_touch = { "Swipe left", "Проведи влево" },
-	mill_right_touch = { "Swipe right", "Проведи вправо" },
 	mill_jump = { "Jump", "Прыгай" },
-	mill_jump_touch = { "Swipe up to jump", "Проведи вверх, чтобы прыгнуть" },
 	mill_faster = { "Faster now", "Теперь быстрее" },
 	mill_open = { "New world is open", "Открыт новый мир" },
 	sec = { "%s s", "%s с" },
@@ -647,16 +647,21 @@ local TEXT: { [string]: { string } } = {
 }
 
 local L = {}
-L.ru = false -- русские строки, выбирает L.choose до постройки экрана
+L.ru = false -- русские строки, выбирает L.pick до постройки экрана
+L.locale = "en-us" -- язык игры из меню Roblox (Game Language), следит за ним Main
 
--- Перевод включают в настройках. Русский из наших строк, остальные языки переводит Roblox (тогда ответ true), без перевода всё по-английски.
--- У кого сам Roblox на английском, тому второй язык русский.
+-- Язык тот, что выбран в меню Roblox. Русский из наших строк, остальные языки переводит Roblox (тогда ответ true).
+-- В наших настройках можно вернуть английский (en). У кого сам Roblox на английском, тому второй язык там русский (ru).
 local NAMES = { es = "Español", pt = "Português", fr = "Français", de = "Deutsch", it = "Italiano", pl = "Polski", tr = "Türkçe", id = "Indonesia", vi = "Tiếng Việt", th = "ไทย", ja = "日本語", ko = "한국어", zh = "中文", ar = "العربية" } :: { [string]: string }
 function L.other(locale: string): string
 	return NAMES[string.lower(string.sub(locale, 1, 2))] or "Русский"
 end
-function L.choose(on: boolean, locale: string): boolean
-	L.ru = on and L.other(locale) == "Русский"
+function L.foreign(settings: any): boolean
+	return not settings.en and (settings.ru == true or string.lower(string.sub(L.locale, 1, 2)) ~= "en")
+end
+function L.pick(settings: any): boolean
+	local on = L.foreign(settings)
+	L.ru = on and L.other(L.locale) == "Русский"
 	return on and not L.ru
 end
 

@@ -1,7 +1,6 @@
 --!strict
 -- Окна из наклеек: крупный предмет, цветная карточка, одно слово на кнопке. Соседние окна одной кнопки меню открываются вкладками.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local LocalizationService = game:GetService("LocalizationService")
 local Workspace = game:GetService("Workspace")
 local HttpService = game:GetService("HttpService")
 local UserInputService = game:GetService("UserInputService")
@@ -358,11 +357,24 @@ local function details(b: Frame, data: any)
 	Ui.text(side, L.t("pulls", L.num(PetData.power(pet.s, pet.m, pet.x, pet.g))), UDim2.new(1, -20, 0, ageY), UDim2.fromOffset(180, 26), 21, { anchor = V2(1, 0), align = RIGHT })
 	local _, fill = Ui.bar(side, UDim2.new(0.5, 0, 0, ageY + (if big then 25 else 28)), UDim2.new(1, -40, 0, if big then 13 else 16), C.yellow, MID)
 	fill.Size = UDim2.fromScale(if level >= PetData.MAX_LEVEL then 1 else math.clamp((pet.x - from) / (to - from), 0.03, 1), 1)
-	-- Что ещё с ним можно сделать, кнопками по две в ряд.
+	-- Большая кнопка одна: зверя из запаса зовут в команду, того, кто уже в ней, тренируют. Остальное мельче, по две в ряд.
 	local on = table.find(data.team, uid) ~= nil
-	local acts: { { any } } = { { L.t(if on then "unequip" else "equip"), C.blue, function()
-		ask("Team.Toggle", uid)
-	end } }
+	local grown, rested = Drill.grown(pet), Drill.rested(pet, (Workspace:GetAttribute("Window") :: number?) or 0)
+	local ready = rested and not grown
+	local function train()
+		if not ready then
+			Hud.toast(L.t(if grown then "drill_max" else "drill_tired"))
+		elseif Hud.train_ then
+			Hud.train_(uid)
+		end
+	end
+	local function toggle()
+		local got = ask("Team.Toggle", uid)
+		if type(got) == "table" then -- мест не было: самый слабый уступил своё
+			Hud.toast(L.t("team_swap", L.name(PetData.pets[got.out])))
+		end
+	end
+	local acts: { { any } } = { if on then { L.t("unequip"), C.blue, toggle } else { L.t("train"), if ready then C.blue else C.off, train } }
 	local treats = data.items.treat or 0
 	if level < PetData.MAX_LEVEL and treats > 0 then
 		table.insert(acts, { L.t("feed"), C.pink, function()
@@ -402,17 +414,9 @@ local function details(b: Frame, data: any)
 			ask("Pets.Delete", { uid })
 		end })
 	end
-	-- Тренировка: главная кнопка. Устал или вырос: под словом сказано.
-	local grown, rested = Drill.grown(pet), Drill.rested(pet, (Workspace:GetAttribute("Window") :: number?) or 0)
-	local ready = rested and not grown
-	local go = Ui.button(side, L.t("train"), UDim2.new(0.5, 0, 0, goY), UDim2.new(1, -28, 0, if big then 54 elseif #acts > 2 then 64 else 86), if ready then C.green else C.off, function()
-		if not ready then
-			Hud.toast(L.t(if grown then "drill_max" else "drill_tired"))
-		elseif Hud.train_ then
-			Hud.train_(uid)
-		end
-	end, { anchor = MID, px = if #acts > 2 or not ready or big then 28 else 34 })
-	if not ready then
+	-- У того, кто устал или вырос, под словом сказано.
+	local go = Ui.button(side, L.t(if on then "train" else "equip"), UDim2.new(0.5, 0, 0, goY), UDim2.new(1, -28, 0, if big then 54 elseif #acts > 2 then 64 else 86), if ready or not on then C.green else C.off, if on then train else toggle, { anchor = MID, px = if #acts > 2 or not ready or big then 28 else 34 })
+	if on and not ready then
 		go.label.Size = UDim2.new(1, -28, 0.5, 4)
 		local rest = Ui.text(go.label.Parent, L.t("drill_adult"), UDim2.fromScale(0, 0.5), UDim2.new(1, 0, 0.5, -2), if big then 18 else 21)
 		if big then
@@ -482,14 +486,19 @@ function builders.pets(b: Frame, data: any)
 		local pet = data.pets[uid]
 		table.insert(parts, `{uid}:{pet.s}:{pet.m}:{pet.x}:{pet.g}:{inTeam[uid]}:{Drill.rested(pet, window)}`)
 	end
+	table.insert(parts, tostring(data.slots))
 	local key = table.concat(parts, ",")
 	local same = kept and kept.key == key
+	-- Сверху команда: сколько мест, столько и плиток. Под ней запас, отдельным списком.
+	local mates, room, slotH = #data.team, W - wide - 12, if big then 88 else 104
+	local below = 54 + slotH + 10 -- где строка запаса
 	if not same then
 		if kept then
 			kept.list:Destroy()
+			kept.strip:Destroy()
 		end
-		kept = { key = key, uids = uids, cards = {}, look = {}, list = Ui.scroll(b, UDim2.fromOffset(0, 58), UDim2.new(1, -wide - 12, 1, -58)) }
-		kept.list.Name = "List"
+		kept = { key = key, uids = uids, cards = {}, look = {}, list = Ui.scroll(b, UDim2.fromOffset(0, below + 50), UDim2.new(1, -wide - 12, 1, -below - 50)), strip = Ui.box(b, UDim2.fromOffset(0, 54), UDim2.fromOffset(room, slotH)) }
+		kept.list.Name, kept.strip.Name = "List", "Strip"
 	end
 	local list = kept.list
 	local function show()
@@ -501,49 +510,68 @@ function builders.pets(b: Frame, data: any)
 		end
 		Ui.least()
 	end
-	-- На телефоне по три в ряд.
-	local cell = if big then (W - wide - 12 - 12 - 20) / 3 else 124
-	-- Над списком: строка и кнопки, они прижаты к правому краю.
-	local x = W - wide - 24
+	-- В ряду четверо.
+	local cell, high = if big then (room - 12 - 30) / 4 else 124, if big then 118 else 138
+	-- Строка и кнопки, они прижаты к правому краю.
+	local x, y = room - 12, 0
 	local function top(text: string, width: number, color: Color3, act: () -> ()): Ui.Button
-		local made = Ui.button(b, text, UDim2.fromOffset(x, 0), UDim2.fromOffset(width, 52), color, act, { anchor = V2(1, 0), px = Ui.fitpx(text, width - 16, 23, true) })
+		local made = Ui.button(b, text, UDim2.fromOffset(x, y), UDim2.fromOffset(width, 48), color, act, { anchor = V2(1, 0), px = Ui.fitpx(text, width - 16, 23, true) })
 		made.label.Position, made.label.Size = UDim2.fromOffset(6, 0), UDim2.new(1, -12, 1, 0)
 		x -= width + 6
 		return made
 	end
-	local line = L.t("in_harness", #data.team, data.slots)
+	local function say(line: string)
+		Ui.text(b, line, UDim2.fromOffset(4, y), UDim2.fromOffset(x - 8, 46), Ui.fitpx(line, x - 8, 27, true), { align = LEFT })
+	end
+	-- Зелёная, пока в запасе есть кто-то сильнее или место пустует.
+	local worst, spare = math.huge, 0
+	for i, uid in uids do
+		local pet = data.pets[uid]
+		local power = PetData.power(pet.s, pet.m, pet.x, pet.g)
+		if i <= mates then
+			worst = math.min(worst, power)
+		else
+			spare = math.max(spare, power)
+		end
+	end
+	top(L.t("best_team"), 156, if spare > worst or spare > 0 and mates < data.slots then C.green else C.off, function()
+		ask("Team.Best")
+	end)
+	say(L.t("in_harness", mates, data.slots))
+	x, y = room - 12, below
 	if picking then
-		line = L.t("drop_who")
 		top(L.t("back"), 142, C.slate, function()
 			picking, going = nil, false
 			Windows.rebuild()
 		end)
+		say(L.t("drop_who"))
 	else
-		top(L.t("delete"), if big then 112 else 122, C.red, function()
-			picking, doomed = {}, nil
-			paint(nil)
-			Windows.rebuild()
-		end).frame.Name = "Bulk"
-		top(L.t("fuse_all"), if big then 132 else 142, C.violet, function()
-			local got = ask("Pets.FuseAll")
-			if got then
-				Hatch.show(got.best) -- сцена прячет все экраны: сообщение ждёт её конца
-				Hud.toast(L.t("fused", got.count))
-			end
-		end)
-		top(L.t("best_team"), if big then 132 else 142, C.green, function()
-			ask("Team.Best")
-		end)
+		-- Соединять и отпускать новичку ещё некого.
+		if #uids >= 4 then
+			top(L.t("delete"), 122, C.slate, function()
+				picking, doomed = {}, nil
+				paint(nil)
+				Windows.rebuild()
+			end).frame.Name = "Bulk"
+			top(L.t("fuse_all"), 142, C.violet, function()
+				local got = ask("Pets.FuseAll")
+				if got then
+					Hatch.show(got.best) -- сцена прячет все экраны: сообщение ждёт её конца
+					Hud.toast(L.t("fused", got.count))
+				end
+			end)
+		end
+		say(L.t("spare", #uids - mates))
 	end
-	Ui.text(b, line, UDim2.fromOffset(4, 0), UDim2.fromOffset(x - 8, 48), Ui.fitpx(line, x - 8, 27, true), { align = LEFT })
 	if same then
 		table.insert(timers, kept.run)
 		paint(selected)
 	else
-		grid(list, W - wide - 12, H - 58, V2(cell, 152), 10, #uids, function(i: number, at: UDim2)
+		-- Плитка зверя: кто это и сила. Остальное на карточке справа.
+		local function put(on: Instance, i: number, at: UDim2, w: number, h: number)
 			local uid = uids[i]
 			local pet = data.pets[uid]
-			local made = Ui.button(list, "", at, UDim2.fromOffset(cell, 152), if uid == selected then C.yellow else petColor(pet), function()
+			local made = Ui.button(on, "", at, UDim2.fromOffset(w, h), if uid == selected then C.yellow else petColor(pet), function()
 				doomed = nil
 				if picking then
 					local why = held(uid)
@@ -561,24 +589,37 @@ function builders.pets(b: Frame, data: any)
 			local f = made.frame
 			f.LayoutOrder = i;
 			(Ui.rays(f, UDim2.fromScale(0.5, 0.4), 0.2).Parent :: Frame).ZIndex = 0
-			PetIcon.pet(f, pet.s, pet.m, UDim2.new(0.5, 0, 0, 62), UDim2.fromOffset(134, 134)).ZIndex = 0
-			Ui.text(f, L.num(PetData.power(pet.s, pet.m, pet.x, pet.g)), UDim2.new(0, 6, 1, -40), UDim2.new(1, -12, 0, 32), 26)
-			if pet.g then
+			local size = math.min(w, h) + 4
+			PetIcon.pet(f, pet.s, pet.m, UDim2.new(0.5, 0, 0, h * 0.42), UDim2.fromOffset(size, size)).ZIndex = 0
+			local power = L.num(PetData.power(pet.s, pet.m, pet.x, pet.g))
+			Ui.text(f, power, UDim2.new(0, 2, 1, -38), UDim2.new(1, -4, 0, 32), Ui.fitpx(power, w - 10, 26, true))
+			if pet.g and on == list then -- в команде плитки низкие, бирка закрыла бы зверя
 				local text = L.name(PetData.TIER[pet.g])
-				Ui.tag(f, text, UDim2.new(0.5, 0, 0, 4), Ui.fitpx(text, 96, 17, true), Ui.TIER[pet.g], MIDDLE, -3)
+				Ui.tag(f, text, UDim2.new(0.5, 0, 0, 4), Ui.fitpx(text, w - 28, 17, true), Ui.TIER[pet.g], MIDDLE, -3)
 			end
-			for k, skill in if pet.g then Skills.of(pet.g) else {} do
-				if k > 1 then -- сила и так написана внизу
-					Ui.sticker(f, skill.pic, UDim2.new(1, -17, 0, 28 + (k - 1) * 23), UDim2.fromOffset(30, 30))
-				end
+		end
+		local step = math.min(118, (room - 12 + 6) / data.slots)
+		for i = 1, data.slots do
+			local at = UDim2.fromOffset((i - 1) * step, 0)
+			if i <= mates then
+				put(kept.strip, i, at, step - 6, slotH)
+			else -- пустое место зовёт сильнейшего из запаса, а если никого нет, к яйцам
+				local free = Ui.button(kept.strip, "+", at, UDim2.fromOffset(step - 6, slotH), C.slate, function()
+					local first = kept.uids[#State.data.team + 1]
+					if first then
+						ask("Team.Toggle", first)
+					else
+						Windows.open("nests")
+					end
+				end, { pic = "card", px = 52 })
+				free.frame.Name = "Empty"
 			end
-			if inTeam[uid] then
-				tick(f, UDim2.new(1, -16, 0, 18), 28)
-			end
-			-- Отдохнул и готов тренироваться.
-			if Drill.rested(pet, window) and not Drill.grown(pet) then
-				Ui.pic(f, "bolt", UDim2.fromOffset(18, 20), UDim2.fromOffset(34, 34), nil, MIDDLE)
-			end
+		end
+		if #uids == mates then
+			Ui.text(list, L.t("spare_none"), UDim2.fromOffset(8, 14), UDim2.new(1, -20, 0, 64), 25, { color = Ui.DIM })
+		end
+		grid(list, room, H - below - 50, V2(cell, high), 10, #uids - mates, function(i: number, at: UDim2)
+			put(list, mates + i, at, cell, high)
 		end)
 		kept.run = timers[#timers]
 	end
@@ -1500,15 +1541,15 @@ function builders.settings(b: Frame, data: any)
 	line(7, L.t("snow_set"), L.t(if calm then "off" else "on"), not calm, function()
 		ask("Setting", "snow_off", not calm)
 	end)
-	-- Язык меняется сразу. Второй зависит от языка самого Roblox: русский из наших строк, остальные переводит Roblox.
-	local locale = LocalizationService.RobloxLocaleId
+	-- Язык меняется сразу. Второй это язык из меню Roblox: русский из наших строк, остальные переводит Roblox.
 	local tongue = row(3, L.t("translate"))
-	for i, name in { "English", L.other(locale) } do
-		local on = (data.settings.ru == true) == (i == 2)
+	for i, name in { "English", L.other(L.locale) } do
+		local on = L.foreign(data.settings) == (i == 2)
 		local b = Ui.button(tongue, name, UDim2.new(1, if i == 2 then -20 else -230, 0.5, -3), UDim2.fromOffset(200, 60), if on then C.green else C.off, function()
-			if not on and ask("Setting", "ru", i == 2) then
-				local auto = L.choose(i == 2, locale)
-				Ui.speak(auto, L.turner())
+			if not on and ask("Setting", "en", i == 1) and ask("Setting", "ru", i == 2) then
+				local now = State.data.settings -- свежие данные могли ещё не дойти
+				now.en, now.ru = i == 1, i == 2
+				Ui.speak(L.pick(now), L.turner())
 				State.changed:Fire(State.data)
 			end
 		end, { anchor = V2(1, 0.5), px = 28 })
@@ -1579,7 +1620,7 @@ function Windows.rebuild()
 	end
 	table.clear(timers)
 	for _, o in body:GetChildren() do
-		if not kept or o ~= kept.list then
+		if not kept or o ~= kept.list and o ~= kept.strip then
 			o:Destroy()
 		end
 	end

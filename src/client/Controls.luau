@@ -1,5 +1,5 @@
 --!strict
--- Управление санями: клавиатура, геймпад, палец. Одно нажатие или один взмах: одна полоса. Палец вверх это прыжок, вниз пригнуться.
+-- Управление санями: клавиатура, геймпад, стрелки на экране (их ставит Hud). Одно нажатие: одна полоса. Взмах пальцем мимо стрелок тоже работает: вбок полоса, вверх прыжок, вниз пригнуться.
 local UserInputService = game:GetService("UserInputService")
 
 local Controls = { duck = false, jump = false, nitro = false, tap = false } -- tap: нажали что угодно, этим пропускают сцену
@@ -20,6 +20,8 @@ local function turn(way: number)
 		table.insert(queue, way)
 	end
 end
+
+Controls.turn = turn
 
 function Controls.init()
 	UserInputService.InputBegan:Connect(function(input: InputObject, used: boolean)

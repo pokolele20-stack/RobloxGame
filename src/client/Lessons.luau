@@ -1,7 +1,6 @@
 --!strict
 -- Обучение в первой погоне: время замедляется, на карточке одна строка и клавиша, нужное действие возвращает скорость.
 -- Дальше учит Teach: без замедления, стрелками на самой дороге.
-local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Sim = require(Shared:WaitForChild("Sim"))
@@ -11,6 +10,7 @@ local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"
 local Env = require(script.Parent.Env)
 local State = require(script.Parent.State)
 local Hud = require(script.Parent.Hud)
+local Controls = require(script.Parent.Controls)
 local Sound = require(script.Parent.Sound)
 local Ui = require(script.Parent.Ui)
 local L = require(script.Parent.L10n)
@@ -31,17 +31,10 @@ local card: GuiObject? = nil
 local keys: { GuiObject } = {}
 local mark: Folder? = nil
 
-local function device(): string
-	local last = UserInputService:GetLastInputType()
-	if string.find(last.Name, "Gamepad") then
-		return "pad"
-	end
-	return if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "touch" else "keys"
-end
-
 local CAPS: { [string]: { [string]: { string } } } = {
 	keys = { steer = { "A", "D" }, jump = { "Space" }, mush = { "Shift" } },
 	pad = { steer = { "L" }, jump = { "A" }, mush = { "X" } },
+	touch = { steer = { "180", "0" }, jump = { "-90" } }, -- синие кнопки со стрелкой, как под пальцем: поворот стрелки
 }
 
 local function hide()
@@ -72,7 +65,7 @@ end
 
 local function show(id: string)
 	hide()
-	local how = device()
+	local how = Controls.device()
 	local caps: { string } = CAPS[how] and CAPS[how][id] or {}
 	local text = L.t("l_" .. id)
 	local px = 30
@@ -80,26 +73,19 @@ local function show(id: string)
 	for _, cap in caps do
 		wide += math.max(56, Ui.wide(cap, 26) + 34) + 8
 	end
-	local slide = how == "touch" and id == "steer"
-	if slide then
-		wide = 150
-	end
 	local w = Ui.wide(text, px) + 64 + wide + (if wide > 0 then 14 else 0)
 	local f = Ui.panel(Hud.top(), UDim2.new(0.5, 0, 0, Hud.under(0)), UDim2.fromOffset(w, 84), Ui.C.yellow, Vector2.new(0.5, 0))
 	local x = 28
 	for _, cap in caps do
 		local size = math.max(56, Ui.wide(cap, 26) + 34)
-		local key = Ui.panel(f, UDim2.fromOffset(x, 11), UDim2.fromOffset(size, 54), Ui.WHITE)
-		Ui.text(key, cap, UDim2.new(), UDim2.new(1, 0, 1, -5), 26, { color = Ui.INK })
+		local key = Ui.panel(f, UDim2.fromOffset(x, 11), UDim2.fromOffset(size, 54), if how == "touch" then Ui.C.blue else Ui.WHITE)
+		if how == "touch" then
+			Ui.pic(key, "arrow", UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(38, 38), nil, Vector2.new(0.5, 0.5)).Rotation = tonumber(cap) :: number
+		else
+			Ui.text(key, cap, UDim2.new(), UDim2.new(1, 0, 1, -5), 26, { color = Ui.INK })
+		end
 		table.insert(keys, key)
 		x += size + 8
-	end
-	if slide then
-		-- Палец ездит по дорожке.
-		Ui.new("Frame", { BackgroundColor3 = Ui.INK, Position = UDim2.fromOffset(x + 10, 34), Size = UDim2.fromOffset(130, 8), BorderSizePixel = 0 }, f)
-		local dot = Ui.panel(f, UDim2.fromOffset(x + 75, 38), UDim2.fromOffset(46, 49), Ui.C.red, Vector2.new(0.5, 0.5), "octo")
-		table.insert(keys, dot)
-		x += 150
 	end
 	Ui.text(f, text, UDim2.fromOffset(x + (if wide > 0 then 14 else 4), 0), UDim2.new(0, w, 1, -8), px, { color = Ui.INK, align = Enum.TextXAlignment.Left })
 	local grow = Ui.scale(f, 0.8)
@@ -129,6 +115,7 @@ end
 local function finish()
 	local l = now :: Lesson
 	known[l.id] = true
+	Hud.press(l.id, 1)
 	now = nil
 	hide()
 	Sound.bend(1)
@@ -219,17 +206,13 @@ function Lessons.update(real: number, s: Sim.State, input: Sim.Input): number
 		end
 	end
 	scale += (want - scale) * (1 - math.exp(-real * 11))
-	-- Клавиши на карточке нажимаются по очереди, палец ездит.
+	-- Клавиши на карточке нажимаются по очереди.
 	local t = os.clock()
 	for i, key in keys do
-		if #keys == 1 and device() == "touch" then
-			key.Position = UDim2.fromOffset(103 + math.sin(t * 4) * 48, 38)
-		else
-			local down = math.sin(t * 7 + i * math.pi) > 0.2
-			key.Position = UDim2.fromOffset(key.Position.X.Offset, if down then 15 else 10)
-		end
+		local down = math.sin(t * 7 + i * math.pi) > 0.2
+		key.Position = UDim2.fromOffset(key.Position.X.Offset, if down then 15 else 10)
 	end
-	if l and (l.id == "jump" or l.id == "mush") then
+	if l and DO[l.id] then
 		Hud.press(l.id, 1 + 0.12 * math.abs(math.sin(t * 6)))
 	end
 	return scale

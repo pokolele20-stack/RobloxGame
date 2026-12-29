@@ -33,7 +33,8 @@ Windows.open(w)
 for _ = 1, 5 do frame(1 / 30, true) end
 local function turn(on)
 	State.data.settings.ru = on or nil
-	mod("Ui").speak(L.choose(on, "ru-ru"), L.turner())
+	L.locale = if on then "ru-ru" else "en-us"
+	mod("Ui").speak(L.pick(State.data.settings), L.turner())
 	State.changed:Fire(State.data)
 	for _ = 1, 5 do frame(1 / 30, true) end
 end

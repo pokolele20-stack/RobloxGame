@@ -40,7 +40,7 @@ function H.begin(speed: number, record: number): any
 	local view = Env.view()
 	local s = (layer:FindFirstChildOfClass("UIScale") :: UIScale).Scale
 	local large = if Ui.phone() then 1.25 else 1 -- на телефоне крупнее
-	local e: any = setmetatable({ shown = speed, target = speed, bump = 0, sum = 0, sumAge = 9, mult = 1, record = record, lostAt = -9, fill = 0, pulse = 0, clock = 0, large = large, choice = nil }, H)
+	local e: any = setmetatable({ shown = speed, target = speed, bump = 0, sum = 0, sumAge = 9, mult = 1, record = record, lostAt = -9, fill = 0, pulse = 0, clock = 0, large = large, choice = nil, press = nil :: any }, H)
 	e.root = Ui.box(layer, UDim2.new(), UDim2.fromScale(1, 1))
 	e.safe = Ui.box(safe, UDim2.new(), UDim2.fromScale(1, 1))
 	-- Палец и мышь ловит весь экран, кнопка «Стоп» лежит выше.
@@ -76,6 +76,16 @@ function H.begin(speed: number, record: number): any
 	quit.frame.Name = "Stop"
 	if Controls.device() == "pad" then
 		Ui.tag(quit.frame, "B", UDim2.fromScale(0, 0), 19, Ui.WHITE, V2(0.5, 0.4))
+	end
+	-- На телефоне те же стрелки, что в заезде.
+	if Controls.device() == "touch" or Env.test and Ui.phone() then
+		for _, pad in { { -1, 0, 184, 180 }, { 1, 0, 360, 0 }, { 0, 1, -26, -90 } } do
+			local b = Ui.button(e.root, "", UDim2.new(pad[2], pad[3], 1, -24), UDim2.fromOffset(158, 158), C.blue, function()
+				e.press(pad[1])
+			end, { anchor = V2(1, 1), pic = "octo", press = true })
+			b.frame.Name = "Pad"
+			Ui.pic(b.frame, "arrow", UDim2.fromScale(0.5, 0.46), UDim2.fromScale(0.58, 0.58), nil, V2(0.5, 0.5)).Rotation = pad[4]
+		end
 	end
 	e:set(speed, 0)
 	e:streak(0, 0)
@@ -141,7 +151,7 @@ local function hint(e: any, name: string?)
 	Ui.scale(box, e.large)
 	e.note = box
 	e.key = nil
-	local text = L.t("mill_" .. name .. (if caps or name == "catch" then "" else "_touch"))
+	local text = L.t("mill_" .. name)
 	local plank = Ui.panel(box, UDim2.new(0.5, 0, 1, -22), UDim2.fromOffset(Ui.wide(text, 28) + 52, 58), C.yellow, V2(0.5, 1))
 	Ui.text(plank, text, UDim2.new(), UDim2.new(1, 0, 1, -6), 28, { color = Ui.INK })
 	local jump = Ui.wide(text, 28) / 2 + 26 -- клавиша прыжка стоит слева от слов: над ними она закрыла бы ноги

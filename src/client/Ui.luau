@@ -280,7 +280,7 @@ function Ui.scale(o: Instance, s: number?): UIScale
 end
 
 export type Button = { frame: ImageButton, label: TextLabel, right: TextLabel, scale: UIScale, set: (color: Color3) -> () }
-type ButtonOpt = { anchor: Vector2?, px: number?, coin: boolean?, align: Enum.TextXAlignment?, pic: string?, quiet: boolean? }
+type ButtonOpt = { anchor: Vector2?, px: number?, coin: boolean?, align: Enum.TextXAlignment?, pic: string?, quiet: boolean?, press: boolean? }
 -- Кнопка-плита. right: вторая надпись у правого края, цена. pic: вид плиты. quiet: без проседания, для карточек.
 function Ui.button(parent: Instance?, text: string, pos: UDim2, size: UDim2, color: Color3, onClick: () -> (), o: ButtonOpt?): Button
 	local opt: any = o or {}
@@ -320,6 +320,24 @@ function Ui.button(parent: Instance?, text: string, pos: UDim2, size: UDim2, col
 		b.MouseButton1Down:Connect(function()
 			Ui.tween(scale, 0.06, { Scale = 0.93 }, Enum.EasingStyle.Quad)
 		end)
+	end
+	-- press: кнопка езды, действует от касания, а не когда палец подняли. Activated после него лишний, один он приходит с геймпада.
+	if opt.press then
+		local held = false
+		b.InputBegan:Connect(function(input: InputObject)
+			if input.UserInputType == Enum.UserInputType.Touch and input.UserInputState == Enum.UserInputState.Begin or input.UserInputType == Enum.UserInputType.MouseButton1 then
+				held = true
+				onClick()
+			end
+		end)
+		b.Activated:Connect(function()
+			Ui.tween(scale, 0.25, { Scale = 1 })
+			if not held then
+				onClick()
+			end
+			held = false
+		end)
+		return { frame = b, label = label, right = right, scale = scale, set = set }
 	end
 	-- onClick не вызывается чаще 5 раз в секунду и пока прошлое нажатие ждёт ответа сервера.
 	b.Activated:Connect(function()

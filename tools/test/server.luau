@@ -1144,8 +1144,12 @@ do -- посылки, упряжка, погода, трасса, пропуск
 	check("лишний зверь не тянет, но не потерян", #P.team(player, data) == slots and #data.Team == slots + 1 and #P.view(player, data).team == slots)
 	paid.PackLeader = true local full = P.rate(player, data) paid.PackLeader = nil
 	check("с пропуском тянет", full > lean, full / lean)
-	r = call("Team.Toggle", spare) check("упряжка полна: лишнего не запрячь", r.code == "TeamFull" or not r.ok, r.code)
-	r = call("Team.Toggle", data.Team[1]) check("снять зверя: ждавший встаёт на место", r.ok and #P.team(player, data) == slots, r.code)
+	r = call("Team.Toggle", spare) check("мест нет: слабейший уступает ждавшему", r.ok and r.data.out == "leaf_pangolin" and #data.Team == slots and table.find(data.Team, spare), r.code)
+	local strong, weak = P.addPet(data, "storm_wolf", "normal"), P.addPet(data, "frost_jerboa", "normal")
+	data.Team[1] = weak
+	r = call("Team.Toggle", strong) check("уступает самый слабый", r.ok and r.data.out == "frost_jerboa" and data.Team[1] == strong and #data.Team == slots, r.code)
+	table.insert(data.Team, weak)
+	r = call("Team.Toggle", data.Team[2]) check("снять зверя: ждавший встаёт на место", r.ok and #P.team(player, data) == slots and table.find(data.Team, weak), r.code)
 	-- погода минуты входа не умножает восемь часов
 	local Weather, real = require(RS.Shared.Weather), P.weather
 	local gains = {}

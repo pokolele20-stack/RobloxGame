@@ -432,7 +432,7 @@ end
 
 -- Круглая кнопка действия: картинка, слово и клавиша над ней. Стикер рисуется крупнее значка.
 local function big(parent: Instance, text: string, key: string, pic: string, turn: number, pos: UDim2, size: number, color: Color3, act: () -> ()): Ui.Button
-	local b = Ui.button(parent, text, pos, UDim2.fromOffset(size, size), color, act, { anchor = V2(1, 1), px = Ui.fitpx(text, size * 0.76, size * 0.21, true), pic = "octo" })
+	local b = Ui.button(parent, text, pos, UDim2.fromOffset(size, size), color, act, { anchor = V2(1, 1), px = Ui.fitpx(text, size * 0.76, size * 0.21, true), pic = "octo", press = true })
 	b.label.Position, b.label.Size = UDim2.fromScale(0, 0.58), UDim2.fromScale(1, 0.3)
 	local face = b.label.Parent :: Frame
 	face.ZIndex = 3
@@ -593,6 +593,7 @@ local function chip(parent: Instance, pic: string, color: Color3): (ImageLabel, 
 	return f, Ui.text(f, "", UDim2.fromOffset(48, 0), UDim2.new(1, -58, 1, -5), 28)
 end
 
+local pads: { { any } } = {} -- кнопки езды: кнопка, край экрана, отступы
 local function buildRide()
 	local safe
 	ride, safe = Ui.screen("Ride", 1)
@@ -640,20 +641,37 @@ end
 		Hud.bail_()
 	end, { anchor = V2(1, 0), px = 27 })
 	refs.bail.frame.Name, refs.bail.frame.Visible = "Bail", false
-	-- Рывок и прыжок. Рывок наливается цветом снизу, пока копятся силы.
-	local nitro = big(ride, L.t("mush"), "Shift", "rush", 0, UDim2.new(1, -26, 1, -24), 160, C.slate, function()
+	-- Рывок и прыжок. Рывок наливается цветом снизу, пока копятся силы. На телефоне под правым большим пальцем вверх и вниз, рывок над ними, под левым стрелки.
+	local touch = mobile or Env.test and Ui.phone()
+	local side = if touch then 138 else 160
+	local nitro = big(ride, L.t("mush"), "Shift", "rush", 0, UDim2.new(), side, C.slate, function()
 		Controls.nitro = true
 	end)
 	refs.nitro = nitro
 	local tide = Ui.box(nitro.frame, UDim2.fromScale(0, 1), UDim2.fromScale(1, 0), V2(0, 1))
 	tide.ClipsDescendants = true
 	local full = (nitro.frame :: any).Fill:Clone() :: ImageLabel
-	full.AnchorPoint, full.Position, full.Size, full.Parent = V2(0, 1), UDim2.fromScale(0, 1), UDim2.fromOffset(160, 160), tide
+	full.AnchorPoint, full.Position, full.Size, full.Parent = V2(0, 1), UDim2.fromScale(0, 1), UDim2.fromOffset(side, side), tide
 	refs.energy, refs.energyFill = tide, full
 	refs.snowRide = snowButton(ride, UDim2.new(1, -332, 1, -24), 118, V2(1, 1))
-	refs.jump = big(ride, L.t("jump"), "Space", "arrow", -90, UDim2.new(1, -200, 1, -24), 118, C.blue, function()
+	refs.jump = big(ride, L.t("jump"), "Space", "arrow", -90, UDim2.new(), if touch then 158 else 118, C.blue, function()
 		Controls.jump = true
 	end)
+	pads = { { nitro, 1, -26, -24 }, { refs.jump, 1, -200, -24 } }
+	if touch then
+		refs.duck = big(ride, L.t("duck"), "S", "arrow", 90, UDim2.new(), 128, C.blue, function()
+			Controls.duck = true
+		end)
+		for id, way in { left = -1, right = 1 } :: { [string]: number } do
+			local b = Ui.button(ride, "", UDim2.new(), UDim2.fromOffset(158, 158), C.blue, function()
+				Controls.turn(way)
+			end, { anchor = V2(1, 1), pic = "octo", press = true })
+			b.frame.Name = "Steer" .. id
+			Ui.pic(b.frame, "arrow", UDim2.fromScale(0.5, 0.46), UDim2.fromScale(0.58, 0.58), nil, V2(0.5, 0.5)).Rotation = if way < 0 then 180 else 0
+			refs[id] = b
+		end
+		pads = { { refs.jump, 1, -26, -24 }, { refs.duck, 1, -200, -24 }, { nitro, 1, -36, -198 }, { refs.left, 0, 184, -24 }, { refs.right, 0, 360, -24 } }
+	end
 	-- Опасность: красные зубья с краёв экрана, чем ближе хранитель, тем глубже.
 	for i, at in { V2(0, -1), V2(0, 1), V2(-1, 0), V2(1, 0) } do
 		local flat = at.X == 0
@@ -1128,7 +1146,11 @@ function Hud.top(): Frame
 	return popsTop
 end
 function Hud.press(id: string, size: number)
-	(if id == "jump" then refs.jump else refs.nitro).scale.Scale = size
+	for _, name in if id == "steer" then { "left", "right" } else { if id == "mush" then "nitro" else id } do
+		if refs[name] then
+			refs[name].scale.Scale = size
+		end
+	end
 end
 
 function Hud.runEnd()
@@ -1194,9 +1216,9 @@ function Hud.run(s: any, dt: number, start: boolean)
 	refs.rideSafe.Visible = not start and not s.caught and not dueling and not bare
 	if not start and not steady then
 		steady = true
-		for button, x in { [refs.nitro.frame] = -26, [refs.jump.frame] = -200 } do
-			button.Position = UDim2.new(1, x, 1, 200)
-			Ui.tween(button, 0.4, { Position = UDim2.new(1, x, 1, -24) }, Enum.EasingStyle.Quad)
+		for _, pad in pads do
+			pad[1].frame.Position = UDim2.new(pad[2], pad[3], 1, 224 + pad[4])
+			Ui.tween(pad[1].frame, 0.4, { Position = UDim2.new(pad[2], pad[3], 1, pad[4]) }, Enum.EasingStyle.Quad)
 		end
 	end
 	refs.comboScale.Scale += (1 - refs.comboScale.Scale) * math.min(1, dt * 9)
@@ -1221,7 +1243,9 @@ function Hud.run(s: any, dt: number, start: boolean)
 	refs.runEggs.Text = `{math.min(#s.eggs, s.stats.basket)}/{s.stats.basket}` .. (if #s.eggs > s.stats.basket then ` +{#s.eggs - s.stats.basket}` else "")
 	refs.runEggs.TextColor3 = if #s.eggs >= s.stats.basket then C.yellow else Ui.WHITE
 	refs.chase.Visible = not s.intro and not hushed and not bare
-	refs.nitro.frame.Visible, refs.jump.frame.Visible = steady and not s.caught and not Hud.aft, steady and not s.caught and not Hud.aft
+	for _, pad in pads do
+		pad[1].frame.Visible = steady and not s.caught and not Hud.aft
+	end
 	-- Погоня.
 	if chaser ~= s.zone then
 		local fresh = chaser == 0 -- начало заезда: сменять ещё некого
@@ -1535,7 +1559,7 @@ end
 
 -- Отказ сервера словами. Один код в разных запросах значит разное, поэтому сначала ищется «запрос:код».
 local ERR: { [string]: string } = {
-	SoldOut = "sold_out", NotEnough = "not_enough", EquipFull = "full", BagFull = "bag_full", Restricted = "restricted", Unavailable = "not_sold", AlreadyOwned = "owned", LimitReached = "owned",
+	SoldOut = "sold_out", NotEnough = "not_enough", BagFull = "bag_full", Restricted = "restricted", Unavailable = "not_sold", AlreadyOwned = "owned", LimitReached = "owned",
 	TooEarly = "too_early", NotComplete = "too_early", Locked = "too_early", AlreadyClaimed = "taken", Empty = "nest_empty", LastPet = "last_pet", Max = "max", NotOwned = "gone", Late = "too_late",
 	Tired = "drill_tired", Gone = "admin_gone", ["Admin:BagFull"] = "admin_full", ["Drill.Start:Max"] = "drill_max", ["Duel.Answer:Late"] = "duel_missed",
 	TooFast = "busy", Busy = "busy", NotReady = "busy", NetworkError = "no_link",

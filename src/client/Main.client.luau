@@ -72,9 +72,10 @@ do
 		end
 	end)
 end
--- Язык и настройки известны до постройки экрана: другой язык включается при следующем входе.
+-- Язык и настройки известны до постройки экрана.
 State.load()
-Ui.auto = L.choose(State.data.settings.ru == true, LocalizationService.RobloxLocaleId)
+L.locale = Env.player.LocaleId
+Ui.auto = L.pick(State.data.settings)
 World.init()
 -- Фильм и первая погоня идут при ясном небе: ночь или метель снаружи меняли бы свет на стыке.
 if State.data.intro then
@@ -107,6 +108,33 @@ pcall(function()
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+end)
+
+-- Язык игры в меню Roblox меняют на ходу, и экран меняется следом. Знает о нём только переводчик, сигнал у него срабатывает не всегда, поэтому раз в секунду.
+task.spawn(function()
+	local ok, turner = pcall(LocalizationService.GetTranslatorForPlayerAsync, LocalizationService, Env.player)
+	local first = true
+	while ok do
+		local now = turner.LocaleId
+		if now ~= "" and now ~= L.locale then
+			L.locale = now
+			local mine = State.data.settings
+			local en, ru = mine.en, mine.ru
+			if not first then -- новый выбор в меню важнее прежнего в наших настройках
+				mine.en, mine.ru = false, false
+			end
+			Ui.speak(L.pick(mine), L.turner())
+			State.changed:Fire(State.data)
+			if not first and en then
+				Net.Request("Setting", "en", false)
+			end
+			if not first and ru then
+				Net.Request("Setting", "ru", false)
+			end
+		end
+		first = false
+		task.wait(1)
+	end
 end)
 
 local starting = false

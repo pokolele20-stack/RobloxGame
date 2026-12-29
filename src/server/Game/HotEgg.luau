@@ -42,9 +42,9 @@ function Hot.offer(side: Side, run: any): Egg3.Spec?
 	if not sure and (left(side.driver) < 1 or left(side.guest) < 1 or Hot.random:NextNumber() >= Hot.CHANCE) then
 		return nil
 	end
-	-- Обещанному яйцу место ищут настойчивее: с одного раза его нет на каждой десятой дороге. Поиск занимает полмиллисекунды.
+	-- Обещанному яйцу место ищут настойчивее: с одного раза на иной дороге место находится реже, чем в четверти случаев. Все попытки до 6 мс, один раз за заезд.
 	local egg: Egg3.Spec? = nil
-	for _ = 1, if sure then 8 else 1 do
+	for _ = 1, if sure then 40 else 1 do
 		egg = Egg3.place(run.seed, run.home, run.open, run.stats.cruise, function()
 			return Hot.random:NextNumber()
 		end)

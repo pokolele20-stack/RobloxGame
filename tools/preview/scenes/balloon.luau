@@ -13,7 +13,7 @@ me.attrs.Camp, me.attrs.Curios = `{built}:7:{if built > 12 then 5 else 0}`, "123
 me.attrs.Stove, me.attrs.Soup = `egg_snow@{os.time() - 5}`, ""
 if what == "sky" or string.find(arg, "_fly") then me.attrs.Fly = Trek_.writeFly(now - 14000, 1, false, { { s = "frost_jerboa", m = "normal" }, { s = "leaf_pangolin", m = "normal" }, { s = "moss_shoebill", m = "normal" } }) end
 World.init() Hud.init() Windows.init() Camp.build() Site.init()
-L10n.choose(string.find(arg, "_en") == nil, if string.find(arg, "_en") then "en-us" else "ru-ru")
+L10n.locale = if string.find(arg, "_en") then "en-us" else "ru-ru" L10n.pick({})
 World.zone(1)
 local cam, G = WS.CurrentCamera, Rules.frame(plot)
 local face = Rules.at(plot, "balloon").Position

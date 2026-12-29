@@ -8,7 +8,7 @@ Yard.now = function() return now end
 local pets, t = team({ "sun_lion:normal:600", "snow_markhor:normal:80", "moss_shoebill:normal:80" })
 State.set(state({ speed = 9e6, best = 4e6, rebirths = 4, coins = 3.1e6, pets = pets, team = t, tread = 4, runs = 20, hatched = 20 }))
 me.attrs.Best, me.attrs.Rebirths, me.attrs.Home, me.UserId = 4e6, 4, "storm_wolf:normal:10,phoenix:normal:10,frost_jerboa:normal:10", 1
-L10n.choose(string.find("--ARG", "ru") ~= nil, if string.find("--ARG", "ru") then "ru-ru" else "en-us")
+L10n.locale = if string.find("--ARG", "ru") then "ru-ru" else "en-us" L10n.pick({})
 World.init() Hud.init() Windows.init() Camp.build() Yard.init() DH.init()
 World.zone(1)
 local cam = WS.CurrentCamera

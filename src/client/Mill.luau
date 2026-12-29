@@ -99,6 +99,9 @@ local function listen(d: any): { RBXScriptConnection }
 	local tilted, raised = false, false
 	local finger: InputObject? = nil
 	local from, moved, began = Vector2.zero, false, 0
+	d.hud.press = function(move: number)
+		want(d, move)
+	end
 	local function at(input: InputObject): Vector2
 		return Vector2.new(input.Position.X, input.Position.Y)
 	end

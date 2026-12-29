@@ -40,6 +40,8 @@ export RBX_KEY_FILE=<файл с ключом вне репозитория> WEB
 - Детали плит и знаки: `python3 tools/ui/draw.py`, загрузка `bash tools/roblox/upload_asset.sh out/ui/<имя>.png Image image/png "ui <имя>"`, номер в `src/client/Ui.luau`, копия в `out/preview/icons/<номер>.png`.
 - Наклейки: `python3 -I tools/ui/stickers.py render`, затем `pack`, `sheet` (посмотреть), `upload`; `packs` вместо `render` рисует только зверей наборов. Собирает `src/client/Stickers.luau`.
 - Слова: `src/client/L10n.luau`, английский и русский рядом. Коротко и по делу, как сказал бы живой человек: «Открыть», «Сразу», «Готово». Без восклицаний, рекламы и канцелярита.
+- Язык: `L.pick` берёт язык из меню Roblox (`LocaleId` переводчика игрока). `Player.LocaleId` и `RobloxLocaleId` при смене языка в меню не меняются, по ним на ходу судить нельзя. Не русский и не английский: строки остаются английскими, их переводит таблица Roblox (`tools/roblox/translate.py`).
+- Кнопка, которую держат или жмут в заезде, создаётся с `press = true`: срабатывает от касания. Обычная ждёт, пока палец поднимут.
 - Мельче 11 пикселей на экране текст не бывает: `Ui.fit` поднимает мелкие строки на телефоне.
 - Посмотреть: `bash tools/preview/shoot.sh ui:camp ui:nests ui:shop:ru ui:pets:phone ui:all`.
 

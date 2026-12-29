@@ -315,11 +315,12 @@ end
 -- act: steer, left, right, jump, duck, boost, throw
 -- Плита, картинка и слова едут порознь: плита ведёт, остальное догоняет.
 type Want = { act: string, line: string, pic: string?, device: string }
-type Card = { frame: any, grow: UIScale, now: Want, next: Want?, turn: number, age: number, icon: any, face: UIScale, text: any, key: any?, way: GuiObject?, finger: any?, left: number, wide: Spring, to: number, right: boolean, x: Spring, late: Spring, tail: Spring, dip: Spring, go: Spring, held: number, kick: Spring, out: boolean, went: boolean, first: boolean }
+type Card = { frame: any, grow: UIScale, now: Want, next: Want?, turn: number, age: number, icon: any, face: UIScale, text: any, key: any?, way: GuiObject?, left: number, wide: Spring, to: number, right: boolean, x: Spring, late: Spring, tail: Spring, dip: Spring, go: Spring, held: number, kick: Spring, out: boolean, went: boolean, first: boolean }
 local sheet: Frame = nil :: any
 local card: Card? = nil
 local over: { text: string, pic: string?, left: number }? = nil -- итог урока: стоит на наклейке ещё секунду
-local push: Spring = { x = 0, v = 0 } -- кнопка прыжка на экране качается вместе с наклейкой
+local push: Spring = { x = 0, v = 0 } -- кнопка на экране качается вместе с наклейкой
+local pushed: string? = nil -- какая
 local function tall(): number -- на телефоне плита выше: слова там крупнее
 	return if Ui.phone() then 100 else 88
 end
@@ -372,12 +373,12 @@ local function fill(c: Card, w: Want)
 		c.text:Destroy()
 	end
 	c.now, c.next, c.turn, c.age = w, nil, 0, 0
-	c.key, c.way, c.finger = nil, nil, nil
+	c.key, c.way = nil, nil
 	local act = w.act
 	local cap = KEY[w.device][act]
-	local swipe = w.device == "touch" and (WAY[act] or act == "steer")
-	local arrow = WAY[act] ~= nil and not swipe
-	local key = if cap then math.max(58, Ui.wide(cap, 26) + 34) else 62
+	local ways: { number }? = if w.device ~= "touch" then nil elseif act == "steer" then { 180, 0 } elseif WAY[act] then { WAY[act] } else nil -- на телефоне та же синяя кнопка со стрелкой, что и под пальцем
+	local arrow = WAY[act] ~= nil and not ways
+	local key = if cap then math.max(58, Ui.wide(cap, 26) + 34) elseif ways and ways[2] then 104 else 62
 	local px = if Ui.phone() then 32 else 28
 	c.left = key + (if arrow then 40 else 0)
 	c.to = 22 + c.left + 12 + Ui.wide(w.line, px) + 30
@@ -387,11 +388,11 @@ local function fill(c: Card, w: Want)
 	if cap then
 		c.key = Ui.panel(c.icon, UDim2.fromOffset(key / 2, 30), UDim2.fromOffset(key, 56), Ui.WHITE, V2(0.5, 0.5), "plank")
 		Ui.text(c.key, cap, UDim2.new(), UDim2.new(1, 0, 1, -6), 26, { color = Ui.INK, raw = true })
-	elseif swipe then
-		-- Плашка со стрелкой едет туда, куда вести пальцем.
-		c.finger = Ui.panel(c.icon, mid, UDim2.fromOffset(52, 54), Ui.WHITE, V2(0.5, 0.5), "octo")
-		c.way = Ui.pic(c.finger, "arrow", UDim2.new(0.5, 0, 0.5, -2), UDim2.fromOffset(38, 38), Ui.INK, V2(0.5, 0.5));
-		(c.way :: GuiObject).Rotation = WAY[act] or 0
+	elseif ways then
+		c.key = Ui.panel(c.icon, UDim2.fromOffset(key / 2, 30), UDim2.fromOffset(key, 58), Ui.C.blue, V2(0.5, 0.5), if ways[2] then "plank" else "octo")
+		for i, way in ways do
+			Ui.pic(c.key, "arrow", UDim2.new((i - 0.5) / #ways, 0, 0.5, -3), UDim2.fromOffset(38, 38), nil, V2(0.5, 0.5)).Rotation = way
+		end
 	elseif act == "throw" then
 		c.key = Ui.sticker(c.icon, w.pic or "snow_mitt", mid, UDim2.fromOffset(74, 74))
 	else -- нажимать нечего: галочка, а у прощённого удара щит
@@ -437,9 +438,13 @@ local function move(real: number, far: number)
 	local held = if c then c.held else 0
 	local now = far < 0.16 and held < 0.7 -- пора; не нажал, клавиша снова зовёт
 	local beat = tap(clock)
-	local size = spring(push, if act == "jump" then (if now then 1.6 else 0.8 * beat) else 0, 34, 0.55, real)
-	if abs(size) > 0.002 or act == "jump" then
-		Hud.press("jump", 1 + 0.1 * size)
+	if pushed and pushed ~= act then
+		Hud.press(pushed, 1)
+		push.x, push.v, pushed = 0, 0, nil
+	end
+	if act and (WAY[act] or act == "steer") then
+		pushed = act
+		Hud.press(act, 1 + 0.1 * spring(push, if now then 1.6 else 0.8 * beat, 34, 0.55, real))
 	end
 	if not c then
 		return
@@ -471,7 +476,7 @@ local function move(real: number, far: number)
 	local tail = spring(c.tail, late, 24, 0.5, real)
 	local kick = spring(c.kick, 0, 24, 0.38, real)
 	c.frame.Size = UDim2.fromOffset(wide, tall())
-	c.frame.Position = if c.right then UDim2.new(1, -8 - off, 1, -212) else UDim2.new(0, off, 1, -24)
+	c.frame.Position = if c.right then UDim2.new(1, -8 - off, 1, -212) else UDim2.new(0, off, 1, if c.now.device == "touch" then -204 else -24) -- на телефоне в углу стрелки, наклейка над ними
 	c.frame.Rotation = clamp(-c.x.v * 0.9, -5, 5) * side + 1.5 * kick
 	c.grow.Scale = 1 + 0.06 * kick
 	-- Смена: прежнее сжимается, новое выскакивает.
@@ -490,7 +495,7 @@ local function move(real: number, far: number)
 	local grown = pop(age)
 	c.face.Scale = math.max(0.01, grown * shut)
 	c.icon.Position = UDim2.fromOffset(22 + c.left / 2 + late, tall() / 2 - 4)
-	c.icon.Rotation = -24 * (1 - grown) + late * 0.4 + (if c.key or c.finger then 0 else -7 * beat) -- галочка кивает
+	c.icon.Rotation = -24 * (1 - grown) + late * 0.4 + (if c.key then 0 else -7 * beat) -- галочка кивает
 	local said = soft((age - 0.03) / 0.1) * math.max(shut, 0) * soft((wide / c.to - 0.86) / 0.1) -- слова не раньше, чем плита под них выросла
 	c.text.Position = UDim2.fromOffset(22 + c.left + 12 + tail + 18 * (1 - pop(age - 0.03)), 0)
 	c.text.TextTransparency = 1 - said
@@ -505,41 +510,10 @@ local function move(real: number, far: number)
 		c.key.Position = UDim2.new(0, c.key.Size.X.Offset / 2, 0, 29 + 6 * dip)
 		c.key.Rotation = if turn then 3 * dip * (if act == "left" then -1 else 1) else 0
 	end
-	if c.way and not c.finger then
+	if c.way then
 		local a = math.rad(WAY[act])
 		local go = 6 * math.max(0, dip)
 		c.way.Position = UDim2.fromOffset(c.left - 16 + math.cos(a) * go, 30 + sin(a) * go)
-	end
-	if c.finger and c.way then
-		local u = math.max(0, age - 0.12) * 0.87 % 1 -- взмах начинается, когда плашка встала
-		if act == "steer" then
-			-- Влево и вправо по дуге, на краю пауза: стрелка успевает повернуться.
-			local half = u * 2 % 1
-			local dir = if u < 0.5 then 1 else -1
-			local go = soft((half - 0.3) / 0.45)
-			local reach = dir * (go * 2 - 1) * 13 - dir * 3 * sin(math.pi * clamp((half - 0.12) / 0.2, 0, 1))
-			c.finger.Position = UDim2.fromOffset(31 + reach, 30 - 5 * (1 - (reach / 16) ^ 2))
-			c.finger.Rotation = dir * 9 * sin(math.pi * go)
-			c.way.Rotation = (if dir == 1 then 180 else 0) + 180 * soft(half / 0.26)
-		else
-			-- Замах назад, резкий взмах, плашка тает на лету и выскакивает снова. Пора: взмах сразу, и плашка ждёт на краю.
-			local back, go = soft(u / 0.24), clamp((u - 0.24) / 0.3, 0, 1)
-			local reach, fade = -9 * back + 30 * (1 - (1 - go) ^ 3), soft((u - 0.5) / 0.12)
-			if c.held > 0 and c.held < 0.7 then
-				reach, fade = 21, 0
-			elseif u > 0.64 then
-				reach, fade = 0, 1 - soft((u - 0.64) / 0.1)
-			end
-			if fade > 0.98 then
-				c.go = { x = 0, v = 0 }
-			end
-			reach = spring(c.go, reach, 55, 0.75, real) * (if act == "jump" or act == "duck" then 1 else 0.4) -- вбок места на плите меньше
-			local a = math.rad(WAY[act])
-			local was = c.finger.ImageTransparency
-			fade = was + (fade - was) * (1 - exp(-45 * real))
-			c.finger.Position = UDim2.fromOffset(31 + math.cos(a) * reach, 30 + sin(a) * reach)
-			c.finger.ImageTransparency, c.finger.Fill.ImageTransparency, (c.way :: any).ImageTransparency = fade, fade, fade
-		end
 	end
 end
 
@@ -711,7 +685,10 @@ function Teach.reset()
 		pointer = nil
 	end
 	push = { x = 0, v = 0 }
-	Hud.press("jump", 1)
+	if pushed then
+		Hud.press(pushed, 1)
+		pushed = nil
+	end
 	over, tip = nil, nil
 end
 

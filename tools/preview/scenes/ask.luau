@@ -75,7 +75,7 @@ if lake then
 	end
 	local AT = Rules.AT + Vector3.new(0, 3.7, 0)
 	for _, lang in { "ru", "en" } do
-		L10n.choose(lang == "ru", if lang == "ru" then "ru-ru" else "en-us")
+		L10n.locale = if lang == "ru" then "ru-ru" else "en-us" L10n.pick({})
 		run(`ask{if small then "p" else "w"}_{lang}_hand`, AT + Vector3.new(8, 0, -14), AT + Vector3.new(0, 0, -16), AT + Vector3.new(0, 0, -16))
 		local seat = Rules.seat(1)
 		run(`ask{if small then "p" else "w"}_{lang}_fish`, seat * Vector3.new(4.5, 3.2, 3.5), seat.Position, AT + Vector3.new(0, 0, -40))
@@ -83,7 +83,7 @@ if lake then
 	return done()
 end
 for _, lang in { "ru", "en" } do
-	L10n.choose(lang == "ru", if lang == "ru" then "ru-ru" else "en-us")
+	L10n.locale = if lang == "ru" then "ru-ru" else "en-us" L10n.pick({})
 	for role, back in { chief = Vector3.new(0.3, 0, -1), guard = Vector3.new(-1, 0, -0.4), imp = Vector3.new(0.8, 0, -1) } do
 		go(role, `ask{if small then "p" else "w"}_{lang}_{role}`, back)
 	end

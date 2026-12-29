@@ -4,6 +4,10 @@ local Controls = mod("Controls")
 local s
 local old = Sim.new
 Sim.new = function(...) s = old(...) return s end
+if "--ARG" == "phone" then
+	env.view = Vector2.new(844, 390)
+	Controls.device = function() return "touch" end
+end
 Hud.init() Windows.init()
 State.set(state({ runs = 0, best = 0, intro = false, settings = {} }))
 local press = {}
