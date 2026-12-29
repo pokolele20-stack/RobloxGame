@@ -391,26 +391,10 @@ local function moth(k: any, b: any): any
 	local laps = 1 + (if (k.hurry or 0) > 0.6 then 0 else 1)
 	local z = t + 1.15 * laps + 0.35 -- на месте у трубы
 	local h = z + 0.42
-	local far, close = plan.z - c.Z + 0.16 * k.h, 2.4 + 0.42 * k.h
-	k:wait(t)
-	k:glide(z, 0, plan.y + 0.05 * k.h, plan.z + 0.16 * k.h)
+	Craft.orbit(k, t, z, laps, plan, 2.4)
 	k:glide(h, 0, plan.y, plan.z)
 	k:glide(h + 0.06, 0, plan.y, plan.z)
 	k:glide(h + 0.4, 0, plan.y + 0.12 * k.h, plan.z + 0.5 * k.h) -- отпрянул
-	k.over = function(now: number, p: any)
-		if now <= t or now >= z then
-			return
-		end
-		local v = (now - t) / (z - t)
-		local u = v + 0.12 * sin(2 * pi * v) / (2 * pi) * -1
-		u = ease(v) * 0.5 + u * 0.5
-		local a = 2 * pi * laps * u * k.dir
-		local start = -c.Z
-		local wide = close + (start - close) * (1 - ease(v / 0.35)) + (far - close) * ease((v - 0.78) / 0.22)
-		local high = (plan.y + 0.05 * k.h) * ease(v / 0.4) + 0.05 * k.h * sin(v * 14) * hill(v, 0, 0.2, 0.8, 1)
-		local turn = hill(v, 0, 0.16, 0.8, 1) -- летит по кругу мордой вперёд, в начале и в конце мордой к трубе
-		p.at = CF(c.X + sin(a) * wide, high, c.Z + cos(a) * wide) * A(0, a + turn * pi * 0.42 * k.dir, 0) * A(0, 0, 0.3 * turn * k.dir)
-	end
 	local at = h + 0.62
 	local top = alive(k, { hits = { { h, 0.35 } }, pops = { at } })
 	b:spray(t, z, 0.3, V3(0, TOP, c.Z), 2, "spark", { speed = 5, spread = 20 })

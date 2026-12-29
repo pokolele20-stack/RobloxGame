@@ -4,6 +4,7 @@
 --   local m = Craft.bump(k, t, { y = 3 })         подошёл, замахнулся, ткнул. m.hit миг касания, m.free когда отпустил, m.p место
 local Acting = require(script.Parent.Parent.Acting)
 local Bow = require(script.Parent.Bow)
+local Bits = require(script.Parent.Bits)
 local Hull = require(script.Parent.Hull)
 local Kit = require(script.Parent.Kit)
 local Skins = require(script.Parent.Skins)
@@ -519,17 +520,18 @@ end
 Craft.scene = Bow.hurry
 
 -- y..top: на каких высотах можно трогать, берёт удобнейшую.
-export type Bump = { y: number, top: number?, ways: { string }?, hold: number?, depth: number?, r: number?, soft: number?, flat: boolean?, where: ((number, number) -> Vector3)?, wind: number? }
+export type Bump = { y: number, top: number?, ways: { string }?, hold: number?, depth: number?, r: number?, soft: number?, flat: boolean?, calm: boolean?, where: ((number, number) -> Vector3)?, wind: number? }
 -- Чем и на какой высоте удобнее всего тронуть. Считается один раз на зверя у этой стороны вещи.
 local found: { [string]: any } = {}
 function Craft.find(k: any, o: Bump): (Plan, Vector3)
 	local skin, c = Craft.skin(k), k:at(0, 0, 0)
 	local ways = o.ways or OWN[k.s] or WAYS[k.kind]
-	local key = string.format("%s %s %s %.1f %.1f %.1f %.1f %.1f %.1f %d %s", k.s, tostring(k.big), k.info.thing.id, k.thing.LookVector.X, k.thing.LookVector.Z, c.Z, o.y, o.top or 0, (o.r or o.depth or 0) + 10 * (o.soft or 0), k.dir, table.concat(ways, " "))
+	local key = string.format("%s %s %s %.1f %.1f %.1f %.1f %.1f %.1f %d %s", k.s, tostring(k.big), k.info.thing.id, k.thing.LookVector.X, k.thing.LookVector.Z, c.Z, o.y, o.top or 0, (o.r or o.depth or 0) + 10 * (o.soft or 0) + (if o.calm then 100 else 0), k.dir, table.concat(ways, " "))
 	local was = found[key]
 	if was then
 		return was[1], was[2]
 	end
+	local rest: number? = nil
 	local best: Plan?, at = nil, V3(0, o.y, c.Z + (o.r or skin(o.y) - (o.depth or 0)))
 	for y = o.y, o.top or o.y, 0.8 do
 		local p = V3(0, y, c.Z + (o.r or skin(y) - (o.depth or 0)))
@@ -546,6 +548,10 @@ function Craft.find(k: any, o: Bump): (Plan, Vector3)
 				continue
 			end
 			plan.cost += (i - 1) * 0.3
+			if o.calm and not k.air then -- туда ещё надо подойти с головой как в покое
+				rest = rest or Craft.room(k, if k.kind == "bird" then -0.14 else 0, 0, 0.1) -- птица на ходу клонится вперёд
+				plan.cost += 2.5 * max(0, rest :: number - plan.z)
+			end
 			if not best or plan.cost < best.cost then
 				best, at = plan, p
 			end
@@ -732,6 +738,69 @@ function Craft.roll(k: any, a: number, z: number, turns: number)
 			p.at *= CF(mid) * A(0, 0, turns * 2 * pi * Kit.ease((t - a) / (z - a))) * CF(-mid)
 		end
 	end
+end
+-- Летит на свет: с t по z кружит у верхушки вещи всё ближе и к z встаёт на место plan, мордой к ней. thin: насколько широка верхушка.
+function Craft.orbit(k: any, t: number, z: number, laps: number, plan: Plan, thin: number)
+	local c = k:at(0, 0, 0)
+	local far, close = plan.z - c.Z + 0.16 * k.h, thin + 0.42 * k.h
+	k:wait(t)
+	k:glide(z, 0, plan.y + 0.05 * k.h, plan.z + 0.16 * k.h)
+	k.over = function(now: number, p: any)
+		if now <= t or now >= z then
+			return
+		end
+		local v = (now - t) / (z - t)
+		local u = 0.5 * Kit.ease(v) + 0.5 * v - 0.01 * sin(2 * pi * v)
+		local a = 2 * pi * laps * u * k.dir
+		local wide = close + (-c.Z - close) * (1 - Kit.ease(v / 0.35)) + (far - close) * Kit.ease((v - 0.78) / 0.22)
+		local high = (plan.y + 0.05 * k.h) * Kit.ease(v / 0.4) + 0.05 * k.h * sin(v * 14) * hill(v, 0, 0.2, 0.8, 1)
+		local turn = hill(v, 0, 0.16, 0.8, 1) -- по кругу мордой вперёд, в начале и в конце мордой к вещи
+		p.at = CF(c.X + sin(a) * wide, high, c.Z + cos(a) * wide) * A(0, a + turn * pi * 0.42 * k.dir, 0) * A(0, 0, 0.3 * turn * k.dir)
+	end
+end
+-- Стучит точкой plan.point в место where столько раз, сколько секунд в hits, с одного места. Между ударами голова отходит.
+function Craft.taps(k: any, plan: Plan, hits: { number }, where: any)
+	if plan.point == "paw" then -- одна лапа на все удары, на снег между ними не встаёт
+		local keys = {}
+		local function away(now: number): Vector3
+			return Bits.at(where, now) + V3(0, 0.12 * k.len, 0.3 * k.len)
+		end
+		for i, h in hits do
+			local gap = if hits[i + 1] then hits[i + 1] - h else 1
+			if i == 1 then
+				table.insert(keys, { h - 0.14, away, -0.3 })
+			end
+			table.insert(keys, { h, where, 0, hit = true })
+			table.insert(keys, { h + 0.05, where, 0 })
+			table.insert(keys, { h + 0.05 + min(0.16, 0.4 * gap), away, -0.3 })
+			if gap > 0.5 and hits[i + 1] then
+				table.insert(keys, { hits[i + 1] - 0.14, away, -0.3 })
+			end
+		end
+		k:paw(k:front(k.dir), hits[1] - 0.5, hits[#hits] + 0.65, keys)
+		return
+	end
+	for i, h in hits do
+		local before = if i > 1 then min(0.26, (h - hits[i - 1]) * 0.5) else 0.3
+		local after = if hits[i + 1] then min(0.24, (hits[i + 1] - h) * 0.45) else 0.32
+		Craft.lay(k, plan.point, plan, h - before, h, h + 0.03, h + after, where, if k.kind == "tent" then 1.5 else nil)
+		if string.sub(plan.point, 1, 3) == "arm" then
+			k:pose(h - before, h - 0.08, h, h + after, { arms = 0.3 })
+		else
+			k:pose(h - before - 0.02, h - 0.1, h - 0.07, h, { neck = 0.14, slide = 0.02 })
+		end
+	end
+end
+-- Подошёл или подлетел на место plan, замахнулся за wind секунд. Возвращает миг касания.
+function Craft.come(k: any, t: number, plan: Plan, wind: number): number
+	if not k.air then
+		return walk(k, t, plan.z) + wind
+	end
+	local go = t + 0.45 + 0.008 * k.h
+	k:wait(t)
+	k:glide(go, 0, plan.y + 0.02 * k.h, plan.z + 0.16 * k.h + 0.4)
+	k:glide(go + wind, 0, plan.y, plan.z)
+	return go + wind
 end
 
 return Craft

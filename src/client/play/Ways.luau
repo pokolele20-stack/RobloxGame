@@ -40,7 +40,7 @@ end
 -- Отпрянул: голова назад и вверх, уши прижаты.
 function Ways.start(k: any, t: number, power: number?)
 	local p = power or 1
-	k:pose(t, t + 0.1, t + 0.28, t + 0.65, { neck = 0.2 * p, head = -0.06 * p, slide = 0.045 * p, ears = -0.9 * p, tail = -0.3 * p, beat = 0.35 * p, arms = 0.5 * p, lift = -0.015 * p })
+	k:pose(t, t + 0.1, t + 0.28, t + 0.65, { neck = 0.2 * p, head = -0.06 * p, slide = 0.045 * p, ears = -0.9 * p, tail = -0.3 * p, beat = 0.35 * p, arms = if k.s == "yeti_king" then 0 else 0.5 * p, lift = -0.015 * p })
 end
 local function wave(k: any, a: number, z: number, name: string, amp: number, w: number)
 	k:curve(a, z + 0.3, name, function(t: number): number
@@ -95,7 +95,7 @@ local JOY: { [string]: (any, number, number) -> () } = {
 	end,
 }
 function Ways.joy(k: any, a: number, z: number)
-	(JOY[k.kind] or JOY.paw)(k, a, z)
+	(if k.s == "yeti_king" then JOY.heavy else JOY[k.kind] or JOY.paw)(k, a, z) -- йети стоит на руках
 end
 -- Мотает головой: стряхивает.
 function Ways.no(k: any, a: number, z: number, amp: number?)
