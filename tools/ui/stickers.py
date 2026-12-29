@@ -23,6 +23,8 @@ names += PLACES + TREK
 THINGS.update(TURN)
 # Кнопки во дворе: чем угощают и мяч, отдельный лист, python3 tools/ui/stickers.py guest. Снимает tools/ui/guest_st.py: этих вещей нет в out/promo/props.json.
 GUEST = ['treat_fish', 'treat_corn', 'treat_bone', 'treat_nut', 'treat_hay', 'treat_honey', 'yard_ball']
+# Вещи для стройки во дворе, четыре листа: python3 -I tools/decor/cards.py снимает, python3 tools/ui/stickers.py decor выкладывает.
+DECOR = ['decor_' + n for n in re.findall(r'^\t(\w+) = \{ n = \d+', (root / 'src/shared/Decor.luau').read_text(), re.M)]
 
 
 # Шкуры барабанов игра кладёт отдельно, чтобы гнулись: место, наклон, радиус, глубина.
@@ -145,6 +147,7 @@ def upload():
 def trek(): places(TREK)
 def packs(): places([f"{p}.{k}" for p in PACKS for k in LOOKS])
 def guest(): places(GUEST)
+def decor(): places(DECOR)
 def places(PLACES=PLACES):
     """Лист для одних PLACES: дописывается к уже выложенным, остальные листы не трогает."""
     import subprocess
