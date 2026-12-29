@@ -5,7 +5,7 @@ import sys, pathlib, numpy as np
 from scipy import ndimage as nd
 root = pathlib.Path(__file__).resolve().parents[2]; sys.path.insert(0, str(root / 'tools/preview')); import firm
 WHOLE = ['snow_bit1', 'snow_bit2', 'snow_b', 'cabin', 'lodge', 'garage', 'stall', 'podium', 'board', 'cave']
-PATCH = ['sign', 'lantern', 'mill_1', 'mill_2', 'mill_3', 'mill_4', 'court_1', 'court_2', 'court_3', 'tower_body', 'tower_end', 'hill_body', 'hill_gate', 'spring_pool', 'lake_bank']
+PATCH = ['sign', 'lantern', 'mill_1', 'mill_2', 'mill_3', 'mill_4', 'tower_body', 'tower_end', 'hill_body', 'hill_gate', 'spring_pool', 'lake_bank']
 HOLLOW = {'garage': 45, 'cave': 45}     # внутри сани или йети, заходить некуда: проём шириной до стольких клеток с обеих сторон закрыт
 # У мест лагеря дороги для своих сцен остаются свободными: ступени и съезд горки, мосток источника, сугроб под колоколом.
 KEEP = {'hill_body': lambda x, z: abs(x) > 16.5 or z < -79, 'spring_pool': lambda x, z: z > -8, 'tower_end': lambda x, z: abs(x) > 6, 'hill_gate': lambda x, z: False}
