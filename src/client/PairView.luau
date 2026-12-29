@@ -800,7 +800,7 @@ local function pose(dt: number, s: Sim.State, party: any, phase: string)
 	-- На кочках и в прыжке тело отстаёт от саней.
 	yLag += (seat.Position.Y - yLag) * (1 - exp(-dt * 16))
 	tossed += clamp(Egg.loose() - tossed, -dt * 7, dt * 7)
-	local loose = clamp(yLag - seat.Position.Y, -0.05, tossed) -- вниз не проваливается: под ним сиденье
+	local loose = clamp(0.4 * (yLag - seat.Position.Y), -0.05, tossed) -- вниз не проваливается: под ним сиденье
 	-- Рывок саней кидает его наружу, потом он качается обратно: чем сильнее, тем шире руки.
 	local roll = clamp(Sway.step(sway, dt, s.vx, 0.03, 8.5, 0.26), -0.6, 0.6)
 	local back = seat * A(0, pi, 0) * CFrame.new(0, -0.9 * dodge, 1.8 * dodge)
@@ -954,9 +954,10 @@ function PairView.glide(span: number, s: Sim.State)
 end
 local function shoulder(dt: number, s: Sim.State, party: any): (CFrame, number)
 	local seat = party.hind
-	local follow = if fresh then 1 else 1 - exp(-dt * 11)
+	local follow = if fresh then 1 else 1 - exp(-dt * 8)
+	party.soft = 0.25
 	eyeX += (s.x - eyeX) * follow
-	eyeY += (s.y * 0.7 - eyeY) * (if fresh then 1 else 1 - exp(-dt * 9))
+	eyeY += (s.y - eyeY) * (if fresh then 1 else 1 - exp(-dt * 14))
 	local base = Path.frame(s.d, eyeX, eyeY)
 	-- За бортом камеру утягивает следом: она съезжает к снегу и кренится, но зверя держит в кадре.
 	local drop = Sway.out(slip)
@@ -997,7 +998,7 @@ end
 local function arc(dt: number, s: Sim.State, party: any, view: CFrame, fov: number): (CFrame, number)
 	local j = join
 	if not j then
-		return view * Fx.shakeOffset(dt), fov
+		return view * CFrame.identity:Lerp(Fx.shakeOffset(dt), 0.4), fov -- он целится: тряска мешает
 	end
 	j.t += dt
 	local k = ease(j.t / j.span)

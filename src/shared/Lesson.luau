@@ -240,7 +240,7 @@ function L.route(id: string, items: { Track.Item }, lane: number, d: number, v: 
 			step(item.d - 19 - v * 0.16, nil, "jump")
 		end
 	elseif id == "slab" then
-		-- Плита держит 0,6 с: полосу меняют раньше.
+		-- Плита держит 0,76 с: полосу меняют раньше.
 		local list = only("thin")
 		local last = list[#list]
 		local at = if last then math.max(list[1].d + v * 0.33, list[1].d) else 0

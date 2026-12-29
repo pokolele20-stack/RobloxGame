@@ -274,7 +274,7 @@ MOVE.log, MOVE.bar = shine, shine
 
 -- Стеклянная стена: треснувшая секция дрожит, чем ближе сани, тем сильнее, и разлетается от первого зверя упряжки.
 function BUILD.block(view, item)
-	put(view, "ob_glass", item.d, item.x)
+	squash(put(view, "ob_glass", item.d, item.x).rig, "", 1.3, 1) -- выше прыжка
 end
 function BUILD.crack(view, item)
 	put(view, "ob_glass_crack", item.d, item.x)

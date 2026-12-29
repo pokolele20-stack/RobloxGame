@@ -948,6 +948,7 @@ local function react(s: Sim.State, events: { Sim.Event })
 			Sound.play("lane", 0.7)
 		elseif e.kind == "jump" then
 			Sound.play("jump")
+			Fx.burst(party.frame * CFrame.new(0, 0.2, party.sled.size.Z / 2), 18, { color = Soil.color(s.d), size = 3.2, life = 0.45, speed = 30, smoke = true }) -- полозья бьют в дорогу
 		elseif e.kind == "land" then
 			flight = false
 			Sound.play("land")
@@ -1029,7 +1030,15 @@ local function record(): number
 	return if who then (who:GetAttribute("Best") :: number?) or 0 else math.huge
 end
 
+-- Камера догоняет сани вбок своей пружиной: полосу меняют сани, а не весь мир вокруг них.
+local CALM, SHAKE = 5, 0.4 -- как быстро догоняет; сколько тряски остаётся, пока игрок рулит
+local pan, panV = 0, 0
 local function camera(dt: number, s: Sim.State)
+	if not camPos then
+		pan, panV = s.x, 0
+	end
+	panV += (CALM * CALM * (s.x - pan) - 2 * CALM * panV) * dt
+	pan += panV * dt
 	local cam = Env.camera()
 	cam.CameraType = Enum.CameraType.Scriptable
 	local mine, lens = Hop.view()
@@ -1062,8 +1071,8 @@ local function camera(dt: number, s: Sim.State)
 	local danger, staged = math.clamp((58 - Guard.lead) / 50, 0, 1), Hop.near()
 	danger *= 1 - staged -- друг прыгнул на хранителя: тот рядом только на картинке, сани остаются крупными
 	local clear = math.max(0, Guard.ASIDE - (Guard.x - s.x) * Guard.side) -- хранителю не хватило места сбоку: камера отходит в другую сторону
-	local pos: Spot = { d = -29 - away - danger * 26, x = s.x * (0.62 + danger * 0.38) - Guard.side * clear * danger, y = 24 + tall + danger * 6 + s.y * 0.35 }
-	local look: Spot = { d = 45 - tall * 0.35, x = s.x * 0.5, y = 1 - danger * 1 + s.y * 0.6 }
+	local pos: Spot = { d = -29 - away - danger * 26, x = pan * (0.62 + danger * 0.38) - Guard.side * clear * danger, y = 24 + tall + danger * 6 + s.y * 0.2 }
+	local look: Spot = { d = 45 - tall * 0.35, x = pan * 0.5, y = 1 - danger * 1 + s.y * 0.35 }
 	local room, off = Tube.room() -- за санями ватрушка на верёвке: камера отходит, чтобы видеть и её. Третьему она ещё и по центру
 	pos.d -= 24 * room
 	pos.y += 2 * room
@@ -1077,7 +1086,7 @@ local function camera(dt: number, s: Sim.State)
 	pos.d -= 5 * staged
 	look.x += 9 * Guard.side * staged -- морде нужно место с её стороны, сани чуть отходят в другую
 	Arrive.glance(s, look)
-	local wantFov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + danger * 14 + (if s.nitro > 0 then 14 elseif s.boost > 0 then 7 else 0)
+	local wantFov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + danger * 14 + (if s.nitro > 0 then 14 elseif s.boost > 0 then 7 elseif s.spry then 4 else 0)
 	wantFov += Giants.camera(s.d, pos, look, wantFov)
 	local keen, muzzle = Hop.focus()
 	if keen > 0 then -- друг летит на хранителя: в кадре пополам морда с другом и дорога
@@ -1173,7 +1182,7 @@ local function camera(dt: number, s: Sim.State)
 	end
 	TrackView.veil(s.d + p.d, p.x, s.x)
 	fov += (wantFov - fov) * (if cutTo then 1 else 1 - math.exp(-dt * 5))
-	local at = CFrame.lookAt(Path.frame(s.d + p.d, p.x, p.y).Position, Path.frame(s.d + l.d, l.x, l.y).Position) * CFrame.Angles(0, 0, if phase == "ride" then -s.vx / 1500 else 0)
+	local at = CFrame.lookAt(Path.frame(s.d + p.d, p.x, p.y).Position, Path.frame(s.d + l.d, l.x, l.y).Position) * CFrame.Angles(0, 0, if phase == "ride" then -panV / 1100 else 0)
 	local wide = fov
 	local g = glide
 	if g then
@@ -1188,7 +1197,7 @@ local function camera(dt: number, s: Sim.State)
 		local sled = party.frame * Vector3.new(0, 5, 0)
 		local aim = sled:Lerp(at.Position + at.LookVector * (sled - at.Position).Magnitude, k)
 		local turn = ease(0.55 - 0.13 * math.clamp((s.v - 170) / 110, 0, 1))
-		at = CFrame.lookAt(eye, eye + g.from.LookVector:Lerp((aim - eye).Unit, turn)) * CFrame.Angles(0, 0, -s.vx / 1500 * k)
+		at = CFrame.lookAt(eye, eye + g.from.LookVector:Lerp((aim - eye).Unit, turn)) * CFrame.Angles(0, 0, -panV / 1100 * k)
 		wide = g.fov + (fov - g.fov) * ease(GLIDE * 0.6)
 		if g.t >= GLIDE then
 			glide = nil
@@ -1203,7 +1212,7 @@ local function camera(dt: number, s: Sim.State)
 		cam.CFrame, cam.FieldOfView = back, open
 	else
 		at, cam.FieldOfView = Arrive.view(at, cam.FieldOfView)
-		cam.CFrame = at * Fx.shakeOffset(dt)
+		cam.CFrame = at * CFrame.identity:Lerp(Fx.shakeOffset(dt), if phase == "ride" then SHAKE else 1)
 	end
 end
 

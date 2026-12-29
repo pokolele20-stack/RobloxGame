@@ -118,7 +118,7 @@ end
 -- flair: ключ набора (shared/Packs), из которого цветной след за полозьями.
 -- kit: упряжка гонки вдвоём, у обоих одна и та же. paint: цвет постромок и флажка, по нему видно, чьи сани, reach: рост зверей.
 function Party.new(team: { Member }, sled: string, kit: { paint: string, reach: number }?, flair: string?): Party
-	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, weigh = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, climb = 0, drop = nil, yay = 99, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, tuck = 0, clock = 0, past = {}, spots = {}, jolt = nil, crushed = {}, smash = function(item: any) end }, Party)
+	local self: any = setmetatable({ pets = {}, lines = {}, arc = 0, soft = 1, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, weigh = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, climb = 0, drop = nil, yay = 99, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, tuck = 0, clock = 0, past = {}, spots = {}, jolt = nil, crushed = {}, smash = function(item: any) end }, Party)
 	self.sled = Rig.new(sled, Rig.tall(sled) * SLED)
 	self.tow = TOW[sled] or { 1.6, 3 }
 	local flag = kit and self.sled.model:FindFirstChild("Flag__Skin")
@@ -439,8 +439,15 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		tip = lean * math.clamp(1 - (y - high) / 2, 0, 1) -- в прыжке вал под полозьями не чувствуется
 		lift += math.max(0, high - y)
 	end
+	-- Прыжок: нос задран, пока сани летят вверх, над верхней точкой клюёт, а к земле они выравниваются на полозья.
+	local up = y - (if s then Sim.floor(s, d, x, y) else 0)
+	local rush = if dt > 0 then (y - (self.lastY or y)) / dt else 0
+	local want = if up > 0.4 and not self.still then (if rush > 0 then 0.36 * math.min(1, rush / 45) else -0.2 * math.min(1, -rush / 30) * math.clamp((up - 1.5) / 5, 0, 1)) else 0
+	self.arc += (want * self.soft - self.arc) * (1 - math.exp(-dt * (if want > self.arc then 22 else 11)))
+	self.soft = 1 -- камера пассажира просит задирать нос меньше: он сидит к носу спиной, и сани закрыли бы ему хранителя
+	lift += math.max(0, math.abs(math.sin(self.arc)) * self.sled.size.Z / 2 - math.max(0, up)) -- край полоза не уходит под дорогу
 	local at = Path.frame(d, math.clamp(x + slip, -27, 27), y + 0.1 + hop + lift)
-	at *= CFrame.new(0, 0, 0.5 * self.climb * free * math.sin(self.clock * 11)) * CFrame.Angles(rear, 0.05 * wag * math.sin(self.clock * 7), 0.07 * wag * math.sin(self.clock * 9)) -- в гору упряжка тянет рывками
+	at *= CFrame.new(0, 0, 0.5 * self.climb * free * math.sin(self.clock * 11)) * CFrame.Angles(rear + self.arc, 0.05 * wag * math.sin(self.clock * 7), 0.07 * wag * math.sin(self.clock * 9)) -- в гору упряжка тянет рывками
 	local lean = self.tilt * (0.2 + 0.8 * free) -- на стоящих людях сани в поворот почти не ложатся
 	local roll = -lean * 0.3 + self.bank + 0.014 * rough * math.noise(d / 9, 11)
 	self.frame = at * spin * CFrame.Angles(0, self.yaw, 0) * CFrame.Angles((self.pitch + math.clamp(self.nose, -0.24, 0.16)) * sway + tip + 0.011 * rough * math.noise(d / 11, 7) + if fly > 0 and fly < 1 then 0.1 * math.clamp(math.min(fly, 1 - fly) / 0.04, 0, 1) elseif air then self.nod or 0.1 else 0, -lean * 0.33, roll + gust * 0.42)
@@ -478,7 +485,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	local tau: number? = nil
 	local rise = y - (if s then Sim.floor(s, d, x, y) else 0) -- на верхней дороге сани едут, а не летят
 	if rise > 0.4 and not flight then
-		tau = math.clamp(0.5 - vy / (2 * math.sqrt(vy * vy + 210 * rise)), 0, 1)
+		tau = math.clamp(0.5 - vy / (2 * math.sqrt(vy * vy + (if s and s.spry then 2 * Sim.FALL else 210) * rise)), 0, 1)
 		self.down = 0
 	elseif self.down then
 		self.down += dt

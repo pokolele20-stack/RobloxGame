@@ -70,7 +70,7 @@ local function look()
 		cam.CFrame = CFrame.lookAt(Path.frame(trapAt - 34, 25, 15).Position, Path.frame(trapAt + 6, -4, 3).Position) cam.FieldOfView = 62
 	elseif eye == "side" then
 		local f = party.frame
-		local base = Path.frame(s.d, s.x * 0.6, 0)
+		local base = Path.frame(s.d, s.x * 0.6, s.y * 0.6)
 		cam.CFrame = CFrame.lookAt((base * CFrame.new(-17, 7, 17)).Position, (base * CFrame.new(0, 4.5, -2)).Position) cam.FieldOfView = 54
 	elseif eye == "front" then
 		local base = Path.frame(s.d, s.x * 0.6, 0)
@@ -108,7 +108,7 @@ elseif what == "trap" then
 		frame(1 / FPS, false)
 	end
 	while not at0 do tick() end
-	for i = 1, math.max(20, math.min(A2, 90)) do for _ = 1, STEP do tick() end snap() end
+	for i = 1, math.max(8, math.min(A2, 90)) do for _ = 1, STEP do tick() end snap() end
 	print("СОБЫТИЯ", table.concat(log, ", "), "скорость", s.v)
 elseif what == "road" then STEP = 14
 	-- Обычная езда: бот объезжает, кадр каждые полсекунды.

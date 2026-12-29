@@ -71,7 +71,7 @@ function P.place(which: string, from: number, pace: number, rand: () -> number, 
 		for i, free in { a, b } do
 			local d = from + (i - 1) * pace * 1.15
 			for lane = -1, 1 do
-				add(if lane == free then "crack" else "block", d, lane * LANE, if lane == free then 8 else WIDE + 1.6, if lane == free then 99 else 9.6, 0, "glass")
+				add(if lane == free then "crack" else "block", d, lane * LANE, if lane == free then 8 else WIDE + 1.6, if lane == free then 99 else 12.2, 0, "glass") -- выше прыжка: проезд только через трещину
 			end
 			coins(d + 12, free * LANE, 3)
 		end

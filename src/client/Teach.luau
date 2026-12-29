@@ -33,7 +33,7 @@ local EVERY, MOST = 22, 20 -- шаг стрелок по дороге и ско�
 local snout = 24 -- ближе к саням стрелок нет: там упряжка, ряд начинается перед мордами
 local TURN = 0.32 -- столько секунд сани переходят на полосу
 local BAR, RIM = V3(9, 0.3, 4.2), V3(1.4, -0.12, 1.4) -- половина стрелки и на сколько подложка шире
-local HOP, FALL = 44, 105 -- прыжок саней из Sim
+local HOP, FALL = Sim.LEAP, Sim.FALL
 
 -- Движение считается от возраста или точной пружиной: при 24 и 60 кадрах в секунду оно одно и то же.
 type Spring = { x: number, v: number }
@@ -122,9 +122,9 @@ local function spot(s: Sim.State, steps: { Lesson.Step }, d: number): (number, n
 		end
 		local up, down = HOP, FALL
 		if one.act == "bounce" then
-			up = 60
+			up, down = 60, 105
 		elseif one.act == "ramp" then
-			up = clamp(3500 / v, 56, 84)
+			up, down = clamp(3500 / v, 56, 84), 105
 		elseif one.act == "float" and one.item then
 			down = Pieces.LOW
 			up = down * clamp((one.item.move :: number + 34) / v, 1.2, 4) / 2

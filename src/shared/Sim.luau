@@ -36,7 +36,7 @@ export type State = {
 	 caught: boolean, done: boolean, quit: boolean, zone: number,
 	nearCount: number, smashCount: number, crashes: number, -- crashes: сколько раз врезался и потерял скорость
 	giant: Strike.Live?, giantNext: number, grace: number, -- кто сейчас бьёт и кто следующий. 0: великанов в этом заезде нет. grace: сколько ещё после удара хранитель не ловит
-	cue: { [number]: number }, live: { Track.Item }, vine: number, low: boolean, -- когда какое препятствие проснулось, какие сейчас живут, сколько ещё держит лоза, невесомость
+	cue: { [number]: number }, live: { Track.Item }, vine: number, low: boolean, spry: boolean, -- когда какое препятствие проснулось, какие сейчас живут, сколько ещё держит лоза, невесомость, прыгнули сами
 	swap: number?, hands: number, -- на какой горке меняются местами и сколько раз руль уже перешёл
 	aid: number, dazed: number, streak: number, -- на сколько хранитель ещё отстанет от снежков пассажира сколько из них уже попало и сколько мишеней подряд
 	egg3: Egg3.Egg?, egg3at: Egg3.Spec?, hatched: Egg3.Spec?, -- горячее яйцо: что с ним сейчас, где оно ждёт на трассе и довезли ли
@@ -51,8 +51,9 @@ local HALF, LANE = Balance.TRACK_HALF, Balance.LANE
 local SLED = 3.2
 S.INTRO_END = 1950
 S.DUCK = 0.7 -- сколько едем пригнувшись
-S.TURN = 12 -- как резко сани уходят на соседнюю полосу: за 0,3 с
-S.THIN = { 0.25, 0.62 } -- через столько секунд лёд или плита трескается и проваливается под санями
+S.TURN, S.RACE = 9, 12 -- как резко сани уходят на соседнюю полосу: за 0,4 с, в гонке за 0,3 с: ряды там теснее
+S.LEAP, S.FALL = 57.3, 137 -- прыжок: 12 studs вверх, 0,84 с в воздухе, как раз до следующего ряда. Падают быстрее, чем с трамплина: прыжок упругий, а не плывёт
+S.THIN = { 0.3, 0.76 } -- через столько секунд лёд или плита трескается и проваливается под санями
 S.LATE = 0.6 -- ушёл с полосы не раньше, чем за столько до препятствия: это впритирку
 S.SWERVE = { 0.5, 9 } -- два рывка подряд быстрее первого числа выбрасывают друга за борт, но не чаще раза в столько секунд, сколько второе
 -- Звери из наборов. Бык сносит препятствие раз в wait секунд, его удар толкает сани на boost секунд. Препятствие на полосе он берёт за see секунд, room: сколько от саней до его рогов.
@@ -101,7 +102,7 @@ function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { n
 		nearCount = 0, smashCount = 0, crashes = 0, revives = 0, ghost = 0, held = 0, air = false, fly = false, caught = false, done = false, quit = false, zone = home or 1,
 		giant = nil, giantNext = if intro or calm then 0 else 1, grace = 0,
 		aid = 0, dazed = 0, streak = 0, swap = nil, hands = 0, foe = nil, foeAt = nil, foeSet = false, foeId = 0,
-		cue = {}, live = {}, vine = 0, low = false,
+		cue = {}, live = {}, vine = 0, low = false, spry = false,
 		doom = {}, ramAt = 6, ram = nil,
 		learn = if learn and not intro then table.clone(learn) else {}, learned = {}, lesson = nil, plans = {}, scout = math.floor(from / Track.CHUNK), mild = false,
 		taken = {}, near = {}, chunks = {},
@@ -311,7 +312,7 @@ function S.revive(s: State)
 	s.held = Balance.HELD
 	s.ghost = 3
 	s.revives += 1
-	s.slow, s.mud, s.vine, s.low = 0, 0, 0, false
+	s.slow, s.mud, s.vine, s.low, s.spry = 0, 0, 0, false, false
 	s.nitro = math.max(s.nitro, 3)
 	s.v = s.stats.cruise * 1.5
 	s.y, s.vy, s.air, s.fly = 0, 0, false, false -- поймать могли в прыжке, а сцена поимки ставит сани на дорогу
@@ -407,7 +408,8 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	if input.steer ~= 0 then
 		S.turn(s, if input.steer > 0 then 1 else -1, events)
 	end
-	s.vx += (S.TURN * S.TURN * (s.lane * LANE - s.x) - 2 * S.TURN * s.vx) * dt
+	local turn = if s.race then S.RACE else S.TURN
+	s.vx += (turn * turn * (s.lane * LANE - s.x) - 2 * turn * s.vx) * dt
 	s.x = math.clamp(s.x + s.vx * dt, -HALF + SLED, HALF - SLED)
 
 	-- Пригнуться. В прыжке сани сначала падают на дорогу.
@@ -424,7 +426,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	if input.jump and not s.air and not s.swap and (s.race or not Hills.flying(s.d)) then
 		s.air = true
 		s.duck = 0
-		s.vy = 44
+		s.vy, s.spry = S.LEAP, true
 		table.insert(events, { kind = "jump" })
 	end
 	S.wake(s)
@@ -435,11 +437,11 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		s.y = floor
 	end
 	if s.air then
-		s.vy -= (if s.low then Pieces.LOW else 105) * dt
+		s.vy -= (if s.low then Pieces.LOW elseif s.spry then S.FALL else 105) * dt
 		s.y += s.vy * dt
 		if s.y <= floor and s.vy <= 0 then
 			s.y = floor
-			s.low = false
+			s.low, s.spry = false, false
 			s.vy = 0
 			s.air, s.fly = false, false
 			table.insert(events, { kind = "land" })
@@ -562,8 +564,8 @@ end
 -- На сколько сани ещё сместятся вбок за wait секунд, если больше не нажимать.
 function S.drift(s: State, wait: number): number
 	local goal = s.lane * LANE
-	local off = s.x - goal
-	return goal + (off + (s.vx + S.TURN * off) * wait) * math.exp(-S.TURN * wait) - s.x
+	local off, turn = s.x - goal, if s.race then S.RACE else S.TURN
+	return goal + (off + (s.vx + turn * off) * wait) * math.exp(-turn * wait) - s.x
 end
 
 -- Куда нажать, чтобы оказаться на полосе, ближайшей к x (уроки и проверки).
@@ -639,7 +641,7 @@ function S.chase(s: State, dt: number, events: { Event })
 	w.t += dt
 	w.x = S.weave(w, w.t)
 	w.gap += (20 - w.gap) * math.min(1, 1.7 * dt)
-	local close = w.gap < 34 and math.abs(w.x - s.x) < 7.5 and s.slow <= 0
+	local close = w.gap < 34 and math.abs(w.x - s.x) < 9.5 and s.slow <= 0
 	w.meter = math.clamp(w.meter + (if close then dt / S.TAME[w.rarity] else -dt * 0.18), 0, 1)
 	if w.meter >= 1 then
 		s.wild = nil
@@ -736,7 +738,7 @@ function S.strike(s: State, dt: number, before: number, events: { Event })
 			if on and over and not g.lifted and not s.air and math.abs(s.x - blow.x) < blow.r then
 				g.lifted = true
 				s.air = true
-				s.vy = 58
+				s.vy, s.spry = 58, false
 				table.insert(events, { kind = "giant_lift", value = g.id })
 			end
 		elseif blow.kind == "wind" and on then
@@ -980,7 +982,7 @@ function S.touch(s: State, item: Track.Item, before: number, events: { Event })
 		elseif item.kind == "ramp" then
 			-- И того, кто прыгнул перед самым трамплином: иначе он сядет в пропасть.
 			s.taken[item.id] = true
-			s.air, s.fly = true, true
+			s.air, s.fly, s.spry = true, true, false
 			if item.model == "float" then
 				-- Невесомость: летят столько, чтобы дотянуть до дальнего края.
 				s.low = true
@@ -994,7 +996,7 @@ function S.touch(s: State, item: Track.Item, before: number, events: { Event })
 			if dx < item.r + SLED and s.y < 3 then
 				s.taken[item.id] = true
 				s.air = true
-				s.vy = 60
+				s.vy, s.spry = 60, false
 				table.insert(events, { kind = "bounce", item = item })
 			end
 		elseif item.kind == "bar" then

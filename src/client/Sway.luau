@@ -95,9 +95,13 @@ function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: an
 		local k, tug = party.climb, sin(r.t * 11)
 		p = { lean = 0.1 + 0.5 * k + 0.08 * tug, arm = 1.1 + 0.5 * k + 0.25 * tug, fold = 0.35 + 0.25 * k - 0.2 * tug, neck = 0.4 * k, hip = 1.45 + 0.15 * k, twist = 0.08 * sin(r.t * 5.5) }
 	elseif s.y > 0.8 then
-		-- Взлетел: привстал и вскинул руки, на спуске подбирается к посадке.
-		local down = clamp(-s.vy / 40, 0, 1)
-		p = { arm = 2.2 - 0.9 * down, splay = 0.45 - 0.25 * down, lean = -0.22 + 0.4 * down, hip = 1.15 + 0.35 * down, knee = 0.8 + 0.6 * down, neck = 0.1 }
+		-- Взлетел: толчок вжал его в сани, у верхней точки он оторвался от лавки, вожжи над головой, на спуске подбирается к посадке.
+		local down, free = clamp(-s.vy / 40, 0, 1), clamp(1 - (s.vy / 50) ^ 2, 0, 1)
+		p = { arm = 1.7 + 0.95 * free - 0.4 * down, splay = 0.2 + 0.35 * free, lean = 0.35 * (1 - free) - 0.25 * free + 0.25 * down, hip = 1.55 - 0.75 * free, knee = 1.45 - 0.85 * free, neck = 0.1 - 0.3 * down }
+		low = -0.95 * free
+	elseif party.down and party.down < 0.16 then
+		p = { lean = 0.7, arm = 1.15, fold = 0.8, splay = 0.2, hip = 1.7, knee = 1.75, neck = -0.3 } -- сел: вдавило в сани
+		low = 0.35
 	elseif m.cheer then
 		p, wave = { arm = 2.6, splay = 0.25, neck = 0.15, lean = -0.05 }, 0.3
 	elseif s.nitro > 0 or s.boost > 0 then
