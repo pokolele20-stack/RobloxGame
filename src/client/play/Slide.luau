@@ -46,7 +46,6 @@ local function sit(k: any, a: number, b: number, c: number, d: number, pitch: nu
 end
 function RIDE.belly(k, a, b, _) -- на пузе: грудь и таз на льду, передние вперёд, задние пятками вверх, хвост флагом
 	local down = 0.32
-	local toe = max(0.3, 1.2 * (k.foot.front - k.foot.toe) / k.len) -- носки смотрят вниз и не должны пахать
 	k:lie(a - down, a + 0.04, b + 0.24, b + 0.56)
 	k:pose(a - down, a + 0.04, b + 0.24, b + 0.56, k:bed())
 	k:pose(a - 0.6 * down, a + 0.1, b + 0.24, b + 0.56, { F = { 0.06, -0.95, 0.2 }, B = { 0.16, 1.05, -2.7 } })
@@ -339,14 +338,19 @@ local function giant(k: any): any
 	local free
 	if sits then -- язык выстрелил, он отпрянул и плюхнулся задом в снег: сидит, передние в воздухе, смотрит на горку
 		local a, b = two + 0.08, two + 0.5
-		local up = b + 0.95
+		local horn = k:has("trunk")
+		local up = b + (if horn then 1.25 else 0.95)
 		local s = k:last()
 		local back = Acts.room(k, s[2], s[3], s.yaw, 1.5)
 		k:skid(a, b - a, s[2], s[3] + back, s.yaw)
-		sit(k, a, b, up + 0.05, up + 0.45, 0.62, { 0.3, -0.45, -0.5 })
+		sit(k, a, b, up + 0.05, up + 0.45, if horn then 0.85 else 0.62, { 0.3, -0.45, -0.5 })
 		k:pose(a, a + 0.2, b - 0.1, b + 0.05, { neck = 0.2, head = -0.1 })
 		k:pose(b - 0.02, b + 0.08, b + 0.12, b + 0.35, { neck = -0.22, chest = -0.08, lift = -0.012, ears = -0.6, tail = 0.4 }) -- клюнул носом от удара
-		k:pose(b + 0.2, b + 0.4, up, up + 0.3, { tilt = 0.35 * k.dir, ears = 0.8, jaw = -0.35 })
+		if horn then
+			Acts.trumpet(k, b + 0.42, b) -- сел и затрубил от обиды
+		else
+			k:pose(b + 0.2, b + 0.4, up, up + 0.3, { tilt = 0.35 * k.dir, ears = 0.8, jaw = -0.35 })
+		end
 		k:curve(b, up, "roll", function(now: number): number
 			return 0.09 * exp(-3 * (now - b)) * sin(11 * (now - b)) * k.dir
 		end)

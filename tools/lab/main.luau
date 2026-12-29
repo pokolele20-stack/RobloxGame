@@ -199,7 +199,7 @@ local function measure(id, s, big, side, seed, opt)
 				gap = math.max(1.2, p.Y - top)
 			end
 			local hang = gap
-			if gap > 1.15 or act.slope and gap > 0.15 then -- стоит на краю или переезжает его: нижняя точка стопы свисла с вещи, а держит середина или пятка
+			if gap > 0.15 then -- стоит на краю или переезжает его: нижняя точка стопы свисла с вещи, а держит середина или пятка
 				for _, b in q.set do for i = 1, n do gap = math.min(gap, math.max(0, (lab.gap(1, 10 + i, b)))) end end
 			end
 			if t < -0.5 and not from and s == "celestial_qilin" then rise[q.l.name] = math.min(rise[q.l.name] or 9, gap) end -- цилинь и в покое стоит на облачках
