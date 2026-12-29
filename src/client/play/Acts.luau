@@ -165,7 +165,7 @@ function Acts.plan(k: any, point: string, goal: Vector3, soft: number?, most: nu
 			for step = -5, if air then -3 else 11 do
 				local z = if air then goal.Z - tz + (step + 4) * 0.07 * k.h else step * 0.05 * k.h
 				local y = if air then clamp(goal.Y - hang - ty, sag - hang - floorY + 0.1 + 0.05 * k.h, 0.9 * k.h) else squat
-				local v = 1.6 * abs(a) + (if air then 0.1 elseif k.two then 1 else 0.4) * abs(z) / k.h + 0.12 * low
+				local v = 1.6 * abs(a) + (if air then 0.1 elseif k.kind == "hop" then 1 else 0.4) * abs(z) / k.h + 0.12 * low
 				if v >= cost or not air and V3(0, goal.Y - y - ty, goal.Z - z - tz).Magnitude > 1.6 * long then
 					continue
 				end
@@ -197,7 +197,7 @@ function Acts.plan(k: any, point: string, goal: Vector3, soft: number?, most: nu
 					end
 				end
 				local miss = math.sqrt((py[n + 1] - goal.Y) ^ 2 + (pz[n + 1] - goal.Z) ^ 2)
-				v += 6 * max(0, miss - 0.05)
+				v += 14 * max(0, miss - 0.05)
 				for j = 1, n do
 					v += 0.35 * abs(rel[j])
 				end
@@ -312,7 +312,7 @@ function Acts.notice(k: any): number
 end
 -- Идёт к точке по прямой. Крупному нужен шаг спокойнее, иначе он приседает на вытянутых ногах.
 local function walk(k: any, t: number, z: number): number
-	if k.two then -- прыгун шагом не ходит: скок
+	if k.kind == "hop" then -- прыгун шагом не ходит: скок
 		if abs(z - k:last()[3]) < 0.4 then
 			return k:last()[1]
 		end

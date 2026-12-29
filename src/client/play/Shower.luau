@@ -110,6 +110,13 @@ local BATH: { [string]: (any, any, number, number) -> () } = {
 		end)
 	end,
 	fly = function(k, _, a, z) -- вкручивается в струю
+		if k.s == "crystal_dragon" then -- длинный: хвост бочкой по снегу, поэтому извивается
+			k:curve(a, z + 0.4, "roll", function(t: number): number
+				return 0.2 * sin((t - a) * 5) * hill(t, a, a + 0.4, z - 0.2, z + 0.4)
+			end)
+			k:pose(a, a + 0.3, z, z + 0.4, { shut = 1, neck = 0.14, tail = 0.4 })
+			return
+		end
 		Acts.roll(k, a + 0.25, z, k.dir)
 		k:pose(a, a + 0.3, z, z + 0.4, { shut = 1, spread = 0.6, tail = 0.4 })
 	end,
