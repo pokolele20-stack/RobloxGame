@@ -843,7 +843,11 @@ function Hatch.play(make: () -> any)
 			e = (table.remove(queue, 1) :: () -> any)()
 			scene = e
 			if not Env.test then
-				Loading.now({ e.folder, e.rig.model }, 6) -- и то, что нашлось уже на помосте: краски этого зверя
+				local list = { e.folder } -- и то, что нашлось уже на помосте: краски этого зверя
+				if e.rig then -- перерождение и ступени идут без зверя
+					table.insert(list, e.rig.model)
+				end
+				Loading.now(list, 6)
 			end
 			while not e.done do
 				e:step(math.min(task.wait(), 0.1))
