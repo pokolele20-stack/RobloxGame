@@ -559,13 +559,18 @@ function K:finish(from: number): number
 	if far > 0.05 or turn > 0.05 then
 		self:wait(from)
 		t = from + max(0.35, far / (self.body.speed * 0.6) * 1.25, 0.25 + turn * max(0.34, 0.8 / self.body.whirl)) -- поворот как у зверя, которого позвали
+		if turn > 1.6 and far > 1 then -- длинный хвост: сначала поворот на месте, потом к вещи, иначе метёт сквозь неё
+			local t1 = from + 0.25 + turn * max(0.34, 0.8 / self.body.whirl)
+			table.insert(self.stops, { t1, s[2] * 0.9, s[3] * 0.9, y = 0, yaw = s.yaw - Walk.wrap(s.yaw) * 0.85 })
+			t = t1 + max(0.35, far * 0.9 / (self.body.speed * 0.6) * 1.1)
+		end
 		table.insert(self.stops, { t, 0, 0, y = 0, yaw = s.yaw - Walk.wrap(s.yaw) })
 	end
 	local calm = max(from + 0.8, t)
 	if turn < 1 then
 		self:move(if self.kind == "heavy" or self.temper == "proud" or self.temper == "stern" then "tilt" else "shake", from, 0.95, 0.8)
 	else -- голова поворачивается первой, хвост последним
-		self:pose(from, from + 0.3, t - 0.3, t + 0.2, { ears = 0.4, tail = if self.body.back > 0.75 * self.h then 1.1 else 0.35, neck = 0.08, fold = 0.9 })
+		self:pose(from, from + 0.3, t - 0.3, t + 0.2, { ears = 0.4, tail = if self.body.tail > 0.5 * self.h then 0.8 else 0.35, neck = 0.08, fold = 0.9, beat = 0.45 }) -- крылья приподняты, чтобы не мести по вещи
 		self:move("yard_wag", t - 0.45, 0.8, 0.7)
 	end
 	self:look(from, "owner", 0.95)
@@ -578,6 +583,10 @@ function K:descend(t: number, up: number): number
 	local s = self:last()
 	local away = abs(Walk.wrap(s.yaw)) > 1.6
 	local z = if away then max(0, self.body.back - self.body.nose - 0.2) else 0
+	local clear = max(z, self.body.tail - self.body.nose) -- хвост не остаётся лежать на вещи и на развороте её не метёт
+	if away and clear > z and Kit.free(self.info, 0, clear, s.yaw) then
+		z = clear
+	end
 	if z > 0 and not Kit.free(self.info, 0, z, s.yaw) then
 		z = 0
 	end
