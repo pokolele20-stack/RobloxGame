@@ -46,12 +46,10 @@ local function sit(k: any, a: number, b: number, c: number, d: number, pitch: nu
 end
 function RIDE.belly(k, a, b, _) -- на пузе: грудь и таз на льду, передние вперёд, задние пятками вверх, хвост флагом
 	local down = 0.32
-	local toe = max(0.22, 0.95 * (k.foot.front - k.foot.toe) / k.len) -- носки смотрят вниз и не должны пахать
+	local toe = max(0.3, 1.2 * (k.foot.front - k.foot.toe) / k.len) -- носки смотрят вниз и не должны пахать
 	k:lie(a - down, a + 0.04, b + 0.24, b + 0.56)
 	k:pose(a - down, a + 0.04, b + 0.24, b + 0.56, k:bed())
-	k:pose(a - 0.6 * down, a + 0.1, b, b + 0.26, { F = { 0.06, -0.95, 0.2 }, B = { 0, 0.8, -1.3 } })
-	k:pose(a - 0.6 * down, a - 0.2 * down, b + 0.1, b + 0.26, { B = { toe, 0, 0 } })
-	k:pose(b, b + 0.12, b + 0.14, b + 0.26, { F = { 0.12, 0, 0 } })
+	k:pose(a - 0.6 * down, a + 0.1, b + 0.24, b + 0.56, { F = { 0.06, -0.95, 0.2 }, B = { 0.16, 1.05, -2.7 } })
 	k:pose(a - down, a + 0.04, b - 0.1, b + 0.3, { neck = 0.22, ears = -0.9, tail = 0.8 })
 	k:move("shake", b + 0.42, 0.8, 0.9) -- встал и стряхнул снег с пуза
 	k:curve(a, b, "roll", function(t: number): number

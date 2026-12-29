@@ -1583,10 +1583,13 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				continue
 			end
 			local f = l.step
-			local lean = if hunt then f.Z else max(f.Z * (1 - 0.35 * l.high) - f.Y * 0.75 * l.high, -l.steep)
+			local lean = if hunt then f.Z else max(f.Z * (1 - 0.35 * l.high) - f.Y * 0.75 * l.high, -l.steep - (if act and act.soft then 2 * (act.lie or 0) else 0))
 			-- Повёрнутая ступня катится через носок или пятку: щиколотка поднимается, носок не уходит в землю.
 			local toe, heel = l.toe, l.heel
 			local roll = if lean < 0 then -toe * (1 - cos(lean)) else heel * (1 - cos(lean))
+			if act and act.soft and act.lie then -- лежачий на носок не опирается: ступня просто тянется назад
+				roll *= 1 - act.lie
+			end
 			local rise = l.a.Y * cos(lean) + max(-toe * sin(lean), heel * sin(lean), 0)
 			local knuckle = l.a.Y * cos(lean)
 			if act and act.soft and (l :: any).edge and lean ~= 0 and not hunt then -- точно по точкам стопы: по длине копыта от сустава оно висело над снегом
@@ -1674,6 +1677,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			end
 			local goal = base:PointToObjectSpace(aim) + home - l.h
 			local top = -max(0.3 * (l.h.Y - l.a.Y), 0.85 * abs(l.l1 - l.l2))
+			if act and act.soft then -- лёг или сел: таз у самого снега, ступня лежит вровень с ним, а не под ним
+				top *= 1 - 0.95 * min(1, (act.lie or 0) * 1.5)
+			end
 			l.tight = goal.Y > top -- корпус присел ниже поднятой лапы: колено сложено до предела, выше стопа не поднимется
 			goal = Vector3.new(goal.X, min(goal.Y, top), goal.Z)
 			-- Нога отведена вбок: в своей плоскости она длиннее, чем высота таза.
@@ -1730,7 +1736,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				local bx, by = base:ToOrientation()
 				-- Корпус в крене, а ступня лежит на земле всей подошвой.
 				local flat = lean - (bx + body.Y) * hold
-				local turn = clamp((flat - a1 - a2 + pi) % TAU - pi, -1.6, 1.6) -- без целых оборотов: иначе стопа на кадр выворачивалась вверх
+				local turn = clamp((flat - a1 - a2 + pi) % TAU - pi, if act and act.lie then -2.3 else -1.6, 1.6) -- без целых оборотов: иначе стопа на кадр выворачивалась вверх
 				if act and act.twist[l.name] then -- тело повернулось, а ступня смотрит туда, куда её поставили
 					x, y, z = (CFrame.Angles(turn - flat, 0, 0) * CFrame.Angles(0, (act.twist[l.name] - twist - (if act.soft then by else 0)) * hold, 0) * CFrame.Angles(0, 0, -out - body.Z * hold) * CFrame.Angles(flat, 0, 0)):ToOrientation()
 				else -- то же без разворота, сразу в углах: X на turn - flat, Z на крен, X на flat
