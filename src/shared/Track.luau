@@ -164,9 +164,10 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 		-- Погоня учит по одному действию: объехать, прыгнуть, пробить рывком. Дальше «ярость» сквозь две стены и трамплин через пропасть.
 		if index == 1 then
 			coins(from + 20, 0, 8)
-			coins(from + 128, LANE, 7) -- объезжать здесь ещё нечего: руль только что показали
+			coins(from + 128, LANE, 7) -- сани выходят из фильма за двадцать studs до этого места: препятствие ставить рано
 		elseif index == 2 then
 			add("boost", from + 40, LANE, 6, 2, 0)
+			add("block", from + 60, 0, T.WIDE, 7, 0, "o2") -- здесь учится руль
 			coins(from + 60, LANE, 8, 0)
 			add("block", from + 170, LANE, T.WIDE, 7, 0, "o2")
 		elseif index == 3 then

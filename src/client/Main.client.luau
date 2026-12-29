@@ -413,8 +413,14 @@ if State.data.intro then
 	Lake.raise(rest)
 	Place.raise(rest)
 end
+if not State.data.intro and not Env.test then
+	-- Фильм строится под экраном загрузки: копия персонажа снимается, когда на нём уже есть одежда, и всё, что в кадре, скачивается до первой секунды.
+	Loading.dressed()
+	body() -- пока ждали одежду, персонаж мог погибнуть
+	Intro.build(true)
+end
 if not Env.test then
-	Loading.ready(Env.gui, State.data.intro)
+	Loading.ready(Env.gui, State.data.intro, if State.data.intro then nil else Intro.rehearse)
 end
 if State.data.intro then
 	body().CFrame = State.landing()
@@ -424,17 +430,11 @@ if State.data.intro then
 		Hud.toast(L.t("event_on"))
 	end
 else
-	-- Копия персонажа для фильма снимается, когда на нём уже есть одежда.
-	local wait = 0
-	while not Env.test and not player:HasAppearanceLoaded() and wait < 5 do
-		wait += task.wait()
-	end
 	-- Заезд просится заранее: к концу начала игры ответ уже здесь.
 	local reply: any = nil
 	task.spawn(function()
 		reply = Net.Request("Run.Start")
 	end)
-	body() -- пока ждали одежду, персонаж мог погибнуть
 	Intro.play(function(launch: any)
 		while not reply do
 			task.wait()
@@ -444,7 +444,7 @@ else
 end
 if not Env.test then
 	Loading.close()
-	HatchWorld.warm()
+	HatchWorld.warm({ "snow" })
 end
 AdminPanel.init()
 -- Погиб в лагере: рождается у своей площадки, а не посреди дороги. В фильме и в заезде его ставят на место они.

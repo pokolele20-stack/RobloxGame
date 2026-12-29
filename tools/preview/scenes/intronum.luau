@@ -61,7 +61,6 @@ local function measure(q)
 	steps += 1
 	if steps % 40 == 0 then task.wait() end
 end
-Intro.auto = true
 Intro.jump(3)
 local t = 0
 while select(1, Intro.at()) == 3 do
@@ -72,7 +71,6 @@ while select(1, Intro.at()) == 3 do
 end
 table.clear(was) table.clear(spin)
 -- Побег и хватка по часам фильма: рывки такие, какие видит игрок.
-Intro.press(if string.find(arg, "right") then 1 else -1)
 Intro.jump(4)
 local late, eye = 0, nil
 while late < 24 and Intro.q < 1.88 do
@@ -82,7 +80,6 @@ while late < 24 and Intro.q < 1.88 do
 	if eye then local _, a = (eye:Inverse() * r):ToAxisAngle() note("камера", "поворот 3", math.abs(a) * N / 60, Intro.q) end
 	eye = r
 	late += 1 / N
-	if Intro.at() == 6 and Intro.q > -0.05 then Intro.press(if string.find(arg, "right") then 1 else -1) end
 end
 Intro.jump(1)
 -- Камера: рывок скорости между кадрами, в studs за кадр относительно саней, и поворот.

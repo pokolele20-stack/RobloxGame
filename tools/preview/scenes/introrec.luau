@@ -14,14 +14,12 @@ _G.Near = 420
 Hud.init() Windows.init() Camp.build() State.set(state({ intro = false, runs = 0 })) Hud.show(false) World.zone(1) World.weather("clear")
 for _ = 1, 60 do World.update(1 / 30) end
 Intro.build()
-Intro.auto = not string.find(arg, "hold")
-if string.find(arg, "hold") then mod("IntroScreen").hold = true end
+
 local n = 0
 local scene = string.match(arg, "s(%d)") if scene then Intro.jump(tonumber(scene)) end
 for i = 0, math.floor(to * FPS + 0.5) do
 	local dt = if i == 0 then 0 else 1 / FPS
 	tapeClock += dt
-	if string.find(arg, "right") and i / FPS > 2.6 then Intro.press(1) end
 	Intro.update(dt)
 	if not Intro.active then break end
 	local eye = string.match(arg, "eye(%u?)")

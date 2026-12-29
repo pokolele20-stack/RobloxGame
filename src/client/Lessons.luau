@@ -117,16 +117,6 @@ function Lessons.reset()
 	Sound.bend(1)
 end
 
--- Урок уже прошёл в другом месте: первый поворот руля показывает начало игры.
-function Lessons.know(id: string)
-	if not known[id] then
-		known[id] = true
-		if not Env.test then
-			task.spawn(Net.Request, "Setting", "l_" .. id, true)
-		end
-	end
-end
-
 local function start(s: Sim.State, id: string, item: Track.Item?)
 	now = { id = id, item = item, real = 0, done = false }
 	show(id)

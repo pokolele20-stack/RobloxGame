@@ -1132,15 +1132,8 @@ stores.LB_Best_v3 = { ["555"] = Http:JSONEncode({ v = 4321 }) }
 stores.LB_Rebirths_v1 = { ["556"] = Http:JSONEncode({ v = 7 }) }
 local function first()
 	check("фильм начался", till(function() return Intro and Intro.active end, 40))
-	-- Первый пропуск ведёт к хватке, второй уводит сани из-под лапы.
-	tap("пропустить фильм", find(L.t("skip"), C.gui.Film), function() return Intro.at() == 6 end, 4)
-	if HALF == 7 then -- на сенсоре руль это две стрелки
-		C.input.TouchEnabled, C.input.KeyboardEnabled = true, false
-		tap("увернуться стрелкой", till(function() return find(">", C.gui.Film) end, 4), function() return RunView.active end, 10)
-		C.input.TouchEnabled, C.input.KeyboardEnabled = false, true
-	else
-		tap("увернуться без руля", find(L.t("skip"), C.gui.Film), function() return RunView.active end, 10)
-	end
+	-- Снежное облако закрывает экран, за ним уже погоня.
+	tap("пропустить фильм", find(L.t("skip"), C.gui.Film), function() return RunView.active end, 10)
 	C.speed = 2
 	local taught = {}
 	local stop = os.clock() + 40
@@ -2915,7 +2908,6 @@ local function admin()
 	local rode = #asked
 	tap("админ: показать фильм", till(function() return win(L.t("admin_film")) end), function() return Intro.active and not Hud.home() end)
 	C.speed = 3
-	tap("админ: пропустить до хватки", till(function() return find(L.t("skip"), C.gui:FindFirstChild("Film")) end, 10), function() return Intro.at() == 6 end, 4)
 	tap("админ: пропустить фильм", till(function() return find(L.t("skip"), C.gui:FindFirstChild("Film")) end), function()
 		Intro.update(0.05) -- облако не считает время, занятое расчётами: сам фильм шёл бы вдесятеро дольше
 		return not Intro.active and Hud.home() and not RunView.active

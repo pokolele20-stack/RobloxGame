@@ -27,6 +27,8 @@ local Acting = require(script.Parent.Acting)
 local Ascend = require(script.Parent.Ascend)
 local Relic = require(script.Parent.Relic)
 local Art = require(script.Parent.Art)
+local Loading = require(game:GetService("ReplicatedFirst"):WaitForChild("First"):WaitForChild("Loading"))
+local MODELS = ReplicatedStorage:WaitForChild("Models")
 
 local Hatch = {}
 local STAGE = CFrame.new(0, 2000, 4000) * CFrame.Angles(0, math.pi, 0) -- -Z сцены смотрит на солнце: там стоит камера
@@ -755,7 +757,43 @@ function Hatch.tap()
 	end
 end
 
+-- Всё, что встанет на помост: скорлупа, зверь, вещи и картинки его мира.
+local function props(egg: string?, pets: { string }): { Instance }
+	local ids = table.clone(pets)
+	local zone = if egg then (Zones.list[math.max(1, Eggs.eggs[egg].zone)].id :: string) else nil
+	local list = HatchWorld.art(if zone then { zone } else {})
+	if egg then
+		table.insert(ids, "shell_" .. string.sub(egg, 5))
+	end
+	for _, model in MODELS:GetChildren() do
+		if table.find(ids, model.Name) or string.find(model.Name, "^hatch_") or zone and string.find(model.Name, `^{zone}_%a$`) then
+			table.insert(list, model)
+		end
+	end
+	return list
+end
+-- Своё яйцо в гнезде: качается, пока зреет, вместе со всеми, кто может из него выйти.
+function Hatch.warm(egg: string)
+	if Env.test then
+		return
+	end
+	local pets = {}
+	for _, tier in Eggs.eggs[egg].tiers do
+		for _, item in tier.items do
+			table.insert(pets, item.id)
+		end
+	end
+	task.spawn(Loading.now, props(egg, pets), 60)
+end
+
 function Hatch.show(result: any)
+	if not Env.test then
+		local list = props(result.egg, { result.s })
+		if not Loading.has(list) then
+			Hud.toast(L.t("hatch_wait"))
+			Loading.now(list, 20)
+		end
+	end
 	Hatch.play(function(): any
 		return Hatch.begin(result)
 	end)
@@ -804,6 +842,9 @@ function Hatch.play(make: () -> any)
 		local ok, err = pcall(function()
 			e = (table.remove(queue, 1) :: () -> any)()
 			scene = e
+			if not Env.test then
+				Loading.now({ e.folder, e.rig.model }, 6) -- и то, что нашлось уже на помосте: краски этого зверя
+			end
 			while not e.done do
 				e:step(math.min(task.wait(), 0.1))
 			end

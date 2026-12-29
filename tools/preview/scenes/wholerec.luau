@@ -1,5 +1,5 @@
 -- Весь вход на настоящем Main, после tools/promo/trailer/rec.luau: загрузка, начало, погоня, пропасть, дом. wholerec:0-6 секунды записи.
--- two: дважды замерзает снеговиком, old: тело R6, ru, phone, idle: ни одного нажатия, skip: пропуск в каждой сцене, skip ats3: только в третьей, skip atx: только в пропасти, p2: номер площадки, cost: цена кадра каждой части против погони, sixty/slow: 60 и 24 кадра в секунду в расчёте.
+-- old: тело R6, ru, phone, idle: ни одного нажатия, skip: пропуск в каждой сцене, skip ats3: только в третьей, skip atx: только в пропасти, p2: номер площадки, cost: цена кадра каждой части против погони, sixty/slow: 60 и 24 кадра в секунду в расчёте.
 local arg = "--ARG"
 local from, to = string.match(arg, "([%d%.]+)%-([%d%.]+)")
 from, to = tonumber(from), tonumber(to)
@@ -30,9 +30,8 @@ end
 do
 --MAIN
 end
-local Controls, Intro, Screen, Fall = mod("Controls"), mod("Intro"), mod("IntroScreen"), mod("IntroFall")
+local Controls, Intro, Fall = mod("Controls"), mod("Intro"), mod("IntroFall")
 local idle, skip = string.find(arg, "idle") ~= nil, string.find(arg, "skip") ~= nil
-Intro.auto = not idle
 Controls.read = function()
 	if idle or not s then return { steer = 0, jump = false, nitro = false, duck = false } end
 	local jump, target, near = false, 0, math.huge
@@ -61,7 +60,6 @@ local function count()
 end
 local only = string.match(arg, "at(s%d)") -- ats3: пропуск только в сцене 3, atx: только в пропасти
 if string.find(arg, "atx") then only = "конец" end
-local froze, ice, two = 0, false, string.find(arg, "two") ~= nil
 local calc = if string.find(arg, "sixty") then 2 else 1
 local rate = if string.find(arg, "slow") then 24 else FPS
 for i = 0, math.floor(to * rate + 0.5) do
@@ -69,12 +67,6 @@ for i = 0, math.floor(to * rate + 0.5) do
 	local name = if Intro.active then "s" .. Intro.at() elseif RunView.active then (if s and s.d >= Fall.FROM then "конец" else "погоня") else "лагерь"
 	if name ~= was then table.insert(out, name .. "@" .. string.format("%.1f", at)) was, mark = name, at end
 	if skip and (not only or name == only) and at - mark > 1 and at - mark < 1.05 then if Intro.active then Intro.skip() elseif name == "конец" then RunView.hurry() end end
-	if two and Intro.active and Intro.at() == 3 then -- не отпускает кнопку, пока дважды не станет снеговиком
-		local iced = (Intro.state().frost or 0) > 0.5
-		if iced and not ice then froze += 1 end
-		ice = iced
-		Screen.hold = froze < 2 and Intro.state().w <= 0
-	end
 	local began = os.clock()
 	for _ = 1, calc do tapeClock += 1 / rate / calc _G.Step(1 / rate / calc) end
 	if string.find(arg, "cost") then
@@ -95,7 +87,6 @@ do -- чем кончился вход: игрок свободен, камер�
 	local shown = gui.Camp:FindFirstChildWhichIsA("Frame")
 	table.insert(out, `\nконец: закреплён {r.Anchored}, шаг {h.WalkSpeed}, сидит {h.Sit}, камера {WS.CurrentCamera.CameraType.Name}, лагерь виден {shown ~= nil and shown.Visible}, деталей у головы {hat}`)
 end
-if two then table.insert(out, `снеговиков {froze}`) end
 heard = {}
 for _, name in order do
 	local c, sum = cost[name], 0

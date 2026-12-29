@@ -57,7 +57,7 @@ if veteran then -- начало уже видел: сразу лагерь
 end
 assert(Intro.active, "начало игры не пошло")
 if not works then -- Сервер не ответил: лагерь, камера за игроком, трасса убрана.
-	step(1) Intro.skip() Intro.skip()
+	step(1) Intro.skip()
 	while Intro.active do step(1 / 30) end task.wait(0.1) step(0.1)
 	local left = 0 for _, f in WS.Live:GetChildren() do if string.find(f.Name, "^Chunk") or f.Name == "Den" then left += 1 end end
 	assert(not RunView.active and left == 0 and WS.CurrentCamera.CameraType == Enum.CameraType.Custom and gui.Camp:FindFirstChildWhichIsA("Frame").Visible, `после отказа сервера не лагерь: {left}`)
@@ -71,19 +71,19 @@ assert(hrp().Position.Y < -50, "новый персонаж виден в нач
 assert(not WS.Live:FindFirstChild("Plot_Сосед", true), "сосед вышел, а площадка осталась")
 env.players = { me, guest } step(1) assert(Intro.active and WS.Live:FindFirstChild("Plot_Сосед", true), "второй игрок вошёл во время начала, а площадки нет")
 env.players = { me } step(1)
-Intro.skip() step(0.2) slowest = 0 step(0.5) local calm = slowest slowest = 0
-Intro.auto = true
+Intro.jump(6) step(2.3) slowest = 0 step(0.5) local calm = slowest slowest = 0
+if string.find("--ARG", "skip") then Intro.skip() end
 while Intro.active do step(1 / 30) end
 print(`кадр в конце начала {math.floor(calm * 1000)} мс, кадр стыка {math.floor(slowest * 1000)} мс, свет {math.floor(Lighting.ClockTime * 10) / 10}, небо {Lighting.Air.Decay:ToHex()}`)
 assert(RunView.active and hum().Sit and hum().WalkSpeed == 0 and not hrp().Anchored, `после начала не сел в сани: заезд {RunView.active}, сидит {hum().Sit}, шаг {hum().WalkSpeed}, закреплён {hrp().Anchored}`)
 -- 2. Новичок держит одну клавишу, пока висит доска, и отпускает: в обе стороны без удара.
 local side = if string.find("--ARG", "left") then -1 else 1
-while s.d < 420 do
+while s.d < 480 do
 	step(1 / 30)
 	input.steer = if Lessons.busy() then side else 0
 end
 print(`урок «объезжай», сторона {side}: ударов {crashes}, x {math.floor(s.x)}`)
-assert(crashes == 0, "послушался урока и врезался")
+assert(crashes == 0 and math.abs(s.x) > 4, "послушался урока и врезался")
 -- 3. Гибель в заезде: новый персонаж снова сидит.
 reborn(function() step(0.3) end) step(0.1)
 assert(hum().Sit and hum().WalkSpeed == 0, "возродился в заезде и не сел")

@@ -1,7 +1,6 @@
 --!strict
 -- Яйцо в сцене вылупления: удары, трещины, пробоины, зверь внутри, пауза, взрыв скорлупы и чаша. Описание: docs/hatch.md.
 -- Яйцо с первого кадра стоит из настоящих кусков скорлупы (модели shell_*, режет tools/sculpt/shells.py): удар снимает куски, а в конце разлетаются те же самые, подмены нет.
-local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PetData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PetData"))
 local Rig = require(script.Parent.Rig)
@@ -66,23 +65,7 @@ end
 ---------------------------------------------------------------------------
 -- Сборка
 ---------------------------------------------------------------------------
--- Куски качаются заранее: Loading берёт их последними, а сцена просит ещё раз своё яйцо.
-local asked: { [string]: boolean } = {}
-function Egg.fetch(egg: string)
-	local id = "shell_" .. string.sub(egg, 5)
-	local source = MODELS:FindFirstChild(id)
-	if source and not asked[id] then
-		asked[id] = true
-		task.spawn(function()
-			pcall(function()
-				ContentProvider:PreloadAsync({ source, MODELS:FindFirstChild("hatch_eye") })
-			end)
-		end)
-	end
-end
-
 function Egg.new(e: any)
-	Egg.fetch(e.r.egg)
 	local id = "shell_" .. string.sub(e.r.egg, 5)
 	local source = MODELS:WaitForChild(id)
 	local plan = Shells[e.r.egg]

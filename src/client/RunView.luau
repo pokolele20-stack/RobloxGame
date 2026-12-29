@@ -345,7 +345,6 @@ function RunView.join(l: any)
 	s.d, s.x, s.v = l.d, l.x, l.v
 	phase, dress = "ride", l.dress
 	Guard.join(l.beast.lead, l.beast.x, if l.x < 0 then 1 else -1)
-	Lessons.know("steer")
 	local cam = Env.camera()
 	glide = { t = 0, from = cam.CFrame, fov = cam.FieldOfView }
 	Hud.riding(false)
@@ -439,7 +438,7 @@ local function act(dt: number)
 			IntroFall.press(finale)
 		end
 		Controls.tap = false
-		Screen.ask(if asks then "tap" else nil, L.t("intro_pull"))
+		Screen.ask(if asks then L.t("intro_pull") else nil)
 		Screen.nudge(finale.idle > 1.2)
 		over = IntroFall.step(finale, dt)
 		TrackView.update(s.d, s.t, dt, s, party.front)

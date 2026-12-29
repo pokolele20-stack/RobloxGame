@@ -1,7 +1,8 @@
 --!strict
 -- Мир вокруг сцены вылупления: нарисованное небо с дальним планом по кругу, погода, лучи и то, что загорается вместе с именем зверя.
 -- Чем реже зверь, тем больше: свет с неба, искры по кругу, сияние во всё небо, кометы, у секретных радуга.
-local ContentProvider = game:GetService("ContentProvider")
+local Loading = require(game:GetService("ReplicatedFirst"):WaitForChild("First"):WaitForChild("Loading"))
+local Env = require(script.Parent.Env)
 local Make = require(script.Parent.Make)
 local Rig = require(script.Parent.Rig)
 local Art = require(script.Parent.Art)
@@ -343,26 +344,22 @@ function HatchWorld.step(w: any, dt: number)
 end
 
 -- Картинки мира грузятся заранее: частицы сразу, небо под яйца, которые игроку доступны.
-local warmed: { [string]: boolean } = {}
-function HatchWorld.warm(ids: { string }?)
+function HatchWorld.art(ids: { string }): { Instance }
 	local list = {}
 	for name, id in Art do
-		if warmed[name] then
-			continue
-		end
 		local world = string.match(name, "^(%a+)_[12]$")
-		if (not world and not ids) or (world and ids and table.find(ids, world)) then
+		if not world or table.find(ids, world) then
 			local i = Instance.new("ImageLabel")
 			i.Image = id
 			table.insert(list, i)
-			warmed[name] = true
 		end
 	end
-	task.spawn(function()
-		pcall(function()
-			ContentProvider:PreloadAsync(list)
-		end)
-	end)
+	return list
+end
+function HatchWorld.warm(ids: { string })
+	if not Env.test then
+		task.spawn(Loading.now, HatchWorld.art(ids), 30)
+	end
 end
 
 return HatchWorld

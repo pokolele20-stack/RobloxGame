@@ -13,12 +13,13 @@ local Workspace = game:GetService("Workspace")
 local Loading = {}
 
 local PATIENCE = 8 -- столько с начала входа ждём трассу вернувшегося игрока, когда лагерь вокруг него уже есть
-local LIMIT = 45 -- дальше не держим, даже если файл так и не скачался
-local WORKERS = 16
-local QUIET = 4 -- после входа докачиваем понемногу: игра уже идёт
-local STUCK = 10 -- один зависший файл не держит очередь дольше: остальное грузим дальше, он дойдёт сам
+local LIMIT = 150 -- на случай, если связь пропала совсем. Обычно ждём, пока придёт всё: пустые сани хуже лишних секунд на полосе
+local WORKERS = 32
+local QUIET = 10 -- после входа докачиваем понемногу: игра уже идёт
+local STUCK = 10 -- зависший файл уступает место и просится ещё раз в конце очереди
+local DRESS = 30 -- столько ждём одежду персонажа
 
--- Новичку. FILM: всё, что видно в первой сцене, её ждёт полоса. CAVE: пещера и дорога, качаются, пока сцена идёт. Лагерь догружается, пока он едет.
+-- Новичку. FILM и CAVE: всё, что видно в фильме, его ждёт полоса. Лагерь, первое яйцо и дорога качаются, пока фильм идёт.
 local FILM = { "yeti_king", "egg_snow", "intro_hat", "sled_husky", "inferno_dragon", "astral_leviathan", "spirit_stag", "storm_wolf", "clod_a", "clod_b", "start_gate", "board", "lantern", "flag", "fence",
 	"snow_a", "snow_b", "snow_c", "snow_side", "snow_side2", "snow_bit1", "snow_bit2", "mount_a", "mount_b", "coin", "ramp", "boost", "flag_gold" }
 local CAVE = { "den", "den_face", "den_shell", "den_wall", "den_spike", "den_rock", "sled_start", "chest", "snow_o1", "snow_o2", "snow_r", "snow_s", "snow_big", "snowball", "cave", "nest" }
@@ -35,7 +36,7 @@ local gui: ScreenGui? = nil
 local parts: any = {}
 local held = false
 local began = 0
-local share = { come = 0, first = 0, next = 0, near = 0, rest = 0 } -- доли от 0 до 1
+local share = { come = 0, first = 0, next = 0, near = 0, rest = 0, now = 0 } -- доли от 0 до 1
 local shown = 0
 
 local function box(parent: Instance, x: UDim2, size: UDim2, color: Color3, o: { [string]: any }?): Frame
@@ -221,45 +222,8 @@ local function pin(char: Model)
 	end
 end
 
--- Загружает список по workers штук сразу и двигает свою долю полосы.
-local function fetch(list: { Instance }, key: string, workers: number)
-	local next, done, live = 0, 0, 0
-	for _ = 1, math.min(workers, #list) do
-		live += 1
-		task.spawn(function()
-			while next < #list do
-				next += 1
-				local item, since, came = list[next], os.clock(), false
-				task.spawn(function()
-					for _ = 1, TRIES do
-						local lost = false
-						pcall(ContentProvider.PreloadAsync :: any, ContentProvider, { item }, function(_: string, status: Enum.AssetFetchStatus)
-							lost = lost or status == Enum.AssetFetchStatus.Failure
-						end)
-						if not lost then
-							break
-						end
-						task.wait(0.3)
-					end
-					came = true
-				end)
-				while not came and os.clock() - since < STUCK do
-					task.wait()
-				end
-				done += 1;
-				(share :: any)[key] = math.max((share :: any)[key], done / #list) -- второй проход полосу назад не ведёт
-			end
-			live -= 1
-		end)
-	end
-	while live > 0 do
-		task.wait()
-	end
-	(share :: any)[key] = 1
-end
-
 -- Очередь имён: что нужно до входа (first), трасса своего мира (next), остальное от ближнего к дальнему (rest).
-function Loading.plan(me: any, zones: { any }, names: { string }): ({ string }, { string }, { string })
+function Loading.plan(me: any, zones: { any }, names: { string }, eggs: any): ({ string }, { string }, { string })
 	local first, near, rest = {}, {}, {}
 	local seen: { [string]: boolean } = {}
 	local function put(to: { string }, id: string)
@@ -289,14 +253,25 @@ function Loading.plan(me: any, zones: { any }, names: { string }): ({ string }, 
 			end
 		end
 	end
+	-- Яйцо открывают в первые минуты: скорлупа и все, кто может вылупиться.
+	local function egg(to: { string }, id: string)
+		put(to, "shell_" .. string.sub(id, 5))
+		put(to, "hatch_eye")
+		for _, tier in eggs[id].tiers do
+			for _, item in tier.items do
+				put(to, item.id)
+			end
+		end
+	end
 	local home = 1
 	if me:GetAttribute("Intro") == false then
-		for _, id in FILM do
-			put(first, id)
+		for _, list in { FILM, CAVE } do
+			for _, id in list do
+				put(first, id)
+			end
 		end
-		for _, id in CAVE do
-			put(near, id)
-		end
+		world(near, 1)
+		egg(near, "egg_snow")
 		for _, id in CAMP do
 			put(near, id)
 		end
@@ -317,10 +292,12 @@ function Loading.plan(me: any, zones: { any }, names: { string }): ({ string }, 
 	for id in string.gmatch((me:GetAttribute("Team") :: string?) or "", "([%w_]+):%w+:%d+") do
 		put(first, id)
 	end
-	for egg in string.gmatch((me:GetAttribute("Nests") :: string?) or "", "([%w_]+)@") do
-		put(first, egg)
-	end
 	world(near, home)
+	for id in string.gmatch((me:GetAttribute("Nests") :: string?) or "", "([%w_]+)@") do
+		put(first, id)
+		egg(near, id)
+	end
+	egg(near, "egg_" .. zones[home].id)
 	for _, id in { "coin", "ramp", "boost", "chest", "snowball", "magnet", "shield" } do
 		put(near, id)
 	end
@@ -332,16 +309,119 @@ function Loading.plan(me: any, zones: { any }, names: { string }): ({ string }, 
 	end
 	for i = home + 1, #zones do
 		world(rest, i)
+		egg(rest, "egg_" .. zones[i].id)
 	end
 	for i = home - 1, 1, -1 do
 		world(rest, i)
 	end
 	for _, id in names do
-		if not string.find(id, "^shell_") then
-			put(rest, id)
-		end
+		put(rest, id)
 	end
 	return first, near, rest
+end
+
+-- Что в вещи качается из сети.
+local CONTENT: { [string]: { string } } = {
+	MeshPart = { "MeshId", "TextureID" }, SpecialMesh = { "MeshId", "TextureId" }, Decal = { "Texture" }, Texture = { "Texture" }, Shirt = { "ShirtTemplate" }, Pants = { "PantsTemplate" },
+	ShirtGraphic = { "Graphic" }, SurfaceAppearance = { "ColorMap" }, ParticleEmitter = { "Texture" }, Trail = { "Texture" }, Beam = { "Texture" }, Sound = { "SoundId" }, ImageLabel = { "Image" },
+}
+-- Модель разбирается на файлы: полоса считает файлы, и одна тяжёлая модель не сходит за один зависший файл. Скачанное второй раз не просим.
+local got: { [string]: boolean } = {}
+local function mark(o: Instance, set: { [string]: boolean }): boolean -- true: в наборе такого ещё не было
+	local new = false
+	for _, name in CONTENT[o.ClassName] or {} do
+		local id = (o :: any)[name]
+		if id ~= "" and not got[id] and not set[id] then
+			set[id] = true
+			new = true
+		end
+	end
+	return new
+end
+local function split(list: { Instance }, seen: { [string]: boolean }?): { Instance }
+	local out: { Instance } = {}
+	local met = seen or {}
+	local function take(o: Instance)
+		if mark(o, met) then
+			table.insert(out, o)
+		end
+	end
+	for _, item in list do
+		take(item)
+		for _, o in item:GetDescendants() do
+			take(o)
+		end
+	end
+	return out
+end
+
+-- Загружает список по workers штук сразу и двигает свою долю полосы. Не пришёл или завис: просим ещё, но после остальных.
+local urgent = 0 -- сцена ждёт свои модели прямо сейчас: тихая докачка уступает
+local function fetch(list: { Instance }, key: string, workers: number, quiet: boolean?)
+	local queue, tries = split(list), {} :: { [Instance]: number }
+	local all, next, done, live = #queue, 0, 0, 0
+	for _ = 1, math.min(workers, all) do
+		live += 1
+		task.spawn(function()
+			while next < #queue do
+				if quiet and urgent > 0 then
+					task.wait(0.1)
+					continue
+				end
+				next += 1
+				local item, since = queue[next], os.clock()
+				local good: boolean? = nil
+				task.spawn(function()
+					local fine = true
+					pcall(ContentProvider.PreloadAsync :: any, ContentProvider, { item }, function(_: string, status: Enum.AssetFetchStatus)
+						fine = fine and status ~= Enum.AssetFetchStatus.Failure and status ~= Enum.AssetFetchStatus.TimedOut
+					end)
+					good = fine
+				end)
+				while good == nil and os.clock() - since < STUCK do
+					task.wait()
+				end
+				local n = (tries[item] or 0) + 1
+				tries[item] = n
+				if good then
+					mark(item, got)
+				elseif n < TRIES then
+					table.insert(queue, item)
+					task.wait(0.3)
+					continue
+				end
+				done += 1;
+				(share :: any)[key] = math.max((share :: any)[key], done / all) -- второй проход полосу назад не ведёт
+			end
+			live -= 1
+		end)
+	end
+	while live > 0 do
+		task.wait()
+	end
+	(share :: any)[key] = 1
+end
+
+-- Сцене нужны эти модели: качает их раньше всей остальной очереди и ждёт, но не дольше limit секунд. Скачанное возвращается сразу.
+function Loading.now(list: { Instance }, limit: number)
+	local left = split(list)
+	if #left == 0 then
+		return
+	end
+	local busy, since = true, os.clock()
+	urgent += 1
+	task.spawn(function()
+		fetch(left, "now", WORKERS)
+		busy = false
+	end)
+	while busy and os.clock() - since < limit do
+		task.wait()
+	end
+	urgent -= 1
+end
+-- Уже скачано?
+function Loading.has(list: { Instance }): boolean
+	return #split(list) == 0
 end
 
 local function load()
@@ -364,7 +444,7 @@ local function load()
 		table.insert(names, model.Name)
 	end
 	table.sort(names)
-	local first, near, rest = Loading.plan(player, (require(shared:WaitForChild("Zones")) :: any).list, names)
+	local first, near, rest = Loading.plan(player, (require(shared:WaitForChild("Zones")) :: any).list, names, (require(shared:WaitForChild("Eggs")) :: any).eggs)
 	local seen: { [string]: boolean } = {}
 	local function skin(to: { Instance }, key: string)
 		if palettes[key] and not seen[key] then
@@ -393,46 +473,40 @@ local function load()
 	end
 	fetch(start, "first", WORKERS)
 	if player:GetAttribute("Intro") == false then
-		share.near, share.next = 1, 1 -- новичок лагеря сразу не увидит
+		share.next = 1 -- новичок лагеря сразу не увидит
 	end
 	fetch(files(near), "next", WORKERS)
 	while gui do -- пока экран закрыт, очередь у того, что стоит вокруг
 		task.wait(0.2)
 	end
-	-- Скорлупа яиц кусками, под сотню сеток на яйцо: её никто не ждёт, сцена вылупления просит своё яйцо сама (HatchEgg.fetch).
 	for _, o in files(rest) do
 		table.insert(tail, o)
 	end
 	for key in palettes do
 		skin(tail, key)
 	end
-	for _, id in names do
-		if string.find(id, "^shell_") then
-			table.insert(tail, models:FindFirstChild(id) :: Instance)
-		end
-	end
-	fetch(tail, "rest", QUIET)
+	fetch(tail, "rest", QUIET, true)
 end
 
--- Всё, что стоит в мире на самом деле: лагерь, свои звери, соседи. Повторяет, пока появляется новое.
+-- Всё, что стоит в мире на самом деле: лагерь или фильм, звери, одежда персонажей. Повторяет, пока появляется новое.
 local function around()
 	local seen: { [string]: boolean } = {}
 	repeat
-		local list: { Instance } = {}
-		for _, o in Workspace:GetDescendants() do
-			if o:IsA("MeshPart") then
-				local key = o.MeshId .. o.TextureID
-				if not seen[key] then
-					seen[key] = true
-					table.insert(list, o)
-				end
-			end
-		end
+		local list = split({ Workspace }, seen)
 		fetch(list, "near", WORKERS)
 		for _ = 1, 6 do -- звери строятся по одному за кадр
 			task.wait()
 		end
 	until #list == 0
+end
+
+-- Персонаж приходит раньше своей одежды, а фильм снимает с него копию.
+function Loading.dressed()
+	local player = Players.LocalPlayer
+	local since = os.clock()
+	while not player:HasAppearanceLoaded() and os.clock() - since < DRESS do
+		task.wait()
+	end
 end
 
 function Loading.open()
@@ -461,22 +535,21 @@ function Loading.open()
 	task.spawn(load)
 end
 
--- Ждёт, пока можно начинать. also: построенный интерфейс, его картинки тоже нужны сразу. camp: игрок уже стоит в лагере и увидит его первым.
-function Loading.ready(also: Instance, camp: boolean)
+-- Ждёт, пока можно начинать. also: построенный интерфейс, его картинки тоже нужны сразу. camp: игрок уже стоит в лагере, иначе за экраном построен фильм.
+-- last: последнее дело под экраном, когда всё скачано.
+function Loading.ready(also: Instance, camp: boolean, last: (() -> ())?)
 	if not gui then
 		return
 	end
-	local pictures, world = false, not camp
+	local pictures, world = false, false
 	task.spawn(function()
 		pcall(ContentProvider.PreloadAsync, ContentProvider, { also })
 		pictures = true
 	end)
-	if camp then
-		task.spawn(function()
-			around()
-			world = true
-		end)
-	end
+	task.spawn(function()
+		around()
+		world = true
+	end)
 	while true do
 		local passed = os.clock() - began
 		local enough = pictures and world and share.first == 1
@@ -484,6 +557,9 @@ function Loading.ready(also: Instance, camp: boolean)
 			break
 		end
 		task.wait()
+	end
+	if last then
+		last()
 	end
 	parts.done = true
 	while shown < 1 do

@@ -674,7 +674,7 @@ local function fillNests(player: Player, plot: Plot)
 			post(2.2, 9, at, f) -- яйцо: в гнездо не запрыгнуть
 			local _, label = billboard(Make.anchor(at * CFrame.new(0, 9.4, 0), f), UDim2.fromScale(7.4, 2.2), Vector3.zero)
 			if player == Env.player then
-				HatchWorld.warm({ Zones.list[math.max(1, Eggs.eggs[row.egg].zone)].id })
+				Hatch.warm(row.egg)
 			end
 			local nest: Nest = { rig = Rig.new(row.egg), at = at * CFrame.new(0, 1.2, 0), ready = row.at, label = label }
 			if player == Env.player then
