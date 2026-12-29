@@ -123,6 +123,7 @@ local function measure(id, s, big, side, seed, opt)
 	local rest, moved, air, stats = opt.rest, {}, nil, { high = 0, touch = 99, act = false, moved = 0 }
 	local legs, fly
 	local slip, reachs, hand = {}, {}, -9 -- hand: когда зверь последний раз касался вещи
+	local spring, wave, where = false, {}, {} -- spring: вещь ещё доживает толчок; wave: её скорость за последние полсекунды
 	local hang, base = 0, 0
 	local hop: { any } = {}
 	local rise = opt.rise or {}
@@ -248,7 +249,20 @@ local function measure(id, s, big, side, seed, opt)
 			for bone, v in reachs do if not now[bone] then note("6 не дотянулся", v, 0.45, t, bone) end end
 			reachs = now
 		end
-		-- Вещь тронулась: в этот миг её кто-то касается.
+		-- Вещь тронулась: её касаются или коснулись только что (0,5 с), рядом чихнули или дунули, либо она на пружине и её ход только стихает.
+		local speed, push = 0, t - hand < 0.5
+		for i, p in item.pieces do
+			local cf = p.part.CFrame
+			if where[i] then speed = math.max(speed, (cf.Position - where[i].Position).Magnitude * HZ + (cf.LookVector - where[i].LookVector).Magnitude * HZ) end
+			where[i] = cf
+		end
+		for _, q in pet.doing and pet.doing.scene.cues or {} do
+			if (q[2] == "sneeze" or q[2] == "gust" or q[2] == "howl" or q[2] == "roar") and t - q[1] > -0.05 and t - q[1] < 0.5 then push = true end
+		end
+		local most = 0
+		for _, v in wave do most = math.max(most, v) end
+		spring = push or spring and most > 0.05 and speed <= most * 1.05
+		table.insert(wave, speed) if #wave > 0.5 * HZ then table.remove(wave, 1) end
 		for i, p in item.pieces do
 			local r = rest[i] or { p.part.CFrame, p.part.Size }
 			rest[i] = r
@@ -260,10 +274,7 @@ local function measure(id, s, big, side, seed, opt)
 				local gap = 99
 				for j = 1, n do gap = math.min(gap, (lab.gap(1, 10 + j))) end -- бочка мнётся под шкурой: касания любой части хватает
 				if gap <= 0.3 then hand = t end
-				local why = t - hand < 2.5 -- живая вещь отвечает на касание не сразу: набирает воздух, просыпается
-				for _, q in pet.doing and pet.doing.scene.cues or {} do
-					if (q[2] == "sneeze" or q[2] == "gust" or q[2] == "howl" or q[2] == "roar") and t - q[1] > -0.05 and t - q[1] < 0.5 then why = true end -- сдуло
-				end
+				local why = spring
 				if not why then note("5 вещь тронулась сама", gap, 0.3, t, names[i]) end
 				moved[i] = t
 			elseif d > 0.01 then moved[i] = moved[i] and t elseif moved[i] and t - moved[i] > 0.3 then moved[i] = nil end
