@@ -205,7 +205,88 @@ function Bow.hurry(build: (any) -> any): (any) -> any
 		return scene
 	end
 end
+-- Широкие (йети, тараска) спиной к камере закрывают собой и лапу, и вещь. Стоят к ней вполоборота: весь путь повёрнут вокруг места касания, так что лапа и нос ложатся туда же.
+local WIDE = { yeti_king = 0.52, void_tarasque = 0.52 }
+local function slant(k: any)
+	local a = WIDE[k.s]
+	if not a or k.straight or #k.touches == 0 and next(k.paws) == nil then
+		return
+	end
+	local function away(s: any): boolean
+		return abs(s[2]) + abs(s[3]) > 0.05 or abs(s.yaw or 0) > 0.05
+	end
+	local first, last = nil :: number?, 0
+	for i, s in k.stops do
+		if away(s) then
+			first, last = first or i, i
+		end
+	end
+	if not first then
+		return
+	end
+	local c = k:at(0, 0, 0)
+	local pivot, near = V3(c.X, 0, c.Z), nil :: any
+	for i = first, last do
+		local s = k.stops[i]
+		if not near or s[3] < near[3] then
+			near = s
+		end
+	end
+	pivot = V3(near[2], 0, near[3]) + (pivot - V3(near[2], 0, near[3])) * 0.75
+	-- Хозяин смотрит от калитки (ось двора +z): мордой повернулся к нему.
+	local side = k.info.spot.RightVector.Z
+	local own = if abs(side) < 0.2 then k.dir elseif side > 0 then -1 else 1
+	for _, d in { own, -own } do
+		local turn = A(0, a * d, 0)
+		local p = pivot + turn * (V3(near[2], 0, near[3]) - pivot)
+		if Kit.free(k.info, p.X, p.Z, near.yaw + a * d) then
+			for i = first, last do
+				local s = k.stops[i]
+				local q = pivot + turn * (V3(s[2], 0, s[3]) - pivot)
+				s[2], s[3], s.yaw = q.X, q.Z, (s.yaw or 0) + a * d
+			end
+			return
+		end
+	end
+end
+-- Последняя точка: сцена кончилась раньше дела, и зверь не стоит столбом, а оглядывается на вещь по-своему.
+local LAST: { [string]: any } = {
+	brave = { chest = 0.16, neck = 0.14, ears = 0.3, tail = 0.4, beat = 0.25 },
+	naughty = { lift = -0.05, neck = -0.12, tilt = 0.3, ears = 0.45, tail = 0.8, whip = 0.3 },
+	shy = { slide = 0.05, lift = -0.03, neck = 0.1, ears = -0.5, tail = -0.35 },
+	sleepy = { neck = -0.14, head = 0.2, jaw = -0.5, ears = -0.3, lift = -0.025 },
+	proud = { neck = 0.24, head = -0.1, tilt = -0.12, tail = 0.45, ears = 0.2 },
+	kind = { tilt = 0.32, neck = 0.05, ears = 0.35, tail = 0.5 },
+	stern = { neck = -0.12, head = -0.14, ears = 0.25, chest = 0.05 },
+}
+local function coda(k: any)
+	local n = #k.stops
+	if not k.ended or n < 2 then
+		return
+	end
+	local a = k.ended - 0.75 -- встряхнулся на месте и тут же смотрит, что натворил
+	for i = n, 2, -1 do -- разворачивался к вещи: голова ищет её, только когда тело довернулось, иначе морды метут по ней
+		if abs((k.stops[i].yaw or 0) - (k.stops[i - 1].yaw or 0)) > 0.6 then
+			a = max(a, k.stops[i][1] - 0.05)
+			break
+		end
+	end
+	local b = min(max(k.long, k.full), a + 2)
+	local d = b - a
+	if d < 0.7 then
+		return
+	end
+	k:look(a, "thing", 0.95)
+	local pose = table.clone(LAST[k.temper] or LAST.kind)
+	if k.kind == "heavy" or k.kind == "low" then -- корпус тяжёлый: говорит головой и хвостом
+		pose.lift, pose.slide, pose.chest = nil, nil, nil
+	end
+	k:pose(a, a + 0.3 * d, a + 0.6 * d, b, pose)
+	k:look(a + 0.62 * d, "owner", 0.95)
+end
 function Bow.done(k: any): any
+	slant(k)
+	coda(k)
 	Bow.fit(k)
 	return k:done()
 end
