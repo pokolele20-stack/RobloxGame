@@ -3,6 +3,7 @@
 -- Всё держит своё состояние только внутри step: пропустил кадр или зашёл посреди сцены, пружина сама догонит.
 local Fx = require(script.Parent.Parent.Fx)
 local Hull = require(script.Parent.Hull)
+local Kit = require(script.Parent.Kit)
 
 local CF, V3 = CFrame.new, Vector3.new
 local sqrt, min, max, clamp, exp, sin, abs = math.sqrt, math.min, math.max, math.clamp, math.exp, math.sin, math.abs
@@ -94,6 +95,75 @@ function Touch.front(k: any, top: number, wide: number): number
 		end
 	end
 	return far
+end
+
+-- Лёг, сел или катится: туловище повёрнуто на turn(t) вокруг своей середины (добавляется к кости Body) и лежит ровно на опоре, стопы держит foot.
+-- a..b ложится, c..d встаёт. foot(l, t, w, body): где стопа в осях сцены (body: повёрнутое туловище на опоре, body * точка модели), nil: стоит на своём месте. lean(l): наклон стопы. skin: узор костей, кроме туловища, на которых лежит, deep: ещё ниже (парящий сам висит чуть выше места). Возвращает вес и body(t).
+function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (number) -> Vector3, foot: ((any, number, number, CFrame) -> Vector3?)?, lean: ((any) -> number)?, skin: string?, deep: number?): ((number) -> number, (number) -> CFrame)
+	local rig = k.rig
+	local pivot = rig.nodes[rig.index.Body].home
+	local list = {}
+	for bone, points in hull(k.s) do
+		local i = rig.index[bone]
+		if i and (string.find(bone, "^Body") or string.find(bone, "^Chest") or string.find(bone, "^Shell") or string.find(bone, "^Hips") or string.find(bone, "^Back") or string.find(bone, "^Hump") or skin and string.find(bone, skin)) then
+			for _, p in points do
+				table.insert(list, rig.nodes[i].home + p * rig.scale - pivot)
+			end
+		end
+	end
+	local function spin(v: Vector3): CFrame
+		return CFrame.fromEulerAnglesYXZ(v.X, v.Y, v.Z)
+	end
+	local seen: { [number]: number } = {}
+	local function low(v: Vector3): number
+		local key = math.round(v.X * 1000) + math.round(v.Z * 1000) * 1e5
+		if not seen[key] then
+			local y, m = 1e9, spin(v)
+			for _, p in list do
+				y = min(y, (m * p).Y)
+			end
+			seen[key] = y + pivot.Y
+		end
+		return seen[key]
+	end
+	local function weight(t: number): number
+		return Kit.hill(t, a, b, c, d)
+	end
+	k:raw(function(t: number, out: { [string]: Vector3 })
+		local w = weight(t)
+		if w > 0 then
+			out.Body = (out.Body or Vector3.zero) + turn(t) * w
+		end
+	end)
+	local before = k.over
+	k.over = function(t: number, p: any)
+		if before then
+			before(t, p)
+		end
+		local w = weight(t)
+		if w > 0 then
+			p.at += V3(0, ((deep or 0) - low(turn(t) * w)) * w, 0)
+		end
+	end
+	local function body(t: number): CFrame
+		return k.path(t).at * CF(pivot) * spin(turn(t) * weight(t)) * CF(-pivot)
+	end
+	for _, l in k.legs do
+		if not l.front or l.down or #k.legs > 2 then
+			local function at(t: number): Vector3
+				local w = weight(t)
+				local here = k.path(t).at
+				local p = here * V3(l.a.X, 0, l.a.Z)
+				local rest = V3(p.X, p.Y + low(turn(t) * w) * w, p.Z)
+				local to = if foot then foot(l, t, w, body(t)) else nil
+				return if to then rest:Lerp(to, w) else rest
+			end
+			local tip = if lean then lean(l) else 0
+			k.paws[l.name] = k.paws[l.name] or {}
+			table.insert(k.paws[l.name], { from = a, to = d, l = l, loose = weight, points = { { a, at, 0 }, { b, at, tip }, { c, at, tip }, { d, at, 0 } } })
+		end
+	end
+	return weight, body
 end
 
 -- Столб на пружине. pivot: ось внизу (оси сцены), long: высота от оси, r: радиус. lean(t): куда он сам хочет стоять (синусы наклона по x и z), nil: прямо.

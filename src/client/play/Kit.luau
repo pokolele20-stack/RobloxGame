@@ -793,7 +793,7 @@ function K:done(): any
 					local arc = if next and was[1] ~= q.from then 0 else 4 * u * (1 - u) * 0.06 * self.len
 					local p = a:Lerp(b, u) + V3(0, arc, 0)
 					grip = grip or {}
-					;(grip :: any)[name] = { own * p, was[3] + (to[3] - was[3]) * u, 1 }
+					;(grip :: any)[name] = { own * p, was[3] + (to[3] - was[3]) * u, 1, if q.loose then q.loose(t) else nil }
 				end
 			end
 		end
