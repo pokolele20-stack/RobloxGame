@@ -24,6 +24,7 @@ return {
 		local hits: { { number } } = {}
 		-- Маятник: сила в радианах, один удар догоняет другой. over: полный оборот за сколько секунд.
 		local over: { number }? = nil
+		local twirl: { number }? = nil
 		local function swing0(t: number): number
 			local a = 0
 			for _, q in hits do
@@ -75,7 +76,12 @@ return {
 					hum += q[2] * sin(75 * u) * exp(-1.8 * u)
 				end
 			end
-			return A(face * swing(t), 0, 0) * CF(0.12 * hum, 0, 0), V3(1 + 0.05 * hum, 1 - 0.05 * hum, 1)
+			local spin = 0
+			if twirl and t > twirl[1] then
+				local u = min(1, (t - twirl[1]) / twirl[2])
+				spin = 4 * pi * (1 - (1 - u) ^ 2.2)
+			end
+			return A(face * swing(t), spin, 0) * CF(0.12 * hum, 0, 0), V3(1 + 0.05 * hum, 1 - 0.05 * hum, 1)
 		end)
 		-- Место на диске, когда он качнулся (оси сцены), y от середины.
 		local function disc(t: number, y: number, x: number): Vector3
@@ -104,6 +110,30 @@ return {
 			k:pose(a, a + 0.06, b - 0.3, b, { ears = 0.9, flash = 0.5, jaw = -0.2 })
 		end
 		local goal = own * V3(0, clamp(k:tip("nose").Y * 0.8, 2.4, MID + 0.6), face * THICK)
+		if k.big and abs(p.X) > 1.3 * abs(p.Z) then
+			-- Великан пришёл сбоку: обходить крошечные воротца лень, тюкнул столбик. Рама накренилась, солнце на верёвках закрутилось волчком.
+			local side = if p.X > 0 then 1 else -1
+			local flank = own:VectorToWorldSpace(V3(side, 0, 0))
+			local turn = math.atan2(flank.X, flank.Z)
+			local pole = own * V3(side * 5.05, 5.6, 0)
+			local x, z = Acts.stand(k, "nose", pole + flank * 0.9, turn, 9, 0.85)
+			local ready = Acts.walk(k, t, x, z, 1, 1, turn)
+			k:touch("nose", ready - 0.3, ready + 0.15, ready + 0.5, ready + 0.7, pole + flank * 1.1, 0.7)
+			k:pose(ready, ready + 0.2, ready + 0.45, ready + 0.65, { tilt = 0.3 * k.dir, ears = 0.5 })
+			local on = Acts.strike(k, ready + 0.55, pole, turn, 9, 0.6)
+			local body = Acts.thing(k, "Body")
+			body.lean(on, -flank, 0.3, 11, 2.2)
+			twirl = { on, 1.5 }
+			bom(on, 1.2)
+			hum(on + 0.05, on + 0.9, 0.6)
+			local s = Acts.startle(k, on + 0.28, 0.5)
+			k:look(on + 0.2, "thing", 0.9)
+			k:curve(on + 0.7, on + 1.5, "look", function(now: number): number -- голова ходит за волчком
+				return 0.22 * sin(9 * (now - on)) * hill(now, on + 0.7, on + 0.85, on + 1.3, on + 1.5)
+			end)
+			k:finish(s + 0.75)
+			return k:done()
+		end
 		if k.big then
 			-- Великан: наклонился, рассмотрел себя, щёлкнул. Солнце крутанулось вокруг перекладины и тюкнуло его.
 			local x, z = Acts.stand(k, "nose", goal + out * 0.8, yaw, 9, 0.85)
@@ -155,6 +185,11 @@ return {
 		end
 		local y = goal.Y - MID
 		local spot = disc(0, y, 0)
+		if abs((yaw + pi) % (2 * pi) - pi) > 0.6 then -- сперва обошёл раму поодаль, потом шагнул к диску
+			local tool = V3(0, 0, max(1.2, -k.foot.front + 2.6))
+			local far = spot + out * tool.Z
+			t = Acts.walk(k, t, far.X, far.Z, 1, 1, yaw) - 0.1
+		end
 		local on, how = Acts.strike(k, t, spot, yaw, 9, 1)
 		local power = clamp(0.24 + 0.014 * k.h, 0.26, 0.5)
 		table.insert(hits, { on, power })
