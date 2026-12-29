@@ -1,5 +1,6 @@
 --!strict
 -- Душ-мамонтёнок: ткнул в бок, он охнул, сплющился и пустил из хобота струю на того, кто ткнул. Каждое тело моется по-своему. Большому струя приходится в один нос.
+local Bow = require(script.Parent.Bow)
 local Craft = require(script.Parent.Craft)
 local Bits = require(script.Parent.Bits)
 local Kit = require(script.Parent.Kit)
@@ -150,7 +151,7 @@ local function dry(k: any, b: any, t: number): any
 	b:spray(t + 0.1, t + 0.7, 0.12, function()
 		return b:tip("back")
 	end, 8, "water", { speed = 17, spread = 80 })
-	return k:done()
+	return Bow.done(k)
 end
 
 local function normal(k: any, b: any): any
@@ -208,8 +209,9 @@ end
 local function yeti(k: any, b: any): any
 	local t = 0.15 * Craft.notice(k)
 	local LEAN = 0.6
+	k.straight = true -- лежит на вещи спиной, поворачивать его нельзя
 	local h = k:spin(t, 0, Craft.rump(k, LEAN) - 0.1, pi * 0.98 * k.dir) + 0.45
-	local rub = 0.95 + 0.4 * (k.tight or 1)
+	local rub = 0.95 + 0.4 * Craft.calm(k)
 	local shot, z = h + rub, h + rub + 0.6
 	local beat = 0.42
 	local function scrub(now: number): number -- вверх-вниз
@@ -253,7 +255,7 @@ local function yeti(k: any, b: any): any
 		return b:tip("back")
 	end, 6, "snow", { speed = 10 + 0.5 * k.h, spread = 90 })
 	k:finish(k:go(on + 0.7, 0, 0.06 * k.h, pi * 0.6 * k.dir, 1.3)) -- отошёл от душа и только тогда разворачивается
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Выросший йети берёт душ двумя лапами, как лейку, и поливает себе морду.
@@ -264,7 +266,7 @@ local function kettle(k: any, b: any): any
 	local go, F, W = Craft.beside(k, t, clamp(c.Z + 1.6 - l.a.Z - 0.15 * k.len, -0.35 * k.h, 0.3 * k.h), c)
 	local h = go + 0.4
 	local up = h + 0.65
-	local shot, z = up, up + 0.75 + 0.7 * (k.tight or 1)
+	local shot, z = up, up + 0.75 + 0.7 * Craft.calm(k)
 	local down = z + 0.65
 	local rest: CFrame = k.thing
 	local function held(now: number): CFrame
@@ -311,7 +313,7 @@ local function kettle(k: any, b: any): any
 	b:spray(down + 0.3, down + 0.9, 0.12, function()
 		return b:tip("brow")
 	end, 8, "water", { speed = 20, spread = 80, size = 1.3 })
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Большой: ткнул, а оттуда капля. Наклонился поглядеть, что там, и получил всю струю в нос.

@@ -1,5 +1,6 @@
 --!strict
 -- Большая миска: у каждого тела свой способ достать еду, а миска от этого качается, плещет и подбрасывает куски. Лапы стоят на снегу, в миску лезет только морда, лапа или хобот.
+local Bow = require(script.Parent.Bow)
 local Craft = require(script.Parent.Craft)
 local Bits = require(script.Parent.Bits)
 local Kit = require(script.Parent.Kit)
@@ -58,12 +59,12 @@ local function done(k: any, b: any, t: number, chews: number): any
 		k:pose(a + 0.2, a + 0.3, a + 0.6, a + 0.8, { shut = 1, ears = -0.6, neck = 0.1 })
 		k:move("shake", a + 0.75, 0.7, 0.6)
 		k:finish(max(a + 1.1, Craft.back(k, a + 1.4)))
-		return k:done()
+		return Bow.done(k)
 	end
 	local home = Craft.back(k, t + 0.1)
 	local free = Bits.chew(k, t, math.clamp(math.floor((k.long - t - 0.95) / (0.24 + 0.006 * k.h)), 1, chews)) -- дожёвывает, сколько есть времени
 	k:finish(max(free, home))
-	return k:done()
+	return Bow.done(k)
 end
 
 local SCENE: { [string]: (any, any) -> any } = {}
@@ -295,7 +296,7 @@ function SCENE.hand(k: any, b: any): any
 		return b:bite()
 	end, 6, "steam")
 	k:finish(max(down + 0.6, Craft.back(k, down + 0.3)))
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Клюв: выдернул рыбу за хвост, запрокинул голову, подкинул, поймал, проглотил волной по шее.
@@ -344,7 +345,7 @@ function SCENE.bird(k: any, b: any): any
 	k:pose(z + 0.2, z + 0.36, z + 0.4, z + 0.7, { neck = -0.16, chest = 0.06, shut = 1 })
 	k:move("flare", z + 0.35, 1, 0.55)
 	k:finish(max(z + 0.7, Craft.back(k, z + 0.3)))
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Парящий: нырнул мордой в похлёбку, всплеск стеной, вынырнул с куском на носу, бочка, проглотил.
@@ -441,7 +442,7 @@ local function yeti(k: any, b: any): any
 	local go, F, W = Craft.beside(k, t, clamp(c.Z + 0.9 - l.a.Z - 0.15 * k.len, -0.35 * k.h, 0.3 * k.h), c)
 	local h = go + 0.4
 	local up = h + 0.6
-	local z = up + 0.6 + 0.7 * (k.tight or 1)
+	local z = up + 0.6 + 0.7 * Craft.calm(k)
 	local down = z + 0.6
 	local rest = CF(c.X, 0, c.Z)
 	local spin = k.thing.Rotation
@@ -487,7 +488,7 @@ local function yeti(k: any, b: any): any
 	b:lick(down + 0.25, down + 0.75)
 	k:move("yard_wag", down + 0.3, 0.8, 0.6)
 	k:finish(max(down + 0.5, Craft.back(k, down + 0.4)))
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Прыгун: обеими лапками надавил на край, кусок улетел выше головы, подпрыгнул и снял его с неба.
@@ -559,7 +560,7 @@ local function giant(k: any, b: any): any
 	b:burst(land, V3(0, 0.4, c.Z), 14, "snow")
 	k:pose(land, land + 0.1, land + 0.15, land + 0.5, { ears = -0.5, neck = 0.08, lift = -0.015 })
 	k:finish(max(land + 0.35, Craft.back(k, off + 0.25)))
-	local scene = k:done()
+	local scene = Bow.done(k)
 	local rate = scene.ended / k.ended -- длинную сцену основа играет живее
 	scene.worn = { Body = true, a = h * rate, b = land * rate }
 	return scene
@@ -569,7 +570,8 @@ end
 local function roarer(k: any, b: any): any
 	local t = 0.4 * Craft.notice(k)
 	local c = k:at(0, 0, 0)
-	local go = Craft.walk(k, t, 0.03 * k.h, 0.35 * c)
+	k.aslant = true
+	local go = Craft.walk(k, t, 0.03 * k.h)
 	local r = go + 0.62 -- рык
 	k:look(go - 0.2, "", 0)
 	k:pose(go - 0.2, r - 0.15, r - 0.1, r + 0.06, { neck = 0.42, head = 0.14, pitch = 0.05, slide = 0.05, chest = 0.06, ears = 0.5, tail = 0.3 }) -- набрал воздуха
@@ -626,7 +628,7 @@ local function roarer(k: any, b: any): any
 		return b:bite()
 	end, 8, "steam", { size = 0.07 * k.h, speed = 14 })
 	k:finish(max(z + 0.9, Craft.back(k, z + 0.35)))
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Любимец: волк. Поймал мясо, учуял что-то на дне, роет носом, и оттуда вылетает кость с него длиной.
@@ -673,7 +675,7 @@ local function wolf(k: any, b: any): any
 	k:look(y + 0.5, "owner", 0.9)
 	k:pose(y + 0.5, y + 0.75, hold, hold + 0.4, { neck = 0.14, ears = 0.5, chest = 0.05 }) -- гордо показывает
 	k:finish(hold)
-	return k:done()
+	return Bow.done(k)
 end
 
 return {

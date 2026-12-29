@@ -1,5 +1,6 @@
 --!strict
 -- Печка-бубличница: пузатая, с усами и трубой. Ткнут в бок, она надуется, усы завертятся, и из трубы вылетает бублик. Дальше каждый ловит его по-своему (Ways).
+local Bow = require(script.Parent.Bow)
 local Craft = require(script.Parent.Craft)
 local Bits = require(script.Parent.Bits)
 local Kit = require(script.Parent.Kit)
@@ -218,7 +219,7 @@ local function plug(k: any, b: any, plan: any): any
 		k:glide(go, 0, plan.y + 0.1 * k.h, plan.z + 0.08 * k.h)
 		k:glide(go + 0.45, 0, plan.y, plan.z)
 	else
-		go = Craft.walk(k, t, plan.z, c)
+		go = Craft.walk(k, t, plan.z)
 	end
 	local h = go + 0.45
 	local free = h + 1.15
@@ -277,7 +278,7 @@ local function stomp(k: any, b: any): any
 	end
 	k:cue(h, "thud", 1.5)
 	k:snow(h, V3(0, 0, z0 - 0.3 * k.h), 0.25 * k.h, 1)
-	local pops = { h + 0.32, h + 0.56, h + 0.8 }
+	local pops = { h + 0.52, h + 0.76, h + 1 }
 	local top = alive(k, { hits = { { h + 0.05, 0.6 } }, pops = pops })
 	k:look(h, "", 0)
 	local last = 0

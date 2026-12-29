@@ -5,6 +5,7 @@
 --   Ways.start(k, t, power)    отпрянул
 --   Ways.shed(k, b, t, look)   конец сцены: отряхнулся, look летит во все стороны
 --   Ways.fed(k, b, t, chews)   конец сцены: дожевал
+local Bow = require(script.Parent.Bow)
 local Craft = require(script.Parent.Craft)
 local Bits = require(script.Parent.Bits)
 local Kit = require(script.Parent.Kit)
@@ -21,7 +22,7 @@ function Ways.fed(k: any, _: any, t: number, chews: number?): any
 	local home = Craft.back(k, t + 0.1)
 	local free = Bits.chew(k, t, clamp(floor((k.long - t - 0.95) / (0.24 + 0.006 * k.h)), 1, chews or 3))
 	k:finish(max(free, home))
-	return k:done()
+	return Bow.done(k)
 end
 function Ways.shed(k: any, b: any, t: number, look: string?): any
 	k:finish(max(t, Craft.back(k, t - 0.3)))
@@ -30,7 +31,7 @@ function Ways.shed(k: any, b: any, t: number, look: string?): any
 			return b:tip("back")
 		end, 6, look, { spread = 80 })
 	end
-	return k:done()
+	return Bow.done(k)
 end
 
 ---------------------------------------------------------------------------

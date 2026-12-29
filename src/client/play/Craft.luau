@@ -2,6 +2,8 @@
 -- Приёмы сцен у вещей: чем этот зверь трогает вещь, где для этого встаёт и как наклоняется. Лапы при этом стоят на снегу.
 --   local s = Craft.skin(k)                       поверхность вещи: s(y) на какой глубине сцены она со стороны зверя на высоте y
 --   local m = Craft.bump(k, t, { y = 3 })         подошёл, замахнулся, ткнул. m.hit миг касания, m.free когда отпустил, m.p место
+local Acting = require(script.Parent.Parent.Acting)
+local Bow = require(script.Parent.Bow)
 local Hull = require(script.Parent.Hull)
 local Kit = require(script.Parent.Kit)
 local Skins = require(script.Parent.Skins)
@@ -122,7 +124,7 @@ Craft.HANG = HANG
 
 -- Как достать точкой тела до goal (оси сцены): где встать, насколько наклониться и присесть, чтобы больше ничем вещь не задеть. Шею гнёт так же, как потом Reach.
 -- soft: насколько в неё можно уйти. Парящий поднимается сам: y.
-export type Plan = { point: string, z: number, y: number, tilt: number, cost: number, deep: number, chain: { string }, drop: number }
+export type Plan = { miss: number?, point: string, z: number, y: number, tilt: number, cost: number, deep: number, chain: { string }, drop: number }
 local PASS = { 0.4, 0.4, 0.75, 0.75, 1 }
 function Craft.plan(k: any, point: string, goal: Vector3, soft: number?, most: number?): Plan
 	local skin, c = Craft.skin(k), k:at(0, 0, 0)
@@ -227,7 +229,7 @@ function Craft.plan(k: any, point: string, goal: Vector3, soft: number?, most: n
 				end
 				v += 4 * max(0, deepest + 0.15 - (soft or 0)) + 14 * under + 8 * max(0, toes) -- нога в вещи не стоит никогда
 				if v < cost then
-					cost, best = v, { point = point, z = z, y = y + hang, tilt = a, cost = v, deep = deepest, chain = list, drop = if air then 0 else 0.05 * low }
+					cost, best = v, { miss = miss, point = point, z = z, y = y + hang, tilt = a, cost = v, deep = deepest, chain = list, drop = if air then 0 else 0.05 * low }
 				end
 			end
 		end
@@ -278,6 +280,7 @@ function Craft.lay(k: any, point: string, plan: Plan, a: number, hit: number, c:
 	k:pose(a, hit, c, d, { pitch = plan.tilt, hinge = -1, lift = -plan.drop })
 	k:touch(point, a, hit, c, d, where, most or 0.8)
 	k.touches[#k.touches].chain = plan.chain
+	k.touches[#k.touches].own = (plan.miss or 0) < 0.6 and k.s ~= "toxic_angler" -- наклон уже подобран с оглядкой на снег и на саму вещь
 end
 
 -- Чем этот зверь любит трогать вещи: первое в списке ближе к его повадке, если неудобно, берёт следующее.
@@ -403,7 +406,7 @@ function Craft.notice(k: any): number
 	if k.s == "magma_therizino" and k.info.thing.id ~= "bowl" then
 		tuck(k)
 	end
-	return k:notice(true) * (k.tight or 1)
+	return k:notice(true)
 end
 -- Дорога точки: { { секунда, место или f(t) }, ... }, между ними плавно, дугой вверх на up.
 function Craft.route(list: { { any } }, up: number?): (number) -> Vector3
@@ -442,13 +445,10 @@ function Craft.rump(k: any, tilt: number): number
 	end
 	return c.Z + z
 end
--- Широкие (йети, тараска) стоят к вещи боком на полчетверти: иначе она пропадает за их же грудью. Поворот вокруг места касания p: достают так же, как прямо.
-local ASKEW: { [string]: number } = { yeti_king = 0.52, void_tarasque = 0.5 }
-function Craft.askew(k: any, z: number, p: Vector3): (number, number, number) -- yaw, x, z
-	local w = (ASKEW[k.s] or 0) * (if k.big then 0.85 else 1)
-	if w == 0 then
-		return 0, 0, z
-	end
+-- Вполоборота широких ставит Bow.done, повернув готовую дорогу. Но когда йети держит вещь на весу, вместе с ним надо повернуть и её: такая сцена поворачивается сама с начала.
+local function askew(k: any, z: number, p: Vector3): (number, number, number) -- yaw, x, z
+	local w = if k.big then 0.44 else 0.52
+	k.straight = true
 	local open = if (k.info.spot:Inverse() * V3(0, 0, 0)).X > 0 then -1 else 1 -- лицом к середине двора: там стоит хозяин
 	for _, s in { open, 0.6 * open, -0.6 * open } do
 		local x, far = sin(w * s) * (z - p.Z), p.Z + cos(w) * (z - p.Z)
@@ -458,7 +458,15 @@ function Craft.askew(k: any, z: number, p: Vector3): (number, number, number) --
 	end
 	return 0, 0, z
 end
--- Где и как он сейчас стоит: из «перед собой» в оси сцены.
+-- Где он стоит в секунду t: из «перед собой» в оси сцены. Для мест, которые спрашивают уже во время сцены.
+function Craft.at(k: any, t: number): CFrame
+	return (k.path or Acting.path(k.stops))(t).at
+end
+-- Насколько можно не спешить: 1 времени вдоволь, меньше: сцену собирают короче (Bow.hurry).
+function Craft.calm(k: any): number
+	return 1 - 0.75 * (k.hurry or 0)
+end
+-- Где он остановился, пока сцена ещё собирается.
 function Craft.here(k: any): CFrame
 	local s = k:last()
 	return CF(s[2], s.y or 0, s[3]) * A(0, s.yaw or 0, 0)
@@ -473,23 +481,19 @@ function Craft.squat(k: any, a: number, b: number, c: number, d: number)
 end
 -- Подошёл боком к предмету с серединой p, который возьмёт в лапы. F переводит «как стоял бы прямо» в оси сцены, W только поворот.
 function Craft.beside(k: any, t: number, z: number, p: Vector3): (number, CFrame, CFrame)
-	local w = Craft.askew(k, z, p)
+	local w, x, far = askew(k, z, p)
 	local W = A(0, w, 0)
-	return Craft.walk(k, t, z, p), CF(p) * W * CF(-p), W
+	return k:go(t, x, far, w, 1.1), CF(p) * W * CF(-p), W
 end
 -- Идёт к точке по прямой. Крупному нужен шаг спокойнее, иначе он приседает на вытянутых ногах.
-local function walk(k: any, t: number, z: number, p: Vector3?): number
+local function walk(k: any, t: number, z: number): number
 	if k.kind == "hop" then -- прыгун шагом не ходит: скок
 		if abs(z - k:last()[3]) < 0.4 then
 			return k:last()[1]
 		end
 		return k:leap(t, 0, z, 0, 0.5 + 0.05 * k.h) + 0.12
 	end
-	local yaw, x = 0, 0
-	if p then
-		yaw, x, z = Craft.askew(k, z, p)
-	end
-	return k:go(t, x, z, yaw, (if k.s == "yeti_king" then 1.1 elseif k.big or k.kind == "heavy" then 0.8 else 0.95) / (0.4 + 0.6 * (k.tight or 1)))
+	return k:go(t, 0, z, 0, if k.s == "yeti_king" then 1.1 elseif k.s == "celestial_qilin" then 0.6 elseif k.big or k.kind == "heavy" then 0.8 else 0.95)
 end
 Craft.walk = walk
 -- Конец сцены: возвращается на место шагом, пока дожёвывает или радуется, потом отдача.
@@ -505,22 +509,8 @@ function Craft.back(k: any, t: number): number
 	end
 	return walk(k, t, 0)
 end
--- Сцена, которая сама укладывается во время дела: длинную собирает заново, торопясь.
-function Craft.scene(build: (any) -> any): (any) -> any
-	return function(k: any): any
-		local scene = build(k)
-		for _, tight in { 0.75, 0.5, 0.25 } do
-			if k.ended == nil or k.ended <= k.long * 1.12 then
-				break
-			end
-			local own = Kit.new(k.info, k.lead)
-			own.tight = tight
-			scene = build(own)
-			k.ended = own.ended
-		end
-		return scene
-	end
-end
+-- Сборщик сцены: длинную Bow собирает заново короче.
+Craft.scene = Bow.hurry
 
 -- y..top: на каких высотах можно трогать, берёт удобнейшую.
 export type Bump = { y: number, top: number?, ways: { string }?, hold: number?, depth: number?, r: number?, soft: number?, flat: boolean?, where: ((number, number) -> Vector3)?, wind: number? }
@@ -568,7 +558,7 @@ end
 function Craft.bump(k: any, t: number, o: Bump): any
 	local c = k:at(0, 0, 0)
 	local hold = o.hold or 0.1
-	local wind = ((o.wind or 0.36) + 0.008 * k.h) * (0.6 + 0.4 * (k.tight or 1))
+	local wind = ((o.wind or 0.36) + 0.008 * k.h) * (0.6 + 0.4 * Craft.calm(k))
 	local plan, p = Craft.find(k, o)
 	local where = o.where or function(_: number, x: number): Vector3
 		return p + V3(x, 0, 0)
@@ -576,7 +566,7 @@ function Craft.bump(k: any, t: number, o: Bump): any
 	local out: any
 	if not o.where then
 		where = function(_: number, x: number): Vector3
-			return p + A(0, out.yaw or 0, 0) * V3(x, 0, 0)
+			return p + V3(x, 0, 0)
 		end
 	end
 	out = { tool = plan.point, p = p, z = plan.z, cost = plan.cost, deep = plan.deep, chain = plan.chain, tilt = plan.tilt }
@@ -586,8 +576,7 @@ function Craft.bump(k: any, t: number, o: Bump): any
 		go = t + 0.5 + 0.008 * k.h
 		k:glide(go, 0, plan.y + 0.04 * k.h, plan.z + 0.12 * k.h)
 	else
-		go = walk(k, t, plan.z, p)
-		out.yaw = Craft.askew(k, plan.z, p)
+		go = walk(k, t, plan.z)
 	end
 	local hit = go + wind + 0.08
 	local free = hit + hold
@@ -618,6 +607,7 @@ function Craft.bump(k: any, t: number, o: Bump): any
 				return where(now, x)
 			end, if k.kind == "tent" then 1.5 else 0.85)
 			k.touches[#k.touches].chain = chain(k, name)
+			k.touches[#k.touches].own = (plan.miss or 0) < 0.6 and k.s ~= "toxic_angler"
 		end
 	end
 	k:pose(go - 0.1, hit - 0.24, hit - 0.2, hit, { slide = 0.04, neck = 0.12, ears = -0.4, arms = if both then 0.5 else 0 }) -- отвёл назад
@@ -629,13 +619,11 @@ end
 function Craft.slam(k: any, t: number, o: Bump): any
 	local skin, c = Craft.skin(k), k:at(0, 0, 0)
 	local p = V3(0, o.y, c.Z + (o.r or skin(o.y) - (o.depth or 0)))
-	local turn = CFrame.identity
 	local where = o.where or function(_: number, x: number): Vector3
-		return p + turn * V3(x, 0, 0)
+		return p + V3(x, 0, 0)
 	end
 	local plan = pawplan(k, p, o.soft)
-	local go = walk(k, t, plan.z, p)
-	turn = A(0, (Craft.askew(k, plan.z, p)), 0)
+	local go = walk(k, t, plan.z)
 	local hit = go + 0.7 + 0.008 * k.h
 	local free = hit + (o.hold or 0.12)
 	local busy = {}
@@ -675,6 +663,13 @@ function Craft.aside(k: any, t: number, gap: number?, neck: number?): number
 	return if z - s[3] < 0.3 then t else walk(k, t, z)
 end
 -- Рука или щупальце берётся за место с hit до c. У йети руки и есть передние ноги.
+-- Показывает хобот, лапу, морду туда, куда дотянется: корпус за ними не лезет.
+function Craft.show(k: any, point: string, a: number, hit: number, c: number, d: number, where: any, most: number?)
+	k:touch(point, a, hit, c, d, where, most or 1.3)
+	if k:has(point) then
+		k.touches[#k.touches].own = true
+	end
+end
 function Craft.hold(k: any, point: string, a: number, hit: number, c: number, d: number, where: any, most: number?)
 	if k.s == "yeti_king" then
 		local l = k:front(if string.sub(point, -1) == "L" then -1 else 1)

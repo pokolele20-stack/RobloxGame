@@ -1,5 +1,6 @@
 --!strict
 -- Пруд с ледяной уткой: вода плещет, проседает, бьёт столбом, а утка на круге катается на всём этом и ни разу не пугается.
+local Bow = require(script.Parent.Bow)
 local Craft = require(script.Parent.Craft)
 local Bits = require(script.Parent.Bits)
 local Kit = require(script.Parent.Kit)
@@ -109,7 +110,7 @@ local function near(k: any, x: number, deep: number): Vector3 -- вода у б�
 	return V3(x, WET, c.Z + 4.9 - deep)
 end
 local function dip(k: any, t: number, hold: number, ways: { string }?, deep: number?): any -- нагнулся мордой в воду
-	return Craft.bump(k, t, { y = WET, r = 4.6 - (deep or 0), soft = 9, hold = hold, ways = ways or { "nose" } })
+	return Craft.bump(k, t, { y = if k.big and k.air then WET + 0.05 * k.h else WET, r = 4.6 - (deep or 0), soft = 9, hold = hold, ways = ways or { "nose" } })
 end
 
 local SCENE: { [string]: (any, any) -> any } = {}
@@ -195,7 +196,7 @@ function SCENE.heavy(k: any, b: any): any
 	local t = Craft.notice(k)
 	local trunk = k:has("trunk")
 	local tool = if trunk then "trunk" else "nose"
-	local q = k.tight or 1
+	local q = Craft.calm(k)
 	local m = dip(k, t, 0.35 + 0.4 * q, { tool })
 	local h = m.hit
 	local up = m.free + 0.6
@@ -213,8 +214,8 @@ function SCENE.heavy(k: any, b: any): any
 	k:look(m.free, "", 0)
 	if trunk then
 		local high = k:tip("brow") + V3(0, 0.12 * k.h, -0.16 * k.h)
-		k:touch("trunk", m.free + 0.1, up, z, z + 0.5, function(now: number): Vector3
-			return Craft.here(k) * (high + V3(0.05 * k.h * sin(now * 7), 0, 0))
+		Craft.show(k, "trunk", m.free + 0.1, up, z, z + 0.5, function(now: number): Vector3
+			return Craft.at(k, now) * (high + V3(0.05 * k.h * sin(now * 7), 0, 0))
 		end, 1.3)
 	end
 	k:pose(up - 0.35, up, z, z + 0.4, { neck = 0.3, head = 0.22, jaw = if trunk then -0.4 else -0.5, ears = 0.6, tail = 0.4, shut = 0.7 })
@@ -567,12 +568,12 @@ function SCENE.hop(k: any, b: any): any
 		return b:tip("back")
 	end, 6, "water", { spread = 80 })
 	k:finish(down + k.body.set * 0.6)
-	return k:done()
+	return Bow.done(k)
 end
 
 -- Выросший выпил пруд до дна: утка легла на лёд. Икнул, и всё вернулось струёй обратно.
 local function drinker(k: any, b: any, tool: string): any
-	local q = k.tight or 1
+	local q = Craft.calm(k)
 	local t = 0.3 * Craft.notice(k)
 	local m = dip(k, t, 0.65 + 0.5 * q, { tool }, 0.4)
 	local h = m.hit
@@ -612,8 +613,8 @@ local function drinker(k: any, b: any, tool: string): any
 	k:pose(burp - 0.02, burp + 0.1, z, z + 0.3, { neck = 0.02, jaw = -0.7, slide = 0.03, ears = -0.5 })
 	k:cue(burp, "spout", 1.5)
 	if tool == "trunk" then
-		k:touch("trunk", burp - 0.4, burp, z, z + 0.4, function(now: number): Vector3
-			return Craft.here(k) * (k:tip("brow") + V3(0, 0.02 * k.h, -0.3 * k.h + 0.02 * k.h * sin(now * 20)))
+		Craft.show(k, "trunk", burp - 0.4, burp, z, z + 0.4, function(now: number): Vector3
+			return Craft.at(k, now) * (k:tip("brow") + V3(0, 0.02 * k.h, -0.3 * k.h + 0.02 * k.h * sin(now * 20)))
 		end, 1.3)
 	end
 	b:jet(burp, z, mouth, spot, 0.12 * k.h, 2, nil, 18)
@@ -624,40 +625,54 @@ local function drinker(k: any, b: any, tool: string): any
 	return Ways.shed(k, b, z + 0.55)
 end
 
--- Кому до воды не нагнуться: топнул, и пруд выскочил из берегов вместе с уткой.
+-- Кому до воды не нагнуться: топнул, и пруд выскочил из берегов вместе с уткой. Понравилось: топает ещё, в тот миг, когда она села.
 local function stomp(k: any, b: any): any
 	local t = 0.6 * Craft.notice(k)
 	local c = k:at(0, 0, 0)
 	local go = if k.air then t else Craft.walk(k, t, max(k:last()[3], Craft.room(k, 0, 0.1, 0.4)))
-	local h
-	if #k.legs > 2 and not k.air then
-		h = go + 0.75
-		k:rear(go + 0.05, h - 0.25, h, if #k.legs > 4 then 0.14 else 0.4)
-	else
-		h = go + 0.6
-		k:pose(go, h - 0.12, h - 0.08, h, { neck = 0.2, tail = 0.4 })
-		k:pose(h - 0.05, h + 0.06, h + 0.12, h + 0.4, { neck = -0.18, lift = -0.05, tail = -0.4 })
-	end
-	k:cue(h, "thud", 1.6)
-	k:snow(h, V3(0, 0, k:last()[3] - 0.25 * k.h), 0.25 * k.h, 1)
-	local a = h + 0.08
+	local four = #k.legs > 2 and not k.air
+	local first = go + (if four then 0.75 else 0.6)
 	local up = 8 + 0.25 * k.h
-	local z = a + 2 * math.sqrt(2 * up / 60)
-	local nose = z + 0.05
-	pool(k, { hits = { { a, 1.8 }, { z, 1.5 } }, duck = hop(a, z, up, 2), level = function(now: number): number
-		return 1 - hill(now, a, a + 0.1, z - 0.1, z + 0.5)
-	end })
-	wall(k, b, a, V3(0, WET, c.Z), 2)
-	k:look(h, "", 0)
-	k:pose(h + 0.2, h + 0.5, z - 0.15, z + 0.05, { neck = 0.34, head = 0.16, ears = 0.7, jaw = -0.2 })
-	wall(k, b, z, V3(0, WET, c.Z), 1.3)
-	k:pose(nose, nose + 0.08, nose + 0.35, nose + 0.6, { shut = 1, neck = 0.06, ears = -0.8, slide = 0.03 })
-	local spare = k.long - nose - 1.3
-	if spare > 0.5 then -- и сам доволен
-		Ways.joy(k, nose + 0.6, nose + 0.6 + spare)
-		return Ways.shed(k, b, nose + 0.5 + spare, "water")
+	local fly = 2 * math.sqrt(2 * up / 60)
+	local many = clamp(floor((k.long - 1.3 - first) / (fly + 0.08)), 1, 3)
+	local hits, falls = {}, {}
+	for i = 0, many - 1 do
+		local h = first + i * (fly + 0.08)
+		local a, p = h + 0.08, 1 + 0.12 * i
+		if four then
+			k:rear(h - 0.7, h - 0.25, h, if #k.legs > 4 then 0.14 else 0.32 + 0.05 * i)
+		else
+			k:pose(h - 0.6, h - 0.12, h - 0.08, h, { neck = 0.2, tail = 0.4 })
+			k:pose(h - 0.05, h + 0.06, h + 0.12, h + 0.4, { neck = -0.18, lift = -0.05, tail = -0.4 })
+		end
+		k:cue(h, "thud", 1.6)
+		k:snow(h, V3(0, 0, k:last()[3] - 0.25 * k.h), 0.25 * k.h, 1)
+		table.insert(hits, { a, 1.8 * p })
+		table.insert(falls, { a, a + fly })
+		wall(k, b, a, V3(0, WET, c.Z), 1.8 * p)
+		if i < many - 1 then
+			k:pose(h + 0.12, h + 0.35, h + 0.45, h + 0.7, { neck = 0.3, head = 0.14, ears = 0.7, jaw = -0.25, tail = 0.4 }) -- следит за уткой
+		else
+			k:pose(h + 0.2, h + 0.5, a + fly - 0.15, a + fly + 0.05, { neck = 0.34, head = 0.16, ears = 0.7, jaw = -0.2 })
+		end
 	end
-	return Ways.shed(k, b, nose + 0.5, "water")
+	local z = falls[many][2]
+	table.insert(hits, { z, 1.2 })
+	pool(k, { hits = hits, duck = function(now: number, water: CFrame): CFrame?
+		for i, q in falls do
+			local at = hop(q[1], q[2], up * (1 + 0.12 * (i - 1)), if i % 2 == 0 then -2 else 2)(now, water)
+			if at then
+				return at
+			end
+		end
+		return nil
+	end, level = function(now: number): number
+		return 1 - hill(now, falls[1][1], falls[1][1] + 0.1, z - 0.1, z + 0.5)
+	end })
+	k:look(first, "", 0)
+	wall(k, b, z, V3(0, WET, c.Z), 1.3)
+	k:pose(z + 0.05, z + 0.13, z + 0.4, z + 0.65, { shut = 1, neck = 0.06, ears = -0.8, slide = 0.03 })
+	return Ways.shed(k, b, z + 0.5, "water")
 end
 
 -- Шутка: наклонился попить, а утка плюнула ему струёй в нос.
@@ -680,7 +695,7 @@ local function spit(k: any, b: any): any
 			return nil
 		end
 		local u = hill(now, sip + 0.1, sip + 0.55, z + 0.6, z + 1.2)
-		local to = Craft.here(k):PointToWorldSpace(k:tip("nose")) - water.Position
+		local to = Craft.at(k, now):PointToWorldSpace(k:tip("nose")) - water.Position
 		local face = A(0, math.atan2(-to.X, -to.Z), 0)
 		return CF(water.Position) * k.thing.Rotation:Lerp(face, u) * A(0.28 * hill(now, a - 0.25, a - 0.05, z, z + 0.2), 0, 0)
 	end })
@@ -716,13 +731,14 @@ local function narwhal(k: any, b: any): any
 	local s = k:last()
 	local hang = (Craft.HANG[k.s] or 0) * k.h
 	local tusk = "nose"
-	local plan = Craft.plan(k, tusk, near(k, 0, 0.4), 9, 1.2)
-	local dipped = t + 0.7 + 0.01 * k.h
-	local free = dipped + 0.4
+	local look = t + 0.75 + 0.01 * k.h -- завис над краем и смотрит вдоль бивня: мелко
+	local free = look + 0.75
 	k:wait(t)
-	k:glide(dipped, 0, plan.y, plan.z)
-	k:glide(free, 0, plan.y, plan.z)
-	Craft.lay(k, tusk, plan, t + 0.1, dipped, free, free + 0.45, near(k, 0, 0.4), 1.2)
+	k:glide(look, 0, 0.3 * k.h, max(s[3] - 0.25 * k.h, c.Z + 0.3 * k.h))
+	k:glide(free, 0, 0.3 * k.h, max(s[3] - 0.25 * k.h, c.Z + 0.3 * k.h))
+	k:pose(t + 0.15, look, free - 0.1, free + 0.3, { pitch = -0.45, neck = -0.35, tail = 0.3 })
+	k:pose(look, look + 0.18, look + 0.26, look + 0.45, { tilt = 0.3 })
+	k:pose(look + 0.32, look + 0.5, look + 0.58, look + 0.78, { tilt = -0.3 })
 	local top = free + 0.75 + 0.012 * k.h
 	local h = top + 0.45 + 0.008 * k.h
 	local mid = max(c.Z - 0.02 * k.h, s[3] - 1.4 * k.h)
@@ -742,7 +758,7 @@ local function narwhal(k: any, b: any): any
 	local sit = back - 0.1
 	local bye = sit + 1.3
 	pool(k, {
-		hits = { { dipped, 0.35 }, { h, 2 }, { h + 0.7, 0.9 }, { bye + 0.6, 0.8 } },
+		hits = { { h, 2 }, { h + 0.7, 0.9 }, { bye + 0.6, 0.8 } },
 		level = function(now: number): number
 			return 1 - hill(now, h, h + 0.1, h + 0.35, h + 1)
 		end,
@@ -760,8 +776,6 @@ local function narwhal(k: any, b: any): any
 			return CF(b:fly(on, water.Position, bye, bye + 0.6, 0.1 * k.h + 1, now)) * A(0, 0, 0)
 		end,
 	})
-	k:cue(dipped, "peck", 0.7)
-	b:burst(dipped, near(k, 0, 1), 8, "water")
 	k:pose(free + 0.3, free + 0.6, top - 0.1, top + 0.15, { pitch = 0.35, tail = 0.5, beat = 0.7 })
 	k:pose(top - 0.05, top + 0.2, h, h + 0.3, { pitch = -0.05, spread = 0.9, beat = 0.7, jaw = -0.3 })
 	k:cue(h, "thud", 1.5)
