@@ -44,8 +44,21 @@ local function morsel(k: any, b: any, a: number, z: number, up: number, kind: st
 	k:cue(z, "chomp", 1)
 end
 -- Конец: дожевал и облизнулся.
-local function done(k: any, t: number, chews: number): any
+local function done(k: any, b: any, t: number, chews: number): any
 	k:pose(t, t + 0.2, t + 0.5, t + 0.9, { ears = 0.4, tail = 0.3, neck = 0.06 })
+	if k.joke and k:at(0, 0, 0).Z < 0 then -- шутка: перец. Чихнул в миску, похлёбка ему же на морду
+		local a = t + 0.55
+		k:move("sneeze", a - 0.45, 1, 0.8)
+		k:cue(a, "sneeze", 1)
+		b:burst(a + 0.05, V3(0, SOUP, k:at(0, 0, 0).Z + 1), 20, "food", { speed = 16 })
+		b:burst(a + 0.3, function()
+			return b:bite()
+		end, 9, "food", { speed = 6 })
+		k:pose(a + 0.2, a + 0.3, a + 0.6, a + 0.8, { shut = 1, ears = -0.6, neck = 0.1 })
+		k:move("shake", a + 0.75, 0.7, 0.6)
+		k:finish(max(a + 1.1, Acts.back(k, a + 1.4)))
+		return k:done()
+	end
 	local home = Acts.back(k, t + 0.1)
 	local free = Bits.chew(k, t, math.clamp(math.floor((k.long - t - 0.95) / (0.24 + 0.006 * k.h)), 1, chews)) -- дожёвывает, сколько есть времени
 	k:finish(max(free, home))
@@ -69,7 +82,7 @@ function SCENE.paw(k: any, b: any): any
 	k:pose(z - 0.35, z - 0.05, z + 0.02, z + 0.3, { neck = 0.16, head = 0.2 })
 	k:pose(z + 0.4, z + 0.52, z + 0.56, z + 0.85, { lift = -0.05, neck = -0.12, tail = 0.35 })
 	k:cue(z + 0.5, "thud", 0.5)
-	return done(k, z + 0.55, 2)
+	return done(k, b, z + 0.55, 2)
 end
 
 -- Копыто: топнул по краю, кусок сел на лоб между рогами; балансирует, подкинул и проглотил.
@@ -112,7 +125,7 @@ function SCENE.hoof(k: any, b: any): any
 	k:pose(toss - 0.04, toss + 0.1, z - 0.02, z + 0.3, { neck = 0.3, head = 0.22, pitch = 0.08, tail = 0.3 })
 	k:pose(z - 0.3, z - 0.1, z - 0.03, z + 0.05, { jaw = -0.6 })
 	k:cue(z, "chomp", 1)
-	return done(k, z + 0.1, 3)
+	return done(k, b, z + 0.1, 3)
 end
 
 -- Хобот: втянул похлёбку, хобот вверх, струя себе в рот.
@@ -125,11 +138,11 @@ local function trunk(k: any, b: any): any
 	b:spray(h, h + 0.6, 0.15, V3(0, SOUP, c.Z + 1.4), 4, "food", { speed = 6, size = 0.45 })
 	k:cue(h + 0.1, "spout", 0.4)
 	k:pose(h + 0.1, h + 0.5, m.free, m.free + 0.3, { lift = -0.02, tail = 0.35, ears = -0.3 })
-	local up = m.free + 0.5
+	local up = m.free + 0.5 + 0.012 * k.h
 	local z = up + 0.9
 	k:pose(m.free, up, z, z + 0.4, { pitch = 0.16, hinge = -1, neck = 0.24, head = 0.2, jaw = -0.6, ears = 0.8, tail = 0.4 })
 	local top = V3(0, 1.02 * k.h, k:tip("nose").Z + m.z - 0.12 * k.h)
-	k:touch("trunk", m.free + 0.05, up, z, z + 0.5, function(now: number): Vector3
+	k:touch("trunk", m.free + 0.05, up, z, z + 0.5 + 0.012 * k.h, function(now: number): Vector3
 		return top + V3(0.3 * sin(now * 7), 0.15 * sin(now * 11), 0)
 	end, 1.4)
 	b:jet(up, z, function()
@@ -141,7 +154,7 @@ local function trunk(k: any, b: any): any
 	b:spray(up + 0.35, z + 0.3, 0.14, function()
 		return b:bite()
 	end, 3, "food", { speed = 7, size = 0.4 })
-	return done(k, z + 0.2, 2)
+	return done(k, b, z + 0.2, 2)
 end
 
 -- Тяжёлый: рухнул передними лапами на край, вся еда взлетела столбом и посыпалась ему в рот. У гидры рта два.
@@ -181,7 +194,7 @@ function SCENE.heavy(k: any, b: any): any
 	end
 	k:look(h + 0.05, "", 0)
 	k:pose(h + 0.35, h + 0.65, z, z + 0.25, { neck = 0.24, head = 0.22, jaw = -0.55, ears = 0.4 })
-	return done(k, z + 0.12, 3)
+	return done(k, b, z + 0.12, 3)
 end
 
 -- Язык стрелой: раз, два, а третий кусок больше головы.
@@ -222,18 +235,19 @@ function SCENE.low(k: any, b: any): any
 	end
 	local z = at - 0.3
 	k:pose(z, z + 0.12, z + 0.5, z + 0.8, { jaw = -0.35, shut = 1, neck = 0.12 }) -- еле влезло
-	return done(k, z + 0.6, 3)
+	return done(k, b, z + 0.6, 3)
 end
 
 -- Рука: поднял миску двумя руками и пьёт через край.
 function SCENE.hand(k: any, b: any): any
-	if not k:has("armL") then
+	local arm = if k:has("armL") then "arm" elseif k:has("tentAL") then "tentA" else nil
+	if not arm then
 		return SCENE.heavy(k, b)
 	end
 	local t = Acts.notice(k)
 	local c = k:at(0, 0, 0)
 	local wide = min(2.8, 0.3 * k.h)
-	local plan = Acts.plan(k, "armL", V3(0, RIM - 0.2, c.Z + 2.2), 0.2)
+	local plan = Acts.plan(k, arm .. "L", V3(0, RIM - 0.2, c.Z + 2.2), 0.2)
 	local go = t + 0.35
 	if k.air then
 		k:glide(go, 0, max(0, plan.y), plan.z)
@@ -262,12 +276,12 @@ function SCENE.hand(k: any, b: any): any
 		return k.thing:Inverse() * frame(now), nil
 	end)
 	for _, side in { -1, 1 } do
-		k:touch(if side < 0 then "armL" else "armR", h - 0.3, h, down, down + 0.4, function(now: number): Vector3
+		k:touch(arm .. (if side < 0 then "L" else "R"), h - 0.3, h, down, down + 0.4, function(now: number): Vector3
 			return frame(now) * spin:Inverse() * V3(side * wide, RIM - 0.35, 1.2)
 		end, 1.5)
 	end
-	k:pose(h - 0.35, h, h + 0.1, h + 0.5, { pitch = plan.tilt, hinge = -1, arms = 0.4 })
-	k:pose(down - 0.35, down, down + 0.05, down + 0.4, { pitch = plan.tilt, hinge = -1 })
+	k:pose(h - 0.35, h, h + 0.1, h + 0.5, { pitch = plan.tilt, hinge = -1, lift = -plan.drop, arms = 0.4 })
+	k:pose(down - 0.35, down, down + 0.05, down + 0.4, { pitch = plan.tilt, hinge = -1, lift = -plan.drop })
 	k:pose(up - 0.1, up + 0.35, z - 0.1, z + 0.25, { neck = 0.14, head = 0.2, jaw = -0.5, shut = 1, slide = 0.03, tail = 0.3 })
 	for i = 0, 2 do
 		local a = up + 0.3 + i * 0.25
@@ -345,7 +359,7 @@ function SCENE.fly(k: any, b: any): any
 	b:burst(z, function()
 		return b:bite()
 	end, 8, "food")
-	return done(k, z + 0.15, 2)
+	return done(k, b, z + 0.15, 2)
 end
 
 -- Щупальца: придержал край, жонглирует тремя кусками и съедает по одному.
@@ -380,7 +394,7 @@ function SCENE.tent(k: any, b: any): any
 	k:curve(a, ends[3], "roll", function(now: number): number
 		return 0.08 * sin((now - a) / turn * 2 * pi) * hill(now, a, a + 0.3, ends[3] - 0.3, ends[3])
 	end)
-	return done(k, ends[3] + 0.05, 2)
+	return done(k, b, ends[3] + 0.05, 2)
 end
 
 -- Прыгун: обеими лапками надавил на край, кусок улетел выше головы, подпрыгнул и снял его с неба.
@@ -400,14 +414,14 @@ function SCENE.hop(k: any, b: any): any
 	morsel(k, b, h + 0.03, z, 4.2 + 0.4 * k.h, "ball", 1.3, MEAT)
 	k:pose(off, z - 0.03, z + 0.05, land, { neck = 0.2, arms = 0.9, ears = -0.5 })
 	k:cue(land, "thud", 0.5)
-	return done(k, land + 0.2, 3)
+	return done(k, b, land + 0.2, 3)
 end
 
 -- Большому миска на один нос: сунул морду, вдохнул всё разом, миска присосалась. Поднял голову вместе с ней, не видит, потряс, она слетела на место.
 local function giant(k: any, b: any): any
 	local t = Acts.notice(k)
 	local c = k:at(0, 0, 0)
-	local m = Acts.bump(k, t, { y = SOUP - 0.1, depth = 2, ways = { "nose", "chin", "brow" }, hold = 0.35, soft = 1.2 })
+	local m = Acts.bump(k, t, { y = SOUP + 0.45, depth = 1.3, ways = { "nose", "chin", "brow" }, hold = 0.35, soft = 1.2 })
 	local h = m.hit
 	local up = m.free + 0.7
 	local off = up + 1.25
@@ -440,7 +454,6 @@ local function giant(k: any, b: any): any
 		end
 		return k.thing:Inverse() * at * spin, nil
 	end)
-	k.wear = { Body = true, a = h, b = land }
 	k:look(h, "", 0)
 	k:pose(m.free, up, off - 0.1, off + 0.2, { neck = 0.16, head = 0.06, pitch = 0.05, ears = 0.8, tail = 0.4 })
 	-- Замер, повёл головой туда и сюда: ничего не видно.
@@ -454,7 +467,8 @@ local function giant(k: any, b: any): any
 	k:pose(land, land + 0.1, land + 0.15, land + 0.5, { ears = -0.5, neck = 0.08, lift = -0.015 })
 	k:finish(max(land + 0.35, Acts.back(k, off + 0.25)))
 	local scene = k:done()
-	scene.worn = k.wear
+	local rate = scene.ended / k.ended -- длинную сцену основа играет живее
+	scene.worn = { Body = true, a = h * rate, b = land * rate }
 	return scene
 end
 
@@ -510,6 +524,8 @@ return {
 		local b = Bits.new(k)
 		if k.big and k:has("trunk") then
 			return trunk(k, b)
+		elseif k.big and k.kind == "tent" then
+			return SCENE.hand(k, b)
 		elseif k.big and not k:has("armL") then
 			return giant(k, b)
 		elseif k.fan and k.s == "storm_wolf" then
