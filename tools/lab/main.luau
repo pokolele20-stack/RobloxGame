@@ -367,6 +367,15 @@ elseif mode == "hover" then -- позы парящих в покое: src/client
 	end
 	table.insert(out, "} :: { [string]: { [string]: { number } } }\n")
 	lab.write("src/client/play/Hover.luau", table.concat(out, "\n"))
+elseif mode == "bone" then
+	local names = string.split(arg[7], ",") local a0, b0 = num(8,0), num(9,9)
+	run(WHAT, pick(species, WHO)[1], SIZE == "grown", num(5, 0), num(6, 0), function(t, pet, item)
+		if t < a0 or t > b0 then return end
+		local out = string.format("%.3f y%.2f tau %s", t, pet.at.Position.Y - FLOOR, tostring(pet.rig.anim.tau and math.floor(pet.rig.anim.tau*100)/100))
+		pose(pet)
+		for _, q in names do local n = pet.rig:node(q) local r0 for _, z in pet.rig.nodes do if z.name == q then r0 = z.rot end end local x,y,z = r0:ToOrientation() local p = pet.at:PointToObjectSpace(n.Position) local w = n.Position out ..= string.format(" | %s rot %.2f %.2f %.2f at %.2f %.2f %.2f h %.2f", q, x, y, z, p.X, p.Y, p.Z, w.Y-FLOOR) end
+		print(out)
+	end)
 elseif mode == "trace" then
 	run(WHAT, pick(species, WHO)[1], SIZE == "grown", num(5, 0), num(6, 0), function(t, pet, item)
 		local a = pet.rig.anim
