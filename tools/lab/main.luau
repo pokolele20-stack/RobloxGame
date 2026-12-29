@@ -154,7 +154,7 @@ local function measure(id, s, big, side, seed, opt)
 	local rest, moved, air, stats = opt.rest, {}, nil, { high = 0, touch = 99, act = false, moved = 0 }
 	local legs, fly
 	local slip = {}
-	local hang, base = 0, 0
+	local hang, base, lean0 = 0, 0, 0
 	local hop: { any } = {}
 	local rise = opt.rise or {}
 	local fr = 0
@@ -224,10 +224,18 @@ local function measure(id, s, big, side, seed, opt)
 			end
 			q.p, q.vert = p, vert
 		end
-		local body0 = rig:node("Body").Position
-		if box and #legs >= 2 and not tau and not fly then
-			local over = math.max(box[1] - body0.X, body0.X - box[2], box[3] - body0.Z, body0.Z - box[4])
-			note("3 тело мимо опоры", over, (0.3 * legs[1].l.len + 0.4) * (if last and last.v and last.v.Magnitude > 2 then 2 else 1), t, "") -- на ходу тело падает вперёд на следующую лапу
+		if #legs >= 2 and not tau and not fly and (box or fr % 3 == 0) then
+			local mass = lab.mass(1) -- не кость Body: у йети она в тазу, и он висел носом вперёд, а прибор молчал
+			local seat, own = lab.low(1)
+			if seat and seat.Y - FLOOR < 0.5 and not SOFTY(m.bones[own]) then -- сел или лёг: держит и то, чем лежит
+				box = if box then { math.min(box[1], seat.X), math.max(box[2], seat.X), math.min(box[3], seat.Z), math.max(box[4], seat.Z) } else { seat.X, seat.X, seat.Z, seat.Z }
+			end
+			if box then
+				local over = math.max(box[1] - mass.X, mass.X - box[2], box[3] - mass.Z, mass.Z - box[4])
+				if t < -0.5 then lean0 = math.max(lean0, over) end -- кто и в покое держит вес впереди лап
+				over -= math.max(0, lean0)
+				note("3 тело мимо опоры", over, (0.3 * legs[1].l.len + 0.4) * (if last and last.v and last.v.Magnitude > 2 then 2 else 1), t, "") -- на ходу тело падает вперёд на следующую лапу
+			end
 		end
 		-- Полёт: парабола одна и та же. Лапы оторвались без прыжка: висит.
 		if not fly then
