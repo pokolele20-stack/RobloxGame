@@ -13,7 +13,7 @@ local TAU = pi * 2
 -- hinge: вокруг чего наклон, -1 таз, 1 плечи. flash свечение, shut глаза закрыты. FL FR BL BR (F и B парой): лапа поднята { вверх, назад, наклон } в длинах ноги.
 export type Pose = { [string]: any }
 export type Key = { any } -- { секунда, поза }
-type Leg = { on: boolean, p: Vector3, yaw: number, from: Vector3, off: Vector3, age: number, u: number?, time: number, lift: number, wait: number, who: number?, high: number, tilt: number, since: number?, wasUp: number, wasTilt: number, far: number, spent: boolean? }
+type Leg = { on: boolean, p: Vector3, yaw: number, from: Vector3, off: Vector3, age: number, u: number?, time: number, lift: number, wait: number, who: number?, high: number, tilt: number, since: number?, wasUp: number, wasTilt: number, far: number, back: number?, spent: boolean? }
 type Move = { name: string, at: number, time: number, k: number, dir: number }
 export type State = {
 	base: CFrame, t: number, keys: { Key }, moves: { Move }, legs: { [string]: Leg }, aside: { [string]: number }, twist: { [string]: number }, pos: Vector3?, vel: Vector3,
@@ -342,7 +342,7 @@ end
 -- yaw: куда смотрит, придя (0 на зрителя, плюс влево от зверя); без него смотрит по ходу. y: высота над помостом. sink и set: сколько длятся присед и посадка.
 ---------------------------------------------------------------------------
 export type Stop = { [any]: any }
-export type Place = { at: CFrame, mood: string, speed: number, tau: number?, up: number, drag: boolean }
+export type Place = { at: CFrame, mood: string, speed: number, tau: number?, up: number, drag: boolean, flat: number? } -- flat: 1 прыгает козликом, все четыре разом (Jump.STOT), 0 броском
 function Acting.path(stops: { Stop }): (number) -> Place
 	local yaw = 0
 	for i, s in stops do
@@ -407,6 +407,11 @@ function Acting.path(stops: { Stop }): (number) -> Place
 		elseif not out.tau and a.how == "leap" and t - a[1] < (a.set or 0.4) then
 			out.tau = 1 + (t - a[1]) / (a.set or 0.4)
 		end
+		local leap: any = if not out.tau then nil elseif out.tau < 0 then c elseif out.tau < 1 then b else a
+		if leap and leap.flat then -- flat: { толчок, посадка }
+			local one, two = leap.flat[1], leap.flat[2]
+			out.flat = one + (two - one) * ease(((out.tau :: number) - 0.25) / 0.45)
+		end
 		out.at = CF(pos) * CFrame.Angles(0, turn, 0)
 		return out
 	end
@@ -414,7 +419,7 @@ end
 
 -- Кадр сцены: место с пути становится местом зверя. Возвращает место, настроение и скорость для Animator.step.
 function Acting.follow(a: State, anim: any, p: Place): (CFrame, string, number)
-	anim.act, anim.tau, anim.up, anim.floor, anim.vault = a, p.tau, p.up, 0, false
+	anim.act, anim.tau, anim.up, anim.floor, anim.vault, anim.flat = a, p.tau, p.up, 0, false, p.flat
 	a.drag = p.drag
 	return p.at, p.mood, p.speed
 end
@@ -535,10 +540,13 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			if s.on then
 				local q = flat:PointToObjectSpace(s.p)
 				s.on, s.u, s.age, s.off = false, nil, 0, V3(q.X - l.a.X, 0, q.Z - l.a.Z - key[2] * l.len)
+			elseif s.u then -- шаг на полпути: дальше лапу ведёт сцена, с того же места
+				s.u, s.age, s.off = nil, 0, V3((a.aside[l.name] or 0), 0, s.back or 0)
 			end
 		end
-		if a.soft and tau and tau > 0.6 and tau < 1.2 and (b.jump == "hop" or close < 0.97) then -- скорости вперёд нет: ноги садятся под тело, иначе до опоры не достают или встают мимо вещи
-			key[2] *= 1 - (if b.jump == "hop" then 0.7 else 0.9) * ease((tau - 0.6) / 0.34)
+		if a.soft and tau and tau > 0.6 and tau < 1.2 then -- скорости вперёд нет: ноги садятся под тело, иначе до опоры не достают или встают мимо вещи
+			local calm = if b.jump == "hop" then 0.7 elseif close < 0.97 then 0.9 else 0.9 * clamp(1 - (V3(a.vel.X, 0, a.vel.Z).Magnitude - 2) / (2.5 * h ^ 0.5), 0, 1)
+			key[2] *= 1 - calm * ease((tau - 0.6) / 0.34)
 		end
 		local up = free[l] or (if grip and grip[l.name] then { 0, 0, 0 } else nil) or (if a.free and key[1] > 0.02 then key else nil) -- жест от себя: лапу поднимает он
 		if up then
@@ -611,7 +619,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 		if not clash then
 			local s = a.legs[l.name]
 			local time = 0.3 * heavy ^ 0.35
-			s.u, s.on, s.from, s.time, s.lift = 0, false, s.p, max(0.09, min(time, 0.42 * l.len / max(0.01, speed + abs(rate) * l.a.Magnitude))), if speed > 0.4 then 0.2 + min(0.16, speed / l.len * 0.05) else 0.13
+			s.u, s.on, s.from, s.time, s.lift = 0, false, s.p, max(0.09, min(time, (if many then 0.27 else 0.42) * l.len / max(0.01, speed + abs(rate) * l.a.Magnitude), (if many then 0.2 else 0.32) / max(0.01, abs(rate)))), if speed > 0.4 then 0.2 + min(0.16, speed / l.len * 0.05) else 0.13
 			air += 1
 			busy = true
 		end
@@ -642,7 +650,8 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 				a.under[l.name] = low + (high - low) * ease(if high > low then u / 0.55 else (u - 0.45) / 0.55)
 			end
 			local hop = sin(pi * u ^ 0.8)
-			key[1], key[2], key[3] = s.lift * hop, (q.Z - l.a.Z) / l.len, if speed > 0.4 then -0.7 * sin(pi * min(1, u / 0.6)) * (if u < 0.6 then 1 else 0) + 0.22 * sin(pi * clamp((u - 0.55) / 0.45, 0, 1)) else -0.3 * hop
+			s.back = q.Z - l.a.Z
+			key[1], key[2], key[3] = s.lift * hop, s.back / l.len, if speed > 0.4 then -0.7 * sin(pi * min(1, u / 0.6)) * (if u < 0.6 then 1 else 0) + 0.22 * sin(pi * clamp((u - 0.55) / 0.45, 0, 1)) else -0.3 * hop
 			a.aside[l.name] = q.X - l.a.X
 			a.twist[l.name] = clamp((s.yaw - yaw + pi) % TAU - pi, -0.7, 0.7) * (1 - ease(u)) -- ступня доворачивается за шаг, а не за кадр
 			-- Вес уходит на стоящие лапы, таз и плечи покачиваются.
