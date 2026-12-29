@@ -83,7 +83,7 @@ type Me = { chase: { t: number, at: Vector3, v: Vector3 }?,
 	ct: number, tight: number, shaken: number, slid: number, hop: number, mouth: CFrame?, -- в руках: место в круге, насколько прижал, насколько выскользнуло и куда
 	way: number, how: number, x0: number, hops: { number }, arc: number, pressed: boolean, sure: boolean, deaf: number, free: any, -- в воздухе и на дороге
 	pet: { k: number }, rig: Rig.Rig?, pop: number?, petRel: CFrame, kind: string, twist: number, mate: any, crew: any, held: any, skull: Vector3, bang: number, dust: number, grab: number, -- kind: как садится, crew: руки каюра, held: что он в них держит
-	eye: Vector3, look: Vector3, fov: number, eyeV: Vector3, lookV: Vector3, fovV: number, cam: number, nest: { number }, sunk: number, berth: Swerve.Swerve?, crest: number, off: Vector3, legs: number, tall: number, drawn: Vector3, relief: boolean, reach: number, floor: Vector3, push: number, pushV: number, calm: number, pose: { number }?, put: { number }?, face: { [number]: number }?, low: number, past: { { any } }, leg: any, slack: { [string]: number },
+	eye: Vector3, look: Vector3, fov: number, eyeV: Vector3, lookV: Vector3, fovV: number, cam: number, nest: { number }, sunk: number, berth: Swerve.Swerve?, crest: number, off: Vector3, legs: number, tall: number, drawn: Vector3, relief: boolean, reach: number, floor: Vector3, push: number, pushV: number, calm: number, pose: { number }?, put: { number }?, face: { [number]: number }?, low: number, past: { { any } }, leg: any, slack: { [string]: number }, drag: Vector3?,
 }
 local me: Me? = nil
 local gift: any = nil -- кого прислал сервер
@@ -959,8 +959,10 @@ local function aside(m: Me, d: any, chest: CFrame, head: CFrame, extra: { any }?
 	return at
 end
 -- Сустав мог не успеть за яйцом: тогда яйцо остаётся в ладони, а не там, где его ждали.
+local POLE = 1.76 -- дальше от себя яйцо упёрлось бы в древко флага
 local function cling(m: Me, d: any, body: CFrame)
 	local shell = m.shell :: Shell.Shell
+	local goal = m.at
 	local _, _, head, chest = Kit.joints(d, body)
 	-- Бёдра тоже отодвигают яйцо, и пустая ладонь, когда оно падает в неё, а у R6, где рука из одной кости, и любая рука, которая его не держит.
 	local extra: { any } = {}
@@ -1021,6 +1023,17 @@ local function cling(m: Me, d: any, body: CFrame)
 		end
 		m.at += move * 0.8
 		m.at = aside(m, d, chest, head, extra)
+	end
+	local seat = m.seat
+	if m.mode == "hatch" and not m.pop and seat then
+		-- Рука берётся за скорлупу и отпускает её сразу, а сдвиг от неё приходит мягко: иначе яйцо прыгает за кадр.
+		local drag = seat:VectorToObjectSpace(m.at - goal)
+		drag = if m.drag then m.drag:Lerp(drag, 1 - exp(-m.c.dt * 20)) else drag
+		m.drag = drag
+		local p = seat:PointToObjectSpace(goal + seat:VectorToWorldSpace(drag))
+		m.at = seat * V3(p.X, p.Y, max(p.Z, -POLE))
+	else
+		m.drag = nil
 	end
 	Shell.put(shell, CFrame.new(m.at) * m.turn, m.press)
 end

@@ -444,7 +444,7 @@ function Film.step(f: Film, dt: number, party: any): number
 	end
 	if once(f, "down", f.down) then
 		local at = party:hindFrame() * V3(0, -1.6, 0)
-		Man.puff(at, 1.5)
+		Man.puff(at - V3(0, 0.6, 0), 0.7) -- снег ниже его пояса: видно, как он сел
 		Man.chunks(at, 9, 22, 0.9, f.home.Position.Y)
 		party.dipV -= 17 -- сани просели под ним
 		Fx.shake(3)

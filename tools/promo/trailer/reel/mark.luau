@@ -49,6 +49,8 @@ do
 				local part = m:FindFirstChild(name)
 				if part then boxes[#boxes + 1] = { cf = CFrame.new(part.Position - pin) * part.CFrame.Rotation, h = part.Size / 2 + V3(fat, fat, fat) } end
 			end
+			local egg = nil -- и сквозь яйцо в руках тоже
+			for _, g in Rig.root:GetChildren() do if string.sub(g.Name, 1, 9) == "hot_shell" then local core = g:FindFirstChild("Core", true) or (g:FindFirstChildWhichIsA("PointLight", true) or {}).Parent if core and core.Transparency < 1 then egg = CFrame.new(core.Position - pin) * core.CFrame.Rotation end end end
 			local N, LINK = 14, 0.2
 			local rope = w.rope
 			if not rope then
@@ -93,6 +95,10 @@ do
 								q.p += b.cf:VectorToWorldSpace(push)
 								q.o = q.o:Lerp(q.p, 0.3) -- трение о ткань
 							end
+						end
+						if egg then
+							local r = egg:PointToObjectSpace(q.p) / V3(1.05, 1.2, 1.05)
+							if r.Magnitude < 1 and r.Magnitude > 0.01 then q.p = egg * (r.Unit * V3(1.05, 1.2, 1.05)) q.o = q.o:Lerp(q.p, 0.3) end
 						end
 					end
 				end

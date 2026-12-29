@@ -15,7 +15,7 @@ local MOODS: { [string]: Look } = {
 	firm = { smile = 0.25, frown = 0.75, open = 0.1 },
 	effort = { wide = 0.9, jaw = 0.18, frown = 1, cheek = 0.7 },
 	worry = { down = 0.55, inner = 0.9, open = 0.5, jaw = 0.08 },
-	scared = { jaw = 0.5, wide = 0.8, inner = 1, brow = 0.8, open = 1 },
+	scared = { jaw = 0.4, wide = 0.6, down = 0.9, inner = 1, brow = 0.8, open = 1 },
 	scream = { jaw = 1, wide = 0.45, inner = 0.9, brow = 1, open = 1 },
 	shock = { jaw = 0.42, round = 1, brow = 1, open = 1 },
 	oof = { shut = 1, wide = 1, jaw = 0.2, frown = 0.9 },

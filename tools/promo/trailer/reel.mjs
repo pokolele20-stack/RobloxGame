@@ -14,7 +14,7 @@ export const SHOTS = [
   { id: 'side', clip: 'run3', long: 1, t: [.74, 1.74], jolt: [[.46, .8]], cam: q => ({ eye: q.sled(-14, 3, -14), at: chase(q, mix(.38, .315, hop(q.t, .7, 1.1))), fov: mix(60, 63, hop(q.t, .7, 1.1)) }) },
   { id: 'run', clip: 'run2', long: 1, t: [1.2, 2.2], cam: q => { const e = q.tape.eye.clone().lerp(q.sled(0, 6, 6), .3); return { eye: e, at: e.clone().addScaledVector(q.tape.f, 30).lerp(q.sled(-6, 5, 0), .4), fov: 60 }; } },
   { id: 'pan', clip: 'foe', long: 1.9, t: [.4, 2.3], jolt: [[.245, .9], [.76, .5]], cam: q => ({ eye: q.sled(4.5, 8.8, -13.5), at: chase(q, .16), fov: 42 }) },
-  { id: 'egg', clip: 'eggh', long: 2.3, t: [.45, 2.95], jolt: [[.275, .7]], cam: q => { const h = q.head('pal'), v = hop(q.t, 1.2, 1.75); return { eye: h.clone().add(off(q, mix(4, 6, v), mix(4.6, 2, v), mix(6, 6.8, v))), at: h.clone().add(q.V(0, mix(-1, -.1, v), 0)).add(off(q, 0, 0, mix(.5, .2, v))), fov: mix(42, 41, v) }; } },
+  { id: 'egg', clip: 'eggh', long: 2.45, t: [.29, 2.95], jolt: [[.317, .7]], cam: q => { const h = q.head('pal'), v = hop(q.t, 1.2, 1.75); return { eye: h.clone().add(off(q, mix(4, 6, v), mix(4.6, 2, v), mix(6, 6.8, v))), at: h.clone().add(q.V(0, mix(-1, -.1, v), 0)).add(off(q, 0, 0, mix(.5, .2, v))), fov: mix(42, 41, v) }; } },
   { id: 'swap', clip: 'swapb', long: 1.5, t: [.42, 1.95], cam: near(.3, 60) },
   // Оба пригнулись, червь перелетает через сани и уходит в песок у них за спиной.
   { id: 'worm', clip: 'worm', long: 1.05, t: [1, 2.05], cam: q => { const w = hop(q.t, 1.15, 1.7); return { eye: q.sled(mix(-8.5, -8.6, w), mix(7.5, 8.6, w), mix(-6, -9, w)), at: q.sled(0, mix(7.5, 12.5, w), 6), fov: mix(56, 76, w) }; } },
