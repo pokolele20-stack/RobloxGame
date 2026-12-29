@@ -1594,7 +1594,12 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 					deepest = min(deepest, v.Y * c1 - v.Z * s1)
 				end
 				local need = floor0 - deepest
-				rise = l.a.Y + (if need > 0 then max(0, need - max(0, l.a.Y + floor0)) else need) -- цилинь стоит на облачках: наклон копыта тонет в них
+				local cloud = "HornCloud" .. string.sub(l.name, 4)
+				if rig.index[cloud] then -- цилинь стоит на облачках: копыто клонится, а облачко лежит на снегу ровно
+					pose[cloud] = V3(-clamp(lean, -0.5, 0.5), 0, 0)
+					need = 0
+				end
+				rise = l.a.Y + (if need > 0 then max(0, need - max(0, l.a.Y + floor0)) else need)
 				knuckle = min(knuckle, rise) -- носок кверху, а пятки у прыгуна нет: щиколотка ниже, иначе вся стопа висит
 			end
 			lean += if act and l.down then act.tipped or 0 else 0 -- склон: ступня лежит по нему, а не висит плашмя
@@ -1770,6 +1775,10 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				continue
 			end
 			if act and act.soft and leg and leg.bones[3] == "" and leg.l1 then -- столб без щиколотки: подъём только сильнее сгибает его, и край ступни уходит глубже
+				leg.up *= 1 - relax
+				continue
+			end
+			if act and act.soft and leg and rig.index["HornCloud" .. string.sub(leg.name, 4)] then -- и облачко, чиркнувшее краем о снег, копыто не поднимает
 				leg.up *= 1 - relax
 				continue
 			end
