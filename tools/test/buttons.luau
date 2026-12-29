@@ -492,6 +492,9 @@ local function join(name, id, o)
 	function input.GetMouseLocation()
 		return C.mouse or C.view / 2
 	end
+	function input.IsKeyDown(_, code)
+		return C.down == code
+	end
 	function input.GetFocusedTextBox()
 		return C.typing
 	end
@@ -3680,6 +3683,200 @@ local function yard()
 end
 
 ---------------------------------------------------------------------------
+-- 16. Стройка во дворе: полка, перетаскивание, четыре кнопки, назад и все выходы
+---------------------------------------------------------------------------
+local function build_()
+	local Build, Things, Decor, Plots = C.mod("Build"), C.mod("YardDecor"), server.require(RS.Shared.Decor), server.require(RS.Shared.Plots)
+	local cam, plot, root = WS.CurrentCamera, player:GetAttribute("Plot"), player.Character.HumanoidRootPart
+	local Kind = Enum.UserInputType
+	data.Settings.g_done, data.Yard.Box, data.Best = true, 30, math.max(data.Best, 3000)
+	sync()
+	root.CFrame = Plots.yard(plot) * CFrame.new(3, 3, 30)
+	local screen = C.gui.Build:FindFirstChildWhichIsA("Frame"):FindFirstChildWhichIsA("Frame", true)
+	while screen.Parent.Parent ~= C.gui.Build do screen = screen.Parent end
+	for _, o in C.gui.Build:FindFirstChildWhichIsA("Frame"):GetChildren() do if o:IsA("Frame") and o.ZIndex and not o.Visible then screen = o end end
+	local function open() return screen.Visible end
+	local function named(name) return screen:FindFirstChild(name, true) end
+	local function stands() return Decor.unpack(data.Yard.L) end
+	local function same() local y = Things.all[player] return Decor.pack(y.list) == data.Yard.L end -- экран и сервер об одном
+	local function ring() local b = named("bin") return b ~= nil and b.Visible end
+	local function spot(t) -- где вещь на экране
+		local q = cam.CFrame:PointToObjectSpace((Plots.yard(plot) * Decor.at(t)).Position)
+		local k = C.view.Y / 2 / math.tan(math.rad(cam.FieldOfView / 2)) / -q.Z
+		return Vector2.new(C.view.X / 2 + q.X * k, C.view.Y / 2 - q.Y * k)
+	end
+	local function middle(o) local r = rowOf(o) return (r.lo + r.hi) / 2 end
+	local function finger(kind, p, touch, phase, used) touch.Position = Vector3.new(p.X, p.Y - 58, 0) C.input[phase]:Fire(touch, used or false) task.wait(0.05) end
+	local function new() return { UserInputType = Kind.Touch, KeyCode = Enum.KeyCode.Unknown } end
+	local function drag(from, to, stay) -- палец ведёт в три шага
+		local f = new()
+		finger("", from, f, "InputBegan", from.X < 200)
+		for i = 1, 3 do finger("", from:Lerp(to, i / 3), f, "InputChanged") end
+		if not stay then finger("", to, f, "InputEnded") end
+		return f
+	end
+	local function key(code) C.input.InputBegan:Fire({ UserInputType = Kind.Keyboard, KeyCode = code, Position = Vector3.zero }, false) task.wait(0.05) end
+	local function enter()
+		local was = tap("стройка: открыть", till(function() local b = C.gui.Camp:FindFirstChild("Build", true) return b and b.Visible and find(L.t("build"), C.gui.Camp) end, 4), open)
+		till(function() return cam.CameraType == Enum.CameraType.Scriptable and math.abs(cam.FieldOfView - 48) < 0.01 end, 3)
+		task.wait(0.3)
+		return was
+	end
+	local function free() return cam.CameraType == Enum.CameraType.Custom and cam.FieldOfView == 70 and find(L.t("go"), C.gui.Camp) ~= nil and not open() end
+
+	check("стройка: готовый двор на экране", till(function() return Things.all[player] and #Things.all[player].items == #stands() and #stands() > 5 end, 6), data.Yard.L)
+	enter()
+	check("стройка: рука показывает новичку", till(function() return named("Mitt") end, 3))
+	check("стройка: кошелёк", till(function() return find("30", screen) == nil and named("cross") and shows("30", "Build") end, 3), screenNow())
+	local n, start = #stands(), data.Yard.L
+	-- Нажал картинку: встала сама, за ящик.
+	tap("стройка: поставить нажатием", named("box"), function() return #stands() == n + 1 and data.Yard.Box == 29 and ring() end)
+	check("стройка: рука ушла", till(function() return named("Mitt") == nil end))
+	check("стройка: двор на экране тот же", till(same), data.Yard.L)
+	local was = stands()[n + 1]
+	tap("стройка: повернуть", named("turn"), function() return stands()[n + 1].r ~= was.r end)
+	tap("стройка: ещё такая", named("two"), function() return #stands() == n + 2 and data.Yard.Box == 28 end)
+	do -- вплотную
+		local a, b = stands()[n + 1], stands()[n + 2]
+		check("стройка: встала вплотную", math.abs(a.cx - b.cx) + math.abs(a.cz - b.cz) == 2, data.Yard.L)
+	end
+	tap("стройка: убрать", named("bin"), function() return #stands() == n + 1 and data.Yard.Own.box == Decor.count(stands(), "box") + 1 and not ring() end)
+	check("стройка: число на полке", till(function() return find("×1", screen) or shows("×1", "Build") end), screenNow())
+	local at
+	-- Вытащил с полки: сначала лежавшая, ящик не тратится.
+	at = middle(named("box"))
+	drag(at, Vector2.new(700, 330))
+	check("стройка: вытащил с полки", till(function() return #stands() == n + 2 and data.Yard.Box == 28 and same() end), `{at} {#stands()} {n} {data.Yard.Box} {stands()[#stands()].id}`)
+	tap("стройка: готово", named("check"), function() return not ring() end)
+	-- Нажал на вещь, ткнул в другую клетку.
+	local i = #stands()
+	local f = new()
+	at = spot(stands()[i])
+	finger("", at, f, "InputBegan") finger("", at, f, "InputEnded")
+	check("стройка: выбрал нажатием", till(ring))
+	was = stands()[i]
+	local aim = Decor.near(stands(), { id = "box", cx = 8, cz = 20, r = was.r }, i)
+	f, at = new(), spot(aim)
+	finger("", at, f, "InputBegan") finger("", at, f, "InputEnded")
+	check("стройка: ткнул в другую клетку", till(function() local t = stands()[i] return t.cx ~= was.cx or t.cz ~= was.cz end), data.Yard.L)
+	-- Второй палец не ломает перетаскивание.
+	was = stands()[i]
+	f = drag(spot(was), Vector2.new(620, 400), true)
+	local two = new()
+	finger("", Vector2.new(900, 300), two, "InputBegan") finger("", Vector2.new(950, 350), two, "InputChanged") finger("", Vector2.new(950, 350), two, "InputEnded")
+	check("стройка: вещь осталась под первым пальцем", Things.item(i).hold ~= nil)
+	finger("", Vector2.new(620, 400), f, "InputEnded")
+	check("стройка: сдвинул", till(function() local t = stands()[i] return (t.cx ~= was.cx or t.cz ~= was.cz) and same() end), data.Yard.L)
+	-- Касание пропало: вещь падает на свой след.
+	was = stands()[i]
+	drag(spot(was), Vector2.new(760, 330), true)
+	C.input.WindowFocusReleased:Fire()
+	check("стройка: касание потерялось, вещь встала", till(function() return Things.item(i).hold == nil and #stands() == i and same() end), data.Yard.L)
+	-- Знак «палец поднят» не пришёл вовсе: следующее касание работает.
+	f = drag(spot(stands()[i]), Vector2.new(700, 400), true)
+	f.UserInputState = Enum.UserInputState.End
+	drag(Vector2.new(640, 640), Vector2.new(640, 640))
+	check("стройка: потерянный палец не держит вещь", till(function() return Things.item(i).hold == nil and same() end) and #stands() == i, data.Yard.L)
+	-- На занятое: рядом.
+	drag(spot(stands()[i]), spot(stands()[1]))
+	check("стройка: на занятом съехала рядом", till(function() return #stands() == i and same() and #Decor.unpack(data.Yard.L) == i end), data.Yard.L)
+	-- Обратно на полку и клавиши.
+	drag(spot(stands()[i]), Vector2.new(60, 400))
+	check("стройка: утащил на полку", till(function() return #stands() == i - 1 and same() end), data.Yard.L)
+	tap("стройка: назад", named("back"), function() return #stands() == i end)
+	C.down = Enum.KeyCode.LeftControl key(Enum.KeyCode.Z) C.down = nil
+	check("стройка: Ctrl+Z", till(same, 3) and till(function() return #stands() == i end))
+	f = new() at = spot(stands()[1]) finger("", at, f, "InputBegan") finger("", at, f, "InputEnded")
+	check("стройка: выбрал старую вещь", till(ring))
+	was = stands()[1]
+	key(Enum.KeyCode.Right)
+	check("стройка: стрелка сдвинула", till(function() return stands()[1].cz > was.cz and same() end), data.Yard.L)
+	key(Enum.KeyCode.Delete)
+	check("стройка: Delete убрал", till(function() return #stands() == i - 1 and not ring() end), data.Yard.L)
+	tap("стройка: как было", named("Reset"), function() return data.Yard.L == start end)
+	check("стройка: купленное не пропало", data.Yard.Own.box >= 2 and data.Yard.Box == 28, Http:JSONEncode(data.Yard.Own))
+	-- Закрытое и дорогое не ставится. Закрытая карточка внизу полки.
+	tap("стройка: закрытая вещь", named("piano"), function() return shows(L.t("build_closed", L.t("z_" .. server.require(RS.Shared.Zones).list[6].id)), "Pops") end)
+	data.Yard.Box = 0 sync()
+	tap("стройка: крест", named("cross"), function() return not open() end)
+	check("стройка: камера вернулась", till(free, 3), screenNow())
+	check("стройка: двор снова ведёт атрибут", till(function() return Things.all[player].L == data.Yard.L end, 6))
+	enter()
+	till(function() return shows("0", "Build") end, 3)
+	tap("стройка: ящиков нет", named("bench"), function() return shows(L.t("build_box"), "Pops") end)
+	-- Выходы без креста. Поворот телефона.
+	C.view = Vector2.new(720, 1280)
+	check("стройка: поворот экрана", till(function() return not open() and cam.CameraType == Enum.CameraType.Custom end, 2))
+	C.view = Vector2.new(1280, 720)
+	C.mod("Ui").fit()
+	data.Yard.Box = 9 sync()
+	-- Смерть с вещью в руке.
+	enter()
+	drag(spot(stands()[1]), Vector2.new(700, 330), true)
+	local hum = player.Character:FindFirstChildOfClass("Humanoid")
+	local real = player.Character
+	player.Character = nil
+	check("стройка: персонаж погиб", till(function() return not open() and cam.CameraType == Enum.CameraType.Custom end, 2))
+	player.Character = real
+	check("стройка: вещь из руки на месте", till(function() return Things.item(1) == nil or Things.item(1).hold == nil end) and data.Yard.L == start, data.Yard.L)
+	-- Сервер отказал: двор на экране возвращается к его ответу, ящики тоже.
+	enter()
+	till(function() return shows("9", "Build") end, 3)
+	data.Yard.Box = 0
+	tap("стройка: отказ сервера", named("snowball"), function() return shows(L.t("build_box"), "Pops") end)
+	check("стройка: после отказа всё как на сервере", till(function() return same() and shows("0", "Build") end, 3) and #stands() == n, data.Yard.L)
+	data.Yard.Box = 9 sync()
+	-- Геймпад: рамка по клеткам, выбрать, сдвинуть, повернуть, отпустить.
+	local gone = stands()[1]
+	key(Enum.KeyCode.DPadRight)
+	for _ = 1, 40 do
+		local w, d = Decor.size(gone.id, gone.r)
+		local c = Build.cell()
+		if c.X < gone.cx then key(Enum.KeyCode.DPadUp) elseif c.X >= gone.cx + w then key(Enum.KeyCode.DPadDown) elseif c.Y < gone.cz then key(Enum.KeyCode.DPadRight) elseif c.Y >= gone.cz + d then key(Enum.KeyCode.DPadLeft) end
+	end
+	key(Enum.KeyCode.ButtonA)
+	check("стройка: геймпад выбрал", till(ring))
+	key(Enum.KeyCode.DPadRight)
+	check("стройка: геймпад сдвинул", till(function() return stands()[1].cz ~= gone.cz and same() end), data.Yard.L)
+	key(Enum.KeyCode.ButtonL1)
+	check("стройка: геймпад назад", till(function() return data.Yard.L == start and same() end), data.Yard.L)
+	key(Enum.KeyCode.ButtonB)
+	check("стройка: геймпад закрыл", till(free, 3))
+	-- Камеру опускали, а тут снова всё закрыли: так уходят в приглашение, поединок и прорубь.
+	enter()
+	C.mod("CampView").leave()
+	for _, quit in C.mod("CampView").places do quit() end
+	check("стройка: приглашение закрыло", till(free, 2), screenNow())
+	-- Дальний двор: мелкого нет, крупное стоит; подошли ближе, появилось всё.
+	do
+		local Env, far = C.mod("Env"), 0
+		local other: any = setmetatable({ attrs = { Plot = 1 + (plot + 3) % 8, Decor = Decor.pack(Decor.START[3]) } }, { __index = player })
+		function other:GetAttribute(k) return if self.attrs[k] ~= nil then self.attrs[k] else player:GetAttribute(k) end
+		local players = Env.players
+		Env.players = function() local out = table.clone(players()) table.insert(out, other) return out end
+		local eye = Plots.yard(other.attrs.Plot) * CFrame.new(0, 40, 49)
+		local function count() local k = 0 for _, it in Things.all[other] and Things.all[other].items or {} do k += if it.model and it.shown then 1 else 0 end return k end
+		cam.CameraType = Enum.CameraType.Scriptable
+		cam.CFrame = eye + Vector3.new(0, 200, 0) task.wait(1.5) far = count()
+		cam.CFrame = eye task.wait(2)
+		check("стройка: чужой двор вблизи полный", count() == #Decor.START[3], `{count()} из {#Decor.START[3]}`)
+		check("стройка: издалека только крупное", far > 0 and far < count(), tostring(far))
+		cam.CFrame = eye + Vector3.new(0, 900, 0) task.wait(1)
+		check("стройка: совсем далеко пусто", count() == 0, tostring(count()))
+		Env.players = players
+		cam.CameraType = Enum.CameraType.Custom
+	end
+	-- Позвали в заезд с вещью с полки в руке: всё, что поставлено, сохранено.
+	enter()
+	tap("стройка: ещё одна", named("snowball"), function() return #stands() == n + 1 end)
+	drag(middle(named("nest")), Vector2.new(700, 330), true)
+	task.spawn(C.mod("Hud").run_, 1)
+	check("стройка: заезд закрыл", till(function() return not open() and RunView.active end, 8), screenNow())
+	check("стройка: поставленное цело", #stands() == n + 1 and hum.Health > 0, data.Yard.L)
+	check("стройка: вещи двора в заезде убраны", till(function() return Things.all[player].folder.Parent.Parent == nil end))
+end
+
+---------------------------------------------------------------------------
 -- 12б. Места лагеря: озеро, лунка, руки
 ---------------------------------------------------------------------------
 local function places_()
@@ -4264,6 +4461,8 @@ local ok, err = pcall(function()
 		trail()
 		today()
 		settings()
+	elseif HALF == 16 then
+		build_()
 	elseif HALF == 15 then
 		data.Settings.g_done = true
 		sync()
