@@ -36,7 +36,7 @@ elseif what == "meet" then
 	-- Встреча с великаном: удар на своём месте, сани уходят из-под него в последний миг.
 	local seed, pick
 	for n = 1, 60 do
-		for _, spot in TrackT.giantsOf(n * 70 + 13) do if spot.zone == zone and not pick and spot.dice[1] < 0.5 then seed, pick = n * 70 + 13, spot end end
+		for _, spot in TrackT.giantsOf(n * 70 + 13) do if spot.zone == zone and spot.act == 1 and not pick and spot.dice[1] < 0.5 then seed, pick = n * 70 + 13, spot end end
 		if pick then break end
 	end
 	RunView.begin(false, seed, State.data.stats, nil, nil, zone, zone)

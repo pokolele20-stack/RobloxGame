@@ -106,7 +106,9 @@ local function reach(g: G, w: number, t: number)
 	local final = road * Vector3.new(WRIST.X, WRIST.Y + 0.8 * ring, -WRIST.Z)
 	local to = road:VectorToObjectSpace(final - s)
 	local last = Vector3.new(to.X, to.Y, -to.Z)
-	local u = going(t)
+	-- Попал: кристаллы разлетелись о сани, клешню отбрасывает тем же путём назад.
+	local back = if data.smash then 1 - (1 - math.clamp((t - data.smash) / 0.34, 0, 1)) ^ 3 else 0
+	local u = going(t) * (1 - back)
 	local way = world(sweep(u, last.Unit))
 	local wrist = c.Position:Lerp(s + way * ((l1 + l2) * (0.72 + 0.22 * step(t, -0.9, WIND)) * (1 - u) + math.min(last.Magnitude, (l1 + l2) * 0.995) * u), w)
 	-- Локоть остаётся с той стороны, куда смотрел.
@@ -122,7 +124,7 @@ local function reach(g: G, w: number, t: number)
 	local held = CFrame.new(mid) * rb
 	rb = turn((held * (b:PointToObjectSpace(c.Position))) - mid, s + dir * far - mid) * rb
 	-- Клешня запаздывает за рукой и доворачивается последней. Она лежит плашмя: шире вдоль дороги, чем вверх.
-	local late = going(t - 0.035)
+	local late = going(t - 0.035) * (1 - back)
 	local aim = sweep(late, Vector3.new(-1, 0.02, 0))
 	local point = CFrame.fromAxisAngle(UP, -0.2 * ring * step(late, 0.9, 1)):VectorToWorldSpace(world(aim))
 	local wide = world(Vector3.new(0, 0.22, 1))
@@ -354,6 +356,17 @@ local look: Giants.Look = {
 			add(g, "Root", 0, 2 * math.sin(clock * 9) * held, 1.2 * math.sin(clock * 11) * held)
 			local grow = math.clamp((going(t) - 0.4) / 0.6, 0, 1)
 			data.grow = 1 + 2.7 * (grow - 1) ^ 3 + 1.7 * (grow - 1) ^ 2
+			if g.hit and t > 0 and not data.smash then
+				data.smash = t
+				for i = -1, 1 do
+					puff(g, "crest", Path.frame(g.ride.d + 6, g.ride.x + i * 9, 11), 0.3)
+					puff(g, "chips", Path.frame(g.ride.d + 6, g.ride.x + i * 9, 11), 0.2)
+				end
+				Sound.play("crash", 1.2, 1.2)
+			end
+			if data.smash then
+				data.grow = 0
+			end
 			reach(g, step(t, -1.12, -0.86), t)
 			trail(g, t)
 		elseif g.track == "hit" or g.track == "miss" then

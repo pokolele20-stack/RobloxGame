@@ -1610,7 +1610,7 @@ function RunView.update(dt: number)
 		end
 	end
 	local fork = Track.forkOver(s.seed, s.d, s.d + s.v * 2.2)
-	if fork and s.d < fork.at and not s.caught and not s.intro then
+	if fork and s.d < fork.at and not s.giant and not s.caught and not s.intro then
 		Teach.tip("fork", { act = "steer" })
 	end
 	if given and PairView.active and PairView.drive and not s.caught then

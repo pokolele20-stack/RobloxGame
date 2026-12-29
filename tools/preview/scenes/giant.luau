@@ -86,7 +86,7 @@ for k = 1, math.floor((9.5 + slow) * 32) do
 		local wait = if mode == "lesson" then 0.5 else 0.45
 		go.steer = if to and g.t > wait then Sim.toward(s, to) else 0
 		go.jump, go.duck = jump, duck
-	else go.steer, go.jump, go.duck = if g and g.t > 0.3 and not g.hit and g.how == "wind" then -1 elseif g and g.t > 0.3 and not g.hit then Sim.toward(s, g.blows[1].x) else 0, false, false end -- едут прямо в метку
+	else go.steer, go.jump, go.duck = if g and g.t > 0.3 and not g.hit and g.how == "wind" then -1 elseif g and g.t > 0.3 and not g.hit then Sim.toward(s, if g.blows[1].kind == "lift" then (if g.blows[1].x > 0 then -18 else 18) else g.blows[1].x) else 0, false, false end -- едут прямо в метку
 	frame(1 / 32, false)
 	if k == 40 then TrackView.open(s.d - 50, s.d + v * 5) end
 	local G = Giants.now()

@@ -69,6 +69,7 @@ local from, fromX = 0, 0
 local vx = 0 -- скорость поперёк дороги: зверь такого роста разгоняется вбок и тормозит, а не прыгает к цели
 local wasOff = 2 -- фаза прыжка с горки в прошлом кадре
 local sway, swayV = 0, 0 -- на какой он стороне сейчас: от -1 до 1, между ними переходит дугой
+local crossing = false
 local wish = 0 -- сколько секунд подряд сани держатся на его стороне
 
 -- Выход: откуда прыгает относительно места приземления. back назад, y вверх (минус: из-под земли), arc высота дуги.
@@ -279,7 +280,7 @@ function Guard.spawn(index: number, big: number, lead: number?, open: boolean?)
 	Guard.tall = if open then 0 else (ENTER[z.guard] or ENTER.forest_leshy).y
 	Guard.fly = if open or index == 1 then FLY else (ENTER[z.guard] or ENTER.forest_leshy).fly or FLY
 	Guard.x, cleared = 0, 0
-	vx, sway, swayV, wish = 0, 0, 0, 0
+	vx, sway, swayV, wish, crossing = 0, 0, 0, 0, false
 	fix = Vector3.zero
 	hop = Leap.new()
 	gate = if open then { d = math.huge, top = 0, half = 0 } elseif index == 1 then START else { d = z.start, top = GATE.top, half = GATE.half }
@@ -372,6 +373,11 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	if Guard.near then
 		lead = Guard.near
 	end
+	-- Переходит на другую сторону: длинный держится за камерой, а не идёт сквозь неё, даже если сани в этот миг споткнулись.
+	crossing = crossing and sway * Guard.side < 0.75
+	if crossing then
+		lead = math.max(lead, rig.size.Z * 0.5 + 44)
+	end
 	if Guard.drag ~= 0 then -- сцена (Fling) держит его ближе или дальше, потом он сам возвращается на место
 		lead = math.max(if Guard.flank > 0 then -20 else 16, lead + Guard.drag)
 		Guard.drag -= math.clamp(Guard.drag, -10 * dt, 10 * dt)
@@ -389,7 +395,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	-- Сторону меняет только далеко за камерой и когда сани прижали его надолго, а не от каждого поворота.
 	wish = if s.x * Guard.side > 8 and Guard.lead > 64 then wish + dt else 0
 	if wish > 1.2 then
-		Guard.side, wish = -Guard.side, 0
+		Guard.side, wish, crossing = -Guard.side, 0, true
 	end
 	local pull = 2.4 -- переход между сторонами занимает около двух секунд
 	swayV += ((if enter < Guard.ENTER or start and Guard.stand or Guard.center then 0 else Guard.side) - sway) * pull * pull * dt - 2 * pull * swayV * dt

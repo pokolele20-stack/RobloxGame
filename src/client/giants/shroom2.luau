@@ -103,7 +103,7 @@ local function ball(g: G, at: number, x: number, y: number, turn: number, yaw: n
 end
 
 -- ---------- грибы ----------
-local PINS = { { 0, 0 }, { 9, -5 }, { 9, 5 }, { 18, -10 }, { 18, 0 }, { 18, 10 } } -- кегли треугольником: дальше по дороге и вбок
+local PINS = { { 0, 0 }, { 11, -6.5 }, { 11, 6.5 }, { 22, -13 }, { 22, 0 }, { 22, 13 } } -- кегли треугольником: дальше по дороге и вбок
 local AWAY = CFrame.new(0, -400, 0)
 local function pins(g: G, dt: number, at: number, x: number, speed: number)
 	local t, d = g.t, g.data
@@ -141,7 +141,7 @@ local function pins(g: G, dt: number, at: number, x: number, speed: number)
 		pin.leanV += (-pin.lean * 190 - pin.leanV * 2.6) * dt
 		pin.lean += pin.leanV * dt
 		local glee = if g.track == "miss" then 2.4 * math.abs(math.sin(t * 8 + i * 0.9)) * step(t, FEET + 0.2, FEET + 0.5) else 0 -- устояли и пляшут
-		pin.model:PivotTo(Path.frame(place, wide, -14 + 11.6 * pin.up + glee) * CFrame.Angles(pin.lean * 0.6, 0, pin.lean) * CFrame.Angles(0, i * 1.9, 0))
+		pin.model:PivotTo(Path.frame(place, wide, -18 + 15.6 * pin.up + glee) * CFrame.Angles(pin.lean * 0.6, 0, pin.lean) * CFrame.Angles(0, i * 1.9, 0))
 	end
 	-- Гриб на дороге: шар продавил его и подскочил, гриб спрятался.
 	local b = d.bump
@@ -353,9 +353,9 @@ local look: Giants.Look = {
 			d.jets[i] = Breeze.new(g.folder, 6, Color3.fromHex("E9FFF8"), Color3.fromHex("8FF2DC"))
 		end
 		for i = 1, #PINS do
-			d.pins[i] = { model = Rig.static("shroom_s", 11, AWAY, nil, g.folder), up = 0, v = 0, lean = 0, leanV = 0 }
+			d.pins[i] = { model = Rig.static("shroom_a", 15, AWAY, nil, g.folder), up = 0, v = 0, lean = 0, leanV = 0 }
 		end
-		d.bump = { model = Rig.static("shroom_s", 5, AWAY, nil, g.folder), up = 0, v = 0 }
+		d.bump = { model = Rig.static("shroom_s", 3.9, AWAY, nil, g.folder), up = 0, v = 0 }
 	end,
 	frame = frame,
 	mark = function(g: G, live: Strike.Live)
