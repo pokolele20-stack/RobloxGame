@@ -127,7 +127,7 @@ function Walk.body(s: string, k: number?): Body
 	-- Шаг не длиннее двух ног в секунду, на месте крупный поворачивается медленнее: иначе лапы не успевают переступать.
 	return {
 		front = front, back = back, tail = tail, w = wide, tall = tall, leg = leg, R = R, discs = discs,
-		speed = if leg > 0 then clamp(leg * 1.9, 5, 9) else clamp(tall, 6, 9), run = clamp(tall * 2.2, 13, 17),
+		speed = if leg > 0 then clamp(leg * 1.9, 5, 9) else clamp(tall, 6, 9), run = if leg > 0 then clamp(min(tall * 2.2, leg * 4.4), 10, 17) else clamp(tall * 2.2, 13, 17),
 		spin = clamp(16 / R, 1.6, 3.4), whirl = clamp(11 / R, 1.1, 2.6), acc = clamp(46 / R, 5, 13),
 		sink = 0.2 + 0.02 * tall, set = 0.25 + 0.02 * tall,
 	}

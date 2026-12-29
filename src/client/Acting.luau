@@ -13,11 +13,12 @@ local TAU = pi * 2
 -- hinge: вокруг чего наклон, -1 таз, 1 плечи. flash свечение, shut глаза закрыты. FL FR BL BR (F и B парой): лапа поднята { вверх, назад, наклон } в длинах ноги.
 export type Pose = { [string]: any }
 export type Key = { any } -- { секунда, поза }
-type Leg = { on: boolean, p: Vector3, yaw: number, from: Vector3, off: Vector3, age: number, u: number?, time: number, lift: number, wait: number }
+type Leg = { on: boolean, p: Vector3, yaw: number, from: Vector3, off: Vector3, age: number, u: number?, time: number, lift: number, wait: number, who: number?, high: number, tilt: number, since: number?, wasUp: number, wasTilt: number, far: number, spent: boolean? }
 type Move = { name: string, at: number, time: number, k: number, dir: number }
 export type State = {
 	base: CFrame, t: number, keys: { Key }, moves: { Move }, legs: { [string]: Leg }, aside: { [string]: number }, twist: { [string]: number }, pos: Vector3?, vel: Vector3,
 	still: number, extra: { [string]: { number } }, move: { [string]: CFrame }, -- extra: свои углы любой кости после пружин, move: сдвиг кости целиком (корона), оба ставит сцена
+	sag: number?, soft: boolean?, -- двор: ходьба, бег и прыжок сменяются на ходу, лапа переходит из одного в другое без щелчка
 	free: boolean?, crawl: number, whip: number, curl: number, reach: number, drag: boolean, lead: Vector3?,
 	onFoot: ((string, Vector3, number) -> ())?, -- лапа встала: имя, место на помосте, сила
 	ground: ((x: number, z: number) -> number)?, -- высота опоры в точке помоста, когда он не ровный: верх вещи. Лапа встаёт на неё, брюхо и хвост в неё не уходят
@@ -29,6 +30,7 @@ function Acting.new(base: CFrame): State
 	return { base = base, t = 0, keys = {}, moves = {}, legs = {}, aside = {}, twist = {}, vel = Vector3.zero, still = 9, extra = {}, move = {}, crawl = 0, whip = 0, curl = 0, reach = 0, drag = false, under = {} }
 end
 
+local SAG = 0.06 -- на сколько ростов тело приседает на ходу, чтобы стопа доставала
 local function ease(u: number): number
 	u = clamp(u, 0, 1)
 	return u * u * (3 - 2 * u)
@@ -508,11 +510,14 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 		local s: Leg = a.legs[l.name]
 		local home = V3(l.a.X, 0, l.a.Z)
 		if not s then
-			s = { on = true, p = flat * home, yaw = yaw, from = Vector3.zero, off = Vector3.zero, age = 9, time = 0.3, lift = 0, wait = 0, u = nil } :: Leg
+			s = { on = true, p = flat * home, yaw = yaw, from = Vector3.zero, off = Vector3.zero, age = 9, time = 0.3, lift = 0, wait = 0, u = nil, high = 0, tilt = 0, wasUp = 0, wasTilt = 0, far = 1e9 } :: Leg
 			a.legs[l.name] = s
 		end
+		-- Дальше этого от таза стопа не достаёт, даже если присесть: у столбовой ноги шаг короче.
+		local far = if a.soft and l.l1 then max(0.25 * l.len, max(0, ((l.l1 + l.l2) * 0.97) ^ 2 - (l.h.Y - l.a.Y - (if l.bones[3] == "" then 0 else SAG * h)) ^ 2) ^ 0.5) else 1e9
+		s.far = far
 		local function spot(): Vector3
-			return flat * V3(l.a.X, 0, l.a.Z + key[2] * l.len)
+			return flat * V3(l.a.X, 0, clamp(l.a.Z + key[2] * l.len, l.h.Z - far, l.h.Z + far))
 		end
 		local function plant(at: Vector3, power: number)
 			s.on, s.p, s.yaw, s.u, s.wait = true, at, yaw, nil, 0
@@ -536,17 +541,22 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			if not s.on and tau > 0.97 then
 				plant(spot(), if l.front or #legs == 2 then 1.4 else 1)
 			end
+		elseif fast and a.soft and s.u then
+			-- Шаг, начатый до бега, доводится до снега: лапа не падает с полпути.
 		elseif fast then
-			if stride(l) then
-				if not s.on then
-					plant(spot(), 0.8)
-				end
-			else
+			if not stride(l) then
+				s.spent = false
 				release()
+			elseif s.on and flat:PointToObjectSpace(s.p).Z - l.h.Z > far then -- отстала дальше, чем достаёт: поднимается раньше
+				s.spent = true
+				release()
+			elseif not s.on and not s.spent then
+				plant(spot(), 0.8)
 			end
 		elseif not s.on and not s.u then
 			-- Лапу держала поза, прыжок или бег: ставится на своё место.
-			s.u, s.yaw, s.from, s.time, s.lift = 0.35, yaw, flat * V3(l.a.X + s.off.X, 0, l.a.Z + key[2] * l.len + s.off.Z), 0.26, 0.1
+			local left = if a.soft then exp(-s.age * 14) else 1
+			s.u, s.yaw, s.from, s.time, s.lift = if a.soft then 0 else 0.35, yaw, flat * V3(l.a.X + s.off.X * left, 0, l.a.Z + key[2] * l.len + s.off.Z * left), 0.26, 0.1
 		end
 		if a.drag and s.on then
 			s.p += vel * dt -- юз: лапы упёрты и едут вместе с телом, снег из-под них кидает сцена
@@ -568,6 +578,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			-- Лапа, ушедшая под живот и за середину, мешает сильнее всего.
 			local cross = max(0, abs(l.a.X) * 0.4 - flat:PointToObjectSpace(s.p).X * l.side) / l.len
 			gone += if a.still > 0.12 then 0 else cross * 1.5
+			gone += max(0, flat:PointToObjectSpace(s.p).Z - l.h.Z - s.far * 0.8) / l.len * 2
 			s.wait += dt
 			if gone > (if a.still > 0.12 then 0.09 else 0.2) then
 				table.insert(want, { l, gone * min(1, s.wait * 8) })
@@ -599,6 +610,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 
 	table.clear(a.aside)
 	table.clear(a.twist)
+	local deep = 0 -- на сколько присесть, чтобы стоящие лапы доставали до снега
 	for _, l in legs do
 		if not l.down then
 			continue
@@ -610,8 +622,9 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			local home = V3(l.a.X, 0, l.a.Z)
 			local goal = later(left) * home
 			local lead = later(left + s.time * 0.95) * home - goal
-			if lead.Magnitude > 0.46 * l.len then
-				lead = lead.Unit * (0.46 * l.len)
+			local most = min(0.46 * l.len, s.far)
+			if lead.Magnitude > most then
+				lead = lead.Unit * most
 			end
 			goal += lead
 			local q = flat:PointToObjectSpace(s.from:Lerp(goal, ease(u)))
@@ -643,7 +656,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			if ground then
 				a.under[l.name] = over(s.p)
 			end
-			key[1], key[2], key[3] = 0, back, -clamp((back - 0.3) * 1.5, 0, 0.85) -- отставшая лапа поднимается на носок
+			key[1], key[2], key[3] = 0, back, if a.soft and l.bones[3] == "" then 0 else -clamp((back - 0.3) * 1.5, 0, 0.85) -- отставшая лапа поднимается на носок
 			a.aside[l.name] = q.X - l.a.X
 			a.twist[l.name] = clamp((s.yaw - yaw + pi) % TAU - pi, -0.7, 0.7)
 			if rest[l.name] then
@@ -655,6 +668,29 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			key[2] += s.off.Z / l.len * k
 			a.aside[l.name] = s.off.X * k
 		end
+		if a.soft then
+			-- Лапу повёл другой (шаг, бег, прыжок): высота и наклон стопы переходят, а не щёлкают.
+			local who = if s.u then 1 elseif s.on then 2 else 3
+			if s.who and s.who ~= who then
+				s.high, s.tilt, s.since = s.wasUp - key[1], s.wasTilt - key[3], 0
+			end
+			s.who = who
+			if s.since then
+				s.since += dt
+				local k = exp(-s.since * 14)
+				key[1], key[3] = max(0, key[1] + (if s.on then 0 else s.high * k)), key[3] + s.tilt * k
+			end
+			s.wasUp, s.wasTilt = key[1], key[3]
+			if s.on and l.l1 and l.bones[3] ~= "" then -- без щиколотки присед гнёт колено, и ступня встаёт на ребро
+				local far = V3(l.a.X + (a.aside[l.name] or 0) - l.h.X, 0, l.a.Z + key[2] * l.len - l.h.Z).Magnitude
+				local full = (l.l1 + l.l2) * 0.97
+				deep = max(deep, l.h.Y - l.a.Y - max(0, full * full - far * far) ^ 0.5)
+			end
+		end
+	end
+	if a.soft then
+		a.sag = (a.sag or 0) + (min(deep, SAG * h) - (a.sag or 0)) * (1 - exp(-dt * 26))
+		o.lift -= a.sag / h
 	end
 	return hinge
 end

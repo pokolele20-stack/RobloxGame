@@ -1671,7 +1671,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				if leg and not (leg.tight and low < 0) then
 					if low < 0 or pass == 1 then
 						leg.held = if low < 0 then 0 else min((leg.held or 1) + dt / 3, 1)
-						leg.up = clamp(leg.up - (if low < 0 then low else min(leg.up * relax, max(0, low - loose)) * (if still then (leg.held :: number) ^ 2 else 1)), 0, (if haul and leg.bones[3] ~= "" then 0.03 else 0.3) * h) -- в тяге стопа уже рассчитана, поправка складывала бы ногу
+						leg.up = clamp(leg.up - (if low < 0 then low else min(leg.up * relax, max(0, low - loose)) * (if still then (leg.held :: number) ^ 2 else 1)), 0, (if haul and leg.bones[3] ~= "" then 0.03 elseif act and act.soft and leg.bones[3] == "" then 0.05 else 0.3) * h) -- в тяге стопа уже рассчитана, поправка складывала бы ногу
 					end
 				elseif firm then
 					if not g.beard then -- шерсть на брюхе и борода чиркают по снегу, тело из-за них не подскакивает

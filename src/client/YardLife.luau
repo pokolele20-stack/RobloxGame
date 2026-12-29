@@ -1237,7 +1237,7 @@ export type Pet = {
 	extra: ((number) -> Acting.Place?)?, -- прыжок с дорожки и обратно
 	off: Vector3, turn: number, last: Vector3?, runs: boolean, age: number, doing: Doing?, done: number?, drop: Drop?, floor: ((x: number, z: number) -> number)?, rise: number, -- done: начало дела, которое уже не играть. drop: спрыгивает с вещи, floor: пока опора под ним она. rise: скорость вверх. off, turn: насколько он ещё не догнал исправленный план
 	hold: { t: number, path: (number) -> Acting.Place, moves: { any }, out: number?, keep: boolean, long: number, mood: string }?,
-	gaze: Vector3?, owed: number, from: { [string]: CFrame }?, low: CFrame?, melt: number, soft: number, way: string, limb: { any }, bent: { CFrame }, lite: boolean?, -- lite: вдали, рывка лапы не видно. from: прежняя поза, из неё перетекает за soft секунд
+	gaze: Vector3?, owed: number, from: { [string]: CFrame }?, low: CFrame?, melt: number, soft: number, limb: { any }, bent: { CFrame }, lite: boolean?, -- lite: вдали, рывка лапы не видно. from: прежняя поза, из неё перетекает за soft секунд
 }
 export type Yard = { base: CFrame, plot: number, player: any, pets: { Pet }, by: { [string]: Pet }, cue: (string, Pet, number) -> (), foot: ((CFrame, string, number) -> ())?, L: string?, list: { Decor.Thing }, F: Walk.Field?, tracks: { Walk.Track } }
 
@@ -1273,6 +1273,7 @@ end
 -- Любой зверь, которому дали путь во дворе.
 function Life.wrap(yard: Yard, rig: Rig.Rig, track: Walk.Track): Pet
 	local act = Acting.new(yard.base * CF(0, Rules.FLOOR, 0))
+	act.soft = true
 	local limb = {}
 	for _, node in rig.nodes :: any do
 		if string.sub(node.name, 1, 3) == "Leg" or string.sub(node.name, 1, 4) == "Wing" or string.find(node.name, "^Arm%a3$") then -- у того, кто ходит на руках, ладонь ставится как стопа
@@ -1282,7 +1283,7 @@ function Life.wrap(yard: Yard, rig: Rig.Rig, track: Walk.Track): Pet
 	local kind = Rules.ROLE[track.s] or "chief"
 	local pet: Pet = {
 		role = track.role, kind = kind, s = track.s, m = track.m, g = track.g, part = PART[track.s] or PART[kind], rig = rig, act = act, track = track, c = -math.huge, at = CFrame.identity, busy = false,
-		extra = nil, off = Vector3.zero, turn = 0, last = nil, runs = false, age = 0, doing = nil, done = nil, drop = nil, floor = nil, rise = 0, hold = nil, gaze = nil, owed = 0, from = nil, low = nil, melt = 0, soft = 0.45, way = "", limb = limb, bent = {}, lite = nil,
+		extra = nil, off = Vector3.zero, turn = 0, last = nil, runs = false, age = 0, doing = nil, done = nil, drop = nil, floor = nil, rise = 0, hold = nil, gaze = nil, owed = 0, from = nil, low = nil, melt = 0, soft = 0.45, limb = limb, bent = {}, lite = nil,
 	}
 	local print = if track.role ~= "visit" then kind elseif rig.gait == "biped" or rig.gait == "bird" then "guard" elseif rig.gait == "hop" then "imp" else "chief" -- чей след
 	act.onFoot = function(name: string, p: Vector3)
@@ -1768,12 +1769,6 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 	else
 		pet.gaze = nil
 	end
-	-- Бег и прыжок держат ноги по-разному: на стыке старая поза перетекает в новую за четверть секунды, а не щёлкает.
-	local way = mood2 .. (if not place.tau or place.tau <= 0 then "" elseif place.tau < 0.93 then "l" else "d")
-	if way ~= pet.way and pet.way ~= "" and (not pet.from or pet.soft < 0.3) then
-		keep(pet, 0.26, true)
-	end
-	pet.way = way
 	Animator.step(pet.rig, dt, at, mood2 :: any, speed)
 	-- После сцены поза перетекает, а не прыгает.
 	local moved = false
@@ -1797,8 +1792,8 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 		end
 		moved = true
 	end
-	-- Сустав лапы и крыла не проворачивается быстрее семнадцати радиан в секунду: отпущенная лапа доходит за два-три кадра.
-	local cap = 17 * dt
+	-- Сустав лапы и крыла не проворачивается быстрее тридцати радиан в секунду: отпущенная лапа доходит за два-три кадра.
+	local cap = 30 * dt
 	if pet.lite then
 		table.clear(pet.bent)
 	end
