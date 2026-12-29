@@ -2,6 +2,7 @@
 -- Столб-чесун: гнётся от того, кто об него чешется, и отвечает: отпустили, он хлещет назад. Шапка сверху подскакивает.
 local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
+local Acts = require(script.Parent.Acts)
 local Touch = require(script.Parent.Touch)
 local CF, V3 = CFrame.new, Vector3.new
 local pi, min, max, sin, cos, abs, clamp = math.pi, math.min, math.max, math.sin, math.cos, math.abs, math.clamp
@@ -771,9 +772,7 @@ local function sniff(k: any): any
 	table.insert(k.hats, { sneeze + 0.85, 0.5 })
 	k:cue(sneeze, "sneeze")
 	table.insert(rod.kicks, { sneeze + 0.03, V3(0, 0, -7.5) })
-	Touch.burst(k, sneeze, function(): Vector3
-		return k:now("nose")
-	end, "snow", 12, 1.5)
+	Touch.burst(k, sneeze, Acts.on(k, "nose"), "snow", 12, 1.5)
 	k:look(sneeze + 0.3, "thing", 0.9)
 	k:finish(sneeze + 0.5)
 	local scene = Bow.done(k)

@@ -326,6 +326,71 @@ function Acts.strike(k: any, t: number, goal: Vector3, yaw: number, top: number,
 	return hit, how
 end
 
+-- Где сейчас точка тела в осях сцены (для клубов снега и листьев), up: на сколько выше.
+function Acts.on(k: any, point: string, up: number?): (number) -> Vector3
+	local own = k:now(point) + V3(0, up or 0, 0)
+	return function(t: number): Vector3
+		return k.path(t).at * own
+	end
+end
+-- На какой высоте держать точку морды, чтобы челюсть, бивни и усы не ушли под землю.
+function Acts.clear(k: any, point: string, y: number): number
+	local own = k:tip(point).Y
+	for i = 1, 6 do
+		local name = "low" .. i
+		if k:has(name) and k:tip(name).Z < k.foot.mid then
+			y = max(y, own - k:tip(name).Y + 0.25)
+		end
+	end
+	return y
+end
+-- Подбрасывает рыхлое (снег, листья) рогами, руками или щупальцами: n раз, каждый раз выше. top: насколько высоко рыхлое, в котором можно стоять.
+-- on(секунда броска, который раз, место). Возвращает секунду последнего броска.
+function Acts.scoop(k: any, t: number, c: Vector3, n: number, top: number, on: (number, number, Vector3) -> ()): number
+	local h, d = k.h, k.dir
+	local arms = if k.kind == "hand" and k:has("armR") then { "armR", "armL" } elseif k.kind == "tent" then { "tentAL", "tentAR" } else { "nose" }
+	local head = arms[1] == "nose"
+	local goal = c + V3(0, if head then Acts.clear(k, "nose", if k.kind == "hoof" then max(1.8, 0.26 * h) else 1.6) else 1.3, if head then 3.1 else 2.4)
+	local _, z = Acts.stand(k, arms[1], goal + V3(if head then 0 else k:tip(arms[1]).X * 0.8, 0, 0), 0, top, 0.9)
+	local ready = Acts.walk(k, t, c.X, z, 1, 0.9, 0) + 0.12
+	local high = h * (if head then 0.38 else 0.45)
+	local pace = 0.72 + 0.006 * h
+	local last = ready + 0.35 + pace * n
+	local function toss(i: number): number
+		return ready + 0.35 + pace * (i - 1) + 0.12 * pace
+	end
+	if k.s == "yeti_king" then -- стоит на руках: гребёт одной, потом другой
+		arms = {}
+		for i = 1, n do
+			local l = k:front(if i % 2 == 0 then -d else d)
+			local p = toss(i)
+			local low = goal + V3(l.side * 1.6, -0.4, 0.4)
+			k:paw(l, p - 0.5, p + 0.48, { { p - 0.2, low + V3(0, 1.4, 1), -0.6 }, { p - 0.08, low, -0.4, hit = true }, { p + 0.12, low + V3(0, 0.75 * k.len, 1.6), -0.9 } })
+			k:pose(p - 0.1, p + 0.1, p + 0.16, p + 0.4, { chestY = -0.16 * l.side, look = 0.1 * l.side })
+		end
+	end
+	for _, arm in arms do
+		local mine = if #arms == 1 then 0 elseif k:tip(arm).X > 0 then 1 else -1
+		k:touch(arm, ready - 0.1, ready + 0.32, last, last + 0.4, function(now: number): Vector3
+			local w = (now - ready - 0.35) / pace + 0.35
+			local i = clamp(math.floor(w), 0, n - 1)
+			local u = w - i -- 0 внизу, 0.65 бросок
+			local grow = 0.6 + 0.4 * (i + 1) / n
+			local lift = if w < 0 then 0 else ease((u - 0.33) / 0.2) * (1 - ease((u - 0.74) / 0.26)) * grow
+			local dip = if u < 0.35 then sin(pi * max(0, u) / 0.35) else 0
+			return goal + V3(mine * (1.1 + 0.9 * lift), (high + 0.8) * lift - 0.3 * dip, 1.1 * lift - 0.9 * dip)
+		end, 0.95)
+	end
+	k:look(ready, "", 0)
+	for i = 1, n do
+		local p, s = toss(i), 0.55 + 0.45 * i / n
+		k:pose(p - 0.32, p - 0.14, p - 0.08, p, { pitch = -0.08 * s, lift = (if k.kind == "hoof" then -0.025 else -0.07) * s, slide = -0.01, ears = -0.5, chest = -0.05 })
+		k:pose(p - 0.06, p + 0.08, p + 0.14, p + 0.36, { pitch = 0.13 * s, neck = if head then 0.2 * s else 0.1, lift = 0.012, tail = 0.5, ears = 0.6, jaw = -0.25, roll = 0.04 * (if i % 2 == 0 then 1 else -1) })
+		on(p, i, goal)
+	end
+	return toss(n)
+end
+
 ---------------------------------------------------------------------------
 -- Чувства
 ---------------------------------------------------------------------------

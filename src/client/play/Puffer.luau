@@ -154,9 +154,7 @@ return {
 				local his, own2 = q + 0.42 * pace, q + 0.9 * pace
 				k:pose(q, his - 0.12, his - 0.05, his + 0.03, { slide = 0.03 * p, pitch = 0.07 * p, neck = 0.16, head = 0.1, chest = 0.14 * p, spread = 0.7 * p, tilt = 0.25 * d })
 				k:pose(his - 0.03, his + 0.06, his + 0.12, his + 0.3, { slide = -0.07 * p, neck = -0.5 * p, pitch = -0.06 * p, jaw = -0.5, beat = 0.4 * p, tail = 0.5 })
-				Touch.burst(k, his, function(): Vector3
-					return k:now("nose")
-				end, "snow", 4 + 2 * i, 0.7 + 0.2 * i)
+				Touch.burst(k, his, Acts.on(k, "nose"), "snow", 4 + 2 * i, 0.7 + 0.2 * i)
 				k:cue(his, "gust", 0.25 + 0.1 * i)
 				body.lean(his + 0.05, toward, 0.14 * p + 0.05, 11, 3)
 				breath(his + 0.12, own2 - 0.08, own2, 0.35 * p)

@@ -36,17 +36,6 @@ local function heap(k: any): Heap
 	end
 	return o
 end
--- На какой высоте держать точку морды, чтобы челюсть, бивни и усы не ушли под землю.
-local function clear(k: any, point: string, y: number): number
-	local own = k:tip(point).Y
-	for i = 1, 6 do
-		local name = "low" .. i
-		if k:has(name) and k:tip(name).Z < k.foot.mid then
-			y = max(y, own - k:tip(name).Y + 0.25)
-		end
-	end
-	return y
-end
 -- Поймал шапку головой: осел, повёл ушами, повернул голову, стряхнул с себя снег и вернул. Возвращает, когда шапка полетела домой.
 local function wear(k: any, o: Heap, at: number, long: number): number
 	k:pose(at - 0.03, at + 0.05, at + 0.1, at + 0.3, { neck = -0.16, lift = -0.05, ears = -0.7, shut = 0.8 })
@@ -58,9 +47,7 @@ local function wear(k: any, o: Heap, at: number, long: number): number
 	local off = at + long
 	k:move("shake", off - 0.35, 0.8, 1)
 	k:pose(off - 0.2, off - 0.05, off, off + 0.25, { neck = 0.26, ears = -0.8, pitch = 0.03 })
-	Touch.burst(k, off - 0.1, function(): Vector3
-		return k:now("back")
-	end, "crumb", 10, 1)
+	Touch.burst(k, off - 0.1, Acts.on(k, "back"), "crumb", 10, 1)
 	o.home(off)
 	k:look(off + 0.05, "thing", 0.95)
 	return off
@@ -227,59 +214,18 @@ end
 -- Рогами, руками или щупальцами снизу вверх: каждый раз больше снега, на третий вместе со снегом взлетает шапка.
 local function scoop(k: any): any?
 	local o = heap(k)
-	local c, h, d = o.c, k.h, k.dir
-	local arms = if k.kind == "hand" and k:has("armR") then { "armR", "armL" } elseif k.kind == "tent" then { "tentAL", "tentAR" } else { "nose" }
-	local head = arms[1] == "nose"
-	local goal = c + V3(0, if head then clear(k, "nose", 1.6) else 1.3, if head then 3.1 else 2.4)
-	local x, z = Acts.stand(k, arms[1], goal + V3(if head then 0 else k:tip(arms[1]).X * 0.8, 0, 0), 0, 2, 0.9)
-	x = c.X
 	local t = k:notice(true)
-	local ready = Acts.walk(k, t, x, z, 1, 0.9, 0) + 0.12
 	local n = if (k.hurry or 0) > 0.5 then 2 else 3
-	local high = h * (if head then 0.38 else 0.45)
-	local pace = 0.72 + 0.006 * h
-	local last = ready + 0.35 + pace * n
-	if k.s == "yeti_king" then -- стоит на руках: гребёт одной, потом другой
-		arms = {}
-		for i = 1, n do
-			local l = k:front(if i % 2 == 0 then -d else d)
-			local p = ready + 0.35 + pace * (i - 1) + 0.12 * pace
-			local low = goal + V3(l.side * 1.6, -0.4, 0.4)
-			k:paw(l, p - 0.5, p + 0.48, { { p - 0.2, low + V3(0, 1.4, 1), -0.6 }, { p - 0.08, low, -0.4, hit = true }, { p + 0.12, low + V3(0, 0.75 * k.len, 1.6), -0.9 } })
-			k:pose(p - 0.1, p + 0.1, p + 0.16, p + 0.4, { chestY = -0.16 * l.side, look = 0.1 * l.side })
-		end
-	end
-	for j, arm in arms do
-		local mine = if #arms == 1 then 0 elseif k:tip(arm).X > 0 then 1 else -1
-		k:touch(arm, ready - 0.1, ready + 0.32, last, last + 0.4, function(now: number): Vector3
-			local w = (now - ready - 0.35) / pace + 0.35
-			local i = clamp(math.floor(w), 0, n - 1)
-			local u = w - i -- 0 внизу в снегу, 0.65 бросок
-			local grow = 0.6 + 0.4 * (i + 1) / n
-			local lift = if w < 0 then 0 else ease((u - 0.33) / 0.2) * (1 - ease((u - 0.74) / 0.26)) * grow
-			local side = mine * (1.1 + 0.9 * lift)
-			return goal + V3(side, (high + 0.8) * lift + (if u < 0.35 then -0.3 * sin(pi * u / 0.35) else 0), 1.1 * lift + (if u < 0.35 then -0.9 * sin(pi * u / 0.35) else 0))
-		end, 0.95)
-		_ = j
-	end
-	k:look(ready, "", 0)
-	for i = 1, n do
-		local p = ready + 0.35 + pace * (i - 1) + 0.12 * pace -- миг броска
-		local s = 0.55 + 0.45 * i / n
-		k:pose(p - 0.32, p - 0.14, p - 0.08, p, { pitch = -0.08 * s, lift = -0.07 * s, slide = -0.02, ears = -0.5, chest = -0.05 })
-		k:pose(p - 0.06, p + 0.08, p + 0.14, p + 0.36, { pitch = 0.13 * s, neck = if head then 0.2 * s else 0.1, lift = 0.012, tail = 0.5, ears = 0.6, jaw = -0.25, roll = 0.04 * (if i % 2 == 0 then 1 else -1) })
+	local toss = Acts.scoop(k, t, o.c, n, 2, function(p: number, i: number, goal: Vector3)
 		o.poof(p, goal + V3(0, 0.8, 0), 1.6, 0.4 + 0.35 * i)
 		o.body.lean(p, V3(0, 0, -1), 0.05 + 0.03 * i, 13, 4)
 		o.body.press(p, p + 0.05, 0.05 * i, 0.05)
-		Touch.burst(k, p + 0.38, function(): Vector3 -- снег сыплется на свою же спину
-			return k:now("back") + V3(0, 1, 0)
-		end, "crumb", 4 + 3 * i, 1)
+		Touch.burst(k, p + 0.38, Acts.on(k, "back", 1), "crumb", 4 + 3 * i, 1)
 		if i < n then
 			o.hat.fly(p, Acts.time(0.6 + 0.8 * i), nil, 0)
 		end
-	end
-	local toss = ready + 0.35 + pace * (n - 1) + 0.12 * pace
-	local time = Acts.time(3.4) + 0.012 * h
+	end)
+	local time = Acts.time(3.4) + 0.012 * k.h
 	k:pose(toss + 0.25, toss + 0.4, toss + time - 0.08, toss + time, { neck = 0.24, ears = 0.6 }) -- провожает глазами
 	o.hat.fly(toss + 0.02, time, o.hat.head(-0.12, 0.1), 1)
 	k:cue(toss, "toss", 0.8)
@@ -338,7 +284,7 @@ local function pillow(k: any): any?
 	local c, h = o.c, k.h
 	local chin = if k:has("chin") and not k.air then "chin" else "nose" -- у длинной морды подбородок далеко сзади: она зарывается носом
 	local bird = k.kind == "bird"
-	local goal = c + V3(0, clear(k, chin, if bird then 2.6 else 2.1), 1.2)
+	local goal = c + V3(0, Acts.clear(k, chin, if bird then 2.6 else 2.1), 1.2)
 	local x, z = Acts.stand(k, chin, goal, 0, 3, 0.92)
 	local t = k:notice(true)
 	local a = Acts.walk(k, t, x, z, 1, 1, 0)
