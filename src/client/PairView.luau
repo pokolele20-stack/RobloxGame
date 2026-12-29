@@ -14,6 +14,7 @@ local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"
 local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
 local Guard = require(script.Parent.Guard)
+local Giants = require(script.Parent.Giants)
 local Halt = require(script.Parent.Halt)
 local Face = require(script.Parent.Face)
 local Double = require(script.Parent.Double)
@@ -50,7 +51,7 @@ local C, V2, V3, A = Ui.C, Vector2.new, Vector3.new, CFrame.Angles
 local sin, exp, pi, clamp = math.sin, math.exp, math.pi, math.clamp
 
 -- tail: я третий, на ватрушке (Tube): вижу всё, как каюр (drive тоже стоит), но ленту пишет он. drive: за рулём я. mine: заезд мой, на горке руль может быть и у друга. loan: хозяин вышел, доезжаю на его санях. reel: лента каюра.
-local PairView = { active = false, drive = false, tail = false, mine = false, loan = false, reel = PairTape.new(), quit = nil :: (() -> ())? }
+local PairView = { active = false, drive = false, tail = false, mine = false, loan = false, reel = PairTape.new(), quit = nil :: (() -> ())?, driver = nil :: Double.Double? }
 export type Info = { run: any, drive: boolean, id: number, name: string, team: string?, sled: string?, egg: any, tow: { id: number, name: string }?, rear: number?, pal: string? } -- tow: третий. rear и pal приходят ему самому: кто сидит в санях сзади
 
 type Prey = { rig: Rig.Rig }
@@ -745,6 +746,10 @@ local function want(s: Sim.State, party: any): Film.Flat
 	elseif s.duck > 0 then
 		-- Пригнулся вместе с каюром: голова в колени, левая на затылке, правая прячет снаряд у бедра.
 		return Film.flat({ hip = { 2.0, 1.9 }, knee = { 2.1, 2.0 }, arm = { 2.25, 0.35 }, folds = { 2.2, 1.0 }, wide = { 0.35, 0.45 }, lean = 1.55, neck = -0.35 })
+	elseif Giants.near(0.45) then
+		-- Великан бросился над санями: вжал голову в плечи и накрыл её руками.
+		local shake = 0.05 * sin(clock * 34)
+		return Film.flat({ hip = { 1.9, 1.8 }, knee = { 2.1, 2.0 }, arm = { 2.3 + shake, 2.3 - shake }, folds = { 1.55, 1.55 }, wide = { -0.2, -0.2 }, lean = 0.85, neck = -0.5 })
 	elseif s.slow > 0.45 then
 		-- Врезались: мотает, держится за воздух.
 		local w = clock * 14
@@ -877,7 +882,7 @@ local function steer(dt: number, s: Sim.State, party: any, phase: string)
 	if r and not Hop.empty() then
 		local egg, way = Egg.glance()
 		local out = math.max(Sway.out(slip), Hop.glance())
-		Sway.driver(r, lurch, dt, s, party, { pose = if film and film.t < film.over then Film.driver(film) else Halt.driver(Guard.halt) or Pan.driver(), at = Halt.seat(Guard.halt), hug = dodge, cheer = cheer > 0 or Egg.joy(), calm = phase == "gate", back = out, peek = if out > 0 then 0 else egg, side = if slip then slip.side elseif egg > 0 then way else 1 })
+		Sway.driver(r, lurch, dt, s, party, { pose = if film and film.t < film.over then Film.driver(film) else Halt.driver(Guard.halt) or Pan.driver(), at = Halt.seat(Guard.halt), hug = dodge, cheer = cheer > 0 or Egg.joy(), calm = phase == "gate", low = Giants.near(0.45), back = out, peek = if out > 0 then 0 else egg, side = if slip then slip.side elseif egg > 0 then way else 1 })
 	end
 end
 -- Сани рванули два раза подряд: друга выбросило за борт. side: с какой стороны.
@@ -1325,9 +1330,11 @@ function third(phase: string)
 	end
 end
 -- Каждый кадр, когда сани и хранитель уже стоят на своих местах. calm: других сцен нет, местами меняться можно.
+local shaken = 0
 -- Лица обоих: каждая сцена сама знает, что сейчас чувствует её герой, вне сцен решает расстояние до хранителя.
 local function moods(dt: number, phase: string)
 	local grabbed = phase == "caught" or phase == "waiting"
+	shaken = if grabbed then 0.9 else math.max(0, shaken - dt) -- вырвались: лица отпускает не сразу
 	local near = Guard.rig ~= nil and Guard.lead < 34 and phase == "ride"
 	local flash = near and clock % 2.6 < 0.7 -- оглянулся глазами
 	local f = film
@@ -1342,22 +1349,24 @@ local function moods(dt: number, phase: string)
 			mood = if f.t < f.land - 0.25 then "grin" elseif f.t < f.kick - 0.55 then "scream" elseif f.t < f.kick then "effort" elseif f.t < f.down then "scream" elseif f.t < f.down + 0.35 then "oof" else "dizzy"
 		end
 		if not mood then
-			mood = if Swap.flying() then "cheer" elseif Swap.on() then "effort" elseif talk then (if talk < 0.3 then "worry" elseif talk < 0.95 then "shock" else "firm") elseif grabbed then "scared" elseif near then "worry" else "grin"
+			mood = if Swap.flying() then "cheer" elseif Swap.on() then "effort" elseif talk then (if talk < 0.3 then "worry" elseif talk < 0.95 then "shock" else "firm") elseif grabbed or Giants.near(1.1) then "scared" elseif near or shaken > 0 then "worry" else "grin"
 		end
 		Face.set(pal, mood :: string, x, y)
 	end
-	if mate then
+	local front = if mate then mate.d elseif PairView.drive then PairView.driver else nil -- за вожжами друг или я сам
+	if front then
 		local mood = if grabbed then (if talk then "worry" else "scared")
 			elseif Swap.flying() then "cheer"
 			elseif Swap.on() then "effort"
 			elseif f and f.t > f.land and f.t < f.down then "scared"
-			elseif flash then "scared"
+			elseif flash or Giants.near(1.1) then "scared"
 			elseif near then "firm"
+			elseif shaken > 0 then "worry"
 			elseif Egg.joy() then "cheer"
 			else "grin"
 		local side = if Guard.halt then Guard.halt.m or 1 else 1
 		-- Йети держит сани: каюр косится на друга, потом на морду.
-		Face.set(mate.d, mood, if flash then 0.9 elseif talk and talk < 0.95 then 0.95 * side else 0, if talk and talk >= 0.95 then 0.6 else 0)
+		Face.set(front, mood, if flash then 0.9 elseif talk and talk < 0.95 then 0.95 * side else 0, if talk and talk >= 0.95 then 0.6 else 0)
 	end
 	Face.update(dt)
 end

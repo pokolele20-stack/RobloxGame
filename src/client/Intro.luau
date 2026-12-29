@@ -556,7 +556,7 @@ local function finish()
 end
 -- Лицо героя: с какого мига какое настроение.
 local MOOD: { { any } } = {
-	{ -99, "worry" }, { Flee.START - 1.2, "scream" }, { Flee.START + 0.3, "effort" }, { -7.1, "firm" }, { -6.6, "scream" }, { -6.02, "shock" }, { -5.7, "effort" }, { -5.2, "scream" }, { Flee.TO, "oof" }, { -3.45, "effort" },
+	{ -99, "worry" }, { Flee.START - 1.2, "scream" }, { Flee.START + 0.3, "effort" }, { -7.1, "firm" }, { -6.85, "scream" }, { -6.02, "shock" }, { -5.7, "effort" }, { -5.2, "scream" }, { Flee.TO, "oof" }, { -3.45, "effort" },
 	{ -2.6, "scared" }, { -2.15, "grin" }, { -1.6, "scream" }, { Story.HIT, "oof" }, { 0.6, "effort" }, { 1.3, "scared" }, { 1.8, "cheer" },
 }
 local function mood(q: number): string

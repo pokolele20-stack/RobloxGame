@@ -1370,7 +1370,7 @@ do
 				Sound.play("creak", 1.1)
 				Fx.shake(5)
 				Alive.chips(stern, h.base.LookVector * 20, 8)
-				Fx.burst(stern, 14, { color = snow, size = 4, life = 0.5, speed = 36, smoke = true })
+				Fx.burst(stern * CF(0, -0.8, 0), 12, { color = snow, size = 2, life = 0.4, speed = 20, smoke = true, gravity = 40 }) -- ниже бортов: облако закрывало обоих
 			elseif now(TOUCH + 0.07) then
 				Sound.play("land", 0.8)
 			elseif now(DIG[1]) then
@@ -1384,7 +1384,7 @@ do
 				Sound.play("smash", 0.6)
 				Sound.play("creak", 0.7)
 				Sound.play("crack", 0.8)
-				Fx.burst(h.sled * CF(0, 0.5, -h.size.Z / 2), 14, { color = snow, size = 3.6, life = 0.6, speed = 26, smoke = true })
+				Fx.burst(h.sled * CF(0, 0.5, -h.size.Z / 2), 12, { color = snow, size = 2, life = 0.45, speed = 18, smoke = true, gravity = 40 })
 			end
 			if now(STOP + 0.55) and h.take == 1 or now(STOP + 1.13) and h.take == 3 then
 				Sound.voice(h.rig.id, "roar")

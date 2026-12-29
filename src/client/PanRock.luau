@@ -36,6 +36,7 @@ local at = Vector3.zero -- где она в мире
 local spin = CFrame.identity
 local lie: any = nil -- лежащая: { item, parts }
 local clock = 0
+local pan: { at: Vector3, n: Vector3 }? = nil -- дно сковороды в этом кадре: сквозь него глыба не проходит
 local axis, rate = V3(1, 0, 0), 5
 local was: Vector3? = nil -- где глыба была в прошлом кадре: за метеоритом тянется огонь
 
@@ -62,6 +63,7 @@ local function drop()
 end
 function Rock.clear()
 	drop()
+	pan = nil
 	if lie then
 		for _, p in lie.parts do
 			Man.gone(p)
@@ -243,16 +245,60 @@ function Rock.meet(c: any, p: Vector3, base: CFrame)
 	c.meet = p
 	at = base * p
 end
+-- Насколько глыба выступает в сторону dir от своей середины. У гранёной считаются сами грани, у круглой хватает радиуса.
+local function reach(how: Ways.Way, dir: Vector3): number
+	local th = thing :: Thing
+	if not how.square then
+		return th.r
+	end
+	local far = 0
+	for _, p in th.ammo.parts do
+		local cf: CFrame, half = spin * p.rest, p.size / 2
+		far = math.max(far, cf.Position:Dot(dir) + math.abs(cf.RightVector:Dot(dir)) * half.X + math.abs(cf.UpVector:Dot(dir)) * half.Y + math.abs(cf.LookVector:Dot(dir)) * half.Z)
+	end
+	return far
+end
+-- Гранёная поворачивается к сковороде ближайшей гранью: касание плоскостью, а не углом.
+local function square(n: Vector3, k: number)
+	local best, dot = n, -1
+	for _, v in { spin.RightVector, spin.UpVector, spin.LookVector } do
+		local d = v:Dot(-n)
+		if math.abs(d) > dot then
+			best = if d < 0 then -v else v
+			dot = math.abs(d)
+		end
+	end
+	local axle = best:Cross(-n)
+	if axle.Magnitude > 1e-3 then
+		spin = CFrame.fromAxisAngle(axle.Unit, math.acos(clamp(dot, -1, 1)) * k) * spin
+	end
+end
+-- Дно и глыба не заходят друг в друга.
+local function apart(how: Ways.Way)
+	local p = pan
+	if p then
+		local gap = (at - p.at):Dot(p.n) - reach(how, -p.n)
+		if gap < 0 and ((at - p.at) - p.n * (at - p.at):Dot(p.n)).Magnitude < (thing :: Thing).size * 0.8 then
+			at -= p.n * gap
+		end
+	end
+end
 -- После позы друга, когда сковорода уже на месте. face: середина дна, n: куда смотрит.
 function Rock.touch(c: any, face: Vector3, n: Vector3, s: Sim.State)
 	local th = thing
+	pan = if c.w and c.kind ~= "miss" and c.w < W + 0.25 then { at = face, n = n } else nil
 	if not th or state ~= "fly" or not c.w or c.kind == "miss" then
 		return
 	end
+	local how = way(Guard.rig)
+	if how.square then
+		square(n, if c.w >= W then 1 else ease(c.w / W) * 0.6)
+	end
 	local base = frame(s)
-	local on = base:PointToObjectSpace(face + n * th.r)
+	local on = base:PointToObjectSpace(face + n * reach(how, -n))
 	local u = ease(c.w / W)
 	at = base * (c.meet :: Vector3):Lerp(on, u * u)
+	apart(how)
 	put(1)
 	if c.w > W then
 		from = on
@@ -416,6 +462,7 @@ local function home(c: any, rig: Rig.Rig, how: Ways.Way)
 	local a = base * from
 	local flat = a:Lerp(nose, u)
 	at = flat + (Kit.lob(a, nose, u * HOME, HOME) - flat) * 2
+	apart(how)
 	put(1)
 	if c.hurt and clock - c.hurt > -1e-6 and not c.did.home then
 		c.did.home = true

@@ -158,12 +158,13 @@ end
 
 local function drive(dt: number, s: Sim.State)
 	local r = me
+	PairView.driver = r and r.d or nil
 	if r and Hop.empty() then
 		Sway.hide(1)
 	elseif r then
 		hug += ((if phase == "caught" or phase == "waiting" or phase == "saved" then 1 else 0) - hug) * (1 - math.exp(-dt * 9))
 		Sway.hide(1)
-		Sway.driver(r, lurch, dt, s, party, { pose = Halt.driver(Guard.halt), at = Halt.seat(Guard.halt), hug = hug, calm = phase == "gate" })
+		Sway.driver(r, lurch, dt, s, party, { pose = Halt.driver(Guard.halt), at = Halt.seat(Guard.halt), hug = hug, calm = phase == "gate", low = Giants.near(0.45) })
 	end
 end
 
@@ -1256,11 +1257,21 @@ local function assume(s: Sim.State)
 		PairView.join(1, Path.frame(s.d, s.x, 0))
 	end
 end
+-- Остаток кадра, на котором перешли поводья, доезжает новый каюр: без него сани на миг вставали.
+local function spill(s: Sim.State)
+	local spare = PairView.reel.spare
+	PairView.reel.spare = 0
+	if spare > 0.002 then
+		local dt, input = Tape.write(tape, spare, spare, { steer = 0, jump = false, nitro = false })
+		Tape.ride(s, dt, input, react)
+	end
+end
 -- Упряжка коснулась земли после смены мест.
 local function hand(s: Sim.State)
 	handed = false
 	if not PairView.drive then
 		reins(s, PairTape.part(PairView.reel))
+		spill(s)
 		takeover = nil
 		PairView.glide(1.6, s)
 	elseif PairView.friend() then
@@ -1270,6 +1281,7 @@ local function hand(s: Sim.State)
 	else
 		-- Меняться уже не с кем: руль остаётся у меня.
 		PairTape.rest(PairView.reel, s)
+		spill(s)
 		regain, takeover = takeover ~= nil, nil
 		Swap.climb(PairView.mate(), party, s)
 		PairView.glide(1.6, s)

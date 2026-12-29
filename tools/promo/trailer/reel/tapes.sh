@@ -13,7 +13,7 @@ r foe pair foe_1_husky_face_f60 WIN=1.9-4.6 SWAP=true NEAR=600
 r eggh egg hatch_1_husky_f60 SWAP=true WIN=1-5.6 NEAR=500 'EDIT=s/{ "snow_markhor", "moss/{ "sand_moloch", "moss/'
 r swapb pair swap_5_husky_new_f60_b SWAP=true
 r worm chase chase_4_lead60_t7_giant1_two NEAR=800 WIN=1.5-5.5 SWAP=true
-r foe6a pair foe_6_husky_face_f60 WIN=0-3.4 SWAP=true
+r drake chase chase_6_lead20_d1500_t4_${speed}_throw1.0 SWAP=true
 r halta halt halt_1_husky_v100_two_dive_d300_far7_f60 WIN=0.2-3.4 'EDIT=s/clock - at > 2.4/clock - at > 3.1/'
 r hopa pair hop_1_husky_f60 SWAP=true WIN=0-3.4
 r hopb pair hop_1_husky_f60 SWAP=true WIN=3.3-6.4

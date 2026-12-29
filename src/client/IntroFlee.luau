@@ -216,9 +216,9 @@ function Flee.run(d: any, r: number, q: number): Out
 	local late = sin(2 * pi * (u - 0.2)) * fast
 	local arm = ease((q - START) / 0.4)
 	local egg = root * HOLD:Lerp(UNDER, arm) * CF(0, 0.1 * late + 0.25 * fall, -0.2 * fall) * A(0.05 * late, 0, 0.06 * beat * fast)
-	-- Споткнулся: яйцо выскользнуло вперёд и вниз, поймал обеими руками и прижал подбородком.
+	-- Споткнулся: яйцо подскочило вперёд, выше колен, рисунком туда же, куда и на бегу. Поймал обеими руками и прижал подбородком.
 	local lose, chin = bell(q, -5.98, -5.82, -5.78, -5.6), bell(q, -5.72, -5.52, -5.28, -4.98)
-	egg = egg:Lerp(root * CF(0.15, -1.35, -2.55) * A(-0.55, 0, 0.5), lose):Lerp(root * CF(0.05, -0.85, -1.85) * A(-0.2, 0, 0.06 * beat), chin)
+	egg = egg:Lerp(root * CF(0.35, 0.35 + 0.35 * sin(pi * clamp((q + 5.98) / 0.36, 0, 1)), -2.75) * A(0.3, -0.15, -0.2), lose):Lerp(root * CF(0.05, -0.85, -1.85) * A(-0.2, 0, 0.06 * beat), chin)
 	shape[12] -= 0.55 * chin
 	shape[11] += 0.08 * chin
 	holds.RH = { egg * V3(r * 0.9, 1.15, 0.2) }

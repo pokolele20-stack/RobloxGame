@@ -9,10 +9,10 @@ local Tape = require(Shared:WaitForChild("Tape"))
 local PT = {}
 PT.DELAY = 0.3 -- запас: кусок пишется 0,12 с, остальное дорога и её неровность
 
-export type Reel = { parts: { [number]: buffer }, part: number, frame: number, buf: number, play: number, at: number, since: number, lag: number, real: { d: number, x: number, y: number }?, ended: boolean }
+export type Reel = { parts: { [number]: buffer }, part: number, frame: number, buf: number, play: number, at: number, since: number, lag: number, real: { d: number, x: number, y: number }?, spare: number, ended: boolean } -- spare: остаток кадра, на котором перешли поводья
 
 function PT.new(): Reel
-	return { parts = {}, part = 1, frame = 0, buf = 0, play = 0, at = 0, since = 0, lag = 0, real = nil, ended = false }
+	return { parts = {}, part = 1, frame = 0, buf = 0, play = 0, at = 0, since = 0, lag = 0, real = nil, spare = 0, ended = false }
 end
 
 function PT.push(r: Reel, part: number, b: buffer)
@@ -127,7 +127,8 @@ function PT.step(r: Reel, s: Sim.State, dt: number, react: (Sim.State, { Sim.Eve
 	if s.swap then
 		rate = math.min(rate, 1) -- полёт пришёл целиком, это не запас: на гребне сани не должны из-за него разогнаться
 	end
-	r.play = math.min(r.buf, r.play + dt * (if exact then 1 else rate))
+	local want = r.play + dt * (if exact then 1 else rate)
+	r.play = math.min(r.buf, want)
 	while not (s.done or s.quit or r.ended) do
 		local long, input = peek(r)
 		if not long or not input or r.at + long > r.play + 1e-6 then
@@ -144,7 +145,7 @@ function PT.step(r: Reel, s: Sim.State, dt: number, react: (Sim.State, { Sim.Eve
 			r.play = math.max(r.play, r.at)
 			break
 		elseif s.hands ~= hands then
-			r.play = r.at
+			r.spare = math.max(0, want - r.at) -- не пропадает: его доедет тот, кто взял поводья
 			break
 		end
 	end

@@ -44,7 +44,8 @@ end
 -- Каюр
 ---------------------------------------------------------------------------
 -- pose: готовая поза из сцены. hug: 0..1 пойманы. cheer: радуется. calm: сани докатываются. back: насколько он тянет руку назад к другу, side: с какой стороны тот висит. peek: насколько оглянулся, не отпуская вожжей.
-export type Mood = { pose: { [string]: number }?, hug: number, cheer: boolean?, calm: boolean?, back: number?, side: number?, at: CFrame?, peek: number? }
+export type Mood = { pose: { [string]: number }?, hug: number, cheer: boolean?, calm: boolean?, back: number?, side: number?, at: CFrame?, peek: number?, low: boolean? } -- low: над санями пролетает великан
+
 -- Насколько седока оторвало от сиденья на обрыве, а после удара вдавило. u: фаза полёта (Hills.tau).
 function Sway.float(u: number?): number
 	if not u or u <= 0 then
@@ -68,6 +69,9 @@ function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: an
 		p = { lean = 0.75, arm = 2.3, fold = 1.1, splay = -0.1, neck = -0.4 }
 	elseif m.calm then
 		p = { lean = 0.02 }
+	elseif m.low then -- великан над санями: втянул голову, вожжи не бросил
+		p = { lean = 0.8, arm = 1.75, fold = 0.75, splay = 0.05, neck = -0.45, hip = 1.7, knee = 1.8 }
+		low = 0.35
 	elseif s.duck > 0 then
 		p = { lean = 1.25, arm = 1.9, fold = 0.35, neck = 0.55, hip = 1.75, knee = 1.9 }
 		low = 0.5

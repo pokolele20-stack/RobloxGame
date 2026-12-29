@@ -76,7 +76,7 @@ local FLING = V3(1.15, 1, 0.45) -- держаться не за что: втор
 local MAIN = 1.35 -- большая дуга, секунд
 
 type Key = { any } -- время, место
-type Me = { flash: Part?, chase: { t: number, at: Vector3, v: Vector3 }?,
+type Me = { chase: { t: number, at: Vector3, v: Vector3 }?,
 	-- mode: wait ждёт, roll катится, grab подхватил, hold везёт, air летит, catch поймал, lost упустил, tail друг уже сидит, а хранитель ещё занят, fell хранитель прыгнул на сани, друг выронил яйцо, hatch вылупляется, over всё.
 	spec: Rules.Spec, drive: boolean, shell: Shell.Shell?, mode: string, t: number, k: number, clock: number, side: number, half: number, rise: number, pal: { number }, own: number, -- k: ход времени, half: половина ширины саней, rise: высота сиденья
 	at: Vector3, turn: CFrame, press: number, from: Vector3, spun: CFrame, seat: CFrame?, was: CFrame?, deck: CFrame?, gone: number?, cling: boolean?, rel: Vector3?, relV: Vector3?, c: any, body: { number }, vel: { number }, wide: number, did: { [string]: boolean },
@@ -1039,14 +1039,8 @@ local function born(m: Me, root: CFrame, body: CFrame, chest: CFrame, head: CFra
 		mate = if mate then root:ToObjectSpace(mate.d.root.CFrame) else CFrame.new(0, 0.5, 3.2) * A(0, pi, 0),
 	}
 	local mid, turn = Born.pet(m.kind, scene)
-	local flash = m.flash
-	if flash then
-		if q > 0.08 then
-			flash:Destroy()
-			m.flash = nil
-		else
-			flash.CFrame, flash.Size = root * CFrame.new(Born.START), Vector3.one * (1.9 - 9 * q)
-		end
+	if m.shell and q < 0.5 then
+		Shell.shine(m.shell, root * CFrame.new(Born.START)) -- свет изнутри падает на лицо и едет вместе с санями
 	end
 	local size = 0.55 + 0.45 * ease(q / 0.16)
 	local s = q - Born.BYE
@@ -1513,7 +1507,15 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 				for i, limb in { "LH", "RH" } do
 					local side_ = i * 2 - 3
 					local free: number = if side_ == off then gone or 0 else 0
-					palm(m, limb, if i == 1 then l else rh, body, egg, if free > 0.05 then { key = "wait", gap = 0.1 + 0.75 * free, soft = 0.07 } else { soft = 0.06 })
+					-- Держит с двух сторон, как мяч: ладони друг против друга, чуть снизу. Перебрасывает: в кого летит, та подставляется снизу, другая ждёт раскрытой.
+					local toss = Born.toss(m.t, s_) * side_
+					local sides = ease((m.t - 0.95) / 0.12)
+					local way = { dir = V3(1 - 0.35 * max(0, toss), -0.12 - 0.75 * max(0, toss), 0.12), bias = 0.92 * sides, soft = 0.06 } :: any
+					free = max(free, 0.8 * max(0, -toss))
+					if free > 0.05 then
+						way.key, way.gap, way.soft = "wait", 0.1 + 0.75 * free, 0.07
+					end
+					palm(m, limb, if i == 1 then l else rh, body, egg, way)
 				end
 			end
 		else
@@ -1796,6 +1798,7 @@ local function carry(m: Me, dt: number, s: any, party: any, root: CFrame)
 		local pop = m.pop
 		if not pop then
 			p, rot, press = Born.egg(t, side, LAP)
+			Shell.blaze(sh, ease((t - Born.POP + 0.34) / 0.3))
 			local bang = 0
 			for i, at in Born.CRACK do
 				if t >= at then
@@ -1820,12 +1823,6 @@ local function carry(m: Me, dt: number, s: any, party: any, root: CFrame)
 				Shell.put(sh, CFrame.new(m.at) * root.Rotation, 0)
 				local road = Path.frame(s.d, 0)
 				Shell.burst(sh, road.LookVector * s.v + road.RightVector * s.vx, 1)
-				-- Свет короткий и не больше скорлупы: смотреть надо на того, кто вылетает. Едет вместе с санями, вспышка частицами осталась бы на дороге и засветила пол-кадра.
-				local flash = Instance.new("Part")
-				flash.Shape, flash.Material, flash.Color = Enum.PartType.Ball, Enum.Material.Neon, Color3.fromHex("FFF3C4")
-				flash.Anchored, flash.CanCollide, flash.CanQuery, flash.CanTouch, flash.CastShadow = true, false, false, false, false
-				flash.Parent = Rig.root
-				m.flash = flash
 				spray(m.at, road.LookVector, s.v, 8, { color = WARM, color2 = HOT, size = 0.34, life = 0.7, speed = 26, gravity = 30, tex = Art.star })
 				local own = Born.WORLD[m.spec.zone] or Born.WORLD[1]
 				local a, b = Color3.fromHex(own.a), Color3.fromHex(own.b)
@@ -1981,10 +1978,6 @@ function M.event(kind: string, value: any, s: any, party: any)
 		Shell.destroy(m.shell :: Shell.Shell)
 		m.shell = nil
 		if m.rig then
-			if m.flash then
-				m.flash:Destroy()
-				m.flash = nil
-			end
 			m.rig:destroy()
 			m.rig = nil
 		end
@@ -2423,10 +2416,6 @@ function M.finish()
 		Shell.destroy(m.shell)
 	end
 	if m.rig then
-		if m.flash then
-			m.flash:Destroy()
-			m.flash = nil
-		end
 		m.rig:destroy()
 	end
 	if sheet then
