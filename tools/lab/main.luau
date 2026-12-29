@@ -122,7 +122,7 @@ local function measure(id, s, big, side, seed, opt)
 	local was, last, feet, still = {}, nil, {}, 0
 	local rest, moved, air, stats = opt.rest, {}, nil, { high = 0, touch = 99, act = false, moved = 0 }
 	local legs, fly
-	local slip, reachs = {}, {}
+	local slip, reachs, hand = {}, {}, -9 -- hand: когда зверь последний раз касался вещи
 	local hang, base = 0, 0
 	local hop: { any } = {}
 	local rise = opt.rise or {}
@@ -225,6 +225,7 @@ local function measure(id, s, big, side, seed, opt)
 				local cup = if id == "bowl" and b then item.pieces[i].part.CFrame:PointToObjectSpace(p) else nil -- место в самой миске, она качается
 				local soup = cup and cup.Y > -1.4 and math.sqrt(cup.X ^ 2 + cup.Z ^ 2) < 2.35 and not string.find(m.bones[b :: any], "Leg") -- еда внутри стенок и над дном: морду и хобот в неё макают, лапу нет. Стенка и дно считаются как у любой вещи
 				if soup then d = math.min(0, d + 0.9) end
+				if d < 0.3 and t > 0 then hand = t end
 				note(if t < 0 or t > long then "0 насквозь вне дела" else "4 насквозь", -d, soft, t, if b then m.bones[b] .. " в " .. string.gsub(names[i], "__.*", "") else "")
 			end
 			local low, b = lab.low(1)
@@ -258,7 +259,12 @@ local function measure(id, s, big, side, seed, opt)
 			if d > 0.06 and not moved[i] then
 				local gap = 99
 				for j = 1, n do gap = math.min(gap, (lab.gap(1, 10 + j))) end -- бочка мнётся под шкурой: касания любой части хватает
-				note("5 вещь тронулась сама", gap, 0.3, t, names[i])
+				if gap <= 0.3 then hand = t end
+				local why = t - hand < 2.5 -- живая вещь отвечает на касание не сразу: набирает воздух, просыпается
+				for _, q in pet.doing and pet.doing.scene.cues or {} do
+					if (q[2] == "sneeze" or q[2] == "gust" or q[2] == "howl" or q[2] == "roar") and t - q[1] > -0.05 and t - q[1] < 0.5 then why = true end -- сдуло
+				end
+				if not why then note("5 вещь тронулась сама", gap, 0.3, t, names[i]) end
 				moved[i] = t
 			elseif d > 0.01 then moved[i] = moved[i] and t elseif moved[i] and t - moved[i] > 0.3 then moved[i] = nil end
 		end
