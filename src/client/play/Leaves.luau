@@ -43,9 +43,7 @@ local function heap(k: any): any
 		if o.pull then
 			turn, long = o.pull(t)
 		end
-		local cf, size = o.body.state(t)
-		local own = k.thing:PointToObjectSpace(at)
-		local place = cf * (own * size)
+		local place = k.thing:PointToObjectSpace(at) -- тело кучи несёт хвост само
 		local tilt = A(0, 0, a) * A(0.3 * a * cos(5 * t), 0, 0) * turn
 		s = max(0.02, s)
 		return CF(place - TAIL) * tilt, V3(0.6 + 0.4 * s, s * long, 0.6 + 0.4 * s)
@@ -360,9 +358,11 @@ local function wheel(k: any): any?
 	k:pose(ready - 0.05, ready + 0.2, ready + 0.45, ready + 0.6, { lift = -0.07, neck = -0.2, tail = 0.5, ears = 0.5, slide = 0.04 })
 	local go = ready + 0.5
 	local low = c.Z - span
-	while low < c.Z - 0.5 and not Kit.free(k.info, c.X, low, pi) do
-		low += 0.5
+	-- Весь путь, а не только конец: туда лицом, обратно спиной к своему месту.
+	while low < c.Z - 0.5 and not (Acts.open(k, V3(c.X, 0, far), V3(c.X, 0, low), 0) and Acts.open(k, V3(c.X, 0, c.Z), V3(c.X, 0, low), pi)) do
+		low += 1
 	end
+	low = min(low, c.Z - 0.5)
 	local n = 0
 	local turns: { { number } } = {}
 	k:raw(function(now: number, out: { [string]: Vector3 }) -- кувырок через голову вокруг середины тела, пока в воздухе

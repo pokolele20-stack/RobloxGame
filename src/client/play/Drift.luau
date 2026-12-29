@@ -286,6 +286,9 @@ local function pillow(k: any): any?
 	local bird = k.kind == "bird"
 	local goal = c + V3(0, Acts.clear(k, chin, if bird then 2.6 else 2.1), 1.2)
 	local x, z = Acts.stand(k, chin, goal, 0, 3, 0.92)
+	if k.big and not k.air and not Acts.near(k, x, z, 2.6) then -- бивни длинные: до подушки далеко, поддевает прямо отсюда
+		return nil
+	end
 	local t = k:notice(true)
 	local a = Acts.walk(k, t, x, z, 1, 1, 0)
 	k:pose(a - 0.1, a + 0.15, a + 0.35, a + 0.5, { neck = 0.22, tilt = 0.25 * k.dir, ears = 0.4 }) -- примерился
@@ -414,7 +417,7 @@ return {
 		if k.fan then
 			return shark(k)
 		elseif k.big then
-			return pillow(k)
+			return pillow(k) or scoop(k)
 		elseif kind == "heavy" then
 			return sit(k) or scoop(k)
 		elseif kind == "hoof" or kind == "hand" or kind == "tent" then

@@ -123,6 +123,33 @@ return {
 				end)
 			end
 		end
+		-- Далеко или к диску не подойти: рявкнул с места, и гонг загудел в ответ громче него.
+		local function echo(): any
+			local cry = t + 0.55
+			local on = cry + 0.42
+			k:look(t, "", 0)
+			for i, q in { { cry, 1 }, { cry + 1.75, 0.7 } } do
+				if i == 2 and k.full < 5.8 then
+					break
+				end
+				local a, s = q[1], q[2]
+				k:pose(a - 0.5, a - 0.12, a - 0.05, a + 0.08, { neck = 0.32 * s, head = 0.12, slide = 0.05 * s, pitch = 0.05 * s, chest = 0.08, shut = 0.6, ears = -0.3 })
+				k:pose(a, a + 0.12, a + 0.5, a + 0.75, { neck = -0.12, head = 0.16, jaw = -0.85 * s, slide = -0.05 * s, chest = 0.06, ears = -0.8, tail = 0.5, spread = 0.5 })
+				k:curve(a + 0.05, a + 0.6, "tilt", function(now: number): number
+					return 0.05 * sin(31 * (now - a)) * hill(now, a + 0.05, a + 0.15, a + 0.45, a + 0.6)
+				end)
+				k:cue(a + 0.05, "roar", s)
+				table.insert(hits, { a + 0.42, 0.16 * s, 0.8 })
+				table.insert(hits, { a + 0.62, 0.14 * s, 0.8 })
+				bom(a + 0.42, 0.7 * s)
+				on = a + 0.42
+				hum(on + 0.1, on + 1, 0.7)
+				k:pose(on + 0.3, on + 0.5, on + 0.9, on + 1.15, { tilt = 0.34 * (if i == 1 then k.dir else -k.dir), neck = -0.06, ears = 0.8 })
+			end
+			k:look(on + 0.4, "thing", 0.9)
+			k:finish(on + 1)
+			return Bow.done(k)
+		end
 		local goal = own * V3(0, clamp(k:tip("nose").Y * 0.8, 2.4, MID + 0.6), face * THICK)
 		local nose = if k:has("trunk") then "trunk" else "nose"
 		if k.big and abs(p.X) > 1.3 * abs(p.Z) then
@@ -152,6 +179,9 @@ return {
 		if k.big then
 			-- Великан: наклонился, рассмотрел себя, щёлкнул. Солнце крутанулось вокруг перекладины и тюкнуло его.
 			local x, z = Acts.stand(k, nose, goal + out * 0.8, yaw, 9, 0.85)
+			if not Acts.near(k, x, z, 2.4) or not Acts.open(k, V3(x, 0, z), V3(x, 0, z), yaw) then
+				return echo()
+			end
 			local ready = if k.beside then t else Acts.walk(k, t, x, z, 1, 1, yaw)
 			local time = k.long - ready > 3.4 and not k.beside
 			if time then

@@ -4,6 +4,7 @@
 local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
 local Touch = require(script.Parent.Touch)
+local Walk = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Walk")) :: any
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
 local pi, min, max, sin, cos, abs, clamp, sqrt, exp = math.pi, math.min, math.max, math.sin, math.cos, math.abs, math.clamp, math.sqrt, math.exp
 local ease, hill = Kit.ease, Kit.hill
@@ -30,6 +31,43 @@ function Acts.room(k: any, x: number, z: number, yaw: number, far: number): numb
 		far -= 0.4
 	end
 	return max(0, far)
+end
+-- Свободен ли весь путь от a к b (оси сцены) лицом yaw: ни чужих вещей, ни ограды, ни зверей за всё дело. Kit.free смотрит одну точку, а катятся насквозь.
+function Acts.open(k: any, a: Vector3, b: Vector3, yaw: number): boolean
+	local info = k.info
+	if not k.others then
+		local list = {}
+		for _, t in info.yard.list do
+			if t ~= info.thing then
+				table.insert(list, t)
+			end
+		end
+		k.others = Walk.field(Walk.boxes(list))
+	end
+	local n = math.ceil((b - a).Magnitude / 1.2)
+	for i = 0, n do
+		local at = info.spot * CF(a:Lerp(b, i / max(1, n))) * A(0, yaw, 0)
+		local w = math.atan2(-at.LookVector.X, -at.LookVector.Z)
+		if not Walk.fits(k.others, info.body, at.X, at.Z, w, 0.1) then
+			return false
+		end
+		for _, o in info.yard.tracks or {} do
+			if o.role ~= info.pet.role then
+				for t = info.from, info.to, 0.5 do
+					local x, z, c = Walk.place(o, t)
+					if Walk.here(o, t) and Walk.touch(info.body, at.X, at.Z, w, o.body, x, z, c, 0.1) then
+						return false
+					end
+				end
+			end
+		end
+	end
+	return true
+end
+-- Хватит ли дела, чтобы дойти до x, z, отыграть act секунд и вернуться шагом.
+function Acts.near(k: any, x: number, z: number, act: number): boolean
+	local s = k:last()
+	return V3(x - s[2], 0, z - s[3]).Magnitude / k.body.speed * 3.1 < k.full - act
 end
 -- Где начинается вещь на прямой от зверя к ней: z в осях сцены, где её верх выше y.
 function Acts.edge(k: any, y: number, x: number?): number
@@ -348,9 +386,9 @@ end
 -- on(секунда броска, который раз, место). Возвращает секунду последнего броска.
 function Acts.scoop(k: any, t: number, c: Vector3, n: number, top: number, on: (number, number, Vector3) -> ()): number
 	local h, d = k.h, k.dir
-	local arms = if k.kind == "hand" and k:has("armR") then { "armR", "armL" } elseif k.kind == "tent" then { "tentAL", "tentAR" } else { "nose" }
-	local head = arms[1] == "nose"
-	local goal = c + V3(0, if head then Acts.clear(k, "nose", if k.kind == "hoof" then max(1.8, 0.26 * h) else 1.6) else 1.3, if head then 3.1 else 2.4)
+	local arms = if k.kind == "hand" and k:has("armR") then { "armR", "armL" } elseif k.kind == "tent" then { "tentAL", "tentAR" } elseif k.big and k:has("trunk") then { "trunk" } else { "nose" }
+	local head = arms[1] == "nose" or arms[1] == "trunk"
+	local goal = c + V3(0, if head then Acts.clear(k, arms[1], if k.kind == "hoof" then max(1.8, 0.26 * h) else 1.6) else 1.3, if head then 3.1 else 2.4)
 	local _, z = Acts.stand(k, arms[1], goal + V3(if head then 0 else k:tip(arms[1]).X * 0.8, 0, 0), 0, top, 0.9)
 	local ready = Acts.walk(k, t, c.X, z, 1, 0.9, 0) + 0.12
 	local high = h * (if head then 0.38 else 0.45)
