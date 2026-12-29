@@ -75,6 +75,7 @@ local LATE = 60 -- на столько секунд честная лента о
 local STEPS, SPARE = 1000, 10000 -- шагов физики в секунду (хватает и экрану без ограничения кадров) и сколько их копится, пока сеть молчит
 local HOLD = 40 -- сколько кусков ждут пропавший и сколько их может прийти разом после обрыва связи
 local LOST = 2 -- сколько секунд ждать пропавшие в конце
+local BOX = 600 -- проехал столько: ящик на вещи для двора, один за трассу
 local SHORT = 100 -- короче этого заезда не было: сани ещё не разогнались
 local random = Random.new()
 -- Зверь, который ушёл в последнем заезде: на него действует «Лассо».
@@ -499,6 +500,12 @@ local function settle(player: Player, run: Run): Net.Result
 		Quests.report(player, "event", 1)
 	end
 
+	local box = trip >= BOX and data.Yard.Track < run.window
+	if box then
+		data.Yard.Track = run.window
+		data.Yard.Box += 1
+	end
+
 	if s.caught then
 		Fallen.add(player.DisplayName, player.UserId, distance, s.x)
 	end
@@ -520,7 +527,7 @@ local function settle(player: Player, run: Run): Net.Result
 	Quests.report(player, "smash", own.smash)
 	Quests.report(player, "combo", own.combo)
 	Pets.fillNests(player)
-	return Net.ok({ coins = earned, eggs = kept, lost = lost, distance = distance, trip = trip, best = best, gate = if s.done then s.zone + 1 else nil, wild = caught, lost_pet = escaped[player] })
+	return Net.ok({ coins = earned, eggs = kept, lost = lost, distance = distance, trip = trip, best = best, gate = if s.done then s.zone + 1 else nil, wild = caught, lost_pet = escaped[player], box = if box then 1 else nil })
 end
 
 -- Заезд оборвался: игрок вышел или начал новый. Засчитано всё, что сервер успел проиграть; первая погоня просто начнётся заново.

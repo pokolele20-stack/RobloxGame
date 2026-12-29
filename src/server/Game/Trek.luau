@@ -184,6 +184,7 @@ local function call(player: Player): Net.Result
 	if why or not got then
 		return Net.fail(why or "Empty")
 	end
+	data.Yard.Box += got.n -- те же ящики ещё и на вещи для двора
 	Stats.trek(player, "Balloon back", got.n, Zones.list[got.w].id)
 	for step = got.step + 1, data.Trek.Step do
 		Stats.trek(player, "Built", Rules.ORDER[step].stage, Rules.ORDER[step].id)

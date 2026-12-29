@@ -11,6 +11,7 @@ local QuestPool = require(Shared.QuestPool)
 local Zones = require(Shared.Zones)
 local Lesson = require(Shared.Lesson)
 local Trek = require(Shared.Trek)
+local Decor = require(Shared.Decor)
 local Config = require(ReplicatedStorage:WaitForChild("LihFolkConfig")) :: any
 local P = require(script.Parent.Profile)
 
@@ -181,6 +182,28 @@ function Save.check(all: { [string]: any }): { string }
 	data.Trek = trek
 	if mended then
 		table.insert(fixed, "Trek")
+	end
+	-- Двор: битое поле начинается заново, незнакомая вещь ждёт в Unknown, а стоящая без места или сверх купленного идёт на полку.
+	local yard = data.Yard
+	for name, default in P.default().Yard :: any do
+		if type(yard[name]) ~= type(default) then
+			yard[name] = default
+			table.insert(fixed, "Yard")
+		end
+	end
+	number(yard, "V", 1, 1000, true)
+	number(yard, "Box", 0, 1e6, true)
+	number(yard, "Track", -1, soon, true)
+	sift(yard.Own, "Own", function(id)
+		return Decor.items[id] ~= nil
+	end)
+	for id in yard.Own do
+		number(yard.Own, id, 0, 1000, true)
+	end
+	local stand = Decor.pack(Decor.owned(Decor.unpack(yard.L), yard.Own))
+	if stand ~= yard.L then
+		yard.L = stand
+		table.insert(fixed, "Yard")
 	end
 	-- Дорожка новой версии: пока крутится лучшая из знакомых.
 	local last = #Balance.treadmills

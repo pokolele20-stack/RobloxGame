@@ -50,6 +50,7 @@ export type Data = {
 	Offered: number, -- в какой день предложение выходило само
 	Tag: { Text: string, Color: string }?, -- плашка над головой, даёт админ
 	Trek: Trek.Data, -- шар и стройка
+	Yard: { V: number, L: string, Own: { [string]: number }, Box: number, Track: number }, -- двор: расстановка (Decor.pack), сколько чего куплено, ящики в кошельке, за какую трассу ящик уже дан
 	Unknown: any, -- звери и предметы, которых этот сервер не знает (Save)
 }
 
@@ -79,6 +80,7 @@ function P.default(): Data
 		Nests = {}, Boosts = {}, LastSeen = 0, Quests = { Day = -1, List = {} },
 		Intro = false, Runs = 0, Hatched = 0, FreeRevive = -1, Calls = 0, YetiEvent = 0, Settings = {},
 		Gifts = { Day = -1, Sec = 0, Got = {} }, HotEgg = { Day = -1, Got = 0 }, Pals = { Day = -1, Got = 0, List = {} }, Wins = 0, Duels = {}, Learned = {}, Met = {}, Did = {}, Road = 0, Packs = {}, Offered = -1, Trek = Trek.default(),
+		Yard = { V = 1, L = "", Own = {}, Box = 0, Track = -1 },
 	} :: any
 end
 
@@ -345,6 +347,8 @@ function P.publish(player: Player, data: Data)
 	player:SetAttribute("Fly", if fly then Trek.writeFly(fly.from, fly.w, fly.quick, who) else nil)
 	player:SetAttribute("Stove", table.concat(stove, ","))
 	player:SetAttribute("Curios", Trek.writeCurios(data.Trek))
+	player:SetAttribute("Decor", data.Yard.L)
+	player:SetAttribute("Box", data.Yard.Box)
 	player:SetAttribute("Sled", P.sled(player, data))
 	player:SetAttribute("Flair", P.flair(data))
 	player:SetAttribute("Rebirths", data.Rebirths)

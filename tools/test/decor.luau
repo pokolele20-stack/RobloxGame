@@ -52,5 +52,18 @@ end
 for _, s in { "", "zz", "????", "0100", 5, "00zz11", ("01"):rep(400) } do
 	ok("битая запись не роняет", typeof(Decor.unpack(s)) == "table", s)
 end
+-- Готовые дворы: сколько вещей, каждая на годном месте, середина от дороги до калитки пуста, запись влезает целиком.
+for level, most in { 7, 14, 22 } do
+	local list = Decor.START[level]
+	ok("вещей в готовом дворе", #list == most, #list)
+	for i, t in list do
+		local w = Decor.size(t.id, t.r)
+		ok(`ступень {level}: {t.id} стоит годно`, Decor.free(list, t, i), t.cx .. " " .. t.cz)
+		ok(`ступень {level}: {t.id} не на проходе`, Decor.items[t.id].kind == "flat" or t.cx + w <= 6 or t.cx >= 12, t.cx)
+		ok("не больше предела", Decor.count(list, t.id) <= Decor.many(t.id), t.id)
+	end
+	ok("запись готового двора цела", #Decor.unpack(Decor.pack(list)) == #list, level)
+	ok("не куплено: не стоит", #Decor.owned(list, { fire = 1, nest = 0 }) == 1, level)
+end
 print(`вещи двора: ок {good}, плохо {bad}`)
 return bad

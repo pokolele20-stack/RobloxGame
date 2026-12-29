@@ -54,6 +54,7 @@ start(require(Game.DailyQuests).Init)
 start(require(Game.Pets).Init)
 start(require(Game.Fallen).Init)
 start(require(Game.Runs).Init)
+start(require(Game.Decor).Init) -- раньше Progress: двор готов к первому показу
 start(require(Game.Progress).Init)
 start(require(Game.Drill).Init)
 start(require(Game.Duels).Init)

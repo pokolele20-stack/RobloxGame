@@ -152,6 +152,11 @@ function Decor.count(list: { Thing }, id: string): number
 	return n
 end
 
+-- Сколько одинаковых можно.
+function Decor.many(id: string): number
+	return Decor.items[id].many or Decor.MANY
+end
+
 -- Запись: четыре знака на вещь (номер двумя, потом место и поворот), порядок сохраняется.
 local ABC = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_"
 local function put(v: number, n: number): string
@@ -185,11 +190,9 @@ function Decor.pack(list: { Thing }): string
 	return table.concat(out)
 end
 -- Чужое, битое и то, чему нет места, пропускаем.
-function Decor.unpack(s: any): { Thing }
+function Decor.unpack(raw: any): { Thing }
 	local list: { Thing } = {}
-	if typeof(s) ~= "string" then
-		return list
-	end
+	local s: string = if type(raw) == "string" then raw else ""
 	for i = 1, math.min(#s, Decor.MAX * 4), 4 do
 		local n, v = get(s:sub(i, i + 1)), get(s:sub(i + 2, i + 3))
 		local id = n and byN[n]
@@ -202,5 +205,40 @@ function Decor.unpack(s: any): { Thing }
 	end
 	return list
 end
+
+-- Из расстановки остаётся то, что куплено, и не больше предела одинаковых. Лишнее уходит на полку.
+function Decor.owned(list: { Thing }, own: { [string]: number }): { Thing }
+	local out: { Thing } = {}
+	for _, t in list do
+		if Decor.count(out, t.id) < math.min(own[t.id] or 0, Decor.many(t.id)) then
+			table.insert(out, t)
+		end
+	end
+	return out
+end
+
+-- Готовые дворы ступеней 1, 2, 3: справа огонь, лежанка и дом, слева горки и лёд, середина и проход к калитке свободны.
+local function set(...: { any }): { Thing }
+	local out: { Thing } = {}
+	for i, t in { ... } do
+		out[i] = { id = t[1], cx = t[2], cz = t[3], r = t[4] or 0 }
+	end
+	return out
+end
+Decor.START = {
+	set(
+		{ "fire", 14, 8 }, { "nest", 15, 12, 1 }, { "lantern", 13, 2 },
+		{ "slip", 1, 5 }, { "drift", 1, 9 }, { "snowball", 4, 3 }, { "puffer", 0, 17, 3 }
+	),
+	set(
+		{ "fire", 14, 8 }, { "nest", 15, 12, 1 }, { "bench", 17, 8, 1 }, { "lantern", 13, 2 }, { "bowl", 15, 4, 1 }, { "fir", 16, 0 },
+		{ "slip", 1, 5 }, { "drift", 1, 9 }, { "snowball", 4, 3 }, { "box", 0, 1, 3 }, { "tunnel", 1, 13 }, { "puffer", 0, 18, 3 }, { "lantern", 0, 22 }, { "fir", 0, 25 }
+	),
+	set(
+		{ "carpet", 8, 0 }, { "fire", 14, 8 }, { "bench", 17, 8, 1 }, { "nest", 15, 12, 1 }, { "den", 14, 16, 1 }, { "fountain", 14, 3 }, { "lantern", 12, 1 }, { "fir", 16, 0 }, { "snail", 16, 21, 1 }, { "fir", 16, 26 },
+		{ "lantern", 5, 1 }, { "box", 0, 1, 3 }, { "snowball", 4, 3 }, { "slip", 1, 4 }, { "drift", 1, 8 }, { "pond", 0, 12 }, { "bowl", 0, 17, 3 }, { "puffer", 0, 20, 3 }, { "slide", 0, 23, 3 },
+		{ "tile", 7, 3 }, { "tile", 10, 3 }, { "post", 17, 24 }
+	),
+} :: { { Thing } }
 
 return Decor
