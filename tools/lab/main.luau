@@ -154,6 +154,7 @@ local function measure(id, s, big, side, seed, opt)
 	local legs, fly
 	local slip = {}
 	local hang, base = 0, 0
+	local hop: { any } = {}
 	local rise = opt.rise or {}
 	local fr = 0
 	run(id, s, big, side, seed, function(t, pet, item, long, body)
@@ -225,7 +226,7 @@ local function measure(id, s, big, side, seed, opt)
 		local body0 = rig:node("Body").Position
 		if box and #legs >= 2 and not tau and not fly then
 			local over = math.max(box[1] - body0.X, body0.X - box[2], box[3] - body0.Z, body0.Z - box[4])
-			note("3 тело мимо опоры", over, 0.3 * legs[1].l.len + 0.4, t, "")
+			note("3 тело мимо опоры", over, (0.3 * legs[1].l.len + 0.4) * (if last and last.v and last.v.Magnitude > 2 then 2 else 1), t, "") -- на ходу тело падает вперёд на следующую лапу
 		end
 		-- Полёт: парабола одна и та же. Лапы оторвались без прыжка: висит.
 		if not fly then
@@ -295,7 +296,12 @@ local function measure(id, s, big, side, seed, opt)
 			last.v, last.p = v, p
 		else last = { p = p } end
 		local shift, vert = lab.moved(1)
-		if fr > 3 then note("7 точка скакнула", shift, 0.16 * h, t, if vert then m.bones[vert] or "" else "") end
+		-- Скачок: один кадр вдвое больше обоих соседних. Быстрый удар разгоняется и гаснет за несколько кадров, его пределы держит «сустав»; больше 0,4 роста за кадр плохо всегда.
+		local h1, h2 = hop[1], hop[2]
+		if h2 and fr > 5 then
+			if h2.d > 0.4 * h or h2.d > 2 * math.max(h1.d, shift) then note("7 точка скакнула", h2.d, 0.16 * h, h2.t, h2.b) end
+		end
+		hop[1], hop[2] = h2, { d = shift, t = t, b = if vert then m.bones[vert] or "" else "" }
 		if shift < 0.0006 * h then still += 1 / HZ note("8 замер", still, 0.15, t, "") else still = 0 end
 		if t > long + 1.9 then
 			local z = pet.track

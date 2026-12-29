@@ -24,6 +24,10 @@ for s in sorted(pets):
     jaw = [x for x in names if re.fullmatch('Jaw(A)?', x)]
     if jaw: tip('chin', jaw[0], (0, -1, -.25))
     else: put('chin', head, mid[mid[:, 1].argmin()])
+    face = of(r'Head(A)?|Jaw(A)?|(Horn|Tusk|Beak|Brow|Crown|Nose|Snout)\w*'); q = p[face]; g = own[face]; seen = set() # крайние снизу точки морды: ими она не уходит в снег
+    for d in ((0, -1, 0), (0, -1, -.7), (0, -.5, -1), (.6, -1, -.5), (-.6, -1, -.5), (0, -1, .6), (0, .4, -1)):
+        k = (q @ np.array(d)).argmax()
+        if k not in seen: seen.add(k); put(f'low{len(seen)}', names[g[k]], q[k])
     def end(key, pat, far): # кончик цепочки: дальше всего от её корня
         chain = [x for x in names if re.fullmatch(pat, x)]
         if not chain: return

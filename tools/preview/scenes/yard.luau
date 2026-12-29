@@ -46,7 +46,7 @@ local field = tonumber(string.match(arg, "_d(%d)") or "") or 2
 local seed = tonumber(string.match(arg, "_s(%d+)") or "") or 7
 walkPlan(Yard, function() return now end, seed)
 local function at(clock) now = 1000 + clock end
-if view == "pet" then at(tonumber(({ chief = 31, guard = 1, imp = 44 })[one]) or 0) else at((tonumber(one) or 0) - 1.2) end
+if view == "pet" then at(3) else at((tonumber(one) or 0) - 1.2) end
 local level = tonumber(string.match(arg, "_l(%d)") or "") or 2
 if string.find(arg, "_five") then pets, t = team({ "sun_lion:normal:60", "snow_markhor:normal:40", "leaf_pangolin:normal:30", "frost_narwhal:normal:40", "grove_tortoise:normal:30" }) end
 local BEST, REB = ({ 0, 40000, 4e6 })[level], ({ 0, 1, 4 })[level]
@@ -81,6 +81,14 @@ local function lens()
 		local p = base:PointToObjectSpace(guest.at.Position)
 		_G.Eye = if _G.Eye then _G.Eye:Lerp(p, 0.12) else p
 		v = { _G.Eye + V3(-15, 7, 13), _G.Eye + V3(0, 3.5, 0), 52 }
+	end
+	local beast = Yard.all[me] and Yard.all[me].by[view]
+	if beast then -- chief_10_20, guard_, imp_: камера сбоку, едет за зверем
+		local p, h = base:PointToObjectSpace(beast.at.Position), beast.rig.height
+		_G.Eye = if _G.Eye then _G.Eye:Lerp(p, 0.15) else p
+		local r = base:VectorToObjectSpace(beast.at.RightVector) * (if string.find(arg, "_left") then -1 else 1)
+		_G.Side = if _G.Side then _G.Side:Lerp(r, 0.05) else r
+		v = { _G.Eye + _G.Side.Unit * 2.1 * h + V3(0, 0.6 * h, 0), _G.Eye + V3(0, 0.42 * h, 0), 55 }
 	end
 	cam.CameraType = Enum.CameraType.Scriptable
 	cam.CFrame, cam.FieldOfView = CFrame.lookAt((base * CFrame.new(v[1])).Position, (base * CFrame.new(v[2])).Position), v[3]
@@ -131,16 +139,20 @@ if view == "pet" then
 	me.attrs.Yard = nil
 	local many = tonumber(string.match(arg, "_v(%d)") or "") or 1 -- какая из сцен зверя
 	Yard.pet(me, one, many)
-	me.attrs.Yard = `0:{now + 17}`
+	me.attrs.Yard = Yard.all[me].stop.mark -- как ответил бы сервер
 	local n = 0
 	local stop = tonumber(string.match(arg, "_x(%d+)") or "") -- на какой десятой секунды игрок пошёл
 	local go = false Yard.steer = function() return go end
 	while (Yard.busy() or n < 10) and n < hz * 20 do n += 1 go = stop ~= nil and n / hz * 10 >= stop and n / hz * 10 < stop + 6 if go then real:PivotTo(real:GetPivot() + V3(7 * STEP, 0, 0)) end step(STEP) snap() end
 	Yard.all[me].stop = nil -- часы записи быстрее настоящих
-	me.attrs.Yard = Rules.go(1, sec and sec / 10 or pet.c, now)
+	local held = Rules.clock(me.attrs.Yard, now).stop
+	me.attrs.Yard = Rules.hold(nil, held, "o")
+	for _ = 1, Rules.BACK * hz do step(STEP) snap() end
+	me.attrs.Yard = Rules.go(held, now)
 	for _ = 1, hz * (if sec then 2 else 1) do step(STEP) snap() end
 else
 	local long = if two ~= "" then tonumber(two) - tonumber(one) else 5
 	for _ = 1, long * hz do step(STEP) snap() end
 end
+if string.find(arg, "_list") then for _, k in Yard.all[me].tracks do for _, l in k.legs do if l.how ~= "walk" then print(string.format("%s %s %s %.1f-%.1f", k.role, k.s, l.how, l.a - 1000, l.b - 1000)) end end for _, a in k.acts do print(string.format("%s %s дело %s %.1f-%.1f", k.role, k.s, a.act, a.a - 1000, a.b - 1000)) end end end
 return tapeOut()

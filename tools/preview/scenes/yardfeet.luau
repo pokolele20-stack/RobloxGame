@@ -7,6 +7,7 @@ local HZ, LONG = 60, tonumber(string.match("--ARG", "_t(%d+)") or "") or 50
 local big = string.find("--ARG", "big") ~= nil -- выросший гость из упряжки вместо жильца
 local WHEN = tonumber(string.match("--ARG", "_w(%d+)") or "") if WHEN then WHEN /= 10 end
 local total = { 0, 0, 0, 0, 0 }
+local HIGH, DEEP = {}, {} -- лапокадров: опорная выше 0,3 и любая ниже снега на 0,2
 local WHY = string.find("--ARG", "_why") ~= nil
 local base = CF(0, 0, 0)
 local out, sum = {}, {}
@@ -59,9 +60,10 @@ for n = tonumber(a0), math.min(tonumber(a1), #names) do
 			for i, p in q do local h = (node.world * p).Y if h < lowest then lowest, which = h, i end end
 			local h = lowest - Rules.FLOOR
 			if h < 0.15 then planted += 1 end
+			if not flying and -h > 0.2 then DEEP[s] = (DEEP[s] or 0) + 1 end
 			if not flying and -h > w.sunk then w.sunk, w.sunkAt = -h, t end
 			if leg and leg.on and not flying then
-				if h > w.up then w.up, w.upAt = h, t end
+				if h > 0.3 then HIGH[s] = (HIGH[s] or 0) + 1 end if h > w.up then w.up, w.upAt = h, t end
 				local far = ((node.world * q[which] - last[node] * q[which]) * FLAT).Magnitude
 				-- Стопа перекатывается: стоит либо точка касания, либо щиколотка. Юз только когда едут обе.
 				local l for _, x in rig.anim.b.legs do if x.name == name then l = x end end
@@ -139,5 +141,6 @@ for n = tonumber(a0), math.min(tonumber(a1), #names) do
 	total[1] += w.slips total[2] += w.slip total[3] += w.up total[4] += w.sunk total[5] += w.air
 	Life.over(pet) rig:destroy()
 end
+for s, c in HIGH do print(string.format("счёт %-20s висит %d тонет %d", s, c, DEEP[s] or 0)) end for s, c in DEEP do if not HIGH[s] then print(string.format("счёт %-20s висит 0 тонет %d", s, c)) end end
 table.insert(out, string.format("ВСЕГО за %d с: кадров с юзом %d, юз %.1f, над %.1f, под %.1f, без опоры %.1f", LONG, unpack(total)))
 print(table.concat(out, "\n")) return "[]"

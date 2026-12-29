@@ -175,7 +175,7 @@ end
 function K:tip(point: string): Vector3
 	local p = (Points[self.s] or {})[point]
 	if not p then
-		return V3(0, self.h * 0.5, -self.body.front)
+		return V3(0, self.h * 0.5, -self.body.nose)
 	end
 	local node = self.rig.nodes[self.rig.index[p[1]]]
 	return node.home + V3(p[2], p[3], p[4]) * self.rig.scale
@@ -549,7 +549,7 @@ end
 function K:descend(t: number, up: number): number
 	local s = self:last()
 	local away = abs(Walk.wrap(s.yaw)) > 1.6
-	local z = if away then max(0, self.body.back - self.body.front - 0.2) else 0
+	local z = if away then max(0, self.body.back - self.body.nose - 0.2) else 0
 	if z > 0 and not Kit.free(self.info, 0, z, s.yaw) then
 		z = 0
 	end
@@ -557,7 +557,7 @@ function K:descend(t: number, up: number): number
 end
 -- На сколько повернуться на вещи, чтобы спрыгнуть мордой вперёд. 0: сзади тесно, спрыгнет задом.
 function K:away(): number
-	return if Kit.free(self.info, 0, max(0, self.body.back - self.body.front - 0.2), math.pi) then self.dir * math.pi * 0.97 else 0
+	return if Kit.free(self.info, 0, max(0, self.body.back - self.body.nose - 0.2), math.pi) then self.dir * math.pi * 0.97 else 0
 end
 -- Снег из-под краёв вещи в секунду at: middle середина, r радиус (оси сцены).
 function K:snow(at: number, middle: Vector3, r: number, power: number)
@@ -689,6 +689,13 @@ function K:done(): any
 	local world = act.base * own
 	local toy: any, tried = nil, false
 	local touches, paws, snows = self.touches, self.paws, self.snows
+	local face: { any } = {}
+	for i = 1, 7 do
+		local p = (Points[self.s] or {})[`low{i}`]
+		if p then
+			table.insert(face, { self.rig.index[p[1]], V3(p[2], p[3], p[4]) * self.rig.scale })
+		end
+	end
 	local before: number? = nil
 	local function step(t: number, _: number)
 		for _, q in snows do
@@ -713,7 +720,7 @@ function K:done(): any
 				table.insert(aims, { bone = q.bone, tip = q.tip, chain = q.chain, most = q.most, at = world * place(q.where, t), k = k * force })
 			end
 		end
-		act.aims = if #aims > 0 then aims else nil
+		act.aims, act.face = if #aims > 0 then aims else nil, face
 		local grip: { [string]: { any } }? = nil
 		for name, list in paws do
 			for _, q in list do
@@ -771,7 +778,9 @@ function K:done(): any
 		path = function(t: number): Acting.Place
 			return path(max(0, t - lead) * rate)
 		end,
-		ground = if self.air and not self.stands then nil else function(x: number, z: number, t: number): number
+		ground = if self.air and not self.stands then function(): number -- парящий спустился: лапы, усы и плавники знают, где снег
+			return 0
+		end else function(x: number, z: number, t: number): number
 			return ground(x, z, (t - lead) * rate)
 		end,
 		raw = if #raws > 0 then function(t: number, w: number, out: { [string]: Vector3 })
@@ -787,7 +796,7 @@ function K:done(): any
 			step((t - lead) * rate, dt * rate)
 		end,
 		stop = function()
-			act.aims, act.grip, act.close = nil, nil, nil
+			act.aims, act.grip, act.close, act.face, act.duck = nil, nil, nil, nil, nil
 			if toy then
 				YardDecor.free(toy)
 			end
