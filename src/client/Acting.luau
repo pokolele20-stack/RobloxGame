@@ -13,7 +13,7 @@ local TAU = pi * 2
 -- hinge: вокруг чего наклон, -1 таз, 1 плечи. flash свечение, shut глаза закрыты. FL FR BL BR (F и B парой): лапа поднята { вверх, назад, наклон } в длинах ноги.
 export type Pose = { [string]: any }
 export type Key = { any } -- { секунда, поза }
-type Leg = { on: boolean, p: Vector3, yaw: number, from: Vector3, off: Vector3, age: number, u: number?, time: number, lift: number, wait: number, who: number?, high: number, tilt: number, since: number?, wasUp: number, wasTilt: number, far: number, back: number?, spent: boolean? }
+type Leg = { on: boolean, p: Vector3, yaw: number, from: Vector3, off: Vector3, age: number, u: number?, time: number, lift: number, wait: number, who: number?, high: number, tilt: number, since: number?, wasUp: number, wasTilt: number, far: number, back: number?, gone: number?, spent: boolean? }
 type Move = { name: string, at: number, time: number, k: number, dir: number }
 export type State = {
 	base: CFrame, t: number, keys: { Key }, moves: { Move }, legs: { [string]: Leg }, aside: { [string]: number }, twist: { [string]: number }, pos: Vector3?, vel: Vector3,
@@ -544,8 +544,8 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 				s.u, s.age, s.off = nil, 0, V3((a.aside[l.name] or 0), 0, s.back or 0)
 			end
 		end
-		if a.soft and tau and tau > 0.6 and tau < 1.2 then -- скорости вперёд нет: ноги садятся под тело, иначе до опоры не достают или встают мимо вещи
-			local calm = if b.jump == "hop" then 0.7 elseif close < 0.97 then 0.9 else 0.9 * clamp(1 - (V3(a.vel.X, 0, a.vel.Z).Magnitude - 2) / (2.5 * h ^ 0.5), 0, 1)
+		if a.soft and tau and tau > 0.6 then -- после посадки зверь стоит, а не бежит дальше: ноги садятся под тело, иначе до опоры не достают, встают мимо вещи и путаются в развороте
+			local calm = if b.jump == "hop" then 0.7 elseif close < 0.97 or not l.front then 0.9 else 0.9 - 0.4 * clamp((V3(a.vel.X, 0, a.vel.Z).Magnitude - 2) / (2.5 * h ^ 0.5), 0, 1)
 			key[2] *= 1 - calm * ease((tau - 0.6) / 0.34)
 		end
 		local up = free[l] or (if grip and grip[l.name] then { 0, 0, 0 } else nil) or (if a.free and key[1] > 0.02 then key else nil) -- жест от себя: лапу поднимает он
@@ -597,9 +597,10 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			gone += if a.still > 0.12 then 0 else cross * 1.5
 			gone += max(0, flat:PointToObjectSpace(s.p).Z - l.h.Z - s.far * 0.8) / l.len * 2
 			s.wait += dt
-			if gone > (if a.still > 0.12 then 0.09 else 0.2) then
+			if gone > (if a.still > 0.12 or a.soft and speed > 1 then 0.09 else 0.2) then
 				table.insert(want, { l, gone * min(1, s.wait * 8) })
 			end
+			s.gone = gone
 		end
 	end
 	local heavy = clamp(h / 8, 0.7, 2)
@@ -608,20 +609,48 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 	end)
 	local many = count[1] + count[2] > 4 -- шестиногий шагает по одной лапе с каждой стороны
 	local pair = if count[1] > 0 and count[2] > 0 then 2 else 1
+	local function brisk(l: any): number -- за сколько лапа успевает шагнуть при такой скорости и таком развороте
+		return max(0.09, min((if many then 0.27 else 0.42) * l.len / max(0.01, speed + abs(rate) * l.a.Magnitude), (if many then 0.2 else 0.32) / max(0.01, abs(rate))))
+	end
+	-- Шестиногий ходит тройками: передняя и задняя с одной стороны, средняя с другой. Четвероногий по диагонали.
+	local function group(l: any): number
+		local mid = if many and not l.front and string.find(l.name, "M", 4, true) then 1 else 0
+		return ((if l.side > 0 then 1 else 0) + (if l.front or not many then (if l.front then 0 else 1) else mid)) % 2
+	end
+	local function start(l: any)
+		local s = a.legs[l.name]
+		s.u, s.on, s.from, s.time, s.lift = 0, false, s.p, min(0.3 * heavy ^ 0.35, brisk(l)), if speed > 0.4 then 0.2 + min(0.16, speed / l.len * 0.05) else 0.13
+		air += 1
+		busy = true
+	end
 	for _, one in want do
 		local l = one[1]
-		-- Вместе в воздухе только диагональ. Одна лапа ждёт другую, но не когда ту уже тянет.
-		local clash = air >= pair or (busy and one[2] < 0.32)
+		-- Вместе в воздухе только своя тройка или диагональ. Другие ждут, но не когда их уже тянет.
+		local own = group(l)
+		local clash = if many then false else air >= pair or (busy and one[2] < 0.32)
+		-- Первый шаг делается сразу, как тело пошло. Нога, которая вот-вот не достанет, своей очереди не ждёт.
+		if a.soft and a.still <= 0.12 and air > 0 and one[2] < 0.2 then
+			clash = true
+		end
+		local late = a.soft and air < pair + (if many then 1 else 0) and flat:PointToObjectSpace(a.legs[l.name].p + a.vel * -0.1)
+		local urgent = late and abs(late.Z - l.h.Z) > 0.75 * a.legs[l.name].far
 		for _, m in legs do
 			local s = a.legs[m.name]
-			clash = clash or (m ~= l and m.down and s ~= nil and s.u ~= nil and (if many then m.side == l.side else m.front == l.front or (m.side == l.side and one[2] < 0.42)))
+			if m ~= l and m.down and s and s.u then
+				clash = clash or (if many then group(m) ~= own else m.front == l.front or (m.side == l.side and one[2] < 0.42))
+				clash = clash or a.soft == true and #legs > 2 and group(m) == own and s.u > 0.25 -- опоздал к своей паре: ждёт, пока сядет, иначе вторая пара не дождётся очереди
+			end
 		end
-		if not clash then
-			local s = a.legs[l.name]
-			local time = 0.3 * heavy ^ 0.35
-			s.u, s.on, s.from, s.time, s.lift = 0, false, s.p, max(0.09, min(time, (if many then 0.27 else 0.42) * l.len / max(0.01, speed + abs(rate) * l.a.Magnitude), (if many then 0.2 else 0.32) / max(0.01, abs(rate)))), if speed > 0.4 then 0.2 + min(0.16, speed / l.len * 0.05) else 0.13
-			air += 1
-			busy = true
+		if a.legs[l.name].on and (urgent or not clash) then
+			start(l)
+			if #legs > 2 then
+				for _, m in legs do -- вторая из пары уходит вместе с первой, а не вдогонку
+					local s = a.legs[m.name]
+					if m.down and s and s.on and not (grip and grip[m.name]) and group(m) == own and (s.gone or 0) > 0.08 and (many or air < pair) then
+						start(m)
+					end
+				end
+			end
 		end
 	end
 
@@ -634,6 +663,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 		end
 		local s: Leg, key = a.legs[l.name], foot[l.name]
 		if s.u then
+			s.time = min(s.time, brisk(l)) -- пошёл быстрее, чем когда поднял лапу: доносит её скорее
 			local u = min(1, s.u + dt / s.time)
 			local left = (1 - u) * s.time
 			local home = V3(l.a.X * close, 0, middle + (l.a.Z - middle) * close)
