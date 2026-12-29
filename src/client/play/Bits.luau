@@ -134,7 +134,7 @@ function Bits:jet(a: number, z: number, from: Where, to: Where, up: number, size
 	local n, d = many or 12, 0.55 * (size or 0.75)
 	local fall = sqrt(max(0.4, 8 * up / 60))
 	for i = 1, n do
-		self:put("box", 1, color or (if i % 3 == 0 then "9ADCFF" else "7CCBFA"), function(t: number): (any, any)
+		self:put("box", 1, color or "86D2FC", function(t: number): (any, any)
 			local u = (t - a) / fall - i / n
 			local e = a + (floor(u) + i / n) * fall
 			if u < 0 or e > z then
@@ -143,13 +143,16 @@ function Bits:jet(a: number, z: number, from: Where, to: Where, up: number, size
 			u %= 1
 			local p, q = at(from, e), at(to, e)
 			local v = min(1, u + 1.6 / n) -- куски заходят друг на друга, просветов нет
+			if u < 1 / n and e + fall / n <= z then
+				u = 0 -- хвост куска не отрывается от носика, пока не вылетел следующий
+			end
 			local one, two = p:Lerp(q, u) + V3(0, 4 * up * u * (1 - u), 0), p:Lerp(q, v) + V3(0, 4 * up * v * (1 - v), 0)
 			if (two - one).Magnitude < 0.05 then
 				return nil, nil
 			end
 			local w = d * (1.12 - 0.55 * u + 0.08 * math.sin(i * 2.4))
 			return CFrame.lookAt((one + two) / 2, two), V3(w, w, (two - one).Magnitude)
-		end, 0.12, true)
+		end, 0, true) -- один цвет и без прозрачности: внахлёст прозрачные куски рисуют полосы
 	end
 	return a + fall, z + fall
 end
