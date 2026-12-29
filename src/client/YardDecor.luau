@@ -150,6 +150,10 @@ function YardDecor.free(toy: Toy)
 	toy.left = toy.left or 0
 end
 local BACK = 0.6
+-- Какая доля сгиба ещё осталась через t секунд после free.
+function YardDecor.back(t: number): number
+	return if t >= BACK then 0 else math.exp(-7 * t) * math.cos(17 * t) * (1 - t / BACK)
+end
 -- Насколько узел согнут сейчас всеми сценами сразу.
 local function bent(it: Item, name: string): (CFrame, Vector3)
 	local turn, size = CFrame.identity, Vector3.one
@@ -158,7 +162,7 @@ local function bent(it: Item, name: string): (CFrame, Vector3)
 		if n then
 			local t = toy.left
 			if t then
-				local k = math.exp(-7 * t) * math.cos(17 * t) * (1 - t / BACK)
+				local k = YardDecor.back(t)
 				local axis, angle = n.turn:ToAxisAngle()
 				turn *= CF(n.turn.Position * k) * CFrame.fromAxisAngle(axis, angle * k)
 				size *= Vector3.one + (n.size - Vector3.one) * k
