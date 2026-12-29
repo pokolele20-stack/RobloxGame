@@ -118,9 +118,39 @@ local function cube(hex, glow)
 	end
 	return solid[hex]
 end
+local round = {}
+local function tube(hex) -- круг вдоль оси X, как цилиндр Roblox
+	if not round[hex] then
+		local N, out = 28, {}
+		table.insert(out, string.pack("<i4i4i4", 2 * N + 2, 4 * N, 0))
+		for i = 0, N - 1 do local a = 2 * math.pi * i / N for _, x in { 0.5, -0.5 } do table.insert(out, string.pack("<fff", x, 0.5 * math.cos(a), 0.5 * math.sin(a))) end end
+		for _, x in { 0.5, -0.5 } do table.insert(out, string.pack("<fff", x, 0, 0)) end
+		for _ = 1, 2 * N + 2 do table.insert(out, string.pack("<i4i4i4i4", 0, 0, 0, 0)) end
+		for _ = 1, 2 * N + 2 do table.insert(out, string.pack("<ffff", 1, 0, 0, 0)) end
+		for i = 0, N - 1 do
+			local a, b = 2 * i, 2 * ((i + 1) % N)
+			for _, q in { 2 * N, a, b, 2 * N + 1, b + 1, a + 1, a, a + 1, b, b, a + 1, b + 1 } do table.insert(out, string.pack("<i4", q)) end
+		end
+		local n = tonumber(hex, 16) :: number
+		for _ = 1, 12 * N do table.insert(out, string.pack("<BBBB", n // 65536, n // 256 % 256, n % 256, 0)) end
+		lab.write("out/lab/_tube_" .. hex .. ".mesh", table.concat(out))
+		round[hex] = lab.mesh("out/lab/_tube_" .. hex .. ".mesh")
+	end
+	return round[hex]
+end
 local function trinkets()
 	local n = 0
 	for _, p in Rig.root:GetChildren() do
+		if p.ClassName == "MeshPart" and p:GetAttribute("Whole") then -- двойник части вещи (Bits:twin)
+			n += 1 lab.rigid(100 + n, meshOf("decor_" .. WHAT .. "." .. p.Name).id, p.CFrame, p.Size / p:GetAttribute("Whole")) lab.draw(100 + n)
+			continue
+		elseif p.ClassName == "Part" and string.find(tostring(p.Shape), "Cylinder") then -- прозрачных сеток у листа нет: цвет смешан со снегом, круги друг в друге гуще
+			local many = 1
+			for _, q in Rig.root:GetChildren() do if q ~= p and string.find(tostring(q.Shape), "Cylinder") and q.Size.Y > p.Size.Y and (q.CFrame.Position - p.CFrame.Position).Magnitude < 1 then many += 1 end end
+			local a, c, w = 1 - (p.Transparency or 0) ^ many, p.Color, { R = 0.89, G = 0.922, B = 0.98 }
+			n += 1 lab.rigid(100 + n, tube(code({ R = w.R + (c.R - w.R) * a, G = w.G + (c.G - w.G) * a, B = w.B + (c.B - w.B) * a })), p.CFrame, p.Size) lab.draw(100 + n)
+			continue
+		end
 		if p.ClassName == "Part" and p.Size and p.Size.Magnitude > 0.01 and (p.Transparency or 0) < 0.9 then
 			if p.Shape then lab.dot(p.CFrame.Position, p.Size.X / 2, code(p.Color), 1 - (p.Transparency or 0)) else n += 1 lab.rigid(100 + n, cube(code(p.Color), string.find(tostring(p.Material), "Neon") ~= nil), p.CFrame, p.Size) lab.draw(100 + n) end
 		end
