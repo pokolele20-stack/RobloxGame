@@ -103,6 +103,18 @@ function Ways.no(k: any, a: number, z: number, amp: number?)
 	k:pose(a, a + 0.12, z - 0.15, z + 0.1, { ears = -0.6, shut = 1 })
 end
 
+-- Набрал воздуха и дунул в секунду at туда, где target(t).
+function Ways.blow(k: any, b: any, at: number, target: (number) -> Vector3)
+	k:pose(at - 0.62, at - 0.16, at - 0.1, at + 0.02, { neck = 0.24, head = 0.1, chest = 0.05, slide = 0.05, lift = 0.012, ears = 0.4, shut = 0.6 })
+	k:pose(at - 0.06, at + 0.1, at + 0.5, at + 0.78, { neck = -0.12, jaw = -0.35, slide = -0.05, ears = -0.5, tail = 0.2 })
+	k:cue(at, "gust", 1.1)
+	local from = if k:has("trunk") then "trunk" else nil
+	b:spray(at, at + 0.45, 0.075, function(now: number)
+		local p = if from then b:tip(from) else b:bite()
+		return CFrame.lookAt(p, target(now)) * A(-pi / 2, 0, 0)
+	end, 5, "steam", { speed = 20 + 0.5 * k.h, spread = 12, gravity = 0, size = 0.8 + 0.02 * k.h })
+end
+
 ---------------------------------------------------------------------------
 -- Поймал и съел
 ---------------------------------------------------------------------------
