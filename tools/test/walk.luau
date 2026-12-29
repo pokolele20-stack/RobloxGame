@@ -29,6 +29,7 @@ local tot = { through = 0, deep = 0, meet = 0, pets = 0, still = 0, frames = 0, 
 local kinds, cost, worst, stat = {}, {}, { v = 0, a = 0, w = 0, aw = 0 }, {}
 local A = {} -- все ускорения и повороты по видам движения
 local function note(name, v) local t = A[name] or {} A[name] = t table.insert(t, v) end
+local FEW = {} -- вид -> окон с меньше чем двумя вещами, всего
 local clockAll = os.clock()
 
 for run = if ONE then ONE else 1, RUNS do
@@ -43,7 +44,11 @@ for run = if ONE then ONE else 1, RUNS do
 	table.sort(ones, function(p, q) return Walk.body(p.s).R > Walk.body(q.s).R end)
 	local base = 1.79e9 + run * 1000.37
 	local spent, peak = 0, 0
-	local function timed(f, ...) local c = os.clock() local x = f(...) c = os.clock() - c spent += c peak = math.max(peak, c) return x end
+	local since = 0 -- с прошлой передышки: дольше этого куска кадр сервера не бывает
+	local function piece(name) local c = os.clock() note("кусок " .. name .. ", мс", (c - since) * 1000) since = os.clock() end
+	Walk.rest = function(name) piece(name or "?") end
+	local NAME = { [Walk.new] = "new", [Walk.add] = "add", [Walk.step] = "step", [Walk.write] = "write", [Walk.read] = "read", [Walk.guest] = "guest", [Walk.edit] = "edit", [Walk.call] = "call" }
+	local function timed(f, ...) local c = os.clock() since = c local x = f(...) piece(NAME[f] or "?") c = os.clock() - c spent += c peak = math.max(peak, c) return x end
 	local S = timed(Walk.new, list, run * 31, base)
 	g.runs += 1 g.items += #list
 	for _, one in ones do if not timed(Walk.add, S, one) then tot.out += 1 g.out += 1 end end
@@ -170,7 +175,7 @@ for run = if ONE then ONE else 1, RUNS do
 		if one.most > 40 then tot.still += 1 g.still += 1 if ONE then print("застрял", s, one.most, one.at) end end
 		for a = one.from, one.to - 50, 25 do
 			local n = 0 for _, e in one.acts do if e[1] >= a and e[1] < a + 50 and e[3] >= 0 then n += 1 end end
-			tot.windows += 1 local f = if edits then "e" else "n" g[f] = (g[f] or 0) + 1 if n < 2 then tot.few += 1 g[f .. 2] = (g[f .. 2] or 0) + 1 end
+			tot.windows += 1 local f = if edits then "e" else "n" g[f] = (g[f] or 0) + 1 local h = FEW[s] or { 0, 0 } FEW[s] = h h[2] += 1 if n < 2 then h[1] += 1 tot.few += 1 g[f .. 2] = (g[f .. 2] or 0) + 1 end
 		end
 		if ONE then local line = {} for _, e in one.acts do table.insert(line, `{math.floor(e[1] - base)}:{e[2]}`) end print(s, table.concat(line, " ")) end
 	end
@@ -183,6 +188,7 @@ for run = if ONE then ONE else 1, RUNS do
 end
 local function pct(t, p) table.sort(t) return t[math.max(1, math.ceil(#t * p))] or 0 end
 for i, g in kinds do print(string.format("%-18s дворов %d, вещей %.0f, к вещам за 50 с на зверя %.1f, прыжков %d, отказов %d, стоят %d из %d, не поместились %d, меньше двух вещей: спокойный %d из %d, с правками %d из %d", GEN[i][1], g.runs, g.items / g.runs, g.went / math.max(1, g.pets) / (LONG / 50), g.leaps, g.wait, g.still, g.pets, g.out, g.n2 or 0, g.n or 0, g.e2 or 0, g.e or 0)) end
+local fl = {} for s, h in FEW do table.insert(fl, string.format("%s %d/%d", s, h[1], h[2])) end table.sort(fl) print("меньше двух вещей: " .. table.concat(fl, ", "))
 for name, t in A do print(string.format("%-18s половина %.1f, 99%% %.1f, самое большое %.1f", name, pct(t, 0.5), pct(t, 0.99), pct(t, 1))) end
 local a, b = {}, {} for _, c in cost do table.insert(a, c[1] * 1000) table.insert(b, c[2] * 1000) end
 print(string.format("счёт на 50 с спокойного двора: половина %.1f мс, 95%% %.1f, хуже всех %.1f; один шаг: 95%% %.1f мс, хуже всех %.1f; правка с пересчётом до %.1f мс", pct(a, 0.5), pct(a, 0.95), pct(a, 1), pct(b, 0.95), pct(b, 1), tot.slow * 1000))

@@ -17,15 +17,17 @@ local Paths = {
 	now = function(): number -- проверки подставляют своё
 		return Workspace:GetServerTimeNow()
 	end,
-	spent = 0, -- секунд работы всего, для проверок
+	spent = 0, -- секунд работы всего и самый долгий кадр, для проверок
+	peak = 0,
 }
-local SLICE, HURRY = 0.002, 0.006 -- секунд за кадр на все дворы: на продление и на правку, которую ждут
+local SLICE = 0.0013 -- секунд за кадр на все дворы. Начатый кусочек доделывается: ещё до полумиллисекунды
 local AHEAD, MORE = 50, 25 -- на сколько считает вперёд и когда продлевает
 local SOON = 8 -- после правки сперва столько, чтобы план сразу ушёл на экраны
+local BUILD = 7 -- столько секунд после правки двор считается стройкой: далеко вперёд не решает, всё равно переделывать
 local QUIET = 2 -- стройка затихла: кто-то бежит к новой вещи
 type Yard = {
 	S: Walk.State, L: string, home: string, box: StringValue, goal: number?, hurry: boolean, job: thread?,
-	new: string?, newAt: number, visitAt: number, turn: number, retry: number,
+	new: string?, newAt: number, edited: number, visitAt: number, turn: number, retry: number,
 }
 local yards: { [Player]: Yard } = {}
 
@@ -38,6 +40,9 @@ function Paths.tracks(player: Player): { Walk.Track }
 	return if y then y.S.pets :: any else {}
 end
 
+local function building(y: Yard): boolean
+	return Paths.now() < y.edited + BUILD
+end
 local function publish(y: Yard, now: number)
 	Walk.trim(y.S, now)
 	y.box.Value = Walk.write(y.S.pets :: any, now)
@@ -131,7 +136,7 @@ local function plan(player: Player, y: Yard)
 		if not Walk.step(y.S, y.goal) then
 			local now = clock(player)
 			publish(y, now)
-			y.goal, y.hurry = if y.goal < now + AHEAD / 2 then now + AHEAD else nil, false
+			y.goal, y.hurry = if y.goal < now + AHEAD / 2 and not building(y) then now + AHEAD else nil, false
 		end
 		if y.goal then
 			Walk.rest()
@@ -147,16 +152,18 @@ local function look(player: Player, y: Yard)
 	local home = Trek.landed((player:GetAttribute("Home") :: string?) or "", player:GetAttribute("Down") :: string?, real)
 	local first: (() -> ())? = nil
 	if L ~= y.L then
-		local list, had = Decor.unpack(L), {} :: { [string]: boolean }
-		for _, t in y.S.list do
-			had[`{t.id},{t.cx},{t.cz}`] = true
-		end
-		for _, t in list do
-			y.new = if had[`{t.id},{t.cx},{t.cz}`] then y.new else `{t.id},{t.cx},{t.cz}`
-		end
-		y.L, y.newAt = L, real + QUIET
+		y.L, y.newAt, y.edited = L, real + QUIET, real
 		first = function()
+			local list, had = Decor.unpack(L), {} :: { [string]: boolean }
+			for _, t in y.S.list do
+				had[`{t.id},{t.cx},{t.cz}`] = true
+			end
+			for _, t in list do
+				y.new = if had[`{t.id},{t.cx},{t.cz}`] then y.new else `{t.id},{t.cx},{t.cz}`
+			end
+			Walk.rest()
 			if Walk.edit(y.S, list, now) then
+				publish(y, now) -- кто отскочил, должен отскочить на экранах вовремя, остальное следом
 				y.goal, y.hurry = now + SOON, true
 			end
 		end
@@ -199,11 +206,12 @@ local function look(player: Player, y: Yard)
 		for _, a in y.S.pets do
 			least = if a.away then least else math.min(least, a.next)
 		end
-		if least >= now + MORE then
+		if least >= now + (if building(y) then SOON / 2 else MORE) then
 			return
 		end
-		y.goal = now + AHEAD
+		y.goal = now + (if building(y) then 2 * SOON else AHEAD)
 	end
+	y.hurry = first ~= nil
 	y.job = coroutine.create(function()
 		if first then
 			first()
@@ -224,15 +232,18 @@ function Paths.step()
 		return -- в лагере никого: смотреть некому
 	end
 	first += 1
-	for i = 1, #list do
-		local player = list[(first + i) % #list + 1]
-		local y = yards[player]
-		if not y.job then
-			look(player, y)
-		end
-		till = since + (if y.hurry then HURRY else SLICE)
-		local job = y.job
-		if job and os.clock() < till then
+	till = since + SLICE
+	for pass = 1, 2 do -- сперва те дворы, где правку ждут
+		for i = 1, #list do
+			local player = list[(first + i) % #list + 1]
+			local y = yards[player]
+			if pass == 1 and not y.job then
+				look(player, y)
+			end
+			local job = y.job
+			if not job or os.clock() >= till or y.hurry ~= (pass == 1) then
+				continue
+			end
 			busy = job
 			local ok, why = coroutine.resume(job)
 			busy = nil
@@ -245,6 +256,7 @@ function Paths.step()
 			end
 		end
 	end
+	Paths.peak = math.max(Paths.peak, os.clock() - since)
 	Paths.spent += os.clock() - since
 end
 
@@ -254,7 +266,7 @@ function Paths.join(player: Player)
 	local L, now = (player:GetAttribute("Decor") :: string?) or "", clock(player)
 	yards[player] = {
 		S = Walk.new(Decor.unpack(L), math.random(1, 1e6), now), L = L, home = "", box = box, goal = nil :: number?, hurry = false, job = nil :: thread?,
-		new = nil :: string?, newAt = 0, visitAt = now + 25 + math.random() * 20, turn = 0, retry = 0,
+		new = nil :: string?, newAt = 0, edited = 0, visitAt = now + 25 + math.random() * 20, turn = 0, retry = 0,
 	}
 	box.Parent = player
 end
