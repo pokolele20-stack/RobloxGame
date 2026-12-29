@@ -294,10 +294,12 @@ function K:leap(t: number, x: number, z: number, y: number, up: number, yaw: num
 	self:wait(t + sink)
 	local s = self:last()
 	local time = sqrt(8 * up / G)
+	local w = yaw or s.yaw
+	local still = (V3(x - s[2], 0, z - s[3]):Dot(V3(-math.sin(w), 0, -math.cos(w)))) < 0.35 * self.h -- на месте или назад: козликом, всеми лапами разом
 	if #self.hops > 0 and not self.off then -- с упругой вещи: она распрямляется и подталкивает
 		self.off, self.shove = s[1], (4 * up + y - s.y) / time
 	end
-	table.insert(self.stops, { s[1] + time, x, z, how = "leap", high = up, y = y, yaw = yaw or s.yaw, sink = sink, set = self.body.set, flat = { if s.y > 0.3 then 1 else 0, if y > 0.3 then 1 else 0 } })
+	table.insert(self.stops, { s[1] + time, x, z, how = "leap", high = up, y = y, yaw = yaw or s.yaw, sink = sink, set = self.body.set, flat = { if s.y > 0.3 or still then 1 else 0, if y > 0.3 or still then 1 else 0 } })
 	if self.kind == "bird" then -- крылом о снег не бьёт: садится с поднятыми
 		self:pose(s[1] + time - 0.16, s[1] + time, s[1] + time + 0.12, s[1] + time + 0.4, { beat = 0.6 })
 	end

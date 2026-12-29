@@ -316,7 +316,8 @@ local function giant(k: any): any
 	k:cue(two, "thud", 1.4)
 	k:snow(two, V3(c.X, 0, c.Z), 6, 1.4)
 	k:snow(two + 0.12, k:at(0, 1, -8), 1.6, 1.5)
-	k:pose(two + 0.12, two + 0.3, two + 0.6, two + 1, { neck = 0.26, ears = 0.9, jaw = -0.5, tail = 0.6 })
+	-- Язык хлестнул у самых лап: большой отскочил от маленькой горки.
+	local down = Acts.startle(k, two + 0.1, if k.kind == "heavy" then 0.55 else 0.8)
 	tongue(k, function(): number
 		return 0
 	end, { { hit, 0.09 }, { two, 0.3 } })
@@ -324,7 +325,7 @@ local function giant(k: any): any
 		local s = sag(now)
 		return CFrame.identity, V3(1 + 0.6 * s, 1 - s, 1 + 0.6 * s)
 	end)
-	k:finish(two + 0.75)
+	k:finish(down + 0.35)
 	return Bow.done(k)
 end
 
