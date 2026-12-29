@@ -40,15 +40,8 @@ for zone, look in LOOK do
 	table.insert(order, look[1])
 end
 
-eggs.egg_yeti = {
-	id = "egg_yeti", zone = 0, seconds = 900, en = "Yeti Egg", ru = "Яйцо йети", shell = "F2FAFF", spot = "2E5A9A",
-	tiers = {
-		{ name = "rare", rarity = 2, weight = 60, items = { { id = "dune_secretary", weight = 1 } } },
-		{ name = "epic", rarity = 3, weight = 30, items = { { id = "candy_hippocampus", weight = 1 } } },
-		{ name = "legendary", rarity = 4, weight = 9, lucky = true, items = { { id = "candy_kraken", weight = 1 } } },
-		{ name = "secret", rarity = 5, weight = 1, lucky = true, items = { { id = "yeti_king", weight = 1 } } },
-	},
-}
+-- Яйцо йети растёт с игроком: внутри зверь того мира, до которого он доехал, не ниже эпического. Состав даёт M.of.
+eggs.egg_yeti = { id = "egg_yeti", zone = 0, seconds = 900, en = "Yeti Egg", ru = "Яйцо йети", shell = "F2FAFF", spot = "2E5A9A", tiers = {} }
 table.insert(order, "egg_yeti")
 
 local M = {}
@@ -67,6 +60,30 @@ function M.fit(id: string, zone: number): string
 		return id
 	end
 	return order[zone + 1]
+end
+
+-- Яйцо, каким оно будет у игрока, доехавшего до мира zone.
+local yetis: { Egg } = {}
+for zone = M.YETI, #HATCH do
+	local own = eggs[order[zone]].tiers
+	local tiers = {}
+	for _, tier in own do
+		if tier.rarity == 3 or tier.rarity == 4 then
+			table.insert(tiers, { name = tier.name, rarity = tier.rarity, weight = if tier.rarity == 3 then 90 else 9, lucky = tier.rarity == 4, items = tier.items })
+		end
+	end
+	table.insert(tiers, { name = "secret", rarity = 5, weight = 1, lucky = true, items = { { id = "yeti_king", weight = 1 } } })
+	local egg = table.clone(eggs.egg_yeti)
+	egg.tiers = tiers
+	yetis[zone] = egg
+end
+function M.of(id: string, zone: number): Egg
+	return if id == "egg_yeti" then yetis[math.max(zone, M.YETI)] else eggs[id]
+end
+
+-- Самое первое яйцо: зверь не ниже редкого, шанс на эпического и легендарного чуть выше обычного.
+function M.first(a: number): string
+	return if a < 0.03 then "frost_mammoth" elseif a < 0.2 then "frost_narwhal" else "snow_markhor"
 end
 
 -- Шансы питомцев яйца в процентах с учётом удачи.

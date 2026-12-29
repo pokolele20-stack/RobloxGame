@@ -1192,10 +1192,11 @@ local function guide()
 	local runs, best = data.Runs, data.Best
 	data.Settings.duo, data.Settings.g_ask = nil, nil
 	sync()
-	tap("вопрос об обучении: пройти", till(function() return title() == L.t("guide") and find(L.t("how_again"), C.gui.Windows) end, 6), function() return title() == nil and data.Settings.g_ask == true end)
 	step("g_nest")
+	check("до первого яйца вопроса нет", title() == nil, title())
 	data.Hatched += 1
 	sync()
+	tap("вопрос об обучении: пройти", till(function() return title() == L.t("guide") and find(L.t("ask_show"), C.gui.Windows) end, 6), function() return title() == nil and data.Settings.g_ask == true end)
 	step("g_ride")
 	check("обучение: стрелка у кнопки «Старт»", till(function() return C.gui.Camp:FindFirstChild("Pointer", true).Parent == Hud.sign("go") end, 2))
 	data.Runs += 1
@@ -4110,14 +4111,17 @@ local function guest()
 		local o = C.gui.Call:FindFirstChild("Yes", true)
 		return if o and C.made[o] then o else nil
 	end, 6)
-	check("гость: в карточке обещан подарок", yes and shows(L.t("to_gift"), "Call"), screenNow())
+	check("гость: в карточке обещан подарок", yes and till(function() return shows(L.t("to_gift"), "Call") end, 2), tostring(hidden[L.t("to_gift")]) .. " | " .. screenNow()) -- карточка выезжает сверху
 	tap("гость: садится", yes, function() return RunView.active and heard("Pair.Start") and heard("Pair.Start").drive == true end, 5)
 	remotes:FindFirstChild("Pair.Ready").OnServerEvent:Fire(friend)
 	check("гость: поехали", till(function() return heard("Pair.Go") end, 8))
 	-- Друг вышел: гость снова в лагере, и обучение идёт с того же места.
 	server.require(G.Runs).leave(friend)
-	check("гость: после заезда вопрос об обучении", till(function() return not RunView.active and Hud.home() and title() == L.t("guide") end, 12), screenNow())
-	tap("гость: отказался", till(function() return find(L.t("skip"), C.gui.Windows) end), function() return title() == nil and data.Settings.g_done == true and not C.mod("Guide").active() end)
+	check("гость: после заезда ведут к яйцу", till(function() return not RunView.active and Hud.home() and shows(L.t("g_nest"), "Guide") end, 12), screenNow())
+	data.Hatched += 1
+	sync()
+	check("гость: после яйца вопрос об обучении", till(function() return title() == L.t("guide") end, 6), screenNow())
+	tap("гость: отказался", till(function() return find(L.t("ask_self"), C.gui.Windows) end), function() return title() == nil and data.Settings.g_done == true and not C.mod("Guide").active() end)
 	films("гость")
 end
 

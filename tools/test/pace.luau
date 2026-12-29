@@ -132,7 +132,7 @@ local function simulate(skill, hours, label)
 					if pity[k] >= row.every then least = math.max(least, row.rarity) end
 				end
 				local id = Eggs.species(Eggs.eggs[Eggs.forZone(nests[i].zone)], w.luck, math.random(), least)
-				if hatched == 1 then id = "snow_markhor" end
+				if hatched == 1 then id = Eggs.first(math.random()) end
 				for k, row in Balance.PITY do
 					if PetData.pets[id].rarity >= row.rarity then pity[k] = 0 end
 				end

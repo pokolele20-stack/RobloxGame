@@ -53,7 +53,8 @@ function Progress.train(player: Player, dt: number)
 	if not data then
 		return
 	end
-	local work = if Runs.isRiding(player) then Balance.RUN_TRAIN elseif Drill.isPulling(player) then Balance.DRILL_TRAIN else Balance.PASSIVE
+	-- Кто едет в чужих санях, тренируется наравне с хозяином.
+	local work = if Runs.isRiding(Runs.host[player] or player) then Balance.RUN_TRAIN elseif Drill.isPulling(player) then Balance.DRILL_TRAIN else Balance.PASSIVE
 	local rate = P.rate(player, data) * work
 	Progress.addSpeed(data, rate * dt)
 	PlayerData.MarkDirty(profile)

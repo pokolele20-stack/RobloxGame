@@ -43,6 +43,7 @@ local Runs = {
 	-- revive: спасение, которого сервер не выдавал, bad: кадр невозможной длины или с чужой меткой, fast: лента обогнала часы,
 	-- rate: кадров больше, чем бывает, gift: подарок урока не положен, help: помощь пассажира, которой не было, drift: у клиента другой заезд, late: лента сильно отстала от часов.
 	Suspect = Signal.new(),
+	host = {} :: { [Player]: Player }, -- в чьих санях едет пассажир (Pairs) или третий (Tows)
 	held = {} :: { [Player]: boolean }, -- кто едет гонку вдвоём (Duels) или пассажиром (Pairs): обычный заезд и тренировка ждут
 	Closed = Signal.new(), -- заезд кончился, чем бы ни кончился: (игрок, заезд)
 	Called = Signal.new(), -- Большой Бо идёт на помощь: (игрок)
@@ -255,7 +256,7 @@ function Runs.lend(host: Player, run: Run?, guest: Player, loan: (Sim.State) -> 
 	end
 	new.swap = 1
 	run.halted = true
-	Runs.held[guest] = nil
+	Runs.held[guest], Runs.host[guest] = nil, nil
 	active[guest], P.trail[guest] = new, run.window
 	guest:SetAttribute("Running", true)
 	return new.next

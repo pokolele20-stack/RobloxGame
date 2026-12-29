@@ -70,10 +70,10 @@ local function has(data: any, key: string): boolean
 	return data.settings[key] == true or sent[key] == true
 end
 
--- Новичок в лагере первый раз: спросить, хочет ли он обучение.
+-- Новичок в лагере первый раз: сначала открывает яйцо, потом говорим, хочет ли он обучение.
 local asking = false
 local function fresher(data: any): boolean
-	return not has(data, "g_ask") and data.runs <= 1 and data.hatched == 0
+	return not has(data, "g_ask") and data.runs <= 1 and (data.hatched > 0 or #data.nests == 0)
 end
 
 -- Шаг, который сейчас идёт. can: можно ли его сделать прямо сейчас (все звери устали, яиц нет: шаг пропускается).
@@ -87,6 +87,8 @@ function Guide.now(data: any, can: (string) -> boolean): string?
 	end
 	if fresher(data) then
 		return nil -- сначала сам решает, проходить ли
+	elseif not has(data, "g_ask") and data.runs <= 1 then
+		return if can("g_nest") then "g_nest" else nil -- до вопроса ведём только к первому яйцу
 	end
 	for i, step in STEPS do
 		local done = i < reached or if step.done then step.done(data, was) else has(data, step.id)
@@ -361,7 +363,24 @@ local CARDS: { { any } } = {
 	{ "how_egg", "egg_snow", C.blue }, { "how_pull", "frost_mammoth.normal", C.violet }, { "how_speed", "mill_2", C.orange }, { "how_drill", "sun_lion.normal", C.red },
 	{ "how_sled", "sled_husky", C.leaf }, { "how_far", "yeti_king.normal", C.slate }, { "how_fuse", "crystal_dragon.gold", C.pink }, { "how_over", "tuft", C.gold },
 }
+-- Вопрос новичку: две картинки, читать нечего.
+local function question(b: Frame)
+	for i, row in { { "ask_show", "frost_jerboa.normal", C.green, Guide.again }, { "ask_self", "sled_start", C.blue, Windows.close } } do
+		local f = Ui.panel(b, UDim2.new((i - 1) / 2, 6, 0, 0), UDim2.new(0.5, -12, 1, 0), row[3] :: Color3)
+		Ui.rays(f, UDim2.fromScale(0.5, 0.4), 0.2)
+		Ui.sticker(f, row[2] :: string, UDim2.fromScale(0.5, 0.36), UDim2.fromOffset(230, 230))
+		if i == 1 then
+			local arrow = Ui.pic(f, "arrow", UDim2.new(0.5, 104, 0.36, 0), UDim2.fromOffset(84, 84), C.yellow, V2(0, 0.5))
+			arrow.Rotation = 180
+		end
+		Ui.button(f, L.t(row[1] :: string), UDim2.new(0.5, 0, 1, -18), UDim2.new(1, -48, 0, 84), if i == 1 then C.yellow else C.slate, row[4] :: any, { anchor = V2(0.5, 1), px = 36 })
+	end
+end
 local function manual(b: Frame)
+	if asking then
+		question(b)
+		return
+	end
 	local small = Ui.phone() -- карточка ниже, картинка меньше, чтобы не лезла под слова
 	for i, row in CARDS do
 		local x, y = (i - 1) % 4, (i - 1) // 4
@@ -370,10 +389,7 @@ local function manual(b: Frame)
 		Ui.sticker(f, row[2], if small then UDim2.new(0.5, 0, 0, 36) else UDim2.new(0.5, 0, 0, 62), if small then UDim2.fromOffset(108, 108) else UDim2.fromOffset(156, 156))
 		Ui.text(f, L.t(row[1]), UDim2.new(0, 12, 1, -70), UDim2.new(1, -24, 0, 58), 20, { wrap = true })
 	end
-	if asking then
-		Ui.button(b, L.t("skip"), UDim2.new(0.5, 118, 1, 4), UDim2.fromOffset(200, 68), C.slate, Windows.close, { anchor = V2(0, 1), px = 28 })
-	end
-	Ui.button(b, L.t("how_again"), UDim2.new(0.5, if asking then -78 else 0, 1, 4), UDim2.fromOffset(360, 68), C.green, Guide.again, { anchor = V2(0.5, 1), px = 28 })
+	Ui.button(b, L.t("how_again"), UDim2.new(0.5, 0, 1, 4), UDim2.fromOffset(360, 68), C.green, Guide.again, { anchor = V2(0.5, 1), px = 28 })
 end
 
 function Guide.init()

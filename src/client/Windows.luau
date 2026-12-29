@@ -648,7 +648,7 @@ local function egg(b: Frame, data: any, nest: any)
 			task.defer(refresh) -- дождались: дальше открывают даром
 		end
 	end)
-	local odds = Eggs.odds(Eggs.eggs[nest.egg], data.luck)
+	local odds = Eggs.odds(Eggs.of(nest.egg, Zones.indexAt(data.best)), data.luck)
 	local cols = math.ceil(#odds / 2)
 	-- На телефоне звери и ступени листаются, кнопки стоят на месте.
 	local hold, x0, span = b, 300, 570

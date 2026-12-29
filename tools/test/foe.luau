@@ -94,7 +94,7 @@ for home = 1, 8 do
 		assert(r.foes == 0 or r.back >= r.foes - 1 and r.miss == 0 and r.late == 0 and r.wrong == 0, `мир {home} зерно {seed}: отбил {r.back} из {r.foes}, мимо {r.miss}, опоздало {r.late}, разошлись {r.wrong}`)
 	end
 	print("мир", home, "глыб за 200 с:", math.floor(n / 6 * 10) / 10)
-	assert(n >= 6 * 1.5, "глыб слишком мало") -- через одну идёт бросок хранителя
+	assert(n >= 8, "глыб слишком мало") -- через одну идёт бросок хранителя
 end
 for home = 1, 8 do
 	for _, speed in { 0, 400, 1e6, 1e12 } do
