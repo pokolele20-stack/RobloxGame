@@ -442,7 +442,7 @@ local function yeti(k: any, b: any): any
 	local c = k:at(0, 0, 0)
 	local l = k:front(-1)
 	local grab = if k.big then 2.5 else 2.7 -- за бока, на ширине миски
-	local go = Acts.walk(k, t, clamp(c.Z + 0.9 - l.a.Z + 0.15 * k.len, -0.1 * k.h, 0.3 * k.h))
+	local go, F, W = Acts.beside(k, t, clamp(c.Z + 0.9 - l.a.Z + 0.15 * k.len, -0.1 * k.h, 0.3 * k.h), c)
 	local h = go + 0.5
 	local up = h + 0.7
 	local z = up + 1.35
@@ -452,16 +452,16 @@ local function yeti(k: any, b: any): any
 	local function cup(now: number): CFrame -- миска в осях сцены: перед пастью и выше неё, край к морде
 		local u = ease((now - h - 0.04) / (up - h - 0.04)) * (1 - ease((now - z) / (down - z)))
 		if u <= 0 then
-			return rest
+			return F * rest
 		end
 		local a = 0.8 * hill(now, up - 0.05, up + 0.45, z - 0.2, z + 0.15)
-		local bite = b:bite()
+		local bite = F:Inverse() * b:bite()
 		local edge = V3(0, bite.Y - 0.07 * k.h, bite.Z - 0.05 * k.h) -- где ближний край
 		local high = CF(edge) * A(a, 0, 0) * CF(0, -RIM, -2.9)
-		return CF(rest.Position:Lerp(high.Position, u)) * CFrame.identity:Lerp(high.Rotation, u)
+		return F * CF(rest.Position:Lerp(high.Position, u)) * CFrame.identity:Lerp(high.Rotation, u)
 	end
 	k:toy("Body", function(now: number): (CFrame, Vector3?)
-		return k.thing:Inverse() * cup(now) * spin, nil
+		return k.thing:Inverse() * cup(now) * W:Inverse() * spin, nil
 	end)
 	for _, side in { -1, 1 } do
 		local arm = k:front(side)
@@ -469,7 +469,7 @@ local function yeti(k: any, b: any): any
 			return cup(now) * V3(side * grab, RIM - 0.5, 0.6)
 		end
 		k:paw(arm, h - 0.45, down + 0.4, { { h - 0.12, function(now: number): Vector3
-			return hold(now) + V3(side * 0.12 * k.h, 0.05 * k.h, 0)
+			return hold(now) + W * V3(side * 0.12 * k.h, 0.05 * k.h, 0)
 		end, -0.2 }, { h, hold, 0, hit = true }, { down, hold, 0 } })
 	end
 	k:pose(h - 0.45, h - 0.05, h + 0.05, up, { pitch = -0.12, hinge = -1, lift = -0.1, neck = -0.1 })

@@ -437,15 +437,41 @@ function Acts.rump(k: any, tilt: number): number
 	end
 	return c.Z + z
 end
+-- Широкие (йети, тараска) стоят к вещи боком на полчетверти: иначе она пропадает за их же грудью. Поворот вокруг места касания p: достают так же, как прямо.
+local ASKEW: { [string]: number } = { yeti_king = 0.52, void_tarasque = 0.5 }
+function Acts.askew(k: any, z: number, p: Vector3): (number, number, number) -- yaw, x, z
+	local w = ASKEW[k.s] or 0
+	if w == 0 then
+		return 0, 0, z
+	end
+	local open = if (k.info.spot:Inverse() * V3(0, 0, 0)).X > 0 then -1 else 1 -- лицом к середине двора: там стоит хозяин
+	for _, s in { open, 0.6 * open, -0.6 * open } do
+		local x, far = sin(w * s) * (z - p.Z), p.Z + cos(w) * (z - p.Z)
+		if Kit.free(k.info, x, far, w * s) then
+			return w * s, x, far
+		end
+	end
+	return 0, 0, z
+end
+-- Подошёл боком к предмету с серединой p, который возьмёт в лапы. F переводит «как стоял бы прямо» в оси сцены, W только поворот.
+function Acts.beside(k: any, t: number, z: number, p: Vector3): (number, CFrame, CFrame)
+	local w = Acts.askew(k, z, p)
+	local W = A(0, w, 0)
+	return Acts.walk(k, t, z, p), CF(p) * W * CF(-p), W
+end
 -- Идёт к точке по прямой. Крупному нужен шаг спокойнее, иначе он приседает на вытянутых ногах.
-local function walk(k: any, t: number, z: number): number
+local function walk(k: any, t: number, z: number, p: Vector3?): number
 	if k.kind == "hop" then -- прыгун шагом не ходит: скок
 		if abs(z - k:last()[3]) < 0.4 then
 			return k:last()[1]
 		end
 		return k:leap(t, 0, z, 0, 0.5 + 0.05 * k.h) + 0.12
 	end
-	return k:go(t, 0, z, 0, (if k.big or k.kind == "heavy" then 0.8 else 0.95) / (0.4 + 0.6 * (k.tight or 1)))
+	local yaw, x = 0, 0
+	if p then
+		yaw, x, z = Acts.askew(k, z, p)
+	end
+	return k:go(t, x, z, yaw, (if k.big or k.kind == "heavy" then 0.8 else 0.95) / (0.4 + 0.6 * (k.tight or 1)))
 end
 Acts.walk = walk
 -- Конец сцены: возвращается на место шагом, пока дожёвывает или радуется, потом отдача.
@@ -528,14 +554,21 @@ function Acts.bump(k: any, t: number, o: Bump): any
 	local where = o.where or function(_: number, x: number): Vector3
 		return p + V3(x, 0, 0)
 	end
-	local out: any = { tool = plan.point, p = p, z = plan.z, cost = plan.cost, deep = plan.deep, chain = plan.chain, tilt = plan.tilt }
+	local out: any
+	if not o.where then
+		where = function(_: number, x: number): Vector3
+			return p + A(0, out.yaw or 0, 0) * V3(x, 0, 0)
+		end
+	end
+	out = { tool = plan.point, p = p, z = plan.z, cost = plan.cost, deep = plan.deep, chain = plan.chain, tilt = plan.tilt }
 	local go = t
 	if k.air then
 		k:wait(t)
 		go = t + 0.5 + 0.008 * k.h
 		k:glide(go, 0, plan.y + 0.04 * k.h, plan.z + 0.12 * k.h)
 	else
-		go = walk(k, t, plan.z)
+		go = walk(k, t, plan.z, p)
+		out.yaw = Acts.askew(k, plan.z, p)
 	end
 	local hit = go + wind + 0.08
 	local free = hit + hold
@@ -577,11 +610,13 @@ end
 function Acts.slam(k: any, t: number, o: Bump): any
 	local skin, c = Acts.skin(k), k:at(0, 0, 0)
 	local p = V3(0, o.y, c.Z + skin(o.y) - (o.depth or 0))
+	local turn = CFrame.identity
 	local where = o.where or function(_: number, x: number): Vector3
-		return p + V3(x, 0, 0)
+		return p + turn * V3(x, 0, 0)
 	end
 	local plan = pawplan(k, p, o.soft)
-	local go = walk(k, t, plan.z)
+	local go = walk(k, t, plan.z, p)
+	turn = A(0, (Acts.askew(k, plan.z, p)), 0)
 	local hit = go + 0.7 + 0.008 * k.h
 	local free = hit + (o.hold or 0.12)
 	local busy = {}
@@ -613,6 +648,10 @@ function Acts.aside(k: any, t: number, gap: number?, neck: number?): number
 		k:wait(t)
 		k:glide(t + 0.5 + 0.008 * k.h, 0, s.y, z)
 		return k:last()[1]
+	end
+	if s.yaw and abs(s.yaw) > 0.1 then -- стоит боком: пятится по своей же линии
+		local far = max(0, z - s[3])
+		return if far < 0.3 then t else k:go(t, s[2] + math.sin(s.yaw) * far, s[3] + cos(s.yaw) * far, s.yaw, 0.9)
 	end
 	return if z - s[3] < 0.3 then t else walk(k, t, z)
 end

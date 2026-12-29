@@ -261,7 +261,7 @@ local function kettle(k: any, b: any): any
 	local t = 0.6 * Acts.notice(k)
 	local c = k:at(0, 0, 0)
 	local l = k:front(-1)
-	local go = Acts.walk(k, t, clamp(c.Z + 1.6 - l.a.Z + 0.15 * k.len, -0.1 * k.h, 0.3 * k.h))
+	local go, F, W = Acts.beside(k, t, clamp(c.Z + 1.6 - l.a.Z + 0.15 * k.len, -0.1 * k.h, 0.3 * k.h), c)
 	local h = go + 0.5
 	local up = h + 0.8
 	local shot, z = up, up + 1.45
@@ -272,9 +272,9 @@ local function kettle(k: any, b: any): any
 		if u <= 0 then
 			return rest
 		end
-		local bite = b:bite()
+		local bite = F:Inverse() * b:bite()
 		local pour = 0.35 * hill(now, up - 0.2, up + 0.2, z - 0.1, z + 0.2) + 0.08 * sin((now - up) * 9) * hill(now, up, up + 0.3, z - 0.3, z)
-		local high = CF(0.05 * k.h * sin((now - up) * 4.5) * hill(now, up, up + 0.3, z - 0.3, z), bite.Y - 1.5, bite.Z - 0.12 * k.h - 5) * A(0, pi, 0) * A(-pour, 0, 0)
+		local high = F * CF(0.05 * k.h * sin((now - up) * 4.5) * hill(now, up, up + 0.3, z - 0.3, z), bite.Y - 1.5, bite.Z - 0.12 * k.h - 5) * A(0, pi, 0) * A(-pour, 0, 0)
 		return CF(rest.Position:Lerp(high.Position, u)) * rest.Rotation:Lerp(high.Rotation, u)
 	end
 	local from = alive(k, { { h, 0.6 }, { down, 0.7 } }, function(now: number): number
@@ -285,10 +285,10 @@ local function kettle(k: any, b: any): any
 	for _, side in { -1, 1 } do
 		local function grab(now: number): Vector3
 			local f = held(now)
-			return f.Position + V3(side * 2.9, 2.6, 0.4)
+			return f.Position + W * V3(side * 2.9, 2.6, 0.4)
 		end
 		k:paw(k:front(side), h - 0.45, down + 0.4, { { h - 0.12, function(now: number): Vector3
-			return grab(now) + V3(side * 0.12 * k.h, 0.05 * k.h, 0)
+			return grab(now) + W * V3(side * 0.12 * k.h, 0.05 * k.h, 0)
 		end, -0.2 }, { h, grab, 0, hit = true }, { down, grab, 0 } })
 	end
 	k:pose(h - 0.45, h - 0.05, h + 0.05, up, { pitch = -0.04, hinge = -1, lift = -0.05, neck = -0.1 })
