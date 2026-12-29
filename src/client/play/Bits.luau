@@ -26,7 +26,7 @@ local function hex(s: string): Color3
 	return Color3.fromHex(s)
 end
 local LOOK: { [string]: any } = {
-	water = { color = hex("9FE0FF"), color2 = hex("FFFFFF"), size = 0.75, life = 0.7, speed = 15, spread = 60, gravity = 46, tex = Art.glow, glow = 0.25 },
+	water = { color = hex("74C8FA"), color2 = hex("D8F2FF"), size = 0.75, life = 0.7, speed = 15, spread = 60, gravity = 46, tex = Art.glow, glow = 0.25 },
 	snow = { color = hex("FFFFFF"), color2 = hex("DCEBFA"), size = 0.9, life = 0.9, speed = 9, spread = 90, gravity = 30, smoke = true },
 	steam = { color = hex("FFFFFF"), color2 = hex("EAF4FF"), size = 1.1, life = 0.8, speed = 7, spread = 25, gravity = -6, smoke = true },
 	spark = { color = hex("FFD25A"), color2 = hex("FF7A2B"), size = 0.55, life = 0.8, speed = 14, spread = 45, gravity = 12, glow = 1 },
@@ -134,7 +134,7 @@ function Bits:jet(a: number, z: number, from: Where, to: Where, up: number, size
 	local n, d = many or 12, 0.55 * (size or 0.75)
 	local fall = sqrt(max(0.4, 8 * up / 60))
 	for i = 1, n do
-		self:put("box", 1, color or (if i % 3 == 0 then "B9E9FF" else "8FD8FF"), function(t: number): (any, any)
+		self:put("box", 1, color or (if i % 3 == 0 then "9ADCFF" else "7CCBFA"), function(t: number): (any, any)
 			local u = (t - a) / fall - i / n
 			local e = a + (floor(u) + i / n) * fall
 			if u < 0 or e > z then
@@ -142,14 +142,14 @@ function Bits:jet(a: number, z: number, from: Where, to: Where, up: number, size
 			end
 			u %= 1
 			local p, q = at(from, e), at(to, e)
-			local v = min(1, u + 1.25 / n)
+			local v = min(1, u + 1.6 / n) -- куски заходят друг на друга, просветов нет
 			local one, two = p:Lerp(q, u) + V3(0, 4 * up * u * (1 - u), 0), p:Lerp(q, v) + V3(0, 4 * up * v * (1 - v), 0)
 			if (two - one).Magnitude < 0.05 then
 				return nil, nil
 			end
-			local w = d * (0.75 + 0.35 * u + 0.12 * math.sin(i * 2.4))
+			local w = d * (1.12 - 0.55 * u + 0.08 * math.sin(i * 2.4))
 			return CFrame.lookAt((one + two) / 2, two), V3(w, w, (two - one).Magnitude)
-		end, 0.25, true)
+		end, 0.12, true)
 	end
 	return a + fall, z + fall
 end

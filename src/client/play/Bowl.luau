@@ -389,7 +389,7 @@ function SCENE.tent(k: any, b: any): any
 	local function spot(x: number): Vector3
 		return V3(x, SOUP + 0.25, c.Z + 1.7)
 	end
-	local over = V3(0, 0.12 * k.h, -0.22 * k.h) -- проносит перед собой, не сквозь себя
+	local over = V3(0, 0.26 * k.h, -0.36 * k.h) -- проносит высоко перед бородой, на фоне неба
 	local function mouth(): Vector3
 		return b:bite() + V3(0, 0, -0.03 * k.h)
 	end
@@ -418,7 +418,7 @@ function SCENE.tent(k: any, b: any): any
 		k:pose(to + 0.04, to + 0.14, to + 0.16, to + 0.36, { neck = 0.08, lift = 0.02, shut = 1 })
 		k:cue(to, "chomp", 0.9)
 	end
-	local r = 0.13 * k.h
+	local r = 0.185 * k.h
 	carried("ball", r, MEAT, one, one + TIME, function()
 		return b:tip("tentAL") + V3(0, 0, 0.2 * r)
 	end)
@@ -438,14 +438,14 @@ end
 
 -- Йети садится, поднимает миску двумя лапами над мордой и опрокидывает в пасть. Выросшему это на один глоток.
 local function yeti(k: any, b: any): any
-	local t = Acts.notice(k)
+	local t = 0.25 * Acts.notice(k)
 	local c = k:at(0, 0, 0)
 	local l = k:front(-1)
-	local grab = if k.big then 2.5 else 2.7 -- за бока, на ширине миски
-	local go, F, W = Acts.beside(k, t, clamp(c.Z + 0.9 - l.a.Z + 0.15 * k.len, -0.1 * k.h, 0.3 * k.h), c)
-	local h = go + 0.5
-	local up = h + 0.7
-	local z = up + 1.35
+	local grab = if k.big then 2 else 2.5 -- за бока, на ширине миски
+	local go, F, W = Acts.beside(k, t, clamp(c.Z + 0.9 - l.a.Z - 0.15 * k.len, -0.35 * k.h, 0.3 * k.h), c)
+	local h = go + 0.4
+	local up = h + 0.6
+	local z = up + 0.6 + 0.7 * (k.tight or 1)
 	local down = z + 0.6
 	local rest = CF(c.X, 0, c.Z)
 	local spin = k.thing.Rotation
@@ -472,8 +472,8 @@ local function yeti(k: any, b: any): any
 			return hold(now) + W * V3(side * 0.12 * k.h, 0.05 * k.h, 0)
 		end, -0.2 }, { h, hold, 0, hit = true }, { down, hold, 0 } })
 	end
-	k:pose(h - 0.45, h - 0.05, h + 0.05, up, { pitch = -0.12, hinge = -1, lift = -0.1, neck = -0.1 })
-	k:pose(h + 0.12, up + 0.12, z - 0.1, down - 0.1, { pitch = 0.3, hinge = -1, lift = -0.05, slide = 0.03 })
+	Acts.squat(k, h - 0.55, h - 0.12, h + 0.05, up)
+	Acts.sit(k, h + 0.12, up + 0.12, z - 0.1, down - 0.2)
 	k:pose(up - 0.1, up + 0.4, z - 0.1, z + 0.25, { neck = 0.02, head = 0.1, jaw = -0.7, shut = 1 })
 	k:look(h, "", 0)
 	k:cue(h, "peck", 0.8)
@@ -482,16 +482,15 @@ local function yeti(k: any, b: any): any
 	end, function()
 		return b:bite()
 	end, 0.2, 1 + 0.05 * k.h, "F2A24A", 6)
-	for i = 0, 2 do
-		local a = up + 0.45 + i * 0.27
+	for a = up + 0.45, z - 0.25, 0.27 do
 		k:pose(a, a + 0.1, a + 0.12, a + 0.25, { neck = 0.05, chest = 0.04 })
 		k:cue(a + 0.05, "chomp", 0.8)
 	end
 	k:cue(down, "thud", 1)
-	k:pose(down - 0.25, down, down + 0.05, down + 0.4, { pitch = -0.04, hinge = -1, lift = -0.05 })
+	Acts.squat(k, down - 0.32, down - 0.02, down + 0.1, down + 0.5)
 	b:lick(down + 0.25, down + 0.75)
 	k:move("yard_wag", down + 0.3, 0.8, 0.6)
-	k:finish(max(down + 0.55, Acts.back(k, down + 0.35)))
+	k:finish(max(down + 0.5, Acts.back(k, down + 0.4)))
 	return k:done()
 end
 
@@ -570,6 +569,70 @@ local function giant(k: any, b: any): any
 	return scene
 end
 
+-- Выросший тараск до миски не нагибается: рыкнул на неё, она подпрыгнула, и вся еда сама прилетела в пасть.
+local function roarer(k: any, b: any): any
+	local t = 0.4 * Acts.notice(k)
+	local c = k:at(0, 0, 0)
+	local go = Acts.walk(k, t, 0.03 * k.h, 0.35 * c)
+	local r = go + 0.62 -- рык
+	k:look(go - 0.2, "", 0)
+	k:pose(go - 0.2, r - 0.15, r - 0.1, r + 0.06, { neck = 0.42, head = 0.14, pitch = 0.05, slide = 0.05, chest = 0.06, ears = 0.5, tail = 0.3 }) -- набрал воздуха
+	k:pose(r - 0.08, r + 0.08, r + 0.75, r + 1.05, { neck = -0.16, head = 0.12, jaw = -1, slide = -0.07, ears = -0.9, tail = 0.45 })
+	k:curve(r, r + 0.9, "look", function(now: number): number
+		return 0.05 * sin((now - r) * 44) * hill(now, r, r + 0.1, r + 0.6, r + 0.9)
+	end)
+	k:cue(r, "roar", 1.5)
+	b:spray(r, r + 0.6, 0.15, function()
+		return b:bite()
+	end, 6, "steam", { speed = 26, spread = 22, size = 0.05 * k.h })
+	local hop = r + 0.14 -- докатилось до миски
+	local land = hop + 0.62
+	k:toy("Body", function(now: number): (CFrame, Vector3?)
+		local u = now - hop
+		if u <= 0 or now > land + 1.2 then
+			return CFrame.identity, nil
+		elseif now < land then
+			local v = u / (land - hop)
+			return CF(0, 4 * 3.4 * v * (1 - v), 0) * A(0.16 * sin(u * 21), 0.5 * v, 0.16 * cos(u * 17) * min(1, u * 9) * (1 - v)), nil
+		end
+		local v = now - land
+		return A(0.13 * exp(-4 * v) * sin(17 * v), 0.5 * (1 - ease(v / 1.1)), 0.1 * exp(-4 * v) * sin(13 * v)), nil
+	end)
+	b:burst(hop, V3(0, SOUP, c.Z), 20, "food", { speed = 20, spread = 35 })
+	b:burst(hop, V3(0, 0.4, c.Z), 12, "snow")
+	k:cue(land, "thud", 1.1)
+	k:snow(land, V3(0, 0, c.Z), 3, 0.8)
+	local z = 0
+	for i = 0, 5 do
+		local a, to = hop + 0.03 * i, hop + 0.72 + i * 0.17
+		z = to
+		local start = V3(0.7 * sin(i * 2.4), SOUP + 0.5, c.Z + 0.7 * cos(i * 2.4))
+		local fish = i % 3 == 1
+		b:put(if fish then "fish" else "ball", (if fish then 0.15 else 0.12) * k.h, if fish then FISH else MEAT, function(now: number): (any, any)
+			if now < a or now > to + 0.03 then
+				return nil, nil
+			end
+			return CF(b:fly(start, function()
+				return b:bite()
+			end, a, to, 0.3 * k.h + 0.5 * (i % 3), now)) * A((now - a) * 9, now * 3, 0), nil
+		end)
+		k:cue(to, "chomp", 0.8)
+	end
+	k:pose(r + 0.7, hop + 0.85, z - 0.05, z + 0.12, { neck = 0.4, head = 0.26, jaw = -0.8, ears = 0.4 })
+	for i = 0, 5 do
+		local to = hop + 0.72 + i * 0.17
+		k:pose(to - 0.1, to - 0.02, to, to + 0.08, { jaw = 0.4, neck = -0.05 })
+	end
+	k:pose(z + 0.1, z + 0.3, z + 0.35, z + 0.6, { neck = -0.2, shut = 1 }) -- проглотил
+	k:pose(z + 0.5, z + 0.65, z + 0.8, z + 1.05, { neck = 0.3, head = 0.14, jaw = -0.6 }) -- отрыжка
+	k:cue(z + 0.62, "gust", 0.7)
+	b:burst(z + 0.65, function()
+		return b:bite()
+	end, 8, "steam", { size = 0.07 * k.h, speed = 14 })
+	k:finish(max(z + 0.9, Acts.back(k, z + 0.35)))
+	return k:done()
+end
+
 -- Любимец: волк. Поймал мясо, учуял что-то на дне, роет носом, и оттуда вылетает кость с него длиной.
 local function wolf(k: any, b: any): any
 	local t = Acts.notice(k)
@@ -624,6 +687,8 @@ return {
 			return trunk(k, b)
 		elseif k.big and k.kind == "tent" then
 			return SCENE.hand(k, b)
+		elseif k.big and k.s == "void_tarasque" then
+			return roarer(k, b)
 		elseif k.big and k.s ~= "yeti_king" and not k:has("armL") then
 			return giant(k, b)
 		elseif k.fan and k.s == "storm_wolf" then

@@ -445,7 +445,7 @@ end
 -- Широкие (йети, тараска) стоят к вещи боком на полчетверти: иначе она пропадает за их же грудью. Поворот вокруг места касания p: достают так же, как прямо.
 local ASKEW: { [string]: number } = { yeti_king = 0.52, void_tarasque = 0.5 }
 function Acts.askew(k: any, z: number, p: Vector3): (number, number, number) -- yaw, x, z
-	local w = ASKEW[k.s] or 0
+	local w = (ASKEW[k.s] or 0) * (if k.big then 0.85 else 1)
 	if w == 0 then
 		return 0, 0, z
 	end
@@ -457,6 +457,19 @@ function Acts.askew(k: any, z: number, p: Vector3): (number, number, number) -- 
 		end
 	end
 	return 0, 0, z
+end
+-- Где и как он сейчас стоит: из «перед собой» в оси сцены.
+function Acts.here(k: any): CFrame
+	local s = k:last()
+	return CF(s[2], s.y or 0, s[3]) * A(0, s.yaw or 0, 0)
+end
+-- Йети сел на зад: таз вниз и назад, спина почти прямо, руки свободны.
+function Acts.sit(k: any, a: number, b: number, c: number, d: number)
+	k:pose(a, b, c, d, { pitch = 1, hinge = -1, lift = -0.22, slide = 0.2, neck = -0.2, head = -0.1 })
+end
+-- Он же на корточках тянется к предмету на снегу: таз сзади держит вес, пока обе руки заняты.
+function Acts.squat(k: any, a: number, b: number, c: number, d: number)
+	k:pose(a, b, c, d, { pitch = 0.05, hinge = -1, lift = -0.2, slide = 0.16, neck = -0.05 })
 end
 -- Подошёл боком к предмету с серединой p, который возьмёт в лапы. F переводит «как стоял бы прямо» в оси сцены, W только поворот.
 function Acts.beside(k: any, t: number, z: number, p: Vector3): (number, CFrame, CFrame)
@@ -476,7 +489,7 @@ local function walk(k: any, t: number, z: number, p: Vector3?): number
 	if p then
 		yaw, x, z = Acts.askew(k, z, p)
 	end
-	return k:go(t, x, z, yaw, (if k.big or k.kind == "heavy" then 0.8 else 0.95) / (0.4 + 0.6 * (k.tight or 1)))
+	return k:go(t, x, z, yaw, (if k.s == "yeti_king" then 1.1 elseif k.big or k.kind == "heavy" then 0.8 else 0.95) / (0.4 + 0.6 * (k.tight or 1)))
 end
 Acts.walk = walk
 -- Конец сцены: возвращается на место шагом, пока дожёвывает или радуется, потом отдача.

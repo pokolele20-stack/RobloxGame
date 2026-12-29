@@ -4,7 +4,7 @@ local Acts = require(script.Parent.Acts)
 local Bits = require(script.Parent.Bits)
 local Kit = require(script.Parent.Kit)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
-local pi, min, max, exp, sin, cos, clamp = math.pi, math.min, math.max, math.exp, math.sin, math.cos, math.clamp
+local pi, min, max, exp, sin, cos, clamp, floor = math.pi, math.min, math.max, math.exp, math.sin, math.cos, math.clamp, math.floor
 local hill = Kit.hill
 local NECK, TIP = V3(0, 3.7, -1.45), V3(0, 6.7, -2.6) -- откуда растёт хобот и где его конец (оси вещи)
 
@@ -258,13 +258,13 @@ end
 
 -- Выросший йети берёт душ двумя лапами, как лейку, и поливает себе морду.
 local function kettle(k: any, b: any): any
-	local t = 0.6 * Acts.notice(k)
+	local t = 0.25 * Acts.notice(k)
 	local c = k:at(0, 0, 0)
 	local l = k:front(-1)
-	local go, F, W = Acts.beside(k, t, clamp(c.Z + 1.6 - l.a.Z + 0.15 * k.len, -0.1 * k.h, 0.3 * k.h), c)
-	local h = go + 0.5
-	local up = h + 0.8
-	local shot, z = up, up + 1.45
+	local go, F, W = Acts.beside(k, t, clamp(c.Z + 1.6 - l.a.Z - 0.15 * k.len, -0.35 * k.h, 0.3 * k.h), c)
+	local h = go + 0.4
+	local up = h + 0.65
+	local shot, z = up, up + 0.75 + 0.7 * (k.tight or 1)
 	local down = z + 0.65
 	local rest: CFrame = k.thing
 	local function held(now: number): CFrame
@@ -274,7 +274,7 @@ local function kettle(k: any, b: any): any
 		end
 		local bite = F:Inverse() * b:bite()
 		local pour = 0.35 * hill(now, up - 0.2, up + 0.2, z - 0.1, z + 0.2) + 0.08 * sin((now - up) * 9) * hill(now, up, up + 0.3, z - 0.3, z)
-		local high = F * CF(0.05 * k.h * sin((now - up) * 4.5) * hill(now, up, up + 0.3, z - 0.3, z), bite.Y - 1.5, bite.Z - 0.12 * k.h - 5) * A(0, pi, 0) * A(-pour, 0, 0)
+		local high = F * CF(0.05 * k.h * sin((now - up) * 4.5) * hill(now, up, up + 0.3, z - 0.3, z), bite.Y - 0.2 * k.h, bite.Z - 0.12 * k.h - 3) * A(0, pi, 0) * A(-pour, 0, 0)
 		return CF(rest.Position:Lerp(high.Position, u)) * rest.Rotation:Lerp(high.Rotation, u)
 	end
 	local from = alive(k, { { h, 0.6 }, { down, 0.7 } }, function(now: number): number
@@ -291,9 +291,9 @@ local function kettle(k: any, b: any): any
 			return grab(now) + W * V3(side * 0.12 * k.h, 0.05 * k.h, 0)
 		end, -0.2 }, { h, grab, 0, hit = true }, { down, grab, 0 } })
 	end
-	k:pose(h - 0.45, h - 0.05, h + 0.05, up, { pitch = -0.04, hinge = -1, lift = -0.05, neck = -0.1 })
-	k:pose(h + 0.12, up + 0.12, z - 0.1, down - 0.1, { pitch = 0.3, hinge = -1, lift = -0.05, slide = 0.03 })
-	k:pose(down - 0.25, down, down + 0.05, down + 0.4, { pitch = -0.04, hinge = -1, lift = -0.05 })
+	Acts.squat(k, h - 0.55, h - 0.12, h + 0.05, up)
+	Acts.sit(k, h + 0.12, up + 0.12, z - 0.1, down - 0.2)
+	Acts.squat(k, down - 0.32, down - 0.02, down + 0.1, down + 0.5)
 	k:cue(h, "peck", 0.8)
 	local on, off = wash(k, b, shot, z, from, function()
 		return b:tip("brow") + V3(0, -0.2 * k.h, 0)
@@ -307,7 +307,7 @@ local function kettle(k: any, b: any): any
 		return 0.3 * cos((now - on) * 6) * hill(now, on, on + 0.2, off - 0.2, off)
 	end)
 	k:cue(down, "thud", 1)
-	k:finish(max(down + 0.2, Acts.back(k, down + 0.15)))
+	k:finish(max(down + 0.2, Acts.back(k, down + 0.4)))
 	b:spray(down + 0.3, down + 0.9, 0.12, function()
 		return b:tip("brow")
 	end, 8, "water", { speed = 20, spread = 80, size = 1.3 })
@@ -352,6 +352,64 @@ local function giant(k: any, b: any): any
 		return b:tip("nose")
 	end, 14, "steam", { speed = 12 })
 	return dry(k, b, off + 0.4)
+end
+
+-- Выросший рогач подставил рога, как ветки под дождь: вода бежит с отростка на отросток, а он ловит последнюю каплю языком.
+local function antlers(k: any, b: any): any
+	local t = 0.6 * Acts.notice(k)
+	local m = Acts.bump(k, t, { y = 2.4, top = 5.4, hold = 0.1 })
+	local h = m.hit
+	local a, z = h + 0.45, h + 2.25
+	local s = k.dir
+	local from = alive(k, { { h, 0.9 } }, function(now: number): number
+		return 0.4 * hill(now, a - 0.05, a + 0.1, z - 0.2, z + 0.1)
+	end, function(now: number): number
+		return hill(now, h, h + 0.22, z, z + 0.5)
+	end)
+	k:cue(h, "thud", 0.7)
+	local top, low = if s > 0 then "hornL" else "hornR", if s > 0 then "hornR" else "hornL"
+	if not k:has(top) then
+		top, low = "brow", "brow"
+	end
+	local function crown(): Vector3
+		return b:tip(top)
+	end
+	local on, off = wash(k, b, a, z, from, crown, 0.22 * k.h)
+	Acts.aside(k, m.free + 0.05, 0.6, 0.1)
+	-- С верхнего отростка на нижний, оттуда на нос, с носа в рот.
+	local way = { crown, function(): Vector3
+		return crown():Lerp(b:tip("brow"), 0.5) + V3(0, 0.02 * k.h, 0)
+	end, function(): Vector3
+		return b:tip("brow"):Lerp(b:tip(low), 0.45)
+	end, function(): Vector3
+		return b:tip("nose") + V3(0, 0.02 * k.h, 0)
+	end }
+	for i = 0, 10 do
+		local go = on + 0.1 + i * 0.16
+		b:put("ball", 0.05 * k.h, if i % 2 == 0 then "7CCBFA" else "9ADCFF", function(now: number): (any, any)
+			local u = (now - go) / 0.24
+			local j = floor(u)
+			if u < 0 or j > 2 then
+				return nil, nil
+			end
+			u -= j
+			return way[j + 1]():Lerp(way[j + 2](), u) + V3(0, 0.09 * k.h * u * (1 - u), 0), 1 - 0.12 * j
+		end, 0.1)
+	end
+	b:spray(on + 0.3, off + 0.3, 0.2, way[2], 4, "water", { speed = 6 })
+	b:spray(on + 0.4, off + 0.4, 0.2, way[3], 4, "water", { speed = 6 })
+	k:look(h + 0.1, "", 0)
+	k:pose(a - 0.1, on + 0.25, off, off + 0.35, { neck = 0.14, tilt = 0.5 * s, look = 0.22 * s, ears = 0.5, tail = 0.3 }) -- голову набок: рога поперёк струи
+	k:curve(on + 0.2, off, "roll", function(now: number): number
+		return 0.05 * sin((now - on) * 5) * hill(now, on + 0.2, on + 0.5, off - 0.3, off)
+	end)
+	for i = 0, 3 do
+		Acts.step(k, on + 0.25 + 0.42 * i, if i % 2 == 0 then s else -s, 0.26)
+	end
+	k:pose(off - 0.1, off + 0.2, off + 0.45, off + 0.7, { neck = 0.06, head = 0.14, jaw = -0.4, tilt = -0.2 * s })
+	b:lick(off + 0.12, off + 0.6)
+	k:cue(off + 0.3, "chomp", 0.5)
+	return dry(k, b, off + 0.6)
 end
 
 -- Любимец: мамонт. Потрогал хоботом хобот, помылся, заткнул струю, малыш раздулся; отпустил, и фонтан выше ёлки. Погладил.
@@ -422,7 +480,7 @@ return {
 		elseif k.s == "yeti_king" then
 			return if k.big then kettle(k, b) else yeti(k, b)
 		elseif k.big then
-			return giant(k, b)
+			return if k.kind == "hoof" then antlers(k, b) else giant(k, b)
 		end
 		return normal(k, b)
 	end),
