@@ -295,15 +295,30 @@ local function measure(id, s, big, side, seed, opt)
 			for bone, v in reachs do if not now[bone] then note("6 не дотянулся", v, 0.45, t, bone) end end
 			reachs = now
 		end
-		-- Вещь тронулась: её касаются или коснулись только что (0,5 с), рядом чихнули, дунули или великан топнул (стук от 1,4), либо она на пружине и её ход только стихает.
+		-- Вещь тронулась: её касаются или коснулись только что (0,5 с), рядом чихнули, дунули или великан топнул рядом (стук от 1,4 и до вещи от лапы не дальше 6), либо она на пружине и её ход только стихает.
+		if pet.lick then -- язык сцены вещью мерить нечем: он не кость. Кончик у части вещи считается касанием
+			for _, p in item.pieces do
+				local q, half = p.part.CFrame:PointToObjectSpace(pet.lick), p.part.Size / 2
+				if math.max(math.abs(q.X) - half.X, math.abs(q.Y) - half.Y, math.abs(q.Z) - half.Z) < 0.6 then hand = t end
+			end
+		end
 		local speed, push = 0, t - hand < 0.5
 		for i, p in item.pieces do
 			local cf = p.part.CFrame
 			if where[i] then speed = math.max(speed, (cf.Position - where[i].Position).Magnitude * HZ + (cf.LookVector - where[i].LookVector).Magnitude * HZ) end
 			where[i] = cf
 		end
+		local near = 99 -- от вещи до ближайшей лапы, у безногого до пуза
+		if fly or #legs == 0 then for i = 1, n do near = math.min(near, (lab.gap(1, 10 + i))) end end
+		for _, l in legs do
+			local p = rig:node(l.l.bones[#l.l.bones]).Position
+			for _, q in item.pieces do
+				local e, half = q.part.CFrame:PointToObjectSpace(p), q.part.Size / 2
+				near = math.min(near, Vector3.new(math.max(0, math.abs(e.X) - half.X), math.max(0, math.abs(e.Y) - half.Y), math.max(0, math.abs(e.Z) - half.Z)).Magnitude)
+			end
+		end
 		for _, q in pet.doing and pet.doing.scene.cues or {} do
-			if (q[2] == "sneeze" or q[2] == "gust" or q[2] == "howl" or q[2] == "roar" or q[2] == "thud" and (q[3] or 1) >= 1.4) and t - q[1] > -0.05 and t - q[1] < 0.5 then push = true end
+			if (q[2] == "sneeze" or q[2] == "gust" or q[2] == "howl" or q[2] == "roar" or q[2] == "thud" and (q[3] or 1) >= 1.4 and near < 6) and t - q[1] > -0.05 and t - q[1] < 0.5 then push = true end
 		end
 		local most = 0
 		for _, v in wave do most = math.max(most, v) end
