@@ -1597,6 +1597,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				rise = l.a.Y + (if need > 0 then max(0, need - max(0, l.a.Y + floor0)) else need) -- цилинь стоит на облачках: наклон копыта тонет в них
 				knuckle = min(knuckle, rise) -- носок кверху, а пятки у прыгуна нет: щиколотка ниже, иначе вся стопа висит
 			end
+			lean += if act and l.down then act.tipped or 0 else 0 -- склон: ступня лежит по нему, а не висит плашмя
 			-- Кулаки, которые толкают груз, сходятся на его ширину.
 			local side = if haul and haul.wide and l.front then l.side * min(abs(l.a.X), haul.wide) elseif act then l.a.X + (act.aside[l.name] or 0) elseif hunt then l.a.X + (hunt.aside[l.name] or 0) else l.a.X
 			local reach = l.a.Z + f.Y * l.len
@@ -1785,9 +1786,14 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			local low, tip = y0 - g.reach, ZERO
 			if act and act.over then -- под этой костью верх вещи, а не снег
 				local spot = shift * bone.Position
-				local up = if leg and act.under[leg.name] then act.under[leg.name] else act.over(spot.X, spot.Z)
+				local up = if leg and act.under[leg.name] and not act.slope then act.under[leg.name] else act.over(spot.X, spot.Z)
 				y0 -= up
 				low -= up
+				if leg and act.slope then -- на склоне ступня меряется от него, а не от ровного места под щиколоткой
+					local tan = math.tan(act.slope)
+					row += bone:VectorToObjectSpace(shift:VectorToObjectSpace(Vector3.zAxis)) * tan
+					low -= g.reach * abs(tan)
+				end
 			end
 			local need, mixed = 0, false -- need: с какой высоты точная уже ни на что не влияет
 			if road then

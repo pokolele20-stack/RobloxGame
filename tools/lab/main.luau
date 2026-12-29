@@ -155,7 +155,7 @@ local function measure(id, s, big, side, seed, opt)
 	local legs, fly
 	local slip, reachs, hand = {}, {}, -9 -- hand: когда зверь последний раз касался вещи
 	local spring, wave, where = false, {}, {} -- spring: вещь ещё доживает толчок; wave: её скорость за последние полсекунды
-	local hang, base = 0, 0
+	local hang, base, lean0 = 0, 0, 0
 	local hop: { any } = {}
 	local rise = opt.rise or {}
 	local fr = 0
@@ -225,10 +225,18 @@ local function measure(id, s, big, side, seed, opt)
 			end
 			q.p, q.vert = p, vert
 		end
-		local body0 = rig:node("Body").Position
-		if box and #legs >= 2 and not tau and not fly then
-			local over = math.max(box[1] - body0.X, body0.X - box[2], box[3] - body0.Z, body0.Z - box[4])
-			note("3 тело мимо опоры", over, (0.3 * legs[1].l.len + 0.4) * (if last and last.v and last.v.Magnitude > 2 then 2 else 1), t, "") -- на ходу тело падает вперёд на следующую лапу
+		if #legs >= 2 and not tau and not fly and (box or fr % 3 == 0) then
+			local mass = lab.mass(1) -- не кость Body: у йети она в тазу, и он висел носом вперёд, а прибор молчал
+			local seat, own = lab.low(1)
+			if seat and seat.Y - FLOOR < 0.5 and not SOFTY(m.bones[own]) then -- сел или лёг: держит и то, чем лежит
+				box = if box then { math.min(box[1], seat.X), math.max(box[2], seat.X), math.min(box[3], seat.Z), math.max(box[4], seat.Z) } else { seat.X, seat.X, seat.Z, seat.Z }
+			end
+			if box then
+				local over = math.max(box[1] - mass.X, mass.X - box[2], box[3] - mass.Z, mass.Z - box[4])
+				if t < -0.5 then lean0 = math.max(lean0, over) end -- кто и в покое держит вес впереди лап
+				over -= math.max(0, lean0)
+				note("3 тело мимо опоры", over, (0.3 * legs[1].l.len + 0.4) * (if last and last.v and last.v.Magnitude > 2 then 2 else 1), t, "") -- на ходу тело падает вперёд на следующую лапу
+			end
 		end
 		-- Полёт: парабола одна и та же. Лапы оторвались без прыжка: висит.
 		if not fly then
@@ -244,7 +252,13 @@ local function measure(id, s, big, side, seed, opt)
 				if N > 6 then note("1 висит", 85 / math.max(1, -g * HZ * HZ), 1.6, air.a, `ускорение {math.round(g * HZ * HZ)}`) end
 				air = nil
 			end
-			hang = if all > 0.3 and not flying and #legs > 0 then hang + 1 / HZ else 0
+			local lies = false -- лежит на вещи пузом или сидит на ней: не висит
+			if all > 0.3 and not flying and #legs > 0 then
+				for i = 1, n do lies = lies or (lab.gap(1, 10 + i)) < 0.12 end
+				local seat, own = lab.low(1)
+				lies = lies or seat ~= nil and seat.Y - FLOOR < 0.12 and not SOFTY(m.bones[own])
+			end
+			hang = if all > 0.3 and not flying and #legs > 0 and not lies then hang + 1 / HZ else 0
 			note("1 висит без прыжка", hang, 0.12, t, "")
 		end
 		-- Тело в вещи и в снегу.
@@ -485,6 +499,13 @@ elseif mode == "strip" then
 			local side = look:Cross(V3(0, 1, 0))
 			local dir = if view == "front" then look * 0.9 + side * 0.35 elseif view == "back" then -look * 0.9 + side * 0.3 elseif view == "top" then side * 0.2 + V3(0, 2.2, 0) else side * 0.95 - look * 0.2
 			dir += V3(0, 0.42, 0)
+			local deg = tonumber(string.match(view, "^a(%-?%d+)$")) -- a50: камера от лица вещи на 50 градусов вправо, смотрит на вещь
+			if deg then
+				local w = math.rad(deg)
+				dir = Decor.at(item.t).Rotation * V3(math.sin(w), 0.5, -math.cos(w))
+				mid = thing + V3(0, math.max(body.tall, it.h) * 0.4, 0)
+				span = math.max(math.max(it.w, it.d) * 3.5 + body.nose + body.back, it.h * 1.6)
+			end
 			cam = CFrame.lookAt(mid + dir.Unit * span * 1.55 * num(14, 1.25), mid)
 		end
 		lab.draw(1)
