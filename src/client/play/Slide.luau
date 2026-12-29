@@ -80,6 +80,7 @@ local function up(k: any, t: number, fit: number, yaw: number): number
 		return p.X, p.Z
 	end
 	k:tuck(t + 0.1, t + 0.5, 900, 901, fit)
+	k.narrow = fit
 	local on
 	local light = k.kind == "hop" or k.kind == "bird" or k.kind == "hand" or k.two
 	if abs(home.X) < 3 and not light then -- лезет: спереди по льду, сзади по ступеням
@@ -198,6 +199,15 @@ local function rider(k: any, fit: number): any
 		local list = {}
 		if abs(home.X) <= 3 then
 			list = { k:at(side * (5.25 + w), 0, -5), k:at(side * (5.25 + w), 0, 8) }
+		else -- место сбоку: угол горки не срезает
+			local c, g = k.thing:Inverse() * V3(s[2], 0, s[3]), max(w, 0.6 * k.foot.half + 1)
+			for u = 0.1, 0.9, 0.1 do
+				local p = c:Lerp(home, u)
+				if abs(p.X) < 5.05 + g and p.Z > -8 - g then
+					list = { k:at(side * max(abs(home.X), 5.05 + g), 0, min(home.Z, -4)) }
+					break
+				end
+			end
 		end
 		local p, at = V3(s[2], 0, s[3]), done
 		for _, q in list do

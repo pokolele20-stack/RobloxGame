@@ -2,6 +2,7 @@
 -- Едет сам: горка и лёд. Путь задан линией, скорость считает тяжесть и трение, тело лежит на том, что под ним. Всё от секунды сцены.
 --   local r = Ride.run(k, t, { way = function(s) return x, z, yaw end, long = длина, push = с какой скоростью тронулся, hold = где начинает тормозить })   r.t: когда встал
 --   way: место середины лап в осях сцены по пройденному пути s
+local Tops = require(script.Parent.Parent.Tops)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
 local min, max, atan2, sin, clamp = math.min, math.max, math.atan2, math.sin, math.clamp
 
@@ -91,6 +92,25 @@ function Ride.run(k: any, t: number, o: { way: Way, long: number, push: number, 
 			end
 			p.at, p.drag, p.tau, p.up = at, true, nil, 0
 		end
+	end
+	local when, here, tan = -1, CF(), 0
+	local own = k.info.spot:Inverse()
+	local wide = max(0.6, k.foot.half) * 1.15 + 0.12 * k.len
+	k.line = function(x: number, z: number, now: number): number?
+		if now < a + 0.02 or now > b then
+			return nil
+		end
+		if now ~= when then
+			local c = k.path(now).at
+			local _, slope = place(now)
+			when, here, tan = now, c * CF(0, 0, mid), math.tan(slope) * min(1, (now - a) / 0.15)
+		end
+		local p = here.Rotation:Inverse() * (own * V3(x, 0, z) - V3(here.X, 0, here.Z))
+		local y = max(0, here.Y - p.Z * tan)
+		if math.abs(p.Z) < wide and math.abs(p.X) < k.foot.wide * 1.3 + 0.5 then
+			return y
+		end
+		return if (V3(p.X, 0, p.Z)).Magnitude < 1.5 * k.h then min(y, Tops.yard(k.info.thing, x, z)) else nil -- круп и хвост над краем, который тело уже переехало: он их не поднимает
 	end
 	k:curve(a, b + 0.04, "pitch", function(now: number): number
 		local _, slope = place(clamp(now, a, b))

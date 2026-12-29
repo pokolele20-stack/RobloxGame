@@ -278,8 +278,9 @@ function K:climb(t: number, x: number, z: number, y: number, yaw: number?, rate:
 	end
 	self.lean2 = self.lean2 or function(at: CFrame): (number, number)
 		local f = self.foot
-		local a, b = under(at, f.mid - f.half), under(at, f.mid + f.half)
-		return (a + b) / 2, math.atan2(a - b, 2 * f.half)
+		local half = f.half * (self.narrow or 1) -- narrow: ноги подобраны под узкую вещь
+		local a, b = under(at, f.mid - half), under(at, f.mid + half)
+		return (a + b) / 2, math.atan2(a - b, 2 * half)
 	end
 	self:curve(from - 0.1, to + 0.1, "pitch", function(now: number): number
 		local _, tilt = self.lean2(self.base(clamp(now, from, to)).at)
@@ -696,7 +697,9 @@ function K:done(): any
 		local p = base(t)
 		for _, q in self.climbs do
 			if t > q[1] and t < q[2] then
+				local near = ease(min((t - q[1]) / 0.2, (q[2] - t) / 0.2, 1)) -- концы влезания точно на своих высотах, без скачка
 				local y = self.lean2(p.at)
+				y = p.at.Y + (y - p.at.Y) * near
 				p.at = CF(p.at.X, y - (if self.dip then self:sag(t) * min(1, y / max(0.1, self:top(p.at.X, p.at.Z))) else 0), p.at.Z) * p.at.Rotation
 			end
 		end
@@ -725,6 +728,10 @@ function K:done(): any
 	local floor = self.floor
 	local thing = info.thing
 	local function ground(x: number, z: number, t: number): number
+		local line = self.line and self.line(x, z, t) -- едет: ступни на той же прямой, что и тело
+		if line then
+			return line
+		end
 		local up = if floor then floor(x, z) else Tops.yard(thing, x, z)
 		return if self.dip then max(0, up - self.dip(x, z, t)) else up
 	end
