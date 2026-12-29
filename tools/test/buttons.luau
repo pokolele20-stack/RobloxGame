@@ -3000,6 +3000,29 @@ local function phone()
 	-- Лист приходит, когда игрок уже в лагере.
 	server.require(G.Push)("Offline"):Fire(player, { seconds = 3600, speed = 100 })
 	tap("«Пока тебя не было»: ладно", till(function() return find(L.t("great"), C.gui.Windows) end), function() return not find(L.t("great"), C.gui.Windows) and go() end)
+	-- Мини-игра на дорожке: те же стрелки.
+	local Mill = C.mod("Mill")
+	player.Character.HumanoidRootPart.CFrame = server.require(RS.Shared.Plots).mill(player:GetAttribute("Plot")) + Vector3.new(0, 4, 0)
+	if check("телефон: игра на дорожке началась", till(Mill.playing, 6), screenNow()) then
+		local play = Mill.playing().play
+		local pads = {}
+		for _, o in C.gui.Mill:GetDescendants() do
+			if o.Name == "Pad" then
+				table.insert(pads, o)
+			end
+		end
+		local lane = play.lane
+		press(pads[1])
+		check("дорожка, стрелка влево: один ряд", till(function() return play.lane == lane - 1 end, 1), play.lane)
+		task.wait(0.5)
+		check("дорожка, стрелка влево: второй раз не сработала", play.lane == lane - 1, play.lane)
+		press(pads[2])
+		check("дорожка, стрелка вправо", till(function() return play.lane == lane end, 1), play.lane)
+		local jumped = play.jumped
+		press(pads[3])
+		check("дорожка, прыжок", till(function() return play.jumped > jumped end, 1))
+		tap("дорожка: стоп", find(L.t("stop"), C.gui.Mill), function() return not Mill.playing() and go() end, 5)
+	end
 	-- Все окна на телефоне: каждая видимая кнопка достаётся пальцем.
 	for _, sign in Hud.SIGNS do
 		for _, tab in sign.tabs do
