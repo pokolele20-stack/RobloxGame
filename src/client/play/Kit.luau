@@ -175,7 +175,7 @@ end
 function K:tip(point: string): Vector3
 	local p = (Points[self.s] or {})[point]
 	if not p then
-		return V3(0, self.h * 0.5, -self.body.front)
+		return V3(0, self.h * 0.5, -self.body.nose)
 	end
 	local node = self.rig.nodes[self.rig.index[p[1]]]
 	return node.home + V3(p[2], p[3], p[4]) * self.rig.scale
@@ -549,7 +549,7 @@ end
 function K:descend(t: number, up: number): number
 	local s = self:last()
 	local away = abs(Walk.wrap(s.yaw)) > 1.6
-	local z = if away then max(0, self.body.back - self.body.front - 0.2) else 0
+	local z = if away then max(0, self.body.back - self.body.nose - 0.2) else 0
 	if z > 0 and not Kit.free(self.info, 0, z, s.yaw) then
 		z = 0
 	end
@@ -557,7 +557,7 @@ function K:descend(t: number, up: number): number
 end
 -- На сколько повернуться на вещи, чтобы спрыгнуть мордой вперёд. 0: сзади тесно, спрыгнет задом.
 function K:away(): number
-	return if Kit.free(self.info, 0, max(0, self.body.back - self.body.front - 0.2), math.pi) then self.dir * math.pi * 0.97 else 0
+	return if Kit.free(self.info, 0, max(0, self.body.back - self.body.nose - 0.2), math.pi) then self.dir * math.pi * 0.97 else 0
 end
 -- Снег из-под краёв вещи в секунду at: middle середина, r радиус (оси сцены).
 function K:snow(at: number, middle: Vector3, r: number, power: number)
