@@ -280,7 +280,7 @@ local function mirror(k: any): any
 	local a = face + 0.3
 	local s = k:last()
 	local x, z = s[2], s[3]
-	local highs = { 1, 1.7, 2.6, 3.6 }
+	local highs = { 1, 1.9, 3 }
 	local n = 0
 	for i, high in highs do
 		if a > k.long - 2.1 and i > 2 then
@@ -297,9 +297,9 @@ local function mirror(k: any): any
 		a = back + 0.02
 	end
 	-- Последний раз вместе.
-	local land = k:leap(a, x, z, 0, 2.4, 0)
-	local fly = land - sqrt(8 * 2.4 / Kit.G)
-	o.hop(fly, 2.2)
+	local land = k:leap(a, x, z, 0, 4.2, 0)
+	local fly = land - sqrt(8 * 4.2 / Kit.G)
+	o.hop(fly, 3.9)
 	o.lid(fly + 0.05, fly + 0.15, land - 0.15, land - 0.03, 1)
 	k:pose(fly, fly + 0.1, land - 0.15, land + 0.1, { ears = 1, arms = 1, spread = 1, jaw = -0.4, tail = 0.8, neck = 0.15 })
 	Touch.burst(k, land - 0.02, o.c + V3(0, 0.3, HALF), "snow", 10, 1.1)
@@ -358,7 +358,7 @@ local function bite(k: any, point: string): any
 	local c = o.c
 	local tip = k:tip(point)
 	local high = clamp(tip.Y * 0.62, 3.2, 6.5)
-	local goal = V3(c.X, high, c.Z + 2.2)
+	local goal = V3(c.X, high, c.Z + 2.9)
 	local _, z = k:stand(point, goal, 0, 0.9)
 	if #k.legs > 0 and not k.air then
 		z = max(z, c.Z + HALF + 0.6 - min(0, k.foot.toe))
@@ -380,8 +380,18 @@ local function bite(k: any, point: string): any
 	o.lid(jump - 0.05, jump + 0.03, bang - 0.05, bang, 0.95)
 	k:cue(bang, "chomp", 1)
 	k:cue(jump, "toss", 0.5)
-	local off = max(bang + 1.25, k.long - 1.35)
-	o.lid(bang - 0.03, bang, off - 0.03, off + 0.06, 0.16)
+	local off = max(bang + 1.5, min(bang + 2.2, k.long - 1.35))
+	local boo2 = off - 0.42 -- кто внутри, высунулся посмотреть, кого поймал
+	o.lid(bang - 0.03, bang, bang + 0.3, bang + 0.4, 0.1)
+	for i, a in { bang + 0.42, bang + 0.62, bang + 0.8, bang + 0.98, bang + 1.14, bang + 1.3 } do -- болтается и хлопает крышкой
+		if a < boo2 - 0.12 then
+			o.lid(a - 0.08, a - 0.02, a, a + 0.07, 0.35 + 0.12 * (i % 2))
+			o.lid(a + 0.05, a + 0.08, a + 0.09, a + 0.12, -0.05)
+			k:cue(a + 0.08, "chomp", 0.3)
+		end
+	end
+	o.lid(boo2, boo2 + 0.08, off + 0.1, off + 0.2, 1.2)
+	k:cue(boo2, "yip", 0.6)
 	-- Висит на точке, качается сзади за ней.
 	local swing, speed, last, was = 0, 0, nil :: number?, nil :: Vector3?
 	local side, sideV = 0, 0
@@ -396,12 +406,12 @@ local function bite(k: any, point: string): any
 			local dt = min(0.05, t - last)
 			local v = (at - was) / dt
 			for _ = 1, 3 do
-				speed += (-swing * 60 - speed * 3 - v.Z * 1.6) * dt / 3 * 1.0
+				speed += (-swing * 70 - speed * 2.4 - v.Z * 2.6 - v.Y * 1.8) * dt / 3 * 1.0
 				swing += speed * dt / 3
-				sideV += (-side * 60 - sideV * 3 + v.X * 1.6) * dt / 3
+				sideV += (-side * 60 - sideV * 2.4 + v.X * 3.2) * dt / 3
 				side += sideV * dt / 3
 			end
-			swing, side = clamp(swing, -0.7, 0.7), clamp(side, -0.7, 0.7)
+			swing, side = clamp(swing, -0.9, 0.9), clamp(side, -1, 1)
 		end
 		last, was = t, at
 		return CF(at) * A(0, pi, 0) * A(0.55 + swing, 0, side) * CF(-MOUTH)
@@ -431,35 +441,46 @@ local function bite(k: any, point: string): any
 		return CF(p.X, y0 * (1 - u) + arc, p.Z) * from.Rotation:Lerp(home.Rotation, ease(u)) * A(-2 * pi * ease(u), 0, 0)
 	end }
 	table.insert(o.hops, { a = off, time = flight, high = 0.01, from = o.hops[#o.hops].to, to = Vector3.zero, y0 = o.hops[#o.hops].y1, y1 = o.hops[#o.hops].y1 })
-	-- Опешил, поднял, косится, трясёт.
-	k:pose(bang, bang + 0.12, bang + 0.18, bang + 0.4, { ears = 0.9, jaw = 0, slide = 0.04, neck = 0.1, flash = 0.5 })
-	k:pose(bang + 0.12, bang + 0.45, off - 0.1, off + 0.3, { neck = 0.18, head = 0.05, pitch = 0.04, slide = 0.03 })
+	-- Опешил, вскинул голову и треплет: вбок, вверх и вниз, всем телом.
+	local shake = bang + 0.32
+	k:pose(bang, bang + 0.09, bang + 0.14, bang + 0.3, { ears = 0.9, slide = 0.06, neck = 0.24, pitch = 0.1, flash = 0.5 })
+	k:pose(bang + 0.12, bang + 0.35, boo2, off + 0.2, { neck = 0.16, pitch = 0.03, slide = 0.02 })
 	k:look(bang + 0.05, "", 0)
-	local shake = max(bang + 0.55, off - 0.85)
-	k:pose(bang + 0.4, bang + 0.5, shake - 0.15, shake, { tilt = 0.3 * k.dir, ears = 0.4 })
-	local w = 2 * pi * 2.6
+	local w = 2 * pi * (2.5 - 0.03 * k.h)
 	local function force(now: number): number
-		return hill(now, shake, shake + 0.25, off - 0.25, off - 0.12)
+		return hill(now, shake, shake + 0.12, boo2 - 0.12, boo2 + 0.02)
 	end
-	if point == "nose" then
-		k:curve(shake, off, "look", function(now: number): number
-			return 0.4 * sin(w * (now - shake)) * force(now)
+	if point == "nose" or point == "trunk" then
+		for _, q in { { "look", 0.52, 0 }, { "chestY", 0.2, -0.5 }, { "roll", 0.09, -0.9 }, { "shift", 0.02, 0.4 }, { "tilt", 0.3, -0.4 }, { "tail", 0.4, -1.6 } } do
+			k:curve(shake, boo2, q[1], function(now: number): number
+				return q[2] * sin(w * (now - shake) + q[3]) * force(now) * k.dir
+			end)
+		end
+		k:curve(shake, boo2, "neck", function(now: number): number
+			return -0.16 * sin(2 * w * (now - shake) + 0.6) * force(now)
 		end)
-		k:curve(shake, off, "roll", function(now: number): number
-			return 0.05 * sin(w * (now - shake) - 0.8) * force(now)
+		k:curve(shake, boo2, "lift", function(now: number): number
+			return -0.03 * (1 + sin(2 * w * (now - shake))) * force(now)
 		end)
-	else
-		k:touch(point, bang + 0.05, bang + 0.45, off, off + 0.4, function(now: number): Vector3
-			return goal + V3(1.2 * sin(w * (now - shake)) * force(now), 1.6, 1)
-		end, 1)
 	end
+	if point ~= "nose" then
+		k:touch(point, bang + 0.03, bang + 0.25, off, off + 0.35, function(now: number): Vector3
+			local s = force(now)
+			return goal + V3(2.6 * sin(w * (now - shake)) * s, 2 + 1.6 * sin(2 * w * (now - shake) + 0.8) * s, 0.8 + 0.8 * cos(w * (now - shake)) * s)
+		end, 1.2)
+		k:curve(shake, boo2, "roll", function(now: number): number
+			return 0.1 * sin(w * (now - shake) - 0.9) * force(now)
+		end)
+	end
+	-- Из коробки глянули в упор: испугался, бросил.
+	k:pose(boo2 + 0.05, boo2 + 0.16, off - 0.06, off + 0.05, { ears = -0.9, neck = 0.1, slide = 0.05, look = 0, lift = 0.02, flash = 0.6 })
 	if k.air then
 		k:glide(bang + 0.12, c.X, 0, z)
-		k:glide(max(bang + 0.6, shake), 0, 1.6 + 0.08 * k.h, z + 0.4)
+		k:glide(bang + 0.6, 0, 1.6 + 0.08 * k.h, z + 0.4)
 		k:glide(off, 0, 1.4 + 0.08 * k.h, z + 0.4)
 	end
 	k:pose(off - 0.26, off - 0.1, off - 0.07, off, { neck = -0.24, head = -0.1, lift = -0.03 }) -- замах вниз и вверх
-	k:pose(off - 0.05, off + 0.05, off + 0.1, off + 0.4, { neck = 0.3, head = 0.2, pitch = 0.08, ears = 0.8 })
+	k:pose(off - 0.05, off + 0.05, off + 0.1, off + 0.4, { neck = 0.3, head = 0.2, pitch = 0.14, slide = 0.07, ears = -0.9, jaw = -0.5, spread = 0.8, tail = 0.8 })
 	k:cue(off, "toss", 1)
 	local land = off + flight
 	k:cue(land, "thud", 1)

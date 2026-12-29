@@ -58,10 +58,10 @@ function Touch.skin(k: any, skip: string?): Skin
 end
 
 -- Столб на пружине. pivot: ось внизу (оси сцены), long: высота от оси, r: радиус. lean(t): куда он сам хочет стоять (синусы наклона по x и z), nil: прямо.
-export type Rod = { a: Vector3, v: Vector3, at: (number) -> Vector3, spot: (number, Vector3) -> Vector3, turn: (number) -> CFrame, kicks: { any } }
+export type Rod = { a: Vector3, v: Vector3, at: (number) -> Vector3, spot: (number, Vector3) -> Vector3, turn: (number, Vector3?) -> CFrame, kicks: { any }, catch: { any } }
 function Touch.rod(k: any, pivot: Vector3, long: number, r: number, skin: Skin?, lean: ((number) -> Vector3)?, stiff: number?, calm: number?): Rod
 	local W, D = (stiff or 12) ^ 2, calm or 2.2
-	local rod: any = { a = Vector3.zero, v = Vector3.zero, kicks = {} } -- kicks: толчки { секунда, скорость }
+	local rod: any = { a = Vector3.zero, v = Vector3.zero, kicks = {}, catch = {} } -- kicks: толчки { секунда, скорость }
 	local last: number? = nil
 	function rod.at(t: number): Vector3
 		if last and t <= last then
@@ -76,6 +76,12 @@ function Touch.rod(k: any, pivot: Vector3, long: number, r: number, skin: Skin?,
 			end
 		end
 		last = t
+		local W, D = W, D
+		for _, q in rod.catch do -- ловит: сам подставляется под то, что падает
+			if t > q[1] - 0.3 and t < q[1] + 0.03 then
+				goal, W, D = q[2], 26 ^ 2, 30
+			end
+		end
 		for _ = 1, 4 do
 			v += ((goal - a) * W - v * D) * dt / 4
 			a += v * dt / 4
@@ -125,8 +131,8 @@ function Touch.rod(k: any, pivot: Vector3, long: number, r: number, skin: Skin?,
 		local a = rod.a
 		return pivot + V3(a.X, sqrt(max(0.05, 1 - a.X * a.X - a.Z * a.Z)), a.Z) * s + d
 	end
-	function rod.turn(t: number): CFrame
-		local a = k.thing:VectorToObjectSpace(rod.at(t))
+	function rod.turn(t: number, own: Vector3?): CFrame
+		local a = k.thing:VectorToObjectSpace(own or rod.at(t))
 		local flat = sqrt(a.X * a.X + a.Z * a.Z)
 		return if flat < 1e-4 then CFrame.identity else CFrame.fromAxisAngle(V3(a.Z, 0, -a.X) / flat, math.asin(min(1, flat)))
 	end
@@ -141,6 +147,16 @@ function Touch.loose(base: Vector3, pin: Vector3, from: CFrame, now: CFrame, y: 
 	local a, b = frame(from), frame(now)
 	local free = CF(0, y, 0) * a:Lerp(b, u * u * (3 - 2 * u)) * CFrame.Angles(0, spin, 0)
 	return b:Inverse() * free
+end
+
+-- Одна дуга от места до места: по земле ровно, вверх с тяжестью двора, кувырком. Время задаёт высота: Touch.air. u: сколько пролетело.
+function Touch.air(a: Vector3, b: Vector3, high: number): number
+	local top = max(a.Y, b.Y) + high
+	return sqrt(2 * (top - a.Y) / G) + sqrt(2 * (top - b.Y) / G)
+end
+function Touch.arc(a: CFrame, b: CFrame, time: number, u: number, turns: number): CFrame
+	u = clamp(u, 0, 1)
+	return CF(a.Position:Lerp(b.Position, u) + V3(0, 0.5 * G * time * time * u * (1 - u), 0)) * a.Rotation:Lerp(b.Rotation, u) * CFrame.Angles(2 * math.pi * turns * u, 0, 0)
 end
 
 -- Та же вещица, но держится на звере: at её место и поворот в осях вещи. k: насколько уже там.
