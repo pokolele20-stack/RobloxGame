@@ -280,11 +280,11 @@ r = call(b, "Pair.Throw", 9, 0, 0) check("пятый вид броска не п
 do
 	Hot.CHANCE = 1
 	-- Трасса и место яйца всегда одни: со случайными урок изредка вставал сразу за яйцом, и оно по правилам не катилось.
-	local place, throws = Egg3.place, 0
+	local place, throws, track = Egg3.place, 0, 419632303
 	Egg3.place = function(seed, home, open, v) throws += 1 local fixed = Random.new(100 + throws % 5) return place(seed, home, open, v, function() return fixed:NextNumber() end) end
-	local function go() workspace:SetAttribute("TrackSeed", 419632303) assert(board2().ok, "не сели") call(a, "Pair.Ready") call(b, "Pair.Ready") now += 5 table.clear(signals) return last(a, "Pair.Start").egg end
+	local function go() workspace:SetAttribute("TrackSeed", track) assert(board2().ok, "не сели") call(a, "Pair.Ready") call(b, "Pair.Ready") now += 5 table.clear(signals) return last(a, "Pair.Start").egg end
 	-- На иных трассах яйцу негде лечь: берётся следующая.
-	local function seek() local told = "" for _ = 1, 60 do local e = go() if e then return e end local r = last(a, "Pair.Start").run told ..= ` {r.seed}/{r.home}/{r.open}/{math.floor(r.stats.cruise)}` Runs.leave(a) end error(`яйцу негде лечь: {told} | {da.HotEgg.Got} {db.HotEgg.Got} | {log[#log]}`) end
+	local function seek() local told = "" for n = 1, 60 do if n % 5 == 0 then track += 1 end local e = go() if e then return e end local r = last(a, "Pair.Start").run told ..= ` {r.seed}/{r.home}/{r.open}/{math.floor(r.stats.cruise)}` Runs.leave(a) end error(`яйцу негде лечь: {told} | {da.HotEgg.Got} {db.HotEgg.Got} | {log[#log]}`) end
 	local function clean(d) d.HotEgg = { Day = 0, Got = 0 } end
 	-- Каюр ведёт к яйцу и дёргает сани, пока оно не выскользнет twice раз. Друг отвечает через lag секунд: ok поймал, false упустил, nil молчит. each: что ещё делает друг.
 	local function carry(egg, secs, twice, lag, ok, each)

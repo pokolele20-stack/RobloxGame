@@ -3,6 +3,7 @@ local Controls, Path = mod("Controls"), mod("Path")
 local Sim, Track, Fork = require(Shared.Sim), require(Shared.Track), require(Shared.Fork)
 local arg = string.split("--ARG", ",")
 local world, kind, lane, view, nth = tonumber(arg[1]), arg[2], tonumber(arg[3] or "1"), arg[4] or "camera", tonumber(arg[5] or "0")
+if view == "phone" then env.view = Vector2.new(844, 390) end
 Hud.init()
 local pets, t = team({ "frost_narwhal:normal:900", "leaf_pangolin:normal:100", "moss_shoebill:normal:40" })
 State.set(state({ speed = 9000, pets = pets, team = t, best = 120000, runs = 9, sleds = { sled_start = true, sled_husky = true }, sled = "sled_husky" }))
@@ -46,6 +47,11 @@ while s.d < stop do
 		if view == "top" then
 			local cam = WS.CurrentCamera
 			cam.CFrame = CFrame.lookAt(Path.frame(s.d + 120, 0, 330, true, 0).Position, Path.frame(s.d + 160, 0, 0, true, 0).Position, Vector3.new(0, 0, -1)) cam.FieldOfView = 70
+		end
+		if view == "back" then -- глазами пассажира: лицом к хранителю
+			mod("Guard").center = true
+			local cam = WS.CurrentCamera
+			cam.CFrame = CFrame.lookAt(Path.frame(s.d + 6, s.x, 13).Position, Path.frame(s.d - 60, s.x, 6).Position) cam.FieldOfView = 70
 		end
 		if view == "top" or n >= lo and n <= hi then shot(string.format("fork_%d_%s_%s_%s_%02d", world, kind, tostring(lane), view, n)) end
 		if view == "top" and n >= 4 or view ~= "top" and n >= hi then break end

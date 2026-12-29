@@ -458,7 +458,8 @@ local function build(index: number, chunk: Chunk)
 			table.insert(chunk.props, { model = decor(chunk, id, tall, at, nil, not (small and far)), d = d, x = x, wall = false })
 		end
 	end
-	for i = 1, 14 do
+	-- На развилке две дороги и четыре вала: на телефоне мелочи меньше, чтобы кадр стоил столько же.
+	for i = 1, if small and fork then 4 else 14 do
 		breathe()
 		local side = if i % 2 == 0 then 1 else -1
 		local id = z.id .. (if rand() < 0.5 then "_bit1" else "_bit2")
@@ -507,7 +508,7 @@ local function build(index: number, chunk: Chunk)
 			breathe()
 			local d = from + (i + rand()) * Track.CHUNK / 9
 			local room = apart(d) - HALF - 21 -- полширины земли между валами
-			if room > 0 and d > fork.at + fork.split * 0.72 then
+			if room > 0 and d > fork.at + fork.split * 0.72 and not (small and i % 2 == 1) then
 				local id = z.id .. "_" .. KINDS[1 + math.floor(rand() * #KINDS)]
 				local x = (rand() * 2 - 1) * room
 				table.insert(chunk.props, { model = decor(chunk, id, Rig.tall(id) * (0.7 + rand() * 0.4), Path.frame(d, x, -2.6, true, 0) * CFrame.Angles(0, rand() * 6.28, 0), nil, not small), d = d, x = x, wall = false })
