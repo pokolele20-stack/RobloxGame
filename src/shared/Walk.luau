@@ -25,9 +25,9 @@ export type Leg = {
 	how: string, a: number, b: number, -- walk, run, back, leap: с какой по какую секунду
 	x: { number }, z: { number }, w: { number }, open: boolean?, -- точки сплайна через DT. open: отрезок оборван на ходу
 	up: number, soar: boolean?, -- прыжок: высота; soar: сперва вверх, потом вперёд
-	qx: number?, qz: number?, trail: { Point }?, firm: boolean?, stuck: number?, -- только у сервера: куда после него пятиться; firm: отскок, его не отменяют; stuck: с какой секунды до него не было дороги
+	qx: number?, qz: number?, trail: { Point }?, since: number?, stuck: number?, -- только у сервера: куда после него пятиться; since: когда решено, раньше этого не отменяют: на него уже рассчитывают соседи; stuck: с какой секунды до него не было дороги
 }
-export type Act = { act: string, a: number, b: number, cx: number, cz: number, x: number, z: number } -- cx, cz: клетка вещи (-1: не у вещи), x z: куда смотрит
+export type Act = { act: string, a: number, b: number, cx: number, cz: number, x: number, z: number, since: number? } -- cx, cz: клетка вещи (-1: не у вещи), x z: куда смотрит
 export type Track = { role: string, s: string, m: string, g: string, n: number, k: number, body: Body, legs: { Leg }, acts: { Act }, x: number, z: number, w: number, from: number, cur: number? } -- n, k: гость: который в упряжке и во сколько раз крупнее
 
 -- Своя мера каждого вида: нос, круп, конец хвоста, полширины, рост, длина ноги (0: летает). Рост десятого уровня, как во дворе.
@@ -1064,8 +1064,9 @@ local function build(S: State, a: Pet, parts: { Part }, t: number): { Leg }?
 	end
 	return if #legs > 0 then legs else nil
 end
-local function commit(a: Pet, legs: { Leg }, x: number, z: number, trail: { Point }?): boolean
+local function commit(a: Pet, legs: { Leg }, x: number, z: number, since: number, trail: { Point }?): boolean
 	for _, l in legs do
+		l.since = since
 		table.insert(a.legs, l)
 	end
 	local l = legs[#legs]
@@ -1080,7 +1081,7 @@ end
 local function doing(S: State, a: Pet, act: string, long: number, x: number, z: number, t: Decor.Thing?)
 	local from = tick(a.next)
 	local to = tick(from + long)
-	table.insert(a.acts, { act = act, a = from, b = to, cx = if t then t.cx else -1, cz = if t then t.cz else -1, x = x, z = z })
+	table.insert(a.acts, { act = act, a = from, b = to, cx = if t then t.cx else -1, cz = if t then t.cz else -1, x = x, z = z, since = S.t })
 	a.next = to + S.r() * 0.6
 end
 
@@ -1349,7 +1350,7 @@ local function decide(S: State, a: Pet): boolean
 				end
 			end
 			local x, z = spot(g.k)
-			commit(a, legs, x, z, trail)
+			commit(a, legs, x, z, S.t, trail)
 			count(S, "walks")
 			return true
 		end
@@ -1446,7 +1447,7 @@ local function decide(S: State, a: Pet): boolean
 		local legs = build(S, a, { p }, S.t)
 		if legs and not meets(S, a, legs) then
 			local l = legs[#legs]
-			commit(a, legs, l.x[#l.x], l.z[#l.z])
+			commit(a, legs, l.x[#l.x], l.z[#l.z], S.t)
 			count(S, "back")
 			doing(S, a, "look", 1 + r(), trail[1][1], trail[1][2])
 			return true
@@ -1472,7 +1473,7 @@ local function decide(S: State, a: Pet): boolean
 			return false
 		end
 		count(S, "leaps")
-		return commit(a, legs, x, z)
+		return commit(a, legs, x, z, S.t)
 	end
 	for _, g in goals do
 		if g.t and g.yaw and (g.sx - x0) ^ 2 + (g.sz - z0) ^ 2 < 900 and hop(g.sx, g.sz, g.yaw) then
@@ -1553,8 +1554,8 @@ local function leave(S: State, a: Pet, most: number, hurry: boolean?, skip: { [B
 	if not legs or meets(S, a, legs, true) then
 		return false
 	end
-	commit(a, legs, 0, 107)
-	table.insert(a.acts, { act = "gone", a = finish(a), b = finish(a) + 60, cx = -1, cz = -1, x = 0, z = 60 })
+	commit(a, legs, 0, 107, if hurry then 0 else S.t)
+	table.insert(a.acts, { act = "gone", a = finish(a), b = finish(a) + 60, cx = -1, cz = -1, x = 0, z = 60, since = if hurry then 0 else S.t })
 	a.away, a.next = true, math.huge
 	return true
 end
@@ -1579,7 +1580,7 @@ function Walk.step(S: State, till: number): boolean
 				return true
 			end
 		else
-			table.insert(a.acts, { act = "gone", a = tick(S.t + 0.2), b = tick(S.t + 60), cx = -1, cz = -1, x = 0, z = 110 })
+			table.insert(a.acts, { act = "gone", a = tick(S.t + 0.2), b = tick(S.t + 60), cx = -1, cz = -1, x = 0, z = 110, since = S.t })
 			a.away, a.next = true, math.huge
 			return true
 		end
@@ -1620,7 +1621,7 @@ function Walk.trim(S: State, now: number)
 	end
 end
 
--- Всё, что начинается позже at, забыто: дальше решают заново. Отрезок, который опирался на забытое, сам начинается позже at, поэтому забыт тоже.
+-- Всё, что решили на секундах позже at, забыто: дальше решают заново. Решают по порядку, поэтому на забытое опиралось только забытое.
 local function forget(S: State, at: number)
 	S.t = at
 	S.meet, S.meetAt = nil, at + 3
@@ -1631,7 +1632,7 @@ local function forget(S: State, at: number)
 			end
 		end
 		local dropped = false
-		while #a.legs > 0 and a.legs[#a.legs].a > at - 1e-3 and not a.legs[#a.legs].firm do
+		while #a.legs > 0 and (a.legs[#a.legs].since or 0) > at - 1e-3 do
 			a.stuck = a.legs[#a.legs].stuck
 			a.legs[#a.legs] = nil
 			dropped = true
@@ -1639,7 +1640,7 @@ local function forget(S: State, at: number)
 		if a.away and not dropped then
 			continue
 		end
-		while #a.acts > 0 and a.acts[#a.acts].a > at do
+		while #a.acts > 0 and (a.acts[#a.acts].since or 0) > at - 1e-3 do
 			local act = a.acts[#a.acts]
 			local seen = act.cx >= 0 and table.find(a.last, `{act.cx},{act.cz}`)
 			if seen then
@@ -1691,8 +1692,8 @@ function Walk.edit(S: State, list: { Decor.Thing }, now: number): boolean
 	for _, a in S.pets do
 		for i, l in a.legs do
 			if #boxes > 0 and l.b > at and l.z[#l.z] < 98 and hits(only, a.body, l, at) then
-				if l.a > at - 1e-3 and not l.firm then
-					cut = min(cut, l.a - a.body.sink - TICK)
+				if (l.since or 0) > at - 1e-3 then
+					cut = min(cut, l.since :: number)
 				else
 					stuck[a] = true
 				end
@@ -1703,12 +1704,8 @@ function Walk.edit(S: State, list: { Decor.Thing }, now: number): boolean
 			stuck[a] = true
 		end
 		for _, act in a.acts do
-			if act.cx >= 0 and act.a > at and not cells[`{act.cx},{act.cz}`] then
-				for _, l in a.legs do
-					if l.a > at and l.b <= act.a + 1e-3 and act.a - l.b < 1 then
-						cut = min(cut, l.a - TICK)
-					end
-				end
+			if act.cx >= 0 and (act.since or 0) > at and not cells[`{act.cx},{act.cz}`] then
+				cut = min(cut, act.since :: number)
 			end
 		end
 	end
@@ -1737,9 +1734,12 @@ function Walk.edit(S: State, list: { Decor.Thing }, now: number): boolean
 		end
 	end
 	for a in stuck do
+		while #a.legs > 0 and a.legs[#a.legs].a > at - 1e-3 do -- начать ещё не успел
+			a.legs[#a.legs] = nil
+		end
 		local l = a.legs[#a.legs]
 		local t = at
-		a.away = nil
+		a.away, a.cur = nil, nil
 		if l and l.b > at then
 			local n = ceil((at - l.a) / DT - 1e-4)
 			if l.how ~= "leap" and n > 0 and n < #l.x - 1 then -- идёт: отскакивает прямо с хода, а из прыжка сперва приземлится
@@ -1771,8 +1771,7 @@ function Walk.edit(S: State, list: { Decor.Thing }, now: number): boolean
 				leap.now = true
 				local legs = build(S, a, { leap }, t)
 				if legs and not meets(S, a, legs, true) then
-					legs[1].firm = true
-					commit(a, legs, nx, nz)
+					commit(a, legs, nx, nz, 0)
 					done = true
 					break
 				end
@@ -1787,7 +1786,7 @@ function Walk.edit(S: State, list: { Decor.Thing }, now: number): boolean
 			S.crowded[a.s] = true
 			count(S, "gone")
 			if not leave(S, a, 90, true, skip) then
-				table.insert(a.acts, { act = "gone", a = t, b = t + 60, cx = -1, cz = -1, x = 0, z = 60 })
+				table.insert(a.acts, { act = "gone", a = t, b = t + 60, cx = -1, cz = -1, x = 0, z = 60, since = 0 })
 				a.away, a.next = true, math.huge
 			end
 		end
@@ -1849,8 +1848,8 @@ function Walk.guest(S: State, one: { s: string, m: string, g: string? }, n: numb
 			return false
 		end
 		for _, l in o.legs do -- начатое он доделает, остальное ещё решат заново
-			if l.a <= at and l.b > at then
-				for t = at, l.b, 0.1 do
+			if (l.since or 0) <= at and l.b > at then
+				for t = max(at, l.a), l.b, 0.1 do
 					local lx, lz, lw = along(l, t)
 					if touch(b, 0, Walk.PAD, 0, o.body, lx, lz, lw, 1) then
 						return false
