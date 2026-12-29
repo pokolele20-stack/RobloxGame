@@ -28,6 +28,7 @@ export type State = {
 	duck: number?, -- на сколько выше целится морда, чтобы бивни и челюсть не ушли в снег
 	snow: number?, -- высота снега от уровня зверя
 	aims: { any }?, -- куда тянутся нос, хобот, щупальце (Reach.Aim), ставит сцена
+	fade: { p: { [string]: number }, free: { [any]: { number } }, k: number }?, mine: { [string]: number }?, held: { [any]: { number } }?, -- поза и поднятые лапы последнего кадра; fade: остаток оборванной сцены
 	grip: { [string]: { any } }?, -- лапу ведёт сцена: { место в осях base, наклон стопы, доля }. Отпустила: лапа встаёт на своё место
 	close: number?, -- лапы в кучку: во сколько раз стойка короче обычной (1 и nil: как всегда)
 	raw: { [string]: Vector3 }?, -- кости, которые сцена гнёт сама: имя, прибавка углов x y z. Для того, чего нет в каналах: клешни, хребет дракона, хохолок
@@ -457,6 +458,18 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 		end
 	end
 	read(a, p, lift)
+	a.mine, a.held = p, free
+	local fade = a.fade
+	if fade and fade.k > 0 then -- сцену оборвали: её поза гаснет, а не пропадает за кадр
+		for name, v in fade.p do
+			p[name] = (p[name] or 0) + v * fade.k
+		end
+		for l, v in fade.free do
+			if not free[l] and v[1] * fade.k > 0.03 then
+				free[l] = { v[1] * fade.k, v[2] * fade.k, v[3] * fade.k }
+			end
+		end
+	end
 	for _, name in ADD do
 		o[name] += p[name]
 	end

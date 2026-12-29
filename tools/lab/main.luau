@@ -35,7 +35,7 @@ local function meshOf(name) local m = mesh[name] if not m then local id, bones =
 local function run(id, s, big, side, seed, eye, opt)
 	opt = opt or {}
 	W.seed = 7 + seed * 131
-	table.clear(Rig.moveParts) table.clear(Rig.moveFrames)
+	table.clear(Rig.moveParts) table.clear(Rig.moveFrames) table.clear(W.sparks)
 	local list = { thingAt(id) }
 	local who = W.player
 	who._a.Decor = Decor.pack(list)
@@ -98,6 +98,37 @@ local function pieces(item, id) -- части вещи местами 11, 12, ..
 		out[i] = p.part.Name
 	end
 	return out
+end
+
+-- Мелочь сцен (play/Bits) и брызги: только на лентах.
+local solid = {}
+local function code(c) return string.format("%02X%02X%02X", math.clamp(c.R, 0, 1) * 255, math.clamp(c.G, 0, 1) * 255, math.clamp(c.B, 0, 1) * 255) end
+local function cube(hex, glow)
+	if glow then hex = hex .. "g" end
+	if not solid[hex] then
+		local v, out = {}, { string.pack("<i4i4i4", 8, 12, 0) }
+		for i = 0, 7 do table.insert(out, string.pack("<fff", (i % 2) - 0.5, (i // 2 % 2) - 0.5, (i // 4) - 0.5)) end
+		for _ = 1, 8 do table.insert(out, string.pack("<i4i4i4i4", 0, 0, 0, 0)) end
+		for _ = 1, 8 do table.insert(out, string.pack("<ffff", 1, 0, 0, 0)) end
+		for _, i in { 0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5 } do table.insert(out, string.pack("<i4", i)) end
+		local n = tonumber(string.sub(hex, 1, 6), 16) :: number
+		for _ = 1, 36 do table.insert(out, string.pack("<BBBB", n // 65536, n // 256 % 256, n % 256, if glow then 1 else 0)) end
+		lab.write("out/lab/_cube_" .. hex .. ".mesh", table.concat(out))
+		solid[hex] = lab.mesh("out/lab/_cube_" .. hex .. ".mesh")
+	end
+	return solid[hex]
+end
+local function trinkets()
+	local n = 0
+	for _, p in Rig.root:GetChildren() do
+		if p.ClassName == "Part" and p.Size and p.Size.Magnitude > 0.01 and (p.Transparency or 0) < 0.9 then
+			if p.Shape then lab.dot(p.CFrame.Position, p.Size.X / 2, code(p.Color), 1 - (p.Transparency or 0)) else n += 1 lab.rigid(100 + n, cube(code(p.Color), string.find(tostring(p.Material), "Neon") ~= nil), p.CFrame, p.Size) lab.draw(100 + n) end
+		end
+	end
+	for _, q in W.sparks do lab.dot(q.p, if q.smoke then q.size * (0.5 + 0.5 * q.age / q.life) else 0.35 * q.size * (1 - 0.7 * q.age / q.life), code(q.color), (if q.smoke then 0.45 else 0.95) * (1 - (q.age / q.life) ^ 2)) end
+end
+local function fall(dt)
+	for i = #W.sparks, 1, -1 do local q = W.sparks[i] q.age += dt if q.age > q.life then table.remove(W.sparks, i) else q.v -= V3(0, q.g * dt, 0) q.p += q.v * dt end end
 end
 
 -- Усы, удочка, хвост, хобот, грива, щупальца: мягкие, ложатся на снег и уходят в него. Лапы, тело, голова: твёрдые, норма прежняя.
@@ -189,6 +220,7 @@ local function measure(id, s, big, side, seed, opt)
 					if gap < 0.3 then box = if box then { math.min(box[1], p.X), math.max(box[2], p.X), math.min(box[3], p.Z), math.max(box[4], p.Z) } else { p.X, p.X, p.Z, p.Z } end
 				end
 				q.since = nil
+				if act.grip and act.grip[q.l.name] and gap < 0.15 then box = if box then { math.min(box[1], p.X), math.max(box[2], p.X), math.min(box[3], p.Z), math.max(box[4], p.Z) } else { p.X, p.X, p.Z, p.Z } end -- лапа, которой он упёрся в вещь, тоже держит
 			end
 			q.p, q.vert = p, vert
 		end
@@ -220,7 +252,12 @@ local function measure(id, s, big, side, seed, opt)
 				local d, p, b = lab.gap(1, 10 + i)
 				if id == "drum" and d < 0 and p.Y > FLOOR + 0.8 and names[i] ~= "Top__Skin" and ((p - Decor.at(item.t).Position) * V3(1, 0, 1)).Magnitude < 4.1 then d = 0 end -- под шкурой пусто
 				stats.touch = math.min(stats.touch, d)
-				note("4 насквозь", -d, soft, t, if b then m.bones[b] .. " в " .. string.gsub(names[i], "__.*", "") else "")
+				local worn = pet.doing and pet.doing.scene.worn -- сцена надела эту часть на зверя: шапка на голове, коробка на морде
+				if worn and worn[string.gsub(names[i], "__.*", "")] and t > (worn.a or 0) and t < (worn.b or 99) + 1.7 then d = 0 end
+				local cup = if id == "bowl" and b then item.pieces[i].part.CFrame:PointToObjectSpace(p) else nil -- место в самой миске, она качается
+				local soup = cup and cup.Y > -1.4 and math.sqrt(cup.X ^ 2 + cup.Z ^ 2) < 2.35 and not string.find(m.bones[b :: any], "Leg") -- еда внутри стенок и над дном: морду и хобот в неё макают, лапу нет. Стенка и дно считаются как у любой вещи
+				if soup then d = math.min(0, d + 0.9) end
+				note(if t < 0 or t > long then "0 насквозь вне дела" else "4 насквозь", -d, soft, t, if b then m.bones[b] .. " в " .. string.gsub(names[i], "__.*", "") else "")
 			end
 			local low, b = lab.low(1)
 			if low then
@@ -322,6 +359,39 @@ if mode == "check" then
 	local parts = {} for k, v in count do table.insert(parts, `{k}: {v}`) end table.sort(parts)
 	print(string.format("прогонов %d, нарушений %d, %.0f с | %s", n, #rows, os.clock() - t0, table.concat(parts, "; ")))
 	for id, k in made do print("со сценой", id, k) end
+elseif mode == "skin" then -- поверхность вещей по высотам с шестнадцати сторон -> src/client/play/Skins.luau
+	local out = { "--!strict", "-- Где у вещи поверхность: шестнадцать сторон (угол от +z вещи к +x через 22,5 градуса), в строке расстояния от оси на высотах 0,25 0,75 1,25... в десятых долях, 0: пусто. Пишет tools/lab/run.sh skin вещь,вещь; читает Acts.", "return {" }
+	for _, id in string.split(WHAT, ",") do
+		local done = false
+		run(id, "storm_wolf", false, 0, 0, function(_, _, item)
+			if done then return false end
+			done = true
+			local n, at, rows = #pieces(item, id), Decor.at(item.t), {}
+			for j = 0, 15 do
+				local a, row = j * math.pi / 8, {}
+				local d, side = V3(math.sin(a), 0, math.cos(a)), V3(math.cos(a), 0, -math.sin(a))
+				for y = 0.25, Decor.items[id].h + 0.5, 0.5 do
+					local far = 0
+					for _, x in { -0.4, 0, 0.4 } do
+						local r = 9
+						while r > far do
+							local p = at * (d * r + side * x + V3(0, y, 0)) p = V3(p.X, FLOOR + y, p.Z)
+							local gap = 99
+							for i = 1, n do gap = math.min(gap, lab.near(p, 10 + i)) end
+							if gap < 0.04 then far = math.max(far, r) break end
+							r -= math.max(0.03, gap)
+						end
+					end
+					table.insert(row, math.round(far * 10))
+				end
+				table.insert(rows, '"' .. table.concat(row, " ") .. '"')
+			end
+			table.insert(out, `\t{id} = \{ {table.concat(rows, ", ")} \},`)
+			return false
+		end)
+	end
+	table.insert(out, "} :: { [string]: { string } }\n")
+	lab.write("src/client/play/Skins.luau", table.concat(out, "\n"))
 elseif mode == "hover" then -- позы парящих в покое: src/client/play/Hover.luau
 	local out = { "--!strict", "-- Где точки парящего, когда он висит в покое: от места зверя, в мерах модели (умножить на rig.scale). low: нижняя твёрдая точка. Пишет tools/lab/run.sh hover.", "return {" }
 	for _, s in species do
@@ -360,7 +430,7 @@ elseif mode == "trace" then
 		local d, p, b = lab.gap(1, 11)
 		local feet = {}
 		for _, l in a.b.legs do local g = pet.act.legs[l.name] if g then local set = m.at[if l.bones[3] ~= "" then l.bones[3] else l.bones[2]] local o = lab.low(1, set) table.insert(feet, (if g.on then "*" elseif g.u then "~" else ".") .. string.format("%.2f", o.Y - FLOOR)) end end
-		print(string.format("%.3f  y %.2f tau %s up %.2f %s | до вещи %.2f %s | вещь y %.2f s %.2f", t, pet.at.Position.Y - FLOOR, if a.tau then string.format("%.2f", a.tau) else "-", a.up or 0, table.concat(feet, " "), d, if b then m.bones[b] else "", item.pieces[1].part.Position.Y, item.pieces[1].part.Size.Y) .. string.format(" dip %.2f push %.2f lift %.2f", a.dip or 0, a.push or 0, 0) .. (if a.raise and a.raise > 0.02 then " raise " .. string.format("%.2f", a.raise) .. (function() local s = "" local base = pet.at.Position.Y for _, g in a.b.low do local n = pet.rig.index[g.name] local w = pet.rig.nodes[n].world local low = 99 for _, q in g.q do low = math.min(low, (w * q).Y - FLOOR) end if low < 0.05 then s ..= " " .. g.name .. string.format("%.2f", low) .. (if g.bend then "b" else "") end end return s end)() else ""))
+		print(string.format("%.3f  y %.2f tau %s up %.2f %s | до вещи %.2f %s | вещь y %.2f s %.2f", t, pet.at.Position.Y - FLOOR, if a.tau then string.format("%.2f", a.tau) else "-", a.up or 0, table.concat(feet, " "), d, if b then m.bones[b] else "", item.pieces[1].part.Position.Y, item.pieces[1].part.Size.Y) .. string.format(" dip %.2f push %.2f lift %.2f", a.dip or 0, a.push or 0, 0) .. (if a.raise and a.raise > 0.02 then " raise " .. string.format("%.2f", a.raise) .. (function() local s = "" local base = pet.at.Position.Y for _, g in a.b.low do local n = pet.rig.index[g.name] local w = pet.rig.nodes[n].world local low = 99 local at = pet.act.base:PointToObjectSpace(w.Position) local up = if pet.act.ground then pet.act.ground(at.X, at.Z) else 0 for _, q in g.q do low = math.min(low, (w * q).Y - FLOOR - up) end if low < 0.05 then s ..= " " .. g.name .. string.format("%.2f", low) .. (if g.bend then "b" else "") end end return s end)() else ""))
 	end)
 elseif mode == "strip" then
 	local s = pick(species, WHO)[1]
@@ -373,6 +443,7 @@ elseif mode == "strip" then
 	lab.sheet(TW * math.min(COL, many), TH * math.ceil(many / COL))
 	local i, cue, cam, mid = 0, "", nil, nil
 	run(WHAT, s, SIZE == "grown", num(5, 0), num(6, 0), function(t, pet, item, long, body)
+		fall(1 / HZ)
 		if t < from + i * step - 1e-3 or i >= many then return if i >= many then false else nil end
 		pose(pet)
 		if not cam then
@@ -389,6 +460,7 @@ elseif mode == "strip" then
 		end
 		lab.draw(1)
 		for j = 1, #pieces(item, WHAT) do lab.draw(10 + j) end
+		trinkets()
 		lab.shoot(TW * (i % COL), TH * (i // COL), TW, TH, cam, 38, FLOOR, mid)
 		table.insert(tags, string.format("%.2f%s", t, cue)) cue = ""
 		i += 1

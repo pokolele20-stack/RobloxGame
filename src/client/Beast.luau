@@ -1257,6 +1257,18 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		end
 		fold += o.fold
 		beat += (o.beat - beat) * jump
+		if act and act.soft and gaitName ~= "fly" and dt > 0 then -- кончик дошёл до снега: поднимается всё крыло от плеча, а не один кончик
+			local deep = 0
+			for _, g in b.low do
+				if g.bend and string.byte(g.name) == 87 then
+					deep = max(deep, g.fix)
+				end
+			end
+			local was = a.wingUp or 0
+			a.wingUp = was + (min(0.9, was + deep) - was) * (1 - exp(-dt * 12)) - (if deep < 0.01 then was * (1 - exp(-dt * 1.5)) else 0)
+			beat += a.wingUp :: number
+			fold += 0.4 * (a.wingUp :: number)
+		end
 		fold *= 1 - jump
 		local arm = settle("*wing", V3(beat, fold, 0))
 		for _, x in kind.Wing do
@@ -1939,7 +1951,11 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		a.melt *= exp(-dt * (if firm then 60 else 9))
 		melt = 1 - exp(-dt * 16) * a.melt
 	end
-	local play = act and act.face ~= nil and dt > 0
+	if act and act.face then
+		a.tame = 1.2 -- сцену оборвали: хвост и крылья ещё секунду идут, а не щёлкают на место
+	end
+	local play = act and dt > 0 and (a.tame or 0) > 0
+	a.tame = max(0, (a.tame or 0) - dt)
 	for _, node: any in rig.nodes do
 		local r = pose[node.name]
 		if r then
@@ -1955,7 +1971,8 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			elseif play and (string.sub(node.name, 1, 4) == "Tail" or b.gait ~= "fly" and string.sub(node.name, 1, 4) == "Wing") then -- в сцене хвост и тяжёлые крылья отстают, но не щёлкают
 				local want = CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z)
 				local _, angle = (node.rot:Inverse() * want):ToAxisAngle()
-				node.rot = if angle > 13 * dt then node.rot:Lerp(want, 13 * dt / angle) else want
+				local most = (if string.byte(node.name) == 84 then 13 else 7) * dt -- у крыла три сустава подряд: кончик идёт втрое быстрее
+				node.rot = if angle > most then node.rot:Lerp(want, most / angle) else want
 			elseif joints and joints[node.name] then
 				-- Суставы ног не щёлкают: резкий поворот за один кадр растягивается на два-три.
 				node.rot = node.rot:Lerp(CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z), soften)
