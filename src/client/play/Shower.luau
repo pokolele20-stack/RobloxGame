@@ -208,7 +208,7 @@ end
 -- Йети чешет спину о душ, как медведь о сосну: повернулся задом, сел и откинулся, трётся и скребёт пузо, со шкуры валит снег. Душ не выдержал и окатил. Встряхнулся.
 local function yeti(k: any, b: any): any
 	local t = 0.15 * Craft.notice(k)
-	local LEAN = 0.6
+	local LEAN = 0.27
 	k.straight = true -- лежит на вещи спиной, поворачивать его нельзя
 	local h = k:spin(t, 0, Craft.rump(k, LEAN) - 0.1, pi * 0.98 * k.dir) + 0.45
 	local rub = 0.95 + 0.4 * Craft.calm(k)
@@ -224,6 +224,10 @@ local function yeti(k: any, b: any): any
 	end)
 	k:cue(h, "thud", 0.9)
 	k:pose(h - 0.32, h, shot, shot + 0.3, { pitch = LEAN, hinge = -1, neck = 0.1, head = 0.12, shut = 1, jaw = -0.35 }) -- блаженство
+	k:raw(function(now: number, out: { [string]: Vector3 }) -- шкура на боках не метёт по снегу: прижата к душу
+		local u = hill(now, h - 0.4, h, shot, shot + 0.4)
+		out.CapeL, out.CapeR = V3(-0.55 * u, 0, 0), V3(-0.55 * u, 0, 0)
+	end)
 	k:curve(h - 0.3, shot + 0.25, "lift", function(now: number): number
 		return -0.05 * hill(now, h - 0.3, h, shot, shot + 0.25) + 0.035 * scrub(now)
 	end)
@@ -254,7 +258,7 @@ local function yeti(k: any, b: any): any
 	b:spray(on + 0.55, on + 1.1, 0.16, function()
 		return b:tip("back")
 	end, 6, "snow", { speed = 10 + 0.5 * k.h, spread = 90 })
-	k:finish(k:go(on + 0.7, 0, 0.06 * k.h, pi * 0.6 * k.dir, 1.3)) -- отошёл от душа и только тогда разворачивается
+	k:finish(k:go(on + 1.05, 0, 0.06 * k.h, pi * 0.6 * k.dir, 1)) -- отошёл от душа и только тогда разворачивается
 	return Bow.done(k)
 end
 

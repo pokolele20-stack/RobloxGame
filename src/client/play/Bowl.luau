@@ -515,12 +515,28 @@ end
 local function giant(k: any, b: any): any
 	local t = Craft.notice(k)
 	local c = k:at(0, 0, 0)
-	local m = Craft.bump(k, t, { y = SOUP + 0.45, depth = 1.3, ways = { "nose", "chin", "brow" }, hold = 0.35, soft = 1.2 })
+	local way = { y = SOUP + 0.45, depth = 1.3, ways = { "nose", "chin", "brow" }, hold = 0.35, soft = 1.2 }
+	local hop = Craft.find(k, way).cost > 9 and #k.legs > 2 -- шеей до миски не нагнуться: топнул, и миска сама прыгнула ему на морду
+	local m, thud = nil :: any, 0
+	if hop then
+		local go = Craft.walk(k, t, Craft.room(k, 0, 0, 0.5))
+		thud = go + 0.75
+		k:rear(go + 0.05, thud - 0.25, thud, 0.36)
+		k:cue(thud, "thud", 1.5)
+		k:snow(thud, V3(0, 0, k:last()[3] - 0.25 * k.h), 0.25 * k.h, 1)
+		k:look(thud, "", 0)
+		k:pose(thud - 0.1, thud + 0.05, thud + 0.4, thud + 0.5, { neck = -0.08, ears = 0.6 })
+		m = { hit = thud + 0.55, free = thud + 0.7 }
+	else
+		m = Craft.bump(k, t, way)
+	end
 	local h = m.hit
 	local up = m.free + 0.7
 	local off = up + 1.25
 	local land = off + 0.55
-	b:burst(h, V3(0, SOUP, c.Z), 18, "food", { speed = 15 })
+	b:burst(h, function()
+		return b:bite()
+	end, 18, "food", { speed = 15 })
 	k:cue(h, "spout", 0.5)
 	k:cue(h + 0.15, "chomp", 1)
 	local rest = CF(c.X, 0, c.Z)
@@ -533,9 +549,13 @@ local function giant(k: any, b: any): any
 	local last: CFrame? = nil
 	k:toy("Body", function(now: number): (CFrame, Vector3?)
 		local at = rest
-		if now > h and now < off then
+		if hop and now > thud and now <= h then -- летит вверх дном на морду
+			local u = (now - thud) / (h - thud)
+			local to = worn()
+			at = CF(rest.Position:Lerp(to.Position, u) + V3(0, 0.1 * k.h * 4 * u * (1 - u), 0)) * rest.Rotation:Lerp(to.Rotation, ease(u))
+		elseif now > h and now < off then
 			last = worn()
-			at = rest:Lerp(last :: CFrame, ease((now - h - 0.1) / 0.3))
+			at = if hop then last :: CFrame else rest:Lerp(last :: CFrame, ease((now - h - 0.1) / 0.3))
 		elseif now >= off and now < land + 1 then
 			local u = min(1, (now - off) / (land - off))
 			last = last or worn()
@@ -562,7 +582,7 @@ local function giant(k: any, b: any): any
 	k:finish(max(land + 0.35, Craft.back(k, off + 0.25)))
 	local scene = Bow.done(k)
 	local rate = scene.ended / k.ended -- длинную сцену основа играет живее
-	scene.worn = { Body = true, a = h * rate, b = land * rate }
+	scene.worn = { Body = true, a = (if hop then h - 0.15 else h) * rate, b = land * rate }
 	return scene
 end
 
