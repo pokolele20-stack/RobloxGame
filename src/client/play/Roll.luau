@@ -7,13 +7,13 @@ local pi, min, max, sin, cos, abs, clamp, sqrt, exp = math.pi, math.min, math.ma
 local ease, hill, ring = Kit.ease, Kit.hill, Kit.ring
 
 type Ball = {
-	r: number, c: Vector3, legs: { any }, dents: { any },
-	roll: (number, number, Vector3, string?) -> number, fly: (number, Vector3, number, number?) -> number, dent: (number, Vector3, number) -> (), at: (number) -> (Vector3, CFrame), flat: ((number) -> number)?, drift: ((number) -> Vector3)?,
+	r: number, c: Vector3, legs: { any }, dents: { any }, free: { any },
+	roll: (number, number, Vector3, string?) -> number, fly: (number, Vector3, number, number?) -> number, dent: (number, Vector3, number) -> (), home: () -> (), at: (number) -> (Vector3, CFrame), flat: ((number) -> number)?, drift: ((number) -> Vector3)?,
 }
 -- Мяч живёт отрезками: покатился, полетел. Поворот считается из пройденного пути. at(t): середина в осях сцены и поворот.
-local function ball(k: any, r: number): Ball
+local function ball(k: any, r: number, skip: string?): Ball
 	local c = k:at(0, r, 0)
-	local o: any = { r = r, c = c, legs = {}, dents = {} }
+	local o: any = { r = r, c = c, legs = {}, dents = {}, free = {} } -- free: { от, до }, тело его не толкает: едут верхом, держат, лапа на нём
 	local function last(): Vector3
 		local n = #o.legs
 		return if n > 0 then o.legs[n].to else c
@@ -30,6 +30,9 @@ local function ball(k: any, r: number): Ball
 		local up, down = sqrt(2 * (top - from.Y) / Kit.G), sqrt(2 * (top - to.Y) / Kit.G)
 		table.insert(o.legs, { a = a, time = up + down, from = from, to = to, v = up * Kit.G, spin = spin or 0 })
 		return a + up + down
+	end
+	function o.home()
+		o.legs[#o.legs].home = true
 	end
 	-- Вмятина: удар в сторону dir силой amp, мяч дрожит.
 	function o.dent(a: number, dir: Vector3, amp: number)
@@ -58,6 +61,9 @@ local function ball(k: any, r: number): Ball
 			if q.spin and q.spin ~= 0 then
 				turn = A(2 * pi * q.spin * s, 0, 0) * turn
 			end
+			if q.home then -- последний отрезок: доворачивается как стоял
+				turn = turn:Lerp(CFrame.identity, s)
+			end
 		end
 		if o.drift then
 			local d = o.drift(t)
@@ -69,8 +75,45 @@ local function ball(k: any, r: number): Ball
 		return p, turn
 	end
 	local own = k.thing
+	-- Лёгкий: любая часть тела отодвигает его от себя, потом он закатывается обратно.
+	local skin = Touch.skin(k, skip)
+	local push, before, R = Vector3.zero, nil :: number?, r + 0.15
+	local function shove(t: number, p: Vector3): Vector3
+		local dt = if before then clamp(t - before, 0, 0.05) else 1 / 60
+		before = t
+		push *= exp(-dt * 4)
+		for _, q in o.free do
+			if t > q[1] and t < q[2] then
+				push *= exp(-dt * 12)
+				return push
+			end
+		end
+		skin.fresh()
+		local away = (p - k.path(t).at.Position) * V3(1, 0, 1)
+		away = if away.Magnitude > 0.1 then away.Unit else V3(0, 0, -1)
+		if p.Y > r + 0.4 then
+			away = (away + V3(0, 0.6, 0)).Unit
+		end
+		for _ = 1, 2 do
+			local most = 0
+			for _, v in skin.list do
+				local q = p + push - v
+				if q:Dot(q) < R * R then
+					local along = q:Dot(away)
+					most = max(most, sqrt(max(0, along * along + R * R - q:Dot(q))) - along)
+				end
+			end
+			push += away * min(most, 1.2 * r)
+		end
+		return push
+	end
 	k:toy("Ball", function(t: number): (CFrame, Vector3?)
 		local p, turn = o.at(t)
+		local d = shove(t, p)
+		if d.Magnitude > 1e-3 then
+			p += d
+			turn = CFrame.fromAxisAngle(V3(d.Z, 0, -d.X) / max(1e-3, (d * V3(1, 0, 1)).Magnitude), (d * V3(1, 0, 1)).Magnitude / r) * turn
+		end
 		local size = Vector3.one
 		for _, q in o.dents do -- сплющило вдоль удара, раздало поперёк, качается
 			local u = t - q[1]
@@ -112,18 +155,41 @@ end
 local function keepy(k: any, o: Ball, point: string): any
 	local r, c = o.r, o.c
 	local t = k:notice(true)
-	local tip = k:tip(point)
+	local tip = if k.air then k:now(point) else k:tip(point)
 	local horns = k.kind == "hoof" or k.s == "lava_babirusa" or k.s == "frost_narwhal"
-	local tilt = if point ~= "nose" then 0.25 elseif horns then 1.05 else 0.7 -- мяч лежит спереди и сверху
+	local tilt = if point ~= "nose" then 0.25 elseif horns then 1.3 else 0.8 -- мяч лежит спереди и сверху
 	local high = max(tip.Y * (if point == "nose" then 0.96 else 0.8), 1.8)
 	local low = V3(c.X, max(0.7, r * 0.55), c.Z + r * 0.9)
-	local _, z = k:stand(point, V3(c.X, clamp(tip.Y * 0.55, low.Y, 5), low.Z), 0, 0.92)
-	if #k.legs > 0 and not k.air then
-		z = max(z, c.Z + r * 0.55 + 0.3 - min(0, k.foot.toe))
+	local leg = if #k.legs >= 2 and not k.air and k.kind ~= "tent" then k:front(k.dir) else nil
+	local x, z, on = c.X, 0, 0
+	if k.air then -- подныривает под него
+		local dive = max(-k:room(), low.Y - tip.Y)
+		local nod = clamp((tip.Y + dive - low.Y) / max(1, -tip.Z), 0, 0.7)
+		z = low.Z - tip.Z * (1 - 0.3 * nod)
+		on = t + 0.75
+		k:wait(t)
+		k:glide(on - 0.06, x, dive + 0.35 * nod * k.body.back, z)
+		k:pose(on - 0.55, on - 0.08, on + 0.01, on + 0.3, { pitch = -nod, tail = 0.3 })
+		k:glide(on + 0.35, x, 0, z)
+	elseif leg then -- подкинул ступнёй
+		x = c.X - leg.a.X * 0.6
+		z = c.Z + r + 0.3 * k.len + max(0, k.foot.front - k.foot.toe) * 0.5 - k.foot.front
+		on = max(t + 0.35, walk(k, t - 0.15, x, z, 0.9, 0.8) + 0.4)
+		k:paw(leg, on - 0.36, on + 0.42, {
+			{ on - 0.12, V3(c.X, 0.22 * k.len, z + leg.a.Z + 0.4 * k.len), 0.5 }, { on, V3(c.X, min(0.5 * r, 0.3 * k.len), c.Z + r * 0.95), -0.3, hit = true }, { on + 0.12, V3(c.X, 0.45 * k.len, c.Z + r * 0.75), -0.7 },
+		})
+		k:pose(on - 0.34, on - 0.12, on - 0.05, on + 0.12, { slide = 0.03, neck = -0.14, head = -0.06, ears = 0.4, pitch = -0.02 })
+		k:pose(on - 0.04, on + 0.08, on + 0.12, on + 0.3, { slide = -0.02, neck = 0.1, pitch = 0.05, tail = 0.4 })
+	else
+		_, z = k:stand(point, V3(c.X, low.Y, low.Z), 0, 0.85)
+		if #k.legs > 0 then
+			z = max(z, c.Z + r * 0.55 + 0.3 - min(0, k.foot.toe))
+		end
+		on = max(t + 0.35, walk(k, t - 0.15, c.X, z, 0.9, 0.8) + 0.12)
 	end
-	local on = max(t + 0.35, walk(k, t - 0.15, c.X, z, 0.9, 0.8) + 0.12)
-	local spot = V3(c.X, high, z + tip.Z - 0.1) -- где нос встречает мяч
-	local seat = V3(0, r * cos(tilt), -r * sin(tilt))
+	local spot = V3(x, high, z + tip.Z - 0.1) -- где нос встречает мяч
+	local dir = V3(0, cos(tilt), -sin(tilt))
+	local seat = dir * (if point == "nose" then Touch.clear(k, k:tip(point), dir, r, r + 0.4 * k.h) else r)
 	local hits = {}
 	local at = o.fly(on, spot + seat, 1 + 0.06 * k.h, 0.3)
 	table.insert(hits, { at, 0 })
@@ -162,10 +228,12 @@ local function keepy(k: any, o: Ball, point: string): any
 		end
 		return spot + V3(dx, y, 0)
 	end
-	k:touch(point, on - 0.45, on - 0.04, on, on + 0.01, function(now: number): Vector3
-		return low + V3(0, -0.3 + 0.5 * ease((now - on + 0.12) / 0.12), 0)
-	end, 0.95)
-	k:touch(point, on - 0.02, flyTo - 0.06, hold, hold + 0.35, nose, 0.95)
+	if not leg then
+		k:touch(point, on - 0.45, on - 0.04, on, on + 0.01, function(now: number): Vector3
+			return low + V3(0, -0.3 + 0.5 * ease((now - on + 0.12) / 0.12), 0)
+		end, 1.3)
+	end
+	k:touch(point, if leg then flyTo - 0.3 else on - 0.02, flyTo - 0.06, hold, hold + 0.35, nose, 0.95)
 	-- Держит: мяч едет вместе с носом.
 	o.legs[#o.legs].to = nose(catch) + seat
 	local before = o.at
@@ -190,7 +258,8 @@ local function keepy(k: any, o: Ball, point: string): any
 	end)
 	-- Стряхнул на место.
 	table.insert(o.legs, { a = hold - 1e-3, time = 1e-3, from = nose(hold) + seat, to = nose(hold) + seat, how = "soft" })
-	local drop = o.fly(hold, c, 0.5 + 0.03 * k.h, -0.6)
+	local drop = o.fly(hold, c, 0.5 + 0.03 * k.h)
+	o.home()
 	k:pose(hold - 0.12, hold, hold + 0.04, hold + 0.35, { neck = -0.12, head = -0.16, lift = -0.03 })
 	o.dent(drop, V3(0, 1, 0), 0.28)
 	local two = o.fly(drop + 0.02, c, 0.5)
@@ -261,7 +330,8 @@ local function bat(k: any, o: Ball): any
 	k:cue(bonk, "peck", 1)
 	o.dent(bonk, V3(0, 1, 0), 0.2)
 	k:pose(bonk - 0.01, bonk + 0.06, bonk + 0.12, bonk + 0.5, { neck = -0.24, lift = -0.09, ears = -0.9, shut = 1, tail = 0.8, jaw = -0.2 })
-	local down = o.fly(bonk, c, 1.1, 0.7)
+	local down = o.fly(bonk, c, 1.1)
+	o.home()
 	o.dent(down, V3(0, 1, 0), 0.2)
 	k:cue(down, "thud", 0.4)
 	k:look(down, "thing", 0.95)
@@ -274,37 +344,77 @@ end
 -- Едет верхом: залез, перебирает лапами, мяч под ним ходит вперёд и назад
 ---------------------------------------------------------------------------
 local function ride(k: any, o: Ball, hug: boolean?): any
-	local r, c = o.r, o.c
+	local r, c, home = o.r, o.c, o.c
 	local t = k:notice(true)
-	local top = 2 * r
+	local still = r < 2
+	if still then -- на макушке кома рукавичка: толкнул вбок, она ушла на ось и под лапы больше не попадает
+		local d = if Kit.free(k.info, c.X + k.dir * r * pi / 2, c.Z - k.foot.mid, 0) then k.dir else -k.dir
+		local on = max(0.4, t + 0.15)
+		k:touch("nose", on - 0.3, on, on + 0.02, on + 0.3, c + V3(-d * r * 0.7, 0.35 * r, r * 0.6), 0.95)
+		k:pose(on - 0.12, on - 0.01, on + 0.02, on + 0.2, { look = -0.2 * d, neck = -0.05, slide = -0.02 })
+		c += V3(d * r * pi / 2, 0, 0)
+		k:cue(on, "peck", 0.4)
+		t = o.roll(on, 0.5, c, "kick") - 0.12
+	end
+	-- Лапы собраны на макушке. Стоит на столько ниже верха, на сколько шар под ними уже скруглился.
+	local fit = clamp(0.5 * r / max(0.1, k.foot.half, k.foot.wide), 0.25, 1)
+	local drop = r - sqrt(r * r - min(0.8 * r, fit * V3(k.foot.wide, 0, k.foot.half).Magnitude) ^ 2)
+	local top = 2 * r - 0.85 * drop
 	local on = k:leap(max(0.4, t), c.X, c.Z - k.foot.mid, top, 1.2 + 0.06 * k.h, 0)
 	local off = max(on + 1.4, k.long - (if hug then 3.3 else 1.7))
 	local w = 2 * pi * (if k.fan then 0.62 else 0.55)
 	local reach = min(1.5, 0.45 * r) * (if k.fan then 1.25 else 1)
-	o.drift = function(now: number): Vector3
+	local function drift(now: number): Vector3
 		local s = hill(now, on + 0.1, on + 0.9, off - 0.5, off - 0.05)
-		return V3(0.35 * reach * sin(w * 0.5 * (now - on) + 1) * s, 0, reach * sin(w * (now - on)) * s)
+		return V3(if still then 0 else 0.35 * reach * sin(w * 0.5 * (now - on) + 1) * s, 0, reach * sin(w * (now - on)) * s)
 	end
-	local fit = clamp(0.5 * r / max(0.1, k.foot.half, k.foot.wide), 0.25, 1)
-	k:tuck(on - 0.3, on - 0.03, off, off + 0.25, fit)
-	o.dent(on, V3(0, 1, 0), min(0.3, 0.1 + 0.012 * k.h))
+	o.drift = drift
+	table.insert(o.free, { on - 0.2, off + 0.3 })
+	o.dent(on, V3(0, 1, 0), min(0.2, 0.08 + 0.008 * k.h))
 	k:cue(on, "thud", 0.5)
-	local function shape(x: number, z: number, now: number): number -- верх шара под лапой
-		local p = o.at(now)
-		local q = k.info.spot:Inverse() * V3(x, 0, z)
-		local d2 = (q.X - p.X) ^ 2 + (q.Z - p.Z) ^ 2
+	local function shape(p: Vector3, x: number, z: number): number -- верх шара
+		local d2 = (x - p.X) ^ 2 + (z - p.Z) ^ 2
 		return if d2 < r * r then p.Y + sqrt(r * r - d2) else 0
+	end
+	-- Перебирает лапами: стоящая едет вместе с поверхностью, другая переступает ей навстречу.
+	local beat = if #k.legs == 2 then 0.36 else 0.44
+	for i, l in k.legs do
+		local own = V3(l.a.X * fit, 0, (l.a.Z - k.foot.mid) * fit)
+		local shift = if (l.side > 0) == (l.front or #k.legs == 2) then 0 else 0.5
+		local function put(n: number): (number, number, Vector3) -- шаг номер n: когда встала, когда сняла, половина пути за опору
+			local a = on + (n + shift) * beat
+			return a, a + 0.62 * beat, (drift(a + 0.62 * beat) - drift(a)) / 2
+		end
+		local function foot(now: number): Vector3
+			local n = math.floor((now - on) / beat - shift)
+			local a, b, half = put(n)
+			local rel, up
+			if now <= b or now > off - 0.12 then
+				rel, up = drift(min(now, b)) - drift(a) - half, 0
+			else
+				local _, _, next = put(n + 1)
+				local u = (now - b) / (0.38 * beat)
+				local calm = hill(now, on + 0.1, on + 0.35, off - 0.45, off - 0.2)
+				rel, up = half:Lerp(-next, ease(u)), 0.17 * k.len * sin(pi * u) * calm
+			end
+			local p = o.at(now)
+			local x, z = p.X + own.X + rel.X, p.Z + own.Z + rel.Z
+			return V3(x, max(shape(p, x, z), p.Y + 0.5 * r) + up, z)
+		end
+		local tilt = -0.7 * own.Z / r
+		k:paw(l, on - 0.16, off + 0.2, { { on - 0.01, foot, tilt }, { off, foot, tilt } })
+		local _ = i
 	end
 	k.floor = function(): number
 		return top
 	end
 	k.dip = function(x: number, z: number, now: number): number
-		return if now < on - 0.25 or now > off + 0.2 then top else top - shape(x, z, now)
+		local q = k.info.spot:Inverse() * V3(x, 0, z)
+		return if now < on - 0.25 or now > off + 0.2 then top else top - shape(o.at(now), q.X, q.Z)
 	end
-	local drop = r - sqrt(max(0, r * r - (fit * max(k.foot.half, k.foot.wide)) ^ 2))
 	k.over = function(now: number, p: any)
-		if now > on and now < off + 0.02 then
-			p.at = CF((o.drift :: any)(now) - V3(0, drop * ease((now - on) / 0.15) * 0.9, 0)) * p.at
+		if now > on and now < off then
+			p.at = CF(drift(now)) * p.at
 		end
 	end
 	-- Равновесие: мяч вперёд, тело назад, хвост и крылья ловят.
@@ -346,11 +456,13 @@ local function ride(k: any, o: Ball, hug: boolean?): any
 		k:curve(arm, to, "roll", function(now: number): number -- качает его
 			return 0.08 * sin(6 * (now - arm)) * hill(now, arm + 0.1, arm + 0.4, to - 0.2, to)
 		end)
-		o.roll(to + 0.15, 0.4, c, "soft")
+		o.roll(to + 0.1, 0.75, home, "soft")
+		o.home()
 		k:finish(to + 0.1)
 	else
 		o.roll(off + 0.02, 0.45, c + V3(0, 0, -min(1.2, 0.35 * r)), "kick")
-		o.roll(off + 0.52, 0.8, c, "soft")
+		o.roll(off + 0.52, 0.8, home, "soft")
+		o.home()
 		k:finish(down + k.body.set * 0.7 + 0.1)
 	end
 	return k:done()
@@ -416,19 +528,20 @@ local function squish(k: any, o: Ball): any
 	local on = max(t + 0.4, walk(k, t - 0.15, c.X - d * abs(leg.a.X) * 0.75, z, 0.8, 0.9) + 0.45)
 	local n = if k.long > 6.2 then 2 else 1
 	local slam = on + 0.55 * n + 0.35
+	table.insert(o.free, { on - 0.1, slam + 1.2 })
 	o.drift = function(now: number): Vector3
 		return V3(0, 0, -0.7 * sin(2 * pi * (now - on) / 0.55) * hill(now, on, on + 0.12, on + 0.55 * n - 0.1, on + 0.55 * n))
 	end
 	local function pat(now: number): Vector3
-		return V3(c.X, 2 * r + 0.05, o.at(now).Z)
+		return V3(c.X, 3.85, o.at(now).Z)
 	end
 	local up = slam + 0.85
 	o.flat = function(now: number): number
-		return if now < slam then 0.72 * ease((now - slam + 0.07) / 0.07) elseif now < up then 0.72 else 0.72 * (1 - ease((now - up) / 0.12))
+		return if now < slam then 0.72 * ease((now - slam + 0.07) / 0.07) elseif now < up + 0.1 then 0.72 else 0.72 * (1 - ease((now - up - 0.1) / 0.1))
 	end
-	local pancake = V3(c.X, 2 * r * 0.28 + 0.05, c.Z)
+	local pancake = V3(c.X, 1.15, c.Z)
 	k:paw(leg, on - 0.5, up + 0.55, {
-		{ on - 0.05, pat, -0.2 }, { on + 0.55 * n, pat, -0.2 }, { slam - 0.14, V3(c.X, 2 * r + 0.3 * k.len, c.Z + 0.4), -0.6 }, { slam, pancake, 0, hit = true }, { up - 0.02, pancake, 0 }, { up + 0.2, V3(c.X, 2 * r + 0.25 * k.len, c.Z + 0.9), -0.5 },
+		{ on - 0.05, pat, -0.2 }, { on + 0.55 * n, pat, -0.2 }, { slam - 0.14, V3(c.X, 3.8 + 0.3 * k.len, c.Z + 0.4), -0.6 }, { slam, pancake, 0, hit = true }, { up - 0.02, pancake, 0 }, { up + 0.16, V3(c.X + d * (r + 0.12 * k.len + 0.6), 1.2 + 0.12 * k.len, c.Z + 0.5), -0.4 },
 	})
 	for i = 0, n - 1 do -- катает всем плечом
 		local a = on + 0.55 * i
@@ -444,12 +557,13 @@ local function squish(k: any, o: Ball): any
 	local nose = k:tip("nose")
 	local peep = V3(c.X, clamp(nose.Y * 0.72, 4, 7), min(z + nose.Z + 1, c.Z + 3))
 	k:touch("nose", up - 0.4, up, up + 0.24, up + 0.4, peep, 0.85)
-	local shot = up + 0.1
+	local shot = up + 0.17
 	local bonk = o.fly(shot, peep + V3(0, -r * 0.6, -r * 0.8), 0.4, 1)
 	k:cue(shot, "toss", 0.8)
 	o.dent(bonk, V3(0, 1, 1), 0.2)
 	k:cue(bonk, "peck", 1)
 	local down = o.fly(bonk, c, 1.6, 1)
+	o.home()
 	o.dent(down, V3(0, 1, 0), 0.24)
 	k:cue(down, "thud", 0.5)
 	k:pose(bonk - 0.01, bonk + 0.1, bonk + 0.2, bonk + 0.6, { neck = 0.32, head = 0.2, pitch = 0.09, slide = 0.05, ears = -0.8, shut = 0.9, tail = 0.4 })
@@ -462,7 +576,7 @@ local function point(k: any): string
 end
 return {
 	snowball = function(k: any): any
-		local o = ball(k, 1.5)
+		local o = ball(k, 1.5, "Leg")
 		local kind = k.kind
 		if k.fan and not k.big then
 			return ride(k, o, true)
@@ -476,7 +590,7 @@ return {
 		return keepy(k, o, point(k))
 	end,
 	ball = function(k: any): any
-		local o = ball(k, 3.2)
+		local o = ball(k, 3.2, if k.kind == "tent" then "Tent" else nil)
 		local kind = k.kind
 		if k.big or k.air or k.s == "void_tarasque" then
 			return keepy(k, o, point(k))

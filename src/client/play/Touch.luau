@@ -57,6 +57,28 @@ function Touch.skin(k: any, skip: string?): Skin
 	return { list = out, fresh = fresh }
 end
 
+-- На сколько отодвинуть шар радиуса r от точки from по направлению dir, чтобы голова в покое его не задевала (рога, чёлка, глаза).
+function Touch.clear(k: any, from: Vector3, dir: Vector3, r: number, most: number): number
+	local far = r
+	for bone, list in hull(k.s) do
+		local i = k.rig.index[bone]
+		if i and not string.find(bone, "Leg") and not string.find(bone, "Wing") and not string.find(bone, "Tail") then
+			for _, p in list do
+				local q = k.rig.nodes[i].home + p * k.rig.scale - from
+				local along = q:Dot(dir)
+				local off = q:Dot(q) - along * along
+				if off < r * r then
+					local need = along + sqrt(r * r - off)
+					if need < most then
+						far = max(far, need)
+					end
+				end
+			end
+		end
+	end
+	return far
+end
+
 -- Столб на пружине. pivot: ось внизу (оси сцены), long: высота от оси, r: радиус. lean(t): куда он сам хочет стоять (синусы наклона по x и z), nil: прямо.
 export type Rod = { a: Vector3, v: Vector3, at: (number) -> Vector3, spot: (number, Vector3) -> Vector3, turn: (number, Vector3?) -> CFrame, kicks: { any }, catch: { any } }
 function Touch.rod(k: any, pivot: Vector3, long: number, r: number, skin: Skin?, lean: ((number) -> Vector3)?, stiff: number?, calm: number?): Rod
