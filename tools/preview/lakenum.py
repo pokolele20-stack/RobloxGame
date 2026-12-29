@@ -43,7 +43,7 @@ if men > 1:
         for m in range(1, men):
             Q = {k: M(v) for k, v in f['men'][m].items() if k != 'HumanoidRootPart'}
             D += [(d, T[i], a + '/' + b) for a in A[i] for b in Q if 'Hand' not in a and 'Hand' not in b for d in [deep(A[i][a], Q[b])] if d > .02]
-        if kinds[i] == 'ring':
+        if kinds[i].startswith('ring'):
             n_ = men; g = []
             B = [{k: M(v) for k, v in q.items()} for q in f['men']]
             def hand(b, s): return b[s + 'Hand' if s + 'Hand' in b else s + ' Arm']

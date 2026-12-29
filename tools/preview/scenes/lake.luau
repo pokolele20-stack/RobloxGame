@@ -1,4 +1,5 @@
 -- Ледяное озеро, настоящий код Lake внутри лагеря: SCENE=lake strip.sh solo_film. Вид: film (камера игры за спиной), side, top, near, wide.
+-- hold2..4: за руки как по сети: настоящий сервер озера, связь 0,06 с туда и 0,06–0,14 обратно, друг виден на 0,15 с позже и рывками. _mine: руку протянул я, _tall: рост 0.8 и 1.15.
 -- solo: въехал через ворота, разгон, вираж, стоп. swallow, leap, spin: ласточка, прыжок, вращение на звезде. fall1..3, ring2..4, fish1..3 (_two: у лунки двое, _quit: спрыгнул, _quit_at90: на девятой секунде), _r6, _small, _hz24, _hz60, _phone.
 local arg = "--ARG"
 local what, view = string.match(arg, "^(%w+)_(%a+)")
@@ -40,7 +41,7 @@ local function human(hexes, r6)
 	return m
 end
 if string.find(arg, "_r6") then real:Destroy() real = human({ Head = "F5CD30", LeftArm = "F5CD30", RightArm = "F5CD30", Torso = "1D74D8", LeftLeg = "8FC63D", RightLeg = "8FC63D" }, true) end
-if string.find(arg, "_small") then real:ScaleTo(0.8) end
+if string.find(arg, "_small") or string.find(arg, "_tall") then real:ScaleTo(0.8) end
 real.Name = "Me" real.Parent = WS me.Character = real
 ready(real)
 local COATS = { { "E0453A", "3A3F63", "F1C6A0" }, { "7A3FD0", "2B2B4A", "9A6A44" }, { "FFB02E", "2E6E4E", "FFD8A8" } }
@@ -204,6 +205,74 @@ elseif string.sub(what, 1, 4) == "ring" then
 	-- чужих в игре ведёт сеть
 	local go = {} for i, p in list do if p ~= me then local a, v = Rules.fling(r, i, now) go[p] = { a, v } end end
 	for _ = 1, math.floor(1.5 * hz) do for p, q in go do local rt = p.Character.HumanoidRootPart q[1] += q[2] / hz rt.CFrame = CFrame.new(AT.X + q[1].X, rt.Position.Y, AT.Z + q[1].Z) * rt.CFrame.Rotation end step(STEP) snap() end
+elseif string.sub(what, 1, 4) == "hold" then
+	local n = tonumber(string.sub(what, 5)) or 2
+	local G = game:GetService("ServerScriptService").Server.Game
+	local Srv, P, Runs, Duels, Drill = require(G.Lake), require(G.Profile), require(G.Runs), require(G.Duels), require(G.Drill)
+	local rnd, wire, seenAt, truth = Random.new(5), {}, {}, {}
+	local function later(sec, f) table.insert(wire, { now + sec, f }) end
+	P.get = function() return { Intro = true, Settings = {} } end
+	Runs.where, Duels.busy, Drill.busy, Srv.now, Srv.roll = function() end, function() return false end, function() return false end, function() return now end, function() return 0.9 end
+	Srv.place = function(p) return if truth[p] then AT + V3(truth[p].x, 3.5, truth[p].z) else p.Character.HumanoidRootPart.Position end
+	Srv.pace = function(p) return if truth[p] then V3(truth[p].vx, 0, truth[p].vz) else Lake.all[p].go end
+	local last = 0
+	-- Все строки одного мига приходят вместе и по порядку, но с дрожью.
+	local pack_ = {}
+	local function sent(p, k, v) if #pack_ == 0 then last = math.max(last, now + 0.06 + 0.08 * rnd:NextNumber() ^ 2) local list, at = pack_, last table.insert(wire, { at, function() for _, q in list do q[1].attrs[q[2]] = q[3] end end }) end table.insert(pack_, { p, k, v }) end
+	local list = { me }
+	local start = { { 9, 15, 2.2 }, { -5, 25, 0.5 }, { 16, 24, -0.6 } }
+	for i = 2, n do
+		local p, m = guest(i - 1, if string.find(arg, "_tall") then 1.15 else ({ 0.86, 1.1, 0.95 })[i - 1])
+		local q = start[i - 1] stand(m, q[1], q[2], q[3]) table.insert(list, p)
+		truth[p] = Rules.skate(q[1], q[2], if i == 2 then -3 else 0, 0, q[3]) seenAt[p] = {}
+	end
+	for _, p in list do p.SetAttribute = function(_, k, v) sent(p, k, v) end end
+	local real_ = Net.Send
+	Net.Send = function(name) later(0.06, function() if name == "Lake.Hand" then Srv.hand(me) elseif name == "Lake.Push" then Srv.push(me) elseif name == "Lake.Leave" then Srv.leave(me) end end) end
+	local want = {}
+	local flew = {}
+	local function net()
+		pack_ = {}
+		for i = #wire, 1, -1 do if wire[i][1] <= now then table.sort(wire, function(a, b) return a[1] > b[1] end) break end end
+		while #wire > 0 and wire[#wire][1] <= now do table.remove(wire)[2]() end
+		Srv.tick()
+		for p, s in truth do
+			local m = Rules.read(p.attrs.Lake)
+			local tied = m and m.kind == "ring"
+			if m and m.kind == "fling" and flew[p] ~= m.at then
+				flew[p] = m.at
+				local at = Lake.all[p] and Lake.all[p].shown.Position - AT or V3(s.x, 0, s.z)
+				truth[p] = Rules.skate(at.X, at.Z, m.a, m.b, s.yaw) s = truth[p]
+			end
+			if not tied then local w = want[p] or V3() Rules.slide(s, w.X, w.Z, STEP) end
+			-- пакет раз в 0,05 с, показ на 0,15 позже, каждый пятый пропал: между соседними Roblox ведёт ровно
+			if math.floor(now * hz + 0.5) % 2 == 0 and rnd:NextNumber() > 0.2 then table.insert(seenAt[p], { now, s.x, s.z, s.yaw }) end
+			local was, new = nil, nil
+			for _, h in seenAt[p] do if h[1] <= now - 0.15 then was = h elseif not new then new = h end end
+			if was and not tied then
+				new = new or was
+				local r, u = p.Character.HumanoidRootPart, if new == was then 0 else (now - 0.15 - was[1]) / (new[1] - was[1])
+				r.CFrame = CFrame.new(AT.X + was[2] + (new[2] - was[2]) * u, r.Position.Y, AT.Z + was[3] + (new[3] - was[3]) * u) * CFrame.Angles(0, was[4] + Rules.near(was[4], new[4]) * u, 0)
+			end
+			if #seenAt[p] > 20 then table.remove(seenAt[p], 1) end
+		end
+	end
+	local base = step
+	step = function(dt) net() base(dt) end
+	local friend = list[2]
+	stand(real, -20, 11, -math.pi / 2)
+	fixed = V3(2, 0, 14)
+	stick = V3(1, 0, 0.1)
+	warm(0.2)
+	Srv.hand(if string.find(arg, "_mine") then me else friend)
+	local function gap() return ((Lake.all[me].shown.Position - Lake.all[friend].shown.Position) * V3(1, 0, 1)).Magnitude end
+	for _ = 1, 60 do run(STEP) if gap() < 11 then break end end
+	if string.find(arg, "_mine") then Srv.hand(friend) else Net.Send("Lake.Hand") end
+	run(0.3)
+	local m = Srv.busy[me] and Srv.busy[me].ring if m then fixed = V3(m.ring.x, 0, m.ring.z) end
+	run(0.9)
+	for i = 1, 8 do run(0.25) Srv.push(friend) run(0.25) if n > 2 and i == 3 then Srv.hand(list[3]) end if n > 3 and i == 4 then Srv.hand(list[4]) end if n > 2 and i == 6 then Srv.leave(list[3]) end end
+	stick = V3() run(0.3) Lake.jump() run(1.4)
 elseif string.sub(what, 1, 4) == "fish" then
 	local kind = tonumber(string.sub(what, 5)) or 1
 	local place = if string.find(arg, "_right") then 2 else 1

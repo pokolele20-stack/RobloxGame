@@ -68,7 +68,7 @@ local PRINT = 30
 type Act = { kind: string, at: number, a: number, over: number }
 type Pen = { part: BasePart, at: Vector3?, mid: Vector3?, go: Vector3 }
 type One = {
-	player: Player, char: Model, root: BasePart, hum: Humanoid, doll: Stance.Doll, joints: { any }, on: boolean, w: number, text: string?, mark: Rules.Mark?, since: number, start: CFrame, shown: CFrame, err: Vector3,
+	player: Player, char: Model, root: BasePart, hum: Humanoid, doll: Stance.Doll, joints: { any }, on: boolean, w: number, text: string?, mark: Rules.Mark?, since: number, start: CFrame, shown: CFrame, go: Vector3,
 	m: Skate.Move, was: Vector3, yaw: number, air: number, long: number, landed: number, blade: number, blades: { BasePart }, trails: { Trail }, pens: { Pen }, feet: { BasePart }, spray: ParticleEmitter, jet: BasePart, hits: { [string]: boolean }, last: number, gap: { [string]: any }, side: number,
 	face: BasePart?, smack: { rig: Rig.Rig, at: number, side: number }?,
 }
@@ -250,7 +250,7 @@ local function meet(player: Player, char: Model): One?
 	spray.Enabled = false
 	local at = CF(root.Position.X, ICE, root.Position.Z) * A(0, yaw, 0)
 	local one: One = {
-		player = player, char = char, root = root, hum = hum, doll = Stance.doll(d), joints = joints, on = true, w = 0, text = nil, mark = nil, since = 0, start = at, shown = at, err = Vector3.zero,
+		player = player, char = char, root = root, hum = hum, doll = Stance.doll(d), joints = joints, on = true, w = 0, text = nil, mark = nil, since = 0, start = at, shown = at, go = Vector3.zero,
 		m = { speed = 0, turn = 0, slip = 0, brake = false, push = false, beat = 0, calm = 9, still = 0, side = 1, t = math.random() * 40 }, was = root.Position, yaw = yaw, air = 0, long = 0.55, landed = 9, blade = 0.25,
 		blades = {}, trails = {}, pens = {}, feet = {}, spray = spray, jet = jet, hits = {}, last = 0, gap = {}, side = 1, face = char:FindFirstChild("Head") :: BasePart?, smack = nil,
 	}
@@ -374,7 +374,11 @@ end
 local function change(one: One, m: Rules.Mark?)
 	local was = one.mark
 	one.mark = m
-	one.start, one.since = one.shown, 0
+	-- Толчок, кто-то вошёл или вышел: хоровод тот же, держатся дальше.
+	if was and m and was.ring and m.ring and was.ring.id == m.ring.id then
+		return
+	end
+	one.start, one.since, one.gap.go = one.shown, 0, one.go
 	table.clear(one.hits)
 	one.gap.off = if was and was.kind == "fish" and not (m and m.kind == "fish") then 1 else nil
 	if one.player ~= Env.player then
@@ -393,12 +397,10 @@ local function change(one: One, m: Rules.Mark?)
 	end
 	if kind == "ring" and m then
 		local r = m.ring :: Rules.Ring
-		if not (was and was.kind == "ring" and (was.ring :: Rules.Ring).id == r.id) then
-			local _, yaw = root.CFrame:ToEulerAnglesYXZ()
-			place(one, CF(Rules.AT + V3(r.x, Rules.ICE + one.doll.d.stand, r.z)) * A(0, yaw, 0))
-			root.Anchored, sim = true, nil
-			tired = Lake.now() + 1
-		end
+		local _, yaw = root.CFrame:ToEulerAnglesYXZ()
+		place(one, CF(Rules.AT + V3(r.x, Rules.ICE + one.doll.d.stand, r.z)) * A(0, yaw, 0))
+		root.Anchored, sim = true, nil
+		tired = Lake.now() + 1
 	elseif kind == "fling" and m then
 		local p = one.shown.Position
 		root.Anchored = false
@@ -501,9 +503,10 @@ local function drive(dt: number)
 		if k.hit > 19 then
 			crash(1)
 		end
-	elseif kind ~= "fall" and one.air <= 0 and was > 24 then
+	elseif kind ~= "fall" and one.air <= 0 and was > 24 and not (kind == "fling" and one.since < 0.5) then -- только что отпустил: о своих не бьётся
 		for _, other in all do
-			if other ~= one and (other.root.Position - root.Position).Magnitude < 3.4 and now > dropAt then
+			local at = if other.mark and other.mark.ring then other.shown.Position else other.root.Position -- кто в хороводе, того корень не там, где тело
+			if other ~= one and ((at - root.Position) * V3(1, 0, 1)).Magnitude < 3.4 and now > dropAt then
 				local v = V3(k.vx, 0, k.vz) - V3(other.m.speed * -sin(other.yaw), 0, other.m.speed * -cos(other.yaw))
 				if v.Magnitude > 26 then
 					crash(1)
@@ -715,10 +718,40 @@ local function read(one: One)
 	end
 end
 
+-- Хоровод один на всех, кто в нём: угол, скорость и высота рук. Строка о толчке приходит с опозданием, поэтому угол её нагоняет, а не прыгает.
+local rounds: { [number]: { seen: number, phi: number, w: number, k: number } } = {}
+local function whirl(r: Rules.Ring): (number, number, number)
+	local now = Lake.now()
+	local phi, w = Rules.spin(r, now)
+	local sum, n = 0, 0
+	for _, one in all do
+		if one.mark and one.mark.ring and one.mark.ring.id == r.id then
+			sum, n = sum + one.doll.k, n + 1
+		end
+	end
+	local s = rounds[r.id]
+	if not s or now - s.seen > 1 then
+		for id, o in rounds do
+			if now - o.seen > 1 then
+				rounds[id] = nil
+			end
+		end
+		s = { seen = now, phi = phi, w = w, k = sum / n }
+		rounds[r.id] = s
+	end
+	local dt = now - s.seen
+	s.seen = now
+	s.w += (w - s.w) * (1 - exp(-dt * 6))
+	s.phi += s.w * dt
+	s.phi += near(s.phi, phi) * (1 - exp(-dt * 5))
+	s.k += (sum / n - s.k) * (1 - exp(-dt * 6))
+	return s.phi, s.w, s.k
+end
+
 -- Поза. Каждый шаг после анимаций Roblox и походки, до бросков снега.
 local function pose(one: One, dt: number)
 	local root, doll, m = one.root, one.doll, one.m
-	local from = root.CFrame + (if one.root.Anchored then Vector3.zero else root.AssemblyLinearVelocity * dt)
+	local from = root.CFrame + (if one.root.Anchored or m.still > 0 then Vector3.zero else root.AssemblyLinearVelocity * dt) -- друг в хороводе стоит корнем, а скорость у него могла остаться
 	local _, yaw = from:ToEulerAnglesYXZ()
 	local up = max(0, from.Position.Y - doll.d.stand - ICE)
 	local floor = V3(from.Position.X, ICE + (if up < 0.3 and one.on then 0 else up) + one.blade, from.Position.Z)
@@ -729,60 +762,80 @@ local function pose(one: One, dt: number)
 	if kind == "ring" and mark then
 		local r = mark.ring :: Rules.Ring
 		local now = Lake.now()
-		local phi, w = Rules.spin(r, now)
-		local ang = phi + 2 * pi * (mark.k - 1) / r.n
+		local phi, w, tall = whirl(r)
 		local far
-		w = (one.gap.w or w) + (w - (one.gap.w or w)) * (1 - exp(-dt * 5)) -- толкнули: повисает на руках плавно
-		one.gap.w = w
 		spec, far = Skate.ring(now, w, r.n, mark.k)
+		-- Своё место и кисти помнятся от хоровода: кто-то вошёл или отпустил, и все переезжают, а не прыгают.
+		local soon = 1 - exp(-dt * 7)
+		local spot = 2 * pi * (mark.k - 1) / r.n
+		one.gap.ang = (one.gap.ang or spot) + clamp(near(one.gap.ang or spot, spot) * soon, -4 * dt, 4 * dt)
+		local ang = phi + one.gap.ang
 		-- Руки тянутся: каждый встаёт так далеко, как они пускают, и висит на них.
 		far = one.gap.far or far
+		local foot = if one.feet[1] then one.feet[1].Size.Z / doll.k else 1
 		-- Носки у самой середины, но не друг у друга на ногах.
-		local toe = min(spec.lf.Z * -1, far / doll.k - (if r.n == 2 then 0.68 elseif r.n == 3 then 1.6 else 2))
+		local toe = min(spec.lf.Z * -1, far / doll.k - (if r.n == 2 then 0.25 + 0.6 * foot elseif r.n == 3 then 1.6 else 2))
 		spec.lf, spec.rf = V3(spec.lf.X, spec.lf.Y, -toe), V3(spec.rf.X, spec.rf.Y, -toe)
 		local mid = Rules.AT + V3(r.x, Rules.ICE + one.blade, r.z)
 		local goal = CFrame.lookAt(mid + V3(cos(ang), 0, sin(ang)) * far, mid)
-		local w0 = ease(one.since / 0.6)
-		if one.since < 0.6 and not one.gap.ringed then
-			at = one.start:Lerp(goal, w0)
-		else
-			one.gap.ringed = 1
-			at = goal
-			if one.gap.id == nil or one.gap.id ~= r.n then -- кто-то вошёл или отпустил: сдвигается, а не прыгает
-				one.gap.id = r.n
-				one.err = one.shown.Position - goal.Position
+		local long = clamp((one.start.Position - mid).Magnitude / 13, 0.6, 1) -- издалека съезжаются дольше
+		one.gap.ringed = if one.since >= long then 1 else one.gap.ringed
+		at = goal
+		if not one.gap.ringed then -- ехал: докатывается, а не встаёт как вкопанный
+			local e = ease(one.since / long)
+			local p = (one.start.Position - mid) * V3(1, 0, 1)
+			local go = (one.gap.go or Vector3.zero) * V3(1, 0, 1)
+			local q = p + go * min(1, 4.5 * p.Magnitude / max(go.Magnitude, 0.1)) * (1 - exp(-5 * one.since)) / 5
+			-- Заходит по кругу снаружи и встаёт на место, а не идёт сквозь тех, кто уже держится.
+			local a0 = math.atan2(p.Z, p.X)
+			local u = min(1, one.since / long)
+			one.gap.turn = (one.gap.turn or 0) + w * dt * e
+			-- Докрутить осталось столько, чтобы прийти на место вместе с кругом. Пока идёт, круг могли толкнуть.
+			local rest = near(a0 + one.gap.turn + w * long * (0.5 - u ^ 3 + u ^ 4 / 2) + (one.gap.lead or 0), phi + spot + w * long * (1 - u))
+			one.gap.lead = (one.gap.lead or 0) + (if one.gap.lead then clamp(rest * soon, -2.5 * dt, 2.5 * dt) else rest)
+			local a = a0 + near(a0, math.atan2(q.Z, q.X)) * (1 - e) + one.gap.turn + one.gap.lead * e
+			one.gap.ang = a - phi
+			local to = mid + V3(cos(a), 0, sin(a)) * (q.Magnitude + (far - q.Magnitude) * e)
+			-- Лицом к середине поворачивается от неё же: пока круг крутится, на другую сторону не перескочит.
+			local function face(p: Vector3): number
+				return math.atan2(p.X - mid.X, p.Z - mid.Z)
 			end
+			local _, look = one.start:ToEulerAnglesYXZ()
+			at = CF(to) * A(0, face(to) + near(face(one.start.Position), look) * (1 - e), 0)
 		end
 		local k = doll.k
-		local high = Rules.AT.Y + Rules.ICE + one.blade + 2.75 * k
-		local function point(side: number): Vector3
-			if r.n == 2 then
-				return Rules.AT + V3(r.x + side * 0.5 * -sin(ang), 0, r.z + side * 0.5 * cos(ang)) + V3(0, high, 0)
-			end
-			local q = ang + side * (pi / r.n - 0.02 - 0.07 / Rules.WIDE[r.n]) -- держатся за пальцы: глубже предплечья вошли бы друг в друга
-			local reach = Rules.WIDE[r.n] * cos(pi / r.n)
-			return Rules.AT + V3(r.x + cos(q) * reach, high, r.z + sin(q) * reach)
-		end
+		local high = ICE + 0.3 + 2.75 * tall - (doll.held or 0) -- высота одна на двоих; тело ещё приподнимут над льдом, кисть остаётся
+		local turn = A(0, -phi, 0)
 		local inward = -V3(cos(ang), 0, sin(ang))
-		local gripped = ease((one.since - 0.25) / 0.3)
-		gripped = if one.gap.held then 1 else gripped
+		local function point(side: number): Vector3
+			local q, reach = spot + side * pi / 2, 0.5
+			if r.n > 2 then
+				q, reach = spot + side * (pi / r.n - 0.02 - 0.07 / Rules.WIDE[r.n]), Rules.WIDE[r.n] * cos(pi / r.n) -- держатся за пальцы: глубже предплечья вошли бы друг в друга
+			end
+			local new = V3(cos(q), 0, sin(q)) * reach
+			local old = one.gap["at" .. side] :: Vector3?
+			new = if old then old:Lerp(new, soon) else new
+			one.gap["at" .. side] = new
+			return V3(mid.X, high, mid.Z) + turn * new + (if r.n == 2 then inward * 0.12 else Vector3.zero) -- вдвоём пальцы чуть заходят за пальцы
+		end
+		local gripped = if one.gap.held then 1 else ease(one.since / 0.35) -- тянется к нему ещё издалека
 		one.gap.held = if gripped >= 1 then 1 else nil
-		o.lh = { at = point(1), n = if r.n == 2 then inward else V3(0, 1, 0), w = gripped }
-		o.rh = { at = point(-1), n = if r.n == 2 then inward else V3(0, -1, 0), w = gripped }
-		if doll.man.chest and gripped > 0.5 then
+		o.lh = { at = point(1), n = if r.n == 2 then -inward else V3(0, 1, 0), w = gripped }
+		o.rh = { at = point(-1), n = if r.n == 2 then -inward else V3(0, -1, 0), w = gripped }
+		if one.since > long - 0.1 then
 			local gap = -9
 			for side, g in { L = o.lh, R = o.rh } :: { [string]: any } do
 				if doll.man.limbs[side .. "H"] then
 					gap = max(gap, (Man.shoulder(doll.man, side) - g.at).Magnitude - doll.arm * 2.05 * 0.97)
 				end
 			end
-			one.gap.far = clamp(far - clamp(gap, -0.4, 0.4) * (1 - exp(-dt * 10)), 1.1, 5)
+			one.gap.far = clamp(far - clamp(gap, -0.4, 0.4) * (1 - exp(-dt * 10)), if doll.d.knees then 1.1 else 0.7, 5) -- ближе колени вошли бы в колени; у R6 рука палкой и короче
 		end
 		o.gaze = mid + V3(0, 3.8 * k + 1.4 * max(0, sin(now * 0.9 + mark.k * 2)) * clamp((w - 5) / 5, 0, 1), 0)
-		name, soft = "ring", 0.45
+		name, soft = "ring" .. r.n, 0.45
 	else
 		if one.gap.ringed or one.gap.far then
-			one.gap.ringed, one.gap.far, one.gap.held, one.gap.id, one.gap.w = nil, nil, nil, nil, nil
+			one.gap.ringed, one.gap.far, one.gap.held, one.gap.ang, one.gap.at1, one.gap["at-1"], one.gap.lead, one.gap.turn = nil, nil, nil, nil, nil, nil, nil, nil
 		end
 		local line = if kind == "fish" and mark then lines[mark.a // 10] else nil
 		if line and mark then
@@ -803,9 +856,13 @@ local function pose(one: One, dt: number)
 			name, soft = "spin", 0.12
 		elseif kind == "fling" and mark then
 			spec = Skate.fling(t)
-			if one.since < 0.6 and one.player ~= Env.player then -- пока корень долетает по сети, тело уже летит
-				local q = one.start.Position + V3(mark.a, 0, mark.b) * one.since
-				at = CF(V3(q.X, floor.Y, q.Z):Lerp(floor, ease(one.since / 0.6))) * one.start.Rotation:Lerp(at.Rotation, ease(one.since / 0.6))
+			if one.since < 0.9 and one.player ~= Env.player then -- корень друга ещё стоит, где взялись за руки, и долетает по сети с опозданием, а тело уже летит
+				local q = one.start.Position + V3(mark.a, 0, mark.b) * one.since - Rules.AT
+				local far = V3(q.X, 0, q.Z).Magnitude
+				q *= min(1, (Rules.edge(math.atan2(q.Z, q.X)) - 2) / max(far, 1)) -- не сквозь сугроб
+				q += Rules.AT
+				local w = ease((one.since - 0.3) / 0.6)
+				at = CF(V3(q.X, floor.Y, q.Z):Lerp(floor, w)) * one.start.Rotation:Lerp(at.Rotation, w)
 			end
 			name, soft = "fling", 0.12
 		elseif one.air > 0 then
@@ -833,19 +890,11 @@ local function pose(one: One, dt: number)
 				name, spec, soft = "off", Fish.off(w), 0.09
 			end
 		end
-		if one.err.Magnitude > 0.02 and kind ~= "fish" then
-			at += one.err
-		end
 	end
-	if name ~= "fish" and name ~= "ring" and one.gap.kind == "ring" and one.player == Env.player then
-		one.err = Vector3.zero
-	end
-	one.err *= exp(-dt * 7)
-	if name == "ring" and one.gap.ringed then
-		at += one.err
-	end
-	one.gap.kind = name
-	one.shown = at - V3(0, one.blade, 0)
+	local next = at - V3(0, one.blade, 0)
+	one.go = (next.Position - one.shown.Position) / max(dt, 1e-3)
+	one.go *= min(1, 45 / max(one.go.Magnitude, 1))
+	one.shown = next
 	-- Вход на лёд и сход: поза подмешивается к походке.
 	local w = ease(one.w)
 	local before: { CFrame } = {}
@@ -881,9 +930,13 @@ function Lake.pose(dt: number)
 	local eye = Env.camera().CFrame
 	for player, one in all do
 		if one.char.Parent and one.w > 0 then
-			local way = one.root.Position - eye.Position
-			if player == Env.player or way.Magnitude < SEE and (way.Magnitude < 14 or way:Dot(eye.LookVector) > 0) then
-				Env.safe(pose, one, dt)
+			-- В хороводе корень друга остался, где был, а тело нарисовано у середины: смотрим на оба места.
+			for _, p in { one.root.Position, one.shown.Position } do
+				local way = p - eye.Position
+				if player == Env.player or way.Magnitude < SEE and (way.Magnitude < 14 or way:Dot(eye.LookVector) > 0) then
+					Env.safe(pose, one, dt)
+					break
+				end
 			end
 		end
 	end
