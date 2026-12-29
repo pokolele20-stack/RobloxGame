@@ -280,9 +280,9 @@ function Touch.burst(k: any, at: number, where: any, kind: string, count: number
 	end
 	table.insert(k.bursts, { at, where, kind, if kind == "leaf" then math.ceil(count * 0.7) else count, size or 1 })
 end
--- Звук вещи в секунду at. У двора свой набор звуков зверя (cue), а у вещи свои: гонг, патефон. Одна вещь не чаще раза в 0,25 с, во всём лагере не больше трёх сразу.
+-- Звук вещи в секунду at, имя по вещи (нет записи в SoundMap: тишина). off: до какой секунды играть мелодию. Одна вещь не чаще раза в 0,25 с, во всём лагере не больше трёх сразу.
 local LOUD: { any } = {}
-function Touch.sound(k: any, at: number, name: string, pitch: number, loud: number)
+function Touch.sound(k: any, at: number, name: string, pitch: number, loud: number, off: (() -> number)?)
 	if not k.sounds then
 		k.sounds = {}
 		local before, leave = k.each, k.leave
@@ -299,6 +299,12 @@ function Touch.sound(k: any, at: number, name: string, pitch: number, loud: numb
 				end
 			end
 			last = t
+			for i = #LOUD, 1, -1 do -- мелодия кончается вместе с заводом
+				local q = LOUD[i]
+				if q[2] == k and q[3] and t > q[3]() then
+					q[1]:Stop()
+				end
+			end
 			if not due or t - rest < 0.25 then
 				return
 			end
@@ -312,7 +318,7 @@ function Touch.sound(k: any, at: number, name: string, pitch: number, loud: numb
 				rest = t
 				local s = Sound.play(due[2], due[3], due[4] * (1 - far / 75))
 				if s then
-					table.insert(LOUD, { s, k })
+					table.insert(LOUD, { s, k, due[5] })
 				end
 			end
 		end
@@ -327,7 +333,7 @@ function Touch.sound(k: any, at: number, name: string, pitch: number, loud: numb
 			end
 		end
 	end
-	table.insert(k.sounds, { at, name, pitch, loud })
+	table.insert(k.sounds, { at, name, pitch, loud, off })
 end
 -- Один настоящий лист: с at падает, качаясь, к on ложится на морду (ahead: 0 макушка, 1 кончик носа), в off его стряхнули.
 function Touch.leaf(k: any, at: number, on: number, off: number, ahead: number)

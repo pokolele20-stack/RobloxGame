@@ -184,6 +184,30 @@ local function measure(id, s, big, side, seed, opt)
 		local m = pose(pet)
 		local names = pieces(item, id)
 		local n = #names
+		if id == "tunnel" then -- внутри трубы: что торчит сквозь вязку и бугор
+			local ribs = {}
+			for _, p in Rig.root:GetChildren() do if p.ClassName == "Part" and p:FindFirstChildOfClass("SpecialMesh") then table.insert(ribs, p) end end
+			if ribs[1] then
+				m.count = m.count or string.unpack("<i4", lab.read("out/lab/" .. s .. ".mesh"))
+				local base = ribs[1].CFrame
+				local up = base.Position.Y - FLOOR
+				local most, where = 0, ""
+				for i = 1, m.count do
+					local q = base:PointToObjectSpace(lab.vertex(1, i))
+					local x, y, z = q.X, q.Y + up, q.Z - 5.4
+					if math.abs(z) < 5.4 and y > 0.4 and y < 8.5 and math.abs(x) < 5 and (x / 2.6) ^ 2 + ((y - 2.66) / 2.4) ^ 2 > 1 then
+						local out = 9
+						for _, p in ribs do
+							local w = p.CFrame:PointToObjectSpace(lab.vertex(1, i)) / p.Size * 2
+							out = math.min(out, (w.Magnitude - 1) * p.Size.Y / 2)
+						end
+						out = math.min(out, math.sqrt(x * x + (y - 2.66) ^ 2) - 2.4)
+						if out > most then most, where = out, string.format("%.1f %.1f %.1f", x, y, z) end
+					end
+				end
+				if most > 0 then note("4 торчит из вязки", most, 0.1, t, where) end
+			end
+		end
 		if not legs then
 			legs = {}
 			fly = Walk.SIZE[s][6] == 0

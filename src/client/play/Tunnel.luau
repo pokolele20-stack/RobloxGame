@@ -43,7 +43,7 @@ local function ribs(k: any, swell: (number, number) -> number) -- swell(t, z): �
 			if p then
 				base = base or k.info.pet.act.base * k.info.spot * k.thing
 				local high = 2.25 + 1.05 * f
-				p.Size = if f > 0.03 then V3(2 * (2.5 + 1.05 * min(f, 1.2)), 2 * high, 3.5) else V3(0.02, 0.02, 0.02)
+				p.Size = if f > 0.03 then V3(2 * (2.5 + 1.05 * f), 2 * high, 4.6) else V3(0.02, 0.02, 0.02)
 				p.CFrame = (base :: CFrame) * CF(0, max(MID, high + 0.3), q[1] :: number)
 			end
 		end
@@ -56,25 +56,48 @@ local function ribs(k: any, swell: (number, number) -> number) -- swell(t, z): �
 	end
 end
 
--- Насколько поднять ребро z, чтобы накрыло зверя под ним: макушку, спину, круп.
-local function under(k: any): (number) -> number
-	local tops: { any } = {}
-	local crown = Touch.crown(k)
-	table.insert(tops, { k.rig.index[crown[1]], crown[2] })
-	for _, name in { "back", "rump" } do
-		local p = (Points :: any)[k.s][name]
-		if p then
-			table.insert(tops, { k.rig.index[p[1]], V3(p[2], p[3], p[4]) * k.rig.scale })
-		end
+-- Насколько поднять каждое ребро, чтобы оно накрыло всё, что под ним: макушку, хвост, когти. Растёт сразу, опадает мягко.
+local function under(k: any): (number, number) -> number
+	local skin = Touch.skin(k)
+	local now: { [number]: number } = {}
+	local last = -9
+	local inside = false
+	local function fits(p: Vector3, z: number, f: number): boolean
+		local high = 2.25 + 1.05 * f
+		local q = V3(p.X / (2.5 + 1.05 * f), (p.Y - max(MID, high + 0.3)) / high, (p.Z - z) / 2.3)
+		return q:Dot(q) < 0.97
 	end
-	return function(z: number): number
-		local base = k.info.pet.act.base * k.info.spot * k.thing
-		local f = 0
-		for _, p in tops do
-			local at = base:PointToObjectSpace(k.rig.nodes[p[1]].world * p[2])
-			f = max(f, clamp((at.Y + 0.9 - 4.8) / 2.1, 0.7, 1.9) * (1 - ease((abs(z - at.Z) - 1.5) / 2)) * (1 - ease((abs(at.Z) - END) / 1.2)))
+	return function(t: number, z: number): number
+		if t ~= last then
+			local fade = exp(-9 * clamp(t - last, 0, 0.05))
+			last = t
+			skin.fresh()
+			local want: { [number]: number } = {}
+			inside = false
+			for _, v in skin.list do
+				local p = k.thing:PointToObjectSpace(v)
+				if abs(p.Z) < 6.2 and p.Y > 0.45 then
+					inside = true
+					for _, q in RIBS do
+						local at = q[1] :: number
+						if abs(p.Z - at) < 0.95 then
+							local f = want[at] or 0.45
+							while f < 2 and not fits(p, at, f) do
+								f += 0.1
+							end
+							want[at] = f
+						end
+					end
+				end
+			end
+			for i, q in RIBS do
+				local at = q[1] :: number
+				local a, b = RIBS[i - 1], RIBS[i + 1]
+				local side = 0.4 * max(if a then want[a[1] :: number] or 0 else 0, if b then want[b[1] :: number] or 0 else 0)
+				now[at] = max(want[at] or 0, side, (now[at] or 0) * fade)
+			end
 		end
-		return f
+		return if inside or (now[z] or 0) > 0.05 then now[z] or 0 else 0
 	end
 end
 
@@ -164,8 +187,8 @@ local function dash(k: any): any?
 	local cover = under(k)
 	ribs(k, function(now: number, z: number): number -- бугор едет вместе с ним
 		for _, q in inside do
-			if now > q[1] - 0.2 and now < q[2] + 0.4 then
-				return cover(z)
+			if now > q[1] - 0.3 and now < q[2] + 0.6 then
+				return cover(now, z)
 			end
 		end
 		return 0
@@ -184,7 +207,7 @@ local function dash(k: any): any?
 		o.flare(into, -0.12)
 		o.puff(out - 0.12, side, 1)
 		Touch.sound(k, into, "whoosh", 1.25, 0.4)
-		Touch.sound(k, out - 0.1, "boing", 1.2, 0.5)
+		Touch.sound(k, out - 0.1, "tunnel", 1.2, 0.5)
 		k:snow(out - 0.05, k:at(0, 0.1, side * (END + 0.6)), 1.4, 0.5)
 		k:pose(out, out + 0.14, out + 0.26, out + 0.45, { neck = 0.22, ears = 0.9, tail = 0.8, arms = 1, spread = 1, jaw = -0.4, flash = 0.4 })
 		return from + time
@@ -269,7 +292,7 @@ local function echo(k: any, afar: boolean?): any?
 		o.puff(boom, o.e, power)
 		Touch.burst(k, boom + 0.03, o.mouth + o.out * 0.6, "snow", 8, 1.2)
 		k:cue(boom, "gust", power)
-		Touch.sound(k, boom, "boing", 0.6, 0.7)
+		Touch.sound(k, boom, "tunnel", 0.6, 0.7)
 		o.body.lean(boom, -o.out, 0.05, 16, 4)
 		local stop
 		if k.air or k.kind == "bird" or k.kind == "tent" or k.temper == "shy" then
@@ -294,19 +317,20 @@ local function echo(k: any, afar: boolean?): any?
 		o.puff(boom, o.e, 1.6)
 		Touch.burst(k, boom + 0.03, o.mouth + o.out * 0.6, "snow", 10, 1.4)
 		k:cue(boom, "gust", 1.2)
-		Touch.sound(k, boom, "boing", 0.5, 0.9)
+		Touch.sound(k, boom, "tunnel", 0.5, 0.9)
 		o.body.lean(boom, -o.out, 0.07, 16, 4)
 		k:look(boom + 0.1, "thing", 0.9)
 		local down = Acts.startle(k, boom + 0.04, 1.3)
 		k:cue(down, "thud", 0.6)
-		k:pose(down - 0.03, down + 0.12, down + 0.55, down + 0.85, { pitch = if k.air then 0.06 else 0.3, hinge = if k.air then 0 else -1, lift = if k.air then 0 else -0.14, B = if #k.legs >= 4 then { 0, -0.35, 0 } else nil, neck = 0.05, ears = 1, flash = 0.7, jaw = -0.25 }) -- сел
-		calm = down + 0.4
+		k:pose(down - 0.03, down + 0.12, down + 0.4, down + 0.65, { pitch = if k.air then 0.06 else 0.3, hinge = if k.air then 0 else -1, lift = if k.air then 0 else -0.14, B = if #k.legs >= 4 then { 0, -0.35, 0 } else nil, neck = 0.05, ears = 1, flash = 0.7, jaw = -0.25 }) -- сел
+		k:pose(down + 0.35, down + 0.5, down + 0.6, down + 0.8, { ears = -0.9, tilt = -0.2 * d })
+		calm = down + 0.35
 	elseif k.joke or k.long - calm > 1.4 then -- вдогонку тихонько ещё раз: «...ау»
 		local late = calm + 0.45
 		k:pose(calm, calm + 0.2, late, late + 0.1, { neck = -0.1, tilt = -0.36 * d, ears = 0.8 })
 		o.fat(late - 0.08, late, late + 0.03, late + 0.2, 0.12)
 		o.puff(late, o.e, 0.4)
-		Touch.sound(k, late, "boing", 1.1, 0.35)
+		Touch.sound(k, late, "tunnel", 1.1, 0.35)
 		k:pose(late + 0.05, late + 0.12, late + 0.3, late + 0.5, { neck = 0.26, ears = 1, flash = 0.5, lift = 0.03 })
 		calm = late + 0.35
 	end
@@ -372,7 +396,7 @@ local function tug(k: any, side: boolean?): any?
 		return 0.03 * sin(44 * now) * ease((now - rel + 0.35) / 0.2)
 	end)
 	o.pull(dir, rel, pull)
-	Touch.sound(k, rel, "boing", 0.85, 0.9)
+	Touch.sound(k, rel, "tunnel", 0.85, 0.9)
 	o.flare(rel + 0.05, 0.3)
 	o.body.hop(rel + 0.08, 0.5)
 	Touch.burst(k, rel, goal + out * most, "fluff", 10, 1.3)
@@ -419,7 +443,7 @@ local function ride(k: any): any?
 	end)
 	for i, q in k.hops do
 		k:cue(q.at, "thud", 0.4)
-		Touch.sound(k, q.at + 0.05, "boing", 0.7 + 0.12 * i, 0.5)
+		Touch.sound(k, q.at + 0.05, "tunnel", 0.7 + 0.12 * i, 0.5)
 		o.puff(q.at + 0.04, o.e, 0.5)
 		o.puff(q.at + 0.06, -o.e, 0.5)
 		if i < #k.hops then
@@ -478,7 +502,7 @@ local function squash(k: any): any?
 	k:look(on + 0.15, "thing", 0.9)
 	-- Распрямилась и поддала: отскок.
 	o.body.hop(on + 0.22, if k.big then 1 else 0.7)
-	Touch.sound(k, on + 0.22, "boing", 0.8, 0.7)
+	Touch.sound(k, on + 0.22, "tunnel", 0.8, 0.7)
 	local stop = if how == "ram" or how == "dash" then Acts.recoil(k, on + 0.1, 2) else Acts.startle(k, on + 0.26, 0.8)
 	k:pose(stop, stop + 0.2, stop + 0.4, stop + 0.6, { tilt = 0.32 * d, ears = 0.7, neck = -0.06 })
 	if k.long - stop > 2.7 then -- понравилось: ещё раз, уже нарочно
@@ -487,7 +511,7 @@ local function squash(k: any): any?
 		o.body.press(again, again + 0.12, 0.34, 0.06)
 		o.body.lean(again, -dir, 0.14, 12, 3.4)
 		o.body.hop(again + 0.24, 1.1)
-		Touch.sound(k, again + 0.22, "boing", 0.7, 0.8)
+		Touch.sound(k, again + 0.22, "tunnel", 0.7, 0.8)
 		stop = again + 0.55
 	end
 	k:finish(stop + 0.4)
@@ -583,7 +607,7 @@ local function snout(k: any): any?
 	local hit = Acts.sneeze(k, shot - 0.85, 1.2)
 	o.fat(shot - 0.4, shot - 0.05, shot, shot + 0.2, 0.3)
 	Touch.burst(k, hit, Acts.on(k, "nose"), "fluff", 14, 1.6)
-	Touch.sound(k, hit, "boing", 0.6, 0.9)
+	Touch.sound(k, hit, "tunnel", 0.6, 0.9)
 	k:cue(hit + back, "thud", 0.8)
 	o.body.press(hit + back, hit + back + 0.06, 0.22, 0.05)
 	o.puff(hit + back + 0.05, 1, 0.7)
@@ -634,13 +658,13 @@ local function nap(k: any): any?
 		return 0.5 + 0.5 * sin(2 * pi * (now - inside) / 1.15 - 1.2)
 	end
 	ribs(k, function(now: number, z: number): number -- над ним вязка ходит вверх и вниз, на выдохе шаром раздувается дальний конец
-		if now < ready or now > hit + 0.3 then
+		if now < ready or now > hit + 0.7 then
 			return 0
 		end
 		local w = hill(now, stuck + 0.6, inside, hit - 0.1, hit)
 		local far = ease((0.5 - z * o.e) / 4)
 		local all = 1.2 * hill(now, hit - 0.35, hit - 0.04, hit, hit + 0.15)
-		return max(cover(z) * (1 + 0.45 * w * (breath(now) - 0.5)), 1.5 * w * far * (1 - breath(now)), all)
+		return max(cover(now, z) * (1 + 0.45 * w * (breath(now) - 0.5)), 1.5 * w * far * (1 - breath(now)), all)
 	end)
 	k:curve(inside + 0.3, wake, "pitch", function(now: number): number -- бока ходят, зад поднимается и оседает
 		return 0.06 * (breath(now) - 0.5) * hill(now, inside + 0.3, inside + 0.7, wake - 0.2, wake)
@@ -666,7 +690,7 @@ local function nap(k: any): any?
 		return 0.05 * sin(38 * now) * ease((now - wake - 0.2) / 0.5)
 	end)
 	k:cue(hit, "sneeze", 1.4)
-	Touch.sound(k, hit, "boing", 0.55, 1)
+	Touch.sound(k, hit, "tunnel", 0.55, 1)
 	o.puff(hit, o.e, 1.6)
 	o.puff(hit, -o.e, 1.6)
 	Touch.burst(k, hit, k:at(0, MID, -o.e * (END + 0.6)), "snow", 14, 1.6)
@@ -676,7 +700,7 @@ local function nap(k: any): any?
 	o.body.hop(hit + 0.1, 0.9)
 	-- Вылетел задом, лапы врозь, плюхнулся.
 	local clear = near + o.out * Acts.room(k, near.X, near.Z, o.yaw, 1.5)
-	local down = k:leap(hit - k.body.sink, clear.X, clear.Z, 0, 2.6, o.yaw)
+	local down = k:leap(hit - k.body.sink, clear.X, clear.Z, 0, 1.8, o.yaw)
 	k:pose(hit, hit + 0.12, down - 0.1, down + 0.1, { pitch = 0.2, neck = 0.3, ears = 1, flash = 1, jaw = -0.5, tail = 0.8, F = { 0, -0.5, 0 }, B = { 0, 0.4, 0 } })
 	k:cue(down, "thud", 1.1)
 	k:snow(down, clear + V3(0, 0.1, 0), 2.4, 1)

@@ -7,8 +7,6 @@ local Touch = require(script.Parent.Touch)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
 local pi, min, max, sin, cos, abs, clamp, exp, floor = math.pi, math.min, math.max, math.sin, math.cos, math.abs, math.clamp, math.exp, math.floor
 local ease, hill = Kit.ease, Kit.hill
--- Мотив из восьми нот, по одной на удар: напев ведёт колокол, отвечает деревяшка, последней пружина.
-local SONG = { { "bong", 1 }, { "tok", 1 }, { "bong", 1.26 }, { "tok", 1.26 }, { "bong", 1.5 }, { "bong", 1.68 }, { "bong", 1.5 }, { "boing", 0.8 } }
 local PIPE = V3(0, 4.9, 1.3)
 
 local function player(k: any, beat: number): any
@@ -63,14 +61,15 @@ local function player(k: any, beat: number): any
 	-- Музыка с on до off; ноты вылетают из трубы на каждый второй удар.
 	function o.play(on: number, off: number)
 		o.on, o.off = on, off
+		Touch.sound(k, on, "snail", 0.48 / beat, 0.8, function(): number -- запись в 125 ударов в минуту, у каждого зверя свой темп
+			return o.off
+		end)
 		local n = floor((off - on) / beat)
 		for i = 0, n do
 			local t = on + beat * i
 			if i % 2 == 0 then
 				Touch.burst(k, t + 0.04, horn, "note", if i % 4 == 0 then 3 else 2, 1)
 			end
-			local note = SONG[i % #SONG + 1]
-			Touch.sound(k, t, note[1], note[2], if i % 4 == 0 then 0.55 else 0.42)
 		end
 	end
 	function o.blow(t: number, count: number, size: number)

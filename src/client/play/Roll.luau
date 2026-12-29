@@ -38,6 +38,9 @@ local function ball(k: any, r: number, skip: string?): Ball
 	-- Вмятина: удар в сторону dir силой amp, мяч дрожит.
 	function o.dent(a: number, dir: Vector3, amp: number)
 		table.insert(o.dents, { a, dir.Unit, amp })
+		if amp > 0.09 then
+			Touch.sound(k, a, if r > 2 then "ball" else "snowball", 1.15 - amp, min(1, 0.35 + 2 * amp))
+		end
 	end
 	function o.at(t: number): (Vector3, CFrame)
 		local p, turn = c, CFrame.identity
