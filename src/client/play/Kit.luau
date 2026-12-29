@@ -771,7 +771,9 @@ function K:done(): any
 		path = function(t: number): Acting.Place
 			return path(max(0, t - lead) * rate)
 		end,
-		ground = if self.air and not self.stands then nil else function(x: number, z: number, t: number): number
+		ground = if self.air and not self.stands then function(): number -- парящий спустился: лапы, усы и плавники знают, где снег
+			return 0
+		end else function(x: number, z: number, t: number): number
 			return ground(x, z, (t - lead) * rate)
 		end,
 		raw = if #raws > 0 then function(t: number, w: number, out: { [string]: Vector3 })

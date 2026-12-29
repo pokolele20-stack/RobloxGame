@@ -1473,8 +1473,17 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	end
 	-- Двор: касание гнёт и грудь, на которой висят передние ноги. Грудь доворачивается до расчёта ног, остальная шея после.
 	local aims: { any }?, after: { any }?, own: { [string]: Vector3 }? = nil, nil, nil
+	local keep: Reach.Keep? = nil
+	local afloat = act and act.soft and gaitName == "fly"
 	if act and act.aims and #act.aims > 0 then
 		aims, after, own = Reach.split(act.aims, rig, legs, pose)
+		if act.soft and dt > 0 then
+			local last = act.keep
+			keep = { was = if last then last.now else {}, now = {}, most = 20 * dt }
+		end
+	end
+	if act then
+		act.keep = keep
 	end
 	local function fresh()
 		cast.mark += 1
@@ -1498,7 +1507,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				pose[name] = r
 			end
 			cast.mark += 1
-			Reach.solve(aims, rig, pose, at * shift, world, fresh)
+			Reach.solve(aims, rig, pose, at * shift, world, fresh, keep)
 			for _, aim in aims do
 				for _, name in aim.rest do
 					pose[name] = own[name]
@@ -1693,7 +1702,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		local middle = if road then road + shift.X * across + shift.Z * along else 0
 		local planted = hunt ~= nil and (grip > 0.99 or hunt.firm == true) and not tau
 		for _, g in b.low do
-			local leg = g.leg
+			local leg = if afloat then nil else g.leg -- парящий ног не ставит: ими он не упирается, а поднимается весь
 			if busy and busy[g.i] then -- эту кость держит сцена: лапа лежит на вещи, нос касается. Корпус она не поднимает
 				continue
 			end
@@ -1847,7 +1856,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		end)
 	end
 	if after then -- сцена двора: нос, лапа или щупальце ложатся точно на вещь
-		Reach.solve(after, rig, pose, at * floor, world, fresh)
+		Reach.solve(after, rig, pose, at * floor, world, fresh, keep)
 	end
 	local joints: { [string]: boolean }? = if haul or act or hunt or not fast then nil else b.joints
 	local soften = 1 - exp(-dt * (if tau then 95 else 38)) -- в приседе корпус падает быстро: отставшая нога уходила бы под дорогу
