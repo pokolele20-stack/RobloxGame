@@ -134,7 +134,7 @@ function Bits:jet(a: number, z: number, from: Where, to: Where, up: number, size
 	local n, d = many or 12, 0.55 * (size or 0.75)
 	local fall = sqrt(max(0.4, 8 * up / 60))
 	for i = 1, n do
-		self:put("box", 1, color or (if i % 3 == 0 then "E4F6FF" else "8FD8FF"), function(t: number): (any, any)
+		self:put("box", 1, color or (if i % 3 == 0 then "B9E9FF" else "8FD8FF"), function(t: number): (any, any)
 			local u = (t - a) / fall - i / n
 			local e = a + (floor(u) + i / n) * fall
 			if u < 0 or e > z then

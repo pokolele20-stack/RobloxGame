@@ -336,6 +336,7 @@ local function giant(k: any, b: any): any
 	end, 0.1)
 	Acts.aside(k, m.free + 0.1)
 	k:cue(drip + 0.55, "peck", 0.4)
+	Acts.eager(k, drip + 0.1, shot)
 	k:pose(drip, drip + 0.35, shot - 0.08, shot + 0.02, { neck = -0.1, tilt = 0.4 * k.dir, ears = 0.6, slide = -0.02 })
 	local on, off = wash(k, b, shot, z, from, function()
 		return b:tip("nose")

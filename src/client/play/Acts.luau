@@ -382,6 +382,11 @@ local EAGER: { [string]: (any, number, number) -> () } = {
 		k:pose(a, a + 0.3, z - 0.3, z, { spread = 0.7 })
 	end,
 }
+function Acts.eager(k: any, a: number, z: number) -- ждёт ответа вещи с a по z по-своему, не столбом
+	if z - a > 0.45 then
+		EAGER[k.kind](k, a, z)
+	end
+end
 -- Теризино держит когти поджатыми назад: иначе они висят прямо в вещи.
 local function tuck(k: any)
 	local lead = k.lead

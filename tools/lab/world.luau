@@ -61,7 +61,7 @@ local SHIM: { [string]: any } = {
 			table.insert(World.sparks, { p = at.Position, v = dir * o.speed * (0.5 + 0.5 * r()), g = o.gravity or 0, life = o.life * (0.6 + 0.4 * r()), age = 0, size = o.size, smoke = o.smoke, color = if r() < 0.5 then o.color else o.color2 or o.color })
 		end
 	end }, getmetatable(none)), Sound = none, Solids = {}, Plots = { yard = function() return CFrame.identity end }, Palettes = {},
-	Make = { support = function() end, part = function(size, at, color, parent, _, shape) local p = new("Part") p.Size, p.CFrame, p.Color, p.Shape, p.Parent = size, at, color, shape, parent return p end },
+	Make = { support = function() end, part = function(size, at, color, parent, material, shape) local p = new("Part") p.Size, p.CFrame, p.Color, p.Material, p.Shape, p.Parent = size, at, color, material, shape, parent return p end },
 }
 local loaded: { [string]: any } = {}
 local get
