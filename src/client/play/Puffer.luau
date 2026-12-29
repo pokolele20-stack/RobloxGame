@@ -11,7 +11,7 @@ local TOP, ROOM = 5.3, 1.5
 local SIDE = { { 0.5, 2.5 }, { 1.8, 2.5 }, { 2.7, 2.95 }, { 3.4, 2.9 }, { 4.3, 2.4 }, { 5.0, 1.7 }, { 5.5, 0.9 } }
 
 return {
-	puffer = function(k: any): any
+	puffer = Bow.hurry(function(k: any): any
 		local c = k:at(0, 0, 0)
 		local own = k.thing
 		local body = Acts.thing(k, "Body")
@@ -217,5 +217,5 @@ return {
 		body.lean(boom + 0.03, toward, 0.12, 12, 4)
 		k:finish(boom + 0.75)
 		return Bow.done(k)
-	end,
+	end),
 }

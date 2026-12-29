@@ -87,8 +87,9 @@ local function crate(k: any): Crate
 		return k.thing:Inverse() * at, V3(wide, 1 - s, wide)
 	end)
 	k:toy("Lid", function(t: number): (CFrame, Vector3?)
-		local at, _, angle = o.state(t)
+		local at, s, angle = o.state(t)
 		if o.hat then
+			o.size = V3(1 + 0.45 * s, 1 - s, 1 + 0.45 * s)
 			return o.hat(t, k.thing:Inverse() * at * CF(HINGE), A(angle, 0, 0)), nil
 		end
 		return A(angle, 0, 0), nil
@@ -116,7 +117,7 @@ end
 local function wake(k: any, o: any, point: string): (number, number)
 	local t = k:notice(true)
 	local c = o.c
-	local high = clamp(k:tip(point).Y * 0.6, 1.3, 2.3)
+	local high = if k.s == "frost_mammoth" then 3 else clamp(k:tip(point).Y * 0.6, 1.3, 2.3) -- бивни мамонта не в снегу
 	local x, z = Bow.stand(k, point, V3(c.X, high, c.Z + reach(o)), 0, 0.95)
 	local fit = max(z, c.Z + reach(o) + 0.35 - min(0, k.foot.toe)) -- пальцы не под коробкой
 	if point ~= "nose" or k.air then
@@ -135,12 +136,15 @@ local function wake(k: any, o: any, point: string): (number, number)
 	-- Отдёрнулся и отступил, чтобы ей было где повернуться.
 	k:pose(on + 0.08, on + 0.2, on + 0.3, on + 0.6, { neck = 0.16, head = 0.06, slide = 0.03, ears = -0.5 })
 	local back = if Kit.free(k.info, 0, 1.1, 0) then 1.1 else 0
-	k:go(on + 0.1, 0, max(back, min(z, back)), 0, 1.2)
+	if k.big then
+		back = min(back, z + 2.2) -- великану далеко ходить незачем
+	end
+	k:go(on + 0.1, 0, back, 0, 1.2)
 	local turn = on + 0.5
 	for i = 0, 2 do
 		table.insert(o.shakes, { on + 0.25 + 0.07 * i, 0.05, 0.05 })
 	end
-	local far = if back > 0 then 0 else 0.9
+	local far = if back > 0 or k.big then 0 else 0.9
 	local face = o.hop(turn, 1 + 0.25 * abs(o.turn) / pi, V3(0, 0, -far), o.turn)
 	k:look(turn, "thing", 0.95)
 	k:pose(face, face + 0.12, face + 0.35, face + 0.6, { tilt = 0.32 * k.dir, ears = 0.6 })
@@ -274,33 +278,37 @@ local function peek(k: any): any
 	return Bow.done(k)
 end
 
--- Заяц и коробка: кто выше. Он прыгнул, она ответила, и так всё выше.
+-- Заяц и коробка: передразнивает. Он прыгнул, она следом с опозданием, каждый раз выше; переглянулись, присели и вместе до неба.
 local function mirror(k: any): any
 	local o = crate(k)
 	local face = wake(k, o, "nose")
-	local a = face + 0.3
+	local a = face + 0.25
 	local s = k:last()
 	local x, z = s[2], s[3]
-	local highs = { 1, 1.9, 3 }
-	local n = 0
-	for i, high in highs do
-		if a > k.long - 2.1 and i > 2 then
-			break
-		end
-		n = i
-		local land = k:leap(a, x, z, 0, high + 0.05 * k.h, 0)
-		k:pose(a, land - 0.3, land - 0.15, land, { ears = 0.7, tail = 0.5, arms = 0.6, neck = 0.1 })
-		k:cue(land, "thud", 0.2 + 0.1 * i)
-		-- Она прыгает, когда он сел: ответ.
-		local back = o.hop(land + 0.02, high * 0.9)
-		o.lid(land + 0.04, land + 0.14, back - 0.1, back, 0.4 + 0.12 * i)
-		k:pose(land + 0.1, land + 0.25, back - 0.05, back + 0.1, { neck = 0.16, head = 0.1, ears = 0.3 })
-		a = back + 0.02
+	local LATE = 0.15
+	for i, high in if k.hurry then { 0.9, 2.6 } else { 0.7, 1.7, 3 } do
+		local land = k:leap(a, x, z, 0, high + 0.04 * k.h, 0)
+		local fly = land - sqrt(8 * (high + 0.04 * k.h) / Kit.G)
+		local top = (fly + land) / 2
+		k:pose(fly, fly + 0.08, land - 0.12, land, { ears = 0.35 + 0.25 * i, tail = 0.3 + 0.15 * i, arms = 0.25 * i, neck = 0.06 * i })
+		k:cue(land, "thud", 0.15 + 0.12 * i)
+		local back = o.hop(fly + LATE, high)
+		o.lid(fly + LATE, top + LATE, back - 0.1, back, 0.15 + 0.3 * i) -- крышка машет, как его уши
+		table.insert(o.shakes, { back, 0.02 + 0.03 * i, 0 })
+		-- Косится: повторила? Голова набок, каждый раз в другую сторону.
+		local d = if i % 2 == 0 then -k.dir else k.dir
+		k:pose(land + 0.04, land + 0.16, back + 0.08, back + 0.24, { tilt = 0.3 * d, look = 0.1 * d, ears = if i == 2 then -0.5 else 0.4, neck = 0.08 })
+		a = back + 0.12 + 0.03 * i
 	end
+	-- Оба присели: сейчас будет.
+	k:pose(a - 0.05, a + 0.2, a + 0.3, a + 0.42, { lift = -0.11, neck = -0.12, ears = -0.9, tail = -0.3, arms = -0.4 })
+	local aim = a + 0.3
+	o.press[#o.press + 1] = { aim - 0.1, 0.1 }
+	a = aim
 	-- Последний раз вместе.
-	local land = k:leap(a, x, z, 0, 4.2, 0)
-	local fly = land - sqrt(8 * 4.2 / Kit.G)
-	o.hop(fly, 3.9)
+	local land = k:leap(a, x, z, 0, 5.2, 0)
+	local fly = land - sqrt(8 * 5.2 / Kit.G)
+	o.hop(fly, 5.2)
 	o.lid(fly + 0.05, fly + 0.15, land - 0.15, land - 0.03, 1)
 	k:pose(fly, fly + 0.1, land - 0.15, land + 0.1, { ears = 1, arms = 1, spread = 1, jaw = -0.4, tail = 0.8, neck = 0.15 })
 	Touch.burst(k, land - 0.02, o.c + V3(0, 0.3, HALF), "snow", 10, 1.1)
@@ -322,7 +330,7 @@ local function knock(k: any): any
 	local on = max(face + 0.42, walk(k, face + 0.08, c.X, z, 1, 0.45) + 0.15)
 	local hits = {}
 	local a = on
-	local rounds = if k.long > 6.5 then { 2, 3 } else { 2 }
+	local rounds = if k.full > 6.5 and not k.hurry then { 2, 3 } else { 2 }
 	for _, n in rounds do
 		for _ = 1, n do
 			table.insert(hits, a)
@@ -528,6 +536,7 @@ local function cat(k: any): any
 	local head = Touch.crown(k)
 	local from: CFrame? = nil
 	local last: CFrame? = nil
+	local flip = 99
 	o.hat = function(t: number, hinge: CFrame, own: CFrame): CFrame
 		if t < fall or t > home then
 			return own
@@ -540,20 +549,16 @@ local function cat(k: any): any
 			local u = (t - fall) / (land - fall)
 			at = CF(0, 0.5 * Kit.G * (land - fall) ^ 2 * u * (1 - u), 0) * (from :: CFrame):Lerp(on2, u) * A(-2 * pi * u, 0, 0)
 		elseif t < gone then
-			local y = Touch.pop({ { land, 0.5 } }, t)
-			for _, q in o.hops do -- на прыжках отстаёт от головы
-				local u = (t - q.a) / q.time
-				if u > 0 and u < 1.2 and q.a > land then
-					y = max(y, 0.5 * sin(pi * min(1, u / 1.2)))
-				end
-			end
-			at = CF(0, y, 0) * on2
+			local y = Touch.pop({ { land, 0.3 }, { flip, 1.5 } }, t) -- лежит на голове; один раз голова её подбросила
+			local u = (t - flip) / sqrt(8 * 1.5 / Kit.G)
+			at = CF(0, y, 0) * on2 * (if u > 0 and u < 1 then CF(0, 0, -2.35) * A(0, 2 * pi * u, 0) * CF(0, 0, 2.35) else CFrame.identity)
 			last = at
 		else
 			local u = (t - gone) / (home - gone)
 			at = CF(0, 10 * u * (1 - u), 0) * (last or on2):Lerp(rest, ease(u))
 		end
-		return hinge:Inverse() * at
+		local own2 = hinge:Inverse() * at -- корпус сминается и тянет за собой место крышки: вычитаем
+		return CF((own2.Position + HINGE) / o.size - HINGE) * own2.Rotation
 	end
 	k:cue(fall, "toss", 1)
 	k:look(fall + 0.2, V3(c.X, 14, c.Z + 3), 0.7)
@@ -563,10 +568,17 @@ local function cat(k: any): any
 	-- Повезла: корпус под ней прыгает, лапы на дне.
 	local ride = land + 0.45
 	local n = 0
-	while ride + 0.45 < gone - 0.1 and n < 8 do
+	while ride + 0.45 < gone - 0.6 and n < 8 do
 		ride = o.hop(ride, 0.45 + 0.12 * (n % 3)) + 0.2
 		k:pose(ride - 0.24, ride - 0.16, ride - 0.12, ride + 0.1, { lift = -0.04, neck = -0.08, ears = 0.4, tail = 0.4 })
 		n += 1
+	end
+	if gone - ride > 0.15 or n > 2 then -- подбросила крышку головой, та крутнулась и села обратно
+		flip = min(ride, gone - 0.55)
+		k:pose(flip - 0.16, flip - 0.06, flip - 0.04, flip + 0.03, { neck = -0.14, lift = -0.05 })
+		k:pose(flip - 0.03, flip + 0.05, flip + 0.2, flip + 0.4, { neck = 0.14, ears = 0.6 })
+		k:cue(flip, "toss", 0.5)
+		k:cue(flip + sqrt(8 * 1.5 / Kit.G), "peck", 0.7)
 	end
 	local function high(t: number): number
 		if t < on or t > out + 0.05 then
@@ -597,7 +609,7 @@ local function cat(k: any): any
 end
 
 return {
-	box = function(k: any): any
+	box = Bow.hurry(function(k: any): any
 		local kind = k.kind
 		if k.fan and kind == "paw" and not k.big then
 			return cat(k)
@@ -611,5 +623,5 @@ return {
 			return knock(k)
 		end
 		return peek(k)
-	end,
+	end),
 }

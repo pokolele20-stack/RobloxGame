@@ -576,7 +576,7 @@ local function point(k: any): string
 	return if k.kind == "tent" then "tentAL" elseif k:has("trunk") then "trunk" else "nose"
 end
 return {
-	snowball = function(k: any): any
+	snowball = Bow.hurry(function(k: any): any
 		local o = ball(k, 1.5, "Leg")
 		local kind = k.kind
 		if k.fan and not k.big then
@@ -589,8 +589,8 @@ return {
 			return bat(k, o)
 		end
 		return keepy(k, o, point(k))
-	end,
-	ball = function(k: any): any
+	end),
+	ball = Bow.hurry(function(k: any): any
 		local o = ball(k, 3.2, if k.kind == "tent" then "Tent" else nil)
 		local kind = k.kind
 		if k.big or k.air or k.s == "void_tarasque" then
@@ -599,5 +599,5 @@ return {
 			return ram(k, o)
 		end
 		return ride(k, o)
-	end,
+	end),
 }

@@ -77,6 +77,11 @@ local function busy(k: any, t: number): Lean
 	return o
 end
 
+-- Сколько не хватает точке до goal, если тело стоит в place: в осях зверя. Для хвоста, бока, руки, где k:stand не помощник.
+function Bow.miss(k: any, point: string, place: CFrame, goal: Vector3, most: number?): Vector3
+	local p = (require(script.Parent.Points) :: any)[k.s][point]
+	return miss(k, p[1], V3(p[2], p[3], p[4]) * k.rig.scale, k:chain(point), (most or 0.75) * 0.92, float(k, point), place, { lift = 0, slide = 0, pitch = 0 }, goal)
+end
 local places: { [string]: { number } } = {}
 -- Где встать лицом yaw, чтобы точка point легла на goal (most: предел сгиба того же касания). Возвращает x, z.
 function Bow.stand(k: any, point: string, goal: Vector3, yaw: number, slack: number?, most: number?): (number, number)
@@ -128,12 +133,76 @@ function Bow.fit(k: any)
 		end
 		local point = q.point
 		local lean, rest = solve(k, q.bone, q.tip, q.chain, q.most, if point then float(k, point) else Vector3.zero, path(q.b).at, goal, busy(k, q.b))
-		if LOG then print(k.s, q.point, string.format('hit %.2f lean %.3f %.3f %.3f rest %.2f %.2f %.2f', q.b, lean.lift, lean.slide, lean.pitch, rest.X, rest.Y, rest.Z)) end
+		if false then print(k.s, q.point, string.format('hit %.2f lean %.3f %.3f %.3f rest %.2f %.2f %.2f', q.b, lean.lift, lean.slide, lean.pitch, rest.X, rest.Y, rest.Z)) end
 		if abs(lean.lift) + abs(lean.slide) + abs(lean.pitch) > 0.012 then
 			-- Корпус тяжелее шеи: наклоняется чуть раньше и дольше, но не держится дольше касания.
 			local early = min(0.12, 0.3 * (q.b - q.a))
 			k:pose(q.a - early, q.b, q.c, q.d + 0.1, lean)
 		end
+	end
+end
+
+-- Сцена длиннее дела игралась бы рывком: Kit ускоряет всё подряд, и прыжок, и падение, лапы едут. Вместо этого зверь торопится там, где это можно: короче присматривается, быстрее идёт и разворачивается. Полёты и удары прежние.
+-- Bow.hurry(сборщик) возвращает сборщик; k.hurry 0..1 сцене виден: по нему сокращать повторы.
+local function speed(k: any, h: number)
+	k.hurry = h
+	local own = Kit.K
+	k.notice = function(self: any, short: boolean?): number
+		local n, m = #self.hills, #self.looks
+		local t = own.notice(self, true)
+		local f = 1 - h * max(0, 1 - 0.4 / max(0.4, t))
+		for i = n + 1, #self.hills do
+			for j = 1, 4 do
+				self.hills[i][j] *= f
+			end
+		end
+		for i = m + 1, #self.looks do
+			self.looks[i][1] *= f
+		end
+		return t * f
+	end
+	k.go = function(self: any, t: number, x: number, z: number, yaw: number?, rate: number?, y: number?): number
+		return own.go(self, t, x, z, yaw, max(rate or 1, min(2.4, (rate or 1) * (1 + 0.8 * h))), y)
+	end
+	k.spin = function(self: any, t: number, x: number, z: number, yaw: number): number
+		self:wait(t)
+		local from = self:last()[1]
+		local to = own.spin(self, t, x, z, yaw)
+		local s = self:last()
+		s[1] = from + (to - from) * (1 - 0.3 * h)
+		return s[1]
+	end
+	k.finish = function(self: any, from: number): number
+		local n = #self.stops
+		local calm = own.finish(self, from)
+		local f, last = 1 - 0.42 * h, from
+		for i = n + 1, #self.stops do
+			local s = self.stops[i]
+			if s[1] > from and (s[2] ~= self.stops[i - 1][2] or s[3] ~= self.stops[i - 1][3] or s.yaw ~= self.stops[i - 1].yaw) then
+				s[1] = from + (s[1] - from) * f
+				last = s[1]
+			end
+		end
+		self.ended = max(from + 0.8 - 0.15 * h, last)
+		return min(calm, self.ended)
+	end
+end
+function Bow.hurry(build: (any) -> any): (any) -> any
+	return function(k: any): any
+		local scene = build(k)
+		for _, h in { 0.5, 1 } do
+			if not scene or (k.ended or 0) <= k.full + 0.05 then
+				break
+			end
+			local q = Kit.new(k.info, k.lead)
+			speed(q, h)
+			scene = build(q)
+			k.ended = q.ended
+		end
+		if LOG and k.ended and k.ended > k.full + 0.05 then
+			print("OVER", k.s, k.big, string.format("full %.1f ended %.2f", k.full, k.ended))
+		end
+		return scene
 	end
 end
 function Bow.done(k: any): any

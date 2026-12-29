@@ -89,7 +89,7 @@ local function claws(k: any): any
 	local far = k.foot.back - k.foot.front
 	local rise = math.asin(clamp((min(8.6, 0.72 * k.h + 3) - l) / far, 0.4, 0.82))
 	local z = c.Z + R - (k.foot.back - far * cos(rise) - 0.62 * l)
-	local up = t + 0.62
+	local up = max(t + 0.62, k:go(t + 0.08, 0, z, 0, 0.9) + 0.12) -- лапы ложатся на мех, когда он уже дошёл
 	local pulls = {}
 	local pace = 0.4 + 0.014 * k.h
 	local a = up + 0.12
@@ -108,12 +108,11 @@ local function claws(k: any): any
 			z2 += 0.17 * on * q[3]
 			x2 += 0.1 * on * q[2]
 		end
-		z2 += 0.52 * ease((now - big + 0.1) / 0.58) * (if now < gone then 1 else 0) - 0.05 * hill(now, up - 0.1, up + 0.05, gone - 0.1, gone)
+		z2 += 0.52 * ease((now - big + 0.1) / 0.58) * (if now < gone then 1 else 0) - 0.05 * hill(now, up, up + 0.12, gone - 0.1, gone)
 		return V3(x2, 0, z2)
 	end)
-	k:pose(t - 0.35, t - 0.08, t, t + 0.16, { lift = -0.05, pitch = -0.08, neck = -0.1, tail = 0.3, ears = -0.3 })
-	k:pose(t - 0.02, up, gone, gone + 0.42, { pitch = rise, hinge = -1, neck = -0.3 * rise, head = -0.12, ears = 0.4, tail = -0.25 })
-	k:go(t + 0.08, 0, z, 0, 0.9)
+	k:pose(up - 0.97, up - 0.7, up - 0.62, up - 0.46, { lift = -0.05, pitch = -0.08, neck = -0.1, tail = 0.3, ears = -0.3 })
+	k:pose(up - 0.64, up, gone, gone + 0.42, { pitch = rise, hinge = -1, neck = -0.3 * rise, head = -0.12, ears = 0.4, tail = -0.25 })
 	local wide = min(0.62, k.foot.wide)
 	local top = 6.2
 	for s, leg in { [1] = f, [-1] = r } do
@@ -137,7 +136,7 @@ local function claws(k: any): any
 		end
 		table.insert(points, { big - 0.05, at(top + 0.6), -1.1 })
 		table.insert(points, { gone, at(top - 3.2), -0.5 })
-		k:paw(leg, t + 0.05, gone + 0.4, points)
+		k:paw(leg, up - 0.57, gone + 0.4, points)
 	end
 	for i, q in pulls do
 		-- Вытянулся вверх, вцепился и поехал вниз всем телом: таз, спина, загривок, хвост последним.
@@ -525,13 +524,18 @@ local function slap(k: any): any?
 	-- Кончик хвоста в покое ложится в полутора шагах сбоку от столба.
 	local own = CFrame.Angles(0, yaw, 0) * V3(0, 0, tip.Z)
 	local x, z = c.X - own.X - d * (0.35 * reach + 0.6), c.Z + R * 0.5 - own.Z + 0.12 * reach + 0.3
+	local high = clamp(0.42 * k.h, 2.4, 5.5)
+	for _ = 1, 4 do -- подвинулся так, чтобы хвост на ударе лёг на мех
+		local place = CF(x, 0, z) * CFrame.Angles(0, yaw, 0)
+		local rest = place:VectorToWorldSpace(Bow.miss(k, "tail", place, V3(c.X - d * (R - 0.75), high, c.Z + 0.4), 0.85))
+		x, z = x + 0.8 * rest.X, z + 0.8 * rest.Z
+	end
 	if not Kit.free(k.info, x, z, yaw) then
 		return nil
 	end
 	local rod = post(k, "Leg")
 	local t = k:notice(true)
 	local on = k:spin(t - 0.15, x, z, yaw)
-	local high = clamp(0.42 * k.h, 2.4, 5.5)
 	local hits = {}
 	local a = on + 0.42
 	while a < k.long - 1.9 or #hits < 2 do
@@ -548,7 +552,7 @@ local function slap(k: any): any?
 			far = min(far, if now < q then (q - now) / 0.19 else (now - q) / 0.34)
 		end
 		far = ease(far) * (1 + 0.5 * hill(now, final - 0.5, final - 0.24, final - 0.2, final))
-		return rod.spot(high - BASE.Y - 0.8 * far, V3(-d * (R + 0.42 * reach * far), 0, 0.4 + 0.24 * reach * far))
+		return rod.spot(high - BASE.Y - 0.8 * far, V3(-d * (R - 0.4 + 0.42 * reach * far), 0, 0.4 + 0.24 * reach * far))
 	end, 0.85)
 	for i, q in hits do
 		local big = i == #hits
@@ -631,9 +635,37 @@ local function sniff(k: any): any
 	local high = clamp(k:tip("nose").Y * 0.8, 6.2, 8.2)
 	local x, z = Bow.stand(k, "nose", V3(c.X, high, c.Z + R), 0, 0.97)
 	x, z = c.X, max(z, if k.air then -99 else c.Z + 3 - k.foot.toe)
+	-- Издали ловит запах: голова ходит низко из стороны в сторону, ухо, шаг ближе, ещё раз с другой стороны.
+	local far = abs(z) / (k.body.speed * 0.5) + 0.35
+	local spare = if k.hurry then 0 else clamp(k.full - 4.3 - t - 2 * far, 0, 2.2)
+	if spare > 0.45 then
+		local n = if spare > 1.3 then 3 elseif spare > 0.8 then 2 else 1
+		local pace = spare / n
+		for i = 1, n do
+			local a, d = t - 0.1 + pace * (i - 1), if i % 2 == 1 then k.dir else -k.dir
+			local s0 = k:last()
+			-- Переступил вбок и чуть ближе, морда у снега, ведёт носом на вещь.
+			k:go(a, 0.06 * k.h * d, s0[3] + (z * 0.45) / n, 0.16 * d, 1)
+			k:pose(a, a + 0.4 * pace, a + 0.6 * pace, a + 1.1 * pace, { neck = if i == 2 then 0.12 else -0.36, head = if i == 2 then 0.12 else -0.05, look = 0.4 * d, tilt = -0.25 * d, chestY = 0.14 * d, lift = if i == 2 then 0 else -0.025, tail = 0.4, whip = 0.6 * d })
+			k:pose(a + 0.25 * pace, a + 0.4 * pace, a + 0.5 * pace, a + 0.8 * pace, { ears = if i % 2 == 1 then 0.9 else -0.7, jaw = -0.08 })
+		end
+		k:look(t - 0.1, "thing", 0.35)
+		k:look(t + spare - 0.2, "thing", 0.9)
+		k:curve(t, t + spare, "head", function(now: number): number -- втягивает воздух
+			return 0.05 * sin(2 * pi * 3 * (now - t)) * hill(now, t, t + 0.2, t + spare - 0.15, t + spare)
+		end)
+		t += spare
+	end
+	if k.s == "spirit_stag" then
+		z += 0.8
+	end
 	local on = max(t + 0.35, k:go(t - 0.15, x, z, 0, 0.8) + 0.1)
-	local take = clamp(k.long - 2.75, on + 0.8, on + 1.15)
-	local sneeze = take + 1.38
+	local take = clamp(k.long - 2.75, on + 0.8, on + 1)
+	if k.s == "spirit_stag" then -- рога закрыли бы столб целиком: кладёт голову набок
+		k:pose(on - 0.35, on + 0.05, take - 0.1, take + 0.15, { tilt = -0.95 })
+	end
+	local once = (k.hurry or 0) > 0.6 -- времени в обрез: мотнул головой один раз
+	local sneeze = take + (if once then 1.08 else 1.38)
 	local w = 2 * pi * 2.4
 	local function breath(now: number): number
 		return hill(now, on, on + 0.2, take - 0.25, take - 0.1)
@@ -643,7 +675,7 @@ local function sniff(k: any): any
 	end)
 	k:touch("nose", on - 0.6, on, take, take + 0.3, function(now: number): Vector3
 		local up = ease((now - on) / max(0.3, take - on - 0.35)) -- обнюхал снизу доверху
-		return rod.spot(max(2.4, 0.42 * high) * (1 - up) + (high - BASE.Y) * up, V3(0.9 * sin(w * 0.33 * (now - on)) * breath(now), 0, R + 0.1 + 0.02 * k.h * max(0, sin(w * (now - on) + 1.5)) * breath(now)))
+		return rod.spot((if k.s == "frost_mammoth" then high - BASE.Y - 0.6 else max(2.4, 0.42 * high)) * (1 - up) + (high - BASE.Y) * up, V3(0.9 * sin(w * 0.33 * (now - on)) * breath(now), 0, R + 0.1 + 0.02 * k.h * max(0, sin(w * (now - on) + 1.5)) * breath(now)))
 	end, 0.9)
 	k:curve(on, take, "head", function(now: number): number
 		return 0.05 * sin(w * (now - on)) * breath(now)
@@ -655,19 +687,19 @@ local function sniff(k: any): any
 	local bone = if k.rig.index.Head then "Head" else "HeadA"
 	local home = k.rig.nodes[k.rig.index[bone]].home
 	k.wear = { take, take + 0.05, sneeze, sneeze + 0.85, bone = bone, top = tip - home + V3(0, 0, 0.35), tilt = -1.05, high = 4 }
-	k:pose(take + 0.02, take + 0.2, take + 0.95, take + 1.05, { neck = 0.2, ears = 0.6, head = -0.1, jaw = -0.12 })
+	k:pose(take + 0.02, take + 0.2, sneeze - 0.43, sneeze - 0.33, { neck = 0.2, ears = 0.6, head = -0.1, jaw = -0.12 })
 	-- Скосил глаза на нос, мотнул раз, два: сидит.
 	k:pose(take + 0.12, take + 0.24, take + 0.34, take + 0.44, { tilt = 0.3 * k.dir, head = -0.14 })
-	for i, a in { take + 0.4, take + 0.68 } do
+	for i, a in if once then { take + 0.36 } else { take + 0.4, take + 0.68 } do
 		local d = if i == 1 then k.dir else -k.dir
 		k:pose(a, a + 0.1, a + 0.12, a + 0.24, { look = 0.5 * d, roll = 0.09 * d, chestY = 0.16 * d, tilt = -0.25 * d, shift = 0.02 * d })
 		k:pose(a + 0.1, a + 0.21, a + 0.23, a + 0.36, { look = -0.42 * d, roll = -0.08 * d, chestY = -0.14 * d, tilt = 0.25 * d, ears = -0.8, tail = 0.4 })
 	end
 	k:look(take, "", 0)
 	-- Чих: столб сдуло, шапка в небо.
-	local j = if k.kind == "hoof" then 0.45 else 0.8 -- на тонких прямых ногах корпусу некуда нырять
-	k:move("sneeze", sneeze - 0.62 * 1.1, 1.1, if k.kind == "hoof" then 0.45 else 1)
-	k:pose(sneeze - 0.4, sneeze - 0.1, sneeze - 0.04, sneeze + 0.03, { slide = 0.07 * j, pitch = 0.12 * j, neck = 0.24, head = 0.14, ears = 0.7, lift = 0.02 * j })
+	local j = if k.kind == "hoof" then 0.45 elseif k.kind == "low" or k.kind == "heavy" then 0.55 else 0.8 -- на прямых и на коротких ногах корпусу некуда нырять
+	k:move("sneeze", sneeze - 0.62 * 1.1, 1.1, if k.air then 1 else j)
+	k:pose(sneeze - 0.4, sneeze - 0.1, sneeze - 0.04, sneeze + 0.03, { slide = 0.07 * j, pitch = 0.12 * j, neck = 0.24, head = 0.14, ears = 0.7, lift = if k.air then 0.02 else -0.02 * j })
 	k:pose(sneeze - 0.05, sneeze + 0.07, sneeze + 0.12, sneeze + 0.45, { slide = -0.05 * j, pitch = -0.1 * j, neck = -0.12, tail = 0.7, lift = -0.03 })
 	table.insert(rod.catch, { sneeze + 0.85, k.lands })
 	table.insert(k.hats, { sneeze + 0.85, 0.5 })
@@ -684,7 +716,7 @@ local function sniff(k: any): any
 end
 
 return {
-	post = function(k: any): any
+	post = Bow.hurry(function(k: any): any
 		local kind, s = k.kind, k.s
 		local scene
 		if s == "void_tarasque" or k.big and (kind == "paw" or kind == "hoof" or kind == "heavy" or kind == "low" or kind == "hand" or kind == "fly") then
@@ -713,5 +745,5 @@ return {
 			scene.worn = { Hat = true }
 		end
 		return scene
-	end,
+	end),
 }

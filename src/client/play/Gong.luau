@@ -10,7 +10,7 @@ local ease, hill = Kit.ease, Kit.hill
 local PIN, MID, THICK = 7.5, 4.4, 0.55
 
 return {
-	gong = function(k: any): any
+	gong = Bow.hurry(function(k: any): any
 		local own = k.thing
 		local p = own:PointToObjectSpace(Vector3.zero)
 		-- К лицу или к спине, что ближе. Место перед диском: зверь обходит раму, если стоял сбоку.
@@ -231,5 +231,5 @@ return {
 		end
 		k:finish(calm)
 		return Bow.done(k)
-	end,
+	end),
 }
