@@ -37,7 +37,7 @@ end
 
 -- Чисто ли на отрезке: ни горки, ни великана, ни дикого зверя.
 local function clean(seed: number, a: number, b: number): boolean
-	if Hills.over(a, b) or Track.forkOver(seed, a, b) or Track.giantAt(Track.giantsOf(seed), a, b) then
+	if Hills.over(a, b) or Track.forkBusy(seed, a, b) or Track.giantAt(Track.giantsOf(seed), a, b) then
 		return false
 	end
 	for _, w in Track.wildOf(seed) do

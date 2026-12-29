@@ -521,11 +521,13 @@ function T.ways(seed: number, wild: { Wild }, giants: { Strike.Spot }): ({ Fork.
 		local pace = Balance.paceAt(z.start)
 		local stop = if Zones.list[zone + 1] then Zones.list[zone + 1].start - 420 else z.start + 60000
 		local d = if zone == 1 then T.EASY + rand() * 200 else z.start + pace * (9 + 3 * rand())
-		local split = zone == 1 or rand() < 0.5 -- что следующее: развилка или дуга
+		-- После развилки две дуги: между развилками нужно место глыбам хранителя, горячему яйцу и урокам.
+		local turn = math.floor(rand() * 2)
 		local kind = math.floor(rand() * 3)
 		while d < stop do
 			pace = Balance.paceAt(d)
 			local side = if rand() < 0.5 then -1 else 1
+			local split = turn % 3 == 0
 			local f = Fork.fork(#forks + 1, zone, d, Fork.KINDS[kind % 3 + 1], side)
 			local bend: Fork.Bend = { from = d, to = d + pace * (Fork.BEND[1] + rand() * (Fork.BEND[2] - Fork.BEND[1])), side = side, wide = 0 }
 			bend.wide = (bend.to - bend.from) * 0.115
@@ -550,7 +552,7 @@ function T.ways(seed: number, wild: { Wild }, giants: { Strike.Spot }): ({ Fork.
 			else
 				table.insert(bends, bend)
 			end
-			split = not split
+			turn += 1
 			d = to + pace * (1.5 + rand() * 3)
 		end
 	end
@@ -570,6 +572,12 @@ function T.forkOver(seed: number, d: number, stop: number): Fork.Fork?
 		end
 	end
 	return nil
+end
+-- То же, но без схождения: там дорога уже одна на вид, и яйцу с глыбой на ней место есть.
+function T.forkBusy(seed: number, d: number, stop: number): number?
+	local f = T.forkOver(seed, d, stop)
+	local clear = f and f.back + (f.to - f.back) * 0.3
+	return if clear and clear > d then clear else nil
 end
 function T.bendAt(seed: number, d: number): Fork.Bend?
 	recall(seed)

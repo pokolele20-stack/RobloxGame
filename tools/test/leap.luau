@@ -9,7 +9,7 @@ local BODIES = { { half = 2.2, long = 8, tall = 6 }, { half = 3, long = 12, tall
 for seed = 1, 32 do
 	local rand = Track.rng(seed * 977)
 	local v = 60 + (seed % 6) * 55
-	local s = { vx = 0, v = v, t = 0, seed = seed * 31 + 7, taken = {}, intro = false, x = 0, lane = 0, done = {}, chunks = {}, live = {}, cue = {}, stats = { cruise = v }, near = {} }
+	local s = { vx = 0, v = v, t = 0, seed = seed * 31 + 7, taken = {}, intro = false, x = 0, lane = 0, done = {}, chunks = {}, way = {}, live = {}, cue = {}, stats = { cruise = v }, near = {} }
 	local dt = 1 / (30 + (seed % 4) * 30)
 	local x = 0
 	local turned = -9 -- когда последний раз свернули
