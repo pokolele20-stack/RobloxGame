@@ -1,6 +1,6 @@
 --!strict
 -- Въезд в новый мир. Первый раз: камера отрывается от саней, показывает чудо мира и хранителя, который замечает игрока, и одним движением возвращается за сани.
--- Потом: короткий взгляд на хранителя, сани и управление не трогает. Общее здесь, сцена каждого мира в arrives/. План и числа в docs/arrive.md.
+-- Потом: чудо стоит на месте, а хранителя выводит Guard, камера смотрит назад, где прежний упёрся в границу (Balk). Общее здесь, сцена каждого мира в arrives/. План и числа в docs/arrive.md.
 -- Правил не меняет: замедление пишется в ленту как любое другое, дорога в это время пустая (Track.quiet, Sim.room).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ContentProvider = game:GetService("ContentProvider")
@@ -172,6 +172,9 @@ local function set(s: Sim.State, index: number, best: number)
 	c.d, c.x = at + perch[1], c.side * perch[2]
 	c.guise = Arrive.guise
 	c.props = {}
+	if not c.first then
+		return -- только чудо: прочее стояло бы перед камерой, которая смотрит назад
+	end
 	local guise = Palettes[Zones.list[index].guard .. ":guise"]
 	if guise then
 		task.spawn(pcall, function()
@@ -199,10 +202,10 @@ function Arrive.prepare(s: Sim.State, dt: number, best: number): number?
 			Arrive.stop()
 		elseif c.done then
 			settle(dt)
-		elseif #c.props < #(c.scene.props or {}) then
+		elseif c.first and #c.props < #(c.scene.props or {}) then
 			furnish(2)
 		elseif not Arrive.on then
-			local rig = Guard.next(c.index)
+			local rig = if c.first then Guard.next(c.index) else nil -- дальше он выходит через ворота, а прежний остаётся у них (Balk)
 			if rig then
 				if rig.model.Parent == nil then
 					rig.model.Parent = Rig.root
@@ -285,7 +288,7 @@ function Arrive.update(real: number, s: Sim.State, party: any)
 	local was = c.tau
 	if Arrive.full or was >= scene.leap then
 		c.tau += real
-	else -- короткий взгляд: всё, что он делает, привязано к саням, прыгает он им вслед
+	else -- камере не до него (яйцо, глыба, дикий зверь): всё, что он делает, привязано к саням, прыгает он им вслед
 		c.tau = math.max(was, scene.leap + (s.d - c.d - 6) / math.max(s.v, 30))
 	end
 	local t = c.tau
@@ -424,20 +427,6 @@ function Arrive.view(mine: CFrame, fov: number, slow: boolean?): (CFrame, number
 	lens = fov + (lens - fov) * weight
 	at *= CFrame.Angles(lift(at, lens, t) * weight, 0, 0)
 	return if scene.roll then at * CFrame.Angles(0, 0, scene.roll(t)) else at, lens
-end
-
--- Короткий взгляд: на сколько камера каюра доворачивает к хранителю (d и x точки, куда она смотрит). Меньше секунды, сани остаются в кадре.
-function Arrive.glance(s: Sim.State, look: any)
-	if not Arrive.on or Arrive.full or not c.free then
-		return
-	end
-	local a = c.scene.leap
-	local k = 0.42 * smooth((c.tau - a + 0.62) / 0.35) * (1 - smooth((c.tau - a - 0.02) / 0.35))
-	if k > 0 then
-		look.d += (math.max(26, c.d - s.d) - look.d) * k
-		look.x += (c.x * 0.8 - look.x) * k
-		look.y += 9 * k
-	end
 end
 
 -- Пока камера не за санями: приборы ей не мешают, урок и сцены друга ждут.

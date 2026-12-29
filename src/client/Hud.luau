@@ -1097,6 +1097,7 @@ local function boarded(): boolean
 	return popsTop:FindFirstChildWhichIsA("ImageLabel") ~= nil
 end
 local wasReady, chaser = false, 0
+local ousted: any, swapT = nil, 1 -- прежний хранитель на полоске: его сшибает новый
 local glow = 0 -- сила красных краёв сейчас
 local gone = 0 -- насколько приборы убраны за верхний край
 local steady = false -- камера встала за санями
@@ -1223,9 +1224,20 @@ function Hud.run(s: any, dt: number, start: boolean)
 	refs.nitro.frame.Visible, refs.jump.frame.Visible = steady and not s.caught and not Hud.aft, steady and not s.caught and not Hud.aft
 	-- Погоня.
 	if chaser ~= s.zone then
+		local fresh = chaser == 0 -- начало заезда: сменять ещё некого
 		chaser = s.zone
-		for _, old in { refs.chase:FindFirstChild("Guard"), refs.rideSafe:FindFirstChild("Egg") } do
-			old:Destroy()
+		if ousted then
+			ousted:Destroy()
+		end
+		ousted, swapT = refs.chase:FindFirstChild("Guard"), 1
+		if ousted and fresh then
+			ousted:Destroy()
+			ousted = nil
+		elseif ousted then
+			ousted.Name, swapT = "Ousted", -0.3 -- за это время приборы успевают начать уезжать под наезд камеры
+		end
+		if refs.rideSafe:FindFirstChild("Egg") then
+			refs.rideSafe.Egg:Destroy()
 		end
 		refs.guard = PetIcon.pet(refs.chase, Zones.list[s.zone].guard, "normal", UDim2.new(), UDim2.fromOffset(100, 100))
 		refs.guard.Name = "Guard"
@@ -1233,7 +1245,23 @@ function Hud.run(s: any, dt: number, start: boolean)
 	end
 	local near = math.clamp(1 - s.lead / 75, 0, 1)
 	local x = 46 + math.clamp(s.lead / Balance.LEAD_MAX, 0, 1) * (CHASE - 46)
-	refs.guard.Position = UDim2.fromOffset(x, 28 - math.abs(math.sin(s.t * (9 + near * 5))) * (4 + near * 6))
+	-- Новый падает сверху прежнему на голову, тот кувырком летит с экрана. Ждёт, пока полоска снова на виду.
+	if swapT < 1 and refs.chase.Visible and gone < 0.05 then
+		swapT = math.min(1, swapT + dt / 0.9)
+	end
+	local fall = math.clamp(swapT / 0.3, 0, 1)
+	local thud = if swapT < 1 then math.exp(-math.max(0, swapT - 0.3) * 14) * math.sin(math.max(0, swapT - 0.3) * 40) else 0
+	refs.guard.Position = UDim2.fromOffset(x, 28 - math.abs(math.sin(s.t * (9 + near * 5))) * (4 + near * 6) - 170 * (1 - fall * fall) + 14 * thud)
+	refs.guard.Rotation = -24 * (1 - fall) - 9 * thud
+	if ousted then
+		local u = math.max(0, swapT - 0.27) / 0.73
+		ousted.Position = UDim2.fromOffset(x - 260 * u, 28 - 190 * u + 620 * u * u)
+		ousted.Rotation = -430 * u
+		if swapT >= 1 then
+			ousted:Destroy()
+			ousted = nil
+		end
+	end
 	refs.chaseLine.Size = UDim2.fromOffset(math.min(x, CHASE - 10) - 10, 13)
 	refs.chaseLine.BackgroundColor3 = if near > 0.5 then C.yellow:Lerp(C.red, near * 2 - 1) else C.green:Lerp(C.yellow, near * 2)
 	refs.chaseText.TextColor3 = if near > 0.5 then C.red:Lerp(Ui.WHITE, 0.25) else Ui.WHITE

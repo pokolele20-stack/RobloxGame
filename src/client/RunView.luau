@@ -25,6 +25,7 @@ local Path = require(script.Parent.Path)
 local Leap = require(Shared:WaitForChild("Leap"))
 local Guard = require(script.Parent.Guard)
 local Arrive = require(script.Parent.Arrive)
+local Balk = require(script.Parent.Balk)
 local Roadside = require(script.Parent.Roadside)
 local Halt = require(script.Parent.Halt)
 local Gate = require(script.Parent.Gate)
@@ -515,6 +516,7 @@ local function stop()
 	Hud.bail(false)
 	Hud.skip(false)
 	Arrive.stop()
+	Balk.clear()
 	Roadside.stop()
 	Guard.clear()
 	Giants.clear()
@@ -1085,7 +1087,6 @@ local function camera(dt: number, s: Sim.State)
 	pos.x += (Guard.keepOff(pos.d, pos.x) - pos.x) * (1 - staged)
 	pos.d -= 5 * staged
 	look.x += 9 * Guard.side * staged -- морде нужно место с её стороны, сани чуть отходят в другую
-	Arrive.glance(s, look)
 	local wantFov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + danger * 14 + (if s.nitro > 0 then 14 elseif s.boost > 0 then 7 elseif s.spry then 4 else 0)
 	wantFov += Giants.camera(s.d, pos, look, wantFov)
 	local keen, muzzle = Hop.focus()
@@ -1347,6 +1348,7 @@ function RunView.update(dt: number)
 		dt *= 0.45
 	end
 	local arrival = if phase == "ride" then Arrive.prepare(s, real, record()) else nil -- мир, у дороги которого уже ждёт его хранитель
+	local free = not (s.egg3 or s.foe or s.giant or s.swap or s.wild or Hop.on() or Swap.flying())
 	local away = Hop.on() and not PairView.drive -- друг досматривает свой прыжок: его хранитель не сменится
 	if gate and not away and phase == "ride" and not glide and s.d > Zones.list[gate].start + (if arrival == gate then Arrive.FROM else Guard.wait(s.v, gate)) then
 		if tail > 0 then
@@ -1355,16 +1357,22 @@ function RunView.update(dt: number)
 			Dive.clear()
 		end
 		if arrival == gate then
-			Arrive.begin(s, gate, bigger, not (s.egg3 or s.foe or s.giant or s.swap or s.wild or Hop.on() or Swap.flying()))
+			Arrive.begin(s, gate, bigger, free)
 			gate, enterAt, Controls.tap = nil, -1, false
 		end
 	end
 	if gate and not away and arrival ~= gate and phase == "ride" and not glide and s.d > Zones.list[gate].start + Guard.wait(s.v, gate) then
+		if Guard.rig then
+			Balk.take(Guard.rig, gate, Guard.d, Guard.x, free and not PairView.watching())
+			Guard.rig = nil
+		end
 		Guard.spawn(gate, bigger, s.lead)
-		gate, enterAt = nil, clock
+		gate, enterAt = nil, if free then clock else -1
 		swingSide = if s.x > 0 then -1 else 1
 		Guard.side = -swingSide
-		camPos, camLook = nil, nil
+		if free then
+			camPos, camLook = nil, nil
+		end
 		-- Камера потом облетает сани над обочиной: гриб или дерево там заслонили бы весь кадр. Склейка смотрит назад, пропажи не видно.
 		TrackView.clearing(s.d + s.v * 0.5, s.d + s.v * 1.7 + 30, swingSide * 50, 26)
 	end
@@ -1577,6 +1585,7 @@ function RunView.update(dt: number)
 		end
 	end
 	Roadside.quiet = Hop.on() -- друг прыгает: кто уже стоит у дороги, просто стоит
+	Balk.step(real, s.d, party.frame.Position + Vector3.yAxis * 5)
 	Roadside.update(dt, s, phase == "start", Arrive.on or gate ~= nil or tail > 0 or s.egg3 ~= nil or s.foe ~= nil or s.giant ~= nil or s.wild ~= nil or s.swap ~= nil or s.lesson ~= nil or phase ~= "ride" or Hop.on(), record(), PairView.watching())
 	PairView.step(if phase == "start" then dt else real, s, party, phase, if wild and not wild.out then wild else nil, tail <= 0 and not gate and not opening and not glide and not Arrive.on)
 	if Hop.update(real) then
