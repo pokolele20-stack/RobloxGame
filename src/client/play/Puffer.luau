@@ -98,7 +98,7 @@ return {
 					local top = i == #k.hops - 1
 					k:pose(a, a + time * 0.35, a + time * 0.6, a + time, { ears = if top then 1 else 0.6, jaw = -0.3, tail = 0.5, arms = 0.7, flash = if top then 0.7 else 0 })
 					if top then
-						breath(q.at - 0.5, q.at, a, 1)
+						breath(q.at - 0.5, q.at, a, 0.3)
 						puff(a, 1.3)
 						k:cue(a, "sneeze", 1)
 					end
@@ -152,14 +152,15 @@ return {
 		if k.big then
 			-- Великан: обнюхал, гриб со страху пыхнул в ноздрю. Чих копится долго, а потом шляпка улетает.
 			local tool = if k:has("trunk") then "trunk" else "nose"
-			local goal = c - toward * 1.2 + V3(0, 5.6, 0)
+			local goal = c - toward * 1.2 + V3(0, 5.2, 0)
 			local x, z = Acts.stand(k, tool, goal, 0, 5.5, 0.88)
 			local a = Acts.walk(k, t, x, z, 1, 0.9, 0)
 			local hit = a + 0.95
-			breath(a + 0.1, a + 0.65, hit, 1)
-			body.lean(a + 0.15, toward, 0.1, 7, 3)
+			breath(a + 0.12, a + 0.65, hit, 1)
+			body.lean(a + 0.02, toward, 0.1, 7, 3)
 			k:touch(tool, a - 0.45, a, hit + 0.02, hit + 0.3, function(now: number): Vector3
-				return goal + V3(0.25 * sin(9 * now), 0.12 * sin(17 * now) + 0.3, 0)
+				local far = ease((now - a) / 0.15) -- ткнулся в шляпку и нюхает уже над ней
+				return goal + V3(0.045 * k.h * sin(5 * (now - a)), 0.12 * sin(17 * now) + 0.55, 0) * far
 			end, 0.85)
 			k:pose(a, a + 0.25, hit - 0.1, hit, { tilt = 0.25 * k.dir, ears = 0.5, tail = 0.3 })
 			puff(hit, 1)
@@ -215,7 +216,7 @@ return {
 			return Bow.done(k)
 		end
 		body.lean(boom + 0.03, toward, 0.12, 12, 4)
-		k:finish(boom + 0.75)
+		k:finish(boom + 0.45)
 		return Bow.done(k)
 	end),
 }

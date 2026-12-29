@@ -25,6 +25,7 @@ export type State = {
 	under: { [string]: number }, over: ((x: number, z: number) -> number)?, -- то же от уровня тела, под каждой лапой и в точке зверя, считает pose
 	keep: any, -- прошлый довод касаний (Reach.Keep)
 	face: { any }?, -- нижние точки морды: { кость, место }
+	slope: number?, tipped: number?, -- slope: склон под лапами (нос вверх плюс), ставит сцена; tipped: ступни уже легли по нему
 	duck: number?, -- на сколько выше целится морда, чтобы бивни и челюсть не ушли в снег
 	snow: number?, -- высота снега от уровня зверя
 	aims: { any }?, -- куда тянутся нос, хобот, щупальце (Reach.Aim), ставит сцена
@@ -476,6 +477,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 	o.blink = o.blink or p.shut > 0.5
 	o.spread = min(o.spread, 1)
 	a.whip, a.curl, a.reach = p.whip, p.curl, p.reach
+	a.tipped = if a.slope or a.tipped then (a.tipped or 0) + ((a.slope or 0) - (a.tipped or 0)) * (1 - exp(-dt * 24)) else nil
 
 	-- Где зверь стоит на помосте и как движется.
 	local here = a.base:ToObjectSpace(at)
@@ -595,6 +597,10 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 		end
 		if a.drag and s.on then
 			s.p += vel * dt -- юз: лапы упёрты и едут вместе с телом, снег из-под них кидает сцена
+			if a.slope then -- едет по языку: ноги сходятся, как велено, и заворачивают вместе с телом
+				local to = spot()
+				s.p, s.yaw = s.p:Lerp(V3(to.X, s.p.Y, to.Z), 1 - exp(-dt * 16)), yaw
+			end
 		end
 		if s.u then
 			air += 1

@@ -252,7 +252,13 @@ local function measure(id, s, big, side, seed, opt)
 				if N > 6 then note("1 висит", 85 / math.max(1, -g * HZ * HZ), 1.6, air.a, `ускорение {math.round(g * HZ * HZ)}`) end
 				air = nil
 			end
-			hang = if all > 0.3 and not flying and #legs > 0 then hang + 1 / HZ else 0
+			local lies = false -- лежит на вещи пузом или сидит на ней: не висит
+			if all > 0.3 and not flying and #legs > 0 then
+				for i = 1, n do lies = lies or (lab.gap(1, 10 + i)) < 0.12 end
+				local seat, own = lab.low(1)
+				lies = lies or seat ~= nil and seat.Y - FLOOR < 0.12 and not SOFTY(m.bones[own])
+			end
+			hang = if all > 0.3 and not flying and #legs > 0 and not lies then hang + 1 / HZ else 0
 			note("1 висит без прыжка", hang, 0.12, t, "")
 		end
 		-- Тело в вещи и в снегу.
@@ -493,6 +499,13 @@ elseif mode == "strip" then
 			local side = look:Cross(V3(0, 1, 0))
 			local dir = if view == "front" then look * 0.9 + side * 0.35 elseif view == "back" then -look * 0.9 + side * 0.3 elseif view == "top" then side * 0.2 + V3(0, 2.2, 0) else side * 0.95 - look * 0.2
 			dir += V3(0, 0.42, 0)
+			local deg = tonumber(string.match(view, "^a(%-?%d+)$")) -- a50: камера от лица вещи на 50 градусов вправо, смотрит на вещь
+			if deg then
+				local w = math.rad(deg)
+				dir = Decor.at(item.t).Rotation * V3(math.sin(w), 0.5, -math.cos(w))
+				mid = thing + V3(0, math.max(body.tall, it.h) * 0.4, 0)
+				span = math.max(math.max(it.w, it.d) * 3.5 + body.nose + body.back, it.h * 1.6)
+			end
 			cam = CFrame.lookAt(mid + dir.Unit * span * 1.55 * num(14, 1.25), mid)
 		end
 		lab.draw(1)

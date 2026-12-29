@@ -658,6 +658,8 @@ local function sniff(k: any): any
 	end
 	if k.s == "spirit_stag" then
 		z += 0.8
+	elseif k.s == "frost_mammoth" then -- бивни обходят столб, лоб его не валит
+		z += 0.6
 	end
 	local on = max(t + 0.35, k:go(t - 0.15, x, z, 0, 0.8) + 0.1)
 	local take = clamp(k.long - 2.75, on + 0.8, on + 1)

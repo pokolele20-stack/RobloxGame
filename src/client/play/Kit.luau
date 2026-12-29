@@ -272,14 +272,15 @@ function K:climb(t: number, x: number, z: number, y: number, yaw: number?, rate:
 		local sum = 0
 		for i = -3, 3 do -- край не ступенькой: тело поднимается, пока лапа переступает
 			local p = self:yard(at * V3(0, 0, along + i * 0.13 * self.len))
-			sum += (if self.floor then self.floor(p.X, p.Z) else Tops.yard(self.info.thing, p.X, p.Z)) / 7
+			sum += (if self.slope then self.slope(p.X, p.Z) elseif self.floor then self.floor(p.X, p.Z) else Tops.yard(self.info.thing, p.X, p.Z)) / 7
 		end
 		return sum
 	end
 	self.lean2 = self.lean2 or function(at: CFrame): (number, number)
 		local f = self.foot
-		local a, b = under(at, f.mid - f.half), under(at, f.mid + f.half)
-		return (a + b) / 2, math.atan2(a - b, 2 * f.half)
+		local half = f.half * (self.narrow or 1) -- narrow: ноги подобраны под узкую вещь
+		local a, b = under(at, f.mid - half), under(at, f.mid + half)
+		return (a + b) / 2, math.atan2(a - b, 2 * half)
 	end
 	self:curve(from - 0.1, to + 0.1, "pitch", function(now: number): number
 		local _, tilt = self.lean2(self.base(clamp(now, from, to)).at)
@@ -401,8 +402,8 @@ end
 function K:cue(at: number, name: string, power: number?)
 	table.insert(self.cuelist, { at, name, power or 1 })
 end
--- Канал позы, который ведёт функция: от from до to.
-function K:curve(from: number, to: number, name: string, f: (number) -> number)
+-- Канал позы, который ведёт функция: от from до to. Для лап (F, B, FL) она отдаёт { вверх, назад, наклон }.
+function K:curve(from: number, to: number, name: string, f: (number) -> any)
 	table.insert(self.curves, { from, to, name, f })
 end
 -- Лапы в кучку: стойка в k раз короче с a..b по c..d.
@@ -643,7 +644,12 @@ local function compile(hills: { any }, curves: { any }): { any }
 		end
 		for _, q in curves do
 			if t >= q[1] and t <= q[2] then
-				p[q[3]] = (p[q[3]] or 0) + q[4](t)
+				if FOOT[q[3]] then
+					local o, v = p[q[3]] or { 0, 0, 0 }, (q[4] :: any)(t)
+					p[q[3]] = { o[1] + v[1], o[2] + v[2], o[3] + v[3] }
+				else
+					p[q[3]] = (p[q[3]] or 0) + q[4](t)
+				end
 			end
 		end
 		table.insert(keys, { t, p })
@@ -691,7 +697,9 @@ function K:done(): any
 		local p = base(t)
 		for _, q in self.climbs do
 			if t > q[1] and t < q[2] then
+				local near = ease(min((t - q[1]) / 0.2, (q[2] - t) / 0.2, 1)) -- концы влезания точно на своих высотах, без скачка
 				local y = self.lean2(p.at)
+				y = p.at.Y + (y - p.at.Y) * near
 				p.at = CF(p.at.X, y - (if self.dip then self:sag(t) * min(1, y / max(0.1, self:top(p.at.X, p.at.Z))) else 0), p.at.Z) * p.at.Rotation
 			end
 		end
@@ -720,6 +728,10 @@ function K:done(): any
 	local floor = self.floor
 	local thing = info.thing
 	local function ground(x: number, z: number, t: number): number
+		local line = self.line and self.line(x, z, t) -- едет: ступни на той же прямой, что и тело
+		if line then
+			return line
+		end
 		local up = if floor then floor(x, z) else Tops.yard(thing, x, z)
 		return if self.dip then max(0, up - self.dip(x, z, t)) else up
 	end
@@ -786,6 +798,7 @@ function K:done(): any
 			end
 		end
 		act.grip = grip
+		act.slope = if self.incline then self.incline(t) else nil
 		local close = 1
 		for _, q in self.closes do
 			close += (q[5] - 1) * hill(t, q[1], q[2], q[3], q[4])
@@ -833,7 +846,7 @@ function K:done(): any
 			step((t - lead) * rate, dt * rate)
 		end,
 		stop = function()
-			act.aims, act.grip, act.close, act.face, act.duck = nil, nil, nil, nil, nil
+			act.aims, act.grip, act.close, act.face, act.duck, act.slope = nil, nil, nil, nil, nil, nil
 			if toy then
 				YardDecor.free(toy)
 			end
