@@ -4,6 +4,7 @@ local size, only = arg[1], arg[2]
 local Plots, Decor, Yards, Build, Things = require(Shared.Plots), require(Shared.Decor), mod("Yard"), mod("Build"), mod("YardDecor")
 env.view = if size == "phone" then Vector2.new(844, 390) elseif size == "se" then Vector2.new(667, 375) else Vector2.new(1280, 720)
 mod("L10n").ru = size ~= "pc"
+if size ~= "pc" then mod("Controls").device = function() return "touch" end end
 local pets, crew = team({ "storm_wolf:normal:300", "sun_lion:normal:600", "frost_jerboa:normal:90" })
 State.set(state({ speed = 90000, coins = 5300, best = 12000, pets = pets, team = crew, hatched = 9, runs = 20, settings = { g_done = true } }))
 me.FindFirstChild = function() end
@@ -36,14 +37,32 @@ local plain = shot
 shot = function(name) if not only or only == name then drawSigns() plain(`build_{size}_{name}`) end end
 Hud.friends()
 shot("camp")
+if only == "hud" then -- кнопка рядом с кнопкой друга и ящик в итоге заезда
+	Hud.mate = function() return "one", { UserId = 2, DisplayName = "Masha" } end
+	Hud.friends() step(2) only = nil shot("mate")
+	Hud.result({ coins = 640, eggs = { "egg_snow" }, distance = 2650, best = false, wild = {}, lost = 0, box = 1 }, { d = 2650, zone = 1 }) step(20) shot("result")
+	return done()
+end
 Build.open()
 step(10) shot("rise")
-step(70) shot("hand")
+step(52) shot("hand") step(18)
+if only == "strip" then -- падение и уборка подряд
+	only = nil
+	local at = Vector2.new(690, 470)
+	step(20)
+	Build.press("f", Vector2.new(100, 110), false, false) Build.drag("f", at - Vector2.new(60, 0)) step(4) Build.drag("f", at) step(6)
+	Build.release("f") step(30)
+	for _, g in gui:GetChildren() do if g:IsA("ScreenGui") and g ~= signs then g.Enabled = false end end
+	Build.key(Enum.KeyCode.C)
+	for i, n in { 1, 3, 2, 1, 1, 2, 3, 5 } do step(n) shot("s" .. i) end
+	step(20) Build.key(Enum.KeyCode.Delete)
+	for i = 9, 11 do step(2) shot("s" .. i) end
+	return done()
+end
 local V, k = env.view, if size == "pc" then 92 else 78
 local function act(name) for _, o in gui.Build:GetDescendants() do if o.Name == name then return o end end end
 -- С полки под пальцем: первая карточка едет на занятое место.
 Build.press("f", Vector2.new(8 + k * 1.5 + 8, 60 + k / 2), size ~= "pc", false)
-do local f = act("fence") print("fence", f.AbsolutePosition, f.AbsoluteSize) end
 Build.drag("f", Vector2.new(V.X * 0.4, V.Y * 0.5)) step(3)
 Build.drag("f", Vector2.new(V.X * 0.5, V.Y * 0.52)) step(3)
 Build.drag("f", Vector2.new(V.X * 0.62, V.Y * 0.62)) step(4) shot("drag")

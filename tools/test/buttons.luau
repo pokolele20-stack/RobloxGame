@@ -3772,6 +3772,11 @@ local function build_()
 	drag(spot(was), Vector2.new(760, 330), true)
 	C.input.WindowFocusReleased:Fire()
 	check("стройка: касание потерялось, вещь встала", till(function() return Things.item(i).hold == nil and #stands() == i and same() end), data.Yard.L)
+	-- Знак «палец поднят» не пришёл вовсе: следующее касание работает.
+	f = drag(spot(stands()[i]), Vector2.new(700, 400), true)
+	f.UserInputState = Enum.UserInputState.End
+	drag(Vector2.new(640, 640), Vector2.new(640, 640))
+	check("стройка: потерянный палец не держит вещь", till(function() return Things.item(i).hold == nil and same() end) and #stands() == i, data.Yard.L)
 	-- На занятое: рядом.
 	drag(spot(stands()[i]), spot(stands()[1]))
 	check("стройка: на занятом съехала рядом", till(function() return #stands() == i and same() and #Decor.unpack(data.Yard.L) == i end), data.Yard.L)
@@ -3814,6 +3819,53 @@ local function build_()
 	check("стройка: персонаж погиб", till(function() return not open() and cam.CameraType == Enum.CameraType.Custom end, 2))
 	player.Character = real
 	check("стройка: вещь из руки на месте", till(function() return Things.item(1) == nil or Things.item(1).hold == nil end) and data.Yard.L == start, data.Yard.L)
+	-- Сервер отказал: двор на экране возвращается к его ответу, ящики тоже.
+	enter()
+	till(function() return shows("9", "Build") end, 3)
+	data.Yard.Box = 0
+	tap("стройка: отказ сервера", named("snowball"), function() return shows(L.t("build_box"), "Pops") end)
+	check("стройка: после отказа всё как на сервере", till(function() return same() and shows("0", "Build") end, 3) and #stands() == n, data.Yard.L)
+	data.Yard.Box = 9 sync()
+	-- Геймпад: рамка по клеткам, выбрать, сдвинуть, повернуть, отпустить.
+	local gone = stands()[1]
+	key(Enum.KeyCode.DPadRight)
+	for _ = 1, 40 do
+		local w, d = Decor.size(gone.id, gone.r)
+		local c = Build.cell()
+		if c.X < gone.cx then key(Enum.KeyCode.DPadUp) elseif c.X >= gone.cx + w then key(Enum.KeyCode.DPadDown) elseif c.Y < gone.cz then key(Enum.KeyCode.DPadRight) elseif c.Y >= gone.cz + d then key(Enum.KeyCode.DPadLeft) end
+	end
+	key(Enum.KeyCode.ButtonA)
+	check("стройка: геймпад выбрал", till(ring))
+	key(Enum.KeyCode.DPadRight)
+	check("стройка: геймпад сдвинул", till(function() return stands()[1].cz ~= gone.cz and same() end), data.Yard.L)
+	key(Enum.KeyCode.ButtonL1)
+	check("стройка: геймпад назад", till(function() return data.Yard.L == start and same() end), data.Yard.L)
+	key(Enum.KeyCode.ButtonB)
+	check("стройка: геймпад закрыл", till(free, 3))
+	-- Камеру опускали, а тут снова всё закрыли: так уходят в приглашение, поединок и прорубь.
+	enter()
+	C.mod("CampView").leave()
+	for _, quit in C.mod("CampView").places do quit() end
+	check("стройка: приглашение закрыло", till(free, 2), screenNow())
+	-- Дальний двор: мелкого нет, крупное стоит; подошли ближе, появилось всё.
+	do
+		local Env, far = C.mod("Env"), 0
+		local other: any = setmetatable({ attrs = { Plot = 1 + (plot + 3) % 8, Decor = Decor.pack(Decor.START[3]) } }, { __index = player })
+		function other:GetAttribute(k) return if self.attrs[k] ~= nil then self.attrs[k] else player:GetAttribute(k) end
+		local players = Env.players
+		Env.players = function() local out = table.clone(players()) table.insert(out, other) return out end
+		local eye = Plots.yard(other.attrs.Plot) * CFrame.new(0, 40, 49)
+		local function count() local k = 0 for _, it in Things.all[other] and Things.all[other].items or {} do k += if it.model and it.shown then 1 else 0 end return k end
+		cam.CameraType = Enum.CameraType.Scriptable
+		cam.CFrame = eye + Vector3.new(0, 200, 0) task.wait(1.5) far = count()
+		cam.CFrame = eye task.wait(2)
+		check("стройка: чужой двор вблизи полный", count() == #Decor.START[3], `{count()} из {#Decor.START[3]}`)
+		check("стройка: издалека только крупное", far > 0 and far < count(), tostring(far))
+		cam.CFrame = eye + Vector3.new(0, 900, 0) task.wait(1)
+		check("стройка: совсем далеко пусто", count() == 0, tostring(count()))
+		Env.players = players
+		cam.CameraType = Enum.CameraType.Custom
+	end
 	-- Позвали в заезд с вещью с полки в руке: всё, что поставлено, сохранено.
 	enter()
 	tap("стройка: ещё одна", named("snowball"), function() return #stands() == n + 1 end)

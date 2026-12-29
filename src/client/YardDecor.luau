@@ -176,6 +176,12 @@ local function hit(y: Yard, it: Item, v: number)
 			YardDecor.voice(it.t.id, (0.5 + power * 0.6) * y.loud)
 			Sound.play("land", math.clamp(1.3 - big / 260, 0.6, 1.3), (0.25 + power * 0.5) * y.loud)
 		end
+		for _, other in y.items do -- соседи вздрагивают
+			local far = ((other.p - it.p) * FLAT).Magnitude - math.max(item.w, item.d) * CELL / 2
+			if other ~= it and other.model and not other.awake and far < 9 then
+				other.awake, other.sv = true, -power * math.min(1, big / 120) * 5 * (1 - math.max(0, far) / 9)
+			end
+		end
 		if big > 90 and own and y == YardDecor.all[Env.player] then
 			Fx.shake(power * math.min(1.4, big / 180))
 		end

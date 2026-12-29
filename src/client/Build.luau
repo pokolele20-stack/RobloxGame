@@ -688,6 +688,10 @@ function Build.press(key: any, p: Vector2, touch: boolean, used: boolean)
 	end
 	s.ghost = nil
 	local h = s.hand
+	if h and (h.key == key or h.touch and h.key.UserInputState == Enum.UserInputState.End) then -- прошлое касание кончилось, а знака не пришло
+		Build.release(h.key)
+		h = s.hand
+	end
 	if h then
 		if h.kind == "snow" and touch and h.key ~= key then -- второй палец: щипок
 			h.two, h.apart, h.zoom, h.moved = { key = key, at = p }, math.max(20, (h.at - p).Magnitude), s.zoom, true
@@ -906,6 +910,9 @@ local KEYS: { [Enum.KeyCode]: () -> () } = {
 }
 for pad, key: string in { X = "Delete", Backspace = "Delete", Return = "E", ButtonX = "Delete", ButtonY = "C", ButtonB = "Escape", ButtonR1 = "R", DPadUp = "Up", DPadDown = "Down", DPadLeft = "Left", DPadRight = "Right" } :: { [string]: string } do
 	KEYS[(Enum.KeyCode :: any)[pad]] = KEYS[(Enum.KeyCode :: any)[key]]
+end
+function Build.cell(): Vector2 -- рамка геймпада, для проверки
+	return s.cell or V2()
 end
 function Build.key(code: Enum.KeyCode)
 	local act = KEYS[code]
