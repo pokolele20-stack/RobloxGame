@@ -20,6 +20,8 @@ for s in sorted(pets):
     m = of(f'{head}'); q = p[m]; mid = q[np.abs(q[:, 0]) < max(0.35, 0.25 * np.abs(q[:, 0]).max())]
     if len(mid) < 4: mid = q
     front = mid[mid[:, 2] < mid[:, 2].min() + 0.02 * tall]; put('nose', head, front.mean(0))
+    for x in names: # остальные головы гидры
+        if re.fullmatch('Head[B-Z]\\w*', x): q2 = p[of(x)]; put('nose' + x[4:], x, q2[q2[:, 2] < q2[:, 2].min() + 0.02 * tall].mean(0))
     score = mid[:, 1] * .75 - mid[:, 2] * .65; put('brow', head, mid[score > score.max() - 0.02 * tall].mean(0))
     jaw = [x for x in names if re.fullmatch('Jaw(A)?', x)]
     if jaw: tip('chin', jaw[0], (0, -1, -.25))
@@ -36,7 +38,7 @@ for s in sorted(pets):
         if m.any(): q = p[m]; put(key, last, q[np.linalg.norm(q - base, axis=1).argmax()])
     end('trunk', r'Trunk\d?', 0); end('tail', next((x for x in (r'Tail\d?', r'TailA\d?', r'TailAL\d?', r'TailL\d?', r'Spine\d', r'Abdo\d') if any(re.fullmatch(x, y) for y in names)), 'none'), 0)
     for side in 'LR':
-        for key, pats in (('arm', (rf'Arm{side}\d', rf'Claw{side}\d')), ('fin', (rf'FinA{side}\d', rf'Fin{side}\d', rf'FinA{side}', rf'WingF{side}\d', rf'Wing{side}\d', rf'FinB{side}\d')), ('horn', (rf'Horn{side}',))):
+        for key, pats in (('arm', (rf'Arm{side}\d', rf'Claw{side}\d') + ((rf'LegF{side}\d',) if s == 'candy_hippocampus' else ())), ('fin', (rf'FinA{side}\d', rf'Fin{side}\d', rf'FinA{side}', rf'WingF{side}\d', rf'Wing{side}\d', rf'FinB{side}\d')), ('horn', (rf'Horn{side}',))):
             pat = next((x for x in pats if any(re.fullmatch(x, y) for y in names)), None)
             if pat: end(key + side, pat, 0)
         for letter in 'ABCD': end(f'tent{letter}{side}', rf'Tent{letter}{side}\d?', 0)

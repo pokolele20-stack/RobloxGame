@@ -207,7 +207,7 @@ function K:chain(point: string): { string }
 	local p = (Points[self.s] or {})[point]
 	if not p then
 		return {}
-	elseif point == "nose" or point == "brow" or point == "chin" then
+	elseif string.sub(point, 1, 4) == "nose" or point == "brow" or point == "chin" then
 		local list = chain(self.rig, p[1], { Body = true }, 5)
 		if p[1] == "Jaw" or p[1] == "JawA" then
 			table.remove(list, 1)
@@ -427,6 +427,34 @@ function K:touch(point: string, a: number, hit: number, c: number, d: number, wh
 		table.insert(self.touches, { bone = p[1], tip = V3(p[2], p[3], p[4]) * self.rig.scale, chain = self:chain(point), most = most or 0.75, a = a, b = hit, c = max(hit, c), d = d, where = where })
 	end
 end
+-- Рука от плеча: точка (armL, armR) идёт по местам { секунда, Where } гладкой дугой, выше и дальше вбок, чем достаёт k:paw. l: чья это нога, на это время она с земли снята.
+function K:swing(point: string, l: any, from: number, to: number, keys: { { any } })
+	local function at(t: number): Vector3
+		if t <= keys[1][1] then
+			return place(keys[1][2], t)
+		end
+		for i = 1, #keys - 1 do
+			local a, b = keys[i], keys[i + 1]
+			if t < b[1] then
+				local u = (t - a[1]) / (b[1] - a[1])
+				local p1, p2 = place(a[2], t), place(b[2], t)
+				local w = b[1] - a[1]
+				local function slope(j: number): Vector3
+					local p, q = keys[max(1, j - 1)], keys[min(#keys, j + 1)]
+					return if keys[j].hit or q == keys[j] or p == keys[j] then Vector3.zero else (place(q[2], t) - place(p[2], t)) / (q[1] - p[1])
+				end
+				local v1, v2 = slope(i) * w, slope(i + 1) * w
+				return p1 * (2 * u ^ 3 - 3 * u * u + 1) + v1 * (u ^ 3 - 2 * u * u + u) + p2 * (3 * u * u - 2 * u ^ 3) + v2 * (u ^ 3 - u * u)
+			end
+		end
+		return place(keys[#keys][2], t)
+	end
+	local up = function(t: number): Vector3
+		return self:home(l, t) + V3(0, 0.3 * self.len, -0.1 * self.len)
+	end
+	self:paw(l, from, to, { { from + 0.2, up, 0 }, { to - 0.3, up, 0 } })
+	self:touch(point, from, keys[1][1] + 0.15, keys[#keys][1], to, at, 2.8)
+end
 -- Передняя лапа (или нога двуногого) со стороны dir.
 function K:front(dir: number): any
 	local best
@@ -531,13 +559,18 @@ function K:finish(from: number): number
 	if far > 0.05 or turn > 0.05 then
 		self:wait(from)
 		t = from + max(0.35, far / (self.body.speed * 0.6) * 1.25, 0.25 + turn * max(0.34, 0.8 / self.body.whirl)) -- поворот как у зверя, которого позвали
+		if turn > 1.6 and far > 1 then -- длинный хвост: сначала поворот на месте, потом к вещи, иначе метёт сквозь неё
+			local t1 = from + 0.25 + turn * max(0.34, 0.8 / self.body.whirl)
+			table.insert(self.stops, { t1, s[2] * 0.9, s[3] * 0.9, y = 0, yaw = s.yaw - Walk.wrap(s.yaw) * 0.85 })
+			t = t1 + max(0.35, far * 0.9 / (self.body.speed * 0.6) * 1.1)
+		end
 		table.insert(self.stops, { t, 0, 0, y = 0, yaw = s.yaw - Walk.wrap(s.yaw) })
 	end
 	local calm = max(from + 0.8, t)
 	if turn < 1 then
 		self:move(if self.kind == "heavy" or self.temper == "proud" or self.temper == "stern" then "tilt" else "shake", from, 0.95, 0.8)
 	else -- голова поворачивается первой, хвост последним
-		self:pose(from, from + 0.3, t - 0.3, t + 0.2, { ears = 0.4, tail = 0.35, neck = 0.08 })
+		self:pose(from, from + 0.3, t - 0.3, t + 0.2, { ears = 0.4, tail = if self.body.tail > 0.5 * self.h then 0.8 else 0.35, neck = 0.08, fold = 0.9, beat = 0.45 }) -- крылья приподняты, чтобы не мести по вещи
 		self:move("yard_wag", t - 0.45, 0.8, 0.7)
 	end
 	self:look(from, "owner", 0.95)
@@ -550,6 +583,10 @@ function K:descend(t: number, up: number): number
 	local s = self:last()
 	local away = abs(Walk.wrap(s.yaw)) > 1.6
 	local z = if away then max(0, self.body.back - self.body.nose - 0.2) else 0
+	local clear = max(z, self.body.tail - self.body.nose) -- хвост не остаётся лежать на вещи и на развороте её не метёт
+	if away and clear > z and Kit.free(self.info, 0, clear, s.yaw) then
+		z = clear
+	end
 	if z > 0 and not Kit.free(self.info, 0, z, s.yaw) then
 		z = 0
 	end

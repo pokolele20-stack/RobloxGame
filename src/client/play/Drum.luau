@@ -230,7 +230,7 @@ local function giant(k: any): any
 	local function sag(now: number): number
 		local s = 0
 		for _, q in list do
-			local u = now - q.at
+			local u = now - q.at - 0.03 -- удар доходит на два кадра позже замысла
 			if u > 0 then
 				if u < q.press then
 					s += q.amp * (if q.slow then ease(u / q.press) else sin(pi / 2 * min(1, u / (q.press * 0.6))))
@@ -345,7 +345,184 @@ local function giant(k: any): any
 	k:cue(blow.at, "thud", 1.7)
 	k:snow(blow.at, V3(c.X, 0, c.Z), 4.6, 1.5)
 	skin(k, sag)
+	if k:has("trunk") then -- хобот отстаёт от удара, качается и взлетает: протрубил, это и есть конец
+		local call = up + 0.42
+		k:raw(function(now: number, out: { [string]: Vector3 })
+			local high = hill(now, call - 0.12, call + 0.2, call + 0.62, call + 1.05)
+			for i = 1, 5 do
+				local late = up - 0.1 + 0.05 * i
+				local wave = Kit.ring(now, late, 0.42 + 0.06 * i, 9 - i * 0.5, 2.6) * (1 - high)
+				out[`Trunk{i}`] = V3(wave + high * (if i == 1 then 0.95 else 0.42) + 0.05 * high * sin(now * 40 + i), 0, 0)
+			end
+		end)
+		k:pose(call - 0.12, call + 0.2, call + 0.6, call + 1.05, { neck = 0.32, head = 0.16, pitch = 0.05, jaw = -0.8, ears = 0.8, tail = 0.6 })
+		k:cue(call + 0.05, "trumpet", 0.9)
+		rest = max(rest, 0.42 + 0.72)
+	end
 	k:finish(up + rest)
+	return k:done()
+end
+
+-- Барабан подскочил от удара: летит по одной дуге, шкура с ним. high: насколько.
+local function jolt(k: any, sag: (number) -> number, at: number, high: number)
+	local time = 2 * math.sqrt(2 * high / Kit.G)
+	local function up(t: number): number
+		local u = (t - at) / time
+		return if u > 0 and u < 1 then 4 * high * u * (1 - u) elseif u >= 1 and u < 1.8 then 0.18 * high * sin(pi * (u - 1) / 0.8) else 0
+	end
+	k:toy("Top", function(t: number): (CFrame, Vector3?)
+		return CF(0, up(t) - sag(t) * (1 - SQUASH * TOP), 0), nil
+	end)
+	k:toy("Body", function(t: number): (CFrame, Vector3?)
+		local s = sag(t) * SQUASH
+		return CF(0, up(t), 0), V3(1 + 0.6 * s, 1 - s, 1 + 0.6 * s)
+	end)
+end
+
+-- Йети. Постучал костяшкой, наклонил голову и слушает. Понравилось: поднялся, кулак ушёл далеко вбок, широкий замах через верх и удар.
+-- Барабан подпрыгнул, йети отдёрнул руку к груди, трясёт пальцами и опять слушает.
+local function fist(k: any): any
+	local c = k:at(0, 0, 0)
+	local side = k.dir
+	local l = k:front(side)
+	local arm = math.abs(l.a.X)
+	local hits: { { number } } = {}
+	local function sag(now: number): number
+		local s = 0
+		for _, q in hits do
+			local u = now - q[1] - 0.04
+			if u > 0 then
+				s += if u < 0.12 then q[2] * sin(pi / 2 * u / 0.12) else q[2] * math.cos(27 * (u - 0.12)) * exp(-6.5 * (u - 0.12))
+			end
+		end
+		return s
+	end
+	local t = k:notice(true)
+	-- Встаёт так, чтобы барабан был перед плечом: удар видно сбоку и спереди, туловище его не закрывает.
+	local x, z = -side * arm * 0.4, c.Z + 0.6 + 0.6 * k.h -- столько достаёт рука от плеча
+	t = max(t, k:go(t - 0.15, x, z, 0, 1.4))
+	local spot = V3(0, 0, c.Z + 0.6)
+	local function skinAt(now: number): Vector3
+		return V3(0, TOP - sag(now), spot.Z)
+	end
+	-- Проба костяшкой.
+	local back = max(0.6, V3(x, 0, z).Magnitude / (k.body.speed * 0.6) * 1.25)
+	local spare = k.long - t - (0.98 + 0.12 + 1.15 + back) - 0.85
+	if spare > 0 then
+		local tap = t + 0.62
+		table.insert(hits, { tap, 0.35 })
+		k:press(side, tap, tap + 0.1, skinAt, 0.3 * k.len, 0.45)
+		k:cue(tap, "thud", 0.4)
+		k:look(tap - 0.3, "thing", 0.95)
+		k:pose(tap + 0.05, tap + 0.3, tap + 0.62, tap + 0.95, { tilt = 0.42 * side, neck = -0.16, look = 0.2 * side }) -- ухом к барабану
+		t = tap + 0.85
+	end
+	local wind = 0.98
+	local blow = t + wind
+	table.insert(hits, { blow, 1.5 })
+	local up = blow + 0.12
+	local reach = k.h * 0.62
+	-- Рука идёт сама от плеча: кулак далеко вбок, оттуда широкой дугой через верх, после удара к груди.
+	local keys: { { any } } = {
+		{ t + 0.1, V3(side * (arm + 0.15 * k.h), 0.25 * k.h, z - 0.3 * k.h) },
+		{ t + 0.45, V3(side * (arm + reach), 0.66 * k.h, z - 0.02 * k.h) },
+		{ t + 0.68, V3(side * (arm + reach * 0.95), 1.02 * k.h, z + 0.05 * k.h) },
+		{ blow - 0.12, V3(side * (arm * 0.6 + reach * 0.3), 1.22 * k.h, z - 0.4 * k.h) },
+		{ blow, skinAt }, { up + 0.02, skinAt },
+		{ up + 0.24, V3(side * (arm + 0.3 * k.h), 0.85 * k.h, z - 0.38 * k.h) },
+		{ up + 0.5, V3(side * (arm + 0.12 * k.h), 0.74 * k.h, z - 0.42 * k.h) },
+		{ up + 0.85, V3(side * (arm + 0.1 * k.h), 0.66 * k.h, z - 0.42 * k.h) },
+	}
+	k:swing(if side > 0 then "armR" else "armL", l, t, up + 1.2, keys)
+	k:curve(up + 0.4, up + 1, "roll", function(now: number): number -- трясёт рукой
+		return 0.03 * sin((now - up) * 34) * hill(now, up + 0.4, up + 0.5, up + 0.75, up + 1)
+	end)
+	k:rear(t, t + 0.55, blow, 0.5, { [l] = true })
+	k:pose(t, t + 0.45, blow - 0.2, blow, { roll = 0.1 * side, chestY = -0.35 * side, look = 0.25 * side, jaw = -0.4, ears = 0.4 })
+	k:pose(blow - 0.16, blow + 0.02, up, up + 0.22, { pitch = -0.05, chestY = 0.28 * side, neck = -0.16, lift = 0, shut = 1 })
+	k:pose(up, up + 0.16, up + 0.3, up + 0.6, { pitch = 0.1, neck = 0.3, slide = 0.05, jaw = -0.7, ears = 0.8 })
+	k:pose(up + 0.45, up + 0.7, up + 1.05, up + 1.35, { tilt = -0.4 * side, neck = -0.05 })
+	k:look(up + 0.1, "thing", 0.95)
+	k:cue(blow, "thud", 1.9)
+	k:snow(blow, V3(c.X, 0, c.Z), 4.6, 1.7)
+	jolt(k, sag, up, 1.6)
+	k:finish(up + (if spare < -0.85 then 0.75 else 1.15))
+	return k:done()
+end
+
+-- Гидра. Головы бьют по очереди, как палочки: левая, правая, средняя. Между ударами корпус опускается. В конце поднялась и ударила всеми тремя.
+local function heads(k: any): any
+	local c = k:at(0, 0, 0)
+	local names = if k.dir > 0 then { "noseBL", "noseBR", "nose" } else { "noseBR", "noseBL", "nose" }
+	local wide = { noseBL = -1.9, noseBR = 1.9, nose = 0 }
+	local hits: { { any } } = {}
+	local function sag(now: number): number
+		local s = 0
+		for _, q in hits do
+			local u = now - q[1]
+			if u > 0 then
+				s += if u < 0.1 then q[3] * sin(pi / 2 * u / 0.1) else q[3] * math.cos(27 * (u - 0.1)) * exp(-7 * (u - 0.1))
+			end
+		end
+		return s
+	end
+	local t = k:notice(true)
+	local _, z = k:stand("nose", V3(0, TOP, c.Z + 2), 0)
+	z = max(z, c.Z + 4.95 - k.foot.toe)
+	t = max(t, k:go(t - 0.15, 0, z, 0, 1.1))
+	local beat = 0.4 + 0.004 * k.h
+	local at = t + 0.6
+	local final = k.long - 1.55
+	local n = 0
+	while at + n * beat < final - 1 and n < 9 do
+		table.insert(hits, { at + n * beat, names[n % 3 + 1], 0.4 })
+		n += 1
+	end
+	final = min(final, at + n * beat + 0.55)
+	for _, name in names do
+		table.insert(hits, { final, name, 0.55 })
+	end
+	for _, name in names do
+		local list = {}
+		for _, q in hits do
+			if q[2] == name then
+				table.insert(list, q[1])
+			end
+		end
+		k:touch(name, list[1] - 0.5, list[1], final + 0.1, final + 0.5, function(now: number): Vector3
+			local near = list[1]
+			for _, one in list do
+				if math.abs(now - one) < math.abs(now - near) then
+					near = one
+				end
+			end
+			local u = now - near
+			local big = if near == final then 1.2 else 1
+			local rise = if u < 0 then 1 - ease((u + 0.14) / 0.14) else ease((u - 0.08) / 0.26)
+			return V3(wide[name] * (1 + 0.5 * rise), TOP - sag(now) + 0.42 * k.h * big * rise, c.Z + 2 + 0.05 * k.h * rise)
+		end, 0.95)
+	end
+	for i = 1, n do
+		local q = hits[i]
+		local side = wide[q[2]] / 1.9
+		k:pose(q[1] - 0.26, q[1] - 0.1, q[1] - 0.08, q[1] + 0.02, { pitch = 0.07, lift = 0.012 })
+		k:pose(q[1] - 0.08, q[1] + 0.03, q[1] + 0.08, q[1] + 0.3, { pitch = -0.09, lift = -0.03, roll = 0.06 * side, tail = 0.35 })
+		k:cue(q[1], "thud", 0.55)
+	end
+	k:rear(final - 0.62, final - 0.22, final, 0.36)
+	k:pose(final - 0.04, final + 0.05, final + 0.12, final + 0.32, { pitch = -0.13, lift = -0.05 })
+	k:pose(final + 0.12, final + 0.3, final + 0.42, final + 0.85, { pitch = 0.1, slide = 0.04, tail = 0.5 })
+	k:raw(function(now: number, out: { [string]: Vector3 }) -- переглянулись
+		local u = hill(now, final + 0.35, final + 0.6, final + 1, final + 1.35)
+		out.NeckBL = V3(0, -0.4 * u, 0)
+		out.NeckBR = V3(0, 0.4 * u, 0)
+		out.HeadBL = V3(0, -0.45 * u, 0.2 * u)
+		out.HeadBR = V3(0, 0.45 * u, -0.2 * u)
+	end)
+	k:cue(final, "thud", 1.7)
+	k:snow(final, V3(c.X, 0, c.Z), 4.6, 1.4)
+	jolt(k, sag, final + 0.1, 0.7)
+	k:finish(final + 0.65)
 	return k:done()
 end
 
@@ -452,6 +629,11 @@ return {
 			return tortoise(k, fit)
 		elseif fit >= 0.6 and k.h < 15 and k.kind ~= "tent" then
 			return jumper(k, fit)
+		end
+		if k.s == "yeti_king" then
+			return fist(k)
+		elseif k.s == "toxic_hydra" then
+			return heads(k)
 		end
 		return giant(k)
 	end,
