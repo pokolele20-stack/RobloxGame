@@ -9,7 +9,7 @@ local hill = Kit.hill
 local NECK, TIP = V3(0, 3.7, -1.45), V3(0, 6.7, -2.6) -- откуда растёт хобот и где его конец (оси вещи)
 
 -- Душ живой: hits { секунда, сила } толчки в бок, puff(t) насколько надут (0..1), bend(t) насколько хобот тянется к зверю. Возвращает, где сейчас конец хобота.
-local function alive(k: any, hits: { { number } }, puff: (number) -> number, bend: (number) -> number): (number) -> Vector3
+local function alive(k: any, hits: { { number } }, puff: (number) -> number, bend: (number) -> number, held: ((number) -> CFrame)?): (number) -> Vector3 -- held: где он в осях сцены, когда его подняли
 	local away = (k:at(0, 0, 0) * V3(1, 0, 1)).Unit
 	local to = k.thing:VectorToObjectSpace(-away)
 	local side = clamp(math.atan2(-to.X, -to.Z), -0.75, 0.75)
@@ -24,8 +24,10 @@ local function alive(k: any, hits: { { number } }, puff: (number) -> number, ben
 				flat += q[2] * (0.13 * hill(u, 0, 0.08, 0.16, 0.42) - 0.07 * ring)
 			end
 		end
-		local p = puff(t)
-		return Bits.tilt(k, if lean >= 0 then away else -away, math.abs(lean), 2.8), V3(1 + 0.25 * flat + 0.13 * p, 1 - flat + 0.1 * p, 1 + 0.25 * flat + 0.13 * p)
+		local first = hits[1][1]
+		local p = puff(t) + 0.03 * hill(t, first, first + 0.1, first + 99, first + 100) -- проснулся и дышит
+		local at = Bits.tilt(k, if lean >= 0 then away else -away, math.abs(lean), 2.8)
+		return if held then k.thing:Inverse() * held(t) * at else at, V3(1 + 0.25 * flat + 0.13 * p, 1 - flat + 0.1 * p, 1 + 0.25 * flat + 0.13 * p)
 	end
 	local function trunk(t: number): CFrame
 		local u = bend(t)
@@ -204,10 +206,10 @@ end
 
 -- Йети чешет спину о душ, как медведь о сосну: повернулся задом, сел и откинулся, трётся и скребёт пузо, со шкуры валит снег. Душ не выдержал и окатил. Встряхнулся.
 local function yeti(k: any, b: any): any
-	local t = 0.35 * Acts.notice(k)
+	local t = 0.15 * Acts.notice(k)
 	local LEAN = 0.6
-	local h = k:spin(t, 0, Acts.rump(k, LEAN) - 0.1, pi * 0.98 * k.dir) + 0.3
-	local rub = 0.9 + 0.5 * (k.tight or 1)
+	local h = k:spin(t, 0, Acts.rump(k, LEAN) - 0.1, pi * 0.98 * k.dir) + 0.45
+	local rub = 0.95 + 0.4 * (k.tight or 1)
 	local shot, z = h + rub, h + rub + 0.6
 	local beat = 0.42
 	local function scrub(now: number): number -- вверх-вниз
@@ -243,14 +245,72 @@ local function yeti(k: any, b: any): any
 		return b:tip("brow")
 	end, 2 + 0.25 * k.h)
 	k:pose(on, on + 0.1, on + 0.25, on + 0.45, { neck = 0.2, ears = -0.8, jaw = -0.6, lift = 0.03, slide = -0.04 }) -- ой
-	k:move("shake", on + 0.35, 1.05, 1.5)
+	Acts.wring(k, on + 0.35, on + 1.15, 1)
 	b:spray(on + 0.5, on + 1.2, 0.1, function()
 		return b:tip("back")
 	end, 8, "water", { speed = 12 + 0.6 * k.h, spread = 90, size = 0.7 + 0.03 * k.h })
 	b:spray(on + 0.55, on + 1.1, 0.16, function()
 		return b:tip("back")
 	end, 6, "snow", { speed = 10 + 0.5 * k.h, spread = 90 })
-	k:finish(on + 1)
+	k:finish(k:go(on + 0.7, 0, 0.06 * k.h, pi * 0.6 * k.dir, 1.3)) -- отошёл от душа и только тогда разворачивается
+	return k:done()
+end
+
+-- Выросший йети берёт душ двумя лапами, как лейку, и поливает себе морду.
+local function kettle(k: any, b: any): any
+	local t = 0.6 * Acts.notice(k)
+	local c = k:at(0, 0, 0)
+	local l = k:front(-1)
+	local go = Acts.walk(k, t, clamp(c.Z + 1.6 - l.a.Z + 0.15 * k.len, -0.1 * k.h, 0.3 * k.h))
+	local h = go + 0.5
+	local up = h + 0.8
+	local shot, z = up, up + 1.45
+	local down = z + 0.65
+	local rest: CFrame = k.thing
+	local function held(now: number): CFrame
+		local u = Kit.ease((now - h - 0.04) / (up - h - 0.04)) * (1 - Kit.ease((now - z) / (down - z)))
+		if u <= 0 then
+			return rest
+		end
+		local bite = b:bite()
+		local pour = 0.35 * hill(now, up - 0.2, up + 0.2, z - 0.1, z + 0.2) + 0.08 * sin((now - up) * 9) * hill(now, up, up + 0.3, z - 0.3, z)
+		local high = CF(0.05 * k.h * sin((now - up) * 4.5) * hill(now, up, up + 0.3, z - 0.3, z), bite.Y - 1.5, bite.Z - 0.12 * k.h - 5) * A(0, pi, 0) * A(-pour, 0, 0)
+		return CF(rest.Position:Lerp(high.Position, u)) * rest.Rotation:Lerp(high.Rotation, u)
+	end
+	local from = alive(k, { { h, 0.6 }, { down, 0.7 } }, function(now: number): number
+		return 0.9 * hill(now, h + 0.2, shot - 0.1, shot, shot + 0.3)
+	end, function(now: number): number
+		return hill(now, shot - 0.3, shot, z, z + 0.4)
+	end, held)
+	for _, side in { -1, 1 } do
+		local function grab(now: number): Vector3
+			local f = held(now)
+			return f.Position + V3(side * 2.9, 2.6, 0.4)
+		end
+		k:paw(k:front(side), h - 0.45, down + 0.4, { { h - 0.12, function(now: number): Vector3
+			return grab(now) + V3(side * 0.12 * k.h, 0.05 * k.h, 0)
+		end, -0.2 }, { h, grab, 0, hit = true }, { down, grab, 0 } })
+	end
+	k:pose(h - 0.45, h - 0.05, h + 0.05, up, { pitch = -0.04, hinge = -1, lift = -0.05, neck = -0.1 })
+	k:pose(h + 0.12, up + 0.12, z - 0.1, down - 0.1, { pitch = 0.3, hinge = -1, lift = -0.05, slide = 0.03 })
+	k:pose(down - 0.25, down, down + 0.05, down + 0.4, { pitch = -0.04, hinge = -1, lift = -0.05 })
+	k:cue(h, "peck", 0.8)
+	local on, off = wash(k, b, shot, z, from, function()
+		return b:tip("brow") + V3(0, -0.2 * k.h, 0)
+	end, 0.1 * k.h)
+	k:look(h, "", 0)
+	k:pose(on - 0.05, on + 0.15, off - 0.1, off + 0.2, { neck = 0.08, head = 0.12, shut = 1, jaw = -0.45 })
+	k:curve(on, off, "look", function(now: number): number
+		return 0.3 * sin((now - on) * 6) * hill(now, on, on + 0.2, off - 0.2, off)
+	end)
+	k:curve(on, off, "tilt", function(now: number): number
+		return 0.3 * cos((now - on) * 6) * hill(now, on, on + 0.2, off - 0.2, off)
+	end)
+	k:cue(down, "thud", 1)
+	k:finish(max(down + 0.2, Acts.back(k, down + 0.15)))
+	b:spray(down + 0.3, down + 0.9, 0.12, function()
+		return b:tip("brow")
+	end, 8, "water", { speed = 20, spread = 80, size = 1.3 })
 	return k:done()
 end
 
@@ -359,7 +419,7 @@ return {
 		if k.fan and k.s == "frost_mammoth" then
 			return mammoth(k, b)
 		elseif k.s == "yeti_king" then
-			return yeti(k, b)
+			return if k.big then kettle(k, b) else yeti(k, b)
 		elseif k.big then
 			return giant(k, b)
 		end

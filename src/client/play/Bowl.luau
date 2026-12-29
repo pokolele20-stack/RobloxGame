@@ -472,7 +472,7 @@ local function yeti(k: any, b: any): any
 			return hold(now) + V3(side * 0.12 * k.h, 0.05 * k.h, 0)
 		end, -0.2 }, { h, hold, 0, hit = true }, { down, hold, 0 } })
 	end
-	k:pose(h - 0.45, h - 0.05, h + 0.05, up, { pitch = -0.04, hinge = -1, lift = -0.05, neck = -0.1 })
+	k:pose(h - 0.45, h - 0.05, h + 0.05, up, { pitch = -0.12, hinge = -1, lift = -0.1, neck = -0.1 })
 	k:pose(h + 0.12, up + 0.12, z - 0.1, down - 0.1, { pitch = 0.3, hinge = -1, lift = -0.05, slide = 0.03 })
 	k:pose(up - 0.1, up + 0.4, z - 0.1, z + 0.25, { neck = 0.02, head = 0.1, jaw = -0.7, shut = 1 })
 	k:look(h, "", 0)

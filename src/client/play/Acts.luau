@@ -149,7 +149,7 @@ function Acts.plan(k: any, point: string, goal: Vector3, soft: number?, most: nu
 		end
 	end
 	local py, pz, ang, rel = table.create(n + 1, 0), table.create(n + 1, 0), table.create(n, 0), table.create(n, 0)
-	for i = if air then -14 elseif point == "trunk" then 0 elseif #k.legs == 2 then -9 else -7, 7 do
+	for i = if air then -14 elseif point == "trunk" then 0 elseif #k.legs == 2 then -9 elseif #k.legs > 4 then -2 else -7, 7 do -- короткие столбы под бахромой: низко не кланяется, иначе ноги отрываются
 		local a = i * 0.05
 		local ca, sa = cos(a), sin(a)
 		local sag = 0 -- насколько наклон опускает нижнюю точку парящего
@@ -162,7 +162,7 @@ function Acts.plan(k: any, point: string, goal: Vector3, soft: number?, most: nu
 		end
 		local ty = back.Y + ca * (tip.Y - back.Y) - sa * (tip.Z - back.Z)
 		local tz = back.Z + sa * (tip.Y - back.Y) + ca * (tip.Z - back.Z)
-		for low = 0, if air then 0 elseif #k.legs == 2 then 4 else 2 do -- насколько присел
+		for low = 0, if air or #k.legs > 4 then 0 elseif #k.legs == 2 then 4 else 2 do -- насколько присел
 			local squat = -0.05 * low * k.h
 			for step = -5, if air then -3 else 11 do
 				local z = if air then goal.Z - tz + (step + 4) * 0.07 * k.h else step * 0.05 * k.h
@@ -225,7 +225,7 @@ function Acts.plan(k: any, point: string, goal: Vector3, soft: number?, most: nu
 					end
 					deepest = max(deepest, deep(skin, c, p))
 				end
-				v += 4 * max(0, deepest + 0.15 - (soft or 0)) + 14 * under + 8 * max(0, toes + 0.2) -- нога в вещи не стоит никогда
+				v += 4 * max(0, deepest + 0.15 - (soft or 0)) + 14 * under + 8 * max(0, toes) -- нога в вещи не стоит никогда
 				if v < cost then
 					cost, best = v, { point = point, z = z, y = y + hang, tilt = a, cost = v, deep = deepest, chain = list, drop = if air then 0 else 0.05 * low }
 				end
@@ -513,7 +513,7 @@ function Acts.find(k: any, o: Bump): (Plan, Vector3)
 	best = best or Acts.plan(k, "nose", at, o.soft)
 	local over = (best :: Plan).deep - (o.soft or 0) - 0.15 -- чуб и рога длиннее носа: касаются они, а нос не доходит
 	if over > 0 and (best :: Plan).point ~= "paw" then
-		at += V3(0, 0, min(over, 0.9))
+		at += V3(0, 0, min(over, if k.s == "toxic_angler" then 2.2 else 0.9))
 		best = Acts.plan(k, (best :: Plan).point, at, o.soft)
 	end
 	found[key] = { best, at }
@@ -599,7 +599,7 @@ function Acts.slam(k: any, t: number, o: Bump): any
 			return where(now, x) + V3(0, 0.35 * k.len, 0.15 * k.len)
 		end, -0.4 } })
 	end
-	k:rear(go, hit - 0.28, hit, 0.42, busy)
+	k:rear(go, hit - 0.28, hit, if #k.legs > 4 then 0.16 else 0.42, busy) -- шестиногий высоко не встаёт
 	k:pose(go + 0.05, hit - 0.24, hit - 0.16, hit, { neck = 0.12, ears = 0.6, jaw = -0.3 })
 	k:pose(hit - 0.04, hit + 0.05, free, free + 0.4, { neck = -0.12, lift = -0.03, ears = -0.5, tail = 0.3 })
 	return { hit = hit, free = free, p = p, z = plan.z, tool = "slam", cost = plan.cost, deep = plan.deep, chain = plan.chain, tilt = plan.tilt }
@@ -624,6 +624,17 @@ function Acts.hold(k: any, point: string, a: number, hit: number, c: number, d: 
 	else
 		k:touch(point, a, hit, c, d, where, most or 1.4)
 	end
+end
+
+-- Отряхивается с головы до хвоста, лапы стоят: у кого общая встряска тащит ноги. Волна идёт от носа назад.
+function Acts.wring(k: any, a: number, z: number, amp: number)
+	local w = 26 - 0.35 * k.h
+	for i, d in { { "tilt", 0.32 }, { "look", 0.14 }, { "roll", 0.07 }, { "tail", 0.35 } } do
+		k:curve(a, z, d[1], function(t: number): number
+			return amp * d[2] * sin((t - a - 0.05 * i) * w) * hill(t, a, a + 0.12, z - 0.35, z)
+		end)
+	end
+	k:pose(a, a + 0.1, z - 0.2, z, { shut = 1, ears = -0.4, lift = -0.02 })
 end
 
 -- Парящий крутит бочку вокруг своей середины: с a по z, turns оборотов. На какой высоте для этого лететь, говорит Acts.clear.
