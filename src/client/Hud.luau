@@ -377,6 +377,7 @@ end
 -- Кнопка «Позвать друга»: в лагере и на листе итога. Кого звать, знает Together. Друг на сервере один: на кнопке его лицо и имя.
 Hud.mate = nil :: (() -> (string?, Player?))? -- one: зовём этого друга, many: выбор, out: приглашение Roblox, nil: звать некого и нельзя
 Hud.friend_ = nil :: (() -> ())?
+Hud.build_ = nil :: (() -> ())? -- стройка во дворе (Build)
 local function friendButton(parent: Instance, kind: string, who: Player?, pos: UDim2, size: Vector2, anchor: Vector2, px: number): Ui.Button
 	local b = Ui.button(parent, "", pos, UDim2.fromOffset(size.X, size.Y), C.blue, function()
 		if Hud.friend_ then
@@ -410,6 +411,9 @@ function Hud.friends()
 	if not data or data.settings.g_done ~= true and data.rebirths == 0 then
 		kind = nil -- идёт обучение: лишняя кнопка сбивает
 	end
+	-- «Строить» стоит на месте кнопки друга, а при ней над ней.
+	refs.build.frame.Visible = data ~= nil and (data.settings.g_done == true or data.rebirths > 0)
+	refs.build.frame.Position = UDim2.new(0.5, if kind then -232 else -160, 1, if kind then -96 else -8)
 	local key = `{kind}:{if who then who.UserId else 0}`
 	if key == friendKey then
 		return
@@ -482,6 +486,15 @@ local function buildCamp()
 	refs.button_go = refs.go.frame
 	Ui.title(refs.go.frame, L.t("go"), UDim2.new(0.5, 24, 0.5, -4), Ui.fitpx(L.t("go"), 200, 56, true), V2(0.5, 0.5))
 	refs.goWorld = Ui.box(refs.go.frame, UDim2.new(0, 40, 0.5, -6), UDim2.fromOffset(116, 116), V2(0.5, 0.5)) -- мир, из которого поедет
+	refs.build = Ui.button(bottom, L.t("build"), UDim2.new(), UDim2.fromOffset(100, 100), C.violet, function()
+		if Hud.build_ then
+			Hud.build_()
+		end
+	end, { anchor = V2(1, 1), px = Ui.fitpx(L.t("build"), 76, 22, true), pic = "octo" })
+	refs.build.label.Position, refs.build.label.Size = UDim2.fromScale(0, 0.62), UDim2.fromScale(1, 0.26);
+	(refs.build.label.Parent :: Frame).ZIndex = 3
+	refs.build.frame.Name, refs.build.frame.Visible = "Build", false
+	Ui.sticker(refs.build.frame, "crate_1", UDim2.fromScale(0.5, 0.34), UDim2.fromOffset(88, 88)).ZIndex = 2
 	refs.best = Ui.text(bottom, "", UDim2.new(0.5, 0, 1, -102), UDim2.fromOffset(420, 28), 22, { anchor = V2(0.5, 1), over = true })
 	-- Что делать новичку.
 	refs.hintBoard = Ui.panel(bottom, UDim2.new(0.5, 0, 1, -134), UDim2.fromOffset(0, 54), C.yellow, V2(0.5, 1))
@@ -1493,6 +1506,7 @@ local ERR: { [string]: string } = {
 	["Codes.Redeem:NotFound"] = "code_bad", ["Codes.Redeem:Invalid"] = "code_bad", ["Codes.Redeem:AlreadyRedeemed"] = "code_used", ["Codes.Redeem:Locked"] = "code_wait",
 	["Run.FreeRevive:Unavailable"] = "taken", ["Pets.Fuse:NotEnough"] = "fuse_why", ["Pets.FuseAll:NotEnough"] = "fuse_why", ["Pets.Feed:NotEnough"] = "none_left", ["Potion.Use:NotEnough"] = "none_left", ["Rebirth:NotEnough"] = "slow",
 	["Balloon.Send:Nobody"] = "sky_nobody",
+	["Yard.Edit:NoPlace"] = "build_full", ["Yard.Edit:Full"] = "build_full", ["Yard.Edit:Many"] = "build_many", ["Yard.Edit:NotEnough"] = "build_box",
 }
 function Hud.fail(name: string, code: string)
 	Hud.toast(L.t(ERR[`{name}:{code}`] or ERR[code] or "failed"), nil, C.red)
@@ -1747,6 +1761,9 @@ function Hud.result(result: any, s: any)
 	end
 	for _, egg in result.eggs do
 		table.insert(haul, { egg, Ui.EGG[egg] or C.blue })
+	end
+	if result.box then
+		table.insert(haul, { "crate_1", C.orange }) -- ящик на вещи для двора
 	end
 	local rows = if #haul > 4 then 2 else 1
 	local cols = math.ceil(#haul / rows)
