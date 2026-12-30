@@ -39,7 +39,7 @@ local Hud = {
 	world = nil :: number?, -- из какого мира был последний заезд, если его выбирали
 	-- Стрелки указателя. Внутри окна это вкладки.
 	SIGNS = {
-		{ id = "m_pets", tabs = { "pets", "nests", "index", "tracks" }, pic = "storm_wolf.normal", color = Ui.C.red, body = Ui.C.cyan },
+		{ id = "m_pets", tabs = { "pets", "nests", "index" }, pic = "storm_wolf.normal", color = Ui.C.red, body = Ui.C.cyan },
 		{ id = "m_up", tabs = { "upgrades", "garage", "trade" }, pic = "sled_husky", color = Ui.C.orange, body = Ui.C.blue },
 		{ id = "m_rebirth", tabs = { "rebirth" }, pic = "tuft", color = Ui.C.leaf, body = Color3.fromHex("2BC7C0") },
 		{ id = "m_today", tabs = { "quests", "gifts", "daily", "top" }, pic = "treat", color = Ui.C.pink, body = Ui.C.violet },
@@ -692,10 +692,10 @@ function Hud.guide(on: boolean)
 	guided = on
 	Hud.quiet(quiet)
 end
--- «Старт»: миров открыто несколько, сначала выбрать, в какой. Один: сразу в путь.
+-- «Старт»: миров открыто несколько, сначала выбрать, в какой. Один: сразу в путь. Шаг обучения о мирах показывает их и при одном.
 function Hud.race()
 	local data = State.data
-	if data and Hud.open and Zones.from(data.speed, data.best) > 1 then
+	if data and Hud.open and (Zones.from(data.speed, data.best) > 1 or Hud.aim == "tracks") then
 		Hud.open("tracks")
 	elseif Hud.run_ then
 		Hud.run_()
