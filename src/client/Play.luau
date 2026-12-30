@@ -59,12 +59,52 @@ end
 -- Сцены вещей: src/client/play, по файлу на вещь или группу. Файл возвращает { вещь = function(k) }, k собирает Kit.
 -- Функция возвращает k:done() или nil, если этому зверю тут нечего играть.
 local SCENES: { [string]: (any) -> Scene? } = {}
-for _, file in { script.Parent.play.Drum, script.Parent.play.Slide, script.Parent.play.Nest, script.Parent.play.Puff, script.Parent.play.Post, script.Parent.play.Box, script.Parent.play.Roll, script.Parent.play.Gong, script.Parent.play.Puffer, script.Parent.play.Slip, script.Parent.play.Carpet, script.Parent.play.Tile, script.Parent.play.Bench } :: { any } do
+for _, file in { script.Parent.play.Drum, script.Parent.play.Slide, script.Parent.play.Nest, script.Parent.play.Puff, script.Parent.play.Post, script.Parent.play.Box, script.Parent.play.Roll, script.Parent.play.Gong, script.Parent.play.Puffer, script.Parent.play.Slip, script.Parent.play.Carpet, script.Parent.play.Tile, script.Parent.play.Bench, script.Parent.play.Drift, script.Parent.play.Leaves, script.Parent.play.Snail, script.Parent.play.Tunnel, script.Parent.play.Tent, script.Parent.play.Hoop, script.Parent.play.Fence, script.Parent.play.Arch } :: { any } do
 	for id, build in require(file) :: any do
 		SCENES[id] = build
 	end
 end
 Play.SCENES = SCENES
+-- Ошибка в сцене не ломает двор и не проходит молча: один раз за сессию warn со зверем и вещью, Main шлёт его в журнал (Faults).
+local told: { [string]: boolean } = {}
+local function tell(info: Info, what: any)
+	local pet: any = info.pet
+	local key = `Play {(info.thing :: any).id} {pet.s} {if pet.track and pet.track.k > 1.4 then "grown" else "small"}`
+	if not told[key] then
+		told[key] = true
+		warn(`{key}: {what}`)
+	end
+end
+-- Сломалась на ходу: зверь остаётся, где был, до конца дела, вещь и лапы больше не трогает; обратно его ведёт YardLife.
+local function guard(info: Info, scene: any)
+	local broken = false
+	local last: any = { at = CFrame.identity, mood = "idle", speed = 0, up = 0, drag = false }
+	for _, name in { "path", "ground", "raw", "step", "stop" } do
+		local f = scene[name]
+		if f then
+			scene[name] = function(a: any, b: any, c: any): any
+				local ok, value = true, nil
+				if not broken or name == "stop" then
+					ok, value = pcall(f, a, b, c)
+					if not ok then
+						broken = true
+						tell(info, `{name} {value}`)
+					end
+				end
+				if name == "path" then
+					if ok and value then
+						last = table.clone(value) -- двор переставляет место прямо в таблице
+						return value
+					end
+					return table.clone(last)
+				elseif name == "ground" then
+					return if ok and value then value else 0
+				end
+				return nil
+			end
+		end
+	end
+end
 function Play.act(info: Info): Scene?
 	local build = if info.thing then SCENES[info.thing.id] else nil
 	if not build or info.long < 3.4 then -- за три секунды сцену не сыграть
@@ -77,9 +117,13 @@ function Play.act(info: Info): Scene?
 		ok, scene = pcall(build, Kit.new(info, math.min(spare, 0.8)))
 	end
 	if not ok then
-		warn(`Play {(info.thing :: any).id} {info.pet.s}: {scene}`)
+		tell(info, scene)
+		return nil
 	end
-	return if ok then scene else nil
+	if scene then
+		guard(info, scene)
+	end
+	return scene
 end
 
 return Play

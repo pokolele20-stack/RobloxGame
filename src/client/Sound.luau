@@ -1,5 +1,5 @@
 --!strict
--- Звуки. Все эффекты лежат в одном файле, каждый играет свой отрезок; две мелодии сменяют друг друга плавно.
+-- Звуки. Все эффекты лежат в одном файле, каждый играет свой отрезок; две мелодии сменяют друг друга плавно. У вещей двора свои записи (YardSound).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Assets = require(Shared:WaitForChild("Assets"))
 local SoundMap = require(Shared:WaitForChild("SoundMap"))
 local Voices = require(Shared:WaitForChild("Voices"))
+local YardSound = require(Shared:WaitForChild("YardSound"))
 
 -- Громкость там, где она отличается от обычной 0.7.
 local VOLUME: { [string]: number } = { coin = 0.34, click = 0.5, near = 0.5, lane = 0.45, step = 0.5, crash = 0.95, roar = 1, caught = 1, wild = 0.8, zone = 0.8, win = 0.6, bo_hit = 1, bo_growl = 0.95, bo_gallop = 0.85, bo_fly = 0.6, bo_breath = 0.6 }
@@ -92,10 +93,11 @@ function Sound.voice(who: string, event: string, at: Vector3?, loud: number?, re
 end
 
 -- Одинаковые звуки накладываются: до трёх голосов сразу. loud множит громкость. Имя с точкой это голос: "bo.hum".
-function Sound.play(name: string, pitch: number?, loud: number?)
+function Sound.play(name: string, pitch: number?, loud: number?): Sound?
 	local who, event = string.match(name, "^(.+)%.(.+)$")
 	if who and event then
-		return Sound.voice(who, event, nil, loud)
+		Sound.voice(who, event, nil, loud)
+		return nil
 	end
 	local voices = pool[name] or {}
 	pool[name] = voices
@@ -103,12 +105,13 @@ function Sound.play(name: string, pitch: number?, loud: number?)
 	turn[name] = i
 	local s = voices[i] or clip(name)
 	if not s then
-		return
+		return nil
 	end
 	voices[i] = s
 	s.PlaybackSpeed = pitch or (0.96 + math.random() * 0.08)
 	s.Volume = (VOLUME[name] or 0.7) * (loud or 1)
 	s:Play()
+	return s
 end
 
 -- Шаги тяжёлых зверей: не чаще 14 раз в секунду, иначе упряжка превращается в шум.
@@ -148,6 +151,97 @@ local playing = ""
 local function fade(s: Sound, volume: number, time: number)
 	TweenService:Create(s, TweenInfo.new(time), { Volume = volume }):Play()
 end
+-- Вещи двора. Разом не больше LIMIT на весь лагерь: громкий вытесняет самый тихий. Один и тот же key (зверь, вещь) не чаще раза в GAP секунд.
+local LIMIT, GAP, REACH = 3, 0.25, 75
+type Live = { s: Sound, loud: number }
+local live: { Live } = {}
+local heard = setmetatable({}, { __mode = "k" }) :: { [any]: number }
+local function take(name: string): Sound -- свободный голос записи; первый такой вызов начинает её качать
+	local voices = pool[name] or {}
+	pool[name] = voices
+	for _, s in voices do
+		if not s.IsPlaying then
+			return s
+		end
+	end
+	local s = Instance.new("Sound")
+	s.Name, s.SoundId, s.SoundGroup, s.PlaybackRegionsEnabled = name, `rbxassetid://{YardSound.play[name].id}`, group, true
+	s.Parent = SoundService
+	table.insert(voices, s)
+	return s
+end
+-- Вещь встала во двор: её записи качаются заранее, при входе в игру их нет.
+function Sound.ready(id: string)
+	for _, names in { YardSound.any, YardSound.thing[id] } do
+		for _, name in names do
+			if not pool[name] then
+				take(name)
+			end
+		end
+	end
+	if YardSound.play[id] and not pool[id] then
+		take(id)
+	end
+end
+-- Замолкает плавно, а не щелчком.
+function Sound.hush(s: Sound)
+	for i, q in live do
+		if q.s == s then
+			table.remove(live, i)
+			fade(s, 0, 0.2)
+			task.delay(0.22, s.Stop, s)
+			return
+		end
+	end
+end
+-- name: запись YardSound или имя из сцены, id: какой вещи касаются. at: где в мире (nil: у самого уха). Не скачалось или занято: тишина.
+function Sound.thing(key: any, id: string?, name: string, at: Vector3?, pitch: number?, loud: number?): Sound?
+	local own = if id then YardSound.thing[id] else nil
+	local what = own and own[name] or YardSound.any[name] or name
+	local rec, now = YardSound.play[what], os.clock()
+	local power = (loud or 1) * (if at then 1 - ((workspace.CurrentCamera :: Camera).CFrame.Position - at).Magnitude / REACH else 1)
+	if not rec or power <= 0 or now - (heard[key] or -9) < GAP then
+		return nil
+	end
+	for i = #live, 1, -1 do
+		if not live[i].s.IsPlaying then
+			table.remove(live, i)
+		end
+	end
+	local s = take(what)
+	if not s.IsLoaded then
+		return nil
+	end
+	if #live >= LIMIT then
+		local low = live[1]
+		for _, q in live do
+			low = if q.loud < low.loud then q else low
+		end
+		if low.loud >= power then
+			return nil
+		end
+		Sound.hush(low.s)
+	end
+	heard[key] = now
+	local was, n = last[what], #rec.at
+	local i = if was and n > 1 then (was - 1 + math.random(n - 1)) % n + 1 else math.random(n)
+	last[what] = i
+	local span = rec.at[i]
+	s.PlaybackRegion = NumberRange.new(span[1], span[2])
+	s.PlaybackSpeed = rec.pitch[math.random(#rec.pitch)] * (pitch or 1)
+	s.Volume = rec.vol * power
+	s:Play()
+	local mine: Live = { s = s, loud = power }
+	table.insert(live, mine)
+	local out = rec.fade or 0.06
+	task.delay((span[2] - span[1]) / s.PlaybackSpeed - out, function()
+		if table.find(live, mine) then
+			fade(s, 0, out)
+		end
+	end)
+	return s
+end
+
 -- Музыка: camp или run. Старая мелодия гаснет, новая вступает.
 function Sound.music(name: string)
 	if playing == name then

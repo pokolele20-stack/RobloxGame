@@ -94,8 +94,13 @@ return {
 			return 0
 		end
 		local t = k:notice(true)
+		if k.s == "prism_mantis" then -- клешни врозь, пока не ударит: иначе они толкают диск уже с места
+			k:pose(-k.lead - 0.1, -k.lead, t + 0.5, t + 1, { arms = -0.8, spread = 0.6 })
+		end
+		k.beside = if k.big and k.kind == "paw" then 0.36 elseif k.s == "void_tarasque" or k.s == "yeti_king" then 0.16 else nil
+		local way = if k.s == "void_tarasque" then "paw" else nil
 		local function bom(at: number, power: number)
-			k:cue(at, "gong", power)
+			Touch.sound(k, at, "gong", 1, power)
 			k:cue(at, "thud", power)
 			Touch.burst(k, at, function(): Vector3
 				return own * V3(0, MID, face * 0.8)
@@ -109,24 +114,70 @@ return {
 				end)
 			end
 			k:pose(a, a + 0.06, b - 0.3, b, { ears = 0.9, flash = 0.5, jaw = -0.2 })
+			if k.kind == "bird" then -- хохолок дыбом, перья звенят и затихают
+				k:curve(a, b, "spread", function(now: number): number
+					return power * (0.35 + 0.3 * sin(44 * (now - a))) * exp(-1.5 * (now - a)) * hill(now, a, a + 0.05, b - 0.2, b)
+				end)
+				k:curve(a, b, "ears", function(now: number): number
+					return power * 0.4 * sin(44 * (now - a) + 1) * exp(-1.3 * (now - a)) * hill(now, a, a + 0.05, b - 0.2, b)
+				end)
+			end
+		end
+		-- Далеко или к диску не подойти: рявкнул с места, и гонг загудел в ответ громче него.
+		local function echo(): any
+			local cry = t + 0.55
+			local on = cry + 0.42
+			k:look(t, "", 0)
+			for i, q in { { cry, 1 }, { cry + 1.75, 0.7 } } do
+				if i == 2 and k.full < 5.8 then
+					break
+				end
+				local a, s = q[1], q[2]
+				k:pose(a - 0.5, a - 0.12, a - 0.05, a + 0.08, { neck = 0.32 * s, head = 0.12, slide = 0.05 * s, pitch = 0.05 * s, chest = 0.08, shut = 0.6, ears = -0.3 })
+				k:pose(a, a + 0.12, a + 0.5, a + 0.75, { neck = -0.12, head = 0.16, jaw = -0.85 * s, slide = -0.05 * s, chest = 0.06, ears = -0.8, tail = 0.5, spread = 0.5 })
+				k:curve(a + 0.05, a + 0.6, "tilt", function(now: number): number
+					return 0.05 * sin(31 * (now - a)) * hill(now, a + 0.05, a + 0.15, a + 0.45, a + 0.6)
+				end)
+				k:cue(a + 0.05, "roar", s)
+				table.insert(hits, { a + 0.42, 0.16 * s, 0.8 })
+				table.insert(hits, { a + 0.62, 0.14 * s, 0.8 })
+				bom(a + 0.42, 0.7 * s)
+				on = a + 0.42
+				hum(on + 0.1, on + 1, 0.7)
+				k:pose(on + 0.3, on + 0.5, on + 0.9, on + 1.15, { tilt = 0.34 * (if i == 1 then k.dir else -k.dir), neck = -0.06, ears = 0.8 })
+			end
+			k:look(on + 0.4, "thing", 0.9)
+			k:finish(on + 1)
+			return Bow.done(k)
 		end
 		local goal = own * V3(0, clamp(k:tip("nose").Y * 0.8, 2.4, MID + 0.6), face * THICK)
 		local nose = if k:has("trunk") then "trunk" else "nose"
-		if k.big and abs(p.X) > 1.3 * abs(p.Z) then
-			-- Великан пришёл сбоку: обходить крошечные воротца лень, тюкнул столбик. Рама накренилась, солнце на верёвках закрутилось волчком.
+		if (k.big or not k.fan) and abs(p.X) > abs(p.Z) then
+			if k.big and k.s == "yeti_king" then -- кулаки у него шире ворот: до столбика идти дальше, чем успеет
+				return echo()
+			end
+			-- Пришёл сбоку: великану обходить крошечные воротца лень, мелкий не успеет вернуться, тюкнул столбик. Рама накренилась, солнце на верёвках закрутилось волчком.
 			local side = if p.X > 0 then 1 else -1
 			local flank = own:VectorToWorldSpace(V3(side, 0, 0))
 			local turn = math.atan2(flank.X, flank.Z)
-			local pole = own * V3(side * 5.05, 5.6, 0)
+			local pole = own * V3(side * 4.45, if k.big then 5.6 else clamp(k:tip("nose").Y * 0.85, 2.2, 5.6), 0)
 			local x, z = Acts.stand(k, nose, pole + flank * 0.9, turn, 9, 0.85)
 			local ready = Acts.walk(k, t, x, z, 1, 1, turn)
 			k:touch(nose, ready - 0.3, ready + 0.15, ready + 0.5, ready + 0.7, pole + flank * 1.1, 0.7)
 			k:pose(ready, ready + 0.2, ready + 0.45, ready + 0.65, { tilt = 0.3 * k.dir, ears = 0.5 })
-			local on = Acts.strike(k, ready + 0.55, pole, turn, 9, 0.6)
+			-- Длинная морда не пускает лапу к столбику: тогда лбом или носом.
+			local how: string? = Acts.way(k)
+			local arm = if how == "kick" then 0.75 * k.len + 0.6 elseif how == "paw" then 0.62 * k.len - k:front(k.dir).a.Z else 99
+			if how == "arm" then
+				how = "peck"
+			elseif 0.3 - Touch.front(k, 9, 1.6) > arm + 0.3 then
+				how = "ram"
+			end
+			local on = Acts.strike(k, ready + 0.55, pole, turn, 9, 0.6, how)
 			local body = Acts.thing(k, "Body")
-			body.lean(on, -flank, 0.3, 11, 2.2)
+			body.lean(on, -flank, if k.big then 0.3 else 0.13, 11, 2.2)
 			twirl = { on, 1.5 }
-			bom(on, 1.2)
+			bom(on, if k.big then 1.2 else 0.8)
 			hum(on + 0.05, on + 0.9, 0.6)
 			local s = Acts.startle(k, on + 0.28, 0.5)
 			k:look(on + 0.2, "thing", 0.9)
@@ -139,13 +190,16 @@ return {
 		if k.big then
 			-- Великан: наклонился, рассмотрел себя, щёлкнул. Солнце крутанулось вокруг перекладины и тюкнуло его.
 			local x, z = Acts.stand(k, nose, goal + out * 0.8, yaw, 9, 0.85)
-			local ready = Acts.walk(k, t, x, z, 1, 1, yaw)
-			local time = k.long - ready > 3.4
+			if not Acts.near(k, x, z, 2.4) or not Acts.open(k, V3(x, 0, z), V3(x, 0, z), yaw) then
+				return echo()
+			end
+			local ready = if k.beside then t else Acts.walk(k, t, x, z, 1, 1, yaw)
+			local time = k.long - ready > 3.4 and not k.beside
 			if time then
 				k:touch(nose, ready - 0.3, ready + 0.2, ready + 0.55, ready + 0.8, goal + out * 0.9, 0.7)
 				k:pose(ready, ready + 0.2, ready + 0.5, ready + 0.75, { tilt = 0.3 * k.dir, ears = 0.4, neck = -0.05 })
 			end
-			local on = Acts.strike(k, if time then ready + 0.62 else ready, goal, yaw, 9, 0.6)
+			local on = Acts.strike(k, if time then ready + 0.62 else ready, goal, yaw, 9, 0.6, way)
 			table.insert(hits, { on, 0.02 })
 			over = { on, 0.95 }
 			bom(on, 1.2)
@@ -156,6 +210,16 @@ return {
 				return 0.3 * sin(2 * pi * (now - on) / 0.95) * hill(now, on + 0.1, on + 0.3, on + 0.9, on + 1.1)
 			end)
 			local back = on + 0.98
+			if k.beside then -- солнце вернулось: что внутри? Нос к диску, а он ещё гудит
+				back = on + 1.75
+				k:touch(nose, on + 0.95, on + 1.4, back, back + 0.12, function(now: number): Vector3
+					return disc(now, goal.Y - MID, 0) + out * 0.15
+				end, 0.8)
+				k:pose(on + 1, on + 1.4, back - 0.05, back + 0.05, { tilt = 0.3 * k.dir, ears = 0.5, slide = -0.02 })
+				Touch.sound(k, back, "gong", 1, 0.45)
+				table.insert(hits, { back, 0.12 })
+				hum(back, back + 0.8, 1)
+			end
 			k:cue(back, "peck", 0.8)
 			local s = Acts.startle(k, back, 0.55)
 			k:look(back + 0.1, "thing", 0.9)
@@ -175,25 +239,38 @@ return {
 			bom(on, 1.4)
 			local stop = Acts.recoil(k, on + 0.08, 2.6)
 			hum(on, on + 1.7, 1.5)
-			local cry = max(stop + 1, on + 1.5)
-			local long = max(1.7, k.long - cry - 0.9)
-			for i = 0, math.max(0, math.floor(long / 1.7) - 1) do
-				k:move("howl", cry + 1.7 * i, 1.65, 1)
-				k:cue(cry + 1.7 * i + 0.45, "howl", 0.9)
+			-- Слушает: ухо к гонгу, голова ходит за солнцем, лапа поджата и забыта.
+			local cry = max(stop + 0.9, on + 1.9)
+			k:look(on + 0.6, "", 0)
+			local function listen(a: number, b: number, dir: number)
+				k:curve(a, b, "look", function(now: number): number
+					return -0.3 * dir * sin(5.2 * (now - on)) * hill(now, a, a + 0.25, b - 0.2, b)
+				end)
+				k:pose(a, a + 0.3, b - 0.25, b, { tilt = 0.42 * dir, neck = -0.1, ears = 0.8, chest = 0.05, tail = 0.35, [if dir > 0 then "FL" else "FR"] = { 0.3, -0.12, -0.5 } })
 			end
-			k:pose(cry - 0.3, cry, cry + long - 0.2, cry + long, { B = { 0, 0.1, 0 }, lift = -0.05, pitch = 0.16, hinge = -1, tail = 0.25, shut = 0.8 })
-			k:finish(cry + long)
+			listen(stop - 0.1, cry, k.dir)
+			k:move("howl", cry, 1.65, 1)
+			k:cue(cry + 0.45, "howl", 0.9)
+			local gap = clamp(k.long - cry - 1.65 - 1.15 - 0.9, 0.35, 0.8)
+			local next = cry + 1.65 + gap
+			listen(cry + 1.5, next, -k.dir)
+			-- Подобрал ноту: второй раз короче и выше.
+			k:move("howl", next, 1.15, 1)
+			k:cue(next + 0.3, "howl", 0.75)
+			k:pose(cry - 0.2, cry + 0.1, cry + 1.4, cry + 1.7, { B = { 0, 0.1, 0 }, lift = -0.05, pitch = 0.16, hinge = -1, tail = 0.25, shut = 0.8 })
+			k:pose(next - 0.1, next + 0.2, next + 0.9, next + 1.2, { B = { 0, 0.1, 0 }, lift = -0.05, pitch = 0.2, hinge = -1, tail = 0.4, shut = 0.8 })
+			k:finish(next + 1.15)
 			return Bow.done(k)
 		end
 		local y = goal.Y - MID
 		local spot = disc(0, y, 0)
 		if abs((yaw + pi) % (2 * pi) - pi) > 0.6 then -- сперва обошёл раму поодаль, потом шагнул к диску
-			local tool = V3(0, 0, max(1.2, -k.foot.front + 2.6))
+			local tool = V3(0, 0, max(1.2, -k.foot.front + 2.6, if k.s == "prism_mantis" then 1.6 - Touch.front(k, 9, 3) else 0))
 			local far = spot + out * tool.Z
 			t = Acts.walk(k, t, far.X, far.Z, 1, 1, yaw) - 0.1
 		end
-		local on, how = Acts.strike(k, t, spot, yaw, 9, 1)
-		local power = clamp(0.24 + 0.014 * k.h, 0.26, 0.5)
+		local on, how = Acts.strike(k, t, spot, yaw, 9, 1, way)
+		local power = if how == "peck" then 0.62 else clamp(0.34 + 0.014 * k.h, 0.4, 0.58)
 		table.insert(hits, { on, power })
 		bom(on, 0.7 + power)
 		if k.joke or k.temper == "naughty" or k.temper == "sleepy" or k.temper == "stern" then
@@ -208,7 +285,7 @@ return {
 			k:touch("nose", back - 0.3, back - 0.03, back + 0.02, back + 0.12, function(now: number): Vector3
 				return disc(now, y, 0) + out * 0.1
 			end, 0.7)
-			k:cue(back, "gong", 0.5)
+			Touch.sound(k, back, "gong", 1, 0.5)
 			k:cue(back, "peck", 0.8)
 			table.insert(hits, { back, 0.16 })
 			local stop = Acts.recoil(k, back + 0.04, 1.2 + 0.08 * k.h)
@@ -219,8 +296,8 @@ return {
 			return Bow.done(k)
 		end
 		-- Сам испугался силы удара: отскок, дрожь, потом гордится.
-		local down = if how == "ram" or how == "dash" then Acts.recoil(k, on + 0.07, 1.5 + 0.1 * k.h) elseif how == "kick" then on + 0.3 else Acts.startle(k, on + 0.14, 0.9)
-		hum(on, on + 1.4, 1.2)
+		local down = if how == "ram" or how == "dash" then Acts.recoil(k, on + 0.07, 1.5 + 0.1 * k.h) elseif how == "kick" then on + 0.3 else Acts.startle(k, on + (if how == "peck" then 0.32 else 0.14), 0.9)
+		hum(on, on + (if k.kind == "bird" then 2 else 1.4), 1.2)
 		local calm = down + 0.55
 		if k.long - calm > 2.4 then -- время есть: ещё раз, уже смелее
 			local again, _ = Acts.strike(k, calm, disc(calm + 1, y, 0), yaw, 9, 1.1)
