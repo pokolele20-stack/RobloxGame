@@ -330,7 +330,7 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 			for _, p in s.list do
 				local top = k:top(p.X, p.Z)
 				if top > 0.2 then -- вещь под весом осела, в мягкую (k.give) нога ещё и тонет
-					top = max(0, top - (if k.dip then k.dip(p.X, p.Z, t) else 0) - (k.give or 0))
+					top = max(0, top - (if k.dip and not k.sunk then k.dip(p.X, p.Z, t) else 0) - (k.give or 0))
 				end
 				y = max(y, top - p.Y)
 			end

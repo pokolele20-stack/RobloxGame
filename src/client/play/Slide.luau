@@ -411,6 +411,9 @@ end
 
 return {
 	slide = Bow.hurry(function(k: any): any
+		k.hint = { cue = "voice", power = 0.35, at = k:at(0, 1.9, -5.4), kind = "snow", count = 6, clump = true, move = function(u: number): (CFrame, Vector3?) -- ком снега на язык: язык дрогнул
+			return A(0.03 * sin(17 * u) * (1 - u) ^ 2, 0, 0), nil
+		end }
 		k.more = function(a: number, z: number) -- снег набился в шерсть
 			Acts.shed(k, a, z, "crumb", 7)
 		end

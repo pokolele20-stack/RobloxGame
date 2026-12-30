@@ -423,6 +423,14 @@ function Acts.recoil(k: any, t: number, far: number): number
 	k:pose(t - 0.03, t + 0.1, stop - 0.05, stop + 0.25, { pitch = 0.16, neck = 0.2, lift = -0.05, ears = 0.8, jaw = -0.35, F = { 0, -0.3, 0 }, B = { 0, -0.25, 0 } })
 	return stop
 end
+-- Парящему, у кого челюсть, плавник или хвост в игре метут снег: всю сцену держится выше на столько-то (маленький, выросший). Для вещей, у которых внизу делать нечего.
+local ALOFT = { toxic_angler = { 1.5, 2.7 }, frost_narwhal = { 0.8, 1.6 }, astral_leviathan = { 0.8, 1.6 }, candy_hippocampus = { 1.1, 0.8 }, candy_glaucus = { 0.9, 0.6 } }
+function Acts.aloft(k: any)
+	local up = ALOFT[k.s]
+	if up then
+		k:pose(0, 0.5, k.full - 0.6, k.full, { lift = (if k.big then up[2] else up[1]) / k.h })
+	end
+end
 -- Остаток времени от того же дела: стряхивает с себя то, что набралось (солома, снег, сахарная пудра), вслушивается и встряхивается ещё раз, слабее.
 function Acts.shed(k: any, a: number, z: number, what: string, count: number)
 	local n = max(1, math.floor((z - a) / 1.25 + 0.3))
