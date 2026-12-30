@@ -270,7 +270,8 @@ function SCENE.low(k, b)
 	local t = 0.5 * Craft.notice(k)
 	local c = k:at(0, 0, 0)
 	local z = max(c.Z + 3 + k.body.back, 0.1 * k.h)
-	local go = k:spin(t, 0, z, pi * 0.96 * k.dir)
+	local hop = k.s == "shroom_armadillo" and not k.big -- короткие лапы под круглым телом в быстром развороте волочатся: подскоком
+	local go = if hop then k:leap(t, 0, z, 0, 1 + 0.06 * k.h, pi * 0.96 * k.dir) + 0.1 else k:spin(t, 0, z, pi * 0.96 * k.dir)
 	local h = go + 0.1
 	local hot = h + 1.15
 	local plop = hot + 0.62
@@ -304,6 +305,10 @@ function SCENE.low(k, b)
 	b:burst(plop, function()
 		return tail() * V3(1, 0.2, 1)
 	end, 12, "snow")
+	if hop then
+		k:wait(plop + 0.85)
+		k:leap(plop + 0.85, 0, 0, 0, 1 + 0.06 * k.h, 0)
+	end
 	return Ways.shed(k, b, plop + 0.95)
 end
 

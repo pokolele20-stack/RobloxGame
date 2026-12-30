@@ -1572,9 +1572,13 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	end
 	for pass = 1, 3 do
 		cast.mark += 1
-		local dip = 0
+		local dip, back = 0, 0
 		for i, r in bow do
-			pose[kind.Head[i].name] = r + V3(nod, 0, 0)
+			local name = kind.Head[i].name
+			pose[name] = r + V3(nod, 0, 0)
+			if own and own[name] then
+				own[name] = pose[name] -- касание начинается с приподнятой головы, а не роняет её за кадр
+			end
 		end
 		for _, g in b.low do
 			if g.bend then
@@ -1949,11 +1953,19 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 					g.held = min((g.held or 1) + dt, 1)
 					g.fix = max(0, g.fix - min(g.fix * relax, low / g.far) * (if still then g.held ^ 2 else 1))
 				end
+			elseif soft and g.face and low < 0 and bone:VectorToWorldSpace(tip).Z > -0.25 * g.reach then -- в снегу затылок, грива или подбородок под самой шеей: кивок вверх их не поднимет
+				g.raw = nil
+				if nod > 0.03 and bone:VectorToWorldSpace(tip).Z > 0 then
+					back = max(back, -low / g.reach)
+				else
+					room = min(room, low + 0.03 * h)
+				end
 			elseif soft and g.face and led then
-				g.raw = nil -- голову ведёт касание (act.duck): копить подъём незачем, на отпускании она бы подскочила
+				g.raw = nil -- голову ведёт касание: без упреждения
+				dip = max(dip, (-low - 0.03 * h) / g.reach)
 			elseif soft and g.face then
 				if pass == 1 and dt > 0 then -- голова ещё опускается: поднимаю заранее, пока до снега десятая секунды
-					local raw = low - nod * g.reach
+					local raw = low - nod * max(0.25 * g.reach, -bone:VectorToWorldSpace(tip).Z)
 					g.ahead = if g.raw then clamp((raw - g.raw) / dt * 0.1, -0.12 * h, 0) else 0
 					g.raw = raw
 				end
@@ -2001,8 +2013,11 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				end
 			end
 		end
-		if dip > 0 then
-			nod = min(nod + dip, 1.2, (a.nod or 0) + 8 * dt)
+		if back > 0 and pass == 1 then
+			nod = max(0, nod - min(back, 5 * dt))
+			deep = max(deep, 0.02 * h)
+		elseif dip > 0 then
+			nod = max(nod, min(nod + dip, 1.2, (a.nod or 0) + min(8, 5 + 10 * dip) * dt)) -- чем глубже морда в снегу, тем быстрее
 			deep = max(deep, dip * h)
 		end
 		if room < 0 or pass == 1 then

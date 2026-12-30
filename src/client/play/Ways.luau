@@ -202,7 +202,7 @@ local MORE: { [string]: (any, any, number, number) -> () } = {
 }
 -- Чем вещь подзывает, пока зверь присматривается: откуда (оси вещи), что летит, звук. У куста, щенка, кактуса и фонтана это их собственный шорох.
 local CALL: { [string]: { any } } = {
-	bowl = { V3(0, 3.2, 0), "steam", "gust", { size = 1.5, spread = 40 } }, -- похлёбка дохнула паром
+	bowl = { V3(0, 3.2, 0), "steam", "spout", { size = 1.5, spread = 40 } }, -- похлёбка булькнула и дохнула паром
 	shower = { V3(0, 6.7, -2.6), "water", "spout", { size = 1.3, speed = 5, spread = 30 } }, -- капнул
 	stove = { V3(0, 8.9, 0), "steam", "tok", { size = 1.7, spread = 30 } }, -- пыхнула трубой
 	pond = { V3(1.2, 0.6, 0.8), "water", "spout", { size = 1.3, speed = 17, spread = 40 } }, -- булькнуло

@@ -119,7 +119,7 @@ local function normal(k: any, b: any): any
 		hits = { { m.hit, 0.5 } }
 		k:pose(m.hit + 0.1, m.hit + 0.4, m.free, m.free + 0.3, { slide = -0.03, spread = 0.6, shut = 0.6 })
 	else
-		m = Craft.bump(k, t, { y = 2, top = 5.6, hold = 0.12, ways = if kind == "paw" or kind == "hoof" then { "brow", "nose" } else nil })
+		m = Craft.bump(k, t, { y = 2, top = 5.6, hold = 0.12, ways = if k.s == "astral_leviathan" then { "nose" } elseif kind == "paw" or kind == "hoof" then { "brow", "nose" } else nil })
 		hits = { { m.hit, if kind == "heavy" or kind == "hoof" then 1.2 else 1 } }
 	end
 	k:cue(m.hit, "thud", 0.7)
@@ -263,7 +263,12 @@ local function plug(k: any, b: any, plan: any): any
 	if k.air then
 		k:wait(t)
 		go = t + 0.6
-		k:glide(go, 0, plan.y + (if k.s == "star_anomalocaris" then 0.34 elseif k.s == "astral_leviathan" then 0.22 else 0.1) * k.h, plan.z + 0.08 * k.h)
+		if k.s == "astral_leviathan" then -- длинная челюсть: сперва вверх, потом над трубой
+			local from = k:last()
+			go = t + 0.8
+			k:glide(t + 0.4, 0, plan.y + 0.3 * k.h, from[3] + 0.08 * k.h)
+		end
+		k:glide(go, 0, plan.y + (if k.s == "star_anomalocaris" then 0.34 elseif k.s == "astral_leviathan" then 0.3 else 0.1) * k.h, plan.z + 0.08 * k.h)
 		k:glide(go + 0.45, 0, plan.y, plan.z)
 	else
 		local high = if k.s == "grove_tortoise" then 0.42 else 0.16

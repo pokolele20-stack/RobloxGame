@@ -363,10 +363,20 @@ local function chair(k: any, behind: number): (Vector3, number)
 end
 local SEAT, SITS = TOP * 0.4, 3.4
 -- Сел с a, под ним пых. Возвращает миг касания.
-local function sit(k: any, o: any, a: number, long: number): (number, number)
+-- back: встал перед пуфом, чтобы не наступить на него, а садясь, подаётся назад.
+local function sit(k: any, o: any, a: number, long: number, back: number?): (number, number)
 	a += 0.1 -- последний шаг доделан
 	local down = a + 0.4 + 0.008 * k.h
 	local c = down + long
+	if back then
+		local s = k:last()
+		local x, z = s[2], s[3]
+		local q = V3(x, 0, z) + A(0, s.yaw, 0) * V3(0, 0, back)
+		k:wait(a)
+		k:glide(down, q.X, 0, q.Z)
+		k:wait(c)
+		k:glide(c + 0.45, x, 0, z)
+	end
 	Lie.perch(k, a, down, c, c + 0.45, SEAT, SITS)
 	k.give = 1
 	o.load(down - 0.14, down + 0.05, 90, 91, DEEP, DEEP)
@@ -697,11 +707,11 @@ end
 -- Король йети: почесал бороду, прицелился задом, сел, а пуфа нет. Озирается. Встал: блин! Взял двумя пальцами, виновато надул ртом, как шарик, поставил на место и похлопал.
 local function king(k: any): any
 	local dir, h = k.dir, k.h
-	local p, yaw = chair(k, k.body.back * 0.72)
+	local p, yaw = chair(k, k.body.back * 1.15)
 	local sits = Kit.free(k.info, p.X, p.Z, yaw) and not k.big
 	local o = pouf(k)
 	-- Где стоит с пуфом в руках: вполоборота к калитке, чтобы видно было и морду, и пуф. С той стороны, что ближе.
-	local far = 0.79 * h
+	local far = (if k.big then 0.58 else 0.79) * h
 	local gate = Kit.face(k.info.spot.Rotation:Inverse() * V3(0, 0, 1))
 	local frame, turned, best
 	local from = if sits then p else V3()
@@ -725,7 +735,7 @@ local function king(k: any): any
 		local a = k:go(0.15, p.X, p.Z, yaw, 1.45)
 		k:look(a - 0.45, "thing", 0.7)
 		k:look(a, "", 0)
-		local down, c = sit(k, o, a, if (k.hurry or 0) >= 1 then 0.8 else 1.2)
+		local down, c = sit(k, o, a, if (k.hurry or 0) >= 1 then 0.8 else 1.2, 0.43 * k.body.back)
 		k:snow(down, p, 4, 1.4)
 		k:pose(down, down + 0.1, down + 0.2, down + 0.4, { neck = -0.16, lift = -0.02, jaw = -0.4 })
 		k:pose(down + 0.25, down + 0.5, down + 0.65, down + 0.85, { look = 0.9 * dir, neck = 0.1, tilt = 0.3 * dir }) -- а где?
@@ -800,7 +810,7 @@ local function king(k: any): any
 		end
 		k:swing(name, k:front(s), up - 0.05, set + (if name == arm then 0.2 else 0.4), { { grab, rim }, { set, rim } })
 	end
-	k:pose(up - 0.1, grab - 0.02, grab + 0.05, lift, { pitch = -0.24, lift = -0.06, neck = 0.1, hinge = -1 }) -- наклонился
+	k:pose(up - 0.1, grab - 0.02, grab + 0.05, lift, { pitch = if k.big then -0.12 else -0.24, lift = -0.06, neck = 0.1, hinge = -1 }) -- наклонился
 	k:pose(grab, lift, full, set, { pitch = 0.16, hinge = -1 })
 	for i = 1, puffs do -- набрал воздуха, дунул
 		local at = lift + 0.1 + 0.46 * (i - 1)
