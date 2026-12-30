@@ -1042,7 +1042,8 @@ local RIM = 1.5 -- на столько рамке размаха можно за
 local function inside(a: Pet, legs: { Leg }): boolean
 	local shape, l0 = Reach.of(a.s, "walk", a.k), legs[1]
 	local x0, z0 = l0.x[1], l0.z[1]
-	local most = max(RIM, beyond(Reach.of(a.s, "stand", a.k), x0, z0, l0.w[1]), (a.rim or 0) + 0.6) -- у самого старта. 0,6: круг там меряли через 30 градусов
+	local was = max(RIM, beyond(Reach.of(a.s, "stand", a.k), x0, z0, l0.w[1]))
+	local most = max(was, (a.rim or 0) + 0.6) -- у самого старта. 0,6: круг там меряли через 30 градусов
 	for _, l in legs do
 		Walk.rest()
 		local n = max(1, ceil((l.b - l.a) / 0.2))
@@ -1054,7 +1055,8 @@ local function inside(a: Pet, legs: { Leg }): boolean
 			end
 		end
 	end
-	return true
+	local l = legs[#legs] -- поблажка только на дорогу: встать хвостом за забор хуже, чем стоял, нельзя
+	return beyond(Reach.of(a.s, "stand", a.k), l.x[#l.x], l.z[#l.z], l.w[#l.w]) <= was + 0.6
 end
 local LAX: { [string]: boolean } = { astral_leviathan = true, toxic_angler = true } -- этим мало где влезает полная сцена: простая лучше пустого двора
 -- Последнее дело, если это полная сцена: остальные её обходят, а у любимой вещи простой она не бывает вовсе.
@@ -2270,7 +2272,7 @@ local function decide(S: State, a: Pet): boolean
 		table.sort(ways, function(p: any, q: any)
 			return p[1] > q[1]
 		end)
-		for i = 1, min(#ways, if crowd > 0 then 6 else 2) do
+		for i = 1, min(#ways, 6) do
 			local pts = ways[i][2]
 			local e = pts[#pts]
 			local parts = table.clone(before)
@@ -2278,7 +2280,7 @@ local function decide(S: State, a: Pet): boolean
 			ride(p, b, pts, min(5, b.speed * 0.7))
 			table.insert(parts, p)
 			local legs = build(S, a, parts, S.t)
-			if legs and not meets(S, a, legs) then
+			if legs and inside(a, legs) and not meets(S, a, legs) then
 				commit(a, legs, e[1], e[2], S.t)
 				count(S, "slid")
 				doing(S, a, "look", 0.6 + r(), x0, z0)
