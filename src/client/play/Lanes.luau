@@ -11,8 +11,8 @@ export type Lane = { d: Vector3, yaw: number, lo: number, hi: number, at: (numbe
 function Lanes.body(k: any, x: number, z: number, yaw: number): Vector3
 	return V3(x, 0, z) - A(0, yaw, 0) * V3(0, 0, k.foot.mid)
 end
--- half: полдлины вещи. lo, hi: докуда назад и вперёд от её середины можно поставить лапы. short: дальше края не выходит.
-function Lanes.find(k: any, half: number, short: boolean?): Lane?
+-- half: полдлины вещи. lo, hi: докуда назад и вперёд от её середины можно поставить лапы. short: дальше края не выходит. over: на сколько ещё выехать за край.
+function Lanes.find(k: any, half: number, short: boolean?, over: number?): Lane?
 	local best: Lane?, most = nil, 0
 	for _, s in { 1, -1 } do
 		local d = k.thing.LookVector * s
@@ -24,7 +24,7 @@ function Lanes.find(k: any, half: number, short: boolean?): Lane?
 			local r = 0
 			while r < far do
 				local p = Lanes.body(k, d.X * way * (r + 0.5), d.Z * way * (r + 0.5), yaw)
-				if not Kit.free(k.info, p.X, p.Z, yaw) then
+				if not Lanes.free(k.info, p.X, p.Z, yaw) then
 					break
 				end
 				r += 0.5
@@ -32,7 +32,7 @@ function Lanes.find(k: any, half: number, short: boolean?): Lane?
 			return min(r, far)
 		end
 		local f = k.foot.half
-		local hi, lo = reach(1, max(half + 0.5 - f, 3.6)), reach(-1, if short then max(half - 0.3 - f, 2.6) else half - 0.2 + f)
+		local hi, lo = reach(1, max(half + 0.5 - f, 3.6) + (over or 0)), reach(-1, if short then max(half - 0.3 - f, 2.6) + (over or 0) else half - 0.2 + f)
 		local own = hi + lo - 1.5 * abs(yaw)
 		if hi + lo > 5 and own > most then
 			most = own
@@ -43,6 +43,54 @@ function Lanes.find(k: any, half: number, short: boolean?): Lane?
 	end
 	return best
 end
+-- Сцена кончается за REST до конца дела: стоять после главного нечего.
+Lanes.REST = 0.4
+function Lanes.finish(k: any, stop: number)
+	k:finish(stop + 0.02)
+	k.ended = min(k.ended, stop + Lanes.REST)
+end
+-- Главный миг длится столько, сколько дело: сцену собирают, смотрят, сколько осталось, и собирают снова с k.extra лишних секунд на повторы.
+function Lanes.fit(build: (any) -> any): (any) -> any
+	return function(k: any): any
+		k.extra = 0
+		local scene = build(k)
+		local left = k.full - Lanes.REST - ((k.ended or 0) - Lanes.REST)
+		if not scene or left < 0.3 or (k.hurry or 0) > 0 then
+			return scene
+		end
+		local q = Kit.new(k.info, k.lead)
+		q.extra = left
+		scene = build(q)
+		k.ended = q.ended
+		return scene
+	end
+end
+-- Свободно ли место. Walk меряет расстояния не дальше 14, а полуширина выросшего йети 17,6: Kit.free говорил ему «занято» всюду, даже где стоит. Такого меряем телом уже, сдвинутым во все стороны на недостающее.
+local MOST = 13.7
+function Lanes.free(info: any, x: number, z: number, yaw: number?): boolean
+	local own = info.body
+	local r = 0
+	for _, d in own.discs do
+		r = max(r, d[2])
+	end
+	if r <= MOST then
+		return Kit.free(info, x, z, yaw)
+	end
+	local body = table.clone(own)
+	body.R = min(own.R, MOST)
+	body.discs = {}
+	for i, d in own.discs do
+		body.discs[i] = { d[1], min(d[2], MOST) }
+	end
+	local slim = setmetatable({ body = body }, { __index = info })
+	local more = r - MOST
+	for _, p in { { 0, 0 }, { more, 0 }, { -more, 0 }, { 0, more }, { 0, -more } } do
+		if not Kit.free(slim, x + p[1], z + p[2], yaw) then
+			return false
+		end
+	end
+	return true
+end
 -- На начало дорожки: лёгкие отскакивают задом, козликом, тяжёлые переступают. Возвращает, когда готов.
 function Lanes.back(k: any, t: number, l: Lane, rate: number?): number
 	local x, z = l.at(l.lo)
@@ -51,14 +99,14 @@ function Lanes.back(k: any, t: number, l: Lane, rate: number?): number
 	if k.kind == "hand" or k.kind == "heavy" or k.s == "grove_tortoise" or far < 1.5 then
 		return k:go(t, p.X, p.Z, l.yaw, (rate or 0.62) * (1 + 0.5 * (k.hurry or 0)))
 	end
-	local n = if far > 5 + 0.25 * k.h then 2 else 1
+	local n = if far > 6.5 + 0.3 * k.h then 2 else 1
 	local s = k:last()
 	local at = max(t, s[1])
 	for i = 1, n do
 		local u = i / n
-		at = k:leap(at + (if i == 1 then 0.22 else 0.04), s[2] + (p.X - s[2]) * u, s[3] + (p.Z - s[3]) * u, 0, 0.7 + 0.07 * k.h, s.yaw + (l.yaw - s.yaw) * u)
+		at = k:leap(at + (if i == 1 then 0.1 else 0.04), s[2] + (p.X - s[2]) * u, s[3] + (p.Z - s[3]) * u, 0, 0.7 + 0.07 * k.h, s.yaw + (l.yaw - s.yaw) * u)
 	end
-	return at + 0.12
+	return at + 0.06
 end
 -- Поставленный шаг: пары лап по диагонали (у двуногого по одной), каждая нога поднимается на high (доли ноги) и встаёт точно в своё место. on(секунда, номер, нога): нога встала.
 function Lanes.march(k: any, a: number, b: number, n: number, high: number, tilt: number?, on: ((number, number, any) -> ())?)
