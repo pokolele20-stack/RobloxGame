@@ -93,7 +93,7 @@ local function before(k: any, p: Vector3, yaw: number, f: Vector3): (Vector3?, n
 end
 -- Прыжок большого с разворотом: тем выше, чем больше повернуть.
 local function crouch(k: any, t: number) -- в приседе хвосты и хобот не упираются в снег: иначе они поднимают зверя с лап
-	k:pose(t, t + 0.2, t + k.body.sink, t + k.body.sink + 0.25, if k.s == "frost_mammoth" then { lift = 0.12, neck = 0.45, head = 0.3 } else { lift = 0.1, neck = 0.1, tail = -0.8 })
+	k:pose(t, t + 0.2, t + k.body.sink, t + k.body.sink + 0.25, if k.s == "frost_mammoth" then { lift = 0.12, neck = 0.45, head = 0.3 } else { lift = if k.s == "prism_mantis" then 0.16 else 0.1, neck = 0.1, tail = -0.8 })
 end
 -- Большой приземляется: пока гасит удар, шерсть и колени не достают до снега, иначе они поднимают его с лап.
 local function shaggy(k: any, on: number)
@@ -227,7 +227,8 @@ local function sit(k: any, o: any, a: number, long: number, to: Vector3?): (numb
 		if k.s == "prism_mantis" then -- его ноги сами до опоры не гнутся: разводит их и поднимает, иначе кончики уходят в снег
 			k:raw(function(now: number, own: { [string]: Vector3 })
 				local w = hill(now, a, down - 0.1, c, up)
-				for name, much in { LegB = 1, LegC = 1.2 } do
+				own.Spine1 = (own.Spine1 or Vector3.zero) + V3(-0.45 * w, 0, 0) -- хвост начинается ниже сиденья: подбирает его
+				for name, much in { LegB = 1.2, LegC = 1.8 } do
 					own[name .. "L1"] = V3(0, 0, -much * w)
 					own[name .. "R1"] = V3(0, 0, much * w)
 				end
@@ -408,6 +409,10 @@ local function nuzzle(k: any, o: any, t: number, side: number): number
 		local n = max(2, math.floor(left / 1.8))
 		local each = clamp(left / n, 1.7, 2.3)
 		local down, bow, push = -0.05, -0.06, 0
+		local horns, chin, low = 0.22, 0.05, 0
+		if k.s == "yeti_king" then -- рога шире головы: качнёт сильно, и рог в снегу
+			horns, chin, low = 0.05, 0.5, 0.35
+		end
 		if far * (1 - s) > 9 then -- двор не дал подойти: тянется всем телом
 			down, bow, push = -0.12, -0.24, 0.08
 		end
@@ -444,16 +449,16 @@ local function nuzzle(k: any, o: any, t: number, side: number): number
 				continue
 			end
 			k:touch(point, hit - 0.55, hit - 0, up, up + 0.55, function(now: number): Vector3
-				return V3(goal.X, goal.Y * (1 - 0.3 * hill(now, hit - 0.03, hit + 0.1, up, up + 0.12)) + 0.05, goal.Z)
+				return V3(goal.X, goal.Y * (1 - 0.3 * hill(now, hit - 0.03, hit + 0.1, up, up + 0.12)) + chin, goal.Z)
 			end, 0.9)
 			o.squash(hit, up, 0.3)
 			table.insert(o.waves, { hit + 0.05, up + 0.05 })
 			k:cue(hit, "thud", 1)
 			k:snow(hit, V3(goal.X, 0, goal.Z), 1.2 + 0.05 * k.h, 0.8)
 			k:pose(hit - 0.5, hit - 0.25, hit - 0.15, hit, { neck = 0.3, tail = 0.6 })
-			k:pose(hit, hit + 0.1, up - 0.1, up + 0.15, { lift = down, pitch = bow, slide = push, shut = 1, ears = -0.6, tail = 1 })
+			k:pose(hit, hit + 0.1, up - 0.1, up + 0.15, { lift = down, pitch = bow, slide = push, neck = low, shut = 1, ears = -0.6, tail = 1 })
 			k:curve(hit + 0.1, up, "tilt", function(now: number): number
-				return 0.22 * sin(9 * (now - hit)) * hill(now, hit + 0.1, hit + 0.3, up - 0.15, up)
+				return horns * sin(9 * (now - hit)) * hill(now, hit + 0.1, hit + 0.3, up - 0.15, up)
 			end)
 			k:curve(hit + 0.1, up, "whip", function(now: number): number
 				return sin(9 * (now - hit)) * hill(now, hit + 0.1, hit + 0.3, up - 0.15, up)
