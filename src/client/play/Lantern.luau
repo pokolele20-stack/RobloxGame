@@ -103,7 +103,7 @@ end
 -- У кого морда шире, чем кажется по носу: на сколько дальше от стекла держать нос, чтобы челюсть и лоб не вошли в лампу. ! у выросшего.
 local AWAY: { [string]: number } = {
 	["celestial_qilin!"] = 1.1, celestial_qilin = 0.5, ["frost_mammoth!"] = 1, snow_markhor = 1.1,
-	crystal_dimetrodon = 0.8, crystal_dragon = 0.4, grove_tortoise = 0.5, ["grove_tortoise!"] = 1.2, ["toxic_hydra!"] = 0.8, ["sand_moloch!"] = 0.6, ["magma_therizino!"] = 0.5, ["spirit_stag!"] = 0.3, ["frost_narwhal!"] = 0.5,
+	phoenix = 0.5, void_tarasque = 0.6, crystal_dimetrodon = 0.8, crystal_dragon = 0.4, grove_tortoise = 0.5, ["grove_tortoise!"] = 1.2, ["toxic_hydra!"] = 0.8, ["sand_moloch!"] = 0.6, ["magma_therizino!"] = 0.5, ["spirit_stag!"] = 0.3, ["frost_narwhal!"] = 0.5,
 }
 local function away(k: any): number
 	return AWAY[if k.big then k.s .. "!" else k.s] or 0
@@ -153,8 +153,22 @@ local function reach(k: any, ways: { string }?): any
 	end
 	return plan
 end
+-- Кому голову у фонаря девать некуда: лампа вошла бы в рога и чёлку. Топает рядом, и лампа качается. ! у выросшего.
+local STOMP: { [string]: boolean } = { ["void_tarasque!"] = true, void_tarasque = true, ["grove_tortoise!"] = true, crystal_dimetrodon = true }
+local function pound(k: any, t: number): number
+	local go = Craft.walk(k, t, max(k:last()[3], Craft.room(k, 0, -0.2, if k.big then 1.2 else 0.5)))
+	local h = go + 0.75
+	k:rear(go + 0.05, h - 0.25, h, if #k.legs > 4 then 0.14 else 0.3)
+	k:cue(h, "thud", 1.5)
+	k:snow(h, V3(0, 0, k:last()[3] + k:front(1).a.Z), 0.13 * k.h, 0.8)
+	return h
+end
 -- Толкнул фонарь: лампу, а кому высоко, столб, и она закачалась. Возвращает миг, когда свободен, миг удара и была ли это лампа.
 local function shove(k: any, t: number, ways: { string }?): (number, number, boolean, any)
+	if STOMP[if k.big then k.s .. "!" else k.s] then
+		local h = pound(k, t)
+		return h + 0.1, h, false, nil
+	end
 	local plan = reach(k, ways)
 	if plan then
 		local h = Craft.come(k, t, plan, 0.42 + 0.006 * k.h)
@@ -304,7 +318,14 @@ end
 -- Тяжёлые: набрал воздуха и дунул. Погас! Глянул на хозяина, ткнул лампу, загорелась ярче прежнего.
 function SCENE.heavy(k, b)
 	local t = begin(k, 0.7)
-	local go = Craft.walk(k, t, max(0, Craft.room(k, 0, 0.1, 0.9)))
+	local antler = k.s == "grove_tortoise" and k.big
+	if antler then -- повернётся к хозяину во всю шею, и рога метут по лампе: стоит дальше и косится вполовину
+		local look = k.look
+		k.look = function(self: any, at: number, target: any, share: number?)
+			look(self, at, target, if target == "owner" then 0.3 else share)
+		end
+	end
+	local go = Craft.walk(k, t, max(0, Craft.room(k, 0, 0.1, 0.9 + (if antler then 2 elseif k.s == "void_tarasque" then 0.7 else 0))))
 	local h = go + 0.7 -- дунул
 	local look = h + 0.95
 	local z = max(k:last()[1], look + 0.7)
@@ -321,7 +342,7 @@ function SCENE.heavy(k, b)
 	k:look(h - 0.4, "thing", 0.8)
 	k:pose(h + 0.72, h + 0.9, h + 1.1, h + 1.3, { neck = 0.14, ears = 0.8, lift = 0.01 }) -- ой
 	k:look(look + 0.1, "owner", 0.95)
-	k:pose(look + 0.2, look + 0.4, z - 0.1, z + 0.2, { neck = if k:has("trunk") then 0.05 else -0.14, ears = -0.5, lift = -0.03, tail = -0.2 })
+	k:pose(look + 0.2, look + 0.4, z - 0.1, z + 0.2, { neck = if antler then 0.16 elseif k:has("trunk") then 0.05 else -0.14, ears = -0.5, lift = -0.03, tail = -0.2 })
 	k:look(z, "", 0)
 	if plan then
 		Craft.taps(k, plan, { hit }, near(k, plan, where))
@@ -337,8 +358,16 @@ end
 -- Низкие: ткнул столб, с крюка на макушку свалился ком снега. Вынырнул, отряхнулся, а фонарь мигает, смеётся.
 function SCENE.low(k, b)
 	local t = begin(k, 0.8)
-	local m = Craft.bump(k, t, { y = 1.4, top = 4.5 - 2 * away(k), hold = 0.1 })
-	local h = m.hit
+	local h, free
+	if STOMP[if k.big then k.s .. "!" else k.s] then
+		h = pound(k, t)
+		free = h + 0.1
+		k:cue(h - 0.05, "roar", 0.8) -- и рявкнул: с лампы слетает снег
+		k:pose(h - 0.3, h - 0.05, h + 0.35, h + 0.6, { jaw = 0.5, neck = 0.1 })
+	else
+		local m = Craft.bump(k, t, { y = 1.4, top = 4.5 - 2 * away(k), hold = 0.1 })
+		h, free = m.hit, m.free
+	end
 	local fall = h + 0.72
 	local where = alive(k, b, { hits = { { h, 0.9 } }, flash = { h, fall + 0.5, fall + 0.72, fall + 0.94, fall + 1.16 } })
 	k:cue(h, "thud", 0.7)
@@ -364,7 +393,7 @@ function SCENE.low(k, b)
 	k:pose(fall + 0.35, fall + 0.6, off - 0.1, off + 0.05, { neck = 0.1, tilt = 0.3 * k.dir, ears = 0.3 })
 	k:look(fall + 0.35, "owner", 0.8)
 	k:look(off - 0.1, "", 0)
-	aside(k, m.free + 0.05, 0.9, 0.2)
+	aside(k, free + 0.05, 0.9, 0.2)
 	Craft.wring(k, off - 0.12, off + 0.75, 1.1)
 	b:spray(off, off + 0.55, 0.08, crown, 9, "snow", { speed = 15, spread = 100 })
 	k:cue(off, "leaves", 0.7)
@@ -459,7 +488,7 @@ function SCENE.bird(k, b)
 	k:pose(two[3] + 0.12, back, back + 0.4, blink[3], { tilt = -0.45 * s, look = -0.22 * s, ears = 0.7, neck = 0.06 })
 	k:cue(blink[3], "toss", 0.7)
 	b:burst(blink[3], where, 14, "spark", { speed = 13, spread = 90 })
-	aside(k, blink[3] + 0.05, 0.9, 0.2)
+	aside(k, if k.s == "phoenix" then two[3] + 0.08 else blink[3] + 0.05, 0.9, 0.2) -- фениксу хохолок не повернуть: отходит раньше
 	Ways.joy(k, blink[3] + 0.15, blink[3] + 1)
 	return Ways.shed(k, b, blink[3] + 0.75)
 end
