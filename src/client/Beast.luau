@@ -1966,7 +1966,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			elseif soft and g.face then
 				if pass == 1 and dt > 0 then -- голова ещё опускается: поднимаю заранее, пока до снега десятая секунды
 					local raw = low - nod * max(0.25 * g.reach, -bone:VectorToWorldSpace(tip).Z)
-					g.ahead = if g.raw then clamp((raw - g.raw) / dt * 0.1, -0.06 * h, 0) else 0
+					g.ahead = if g.raw then clamp((raw - g.raw) / dt * 0.1, -0.12 * h, 0) else 0
 					g.raw = raw
 				end
 				dip = max(dip, (-low - (g.ahead or 0) - 0.03 * h) / g.reach)
@@ -2017,7 +2017,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			nod = max(0, nod - min(back, 5 * dt))
 			deep = max(deep, 0.02 * h)
 		elseif dip > 0 then
-			nod = min(nod + dip, 1.2, (a.nod or 0) + 5 * dt)
+			nod = max(nod, min(nod + dip, 1.2, (a.nod or 0) + min(8, 5 + 10 * dip) * dt)) -- чем глубже морда в снегу, тем быстрее
 			deep = max(deep, dip * h)
 		end
 		if room < 0 or pass == 1 then
