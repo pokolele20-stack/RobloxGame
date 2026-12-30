@@ -160,6 +160,76 @@ return {
 		end
 		local goal = own * V3(0, clamp(k:tip("nose").Y * 0.8, 2.4, MID + 0.6), face * THICK)
 		local nose = if k:has("trunk") then "trunk" else "nose"
+		-- Мелкий йети: ладонь из-за плеча со всего маху. Звон уходит в лапу, из лапы в него: встал на дыбы, лапы вверх, трясётся целиком и плюхается.
+		local function slap(): any
+			local flank = abs(p.X) > abs(p.Z)
+			local turn, face2, spot = yaw, out, V3()
+			if flank then -- сбоку до солнца не дотянуться: бьёт по столбику, и солнце крутится волчком
+				local side = if p.X > 0 then 1 else -1
+				face2 = own:VectorToWorldSpace(V3(side, 0, 0))
+				turn = math.atan2(face2.X, face2.Z)
+				spot = own * V3(side * 4.75, 4.6, 0)
+			else
+				spot = own * V3(0, MID, face * (THICK + 0.1))
+			end
+			local look, l = A(0, turn, 0), k:front(k.dir)
+			local d, len = l.side, k.len
+			local back = max(0.3 - Touch.front(k, 9, 1.6), 0.5 * len - l.a.Z)
+			local q = spot + look * V3(-0.8 * l.a.X, 0, back)
+			local ready = Acts.walk(k, t, q.X, q.Z, 1, 0.7, turn) - 0.1
+			local on = ready + 0.85
+			local calm = on + 1.35
+			k:look(ready - 0.1, "thing", 0.8)
+			k:rear(ready, on - 0.35, on - 0.02, 0.5, { [l] = true })
+			local function at(x: number, y: number, z: number): Vector3
+				return spot + look * V3(x * d, y, z)
+			end
+			local function shake(now: number): number
+				return exp(-1.5 * (now - on)) * hill(now, on, on + 0.05, calm - 0.2, calm)
+			end
+			local drop = calm - 0.12 -- плюхнулся на кулаки
+			local other = k:front(-k.dir)
+			local function up(w: any, x: number): (number) -> Vector3 -- лапа вскинута и дрожит на весу
+				return function(now: number): Vector3
+					return k:home(w, now) + look * V3(w.side * x * len + 0.9 * sin(41 * (now - on) + w.side) * shake(now), 1.15 * len, 0.2 * len)
+				end
+			end
+			k:paw(l, ready - 0.05, drop + 0.02, {
+				{ on - 0.42, at(0.75 * len, 1.1 * len, 0.75 * len), -1.2 }, { on - 0.12, at(0.85 * len, 1.15 * len, 0.95 * len), -1.2 },
+				{ on, at(0, 0, 0), -1.5, hit = true }, { on + 0.26, up(l, 0.45), -1.2 }, { drop - 0.2, up(l, 0.45), -1.2 },
+				{ drop, function(now: number): Vector3
+					return k:home(l, now)
+				end, 0 },
+			})
+			k:paw(other, on + 0.06, drop + 0.02, { { on + 0.3, up(other, 0.45), -1.2 }, { drop - 0.2, up(other, 0.45), -1.2 }, { drop, function(now: number): Vector3
+				return k:home(other, now)
+			end, 0 } })
+			k:pose(on - 0.55, on - 0.3, on - 0.12, on + 0.03, { chestY = 0.4 * d, roll = 0.14 * d, look = -0.2 * d, jaw = -0.5, neck = 0.1 })
+			k:pose(on - 0.08, on + 0.04, on + 0.1, on + 0.3, { chestY = -0.35 * d, roll = -0.12 * d, neck = -0.05 })
+			if flank then
+				local body = Acts.thing(k, "Body")
+				body.lean(on, -face2, 0.2, 11, 2.2)
+				twirl = { on, 1.5 }
+			else
+				table.insert(hits, { on, 0.6 })
+			end
+			bom(on, 1.3)
+			k:pose(on + 0.03, on + 0.28, drop - 0.22, drop, { ears = 0.9, flash = 0.7, jaw = -0.8, neck = 0.25, pitch = 0.75, hinge = -1 })
+			k:cue(drop, "thud", 0.8)
+			k:snow(drop, V3(q.X, 0.1, q.Z) + look * V3(0, 0, k.foot.front), 1.6, 0.6)
+			for name, amp in { roll = 0.16, tilt = 0.28, chestY = 0.14, lift = 0.02 } do
+				k:curve(on, calm, name, function(now: number): number
+					return amp * sin(41 * (now - on) + (if name == "tilt" then 1.6 else 0)) * shake(now)
+				end)
+			end
+			-- Потряс головой: в ушах ещё звенит.
+			k:pose(calm - 0.1, calm + 0.05, calm + 0.2, calm + 0.45, { chestY = 0.2 * d, look = 0.35 * d, neck = -0.15, jaw = -0.35, shut = 0.7, tilt = 0.15 * d })
+			k:finish(calm + 0.5)
+			return Bow.done(k)
+		end
+		if k.s == "yeti_king" and not k.big then
+			return slap()
+		end
 		if (k.big or not k.fan) and abs(p.X) > abs(p.Z) then
 			if k.big and k.s == "yeti_king" then -- кулаки у него шире ворот: до столбика идти дальше, чем успеет
 				return echo()
