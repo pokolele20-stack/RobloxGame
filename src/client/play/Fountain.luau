@@ -553,7 +553,7 @@ local function float(k: any, b: any, frozen: boolean): any
 		k:cue(crack, "peck", 1.5)
 		b:burst(crack, function(now: number)
 			return where(now, TOP) + V3(0, 1.5, 0)
-		end, 34, "spark", { color = CHIP.color, color2 = CHIP.color2, speed = 17, spread = 170, size = 1.8 })
+		end, 18, "spark", { color = CHIP.color, color2 = CHIP.color2, speed = 17, spread = 170, size = 1.8 })
 	end
 	k:pose(fall, fall + 0.12, fall + 0.3, fall + 0.6, { spread = 1, beat = 0.7, ears = 0.6, tail = -0.3 })
 	k:look(fall, "", 0)

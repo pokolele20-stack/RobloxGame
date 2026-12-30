@@ -247,7 +247,7 @@ local function yeti(k: any, b: any): any
 	end
 	b:spray(h + 0.1, shot, 0.14, function()
 		return b:tip("back") + V3(0, -0.2 * k.h, 0)
-	end, 5, "snow", { size = 0.7 + 0.05 * k.h, spread = 100, speed = 6 })
+	end, 4, "snow", { size = 0.7 + 0.05 * k.h, spread = 100, speed = 6 })
 	local on, off = wash(k, b, shot, z, from, function()
 		return b:tip("brow")
 	end, 2 + 0.25 * k.h)
@@ -255,7 +255,7 @@ local function yeti(k: any, b: any): any
 	Craft.wring(k, on + 0.35, on + 1.15, 1)
 	b:spray(on + 0.5, on + 1.2, 0.1, function()
 		return b:tip("back")
-	end, 8, "water", { speed = 12 + 0.6 * k.h, spread = 90, size = 0.7 + 0.03 * k.h })
+	end, 5, "water", { speed = 12 + 0.6 * k.h, spread = 90, size = 0.7 + 0.03 * k.h })
 	b:spray(on + 0.55, on + 1.1, 0.16, function()
 		return b:tip("back")
 	end, 6, "snow", { speed = 10 + 0.5 * k.h, spread = 90 })
