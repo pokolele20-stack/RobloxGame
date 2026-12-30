@@ -542,7 +542,7 @@ local function beside(k: any, o: any): number?
 	local c = k:at(0, 0, 0) * V3(1, 0, 1)
 	local u = -c.Unit
 	local f, r = k.thing.LookVector, k.thing.RightVector
-	local off = 4.9 * abs(u:Dot(r)) + 2.3 * abs(u:Dot(f)) + k.foot.wide + 2 -- облачкам под копытами не наступить на её лапу
+	local off = 4.9 * abs(u:Dot(r)) + 1.7 * abs(u:Dot(f)) + k.foot.wide + 2 -- облачкам под копытами не наступить на её лапу
 	local spot = c + u * off
 	local yaw: number? = nil
 	for _, d in { k.dir, -k.dir } do
