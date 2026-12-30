@@ -4,6 +4,7 @@
 local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
 local Acts = require(script.Parent.Acts)
+local Lanes = require(script.Parent.Lanes)
 local Lie = require(script.Parent.Lie)
 local Touch = require(script.Parent.Touch)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
@@ -122,7 +123,7 @@ end
 local function rest(k: any, o: any, t: number, p: Vector3, yaw: number): number
 	local d = k.dir
 	local a = turn(k, t, p, yaw)
-	local down, c = sit(k, o, a, clamp(k.full - 4.6, 1.3, 2.2))
+	local down, c = sit(k, o, a, 1.5 + k.extra)
 	table.insert(o.hugs, { down + 0.1, down + 0.4, c - 0.1, c + 0.2, if k.kind == "bird" or k.kind == "hop" or k.kind == "low" then 1 else 0.6 })
 	k:pose(down, down + 0.12, down + 0.3, down + 0.5, { neck = 0.22, ears = 0.9, jaw = -0.3, arms = 0.5 }) -- ой, обняли
 	k:pose(down + 0.4, down + 0.75, c - 0.35, c - 0.05, { neck = 0.12, tilt = 0.4 * d, shut = 1, ears = -0.3, jaw = -0.12 }) -- растаял
@@ -140,7 +141,7 @@ end
 local function tickle(k: any, o: any, t: number, p: Vector3, yaw: number): number
 	local d = k.dir
 	local a = turn(k, t, p, yaw)
-	local down, c = sit(k, o, a, 1.45)
+	local down, c = sit(k, o, a, 1.45 + min(k.extra, 1.2))
 	table.insert(o.pats, { down + 0.3, c, 0, 0.2, 0.6 })
 	k:pose(down + 0.25, down + 0.4, down + 0.6, down + 0.75, { neck = 0.2, ears = 0.8, look = 0.6 * d, jaw = 0 })
 	k:pose(down + 0.65, down + 0.85, c, c + 0.2, { neck = 0.3, jaw = -0.8, shut = 1, ears = -0.5, arms = 1, tail = 1 })
@@ -159,7 +160,7 @@ end
 local function crush(k: any, o: any, t: number, p: Vector3, yaw: number): number
 	local d = k.dir
 	local a = turn(k, t, p, yaw)
-	local down, c = sit(k, o, a, clamp(k.full - 4.4, 1.3, 1.9))
+	local down, c = sit(k, o, a, 1.6 + k.extra)
 	table.insert(o.waves, { down + 0.05, c + 0.1 })
 	k:cue(down, "thud", 1.4)
 	k:snow(down, p * 0.6 + k:at(0, 0, 0) * 0.4, 1.6 + 0.1 * k.h, 1.2)
@@ -181,14 +182,23 @@ local function nuzzle(k: any, o: any, t: number, side: number): number
 	local _ = dir
 	local point = if k:has("trunk") then "trunk" else "chin"
 	local tip = k:tip(point)
+	if k.legs[1] and not k.air then -- выше, чем встав на задние, не достать: трётся о спинку или о бок
+		local most = tip.Y + 0.55 * max(2, k.foot.back - tip.Z)
+		if goal.Y > most then
+			goal = if side == 0 then k:at(2.7 * d, most, 2) else k:at(4.5 * side, most, 0.2)
+		end
+	end
 	local low = tip.Y + 0.25 * k.h < goal.Y -- невысокому до спинки не достать: встаёт на задние
 	local a = t
 	local yaw = Kit.face(goal * V3(1, 0, 1))
 	yaw = Kit.free(k.info, 0, 0, yaw) and yaw or 0
 	local gx, gz = k:stand(point, goal, yaw, 0.96)
-	if V3(gx, 0, gz).Magnitude > (if k.air then 12 else 6) or not Kit.free(k.info, gx, gz, yaw) then
-		gx, gz = 0, 0
+	local far = V3(gx, 0, gz).Magnitude
+	local s = min(1, (if k.air then 12 else 6) / max(0.1, far))
+	while s > 0 and not Kit.free(k.info, gx * s, gz * s, yaw) do -- сколько пускает двор
+		s = if s > 0.15 then s - 0.15 else 0
 	end
+	gx, gz = gx * s, gz * s
 	k:wait(t)
 	if k.air then
 		a = t + 0.7
@@ -196,8 +206,8 @@ local function nuzzle(k: any, o: any, t: number, side: number): number
 	else
 		a = k:go(t, gx, gz, yaw, 0.9)
 	end
-	local on = a + 0.4
-	local c = on + clamp(k.full - 3.6, 1.6, if k.fan then 4.4 else 2.6)
+	local on = a + 0.4 + (if k.big then 0.03 * k.h else 0) -- большой голове дальше ехать
+	local c = on + 1.6 + k.extra
 	if low and not k.air then
 		local lift = clamp((goal.Y - tip.Y) / max(2, k.foot.back - tip.Z), 0.1, 0.7)
 		k:pose(a, on, c, c + 0.35, { pitch = lift, hinge = -1 })
@@ -257,7 +267,7 @@ local function qilin(k: any, o: any, p: Vector3, yaw: number): number
 	k:pose(0.1, 0.4, 0.62, 0.9, { pitch = -0.2, neck = -0.22, tail = 0.4, ears = 0.4 })
 	local a = turn(k, 0.85, p, yaw)
 	k:pose(a - 0.1, a + 0.15, a + 0.3, a + 0.6, { look = 0.8 * d, neck = 0.1, ears = 0.5 }) -- оглянулся: не придавлю?
-	local down, c = sit(k, o, a + 0.25, clamp(k.full - 5.6, 2, 3.2))
+	local down, c = sit(k, o, a + 0.25, 2.2 + k.extra)
 	table.insert(o.hugs, { down + 0.3, down + 0.7, c - 0.2, c + 0.15, 0.6 })
 	k:pose(down + 0.5, down + 1.1, c - 0.4, c, { look = 0.75 * d, neck = -0.3, tilt = 0.5 * d, shut = 1, ears = -0.5 })
 	k:curve(down + 1, c - 0.3, "chest", function(now: number): number
@@ -273,7 +283,7 @@ local function qilin(k: any, o: any, p: Vector3, yaw: number): number
 end
 
 return {
-	bench = Bow.hurry(function(k: any): any
+	bench = Bow.hurry(Lanes.fit(function(k: any): any
 		local o = sofa(k)
 		local c = k:at(0, 0, 0) * V3(1, 0, 1)
 		local f, r = k.thing.LookVector, k.thing.RightVector
@@ -289,7 +299,7 @@ return {
 		if room and k.fan and k.s == "celestial_qilin" then
 			stop = qilin(k, o, p, yaw)
 		else
-			local t = k:notice(true) * 0.7
+			local t = min(0.3, k:notice(true) * 0.35)
 			if not room then
 				stop = nuzzle(k, o, t, if front < -0.6 or abs(right) < 0.3 then 0 elseif right > 0 then 1 else -1)
 			elseif k.big then
@@ -301,7 +311,10 @@ return {
 			end
 		end
 		Touch.guard(k)
-		k:finish(stop + 0.05)
+		if k.air and k.big then
+			Touch.aloft(k, 0.3, stop - 0.3)
+		end
+		Lanes.finish(k, stop)
 		return Bow.done(k)
-	end),
+	end)),
 }
