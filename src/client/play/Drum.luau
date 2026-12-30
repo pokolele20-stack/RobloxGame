@@ -791,6 +791,9 @@ end
 
 return {
 	drum = Bow.hurry(function(k: any): any
+		k.more = function(a: number, z: number) -- ритм ещё в ушах: притопывает
+			Acts.dance(k, a, z, if k.h > 14 then 0.66 else 0.48)
+		end
 		-- Опора: круг шкуры. Она прогибается вся сразу, лапы едут вместе с ней.
 		local at = k:yard(k:at(0, 0, 0))
 		k.floor = function(x: number, z: number): number
