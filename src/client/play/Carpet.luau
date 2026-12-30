@@ -289,6 +289,7 @@ function WALK.low(k, o, l, t)
 	local c = max(b + 1, k.full - Lanes.REST - 0.78 - (if k.s == "crystal_dimetrodon" then 0.45 else turn)) -- валяется всё дело, на то, чтобы отряхнуться, 0,8 с
 	local d = k.dir
 	local sail = k.s == "crystal_dimetrodon" -- с парусом на спину не лечь: трётся животом
+	local scaly = k.s == "leaf_pangolin" -- плечи выше крупа: на спине лежал бы на морде, поэтому запрокидывается и подбирает голову к груди
 	k:pose(t - 0.1, a, a + 0.1, a + 0.3, { neck = -0.2, lift = -0.06, tail = 0.4 })
 	if sail then
 		Lie.flop(k, a, b, c, c + 0.45)
@@ -299,12 +300,12 @@ function WALK.low(k, o, l, t)
 			return 0.05 * sin(9 * (now - b) + 1.2) * hill(now, b, b + 0.2, c - 0.2, c)
 		end)
 	else
-		Lie.back(k, a, b, c, c + turn, d)
+		Lie.back(k, a, b, c, c + turn, d, if scaly then 0.55 else 0)
 		k.balled = function(now: number): boolean
 			return now > a and now < c + 0.4
 		end
 	end
-	k:pose(a + 0.1, b, c, c + 0.3, { neck = if sail then 0.15 else -0.3, head = 0, jaw = if sail then -0.5 else -0.9, ears = 0.5, tail = if sail then -0.3 else 0.3 })
+	k:pose(a + 0.1, b, c, c + 0.3, { neck = if sail then 0.15 elseif scaly then -0.9 else -0.3, head = 0, jaw = if sail then -0.5 else -0.9, ears = 0.5, tail = if sail then -0.3 elseif scaly then 1.3 else 0.3 })
 	k:curve(b, c, "whip", function(now: number): number
 		return (if sail then 0.8 * sin(13 * (now - a) - 0.8) else -0.8 * d * sin(Lie.SWAY * (now - b) - 0.5)) * hill(now, b, b + 0.15, c - 0.15, c)
 	end)

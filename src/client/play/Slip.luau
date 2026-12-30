@@ -710,7 +710,7 @@ local function puck(k: any, o: any): number
 			k:glide(at + time, q.X, y, q.Z, w)
 			return at + time
 		end
-		return k:go(at, q.X, q.Z, w, 1.1)
+		return k:go(at, q.X, q.Z, w, 1.4) -- шагом: при 1.1 богомол не успевал вернуться и догонял план бегом
 	end
 	k:wait(t)
 	local on = go(t, p, down, yaw, max(0.9, p.Magnitude / k.body.speed + 0.3 * abs(yaw)))

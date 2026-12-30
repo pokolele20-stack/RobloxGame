@@ -76,12 +76,12 @@ function Lie.flop(k: any, a: number, b: number, c: number, d: number, back: bool
 end
 -- На спину через бок side: разомлел, корпус качается с боку на бок, ноги болтаются каждая сама по себе. Последний качок сильнее, с него и перекатывается на лапы.
 Lie.SWAY = 5.2
-function Lie.back(k: any, a: number, b: number, c: number, d: number, side: number)
+function Lie.back(k: any, a: number, b: number, c: number, d: number, side: number, tip: number?)
 	local body = k.rig.nodes[k.rig.index.Body].home
 	Touch.lay(k, a, b, c, d, function(t: number): Vector3
 		local w = clamp((t - b) * 3, 0, 1) * clamp((c - t) * 4, 0, 1)
 		local last = Kit.hill(t, c - 0.6, c - 0.32, c - 0.2, c + 0.1)
-		return V3(0.06 * w * sin(3.1 * (t - b)), 0, side * (3 + 0.5 * w * (1 - last) * sin(Lie.SWAY * (t - b)) + 0.5 * last))
+		return V3((tip or 0) + 0.06 * w * sin(3.1 * (t - b)), 0, side * (3 + 0.5 * w * (1 - last) * sin(Lie.SWAY * (t - b)) + 0.5 * last))
 	end, function(l: any, t: number, _: number, now: CFrame): Vector3?
 		-- Согнуты и раскинуты: у каждой свой ритм, передние лениво гребут, задние подёргиваются.
 		local n = (if l.front then 0 else 2) + (if l.side > 0 then 0 else 1)
