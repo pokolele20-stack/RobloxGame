@@ -46,13 +46,13 @@ end
 function Tows.begin(driver: Player, tail: Player)
 	local tow: Tow = { driver = driver, tail = tail, ready = false, on = false, coins = 0, got = {} }
 	tows[driver], tows[tail] = tow, tow
-	Runs.held[tail] = true
+	Runs.held[tail], Runs.host[tail] = true, driver
 	tail:SetAttribute("Running", true)
 	tail:SetAttribute("Rides", Duels.id(driver))
 end
 local function free(tow: Tow)
 	tows[tow.driver], tows[tow.tail] = nil, nil
-	Runs.held[tow.tail] = nil
+	Runs.held[tow.tail], Runs.host[tow.tail] = nil, nil
 	tow.tail:SetAttribute("Running", false)
 	tow.tail:SetAttribute("Rides", nil)
 end

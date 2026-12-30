@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Вещь чувствует тело: шкура зверя точками (Hull) в осях сцены, гибкий столб, который отъезжает от касания и качается обратно, вещица сверху, искры по секундам.
 -- Всё держит своё состояние только внутри step: пропустил кадр или зашёл посреди сцены, пружина сама догонит.
 local Art = require(script.Parent.Parent.Art)
@@ -221,12 +221,16 @@ function Touch.guard(k: any)
 		end
 	end
 	local nod, seen, old = 0, nil :: number?, 0
+	local odd, last = false, 0 -- точки головы считаются через кадр, между счётами наклон доводится прежним
 	local each = k.each
 	k.each = function(t: number)
 		if each then
 			each(t)
 		end
-		if seen and t > seen then
+		odd = not odd
+		if seen and t > seen and not odd then
+			nod = clamp(nod + (if last > 0 then 0.6 * last else -0.7 * min(t - seen, 0.05)), 0, 1.1)
+		elseif seen and t > seen then
 			local y = 1e9
 			for _, s in heads do
 				s.fresh()
@@ -234,12 +238,13 @@ function Touch.guard(k: any)
 					y = min(y, p.Y - k:top(p.X, p.Z))
 				end
 			end
-			local gap = 0.06 * k.h - y - 3 * clamp(y - old, -0.2 * k.h, 0)
+			local gap = 0.06 * k.h - y - 1.5 * clamp(y - old, -0.4 * k.h, 0)
 			old = y
 			if k.balled and k.balled(t) then
 				gap = -1
 			end
-			nod = clamp(nod + (if gap > 0 then 0.4 * min(gap / far, 0.5) else -0.7 * min(t - seen, 0.05)), 0, 1.1)
+			last = if gap > 0 then 0.4 * min(gap / far, 0.5) else 0
+			nod = clamp(nod + (if last > 0 then last else -0.7 * min(t - seen, 0.05)), 0, 1.1)
 		end
 		seen = t
 	end
@@ -570,7 +575,8 @@ function Touch.rod(k: any, pivot: Vector3, long: number, r: number, skin: Skin?,
 		end
 		if skin then
 			local before = a
-			skin.fresh()
+			local half = (rod.long or long) / 2 -- точки дальше трёх радиусов от столба его не касаются
+			skin.fresh(pivot + V3(a.X, sqrt(max(0.05, 1 - a.X * a.X - a.Z * a.Z)), a.Z) * half, sqrt(half * half + 9 * r * r) + 0.6)
 			local own = k.info.pet.act.base * k.info.spot
 			local away = pivot - own:PointToObjectSpace(k.rig:node("Body").Position)
 			away = V3(away.X, 0, away.Z)

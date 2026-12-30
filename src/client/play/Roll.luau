@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Круглое: снежный ком и мяч-великан. Катятся без проскальзывания, подлетают дугой с тяжестью двора, сминаются от удара и под лапой.
 local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)

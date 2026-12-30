@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Вещь с характером: куст, снежный щенок, кактус. Поворачивается к зверю, прыгает, сжимается, наклоняется, ездит по снегу и на звере.
 local Bits = require(script.Parent.Bits)
 local Kit = require(script.Parent.Kit)

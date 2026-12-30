@@ -14,7 +14,7 @@ local Reach = require(script.Parent.Reach)
 local Points = require(script.Parent.play.Points)
 
 type Part = { name: string, i: number, depth: number, side: number, seg: number, row: number, dir: Vector3 }
-type Leg = { name: string, parent: number?, bones: { string }, h: Vector3, a: Vector3, toe: number, heel: number, up: number, held: number?, half: number, room: number, steep: number, tight: boolean, l1: number, l2: number, f1: number, f2: number, bend: number, len: number, high: number, stilt: number, side: number, off: number, front: boolean, down: boolean, tip: Vector3?, foot: { number }, step: Vector3, arm: boolean, keys: { string }? } -- foot: куда тянется стопа, step: то же после перехода поз
+type Leg = { name: string, parent: number?, bones: { string }, h: Vector3, a: Vector3, toe: number, heel: number, up: number, held: number?, tuck: number?, kept: number?, slid: number?, half: number, room: number, steep: number, tight: boolean, l1: number, l2: number, f1: number, f2: number, bend: number, len: number, high: number, stilt: number, side: number, off: number, front: boolean, down: boolean, tip: Vector3?, foot: { number }, step: Vector3, arm: boolean, keys: { string }? } -- foot: куда тянется стопа, step: то же после перехода поз
 type Bones = { [string]: Vector3 } -- поворот каждой кости: углы x, y, z
 
 local Beast = {}
@@ -2016,11 +2016,16 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		end
 	end
 	if act and act.soft and a.dip and a.raise then -- одно и то же вверх и вниз: вычитается, чтобы запас не кончился с обеих сторон
-		local both = min(a.dip, a.raise)
-		a.dip -= both
-		a.raise -= both
+		local both = min(a.dip :: number, a.raise :: number)
+		a.dip = (a.dip :: number) - both
+		a.raise = (a.raise :: number) - both
 		-- С одной стороны колено в снегу, с другой лапа не достаёт: крен великоват для этого тела.
 		a.level = clamp((a.level or 0) + (if both > 0.01 * h then 7 * dt else -2 * dt), 0, 1)
+	end
+	if act and act.soft and dt > 0 then -- во дворе кончик гривы или рога, чиркнувший по снегу, не подкидывает всего зверя за кадр
+		local was = a.hard or 0
+		hard = clamp(hard, was - 1.8 * h * dt, was + 0.9 * h * dt)
+		a.hard = if hard > 0.001 then hard else nil
 	end
 	local floor = CFrame.new(0, if haul and gaitName ~= "fly" then 0 else max(hard, a.push or 0), 0) * shift
 	if a.shape and not a.gaze then
@@ -2059,10 +2064,10 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		if act and keep then -- тянулся к вещи и ушёл бивнем или челюстью в снег: касается той же вещи повыше
 			local deep = 0
 			local high = floor:VectorToObjectSpace(Vector3.yAxis)
-			for _, q in act.face or {} do
+			for _, q in (act.face or {}) :: { any } do
 				deep = max(deep, (act.snow or 0) - dot(high, world(q[1]) * q[2]) - floor.Y - above)
 			end
-			act.duck = clamp((act.duck or 0) * exp(-dt * 3) + deep * 0.6, 0, 0.3 * h)
+			act.duck = clamp((act.duck or 0) * exp(-dt * 3) + min(deep * 0.6, 1.2 * h * dt), 0, 0.3 * h) -- не разом: голова отскакивала за кадр
 		end
 	end
 	local joints: { [string]: boolean }? = if haul or act or hunt or not fast then nil else b.joints

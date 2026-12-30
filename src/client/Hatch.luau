@@ -8,6 +8,7 @@ local PetData = require(Shared:WaitForChild("PetData"))
 local Eggs = require(Shared:WaitForChild("Eggs"))
 local Zones = require(Shared:WaitForChild("Zones"))
 local Env = require(script.Parent.Env)
+local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 local L = require(script.Parent.L10n)
 local Skills = require(script.Parent.Skills)
@@ -778,7 +779,7 @@ function Hatch.warm(egg: string)
 		return
 	end
 	local pets = {}
-	for _, tier in Eggs.eggs[egg].tiers do
+	for _, tier in Eggs.of(egg, Zones.indexAt(State.data.best)).tiers do
 		for _, item in tier.items do
 			table.insert(pets, item.id)
 		end

@@ -42,7 +42,7 @@ local pairs: { [Player]: Pair } = {} -- по каюру и по пассажир
 
 local function free(pair: Pair)
 	pairs[pair.driver], pairs[pair.guest] = nil, nil
-	Runs.held[pair.guest] = nil
+	Runs.held[pair.guest], Runs.host[pair.guest] = nil, nil
 	pair.guest:SetAttribute("Running", false)
 	for _, who in { pair.guest, pair.driver } do
 		who:SetAttribute("Rides", nil)
@@ -73,7 +73,7 @@ function Pairs.begin(driver: Player, guest: Player, world: number, tail: Player?
 	local pair: Pair = { driver = driver, guest = guest, built = Runs.now(), went = 0, ready = {}, on = false, hits = 0, heads = 0, last = 0, saved = false, gone = false, egg = nil, caught = 0, given = false, foe = 0, wheel = driver, own = 0, heard = 0, want = {}, deal = nil }
 	local egg = HotEgg.offer(pair, r.data)
 	pairs[driver], pairs[guest] = pair, pair
-	Runs.held[guest] = true
+	Runs.held[guest], Runs.host[guest] = true, driver
 	guest:SetAttribute("Running", true)
 	seats(pair)
 	local third = if tail then { id = Duels.id(tail), name = tail.DisplayName } else nil

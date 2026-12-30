@@ -75,6 +75,7 @@ end
 -- Дикие звери: не больше одного на мир, в первом мире всегда, в остальных через раз (pet == "" значит пусто). Зверь ждёт на расстоянии d, дальше бежит перед санями.
 export type Wild = { zone: number, d: number, pet: string, phase: number }
 local CHANCE = { 55, 28, 13, 4 }
+T.CHANCE, T.SHOWS = CHANCE, 0.55 -- какой редкости дикий зверь и как часто он вообще есть (в первом мире всегда)
 function T.wild(seed: number): { Wild }
 	local rand = rng(seed * 17 + 3)
 	rand()
@@ -95,7 +96,7 @@ function T.wild(seed: number): { Wild }
 				pet = id
 			end
 		end
-		if rand() > 0.55 and zone > 1 then
+		if rand() > T.SHOWS and zone > 1 then
 			pet = ""
 		end
 		-- В первом мире зверь близко: его видно уже во втором заезде. В остальных в ближней половине, куда доезжают от ворот.
@@ -258,6 +259,9 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 	if tail then
 		d = math.max(d, tail.to + step * 0.75)
 	end
+	if index % 8 == 4 then
+		d = math.max(d, from - T.CHUNK + 117 + pace * 1.6) -- сюда приземляются из пропасти прошлого куска
+	end
 	local last = if piece then piece.from - step * 0.75 else math.huge -- перед большим препятствием тоже нужен разгон
 	local border = z.start > from - T.CHUNK and z.start > 0 or Zones.indexAt(from + T.CHUNK) > zone -- у ворот мира пропасти нет: там стартуют
 	local giants = T.giantsOf(seed)
@@ -293,6 +297,9 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 		local roll = rand()
 		if calm then
 			roll = roll * 0.24
+		end
+		if gapHere and d + step * 0.85 > from + 130 then
+			d = math.max(d, from + 72) -- на быстрых санях ряды реже: следующий прошёл бы мимо места для пропасти
 		end
 		if gapHere and d > from + 70 and d < from + 130 then
 			d = math.round((d - 2) / 20) * 20 + 2 -- край пропасти совпадает со стыком плит дороги

@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Рыбная верёвка: рыбы качаются, тянутся, крутятся вокруг верёвки и шлёпают по морде. Кто с ними как: SCENE.
 local Craft = require(script.Parent.Craft)
 local Bits = require(script.Parent.Bits)

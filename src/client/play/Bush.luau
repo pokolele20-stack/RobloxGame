@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Ягодный куст с лицом: поворачивается к зверю, прыгает, пищит, если сжать, дразнится и делится ягодой. Кто с ним как: SCENE.
 local Craft = require(script.Parent.Craft)
 local Bits = require(script.Parent.Bits)

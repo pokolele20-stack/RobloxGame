@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Balance)
 local PetData = require(Shared.PetData)
 local Eggs = require(Shared.Eggs)
+local Zones = require(Shared.Zones)
 local Trek = require(Shared.Trek)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local Push = require(script.Parent.Push)
@@ -138,9 +139,9 @@ end
 local function hatch(player: Player, data: P.Data, slot: number, from: { { egg: string, at: number } }?): any
 	local nests = from or data.Nests
 	local nest = nests[slot]
-	local egg = Eggs.eggs[nest.egg]
-	-- Счётчик удачи поднимает нижнюю планку редкости. Самое первое яйцо всегда редкое.
-	local least = if data.Hatched == 0 then 2 else 0
+	local egg = Eggs.of(nest.egg, Zones.indexAt(data.Best))
+	-- Счётчик удачи поднимает нижнюю планку редкости.
+	local least = 0
 	if egg.zone > 0 then
 		for i, row in Balance.PITY do
 			data.Pity[i] += 1
@@ -149,7 +150,7 @@ local function hatch(player: Player, data: P.Data, slot: number, from: { { egg: 
 			end
 		end
 	end
-	local species = if data.Hatched == 0 then "snow_markhor" else Eggs.species(egg, P.luck(player, data), random:NextNumber(), least)
+	local species = if data.Hatched == 0 then Eggs.first(random:NextNumber()) else Eggs.species(egg, P.luck(player, data), random:NextNumber(), least)
 	local mutation = if data.Hatched == 0 then "normal" else Eggs.mutation(random:NextNumber(), math.max(P.luck(player, data), P.weather().mutation))
 	local tier = if data.Hatched == 0 then nil else Eggs.tier(random:NextNumber(), P.luck(player, data))
 	if egg.zone > 0 then
