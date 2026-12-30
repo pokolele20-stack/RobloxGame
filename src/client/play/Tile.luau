@@ -374,6 +374,9 @@ local function gotcha(k: any, o: any, t: number, side: number, press: boolean?):
 	o.hit(hit, out, 0.8, false, true)
 	k:pose(hit, hit + 0.12, hit + 0.26 * calm, hit + 0.42 * calm, { neck = 0.16, tilt = 0.45 * side, ears = 0.8 }) -- а где?
 	k:pose(hit + 0.3 * calm, hit + 0.58 * calm, out + 0.06, out + 0.14, { neck = -0.34 * low, pitch = -0.12 * low, slide = 0.03, tilt = -0.25 * side, ears = 0.9, lift = -0.03, tail = 0.3 })
+	if k.air then -- высматривает след под плиткой: водит головой и перебирает щупальцами
+		Lanes.live(k, hit + 0.2, out + 0.1, 9, { look = 0.22, roll = 0.09, pitch = 0.05, arms = 0.5, chest = 0.05 })
+	end
 	o.lamp.nose(out, out + 0.1)
 	k:cue(out, "toss", 0.6)
 	k:cue(out + 0.1, "peck", 0.9)
@@ -736,6 +739,7 @@ local function inspector(k: any, o: any): number
 			return where(now) + V3(0.12 * sin(8 * now), 0.28 * k.len, 0)
 		end, 0 }, { hit, where, 0 }, { hit + 0.45, where, 0 } })
 		k:pose(at + 0.2, at + 0.5, hit, hit + 0.2, { neck = -0.26, tilt = 0.35 * side, roll = -0.06 * side })
+		Lanes.live(k, at + 0.3, hit, 10, { roll = 0.06, neck = 0.1, pitch = 0.04, spread = 0.3, look = 0.12 }) -- на одной ноге покачивается, крыльями ловит равновесие
 		k:pose(hit, hit + 0.12, hit + 0.35, hit + 0.6, { neck = 0.24, tilt = 0, jaw = -0.4, tail = 0.5 })
 		o.hit(hit, hit + 0.5, 0.8)
 		return hit + 0.8

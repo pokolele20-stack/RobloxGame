@@ -615,6 +615,9 @@ local function conk(k: any, o: any): number
 			k:pose(s, s + 0.4 * kick, s + 0.8 * kick, s + 1.1 * kick, { pitch = -0.05, neck = -0.1, roll = 0.04 * d, tail = 0.6 })
 		end
 		k:paw(two, on + 0.06, slip + 0.2, points)
+		if #k.legs == 2 then -- гребёт одной лапой, крыльями держит равновесие
+			Lanes.live(k, a + 0.1, slip + 0.05, 11, { roll = 0.05, neck = 0.1, spread = 0.35, slide = 0.02, look = 0.12 })
+		end
 	end
 	-- Уехала: осел в шпагат.
 	k:cue(slip, "skid", 1)
