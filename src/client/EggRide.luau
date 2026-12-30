@@ -1075,6 +1075,10 @@ local function born(m: Me, root: CFrame, body: CFrame, chest: CFrame, head: CFra
 	end
 	m.petRel = CFrame.new(mid)
 	local mood, speed = Born.mood(m.kind, q)
+	local peek, lick = Born.peek(m.kind, q)
+	rig.anim.extra = if peek > 0
+		then { Neck = { -0.6 * peek + 0.3 * lick, 0, 0 }, Head = { -0.35 * peek + 0.4 * lick, 0, 0.22 * scene.s * peek }, Jaw = { -0.45 * lick, 0, 0 } }
+		else nil
 	Animator.step(rig, dt, root * (CFrame.new(mid) * turn * CFrame.new(0, -h * size / 2, 0)), mood :: any, speed)
 	for i, limb in { "LH", "RH" } do
 		local how, at, key = Born.hand(m.kind, scene, i * 2 - 3, mid, turn)
