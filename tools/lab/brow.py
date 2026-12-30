@@ -1,5 +1,5 @@
 """Крайние точки головы каждого зверя: морда, рога, бивни, грива, челюсть. По ним простая сцена двора держит голову над снегом (Beast). С сеток в out/lab (pack.py) -> src/client/play/Brow.luau. python3 -I tools/lab/brow.py
-Самая далёкая точка в каждую из 60 сторон, у костей Head, Jaw, Horn отдельно. Записано по костям строкой: x y z в десятых долях от начала кости, меры модели."""
+Самая далёкая точка в каждую из 60 сторон, у костей Head, Jaw, Horn отдельно; борода йети ровно по всей сетке (для мяча). Записано по костям строкой: x y z в десятых долях от начала кости, меры модели."""
 import pathlib, re, struct
 import numpy as np
 root = pathlib.Path(__file__).resolve().parents[2]; lab = root / 'out/lab'; MANY = 60
@@ -11,9 +11,12 @@ for s in sorted(re.findall(r'\n\t(\w+) = \{ [-\d.]+, [-\d.]+, [-\d.]+, [-\d.]+, 
     o = 12 + b * 36; p = np.frombuffer(f, '<f4', n * 3, o).reshape(-1, 3); bi = np.frombuffer(f, '<i4', n * 4, o + n * 12).reshape(-1, 4); w = np.frombuffer(f, '<f4', n * 4, o + n * 28).reshape(-1, 4)
     own = bi[np.arange(n), w.argmax(1)]; by = []
     for i, name in enumerate(names):
-        if not re.match('Head|Jaw|Horn', name) or not (own == i).any(): continue
+        if not re.match('Head|Jaw|Horn|Beard', name) or not (own == i).any(): continue
         mine = p[own == i]
         at = sorted(set((mine @ ways.T).argmax(0).tolist()))
+        if name == 'Beard': # полотно: точки по всей ширине, а не по краям
+            at = [0]; d = np.linalg.norm(mine - mine[0], axis=1)
+            while len(at) < 45: at.append(int(d.argmax())); d = np.minimum(d, np.linalg.norm(mine - mine[at[-1]], axis=1))
         keep = []
         for j in at:
             if all(np.linalg.norm(mine[j] - mine[k]) > 0.25 for k in keep): keep.append(j)
