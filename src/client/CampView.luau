@@ -13,6 +13,7 @@ local Track = require(Shared:WaitForChild("Track"))
 local Plots = require(Shared:WaitForChild("Plots"))
 local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
+local LuckyEgg = require(script.Parent.LuckyEgg)
 local Make = require(script.Parent.Make)
 local Party = require(script.Parent.Party)
 local Land = require(script.Parent.CampLand)
@@ -682,6 +683,9 @@ local function fillNests(player: Player, plot: Plot)
 				(nest.click :: ClickDetector).MouseClick:Connect(function()
 					openNest(i)
 				end)
+			end
+			if Eggs.eggs[row.egg].luck > 1 then
+				nest.rig.anim.lucky = LuckyEgg.seat(nest.rig)
 			end
 			nest.rig:place(nest.at)
 			table.insert(plot.nests, nest)

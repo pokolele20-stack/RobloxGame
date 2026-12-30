@@ -18,6 +18,7 @@ local Make = require(script.Parent.Make)
 local Man = require(script.Parent.BluffMan)
 local Place = require(script.Parent.Place)
 local Rig = require(script.Parent.Rig)
+local LuckyEgg = require(script.Parent.LuckyEgg)
 local Sound = require(script.Parent.Sound)
 local Stance = require(script.Parent.Stance)
 local State = require(script.Parent.State)
@@ -184,7 +185,11 @@ local function eggs(s: Site)
 		local spot = NEST[stage] and NEST[stage][i]
 		if spot and Eggs.eggs[egg] then
 			local on = Rules.at(s.plot, "stove") * CF(spot[1] * -Plots.side(s.plot), spot[2], spot[3])
-			local rig = Rig.new(egg, 3.2)
+			local kind = Eggs.eggs[egg]
+			local rig = Rig.new(egg, 3.2 * Rig.tall(egg) / Rig.tall(kind.base)) -- у счастливого в рост входят ноги
+			if kind.luck > 1 then
+				LuckyEgg.seat(rig)
+			end
 			rig:place(on)
 			table.insert(nests[s], { rig = rig, at = on, ready = tonumber(at) or 0, hop = false })
 			table.insert(s.list, { egg = egg, at = tonumber(at) or 0, spot = on })

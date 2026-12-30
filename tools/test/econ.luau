@@ -155,11 +155,11 @@ function simulate(who, seed, hours, pass, log)
 			local least = 0
 			if egg.zone > 0 then for k, row in Balance.PITY do pity[k] += 1 if pity[k] >= row.every then least = math.max(least, row.rarity) end end end
 			local first = hatched == 0
-			local id = if first then Eggs.first(math.random()) else Eggs.species(egg, luck(), math.random(), least)
+			local id = if first then Eggs.first(math.random()) else Eggs.species(egg, luck() * egg.luck, math.random(), least)
 			if egg.zone > 0 then for k, row in Balance.PITY do if PetData.pets[id].rarity >= row.rarity then pity[k] = 0 end end end
 			hatched += 1
 			table.insert(hatchAt, t)
-			give(id, if first then "normal" else Eggs.mutation(math.random(), math.max(luck(), weather().mutation)), luck())
+			give(id, if first then "normal" else Eggs.mutation(math.random(), math.max(luck() * egg.luck, weather().mutation)), luck() * egg.luck)
 			report("hatch", 1)
 			t += 6 -- сцена вылупления
 		end

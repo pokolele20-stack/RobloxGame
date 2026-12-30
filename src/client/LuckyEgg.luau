@@ -3,7 +3,8 @@
 -- Счёт один на все восемь яиц, обувь меняет числа (SHOES), лыжи вместо шагов скользят. Модели: tools/sculpt/kit_lucky.py.
 -- Ступня на земле закреплена в мире: корпус едет над ней, пока она не поднимется. Голень уходит внутрь яйца, поэтому колена нет.
 -- Точку на земле под яйцом (root) двигает тот, кто зовёт: шаг подстраивается под любую её скорость.
---   local egg = LuckyEgg.new("lava", pivots); egg:act("run"); каждый кадр egg:step(dt, root); egg:apply(rig); rig:place(root)
+--   local rig = Rig.new(Eggs.lucky(zone)); local egg = LuckyEgg.from(rig); egg:act("run"); каждый кадр egg:step(dt, root); egg:apply(rig); rig:place(root)
+--   LuckyEgg.seat(rig): сразу сидит (гнездо, печь).
 -- Размеры в единицах лепки, перед -Z. Проверка и кадры: tools/test/luckywalk.luau.
 local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 local sin, cos, exp, abs, min, max, clamp, PI, TAU = math.sin, math.cos, math.exp, math.abs, math.min, math.max, math.clamp, math.pi, 2 * math.pi
@@ -379,6 +380,25 @@ function Lucky.tick(self: Egg, dt: number, root: CFrame)
 	if tail then
 		pose.Tail = pose.Body * CF(tail) * ANG(k.wag * clamp(self.tailA.x, -0.5, 0.5), k.wag * clamp(self.tailB.x, -0.5, 0.5), k.wag * clamp(self.tailC.x, -0.45, 0.45)) * CF(-tail)
 	end
+end
+
+-- По готовой модели (Rig.new("egg_lucky_lava")): мир и точки вращения берутся из неё.
+function Lucky.from(rig: any): Egg
+	local pivots: { [string]: Vector3 } = {}
+	for name, value in rig.model:GetAttributes() do
+		if string.sub(name, 1, 2) == "P_" then
+			pivots[string.sub(name, 3)] = value :: any
+		end
+	end
+	return Lucky.new(string.sub(rig.id, 11), pivots)
+end
+-- Уже сидит: в гнезде и на печи яйцо появляется таким, без посадки.
+function Lucky.seat(rig: any): Egg
+	local self = Lucky.from(rig)
+	self:act("sit")
+	self:step(3, CF(0, 0, 0))
+	self:apply(rig)
+	return self
 end
 
 -- Ставит узлы модели. Поза считана от точки на земле в размере лепки, а Rig ставит всё, кроме корпуса, от корпуса.

@@ -71,7 +71,7 @@ function Egg.new(e: any)
 	local plan = Shells[e.r.egg]
 	local way = e.r.way or rnd(1, #plan.ways)
 	local k = TALL / (source:GetAttribute("Size") :: Vector3).Y
-	local stuff = STUFF[e.r.egg]
+	local stuff = STUFF[e.egg.base]
 	local color = hex("FFD27A")
 	local n: any = {
 		k = k, way = plan.ways[way], stuff = stuff, level = 0, pieces = {}, index = {}, webs = {}, chunks = {}, embers = {}, bursts = {}, holes = {}, cues = {}, mid = V3(0, MID * k, 0),

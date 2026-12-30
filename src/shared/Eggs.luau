@@ -1,9 +1,9 @@
 --!strict
--- Яйца: по одному на зону, плюс яйцо йети с серверного события.
+-- Яйца: по одному на зону, счастливое каждой зоны с дороги с вопросом, плюс яйцо йети с серверного события.
 -- Шансы собираются из PetData, поэтому таблица в интерфейсе и бросок на сервере одинаковы.
 local PetData = require(script.Parent.PetData)
 
-export type Egg = { id: string, zone: number, seconds: number, en: string, ru: string, shell: string, spot: string, tiers: { any } }
+export type Egg = { id: string, zone: number, seconds: number, en: string, ru: string, shell: string, spot: string, base: string, luck: number, tiers: { any } }
 
 local HATCH = { 15, 45, 120, 300, 600, 1200, 2400, 3600 }
 local LOOK = {
@@ -36,19 +36,34 @@ for zone, look in LOOK do
 	if secret then
 		table.insert(tiers, { name = "secret", rarity = 5, weight = PetData.RARITY[5].weight, lucky = true, items = { { id = secret, weight = 1 } } })
 	end
-	eggs[look[1]] = { id = look[1], zone = zone, seconds = HATCH[zone], en = look[2], ru = look[3], shell = look[4], spot = look[5], tiers = tiers }
+	eggs[look[1]] = { id = look[1], zone = zone, seconds = HATCH[zone], en = look[2], ru = look[3], shell = look[4], spot = look[5], base = look[1], luck = 1, tiers = tiers }
 	table.insert(order, look[1])
 end
 
 -- Яйцо йети растёт с игроком: внутри зверь того мира, до которого он доехал, не ниже эпического. Состав даёт M.of.
-eggs.egg_yeti = { id = "egg_yeti", zone = 0, seconds = 900, en = "Yeti Egg", ru = "Яйцо йети", shell = "F2FAFF", spot = "2E5A9A", tiers = {} }
+eggs.egg_yeti = { id = "egg_yeti", zone = 0, seconds = 900, en = "Yeti Egg", ru = "Яйцо йети", shell = "F2FAFF", spot = "2E5A9A", base = "egg_yeti", luck = 1, tiers = {} }
 table.insert(order, "egg_yeti")
+
+-- Счастливое яйцо на ногах (LuckyEgg): тот же мир, время и звери, но при вылуплении удача игрока умножается на luck.
+-- Попадается только на дороге с вопросом: его не продают и не дарят, поэтому forZone, fit и торговец о нём не знают.
+local LUCKY = { "Счастливое снежное яйцо", "Счастливое лесное яйцо", "Счастливое кристальное яйцо", "Счастливое пустынное яйцо", "Счастливое сладкое яйцо", "Счастливое лавовое яйцо", "Счастливое грибное яйцо", "Счастливое космическое яйцо" }
+local luckies: { string } = {}
+for zone, ru in LUCKY do
+	local egg = table.clone(eggs[order[zone]])
+	egg.id, egg.en, egg.ru, egg.luck = (string.gsub(egg.id, "^egg_", "egg_lucky_")), "Lucky " .. egg.en, ru, 3
+	eggs[egg.id] = egg
+	luckies[zone] = egg.id
+	table.insert(order, egg.id)
+end
 
 local M = {}
 M.eggs = eggs
 M.order = order
 function M.forZone(zone: number): string
 	return order[zone]
+end
+function M.lucky(zone: number): string
+	return luckies[zone]
 end
 
 -- Награда не по росту разгоняла новичка сразу на несколько миров: яйцо дальше следующего мира меняется на яйцо следующего.
