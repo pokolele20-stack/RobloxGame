@@ -652,16 +652,21 @@ else
 			return { steer = steer, jump = false, nitro = false }
 		end
 		local Run, look = RunView, nil
-		for _, v in { "side", "top", "near", "back", "map" } do if table.find(arg, v) then look = v end end
+		for _, v in { "side", "top", "near", "back", "map", "all", "face" } do if table.find(arg, v) then look = v end end
 		local function mine2()
 			local party = party3() if not look or not party then return end
 			local f = Path3.frame(s.d, 0, 0)
 			local eye, to, fov
 			if look == "side" then eye, to, fov = f * V3(-26, 12, 16), f * V3(0, 3, 4), 60
+			elseif look == "all" then -- вблизи все трое: сани и ватрушка целиком
+				local p, q = party.frame.Position, Rig.root:FindFirstChild("hill_tube2")
+				local mid = Path3.frame(s.d - 9, s.x * 0.8, 0)
+				eye, to, fov = mid * V3(-19, 13, 17), mid * V3(1, 2.5, 0), 62
+			elseif look == "face" then local mid = Path3.frame(s.d - 9, s.x * 0.8, 0) eye, to, fov = mid * V3(-13, 7, -27), mid * V3(0, 3, 0), 60
 			elseif look == "near" then eye, to, fov = party.frame * V3(-5, 9, 17), party.frame * V3(0, 4, 0), 58
 			elseif look == "back" then eye, to, fov = f * V3(6, 12, -40), f * V3(0, 4, 10), 55
 			elseif look == "map" then local a = Path3.frame((t.from + t.to) / 2, 0, 0).Position eye, to, fov = a + V3(0, 420, 40), a, 60
-			else eye, to, fov = f * V3(0, 95, 10), f * V3(0, 0, -20), 60 end
+			else eye, to, fov = f * V3(0, 62, 14), f * V3(0, 0, 4), 60 end
 			cam.CFrame, cam.FieldOfView = CFrame.lookAt(eye, to), fov
 		end
 		do local old = snap snap = function() mine2() old() end end
@@ -674,6 +679,15 @@ else
 			local was = s.lead
 			if n % 15 == 0 then wipe(t.to, t.to + 5 * pace) wipe(t.from - 3 * pace, t.from) end
 			step(true) n += 1 s.lead = math.max(s.lead, 60)
+			if table.find(arg, "log") then
+				local party, tube = party3(), Rig.root:FindFirstChild("hill_tube2")
+				local _, py = party.frame:ToEulerAnglesYXZ()
+				local _, cy, cr = cam.CFrame:ToEulerAnglesYXZ()
+				local hook, at = party.frame * V3(0, 2.2, 6.5), tube:GetPivot().Position
+				local _, ty = tube:GetPivot():ToEulerAnglesYXZ()
+				local _, ry = Path3.frame(s.d, 0, 0):ToEulerAnglesYXZ()
+				print(string.format("LOG %d %.4f %.3f %.2f %.4f %.4f %.4f %.3f %.3f %.3f %.3f %.4f %.4f %.3f", n, s.t, s.d - t.from, s.v, py, cy, cr, hook.X, hook.Z, at.X, at.Z, ty, ry, party.slide))
+			end
 			if n % 5 == 0 then
 				local party, tube = party3(), Rig.root:FindFirstChild("hill_tube2")
 				local cx, cy = cam.CFrame.LookVector.X, cam.CFrame.Position.Y

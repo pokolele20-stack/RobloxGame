@@ -16,6 +16,7 @@ local HillMan = require(script.Parent.HillMan)
 local Make = require(script.Parent.Make)
 local Path = require(script.Parent.Path)
 local Rig = require(script.Parent.Rig)
+local Skid = require(script.Parent.Skid)
 local SnowMan = require(script.Parent.SnowMan)
 local Sound = require(script.Parent.Sound)
 local Stance = require(script.Parent.Stance)
@@ -35,7 +36,7 @@ type Tow = {
 	turn: number, turnV: number, goal: number, yaw: number, roll: number, pitch: number, -- кружится, смотрит на сани, крен, нос вверх
 	near: number, side: number, tight: boolean, close: number, -- 0..1: прижата к саням, и с какого бока. tight: у края дороги места нет, жмётся со стороны хранителя. close: сани остановили, она вплотную к ним и чуть впереди
 	past: { { d: number, y: number } }, -- на какой высоте шли сани: ватрушка повторяет их путь
-	bank: number, flung: number, -- на сколько поднялась по бровке крутого поворота, в какую сторону её уже закружило там
+	load: Skid.Load?, hook: Vector3?, loose: Skid.Chase, course: number, arc: Skid.Chase, -- крутой поворот: она груз на верёвке; где был крюк саней, насколько она груз, куда едет в мире и как быстро её заворачивает
 	pull: HillMan.Pull, jerk: number, want: { duck: number, joy: number, reel: number }, hit: { [number]: boolean }, got: { [number]: boolean }, go: boolean, bob: number, spray: number,
 }
 local now: Tow? = nil
@@ -83,7 +84,7 @@ function Tube.begin(who: Model?, mine: boolean, s: Sim.State)
 		mine = mine, model = Rig.static("hill_tube2", Rig.tall("hill_tube2"), CF(0, -300, 0), nil, Rig.root), d = d, doll = d and Stance.doll(d), rope = rope,
 		at = s.d - 12, x = s.x + 11, h = 0, v = 0, vx = 0, vh = 0, lane = nil, was = s.d, sx = s.x, sv = 0,
 		turn = 0, turnV = 0, goal = 0, yaw = 0, roll = 0, pitch = 0, near = 0, side = 1, tight = false, close = 0, past = {},
-		pull = { side = 0, back = 0, air = 0, duck = 0, joy = 0, reel = 0, fear = 0, way = 1, t = 0 }, jerk = 0, want = { duck = 0, joy = 0, reel = 0 }, hit = {}, got = {}, go = false, bob = 0, spray = 0, bank = 0, flung = 0,
+		pull = { side = 0, back = 0, air = 0, duck = 0, joy = 0, reel = 0, fear = 0, way = 1, t = 0, arc = 0, turn = 0 }, jerk = 0, want = { duck = 0, joy = 0, reel = 0 }, hit = {}, got = {}, go = false, bob = 0, spray = 0, loose = { x = 0, v = 0 }, course = 0, arc = { x = 0, v = 0 },
 	}
 end
 
@@ -129,6 +130,7 @@ local function bump(w: Tow, s: Sim.State, item: Track.Item, x: number)
 	w.vh, w.vx, w.v = 24, w.vx * 0.3 + 34 * side, w.v * 0.72
 	w.goal += 2 * pi * side
 	w.want.reel = 1
+	w.load = nil -- толчок дошёл и до груза на верёвке
 	local at = Path.frame(item.d, x, 0)
 	TrackView.smash(item.id, at.LookVector * max(w.v, 40))
 	Fx.burst(at * CF(0, 2, 0), 14, { color = Color3.new(1, 1, 1), size = 3.2, life = 0.5, speed = 26, smoke = true })
@@ -166,61 +168,42 @@ local function touch(w: Tow, s: Sim.State, from: number)
 	end
 end
 
--- Один шаг: сани в sd со скоростью sv, ватрушка на верёвке.
-local function swing(w: Tow, s: Sim.State, dt: number, sd: number, sv: number, sx: number, ride: boolean)
-	local gap = sd - w.at
-	local goal = Rules.GAP + (3 - 6 * w.close - Rules.GAP) * w.near
-	if Path.steep(w.at) ~= 0 then -- верёвка не резиновая: чем дальше ватрушку вынесло вбок, тем ближе она к саням
-		goal = math.sqrt(max(64, 27 * 27 - (w.x - sx) ^ 2))
-	end
+-- Сила вдоль дороги на верёвке длиной goal.
+local function tow(w: Tow, gap: number, v: number, sv: number, goal: number): number
 	local e = gap - goal
-	local push = -22 * clamp(w.v / 6, 0, 1) -- снег тормозит
+	local push = -22 * clamp(v / 6, 0, 1) -- снег тормозит
 	if e > 0 or w.near > 0.05 then
 		local k = if e > 0 then clamp(e / 0.6, 0, 1) else w.near
-		push += (if e > 0 then min(e, 14) * 60 else e * 26 * w.near) + 9 * (sv - w.v) * k
+		push += (if e > 0 then min(e, 14) * 60 else e * 26 * w.near) + 9 * (sv - v) * k
 	elseif gap < 9 then
-		push += (sv - w.v) * 6 - (9 - gap) * 30 -- не въезжает в сани
+		push += (sv - v) * 6 - (9 - gap) * 30 -- не въезжает в сани
 	end
+	return push
+end
+-- Сила вбок: к своей полосе, а когда прижата к саням, то сбоку от них.
+local function steer(w: Tow, x: number, vx: number, sx: number): number
+	local free = clamp(if w.lane then w.lane * Balance.LANE else sx, sx - Rules.ROPE, sx + Rules.ROPE)
+	local to = clamp(free + (sx + w.side * (if w.tight then 9 else Rules.SIDE - 3.5 * w.close) - free) * w.near, -EDGE, EDGE)
+	return (to - x) * 30 - vx * 5.6
+end
+-- Один шаг: сани в sd со скоростью sv, ватрушка на верёвке.
+local function swing(w: Tow, dt: number, sd: number, sv: number, sx: number, ride: boolean)
+	local push = tow(w, sd - w.at, w.v, sv, Rules.GAP + (3 - 6 * w.close - Rules.GAP) * w.near)
 	w.jerk += (clamp(push / 260, 0, 1) - w.jerk) * (1 - exp(-dt * 14))
 	w.v = max(0, w.v + push * dt)
 	w.at += w.v * dt
-	-- Вбок
-	local free = clamp(if w.lane then w.lane * Balance.LANE else sx, sx - Rules.ROPE, sx + Rules.ROPE)
-	local to = clamp(free + (sx + w.side * (if w.tight then 9 else Rules.SIDE - 3.5 * w.close) - free) * w.near, -EDGE, EDGE)
-	-- Крутой поворот: заносит на внешнюю бровку, и она едет по ней, как по стенке.
-	local steep = if s.race or w.near > 0.5 then 0 else Path.steep(w.at)
-	local wall = clamp(abs(steep) * 2.4, 0, 1)
-	local edge = if w.x * steep < 0 then EDGE + 15 * wall else EDGE
-	if ride and wall > 0.05 then
-		local out = -math.sign(steep)
-		w.vx += ((clamp(sx + out * 25, -EDGE - 13, EDGE + 13) - w.x) * 44 * wall - w.vx * 5) * dt
-		if (w.x - sx) * out > 15 and w.flung ~= out then -- долетела до конца верёвки: её крутит
-			w.flung = out
-			w.goal += 2 * pi * out
-			w.want.reel, w.want.joy = 0.75, 0.5
-		end
-	elseif ride then
-		if wall == 0 then
-			w.flung = 0
-		end
-		w.vx += ((to - w.x) * 30 - w.vx * 5.6) * dt
+	if ride then
+		w.vx += steer(w, w.x, w.vx, sx) * dt
 	else
 		w.vx *= exp(-dt * 5)
 	end
 	w.x += w.vx * dt
-	if abs(w.x) > edge then
-		if edge > EDGE then
-			w.x, w.vx = clamp(w.x, -edge, edge), 0
-		elseif abs(w.x) > EDGE + 1 then
-			w.vx -= math.sign(w.x) * 260 * dt -- съезжает с бровки, а не перескакивает
-		else
-			w.x, w.vx = clamp(w.x, -EDGE, EDGE), -0.4 * w.vx
-		end
+	if abs(w.x) > EDGE then
+		w.x, w.vx = clamp(w.x, -EDGE, EDGE), -0.4 * w.vx
 	end
-	local bank = max(0, abs(w.x) - Balance.TRACK_HALF - 3) * 0.55 * wall
-	w.h = max(w.h + min(0, w.bank - bank) + max(0, w.bank - bank), 0)
-	w.bank = bank
-	-- Отскок
+end
+-- Подскок и вращение, одинаковые везде.
+local function hop(w: Tow, dt: number)
 	w.vh -= 95 * dt
 	w.h += w.vh * dt
 	if w.h <= 0 then
@@ -234,6 +217,61 @@ local function swing(w: Tow, s: Sim.State, dt: number, sd: number, sv: number, s
 	end
 	w.turnV += ((w.goal - w.turn) * 34 - w.turnV * 8.2) * dt
 	w.turn += w.turnV * dt
+end
+
+-- Крутой поворот: здесь ватрушка настоящий груз на верёвке, в координатах мира (Skid.pull), а не точка сбоку от саней.
+-- Где она на дороге: от прошлого места, поэтому без скачков.
+local function locate(w: Tow, r: Skid.Load)
+	local p = V3(r.x, 0, r.z)
+	for _ = 1, 3 do
+		local road = Path.frame(w.at, 0, 0)
+		local look, right = road.LookVector * V3(1, 0, 1), road.RightVector * V3(1, 0, 1)
+		local off = p - road.Position * V3(1, 0, 1)
+		w.at += off:Dot(look.Unit)
+		w.x = off:Dot(right.Unit)
+	end
+	local road = Path.frame(w.at, 0, 0)
+	local look, right = (road.LookVector * V3(1, 0, 1)).Unit, (road.RightVector * V3(1, 0, 1)).Unit
+	local v = V3(r.vx, 0, r.vz)
+	w.v, w.vx = max(0, v:Dot(look)), v:Dot(right)
+	return look, right
+end
+-- mix: насколько она уже груз (0..1). Вход и выход плавные: на прямой складываются оба счёта.
+local function haul(w: Tow, dt: number, n: number, mix: number, sd: number, step: number, sv: number, sx: number, hook: Vector3)
+	local was = w.hook or hook
+	local r: Skid.Load = w.load or { x = 0, z = 0, vx = 0, vz = 0 }
+	if not w.load then
+		local road = Path.frame(w.at, w.x, 0)
+		local v = (road.LookVector * V3(1, 0, 1)).Unit * w.v + (road.RightVector * V3(1, 0, 1)).Unit * w.vx
+		r.x, r.z, r.vx, r.vz = road.Position.X, road.Position.Z, v.X, v.Z
+		w.load, w.course = r, math.atan2(-v.X, -v.Z)
+	end
+	local go = (hook - was) / dt
+	local look, right = locate(w, r)
+	local h = dt / n
+	local at, x, along, side = w.at, w.x, w.v, w.vx
+	for i = 1, n do
+		local p = was:Lerp(hook, (i - 1) / n)
+		local ax, az = Skid.pull(r, p.X, p.Z, go.X, go.Z)
+		local gap = sd - step * (1 - i / n) - at
+		local ov, ox = tow(w, gap, along, sv, Rules.GAP), steer(w, x, side, sx)
+		-- Тот, кто на ней едет, правит и здесь, но слабее верёвки. У бровки снег глубже и сам выталкивает обратно.
+		local push = if w.lane then clamp((w.lane * Balance.LANE - x) * 1.5, -12, 12) else 0
+		push -= math.sign(x) * 70 * max(0, abs(x) - EDGE + 1.5)
+		local fx = (1 - mix) * (look.X * ov + right.X * ox) + mix * (ax + right.X * push)
+		local fz = (1 - mix) * (look.Z * ov + right.Z * ox) + mix * (az + right.Z * push)
+		r.vx += fx * h
+		r.vz += fz * h
+		r.x += r.vx * h
+		r.z += r.vz * h
+		along, side = r.vx * look.X + r.vz * look.Z, r.vx * right.X + r.vz * right.Z
+		at += along * h
+		x += side * h
+		if i == n then
+			w.jerk += (clamp((fx * look.X + fz * look.Z) / 260, 0, 1) - w.jerk) * (1 - exp(-dt * 14))
+		end
+	end
+	locate(w, r)
 end
 
 local function links(w: Tow, sled: CFrame, tube: CFrame)
@@ -266,6 +304,7 @@ function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: bo
 	local step = sd - w.was
 	if abs(step) > 45 then -- склейка: сани переставили, ватрушка с ними
 		w.at += step
+		w.load, w.hook, w.loose.x, w.loose.v = nil, nil, 0, 0
 		table.clear(w.past)
 		step = 0
 	end
@@ -296,9 +335,25 @@ function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: bo
 	local near = w.near
 	w.near = ease(near)
 	local from = w.at
+	-- Крутой поворот: чуть раньше дуги и ещё пока ватрушка качнётся после неё.
+	local bent = ride and not s.race and near < 0.05 and sv > 20 and Track.turnOver(s.seed, sd - 1.6 * sv, sd + 0.6 * sv) ~= nil
+	local loose = Skid.chase(w.loose, if bent then 1 else 0, 6, dt)
+	if not bent and loose < 0.02 then
+		w.loose.x, w.loose.v, loose = 0, 0, 0
+	end
+	local hook = party.frame * HOOK
+	if loose > 0 then
+		haul(w, dt, Skid.count(dt), clamp(loose, 0, 1), sd, step, sv, sx, hook)
+	else
+		w.load = nil
+	end
+	w.hook = hook
 	local n = math.ceil(dt * 120)
 	for i = 1, n do
-		swing(w, s, dt / n, sd - step * (1 - i / n), sv, sx, w.go and sv > 1 or w.near > 0)
+		if loose == 0 then
+			swing(w, dt / n, sd - step * (1 - i / n), sv, sx, w.go and sv > 1 or w.near > 0)
+		end
+		hop(w, dt / n)
 	end
 	w.near = near
 	local want = w.want
@@ -310,25 +365,36 @@ function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: bo
 	local gap = max(4, sd - w.at)
 	local k = 1 - exp(-dt * 10)
 	local slope = (height(w, w.at + 2.5) - height(w, w.at - 2.5)) / 5
-	w.yaw += (math.atan2(w.x - sx, gap) * (1 - ease(w.near)) - w.yaw) * k
-	local lie = if w.bank > 0.05 then 0.46 * math.sign(w.x) * clamp(w.bank / 2, 0, 1) else 0 -- лежит на склоне бровки
-	w.roll += (clamp(-w.vx * 0.0085, -0.32, 0.32) * (1 - abs(lie) * 1.6) + lie - w.roll) * k
+	local r = w.load
+	local base = Path.frame(w.at, w.x, height(w, w.at) + w.h)
+	local slip, face = w.vx, math.atan2(w.x - sx, gap) * (1 - ease(w.near))
+	if r then
+		-- Смотрит туда, куда её тянет верёвка. slip: насколько едет боком к этому направлению.
+		base = base.Rotation + V3(r.x, base.Position.Y, r.z)
+		local to = base:PointToObjectSpace(hook)
+		face += (math.atan2(-to.X, -to.Z) - face) * loose
+		slip += (w.vx * math.cos(face) + w.v * sin(face) - slip) * loose
+		local course = math.atan2(-r.vx, -r.vz)
+		local spin = (w.course - course + pi) % (2 * pi) - pi
+		w.course = course
+		Skid.chase(w.arc, clamp(spin / dt / 0.75, -1.2, 1.2) * loose, 9, dt)
+	else
+		Skid.chase(w.arc, 0, 9, dt)
+	end
+	w.yaw += (face - w.yaw) * k
+	w.roll += (clamp(-slip * 0.0085, -0.32, 0.32) - w.roll) * k
 	w.pitch += (clamp(math.atan(slope) + w.vh * 0.012, -0.5, 0.5) + 0.12 * w.jerk - w.pitch) * k
 	w.bob += dt * clamp(w.v / 14, 0, 9)
 	local rough = 0.16 * clamp(w.v / 90, 0, 1) * abs(sin(w.bob))
-	local base = Path.frame(w.at, w.x, height(w, w.at) + w.h + w.bank + 0.3 + rough)
-	if Path.steep(w.at) ~= 0 or Path.steep(sd) ~= 0 then -- на изгибе сани стоят под углом, смотрит прямо на них
-		local to = base:PointToObjectSpace(party.frame.Position)
-		w.yaw += (clamp(math.atan2(-to.X, -to.Z), -1.2, 1.2) - w.yaw) * k
-	end
+	base *= CF(0, 0.3 + rough, 0)
 	local tube = base * A(w.pitch, w.yaw + w.turn, w.roll + 0.03 * sin(w.bob * 1.7) * clamp(w.v / 90, 0, 1))
 	w.model:PivotTo(tube)
 	links(w, party.frame, tube * A(0, -w.turn, 0))
 	-- Снег из-под края на виражах
 	w.spray -= dt
-	if w.spray <= 0 and w.h < 0.2 and abs(w.vx) > 22 and w.v > 30 then
+	if w.spray <= 0 and w.h < 0.2 and abs(slip) > (if r then 13 else 22) and w.v > 30 then
 		w.spray = 0.06
-		Fx.burst(base * CF(2.6 * math.sign(w.vx), 0.2, 1), 3, { color = Color3.new(1, 1, 1), size = 2.2, life = 0.42, speed = 15, smoke = true })
+		Fx.burst(base * CF(2.6 * math.sign(slip), 0.2, 1), 3, { color = Color3.new(1, 1, 1), size = 2.2, life = 0.42, speed = 15, smoke = true })
 	end
 	-- Человек
 	local d, doll = w.d, w.doll
@@ -338,7 +404,8 @@ function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: bo
 			(q :: any)[key] += (value - (q :: any)[key]) * (1 - exp(-dt * rate))
 		end
 		q.t += dt
-		to("side", clamp(w.vx / 42, -1, 1), 9)
+		to("side", clamp(w.vx / 42, -1, 1) * (1 - loose), 9)
+		q.arc, q.turn = w.arc.x, loose
 		to("back", w.jerk, 12)
 		to("air", clamp((w.h + max(0, height(w, w.at) - 1)) / 3.5, 0, 1), 12)
 		to("duck", if w.want.duck > 0 then 1 else 0, 12)

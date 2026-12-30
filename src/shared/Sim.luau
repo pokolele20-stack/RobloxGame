@@ -46,7 +46,7 @@ export type State = {
 	foe: Foe.Foe?, foeAt: number?, foeSet: boolean, foeId: number, -- глыба хранителя: какая летит, где следующая (nil: едут не вдвоём), выбрано ли место
 	doom: { [number]: Track.Item }, ramAt: number, ram: number?, -- что зверь из набора снесёт (для саней этого на дороге уже нет), с какой секунды бык снова готов и где его удар толкнёт сани
 	learn: { [string]: number }, learned: { [string]: number }, lesson: Lesson.Lesson?, plans: { Lesson.Plan }, scout: number, mild: boolean, -- уроки (Lesson): чего игрок не знает и сколько раз показано, что изменилось за заезд, какой идёт, какие впереди, докуда просмотрена трасса; лоза урока не тормозит
-	drift: Drift?, drifts: number, -- изгиб крутого поворота и сколько из них взято вовремя
+	drift: Drift?, drifts: number, glide: boolean, -- изгиб крутого поворота и сколько из них взято вовремя; glide: полосу меняют плавно
 	way: { [number]: number }, -- какую дорогу выбрали на каждой развилке: -1 левую, 1 правую
 	tamed: { [number]: boolean }, taken: { [number]: boolean }, near: { [number]: boolean }, chunks: { [number]: { Track.Item } },
 }
@@ -110,7 +110,7 @@ function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { n
 		cue = {}, live = {}, vine = 0, low = false, spry = false,
 		doom = {}, ramAt = 6, ram = nil,
 		learn = if learn and not intro then table.clone(learn) else {}, learned = {}, lesson = nil, plans = {}, scout = math.floor(from / Track.CHUNK), mild = false,
-		drift = nil, drifts = 0,
+		drift = nil, drifts = 0, glide = false,
 		way = {}, taken = {}, near = {}, chunks = {},
 	}
 	-- Великаны позади старта не в счёт.
@@ -558,10 +558,12 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	return events
 end
 
--- Занос через всю дорогу, хоть на две полосы.
+-- Вынесло на одну полосу наружу.
 local function across(s: State, side: number, events: { Event })
-	if s.lane ~= side then
-		s.left, s.leftAt, s.lane = S.goal(s), s.t, side
+	local lane = math.clamp(s.lane + side, -1, 1)
+	if s.lane ~= lane then
+		s.left, s.leftAt, s.lane = S.goal(s), s.t, lane
+		s.glide = true
 		table.insert(events, { kind = "lane", value = side })
 	end
 end
@@ -592,7 +594,7 @@ function S.fork(s: State, before: number, events: { Event })
 	end
 	s.x += side * (Fork.base(f, s.d) - (if before < f.at then LANE else Fork.base(f, before)))
 end
--- Крутой поворот. Нажал в его сторону вовремя: сани идут юзом и на выходе ускоряются. Уже стоял на внутренней полосе: прошёл, но без награды.
+-- Крутой поворот. Нажал в сторону дуги вовремя: сани идут юзом и на выходе ускоряются. Уже стоял на внутренней полосе: прошёл, но без награды.
 -- Проспал: сани несёт наружу, они чиркают бортом о вал и теряют ход вдвое меньше, чем от удара.
 S.DRIFT = { boost = 1, energy = 0.12, slow = 0.4, keep = 0.72 }
 function S.corner(s: State, input: Input, events: { Event })
@@ -610,8 +612,9 @@ function S.corner(s: State, input: Input, events: { Event })
 	local t = if w or s.race or s.intro then nil else Track.turnOver(s.seed, s.d, s.d + s.v * Fork.EARLY)
 	for n = 1, if t then 2 else 0 do
 		local at, side = Fork.corner(t :: Fork.Turn, n)
-		if s.d > at - s.v * Fork.EARLY and s.d < at + (t :: Fork.Turn).arc then
-			w = { at = at, stop = at + (t :: Fork.Turn).arc, side = side, ok = false, free = false, out = false, hit = false }
+		local stop = at + (t :: Fork.Turn).arc * (if n == 1 then 0.72 else 0.85) -- дуга уже распрямляется, скоро окно следующей
+		if s.d > at - s.v * Fork.EARLY and s.d < stop then
+			w = { at = at, stop = stop, side = side, ok = false, free = false, out = false, hit = false }
 			s.drift = w
 			table.insert(events, { kind = "corner", value = side })
 			break
@@ -621,7 +624,6 @@ function S.corner(s: State, input: Input, events: { Event })
 		return
 	elseif not w.out and input.steer ~= 0 and math.sign(input.steer) == w.side and not s.air then
 		w.ok = true
-		across(s, w.side, events) -- одно нажатие заносит сразу на внутреннюю полосу, к монетам
 		table.insert(events, { kind = "drift", value = w.side })
 	elseif not w.out and s.d > w.at + s.v * Fork.LATE then
 		if s.lane == w.side or s.nitro > 0 or s.ghost > 0 then
@@ -644,8 +646,14 @@ function S.base(s: State): number
 	return if f and side then side * Fork.base(f, s.d) else 0
 end
 -- Куда сани тянет.
+S.GLIDE = 1.5 -- на крутом повороте полосу меняют плавно, за полторы секунды: рывок поверх дуги мотал и сани, и тех, кто на них
 function S.goal(s: State): number
-	return s.lane * LANE + S.base(s)
+	local to = s.lane * LANE + S.base(s)
+	if s.glide then
+		local u = math.clamp((s.t - s.leftAt) / S.GLIDE, 0, 1)
+		return s.left + (to - s.left) * u * u * (3 - 2 * u)
+	end
+	return to
 end
 
 -- Рывок на соседнюю полосу. blown: сдуло ветром, а не игрок.
@@ -665,6 +673,7 @@ function S.turn(s: State, way: number, events: { Event }, blown: boolean?)
 	end
 	local quick = s.t - s.leftAt < S.SWERVE[1]
 	s.left, s.leftAt, s.lane = S.goal(s), s.t, lane
+	s.glide = Fork.SHARP and not s.race and not s.intro and not blown and Track.turnOver(s.seed, s.d, s.d + s.v * Fork.EARLY) ~= nil
 	table.insert(events, { kind = "lane", value = way })
 	if quick and s.t >= s.swerve and not s.air and not s.egg3 then
 		s.swerve = s.t + S.SWERVE[2]

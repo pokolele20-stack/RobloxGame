@@ -9,9 +9,10 @@ local Balance = require(script.Parent.Balance)
 -- open: спокойная сторона, туда же едет тот, кто остался посередине. sep: на сколько середины дорог уходят от прежней.
 export type Fork = { id: number, zone: number, kind: string, open: number, from: number, at: number, split: number, back: number, to: number, sep: number, three: boolean? }
 export type Bend = { from: number, to: number, side: number, wide: number }
--- Крутой поворот: дорога на самом деле разворачивается в сторону (arc), идёт прямо (hold) и вторым поворотом возвращается к прежнему направлению.
+-- Крутой поворот: дорога на самом деле разворачивается в сторону длинной дугой (arc) и второй такой же возвращается к прежнему направлению.
+-- lap: на столько вторая дуга начинается раньше, чем кончилась первая, поэтому прямого куска между ними нет.
 -- way: ломаная по середине через STEP, её строит Track. shift и lost: на сколько после него трасса ушла вбок и сколько пути не досталось оси Z.
-export type Turn = { id: number, zone: number, from: number, to: number, arc: number, hold: number, side: number, way: { { x: number, z: number, h: number } }, shift: number, lost: number, x: number, z: number }
+export type Turn = { id: number, zone: number, from: number, to: number, arc: number, lap: number, side: number, way: { { x: number, z: number, h: number } }, shift: number, lost: number, x: number, z: number }
 
 local M = {}
 local LANE = Balance.LANE
@@ -21,10 +22,11 @@ M.TIME = { 1.7, 3.3, 3.8, 4.3 }
 M.BEND = { 7.5, 10 }
 -- Крутые повороты. Выключены, пока владелец не посмотрел пример: без них трасса и заезд те же, что были.
 M.SHARP = false
-M.ANGLE = 1.15 -- на сколько разворачивается, 66 градусов
+M.ANGLE = 0.75 -- на сколько разворачивается, 43 градуса
+M.ARC, M.LAP = 2.6, 0.2 -- секунды езды: одна дуга и сколько у них общего
 M.STEP = 2
--- Правило: нажать в сторону поворота не раньше EARLY и не позже LATE секунд от его начала.
-M.EARLY, M.LATE = 0.9, 0.3
+-- Правило: нажать в сторону дуги не раньше EARLY и не позже LATE секунд от её начала. Круче всего она на 1,3 с.
+M.EARLY, M.LATE = 0.55, 0.75
 
 local function smooth(u: number): number
 	u = math.clamp(u, 0, 1)
@@ -67,23 +69,28 @@ end
 function M.turn(id: number, zone: number, d: number, side: number): Turn
 	local pace = Balance.paceAt(d)
 	local from = math.round(d / 20) * 20
-	-- Короче 80 нельзя: внутренний вал сложился бы сам в себя.
-	local arc, hold = math.max(80, pace * 1.15), pace * 0.9
-	return { id = id, zone = zone, from = from, to = from + 2 * arc + hold, arc = arc, hold = hold, side = side, way = {}, shift = 0, lost = 0, x = 0, z = 0 }
+	local arc, lap = pace * M.ARC, pace * M.LAP
+	return { id = id, zone = zone, from = from, to = from + 2 * arc - lap, arc = arc, lap = lap, side = side, way = {}, shift = 0, lost = 0, x = 0, z = 0 }
 end
--- Где начинается первый или второй изгиб, и в какую он сторону (1 направо).
+-- Где начинается первая или вторая дуга, и в какую она сторону (1 направо).
 function M.corner(t: Turn, n: number): (number, number)
-	return if n == 1 then t.from else t.from + t.arc + t.hold, if n == 1 then t.side else -t.side
+	return if n == 1 then t.from else t.from + t.arc - t.lap, if n == 1 then t.side else -t.side
+end
+-- Кривизна нарастает и спадает по квадрату синуса: ни у неё, ни у скорости её роста нет ступеньки ни на входе, ни на выходе.
+local function swell(u: number): number
+	return if u > 0 and u < 1 then math.sin(math.pi * u) ^ 2 else 0
+end
+local function sweep(u: number): number
+	u = math.clamp(u, 0, 1)
+	return u - math.sin(2 * math.pi * u) / (2 * math.pi)
 end
 -- На сколько дорога развёрнута от своего обычного направления.
 function M.heading(t: Turn, d: number): number
-	return t.side * M.ANGLE * (smooth((d - t.from) / t.arc) - smooth((d - t.from - t.arc - t.hold) / t.arc))
+	return t.side * M.ANGLE * (sweep((d - t.from) / t.arc) - sweep((d - t.from - t.arc + t.lap) / t.arc))
 end
 -- Насколько круто гнётся здесь: 1 круче всего направо, -1 налево.
 function M.steep(t: Turn, d: number): number
-	local u = (d - t.from) / t.arc
-	local v = u - 1 - t.hold / t.arc
-	return t.side * ((if u > 0 and u < 1 then 4 * u * (1 - u) else 0) - (if v > 0 and v < 1 then 4 * v * (1 - v) else 0))
+	return t.side * (swell((d - t.from) / t.arc) - swell((d - t.from - t.arc + t.lap) / t.arc))
 end
 
 -- Куда поедут сани с этой полосы.

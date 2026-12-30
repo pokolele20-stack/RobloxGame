@@ -198,15 +198,15 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 		return items
 	end
 
-	-- Крутой поворот пуст: на нём одни монеты по внутренней полосе каждого изгиба.
+	-- Крутой поворот пуст: на нём одни монеты. На первой дуге они по внутренней полосе, на второй посередине: каждое нажатие уводит на одну полосу.
 	local turn = T.turnOver(seed, from - 400, from + T.CHUNK + 400)
 	if turn then
 		for n = 1, 2 do
 			local at, side = Fork.corner(turn, n)
 			for i = 0, 6 do
-				local d = at + turn.arc * (0.16 + 0.12 * i)
+				local d = at + turn.arc * (0.3 + 0.1 * i)
 				if d >= from and d < from + T.CHUNK then
-					add("coin", d, side * LANE, 1.4, 99, 2.2)
+					add("coin", d, if n == 1 then side * LANE else 0, 1.4, 99, 2.2)
 				end
 			end
 		end

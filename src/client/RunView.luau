@@ -54,6 +54,7 @@ local PairTape = require(script.Parent.PairTape)
 local Pan = require(script.Parent.Pan)
 local Rush = require(script.Parent.Rush)
 local Sway = require(script.Parent.Sway)
+local Skid = require(script.Parent.Skid)
 local Kit = require(script.Parent.IntroKit)
 local Camp = require(script.Parent.CampView)
 local IntroFall = require(script.Parent.IntroFall)
@@ -1060,7 +1061,7 @@ end
 -- Камера догоняет сани вбок своей пружиной: полосу меняют сани, а не весь мир вокруг них.
 local CALM, SHAKE = 5, 0.4 -- как быстро догоняет; сколько тряски остаётся, пока игрок рулит
 local pan, panV = 0, 0
-local turned = 0 -- насколько камера сейчас ведёт крутой поворот
+local turned: Skid.Chase = { x = 0, v = 0 } -- насколько камера сейчас ведёт крутой поворот
 local function camera(dt: number, s: Sim.State)
 	if not camPos then
 		pan, panV = s.x, 0
@@ -1140,12 +1141,12 @@ local function camera(dt: number, s: Sim.State)
 		local near = (hill.land - hill.lip) * 0.4
 		pos.d -= 15 * math.clamp((s.d - hill.land + near) / near, 0, 1) * math.clamp((hill.foot + 20 - s.d) / (hill.foot + 20 - hill.land), 0, 1)
 	end
-	-- Крутой поворот: камера смотрит ближе и поворачивает вслед за санями, а не раньше их, и чуть ложится вместе с ними.
+	-- Крутой поворот: камера смотрит ближе и поворачивает вслед за санями, а не раньше их. Горизонт почти ровный.
 	local curl = if s.race or s.intro then nil else Track.turnOver(s.seed, s.d + 0.55 * s.v, s.d + 0.55 * s.v)
-	turned += ((if curl then 1 else 0) - turned) * (1 - math.exp(-dt * 3.5))
-	look.d -= 17 * turned
-	look.y += 4.5 * turned
-	wantFov += 5 * turned
+	local bend = Skid.chase(turned, if curl then 1 else 0, 3.2, dt)
+	look.d -= 17 * bend
+	look.y += 4.5 * bend
+	wantFov += 5 * bend
 	-- Под воротами мира камера ныряет: у них низкая перекладина.
 	for i = 2, #Zones.list do
 		local near = 1 - math.clamp((math.abs(s.d + pos.d - Zones.list[i].start) - 22) / 40, 0, 1)
@@ -1215,7 +1216,7 @@ local function camera(dt: number, s: Sim.State)
 	end
 	TrackView.veil(s.d + p.d, p.x, s.x)
 	fov += (wantFov - fov) * (if cutTo then 1 else 1 - math.exp(-dt * 5))
-	local at = CFrame.lookAt(Path.frame(s.d + p.d, p.x, p.y).Position, Path.frame(s.d + l.d, l.x, l.y).Position) * CFrame.Angles(0, 0, if phase == "ride" then -panV / 1100 - 0.05 * party.slide else 0)
+	local at = CFrame.lookAt(Path.frame(s.d + p.d, p.x, p.y).Position, Path.frame(s.d + l.d, l.x, l.y).Position) * CFrame.Angles(0, 0, if phase == "ride" then -panV / 1100 - 0.015 * party.slide else 0)
 	local wide = fov
 	local g = glide
 	if g then

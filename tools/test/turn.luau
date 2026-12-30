@@ -18,7 +18,7 @@ for k = 1, 30 do
 			local a, b = t.way[i - 1], t.way[i]
 			local far = math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2)
 			check(math.abs(far - (t.to - t.from) / (#t.way - 1)) < 0.2, `разрыв {seed} {t.from} {i} {far}`)
-			check(math.abs(a.h - b.h) < 0.06, `излом {seed} {t.from} {i}`)
+			check(math.abs(a.h - b.h) < 0.026, `излом {seed} {t.from} {i}`)
 		end
 		for c = t.from // 200 - 1, t.to // 200 do for _, it in Track.chunk(seed, c) do
 			check(it.kind == "coin" or it.d < t.from or it.d > t.to, `предмет {it.kind} {seed} {it.d - t.from}`)
