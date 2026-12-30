@@ -1285,12 +1285,13 @@ function Alive.nest(rig: Rig.Rig, at: CFrame, ready: boolean, seed: number)
 	end
 	local lucky = rig.anim.lucky
 	if lucky then -- сидит на своих ногах, шевелит носками
-		lucky:step(clock - (rig.anim.seen or clock), CFrame.identity)
+		lucky:step(math.min(0.1, clock - (rig.anim.seen or clock)), CFrame.identity)
 		lucky:apply(rig)
 		rig.anim.seen = clock
 	end
 	-- Макушка приподнимается на толчках, из щели бьёт свет.
-	rig:shift("Cap", CFrame.new(0, 0.42 * light, 0) * CFrame.Angles(0.1 * light * sin(seed * 5), 0, 0.12 * light * sin(clock * 9)))
+	local cap = if lucky then rig.nodes[rig.index.Cap].rot else CFrame.identity
+	rig:shift("Cap", cap * CFrame.new(0, 0.42 * light, 0) * CFrame.Angles(0.1 * light * sin(seed * 5), 0, 0.12 * light * sin(clock * 9)))
 	rig:place(at * CFrame.new(0, up - 0.22 * dip, 0) * CFrame.fromEulerAnglesYXZ(roll * 0.5, 0, roll))
 end
 
