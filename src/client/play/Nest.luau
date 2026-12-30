@@ -75,7 +75,7 @@ local function straw(k: any): any
 			return 0
 		end
 		if t ~= when then
-			when, much = t, up * o.sag(t)
+			when, much = t, if o.away and t > o.away[1] and t < o.away[2] then 9 else up * o.sag(t) -- away: гнезда на месте нет, под лапой снег
 		end
 		return much
 	end
@@ -703,6 +703,7 @@ local function wedge(k: any): any
 	local wing = if flee then k.thing.Rotation:Inverse() * V3((if k.info.spot.RightVector.Z < 0 then -1 else 1) * 2 * k.body.w, 0, 0) else V3() -- с дальней стороны: облетает его боком, что к калитке
 	local time = Touch.air(V3(0, if big then 1.5 else 0.45 * k.h, 0), V3(), high2)
 	local land = loose + time
+	o.away = { wake + 0.5 * legs, land - 0.05 }
 	o.worn = function(t: number): (CFrame?, Vector3?)
 		if t <= wake or t >= land then
 			return nil, nil
