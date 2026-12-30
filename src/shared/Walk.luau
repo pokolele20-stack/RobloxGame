@@ -1744,6 +1744,7 @@ local function choices(S: State, a: Pet, need: number, cost: { number }, F: Fiel
 				local n = i - #turns
 				local yaw = turns[i] or flat[(n - 1) % #flat + 1]
 				local slide = if n < 1 then nil elseif n <= #flat then 0.9 else -0.9
+				Walk.rest()
 				local g = stand(F, a, o, yaw, need, act, slide)
 				if g and cost[g.k] < math.huge and not taken(S, a, g) then
 					if fresh then
@@ -2032,7 +2033,7 @@ local function decide(S: State, a: Pet): boolean
 				if g.t then
 					visit(g)
 				else
-					doing(S, a, "look", 2 + r() * 2.5, g.lx, g.lz)
+					doing(S, a, "look", 2 + r() * 1.5, g.lx, g.lz)
 				end
 				return true
 			end
@@ -2276,7 +2277,7 @@ function Walk.step(S: State, till: number): boolean
 	for i = #a.acts, max(1, #a.acts - 3), -1 do
 		since = max(since, if a.acts[i].act ~= "look" then a.acts[i].b else 0)
 	end
-	if not out and S.t - since > 1.5 and S.eager ~= a then -- идти некуда: спокойно занят собой, а не топчется
+	if not out and S.t - since > 2.6 and S.eager ~= a then -- идти некуда: спокойно занят собой, а не топчется
 		a.stuck, a.next = nil, S.t
 		local _, _, w = last(a)
 		local calm = roomy(S.F, Reach.of(a.s, "stand", a.k), x, z, w, nil, 0, -1.3) -- в тесном углу ложиться негде: только прислушивается

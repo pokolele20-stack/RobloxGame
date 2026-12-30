@@ -19,6 +19,7 @@ Paths.now = function() return T end
 -- Самый тесный двор: трое крупных не помещаются вместе, кто-то уходит и селится снова.
 local YARDS = {
 	{ "крупные", "0iiz07lb0nf-0slQ0um50phf0wjK09pE0zcH0cht0mpy0jeR0yjy0qjX04gZ0An30eny0bbg0vio02hM08cK0fmT", "astral_leviathan:normal:9,void_tarasque:normal:10,toxic_angler:normal:10", "inferno_dragon:gold:40,toxic_hydra:normal:20" },
+	{ "по углам", "031g0f310r9c0daY0nfY0hft023R0ymI0p910lm90Ajk0kq10ogh0gbR0jkM0e5A0za506eE0xj90w2c", "astral_leviathan:normal:9,void_tarasque:normal:10,toxic_angler:normal:10", "phoenix:normal:40" },
 	{ "мелкие", "0dht0vdc08eI0ggc0xd90yh60fe40cfy0sbr0qhA0b8A0ag009jO0raE06dJ0wjI0jc80lbz0niz0pdk0Abv0uik05hI07i90zkR", "storm_wolf:normal:9,frost_mammoth:normal:10,frost_jerboa:normal:10", "night_panther:gold:40,sun_lion:normal:20" },
 }
 local left, came = 0, 0

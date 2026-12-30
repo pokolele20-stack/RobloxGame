@@ -360,10 +360,21 @@ return function(lib: any)
 	if what == "plan" then -- только план: дела в минуту, к каким вещам никто не пришёл, сколько ждали, цена
 		local srv0, spent = server(START), 0
 		local BY = {}
+		-- Куски между отдачами кадра, по часам процессора: чьё место кода самое долгое
+		local pieces, slow, last0, was0 = {}, {}, lab.cpu(), "начало"
+		Walk.rest = function()
+			local now = lab.cpu()
+			local here = string.gsub(string.match(debug.traceback("", 2), "[^\n]+\n[^\n]*") or "", "%s+", " ")
+			table.insert(pieces, now - last0)
+			local key = was0 .. " -> " .. here
+			slow[key] = math.max(slow[key] or 0, now - last0)
+			was0, last0 = here, lab.cpu()
+		end
 		local acts, went, many, idle, alive = {}, {}, 0, {}, {}
 		for f = 1, LONG * 10 do
 			local c = START + f / 10
 			local t0 = os.clock()
+			last0, was0 = lab.cpu(), "начало"
 			srv0.tick(c)
 			spent += os.clock() - t0
 			for _, a in srv0.S.pets do
@@ -378,6 +389,16 @@ return function(lib: any)
 				if act and (act.cx >= 0 or act.act ~= "look") or leg then idle[a] = idle[a] or {} if idle[a].since and c - idle[a].since > 5 then print(string.format("стоял|%s %s|%.1f с|с %.1f", a.s, a.role, c - idle[a].since, idle[a].since - START)) end idle[a].since = nil
 				else idle[a] = idle[a] or {} idle[a].since = idle[a].since or c end
 			end
+		end
+		if arg[6] == "куски" then
+			table.sort(pieces)
+			local names = {}
+			for k in slow do table.insert(names, k) end
+			table.sort(names, function(p, q) return slow[p] > slow[q] end)
+			local over = 0
+			for _, v in pieces do over += if v > 0.002 then 1 else 0 end
+			print(string.format("куски|двор %d|%d штук, 99 из 100 до %.2f мс, дольше 2 мс %d, худший %.2f", number_, #pieces, pieces[math.ceil(#pieces * 0.99)] * 1000, over, pieces[#pieces] * 1000))
+			for i = 1, math.min(8, #names) do print(string.format("  %.2f мс %s", slow[names[i]] * 1000, names[i])) end
 		end
 		local none, F = {}, srv0.S.F -- не пришли: ! негде встать никому из жильцов, ~ встать есть где, а сцена не влезает, + всё влезает
 		for _, t in list do
