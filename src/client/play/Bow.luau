@@ -14,14 +14,28 @@ local Bow = {}
 local LOG = false
 
 export type Lean = { lift: number, slide: number, pitch: number, hinge: number? } -- hinge: сцена сама наклоняет вокруг таза (-1) или плеч (1), как в Acting; nil: вокруг середины
+-- Вокруг чего Acting наклоняет тело: hinge -1 таз, 0 середина между лапами, 1 плечи. У безногого парящего точка на снегу под ним.
+function Bow.axis(k: any, hinge: number): Vector3
+	local front, back, n, m = 0, 0, 0, 0
+	for _, l in k.legs do
+		if l.front then
+			front, n = front + l.h.Z, n + 1
+		else
+			back, m = back + l.h.Z, m + 1
+		end
+	end
+	if m == 0 then
+		return Vector3.zero
+	end
+	back /= m
+	front = if n > 0 then front / n else back
+	return V3(0, k.legs[1].h.Y * 0.9, (front + back) / 2 + (front - back) / 2 * clamp(hinge, -1, 1))
+end
 -- Насколько промахнулась точка, если стоять в place с наклоном lean: вектор от точки до цели в осях зверя.
 local function miss(k: any, bone: string, tip: Vector3, chain: { string }, most: number, off: Vector3, place: CFrame, lean: Lean, goal: Vector3): Vector3
 	local rig, pose = k.rig, {}
 	local h = rig.height
-	local hinge = V3(0, 0.35 * h, 0)
-	if lean.hinge and lean.hinge ~= 0 and #k.legs > 0 and not k.air then
-		hinge = V3(0, k.legs[1].h.Y * 0.9, k.foot.mid - k.foot.half * clamp(lean.hinge, -1, 1))
-	end
+	local hinge = Bow.axis(k, lean.hinge or 0)
 	local turn = A(lean.pitch, 0, 0)
 	local shift = turn + V3(0, lean.lift * h, lean.slide * h) + hinge - turn * hinge
 	local root = place * CF(off) * shift
