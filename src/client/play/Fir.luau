@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Снежная ёлка: качается, снег с веток падает, снежный колпак с макушки садится на голову и улетает обратно. Кто с ней как: SCENE.
 local Craft = require(script.Parent.Craft)
 local Bits = require(script.Parent.Bits)

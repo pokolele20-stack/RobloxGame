@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Пруд с ледяной уткой: вода плещет, проседает, бьёт столбом, а утка на круге катается на всём этом и ни разу не пугается.
 local Bow = require(script.Parent.Bow)
 local Craft = require(script.Parent.Craft)

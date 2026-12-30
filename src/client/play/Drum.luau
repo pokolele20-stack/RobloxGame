@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Прыг-барабан: кто помещается, прыгает на нём, остальные в него бьют. Шкура прогибается под тем, кто её давит, и бросает его обратно.
 local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)

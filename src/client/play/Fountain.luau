@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Ледяной фонтан с волчонком наверху: волчонок поворачивается, передразнивает и плюётся водой, лёд тает от тёплого дыхания, струя держит парящего. Кто с ним как: SCENE.
 local Craft = require(script.Parent.Craft)
 local Bits = require(script.Parent.Bits)

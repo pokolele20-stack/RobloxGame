@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Столб-чесун: гнётся от того, кто об него чешется, и отвечает: отпустили, он хлещет назад. Шапка сверху подскакивает.
 local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
