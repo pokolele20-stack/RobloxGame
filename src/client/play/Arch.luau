@@ -264,7 +264,7 @@ local function through(k: any, o: any, t: number, times: number): number?
 			k:glide(down, z.X, 0.3 * k.h, z.Z, yaw)
 			k:raw(function(now: number, own: { [string]: Vector3 })
 				if now > hit and now < down then
-					own.Body = V3(0, 0, 2 * pi * d * ease((now - hit) / (down - hit) / 0.94))
+					own.Body = V3(0, 0, Acts.lap(d * ease((now - hit) / (down - hit) / 0.94)))
 				end
 			end)
 			k:pose(go - 0.1, go + 0.12, down - 0.2, down, { fold = 0.5, spread = -0.2, ears = -0.8, tail = -0.2 })
