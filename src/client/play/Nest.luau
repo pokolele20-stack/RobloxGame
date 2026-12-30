@@ -528,6 +528,9 @@ end
 
 return {
 	nest = Bow.hurry(function(k: any): any
+		k.more = function(a: number, z: number) -- солома в шерсти
+			Acts.shed(k, a, z, "straw", 7)
+		end
 		k.lead = min(k.lead, 0.25)
 		k.long = k.full - k.lead
 		if k.fan then
