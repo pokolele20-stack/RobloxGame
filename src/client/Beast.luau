@@ -1555,7 +1555,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		local now = lift * h
 		a.raise = max(0, (a.raise or 0) - max(0, now - (a.liftWas or now)))
 		a.liftWas = now
-		body = V3(body.X, body.Y, body.Z * (1 - 0.8 * (a.level or 0)))
+		body = V3(body.X, body.Y * (1 - 0.35 * (a.level or 0)), body.Z * (1 - 0.8 * (a.level or 0)))
 	end
 	local sunk, rose = a.dip or 0, a.raise or 0
 	local lying = act ~= nil and (act.lie or 0) > 0.4 -- туловище на опоре: вес не на лапах, и лапы его не поднимают
@@ -1860,7 +1860,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			if act and act.over then -- под этой костью верх вещи, а не снег
 				local spot = shift * bone.Position
 				local up = if leg and act.under[leg.name] and not act.slope then act.under[leg.name] else act.over(spot.X, spot.Z)
-				if g.bend and up > y0 + 0.12 * h then -- хвост или хобот рядом с высокой вещью, а не на ней: он её не перелезает и тело за собой не тянет
+				if g.bend and up > y0 + 0.12 * h or g.beard then -- хвост или хобот рядом с высокой вещью, а не на ней: он её не перелезает и тело за собой не тянет. Борода свисает по вещи
 					up = 0
 				end
 				y0 -= up
@@ -2028,6 +2028,29 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			cast.mark += 1
 		end)
 	end
+	if act and act.face and not a.shape then -- засмотрелся вниз и опустил бивни или челюсть в снег: взгляд чуть выше
+		local chin = (a.chin or 0) * exp(-dt * 4)
+		for turn = 1, 2 do
+			if chin > 0.002 then
+				for _, x in kind.Head do
+					pose[x.name] = (pose[x.name] or ZERO) + V3(if turn == 1 then chin else chin - (a.chin or 0), 0, 0)
+				end
+				cast.mark += 1
+			end
+			a.chin = chin
+			if turn == 1 then
+				local deep = 0
+				local high = floor:VectorToObjectSpace(Vector3.yAxis)
+				for _, q in act.face do
+					deep = max(deep, (act.snow or 0) - dot(high, world(q[1]) * q[2]) - floor.Y - above)
+				end
+				if deep < 0.02 * h then
+					break
+				end
+				chin = min(0.45, chin + min(deep / (0.45 * h), 3 * dt))
+			end
+		end
+	end
 	if after then -- сцена двора: нос, лапа или щупальце ложатся точно на вещь
 		Reach.solve(after, rig, pose, at * floor, world, fresh, keep)
 		if act and keep then -- тянулся к вещи и ушёл бивнем или челюстью в снег: касается той же вещи повыше
@@ -2037,6 +2060,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				deep = max(deep, (act.snow or 0) - dot(high, world(q[1]) * q[2]) - floor.Y - above)
 			end
 			act.duck = clamp((act.duck or 0) * exp(-dt * 3) + deep * 0.6, 0, 0.3 * h)
+			if act.face and deep > 0.015 * h then -- и голову приподнимает: следующий кадр хобот дотянется уже от поднятой
+				a.chin = min(0.45, (a.chin or 0) + min(deep / (0.45 * h), 5 * dt))
+			end
 		end
 	end
 	local joints: { [string]: boolean }? = if haul or act or hunt or not fast then nil else b.joints

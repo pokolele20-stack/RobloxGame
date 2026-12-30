@@ -605,7 +605,7 @@ function K:notice(short: boolean?): number
 	return if short then 0.9 else 1.05
 end
 -- Дело сделано: отдача, взгляд на хозяина, шагом на место и мордой к вещи. from: с какой секунды свободен. Дольше секунды после главного мига не стоит: остаток времени сцена берёт себе в начало.
-function K:finish(from: number): number
+function K:finish(from: number, by: number?): number -- by: к какой секунде дойти, если времени с запасом (шаг спокойнее, но не вдвое)
 	local s = self:last()
 	local far, turn = V3(s[2], 0, s[3]).Magnitude, abs(Walk.wrap(s.yaw))
 	local t = from
@@ -618,6 +618,17 @@ function K:finish(from: number): number
 			t = t1 + max(0.35, far * 0.9 / (self.body.speed * 0.6) * 1.1)
 		end
 		table.insert(self.stops, { t, 0, 0, y = 0, yaw = s.yaw - Walk.wrap(s.yaw) })
+	end
+	if by and t < by and t > from then
+		local f = min(1.5, (by - from) / (t - from))
+		for i = #self.stops, 1, -1 do
+			local q = self.stops[i]
+			if q[1] <= from then
+				break
+			end
+			q[1] = from + (q[1] - from) * f
+		end
+		t = from + (t - from) * f
 	end
 	local calm = max(from + 0.8, t)
 	if turn < 1 then

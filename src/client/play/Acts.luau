@@ -309,7 +309,7 @@ function Acts.trumpet(k: any, call: number, hit: number)
 		for i = 1, 5 do
 			local late = hit - 0.1 + 0.05 * i
 			local wave = Kit.ring(now, late, 0.42 + 0.06 * i, 9 - i * 0.5, 2.6) * (1 - high)
-			out[`Trunk{i}`] = Vector3.new(wave + high * (if i == 1 then 0.95 else 0.42) + 0.05 * high * math.sin(now * 40 + i), 0, 0)
+			out[`Trunk{i}`] = (out[`Trunk{i}`] or Vector3.zero) + Vector3.new(wave + high * (if i == 1 then 0.95 else 0.42) + 0.05 * high * math.sin(now * 40 + i), 0, 0)
 		end
 	end)
 	k:pose(call - 0.12, call + 0.2, call + 0.6, call + 1.05, { neck = 0.32, head = 0.16, pitch = 0.05, jaw = -0.8, ears = 0.8, tail = 0.6 })
