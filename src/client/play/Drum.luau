@@ -399,7 +399,7 @@ local function trunks(k: any): any
 	local thick = 0.02 * k.h
 	k:touch("trunk", t - 0.4, t, t + 0.1, t + 0.46, function(now: number): Vector3
 		local e = ease((now - t - 0.1) / 0.26)
-		return V3(0, TOP + thick + 5 * e, near)
+		return V3(0, TOP + thick + 5 * e + 6 * ease((t - now) / 0.3), near) -- опускает сверху: подходя, не задевает обечайку
 	end, 0.9)
 	k:pose(t - 0.35, t - 0.05, t + 0.1, t + 0.35, { neck = -0.06, tilt = 0.18 * k.dir, ears = 0.4 })
 	k:look(t - 0.4, "thing", 0.5) -- вполглаза: опустит голову ниже, и бивни уйдут в снег
@@ -453,7 +453,7 @@ local function trunks(k: any): any
 				a += 1.35 * q[4] * hill(now, from + 0.5 * late, min(from + 0.2, q[1] - 0.3) + late, q[1] - 0.2 + 0.5 * late, q[1] - 0.06 + 0.5 * late) -- мягкий хобот догоняет замах на четверть секунды позже
 			end
 			a += 1.5 * hill(now, last + 0.12, last + 0.2, call + 0.5, call + 0.85) -- отдёрнул и так, задрав, трубит
-			a = max(a, 0.85 * hill(now, t - 0.3, t - 0.05, last + 0.3, last + 0.6)) -- между ударами не роняет: снизу он прошёл бы сквозь бочку
+			a = max(a, 1.1 * hill(now, t - 1, t - 0.6, last + 0.3, last + 0.6)) -- между ударами не роняет: снизу он прошёл бы сквозь бочку
 			out[`Trunk{i}`] = (out[`Trunk{i}`] or V3()) + V3(a * (if i == 1 then 0.95 else 0.42), 0, 0)
 		end
 	end)
