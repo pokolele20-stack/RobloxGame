@@ -12,6 +12,7 @@ local Rules = require(Shared.Yard)
 local Trek = require(Shared.Trek)
 local Walk = require(Shared.Walk)
 local P = require(script.Parent.Profile)
+Walk.trip = require(script.Parent.Trips)
 
 local Paths = {
 	now = function(): number -- проверки подставляют своё
@@ -40,6 +41,11 @@ function Paths.tracks(player: Player): { Walk.Track }
 	return if y then y.S.pets :: any else {}
 end
 
+function Paths.box(player: Player): StringValue? -- строка плана, её читает tools/test/paths.luau
+	local y = yards[player]
+	return if y then y.box else nil
+end
+
 local function building(y: Yard): boolean
 	return Paths.now() < y.edited + BUILD
 end
@@ -47,9 +53,10 @@ local function publish(y: Yard, now: number)
 	Walk.trim(y.S, now)
 	y.box.Value = Walk.write(y.S.pets :: any, now)
 end
-local function lives(S: Walk.State, role: string): Walk.Pet?
+-- Кто уходит, тот место ещё держит: заселишь другого раньше, и у роли станет два пути сразу.
+local function lives(S: Walk.State, role: string, now: number): Walk.Pet?
 	for _, a in S.pets do
-		if a.role == role and not a.away then
+		if a.role == role and not (a.away and a.acts[#a.acts].a < now - 3) then
 			return a
 		end
 	end
@@ -94,7 +101,7 @@ local function settle(player: Player, y: Yard, now: number, fill: boolean?)
 		end
 	end
 	for _, one in want do
-		if not lives(S, one.role) and not (not S.crowded[one.s] and Walk.add(S, one)) then
+		if not lives(S, one.role, now) and not (not S.crowded[one.s] and Walk.add(S, one)) then
 			for _, less in smaller(player, one.role, one.s) do
 				if not S.crowded[less.s] and Walk.add(S, less) then
 					break
@@ -131,11 +138,19 @@ Walk.rest = function()
 	end
 end
 local function plan(player: Player, y: Yard)
+	local due = math.huge -- с какой секунды план уже другой, а экраны этого ещё не знают
 	while y.goal do
-		y.S.t = math.max(y.S.t, clock(player) + (if y.hurry then 0.4 else 0.6)) -- раньше этой секунды план уже на экранах
+		local real = clock(player)
+		if real > due - 0.25 then -- считать ещё долго, а решённое вот-вот начнётся: отдаёт что есть
+			publish(y, real)
+			due = math.huge
+		end
+		y.S.t = math.max(y.S.t, real + (if y.hurry then 0.4 else 0.6)) -- раньше этой секунды план уже на экранах
+		due = math.min(due, y.S.t)
 		if not Walk.step(y.S, y.goal) then
 			local now = clock(player)
 			publish(y, now)
+			due = math.huge
 			y.goal, y.hurry = if y.goal < now + AHEAD / 2 and not building(y) then now + AHEAD else nil, false
 		end
 		if y.goal then
@@ -187,7 +202,7 @@ local function look(player: Player, y: Yard)
 	elseif real > y.retry then -- кому-то стало тесно и он ушёл
 		y.retry = real + 6
 		for _, one in Rules.home(y.home) do
-			if not lives(y.S, one.role) and not y.S.crowded[one.role] then
+			if not lives(y.S, one.role, now) and not y.S.crowded[one.role] then
 				first = function()
 					local many = #y.S.pets
 					settle(player, y, now, true)

@@ -8,7 +8,7 @@ local V3, CF = Vector3.new, CFrame.new
 local Life, Rig, Dec, Party = W.mod("YardLife"), W.mod("Rig"), W.mod("YardDecor"), W.mod("Party")
 local Play = W.mod("Play")
 local Walk, Decor, Rules = W.shared("Walk"), W.shared("Decor"), W.shared("Yard")
-local FLOOR, HZ = Rules.FLOOR, 60
+local FLOOR, HZ = Rules.FLOOR, if arg[1] == "reach" then 30 else 60
 local GROWN = 1.9
 local SOFT = { nest = 1.4, puff = 1.6, drift = 99, leaves = 99, pond = 99, snowball = 0.6, bush = 1.2, fir = 1.2, pup = 0.6 } -- на сколько сюда можно уйти: солома, зефир, снег, вода
 local mode, WHAT, WHO, SIZE = arg[1] or "check", arg[2] or "drum", arg[3] or "all", arg[4] or "both"
@@ -53,6 +53,7 @@ local function run(id, s, big, side, seed, eye, opt)
 	local a = 100 + seed * 0.35
 	local act = { act = Walk.act(id), a = a, b = a + long, cx = list[1].cx, cz = list[1].cz, x = px or mid.X, z = pz or mid.Z }
 	local track = { role = if big then "visit" else Rules.ROLE[s], s = s, m = "normal", g = "", n = 1, k = k, body = body, legs = {}, acts = { act }, x = x, z = z, w = w, from = 0 }
+	TIGHT = { track = track, thing = list[1] }
 	local yard = { base = CF(), plot = 1, player = who, pets = {}, by = {}, cue = function(name, _, power) if eye and opt.cue then opt.cue(name, power) end end, list = list, F = nil, L = nil, tracks = { track } }
 	for i = 1, if opt.full then 2 else 0 do -- в полном дворе ещё двое, у ограды
 		table.insert(yard.tracks, { role = "near" .. i, s = "night_panther", m = "normal", g = "", n = 1, k = 1, body = Walk.body("night_panther", 1), legs = {}, acts = {}, x = (2 * i - 3) * 24, z = 80, w = 0, from = 0 })
@@ -884,6 +885,111 @@ elseif mode == "where" then -- место зверя и место плана: w
 		local p, z = pet.at.Position, pet.track
 		if math.floor(t * HZ + 0.5) % 6 == 0 then print(string.format("%.2f из %.2f  зверь %.1f %.1f %.1f  план %.1f %.1f  далеко %.2f  %s", t, long, p.X, p.Y - FLOOR, p.Z, z.x, z.z, ((p - V3(z.x, p.Y, z.z))).Magnitude, (if pet.doing then "дело" else "-") .. (if pet.drop then " обрыв" else ""))) end
 	end, { late = late })
+elseif mode == "reach" then -- размах зверя в сцене каждой вещи: края тела, крыльев и мягкого от места, где он стоит. reach <вещь> <зверь> [small|grown|both] [стороны] [tight|pose]
+	-- tight: вокруг вещи и зверя нет ни клетки свободной, сцена берёт свой самый тесный вариант. Клетки: всё, кроме следа вещи и зверя.
+	local tight = arg[6] == "tight"
+	if tight then
+		local boxes = Walk.boxes
+		Walk.boxes = function(list)
+			local k = TIGHT
+			local out = boxes(list)
+			if not k then return out end
+			for _, t in list do if t.cx == 7 and t.cz == 9 then return out end end
+			local it, own = Decor.at(k.thing).Position, { Decor.size(k.thing.id, 0) }
+			table.clear(out)
+			for cz = 0, 27 do
+				local from
+				for cx = 0, 18 do
+					local x, z = (cx + 0.5) * 3.5 - 31.5, (cz + 0.5) * 3.5
+					local free = cx == 18 or math.abs(x - it.X) < own[1] * 1.75 and math.abs(z - it.Z) < own[2] * 1.75
+					for _, d in k.track.body.discs do
+						local px, pz = k.track.x + math.sin(k.track.w) * d[1], k.track.z + math.cos(k.track.w) * d[1]
+						free = free or math.max(0, math.abs(px - x) - 1.75) ^ 2 + math.max(0, math.abs(pz - z) - 1.75) ^ 2 < (d[2] + 0.3) ^ 2
+					end
+					if not free then from = from or cx elseif from then
+						table.insert(out, { x = (from + cx) * 1.75 - 31.5, z = z, hx = (cx - from) * 1.75, hz = 1.75, h = 20, i = 0 })
+						from = nil
+					end
+				end
+			end
+			return out
+		end
+	end
+	for _, s in pick(species, WHO) do
+		for _, id in pick(Decor.order, WHAT) do
+			for _, big in if SIZE == "small" or Walk.body(s, GROWN).mass > 11 then (if SIZE == "grown" then {} else { false }) elseif SIZE == "grown" then { true } else { false, true } do -- гости тяжелее не бывают
+				local m, kind = meshOf(s), {}
+				for i, b in m.bones do kind[i] = if SOFTS(m)[i] then 3 elseif string.find(b, "^Wing") or string.find(b, "^Fin") or string.find(b, "^Fluke") then 2 else 1 end
+				for _, side in string.split(arg[5] or "0,5", ",") do
+					side = tonumber(side)
+					local n = 0
+					local ok, why = pcall(run, id, s, big, side, side % 5, function(t, pet, item, long)
+						n += 1
+						if n % 3 ~= 0 or t < -0.4 or t > long + 1 then return end
+						pose(pet)
+						local k = pet.track
+						if arg[6] == "pose" then -- от самого зверя, где бы он в сцене ни был
+							local look = pet.at.LookVector
+							lab.span(1, pet.at.Position, math.atan2(-look.X, -look.Z), kind)
+						else
+							lab.span(1, V3(k.x, FLOOR, k.z), k.w, kind)
+						end
+					end, {})
+					if not ok then print("# сбой", s, id, why) end
+				end
+				print(string.format("размах|%s|%s|%s|%s", s, id, (if big then "вырос" else "мелкий") .. (if tight then "+тесно" elseif arg[6] == "pose" then "+поза" else ""), lab.span()))
+			end
+		end
+	end
+elseif mode == "trip" then -- куда зверь уходит от своего места за сцену в пустом дворе: ломаная из поз для плана (tools/lab/trip.py). trip <вещь> <зверь> [стороны|all] [shut]
+	W.mod("play/Kit").safe = function() return true end -- нужен полный ход, забор здесь ни при чём
+	local build = Play.act -- shut: тесная сцена, ей места вокруг нет совсем
+	Play.act = function(info) info.shut = arg[5] == "shut" return build(info) end
+	for _, s in pick(species, WHO) do
+		for _, id in pick(Decor.order, WHAT) do
+			local all = {}
+			for _, side in string.split(if arg[4] and arg[4] ~= "all" then arg[4] elseif Decor.items[id].front then "0,1,2,3,4" else "0,1,4,5", ",") do
+				local row = ""
+				if Decor.items[id].front then side = if side == "0" then 0 elseif side == "1" then 4 elseif side == "2" then 8 elseif side == "3" then 12 else 16 end -- пять поворотов у вещи с лицом
+				local _, _, w = stance(thingAt(id), Walk.body(s, 1), tonumber(side))
+				row = string.format("%d:", math.floor(w / (math.pi / 4) + 0.5) % 8)
+				local ok, why = pcall(run, id, s, false, tonumber(side), 0, function(t, pet, item, long)
+					if t < 0 then return end
+					local scene = pet.doing and pet.doing.scene
+					if not scene then return if t > 0.4 then false else nil end
+					if not scene.path then return false end
+					local at = {}
+					for q = 0, long, 0.1 do
+						local c = scene.path(q).at
+						local look = c.LookVector
+						table.insert(at, { c.X, c.Z, math.atan2(-look.X, -look.Z), c.Y })
+					end
+					local function thin(i, j) -- ломаная: ни одна поза не дальше 0,6 от неё
+						local a, b, far, k = at[i], at[j], 0, nil
+						for m = i + 1, j - 1 do
+							local u, d = (m - i) / (j - i), 0
+							local dx, dz = b[1] - a[1], b[2] - a[2]
+							local n = dx * dx + dz * dz
+							if n > 0.01 then u = math.clamp(((at[m][1] - a[1]) * dx + (at[m][2] - a[2]) * dz) / n, 0, 1) end
+							for c = 1, 4 do
+								local e = if c == 3 then Walk.wrap(at[m][3] - a[3] - Walk.wrap(b[3] - a[3]) * u) * 4 else (at[m][c] - a[c] - (b[c] - a[c]) * u) * (if c == 4 then 0.4 else 1)
+								d += e * e
+							end
+							if d > far then far, k = d, m end
+						end
+						if k and far > 0.36 then thin(i, k) row ..= string.format("%.1f %.1f %.2f %.1f;", table.unpack(at[k])) thin(k, j) end
+					end
+					thin(1, #at)
+					return false
+				end, { late = -0.04 })
+				if not ok then print("# сбой", s, id, why) end
+				table.insert(all, row)
+			end
+			print(string.format("ход%s|%s|%s|%s", if arg[5] == "shut" then "-" else "", s, id, table.concat(all, "|")))
+		end
+	end
+elseif mode == "yard" then -- двор целиком: tools/lab/yard.luau
+	lab.load(lab.read("tools/lab/yard.luau"), "=yard")()({ W = W, arg = arg, num = num, meshOf = meshOf, SOFTS = SOFTS, SOFT = SOFT, fall = fall, trinkets = function(id) WHAT = id trinkets() end })
 elseif mode == "strip" then
 	local s = pick(species, WHO)[1]
 	local from, to, step, view = num(7, 0), num(8, 99), num(9, 0.1), arg[10] or "side"

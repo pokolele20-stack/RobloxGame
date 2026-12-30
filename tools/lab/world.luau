@@ -97,5 +97,6 @@ local made = lab.load(lab.read("out/lab/models.luau"), "=models")
 for name, d in made() do build(d).Parent = Models end
 function World.mod(name: string): any return get("src/client/" .. name) end
 function World.shared(name: string): any return get("src/shared/" .. name) end
+function World.server(name: string): any return get("src/server/Game/" .. name) end
 World.Models, World.new = Models, new
 return World

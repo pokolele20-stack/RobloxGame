@@ -1486,7 +1486,7 @@ local function plain(pet: Pet, info: Play.Info): Play.Scene
 			table.insert(moves, { name = m[1], at = m[2] + 0.2 * (seed % 4), time = m[3], k = 0.8 * (m[4] or 1), dir = m[5] or dir })
 		end
 		return { moves = moves, look = { { 0, "thing", 0.9 } } }
-	elseif long < 3.4 or not info.thing then
+	elseif long < 3.4 or not info.thing and act == "look" then -- просто осматривается; остальные дела и без вещи играет: лёг, чистится
 		local name = if seed % 3 == 0 then "tilt" elseif seed % 3 == 1 then "look" else "yard_sniff"
 		return { moves = { { name = name, at = 0.3, time = min(1.6, long - 0.4), k = 0.8, dir = dir } }, look = { { 0, if seed % 3 == 0 then "owner" else "", 0.8 } } }
 	end
@@ -1635,10 +1635,7 @@ local function plan(yard: Yard, pet: Pet, act: Walk.Act, info: Play.Info): Ahead
 	return q
 end
 -- Следующее дело у вещи видно из плана: строит заранее, по кусочкам.
-local function ahead(yard: Yard, pet: Pet)
-	if pet.extra then
-		return
-	end
+local function ahead(yard: Yard, pet: Pet) -- и гостю: иначе его сцена у всех началась бы позже, чем у вошедшего посередине
 	for _, act in pet.track.acts do
 		if act.a > pet.c and act.a < pet.c + AHEAD then
 			if act.cx < 0 then
