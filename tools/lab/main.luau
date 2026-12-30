@@ -50,6 +50,11 @@ local function run(id, s, big, side, seed, eye, opt)
 	local act = { act = Walk.act(id), a = a, b = a + long, cx = list[1].cx, cz = list[1].cz, x = px or mid.X, z = pz or mid.Z }
 	local track = { role = if big then "visit" else Rules.ROLE[s], s = s, m = "normal", g = "", n = 1, k = k, body = body, legs = {}, acts = { act }, x = x, z = z, w = w, from = 0 }
 	local yard = { base = CF(), plot = 1, player = who, pets = {}, by = {}, cue = function(name, _, power) if eye and opt.cue then opt.cue(name, power) end end, list = list, F = nil, L = nil, tracks = { track } }
+	if opt.near then -- сосед стоит за вещью, боком к ней: near= от середины вещи до его середины
+		local away = (mid - V3(x, 0, z)) * V3(1, 0, 1)
+		local p = mid + away.Unit * opt.near
+		table.insert(yard.tracks, { role = "near", s = "night_panther", m = "normal", g = "", n = 1, k = 1, body = Walk.body("night_panther", 1), legs = {}, acts = {}, x = p.X, z = p.Z, w = math.atan2(away.X, away.Z) + math.pi / 2, from = 0 })
+	end
 	Dec.update(1 / HZ, true) Dec.update(1 / HZ, true)
 	local pet
 	if big then
@@ -425,6 +430,7 @@ for i = #arg, 1, -1 do
 	local k, v = string.match(arg[i], "^(%a+)=([%d.]+)$")
 	if k then
 		table.remove(arg, i)
+		if k == "near" then HOW.near = tonumber(v) continue end
 		HOW[if k == "late" then "late" else "cut"] = tonumber(v)
 		HOW.pat = k == "pat" or nil
 	end
@@ -588,6 +594,7 @@ elseif mode == "strip" then
 				mid = thing + V3(0, math.max(body.tall, it.h) * 0.4, 0)
 				span = math.max(math.max(it.w, it.d) * 3.5 + body.nose + body.back, it.h * 1.6)
 			end
+			mid += V3(0, num(15, 0), 0) -- камера выше: кто прыгает, не срезан
 			cam = CFrame.lookAt(mid + dir.Unit * span * 1.55 * num(14, 1.25), mid)
 		end
 		local ride = tonumber(string.match(view, "^f(%-?%d+)$")) -- f75: то же, но камера едет вместе со зверем, он на полкадра
@@ -602,7 +609,7 @@ elseif mode == "strip" then
 		lab.shoot(TW * (i % COL), TH * (i // COL), TW, TH, cam, 38, FLOOR, mid)
 		table.insert(tags, string.format("%.2f%s", t, cue)) cue = ""
 		i += 1
-	end, { cue = function(name) cue ..= " " .. name end, cut = HOW.cut, pat = HOW.pat, late = HOW.late })
+	end, { cue = function(name) cue ..= " " .. name end, cut = HOW.cut, pat = HOW.pat, late = HOW.late, near = HOW.near })
 	lab.save("out/lab/strip.ppm")
 	lab.write("out/lab/strip.txt", `{TW} {TH} {COL}\n{WHAT} {s} {SIZE} сторона {num(5, 0)} зерно {num(6, 0)}\n` .. table.concat(tags, "\n"))
 end

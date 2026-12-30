@@ -4,6 +4,7 @@ local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
 local Acts = require(script.Parent.Acts)
 local Touch = require(script.Parent.Touch)
+local Lie = require(script.Parent.Lie)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
 local pi, min, max, sin, cos, abs, clamp, sqrt, exp = math.pi, math.min, math.max, math.sin, math.cos, math.abs, math.clamp, math.sqrt, math.exp
 local ease, hill = Kit.ease, Kit.hill
@@ -172,7 +173,7 @@ local function knead(k: any, den: boolean): any?
 	local fore = k:front(d)
 	local L = hind - fore.a.Z
 	local high = if den then 6.3 else 5.6
-	local r = if den then 5.5 else 4.75
+	local r = if den then 6 else 4.75
 	local tilt = clamp(math.asin(clamp((high - 0.25 * len) / L, 0, 0.8)), 0.4, 0.82)
 	local z = c.Z + r + 0.3 * len + L * cos(tilt) - hind + 0.3
 	local far = max(z, c.Z + outside(k, if den then WALL else FLOOR, 0) + 0.11 * h) -- на четырёх лапах морда ещё снаружи
@@ -197,22 +198,25 @@ local function knead(k: any, den: boolean): any?
 	for i = 1, n do
 		table.insert(list, { up + pace * (i - 0.4), if i % 2 == 0 then d else -d, 0.6 + 0.4 * i / n })
 	end
+	local deep = if den then 0.09 else 0.31
 	table.insert(o.body.layers, function(now: number): (CFrame, Vector3)
 		local side = k.thing:VectorToObjectSpace(V3(1, 0, 0))
 		local cf = lever(o.p, 0.9 * o.r, 0.05 * hill(now, up - 0.08, up + 0.15, off - 0.05, off + 0.1))
 		local s = 0
-		for _, q in list do
-			local w = q[3] * hill(now, q[1] - 0.1, q[1] + 0.04, q[1] + 0.1, q[1] + 0.34)
+		for _, q in list do -- продавил на треть, отпустил: выпрыгнула выше, чем была
+			local u = now - q[1]
+			local w = q[3] * (if u < 0.08 then ease((u + 0.1) / 0.18) else cos(13 * (u - 0.08)) * exp(-4.5 * (u - 0.08)))
 			cf *= lever(side, 0.9 * o.r, 0.055 * q[2] * w)
-			s += 0.05 * w
+			s += deep * w
 		end
+		s = clamp(s, -0.16, 1.1 * deep)
 		return cf, V3(1 + 0.3 * s, 1 - s, 1 + 0.3 * s)
 	end)
 	for s, name in { [1] = "R", [-1] = "L" } do
 		local l = k:front(s)
 		busy[l] = true
 		local spot = follow(k, o, k.thing:VectorToObjectSpace(V3(1.5 * s, 0, r)) + V3(0, high, 0))
-		local points: { any } = { { up - 0.16, V3(c.X + 1.5 * s, high + 0.3 * len, c.Z + r + 0.35 * len), -0.8 }, { up + 0.02 * s, spot, -0.5, hit = true } }
+		local points: { any } = { { up - 0.16, V3(c.X + 1.5 * s, high + 0.3 * len, c.Z + (if den then 7.4 + 0.25 * len else r + 0.35 * len)), -0.8 }, { up + 0.02 * s, spot, -0.5, hit = true } }
 		for _, q in list do
 			if q[2] == s then
 				table.insert(points, { q[1] - 0.26, spot, -0.5 })
@@ -223,7 +227,7 @@ local function knead(k: any, den: boolean): any?
 			end
 		end
 		table.insert(points, { off, spot, -0.5 })
-		table.insert(points, { off + 0.2, V3(c.X + 1.2 * s, high * 0.75, c.Z + o.r + 0.5 * len), -0.5 })
+		table.insert(points, { off + 0.2, V3(c.X + 1.2 * s, high * (if den then 0.95 else 0.75), c.Z + o.r + (if den then 1.1 else 0) + 0.5 * len), -0.5 })
 		k:paw(l, ready + 0.3, down + 0.03, points)
 	end
 	k:wait(off - 0.05)
@@ -234,7 +238,7 @@ local function knead(k: any, den: boolean): any?
 	o.kick(up, 0.5)
 	for i, q in list do
 		k:cue(q[1], "peck", 0.25)
-		k:pose(q[1] - 0.12, q[1] + 0.04, q[1] + 0.1, q[1] + 0.32, { roll = -0.05 * q[2], chestY = 0.09 * q[2], tilt = 0.12 * q[2] })
+		k:pose(q[1] - 0.12, q[1] + 0.06, q[1] + 0.1, q[1] + 0.32, { pitch = if den then 0 else -0.14 * q[3], lift = if den then 0 else -0.04 * q[3], roll = -0.05 * q[2], chestY = 0.09 * q[2], tilt = 0.12 * q[2] })
 		o.kick(q[1], 0.12)
 		if den then
 			o.ear(q[1] - 0.05, q[1] + 0.05, q[1] + 0.12, q[1] + 0.3, 0.35, if q[2] > 0 then 1 else 2)
@@ -248,6 +252,9 @@ local function knead(k: any, den: boolean): any?
 	-- Оттолкнулся: вещь кивнула прочь и назад, снег съехал на нос.
 	o.lean(off + 0.02, V3(0, 0, -1), 0.17, 9, 2.6)
 	o.kick(off + 0.05, 0.9)
+	if not den then -- распрямился пружиной и подпрыгнул
+		o.thud(o.body.hop(off + 0.08, 0.9), 0.5)
+	end
 	o.slide(off + 0.3, c.Z + r)
 	k:cue(down, "thud", 0.5)
 	k:pose(down - 0.05, down + 0.1, down + 0.2, down + 0.5, { lift = -0.06, neck = 0.14, shut = 1, ears = -0.7 })
@@ -272,6 +279,7 @@ local function rub(k: any, den: boolean): any?
 	local t = k:notice(true)
 	local on = k:spin(t - 0.1, x, z + 0.9, yaw)
 	on = k:go(on, x, z - 0.2, yaw, 0.8)
+	k:look(on - 0.5, "", 0) -- стоит боком: взгляд на вещь сунул бы морду в неё
 	local w = 2 * pi * (if k.kind == "heavy" then 0.95 else 1.25)
 	local lean = max(on + 1.3, k.long - 2)
 	local off = lean + 0.6
@@ -303,9 +311,9 @@ local function rub(k: any, den: boolean): any?
 	-- Навалился всем весом, вещь спружинила и отодвинула его.
 	k:pose(lean - 0.1, lean + 0.35, off - 0.02, off + 0.12, { roll = -0.13 * d, neck = 0.24, lift = -0.03 })
 	k:go(lean, x, z - 0.5, yaw, 0.7)
-	local back = Acts.room(k, x, z, 0, 1.2 + 0.05 * k.h)
+	local back = Acts.room(k, x, z, 0, max(1.2 + 0.05 * k.h, c.Z + outside(k, if den then WALL else FLOOR, 0) + 0.3 - z)) -- морда на развороте не метёт по стене
 	k:wait(off)
-	k:skid(off, 0.42, x, z + back, yaw)
+	k:skid(off, max(0.42, back / 9), x, z + back, yaw)
 	o.lean(off, V3(0, 0, 1), 0.2, 9, 2.4)
 	o.kick(off, 1)
 	o.slide(off + 0.15, c.Z + o.r)
@@ -315,7 +323,7 @@ local function rub(k: any, den: boolean): any?
 	if den then
 		o.ear(off - 0.1, off, off + 0.5, off + 0.9, -0.3)
 	end
-	k:look(off + 0.1, "thing", 0.9)
+	k:look(off + 1, "thing", 0.9)
 	k:finish(off + 0.6)
 	return Bow.done(k)
 end
@@ -399,10 +407,10 @@ local function perch(k: any, den: boolean): any?
 		end
 		o.ear(go + k.body.sink - 0.12, go + k.body.sink, go + k.body.sink + 0.05, go + k.body.sink + 0.4, -0.8)
 	end
-	local down = k:descend(go, if k.kind == "bird" then 1 else 1.4 + 0.06 * h)
+	local down = k:descend(go, if k.kind == "bird" then 1 + (if den and k.body.tail < 7 then 0.4 * k.body.tail else 0) else 1.4 + 0.06 * h)
 	k.closes[1][3], k.closes[1][4] = down - 0.3, down
 	o.lean(go + k.body.sink, V3(0, 0, -1), 0.13, 10, 2.8)
-	k:pose(go + k.body.sink, go + k.body.sink + 0.2, down - 0.15, down + 0.2, { spread = 1, beat = 0.7, arms = 0.8, tail = 0.5, ears = 0.6 })
+	k:pose(go + k.body.sink, go + k.body.sink + 0.2, down - 0.15, down + 0.2, { spread = 1, beat = 0.7, arms = 0.8, tail = 0, ears = 0.6 })
 	k:cue(down, "thud", 0.5)
 	k:finish(down + 0.4)
 	return Bow.done(k)
@@ -662,11 +670,12 @@ local function flip(k: any): any?
 	if not Acts.near(k, x, z, 3) then
 		return nil
 	end
-	local t = k:notice(true)
-	local a = Acts.walk(k, t, x, z, 1, 0.9, 0) + 0.5
+	local t = min(0.3, k:notice(true))
+	local a = Acts.walk(k, t, x, z, 1.1, 0.8, 0) + 0.38
 	local n = if k.full > 6.3 then 3 else 2
+	local free = Acts.vacant(k, { { c.X, c.Z, 7.4 } }, 1.4) -- на сальто нужен круг больше самого шатра
 	local lifts = {}
-	for i = 1, n - 1 do -- поддел край: встал на дыбы и шлёпнулся
+	for i = 1, if free then n - 1 else n do -- поддел край: встал на дыбы и шлёпнулся
 		table.insert(lifts, { a, 0.14 + 0.13 * i })
 		toss(k, o, a, "nose", goal, 1.2, 0.6 + 0.15 * i)
 		local fall = 0.5 + 0.1 * i
@@ -674,9 +683,11 @@ local function flip(k: any): any?
 		k:pose(a + fall - 0.03, a + fall + 0.05, a + fall + 0.1, a + fall + 0.3, { neck = -0.06, shut = 0.8, ears = -0.5, lift = -0.03 })
 		a += fall + 0.5
 	end
-	local big = a + 0.05
+	local big = if free then a + 0.05 else 1e3
 	local time = Acts.time(4.6)
-	toss(k, o, big, "nose", goal, 2.4, 1.2)
+	if free then
+		toss(k, o, big, "nose", goal, 2.4, 1.2)
+	end
 	table.insert(o.body.layers, function(now: number): (CFrame, Vector3)
 		for _, q in lifts do
 			local u = (now - q[1]) / (0.4 + q[2])
@@ -690,12 +701,14 @@ local function flip(k: any): any?
 		end
 		return CFrame.identity, Vector3.one
 	end)
-	local land = big + time
-	o.kick(big, 1.2)
-	o.thud(land, 1)
-	o.lean(land + 0.02, V3(0, 0, -1), 0.12, 12, 3)
-	k:look(big, "", 0)
-	k:pose(big + 0.1, big + 0.3, land - 0.25, land, { neck = 0.42, head = 0.2, pitch = 0.12, ears = 0.8, jaw = -0.4, flash = 0.5 })
+	local land = if free then big + time else a - 0.5
+	if free then
+		o.kick(big, 1.2)
+		o.thud(land, 1)
+		o.lean(land + 0.02, V3(0, 0, -1), 0.12, 12, 3)
+		k:look(big, "", 0)
+		k:pose(big + 0.1, big + 0.3, land - 0.25, land, { neck = 0.42, head = 0.2, pitch = 0.12, ears = 0.8, jaw = -0.4, flash = 0.5 })
+	end
 	local down = Acts.startle(k, land + 0.02, 0.7)
 	if k.joke then -- шатёру понравилось: подпрыгнул сам и поклонился
 		local up = o.hop(down + 0.35, 1.6)
@@ -703,7 +716,16 @@ local function flip(k: any): any?
 		down = up
 	end
 	k:look(down, "thing", 0.95)
-	k:finish(down + 0.45)
+	-- Сам не ожидал: сел, смотрит на шатёр, на хозяина и снова на шатёр.
+	local up = max(down + 0.7, k.long - 0.75)
+	if up - down > 0.75 and #k.legs > 0 and not k.air then
+		Lie.rump(k, down + 0.04, down + 0.3, up - 0.35, up, 0.38)
+		k:pose(down + 0.2, down + 0.4, up - 0.4, up - 0.1, { jaw = -0.35, ears = 0.8, neck = 0.12, flash = 0.4 })
+		k:curve(down + 0.25, up - 0.2, "tilt", function(now: number): number
+			return 0.3 * d * sin(4.6 * (now - down - 0.25)) * hill(now, down + 0.25, down + 0.45, up - 0.4, up - 0.2)
+		end)
+	end
+	k:finish(up)
 	return Bow.done(k)
 end
 -- Великан: подбросил, поймал на макушку и показывается хозяину королём. Шатёр съехал на глаза, стряхнул его на место.
@@ -714,7 +736,11 @@ local function hat(k: any): any?
 	local tent = k.kind == "tent"
 	local tool = if tent then "tentAR" elseif arm then "armR" elseif k:has("trunk") then "trunk" else "nose"
 	local goal = V3(c.X, if k:has("trunk") then 4.2 else 4.4, c.Z + EDGE + 0.1)
-	local x, z = Acts.stand(k, tool, goal, 0, 10.4, 0.88)
+	local x, z = Acts.stand(k, tool, goal, 0, 10.4, if k.s == "star_anomalocaris" then 0.99 else 0.88)
+	local head2 = z - k.body.nose * 0.7
+	if not Acts.vacant(k, { { c.X, c.Z, 7.4 }, { x, (c.Z + head2) / 2, 5.6 }, { x, head2, 5.6 } }, 2) then -- летит над соседом: не бросает
+		return nil
+	end
 	local t = k:notice(true)
 	local a = Acts.walk(k, t, x, z, 1, 0.9, 0) + 0.5
 	toss(k, o, a, tool, goal, 0.16 * h, 1)
@@ -723,7 +749,7 @@ local function hat(k: any): any?
 	local crown = Touch.crown(k)
 	local base = (k.rig.nodes[k.rig.index[crown[1]]] :: any).home + crown[2]
 	local over = Touch.clear(k, base, V3(0, 1, 0), 1.3, 0.8 * h) - 1.5
-	local lift = if tent then over + 0.16 * h else over
+	local lift = if tent then over + 0.06 * h else over
 	local on = a + 0.95
 	local shake = max(on + 2, k.long - 1.75)
 	local back = 0.75
@@ -857,6 +883,17 @@ local function giggle(k: any, o: Home, a: number, b: number, amp: number)
 		return A(0, 0, 0.03 * sin(19 * (now - a)) * w), V3(1 - 0.6 * s, 1 + s, 1 - 0.6 * s)
 	end)
 end
+-- Щёки: шлёпнулся, его развело вширь и качнуло на сторону.
+local function cheeks(o: Home, at: number, power: number, side: number)
+	table.insert(o.body.layers, function(now: number): (CFrame, Vector3)
+		local u = now - at
+		if u <= 0 then
+			return CFrame.identity, Vector3.one
+		end
+		local w = 0.13 * power * sin(17 * u) * exp(-4.5 * u)
+		return A(0, 0, 0.055 * side * power * sin(12 * u) * exp(-3.5 * u)), V3(1 + w, 1 - 0.8 * w, 1 + 0.6 * w)
+	end)
+end
 -- Парящий дует и щекочет ухо, домик терпит и подпрыгивает.
 local function tickle(k: any): any?
 	local o = home(k, true)
@@ -871,7 +908,10 @@ local function tickle(k: any): any?
 	local tool = if tents then "tentAL" else "nose"
 	local _, z = Acts.stand(k, tool, V3(goal.X, 5, c.Z + 5.2), 0, 11, 0.9)
 	local lift = max(0, goal.Y - 0.6 - k:now("nose").Y)
-	z = max(z, c.Z + outside(k, WALL, lift, { "Tent" }))
+	z = max(z, c.Z + outside(k, WALL, lift, { "Tent" }), c.Z + outside(k, WALL, lift - 1.9, { "Tent" }))
+	if k.s == "crystal_dragon" then -- усы длиннее морды и летят вперёд
+		z += 2.5
+	end
 	goal = V3(goal.X, goal.Y, max(goal.Z, z + k:now(tool).Z - 0.12 * h)) -- дует издали, если ближе не подплыть
 	local t = k:notice(true)
 	k:wait(t)
@@ -898,11 +938,11 @@ local function tickle(k: any): any?
 	k:look(a, "", 0)
 	local boom = a + 0.35 + pace * n
 	o.ear(boom - 0.3, boom - 0.05, boom + 0.35, boom + 0.8, -0.5)
-	o.hop(boom, 1.9)
+	o.hop(boom + 0.1, 1.4)
 	k:cue(boom, "sneeze", 0.6)
 	o.slide(boom + 0.05, c.Z + 5)
 	Touch.burst(k, boom, V3(c.X, 9.5, c.Z + 1), "snow", 12, 1.6)
-	local down = Acts.startle(k, boom + 0.04, 1)
+	local down = Acts.startle(k, boom - 0.03, 1.2)
 	k:look(down, "thing", 0.95)
 	k:finish(down + 0.3)
 	return Bow.done(k)
@@ -930,20 +970,45 @@ local function butt(k: any): any?
 	k:snow(hit + 0.02, V3(c.X, 5, c.Z + 5), 2, 0.8)
 	k:look(hit + 0.1, "thing", 0.95)
 	k:pose(hit + 0.15, hit + 0.35, hit + 0.55, hit + 0.75, { neck = 0.16, tilt = 0.28 * k.dir, ears = 0.8 })
-	-- Домик присел, набрал и ткнул его стеной.
+	-- Домик присел, набрал и ткнул его стеной. Тот отступил на полшага и ждёт.
 	local s = hit + 0.95
+	local was = k:last()
+	k:go(hit + 0.25, was[2], was[3] + Acts.room(k, was[2], was[3], 0, 1.5), 0, 1.6)
+	local after = k:last()
+	local free = Acts.room(k, after[2], after[3], 0, 1.6 + 0.2 * h) -- сзади тесно: и тычок слабее
+	local shove = clamp(free / 2, 0.1, 1)
 	table.insert(o.body.layers, function(now: number): (CFrame, Vector3)
 		local wind, out = hill(now, s - 0.5, s - 0.15, s - 0.1, s + 0.05), hill(now, s - 0.08, s + 0.04, s + 0.1, s + 0.5)
-		return lever(o.p, 5, 0.17 * out - 0.1 * wind) * CF(o.p * (1.1 * out)), V3(1 + 0.05 * wind, 1 - 0.09 * wind + 0.04 * out, 1 + 0.05 * wind)
+		return lever(o.p, 5, 0.18 * shove * out - 0.12 * wind) * CF(o.p * (0.9 * shove * out)), V3(1 + 0.05 * wind, 1 - 0.09 * wind + 0.04 * out, 1 + 0.05 * wind)
 	end)
 	o.ear(s - 0.5, s - 0.2, s + 0.05, s + 0.3, 0.6)
 	o.ear(s + 0.15, s + 0.3, s + 1, s + 1.4, -0.35)
 	k:cue(s + 0.02, "thud", 0.8)
 	k:snow(s + 0.05, V3(c.X, 0.1, c.Z + 5), 3, 0.7)
-	local stop = Acts.recoil(k, s + 0.02, 2 + 0.05 * h)
-	giggle(k, o, s + 0.6, s + 1.3, 0.8)
-	k:pose(stop, stop + 0.15, stop + 0.4, stop + 0.7, { ears = 0.9, neck = 0.2, flash = 0.5, tilt = -0.2 * k.dir })
-	k:finish(stop + 0.5)
+	o.kick(s, 0.8)
+	cheeks(o, o.hop(s - 0.06, 0.7), 1.1, k.dir)
+	-- Отлетел на шаг и сел на хвост. Домик трясётся от смеха.
+	local w = k:last()
+	local far = free
+	local stop = k:skid(s - 0.02, max(0.45, far / 7), w[2], w[3] + far, 0)
+	k:cue(s + 0.05, "skid", 0.7)
+	k:pose(s, s + 0.1, stop - 0.1, stop + 0.2, { ears = 0.9, neck = 0.18, jaw = -0.4 })
+	local up = max(stop + 1.1, k.long - 0.75)
+	if k.air then
+		up = stop + 0.4
+	else
+		Lie.rump(k, s + 0.12, stop, up - 0.4, up, 0.45)
+		k:cue(stop, "thud", 0.6)
+		k:pose(stop + 0.05, stop + 0.2, up - 0.5, up - 0.2, { ears = 0.8, neck = 0.1, flash = 0.4 })
+		k:curve(stop + 0.1, up - 0.3, "tilt", function(now: number): number
+			return 0.28 * k.dir * sin(4.4 * (now - stop - 0.1)) * hill(now, stop + 0.1, stop + 0.4, up - 0.6, up - 0.3)
+		end)
+	end
+	for q = s + 0.75, up - 0.4, 0.85 do
+		giggle(k, o, q, q + 0.7, 1)
+		o.ear(q, q + 0.1, q + 0.35, q + 0.6, -0.4)
+	end
+	k:finish(up)
 	return Bow.done(k)
 end
 -- Рука: тук, тук, тук. Послушал. Домик постучал в ответ сам собой.
@@ -990,10 +1055,13 @@ local function knock(k: any): any?
 	k:pose(hush, hush + 0.25, hush + 0.7, hush + 0.95, { tilt = 0.42 * d, neck = 0.05, ears = 0.8, slide = -0.03 })
 	local r = hush + 0.8
 	local down = r
-	for i = 0, 2 do -- тот же стук, только подпрыгивает сам
-		down = o.hop(r + 0.3 * i, 0.5 + 0.25 * i)
-		k:cue(r + 0.3 * i, "tok", 0.9)
-		o.ear(r + 0.3 * i, r + 0.05 + 0.3 * i, r + 0.1 + 0.3 * i, r + 0.25 + 0.3 * i, -0.45)
+	for i = 0, 2 do -- тот же стук, только подпрыгивает сам: щёки и уши болтаются
+		local q = r + 0.38 * i
+		down = o.hop(q, 0.7 + 0.15 * i)
+		k:cue(q, "tok", 0.9)
+		o.kick(q, 0.7)
+		o.ear(q, q + 0.08, q + 0.14, q + 0.34, -0.95)
+		cheeks(o, down, 0.9 + 0.15 * i, if i % 2 == 0 then d else -d)
 	end
 	local back = Acts.startle(k, r + 0.08, 0.9)
 	giggle(k, o, down + 0.1, down + 0.9, 0.9)
@@ -1010,6 +1078,9 @@ local function rest(k: any): any?
 	-- Хобот и руки гладят по макушке, у остальных ложится подбородок.
 	local tool = if k:has("trunk") then "trunk" elseif k:has("armR") and k.kind ~= "low" and k.kind ~= "hop" and k.s ~= "candy_hippocampus" and k.s ~= "yeti_king" then "armR" elseif k.kind == "tent" then "tentAR" else "chin"
 	local pat = tool ~= "chin"
+	if pat then -- звенья толще кончика
+		goal = V3(c.X, 10.3 + 0.05 * h, c.Z + 2.4)
+	end
 	if tool == "chin" then -- борода, гребни и бивни ложатся первыми
 		local chin, low = k:tip("chin"), 0
 		for _, q in Touch.home(k, { "Leg", "Body", "Tail", "Chest", "Wing", "Arm", "Fin" }) do
@@ -1017,37 +1088,52 @@ local function rest(k: any): any?
 				low = max(low, chin.Y - q.Y)
 			end
 		end
-		goal += V3(0, 0.7 * min(low, 3.5), 0)
+		goal += V3(0, 0.9 * min(low, 4.5), 0)
 	end
 	local up = if k.air then max(0, 10.6 - k:now(if pat then "brow" else "chin").Y) else 0
 	local x, z = Acts.stand(k, tool, if up > 0 then V3(goal.X, k:now(tool).Y, goal.Z) else goal, 0, if up > 0 then 1 else 9.6, 0.92)
-	z = max(z, c.Z + outside(k, WALL, up, { "Head", "Jaw", "Trunk", "Tusk", "Horn", "Arm", "Whisk", "Beard", "Tent" }))
+	z = max(z, c.Z + outside(k, WALL, up, { "Head", "Jaw", "Trunk", "Tusk", "Horn", "Arm", "Whisk", "Beard", "TentA" }))
 	local t = k:notice(true)
-	-- Сперва встал поодаль и поднял голову, потом шагнул и опустил её на крышу.
+	local boom = 99
+	k:look(t, "", 0) -- взгляд на вещь клонил бы рога в стену
+	-- Борода и усы не протыкают крышу: стелются по ней вперёд и в стороны.
+	k:raw(function(now: number, out: { [string]: Vector3 })
+		local w = hill(now, t + 0.2, t + 0.7, boom + 1.5, boom + 2)
+		if w > 0 then
+			out.Beard = V3(-1.3 * w, 0, 0)
+		end
+	end)
+	-- Сперва встал поодаль и поднял голову выше крыши, потом шагнул и опустил её.
 	local far = max(z, c.Z + outside(k, WALL, -0.06 * h))
 	local a = Acts.walk(k, t, x, far, 1.2, 0.8, 0)
-	k:pose(a - 0.5, a - 0.05, a + 0.35, a + 0.7, { neck = 0.34, head = 0.1, ears = 0.4, pitch = 0.05 })
-	if up > 0 then
-		k:glide(a + 0.6, x, up, z, 0)
-		a += 0.75
+	local rise = a - 0.2
+	if up > 0 then -- сперва всплыл, потом над крышу: лапы не цепляют
+		k:glide(a + 0.35, x, up, far, 0)
+		k:glide(a + 0.85, x, up, z, 0)
+		a += 1.05
 	else
-		a = max(Acts.walk(k, a, x, z, 1, 0.6, 0), a + 0.35) + 0.4
+		k:wait(a + 0.15)
+		a = max(Acts.walk(k, a + 0.15, x, z, 1, 0.6, 0), a + 0.5) + 0.35
 	end
 	local itch = max(a + 1.1, k.long - 2.6)
-	local boom = itch + 0.6
+	boom = itch + 0.8
 	local down = 1.5
 	local function weigh(now: number): number
-		return hill(now, a - 0.04, a + 0.45, itch + 0.45, itch + 0.6)
+		return hill(now, a - 0.04, a + 0.45, itch + 0.64, itch + 0.86)
 	end
 	table.insert(o.body.layers, function(now: number): (CFrame, Vector3)
 		local s = (down / 10.4) * weigh(now) + 0.012 * sin(3.4 * (now - a)) * weigh(now)
 		local purr = 0.008 * sin(42 * now) * hill(now, a + 0.4, a + 0.7, itch, itch + 0.2)
 		return A(0, 0, purr), V3(1 + 0.6 * s, 1 - s, 1 + 0.6 * s)
 	end)
-	k:touch(tool, a - 0.6, a, itch + 0.42, itch + 0.62, function(now: number): Vector3
-		local s = if pat then sin(4.2 * (now - a)) else 0
-		return goal - V3(0, down * weigh(now), 0) + V3(1.7 * s, 0.35 * (1 - abs(s)), 0) + V3(0, 1.6 * ease((a - now) / 0.4), 0.8 * ease((a - now) / 0.4))
-	end, 0.9)
+	local free = if k.air then k:now(tool) else k:tip(tool)
+	-- Морда едет вместе с телом: над крышей высоко, ложится только в середине, на чихе взлетает и уходит назад поверху.
+	k:touch(tool, rise, rise + 0.4, boom + 0.55, boom + 0.95, function(now: number): Vector3
+		local s = if pat then sin(4.2 * (now - a)) * hill(now, a, a + 0.3, itch, itch + 0.3) else 0
+		local over = max(ease((a - now) / 0.35), ease((now - boom + 0.16) / 0.16))
+		local own = k.path(now).at * free
+		return (goal + V3(1.7 * s, 0.35 * (1 - abs(s)) - down * weigh(now), 0)):Lerp(V3(own.X, max(own.Y, goal.Y + 2.2 + 0.05 * h), own.Z), over)
+	end, 1)
 	o.ear(a - 0.05, a + 0.12, a + 0.5, a + 0.9, 0.8)
 	k:cue(a, "thud", 0.4)
 	k:look(a - 0.2, "", 0)
@@ -1059,15 +1145,18 @@ local function rest(k: any): any?
 	local tall = k:tip("chin").Y - 10.3
 	if not pat and tall > 3 then -- высокий: нагибается всем телом
 		local w = min(1, (tall - 3) / 5)
-		k:pose(a - 0.6, a, itch + 0.3, itch + 0.6, { neck = -0.4 * w, pitch = -0.1 * w, lift = -0.05 * w })
+		k:pose(a - 0.3, a, itch + 0.3, itch + 0.6, { neck = -0.4 * w, pitch = -0.1 * w, lift = -0.05 * w })
 	end
 	for i = 0, 3 do -- ухо щекочет нос
 		o.ear(itch - 0.5 + 0.2 * i, itch - 0.43 + 0.2 * i, itch - 0.4 + 0.2 * i, itch - 0.3 + 0.2 * i, -0.6)
 	end
-	boom = Acts.sneeze(k, itch - 0.05, 1.7)
+	Acts.sneeze(k, boom - 0.85, 1.7)
+	if k.air then -- без шеи чихает всем телом: клюёт не вниз, а вперёд
+		k:pose(boom - 0.12, boom - 0.02, boom + 0.15, boom + 0.45, { pitch = 0.24 })
+	end
 	o.ear(boom, boom + 0.05, boom + 0.3, boom + 0.8, 1)
 	o.lean(boom + 0.02, V3(0, 0, -1), 0.2, 8, 2.4)
-	local land = o.hop(boom + 0.12, 1.8)
+	local land = o.hop(boom + 0.3, 1.2)
 	Touch.burst(k, boom + 0.02, V3(c.X, 10, c.Z + 2), "snow", 14, 1.8)
 	-- Отдача уносит морду с крыши: стоит уже там, откуда подходил.
 	local back = far + Acts.room(k, x, far, 0, 1.4 + 0.12 * h)
@@ -1077,7 +1166,7 @@ local function rest(k: any): any?
 		k:glide(boom + 0.35, x, up * 0.8, back, 0)
 		k:glide(boom + 0.9, x, 0, back, 0)
 	else
-		k:skid(boom, max(0.35, (back - z) / 11), x, back, 0)
+		k:skid(boom, max(0.4, (back - z) / 9), x, back, 0)
 		k:cue(boom + 0.05, "skid", 0.7)
 		k:snow(boom + 0.1, V3(x, 0.1, back), 2, 0.8)
 	end
@@ -1098,12 +1187,12 @@ local function lull(k: any): any?
 	k:pose(t, t + 0.4, a, a + 0.4, { fold = 0.8, neck = -0.05, tail = -0.1 })
 	-- Одним глазом: голова боком к стене.
 	k:look(a - 0.3, "", 0)
-	k:pose(a, a + 0.45, a + 1.05, a + 1.4, { look = 0.55 * d, tilt = 0.35 * d, ears = 0.4, slide = -0.02 })
-	o.ear(a + 0.2, a + 0.4, a + 1.2, a + 1.5, -0.35)
+	k:pose(a, a + 0.35, a + 0.7, a + 1, { look = 0.55 * d, tilt = 0.35 * d, ears = 0.4, slide = -0.02 })
+	o.ear(a + 0.2, a + 0.4, a + 0.8, a + 1.1, -0.35)
 	-- Поёт, домик подпевает и качается в такт.
-	local s = a + 1.45
-	local beat = 0.62
-	local n = 5
+	local s = a + 0.85
+	local beat = 0.5
+	local n = 3
 	k:wait(s)
 	k:glide(s + 0.5, x, 0.4, z + 0.6, 0)
 	for i = 0, n - 1 do
@@ -1119,7 +1208,7 @@ local function lull(k: any): any?
 	end
 	-- Всплыл и обвис кольцом над крышей: голова и хвост по бокам.
 	local up = s + 0.2 + beat * n
-	local sleep = up + 1.3
+	local sleep = up + 0.95
 	local high = max(0, 11.6 - k:tip("belly").Y)
 	k:wait(up)
 	k:glide(sleep, c.X, high, c.Z + 0.5 * k.foot.mid, 0.9 * d)
@@ -1133,7 +1222,7 @@ local function lull(k: any): any?
 	end)
 	k:cue(sleep + 0.4, "snore", 0.4)
 	o.ear(up + 0.5, sleep, 90, 91, 0.55)
-	local wake = max(sleep + 0.9, k.long - 1.5)
+	local wake = max(sleep + 0.6, k.long - 1.95) -- сколько гостить, решает план двора: лишнее он спит, а не топчется перед началом
 	for _, q in k.hills do
 		if q[4] == 91 then
 			q[3], q[4] = wake, wake + 0.6
@@ -1156,7 +1245,7 @@ return {
 		if k.fan then
 			return court(k)
 		elseif k.big then
-			return hat(k)
+			return hat(k) or (if k.air then balloon(k) elseif kind == "tent" then whirl(k) elseif kind == "hand" and k:has("armR") and s ~= "yeti_king" then peek(k) else rub(k, false) or flip(k))
 		elseif kind == "bird" then
 			return perch(k, false) or rub(k, false) or flip(k) or hat(k)
 		elseif kind == "hop" then
