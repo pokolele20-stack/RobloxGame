@@ -273,7 +273,8 @@ local function bear(k: any): any?
 	end)
 	on1 = k:spin(t - 0.1, c.X, z1 + 0.9, d * pi)
 	on1 = k:go(on1, c.X, z1 - 0.7, d * pi, 1)
-	off1 = on1 + 1.3
+	local short = k.full < 7.7 -- на второй бок времени нет: потёрся спиной, навалился, столб распрямился и шлёпнул
+	off1 = on1 + (if short then 0.8 else 1.3)
 	k:curve(on1 - 0.05, off1 + 0.05, "lift", function(now: number): number -- вверх и вниз по столбу, приседая
 		return (0.075 * cos(w * (now - on1)) - 0.085) * one(now)
 	end)
@@ -281,6 +282,24 @@ local function bear(k: any): any?
 		return 0.12 * sin(w * 0.5 * (now - on1)) * one(now)
 	end)
 	k:pose(on1 - 0.1, on1 + 0.2, off1 - 0.15, off1 + 0.1, { pitch = 0.12, neck = 0.3, shut = 1, jaw = -0.3, arms = 0.5, ears = -0.3 })
+	if short then
+		lean, on2, off2 = off1, 1e3, off1 + 0.45
+		k:go(off1 - 0.1, c.X, z1 - 1.8, d * pi, 0.8)
+		k:pose(off1 - 0.05, off1 + 0.3, off2 - 0.02, off2 + 0.14, { pitch = 0.16, neck = 0.28, lift = -0.05, jaw = -0.45 })
+		for i, a in { on1 + 0.3, on1 + 0.7 } do
+			table.insert(k.hats, { a, 0.5 + 0.2 * i })
+			k:cue(a, "peck", 0.5)
+		end
+		k:wait(off2)
+		local gone = off2 + 0.35
+		table.insert(k.stops, { gone, c.X, z1 + 1.2, y = 0, yaw = d * pi })
+		let(k, off2 + 0.06, 4.2, 0.1)
+		k:cue(gone, "thud", 0.6)
+		k:pose(off2, off2 + 0.12, gone, gone + 0.4, { neck = 0.16, jaw = -0.4, arms = 0.3 })
+		k:look(gone, "thing", 0.9)
+		k:finish(gone + 0.05)
+		return Bow.done(k)
+	end
 	-- Мало: повернулся боком.
 	k:wait(off1)
 	on2 = k:go(off1, x2, z2 + 0.9, d * pi / 2, 1.3)
@@ -700,7 +719,7 @@ local function sniff(k: any): any
 	local _, z0 = Bow.stand(k, "nose", V3(c.X, high, c.Z + R), 0, 0.97)
 	local x: number, z: number = c.X, max(z0 or c.Z + R, if k.air then -99 else c.Z + 3 - k.foot.toe)
 	-- Издали ловит запах: голова ходит низко из стороны в сторону, ухо, шаг ближе, ещё раз с другой стороны.
-	local far = abs(z) / (k.body.speed * 0.5) + 0.35
+	local far = abs(z :: number) / (k.body.speed * 0.5) + 0.35
 	local spare = if k.hurry then 0 else clamp(k.full - 4.3 - t - 2 * far, 0, 2.2)
 	if spare > 0.45 then
 		local n = if spare > 1.3 then 3 elseif spare > 0.8 then 2 else 1
