@@ -44,7 +44,7 @@ def thorn(p, n, back, l, w, wb, mir=True, c=('Gold', 'Cream'), k=.35, group='tho
 def on(o0, o, l, w, wb, back=(0, 1, .1), mir=True, **k): p = hit(b, o0, o); thorn(p, normal(b, p) * .75 + unit(A(*o)) * .4, back, l, w, wb, mir, **k)
 for i, (y, l) in enumerate(((1.7, .85), (.95, 1.1), (.15, 1.15))): on((0, y, 2.4), (.3, 0, 1), l, .3, 'Body' if y > -.2 else 'Chest')      # два ряда вдоль хребта
 for i, (y, l) in enumerate(((1.6, .9), (.85, 1.2), (.05, 1.25), (-.75, 1.05))): on((0, y, 2.4), (1, 0, .55), l, .32, 'Body' if y > -.4 else 'Chest', (.1, .9, .3))
-for i, (y, l) in enumerate(((1.0, .7), (.3, .85), (-.35, .8))): on((0, y, 2.3), (1, 0, .0), l, .24, 'Body', (0, .8, .5), c=('Orange', 'Gold'))
+for i, (y, l) in enumerate(((1.0, .7), (.3, .85), (-.35, .8))): on((0, y, 2.3), (1, 0, .0), l, .24, 'Body' if i else 'LegBL1', (0, .8, .5), c=('Orange', 'Gold'))
 for i, (y, x_, l) in enumerate(((1.3, .5, .5), (.5, .5, .55), (-.3, .5, .5))): on((0, y, 2.4), (.8, 0, 1), l, .19, 'Body', c=('Orange', 'Gold'))
 thorn((.34, -.9, 4.55), (.5, -.1, 1), (.2, .6, 0), .95, .25, 'Hump'); thorn((.66, -.8, 4.05), (1, .1, .3), (0, .6, .3), .65, .2, 'Hump'); thorn((0, -.35, 4.35), (0, .8, .7), (0, .3, .3), .65, .22, 'Hump', False)      # рожки горба
 for s, l in ((.12, .75), (.25, .8), (.38, .75), (.5, .68), (.62, .6), (.74, .52), (.86, .42)):
