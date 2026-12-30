@@ -344,16 +344,20 @@ local function closer(y: Item, pet: Life.Pet, way: Cuddle.Way, here: Vector3, tu
 	return new
 end
 
+local TIGHT, INTO = 0.7, 0.3 -- на столько круг сцены может зайти на гостей и забор, в вещь и соседа
 -- Чего сцена не задевает (x, радиус, z): walls камерой, firm: сами вещи, люди и соседи, где они замрут на секунде stop.
 local HALF, OVER = Rules.HALF - 4, Rules.TO - 4
-local function around(y: Item, pet: Life.Pet, here: Vector3, stop: number): ({ Vector3 }, { Vector3 })
+-- Третьим сами вещи прямоугольниками: круги не достают до углов.
+local function around(y: Item, pet: Life.Pet, here: Vector3, stop: number): ({ Vector3 }, { Vector3 }, { Walk.Box })
 	local walls = near(y, here, 2.4)
 	local firm = near(y, here, 0.4)
 	for _, other in y.pets do
 		if other ~= pet then
-			local at = Life.spot(other, stop)
+			local at, yaw = Life.spot(other, stop)
 			table.insert(walls, V3(at.X, other.rig.height * 0.42, at.Z))
-			table.insert(firm, V3(at.X, other.rig.height * 0.35, at.Z))
+			for _, c in other.track.body.discs do -- длинный зверь не круг
+				table.insert(firm, V3(at.X + sin(yaw) * c[1], c[2] + TIGHT - INTO, at.Z + cos(yaw) * c[1]))
+			end
 		end
 	end
 	for _, p in Env.players() do
@@ -364,7 +368,13 @@ local function around(y: Item, pet: Life.Pet, here: Vector3, stop: number): ({ V
 			table.insert(firm, V3(at.X, 1.5, at.Z))
 		end
 	end
-	return walls, firm
+	local boxes = {}
+	for _, o in Life.field(y :: any).boxes do
+		if o.h > 0.4 and abs(o.x - here.X) < 34 and abs(o.z - here.Z) < 34 then
+			table.insert(boxes, o)
+		end
+	end
+	return walls, firm, boxes
 end
 -- Где сцене нужно пусто (x, радиус, z в её осях): свои места, а без них путь гостя и сдвиги зверя.
 local function needs(pet: Life.Pet, way: Cuddle.Way): { Vector3 }
@@ -385,32 +395,37 @@ local function needs(pet: Life.Pet, way: Cuddle.Way): { Vector3 }
 	return list
 end
 -- Глубже всего сцена, повёрнутая так, заходит в вещь, зверя или забор.
-local function deep(room: { Vector3 }, here: Vector3, turn: number, firm: { Vector3 }): number
+local function deep(room: { Vector3 }, here: Vector3, turn: number, firm: { Vector3 }, boxes: { Walk.Box }): number
 	local worst = -9
 	for _, r in room do
 		local p = here + turned(turn, V3(r.X, 0, r.Z))
 		for _, w in firm do
 			worst = max(worst, w.Y + r.Y - V3(p.X - w.X, 0, p.Z - w.Z).Magnitude)
 		end
+		for _, o in boxes do
+			worst = max(worst, TIGHT - INTO + r.Y - V3(max(0, abs(p.X - o.x) - o.hx), 0, max(0, abs(p.Z - o.z) - o.hz)).Magnitude)
+		end
 		worst = max(worst, abs(p.X) + r.Y - Rules.HALF, 3 + r.Y - p.Z, p.Z + r.Y - Rules.TO + 3)
+		if worst >= TIGHT then -- дальше считать незачем
+			break
+		end
 	end
 	return worst
 end
 -- Помещается ли сцена, повёрнутая так: зверь может повернуться (lo, hi от его yaw), и вокруг пусто.
-local TIGHT = 0.7
-local function can(room: { Vector3 }, here: Vector3, turn: number, firm: { Vector3 }, yaw: number, lo: number, hi: number): boolean
+local function can(room: { Vector3 }, here: Vector3, turn: number, firm: { Vector3 }, boxes: { Walk.Box }, yaw: number, lo: number, hi: number): boolean
 	local by = Walk.wrap(turn - yaw)
-	return (by >= lo and by <= hi or by - 2 * pi >= lo or by + 2 * pi <= hi) and deep(room, here, turn, firm) < TIGHT
+	return (by >= lo and by <= hi or by - 2 * pi >= lo or by + 2 * pi <= hi) and deep(room, here, turn, firm, boxes) < TIGHT
 end
 -- Есть ли сцене место здесь и сейчас.
 local function fits(y: Item, pet: Life.Pet, way: Cuddle.Way, stop: number?): boolean
 	local at = stop or y.clock.t
 	local here, yaw = Life.spot(pet, at)
-	local _, firm = around(y, pet, here, at)
+	local _, firm, boxes = around(y, pet, here, at)
 	local lo, hi = Life.swing(y :: any, pet, here.X, here.Z, yaw)
 	local room = needs(pet, way)
 	for i = 0, 62 do
-		if can(room, here, i * pi / 31, firm, yaw, lo, hi) then
+		if can(room, here, i * pi / 31, firm, boxes, yaw, lo, hi) then
 			return true
 		end
 	end
@@ -426,13 +441,13 @@ local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3, stop
 	local to = p - here
 	local spot = V3(way.spot.X, 0, way.spot.Y)
 	local first = math.atan2(-to.X, -to.Z) - math.atan2(-spot.X, -spot.Z)
-	local walls, firm = around(y, pet, here, stop)
+	local walls, firm, boxes = around(y, pet, here, stop)
 	local lo, hi = Life.swing(y :: any, pet, here.X, here.Z, yaw)
 	local room, long = needs(pet, way), way.room ~= nil
 	local best, most = first, math.huge
 	for i = 0, 62 do
 		local turn = first + (if i % 2 == 0 then 1 else -1) * ((i + 1) // 2) * 0.1
-		if not can(room, here, turn, firm, yaw, lo, hi) then
+		if not can(room, here, turn, firm, boxes, yaw, lo, hi) then
 			continue
 		end
 		local cost = abs(turn - first) * (if way.long > 6 then 4 else 12) -- короткую встречу не растягивают обходом вокруг зверя
@@ -698,7 +713,7 @@ function Yard.pet(player: any, role: string, n: number?)
 	Yard.way = way
 	y.turn, y.glad = (base * CF(0, 0, -12)).Position, false
 	local cam = Env.camera()
-	mine = { yard = y, pet = pet, t = 0, base = base, way = way, n = which, close = false, calm = false, fov = cam.FieldOfView, out = nil, scene = nil, last = nil, speed = nil, there = false, wide = if which >= Rules.TREAT then wide(y, pet, way, base, root.Position) else nil, ride = 0, long = RIDE, push = 0 }
+	mine = { yard = y, pet = pet, t = 0, late = max(LATE + 1.3, stop - clock.t + Rules.TURN + 0.6), base = base, way = way, n = which, close = false, calm = false, fov = cam.FieldOfView, out = nil, scene = nil, last = nil, speed = nil, there = false, wide = if which >= Rules.TREAT then wide(y, pet, way, base, root.Position) else nil, ride = 0, long = RIDE, push = 0 }
 	y.near, y.hello = role, false
 	if which == 1 or which >= Rules.TREAT then
 		Hud.show(false) -- короткая сцена кнопок не прячет
@@ -848,7 +863,7 @@ local function handle(dt: number)
 		let(m, true)
 	elseif not m.scene then
 		local hum = (char :: Model):FindFirstChildOfClass("Humanoid")
-		if m.t > LATE + 1.3 or not hum then
+		if m.t > m.late or not hum then -- двор ещё доигрывал шаг: ждём от остановки
 			let(m, true)
 			return
 		end
@@ -918,7 +933,7 @@ local function seen(info: any)
 	y.turn, y.near = (base * CF(0, 0, -12)).Position, info.role
 	Life.call(pet)
 	y.guest = info.by
-	local till = os.clock() + LATE
+	local till = os.clock() + LATE + 1.6 -- двор мог ещё доигрывать шаг
 	local way = wayOf(pet.s, info.n)
 	local function here(): boolean -- гость ещё идёт к месту своими ногами
 		local char: any = (guest :: any).Character

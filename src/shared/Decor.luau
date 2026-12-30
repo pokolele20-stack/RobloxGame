@@ -19,7 +19,7 @@ Decor.items = {
 	box = { n = 5, en = "Gift Box", ru = "Коробка с бантом", w = 2, d = 2, h = 5.5, kind = "inside", cost = 1, world = 1, group = "play", fan = "night_panther" },
 	post = { n = 6, en = "Scratch Post", ru = "Столб-чесун", w = 1, d = 1, h = 9.3, kind = "around", cost = 3, world = 1, group = "play", fan = "lava_babirusa" },
 	piano = { n = 7, en = "Paw Piano", ru = "Лапопианино", w = 4, d = 2, h = 0.8, tall = 1.8, kind = "top", cost = 3, world = 6, group = "play", fan = "candy_kraken" },
-	nest = { n = 8, en = "Straw Nest", ru = "Соломенное гнездо", w = 3, d = 3, h = 1.6, tall = 2.7, kind = "top", low = true, cost = 1, world = 1, group = "rest", fan = "void_tarasque" },
+	nest = { n = 8, en = "Straw Nest", ru = "Соломенное гнездо", w = 3, d = 3, h = 1.6, tall = 2.7, kind = "top", low = true, cost = 1, world = 1, group = "rest", fan = "void_tarasque", long = 6.6 },
 	puff = { n = 9, en = "Mallow Puff", ru = "Зефирный пуф", w = 2, d = 2, h = 3, kind = "top", cost = 3, world = 6, group = "rest", fan = "yeti_king" },
 	bowl = { n = 10, en = "Big Bowl", ru = "Большая миска", w = 2, d = 2, h = 3.7, kind = "around", low = true, cost = 1, world = 1, group = "food", fan = "storm_wolf" },
 	pond = { n = 11, en = "Splash Pond", ru = "Пруд-лужа", w = 4, d = 4, h = 3.6, kind = "inside", cost = 8, world = 2, group = "food", fan = "frost_narwhal" },

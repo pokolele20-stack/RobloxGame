@@ -6,6 +6,7 @@ local Yard, Double = mod("Yard"), mod("Double")
 local Rules = require(Shared.Yard)
 local now, got, left = 14.3, nil, 0
 Yard.now = function() return now end
+me.attrs.Decor = require(Shared.Decor).pack(require(Shared.Decor).START[2]) walkPlan(Yard, function() return now end)
 Net.Send = function(name, ...) if name == "Yard.Pet" then got = { ... } elseif name == "Yard.Leave" then left += 1 end end
 local pets, t = team({ "sun_lion:normal:600" })
 State.set(state({ speed = 9e6, best = 4e6, rebirths = 4, coins = 3.1e6, pets = pets, team = t, tread = 4, runs = 20, hatched = 20 }))
@@ -51,7 +52,7 @@ local aspect = math.clamp(SIZE.X / math.max(1, SIZE.Y), 1.2, 2.2)
 local tight, cut, hid, many, worst, idle, moved, wait0 = 99, 0, 0, 0, "", 0, 0, 0
 local lines = {}
 for try = 0, tonumber(string.match("--ARG", "_n(%d+)")) or 15 do
-	for _ = 1, 24 do for _ = 1, 4 do now += Rules.LONG / 400 end Camp.update(Rules.LONG / 100, true) Yard.tick(D) end
+	for _ = 1, 24 do for _ = 1, 4 do now += 0.125 end Camp.update(0.5, true) Yard.tick(D) end
 	for _ = 1, 20 do step() end
 	local y = Yard.all[me]
 	local pet = y.by[role]
@@ -63,16 +64,15 @@ for try = 0, tonumber(string.match("--ARG", "_n(%d+)")) or 15 do
 	if math.abs(q.X) > 28 or q.Z < 2 or q.Z > 95 then continue end
 	if Yard.fits and not Yard.fits(y, pet, require(Client.cuddles[({ storm_wolf = "Wolf", night_panther = "Panther", phoenix = "Phoenix", frost_jerboa = "Jerboa", snow_markhor = "Markhor", leaf_pangolin = "Pangolin" })[s] .. (if n == 9 then "Ball" elseif n == 8 then "Treat" else "")])) then continue end
 	_G.Stop()
-	real:PivotTo(CFrame.new(at.X, 3 + (y.base * V3(0, Rules.high(q.X, q.Z), 0)).Y, at.Z) * CFrame.Angles(0, a, 0))
-	held = Rules.clock(1, nil, now)
+	real:PivotTo(CFrame.new(at.X, 3 + y.base.Y, at.Z) * CFrame.Angles(0, a, 0))
 	local clock = os.clock()
 	Yard.pet(me, role, n)
 	_G.Press = _G.Press or {}
 	table.insert(_G.Press, os.clock() - clock)
 	if not got then print("не началась", try) continue end
-	me.attrs.Yard = `0:{held}`
-	local tall, tops = { V3(22.5, 2.4, 36) }, { 5 }
-	for _, k in Land.solid(y) do if k[4] > 2.4 then table.insert(tall, V3(k[1], math.min(k[3], k[5] or 99) * 0.45, k[2])) table.insert(tops, k[4]) end end
+	me.attrs.Yard = Yard.all[me].stop.mark held = Rules.clock(me.attrs.Yard, now).stop
+	local tall, tops = {}, {}
+	for _, k in y.F.boxes do if k.h > 2.4 then table.insert(tall, V3(k.x, math.min(k.hx, k.hz) * 0.9, k.z)) table.insert(tops, k.h) end end
 	for _, o in y.pets do if o ~= pet then local p = y.base:PointToObjectSpace(o.at.Position) table.insert(tall, V3(p.X, o.rig.height * 0.28, p.Z)) table.insert(tops, o.rig.height * 0.9) end end
 	local near, nearT, out, shut, still, most, was, ride = 99, 0, 0, 0, 0, 0, nil, 0
 	local since, began, by, wide, who = 0, nil, {}, 0, ""

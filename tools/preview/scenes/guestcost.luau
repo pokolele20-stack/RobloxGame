@@ -3,6 +3,7 @@ local Yard = mod("Yard")
 local Rules = require(Shared.Yard)
 local now = 14.3
 Yard.now = function() return now end
+me.attrs.Decor = require(Shared.Decor).pack(require(Shared.Decor).START[2]) walkPlan(Yard, function() return now end)
 State.set(state({ speed = 9e6, best = 4e6, rebirths = 4, coins = 3.1e6, pets = {}, team = {}, tread = 4, runs = 20, hatched = 20 }))
 me.attrs.Best, me.attrs.Rebirths, me.UserId = 4e6, 4, 1
 World.init() Hud.init() Windows.init() Camp.build() Yard.init()
@@ -29,9 +30,8 @@ for _, w in { { "storm_wolf", 1 }, { "storm_wolf", 8 }, { "storm_wolf", 9 }, { "
 		for i = 1, 260 do look(pet) local ms = step() if i > 20 then table.insert(list, ms) end end
 		say(s .. " стою рядом", list)
 	end
-	local held = Rules.clock(1, nil, now)
 	Yard.pet(me, Rules.ROLE[s], n)
-	me.attrs.Yard = `0:{held}`
+	me.attrs.Yard = Yard.all[me].stop.mark local held = Rules.clock(me.attrs.Yard, now).stop
 	for _ = 1, 330 do step() if y.scene then break end end
 	local list = {}
 	local many = 0
@@ -43,7 +43,7 @@ for _, w in { { "storm_wolf", 1 }, { "storm_wolf", 8 }, { "storm_wolf", 9 }, { "
 	end
 	if n > 1 then print("цена", s, n, "вещей в кадре не больше", many) end
 	if #list > 10 then say(s .. " сцена " .. n, list) end
-	me.attrs.Yard = Rules.go(1, held, now)
+	me.attrs.Yard = Rules.go(held, now) y.stop = nil
 	for _ = 1, 60 do step() end
 end
 return done()
