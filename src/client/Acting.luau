@@ -665,6 +665,9 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			local cross = max(0, abs(l.a.X) * 0.4 - stands.X * l.side) / l.len
 			gone += if a.still > 0.12 then 0 else cross * 1.5
 			gone += max(0, stands.Z - l.h.Z - s.far * 0.8) / l.len * 2
+			if a.soft then -- завёрнутая дальше других шагает первой
+				gone += 3 * max(0, abs((yaw - s.yaw + pi) % TAU - pi) - 0.3)
+			end
 			s.wait += dt
 			if gone > (if a.still > 0.12 or a.soft and speed > 1 then 0.09 else 0.2) then
 				table.insert(want, { l, gone * min(1, s.wait * 8) })
@@ -754,7 +757,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			s.back = q.Z - l.a.Z
 			key[1], key[2], key[3] = s.lift * hop, s.back / l.len, if speed > 0.4 then -0.7 * sin(pi * min(1, u / 0.6)) * (if u < 0.6 then 1 else 0) + 0.22 * sin(pi * clamp((u - 0.55) / 0.45, 0, 1)) else -0.3 * hop
 			a.aside[l.name] = q.X - l.a.X
-			a.twist[l.name] = clamp((s.yaw - yaw + pi) % TAU - pi, -0.7, 0.7) * (1 - ease(u)) -- ступня доворачивается за шаг, а не за кадр
+			a.twist[l.name] = clamp((s.yaw - yaw + pi) % TAU - pi, -0.9, 0.9) * (1 - ease(u)) -- ступня доворачивается за шаг, а не за кадр
 			-- Вес уходит на стоящие лапы, таз и плечи покачиваются.
 			local side = hill(u, 0, 0.4, 0.6, 1)
 			o.shift -= 0.016 * l.side * side
@@ -777,7 +780,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			end
 			key[1], key[2], key[3] = 0, back, if a.soft and l.bones[3] == "" then 0 else -clamp((back - 0.3) * 1.5, 0, 0.85) -- отставшая лапа поднимается на носок
 			a.aside[l.name] = q.X - l.a.X
-			a.twist[l.name] = clamp((s.yaw - yaw + pi) % TAU - pi, -0.7, 0.7)
+			a.twist[l.name] = clamp((s.yaw - yaw + pi) % TAU - pi, -0.9, 0.9)
 			if rest[l.name] then
 				rest[l.name] = 1
 			end

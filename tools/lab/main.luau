@@ -324,7 +324,7 @@ local function measure(id, s, big, side, seed, opt)
 					if q.vert then
 						local d = (lab.vertex(1, q.vert) - q.p) * V3(1, 0, 1)
 						if petted then -- сколько проехала с тех пор, как встала
-							q.slid = (q.slid or V3(0, 0, 0)) + (if gap < 0.1 then d else V3(0, 0, 0))
+							q.slid = (q.slid or V3(0, 0, 0)) + (if gap < 0.1 and pet.hold then d else V3(0, 0, 0))
 							if not act.drag then note("3 лапа уехала", q.slid.Magnitude, 0.12, t, q.l.name) end
 						end
 						if not act.drag then note("3 лапа едет", d.Magnitude, 0.12, t, q.l.name) end
@@ -519,7 +519,7 @@ for i = #arg, 1, -1 do
 	local k, v = string.match(arg[i], "^(%a+)=([%d.]+)$")
 	if k then
 		table.remove(arg, i)
-		if k == "near" or k == "seed" or k == "sudden" or k == "gone" or k == "come" or k == "long" then HOW[k] = tonumber(v) continue end
+		if k == "near" or k == "seed" or k == "sudden" or k == "gone" or k == "come" or k == "long" or k == "step" then HOW[k] = tonumber(v) continue end
 		HOW[if k == "late" then "late" else "cut"] = tonumber(v)
 		HOW.pat = k == "pat" or nil
 	end
@@ -548,8 +548,8 @@ if mode == "check" then
 						table.insert(rows, { k = 999, text = `999.0x  ОТКАЗ ошибка {id} {s} {if big then "вырос" else ""} ст{d} з{(SEED or i % 5)}: {bad}` })
 						continue
 					end
-					if arg[7] == "pat" then -- одна ласка: через каждые 0,55 с дела
-						for j = 0, 8 do
+					if arg[7] == "pat" then -- одна ласка: через каждые 0,55 с дела (step=2: через один)
+						for j = (HOW.step or 1) - 1, 8, HOW.step or 1 do
 							local ok2, more = pcall(measure, id, s, big, d, (SEED or i % 5), { cut = 0.45 + 0.55 * j + 0.013 * (i % 9), pat = true, rise = stats.rise })
 							if not ok2 then table.insert(rows, { k = 999, text = `999.0x  ОТКАЗ ошибка {id} {s} {if big then "вырос" else ""} ст{d}, гладят: {more}` }) else
 								for row, b in more do if not bad[row] or bad[row].k < b.k then bad[row] = b end end

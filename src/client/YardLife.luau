@@ -1956,7 +1956,7 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 				hold.out = t + one + run + two
 				hold.path = Acting.path({ { t, p.X, p.Z, y = p.Y, yaw = a }, { t + one, p.X, p.Z, yaw = d }, { t + one + run, q.X, q.Z, yaw = d }, { hold.out, q.X, q.Z, yaw = e }, { t + 900, q.X, q.Z, yaw = e } })
 			else
-				local time = min(most, 0.3 + max(0.34, spin) * abs(b) + gap / 7)
+				local time = min(most, 0.3 + max(0.42, spin) * abs(b) + gap / 7)
 				hold.out = t + time
 				hold.path = Acting.path({ { t, p.X, p.Z, y = p.Y, yaw = a }, { t + time / 2, (p.X + q.X) / 2, (p.Z + q.Z) / 2, y = p.Y / 2, yaw = a + b / 2 }, { t + time, q.X, q.Z, yaw = a + b }, { t + 900, q.X, q.Z, yaw = a + b } })
 			end
