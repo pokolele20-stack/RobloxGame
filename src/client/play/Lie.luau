@@ -19,6 +19,7 @@ local function out(k: any, l: any, t: number, body: CFrame, dir: Vector3, share:
 	local p = hip + k.path(t).at.Rotation * dir.Unit * far
 	return V3(p.X, k:top(p.X, p.Z) + 0.03, p.Z)
 end
+Lie.out, Lie.flat = out, flat
 -- Сел на зад: корпус вверх, задние лапы вперёд по льду, передние машут в воздухе. a..b садится, c..d встаёт.
 function Lie.rump(k: any, a: number, b: number, c: number, d: number, tilt: number)
 	local len = k.len

@@ -4,6 +4,7 @@
 local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
 local Acts = require(script.Parent.Acts)
+local Lie = require(script.Parent.Lie)
 local Touch = require(script.Parent.Touch)
 local Make = require(script.Parent.Parent.Make)
 local Rig = require(script.Parent.Parent.Rig)
@@ -115,6 +116,26 @@ local function float(k: any, at: number, on: number, off: number, from: Vector3)
 		end
 		drop()
 	end
+end
+
+-- Куда лежачий кладёт ногу: подобрана под себя, у двуногого вытянута назад под хвост (согнутое колено ушло бы сквозь дно). tight: насколько подобрана.
+local function limb(k: any, l: any, now: number, body: CFrame, tight: number): Vector3
+	if #k.legs == 2 then
+		return Lie.out(k, l, now, body, V3(l.side * 0.25, 0, 1), 0.92)
+	end
+	local p = k.path(now).at * V3((0.4 + 0.6 * tight) * l.a.X, 0, k.foot.mid + tight * (l.a.Z - k.foot.mid))
+	return V3(p.X, k:top(p.X, p.Z) + 0.05, p.Z)
+end
+
+-- Лёг с a до b, встаёт с c до d. Цилинь спит стоя: облачка под копытами не складываются.
+local function settle(k: any, a: number, b: number, c: number, d: number, turn: (number) -> Vector3, foot: (any, number, number, CFrame) -> Vector3?, deep: number)
+	if k.s == "celestial_qilin" then
+		k:pose(a, b, c, d, { lift = -0.05, pitch = -0.07, neck = -0.16 })
+		return
+	end
+	Touch.lay(k, a, b, c, d, turn, foot, function(l: any, y: number): number
+		return if #k.legs == 2 then Lie.flat(l, y) else 0
+	end, nil, deep)
 end
 
 -- Дыхание спящего с a до b: бока ходят, на выдохе из-под носа летит солома. Возвращает миги выдоха.
@@ -278,20 +299,18 @@ local function sleeper(k: any): any
 	-- Плюх: главный миг. Солома столбом, гнездо раздалось.
 	local time = if slow then 0.6 else 0.34
 	local flat = down + time
-	local out = if slow then 1.1 else 1.9 -- сколько уйдёт на дорогу домой
+	local out = if slow then 1.2 else k.body.sink + 0.4 + 0.6 * k.body.set + 0.3 + abs(yaw) * max(0.34, 0.8 / k.body.whirl) -- сколько уйдёт на дорогу домой
 	local sneezes = k:dice(5) < 0.5
 	local rest = clamp(k.long - out - flat - (if sneezes then 0.9 else 0.35), 1.1, 3.4)
 	local wake = flat + rest
 	local up = wake + (if sneezes then 1 else 0.35)
 	local stand = up + (if slow then 0.45 else 0.3)
 	local tuck = kind ~= "low"
-	Touch.lay(k, down, flat, up, stand, function(now: number): Vector3
+	settle(k, down, flat, up, stand, function(now: number): Vector3
 		return V3(if kind == "hop" then 0.12 else 0, 0, (if kind == "paw" then 0.22 * dir else 0) + 0.015 * sin(5 * (now - flat)))
 	end, function(l: any, now: number, _: number, body: CFrame): Vector3?
-		local place = k.path(now).at
-		local p = if tuck then place * V3(0.7 * l.a.X, 0, k.foot.mid + 0.55 * (l.a.Z - k.foot.mid)) else body * l.h + place.Rotation * V3(l.side * 0.6 * k.len, 0, if l.front then -0.35 * k.len else 0.25 * k.len)
-		return V3(p.X, k:top(p.X, p.Z) + 0.05, p.Z)
-	end, nil, nil, -0.25)
+		return if tuck then limb(k, l, now, body, 0.55) else Lie.out(k, l, now, body, V3(l.side, 0, if l.front then -0.9 else 0.9), 0.9)
+	end, -0.25)
 	k:pose(down, down + 0.4 * time, flat - 0.05, flat + 0.15, { neck = 0.18, ears = 0.6, tail = 0.6, arms = 0.4 })
 	o.hit(flat - 0.06, if slow then 0.16 else 0.24, if slow then 26 else 22)
 	k:cue(flat - 0.06, "thud", 0.5)
@@ -303,7 +322,7 @@ local function sleeper(k: any): any
 	k:pose(flat + 0.1, flat + 0.6, wake - 0.1, wake + 0.25, nap)
 	doze(k, o, flat + 0.45, wake + (if sneezes then 0 else 0.1), 1)
 	if sneezes then -- соломинка села на нос: щекотно
-		local hit = Acts.sneeze(k, wake, 0.8)
+		local hit = Acts.sneeze(k, wake, 0.8, not k.air)
 		float(k, flat + 0.55, wake - 0.15, hit, o.c + V3(0, 1, 0))
 		o.hit(hit, 0.2, 14)
 	else -- потянулся и зевнул
@@ -316,7 +335,8 @@ local function sleeper(k: any): any
 	else
 		free = k:descend(stand, 1.2 + 0.05 * k.h)
 		k:cue(free, "thud", 0.4)
-		o.hit(stand + 0.1, 0.08, 6)
+		o.hit(stand + k.body.sink, 0.08, 6)
+		free += 0.6 * k.body.set
 	end
 	k:finish(free)
 	return Bow.done(k)
@@ -356,7 +376,7 @@ local function floater(k: any): any
 	doze(k, o, flat + 0.35, wake, 1)
 	local up = wake + 0.2
 	if sneezes then
-		up = Acts.sneeze(k, wake, 0.8)
+		up = Acts.sneeze(k, wake, 0.8, not k.air)
 		float(k, flat + 0.4, wake - 0.15, up, o.c + V3(0, 1, 0))
 		o.hit(up, 0.2, 16)
 	end
@@ -377,33 +397,40 @@ local function guest(k: any): any
 	local t = k:notice(true) * 0.6
 	local rim = o.c + V3(0, 0, IN + 0.9)
 	rim = V3(rim.X, k:top(rim.X, rim.Z), rim.Z)
-	local hit = Acts.strike(k, t, rim, 0, 1.6, 0.4, nil)
-	o.hit(hit, 0.24, 18)
-	local s = k:last()
+	local hit = t
+	if not k.air and (k.hurry or 0) < 0.8 then -- времени в обрез: сразу ложится
+		hit = Acts.strike(k, t, rim, 0, 1.6, 0.4, nil)
+		o.hit(hit, 0.24, 18)
+		hit += 0.3
+	end
 	local chin = k:tip("chin")
 	local goal = o.c + V3(0, 1.15, 0.8)
 	local z = goal.Z - chin.Z * 0.9
 	if not k.air then
 		z = max(z, o.c.Z + RIM + 0.3 - (k.foot.mid + 0.75 * (k.foot.toe - k.foot.mid)))
 	end
-	local at = Acts.walk(k, hit + 0.3, goal.X - chin.X, z, 1.1, 0.8, 0)
+	local at = Acts.walk(k, hit, goal.X - chin.X, z, 1.1, 0.8, 0)
 	local down, flat = at - 0.1, at + 0.55
 	local back = V3(goal.X, 0, z).Magnitude / (k.body.speed * 0.5) + 0.35
 	local wake = flat + clamp(k.long - back - flat - 1.1 - 0.5, 1.2, 3.6)
-	local boom = Acts.sneeze(k, wake, 1.2)
+	local boom = Acts.sneeze(k, wake, 1.2, not k.air)
 	local up, stand = boom + 0.15, boom + 0.65
 	if k.air then
+		local face = k:now("chin")
+		local down = -k:room() * 0.8
+		local dive = clamp(math.asin(clamp((face.Y + down - goal.Y) / max(1, abs(face.Z)), 0, 0.7)), 0, 0.6)
+		z = goal.Z - face.Z * math.cos(dive) * 0.95
+		k:pose(at, flat, wake, wake + 0.5, { pitch = -dive, tail = 0.3, fold = 0.5 })
 		k:wait(at)
 		k:glide(flat, goal.X - chin.X, -k:room() * 0.8, z, 0)
 		k:wait(up)
 		k:glide(stand, goal.X - chin.X, 0, z + 0.06 * k.h, 0)
 	else
-		Touch.lay(k, down, flat, up, stand, function(): Vector3
+		settle(k, down, flat, up, stand, function(): Vector3
 			return Vector3.zero
-		end, function(l: any, now: number): Vector3?
-			local p = k.path(now).at * V3(0.95 * l.a.X, 0, k.foot.mid + 0.75 * (l.a.Z - k.foot.mid))
-			return V3(p.X, k:top(p.X, p.Z) + 0.05, p.Z)
-		end, nil, nil, 0)
+		end, function(l: any, now: number, _: number, body: CFrame): Vector3?
+			return limb(k, l, now, body, 0.75)
+		end, 0)
 		k:cue(flat - 0.08, "thud", 1)
 		k:snow(flat - 0.08, V3(goal.X, 0, z), 0.3 * k.h, 1)
 	end
@@ -425,10 +452,62 @@ local function guest(k: any): any
 	return Bow.done(k)
 end
 
+-- Зверь пустоты: обходит гнездо и ложится вокруг него кольцом, подбородок в солому. Мурлычет, каждый выдох поднимает солому, одна соломинка садится на нос. Сдул её и встал.
+local function ring(k: any): any
+	local o = straw(k)
+	local t = 0.25
+	k:look(0, "thing", 0.95)
+	k:pose(0, 0.4, 0.8, 1.2, { neck = -0.1, ears = 0.5, tail = 0.4 })
+	local chin = k:tip("chin")
+	local dir, yaw, x, z, turn = k.dir, 0, 0, 0, 0
+	for _, a in { 1.05, -1.05, 0.75, -0.75, 0.45, -0.45, 0 } do -- насколько боком ляжет: сколько места вокруг
+		dir, yaw, turn = if a * k.dir < 0 then -1 else 1, a * k.dir, 0.75 * abs(a)
+		local side = V3(dir * sin(turn) * abs(chin.Z), 0, -math.cos(turn) * abs(chin.Z) * 0.95) -- где подбородок в осях зверя: гнездо остаётся с внутренней стороны
+		local p = o.c - A(0, yaw, 0) * side
+		x, z = p.X, p.Z
+		if a == 0 or Kit.free(k.info, x, z, yaw) then
+			break
+		end
+	end
+	local at = k:go(t, x, z, yaw, 1.3)
+	k:look(t + 0.5, "", 0)
+	local down, flat = at - 0.1, at + 1
+	local back = max(V3(x, 0, z).Magnitude / (k.body.speed * 0.6), abs(yaw) * max(0.34, 0.8 / k.body.whirl)) + 0.5
+	local wake = flat + clamp(k.long - back - flat - 1.2, 1.6, 6)
+	local up, stand = wake + 0.55, wake + 1.15
+	settle(k, down, flat, up, stand, function(): Vector3
+		return Vector3.zero
+	end, function(l: any, now: number, _: number, body: CFrame): Vector3?
+		return limb(k, l, now, body, 0.8)
+	end, 0)
+	k:cue(flat - 0.1, "thud", 1)
+	k:snow(flat - 0.1, V3(x, 0, z), 0.32 * k.h, 1.2)
+	local goal = o.c + V3(0, 1.15, 0)
+	k:touch("chin", at + 0.3, flat + 0.15, wake + 0.1, wake + 0.5, function(now: number): Vector3
+		return goal - V3(0, 1.1 * o.sag(now), 0)
+	end, 1.2)
+	o.hit(flat + 0.15, 0.16, 18)
+	o.hold(flat + 0.1, flat + 0.35, wake + 0.1, wake + 0.45, 0.22)
+	k:pose(at, flat, wake, stand, { look = -dir * 0.9 * turn, curl = -0.9 * dir, whip = 1.6 * dir, tail = -0.2 })
+	k:pose(flat, flat + 0.5, wake - 0.25, wake, { shut = 1, ears = -0.4 })
+	doze(k, o, flat + 0.4, wake - 0.2, 0.8)
+	k:cue(flat + 0.7, "purr", 0.6)
+	local blow = wake + 0.18 -- приоткрыл глаз, скосил на соломинку, сдул
+	float(k, flat + 1, wake - 0.35, blow, goal)
+	k:pose(wake - 0.25, wake - 0.05, wake + 0.02, wake + 0.15, { neck = 0.06, head = 0.1, tilt = 0.15 * dir })
+	k:pose(blow - 0.08, blow, blow + 0.12, blow + 0.4, { jaw = -0.5, head = -0.12, neck = 0.08, chest = -0.06 })
+	k:look(stand - 0.2, "owner", 0.9)
+	k:finish(stand)
+	return Bow.done(k)
+end
+
 return {
 	nest = Bow.hurry(function(k: any): any
 		k.lead = min(k.lead, 0.25)
 		k.long = k.full - k.lead
+		if k.fan then
+			return ring(k)
+		end
 		local fits = if k.air then k.body.w < 7 and k.h < 13 and not k.big else max(k.foot.half, 0.8 * k.foot.wide) < 4.4 and (k.h < 17 or k.kind == "bird" and k.h < 26)
 		if not fits then
 			return guest(k)
