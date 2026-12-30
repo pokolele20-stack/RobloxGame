@@ -827,10 +827,12 @@ local function flyby(k: any, o: any): any
 	local first = if d > 0 then 1 else 8
 	local last = 9 - first
 	local yaw = yawing(0, if d > 0 then along else along + pi)
-	local a = spot(keyx(first) + 0.9 * d, d)
+	local time = (0.75 + 0.02 * k.h) * calm
+	local RUN, GO = 0.12 * 7 * STEP / time, 0.24 -- разгон до первой клавиши: с места на полную скорость за один кадр не срывается
+	local a = spot(keyx(first) + RUN * d, d)
 	local ready = on + 0.3 * calm + max(0.65, 0.25 + V3(a.X - sx, 0, a.Z - sz).Magnitude / 15 + 0.16 * abs(yaw)) * calm
-	k:glide(on + 0.12, sx, 0.1 * k.h, sz + 0.05 * k.h, 0)
-	k:glide(ready - 0.24, a.X, up + 0.12 * k.h, a.Z, yaw)
+	k:glide(on + 0.2, sx + 0.12 * (a.X - sx), 0.1 * k.h, sz + 0.05 * k.h + 0.12 * (a.Z - sz), 0)
+	k:glide(ready - 0.18, sx + 0.86 * (a.X - sx), up + 0.12 * k.h, sz + 0.86 * (a.Z - sz), yaw) -- дугой, без остановки над краем
 	k:glide(ready, a.X, up, a.Z, yaw)
 	local function pass(t0: number, time: number, i0: number, i1: number, dir: number): number
 		local n = abs(i1 - i0)
@@ -852,11 +854,10 @@ local function flyby(k: any, o: any): any
 		k:pose(t0 - 0.1, t0 + 0.1, t0 + time - 0.05, t0 + time + 0.2, { spread = 0.8, tail = -0.4, ears = -0.5, beat = 0.6, shut = 0.3 })
 		return t0 + time
 	end
-	local time = (0.75 + 0.02 * k.h) * calm
-	local stop = pass(ready + 0.1, time, first, last, d)
+	local stop = pass(ready + GO, time, first, last, d)
 	-- Пролетел дальше, кувыркнулся на развороте.
 	local turn = k:last().yaw + pi * d * k.dir
-	local b = spot(keyx(last) - 0.9 * d, -d)
+	local b = spot(keyx(last) - RUN * d, -d)
 	local far = V3(b.X, 0, b.Z) - V3(k:last()[2], 0, k:last()[3])
 	local mid = stop + max(0.45, far.Magnitude / 26) * calm
 	k:glide(mid, b.X - far.X * 0.12, up + 0.16 * k.h, b.Z - far.Z * 0.12, turn - 0.35 * pi * d * k.dir)
@@ -866,7 +867,7 @@ local function flyby(k: any, o: any): any
 	k:look(stop + 0.1, "", 0)
 	local again = mid + 0.36 * calm
 	k:glide(again, b.X, up, b.Z, turn)
-	local over = pass(again + 0.06, time * 0.72, last, first, -d)
+	local over = pass(again + GO, time * 0.72, last, first, -d)
 	-- Взмыл, раскланялся хозяину, домой.
 	local top = over + 0.4
 	local s = k:last()
