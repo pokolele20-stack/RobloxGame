@@ -337,6 +337,9 @@ end
 
 return {
 	fence = Bow.hurry(function(k: any): any
+		Acts.call(k, V3(0, 3.3, 0), "snow", 6, function(s: number, node: string): (CFrame?, Vector3?) -- ком снега на перекладину
+			return A(0.03 * s, 0, 0), nil
+		end, true)
 		Acts.aloft(k)
 		local o = fence(k)
 		local kind = k.kind

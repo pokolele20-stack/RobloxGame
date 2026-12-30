@@ -1274,6 +1274,9 @@ end
 
 return {
 	tent = Bow.hurry(function(k: any): any
+		Acts.call(k, V3(0, 9.8, 0), "snow", 5, function(s: number, node: string): (CFrame?, Vector3?) -- ветер качнул полог
+			return if node == "Flap" then A(0.2 * s, 0, 0) else A(0.012 * s, 0, 0.012 * s), nil
+		end)
 		local kind, s = k.kind, k.s
 		if k.fan then
 			return court(k)
@@ -1297,6 +1300,9 @@ return {
 		return rub(k, false) or hat(k)
 	end),
 	den = Bow.hurry(function(k: any): any
+		Acts.call(k, V3(0, 10.5, 0), "snow", 7, function(s: number, node: string): (CFrame?, Vector3?) -- ком снега между ушей: домик стряхнул его
+			return if node == "Ear1" then A(0, 0, -0.35 * s) elseif node == "Ear2" then A(0, 0, 0.35 * s) else nil, nil
+		end, true)
 		local kind = k.kind
 		if k.fan then
 			return lull(k)

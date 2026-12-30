@@ -521,6 +521,13 @@ function Acts.startle(k: any, t: number, power: number, far: number?): number
 	k:pose(down - 0.05, down + 0.1, down + 0.3, down + 0.6, { lift = -0.05, slide = 0.03, neck = 0.1 })
 	return down
 end
+-- Вещь подаёт голос первой (Bow, k.hint). at: оси вещи. move(s, узел): как она качнулась, s гаснет от размаха 1. clump: на неё упал ком снега.
+function Acts.call(k: any, at: Vector3, kind: string, count: number, move: (number, string) -> (CFrame?, Vector3?), clump: boolean?)
+	k.hint = { cue = "voice", power = 0.35, at = k.thing * at, kind = kind, count = count, clump = clump, move = function(u: number, node: string): (CFrame, Vector3?)
+		local cf, size = move(sin(17 * u) * (1 - u) ^ 2, node)
+		return cf or CFrame.identity, size
+	end }
+end
 -- Ветер в морду: шерсть, уши, хвост назад, глаза закрыты, упёрся.
 function Acts.blown(k: any, a: number, b: number, power: number)
 	k:pose(a, a + 0.08, b - 0.1, b + 0.2, { ears = -1, shut = 1, neck = 0.1 * power, head = 0.08, slide = 0.06 * power, tail = -0.2, whip = 0.3, lift = -0.03, arms = -0.3 })

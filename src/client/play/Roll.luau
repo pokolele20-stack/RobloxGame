@@ -3,6 +3,7 @@
 local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
 local Touch = require(script.Parent.Touch)
+local Acts = require(script.Parent.Acts)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
 local pi, min, max, sin, cos, abs, clamp, sqrt, exp = math.pi, math.min, math.max, math.sin, math.cos, math.abs, math.clamp, math.sqrt, math.exp
 local ease, hill, ring = Kit.ease, Kit.hill, Kit.ring
@@ -609,6 +610,9 @@ local function point(k: any): string
 end
 return {
 	snowball = Bow.hurry(function(k: any): any
+		Acts.call(k, V3(0, 3.6, 0), "snow", 6, function(s: number, node: string): (CFrame?, Vector3?) -- снег упал на ком
+			return nil, V3(1 + 0.05 * s, 1 - 0.07 * s, 1 + 0.05 * s)
+		end, true)
 		local o = ball(k, 1.5, "Leg")
 		local kind = k.kind
 		if k.fan and not k.big then
@@ -623,6 +627,9 @@ return {
 		return keepy(k, o, point(k))
 	end),
 	ball = Bow.hurry(function(k: any): any
+		Acts.call(k, V3(0, 6.2, 0), "snow", 5, function(s: number, node: string): (CFrame?, Vector3?) -- ком снега на мяч: спружинил
+			return nil, V3(1 + 0.05 * s, 1 - 0.07 * s, 1 + 0.05 * s)
+		end, true)
 		local o = ball(k, 3.2, if k.kind == "tent" then "Tent" else nil)
 		local kind = k.kind
 		if k.big or k.air or k.s == "void_tarasque" or k:has("trunk") then

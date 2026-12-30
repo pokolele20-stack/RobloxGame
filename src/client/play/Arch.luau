@@ -7,7 +7,7 @@ local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
 local Acts = require(script.Parent.Acts)
 local Touch = require(script.Parent.Touch)
-local CF, V3 = CFrame.new, Vector3.new
+local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
 local pi, min, max, sin, cos, abs, clamp, exp, sqrt, floor = math.pi, math.min, math.max, math.sin, math.cos, math.abs, math.clamp, math.exp, math.sqrt, math.floor
 local ease, hill = Kit.ease, Kit.hill
 local PIN = V3(3.183, 14.521, -0.016) -- шарнир узла руки (правая, у левой x с минусом)
@@ -690,7 +690,13 @@ local function knock(k: any, far: boolean?): any?
 	k:snow(fall + 0.05, V3(crown.X, 0.1, crown.Z), 2, 0.8)
 	k:pose(fall - 0.02, fall + 0.08, out - 0.1, out + 0.08, { neck = if k.air then -0.2 else -0.35, lift = if k.air then 0 else -0.08, ears = -1, shut = 1, tail = -0.4 }) -- плюх
 	local shake = out - 0.08 -- вынырнул и отряхивается
-	local calm = max(shake + 0.8, k.full - 0.95)
+	if k.air and s.y < 0.4 then -- отряхивается на весу: хвост и крылья не гребут снег
+		k:wait(fall + 0.1)
+		k:glide(out + 0.1, s[2], 0.4 + (if k.s == "frost_narwhal" then 0.28 else 0.12) * h, s[3], o.yaw)
+	end
+	local at = k:last()
+	local way = V3(at[2], 0, at[3]).Magnitude / (k.body.speed * 0.6) * 1.25 -- домой успевает до конца дела
+	local calm = max(shake + 0.8, k.full - max(0.95, way + 0.25))
 	k:curve(shake, calm, "roll", function(now: number): number
 		return 0.13 * sin(27 * (now - shake)) * hill(now, shake, shake + 0.12, calm - 0.35, calm)
 	end)
@@ -726,10 +732,13 @@ end
 
 return {
 	arch = Bow.hurry(function(k: any): any
+		Acts.call(k, V3(1.5, 17.8, 0), "snow", 6, function(s: number, node: string): (CFrame?, Vector3?) -- ком снега на пальцы
+			return if node == "Body" then A(0.012 * s, 0, 0) else nil, nil
+		end, true)
 		Acts.aloft(k)
 		local o = arch(k)
 		if o.flank then
-			return knock(k) or party(k)
+			return knock(k, k.big and k.s == "void_tarasque") or party(k)
 		end
 		local kind = k.kind
 		local crown = k.body.tall
