@@ -371,6 +371,21 @@ local species = {}
 for s in Walk.SIZE do table.insert(species, s) end
 table.sort(species)
 local function pick(list, what) if what == "all" then return list end local out = {} for _, q in string.split(what, ",") do for _, x in list do if x == q or string.find(x, q, 1, true) and not table.find(list, q) then table.insert(out, x) end end end return out end
+-- trace, bone, strip: последним словом можно дописать cut=0.87 (вещь пропала), pat=1.06 (гладят), late=1.4 (опоздал)
+local HOW = {}
+for i = #arg, 1, -1 do
+	local k, v = string.match(arg[i], "^(%a+)=([%d.]+)$")
+	if k then
+		table.remove(arg, i)
+		HOW[if k == "late" then "late" else "cut"] = tonumber(v)
+		HOW.pat = k == "pat" or nil
+	end
+end
+local shown = 0
+local function real(t) -- при глажке часы двора стоят: время по кадрам
+	shown += 1
+	return if HOW.cut then shown / HZ - 1 else t
+end
 local function num(i, d) return tonumber(arg[i] or "") or d end
 
 if mode == "check" then
@@ -469,21 +484,23 @@ elseif mode == "hover" then -- позы парящих в покое: src/client
 elseif mode == "bone" then
 	local names = string.split(arg[7], ",") local a0, b0 = num(8,0), num(9,9)
 	run(WHAT, pick(species, WHO)[1], SIZE == "grown", num(5, 0), num(6, 0), function(t, pet, item)
+		t = real(t)
 		if t < a0 or t > b0 then return end
 		local out = string.format("%.3f y%.2f tau %s", t, pet.at.Position.Y - FLOOR, tostring(pet.rig.anim.tau and math.floor(pet.rig.anim.tau*100)/100))
 		pose(pet)
 		for _, q in names do local n = pet.rig:node(q) local r0 for _, z in pet.rig.nodes do if z.name == q then r0 = z.rot end end local x,y,z = r0:ToOrientation() local p = pet.at:PointToObjectSpace(n.Position) local w = n.Position out ..= string.format(" | %s rot %.2f %.2f %.2f at %.2f %.2f %.2f h %.2f", q, x, y, z, p.X, p.Y, p.Z, w.Y-FLOOR) end
 		print(out)
-	end)
+	end, table.clone(HOW))
 elseif mode == "trace" then
 	run(WHAT, pick(species, WHO)[1], SIZE == "grown", num(5, 0), num(6, 0), function(t, pet, item)
+		t = real(t)
 		local a = pet.rig.anim
 		local m = pose(pet) pieces(item, WHAT)
 		local d, p, b = lab.gap(1, 11)
 		local feet = {}
 		for _, l in a.b.legs do local g = pet.act.legs[l.name] if g then local set = m.at[if l.bones[3] ~= "" then l.bones[3] else l.bones[2]] local o = lab.low(1, set) table.insert(feet, (if g.on then "*" elseif g.u then "~" else ".") .. string.format("%.2f", o.Y - FLOOR)) end end
 		print(string.format("%.3f  y %.2f tau %s up %.2f %s | до вещи %.2f %s | вещь y %.2f s %.2f", t, pet.at.Position.Y - FLOOR, if a.tau then string.format("%.2f", a.tau) else "-", a.up or 0, table.concat(feet, " "), d, if b then m.bones[b] else "", item.pieces[1].part.Position.Y, item.pieces[1].part.Size.Y) .. string.format(" dip %.2f push %.2f lift %.2f", a.dip or 0, a.push or 0, 0) .. (if a.raise and a.raise > 0.02 then " raise " .. string.format("%.2f", a.raise) .. (function() local s = "" local base = pet.at.Position.Y for _, g in a.b.low do local n = pet.rig.index[g.name] local w = pet.rig.nodes[n].world local low = 99 local at = pet.act.base:PointToObjectSpace(w.Position) local up = if pet.act.ground then pet.act.ground(at.X, at.Z) else 0 for _, q in g.q do low = math.min(low, (w * q).Y - FLOOR - up) end if low < 0.05 then s ..= " " .. g.name .. string.format("%.2f", low) .. (if g.bend then "b" else "") end end return s end)() else ""))
-	end)
+	end, table.clone(HOW))
 elseif mode == "strip" then
 	local s = pick(species, WHO)[1]
 	local from, to, step, view = num(7, 0), num(8, 99), num(9, 0.1), arg[10] or "side"
@@ -496,6 +513,7 @@ elseif mode == "strip" then
 	local i, cue, cam, mid = 0, "", nil, nil
 	run(WHAT, s, SIZE == "grown", num(5, 0), num(6, 0), function(t, pet, item, long, body)
 		fall(1 / HZ)
+		t = real(t)
 		if t < from + i * step - 1e-3 or i >= many then return if i >= many then false else nil end
 		pose(pet)
 		if not cam then
@@ -529,7 +547,7 @@ elseif mode == "strip" then
 		lab.shoot(TW * (i % COL), TH * (i // COL), TW, TH, cam, 38, FLOOR, mid)
 		table.insert(tags, string.format("%.2f%s", t, cue)) cue = ""
 		i += 1
-	end, { cue = function(name) cue ..= " " .. name end })
+	end, { cue = function(name) cue ..= " " .. name end, cut = HOW.cut, pat = HOW.pat, late = HOW.late })
 	lab.save("out/lab/strip.ppm")
 	lab.write("out/lab/strip.txt", `{TW} {TH} {COL}\n{WHAT} {s} {SIZE} сторона {num(5, 0)} зерно {num(6, 0)}\n` .. table.concat(tags, "\n"))
 end
