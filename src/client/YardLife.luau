@@ -1238,12 +1238,13 @@ local REST = 0.4 -- за сколько гаснет поза оборванно
 type Fly = { t: number, way: ((number) -> Acting.Place)?, spot: CFrame, vel: Vector3, set: number? } -- оборван в полёте: way: вещь на месте, летит дальше путём сцены; нет: дугой на снег. set: сел
 type Spin = { mid: Vector3, x: number, a: number, w: number, to: number, time: number } -- mid: вокруг чего, x: наклон, a: крен в миг обрыва, w: его скорость, to: ровно, time: за сколько
 type Drop = { here: boolean?, t: number, from: CFrame, fall: number, sink: number, time: number, g: number, fly: Fly?, walk: Vector3?, rise: number?, go: number?, spin: Spin?, land: boolean?, flat: number? } -- spin: докручивает оборванную бочку, rise: насколько вещь, распрямляясь, поднимет его за присед, go: скорость вверх в миг обрыва, walk: по снегу, шагом, с этой скоростью начал. Иначе спуск с вещи: откуда (оси двора), скорость вверх, сколько приседает и летит. land: только что прилетел на снег. flat: как поставлены лапы в прыжке (Beast), от сцены: иначе поза менялась за кадр
+type Tuck = { x: number, v: number, goal: number, chains: { { number } } } -- x: насколько хвост поднят (меньше нуля) или поджат под себя, v: скорость, goal: куда ведут, chains: кости хвостов от корня
 export type Pet = {
 	role: string, kind: string, s: string, m: string, g: string, part: Part, rig: Rig.Rig, act: Acting.State, track: Walk.Track, c: number, at: CFrame, busy: boolean, -- kind: чей день, c: секунда двора, до которой он дожил
 	extra: ((number) -> Acting.Place?)?, -- прыжок с дорожки и обратно
 	folds: { [string]: Vector3 }?, off: Vector3, turn: number, last: Vector3?, runs: boolean, age: number, doing: Doing?, done: number?, drop: Drop?, floor: ((x: number, z: number) -> number)?, rise: number, pull: number, air: boolean, -- done: начало дела, которое уже не играть. drop: спрыгивает с вещи, floor: пока опора под ним она. rise: скорость вверх. off, turn: насколько он ещё не догнал исправленный план
 	rest: { t: number, raw: { [string]: Vector3 }?, aims: { any }, grip: { [string]: { any } }?, close: number }?, go: Vector3, -- rest: что осталось от оборванной сцены, гаснет за REST секунд. go: скорость тела
-	ahead: Ahead?,
+	tuck: Tuck?, ahead: Ahead?,
 	hold: { t: number, path: (number) -> Acting.Place, moves: { any }, out: number?, keep: boolean, long: number, mood: string }?,
 	gaze: Vector3?, owed: number, from: { [string]: CFrame }?, low: CFrame?, melt: number, soft: number, limb: { any }, bent: { CFrame }, lite: boolean?, -- lite: вдали, рывка лапы не видно. from: прежняя поза, из неё перетекает за soft секунд
 }
@@ -1281,12 +1282,12 @@ end
 -- На земле крылья лежат вдоль тела, у феникса сходится и веер хвоста, у парящих плавники отведены назад: двор тесный. Углы правой стороны, левая зеркальна.
 local SHUT: { [string]: { [string]: Vector3 } } = {
 	phoenix = {
-		Wing1 = V3(0.80, -0.96, -0.18), Wing2 = V3(0.02, -0.47, 0.14), Wing3 = V3(0.02, -0.19, -1.19),
+		Wing1 = V3(0.23, -0.9, -0.03), Wing2 = V3(0.08, -0.46, 0.1), Wing3 = V3(0.05, -0.17, -1.27),
 		TailA1 = V3(0, -0.22, 0), TailB1 = V3(0, -0.5, 0), TailC1 = V3(0, -0.66, 0),
 	},
-	inferno_dragon = { Wing1 = V3(-0.04, -0.83, -0.27), Wing2 = V3(-0.09, 0.72, 0.55), Wing3 = V3(0.33, -1.31, -0.79) },
-	astral_leviathan = { FinA1 = V3(0.65, -0.91, -0.25), FinA2 = V3(0.05, 0.05, -0.17), FinB1 = V3(0.65, -0.83, 0.56), FinB2 = V3(0.04, 0.09, -0.12), Fluke = V3(0, -0.3, 0) },
-	frost_narwhal = { Fin1 = V3(0.25, -0.38, 0.4), Fin2 = V3(0.1, -0.32, -0.31), Fluke = V3(0, -0.3, 0) },
+	inferno_dragon = { Wing1 = V3(-0.55, -0.93, 0.16), Wing2 = V3(0.97, 0.72, 0.48), Wing3 = V3(0.2, -0.94, -0.64) },
+	astral_leviathan = { FinA1 = V3(0.2, -1.2, 0), FinA2 = V3(0.08, 0.08, -0.25), FinB1 = V3(0.3, -1.2, 0.9), FinB2 = V3(0.05, 0.1, -0.14) },
+	frost_narwhal = { Fin1 = V3(0.3, -0.65, 0.7), Fin2 = V3(0.14, -0.45, -0.44) },
 }
 local function shut(s: string): { [string]: { turn: Vector3, live: number, depth: number } }?
 	if not SHUT[s] then
@@ -1294,10 +1295,10 @@ local function shut(s: string): { [string]: { turn: Vector3, live: number, depth
 	end
 	local out = {}
 	for name, v in SHUT[s] do
-		local head, tail = string.match(name, "^(%u%l+%u?)(%d?)$")
-		local live = if string.sub(name, 1, 4) == "Wing" then 0.07 else 0.6
-		out[`{head}R{tail}`] = { turn = v, live = live, depth = tonumber(tail) or 2 }
-		out[`{head}L{tail}`] = { turn = V3(v.X, -v.Y, -v.Z), live = live, depth = tonumber(tail) or 2 }
+		local head, tail = string.match(name, "^(%u%l+%u?)(%d)$")
+		local live = if string.sub(name, 1, 4) == "Wing" then 0.07 elseif string.sub(name, 1, 3) == "Fin" then 0.45 else 0.6
+		out[`{head}R{tail}`] = { turn = v, live = live, depth = tonumber(tail) :: number }
+		out[`{head}L{tail}`] = { turn = V3(v.X, -v.Y, -v.Z), live = live, depth = tonumber(tail) :: number }
 	end
 	return out
 end
@@ -1625,6 +1626,101 @@ local function shy(yard: Yard, pet: Pet, raw: { [string]: Vector3 }, busy: boole
 		end
 	end
 end
+-- Пока гладят, зверь повёрнут к хозяину, и сцена про хвост уже не знает: он поднимается над низкой вещью или поджимается под себя перед высокой. Заранее, по тому, куда тело поворачивается, и одним движением туда и обратно.
+local TUCK, LEAD = { -0.35, 0.35, -0.6, 0.6, -0.85, -1.1 }, { 0, 0.15, 0.32, 0.5, 0.7 }
+local function tuck(yard: Yard, pet: Pet, raw: { [string]: Vector3 }, dt: number)
+	if SHY[pet.s] or not pet.hold and not pet.tuck then
+		return
+	end
+	local nodes: { any } = pet.rig.nodes :: any
+	local state: Tuck = pet.tuck or { x = 0, v = 0, goal = 0, chains = {} }
+	if not pet.tuck then
+		pet.tuck = state
+		local at: { [number]: { number } } = {}
+		for i, node in nodes do
+			if string.sub(node.name, 1, 4) == "Tail" then
+				local up = node.parent and at[node.parent]
+				local chain = up or {}
+				if not up then
+					table.insert(state.chains, chain)
+				elseif chain[#chain] ~= node.parent then -- развилка: ветка гнётся вместе со стволом
+					chain = table.clone(chain)
+				end
+				table.insert(chain, i)
+				at[i] = chain
+			end
+		end
+	end
+	if #state.chains == 0 then
+		return
+	end
+	local tall = pet.track.body.tall
+	local base = pet.act.base:Inverse()
+	local at = base * pet.at
+	local near: { { thing: Decor.Thing, x: number, z: number, wide: number, up: number } } = {}
+	Life.field(yard)
+	for _, thing in yard.list do
+		local mid = Decor.at(thing).Position
+		if (V3(at.X - mid.X, 0, at.Z - mid.Z)).Magnitude < 1.3 * tall + 9 then
+			local it = Decor.items[thing.id]
+			local wide = 1.75 * sqrt(it.w * it.w + it.d * it.d) + 0.5
+			table.insert(near, { thing = thing, x = mid.X, z = mid.Z, wide = wide * wide, up = Tops.peak(thing.id) + 0.12 * tall })
+		end
+	end
+	local spin = clamp(pet.rig.anim.turn or 0, -4, 4)
+	local function clear(a: number): boolean -- пройдёт ли хвост, поднятый на a, мимо всех вещей
+		for _, lead in LEAD do
+			local later = at * CFrame.Angles(0, spin * lead, 0)
+			for _, chain in state.chains do
+				local root = nodes[chain[1]].world.Position
+				local lift = later * CFrame.new(pet.at:PointToObjectSpace(root)) * CFrame.Angles(a - state.x, 0, 0) * pet.at.Rotation:Inverse()
+				local last, step = root, Vector3.zero
+				for n = 2, #chain + 1 do
+					local p = if chain[n] then nodes[chain[n]].world.Position else last + 1.2 * step
+					step = p - last
+					for u = 0.5, 1, 0.5 do
+						local q = lift * (last + u * step - root)
+						for _, w in near do
+							if q.Y < w.up and (q.X - w.x) ^ 2 + (q.Z - w.z) ^ 2 < w.wide then
+								local top = Tops.yard(w.thing, q.X, q.Z)
+								if top > 0.1 and top + 0.12 * tall > q.Y then
+									return false
+								end
+							end
+						end
+					end
+					last = p
+				end
+			end
+		end
+		return true
+	end
+	if #near == 0 or spin == 0 and state.x == 0 then
+		state.goal = if pet.hold then state.goal else 0
+	elseif not clear(state.goal) then
+		for _, a in TUCK do
+			if (state.goal == 0 or a * state.goal > 0) and abs(a) > abs(state.goal) and clear(a) then
+				state.goal = a
+				break
+			end
+		end
+	elseif not pet.hold and abs(spin) < 1.2 and clear(0) then
+		state.goal = 0
+	end
+	local w = if state.goal == 0 then 6 else 13
+	state.v += ((state.goal - state.x) * w * w - 2 * w * state.v) * min(dt, 1 / 30)
+	state.x += state.v * min(dt, 1 / 30)
+	if not pet.hold and state.goal == 0 and abs(state.x) < 0.004 then
+		pet.tuck = nil
+		return
+	end
+	for _, chain in state.chains do
+		for n, i in chain do
+			local name = nodes[i].name
+			raw[name] = (raw[name] or Vector3.zero) + V3(if n == 1 then state.x else 0.12 * state.x, 0, 0)
+		end
+	end
+end
 local function facts(yard: Yard, pet: Pet, act: Walk.Act): Play.Info
 	local thing: Decor.Thing? = nil
 	if act.cx >= 0 then
@@ -1744,11 +1840,11 @@ local function down(pet: Pet, must: boolean?, sprung: number?, spin: Spin?, go: 
 	local body = pet.track.body
 	if body.leg == 0 or from.Y < 0.25 then -- по снегу шагом, парящий плывёт
 		local roll = go or pet.go
-		local land = body.leg > 0 and roll.Y < -6 -- только что прилетел: встаёт на лапы и приседает, дальше не едет
+		local land = body.leg > 0 and roll.Y < -6 and from.Y > -0.05 -- только что прилетел: встаёт на лапы и приседает, дальше не едет; кто падал на бок и уже ниже снега, поднимается плавно
 		roll = if land then Vector3.zero elseif body.leg > 0 then roll * V3(1, 0, 1) else roll
 		local turn = abs(Walk.wrap(yawOf(from) - yawOf(home)))
 		if far > 0.05 or turn > 0.05 or abs(d.Y) > 0.05 or pet.go.Magnitude > 0.5 then
-			pet.drop = { t = 0, from = from, fall = 0, sink = 0.15, time = max(0.6, (if body.leg == 0 then min(2.4, d.Magnitude / (body.speed * 0.6) * 1.5) else min(3.2, (far + abs(d.Y)) / (body.speed * 0.6) * 1.5)), turn * max(0.36, 0.9 / body.whirl) * 1.5), g = G, walk = roll, spin = spin, land = land, flat = pet.rig.anim.flat }
+			pet.drop = { t = 0, from = from, fall = 0, sink = 0.15, time = max(0.6, (if body.leg == 0 then min(2.4, d.Magnitude / (body.speed * 0.6) * 1.5) else min(3.2, (far + abs(d.Y)) / (body.speed * 0.6) * 1.5)), turn * max(0.36, 0.9 / body.whirl) * 1.5), g = G, walk = roll, go = (go or pet.go).Y, spin = spin, land = land, flat = pet.rig.anim.flat }
 			pet.off, pet.turn = Vector3.zero, 0
 		end
 	elseif from.Y > 0.25 or must then
@@ -1868,7 +1964,9 @@ local function fall(pet: Pet, home: CFrame): Acting.Place?
 		local a, u = yawOf(d.from), ease(t / d.time)
 		local p = (d.from.Position + d.walk * 0.12 * (1 - math.exp(-d.t / 0.12))):Lerp(home.Position, u) -- докатывается, а не встаёт колом
 		if d.from.Y < -0.05 then -- парящий висел низко: сперва всплывает, лапы не остаются в снегу
-			p = V3(p.X, d.from.Y + (home.Y - d.from.Y) * ease(d.t / min(d.sink + d.time, 0.5)), p.Z)
+			local time, up = min(d.sink + d.time, 0.5), home.Y - d.from.Y
+			local v = min(1, d.t / time)
+			p = V3(p.X, d.from.Y + up * ease(v) + clamp(d.go or 0, 0, 3 * up / time) * time * v * (1 - v) ^ 2, p.Z) -- уже вставал: с той же скоростью и встаёт, а не замирает на кадр
 		end
 		if d.land then -- последние вершки до снега долетает, а не сползает весь путь
 			p = V3(p.X, home.Y + max(0, d.from.Y - home.Y - 14 * d.t), p.Z)
@@ -1967,19 +2065,21 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 			local lo, hi = Life.swing(yard, pet, p.X, p.Z, a)
 			b = if b > hi and b - 2 * pi >= lo then b - 2 * pi elseif b < lo and b + 2 * pi <= hi then b + 2 * pi else b
 			local t, gap, most = hold.t, (p - q).Magnitude, (if clock.flag == "r" then Rules.FAR else Rules.BACK) - 0.1
-			local spin = if clock.flag == "" then max(0.2, 0.7 / pet.track.body.whirl) else 0.2 -- погладили и отпустили: часы его ждут, великан не крутится волчком
+			local spin = if clock.flag == "" then max(0.2, 0.85 / pet.track.body.whirl) else 0.2 -- погладили и отпустили: часы его ждут, великан не крутится волчком
 			if spin > 0.2 then
-				most += 1.2
+				most += 1.7
 			end
-			if gap > 4 then -- далеко: поворачивается, бежит лицом вперёд и там доворачивает
+			local size = pet.track.body.nose + pet.track.body.back
+			if gap > max(4, 0.6 * size) then -- дальше полутуловища: поворачивается, бежит лицом вперёд и там доворачивает
 				local d = a + Walk.wrap(math.atan2(p.X - q.X, p.Z - q.Z) - a)
 				local e = d + Walk.wrap(yawOf(home.at) - d)
-				local one, two = 0.2 + spin * abs(d - a), 0.2 + spin * abs(e - d)
-				local run = min(max(0.5, most - one - two), 0.3 + gap / 16)
+				local one, two, run = 0.2 + spin * abs(d - a), 0.2 + spin * abs(e - d), 0.3 + gap / 16
+				local tight = min(1, most / (one + two + run)) -- не успевает: спешит всю дорогу поровну, а не одним рывком через полдвора
+				one, two, run = one * tight, two * tight, run * tight
 				hold.out = t + one + run + two
 				hold.path = Acting.path({ { t, p.X, p.Z, y = p.Y, yaw = a }, { t + one, p.X, p.Z, yaw = d }, { t + one + run, q.X, q.Z, yaw = d }, { hold.out, q.X, q.Z, yaw = e }, { t + 900, q.X, q.Z, yaw = e } })
 			else
-				local time = min(most, 0.3 + max(0.34, spin) * abs(b) + gap / 7)
+				local time = min(most, 0.3 + max(0.42, spin) * abs(b) + gap / max(7, 0.45 * size)) -- рядом: переступает боком или пятится, а не крутится на месте ради трёх шагов
 				hold.out = t + time
 				hold.path = Acting.path({ { t, p.X, p.Z, y = p.Y, yaw = a }, { t + time / 2, (p.X + q.X) / 2, (p.Z + q.Z) / 2, y = p.Y / 2, yaw = a + b / 2 }, { t + time, q.X, q.Z, yaw = a + b }, { t + 900, q.X, q.Z, yaw = a + b } })
 			end
@@ -2138,6 +2238,7 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 		end
 	end
 	shy(yard, pet, raw, scene ~= nil and scene.path ~= nil and not hold and t > 0.1 and t < (doing :: Doing).act.b - (doing :: Doing).act.a - 0.9, dt)
+	tuck(yard, pet, raw, dt)
 	act.raw = if next(raw) then raw else nil
 
 	-- Взгляд ведут плавно: с одного на другого голова переходит, а не прыгает.

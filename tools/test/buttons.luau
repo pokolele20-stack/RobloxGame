@@ -2468,16 +2468,18 @@ local function runs()
 	data.Settings.g_done, data.Settings.duo = true, nil
 	sync()
 	till(function() return State.data.settings.g_done == true and State.data.settings.duo == nil end, 3)
-	C.mod("Duo").load() -- картинки приходят на старте заезда, а этот начался раньше, чем стёрли отметку
+	C.mod("Duo").load() -- сцены собираются на старте заезда, а этот начался раньше, чем стёрли отметку
+	check("вдвоём: сцены собраны", till(C.mod("Duo").due, 20), screenNow())
 	tap("итог: в лагерь", find(L.t("camp"), C.gui.Over), function() return not sheet() and duo("Duo") end)
 	press(duo("Later"))
 	check("вдвоём: сразу не закрыть", duo("Duo") ~= nil, screenNow())
-	local was = duo("Clip").ImageRectOffset
-	check("вдвоём: ролики идут", till(function() return duo("Clip").ImageRectOffset ~= was end, 2))
+	local was = duo("Clip").CurrentCamera.CFrame
+	check("вдвоём: ролики идут", till(function() return duo("Clip").CurrentCamera.CFrame ~= was end, 2))
 	tap("вдвоём: потом", till(function() return find(L.t("duo_later"), C.gui.Duo) end, 6), function() return not duo("Duo") and Hud.free() and data.Settings.duo == true end)
 	check("вдвоём: лагерь снова на экране", till(go))
 	check("вдвоём: второй раз не выходит", not Hud.duo())
 	State.data.settings.duo = nil
+	C.mod("Duo").load() till(C.mod("Duo").due, 20) -- закрытое окно свои сцены убрало
 	local went = false
 	Hud.duo(function() went = true end)
 	tap("вдвоём: позвать", till(function() return duo("Call") end), function() return not duo("Duo") and went end)

@@ -729,25 +729,29 @@ local function inspector(k: any, o: any): number
 	k:pose(0.1, 0.45, 0.9, 1.2, { neck = -0.2, tilt = 0.4 * d, spread = 0.3 })
 	local a = back(k, 0.65, 0.3 * k.len)
 	k:pose(a, a + 0.35, a + 0.6, a + 0.85, { pitch = -0.25, neck = -0.25, tilt = -0.4 * d, tail = 0.4 })
+	-- Не успевает: меряет живее, кланяется один раз, след всё равно щёлкает его по носу.
+	k.again = true
+	local left = k.full - Lanes.REST - a - 0.45 - (if k.big then 2.62 else 2.95) -- после поклона: щелчок по носу, взмах, прыжок домой
+	local n = if k.tight then (if left >= 4 then 2 else 1) else 2 + math.floor(k.extra / 0.62)
+	local m = if k.tight then clamp((left - 0.62 * n) / 3.8, 0.68, 1) else 1
 	local function measure(at: number, side: number): number -- ступня над следом, взгляд вниз, топ
 		local l = k:front(side)
 		local where = spot(k, l)
-		local hit = at + 1.1
-		k:paw(l, at, hit + 0.75, { { at + 0.35, function(now: number): Vector3
+		local hit = at + 1.1 * m
+		k:paw(l, at, hit + 0.75 * m, { { at + 0.35 * m, function(now: number): Vector3
 			return where(now) + V3(0, 0.55 * k.len, 0)
-		end, 0.2 }, { at + 0.85, function(now: number): Vector3
+		end, 0.2 }, { at + 0.85 * m, function(now: number): Vector3
 			return where(now) + V3(0.12 * sin(8 * now), 0.28 * k.len, 0)
-		end, 0 }, { hit, where, 0 }, { hit + 0.45, where, 0 } })
-		k:pose(at + 0.2, at + 0.5, hit, hit + 0.2, { neck = -0.26, tilt = 0.35 * side, roll = -0.06 * side })
+		end, 0 }, { hit, where, 0 }, { hit + 0.45 * m, where, 0 } })
+		k:pose(at + 0.2 * m, at + 0.5 * m, hit, hit + 0.2, { neck = -0.26, tilt = 0.35 * side, roll = -0.06 * side })
 		Lanes.live(k, at + 0.3, hit, 10, { roll = 0.06, neck = 0.1, pitch = 0.04, spread = 0.3, look = 0.12 }) -- на одной ноге покачивается, крыльями ловит равновесие
 		k:pose(hit, hit + 0.12, hit + 0.35, hit + 0.6, { neck = 0.24, tilt = 0, jaw = -0.4, tail = 0.5 })
-		o.hit(hit, hit + 0.5, 0.8)
-		return hit + 0.8
+		o.hit(hit, hit + 0.5 * m, 0.8)
+		return hit + 0.8 * m
 	end
 	local b = measure(a + 0.45, d)
 	local c = measure(b, -d)
 	-- Поклон с щёлканьем.
-	local n = 2 + math.floor(k.extra / 0.62)
 	for i = 0, n - 1 do
 		local q = c + 0.62 * i
 		k:pose(q, q + 0.22, q + 0.38, q + 0.6, { pitch = -0.36, neck = -0.3, spread = 0.7 + 0.2 * min(i, 3), tail = 0.6 })

@@ -812,13 +812,17 @@ local function narwhal(k: any, b: any): any
 	local hang = Craft.hover(k)
 	local tusk = "nose"
 	local look = t + 0.75 + 0.01 * k.h -- завис над краем и смотрит вдоль бивня: мелко
-	local free = look + 0.75
+	k.again = true
+	local brief = k.tight == true -- времени мало: глянул с одной стороны, взлетел с одним оборотом
+	local free = look + (if brief then 0.4 else 0.75)
 	k:wait(t)
 	k:glide(look, 0, 0.3 * k.h, max(s[3] - 0.25 * k.h, c.Z + 0.3 * k.h))
 	k:glide(free, 0, 0.3 * k.h, max(s[3] - 0.25 * k.h, c.Z + 0.3 * k.h))
 	k:pose(t + 0.15, look, free - 0.1, free + 0.3, { pitch = -0.45, neck = -0.35, tail = 0.3 })
 	k:pose(look, look + 0.18, look + 0.26, look + 0.45, { tilt = 0.3 })
-	k:pose(look + 0.32, look + 0.5, look + 0.58, look + 0.78, { tilt = -0.3 })
+	if not brief then
+		k:pose(look + 0.32, look + 0.5, look + 0.58, look + 0.78, { tilt = -0.3 })
+	end
 	local top = free + 0.75 + 0.012 * k.h
 	local h = top + 0.45 + 0.008 * k.h
 	local mid = max(c.Z - 0.02 * k.h, s[3] - 1.4 * k.h)
@@ -829,15 +833,15 @@ local function narwhal(k: any, b: any): any
 	local high = max(Craft.clear(k), 0.35 * k.h)
 	local out = h + 1.1
 	k:glide(out, 0, high, mid + 0.04 * k.h)
-	local turns = if k.big then 1 else 2 -- выросшему хватает одного оборота: два за то же время уже пропеллер
-	local rolled = out + 1.5
+	local turns = if k.big or brief then 1 else 2 -- выросшему хватает одного оборота: два за то же время уже пропеллер
+	local rolled = out + (if not brief then 1.5 elseif k.big then 1.15 else 0.95)
 	k:glide(rolled, 0, high, mid + 0.06 * k.h)
 	Craft.roll(k, out - 0.1, rolled - 0.1, k.dir * turns)
 	local back = rolled + 0.9
 	k:glide(back, 0, max(0, 0.06 * k.h), max(s[3], Craft.room(k, 0, 0, 0.8)))
 	local up = 5 + 0.75 * k.h
 	local sit = back - 0.1
-	local bye = sit + 1.3
+	local bye = sit + (if brief then 1.1 else 1.3)
 	pool(k, {
 		hits = { { h, 2 }, { h + 0.7, 0.9 }, { bye + 0.6, 0.8 } },
 		level = function(now: number): number

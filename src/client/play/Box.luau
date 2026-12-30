@@ -513,12 +513,13 @@ local function cat(k: any): any
 	local face, back = wake(k, o, "nose")
 	local inside = 0.4
 	local a = face + 0.35
-	local out = k.long - 1.4
-	k:pose(a, a + 0.25, a + 0.75, a + 0.95, { lift = -0.12, neck = -0.18, head = 0.14, pitch = -0.07, ears = 0.5, tail = 0.3 })
-	k:curve(a, a + 0.95, "roll", function(now: number): number
-		return 0.07 * sin(20 * (now - a)) * hill(now, a + 0.2, a + 0.35, a + 0.7, a + 0.85)
+	local out = k.long - 2.65 -- слезть, развернуться и дойти до своего места
+	local wind = if k.full < 9.5 then 0.45 else 0.8 -- времени мало: прицеливается короче, зато покатается
+	k:pose(a, a + 0.25, a + wind - 0.05, a + wind + 0.15, { lift = -0.12, neck = -0.18, head = 0.14, pitch = -0.07, ears = 0.5, tail = 0.3 })
+	k:curve(a, a + wind + 0.15, "roll", function(now: number): number
+		return 0.07 * sin(20 * (now - a)) * hill(now, a + 0.1, a + 0.25, a + wind - 0.1, a + wind + 0.05)
 	end)
-	local on = k:leap(a + 0.8, c.X, c.Z + k.foot.mid, inside, 3.6, k.dir * pi * 0.995)
+	local on = k:leap(a + wind, c.X, c.Z + k.foot.mid, inside, 3.6, k.dir * pi * 0.995)
 	k:tuck(on - 0.4, on - 0.05, out + 0.05, out + 0.3, min(1, 1.5 / max(k.foot.half, k.foot.wide)))
 	table.insert(o.press, { on, 0.26 })
 	table.insert(o.shakes, { on, 0.08, 0.05 })

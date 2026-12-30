@@ -459,14 +459,31 @@ return {
 		end
 		if k.fan then
 			-- Волк: обнюхал отражение, отступил, лбом. Трясётся вместе с гонгом, потом сел и подвывает в ту же ноту.
+			k.again = true
+			local tight = k.tight == true -- пришёл сбоку, а дело короткое: бегом, два «шмыг», одна песня
+			local nose1 = if tight then 0.35 else 0.8
 			local x, z = Acts.stand(k, "nose", goal + out * 0.5, yaw, 9, 0.85)
-			local ready = Acts.walk(k, t, x, z, 1, 0.9, yaw)
-			k:touch("nose", ready - 0.25, ready, ready + 0.8, ready + 1, function(now: number): Vector3
+			x, z = x + 0.4 * out.X, z + 0.4 * out.Z -- грива не в перекладине, нос всё равно дотягивается
+			-- Сбоку: сперва мимо столба, мордой вперёд, и только за ним поворот к диску. Домой так же.
+			local side = abs(p.X) > abs(p.Z)
+			local bend = V3(x, 0, z) * 0.72 + out * 0.37 * (V3(x, 0, z):Dot(out))
+			local begin = if tight then t - 0.3 else t
+			if side then
+				begin = k:go(begin, bend.X, bend.Z, 0.2 * yaw, if tight then 1.9 else 1.4)
+			end
+			local function leave(at: number)
+				if side then
+					at = k:go(at, bend.X, bend.Z, 0.2 * yaw, 1.15)
+				end
+				k:finish(at)
+			end
+			local ready = Acts.walk(k, begin, x, z, if tight then 2.2 else 1, if tight then 0.7 else 0.9, yaw)
+			k:touch("nose", ready - 0.25, ready, ready + nose1, ready + nose1 + 0.2, function(now: number): Vector3
 				return goal + out * (0.45 + 0.12 * sin(16 * now)) + V3(0, 0.6 * sin(3 * (now - ready)), 0)
 			end, 0.8)
-			k:pose(ready, ready + 0.3, ready + 0.7, ready + 0.95, { tilt = 0.32 * k.dir, tail = 0.4, ears = 0.6 })
+			k:pose(ready, ready + min(0.3, nose1 - 0.1), ready + nose1 - 0.1, ready + nose1 + 0.15, { tilt = 0.32 * k.dir, tail = 0.4, ears = 0.6 })
 			-- Нюхает: солнце от носа чуть качается, шмыг, шмыг, шмыг.
-			for i = 0, 3 do
+			for i = 0, if tight then 1 else 3 do
 				local sniff = ready + 0.02 + 0.26 * i
 				table.insert(hits, { sniff, 0.035, 2.5 })
 				k:cue(sniff, "peck", 0.25)
@@ -491,7 +508,7 @@ return {
 					end
 				end
 			end)
-			local on = Acts.strike(k, ready + 1, goal, yaw, 9, 1.1, "ram")
+			local on = Acts.strike(k, ready + nose1 + 0.2, goal, yaw, 9, 1.1, "ram")
 			table.insert(hits, { on, 0.5, 0.3 })
 			bom(on, 1.4)
 			table.insert(fans, { on - 0.55, on + 0.15, -0.6 })
@@ -503,7 +520,7 @@ return {
 			local stop = Acts.recoil(k, on + 0.08, 2.6)
 			hum(on, on + 1.4, 1.5)
 			-- Слушает: ухо к гонгу, голова ходит за солнцем, лапа поджата и забыта.
-			local cry = max(stop + 0.75, on + 1.35)
+			local cry = if tight then max(stop + 0.2, on + 0.75) else max(stop + 0.75, on + 1.35)
 			table.insert(fans, { stop + 0.05, max(k.long - 0.5, cry + 1.7), 1 })
 			k:look(on + 0.6, "", 0)
 			local function listen(a: number, b: number, dir: number)
@@ -513,7 +530,8 @@ return {
 				k:pose(a, a + 0.3, b - 0.25, b, { tilt = 0.42 * dir, neck = -0.1, ears = 0.8, chest = 0.05, tail = 0.35, [if dir > 0 then "FL" else "FR"] = { 0.3, -0.12, -0.5 } })
 			end
 			listen(stop - 0.1, cry, k.dir)
-			k:move("howl", cry, 1.65, 1)
+			local song = if tight then 1.35 else 1.65
+			k:move("howl", cry, song, 1)
 			k:cue(cry + 0.45, "howl", 0.9)
 			k:cue(cry - 0.05, "thud", 0.35) -- сел
 			for i = 0, 2 do -- солнце отзывается на вой
@@ -521,7 +539,7 @@ return {
 			end
 			local gap = clamp(k.long - cry - 1.65 - 1.15 - 0.9, 0.35, 0.8)
 			local next = cry + 1.65 + gap
-			local two = next + 1.15 + home(x, z) < k.full -- пришёл сбоку: домой далеко, хватит одной песни
+			local two = not tight and next + 1.15 + home(x, z) < k.full -- пришёл сбоку: домой далеко, хватит одной песни
 			if two then
 				listen(cry + 1.5, next, -k.dir)
 			end
@@ -532,13 +550,13 @@ return {
 				table.insert(hits, { next + 0.35, 0.08, 1 })
 				table.insert(hits, { next + 0.95, 0.08, 1 })
 			end
-			k:pose(cry - 0.2, cry + 0.1, cry + 1.4, cry + 1.7, { B = { 0, 0.1, 0 }, lift = -0.13, pitch = 0.42, hinge = -1, tail = 0.25, shut = 0.8 })
+			k:pose(cry - 0.2, cry + 0.1, cry + song - 0.25, cry + song + 0.05, { B = { 0, 0.1, 0 }, lift = -0.13, pitch = 0.42, hinge = -1, tail = 0.25, shut = 0.8 })
 			if not two then
-				k:finish(cry + 1.65)
+				leave(cry + (if tight then 1.1 else 1.65))
 				return Bow.done(k)
 			end
 			k:pose(next - 0.1, next + 0.2, next + 0.9, next + 1.2, { B = { 0, 0.1, 0 }, lift = -0.13, pitch = 0.44, hinge = -1, tail = 0.4, shut = 0.8 })
-			k:finish(next + 1.15)
+			leave(next + 1.15)
 			return Bow.done(k)
 		end
 		local y = goal.Y - MID

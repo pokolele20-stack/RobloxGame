@@ -200,7 +200,7 @@ local function sort(rig: any): any
 		for _, x in list do
 			if x.depth >= (from or 0) then
 				local own = w * big / (1 + 0.16 * x.depth)
-				table.insert(soft, { p = x, name = x.name, dir = x.dir, mass = x.dir:Dot(x.dir) + 0.6, deep = x.depth > 0, ww = own * own, zz = 2 * z * own, g = g, x = ZERO, v = ZERO, acc = nil :: Vector3?, up = nil, wing = false })
+				table.insert(soft, { p = x, name = x.name, dir = x.dir, mass = x.dir:Dot(x.dir) + 0.6, deep = x.depth > 0, ww = own * own, zz = 2 * z * own, g = g, x = ZERO, v = ZERO, acc = nil :: Vector3?, up = nil, wing = false, ear = false })
 			end
 		end
 	end
@@ -217,6 +217,11 @@ local function sort(rig: any): any
 		s.wing = s.p.name and string.sub(s.p.name, 1, 4) == "Wing"
 	end
 	spring(kind.Other, 12, 0.26, 0.45)
+	for _, x in kind.Ear do
+		for _, s in soft do
+			s.ear = s.ear or s.p == x
+		end
+	end
 	local at: { [number]: any } = {}
 	for _, s in soft do
 		at[s.p.i] = s
@@ -555,6 +560,7 @@ local HANDS = {
 	{ key = "R", slam = "slamR", tent = { "TentBR", "TentBR2" }, one = "ArmR1", two = "ArmR2", out = 0.18 },
 }
 local MOST, LIMIT, BENT = Vector3.one * 120 :: any, Vector3.one * 900 :: any, Vector3.one * 1.3 :: any -- пределы пружин: толчок, ускорение, угол
+local EAR = Vector3.one * 11 :: any
 local JUMPS = { "pitch", "chest", "neck", "head", "tail" }
 local NONE: { [string]: number } = {}
 
@@ -1238,10 +1244,12 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	else
 		a.lifted = nil
 	end
-	if act and act.soft and not act.face and legs[1] and legs[1].bones[3] == "" then -- во дворе: вне сцен ноги-тумбы не гнутся, от приседа и наклона одни лапы уходили в снег, другие висели
-		lift = max(lift, -0.04 * legs[1].len / h)
-		body = V3(body.X, body.Y * 0.15, body.Z * 0.5)
-		chest = V3(chest.X * 0.25, chest.Y, chest.Z * 0.5)
+	if act and act.soft and legs[1] and legs[1].bones[3] == "" then -- во дворе: вне сцен ноги-тумбы не гнутся, от приседа и наклона одни лапы уходили в снег, другие висели
+		a.stiff = clamp((a.stiff or (if act.face then 0 else 1)) + (if act.face then -dt / 0.2 else dt / 0.4), 0, 1) -- погладили посреди приседа: выпрямляется, а не щёлкает
+		local k = ease(a.stiff)
+		lift += (max(lift, -0.04 * legs[1].len / h) - lift) * k
+		body = V3(body.X, body.Y * (1 - 0.85 * k), body.Z * (1 - 0.5 * k))
+		chest = V3(chest.X * (1 - 0.75 * k), chest.Y, chest.Z * (1 - 0.5 * k))
 	end
 	grip = if a.strike then 1 else side.Z -- в сцене удара лапы встают на дорогу сразу, как он приземлился
 	pose.Chest = V3(chest.X - a.bob * 0.6, chest.Y, chest.Z)
@@ -1420,6 +1428,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			acc = vector.clamp(acc, -LIMIT, LIMIT)
 			s.acc = acc
 			v += acc * sd
+			if act and s.ear then -- длинное ухо в сцене машет, но не щёлкает из края в край
+				v = vector.clamp(v, -EAR, EAR)
+			end
 			s.v = v
 			s.x = vector.clamp(was + v * sd :: any, -BENT, BENT)
 		end
@@ -1471,7 +1482,16 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 
 	-- Кости, которыми сцена двигает сама (хобот, щупальце, гребень): без пружин, чтобы удар попал в свою секунду.
 	if act and act.shut then -- двор: крылья лежат вдоль тела, раскрываются на главный миг. Плечо первым, концы за ним
-		local want = min(act.wide or 0, max(ease((o.spread - 0.5) / 0.4), ease((abs(o.beat) - 0.3) / 0.35), act.fling or 0, if #kind.Wing > 0 then jump else 0))
+		local want = min(act.wide or 0, max(ease((o.spread - 0.5) / 0.4), ease((abs(o.beat) - (if #kind.Wing > 0 then 0.3 else 0.75)) / 0.35), act.fling or 0, if #kind.Wing > 0 and tau and tau > -0.3 and tau < 1.05 then jump else 0))
+		local deep = 0 -- конец крыла или плавника дошёл до снега: оно раскрывается, а не роет
+		for _, g in b.low do
+			if g.bend and act.shut[g.name] and string.byte(g.name) ~= 84 then
+				deep = max(deep, g.fix)
+			end
+		end
+		local dug = act.dug or 0
+		act.dug = dug + (min(1, 4 * deep) - dug) * (1 - exp(-dt * (if deep > 0.02 then 16 else 1.2)))
+		want = max(want, act.dug :: number)
 		local open = act.open or {}
 		act.open = open
 		for i = 1, 4 do -- первый только сглаживает начало
@@ -1481,7 +1501,11 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		end
 		for name, q in act.shut do
 			local k, was = open[q.depth + 1], pose[name] or ZERO
-			pose[name] = (q.turn + q.live * was):Lerp(was, k)
+			local turn = q.turn
+			if q.live < 0.1 and q.depth == 1 then
+				turn -= V3(clamp(o.pitch + (pose.Body or ZERO).X + (pose.Chest or ZERO).X, -0.6, 0.7) + 2 * k, 0, 0) -- зверь задрал нос или нагнулся: крыло остаётся вровень с землёй; раскрываясь, поднимается от плеча, а не метёт концом снег
+			end
+			pose[name] = (turn + q.live * was):Lerp(was, k)
 		end
 	end
 	if act then
@@ -1684,6 +1708,11 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			local x = (if hunt and not act then side else l.a.X) * across + reach * along
 			local sole = l.up + (if act then act.under[l.name] or 0 else 0) -- опора под этой лапой выше или ниже тела
 			local spot = Vector3.new(side, max(min(f.X * l.len, l.room + 2 * lax * l.len) + (if hunt then rise else knuckle) + earth(x, x), rise + earth(x - l.half, x + l.half)) + sole, reach + l.a.Y * sin(lean) + roll)
+			local toward = if act and act.soft and l.down and not hunt then act.twist[l.name] or 0 else 0
+			if toward ~= 0 then -- ступня катится туда, куда смотрит сама, а не куда успело повернуться тело
+				local far = spot.Z - reach
+				spot += V3(far * sin(toward), 0, far * (cos(toward) - 1))
+			end
 			local hold = if l.down then grip else 0
 			if rest[l.name] then
 				hold = rest[l.name]
@@ -1749,7 +1778,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			-- Нога отведена вбок: в своей плоскости она длиннее, чем высота таза.
 			local wide = l.a.X - l.h.X
 			local deep = -max(0.2, goal.X * goal.X + goal.Y * goal.Y - wide * wide) ^ 0.5
-			local side0 = if act and act.soft then 1.1 else 0.8 -- на сколько нога отходит вбок
+			local side0 = if toward ~= 0 and act and act.legs[l.name] and act.legs[l.name].on then 1.35 elseif act and act.soft then 1.1 else 0.8 -- на сколько нога отходит вбок
 			if act and act.soft and l.down then -- тело отвернулось от стоящей лапы дальше, чем нога отходит вбок: держу высоту стопы, а не сторону, иначе она уходит в снег и подбрасывает всё тело
 				local own = math.atan2(wide, -deep)
 				local far = math.atan2(goal.X, -goal.Y) - own
@@ -1786,20 +1815,6 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			local c2 = clamp((l.l2 * l.l2 + dist * dist - l.l1 * l.l1) / (2 * l.l2 * dist), -1, 1)
 			local a1 = (ang - l.bend * math.acos(c1) - l.f1 + pi) % TAU - pi
 			local a2 = (ang + l.bend * math.acos(c2) - l.f2 - a1 + pi) % TAU - pi
-			if act and act.soft and l.bones[3] == "" and l.down then
-				-- Столб наклонился вместе со ступнёй: край подошвы ушёл бы в снег, поэтому вся нога на столько же выше.
-				local sole = select(1, base:ToOrientation()) + body.Y + a1 + a2
-				sole = clamp((sole + pi) % TAU - pi, -0.9, 0.9)
-				local s2, c0, floor0 = sin(sole), cos(sole), (l :: any).floor or 0
-				local deepest = floor0
-				for _, v in (l :: any).edge or {} do
-					deepest = min(deepest, v.Y * c0 - v.Z * s2)
-				end
-				tuck += (floor0 - deepest) * hold
-				l.tuck = tuck
-				act.tuck[l.bones[1]] = if tuck > 0.002 then CFrame.new(-goal.Unit * tuck) else nil
-				l.slid = if tuck > 0.002 then -goal.Unit.Y * tuck else 0 -- world этого сдвига не видит
-			end
 			local splay = if act then max(side0, 0.8 + 0.75 * lax) else 0.5
 			local out = clamp(math.atan2(goal.X, -goal.Y) - math.atan2(wide, -deep), -splay, splay)
 			-- Вбок отходит вся нога, а не бедро: поворот вокруг Z на out после поворота вокруг X на a1, разложенный на углы кости.
@@ -1811,13 +1826,54 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				-- Корпус в крене, а ступня лежит на земле всей подошвой.
 				local flat = lean - (bx + body.Y) * hold
 				local turn = clamp((flat - a1 - a2 + pi) % TAU - pi, if act and act.lie then -2.3 else -1.6, 1.6) -- без целых оборотов: иначе стопа на кадр выворачивалась вверх
-				if act and act.twist[l.name] then -- тело повернулось, а ступня смотрит туда, куда её поставили
+				if abs(toward) > 0.02 then -- точно: у высокой щиколотки малая ошибка угла увозит носок по снегу
+					local past = clamp(flat - a1 - a2, -7, 7)
+					past = (past + pi) % TAU - pi
+					local chain = (shift * base).Rotation
+					chain = (if hold > 0.999 then chain else CFrame.identity:Lerp(chain, hold)) * CFrame.Angles(0, 0, out) * CFrame.Angles(a1 + a2, 0, 0)
+					x, y, z = (CFrame.Angles(turn - past, 0, 0) * chain:Inverse() * CFrame.Angles(0, toward * hold, 0) * CFrame.Angles(lean, 0, 0)):ToOrientation()
+				elseif act and act.twist[l.name] then -- тело повернулось, а ступня смотрит туда, куда её поставили
 					x, y, z = (CFrame.Angles(turn - flat, 0, 0) * CFrame.Angles(0, (act.twist[l.name] - twist - (if act.soft then by else 0)) * hold, 0) * CFrame.Angles(0, 0, -out - body.Z * hold) * CFrame.Angles(flat, 0, 0)):ToOrientation()
 				else -- то же без разворота, сразу в углах: X на turn - flat, Z на крен, X на flat
 					local sp, cp, sr, cr, sq, cq = sin(turn - flat), cos(turn - flat), sin(-out - body.Z * hold), cos(-out - body.Z * hold), sin(flat), cos(flat)
 					x, y, z = asin(clamp(cp * cr * sq + sp * cq, -1, 1)), atan2(sr * sq, cp * cq - sp * cr * sq), atan2(cp * sr, cp * cr * cq - sp * sq)
 				end
 				pose[l.bones[3]] = V3(x, y, z)
+			end
+			if act and act.soft and l.bones[3] == "" and l.down then
+				local one = pose[l.bones[1]]
+				local hip = CFrame.fromEulerAnglesYXZ(one.X, one.Y, one.Z)
+				local along = CFrame.Angles(0, 0, out) * V3(0, deep, goal.Z).Unit -- куда нога удлинилась: в своей плоскости, а не к ступне, та стоит чуть вбок от бедра
+				local loose = l :: any
+				if pass == 1 then -- стоит или шагает: ступня смотрит, куда поставлена; висит: куда нога. Одно в другое переходит, а не щёлкает
+					loose.own = clamp((loose.own or 0) + (if act.twist[l.name] then dt else -dt) / 0.15, 0, 1)
+				end
+				if loose.own > 0 then -- столб без щиколотки: ступню держит вся нога, поворачиваясь в бедре вокруг прямой бедро-ступня
+					local turn = CFrame.fromAxisAngle(-goal.Unit, (toward - twist - select(2, base:ToOrientation())) * hold * loose.own)
+					hip, along = turn * hip, turn * along
+					pose[l.bones[1]] = V3(hip:ToEulerAnglesYXZ())
+				end
+				-- Столб наклонился вместе со ступнёй: край подошвы ушёл бы в снег и поехал по нему. Вся нога на столько же выше, а край, на котором стоит, на своём месте.
+				local place = shift.Rotation * base.Rotation
+				local sole = place * hip * CFrame.Angles(a2, 0, 0)
+				local floor0 = (l :: any).floor or 0
+				local deepest, edge = floor0, nil
+				local row = sole:VectorToObjectSpace(Vector3.yAxis)
+				for _, v in (l :: any).edge or {} do
+					local y = dot(row, v)
+					if y < deepest then
+						deepest, edge = y, v
+					end
+				end
+				local move = -along * tuck
+				if edge then
+					local stay, now = CFrame.Angles(0, toward, 0) * edge, sole * edge
+					move += place:VectorToObjectSpace(V3(stay.X - now.X, floor0 - deepest, stay.Z - now.Z)) * hold
+				end
+				tuck += (floor0 - deepest) * hold
+				l.tuck = tuck
+				act.tuck[l.bones[1]] = if tuck > 0.002 then CFrame.new(move) else nil
+				l.slid = if tuck > 0.002 then place:VectorToWorldSpace(move).Y else 0 -- world этого сдвига не видит
 			end
 			local fan = (l :: any).fan
 			if fan and act and act.soft then -- локоть у самого снега: рука разворачивается вокруг прямой плечо-кулак, локоть уходит вбок, кулак на месте
