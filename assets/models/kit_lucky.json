@@ -2,8 +2,8 @@
  "id": "kit_lucky",
  "kit": true,
  "look": "kit_eggs",
- "assetId": null,
- "mark": null,
+ "assetId": 74939465323482,
+ "mark": "9cf62a952820",
  "slots": {
   "Snow": "#F6FBFF",
   "Pale": "#CBE4FF",
