@@ -59,6 +59,35 @@ function Lie.perch(k: any, a: number, b: number, c: number, d: number, high: num
 	end, nil, deep)
 	return behind
 end
+-- Бёдра находят опору рывком: высоту ведёт пружина, она отстаёт на сотые секунды, зато тяжёлого не дёргает.
+function Lie.smooth(k: any, a: number, b: number, stiff: number?)
+	local STIFF = stiff or 60
+	local each, over = k.each, k.over
+	local kept, last = nil :: { number }?, nil :: { number }? -- высота, скорость и секунда прошлого кадра и этого
+	k.over = function(t: number, p: any)
+		over(t, p)
+		if t < a or t > b then
+			return
+		end
+		local y, v = p.at.Y, 0
+		local dt = if kept then t - kept[3] else -1
+		if kept and dt >= 0 and dt < 0.1 then
+			local gap, pull = kept[1] - y, math.exp(-STIFF * dt)
+			local go = kept[2] + STIFF * gap
+			y, v = y + (gap + go * dt) * pull, (kept[2] - STIFF * go * dt) * pull
+			p.at += V3(0, y - p.at.Y, 0)
+		end
+		last = { y, v, t }
+	end
+	k.each = function(t: number)
+		if each then
+			each(t)
+		end
+		if last and last[3] == t then
+			kept = last
+		end
+	end
+end
 -- На пузо, лапы врозь звездой. back: все лапы назад, как у пингвина. under: втянул под себя.
 function Lie.flop(k: any, a: number, b: number, c: number, d: number, back: boolean?, under: boolean?)
 	local nose = Touch.chin(k)

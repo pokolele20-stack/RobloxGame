@@ -297,7 +297,8 @@ local function shy(k: any, o: any, at: number, side: number): number
 	local function tucked(now: number): Vector3
 		return k:home(l, now) + V3(-0.1 * l.side * k.len, 0.6 * k.len + 0.03 * k.len * sin(30 * now), 0)
 	end
-	k:paw(l, at - 0.48, at + 0.9 * calm, { { at - 0.26, near, -0.3 }, { at - 0.1, near, -0.2 }, { at, where, 0, hit = true }, { at + 0.05, where, 0 }, { at + 0.18, tucked, -1 }, { at + 0.62 * calm, tucked, -0.9 } })
+	local toes = if k.big and (k.s == "inferno_dragon" or k.s == "crystal_dragon") then 0 else 1 -- у дракона ступня длинная: носком вниз достала бы до снега
+	k:paw(l, at - 0.48, at + 0.9 * calm, { { at - 0.26, near, -0.3 }, { at - 0.1, near, -0.2 }, { at, where, 0, hit = true }, { at + 0.05, where, 0 }, { at + 0.18, tucked, -toes }, { at + 0.62 * calm, tucked, -0.9 * toes } })
 	o.hit(at, at + 0.07, 0.6)
 	k:pose(at - 0.5, at - 0.25, at - 0.05, at + 0.06, { neck = -0.2, slide = 0.03, ears = 0.6, tilt = 0.15 * side })
 	k:pose(at + 0.04, at + 0.16, at + 0.4 * calm, at + 0.62 * calm, { slide = -0.08, neck = 0.34, chest = 0.08, ears = -1, jaw = -0.5, tail = 1, spread = 0.8, lift = -0.05, look = -0.35 * side })
@@ -513,7 +514,7 @@ function SCENE.bird(k, o, t)
 		k:paw(l, hit - 0.03, hit + 0.13, { { hit, spot(k, l), 0 }, { hit + 0.06, spot(k, l), 0 } })
 		o.hit(hit, hit + 0.1, min(1, 0.6 + 0.1 * i))
 		k:cue(hit, "thud", 0.25)
-		k:pose(hit - 0.34, hit - 0.18, hit, hit + 0.18, { roll = 0.14 * side, tilt = -0.45 * side, neck = 0.14, spread = min(1.4, 0.7 + 0.2 * i), beat = 0.7, tail = 0.9, jaw = -0.3 })
+		k:pose(hit - 0.34, hit - 0.18, hit, hit + 0.18, { roll = 0.14 * side, tilt = -0.45 * side, neck = 0.14, spread = min(1.4, 0.7 + 0.2 * i), beat = 0.7, tail = if k.big then 0.3 else 0.9, jaw = -0.3 })
 		at = hit + 0.02
 	end
 	k.body.sink = keep
