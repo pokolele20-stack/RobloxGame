@@ -744,6 +744,18 @@ elseif mode == "count" then -- сколько брызг и деталей жи�
 		end
 		print(string.format("%-9s брызг %4d %-28s деталей %4d %s", id, top[1], who[1], top[2], who[2]))
 	end
+elseif mode == "gap" then -- до вещи от ближайшей кости, меньше нуля внутри: gap вещь зверь размер сторона зерно с по
+	local m
+	run(WHAT, pick(species, WHO)[1], SIZE == "grown", num(5, 0), num(6, 0), function(t, pet, item)
+		if t < num(7, 0) or t > num(8, 9) then return end
+		m = pose(pet) pieces(item, WHAT)
+		local best, bone, y, at = 99, "", 0, item.pieces[1].part.CFrame.Position
+		for i = 1, #item.pieces do
+			local d, p, b = lab.gap(1, 10 + i)
+			if d < best then best, bone, y = d, b and m.bones[b] or "", p and p.Y - FLOOR or 0 end
+		end
+		print(string.format("%.3f  %.2f %s на %.1f  вещь y %.2f z %.2f", t, best, bone, y, at.Y - FLOOR, at.Z))
+	end, table.clone(HOW))
 elseif mode == "where" then -- место зверя и место плана: where вещь зверь размер сторона зерно [вошёл в секунду]
 	local late = tonumber(arg[7] or "")
 	run(WHAT, pick(species, WHO)[1], SIZE == "grown", num(5, 0), num(6, 0), function(t, pet, _, long)
