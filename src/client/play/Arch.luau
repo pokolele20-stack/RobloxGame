@@ -750,7 +750,8 @@ return {
 		Acts.aloft(k)
 		local o = arch(k)
 		if o.flank then
-			return knock(k, k.big and k.s == "void_tarasque") or party(k)
+			k.again = k.s == "yeti_king"
+			return knock(k, k.big and k.s == "void_tarasque" or k.again and k.tight) or party(k) -- йети к столбу и обратно не успевает: топает с места
 		end
 		local kind = k.kind
 		local crown = k.body.tall
