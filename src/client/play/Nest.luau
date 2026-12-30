@@ -160,7 +160,7 @@ local function doze(k: any, o: any, a: number, b: number, deep: number, far: boo
 		return 0.012 * deep * sin(2 * pi * (t - a) / step) * min(1, 5 * (t - a), 5 * (b - t))
 	end)
 	k:curve(a, b, "tail", function(t: number): number
-		return 0.2 * sin(2 * pi * (t - a) / step - 1.4) * min(1, 5 * (t - a), 5 * (b - t))
+		return (if k.wrapped then 0.05 else 0.2) * sin(2 * pi * (t - a) / step - 1.4) * min(1, 5 * (t - a), 5 * (b - t))
 	end)
 	for i = 1, beats do
 		local out = a + (i - 0.45) * step
@@ -324,9 +324,16 @@ local function sleeper(k: any): any
 	o.hit(flat - 0.06, if slow then 0.16 else 0.24, if slow then 26 else 22)
 	k:cue(flat - 0.06, "thud", 0.5)
 	o.hold(flat - 0.12, flat + 0.05, up + 0.1, stand, 0.26 + 0.004 * k.h)
+	local curl = if kind ~= "hop" and kind ~= "hand" then Touch.wrap(k, down + 0.1, flat + 0.35, wake - 0.05, stand + 0.1, dir) else nil
+	local side = curl or dir
 	local nap: { [string]: any } = { shut = 1 }
 	for name, v in NAP[kind] do
-		nap[name] = if name == "look" or name == "curl" or name == "whip" or name == "tilt" then v * dir else v
+		nap[name] = if name == "look" or name == "curl" or name == "whip" or name == "tilt" then v * side else v
+	end
+	if curl then -- хвост к носу, нос к хвосту
+		k.wrapped = true
+		nap.whip, nap.tail, nap.look = nil, nil, 1.2 * side
+		nap.curl = if nap.curl then 0.5 * nap.curl else nil
 	end
 	k:pose(flat + 0.1, flat + 0.6, wake - 0.1, wake + 0.25, nap)
 	doze(k, o, flat + 0.45, wake + (if sneezes then 0 else 0.1), 1)
@@ -464,7 +471,9 @@ local function guest(k: any): any
 		o.hold(flat - 0.05, flat + 0.2, wake + 0.1, wake + 0.4, 0.22)
 	end
 	k:look(flat - 0.2, "", 0)
-	k:pose(flat - 0.1, flat + 0.4, wake - 0.1, wake + 0.2, { shut = 1, ears = -0.6, tail = 0.2, whip = 0.5 * k.dir, tilt = 0.12 * k.dir })
+	local wraps = Touch.wrap(k, down + 0.1, flat + 0.4, wake + 0.1, stand + 0.2, k.dir)
+	k.wrapped = wraps ~= nil
+	k:pose(flat - 0.1, flat + 0.4, wake - 0.1, wake + 0.2, { shut = 1, ears = -0.6, tail = if wraps then 0 else 0.2, whip = if wraps then 0 else 0.5 * k.dir, tilt = 0.12 * (wraps or k.dir) })
 	doze(k, o, flat + 0.3, wake, if far then 1.4 else 0.6, far)
 	float(k, flat + 0.6, wake - 0.1, boom, goal)
 	o.hit(boom + 0.03, 0.2, 30)

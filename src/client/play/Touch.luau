@@ -594,4 +594,157 @@ function Touch.burst(k: any, at: number, where: any, kind: string, count: number
 	table.insert(k.bursts, { at, where, kind, count, size or 1 })
 end
 
+-- Хвост спящего обёрнут вокруг тела кончиком к носу: главный признак сна. a..b обвивает, c..d отпускает, dir: куда повёрнута морда (знак look).
+-- Каждая кость смотрит вдоль дуги вокруг боков, дуга спускается от корня хвоста на опору. Короткий, жёсткий и летающий хвост не трогает; вернёт, куда повернуть морду (знак look), nil: не обвил.
+local AXES = { V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1) }
+function Touch.wrap(k: any, a: number, b: number, c: number, d: number, dir: number): number?
+	local rig = k.rig
+	if k.air or k.kind == "bird" or k.kind == "tent" then
+		return nil
+	end
+	local floor = under(k)(Vector3.zero) -- лежачий опустился на столько
+	local place = k:last() -- здесь он лежит
+	local spot = CF(place[2], place.y, place[3]) * CFrame.Angles(0, place.yaw, 0)
+	local own, down = hull(k.s), {} :: { [number]: number }
+	local roots = {}
+	for i, node in rig.nodes do -- цепочки хвоста: веер у волка, два хвоста у пантеры
+		if string.sub(node.name, 1, 4) == "Tail" then
+			local up = node.parent
+			if up and string.sub(rig.nodes[up].name, 1, 4) == "Tail" then
+				down[up] = down[up] or i
+			else
+				table.insert(roots, i)
+			end
+		end
+	end
+	local chains, names = {}, {}
+	for _, root in roots do
+		local chain, long, i = {}, 0, root :: number?
+		while i do
+			local node, next = rig.nodes[i], down[i]
+			local arm, thick = Vector3.zero, 0
+			if next then
+				arm = rig.nodes[next].home - node.home
+			end
+			for _, p in own[node.name] or {} do
+				local q = p * rig.scale
+				if not next and q.Magnitude > arm.Magnitude then
+					arm = q
+				end
+			end
+			local along = if arm.Magnitude > 0.01 then arm.Unit else V3(0, 0, 1)
+			for _, p in own[node.name] or {} do
+				local q = p * rig.scale
+				thick = max(thick, (q - along * q:Dot(along)).Magnitude)
+			end
+			long += arm.Magnitude
+			table.insert(chain, { name = node.name, arm = arm, thick = thick, home = node.home })
+			i = next
+		end
+		if #chain > 1 then
+			table.insert(chains, { chain = chain, long = long })
+		end
+	end
+	local bones: { any } = {}
+	local side = max(0.5 * k.body.w, 0.75 * k.foot.wide + 0.5 * k.foot.r)
+	local function solve(turn: number): { any }
+		local all = {}
+		for n, q in chains do
+			local cost, list = 0, {}
+			local root = q.chain[1].home
+			if q.long > 0.45 * (k.body.back + k.body.nose) * 0.6 then
+				local mid = 0.5 * (root.Z + k.foot.front)
+				local thick = 0
+				for _, x in q.chain do
+					thick = max(thick, 0.7 * min(x.thick, 0.16 * k.h))
+				end
+				local rx, rz = side + thick + 0.12 * (n - 1) * thick, max(1, root.Z - mid) + 0.3 * thick
+				local function over(w: number): Vector3
+					return V3(-turn * rx * sin(w), 0, mid + rz * math.cos(w))
+				end
+				local function arc(w: number): Vector3
+					local high = -1e9 -- лежит на том, что под ним: на краю гнезда, за краем спускается
+					for i = -2, 2 do
+						local p = spot * over(w + 0.22 * i)
+						high = max(high, floor + k:top(p.X, p.Z) - place.y)
+					end
+					local p = over(w)
+					return V3(p.X, root.Y + (high + thick * (0.9 + 0.1 * (n - 1)) - root.Y) * Kit.ease(w / 0.9), p.Z)
+				end
+				local w, joint, up = 0, root, CFrame.identity
+				for _, x in q.chain do
+					local len = x.arm.Magnitude
+					while w < 3 and (arc(w) - joint).Magnitude < len do
+						w += 0.04
+					end
+					local to = arc(w) - joint
+					-- Пружина не гнёт кость дальше 1,3 по каждой оси: ищу лучший из доступных углов, лишнего кручения не добираю.
+					local own2, best, aim, rise = Vector3.zero, 1e9, up:VectorToObjectSpace(to).Unit, up:VectorToObjectSpace(Vector3.yAxis)
+					local arm2 = x.arm.Unit
+					for _, step in { 0.8, 0.4, 0.2, 0.1, 0.05, 0.05 } do
+						for _ = 1, 3 do
+							local from = own2
+							for _, by in AXES do
+								for _, sign in { 1, -1 } do
+									local v = from + by * step * sign
+									if max(abs(v.X), abs(v.Y), abs(v.Z)) <= 1.22 then
+										local way = CFrame.fromEulerAnglesYXZ(v.X, v.Y, v.Z) * arm2
+										local bad = 1 - way:Dot(aim) + 0.01 * v:Dot(v) + 0.6 * max(0, (way - aim):Dot(rise)) -- мимо можно вбок, но не вверх
+										if bad < best - 1e-5 then
+											own2, best = v, bad
+										end
+									end
+								end
+							end
+						end
+					end
+					local world = up * CFrame.fromEulerAnglesYXZ(own2.X, own2.Y, own2.Z)
+					table.insert(list, { x.name, own2 })
+					cost += best
+					joint += world:VectorToWorldSpace(x.arm)
+					up = world
+				end
+			end
+			table.insert(all, { cost, list })
+		end
+		return all
+	end
+	-- Хвост, вылепленный изогнутым, ложится только в одну сторону: большинство решает, куда спит морда, упрямая цепочка огибает с другого бока.
+	local here, there, sum = solve(dir), solve(-dir), 0
+	for i, q in here do
+		sum += q[1] - there[i][1]
+	end
+	if sum > 0.25 then
+		here, there, dir = there, here, -dir
+	end
+	for i, q in here do
+		for _, x in (if q[1] - there[i][1] > 0.4 then there[i] else q)[2] do
+			table.insert(bones, x)
+		end
+	end
+	for _, q in bones do
+		table.insert(names, q[1])
+	end
+	if #bones == 0 then
+		return nil
+	end
+	k:raw(function(t: number, out: { [string]: Vector3 })
+		for i, q in bones do
+			local late = 0.05 * i / #bones
+			local w = Kit.hill(t, a + late, b + late, c + late, d + late)
+			if w > 0 then
+				out[q[1]] = (out[q[1]] or Vector3.zero) + q[2] * w
+			end
+		end
+	end)
+	local each = k.each
+	k.each = function(t: number)
+		if each then
+			each(t)
+		end
+		k.info.pet.act.curled = if t > a + 0.3 * (b - a) and t < d then names else nil
+	end
+	return dir
+end
+
 return Touch
