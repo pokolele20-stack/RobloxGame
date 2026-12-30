@@ -719,7 +719,7 @@ local function sniff(k: any): any
 	local x, z = Bow.stand(k, "nose", V3(c.X, high, c.Z + R), 0, 0.97)
 	x, z = c.X, max(z, if k.air then -99 else c.Z + 3 - k.foot.toe)
 	-- Издали ловит запах: голова ходит низко из стороны в сторону, ухо, шаг ближе, ещё раз с другой стороны.
-	local far = abs(z) / (k.body.speed * 0.5) + 0.35
+	local far = abs(z :: number) / (k.body.speed * 0.5) + 0.35
 	local spare = if k.hurry then 0 else clamp(k.full - 4.3 - t - 2 * far, 0, 2.2)
 	if spare > 0.45 then
 		local n = if spare > 1.3 then 3 elseif spare > 0.8 then 2 else 1

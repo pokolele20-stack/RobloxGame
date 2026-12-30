@@ -744,6 +744,38 @@ elseif mode == "count" then -- сколько брызг и деталей жи�
 		end
 		print(string.format("%-9s брызг %4d %-28s деталей %4d %s", id, top[1], who[1], top[2], who[2]))
 	end
+elseif mode == "still" then -- застыл после дела: за секунду голова и корпус ни разу не сдвинулись дальше доли роста. still вещь звери размер сторона зерно с_какой [порог]
+	for _, s in pick(species, WHO) do
+		for _, big in if SIZE == "small" then { false } elseif SIZE == "grown" then { true } else { false, true } do
+			local list, tall, over, last = {}, 1, 0, 0
+			run(WHAT, s, big, num(5, 0), num(6, 0), function(t, pet, item, long)
+				over = long
+				if not (pet.doing and pet.doing.scene) or t < 0 then return end
+				for _, q in pet.doing.scene.cues or {} do if q[2] == "thud" and q[1] < t and last == 0 then last = q[1] end end
+				local r = {}
+				for _, name in { "Head", "HeadA", "Body", "Chest" } do
+					local i = pet.rig.index[name]
+					if i then local w = pet.rig.nodes[i].world table.insert(r, (w * CFrame.new(0, 0, -1)).Position) table.insert(r, (w * CFrame.new(1, 0, 0)).Position) table.insert(r, w.Position) end
+				end
+				tall = math.max(1, r[#r].Y - FLOOR)
+				table.insert(list, { t, r })
+			end, table.clone(HOW))
+			local best, from, to = 0, 0, 0
+			local lim = num(8, 0.11)
+			for i = 1, #list do
+				if list[i][1] < num(7, 0) then continue end
+				local j = i
+				while j < #list do
+					local move = 0
+					for q, v in list[j + 1][2] do move = math.max(move, (v - list[i][2][q]).Magnitude) end
+					if move > lim * tall then break end
+					j += 1
+				end
+				if list[j][1] - list[i][1] > best then best, from, to = list[j][1] - list[i][1], list[i][1], list[j][1] end
+			end
+			print(string.format("%.2f  %s %s%s  с %.2f по %.2f  удар %.2f из %.2f", best, WHAT, s, if big then " вырос" else "", from, to, last, over))
+		end
+	end
 elseif mode == "gap" then -- до вещи от ближайшей кости, меньше нуля внутри: gap вещь зверь размер сторона зерно с по
 	local m
 	run(WHAT, pick(species, WHO)[1], SIZE == "grown", num(5, 0), num(6, 0), function(t, pet, item)
