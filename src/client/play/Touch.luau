@@ -447,7 +447,7 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 		return if late and t < late[1] + 0.5 then late[2] + (own - late[2]) * Kit.ease((t - late[1]) / 0.5) else own
 	end
 	-- Стопы: по шкуре прошлого кадра видно, что ушло в опору. Стопа приподнимается, бедро поднимает туловище.
-	local heave, sole = 0, {} :: { [string]: number }
+	local heave, rush, sole = 0, 0, {} :: { [string]: number }
 	if not k.air then
 		local parts: { any } = {}
 		for _, l in k.legs do
@@ -489,11 +489,16 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 							thigh = max(thigh, y)
 						end
 					end
-					heave = clamp(heave + (if thigh > 0.25 then min(16 * dt, 0.3) * (thigh - 0.15) else -0.3 * dt), 0, 0.14 * k.h)
+					for _ = 1, 2 do -- пружиной: тело поднимается с разгоном и торможением, а не скачком на четверть глубины
+						rush += (1000 * (if thigh > 0.25 then thigh - 0.15 else 0) - 50 * rush) * dt / 2
+						local next = clamp(heave + (rush - (if thigh > 0.25 then 0 else 0.3)) * dt / 2, 0, 0.14 * k.h)
+						rush = if next <= 0 or next >= 0.14 * k.h then 0 else rush
+						heave = next
+					end
 				end
 				seen = t
 			else
-				heave, seen = 0, nil
+				heave, rush, seen = 0, 0, nil
 				table.clear(sole)
 			end
 		end
@@ -511,7 +516,7 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 		end
 		local w = weight(t)
 		if w > 0 then
-			p.at += V3(0, drop(t, w) + heave * min(1, 3 * w), 0)
+			p.at += V3(0, drop(t, w) + heave * w * (2 - w), 0)
 		end
 	end
 	local function body(t: number): CFrame
@@ -523,7 +528,7 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 				local w = weight(t)
 				local here = k.path(t).at
 				local p = here * V3(l.a.X, 0, l.a.Z)
-				local rest = V3(p.X, p.Y + low(turn(t) * w) * w - heave * min(1, 3 * w), p.Z)
+				local rest = V3(p.X, p.Y + low(turn(t) * w) * w - heave * w * (2 - w), p.Z)
 				local to = if foot then foot(l, t, w, body(t)) else nil
 				local q = (if to then rest:Lerp(to, w) else rest) + V3(0, (sole[l.name] or 0) * w, 0)
 				return if skin == "ball" then V3(q.X, max(q.Y, k:top(q.X, q.Z) + (0.05 * w + 1.2 * w * (1 - w)) * k.len), q.Z) else q

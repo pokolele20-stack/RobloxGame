@@ -396,7 +396,7 @@ return function(lib: any)
 			slow[key] = math.max(slow[key] or 0, now - last0)
 			was0, last0 = here, lab.cpu()
 		end
-		local acts, went, many, idle, alive = {}, {}, 0, {}, {}
+		local acts, went, many, idle, alive, rims = {}, {}, 0, {}, {}, {}
 		for f = 1, LONG * 10 do
 			local c = START + f / 10
 			local t0 = os.clock()
@@ -411,7 +411,9 @@ return function(lib: any)
 					local key = a.role .. act.a
 					if not acts[key] then acts[key] = true many += 1 BY[a.role] = (BY[a.role] or 0) + 1 went[`{act.cx},{act.cz}`] = (went[`{act.cx},{act.cz}`] or 0) + 1 end
 				end
-				local _, _, _, _, _, leg = Walk.place(a, c)
+				local ax, az, aw, _, _, leg = Walk.place(a, c)
+				local out = Walk.beyond(a, c)
+				if out > 1.3 and math.abs(az) < 94 then local q = if leg then (if leg.how == "leap" then "прыжок" else "ход") else "стоя" rims[q] = rims[q] or { 0, 0 } rims[q][1] += 0.1 if out > rims[q][2] then rims[q] = { rims[q][1], out, string.format("%s %.1f %.1f с %.1f", a.s, ax, az, c - START) } end end
 				if act and (act.cx >= 0 or act.act ~= "look") or leg then idle[a] = idle[a] or {} if idle[a].since and c - idle[a].since > 5 then print(string.format("стоял|%s %s|%.1f с|с %.1f", a.s, a.role, c - idle[a].since, idle[a].since - START)) end idle[a].since = nil
 				else idle[a] = idle[a] or {} idle[a].since = idle[a].since or c end
 			end
@@ -434,6 +436,7 @@ return function(lib: any)
 				table.insert(none, t.id .. (if best == 0 then "!" elseif best == 1 then "~" else "+"))
 			end
 		end
+		for q, v in rims do print(string.format("забор|двор %d|%s|%.1f с|дальше всего %.1f|%s", number_, q, v[1], v[2], v[3])) end -- размах по плану дальше 1,3 за забором
 		local stat = {}
 		for k, n in srv0.S.stat do table.insert(stat, k .. " " .. n) end table.sort(stat)
 		local life = {} for k, n in alive do table.insert(life, string.format("%s %.0f", k, n)) end
