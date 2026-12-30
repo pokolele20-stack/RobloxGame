@@ -98,8 +98,8 @@ local function face(k: any, i: number): (CFrame, number)
 	local a = math.atan2(n.X, n.Z)
 	local yaw = if abs(a) < 0.7 then 0 else a - (if abs(a) > 1.2 then 0.75 else 0.55) * math.sign(a)
 	local long = -k:tip("nose").Z
-	if abs(yaw) > 0.3 and (k.kind == "heavy" or math.sin(abs(yaw)) * long > 3.4) then -- длинному обходить сушилку некогда: полкруга в двадцать studs. Встаёт с торца, у ближней рыбы
-		yaw = math.sign(yaw) * (if k.big or k.kind == "heavy" then 0 else min(abs(yaw), asin(min(1, 3.4 / long))))
+	if abs(yaw) > 0.3 and (k.big or k.kind == "heavy" or math.sin(abs(yaw)) * long > 2.6) then -- длинному обходить сушилку некогда: полкруга в двадцать studs. Встаёт с торца, у ближней рыбы
+		yaw = math.sign(yaw) * (if k.big or k.kind == "heavy" then 0 else min(abs(yaw), asin(min(1, 2.6 / long))))
 		i = if i == 2 then (if (k.thing * PIN[1]).Z > (k.thing * PIN[3]).Z then 1 else 3) else i
 	end
 	local p = k.thing * (PIN[i] * V3(1, 0, 1))
@@ -136,7 +136,7 @@ end
 -- Подошёл: от носа до рыбы gap (или тело ровно в far от неё). Возвращает секунду и F.
 local function come(k: any, t: number, i: number, gap: number, y: number?, far: number?): (number, CFrame)
 	local F, yaw = face(k, i)
-	if abs(yaw) > 0.6 then -- с торца: обходит столб, на это уходит время
+	if abs((k.thing:VectorToWorldSpace(V3(0, 0, 1))).Z) < 0.4 then -- с торца: обходит столб, на это уходит время
 		k.hurry = 1
 	end
 	local p = F * V3(0, 0, far or gap - k:tip("nose").Z)
@@ -161,6 +161,9 @@ local function back(k: any, t: number, F: CFrame, gap: number): number
 	end
 	if abs(s.yaw or 0) < 0.05 and abs(s[2]) < 0.2 and p.Z - s[3] < 0.3 then
 		return t
+	end
+	if abs(s[2]) > 1.2 and abs((k.thing:VectorToWorldSpace(V3(0, 0, 1))).Z) < 0.4 then -- стоял сбоку от столба: сначала назад мимо него, потом домой
+		return stride(k, t, s[2], max(p.Z, s[3]) + 0.12 * k.h, 0, 0.85)
 	end
 	return stride(k, t, 0, max(p.Z, s[3]), 0, if k.kind == "heavy" then 0.55 elseif k.big then 0.7 else 0.85)
 end
@@ -479,7 +482,8 @@ function SCENE.hand(k, b)
 		return SCENE.heavy(k, b)
 	end
 	local t = 0.6 * Craft.notice(k)
-	local go, F = come(k, t, 2, 0.9, 0)
+	local edge = abs((k.thing:VectorToWorldSpace(V3(0, 0, 1))).Z) < 0.4 -- с торца: до дальней не дойти, стучит по двум ближним
+	local go, F = come(k, t, if edge then pick(k) else 2, 0.9, 0)
 	local n = side(F)
 	local own = Craft.here(k) * k:tip("nose")
 	local order = {}
@@ -489,12 +493,18 @@ function SCENE.hand(k, b)
 	table.sort(order, function(p, q)
 		return (F:PointToObjectSpace(k.thing * PIN[p]).X < F:PointToObjectSpace(k.thing * PIN[q]).X) == (k.dir > 0)
 	end)
+	if edge then
+		order = { pick(k), 2, pick(k) }
+	end
 	local list = { { order[1], go + 0.5 }, { order[2], go + 0.9 }, { order[3], go + 1.3 }, { order[3], go + 1.95 }, { order[2], go + 2.17 }, { order[1], go + 2.39 } }
+	if edge then -- пока обходил столб, время ушло: четыре удара
+		list = { { order[1], go + 0.36 }, { order[2], go + 0.66 }, { order[3], go + 1 }, { order[1], go + 1.22 } }
+	end
 	local hits = {}
 	for _, q in list do
 		table.insert(hits, { q[1], q[2], 0.3 })
 	end
-	local where = alive(k, b, { from = list[1][2], hits = hits, twist = { { order[1], list[6][2], 2, 0.8 } } })
+	local where = alive(k, b, { from = list[1][2], hits = hits, twist = { { order[1], list[#list][2], 2, 0.8 } } })
 	local _ = own
 	for j, q in list do
 		local x = F:PointToObjectSpace(k.thing * PIN[q[1]]).X
@@ -508,12 +518,12 @@ function SCENE.hand(k, b)
 		b:burst(q[2], where(q[2], q[1], 0.5, n * 0.5), 4, "water", { speed = 8 })
 	end
 	k:look(go, "", 0)
-	local done_ = list[6][2]
+	local done_ = list[#list][2]
 	if k.air then
 		k:wait(done_ + 0.1)
 	end
 	back(k, done_ + 0.1, F, 1 + 0.1 * k.h)
-	local free = Ways.catch(k, b, { at = done_ + 0.45, from = function(now: number): Vector3
+	local free = Ways.catch(k, b, { at = done_ + (if edge then 0.2 else 0.45), from = function(now: number): Vector3
 		return where(now, order[1], 0.9)
 	end, kind = "fish", color = RED, size = small(k), up = 3 + 0.1 * k.h, look = "water" })
 	return Ways.fed(k, b, free + 0.05, 2)
