@@ -8,7 +8,7 @@ local Lie = require(script.Parent.Lie)
 local Touch = require(script.Parent.Touch)
 local Points = require(script.Parent.Points)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
-local pi, min, max, sin, cos, abs, clamp, exp, sqrt = math.pi, math.min, math.max, math.sin, math.cos, math.abs, math.clamp, math.exp, math.sqrt
+local pi, min, max, sin, cos, abs, clamp, exp, sqrt, floor = math.pi, math.min, math.max, math.sin, math.cos, math.abs, math.clamp, math.exp, math.sqrt, math.floor
 local ease, hill = Kit.ease, Kit.hill
 local PIN = V3(0, 0.49, 0.08) -- шарнир обруча на пружинах
 local HIGH, HOLE, HOOK = 3.54, 2.25, 5.2 -- от шарнира до середины, просвет, до верхнего края просвета
@@ -20,7 +20,7 @@ local function ring(k: any): any
 	local flank = abs(p.X) > abs(p.Z)
 	local e = if flank then (if p.X > 0 then 1 else -1) else (if p.Z > 0 then 1 else -1)
 	local out = own:VectorToWorldSpace(if flank then V3(e, 0, 0) else V3(0, 0, e))
-	local o: any = { c = k:at(0, 0, 0), e = e, flank = flank, out = out, yaw = Kit.face(-out), at = p, leans = {}, waves = {}, spins = {}, passes = {}, pull = nil }
+	local o: any = { c = k:at(0, 0, 0), e = e, flank = flank, out = out, yaw = Kit.face(-out), at = p, leans = {}, waves = {}, spins = {}, swings = {}, passes = {}, pull = nil }
 	k.floor = function(): number
 		return 0
 	end
@@ -33,18 +33,42 @@ local function ring(k: any): any
 	function o.wave(at: number, amp: number)
 		table.insert(o.waves, { at, amp })
 	end
-	function o.spin(at: number, turns: number, time: number)
-		table.insert(o.spins, { at, turns, time })
+	-- Крутанули: качнулся вокруг стойки и вернулся, как дверь на пружине.
+	function o.push(at: number, amp: number)
+		table.insert(o.swings, { at, amp })
+	end
+	-- Волчок с at по to: разгоняется, привстаёт на цыпочки, под конец шатается всё шире и падает на лапы.
+	function o.spin(at: number, to: number)
+		table.insert(o.spins, { at, to, math.round((to - at) * 2.6) })
 	end
 	local function turn(t: number): number
 		local a = 0
 		for _, q in o.spins do
 			if t > q[1] then
-				local u = min(1, (t - q[1]) / q[3])
-				a += 2 * pi * q[2] * (1 - (1 - u) ^ 2.3)
+				local u = min(1, (t - q[1]) / (q[2] - q[1]))
+				a += 2 * pi * q[3] * (1 - (1 - u) ^ 1.8) * ease(0.35 + 3 * u)
+			end
+		end
+		for _, q in o.swings do
+			if t > q[1] then
+				a += q[2] * sin(8.5 * (t - q[1])) * exp(-2.6 * (t - q[1]))
 			end
 		end
 		return a
+	end
+	-- Куда клонится волчок и насколько он привстал.
+	function o.wobble(t: number): (Vector3, number)
+		local lean, up = Vector3.zero, 0
+		for _, q in o.spins do
+			if t > q[1] then
+				local u = (t - q[1]) / (q[2] - q[1])
+				local a = if u < 1 then 0.05 + 0.24 * u ^ 2.5 else 0.29 * exp(-6 * (t - q[2])) * cos(17 * (t - q[2]))
+				local w = if u < 1 then 7.5 * (t - q[1]) else 7.5 * (q[2] - q[1])
+				lean += V3(cos(w), 0, sin(w)) * a * ease((t - q[1]) / 0.3)
+				up += 0.45 * hill(u, 0, 0.18, 0.8, 1)
+			end
+		end
+		return lean, up
 	end
 	-- Раздаётся ровно настолько, чтобы тело прошло: растёт сразу, опадает мягко.
 	local skin = Touch.skin(k)
@@ -56,6 +80,16 @@ local function ring(k: any): any
 		local on = false
 		for _, q in o.passes do
 			on = on or t > q[1] and t < q[2]
+			-- Раздаётся за четверть секунды до носа и отскакивает пружиной, как только прошёл хвост.
+			local u = t - q[2]
+			local v = 1 + (q[3] - 1) * (if u < 0 then ease((t - q[1] + 0.23) / 0.23) else cos(19 * u) * exp(-7 * u))
+			if t > q[1] - 0.23 and u < 1 then
+				if u < 0 then
+					wide, tall = max(wide, v), max(tall, v)
+				else
+					wide, tall = v, v
+				end
+			end
 		end
 		if not on then
 			return
@@ -114,6 +148,10 @@ local function ring(k: any): any
 				return CFrame.identity:Lerp(cf, w) * lean, size:Lerp(big, w)
 			end
 		end
+		local top, up = o.wobble(t)
+		if top.Magnitude > 1e-4 then
+			lean = CF(0, up, 0) * CFrame.fromAxisAngle(V3(top.Z, 0, -top.X).Unit, top.Magnitude) * lean
+		end
 		return lean * A(0, turn(t), 0), size
 	end)
 	return o
@@ -165,8 +203,8 @@ local function through(k: any, o: any, t: number, again: boolean): number?
 			k:cue(down, "thud", clamp(0.02 * b.mass + 0.35, 0.35, 0.9))
 			k:snow(down, z + V3(0, 0.1, 0), 1.6, 0.5)
 		end
-		local enter, leave = go + (down - go) * 0.12, go + (down - go) * 0.88
-		table.insert(o.passes, { go - 0.05, down + 0.05 })
+		local enter, leave = go + (down - go) * gap / long, go + (down - go) * min(0.97, (long - 0.3) / long)
+		table.insert(o.passes, { enter, leave, s })
 		Touch.sound(k, enter, "voice", 1.25, 0.5)
 		k:cue(enter + 0.05, "gust", 0.4)
 		Touch.sound(k, leave, "voice", 0.85, 0.7)
@@ -220,7 +258,7 @@ local function gum(k: any): any?
 	local on = ready + 0.4
 	k:look(ready - 0.1, "", 0)
 	k:touch(tool, ready - 0.3, on, on + 0.18, on + 0.6, goal, 0.95)
-	table.insert(o.passes, { ready - 0.3, on + 0.1 })
+	table.insert(o.passes, { on - 0.1, on + 0.1, max(1, 0.115 * h) })
 	Touch.sound(k, on, "peck", 1.1, 0.6)
 	o.wave(on, 0.06)
 	-- Обруч сел на морду: за что тянет, в костях головы.
@@ -295,42 +333,63 @@ local function gum(k: any): any?
 	return Bow.done(k)
 end
 
--- Крутанул монеткой: ткнул в обод, обруч вертится вокруг стойки, голова ходит за ним.
-local TURN = 1.7
-local function flick(k: any, o: any, t: number, turns: number, power: number): number
-	local h, d = k.h, k.dir
-	local at
-	if o.quake or k.big and k.s == "yeti_king" then -- пальцем в такую мелочь не попасть, а издалека не дойти: топнул, обруч подбросило и закрутило
-		local s = k:last()
-		k:pose(t, t + 0.25, t + 0.35, t + 0.5, { neck = 0.1, tilt = 0.2 * d, ears = 0.4 })
-		at = k:leap(t + 0.35, s[2], s[3], 0, 1.4, 0)
-		k:cue(at, "thud", 1)
-		k:snow(at, V3(s[2], 0.1, s[3] + k.foot.mid), 3, 1)
-		o.body.hop(at, 0.9)
-	else
-		local side = k.thing:VectorToWorldSpace(V3(1, 0, 0))
-		local y = clamp(0.85 * k:tip("nose").Y, 2.4, 5)
-		local rim = if o.flank then o.c + o.out * sqrt(3.7 ^ 2 - (y - 4.03) ^ 2) else o.c + side * ((if side.X * d > 0 then 1 else -1) * 3.2) + o.out * 0.3
-		local goal = V3(rim.X, y, rim.Z) - o.out * (0.45 + 0.015 * h)
-		local how: string? = if k.kind == "paw" and not k.big or k.air or k:has("trunk") then nil elseif k.kind == "tent" then nil elseif k.kind == "hoof" and k.big then "paw" else "peck" -- рогатый великан толкает копытом: иначе рога в снегу
-		at = (Acts.strike(k, t, goal, o.yaw, 8.4, power, how))
-		Touch.burst(k, at, goal, "spark", 8, 1)
-	end
-	o.spin(at, turns, TURN)
-	o.wave(at, 0.09)
-	k:cue(at, "peck", 0.8)
-	Touch.sound(k, at, "voice", 1.2, 0.8)
-	k:cue(at + 0.1, "gust", 0.4)
-	o.body.press(at, at + 0.05, 0.12, 0.05)
-	return at
+-- Волчок. Тронул с ходу, поддал сильнее, на третий раз обруч раскручивается, шатается и падает на лапы, а голова ходит за ним.
+local function rim(k: any, o: any): Vector3
+	local side = k.thing:VectorToWorldSpace(V3(1, 0, 0))
+	local y = clamp(0.85 * k:tip("nose").Y, 2.4, 5)
+	local edge = if o.flank then o.c + o.out * sqrt(3.7 ^ 2 - (y - 4.03) ^ 2) else o.c + side * ((if side.X * k.dir > 0 then 1 else -1) * 3.2) + o.out * 0.3
+	return V3(edge.X, y, edge.Z) - o.out * (0.45 + 0.015 * k.h)
 end
--- Глаза ходят за ободом с a по b.
-local function follow(k: any, a: number, b: number)
+-- Голова ходит за волчком, потом зверь мотает ею, стряхивая круги в глазах.
+local function dizzy(k: any, o: any, a: number, b: number, calm: number)
+	local h, d = k.h, k.dir
 	k:look(a - 0.1, "", 0)
-	k:curve(a, b, "look", function(now: number): number
-		return 0.34 * sin(10.5 * (now - a) * (1 - 0.25 * (now - a) / (b - a))) * hill(now, a, a + 0.15, b - 0.2, b)
+	k:curve(a, b + 0.3, "look", function(now: number): number
+		return 0.36 * sin(7.5 * (now - a)) * hill(now, a, a + 0.25, b, b + 0.3)
 	end)
-	k:pose(a, a + 0.2, b - 0.2, b, { ears = 0.6, neck = 0.06, tail = 0.4 })
+	k:curve(a, b + 0.3, "tilt", function(now: number): number
+		return 0.2 * cos(7.5 * (now - a)) * hill(now, a, a + 0.4, b, b + 0.3)
+	end)
+	k:pose(a, a + 0.25, b - 0.1, b + 0.1, { ears = 0.6, neck = 0.06, tail = 0.4 })
+	if k:has("trunk") then -- хобот рисует круги вслед
+		local p = k:now("trunk") + V3(0, 0.1 * h, -0.04 * h)
+		k:touch("trunk", a, a + 0.35, b - 0.1, b + 0.4, function(now: number): Vector3
+			return p + V3(cos(7.5 * (now - a)), sin(7.5 * (now - a)), 0) * 0.13 * h
+		end, 0.9)
+	end
+	k:pose(b, b + 0.06, b + 0.12, b + 0.4, { ears = 0.9, neck = 0.16, jaw = -0.35, flash = 0.4 }) -- бух на лапы
+	k:curve(b + 0.35, calm, "chestY", function(now: number): number
+		return 0.13 * d * sin(24 * (now - b)) * hill(now, b + 0.35, b + 0.5, calm - 0.2, calm)
+	end)
+end
+local function whirl(k: any, o: any, to: number): number
+	local goal = rim(k, o)
+	local loud = o.quake or k.big and k.s == "yeti_king" -- пальцем в такую мелочь не попасть
+	local how: string? = if k.kind == "paw" and not k.big or k.air or k:has("trunk") then nil elseif k.kind == "tent" then nil elseif k.kind == "hoof" and k.big then "paw" else "peck" -- рогатый великан толкает копытом: иначе рога в снегу
+	local on = Acts.trio(k, goal, o.yaw, 8.4, how, loud, function(i: number, at: number, power: number)
+		o.wave(at, 0.05 + 0.05 * power)
+		k:cue(at, "peck", 0.4 + 0.4 * power)
+		Touch.sound(k, at, "voice", 0.8 + 0.4 * power, 0.4 + 0.5 * power)
+		o.body.press(at, at + 0.05, 0.05 + 0.1 * power, 0.05)
+		if loud then
+			o.body.hop(at, 0.4 + 0.6 * power)
+		else
+			Touch.burst(k, at, goal, "spark", math.round(3 + 7 * power), 1)
+		end
+		if i < 3 then
+			o.push(at, 0.1 + 0.45 * i)
+		end
+	end)
+	local stop = max(on + 1.3, to)
+	o.spin(on, stop)
+	k:cue(on + 0.1, "gust", 0.6)
+	Touch.sound(k, on + 0.15, "voice", 1.5, 0.7)
+	local down = if loud then on + 0.1 else Acts.startle(k, on + 0.08, 0.7, if o.flank then nil else 3.4 + 0.05 * k.h) -- отпрянул: обод мелькнул перед носом
+	Touch.sound(k, stop, "voice", 0.7, 0.9)
+	k:cue(stop, "thud", 0.5)
+	o.body.press(stop, stop + 0.05, 0.22, 0.05)
+	o.wave(stop, 0.1)
+	return down
 end
 local function coin(k: any): any?
 	local o = ring(k)
@@ -341,41 +400,31 @@ local function coin(k: any): any?
 		end
 		o.quake = true
 	end
-	local t = k:notice(true)
-	local far = if o.flank then nil else 3.4 + 0.05 * k.h
-	local on = flick(k, o, t, if k.big then 5 else 3, 0.8)
-	-- Отпрянул: обод мелькнул перед носом.
-	local down = Acts.startle(k, on + 0.1, 0.7, far)
-	local calm = on + TURN
-	follow(k, down, calm)
-	if k.long - calm > 1.2 then -- ещё раз, и у самого голова кругом
-		local again = flick(k, o, calm - 0.35, if k.big then 7 else 5, 1)
-		down = Acts.startle(k, again + 0.1, 0.7, far)
-		calm = max(down + 0.5, min(again + TURN, k.long - 0.8))
-		follow(k, down, calm)
-		k:curve(down + 0.2, calm + 0.3, "roll", function(now: number): number
-			return 0.07 * sin(8 * (now - down)) * hill(now, down + 0.2, down + 0.5, calm, calm + 0.3)
-		end)
-	end
-	k:look(calm, "thing", 0.95)
-	k:finish(calm)
+	local down = whirl(k, o, k.full - 1.25)
+	local stop = o.spins[1][2]
+	dizzy(k, o, down, stop, stop + 0.95)
+	k:finish(stop + 0.45)
 	return Bow.done(k)
 end
--- Секретарь: закрутил, дождался, пока обруч встанет лицом, прошёл насквозь туда и обратно, поклонился и на прощание крутанул ещё раз.
+-- Секретарь: раскрутил волчком, прошёл насквозь туда и обратно, поклонился, и обруч поклонился в ответ.
 local function show(k: any): any?
 	local o = ring(k)
-	local t = k:notice(true)
-	local on = flick(k, o, t, 3, 0.8)
-	local down = Acts.startle(k, on + 0.1, 0.7, 3)
-	follow(k, down, on + TURN - 0.2)
-	local stop = through(k, o, on + TURN - 0.35, k.long > 9)
+	local down = whirl(k, o, 0)
+	local spun = o.spins[1][2]
+	dizzy(k, o, down, spun - 0.35, spun + 0.1)
+	local stop = through(k, o, spun - 0.45, false)
 	if not stop then
 		return nil
 	end
-	k:pose(stop, stop + 0.2, stop + 0.5, stop + 0.75, { chest = 0.14, neck = -0.3, spread = 1, tail = 0.8, ears = 0.8 })
+	local n = max(1, floor((k.full - 1 - stop) / 1.3))
 	k:look(stop, "owner", 0.8)
-	local last = flick(k, o, max(stop + 0.55, k.long - 1.5), 4, 1)
-	k:finish(last + 0.35)
+	for i = 1, n do
+		local a = stop + 1.3 * (i - 1)
+		k:pose(a, a + 0.25, a + 0.5, a + 0.75, { chest = 0.1, neck = -0.5, pitch = -0.3, lift = -0.05, arms = 0.8, spread = 1.4, tail = 0.8, ears = 0.8 })
+		o.lean(a + 0.55, o.out, 0.3, 6, 3)
+		Touch.sound(k, a + 0.6, "voice", 0.9 + 0.15 * i, 0.6)
+	end
+	k:finish(stop + 1.3 * n - 0.3)
 	return Bow.done(k)
 end
 
