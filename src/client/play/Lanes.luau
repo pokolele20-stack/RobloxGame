@@ -142,4 +142,15 @@ function Lanes.bob(k: any, a: number, b: number, n: number, name: string, amp: n
 		return amp * sin(w * (t - a) - (late or 0)) * Kit.hill(t, a, a + 0.25, b - 0.25, b)
 	end)
 end
+-- Держит позу и живёт: дышит, переминается, водит головой. Каждый канал ходит своим ходом, чтобы разом не замирали. q: канал -> размах.
+local PACE = { chest = 1, lift = 1, neck = 1.13, roll = 0.62, slide = 0.8, look = 0.71, tilt = 0.9, whip = 1.4, arms = 1.2, spread = 1.3, pitch = 0.87, chestY = 0.55 }
+function Lanes.live(k: any, a: number, b: number, w: number, q: { [string]: number })
+	local soft = min(0.15, (b - a) / 3)
+	for name, amp in q do
+		local rate = w * (PACE[name] or 1)
+		k:curve(a, b, name, function(t: number): number
+			return amp * sin(rate * (t - a)) * Kit.hill(t, a, a + soft, b - soft, b)
+		end)
+	end
+end
 return Lanes
