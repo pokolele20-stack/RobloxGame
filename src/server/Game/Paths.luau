@@ -47,9 +47,10 @@ local function publish(y: Yard, now: number)
 	Walk.trim(y.S, now)
 	y.box.Value = Walk.write(y.S.pets :: any, now)
 end
-local function lives(S: Walk.State, role: string): Walk.Pet?
+-- Кто уходит, тот место ещё держит: заселишь другого раньше, и у роли станет два пути сразу.
+local function lives(S: Walk.State, role: string, now: number): Walk.Pet?
 	for _, a in S.pets do
-		if a.role == role and not a.away then
+		if a.role == role and not (a.away and a.acts[#a.acts].a < now - 3) then
 			return a
 		end
 	end
@@ -94,7 +95,7 @@ local function settle(player: Player, y: Yard, now: number, fill: boolean?)
 		end
 	end
 	for _, one in want do
-		if not lives(S, one.role) and not (not S.crowded[one.s] and Walk.add(S, one)) then
+		if not lives(S, one.role, now) and not (not S.crowded[one.s] and Walk.add(S, one)) then
 			for _, less in smaller(player, one.role, one.s) do
 				if not S.crowded[less.s] and Walk.add(S, less) then
 					break
@@ -187,7 +188,7 @@ local function look(player: Player, y: Yard)
 	elseif real > y.retry then -- кому-то стало тесно и он ушёл
 		y.retry = real + 6
 		for _, one in Rules.home(y.home) do
-			if not lives(y.S, one.role) and not y.S.crowded[one.role] then
+			if not lives(y.S, one.role, now) and not y.S.crowded[one.role] then
 				first = function()
 					local many = #y.S.pets
 					settle(player, y, now, true)

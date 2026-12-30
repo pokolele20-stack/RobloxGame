@@ -21,6 +21,7 @@ local Decor = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"
 local Fx = require(script.Parent.Parent.Fx)
 local Tops = require(script.Parent.Parent.Tops)
 local Walk = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Walk"))
+local Reach = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Reach"))
 local YardDecor = require(script.Parent.Parent.YardDecor)
 local Points = require(script.Parent.Points)
 local Hover = require(script.Parent.Hover)
@@ -105,7 +106,7 @@ function Kit.slice(co: thread, till: number)
 end
 Walk.rest = Kit.breathe
 -- Карта двора без своей вещи и где в это время ходят остальные: считаются один раз на дело.
-type Clear = { field: any, walks: { { any } } }
+type Clear = { field: any, walks: { { any } }, pose: any, own: any, w: number, near: { { any } } } -- pose: размах стоя, own: в этой сцене; near: у кого рядом своё дело
 local function clear(info: any): Clear
 	local others = {}
 	for _, t in info.yard.list do
@@ -113,15 +114,25 @@ local function clear(info: any): Clear
 			table.insert(others, t)
 		end
 	end
-	local out: Clear = { field = Walk.field(Walk.boxes(others)), walks = {} }
+	local s, size, look = info.pet.s, info.pet.track.k, info.spot.LookVector
+	local out: Clear = { field = Walk.field(Walk.boxes(others)), walks = {}, pose = Reach.of(s, "stand", size), own = Reach.of(s, info.thing.id, size), w = math.atan2(-look.X, -look.Z), near = {} }
 	for _, k in info.yard.tracks or {} do
 		if k.role ~= info.pet.role then
+			local still = Reach.of(k.s, "stand", k.k)
+			for _, act in k.acts do
+				for _, t in if act.cx >= 0 and act.a < info.to and act.b > info.from then info.yard.list else {} do
+					if t.cx == act.cx and t.cz == act.cz then
+						local a, b, c = Walk.place(k, act.a)
+						table.insert(out.near, { Reach.of(k.s, t.id, k.k), a, b, c })
+					end
+				end
+			end
 			local was: { any }? = nil
 			for t = info.from, info.to, 0.25 do
 				if Walk.here(k, t) then
 					local a, b, c = Walk.place(k, t)
 					if not was or was[2] ~= a or was[3] ~= b or was[4] ~= c then -- стоит: второй раз мерить нечего
-						was = { k.body, a, b, c }
+						was = { k.body, a, b, c, still }
 						table.insert(out.walks, was :: { any })
 					end
 				end
@@ -192,7 +203,12 @@ function Kit.free(info: any, x: number, z: number, yaw: number?): boolean
 		return false
 	end
 	for _, q in own.walks do
-		if Walk.touch(info.body, at.X, at.Z, w, q[1], q[2], q[3], q[4], 0.1) then
+		if Walk.touch(info.body, at.X, at.Z, w, q[1], q[2], q[3], q[4], 0.1) or Walk.clash(own.pose, at.X, at.Z, w, q[5], q[2], q[3], q[4]) then
+			return false
+		end
+	end
+	for _, q in own.near do -- сосед занят своей вещью: каждый на своей половине
+		if not Walk.mine(own.pose, at.X, at.Z, w, own.own, info.spot.X, info.spot.Z, own.w, q[1], q[2], q[3], q[4]) then
 			return false
 		end
 	end
@@ -928,7 +944,7 @@ function K:done(): any
 		return if self.dip then max(0, up - self.dip(x, z, t)) else up
 	end
 	local world = act.base * own
-	local toy: any, tried = nil, false
+	local toy: any, tried = nil, -1
 	local touches, paws, snows = self.touches, self.paws, self.snows
 	local face: { any } = {}
 	for i = 1, 7 do
@@ -955,8 +971,8 @@ function K:done(): any
 			end
 		end
 		before = t
-		if #self.toys > 0 and not tried then
-			tried, toy = true, YardDecor.toy(info.yard.player, thing)
+		if #self.toys > 0 and not toy and abs(t - tried) > 0.25 then -- вошедшему вещь ещё строят: ищет, пока не встанет
+			tried, toy = t, YardDecor.toy(info.yard.player, thing)
 		end
 		if toy then
 			for _, q in self.toys do

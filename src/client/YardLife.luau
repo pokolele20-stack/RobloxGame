@@ -1610,10 +1610,7 @@ local function plan(yard: Yard, pet: Pet, act: Walk.Act, info: Play.Info): Ahead
 	return q
 end
 -- Следующее дело у вещи видно из плана: строит заранее, по кусочкам.
-local function ahead(yard: Yard, pet: Pet)
-	if pet.extra then
-		return
-	end
+local function ahead(yard: Yard, pet: Pet) -- и гостю: иначе его сцена у всех началась бы позже, чем у вошедшего посередине
 	for _, act in pet.track.acts do
 		if act.a > pet.c and act.a < pet.c + AHEAD then
 			if act.cx < 0 then

@@ -1,6 +1,7 @@
 -- Двор целиком: план сервера (Walk), сцены (Play) и тела сразу у нескольких зверей среди тесно стоящих вещей. Зовёт main.luau:
 --   yard <двор 1..8> run [секунд]                          : кто в кого вошёл, застрял, скакнул, вышел за забор. Строки через |
 --   yard <двор> two [секунд]                               : два зрителя с разной частотой кадров и третий, что входит посреди сцен
+--   yard <двор> pat [секунд]                               : то же, что run, и хозяин гладит зверей посреди сцен, по строке на каждую ласку; film с pat последним словом снимает его
 --   yard <двор> film <с> <шаг> <x> <z> <размах> <угол> [кадров] [высота] : лента
 return function(lib: any)
 	local W, arg = lib.W, lib.arg
@@ -9,19 +10,20 @@ return function(lib: any)
 	local FLOOR, HZ, EACH = Rules.FLOOR, 60, 5
 	local START = 1000
 
-	-- Жильцы в росте двора (как в игре, это рост десятого уровня), гости по очереди в росте с дорожки. Жильцов четверо, на одного больше, чем в игре, с гостем пятеро; самые крупные гостями не ходят (Walk.guest), там пять жильцов.
+	-- Жильцы в росте двора: вожак, сторож и непоседа, гости по одному в росте с дорожки. Больше игра не пускает.
 	local YARDS = {
-		{ seed = 11, many = 22, live = { "astral_leviathan", "inferno_dragon", "toxic_hydra", "void_tarasque", "yeti_king" }, visit = {} },
-		{ seed = 22, many = 20, live = { "yeti_king", "toxic_hydra", "inferno_dragon", "void_tarasque", "crystal_dragon" }, visit = {} },
-		{ seed = 33, many = 25, live = { "storm_wolf", "frost_mammoth", "frost_jerboa", "night_panther" }, visit = { "sun_lion", "grove_tortoise", "phoenix" } },
-		{ seed = 44, many = 25, live = { "snow_markhor", "moss_shoebill", "leaf_pangolin", "candy_baku" }, visit = { "spirit_stag", "storm_wolf", "ember_tarsier" } },
-		{ seed = 55, many = 24, live = { "celestial_qilin", "crystal_dimetrodon", "ember_tarsier", "lava_babirusa" }, visit = { "candy_kraken", "night_panther", "nebula_quetzal" } },
-		{ seed = 66, many = 23, live = { "phoenix", "grove_tortoise", "moon_moth", "prism_mantis" }, visit = { "frost_mammoth", "dune_ammit", "star_anomalocaris" } },
-		{ seed = 77, many = 24, live = { "sun_lion", "nebula_quetzal", "candy_kraken", "dune_secretary" }, visit = { "magma_therizino", "candy_baku", "snow_markhor" } },
-		{ seed = 88, many = 21, live = { "frost_narwhal", "dune_ammit", "toxic_angler", "star_anomalocaris" }, visit = { "lava_babirusa", "sand_moloch", "shroom_armadillo" } },
+		{ seed = 11, many = 22, live = { "astral_leviathan", "void_tarasque", "toxic_angler" }, visit = { "inferno_dragon", "toxic_hydra" } },
+		{ seed = 22, many = 20, live = { "crystal_dragon", "yeti_king", "star_anomalocaris" }, visit = { "toxic_hydra", "inferno_dragon" } },
+		{ seed = 33, many = 25, live = { "storm_wolf", "frost_mammoth", "frost_jerboa" }, visit = { "night_panther", "sun_lion", "phoenix" } },
+		{ seed = 44, many = 25, live = { "snow_markhor", "moss_shoebill", "leaf_pangolin" }, visit = { "candy_baku", "spirit_stag", "ember_tarsier" } },
+		{ seed = 55, many = 24, live = { "celestial_qilin", "crystal_dimetrodon", "ember_tarsier" }, visit = { "candy_kraken", "night_panther", "nebula_quetzal" } },
+		{ seed = 66, many = 23, live = { "phoenix", "grove_tortoise", "moon_moth" }, visit = { "prism_mantis", "dune_ammit", "star_anomalocaris" } },
+		{ seed = 77, many = 24, live = { "sun_lion", "nebula_quetzal", "crystal_nautilus" }, visit = { "magma_therizino", "candy_kraken", "dune_secretary" } },
+		{ seed = 88, many = 21, live = { "frost_narwhal", "dune_ammit", "lava_babirusa" }, visit = { "toxic_angler", "sand_moloch", "shroom_armadillo" } },
 	}
-	local ROLES = { "chief", "guard", "imp", "more", "fifth" }
-	local number_ = tonumber(arg[2]) or 1
+	local WAYS = { storm_wolf = "Wolf", moss_shoebill = "Bird", frost_jerboa = "Jerboa", snow_markhor = "Markhor", frost_narwhal = "Narwhal", frost_mammoth = "Mammoth", leaf_pangolin = "Pangolin", grove_tortoise = "Tortoise", spirit_stag = "Stag", lava_babirusa = "Babirusa", candy_baku = "Baku", sun_lion = "Lion", ember_tarsier = "Tarsier", night_panther = "Panther", dune_ammit = "Ammit", celestial_qilin = "Qilin", yeti_king = "Yeti", sand_moloch = "Moloch", crystal_dimetrodon = "Dimetrodon", void_tarasque = "Tarasque", magma_therizino = "Therizino", dune_secretary = "Secretary", shroom_armadillo = "Armadillo", phoenix = "Phoenix", nebula_quetzal = "Quetzal", inferno_dragon = "Inferno", toxic_hydra = "Hydra", toxic_angler = "Angler", moon_moth = "Moth", crystal_nautilus = "Nautilus", prism_mantis = "Mantis", candy_glaucus = "Glaucus", candy_hippocampus = "Seahorse", candy_kraken = "Kraken", crystal_dragon = "Dragon", astral_leviathan = "Leviathan", star_anomalocaris = "Star" } -- как в Yard.luau
+	local ROLES = { "chief", "guard", "imp" }
+	local number_ = tonumber(arg[2]) or 1 -- reach: вид
 	local conf = YARDS[number_]
 	local what = arg[3] or "run"
 
@@ -43,7 +45,7 @@ return function(lib: any)
 
 	-- Сервер: как Paths.luau, только без дележа кадра.
 	local function server(now: number)
-		local S = Walk.new(Decor.unpack(decor), conf.seed * 7 + 1, now)
+		local S = Walk.new(Decor.unpack(decor), conf.seed * 7 + 1 + (if what == "plan" then lib.num(5, 0) else 0) * 977, now)
 		local order = {}
 		for i, s in conf.live do table.insert(order, { role = ROLES[i], s = s, m = "normal" }) end
 		table.sort(order, function(a, b) return Walk.body(a.s).R > Walk.body(b.s).R end)
@@ -63,7 +65,7 @@ return function(lib: any)
 				o.retry = t + 6
 				for _, one in order do
 					local here = false
-					for _, a in S.pets do here = here or a.role == one.role and not a.away end
+					for _, a in S.pets do here = here or a.role == one.role and not (a.away and a.acts[#a.acts].a < t - 3) end
 					if not here and not S.crowded[one.role] then
 						Walk.again(S, t)
 						local ok = Walk.add(S, one)
@@ -102,6 +104,7 @@ return function(lib: any)
 	-- Экран одного игрока: свой набор модулей, своя случайность.
 	local function viewer(w: any, seed: number, now: number)
 		local Life, Rig, Dec, Party, Play, Visit = w.mod("YardLife"), w.mod("Rig"), w.mod("YardDecor"), w.mod("Party"), w.mod("Play"), w.mod("YardVisit")
+		local Cuddle, cuddles = w.mod("Cuddle"), setmetatable({}, { __index = function(_, k) return w.mod("cuddles/" .. k) end })
 		local Wk = w.shared("Walk")
 		local PD = w.shared("PetData")
 		w.seed = seed
@@ -119,8 +122,10 @@ return function(lib: any)
 			if v.text == text then return end
 			local y = v.y
 			v.text, y.tracks = text, Wk.read(text)
-			local stay = {}
+			local stay, taken = {}, {}
 			for _, track in y.tracks do
+				if taken[track.role] then continue end
+				taken[track.role] = true
 				local pet = y.by[track.role]
 				if pet and pet.s == track.s then Life.plan(pet, track) stay[pet] = true
 				elseif track.role ~= "visit" then
@@ -141,7 +146,7 @@ return function(lib: any)
 		end
 		function v.step(dt: number, t: number)
 			local y = v.y
-			v.clock.t = t
+			if typeof(t) == "table" then for _, z in { "t", "rate", "held", "flag", "stop" } do v.clock[z] = (t :: any)[z] end t = t.t else v.clock.t = t end
 			local job = table.remove(v.todo, 1)
 			if job then job() end
 			for i = #y.pets, 1, -1 do
@@ -163,9 +168,60 @@ return function(lib: any)
 				table.insert(y.pets, v.out.pet) y.by.visit = v.out.pet
 			end
 			Play.work(dt, 1)
-			for _, pet in y.pets do Life.step(y, pet, dt, v.clock, V3(3, FLOOR + 4.5, 6), "watch") end
+			local q = v.touch
+			local see = if q and not q.freed then (q.base * CF(0, 4.5, -12)).Position else nil
+			for _, pet in y.pets do Life.step(y, pet, dt, v.clock, see or V3(3, FLOOR + 4.5, 6), if see and q.pet == pet then (if q.n == 0 then "glad" else "me") else "watch") end
+			if q and q.scene then
+				Cuddle.step(q.scene, dt)
+				q.pet.at = Cuddle.last(q.scene)
+				if q.scene.done then Life.give(q.pet, Cuddle.last(q.scene)) q.scene, q.over = nil, true end
+			end
 			Rig.flush()
 			Dec.update(dt, true)
+		end
+		-- Ласка как в игре: Yard.pet и Yard.update экрана, stop из Game/Yard сервера. Игрока нет, видно одного зверя.
+		v.mark, v.touch, v.count, v.nextPat = "0", nil, {}, now + 10
+		function v.time(raw: number) return Rules.clock(v.mark, raw) end
+		function v.pat(raw: number)
+			local y, q = v.y, v.touch
+			if not q then
+				if raw < v.nextPat then return end
+				local best, less
+				for role, pet in y.by do
+					local a = pet.doing and pet.doing.act
+					local u = a and (pet.c - a.a) / (a.b - a.a)
+					if role ~= "visit" and a and a.cx >= 0 and u > 0.2 and u < 0.75 and not pet.drop and (raw > v.nextPat + 14 or pet.doing.scene.path) and (not less or (v.count[role] or 0) < less) then best, less = pet, v.count[role] or 0 end
+				end
+				if not best then return end
+				local pet, clock = best, v.time(raw)
+				v.count[pet.role] = less + 1
+				local stop = Wk.calm(y.tracks, clock.t + 0.5)
+				for _, l in pet.track.legs do if l.a < stop and l.b > stop and l.b < stop + 1.6 then stop = Wk.calm(y.tracks, l.b + 0.05) end end
+				v.pats = (v.pats or 0) + 1
+				local n = if v.pats % 3 == 0 then 0 else 1 + v.pats % 3 -- каждая третья тесная, без сцены
+				local here, yaw = Life.spot(pet, stop)
+				local lo, hi = Life.swing(y, pet, here.X, here.Z, yaw)
+				local turn = math.clamp(lo + (hi - lo) * Walk.rng(conf.seed * 100 + v.pats)(), -2.4, 2.4)
+				q = { pet = pet, n = n, from = raw, stop = stop, base = CF(here.X, FLOOR, here.Z) * CFrame.Angles(0, yaw + turn, 0), act = pet.doing.act.act, sec = pet.c - pet.doing.act.a, long = pet.doing.act.b - pet.doing.act.a }
+				q.till = raw + (stop - clock.t) + (if n == 0 then 0 else Rules.TURN) + Rules.time(pet.s, n) + 0.4
+				Life.call(pet)
+				v.touch, v.mark = q, Rules.hold(v.mark, stop, "")
+				return
+			end
+			if q.n > 0 and not q.scene and not q.over and Life.left(q.pet) == 0 then
+				Life.take(q.pet)
+				q.taken = raw
+				q.scene = Cuddle.new(cuddles[WAYS[q.pet.s] .. "Short"][q.n - 1], q.pet.rig, q.base, nil, nil, false)
+			end
+			if not q.freed and raw >= q.till then q.freed = raw v.mark = Rules.hold(v.mark, q.stop, "o") end
+			if q.freed and not q.gone and raw >= q.freed + Rules.BACK then q.gone = raw v.mark = Rules.go(q.stop, raw) end
+			if q.gone and raw > q.gone + 7 then v.touch, v.nextPat = nil, raw + 3 end
+		end
+		function v.phase(pet): string
+			local q = v.touch
+			if not q then return "" end
+			local own = if q.pet == pet then "гладят" else "рядом"
+			return if q.gone then own .. ":догоняет" elseif q.freed then own .. ":домой" elseif q.pet == pet and pet.busy then own .. ":сцена" else own .. ":стоп"
 		end
 		function v.again() for i = #v.y.pets, 1, -1 do part(v.y.pets[i]) end fresh() end -- вышел и вошёл заново
 		return v
@@ -199,7 +255,62 @@ return function(lib: any)
 	local LONG = tonumber(arg[4] or "") or 300
 	print(string.format("# двор %d: %d вещей: %s", number_, #list, decor))
 
-	if what == "run" or what == "film" then
+	local patting = what == "pat" or arg[#arg] == "pat"
+	if arg[3] == "why" then for _, s in conf.live do for _, l in Walk.why(Walk.new(Decor.unpack(decor), 1, 0), s, 1) do print(l) end end return end
+	if what == "plan" then -- только план: дела в минуту, к каким вещам никто не пришёл, сколько ждали, цена
+		local srv0, spent = server(START), 0
+		local acts, went, many, idle, alive = {}, {}, 0, {}, {}
+		for f = 1, LONG * 10 do
+			local c = START + f / 10
+			local t0 = os.clock()
+			srv0.tick(c)
+			spent += os.clock() - t0
+			for _, a in srv0.S.pets do
+				if not Walk.here(a, c) then continue end
+				local act = Walk.doing(a, c)
+				alive[a.role] = (alive[a.role] or 0) + 0.1
+				if act and act.cx >= 0 then
+					local key = a.role .. act.a
+					if not acts[key] then acts[key] = true many += 1 went[`{act.cx},{act.cz}`] = (went[`{act.cx},{act.cz}`] or 0) + 1 end
+				end
+				local _, _, _, _, _, leg = Walk.place(a, c)
+				if act and act.cx >= 0 or leg then idle[a.role] = idle[a.role] or {} if idle[a.role].since and c - idle[a.role].since > 5 then print(string.format("стоял|%s %s|%.1f с|с %.1f", a.s, a.role, c - idle[a.role].since, idle[a.role].since - START)) end idle[a.role].since = nil
+				else idle[a.role] = idle[a.role] or {} idle[a.role].since = idle[a.role].since or c end
+			end
+		end
+		local none = {}
+		for _, t in list do if not went[`{t.cx},{t.cz}`] then table.insert(none, t.id) end end
+		local stat = {}
+		for k, n in srv0.S.stat do table.insert(stat, k .. " " .. n) end table.sort(stat)
+		local life = {} for k, n in alive do table.insert(life, string.format("%s %.0f", k, n)) end
+		print(string.format("план|двор %d|дел в минуту %.1f|никто не пришёл к %d из %d: %s|план %.0f мс|%s|во дворе с: %s", number_, many * 60 / LONG, #none, #list, table.concat(none, " "), spent * 1000, table.concat(stat, ", "), table.concat(life, ", ")))
+		return
+	end
+	if what == "reach" then -- размах на ходу, в прыжке и на месте: каждый вид один в пустом дворе
+		decor, list = "", {}
+		for s in Walk.SIZE do
+			if arg[2] ~= "all" and not string.find(s, arg[2], 1, true) then continue end
+			conf.live, conf.visit = { s }, {}
+			local m, kind = meshOf(s), {}
+			for i, b in m.bones do kind[i] = if SOFTS(m)[i] then 3 elseif string.find(b, "^Wing") or string.find(b, "^Fin") or string.find(b, "^Fluke") then 2 else 1 end
+			for _, how in { "walk", "leap", "stand" } do
+				local srv, v = server(START), viewer(W, 7, START)
+				for f = 1, LONG * HZ do
+					local c = START + f / HZ
+					if f % 6 == 0 then srv.tick(c) end
+					v.set(srv.text) v.step(1 / HZ, c)
+					local pet = v.y.pets[1]
+					if not pet or f % 4 ~= 0 or f < 60 then continue end
+					local x, z, w, _, tau, leg = Walk.place(pet.track, pet.c)
+					if how == (if leg and leg.how == "leap" or tau then "leap" elseif leg then "walk" else "stand") then skin(pet, 1) lab.span(1, V3(x, 0, z), w, kind) end
+				end
+				print(string.format("размах|%s|%s|мелкий|%s", s, how, lab.span()))
+				for _, pet in v.y.pets do v.Life.over(pet) pet.rig:destroy() end
+			end
+		end
+		return
+	end
+	if what == "run" or what == "film" or what == "pat" then
 		W.seed = 7
 		local srv = server(START)
 		local v = viewer(W, 7 + conf.seed, START)
@@ -231,9 +342,11 @@ return function(lib: any)
 
 		for f = 1, LONG * HZ do
 			local c = START + f / HZ
-			if f % 6 == 0 then srv.tick(c) end
+			if patting then v.pat(c) end
+			local now = v.time(c)
+			if f % 6 == 0 then srv.tick(now.t) end
 			v.set(srv.text)
-			v.step(1 / HZ, c)
+			v.step(1 / HZ, now)
 			if film then
 				lib.fall(1 / HZ)
 				if c - START < t0 + taken * gap - 1e-4 or taken >= shots then continue end
@@ -246,6 +359,8 @@ return function(lib: any)
 				local q = mem[pet]
 				if not q then q = { since = c, spot = pet.at.Position } mem[pet] = q end
 				local st, act = state(pet, pet.c)
+				local touch, phase = v.touch, v.phase(pet)
+				if phase ~= "" then st ..= "[" .. phase .. "]" end
 				tally[pet.s] = tally[pet.s] or { all = 0, act = 0, acts = {} }
 				tally[pet.s].all += 1 / HZ
 				if act and act.cx >= 0 then tally[pet.s].act += 1 / HZ tally[pet.s].acts[act.act .. act.a] = true end
@@ -264,11 +379,33 @@ return function(lib: any)
 						local dv = (vel - q.v).Magnitude
 						local norm = if air or q.air then 40 else 6
 						local swap = false -- дело только что началось или кончилось
-						for _, a in pet.track.acts do swap = swap or a.cx >= 0 and (math.abs(c - a.a) < 0.6 or math.abs(c - a.b) < 0.6) end
+						for _, a in pet.track.acts do swap = swap or a.cx >= 0 and (math.abs(pet.c - a.a) < 0.6 or math.abs(pet.c - a.b) < 0.6) end
 						if dv > norm then hit(if st == "прыжок с дорожки" or q.st == "прыжок с дорожки" then "рывок гостя" elseif swap then "рывок на смене" elseif act and act.cx >= 0 then "рывок в сцене" else "рывок в ходьбе", pet, "", dv, norm, c, "", "", (q.st or "") .. ">" .. st, string.format("ушёл на %.2f", (p - q.p).Magnitude)) end
 					end
 					q.v = vel
 				end
+				if touch and pet.role ~= "visit" then -- по каждой ласке: скачок места, отставание от плана
+					touch.by = touch.by or {}
+					local z = touch.by[pet.role] or { s = pet.s, own = touch.pet == pet, hop = 0, hopAt = "", lag = 0, late = nil, body = 0, thing = 0 }
+					touch.by[pet.role] = z
+					local d = if q.p then (p - q.p).Magnitude else 0
+					if z.d1 and z.d2 and z.d2 > 0.25 and z.d2 > 2 * math.max(z.d1, d) and z.d2 - math.max(z.d1, d) > z.hop then z.hop, z.hopAt = z.d2 - math.max(z.d1, d), z.st or "" end
+					z.d1, z.d2, z.st = z.d2, d, st
+					local x, y2 = Walk.place(pet.track, now.t)
+					local path = pet.doing and pet.doing.scene.path and not pet.hold and not pet.drop
+					local far = ((p - V3(x, 0, y2)) * V3(1, 0, 1)).Magnitude
+					if touch.gone and not path then
+						if far > z.lag then z.lag = far end
+						if far > 0.5 then z.late = c - touch.gone end
+						z.sec = math.max(z.sec or 0, math.abs(now.t - pet.c))
+						if pet.hold then z.out = c - touch.gone end
+					end
+				end
+				if touch and touch.gone and c > touch.gone + 6.9 and not touch.told and pet == pets[#pets] then
+					touch.told = true
+					for role, z in touch.by do print(string.format("ласка|%d|%.1f|%s %s|%s|%s %.1f из %.1f, ласка %d|скачок %.2f %s|отстал на %.2f|догнал через %s|секунд плана %.2f|шёл домой после пуска %s|в соседа %.2f|в вещь %.2f", number_, touch.from - START, z.s, role, if z.own then "ГЛАДЯТ" else "рядом", touch.act, touch.sec, touch.long, touch.n, z.hop, z.hopAt, z.lag, if z.late then string.format("%.2f", z.late) else "0", z.sec or 0, if z.out then string.format("%.2f", z.out) else "0", z.body, z.thing)) end
+				end
+				if now.held then q.since, q.rootAt = c, c end
 				q.p, q.air, q.st, q.frames = p, air, st, (q.frames or 0) + 1
 				-- Стоит без дела.
 				local idle = not (act and act.act ~= "look") and st ~= "прыжок с дорожки"
@@ -338,10 +475,12 @@ return function(lib: any)
 						if -d > worst then worst, at, bone = -d, p.part.Name, g end
 					end
 					local norm = SOFT[t.id] or 0.3
+					local z = v.touch and v.touch.by and v.touch.by[pet.role]
+					if z and worst > norm then z.thing = math.max(z.thing, worst) end
 					if worst > norm then
 						local busy = ""
 						for _, o in pets do if o ~= pet and own(o, t, o.c) then busy = "с ней " .. o.s end end
-						hit("в чужой вещи", pet, string.format("%s %d,%d", t.id, t.cx, t.cz), worst, norm, c, meshOf(pet.s).bones[bone], at, (state(pet, pet.c)), busy)
+						hit("в чужой вещи", pet, string.format("%s %d,%d", t.id, t.cx, t.cz), worst, norm, c, meshOf(pet.s).bones[bone], at, (state(pet, pet.c)) .. " " .. v.phase(pet), busy)
 					end
 				end
 			end
@@ -351,7 +490,8 @@ return function(lib: any)
 				local A, B = pets[a], pets[b]
 				local ma, mb = meshOf(A.s), meshOf(B.s)
 				local d, _, x, y = lab.clash(SLOT[A.role], SLOT[B.role], SOFTS(ma), SOFTS(mb))
-				if d and d > 0.3 then hit("зверь в звере", A, B.s .. " " .. B.role, d, 0.3, c, ma.bones[x], mb.bones[y], (state(A, A.c)), (state(B, B.c))) end
+				for _, pet in { A, B } do local z = v.touch and v.touch.by and v.touch.by[pet.role] if z and d and d > 0.3 then z.body = math.max(z.body, d) end end
+				if d and d > 0.3 then hit("зверь в звере", A, B.s .. " " .. B.role, d, 0.3, c, ma.bones[x], mb.bones[y], (state(A, A.c)) .. " " .. v.phase(A), (state(B, B.c)) .. " " .. v.phase(B)) end
 			end end
 		end
 		if film then
