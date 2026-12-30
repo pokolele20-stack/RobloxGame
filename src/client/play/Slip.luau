@@ -382,7 +382,7 @@ end
 local function ball(k: any, o: any, l: Lane): number
 	local fan = k.fan
 	local t = approach(k)
-	local rest = if fan then 1.1 else 0.6
+	local rest = if fan and k.big then 1.3 elseif fan then 1.1 else 0.6
 	local j = trip(k, o, l, t, { wind = if k.big then 0.55 else 0.3, rest = rest, speed = 9, two = fan, up = if k.big then 0.85 else 0.6 })
 	local over = if j.two then j.out else j.bump -- катится обратно тоже клубком
 	local go, bump = j.go, j.bump
@@ -415,14 +415,16 @@ local function ball(k: any, o: any, l: Lane): number
 	local function curl(a: number, b: number)
 		k:pose(a, a + 0.22, b, b + 0.25, { neck = -0.7, head = -0.5, chest = -0.35, tail = -0.9, shut = 1, ears = -0.6 })
 	end
-	curl(go - 0.2, bump + 0.15)
+	local early = if k.big then 0.3 else 0 -- остановился: голова наверх сразу, иначе большое тело лежит на морде и висит
+	curl(go - 0.2, bump + 0.15 - early)
 	if j.two then
-		curl(bump + rest - 0.2, over + 0.12)
+		curl(bump + rest - 0.2 + early / 2, over + 0.12 - early / 3)
+		k:pose(over - 0.1, over + 0.2, over + 0.5, over + 0.9, { neck = if k.big then 0.8 else 0, chest = if k.big then 0.2 else 0 })
 	end
 	o.shove(bump, l.d * 0.3)
 	k:cue(bump, "peck", 0.7)
 	if fan then -- из клубка нос, огляделся: никто не смеётся
-		k:pose(bump + 0.3, bump + 0.5, bump + rest - 0.3, bump + rest - 0.1, { neck = 0.3, head = 0.15, ears = 0.8, jaw = -0.3 })
+		k:pose(bump + 0.3 - 1.5 * early, bump + 0.5 - early, bump + rest - 0.3 + early / 2, bump + rest - 0.1 + early / 2, { neck = if k.big then 0.6 else 0.3, chest = if k.big then 0.2 else 0, head = if k.big then 0.25 else 0.15, ears = 0.8, jaw = -0.3 })
 		k:pose(bump + 0.4, bump + 0.55, bump + 0.6, bump + 0.75, { look = 0.7 * k.dir })
 		dizzy(k, over + 0.35, 1)
 	else
