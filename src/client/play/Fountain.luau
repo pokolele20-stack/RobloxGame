@@ -51,8 +51,8 @@ local function alive(k: any, b: any, o: Life): (number, Vector3) -> Vector3
 	-- Первым шевелится он: булькнул, икнул каплей. На это зверь и подошёл.
 	local hi = 0.36 - (k.lead or 0)
 	local list = { hi }
-	if hi < -0.75 then
-		table.insert(list, hi + math.min(1.15, -0.05 - hi)) -- ждать долго: икнул ещё раз
+	if o.from - hi > 1.4 then
+		table.insert(list, 0.5 * (hi + o.from) - 0.1) -- ждать долго: икнул ещё раз
 	end
 	local function burp(t: number): number
 		local u = 0
@@ -684,7 +684,7 @@ local function plug(k: any, b: any): any
 	if k.air then
 		k:glide(free, 0, plan.y, plan.z)
 	end
-	local where = alive(k, b, { from = h, hits = { { free, 0.9 } }, puff = function(now: number): number
+	local where = alive(k, b, { from = h, hits = { { free, 0.9 }, { free + 1.75, if k:has("trunk") then 0.6 else 0 } }, puff = function(now: number): number
 		return if now < free then -0.13 * ease((now - h) / 0.35) + 0.02 * sin(now * 33) * hill(now, run, run + 0.1, free - 0.1, free) else -0.13 * exp(-4 * (now - free)) * cos((now - free) * 18)
 	end })
 	Craft.lay(k, plan.point, plan, h - 0.45, h, free, free + 0.4, function(now: number): Vector3
@@ -710,11 +710,35 @@ local function plug(k: any, b: any): any
 	b:burst(free, function(now: number)
 		return where(now, TOP)
 	end, 22, "water", { speed = 22, spread = 50 })
-	Ways.start(k, free + 0.02, 1.2)
+	-- Напор копился и рванул в морду. Кто с хоботом, успел набрать и плеснул в ответ.
+	local face = nose(b)
+	b:jet(free + 0.02, free + 0.55, function(now: number)
+		return where(now, TOP)
+	end, face, 2, 1.9, WET, 9)
+	k:cue(free + 0.02, "spout", 1.6)
+	b:spray(free + 0.18, free + 0.7, 0.08, face, 7, "water", { speed = 15, spread = 130, size = 1.2 })
+	wet(k, free + 0.12, 0.5, 1.6)
 	Craft.aside(k, free + 0.15, 1, 0.1)
-	k:look(free + 0.5, "owner", 0.8)
-	Ways.joy(k, free + 0.75, free + 1.4)
-	return Ways.shed(k, b, free + 0.9, "water")
+	local over = free + 1.05
+	if k:has("trunk") then
+		local shot = over + 0.45
+		b:jet(shot, shot + 0.35, function()
+			return b:tip("trunk")
+		end, function(now: number)
+			return where(now, TOP)
+		end, 2.5, 1.5, WET, 9)
+		k:cue(shot, "spout", 1.2)
+		k:cue(shot + 0.25, "peck", 0.6)
+		b:spray(shot + 0.25, shot + 0.6, 0.08, function(now: number)
+			return where(now, TOP)
+		end, 6, "water", { speed = 12, spread = 110 })
+		k:pose(shot - 0.4, shot - 0.1, shot - 0.05, shot + 0.08, { neck = 0.16, trunk = 0.3, ears = 0.8 })
+		k:pose(shot - 0.04, shot + 0.08, shot + 0.35, shot + 0.6, { neck = -0.12, ears = -0.4, tail = 0.4 })
+		over = shot + 0.6
+	end
+	k:look(over, "owner", 0.8)
+	Ways.joy(k, over + 0.1, over + 0.75)
+	return Ways.shed(k, b, over + 0.15, "water")
 end
 
 -- Шутка: ждал воды, ждал... тишина. Повернулся к хозяину пожаловаться, а волчонок ему в затылок.
