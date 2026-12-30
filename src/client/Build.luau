@@ -8,6 +8,8 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Decor = require(Shared.Decor)
 local Plots = require(Shared.Plots)
+local Walk = require(Shared.Walk)
+local Yards = require(Shared.Yard)
 local Zones = require(Shared.Zones)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local Camp = require(script.Parent.CampView)
@@ -24,6 +26,7 @@ local Stickers = require(script.Parent.Stickers)
 local Ui = require(script.Parent.Ui)
 local World = require(script.Parent.World)
 local YardDecor = require(script.Parent.YardDecor)
+local Kit = require(script.Parent.play.Kit)
 
 local CF, V2, V3 = CFrame.new, Vector2.new, Vector3.new
 local C = Ui.C
@@ -302,7 +305,7 @@ end
 ---------------------------------------------------------------------------
 -- Клетки на снегу
 ---------------------------------------------------------------------------
-local GREEN, RED = Color3.fromHex("35D15E"), Color3.fromHex("FF4D5E")
+local GREEN, RED, ORANGE = Color3.fromHex("35D15E"), Color3.fromHex("FF4D5E"), Color3.fromHex("FF9A1F")
 -- Белые линии вырастают от дороги вглубь двора.
 local function grid(e: number)
 	local thick = if Ui.phone() then 0.24 else 0.18
@@ -331,7 +334,7 @@ local function mark(marks: { { t: Thing, color: Color3 } })
 					p.CastShadow = false
 					s.cells[n] = p
 				end
-				p.Color, p.Transparency = m.color, if flat then 0.45 else 0.2
+				p.Color, p.Transparency = if m.color == GREEN and s.shut then ORANGE else m.color, if flat then 0.45 else 0.2
 				p.CFrame = s.base * CF((x + 0.5) * CELL - 31.5, FLOOR + (if flat then 0.24 else 0.1), (z + 0.5) * CELL)
 			end
 		end
@@ -339,6 +342,135 @@ local function mark(marks: { { t: Thing, color: Color3 } })
 	for i = n + 1, #s.cells do
 		s.cells[i].Transparency = 1
 	end
+end
+
+---------------------------------------------------------------------------
+-- Площадка: где у вещи встанет зверь. Зелёная: место есть хотя бы одному жильцу двора, оранжевая вокруг вещи: тесно всем
+---------------------------------------------------------------------------
+local SLICE = 0.0006 -- секунд счёта за кадр
+local CLOSE = 9 * CELL -- дальше этого новая вещь чужой подход не закроет: самый длинный жилец короче
+type Pad = { color: Color3, x: number, z: number, yaw: number, w: number, d: number }
+
+local function lay(pads: { Pad })
+	s.laid = pads
+	for i, q in pads do
+		local p = s.pads[i]
+		if not p then
+			p = Make.part(V3(1, 0.04, 1), CFrame.identity, GREEN, s.folder)
+			p.Name, p.CastShadow = "Pad", false
+			s.pads[i] = p
+		end
+		p.Size, p.Color, p.Transparency = V3(q.w, 0.04, q.d), q.color, 0.35
+		p.CFrame = s.base * CF(q.x, FLOOR + 0.09 - 0.012 * i, q.z) * CFrame.Angles(0, q.yaw, 0)
+	end
+	for i = #pads + 1, #s.pads do
+		s.pads[i].Transparency = 1
+	end
+end
+-- Какие вещи качаются.
+local function rock(items: { YardDecor.Item })
+	for _, it in s.rocking do
+		if not table.find(items, it) then
+			YardDecor.tight(it, false)
+		end
+	end
+	for _, it in items do
+		YardDecor.tight(it, true)
+	end
+	s.rocking = items
+end
+local function blank()
+	s.survey, s.about, s.shut = nil, nil, false
+	lay({})
+	rock({})
+end
+-- Место у вещи t для первого из жильцов, кому его хватает.
+local function berth(F: any, t: Thing): Pad?
+	for _, one in s.home do
+		local n, at = Walk.able(F, one.s, 1, t)
+		if n > 0 and at then
+			local size = Walk.SIZE[one.s]
+			local front, back = size[1], size[2]
+			local mid = (back - front) / 2 -- корпус вокруг точки зверя не посередине
+			return { color = GREEN, x = at.x + math.sin(at.yaw) * mid, z = at.z + math.cos(at.yaw) * mid, yaw = at.yaw, w = size[4] * 2, d = front + back }
+		end
+	end
+	return nil
+end
+local function tight(t: Thing): Pad
+	local w, d = Decor.size(t.id, t.r)
+	local at = Decor.at(t).Position
+	return { color = ORANGE, x = at.X, z = at.Z, yaw = 0, w = (w + 1.6) * CELL, d = (d + 1.6) * CELL }
+end
+-- Подсказка словами одна за всю игру.
+local function hint()
+	local data = State.data
+	if data and data.settings and not data.settings.tight_hint then
+		data.settings.tight_hint = true
+		Hud.toast(L.t("build_tight"))
+		task.spawn(Hud.ask, "Setting", "tight_hint", true)
+	end
+end
+-- Посмотреть, встанет ли кто у вещи t. i: она уже стоит в list, иначе ещё в руке; тогда соседей не считаем.
+-- Старая площадка лежит, пока не готова новая.
+local function survey(t: Thing, i: number?, from: number?)
+	if #s.home == 0 then
+		return
+	end
+	local others = table.clone(list)
+	local skip = i or from
+	if skip then
+		table.remove(others, skip)
+	end
+	local now = table.clone(others)
+	table.insert(now, t)
+	local about = (if i then "+" else "-") .. Decor.pack({ t }) .. Decor.pack(others)
+	if s.about == about then
+		return
+	end
+	s.about = about
+	s.survey = coroutine.create(function()
+		local F = Walk.field(Walk.boxes(now))
+		local own = berth(F, t)
+		local pads, shut = { own or tight(t) }, {}
+		if i then
+			local at, was: any = Decor.at(t).Position, nil
+			for _, o in others do
+				if (Decor.at(o).Position - at).Magnitude < CLOSE and not berth(F, o) then
+					was = was or Walk.field(Walk.boxes(others))
+					if berth(was, o) then -- без новой вещи место было
+						table.insert(pads, tight(o))
+						table.insert(shut, o)
+					end
+				end
+			end
+		end
+		lay(pads)
+		s.shut = own == nil -- клетки под самой вещью того же цвета, что и площадка
+		for _, p in s.cells do
+			if p.Color ~= RED then
+				p.Color = if own then GREEN else ORANGE
+			end
+		end
+		local items: { YardDecor.Item } = {}
+		if not own then
+			local it = if i then YardDecor.item(i) else s.hand and s.hand.item
+			if it then
+				table.insert(items, it)
+			end
+		end
+		for _, o in shut do
+			local n = table.find(list, o)
+			local it = if n then YardDecor.item(n) else nil
+			if it then
+				table.insert(items, it)
+			end
+		end
+		rock(items)
+		if i and (not own or #shut > 0) then
+			hint()
+		end
+	end)
 end
 
 ---------------------------------------------------------------------------
@@ -476,12 +608,31 @@ function pick(i: number?)
 	local fresh = i ~= nil and i ~= s.pick
 	s.pick = i
 	mark(if i then { { t = list[i], color = GREEN } } else {})
+	if i then
+		survey(list[i], i)
+	else
+		blank()
+	end
 	for _, b in s.ring do
 		b.frame.Visible = i ~= nil
 		if fresh and not Env.test then
 			b.scale.Scale = 0.5
 			Ui.tween(b.scale, 0.22, { Scale = 1 })
 		end
+	end
+end
+-- Готово с вещью. Оранжевые площадки остаются до следующего дела: под кнопками их было не видно.
+local function leave()
+	local left, items = {}, s.rocking
+	for _, q in if s.pick then s.laid else {} do
+		if q.color == ORANGE then
+			table.insert(left, q)
+		end
+	end
+	pick(nil)
+	if #left > 0 then
+		lay(left)
+		rock(items)
 	end
 end
 -- Повернуть выбранную или ту, что в руке.
@@ -560,7 +711,7 @@ local function layout()
 		round("turn", C.violet, s.round, "R", turned),
 		round("check", C.green, s.round, "E", function()
 			Sound.play("click")
-			pick(nil)
+			leave()
 		end),
 	}
 	s.close = round("cross", C.yellow, s.side, nil, function()
@@ -648,6 +799,7 @@ local function carry()
 	if h.at.X < s.left then
 		if h.want then
 			mark({})
+			blank()
 		end
 		h.want, h.t = nil, nil
 		return
@@ -667,6 +819,11 @@ local function carry()
 		table.insert(marks, 1, { t = want, color = RED })
 	end
 	mark(marks)
+	if h.t then
+		survey(h.t, nil, h.i)
+	else
+		blank()
+	end
 	if was then
 		Sound.play("tok", if ok then 1.7 else 1.1, 0.12)
 	end
@@ -831,7 +988,7 @@ function Build.release(key: any)
 				shift(s.pick, to)
 			end
 		else
-			pick(nil)
+			leave()
 		end
 	end
 end
@@ -868,7 +1025,7 @@ local KEYS: { [Enum.KeyCode]: () -> () } = {
 		end
 	end,
 	[Enum.KeyCode.E] = function()
-		pick(nil)
+		leave()
 	end,
 	[Enum.KeyCode.Delete] = function()
 		if s.pick then
@@ -1041,7 +1198,7 @@ function Build.open()
 	folder.Name, folder.Parent = "Build", Rig.root
 	s = {
 		base = base, t = 0, from = cam.CFrame, fov = cam.FieldOfView, back = nil, zoomed = math.clamp((cam.CFrame.Position - cam.Focus.Position).Magnitude, 8, 20),
-		zoom = 1, fz = 49, fx = 0, char = Env.player.Character, folder = folder, lines = {}, cells = {},
+		zoom = 1, fz = 49, fx = 0, char = Env.player.Character, folder = folder, lines = {}, cells = {}, pads = {}, laid = {}, shut = false, rocking = {}, home = Yards.home(Env.player:GetAttribute("Home") :: string?),
 		steps = {}, turns = {}, way = 1, swallow = 0, start = Decor.pack(list), ids = {}, wide = Env.view().X >= Env.view().Y,
 	}
 	for i = 1, Decor.W + Decor.L + 2 do
@@ -1087,6 +1244,7 @@ end
 -- Одна дорога наружу на все случаи: управление, экран лагеря, вещь из руки.
 local function restore()
 	local was = s
+	rock({})
 	local h = was.hand
 	if h and h.item then
 		h.item.hold = nil
@@ -1198,6 +1356,12 @@ function Build.update(dt: number)
 		grid(s.drawn)
 	end
 	ghost(dt)
+	if s.survey then
+		Kit.slice(s.survey, os.clock() + SLICE)
+		if s.survey and coroutine.status(s.survey) == "dead" then
+			s.survey = nil
+		end
+	end
 	if s.pick then
 		around()
 	end

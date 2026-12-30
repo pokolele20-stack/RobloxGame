@@ -28,6 +28,7 @@ export type Toy = { nodes: { [string]: { turn: CFrame, size: Vector3 } }, left: 
 export type Item = {
 	t: Decor.Thing, model: Model?, pieces: { Piece }, solid: Folder?, shade: Part?,
 	p: Vector3, v: Vector3, yaw: number, spin: number, s: number, sv: number, lean: Vector3,
+	tight: boolean?, rock: number, -- tight: зверям тут тесно, вещь покачивается; rock: насколько раскачалась, 0..1
 	wait: number, awake: boolean, fresh: boolean, hold: Vector3?, gone: number?, shown: boolean, tree: { [string]: Node }, toys: { Toy },
 }
 -- loose: вещи вне расстановки: схлопываются или едут с полки под пальцем. loud: громкость по расстоянию.
@@ -229,7 +230,8 @@ local function put(y: Yard, it: Item)
 	local s = math.max(0.03, it.s)
 	local fat = 1 / math.sqrt(math.max(0.35, s))
 	local k = V3(fat, s, fat)
-	local at = y.base * CF(it.p) * A(it.lean.Z, 0, -it.lean.X) * A(0, it.yaw, 0)
+	local rock = if it.rock > 0 then it.rock * 0.05 * math.sin(os.clock() * 5.2) else 0
+	local at = y.base * CF(it.p) * A(it.lean.Z, 0, rock - it.lean.X) * A(0, it.yaw, 0)
 	if #it.toys > 0 then
 		pose(it, at, k)
 		return
@@ -336,6 +338,11 @@ local function step(y: Yard, it: Item, dt: number): boolean
 	it.yaw += it.spin * dt
 	it.sv += ((1 - it.s) * 620 - it.sv * 16) * dt
 	it.s = math.clamp(it.s + it.sv * dt, 0.55, 1.3)
+	it.rock += ((if it.tight then 1 else 0) - it.rock) * (1 - math.exp(-dt * 7))
+	if it.tight or it.rock > 0.03 then
+		return true
+	end
+	it.rock = 0
 	if not held and it.p.Y <= FLOOR and it.v.Y == 0 and (it.p - to).Magnitude < 0.03 and math.abs(far) + math.abs(it.spin) < 0.03 and math.abs(1 - it.s) + math.abs(it.sv) < 0.03 then
 		it.p, it.yaw, it.s, it.sv, it.spin, it.lean = to, yaw, 1, 0, 0, V3()
 		return false
@@ -362,7 +369,7 @@ end
 local function make(t: Decor.Thing, fresh: boolean): Item
 	local at, yaw = goal(t)
 	return {
-		t = t, pieces = {}, p = if fresh then at + V3(0, SKY, 0) else at, v = if fresh then V3(0, -34, 0) else V3(), yaw = yaw, spin = 0, s = 1, sv = 0, lean = V3(),
+		t = t, pieces = {}, p = if fresh then at + V3(0, SKY, 0) else at, v = if fresh then V3(0, -34, 0) else V3(), yaw = yaw, spin = 0, s = 1, sv = 0, lean = V3(), rock = 0,
 		wait = 0, awake = true, fresh = fresh, shown = true, tree = {}, toys = {},
 	}
 end
@@ -483,6 +490,13 @@ function YardDecor.grab(it: Item)
 	local y = YardDecor.all[Env.player]
 	if y then
 		snow(y, it, 0.4)
+	end
+end
+-- Зверям у вещи тесно: покачивается, пока это показывает стройка.
+function YardDecor.tight(it: Item, on: boolean)
+	if it.tight ~= on and not it.gone then
+		it.tight = on
+		wake(it)
 	end
 end
 -- Нажали: просела и отпружинила.

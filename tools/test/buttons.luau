@@ -3882,6 +3882,69 @@ local function build_()
 	check("стройка: геймпад назад", till(function() return data.Yard.L == start and same() end), data.Yard.L)
 	key(Enum.KeyCode.ButtonB)
 	check("стройка: геймпад закрыл", till(free, 3))
+	-- Площадка для зверя: зелёная, где встанет, оранжевая, где тесно всем; без жильцов её нет.
+	do
+		local Walk, was = server.require(RS.Shared.Walk), player:GetAttribute("Home")
+		local who = { "astral_leviathan" }
+		local function pads(color)
+			local folder, k = Things.all[player].folder.Parent.Parent:FindFirstChild("Build"), 0
+			for _, p in if folder then folder:GetChildren() else {} do
+				if p.Name == "Pad" and p.Transparency < 1 and (not color or p.Color:ToHex() == color) then k += 1 end
+			end
+			return k
+		end
+		player:SetAttribute("Home", "")
+		enter()
+		tap("стройка: вещь без жильцов", named("box"), function() return #stands() == n + 1 and ring() end)
+		task.wait(0.8)
+		check("стройка: жильцов нет, площадки нет", pads() == 0, tostring(pads()))
+		tap("стройка: крест без жильцов", named("cross"), function() return not open() end)
+		till(free, 3)
+		data.Settings.tight_hint = nil sync()
+		task.wait(0.5)
+		player:SetAttribute("Home", "astral_leviathan:normal:60") -- самый длинный: ему тесно и в почти пустом дворе
+		enter()
+		local k = #stands()
+		local rest = stands() table.remove(rest, k)
+		local function room(t) -- сколько жильцов встанет
+			local all, c = table.clone(rest), 0
+			table.insert(all, t)
+			local F = Walk.field(Walk.boxes(all))
+			for _, one in who do c += if (Walk.able(F, one, 1, t)) > 0 then 1 else 0 end
+			return c
+		end
+		local wide, tight = {}, {}
+		for cz = 0, 26, 2 do for cx = 0, 16 do
+			local t = { id = "box", cx = cx, cz = cz, r = stands()[k].r }
+			if Decor.free(rest, t) then table.insert(if room(t) > 0 then wide else tight, t) end
+		end end
+		local function move(list) -- тычком в клетку, пока не попадёт мимо чужих вещей
+			for _, t in list do
+				if not ring() then local f, at = new(), spot(stands()[k]) finger("", at, f, "InputBegan") finger("", at, f, "InputEnded") till(ring) end
+				local f, at = new(), spot(t)
+				finger("", at, f, "InputBegan") finger("", at, f, "InputEnded")
+				if till(function() local q = stands()[k] return q and q.cx == t.cx and q.cz == t.cz end, 1) then return t end
+			end
+			return nil
+		end
+		check("стройка: есть просторное место", move(wide) ~= nil, tostring(#wide))
+		check("стройка: зелёная площадка", till(function() return pads("35d15e") == 1 end, 3), `{pads()} {data.Yard.L} {player:GetAttribute("Home")}`)
+		check("стройка: есть тесное место", move(tight) ~= nil, tostring(#tight))
+		check("стройка: оранжевая площадка", till(function() return pads("ff9a1f") >= 1 and pads("35d15e") == 0 end, 3), `{pads()} {data.Yard.L}`)
+		check("стройка: тесная вещь качается", till(function() return Things.item(k).tight == true and Things.item(k).rock > 0.5 end, 2))
+		check("стройка: сказала словами", till(function() return shows(L.t("build_tight"), "Pops") end, 2), screenNow())
+		check("стройка: отметка дошла до сохранения", till(function() return data.Settings.tight_hint == true end, 4))
+		tap("стройка: готово у тесной", named("check"), function() return not ring() end)
+		check("стройка: оранжевая осталась после галочки", pads("ff9a1f") >= 1, tostring(pads()))
+		local f, at = new(), spot(stands()[k])
+		finger("", at, f, "InputBegan") finger("", at, f, "InputEnded") till(ring)
+		tap("стройка: убрать тесную", named("bin"), function() return #stands() == n end)
+		check("стройка: площадки убраны вместе с вещью", till(function() return pads() == 0 end, 2), tostring(pads()))
+		tap("стройка: крест после площадок", named("cross"), function() return not open() end)
+		check("стройка: двор как был", till(function() return data.Yard.L == start end, 3), data.Yard.L)
+		till(free, 3)
+		player:SetAttribute("Home", was)
+	end
 	-- Камеру опускали, а тут снова всё закрыли: так уходят в приглашение, поединок и прорубь.
 	enter()
 	C.mod("CampView").leave()
