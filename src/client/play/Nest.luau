@@ -318,9 +318,9 @@ local function sleeper(k: any): any
 	end
 	o.hit(on, if slow then 0.08 else 0.16, if slow then 4 else 8)
 	o.hold(on - 0.05, on + 0.12, 90, 91, 0.12)
-	local yaw = if slow then 0 else k:away()
+	local yaw = if slow or o.gather then 0 else k:away()
 	yaw = abs(yaw) * dir
-	local down = PREP[kind](k, o, on + 0.05, yaw)
+	local down = if o.gather then on + 0.1 else PREP[kind](k, o, on + 0.05, yaw) -- на носочках не топчется: сразу ложится
 	-- Плюх: главный миг. Солома столбом, гнездо раздалось.
 	local time = if slow then 0.6 else 0.34
 	local flat = down + time
