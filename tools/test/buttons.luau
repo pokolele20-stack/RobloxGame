@@ -2134,6 +2134,7 @@ end
 ---------------------------------------------------------------------------
 local function settings()
 	open("settings")
+	task.wait(0.6) -- последняя посылка ещё перерисует окно, а кнопки «Вкл» на вид одинаковы
 	for key, group in { music = "Music", sound = "Effects" } do
 		local other = if key == "music" then "Effects" else "Music"
 		local function loud(name)
