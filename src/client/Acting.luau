@@ -22,6 +22,7 @@ export type State = {
 	free: boolean?, crawl: number, whip: number, curl: number, reach: number, drag: boolean, lead: Vector3?,
 	onFoot: ((string, Vector3, number) -> ())?, -- лапа встала: имя, место на помосте, сила
 	since: number?, mark: any, -- с какой секунды t считаны ключи (0, если не сказано) и на котором остановились
+	zone: Vector3?, clear: Vector3?, bare: number, -- zone: круг (Y: квадрат радиуса), вне которого под костями снег (Play.Scene), clear то же от тела, bare: высота снега там
 	peak: number?, crest: number?, -- выше peak опоры нет нигде (Play.Scene), crest то же от ног зверя
 	ground: ((x: number, z: number) -> number)?, -- высота опоры в точке помоста, когда он не ровный: верх вещи. Лапа встаёт на неё, брюхо и хвост в неё не уходят
 	under: { [string]: number }, over: ((x: number, z: number) -> number)?, -- то же от уровня тела, под каждой лапой и в точке зверя, считает pose
@@ -40,7 +41,7 @@ export type State = {
 }
 
 function Acting.new(base: CFrame): State
-	return { base = base, t = 0, keys = {}, moves = {}, legs = {}, aside = {}, twist = {}, vel = Vector3.zero, still = 9, extra = {}, move = {}, tuck = {}, crawl = 0, whip = 0, curl = 0, reach = 0, drag = false, under = {} }
+	return { base = base, t = 0, keys = {}, moves = {}, legs = {}, aside = {}, twist = {}, vel = Vector3.zero, still = 9, extra = {}, move = {}, tuck = {}, crawl = 0, whip = 0, curl = 0, reach = 0, drag = false, under = {}, bare = 0 }
 end
 
 local SAG = 0.06 -- на сколько ростов тело приседает на ходу, чтобы стопа доставала
@@ -462,14 +463,15 @@ end
 -- Поза и ноги кадра. o, foot и rest это таблицы Beast.
 ---------------------------------------------------------------------------
 local ADD = { "lift", "pitch", "roll", "slide", "shift", "chest", "chestY", "neck", "head", "look", "tilt", "jaw", "ears", "tail", "spread", "beat", "fold", "arms", "flash" }
+local NONE: { [string]: number } = { hinge = 0, whip = 0, curl = 0, reach = 0, shut = 0 }
+for _, name in ADD do
+	NONE[name] = 0
+end
 
 -- Возвращает ось наклона тела.
 function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]: { number } }, rest: { [string]: number }, legs: { any }, rig: any, b: any, fast: boolean, tau: number?, jump: number, hinge: Vector3, stride: (any) -> boolean): Vector3
 	local anim, h = rig.anim, rig.height
-	local p: { [string]: number } = { hinge = 0, whip = 0, curl = 0, reach = 0, shut = 0 }
-	for _, name in ADD do
-		p[name] = 0
-	end
+	local p = table.clone(NONE)
 	local free: { [any]: { number } } = {}
 	local function lift(name: string, up: number, back: number, tilt: number)
 		local side = FEET[name]
@@ -527,13 +529,23 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 	table.clear(a.under)
 	local ground, level = a.ground, pos.Y - (if tau and tau > 0 and tau < 1 then anim.up or 0 else 0)
 	a.snow = if ground then -level else 0
+	local zone = a.zone
 	local function over(p: Vector3): number
+		if zone and (p.X - zone.X) ^ 2 + (p.Z - zone.Z) ^ 2 > zone.Y then
+			return 0 - level
+		end
 		return if ground then ground(p.X, p.Z) - level else 0
 	end
 	a.crest = if ground and a.peak then a.peak - level else nil
 	a.over = if ground then function(x: number, z: number): number
 		return over(flat * V3(x, 0, z))
 	end else nil
+	if ground and zone then
+		local c = flat:PointToObjectSpace(V3(zone.X, 0, zone.Z))
+		a.clear, a.bare = V3(c.X, zone.Y, c.Z), 0 - level
+	else
+		a.clear = nil
+	end
 	a.still = if speed > 0.4 or abs(anim.turn or 0) > 0.15 then 0 else a.still + dt
 
 	-- Наклон идёт вокруг середины между лапами, hinge сдвигает ось к тазу или к плечам.
@@ -555,13 +567,14 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 	-- Где тело окажется через s секунд: туда и ставится лапа.
 	local rate = clamp(anim.turn or 0, -5, 5)
 	local function later(s: number): CFrame
-		return CF(a.vel * s) * CF(flat.Position) * CFrame.Angles(0, yaw + rate * s, 0)
+		return CFrame.Angles(0, yaw + rate * s, 0) + (a.vel * s + flat.Position)
 	end
 	local close = a.close or 1
 	local middle = if count[1] > 0 and count[2] > 0 then (ends[1] / count[1] + ends[2] / count[2]) / 2 else 0
 	local grip = a.grip
 	local air, busy = 0, false
 	local want: { { any } } = {}
+	local soon: CFrame? = nil -- где тело будет через миг, одно на все лапы
 	for _, l in legs do
 		if not l.down then
 			continue
@@ -635,7 +648,8 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			air += 1
 			busy = busy or s.u < 0.4
 		elseif s.on and not fast and not (tau and jump > 0.02) and not a.drag then
-			local ahead = later(0.12) * home
+			soon = soon or later(0.12)
+			local ahead = (soon :: CFrame) * home
 			-- Считается только отставание: лапа, вынесенная вперёд по ходу, на месте.
 			local drift, late = ahead - flat * home, V3(ahead.X - s.p.X, 0, ahead.Z - s.p.Z)
 			local v = drift.Magnitude / 0.12
@@ -646,9 +660,10 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			end
 			local gone = late.Magnitude / l.len + (if v > 0.4 then 0.2 else 0.6) * abs((yaw - s.yaw + pi) % TAU - pi)
 			-- Лапа, ушедшая под живот и за середину, мешает сильнее всего.
-			local cross = max(0, abs(l.a.X) * 0.4 - flat:PointToObjectSpace(s.p).X * l.side) / l.len
+			local stands = flat:PointToObjectSpace(s.p)
+			local cross = max(0, abs(l.a.X) * 0.4 - stands.X * l.side) / l.len
 			gone += if a.still > 0.12 then 0 else cross * 1.5
-			gone += max(0, flat:PointToObjectSpace(s.p).Z - l.h.Z - s.far * 0.8) / l.len * 2
+			gone += max(0, stands.Z - l.h.Z - s.far * 0.8) / l.len * 2
 			s.wait += dt
 			if gone > (if a.still > 0.12 or a.soft and speed > 1 then 0.09 else 0.2) then
 				table.insert(want, { l, gone * min(1, s.wait * 8) })
@@ -657,9 +672,11 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 		end
 	end
 	local heavy = clamp(h / 8, 0.7, 2)
-	table.sort(want, function(x: { any }, y: { any }): boolean
-		return (x[2] :: number) > (y[2] :: number)
-	end)
+	if #want > 1 then
+		table.sort(want, function(x: { any }, y: { any }): boolean
+			return (x[2] :: number) > (y[2] :: number)
+		end)
+	end
 	local many = count[1] + count[2] > 4 -- шестиногий шагает по одной лапе с каждой стороны
 	local pair = if count[1] > 0 and count[2] > 0 then 2 else 1
 	local function brisk(l: any): number -- за сколько лапа успевает шагнуть при такой скорости и таком развороте

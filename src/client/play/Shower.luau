@@ -42,10 +42,11 @@ local function alive(k: any, hits: { { number } }, puff: (number) -> number, ben
 	k:toy("Trunk", function(t: number): (CFrame, Vector3?)
 		return trunk(t), nil
 	end)
-	return function(t: number): Vector3
+	local function mouth(t: number): Vector3
 		local at, size = body(t)
 		return Bits.on(k, at, (NECK + trunk(t) * (TIP - NECK)) * size)
 	end
+	return if held then mouth else Bits.steady(mouth)
 end
 local function none(_: number): number
 	return 0

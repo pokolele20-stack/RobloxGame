@@ -17,9 +17,7 @@ local function fence(k: any): any
 	local e = if flank then (if p.X > 0 then 1 else -1) else (if p.Z > 0 then 1 else -1)
 	local out = own:VectorToWorldSpace(if flank then V3(e, 0, 0) else V3(0, 0, e))
 	local o: any = { c = k:at(0, 0, 0), e = e, flank = flank, out = out, yaw = Kit.face(-out), tall = {}, tips = {} }
-	k.floor = function(): number
-		return 0
-	end
+	k.floor = k.flat
 	o.body = Acts.thing(k, "Body")
 	-- Заскрипел и качнулся в сторону dir.
 	function o.rock(at: number, dir: Vector3, amp: number)

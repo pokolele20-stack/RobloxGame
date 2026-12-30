@@ -572,6 +572,25 @@ end
 
 -- Любимец: пятится в гнездо задом, не влезает, ёрзает и садится с хрустом: гнездо сплющилось и раздалось. Вздох, задремал.
 -- Встал, а гнездо на заду. Шаг, оглянулся, встряхнулся: слетело, упало на место и расправилось. Выросшему оно на один зубок: прилипло на миг и отвалилось.
+-- Домой неловкой рысью: поворот обычный, а дорога на четверть быстрее, чем после обычного дела.
+local function trot(k: any, from: number): number
+	local n = #k.stops
+	k:finish(from)
+	local done, was = from, from
+	for i = n + 1, #k.stops do
+		local a, s = k.stops[i - 1], k.stops[i]
+		local far, time = (V3(s[2], 0, s[3]) - V3(a[2], 0, a[3])).Magnitude, s[1] - was
+		was = s[1]
+		if far > 0.01 or s.yaw ~= a.yaw then
+			done += if far > 0.3 * k.body.w then 0.75 * time else time
+			s[1] = done
+		else
+			s[1] = max(done, s[1])
+		end
+	end
+	k.ended = done
+	return done
+end
 local function wedge(k: any): any
 	local dir, big = k.dir, k.big
 	local c = k:at(0, 0, 0) * V3(1, 0, 1)
@@ -598,12 +617,16 @@ local function wedge(k: any): any
 	local on = k:go(back, seat.X, seat.Z, yaw, 0.9)
 	-- Не влезает: ёрзает, гнездо кряхтит то под одним боком, то под другим.
 	local a = on + 0.05
-	local wiggles = if big then 2 else 3
+	local flee = k.tight == true -- времени мало: «ой», встал и пошёл домой с гнездом на заду, у своего места стряхнул
+	local wiggles = if flee then 1 elseif big then 2 else 3
 	local step = 0.3
 	local b = a + wiggles * step
-	local down = b + 0.32 + (if big then 0.15 else 0)
+	local down = b + 0.32 + (if big and not flee then 0.15 else 0)
 	local legs = 0.45 + (if big then 0.15 else 0)
-	local nap = clamp(k.long - down - 3.9 - (if big then -0.7 else 0), 1.1, 3)
+	-- Домой ещё развернуться и дойти.
+	k.again = true
+	local home = 0.25 + pi * max(0.34, 0.8 / k.body.whirl) + (seat.Magnitude + 1.6) * 0.9 / (k.body.speed * 0.6) * 1.1
+	local nap = if flee then (if big then 0.4 else 0.7) else clamp(k.long - down - legs - (if big then 0.8 else 2.6) - 0.3 - home, 1.1, 3)
 	local wake = down + nap
 	local stand = wake + legs
 	local tilt = if big then 0.22 else 0.3
@@ -627,7 +650,7 @@ local function wedge(k: any): any
 		return 0.5 * dir * sin(pi * (t - a) / step - 0.7) * hill(t, a, a + 0.1, b, down)
 	end)
 	k:pose(a, a + 0.2, b, down, { ears = -0.5, neck = 0.1, jaw = -0.15, tail = 0.8 })
-	for i = if big then 2 else 1, wiggles do -- выросший садится дольше: сначала гнездо ещё не тронуто
+	for i = if big then min(2, wiggles) else 1, wiggles do -- выросший садится дольше: сначала гнездо ещё не тронуто
 		o.hit(a + (i - 0.3) * step, 0.1, 6)
 	end
 	-- Хрусть.
@@ -640,19 +663,21 @@ local function wedge(k: any): any
 	o.hold(if big then hit - 0.12 else a + 0.15, down, 90, 91, if big then 0.62 else 0.52)
 	k:pose(hit - 0.04, hit + 0.06, hit + 0.3, hit + 0.55, { neck = 0.16, ears = 0.9, jaw = -0.35 }) -- ой
 	-- Вздох на весь двор, голова на грудь.
-	k:pose(down + 0.3, down + 0.62, down + 0.72, down + 1.05, { neck = 0.2, chest = 0.1, shut = 0.7, ears = -0.2 })
-	Touch.burst(k, down + 0.85, function(): Vector3
-		return muzzle(k)
-	end, "straw", 4, 1)
-	k:pose(down + 0.75, down + 1.1, wake - 0.15, wake + 0.1, { shut = 1, neck = -0.5, head = -0.16, look = 0.3 * dir, tilt = 0.2 * dir, ears = -0.6, tail = 0 })
-	doze(k, o, down + 0.95, wake - 0.05, 0.7)
+	if not flee then
+		k:pose(down + 0.3, down + 0.62, down + 0.72, down + 1.05, { neck = 0.2, chest = 0.1, shut = 0.7, ears = -0.2 })
+		Touch.burst(k, down + 0.85, function(): Vector3
+			return muzzle(k)
+		end, "straw", 4, 1)
+		k:pose(down + 0.75, down + 1.1, wake - 0.15, wake + 0.1, { shut = 1, neck = -0.5, head = -0.16, look = 0.3 * dir, tilt = 0.2 * dir, ears = -0.6, tail = 0 })
+		doze(k, o, down + 0.95, wake - 0.05, 0.7)
+	end
 	-- Встал, а оно на заду.
 	k:pose(wake, wake + 0.2, stand - 0.1, stand + 0.2, { neck = 0.14, ears = 0.4, tail = 0.8 })
 	local s = k:last()
-	local walked = if big then stand else k:go(stand, s[2] + f.X * 1.6, s[3] + f.Z * 1.6, yaw, 1)
-	local shake = walked + (if big then 0.02 else 0.75)
-	local loose = shake + (if big then 0.12 else 0.42)
-	if not big then
+	local walked = if flee then trot(k, stand) elseif big then stand else k:go(stand, s[2] + f.X * 1.6, s[3] + f.Z * 1.6, yaw, 1)
+	local shake = walked + (if flee then -0.6 elseif big then 0.02 else 0.75)
+	local loose = shake + (if big and not flee then 0.12 else 0.42)
+	if not big and not flee then
 		k:pose(walked - 0.15, walked + 0.05, walked + 0.2, walked + 0.4, { ears = 0.9, neck = 0.14, lift = -0.02 }) -- что-то не то
 		k:look(walked - 0.05, c + V3(0, 2, 0), 1)
 		k:pose(walked + 0.2, walked + 0.4, shake, shake + 0.15, { ears = 0.6, tilt = 0.3 * dir, jaw = -0.3 })
@@ -674,7 +699,8 @@ local function wedge(k: any): any
 	local turn = A(0, yaw, 0):Inverse() * k.thing.Rotation
 	local into = A(-lean, 0, 0) * V3(0, 1, 0)
 	local gone: CFrame? = nil
-	local high2 = if big then 0.5 else 2.6
+	local high2 = if flee then 0.3 * k.h elseif big then 0.5 else 2.6
+	local wing = if flee then k.thing.Rotation:Inverse() * V3((if k.info.spot.RightVector.Z < 0 then -1 else 1) * 2 * k.body.w, 0, 0) else V3() -- с дальней стороны: облетает его боком, что к калитке
 	local time = Touch.air(V3(0, if big then 1.5 else 0.45 * k.h, 0), V3(), high2)
 	local land = loose + time
 	o.worn = function(t: number): (CFrame?, Vector3?)
@@ -691,7 +717,7 @@ local function wedge(k: any): any
 		elseif gone then
 			local u = (t - loose) / time
 			local size = V3(1.05, 0.85, 1.05):Lerp(Vector3.one, u)
-			return Touch.arc(gone :: CFrame, CFrame.identity, time, u, 0), size
+			return Touch.arc(gone :: CFrame, CFrame.identity, time, u, 0) + wing * sin(pi * clamp(u, 0, 1)), size
 		end
 		return nil, nil
 	end
@@ -703,7 +729,19 @@ local function wedge(k: any): any
 	k:look(land - 0.1, "thing", 0.95)
 	k:pose(land - 0.05, land + 0.1, land + 0.3, land + 0.6, { ears = 0.9, neck = 0.12 })
 	k:look(land + 0.7, "owner", 0.8)
-	k:finish(land + 0.3)
+	if big and flee then
+		k.more = function(a: number, b: number) -- шестиногий великан от качки ехал лапами: провожает гнездо головой и хвостом
+			local d = b - a
+			k:pose(a, a + 0.3 * d, a + 0.55 * d, b, { neck = -0.18, tilt = 0.25 * k.dir, ears = -0.4, tail = 0.6 })
+		end
+	end
+	k.must = land + 0.1 -- раньше этого обрывать нельзя: гнездо ещё летит
+	if flee then
+		k.ended = max(k.ended, land + 0.3)
+		k:wait(max(k.ended, k.long))
+	else
+		k:finish(land + 0.3)
+	end
 	return Bow.done(k)
 end
 

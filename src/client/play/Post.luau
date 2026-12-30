@@ -48,9 +48,7 @@ local function post(k: any, skip: string?, lean: ((number) -> Vector3)?): (any, 
 		local v = k.thing:VectorToObjectSpace(rod.v) * 0.035 -- запаздывает за столбом
 		return CF(0, y, 0) * CFrame.Angles(-v.Z, 0, v.X), nil
 	end)
-	k.floor = function(): number -- на столб не встают
-		return 0
-	end
+	k.floor = k.flat -- на столб не встают
 	k.post, k.hats, k.lands = rod, hats, V3(0.2 * k.dir, 0, 0.05)
 	return rod, hats
 end
