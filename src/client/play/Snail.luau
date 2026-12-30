@@ -100,7 +100,7 @@ local function start(k: any, o: any, t: number): number
 end
 
 -- Выход посередине танца: у каждого тела свой. Возвращает, когда снова стоит лицом к улитке.
-local function solo(k: any, o: any, t: number): number
+local function solo(k: any, o: any, t: number, short: boolean?): number
 	local s, kind, d, beat = k:last(), k.kind, k.dir, o.beat
 	local x, z, h = s[2], s[3], k.h
 	if k.air then -- бочка через крыло
@@ -136,7 +136,7 @@ local function solo(k: any, o: any, t: number): number
 			t = o.next(down + 0.2)
 		end
 		return t
-	elseif (kind == "paw" or kind == "low") and Kit.free(k.info, x, z, pi) then -- прыжком задом к улитке, виляет хвостом в такт, прыжком обратно
+	elseif not short and (kind == "paw" or kind == "low") and Kit.free(k.info, x, z, pi) then -- прыжком задом к улитке, виляет хвостом в такт, прыжком обратно
 		local up = 0.9 + 0.05 * h
 		local mid = V3(x, 0, z + k.foot.mid)
 		local there = k:leap(t, x, mid.Z + k.foot.mid + Acts.room(k, x, z, 0, 0.8 + 0.45 * h), 0, up, pi * d)
@@ -261,8 +261,8 @@ local function party(k: any): any?
 		end
 		o.body.press(s + 0.1, e - 0.1, 0.1, 0.12)
 		b = o.next(e)
-	else
-		b = o.next(solo(k, o, b))
+	elseif off - b > (if quick then 1.2 else 0.6) then -- домой далеко, а времени в обрез: без сольного прыжка
+		b = o.next(solo(k, o, b, off - b < 2.3))
 	end
 	local e = if off - b > beat * 1.5 then boogie(k, o, b, off + 0.02) else b
 	off = max(off, e)
