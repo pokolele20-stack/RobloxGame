@@ -21,11 +21,12 @@ K = Kit('lucky', E.K.colors); K.look = 'kit_eggs'
 LIFT = 1.75; HIP = (.95, 0, 2.3); ANKLE = (1.15, 0, .55)
 mid = lambda t: t[1].mean(0)
 
-def base(m, egg, ground=lambda t: False):
-    """Обычное яйцо на высоте ног. ground: что лежало на земле и осталось в гнезде (сугроб, грибы у ног)."""
+def base(m, egg, ground=lambda t: False, trim=None):
+    """Обычное яйцо на высоте ног. ground: что лежало на земле и осталось в гнезде (сугроб, грибы у ног). m.egg: оно же до подъёма и чистки, его режет shells.py."""
     egg(m); m.t = [t for t in m.t if not ground(t)]
     for t in m.t: t[1] = t[1].copy(); t[1][:, 2] = np.maximum(t[1][:, 2], 0)
-    hidden(m, floor=False); m.whole = [t[1] + A(0, 0, LIFT) for t in m.t]; m.id = m.id.replace('_lucky', ''); lid(m); m.id = m.id.replace('egg_', 'egg_lucky_'); m.turn(0, at=(0, 0, LIFT))
+    if trim: trim(m)
+    m.egg = [list(t) for t in m.t]; hidden(m, floor=False); m.whole = [t[1] + A(0, 0, LIFT) for t in m.t]; m.id = m.id.replace('_lucky', ''); lid(m); m.id = m.id.replace('egg_', 'egg_lucky_'); m.turn(0, at=(0, 0, LIFT))
     q, a, b = m.bones['Cap']; m.bones['Cap'] = (q, a + A(0, 0, LIFT), b + A(0, 0, LIFT)); m.own = len(m.t)
 
 def ready(name, f, nodes):
@@ -101,9 +102,10 @@ def egg_lucky_desert(m):
 @lucky()
 def egg_lucky_candy(m):
     """В тапках-пончиках."""
-    base(m, E.egg_candy)
-    for t in m.t:     # хвосты банта короче: сидя пончики встают под ними
-        if t[3] == 'bow' and t[1][:, 2].mean() < LIFT + 1.75: t[1] = t[1].copy(); z = t[1][:, 2]; t[1][:, 2] = np.where(z < LIFT + 1.9, LIFT + 1.9 - (LIFT + 1.9 - z) * .4, z)
+    def short(m):     # хвосты банта короче: сидя пончики встают под ними
+        for t in m.t:
+            if t[3] == 'bow' and (z := t[1][:, 2]).mean() < 1.75: t[1][:, 2] = np.where(z < 1.9, 1.9 - (1.9 - z) * .4, z)
+    base(m, E.egg_candy, trim=short)
     C = ('Gold', 'Teal', 'Snow', 'Red', 'Lime')
     for s in (1, -1):
         leg(m, s, False, 6); a, b_ = A(s * HIP[0], 0, HIP[2] - .35), A(s * ANKLE[0], 0, .5); b = 'Foot' + side_(s); o = A(s * 1.4, -.2, .5)
