@@ -444,7 +444,7 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 		local s = soft :: { number }
 		local own = s[1] + s[2] * clamp(t - s[3], 0, 0.05) -- пружина шагнула в прошлом кадре, а нужно место в этом
 		own = to + (own - to) * (if t < c then 1 else min(1, 4 * w)) -- к концу поправка сходит на нет, иначе последний кадр скачет
-		return if late and t < late[1] + 0.5 then late[2] + (own - late[2]) * Kit.ease((t - late[1]) / 0.5) else own
+		return if late and t < late[1] + 0.2 then late[2] + (own - late[2]) * Kit.ease((t - late[1]) / 0.2) else own
 	end
 	-- Стопы: по шкуре прошлого кадра видно, что ушло в опору. Стопа приподнимается, бедро поднимает туловище.
 	local heave, rush, sole = 0, 0, {} :: { [string]: number }
