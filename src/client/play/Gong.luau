@@ -465,14 +465,14 @@ return {
 			local x, z = Acts.stand(k, "nose", goal + out * 0.5, yaw, 9, 0.85)
 			-- Сбоку: сперва мимо столба, мордой вперёд, и только за ним поворот к диску. Домой так же.
 			local side = abs(p.X) > abs(p.Z)
-			local bend = V3(x, 0, z) * 0.72 + out * 0.42 * (V3(x, 0, z):Dot(out))
+			local bend = V3(x, 0, z) * 0.72 + out * 0.37 * (V3(x, 0, z):Dot(out))
 			local begin = if tight then t - 0.3 else t
 			if side then
 				begin = k:go(begin, bend.X, bend.Z, 0.2 * yaw, if tight then 1.9 else 1.4)
 			end
 			local function leave(at: number)
 				if side then
-					at = k:go(at, bend.X, bend.Z, 0.2 * yaw, 1.4)
+					at = k:go(at, bend.X, bend.Z, 0.2 * yaw, 1.3)
 				end
 				k:finish(at)
 			end
