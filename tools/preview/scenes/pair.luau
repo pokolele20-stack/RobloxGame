@@ -673,12 +673,21 @@ else
 		RunView.begin(false, seed, stats, nil, nil, zone, nil, nil, nil, { drive = true, id = 22, name = "Olaf", team = me.attrs.Team, sled = sled, tow = { id = 33, name = "Mika" } })
 		mine.Head.Transparency = 1
 		go(0.2) PairView.go(1)
-		for i = 1, 2000 do step() s.lead = 150 if s.d > t.from - 1.45 * pace then break end if i % 12 == 0 then task.wait() end end
-		local n = 0
-		while s.d < t.to + 2.3 * pace do
+		for i = 1, 2000 do step() s.lead = 150 if s.d > t.from - (if table.find(arg, "bo") then 3.2 else 1.45) * pace then break end if i % 12 == 0 then task.wait() end end
+		local n, held3 = 0, nil
+		while s.d < t.to + (if table.find(arg, "foe") then 5 else 2.3) * pace and n < 1500 do
 			local was = s.lead
 			if n % 15 == 0 then wipe(t.to, t.to + 5 * pace) wipe(t.from - 3 * pace, t.from) end
-			step(true) n += 1 s.lead, s.foeAt = 150, nil
+			-- foe: глыба летит с самого раннего места, на пологом конце поворота.
+			local late = table.find(arg, "foe") and t.to - 0.4 * pace + 1
+			step(if late then s.d > late - 0.4 * pace else not table.find(arg, "bo") or (held3 or 0) > 66) n += 1 -- вся поимка в запись не влезает
+			if not late then s.foeAt = nil elseif s.d < late - 20 then s.foeId, s.foeAt, s.foeSet = 2, late, true end
+			-- bo: хранитель ловит прямо перед поворотом, и Большой Бо выезжает уже в нём.
+			if s.revives > 0 then held3 += 1 if held3 > 330 then break end end
+			if table.find(arg, "bo") and s.revives == 0 then
+				if s.caught then held3 = (held3 or 0) + 1 if held3 == 80 then RunView.revive() end
+				elseif s.d > t.from - 2.6 * s.v then s.lead, s.ghost = -1, 0 else s.lead = 40 end
+			else s.lead = 150 end
 			if table.find(arg, "log") then
 				local party, tube = party3(), Rig.root:FindFirstChild("hill_tube2")
 				local _, py = party.frame:ToEulerAnglesYXZ()

@@ -558,14 +558,11 @@ function T.ways(seed: number, wild: { Wild }, giants: { Strike.Spot }): ({ Fork.
 			local f = Fork.fork(#forks + 1, zone, d, Fork.KINDS[kind % 3 + 1], side)
 			local bend: Fork.Bend = { from = d, to = d + pace * (Fork.BEND[1] + rand() * (Fork.BEND[2] - Fork.BEND[1])), side = side, wide = 0 }
 			bend.wide = (bend.to - bend.from) * 0.115
-			-- Из двух дуг между развилками одна крутая. Уводит то вправо, то влево: далеко вбок трасса не уходит.
-			local sharp = if Fork.SHARP and turn % 3 == 1 then Fork.turn(#turns + 1, zone, d, if #turns % 2 == 0 then 1 else -1) else nil
-			local to = if split then f.to elseif sharp then sharp.to else bend.to
+			local to = if split then f.to else bend.to
 			if to > stop then
 				break
 			end
-			local even = if sharp then 110 else 0 -- у крутого поворота дорога выравнивается с обеих сторон (Path.EVEN)
-			local clash = busy(d - math.max(pace * 0.5, even), to + math.max(pace * 0.4, even))
+			local clash = busy(d - pace * 0.5, to + pace * 0.4)
 			if clash then
 				-- Развилке нужно много места: не влезла, пробует дуга, она короче.
 				if split and not busy(d - pace * 0.3, bend.to + pace * 0.3) then
@@ -579,16 +576,107 @@ function T.ways(seed: number, wild: { Wild }, giants: { Strike.Spot }): ({ Fork.
 			if split then
 				table.insert(forks, f)
 				kind += 1
-			elseif sharp then
-				table.insert(turns, sharp)
 			else
 				table.insert(bends, bend)
 			end
 			turn += 1
 			d = to + pace * (1.5 + rand() * 3)
 		end
+		if Fork.SHARP then
+			T.sharpen(zone, stop, forks, bends, turns, busy)
+		end
 	end
 	return forks, bends, turns
+end
+-- Крутые повороты встают последними, вместо пологих дуг: развилки и остальное стоят там же, где без них.
+-- Горячее яйцо (Egg3.place) выбирает дорогу раньше поворота: от старта в этом мире ему нужны чистое место появления и чистое место вылупления.
+-- Поворот берёт ту дугу и ту её часть, где для яйца остаётся больше всего мест, и не встаёт вовсе, если их почти не останется.
+T.EGG = { first = { 15, 36 }, roll = 4.4, trip = { 28, 34 }, shift = { 0, 3, -3, 6, -6, 9 }, film = 6.4 }
+function T.sharpen(zone: number, stop: number, forks: { Fork.Fork }, bends: { Fork.Bend }, turns: { Fork.Turn }, busy: (number, number) -> number?)
+	local start = Balance.startAt(zone)
+	local pace = Balance.paceAt(start)
+	-- По секундам от старта, для медленных и быстрых саней: можно ли здесь яйцу появиться (1) и вылупиться (2).
+	local grids = {}
+	for _, k in { 1.05, 1.35 } do
+		local v = pace * k
+		local grid = { v = v, first = {}, last = {} }
+		local function clean(a: number, b: number): boolean
+			if busy(a, b) then
+				return false
+			end
+			for _, f in forks do
+				if f.to > a and f.from < b and f.back + (f.to - f.back) * 0.3 > a then
+					return false
+				end
+			end
+			return true
+		end
+		for t = T.EGG.first[1], T.EGG.first[2] do
+			grid.first[t] = clean(start + v * (t - 1), start + v * (t + T.EGG.roll + 1))
+		end
+		for t = T.EGG.first[1] + 26, T.EGG.first[2] + 48 do
+			local at = start + v * t
+			grid.last[t] = at + v * T.EGG.film < stop + 420 and clean(at - 2 * v, at + v * T.EGG.film)
+		end
+		table.insert(grids, grid)
+	end
+	-- Доля удачных пар «появилось, вылупилось», когда отрезок a..b занят поворотом.
+	local function places(a: number, b: number): number
+		local good, all = 0, 0
+		for _, g in grids do
+			local v = g.v
+			local function hit(from: number, to: number): boolean
+				return start + v * to > a and start + v * from < b
+			end
+			for t = T.EGG.first[1], T.EGG.first[2] do
+				local open = g.first[t] and not hit(t - 1, t + T.EGG.roll + 1)
+				for trip = T.EGG.trip[1], T.EGG.trip[2], 3 do
+					all += 1
+					for _, shift in if open then T.EGG.shift else {} do
+						local at = t + 4 + trip + shift
+						if g.last[at] and not hit(at - 2, at + T.EGG.film) then
+							good += 1
+							break
+						end
+					end
+				end
+			end
+		end
+		return good / all
+	end
+	local whole = places(0, 0)
+	local free = start + pace * 1.2 * Fork.FIRST -- сани быстрее pace
+	local last = turns[#turns]
+	if last then
+		free = math.max(free, last.to + pace * 1.2 * Fork.APART)
+	end
+	while true do
+		-- Первая же дуга, где яйцу почти не тесно, а если такой нет, то лучшая.
+		local best, spot: Fork.Turn?, slot = whole * 0.5, nil, 0
+		for i, b in bends do
+			if b.to < free or best >= whole * 0.85 and spot then
+				continue
+			end
+			local p = Balance.paceAt(b.from)
+			local size = p * (2 * Fork.ARC - Fork.LAP)
+			for k = 0, 1, 0.25 do
+				local t = Fork.turn(#turns + 1, zone, b.from + (b.to - b.from - size) * k, if #turns % 2 == 0 then 1 else -1)
+				if t.from < free or t.to > stop or zone == 1 and t.to > Balance.NEAR - 400 or busy(t.from - 110, t.to + 110) then -- дорога у него выравнивается с обеих сторон (Path.EVEN)
+					continue
+				end
+				local left = places(t.from - p, t.to + p)
+				if left > best or left == best and not spot then
+					best, spot, slot = left, t, i
+				end
+			end
+		end
+		if not spot then
+			break
+		end
+		table.remove(bends, slot)
+		table.insert(turns, spot)
+		free = spot.to + pace * 1.2 * Fork.APART
+	end
 end
 -- Ломаная каждого поворота: d это путь по дороге, поэтому сани не ускоряются оттого, что едут вбок.
 function T.lay(turns: { Fork.Turn })
@@ -642,14 +730,15 @@ function T.forkOver(seed: number, d: number, stop: number): Fork.Fork?
 	return nil
 end
 -- То же, но без схождения: там дорога уже одна на вид, и яйцу с глыбой на ней место есть.
-function T.forkBusy(seed: number, d: number, stop: number): number?
+-- skip: крутые повороты не помеха, с ними разберётся тот, кто спросил.
+function T.forkBusy(seed: number, d: number, stop: number, skip: boolean?): number?
 	local f = T.forkOver(seed, d, stop)
 	local clear = f and f.back + (f.to - f.back) * 0.3
 	if clear and clear > d then
 		return clear
 	end
 	local pace = Balance.paceAt(d)
-	local t = T.turnOver(seed, d - pace, stop + pace)
+	local t = if skip then nil else T.turnOver(seed, d - pace, stop + pace)
 	return if t then t.to + pace else nil
 end
 function T.bendAt(seed: number, d: number): Fork.Bend?

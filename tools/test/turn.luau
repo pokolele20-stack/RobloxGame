@@ -25,6 +25,13 @@ for k = 1, 30 do
 		end end
 	end
 end
+-- Не раньше 40 с от любого старта и не чаще раза в 45 с.
+for i, one in all do
+	local t, pace = one[2], Balance.paceAt(one[2].from)
+	for _, home in { 1, 1.5, 2, 3, 4, 5, 6, 7, 8 } do local far = t.from - Balance.startAt(home) check(far < 0 or far > 40 * pace * 0.9, `рано после старта {home}: {far / pace} с`) end
+	local last = all[i - 1]
+	if last and last[1] == one[1] then check((t.from - last[2].to) / pace > 45, `часто {one[1]} {t.from}: {(t.from - last[2].to) / pace} с`) end
+end
 print("поворотов", #all, "на 30 трасс, самый долгий", math.round(long * 100) / 100, "с")
 local line = "" for z = 1, 8 do line ..= ` {math.round((per[z] or 0) / 30 * 100) / 100}` end print("на мир:", line)
 -- how: ok вовремя, late никогда не нажимает, wrong не туда, inside заранее на внутренней полосе.
@@ -50,7 +57,7 @@ local function ride(seed, t, how)
 end
 local sum = {}
 for i, one in all do
-	if i % 5 ~= 0 then continue end
+	if i % 3 ~= 0 then continue end
 	for _, how in { "ok", "late", "wrong", "inside" } do
 		local got, least, sec, coins = ride(one[1], one[2], how)
 		local r = sum[how] or { n = 0, sec = 0, coins = 0, lead = 99, scrape = 0, drift = 0 }

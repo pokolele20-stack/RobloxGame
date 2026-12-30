@@ -443,6 +443,7 @@ local TEXT: { [string]: { string } } = {
 	t_mark = { "Hit the target 3 times in a row", "Попади в мишень 3 раза подряд" },
 	t_swap = { "You drive now", "Теперь рулишь ты" },
 	t_fork = { "Pick a road", "Выбирай дорогу" },
+	t_turn = { "Steer with the road", "Поворачивай вместе с дорогой" },
 	t_pan = { "Knock the boulder away", "Отбей глыбу" },
 	hint_nitro = { "Boost is ready", "Рывок готов" },
 	hint_nest = { "Your egg is ready", "Яйцо готово" },

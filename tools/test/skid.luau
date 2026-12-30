@@ -33,7 +33,7 @@ local function ride(seed, t, how, skip, talk)
 		local w, input = s.drift, { steer = 0, jump = false, nitro = false }
 		if w and how == "ok" and not done[w.at] and s.d > w.at + s.v * 0.05 then input.steer, done[w.at] = w.side, true end
 		for _, e in Sim.step(s, 1 / 60, input) do if e.kind == "scrape" then out.hit = k end end
-		s.lead = 60 if s.d > t.to then s.ghost = 9 end
+		s.lead = 60 if s.d > t.to or s.d < t.from - 60 then s.ghost = 9 elseif s.d < t.from then s.ghost = 0 end -- чурбаны на подъезде и после не считаем: здесь только дуга
 		if k % skip ~= 0 then continue end
 		local amp = if not s.drift then nil elseif s.drift.out then -0.35 elseif s.drift.ok and not s.drift.free then 1 else 0.6
 		sled.want = amp or (if steep(t, s.d) == 0 then 0.6 else sled.want or 0.6)
