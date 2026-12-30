@@ -463,6 +463,7 @@ return {
 			local tight = k.tight == true -- пришёл сбоку, а дело короткое: бегом, два «шмыг», одна песня
 			local nose1 = if tight then 0.35 else 0.8
 			local x, z = Acts.stand(k, "nose", goal + out * 0.5, yaw, 9, 0.85)
+			x, z = x + 0.4 * out.X, z + 0.4 * out.Z -- грива не в перекладине, нос всё равно дотягивается
 			-- Сбоку: сперва мимо столба, мордой вперёд, и только за ним поворот к диску. Домой так же.
 			local side = abs(p.X) > abs(p.Z)
 			local bend = V3(x, 0, z) * 0.72 + out * 0.37 * (V3(x, 0, z):Dot(out))
