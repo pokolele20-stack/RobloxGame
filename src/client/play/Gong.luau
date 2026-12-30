@@ -473,7 +473,7 @@ return {
 			end
 			local function leave(at: number)
 				if side then
-					at = k:go(at, bend.X, bend.Z, 0.2 * yaw, 1.3)
+					at = k:go(at, bend.X, bend.Z, 0.2 * yaw, 1.15)
 				end
 				k:finish(at)
 			end
