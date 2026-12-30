@@ -422,7 +422,7 @@ function K:lie(a: number, b: number, c: number, d: number)
 end
 -- lift позы, с которым брюхо ложится на опору.
 function K:low(gap: number?): number
-	return -max(0.3 * self.len, self:tip("belly").Y - (gap or 0.12)) / self.h
+	return self:bed(0, nil, gap or 0.12).lift
 end
 -- Поза корпуса, с которой он лежит на опоре: туловище касается её и грудью, и тазом. pitch задан: сидит с таким наклоном, касается самой нижней точкой.
 -- Возвращает { pitch, lift, hinge }: ноги к ней каждая сцена кладёт сама. gap: на сколько выше опоры (в соломе меньше нуля).
