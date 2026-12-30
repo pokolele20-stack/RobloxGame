@@ -188,10 +188,10 @@ local MORE: { [string]: (any, any, number, number) -> () } = {
 		if k.kind == "low" then -- ящеры здороваются отжиманиями: он вниз, кактус вверх
 			k:look(a, "thing", 0.8)
 			k:curve(a, z + 0.3, "lift", function(t: number): number
-				return 0.055 * sin((t - a - 0.45) * 2 * pi / 0.575 - pi / 2) * hill(t, a, a + 0.25, z, z + 0.3)
+				return 0.09 * sin((t - a - 0.45) * 2 * pi / 0.575 - pi / 2) * hill(t, a, a + 0.25, z, z + 0.3)
 			end)
 			k:curve(a, z + 0.3, "neck", function(t: number): number
-				return (0.1 + 0.16 * sin((t - a - 0.45) * 2 * pi / 0.575 - pi / 2)) * hill(t, a, a + 0.25, z, z + 0.3)
+				return (0.1 + 0.2 * sin((t - a - 0.45) * 2 * pi / 0.575 - pi / 2)) * hill(t, a, a + 0.25, z, z + 0.3)
 			end)
 			k:pose(a, a + 0.2, z - 0.2, z + 0.1, { tail = 0.6, ears = 0.4 })
 			return

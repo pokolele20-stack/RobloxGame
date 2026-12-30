@@ -230,7 +230,7 @@ end
 -- Копытные: дзынь лбом по льду! Волчонок обернулся, набрал полный рот... и пустил снежинки. Ловит их языком.
 function SCENE.hoof(k, b)
 	local t = 0.7 * Craft.notice(k)
-	local m = Craft.bump(k, t, { y = RIM + 0.4, top = 3.6, ways = { "brow", "nose" }, hold = 0.05, depth = 0.1, soft = 0.6 })
+	local m = Craft.bump(k, t, { y = RIM + 0.4, top = 3.6, ways = if k.s == "lava_babirusa" then { "nose" } else { "brow", "nose" }, hold = 0.05, depth = 0.1, soft = 0.6 })
 	clink(k, b, m.hit, m.p)
 	Craft.aside(k, m.free + 0.05, 0.5, 0.25)
 	local look = m.hit + 0.35
@@ -343,6 +343,7 @@ function SCENE.low(k, b)
 	k:pose(h - 0.4, h - 0.12, h - 0.1, h, { neck = -0.04, lift = -0.02 })
 	k:pose(h - 0.14, h, free, free + 0.12, { jaw = -0.4 })
 	clink(k, b, h, p)
+	k:cue(h - 0.02, "gust", 0.2)
 	k:pose(h + 0.2, h + 0.35, pull, pull + 0.2, { ears = 1, neck = 0.05 }) -- не понял
 	k:pose(pull, pull + 0.3, free - 0.02, free + 0.05, { slide = 0.1, lift = -0.05, neck = 0.06, ears = -0.8, tail = 0.5, shut = 0.6 })
 	k:curve(pull + 0.2, free, "tilt", function(now: number): number

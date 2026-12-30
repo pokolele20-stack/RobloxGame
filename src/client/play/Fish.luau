@@ -726,6 +726,7 @@ function SCENE.tent(k, b)
 		end)
 	end
 	alive(k, b, { from = start - 0.45, hits = { { 0, start - 0.45, 0.25 } }, twist = { { 1, start + 0.4, 2, 1 }, { 3, start + 1.2, 2, 1 }, { 2, stop, 2, 1 } } })
+	k:cue(start - 0.47, "gust", 0.25) -- рыбки сами выпрыгнули ему в щупальца
 	for q = start, stop, beat do
 		k:cue(q, "toss", 0.35)
 		k:cue(q, "gust", 0.25)

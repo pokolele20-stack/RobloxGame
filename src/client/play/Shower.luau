@@ -462,7 +462,7 @@ local function mammoth(k: any, b: any): any
 	end)
 	k:cue(free, "spout", 1.5)
 	b:jet(free, z, from, function(now: number)
-		return from(now) + V3(2.2 * sin(now * 31), -4.5, 2.2 * cos(now * 23))
+		return from(now) + V3(1.8 * sin(now * 7), -4.5, 1.8 * cos(now * 6))
 	end, 11, 1, nil, 20)
 	b:spray(free, z, 0.12, from, 9, "water", { speed = 30, spread = 25 })
 	b:spray(free + 0.5, z + 0.5, 0.15, function()
