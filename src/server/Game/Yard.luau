@@ -90,7 +90,8 @@ local function pet(player: Player, id: number, role: string, n: number, x: numbe
 	local who: string?, px, pz = nil, 0, 0
 	for _, one in tracks do
 		if one.role == role and role ~= "visit" and Walk.here(one, math.max(clock, one.from)) then -- поселился, пока двор стоял: на экранах он уже есть
-			who, px, pz = one.s, Walk.place(one, clock)
+			who = one.s
+			px, pz = Walk.place(one, clock)
 		end
 	end
 	local long = who and Rules.time(who, n)

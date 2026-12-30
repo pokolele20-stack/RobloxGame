@@ -14,7 +14,7 @@ local function person(name, attrs)
 	local root = Instance.new("Part") root.Name = "HumanoidRootPart" root.Anchored = true root.Parent = char
 	Instance.new("Humanoid", char)
 	char.Parent = WS
-	return { Name = name, DisplayName = name, UserId = 1, LocaleId = "en-us", Character = char, attrs = attrs, GetAttribute = function(self, k) return self.attrs[k] end }, root
+	return { Name = name, DisplayName = name, UserId = 1, LocaleId = "en-us", Character = char, attrs = attrs, GetAttribute = function(self, k) return self.attrs[k] end, FindFirstChild = function() return nil end }, root
 end
 local function about(plot, team) return { Plot = plot, Team = team, Nests = "", NestSlots = 3, Tread = 1, Sled = "sled_comet", Rebirths = 0, Running = false } end
 local BIG = "astral_leviathan:rainbow:20,inferno_dragon:rainbow:20,toxic_hydra:rainbow:20,nebula_quetzal:rainbow:20,sun_lion:rainbow:20,night_panther:rainbow:20"

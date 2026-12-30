@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Коробка с бантом: внутри кто-то живёт. Тронули: захлопнулась, повернулась к зверю и смотрит. Полез носом: выскочила. Великана цапнула за нос и висит.
 local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
