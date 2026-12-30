@@ -13,7 +13,6 @@ local Guard = require(script.Parent.Guard)
 local Path = require(script.Parent.Path)
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
-local Ui = require(script.Parent.Ui)
 local Film = require(script.Parent.PairFilm)
 local Man = require(script.Parent.SnowMan)
 local Sway = require(script.Parent.Sway)
@@ -177,12 +176,7 @@ local off = 1 -- с какой стороны от хранителя он па�
 local pile: { { part: BasePart, size: Vector3, mid: Vector3 } } = {}
 local zone = 1
 local glow: Highlight? = nil
-local tag: BillboardGui? = nil
 local function dark()
-	if tag then
-		tag:Destroy()
-		tag = nil
-	end
 	if glow then
 		glow:Destroy()
 		glow = nil
@@ -200,7 +194,7 @@ local function once(name: string, at: number): boolean
 	return true
 end
 local function ground(at: Vector3): number -- расстояние по дороге
-	return Path.START_Z - at.Z
+	return Path.near(at)
 end
 local function loud(k: number): number -- каюр слышит издали
 	return if on.watch then k else 0.6 * k
@@ -969,12 +963,6 @@ function Fling.play(o: any)
 		line.Adornee = o.who.model
 		line.Parent = o.who.model
 		glow = line
-		-- На телефоне контура может не быть, а друг мелкий: над ним имя.
-		local body = (o.who.model :: Model):FindFirstChild("Head") :: BasePart?
-		if o.name and body then
-			tag = Ui.new("BillboardGui", { Name = "Friend", Size = UDim2.fromOffset(Ui.wide(o.name, 24) + 60, 50), StudsOffsetWorldSpace = V3(0, 3.6, 0), AlwaysOnTop = true, LightInfluence = 0, Enabled = false, AutoLocalize = false }, body)
-			Ui.tag(tag, o.name, UDim2.fromScale(0.5, 0.5), 24, Ui.WHITE, Vector2.new(0.5, 0.5))
-		end
 	end
 	view = { rel = Path.frame(s.d, s.x, s.y * 0.7):ToObjectSpace(cam.CFrame), fov = cam.FieldOfView }
 end
@@ -1037,9 +1025,6 @@ function Fling.update(dt: number): boolean
 	end
 	if glow then
 		glow.Enabled = t > OFF
-	end
-	if tag then
-		tag.Enabled = t > OFF
 	end
 	if t < OFF then
 		local mark = Path.frame(Guard.d, Guard.x):PointToObjectSpace(target().Position)

@@ -1,3 +1,4 @@
+-- По частям: tools/test/parts.sh tape 7. PART из PARTS: только эти заезды.
 -- Лента заезда: 420 заездов бота на разной частоте экрана. Сервер по кускам ленты должен получить ровно тот же заезд, до последнего бита.
 local Balance, Sim, Track, Zones, Tape, Strike = require("Balance"), require("Sim"), require("Track"), require("Zones"), require("Tape"), require("Strike")
 for zone in Zones.list do Strike.AWAKE[zone] = true end -- проверяем все восемь форм, даже если великана ещё не слепили
@@ -39,7 +40,7 @@ local function aim(s)
 end
 
 local seen, bytes, secs, parts, frames, shortest = {}, {}, {}, 0, 0, math.huge
-for n = 1, 420 do
+for n = PART or 1, 420, PARTS or 1 do
 	local rand = Track.rng(n * 6151)
 	local fps = FPS[n % #FPS + 1]
 	local speed = 10 ^ (rand() * 12)
@@ -113,8 +114,8 @@ for kind, count in seen do table.insert(list, kind .. " " .. count) end
 table.sort(list)
 print("заездов 420, кусков", parts, "кадров", frames, "расхождений 0; самый короткий заезд", math.floor(shortest))
 print(table.concat(list, ", "))
-for _, fps in FPS do print(fps .. " к/с:", math.floor(bytes[fps] / secs[fps]), "байт в секунду") end
-for _, kind in { "zone", "gate", "caught", "revive", "gift", "wild", "tamed", "escaped", "egg", "near", "smash", "crash", "nitro", "jump", "bounce", "ramp", "mud", "boost", "shield", "giant", "giant_hit", "giant_smash", "giant_shield", "giant_end", "help", "hit", "lane", "swerve", "duck", "leap", "quit" } do assert(seen[kind], "в заездах не встретилось: " .. kind) end
+for _, fps in FPS do if secs[fps] then print(fps .. " к/с:", math.floor(bytes[fps] / secs[fps]), "байт в секунду") end end
+for _, kind in { "zone", "gate", "caught", "revive", "gift", "wild", "tamed", "escaped", "egg", "near", "smash", "crash", "nitro", "jump", "bounce", "ramp", "mud", "boost", "shield", "giant", "giant_hit", "giant_smash", "giant_shield", "giant_end", "help", "hit", "lane", "swerve", "duck", "leap", "quit" } do if PARTS then print("есть", kind, seen[kind] or 0) else assert(seen[kind], "в заездах не встретилось: " .. kind) end end
 
 -- Кадр, которого настоящая игра не пишет.
 local function raw(long, marks, side) local b = buffer.create(12) buffer.writeu16(b, 0, long) buffer.writei8(b, 2, side or 0) buffer.writeu8(b, 3, marks) return Tape.read(b, 0) end

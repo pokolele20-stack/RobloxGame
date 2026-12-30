@@ -33,6 +33,7 @@ local Tube = require(script.Parent.Tube)
 local Man = require(script.Parent.SnowMan)
 local Move = require(script.Parent.SnowMove)
 local Sway = require(script.Parent.Sway)
+local Skid = require(script.Parent.Skid)
 local Teach = require(script.Parent.Teach)
 local Path = require(script.Parent.Path)
 local Controls = require(script.Parent.Controls)
@@ -617,7 +618,7 @@ local function fly(dt: number)
 			v0 -= V3(0, 70 * dt, 0)
 			s.v = v0
 			p = s.last + v0 * dt
-			local floor = Path.frame(Path.START_Z - p.Z).Position.Y
+			local floor = Path.frame(Path.near(p)).Position.Y
 			if p.Y < floor + 0.4 or s.t > s.time + 1.5 then
 				Fx.burst(CFrame.new(p.X, floor + 0.5, p.Z), 15, { color = s.spec.main, color2 = s.spec.second, size = 1.8, life = 0.55, speed = 18, smoke = true, gravity = 14 })
 				Ammo.gone(s.thing)
@@ -809,15 +810,18 @@ local function pose(dt: number, s: Sim.State, party: any, phase: string)
 	tossed += clamp(Egg.loose() - tossed, -dt * 7, dt * 7)
 	local loose = clamp(0.4 * (yLag - seat.Position.Y), -0.05, tossed) -- вниз не проваливается: под ним сиденье
 	-- Рывок саней кидает его наружу, потом он качается обратно: чем сильнее, тем шире руки.
-	local roll = clamp(Sway.step(sway, dt, s.vx, 0.03, 8.5, 0.26), -0.6, 0.6)
+	-- Крутой поворот: его мягко клонит наружу, он держится за сиденье двумя руками. На перегибе переваливается на другую сторону.
+	local slide = Skid.chase(sway.late, if dodge < 0.1 and phase == "ride" and not Hop.empty() then party.slide or 0 else 0, 14, dt)
+	local grip = ease(math.abs(party.turning.x) * (if dodge < 0.1 and phase == "ride" then 1 else 0))
+	local roll = clamp(Sway.step(sway, dt, s.vx, 0.03 * (1 - 0.6 * grip), 8.5, 0.26 + 0.4 * grip, -0.19 * slide), -0.75, 0.75)
 	local back = seat * A(0, pi, 0) * CFrame.new(0, -0.9 * dodge, 1.8 * dodge)
-	local root = CFrame.new(back.Position) * seat.Rotation * CFrame.new(0, loose + hop + Sway.float(party.drop) * 0.9, 0) * A(0, pi + facing, 0) * A(0, 0, roll * math.cos(facing))
+	local root = CFrame.new(back.Position) * seat.Rotation * CFrame.new(-0.3 * clamp(slide, -1, 1), loose + hop + 0.06 * math.abs(slide) + Sway.float(party.drop) * 0.9, 0) * A(0, pi + facing, 0) * A(0, 0, roll * math.cos(facing))
 	local now = table.clone(at)
 	if dodge < 0.1 and phase == "ride" then
 		-- Рука с той стороны, куда падает, ищет опору в воздухе, другая вцепилась в сани. Голова остаётся ровно.
 		local k = clamp(roll * math.cos(facing) / 0.38, -1, 1)
 		local far, near = if k > 0 then 1 else 0, if k > 0 then 0 else 1 -- сидит спиной вперёд: влево по ходу валится на правую руку
-		local e = ease(math.abs(k))
+		local e = ease(math.abs(k)) * (1 - grip)
 		now[5 + far] += (2.1 - now[5 + far]) * 0.8 * e
 		now[9 + far] += (1.3 - now[9 + far]) * e
 		now[7 + far] += (0.25 - now[7 + far]) * e
@@ -825,7 +829,17 @@ local function pose(dt: number, s: Sim.State, party: any, phase: string)
 		now[9 + near] += (0.45 - now[9 + near]) * e
 		now[1 + far] += 0.35 * e
 		now[3 + far] -= 0.5 * e
-		now[14] += 0.25 * k
+		now[14] += 0.25 * k * (1 - grip)
+		if grip > 0.001 and s.duck <= 0 and s.y < 0.8 then
+			-- Обе руки на сиденье за спиной, плечи отстают от таза, голова держится ровнее тела и смотрит туда, где ватрушка.
+			local f = fit(party)
+			for i, value in { [5] = -0.42 - f[5], [6] = -0.36 - f[5], [7] = 0.32 - f[6], [8] = 0.32 - f[6], [9] = 0.38, [10] = 0.38 } do
+				now[i] += (value - now[i]) * grip
+			end
+			now[11] += -0.08 * grip
+			now[13] += 0.35 * slide * grip
+			now[14] += 0.12 * slide * grip
+		end
 	end
 	local out = slip
 	if out then
@@ -1028,7 +1042,7 @@ local function arc(dt: number, s: Sim.State, party: any, view: CFrame, fov: numb
 	local eye = mid + V3(sin(turn) * r, a.Y + (b.Y - a.Y) * k, math.cos(turn) * r)
 	-- Сани несутся вниз по скату, а позади них дорога выше: под неё камера не проваливается.
 	local spot = base * eye
-	local floor = Path.frame(Path.START_Z - spot.Z).Position.Y + 3
+	local floor = Path.frame(Path.near(spot)).Position.Y + 3
 	eye += base:VectorToObjectSpace(V3(0, math.max(0, floor - spot.Y), 0))
 	local sled = (V3(0, 6, 3) - eye).Unit
 	local look = from.LookVector
@@ -1253,7 +1267,7 @@ function PairView.hop(s: Sim.State, party: any): boolean
 	end
 	toss, slip = nil, nil
 	Hop.play({
-		kind = "leap", who = d, pose = if #at > 0 then table.clone(at) else rest(party), s = s, party = party, watch = not PairView.drive, name = info and PairView.who(),
+		kind = "leap", who = d, pose = if #at > 0 then table.clone(at) else rest(party), s = s, party = party, watch = not PairView.drive,
 		hit = function()
 			if Guard.rig then
 				wound(Guard.rig, 5, 1)

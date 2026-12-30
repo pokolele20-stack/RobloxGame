@@ -826,6 +826,34 @@ local function unveil()
 	end
 end
 
+-- Кто едет, у того над головой ничего нет, а пока еду я, ни у кого. Тело прячется, если сервер всё ещё держит его в лагере:
+-- пассажира и того, кто едет на ватрушке, рисуют чужие сани, а сам он висел бы у своего места в позе седока.
+local cloaks: { [Player]: { char: Model, body: boolean } } = {}
+local function cloak(player: Player)
+	local char, was = player.Character, cloaks[player]
+	local rides = player:GetAttribute("Running") == true
+	if was and (was.char ~= char or not rides and Env.player:GetAttribute("Running") ~= true) then
+		cloaks[player] = nil
+		if was.char == char and not shy[player] then
+			Sway.hide(0, was.char)
+		end
+		return
+	elseif not char or not rides and Env.player:GetAttribute("Running") ~= true then
+		return
+	end
+	local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local body = rides and (player:GetAttribute("Rides") ~= nil or root ~= nil and root.Position.Z > Path.START_Z + 40)
+	if was and was.body and not body and not shy[player] then
+		Sway.hide(0, char)
+	end
+	cloaks[player] = { char = char, body = body }
+	if body then
+		Sway.hide(1, char)
+	else
+		Sway.bare(char)
+	end
+end
+
 -- Друг на задке чужих саней: дублёр сидит лицом назад и машет руками в такт дороге.
 local function passenger(player: Player, plot: Plot)
 	local id = if plot.party and not plot.buried then player:GetAttribute("Pal") :: number? else nil
@@ -902,7 +930,7 @@ local function other(player: Player, plot: Plot, dt: number, near: number?)
 		passenger(player, plot)
 		return
 	end
-	local d = Path.START_Z - at.Z
+	local d = Path.near(at)
 	local function close(): boolean
 		return near ~= nil and plot.party ~= nil and math.abs(d - near) < 60 + plot.party.length
 	end
@@ -1151,7 +1179,7 @@ function Camp.update(dt: number, inCamp: boolean)
 	local now = Workspace:GetServerTimeNow()
 	local t = os.clock()
 	local me = Env.player.Character and Env.player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local near = if me and not inCamp then Path.START_Z - me.Position.Z else nil
+	local near = if me and not inCamp then Path.near(me.Position) else nil
 	-- От камеры почти до головы игрока. До самой головы нельзя: зверь пропадал бы, стоит подойти к нему вплотную.
 	local eye = Env.camera().CFrame.Position
 	local head = if me then eye:Lerp(me.Position + Vector3.new(0, 1.5, 0), 0.75) else eye
@@ -1169,6 +1197,9 @@ function Camp.update(dt: number, inCamp: boolean)
 			local plot = sync(player)
 			if player ~= Env.player then
 				other(player, plot, dt, near)
+				if (frames + ((player:GetAttribute("Plot") :: number?) or 0)) % 8 == 0 then
+					cloak(player)
+				end
 			end
 			local rare = if inCamp then every(plot.base.Position, 52, 200) else 0
 			if player == Env.player then
@@ -1261,7 +1292,7 @@ function Camp.update(dt: number, inCamp: boolean)
 	for player, plot in plots do
 		if not seen[player] then
 			clearPlot(plot)
-			plots[player] = nil
+			plots[player], cloaks[player] = nil, nil
 			Yard.drop(player)
 		end
 	end

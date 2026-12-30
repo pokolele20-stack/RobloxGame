@@ -251,7 +251,6 @@ local function accept(call: Invite, answer: number)
 		sail(other, call) -- кто согласился первым, сидит сзади, второй едет на ватрушке
 	else
 		call.yes = true
-		other.ends = math.min(other.ends, Runs.now() + Tow.ASK)
 		local wait = other.ends - Runs.now()
 		Push("Together.Wait"):Fire(call.to, { id = Duels.id(call.from), name = call.from.DisplayName, wait = wait })
 		Push("Together.Now"):Fire(call.from, { id = Duels.id(other.to), name = other.to.DisplayName, wait = wait })

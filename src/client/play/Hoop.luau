@@ -193,7 +193,7 @@ local function through(k: any, o: any, t: number, again: boolean): number?
 			_ = s0
 			k:raw(function(now: number, out: { [string]: Vector3 })
 				if now > go and now < down then
-					out.Body = V3(0, 0, 2 * pi * d * ease(((now - go) / (down - go) - 0.12) / 0.8))
+					out.Body = V3(0, 0, Acts.lap(d * ease(((now - go) / (down - go) - 0.12) / 0.8)))
 				end
 			end)
 			if k.s == "frost_narwhal" then -- бивень вдоль тела: вверх брюхом он чертил бы по снегу

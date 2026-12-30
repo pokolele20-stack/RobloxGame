@@ -1,0 +1,30 @@
+-- Числа: цена кадра двора, где питомцы сами ходят к вещам, минута игры. yardcost:<набор START>; старая версия без вещей меряется тем же.
+local now, D = 1014.3, 1 / 60
+local Yard, Rules = mod("Yard"), require(Shared.Yard)
+Yard.now = function() return now end
+local new = Shared:FindFirstChild("Decor")
+local Things = new and mod("YardDecor")
+if new then me.attrs.Decor = new and require(new).pack(require(new).START[tonumber("--ARG") or 3]) walkPlan(Yard, function() return now end) end
+State.set(state({ speed = 9e6, best = 4e6, rebirths = 4, coins = 3.1e6, pets = {}, team = {}, tread = 4, runs = 20, hatched = 20 }))
+me.attrs.Best, me.attrs.Rebirths, me.UserId = 4e6, 4, 1
+me.attrs.Home = "storm_wolf:normal:60,phoenix:normal:30,frost_jerboa:normal:10"
+World.init() Hud.init() Windows.init() Camp.build() if Things then Things.init() end Yard.init()
+World.zone(1)
+local base = require(Shared.Plots).yard(1)
+WS.CurrentCamera.CameraType = Enum.CameraType.Scriptable
+WS.CurrentCamera.CFrame = CFrame.lookAt((base * CFrame.new(4, 18, 0)).Position, (base * CFrame.new(0, 2, 45)).Position)
+root.CFrame = base * CFrame.new(4, 3, 10)
+local list, play, sum, psum = {}, {}, 0, 0
+for i = 1, 60 * 60 do
+	now += D
+	local a = os.clock()
+	Camp.update(D, true) Yard.tick(D) if Things then Things.update(D, true) end Rig.flush()
+	local ms = (os.clock() - a) * 1000
+	if i > 120 then
+		table.insert(list, ms) sum += ms
+	end
+	if i % 60 == 0 then task.wait() end
+end
+table.sort(list)
+print(string.format("цена двора: среднее %.3f мс, половина %.3f, 95%% %.3f, 99%% %.3f, худшее %.2f", sum / #list, list[#list // 2], list[#list * 95 // 100], list[#list * 99 // 100], list[#list]))
+return done()

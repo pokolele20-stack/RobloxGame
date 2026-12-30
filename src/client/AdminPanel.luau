@@ -86,13 +86,13 @@ local function tell(who: string, text: string)
 	end)
 end
 
--- Метка над головой.
+-- Метка над головой. Поднята над именем в точках экрана: издали она иначе ложилась бы на имя.
 function AdminPanel.wear(char: Instance)
 	local head = char:WaitForChild("Head", 20)
 	if not head or head:FindFirstChild("AdminTag") then
 		return
 	end
-	local g = Ui.new("BillboardGui", { Name = "AdminTag", Size = UDim2.fromOffset(120, 44), StudsOffsetWorldSpace = Vector3.new(0, 3.4, 0), MaxDistance = 160, LightInfluence = 0, AutoLocalize = false }, head)
+	local g = Ui.new("BillboardGui", { Name = "AdminTag", Size = UDim2.fromOffset(120, 44), StudsOffsetWorldSpace = Vector3.new(0, 2.2, 0), SizeOffset = V2(0, 1), MaxDistance = 100, LightInfluence = 0, AutoLocalize = false }, head)
 	Ui.tag(g, L.t("admin_tag"), UDim2.fromScale(0.5, 0.5), 22, C.red, V2(0.5, 0.5))
 end
 
@@ -111,7 +111,7 @@ function AdminPanel.badge(player: Player)
 		return
 	end
 	local text = string.sub(tag, 7)
-	local g = Ui.new("BillboardGui", { Name = "PlayerTag", Size = UDim2.fromOffset(Ui.wide(text, 22) + 60, 44), StudsOffsetWorldSpace = Vector3.new(0, 3.4, 0), SizeOffset = V2(0, if player:GetAttribute("Admin") then 0.95 else 0), MaxDistance = 160, LightInfluence = 0, AutoLocalize = false }, head)
+	local g = Ui.new("BillboardGui", { Name = "PlayerTag", Size = UDim2.fromOffset(Ui.wide(text, 22) + 60, 44), StudsOffsetWorldSpace = Vector3.new(0, 2.2, 0), SizeOffset = V2(0, if player:GetAttribute("Admin") then 1.95 else 1), MaxDistance = 100, LightInfluence = 0, AutoLocalize = false }, head)
 	local plate = Ui.tag(g, text, UDim2.fromScale(0.5, 0.5), 22, Color3.fromHex(string.sub(tag, 1, 6)), V2(0.5, 0.5));
 	(plate:FindFirstChildOfClass("TextLabel") :: TextLabel).AutoLocalize = false
 end

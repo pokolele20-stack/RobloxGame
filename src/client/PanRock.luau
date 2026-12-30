@@ -93,7 +93,7 @@ local function under(p: Vector3, size: number, dark: number)
 		part.CastShadow = false
 		shade = part
 	end
-	local road = Path.frame(Path.START_Z - p.Z)
+	local road = Path.frame(Path.near(p))
 	local x = road:PointToObjectSpace(p).X;
 	(part :: BasePart).Size = V3(0.12, size, size);
 	(part :: BasePart).CFrame = road * CFrame.new(x, 0.32, 0) * A(0, 0, pi / 2);
@@ -512,7 +512,7 @@ function Rock.inHand(c: any)
 		local n = math.floor(c.a / 0.05)
 		if c.spray ~= n then
 			c.spray = n
-			local road = Path.frame(Path.START_Z - at.Z).Position.Y
+			local road = Path.frame(Path.near(at)).Position.Y
 			local low = at.Y < road + 12
 			local spot = if low then V3(at.X, road + 1, at.Z) else at
 			Fx.burst(CFrame.new(spot) * A(0.7, 0, 0), 9, { color = how.dust[1], color2 = how.dust[2], size = 4.5, life = 0.7, speed = 40, smoke = not how.glow, glow = if how.glow then 0.6 else nil, spread = 50, gravity = 20 })

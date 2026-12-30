@@ -40,12 +40,27 @@ function Visit.go(y: any, p: Runner, all: { Runner }, track: Walk.Track): Out
 		local far = math.sqrt((x - x0) ^ 2 + (z - z0) ^ 2)
 		return math.clamp(far / 40, 0.85, 1.3), math.max(high + 2, 5 + tall * 0.3)
 	end
+	-- Отрыв и посадка не за один кадр: разгоняется и тормозит за soft секунд. Парящему не от чего оттолкнуться, у него это весь путь.
+	local soft = if track.body.leg == 0 then 9 else 0.08
+	local function smooth(way: (number) -> Acting.Place, a: number, b: number): (number) -> Acting.Place
+		local r = math.min(0.5, soft / (b - a))
+		return function(t: number): Acting.Place
+			local u = (t - a) / (b - a)
+			if u <= 0 or u >= 1 then
+				return way(t)
+			end
+			local v = if u < r then u * u / (2 * r) elseif u > 1 - r then 1 - r - (1 - u) ^ 2 / (2 * r) else u - r / 2
+			local place = way(a + v / (1 - r) * (b - a))
+			place.tau = u
+			return place
+		end
+	end
 	local long, up = leap(track.x, track.z)
 	local from = track.from
-	local come = Acting.path({
+	local come = smooth(Acting.path({
 		{ from - 9, x0, z0, y = y0, yaw = yaw0 }, { from - long - 1, x0, z0, y = y0, yaw = yaw0 }, { from - long - 0.36, x0, z0, y = y0, yaw = 0 }, { from - long, x0, z0, y = y0, yaw = 0 },
 		{ from, track.x, track.z, "leap", how = "leap", high = up, yaw = track.w, sink = 0.34, set = 0.32 }, { from + 9, track.x, track.z, yaw = track.w },
-	})
+	}), from - long, from)
 	local pet = Life.wrap(y, p.rig, track)
 	pet.at = p.at
 	local out: Out = { p = p, rig = p.rig, deck = p.rig.deck, pet = pet, over = nil }
@@ -63,10 +78,10 @@ function Visit.go(y: any, p: Runner, all: { Runner }, track: Walk.Track): Out
 			local time, arc = leap(x, z)
 			local a = last + 0.4 + 0.34 * math.abs(Walk.wrap(math.pi - w))
 			leaves, out.over = last, a + time + 0.85
-			back = Acting.path({
+			back = smooth(Acting.path({
 				{ last, x, z, yaw = w }, { a, x, z, yaw = math.atan2(x - x0, z - z0) }, { a + 0.36, x, z, yaw = math.atan2(x - x0, z - z0) },
 				{ a + 0.36 + time, x0, z0, "leap", how = "leap", high = arc, y = y0, yaw = yaw0, sink = 0.34, set = 0.32 }, { a + 99, x0, z0, y = y0, yaw = yaw0 },
-			})
+			}), a + 0.36, a + 0.36 + time)
 			return (back :: any)(t)
 		end
 		return (back :: any)(t)
