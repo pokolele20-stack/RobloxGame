@@ -198,7 +198,7 @@ function WALK.paw(k, o, l, t)
 	trot(t, b, 0, l.hi, yaw)
 	local c = b + sat - 0.28
 	Lie.perch(k, b + 0.02, b + 0.3, c, c + 0.26, 0.25, 1.6)
-	k:pose(b + 0.1, b + 0.34, c - 0.05, c + 0.2, { chest = 0.18, neck = 0.34, tail = 1, ears = 0.6, shut = 0.7 })
+	k:pose(b + 0.1, b + 0.34, c - 0.05, c + 0.2, { chest = 0.18, neck = 0.34, tail = -0.5, ears = 0.6, shut = 0.7 })
 	k:pose(b + 0.3, b + 0.45, c - 0.25, c, { look = 0.7 * k.dir, tilt = 0.15 * k.dir })
 	k:curve(b + 0.3, c, "whip", function(now: number): number
 		return 0.9 * sin(11 * (now - b)) * hill(now, b + 0.3, b + 0.45, c - 0.15, c)
