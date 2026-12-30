@@ -109,6 +109,16 @@ return {
 				return own * V3(0, MID, face * 0.8)
 			end, "spark", math.floor(8 + 10 * power), 1 + 0.3 * power)
 		end
+		-- Отпрянул. Секретарь отскакивает, не приседая: в приседе его длинная стопа ехала; левиафан поджимает хвост, иначе хлещет им по снегу.
+		local function jolt(at: number, power: number): number
+			if k.s == "dune_secretary" then
+				k:pose(at, at + 0.07, at + 0.3, at + 0.6, { ears = 0.9, neck = 0.24, jaw = -0.45, flash = 0.6, spread = 0.8, beat = 0.5, tail = 0.5 })
+				return Acts.recoil(k, at, 1.3 * power + 0.4)
+			elseif k.s == "astral_leviathan" then
+				k:pose(at, at + 0.1, at + 0.5, at + 1, { pitch = -0.25, tail = -0.4, lift = 0.05 })
+			end
+			return Acts.startle(k, at, power)
+		end
 		-- Дрожит вместе с гонгом.
 		local function hum(a: number, b: number, power: number)
 			for name, amp in { roll = 0.05, tilt = 0.12, chestY = 0.05, look = 0.05 } do
@@ -159,6 +169,9 @@ return {
 			return max(V3(x, 0, z).Magnitude / (k.body.speed * 0.6) * 1.25, 0.25 + turn * max(0.34, 0.8 / k.body.whirl))
 		end
 		local goal = own * V3(0, clamp(k:tip("nose").Y * 0.8, 2.4, MID + 0.6), face * THICK)
+		if k.s == "phoenix" and k.big then -- шея с аршин: клюёт повыше, чтобы горлом не мести снег
+			goal += V3(0, 1, 0)
+		end
 		local nose = if k:has("trunk") then "trunk" else "nose"
 		-- Мелкий йети: ладонь из-за плеча со всего маху. Звон уходит в лапу, из лапы в него: встал на дыбы, лапы вверх, трясётся целиком и плюхается.
 		local function slap(): any
@@ -257,7 +270,7 @@ return {
 			twirl = { on, 1.5 }
 			bom(on, if k.big then 1.2 else 0.8)
 			hum(on + 0.05, on + 0.9, 0.6)
-			local s = Acts.startle(k, on + 0.28, 0.5)
+			local s = jolt(on + 0.28, 0.5)
 			k:look(on + 0.2, "thing", 0.9)
 			k:curve(on + 0.7, on + 1.5, "look", function(now: number): number -- голова ходит за волчком
 				return 0.22 * sin(9 * (now - on)) * hill(now, on + 0.7, on + 0.85, on + 1.3, on + 1.5)
@@ -301,7 +314,7 @@ return {
 				hum(back, back + 0.8, 1)
 			end
 			k:cue(back, "peck", 0.8)
-			local s = Acts.startle(k, back, 0.55)
+			local s = jolt(back, 0.55)
 			k:look(back + 0.1, "thing", 0.9)
 			k:finish(s + 0.45)
 			return Bow.done(k)
@@ -314,13 +327,46 @@ return {
 				return goal + out * (0.45 + 0.12 * sin(16 * now)) + V3(0, 0.6 * sin(3 * (now - ready)), 0)
 			end, 0.8)
 			k:pose(ready, ready + 0.3, ready + 0.7, ready + 0.95, { tilt = 0.32 * k.dir, tail = 0.4, ears = 0.6 })
+			-- Нюхает: солнце от носа чуть качается, шмыг, шмыг, шмыг.
+			for i = 0, 3 do
+				local sniff = ready + 0.02 + 0.26 * i
+				table.insert(hits, { sniff, 0.035, 2.5 })
+				k:cue(sniff, "peck", 0.25)
+			end
+			-- Хвосты веером: f от 0 (вместе) до 1 (солнцем врозь). К удару сложены и убраны назад, чтобы не закрывать диск.
+			local tails = {}
+			for name in k.rig.index do
+				local side = string.match(name, "^Tail%w-([LR])1?$")
+				if side then
+					table.insert(tails, { name, if side == "L" then -1 else 1 })
+				end
+			end
+			local fans: { { number } } = {}
+			k:raw(function(now: number, o: { [string]: Vector3 })
+				local f = 0
+				for _, q in fans do
+					f += q[3] * hill(now, q[1], q[1] + 0.3, q[2] - 0.3, q[2]) * (1 + 0.18 * sin(9 * (now - q[1])))
+				end
+				if abs(f) > 1e-3 then
+					for _, q in tails do
+						o[q[1]] = (o[q[1]] or Vector3.zero) + V3(0, 0, q[2] * 0.42 * f)
+					end
+				end
+			end)
 			local on = Acts.strike(k, ready + 1, goal, yaw, 9, 1.1, "ram")
 			table.insert(hits, { on, 0.5, 0.3 })
 			bom(on, 1.4)
+			table.insert(fans, { on - 0.55, on + 0.15, -0.6 })
+			for i = 1, 3 do -- скребёт лапой перед разбегом
+				k:cue(on - 0.2 - 0.22 * i, "dig", 0.35)
+				table.insert(hits, { on - 0.2 - 0.22 * i, 0.02, 3 })
+			end
+			k:pose(on - 0.4, on - 0.15, on + 0.25, on + 0.6, { tail = -0.55 })
 			local stop = Acts.recoil(k, on + 0.08, 2.6)
-			hum(on, on + 1.7, 1.5)
+			hum(on, on + 1.4, 1.5)
 			-- Слушает: ухо к гонгу, голова ходит за солнцем, лапа поджата и забыта.
-			local cry = max(stop + 0.9, on + 1.9)
+			local cry = max(stop + 0.75, on + 1.35)
+			table.insert(fans, { stop + 0.05, max(k.long - 0.5, cry + 1.7), 1 })
 			k:look(on + 0.6, "", 0)
 			local function listen(a: number, b: number, dir: number)
 				k:curve(a, b, "look", function(now: number): number
@@ -331,6 +377,10 @@ return {
 			listen(stop - 0.1, cry, k.dir)
 			k:move("howl", cry, 1.65, 1)
 			k:cue(cry + 0.45, "howl", 0.9)
+			k:cue(cry - 0.05, "thud", 0.35) -- сел
+			for i = 0, 2 do -- солнце отзывается на вой
+				table.insert(hits, { cry + 0.5 + 0.6 * i, 0.07, 1 })
+			end
 			local gap = clamp(k.long - cry - 1.65 - 1.15 - 0.9, 0.35, 0.8)
 			local next = cry + 1.65 + gap
 			local two = next + 1.15 + home(x, z) < k.full -- пришёл сбоку: домой далеко, хватит одной песни
@@ -341,6 +391,8 @@ return {
 			if two then
 				k:move("howl", next, 1.15, 1)
 				k:cue(next + 0.3, "howl", 0.75)
+				table.insert(hits, { next + 0.35, 0.08, 1 })
+				table.insert(hits, { next + 0.95, 0.08, 1 })
 			end
 			k:pose(cry - 0.2, cry + 0.1, cry + 1.4, cry + 1.7, { B = { 0, 0.1, 0 }, lift = -0.05, pitch = 0.16, hinge = -1, tail = 0.25, shut = 0.8 })
 			if not two then
@@ -362,16 +414,16 @@ return {
 		local power = if how == "peck" then 0.62 else clamp(0.34 + 0.014 * k.h, 0.4, 0.58)
 		table.insert(hits, { on, power })
 		bom(on, 0.7 + power)
-		if k.joke or k.temper == "naughty" or k.temper == "sleepy" or k.temper == "stern" then
+		if (k.joke or k.temper == "naughty" or k.temper == "sleepy" or k.temper == "stern") and not k.air then -- парящий от удара сам отлетает: усы мотылька держали диск на весу
 			-- Засмотрелся: гонг качнулся обратно и стукнул. Полпериода маятника: 0.6 секунды туда, на пути обратно встречает нос.
 			hum(on, on + 0.55, 0.8)
 			k:pose(on + 0.05, on + 0.2, on + 0.45, on + 0.6, { neck = 0.05, tilt = 0.28 * k.dir, ears = 0.6 })
 			if how == "kick" then
-				k:finish(Acts.startle(k, on + 0.72, 1) + 0.35)
+				k:finish(jolt(on + 0.72, 1) + 0.35)
 				return Bow.done(k)
 			end
 			local back = on + 0.64
-			k:touch("nose", back - 0.3, back - 0.03, back + 0.02, back + 0.12, function(now: number): Vector3
+			k:touch(nose, back - 0.3, back - 0.03, back + 0.02, back + 0.12, function(now: number): Vector3
 				return disc(now, y, 0) + out * 0.1
 			end, 0.7)
 			Touch.sound(k, back, "gong", 1, 0.5)
@@ -385,7 +437,7 @@ return {
 			return Bow.done(k)
 		end
 		-- Сам испугался силы удара: отскок, дрожь, потом гордится.
-		local down = if how == "ram" or how == "dash" then Acts.recoil(k, on + 0.07, 1.5 + 0.1 * k.h) elseif how == "kick" then on + 0.3 else Acts.startle(k, on + (if how == "peck" then 0.32 else 0.14), 0.9)
+		local down = if how == "ram" or how == "dash" then Acts.recoil(k, on + 0.07, 1.5 + 0.1 * k.h) elseif how == "kick" then on + 0.3 else jolt(on + (if how == "peck" then 0.32 else 0.14), 0.9)
 		hum(on, on + (if k.kind == "bird" then 2 else 1.4), 1.2)
 		local calm = down + 0.55
 		if k.long - calm > 2.4 then -- время есть: ещё раз, уже смелее
