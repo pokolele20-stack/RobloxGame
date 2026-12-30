@@ -1694,7 +1694,7 @@ local function down(pet: Pet, must: boolean?, sprung: number?, spin: Spin?, go: 
 	if body.leg == 0 or from.Y < 0.25 then -- по снегу шагом, парящий плывёт
 		local turn = abs(Walk.wrap(yawOf(from) - yawOf(home)))
 		if far > 0.05 or turn > 0.05 or abs(d.Y) > 0.05 or pet.go.Magnitude > 0.5 then
-			pet.drop = { t = 0, from = from, fall = 0, sink = 0.15, time = max(0.6, (far + abs(d.Y)) / (body.speed * 0.6) * 1.5, turn * max(0.36, 0.9 / body.whirl) * 1.5), g = G, walk = go or pet.go, spin = spin }
+			pet.drop = { t = 0, from = from, fall = 0, sink = 0.15, time = max(0.6, (far + 0.55 * abs(d.Y)) / (body.speed * 0.6) * 1.5, turn * max(0.36, 0.9 / body.whirl) * 1.5), g = G, walk = go or pet.go, spin = spin }
 			pet.off, pet.turn = Vector3.zero, 0
 		end
 	elseif from.Y > 0.25 or must then

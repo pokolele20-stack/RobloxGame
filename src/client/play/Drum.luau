@@ -77,6 +77,13 @@ local function jumper(k: any, fit: number): any
 		return k:sag(t)
 	end)
 	k:cue(down, "thud", 0.5)
+	if k.s == "phoenix" then -- разворачивается у самой бочки: крылья прижаты, пока не повернулся
+		local s = k:last()
+		if s[3] > 1 and Kit.free(k.info, 0, s[3] + 4.5, s.yaw) then -- и садится дальше: длинный хвост на развороте мёл сквозь бочку
+			s[3] += 4.5
+		end
+		k:pose(down - 0.3, down, down + 1.1, down + 1.4, { fold = 1, beat = -0.5, spread = -0.5 })
+	end
 	k:finish(down + k.body.set * 0.6)
 	return Bow.done(k)
 end
@@ -89,7 +96,7 @@ local function drummer(k: any): any
 	local t = k:notice(true)
 	local tools: { string }
 	if k.kind == "tent" then
-		tools = { "tentAL", "tentAR", "tentBL", "tentBR" }
+		tools = { "tentAL", "tentAR" }
 	elseif k.kind == "hand" and k:has("armL") and k.s ~= "yeti_king" then
 		tools = { "armL", "armR" }
 	elseif k:has("trunk") then
@@ -180,6 +187,7 @@ local function drummer(k: any): any
 			k:pose(q.at - 0.04, q.at + 0.05, q.at + 0.1, q.at + 0.45, { pitch = -0.04, neck = -0.18, lift = -0.015, ears = -0.4, tail = 0.2 })
 		end
 	else
+		local deep = if k.s == "astral_leviathan" then 0.1 * k.h else 0 -- конец пасти ниже подбородка: бьёт им, а не топит его в бочке
 		local width = if #tools > 1 then 1.2 else 0
 		local by: { [string]: { Hit } } = {}
 		for _, q in hits do
@@ -194,9 +202,10 @@ local function drummer(k: any): any
 				k:pose(q.at - 0.12, q.at, q.at + 0.05, q.at + 0.24, { roll = 0.05 * side, neck = -0.1, lift = -0.01 })
 			end
 		end
+		local soft = k.kind == "tent" -- щупальца отходят поднятыми: отпустил бы сразу, прошли бы сквозь бочку
 		for tool, list in by do
 			local first, final = list[1].at, list[#list].at
-			k:touch(tool, first - 0.45, first, final, final + 0.45, function(now: number): Vector3
+			k:touch(tool, if k.air and #tools == 1 then min(first - 0.45, max(t, ready - 0.45)) else first - 0.45, first, final + (if soft then 0.3 else 0), final + (if soft then 1.35 else 0.45), function(now: number): Vector3
 				local up, q = 0.24 * k.h, list[1]
 				for _, one in list do
 					local u = now - one.at
@@ -206,7 +215,7 @@ local function drummer(k: any): any
 				end
 				local u = now - q.at
 				local rise = if u < 0 then 1 - ease((u + 0.13) / 0.13) else ease((u - 0.1) / 0.2)
-				return V3(q.x, TOP - sag(now) + up * min(1, rise), edge.Z)
+				return V3(q.x, TOP - sag(now) + up * min(1, rise) + deep, edge.Z)
 			end, 0.9)
 		end
 	end
@@ -216,7 +225,7 @@ local function drummer(k: any): any
 		k:cue(q.at, "thud", 0.35 + q.amp * 0.5)
 		final = q.at
 	end
-	k:finish(final + 0.45)
+	k:finish(final + (if k.kind == "tent" then 0.3 else 0.45))
 	return Bow.done(k)
 end
 
@@ -759,13 +768,15 @@ local function diver(k: any): any
 	local at = t + 1.3
 	local hits = {}
 	local y = low
+	local nose = k:now(if k:has("chin") then "chin" else "nose")
+	local bend = max(-0.12, min(0.16, (belly.Y - 0.3 - nose.Y) / max(1, belly.Z - nose.Z))) -- пасть ниже брюха: садится, задрав нос, а не пастью в бочку
 	local n = 1
 	while (n == 1 or at < k.full - 1.75) and n <= 5 do
 		table.insert(hits, at)
 		k:glide(at, 0, y, z)
 		k:glide(at + 0.11, 0, y - 0.5, z)
 		k:glide(at + 0.22, 0, y, z)
-		k:pose(at - 0.35, at - 0.06, at, at + 0.2, { pitch = -0.12, tail = 0.4, fold = 0.5 })
+		k:pose(at - 0.35, at - 0.06, at, at + 0.2, { pitch = bend, tail = 0.4, fold = 0.5 })
 		k:pose(at + 0.1, at + 0.26, at + 0.4, at + 0.75, { pitch = 0.22, spread = 1, beat = 0.6, tail = -0.3 })
 		k:cue(at, "thud", 0.6)
 		local rise = 1.8 + 0.7 * min(n, 3)
