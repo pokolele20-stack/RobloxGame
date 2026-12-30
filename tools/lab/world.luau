@@ -69,7 +69,7 @@ local function path(dir: string): any return setmetatable({ _dir = dir }, { __in
 local ReplicatedStorage: any = setmetatable({ Shared = path("src/shared"), Models = Models }, { __index = function(o, k) if k == "WaitForChild" or k == "FindFirstChild" then return function(_, n) return rawget(o, n) end end return nil end })
 local game = { GetService = function(_, n) return if n == "ReplicatedStorage" then ReplicatedStorage elseif n == "Workspace" then Workspace else none end }
 local ENV: any = ({ game = game, workspace = Workspace, Enum = E, Color3 = C3, Instance = { new = function(c, p) local o = new(c) if p then o.Parent = p end return o end }, math = real,
-	task = { spawn = function(f, ...) f(...) end, delay = function() end, wait = function() end, defer = function(f, ...) f(...) end, cancel = function() end }, warn = print, tick = os.clock, require = function(p) return get(p._dir) end })
+	task = { spawn = function(f, ...) f(...) end, delay = function() end, wait = function() end, defer = function(f, ...) f(...) end, cancel = function() end }, warn = function(...) OOPS = OOPS or {} table.insert(OOPS, table.concat({ ... }, " ")) print(...) end, tick = os.clock, require = function(p) return get(p._dir) end })
 for _, name in { "Vector3", "CFrame", "table", "string", "os", "coroutine", "bit32", "buffer", "vector", "utf8", "debug", "print", "error", "assert", "type", "typeof", "next", "pairs", "ipairs", "select", "unpack", "rawget", "rawset", "rawequal", "rawlen", "setmetatable", "getmetatable", "tonumber", "tostring", "pcall", "xpcall", "lab" } do ENV[name] = (getfenv() :: any)[name] end
 ENV._G = {}
 ENV.RaycastParams = { new = function() return {} end }
