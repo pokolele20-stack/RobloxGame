@@ -48,7 +48,7 @@ end
 export type Keep = { was: { [string]: CFrame }, now: { [string]: CFrame }, most: number }
 
 -- Звено цепочки: место кости, поворот родителя, поворот кости сейчас и до касания.
-type Link = { name: string, p: Vector3, up: CFrame, now: CFrame, own: CFrame, hit: boolean }
+type Link = { name: string, p: Vector3, up: CFrame, now: CFrame, own: CFrame, hit: boolean, bent: number } -- bent: сколько всего повёрнуто
 
 -- Полпути от позы до цели. Дугой вокруг корня цепочки, а не по прямой: прямая от поднятой головы к полу идёт сквозь грудь, и шея складывалась вбок.
 local function way(point: Vector3, goal: Vector3, k: number, root: number?, world: (number?) -> CFrame): Vector3
@@ -86,7 +86,7 @@ function Reach.solve(aims: { Aim }, rig: any, pose: { [string]: Vector3 }, root:
 				local node = rig.nodes[i]
 				local r = pose[name] or Vector3.zero
 				local now = CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z)
-				table.insert(links, { name = name, p = world(i).Position, up = if node.parent then world(node.parent).Rotation else CFrame.identity, now = now, own = now, hit = false })
+				table.insert(links, { name = name, p = world(i).Position, up = if node.parent then world(node.parent).Rotation else CFrame.identity, now = now, own = now, hit = false, bent = 0 })
 			end
 		end
 		for pass = 1, 7 do
@@ -104,11 +104,14 @@ function Reach.solve(aims: { Aim }, rig: any, pose: { [string]: Vector3 }, root:
 				local angle = math.atan2(size, a:Dot(b)) * (if pass < 3 then 0.4 elseif pass < 6 then 0.75 else 1) -- сперва гнётся вся цепочка понемногу, потом добирает
 				local up = q.up
 				local turn = CFrame.fromAxisAngle(axis / size, angle)
-				local next = up:Inverse() * turn * up * now
-				local _, far = (q.own:Inverse() * next):ToAxisAngle()
-				if math.abs(far) > aim.most then
-					next = q.own:Lerp(next, aim.most / math.abs(far))
-					turn = up * next * now:Inverse() * up:Inverse()
+				local next = CFrame.fromAxisAngle(up:VectorToObjectSpace(axis / size), angle) * now
+				q.bent += angle
+				if q.bent > aim.most then -- меньше этого предел сгиба не достать, и мерить нечего
+					local _, far = (q.own:Inverse() * next):ToAxisAngle()
+					if math.abs(far) > aim.most then
+						next = q.own:Lerp(next, aim.most / math.abs(far))
+						turn = up * next * now:Inverse() * up:Inverse()
+					end
 				end
 				q.now, q.hit = next, true
 				point = p + turn * a

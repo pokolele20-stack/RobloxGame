@@ -2150,10 +2150,21 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				node.slew = if angle > a.slew * dt then was:Lerp(want, a.slew * dt / angle) else want
 				node.rot = node.slew
 			elseif trails and trails[node] then -- в сцене хвост и тяжёлые крылья отстают, но не щёлкают
-				local want = CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z)
-				local _, angle = (node.rot:Inverse() * want):ToAxisAngle()
 				local most = trails[node] * dt -- у крыла три сустава подряд: кончик идёт втрое быстрее
-				node.rot = if angle > most then node.rot:Lerp(want, most / angle) else want
+				local was, put = rawget(node, "trail"), rawget(node, "trailPut")
+				if was and rawget(node, "last") == rawget(node, "rot") and node.put == put and abs(r.X - was.X) + abs(r.Y - was.Y) + abs(r.Z - was.Z) < most then -- сумма углов меньше предела: щёлкнуть нечему
+					Rig.bend(node, r)
+					node.trail, node.trailPut = r, node.put
+				else
+					local want = CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z)
+					local _, angle = (node.rot:Inverse() * want):ToAxisAngle()
+					if angle > most then
+						node.rot, node.trail = node.rot:Lerp(want, most / angle), nil
+					else
+						Rig.bend(node, r)
+						node.trail, node.trailPut = r, node.put
+					end
+				end
 			elseif joints and joints[node.name] then
 				-- Суставы ног не щёлкают: резкий поворот за один кадр растягивается на два-три.
 				node.rot = node.rot:Lerp(CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z), soften)
