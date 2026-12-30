@@ -1530,6 +1530,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	end
 	local busy = if act and act.soft and (act.grip or aims or after) then held(act, legs, nodes, rig.index) else nil
 	local sunk, rose = a.dip or 0, a.raise or 0
+	local lying = act ~= nil and (act.lie or 0) > 0.4 -- туловище на опоре: вес не на лапах, и лапы его не поднимают
 	-- Во дворе морда, ушедшая в снег (роет, спит), приподнимается сама: иначе весь зверь взлетал с лап.
 	local soft = act ~= nil and act.soft == true
 	local nod, bow = (a.nod or 0) * exp(-dt * 7), {}
@@ -1582,10 +1583,13 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				continue
 			end
 			local f = l.step
-			local lean = if hunt then f.Z else max(f.Z * (1 - 0.35 * l.high) - f.Y * 0.75 * l.high, -l.steep)
+			local lean = if hunt then f.Z else max(f.Z * (1 - 0.35 * l.high) - f.Y * 0.75 * l.high, -l.steep - (if act and act.soft then 2 * (act.lie or 0) else 0))
 			-- Повёрнутая ступня катится через носок или пятку: щиколотка поднимается, носок не уходит в землю.
 			local toe, heel = l.toe, l.heel
 			local roll = if lean < 0 then -toe * (1 - cos(lean)) else heel * (1 - cos(lean))
+			if act and act.soft and act.lie then -- лежачий на носок не опирается: ступня просто тянется назад
+				roll *= 1 - act.lie
+			end
 			local rise = l.a.Y * cos(lean) + max(-toe * sin(lean), heel * sin(lean), 0)
 			local knuckle = l.a.Y * cos(lean)
 			if act and act.soft and (l :: any).edge and lean ~= 0 and not hunt then -- точно по точкам стопы: по длине копыта от сустава оно висело над снегом
@@ -1673,6 +1677,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			end
 			local goal = base:PointToObjectSpace(aim) + home - l.h
 			local top = -max(0.3 * (l.h.Y - l.a.Y), 0.85 * abs(l.l1 - l.l2))
+			if act and act.soft then -- лёг или сел: таз у самого снега, ступня лежит вровень с ним, а не под ним
+				top *= 1 - 0.95 * min(1, (act.lie or 0) * 1.5)
+			end
 			l.tight = goal.Y > top -- корпус присел ниже поднятой лапы: колено сложено до предела, выше стопа не поднимется
 			goal = Vector3.new(goal.X, min(goal.Y, top), goal.Z)
 			-- Нога отведена вбок: в своей плоскости она длиннее, чем высота таза.
@@ -1729,7 +1736,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				local bx, by = base:ToOrientation()
 				-- Корпус в крене, а ступня лежит на земле всей подошвой.
 				local flat = lean - (bx + body.Y) * hold
-				local turn = clamp((flat - a1 - a2 + pi) % TAU - pi, -1.6, 1.6) -- без целых оборотов: иначе стопа на кадр выворачивалась вверх
+				local turn = clamp((flat - a1 - a2 + pi) % TAU - pi, if act and act.lie then -2.3 else -1.6, 1.6) -- без целых оборотов: иначе стопа на кадр выворачивалась вверх
 				if act and act.twist[l.name] then -- тело повернулось, а ступня смотрит туда, куда её поставили
 					x, y, z = (CFrame.Angles(turn - flat, 0, 0) * CFrame.Angles(0, (act.twist[l.name] - twist - (if act.soft then by else 0)) * hold, 0) * CFrame.Angles(0, 0, -out - body.Z * hold) * CFrame.Angles(flat, 0, 0)):ToOrientation()
 				else -- то же без разворота, сразу в углах: X на turn - flat, Z на крен, X на flat
@@ -1887,23 +1894,27 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				end
 				if knee then -- во дворе колено чуть тонет, зато остальные лапы не отрываются
 					low += 0.02 * h
-				elseif not firm then
-					hard = max(hard, -low - (if act and act.soft and g.beard then 0.1 * h else 0))
+				elseif not firm and not (lying and leg) then
+					hard = max(hard, -low - (if lying then 0.2 else 0) - (if act and act.soft and g.beard then 0.1 * h else 0))
 				end
 				if still and leg and leg.tight then
 					room = min(room, low)
 				end
-				if leg and (post or not (leg.tight and low < 0)) then
+				if leg and (post or lying or not (leg.tight and low < 0)) then
 					if low < 0 or pass == 1 then
 						leg.held = if low < 0 then 0 else min((leg.held or 1) + dt / 3, 1)
 						leg.up = clamp(leg.up - (if low < 0 then low else min(leg.up * (if act and act.soft then 1 - exp(-dt * (if leg.bones[3] == "" then 40 else 14)) else relax), max(0, low - loose)) * (if still then (leg.held :: number) ^ 2 else 1)), 0, (if haul and leg.bones[3] ~= "" then 0.03 else 0.3) * h) -- в тяге стопа уже рассчитана, поправка складывала бы ногу
 					end
+				elseif lying and knee then -- лежит на брюхе: колено мнёт снег, туловище от него не поднимается
+					room = min(room, max(0, low + 0.08 * h))
 				elseif firm then
 					if not g.beard then -- шерсть на брюхе и борода чиркают по снегу, тело из-за них не подскакивает
 						room = min(room, low + 0.045 * h)
 					end
 				elseif act and act.soft and g.beard then -- борода ложится на вещь и на снег, зверя она не поднимает
 					room = min(room, low + 0.1 * h)
+				elseif lying and not leg then -- шерсть и бока чуть мнутся
+					room = min(room, low + 0.2)
 				else
 					room = min(room, if low < 0 and not leg and not knee and g.shin then low * 2 else low) -- подъём корпуса двигает колено вполовину
 				end

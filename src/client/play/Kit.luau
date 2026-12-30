@@ -416,9 +416,43 @@ end
 function K:lie(a: number, b: number, c: number, d: number)
 	table.insert(self.lies, { a, b, c, d })
 end
--- lift позы, с которым брюхо ложится на опору.
-function K:low(gap: number?): number
-	return -max(0.3 * self.len, self:tip("belly").Y - (gap or 0.12)) / self.h
+-- Поза корпуса, с которой он лежит на опоре: туловище касается её и грудью, и тазом. pitch задан: сидит с таким наклоном, касается самой нижней точкой.
+-- Возвращает { pitch, lift, hinge }: ноги к ней каждая сцена кладёт сама. gap: на сколько выше опоры (в соломе меньше нуля).
+function K:bed(pitch: number?, hinge: number?, gap: number?): { [string]: number }
+	local p, list = (Points :: any)[self.s], {}
+	local home = self.rig.nodes[self.rig.index.Body].home
+	for i = 1, 6 do
+		local q = p["bed" .. i]
+		if q then
+			table.insert(list, home + V3(0, q[3], q[4]) * self.rig.scale)
+		end
+	end
+	local mid = self.foot.mid
+	local tilt = pitch
+	if not tilt then -- звено огибающей под серединой лап
+		tilt = 0
+		for i = 2, #list do
+			local a, b = list[i - 1], list[i]
+			if a.Z <= mid and b.Z >= mid then
+				tilt = clamp(math.atan2(b.Y - a.Y, b.Z - a.Z), -0.4, 0.4)
+			end
+		end
+	end
+	local t = tilt :: number
+	local ends, count = { 0, 0 }, { 0, 0 } -- ось та же, что в Acting.pose
+	for _, l in self.legs do
+		local i = if l.front then 1 else 2
+		ends[i] += l.h.Z
+		count[i] += 1
+	end
+	local back = ends[2] / max(1, count[2])
+	local front = if count[1] > 0 then ends[1] / count[1] else back
+	local axis = V3(0, if #self.legs > 0 then self.legs[1].h.Y * 0.9 else 0.35 * self.h, (front + back) / 2 + (front - back) / 2 * (hinge or 0))
+	local low = 1e9
+	for _, q in list do
+		low = min(low, (A(t, 0, 0) * (q - axis) + axis).Y)
+	end
+	return { pitch = t, lift = ((gap or -0.12) - low) / self.h, hinge = hinge or 0 }
 end
 -- Свои углы костей: f(t, out).
 function K:raw(f: (number, { [string]: Vector3 }) -> ())
