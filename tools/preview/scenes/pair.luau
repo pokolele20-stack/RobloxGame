@@ -2,7 +2,7 @@
 -- hop: друг сам прыгает на хранителя, его глазами, с _me глазами каюра. bail_<мир>_<сани>[_two|_near|_guest]: каюр спрыгивает: один, с другом, хранитель рядом, глазами друга.
 -- Ещё в имени: _side, _right, _near, _top это камера сбоку, с другого бока, вплотную к другу и сверху; _f24, _f60 столько шагов в секунду.
 -- foe_<мир>_<сани>_<face|wide|miss|late>[_me]: хранитель кидает глыбу, друг отбивает точно, вбок, рано и никак. Ещё _side, _right сбоку, _near вплотную.
--- trio_<мир>_<сани>_<me|rear|tail>_<start|ride|bump|chase|catch|bo|hill|gone>[_side|_close]: третий на ватрушке глазами каюра, друга сзади и его самого. Монеты ловит сам, bump: налетает на препятствия.
+-- trio_<мир>_<сани>_<me|rear|tail>_<start|ride|bump|chase|catch|bo|hill|gone|trip|miss>[_side|_close]: третий на ватрушке глазами каюра, друга сзади и его самого. Монеты ловит сам, bump: налетает на препятствия.
 -- turn_<мир>_<сани>_<good|late>[_left][_num][_side|_top|_near|_back]: крутой поворот с двумя друзьями. good: нажал вовремя, late: проспал. _left: первый изгиб влево, _phone: экран телефона.
 -- _tall, _low, _old (R6), _anim (AnimationConstraint), _gear (шляпа и рюкзак): тело обоих.
 -- _big: в упряжке самые крупные.
@@ -744,6 +744,29 @@ else
 		local function each() if not first then feed() end trap() pilot() if how == "gone" and clock > 9 and Tube.on() and not first then on["Tow.Off"]() end end
 		local lead = if how == "chase" then 22 else 75
 		local before, long = if how == "start" then 0 else 7, if how == "start" then 7 elseif how == "hill" then 11 elseif how == "bo" then 13 else 8
+		-- trip: подсечка через 0,6 с после начала записи, miss: хранитель перешагнул. Дорога впереди ровная и пустая от сцен.
+		local Tow, Track = require(game.ReplicatedStorage.Shared.Tow), require(game.ReplicatedStorage.Shared.Track)
+		local function hunt(rec, tail)
+			for k = 1, 60 * FPS do if Tow.open(s) and s.d > 900 and not Hills.over(s.d - 60, s.d + 700) and not Track.turnOver(s.seed, s.d - 60, s.d + 700) and not Track.forkOver(s.seed, s.d, s.d + 700) then break end each() step() if k % 12 == 0 then task.wait() end end
+			local gap = tonumber(string.match("--ARG", "lead(%d+)") or "34")
+			local hit, sent, told = how == "trip", false, false
+			go(1.6, false, function(q) each() hold = 75 - (75 - gap) * math.min(1, q / 1.4) end)
+			go(4, rec, function(q)
+				each()
+				if q > 0.6 and not sent then
+					sent = true
+					if tail then Tube.charge = 36 PairView.trip() else on["Tow.Trip"](hit) end
+				end
+				if q > 0.8 and not told then told = true if tail then on["Tow.Trip"](hit, 24) elseif hit and not rec then on["Pair.Help"](Sim.TRIP) end end
+				if hit and q > 1 then hold = gap + 10 * math.min(1, q - 1) end
+				if rec and table.find(arg, "num") then
+					local rig, t, tube, b = Guard.rig, mod("Trip").tube(), Rig.root:FindFirstChild("hill_tube2"), party3().frame.Position
+					local function at(p) return string.format("%.2f,%.2f,%.2f", p.X - Path3.frame(Path3.START_Z - p.Z, 0).X, p.Y - Path3.frame(Path3.START_Z - p.Z, 0).Y, p.Z - b.Z) end
+					local list = {} for name in rig.index do local c = rig:node(name) table.insert(list, name .. "=" .. at(c.Position)) end
+					print("NUM", string.format("%.3f", q), "sled", at(b), "v", string.format("%.1f", s.v), "tube", at(tube:GetPivot().Position), "snare", if t then string.format("%.3f %.2f %.2f %s %s", t.t, t.px, t.pz, tostring(t.held), tostring(t.slip)) else "-", table.concat(list, " "))
+				end
+			end)
+		end
 		local function pass(rec, drive, tail)
 			mine.Head.Transparency = 0
 			if how == "start" then
@@ -755,6 +778,7 @@ else
 			end
 			begin(drive, tail) hold = if how == "chase" then 70 else lead
 			go(before, false, each)
+			if how == "trip" or how == "miss" then hunt(rec, tail) return end
 			if how == "chase" then go(1, rec, function(q) each() hold = 70 - 48 * math.min(1, q) end) end
 			if how == "catch" or how == "bo" then
 				for k = 1, 900 do each() if s.caught or s.lead < 6 and zone == 1 then break end step() if k % 12 == 0 then task.wait() end end

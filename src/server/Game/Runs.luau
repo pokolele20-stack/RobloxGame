@@ -363,7 +363,7 @@ Runs.take = take
 function Runs.lane(sim: Sim.State): Run
 	return {
 		seed = sim.seed, started = 0, stats = sim.stats, intro = false, event = 0, freeUsed = true, revives = 0, window = 0, asked = false, called = {},
-		sim = sim, gift = false, next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = {}, mark = 1, dug = {}, help = table.create(10, 0), aid = 0, swap = 0, away = nil, good = 0, own = zero(0), base = zero(0), loan = nil,
+		sim = sim, gift = false, next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = {}, mark = 1, dug = {}, help = table.create(Sim.TRIP, 0), aid = 0, swap = 0, away = nil, good = 0, own = zero(0), base = zero(0), loan = nil,
 	}
 end
 
@@ -573,7 +573,7 @@ local function start(player: Player, home: number?, pal: Player?): Net.Result
 		seed = seed, started = math.max(Runs.now(), rest[player] or 0), stats = stats, intro = intro,
 		event = if event > os.time() then event else 0, freeUsed = false, revives = 0, window = P.window(), asked = false, called = {},
 		sim = Sim.new(seed, stats, intro, done, home, open, calm, learn), gift = not (data.Settings.l_mush or data.Settings.gift),
-		next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = marks, mark = 1, dug = {}, help = table.create(10, 0), aid = 0,
+		next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = marks, mark = 1, dug = {}, help = table.create(Sim.TRIP, 0), aid = 0,
 		swap = 0, away = nil, good = 0, own = zero(Balance.startAt(home :: number)), base = zero(0), loan = nil,
 	}
 	if pal and not intro then

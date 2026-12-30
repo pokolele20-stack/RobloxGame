@@ -18,6 +18,7 @@ local Animator = require(script.Parent.Animator)
 local TrackView = require(script.Parent.TrackView)
 local HillView = require(script.Parent.HillView)
 local Trap = require(script.Parent.Trap)
+local Trip = require(script.Parent.Trip)
 local Alive = require(script.Parent.Alive)
 local Party = require(script.Parent.Party)
 local Hatch = require(script.Parent.Hatch)
@@ -1110,7 +1111,9 @@ local function camera(dt: number, s: Sim.State)
 		look.x += 0.4 * off * room
 		look.d -= 12 * room
 	end
-	pos.x += (Guard.keepOff(pos.d, pos.x) - pos.x) * (1 - staged)
+	if not (PairView.tail and Trip.on()) then -- в подсечке хранитель перелетает на другой бок, свою камеру она ставит сама
+		pos.x += (Guard.keepOff(pos.d, pos.x) - pos.x) * (1 - staged)
+	end
 	pos.d -= 5 * staged
 	look.x += 9 * Guard.side * staged -- морде нужно место с её стороны, сани чуть отходят в другую
 	local wantFov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + danger * 14 + (if s.nitro > 0 then 14 elseif s.boost > 0 then 7 elseif s.spry then 4 else 0)
@@ -1146,6 +1149,9 @@ local function camera(dt: number, s: Sim.State)
 	look.d -= 17 * bend
 	look.y += 4.5 * bend
 	wantFov += 5 * bend
+	if PairView.tail then
+		wantFov = Trip.view(dt, s, phase == "ride" and not Hills.over(s.d - 40, s.d + 60), pos, look, wantFov)
+	end
 	-- Под воротами мира камера ныряет: у них низкая перекладина.
 	for i = 2, #Zones.list do
 		local near = 1 - math.clamp((math.abs(s.d + pos.d - Zones.list[i].start) - 22) / 40, 0, 1)
@@ -1667,6 +1673,7 @@ function RunView.update(dt: number)
 	Trace.update(dt, party, s.zone, s.air)
 	frost(dt, s, phase == "ride" and not Guard.halt and PairView.still())
 	camera(dt, s)
+	Trip.tick(dt)
 	if phase == "caught" and asked >= 0 then
 		Rescue.tease(real, clock - asked)
 	end

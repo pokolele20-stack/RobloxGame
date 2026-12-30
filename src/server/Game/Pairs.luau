@@ -308,9 +308,9 @@ function Pairs.Init()
 		local pair = pairs[driver]
 		return if pair and not pair.gone then { driver, pair.guest } else { driver }
 	end
-	Tows.boost = function(driver: Player)
+	Tows.boost = function(driver: Player, kind: number)
 		local pair = pairs[driver]
-		Push("Pair.Help"):Fire(if pair then pair.wheel else driver, Sim.TOW)
+		Push("Pair.Help"):Fire(if pair then pair.wheel else driver, kind)
 	end
 	for _, name in { "Pair.Start", "Pair.Go", "Pair.Tape", "Pair.Thrown", "Pair.Help", "Pair.Called", "Pair.Off", "Pair.End", "Pair.Save", "Pair.Swap", "Pair.Wheel", "Pair.Pet" } do
 		Push(name)
