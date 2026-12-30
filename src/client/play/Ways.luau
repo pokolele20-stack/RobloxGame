@@ -96,7 +96,7 @@ local JOY: { [string]: (any, number, number) -> () } = {
 }
 -- Крупному одних ушей мало, со стороны он просто стоит: всем телом с боку на бок, парящий вверх-вниз.
 local function bulk(k: any, a: number, z: number, w: number)
-	if k.big then
+	if k.big or k.air then
 		wave(k, a, z, "neck", 0.1, w)
 		wave(k, a, z, if k.air or #k.legs == 0 then "lift" else "shift", 0.032, w)
 	end

@@ -138,9 +138,14 @@ local function pick(k: any): number
 	end
 	return if one.Z > two.Z then 1 else 3
 end
+-- Подошёл почти прямо к торцу: между ним и рыбой столб.
+local function post(k: any): boolean
+	local _, yaw = face(k, 2)
+	return abs(yaw) < 0.3 and abs((k.thing:VectorToWorldSpace(V3(0, 0, 1))).Z) < 0.4
+end
 -- Как дотянуться до высоты y: наклон и сколько от тела до точки.
 local function reach(k: any, points: { string }, y: number, soft: number?): (any, number)
-	local z = k:at(0, 0, 0).Z + 1
+	local z = if abs((k.thing:VectorToWorldSpace(V3(0, 0, 1))).Z) < 0.4 then (k.thing * PIN[pick(k)]).Z + 1 else k:at(0, 0, 0).Z + 1
 	local plan = Craft.best(k, points, V3(0, y, z), soft)
 	return plan, plan.z - z
 end
@@ -315,7 +320,7 @@ local function swing(k: any, b: any, count: number): any
 		k:cue(grab + beat * (j - 0.5), "gust", 0.45)
 		k:cue(grab + beat * j, "yip", 0.4)
 	end
-	local land = k:leap(off - k.body.sink, 0, max(from[3], (F * V3(0, 0, 1.5 - mouth.Z)).Z), 0, high + 1.2 + 0.08 * k.h, 0)
+	local land = k:leap(off - k.body.sink, 0, max(from[3], (F * V3(0, 0, 1.5 - mouth.Z)).Z) + (if post(k) or abs(from[2]) > 1 then 0.28 * k.h else 0), 0, high + 1.2 + 0.08 * k.h, 0)
 	drop = land
 	k:cue(off, "toss", 1)
 	k:cue(land, "thud", 0.7)
@@ -359,8 +364,9 @@ function SCENE.hoof(k, b)
 	b:spray(go, fu + 0.4, 0.25, F * V3(0, 5, 0.6), 2, "steam", { color = Color3.fromHex("A9D67A"), color2 = Color3.fromHex("7FB052"), size = 0.9, speed = 4 }) -- душок
 	k:pose(fu - 0.05, fu + 0.1, fu + 0.35, fu + 0.55, { look = 0.55 * k.dir, neck = 0.18, shut = 1, ears = -0.8, jaw = -0.3 }) -- фу
 	k:cue(fu, "yip", 0.6)
+	local butt = k.thing * V3(PIN[i].X + 0.75 * math.sign(PIN[i].X), 3.8, 0)
 	Craft.lay(k, "brow", plan, h - 0.32, h, h + 0.03, h + 0.3, function(now: number): Vector3
-		return where(min(now, h), i, 0.55, n * 0.5)
+		return if post(k) then butt else where(min(now, h), i, 0.55, n * 0.5) -- с торца бодает столб: рыбы и закрутились
 	end, 1)
 	k:pose(h - 0.4, h - 0.16, h - 0.12, h, { slide = 0.06, neck = 0.1 })
 	k:cue(h, "peck", 1.2)
@@ -387,7 +393,8 @@ function SCENE.heavy(k, b)
 	local t = 0.6 * Craft.notice(k)
 	local point = if k.s == "yeti_king" then nil elseif k:has("trunk") then "trunk" else "nose"
 	local plan, far = reach(k, { point or "nose" }, 3)
-	local go, F = come(k, t, 2, 0.5, plan.y, if point then 0.4 + far else nil)
+	local mid = if post(k) then pick(k) else 2
+	local go, F = come(k, t, mid, 0.5, plan.y, if point then 0.4 + far else nil)
 	local n = side(F)
 	local h = go + 0.55
 	local down = h + 0.85
@@ -395,10 +402,10 @@ function SCENE.heavy(k, b)
 	local where = alive(k, b, { from = h, hits = { { 0, snap + 0.05, 0.3 } }, loops = { { 1, snap + 0.02, 1, 0.75 }, { 3, snap + 0.06, 1, 0.8 } }, press = function(now: number): number
 		return if now < snap then 0.34 * ease((now - h) / (down - h)) else 0.34 * exp(-4.2 * (now - snap)) * cos((now - snap) * 17)
 	end, pull = function(j: number, now: number): (Vector3?, number, number)
-		return n, if j == 2 then 0.25 * hill(now, h, down, snap, snap + 0.1) else 0, 1 + (if j == 2 then 0.15 * hill(now, h, down, snap, snap + 0.1) else 0)
+		return n, if j == mid then (if mid == 2 then 0.25 else 0.4) * hill(now, h, down, snap, snap + 0.1) else 0, 1 + (if j == mid then 0.15 * hill(now, h, down, snap, snap + 0.1) else 0)
 	end })
 	local function grab(now: number): Vector3
-		return where(min(now, snap), 2, 0.55, n * 0.4)
+		return where(min(now, snap), mid, 0.55, n * 0.4)
 	end
 	if point then
 		Craft.lay(k, point, plan, h - 0.4, h, snap, snap + 0.25, grab, 1.1)
@@ -604,8 +611,10 @@ function SCENE.fly(k, b)
 	local pin = k.thing * PIN[w]
 	local sign = if (pin - k.thing * PIN[2]):Dot(across) > 0 then -1 else 1
 	local yaw = s.yaw + (if ends(k) then 0 else 0.87 * sign) -- вполоборота: рыбу и поцелуй видно
-	local nose = k:now("nose")
-	local lip = pin + V3(0, -LONG * 0.42, 0) + n * 0.45
+	local lips = if k.s == "frost_narwhal" then "chin" else "nose" -- у нарвала дальше всех рог, а не губы
+	local nose = k:now(lips)
+	local share = clamp((pin.Y - max(nose.Y, 0.3)) / LONG, 0.08, 0.85) -- целует там, где у него нос: ниже снега не опуститься
+	local lip = pin + V3(0, -LONG * share, 0) + n * 0.45
 	local function spot(gap: number): Vector3
 		local p = lip - A(0, yaw, 0) * (nose + V3(0, 0, -gap))
 		return V3(p.X, max(0, p.Y), p.Z)
@@ -615,7 +624,7 @@ function SCENE.fly(k, b)
 	local off = kiss + 0.75
 	local far = 0.7 + 0.05 * k.h
 	local smack = off + 0.85
-	local at = asin(clamp((far + 0.3) / (LONG * 0.42), 0.2, 0.95))
+	local at = asin(clamp((far + 0.3) / (LONG * max(0.4, share)), 0.2, 0.95))
 	for _, q in { { near, 0.55 }, { kiss, 0 }, { kiss + 0.4, 0 }, { off, far }, { smack, far } } do
 		local p = spot(q[2])
 		k:glide(q[1], p.X, p.Y, p.Z, yaw)
@@ -629,8 +638,8 @@ function SCENE.fly(k, b)
 	end })
 	k:look(go, "", 0)
 	k:pose(near - 0.3, near, kiss + 0.35, off, { neck = 0.04, tail = 0.3, spread = 0.3 })
-	k:touch("nose", kiss - 0.3, kiss, kiss + 0.38, off, function(now: number): Vector3
-		return where(now, w, 0.42, n * 0.45)
+	k:touch(lips, kiss - 0.3, kiss, kiss + 0.38, off, function(now: number): Vector3
+		return where(now, w, share, n * 0.45)
 	end, 0.8)
 	k:pose(kiss - 0.12, kiss - 0.02, kiss + 0.38, kiss + 0.6, { shut = 1, ears = 0.6, fold = 0.4 })
 	k:cue(kiss, "chomp", 0.6)
@@ -641,7 +650,7 @@ function SCENE.fly(k, b)
 	k:pose(off, off + 0.2, smack - 0.2, smack, { tilt = 0.3 * sign, ears = 0.8, tail = 0.5 }) -- ну как?
 	k:look(off + 0.1, "owner", 0.5)
 	k:look(smack - 0.4, "", 0)
-	k:cue(smack - 0.15, "gust", 0.4)
+	k:cue(smack - 0.52, "gust", 0.4)
 	k:cue(smack, "peck", 1.4)
 	k:cue(smack + 0.03, "yip", 1)
 	b:burst(smack, function()
@@ -649,14 +658,25 @@ function SCENE.fly(k, b)
 	end, 16, "water", { speed = 13, spread = 130 })
 	k:pose(smack - 0.01, smack + 0.07, smack + 0.25, smack + 0.7, { neck = 0.2, look = 0.5 * sign, tilt = 0.3 * sign, shut = 1, ears = -1, jaw = -0.4, spread = 1 })
 	local rest = F * V3(0, 0, 1.4 + 0.16 * k.h - k:tip("nose").Z)
-	local high = max(0.18 * k.h, Craft.clear(k) * 0.6)
-	k:glide(smack + 0.5, 0.5 * (rest.X + k:last()[2]), high, max(rest.Z, k:last()[3] + 0.15 * k.h), yaw * 0.6)
-	k:glide(smack + 1.15, 0, 0, max(rest.Z, 0), 0)
-	Craft.roll(k, smack + 0.05, smack + 0.85, sign)
+	local clear = Craft.clear(k)
+	local tumble = clear < 5 and k.h < 8.5 -- длинному кувыркаться негде: его просто сносит назад и качает
+	local high = if tumble then max(0.18 * k.h, clear) else 0.14 * k.h
+	local was = k:last()
+	local back_ = max(rest.Z, 0, was[3])
+	local up = smack + clamp(0.27 * math.sqrt(V3(was[2] * 0.5, high - was.y, back_ - was[3]).Magnitude), 0.5, 1)
+	k:glide(up, 0.5 * was[2], high, back_, yaw * 0.5)
+	k:glide(up + clamp(0.3 * math.sqrt(high), 0.6, 1.1), 0, 0, back_, 0)
+	if tumble then
+		Craft.roll(k, up - 0.4, up + 0.35, sign)
+	else
+		k:curve(smack, up + 0.7, "roll", function(now: number): number
+			return 0.4 * sign * exp(-2.2 * (now - smack)) * sin((now - smack) * 9) * hill(now, smack, smack + 0.1, up + 0.4, up + 0.7)
+		end)
+	end
 	k:cue(smack + 0.5, "gust", 0.5)
 	k:look(smack + 0.9, "owner", 0.8)
-	Ways.joy(k, smack + 1, smack + 1.6)
-	return Ways.shed(k, b, smack + 1.2)
+	Ways.joy(k, up + 0.6, up + 1.2)
+	return Ways.shed(k, b, up + 1)
 end
 
 -- Щупальца жонглируют рыбёшками: одна, две, три, и все по очереди в рот. Рыбы на верёвке крутятся в восторге.
