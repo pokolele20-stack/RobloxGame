@@ -487,12 +487,12 @@ local function ten(k: any): any?
 end
 
 -- Сбоку: толкает столб, руки наверху хлопают всё громче, на третий раз с них съезжает снег прямо на голову.
-local function knock(k: any): any?
+local function knock(k: any, far: boolean?): any?
 	local o = arch(k)
 	local h = k.h
 	local by = o.c + o.out * (POST + 0.9 * k.body.nose)
-	local loud = false
-	if not Acts.near(k, by.X, by.Z, 3) then
+	local loud = far or false
+	if not loud and not Acts.near(k, by.X, by.Z, 3) then
 		if not k.big then
 			return nil
 		end
@@ -604,6 +604,9 @@ return {
 			if scene then
 				return scene
 			end
+		end
+		if k.big and k.s == "void_tarasque" then -- такой туше бежать к столбу незачем: топнул, и арка подскочила
+			return knock(k, true)
 		end
 		return ten(k) or knock(k) or party(k)
 	end),
