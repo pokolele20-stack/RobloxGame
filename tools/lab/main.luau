@@ -944,7 +944,9 @@ elseif mode == "reach" then -- размах зверя в сцене каждо�
 elseif mode == "trip" then -- куда зверь уходит от своего места за сцену в пустом дворе: ломаная из поз для плана (tools/lab/trip.py). trip <вещь> <зверь> [стороны|all] [shut]
 	W.mod("play/Kit").safe = function() return true end -- нужен полный ход, забор здесь ни при чём
 	local build = Play.act -- shut: тесная сцена, ей места вокруг нет совсем
-	Play.act = function(info) info.shut = arg[5] == "shut" return build(info) end
+	W.mod("play/Kit").breathe = function() end -- строит в один присест: по часам на занятой машине сцена не успевает
+	local GOT
+	Play.act = function(info) info.shut = arg[5] == "shut" local scene = build(info) GOT = scene ~= nil return scene end
 	for _, s in pick(species, WHO) do
 		for _, id in pick(Decor.order, WHAT) do
 			local all = {}
@@ -956,6 +958,7 @@ elseif mode == "trip" then -- куда зверь уходит от своего
 				local ok, why = pcall(run, id, s, false, tonumber(side), 0, function(t, pet, item, long)
 					if t < 0 then return end
 					local scene = pet.doing and pet.doing.scene
+					if t > 0.3 and not GOT then row ..= "нет" return false end
 					if not scene then return if t > 0.4 then false else nil end
 					if not scene.path then return false end
 					local at = {}

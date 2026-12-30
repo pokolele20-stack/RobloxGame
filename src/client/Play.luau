@@ -110,6 +110,7 @@ local function guard(info: Info, scene: any)
 end
 -- 1 полная сцена, 2 тесная, 3 простая: сколько каких вышло, для tools/lab.
 Play.count = { 0, 0, 0 }
+Play.KNOWN = { chief = 671, guard = 671, imp = 669 } -- с этим зерном tools/lab мерил ход сцен для плана
 function Play.act(info: Info): Scene?
 	local build = if info.thing then SCENES[info.thing.id] else nil
 	if not build or info.long < 3.4 then -- за три секунды сцену не сыграть
@@ -133,9 +134,8 @@ function Play.act(info: Info): Scene?
 		return scene
 	end
 	local scene, kind = make(), 1
-	local seed = info.seed
-	for try = 1, 3 do -- кого-то задел бы: играет её иначе, потом тесной, а не влезла ни одна, просто посмотрит
-		if not scene or Kit.safe(info, scene) then
+	for try = 1, 3 do -- кого-то задел бы: играет ту, чей ход знает план (Trips), потом её же тесной, а не влезла ни одна, просто посмотрит
+		if scene and Kit.safe(info, scene) then
 			break
 		end
 		scene = nil
@@ -143,7 +143,7 @@ function Play.act(info: Info): Scene?
 			break
 		end
 		kind = try
-		info.seed = seed + try * 7919
+		info.seed = Play.KNOWN[(info.pet :: any).kind] or 671
 		;(info :: any).shut = try == 2
 		scene = make()
 	end

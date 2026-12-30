@@ -1457,7 +1457,7 @@ end
 
 -- Куда зверь уходит от своего места за сцену: позы { вбок, назад, поворот, вверх } от места, где встал. Замер лежит у сервера (Game/Trips), way: с какой стороны, в осях вещи.
 -- Две сцены: полная и тесная, которую экран берёт, когда полная кого-то заденет.
-Walk.trip = function(_s: string, _id: string, _way: number, _k: number): ({ Point }, { Point })
+Walk.trip = function(_s: string, _id: string, _way: number, _k: number): ({ Point }?, { Point }?) -- nil: такой сцены у него нет
 	return {}, {}
 end
 -- Те же позы на дворе, и какая из двух сцен влезает: 2 тесная, она самая верная, 1 только полная, 0 никакая.
@@ -1466,16 +1466,17 @@ local function journey(F: Field, a: { s: string, k: number }, t: Decor.Thing, x:
 	local pose = Reach.of(a.s, "stand", a.k)
 	local first: { Point } = {}
 	local full, tight = Walk.trip(a.s, t.id, (yaw - t.r * pi / 2) % TAU, a.k)
-	for i, way in { tight, full } do
-		local out: { Point }, ok = {}, true
-		for n, p in way do
+	for i = 1, 2 do
+		local way = if i == 1 then tight else full
+		local out: { Point }, ok = {}, way ~= nil
+		for n, p in way or {} do
 			out[n] = { x + c * p[1] + s * p[2], z - s * p[1] + c * p[2], yaw + p[3], p[4] }
 			ok = ok and roomy(F, pose, out[n][1], out[n][2], out[n][3], t, p[4], 0.35)
 		end
 		if ok then
 			return out, 3 - i
 		end
-		first = if i == 1 then out else first
+		first = if #first == 0 then out else first
 	end
 	return first, 0
 end
@@ -1549,7 +1550,7 @@ local function stand(F: Field, a: { s: string, k: number, body: Body }, o: Box, 
 		local try = approach(F, a.body, o, yaw, need, act, extra, slide)
 		if try and roomy(F, pose, try.sx, try.sz, try.yaw :: number, t, 0, 0.4) then
 			local trip, how = journey(F, a, t, try.sx, try.sz, try.yaw :: number)
-			try.trip, try.whole = trip, how == 2 or how == 1 and Decor.items[t.id].fan ~= a.s
+			try.trip, try.whole = trip, how > 0
 			F.known[key] = try
 			return try
 		end
@@ -1593,8 +1594,12 @@ function Walk.able(F: Field, s: string, k: number, t: Decor.Thing): (number, { x
 	end
 	return 0, nil
 end
-local function choices(S: State, a: Pet, need: number, cost: { number }): { Goal } -- cost: докуда можно дойти
-	local F, b, r = if a.fail < 4 then rimmed(S.F, a) else S.F, a.body, S.r
+-- Сколько секунд к вещи никто не приходил.
+local function alone(S: State, g: Goal): number
+	return if g.t then S.t - (S.went[`{g.t.cx},{g.t.cz}`] or S.born) else 0
+end
+local function choices(S: State, a: Pet, need: number, cost: { number }, F: Field): { Goal } -- cost: докуда можно дойти
+	local b, r = a.body, S.r
 	local fresh = if S.eager == a then S.fresh else nil
 	local goals: { Goal }, spare: { Goal } = {}, {} -- spare: встать есть где, а сцена не влезает
 	-- Вещи: любимая впятеро чаще, последних трёх не повторяет, новая раньше всех.
@@ -1671,7 +1676,7 @@ local function choices(S: State, a: Pet, need: number, cost: { number }): { Goal
 					end
 				end
 			end
-			if poor and #goals < 5 then
+			if poor and (#goals < 5 or alone(S, poor) > 90) then
 				table.insert(spare, poor)
 			end
 		end
@@ -1679,7 +1684,25 @@ local function choices(S: State, a: Pet, need: number, cost: { number }): { Goal
 	if fresh then
 		return goals
 	end
-	table.move(spare, 1, #spare, #goals + 1, goals)
+	for _, g in spare do -- сцена не влезает: идёт к такой, если к ней давно никто не приходил
+		if alone(S, g) > 90 then
+			table.insert(goals, g)
+		end
+	end
+	if not fresh then -- совсем забытые вперёд всех
+		local first = {}
+		for i = #goals, 1, -1 do
+			if alone(S, goals[i]) > 120 then
+				table.insert(first, table.remove(goals, i) :: Goal)
+			end
+		end
+		table.sort(first, function(p: Goal, q: Goal)
+			local u, v = alone(S, p), alone(S, q)
+			return if u ~= v then u > v else p.k < q.k
+		end)
+		table.move(goals, 1, #goals, #first + 1, first)
+		goals = first
+	end
 	-- Просто погулять: сперва на просторе, потом где поместится.
 	for pass = 1, 2 do
 		for _ = 1, 40 do
@@ -1693,6 +1716,11 @@ local function choices(S: State, a: Pet, need: number, cost: { number }): { Goal
 					table.insert(goals, { k = k, sx = x, sz = z, yaw = nil, t = nil, lx = x * 0.4, lz = z - 14, act = "look" })
 				end
 			end
+		end
+	end
+	for _, g in spare do
+		if alone(S, g) <= 90 then
+			table.insert(goals, g)
 		end
 	end
 	return goals
@@ -1725,7 +1753,7 @@ end
 
 -- Решение одного зверя: куда теперь. true, если пошёл.
 local function decide(S: State, a: Pet): boolean
-	local F, b, r = if a.fail < 4 then rimmed(S.F, a) else S.F, a.body, S.r
+	local F, b, r = if a.fail < 1 then rimmed(S.F, a) else S.F, a.body, S.r -- крылья шире тела держит внутри забора, а когда так идти некуда, поджимает их (YardLife)
 	local D = F.D
 	local from = cell(a.qx, a.qz)
 	local floods: { [number]: Flood } = {}
@@ -1796,7 +1824,7 @@ local function decide(S: State, a: Pet): boolean
 			local parts = table.clone(before)
 			table.insert(parts, p)
 			local legs = build(S, a, parts, S.t)
-			if legs and a.fail < 4 and not inside(a, legs) then
+			if legs and F.rim > 0 and not inside(a, legs) then
 				count(S, "rim")
 				return false
 			end
@@ -1874,7 +1902,13 @@ local function decide(S: State, a: Pet): boolean
 	else
 		local f = Walk.flood(F, from, rhos[3])
 		floods[3] = f
-		goals = choices(S, a, rhos[3], f.cost)
+		goals = choices(S, a, rhos[3], f.cost, F)
+		if F.rim > 0 and not (goals[1] and goals[1].t) then
+			F, D = S.F, S.F.D
+			lo, hi = swing(F, b, x0, z0, w0)
+			floods = { [3] = Walk.flood(F, from, rhos[3]) }
+			goals = choices(S, a, rhos[3], floods[3].cost, F)
+		end
 	end
 	local function visit(g: Goal)
 		local t = g.t :: Decor.Thing
@@ -1932,9 +1966,6 @@ local function decide(S: State, a: Pet): boolean
 		end
 		return false
 	end
-	local function lonely(g: Goal): boolean -- к ней давно никто не приходил
-		return g.t ~= nil and S.t - (S.went[`{g.t.cx},{g.t.cz}`] or S.born) > 90
-	end
 	local near: { Goal } = {}
 	if S.eager ~= a and long > 5 then -- топтаться на месте скучно: то, до чего рукой подать, в последнюю очередь
 		for i = #goals, 1, -1 do
@@ -1952,13 +1983,13 @@ local function decide(S: State, a: Pet): boolean
 					doing(S, a, "look", 2 + r() * 2.5, g.lx, g.lz)
 				end
 				return true
-			elseif crowd == 0 and S.eager ~= a and lonely(g) and vault({ g }) then -- пешком не пройти, а ждёт давно: прыжком
+			elseif crowd == 0 and S.eager ~= a and alone(S, g) > 90 and vault({ g }) then -- пешком не пройти, а ждёт давно: прыжком
 				return true
 			end
 		end
 		return false
 	end
-	if walk(goals) or #near > 0 and not leaving and vault(choices(S, a, rhos[3], OPEN), true) then -- в кармане одна вещь: лучше выпрыгнет к другой
+	if walk(goals) or #near > 0 and not leaving and vault(choices(S, a, rhos[3], OPEN, F), true) then -- в кармане одна вещь: лучше выпрыгнет к другой
 		return true
 	end
 	local bored = long > 16 and S.eager ~= a -- хватит топтаться: теперь только прочь с этого пятачка
@@ -2005,7 +2036,7 @@ local function decide(S: State, a: Pet): boolean
 			return true
 		end
 	end
-	if vault(goals) or not leaving and S.eager ~= a and vault(choices(S, a, rhos[3], OPEN)) then -- вторым заходом и те вещи, к которым пешком не пройти
+	if vault(goals) or not leaving and S.eager ~= a and vault(choices(S, a, rhos[3], OPEN, F)) then -- вторым заходом и те вещи, к которым пешком не пройти
 		return true
 	end
 	-- Стоит носом в угол или бок о бок с соседом: выезжает по дуге туда, где повернётся.
@@ -2171,7 +2202,8 @@ function Walk.step(S: State, till: number): boolean
 	if not out and S.t - stuck > 2 and S.eager ~= a then -- идти некуда: спокойно занят собой, а не топчется
 		a.stuck, a.next = nil, S.t
 		local _, _, w = last(a)
-		doing(S, a, REST[S.r(#REST)], 4.5 + S.r() * 2.5, x - sin(w) * 12, z - cos(w) * 12)
+		local calm = roomy(S.F, Reach.of(a.s, "stand", a.k), x, z, w, nil, 0, -1.3) -- в тесном углу ложиться негде: только осматривается
+		doing(S, a, if calm then REST[S.r(#REST)] else "look", if calm then 4.5 + S.r() * 2.5 else 3 + S.r() * 1.5, x - sin(w) * 12, z - cos(w) * 12)
 		count(S, "rest")
 		return true
 	end

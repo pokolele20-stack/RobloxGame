@@ -72,6 +72,7 @@ return function(lib: any)
 	end
 	local list = layout(conf.seed, conf.many)
 	local decor = Decor.pack(list)
+	list = Decor.unpack(decor) -- вещь, вставшую на дорожку, игра не примет
 	local boxesOf = {}
 
 	-- Сервер: как Paths.luau, только без дележа кадра.
@@ -137,12 +138,12 @@ return function(lib: any)
 		local Life, Rig, Dec, Party, Play, Visit = w.mod("YardLife"), w.mod("Rig"), w.mod("YardDecor"), w.mod("Party"), w.mod("Play"), w.mod("YardVisit")
 		local build = Play.act -- какая вышла сцена (1 полная, 2 тесная, 3 простая) и сколько мс её строили
 		Play.act = function(info)
-			local was, since = table.clone(Play.count), os.clock()
+			local was, since = table.clone(Play.count), lab.cpu()
 			local scene = build(info)
 			local kind = if Play.count[1] > was[1] then 1 elseif Play.count[2] > was[2] then 2 elseif Play.count[3] > was[3] then 3 else 0
 			local plan = "?" -- что про неё думал план
 			for _, a in (_G :: any).SRV and _G.SRV.S.pets or {} do for _, act in a.acts do if a.role == info.pet.role and math.abs(act.a - info.from) < 0.1 then plan = if act.whole then "влезает" else "мимо" end end end
-			if kind > 0 then print(string.format("сцена|%d|%s %s|%s|%s|%d|%.1f|%.1f|%.2f %.2f", number_, info.pet.s, info.pet.role, info.thing.id, if info.fan then "любимая" else "", kind, (os.clock() - since) * 1000, info.from - START, info.spot.X, info.spot.Z) .. "|" .. plan) end
+			if kind > 0 then print(string.format("сцена|%d|%s %s|%s|%s|%d|%.1f|%.1f|%.2f %.2f", number_, info.pet.s, info.pet.role, info.thing.id, if info.fan then "любимая" else "", kind, (lab.cpu() - since) * 1000, info.from - START, info.spot.X, info.spot.Z) .. "|" .. plan) end
 			return scene
 		end
 		local Cuddle, cuddles = w.mod("Cuddle"), setmetatable({}, { __index = function(_, k) return w.mod("cuddles/" .. k) end })
@@ -298,8 +299,67 @@ return function(lib: any)
 
 	local patting = what == "pat" or arg[#arg] == "pat"
 	if arg[3] == "why" then for _, s in conf.live do for _, l in Walk.why(Walk.new(Decor.unpack(decor), 1, 0), s, 1) do print(l) end end return end
+	if what == "price" then -- цена Walk.able: поле двора, одна вещь на шестерых, все вещи на шестерых. Зверь выросший там, где задан рост
+		local six = { "storm_wolf", "frost_mammoth", "astral_leviathan", "phoenix", "crystal_dimetrodon", "ember_tarsier" }
+		local field, one, all, worst, whole = 0, 0, 0, 0, 0
+		local tries, pieces, last = 20, {}, lab.cpu()
+		Walk.rest = function() local now = lab.cpu() table.insert(pieces, now - last) last = lab.cpu() end -- между отдачами кадра: меньше куска не бывает
+		for _ = 1, tries do
+			local t0 = lab.cpu() last = t0
+			local F = Walk.field(Walk.boxes(list))
+			field += lab.cpu() - t0
+			local sum = 0
+			for _, t in list do
+				local t1 = lab.cpu() last = t1
+				for _, s in six do Walk.able(F, s, 1, t) end
+				local d = lab.cpu() - t1
+				sum += d worst = math.max(worst, d)
+			end
+			all += sum one += sum / #list
+		end
+		print(string.format("цена|двор %d|вещей %d|поле %.2f мс|одна вещь на 6 зверей %.2f, худшая %.2f|все вещи на 6 зверей %.2f|кусок между отдачами: 99 из 100 до %.2f, худший %.2f", number_, #list, field / tries * 1000, one / tries * 1000, worst * 1000, all / tries * 1000, (function() table.sort(pieces) return pieces[math.ceil(#pieces * 0.99)] * 1000 end)(), pieces[#pieces] * 1000))
+		return
+	end
+	if what == "able" then -- кому какая вещь по росту, и хватит ли сдвинуть тесную на 1..3 клетки, не отняв место у других
+		local function look(things) -- вещь -> лучшая оценка среди жильцов
+			local F, out, by = Walk.field(Walk.boxes(things)), {}, {}
+			for i, t in things do
+				out[i] = 0
+				for _, s in conf.live do
+					local a = Walk.able(F, s, 1, t)
+					out[i] = math.max(out[i], a) by[s] = (by[s] or 0) + (if a > 0 then 1 else 0)
+				end
+			end
+			return out, by
+		end
+		local function sum(q) local n = 0 for _, v in q do n += if v > 0 then 1 else 0 end return n end
+		local base, by = look(list)
+		local now, cured, steps = table.clone(list), 0, {}
+		local best = sum(base)
+		for i, t in list do
+			if base[i] == 0 then
+				local done = false
+				for far = 1, 3 do
+					for dx = -far, far do
+						for dz = -far, far do
+							local try = { id = t.id, cx = t.cx + dx, cz = t.cz + dz, r = t.r }
+							if not done and math.max(math.abs(dx), math.abs(dz)) == far and Decor.free(now, try, i) then
+								local was = now[i] now[i] = try
+								local n = sum((look(now)))
+								if n > best then best, done = n, true cured += 1 table.insert(steps, t.id .. far) else now[i] = was end
+							end
+						end
+					end
+				end
+			end
+		end
+		local text = "" for _, s in conf.live do text ..= string.format(" %s %d", s, by[s] or 0) end
+		print(string.format("можно|двор %d|вещей %d|кому-то по росту %d|сдвинули %d: %s|стало %d|каждому:%s", number_, #list, sum(base), cured, table.concat(steps, " "), best, text))
+		return
+	end
 	if what == "plan" then -- только план: дела в минуту, к каким вещам никто не пришёл, сколько ждали, цена
 		local srv0, spent = server(START), 0
+		local BY = {}
 		local acts, went, many, idle, alive = {}, {}, 0, {}, {}
 		for f = 1, LONG * 10 do
 			local c = START + f / 10
@@ -312,7 +372,7 @@ return function(lib: any)
 				alive[a.role] = (alive[a.role] or 0) + 0.1
 				if act and act.cx >= 0 then
 					local key = a.role .. act.a
-					if not acts[key] then acts[key] = true many += 1 went[`{act.cx},{act.cz}`] = (went[`{act.cx},{act.cz}`] or 0) + 1 end
+					if not acts[key] then acts[key] = true many += 1 BY[a.role] = (BY[a.role] or 0) + 1 went[`{act.cx},{act.cz}`] = (went[`{act.cx},{act.cz}`] or 0) + 1 end
 				end
 				local _, _, _, _, _, leg = Walk.place(a, c)
 				if act and act.cx >= 0 or leg then idle[a.role] = idle[a.role] or {} if idle[a.role].since and c - idle[a.role].since > 5 then print(string.format("стоял|%s %s|%.1f с|с %.1f", a.s, a.role, c - idle[a.role].since, idle[a.role].since - START)) end idle[a.role].since = nil
@@ -323,14 +383,14 @@ return function(lib: any)
 		for _, t in list do
 			if not went[`{t.cx},{t.cz}`] then
 				local best = 0
-				for _, s in conf.live do best = math.max(best, Walk.able(F, s, 1, t)) end
+				for _, s in conf.live do best = math.max(best, (Walk.able(F, s, 1, t))) end
 				table.insert(none, t.id .. (if best == 0 then "!" elseif best == 1 then "~" else "+"))
 			end
 		end
 		local stat = {}
 		for k, n in srv0.S.stat do table.insert(stat, k .. " " .. n) end table.sort(stat)
 		local life = {} for k, n in alive do table.insert(life, string.format("%s %.0f", k, n)) end
-		print(string.format("план|двор %d|дел в минуту %.1f|никто не пришёл к %d из %d: %s|план %.0f мс|%s|во дворе с: %s", number_, many * 60 / LONG, #none, #list, table.concat(none, " "), spent * 1000, table.concat(stat, ", "), table.concat(life, ", ")))
+		print(string.format("план|двор %d|дел в минуту %.1f (%s)|никто не пришёл к %d из %d: %s|план %.0f мс|%s|во дворе с: %s", number_, many * 60 / LONG, (function() local q = {} for r, n in BY do table.insert(q, r .. " " .. n) end table.sort(q) return table.concat(q, " ") end)(), #none, #list, table.concat(none, " "), spent * 1000, table.concat(stat, ", "), table.concat(life, ", ")))
 		return
 	end
 	if what == "reach" then -- размах на ходу, в прыжке и на месте: каждый вид один в пустом дворе

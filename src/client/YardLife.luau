@@ -1302,6 +1302,28 @@ local function shut(s: string): { [string]: { turn: Vector3, live: number, depth
 	return out
 end
 
+-- На сколько ему здесь можно раскрыть крылья: у забора и возле соседа держит сложенными.
+local WING: { [string]: number } = { phoenix = 15, inferno_dragon = 13.5 } -- от середины до конца раскрытого крыла
+local function expanse(yard: any, pet: any): number
+	local reach = (WING[pet.s] or 0) * pet.track.k
+	if reach == 0 then
+		return 1
+	end
+	local at = yard.base:ToObjectSpace(pet.at)
+	local over = 0
+	for i = -2, 2 do
+		local p = at.Position + at.RightVector * reach * i / 2
+		over = max(over, abs(p.X) - Walk.SIDE, Walk.FROM - p.Z, if abs(p.X) < Walk.GATE then 0 else p.Z - Walk.TO)
+		for _, o in yard.pets do
+			if o ~= pet then
+				local d = (yard.base:PointToObjectSpace(o.at.Position) - p) * V3(1, 0, 1)
+				over = max(over, o.track.body.R + 1 - d.Magnitude)
+			end
+		end
+	end
+	return 1 - ease(clamp(over / 3, 0, 1))
+end
+
 -- Любой зверь, которому дали путь во дворе.
 function Life.wrap(yard: Yard, rig: Rig.Rig, track: Walk.Track): Pet
 	local act = Acting.new(yard.base * CF(0, Rules.FLOOR, 0))
@@ -2058,7 +2080,7 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 				far = max(far, ease((v.Magnitude - 0.1) / 0.3))
 			end
 		end
-		act.fling, act.wide = far, if scene and not hold then w else 0
+		act.fling, act.wide = far, if scene and not hold then w * expanse(yard, pet) else 0
 	end
 	act.moves = moves
 	if part.raw then

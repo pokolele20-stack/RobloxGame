@@ -13,8 +13,8 @@ c = lambda v, off, step: ABC[max(0, min(63, round(v / step + off)))]
 lines = []
 def side(one):
     way, _, rest = one.partition(':')
-    text = ''
-    for p in rest.split(';'):
+    text = '0' if 'нет' in rest else '' # 0: сцены с этой стороны нет вовсе
+    for p in rest.replace('нет', '').split(';'):
         if p:
             x, z, w, y = map(float, p.split())
             text += c(x, 32, 0.75) + c(z, 46, 0.75) + c((w / (2 * math.pi)) % 1 * 64 % 64, 0, 1) + c(y, 0, 0.5)
@@ -31,7 +31,7 @@ for s in sorted({k[1] for k in raw}):
     lines.append('\t%s = "%s",' % (s, ','.join(cells)))
 open('src/server/Game/Trips.luau', 'w').write('''--!strict
 -- Куда зверь уходит от своего места за сцену у каждой вещи: по этим позам план двора (Walk.trip) смотрит, влезет ли она. Файл пишет tools/lab/trip.py по замеру tools/lab/main.luau trip.
--- Вещи по номеру через запятую, у вещи стороны через точку: номера сторон (по 45 градусов в осях вещи), двоеточие, позы полной сцены, после = позы тесной, если она другая. Поза по 4 знака: по 0,75: вбок от -24, назад от -34,5, поворот из 64, вверх по 0,5.
+-- Вещи по номеру через запятую, у вещи стороны через точку: номера сторон (по 45 градусов в осях вещи), двоеточие, позы полной сцены, после = позы тесной, если она другая, 0: такой сцены нет. Поза по 4 знака: по 0,75: вбок от -24, назад от -34,5, поворот из 64, вверх по 0,5.
 local Decor = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Decor)
 local TRIPS: { [string]: string } = {
 ''' + '\n'.join(lines) + '''
@@ -47,8 +47,11 @@ for i, id in Decor.order do
 end
 local split: { [string]: { string } } = {}
 type Way = { { number } }
-local made: { [string]: { Way } } = {}
-local function open(text: string, k: number): Way
+local made: { [string]: { full: Way?, tight: Way? } } = {}
+local function open(text: string, k: number): Way?
+	if text == "0" then
+		return nil
+	end
 	local out: Way = {}
 	local was = { 0, 0, 0, 0 }
 	for i = 1, #text, 4 do
@@ -65,17 +68,17 @@ local function open(text: string, k: number): Way
 	return out
 end
 -- Полная сцена и тесная. yaw: поворот зверя в осях вещи. k: во сколько раз больше дворового.
-return function(s: string, id: string, yaw: number, k: number): (Way, Way)
+return function(s: string, id: string, yaw: number, k: number): (Way?, Way?)
 	local way = math.floor(yaw / (math.pi / 4) + 0.5) % 8
 	local key = `{s}{id}{way}{k}`
 	local old = made[key]
 	if old then
-		return old[1], old[2]
+		return old.full, old.tight
 	end
 	local all = split[s] or string.split(TRIPS[s] or "", ",")
 	split[s] = all
 	local best: string? = nil
-	for turn = 0, 4, 4 do -- у круглой вещи меряны не все стороны: напротив то же самое
+	for _, turn in { 0, 4, 1, 7 } do -- у круглой вещи меряны не все стороны: напротив то же самое
 		for _, one in string.split(all[INDEX[id]] or "", ".") do
 			local at = string.find(one, ":", 1, true)
 			if at and not best and string.find(string.sub(one, 1, at - 1), tostring((way + turn) % 8), 1, true) then
@@ -87,7 +90,7 @@ return function(s: string, id: string, yaw: number, k: number): (Way, Way)
 	local cut = string.find(text, "=", 1, true)
 	local full = open(if cut then string.sub(text, 1, cut - 1) else text, k)
 	local tight = if cut then open(string.sub(text, cut + 1), k) else full
-	made[key] = { full, tight }
+	made[key] = { full = full, tight = tight }
 	return full, tight
 end
 ''')
