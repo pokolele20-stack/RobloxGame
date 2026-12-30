@@ -70,7 +70,7 @@ local function before(k: any, p: Vector3, yaw: number): Vector3?
 	end
 	local c, f = k:at(0, 0, 0), k.thing.LookVector
 	local off = max(0, 2.2 + k.foot.back - (p - V3(c.X, 0, c.Z)):Dot(f))
-	while off > 0 and not Kit.free(k.info, p.X + f.X * off, p.Z + f.Z * off, yaw) do
+	while off > 0 and not Lanes.free(k.info, p.X + f.X * off, p.Z + f.Z * off, yaw) do
 		off = max(0, off - 0.5)
 	end
 	return if off > 0 then p + f * off else nil
@@ -218,7 +218,7 @@ local function nuzzle(k: any, o: any, t: number, side: number): number
 	local low = tip.Y + 0.25 * k.h < goal.Y -- невысокому до спинки не достать: встаёт на задние
 	local a = t
 	local yaw = Kit.face(goal * V3(1, 0, 1))
-	yaw = Kit.free(k.info, 0, 0, yaw) and yaw or 0
+	yaw = Lanes.free(k.info, 0, 0, yaw) and yaw or 0
 	local gx, gz = k:stand(point, goal, yaw, 0.96)
 	local far = V3(gx, 0, gz).Magnitude
 	local s = min(1, (if k.air then 12 else 6) / max(0.1, far))
@@ -231,7 +231,7 @@ local function nuzzle(k: any, o: any, t: number, side: number): number
 		end
 		return true
 	end
-	while s > 0 and not (Kit.free(k.info, gx * s, gz * s, yaw) and clear()) do -- сколько пускает двор
+	while s > 0 and not (Lanes.free(k.info, gx * s, gz * s, yaw) and clear()) do -- сколько пускает двор
 		s = if s > 0.06 then s - 0.06 else 0
 	end
 	gx, gz = gx * s, gz * s
@@ -390,7 +390,7 @@ return {
 			behind = 0.45 * k.body.back
 		end
 		local p, yaw = seat(k, behind)
-		local room = front > 0.5 and Kit.free(k.info, p.X, p.Z, yaw) and Kit.free(k.info, p.X * 0.5, p.Z * 0.5, yaw * 0.5)
+		local room = front > 0.5 and Lanes.free(k.info, p.X, p.Z, yaw) and Lanes.free(k.info, p.X * 0.5, p.Z * 0.5, yaw * 0.5)
 		if k.big and k.air then -- большому парящему на неё не сесть: хвост уходит в снег
 			room = false
 		elseif room and k.big then -- тяжёлому развернуться и вернуться может не хватить дела: тогда лицом к ней

@@ -121,7 +121,7 @@ local function cube(hex, glow, round)
 			for _ = 1, #v do table.insert(out, string.pack("<i4i4i4i4", 0, 0, 0, 0)) end
 			for _ = 1, #v do table.insert(out, string.pack("<ffff", 1, 0, 0, 0)) end
 			table.insert(out, table.concat(f))
-			for _ = 1, #f do table.insert(out, string.pack("<BBBB", n // 65536, n // 256 % 256, n % 256, 0)) end
+			for _ = 1, #f do table.insert(out, string.pack("<BBBB", n // 65536, n // 256 % 256, n % 256, if glow then 1 else 0)) end
 			lab.write("out/lab/_ball_" .. hex .. ".mesh", table.concat(out))
 			solid[hex .. "o"] = lab.mesh("out/lab/_ball_" .. hex .. ".mesh")
 		end
@@ -144,7 +144,7 @@ local function trinkets()
 	local n = 0
 	for _, p in Rig.root:GetChildren() do
 		if p.ClassName == "Part" and p.Size and p.Size.Magnitude > 0.01 and (p.Transparency or 0) < 0.9 then
-			if p:FindFirstChildOfClass("SpecialMesh") then n += 1 lab.rigid(100 + n, cube(code(p.Color), false, true), p.CFrame, p.Size) lab.draw(100 + n) elseif p.Shape then lab.dot(p.CFrame.Position, p.Size.X / 2, code(p.Color), 1 - (p.Transparency or 0)) else n += 1 lab.rigid(100 + n, cube(code(p.Color), string.find(tostring(p.Material), "Neon") ~= nil), p.CFrame, p.Size) lab.draw(100 + n) end
+			if p:FindFirstChildOfClass("SpecialMesh") then n += 1 lab.rigid(100 + n, cube(code(p.Color), string.find(tostring(p.Material), "Neon") ~= nil, true), p.CFrame, p.Size) lab.draw(100 + n) elseif p.Shape then lab.dot(p.CFrame.Position, p.Size.X / 2, code(p.Color), 1 - (p.Transparency or 0)) else n += 1 lab.rigid(100 + n, cube(code(p.Color), string.find(tostring(p.Material), "Neon") ~= nil), p.CFrame, p.Size) lab.draw(100 + n) end
 		end
 	end
 	for i, q in W.sparks do if q.tex and n < 90 then -- лист: пластинка, а не точка
@@ -617,6 +617,7 @@ elseif mode == "strip" then
 			mid = (pet.at * CFrame.new(0, body.tall * 0.42, 0)).Position
 			cam = CFrame.lookAt(mid + (Decor.at(item.t).Rotation * V3(math.sin(w), 0.36, -math.cos(w))).Unit * math.max(body.tall, body.nose + body.back) * 1.55 * num(14, 1.25), mid)
 		end
+		W.camera.CFrame = cam -- что повёрнуто к камере, на ленте повёрнуто к её камере
 		lab.draw(1)
 		for j = 1, #pieces(item, WHAT) do lab.draw(10 + j) end
 		trinkets()

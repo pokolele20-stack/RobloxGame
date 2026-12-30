@@ -24,7 +24,7 @@ function Lanes.find(k: any, half: number, short: boolean?, over: number?): Lane?
 			local r = 0
 			while r < far do
 				local p = Lanes.body(k, d.X * way * (r + 0.5), d.Z * way * (r + 0.5), yaw)
-				if not Kit.free(k.info, p.X, p.Z, yaw) then
+				if not Lanes.free(k.info, p.X, p.Z, yaw) then
 					break
 				end
 				r += 0.5
@@ -64,6 +64,32 @@ function Lanes.fit(build: (any) -> any): (any) -> any
 		k.ended = q.ended
 		return scene
 	end
+end
+-- Свободно ли место. Walk меряет расстояния не дальше 14, а полуширина выросшего йети 17,6: Kit.free говорил ему «занято» всюду, даже где стоит. Такого меряем телом уже, сдвинутым во все стороны на недостающее.
+local MOST = 13.7
+function Lanes.free(info: any, x: number, z: number, yaw: number?): boolean
+	local own = info.body
+	local r = 0
+	for _, d in own.discs do
+		r = max(r, d[2])
+	end
+	if r <= MOST then
+		return Kit.free(info, x, z, yaw)
+	end
+	local body = table.clone(own)
+	body.R = min(own.R, MOST)
+	body.discs = {}
+	for i, d in own.discs do
+		body.discs[i] = { d[1], min(d[2], MOST) }
+	end
+	local slim = setmetatable({ body = body }, { __index = info })
+	local more = r - MOST
+	for _, p in { { 0, 0 }, { more, 0 }, { -more, 0 }, { 0, more }, { 0, -more } } do
+		if not Kit.free(slim, x + p[1], z + p[2], yaw) then
+			return false
+		end
+	end
+	return true
 end
 -- На начало дорожки: лёгкие отскакивают задом, козликом, тяжёлые переступают. Возвращает, когда готов.
 function Lanes.back(k: any, t: number, l: Lane, rate: number?): number
