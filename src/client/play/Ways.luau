@@ -97,6 +97,88 @@ local JOY: { [string]: (any, number, number) -> () } = {
 function Ways.joy(k: any, a: number, z: number)
 	(if k.s == "yeti_king" then JOY.heavy else JOY[k.kind] or JOY.paw)(k, a, z) -- йети стоит на руках
 end
+-- Дело кончилось раньше срока: чем занять остаток с a по z. У каждой вещи своё, потом радуется по-своему.
+local function sniff(k: any, a: number, z: number) -- понюхал вещь ещё раз
+	k:look(a, "thing", 0.7)
+	k:pose(a, a + 0.25, z - 0.25, z, { neck = -0.12, slide = -0.02, ears = 0.5 })
+	k:curve(a + 0.2, z - 0.15, "head", function(t: number): number
+		return 0.045 * sin(20 * (t - a)) * hill(t, a + 0.2, a + 0.35, z - 0.35, z - 0.15)
+	end)
+end
+local MORE: { [string]: (any, any, number, number) -> () } = {
+	bowl = function(k, b, a, z) -- облизнулся и заглянул: ещё есть?
+		b:lick(a, a + 0.45)
+		sniff(k, a + 0.3, z)
+	end,
+	shower = function(k, b, a, z) -- вода ещё в шерсти
+		Craft.wring(k, a, z - 0.1, 0.8)
+		b:spray(a + 0.1, z - 0.3, 0.1, function()
+			return b:tip("back")
+		end, 5, "water", { spread = 80 })
+	end,
+	stove = function(k, b, a, z) -- внутри тепло: выдохнул пар
+		k:pose(a, a + 0.3, z - 0.3, z, { neck = 0.14, shut = 0.9, jaw = -0.28, ears = 0.3, chest = 0.04 })
+		b:spray(a + 0.25, z - 0.35, 0.12, function()
+			return b:bite()
+		end, 2, "steam", { size = 0.8 + 0.02 * k.h, speed = 6, spread = 20, gravity = 0 })
+	end,
+	pond = function(k, b, a, z) -- капли с носа
+		wave(k, a, z - 0.35, "look", 0.16, 17)
+		k:pose(a, a + 0.12, z - 0.3, z, { shut = 1, ears = -0.5, neck = 0.05 })
+		b:spray(a + 0.05, z - 0.4, 0.08, function()
+			return b:tip("nose")
+		end, 3, "water", { spread = 90, speed = 9 })
+	end,
+	lantern = function(k, _, a, z) -- водит глазами за зайчиком
+		k:look(a, "", 0)
+		wave(k, a, z - 0.3, "look", 0.3, 5)
+		k:pose(a, a + 0.2, z - 0.25, z, { neck = -0.08, ears = 0.7, tail = 0.4 })
+	end,
+	fire = function(k, _, a, z) -- греется, жмурится
+		wave(k, a, z - 0.3, "roll", 0.04, 6)
+		k:pose(a, a + 0.3, z - 0.3, z, { shut = 1, neck = 0.1, chest = 0.05, ears = 0.3, tail = 0.2 })
+	end,
+	fir = function(k, b, a, z) -- снег с ушей
+		Craft.wring(k, a, z - 0.1, 0.7)
+		b:spray(a + 0.1, z - 0.3, 0.12, function()
+			return b:tip("brow")
+		end, 4, "snow", { spread = 90 })
+	end,
+	fish = function(k, b, a, z) -- облизнулся и сглотнул
+		b:lick(a, a + 0.5)
+		k:pose(a + 0.35, a + 0.5, a + 0.6, z, { neck = 0.12, head = -0.08, shut = 1, ears = 0.4 })
+	end,
+	fountain = function(k, _, a, z) -- голову набок: ещё плюнешь?
+		k:look(a, "thing", 0.7)
+		local mid = (a + z) / 2
+		k:pose(a, a + 0.15, mid - 0.1, mid + 0.05, { tilt = 0.26 * k.dir, ears = 0.7 })
+		k:pose(mid - 0.05, mid + 0.1, z - 0.2, z, { tilt = -0.26 * k.dir, ears = 0.7 })
+	end,
+	bush = function(k, _, a, z)
+		sniff(k, a, z)
+	end,
+	pup = function(k, _, a, z) -- зовёт играть дальше
+		k:look(a, "thing", 0.7)
+		k:pose(a, a + 0.18, z - 0.3, z, { pitch = if k.air or #k.legs == 0 then -0.1 else -0.16, hinge = -1, lift = -0.03, neck = 0.14, tail = 0.6, ears = 0.6 })
+		wave(k, a + 0.1, z - 0.35, "tail", 0.4, 13)
+	end,
+	cactus = function(k, _, a, z) -- нос ещё чешется
+		wave(k, a, z - 0.3, "head", 0.06, 19)
+		k:pose(a, a + 0.15, z - 0.25, z, { shut = 0.8, ears = -0.4, tilt = 0.18 * k.dir, neck = -0.05 })
+	end,
+}
+function Ways.more(k: any, b: any)
+	local act = MORE[k.info.thing.id]
+	if act then
+		k.more = function(a: number, z: number)
+			local mid = if z - a > 1.7 then a + 1.05 else z
+			act(k, b, a, mid)
+			if mid < z then
+				Ways.joy(k, mid, z - 0.25)
+			end
+		end
+	end
+end
 -- Мотает головой: стряхивает.
 function Ways.no(k: any, a: number, z: number, amp: number?)
 	wave(k, a, z - 0.2, "look", amp or 0.2, 16)

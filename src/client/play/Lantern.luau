@@ -837,6 +837,7 @@ end
 return {
 	lantern = Craft.scene(function(k: any): any
 		local b = Bits.new(k)
+		Ways.more(k, b)
 		if k.fan and k.s == "nebula_quetzal" then
 			return quetzal(k, b)
 		elseif k.s == "moon_moth" then

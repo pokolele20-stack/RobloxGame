@@ -909,6 +909,7 @@ end
 return {
 	fish = Craft.scene(function(k: any): any
 		local b = Bits.new(k)
+		Ways.more(k, b)
 		if k.fan and k.s == "night_panther" and not k.big then
 			return hunt(k, b)
 		elseif k.big then

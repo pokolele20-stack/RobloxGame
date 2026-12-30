@@ -770,6 +770,7 @@ end
 return {
 	cactus = Craft.scene(function(k: any): any
 		local b = Bits.new(k)
+		Ways.more(k, b)
 		if k.big then
 			if k.kind == "paw" then
 				return thorn(k, b)

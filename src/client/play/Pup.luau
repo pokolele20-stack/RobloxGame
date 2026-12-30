@@ -758,6 +758,7 @@ end
 return {
 	pup = Craft.scene(function(k: any): any
 		local b = Bits.new(k)
+		Ways.more(k, b)
 		if k.fan and k.s == "storm_wolf" and not k.big then
 			return lesson(k, b)
 		elseif k.big then

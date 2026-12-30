@@ -416,6 +416,7 @@ end
 function Craft.notice(k: any): number
 	if k.lead > 0.5 then
 		EAGER[k.kind](k, -k.lead + 0.1, 0.05)
+		k.eager = true
 	end
 	if k.s == "magma_therizino" and k.info.thing.id ~= "bowl" then
 		tuck(k)

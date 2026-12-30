@@ -654,6 +654,7 @@ end
 return {
 	fire = Craft.scene(function(k: any): any
 		local b = Bits.new(k)
+		Ways.more(k, b)
 		if k.fan and k.s == "storm_wolf" then
 			return howl(k, b)
 		elseif k.s == "phoenix" or k.s == "inferno_dragon" then

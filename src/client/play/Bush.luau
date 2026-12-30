@@ -608,6 +608,7 @@ end
 return {
 	bush = Craft.scene(function(k: any): any
 		local b = Bits.new(k)
+		Ways.more(k, b)
 		if k.fan and k.s == "moon_moth" and not k.big then
 			return whirl(k, b, true)
 		elseif k.big then

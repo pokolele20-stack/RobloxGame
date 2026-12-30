@@ -728,6 +728,7 @@ end
 return {
 	fountain = Craft.scene(function(k: any): any
 		local b = Bits.new(k)
+		Ways.more(k, b)
 		if k.fan and k.s == "crystal_dragon" and not k.big then
 			return float(k, b, true)
 		elseif k.big then

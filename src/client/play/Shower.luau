@@ -2,6 +2,7 @@
 -- Душ-мамонтёнок: ткнул в бок, он охнул, сплющился и пустил из хобота струю на того, кто ткнул. Каждое тело моется по-своему. Большому струя приходится в один нос.
 local Bow = require(script.Parent.Bow)
 local Craft = require(script.Parent.Craft)
+local Ways = require(script.Parent.Ways)
 local Bits = require(script.Parent.Bits)
 local Kit = require(script.Parent.Kit)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
@@ -481,6 +482,7 @@ end
 return {
 	shower = Craft.scene(function(k: any): any
 		local b = Bits.new(k)
+		Ways.more(k, b)
 		if k.fan and k.s == "frost_mammoth" then
 			return mammoth(k, b)
 		elseif k.s == "yeti_king" then

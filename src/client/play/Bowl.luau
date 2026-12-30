@@ -2,6 +2,7 @@
 -- Большая миска: у каждого тела свой способ достать еду, а миска от этого качается, плещет и подбрасывает куски. Лапы стоят на снегу, в миску лезет только морда, лапа или хобот.
 local Bow = require(script.Parent.Bow)
 local Craft = require(script.Parent.Craft)
+local Ways = require(script.Parent.Ways)
 local Bits = require(script.Parent.Bits)
 local Kit = require(script.Parent.Kit)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
@@ -703,6 +704,7 @@ end
 return {
 	bowl = Craft.scene(function(k: any): any
 		local b = Bits.new(k)
+		Ways.more(k, b)
 		if k.big and k:has("trunk") then
 			return trunk(k, b)
 		elseif k.big and k.kind == "tent" then

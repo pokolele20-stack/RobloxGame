@@ -777,6 +777,7 @@ end
 return {
 	fir = Craft.scene(function(k: any): any
 		local b = Bits.new(k)
+		Ways.more(k, b)
 		if k.fan and k.s == "moss_shoebill" then
 			return statue(k, b)
 		elseif k.big then

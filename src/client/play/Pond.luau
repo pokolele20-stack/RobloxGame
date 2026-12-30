@@ -884,6 +884,7 @@ end
 return {
 	pond = Craft.scene(function(k: any): any
 		local b = Bits.new(k)
+		Ways.more(k, b)
 		if k.fan and k.s == "frost_narwhal" then
 			return narwhal(k, b)
 		elseif k.s == "yeti_king" then
