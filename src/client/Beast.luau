@@ -313,6 +313,15 @@ local function sort(rig: any): any
 		end
 	end
 	link(low, nodes, hunt == nil)
+	-- Бахрома на бёдрах у многоногого почти метёт снег: присед ограничен её запасом, а не только ногами.
+	local hem = 1e9
+	for _, g in if #legs > 4 then low else {} do
+		if g.shin and string.sub(g.name, -1) == "1" and not g.leg then
+			for _, v in g.q do
+				hem = min(hem, nodes[g.i].home.Y + v.Y)
+			end
+		end
+	end
 	-- Чем прыгает: четырьмя лапами, двумя задними или всем телом. Шести ногам хватает ключей передней и задней пары.
 	local jump = if rig.gait == "fly" and not hunt then "soar" else "hop"
 	for _, l in legs do
@@ -338,7 +347,7 @@ local function sort(rig: any): any
 	if rig.index.Tail5 then
 		table.insert(wings, { axis = 1, side = -1, bones = { "Tail", "Tail2", "Tail3", "Tail4", "Tail5" }, down = 9, up = 0.65, free = 0 })
 	end
-	return { wings = wings, span = max(full.X / 2, full.Y - rig.height / 2) / rig.height, low = low, tilt = tilt, kind = kind, legs = legs, soft = soft, many = many, gait = gait, eyes = eyes, jump = if many then "leap" else jump, steps = if many then { { name = "A", front = true, side = 0 }, { name = "C", front = false, side = 0 } } else legs, squid = fore and aft, hunt = hunt }
+	return { hem = hem, wings = wings, span = max(full.X / 2, full.Y - rig.height / 2) / rig.height, low = low, tilt = tilt, kind = kind, legs = legs, soft = soft, many = many, gait = gait, eyes = eyes, jump = if many then "leap" else jump, steps = if many then { { name = "A", front = true, side = 0 }, { name = "C", front = false, side = 0 } } else legs, squid = fore and aft, hunt = hunt }
 end
 
 -- Жесты в покое. u от 0 до 1, o это общая поза кадра, foot смещения стоп в длинах ноги.
@@ -1054,6 +1063,11 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	local tau: number? = a.tau
 	local j: { [string]: number }? = nil
 	if tau then
+		if tau > 0 and tau < 1 and a.tauWas and tau > a.tauWas and a.tauWas > 0 and dt > 0 then -- короткий скок: за четверть секунды лапы не успевают поджаться целиком
+			a.brief = min(1, dt / (tau - a.tauWas) / 0.45)
+		elseif tau <= 0 then
+			a.brief = nil
+		end
 		if (not a.tauWas and (tau > -0.85 or act and act.face ~= nil)) or (a.tauWas and tau < a.tauWas - 0.3) then
 			a.mix, a.held = 1, a.leap or { w = 0 }
 			b.leap = nil -- прежняя поза остаётся в held, новая пишется в другую таблицу
@@ -1105,6 +1119,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		end
 		local fore, back = ZERO, ZERO
 		local ahead, behind = 0, 0
+		local trim = if act and act.soft and b.jump == "hop" and tau and tau > 0 and tau < 1 then 1 - (1 - (a.brief or 1)) * ease(tau / 0.2) * (1 - ease((tau - 0.8) / 0.2)) else 1
 		for _, l in legs do
 			if l.down or float then
 				local hip = V3(0, l.h.Y, l.h.Z)
@@ -1117,7 +1132,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				end
 				local f = foot[l.name]
 				for i = 1, 3 do
-					f[i] += (j[l.keys[i]] - f[i]) * jump
+					f[i] += (j[l.keys[i]] * trim - f[i]) * jump
 				end
 				local was = if l.down then grip else 0 -- летящий и до прыжка на землю не опирался
 				rest[l.name] = was + (j[l.keys[4]] - was) * jump
@@ -1222,6 +1237,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				most = min(most, l.h.Y - l.a.Y - max(0.3 * (l.h.Y - l.a.Y), 0.85 * abs(l.l1 - l.l2)))
 			end
 		end
+		most = min(most, (b.hem + 0.9) / 0.92)
 		local deep = -lift * h
 		if most < 1e8 and deep > 0.65 * most then
 			local held = -(0.65 + 0.27 * (1 - exp((0.65 - deep / most) / 0.27))) * most / h
@@ -1776,10 +1792,19 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				continue
 			end
 			local goal = base:PointToObjectSpace(aim) + home - l.h
+			local prone = if act and act.soft and act.lie and l.bones[3] ~= "" then ease((act.lie - 0.3) / 0.5) else 0
+			if act and prone > 0 and not (act.legs[l.name] and act.legs[l.name].on) then -- лежит в крене: ближе к бедру, чем нога отставлена от него вбок, лапа не встанет, а повернётся вокруг бедра вниз, под снег
+				local out = abs(l.a.X - l.h.X) * prone - goal.X * l.side
+				if out > 0 then
+					local up = base:VectorToObjectSpace(Vector3.yAxis)
+					goal += V3(out * l.side, -out * l.side * up.X / max(0.3, up.Y), 0)
+				end
+			end
 			local top = -max(0.3 * (l.h.Y - l.a.Y), 0.85 * abs(l.l1 - l.l2)) * (1 - lax) - 0.02 * l.len * lax
 			if act and act.soft and lax == 0 then -- лёг или сел: таз у самого снега, ступня лежит вровень с ним, а не под ним
 				top *= 1 - 0.95 * min(1, (act.lie or 0) * 1.5)
 			end
+			top += 0.35 * abs(goal.X) * prone -- с опущенного бока снег выше бедра, лапа поднимается к нему
 			l.tight = goal.Y > top -- корпус присел ниже поднятой лапы: колено сложено до предела, выше стопа не поднимется
 			goal = Vector3.new(goal.X, min(goal.Y, top), goal.Z)
 			-- Нога отведена вбок: в своей плоскости она длиннее, чем высота таза.

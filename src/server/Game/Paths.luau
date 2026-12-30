@@ -28,7 +28,8 @@ local BUILD = 7 -- столько секунд после правки двор 
 local QUIET = 2 -- стройка затихла: кто-то бежит к новой вещи
 type Yard = {
 	S: Walk.State, L: string, home: string, box: StringValue, goal: number?, hurry: boolean, job: thread?,
-	new: string?, newAt: number, edited: number, visitAt: number, turn: number, retry: number,
+	new: string?, newAt: number, edited: number, due: number, wrote: number, -- wrote: сколько длится сама запись плана. due: с какой секунды план уже другой, а экраны этого ещё не знают
+	 visitAt: number, turn: number, retry: number,
 }
 local yards: { [Player]: Yard } = {}
 
@@ -49,9 +50,15 @@ end
 local function building(y: Yard): boolean
 	return Paths.now() < y.edited + BUILD
 end
-local function publish(y: Yard, now: number)
+local function publish(player: Player, y: Yard, now: number)
 	Walk.trim(y.S, now)
 	y.box.Value = Walk.write(y.S.pets :: any, now)
+	y.due = math.huge
+	y.wrote = math.max(clock(player) - now, y.wrote * 0.95)
+end
+-- Сколько секунд двора ушло на решение: занятый сервер считает дольше, и начинать решённое надо позже.
+local function late(y: Yard, took: number)
+	y.S.lag = math.clamp(math.max(took - 0.1, (y.S.lag or 0) * 0.95), 0, 2)
 end
 -- Кто уходит, тот место ещё держит: заселишь другого раньше, и у роли станет два пути сразу.
 local function lives(S: Walk.State, role: string, now: number): Walk.Pet?
@@ -121,7 +128,9 @@ local function visitor(player: Player, y: Yard, now: number)
 	end
 	local grown = PetData.grown(tonumber(level) or 1)
 	local k = math.min(pet.size * grown, 24) / ((6 + (pet.size - 6) * 0.55) * PetData.grown(10)) -- рост на дорожке к росту во дворе, как в CampView
-	if Walk.guest(y.S, { s = s :: string, m = m :: string, g = g }, y.turn, k, now) then
+	if Walk.guest(y.S, { s = s :: string, m = m :: string, g = g }, y.turn, k, now, function()
+		return clock(player)
+	end) then
 		y.goal, y.hurry = now + SOON, true
 	else
 		y.visitAt = now + 4 -- площадка занята или велик для неё: скоро попробует следующий
@@ -136,19 +145,31 @@ Walk.rest = function()
 	end
 end
 local function plan(player: Player, y: Yard)
-	local due = math.huge -- с какой секунды план уже другой, а экраны этого ещё не знают
+	local again = 0
 	while y.goal do
 		local real = clock(player)
-		if real > due - 0.25 then -- считать ещё долго, а решённое вот-вот начнётся: отдаёт что есть
-			publish(y, real)
-			due = math.huge
+		if real > y.due - 0.25 - y.wrote - (y.S.lag or 0) / 2 then -- считать ещё долго, а решённое вот-вот начнётся: отдаёт что есть
+			publish(player, y, real)
+			real = clock(player)
 		end
-		y.S.t = math.max(y.S.t, real + (if y.hurry then 0.4 else 0.6)) -- раньше этой секунды план уже на экранах
-		due = math.min(due, y.S.t)
-		if not Walk.step(y.S, y.goal) then
-			local now = clock(player)
-			publish(y, now)
-			due = math.huge
+		if y.due == math.huge then
+			y.S.t += 0.01 -- показанное решали раньше: при отмене останется
+		end
+		y.S.t = math.max(y.S.t, real + (if y.hurry then 0.4 else 0.6) + (y.S.lag or 0) + y.wrote) -- раньше этой секунды план уже на экранах
+		y.due = math.min(y.due, y.S.t)
+		local more = Walk.step(y.S, y.goal)
+		local now = clock(player)
+		late(y, now - real)
+		if now > y.due - 0.05 - y.wrote and again < 3 then -- не успел: решённое уже должно идти, а экраны не знают. Решает заново, с большим запасом
+			again += 1
+			Walk.undo(y.S, y.due)
+			y.due = math.huge
+			more = true
+		else
+			again = 0
+		end
+		if not more then
+			publish(player, y, now)
 			y.goal, y.hurry = if y.goal < now + AHEAD / 2 and not building(y) then now + AHEAD else nil, false
 		end
 		if y.goal then
@@ -175,22 +196,25 @@ local function look(player: Player, y: Yard)
 				y.new = if had[`{t.id},{t.cx},{t.cz}`] then y.new else `{t.id},{t.cx},{t.cz}`
 			end
 			Walk.rest()
-			if Walk.edit(y.S, list, now) then
-				publish(y, now) -- кто отскочил, должен отскочить на экранах вовремя, остальное следом
+			if Walk.edit(y.S, list, now, function()
+				return clock(player)
+			end) then
 				y.goal, y.hurry = now + SOON, true
+			else
+				y.S.due = nil
 			end
 		end
 	elseif home ~= y.home then
 		y.home = home
 		table.clear(y.S.crowded)
 		first = function()
-			settle(player, y, now)
+			settle(player, y, clock(player))
 		end
 	elseif y.new and real > y.newAt then
 		for _, t in y.S.list do
 			if `{t.id},{t.cx},{t.cz}` == y.new then
 				first = function()
-					Walk.call(y.S, t, now)
+					Walk.call(y.S, t, clock(player))
 					y.goal, y.hurry = now + SOON, true
 				end
 				break
@@ -203,7 +227,7 @@ local function look(player: Player, y: Yard)
 			if not lives(y.S, one.role, now) and not y.S.crowded[one.role] then
 				first = function()
 					local many = #y.S.pets
-					settle(player, y, now, true)
+					settle(player, y, clock(player), true)
 					y.S.crowded[one.role] = #y.S.pets == many -- до следующей правки места не будет
 				end
 				break
@@ -211,7 +235,7 @@ local function look(player: Player, y: Yard)
 		end
 	elseif now > y.visitAt then
 		first = function()
-			visitor(player, y, now)
+			visitor(player, y, clock(player))
 		end
 	end
 	if not first then
@@ -227,7 +251,23 @@ local function look(player: Player, y: Yard)
 	y.hurry = first ~= nil
 	y.job = coroutine.create(function()
 		if first then
-			first()
+			for try = 1, 3 do
+				local since, back = clock(player), Walk.save(y.S)
+				y.S.due = nil
+				first()
+				local now = clock(player)
+				local due = y.S.due or math.huge
+				if now > due - 0.05 - y.wrote and try < 3 then -- план уже должен был смениться, а экраны не знают: всё назад и ещё раз, с запасом
+					back()
+					y.S.lag = math.min(1.5 * (now - since) + 0.1 + y.wrote, 2)
+					continue
+				end
+				late(y, now - since)
+				if due < math.huge then -- прежние решения уже забыты: показать сразу, остальное следом
+					publish(player, y, now)
+				end
+				break
+			end
 		end
 		plan(player, y)
 	end)
@@ -279,7 +319,7 @@ function Paths.join(player: Player)
 	local L, now = (player:GetAttribute("Decor") :: string?) or "", clock(player)
 	yards[player] = {
 		S = Walk.new(Decor.unpack(L), math.random(1, 1e6), now), L = L, home = "", box = box, goal = nil :: number?, hurry = false, job = nil :: thread?,
-		new = nil :: string?, newAt = 0, edited = 0, visitAt = now + 25 + math.random() * 20, turn = 0, retry = 0,
+		new = nil :: string?, newAt = 0, edited = 0, due = math.huge, wrote = 0, visitAt = now + 25 + math.random() * 20, turn = 0, retry = 0,
 	}
 	box.Parent = player
 end

@@ -13,7 +13,7 @@ local TAU = pi * 2
 -- hinge: вокруг чего наклон, -1 таз, 1 плечи. flash свечение, shut глаза закрыты. FL FR BL BR (F и B парой): лапа поднята { вверх, назад, наклон } в длинах ноги.
 export type Pose = { [string]: any }
 export type Key = { any } -- { секунда, поза }
-type Leg = { on: boolean, p: Vector3, yaw: number, from: Vector3, off: Vector3, age: number, u: number?, time: number, lift: number, wait: number, who: number?, high: number, tilt: number, since: number?, wasUp: number, wasTilt: number, far: number, back: number?, gone: number?, spent: boolean?, stood: number?, fell: number?, high0: number? }
+type Leg = { on: boolean, p: Vector3, yaw: number, from: Vector3, off: Vector3, age: number, u: number?, time: number, lift: number, wait: number, who: number?, high: number, tilt: number, since: number?, wasUp: number, wasTilt: number, far: number, back: number?, gone: number?, spent: boolean?, stood: number?, fell: number?, high0: number?, wasX: number?, wasZ: number? }
 type Move = { name: string, at: number, time: number, k: number, dir: number }
 export type State = {
 	base: CFrame, t: number, keys: { Key }, moves: { Move }, legs: { [string]: Leg }, aside: { [string]: number }, twist: { [string]: number }, pos: Vector3?, vel: Vector3,
@@ -418,7 +418,15 @@ function Acting.path(stops: { Stop }): (number) -> Place
 				pos += V3(0, out.up, 0)
 				out.tau = u
 			elseif how == "slide" then
-				local v = 1 - (1 - u) ^ 2
+				local p = stops[i - 1]
+				local r = 0 -- какая доля разгона уже есть: с хода едет сразу, а стоял, так трогается за 0,12 с
+				if p and a.how ~= "slide" and far > 0.01 then
+					local one, two = ((a[2] - p[2]) * (b[2] - a[2]) + (a[3] - p[3]) * (b[3] - a[3])) / far / (a[1] - p[1]), far / w
+					r = if one <= 0 then 0 elseif a.how == "leap" then min(1, one / two / 2) else one / (one + two)
+				end
+				local soft = min(0.35, 0.12 / w) * (1 - r)
+				local most = 2 / (1 + soft * r)
+				local v = if u < soft then most * u * (r + (1 - r) * u / soft / 2) else 1 - most * (1 - u) ^ 2 / (1 - soft) / 2
 				pos = pos:Lerp(V3(b[2], b.y, b[3]), v)
 				turn = a.face + (b.face - a.face) * ease(v)
 				out.drag = u < 0.96
@@ -655,7 +663,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 		elseif not s.on and not s.u then
 			-- Лапу держала поза, прыжок или бег: ставится на своё место.
 			local left = if a.soft then exp(-s.age * 14) else 1
-			s.u, s.yaw, s.from, s.time, s.lift = if a.soft then 0 else 0.35, yaw, flat * (if a.soft then own() + s.off * left else V3(l.a.X + s.off.X, 0, l.a.Z + key[2] * l.len + s.off.Z)), 0.26, 0.1
+			s.u, s.yaw, s.from, s.time, s.lift = if a.soft then 0 else 0.35, yaw, flat * (if a.soft then (if s.wasZ then V3(l.a.X + (s.wasX or 0), 0, l.a.Z + s.wasZ) else own() + s.off * left) else V3(l.a.X + s.off.X, 0, l.a.Z + key[2] * l.len + s.off.Z)), 0.26, 0.1
 		end
 		if a.drag and s.on then
 			s.p += vel * dt -- юз: лапы упёрты и едут вместе с телом, снег из-под них кидает сцена
@@ -835,6 +843,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 				key[1], key[3] = max(0, key[1] + (if s.on then 0 else s.high * k)), key[3] + s.tilt * k
 			end
 			s.wasUp, s.wasTilt = key[1], key[3]
+			s.wasX, s.wasZ = a.aside[l.name] or 0, key[2] * l.len -- где лапа была на самом деле: с этого места и шагнёт
 			s.stood = if s.on then a.under[l.name] or 0 else nil
 			if s.on and l.l1 and l.bones[3] ~= "" then -- без щиколотки присед гнёт колено, и ступня встаёт на ребро
 				local far = V3(l.a.X + (a.aside[l.name] or 0) - l.h.X, 0, l.a.Z + key[2] * l.len - l.h.Z).Magnitude

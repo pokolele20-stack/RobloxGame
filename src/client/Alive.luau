@@ -685,7 +685,7 @@ end
 type Chip = { shape: string, size: Vector3, color: string, neon: boolean? }
 local V = Vector3.new
 local CHIP: { [string]: { Chip } } = {
-	snow = { { shape = "Wedge", size = V(0.35, 2.7, 1), color = "8FD0FF" }, { shape = "Wedge", size = V(0.3, 1.6, 0.8), color = "4E9BE8" }, { shape = "Ball", size = V(1.2, 1.2, 1.2), color = "F4FAFF" } },
+	snow = { { shape = "CornerWedge", size = V(1.3, 1.8, 1.2), color = "8FD0FF" }, { shape = "CornerWedge", size = V(0.9, 1.3, 1), color = "4E9BE8" }, { shape = "Ball", size = V(1.2, 1.2, 1.2), color = "F4FAFF" } },
 	pine = { { shape = "Wedge", size = V(0.4, 0.5, 1.6), color = "C58A4E" }, { shape = "Wedge", size = V(0.5, 0.35, 1.1), color = "7A4B2E" }, { shape = "Wedge", size = V(1.2, 0.12, 1), color = "5FBF3F" } },
 	crystal = { { shape = "CornerWedge", size = V(0.8, 2.6, 0.8), color = "FF8AF0" }, { shape = "CornerWedge", size = V(0.7, 1.7, 0.7), color = "4FD3CF" }, { shape = "CornerWedge", size = V(0.5, 1.2, 0.5), color = "9CF7F2", neon = true } },
 	desert = { { shape = "Block", size = V(1.3, 0.8, 1.1), color = "E0B070" }, { shape = "Wedge", size = V(0.9, 1.1, 1), color = "B8743C" }, { shape = "Block", size = V(0.6, 0.25, 0.8), color = "3FC9C0" } },

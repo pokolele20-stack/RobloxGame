@@ -449,8 +449,37 @@ function K:climb(t: number, x: number, z: number, y: number, yaw: number?, rate:
 		local a, b = under(at, f.mid - half), under(at, f.mid + half)
 		return (a + b) / 2, math.atan2(a - b, 2 * half)
 	end
+	-- По краю вещи высота идёт ступеньками: пробные точки переступают край по одной. Поэтому берётся среднее за 0,07 с в обе стороны, каждый шаг сетки считается один раз.
+	local STEP = 1 / 30
+	local raw: { [number]: { number } } = {}
+	local function step(i: number): (number, number)
+		local q = raw[i]
+		if not q then
+			q = { self.lean2(self.base(clamp(i * STEP, from, to)).at) }
+			raw[i] = q
+		end
+		return q[1], q[2]
+	end
+	local asked, y0, tilt0 = -1e9, 0, 0
+	local function level(now: number): (number, number)
+		if now ~= asked then
+			local i = math.floor(now / STEP)
+			local u = now / STEP - i
+			asked, y0, tilt0 = now, 0, 0
+			for j = -2, 3 do -- треугольник 1 2 3 2 1, между шагами сетки сдвигается плавно
+				local w = (max(0, 3 - abs(j)) * (1 - u) + max(0, 3 - abs(j - 1)) * u) / 9
+				if w > 0 then
+					local y, tilt = step(i + j)
+					y0 += y * w
+					tilt0 += tilt * w
+				end
+			end
+		end
+		return y0, tilt0
+	end
+	self.climbs[#self.climbs][3] = level
 	self:curve(from - 0.1, to + 0.1, "pitch", function(now: number): number
-		local _, tilt = self.lean2(self.base(clamp(now, from, to)).at)
+		local _, tilt = level(now)
 		return tilt
 	end)
 	return to
@@ -943,7 +972,7 @@ function K:done(): any
 		for _, q in self.climbs do
 			if t > q[1] and t < q[2] then
 				local near = ease(min((t - q[1]) / 0.2, (q[2] - t) / 0.2, 1)) -- концы влезания точно на своих высотах, без скачка
-				local y = self.lean2(p.at)
+				local y = q[3](t)
 				y = p.at.Y + (y - p.at.Y) * near
 				p.at = CF(p.at.X, y - (if self.dip then self:sag(t) * min(1, y / max(0.1, self:top(p.at.X, p.at.Z))) else 0), p.at.Z) * p.at.Rotation
 			end
@@ -1012,7 +1041,7 @@ function K:done(): any
 	local before: number? = nil
 	local function step(t: number, _: number)
 		for _, q in snows do
-			if before and before < q[1] and t >= q[1] and t - q[1] < 0.3 then
+			if before and before < q[1] and t >= q[1] and t - q[1] < 0.3 and not info.pet.warm then
 				burst(world * q[2], q[3], q[4])
 			end
 		end

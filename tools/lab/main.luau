@@ -562,7 +562,16 @@ if mode == "check" then
 					local d = if side == "auto" then (i + (if big then 3 else 0)) % 8 else tonumber(side) :: number
 					n += 1
 					local ok, bad, stats
-					if arg[7] == "pat" and s ~= "celestial_qilin" then ok, bad, stats = true, {}, { scene = true } else ok, bad, stats = pcall(measure, id, s, big, d, (SEED or i % 5)) end
+					if arg[7] == "pat" and s ~= "celestial_qilin" then ok, bad, stats = true, {}, { scene = true } else ok, bad, stats = pcall(measure, id, s, big, d, (SEED or i % 5), if HOW.gone then { gone = HOW.gone } else nil) end
+					if arg[7] == "late" and ok then -- опоздавший зритель по сетке: входит каждые step секунд
+						bad = {}
+						for at = 0.3, 5.2, HOW.step or 0.2 do
+							local ok2, more = pcall(measure, id, s, big, d, (SEED or i % 5), { late = at, rise = stats.rise })
+							if not ok2 then table.insert(rows, { k = 999, text = `999.0x  ОТКАЗ ошибка {id} {s} {more}` }) else
+								for row, b in more do if not bad[row] or bad[row].k < b.k then bad[row] = b end end
+							end
+						end
+					end
 					if not ok then
 						table.insert(rows, { k = 999, text = `999.0x  ОТКАЗ ошибка {id} {s} {if big then "вырос" else ""} ст{d} з{(SEED or i % 5)}: {bad}` })
 						continue
@@ -1134,6 +1143,30 @@ elseif mode == "trip" then -- куда зверь уходит от своего
 			print(string.format("ход%s|%s|%s|%s", if arg[5] == "shut" then "-" else "", s, id, table.concat(all, "|")))
 		end
 	end
+elseif mode == "jerk" then -- рывки тела по кадрам (плавный быстрый виток, где ускорение растёт понемногу, не рывок): скорость до и после (вбок, вверх, вперёд от зверя), фаза прыжка, что в этот миг прозвучало. jerk вещи звери размер стороны порог
+	for _, id in pick(Decor.order, WHAT) do for _, s in pick(species, WHO) do for _, big in if SIZE == "both" then { false, true } else { SIZE == "grown" } do for _, side in string.split(arg[5] or "1", ",") do
+		local least = num(6, 9)
+		local p0, v0, tau0, said, waiting, dv0 = nil, nil, nil, {}, {}, 0
+		run(id, s, big, tonumber(side), HOW.seed or 0, function(t, pet)
+			local p, tau = pet.at.Position, pet.rig.anim.tau
+			if p0 then
+				local v = (p - p0) * HZ
+				local dv = if v0 then (v - v0).Magnitude else 0
+				if v0 and dv > (if tau then 40 else least) and dv > 1.7 * dv0 then
+					local a, b = pet.at:VectorToObjectSpace(v0), pet.at:VectorToObjectSpace(v)
+					table.insert(waiting, { t, string.format("%s %s%s ст%s %.2f с рывок %.1f | было %.1f %.1f %.1f стало %.1f %.1f %.1f | tau %s>%s", id, s, if big then " вырос" else "", side, t, (v - v0).Magnitude, a.X, a.Y, -a.Z, b.X, b.Y, -b.Z, if tau0 then string.format("%.2f", tau0) else "-", if tau then string.format("%.2f", tau) else "-") })
+				end
+				v0, dv0 = v, dv
+			end
+			p0, tau0 = p, tau
+			said[#said + 1] = { t, "" }
+		end, { cue = function(name) if #said > 0 then said[#said][2] ..= name .. " " end end })
+		for _, q in waiting do
+			local near = ""
+			for _, c in said do if math.abs(c[1] - q[1]) < 0.06 then near ..= c[2] end end
+			print(q[2] .. " | " .. near)
+		end
+	end end end end
 elseif mode == "yard" then -- двор целиком: tools/lab/yard.luau
 	lab.load(lab.read("tools/lab/yard.luau"), "=yard")()({ W = W, arg = arg, num = num, meshOf = meshOf, SOFTS = SOFTS, SOFT = SOFT, fall = fall, trinkets = function(id) WHAT = id trinkets() end })
 elseif mode == "strip" then
