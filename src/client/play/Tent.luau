@@ -862,7 +862,108 @@ local function hat(k: any): any?
 end
 
 ---------------------------------------------------------------------------
--- Цилинь: поклонился шатру, шатёр поклонился в ответ. Потом танец
+-- Цилинь: карусель. Кивнул шатру, пошёл рысью кругом, шатёр крутится вровень с ним: полог всё время у его бока. Последний оборот шатёр докручивает один, а он встаёт на дыбы.
+---------------------------------------------------------------------------
+local BEAT = 0.46
+local function carousel(k: any): any?
+	local c = k:at(0, 0, 0)
+	local r0 = c.Magnitude -- отсюда он пришёл, сюда и вернётся
+	local ring = EDGE + 0.9 + k.body.w -- шатёр у бока, но не в нём
+	if k.big or ring > r0 + 0.5 then
+		return nil
+	end
+	-- Место на круге. q: угол от своего места, 0 до 2 pi.
+	local function place(q: number, d: number): (number, number, number)
+		local w = ease(q / 0.95) * ease((2 * pi - q) / 0.95)
+		local r = r0 + (ring - r0) * w
+		return c.X + d * r * sin(q), c.Z + r * cos(q), -d * pi / 2 * w + d * q
+	end
+	local function clear(d: number): boolean
+		for i = 1, 15 do
+			local x, z, yaw = place(2 * pi * i / 16, d)
+			if not Acts.open(k, V3(x, 0, z), V3(x, 0, z), yaw) then
+				return false
+			end
+		end
+		return true
+	end
+	local d = k.dir
+	if not clear(d) then
+		d = -d
+		if not clear(d) then
+			return nil
+		end
+	end
+	k.straight = true -- дорога по кругу своя, вполоборота её не повернуть
+	local o = home(k, false)
+	local a = 0.2
+	k:look(0, "thing", 0.9)
+	k:pose(a, a + 0.3, a + 0.4, a + 0.75, { neck = -0.26, head = -0.1, pitch = -0.08, hinge = 1, ears = -0.3, shut = 0.8, tail = 0.5 })
+	local go = a + 0.6
+	local up = max(go + 5, k.long - 1.75) -- к этой секунде снова у себя
+	local list, whole = { { place(0, d) } }, 0
+	for i = 1, 24 do
+		list[i + 1] = { place(2 * pi * i / 24, d) }
+		whole += V3(list[i + 1][1] - list[i][1], 0, list[i + 1][2] - list[i][2]).Magnitude
+	end
+	-- Ровный ход, медленнее только с места и к месту.
+	local v, now, times = (whole + 5) / (up - go), go, { go }
+	k:wait(go)
+	for i = 1, 24 do
+		local p, q = list[i], list[i + 1]
+		local slow = if i == 1 or i == 24 then 0.42 elseif i == 2 or i == 23 then 0.75 else 1
+		now += V3(q[1] - p[1], 0, q[2] - p[2]).Magnitude / v / slow
+		times[i + 1] = now
+	end
+	local f = (up - go) / (now - go)
+	for i = 1, 24 do
+		times[i + 1] = go + (times[i + 1] - go) * f
+		local q = list[i + 1]
+		table.insert(k.stops, { times[i + 1], q[1], q[2], y = 0, yaw = q[3], how = if i > 2 and i < 23 then "run" else "walk" })
+	end
+	local function round(t: number): number -- на каком он угле
+		if t <= go then
+			return 0
+		elseif t >= up then
+			return 2 * pi
+		end
+		local i = 1
+		while times[i + 1] < t do
+			i += 1
+		end
+		return 2 * pi / 24 * (i - 1 + (t - times[i]) / (times[i + 1] - times[i]))
+	end
+	local stop = up + 1.25
+	table.insert(o.body.layers, function(t: number): (CFrame, Vector3)
+		local q = round(t)
+		local w = hill(t, go, go + 0.7, stop - 0.5, stop)
+		local last = 2 * pi * (1 - (1 - clamp((t - up) / (stop - up), 0, 1)) ^ 2) -- ещё оборот сам, с разгона
+		local beat = abs(sin(pi * (t - go) / BEAT))
+		return CF(0, 0.55 * w * beat, 0) * A(0, d * (q + last), 0) * A(0.03 * w * sin(7 * t), 0, 0.03 * w * cos(7 * t)), V3(1 + 0.03 * w, 1 - 0.05 * w * (1 - beat), 1 + 0.03 * w)
+	end)
+	-- Кивает на каждый счёт и косится на шатёр.
+	k:look(go + 0.3, "", 0)
+	for i = 0, math.floor((up - go) / BEAT) - 1 do
+		local hit = go + BEAT * i + 0.3
+		k:pose(hit - 0.2, hit, hit + 0.03, hit + 0.26, { neck = -0.2, head = -0.1, tail = 0.35, ears = 0.4 })
+		k:cue(hit, "thud", 0.25)
+		o.kick(hit, 0.45)
+	end
+	k:pose(go + 0.2, go + 0.8, up - 0.6, up - 0.1, { look = 0.32 * d, neck = 0.1, spread = 0.6, tail = 0.4 })
+	k:rear(up - 0.02, up + 0.35, up + 1.05, 0.5)
+	k:cue(up + 0.3, "voice", 0.9)
+	k:cue(up + 1.05, "thud", 0.6)
+	for i = 0, 2 do
+		Touch.burst(k, up + 0.4 + 0.1 * i, V3(c.X + 2 * (i - 1), 9, c.Z), "spark", 5, 0.9)
+	end
+	o.kick(stop - 0.1, 1)
+	k:cue(stop - 0.1, "creak", 0.4)
+	k:finish(up + 1.2)
+	return Bow.done(k)
+end
+
+---------------------------------------------------------------------------
+-- Кругом не обойти (вырос или тесно): поклонился шатру, шатёр поклонился в ответ. Потом танец по дуге
 ---------------------------------------------------------------------------
 local function court(k: any): any?
 	local o = home(k, false)
@@ -887,22 +988,54 @@ local function court(k: any): any?
 	answer(a + 1.15, 1.2, 0.24)
 	local s = a + 2.4
 	k:pose(a + 1.5, a + 1.7, a + 1.95, a + 2.3, { neck = 0.14, ears = 0.9, flash = 0.5, tilt = 0.22 * d })
-	-- Обрадовался: переступает, шатёр качается и подпрыгивает в такт.
-	local close = max(s + 1.6, k.long - 2.1)
-	local beat = 0.52
-	local n = max(2, math.floor((close - s) / beat))
-	Acts.dance(k, s, s + beat * n + 0.02, beat, function(hit: number, i: number)
-		o.lean(hit, V3(if i % 2 == 0 then d else -d, 0, 0), 0.1, 9, 3.4)
-		o.body.press(hit, hit + 0.05, 0.07, 0.05)
-		o.kick(hit, 0.5)
-	end, 1.7)
-	local e = s + beat * n + 0.2
-	bow(e, 1.25)
-	answer(e + 0.12, 1.2, 0.26)
-	for i = 0, 2 do
-		Touch.burst(k, e + 0.55 + 0.1 * i, V3(c.X + 2 * (i - 1), 9, c.Z), "spark", 5, 0.9)
+	-- Обрадовался: пошёл боком по дуге мордой к шатру, шатёр крутится за ним, оба кивают в такт. Обратно, и на дыбы.
+	local close = max(s + 1.8, k.long - 1.75)
+	local from = V3(x - c.X, 0, z - c.Z)
+	local function spot(q: number): Vector3
+		return c + A(0, q, 0) * from
 	end
-	k:finish(e + 1.3)
+	local step = min(0.5, k.body.speed * 0.22 * (close - s) / from.Magnitude) -- сколько успеет боком туда и обратно
+	local side = 0
+	for _, w in { d, -d } do
+		if step > 0.12 and Acts.open(k, spot(0), spot(w * step), w * step) then
+			side = w
+			break
+		end
+	end
+	local e = close
+	if side ~= 0 then
+		k.straight = true
+		local p = spot(side * step)
+		local half = k:go(s, p.X, p.Z, side * step, 1.25)
+		half = k:go(half, x, z, 0, 1.25)
+		e = max(half, min(close, half + 0.6))
+	end
+	local turns = 2 * pi * max(1, math.floor((e - s) / 3.5 + 0.5))
+	table.insert(o.body.layers, function(now: number): (CFrame, Vector3)
+		local u = ease((now - s) / (e + 1 - s))
+		local w = hill(now, s, s + 0.6, e + 0.4, e + 1)
+		local beat = abs(sin(pi * (now - s) / BEAT))
+		return CF(0, 0.45 * w * beat, 0) * A(0, (if side == 0 then d else side) * turns * u, 0), V3(1 + 0.03 * w, 1 - 0.05 * w * (1 - beat), 1 + 0.03 * w)
+	end)
+	if side == 0 then -- тесно: танцует на месте
+		Acts.dance(k, s, e, 0.52, nil, 1.7)
+	end
+	for i = 0, math.floor((e - s) / BEAT) - 1 do
+		local hit = s + BEAT * (i + 0.6)
+		if side ~= 0 then
+			k:pose(hit - 0.2, hit, hit + 0.03, hit + 0.26, { neck = -0.22, head = -0.1, tail = 0.5, ears = 0.5, tilt = 0.12 * (if i % 2 == 0 then 1 else -1) })
+		end
+		k:cue(hit, "thud", 0.2)
+		o.kick(hit, 0.5)
+	end
+	k:rear(e, e + 0.4, e + 1.1, if k.big then 0.36 else 0.5)
+	k:cue(e + 0.35, "voice", 0.9)
+	k:cue(e + 1.1, "thud", if k.big then 0.9 else 0.6)
+	k:cue(e + 0.9, "creak", 0.4)
+	for i = 0, 2 do
+		Touch.burst(k, e + 0.45 + 0.1 * i, V3(c.X + 2 * (i - 1), 9, c.Z), "spark", 5, 0.9)
+	end
+	k:finish(e + 1.25)
 	return Bow.done(k)
 end
 
@@ -1312,7 +1445,7 @@ return {
 		end)
 		local kind, s = k.kind, k.s
 		if k.fan then
-			return court(k)
+			return carousel(k) or court(k)
 		elseif k.big then
 			return hat(k) or (if k.air then balloon(k) elseif kind == "tent" then whirl(k) elseif kind == "hand" and k:has("armR") and s ~= "yeti_king" then peek(k) else rub(k, false) or flip(k))
 		elseif kind == "bird" then
