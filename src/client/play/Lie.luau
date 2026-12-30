@@ -93,6 +93,15 @@ function Lie.back(k: any, a: number, b: number, c: number, d: number, side: numb
 	end, function(l: any, t: number): number
 		return 0.5 * sin(4.3 * t + 2 * l.side + (if l.front then 1 else 0)) -- кисти висят
 	end, "ball")
+	-- Переваливаясь через бок, отталкивается: туловище приподнято, пока под ним проходят лапы.
+	local before = k.over
+	k.over = function(t: number, p: any)
+		if before then
+			before(t, p)
+		end
+		local w = Kit.hill(t, a, b, c, d)
+		p.at += V3(0, 4 * w * (1 - w) * (if t < c then 0.11 else 0.03) * k.h, 0)
+	end
 	-- Переваливается с толчка: ногам нижнего бока нужно место, иначе они уходят в снег.
 	local before = k.over
 	k.over = function(t: number, p: any)

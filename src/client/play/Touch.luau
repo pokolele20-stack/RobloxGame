@@ -441,7 +441,7 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 				local rest = V3(p.X, p.Y + low(turn(t) * w) * w, p.Z)
 				local to = if foot then foot(l, t, w, body(t)) else nil
 				local q = (if to then rest:Lerp(to, w) else rest) + V3(0, (sole[l.name] or 0) * w, 0)
-				return if skin == "ball" then V3(q.X, max(q.Y, k:top(q.X, q.Z) + 0.05 * k.len * w), q.Z) else q
+				return if skin == "ball" then V3(q.X, max(q.Y, k:top(q.X, q.Z) + (0.05 * w + 1.2 * w * (1 - w)) * k.len), q.Z) else q
 			end
 			local v = turn(b)
 			local tip = if lean then lean(l, (spin(v) * (l.h - pivot)).Y + pivot.Y - low(v)) else 0

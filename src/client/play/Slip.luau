@@ -554,7 +554,7 @@ local function conk(k: any, o: any): number
 	local v = k.body.speed * 0.62 * 1.2 / 1.25
 	local reach = min(-k.foot.front + ICE - 1.5, 1.1 * k.h)
 	local p, yaw, dir = behind(k, clamp(min(reach, (k.full - Lanes.REST - t - 2.6) / 2 * v), 0, 99))
-	local calm = 1 + 0.4 * abs(yaw) -- с поворотом тяжёлый переступает дольше: не так далеко
+	local calm = 1 + (if k.kind == "low" then 0.9 else 0.4) * abs(yaw) -- с поворотом тяжёлый переступает дольше: не так далеко
 	if abs(yaw) > 0.3 then
 		v /= calm
 		p, yaw, dir = behind(k, clamp(min(reach, (k.full - Lanes.REST - t - 2.6) / 2 * v), 0, 99))

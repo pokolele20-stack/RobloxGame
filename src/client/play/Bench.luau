@@ -246,7 +246,7 @@ local function nuzzle(k: any, o: any, t: number, side: number): number
 		local first = a + 0.45 + 0.03 * k.h
 		local n = 2 + math.floor(k.extra / 1.9)
 		local each = 1.7 + (k.extra - 1.9 * (n - 2)) / n
-		local wind = k.air or k.s == "phoenix" or k.s == "inferno_dragon" -- парящему до земли не нагнуться: дует, скамейка жмурится и машет лапами
+		local wind = k.air or k.s == "phoenix" or k.s == "inferno_dragon" or k.s == "magma_therizino" or k.s == "prism_mantis" -- парящему до земли не нагнуться: дует, скамейка жмурится и машет лапами
 		for i = 0, n - 1 do
 			local s = if i % 2 == 0 then d else -d
 			local hit = first + each * i
@@ -263,12 +263,20 @@ local function nuzzle(k: any, o: any, t: number, side: number): number
 				o.body.lean(hit, goal * V3(1, 0, 1), 0.12, 14, 3)
 				k:pose(up + 0.05, up + 0.25, up + 0.4, up + 0.6, { neck = 0.2, look = 0.5 * s, tilt = 0.5 * s, ears = 0.8, roll = 0.08 * s })
 				k:cue(up + 0.1, "yip", 0.5)
+				if k.air then -- набрал воздуху, отплывая вверх, и нырнул к ней с выдохом; самого отдало назад
+					local q = k:last()
+					local x, z, y = gx, gz, max(0, goal.Y - tip.Y)
+					local back = 1 + 0.4 * k.h / max(1, V3(gx - goal.X, 0, gz - goal.Z).Magnitude)
+					k:glide(max(q[1] + 0.2, hit - 0.35), goal.X + (x - goal.X) * back, y + 0.28 * k.h, goal.Z + (z - goal.Z) * back, yaw)
+					k:glide(hit + 0.05, x, y, z, yaw)
+					k:glide(up, goal.X + (x - goal.X) * back, y + 0.05 * k.h, goal.Z + (z - goal.Z) * back, yaw)
+				end
 				continue
 			end
 			k:touch(point, hit - 0.55, hit, up, up + 0.55, function(now: number): Vector3
-				return V3(goal.X, goal.Y * (1 - 0.42 * hill(now, hit - 0.03, hit + 0.1, up, up + 0.12)) + 0.05, goal.Z)
+				return V3(goal.X, goal.Y * (1 - 0.3 * hill(now, hit - 0.03, hit + 0.1, up, up + 0.12)) + 0.05, goal.Z)
 			end, 0.9)
-			o.squash(hit, up, 0.42)
+			o.squash(hit, up, 0.3)
 			table.insert(o.waves, { hit + 0.05, up + 0.05 })
 			k:cue(hit, "thud", 1)
 			k:snow(hit, V3(goal.X, 0, goal.Z), 1.2 + 0.05 * k.h, 0.8)
@@ -378,7 +386,9 @@ return {
 		end
 		local p, yaw = seat(k, behind)
 		local room = front > 0.5 and Kit.free(k.info, p.X, p.Z, yaw) and Kit.free(k.info, p.X * 0.5, p.Z * 0.5, yaw * 0.5)
-		if room and k.big and not k.air then -- тяжёлому развернуться и вернуться может не хватить дела: тогда лицом к ней
+		if k.big and k.air then -- большому парящему на неё не сесть: хвост уходит в снег
+			room = false
+		elseif room and k.big then -- тяжёлому развернуться и вернуться может не хватить дела: тогда лицом к ней
 			local to = before(k, p, yaw) or p
 			local one = max(to.Magnitude / (k.body.speed * 0.62 * 0.9), abs(yaw) / (k.body.whirl * 0.9)) * 1.25
 			room = 2 * one + 2.1 + 0.01 * k.h < k.full - Lanes.REST + 0.1

@@ -331,7 +331,7 @@ local function wipe(k: any, o: any, t: number): number
 		end
 		e += 2.4
 	end
-	local tall = if k.kind == "heavy" then 0.34 elseif k.kind == "hand" then 0.85 else 0.6
+	local tall = if k.s == "inferno_dragon" then 0.15 elseif k.kind == "heavy" then 0.34 elseif k.kind == "hand" then 0.85 else 0.6
 	local held = if k.kind == "heavy" then 0.4 else 0.85 -- встал во весь рост и поклонился направо и налево
 	k:rear(e, e + 0.36, e + held + 0.4, tall)
 	if held > 0.5 then
