@@ -1244,10 +1244,12 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	else
 		a.lifted = nil
 	end
-	if act and act.soft and not act.face and legs[1] and legs[1].bones[3] == "" then -- во дворе: вне сцен ноги-тумбы не гнутся, от приседа и наклона одни лапы уходили в снег, другие висели
-		lift = max(lift, -0.04 * legs[1].len / h)
-		body = V3(body.X, body.Y * 0.15, body.Z * 0.5)
-		chest = V3(chest.X * 0.25, chest.Y, chest.Z * 0.5)
+	if act and act.soft and legs[1] and legs[1].bones[3] == "" then -- во дворе: вне сцен ноги-тумбы не гнутся, от приседа и наклона одни лапы уходили в снег, другие висели
+		a.stiff = clamp((a.stiff or (if act.face then 0 else 1)) + (if act.face then -dt / 0.2 else dt / 0.4), 0, 1) -- погладили посреди приседа: выпрямляется, а не щёлкает
+		local k = ease(a.stiff)
+		lift += (max(lift, -0.04 * legs[1].len / h) - lift) * k
+		body = V3(body.X, body.Y * (1 - 0.85 * k), body.Z * (1 - 0.5 * k))
+		chest = V3(chest.X * (1 - 0.75 * k), chest.Y, chest.Z * (1 - 0.5 * k))
 	end
 	grip = if a.strike then 1 else side.Z -- в сцене удара лапы встают на дорогу сразу, как он приземлился
 	pose.Chest = V3(chest.X - a.bob * 0.6, chest.Y, chest.Z)
@@ -1841,8 +1843,10 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			if act and act.soft and l.bones[3] == "" and l.down then
 				local one = pose[l.bones[1]]
 				local hip = CFrame.fromEulerAnglesYXZ(one.X, one.Y, one.Z)
+				local along = CFrame.Angles(0, 0, out) * V3(0, deep, goal.Z).Unit -- куда нога удлинилась: в своей плоскости, а не к ступне, та стоит чуть вбок от бедра
 				if abs(toward) > 0.02 then -- столб без щиколотки: ступню держит вся нога, поворачиваясь в бедре вокруг прямой бедро-ступня
-					hip = CFrame.fromAxisAngle(-goal.Unit, (toward - twist - select(2, base:ToOrientation())) * hold) * hip
+					local turn = CFrame.fromAxisAngle(-goal.Unit, (toward - twist - select(2, base:ToOrientation())) * hold)
+					hip, along = turn * hip, turn * along
 					pose[l.bones[1]] = V3(hip:ToEulerAnglesYXZ())
 				end
 				-- Столб наклонился вместе со ступнёй: край подошвы ушёл бы в снег и поехал по нему. Вся нога на столько же выше, а край, на котором стоит, на своём месте.
@@ -1857,7 +1861,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 						deepest, edge = y, v
 					end
 				end
-				local move = -goal.Unit * tuck
+				local move = -along * tuck
 				if edge then
 					local stay, now = CFrame.Angles(0, toward, 0) * edge, sole * edge
 					move += place:VectorToObjectSpace(V3(stay.X - now.X, floor0 - deepest, stay.Z - now.Z)) * hold
