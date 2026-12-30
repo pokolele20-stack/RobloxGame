@@ -67,6 +67,7 @@ local DuelRider = require(script.Parent.DuelRider)
 local Trace = require(script.Parent.Trace)
 local Soil = require(script.Parent.Soil)
 local Frost = require(script.Parent.Frost)
+local AskView = require(script.Parent.AskView)
 
 local RunView = { active = false }
 
@@ -344,6 +345,18 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	end
 	Sound.music("run")
 end
+-- Чьи тела едут в санях: на них налипает снег на дороге с вопросом.
+AskView.riders = function(): { Model }
+	local out = {}
+	for _, r in { me, PairView.mate() } :: { any } do
+		table.insert(out, r.d.model)
+	end
+	local pal = PairView.friend()
+	if pal then
+		table.insert(out, pal.model)
+	end
+	return out
+end
 
 -- Начало игры привезло сани сюда на ходу: заезд продолжает с того же места, без выхода хранителя.
 function RunView.join(l: any)
@@ -513,6 +526,7 @@ local function stop()
 	HillView.clear()
 	Trace.clear()
 	Frost.clear()
+	AskView.clear()
 	if party then
 		party:destroy()
 		party = nil
@@ -855,6 +869,7 @@ local function react(s: Sim.State, events: { Sim.Event })
 		if not PairView.watching() then
 			Teach.event(e)
 		end
+		AskView.react(e, s, party)
 		if Giants.event(e) then
 			giant(s, e)
 		elseif e.kind == "rush_win" or e.kind == "rush_lost" then
@@ -1502,7 +1517,7 @@ function RunView.update(dt: number)
 		end
 		input.swap = if regain then 2 elseif Swap.mark(s) and PairView.friend() then 1 else nil
 		regain = false
-		input.help = if s.caught or input.swap then nil else PairView.cue() -- в одном кадре ленты помещается что-то одно
+		input.help = if s.caught or input.swap then nil else AskView.cue(s) or PairView.cue() -- в одном кадре ленты помещается что-то одно
 		dt, input = Tape.write(tape, real, dt, input)
 		Tape.ride(s, dt, input, react)
 		SnowTrail.pass(s)
@@ -1630,6 +1645,7 @@ function RunView.update(dt: number)
 			Guard.chase(if enterAt >= 0 and clock - enterAt < TURN + Guard.pre then real else dt, s, phase == "start", if film then film.hold elseif gate then Zones.list[gate].start - 34 else nil)
 		end
 	end
+	AskView.update(dt, s, party)
 	Roadside.quiet = Hop.on() -- друг прыгает: кто уже стоит у дороги, просто стоит
 	Balk.step(real, s.d, party.frame.Position + Vector3.yAxis * 5)
 	Roadside.update(dt, s, phase == "start", Arrive.on or gate ~= nil or tail > 0 or s.egg3 ~= nil or s.foe ~= nil or s.giant ~= nil or s.wild ~= nil or s.swap ~= nil or s.lesson ~= nil or phase ~= "ride" or Hop.on(), record(), PairView.watching())

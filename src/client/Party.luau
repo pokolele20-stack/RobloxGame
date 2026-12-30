@@ -618,6 +618,9 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 			end)
 		end
 		local petAt = Path.frame(ahead, px, up + (p.lift or 0)) * CFrame.Angles(0, turn, 0) -- lift: в сцене натянутая постромка приподняла зверя
+		if p.nod then -- скачет дугами: на взлёте задирает нос, на спуске ныряет
+			petAt *= CFrame.Angles(p.nod, 0, 0)
+		end
 		if self.tug then
 			local k = spring(self.tug - (#self.lines - p.row) * 0.04, 11, 4.5)
 			petAt *= CFrame.new(0, 0, 1.1 * k) * CFrame.Angles(0.2 * k, 0, 0)

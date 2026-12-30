@@ -2,7 +2,7 @@
  "id": "kit_ask_snow",
  "kit": true,
  "assetId": 126145695940208,
- "mark": "c3bd8492d004",
+ "mark": "550c05d0233c",
  "slots": {
   "Snow": "#F6FAFF",
   "SnowB": "#C2DCF8",
@@ -22,13 +22,17 @@
   "Rich": "#FFA51F",
   "RichD": "#C2600F",
   "Vio": "#8A45F2",
-  "VioD": "#5423B0"
+  "VioD": "#5423B0",
+  "Coal": "#2B2E48",
+  "Tin": "#8CA0BE",
+  "Tin2": "#5E7196",
+  "Carrot": "#FF7F2E"
  },
  "props": {
   "ask_gate": {
    "size": [
     111.67,
-    31.2,
+    37.7,
     10.48
    ],
    "nodes": {
@@ -159,6 +163,51 @@
     ]
    },
    "tris": 243
+  },
+  "ask1_head": {
+   "size": [
+    2.4,
+    3.41,
+    2.46
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 360
+  },
+  "ask1_body": {
+   "size": [
+    3.5,
+    3.59,
+    4.07
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 426
+  },
+  "ask1_nose": {
+   "size": [
+    0.49,
+    0.51,
+    1.25
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 26
   },
   "ask1_gold_a": {
    "size": [
