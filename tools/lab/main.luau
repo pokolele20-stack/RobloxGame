@@ -23,6 +23,7 @@ local function stance(t, body, side)
 	local boxes = Walk.boxes({ t })
 	local o = boxes[side % #boxes + 1]
 	local a = (side % 4 + (if side < 4 then 0 else 0.5)) * math.pi / 2
+	if Decor.items[t.id].front then a = Walk.sides(t, side % 4)[side // 4 + 1] end
 	local ux, uz = math.sin(a), math.cos(a)
 	local e = math.min(if math.abs(ux) > 1e-6 then o.hx / math.abs(ux) else 1e9, if math.abs(uz) > 1e-6 then o.hz / math.abs(uz) else 1e9)
 	local d = e + body.nose + 0.35
@@ -45,7 +46,7 @@ local function run(id, s, big, side, seed, eye, opt)
 	local x, z, w, px, pz = stance(list[1], body, side)
 	local mid = Decor.at(list[1]).Position
 	local fan = Decor.items[id].fan == s
-	local long = if fan then 8.6 + (seed % 3) * 0.8 else 5.4 + (seed % 4) * 0.6
+	local long = if fan then 8.6 + (seed % 3) * 0.8 else math.max(Decor.items[id].long or 0, 5.4 + (seed % 4) * 0.6)
 	local a = 100 + seed * 0.35
 	local act = { act = Walk.act(id), a = a, b = a + long, cx = list[1].cx, cz = list[1].cz, x = px or mid.X, z = pz or mid.Z }
 	local track = { role = if big then "visit" else Rules.ROLE[s], s = s, m = "normal", g = "", n = 1, k = k, body = body, legs = {}, acts = { act }, x = x, z = z, w = w, from = 0 }
@@ -63,7 +64,7 @@ local function run(id, s, big, side, seed, eye, opt)
 	local owner = CF(mid) * V3(9, 4.5, 16)
 	local start = a + (opt.late or -1)
 	local off, held = 0, 0
-	for f = 0, (long + 2.2 - (opt.late or 0)) * HZ do
+	for f = 0, (long + 2.2 - (opt.late or -1)) * HZ do
 		clock.t = start + (f - off) / HZ
 		if opt.cut and clock.t - a >= opt.cut then
 			if not opt.pat then track.acts = {} -- вещь взяли или план переписали
@@ -403,7 +404,7 @@ local function measure(id, s, big, side, seed, opt)
 			if h2.d > 0.4 * h or h2.d > 2 * math.max(h1.d, shift) then note("7 точка скакнула", h2.d, 0.16 * h, h2.t, h2.b) end
 		end
 		hop[1], hop[2] = h2, { d = shift, t = t, b = if vert then m.bones[vert] or "" else "" }
-		if shift < 0.0006 * h then still += 1 / HZ note("8 замер", still, 0.15, t, "") else still = 0 end
+		if shift < 0.0006 * h and t < long + 1.2 then still += 1 / HZ note("8 замер", still, 0.15, t, "") else still = 0 end
 		if not from and t > 0 and not tail.done then
 			local event, fast = speed > 1.5, 0
 			for _, q in pet.doing and pet.doing.scene.cues or {} do event = event or math.abs(t - q[1]) < 0.6 / HZ end
@@ -550,7 +551,7 @@ elseif mode == "bone" then
 	run(WHAT, pick(species, WHO)[1], SIZE == "grown", num(5, 0), num(6, 0), function(t, pet, item)
 		t = real(t)
 		if t < a0 or t > b0 then return end
-		local out = string.format("%.3f y%.2f tau %s", t, pet.at.Position.Y - FLOOR, tostring(pet.rig.anim.tau and math.floor(pet.rig.anim.tau*100)/100))
+		local out = string.format("%.3f x%.2f z%.2f w%.2f y%.2f tau %s", t, pet.at.X, pet.at.Z, math.atan2(-pet.at.LookVector.X, -pet.at.LookVector.Z), pet.at.Position.Y - FLOOR, tostring(pet.rig.anim.tau and math.floor(pet.rig.anim.tau*100)/100))
 		pose(pet)
 		for _, q in names do local n = pet.rig:node(q) local r0 for _, z in pet.rig.nodes do if z.name == q then r0 = z.rot end end local x,y,z = r0:ToOrientation() local p = pet.at:PointToObjectSpace(n.Position) local w = n.Position out ..= string.format(" | %s rot %.2f %.2f %.2f at %.2f %.2f %.2f h %.2f", q, x, y, z, p.X, p.Y, p.Z, w.Y-FLOOR) end
 		print(out)

@@ -5,7 +5,7 @@ local Reach = require(script.Parent.Parent.Reach)
 local Acting = require(script.Parent.Parent.Acting)
 local Kit = require(script.Parent.Kit)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
-local min, max, clamp, abs, sqrt = math.min, math.max, math.clamp, math.abs, math.sqrt
+local min, max, clamp, abs, sqrt, sin, pi = math.min, math.max, math.clamp, math.abs, math.sqrt, math.sin, math.pi
 
 local Bow = {}
 local LOG = false
@@ -71,7 +71,7 @@ local function solve(k: any, bone: string, tip: Vector3, chain: { string }, most
 		end
 		local ahead = max(0.25 * h, -tip.Z - (k.rig.nodes[k.rig.index[bone]] :: any).home.Z)
 		lean.pitch = clamp(lean.pitch + 0.55 * rest.Y / ahead, -0.34, 0.16)
-		lean.lift = clamp(lean.lift + 0.6 * rest.Y / h, low - old.lift, 0.03)
+		lean.lift = clamp(lean.lift + 0.6 * rest.Y / h, min(0.03, low - old.lift), 0.03)
 		lean.slide = clamp(lean.slide + 0.8 * rest.Z / h, -(if k.air then 0.12 else 0.3 * leg), 0.1)
 		rest = miss(k, bone, tip, chain, most, off, place, sum(), goal)
 	end
@@ -306,6 +306,50 @@ local LAST: { [string]: any } = {
 	kind = { tilt = 0.32, neck = 0.05, ears = 0.35, tail = 0.5 },
 	stern = { neck = -0.12, head = -0.14, ears = 0.25, chest = 0.05 },
 }
+-- Дома, а дело ещё идёт: не стоит столбом, а выходит на бис, каждое тело своим движением. Меньше 0,9 с в запасе: хватит коды.
+local function encore(k: any)
+	local s = k:last()
+	local e = (k.ended or 0) + 0.05
+	local room = max(k.long, k.full) - e
+	if not k.ended or room < 0.85 or (s.y or 0) > 0.3 then
+		return
+	end
+	local len, h = clamp(room - 0.2, 0.7, 3), k.h
+	local times = max(1, math.round(len / 1.3))
+	k:look(e, "owner", 0.95)
+	if k.air or #k.legs == 0 then -- парящий: вздымается и ныряет обратно, заложив бок
+		s[1] = min(s[1], e)
+		for i = 1, times do
+			k:glide(e + (i - 0.5) * len / times, s[2], 0.1 * h, s[3], s.yaw)
+			k:glide(e + i * len / times, s[2], s.y or 0, s[3], s.yaw)
+		end
+		k:curve(e, e + len, "roll", function(now: number): number
+			return 0.16 * sin(2 * pi * times * (now - e) / len) * k.dir
+		end)
+		k:pose(e, e + 0.3 * len, e + 0.6 * len, e + len, { tail = 0.5, spread = 0.6, beat = 0.5, ears = 0.4 })
+	elseif not k.big and (k.kind == "hop" or k.kind == "paw" or k.kind == "bird") then -- мелкий подскочил на месте от радости
+		s[1] = min(s[1], e)
+		local on = e
+		for i = 1, times do
+			local from = e + (i - 1) * len / times
+			on = k:leap(from, s[2], s[3], 0, (0.3 + 0.06 * h) * (1 + 0.25 * (i - 1)), s.yaw)
+			k:cue(on, "tok", 0.5)
+			k:pose(from, on - 0.1, on, on + 0.3, { tail = 0.8, ears = 0.6, neck = 0.12, jaw = -0.3 })
+		end
+	else -- тяжёлый раскачивается с боку на бок и кивает
+		k:curve(e, e + len, "roll", function(now: number): number
+			local u = (now - e) / len
+			return 0.055 * sin(4 * pi * times * u) * min(1, 5 * u, 5 - 5 * u) * k.dir
+		end)
+		k:curve(e, e + len, "neck", function(now: number): number
+			local u = (now - e) / len
+			return 0.2 * sin(4 * pi * times * u + 0.8) * min(1, 5 * u, 5 - 5 * u)
+		end)
+		k:pose(e, e + 0.2, e + len - 0.3, e + len, { tail = 0.6, ears = 0.6, jaw = -0.3 })
+	end
+	k.ended = e + len
+	k:wait(max(k.ended, k.long))
+end
 local function coda(k: any)
 	local n = #k.stops
 	if not k.ended or n < 2 then
@@ -331,8 +375,59 @@ local function coda(k: any)
 	k:pose(a, a + 0.3 * d, a + 0.6 * d, b, pose)
 	k:look(a + 0.62 * d, "owner", 0.95)
 end
+-- Лишнее время Kit отдаёт началу (lead). Стоять и смотреть его скучно: обнюхивает вещь понизу, вытягивается к верхушке, склоняет голову, ведёт ухом, переминается.
+local function eye(k: any)
+	local lead = k.lead
+	if lead < 0.45 then
+		return
+	end
+	local n = math.max(1, math.floor(lead / 0.62 + 0.5))
+	local pace = lead / n
+	local soft = if k.s == "prism_mantis" then 0.12 elseif k.kind == "heavy" or k.kind == "tent" then 0.6 elseif k.air then 0.75 else 1
+	table.insert(k.looks, 1, { -lead + 0.12, "", 0 })
+	table.insert(k.looks, 1, { -lead, "thing", 0.9 })
+	for i = 1, n do
+		local a, d = -lead + pace * (i - 1), if i % 2 == 1 then k.dir else -k.dir
+		local up = (i + k.info.seed) % 2 == 0 and n > 1
+		k:pose(a, a + 0.42 * pace, a + 0.66 * pace, a + 1.12 * pace, if up then { neck = 0.3 * soft, head = 0.12 * soft, look = -0.3 * d * soft, tilt = 0.3 * d * soft, chest = 0.06 * soft, ears = 0.7, tail = 0.3, lift = 0.008 } else { neck = -0.5 * soft, head = -0.1 * soft, look = 0.42 * d * soft, tilt = -0.28 * d * soft, chestY = 0.14 * d * soft, ears = -0.3, lift = -0.035 * soft, whip = 0.5 * d })
+		if not up then -- втягивает воздух
+			k:curve(a + 0.3 * pace, a + 0.8 * pace, "head", function(now: number): number
+				return 0.045 * math.sin(20 * (now - a)) * Kit.hill(now, a + 0.3 * pace, a + 0.42 * pace, a + 0.7 * pace, a + 0.8 * pace)
+			end)
+		end
+	end
+end
+-- Членистые руки аномалокариса растут из головы и висят до снега: пока морда внизу, держит их на весу.
+local function hold(k: any)
+	local list = {}
+	for _, q in k.touches do
+		local ok, goal = true, q.where
+		if type(goal) == "function" then
+			ok, goal = pcall(goal, q.b)
+		end
+		if q.bone == "Head" and ok and typeof(goal) == "Vector3" then
+			table.insert(list, { q.a, q.b, q.c, q.d, clamp((k:now(q.point).Y - goal.Y) / (0.2 * k.h), 0, 1) })
+		end
+	end
+	k:raw(function(now: number, out: { [string]: Vector3 })
+		local w = 0
+		for _, q in list do
+			w = max(w, q[5] * Kit.hill(now, q[1] - 0.1, q[1] + 0.6 * (q[2] - q[1]), q[3], q[4] + 0.3))
+		end
+		if w > 0 then
+			for _, name in { "ArmL2", "ArmR2" } do
+				out[name] = (out[name] or Vector3.zero) - V3(w, 0, 0)
+			end
+		end
+	end)
+end
 function Bow.done(k: any): any
+	eye(k)
+	if k.s == "star_anomalocaris" then
+		hold(k)
+	end
 	slant(k)
+	encore(k)
 	coda(k)
 	Bow.fit(k)
 	return k:done()
