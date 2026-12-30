@@ -585,20 +585,14 @@ function SCENE.tent(k: any, b: any): any
 	k:pose(h, h + 0.3, full, up, { lift = -0.02, spread = 0.4, shut = 0.6 })
 	k:pose(up - 0.12, up + 0.05, z, z + 0.3, { neck = 0.1, jaw = -0.4, slide = 0.02 })
 	k:cue(up, "spout", 1.3)
-	b:put("box", 1, "7CCBFA", function(now: number): (any, any) -- столб воды
+	b:column(1.25, function(now: number): (Vector3?, Vector3?)
 		local y = tall(now)
 		if y < 0.3 then
 			return nil, nil
 		end
-		return V3(0.18 * sin(now * 4), WET + y / 2, spot.Z), V3(0.95 + 0.1 * sin(now * 31), y, 0.95 + 0.1 * cos(now * 27))
-	end, 0.12, true)
-	b:put("box", 1, "9ADCFF", function(now: number): (any, any)
-		local y = tall(now)
-		if y < 0.3 then
-			return nil, nil
-		end
-		return CF(0.18 * sin(now * 4), WET + 0.22 * y, spot.Z) * A(0, 0.8, 0), V3(1.35, 0.44 * y, 1.35)
-	end, 0.35, true)
+		local x = 0.18 * sin(now * 4)
+		return V3(x, WET - 0.1, spot.Z), V3(x, WET + y, spot.Z)
+	end)
 	b:spray(up + 0.1, z, 0.09, function(now: number)
 		return V3(0, WET + tall(now), spot.Z)
 	end, 8, "water", { speed = 10, spread = 85 })
@@ -655,20 +649,23 @@ local function drinker(k: any, b: any, tool: string): any
 	local h = m.hit
 	local empty = m.free
 	local burp = empty + 0.5 + 0.45 * q
+	local high = 0.27 * k:tip("brow").Y -- струя выходит почти ровно и провисает
+	local fall = math.sqrt(8 * high / 60)
+	local wet = burp + fall -- долетела
 	local z = burp + 0.7 + 0.35 * q
 	local spot = V3(0, WET, k:at(0, 0, 0).Z + 0.5)
 	local up = 0.22 * k.h
-	local land = z + 0.4
+	local land = z + fall
 	pool(k, {
-		hits = { { h, 0.4 }, { burp + 0.35, 0.8 }, { land, 0.8 } },
+		hits = { { h, 0.4 }, { wet, 0.8 }, { land, 0.8 } },
 		level = function(now: number): number
-			return 1 - ease((now - h - 0.1) / (empty - h - 0.1)) + ease((now - burp - 0.3) / (z - burp))
+			return 1 - ease((now - h - 0.1) / (empty - h - 0.1)) + ease((now - wet) / (z - burp))
 		end,
 		duck = function(now: number, water: CFrame): CFrame? -- утку крутит в воронке, потом подбрасывает
-			if now > h and now < burp + 0.4 then
+			if now > h and now < wet + 0.05 then
 				return water * A(0, 7 * ease((now - h - 0.2) / (empty - h)), 0.35 * ease((now - empty + 0.2) / 0.25))
-			elseif now >= burp + 0.4 and now < land then
-				local u = (now - burp - 0.4) / (land - burp - 0.4)
+			elseif now >= wet + 0.05 and now < land then
+				local u = (now - wet - 0.05) / (land - wet - 0.05)
 				return water * CF(0, 4 * up * u * (1 - u), 0) * A(0, 7 + 5.6 * u, 0.35 * (1 - ease(u * 2)))
 			end
 			return nil
@@ -693,8 +690,8 @@ local function drinker(k: any, b: any, tool: string): any
 			return Craft.at(k, now) * (k:tip("brow") + V3(0, 0.02 * k.h, -0.3 * k.h + 0.02 * k.h * sin(now * 20)))
 		end, 1.3)
 	end
-	b:jet(burp, z, mouth, spot, 0.12 * k.h, 2, nil, 18)
-	b:spray(burp + 0.35, z + 0.3, 0.1, spot, 12, "water", { speed = 20, spread = 65, size = 1.2 })
+	b:jet(burp, z, mouth, spot, high, clamp((if tool == "trunk" then 0.048 else 0.062) * k.h, 0.9, 2.1), nil, 16)
+	b:spray(wet, land, 0.12, spot, 10, "water", { speed = 18, spread = 65, size = 1.1 })
 	k:cue(land, "chomp", 0.9)
 	b:burst(land, k:at(DUCK.X, 0.6, DUCK.Z), 18, "water", { speed = 18 })
 	k:pose(z + 0.15, z + 0.3, z + 0.7, z + 1, { tilt = -0.2 * k.dir, neck = 0.08, ears = 0.8 })

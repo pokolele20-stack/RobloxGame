@@ -248,12 +248,12 @@ function Bits:fly(from: Where, to: Where, a: number, z: number, up: number, t: n
 	local u = math.clamp((t - a) / (z - a), 0, 1)
 	return at(from, a):Lerp(at(to, t), u) + V3(0, 4 * up * u * (1 - u), 0)
 end
--- Струя: гибкая нить из бегущих круглых кусков, у выхода толстая, к концу тонкая, на конце брызги, на снегу всплеск. from и to спрашивают в миг, когда кусок вылетел; едет цель, едет и струя.
+-- Струя: гибкая нить из бегущих круглых кусков, у выхода толстая, к концу тонкая, к концу рвётся на капли, на снегу всплеск. from и to спрашивают в миг, когда кусок вылетел; едет цель, едет и струя.
 function Bits:jet(a: number, z: number, from: Where, to: Where, up: number, size: number?, color: string?, many: number?)
 	local n, d = many or 12, 0.55 * (size or 0.75)
 	local fall = sqrt(max(0.4, 8 * up / 60))
 	for i = 1, n do
-		self:put("round", 1, color or "86D2FC", function(t: number): (any, any)
+		self:put("round", 1, color or if i % 4 == 0 then "C4ECFF" elseif i % 4 == 2 then "74C6F7" else "8FD6FC", function(t: number): (any, any)
 			local u = (t - a) / fall - i / n
 			local e = a + (floor(u) + i / n) * fall
 			if u < 0 or e > z then
@@ -269,7 +269,14 @@ function Bits:jet(a: number, z: number, from: Where, to: Where, up: number, size
 			if (two - one).Magnitude < 0.05 then
 				return nil, nil
 			end
-			local w = d * (1.62 - 1.12 * u) * (1 + 0.1 * math.sin(i * 2.4 + 9 * t))
+			local side = (q - p):Cross(Vector3.yAxis)
+			if side.Magnitude > 0.05 then -- вода виляет, чем дальше от носика, тем сильнее
+				one += side.Unit * 0.5 * d * u * sin(7 * u - 11 * t)
+				two += side.Unit * 0.5 * d * v * sin(7 * v - 11 * t)
+			end
+			local rip = ease((u - 0.62) / 0.3) -- к концу рвётся на капли
+			two = one:Lerp(two, 1 - 0.55 * rip)
+			local w = d * (1.62 - 1.05 * u) * (1 + (0.12 + 0.2 * rip) * sin(i * 2.4))
 			return CFrame.lookAt((one + two) / 2, two) * A(-pi / 2, 0, 0), V3(w, (two - one).Magnitude, w)
 		end, 0, true) -- без прозрачности: внахлёст прозрачные куски рисуют полосы
 	end
@@ -280,6 +287,26 @@ function Bits:jet(a: number, z: number, from: Where, to: Where, up: number, size
 		end, 2, "water", { speed = 9, spread = 140, size = 0.6 + 0.3 * d })
 	end
 	return a + fall, z + fall
+end
+-- Столб воды снизу вверх: круглые кольца бегут кверху, внизу шире, наверху шапка пены. f(t): низ и верх; нет их, нет столба.
+function Bits:column(wide: number, f: (number) -> (Vector3?, Vector3?))
+	local n = 8
+	local a: Vector3?, b: Vector3? = nil, nil
+	for i = 1, n do
+		self:put("round", 1, if i == n then "E2F6FF" elseif i % 2 == 0 then "8FD6FC" else "74C6F7", function(t: number): (any, any)
+			if i == 1 then
+				a, b = f(t)
+			end
+			if not a or not b or (b - a).Magnitude < 0.1 then
+				return nil, nil
+			end
+			local far = b - a
+			local u = (i - 0.5) / n
+			local lean = V3(sin(9 * t - 5 * u), 0, cos(8 * t - 5 * u)) * 0.12 * wide * u
+			local w = wide * (1.3 - 0.5 * u + (if i == n then 0.7 else 0)) * (1 + 0.13 * sin(2.4 * i - 21 * t))
+			return a + far * u + lean, V3(w, far.Magnitude / n * 1.2, w)
+		end, 0, true)
+	end
 end
 -- Облизывается: язык обошёл морду дугой с a по z.
 function Bits:lick(a: number, z: number, dir: number?)

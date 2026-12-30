@@ -515,15 +515,13 @@ local function float(k: any, b: any, frozen: boolean): any
 		local top = where(now, TOP)
 		return V3(top.X, max(top.Y + 0.4, b:tip("back").Y - 0.42 * k.h), top.Z)
 	end
-	for i, w in { 1.5, 0.9 } do -- столб воды и пена
-		b:rod(w, if i == 1 then WET else "D9F3FF", function(now: number): (Vector3?, Vector3?)
-			if now < run or now > stop + 0.06 then
-				return nil, nil
-			end
-			local from = where(now, TOP)
-			return from - V3(0, 0.6, 0), from:Lerp(belly(now), min(1, (now - run) / 0.1)) + V3(0.25 * sin(now * 27 + i * 2), if i == 2 then 0.35 else 0, 0.25 * cos(now * 23 + i))
-		end)
-	end
+	b:column(1.35, function(now: number): (Vector3?, Vector3?)
+		if now < run or now > stop + 0.06 then
+			return nil, nil
+		end
+		local from = where(now, TOP)
+		return from - V3(0, 0.6, 0), from:Lerp(belly(now), min(1, (now - run) / 0.1)) + V3(0, 0.3, 0)
+	end)
 	b:spray(run, stop - 0.05, 0.08, belly, 6, "water", { speed = 13, spread = 150 })
 	k:cue(run, "spout", 1.4)
 	k:cue(run + 0.7, "spout", 0.8)
@@ -537,12 +535,16 @@ local function float(k: any, b: any, frozen: boolean): any
 		b:spray(stop - 0.15, stop + 0.1, 0.05, function()
 			return CFrame.lookAt(b:bite(), k.thing * TOP) * A(-pi / 2, 0, 0)
 		end, 5, "snow", { speed = 18, spread = 20, gravity = 0 })
-		b:rod(2, ICE, function(now: number): (Vector3?, Vector3?)
-			if now < stop or now > crack then
-				return nil, nil
-			end
-			return where(now, TOP) - V3(0, 0.6, 0), belly(now)
-		end)
+		for i, w in { 2.2, 1.75, 2 } do -- лёд застыл наплывами
+			b:put("disc", 1, if i == 2 then "E9F7FF" else ICE, function(now: number): (any, any)
+				if now < stop or now > crack then
+					return nil, nil
+				end
+				local low = where(now, TOP) - V3(0, 0.6, 0)
+				local far = belly(now) - low
+				return CF(low + far * (i - 0.5) / 3) * A(0, 0.4 * i, 0), V3(w, far.Magnitude / 3 * 1.02, w)
+			end)
+		end
 		k:cue(stop, "peck", 1.2)
 		k:look(stop + 0.35, "owner", 0.9)
 		k:pose(stop + 0.35, stop + 0.55, crack - 0.1, crack, { neck = 0.16, chest = 0.06, fold = 0.7, tail = 0.5 })
