@@ -236,6 +236,9 @@ end
 -- Мера
 ---------------------------------------------------------------------------
 -- Свой счётчик случайных: у всех экранов один. n: какой бросок.
+function K.flat(): number -- опоры нет нигде: k.floor = k.flat
+	return 0
+end
 function K:dice(n: number): number
 	return (self.seed * 7919 + n * 104729) % 9973 / 9973
 end
@@ -1029,7 +1032,16 @@ function K:done(): any
 	for _, q in self.cuelist do
 		q[1] = q[1] / rate + lead
 	end
+	local zone: Vector3? = nil -- круг, вне которого под костями точно снег: спрашивать высоту там незачем
+	if not self.line then
+		if self.air and not self.stands or floor == K.flat then
+			zone = V3(0, -1, 0)
+		elseif thing and not floor and not self.dip then
+			zone = Tops.zone(thing)
+		end
+	end
 	return {
+		zone = zone,
 		peak = if thing and not floor and not self.line then Tops.peak(thing.id) + (if self.dip then 1.5 else 0) else nil,
 		moves = self.moves, keys = keys, look = self.looks, cues = self.cuelist, ended = (self.ended or self.long) / rate + lead,
 		path = function(t: number): Acting.Place

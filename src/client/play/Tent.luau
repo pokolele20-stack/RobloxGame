@@ -163,9 +163,7 @@ local function home(k: any, den: boolean): Home
 		end
 		k:cue(at + 0.1, "toss", 0.5)
 	end
-	k.floor = function(): number
-		return 0
-	end
+	k.floor = k.flat
 	return o
 end
 
@@ -771,7 +769,7 @@ local function hat(k: any): any?
 	local arm = k.kind == "hand" and k:has("armR") and k.s ~= "yeti_king"
 	local tent = k.kind == "tent"
 	local tool = if tent then "tentAR" elseif arm then "armR" elseif k:has("trunk") then "trunk" else "nose"
-	local goal = V3(c.X, if k:has("trunk") then 4.2 else 4.4, c.Z + EDGE + 0.1)
+	local goal = V3(c.X, if k:has("trunk") then 4.2 else 4.4, c.Z + EDGE + (if k.s == "sun_lion" then 0.9 else 0.1)) -- грива льва шире морды: берёт край издали
 	local x, z = Acts.stand(k, tool, goal, 0, 10.4, 0.88)
 	local head2 = z - k.body.nose * 0.7
 	if not Acts.vacant(k, { { c.X, c.Z, 6.2 }, { x, (c.Z + head2) / 2, 5.6 }, { x, head2, 5.6 } }, 2) then -- летит над соседом: не бросает

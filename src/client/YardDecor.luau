@@ -20,7 +20,7 @@ local NEAR, FAR = 130, 420 -- ближе вещи живые и видна ме�
 local TALL = 6 -- крупное
 local WHITE, FLAT = Color3.new(1, 1, 1), V3(1, 0, 1)
 
-type Piece = { part: BasePart, rel: CFrame, size: Vector3, was: Vector3, node: string }
+type Piece = { part: BasePart, rel: CFrame, size: Vector3, was: Vector3, node: string, sent: { own: CFrame, w: Vector3, k: Vector3, at: CFrame }? } -- sent: где часть стояла в прошлый кадр сцены
 type Node = { pivot: Vector3, up: string? } -- ось узла в системе вещи и к чему он прикреплён
 -- Как сцена согнула вещь: узел -> поворот и сдвиг вокруг его оси, растяжение по осям вещи. left: сцена кончилась, сколько секунд отыгрывает пружина.
 export type Toy = { nodes: { [string]: { turn: CFrame, size: Vector3 } }, left: number?, item: Item }
@@ -183,7 +183,8 @@ local function pose(it: Item, at: CFrame, whole: Vector3)
 			local turn, size = bent(it, name)
 			wide[name] = if name == "Body" then Vector3.one else size
 			if node then
-				own = (if node.up then frame(node.up) else CFrame.identity) * CF(node.pivot) * turn * CF(-node.pivot)
+				local up = if node.up then frame(node.up) else CFrame.identity
+				own = if turn == CFrame.identity then up else up * CF(node.pivot) * turn * CF(-node.pivot)
 			else
 				own = turn
 			end
@@ -194,16 +195,34 @@ local function pose(it: Item, at: CFrame, whole: Vector3)
 	local k = whole * body
 	for _, piece in it.pieces do
 		local own = frame(piece.node)
-		local w, node = wide[piece.node], it.tree[piece.node]
-		local pivot = if node then node.pivot else V3()
-		local r = own * (CF(pivot + (piece.rel.Position - pivot) * w) * piece.rel.Rotation)
+		local w = wide[piece.node]
+		local sent = piece.sent
+		if sent and sent.own == own and sent.w == w and sent.k == k and sent.at == at then -- эта часть с прошлого кадра не двигалась
+			continue
+		end
+		local r: CFrame
+		if w == Vector3.one then
+			r = own * piece.rel
+		else
+			local node = it.tree[piece.node]
+			local pivot = if node then node.pivot else V3()
+			r = own * (CF(pivot + (piece.rel.Position - pivot) * w) * piece.rel.Rotation)
+		end
 		local s = k * w
-		local size = piece.size * V3((r.RightVector * s).Magnitude, (r.UpVector * s).Magnitude, (r.LookVector * s).Magnitude)
+		local size = piece.size
+		if s ~= Vector3.one then
+			size *= V3((r.RightVector * s).Magnitude, (r.UpVector * s).Magnitude, (r.LookVector * s).Magnitude)
+		end
 		if not size:FuzzyEq(piece.was, 1e-4) then
 			piece.part.Size, piece.was = size, size
 		end
+		if sent then
+			sent.own, sent.w, sent.k, sent.at = own, w, k, at
+		else
+			piece.sent = { own = own, w = w, k = k, at = at }
+		end
 		table.insert(moveParts, piece.part)
-		table.insert(moveFrames, at * CF(r.Position * k) * r.Rotation)
+		table.insert(moveFrames, if k == Vector3.one then at * r else at * CF(r.Position * k) * r.Rotation)
 	end
 end
 local function put(y: Yard, it: Item)
@@ -221,6 +240,7 @@ local function put(y: Yard, it: Item)
 		if size ~= piece.was then
 			piece.part.Size, piece.was = size, size
 		end
+		piece.sent = nil
 		table.insert(moveParts, piece.part)
 		table.insert(moveFrames, at * CF(r.Position * k) * r.Rotation)
 	end

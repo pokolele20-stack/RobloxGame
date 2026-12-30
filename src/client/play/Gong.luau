@@ -93,9 +93,7 @@ return {
 			local a = swing(t)
 			return own * V3(x, PIN - r * cos(a) + THICK * sin(a) * 0, face * (THICK - r * sin(a)))
 		end
-		k.floor = function(): number
-			return 0
-		end
+		k.floor = k.flat
 		local t = k:notice(true)
 		if k.s == "prism_mantis" then -- клешни врозь, пока не ударит: иначе они толкают диск уже с места
 			k:pose(-k.lead - 0.1, -k.lead, t + 0.5, t + 1, { arms = -0.8, spread = 0.6 })
