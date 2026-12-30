@@ -268,6 +268,12 @@ function Guard.spawn(index: number, big: number, lead: number?, open: boolean?)
 			if heavy > 3 then
 				Fx.shake(1.6 * near)
 			end
+			if not leg then -- удар мимо саней: комья и пыль летят вперёд вместе с погоней, иначе они в тот же миг остались бы позади
+				local away = Path.frame(Path.START_Z - at.Z - Path.fore).LookVector
+				away = (away + Vector3.new(0.45 * math.sign(-Guard.side), 0, 0)).Unit -- и к саням: он держится сбоку от них
+				Alive.chips(CFrame.new(at), away * pace * 2.4, 22)
+				Fx.burst(CFrame.lookAt(at, at + away) * CFrame.new(0, 2, 0) * CFrame.Angles(-0.9, 0, 0), 16, { color = Soil.color(Path.START_Z - at.Z - Path.fore):Lerp(Color3.new(), 0.14), size = 3.4, life = 0.8, speed = pace * 1.15, spread = 32, smoke = true })
+			end
 		end
 	end
 	Guard.rig = rig
