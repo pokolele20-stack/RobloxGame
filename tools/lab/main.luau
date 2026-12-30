@@ -400,14 +400,14 @@ if mode == "check" then
 					n += 1
 					local ok, bad, stats = pcall(measure, id, s, big, d, i % 5)
 					if not ok then
-						table.insert(rows, { k = 999, text = `ОШИБКА {id} {s}: {bad}` })
+						table.insert(rows, { k = 999, text = `999.0x  ОТКАЗ ошибка {id} {s} {if big then "вырос" else ""} ст{d} з{i % 5}: {bad}` })
 						continue
 					end
 					if arg[7] == "cut" and ok then -- обрыв в пять случайных мигов (два раза гладят) и опоздавший
 						for j = 1, 6 do
 							local at = 0.4 + ((i * 7919 + j * 104729 + (if big then 31 else 0)) % 997 / 997) * 4.4
 							local ok2, more = pcall(measure, id, s, big, d, i % 5, if j == 6 then { late = at, rise = stats.rise } else { cut = at, pat = j > 3, rise = stats.rise })
-							if not ok2 then table.insert(rows, { k = 999, text = `ОШИБКА {id} {s}: {more}` }) else
+							if not ok2 then table.insert(rows, { k = 999, text = `999.0x  ОТКАЗ ошибка {id} {s} {if big then "вырос" else ""} ст{d} з{i % 5}, обрыв или опоздал: {more}` }) else
 								for row, b in more do if not bad[row] or bad[row].k < b.k then bad[row] = b end end
 							end
 						end
@@ -420,6 +420,7 @@ if mode == "check" then
 			end
 		end
 	end
+	for _, line in OOPS or {} do table.insert(rows, { k = 999, text = `999.0x  ОТКАЗ сцена не собралась: {line}` }) end
 	table.sort(rows, function(a, b) return a.k > b.k end)
 	local count = {}
 	for i, r in rows do if i <= num(6, 60) then print(r.text) end local key = string.match(r.text, "x  (.-)  ") or "ОШИБКА" count[key] = (count[key] or 0) + 1 end
