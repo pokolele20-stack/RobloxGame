@@ -87,6 +87,7 @@ function Curl.ball(k: any, q: { a: number, b: number, c: number, d: number, roll
 		soft[i - 1] = -(y + 0.02) * scale
 	end
 	local ys, zs
+	local stand = 0 -- стоя шкура и так на столько ниже или выше снега
 	local function fold(t0: number, t1: number): { [number]: number } -- низ, пока кувыркается: u от стоящего к клубку
 		local raw, steps = {}, {}
 		for i = 0, M do
@@ -96,7 +97,7 @@ function Curl.ball(k: any, q: { a: number, b: number, c: number, d: number, roll
 				Kit.breathe()
 			end
 		end
-		local stand = raw[0] + cy -- стоя шкура и так на столько ниже или выше снега
+		stand = raw[0] + cy
 		for i = 0, M do
 			raw[i] -= stand * (1 - i / M) + 0.12 * scale * sin(pi * i / M) -- с запасом: челюсть и хвост в кувырке идут чуть иначе
 		end
@@ -124,31 +125,34 @@ function Curl.ball(k: any, q: { a: number, b: number, c: number, d: number, roll
 	end
 	local pivot = nodes[index.Body].home
 	local py, pz = pivot.Y - cy, pivot.Z - cz
-	local before = k.over
-	k.over = function(t: number, p: any)
-		if before then
-			before(t, p)
+	local function lifted(w: number, a: number, part: number): Vector3 -- куда сдвинуть зверя, чтобы круг лежал на снегу. part: низ, пока не весь свёрнут
+		local low = at(soft, a / (2 * pi) * N, true)
+		if w < 1 then
+			local u = Kit.ease((w - 0.8) / 0.2)
+			low = low * u + part * (1 - u)
 		end
-		local w = weight(t)
-		if w > 0 then
-			local a = spin(t)
-			local low = at(soft, a / (2 * pi) * N, true)
-			if w < 1 then
-				local u = Kit.ease((w - 0.8) / 0.2)
-				low = low * u + at(if t < q.c then rise else fall, M * w) * (1 - u)
-			end
-			local s, c = sin(a), cos(a)
-			-- Beast крутит вокруг кости Body, а катиться надо вокруг середины круга
-			p.at *= CFrame.new(0, -low - cy + (py * c - pz * s) - py, (py * s + pz * c) - pz)
-		end
+		local s, c = sin(a), cos(a)
+		-- Beast крутит вокруг кости Body, а катиться надо вокруг середины круга
+		return V3(0, -low - cy + (py * c - pz * s) - py, (py * s + pz * c) - pz)
 	end
 	local anim = rig.anim
+	local act = k.info.pet.act
+	-- Место зверя остаётся на снегу, на середину круга поднимается само туловище: оборвут сцену на середине оборота, и двор ведёт его домой по снегу, а не спускает прыжком.
+	-- bent: присел или наклонился, клубку это ни к чему.
+	local function put(root: CFrame, off: Vector3, calm: number)
+		local bent = k.info.pet.at:Inverse() * root
+		act.tuck.Body = CFrame.new(-pivot) * bent:Inverse() * CFrame.new(off) * CFrame.identity:Lerp(bent, 1 - calm) * CFrame.new(pivot)
+	end
 	local clock, first = 0, nil :: { [string]: CFrame }?
 	local chin = 0 -- Beast держал морду над снегом: отпускает плавно
-	local function shape(pose: { [string]: Vector3 })
-		local w = weight(clock)
+	local free: { w: number, a: number, out: number, look: number, home: number }? = nil -- сцену оборвали: дальше докатывается сам. home: сколько уже от своей позы
+	local function shape(pose: { [string]: Vector3 }, root: CFrame)
+		local w = if free then free.w else weight(clock)
 		if anim.gaze then -- свёрнутый по сторонам не смотрит
 			anim.gaze = { at = anim.gaze.at, k = anim.gaze.k * (1 - Kit.ease(4 * w)) }
+		end
+		if not free and w > 0 then
+			put(root, lifted(w, spin(clock), at(if clock < q.c then rise else fall, M * w)), 0)
 		end
 		local from = first
 		if not from then -- лапы и хвост до этого кадра ставила земля: от них и сворачивается
@@ -163,22 +167,25 @@ function Curl.ball(k: any, q: { a: number, b: number, c: number, d: number, roll
 		else
 			anim.chin = nil
 		end
-		local out = if q.peek and w >= 1 then q.peek(clock) else 0
-		local look = if out > 0 and q.look then q.look(clock) else 0
+		local out = if free then free.out elseif q.peek and w >= 1 then q.peek(clock) else 0
+		local look = if free then free.look elseif out > 0 and q.look then q.look(clock) else 0
 		for i, name in names do
 			local x, w = turn[i] + (wide[i] - turn[i]) * out, if name == "Body" then w else part(i, w)
 			if name == "Body" then
-				pose.Body = (pose.Body or Vector3.zero) * (1 - Kit.ease(3 * w)) + V3(spin(clock), 0, 0)
+				pose.Body = (pose.Body or Vector3.zero) * (1 - Kit.ease(3 * w)) + V3(if free then free.a else spin(clock), 0, 0)
 			elseif x ~= 0 then
 				local to = V3(x, if name == "Neck" or name == "Head" then look / 2 else 0, 0)
 				local leg = string.find(name, "^Leg") ~= nil
 				if clock < q.b and (leg or string.find(name, "^Tail")) then
 					local was = if leg then from[name]:Lerp(CFrame.identity, Kit.ease((clock - q.a) / 0.15)) else from[name] -- колени разгибаются вместе с телом, оно ещё приседало
+					if free then
+						was = was:Lerp(CFrame.identity, free.home)
+					end
 					pose[name] = V3(was:Lerp(CFrame.Angles(to.X, to.Y, 0), w):ToEulerAnglesYXZ())
 				elseif leg then
 					pose[name] = to * w
 				else
-					pose[name] = (pose[name] or Vector3.zero):Lerp(to, w)
+					pose[name] = (if free and string.find(name, "^Tail") then Vector3.zero else pose[name] or Vector3.zero):Lerp(to, w)
 				end
 			end
 		end
@@ -192,35 +199,53 @@ function Curl.ball(k: any, q: { a: number, b: number, c: number, d: number, roll
 		if weight(t) > 0 then
 			anim.shape = shape
 		elseif anim.shape == shape then
-			anim.shape = nil
+			anim.shape, act.tuck.Body = nil, nil
 		end
 	end
 	k.leave = function()
 		if leave then
 			leave()
 		end
-		if anim.shape == shape then -- сцену оборвали: разворачивается за полсекунды, а не за кадр
-			local was, start = {}, anim.t
-			for i, node in nodes do
-				was[names[i]] = node.rot
-			end
-			local function open(pose: { [string]: Vector3 })
-				local w = 1 - Kit.ease((anim.t - start) / 0.5)
-				if w <= 0 then
-					anim.shape = nil
-					return
-				end
-				for name, rot in was do
-					local legs = string.find(name, "^Leg") ~= nil
-					local to = if legs then Vector3.zero else pose[name] or Vector3.zero
-					local now = CFrame.fromEulerAnglesYXZ(to.X, to.Y, to.Z):Lerp(rot, w)
-					if name == "Tail" then -- хвост разворачивается вбок, по снегу, а не сквозь него
-						now *= CFrame.Angles(0, 0, 1.5 * k.dir * Kit.ease(5 * (1 - w)) * Kit.ease(4 * w))
+		if anim.shape ~= shape then
+			return
+		end
+		-- Сцену оборвали: клубок докатывается до целого оборота и разворачивается тем же кувырком, а не распускается на ходу, роя снег хвостом.
+		local start, w0, r0 = anim.t, weight(clock), q.roll(clock)
+		local v = (r0 - q.roll(clock - 0.02)) / 0.02
+		local n = r0 / (2 * pi)
+		local to = 2 * pi * (if w0 < 1 or math.abs(v) < 2 then math.round(n) elseif v < 0 then floor(n) else math.ceil(n))
+		local far = to - r0
+		local slow = if math.abs(far) < 0.02 then 0 else max(0.2, min(0.7, 2 * math.abs(far) / max(1, math.abs(v))))
+		local wait = if w0 < 1 then 0 else max(0, slow - 0.25 * (q.d - q.c))
+		local time = max(0.12, (q.d - q.c) * w0)
+		local long = max(slow, wait + time)
+		local out0 = if q.peek and w0 >= 1 then q.peek(clock) else 0
+		local look0 = if out0 > 0 and q.look then q.look(clock) else 0
+		local function under(w: number, a: number): number -- низ по шкуре, какой она стала
+			ys, zs = side(w)
+			return lowest(ys, zs, a) - stand * (1 - w) - 0.12 * scale * sin(pi * w)
+		end
+		local gap = at(if clock < q.c then rise else fall, M * w0) - under(w0, spin(clock))
+		anim.shape = function(pose: { [string]: Vector3 }, root: CFrame)
+			local now = anim.t - start
+			if now >= long then
+				anim.shape, anim.chin, free = nil, nil, nil
+				act.tuck.Body = nil
+				for _, name in names do -- землю хвост нащупает на следующем кадре, а на этом он ещё прямой
+					if string.find(name, "^Tail") then
+						pose[name] = Vector3.zero
 					end
-					pose[name] = V3(now:ToEulerAnglesYXZ())
 				end
+				return
 			end
-			anim.shape = open
+			local x = if slow > 0 then min(1, now / slow) else 1
+			local roll = r0 + v * slow * x * (1 - x) ^ 2 + far * x * x * (3 - 2 * x)
+			local w = w0 * (1 - min(1, max(0, (now - wait) / time)))
+			local calm = 1 - Kit.ease(now / 0.25)
+			free = { w = w, a = tip(w) + roll, out = out0 * calm, look = look0 * calm, home = 1 - w / w0 }
+			local a = tip(w) + roll
+			put(root, lifted(w, a, under(w, a) + gap * (1 - Kit.ease(now / 0.2))), min(1, 2 * w) * Kit.ease(now / 0.1))
+			shape(pose, root)
 		end
 	end
 	for _, l in k.legs do -- лапы ведёт клубок: двор их не переставляет
