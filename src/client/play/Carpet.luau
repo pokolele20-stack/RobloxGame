@@ -89,7 +89,7 @@ local function yank(k: any, o: any, t: number): number?
 		return hinge + (e - hinge) * math.cos(a) + V3(0, 0.3 + 2 * LONG * sin(a), 0)
 	end
 	k:touch("jaw", bite - 0.35, bite, off, off + 0.12, edge, 1.1)
-	k:pose(on, bite, off, off + 0.15, { pitch = -0.12, neck = -0.2 })
+	k:pose(on, bite, off, off + 0.15, { pitch = -0.12, neck = -0.45 })
 	k:pose(bite - 0.35, bite - 0.12, bite - 0.05, bite, { jaw = -0.9 })
 	k:cue(bite, "chomp", 0.8)
 	for i = 0, n - 1 do
