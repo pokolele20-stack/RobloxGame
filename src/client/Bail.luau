@@ -157,7 +157,7 @@ local function chunks(at: Vector3, count: number, power: number, size: number, f
 end
 
 local function ground(at: Vector3): number -- расстояние по дороге
-	return Path.START_Z - at.Z
+	return Path.near(at)
 end
 -- Где он по дороге через w секунд после касания: тормозит ровно, как снег.
 local function slid(w: number): number

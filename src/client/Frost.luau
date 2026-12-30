@@ -515,7 +515,7 @@ function Frost.update(dt: number, s: any, party: any, driver: any?, friend: any?
 		b.t += dt
 		b.v = (b.v - V3(0, GRAVITY * dt, 0)) * math.exp(-0.9 * dt)
 		b.at += b.v * dt
-		local ground = if b.v.Y < 0 then Path.frame(Path.START_Z - b.at.Z - Path.fore).Position.Y else -math.huge -- вверх летит: до дороги далеко
+		local ground = if b.v.Y < 0 then Path.frame(Path.near(b.at) - Path.fore).Position.Y else -math.huge -- вверх летит: до дороги далеко
 		if b.at.Y < ground + 0.1 or b.t > 1.6 then
 			if b.t <= 1.6 then
 				(dust :: BasePart).CFrame = CFrame.new(b.at.X, ground + 0.3, b.at.Z)

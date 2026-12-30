@@ -200,7 +200,7 @@ local function once(name: string, at: number): boolean
 	return true
 end
 local function ground(at: Vector3): number -- расстояние по дороге
-	return Path.START_Z - at.Z
+	return Path.near(at)
 end
 local function loud(k: number): number -- каюр слышит издали
 	return if on.watch then k else 0.6 * k

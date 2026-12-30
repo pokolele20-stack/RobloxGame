@@ -263,16 +263,16 @@ function Guard.spawn(index: number, big: number, lead: number?, open: boolean?)
 			-- Клубы в стороны из-под лапы и над дорогой: из одной точки на полу они сливались в белый шар, наполовину утопленный в неё.
 			local turn = CFrame.new(at) * CFrame.Angles(0, at.Z, 0)
 			for i = 0, 4 do
-				Fx.burst(turn * CFrame.Angles(0, i * 1.257, 0) * CFrame.new(3.4, 2, 0) * CFrame.Angles(0, 0, -1), 1, { color = Soil.color(Path.START_Z - at.Z - Path.fore), size = 3.4, life = 0.6, speed = 16, smoke = true })
+				Fx.burst(turn * CFrame.Angles(0, i * 1.257, 0) * CFrame.new(3.4, 2, 0) * CFrame.Angles(0, 0, -1), 1, { color = Soil.color(Path.near(at) - Path.fore), size = 3.4, life = 0.6, speed = 16, smoke = true })
 			end
 			if heavy > 3 then
 				Fx.shake(1.6 * near)
 			end
 			if not leg then -- удар мимо саней: комья и пыль летят вперёд вместе с погоней, иначе они в тот же миг остались бы позади
-				local away = Path.frame(Path.START_Z - at.Z - Path.fore).LookVector
+				local away = Path.frame(Path.near(at) - Path.fore).LookVector
 				local run = math.max(pace, 20) -- после пересадки счёт скорости на кадр бывает ниже нуля
 				Alive.chips(CFrame.new(at), (away + Vector3.new(0.45 * math.sign(-Guard.side), 0, 0)).Unit * run * 2.4, 22) -- комья и к саням: он держится сбоку от них
-				local snow = Soil.color(Path.START_Z - at.Z - Path.fore):Lerp(Color3.fromHex("5C7396"), 0.22) -- чуть темнее дороги, иначе облака на ней не видно
+				local snow = Soil.color(Path.near(at) - Path.fore):Lerp(Color3.fromHex("5C7396"), 0.22) -- чуть темнее дороги, иначе облака на ней не видно
 				local jet = CFrame.lookAt(at, at + away) * CFrame.new(0, 1.5, 0)
 				Fx.burst(jet * CFrame.Angles(-1, 0, 0), 11, { color = snow, color2 = Color3.new(1, 1, 1), size = 4, life = 0.6, speed = run * 1.1, spread = 30, smoke = true })
 				Fx.burst(jet * CFrame.Angles(-0.6, 0, 0), 9, { color = snow, color2 = Color3.new(1, 1, 1), size = 2.6, life = 0.6, speed = run, spread = 45, smoke = true })
@@ -338,7 +338,7 @@ end
 local function impact(at: CFrame, power: number, dust: number?)
 	Trace.stamp(Guard.rig)
 	Fx.smash(at, Vector3.zero)
-	Fx.burst(at, dust or 34, { color = Soil.color(Path.START_Z - at.Position.Z - Path.fore), size = 9, life = 0.9, speed = 46, smoke = true })
+	Fx.burst(at, dust or 34, { color = Soil.color(Path.near(at.Position) - Path.fore), size = 9, life = 0.9, speed = 46, smoke = true })
 	Fx.shake(power)
 end
 
@@ -703,7 +703,7 @@ function Guard.catch(dt: number, t: number, s: Sim.State, d: number, party: any,
 		end
 		Guard.x, vx, sway, swayV, mood = s.x, 0, 0, 0, "pin"
 		Guard.at = Guard.halt:hold(dt, t, d, s.x, party)
-		Guard.lead = d - (Path.START_Z - Guard.at.Position.Z)
+		Guard.lead = d - (Path.near(Guard.at.Position))
 		return
 	end
 	local anim = rig.anim

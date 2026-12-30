@@ -137,7 +137,7 @@ function Rescue.tease(dt: number, time: number)
 	if not rig then
 		return
 	end
-	local d = Path.START_Z - rig:node("Body").Position.Z
+	local d = Path.near(rig:node("Body").Position)
 	local beat = time % 1.6
 	lamp(Path.frame(d + 60, 0, 14), math.min(1, time / 2) * (3 + 2 * math.exp(-beat * 5)))
 	if beat < dt then
@@ -379,7 +379,7 @@ local function weather(b: Act.Act, f: Drift.Drift, was: number, a0: number, a1: 
 	end
 	if g and g.on then
 		local where = CFrame.new(g.at.X, 0, g.at.Z) * place(0, 0, 0).Rotation
-		where += V(0, place(0, 0.1, Path.START_Z - g.at.Z - base).Position.Y, 0)
+		where += V(0, place(0, 0.1, Path.near(g.at) - base).Position.Y, 0)
 		local first, last = g.lands[1], g.lands[#g.lands]
 		for i, second in g.lands do
 			if hits(second) then
@@ -521,7 +521,7 @@ function Rescue.update(dt: number): boolean
 	end
 
 	-- Всё, что стоит у Бо на дороге, разлетается.
-	local z = Path.START_Z - bone(b, "Chest").Position.Z - base
+	local z = Path.near(bone(b, "Chest").Position) - base
 	if t < LEAP + 0.2 and base + z < far then
 		for index = math.floor((base + z - 12) / Track.CHUNK), math.floor(far / Track.CHUNK) do
 			for _, item in Sim.chunk(s, index) do

@@ -431,7 +431,7 @@ function Start.step(b: Start, dt: number, s: any, party: any, hook: Vector3, d: 
 	end
 	b.hook = to
 	local flat = Start.tube(b)
-	local rough = if b.mode == "fly" and flat.Y < 0.05 then 0.3 + 0.12 * abs(sin(b.since * 24)) else if b.mode == "fly" then 0.3 else 0
+	local rough = if b.mode == "fly" and flat.Y < 0.05 then 0.05 + 0.12 * abs(sin(b.since * 24)) else if b.mode == "fly" then 0.05 else 0
 	local tube = world(b, flat.Position + V3(0, rough, 0)) * flat.Rotation
 	local p = b.cord.p
 	local last = hook
@@ -463,11 +463,11 @@ function Start.step(b: Start, dt: number, s: any, party: any, hook: Vector3, d: 
 	around(b, d, tube, party, mine)
 	if d and doll then
 		local o = body(b, tube, gaze)
-		local spec, at = Stance.turnTo(doll, o.name, o.s, dt, o.soft), o.at
+		local spec: Stance.Spec, at = Stance.turnTo(doll, o.name, o.s, dt, o.soft), o.at
 		local w = ease((b.since - FLIP - 0.36) / (DONE - FLIP - 0.36))
 		if w > 0 then -- дальше его держит Tube: поза перетекает в ту, что там
 			local ride = HillMan.tow({ k = b.k, stand = b.stand }, tube, pull)
-			at, spec = at:Lerp(ride.at, w), mix(spec, ride.s :: Stance.Spec, w)
+			at, spec = at:Lerp(ride.at, w), mix(spec, ride.s, w)
 		end
 		d.root.CFrame = at * CF(0, d.stand, 0)
 		Stance.put(doll, at, spec, dt, o.o)
