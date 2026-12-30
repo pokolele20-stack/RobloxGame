@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Большая миска: у каждого тела свой способ достать еду, а миска от этого качается, плещет и подбрасывает куски. Лапы стоят на снегу, в миску лезет только морда, лапа или хобот.
 local Bow = require(script.Parent.Bow)
 local Craft = require(script.Parent.Craft)

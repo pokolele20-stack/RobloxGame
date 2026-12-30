@@ -1092,7 +1092,17 @@ local function buys(name, b, key, yes, late)
 	end
 	prompts.left -= 1
 	prompts.at = os.clock()
+	local find = b
 	b = if type(b) == "function" then b() else b
+	if key == "TrackReroll" or key == "YetiEvent" then -- сначала страница с шансами
+		tap(name .. ": открыть шансы", b, function() return win(L.t("buy")) end, 3)
+		local again
+		tap(name .. ": назад", win(L.t("back")), function() again = if type(find) == "function" then find() else win(L.name(Products.products[key])) return again end, 3)
+		b = again
+		tap(name .. ": шансы", b, function() return win(L.t("buy")) end, 3)
+		check(name .. ": проценты видны", holds("%", "Windows"))
+		b = win(L.t("buy"))
+	end
 	local id = (Products.products[key] or Products.passes[key]).id
 	tap(name .. ": окно покупки", b, function() return dialog ~= nil end, 3)
 	check(name .. ": товар " .. key, dialog ~= nil and dialog.id == id, dialog and dialog.name)
@@ -1198,10 +1208,11 @@ local function guide()
 	local runs, best = data.Runs, data.Best
 	data.Settings.duo, data.Settings.g_ask = nil, nil
 	sync()
-	tap("вопрос об обучении: пройти", till(function() return title() == L.t("guide") and find(L.t("how_again"), C.gui.Windows) end, 6), function() return title() == nil and data.Settings.g_ask == true end)
 	step("g_nest")
+	check("до первого яйца вопроса нет", title() == nil, title())
 	data.Hatched += 1
 	sync()
+	tap("вопрос об обучении: пройти", till(function() return title() == L.t("guide") and find(L.t("ask_show"), C.gui.Windows) end, 6), function() return title() == nil and data.Settings.g_ask == true end)
 	step("g_ride")
 	check("обучение: стрелка у кнопки «Старт»", till(function() return C.gui.Camp:FindFirstChild("Pointer", true).Parent == Hud.sign("go") end, 2))
 	data.Runs += 1
@@ -2031,14 +2042,22 @@ local function trail()
 	data.Best = 3500
 	coins(0)
 	open("trade")
-	tap("торговец: нет монет", cell(0, 26), said(L.t("not_enough")))
+	tap("торговец: нет монет", cell(2 / 5, 26), said(L.t("not_enough")))
+	tap("торговец: шансы яйца", cell(0, 26), function() return win(L.t("back")) end)
+	tap("торговец: назад", win(L.t("back")), function() return cell(0, 26) end)
 	coins(1e9)
 	local goods = server.require(RS.Shared.Merchant).goods(WS:GetAttribute("Window"))
 	for i, good in goods do
 		local before = money()
 		local id = server.require(RS.Shared.Merchant).offer(good, data.Best, data.Rebirths)
 		local n = owned(id)
-		tap("купить у торговца " .. good.kind, cell((i - 1) / 5, 26), function() return data.Trade.Sold[i] == 1 and money() < before end)
+		local b = cell((i - 1) / 5, 26)
+		if string.sub(id, 1, 4) == "egg_" then
+			local _, cost = server.require(RS.Shared.Merchant).offer(good, data.Best, data.Rebirths)
+			tap("яйцо у торговца: шансы", b, function() return win(L.t("back")) and holds("%", "Windows") end)
+			b = win(L.num(cost))
+		end
+		tap("купить у торговца " .. good.kind, b, function() return data.Trade.Sold[i] == 1 and money() < before end)
 		check("сказано, что куплено", till(said("+1 " .. L.item(id))))
 		check("торговец отдал " .. id, owned(id) == n + 1, `{n} -> {owned(id)}`)
 		task.wait(0.2)
@@ -2931,7 +2950,7 @@ local function slow()
 	open("garage")
 	twice("сани", onCard(L.name(Balance.sleds.sled_husky)), "Sled.Buy")
 	open("trade")
-	twice("торговец", cell(0, 26), "Trade.Buy")
+	twice("торговец", cell(2 / 5, 26), "Trade.Buy")
 	open("quests")
 	twice("дело", win(L.t("claim")), "Quest.Claim")
 	open("pets")
@@ -4314,14 +4333,17 @@ local function guest()
 		local o = C.gui.Call:FindFirstChild("Yes", true)
 		return if o and C.made[o] then o else nil
 	end, 6)
-	check("гость: в карточке обещан подарок", yes and shows(L.t("to_gift"), "Call"), screenNow())
+	check("гость: в карточке обещан подарок", yes and till(function() return shows(L.t("to_gift"), "Call") end, 2), tostring(hidden[L.t("to_gift")]) .. " | " .. screenNow()) -- карточка выезжает сверху
 	tap("гость: садится", yes, function() return RunView.active and heard("Pair.Start") and heard("Pair.Start").drive == true end, 5)
 	remotes:FindFirstChild("Pair.Ready").OnServerEvent:Fire(friend)
 	check("гость: поехали", till(function() return heard("Pair.Go") end, 8))
 	-- Друг вышел: гость снова в лагере, и обучение идёт с того же места.
 	server.require(G.Runs).leave(friend)
-	check("гость: после заезда вопрос об обучении", till(function() return not RunView.active and Hud.home() and title() == L.t("guide") end, 12), screenNow())
-	tap("гость: отказался", till(function() return find(L.t("skip"), C.gui.Windows) end), function() return title() == nil and data.Settings.g_done == true and not C.mod("Guide").active() end)
+	check("гость: после заезда ведут к яйцу", till(function() return not RunView.active and Hud.home() and shows(L.t("g_nest"), "Guide") end, 12), screenNow())
+	data.Hatched += 1
+	sync()
+	check("гость: после яйца вопрос об обучении", till(function() return title() == L.t("guide") end, 6), screenNow())
+	tap("гость: отказался", till(function() return find(L.t("ask_self"), C.gui.Windows) end), function() return title() == nil and data.Settings.g_done == true and not C.mod("Guide").active() end)
 	films("гость")
 end
 

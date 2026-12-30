@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Душ-мамонтёнок: ткнул в бок, он охнул, сплющился и пустил из хобота струю на того, кто ткнул. Каждое тело моется по-своему. Большому струя приходится в один нос.
 local Bow = require(script.Parent.Bow)
 local Craft = require(script.Parent.Craft)

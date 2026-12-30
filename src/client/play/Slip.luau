@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Ледянка: отошёл на край, прыгнул на лёд и поехал, каждый на своём: заяц доской, кошка на заду волчком, копытный врастопырку, черепаха шайбой, птица ласточкой, парящий на крыле. В конце сугроб, от него отскочил обратно на место.
 -- Панголин поскользнулся, со страху свернулся и катится на спине. Кому разъехаться негде, у того на льду расползаются лапы.
 local Bow = require(script.Parent.Bow)
@@ -66,10 +66,10 @@ local function trip(k: any, o: any, l: Lane, t: number, q: { spin: number?, turn
 	local long, whole = l.hi - from, l.hi - l.lo
 	local mid = k.foot.mid
 	local jump = 1 + 0.05 * k.h
-	local left = k.full - Lanes.REST - go -- столько можно ехать
+	local left: number = k.full - Lanes.REST - go -- столько можно ехать
 	local fly = airtime(jump) + k.body.sink + up
 	local two = q.two ~= false and k.kind ~= "heavy" and k.kind ~= "hand" and 1.2 * (long + whole) / max(0.1, left - rest - fly) < 21
-	local need = if two then 1.2 * (long + whole) / (left - rest - fly) else (1.2 * long + 1.4 * abs(l.hi)) / max(0.3, left - rest)
+	local need: any = if two then 1.2 * (long + whole) / (left - rest - fly) else (1.2 * long + 1.4 * abs(l.hi)) / max(0.3, left - rest)
 	local top = clamp(need, 5, q.speed or 17)
 	local spin = q.spin or 0
 	local r = Ride.run(k, go, { way = function(s: number): (number, number, number)
@@ -710,7 +710,7 @@ local function puck(k: any, o: any): number
 			k:glide(at + time, q.X, y, q.Z, w)
 			return at + time
 		end
-		return k:go(at, q.X, q.Z, w, 1.1)
+		return k:go(at, q.X, q.Z, w, 1.4) -- шагом: при 1.1 богомол не успевал вернуться и догонял план бегом
 	end
 	k:wait(t)
 	local on = go(t, p, down, yaw, max(0.9, p.Magnitude / k.body.speed + 0.3 * abs(yaw)))

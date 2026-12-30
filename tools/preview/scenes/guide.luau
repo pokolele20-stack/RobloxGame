@@ -29,7 +29,7 @@ at("5ride", {}, Vector3.new(0, 12, 60), Vector3.new(0, 12, -40))
 settings.g_sled = true settings.g_trail = nil
 at("7trail", { runs = 2 })
 settings.g_done = nil
-State.set(state({ best = 0, settings = {}, runs = 1, hatched = 0, pets = pets, team = t }))
+State.set(state({ best = 0, settings = {}, runs = 1, hatched = 1, pets = pets, team = t }))
 Guide.ask()
 for _ = 1, 3 do frame(1 / 30, true) end
 shot("guide_ask" .. tail, "gui")

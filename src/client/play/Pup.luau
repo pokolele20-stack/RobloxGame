@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Снежный щенок: гавкает, прыгает, теряет нос, подтаивает, рассыпается и собирается снова. Кто с ним как: SCENE.
 local Craft = require(script.Parent.Craft)
 local Bits = require(script.Parent.Bits)

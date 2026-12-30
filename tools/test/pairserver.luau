@@ -106,6 +106,22 @@ local sa, sb = last(a, "Pair.Start"), last(b, "Pair.Start")
 check("оба получили один заезд", sa and sb and sa.drive and not sb.drive and sa.run.seed == sb.run.seed and sa.id == 2 and sb.id == 1)
 check("гонка не началась", last(a, "Duel.Start") == nil)
 check("метки для соседей", b:GetAttribute("Rides") == 1 and a:GetAttribute("Pal") == 2 and b:GetAttribute("Running") == true)
+do -- тренировка пассажира идёт наравне с хозяином
+	local Progress, B2 = require(G.Progress), require(RS.Shared.Balance)
+	local data = P.get(b)
+	local was = data.Speed
+	Progress.train(b, 1)
+	local got = data.Speed - was
+	check("пассажир тренируется как за рулём", math.abs(got - P.rate(b, data) * B2.RUN_TRAIN) < got * 0.01 + 0.01, got)
+	-- К сильному садиться незачем: прибавка только от своих зверей.
+	local host = P.get(a)
+	local uid = P.addPet(host, "astral_leviathan", "rainbow")
+	local team = host.Team
+	host.Team, was = { uid }, data.Speed
+	Progress.train(b, 1)
+	check("сильный хозяин не разгоняет пассажира", math.abs(data.Speed - was - got) < got * 0.01 + 0.01, data.Speed - was)
+	host.Team, host.Pets[uid] = team, nil
+end
 r = call(b, "Run.Start") check("пассажир свой заезд не начнёт", r.code == "Busy", r.code)
 r = call(c, "Duel.Can", 2) check("пассажира не позвать", not r.ok, r.code)
 r = call(c, "Duel.Can", 1) check("каюра не позвать", not r.ok, r.code)

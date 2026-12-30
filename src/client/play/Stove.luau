@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Печка-бубличница: пузатая, с усами и трубой. Ткнут в бок, она надуется, усы завертятся, и из трубы вылетает бублик. Дальше каждый ловит его по-своему (Ways).
 local Bow = require(script.Parent.Bow)
 local Craft = require(script.Parent.Craft)

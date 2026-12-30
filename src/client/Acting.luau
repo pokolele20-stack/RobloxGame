@@ -376,7 +376,7 @@ end
 -- yaw: куда смотрит, придя (0 на зрителя, плюс влево от зверя); без него смотрит по ходу. y: высота над помостом. sink и set: сколько длятся присед и посадка.
 ---------------------------------------------------------------------------
 export type Stop = { [any]: any }
-export type Place = { at: CFrame, mood: string, speed: number, tau: number?, up: number, drag: boolean, flat: number? } -- flat: 1 прыгает козликом, все четыре разом (Jump.STOT), 0 броском
+export type Place = { at: CFrame, mood: string, speed: number, tau: number?, up: number, drag: boolean, flat: number?, mid: Vector3? } -- mid: вокруг какой точки тела он сейчас крутит бочку (Craft.roll); flat: 1 прыгает козликом, все четыре разом (Jump.STOT), 0 броском
 function Acting.path(stops: { Stop }): (number) -> Place
 	local yaw = 0
 	for i, s in stops do

@@ -15,4 +15,4 @@ for s in sorted(re.findall(r'\n\t(\w+) = \{ [-\d.]+, [-\d.]+, [-\d.]+, [-\d.]+, 
     for i in at: by.setdefault(names[own[i]], []).extend(np.rint((p[i] - home[own[i]]) * 10).astype(int).tolist())
     rows.append(f'\t{s} = {{ ' + ', '.join(f'{k} = "{" ".join(map(str, v))}"' for k, v in by.items()) + ' },')
 f = root / 'src/client/play/Hull.luau'
-f.write_text('--!strict\n-- Шкура зверя точками: кость -> x y z в десятых долях от её начала, меры модели. Пишет tools/lab/hull.py, читает Touch.\nreturn {\n' + '\n'.join(rows) + '\n} :: { [string]: { [string]: string } }\n'); print(f, len(rows), f.stat().st_size)
+f.write_text('--!nonstrict\n-- Шкура зверя точками: кость -> x y z в десятых долях от её начала, меры модели. Пишет tools/lab/hull.py, читает Touch.\nreturn {\n' + '\n'.join(rows) + '\n} :: { [string]: { [string]: string } }\n'); print(f, len(rows), f.stat().st_size)

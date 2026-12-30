@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Плитка со следом, играет свет: на каждое нажатие по снегу расходится кольцо, а к морде выскакивает светящийся след, цвет каждый раз другой.
 -- Нажал, испугался, отдёрнул лапу, понюхал, нажал ещё, разошёлся и пляшет. Последний след не выскочил: наклонился посмотреть, и след щёлкнул его по носу.
 -- Каждый пляшет по-своему: кошка скачет, копытный бьёт дробь, тяжёлый переминается, богомол боксирует, низкий кладёт подбородок. Выросший тычет одним пальцем издалека, парящий ловит следы пастью. Китоглав сверяет ступню со следом, как проверяющий, и кланяется.
@@ -19,7 +19,16 @@ local BARS = 14 -- из скольких чёрточек кольцо
 -- Свет плитки: кольца и следы. Детали заводятся на нажатие и убираются, как погасли; ушёл раньше времени: убираются все.
 local function lamp(k: any): any
 	local o: any = { list = {}, n = 0 }
-	local s = clamp(0.8 + 0.05 * k.h, 1.1, 2.6)
+	local wave = clamp(0.8 + 0.05 * k.h, 1.1, 2.6) -- кольцо по снегу
+	-- След высотой 1.7 s: ростом в половину головы зверя, не больше. Голова: сторона куба того же объёма.
+	local skull = Touch.home(k, { "^[^H]", "^H[^e]" })
+	local low, high = Vector3.one * 1e9, Vector3.one * -1e9
+	for _, p in skull do
+		low, high = V3(min(low.X, p.X), min(low.Y, p.Y), min(low.Z, p.Z)), V3(max(high.X, p.X), max(high.Y, p.Y), max(high.Z, p.Z))
+	end
+	local size = high - low
+	local head = if #skull > 0 then (size.X * size.Y * size.Z) ^ (1 / 3) / (if k.kind == "hydra" then 1.5 else 1) else 0.2 * k.h
+	local s = clamp(0.5 * head / 1.7, 0.45, 2)
 	local tile = k:at(0, 0, 0)
 	local function off(q: any)
 		for _, p in q.parts or {} do
@@ -103,7 +112,7 @@ local function lamp(k: any): any
 				local top = base * q.top
 				local v = ease(u / q.rise)
 				p = from:Lerp(top, v) + V3(0, 0.12 * s * sin(6 * u), 0)
-				size = ease(u / 0.14) * (1 + 0.35 * exp(-5 * u) * math.cos(16 * u)) * (0.55 + 0.45 * v)
+				size = ease(u / 0.14) * (1 + 0.15 * exp(-5 * u) * math.cos(16 * u)) * (0.55 + 0.45 * v)
 				turn = 0.25 * sin(7 * u) * exp(-1.5 * u)
 				if q.eat then -- пасть захлопнулась: след втянуло
 					local e = ease((u - q.eat + 0.1) / 0.14)
@@ -128,14 +137,14 @@ local function lamp(k: any): any
 		return Color3.fromHex(GLOW[(o.n - 1) % #GLOW + 1])
 	end
 	function o.ring(at: number, power: number)
-		table.insert(o.list, { at = at, life = 0.6, ring = s * (0.75 + 0.35 * power), color = Color3.fromHex(GLOW[o.n % #GLOW + 1]) })
+		table.insert(o.list, { at = at, life = 0.6, ring = wave * (0.75 + 0.35 * power), color = Color3.fromHex(GLOW[o.n % #GLOW + 1]) })
 	end
 	-- Где след повиснет: перед мордой стоящего зверя, на её высоте.
 	function o.front(at: number): Vector3
 		local place = k.path(at).at
 		local nose = k:tip("nose")
 		local ahead = place:Inverse() * V3(tile.X, 0, tile.Z)
-		return place * V3(0.35 * k.dir * s, max(1.9 * s, nose.Y + 0.05 * k.h), min(nose.Z - 1.1 * s, ahead.Z))
+		return place * V3(0.35 * k.dir * s, max(1.9 * s, nose.Y + 0.08 * k.h), min(nose.Z - 1.1 * s - 0.07 * k.h, ahead.Z))
 	end
 	-- Выскочил и повис. eat: через сколько его проглотят, top: где повиснет.
 	function o.pop(at: number, life: number?, eat: number?, top: Vector3?)

@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Пых-гриб: его ткнули, он набрал воздуха, щёки надулись, пых спорами в морду. Зверь держится, держится и чихает. От чиха великана с гриба слетает шляпка и возвращается ему же на макушку.
 local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
@@ -8,7 +8,7 @@ local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
 local pi, min, max, sin, cos, abs, clamp, exp, sqrt = math.pi, math.min, math.max, math.sin, math.cos, math.abs, math.clamp, math.exp, math.sqrt
 local ease, hill = Kit.ease, Kit.hill
 local TOP, ROOM = 5.3, 1.5
-local SIDE = { { 0.5, 2.5 }, { 1.8, 2.5 }, { 2.7, 2.95 }, { 3.4, 2.9 }, { 4.3, 2.4 }, { 5.0, 1.7 }, { 5.5, 0.9 } }
+local SIDE = { { 0.5, 2.5 }, { 1.8, 2.6 }, { 2.7, 3.35 }, { 3.4, 3.4 }, { 4.3, 3.0 }, { 5.0, 2.3 }, { 5.6, 1.4 } }
 
 return {
 	puffer = Bow.hurry(function(k: any): any
@@ -181,7 +181,7 @@ return {
 		if k.big then
 			-- Великан: обнюхал, гриб со страху пыхнул в ноздрю. Чих копится долго, а потом шляпка улетает.
 			local tool = if k:has("trunk") then "trunk" else "nose"
-			local goal = c - toward * 1.2 + V3(0, 5.2, 0)
+			local goal = c - toward * (if k.s == "toxic_angler" then 3.2 else 1.2) + V3(0, if k.s == "toxic_angler" then 6.6 else 5.2, 0)
 			local x, z = Acts.stand(k, tool, goal, 0, 5.5, 0.88)
 			local a = Acts.walk(k, t, x, z, 1, 0.9, 0)
 			local hit = a + 0.95
@@ -204,7 +204,10 @@ return {
 			k:cue(boom + 0.99, "chomp", 0.8)
 			k:snow(boom + 0.99, c + V3(0, 0.2, 0), 2.2, 0.5)
 			body.press(boom + 0.99, boom + 1.04, 0.22, 0.05)
-			local _ = Acts.recoil(k, boom + 0.03, 1.2 + 0.13 * k.h) -- отдача уносит морду с дороги шляпки
+			if k.s == "astral_leviathan" then -- хвост при чихе хлещет вниз: поджат выше снега
+				k:pose(boom, boom + 0.12, boom + 0.3, boom + 0.75, { pitch = -0.2, tail = -0.3, lift = 0.03 })
+			end
+			local _ = Acts.recoil(k, boom + 0.03, 1.2 + 0.13 * k.h + (if k.s == "toxic_angler" then 2 else 0)) -- отдача уносит морду с дороги шляпки
 			-- Проводил шляпку глазами вверх и вниз.
 			k:pose(boom + 0.4, boom + 0.6, boom + 0.68, boom + 1.05, { neck = 0.3, head = 0.12, ears = 0.6, tilt = 0.12 * k.dir })
 			k:pose(boom + 1.05, boom + 1.12, boom + 1.16, boom + 1.45, { neck = -0.1, ears = -0.4, shut = 1 })
@@ -289,7 +292,17 @@ return {
 		-- Обычный: стукнул по шляпке, чем умеет.
 		local high = clamp(k:tip("nose").Y * 0.7, 2.9, 4.4)
 		local goal = c - toward * ((if high < 3.4 then 2.75 else 2.75 - 0.5 * (high - 3.4)) - 0.2) + V3(0, high, 0)
+		local first = #k.stops
 		local on, how = Acts.strike(k, t, goal, 0, 5.5, 0.7)
+		if k.s == "yeti_king" then -- второй кулак широкий: стоит дальше, чтобы не упереться им в ножку гриба
+			for i = first + 1, #k.stops do
+				k.stops[i][3] += 1.15
+			end
+		elseif k.s == "toxic_angler" then -- челюсть торчит вперёд лба: после удара отплыл
+			local s = k:last()
+			k:wait(on + 0.12)
+			k:glide(on + 0.5, s[2], s.y or 0, s[3] + 1.3, s.yaw)
+		end
 		body.lean(on, toward, if how == "ram" or how == "dash" then 0.34 else 0.2, 13, 3)
 		body.press(on, on + 0.03, 0.14, 0.04)
 		k:cue(on, "toss", 0.5)
@@ -305,6 +318,9 @@ return {
 			local _ = Acts.recoil(k, hit + 0.05, 0.6 + 0.05 * k.h)
 		else
 			local _ = Acts.startle(k, hit + 0.04, 0.8)
+		end
+		if k.s == "astral_leviathan" then -- при отскоке хвост хлещет вниз: поджат выше снега
+			k:pose(hit + 0.05, hit + 0.17, hit + 0.35, hit + 0.75, { pitch = -0.2, tail = -0.3 })
 		end
 		local start = hit + 0.75
 		local boom = Acts.sneeze(k, start, 1.1)

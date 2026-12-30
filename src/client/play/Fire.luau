@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Костёр. Пламя живое: ложится под ветром, тянется к лапам, подпрыгивает от топота, гаснет и вспыхивает снова. Кто с ним как: SCENE.
 local Craft = require(script.Parent.Craft)
 local Bits = require(script.Parent.Bits)

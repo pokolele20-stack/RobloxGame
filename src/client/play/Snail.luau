@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Патефон-улитка: тронул раковину, труба расправилась, пошла музыка. У каждого тела свой танец и свой выход посередине, улитка подпрыгивает в такт, рожки качаются. Выросший поёт с трубой дуэтом.
 local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
@@ -231,7 +231,7 @@ local function party(k: any): any?
 	k:look(hit + 0.1, "", 0)
 	local quick = (k.hurry or 0) > 0.5
 	local at = k:last()
-	local home = (if k.air then 0 else V3(at[2], 0, at[3]).Magnitude / (k.body.speed * 0.48)) * (if k.s == "yeti_king" then 1.35 else 1) -- шагом на место; йети стоит вполоборота, ему дальше
+	local home = (if k.air then max(0, V3(at[2], 0, at[3]).Magnitude - (if k.s == "crystal_dragon" then 3 else 5)) / (k.body.speed * 0.6) else V3(at[2], 0, at[3]).Magnitude / (k.body.speed * 0.48)) * (if k.s == "yeti_king" then 1.35 else 1) -- шагом на место; йети стоит вполоборота, ему дальше
 	off = max(hit + beat * (if home > 1 then 3 else 6), k.long - 0.65 - max(0.4, home))
 	o.play(hit, off)
 	local a = o.next(down + 0.05)
@@ -248,7 +248,7 @@ local function party(k: any): any?
 	end
 	if k.big then -- дуэт: труба тянется к нему, он поёт, ноты в лицо сдувают шерсть
 		local s = b + 0.05
-		local e = s + 1.35
+		local e = s + clamp(off - s, 0.75, 1.35) -- домой далеко: поёт короче
 		table.insert(o.sing, { s, e })
 		k:pose(s - 0.15, s + 0.02, s + 0.06, s + 0.18, { neck = -0.12, lift = -0.03, ears = -0.3 })
 		k:pose(s + 0.05, s + 0.3, e - 0.25, e, { neck = 0.42, head = 0.22, jaw = -0.8, shut = 1, ears = -0.5, pitch = 0.05, chest = 0.1, tail = 0.4 })

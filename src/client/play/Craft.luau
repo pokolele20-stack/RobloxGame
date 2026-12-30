@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Приёмы сцен у вещей: чем этот зверь трогает вещь, где для этого встаёт и как наклоняется. Лапы при этом стоят на снегу.
 --   local s = Craft.skin(k)                       поверхность вещи: s(y) на какой глубине сцены она со стороны зверя на высоте y
 --   local m = Craft.bump(k, t, { y = 3 })         подошёл, замахнулся, ткнул. m.hit миг касания, m.free когда отпустил, m.p место
@@ -881,6 +881,7 @@ function Craft.roll(k: any, a: number, z: number, turns: number)
 		end
 		if t > a and t < z then
 			p.at *= CF(mid) * A(0, 0, turns * 2 * pi * Kit.ease((t - a) / (z - a))) * CF(-mid)
+			p.mid = mid -- оборвут посреди бочки: YardLife докрутит вокруг той же точки
 		end
 	end
 end

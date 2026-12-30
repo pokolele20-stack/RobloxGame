@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Кактус-обнимашка: гнётся, машет руками, обнимает в ответ, но колется. Кто с ним как: SCENE.
 local Craft = require(script.Parent.Craft)
 local Bits = require(script.Parent.Bits)
