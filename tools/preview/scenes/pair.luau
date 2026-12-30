@@ -3,7 +3,7 @@
 -- Ещё в имени: _side, _right, _near, _top это камера сбоку, с другого бока, вплотную к другу и сверху; _f24, _f60 столько шагов в секунду.
 -- foe_<мир>_<сани>_<face|wide|miss|late>[_me]: хранитель кидает глыбу, друг отбивает точно, вбок, рано и никак. Ещё _side, _right сбоку, _near вплотную.
 -- trio_<мир>_<сани>_<me|rear|tail>_<start|ride|bump|chase|catch|bo|hill|gone>[_side|_close]: третий на ватрушке глазами каюра, друга сзади и его самого. Монеты ловит сам, bump: налетает на препятствия.
--- turn_<мир>_<сани>_<good|late>[_left][_side|_top|_near|_back]: крутой поворот с двумя друзьями. good: нажал вовремя, late: проспал. _left: первый изгиб влево, _phone: экран телефона.
+-- turn_<мир>_<сани>_<good|late>[_left][_num][_side|_top|_near|_back]: крутой поворот с двумя друзьями. good: нажал вовремя, late: проспал. _left: первый изгиб влево, _phone: экран телефона.
 -- _tall, _low, _old (R6), _anim (AnimationConstraint), _gear (шляпа и рюкзак): тело обоих.
 -- _big: в упряжке самые крупные.
 -- _lag40: дорога 0,40 с в одну сторону.
@@ -679,6 +679,17 @@ else
 				local cx, cy = cam.CFrame.LookVector.X, cam.CFrame.Position.Y
 				local at = tube and Path3.frame(Path3.near(tube:GetPivot().Position)):PointToObjectSpace(tube:GetPivot().Position) or V3(0, 0, 0)
 				print(string.format("%d d %.0f v %.0f x %.1f lane %d юз %.2f круто %.2f ватрушка x %.1f y %.1f", n, s.d - t.from, s.v, s.x, s.lane, party.slide, Path3.steep(s.d), at.X, at.Y))
+			end
+			if table.find(arg, "num") and n % 30 == 1 then -- цена: сколько деталей в кадре впереди саней
+				local all, seen = 0, 0
+				for _, p in WS:GetDescendants() do
+					if p:IsA("BasePart") and p.Transparency < 1 then
+						all += 1
+						local v, on = cam:WorldToViewportPoint(p.Position)
+						if v.Z > 0 and v.Z < 900 and on then seen += 1 end
+					end
+				end
+				print(string.format("цена %d d %.0f: деталей %d, в кадре %d", n, s.d - t.from, all, seen))
 			end
 			if n % 10 == 0 then task.wait() end
 		end

@@ -512,15 +512,29 @@ local function build(index: number, chunk: Chunk)
 	-- Дальше обочины земля до самого горизонта: одна плита на кусок с каждой стороны. Тонкая: на холмах куски стоят ступенькой, и торец толстой плиты темнел полосой. Нахлёст закрывает повороты, на границе миров новый мир лежит поверх прежнего: из него не видно чужой земли.
 	-- Первая плита мира начинается ровно у ворот: иначе её край вылезал углом на землю прежнего.
 	local ahead = if from > 0 and zoneOf(from - Track.CHUNK) ~= z then 130 else 0
-	for side = -1, 1, 2 do
-		local depth = TV.farAt(Zones.indexAt(math.max(0, from + 60)))
-		local flat = Path.frame(from + Track.CHUNK / 2 + ahead, side * (TV.FAR + (if three then 60 else 0)), depth, true) -- три дороги шире, чем земля до края этой плиты
-		if around then -- дальняя плита длиннее куска и лежит по его наклону: у крутого поворота её край поднялся бы над дорогой
-			local mid = Path.frame(from + Track.CHUNK / 2 + ahead, 0, 0, true).Position
-			local _, y = Path.curve(around.from + 1)
-			flat = CFrame.new(mid.X + side * TV.FAR, math.min(mid.Y, y) + depth - 0.4, mid.Z)
+	-- Лежит по хорде дороги и ниже неё на всём протяжении, вбок не повёрнута: положенная по касательной поднималась над дорогой и накрывала её краем.
+	local _, _, mid = Path.curve(from + Track.CHUNK / 2 + ahead, true, 0)
+	local reach = Track.CHUNK / 2 + 130
+	local over: { { number } } = {} -- x, y и место вдоль -Z там, где над плитой идёт дорога
+	for d = math.max(0, from + ahead - if around then 420 else 130), from + ahead + (if around then 620 else 330), 20 do
+		local x, y, along = Path.curve(d, true, 0)
+		if math.abs(along - mid) <= reach + 10 then
+			table.insert(over, { x, y, along })
 		end
-		local far = slab(chunk, "far", Vector3.new(1100, 0.5, Track.CHUNK + 260), flat, z.side:Lerp(z.ground, 0.06))
+	end
+	local first, last = over[1], over[#over]
+	local slope = (last[2] - first[2]) / math.max(1, last[3] - first[3])
+	local low = math.huge
+	for _, o in over do
+		low = if o[2] - slope * (o[3] - mid) < low then o[2] - slope * (o[3] - mid) else low
+	end
+	for side = -1, 1, 2 do
+		local edge = math.huge -- край прячется под ближнюю землю везде, где дорога ни проходит
+		for _, o in over do
+			edge = if side * o[1] < edge then side * o[1] else edge
+		end
+		local at = Vector3.new(side * (edge + TV.FAR), low + TV.farAt(Zones.indexAt(math.max(0, from + 60))), Path.START_Z - mid)
+		local far = slab(chunk, "far", Vector3.new(1100, 0.5, Track.CHUNK + 260), CFrame.lookAt(at, at + Vector3.new(0, slope, -1)), z.side:Lerp(z.ground, 0.06))
 		far.CastShadow = false
 	end
 	-- Вал вдоль дороги, у пропасти его нет.
