@@ -1,4 +1,5 @@
 -- Звери двора у вещей без Roblox. Как звать: tools/lab/run.sh.
+-- check ... auto 60 pat: только ласка, девять раз за дело; лапа, проехавшая больше 0,3, это отказ
 -- check ... auto 60 cut: ещё и обрыв в пяти случайных мигах (три раза дело пропало, два раза гладят) и опоздавший зритель
 --   check <вещь|all> <зверь|all> [small|grown|both] [стороны через запятую 0..7] : нарушения docs/build/check.md, худшие сверху
 --   strip <вещь> <зверь> [small|grown] [сторона] [зерно] [с] [по] [шаг] [камера]   : лента кадров в out/lab/strip.ppm и подписи рядом
@@ -8,7 +9,7 @@ local V3, CF = Vector3.new, CFrame.new
 local Life, Rig, Dec, Party = W.mod("YardLife"), W.mod("Rig"), W.mod("YardDecor"), W.mod("Party")
 local Play = W.mod("Play")
 local Walk, Decor, Rules = W.shared("Walk"), W.shared("Decor"), W.shared("Yard")
-local FLOOR, HZ = Rules.FLOOR, 60
+local FLOOR, HZ = Rules.FLOOR, if arg[1] == "reach" then 30 else 60
 local GROWN = 1.9
 local SOFT = { nest = 1.4, puff = 1.6, drift = 99, leaves = 99, pond = 99, snowball = 0.6, bush = 1.2, fir = 1.2, pup = 0.6 } -- на сколько сюда можно уйти: солома, зефир, снег, вода
 local mode, WHAT, WHO, SIZE = arg[1] or "check", arg[2] or "drum", arg[3] or "all", arg[4] or "both"
@@ -53,6 +54,7 @@ local function run(id, s, big, side, seed, eye, opt)
 	local a = 100 + seed * 0.35
 	local act = { act = Walk.act(id), a = a, b = a + long, cx = list[1].cx, cz = list[1].cz, x = px or mid.X, z = pz or mid.Z }
 	local track = { role = if big then "visit" else Rules.ROLE[s], s = s, m = "normal", g = "", n = 1, k = k, body = body, legs = {}, acts = { act }, x = x, z = z, w = w, from = 0 }
+	TIGHT = { track = track, thing = list[1] }
 	local yard = { base = CF(), plot = 1, player = who, pets = {}, by = {}, cue = function(name, _, power) if eye and opt.cue then opt.cue(name, power) end end, list = list, F = nil, L = nil, tracks = { track } }
 	for i = 1, if opt.full then 2 else 0 do -- в полном дворе ещё двое, у ограды
 		table.insert(yard.tracks, { role = "near" .. i, s = "night_panther", m = "normal", g = "", n = 1, k = 1, body = Walk.body("night_panther", 1), legs = {}, acts = {}, x = (2 * i - 3) * 24, z = 80, w = 0, from = 0 })
@@ -218,9 +220,11 @@ local function measure(id, s, big, side, seed, opt)
 	local from = opt.cut or opt.gone or opt.late or opt.sudden
 	local mark = if opt.sudden and not opt.cut and not opt.gone then "14 внезапно: " elseif opt.gone then "9 убрали: " elseif opt.cut then (if opt.pat then "9 гладят: " else "9 обрыв: ") else "14 опоздал: "
 	local bad = {}
-	local function note(row, value, norm, t, what) -- худшее по каждой строке
+	local petted, note = opt.pat, nil
+	function note(row, value, norm, t, what) -- худшее по каждой строке
 		if from then
 			if t < from or string.sub(row, 1, 1) == "5" or (opt.gone or opt.took) and string.find(row, "вещь") then return end
+			if petted and row == "3 лапа уехала" and value > 0.3 then note("ОТКАЗ лапа едет", value * 1000, 0.3, t, what) end -- игрок гладит чаще всего: скользящая лапа на виду
 			row = mark .. row what = string.format("%s (в %.2f)", what, from)
 		end
 		local k = value / norm
@@ -320,7 +324,15 @@ local function measure(id, s, big, side, seed, opt)
 					if hang > gap + 0.01 then note("2 носок свис", hang, if big then 0.8 else 0.6, t, q.l.name) end -- сама стопа на опоре, а край висит
 					if q.vert then
 						local d = (lab.vertex(1, q.vert) - q.p) * V3(1, 0, 1)
-						if not act.drag then note("3 лапа едет", d.Magnitude, 0.12, t, q.l.name) end
+						if petted then -- сколько проехала с тех пор, как встала
+							local firm = (rig.nodes[rig.index[if q.l.bones[3] ~= "" then q.l.bones[3] else q.l.bones[2]]].world * q.own - q.p) * V3(1, 0, 1)
+							if firm.Magnitude < d.Magnitude then d = firm end -- стопа на месте, а кожу у пятки тянет голень: это не юз
+							if act.drag then q.ice = t end -- ехал по льду горки: тормозит не с кадра
+							local ice = q.ice and t - q.ice < 0.35
+							q.slid = if ice then V3(0, 0, 0) else (q.slid or V3(0, 0, 0)) + (if gap < 0.1 and pet.hold then d else V3(0, 0, 0))
+							if not ice then note("3 лапа уехала", q.slid.Magnitude, 0.12, t, q.l.name) end
+						end
+						if not act.drag then note("3 лапа едет", ((lab.vertex(1, q.vert) - q.p) * V3(1, 0, 1)).Magnitude, 0.12, t, q.l.name) end
 					end
 				end
 				if id == "drum" and p.Y > FLOOR + 0.8 then gap = lab.near(p, 10 + table.find(names, "Top__Skin")) end
@@ -330,10 +342,11 @@ local function measure(id, s, big, side, seed, opt)
 				if box or not tau then -- лапа лежит на вещи: тоже держит
 					if gap < 0.3 then box = if box then { math.min(box[1], p.X), math.max(box[2], p.X), math.min(box[3], p.Z), math.max(box[4], p.Z) } else { p.X, p.X, p.Z, p.Z } end
 				end
-				q.since = nil
+				q.since, q.slid = nil, nil
 				if act.grip and act.grip[q.l.name] and gap < 0.15 then box = if box then { math.min(box[1], p.X), math.max(box[2], p.X), math.min(box[3], p.Z), math.max(box[4], p.Z) } else { p.X, p.X, p.Z, p.Z } end -- лапа, которой он упёрся в вещь, тоже держит
 			end
 			q.p, q.vert = p, vert
+			if petted then q.own = rig.nodes[rig.index[if q.l.bones[3] ~= "" then q.l.bones[3] else q.l.bones[2]]].world:PointToObjectSpace(p) end
 		end
 		if #legs >= 2 and not tau and not fly and (box or fr % 3 == 0) then
 			local mass = lab.mass(1) -- не кость Body: у йети она в тазу, и он висел носом вперёд, а прибор молчал
@@ -467,6 +480,7 @@ local function measure(id, s, big, side, seed, opt)
 		if last then
 			local v = (p - last.p) * HZ
 			if last.v then note("7 рывок тела", (v - last.v).Magnitude, if tau then 40 else 6, t, "") end
+			if last.v and from and math.abs(v.Y - last.v.Y) > 40 and math.abs(v.Y) > 40 then note("ОТКАЗ тело прыгнуло", math.abs(v.Y - last.v.Y) * 1000, 40, t, "") end -- оборвали дело, а корпус за кадр улетел вверх или вниз: прыжок и посадка медленнее
 			last.v, last.p = v, p
 		else last = { p = p } end
 		local shift, vert = lab.moved(1)
@@ -512,7 +526,7 @@ for i = #arg, 1, -1 do
 	local k, v = string.match(arg[i], "^(%a+)=([%d.]+)$")
 	if k then
 		table.remove(arg, i)
-		if k == "near" or k == "seed" or k == "sudden" or k == "gone" or k == "come" or k == "long" then HOW[k] = tonumber(v) continue end
+		if k == "near" or k == "seed" or k == "sudden" or k == "gone" or k == "come" or k == "long" or k == "step" then HOW[k] = tonumber(v) continue end
 		HOW[if k == "late" then "late" else "cut"] = tonumber(v)
 		HOW.pat = k == "pat" or nil
 	end
@@ -535,10 +549,20 @@ if mode == "check" then
 				for _, side in sides do
 					local d = if side == "auto" then (i + (if big then 3 else 0)) % 8 else tonumber(side) :: number
 					n += 1
-					local ok, bad, stats = pcall(measure, id, s, big, d, (SEED or i % 5))
+					local ok, bad, stats
+					if arg[7] == "pat" and s ~= "celestial_qilin" then ok, bad, stats = true, {}, { scene = true } else ok, bad, stats = pcall(measure, id, s, big, d, (SEED or i % 5)) end
 					if not ok then
 						table.insert(rows, { k = 999, text = `999.0x  ОТКАЗ ошибка {id} {s} {if big then "вырос" else ""} ст{d} з{(SEED or i % 5)}: {bad}` })
 						continue
+					end
+					if arg[7] == "pat" then bad = {} end -- цилиня прогнали и так: узнать, как высоко он стоит на облачках
+					if arg[7] == "pat" then -- одна ласка: через каждые 0,55 с дела (step=2: через один)
+						for j = (HOW.step or 1) - 1, 8, HOW.step or 1 do
+							local ok2, more = pcall(measure, id, s, big, d, (SEED or i % 5), { cut = 0.45 + 0.55 * j + 0.013 * (i % 9), pat = true, rise = stats.rise })
+							if not ok2 then table.insert(rows, { k = 999, text = `999.0x  ОТКАЗ ошибка {id} {s} {if big then "вырос" else ""} ст{d}, гладят: {more}` }) else
+								for row, b in more do if not bad[row] or bad[row].k < b.k then bad[row] = b end end
+							end
+						end
 					end
 					if arg[7] == "cut" and ok then -- обрыв в пять случайных мигов (два раза гладят) и опоздавший
 						for j = 1, 6 do
@@ -821,6 +845,59 @@ elseif mode == "trace" then
 		for _, l in a.b.legs do local g = pet.act.legs[l.name] if g then local set = m.at[if l.bones[3] ~= "" then l.bones[3] else l.bones[2]] local o = lab.low(1, set) table.insert(feet, (if g.on then "*" elseif g.u then "~" else ".") .. string.format("%.2f", o.Y - FLOOR)) end end
 		print(string.format("%.3f  y %.2f tau %s up %.2f %s | до вещи %.2f %s | вещь y %.2f s %.2f", t, pet.at.Position.Y - FLOOR, if a.tau then string.format("%.2f", a.tau) else "-", a.up or 0, table.concat(feet, " "), d, if b then m.bones[b] else "", item.pieces[1].part.Position.Y, item.pieces[1].part.Size.Y) .. string.format(" dip %.2f push %.2f lift %.2f", a.dip or 0, a.push or 0, 0) .. (if a.raise and a.raise > 0.02 then " raise " .. string.format("%.2f", a.raise) .. (function() local s = "" local base = pet.at.Position.Y for _, g in a.b.low do local n = pet.rig.index[g.name] local w = pet.rig.nodes[n].world local low = 99 local at = pet.act.base:PointToObjectSpace(w.Position) local up = if pet.act.ground then pet.act.ground(at.X, at.Z) else 0 for _, q in g.q do low = math.min(low, (w * q).Y - FLOOR - up) end if low < 0.05 then s ..= " " .. g.name .. string.format("%.2f", low) .. (if g.bend then "b" else "") end end return s end)() else ""))
 	end, table.clone(HOW))
+elseif mode == "leap" then -- оборвали дело, а корпус за кадр прыгнул: leap вещи звери размер стороны [step=0.1] [seed=N]. Обрывы подряд по всему делу, половина как «погладили»; без сеток, поэтому быстро. Прыжок и посадка скорость корпуса так не меняют
+	local many, worst, bad = 0, { 0, "" }, 0
+	for _, id in pick(Decor.order, WHAT) do
+		for i, s in pick(species, WHO) do
+			for _, big in if SIZE == "small" then { false } elseif SIZE == "grown" then { true } else { false, true } do
+				for _, side in string.split(arg[5] or "0", ",") do
+					local top, long, n = { 0, 0, false }, 5, 0
+					while 0.3 + n * (HOW.step or 0.1) < long do
+						local cut = 0.3 + n * (HOW.step or 0.1)
+						n += 1 many += 1
+						local pat, y, v = n % 2 == 0, nil, nil
+						run(id, s, big, tonumber(side), HOW.seed or i % 5, function(t, pet, _, over)
+							long = over
+							local now = pet.at.Position.Y
+							local go = if y then (now - y) * HZ else nil
+							if v and t >= cut and math.abs(go - v) > top[1] and math.abs(go) > 40 then top = { math.abs(go - v), cut, pat } end
+							y, v = now, go
+							if t > cut + 0.6 then return false end
+						end, { late = cut - 0.4, cut = cut, pat = pat or nil })
+					end
+					if top[1] > worst[1] then worst = { top[1], id .. " " .. s } end
+					if top[1] > 40 then bad += 1 print(string.format("ОТКАЗ тело прыгнуло %s %s%s ст%s: скорость за кадр %.0f, оборвано в %.2f%s", id, s, if big then " вырос" else "", side, top[1], top[2], if top[3] then " (гладят)" else "")) end
+				end
+			end
+		end
+	end
+	print(string.format("обрывов %d, отказов %d, худший %.0f %s", many, bad, worst[1], worst[2]))
+elseif mode == "feet" then -- походка: feet вещь зверь размер сторона зерно с по [pat=N]. Скорость, поворот корпуса рад/с и по лапам: стоит (*) или какая доля шага; сколько проехала нижняя точка стопы вперёд и вбок (в осях тела) и её высота, сколько ступня должна довернуть
+	local prev, seen = nil, {}
+	run(WHAT, pick(species, WHO)[1], SIZE == "grown", num(5, 0), num(6, 0), function(t, pet)
+		t = real(t)
+		local a = pet.rig.anim
+		local m = pose(pet)
+		local z = pet.at.LookVector
+		local yaw = math.atan2(-z.X, -z.Z)
+		local rate = if prev then ((yaw - prev + math.pi) % (2 * math.pi) - math.pi) * HZ else 0
+		prev = yaw
+		local go = if a.feetAt then ((pet.at.Position - a.feetAt) * V3(1, 0, 1)).Magnitude * HZ else 0
+		a.feetAt = pet.at.Position
+		if t < num(7, -1) or t > num(8, 9) then return end
+		local out = {}
+		for _, l in a.b.legs do
+			local s = pet.act.legs[l.name]
+			if not l.down or not s then continue end
+			local o = lab.low(1, m.at[if l.bones[3] ~= "" then l.bones[3] else l.bones[2]])
+			local w = pet.rig.nodes[pet.rig.index[if l.bones[3] ~= "" then l.bones[3] else l.bones[2]]].world
+			local q = if s.on then seen[l.name] or { v = w:PointToObjectSpace(o), p = o } else nil
+			seen[l.name] = q
+			local d = if q then pet.at:VectorToObjectSpace(w * q.v - q.p) else Vector3.zero
+			table.insert(out, string.format("%s%s %5.2f %5.2f h %.2f tw %.2f", string.gsub(l.name, "Leg", ""), if s.on then "*  " else string.format("%.1f", s.u or -1), d.Z, d.X, o.Y - FLOOR, pet.act.twist[l.name] or 0))
+		end
+		print(string.format("%.3f v %.1f w %.2f %s", t, go, rate, table.concat(out, " | ")))
+	end, table.clone(HOW))
 elseif mode == "count" then -- сколько брызг и деталей живёт разом в худший миг: count вещь звери размер [сторона] [зерно]
 	for _, id in pick(Decor.order, WHAT) do
 		local top = { 0, 0 } local who = { "", "" }
@@ -884,6 +961,114 @@ elseif mode == "where" then -- место зверя и место плана: w
 		local p, z = pet.at.Position, pet.track
 		if math.floor(t * HZ + 0.5) % 6 == 0 then print(string.format("%.2f из %.2f  зверь %.1f %.1f %.1f  план %.1f %.1f  далеко %.2f  %s", t, long, p.X, p.Y - FLOOR, p.Z, z.x, z.z, ((p - V3(z.x, p.Y, z.z))).Magnitude, (if pet.doing then "дело" else "-") .. (if pet.drop then " обрыв" else ""))) end
 	end, { late = late })
+elseif mode == "reach" then -- размах зверя в сцене каждой вещи: края тела, крыльев и мягкого от места, где он стоит. reach <вещь> <зверь> [small|grown|both] [стороны] [tight|pose]
+	-- tight: вокруг вещи и зверя нет ни клетки свободной, сцена берёт свой самый тесный вариант. Клетки: всё, кроме следа вещи и зверя.
+	local tight = arg[6] == "tight"
+	if tight then
+		local boxes = Walk.boxes
+		Walk.boxes = function(list)
+			local k = TIGHT
+			local out = boxes(list)
+			if not k then return out end
+			for _, t in list do if t.cx == 7 and t.cz == 9 then return out end end
+			local it, own = Decor.at(k.thing).Position, { Decor.size(k.thing.id, 0) }
+			table.clear(out)
+			for cz = 0, 27 do
+				local from
+				for cx = 0, 18 do
+					local x, z = (cx + 0.5) * 3.5 - 31.5, (cz + 0.5) * 3.5
+					local free = cx == 18 or math.abs(x - it.X) < own[1] * 1.75 and math.abs(z - it.Z) < own[2] * 1.75
+					for _, d in k.track.body.discs do
+						local px, pz = k.track.x + math.sin(k.track.w) * d[1], k.track.z + math.cos(k.track.w) * d[1]
+						free = free or math.max(0, math.abs(px - x) - 1.75) ^ 2 + math.max(0, math.abs(pz - z) - 1.75) ^ 2 < (d[2] + 0.3) ^ 2
+					end
+					if not free then from = from or cx elseif from then
+						table.insert(out, { x = (from + cx) * 1.75 - 31.5, z = z, hx = (cx - from) * 1.75, hz = 1.75, h = 20, i = 0 })
+						from = nil
+					end
+				end
+			end
+			return out
+		end
+	end
+	for _, s in pick(species, WHO) do
+		for _, id in pick(Decor.order, WHAT) do
+			for _, big in if SIZE == "small" or Walk.body(s, GROWN).mass > 11 then (if SIZE == "grown" then {} else { false }) elseif SIZE == "grown" then { true } else { false, true } do -- гости тяжелее не бывают
+				local m, kind = meshOf(s), {}
+				for i, b in m.bones do kind[i] = if SOFTS(m)[i] then 3 elseif string.find(b, "^Wing") or string.find(b, "^Fin") or string.find(b, "^Fluke") then 2 else 1 end
+				for _, side in string.split(arg[5] or "0,5", ",") do
+					side = tonumber(side)
+					local n = 0
+					local ok, why = pcall(run, id, s, big, side, side % 5, function(t, pet, item, long)
+						n += 1
+						if n % 3 ~= 0 or t < -0.4 or t > long + 1 then return end
+						pose(pet)
+						local k = pet.track
+						if arg[6] == "pose" then -- от самого зверя, где бы он в сцене ни был
+							local look = pet.at.LookVector
+							lab.span(1, pet.at.Position, math.atan2(-look.X, -look.Z), kind)
+						else
+							lab.span(1, V3(k.x, FLOOR, k.z), k.w, kind)
+						end
+					end, {})
+					if not ok then print("# сбой", s, id, why) end
+				end
+				print(string.format("размах|%s|%s|%s|%s", s, id, (if big then "вырос" else "мелкий") .. (if tight then "+тесно" elseif arg[6] == "pose" then "+поза" else ""), lab.span()))
+			end
+		end
+	end
+elseif mode == "trip" then -- куда зверь уходит от своего места за сцену в пустом дворе: ломаная из поз для плана (tools/lab/trip.py). trip <вещь> <зверь> [стороны|all] [shut]
+	W.mod("play/Kit").safe = function() return true end -- нужен полный ход, забор здесь ни при чём
+	local build = Play.act -- shut: тесная сцена, ей места вокруг нет совсем
+	W.mod("play/Kit").breathe = function() end -- строит в один присест: по часам на занятой машине сцена не успевает
+	local GOT
+	Play.act = function(info) info.shut = arg[5] == "shut" local scene = build(info) GOT = scene ~= nil return scene end
+	for _, s in pick(species, WHO) do
+		for _, id in pick(Decor.order, WHAT) do
+			local all = {}
+			for _, side in string.split(if arg[4] and arg[4] ~= "all" then arg[4] elseif Decor.items[id].front then "0,1,2,3,4" else "0,1,4,5", ",") do
+				local row = ""
+				if Decor.items[id].front then side = if side == "0" then 0 elseif side == "1" then 4 elseif side == "2" then 8 elseif side == "3" then 12 else 16 end -- пять поворотов у вещи с лицом
+				local _, _, w = stance(thingAt(id), Walk.body(s, 1), tonumber(side))
+				row = string.format("%d:", math.floor(w / (math.pi / 4) + 0.5) % 8)
+				local ok, why = pcall(run, id, s, false, tonumber(side), 0, function(t, pet, item, long)
+					if t < 0 then return end
+					local scene = pet.doing and pet.doing.scene
+					if t > 0.3 and not GOT then row ..= "нет" return false end
+					if not scene then return if t > 0.4 then false else nil end
+					if not scene.path then return false end
+					local at = {}
+					for q = 0, long, 0.1 do
+						local c = scene.path(q).at
+						local look = c.LookVector
+						table.insert(at, { c.X, c.Z, math.atan2(-look.X, -look.Z), c.Y })
+					end
+					local function thin(i, j) -- ломаная: ни одна поза не дальше 0,6 от неё
+						local a, b, far, k = at[i], at[j], 0, nil
+						for m = i + 1, j - 1 do
+							local u, d = (m - i) / (j - i), 0
+							local dx, dz = b[1] - a[1], b[2] - a[2]
+							local n = dx * dx + dz * dz
+							if n > 0.01 then u = math.clamp(((at[m][1] - a[1]) * dx + (at[m][2] - a[2]) * dz) / n, 0, 1) end
+							for c = 1, 4 do
+								local e = if c == 3 then Walk.wrap(at[m][3] - a[3] - Walk.wrap(b[3] - a[3]) * u) * 4 else (at[m][c] - a[c] - (b[c] - a[c]) * u) * (if c == 4 then 0.4 else 1)
+								d += e * e
+							end
+							if d > far then far, k = d, m end
+						end
+						if k and far > 0.36 then thin(i, k) row ..= string.format("%.1f %.1f %.2f %.1f;", table.unpack(at[k])) thin(k, j) end
+					end
+					thin(1, #at)
+					return false
+				end, { late = -0.04 })
+				if not ok then print("# сбой", s, id, why) end
+				table.insert(all, row)
+			end
+			print(string.format("ход%s|%s|%s|%s", if arg[5] == "shut" then "-" else "", s, id, table.concat(all, "|")))
+		end
+	end
+elseif mode == "yard" then -- двор целиком: tools/lab/yard.luau
+	lab.load(lab.read("tools/lab/yard.luau"), "=yard")()({ W = W, arg = arg, num = num, meshOf = meshOf, SOFTS = SOFTS, SOFT = SOFT, fall = fall, trinkets = function(id) WHAT = id trinkets() end })
 elseif mode == "strip" then
 	local s = pick(species, WHO)[1]
 	local from, to, step, view = num(7, 0), num(8, 99), num(9, 0.1), arg[10] or "side"
