@@ -358,7 +358,7 @@ end
 local function gotcha(k: any, o: any, t: number, side: number, press: boolean?): number
 	if Lanes.brief(k) then -- на розыгрыш времени нет: довольный, и домой
 		k:pose(t, t + 0.12, t + 0.2, t + 0.45, { neck = 0.25, ears = 0.8, tail = 1 })
-		return t + 0.1
+		return t + 0.25
 	end
 	local calm = (if k.big then 1.05 else 1) * (1 - 0.15 * (k.hurry or 0))
 	local low = if k.big and k.kind == "hand" then 0.5 else 1
@@ -474,6 +474,9 @@ function SCENE.hoof(k, o, t)
 		k:pose(at - 0.16, at - 0.04, at + 0.03, at + 0.16, { roll = -0.08 * side, neck = 0.12, look = 0.2 * side, ears = 0.7, tilt = 0.2 * side, tail = 0.9 })
 	end
 	local up = e + 0.27 * n + 0.16
+	if Lanes.brief(k) then -- на дыбы встать некогда
+		return home(k, gotcha(k, o, up + 0.05, -d))
+	end
 	k:rear(up, up + 0.28, up + 0.58, 0.55)
 	local hit = up + 0.58
 	for _, q in { d, -d } do
@@ -619,11 +622,11 @@ local function float(k: any, o: any, t: number): number
 		at = hit + 0.2
 	end
 	at = gotcha(k, o, at + 0.1, d, false) - 0.1
-	local yaw = 2.1 * d
-	k:glide(at + 0.6, 0, 2 + 0.05 * k.h, 0, yaw + 0.7 * (2 * pi * d - yaw))
+	local turn = if Lanes.brief(k) then 0 else 2 * pi * d -- на полный круг времени может не быть
+	k:glide(at + 0.6, 0, 2 + 0.05 * k.h, 0, old + 0.7 * (turn - old))
 	k:pose(at + 0.05, at + 0.3, at + 0.6, at + 1, { pitch = 0.3, spread = 1.2, beat = 1, arms = 1, tail = 0.5 })
 	k:cue(at + 0.2, "gust", 0.4)
-	k:glide(at + 1.25, 0, 0, 0, 2 * pi * d)
+	k:glide(at + 1.25, 0, 0, 0, turn)
 	Touch.aloft(k, t + 0.1, at + 0.2)
 	return at + 1.25
 end
@@ -657,16 +660,22 @@ local function feast(k: any, o: any, t: number): number
 		k:glide(bite, 0, down + 0.09 * k.h, z - 0.1 * k.h, 0.1 * side) -- и цап
 		k:pose(bite - 0.02, bite + 0.08, bite + 0.22, bite + 0.42, { neck = 0.2, chest = 0.1, jaw = 0, shut = 0.8, tail = 0.4 }) -- проглотил
 		k:cue(bite, "peck", 0.9)
-		k:glide(bite + 0.35, 0, down, z, 0)
+		if Lanes.brief(k) then
+			k:glide(bite + 0.45, 0, down + 0.08 * k.h, 0.4 * z, 0) -- домой сразу и поверху: ныряя, хвост метёт снег
+		else
+			k:glide(bite + 0.35, 0, down, z, 0)
+		end
 		at = bite + 0.5
 	end
 	o.eat = nil
 	local e = gotcha(k, o, at - 0.2, d, false)
-	k:glide(e - 0.45, 0, down, z, 0)
-	k:glide(e - 0.2, 0, down + 0.14 * k.h, z + 0.12 * k.h, 0.2 * d) -- отшатнулся
-	k:cue(e, "gust", 0.4)
+	if not Lanes.brief(k) then
+		k:glide(e - 0.45, 0, down, z, 0)
+		k:glide(e - 0.2, 0, down + 0.14 * k.h, z + 0.12 * k.h, 0.2 * d) -- отшатнулся
+		k:cue(e, "gust", 0.4)
+	end
 	k:glide(e + 0.9, 0, 0, 0, 0)
-	Touch.aloft(k, t + 0.1, e + 0.1)
+	Touch.aloft(k, t + 0.1, e + (if Lanes.brief(k) then 0.6 else 0.1))
 	return e + 0.9
 end
 -- Большой: присел поодаль, чтобы видеть эту мелочь, и тычет в неё одним когтем, осторожно. Каждый след провожает глазами.
