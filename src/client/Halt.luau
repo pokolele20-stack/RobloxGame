@@ -203,7 +203,7 @@ function Halt.ride(h: any, dt: number, t: number, s: any, d: number, x: number, 
 		h.v = skid / ((travel({ v = 1, low = h.low }, 9)))
 		h.x, h.size, h.seat = x, party.sled.size, party.seat
 		h.drop = s and s.y or 0
-		local was = Path.frame(Path.START_Z - party.frame.Position.Z - Path.fore, x, 0) -- прошлый кадр: оттуда хранитель и начинает
+		local was = Path.frame(Path.near(party.frame.Position) - Path.fore, x, 0) -- прошлый кадр: оттуда хранитель и начинает
 		h.from = was:ToObjectSpace(h.rig.at)
 		h.pelvis = was:PointToObjectSpace(h.rig:node("Body").Position) / h.K
 		h.limbs, h.hang = {}, {}

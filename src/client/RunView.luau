@@ -790,7 +790,7 @@ local function canBail(s: Sim.State, lead: number): boolean
 	local next = Zones.list[s.zone + 1]
 	return phase == "ride" and not s.intro and not PairView.watching() and not Hop.on() and not s.swap and not Swap.on()
 		and s.d - s.from > 120 and tail <= 0 and not glide and not gate and not opening and not Arrive.on and (enterAt < 0 or clock - enterAt > 4)
-		and not (next and next.start < far) and not (s.stop and s.stop < far) and not Hills.over(s.d, far) and not Track.forkOver(s.seed, s.d, far) and not Giants.busy(2) and not Giants.shown()
+		and not (next and next.start < far) and not (s.stop and s.stop < far) and not Hills.over(s.d, far) and not Track.forkOver(s.seed, s.d, far) and not Track.turnOver(s.seed, s.d, far) and not Giants.busy(2) and not Giants.shown()
 		and (lead == 0 or not Track.giantAt(Track.giantsOf(s.seed), s.d, s.d + (2 + lead) * s.v))
 end
 Hud.bail_ = function()
@@ -956,6 +956,19 @@ local function react(s: Sim.State, events: { Sim.Event })
 		elseif e.kind == "fork" then
 			Teach.done("fork")
 			Sound.play("jump", 0.7, 0.5)
+		elseif e.kind == "drift" then
+			Sound.play("lane", 0.62, 1.2)
+			Sound.play("snow_out", 0.8, 0.8)
+		elseif e.kind == "drift_out" then
+			Sound.play("boost", 1.1)
+			Fx.shake(1)
+			Fx.burst(party.frame * CFrame.new(0, 1, 5), 22, { color = Soil.color(s.d), size = 3.4, life = 0.6, speed = 32, smoke = true })
+		elseif e.kind == "scrape" then
+			local side = e.value or 1
+			Sound.play("crash", 1.25, 0.8)
+			Fx.shake(2.4)
+			party:bump(-side, 0.55)
+			Fx.burst(party.frame * CFrame.new(side * 6, 2, 0), 30, { color = Soil.color(s.d), size = 3.6, life = 0.8, speed = 36, smoke = true })
 		elseif e.kind == "swerve" then
 			PairView.swerve(e.value :: number)
 		elseif e.kind == "duck" then
@@ -1104,7 +1117,7 @@ local function camera(dt: number, s: Sim.State)
 	local keen, muzzle = Hop.focus()
 	if keen > 0 then -- друг летит на хранителя: в кадре пополам морда с другом и дорога
 		local k = 0.5 * keen
-		look = { d = look.d + (Path.START_Z - muzzle.Z - s.d - look.d) * k, x = look.x + (muzzle.X - look.x) * k, y = look.y - 2 * keen }
+		look = { d = look.d + (Path.near(muzzle) - s.d - look.d) * k, x = look.x + (muzzle.X - look.x) * k, y = look.y - 2 * keen }
 		pos.d -= 7 * keen -- сани остаются в нижнем углу кадра
 		wantFov += (48 - wantFov) * keen
 	end

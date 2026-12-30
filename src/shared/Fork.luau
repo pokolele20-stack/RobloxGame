@@ -8,6 +8,9 @@ local Balance = require(script.Parent.Balance)
 -- open: спокойная сторона, туда же едет тот, кто остался посередине. sep: на сколько середины дорог уходят от прежней.
 export type Fork = { id: number, zone: number, kind: string, open: number, from: number, at: number, split: number, back: number, to: number, sep: number }
 export type Bend = { from: number, to: number, side: number, wide: number }
+-- Крутой поворот: дорога на самом деле разворачивается в сторону (arc), идёт прямо (hold) и вторым поворотом возвращается к прежнему направлению.
+-- way: ломаная по середине через STEP, её строит Track. shift и lost: на сколько после него трасса ушла вбок и сколько пути не досталось оси Z.
+export type Turn = { id: number, zone: number, from: number, to: number, arc: number, hold: number, side: number, way: { { x: number, z: number, h: number } }, shift: number, lost: number, x: number, z: number }
 
 local M = {}
 local LANE = Balance.LANE
@@ -15,6 +18,12 @@ M.KINDS = { "heap", "rich", "shut" }
 -- Секунды езды: расширение, расхождение, порознь, схождение.
 M.TIME = { 1.7, 3.3, 3.8, 4.3 }
 M.BEND = { 7.5, 10 }
+-- Крутые повороты. Выключены, пока владелец не посмотрел пример: без них трасса и заезд те же, что были.
+M.SHARP = false
+M.ANGLE = 1.08 -- на сколько разворачивается, 62 градуса
+M.STEP = 2
+-- Правило: нажать в сторону поворота не раньше EARLY и не позже LATE секунд от его начала.
+M.EARLY, M.LATE = 0.9, 0.3
 
 local function smooth(u: number): number
 	u = math.clamp(u, 0, 1)
@@ -52,6 +61,28 @@ function M.bend(b: Bend, d: number): number
 		return 0
 	end
 	return b.side * b.wide * math.sin(math.pi * (d - b.from) / (b.to - b.from)) ^ 2
+end
+
+function M.turn(id: number, zone: number, d: number, side: number): Turn
+	local pace = Balance.paceAt(d)
+	local from = math.round(d / 20) * 20
+	-- Короче 80 нельзя: внутренний вал сложился бы сам в себя.
+	local arc, hold = math.max(80, pace * 1.15), pace * 0.9
+	return { id = id, zone = zone, from = from, to = from + 2 * arc + hold, arc = arc, hold = hold, side = side, way = {}, shift = 0, lost = 0, x = 0, z = 0 }
+end
+-- Где начинается первый или второй изгиб, и в какую он сторону (1 направо).
+function M.corner(t: Turn, n: number): (number, number)
+	return if n == 1 then t.from else t.from + t.arc + t.hold, if n == 1 then t.side else -t.side
+end
+-- На сколько дорога развёрнута от своего обычного направления.
+function M.heading(t: Turn, d: number): number
+	return t.side * M.ANGLE * (smooth((d - t.from) / t.arc) - smooth((d - t.from - t.arc - t.hold) / t.arc))
+end
+-- Насколько круто гнётся здесь: 1 круче всего направо, -1 налево.
+function M.steep(t: Turn, d: number): number
+	local u = (d - t.from) / t.arc
+	local v = u - 1 - t.hold / t.arc
+	return t.side * ((if u > 0 and u < 1 then 4 * u * (1 - u) else 0) - (if v > 0 and v < 1 then 4 * v * (1 - v) else 0))
 end
 
 -- Куда поедут сани с этой полосы.

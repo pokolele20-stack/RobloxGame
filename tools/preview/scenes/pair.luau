@@ -3,6 +3,7 @@
 -- Ещё в имени: _side, _right, _near, _top это камера сбоку, с другого бока, вплотную к другу и сверху; _f24, _f60 столько шагов в секунду.
 -- foe_<мир>_<сани>_<face|wide|miss|late>[_me]: хранитель кидает глыбу, друг отбивает точно, вбок, рано и никак. Ещё _side, _right сбоку, _near вплотную.
 -- trio_<мир>_<сани>_<me|rear|tail>_<start|ride|bump|chase|catch|bo|hill|gone>[_side|_close]: третий на ватрушке глазами каюра, друга сзади и его самого. Монеты ловит сам, bump: налетает на препятствия.
+-- turn_<мир>_<сани>_<good|late>[_left][_side|_top|_near|_back]: крутой поворот с двумя друзьями. good: нажал вовремя, late: проспал. _left: первый изгиб влево, _phone: экран телефона.
 -- _tall, _low, _old (R6), _anim (AnimationConstraint), _gear (шляпа и рюкзак): тело обоих.
 -- _big: в упряжке самые крупные.
 -- _lag40: дорога 0,40 с в одну сторону.
@@ -73,7 +74,7 @@ local pal = person("Olaf", {}, other) pal.UserId = 22
 me.Character, me.UserId, me.DisplayName = mine, 11, "Me"
 root = mine.HumanoidRootPart
 env.players = { me, pal }
-local crew = if what == "trio" and not table.find(arg, "solo") then person("Mika", {}, human("3FA34D", "C68642", "2B2B4A", "block")) else nil
+local crew = if (what == "trio" or what == "turn") and not table.find(arg, "solo") then person("Mika", {}, human("3FA34D", "C68642", "2B2B4A", "block")) else nil
 if crew then
 	crew.UserId = 33
 	table.insert(env.players, crew)
@@ -625,6 +626,60 @@ else
 		local press = if how == "face" then -Foe.SWING elseif how == "wide" then -Foe.SWING + 0.13 elseif how == "miss" then -0.45 else 99
 		if table.find(arg, "dents") then for _ = 1, 3 do Pan.dent() end end -- сковорода после трёх отбитых
 		go(6.6, true, function() feed() if Pan.q() and Pan.q() >= press and Pan.ready() then PairView.throw() end end)
+		return tapeOut()
+	end
+	if what == "turn" then
+		local Sim, Track, Fork, Con = require(game.ReplicatedStorage.Shared.Sim), require(game.ReplicatedStorage.Shared.Track), require(game.ReplicatedStorage.Shared.Fork), mod("Controls")
+		Fork.SHARP = true
+		-- Трасса, где в этом мире есть поворот в нужную сторону.
+		local seed, t = 5, nil
+		for try = 5, 300 do
+			for _, one in Track.turnsOf(try) do
+				if one.zone == zone and one.side == (if table.find(arg, "left") then -1 else 1) and one.from > Zones.list[zone].start + 900 then seed, t = try, one break end
+			end
+			if t then break end
+		end
+		local pace = Balance.paceAt(t.from)
+		stats.cruise = pace
+		do local old = Sim.new Sim.new = function(...) local r = old(...) r.d = t.from - 6.4 * pace r.from = r.d - 200 r.giantNext, r.wildNext = 0, 99 s = r return r end end
+		local good, done1 = arg[4] == "good", {}
+		Con.read = function()
+			local w = s and s.drift
+			local steer = 0
+			if w and good and not w.ok and not done1[w.at] and s.d > w.at - s.v * 0.12 then steer, done1[w.at] = w.side, true
+			elseif not w and s and s.lane ~= 0 and (s.d > t.to + 0.5 * pace or s.d < t.from - pace) then steer = -s.lane end
+			return { steer = steer, jump = false, nitro = false }
+		end
+		local Run, look = RunView, nil
+		for _, v in { "side", "top", "near", "back", "map" } do if table.find(arg, v) then look = v end end
+		local function mine2()
+			local party = party3() if not look or not party then return end
+			local f = Path3.frame(s.d, 0, 0)
+			local eye, to, fov
+			if look == "side" then eye, to, fov = f * V3(-26, 12, 16), f * V3(0, 3, 4), 60
+			elseif look == "near" then eye, to, fov = party.frame * V3(-5, 9, 17), party.frame * V3(0, 4, 0), 58
+			elseif look == "back" then eye, to, fov = f * V3(6, 12, -40), f * V3(0, 4, 10), 55
+			elseif look == "map" then local a = Path3.frame((t.from + t.to) / 2, 0, 0).Position eye, to, fov = a + V3(0, 420, 40), a, 60
+			else eye, to, fov = f * V3(0, 95, 10), f * V3(0, 0, -20), 60 end
+			cam.CFrame, cam.FieldOfView = CFrame.lookAt(eye, to), fov
+		end
+		do local old = snap snap = function() mine2() old() end end
+		RunView.begin(false, seed, stats, nil, nil, zone, nil, nil, nil, { drive = true, id = 22, name = "Olaf", team = me.attrs.Team, sled = sled, tow = { id = 33, name = "Mika" } })
+		mine.Head.Transparency = 1
+		go(0.2) PairView.go(1)
+		for i = 1, 2000 do step() s.lead = 90 if s.d > t.from - 1.7 * pace then break end if i % 12 == 0 then task.wait() end end
+		local n = 0
+		while s.d < t.to + 2 * pace do
+			local was = s.lead
+			step(true) n += 1 s.lead = math.max(s.lead, 60)
+			if n % 5 == 0 then
+				local party, tube = party3(), Rig.root:FindFirstChild("hill_tube2")
+				local cx, cy = cam.CFrame.LookVector.X, cam.CFrame.Position.Y
+				local at = tube and Path3.frame(Path3.near(tube:GetPivot().Position)):PointToObjectSpace(tube:GetPivot().Position) or V3(0, 0, 0)
+				print(string.format("%d d %.0f v %.0f x %.1f lane %d юз %.2f круто %.2f ватрушка x %.1f y %.1f", n, s.d - t.from, s.v, s.x, s.lane, party.slide, Path3.steep(s.d), at.X, at.Y))
+			end
+			if n % 10 == 0 then task.wait() end
+		end
 		return tapeOut()
 	end
 	if what == "trio" then

@@ -118,7 +118,7 @@ end
 -- flair: ключ набора (shared/Packs), из которого цветной след за полозьями.
 -- kit: упряжка гонки вдвоём, у обоих одна и та же. paint: цвет постромок и флажка, по нему видно, чьи сани, reach: рост зверей.
 function Party.new(team: { Member }, sled: string, kit: { paint: string, reach: number }?, flair: string?): Party
-	local self: any = setmetatable({ pets = {}, lines = {}, arc = 0, soft = 1, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, weigh = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, climb = 0, drop = nil, yay = 99, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, tuck = 0, clock = 0, past = {}, spots = {}, jolt = nil, crushed = {}, smash = function(item: any) end }, Party)
+	local self: any = setmetatable({ slide = 0, slideV = 0, pets = {}, lines = {}, arc = 0, soft = 1, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, weigh = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, climb = 0, drop = nil, yay = 99, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, tuck = 0, clock = 0, past = {}, spots = {}, jolt = nil, crushed = {}, smash = function(item: any) end }, Party)
 	self.sled = Rig.new(sled, Rig.tall(sled) * SLED)
 	self.tow = TOW[sled] or { 1.6, 3 }
 	local flag = kit and self.sled.model:FindFirstChild("Flag__Skin")
@@ -196,6 +196,8 @@ function Party.new(team: { Member }, sled: string, kit: { paint: string, reach: 
 	for _, p in self.pets do
 		p.relic = Relic.new(p.rig)
 		p.body.ram = p.relic ~= nil or nil
+		p.slim = math.clamp(0.25 + 0.42 * p.rig.size.Y / math.max(1, 2 * p.body.half), 0.45, 1.25) -- насколько ложится в крутой поворот
+		p.quick = 90 + 90 * p.slim -- и как быстро
 	end
 	-- Рывок цвета мира, из которого вожак.
 	local lead = team[1] and PetData.pets[team[1].s]
@@ -342,6 +344,37 @@ local function through(s: Sim.State, ahead: number, x: number): number
 	return 0
 end
 
+-- Крутой поворот (Sim.corner). slide: насколько сани сейчас идут юзом, 1 вправо, -1 влево. Пружина с перелётом: перед входом нос на миг уходит в другую сторону,
+-- на выходе задок проскакивает середину и возвращается. Проспали поворот: сани не ложатся в него, а валятся наружу.
+local DRIFT = { yaw = 0.52, roll = 0.33, slip = 2.4, flick = 2.6, rate = 118, calm = 9.5 }
+Party.DRIFT = DRIFT
+function Party.drift(self: any, dt: number, d: number, s: Sim.State?, v: number)
+	local w = s and s.drift
+	self.bends = s ~= nil and not s.race and Path.fore == 0
+	local steep = if self.bends then Path.steep(d + v * 0.07) else 0
+	local amp = if not w then 0.55 elseif w.out then -0.6 elseif w.ok and not w.free then 1 else 0.55
+	if w and w.ok and not w.free and not self.wasOk then
+		self.slideV -= DRIFT.flick * w.side
+	end
+	self.wasOk = w ~= nil and w.ok
+	local n = math.max(1, math.ceil(dt * 120))
+	for _ = 1, n do
+		local h = dt / n
+		self.slideV += ((steep * amp - self.slide) * DRIFT.rate - self.slideV * DRIFT.calm) * h
+		self.slide += self.slideV * h
+	end
+	if math.abs(self.slide) < 0.002 and math.abs(self.slideV) < 0.01 then
+		self.slide, self.slideV = 0, 0
+	end
+	-- Снег веером из-под задка, пока сани боком.
+	self.fan = (self.fan or 0) - dt
+	if self.loud and w and w.ok and math.abs(self.slide) > 0.4 and self.fan <= 0 then
+		self.fan = 0.05
+		local side = -math.sign(self.slide)
+		Fx.burst(self.frame * CFrame.new(side * self.sled.size.X * 0.45, 0.3, self.sled.size.Z * 0.32) * CFrame.Angles(0.5, 0, -side * 0.95), 4, { color = Soil.color(d), size = 2.6, life = 0.55, speed = 30, spread = 24, smoke = true, gravity = 34 })
+	end
+end
+
 -- d, x, y — положение саней на трассе; v — скорость; vx — боковая скорость.
 -- s: заезд, по нему звери прыгают и расступаются; flight — сани летят с трамплина, а звери уже внизу.
 -- bones: сколько времени позы зверей не считались. 0: звери едут в прежней позе. Не задано: позы считаются каждый кадр.
@@ -400,6 +433,8 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		self.gust += self.gustV * dt / 2
 	end
 	local gust = -self.gust * (1 + 0.22 * math.sin(self.clock * 23))
+	self:drift(dt, d, s, v)
+	local slide: number = self.slide
 	-- Горка: где сани сейчас. climb: лезут вверх, drop: фаза полёта (Hills.tau). Каюр и друг берут отсюда же.
 	local hilly = s ~= nil and not s.race and Path.fore == 0
 	local was = self.drop
@@ -447,17 +482,23 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	self.soft = 1 -- камера пассажира просит задирать нос меньше: он сидит к носу спиной, и сани закрыли бы ему хранителя
 	lift += math.max(0, math.abs(math.sin(self.arc)) * self.sled.size.Z / 2 - math.max(0, up)) -- край полоза не уходит под дорогу
 	local over = Path.room(d)
+	slip -= DRIFT.slip * slide
+	hop += 0.1 * math.abs(slide) * math.noise(self.clock * 9, 5) * free
 	local at = Path.frame(d, math.clamp(x + slip, -27 - over, 27 + over), y + 0.1 + hop + lift)
+	if slide ~= 0 then -- юз: нос остаётся на верёвках, наружу выносит задок
+		local nose = self.sled.size.Z * 0.42
+		at *= CFrame.new(0, 0, -nose) * CFrame.Angles(0, -DRIFT.yaw * slide * free, 0) * CFrame.new(0, 0, nose)
+	end
 	at *= CFrame.new(0, 0, 0.5 * self.climb * free * math.sin(self.clock * 11)) * CFrame.Angles(rear + self.arc, 0.05 * wag * math.sin(self.clock * 7), 0.07 * wag * math.sin(self.clock * 9)) -- в гору упряжка тянет рывками
 	local lean = self.tilt * (0.2 + 0.8 * free) -- на стоящих людях сани в поворот почти не ложатся
-	local roll = -lean * 0.3 + self.bank + 0.014 * rough * math.noise(d / 9, 11)
+	local roll = math.clamp(-lean * 0.3 - DRIFT.roll * slide * free, -0.44, 0.44) + self.bank + 0.014 * rough * math.noise(d / 9, 11)
 	self.frame = at * spin * CFrame.Angles(0, self.yaw, 0) * CFrame.Angles((self.pitch + math.clamp(self.nose, -0.24, 0.16)) * sway + tip + 0.011 * rough * math.noise(d / 11, 7) + if fly > 0 and fly < 1 then 0.1 * math.clamp(math.min(fly, 1 - fly) / 0.04, 0, 1) elseif air then self.nod or 0.1 else 0, -lean * 0.33, roll + gust * 0.42)
 	self.nod = nil
 	self.frame += Vector3.yAxis * (self.sled.size.X * 0.4 * math.abs(math.sin(gust * 0.42 + roll))) -- кренится через полоз, а не сквозь дорогу
 	if self.loot then
 		self.loot:place(self:seatFrame() * CFrame.new(0, 1, -2.1))
 	end
-	self:swing(dt, vx, v)
+	self:swing(dt, vx + 50 * slide, v)
 	self.sled:place(self.frame)
 	self.holder.CFrame = self.frame * CFrame.new(0, 0.4, self.sled.size.Z / 2)
 	local soil = if s and s.race then 1 else Soil.zone(d)
@@ -474,8 +515,8 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	if self.spark then
 		self.spark.Enabled = not air and v > 20
 	end
-	local out = -math.sign(vx)
-	self.carve.Enabled = not air and v > 20 and math.abs(vx) > 22
+	local out = -math.sign(if math.abs(slide) > 0.25 then slide else vx)
+	self.carve.Enabled = not air and v > 20 and (math.abs(vx) > 22 or math.abs(slide) > 0.25)
 	self.carve.Rate = 130 * (1 - 0.92 * self.tuck) -- друг с ношей на задке: снег из-под полоза его не прячет
 	self.edge.CFrame = self.frame * CFrame.new(out * self.sled.size.X * 0.42, 0.3, self.sled.size.Z * 0.12) * CFrame.Angles(-0.35, 0, -out * 0.85)
 	-- Прыжок бежит по упряжке волной: каждый ряд чуть позже.
@@ -586,6 +627,14 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		if self.tug then
 			local k = spring(self.tug - (#self.lines - p.row) * 0.04, 11, 4.5)
 			petAt *= CFrame.new(0, 0, 1.1 * k) * CFrame.Angles(0.2 * k, 0, 0)
+		end
+		-- Крутой поворот: каждый ложится в него, когда добежал сам. Высокий и узкий ниже, широкий и тяжёлый почти не наклоняется, но сильнее забирает боком.
+		local steep = if self.bends then Path.steep(ahead) else 0
+		p.layV = (p.layV or 0) + ((steep - (p.lay or 0)) * p.quick - (p.layV or 0) * 1.05 * math.sqrt(p.quick)) * dt
+		p.lay = (p.lay or 0) + p.layV * dt
+		if math.abs(p.lay) > 0.01 then
+			local tip = 0.34 * p.slim * p.lay
+			petAt *= CFrame.new(0, p.body.half * 0.6 * math.abs(math.sin(tip)), 0) * CFrame.Angles(0, -(0.3 - 0.16 * p.slim) * p.lay, 0) * CFrame.Angles(0, 0, -tip)
 		end
 		if math.abs(gust) > 0.01 then
 			petAt *= CFrame.Angles(0, gust * 0.2, gust * (0.24 + 0.05 * math.sin(self.clock * 19 + i * 2)))

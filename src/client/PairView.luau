@@ -617,7 +617,7 @@ local function fly(dt: number)
 			v0 -= V3(0, 70 * dt, 0)
 			s.v = v0
 			p = s.last + v0 * dt
-			local floor = Path.frame(Path.START_Z - p.Z).Position.Y
+			local floor = Path.frame(Path.near(p)).Position.Y
 			if p.Y < floor + 0.4 or s.t > s.time + 1.5 then
 				Fx.burst(CFrame.new(p.X, floor + 0.5, p.Z), 15, { color = s.spec.main, color2 = s.spec.second, size = 1.8, life = 0.55, speed = 18, smoke = true, gravity = 14 })
 				Ammo.gone(s.thing)
@@ -809,9 +809,11 @@ local function pose(dt: number, s: Sim.State, party: any, phase: string)
 	tossed += clamp(Egg.loose() - tossed, -dt * 7, dt * 7)
 	local loose = clamp(0.4 * (yLag - seat.Position.Y), -0.05, tossed) -- вниз не проваливается: под ним сиденье
 	-- Рывок саней кидает его наружу, потом он качается обратно: чем сильнее, тем шире руки.
-	local roll = clamp(Sway.step(sway, dt, s.vx, 0.03, 8.5, 0.26), -0.6, 0.6)
+	-- Крутой поворот держит его снаружи всё время, пока сани идут юзом: съехал к борту, ноги за ним. На выходе маятник бросает его обратно на каюра.
+	local slide: number = if dodge < 0.1 and phase == "ride" and not Hop.empty() then party.slide or 0 else 0
+	local roll = clamp(Sway.step(sway, dt, s.vx, 0.03, 8.5, 0.26, -0.62 * slide), -0.75, 0.75)
 	local back = seat * A(0, pi, 0) * CFrame.new(0, -0.9 * dodge, 1.8 * dodge)
-	local root = CFrame.new(back.Position) * seat.Rotation * CFrame.new(0, loose + hop + Sway.float(party.drop) * 0.9, 0) * A(0, pi + facing, 0) * A(0, 0, roll * math.cos(facing))
+	local root = CFrame.new(back.Position) * seat.Rotation * CFrame.new(-1.15 * clamp(slide, -1.1, 1.1), loose + hop + 0.45 * math.abs(slide) + Sway.float(party.drop) * 0.9, 0) * A(0, pi + facing, 0) * A(0, 0, roll * math.cos(facing))
 	local now = table.clone(at)
 	if dodge < 0.1 and phase == "ride" then
 		-- Рука с той стороны, куда падает, ищет опору в воздухе, другая вцепилась в сани. Голова остаётся ровно.
@@ -826,6 +828,19 @@ local function pose(dt: number, s: Sim.State, party: any, phase: string)
 		now[1 + far] += 0.35 * e
 		now[3 + far] -= 0.5 * e
 		now[14] += 0.25 * k
+		local hang = ease((math.abs(slide) - 0.15) / 0.6)
+		if hang > 0 then
+			-- Ближней рукой тянется назад и держится за каюра, дальней машет, ноги болтаются за бортом.
+			local w = clock * 15
+			local function to(i: number, value: number)
+				now[i] += (value - now[i]) * hang
+			end
+			to(5 + near, -0.95) to(7 + near, 0.45) to(9 + near, 0.25)
+			to(5 + far, 2.5 + 0.45 * sin(w)) to(7 + far, 0.35) to(9 + far, 0.85)
+			to(1 + far, 1.75 + 0.3 * sin(w * 0.9)) to(1 + near, 1.5 - 0.3 * sin(w * 0.9))
+			to(3 + far, 0.35) to(3 + near, 0.6)
+			to(12, 0.12) to(13, (if slide > 0 then 0.7 else -0.7))
+		end
 	end
 	local out = slip
 	if out then
@@ -1028,7 +1043,7 @@ local function arc(dt: number, s: Sim.State, party: any, view: CFrame, fov: numb
 	local eye = mid + V3(sin(turn) * r, a.Y + (b.Y - a.Y) * k, math.cos(turn) * r)
 	-- Сани несутся вниз по скату, а позади них дорога выше: под неё камера не проваливается.
 	local spot = base * eye
-	local floor = Path.frame(Path.START_Z - spot.Z).Position.Y + 3
+	local floor = Path.frame(Path.near(spot)).Position.Y + 3
 	eye += base:VectorToObjectSpace(V3(0, math.max(0, floor - spot.Y), 0))
 	local sled = (V3(0, 6, 3) - eye).Unit
 	local look = from.LookVector

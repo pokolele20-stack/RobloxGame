@@ -35,6 +35,7 @@ type Tow = {
 	turn: number, turnV: number, goal: number, yaw: number, roll: number, pitch: number, -- кружится, смотрит на сани, крен, нос вверх
 	near: number, side: number, tight: boolean, close: number, -- 0..1: прижата к саням, и с какого бока. tight: у края дороги места нет, жмётся со стороны хранителя. close: сани остановили, она вплотную к ним и чуть впереди
 	past: { { d: number, y: number } }, -- на какой высоте шли сани: ватрушка повторяет их путь
+	bank: number, flung: number, -- на сколько поднялась по бровке крутого поворота, в какую сторону её уже закружило там
 	pull: HillMan.Pull, jerk: number, want: { duck: number, joy: number, reel: number }, hit: { [number]: boolean }, got: { [number]: boolean }, go: boolean, bob: number, spray: number,
 }
 local now: Tow? = nil
@@ -82,7 +83,7 @@ function Tube.begin(who: Model?, mine: boolean, s: Sim.State)
 		mine = mine, model = Rig.static("hill_tube2", Rig.tall("hill_tube2"), CF(0, -300, 0), nil, Rig.root), d = d, doll = d and Stance.doll(d), rope = rope,
 		at = s.d - 12, x = s.x + 11, h = 0, v = 0, vx = 0, vh = 0, lane = nil, was = s.d, sx = s.x, sv = 0,
 		turn = 0, turnV = 0, goal = 0, yaw = 0, roll = 0, pitch = 0, near = 0, side = 1, tight = false, close = 0, past = {},
-		pull = { side = 0, back = 0, air = 0, duck = 0, joy = 0, reel = 0, fear = 0, way = 1, t = 0 }, jerk = 0, want = { duck = 0, joy = 0, reel = 0 }, hit = {}, got = {}, go = false, bob = 0, spray = 0,
+		pull = { side = 0, back = 0, air = 0, duck = 0, joy = 0, reel = 0, fear = 0, way = 1, t = 0 }, jerk = 0, want = { duck = 0, joy = 0, reel = 0 }, hit = {}, got = {}, go = false, bob = 0, spray = 0, bank = 0, flung = 0,
 	}
 end
 
@@ -166,7 +167,7 @@ local function touch(w: Tow, s: Sim.State, from: number)
 end
 
 -- Один шаг: сани в sd со скоростью sv, ватрушка на верёвке.
-local function swing(w: Tow, dt: number, sd: number, sv: number, sx: number, ride: boolean)
+local function swing(w: Tow, s: Sim.State, dt: number, sd: number, sv: number, sx: number, ride: boolean)
 	local gap = sd - w.at
 	local goal = Rules.GAP + (3 - 6 * w.close - Rules.GAP) * w.near
 	local e = gap - goal
@@ -183,15 +184,39 @@ local function swing(w: Tow, dt: number, sd: number, sv: number, sx: number, rid
 	-- Вбок
 	local free = clamp(if w.lane then w.lane * Balance.LANE else sx, sx - Rules.ROPE, sx + Rules.ROPE)
 	local to = clamp(free + (sx + w.side * (if w.tight then 9 else Rules.SIDE - 3.5 * w.close) - free) * w.near, -EDGE, EDGE)
-	if ride then
+	-- Крутой поворот: заносит на внешнюю бровку, и она едет по ней, как по стенке.
+	local steep = if s.race or w.near > 0.5 then 0 else Path.steep(w.at)
+	local wall = clamp(abs(steep) * 2.4, 0, 1)
+	local edge = if w.x * steep < 0 then EDGE + 15 * wall else EDGE
+	if ride and wall > 0.05 then
+		local out = -math.sign(steep)
+		w.vx += ((out * (EDGE + 13) - w.x) * 40 * wall - w.vx * 3.6) * dt
+		if w.x * out > EDGE + 6 and w.flung ~= out then -- на гребне бровки её крутит
+			w.flung = out
+			w.goal += 2 * pi * out
+			w.want.reel, w.want.joy = 0.75, 0.5
+		end
+	elseif ride then
+		if wall == 0 then
+			w.flung = 0
+		end
 		w.vx += ((to - w.x) * 30 - w.vx * 5.6) * dt
 	else
 		w.vx *= exp(-dt * 5)
 	end
 	w.x += w.vx * dt
-	if abs(w.x) > EDGE then
-		w.x, w.vx = clamp(w.x, -EDGE, EDGE), -0.4 * w.vx
+	if abs(w.x) > edge then
+		if edge > EDGE then
+			w.x, w.vx = clamp(w.x, -edge, edge), 0
+		elseif abs(w.x) > EDGE + 1 then
+			w.vx -= math.sign(w.x) * 260 * dt -- съезжает с бровки, а не перескакивает
+		else
+			w.x, w.vx = clamp(w.x, -EDGE, EDGE), -0.4 * w.vx
+		end
 	end
+	local bank = max(0, abs(w.x) - Balance.TRACK_HALF - 3) * 0.55 * wall
+	w.h = max(w.h + min(0, w.bank - bank) + max(0, w.bank - bank), 0)
+	w.bank = bank
 	-- Отскок
 	w.vh -= 95 * dt
 	w.h += w.vh * dt
@@ -270,7 +295,7 @@ function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: bo
 	local from = w.at
 	local n = math.ceil(dt * 120)
 	for i = 1, n do
-		swing(w, dt / n, sd - step * (1 - i / n), sv, sx, w.go and sv > 1 or w.near > 0)
+		swing(w, s, dt / n, sd - step * (1 - i / n), sv, sx, w.go and sv > 1 or w.near > 0)
 	end
 	w.near = near
 	local want = w.want
@@ -283,11 +308,16 @@ function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: bo
 	local k = 1 - exp(-dt * 10)
 	local slope = (height(w, w.at + 2.5) - height(w, w.at - 2.5)) / 5
 	w.yaw += (math.atan2(w.x - sx, gap) * (1 - ease(w.near)) - w.yaw) * k
-	w.roll += (clamp(-w.vx * 0.0085, -0.32, 0.32) - w.roll) * k
+	local lie = if w.bank > 0.05 then 0.46 * math.sign(w.x) * clamp(w.bank / 2, 0, 1) else 0 -- лежит на склоне бровки
+	w.roll += (clamp(-w.vx * 0.0085, -0.32, 0.32) * (1 - abs(lie) * 1.6) + lie - w.roll) * k
 	w.pitch += (clamp(math.atan(slope) + w.vh * 0.012, -0.5, 0.5) + 0.12 * w.jerk - w.pitch) * k
 	w.bob += dt * clamp(w.v / 14, 0, 9)
 	local rough = 0.16 * clamp(w.v / 90, 0, 1) * abs(sin(w.bob))
-	local base = Path.frame(w.at, w.x, height(w, w.at) + w.h + 0.3 + rough)
+	local base = Path.frame(w.at, w.x, height(w, w.at) + w.h + w.bank + 0.3 + rough)
+	if Path.steep(w.at) ~= 0 or Path.steep(sd) ~= 0 then -- на изгибе сани стоят под углом, смотрит прямо на них
+		local to = base:PointToObjectSpace(party.frame.Position)
+		w.yaw += (clamp(math.atan2(-to.X, -to.Z), -1.2, 1.2) - w.yaw) * k
+	end
 	local tube = base * A(w.pitch, w.yaw + w.turn, w.roll + 0.03 * sin(w.bob * 1.7) * clamp(w.v / 90, 0, 1))
 	w.model:PivotTo(tube)
 	links(w, party.frame, tube * A(0, -w.turn, 0))

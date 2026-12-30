@@ -206,7 +206,7 @@ local function road(d: number): number -- высота дороги, как у P
 	return y
 end
 local function floor(at: Vector3): number?
-	local d = Path.START_Z - at.Z - Path.fore
+	local d = Path.near(at) - Path.fore
 	if d > Trace.edge then
 		return nil
 	end
@@ -229,7 +229,7 @@ end
 
 -- Мир под точкой: упряжка входит в него раньше саней, хранитель позже.
 local function zoneAt(at: Vector3): number
-	return math.clamp(Zones.indexAt(Path.START_Z - at.Z - Path.fore), math.max(1, world - 1), math.min(#Zones.list, world + 1))
+	return math.clamp(Zones.indexAt(Path.near(at) - Path.fore), math.max(1, world - 1), math.min(#Zones.list, world + 1))
 end
 
 -- Подошва: середина, ширина и длина. Измерено по сетке зверя (Spots).
@@ -292,7 +292,7 @@ local function print(foot: Foot): boolean
 	if not p0 or foot.best > (if rig.anim.hunter then 0.22 * big else HIGH) then
 		return true
 	end
-	if (if Path.fore == 0 and Path.lane == 0 then Path.off(Path.START_Z - p0.Z, p0.X) else math.abs(p0.X - Path.frame(Path.START_Z - p0.Z - Path.fore).Position.X)) > Balance.TRACK_HALF - 1 then
+	if (if Path.fore == 0 and Path.lane == 0 then Path.off(p0) else math.abs(p0.X - Path.frame(Path.near(p0) - Path.fore).Position.X)) > Balance.TRACK_HALF - 1 then
 		return true -- бордюр и обочина
 	end
 	local ahead = p0 + V3(foot.look.X, 0, foot.look.Z).Unit

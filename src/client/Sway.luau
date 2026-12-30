@@ -12,7 +12,7 @@ local Env = require(script.Parent.Env)
 
 local Sway = {}
 local V3, A = Vector3.new, CFrame.Angles
-local sin, cos, exp, pi, clamp = math.sin, math.cos, math.exp, math.pi, math.clamp
+local sin, cos, exp, pi, clamp, abs = math.sin, math.cos, math.exp, math.pi, math.clamp, math.abs
 
 local function ease(u: number): number
 	u = clamp(u, 0, 1)
@@ -28,13 +28,15 @@ function Sway.body(): Body
 	return { a = 0, v = 0, was = 0 }
 end
 -- push: насколько тело отстаёт от саней, минус значит само валится в поворот. rate и calm: частота и затухание.
-function Sway.step(b: Body, dt: number, vx: number, push: number, rate: number, calm: number): number
+-- hold: куда тело тянет всё время, пока сани идут крутой поворот.
+function Sway.step(b: Body, dt: number, vx: number, push: number, rate: number, calm: number, hold: number?): number
+	local to = hold or 0
 	b.v += clamp(vx - b.was, -90, 90) * push
 	b.was = vx
 	local n = math.max(1, math.ceil(dt * 120))
 	local h = dt / n
 	for _ = 1, n do
-		b.v += (-rate * rate * b.a - 2 * calm * rate * b.v) * h
+		b.v += (-rate * rate * (b.a - to) - 2 * calm * rate * b.v) * h
 		b.a += b.v * h
 	end
 	return b.a
@@ -57,7 +59,8 @@ function Sway.float(u: number?): number
 end
 type Sled = { v: number, vx: number, y: number, vy: number, slow: number, nitro: number, boost: number, duck: number }
 function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: any, m: Mood)
-	local a = Sway.step(b, dt, s.vx, -0.016, 11, 0.5)
+	local slide: number = if m.pose or m.hug > 0.1 then 0 else party.slide or 0
+	local a = Sway.step(b, dt, s.vx, -0.016, 11, 0.5, -0.5 * slide)
 	local p: { [string]: number }
 	local wave, low = 0, 0
 	local back = m.back or 0
@@ -112,8 +115,18 @@ function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: an
 		p = { lean = 0.5, arm = 1.5, fold = 0.1, neck = 0.35 }
 	else
 		-- Вожжи: рука со стороны поворота тянет к себе, другая отпускает, взгляд уходит туда же раньше тела.
-		local k = clamp(s.vx / 60, -1, 1)
+		local k = clamp(s.vx / 60 + 1.1 * slide, -1, 1)
 		p = { lean = 0.1 + 0.16 * math.abs(k), turn = -0.65 * k, twist = -0.25 * k, skew = 0.5 * k, fold = 0.35 + 0.35 * math.abs(k), neck = 0.03 * sin(r.t * 2.3), arm = 1.1 + 0.04 * sin(r.t * 7) }
+	end
+	if abs(slide) > 0.05 and s.y < 0.8 and s.slow <= 0.45 then
+		-- Крутой поворот: свесился внутрь, ближняя вожжа натянута до груди, дальняя рука отпущена вперёд, ногой упёрся в наружный борт.
+		local k, w = clamp(abs(slide), 0, 1), if slide > 0 then 1 else -1
+		local arm, fold, turn, twist, skew = (p.arm or 1.1) :: number, (p.fold or 0.35) :: number, (p.turn or 0) :: number, (p.twist or 0) :: number, (p.skew or 0) :: number
+		p.arm, p.fold = arm + 0.25 * k, fold + 0.5 * k
+		p.splay = 0.05 + 0.3 * k
+		p.turn, p.twist = turn * (1 - k) - 0.8 * w * k, twist * (1 - k) - 0.35 * w * k
+		p.skew = skew * (1 - k) + 1.05 * w * k
+		p.lean = 0.1 + 0.28 * k
 	end
 	if back > 0 and not m.pose then
 		-- Оглянулся и тянет другу руку.
@@ -146,7 +159,7 @@ function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: an
 	party.own = if m.at then (party.own or 1) * exp(-14 * dt) else 1
 	local own: number = party.own
 	local roll = clamp(a, -0.5, 0.5) - 0.16 * back * (m.side or 1)
-	DuelRider.sit(r, dt, party:seatFrame() * (m.at or CFrame.identity) * CFrame.new(0, own * f[1] - 0.4 - low, own * f[2] - 1.5 - 0.4 * m.hug) * A(0, 0, roll), p, wave)
+	DuelRider.sit(r, dt, party:seatFrame() * (m.at or CFrame.identity) * CFrame.new(0.55 * clamp(slide, -1, 1) * own, own * f[1] - 0.4 - low, own * f[2] - 1.5 - 0.4 * m.hug) * A(0, 0, roll), p, wave)
 end
 
 -- Сам игрок в санях не виден: вместо него дублёр, которого можно согнуть как угодно. Соседи видят настоящего.
@@ -248,7 +261,7 @@ function Sway.pal(p: Slip, d: Double.Double, dt: number, party: any, sit: Film.F
 	if skip and t > skip then
 		p.kicked += 1
 		local feet = (at * CFrame.new(0, -2.8, 0)).Position
-		local floor = Path.frame(Path.START_Z - feet.Z).Position.Y
+		local floor = Path.frame(Path.near(feet)).Position.Y
 		Man.puff(V3(feet.X, floor + 0.4, feet.Z), 1.3)
 		Fx.burst(CFrame.new(feet.X, floor + 0.4, feet.Z), 10, { color = Color3.new(1, 1, 1), size = 2, life = 0.45, speed = 22, smoke = true })
 		Sound.play("land", 1.35 + 0.1 * p.kicked, 0.5)

@@ -198,6 +198,20 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 		return items
 	end
 
+	-- Крутой поворот пуст: на нём одни монеты по внутренней полосе каждого изгиба.
+	local turn = T.turnOver(seed, from - 400, from + T.CHUNK + 400)
+	if turn then
+		for n = 1, 2 do
+			local at, side = Fork.corner(turn, n)
+			for i = 0, 6 do
+				local d = at + turn.arc * (0.16 + 0.12 * i)
+				if d >= from and d < from + T.CHUNK then
+					add("coin", d, side * LANE, 1.4, 99, 2.2)
+				end
+			end
+		end
+	end
+
 	-- На горке одни монеты: дорожка вверх посередине и по дуге над каждой полосой в полёте.
 	local hill = Hills.over(from, from + T.CHUNK)
 	if hill then
@@ -266,7 +280,7 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 	local border = z.start > from - T.CHUNK and z.start > 0 or Zones.indexAt(from + T.CHUNK) > zone -- у ворот мира пропасти нет: там стартуют
 	local giants = T.giantsOf(seed)
 	-- Перед великаном пропасти нет подольше: иначе сани прилетят к удару с трамплина.
-	local gapHere = index % 8 == 3 and not calm and not border and not T.giantAt(giants, from + 50, from + 210 + pace * 1.6) and not Hills.over(from + 50, from + 210 + pace * 1.6) and not T.forkOver(seed, from + 30, from + 210 + pace * 1.6)
+	local gapHere = index % 8 == 3 and not calm and not border and not T.giantAt(giants, from + 50, from + 210 + pace * 1.6) and not Hills.over(from + 50, from + 210 + pace * 1.6) and not T.forkOver(seed, from + 30, from + 210 + pace * 1.6) and not T.turnOver(seed, from + 30 - pace, from + 210 + pace * 2.6)
 	-- Одно яйцо на 20–48 кусков, чем дальше мир, тем реже: за заезд попадается одно-два.
 	local eggAt = if index == 1 or (index + seed) % (16 + 4 * zone) == 7 then from + T.CHUNK * (0.3 + rand() * 0.4) else nil
 	-- У ворот мира пусто: камера наезжает на замок, а потом возвращается к саням, и врезаться в это время было бы нечестно.
@@ -286,6 +300,10 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 		end
 		if fork and d > fork.from - step * 0.6 and d < fork.to + step * 0.4 then
 			d = fork.to + step * 0.4
+			continue
+		end
+		if turn and d > turn.from - pace * 1.3 and d < turn.to + pace * 0.8 then
+			d = turn.to + pace * 0.8
 			continue
 		end
 		if T.giantAt(giants, d, d + 6) or quiet(d) then
@@ -370,7 +388,7 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 		for try = 0, 9 do
 			local d2 = from + 16 + (at - from - 16 + try * 37) % (T.CHUNK - 32)
 			-- Под ударом великана подарок не лежит: Sim расчищает это место, и подобрать его было бы нельзя.
-			for _, x2 in if T.giantAt(giants, d2 - 14, d2 + 14) or Hills.at(d2) or T.forkOver(seed, d2 - 14, d2 + 14) then {} else { x, 0, -x } do
+			for _, x2 in if T.giantAt(giants, d2 - 14, d2 + 14) or Hills.at(d2) or T.forkOver(seed, d2 - 14, d2 + 14) or T.turnOver(seed, d2 - 14 - pace, d2 + 14 + pace) then {} else { x, 0, -x } do
 				if free(d2, x2, 3.4) then
 					add(kind, d2, x2, 3.4, 99, 3, model)
 					return
@@ -421,7 +439,7 @@ function T.piece(seed: number, index: number): Piece?
 	local kinds = Pieces.OF[zone]
 	local which = kinds[if rand() < 0.5 then 1 else 2]
 	local to = Pieces.place(which, from, pace, rand, nothing, nothing)
-	if from < T.EASY or T.giantAt(T.giantsOf(seed), from - 30, to + pace * 1.2) or Hills.over(from - 30, to + pace * 0.3) or T.forkOver(seed, from - pace * 0.8, to + pace * 1.2) then
+	if from < T.EASY or T.giantAt(T.giantsOf(seed), from - 30, to + pace * 1.2) or Hills.over(from - 30, to + pace * 0.3) or T.forkOver(seed, from - pace * 0.8, to + pace * 1.2) or T.turnOver(seed, from - pace * 0.8, to + pace * 1.6) then
 		return nil
 	end
 	for _, z in Zones.list do
@@ -442,6 +460,7 @@ local lastSeed = -1
 local lastWild: { Wild } = {}
 local lastGiants: { Strike.Spot } = {}
 local lastForks: { Fork.Fork } = {}
+local lastTurns: { Fork.Turn } = {}
 local forkNear: { [number]: Fork.Fork }, bendNear: { [number]: Fork.Bend } = {}, {} -- по кускам трассы
 local function recall(seed: number)
 	if lastSeed ~= seed then
@@ -449,7 +468,8 @@ local function recall(seed: number)
 		lastWild = T.wild(seed) :: { Wild }
 		lastGiants = T.giants(seed, lastWild) :: { Strike.Spot }
 		local bends: { Fork.Bend }
-		lastForks, bends = T.ways(seed, lastWild, lastGiants)
+		lastForks, bends, lastTurns = T.ways(seed, lastWild, lastGiants)
+		T.lay(lastTurns)
 		forkNear, bendNear = {}, {}
 		for _, f in lastForks do
 			for k = f.from // T.CHUNK, f.to // T.CHUNK do
@@ -501,10 +521,10 @@ function T.giantAt(giants: { Strike.Spot }, d: number, stop: number?): Strike.Sp
 end
 
 -- Развилки и дуги трассы: по очереди, между ними несколько секунд прямой. Там, где великан, горка, ворота или дикий зверь, их нет.
-function T.ways(seed: number, wild: { Wild }, giants: { Strike.Spot }): ({ Fork.Fork }, { Fork.Bend })
+function T.ways(seed: number, wild: { Wild }, giants: { Strike.Spot }): ({ Fork.Fork }, { Fork.Bend }, { Fork.Turn })
 	local rand = rng(seed * 41 + 19)
 	rand()
-	local forks: { Fork.Fork }, bends: { Fork.Bend } = {}, {}
+	local forks: { Fork.Fork }, bends: { Fork.Bend }, turns: { Fork.Turn } = {}, {}, {}
 	-- Свободен ли отрезок. Возвращает, где кончается помеха.
 	local function busy(a: number, b: number): number?
 		for _, w in wild do
@@ -538,7 +558,9 @@ function T.ways(seed: number, wild: { Wild }, giants: { Strike.Spot }): ({ Fork.
 			local f = Fork.fork(#forks + 1, zone, d, Fork.KINDS[kind % 3 + 1], side)
 			local bend: Fork.Bend = { from = d, to = d + pace * (Fork.BEND[1] + rand() * (Fork.BEND[2] - Fork.BEND[1])), side = side, wide = 0 }
 			bend.wide = (bend.to - bend.from) * 0.115
-			local to = if split then f.to else bend.to
+			-- Из двух дуг между развилками одна крутая. Уводит то вправо, то влево: далеко вбок трасса не уходит.
+			local sharp = if Fork.SHARP and turn % 3 == 1 then Fork.turn(#turns + 1, zone, d, if #turns % 2 == 0 then 1 else -1) else nil
+			local to = if split then f.to elseif sharp then sharp.to else bend.to
 			if to > stop then
 				break
 			end
@@ -556,6 +578,8 @@ function T.ways(seed: number, wild: { Wild }, giants: { Strike.Spot }): ({ Fork.
 			if split then
 				table.insert(forks, f)
 				kind += 1
+			elseif sharp then
+				table.insert(turns, sharp)
 			else
 				table.insert(bends, bend)
 			end
@@ -563,7 +587,43 @@ function T.ways(seed: number, wild: { Wild }, giants: { Strike.Spot }): ({ Fork.
 			d = to + pace * (1.5 + rand() * 3)
 		end
 	end
-	return forks, bends
+	return forks, bends, turns
+end
+-- Ломаная каждого поворота: d это путь по дороге, поэтому сани не ускоряются оттого, что едут вбок.
+function T.lay(turns: { Fork.Turn })
+	local shift, lost = 0, 0
+	for _, t in turns do
+		local n = math.ceil((t.to - t.from) / Fork.STEP)
+		local step = (t.to - t.from) / n
+		local x0, x1 = wind(t.from), wind(t.to)
+		local a, b = math.atan(wind(t.from + 0.5) - wind(t.from - 0.5)), math.atan(wind(t.to + 0.5) - wind(t.to - 0.5))
+		local x, z = x0 + shift, 0
+		t.x, t.z = x0 + shift, t.from - lost
+		for i = 0, n do
+			local h = a + (b - a) * i / n + Fork.heading(t, t.from + i * step)
+			if i > 0 then
+				local mid = a + (b - a) * (i - 0.5) / n + Fork.heading(t, t.from + (i - 0.5) * step)
+				x += math.sin(mid) * step
+				z += math.cos(mid) * step
+			end
+			t.way[i + 1] = { x = x, z = t.from - lost + z, h = h }
+		end
+		shift, lost = x - x1, lost + (t.to - t.from) - z
+		t.shift, t.lost = shift, lost
+	end
+end
+function T.turnsOf(seed: number): { Fork.Turn }
+	recall(seed)
+	return lastTurns
+end
+-- Крутой поворот, который задевает отрезок от d до stop.
+function T.turnOver(seed: number, d: number, stop: number): Fork.Turn?
+	for _, t in T.turnsOf(seed) do
+		if t.to > d then
+			return if t.from < stop then t else nil
+		end
+	end
+	return nil
 end
 function T.forksOf(seed: number): { Fork.Fork }
 	recall(seed)
@@ -584,7 +644,12 @@ end
 function T.forkBusy(seed: number, d: number, stop: number): number?
 	local f = T.forkOver(seed, d, stop)
 	local clear = f and f.back + (f.to - f.back) * 0.3
-	return if clear and clear > d then clear else nil
+	if clear and clear > d then
+		return clear
+	end
+	local pace = Balance.paceAt(d)
+	local t = T.turnOver(seed, d - pace, stop + pace)
+	return if t then t.to + pace else nil
 end
 function T.bendAt(seed: number, d: number): Fork.Bend?
 	recall(seed)
