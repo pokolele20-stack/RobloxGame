@@ -1060,7 +1060,8 @@ function PairView.view(dt: number, s: Sim.State, party: any, phase: string): (CF
 	end
 	local at, lensNow = shoulder(dt, s, party)
 	at, lensNow = Pan.view(dt, at, lensNow, s, party)
-	return arc(dt, s, party, Egg.view(dt, s, party, at, lensNow))
+	local eye, lens = arc(dt, s, party, Egg.view(dt, s, party, at, lensNow))
+	return Tube.show(dt, eye, party.frame), lens
 end
 -- Каюр: обычная камера заезда, к которой подводит тот же пролёт.
 function PairView.back(dt: number, s: Sim.State, party: any, view: CFrame, fov: number): (CFrame, number)

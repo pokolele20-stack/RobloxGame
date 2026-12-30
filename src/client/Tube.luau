@@ -88,6 +88,23 @@ function Tube.begin(who: Model?, mine: boolean, s: Sim.State, film: any)
 	Start.on = if mine then (now :: Tow).start else nil
 end
 
+-- Второй видит рывок третьего: камера сдвигается вбок, чтобы не смотреть на него через собственную спину.
+local shown, aimed = 0, 0
+function Tube.show(dt: number, view: CFrame, sled: CFrame): CFrame
+	local b = if now then (now :: Tow).start else nil
+	local on = b ~= nil and (b.mode == "fly" and b.since < 0.32 or b.mode == "run" and -b.hv.Z > 1)
+	shown += ((if on then 1 else 0) - shown) * (1 - exp(-dt * (if on then 5 else 3.5)))
+	if shown < 0.01 then
+		return view
+	end
+	view += (sled.RightVector * 8.5 + V3(0, 1.6, 0)) * shown
+	if now then -- вышел посреди сцены: камера возвращается так же плавно
+		local at = view:PointToObjectSpace((now :: Tow).model:GetPivot().Position)
+		aimed = clamp(math.atan2(-at.X, -at.Z), -0.7, 0.7)
+	end
+	return view * A(0, aimed * 0.6 * shown, 0) * A(-0.09 * shown, 0, 0)
+end
+
 -- Правит третий: одна полоса за нажатие, от той, где он сейчас.
 function Tube.steer(way: number)
 	local w = now
