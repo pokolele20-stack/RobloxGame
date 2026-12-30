@@ -106,7 +106,7 @@ function Kit.slice(co: thread, till: number)
 end
 Walk.rest = Kit.breathe
 -- Карта двора без своей вещи и где в это время ходят остальные: считаются один раз на дело.
-type Clear = { field: any, walks: { { any } }, pose: any, own: any, w: number, near: { { any } } } -- pose: размах стоя, own: в этой сцене; near: у кого рядом своё дело
+type Clear = { field: any, walks: { { any } }, pose: any, own: any, near: { { any } } } -- pose: размах стоя, own: своя земля, near: у кого рядом своё дело: { с, по, земля, путь }
 local function clear(info: any): Clear
 	local others = {}
 	for _, t in info.yard.list do
@@ -115,7 +115,10 @@ local function clear(info: any): Clear
 		end
 	end
 	local s, size, look = info.pet.s, info.pet.track.k, info.spot.LookVector
-	local out: Clear = { field = Walk.field(Walk.boxes(others)), walks = {}, pose = Reach.of(s, "stand", size), own = Reach.of(s, info.thing.id, size), w = math.atan2(-look.X, -look.Z), near = {} }
+	local out: Clear = {
+		field = Walk.field(Walk.boxes(others)), walks = {}, pose = Reach.of(s, "stand", size), near = {},
+		own = Walk.turf(s, size, info.spot.X, info.spot.Z, math.atan2(-look.X, -look.Z), info.thing),
+	}
 	for _, k in info.yard.tracks or {} do
 		if k.role ~= info.pet.role then
 			local still = Reach.of(k.s, "stand", k.k)
@@ -123,7 +126,7 @@ local function clear(info: any): Clear
 				for _, t in if act.cx >= 0 and act.a < info.to and act.b > info.from then info.yard.list else {} do
 					if t.cx == act.cx and t.cz == act.cz then
 						local a, b, c = Walk.place(k, act.a)
-						table.insert(out.near, { Reach.of(k.s, t.id, k.k), a, b, c })
+						table.insert(out.near, { act.a, act.b, Walk.turf(k.s, k.k, a, b, c, t), k })
 					end
 				end
 			end
@@ -194,6 +197,9 @@ end
 -- Поместится ли тело в точке сцены (yaw влево от взгляда), не задев других вещей и зверей за всё дело. Своя вещь не считается.
 function Kit.free(info: any, x: number, z: number, yaw: number?): boolean
 	Kit.breathe()
+	if info.shut then
+		return false
+	end
 	local at = info.spot * CF(x, 0, z) * A(0, yaw or 0, 0)
 	local look = at.LookVector
 	local w = math.atan2(-look.X, -look.Z)
@@ -208,8 +214,48 @@ function Kit.free(info: any, x: number, z: number, yaw: number?): boolean
 		end
 	end
 	for _, q in own.near do -- сосед занят своей вещью: каждый на своей половине
-		if not Walk.mine(own.pose, at.X, at.Z, w, own.own, info.spot.X, info.spot.Z, own.w, q[1], q[2], q[3], q[4]) then
+		if not Walk.mine(own.pose, at.X, at.Z, w, own.own, q[3]) then
 			return false
+		end
+	end
+	return true
+end
+-- Готовая сцена целиком: не заходит ли зверь на своём пути в чужую вещь, за забор или в соседа. Размах берёт замеренный (Shared/Reach).
+-- Смотрит только на план двора и расстановку, поэтому у всех экранов ответ один.
+local STEP = 0.2
+function Kit.safe(info: any, scene: any): boolean
+	local own: Clear = info.clear or clear(info)
+	info.clear = own
+	local pose = Reach.of(info.pet.s, info.thing.id, info.pet.track.k)
+	local was: { number }? = nil
+	for t = 0, info.long, STEP do
+		Kit.breathe()
+		local at = info.spot * (if scene.path then scene.path(t).at else CFrame.identity)
+		local look, y = at.LookVector, at.Y - info.spot.Y
+		local w = math.atan2(-look.X, -look.Z)
+		if not was or abs(was[1] - at.X) + abs(was[2] - at.Z) + abs(was[3] - w) > 0.02 or was[4] > y + 0.02 then
+			was = { at.X, at.Z, w, y }
+			if not Walk.roomy(own.field, pose, at.X, at.Z, w, nil, y) then
+				return false
+			end
+			for _, q in own.near do
+				if not Walk.mine(pose, at.X, at.Z, w, own.own, q[3]) then
+					return false
+				end
+			end
+		end
+		for _, k in if #own.walks > 0 then info.yard.tracks else {} do
+			local now = info.from + t
+			if k.role ~= info.pet.role and Walk.here(k, now) then
+				local x, z, c, _, _, leg = Walk.place(k, now)
+				local busy = false
+				for _, q in own.near do
+					busy = busy or q[4] == k and now >= q[1] and now < q[2]
+				end
+				if not busy and Walk.clash(pose, at.X, at.Z, w, Reach.of(k.s, if leg then "walk" else "stand", k.k), x, z, c) then
+					return false
+				end
+			end
 		end
 	end
 	return true

@@ -938,19 +938,34 @@ local function gapTo(shape: Reach.Shape, x: number, z: number, s: number, c: num
 	end
 	return sqrt(least)
 end
--- На своей ли он стороне: каждый край позы ближе к своему месту у вещи, чем к месту соседа. Оба смотрят одинаково, поэтому не встретятся.
-function Walk.mine(pose: Reach.Shape, x: number, z: number, w: number, own: Reach.Shape, x1: number, z1: number, w1: number, other: Reach.Shape, x2: number, z2: number, w2: number): boolean
-	if (x - x2) ^ 2 + (z - z2) ^ 2 > (pose.R + other.R) ^ 2 and (x - x1) ^ 2 + (z - z1) ^ 2 < own.R ^ 2 then
+-- Чья земля во время дела: где зверь встал у вещи и сама вещь.
+export type Turf = { { any } } -- размах, x, z, sin, cos
+function Walk.turf(s: string, k: number, x: number, z: number, w: number, t: Decor.Thing): Turf
+	local wide, deep = Decor.size(t.id, t.r)
+	local box: Reach.Shape = { body = {}, span = { { 0, deep * 1.75, wide * 1.75, 0, 0 } }, R = sqrt(deep * deep + wide * wide) * 1.75 }
+	return { { Reach.of(s, "stand", k), x, z, sin(w), cos(w) }, { box, (t.cx + wide / 2) * 3.5 - 31.5, (t.cz + deep / 2) * 3.5, 0, 1 } }
+end
+local function gapOf(turf: Turf, px: number, pz: number): number
+	return min(gapTo(turf[1][1], turf[1][2], turf[1][3], turf[1][4], turf[1][5], px, pz), gapTo(turf[2][1], turf[2][2], turf[2][3], 0, 1, px, pz))
+end
+-- На своей ли он стороне: каждый край позы ближе к своей земле, чем к земле соседа. Оба меряют одинаково, поэтому не встретятся.
+function Walk.mine(pose: Reach.Shape, x: number, z: number, w: number, own: Turf, other: Turf): boolean
+	local near, home = math.huge, math.huge
+	for i = 1, 2 do
+		near = min(near, sqrt((x - other[i][2]) ^ 2 + (z - other[i][3]) ^ 2) - other[i][1].R)
+		home = min(home, sqrt((x - own[i][2]) ^ 2 + (z - own[i][3]) ^ 2))
+	end
+	if near - home > 2 * pose.R then
 		return true
 	end
-	local s, c, s1, c1, s2, c2 = sin(w), cos(w), sin(w1), cos(w1), sin(w2), cos(w2)
+	local s, c = sin(w), cos(w)
 	for _, r in pose.span do
 		for i = -1, 1 do
 			for j = -1, 1 do
 				if i ~= 0 or j ~= 0 then
 					local a, b = r[1] + i * r[2], r[5] + j * r[3]
 					local px, pz = x + s * a + c * b, z + c * a - s * b
-					if gapTo(other, x2, z2, s2, c2, px, pz) < min(gapTo(own, x1, z1, s1, c1, px, pz), 6) + 0.1 then
+					if gapOf(other, px, pz) < gapOf(own, px, pz) then
 						return false
 					end
 				end

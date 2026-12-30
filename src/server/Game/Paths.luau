@@ -40,6 +40,11 @@ function Paths.tracks(player: Player): { Walk.Track }
 	return if y then y.S.pets :: any else {}
 end
 
+function Paths.box(player: Player): StringValue? -- строка плана, её читает tools/test/paths.luau
+	local y = yards[player]
+	return if y then y.box else nil
+end
+
 local function building(y: Yard): boolean
 	return Paths.now() < y.edited + BUILD
 end
@@ -132,11 +137,19 @@ Walk.rest = function()
 	end
 end
 local function plan(player: Player, y: Yard)
+	local due = math.huge -- с какой секунды план уже другой, а экраны этого ещё не знают
 	while y.goal do
-		y.S.t = math.max(y.S.t, clock(player) + (if y.hurry then 0.4 else 0.6)) -- раньше этой секунды план уже на экранах
+		local real = clock(player)
+		if real > due - 0.25 then -- считать ещё долго, а решённое вот-вот начнётся: отдаёт что есть
+			publish(y, real)
+			due = math.huge
+		end
+		y.S.t = math.max(y.S.t, real + (if y.hurry then 0.4 else 0.6)) -- раньше этой секунды план уже на экранах
+		due = math.min(due, y.S.t)
 		if not Walk.step(y.S, y.goal) then
 			local now = clock(player)
 			publish(y, now)
+			due = math.huge
 			y.goal, y.hurry = if y.goal < now + AHEAD / 2 and not building(y) then now + AHEAD else nil, false
 		end
 		if y.goal then

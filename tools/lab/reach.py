@@ -1,4 +1,4 @@
-# Собирает src/shared/Reach.luau из строк "размах|вид|вещь|рост|..." прибора: reach.py файл... Тесный замер (+тесно) главнее, поэтому его файл первым.
+# Собирает src/shared/Reach.luau из строк "размах|вид|вещь|рост|..." прибора: reach.py файл... Повтор строки не считается: свежий файл первым.
 # Ломти по 2 stud сводит в прямоугольники: самое большее три на тело и три на всё твёрдое.
 import sys, re, collections
 W = re.search(r'local SIZE.*?Walk.SIZE', open('src/shared/Walk.luau').read(), re.S)[0]
@@ -17,8 +17,8 @@ for f in sys.argv[1:]:
             for x in p.split(','):
                 if x: i, a, b, y = x.split(); d[int(i)] = (float(a), float(b), float(y))
             parts.append(d)
-        g = q[3].replace('+тесно', '')
-        if g == q[3] and (q[1], q[2], g) in raw: continue
+        g = q[3].split('+')[0]
+        if (q[1], q[2], g) in raw: continue
         raw[q[1], q[2], g] = parts
 def rects(d, most, dear):
     # d: ломоть -> (лево, право, низ). dear: сколько стоит лишний прямоугольник

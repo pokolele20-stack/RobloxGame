@@ -108,25 +108,41 @@ local function guard(info: Info, scene: any)
 		end
 	end
 end
+-- 1 полная сцена, 2 тесная, 3 простая: сколько каких вышло, для tools/lab.
+Play.count = { 0, 0, 0 }
 function Play.act(info: Info): Scene?
 	local build = if info.thing then SCENES[info.thing.id] else nil
 	if not build or info.long < 3.4 then -- за три секунды сцену не сыграть
 		return nil
 	end
 	local wait = info.wait or 0
-	local k = Kit.new(info, wait)
-	local ok, scene = pcall(build, k)
-	local spare = info.long - (k.ended or info.long) - 0.15
-	if ok and scene and spare > 0.3 then -- сцена короче дела: начинает позже, а не стоит после конца
-		ok, scene = pcall(build, Kit.new(info, math.min(wait + spare, 0.8)))
+	local function make(): Scene?
+		local k = Kit.new(info, wait)
+		local ok, scene = pcall(build, k)
+		local spare = info.long - (k.ended or info.long) - 0.15
+		if ok and scene and spare > 0.3 then -- сцена короче дела: начинает позже, а не стоит после конца
+			ok, scene = pcall(build, Kit.new(info, math.min(wait + spare, 0.8)))
+		end
+		if not ok then
+			tell(info, scene)
+			return nil
+		end
+		if wait > 0 and (k.ended or 0) > info.long + 0.1 then -- начали позже, и домой он уже не успеет: в этот раз просто посмотрит
+			return nil
+		end
+		return scene
 	end
-	if not ok then
-		tell(info, scene)
-		return nil
+	local scene = make()
+	local kind = 1
+	if scene and not Kit.safe(info, scene) then -- кого-то задел бы: тесная, а не влезла и она, просто посмотрит
+		kind = 2
+		;(info :: any).shut = true
+		scene = make()
+		if scene and not Kit.safe(info, scene) then
+			scene = nil
+		end
 	end
-	if wait > 0 and (k.ended or 0) > info.long + 0.1 then -- начали позже, и домой он уже не успеет: в этот раз просто посмотрит
-		return nil
-	end
+	Play.count[if scene then kind else 3] += 1
 	if scene then
 		guard(info, scene)
 	end

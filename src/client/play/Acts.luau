@@ -35,6 +35,9 @@ end
 -- Свободен ли весь путь от a к b (оси сцены) лицом yaw: ни чужих вещей, ни ограды, ни зверей за всё дело. Kit.free смотрит одну точку, а катятся насквозь.
 function Acts.open(k: any, a: Vector3, b: Vector3, yaw: number): boolean
 	local info = k.info
+	if info.shut then
+		return false
+	end
 	if not k.others then
 		local list = {}
 		for _, t in info.yard.list do
@@ -67,6 +70,9 @@ end
 -- Никого ли на дуге вещи за всё дело: places { x, z, r } (оси сцены). Соседа смотрит там, куда он дойдёт за это время, и держится от него на полкорпуса. Ещё высокие вещи двора. low: на какой высоте она проходит над ними.
 function Acts.vacant(k: any, places: { { number } }, low: number?): boolean
 	local info = k.info
+	if info.shut then
+		return false
+	end
 	for _, q in info.yard.tracks or {} do
 		if q.role ~= info.pet.role then
 			local gap = 0.5 * (q.body.nose + q.body.back)
