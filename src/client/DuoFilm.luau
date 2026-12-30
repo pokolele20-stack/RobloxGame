@@ -196,9 +196,10 @@ local function road(home: Instance, z: Zones.Zone, bit: number, from: number, to
 	local long = run + from + to
 	local mid = CF(0, 0, (to - from - run) / 2)
 	local shore = z.side:Lerp(z.ground, 0.06)
-	Make.part(V3(HALF * 2, 6, long), mid * CF(0, -3, 0), z.ground, home)
+	local deep = math.min(2000, long + 1600) -- земля до горизонта, иначе за концом дороги видно небо
+	Make.part(V3(HALF * 2, 6, deep), mid * CF(0, -3, 0), z.ground, home)
 	for side = -1, 1, 2 do
-		Make.part(V3(2000, 6, math.min(2000, long + 1600)), mid * CF(side * (HALF + 999), -5.4, 0), shore, home)
+		Make.part(V3(2000, 6, deep), mid * CF(side * (HALF + 999), -5.4, 0), shore, home)
 		Make.part(V3(1.6, 1.3, long), mid * CF(side * (HALF + 0.3), 0.1, 0), hex("FFFFFF"), home)
 	end
 	local walls, curbs = math.round(bit / 21), math.round(bit / 32)
@@ -385,8 +386,8 @@ function Film.new(name: string, view: ViewportFrame, breathe: (() -> ())?): any
 	for k = -math.ceil(self.run / self.bit) - 1, math.ceil(560 / self.bit) do
 		rest()
 		for i, f in where do
-			local id = if set.world ~= 1 then z.id .. "_big" elseif i % 3 == 0 then "mount_b" else "mount_a"
-			prop(id, high * f[4], CF(f[1] * f[2], -6, k * self.bit + f[3]) * A(0, f[5], 0), world, 3)
+			local big = if set.world ~= 1 then z.id .. "_big" elseif i % 3 == 0 then "mount_b" else "mount_a"
+			prop(big, high * f[4], CF(f[1] * f[2], -6, k * self.bit + f[3]) * A(0, f[5], 0), world, 3)
 		end
 	end
 	road(world, z, self.bit, set.from, set.to, self.run, rest)
