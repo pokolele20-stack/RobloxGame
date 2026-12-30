@@ -12,7 +12,7 @@ START_Z = -190
 SCENES = {
     'invite': dict(scene='pair', arg='film_1_husky', rigs=['yeti_king'], sled='sled_husky', cut=(34, 172), loose=r'm:snowball/', still=r'm:start_gate/'),
     'throw': dict(scene='pair', arg='stun_1_husky_tidy_laneC', rigs=['yeti_king'], sled='sled_husky', loop=((30, 62), (160, 250)), loose=r'm:snowball/', melt=12),
-    'bat': dict(scene='pair', arg='foe_2_moss_face_tidy', rigs=['forest_leshy'], sled='sled_moss', loop=((0, 7), (150, 185)), loose=r'm:mate_|t:snowball', melt=30, after=True),
+    'bat': dict(scene='pair', arg='foe_2_moss_face_tidy', rigs=['forest_leshy'], sled='sled_moss', loop=((0, 7), (132, 137)), loose=r'm:mate_|t:snowball', melt=20, after=True),
     'swap': dict(scene='pair', arg='swap_3_crystal_new_tidy', rigs=['crystal_dimetrodon'], sled='sled_crystal', cut=(20, 160), loose=r'm:mate_pan|t:snowball', still=r'm:hill_crystal_', climb=True),
     'save': dict(scene='dive', arg='6:0:330:1:d6:me:film', rigs=['inferno_dragon'], sled='sled_husky', cut=(28, 190), loose=r'm:mate_pan', flip=True, origin=(-20, -8.4)),
 }
@@ -154,15 +154,22 @@ def scene(name, o):
         for t in m['limbs']: w.turn(cut(t).rot, .018)
     size['люди'] = len(w.b) - sum(size.values())
     w.s(o['sled']); w.f(big); r = cut(sled); w.move(r.pos, .03); w.turn(r.rot, TOL['turn'])
+    if not o.get('cut'): # стык: шаг через него против обычных шагов
+        def turn(q): return np.degrees(2 * np.arccos(np.clip(np.abs((q[1:] * q[:-1]).sum(-1)), 0, 1)))
+        T = np.array([turn(cut(t).rot) for t in [*(t for r in rigs for t in r[4].values()), *(t for m in men for t in m['limbs'])]]); R = np.linalg.norm(np.diff(cut(rigs[0][3]).pos, axis=0), axis=1)
+        gap = max(1 - abs((cut(t).rot[0] * cut(t).rot[-1]).sum()) for t in rigs[0][4].values())
+        near = [N - 2, N - 1, 0, 1]; print(name, f'стык: начало и конец разошлись на {gap:.5f}; шаг костей у стыка {T[:, near].mean():.2f} град (в сцене в среднем {T.mean():.2f}, самый большой {T.mean(0).max():.2f}); шаг хранителя у стыка {R[near].max():.2f} studs (в сцене до {R.max():.2f}); перевод {T.mean(0)[-12:].max():.2f} град')
     # мелочь: снежки, брызги, сковорода, глыба. Живёт с кадра по кадр, тает уменьшением
     loose = {}
     if o.get('loose'):
         for i in range(a, b + 1):
             for k, (l, v) in F[i]['parts'].items():
                 if re.match(o['loose'], l[1]): loose.setdefault(k, []).append((i, l, v))
-    rows = []
+    rows, whole = [], []
     for k, L in loose.items():
         if len(L) < 3: continue
+        if not o.get('cut') and all(k in f['parts'] for f in F): # вещь есть всё время, как сковорода: переводится вместе со всеми
+            v = [f['parts'][k][1] for f in F]; t = cut(Track(home([x[:3] for x in v]), smooth([quat(x[3:]) for x in v]))); whole.append([L[0][1], 0, N, np.array(L[0][1][3], float), t.pos, t.rot, np.ones(N + 1)]); continue
         big = np.array(max((l[3] for _, l, _ in L), key=lambda s: s[0]), float)
         scale = np.array([(l[3][0] / big[0]) * max(0, 1 - l[5]) ** .5 for _, l, _ in L]); i0 = L[0][0] - a; idx = [x[0] for x in L]
         if big.max() < .22 or scale.max() < .1 or idx[-1] - idx[0] != len(idx) - 1: continue
@@ -178,9 +185,9 @@ def scene(name, o):
             else: r[6][-k:] *= 1 - u
     for r in rows if not o.get('cut') else []:
         if r[1] == 0 and len(r) < 8 and r[2] < N: k = min(6, len(r[4])); r[6][:k] *= ramp(k)
-    w.b += struct.pack('<H', len(rows)); at = len(w.b)
+    rows += whole; w.b += struct.pack('<H', len(rows)); at = len(w.b)
     for l, i0, i1, big, p, q, k, *_ in rows:
-        w.s(l[1][2:]); w.b += bytes.fromhex(l[4]); w.f(*big); w.u8(i0); w.u8(i1)
+        w.s(l[1] if l[1][0] == 't' else l[1][2:]); w.b += bytes.fromhex(l[4]); w.f(*big); w.u8(i0); w.u8(i1)
         few = big.max() < .6; w.move(p, .25); w.turn(q[:1] if few else q, .3); w.move(np.stack([k, k * 0, k * 0], -1) * 8, .8)
     size['мелочь'] = len(w.b) - at; at = len(w.b)
     still = {}

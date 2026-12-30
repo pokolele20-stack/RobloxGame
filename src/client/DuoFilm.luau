@@ -3,7 +3,10 @@
 -- заезде (DuoTape, собирает tools/ui/duotape.py) и проигрывается по костям с переходом между кадрами, поэтому идёт так же ровно, как игра.
 -- Мир стоит, едут звери и камера. За круг проезжается целое число одинаковых кусков дороги, поэтому возврата в начало не видно.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Zones = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Zones"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Models = ReplicatedStorage:WaitForChild("Models")
+local Palettes = require(Shared:WaitForChild("Palettes")) :: { [string]: string }
+local Zones = require(Shared:WaitForChild("Zones"))
 local Make = require(script.Parent.Make)
 local Rig = require(script.Parent.Rig)
 local Tape = require(script.Parent.DuoTape)
@@ -17,15 +20,15 @@ local FPS = 30
 local AWAY = CF(0, -900, 0)
 local WAVE = 9 -- кадров
 
--- world: какой мир. bits: на сколько одинаковых кусков делится путь круга. from, to: где есть дорога, studs вперёд и назад от саней.
+-- world: какой мир. art: модели сцены сверх декора мира. bits: на сколько одинаковых кусков делится путь круга. from, to: где есть дорога, studs вперёд и назад от саней.
 -- cam: ключи камеры { доля круга, глаз x y z, куда смотрит x y z, угол }, оси саней: x вправо, y вверх, z назад.
-type Set = { world: number, bits: number, from: number, to: number, wave: boolean?, cam: { { number } } }
+type Set = { world: number, art: { string }, bits: number, from: number, to: number, wave: boolean?, ash: boolean?, cam: { { number } } }
 Film.SETS = {
-	invite = { world = 1, bits = 1, wave = true, from = 120, to = 170, cam = { { 0, -15, 9, -8, 0, 8, 14, 56 } } },
-	bat = { world = 2, bits = 2, from = 20, to = 210, cam = { { 0, -12, 9, -9.5, 4, 9.9, 22, 53 } } },
-	swap = { world = 3, bits = 1, wave = true, from = 200, to = 200, cam = { { 0, 17, 8, -2, 0, 5.5, 3, 54 } } },
-	save = { world = 6, bits = 1, wave = true, from = 200, to = 200, cam = { { 0, -19, 20, -34, 3, 18, -2, 56 }, { 0.3, -15, 34, -19, 3, 33, 6, 50 }, { 0.94, -12, 35, -17, 3, 33, 6, 47 } } },
-	throw = { world = 1, bits = 2, from = 20, to = 210, cam = { { 0, -12, 9, -9.5, 4, 9.9, 22, 53 }, { 0.62, -12.8, 9.6, -7.5, 6, 10.6, 28, 50 } } },
+	invite = { world = 1, art = { "yeti_king", "sled_husky", "snowball", "start_gate" }, bits = 1, wave = true, from = 120, to = 170, cam = { { 0, -15.5, 9.5, -9, 0, 9.6, 14, 60 }, { 0.7, -13, 9, -9, 2, 9.4, 18, 54 } } },
+	bat = { world = 2, art = { "forest_leshy", "sled_moss", "snowball", "mate_pan", "mate_stump", "mate_dent" }, bits = 2, from = 20, to = 210, cam = { { 0, -12, 9, -9.5, 4, 9.9, 22, 53 } } },
+	swap = { world = 3, art = { "crystal_dimetrodon", "sled_crystal", "snowball", "mate_pan", "hill_crystal_up", "hill_crystal_pit", "hill_crystal_land", "hill_crystal_seg" }, bits = 1, wave = true, from = 130, to = 130, cam = { { 0, 14, 9, -11, -1, 8, 7, 54 } } },
+	save = { world = 6, art = { "inferno_dragon", "sled_husky", "snowball", "mate_pan" }, bits = 1, wave = true, ash = true, from = 120, to = 170, cam = { { 0, -19, 20, -34, 3, 18, -2, 56 }, { 0.3, -14, 34, -18, 3, 33, 6, 45 }, { 0.94, -11, 35, -15, 3, 33, 6, 43 } } },
+	throw = { world = 1, art = { "yeti_king", "sled_husky", "snowball" }, bits = 2, from = 20, to = 210, cam = { { 0, -12, 9, -9.5, 4, 9.9, 22, 53 }, { 0.62, -12.8, 9.6, -7.5, 6, 10.6, 28, 50 } } },
 } :: { [string]: Set }
 
 ---------------------------------------------------------------------------
@@ -36,7 +39,7 @@ local code = {}
 for i = 1, 64 do
 	code[string.byte("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", i)] = i - 1
 end
-local function open(text: string): buffer
+local function open(text: string, rest: () -> ()): buffer
 	local n = #text // 4
 	local out = buffer.create(n * 3 + 3)
 	for i = 0, n - 1 do
@@ -45,6 +48,9 @@ local function open(text: string): buffer
 		buffer.writeu8(out, i * 3, v // 65536)
 		buffer.writeu8(out, i * 3 + 1, v // 256 % 256)
 		buffer.writeu8(out, i * 3 + 2, v % 256)
+		if i % 1000 == 999 then
+			rest()
+		end
 	end
 	return out
 end
@@ -96,6 +102,9 @@ local function reader(b: buffer)
 	return r
 end
 -- Значение дорожки в кадре t. Идём почти всегда вперёд, поэтому место в списке помним.
+local function vec(t: { number }): Vector3
+	return V3(t[1], t[2], t[3])
+end
 local function at(l: Line, t: number): CFrame
 	local frames, i = l.at, l.i
 	local n = #frames
@@ -119,7 +128,7 @@ local LOOKS = {
 	{ coat = hex("1D74D8"), legs = hex("2B2B4A"), skin = hex("F5CD30"), hat = hex("E53935"), brim = hex("FFFFFF"), scarf = hex("FFC928") },
 	{ coat = hex("E0489D"), legs = hex("3A2B5A"), skin = hex("FFD8A8"), hat = hex("17B8A6"), brim = hex("FFE082"), scarf = hex("FFFFFF") },
 }
-local WEAR = { -- к голове или груди, сдвиг, размер, цвет
+local WEAR: { any } = { -- к голове или груди, сдвиг, размер, цвет
 	{ 3, V3(0, 0.55, 0), V3(1.34, 0.36, 1.34), "brim" }, { 3, V3(0, 0.86, 0), V3(1.2, 0.42, 1.2), "hat" }, { 3, V3(0, 1.18, 0), V3(0.88, 0.3, 0.88), "hat" }, { 3, V3(0, 1.5, 0), V3(0.5, 0.5, 0.5), "brim" },
 	{ 2, V3(0, 0.92, 0), V3(1.46, 0.45, 1.32), "scarf" }, { 2, V3(0.42, 0.36, -0.56), V3(0.42, 1.15, 0.2), "scarf" },
 }
@@ -130,12 +139,12 @@ local function man(home: Instance, look: number, r: any): Man
 	for i, row in Tape.body do
 		local name = row[1]
 		local leg = string.find(name, "Leg") or string.find(name, "Foot")
-		local p = Make.part(V3(table.unpack(row[5])), AWAY, if name == "Head" then c.skin elseif leg then c.legs else c.coat, home)
+		local p = Make.part(vec(row[5]), AWAY, if name == "Head" then c.skin elseif leg then c.legs else c.coat, home)
 		if name == "Head" then
 			local face = Instance.new("Decal")
 			face.Texture, face.Face, face.Parent = "rbxasset://textures/face.png", Enum.NormalId.Front, p
 		end
-		self.parts[i], self.rel[i] = p, { CF(V3(table.unpack(row[3]))), CF(-V3(table.unpack(row[4]))) }
+		self.parts[i], self.rel[i] = p, { CF(vec(row[3])), CF(-vec(row[4])) }
 		if i > 1 then
 			self.limbs[i] = r.turn()
 		end
@@ -160,27 +169,50 @@ end
 ---------------------------------------------------------------------------
 -- Кусок трассы: один и тот же каждые bit studs
 ---------------------------------------------------------------------------
+-- Предмет мира без мелочи: в карточке её не видно, а каждая деталь стоит отдельной отрисовки. most: сколько самых крупных деталей оставить.
+local function prop(id: string, tall: number?, at: CFrame, home: Instance, most: number)
+	local model = Rig.static(id, tall, at, nil, home)
+	local parts = model:GetChildren() :: { any }
+	local function big(p: any): number
+		return p.Size.X * p.Size.Y * p.Size.Z * (if string.find(p.Name, "^Body") or string.find(p.Name, "^Look") then 100 else 1)
+	end
+	table.sort(parts, function(a, b)
+		return big(a) > big(b)
+	end)
+	local kept = {}
+	for _, p in parts do -- светящаяся накладка лежит на своей детали и место не занимает
+		local name = string.match(p.Name, "^(%w-)__") or p.Name
+		if not kept[name] and most > 0 then
+			kept[name] = true
+			most -= 1
+		end
+		if not kept[name] or string.find(p.Name, "__Glow") and p.Size.Magnitude < 5 then
+			p:Destroy()
+		end
+	end
+end
 local KINDS = { "a", "b", "a", "c", "b" }
-local function road(home: Instance, z: Zones.Zone, bit: number, from: number, to: number, run: number)
+local function road(home: Instance, z: Zones.Zone, bit: number, from: number, to: number, run: number, rest: () -> ())
 	local long = run + from + to
 	local mid = CF(0, 0, (to - from - run) / 2)
 	local shore = z.side:Lerp(z.ground, 0.06)
 	Make.part(V3(HALF * 2, 6, long), mid * CF(0, -3, 0), z.ground, home)
 	for side = -1, 1, 2 do
-		Make.part(V3(900, 6, long + 700), mid * CF(side * (HALF + 449), -5.4, 0), shore, home)
+		Make.part(V3(2000, 6, math.min(2000, long + 1600)), mid * CF(side * (HALF + 999), -5.4, 0), shore, home)
 		Make.part(V3(1.6, 1.3, long), mid * CF(side * (HALF + 0.3), 0.1, 0), hex("FFFFFF"), home)
 	end
 	local walls, curbs = math.round(bit / 21), math.round(bit / 32)
 	for k = -math.ceil((run + from) / bit), math.ceil(to / bit) do
 		local dice = Random.new(7 + #z.id) -- у каждого куска одно и то же
 		-- Кусок длинный, поэтому лишнее за краями дороги не ставится.
-		local function put(id: string, tall: number?, x: number, y: number, d: number, turn: number)
+		local function put(id: string, tall: number?, x: number, y: number, d: number, turn: number, most: number)
 			local at0 = k * bit + d
 			if at0 < to and at0 > -run - from then
-				Rig.static(id, tall, CF(x, y, at0) * A(0, turn, 0), nil, home)
+				prop(id, tall, CF(x, y, at0) * A(0, turn, 0), home, most)
 			end
 		end
 		for side = -1, 1, 2 do
+			rest()
 			for i = 0, curbs - 1 do
 				local at0 = k * bit + (i + 0.5) * bit / curbs
 				if at0 < to and at0 > -run - from then
@@ -188,12 +220,13 @@ local function road(home: Instance, z: Zones.Zone, bit: number, from: number, to
 				end
 			end
 			for i = 0, walls - 1 do
-				put(z.id .. (if (i % 2 == 0) == (side > 0) then "_side" else "_side2"), nil, side * (HALF + 9.5), -2.4, (i + 0.5) * bit / walls, if side < 0 then 0 else math.pi)
+				put(z.id .. (if (i % 2 == 0) == (side > 0) then "_side" else "_side2"), nil, side * (HALF + 9.5), -2.4, (i + 0.5) * bit / walls, if side < 0 then 0 else math.pi, 2)
 			end
 			local count = math.round(bit / 19)
 			for i = 1, count do
-				local id, far = z.id .. "_" .. KINDS[dice:NextInteger(1, #KINDS)], i % 3 == 0
-				put(id, Rig.tall(id) * (if far then 1.9 else 1) * dice:NextNumber(0.8, 1.2), side * (HALF + (if far then dice:NextNumber(48, 80) else dice:NextNumber(20, 36))), -2.6, (i - dice:NextNumber(0.2, 0.8)) * bit / count, dice:NextNumber(0, 6.28))
+				local far = i % 3 == 0
+				local id = z.id .. "_" .. KINDS[dice:NextInteger(1, if far then 3 else #KINDS)] -- вдали только большое
+				put(id, Rig.tall(id) * (if far then 1.9 else 1) * dice:NextNumber(0.8, 1.2), side * (HALF + (if far then dice:NextNumber(48, 80) else dice:NextNumber(20, 36))), -2.6, (i - dice:NextNumber(0.2, 0.8)) * bit / count, dice:NextNumber(0, 6.28), if far then 3 else 5)
 			end
 		end
 		for _ = 1, math.round(bit / 14) do -- светлые заплатки: по ним видна скорость
@@ -210,9 +243,9 @@ end
 ---------------------------------------------------------------------------
 -- Сцена
 ---------------------------------------------------------------------------
--- Деталь из набора по имени «модель/часть».
+-- Деталь из набора по имени «модель/часть». Приставка t: без раскраски, своим цветом.
 local function piece(name: string, size: Vector3, color: Color3, home: Instance): BasePart
-	local id, part = string.match(name, "^([^/]+)/(.+)$")
+	local plain, id, part = string.match(name, "^(t?:?)([^/:]+)/(.+)$")
 	local model = id and Rig.known(id) and Rig.static(id, nil, AWAY)
 	local found = model and model:FindFirstChild(part :: string) :: BasePart?
 	if model then
@@ -225,14 +258,44 @@ local function piece(name: string, size: Vector3, color: Color3, home: Instance)
 	end
 	local p = found or Make.part(size, AWAY, color, home)
 	p.Size, p.Color = size, color
+	if plain == "t:" and p:IsA("MeshPart") then
+		p.TextureID = ""
+	end
 	return p
 end
+-- Что должно быть скачано, чтобы сцена вышла сразу резкой: модели и их раскраска.
+function Film.art(name: string): { Instance }
+	local set = Film.SETS[name]
+	local id = Zones.list[set.world].id
+	local names = table.clone(set.art)
+	for _, tail in { "_a", "_b", "_c", "_side", "_side2" } do
+		table.insert(names, id .. tail)
+	end
+	for _, extra in if set.world == 1 then { "mount_a", "mount_b" } else { id .. "_big" } do
+		table.insert(names, extra)
+	end
+	local list: { Instance } = {}
+	for _, one in names do
+		local model = Models:FindFirstChild(one)
+		if model then
+			table.insert(list, model)
+		end
+		local skin = Palettes[one .. ":normal"]
+		if skin then
+			local d = Instance.new("Decal")
+			d.Texture = skin
+			table.insert(list, d)
+		end
+	end
+	return list
+end
+
 -- breathe зовётся между тяжёлыми шагами: сцена строится, пока игрок едет.
 function Film.new(name: string, view: ViewportFrame, breathe: (() -> ())?): any
 	local rest = breathe or function() end
 	local set = Film.SETS[name]
 	local z = Zones.list[set.world]
-	local r = reader(open(Tape.films[name]))
+	local r = reader(open(Tape.films[name], rest))
 	rest()
 	local self: any = setmetatable({ name = name, set = set, view = view, beasts = {}, men = {}, loose = {}, on = {}, disc = {} }, Film)
 	local world = Instance.new("Model")
@@ -244,10 +307,13 @@ function Film.new(name: string, view: ViewportFrame, breathe: (() -> ())?): any
 		rig:resize(scale / rig.scale)
 		rig.model.Parent = world
 		local b = { rig = rig, move = r.move(), turn = r.turn(), bones = {} }
-		for _ = 1, r.u8() do
+		for i = 1, r.u8() do
+			if i % 12 == 0 then
+				rest()
+			end
 			local bone, line = r.s(), r.turn()
-			local i = rig.index[bone]
-			local node = i and rig.nodes[i].bone
+			local at0 = rig.index[bone]
+			local node = at0 and rig.nodes[at0].bone
 			if node then
 				if #line.at == 1 then
 					node.Transform = line.cf[1] -- почти не двигается: ставится один раз
@@ -275,8 +341,8 @@ function Film.new(name: string, view: ViewportFrame, breathe: (() -> ())?): any
 	self.sled = { move = r.move(), turn = r.turn(), parts = {}, rel = {} }
 	for _, p in sled:GetChildren() do
 		if p:IsA("BasePart") then
-			table.insert(self.sled.parts, p)
-			table.insert(self.sled.rel, body.CFrame:ToObjectSpace(p.CFrame))
+			table.insert(self.sled.parts, p :: any)
+			table.insert(self.sled.rel, body.CFrame:ToObjectSpace(p.CFrame) :: any)
 		end
 	end
 	for i = 1, r.u16() do
@@ -302,24 +368,28 @@ function Film.new(name: string, view: ViewportFrame, breathe: (() -> ())?): any
 	if set.wave then
 		for i = 0, 19 do
 			local x, y = i % 5 - 2, i // 5 - 1.5
-			local size = V3(2.7, 2.5, 2.2) * (1 + 0.16 * math.sin(i * 2.4))
-			local part = piece("snowball/Body__Skin", size, z.ground:Lerp(hex("FFFFFF"), 0.35 + 0.3 * (i * 7 % 5) / 4), world)
+			local size = V3(3.3, 3.1, 2.4) * (1 + 0.16 * math.sin(i * 2.4))
+			local tone = (i * 7 % 5) / 4
+			local color = if set.ash then hex("4A3236"):Lerp(hex("8C5A4C"), tone) else z.ground:Lerp(hex("FFFFFF"), 0.35 + 0.3 * tone) -- в лаве летит пепел
+			local part = piece("t:snowball/Body__Skin", size, color, world)
 			table.insert(self.wave, { part, V3(x * 1.62 + 0.3 * math.sin(i * 1.7), y * 1.35 + 0.25 * math.cos(i * 2.3), -4 - i * 3 % 4 * 0.3), i })
 		end
 	end
-	-- Даль стоит на горизонте и едет вместе с камерой.
-	self.far = {}
-	for i = 0, 8 do
-		local id = if set.world == 1 then (if i % 2 == 0 then "mount_a" else "mount_b") else z.id .. "_big"
-		local a = (i / 8 - 0.5) * 2.6
-		local tall = if set.world == 1 then 92 + i * 37 % 40 else 70 + i * 37 % 34
-		for _, p in Rig.static(id, tall, CF(math.sin(a) * 330, -6, math.cos(a) * 330) * A(0, i * 1.7, 0), nil, world):GetChildren() do
-			table.insert(self.far, { p, (p :: BasePart).CFrame })
+	self.bit = if set.wave then 128 else self.run / set.bits
+	-- Даль: горы, вулканы и большие деревья, тоже одни и те же каждые bit studs.
+	local dice, high = Random.new(5), if set.world == 1 then 105 else 80
+	local where = {}
+	for i = 1, math.round(self.bit / 45) do
+		where[i] = { if i % 2 == 0 then 1 else -1, dice:NextNumber(150, 290), (i - dice:NextNumber(0.3, 0.7)) * 45, dice:NextNumber(0.8, 1.2), dice:NextNumber(0, 6) }
+	end
+	for k = -math.ceil(self.run / self.bit) - 1, math.ceil(560 / self.bit) do
+		rest()
+		for i, f in where do
+			local id = if set.world ~= 1 then z.id .. "_big" elseif i % 3 == 0 then "mount_b" else "mount_a"
+			prop(id, high * f[4], CF(f[1] * f[2], -6, k * self.bit + f[3]) * A(0, f[5], 0), world, 3)
 		end
 	end
-	rest()
-	self.bit = if set.wave then 128 else self.run / set.bits
-	road(world, z, self.bit, set.from, set.to, self.run)
+	road(world, z, self.bit, set.from, set.to, self.run, rest)
 	rest()
 	local camera = Instance.new("Camera")
 	camera.Parent = view
@@ -370,9 +440,6 @@ function Film.step(self: any, clock: number)
 	local body = base * at(self.sled.move, t) * at(self.sled.turn, t)
 	for i, p in self.sled.parts do
 		p.CFrame = body * self.sled.rel[i]
-	end
-	for _, f in self.far do
-		f[1].CFrame = base * f[2]
 	end
 	for i, l in self.loose do
 		if t >= l.from and t <= l.to then
