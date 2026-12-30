@@ -537,9 +537,9 @@ function Acts.trumpet(k: any, call: number, hit: number)
 	k:cue(call + 0.05, "trumpet", 0.9)
 end
 -- Чих: щекотно, вдох, вдох, апчхи. Возвращает секунду чиха; тело отбросило назад.
-function Acts.sneeze(k: any, t: number, power: number): number
+function Acts.sneeze(k: any, t: number, power: number, lies: boolean?): number -- lies: чихает лёжа, корпус на месте
 	local hit = t + 0.85
-	local j = if k.kind == "hoof" then 0.4 else 0.85 -- на тонких прямых ногах корпусу некуда нырять
+	local j = if lies then 0 elseif k.kind == "hoof" then 0.4 else 0.85 -- на тонких прямых ногах корпусу некуда нырять
 	k:pose(t, t + 0.18, t + 0.24, t + 0.38, { neck = 0.14, head = 0.1, shut = 0.6, ears = 0.3, jaw = -0.12 })
 	k:pose(t + 0.32, t + 0.5, t + 0.54, t + 0.64, { neck = 0.22, head = 0.16, shut = 0.8, ears = 0.4, jaw = -0.25, pitch = 0.03 })
 	k:pose(t + 0.56, hit - 0.08, hit - 0.03, hit + 0.02, { neck = 0.36, head = 0.24, shut = 1, ears = 0.6, jaw = -0.5, pitch = 0.12 * j, slide = 0.06 * j, lift = 0.02 * j, chest = 0.06 })

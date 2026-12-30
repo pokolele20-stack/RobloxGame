@@ -158,7 +158,7 @@ local function rider(k: any, fit: number): any
 		go = on + 0.72
 	else -- глянул вниз, поёрзал
 		k:pose(on - 0.05, on + 0.14, on + 0.22, on + 0.42, { neck = -0.2, head = 0.1, lift = -0.04, slide = 0.03, ears = 0.4, tail = 0.4 })
-		go = on + 0.32
+		go = on + 0.32 - 0.17 * (k.hurry or 0)
 	end
 	-- Дорога: по языку прямо, на снегу заносит в сторону своего места.
 	local home = k.thing:Inverse() * V3(0, 0, 0)
@@ -167,7 +167,10 @@ local function rider(k: any, fit: number): any
 	local side = if abs(home.X) > 3 then math.sign(home.X) elseif home.Z > 0 then k.dir else 0
 	local way, long
 	local far = min(7, 0.55 * (k.body.nose + k.body.back)) -- по снегу ещё корпус
-	for _, q in { { side * 0.9, far }, { 0, far }, { side * 1.5, 3 }, { side * 0.9, 2.6 }, { 0, 3 }, { -side * 1.2, 2.6 }, { 0, 1.5 } } do
+	if k.hurry and side ~= 0 then -- домой кругом горки: далеко не уезжает
+		far = 1.2
+	end
+	for _, q in { { side * (if k.hurry then 1.5 else 0.9), far }, { 0, far }, { side * 1.5, 3 }, { side * 0.9, 2.6 }, { 0, 3 }, { -side * 1.2, 2.6 }, { 0, 1.5 } } do
 		way, long = Ride.arc(from, yaw, straight + (if q[1] == 0 then q[2] else max(0.6, q[2] - 2.6)), 2.2 + 0.12 * k.h, -q[1])
 		local x, z, w = way(long)
 		local p = V3(x, 0, z) + A(0, w, 0) * V3(0, 0, -k.foot.mid)
@@ -231,7 +234,7 @@ local function rider(k: any, fit: number): any
 		end
 		local p, at = V3(s[2], 0, s[3]), done
 		for _, q in list do
-			at = k:go(at, q.X, q.Z, Kit.face(q - p), 1.7)
+			at = k:go(at, q.X, q.Z, Kit.face(q - p), 1.7 + 0.5 * (k.hurry or 0))
 			p = q
 		end
 		done = at

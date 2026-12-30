@@ -109,11 +109,13 @@ local function through(k: any, o: any, t: number, times: number): number?
 	local brow = -(if k:has("brow") then k:tip("brow") else k:tip("nose")).Z
 	local near = (o.c + o.out * (b.nose + 1.5)) * V3(1, 0, 1)
 	local far = (o.c - o.out * (max(b.back, 0.6 * b.tail) + 1.5)) * V3(1, 0, 1)
-	if b.w > HALF - 0.5 or near.Magnitude / b.speed > 0.8 or not Acts.open(k, near, far, o.yaw) or not Acts.open(k, far, far, o.yaw + pi) then
+	if b.w > HALF - 0.5 or near.Magnitude / b.speed > 1.25 or not Acts.open(k, near, far, o.yaw) or not Acts.open(k, far, far, o.yaw + pi) then
 		return nil
 	end
 	local long = (far - near).Magnitude
-	local ready = Acts.walk(k, t, near.X, near.Z, 1.2, 0.8, o.yaw)
+	k:look(0, "thing", 0.9)
+	k:pose(0.02, 0.25, 0.5, 0.8, { neck = 0.16, ears = 0.5, tail = 0.4 })
+	local ready = Acts.walk(k, t, near.X, near.Z, 1.4, 0.7, o.yaw) -- проход посередине, а место зверя у столба: сразу туда
 	local function pass(from: number, a: Vector3, z: Vector3, yaw: number, dir: Vector3, first: boolean, n: number): number
 		k:look(from - 0.1, "", 0)
 		local along = if first then (b.nose + 1.5 - brow) / long else ((a - o.c):Dot(-dir) - brow) / long -- где макушка под руками
@@ -206,7 +208,7 @@ local function pat(k: any): any?
 	local tool = if k:has("brow") then "brow" else "nose"
 	local tip = k:tip(tool)
 	local p = o.c + o.out * (1.2 - tip.Z)
-	if not Acts.near(k, p.X, p.Z, 3) or not Acts.open(k, p, p, o.yaw) or p.Magnitude / k.body.speed > 0.9 then
+	if not Acts.near(k, p.X, p.Z, 3) or not Acts.open(k, p, p, o.yaw) or p.Magnitude / k.body.speed > 1.25 then
 		return nil
 	end
 	k:look(0, "thing", 0.9)
@@ -285,7 +287,7 @@ local function ten(k: any): any?
 	local y = clamp(0.6 * h, 7.5, 13.5)
 	local n = if k.fan then floor((k.full - 1.6) / 1.05) else 3
 	local by = o.c + o.out * (0.8 * k.body.nose + 3)
-	if not Acts.near(k, by.X, by.Z, 3.4) or by.Magnitude / k.body.speed > 1 then
+	if not Acts.near(k, by.X, by.Z, 3.4) or by.Magnitude / k.body.speed > 1.4 then
 		return nil
 	end
 	local how: string? = if #k.legs > 0 and not k.air and not k:has("trunk") then "paw" else nil
@@ -386,7 +388,7 @@ return {
 		local kind = k.kind
 		local crown = k.body.tall
 		if not k.big and kind ~= "heavy" and kind ~= "tent" and k.s ~= "yeti_king" then
-			local stop = through(k, o, k:notice(true), 2)
+			local stop = through(k, o, 0.1, 2)
 			if stop then
 				applause(o, stop + 0.1, k.full + 0.1)
 				k:finish(stop)

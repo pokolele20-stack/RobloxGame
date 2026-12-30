@@ -406,7 +406,7 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 				local w = weight(t)
 				local here = k.path(t).at
 				local p = here * V3(l.a.X, 0, l.a.Z)
-				local rest = V3(p.X, p.Y + low(turn(t) * w) * w, p.Z)
+				local rest = V3(p.X, p.Y + low(turn(t) * w) * w - heave * min(1, 3 * w), p.Z)
 				local to = if foot then foot(l, t, w, body(t)) else nil
 				local q = (if to then rest:Lerp(to, w) else rest) + V3(0, (sole[l.name] or 0) * w, 0)
 				return if skin == "ball" then V3(q.X, max(q.Y, k:top(q.X, q.Z) + 0.05 * k.len * w), q.Z) else q
@@ -590,6 +590,7 @@ local LOOK: { [string]: any } = {
 	leaf = { color = Color3.fromHex("FFC53A"), color2 = Color3.fromHex("FFC53A"), size = 1.1, life = 1.7, speed = 24, spread = 65, gravity = 17, drag = 2.6, glow = 0, tex = Art.leaf },
 	spore = { color = Color3.fromHex("C9A6FF"), color2 = Color3.fromHex("FFC9DF"), size = 1.5, life = 0.75, speed = 9, smoke = true, spread = 55, gravity = 1 },
 	mist = { color = Color3.fromHex("FFC9DF"), color2 = Color3.fromHex("C9A6FF"), size = 0.6, life = 0.5, speed = 15, smoke = true, spread = 45, gravity = 3 },
+	straw = { color = Color3.fromHex("FFD873"), color2 = Color3.fromHex("E09A2B"), size = 0.6, life = 1.1, speed = 15, spread = 50, gravity = 24 },
 	note = { color = Color3.fromHex("FFC53A"), color2 = Color3.fromHex("FF7DB8"), size = 0.6, life = 1, speed = 8, spread = 40, gravity = -4 },
 	spark = { color = Color3.fromHex("FFE27A"), color2 = Color3.fromHex("FFB81F"), size = 0.5, life = 0.4, speed = 20, spread = 80, gravity = 10 },
 }
