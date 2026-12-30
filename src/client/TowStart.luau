@@ -32,7 +32,7 @@ export type Start = {
 	c: Vector3, v: Vector3, yaw: number, -- середина таза, в беге место на земле
 	tube: Vector3, tv: Vector3, turn: Vector3, spin: Vector3, hold: CFrame, -- ватрушка: дно, скорость, наклоны (x нос вверх, y поворот, z крен) и их скорости
 	hook: Vector3, hv: Vector3, cord: Cord.Cord, feet: { Foot }, beat: number, hop: number, throw: number, pitch: number, pv: number, way: number, dip: number, dv: number,
-	said: { [string]: boolean }, links: { Part }, eye: { Vector3 }, seen: number, fov: number,
+	said: { [string]: boolean }, links: { Part }, drawn: { Vector3 }, size: { number }, eye: { Vector3 }, seen: number, fov: number,
 }
 Start.on = nil :: Start? -- сцена, которую ещё держит камера третьего
 
@@ -54,7 +54,7 @@ function Start.new(d0: number, x: number, film: any, stand: number, links: { Par
 		k = k, stand = stand, d0 = d0, t = 0, go = film.over - EARLY, land = film.land, kick = film.kick, over = film.over,
 		mode = "wait", since = 0, c = at, v = Vector3.zero, yaw = yaw, tube = at, tv = Vector3.zero, turn = Vector3.zero, spin = Vector3.zero, hold = CFrame.identity,
 		hook = hook, hv = Vector3.zero, cord = nil :: any, feet = {}, beat = 0, hop = 0, throw = 0, pitch = 0, pv = 0, way = 0, dip = 0, dv = 0,
-		said = {}, links = links, eye = {}, seen = 0, fov = 62,
+		said = {}, links = links, drawn = {}, size = {}, eye = {}, seen = 0, fov = 62,
 	}
 	for i, side in { -1, 1 } do
 		local spot = at + CFrame.Angles(0, yaw, 0) * V3(0.5 * k * side, 0, 0)
@@ -89,7 +89,7 @@ local function ground(b: Start): CFrame -- в осях дороги: точка 
 end
 function Start.carry(b: Start): CFrame
 	local run = clamp(b.v.Magnitude / FAST, 0, 1)
-	local bob = 0.16 * run * sin(b.beat * 4 * pi + 0.6) + b.hop
+	local bob = 0.16 * run * sin(b.beat * 4 * pi + 0.6) + b.hop + 0.07 * (1 - run) * sin(b.t * 5.2)
 	local under = CF(0, bob, 0) * UNDER * A(0.1 * run * sin(b.beat * 2 * pi), 0, 0.1 * run * sin(b.beat * 4 * pi))
 	local w = ease(b.throw)
 	local at = under:Lerp(CF(0, 0.12 * run * sin(b.beat * 4 * pi + 0.6), 0) * AHEAD, w)
@@ -293,7 +293,6 @@ local function step(b: Start, h: number, hook: Vector3, hv: Vector3)
 	else
 		fly(b, h, hook, hv)
 	end
-	Cord.step(b.cord, h, hook, Start.tube(b) * TIE)
 end
 -- Ватрушка в осях дороги.
 function Start.tube(b: Start): CFrame
@@ -326,11 +325,11 @@ local function body(b: Start, tube: CFrame, gaze: Vector3?): Out
 		local shy = ease((t - b.land) / 0.25) * (1 - run)
 		local beat = sin(b.beat * 2 * pi)
 		local s = of({
-			hip = V3(0, sink(b) + b.hop / k, 0.25 * shy),
+			hip = V3(0.28 * sin(t * 3.4) * shy, sink(b) + b.hop / k, (0.25 + 0.1 * sin(t * 2.3)) * shy),
 			lean = V3(lean(b), 0, 0.05 * beat * run),
-			back = V3(0.12 * run + (0.12 + 0.05 * sin(t * 5.2)) * shy, 0.22 * beat * run + (0.35 + 0.1 * sin(t * 3.1)) * shy, -0.1 + 0.025 * sin(t * 31) * shy),
+			back = V3(0.12 * run + (0.12 + 0.05 * sin(t * 5.2)) * shy, 0.22 * beat * run + (0.35 + 0.2 * sin(t * 3.1)) * shy, -0.1 + 0.025 * sin(t * 31) * shy),
 			look = V3(0, 0.1 * run, 0),
-			rh = V3(0.6 + 0.35 * sin(t * 12), 1.5, 0.1):Lerp(V3(0.2, -0.5, -1.0), 1 - wave):Lerp(V3(0.35, -1.15 - 0.35 * beat, 0.85 * beat - 0.35), run),
+			rh = V3(1.3 + 0.35 * sin(t * 12), 1.05, 0.1):Lerp(V3(0.2, -0.5, -1.0), 1 - wave):Lerp(V3(0.35, -1.15 - 0.35 * beat, 0.85 * beat - 0.35), run),
 			lf = feet[1][1], rf = feet[2][1], lt = feet[1][2], rt = feet[2][2],
 		})
 		local w = ease(b.throw * 1.3)
@@ -420,10 +419,14 @@ function Start.step(b: Start, dt: number, s: any, party: any, hook: Vector3, d: 
 	local local_ = Path.frame(s.d):PointToObjectSpace(hook)
 	local to = V3(local_.X, local_.Y, local_.Z - (s.d - b.d0))
 	if dt > 0 then
-		local from, n = b.hook, max(1, math.ceil(dt * 240 - 0.01))
+		local from, tie, n = b.hook, Start.tube(b) * TIE, max(1, math.ceil(dt * 240 - 0.01))
 		b.hv = (to - from) / dt
 		for i = 1, n do
 			step(b, dt / n, from:Lerp(to, i / n), b.hv)
+		end
+		local now, m = Start.tube(b) * TIE, max(1, math.ceil(dt * 120 - 0.01))
+		for i = 1, m do
+			Cord.step(b.cord, dt / m, from:Lerp(to, i / m), tie:Lerp(now, i / m))
 		end
 	end
 	b.hook = to
@@ -432,10 +435,29 @@ function Start.step(b: Start, dt: number, s: any, party: any, hook: Vector3, d: 
 	local tube = world(b, flat.Position + V3(0, rough, 0)) * flat.Rotation
 	local p = b.cord.p
 	local last = hook
+	-- Дорога под верёвкой почти прямая: хватает двух её мест, у саней и у ватрушки.
+	local z0, z1 = to.Z, flat.Z
+	local near, far = world(b, V3(0, 0, z0)), world(b, V3(0, 0, z1))
+	local long = z1 - z0
+	local moved = true
 	for i, link in b.links do
-		local at = world(b, p[i + 1]).Position
-		link.Size = V3(0.35, 0.35, (at - last).Magnitude + 0.12)
-		link.CFrame = CFrame.lookAt((last + at) / 2, at)
+		local q = p[i + 1]
+		local was = moved
+		moved = not b.drawn[i] or (q - b.drawn[i]).Magnitude > 0.01
+		if moved then
+			b.drawn[i] = q
+		end
+		local at = near * V3(q.X, q.Y, q.Z - z0)
+		if long > 1 then
+			at = at:Lerp(far * V3(q.X, q.Y, q.Z - z1), clamp((q.Z - z0) / long, 0, 1))
+		end
+		if was or moved then -- лежащие звенья не трогаю
+			local size = (at - last).Magnitude + 0.12
+			if abs(size - (b.size[i] or 0)) > 0.03 then
+				b.size[i], link.Size = size, V3(0.35, 0.35, size)
+			end
+			link.CFrame = CFrame.lookAt((last + at) / 2, at)
+		end
 		last = at
 	end
 	around(b, d, tube, party, mine)
@@ -445,7 +467,7 @@ function Start.step(b: Start, dt: number, s: any, party: any, hook: Vector3, d: 
 		local w = ease((b.since - FLIP - 0.36) / (DONE - FLIP - 0.36))
 		if w > 0 then -- дальше его держит Tube: поза перетекает в ту, что там
 			local ride = HillMan.tow({ k = b.k, stand = b.stand }, tube, pull)
-			at, spec = at:Lerp(ride.at, w), mix(spec, ride.s, w)
+			at, spec = at:Lerp(ride.at, w), mix(spec, ride.s :: Stance.Spec, w)
 		end
 		d.root.CFrame = at * CF(0, d.stand, 0)
 		Stance.put(doll, at, spec, dt, o.o)
@@ -457,7 +479,7 @@ end
 -- Камера третьего: спереди сбоку, на рывке сбоку, потом за ним и на своё место
 ---------------------------------------------------------------------------
 local WAY: { [string]: { any } } = { -- откуда, куда (от его середины) и угол
-	wait = { V3(5.6, 2.2, -12.4), V3(-8.6, 2.6, 4.5), 62 },
+	wait = { V3(3.4, 2.2, -12.6), V3(-6.4, 2.6, 4.5), 62 },
 	run = { V3(8.5, 1.6, -11), V3(-4.5, 1, 1), 62 },
 	chase = { V3(12.5, 1.4, -5), V3(-3.4, 0.2, -1.5), 60 },
 	fly = { V3(13, 1.2, 3), V3(-1.8, -0.4, -2.8), 58 },

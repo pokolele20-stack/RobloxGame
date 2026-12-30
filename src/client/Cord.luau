@@ -23,12 +23,14 @@ function Cord.step(c: Cord, h: number, a: Vector3, b: Vector3)
 		o[i], p[i] = at, at + go * 0.998 + fall
 	end
 	p[1], p[n], o[1], o[n] = a, b, a, b
-	for k = 1, 4 do
+	for k = 1, 10 do
+		local most = 0
 		for j = 1, n - 1 do -- то от саней, то от ватрушки: иначе верёвка раскачивает сама себя
 			local i = if k % 2 == 1 then j else n - j
 			local way = p[i + 1] - p[i]
 			local far = way.Magnitude
 			if far > seg then
+				most = math.max(most, far - seg)
 				way *= (1 - seg / far) * (if i == 1 or i == n - 1 then 1 else 0.5)
 				if i > 1 then
 					p[i] += way
@@ -37,6 +39,9 @@ function Cord.step(c: Cord, h: number, a: Vector3, b: Vector3)
 					p[i + 1] -= way
 				end
 			end
+		end
+		if k > 1 and most < 0.03 * seg then -- на месте хватает двух проходов
+			break
 		end
 	end
 	for i = 2, n - 3 do -- толстая: в острый угол не складывается

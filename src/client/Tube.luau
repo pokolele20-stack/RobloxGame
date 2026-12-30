@@ -261,10 +261,14 @@ function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: bo
 	if start then
 		local tube, sat = Start.step(start, dt, s, party, party.frame * HOOK, w.d, w.doll, gaze, w.pull, w.mine)
 		w.model:PivotTo(tube)
-		w.at, w.x = start.d0 - start.tube.Z, start.tube.X
+		local from = w.at
+		w.at, w.x, w.h = start.d0 - start.tube.Z, start.tube.X, start.tube.Y
+		if start.mode == "fly" and phase == "ride" then
+			touch(w, s, from) -- монеты и ящики по дороге
+		end
 		if sat then
-			w.start = nil
-			w.v, w.vx, w.h, w.vh = -start.tv.Z, start.tv.X, start.tube.Y, start.tv.Y
+			w.start, w.goal, w.turn = nil, 0, 0
+			w.v, w.vx, w.vh = -start.tv.Z, start.tv.X, start.tv.Y
 			w.pitch, w.yaw, w.roll = start.turn.X, start.turn.Y, start.turn.Z
 			for i = 2 * LINKS, LINKS + 1, -1 do
 				w.rope[i]:Destroy()

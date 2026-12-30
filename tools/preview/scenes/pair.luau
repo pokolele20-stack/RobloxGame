@@ -21,6 +21,7 @@ local clock = 0
 Net.Send = function(name, ...) table.insert(wire, { t = clock, name = name, ... }) end
 -- Чужое сложение: слово <каюр>+<друг> в имени, например tall+r6. motor: шарниры Motor6D, как у старых персонажей (новые приходят на AnimationConstraint), gear: волосы, крылья и плащ.
 local BUILD = { block = {}, motor = {}, gear = {}, r6 = {}, tall = { BodyTypeScale = 1, ProportionScale = 1, HeightScale = 1.05 }, wide = { HeightScale = 0.9, WidthScale = 1, HeadScale = 1 } }
+mod("Yard").plan = function() return nil end -- у человека съёмки нет двора
 local builds = { "block", "block" }
 for _, a in arg do local o, n = string.match(a, "^(%w+)%+(%w+)$") if o then builds = { o, n } end end
 local function human(shirt, skin, legs, build)
