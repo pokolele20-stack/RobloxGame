@@ -16,8 +16,8 @@ local sin, cos, pi, exp, max, min, abs, clamp = math.sin, math.cos, math.pi, mat
 local ease, of, mix = Stance.ease, Stance.of, Stance.mix
 local FLAT = V3(1, 0, 1)
 
-local LONG = 11.6 -- верёвка: от крюка на санях до узла
-local TIE = V3(0, 1.4, -2.9) -- узел на ватрушке
+local LONG = 12.3 -- верёвка: от крюка на санях до узла
+local TIE = V3(0, 1.4, -2.2) -- узел на ватрушке
 local WAIT, SIDE, AWAY = V3(8.8, 0, 7.5), 1.25, 0.7 -- где он ждёт, куда повёрнут и куда отшатнулся
 local EARLY = 0.55 -- за столько до конца сцены второго он побежал
 local JOG, FAST, PUSH = 9, 17, 60 -- трусцой, во весь дух, разгон

@@ -26,7 +26,7 @@ local TrackView = require(script.Parent.TrackView)
 local Tube = { count = 0 } -- count: сколько монет поймал сам игрок
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local sin, exp, pi, max, min, abs, clamp = math.sin, math.exp, math.pi, math.max, math.min, math.abs, math.clamp
-local LINKS, HOOK, TIED = 10, V3(0, 2.2, 6.5), V3(0, 1.4, -2.9) -- звенья верёвки, где она привязана к саням и к ватрушке
+local LINKS, HOOK, TIED = 10, V3(0, 2.2, 6.5), V3(0, 1.4, -2.2) -- звенья верёвки, где она привязана к саням и к ватрушке
 local EDGE = Balance.TRACK_HALF - 3
 local BUMP = { block = true, log = true, bar = true, roller = true, swing = true }
 
@@ -296,7 +296,7 @@ end
 local function links(w: Tow, sled: CFrame, tube: CFrame)
 	local a, b = sled * HOOK, tube * TIED
 	local far = (b - a).Magnitude
-	local slack = 0.35 - 0.25 * w.loose.x + 0.42 * clamp(Rules.GAP - 9 - 0.5 * w.loose.x - far, 0, 12) -- провисает, когда ватрушка близко
+	local slack = 0.35 - 0.25 * w.loose.x + 0.42 * clamp(Rules.GAP - 8.3 - 0.5 * w.loose.x - far, 0, 12) -- провисает, когда ватрушка близко
 	local floor = Path.frame(w.at, w.x, 0).Position.Y + 0.25
 	local last = a
 	for i, link in w.rope do
