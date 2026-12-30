@@ -14,6 +14,7 @@ local pi, min, max, abs, sin, cos, exp, clamp, floor = math.pi, math.min, math.m
 local ease, hill = Kit.ease, Kit.hill
 local X0, STEP, HINGE, DROP = 4.95, 1.18, 2, 0.11 -- первая (красная, низкая) клавиша, шаг, ось позади, насколько жмётся (радиан)
 local NEAR, FAR = -2.95, 1.95 -- клавиша от кончика до оси
+local REACH = 1.05 -- во сколько длин ноги лапа дотягивается с наклоном тела
 local STAND = 0.62 -- на какой высоте тело, когда лапы на нажатых клавишах
 local TONE = { -5, -3, -1, 0, 2, 4, 6, 7 } -- полутона от средней ноты записи: мажорная гамма
 local function keyx(i: number): number
@@ -86,7 +87,7 @@ local function keyboard(k: any): any
 			o.hit(i, at, to, if n == 1 or n == #list or n == (#list + 1) // 2 then loud else 0)
 		end
 		if loud > 0.8 then
-			o.body.press(at, at + 0.05, 0.12, 0.05)
+			o.body.press(at + 0.04, at + 0.09, 0.12, 0.04)
 			k:cue(at, "wood", 0.5)
 		end
 	end
@@ -584,13 +585,16 @@ local function maestro(k: any, o: any): any
 	end
 	local z = if #k.legs > 0 then edge + 0.3 - toe else 0
 	local _, brow = Bow.stand(k, "brow", V3(0, 0.95, goal.Z), 0, 0.9)
-	z = clamp(z, brow - 0.12 * k.h, brow + 0.12 * k.h) -- и лбом потом достать
+	local close = k.big and not arms and #k.legs > 0 and k.s ~= "yeti_king" and k.s ~= "magma_therizino"
+	if not close then -- выросший подходит вплотную, иначе лапе не дотянуться
+		z = clamp(z, brow - 0.12 * k.h, brow + 0.12 * k.h) -- и лбом потом достать
+	end
 	z = max(z, if #k.legs > 0 then edge + 0.4 - toe + (if #k.legs > 2 then 0.1 * k.len else 0) else z)
 	if k:has("trunk") then
 		local _, reach = Bow.stand(k, "trunk", V3(0, 0.95, goal.Z), 0, 0.85, 1.3)
 		z = reach
 	end
-	z = clamp(z, -0.5 * k.h, 0.45 * k.h)
+	z = clamp(z, (if close then -0.9 else -0.5) * k.h, 0.45 * k.h)
 	local t = begin(k)
 	-- Вполоборота, чтобы клавиши были видны: передние лапы отходят от края на столько же.
 	local function spot(yaw: number): (number, number)
@@ -653,7 +657,23 @@ local function maestro(k: any, o: any): any
 		end
 		return list
 	end
-	local where = o.on(V3(goal.X, 0, goal.Z))
+	-- Лапе свой край клавиш: какой дотянется, иначе шлёпала бы по воздуху.
+	local under, own = V3(goal.X, 0, goal.Z), near
+	if k.big and l and not arms and l.l1 then
+		local hip = CFrame.new(x, 0, z) * A(0, yaw, 0) * l.h
+		local least = 1e9
+		for i = 1, 8 do
+			for deepz = NEAR + 0.5, FAR - 0.6, 0.45 do
+				local p = k:at(keyx(i), 0, deepz)
+				local far = V3(p.X - hip.X, 1.2 + l.a.Y - hip.Y, p.Z - hip.Z).Magnitude
+				local cost = 6 * max(0, far - REACH * (l.l1 + l.l2)) + V3(p.X - goal.X, 0, p.Z - goal.Z).Magnitude
+				if cost < least then
+					least, under, own = cost, V3(p.X, 0, p.Z), i
+				end
+			end
+		end
+	end
+	local where = o.on(under)
 	-- Шлёп!
 	local hit = max(t + 0.5, k:last()[1] + 0.12)
 	local free = hit + 0.42 * calm
@@ -673,7 +693,7 @@ local function maestro(k: any, o: any): any
 	strike(hit, free, false)
 	k:pose(hit - 0.36, hit - 0.14, hit - 0.04, hit + 0.16, { neck = 0.1, roll = -0.05 * side, ears = 0.4 })
 	local fat = max(r, if k.big then 1.8 else 1.25)
-	o.chord(wide(near, fat), hit, free + 0.05, 1)
+	o.chord(wide(own, fat), hit, free + 0.05, 1)
 	k:cue(hit, "thud", 0.5)
 	k:pose(hit, hit + 0.08, hit + 0.24, hit + 0.5, { ears = -0.9, shut = 0.9, neck = 0.16, jaw = -0.4, lift = -0.02 }) -- ой, громко
 	local let = hit + 0.5 * calm
@@ -687,7 +707,7 @@ local function maestro(k: any, o: any): any
 		k:curve(one - 0.6 * calm, one, "tail", function(now: number): number -- хвост дрожит от старания
 			return 0.12 * sin(40 * now)
 		end)
-		o.hit(near, one, let + 0.04, 0.8)
+		o.hit(own, one, let + 0.04, 0.8)
 		k:look(one + 0.1, "owner", 0.95)
 		k:pose(one + 0.12, one + 0.32, let + 0.1, let + 0.3, { neck = 0.3, chest = 0.12, tail = 0.7, ears = 0.6, spread = 0.7, head = -0.08 }) -- слышали?
 	end
