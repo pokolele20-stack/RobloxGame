@@ -69,21 +69,29 @@ local function seat(k: any, behind: number): (Vector3, number)
 	return V3(p.X, 0, p.Z), yaw
 end
 -- Большой задними лапами на скамейку не лезет: место перед ней, а садясь, подастся назад. f: куда смотрит сидя.
-local function before(k: any, p: Vector3, yaw: number, f: Vector3): Vector3?
+local function before(k: any, p: Vector3, yaw: number, f: Vector3): (Vector3?, number) -- второе: сколько не хватило
 	if not k.big or k.air then
-		return nil
+		return nil, 0
 	end
 	local c = k:at(0, 0, 0)
 	local edge = 2.2 + 3.1 * abs(f:Dot(k.thing.RightVector))
 	local off = max(0, edge + k.foot.back - (p - V3(c.X, 0, c.Z)):Dot(f))
+	local want = off
 	while off > 0 and not Kit.free(k.info, p.X + f.X * off, p.Z + f.Z * off, yaw) do
 		off = max(0, off - 0.5)
 	end
-	return if off > 0 then p + f * off else nil
+	return if off > 0 then p + f * off else nil, want - off
 end
 -- Прыжок большого с разворотом: тем выше, чем больше повернуть.
 local function crouch(k: any, t: number) -- в приседе хвосты и хобот не упираются в снег: иначе они поднимают зверя с лап
-	k:pose(t, t + 0.2, t + k.body.sink, t + k.body.sink + 0.25, if k.s == "frost_mammoth" then { lift = 0.2, neck = 0.45, head = 0.3 } else { lift = 0.05, neck = 0.1, tail = -0.8 })
+	k:pose(t, t + 0.2, t + k.body.sink, t + k.body.sink + 0.25, if k.s == "frost_mammoth" then { lift = 0.12, neck = 0.45, head = 0.3 } else { lift = 0.1, neck = 0.1, tail = -0.8 })
+end
+-- Большой приземляется: пока гасит удар, шерсть и колени не достают до снега, иначе они поднимают его с лап.
+local function shaggy(k: any, on: number)
+	if k.big then
+		local set = k.body.set
+		k:pose(on, on + 0.35 * set, on + 0.45 * set, on + 0.85 * set, { lift = if k.s == "frost_mammoth" then 0.12 else 0.1 })
+	end
 end
 local function flip(turn: number): number
 	return 1.4 + 0.9 * abs(turn)
@@ -96,7 +104,9 @@ end
 local function throne(k: any, behind: number, t: number): (Vector3?, number, Vector3, number)
 	local c = k:at(0, 0, 0) * V3(1, 0, 1)
 	local home = -c.Unit
-	for _, turn in { 0, 0.5, -0.5, 1, -1, 1.5, -1.5 } do
+	-- Лучше шагом, чем прыжком, и просторно, чем впритык: впритык брюхо ложится на скамейку и поднимает его с лап.
+	local best, cost: any = nil, 1e9
+	for i, turn in { 0, 0.5, -0.5, 1, -1, 1.5, -1.5 } do
 		local f = A(0, turn, 0) * home
 		for _, d in { k.dir, -k.dir } do
 			local yaw = Kit.face(f)
@@ -107,17 +117,22 @@ local function throne(k: any, behind: number, t: number): (Vector3?, number, Vec
 				yaw += 2 * pi * d
 			end
 			local p = c + f * behind
-			local q = before(k, p, yaw, f) or p
-			if Kit.free(k.info, p.X, p.Z, yaw) and Kit.free(k.info, q.X * 0.5, q.Z * 0.5, yaw * 0.5) then
-				for _, rate in if k.kind == "bird" or k.kind == "hop" then {} else { 0.85, 1 } do
-					local one = takes(k, q.Magnitude, yaw, rate)
-					if t + 2 * one + 2.05 + 0.01 * k.h <= k.full - Lanes.REST then
-						return p, yaw, q, rate
-					end
+			local far, lack = before(k, p, yaw, f)
+			local q = far or p
+			local pace = 0 -- шагом не успеть: развернётся прыжком
+			for _, rate in if k.kind == "bird" or k.kind == "hop" then {} else { 1, 0.85 } do
+				if t + 2 * takes(k, q.Magnitude, yaw, rate) + 2.05 + 0.01 * k.h <= k.full - Lanes.REST then
+					pace = rate
 				end
-				return p, yaw, q, 0 -- шагом не успеть: развернётся прыжком
+			end
+			local own = 0.1 * i + 4 * lack + (if pace == 0 then 2 else 0)
+			if own < cost and Kit.free(k.info, p.X, p.Z, yaw) and Kit.free(k.info, q.X * 0.5, q.Z * 0.5, yaw * 0.5) then
+				best, cost = { p, yaw, q, pace }, own
 			end
 		end
+	end
+	if best then
+		return best[1], best[2], best[3], best[4]
 	end
 	return nil, 0, c, 1
 end
@@ -139,6 +154,7 @@ local function turn(k: any, t: number, p: Vector3, yaw: number, pace: number?): 
 			k:cue(t + 0.1, "yip", 0.5)
 			crouch(k, t)
 			local on = k:leap(t, p.X, p.Z, 0, flip(yaw), yaw)
+			shaggy(k, on)
 			k:cue(on, "thud", 1.2)
 			k:snow(on, V3(p.X, 0, p.Z), 1.2 + 0.08 * k.h, 1)
 			return on + k.body.set
@@ -169,9 +185,10 @@ local function home(k: any, t: number, pace: number?): number
 	if pace == 0 then
 		crouch(k, t)
 		local on = k:leap(t, 0, 0, 0, flip(to - s.yaw), to)
+		shaggy(k, on)
 		k:cue(on, "thud", 1)
 		k:snow(on, Vector3.zero, 1 + 0.08 * k.h, 0.9)
-		return on
+		return on + k.body.set -- сперва гасит приземление, потом поворачивается: иначе его дёргает
 	end
 	rate = pace or rate
 	local far = V3(s[2], 0, s[3]).Magnitude
@@ -249,7 +266,7 @@ end
 local function crush(k: any, o: any, t: number, p: Vector3, yaw: number, q: Vector3, pace: number): number
 	local d = k.dir
 	local a = turn(k, t, q, yaw, pace)
-	local one = if pace == 0 then k.body.sink + math.sqrt(8 * flip(yaw) / Kit.G) else takes(k, q.Magnitude, yaw, pace)
+	local one = if pace == 0 then k.body.sink + k.body.set + math.sqrt(8 * flip(yaw) / Kit.G) else takes(k, q.Magnitude, yaw, pace)
 	k:pose(a - 0.3, a - 0.05, a + 0.1, a + 0.35, { look = 0.8 * d, neck = 0.12, ears = 0.5 }) -- оглянулся, куда садится
 	local down, c = sit(k, o, a, max(0.8, k.full - Lanes.REST - 0.95 - 0.01 * k.h - one - a), p)
 	table.insert(o.waves, { down + 0.05, c + 0.1, clamp(0.1 * k.info.body.w, 0.7, 1.8) }) -- из-под широкого лапы тянутся дальше
