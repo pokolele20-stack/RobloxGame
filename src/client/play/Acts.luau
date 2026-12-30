@@ -559,6 +559,7 @@ end
 function Acts.sneeze(k: any, t: number, power: number, lies: boolean?): number -- lies: чихает лёжа, корпус на месте
 	local hit = t + 0.85
 	local j = if lies then 0 elseif k.kind == "hoof" then 0.4 else 0.85 -- на тонких прямых ногах корпусу некуда нырять
+	local deep = if lies and k.s == "void_tarasque" then 0.35 else 1 -- лежит, а клыки до земли: кивает мельче
 	local huge = k.air and k.big -- парящего великана чих подбрасывает плавно: от рывка вниз хвост хлещет по снегу
 	if huge then
 		k:pose(t, hit - 0.05, hit + 0.35, hit + 1.3, { lift = 0.1 })
@@ -566,7 +567,7 @@ function Acts.sneeze(k: any, t: number, power: number, lies: boolean?): number -
 	k:pose(t, t + 0.18, t + 0.24, t + 0.38, { neck = 0.14, head = 0.1, shut = 0.6, ears = 0.3, jaw = -0.12 })
 	k:pose(t + 0.32, t + 0.5, t + 0.54, t + 0.64, { neck = 0.22, head = 0.16, shut = 0.8, ears = 0.4, jaw = -0.25, pitch = 0.03 })
 	k:pose(t + 0.56, hit - 0.08, hit - 0.03, hit + 0.02, { neck = 0.36, head = 0.24, shut = 1, ears = 0.6, jaw = -0.5, pitch = if huge then 0.05 else 0.12 * j, slide = if huge then -0.08 else 0.06 * j, lift = if huge then 0 else 0.02 * j, chest = 0.06 })
-	k:pose(hit - 0.05, hit + 0.06, hit + 0.12, hit + 0.42, { neck = -0.34, head = -0.3, shut = 1, ears = -1, jaw = -0.6, pitch = -0.14 * j, slide = if huge then -0.13 else -0.05 * j, lift = if huge then 0 else -0.08 * j, tail = if huge then 0.35 else 0.8, chest = -0.08, spread = 0.7, arms = 0.6 })
+	k:pose(hit - 0.05, hit + 0.06, hit + 0.12, hit + 0.42, { neck = -0.34 * deep, head = -0.3 * deep, shut = 1, ears = -1, jaw = -0.6, pitch = -0.14 * j, slide = if huge then -0.13 else -0.05 * j, lift = if huge then 0 else -0.08 * j, tail = if huge then 0.35 else 0.8, chest = -0.08, spread = 0.7, arms = 0.6 })
 	k:cue(hit, "sneeze", power)
 	return hit
 end
