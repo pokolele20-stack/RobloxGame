@@ -19,6 +19,7 @@ local Rig = require(script.Parent.Rig)
 local SnowMan = require(script.Parent.SnowMan)
 local Sound = require(script.Parent.Sound)
 local Stance = require(script.Parent.Stance)
+local Start = require(script.Parent.TowStart)
 local TrackView = require(script.Parent.TrackView)
 
 local Tube = { count = 0 } -- count: сколько монет поймал сам игрок
@@ -35,7 +36,7 @@ type Tow = {
 	turn: number, turnV: number, goal: number, yaw: number, roll: number, pitch: number, -- кружится, смотрит на сани, крен, нос вверх
 	near: number, side: number, tight: boolean, close: number, -- 0..1: прижата к саням, и с какого бока. tight: у края дороги места нет, жмётся со стороны хранителя. close: сани остановили, она вплотную к ним и чуть впереди
 	past: { { d: number, y: number } }, -- на какой высоте шли сани: ватрушка повторяет их путь
-	pull: HillMan.Pull, jerk: number, want: { duck: number, joy: number, reel: number }, hit: { [number]: boolean }, got: { [number]: boolean }, go: boolean, bob: number, spray: number,
+	pull: HillMan.Pull, jerk: number, want: { duck: number, joy: number, reel: number }, start: Start.Start?, hit: { [number]: boolean }, got: { [number]: boolean }, go: boolean, bob: number, spray: number,
 }
 local now: Tow? = nil
 
@@ -55,7 +56,7 @@ end
 -- puff: третий сошёл на ходу, на его месте облачко.
 function Tube.finish(puff: boolean?)
 	local w = now
-	now = nil
+	now, Start.on = nil, nil
 	if w then
 		if puff then
 			SnowMan.puff(w.model:GetPivot().Position, 2)
@@ -69,27 +70,28 @@ function Tube.finish(puff: boolean?)
 		end
 	end
 end
--- who: настоящий персонаж третьего.
-function Tube.begin(who: Model?, mine: boolean, s: Sim.State)
+-- who: настоящий персонаж третьего. film: сцена второго, под неё третий ждёт и бежит (TowStart).
+function Tube.begin(who: Model?, mine: boolean, s: Sim.State, film: any)
 	Tube.finish()
 	Tube.count = 0
 	local d = Double.cast(who)
 	local rope = {}
-	for i = 1, LINKS do
+	for i = 1, 2 * LINKS do -- бухта из мелких звеньев, на ходу хватает половины
 		rope[i] = Make.part(V3(0.35, 0.35, 1), CF(0, -300, 0), Color3.fromHex("E9C46A"), Rig.root)
 	end
 	now = {
 		mine = mine, model = Rig.static("hill_tube2", Rig.tall("hill_tube2"), CF(0, -300, 0), nil, Rig.root), d = d, doll = d and Stance.doll(d), rope = rope,
 		at = s.d - 12, x = s.x + 11, h = 0, v = 0, vx = 0, vh = 0, lane = nil, was = s.d, sx = s.x, sv = 0,
 		turn = 0, turnV = 0, goal = 0, yaw = 0, roll = 0, pitch = 0, near = 0, side = 1, tight = false, close = 0, past = {},
-		pull = { side = 0, back = 0, air = 0, duck = 0, joy = 0, reel = 0, fear = 0, way = 1, t = 0 }, jerk = 0, want = { duck = 0, joy = 0, reel = 0 }, hit = {}, got = {}, go = false, bob = 0, spray = 0,
+		pull = { side = 0, back = 0, air = 0, duck = 0, joy = 0, reel = 0, fear = 0, way = 1, t = 0 }, jerk = 0, want = { duck = 0, joy = 0, reel = 0 }, start = Start.new(s.d, s.x, film, if d then d.stand else 3, rope), hit = {}, got = {}, go = false, bob = 0, spray = 0,
 	}
+	Start.on = if mine then (now :: Tow).start else nil
 end
 
 -- Правит третий: одна полоса за нажатие, от той, где он сейчас.
 function Tube.steer(way: number)
 	local w = now
-	if w and w.mine and way ~= 0 and w.near < 0.5 then
+	if w and w.mine and way ~= 0 and w.near < 0.5 and not w.start then
 		w.lane = clamp((w.lane or math.round(w.x / Balance.LANE)) + way, -1, 1)
 		Sound.play("lane", 1.15 + math.random() * 0.1, 0.7)
 		Net.Send("Tow.Lane", w.lane)
@@ -226,10 +228,11 @@ local function links(w: Tow, sled: CFrame, tube: CFrame)
 	end
 end
 
+-- gaze: на что смотрит третий, пока ждёт.
 -- Каждый кадр, когда сани уже на месте. ride: дорога идёт, иначе сцена и ватрушка ждёт рядом с санями.
-function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: boolean)
+function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: boolean, gaze: Vector3?)
 	local w = now
-	if not w or dt <= 0 then
+	if not w or dt <= 0 and not w.start then
 		return
 	end
 	local road = Path.frame(s.d)
@@ -241,7 +244,7 @@ function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: bo
 		table.clear(w.past)
 		step = 0
 	end
-	local sv = max(0, step / dt)
+	local sv = if dt > 0 then max(0, step / dt) else 0
 	w.was, w.sx, w.sv = sd, sx, sv
 	local lift = Path.frame(sd, sx, 0):PointToObjectSpace(party.frame.Position).Y
 	local p = w.past
@@ -254,6 +257,22 @@ function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: bo
 		p[#p].y = lift
 	end
 	w.go = w.go or phase ~= "start"
+	local start = w.start
+	if start then
+		local tube, sat = Start.step(start, dt, s, party, party.frame * HOOK, w.d, w.doll, gaze, w.pull, w.mine)
+		w.model:PivotTo(tube)
+		w.at, w.x = start.d0 - start.tube.Z, start.tube.X
+		if sat then
+			w.start = nil
+			w.v, w.vx, w.h, w.vh = -start.tv.Z, start.tv.X, start.tube.Y, start.tv.Y
+			w.pitch, w.yaw, w.roll = start.turn.X, start.turn.Y, start.turn.Z
+			for i = 2 * LINKS, LINKS + 1, -1 do
+				w.rope[i]:Destroy()
+				w.rope[i] = nil
+			end
+		end
+		return
+	end
 	local ride = phase == "ride"
 	-- Хранитель догоняет или впереди обрыв: верёвка подбирается, ватрушка едет сбоку от саней, с другой от него стороны.
 	local hill = if s.race then nil else Hills.at(s.d)
@@ -290,6 +309,10 @@ function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: bo
 	local base = Path.frame(w.at, w.x, height(w, w.at) + w.h + 0.3 + rough)
 	local tube = base * A(w.pitch, w.yaw + w.turn, w.roll + 0.03 * sin(w.bob * 1.7) * clamp(w.v / 90, 0, 1))
 	w.model:PivotTo(tube)
+	local seen = Start.on
+	if seen then -- камера сцены ещё едет за ним
+		seen.c, seen.v = V3(w.x, 1.9, seen.d0 - w.at), V3(w.vx, 0, -w.v)
+	end
 	links(w, party.frame, tube * A(0, -w.turn, 0))
 	-- Снег из-под края на виражах
 	w.spray -= dt

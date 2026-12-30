@@ -30,6 +30,7 @@ local Hit = require(script.Parent.PairHit)
 local PairTape = require(script.Parent.PairTape)
 local Swap = require(script.Parent.Swap)
 local Tube = require(script.Parent.Tube)
+local TowStart = require(script.Parent.TowStart)
 local Man = require(script.Parent.SnowMan)
 local Move = require(script.Parent.SnowMove)
 local Sway = require(script.Parent.Sway)
@@ -1049,7 +1050,9 @@ function PairView.view(dt: number, s: Sim.State, party: any, phase: string): (CF
 		return nil, 0
 	end
 	local f = film
-	if f and phase == "start" then
+	if TowStart.on then -- своя сцена и своя камера (PairView.back)
+		return nil, 0
+	elseif f and phase == "start" then
 		local view, fov = Film.view(f)
 		return view * Fx.shakeOffset(dt), fov
 	elseif PairView.drive or phase ~= "ride" then
@@ -1061,7 +1064,10 @@ function PairView.view(dt: number, s: Sim.State, party: any, phase: string): (CF
 end
 -- Каюр: обычная камера заезда, к которой подводит тот же пролёт.
 function PairView.back(dt: number, s: Sim.State, party: any, view: CFrame, fov: number): (CFrame, number)
-	if join and PairView.drive then
+	if TowStart.on then
+		join = nil
+		return TowStart.view(dt, view, fov)
+	elseif join and PairView.drive then
 		return arc(dt, s, party, view, fov)
 	elseif PairView.drive then
 		view, fov = Pan.back(dt, view, fov, s)
@@ -1096,7 +1102,7 @@ function PairView.begin(new: Info, s: Sim.State, party: any)
 	Guard.center = not drive
 	TrackView.keep = not drive
 	if new.tow then
-		Tube.begin(charOf(new.tow.id), tail, s)
+		Tube.begin(charOf(new.tow.id), tail, s, film)
 		TrackView.tow = true
 	end
 	yaw, join, fresh, hot = 0, nil, true, false
@@ -1417,7 +1423,7 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 			end
 		end
 	end
-	Tube.step(dt, s, party, phase, Hop.on())
+	Tube.step(dt, s, party, phase, Hop.on(), if film and film.t > film.kick and film.pal then film.pal.Position elseif film and film.t > film.land and Guard.rig then Guard.rig:node("Head").Position elseif pal then pal.root.Position else nil)
 	if phase == "start" then
 		Hit.limbs(film)
 	elseif Guard.prey and not Hop.on() then
