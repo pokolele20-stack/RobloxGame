@@ -1250,7 +1250,7 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 			table.insert(moveFrames, flag.at * A(0.16 + 0.55 * gust + 0.12 * sin(t * 3.1 + flag.seed), 0.1 * sin(t * 2.3 + flag.seed * 2), 0) * CF(0, -1.7, 0))
 		end
 		local me = Env.player.Character and Env.player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		offer(y, if me then me.Position else nil, held, dt)
+		offer(y, if me and not unread[1] then me.Position else nil, held, dt) -- пока сцены не прочитаны, кнопки нет: первые полторы секунды
 	end
 	return busy
 end
