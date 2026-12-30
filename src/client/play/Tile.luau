@@ -58,7 +58,7 @@ local function plate(k: any): any
 end
 -- Клюв у всех разный: пока голова уходит под снег, цель поднимается ровно на столько.
 local function raised(k: any): { number }
-	local up, seen = { k.h * (if k.s == "phoenix" then 0.16 elseif k.s == "prism_mantis" then 0.2 else 0) }, nil :: number?
+	local up, seen = { k.h * (if k.s == "phoenix" then 0.16 else 0) }, nil :: number?
 	local head, jaw = Touch.skin(k, nil, "^Head"), Touch.skin(k, nil, "^Jaw")
 	local each = k.each
 	k.each = function(t: number)
@@ -153,6 +153,36 @@ local function peck(k: any, o: any, at: number, n: number): number
 		end
 	end
 	return at + 0.38 * (n - 1)
+end
+-- Богомол: отошёл на длину клешни, примерился и бьёт: левой, правой, серия всё чаще. Дунул на клешню.
+local function box(k: any, o: any, t: number): number
+	local d = k.dir
+	local _, z = Bow.stand(k, "armR", k:at(0, HIGH, 0), 0, 0.85, 1)
+	z = clamp(z, 0, 1.2 * k.h)
+	while z > 0.3 and not Kit.free(k.info, 0, z, 0) do
+		z -= 0.4
+	end
+	k:wait(t)
+	local a = if z < 0.35 then t else k:go(t, 0, z, 0, 0.9)
+	local n = 5 + math.floor(k.extra / 0.42)
+	local at = a + 0.5
+	k:pose(a, a + 0.25, at - 0.2, at, { arms = 0.6, neck = 0.1, ears = 0.8, tail = 0.7, spread = 0.5 })
+	local last = at
+	for i = 0, n - 1 do
+		local side = if i % 2 == 0 then d else -d
+		local hit = at
+		k:touch(if side < 0 then "armL" else "armR", hit - 0.2, hit, hit + 0.04, hit + 0.2, function(): Vector3
+			return k:at(0, HIGH + 0.02 * k.h, 0) + V3(0.03 * k.h * side, 0, 0)
+		end, 1)
+		k:pose(hit - 0.2, hit - 0.02, hit + 0.04, hit + 0.2, { chestY = 0.16 * side, roll = 0.05 * side, look = 0.12 * side, tail = 0.6, spread = 0.7 })
+		o.hit(hit, hit + 0.06, min(1, 0.5 + 0.12 * i))
+		k:cue(hit, "peck", 0.9)
+		last = hit
+		at += if i % 4 == 3 then 0.62 else 0.36
+	end
+	k:pose(last + 0.15, last + 0.35, last + 0.6, last + 0.85, { arms = 1.4, spread = 1.5, neck = 0.25, tail = 1, chest = 0.1 })
+	k:cue(last + 0.3, "yip", 0.7)
+	return home(k, last + 0.5)
 end
 ---------------------------------------------------------------------------
 local SCENE: { [string]: (k: any, o: any, t: number) -> number } = {}
@@ -256,9 +286,8 @@ function SCENE.heavy(k, o, t)
 end
 -- Рукастые: хлопнул ладонью, посмотрел на неё, посмотрел на след. Подходит! И двумя.
 function SCENE.hand(k, o, t)
-	if #k.legs < 2 or not k:front(1) then -- богомолу наступить нечем: отошёл и клюёт след, раз от разу смелее
-		local a = away(k, t)
-		return home(k, peck(k, o, a + 0.35, 4 + math.floor(k.extra / 0.38)) + 0.35)
+	if k.s == "prism_mantis" then -- рак-богомол боксирует: левой, правой, след вспыхивает от каждого удара
+		return box(k, o, t)
 	end
 	local d = k.dir
 	local a = back(k, t)
@@ -298,7 +327,19 @@ function SCENE.bird(k, o, t)
 	local a = back(k, t, 0.35 * k.len)
 	stomp(k, o, a + 0.45, d, 0.35, 0.7, 0.7 * k.len)
 	k:pose(a, a + 0.25, a + 0.5, a + 0.8, { neck = 0.12, tilt = 0.4 * d, spread = 0.6, beat = 0.4 })
-	local e = peck(k, o, away(k, a + 1.2) + 0.35, 3 + math.floor(k.extra / 0.38)) + 0.25
+	local e
+	if k.s == "phoenix" then -- хохол тяжёлый, до снега не клюёт: отбивает след ногами, раскрывая крылья
+		local n = 4 + math.floor(k.extra / 0.42)
+		for i = 1, n do
+			local at = a + 0.95 + 0.42 * i
+			local side = if i % 2 == 0 then d else -d
+			stomp(k, o, at, side, 0.1, min(1, 0.5 + 0.12 * i), 0.7 * k.len)
+			k:pose(at - 0.2, at - 0.03, at + 0.05, at + 0.22, { roll = 0.08 * side, tilt = 0.3 * side, spread = min(1.2, 0.4 + 0.15 * i), beat = 0.5, tail = 0.6 })
+		end
+		e = a + 0.95 + 0.42 * n + 0.2
+	else
+		e = peck(k, o, away(k, a + 1.2) + 0.35, 3 + math.floor(k.extra / 0.38)) + 0.25
+	end
 	k:pose(e, e + 0.2, e + 0.6, e + 0.9, { spread = 1.4, beat = 1, neck = 0.3, chest = 0.1, jaw = -0.5, tail = 0.8 })
 	k:cue(e + 0.15, "gust", 0.4)
 	return home(k, e + 0.55, 1.1 + 0.06 * k.h)
@@ -355,7 +396,7 @@ local function float(k: any, o: any, t: number): number
 	k:wait(t)
 	local tent = k.kind == "tent"
 	-- Наклонился на dip: где окажется самая нижняя точка морды, та и тронет след.
-	local dip = if tent then 0.2 else 0.42
+	local dip = if tent or k.big and (k.s == "star_anomalocaris" or k.s == "crystal_dragon" or k.s == "astral_leviathan") then 0.18 else 0.42
 	local point, low, reach = "nose", 1e9, 0
 	for _, name in { "nose", "chin" } do
 		local p = k:tip(name)
@@ -364,7 +405,7 @@ local function float(k: any, o: any, t: number): number
 			point, low, reach = name, y, max(0.8, -p.Z * math.cos(dip) + p.Y * sin(dip))
 		end
 	end
-	local down = if k.big then 0.3 - Touch.keel(k, -dip) else clamp(HIGH - low, -0.35 * k.h, 2)
+	local down = if k.big then (if k.s == "crystal_dragon" or k.s == "star_anomalocaris" then 2.6 elseif tent or k.s == "astral_leviathan" then 2 else 0.4) - Touch.keel(k, -dip) else clamp(HIGH - low, -0.35 * k.h, 2)
 	local at, old = t, 0
 	local n = 3 + math.floor(k.extra / 0.62)
 	for i = 0, n - 1 do
@@ -377,10 +418,15 @@ local function float(k: any, o: any, t: number): number
 		local hit = at + (if i == 0 then max(0.75, reach / k.body.speed + 0.35) else 0.62)
 		local bow = math.sin(pi * i / 2)
 		k:glide(hit, p.X, down, p.Z, yaw)
-		if not tent and not k.big and k.s ~= "star_anomalocaris" and k.s ~= "toxic_angler" then -- у этих ниже морды щупальца и хваталки, след тронут они
+		if k.big or tent or k.s == "star_anomalocaris" or k.s == "toxic_angler" then -- мордой до снега не достать: дунул, след вспыхнул
+			k:cue(hit - 0.04, "gust", 0.8)
+			k:pose(hit - 0.3, hit - 0.12, hit - 0.08, hit, { chest = 0.08, neck = 0.1, jaw = -0.2 })
+			k:pose(hit - 0.08, hit, hit + 0.12, hit + 0.26, { chest = -0.06, neck = -0.08, jaw = if k.s == "astral_leviathan" then -0.5 else -1 })
+			Touch.burst(k, hit, k:at(0, HIGH + 0.3, 0), "snow", 9, 2)
+		else
 			k:touch(point, hit - 0.35, hit, hit + 0.04, hit + 0.28, spot(k), 1.4)
 		end
-		k:pose(hit - 0.3, hit - 0.02, hit + 0.03, hit + 0.25, { pitch = -dip, tail = 0.6, beat = 0.5, roll = 0.12 * d * bow })
+		k:pose(hit - 0.3, hit - 0.02, hit + 0.03, hit + 0.25, { pitch = -dip, tail = if k.big then -0.2 else 0.6, beat = 0.5, roll = 0.12 * d * bow })
 		o.hit(hit, hit + 0.07, min(1, 0.5 + 0.25 * i))
 		local b = p * 1.12
 		k:glide(hit + 0.24, b.X, max(0.8, down + 0.8), b.Z, yaw)
@@ -415,7 +461,7 @@ local function lost(k: any, o: any, t: number): number
 	k:snow(hit, V3(0, 0.2, 0), 1 + 0.08 * k.h, 0.8)
 	k:pose(a + 0.1, hit - 0.16, hit - 0.1, hit, { roll = 0.14 * d, neck = 0.15 })
 	-- Припал к снегу, как щенок перед игрой: зад вверх, заглядывает под одну лапу, под другую.
-	local bow = if k.kind == "hand" then -0.3 else -0.24
+	local bow = if k.kind == "hand" then -0.3 elseif k.s == "grove_tortoise" then -0.1 else -0.24 -- у черепахи под панцирем коленям некуда деться
 	k:pose(hit + 0.05, hit + 0.35, open - 0.3, open, { pitch = bow, tail = 1, ears = 0.6, lift = -0.05 })
 	k:pose(hit + 0.1, hit + 0.38, hit + 0.62, hit + 0.86, { look = 0.8 * d, tilt = 0.5 * d, roll = 0.16 * d, shift = 0.05 * d })
 	local see = hit + 1.05

@@ -552,10 +552,16 @@ local function conk(k: any, o: any): number
 	local d = k.dir
 	local t = min(0.4, k:notice(true) * 0.4)
 	local v = k.body.speed * 0.62 * 1.2 / 1.25
-	local p, yaw, dir = behind(k, clamp(min(-k.foot.front + ICE - 1.5, (k.full - Lanes.REST - t - 2.6) / 2 * v), 0, 1.1 * k.h))
-	local a = max(t, k:go(t, p.X, p.Z, yaw, 1.2))
+	local reach = min(-k.foot.front + ICE - 1.5, 1.1 * k.h)
+	local p, yaw, dir = behind(k, clamp(min(reach, (k.full - Lanes.REST - t - 2.6) / 2 * v), 0, 99))
+	local calm = 1 + 0.4 * abs(yaw) -- с поворотом тяжёлый переступает дольше: не так далеко
+	if abs(yaw) > 0.3 then
+		v /= calm
+		p, yaw, dir = behind(k, clamp(min(reach, (k.full - Lanes.REST - t - 2.6) / 2 * v), 0, 99))
+	end
+	local a = max(t, k:go(t, p.X, p.Z, yaw, 1.2 / calm))
 	local one, two = k:front(d), k:front(-d)
-	local left = k.full - Lanes.REST - a - p.Magnitude / v - 0.3 * abs(yaw)
+	local left = k.full - Lanes.REST - a - max(p.Magnitude / v, abs(yaw) / (k.body.whirl * 1.2 / calm) * 1.25)
 	local m = clamp((left - 0.5) / 2.35, 0.8, 2.1) -- растянуть под всё дело
 	local on = a + 0.32 * m
 	local kick = 0.34 * m
@@ -621,13 +627,13 @@ local function conk(k: any, o: any): number
 	if k.kind == "hand" then -- ноги коротки и в шерсти: шпагата не видно, садится со всего маху
 		Lie.rump(k, slip + 0.02, wide + 0.1, pull, done, 0.5)
 	end
-	k:pose(slip, wide, pull, done, { lift = if k.s == "inferno_dragon" then -0.05 elseif pair then -0.1 else -0.13, pitch = if pair then -0.15 else -0.2, hinge = if pair then 0 else -1, slide = if pair then 0.02 else 0.08, roll = 0.05 * d })
+	k:pose(slip, wide, pull, done, { lift = if k.s == "inferno_dragon" then -0.05 elseif pair then -0.1 elseif #k.legs > 4 then -0.03 else -0.13, pitch = if pair then -0.15 elseif #k.legs > 4 then -0.06 else -0.2, slide = if pair then 0.02 else 0.08, roll = 0.05 * d })
 	k:pose(slip, wide, wide + 0.2, pull + 0.1, { neck = 0.4, ears = 1.1, jaw = -0.7, tail = if k.s == "inferno_dragon" then 0.5 else 1, arms = 1.3, spread = 1.3 })
 	k:pose(wide + 0.1, wide + 0.3, pull, pull + 0.3, { look = 0.7 * d })
 	wobble(k, wide, pull, "roll", 0.03, 24)
 	-- Подтянул, нос кверху.
 	k:pose(pull + 0.05, pull + 0.3, done, done + 0.5, { neck = 0.26, chest = 0.1, look = -0.45 * d, shut = 0.8, tail = 0.4 })
-	return k:go(e, 0, 0, 0, 1.2)
+	return k:go(e, 0, 0, 0, 1.2 / calm)
 end
 -- Рукастый выросший: полоса перед ним, а не под ним. Катнул её ладонью туда-сюда, понравилось; ступил, она поехала, сел на зад и едет.
 local function palm(k: any, o: any): number
@@ -635,7 +641,7 @@ local function palm(k: any, o: any): number
 	local len = k.len
 	local t = min(0.2, k:notice(true) * 0.2)
 	local arm = k:front(d)
-	local p, yaw, dir = behind(k, clamp(-arm.a.Z + ICE + 0.1 * len, 0, 1.1 * k.h))
+	local p, yaw, dir = behind(k, clamp(-arm.a.Z + ICE + 0.34 * len, 0, 1.2 * k.h))
 	local a = k:go(t, p.X, p.Z, yaw, 1.5)
 	local v = k.body.speed * 0.62 * 1.5 / 1.25
 	local left = k.full - Lanes.REST - a - 2 * p.Magnitude / v
@@ -674,7 +680,7 @@ local function palm(k: any, o: any): number
 	for i = 0, 3 do
 		k:cue(on + 0.1 + 0.3 * m * i, "skid", 0.5)
 	end
-	k:pose(a, on, off, off + 0.25, { pitch = -0.16, neck = -0.2, lift = -0.05, ears = 0.5 })
+	k:pose(a, on, off, off + 0.25, { pitch = -0.16, neck = 0.3, chest = 0.1, lift = -0.05, ears = 0.5 })
 	wobble(k, on, off, "tilt", 0.3 * d, 2 * pi / (0.6 * m))
 	k:pose(off, off + 0.15, go - 0.1, go + 0.1, { neck = 0.25, jaw = -0.4, ears = 0.8, tail = 0.7 })
 	-- Поехала: руки вверх, сел.
@@ -694,11 +700,11 @@ end
 -- Большой без лап: носом толкает полосу, как санки, и тащит обратно.
 local function puck(k: any, o: any): number
 	local t = min(0.4, k:notice(true) * 0.4)
-	local point = if k:has("chin") then "chin" else "nose"
+	local point = if k.s == "prism_mantis" then "armR" elseif k:has("chin") then "chin" else "nose"
 	local tip = k:tip(point)
 	local p, yaw, dir = behind(k, clamp(-tip.Z + 3, 0, 1.2 * k.h))
 	local low = 0.2
-	local down = if k.air then 0.5 - Touch.keel(k, -low) else 0
+	local down = if k.air then (if k.kind == "tent" or k.s == "crystal_dragon" then 1.6 else 0.5) - Touch.keel(k, -low) else 0
 	local function go(at: number, q: Vector3, y: number, w: number, time: number): number
 		if k.air then
 			k:glide(at + time, q.X, y, q.Z, w)
@@ -713,7 +719,7 @@ local function puck(k: any, o: any): number
 		S -= 1
 	end
 	local a = on + 0.12
-	local m = clamp((k.full - Lanes.REST - a) / 3.1, 0.8, 1.6)
+	local m = clamp((k.full - Lanes.REST - a) / 3.1, 0.7, 1.6)
 	k:wait(a)
 	local b = go(a, p + dir * S, down, yaw, 0.7 * m)
 	local c = b + 0.3 * m
@@ -722,10 +728,24 @@ local function puck(k: any, o: any): number
 	local function far(now: number): number
 		return if now < a or now > e + 0.05 then 0 else max(0, (k.path(now).at.Position - p):Dot(dir))
 	end
-	Touch.aloft(k, t + 0.2, e + 0.2)
+	if k.air then
+		Touch.aloft(k, t + 0.2, e + 0.9)
+	end
 	sled(k, o, dir, far)
 	local base = V3(0, 0.3, 0) + dir * clamp((p + A(0, yaw, 0) * V3(0, 0, tip.Z)):Dot(dir), -ICE + 1, ICE - 1)
-	if k.kind ~= "tent" and k.s ~= "star_anomalocaris" and k.s ~= "candy_hippocampus" and k.s ~= "toxic_angler" then -- у этих ниже морды щупальца и хваталки: полосу держат ими
+	local BREATH = { toxic_angler = true, crystal_dragon = true, moon_moth = true, candy_hippocampus = true, star_anomalocaris = true }
+	if k.kind == "tent" or BREATH[k.s] then -- мордой до льда не достать: выдохнул, полоса уехала, втянул воздух, приехала
+		for i, w in { a, c } do
+			k:cue(w - 0.05, "gust", 1)
+			k:pose(w - 0.4, w - 0.12, w - 0.08, w + 0.05, { chest = 0.14, neck = 0.16, jaw = -0.2, slide = 0.03 })
+			k:pose(w - 0.05, w + 0.08, w + 0.4 * m, w + 0.6 * m, { chest = -0.1, neck = if i == 1 then -0.16 else 0.1, jaw = -1, ears = 0.8 })
+			for n = 0, 2 do
+				Touch.burst(k, w + 0.12 * n, function(now: number): Vector3
+					return base + dir * (far(now) - 1) + V3(0, 0.4, 0)
+				end, "snow", 6, 1.8)
+			end
+		end
+	else
 		k:touch(point, on - 0.3, on, e, e + 0.3, function(now: number): Vector3
 			return base + dir * far(now)
 		end, 0.5)
@@ -741,7 +761,7 @@ local function puck(k: any, o: any): number
 		end, 4, 1.5)
 	end
 	k:pose(b - 0.05, b + 0.12, c, c + 0.2, { ears = 0.8 })
-	k:pose(e + 0.1, e + 0.4, e + 0.7, e + 1.1, { neck = 0.3, chest = 0.08, spread = 1.2, beat = 0.9, tail = 1 })
+	k:pose(e + 0.1, e + 0.4, e + 0.7, e + 1.1, { neck = 0.3, chest = 0.08, spread = 1.2, beat = 0.9, tail = if k.air then -0.3 else 1 })
 	k:wait(e + 0.1)
 	return go(e + 0.1, Vector3.zero, 0, 0, max(0.8, p.Magnitude / k.body.speed + 0.3 * abs(yaw)))
 end

@@ -293,6 +293,7 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 	-- Клубок и парящий на боку: форму прошлого кадра поворачиваем так, как туловище стоит сейчас, и находим её низ.
 	local shape: { Vector3 }, hip, turned = {}, 0, CFrame.identity
 	local stiff = if k.big then 420 else 900
+	local fresh = true
 	local late: { number }? = nil -- вошёл посреди дела: первый кадр без шкуры, дальше место подходит к найденному плавно
 	local soft: { number }? = nil -- ход вверх и вниз сглажен пружиной: гранёный клубок не дёргается
 	local drop: (number, number, boolean?) -> number
@@ -322,6 +323,7 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 				hip = here.Position.Y - root.Position.Y
 				turned = root.Rotation:Inverse() * here.Rotation * spin(turn(t - 1 / 60) * weight(t - 1 / 60)):Inverse()
 			end
+			fresh = root == nil
 			root = k.info.pet.at
 			if weight(t) > 0 then
 				local to = drop(t, weight(t), true)
@@ -345,7 +347,7 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 	function drop(t: number, w: number, hard: boolean?): number -- на сколько сдвинуть место, чтобы туловище легло
 		if #shape == 0 then
 			local guess = ((deep or 0) - low(turn(t) * w)) * w
-			late = if skin == "ball" and w > 0 then { t, guess } else nil
+			late = if skin == "ball" and fresh and w > 0 then { t, guess } else nil
 			return guess
 		end
 		local m, y = turned * spin(turn(t) * w), 1e9

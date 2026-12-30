@@ -377,7 +377,7 @@ local function lion(k: any, o: any, l: Lane): number
 	local x, z = l.at(l.hi)
 	local p = Lanes.body(k, x, z, yaw)
 	local up = 1.6 + 0.05 * k.h
-	local spin = 0.58 * (0.25 + pi * max(0.36, 0.8 / k.body.whirl))
+	local spin = (if k.big then 0.85 else 0.7) * (0.25 + pi * max(0.36, 0.8 / k.body.whirl))
 	local time = clamp(k.full - Lanes.REST - a - 1.3 - spin - fly(k, up) - 0.1, 2.4, 4.4)
 	local n = max(6, 2 * math.round(time / 0.8)) -- чётное: каждая передняя поднимается поровну
 	local b = a + time
