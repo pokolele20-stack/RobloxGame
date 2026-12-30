@@ -1278,10 +1278,35 @@ function Life.new(yard: Yard, track: Walk.Track): Pet
 	return pet
 end
 
+-- На земле крылья лежат вдоль тела, у феникса сходится и веер хвоста, у парящих плавники отведены назад: двор тесный. Углы правой стороны, левая зеркальна.
+local SHUT: { [string]: { [string]: Vector3 } } = {
+	phoenix = {
+		Wing1 = V3(0.80, -0.96, -0.18), Wing2 = V3(0.02, -0.47, 0.14), Wing3 = V3(0.02, -0.19, -1.19),
+		TailA1 = V3(0, -0.22, 0), TailB1 = V3(0, -0.5, 0), TailC1 = V3(0, -0.66, 0),
+	},
+	inferno_dragon = { Wing1 = V3(-0.04, -0.83, -0.27), Wing2 = V3(-0.09, 0.72, 0.55), Wing3 = V3(0.33, -1.31, -0.79) },
+	astral_leviathan = { FinA1 = V3(0.65, -0.91, -0.25), FinA2 = V3(0.05, 0.05, -0.17), FinB1 = V3(0.65, -0.83, 0.56), FinB2 = V3(0.04, 0.09, -0.12), Fluke = V3(0, -0.3, 0) },
+	frost_narwhal = { Fin1 = V3(0.25, -0.38, 0.4), Fin2 = V3(0.1, -0.32, -0.31), Fluke = V3(0, -0.3, 0) },
+}
+local function shut(s: string): { [string]: { turn: Vector3, live: number, depth: number } }?
+	if not SHUT[s] then
+		return nil
+	end
+	local out = {}
+	for name, v in SHUT[s] do
+		local head, tail = string.match(name, "^(%u%l+%u?)(%d?)$")
+		local live = if string.sub(name, 1, 4) == "Wing" then 0.07 else 0.6
+		out[`{head}R{tail}`] = { turn = v, live = live, depth = tonumber(tail) or 2 }
+		out[`{head}L{tail}`] = { turn = V3(v.X, -v.Y, -v.Z), live = live, depth = tonumber(tail) or 2 }
+	end
+	return out
+end
+
 -- Любой зверь, которому дали путь во дворе.
 function Life.wrap(yard: Yard, rig: Rig.Rig, track: Walk.Track): Pet
 	local act = Acting.new(yard.base * CF(0, Rules.FLOOR, 0))
 	act.soft = true
+	act.shut = shut(track.s)
 	local limb = {}
 	for _, node in rig.nodes :: any do
 		if string.sub(node.name, 1, 3) == "Leg" or string.sub(node.name, 1, 4) == "Wing" or string.find(node.name, "^Arm%a3$") then -- у того, кто ходит на руках, ладонь ставится как стопа
@@ -2028,6 +2053,15 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 		if scene.raw then
 			scene.raw(t, w, raw)
 		end
+	end
+	if act.shut then
+		local far = 0
+		for name, v in raw do -- сцена сама машет крылом
+			if string.sub(name, 1, 4) == "Wing" then
+				far = max(far, ease((v.Magnitude - 0.1) / 0.3))
+			end
+		end
+		act.fling, act.wide = far, if scene and not hold then w else 0
 	end
 	act.moves = moves
 	if part.raw then
