@@ -1844,8 +1844,12 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				local one = pose[l.bones[1]]
 				local hip = CFrame.fromEulerAnglesYXZ(one.X, one.Y, one.Z)
 				local along = CFrame.Angles(0, 0, out) * V3(0, deep, goal.Z).Unit -- куда нога удлинилась: в своей плоскости, а не к ступне, та стоит чуть вбок от бедра
-				if abs(toward) > 0.02 then -- столб без щиколотки: ступню держит вся нога, поворачиваясь в бедре вокруг прямой бедро-ступня
-					local turn = CFrame.fromAxisAngle(-goal.Unit, (toward - twist - select(2, base:ToOrientation())) * hold)
+				local loose = l :: any
+				if pass == 1 then -- стоит или шагает: ступня смотрит, куда поставлена; висит: куда нога. Одно в другое переходит, а не щёлкает
+					loose.own = clamp((loose.own or 0) + (if act.twist[l.name] then dt else -dt) / 0.15, 0, 1)
+				end
+				if loose.own > 0 then -- столб без щиколотки: ступню держит вся нога, поворачиваясь в бедре вокруг прямой бедро-ступня
+					local turn = CFrame.fromAxisAngle(-goal.Unit, (toward - twist - select(2, base:ToOrientation())) * hold * loose.own)
 					hip, along = turn * hip, turn * along
 					pose[l.bones[1]] = V3(hip:ToEulerAnglesYXZ())
 				end
