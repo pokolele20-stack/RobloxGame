@@ -1673,6 +1673,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			local lax = if act and act.soft and act.grip and act.grip[l.name] then act.grip[l.name][4] or 0 else 0 -- лёг: нога вытянута по снегу, таз почти на нём (Touch.lay)
 			local f = l.step
 			local lean = if hunt then f.Z else max(f.Z * (1 - 0.35 * l.high) - f.Y * 0.75 * l.high, -l.steep - (if act and act.soft then 2 * (act.lie or 0) else 0))
+			if act and act.soft and l.cloud and not hunt then -- копыто на облачке через носок не катится, иначе облачко ползёт по снегу
+				lean *= 0.25 + 0.75 * min(1, f.X / 0.12)
+			end
 			-- Повёрнутая ступня катится через носок или пятку: щиколотка поднимается, носок не уходит в землю.
 			local toe, heel = l.toe, l.heel
 			local roll = if lean < 0 then -toe * (1 - cos(lean)) else heel * (1 - cos(lean))

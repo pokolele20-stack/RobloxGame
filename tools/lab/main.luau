@@ -549,11 +549,12 @@ if mode == "check" then
 					local d = if side == "auto" then (i + (if big then 3 else 0)) % 8 else tonumber(side) :: number
 					n += 1
 					local ok, bad, stats
-					if arg[7] == "pat" then ok, bad, stats = true, {}, { scene = true } else ok, bad, stats = pcall(measure, id, s, big, d, (SEED or i % 5)) end
+					if arg[7] == "pat" and s ~= "celestial_qilin" then ok, bad, stats = true, {}, { scene = true } else ok, bad, stats = pcall(measure, id, s, big, d, (SEED or i % 5)) end
 					if not ok then
 						table.insert(rows, { k = 999, text = `999.0x  ОТКАЗ ошибка {id} {s} {if big then "вырос" else ""} ст{d} з{(SEED or i % 5)}: {bad}` })
 						continue
 					end
+					if arg[7] == "pat" then bad = {} end -- цилиня прогнали и так: узнать, как высоко он стоит на облачках
 					if arg[7] == "pat" then -- одна ласка: через каждые 0,55 с дела (step=2: через один)
 						for j = (HOW.step or 1) - 1, 8, HOW.step or 1 do
 							local ok2, more = pcall(measure, id, s, big, d, (SEED or i % 5), { cut = 0.45 + 0.55 * j + 0.013 * (i % 9), pat = true, rise = stats.rise })

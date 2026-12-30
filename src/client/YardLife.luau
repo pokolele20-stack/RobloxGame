@@ -1244,7 +1244,7 @@ export type Pet = {
 	extra: ((number) -> Acting.Place?)?, -- прыжок с дорожки и обратно
 	folds: { [string]: Vector3 }?, off: Vector3, turn: number, last: Vector3?, runs: boolean, age: number, doing: Doing?, done: number?, drop: Drop?, floor: ((x: number, z: number) -> number)?, rise: number, pull: number, air: boolean, -- done: начало дела, которое уже не играть. drop: спрыгивает с вещи, floor: пока опора под ним она. rise: скорость вверх. off, turn: насколько он ещё не догнал исправленный план
 	rest: { t: number, raw: { [string]: Vector3 }?, aims: { any }, grip: { [string]: { any } }?, close: number }?, go: Vector3, -- rest: что осталось от оборванной сцены, гаснет за REST секунд. go: скорость тела
-	tuck: Tuck?, ahead: Ahead?,
+	tuck: Tuck?, ahead: Ahead?, slip: { v: Vector3, t: number, drag: boolean }?, -- slip: погладили на бегу или на скольжении, докатывается
 	hold: { t: number, path: (number) -> Acting.Place, moves: { any }, out: number?, keep: boolean, long: number, mood: string }?,
 	gaze: Vector3?, owed: number, from: { [string]: CFrame }?, low: CFrame?, melt: number, soft: number, limb: { any }, bent: { CFrame }, lite: boolean?, -- lite: вдали, рывка лапы не видно. from: прежняя поза, из неё перетекает за soft секунд
 }
@@ -1898,11 +1898,15 @@ local function over(pet: Pet, held: boolean?)
 			return
 		end
 		if held and pet.at.Position.Y - pet.act.base.Y < -0.1 and pet.track.body.leg > 0 then -- гладят лежачего: встаёт, где лежал
-			pet.drop = { t = 0, from = pet.act.base:ToObjectSpace(pet.at), fall = 0, sink = 0.05, time = 0.45, g = G, walk = Vector3.zero, here = true }
+			pet.drop = { t = 0, from = pet.act.base:ToObjectSpace(pet.at), fall = 0, sink = 0.05, time = 0.45, g = G, walk = Vector3.zero, here = true, go = pet.go.Y }
 			pet.off, pet.turn = Vector3.zero, 0
 		elseif not (held and pet.at.Position.Y - pet.act.base.Y < 0.25 and pet.track.body.leg > 0) then
 			local spin, go = rolled(pet, doing)
 			down(pet, false, sprung, spin, go)
+		end
+		local v = pet.go * V3(1, 0, 1)
+		if held and v.Magnitude > 3 and not (pet.drop and pet.drop.walk and not pet.drop.here) then
+			pet.slip = { v = v, t = 0, drag = pet.act.drag == true }
 		end
 	end
 	pet.floor = if pet.drop then pet.floor else nil
@@ -1940,7 +1944,7 @@ local function fall(pet: Pet, home: CFrame): Acting.Place?
 		if d.from.Y < -0.05 then -- парящий висел низко: сперва всплывает, лапы не остаются в снегу
 			local time, up = min(d.sink + d.time, 0.5), home.Y - d.from.Y
 			local v = min(1, d.t / time)
-			p = V3(p.X, d.from.Y + up * ease(v) + clamp(d.go or 0, 0, 3 * up / time) * time * v * (1 - v) ^ 2, p.Z) -- уже вставал: с той же скоростью и встаёт, а не замирает на кадр
+			p = V3(p.X, d.from.Y + up * ease(v) + clamp(d.go or 0, 0, 3 * up / time) * time * v * (1 - v) ^ 2 + min(0, d.go or 0) * d.t * math.exp(-d.t / 0.05), p.Z) -- уже вставал: с той же скоростью и встаёт, а не замирает на кадр
 		end
 		if d.land then -- последние вершки до снега долетает, а не сползает весь путь
 			p = V3(p.X, home.Y + max(0, d.from.Y - home.Y - 14 * d.t), p.Z)
@@ -2030,7 +2034,7 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 			hold.t = min(hold.t, hold.long) -- ещё спрыгивает: сперва сядет
 		elseif not hold.out then
 			-- Отпустили: возвращается на своё место в плане и живёт дальше с той же секунды.
-			pet.drop = nil
+			pet.drop, pet.slip = nil, nil
 			pet.off, pet.turn = Vector3.zero, 0
 			local here, home = act.base:ToObjectSpace(pet.at), planned(pet, pet.c)
 			local p, q = here.Position, home.at.Position
@@ -2131,6 +2135,14 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 		local down = fall(pet, if hold then hold.path(0).at else place.at)
 		place = down or place
 		pet.drop = if down then pet.drop else nil
+	end
+	local slip = pet.slip
+	if slip then -- скорость гаснет за десятую секунды, а не за кадр
+		slip.t += dt
+		local left = if pet.drop and not pet.drop.walk then 1 - ease(clamp((pet.drop.t - pet.drop.sink) / pet.drop.time, 0, 1)) else 1
+		place.at += slip.v * 0.12 * (1 - math.exp(-slip.t / 0.12)) * left
+		place.drag = place.drag or slip.drag and slip.t < 0.35
+		pet.slip = if hold or pet.drop then slip else nil
 	end
 	act.keys, act.since = {}, 0
 	if scene then
@@ -2233,7 +2245,7 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 	local at = Acting.follow(act, pet.rig.anim, place)
 	if dt > 0 then
 		local v = (at.Position - act.base:PointToObjectSpace(pet.at.Position)) / dt
-		pet.go = if v.Magnitude < 60 then v else Vector3.zero
+		pet.go = if v.Magnitude < 60 then v elseif v.Magnitude < 90 then v.Unit * 60 else Vector3.zero
 	end
 	-- Скорость по тому, что вышло на самом деле: под неё подбирается шаг.
 	local spot = at.Position * V3(1, 0, 1)

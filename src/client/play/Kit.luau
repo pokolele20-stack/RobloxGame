@@ -968,7 +968,7 @@ function K:done(): any
 		for _, q in touches do
 			if t > q.a and t < q.d then
 				local k = if t < q.b then ease((t - q.a) / (q.b - q.a)) else 1 - ease((t - q.c) / max(1e-3, q.d - q.c))
-				table.insert(aims, { bone = q.bone, tip = q.tip, chain = q.chain, most = q.most, at = world * place(q.where, t), k = k * force })
+				table.insert(aims, { bone = q.bone, tip = q.tip, chain = q.chain, most = q.most, at = world * place(q.where, t), k = k * force, key = q })
 			end
 		end
 		act.aims, act.face = if #aims > 0 then aims else nil, face

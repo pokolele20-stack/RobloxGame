@@ -599,12 +599,18 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 				a.onFoot(l.name, at, power)
 			end
 		end
+		local function own(): Vector3 -- где лапу держит сама поза, ноги при этом бывают сдвинуты под тело
+			return V3(l.a.X * close, 0, key[2] * close * l.len + l.a.Z + (middle - l.a.Z) * (1 - close))
+		end
 		local function release()
 			if s.on then
 				local q = flat:PointToObjectSpace(s.p)
-				s.on, s.u, s.age, s.off = false, nil, 0, V3(q.X - l.a.X, 0, q.Z - l.a.Z - key[2] * l.len)
+				s.on, s.u, s.age, s.off = false, nil, 0, if a.soft then V3(q.X, 0, q.Z) - own() else V3(q.X - l.a.X, 0, q.Z - l.a.Z - key[2] * l.len)
 			elseif s.u then -- шаг на полпути: дальше лапу ведёт сцена, с того же места
 				s.u, s.age, s.off = nil, 0, V3((a.aside[l.name] or 0), 0, s.back or 0)
+				if a.soft then
+					s.off += V3(l.a.X, 0, l.a.Z) - own()
+				end
 			end
 		end
 		if a.soft and tau and tau > 0.6 then -- после посадки зверь стоит, а не бежит дальше: ноги садятся под тело, иначе до опоры не достают, встают мимо вещи и путаются в развороте
@@ -636,7 +642,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 		elseif not s.on and not s.u then
 			-- Лапу держала поза, прыжок или бег: ставится на своё место.
 			local left = if a.soft then exp(-s.age * 14) else 1
-			s.u, s.yaw, s.from, s.time, s.lift = if a.soft then 0 else 0.35, yaw, flat * V3(l.a.X + s.off.X * left, 0, l.a.Z + key[2] * l.len + s.off.Z * left), 0.26, 0.1
+			s.u, s.yaw, s.from, s.time, s.lift = if a.soft then 0 else 0.35, yaw, flat * (if a.soft then own() + s.off * left else V3(l.a.X + s.off.X, 0, l.a.Z + key[2] * l.len + s.off.Z)), 0.26, 0.1
 		end
 		if a.drag and s.on then
 			s.p += vel * dt -- юз: лапы упёрты и едут вместе с телом, снег из-под них кидает сцена
