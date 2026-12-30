@@ -1710,11 +1710,12 @@ local function choices(S: State, a: Pet, need: number, cost: { number }, F: Fiel
 					end
 				end
 			end
+			local ready = #good > 0
 			table.move(poor, 1, min(2, #poor), #good + 1, good)
 			if good[1] then
 				local g = table.clone(good[1])
 				g.more = table.move(good, 2, #good, 1, {})
-				table.insert(if g.whole or alone(S, g) > 90 then goals else later, g)
+				table.insert(if ready or alone(S, g) > 90 then goals else later, g)
 			end
 		end
 	end
@@ -2232,8 +2233,8 @@ function Walk.step(S: State, till: number): boolean
 	if not out and S.t - since > 2.2 and S.eager ~= a then -- идти некуда: спокойно занят собой, а не топчется
 		a.stuck, a.next = nil, S.t
 		local _, _, w = last(a)
-		local calm = roomy(S.F, Reach.of(a.s, "stand", a.k), x, z, w, nil, 0, -1.3) -- в тесном углу ложиться негде: только прислушивается
-		doing(S, a, if calm then REST[S.r(#REST)] else "listen", if calm then 4.5 + S.r() * 2.5 else 3 + S.r() * 1.5, x - sin(w) * 12, z - cos(w) * 12)
+		local calm = roomy(S.F, Reach.of(a.s, "stand", a.k), x, z, w, nil, 0, -1.6) -- в тесном углу ложиться негде: наклонится и заденет, только осматривается
+		doing(S, a, if calm then REST[S.r(#REST)] else "look", if calm then 4.5 + S.r() * 2.5 else 1.5 + S.r(), x - sin(w) * 12, z - cos(w) * 12)
 		count(S, "rest")
 		return true
 	end
