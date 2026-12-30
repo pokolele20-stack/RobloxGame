@@ -44,6 +44,10 @@ end
 function Hop.focus(): (number, Vector3)
 	return Fling.focus()
 end
+-- Лицо друга в этот миг (Face).
+function Hop.mood(): string?
+	return if now and now.kind == "leap" then Fling.mood() else nil
+end
 -- Каюр оглядывается вслед другу: 0..1.
 function Hop.glance(): number
 	return Fling.glance()

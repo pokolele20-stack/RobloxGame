@@ -268,6 +268,15 @@ function Guard.spawn(index: number, big: number, lead: number?, open: boolean?)
 			if heavy > 3 then
 				Fx.shake(1.6 * near)
 			end
+			if not leg then -- удар мимо саней: комья и пыль летят вперёд вместе с погоней, иначе они в тот же миг остались бы позади
+				local away = Path.frame(Path.START_Z - at.Z - Path.fore).LookVector
+				local run = math.max(pace, 20) -- после пересадки счёт скорости на кадр бывает ниже нуля
+				Alive.chips(CFrame.new(at), (away + Vector3.new(0.45 * math.sign(-Guard.side), 0, 0)).Unit * run * 2.4, 22) -- комья и к саням: он держится сбоку от них
+				local snow = Soil.color(Path.START_Z - at.Z - Path.fore):Lerp(Color3.fromHex("5C7396"), 0.22) -- чуть темнее дороги, иначе облака на ней не видно
+				local jet = CFrame.lookAt(at, at + away) * CFrame.new(0, 1.5, 0)
+				Fx.burst(jet * CFrame.Angles(-1, 0, 0), 11, { color = snow, color2 = Color3.new(1, 1, 1), size = 4, life = 0.6, speed = run * 1.1, spread = 30, smoke = true })
+				Fx.burst(jet * CFrame.Angles(-0.6, 0, 0), 9, { color = snow, color2 = Color3.new(1, 1, 1), size = 2.6, life = 0.6, speed = run, spread = 45, smoke = true })
+			end
 		end
 	end
 	Guard.rig = rig

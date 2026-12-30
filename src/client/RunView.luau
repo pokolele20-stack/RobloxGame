@@ -158,16 +158,18 @@ end
 
 local function drive(dt: number, s: Sim.State)
 	local r = me
+	PairView.driver = r and r.d or nil
 	if r and Hop.empty() then
 		Sway.hide(1)
 	elseif r then
 		hug += ((if phase == "caught" or phase == "waiting" or phase == "saved" then 1 else 0) - hug) * (1 - math.exp(-dt * 9))
 		Sway.hide(1)
-		Sway.driver(r, lurch, dt, s, party, { pose = Halt.driver(Guard.halt), at = Halt.seat(Guard.halt), hug = hug, calm = phase == "gate" })
+		Sway.driver(r, lurch, dt, s, party, { pose = Halt.driver(Guard.halt), at = Halt.seat(Guard.halt), hug = hug, calm = phase == "gate", low = Giants.near(0.45) })
 	end
 end
 
 local bail = 0 -- сколько ещё ждём, когда сани сядут на дорогу: спрыгнуть решили в прыжке
+local offered = false -- кнопка «спрыгнуть» на экране
 local coast = 0 -- сколько сани проехали на экране друга, когда лента каюра оборвалась
 local handed = false -- в этом кадре упряжка коснулась земли после смены мест
 local takeover: number? = nil -- тот, кто рулил, вышел: с этого куска ленту пишу я
@@ -515,6 +517,7 @@ local function stop()
 		party = nil
 	end
 	Rescue.clear()
+	offered = false
 	Hud.bail(false)
 	Hud.skip(false)
 	Arrive.stop()
@@ -780,12 +783,15 @@ local function caught()
 end
 
 -- Каюр спрыгивает сам. Можно, пока дорога впереди ровная: сцена не ложится на горку, ворота, великана и чужие сцены.
-local function canBail(s: Sim.State): boolean
-	local far = s.d + 3 * s.v + 60
+-- lead: на столько секунд вперёд дорога должна оставаться такой же. Кнопка появляется, только если её успеют нажать дважды, иначе она пропадала из-под пальца перед горкой или великаном.
+local LEAD = 2
+local function canBail(s: Sim.State, lead: number): boolean
+	local far = s.d + (3 + lead) * s.v + 60
 	local next = Zones.list[s.zone + 1]
 	return phase == "ride" and not s.intro and not PairView.watching() and not Hop.on() and not s.swap and not Swap.on()
 		and s.d - s.from > 120 and tail <= 0 and not glide and not gate and not opening and not Arrive.on and (enterAt < 0 or clock - enterAt > 4)
 		and not (next and next.start < far) and not (s.stop and s.stop < far) and not Hills.over(s.d, far) and not Track.forkOver(s.seed, s.d, far) and not Giants.busy(2) and not Giants.shown()
+		and (lead == 0 or not Track.giantAt(Track.giantsOf(s.seed), s.d, s.d + (2 + lead) * s.v))
 end
 Hud.bail_ = function()
 	bail = 1.5
@@ -1256,11 +1262,21 @@ local function assume(s: Sim.State)
 		PairView.join(1, Path.frame(s.d, s.x, 0))
 	end
 end
+-- Остаток кадра, на котором перешли поводья, доезжает новый каюр: без него сани на миг вставали.
+local function spill(s: Sim.State)
+	local spare = PairView.reel.spare
+	PairView.reel.spare = 0
+	if spare > 0.002 then
+		local dt, input = Tape.write(tape, spare, spare, { steer = 0, jump = false, nitro = false })
+		Tape.ride(s, dt, input, react)
+	end
+end
 -- Упряжка коснулась земли после смены мест.
 local function hand(s: Sim.State)
 	handed = false
 	if not PairView.drive then
 		reins(s, PairTape.part(PairView.reel))
+		spill(s)
 		takeover = nil
 		PairView.glide(1.6, s)
 	elseif PairView.friend() then
@@ -1270,6 +1286,7 @@ local function hand(s: Sim.State)
 	else
 		-- Меняться уже не с кем: руль остаётся у меня.
 		PairTape.rest(PairView.reel, s)
+		spill(s)
 		regain, takeover = takeover ~= nil, nil
 		Swap.climb(PairView.mate(), party, s)
 		PairView.glide(1.6, s)
@@ -1454,7 +1471,7 @@ function RunView.update(dt: number)
 		dt *= PairView.slow()
 		input.revive, saved = saved, false
 		bail -= real
-		input.quit = bail > 0 and s.y <= 0 and canBail(s)
+		input.quit = bail > 0 and s.y <= 0 and canBail(s, 0)
 		if input.quit and theirs() then
 			-- Сани не мои: спрыгиваю один, а поводья подхватывает хозяин.
 			send()
@@ -1625,7 +1642,8 @@ function RunView.update(dt: number)
 		end
 	end
 	Teach.update(real, s, phase == "ride" and not glide and not s.caught, PairView.watching(), party.front)
-	Hud.bail(canBail(s))
+	offered = canBail(s, if offered then 0 else LEAD)
+	Hud.bail(offered)
 	Trace.update(dt, party, s.zone, s.air)
 	frost(dt, s, phase == "ride" and not Guard.halt and PairView.still())
 	camera(dt, s)

@@ -113,6 +113,29 @@ local function chair(h: any, dt: number, n: Now)
 	h.shove, h.spin = ((h.shove or Vector3.zero) :: Vector3):Lerp(to, k), (h.spin or 0) + (n.spin * h.m - (h.spin or 0)) * k
 	h.chair = CF(h.shove) * A(0, h.spin, 0)
 end
+-- Двое пойманы: миг тишины, каюр смотрит на друга, друг на него, потом друг на морду. Секунды от остановки.
+local TALK, HUSH = STOP + 0.42, 1.25
+function Halt.talk(h: any): number? -- сколько секунд идёт немой разговор
+	local t = if h then h.t - TALK else -1
+	return if h and h.pair and t >= 0 and t < HUSH then t else nil
+end
+local ASK = { lean = 0.22, arm = 0.55, fold = 0.9, splay = 0.12, neck = 0.02, turn = -0.75, twist = -0.25, hip = 1.45, knee = 1.35 } -- лицом к другу, вожжи у груди
+local function ask(h: any, t: number, n: Now)
+	local u, m = t - TALK, h.m
+	if not h.pair or h.calm or u < 0 or u >= HUSH then
+		return
+	end
+	-- Руки опустил, разворачивается к другу всем телом, кивает и показывает на морду.
+	local nod = hill(u, 0.62, 0.74, 0.8, 0.95)
+	n.sit = table.clone(ASK)
+	n.sit.turn, n.sit.twist = ASK.turn * m * ease(u / 0.3), ASK.twist * m
+	n.sit.neck = 0.02 + 0.05 * sin(u * 5) + 0.34 * nod
+	n.sit.lean += 0.03 * sin(u * 7) - 0.12 * nod
+	n.sit.arm += 0.35 * nod
+	n.seat, n.squash = V3(0.9, 0.9, 0.7), 0
+	n.spin = -0.75 - 0.6 * ease(u / 0.25) * (1 - ease((u - 1.05) / 0.2))
+	n.look += 0.3 * m * (hill(u, 0.05, 0.3, 0.5, 0.7) - 0.7 * hill(u, 0.55, 0.8, 1.05, 1.2)) -- хранитель слушает: косится на одного, на другого
+end
 local rider: (any, number, Now) -> ()
 do
 	-- Каюр
@@ -265,6 +288,7 @@ end
 function Halt.think(h: any, t: number): Now
 	local n: Now = { p = Vector3.zero, r = Vector3.zero, chest = Vector3.zero, neck = 0, head = 0, look = 0, tilt = 0, jaw = 0, ears = -0.6, gaze = 0, pitch = 0, yaw = 0, roll = 0, hop = 0, room = 0, lens = 0, free = nil, k = 0, sit = {}, squash = 0, seat = Vector3.zero, spin = 0, up = 0, team = 0 }
 	h.way.think(h, t, n)
+	ask(h, t, n)
 	local g: any = h.way.fight -- доли: насколько волочит, садится, задирает и разворачивает тело, как водит сани
 	if g and not h.calm then
 		local out, back, side = fight(t)
@@ -791,6 +815,14 @@ function Halt.pal(h: any, clock: number): { [string]: any }
 	elseif t < STOP then
 		return { hip = { 1.5, 1.35 }, knee = { 0.8, 0.6 }, arm = { -0.45, -0.35 }, folds = { 0.3, 0.3 }, wide = { 0.4, 0.4 }, lean = -0.2, neck = 0.35 } -- вцепился в борта и упёрся ногами
 	end
+	local u = Halt.talk(h)
+	if u then
+		-- Почувствовал взгляд, повернулся к каюру, рука к груди: «я?», глянул на морду, сглотнул.
+		local m = h.m
+		local me = hill(u, 0.34, 0.5, 0.78, 0.92)
+		local face = ease((u - 0.14) / 0.24) * (1 - ease((u - 0.88) / 0.18))
+		return { hip = { 1.7, 1.55 }, knee = { 1.7, 1.55 }, arm = { 0.95, 0.9 + 0.3 * me }, folds = { 1.1, 0.7 + 1.35 * me }, wide = { 0.1, 0.15 - 0.45 * me }, lean = 0.12 - 0.2 * me, neck = 0.05 + 0.2 * (1 - face), turn = 1.2 * m * face, twist = 1.2 * m * face }
+	end
 	-- Закрылся руками. Раз в несколько секунд выглядывает и отпихивает нос ногой.
 	local shake = 0.05 * sin(clock * 34)
 	local peek = hill((t + 1.2) % 6.7, 4.2, 4.5, 5.3, 5.6)
@@ -1145,12 +1177,13 @@ do
 				n.jaw -= 0.07 * (1 + sin(live * 2.15 - 1.5)) * on
 				n.pitch += 0.008 * a * on
 				if not h.calm then
-					TAKE[h.take](h, n, q)
+					local a = TALK - STOP
+					TAKE[h.take](h, n, if h.pair and q > a then max(a, q - HUSH) else q) -- пока друзья переглядываются, он молчит
 				end
 			end
 			-- Затеи по кругу, каждый раз с новой: круг длиннее двадцати секунд.
-			if t > FIRST and not h.calm then
-				local w, count = (t - FIRST) % ROUND, #GESTURE
+			if t > FIRST + (if h.pair then HUSH else 0) and not h.calm then
+				local w, count = (t - FIRST - (if h.pair then HUSH else 0)) % ROUND, #GESTURE
 				local i = math.floor(h.seed) % count
 				while w > GESTURE[i + 1].time + REST do
 					w -= GESTURE[i + 1].time + REST
@@ -1337,7 +1370,7 @@ do
 				Sound.play("creak", 1.1)
 				Fx.shake(5)
 				Alive.chips(stern, h.base.LookVector * 20, 8)
-				Fx.burst(stern, 14, { color = snow, size = 4, life = 0.5, speed = 36, smoke = true })
+				Fx.burst(stern * CF(0, -0.8, 0), 12, { color = snow, size = 2, life = 0.4, speed = 20, smoke = true, gravity = 40 }) -- ниже бортов: облако закрывало обоих
 			elseif now(TOUCH + 0.07) then
 				Sound.play("land", 0.8)
 			elseif now(DIG[1]) then
@@ -1351,7 +1384,7 @@ do
 				Sound.play("smash", 0.6)
 				Sound.play("creak", 0.7)
 				Sound.play("crack", 0.8)
-				Fx.burst(h.sled * CF(0, 0.5, -h.size.Z / 2), 14, { color = snow, size = 3.6, life = 0.6, speed = 26, smoke = true })
+				Fx.burst(h.sled * CF(0, 0.5, -h.size.Z / 2), 12, { color = snow, size = 2, life = 0.45, speed = 18, smoke = true, gravity = 40 })
 			end
 			if now(STOP + 0.55) and h.take == 1 or now(STOP + 1.13) and h.take == 3 then
 				Sound.voice(h.rig.id, "roar")

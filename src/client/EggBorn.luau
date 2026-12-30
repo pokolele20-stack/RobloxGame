@@ -83,7 +83,7 @@ Born.WORLD = {
 -- Последние две секунды: яйцо пинается всё сильнее
 ---------------------------------------------------------------------------
 -- Толчки изнутри: когда, куда бросает (вбок, вверх, от себя), насколько крутит.
-local JOLT: { { number } } = { { 0.34, 0.1, 0.14, 0, 0.16 }, { 0.6, -0.12, 0.1, 0.05, 0.12 }, { 0.86, 0.12, 0.3, 0.34, 0.3 }, { 1.08, -0.46, 0.34, 0.1, 0.5 }, { 1.29, 0.52, 0.46, 0.12, 0.6 }, { 1.47, 0, 0.16, 0.05, 0.12 } }
+local JOLT: { { number } } = { { 0.34, 0.1, 0.14, 0, 0.16 }, { 0.6, -0.12, 0.1, 0.05, 0.12 }, { 0.86, 0.12, 0.34, 0.1, 0.3 }, { 1.08, -0.66, 0.42, 0.1, 0.5 }, { 1.29, 0.7, 0.5, 0.12, 0.6 }, { 1.47, 0, 0.16, 0.05, 0.12 } }
 Born.CRACK = {} :: { number } -- трескается ровно в эти миги
 for i, j in JOLT do
 	Born.CRACK[i] = j[1]
@@ -102,6 +102,10 @@ local function hop(t: number): number
 	local u = (t - 0.24) / 0.18
 	return -0.16 * 4 * u * (1 - u)
 end
+-- Летит из ладони в ладонь: -1 в левой, 1 в правой, 0 в обеих.
+function Born.toss(t: number, s: number): number
+	return s * (gate(t, 1.27, 1.46, 0.08, 0.1) - gate(t, 1.06, 1.24, 0.07, 0.08))
+end
 local function shiver(t: number): number
 	return ease((t - 1.5) / 0.35)
 end
@@ -109,8 +113,8 @@ end
 function Born.egg(t: number, s: number, lap: Vector3): (Vector3, CFrame, number)
 	local ear = gate(t, 0.42, EAR + 0.02, 0.24, 0.12)
 	local p = lap + V3(0, 0.02, 0) + V3(0, 0.42, -0.12) * ear
-	-- К концу держит его на вытянутых руках.
-	p += (V3(0, 0.92, -2.12) - lap) * ease((t - 1.5) / 0.26)
+	-- К концу поднимает его перед собой. Дальше нельзя: там древко флага.
+	p += (V3(0, 0.92, -1.72) - lap) * ease((t - 1.5) / 0.26)
 	local x, y, z, roll, press = 0, 0, 0, 0, 0
 	for _, j in JOLT do
 		local h = hop(t - j[1])
@@ -209,6 +213,14 @@ Born.START = START
 -- Середина зверька и поворот вокруг неё.
 local PET: { [string]: (Scene) -> (Vector3, CFrame) } = {}
 local FACING = A(0, pi, 0) -- мордой к другу
+-- Сел на макушку и знакомится: перегнулся через край, заглянул другу в лицо и дважды лизнул очки. Второе число: сам лизок.
+function Born.peek(kind: string, q: number): (number, number)
+	if kind ~= "face" then
+		return 0, 0
+	end
+	local k = gate(q, 0.66, 1.08, 0.12, 0.14)
+	return k, k * max(0, sin((q - 0.745) / 0.125 * 2 * pi)) * (if q > 0.745 and q < 0.995 then 1 else 0)
+end
 -- Макушка, соскользнул на лицо, отлепили, нос к носу, к щеке.
 PET.face = function(c: Scene): (Vector3, CFrame)
 	local q, s = c.q, c.s
@@ -227,6 +239,8 @@ PET.face = function(c: Scene): (Vector3, CFrame)
 	local down = c.head.Rotation * A(-pi / 2 * ease((q - 1) / 0.24) - 2 * pi * c.twist * ease((q - 0.98) / 0.3), 0, 0)
 	local wriggle = gate(q, 1.3, 1.72, 0.08, 0.08)
 	down *= A(0, 0, 0.26 * sin(q * 30) * wriggle)
+	local peek, lick = Born.peek("face", q)
+	down *= A((-0.3 * peek + 0.1 * lick) * (1 - ease((q - 1) / 0.12)), 0, 0)
 	local up = c.body.Rotation * FACING * A(0.12 * sin(q * 17) * gate(q, 1.95, 2.3, 0.1), 0, 0.2 * s * ease((q - 2.24) / 0.2))
 	return p, down:Lerp(up, ease((q - 1.72) / 0.22))
 end
@@ -357,6 +371,8 @@ MAN.face = function(q: number, s: number)
 	local sat = kick(q, 0.6, 9)
 	goal[12] -= 0.55 * sat
 	goal[1] += 0.25 * kick(q, 0.62, 8)
+	local _, lick = Born.peek("face", q)
+	goal[12] += 0.16 * lick -- жмурится от лизка и отдёргивает голову
 	-- Ослеп: молотит руками и мотает головой, пытаясь стряхнуть.
 	local blind = gate(q, 1.24, 1.72, 0.1, 0.1)
 	goal[5] += 0.55 * blind * sin(q * 21)
