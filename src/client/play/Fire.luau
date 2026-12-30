@@ -575,7 +575,7 @@ local function serpent(k: any, b: any): any
 	local y0 = 0.05 * k.h
 	local h = t + 0.75
 	local loop = h + 1.05
-	local round = 1.15 + 0.012 * k.h
+	local round = 1.2 + 0.025 * k.h
 	local lag = 0.38
 	local back = loop + lag + round + 0.35
 	local top = alive(k, b, { from = h - 0.3, burst = { { back, 1 } }, wind = { { h, h + 0.35, 0.5 } }, hide = { h + 0.12, back } })
@@ -601,9 +601,10 @@ local function serpent(k: any, b: any): any
 		end
 		if now > loop and now < loop + round then
 			local c = CF(0, k:now("belly").Y + y0 + R, 0)
-			p.at *= c * A(2 * pi * ease((now - loop) / round), 0, 0) * c:Inverse()
+			p.at = CF(0, 0.33 * k.h * hill(now, loop, loop + 0.32 * round, loop + 0.68 * round, loop + round), 0) * p.at * c * A(2 * pi * ease((now - loop) / round), 0, 0) * c:Inverse()
 		end
 	end
+	k:cue(h - 0.3, "gust", 0.25)
 	k:cue(loop, "gust", 0.8)
 	k:cue(loop + 0.1, "yip", 0.7)
 	k:pose(loop - 0.3, loop - 0.08, loop, loop + 0.2, { neck = -0.12, spread = 0.5, lift = -0.02 }) -- присел перед прыжком
@@ -718,6 +719,7 @@ local function trio(k: any, b: any): any
 			return CFrame.lookAt(b:tip(from), top(min(now, off - 0.05), 0.45)) * A(-pi / 2, 0, 0)
 		end, 1 + 2 * i, "steam", { speed = 12 + 6 * i + 0.3 * k.h, spread = 12, gravity = 0, size = 0.5 + 0.25 * i + 0.012 * k.h })
 	end
+	k:cue(go + 0.2, "gust", 0.25)
 	k:pose(big - 0.5, big - 0.12, big - 0.08, big + 0.04, { neck = 0.16, chest = 0.05, lift = 0.012, slide = 0.04 })
 	k:pose(big - 0.04, big + 0.1, big + 0.5, big + 0.8, { neck = -0.1, slide = -0.05, tail = 0.3 })
 	k:pose(sorry - 0.2, sorry + 0.15, back - 0.05, back + 0.1, { neck = -0.16, head = -0.04, jaw = -0.25, ears = -0.4 }) -- тихонько дышит на угли

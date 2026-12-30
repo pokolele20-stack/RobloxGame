@@ -266,7 +266,9 @@ local function plug(k: any, b: any, plan: any): any
 		k:glide(go, 0, plan.y + 0.1 * k.h, plan.z + 0.08 * k.h)
 		k:glide(go + 0.45, 0, plan.y, plan.z)
 	else
+		k:pose(t, t + 0.3, t + 0.5, t + 0.9, { neck = 0.16 }) -- идёт с поднятой головой, не через печку
 		go = Craft.walk(k, t, plan.z)
+		k:pose(t + 0.4, t + 0.85, go, go + 0.4, { neck = 0.16 })
 	end
 	local h = go + 0.45
 	local free = h + 1.15
@@ -284,10 +286,10 @@ local function plug(k: any, b: any, plan: any): any
 	end
 	k:cue(h, "peck", 0.7)
 	Craft.lay(k, plan.point, plan, h - 0.4, h, free, free + 0.25, function(now: number): Vector3
-		return top(now) + V3(0, 0.12, 0)
+		return top(now) + V3(0, 0.12 + 0.35 * hill(now, h + 0.15, free - 0.1, free, free + 0.12), 0)
 	end, 0.9)
 	k:look(h, "", 0)
-	k:pose(h + 0.2, h + 0.5, free - 0.05, free + 0.05, { shut = 0.8, ears = 0.6, tail = 0.4, beat = 0.25 })
+	k:pose(h + 0.2, h + 0.5, free - 0.05, free + 0.05, { shut = 0.8, ears = 0.6, tail = 0.4, beat = 0.25, arms = 0.8 })
 	k:curve(h + 0.4, free, "roll", function(now: number): number -- трясёт вместе с печкой
 		return 0.012 * sin(now * 38) * hill(now, h + 0.4, free - 0.1, free - 0.05, free)
 	end)
@@ -309,7 +311,7 @@ end
 -- Кому до трубы не дотянуться: топнул, печка подпрыгнула от испуга и высыпала бублики.
 local function stomp(k: any, b: any): any
 	local t = 0.7 * Craft.notice(k)
-	local go = Craft.near(k, t)
+	local go = if k.air then t else Craft.walk(k, t, max(Craft.room(k, 0, 0.25, 0.5), Craft.room(k, -0.1, -0.16, 0.1) + (if k.kind == "hop" then 0.07 * k.h else 0))) -- присядет: морда не должна сесть в печку
 	local z0 = k:last()[3]
 	local h
 	if k.kind == "hop" then
@@ -449,11 +451,17 @@ local function hydra(k: any, b: any): any
 	for i = 0, 2 do -- тянутся по очереди, средняя отдёргивается
 		local a = sit + 0.2 + i * 0.5
 		local name = if s > 0 then "noseBR" else "noseBL"
-		k:touch(name, a - 0.05, a + 0.24, a + 0.28, a + 0.5, function(): Vector3
-			return crown() + V3(0.05 * k.h * s, 0, 0)
-		end, 0.9)
+		local side, x = string.sub(name, 5), s
+		k:raw(function(now: number, out: { [string]: Vector3 }) -- вытянулась к бублику и щёлкнула зубами
+			local u = hill(now, a - 0.05, a + 0.22, a + 0.28, a + 0.5)
+			local jaw = -0.7 * hill(now, a, a + 0.16, a + 0.2, a + 0.26)
+			for part, v in { Neck = V3(0.26, 0.2 * x, -0.12 * x) * u, Neck2 = V3(0.2, 0.3 * x, -0.12 * x) * u, Head = V3(0.1, 0.5 * x, 0) * u, Jaw = V3(jaw, 0, 0) } do
+				local bone = if part == "Neck2" then "Neck" .. side .. "2" else part .. side
+				out[bone] = (out[bone] or V3(0, 0, 0)) + v
+			end
+		end)
 		k:cue(a + 0.24, "chomp", 0.6)
-		k:pose(a + 0.06, a + 0.22, a + 0.32, a + 0.5, { look = 0.4 * s, tilt = -0.3 * s, neck = 0.1, roll = 0.03 * s })
+		k:pose(a + 0.06, a + 0.22, a + 0.32, a + 0.5, { look = 0.4 * s, tilt = -0.3 * s, neck = 0.1 })
 		s = -s
 	end
 	for i, name in { "noseBL", "noseBR" } do
@@ -468,7 +476,14 @@ local function hydra(k: any, b: any): any
 				return b:tip(name)
 			end, p, z, 2 + 0.25 * k.h, now)) * A((now - p) * 8, 0, 0), nil
 		end)
-		k:touch(name, p + 0.15, z - 0.08, z + 0.05, z + 0.4, Craft.here(k) * (k:tip(name) + V3(0.05 * k.h * x, 0.16 * k.h, 0.02 * k.h)), 0.9)
+		local side = if x < 0 then "BL" else "BR"
+		k:raw(function(now: number, out: { [string]: Vector3 }) -- боковая задрала голову и раскрыла пасть
+			local u = hill(now, p + 0.05, p + 0.35, z - 0.03, z + 0.3)
+			local jaw = -0.6 * hill(now, p + 0.2, p + 0.45, z - 0.06, z + 0.02)
+			for name, v in { Neck = 0.18 * u, Head = 0.42 * u, Jaw = jaw } do
+				out[name .. side] = (out[name .. side] or V3(0, 0, 0)) + V3(v, 0, 0)
+			end
+		end)
 		k:cue(z, "chomp", 0.9)
 	end
 	k:pose(drop - 0.2, drop - 0.06, drop - 0.04, drop + 0.08, { neck = -0.18 })
@@ -545,7 +560,7 @@ return {
 		elseif k.s == "toxic_hydra" then
 			return hydra(k, b)
 		elseif k.big then
-			local plan = Craft.plan(k, "nose", V3(0, TOP, k:at(0, 0, 0).Z), 0.3)
+			local plan = Craft.best(k, { "nose", "chin", "low2" }, V3(0, TOP, k:at(0, 0, 0).Z), 0.3) -- у кого пасть шире печки, садится на трубу подбородком
 			return if plan.cost < 4 then plug(k, b, plan) else stomp(k, b)
 		end
 		return normal(k, b)
