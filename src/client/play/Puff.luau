@@ -717,7 +717,10 @@ local function king(k: any): any
 	local gate = Kit.face(k.info.spot.Rotation:Inverse() * V3(0, 0, 1))
 	local frame, turned, best
 	local from = if sits then p else V3()
-	for _, w in { 1, -1, 1.3, -1.3, 1.6, -1.6, 2, -2, 2.4, -2.4, 2.8, -2.8 } do
+	for _, w in { 1, -1, 1.3, -1.3, 1.6, -1.6, 2, -2, 2.4, -2.4, 2.8, -2.8, 0.85, -0.85 } do
+		if abs(w) < 1 and not k.tight then -- почти спиной к калитке встаёт, только если до другого места не успеть
+			break
+		end
 		local q = V3(o.c.X, 0, o.c.Z) + A(0, gate + w, 0) * V3(0, 0, far)
 		local cost = (q - from).Magnitude + 0.35 * h * abs(w)
 		local near = (q - from).Magnitude < 1.9 * k.body.speed and q.Magnitude < 1.7 * k.body.speed -- туда и домой успеет дойти
@@ -840,7 +843,7 @@ local function king(k: any): any
 	end
 	k:look(first + 0.3, "owner", 0.95)
 	k:pose(first + 0.3, first + 0.5, first + 0.75, first + 1.05, { tilt = 0.3 * dir, neck = 0.12, shut = 0.6, ears = -0.4 }) -- никто не видел?
-	k:finish(first + 0.5)
+	k:finish(first + (if k.tight then 0.36 else 0.5))
 	return Bow.done(k)
 end
 
