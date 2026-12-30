@@ -206,6 +206,15 @@ local function normal(k: any, b: any): any
 	return dry(k, b, off + 0.12)
 end
 
+-- В шерсти осталась вода: по дороге домой встряхнул головой ещё раз.
+local function drip(k: any, b: any, t: number)
+	Craft.wring(k, t, t + 0.6, 0.7)
+	k:cue(t + 0.12, "leaves", 0.45)
+	b:spray(t + 0.08, t + 0.42, 0.11, function()
+		return b:tip("brow")
+	end, 5, "water", { speed = 10 + 0.5 * k.h, spread = 90, size = 0.7 + 0.03 * k.h })
+end
+
 -- Йети чешет спину о душ, как медведь о сосну: повернулся задом, сел и откинулся, трётся и скребёт пузо, со шкуры валит снег. Душ не выдержал и окатил. Встряхнулся.
 local function yeti(k: any, b: any): any
 	local t = 0.15 * Craft.notice(k)
@@ -260,6 +269,7 @@ local function yeti(k: any, b: any): any
 		return b:tip("back")
 	end, 6, "snow", { speed = 10 + 0.5 * k.h, spread = 90 })
 	k:finish(k:go(on + 1.05, 0, 0.06 * k.h, pi * 0.6 * k.dir, 0.7)) -- отошёл от душа и только тогда разворачивается
+	drip(k, b, on + 2.05)
 	return Bow.done(k)
 end
 
@@ -316,6 +326,7 @@ local function kettle(k: any, b: any): any
 	end)
 	k:cue(down, "thud", 1)
 	k:finish(max(down + 0.2, Craft.back(k, down + 0.4 * quick)))
+	drip(k, b, max(down + 1.05, k.long - 1.3))
 	b:spray(down + 0.3, down + 0.9, 0.12, function()
 		return b:tip("brow")
 	end, 8, "water", { speed = 20, spread = 80, size = 1.3 })

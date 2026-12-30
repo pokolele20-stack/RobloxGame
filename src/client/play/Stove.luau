@@ -94,6 +94,15 @@ local function hot(k: any, b: any, t: number, chews: number): any
 	b:spray(t + 0.05, t + 0.75, 0.17, function()
 		return b:bite()
 	end, 3, "steam", { size = 0.7 + 0.03 * k.h, speed = 5 })
+	if k.big and (k.air or k.s == "yeti_king") then -- дожевал, а до конца ещё далеко: облизнулся
+		local bites = clamp(math.floor((k.long - t - 0.95) / (0.24 + 0.006 * k.h)), 1, chews)
+		local last = t + (bites - 0.5) * (0.24 + 0.006 * k.h)
+		local at = min(last + 0.9, k.long - 0.75)
+		if at > last + 0.45 then
+			b:lick(at - 0.25, at + 0.25)
+			k:cue(at, "chomp", 0.45)
+		end
+	end
 	return Ways.fed(k, b, t, chews)
 end
 
