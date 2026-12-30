@@ -1461,7 +1461,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 
 	-- Кости, которыми сцена двигает сама (хобот, щупальце, гребень): без пружин, чтобы удар попал в свою секунду.
 	if act and act.shut then -- двор: крылья лежат вдоль тела, раскрываются на главный миг. Плечо первым, концы за ним
-		local want = min(act.wide or 0, max(ease((o.spread - 0.5) / 0.4), ease((abs(o.beat) - 0.3) / 0.35), act.fling or 0, if #kind.Wing > 0 and tau and tau > -0.3 and tau < 1.05 then jump else 0))
+		local want = min(act.wide or 0, max(ease((o.spread - 0.5) / 0.4), ease((abs(o.beat) - (if #kind.Wing > 0 then 0.3 else 0.75)) / 0.35), act.fling or 0, if #kind.Wing > 0 and tau and tau > -0.3 and tau < 1.05 then jump else 0))
 		local open = act.open or {}
 		act.open = open
 		for i = 1, 4 do -- первый только сглаживает начало
