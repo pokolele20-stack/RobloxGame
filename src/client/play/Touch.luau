@@ -260,6 +260,47 @@ function Touch.perch(k: any, high: number, deep: number): (number, number, numbe
 	local y, far = rest(tilt)
 	return tilt, far, high - y + low(V3(tilt, 0, 0))
 end
+-- Парящий нагнулся к снегу: пока a..d, держит морду, туловище и лапы над ним, приподнимая всё тело.
+function Touch.aloft(k: any, a: number, d: number)
+	local body = {}
+	for _, name in { "^Head", "^Jaw", "^Body", "^Chest", "^Leg", "^Arm", "^Claw", "^Spine", "^Fluke" } do
+		table.insert(body, Touch.skin(k, nil, name))
+	end
+	local up, rate, seen = 0, 0, nil :: number?
+	local each, before = k.each, k.over
+	k.each = function(t: number)
+		if each then
+			each(t)
+		end
+		if seen and t > seen and t > a and t < d + 1 then
+			local y = 1e9
+			for _, s in body do
+				s.fresh()
+				for _, p in s.list do
+					y = min(y, p.Y)
+				end
+			end
+			-- Скорость подъёма меняется плавно, назад опускает только после d: иначе зверь дрожит.
+			local dt = min(t - seen, 0.05)
+			local want = if t > d then -2.5 * up elseif y < 0.4 then min(7 * (0.4 - y), 0.9 * k.h) else 0
+			rate += (want - rate) * min(1, 9 * dt)
+			up = max(0, up + rate * dt)
+		end
+		seen = t
+	end
+	k.over = function(t: number, p: any)
+		if before then
+			before(t, p)
+		end
+		if up > 0.001 and t > a then
+			p.at += V3(0, up, 0)
+		end
+	end
+end
+-- Низ головы и туловища при наклоне pitch, пока зверь стоит в покое.
+function Touch.keel(k: any, pitch: number): number
+	return min((under(k, "^Head"))(V3(pitch, 0, 0)), (under(k, "^Jaw"))(V3(pitch, 0, 0)))
+end
 function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (number) -> Vector3, foot: ((any, number, number, CFrame) -> Vector3?)?, lean: ((any, number) -> number)?, skin: string?, deep: number?): ((number) -> number, (number) -> CFrame)
 	local low, spin, pivot = under(k, skin)
 	do -- большому дальше ложиться: за то же время он падал бы рывком
@@ -274,8 +315,10 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 	-- Клубок и парящий на боку: форму прошлого кадра поворачиваем так, как туловище стоит сейчас, и находим её низ.
 	local shape: { Vector3 }, hip, turned = {}, 0, CFrame.identity
 	local stiff = if k.big then 420 else 900
-	local soft: { number }?, late = nil, 0 -- ход вверх и вниз сглажен пружиной: гранёный клубок не дёргается
-	local drop: (number, number) -> number
+	local fresh = true
+	local late: { number }? = nil -- вошёл посреди дела: первый кадр без шкуры, дальше место подходит к найденному плавно
+	local soft: { number }? = nil -- ход вверх и вниз сглажен пружиной: гранёный клубок не дёргается
+	local drop: (number, number, boolean?) -> number
 	if skin == "ball" then
 		local list = {}
 		local node = k.rig.nodes[k.rig.index.Body]
@@ -302,10 +345,10 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 				hip = here.Position.Y - root.Position.Y
 				turned = root.Rotation:Inverse() * here.Rotation * spin(turn(t - 1 / 60) * weight(t - 1 / 60)):Inverse()
 			end
+			fresh = root == nil
 			root = k.info.pet.at
 			if weight(t) > 0 then
-				late = 0
-				local to = drop(t, weight(t))
+				local to = drop(t, weight(t), true)
 				local s = soft or { to, 0, t }
 				local left = clamp(t - s[3], 0, 0.1)
 				while left > 0 do
@@ -316,22 +359,33 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 					left -= dt
 				end
 				s[3] = t
-				soft, late = s, (s[1] - to) * min(1, 4 * weight(t)) -- к концу поправка сходит на нет, иначе последний кадр скачет
+				soft = s
 			else
-				soft, late = nil, 0
+				soft = nil
 			end
 			k.info.pet.act.curled = if weight(t) > 0.3 then { "Tail" } else nil
 		end
 	end
-	function drop(t: number, w: number): number -- на сколько сдвинуть место, чтобы туловище легло
+	function drop(t: number, w: number, hard: boolean?): number -- на сколько сдвинуть место, чтобы туловище легло
 		if #shape == 0 then
-			return ((deep or 0) - low(turn(t) * w)) * w
+			local guess = ((deep or 0) - low(turn(t) * w)) * w
+			late = if skin == "ball" and fresh and w > 0 then { t, guess } else nil
+			return guess
 		end
 		local m, y = turned * spin(turn(t) * w), 1e9
 		for _, p in shape do
 			y = min(y, (m * p).Y)
 		end
-		return ((deep or 0) - hip - y) * w + late
+		local to = ((deep or 0) - hip - y) * w
+		if hard or not soft then
+			return to
+		end
+		if late and t < late[1] + 0.5 then
+			return late[2] + (to - late[2]) * Kit.ease((t - late[1]) / 0.5)
+		end
+		local s = soft :: { number }
+		local own = s[1] + s[2] * clamp(t - s[3], 0, 0.05) -- пружина шагнула в прошлом кадре, а нужно место в этом
+		return to + (own - to) * (if t < c then 1 else min(1, 4 * w)) -- к концу поправка сходит на нет, иначе последний кадр скачет
 	end
 	-- Стопы: по шкуре прошлого кадра видно, что ушло в опору. Стопа приподнимается, бедро поднимает туловище.
 	local heave, sole = 0, {} :: { [string]: number }
@@ -346,11 +400,15 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 				end
 			end
 		end
-		local function deepest(s: Skin): number
+		local function deepest(s: Skin, t: number): number
 			s.fresh()
 			local y = 0
 			for _, p in s.list do
-				y = max(y, k:top(p.X, p.Z) - p.Y)
+				local top = k:top(p.X, p.Z)
+				if top > 0.2 then -- вещь под весом осела, в мягкую (k.give) нога ещё и тонет
+					top = max(0, top - (if k.dip and not k.sunk then k.dip(p.X, p.Z, t) else 0) - (k.give or 0))
+				end
+				y = max(y, top - p.Y)
 			end
 			return y
 		end
@@ -364,7 +422,7 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 					local dt = min(t - seen, 0.05)
 					local thigh = 0
 					for i = 1, #parts do
-						local y = deepest(parts[i][1])
+						local y = deepest(parts[i][1], t)
 						if type(parts[i][2]) == "string" then
 							local name = parts[i][2]
 							sole[name] = clamp((sole[name] or 0) + (if y > 0.05 then min(30 * dt, 0.5) * y else -0.8 * dt), 0, 0.45 * k.len)
@@ -409,7 +467,7 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 				local rest = V3(p.X, p.Y + low(turn(t) * w) * w - heave * min(1, 3 * w), p.Z)
 				local to = if foot then foot(l, t, w, body(t)) else nil
 				local q = (if to then rest:Lerp(to, w) else rest) + V3(0, (sole[l.name] or 0) * w, 0)
-				return if skin == "ball" then V3(q.X, max(q.Y, k:top(q.X, q.Z) + 0.05 * k.len * w), q.Z) else q
+				return if skin == "ball" then V3(q.X, max(q.Y, k:top(q.X, q.Z) + (0.05 * w + 1.2 * w * (1 - w)) * k.len), q.Z) else q
 			end
 			local v = turn(b)
 			local tip = if lean then lean(l, (spin(v) * (l.h - pivot)).Y + pivot.Y - low(v)) else 0
@@ -591,6 +649,7 @@ local LOOK: { [string]: any } = {
 	spore = { color = Color3.fromHex("C9A6FF"), color2 = Color3.fromHex("FFC9DF"), size = 1.5, life = 0.75, speed = 9, smoke = true, spread = 55, gravity = 1 },
 	mist = { color = Color3.fromHex("FFC9DF"), color2 = Color3.fromHex("C9A6FF"), size = 0.6, life = 0.5, speed = 15, smoke = true, spread = 45, gravity = 3 },
 	straw = { color = Color3.fromHex("FFD873"), color2 = Color3.fromHex("E09A2B"), size = 0.6, life = 1.1, speed = 15, spread = 50, gravity = 24 },
+	sugar = { color = Color3.fromHex("FFD9EA"), color2 = Color3.new(1, 1, 1), size = 1, life = 0.8, speed = 12, smoke = true, spread = 80, gravity = 9 },
 	note = { color = Color3.fromHex("FFC53A"), color2 = Color3.fromHex("FF7DB8"), size = 0.6, life = 1, speed = 8, spread = 40, gravity = -4 },
 	spark = { color = Color3.fromHex("FFE27A"), color2 = Color3.fromHex("FFB81F"), size = 0.5, life = 0.4, speed = 20, spread = 80, gravity = 10 },
 }
@@ -711,6 +770,159 @@ function Touch.leaf(k: any, at: number, on: number, off: number, ahead: number)
 		end
 		drop()
 	end
+end
+
+-- Хвост спящего обёрнут вокруг тела кончиком к носу: главный признак сна. a..b обвивает, c..d отпускает, dir: куда повёрнута морда (знак look).
+-- Каждая кость смотрит вдоль дуги вокруг боков, дуга спускается от корня хвоста на опору. Короткий, жёсткий и летающий хвост не трогает; вернёт, куда повернуть морду (знак look), nil: не обвил.
+local AXES = { V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1) }
+function Touch.wrap(k: any, a: number, b: number, c: number, d: number, dir: number): number?
+	local rig = k.rig
+	if k.air or k.kind == "bird" or k.kind == "tent" then
+		return nil
+	end
+	local floor = under(k)(Vector3.zero) -- лежачий опустился на столько
+	local place = k:last() -- здесь он лежит
+	local spot = CF(place[2], place.y, place[3]) * CFrame.Angles(0, place.yaw, 0)
+	local own, down = hull(k.s), {} :: { [number]: number }
+	local roots = {}
+	for i, node in rig.nodes do -- цепочки хвоста: веер у волка, два хвоста у пантеры
+		if string.sub(node.name, 1, 4) == "Tail" then
+			local up = node.parent
+			if up and string.sub(rig.nodes[up].name, 1, 4) == "Tail" then
+				down[up] = down[up] or i
+			else
+				table.insert(roots, i)
+			end
+		end
+	end
+	local chains, names = {}, {}
+	for _, root in roots do
+		local chain, long, i = {}, 0, root :: number?
+		while i do
+			local node, next = rig.nodes[i], down[i]
+			local arm, thick = Vector3.zero, 0
+			if next then
+				arm = rig.nodes[next].home - node.home
+			end
+			for _, p in own[node.name] or {} do
+				local q = p * rig.scale
+				if not next and q.Magnitude > arm.Magnitude then
+					arm = q
+				end
+			end
+			local along = if arm.Magnitude > 0.01 then arm.Unit else V3(0, 0, 1)
+			for _, p in own[node.name] or {} do
+				local q = p * rig.scale
+				thick = max(thick, (q - along * q:Dot(along)).Magnitude)
+			end
+			long += arm.Magnitude
+			table.insert(chain, { name = node.name, arm = arm, thick = thick, home = node.home })
+			i = next
+		end
+		if #chain > 1 then
+			table.insert(chains, { chain = chain, long = long })
+		end
+	end
+	local bones: { any } = {}
+	local side = max(0.5 * k.body.w, 0.75 * k.foot.wide + 0.5 * k.foot.r)
+	local function solve(turn: number): { any }
+		local all = {}
+		for n, q in chains do
+			local cost, list = 0, {}
+			local root = q.chain[1].home
+			if q.long > 0.45 * (k.body.back + k.body.nose) * 0.6 then
+				local mid = 0.5 * (root.Z + k.foot.front)
+				local thick = 0
+				for _, x in q.chain do
+					thick = max(thick, 0.7 * min(x.thick, 0.16 * k.h))
+				end
+				local rx, rz = side + thick + 0.12 * (n - 1) * thick, max(1, root.Z - mid) + 0.3 * thick
+				local function over(w: number): Vector3
+					return V3(-turn * rx * sin(w), 0, mid + rz * math.cos(w))
+				end
+				local function arc(w: number): Vector3
+					local high = -1e9 -- лежит на том, что под ним: на краю гнезда, за краем спускается
+					for i = -2, 2 do
+						local p = spot * over(w + 0.22 * i)
+						high = max(high, floor + k:top(p.X, p.Z) - place.y)
+					end
+					local p = over(w)
+					return V3(p.X, root.Y + (high + thick * (0.9 + 0.1 * (n - 1)) - root.Y) * Kit.ease(w / 0.9), p.Z)
+				end
+				local w, joint, up = 0, root, CFrame.identity
+				for _, x in q.chain do
+					local len = x.arm.Magnitude
+					while w < 3 and (arc(w) - joint).Magnitude < len do
+						w += 0.04
+					end
+					local to = arc(w) - joint
+					-- Пружина не гнёт кость дальше 1,3 по каждой оси: ищу лучший из доступных углов, лишнего кручения не добираю.
+					local own2, best, aim, rise = Vector3.zero, 1e9, up:VectorToObjectSpace(to).Unit, up:VectorToObjectSpace(Vector3.yAxis)
+					local arm2 = x.arm.Unit
+					for _, step in { 0.8, 0.4, 0.2, 0.1, 0.05, 0.05 } do
+						for _ = 1, 3 do
+							local from = own2
+							for _, by in AXES do
+								for _, sign in { 1, -1 } do
+									local v = from + by * step * sign
+									if max(abs(v.X), abs(v.Y), abs(v.Z)) <= 1.22 then
+										local way = CFrame.fromEulerAnglesYXZ(v.X, v.Y, v.Z) * arm2
+										local bad = 1 - way:Dot(aim) + 0.01 * v:Dot(v) + 0.6 * max(0, (way - aim):Dot(rise)) -- мимо можно вбок, но не вверх
+										if bad < best - 1e-5 then
+											own2, best = v, bad
+										end
+									end
+								end
+							end
+						end
+					end
+					local world = up * CFrame.fromEulerAnglesYXZ(own2.X, own2.Y, own2.Z)
+					table.insert(list, { x.name, own2 })
+					cost += best
+					joint += world:VectorToWorldSpace(x.arm)
+					up = world
+				end
+			end
+			table.insert(all, { cost, list })
+		end
+		return all
+	end
+	-- Хвост, вылепленный изогнутым, ложится только в одну сторону: большинство решает, куда спит морда, упрямая цепочка огибает с другого бока.
+	local here, there, sum = solve(dir), solve(-dir), 0
+	for i, q in here do
+		sum += q[1] - there[i][1]
+	end
+	if sum > 0.25 then
+		here, there, dir = there, here, -dir
+	end
+	for i, q in here do
+		for _, x in (if q[1] - there[i][1] > 0.4 then there[i] else q)[2] do
+			table.insert(bones, x)
+		end
+	end
+	for _, q in bones do
+		table.insert(names, q[1])
+	end
+	if #bones == 0 then
+		return nil
+	end
+	k:raw(function(t: number, out: { [string]: Vector3 })
+		for i, q in bones do
+			local late = 0.05 * i / #bones
+			local w = Kit.hill(t, a + late, b + late, c + late, d + late)
+			if w > 0 then
+				out[q[1]] = (out[q[1]] or Vector3.zero) + q[2] * w
+			end
+		end
+	end)
+	local each = k.each
+	k.each = function(t: number)
+		if each then
+			each(t)
+		end
+		k.info.pet.act.curled = if t > b - 0.1 and t < c + 0.05 then names else nil -- пока сворачивает и разворачивает, снег отгибает как обычно
+	end
+	return dir
 end
 
 return Touch

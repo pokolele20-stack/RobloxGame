@@ -121,7 +121,7 @@ local function cube(hex, glow, round)
 			for _ = 1, #v do table.insert(out, string.pack("<i4i4i4i4", 0, 0, 0, 0)) end
 			for _ = 1, #v do table.insert(out, string.pack("<ffff", 1, 0, 0, 0)) end
 			table.insert(out, table.concat(f))
-			for _ = 1, #f do table.insert(out, string.pack("<BBBB", n // 65536, n // 256 % 256, n % 256, 0)) end
+			for _ = 1, #f do table.insert(out, string.pack("<BBBB", n // 65536, n // 256 % 256, n % 256, if glow then 1 else 0)) end
 			lab.write("out/lab/_ball_" .. hex .. ".mesh", table.concat(out))
 			solid[hex .. "o"] = lab.mesh("out/lab/_ball_" .. hex .. ".mesh")
 		end
@@ -140,11 +140,41 @@ local function cube(hex, glow, round)
 	end
 	return solid[hex]
 end
+local round = {}
+local function tube(hex) -- круг вдоль оси X, как цилиндр Roblox
+	if not round[hex] then
+		local N, out = 28, {}
+		table.insert(out, string.pack("<i4i4i4", 2 * N + 2, 4 * N, 0))
+		for i = 0, N - 1 do local a = 2 * math.pi * i / N for _, x in { 0.5, -0.5 } do table.insert(out, string.pack("<fff", x, 0.5 * math.cos(a), 0.5 * math.sin(a))) end end
+		for _, x in { 0.5, -0.5 } do table.insert(out, string.pack("<fff", x, 0, 0)) end
+		for _ = 1, 2 * N + 2 do table.insert(out, string.pack("<i4i4i4i4", 0, 0, 0, 0)) end
+		for _ = 1, 2 * N + 2 do table.insert(out, string.pack("<ffff", 1, 0, 0, 0)) end
+		for i = 0, N - 1 do
+			local a, b = 2 * i, 2 * ((i + 1) % N)
+			for _, q in { 2 * N, a, b, 2 * N + 1, b + 1, a + 1, a, a + 1, b, b, a + 1, b + 1 } do table.insert(out, string.pack("<i4", q)) end
+		end
+		local n = tonumber(hex, 16) :: number
+		for _ = 1, 12 * N do table.insert(out, string.pack("<BBBB", n // 65536, n // 256 % 256, n % 256, 0)) end
+		lab.write("out/lab/_tube_" .. hex .. ".mesh", table.concat(out))
+		round[hex] = lab.mesh("out/lab/_tube_" .. hex .. ".mesh")
+	end
+	return round[hex]
+end
 local function trinkets()
 	local n = 0
 	for _, p in Rig.root:GetChildren() do
+		if p.ClassName == "MeshPart" and p:GetAttribute("Whole") then -- двойник части вещи (Bits:twin)
+			n += 1 lab.rigid(100 + n, meshOf("decor_" .. WHAT .. "." .. p.Name).id, p.CFrame, p.Size / p:GetAttribute("Whole")) lab.draw(100 + n)
+			continue
+		elseif p.ClassName == "Part" and string.find(tostring(p.Shape), "Cylinder") then -- прозрачных сеток у листа нет: цвет смешан со снегом, круги друг в друге гуще
+			local many = 1
+			for _, q in Rig.root:GetChildren() do if q ~= p and string.find(tostring(q.Shape), "Cylinder") and q.Size.Y > p.Size.Y and (q.CFrame.Position - p.CFrame.Position).Magnitude < 1 then many += 1 end end
+			local a, c, w = 1 - (p.Transparency or 0) ^ many, p.Color, { R = 0.89, G = 0.922, B = 0.98 }
+			n += 1 lab.rigid(100 + n, tube(code({ R = w.R + (c.R - w.R) * a, G = w.G + (c.G - w.G) * a, B = w.B + (c.B - w.B) * a })), p.CFrame, p.Size) lab.draw(100 + n)
+			continue
+		end
 		if p.ClassName == "Part" and p.Size and p.Size.Magnitude > 0.01 and (p.Transparency or 0) < 0.9 then
-			if p:FindFirstChildOfClass("SpecialMesh") then n += 1 lab.rigid(100 + n, cube(code(p.Color), false, true), p.CFrame, p.Size) lab.draw(100 + n) elseif p.Shape then lab.dot(p.CFrame.Position, p.Size.X / 2, code(p.Color), 1 - (p.Transparency or 0)) else n += 1 lab.rigid(100 + n, cube(code(p.Color), string.find(tostring(p.Material), "Neon") ~= nil), p.CFrame, p.Size) lab.draw(100 + n) end
+			if p:FindFirstChildOfClass("SpecialMesh") then n += 1 lab.rigid(100 + n, cube(code(p.Color), string.find(tostring(p.Material), "Neon") ~= nil, true), p.CFrame, p.Size) lab.draw(100 + n) elseif p.Shape then lab.dot(p.CFrame.Position, p.Size.X / 2, code(p.Color), 1 - (p.Transparency or 0)) else n += 1 lab.rigid(100 + n, cube(code(p.Color), string.find(tostring(p.Material), "Neon") ~= nil), p.CFrame, p.Size) lab.draw(100 + n) end
 		end
 	end
 	for i, q in W.sparks do if q.tex and n < 90 then -- лист: пластинка, а не точка
@@ -300,7 +330,7 @@ local function measure(id, s, big, side, seed, opt)
 		end
 		-- Полёт: парабола одна и та же. Лапы оторвались без прыжка: висит.
 		if not fly then
-			if flying then
+			if flying and not act.hung then -- hung: держится зубами за вещь и качается с ней; что зубы на месте, меряет строка 6
 				air = air or { a = t, y = {} }
 				table.insert(air.y, at.Position.Y)
 			elseif air then
@@ -318,7 +348,7 @@ local function measure(id, s, big, side, seed, opt)
 				local seat = lab.hard(1, SOFTS(m))
 				lies = lies or seat ~= nil and seat.Y - FLOOR < 0.12
 			end
-			hang = if all > 0.3 and not flying and #legs > 0 and not lies then hang + 1 / HZ else 0
+			hang = if all > 0.3 and not flying and not act.hung and #legs > 0 and not lies then hang + 1 / HZ else 0
 			note("1 висит без прыжка", hang, 0.12, t, "")
 		end
 		-- Тело в вещи и в снегу.
@@ -355,15 +385,30 @@ local function measure(id, s, big, side, seed, opt)
 			for bone, v in reachs do if not now[bone] then note("6 не дотянулся", v, 0.45, t, bone) end end
 			reachs = now
 		end
-		-- Вещь тронулась: её касаются или коснулись только что (0,5 с), рядом чихнули или дунули, либо она на пружине и её ход только стихает.
+		-- Вещь тронулась: её касаются или коснулись только что (0,5 с), рядом чихнули, дунули или великан топнул рядом (стук от 1,4 и до вещи от лапы не дальше 6), либо она на пружине и её ход только стихает.
+		if pet.lick then -- язык сцены вещью мерить нечем: он не кость. Кончик у части вещи считается касанием
+			for _, p in item.pieces do
+				local q, half = p.part.CFrame:PointToObjectSpace(pet.lick), p.part.Size / 2
+				if math.max(math.abs(q.X) - half.X, math.abs(q.Y) - half.Y, math.abs(q.Z) - half.Z) < 0.6 then hand = t end
+			end
+		end
 		local speed, push = 0, t - hand < 0.5
 		for i, p in item.pieces do
 			local cf = p.part.CFrame
 			if where[i] then speed = math.max(speed, (cf.Position - where[i].Position).Magnitude * HZ + (cf.LookVector - where[i].LookVector).Magnitude * HZ) end
 			where[i] = cf
 		end
+		local near = 99 -- от вещи до ближайшей лапы, у безногого до пуза
+		if fly or #legs == 0 then for i = 1, n do near = math.min(near, (lab.gap(1, 10 + i))) end end
+		for _, l in legs do
+			local p = rig:node(l.l.bones[#l.l.bones]).Position
+			for _, q in item.pieces do
+				local e, half = q.part.CFrame:PointToObjectSpace(p), q.part.Size / 2
+				near = math.min(near, Vector3.new(math.max(0, math.abs(e.X) - half.X), math.max(0, math.abs(e.Y) - half.Y), math.max(0, math.abs(e.Z) - half.Z)).Magnitude)
+			end
+		end
 		for _, q in pet.doing and pet.doing.scene.cues or {} do
-			if (q[2] == "sneeze" or q[2] == "gust" or q[2] == "howl" or q[2] == "roar") and t - q[1] > -0.05 and t - q[1] < 0.5 then push = true end
+			if (q[2] == "sneeze" or q[2] == "gust" or q[2] == "howl" or q[2] == "roar" or q[2] == "thud" and (q[3] or 1) >= 1.4 and near < 6) and t - q[1] > -0.05 and t - q[1] < 0.5 then push = true end
 		end
 		local most = 0
 		for _, v in wave do most = math.max(most, v) end
@@ -561,6 +606,31 @@ elseif mode == "bone" then
 		for _, q in names do local n = pet.rig:node(q) local r0 for _, z in pet.rig.nodes do if z.name == q then r0 = z.rot end end local x,y,z = r0:ToOrientation() local p = pet.at:PointToObjectSpace(n.Position) local w = n.Position out ..= string.format(" | %s rot %.2f %.2f %.2f at %.2f %.2f %.2f h %.2f", q, x, y, z, p.X, p.Y, p.Z, w.Y-FLOOR) end
 		print(out)
 	end, table.clone(HOW))
+elseif mode == "beats" then -- ритм сцены: первое событие (звук или вещь тронулась), самая длинная пауза, последнее. beats вещь зверь размер [сторона]
+	for _, id in pick(Decor.order, WHAT) do
+		for i, s in pick(species, WHO) do
+			for _, big in if SIZE == "small" then { false } elseif SIZE == "grown" then { true } else { false, true } do
+				local marks, heard, was, over = {}, 0, {}, 0
+				run(id, s, big, num(5, 0), i % 5, function(t, pet, item, long)
+					over = long
+					if t < 0 or t > long then return end
+					local hit = false
+					for _, q in pet.doing and pet.doing.scene.cues or {} do
+						if t >= q[1] and t - q[1] < 1.01 / HZ and q[2] ~= "gust" then hit = true end
+					end
+					for j, p in item.pieces do
+						local cf = p.part.CFrame
+						if was[j] and (cf.Position - was[j].Position).Magnitude + (cf.LookVector - was[j].LookVector).Magnitude * p.part.Size.Magnitude / 4 > 1.2 / HZ then hit = true end
+						was[j] = cf
+					end
+					if hit then table.insert(marks, t) end
+				end, {})
+				local first, last, gap, at = marks[1] or 99, marks[#marks] or 0, 0, 0
+				for j = 2, #marks do if marks[j] - marks[j - 1] > gap then gap, at = marks[j] - marks[j - 1], marks[j - 1] end end
+				print(string.format("%s %-20s %-5s ст%d з%d  начало %.2f  пауза %.2f с %.2f  последнее %.2f из %.2f%s", id, s, if big then "вырос" else "", num(5, 0), i % 5, first, gap, at, last, over, if first > 1 or gap > 1.5 then "  <" else ""))
+			end
+		end
+	end
 elseif mode == "trace" then
 	run(WHAT, pick(species, WHO)[1], SIZE == "grown", num(5, 0), num(6, 0), function(t, pet, item)
 		t = real(t)
@@ -609,6 +679,13 @@ elseif mode == "strip" then
 				mid = thing + V3(0, math.max(body.tall, it.h) * 0.4, 0)
 				span = math.max(math.max(it.w, it.d) * 3.5 + body.nose + body.back, it.h * 1.6)
 			end
+			local gate = tonumber(string.match(view, "^g(%-?%d+)$")) -- g0: хозяин смотрит от калитки, g30: на 30 градусов правее
+			if gate then
+				local w = math.rad(gate)
+				dir = V3(math.sin(w), 0.45, math.cos(w))
+				mid = thing:Lerp(me, 0.4) * V3(1, 0, 1) + V3(0, math.max(body.tall, it.h) * 0.45, 0)
+				span = math.max(math.max(it.w, it.d) * 2.5 + body.nose + body.back, it.h * 1.6)
+			end
 			mid += V3(0, num(15, 0), 0) -- камера выше: кто прыгает, не срезан
 			cam = CFrame.lookAt(mid + dir.Unit * span * 1.55 * num(14, 1.25), mid)
 		end
@@ -618,6 +695,7 @@ elseif mode == "strip" then
 			mid = (pet.at * CFrame.new(0, body.tall * 0.42, 0)).Position
 			cam = CFrame.lookAt(mid + (Decor.at(item.t).Rotation * V3(math.sin(w), 0.36, -math.cos(w))).Unit * math.max(body.tall, body.nose + body.back) * 1.55 * num(14, 1.25), mid)
 		end
+		W.camera.CFrame = cam -- что повёрнуто к камере, на ленте повёрнуто к её камере
 		lab.draw(1)
 		for j = 1, #pieces(item, WHAT) do lab.draw(10 + j) end
 		trinkets()

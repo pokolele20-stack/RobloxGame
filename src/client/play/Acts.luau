@@ -670,6 +670,18 @@ function Acts.recoil(k: any, t: number, far: number): number
 	k:pose(t - 0.03, t + 0.1, stop - 0.05, stop + 0.25, { pitch = 0.16, neck = 0.2, lift = -0.05, ears = 0.8, jaw = -0.35, F = { 0, -0.3, 0 }, B = { 0, -0.25, 0 } })
 	return stop
 end
+-- Остаток времени от того же дела: стряхивает с себя то, что набралось (солома, снег, сахарная пудра), вслушивается и встряхивается ещё раз, слабее.
+function Acts.shed(k: any, a: number, z: number, what: string, count: number)
+	local n = max(1, math.floor((z - a) / 1.25 + 0.3))
+	local step, s = (z - a) / n, k:last()
+	for i = 0, n - 1 do
+		local at, power = a + i * step, 1 - 0.3 * i
+		k:move("shake", at + 0.15, min(0.95, step - 0.15), 0.9 * power)
+		k:pose(at, at + 0.12, at + 0.2, at + 0.5, { lift = -0.03, neck = -0.12, ears = -0.5 })
+		Touch.burst(k, at + 0.32, V3(s[2], 0.62 * k.h, s[3]), what, math.ceil(count * power), 1)
+		k:pose(at + 0.75 * step, at + 0.85 * step, at + 0.95 * step, at + 1.15 * step, { tilt = (if i % 2 == 0 then 0.3 else -0.3) * k.dir, neck = 0.1, ears = 0.6, tail = 0.4 })
+	end
+end
 -- Три касания по нарастающей: с ходу мордой, лапой посильнее, со всей силы. Первое к 0,8 с. loud: вещь слишком мелкая или до неё далеко, топает с места.
 -- on(i, секунда, сила): что ответила вещь. how: чем бить второй и третий раз. same: и первый раз тем же. Возвращает секунду третьего.
 function Acts.stomp(k: any, t: number, power: number): number
