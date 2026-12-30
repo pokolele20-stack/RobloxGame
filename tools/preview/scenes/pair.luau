@@ -644,6 +644,8 @@ else
 		stats.cruise = pace
 		do local old = Sim.new Sim.new = function(...) local r = old(...) r.d = t.from - 6.4 * pace r.from = r.d - 200 r.giantNext, r.wildNext = 0, 99 s = r return r end end
 		local good, done1 = arg[4] == "good", {}
+		local tail = (if table.find(arg, "phone") then "_phone" else "") .. (if table.find(arg, "ru") then "_ru" else "")
+		if table.find(arg, "gui") then Con.device = function() return if table.find(arg, "phone") then "touch" else "keys" end end
 		Con.read = function()
 			local w = s and s.drift
 			local steer = 0
@@ -677,17 +679,23 @@ else
 		local n, held3 = 0, nil
 		while s.d < t.to + (if table.find(arg, "foe") then 5 else 2.3) * pace and n < 1500 do
 			local was = s.lead
-			if n % 15 == 0 then wipe(t.to, t.to + 5 * pace) wipe(t.from - 3 * pace, t.from) end
+			if n % 15 == 0 and wipe then wipe(t.to, t.to + 5 * pace) wipe(t.from - 3 * pace, t.from) end
 			-- foe: глыба летит с самого раннего места, на пологом конце поворота.
 			local late = table.find(arg, "foe") and t.to - 0.4 * pace + 1
-			step(if late then s.d > late - 0.4 * pace else not table.find(arg, "bo") or (held3 or 0) > 66) n += 1 -- вся поимка в запись не влезает
+			-- stop: хранитель ловит сразу за дугой, раньше Sim не даёт.
+			local stop = table.find(arg, "stop") and s.d > t.to - 10
+			if stop then s.lead, s.ghost = -1, 0 end
+			step(if late then s.d > late - 0.4 * pace elseif table.find(arg, "stop") then stop else not table.find(arg, "bo") or (held3 or 0) > 66) n += 1 -- вся поимка в запись не влезает
 			if not late then s.foeAt = nil elseif s.d < late - 20 then s.foeId, s.foeAt, s.foeSet = 2, late, true end
 			-- bo: хранитель ловит прямо перед поворотом, и Большой Бо выезжает уже в нём.
 			if s.revives > 0 then held3 += 1 if held3 > 330 then break end end
 			if table.find(arg, "bo") and s.revives == 0 then
 				if s.caught then held3 = (held3 or 0) + 1 if held3 == 80 then RunView.revive() end
 				elseif s.d > t.from - 2.6 * s.v then s.lead, s.ghost = -1, 0 else s.lead = 40 end
+			elseif stop then if s.caught then held3 = (held3 or 0) + 1 if held3 > 110 then break end end
 			else s.lead = 150 end
+			-- gui: shoot.sh pair:turn_1_husky_good_gui[_phone][_ru]: подсказка перед поворотом.
+			if table.find(arg, "gui") and s.d > t.from - 0.5 * pace then shot("turn_tip" .. tail) return done() end
 			if table.find(arg, "log") then
 				local party, tube = party3(), Rig.root:FindFirstChild("hill_tube2")
 				local _, py = party.frame:ToEulerAnglesYXZ()

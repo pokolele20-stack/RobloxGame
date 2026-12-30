@@ -55,6 +55,24 @@ local function ride(seed, t, how)
 	end
 	return got, least, s.t - start, s.coinCount
 end
+-- Хранитель вплотную всю дорогу: сани не останавливаются внутри дуги, даже с учётом того, сколько ещё проедут после хватки.
+local close = { 1e9, 1e9 }
+for i, one in all do
+	if i % 3 ~= 0 then continue end
+	local seed, t = one[1], one[2]
+	for _, start in { t.from - 5 * Balance.paceAt(t.from), t.from - 1.9 * Balance.paceAt(t.from), t.from - 20, t.from + t.arc } do
+		local pace = Balance.paceAt(t.from)
+		local s = Sim.new(seed, { cruise = pace, force = pace * 2, nitro = 2, magnet = 4, shields = 0, train = 1 }, false, { 1, 2, 3, 4, 5, 6, 7, 8 }, t.zone, nil, true)
+		s.d, s.v, s.giantNext, s.wildNext, s.zone, s.ghost, s.grace = start, pace, 0, 99, t.zone, 0, 0
+		while s.d < t.to + 3 * pace and not s.caught do s.lead = -5 Sim.step(s, 1 / 60, { steer = 0, jump = false, nitro = false }) end
+		if s.caught then
+			local rest = s.d + Sim.skid(s)
+			check(rest < t.from or s.d > t.to, `остановка в дуге {seed} {s.d - t.from}`)
+			if rest < t.from then close[1] = math.min(close[1], (t.from - rest) / pace) else close[2] = math.min(close[2], s.d - t.to) end
+		end
+	end
+end
+print("остановка хранителем: до дуги не ближе", math.round(close[1] * 100) / 100, "с, после неё не ближе", math.round(close[2]), "studs")
 local sum = {}
 for i, one in all do
 	if i % 3 ~= 0 then continue end
