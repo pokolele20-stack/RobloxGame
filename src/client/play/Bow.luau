@@ -490,8 +490,11 @@ local function hint(k: any)
 				local u = s - t
 				if u > 0 and u < 0.36 then
 					local size = 0.9 + 0.02 * k.h
-					local own = part or Make.part(Vector3.new(1, 0.8, 1) * size, CFrame.identity, Color3.new(1, 1, 1), Rig.root)
-					part = own
+					if not part then
+						part = Make.part(Vector3.new(1.1, 0.9, 1.1) * size, CFrame.identity, Color3.new(1, 1, 1), Rig.root)
+						Instance.new("SpecialMesh", part).MeshType = Enum.MeshType.Sphere -- ком, а не кубик
+					end
+					local own = part :: Part
 					own.CFrame = k.info.pet.act.base * k.info.spot * CFrame.new(q.at + Vector3.new(0, 0.4 * size + 60 * u * u, 0)) * A(3 * u, 0, 5 * u)
 					return
 				end
