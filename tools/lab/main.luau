@@ -29,7 +29,7 @@ local function stance(t, body, side)
 	return o.x + ux * d, o.z + uz * d, a, o.x, o.z
 end
 local mesh = {}
-local function meshOf(name) local m = mesh[name] if not m then local id, bones = lab.mesh("out/lab/" .. name .. ".mesh") m = { id = id, bones = bones, at = {} } for i, b in bones do m.at[b] = i end mesh[name] = m end return m end
+local function meshOf(name) local m = mesh[name] if not m then local id, bones = lab.mesh("out/lab/" .. name .. ".mesh") m = { id = id, name = name, bones = bones, at = {} } for i, b in bones do m.at[b] = i end mesh[name] = m end return m end
 
 -- Один прогон. eye(t, pet, items, c) зовётся каждый кадр.
 local function run(id, s, big, side, seed, eye, opt)
@@ -158,7 +158,8 @@ end
 -- Усы, удочка, хвост, хобот, грива, щупальца: мягкие, ложатся на снег и уходят в него. Лапы, тело, голова: твёрдые, норма прежняя.
 local LIST = { "Whisk", "Rod", "Tail", "Mane", "Beard", "Feel", "Tent", "Trunk", "Hair", "Fringe" }
 function SOFTY(name) for _, q in LIST do if string.sub(name, 1, #q) == q then return true end end return false end
-function SOFTS(m) if not m.soft then m.soft = {} for i, b in m.bones do m.soft[i] = SOFTY(b) end end return m.soft end
+local FUR = { yeti_king = { ArmL2 = true, ArmR2 = true } } -- у него с локтя свисает шерсть до самого снега: сам локоть на половине роста
+function SOFTS(m) if not m.soft then m.soft = {} for i, b in m.bones do m.soft[i] = SOFTY(b) or (FUR[m.name] or {})[b] == true end end return m.soft end
 local function measure(id, s, big, side, seed, opt)
 	opt = opt or {}
 	opt.rest = {}
@@ -336,7 +337,7 @@ local function measure(id, s, big, side, seed, opt)
 			if low then
 				local name, deep = m.bones[b], FLOOR - low.Y
 				if t < 0 then base = math.max(base, deep) end -- и в покое стелется по снегу
-				if SOFTY(name) then note("4 мягкое в снегу", deep - math.max(0, base), 0.35 + 0.06 * h, t, name) local at, own = lab.hard(1, SOFTS(m)) deep, name = if at then FLOOR - at.Y else 0, if own then m.bones[own] else "" end
+				if SOFTS(m)[b] then note("4 мягкое в снегу", deep - math.max(0, base), 0.35 + 0.06 * h, t, name) local at, own = lab.hard(1, SOFTS(m)) deep, name = if at then FLOOR - at.Y else 0, if own then m.bones[own] else "" end
 				note("4 под снегом", deep, 0.35, t, name)
 			end
 		end

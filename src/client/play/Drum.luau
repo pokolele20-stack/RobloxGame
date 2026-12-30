@@ -224,7 +224,7 @@ end
 -- Проба и удар у каждого тела свои: лапы, лоб, хобот и нога, хвост, клюв и нога.
 type Push = { at: number, press: number, amp: number, slow: boolean }
 local WAY: { [string]: { string } } = { paw = { "paw", "slam" }, hand = { "paw", "slam" }, hoof = { "paw", "brow" }, heavy = { "nose", "stomp" }, low = { "nose", "slam" }, bird = { "nose", "stomp" }, hop = { "paw", "stomp" } }
-local OWN: { [string]: { string } } = { frost_mammoth = { "trunk", "stomp" }, candy_baku = { "nose", "slam" }, toxic_hydra = { "paw", "slam" }, void_tarasque = { "paw", "slam" }, grove_tortoise = { "nose", "stomp" }, lava_babirusa = { "nose", "slam" } }
+local OWN: { [string]: { string } } = { frost_mammoth = { "trunk", "trunk" }, candy_baku = { "nose", "slam" }, toxic_hydra = { "paw", "slam" }, void_tarasque = { "paw", "slam" }, grove_tortoise = { "nose", "stomp" }, lava_babirusa = { "nose", "slam" } }
 local function giant(k: any): any
 	local c = k:at(0, 0, 0)
 	local way = OWN[k.s] or WAY[k.kind] or WAY.paw
@@ -275,7 +275,10 @@ local function giant(k: any): any
 	local probe: Push = { at = t + big + 0.1, press = 0.42, amp = 0.75, slow = true }
 	if quick then
 		k:pose(t - 0.1, t + 0.2, t + 0.25, t + 0.5, { neck = -0.12, tilt = 0.2 * k.dir, ears = 0.3 })
-		t += 0.25
+		if first == "trunk" then -- на ходу дотянулся и обнюхал
+			k:touch("trunk", t - 0.4, t, t + 0.15, t + 0.45, V3(0, TOP + 0.05, near), 0.9)
+		end
+		t += if k.kind == "heavy" then 0.45 else 0.25 -- тяжёлый сперва доставит задние ноги
 	else
 	table.insert(list, probe)
 	local free = probe.at + probe.press + 0.05
@@ -331,6 +334,19 @@ local function giant(k: any): any
 		legs(false, 1.5 * k.len)
 		k:rear(t, blow.at - 0.3, blow.at, if #k.legs > 2 then 0.5 else 0.12, own)
 		k:pose(t, blow.at - 0.22, blow.at - 0.15, blow.at, { neck = 0.2, ears = 0.6, roll = -0.06 * k.dir, jaw = -0.3 })
+	elseif last == "trunk" then -- на дыбах хобот взлетает над головой и хлещет по шкуре, когда передние упали на снег
+		k:rear(t, blow.at - 0.3, blow.at - 0.04, 0.45)
+		k:pose(t, blow.at - 0.22, blow.at - 0.15, blow.at, { neck = 0.2, ears = 0.6, jaw = -0.5 })
+		k:raw(function(now: number, out: { [string]: Vector3 })
+			for i = 1, 5 do
+				local late = 0.02 * i
+				out[`Trunk{i}`] = (out[`Trunk{i}`] or V3()) + V3(Kit.hill(now, t + 0.1 + late, blow.at - 0.34 + late, blow.at - 0.22 + late, blow.at - 0.04 + late) * (if i == 1 then 0.95 else 0.42), 0, 0)
+			end
+		end)
+		k:touch("trunk", blow.at - 0.18, blow.at, up + 0.12, up + 0.3, function(now: number): Vector3
+			return under(0, near, blow, 0.2 * k.h)(now) + V3(0, 0.02 * k.h, 0) -- хобот толстый
+		end, 0.9)
+		k:cue(blow.at - 0.45, "trumpet", 0.5)
 	elseif last == "brow" then
 		k:rear(t, blow.at - 0.3, blow.at - 0.03, 0.45)
 		k:pose(t, blow.at - 0.24, blow.at - 0.16, blow.at - 0.01, { slide = 0.05, neck = 0.3, ears = -0.7 })
