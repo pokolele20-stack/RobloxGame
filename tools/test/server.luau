@@ -49,6 +49,7 @@ require(LF.Codes).Init(Secrets.Codes)
 local Eggs, PetData, Sleds, Steps = require(RS.Shared.Eggs), require(RS.Shared.PetData), require(RS.Shared.Balance).sledList, require(RS.Shared.Journey)
 require(LF.DailyRewards).Init(Config.Daily)
 for _, n in { "Profile", "DailyQuests", "Pets", "Runs", "Progress", "Drill", "Duels", "Snow", "Events", "Store", "Journey", "Merchant", "Admin", "Places", "Trek" } do require(G[n]).Init() end
+workspace:SetAttribute("YetiEvent", 0) -- событие идёт по настоящим часам: иначе раз в несколько прогонов в заезде лишнее яйцо
 
 local P, Balance, Track = require(G.Profile), require(RS.Shared.Balance), require(RS.Shared.Track)
 local player = Instance.new("Folder")
@@ -62,6 +63,7 @@ PlayerData.Get = function(p) return people[p] end
 PlayerData.MarkDirty = function() end
 local data = profile.Data.Game
 P.starter(player, data)
+require(LF.Policy).CanBuyPaidRandom = function() return not people.barred end
 local function call(name, ...)
 	local spec = calls[name]
 	clock += 1 -- общий лимит запросов: проверка нажимает раз в секунду
@@ -127,7 +129,7 @@ check("финиш погони: 100 монет и яйцо", r.ok and r.data.coi
 check("первое яйцо через 5 секунд", data.Nests[1].at - os.time() <= 5)
 r = call("Nest.Open", 1) check("рано открыть нельзя", r.code == "TooEarly", r.code)
 data.Nests[1].at = 0
-r = call("Nest.Open", 1) check("первое яйцо — мархур", r.ok and r.data.s == "snow_markhor", r.ok and (r.data.s .. ":" .. r.data.m) or r.code)
+r = call("Nest.Open", 1) check("первое яйцо не ниже редкого", r.ok and table.find({ "snow_markhor", "frost_narwhal", "frost_mammoth" }, r.data.s), r.ok and (r.data.s .. ":" .. r.data.m) or r.code)
 check("путь каюра двинулся", data.Journey.Step == 2 and pushes.Journey ~= nil, data.Journey.Step)
 r = call("Nest.Skip", 1) check("skip", r.ok, r.code)
 -- обычный заезд с подделкой результата
@@ -151,6 +153,9 @@ r = call("Sled.Buy", "sled_yeti") check("трон без шерсти не ку�
 Inventory.Add(player, "tuft", 5, { force = true })
 r = call("Sled.Buy", "sled_yeti") check("трон йети за шерсть, сила от нарт", r.ok and data.Sled == "sled_yeti" and P.runStats(player, data).basket == 2, r.code)
 r = call("Sled.Wear", "sled_aurora") check("чужие сани не надеть", r.code == "NotOwned", r.code)
+people.barred = true
+r = call("Trade.Buy", 1) check("где случайное за деньги запрещено, яйцо у торговца не купить", r.code == "Restricted", r.code)
+people.barred = nil
 r = call("Trade.Buy", 3) check("торговец продал лакомства", r.ok and r.data.item == "treat", r.code)
 call("Trade.Buy", 3) call("Trade.Buy", 3)
 r = call("Trade.Buy", 3) check("товар кончился", r.code == "SoldOut", r.code)
@@ -209,7 +214,7 @@ do
 	r = finish(last)
 	check("честный заезд: расстояние с сервера, покупки посреди дороги его не меняют", r.ok and r.data.distance == math.floor(s.d) and data.Best >= r.data.distance and data.Runs == runs + 1, r.ok and r.data.distance or r.code)
 	check("ушедший зверь запомнен для лассо", r.ok and r.data.lost_pet == wild[1].pet, r.ok and tostring(r.data.lost_pet) or r.code)
-	check("яйца только подобранные, по корзине", r.ok and #r.data.eggs == math.min(#s.eggs, P.runStats(player, data).basket) and r.data.lost == #s.eggs - #r.data.eggs, `{#s.eggs}`)
+	check("яйца только подобранные, по корзине", r.ok and #r.data.eggs == math.min(#s.eggs, P.runStats(player, data).basket) and r.data.lost == #s.eggs - #r.data.eggs, `{#s.eggs} сервер {#r.data.eggs} {r.data.lost} корзина {P.runStats(player, data).basket}`)
 	check("честный заезд без сигналов", heat() == "нет", heat())
 	check("в заезде копится тренировка, после него нет", not Runs.isRunning(player) and not Runs.isRiding(player))
 

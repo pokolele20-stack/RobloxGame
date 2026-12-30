@@ -151,11 +151,11 @@ function simulate(who, seed, hours, pass, log)
 			local ready = nil
 			for i, nest in nests do if nest.at <= clock() then ready = i break end end
 			if not ready then return end
-			local egg = Eggs.eggs[table.remove(nests, ready).id]
+			local egg = Eggs.of(table.remove(nests, ready).id, Zones.indexAt(best))
 			local least = 0
 			if egg.zone > 0 then for k, row in Balance.PITY do pity[k] += 1 if pity[k] >= row.every then least = math.max(least, row.rarity) end end end
 			local first = hatched == 0
-			local id = if first then "snow_markhor" else Eggs.species(egg, luck(), math.random(), least)
+			local id = if first then Eggs.first(math.random()) else Eggs.species(egg, luck(), math.random(), least)
 			if egg.zone > 0 then for k, row in Balance.PITY do if PetData.pets[id].rarity >= row.rarity then pity[k] = 0 end end end
 			hatched += 1
 			table.insert(hatchAt, t)

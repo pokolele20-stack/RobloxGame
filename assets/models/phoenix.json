@@ -2,6 +2,7 @@
  "id": "phoenix",
  "skin": true,
  "assetId": 112746009230035,
+ "mark": "8e36bd06a0bf",
  "tris": 10110,
  "size": [
   21.41,
@@ -271,17 +272,6 @@
    ]
   }
  },
- "slots": {
-  "Main": "#c4202c",
-  "Deep": "#7d1230",
-  "Orange": "#ff6a1c",
-  "Gold": "#ffb224",
-  "Beak": "#ffc93c",
-  "Dark": "#2a0c1a",
-  "Glow": "#ffd23a",
-  "GlowEye": "#7dfcff"
- },
- "mark": "dfd46f6aa95d",
  "feet": {
   "LegBL": [
    2.23,
@@ -1448,5 +1438,15 @@
    1.65,
    0.85
   ]
+ },
+ "slots": {
+  "Main": "#c4202c",
+  "Deep": "#7d1230",
+  "Orange": "#ff6a1c",
+  "Gold": "#ffb224",
+  "Beak": "#ffc93c",
+  "Dark": "#2a0c1a",
+  "Glow": "#ffd23a",
+  "GlowEye": "#7dfcff"
  }
 }
