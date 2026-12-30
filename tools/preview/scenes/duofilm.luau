@@ -2,6 +2,28 @@
 -- Камера это числа через запятую (глаз, точка, угол): для примерки, каждая строкой кадров. shake: сцена, сколько замерить кадров.
 local arg = string.split("--ARG", ":")
 local Film = mod("DuoFilm")
+if arg[1] == "cost" then -- сколько стоит сборка и кадр каждой сцены, мс
+	local out, all = {}, 0
+	for _, name in { "invite", "throw", "bat", "swap", "save" } do
+		local view = Instance.new("ViewportFrame") view.Parent = env.gui
+		local a, longest, last = os.clock(), 0, os.clock()
+		local film = Film.new(name, view, function() local now = os.clock() longest = math.max(longest, now - last) last = now end)
+		local built = os.clock() - a
+		local t0 = os.clock()
+		for i = 1, 600 do film:step(i / 60) end
+		local each = (os.clock() - t0) / 600 * 1000
+		all += each
+		local parts, tris = 0, 0
+		for _, p in view:GetDescendants() do if p:IsA("BasePart") then parts += 1 end end
+		local bones = 0 for _, b in film.beasts do bones += #b.bones end
+		table.insert(out, string.format("%s сборка %.1f, самый долгий кусок %.1f, кадр %.3f, деталей %d, костей %d", name, built * 1000, longest * 1000, each, parts, bones))
+	end
+	local rig = mod("Rig").new("yeti_king") rig.direct = true
+	local Animator = mod("Animator")
+	local t0 = os.clock()
+	for i = 1, 300 do Animator.step(rig, 1 / 60, CFrame.new(0, 0, -i), "run", 60) end
+	error("COST " .. table.concat(out, " | ") .. string.format(" | все пять %.3f | живой хранитель %.3f", all, (os.clock() - t0) / 300 * 1000))
+end
 local from, by, count, cols = tonumber(arg[2]) or 0, tonumber(arg[3]) or 12, tonumber(arg[4]) or 10, tonumber(arg[5]) or 5
 local W, H = 340, 189
 local cams = {}
