@@ -45,7 +45,7 @@ local function alive(k: any, b: any, o: any): ((number, Vector3) -> Vector3, (nu
 		end
 	end
 	for _, q in hugs do
-		k:cue(q.from, "gust", 0.2)
+		k:cue(q.from - 0.2, "gust", 0.2)
 	end
 	return Doll.new(k, b, o)
 end
@@ -90,15 +90,15 @@ function SCENE.paw(k, b)
 	local t = 0.6 * Craft.notice(k)
 	local m = Craft.bump(k, t, { y = 3, top = 5, ways = { "nose" }, hold = 0.06, depth = -0.15, soft = 0.3 })
 	local turn = m.hit + 0.45
-	local plan = Craft.best(k, { "nose" }, V3(0, 3.4, k:at(0, 0, 0).Z + 2.05), 0.3)
+	local plan = Craft.best(k, { "nose" }, V3(0, 3.4, k:at(0, 0, 0).Z + 2.3), 0.3)
 	Craft.aside(k, m.free + 0.03, 0.8, 0.05)
 	local hug = max(turn + 0.95, k:last()[1] + 0.35)
 	hug = max(hug, Craft.come(k, hug - 0.35, plan, 0.35))
 	local off = hug + 1.35
 	local where = alive(k, b, { from = m.hit, turn = turn, hits = { { m.hit, 0.7 } }, wave = { { turn + 0.2, turn + 0.75 } }, hug = { { from = hug, to = off, pat = 0.4 } }, lean = function(now: number): (Vector3, number)
-		return TOWARD, 0.2 * hill(now, hug - 0.05, hug + 0.25, off, off + 0.35)
+		return TOWARD, 0.12 * hill(now, hug - 0.05, hug + 0.25, off, off + 0.35)
 	end, hops = { { off + 0.45, 1 } } })
-	Craft.lay(k, plan.point, plan, hug - 0.35, hug, off, off + 0.3, V3(0, 3.6, k:at(0, 0, 0).Z + 2.05), 1.2)
+	Craft.lay(k, plan.point, plan, hug - 0.35, hug, off, off + 0.3, V3(0, 3.6, k:at(0, 0, 0).Z + 2.3), 1.2)
 	ouch(k, m.hit + 0.02)
 	k:cue(m.hit, "peck", 0.9)
 	pins(k, b, m.hit, hug + 0.75, function()
@@ -287,7 +287,7 @@ function SCENE.low(k, b)
 	end
 	local open = go + 0.1
 	local think = open + (if own then 0.55 else 1)
-	local face = V3(0, clamp(0.62 * k.h, 2.2, 4.2), c.Z + (if k.s == "yeti_king" then 2.8 else 2))
+	local face = V3(0, clamp(0.62 * k.h, 2.2, 4.2), c.Z + (if k.s == "yeti_king" then 3.1 else 2.3))
 	local plan = Craft.best(k, { "nose" }, face, 0.3)
 	local h = Craft.come(k, think, plan, 0.45)
 	local calm = Craft.calm(k)
@@ -296,7 +296,7 @@ function SCENE.low(k, b)
 		k:wait(off)
 	end
 	local where = alive(k, b, { from = t, turn = go - 0.1, wave = { { open, think } }, hug = { { from = h, to = off, pat = 0.42 } }, lean = function(now: number): (Vector3, number)
-		return TOWARD, 0.22 * hill(now, h, h + 0.22, off, off + 0.35)
+		return TOWARD, 0.13 * hill(now, h, h + 0.22, off, off + 0.35)
 	end, squash = function(now: number): number
 		return 0.12 * hill(now, h, h + 0.15, h + 0.3, h + 0.5) + (if own then 0.05 * sin((now - h) * 12) * hill(now, h + 0.4, h + 0.6, off - 0.2, off) else 0)
 	end, hops = { { off + 0.4, 1.1 } } })
@@ -556,7 +556,7 @@ end
 local function splinter(k: any, b: any): any
 	local t = 0.5 * Craft.notice(k)
 	local snout = if k:has("trunk") then "trunk" else "nose"
-	local m = Craft.bump(k, t, { y = 2.4, top = 6, ways = { snout }, hold = 0.06, depth = -0.15, soft = 0.3 })
+	local m = Craft.bump(k, t, { y = if snout == "trunk" then 2.4 else 3.6, top = 6, ways = { snout }, hold = 0.06, depth = -0.15, soft = 0.3 })
 	local c = k:at(0, 0, 0)
 	local turn = m.hit + 0.5
 	local grab = V3(0, 5.6, c.Z + 3.6)
@@ -723,7 +723,7 @@ end
 local function cling(k: any, b: any): any
 	local t = 0.6 * Craft.notice(k)
 	local c = k:at(0, 0, 0)
-	local face = V3(0, clamp(0.62 * k.h, 2.4, 4.4), c.Z + (if k.s == "yeti_king" then 2.8 else 2))
+	local face = V3(0, clamp(0.62 * k.h, 2.4, 4.4), c.Z + (if k.s == "yeti_king" then 3.1 else 2.3))
 	local plan = Craft.best(k, { "nose" }, face, 0.3)
 	local h = max(t + 0.5, Craft.come(k, t, plan, 0.42))
 	local tug = h + 0.8

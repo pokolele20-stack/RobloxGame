@@ -173,10 +173,17 @@ function Craft.plan(k: any, point: string, goal: Vector3, soft: number?, most: n
 		local tz = back.Z + sa * (tip.Y - back.Y) + ca * (tip.Z - back.Z)
 		for low = 0, if air or #k.legs > 4 then 0 elseif #k.legs == 2 then 4 else 2 do -- насколько присел
 			local squat = -0.05 * low * k.h
+			local crush = 0 -- нога короче складки не станет: ниже этого стопа уходит под снег
+			if not air then
+				for _, l in k.legs do
+					local down = l.h.Y - (back.Y + ca * (l.h.Y - back.Y) - sa * (l.h.Z - back.Z) + squat)
+					crush = max(crush, down - 0.75 * l.room)
+				end
+			end
 			for step = if (soft or 0) >= 9 then -14 else -5, if air then -3 else 11 do
 				local z = if air then goal.Z - tz + (step + 4) * 0.07 * k.h else step * 0.05 * k.h
 				local y = if air then clamp(goal.Y - hang - ty, sag - hang - floorY + 0.1 + 0.05 * k.h, 0.9 * k.h) else squat
-				local v = 1.6 * abs(a) + (if air then 0.1 elseif k.kind == "hop" then 1 else 0.4) * abs(z) / k.h + 0.12 * low
+				local v = 14 * crush + 1.6 * abs(a) + (if air then 0.1 elseif k.kind == "hop" then 1 else 0.4) * abs(z) / k.h + 0.12 * low
 				if v >= cost or not air and V3(0, goal.Y - y - ty, goal.Z - z - tz).Magnitude > 1.6 * long then
 					continue
 				end
