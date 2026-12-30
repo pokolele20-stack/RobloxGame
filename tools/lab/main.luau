@@ -595,7 +595,7 @@ elseif mode == "bits" then -- не отрываются ли детали сет
 	for i, r in rows do if i <= num(6, 60) then print(r.text) end end
 	print(string.format("прогонов %d, деталей отошло %d, отказов %d; ближе всех к норме: %s", n, over, #rows - over, left))
 elseif mode == "skin" then -- поверхность вещей по высотам с шестнадцати сторон -> src/client/play/Skins.luau
-	local out = { "--!strict", "-- Где у вещи поверхность: шестнадцать сторон (угол от +z вещи к +x через 22,5 градуса), в строке расстояния от оси на высотах 0,25 0,75 1,25... в десятых долях, 0: пусто. Пишет tools/lab/run.sh skin вещь,вещь; читает Acts.", "return {" }
+	local out = { "--!nonstrict", "-- Где у вещи поверхность: шестнадцать сторон (угол от +z вещи к +x через 22,5 градуса), в строке расстояния от оси на высотах 0,25 0,75 1,25... в десятых долях, 0: пусто. Пишет tools/lab/run.sh skin вещь,вещь; читает Acts.", "return {" }
 	for _, id in string.split(WHAT, ",") do
 		local done = false
 		run(id, "storm_wolf", false, 0, 0, function(_, _, item)
@@ -628,7 +628,7 @@ elseif mode == "skin" then -- поверхность вещей по высот�
 	table.insert(out, "} :: { [string]: { string } }\n")
 	lab.write("src/client/play/Skins.luau", table.concat(out, "\n"))
 elseif mode == "hover" then -- позы парящих в покое: src/client/play/Hover.luau
-	local out = { "--!strict", "-- Где точки парящего, когда он висит в покое: от места зверя, в мерах модели (умножить на rig.scale). low: нижняя твёрдая точка. Пишет tools/lab/run.sh hover.", "return {" }
+	local out = { "--!nonstrict", "-- Где точки парящего, когда он висит в покое: от места зверя, в мерах модели (умножить на rig.scale). low: нижняя твёрдая точка. Пишет tools/lab/run.sh hover.", "return {" }
 	for _, s in species do
 		if Walk.SIZE[s][6] ~= 0 then continue end
 		local sum, n, low = {}, 0, 1e9

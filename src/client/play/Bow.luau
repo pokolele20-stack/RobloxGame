@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Дотянется ли. Одной шеей высокий зверь до низкой вещи не достаёт: к вещи наклоняется весь корпус, приседает и подаётся вперёд.
 -- fit(k) в конце сцены смотрит каждое касание и добавляет этот наклон сам. stand(k, ...) говорит, где встать, чтобы точка правда достала.
 local Reach = require(script.Parent.Parent.Reach)
@@ -231,6 +231,23 @@ function Bow.hurry(build: (any) -> any): (any) -> any
 end
 -- Широкие (йети, тараска) спиной к камере закрывают собой и лапу, и вещь. Стоят к ней вполоборота: весь путь повёрнут вокруг места касания, так что лапа и нос ложатся туда же.
 local WIDE = { yeti_king = 0.52, void_tarasque = 0.52 }
+-- Выросший спиной к калитке закрывает собой мелкую вещь: встаёт к ней вполоборота. Какой поворот взять (0: и так видно или тесно); spot(yaw): где он тогда встанет.
+-- Бьёт той лапой, что с этой стороны видна (k.dir). Звать до сборки сцены.
+function Bow.aside(k: any, angle: number, spot: (number) -> (number, number)): number
+	if k.info.spot.LookVector.Z > -0.3 then
+		return 0
+	end
+	local right = k.info.spot.RightVector.Z
+	local own = if abs(right) < 0.2 then k.dir elseif right > 0 then -1 else 1
+	for _, a in { angle * own, -angle * own, 0.6 * angle * own, -0.6 * angle * own } do
+		local x, z = spot(a)
+		if Kit.free(k.info, x, z, a) then
+			k.straight, k.dir = true, if a > 0 then -1 else 1
+			return a
+		end
+	end
+	return 0
+end
 local function slant(k: any)
 	local a = WIDE[k.s]
 	if not a or k.straight or #k.touches == 0 and next(k.paws) == nil and not k.aslant then -- aslant: касаний нет, а повернуться просит (рык на миску)

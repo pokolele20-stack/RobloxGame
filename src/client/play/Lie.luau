@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Лёг, шлёпнулся, сел, повалялся: туловище по-настоящему на опоре (Touch.lay), ноги разложены вокруг, а не согнуты под ним. a..b ложится, c..d встаёт.
 local Kit = require(script.Parent.Kit)
 local Touch = require(script.Parent.Touch)

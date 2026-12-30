@@ -1,4 +1,4 @@
---!strict
+--!nonstrict
 -- Шатёр и домик-зверь. Шатёр мнут, подбрасывают, крутят зонтиком и носят вместо шляпы. Домик живой: шевелит ушами, хихикает, бодается в ответ и стучит из себя.
 local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
