@@ -157,13 +157,17 @@ local function reach(k: any, ways: { string }?): any
 	return plan
 end
 -- Кому голову у фонаря девать некуда: лампа вошла бы в рога и чёлку. Топает рядом, и лампа качается. ! у выросшего.
-local STOMP: { [string]: boolean } = { ["void_tarasque!"] = true, void_tarasque = true, ["grove_tortoise!"] = true, crystal_dimetrodon = true }
+local STOMP: { [string]: boolean } = { ["void_tarasque!"] = true, void_tarasque = true, ["grove_tortoise!"] = true, crystal_dimetrodon = true, snow_markhor = true }
 local function pound(k: any, t: number): number
-	local go = Craft.walk(k, t, max(k:last()[3], Craft.room(k, 0, -0.2, if k.big then 1.2 else 0.5)))
+	local go = Craft.walk(k, t, max(k:last()[3], Craft.room(k, 0, -0.2, if k.s == "snow_markhor" then 2.6 elseif k.big then 1.2 else 0.5)))
 	local h = go + 0.75
 	k:rear(go + 0.05, h - 0.25, h, if #k.legs > 4 then 0.14 else 0.3)
 	k:cue(h, "thud", 1.5)
 	k:snow(h, V3(0, 0, k:last()[3] + k:front(1).a.Z), 0.13 * k.h, 0.8)
+	if k.s == "snow_markhor" then -- рога длинные, стоит дальше всех: лампу качает ветер от взмаха головой
+		k:pose(h - 0.35, h - 0.05, h + 0.1, h + 0.4, { neck = 0.22, ears = -0.5 })
+		k:cue(h - 0.04, "gust", 0.7)
+	end
 	return h
 end
 -- Толкнул фонарь: лампу, а кому высоко, столб, и она закачалась. Возвращает миг, когда свободен, миг удара и была ли это лампа.
@@ -606,7 +610,20 @@ local function moth(k: any, b: any): any
 	local laps = if (k.hurry or 0) > 0.6 then 1 else 2
 	local z = t + 1.1 * laps + 0.3
 	local h = z + 0.4
-	Craft.orbit(k, t, z, laps, plan, 1.6)
+	-- Вьётся восьмёрками перед лампой, а не вокруг неё: погладят на той стороне, и путь домой лежал бы сквозь стекло
+	local c, wide = k:at(0, 0, 0), 1.5 + 0.35 * k.h
+	k:wait(t)
+	k:glide(t + 0.5, 0, plan.y + 0.05 * k.h, plan.z + 0.16 * k.h)
+	k:glide(z, 0, plan.y + 0.05 * k.h, plan.z + 0.16 * k.h)
+	k.over = function(now: number, p: any)
+		local v = (now - t) / (z - t)
+		local u = hill(v, 0, 0.2, 0.8, 1)
+		if u > 0 then
+			local a = 2 * pi * laps * ease(v) * k.dir
+			local x = wide * sin(a) * u
+			p.at = CF(x, 0.35 * wide * sin(2 * a) * u, 0.3 * wide * u) * p.at * A(0, math.atan2(x, plan.z - c.Z + 0.46 * wide), -0.3 * cos(a) * u * k.dir)
+		end
+	end
 	k:glide(h, 0, plan.y, plan.z)
 	local off = h + 0.95
 	k:glide(off + 0.75, 0, plan.y, plan.z)
