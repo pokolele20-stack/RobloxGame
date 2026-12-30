@@ -4079,6 +4079,11 @@ local function spots_()
 	-- Спящий йети
 	local Doze = server.require(RS.Shared.Doze)
 	local by = Doze.AT * Vector3.new(6, 3, -30)
+	if not till(function() stand(by) return ask() end, 6) then -- кнопка изредка не выходит: что ей мешает
+		local open = {}
+		for _, o in C.gui:GetChildren() do if o:IsA("ScreenGui") and o.Enabled then table.insert(open, o.Name) end end
+		note(`йети: кнопки нет: свободен {C.mod("Hud").free()}, камера {WS.CurrentCamera.CameraType.Name}, место {kind()}, бежит {player:GetAttribute("Running")}, озеро {C.mod("Lake").all[player] ~= nil}, далеко {(root.Position - by).Magnitude // 1}, экраны {table.concat(open, " ")}`)
+	end
 	tap("йети: пощекотать", till(function() stand(by) return ask() end, 6), function() return kind() == "tickle" end)
 	check("йети: камера у пяток", till(function() return WS.CurrentCamera.CameraType == Enum.CameraType.Scriptable end))
 	check("йети: пока щекочет, кнопки нет", till(function() return ask() == nil end))
