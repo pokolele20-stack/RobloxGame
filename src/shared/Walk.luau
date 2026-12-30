@@ -1537,7 +1537,8 @@ local function decide(S: State, a: Pet): boolean
 		local t = g.t :: Decor.Thing
 		table.insert(a.last, 1, `{t.cx},{t.cz}`)
 		a.last[4] = nil
-		doing(S, a, g.act, if home then max(Decor.items[t.id].long or 0, 4 + r() * 2) elseif Decor.items[t.id].fan == a.s then 7 + r() * 4 else max(Decor.items[t.id].long or 0, 4 + r() * 2.6), g.lx, g.lz, t)
+		-- не меньше 5,4 с: на меньшем сроке сцены не проверены и обрываются (tools/lab)
+		doing(S, a, g.act, if home then max(Decor.items[t.id].long or 0, 5.4 + r()) elseif Decor.items[t.id].fan == a.s then 7 + r() * 4 else max(Decor.items[t.id].long or 0, 5.4 + r() * 1.2), g.lx, g.lz, t)
 		count(S, "went")
 		if home then
 			home.seen += 1
