@@ -174,12 +174,12 @@ function Bits:fly(from: Where, to: Where, a: number, z: number, up: number, t: n
 	local u = math.clamp((t - a) / (z - a), 0, 1)
 	return at(from, a):Lerp(at(to, t), u) + V3(0, 4 * up * u * (1 - u), 0)
 end
--- Струя: гибкая нить из бегущих кусков, у конца тоньше. from и to спрашивают в миг, когда кусок вылетел; едет цель, едет и струя.
+-- Струя: гибкая нить из бегущих круглых кусков, у выхода толстая, к концу тонкая, на конце брызги, на снегу всплеск. from и to спрашивают в миг, когда кусок вылетел; едет цель, едет и струя.
 function Bits:jet(a: number, z: number, from: Where, to: Where, up: number, size: number?, color: string?, many: number?)
 	local n, d = many or 12, 0.55 * (size or 0.75)
 	local fall = sqrt(max(0.4, 8 * up / 60))
 	for i = 1, n do
-		self:put("box", 1, color or "86D2FC", function(t: number): (any, any)
+		self:put("round", 1, color or "86D2FC", function(t: number): (any, any)
 			local u = (t - a) / fall - i / n
 			local e = a + (floor(u) + i / n) * fall
 			if u < 0 or e > z then
@@ -195,9 +195,15 @@ function Bits:jet(a: number, z: number, from: Where, to: Where, up: number, size
 			if (two - one).Magnitude < 0.05 then
 				return nil, nil
 			end
-			local w = d * (1.12 - 0.55 * u + 0.08 * math.sin(i * 2.4))
-			return CFrame.lookAt((one + two) / 2, two), V3(w, w, (two - one).Magnitude)
-		end, 0, true) -- один цвет и без прозрачности: внахлёст прозрачные куски рисуют полосы
+			local w = d * (1.62 - 1.12 * u) * (1 + 0.1 * math.sin(i * 2.4 + 9 * t))
+			return CFrame.lookAt((one + two) / 2, two) * A(-pi / 2, 0, 0), V3(w, (two - one).Magnitude, w)
+		end, 0, true) -- без прозрачности: внахлёст прозрачные куски рисуют полосы
+	end
+	for t = a + fall, z + fall - 0.05, 0.24 do
+		self:burst(t, function(now: number): Vector3
+			local p = at(to, now)
+			return if p.Y < 0.6 then V3(p.X, 0.15, p.Z) else p
+		end, 2, "water", { speed = 9, spread = 140, size = 0.6 + 0.3 * d })
 	end
 	return a + fall, z + fall
 end

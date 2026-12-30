@@ -128,7 +128,7 @@ function Doll.new(k: any, b: any, o: Life): ((number, Vector3) -> Vector3, (numb
 	local voice = o.voice or "leaves"
 	local function sound(q: { number })
 		local land = q[1] + math.sqrt(8 * q[2] / G)
-		k:cue(q[1], "gust", 0.25)
+		k:cue(q[1] - 0.16, "gust", 0.25) -- присела раньше, чем прыгнула
 		k:cue(land, voice, 0.5 + 0.1 * q[2])
 		b:burst(land, k:at(0, 0, 0) + V3(0, 0.3, 0), 6, "snow", { spread = 120 })
 	end
