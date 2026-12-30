@@ -376,16 +376,6 @@ local function gotcha(k: any, o: any, t: number, side: number, press: boolean?):
 	end)
 	return a + 0.5 * calm
 end
--- Отошёл так, чтобы клюв доставал до следа.
-local function away(k: any, t: number): number
-	local _, z = k:stand("nose", k:at(0, HIGH, 0), 0, 0.92)
-	z = clamp(z, 0, 1.2 * k.h)
-	while z > 0.3 and not Lanes.free(k.info, 0, z, 0) do
-		z -= 0.4
-	end
-	k:wait(t)
-	return if z < 0.35 then t elseif k.big or k.kind == "hand" then k:go(t, 0, z, 0, 0.9) else k:leap(t + 0.1, 0, z, 0, 0.7 + 0.05 * k.h, 0) + 0.08
-end
 -- Клюёт след n раз, начиная с at. Возвращает последний удар.
 local function peck(k: any, o: any, at: number, n: number): number
 	local where, up = spot(k), raised(k)

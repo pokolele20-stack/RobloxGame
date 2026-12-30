@@ -448,14 +448,14 @@ local function nuzzle(k: any, o: any, t: number, side: number): number
 	if leg then -- чешут за ухом: нога сама
 		local s, e = from + 0.35, to - 0.15
 		local function thump(now: number): Vector3
-			return k:home(leg, now) + V3(0.12 * leg.side * k.len, 0.55 * k.len * max(0, sin(17 * (now - s))), -0.15 * k.len)
+			return k:home(leg, now) + V3(0.2 * leg.side * k.len, 0.75 * k.len * max(0, sin(17 * (now - s))), -0.2 * k.len)
 		end
 		k:paw(leg, s, e + 0.2, { { s + 0.08, thump, -0.3 }, { e, thump, -0.3 } })
 		for q = s + 2 * pi / 17, e, 2 * pi / 17 do
 			k:cue(q, "thud", 0.25)
 			Touch.burst(k, q, function(now: number): Vector3
 				return k:home(leg, now) + V3(0.12 * leg.side * k.len, 0.2, -0.15 * k.len)
-			end, "snow", 3, 0.9)
+			end, "snow", 7, 1.5)
 		end
 		k:curve(s, e, "roll", function(now: number): number
 			return (0.07 + 0.03 * sin(17 * (now - s))) * d * hill(now, s, s + 0.2, e - 0.2, e)
