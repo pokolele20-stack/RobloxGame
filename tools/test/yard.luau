@@ -118,17 +118,22 @@ do
 	check("волка угостил", offer("storm_wolf:normal:10", 8) == count + 1 and sent[#sent].n == 8 and sent[#sent].s == "storm_wolf")
 	local d = person(3, 5) people[d].at = people[b].at pet(d, 1, "chief", 9, x, z, 1, two) check("двое разом: второму отказ", #sent == count + 1)
 	live("") pass(1) check("хозяин увёл зверя: остановка доиграна", now().held)
-	pass(Rules.TURN + Rules.time("storm_wolf", 8)) pass(Rules.BACK + 0.8) check("потом двор свободен", not now().held)
+	pass(Rules.TURN + Rules.time("storm_wolf", 8)) pass(Rules.FAR + 0.8) check("потом двор свободен", not now().held)
 	check("угощение знакомства не даёт", not people[b].data.Met.storm_wolf)
 	check("мяч волку бросил", offer("storm_wolf:normal:10", 9) == count + 2)
 	pet(b, 1, "chief", 9, x, z, 1, two) check("подряд нельзя", #sent == count + 2)
 	pass(Rules.TURN + 2) gone(b) pass(Rules.RISE + 0.5) check("бросил мяч и ушёл: волк ещё бежит", now().held)
 	pet(d, 1, "chief", 9, x, z, 1, two) check("пока бежит, другому отказ", #sent == count + 2)
-	pass(3) pass(Rules.BACK + 0.8) check("прибежал: двор свободен", not now().held)
+	pass(3) pass(Rules.FAR + 0.8) check("прибежал: двор свободен", not now().held)
 	check("у кого мяча нет, тому не бросают", offer("phoenix:normal:10", 9) == count + 2) check("у кого угощения нет, того не кормят", offer("sun_lion:normal:10", 8) == count + 2)
 	check("номер между сценами не принят", offer("storm_wolf:normal:10", 7) == count + 2)
 	pass(30) set(two) x, z = to("chief", two, 8) people[a].at = people[b].at pet(a, 1, "chief", 8, x, z, 1, two) check("своего тоже можно", #sent == count + 3 and sent[#sent].by == 1)
 	pass(30) set(two) to("chief", two, 40) pet(b, 1, "chief", 8, x, z, 1, two) check("угостить издалека нельзя", #sent == count + 3)
+	do -- зверя поселили, пока двор встречает хозяина: его план начинается позже секунды, на которой двор стоит
+		pass(30) set(two) x, z = to("chief", two, 8) local k = track("chief") local from = k.from
+		a.attrs.Yard = Rules.hold(a.attrs.Yard, two, "h") k.from = two + 0.4 pet(b, 1, "chief", 1, x, z, 1, two) k.from = from
+		check("поселился во время встречи: гладить можно", #sent == count + 4) count += 1
+	end
 	pass(30) set(two) x, z = to("chief", two, 8) pet(b, 1, "chief", Rules.CLOSE, x, z, 1, two) check("тесно: короткая сцена без знакомства", #sent == count + 4 and sent[#sent].n == 0) count += 1 pass(8) check("и двор скоро свободен", not now().held)
 	people[d] = nil
 end

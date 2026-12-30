@@ -5,6 +5,7 @@ local Yard, Double = mod("Yard"), mod("Double")
 local Rules = require(Shared.Yard)
 local now, got, left = 14.3, nil, 0
 Yard.now = function() return now end
+me.attrs.Decor = require(Shared.Decor).pack(require(Shared.Decor).START[2]) walkPlan(Yard, function() return now end)
 Net.Send = function(name, ...) if name == "Yard.Pet" then got = { ... } elseif name == "Yard.Leave" then left += 1 end end
 local pets, t = team({ "sun_lion:normal:600" })
 State.set(state({ speed = 9e6, best = 4e6, rebirths = 4, coins = 3.1e6, pets = pets, team = t, tread = 4, runs = 20, hatched = 20 }))
@@ -34,10 +35,9 @@ local function begin()
 	steer, got = false, nil
 	real:PivotTo(CFrame.new(pet.at.Position * Vector3.new(1, 0, 1) + Vector3.new(6, 3, 0)))
 	me.attrs.Yard = me.attrs.Yard or nil
-	held = Rules.clock(1, me.attrs.Yard, now)
 	Yard.pet(me, role, n)
-	me.attrs.Yard = `0:{held}`
 	if not got then return nil end
+	me.attrs.Yard = Yard.all[me].stop.mark held = Rules.clock(me.attrs.Yard, now).stop
 	local base = y.base * CFrame.new(got[4], 0, got[5]) * CFrame.Angles(0, got[6], 0)
 	for _ = 1, 160 do
 		local way = require(Client.cuddles[({ storm_wolf = "Wolf", night_panther = "Panther", phoenix = "Phoenix", frost_jerboa = "Jerboa", snow_markhor = "Markhor", leaf_pangolin = "Pangolin" })[s] .. (if n == 9 then "Ball" elseif n == 8 then "Treat" else "")])
@@ -80,8 +80,10 @@ local function play(at) -- сцена до секунды at, дальше го�
 	-- Сцена отпустила зверя. Двор пойдёт чуть позже, когда скажет сервер.
 	y.stop = nil
 	local over, was, prev = 0, body, ""
-	for i = 1, 70 do
-		if i == 13 then me.attrs.Yard = Rules.go(1, held, now) end
+	local far = n >= Rules.TREAT -- отметки те же и тогда же, что у сервера
+	for i = 1, 170 do
+		if i == 4 then me.attrs.Yard = Rules.hold(me.attrs.Yard, held, if far then "r" else "o") end
+		if i == 4 + 30 * (if far then Rules.FAR else Rules.BACK) then me.attrs.Yard = Rules.go(held, now) end
 		step()
 		-- Кто за спиной у камеры, тот считается через кадр: его рывка никто не видит.
 		local a: Vector3? = if pet.owed > 0 or y.owed > 0 then nil else pet.rig:node("Body").Position

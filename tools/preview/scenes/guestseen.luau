@@ -4,6 +4,7 @@ local Yard = mod("Yard")
 local Rules = require(Shared.Yard)
 local now, got, on = 14.3, nil, {}
 Yard.now = function() return now end
+me.attrs.Decor = require(Shared.Decor).pack(require(Shared.Decor).START[2]) walkPlan(Yard, function() return now end)
 Net.Send = function(name, ...) if name == "Yard.Pet" then got = { ... } end end
 Net.On = function(name, f) on[name] = f end
 State.set(state({ speed = 9e6, best = 4e6, rebirths = 4, coins = 3.1e6, pets = {}, team = {}, tread = 4, runs = 20, hatched = 20 }))
@@ -39,7 +40,7 @@ local function call(body) -- я жму кнопку, body стоит у звер
 	got = nil
 	mine:PivotTo(CFrame.new(pet.at.Position * Vector3.new(1, 0, 1) + Vector3.new(6, 3, 0)))
 	Yard.pet(me, role, n)
-	me.attrs.Yard = `0:{Rules.clock(1, me.attrs.Yard, now)}`
+	me.attrs.Yard = Yard.all[me].stop.mark
 	local base = y.base * CFrame.new(got[4], 0, got[5]) * CFrame.Angles(0, got[6], 0)
 	body:PivotTo(base * CFrame.new(way.spot.X, 3, way.spot.Y))
 	return y, pet, base
@@ -59,11 +60,12 @@ end
 local y, pet, base = call(mine)
 local spot = { got[4], got[5], got[6] }
 local own = watch(y, pet, base)
-me.attrs.Yard = Rules.go(1, Rules.clock(1, me.attrs.Yard, now), now)
+me.attrs.Yard = Rules.go(Rules.clock(me.attrs.Yard, now).stop, now) Yard.all[me].stop = nil
 for _ = 1, 150 do step() end
 -- То же самое глазами соседа: гость не я, сервер прислал, где и как.
 local function friend()
-	me.attrs.Yard = `0:{Rules.clock(1, me.attrs.Yard, now)}`
+	local c = Rules.clock(me.attrs.Yard, now)
+	me.attrs.Yard = Rules.hold(me.attrs.Yard, c.stop or require(Shared.Walk).calm(Yard.all[me].tracks, c.t + 0.5), "")
 	his:PivotTo(base * CFrame.new(way.spot.X, 3, way.spot.Y))
 	on["Yard.Petted"]({ owner = 1, by = 2, role = role, s = s, n = n, x = spot[1], z = spot[2], yaw = spot[3] })
 end
@@ -80,7 +82,7 @@ check("сосед видит сцену целиком", #seen > 100 and math.ab
 check("голова зверя там же", worst < 0.3, string.format("расходится не больше %.2f", worst))
 check("камера соседа не тронута", not Yard.busy() and WS.CurrentCamera.CameraType ~= Enum.CameraType.Scriptable)
 check("хозяину пришло слово", #toast == 1, table.concat(toast, " / "))
-me.attrs.Yard = Rules.go(1, Rules.clock(1, me.attrs.Yard, now), now)
+me.attrs.Yard = Rules.go(Rules.clock(me.attrs.Yard, now).stop, now) Yard.all[me].stop = nil
 for _ = 1, 150 do step() end
 -- Нажали вдвоём: я уже иду, а сервер взял друга.
 call(mine)
@@ -92,7 +94,7 @@ check("нажали вдвоём: моё отпущено", wait < 36, string.fo
 local two = watch(y, pet, base)
 check("нажали вдвоём: идёт сцена друга", #two > 60 and not Yard.busy() and WS.CurrentCamera.CameraType == Enum.CameraType.Custom, #two)
 -- Друг ушёл посреди.
-me.attrs.Yard = Rules.go(1, Rules.clock(1, me.attrs.Yard, now), now)
+me.attrs.Yard = Rules.go(Rules.clock(me.attrs.Yard, now).stop, now) Yard.all[me].stop = nil
 for _ = 1, 150 do step() end
 friend()
 for _ = 1, 160 do step() task.wait() if y.scene then break end end
