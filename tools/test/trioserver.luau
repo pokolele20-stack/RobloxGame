@@ -22,7 +22,7 @@ local function clear() Runs.leave(a) check("все свободны", none(b) an
 -- Приглашение
 local ok, one, two = invite(b, c)
 check("позвал двоих", ok, `{one} {two}`)
-check("первый согласился: ждём второго", count(b, "Together.Wait") == 1 and count(a, "Together.Now") == 1 and not last(a, "Pair.Start"))
+check("второму оставили всё время на ответ", last(b, "Together.Wait").wait > Tow.ASK, last(b, "Together.Wait").wait) check("первый согласился: ждём второго", count(b, "Together.Wait") == 1 and count(a, "Together.Now") == 1 and not last(a, "Pair.Start"))
 call(c, "Duel.Answer", true, 1)
 local sa, sb, sc = last(a, "Pair.Start"), last(b, "Pair.Start"), last(c, "Pair.Start")
 check("у троих один заезд", sa and sb and sc and sa.run.seed == sb.run.seed and sb.run.seed == sc.run.seed)
@@ -69,7 +69,7 @@ check("снова втроём", trio(c, b)) check("первым был в: он
 -- Второй отказал
 invite(b, c) call(c, "Duel.Answer", false, 1) check("второй отказал: едем вдвоём", last(b, "Pair.Start") ~= nil and not last(c, "Pair.Start") and Tows.tail(a) == nil) clear()
 -- Второй молчит
-invite(b, c) pass(Tow.ASK + 1) pass(1) check("второй молчит: едем вдвоём", last(b, "Pair.Start") ~= nil and Tows.tail(a) == nil) clear()
+invite(b, c) pass(Tow.ASK + 1) check("второй ещё думает: стоим", not last(b, "Pair.Start")) pass(require(RS.Shared.Duel).ANSWER) pass(1) check("второй молчит: едем вдвоём", last(b, "Pair.Start") ~= nil and Tows.tail(a) == nil) clear()
 -- Первый отказал, второй согласился
 pass(700) wipe() call(a, "Duel.Ask", 2, 1, true) call(a, "Duel.Ask", 3, 1, true) call(b, "Duel.Answer", false, 1) call(c, "Duel.Answer", true, 1)
 check("первый отказал: второй сел в сани", last(c, "Pair.Start") ~= nil and last(c, "Pair.Start").rear == nil and not Tows.tailed(c)) clear()

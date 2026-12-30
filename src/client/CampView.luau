@@ -826,6 +826,34 @@ local function unveil()
 	end
 end
 
+-- Кто едет, у того над головой ничего нет, а пока еду я, ни у кого. Тело прячется, если сервер всё ещё держит его в лагере:
+-- пассажира и того, кто едет на ватрушке, рисуют чужие сани, а сам он висел бы у своего места в позе седока.
+local cloaks: { [Player]: { char: Model, body: boolean } } = {}
+local function cloak(player: Player)
+	local char, was = player.Character, cloaks[player]
+	local rides = player:GetAttribute("Running") == true
+	if was and (was.char ~= char or not rides and Env.player:GetAttribute("Running") ~= true) then
+		cloaks[player] = nil
+		if was.char == char and not shy[player] then
+			Sway.hide(0, was.char)
+		end
+		return
+	elseif not char or not rides and Env.player:GetAttribute("Running") ~= true then
+		return
+	end
+	local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local body = rides and (player:GetAttribute("Rides") ~= nil or root ~= nil and root.Position.Z > Path.START_Z + 40)
+	if was and was.body and not body and not shy[player] then
+		Sway.hide(0, char)
+	end
+	cloaks[player] = { char = char, body = body }
+	if body then
+		Sway.hide(1, char)
+	else
+		Sway.bare(char)
+	end
+end
+
 -- Друг на задке чужих саней: дублёр сидит лицом назад и машет руками в такт дороге.
 local function passenger(player: Player, plot: Plot)
 	local id = if plot.party and not plot.buried then player:GetAttribute("Pal") :: number? else nil
@@ -1169,6 +1197,9 @@ function Camp.update(dt: number, inCamp: boolean)
 			local plot = sync(player)
 			if player ~= Env.player then
 				other(player, plot, dt, near)
+				if (frames + ((player:GetAttribute("Plot") :: number?) or 0)) % 8 == 0 then
+					cloak(player)
+				end
 			end
 			local rare = if inCamp then every(plot.base.Position, 52, 200) else 0
 			if player == Env.player then
@@ -1261,7 +1292,7 @@ function Camp.update(dt: number, inCamp: boolean)
 	for player, plot in plots do
 		if not seen[player] then
 			clearPlot(plot)
-			plots[player] = nil
+			plots[player], cloaks[player] = nil, nil
 			Yard.drop(player)
 		end
 	end
