@@ -758,7 +758,8 @@ local function reach(b)
 		if not list then
 			return nil, "обрезана"
 		end
-		list.CanvasPosition += Vector2.new(0, mid.Y - (row.clip.lo.Y + row.clip.hi.Y) / 2)
+		local far = mid - (row.clip.lo + row.clip.hi) / 2
+		list.CanvasPosition += if list.ScrollingDirection == Enum.ScrollingDirection.X then Vector2.new(far.X, 0) else Vector2.new(0, far.Y)
 	end
 	local mid = (row.lo + row.hi) / 2
 	if not inside(mid, { lo = Vector2.zero, hi = C.view }) then

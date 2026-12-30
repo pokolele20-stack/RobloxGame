@@ -1485,7 +1485,7 @@ function builders.tracks(b: Frame, data: any)
 		local list = Ui.scroll(b, UDim2.new(), UDim2.new(1, 0, 1, -58))
 		list.Name, list.ScrollingDirection, list.AutomaticCanvasSize, list.CanvasSize = "List", Enum.ScrollingDirection.X, Enum.AutomaticSize.None, UDim2.fromOffset(cols * WIDE + 8, 0)
 		hold = Ui.box(list, UDim2.new(), UDim2.new(0, cols * WIDE + 8, 1, -14))
-		home = if data.world > 2 then V2((data.world - 2) * WIDE, 0) else nil
+		home = if from > 2 then V2((from - 2) * WIDE, 0) else nil -- посередине самый дальний мир, куда уже можно поехать
 	end
 	for i, z in Zones.list do
 		local x, y = (i - 1) % cols, (i - 1) // cols
