@@ -374,6 +374,10 @@ function Bits:step(t: number)
 			end
 			continue
 		end
+		if item.parts and p == item.p and k == item.k then -- стоит как стояла: деталь не трогает
+			continue
+		end
+		item.p, item.k = p, k
 		local base = world * (if typeof(p) == "Vector3" then CF(p) else p)
 		local size: any = if typeof(item.size) == "Vector3" then item.size else V3(item.size, item.size, item.size)
 		size *= if k == nil then 1 else k

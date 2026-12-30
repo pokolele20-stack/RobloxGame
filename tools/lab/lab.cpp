@@ -7,6 +7,7 @@
 #include "luacode.h"
 #include "luacodegen.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -184,6 +185,44 @@ static int lGap(lua_State* L) {
   if (!far.empty()) { const Mesh& s = meshes[b.mesh]; size_t step = max<size_t>(1, far.size() / 40); float k = min(b.k.x, min(b.k.y, b.k.z)); for (size_t j = 0; j < far.size(); j += step) { V q = tor(b.at, a.p[far[j]] - pos(b.at)); q = {q.x / b.k.x, q.y / b.k.y, q.z / b.k.z}; float d = 1e9; for (size_t t = 0; t < s.tri.size(); t += 3) d = min(d, triDist(q, s.p[s.tri[t]], s.p[s.tri[t + 1]], s.p[s.tri[t + 2]])); if (-d * k < best) { best = -d * k; at = far[j]; } } }
   lua_pushnumber(L, best); if (at < 0) return 1; pv(L, a.p[at]); lua_pushinteger(L, m.own[at] + 1); return 3;
 }
+// Отдельные детали сетки (куски, связанные вершинами): шипы, когти, шерсть. На сколько каждая отстоит от ближайшей точки любой другой; воткнута или внутри: 0.
+struct Bits { vector<int> of; vector<vector<int>> pts, tris; }; static std::map<int, Bits> bits;
+static const Bits& bitsOf(int id) {
+  auto f = bits.find(id); if (f != bits.end()) return f->second;
+  const Mesh& m = meshes[id]; std::map<std::array<int, 3>, int> weld; vector<int> up(m.p.size()); auto root = [&](int i) { while (up[i] != i) i = up[i] = up[up[i]]; return i; };
+  for (size_t i = 0; i < m.p.size(); i++) { V p = m.p[i]; up[i] = weld.insert({{int(lroundf(p.x * 1000)), int(lroundf(p.y * 1000)), int(lroundf(p.z * 1000))}, int(i)}).first->second; }
+  for (size_t t = 0; t < m.tri.size(); t += 3) { up[root(m.tri[t])] = root(m.tri[t + 1]); up[root(m.tri[t + 1])] = root(m.tri[t + 2]); }
+  Bits b; b.of.resize(m.p.size()); std::map<int, int> num; for (size_t i = 0; i < m.p.size(); i++) { int r = root(int(i)); auto q = num.insert({r, int(num.size())}); if (q.second) { b.pts.push_back({}); b.tris.push_back({}); } b.of[i] = q.first->second; b.pts[b.of[i]].push_back(int(i)); }
+  for (size_t t = 0; t < m.tri.size(); t += 3) b.tris[b.of[m.tri[t]]].push_back(int(t)); return bits[id] = b;
+}
+static float edgeDist(V a, V b, V c, V d) { // два отрезка
+  V u = b - a, v = d - c, w = a - c; float A = dot(u, u), E = dot(v, v), F = dot(v, w), s = 0, t = 0; if (A < 1e-12f || E < 1e-12f) return 1e9; float C0 = dot(u, w), B = dot(u, v), D = A * E - B * B;
+  s = D > 1e-12f ? max(0.f, min(1.f, (B * F - C0 * E) / D)) : 0; t = (B * s + F) / E; if (t < 0) { t = 0; s = max(0.f, min(1.f, -C0 / A)); } else if (t > 1) { t = 1; s = max(0.f, min(1.f, (B - C0) / A)); } return len(w + u * s - v * t);
+}
+static bool pierce(V a, V b, V p, V q, V r) { // отрезок протыкает треугольник
+  V n = cross(q - p, r - p); float x = dot(a - p, n), y = dot(b - p, n); if (x * y > 0 || x == y) return false; V h = a + (b - a) * (x / (x - y)); return dot(cross(q - p, h - p), n) >= 0 && dot(cross(r - q, h - q), n) >= 0 && dot(cross(p - r, h - r), n) >= 0;
+}
+static int lBits(lua_State* L) { // место -> расстояния по порядку деталей
+  Slot& s = slot(L, 1); const Mesh& m = meshes[s.mesh]; const Bits& b = bitsOf(s.mesh); struct Box { V lo, hi; }; size_t n = b.pts.size(); vector<Box> bt(m.tri.size() / 3), bp(n, {{1e9, 1e9, 1e9}, {-1e9, -1e9, -1e9}});
+  auto grow = [](Box& q, V p) { q.lo = {min(q.lo.x, p.x), min(q.lo.y, p.y), min(q.lo.z, p.z)}; q.hi = {max(q.hi.x, p.x), max(q.hi.y, p.y), max(q.hi.z, p.z)}; };
+  auto far = [](const Box& p, const Box& q) { V d = {max(0.f, max(p.lo.x - q.hi.x, q.lo.x - p.hi.x)), max(0.f, max(p.lo.y - q.hi.y, q.lo.y - p.hi.y)), max(0.f, max(p.lo.z - q.hi.z, q.lo.z - p.hi.z))}; return len(d); };
+  for (size_t t = 0; t < bt.size(); t++) { bt[t] = {{1e9, 1e9, 1e9}, {-1e9, -1e9, -1e9}}; for (int j = 0; j < 3; j++) grow(bt[t], s.p[m.tri[t * 3 + j]]); } for (size_t i = 0; i < s.p.size(); i++) grow(bp[b.of[i]], s.p[i]);
+  lua_newtable(L); vector<std::pair<float, int>> near;
+  for (size_t i = 0; i < n; i++) {
+    near.clear(); for (size_t j = 0; j < n; j++) if (j != i) near.push_back({far(bp[i], bp[j]), int(j)}); std::sort(near.begin(), near.end()); float best = 1e9;
+    for (auto& q : near) { if (q.first >= best || best <= 0) break; for (int y : b.tris[q.second]) { if (far(bp[i], bt[y / 3]) >= best) continue; V Y[3] = {s.p[m.tri[y]], s.p[m.tri[y + 1]], s.p[m.tri[y + 2]]};
+      for (int x : b.tris[i]) { if (far(bt[x / 3], bt[y / 3]) >= best) continue; V X[3] = {s.p[m.tri[x]], s.p[m.tri[x + 1]], s.p[m.tri[x + 2]]};
+        for (int j = 0; j < 3 && best > 0; j++) { if (pierce(X[j], X[(j + 1) % 3], Y[0], Y[1], Y[2]) || pierce(Y[j], Y[(j + 1) % 3], X[0], X[1], X[2])) { best = 0; break; } best = min(best, min(triDist(X[j], Y[0], Y[1], Y[2]), triDist(Y[j], X[0], X[1], X[2]))); for (int k = 0; k < 3; k++) best = min(best, edgeDist(X[j], X[(j + 1) % 3], Y[k], Y[(k + 1) % 3])); } if (best <= 0) break; } if (best <= 0) break; } }
+    if (best > .05f && best < 1e8f) { V c = {0, 0, 0}; for (int p : b.pts[i]) c = c + s.p[p]; c = c * (1.f / b.pts[i].size()); // целиком внутри другой детали: телесный угол вокруг середины
+      for (auto& q : near) { if (q.first > 0) break; float sum = 0; for (int y : b.tris[q.second]) { V A = s.p[m.tri[y]] - c, B = s.p[m.tri[y + 1]] - c, D = s.p[m.tri[y + 2]] - c; float l = len(A), k = len(B), r = len(D); sum += 2 * atan2f(dot(A, cross(B, D)), l * k * r + dot(A, B) * r + dot(A, D) * k + dot(B, D) * l); } if (fabsf(sum) > 6.283f) { best = 0; break; } } }
+    lua_pushnumber(L, best); lua_rawseti(L, -2, int(i) + 1);
+  } return 1;
+}
+static int lBit(lua_State* L) { // сетка, деталь -> кость, вершин, середина и размер в покое (в размере сетки)
+  int id = luaL_checkinteger(L, 1); const Mesh& m = meshes[id]; const vector<int>& q = bitsOf(id).pts[luaL_checkinteger(L, 2) - 1]; vector<float> w(m.bones.size()); V c = {0, 0, 0}, lo = {1e9, 1e9, 1e9}, hi = {-1e9, -1e9, -1e9};
+  for (int i : q) { V p = m.p[i]; c = c + p; lo = {min(lo.x, p.x), min(lo.y, p.y), min(lo.z, p.z)}; hi = {max(hi.x, p.x), max(hi.y, p.y), max(hi.z, p.z)}; for (int j = 0; j < 4; j++) w[m.b[i * 4 + j]] += m.w[i * 4 + j]; }
+  lua_pushstring(L, m.bones[std::max_element(w.begin(), w.end()) - w.begin()].c_str()); lua_pushinteger(L, int(q.size())); pv(L, c * (1.f / q.size())); pv(L, hi - lo); return 4;
+}
 static int lCpu(lua_State* L) { timespec t; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); lua_pushnumber(L, t.tv_sec + t.tv_nsec * 1e-9); return 1; } // секунды процессора, соседи по машине не мешают
 static int lNear(lua_State* L) { lua_pushnumber(L, away(slot(L, 2), gv(L, 1))); return 1; } // точка до вещи
 static int lLow(lua_State* L) { // нижняя вершина зверя или одной его кости
@@ -258,7 +297,7 @@ int main(int argc, char** argv) {
   lib(L, nullptr, ct); lua_pushstring(L, "CFrame"); lua_setfield(L, -2, "__type"); lua_setuserdatametatable(L, TAG);
   luaL_Reg vl[] = {{"new", vNew}, {0, 0}}; lib(L, nullptr, vl); struct { const char* n; V v; } k[] = {{"zero", {0, 0, 0}}, {"one", {1, 1, 1}}, {"xAxis", {1, 0, 0}}, {"yAxis", {0, 1, 0}}, {"zAxis", {0, 0, 1}}}; for (auto& q : k) { pv(L, q.v); lua_setfield(L, -2, q.n); } lua_setglobal(L, "Vector3");
   luaL_Reg cl[] = {{"new", cNew}, {"Angles", cXYZ}, {"fromEulerAnglesXYZ", cXYZ}, {"fromEulerAnglesYXZ", cYXZ}, {"fromOrientation", cYXZ}, {"fromEulerAngles", cEuler}, {"fromAxisAngle", cAxisA}, {"lookAt", cLookAt}, {"lookAlong", cAlong}, {"fromMatrix", cMatrix}, {"fromRotationBetweenVectors", cBetween}, {0, 0}}; lib(L, nullptr, cl); pc(L, ONE); lua_setfield(L, -2, "identity"); lua_setglobal(L, "CFrame");
-  luaL_Reg ll[] = {{"read", lRead}, {"write", lWrite}, {"load", lLoad}, {"mesh", lMesh}, {"body", lBody}, {"rigid", lRigid}, {"clear", lClear}, {"gap", lGap}, {"near", lNear}, {"cpu", lCpu}, {"low", lLow}, {"mass", lMass}, {"hard", lHard}, {"base", lBase}, {"vertex", lVertex}, {"moved", lMoved}, {"box", lBox}, {"top", lTop}, {"draw", lDraw}, {"dot", lDot}, {"sheet", lSheet}, {"save", lSave}, {"shoot", lShoot}, {0, 0}}; lib(L, "lab", ll);
+  luaL_Reg ll[] = {{"read", lRead}, {"write", lWrite}, {"load", lLoad}, {"mesh", lMesh}, {"body", lBody}, {"rigid", lRigid}, {"clear", lClear}, {"gap", lGap}, {"near", lNear}, {"cpu", lCpu}, {"bits", lBits}, {"bit", lBit}, {"low", lLow}, {"mass", lMass}, {"hard", lHard}, {"base", lBase}, {"vertex", lVertex}, {"moved", lMoved}, {"box", lBox}, {"top", lTop}, {"draw", lDraw}, {"dot", lDot}, {"sheet", lSheet}, {"save", lSave}, {"shoot", lShoot}, {0, 0}}; lib(L, "lab", ll);
   lua_newtable(L); for (int i = 2; i < argc; i++) { lua_pushstring(L, argv[i]); lua_rawseti(L, -2, i - 1); } lua_setglobal(L, "arg");
   std::ifstream in(argv[1]); std::stringstream s; s << in.rdbuf(); if (!compile(L, s.str(), "=main") || lua_pcall(L, 0, 0, 0)) { fprintf(stderr, "%s\n", lua_tostring(L, -1)); return 1; } return 0;
 }

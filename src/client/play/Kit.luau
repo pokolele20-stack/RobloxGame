@@ -691,7 +691,7 @@ function K:notice(short: boolean?): number
 		return 0.75
 	elseif n == "shy" then
 		self:pose(0.1, 0.4, 0.5, 0.62, { neck = 0.1, slide = -0.04, head = -0.05 })
-		self:pose(0.55, 0.66, 0.8, 1.15, { slide = 0.07, neck = 0.18, head = -0.1, ears = -0.8, lift = -0.03 }) -- отпрянул
+		self:pose(0.45, 0.68, 0.82, 1.15, { slide = 0.07, neck = 0.18, head = -0.1, ears = -0.8, lift = -0.03 }) -- отпрянул
 		return if short then 0.95 else 1.15
 	elseif n == "sleepy" then
 		self:pose(0.1, 0.6, 0.9, 1.3, { neck = 0.16, jaw = -0.5, head = 0.12, shut = 0.9, lift = 0.01 }) -- зевнул

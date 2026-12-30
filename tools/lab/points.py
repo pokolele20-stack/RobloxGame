@@ -67,4 +67,4 @@ for s in sorted(pets):
     for i, (z, y) in enumerate(hull): put(f'bed{i + 1}', 'Body', np.array((0, y, z)))
     rows.append(f'\t{s} = {{ ' + ', '.join(f'{k} = {{ "{b}", {v[0]:.2f}, {v[1]:.2f}, {v[2]:.2f} }}' for k, (b, v) in out.items()) + ' },')
 f = root / 'src/client/play/Points.luau'; f.parent.mkdir(exist_ok=True)
-f.write_text('--!strict\n-- Чем зверь трогает вещь: кость и точка от её начала в мерах модели (умножить на rig.scale). Сняты с сеток, пишет tools/lab/points.py.\nreturn {\n' + '\n'.join(rows) + '\n} :: { [string]: { [string]: { any } } }\n'); print(f, len(rows))
+f.write_text('--!nonstrict\n-- Чем зверь трогает вещь: кость и точка от её начала в мерах модели (умножить на rig.scale). Сняты с сеток, пишет tools/lab/points.py.\nreturn {\n' + '\n'.join(rows) + '\n} :: { [string]: { [string]: { any } } }\n'); print(f, len(rows))

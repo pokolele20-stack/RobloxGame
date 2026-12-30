@@ -123,6 +123,9 @@ function Play.act(info: Info): Scene?
 		tell(info, scene)
 		return nil
 	end
+	if wait > 0 and (k.ended or 0) > info.long + 0.1 then -- начали позже, и домой он уже не успеет: в этот раз просто посмотрит
+		return nil
+	end
 	if scene then
 		guard(info, scene)
 	end
