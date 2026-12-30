@@ -1555,7 +1555,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		local now = lift * h
 		a.raise = max(0, (a.raise or 0) - max(0, now - (a.liftWas or now)))
 		a.liftWas = now
-		body = V3(body.X, body.Y, body.Z * (1 - 0.8 * (a.level or 0)))
+		body = V3(body.X, body.Y * (1 - 0.35 * (a.level or 0)), body.Z * (1 - 0.8 * (a.level or 0)))
 	end
 	local sunk, rose = a.dip or 0, a.raise or 0
 	local lying = act ~= nil and (act.lie or 0) > 0.4 -- туловище на опоре: вес не на лапах, и лапы его не поднимают
@@ -1860,7 +1860,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			if act and act.over then -- под этой костью верх вещи, а не снег
 				local spot = shift * bone.Position
 				local up = if leg and act.under[leg.name] and not act.slope then act.under[leg.name] else act.over(spot.X, spot.Z)
-				if g.bend and up > y0 + 0.12 * h then -- хвост или хобот рядом с высокой вещью, а не на ней: он её не перелезает и тело за собой не тянет
+				if g.bend and up > y0 + 0.12 * h or g.beard then -- хвост или хобот рядом с высокой вещью, а не на ней: он её не перелезает и тело за собой не тянет. Борода свисает по вещи
 					up = 0
 				end
 				y0 -= up
