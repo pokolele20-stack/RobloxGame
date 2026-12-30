@@ -638,6 +638,7 @@ else
 	if what == "turn" then
 		local Sim, Track, Fork, Con = require(game.ReplicatedStorage.Shared.Sim), require(game.ReplicatedStorage.Shared.Track), require(game.ReplicatedStorage.Shared.Fork), mod("Controls")
 		Fork.SHARP = true
+		mod("TrackView").small = table.find(arg, "phone") ~= nil -- украшений столько, сколько на телефоне
 		-- Трасса, где в этом мире есть поворот в нужную сторону.
 		local seed, t = 5, nil
 		for try = 5, 300 do

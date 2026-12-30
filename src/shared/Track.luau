@@ -472,7 +472,7 @@ local function recall(seed: number)
 	lastSeed = seed
 	local old = known[seed]
 	if old then
-		lastWild, lastGiants, lastForks, lastTurns, forkNear, bendNear = table.unpack(old)
+		lastWild, lastGiants, lastForks, lastTurns, forkNear, bendNear = old.wild, old.giants, old.forks, old.turns, old.forkNear, old.bendNear
 		return
 	end
 	lastWild = T.wild(seed) :: { Wild }
@@ -490,7 +490,7 @@ local function recall(seed: number)
 			bendNear[k] = b
 		end
 	end
-	known[seed] = { lastWild, lastGiants, lastForks, lastTurns, forkNear, bendNear }
+	known[seed] = { wild = lastWild, giants = lastGiants, forks = lastForks, turns = lastTurns, forkNear = forkNear, bendNear = bendNear }
 	table.insert(order, seed)
 	if #order > KEEP then
 		known[table.remove(order, 1) :: number] = nil
