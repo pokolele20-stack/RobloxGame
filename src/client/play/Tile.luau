@@ -356,6 +356,10 @@ local function sway(k: any, o: any, t: number, n: number, beat: number, high: nu
 end
 -- Последний след: светится, а не выскакивает. Замер, наклонился посмотреть, и он щёлкнул его по носу. Отпрянул, мотает головой.
 local function gotcha(k: any, o: any, t: number, side: number, press: boolean?): number
+	if Lanes.brief(k) then -- на розыгрыш времени нет: довольный, и домой
+		k:pose(t, t + 0.12, t + 0.2, t + 0.45, { neck = 0.25, ears = 0.8, tail = 1 })
+		return t + 0.1
+	end
 	local calm = (if k.big then 1.05 else 1) * (1 - 0.15 * (k.hurry or 0))
 	local low = if k.big and k.kind == "hand" then 0.5 else 1
 	local hit = t + 0.3 * calm
@@ -771,7 +775,7 @@ return {
 	tile = Bow.hurry(Lanes.fit(function(k: any): any
 		k.straight = true
 		local o = plate(k)
-		local fan = k.fan and k.s == "moss_shoebill"
+		local fan = k.fan and k.s == "moss_shoebill" and not Lanes.brief(k)
 		local stop
 		if fan then
 			stop = inspector(k, o)
