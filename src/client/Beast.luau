@@ -2232,6 +2232,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			end
 		end
 	end
+	if act and act.muzzle then
+		a.plain = if act.face then 0 else min(1, (a.plain or 1) + 2 * dt)
+	end
 	if act and act.muzzle and not a.shape and (a.prop or not act.face) then -- двор, простая сцена и покой: взгляд на вещь или рытьё опускали в снег всю голову, с гривой и челюстью. Шея и голова выпрямляются ровно настолько, чтобы она легла на снег
 		local high = floor:VectorToObjectSpace(Vector3.yAxis)
 		local limit = (act.snow or 0) - floor.Y - above + 0.01 * h
@@ -2266,7 +2269,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		if u > 0.002 then
 			put(u)
 		end
-		local top = min(1, (a.prop or 0) + 7 * dt) -- не разом: сцена кончилась с мордой у снега
+		local top = min(1, (a.prop or 0) + (7 + 30 * a.plain * a.plain) * dt) -- не разом: сцена у вещи кончилась с мордой у снега; а роет он быстро, и отставать нельзя
 		if not act.face and top > u and deep() > 0 then
 			local low = u
 			put(top)
