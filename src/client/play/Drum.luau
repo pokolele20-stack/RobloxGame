@@ -225,7 +225,14 @@ local function drummer(k: any): any
 		k:cue(q.at, "thud", 0.35 + q.amp * 0.5)
 		final = q.at
 	end
-	k:finish(final + (if k.kind == "tent" then 0.3 else 0.45))
+	if k.kind == "tent" then -- сперва всплывает, потом отходит: свисающие щупальца идут над бочкой
+		local s = k:last()
+		k:wait(final + 0.1)
+		k:glide(final + 0.5, s[2], s.y + 0.12 * k.h, s[3] + 0.1 * k.h)
+		k:finish(final + 0.5)
+	else
+		k:finish(final + 0.45)
+	end
 	return Bow.done(k)
 end
 
