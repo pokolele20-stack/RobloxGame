@@ -533,7 +533,7 @@ local function behind(k: any, reach: number): (Vector3, number, Vector3) -- гд
 		end
 		for far = reach, 0, -0.75 do
 			local p = d * -far
-			if Lanes.free(k.info, p.X, p.Z, w) then
+			if Kit.free(k.info, p.X, p.Z, w) then
 				if far - 1.5 * abs(w) > most then
 					best, yaw, dir, most = p, w, d, far - 1.5 * abs(w)
 				end
@@ -652,7 +652,7 @@ local function palm(k: any, o: any): number
 	local q = p + dir * min(p.Magnitude, 0.75 * p.Magnitude + 0.3) -- стал на неё
 	local go = k:go(step, q.X, q.Z, yaw, 1.5)
 	local slide = clamp(0.3 * k.h, 1.5, 5)
-	while slide > 1 and not Lanes.free(k.info, q.X + dir.X * slide, q.Z + dir.Z * slide, yaw) do
+	while slide > 1 and not Kit.free(k.info, q.X + dir.X * slide, q.Z + dir.Z * slide, yaw) do
 		slide -= 0.5
 	end
 	local e = q + dir * slide
@@ -715,7 +715,7 @@ local function puck(k: any, o: any): number
 	k:wait(t)
 	local on = go(t, p, down, yaw, max(0.9, p.Magnitude / k.body.speed + 0.3 * abs(yaw)))
 	local S = 0.42 * k.h
-	while S > 1 and not Lanes.free(k.info, p.X + dir.X * S, p.Z + dir.Z * S, yaw) do
+	while S > 1 and not Kit.free(k.info, p.X + dir.X * S, p.Z + dir.Z * S, yaw) do
 		S -= 1
 	end
 	local a = on + 0.12

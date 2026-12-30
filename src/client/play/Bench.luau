@@ -76,7 +76,7 @@ local function before(k: any, p: Vector3, yaw: number, f: Vector3): Vector3?
 	local c = k:at(0, 0, 0)
 	local edge = 2.2 + 3.1 * abs(f:Dot(k.thing.RightVector))
 	local off = max(0, edge + k.foot.back - (p - V3(c.X, 0, c.Z)):Dot(f))
-	while off > 0 and not Lanes.free(k.info, p.X + f.X * off, p.Z + f.Z * off, yaw) do
+	while off > 0 and not Kit.free(k.info, p.X + f.X * off, p.Z + f.Z * off, yaw) do
 		off = max(0, off - 0.5)
 	end
 	return if off > 0 then p + f * off else nil
@@ -108,7 +108,7 @@ local function throne(k: any, behind: number, t: number): (Vector3?, number, Vec
 			end
 			local p = c + f * behind
 			local q = before(k, p, yaw, f) or p
-			if Lanes.free(k.info, p.X, p.Z, yaw) and Lanes.free(k.info, q.X * 0.5, q.Z * 0.5, yaw * 0.5) then
+			if Kit.free(k.info, p.X, p.Z, yaw) and Kit.free(k.info, q.X * 0.5, q.Z * 0.5, yaw * 0.5) then
 				for _, rate in if k.kind == "bird" or k.kind == "hop" then {} else { 0.85, 1 } do
 					local one = takes(k, q.Magnitude, yaw, rate)
 					if t + 2 * one + 2.05 + 0.01 * k.h <= k.full - Lanes.REST then
@@ -329,7 +329,7 @@ local function nuzzle(k: any, o: any, t: number, side: number): number
 	local low = tip.Y + 0.25 * k.h < goal.Y -- невысокому до спинки не достать: встаёт на задние
 	local a = t
 	local yaw = Kit.face(goal * V3(1, 0, 1))
-	yaw = Lanes.free(k.info, 0, 0, yaw) and yaw or 0
+	yaw = Kit.free(k.info, 0, 0, yaw) and yaw or 0
 	local gx, gz = k:stand(point, goal, yaw, 0.96)
 	local far = V3(gx, 0, gz).Magnitude
 	local s = min(1, (if k.air then 12 else 6) / max(0.1, far))
@@ -342,7 +342,7 @@ local function nuzzle(k: any, o: any, t: number, side: number): number
 		end
 		return true
 	end
-	while s > 0 and not (Lanes.free(k.info, gx * s, gz * s, yaw) and clear()) do -- сколько пускает двор
+	while s > 0 and not (Kit.free(k.info, gx * s, gz * s, yaw) and clear()) do -- сколько пускает двор
 		s = if s > 0.06 then s - 0.06 else 0
 	end
 	gx, gz = gx * s, gz * s
@@ -505,7 +505,7 @@ return {
 			behind = 0.45 * k.body.back
 		end
 		local p, yaw = seat(k, behind)
-		local room = front > 0.5 and Lanes.free(k.info, p.X, p.Z, yaw) and Lanes.free(k.info, p.X * 0.5, p.Z * 0.5, yaw * 0.5)
+		local room = front > 0.5 and Kit.free(k.info, p.X, p.Z, yaw) and Kit.free(k.info, p.X * 0.5, p.Z * 0.5, yaw * 0.5)
 		local place, turned, stand, pace = nil :: Vector3?, 0, p, 1
 		if k.big then -- большому парящему на неё не сесть: хвост уходит в снег. Дуют, а остальные садятся с любой стороны
 			room = false
@@ -513,7 +513,7 @@ return {
 				local _, _, _, under = Touch.perch(k, BIG, 1e9)
 				place, turned, stand, pace = throne(k, under, 0.12)
 			elseif not k.air then
-				room = front > 0.5 and Lanes.free(k.info, p.X, p.Z, yaw)
+				room = front > 0.5 and Kit.free(k.info, p.X, p.Z, yaw)
 			end
 		end
 		local stop

@@ -131,6 +131,55 @@ local function clear(info: any): Clear
 	end
 	return out
 end
+-- Не заденет ли тело вещи и ограду. Walk знает расстояния не дальше 14 (Walk.CAP: выше дорого всем), а полуширина выросшего йети 17,6, и он отвечал «занято» даже там, где зверь стоит.
+-- Круги пошире меряем здесь точно, по самим вещам и ограде; таких зверей единицы, остальные платят одну проверку.
+local MOST = 13.5
+type Wide = { slim: any, discs: { { number } } }
+local slims: { [any]: Wide | boolean } = setmetatable({}, { __mode = "k" }) :: any
+local function broad(body: any): Wide | boolean
+	local wide = {}
+	for _, d in body.discs do
+		if d[2] > MOST then
+			table.insert(wide, d)
+		end
+	end
+	if #wide == 0 then
+		return false
+	end
+	local slim = table.clone(body)
+	slim.R = min(body.R, MOST)
+	slim.discs = {}
+	for i, d in body.discs do
+		slim.discs[i] = { d[1], min(d[2], MOST) }
+	end
+	return { slim = slim, discs = wide }
+end
+function Kit.fits(field: any, body: any, x: number, z: number, w: number, gap: number): boolean
+	local own = slims[body]
+	if own == nil then
+		own = broad(body)
+		slims[body] = own
+	end
+	if not own then
+		return Walk.fits(field, body, x, z, w, gap)
+	elseif not Walk.fits(field, (own :: Wide).slim, x, z, w, gap) then
+		return false
+	end
+	for _, d in (own :: Wide).discs do
+		local px, pz, r = x + sin(w) * d[1], z + cos(w) * d[1], d[2] + gap
+		local side, back = Walk.GATE - abs(px), Walk.TO - pz -- посередине заднего забора калитка
+		if min(Walk.SIDE - abs(px), pz - Walk.FROM, if side <= 0 then back elseif back > 0 then sqrt(side * side + back * back) else side) < r then
+			return false
+		end
+		for _, o in field.boxes do
+			local a, b = max(0, abs(px - o.x) - o.hx), max(0, abs(pz - o.z) - o.hz)
+			if a * a + b * b < r * r then
+				return false
+			end
+		end
+	end
+	return true
+end
 -- Поместится ли тело в точке сцены (yaw влево от взгляда), не задев других вещей и зверей за всё дело. Своя вещь не считается.
 function Kit.free(info: any, x: number, z: number, yaw: number?): boolean
 	Kit.breathe()
@@ -139,7 +188,7 @@ function Kit.free(info: any, x: number, z: number, yaw: number?): boolean
 	local w = math.atan2(-look.X, -look.Z)
 	local own: Clear = info.clear or clear(info)
 	info.clear = own
-	if not Walk.fits(own.field, info.body, at.X, at.Z, w, 0.1) then
+	if not Kit.fits(own.field, info.body, at.X, at.Z, w, 0.1) then
 		return false
 	end
 	for _, q in own.walks do

@@ -48,7 +48,7 @@ function Acts.open(k: any, a: Vector3, b: Vector3, yaw: number): boolean
 	for i = 0, n do
 		local at = info.spot * CF(a:Lerp(b, i / max(1, n))) * A(0, yaw, 0)
 		local w = math.atan2(-at.LookVector.X, -at.LookVector.Z)
-		if not Walk.fits(k.others, info.body, at.X, at.Z, w, 0.1) then
+		if not Kit.fits(k.others, info.body, at.X, at.Z, w, 0.1) then
 			return false
 		end
 		for _, o in info.yard.tracks or {} do

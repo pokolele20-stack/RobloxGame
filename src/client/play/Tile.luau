@@ -241,7 +241,7 @@ local function back(k: any, t: number, more: number?): number
 	if k.big then -- дольше секунды не идёт
 		z = min(z, 0.55 * k.body.speed)
 	end
-	while z > 0.3 and not Lanes.free(k.info, 0, z, 0) do
+	while z > 0.3 and not Kit.free(k.info, 0, z, 0) do
 		z -= 0.4
 	end
 	k:wait(t)
@@ -399,7 +399,7 @@ local function box(k: any, o: any, t: number): number
 	local d = k.dir
 	local _, z = Bow.stand(k, "armR", k:at(0, HIGH, 0), 0, 0.85, 1)
 	z = clamp(z, 0, 1.2 * k.h)
-	while z > 0.3 and not Lanes.free(k.info, 0, z, 0) do
+	while z > 0.3 and not Kit.free(k.info, 0, z, 0) do
 		z -= 0.4
 	end
 	k:wait(t)
@@ -581,7 +581,7 @@ local function float(k: any, o: any, t: number): number
 	for i = 0, n - 1 do
 		local yaw = 2.1 * d * i / max(1, n - 1)
 		local p = A(0, yaw, 0) * V3(0, 0, reach + 0.1)
-		if not Lanes.free(k.info, p.X, p.Z, yaw) then -- с этой стороны тесно: с прежней
+		if not Kit.free(k.info, p.X, p.Z, yaw) then -- с этой стороны тесно: с прежней
 			yaw, p = old, A(0, old, 0) * V3(0, 0, reach + 0.1)
 		end
 		old = yaw
@@ -619,7 +619,7 @@ local function feast(k: any, o: any, t: number): number
 	local tile = k:at(0, 0, 0)
 	local down = clamp((if k.big then 1.5 else 0.8) - Touch.keel(k, -0.12), -0.25 * k.h, 2.5)
 	local z = clamp(tile.Z - nose.Z + 0.12 * k.h, 0, 1.3 * k.h) -- плитка чуть впереди носа, её видно
-	while z > 0.3 and not Lanes.free(k.info, 0, z, 0) do
+	while z > 0.3 and not Kit.free(k.info, 0, z, 0) do
 		z -= 0.4
 	end
 	local wait = 0.62 -- сколько след летит до пасти
