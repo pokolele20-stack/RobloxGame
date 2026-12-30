@@ -463,14 +463,14 @@ function Start.step(b: Start, dt: number, s: any, party: any, hook: Vector3, d: 
 	around(b, d, tube, party, mine)
 	if d and doll then
 		local o = body(b, tube, gaze)
-		local spec: Stance.Spec, at = Stance.turnTo(doll, o.name, o.s, dt, o.soft), o.at
+		local spec, at = Stance.turnTo(doll, o.name, o.s, dt, o.soft), o.at
 		local w = ease((b.since - FLIP - 0.36) / (DONE - FLIP - 0.36))
 		if w > 0 then -- дальше его держит Tube: поза перетекает в ту, что там
 			local ride = HillMan.tow({ k = b.k, stand = b.stand }, tube, pull)
 			at, spec = at:Lerp(ride.at, w), mix(spec, ride.s, w)
 		end
 		d.root.CFrame = at * CF(0, d.stand, 0)
-		Stance.put(doll, at, spec, dt, o.o)
+		Stance.put(doll, at, spec :: Stance.Spec, dt, o.o)
 	end
 	return tube, b.since >= DONE
 end
