@@ -364,8 +364,9 @@ local function dizzy(k: any, o: any, a: number, b: number, calm: number)
 end
 local function whirl(k: any, o: any, to: number): number
 	local goal = rim(k, o)
-	local loud = o.quake or k.big and k.s == "yeti_king" -- пальцем в такую мелочь не попасть
-	local how: string? = if k.kind == "paw" and not k.big or k.air or k:has("trunk") then nil elseif k.kind == "tent" then nil elseif k.kind == "hoof" and k.big then "paw" else "peck" -- рогатый великан толкает копытом: иначе рога в снегу
+	local loud = o.quake or k.big and (k.s == "yeti_king" or k.s == "void_tarasque") -- пальцем в такую мелочь не попасть
+	local foot = k.big and #k.legs > 0 and not k.air and not k:has("trunk") -- выросший толкает лапой: иначе морда и рога в снегу
+	local how: string? = if foot then "paw" elseif k.kind == "paw" or k.air or k:has("trunk") or k.kind == "tent" or k.s == "yeti_king" then nil else "peck"
 	local on = Acts.trio(k, goal, o.yaw, 8.4, how, loud, function(i: number, at: number, power: number)
 		o.wave(at, 0.05 + 0.05 * power)
 		k:cue(at, "peck", 0.4 + 0.4 * power)
@@ -379,7 +380,7 @@ local function whirl(k: any, o: any, to: number): number
 		if i < 3 then
 			o.push(at, 0.1 + 0.45 * i)
 		end
-	end)
+	end, foot)
 	local stop = max(on + 1.3, to)
 	o.spin(on, stop)
 	k:cue(on + 0.1, "gust", 0.6)
