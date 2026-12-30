@@ -2125,6 +2125,7 @@ end
 ---------------------------------------------------------------------------
 local function settings()
 	open("settings")
+	task.wait(0.6) -- последняя посылка ещё перерисует окно, а кнопки «Вкл» на вид одинаковы
 	for key, group in { music = "Music", sound = "Effects" } do
 		local other = if key == "music" then "Effects" else "Music"
 		local function loud(name)
@@ -3434,7 +3435,7 @@ local function pair()
 		says("Pair.Ready")
 		C.speed = 2
 		check("сани: поехали", till(function() return heard("Pair.Go") and C.sim and C.sim.t > 0.5 end, 10), screenNow())
-		check("сани: моя метка одна", tags(player) == "false 2", tags(player))
+		check("сани: меток надо мной нет", tags(player) == "false 0", tags(player))
 		check("сани: у каюра нет кнопок пассажира", not find(L.t("pair_off"), C.gui.Pair))
 		check("сани: лента идёт другу", till(function() return heard("Pair.Tape") end))
 		for i = 1, 5 do
@@ -3505,7 +3506,7 @@ local function pair()
 		C.speed = 2
 		local me = drives()
 		check("сани: еду пассажиром", me and till(function() return on("Pair", "Throw") and find(L.t("pair_off"), C.gui.Pair) and C.sim.t > 1 end, 12), screenNow())
-		check("сани: метка каюра одна", tags(friend) == "false 2", tags(friend))
+		check("сани: меток над каюром нет", tags(friend) == "false 0", tags(friend))
 		check("сани: кнопок каюра нет", not find(L.t("nitro"), C.gui.Ride) and not find(L.t("jump"), C.gui.Ride))
 		-- Мышь на середине зверя.
 		local beast = C.mod("Guard").rig:node("Body").Position:Lerp(C.mod("Guard").rig:node("Head").Position, 0.4)
@@ -4117,11 +4118,12 @@ local function mates_()
 	check("вдвоём разом: первый согласился и ждёт", heard(friend, "Together.Wait") and not heard(friend, "Pair.Start") and not RunView.active)
 	says(other, "Duel.Answer", true, 1)
 	check("вдвоём разом: второй согласился, едут трое", till(function() return heard(friend, "Pair.Start") and heard(other, "Pair.Start") and RunView.active end, 6), screenNow())
-	server.require(G.Runs).leave(player)
-	check("вдвоём разом: вернулся в лагерь", till(function() return not RunView.active end, 8), screenNow())
+	says(friend, "Pair.Ready") says(other, "Pair.Ready")
+	check("вдвоём разом: поехали", till(function() return heard(friend, "Pair.Go") and C.sim and C.sim.t > 0.5 end, 12), screenNow())
+	check("вдвоём разом: поймали", catch(), screenNow())
+	tap("вдвоём разом: сдаться", find(L.t("give_up"), C.gui.Over), function() return heard(friend, "Pair.End") and heard(other, "Pair.End") end, 4)
+	tap("вдвоём разом: в лагерь", till(function() return find(L.t("camp"), C.gui.Over) end), function() return not RunView.active and Hud.free() end, 4)
 	task.wait(1)
-	C.mod("DuelHud").closeCard()
-	C.mod("Hud").closeResult()
 	-- Друг зовёт двоих, другой успел раньше: я на ватрушке.
 	ahead += 700
 	friend.heard, other.heard = {}, {}
