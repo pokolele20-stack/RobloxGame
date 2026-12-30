@@ -312,7 +312,7 @@ return {
 			table.insert(flies, { at = boom + 0.5, time = 0.62, turns = 1, axis = own:VectorToObjectSpace(V3(1, 0, 0)) })
 			k:cue(boom + 0.5, "sneeze", 0.5)
 			k:pose(boom + 0.5, boom + 0.6, boom + 0.95, boom + 1.2, { ears = 0.9, neck = 0.12, flash = 0.5 })
-			k:finish(boom + 1.2)
+			k:finish(boom + clamp(k.long - boom - 1.4, 0.6, 1.2))
 			return Bow.done(k)
 		end
 		body.lean(boom + 0.03, toward, 0.12, 12, 4)

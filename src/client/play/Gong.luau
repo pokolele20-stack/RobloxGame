@@ -152,21 +152,32 @@ return {
 		end
 		local goal = own * V3(0, clamp(k:tip("nose").Y * 0.8, 2.4, MID + 0.6), face * THICK)
 		local nose = if k:has("trunk") then "trunk" else "nose"
-		if k.big and abs(p.X) > 1.3 * abs(p.Z) then
-			-- Великан пришёл сбоку: обходить крошечные воротца лень, тюкнул столбик. Рама накренилась, солнце на верёвках закрутилось волчком.
+		if (k.big or not k.fan) and abs(p.X) > abs(p.Z) then
+			if k.big and k.s == "yeti_king" then -- кулаки у него шире ворот: до столбика идти дальше, чем успеет
+				return echo()
+			end
+			-- Пришёл сбоку: великану обходить крошечные воротца лень, мелкий не успеет вернуться, тюкнул столбик. Рама накренилась, солнце на верёвках закрутилось волчком.
 			local side = if p.X > 0 then 1 else -1
 			local flank = own:VectorToWorldSpace(V3(side, 0, 0))
 			local turn = math.atan2(flank.X, flank.Z)
-			local pole = own * V3(side * 5.05, 5.6, 0)
+			local pole = own * V3(side * 4.45, if k.big then 5.6 else clamp(k:tip("nose").Y * 0.85, 2.2, 5.6), 0)
 			local x, z = Acts.stand(k, nose, pole + flank * 0.9, turn, 9, 0.85)
 			local ready = Acts.walk(k, t, x, z, 1, 1, turn)
 			k:touch(nose, ready - 0.3, ready + 0.15, ready + 0.5, ready + 0.7, pole + flank * 1.1, 0.7)
 			k:pose(ready, ready + 0.2, ready + 0.45, ready + 0.65, { tilt = 0.3 * k.dir, ears = 0.5 })
-			local on = Acts.strike(k, ready + 0.55, pole, turn, 9, 0.6)
+			-- Длинная морда не пускает лапу к столбику: тогда лбом или носом.
+			local how: string? = Acts.way(k)
+			local arm = if how == "kick" then 0.75 * k.len + 0.6 elseif how == "paw" then 0.62 * k.len - k:front(k.dir).a.Z else 99
+			if how == "arm" then
+				how = "peck"
+			elseif 0.3 - Touch.front(k, 9, 1.6) > arm + 0.3 then
+				how = "ram"
+			end
+			local on = Acts.strike(k, ready + 0.55, pole, turn, 9, 0.6, how)
 			local body = Acts.thing(k, "Body")
-			body.lean(on, -flank, 0.3, 11, 2.2)
+			body.lean(on, -flank, if k.big then 0.3 else 0.13, 11, 2.2)
 			twirl = { on, 1.5 }
-			bom(on, 1.2)
+			bom(on, if k.big then 1.2 else 0.8)
 			hum(on + 0.05, on + 0.9, 0.6)
 			local s = Acts.startle(k, on + 0.28, 0.5)
 			k:look(on + 0.2, "thing", 0.9)

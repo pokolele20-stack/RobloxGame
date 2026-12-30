@@ -84,6 +84,16 @@ end
 
 -- Тронул раковину чем привык. Возвращает секунду касания.
 local function start(k: any, o: any, t: number): number
+	if k.big and k.s == "yeti_king" then -- до раковины кулаком идти дольше, чем танцевать: топнул с места, улитку подбросило, и она заиграла
+		local s = k:last()
+		k:look(t, "thing", 0.8)
+		k:pose(t, t + 0.25, t + 0.4, t + 0.55, { neck = 0.1, tilt = 0.2 * k.dir, ears = 0.4 })
+		local down = k:leap(t + 0.4, s[2], s[3], 0, 1.4, 0)
+		k:cue(down, "thud", 1)
+		k:snow(down, V3(s[2], 0.1, s[3] + k.foot.mid), 3, 1)
+		o.body.hop(down, 1.4)
+		return down
+	end
 	local z = Acts.edge(k, 2)
 	local y = clamp(0.42 * k.h, 1.6, if k.big then 4.8 else 3)
 	return (Acts.strike(k, t, V3(o.c.X, y, z - 0.35), 0, 3.6, if k.big then 0.55 else 0.45))
@@ -220,7 +230,9 @@ local function party(k: any): any?
 	end
 	k:look(hit + 0.1, "", 0)
 	local quick = (k.hurry or 0) > 0.5
-	off = max(hit + beat * 6, k.long - 1.05)
+	local at = k:last()
+	local home = (if k.air then 0 else V3(at[2], 0, at[3]).Magnitude / (k.body.speed * 0.48)) * (if k.s == "yeti_king" then 1.35 else 1) -- шагом на место; йети стоит вполоборота, ему дальше
+	off = max(hit + beat * (if home > 1 then 3 else 6), k.long - 0.65 - max(0.4, home))
 	o.play(hit, off)
 	local a = o.next(down + 0.05)
 	local mid = o.next(a + (off - a) * (if quick then 0.25 else 0.4))
