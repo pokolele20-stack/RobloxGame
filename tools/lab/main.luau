@@ -34,6 +34,7 @@ local mesh = {}
 local function meshOf(name) local m = mesh[name] if not m then local id, bones = lab.mesh("out/lab/" .. name .. ".mesh") m = { id = id, name = name, bones = bones, at = {} } for i, b in bones do m.at[b] = i end mesh[name] = m end return m end
 
 -- Один прогон. eye(t, pet, items, c) зовётся каждый кадр.
+local HOW: any = {} -- long=4.2: дело ровно столько секунд
 local function run(id, s, big, side, seed, eye, opt)
 	opt = opt or {}
 	W.seed = 7 + seed * 131
@@ -48,7 +49,7 @@ local function run(id, s, big, side, seed, eye, opt)
 	local x, z, w, px, pz = stance(list[1], body, side)
 	local mid = Decor.at(list[1]).Position
 	local fan = Decor.items[id].fan == s
-	local long = if fan then 8.6 + (seed % 3) * 0.8 else math.max(Decor.items[id].long or 0, 5.4 + (seed % 4) * 0.6)
+	local long = if HOW and HOW.long then HOW.long elseif fan then 8.6 + (seed % 3) * 0.8 else math.max(Decor.items[id].long or 0, 5.4 + (seed % 4) * 0.6)
 	local a = 100 + seed * 0.35
 	local act = { act = Walk.act(id), a = a, b = a + long, cx = list[1].cx, cz = list[1].cz, x = px or mid.X, z = pz or mid.Z }
 	local track = { role = if big then "visit" else Rules.ROLE[s], s = s, m = "normal", g = "", n = 1, k = k, body = body, legs = {}, acts = { act }, x = x, z = z, w = w, from = 0 }
@@ -507,12 +508,11 @@ for s in Walk.SIZE do table.insert(species, s) end
 table.sort(species)
 local function pick(list, what) if what == "all" then return list end local out = {} for _, q in string.split(what, ",") do for _, x in list do if x == q or string.find(x, q, 1, true) and not table.find(list, q) then table.insert(out, x) end end end return out end
 -- trace, bone, strip: последним словом можно дописать cut=0.87 (вещь пропала), pat=1.06 (гладят), late=1.4 (опоздал)
-local HOW = {}
 for i = #arg, 1, -1 do
 	local k, v = string.match(arg[i], "^(%a+)=([%d.]+)$")
 	if k then
 		table.remove(arg, i)
-		if k == "near" or k == "seed" or k == "sudden" or k == "gone" or k == "come" then HOW[k] = tonumber(v) continue end
+		if k == "near" or k == "seed" or k == "sudden" or k == "gone" or k == "come" or k == "long" then HOW[k] = tonumber(v) continue end
 		HOW[if k == "late" then "late" else "cut"] = tonumber(v)
 		HOW.pat = k == "pat" or nil
 	end
@@ -814,6 +814,50 @@ elseif mode == "count" then -- сколько брызг и деталей жи�
 		end
 		print(string.format("%-9s брызг %4d %-28s деталей %4d %s", id, top[1], who[1], top[2], who[2]))
 	end
+elseif mode == "still" then -- застыл после дела: за секунду голова и корпус ни разу не сдвинулись дальше доли роста. still вещь звери размер сторона зерно с_какой [порог]
+	for _, s in pick(species, WHO) do
+		for _, big in if SIZE == "small" then { false } elseif SIZE == "grown" then { true } else { false, true } do
+			local list, tall, over, last = {}, 1, 0, 0
+			run(WHAT, s, big, num(5, 0), num(6, 0), function(t, pet, item, long)
+				over = long
+				if not (pet.doing and pet.doing.scene) or t < 0 then return end
+				for _, q in pet.doing.scene.cues or {} do if q[2] == "thud" and q[1] < t and last == 0 then last = q[1] end end
+				local r = {}
+				for _, name in { "Head", "HeadA", "Body", "Chest" } do
+					local i = pet.rig.index[name]
+					if i then local w = pet.rig.nodes[i].world local d = 0.25 * pet.rig.height table.insert(r, (w * CFrame.new(0, 0, -d)).Position) table.insert(r, (w * CFrame.new(d, 0, 0)).Position) table.insert(r, w.Position) end
+				end
+				tall = pet.rig.height
+				table.insert(list, { t, r })
+			end, table.clone(HOW))
+			local best, from, to = 0, 0, 0
+			local lim = num(8, 0.11)
+			for i = 1, #list do
+				if list[i][1] < num(7, 0) then continue end
+				local j = i
+				while j < #list do
+					local move = 0
+					for q, v in list[j + 1][2] do move = math.max(move, (v - list[i][2][q]).Magnitude) end
+					if move > lim * tall then break end
+					j += 1
+				end
+				if list[j][1] - list[i][1] > best then best, from, to = list[j][1] - list[i][1], list[i][1], list[j][1] end
+			end
+			print(string.format("%.2f  %s %s%s  с %.2f по %.2f  удар %.2f из %.2f", best, WHAT, s, if big then " вырос" else "", from, to, last, over))
+		end
+	end
+elseif mode == "gap" then -- до вещи от ближайшей кости, меньше нуля внутри: gap вещь зверь размер сторона зерно с по
+	local m
+	run(WHAT, pick(species, WHO)[1], SIZE == "grown", num(5, 0), num(6, 0), function(t, pet, item)
+		if t < num(7, 0) or t > num(8, 9) then return end
+		m = pose(pet) pieces(item, WHAT)
+		local best, bone, y, at = 99, "", 0, item.pieces[1].part.CFrame.Position
+		for i = 1, #item.pieces do
+			local d, p, b = lab.gap(1, 10 + i)
+			if d < best then best, bone, y = d, b and m.bones[b] or "", p and p.Y - FLOOR or 0 end
+		end
+		print(string.format("%.3f  %.2f %s на %.1f  вещь y %.2f z %.2f", t, best, bone, y, at.Y - FLOOR, at.Z))
+	end, table.clone(HOW))
 elseif mode == "where" then -- место зверя и место плана: where вещь зверь размер сторона зерно [вошёл в секунду]
 	local late = tonumber(arg[7] or "")
 	run(WHAT, pick(species, WHO)[1], SIZE == "grown", num(5, 0), num(6, 0), function(t, pet, _, long)

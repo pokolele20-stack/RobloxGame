@@ -50,6 +50,22 @@ export type Keep = { was: { [string]: CFrame }, now: { [string]: CFrame }, most:
 -- Звено цепочки: место кости, поворот родителя, поворот кости сейчас и до касания.
 type Link = { name: string, p: Vector3, up: CFrame, now: CFrame, own: CFrame, hit: boolean }
 
+-- Полпути от позы до цели. Дугой вокруг корня цепочки, а не по прямой: прямая от поднятой головы к полу идёт сквозь грудь, и шея складывалась вбок.
+local function way(point: Vector3, goal: Vector3, k: number, root: number?, world: (number?) -> CFrame): Vector3
+	if k >= 0.999 or not root then
+		return goal
+	end
+	local p = world(root).Position
+	local a, b = point - p, goal - p
+	local ra, rb = a.Magnitude, b.Magnitude
+	local axis = a:Cross(b)
+	if ra < 0.05 or rb < 0.05 or axis.Magnitude < 0.02 * ra * rb then
+		return point:Lerp(goal, k)
+	end
+	local turn = CFrame.fromAxisAngle(axis.Unit, k * math.atan2(axis.Magnitude, a:Dot(b)))
+	return p + (turn * (a / ra)) * (ra + (rb - ra) * k)
+end
+
 function Reach.solve(aims: { Aim }, rig: any, pose: { [string]: Vector3 }, root: CFrame, world: (number?) -> CFrame, fresh: () -> (), keep: Keep?)
 	for _, aim in aims do
 		local tip = rig.index[aim.bone]
@@ -58,7 +74,7 @@ function Reach.solve(aims: { Aim }, rig: any, pose: { [string]: Vector3 }, root:
 		end
 		fresh()
 		local point = world(tip) * aim.tip
-		local goal = point:Lerp(root:PointToObjectSpace(aim.at), aim.k)
+		local goal = way(point, root:PointToObjectSpace(aim.at), aim.k, rig.index[aim.chain[#aim.chain]], world)
 		if (point - goal).Magnitude < 0.02 then
 			continue
 		end

@@ -492,11 +492,18 @@ local function guest(k: any): any
 		k:snow(flat - 0.08, V3(goal.X, 0, z), 0.3 * k.h, 1)
 	end
 	if not far then
-		k:touch(point, down + 0.1, flat + 0.05, wake + 0.1, wake + 0.45, function(now: number): Vector3
+		local chinAt = flat + 0.05 + (if DIRECT[k.s] then soft else 0) -- сначала лёг, потом голова: с ещё высокого корпуса шея складывалась вдвое
+		k:touch(point, if DIRECT[k.s] and soft > 0 then flat - 0.4 else down + 0.1, chinAt, wake + 0.1, wake + 0.45, function(now: number): Vector3
 			return goal - V3(0, 1.2 * o.sag(now), 0)
 		end)
-		o.hit(flat + 0.05, 0.14, 12)
-		o.hold(flat - 0.05, flat + 0.2, wake + 0.1, wake + 0.4, 0.22)
+		if k.s == "spirit_stag" and k.big then -- шея вниз, а голова ровно: иначе рога втыкаются в снег
+			local last = k.touches[#k.touches]
+			last.chain = table.clone(last.chain)
+			table.remove(last.chain, table.find(last.chain, "Head") or 0)
+			k:pose(at - 0.4, chinAt, wake + 0.1, wake + 0.6, { head = 1, neck = -0.4 })
+		end
+		o.hit(chinAt, 0.14, 12)
+		o.hold(chinAt - 0.1, chinAt + 0.15, wake + 0.1, wake + 0.4, 0.22)
 	end
 	k:look(flat - 0.2, "", 0)
 	local wraps = Touch.wrap(k, down + 0.1, flat + 0.4, wake + 0.1, stand + 0.2, k.dir)
