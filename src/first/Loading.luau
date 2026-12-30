@@ -98,7 +98,8 @@ local NAME = { { "R", 0.53 }, { "a", 0.46 }, { "c", 0.4 }, { "e", 0.47 }, { " ",
 -- Йети спит за сугробом, над ним вывеска, под ним полоса. Размеры для экрана высотой 720.
 function Loading.draw(parent: Instance): ScreenGui
 	local screen = Instance.new("ScreenGui")
-	screen.Name, screen.ResetOnSpawn, screen.IgnoreGuiInset, screen.DisplayOrder = "Loading", false, true, 100
+	screen.Name, screen.ResetOnSpawn, screen.DisplayOrder = "Loading", false, 100
+	screen.ScreenInsets = Enum.ScreenInsets.None -- и под вырезом камеры: иначе Roblox дотягивает фон до краёв, только пока он стоит, и на ходу вверх по бокам открывалась карта
 	screen.AutoLocalize = false
 	screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	local back = box(screen, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), hex("2EC4F0"))

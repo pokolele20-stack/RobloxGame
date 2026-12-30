@@ -96,6 +96,9 @@ local function ring(k: any): any
 		local list = {}
 		for _, v in skin.list do
 			local q = own:PointToObjectSpace(v) - PIN
+			if o.side then -- стоит ребром к своей стойке
+				q = V3(-q.Z, q.Y, q.X)
+			end
 			if abs(q.Z) < 1.5 and abs(q.X) < 9 and q.Y > 0.4 then
 				table.insert(list, q)
 			end
@@ -190,7 +193,7 @@ local function through(k: any, o: any, t: number, again: boolean): number?
 			_ = s0
 			k:raw(function(now: number, out: { [string]: Vector3 })
 				if now > go and now < down then
-					out.Body = V3(0, 0, 2 * pi * d * ease(((now - go) / (down - go) - 0.12) / 0.8))
+					out.Body = V3(0, 0, Acts.lap(d * ease(((now - go) / (down - go) - 0.12) / 0.8)))
 				end
 			end)
 			if k.s == "frost_narwhal" then -- бивень вдоль тела: вверх брюхом он чертил бы по снегу
@@ -382,7 +385,7 @@ local function whirl(k: any, o: any, to: number): number
 			o.push(at, 0.1 + 0.45 * i)
 		end
 	end, foot)
-	local stop = max(on + 1.3, to)
+	local stop = max(on + (if k.fan and k.tight then 0.95 else 1.3), to)
 	o.spin(on, stop)
 	k:cue(on + 0.1, "gust", 0.6)
 	Touch.sound(k, on + 0.15, "voice", 1.5, 0.7)
@@ -411,8 +414,13 @@ end
 -- Секретарь: раскрутил волчком, прошёл насквозь туда и обратно, поклонился, и обруч поклонился в ответ.
 local function show(k: any): any?
 	local o = ring(k)
+	k.again = true
 	local down = whirl(k, o, 0)
 	local spun = o.spins[1][2]
+	if o.flank then -- пришёл сбоку: волчок останавливается к нему лицом, а в конце докручивается обратно
+		o.side = true
+		o.spins[1][3] += 0.25
+	end
 	dizzy(k, o, down, spun - 0.35, spun + 0.1)
 	local stop = through(k, o, spun - 0.45, false)
 	if not stop then
@@ -426,7 +434,14 @@ local function show(k: any): any?
 		o.lean(a + 0.55, o.out, 0.3, 6, 3)
 		Touch.sound(k, a + 0.6, "voice", 0.9 + 0.15 * i, 0.6)
 	end
-	k:finish(stop + 1.3 * n - 0.3)
+	if o.flank then
+		local a = stop + (if k.tight then 0.1 else 0.85)
+		o.spin(a, a + 1.2)
+		o.spins[2][3] = 2.75
+		k:cue(a + 0.1, "gust", 0.5)
+		k:cue(a + 1.2, "thud", 0.4)
+	end
+	k:finish(stop + 1.3 * n - (if k.tight then 0.5 else 0.3))
 	return Bow.done(k)
 end
 
@@ -437,7 +452,7 @@ return {
 		end)
 		local p = k.thing:PointToObjectSpace(Vector3.zero)
 		local flank = abs(p.X) > abs(p.Z)
-		if flank then
+		if flank and not (k.fan and not k.big) then
 			return coin(k) or gum(k)
 		elseif not k.big and k.kind ~= "heavy" and need(k) < 2.75 then
 			if k.fan then
@@ -445,6 +460,9 @@ return {
 				if scene then
 					return scene
 				end
+			end
+			if flank then
+				return coin(k) or gum(k)
 			end
 			local o = ring(k)
 			local stop = through(k, o, k:notice(true), k.joke)

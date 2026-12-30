@@ -3,6 +3,7 @@
 -- Панголин поскользнулся, со страху свернулся и катится на спине. Кому разъехаться негде, у того на льду расползаются лапы.
 local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
+local Curl = require(script.Parent.Curl)
 local Ride = require(script.Parent.Ride)
 local Acts = require(script.Parent.Acts)
 local Lanes = require(script.Parent.Lanes)
@@ -378,13 +379,58 @@ local function belly(k: any, o: any, l: Lane): number
 	trail(k, o, j.go, j.out, 4, 0.9)
 	return j.stop
 end
--- Панголин (и броненосец без пробы): поскользнулся, свернулся со страху и катится клубком. В конце из клубка сперва нос.
+-- Панголин: лапы разъехались, испугался, свернулся и катится клубком. На том конце из клубка нос: никто не смеётся? И клубком же обратно.
 local function ball(k: any, o: any, l: Lane): number
-	local fan = k.fan
 	local t = approach(k)
-	local rest = if fan then 1.1 else 0.6
-	local j = trip(k, o, l, t, { wind = 0.3, rest = rest, speed = 9, two = fan, up = 0.6 })
-	local over = if j.two then j.out else j.bump -- катится обратно тоже клубком
+	local fold = if k.big then 0.9 else 0.65 -- выросший тяжелее: кувыркается дольше
+	local rest = 1.2
+	local j = trip(k, o, l, t, { wind = (if k.big then 0.42 else 0.34) + 0.7 * fold, rest = rest, speed = 9, up = 0.75 * fold + 0.1 })
+	local over = if j.two then j.out else j.bump
+	local go, bump = j.go, j.bump
+	local a = go - 0.7 * fold -- поехал, ещё не докувыркавшись
+	k:pose(j.back - 0.35, j.back + 0.1, a - 0.1, a + 0.1, { neck = 0.35, ears = 0.9, tail = -0.9, lift = -0.05 })
+	k:pose(j.back - 0.35, j.back + 0.1, a - 0.35, a - 0.1, { jaw = -0.4 }) -- кувыркается с закрытой пастью
+	local long = l.hi - l.lo
+	local turns = 2 * pi * max(1, math.round(long / (2 * pi * Curl.BALL[k.s].r * k.rig.scale)))
+	if j.two then -- на том конце стоит ровно: вместе с кувырком целые обороты. В один конец перекатился дальше и качнулся назад на лапы
+		turns -= Curl.BALL[k.s].tip
+	end
+	local function part(s: number): number -- доля пути; с места трогается не рывком
+		local u = clamp(s / max(0.1, long), 0, 1)
+		return u * u / (u + 0.08) * 1.08
+	end
+	Curl.ball(k, {
+		a = a, b = a + fold, c = over - 0.25 * fold, d = over + 0.75 * fold,
+		roll = function(now: number): number -- вперёд целые обороты, обратно те же
+			local back = if j.r2 and now > bump + rest then part(j.r2.s(now)) else 0
+			return -turns * (part(j.r.s(now)) - back)
+		end,
+		peek = if j.two then function(now: number): number
+			return hill(now, bump, bump + 0.3, bump + rest - 0.3, bump + rest + 0.08)
+		end else nil,
+		look = function(now: number): number
+			return 0.9 * k.dir * hill(now, bump + 0.45, bump + 0.6, bump + rest - 0.5, bump + rest - 0.35)
+		end,
+	})
+	k:pose(a, a + fold, bump + 0.2, bump + 0.35, { shut = 1, ears = -0.6 })
+	o.shove(bump, l.d * 0.3)
+	k:cue(bump, "peck", 0.7)
+	if j.two then
+		k:pose(bump + 0.3, bump + 0.5, bump + rest - 0.3, bump + rest - 0.1, { ears = 0.8, jaw = -0.3 })
+		k:pose(bump + rest - 0.2, bump + rest, over + 0.1, over + 0.35, { shut = 1, ears = -0.6 })
+		dizzy(k, over + 0.5, 1)
+	else
+		dizzy(k, bump + 0.6, 1)
+	end
+	trail(k, o, go, over, 3, 0.8)
+	k:pose(j.stop - 0.3, j.stop - 0.05, j.stop + 0.2, j.stop + 0.45, { neck = 0.4 }) -- длинная морда на посадке не клюёт снег
+	return j.stop
+end
+-- Броненосец: поскользнулся, свернулся со страху под свой панцирь и катится. В конце из клубка сперва нос.
+local function shell(k: any, o: any, l: Lane): number
+	local t = approach(k)
+	local rest = 0.6
+	local j = trip(k, o, l, t, { wind = 0.3, rest = rest, speed = 9, two = false })
 	local go, bump = j.go, j.bump
 	-- Лапы разъехались, испугался.
 	k:pose(j.back, j.back + 0.12, go - 0.25, go - 0.1, { neck = 0.2, ears = 0.9, tail = 0.6, lift = -0.05, jaw = -0.4 })
@@ -392,42 +438,44 @@ local function ball(k: any, o: any, l: Lane): number
 	local long = l.hi - l.lo
 	local turns = max(1, math.round(long / (2 * pi * r) * 0.9))
 	local pivot = k.rig.nodes[k.rig.index.Body].home
-	Touch.lay(k, go - 0.18, go + 0.04, over + 0.12, if j.two then j.home else j.home + 0.1, function(now: number): Vector3
+	Touch.lay(k, go - 0.18, go + 0.04, bump + 0.12, j.home + 0.1, function(now: number): Vector3
 		local u = clamp(j.r.s(now) / max(0.1, long), 0, 1)
 		local w = if now <= go or now >= bump then 0 else 2 * pi * turns * u
-		if j.r2 and now > bump + rest and now < j.out then
-			w = -2 * pi * turns * clamp(j.r2.s(now) / max(0.1, long), 0, 1)
-		end
 		return V3(-(w % (2 * pi)), 0, 0)
 	end, function(leg: any, _: number, _: number, body: CFrame): Vector3? -- лапы прижаты к животу и крутятся вместе с ним
 		return body * (V3(leg.a.X * 0.5, 0, leg.a.Z):Lerp(V3(leg.a.X * 0.5, pivot.Y, pivot.Z), 0.7))
 	end, nil, "ball")
 	k.balled = function(now: number): boolean
-		return now > go - 0.36 and now < over + 0.45
+		return now > go - 0.36 and now < bump + 0.45
 	end
 	k:raw(function(now: number, out: { [string]: Vector3 }) -- хвост обёрнут вокруг живота
-		local w = hill(now, go - 0.36, go - 0.02, over + 0.1, over + 0.5)
+		local w = hill(now, go - 0.36, go - 0.02, bump + 0.1, bump + 0.5)
 		for name, x in { Tail = -0.9, Tail2 = -1.2, Tail3 = -1.2, Chest = -0.5, Neck = -0.5, Head = -0.4 } do
 			out[name] = (out[name] or Vector3.zero) + V3(x * w, 0, 0)
 		end
 	end)
-	local function curl(a: number, b: number)
-		k:pose(a, a + 0.22, b, b + 0.25, { neck = -0.7, head = -0.5, chest = -0.35, tail = -0.9, shut = 1, ears = -0.6 })
+	k:pose(go - 0.2, go + 0.02, bump + 0.15, bump + 0.4, { neck = -0.7, head = -0.5, chest = -0.35, tail = -0.9, shut = 1, ears = -0.6 })
+	local was = k.over
+	k.over = function(now: number, p: any) -- кувыркается через нос: подпрыгивает, чтобы не воткнуть его в лёд
+		if was then
+			was(now, p)
+		end
+		p.at += V3(0, 0.2 * k.h * hill(now, go - 0.36, go - 0.06, go + 0.02, go + 0.25), 0)
 	end
-	curl(go - 0.2, bump + 0.15)
-	if j.two then
-		curl(bump + rest - 0.2, over + 0.12)
+	local leave = k.leave
+	k.leave = function()
+		if leave then
+			leave()
+		end
+		local raw = k.info.pet.rest and k.info.pet.rest.raw
+		if raw and raw.Body then -- оборвали в кувырке: до лап ближней дорогой и носом кверху, а не целый оборот назад
+			raw.Body = V3((raw.Body.X + 0.9) % (2 * pi) - 0.9, raw.Body.Y, raw.Body.Z)
+		end
 	end
 	o.shove(bump, l.d * 0.3)
 	k:cue(bump, "peck", 0.7)
-	if fan then -- из клубка нос, огляделся: никто не смеётся
-		k:pose(bump + 0.3, bump + 0.5, bump + rest - 0.3, bump + rest - 0.1, { neck = 0.3, head = 0.15, ears = 0.8, jaw = -0.3 })
-		k:pose(bump + 0.4, bump + 0.55, bump + 0.6, bump + 0.75, { look = 0.7 * k.dir })
-		dizzy(k, over + 0.35, 1)
-	else
-		dizzy(k, bump + 0.5, 1)
-	end
-	trail(k, o, go, over, 3, 0.8)
+	dizzy(k, bump + 0.5, 1)
+	trail(k, o, go, bump, 3, 0.8)
 	return j.stop
 end
 -- Парящий: зашёл с края, лёг на бок и чертит по льду, взмыл и домой.
@@ -548,6 +596,7 @@ local function sled(k: any, o: any, d: Vector3, far: (number) -> number) -- по
 		return CF(k.thing:VectorToObjectSpace(d * far(t)))
 	end)
 end
+local LONG = { shroom_armadillo = true, lava_babirusa = true } -- длинная челюсть: разинутая достала бы до льда
 local function conk(k: any, o: any): number
 	local d = k.dir
 	local t = min(0.4, k:notice(true) * 0.4)
@@ -583,7 +632,7 @@ local function conk(k: any, o: any): number
 	end
 	sled(k, o, dir, far)
 	local rot = A(0, yaw, 0)
-	local foot = p + rot * V3(one.a.X * 0.75, 0, one.a.Z - 0.12 * len)
+	local foot = p + rot * V3(one.a.X * (if #k.legs > 4 then 0.3 else 0.75), 0, one.a.Z - 0.12 * len)
 	local top = k:top(0, 0)
 	local function skate(now: number): Vector3
 		return V3(foot.X, top, foot.Z) + dir * far(now)
@@ -631,7 +680,7 @@ local function conk(k: any, o: any): number
 		Lie.rump(k, slip + 0.02, wide + 0.1, pull, done, 0.5)
 	end
 	k:pose(slip, wide, pull, done, { lift = if k.s == "inferno_dragon" then -0.05 elseif pair then -0.1 elseif #k.legs > 4 then -0.03 else -0.13, pitch = if pair then -0.15 elseif #k.legs > 4 then -0.06 else -0.2, slide = if pair then 0.02 else 0.08, roll = 0.05 * d })
-	k:pose(slip, wide, wide + 0.2, pull + 0.1, { neck = 0.4, ears = 1.1, jaw = -0.7, tail = if k.s == "inferno_dragon" then 0.5 else 1, arms = 1.3, spread = 1.3 })
+	k:pose(slip, wide, wide + 0.2, pull + 0.1, { neck = 0.4, ears = 1.1, jaw = if LONG[k.s] then -0.2 else -0.7, tail = if k.s == "inferno_dragon" then 0.5 else 1, arms = 1.3, spread = 1.3 })
 	k:pose(wide + 0.1, wide + 0.3, pull, pull + 0.3, { look = 0.7 * d })
 	wobble(k, wide, pull, "roll", 0.03, 24)
 	-- Подтянул, нос кверху.
@@ -783,7 +832,10 @@ return {
 				l.lo = max(l.lo, -ICE - 0.3)
 			end
 		end
-		if k.big then
+		local own = if k.fan and k.big then Lanes.find(k, ICE, false, 0) else nil
+		if own then
+			stop = ball(k, o, own)
+		elseif k.big then
 			stop = if k.air or not k.legs[1] then puck(k, o) elseif kind == "hand" then palm(k, o) else conk(k, o)
 		elseif k.air then
 			if not l then
@@ -792,8 +844,10 @@ return {
 			stop = skim(k, o, l)
 		elseif not l then
 			stop = splits(k, o)
-		elseif k.s == "leaf_pangolin" or k.s == "shroom_armadillo" then
+		elseif k.s == "leaf_pangolin" then
 			stop = ball(k, o, l)
+		elseif k.s == "shroom_armadillo" then
+			stop = shell(k, o, l)
 		elseif k.s == "prism_mantis" then
 			stop = splat(k, o, l)
 		elseif kind == "hop" then

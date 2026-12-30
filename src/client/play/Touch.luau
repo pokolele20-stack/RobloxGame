@@ -35,7 +35,7 @@ local function hull(s: string): { [string]: { Vector3 } }
 	end
 	return own
 end
-export type Skin = { list: { Vector3 }, fresh: (around: Vector3?, r: number?, only: boolean?) -> () }
+export type Skin = { list: { Vector3 }, fresh: (around: Vector3?, r: number?, only: boolean?, still: boolean?) -> () }
 function Touch.skin(k: any, skip: string?, only: string?, gap: number?): Skin -- gap: у великана точки редки, мяч проваливается между ними: пары дальше gap получают середину
 	local rig, info = k.rig, k.info
 	local bones = {}
@@ -61,7 +61,7 @@ function Touch.skin(k: any, skip: string?, only: string?, gap: number?): Skin --
 	local size: { number } = {}
 	local core: { Vector3 }, wide: { number } = {}, {} -- шар, в котором лежат точки кости: середина и радиус
 	-- Только кости, чьи точки могут попасть в шар around радиуса r: остальные вещи не касаются. inside: точки вне шара сцене не нужны вовсе, кости отбираются строже.
-	local function fresh(around: Vector3?, r: number?, inside: boolean?)
+	local function fresh(around: Vector3?, r: number?, inside: boolean?, still: boolean?) -- still: кости уже этого кадра (зовут после расчёта зверя)
 		if rig.scale ~= scale then
 			scale = rig.scale
 			for i, b in bones do
@@ -84,7 +84,7 @@ function Touch.skin(k: any, skip: string?, only: string?, gap: number?): Skin --
 		local root = info.pet.at
 		local world = info.pet.act.base * info.spot
 		-- Кости с прошлого кадра: тело с тех пор сдвинулось, точки едут вместе с ним.
-		local fix = world:Inverse() * (if was and (was.Position - root.Position).Magnitude < 3 then root * was:Inverse() else CFrame.identity)
+		local fix = world:Inverse() * (if was and not still and (was.Position - root.Position).Magnitude < 3 then root * was:Inverse() else CFrame.identity)
 		was = root
 		local n = 0
 		for i, b in bones do
@@ -441,15 +441,13 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 		if hard or not soft then
 			return to
 		end
-		if late and t < late[1] + 0.5 then
-			return late[2] + (to - late[2]) * Kit.ease((t - late[1]) / 0.5)
-		end
 		local s = soft :: { number }
 		local own = s[1] + s[2] * clamp(t - s[3], 0, 0.05) -- пружина шагнула в прошлом кадре, а нужно место в этом
-		return to + (own - to) * (if t < c then 1 else min(1, 4 * w)) -- к концу поправка сходит на нет, иначе последний кадр скачет
+		own = to + (own - to) * (if t < c then 1 else min(1, 4 * w)) -- к концу поправка сходит на нет, иначе последний кадр скачет
+		return if late and t < late[1] + 0.2 then late[2] + (own - late[2]) * Kit.ease((t - late[1]) / 0.2) else own
 	end
 	-- Стопы: по шкуре прошлого кадра видно, что ушло в опору. Стопа приподнимается, бедро поднимает туловище.
-	local heave, sole = 0, {} :: { [string]: number }
+	local heave, rush, sole = 0, 0, {} :: { [string]: number }
 	if not k.air then
 		local parts: { any } = {}
 		for _, l in k.legs do
@@ -491,11 +489,16 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 							thigh = max(thigh, y)
 						end
 					end
-					heave = clamp(heave + (if thigh > 0.25 then min(16 * dt, 0.3) * (thigh - 0.15) else -0.3 * dt), 0, 0.14 * k.h)
+					for _ = 1, 2 do -- пружиной: тело поднимается с разгоном и торможением, а не скачком на четверть глубины
+						rush += (1000 * (if thigh > 0.25 then thigh - 0.15 else 0) - 50 * rush) * dt / 2
+						local next = clamp(heave + (rush - (if thigh > 0.25 then 0 else 0.3)) * dt / 2, 0, 0.14 * k.h)
+						rush = if next <= 0 or next >= 0.14 * k.h then 0 else rush
+						heave = next
+					end
 				end
 				seen = t
 			else
-				heave, seen = 0, nil
+				heave, rush, seen = 0, 0, nil
 				table.clear(sole)
 			end
 		end
@@ -513,7 +516,7 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 		end
 		local w = weight(t)
 		if w > 0 then
-			p.at += V3(0, drop(t, w) + heave * min(1, 3 * w), 0)
+			p.at += V3(0, drop(t, w) + heave * w * (2 - w), 0)
 		end
 	end
 	local function body(t: number): CFrame
@@ -525,7 +528,7 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 				local w = weight(t)
 				local here = k.path(t).at
 				local p = here * V3(l.a.X, 0, l.a.Z)
-				local rest = V3(p.X, p.Y + low(turn(t) * w) * w - heave * min(1, 3 * w), p.Z)
+				local rest = V3(p.X, p.Y + low(turn(t) * w) * w - heave * w * (2 - w), p.Z)
 				local to = if foot then foot(l, t, w, body(t)) else nil
 				local q = (if to then rest:Lerp(to, w) else rest) + V3(0, (sole[l.name] or 0) * w, 0)
 				return if skin == "ball" then V3(q.X, max(q.Y, k:top(q.X, q.Z) + (0.05 * w + 1.2 * w * (1 - w)) * k.len), q.Z) else q

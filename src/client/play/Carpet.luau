@@ -89,7 +89,7 @@ local function yank(k: any, o: any, t: number): number?
 		return hinge + (e - hinge) * math.cos(a) + V3(0, 0.3 + 2 * LONG * sin(a), 0)
 	end
 	k:touch("jaw", bite - 0.35, bite, off, off + 0.12, edge, 1.1)
-	k:pose(on, bite, off, off + 0.15, { pitch = -0.12, neck = -0.2 })
+	k:pose(on, bite, off, off + 0.15, { pitch = -0.12, neck = -0.45 })
 	k:pose(bite - 0.35, bite - 0.12, bite - 0.05, bite, { jaw = -0.9 })
 	k:cue(bite, "chomp", 0.8)
 	for i = 0, n - 1 do
@@ -198,7 +198,7 @@ function WALK.paw(k, o, l, t)
 	trot(t, b, 0, l.hi, yaw)
 	local c = b + sat - 0.28
 	Lie.perch(k, b + 0.02, b + 0.3, c, c + 0.26, 0.25, 1.6)
-	k:pose(b + 0.1, b + 0.34, c - 0.05, c + 0.2, { chest = 0.18, neck = 0.34, tail = 1, ears = 0.6, shut = 0.7 })
+	k:pose(b + 0.1, b + 0.34, c - 0.05, c + 0.2, { chest = 0.18, neck = 0.34, tail = -0.5, ears = 0.6, shut = 0.7 })
 	k:pose(b + 0.3, b + 0.45, c - 0.25, c, { look = 0.7 * k.dir, tilt = 0.15 * k.dir })
 	k:curve(b + 0.3, c, "whip", function(now: number): number
 		return 0.9 * sin(11 * (now - b)) * hill(now, b + 0.3, b + 0.45, c - 0.15, c)
@@ -291,7 +291,7 @@ function WALK.low(k, o, l, t)
 	local d = k.dir
 	local sail = k.s == "crystal_dimetrodon" -- с парусом на спину не лечь: трётся животом
 	local scaly = k.s == "leaf_pangolin" -- плечи выше крупа: на спине лежал бы на морде, поэтому запрокидывается и подбирает голову к груди
-	k:pose(t - 0.1, a, a + 0.1, a + 0.3, { neck = -0.2, lift = -0.06, tail = 0.4 })
+	k:pose(t - 0.1, a, a + 0.1, a + 0.3, { neck = -0.2, lift = -0.06, tail = if scaly then 0.2 else 0.4 })
 	if sail then
 		Lie.flop(k, a, b, c, c + 0.45)
 		k:curve(b, c, "roll", function(now: number): number
@@ -302,17 +302,47 @@ function WALK.low(k, o, l, t)
 		end)
 	else
 		Lie.back(k, a, b, c, c + turn, d, if scaly then 0.55 else 0)
+		if k.s == "sand_moloch" then -- перекатывается с шипа на шип: опору находит рывком
+			Lie.smooth(k, a, c + turn, 70)
+		end
 		k.balled = function(now: number): boolean
 			return now > a and now < c + 0.4
 		end
 	end
-	k:pose(a + 0.1, b, c, c + 0.3, { neck = if sail then 0.15 elseif scaly then -0.9 else -0.3, head = 0, jaw = if sail then -0.5 else -0.9, ears = 0.5, tail = if sail then -0.3 elseif scaly then 1.7 else 0.3 })
+	k:pose(a + 0.1, b, c, c + 0.3, { neck = if sail then 0.15 elseif scaly then -0.9 else -0.3, head = 0, jaw = if sail then -0.5 else -0.9, ears = 0.5, tail = if sail then -0.3 elseif scaly then 2.4 else 0.3 })
 	k:curve(b, c, "whip", function(now: number): number
-		return (if sail then 0.8 * sin(13 * (now - a) - 0.8) else -0.8 * d * sin(Lie.SWAY * (now - b) - 0.5)) * hill(now, b, b + 0.15, c - 0.15, c)
+		return (if sail then 0.8 * sin(13 * (now - a) - 0.8) else -(if scaly then 0.6 else 0.8) * d * sin(Lie.SWAY * (now - b) - 0.5)) * hill(now, b, b + 0.15, c - 0.15, c)
 	end)
 	if scaly then -- на боку длинный хвост ушёл бы в снег: закидывает его вслед за телом
 		k:curve(a, b + 0.1, "whip", function(now: number): number
-			return 1.4 * d * hill(now, a + 0.2 * turn, a + 0.55 * turn, a + 0.75 * turn, b + 0.1)
+			return 1.8 * d * hill(now, a + 0.1 * turn, a + 0.4 * turn, a + 0.75 * turn, b + 0.1)
+		end)
+	end
+	if scaly then -- разбудили лежачего: встаёт с бока сам, хвост и тут закидывает вверх, а не метёт им под снегом
+		local each, leave, clock = k.each, k.leave, 0
+		k.each = function(now: number)
+			if each then
+				each(now)
+			end
+			clock = now
+		end
+		k.leave = function()
+			if leave then
+				leave()
+			end
+			local fade, anim = k.info.pet.act.fade, k.rig.anim
+			if fade and clock > a and clock < c + turn then
+				local r = if clock < b then (clock - a) / turn elseif clock < c then 1 else 1 - (clock - c) / turn -- насколько перевёрнут
+				r = clamp((r - 0.12) / 0.88, 0, 1)
+				fade.p.whip = 2 * d * min(1, 3 * r)
+				fade.p.tail = 0.5 * r
+				anim.fade, anim.fresh = 1, true
+			end
+		end
+	end
+	if scaly then -- и обратно так же
+		k:curve(c, c + turn, "whip", function(now: number): number
+			return 1.8 * d * hill(now, c, c + 0.2 * turn, c + 0.6 * turn, c + 0.95 * turn)
 		end)
 	end
 	local r = V3(-l.d.Z, 0, l.d.X)
@@ -464,8 +494,9 @@ local function lion(k: any, o: any, l: Lane): number
 	local p = Lanes.body(k, x, z, yaw)
 	local up = 1.6 + 0.05 * k.h
 	local spin = (if k.big then 0.85 else 0.7) * (0.25 + pi * max(0.36, 0.8 / k.body.whirl))
-	local time = clamp(k.full - Lanes.REST - a - 1.3 - spin - fly(k, up) - 0.1, 2.4, 4.4)
-	local n = max(6, 2 * math.round(time / 0.8)) -- чётное: каждая передняя поднимается поровну
+	k.again = true -- выросшему до дома дальше: на коротком деле марш короче, сцена та же
+	local time = clamp(k.full - Lanes.REST - a - 1.3 - spin - fly(k, up) - 0.1, if k.tight then 1.3 else 2.4, 4.4)
+	local n = max(if k.tight then 4 else 6, 2 * math.round(time / 0.8)) -- чётное: каждая передняя поднимается поровну
 	local b = a + time
 	local long = l.hi - l.lo
 	table.insert(k.stops, { b, p.X, p.Z, y = 0, yaw = yaw, how = "fly" })
@@ -493,7 +524,7 @@ local function lion(k: any, o: any, l: Lane): number
 	o.salute(open + 0.08, l, 1.8)
 	-- Поклон до земли: передние лапы вперёд, грудь вниз.
 	local bow, low, rise, done = b + 0.05, b + 0.38, b + 0.95, b + 1.25
-	k:pose(bow, low, rise, done, { pitch = -0.6, hinge = 1, neck = -0.2, chest = -0.15, tail = 1.3, lift = -0.06 })
+	k:pose(bow, low, rise, done, { pitch = -0.5, hinge = 1, neck = -0.2, chest = -0.15, tail = 1.3, lift = -0.06 })
 	Lanes.live(k, low - 0.05, rise + 0.1, 11, { neck = 0.16, look = 0.3, tilt = 0.12, whip = 1.3, spread = 0.2 }) -- тянется, подметая хвостом
 	for _, side in { d, -d } do
 		local leg = k:front(side)
@@ -501,8 +532,9 @@ local function lion(k: any, o: any, l: Lane): number
 			local q = k:home(leg, now) + k.path(now).at.Rotation * V3(0, 0, -0.35 * k.len)
 			return V3(q.X, k:top(q.X, q.Z), q.Z)
 		end
-		local late = if side == d then 0 else 0.07
-		k:paw(leg, bow + late, done + 0.1, { { low - 0.05 + late, out, 0 }, { rise, out, 0 } })
+		local late = if side == d then -0.05 else 0.2
+		local back = if side == d then rise - 0.12 else rise + 0.2 -- подбирает по одной: на второй стоит, пока поднимается
+		k:paw(leg, bow + late, back + 0.3, { { low - 0.05 + late, out, 0 }, { back, out, 0 } })
 	end
 	o.salute(low, l, l.hi)
 	k:cue(low, "thud", 0.5)

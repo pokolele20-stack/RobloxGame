@@ -196,7 +196,12 @@ end
 -- Новый план: тем, кто есть, новые пути, новых построить, лишних убрать. Сцену не рвёт.
 local function settle(y: Item)
 	local stay: { [any]: boolean } = {}
+	local taken: { [string]: boolean } = {}
 	for _, track in y.tracks do
+		if taken[track.role] then
+			continue -- у роли один путь: второй перебросил бы зверя через двор
+		end
+		taken[track.role] = true
 		local pet = y.by[track.role]
 		if pet and pet.s == track.s and pet.m == track.m and pet.g == track.g then
 			Life.plan(pet, track)

@@ -178,7 +178,7 @@ local function turn(k: any, t: number, p: Vector3, yaw: number, pace: number?): 
 		table.insert(k.stops, { s[1] + time, p.X, p.Z, y = 0, yaw = yaw })
 		return s[1] + time
 	end
-	return k:go(t, p.X, p.Z, yaw, rate)
+	return k:go(t, p.X, p.Z, yaw, rate * (if k.s == "shroom_armadillo" then 0.75 else 1))
 end
 local function home(k: any, t: number, pace: number?): number
 	local s = k:last()
@@ -195,7 +195,7 @@ local function home(k: any, t: number, pace: number?): number
 	k:wait(t)
 	s = k:last()
 	local rate = (if k.big then 0.85 else 1.1) * (1 + (if k.big then 0.1 else 0.4) * (k.hurry or 0))
-	if pace == 0 then
+	if pace == 0 or k.s == "shroom_armadillo" and not k.big then -- и коротким лапам прыжком: на быстром развороте шагом они складываются в снег
 		crouch(k, t)
 		local on = k:leap(t, 0, 0, 0, flip(to - s.yaw), to)
 		shaggy(k, on)
@@ -244,6 +244,7 @@ local function sit(k: any, o: any, a: number, long: number, to: Vector3?): (numb
 				local w = hill(t, a, down, c, up)
 				p.at += V3(0, 4 * w * (1 - w) * (if t >= c then 0.1 elseif #k.legs > 4 then 0.09 elseif slow then 0.12 else 0.03) * k.h, 0)
 			end
+			Lie.smooth(k, a, up, if k.s == "void_tarasque" then 120 else 45) -- бёдра находят опору рывком
 		end
 		k:pose(a, down, c, up - 0.05, { tail = if k.big then -0.8 else 0.9, ears = 0.3, spread = if k.big then 1.3 else 0 })
 		if to then
@@ -262,8 +263,9 @@ end
 -- Спереди: сел, обняли, млеет.
 local function rest(k: any, o: any, t: number, p: Vector3, yaw: number): number
 	local d = k.dir
-	local a = turn(k, t, p, yaw)
-	local down, c = sit(k, o, a, 1.5 + k.extra)
+	local out = if k.s == "storm_wolf" then p + A(0, yaw, 0) * V3(0, 0, -1.4) else p -- у волка таз далеко сзади: встаёт ближе к зрителю и пятится, садясь, иначе задние лапы заходят на сиденье и подбрасывают его
+	local a = turn(k, t, out, yaw)
+	local down, c = sit(k, o, a, 1.5 + k.extra, if out ~= p then p else nil)
 	table.insert(o.hugs, { down + 0.1, down + 0.4, c - 0.1, c + 0.2, if k.kind == "bird" or k.kind == "hop" or k.kind == "low" then 1 else 0.6 })
 	k:pose(down, down + 0.12, down + 0.3, down + 0.5, { neck = 0.22, ears = 0.9, jaw = -0.3, arms = 0.5 }) -- ой, обняли
 	k:pose(down + 0.4, down + 0.75, c - 0.35, c - 0.05, { neck = 0.12, tilt = 0.4 * d, shut = 1, ears = -0.3, jaw = -0.12 }) -- растаял
@@ -592,28 +594,31 @@ local function nuzzle(k: any, o: any, t: number, side: number): number
 	k:pose(c, c + 0.25, c + 0.45, c + 0.75, { neck = 0.2, ears = 0.6, tail = 0.8 })
 	return home(k, c + 0.35)
 end
+local BOW = 0.85 -- сколько длится первый поклон
 -- Цилинь: поклон, осторожно сел, голова на лапу скамейки, задремал. Уходя, поправил её носом.
-local function qilin(k: any, o: any, p: Vector3, yaw: number): number
+local function qilin(k: any, o: any, p: Vector3, yaw: number, q: Vector3, pace: number): number
 	local d = k.dir
 	k:look(0, "thing", 0.8)
 	k:pose(0.1, 0.4, 0.62, 0.9, { pitch = -0.2, neck = -0.22, tail = 0.4, ears = 0.4 })
-	local q = before(k, p, yaw, k.thing.LookVector)
-	local a = turn(k, 0.85, q or p, yaw)
+	k.again = true -- не успевает домой: поклоны короче, сон тот же
+	local bow = if k.tight then 0.45 else BOW
+	local a = turn(k, bow, q, yaw, pace)
+	local back = if pace == 0 then k.body.sink + k.body.set + math.sqrt(8 * flip(yaw) / Kit.G) else takes(k, q.Magnitude, yaw, pace)
 	k:pose(a - 0.1, a + 0.15, a + 0.3, a + 0.6, { look = 0.8 * d, neck = 0.1, ears = 0.5 }) -- оглянулся: не придавлю?
-	local down, c = sit(k, o, a + 0.25, 2.2 + k.extra, q and p)
+	local down, c = sit(k, o, a + 0.25, max(1.4, k.full - Lanes.REST - a - 0.6 - 0.01 * k.h - 0.55 - back - (if k.tight then 0.3 else 0.7)), p) -- спит, сколько есть времени
 	table.insert(o.hugs, { down + 0.3, down + 0.7, c - 0.2, c + 0.15, 0.6 })
-	k:pose(down + 0.5, down + 1.1, c - 0.4, c, { look = 0.75 * d, neck = -0.3, tilt = 0.5 * d, shut = 1, ears = -0.5 })
-	Touch.wrap(k, down + 0.4, down + 1.2, c - 0.5, c, d) -- хвост вокруг себя, кончиком к носу
-	k:curve(down + 1, c - 0.3, "chest", function(now: number): number
-		return 0.05 * sin(3.4 * (now - down)) * hill(now, down + 1, down + 1.4, c - 0.6, c - 0.3)
+	k:pose(down + 0.15, down + 0.75, c - 0.4, c, { look = 0.6 * d, neck = -0.75, head = -0.3, tilt = 0.4 * d, shut = 1, ears = -0.5 }) -- голова на грудь
+	Touch.wrap(k, down + 0.1, down + 0.8, c - 0.5, c, d) -- хвост вокруг себя, кончиком к носу
+	k:curve(down + 0.6, c - 0.3, "chest", function(now: number): number
+		return 0.09 * sin(3.4 * (now - down)) * hill(now, down + 0.6, down + 1, c - 0.6, c - 0.3)
 	end)
-	for q = down + 1.2, c - 0.5, 0.7 do
+	for q = down + 0.8, c - 0.4, 0.7 do
 		Touch.burst(k, q, k:at(-3.5 * d, 3.2, -1), "note", 2, 1)
 	end
 	k:pose(c - 0.35, c - 0.1, c + 0.2, c + 0.6, { neck = 0.26, ears = 0.7, chest = 0.08 })
-	local e = home(k, c + (if k.big then 0.55 else 0.45))
+	local e = home(k, c + 0.55, pace)
 	k:pose(e, e + 0.3, e + 0.42, e + 0.7, { pitch = -0.16, neck = -0.22, ears = 0.5, slide = 0.02 })
-	return e + 0.7
+	return e + (if k.tight then 0.3 else 0.7)
 end
 -- Мелкий цилинь: поклонился, лёг к скамейке боком и свернулся, хвост к носу. Она погладила его лапой и накрыла, качается с ним в такт. Проснулся, поднял голову, поблагодарил носом.
 local function beside(k: any, o: any): number?
@@ -636,10 +641,20 @@ local function beside(k: any, o: any): number?
 	local arm = if u:Dot(r) >= 0 then 1 else -1
 	k:look(0, "thing", 0.8)
 	k:pose(0.1, 0.4, 0.62, 0.9, { pitch = -0.2, neck = -0.22, tail = 0.4, ears = 0.4 })
-	local a = k:go(0.85, spot.X, spot.Z, turn, 0.54)
+	-- Идёт не спеша, а если дело короткое, живее: выспаться важнее.
+	local far = spot.Magnitude
+	local side = abs((A(0, turn / 2, 0):VectorToObjectSpace(spot / far)).X)
+	local rate, sleep, wait = 0.54, 0, 0
+	for _, r in { 0.54, 0.7, 0.85, 1 } do
+		rate, wait = r, max(0.4, far / (k.body.speed * 0.62 * r * 1.15) * 1.25, pi / 2 / (k.body.whirl * r * 1.15) * 1.25)
+		sleep = k.full - Lanes.REST - 1.1 - wait - 0.75 - 0.6 - BOW - max(0.3, far * (1 + 0.9 * side) / (k.body.speed * 0.62 * r) * 1.25, pi / 2 / (k.body.whirl * r) * 1.25)
+		if sleep >= 2 then
+			break
+		end
+	end
+	local a = k:go(BOW, spot.X, spot.Z, turn, rate)
 	local down = a + 0.6
-	local e = k.full - Lanes.REST - 0.7 -- последний поклон
-	local up = e - 1.35
+	local up = max(k.full - Lanes.REST - 1.1 - wait, down + 2.2)
 	local wake = up - 0.75
 	k:look(a - 0.3, "", 0)
 	Touch.lay(k, a, down, up, up + 0.5, function(): Vector3 -- облачка из-под копыт не убрать, он ложится на них: передние вперёд, задние под себя
@@ -675,7 +690,7 @@ local function beside(k: any, o: any): number?
 	k:cue(wake, "yip", 0.4)
 	k:pose(wake, wake + 0.3, up - 0.15, up + 0.2, { neck = 0.3, head = 0.12, jaw = -0.6, ears = 0.5, look = -0.6 * d }) -- потянулся, зевнул, глянул на неё
 	k:wait(up + 0.5)
-	local h = home(k, up + 0.5, 0.62)
+	local h = home(k, up + 0.5, rate * 1.15)
 	k:pose(h - 0.1, h + 0.2, h + 0.35, h + 0.65, { pitch = -0.18, neck = -0.24, ears = 0.5 })
 	return h + 0.6
 end
@@ -683,6 +698,7 @@ end
 return {
 	bench = Bow.hurry(Lanes.fit(function(k: any): any
 		local o = sofa(k)
+		local own = k.fan and k.s == "celestial_qilin"
 		local c = k:at(0, 0, 0) * V3(1, 0, 1)
 		local f, r = k.thing.LookVector, k.thing.RightVector
 		local front, right = f:Dot(-c.Unit), r:Dot(-c.Unit)
@@ -696,19 +712,17 @@ return {
 		local place, turned, stand, pace = nil :: Vector3?, 0, p, 1
 		if k.big then -- большому парящему на неё не сесть: хвост уходит в снег. Дуют, а остальные садятся с любой стороны
 			room = false
-			if not k.air and not (k.fan and k.s == "celestial_qilin") then
+			if not k.air then
 				local _, _, _, under = Touch.perch(k, BIG, 1e9)
-				place, turned, stand, pace = throne(k, under, 0.12)
-			elseif not k.air then
-				room = front > 0.5 and Kit.free(k.info, p.X, p.Z, yaw)
+				place, turned, stand, pace = throne(k, under, if own then BOW + 1.9 else 0.12) -- любимцу ещё поклониться и поспать
 			end
 		end
 		local stop
-		if k.fan and k.s == "celestial_qilin" and not k.big then
+		if own and not k.big then
 			stop = beside(k, o)
 		end
-		if room and not stop and k.fan and k.s == "celestial_qilin" then
-			stop = qilin(k, o, p, yaw)
+		if own and place then
+			stop = qilin(k, o, place, turned, stand, pace)
 		elseif not stop then
 			local t = min(0.3, k:notice(true) * 0.35)
 			if k.s == "phoenix" then

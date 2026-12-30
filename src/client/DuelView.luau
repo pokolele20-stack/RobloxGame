@@ -89,7 +89,6 @@ local replay = 0 -- поимка соперника крупно перед пь
 local outcome: any = nil -- итог с сервера
 local quiet = 0 -- сколько секунд сервер должен был ответить и молчит
 local settled = 0 -- сколько прошло с итога
-local plate: BasePart? = nil
 local lines: Folder? = nil
 local LEAD, STOP = Rules.LEAD_IN, 2.05 -- выезд к линии длится STOP секунд
 local BEHIND = 95 -- откуда выезжают
@@ -170,12 +169,10 @@ local function sweep()
 		end
 	end
 	me, him = nil :: any, nil :: any
-	for _, o in { plate, lines } :: { any } do
-		if o then
-			o:Destroy()
-		end
+	if lines then
+		lines:Destroy()
+		lines = nil
 	end
-	plate, lines = nil, nil
 	Guard.lead = Balance.LEAD_MAX
 	DuelTrack.guards(false)
 	Alive.home = nil
@@ -193,12 +190,6 @@ local function build(new: Info)
 	me = side(1, nil, Guard)
 	him = side(2, charOf(new.id) or Env.player.Character, second())
 	line(math.max(me.party.length, him.party.length) + 6)
-	-- Имя над санями соперника.
-	local anchor = Make.anchor(CFrame.identity, Rig.root)
-	local g = Ui.new("BillboardGui", { Name = "Rival", Size = UDim2.fromScale(17, 3.6), LightInfluence = 0, MaxDistance = 420 }, anchor)
-	Ui.text(g, new.name, UDim2.new(), UDim2.fromScale(1, 1), 40, { over = true, raw = true, color = Ui.C.yellow }).TextScaled = true
-	plate = anchor
-	g.Enabled = false -- на выезде его имя держит DuelHud
 	tape, clock, goAt, ran, counted, gap, outcome, settled = Tape.new(), -LEAD, nil, false, 4, 0, nil, 0
 	eye, aim, watching, quiet = nil, nil, false, 0
 	turning, replay = false, 0
@@ -780,9 +771,6 @@ function DV.update(real: number)
 		ready(me, 99)
 		ready(him, 99)
 		DuelHud.name(nil)
-		if plate then
-			(plate:FindFirstChildOfClass("BillboardGui") :: BillboardGui).Enabled = true
-		end
 		Controls.read()
 		Hud.riding(true)
 		DuelHud.start(info.id, (Env.player :: any).UserId, info.world, info.his)
@@ -901,9 +889,6 @@ function DV.update(real: number)
 		draw(him, dt, g.s, g.d, g.x, g.y, g.v, g.vx, math.abs(delta))
 	end
 	Alive.home = me.party.frame
-	if plate then
-		plate.CFrame = him.party.frame * CFrame.new(0, 7.5 + him.party.sled.size.Y * 0.5, 0)
-	end
 	if watching then
 		camera(dt, him, g.s, g.d, g.x, g.y, g.v, g.vx, -delta)
 		Sound.ride(g.v, g.y > 0.4)

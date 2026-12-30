@@ -132,10 +132,16 @@ local function aside()
 	cam.CFrame, cam.FieldOfView = CFrame.lookAt(f.home * eye, f.home * to), fov
 end
 local row = if table.find(arg, "laneL") then -1 elseif table.find(arg, "laneR") then 1 elseif table.find(arg, "laneC") then 0 else nil -- каюр держится этой полосы
+local tidy = table.find(arg, "tidy") ~= nil -- дорога чистая: запись для окна «Вдвоём» (tools/ui/duotape.py). Дорога прямая, на горке остаётся только высота самой горки
+if tidy then
+	local Track = require(Shared.Track)
+	Path3.curve = function(d, plain) return 0, if what == "swap" then select(2, Track.curve(d, plain)) - select(2, Track.curve(d, true)) else 0 end
+end
 local function step(rec)
 	local dt = 1 / FPS
 	clock += dt
 	if row and s then s.lane, s.x, s.vx = row, row * 18, 0 end
+	if tidy and s then wipe(s.d - 40, s.d + 700) end
 	if hold and s then s.lead = hold if what == "foe" or what == "rush" then s.held = 1e9 else s.ghost = 9 end end
 	frame(dt, false)
 	if what ~= "hop" and what ~= "bail" then aside() end
@@ -702,6 +708,7 @@ else
 	if what == "turn" then
 		local Sim, Track, Fork, Con = require(game.ReplicatedStorage.Shared.Sim), require(game.ReplicatedStorage.Shared.Track), require(game.ReplicatedStorage.Shared.Fork), mod("Controls")
 		Fork.SHARP = true
+		mod("TrackView").small = table.find(arg, "phone") ~= nil -- украшений столько, сколько на телефоне
 		-- Трасса, где в этом мире есть поворот в нужную сторону.
 		local seed, t = 5, nil
 		for try = 5, 300 do
@@ -914,6 +921,21 @@ else
 		else
 			go(3.2, true, function(q) feed() if q > 0.2 then PairView.throw() end end)
 		end
+	elseif what == "stun" and tidy then
+		-- Три снежка в морду, третий сбивает хранителя с шага. До и после ровный бег: в нём ищется стык круга.
+		hold = tonumber(string.match("--ARG", "lead(%d+)") or "40")
+		local Rush, sent, last = mod("Rush"), 0, 0
+		Rush.mark = function(rig) return rig:node("Head").Position, rig.height * 0.25, "Head" end -- мишень всегда на морде
+		go(2.5, false, feed)
+		go(9, true, function(q)
+			feed()
+			local rig = Guard.rig
+			local spot = rig and Rush.mark(rig, rig:node("Body").Position)
+			if not spot then return end
+			local v = cam.CFrame:PointToObjectSpace(spot) local f = env.view.Y / 2 / math.tan(math.rad(cam.FieldOfView / 2)) / -v.Z
+			PairView.point(Vector2.new(env.view.X / 2 + v.X * f, env.view.Y / 2 - v.Y * f))
+			if q > 2.2 and sent < 3 and q - last > 0.66 then PairView.throw() sent += 1 last = q end
+		end)
 	elseif what == "stun" then
 		for _ = 1, 4 do go(0.75, false, feed) PairView.throw() end
 		go(2.4, true, function(q) feed() if q > 0.1 and q < 0.2 then PairView.throw() end end)

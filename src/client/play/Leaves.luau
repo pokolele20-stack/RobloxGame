@@ -262,7 +262,7 @@ local function whirl(k: any): any?
 	local rise = 1 + 0.06 * h
 	k:wait(t)
 	local n, loop = 10, 2.1 + 0.012 * h
-	local spin = t + 0.3
+	local spin = t + max(0.3, V3(c.X - s[2], 0, c.Z + r - s[3]).Magnitude / 32) -- издалека подплывает дольше, а не выстреливает
 	k:glide(spin, c.X, 0.6 * rise, c.Z + r, 0)
 	k:look(t + 0.1, "", 0)
 	k:pose(t, t + 0.2, spin - 0.05, spin + 0.15, { pitch = 0.1, beat = 0.6, tail = 0.4 })
@@ -349,6 +349,8 @@ end
 -- Панголин сам как лист. Свернулся и катится кувырком через кучу, туда и обратно, с каждым разом листьев больше. Развернулся и раскланялся.
 local function wheel(k: any): any?
 	local o = heap(k)
+	k.again = true
+	local tight = k.tight == true -- времени мало: туда два кувырка, обратно один, без поклона
 	local c, h, d = o.c, k.h, k.dir
 	local t = k:notice(true)
 	local s = k:last()
@@ -369,7 +371,7 @@ local function wheel(k: any): any?
 	k:raw(function(now: number, out: { [string]: Vector3 }) -- кувырок через голову вокруг середины тела, пока в воздухе
 		for _, q in turns do
 			if now > q[1] and now < q[2] then
-				out.Body = V3(-2 * pi * ease((now - q[1]) / (q[2] - q[1])), 0, 0)
+				out.Body = V3(Acts.lap(-ease((now - q[1]) / (q[2] - q[1]))), 0, 0)
 			end
 		end
 	end)
@@ -396,21 +398,26 @@ local function wheel(k: any): any?
 	end
 	o.pop(go + 0.2, c + V3(2.3 * d, 2.2, 0.4))
 	o.wag(go + 0.5, go + 2.6, 0.5, 15)
-	local one = roll(go, far, low, 0, 3, 0.7)
+	local one = roll(go, far, low, 0, if tight then 2 else 3, 0.7)
 	k:pose(one, one + 0.12, one + 0.3, one + 0.45, { neck = 0.25, ears = 0.8, jaw = -0.3, tail = 0.4 })
 	local back = k:spin(one + 0.1, c.X, low, pi * d)
-	local two = roll(back + 0.05, low, c.Z - k.foot.mid * -1, pi * d, 2, 1)
+	local two = roll(back + 0.05, low, c.Z - k.foot.mid * -1, pi * d, if tight then 1 else 2, 1)
 	-- Сел посреди кучи, один нос торчит; хвост енота встал рядом с его хвостом.
-	k:pose(two, two + 0.14, two + 1, two + 1.2, { lift = -0.13, neck = 0.18, shut = 0.7, tail = 0.6, tilt = 0.25 * d })
+	local sit = if tight then clamp(k.long - 2.5 - two, 0.5, 1.6) else 1.1
+	k:pose(two, two + 0.14, two + sit - 0.1, two + sit + 0.1, { lift = -0.13, neck = 0.18, shut = 0.7, tail = 0.6, tilt = 0.25 * d })
 	o.pop(two, nil, 0.1)
 	o.wag(two + 0.3, two + 1.7, 0.5, 13)
 	k:curve(two + 0.2, two + 1.1, "whip", function(now: number): number
 		return 0.7 * sin(13 * (now - two)) * hill(now, two + 0.2, two + 0.35, two + 0.95, two + 1.1)
 	end)
 	o.rain(two + 0.1, two + 1, h * 1.2, 1.2)
-	local e = shake(k, two + 1.1)
+	local e = shake(k, two + sit)
 	local home = k:leap(e, c.X, far, 0, 1.2, 2 * pi * d)
 	o.poof(e + 0.05, V3(c.X, 1.4, c.Z), 1.6, 0.8)
+	if tight then
+		k:finish(home + 0.3)
+		return Bow.done(k)
+	end
 	-- Поклон.
 	k:pose(home + 0.05, home + 0.3, home + 0.55, home + 0.8, { pitch = -0.12, neck = -0.3, lift = -0.05, tail = 0.8, shut = 0.6 })
 	o.wag(home + 0.1, home + 0.9, 0.4, 13)

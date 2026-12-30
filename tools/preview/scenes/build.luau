@@ -1,4 +1,4 @@
--- Стройка во дворе, настоящий код Build и YardDecor. build:phone, build:se, build:pc; второе слово оставляет один кадр (camp rise hand tap drop drag full close).
+-- Стройка во дворе, настоящий код Build и YardDecor. build:phone, build:se, build:pc; второе слово оставляет один кадр (camp rise hand tap drop drag full close). build:phone:tight: площадка для зверя, три случая.
 local arg = string.split("--ARG", ":")
 local size, only = arg[1], arg[2]
 local Plots, Decor, Yards, Build, Things = require(Shared.Plots), require(Shared.Decor), mod("Yard"), mod("Build"), mod("YardDecor")
@@ -10,10 +10,16 @@ State.set(state({ speed = 90000, coins = 5300, best = 12000, pets = pets, team =
 me.FindFirstChild = function() end
 me.attrs.Plot, me.attrs.Home, me.attrs.Running = 1, "storm_wolf:normal:30,sun_lion:normal:60,frost_jerboa:normal:9", false
 me.attrs.Decor, me.attrs.Box = Decor.pack(Decor.START[3]), 14
+if only == "tight" then -- крупные жильцы и двор, где есть все три случая: просторно, тесно, закрыл соседа
+	me.attrs.Home = "sun_lion:normal:60,frost_mammoth:normal:9"
+	local own = {}
+	for _, q in { { "fire", 1, 8 }, { "nest", 1, 12, 1 }, { "bench", 5, 9, 1 }, { "fir", 0, 0 }, { "fir", 16, 0 }, { "den", 13, 15, 1 }, { "fountain", 8, 21 }, { "tent", 13, 6 }, { "lantern", 11, 1 } } do table.insert(own, { id = q[1], cx = q[2], cz = q[3], r = q[4] or 0 }) end
+	me.attrs.Decor = Decor.pack(own)
+end
 -- Ответчик на договоре Yard.Edit: считает так же, как экран.
 local have, list, rev, box = {}, Decor.unpack(me.attrs.Decor), 0, 14
 for _, t in list do have[t.id] = (have[t.id] or 0) + 1 end
-have.fence, have.ball = 4, 1
+have.fence, have.ball = if only == "tight" then nil else 4, 1
 answers["Yard.Edit"] = function(q)
 	if q.rev == rev then
 		if q.op == "load" then list = Decor.unpack(q.L) elseif q.op == "take" then table.remove(list, q.i) elseif q.op == "move" then list[q.i] = { id = list[q.i].id, cx = q.cx, cz = q.cz, r = q.r }
@@ -57,6 +63,33 @@ if only == "strip" then -- падение и уборка подряд
 	for i, n in { 1, 3, 2, 1, 1, 2, 3, 5 } do step(n) shot("s" .. i) end
 	step(20) Build.key(Enum.KeyCode.Delete)
 	for i = 9, 11 do step(2) shot("s" .. i) end
+	return done()
+end
+if only == "tight" then
+	only = nil
+	local cam, V = WS.CurrentCamera, env.view
+	local Kit, worst, frames, sum = require(Client.play.Kit), 0, 0, 0 -- сколько стоит расчёт площадки
+	local slice = Kit.slice
+	Kit.slice = function(co, till) local a = os.clock() slice(co, till) a = os.clock() - a worst = math.max(worst, a) frames += 1 sum += a end
+	local touch = size ~= "pc"
+	local function at(cx, cz) -- точка экрана, где вещь в руке встанет на эту клетку: палец на 34 точки ниже
+		local q = cam.CFrame:PointToObjectSpace(base * (Decor.at({ id = "ball", cx = cx, cz = cz, r = 0 }).Position))
+		local f = V.Y / 2 / math.tan(math.rad(cam.FieldOfView / 2)) / -q.Z
+		return Vector2.new(V.X / 2 + q.X * f, V.Y / 2 - q.Y * f + (if touch then 34 else 0))
+	end
+	local tip = Instance.new("Frame") -- подушечка пальца, 9 мм на телефоне
+	tip.AnchorPoint, tip.Size, tip.BackgroundColor3, tip.BackgroundTransparency, tip.ZIndex = Vector2.new(0.5, 0.5), UDim2.fromOffset(52, 52), Color3.fromHex("C98F6B"), 0.35, 50
+	Instance.new("UICorner", tip).CornerRadius = UDim.new(0.5, 0)
+	local over = Instance.new("ScreenGui") over.IgnoreGuiInset, over.DisplayOrder, over.Parent = true, 99, gui
+	tip.Visible, tip.Parent = touch, over
+	local function to(cx, cz) local p = at(cx, cz) tip.Position = UDim2.fromOffset(p.X, p.Y) Build.drag("f", p) step(14) end
+	Build.press("f", Vector2.new(40, 100), touch, false)
+	Build.drag("f", Vector2.new(V.X * 0.4, 104)) step(4)
+	to(8, 13) shot("roomy")
+	to(13, 22) step(6) shot("tight")
+	to(12, 3) Build.release("f") tip.Visible = false step(24) shot("closed")
+	Build.key(Enum.KeyCode.E) step(6) shot("after")
+	print(string.format("СЧЁТ худший кадр %.2f мс, кадров %d, всего %.1f мс", worst * 1000, frames, sum * 1000))
 	return done()
 end
 local V, k = env.view, if size == "pc" then 92 else 78

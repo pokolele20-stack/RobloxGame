@@ -455,7 +455,10 @@ function T.piece(seed: number, index: number): Piece?
 	return { which = which, from = from, to = to }
 end
 
--- Дикие звери и великаны последней трассы: chunk зовут сотни раз подряд с одним зерном.
+-- Дикие звери, великаны, развилки и повороты трассы: chunk зовут сотни раз подряд с одним зерном.
+-- Помним трассы всех, кто едет на сервере: посчитать одну заново стоит десятки миллисекунд, а сервер проигрывает игроков по очереди.
+local KEEP = 24
+local known: { [number]: any }, order: { number } = {}, {}
 local lastSeed = -1
 local lastWild: { Wild } = {}
 local lastGiants: { Strike.Spot } = {}
@@ -463,24 +466,34 @@ local lastForks: { Fork.Fork } = {}
 local lastTurns: { Fork.Turn } = {}
 local forkNear: { [number]: Fork.Fork }, bendNear: { [number]: Fork.Bend } = {}, {} -- по кускам трассы
 local function recall(seed: number)
-	if lastSeed ~= seed then
-		lastSeed = seed
-		lastWild = T.wild(seed) :: { Wild }
-		lastGiants = T.giants(seed, lastWild) :: { Strike.Spot }
-		local bends: { Fork.Bend }
-		lastForks, bends, lastTurns = T.ways(seed, lastWild, lastGiants)
-		T.lay(lastTurns)
-		forkNear, bendNear = {}, {}
-		for _, f in lastForks do
-			for k = f.from // T.CHUNK, f.to // T.CHUNK do
-				forkNear[k] = f
-			end
+	if lastSeed == seed then
+		return
+	end
+	lastSeed = seed
+	local old = known[seed]
+	if old then
+		lastWild, lastGiants, lastForks, lastTurns, forkNear, bendNear = old.wild, old.giants, old.forks, old.turns, old.forkNear, old.bendNear
+		return
+	end
+	lastWild = T.wild(seed) :: { Wild }
+	lastGiants = T.giants(seed, lastWild) :: { Strike.Spot }
+	local bends: { Fork.Bend }
+	lastForks, bends, lastTurns = T.ways(seed, lastWild, lastGiants)
+	forkNear, bendNear = {}, {}
+	for _, f in lastForks do
+		for k = f.from // T.CHUNK, f.to // T.CHUNK do
+			forkNear[k] = f
 		end
-		for _, b in bends do
-			for k = b.from // T.CHUNK, b.to // T.CHUNK do
-				bendNear[k] = b
-			end
+	end
+	for _, b in bends do
+		for k = b.from // T.CHUNK, b.to // T.CHUNK do
+			bendNear[k] = b
 		end
+	end
+	known[seed] = { wild = lastWild, giants = lastGiants, forks = lastForks, turns = lastTurns, forkNear = forkNear, bendNear = bendNear }
+	table.insert(order, seed)
+	if #order > KEEP then
+		known[table.remove(order, 1) :: number] = nil
 	end
 end
 function T.wildOf(seed: number): { Wild }
@@ -525,12 +538,17 @@ function T.ways(seed: number, wild: { Wild }, giants: { Strike.Spot }): ({ Fork.
 	local rand = rng(seed * 41 + 19)
 	rand()
 	local forks: { Fork.Fork }, bends: { Fork.Bend }, turns: { Fork.Turn } = {}, {}, {}
+	local beasts: { { from: number, to: number } } = {}
+	for _, w in wild do
+		if w.pet ~= "" then
+			table.insert(beasts, { from = w.d - 100, to = w.d + Balance.paceAt(w.d) * 8 })
+		end
+	end
 	-- Свободен ли отрезок. Возвращает, где кончается помеха.
 	local function busy(a: number, b: number): number?
-		for _, w in wild do
-			local stop = w.d + Balance.paceAt(w.d) * 8
-			if w.pet ~= "" and stop > a and w.d - 100 < b then
-				return stop
+		for _, w in beasts do
+			if w.to > a and w.from < b then
+				return w.to
 			end
 		end
 		local hill = Hills.over(a, b)
@@ -616,29 +634,46 @@ function T.sharpen(zone: number, stop: number, forks: { Fork.Fork }, bends: { Fo
 		end
 		for t = T.EGG.first[1] + 26, T.EGG.first[2] + 48 do
 			local at = start + v * t
-			grid.last[t] = at + v * T.EGG.film < stop + 420 and clean(at - 2 * v, at + v * T.EGG.film)
+			if at + v * T.EGG.film < stop + 420 and clean(at - 2 * v, at + v * T.EGG.film) then
+				grid.last[t] = true
+			end
 		end
 		table.insert(grids, grid)
 	end
-	-- Доля удачных пар «появилось, вылупилось», когда отрезок a..b занят поворотом.
-	local function places(a: number, b: number): number
-		local good, all = 0, 0
-		for _, g in grids do
-			local v = g.v
-			local function hit(from: number, to: number): boolean
-				return start + v * to > a and start + v * from < b
-			end
-			for t = T.EGG.first[1], T.EGG.first[2] do
-				local open = g.first[t] and not hit(t - 1, t + T.EGG.roll + 1)
-				for trip = T.EGG.trip[1], T.EGG.trip[2], 3 do
-					all += 1
-					for _, shift in if open then T.EGG.shift else {} do
-						local at = t + 4 + trip + shift
-						if g.last[at] and not hit(at - 2, at + T.EGG.film) then
-							good += 1
-							break
-						end
+	-- Все пары «появилось, вылупилось» и для каждой чистые секунды вылупления.
+	local trips: { { v: number, t: number, ends: { number } } }, all = {}, 0
+	for _, g in grids do
+		for t = T.EGG.first[1], T.EGG.first[2] do
+			for trip = T.EGG.trip[1], T.EGG.trip[2], 3 do
+				all += 1
+				local ends = {}
+				for _, shift in if g.first[t] then T.EGG.shift else {} do
+					if g.last[t + 4 + trip + shift] then
+						table.insert(ends, t + 4 + trip + shift)
 					end
+				end
+				if #ends > 0 then
+					table.insert(trips, { v = g.v, t = t, ends = ends })
+				end
+			end
+		end
+	end
+	local far = start + pace * 1.35 * (T.EGG.first[2] + 48 + T.EGG.film) -- дальше яйцу поворот не мешает
+	-- Доля удачных пар, когда отрезок a..b занят поворотом.
+	local function places(a: number, b: number): number
+		if a > far then
+			return #trips / all
+		end
+		local good = 0
+		for _, one in trips do
+			local v = one.v
+			if start + v * (one.t + T.EGG.roll + 1) > a and start + v * (one.t - 1) < b then
+				continue
+			end
+			for _, at in one.ends do
+				if not (start + v * (at + T.EGG.film) > a and start + v * (at - 2) < b) then
+					good += 1
+					break
 				end
 			end
 		end
@@ -701,13 +736,18 @@ function T.lay(turns: { Fork.Turn })
 		t.shift, t.lost = shift, lost
 	end
 end
+-- С ломаной: она нужна только картинке, сервер её не считает.
 function T.turnsOf(seed: number): { Fork.Turn }
 	recall(seed)
+	if lastTurns[1] and #lastTurns[1].way == 0 then
+		T.lay(lastTurns)
+	end
 	return lastTurns
 end
 -- Крутой поворот, который задевает отрезок от d до stop.
 function T.turnOver(seed: number, d: number, stop: number): Fork.Turn?
-	for _, t in T.turnsOf(seed) do
+	recall(seed)
+	for _, t in lastTurns do
 		if t.to > d then
 			return if t.from < stop then t else nil
 		end

@@ -79,8 +79,9 @@ local function over(k: any, o: any, t: number, times: number, rise: number): num
 	local b, d, f = k.body, k.dir, k.foot
 	local fly = k.air
 	local ahead = if fly then b.nose else -Touch.front(k, TOP + 0.4, 1.8)
-	local near = (o.c + o.out * (max(ahead, -f.front) + 1.5)) * V3(1, 0, 1)
-	local far = (o.c - o.out * (max(if fly then b.back else f.back, 0.55 * b.tail) + 1.6)) * V3(1, 0, 1)
+	local side = if o.flank then HALF - 0.8 else 0 -- с торца летит над всей длиной
+	local near = (o.c + o.out * (max(ahead, -f.front) + 1.5 + side)) * V3(1, 0, 1)
+	local far = (o.c - o.out * (max(if fly then b.back else f.back, 0.55 * b.tail) + 1.6 + side)) * V3(1, 0, 1)
 	if near.Magnitude / b.speed > 0.8 or not Acts.open(k, near, far, o.yaw) or not Acts.open(k, far, far, o.yaw + pi) then
 		return nil
 	end
@@ -103,7 +104,7 @@ local function over(k: any, o: any, t: number, times: number, rise: number): num
 			k:glide(down, z.X, high * 0.95, z.Z, yaw)
 			k:raw(function(now: number, own: { [string]: Vector3 })
 				if now > go and now < down then
-					own.Body = V3(0, 0, 2 * pi * d * ease(((now - go) / (down - go) - 0.08) / 0.84))
+					own.Body = V3(0, 0, Acts.lap(d * ease(((now - go) / (down - go) - 0.08) / 0.84)))
 				end
 			end)
 			k:pose(go - 0.1, go + 0.12, down - 0.2, down, { fold = 0.7, spread = -0.3, arms = -0.3, ears = -0.8, tail = -0.2 })
@@ -111,7 +112,7 @@ local function over(k: any, o: any, t: number, times: number, rise: number): num
 				Touch.sound(k, go + (down - go) * (0.55 + 0.06 * i), "peck", 0.8 + 0.09 * i, 0.5)
 			end
 		else
-			local part = clamp(1 - (2 * f.half + 1.6) / long, 0.3, 0.8) -- пока ноги над забором, дуга выше него
+			local part = clamp(1 - (2 * f.half + 1.6 + 2 * side) / long, 0.3, 0.8) -- пока ноги над забором, дуга выше него
 			local high = max((tall + 0.35 - 0.3 * k.len) / (1 - (1 - part) ^ 2), 2 + 0.05 * k.h)
 			down = k:leap(from, z.X, z.Z, 0, high, yaw)
 			go = down - sqrt(8 * high / Kit.G)
@@ -123,7 +124,7 @@ local function over(k: any, o: any, t: number, times: number, rise: number): num
 		if shy then -- скромному помогает: присел
 			o.body.press(go - 0.05, go + 0.75 * (down - go), 0.4, 0.15)
 		end
-		o.rock(go + 0.8 * (down - go), dir, 0.16)
+		o.rock(go + 0.8 * (down - go), dir, if o.flank then 0.06 else 0.16)
 		if last then -- и сам подпрыгнул вслед: я тоже так могу
 			local land = o.body.hop(down + 0.16, if k.joke then 3 else 1.5)
 			Touch.sound(k, down + 0.16, "voice", 1.4, 0.6)
@@ -341,7 +342,7 @@ return {
 		Acts.aloft(k)
 		local o = fence(k)
 		local kind = k.kind
-		if not o.flank and not k.big then
+		if (not o.flank or k.fan) and not k.big then
 			if kind == "low" then
 				local scene = gate(k)
 				if scene then
@@ -353,13 +354,14 @@ return {
 					return scene
 				end
 			elseif kind ~= "heavy" and kind ~= "tent" and k.s ~= "yeti_king" then
-				local times = if k.fan then 4 else 2
-				local stop = over(k, o, k:notice(true), times, if k.fan then 0.18 else 0)
+				k.again = k.fan
+				local times = if k.fan and not k.tight then 4 else 2
+				local stop = over(k, o, k:notice(true), times, if not k.fan then 0 elseif k.tight then 0.3 else 0.18)
 				if stop then
 					if k.fan then -- круг почёта: свечой, рога к небу
 						k:rear(stop + 0.15, stop + 0.55, stop + 1.15, 0.6)
 						k:cue(stop + 1.15, "thud", 0.6)
-						o.rock(stop + 1.15, -o.out, 0.12)
+						o.rock(stop + 1.15, -o.out, if o.flank then 0.05 else 0.12)
 						stop += 1.2
 					end
 					k:finish(stop)
