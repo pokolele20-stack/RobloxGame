@@ -190,7 +190,7 @@ local function knead(k: any, den: boolean): any?
 	local up = ready + 0.8
 	k:go(ready + 0.36, c.X, z, 0, 1.6) -- уже на задних подступает ближе
 	local pace = 0.36 + 0.008 * h
-	local n = max(3, math.floor((k.long - 1.75 - up) / pace))
+	local n = max(3, math.floor((k.long - 1.4 - up) / pace))
 	local off = up + pace * n + 0.1
 	local down = off + 0.5
 	local busy = {}
@@ -258,8 +258,8 @@ local function knead(k: any, den: boolean): any?
 	o.slide(off + 0.3, c.Z + r)
 	k:cue(down, "thud", 0.5)
 	k:pose(down - 0.05, down + 0.1, down + 0.2, down + 0.5, { lift = -0.06, neck = 0.14, shut = 1, ears = -0.7 })
-	k:look(down + 0.3, "thing", 0.9)
-	k:finish(down + 0.5)
+	k:look(down + 0.1, "thing", 0.9)
+	k:finish(down + 0.1)
 	return Bow.done(k)
 end
 
@@ -480,7 +480,7 @@ local function slide(k: any): any?
 		down = ride(down + 0.55, 2.5, 0.6)
 	end
 	o.slide(down + 0.12, c.Z + EDGE)
-	k:finish(down + 0.55)
+	k:finish(down + 0.2)
 	return Bow.done(k)
 end
 
@@ -673,7 +673,7 @@ local function flip(k: any): any?
 	local t = min(0.3, k:notice(true))
 	local a = Acts.walk(k, t, x, z, 1.1, 0.8, 0) + 0.38
 	local n = if k.full > 6.3 then 3 else 2
-	local free = Acts.vacant(k, { { c.X, c.Z, 7.4 } }, 1.4) -- на сальто нужен круг больше самого шатра
+	local free = Acts.vacant(k, { { c.X, c.Z, 6.2 } }, 1.4) -- на сальто нужен круг больше самого шатра
 	local lifts = {}
 	for i = 1, if free then n - 1 else n do -- поддел край: встал на дыбы и шлёпнулся
 		table.insert(lifts, { a, 0.14 + 0.13 * i })
@@ -736,9 +736,9 @@ local function hat(k: any): any?
 	local tent = k.kind == "tent"
 	local tool = if tent then "tentAR" elseif arm then "armR" elseif k:has("trunk") then "trunk" else "nose"
 	local goal = V3(c.X, if k:has("trunk") then 4.2 else 4.4, c.Z + EDGE + 0.1)
-	local x, z = Acts.stand(k, tool, goal, 0, 10.4, if k.s == "star_anomalocaris" then 0.99 else 0.88)
+	local x, z = Acts.stand(k, tool, goal, 0, 10.4, 0.88)
 	local head2 = z - k.body.nose * 0.7
-	if not Acts.vacant(k, { { c.X, c.Z, 7.4 }, { x, (c.Z + head2) / 2, 5.6 }, { x, head2, 5.6 } }, 2) then -- летит над соседом: не бросает
+	if not Acts.vacant(k, { { c.X, c.Z, 6.2 }, { x, (c.Z + head2) / 2, 5.6 }, { x, head2, 5.6 } }, 2) then -- летит над соседом: не бросает
 		return nil
 	end
 	local t = k:notice(true)
@@ -1067,7 +1067,23 @@ local function knock(k: any): any?
 	giggle(k, o, down + 0.1, down + 0.9, 0.9)
 	k:look(back, "thing", 0.95)
 	k:pose(back + 0.1, back + 0.3, back + 0.6, back + 0.9, { ears = 0.9, neck = 0.12, jaw = -0.4, tilt = -0.25 * d })
-	k:finish(max(back + 0.6, down + 0.35))
+	local over = max(back + 0.6, down + 0.35)
+	if not yeti and k.long - over > 0.75 then -- стукнул ещё разок, домик отозвался одним прыжком
+		local q = k.long - 0.6
+		k:touch(arm, q - 0.45, q - 0.14, q + 0.05, q + 0.35, function(now: number): Vector3
+			local far = ease(abs(now - q) / 0.12)
+			return own + V3(0, 0.5 * far, 0.13 * h * far)
+		end, 1.1)
+		k:cue(q, "tok", 0.8)
+		o.lean(q, V3(0, 0, -1), 0.035, 16, 5)
+		local last = o.hop(q + 0.22, 0.75)
+		k:cue(q + 0.22, "tok", 0.9)
+		o.kick(q + 0.22, 0.7)
+		o.ear(q + 0.22, q + 0.3, q + 0.36, q + 0.56, -0.95)
+		cheeks(o, last, 1, d)
+		over = q + 0.25
+	end
+	k:finish(over)
 	return Bow.done(k)
 end
 -- Великан: положил подбородок на крышу, домик просел и заурчал. Ухо щекочет нос, чих, домик подпрыгнул.

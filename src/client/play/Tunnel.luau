@@ -476,7 +476,7 @@ local function squash(k: any): any?
 	local way = if k.big and (k.kind == "paw" or k.kind == "heavy" or k.s == "yeti_king") and #k.legs >= 2 and not k:has("trunk") then "paw" elseif k.kind == "hoof" or k.kind == "heavy" and not k:has("trunk") and not k.big then "ram" else nil
 	local zed = clamp(o.at.Z, -2.5, 2.5)
 	local goal = k:at(s * (if way == "paw" then 1.6 else 2.6), if way == "paw" then TOP - 0.3 elseif k.big then 4.3 else 3.2, zed)
-	if not Acts.near(k, goal.X, goal.Z + 0.6 * k.body.nose, 2.4) then
+	if not Acts.near(k, goal.X, goal.Z + 0.6 * k.body.nose, 3.6) then
 		return nil
 	end
 	local t = k:notice(true)
@@ -627,7 +627,7 @@ local function nap(k: any): any?
 	local h, d = k.h, k.dir
 	local near = door(k, o, 0.4)
 	local s = k:last()
-	if not Acts.open(k, near, near, o.yaw) then
+	if not Acts.near(k, near.X, near.Z, 7) or not Acts.open(k, near, near, o.yaw) then -- пришёл сбоку: обойти, поспать и вернуться не успеет
 		return nil
 	end
 	local t = k:notice(true)

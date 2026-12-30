@@ -64,18 +64,19 @@ function Acts.open(k: any, a: Vector3, b: Vector3, yaw: number): boolean
 	end
 	return true
 end
--- Никого ли на дуге вещи за всё дело: places { x, z, r } (оси сцены), r уже с запасом. Соседи и высокие вещи двора. low: на какой высоте она проходит над ними.
+-- Никого ли на дуге вещи за всё дело: places { x, z, r } (оси сцены). Соседа смотрит там, куда он дойдёт за это время, и держится от него на полкорпуса. Ещё высокие вещи двора. low: на какой высоте она проходит над ними.
 function Acts.vacant(k: any, places: { { number } }, low: number?): boolean
 	local info = k.info
 	for _, q in info.yard.tracks or {} do
 		if q.role ~= info.pet.role then
+			local gap = 0.5 * (q.body.front + q.body.back)
 			for t = info.from, info.to, 0.2 do
 				if Walk.here(q, t) then
 					local x, z, w = Walk.place(q, t)
 					for _, d in q.body.discs do -- круги тела вдоль хребта
 						local p = info.spot:PointToObjectSpace(V3(x + math.sin(w) * d[1], 0, z + math.cos(w) * d[1]))
 						for _, g in places do
-							if V3(p.X - g[1], 0, p.Z - g[2]).Magnitude < g[3] + d[2] then
+							if V3(p.X - g[1], 0, p.Z - g[2]).Magnitude < g[3] + d[2] + gap then
 								return false
 							end
 						end
@@ -427,9 +428,6 @@ function Acts.scoop(k: any, t: number, c: Vector3, n: number, top: number, on: (
 	local arms = if k.kind == "hand" and k:has("armR") then { "armR", "armL" } elseif k.kind == "tent" then { "tentAL", "tentAR" } elseif k.big and k:has("trunk") then { "trunk" } else { "nose" }
 	local head = arms[1] == "nose" or arms[1] == "trunk"
 	local goal = c + V3(0, if head then Acts.clear(k, arms[1], if k.kind == "hoof" then max(1.8, 0.26 * h) else 1.6) else 1.3, if head then 3.1 else 2.4)
-	if k.s == "star_anomalocaris" then -- длинные членистые руки провисают ниже кончика
-		goal += V3(0, 0.2 * h, 0)
-	end
 	local _, z = Acts.stand(k, arms[1], goal + V3(if head then 0 else k:tip(arms[1]).X * 0.8, 0, 0), 0, top, 0.9)
 	local ready = Acts.walk(k, t, c.X, z, 1, 0.9, 0) + 0.12
 	local high = h * (if head then 0.38 else 0.45)

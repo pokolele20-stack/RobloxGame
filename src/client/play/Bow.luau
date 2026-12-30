@@ -339,8 +339,35 @@ local function eye(k: any)
 		end
 	end
 end
+-- Членистые руки аномалокариса растут из головы и висят до снега: пока морда внизу, держит их на весу.
+local function hold(k: any)
+	local list = {}
+	for _, q in k.touches do
+		local ok, goal = true, q.where
+		if type(goal) == "function" then
+			ok, goal = pcall(goal, q.b)
+		end
+		if q.bone == "Head" and ok and typeof(goal) == "Vector3" then
+			table.insert(list, { q.a, q.b, q.c, q.d, clamp((k:now(q.point).Y - goal.Y) / (0.2 * k.h), 0, 1) })
+		end
+	end
+	k:raw(function(now: number, out: { [string]: Vector3 })
+		local w = 0
+		for _, q in list do
+			w = max(w, q[5] * Kit.hill(now, q[1] - 0.1, q[1] + 0.6 * (q[2] - q[1]), q[3], q[4] + 0.3))
+		end
+		if w > 0 then
+			for _, name in { "ArmL2", "ArmR2" } do
+				out[name] = (out[name] or Vector3.zero) - V3(w, 0, 0)
+			end
+		end
+	end)
+end
 function Bow.done(k: any): any
 	eye(k)
+	if k.s == "star_anomalocaris" then
+		hold(k)
+	end
 	slant(k)
 	coda(k)
 	Bow.fit(k)
