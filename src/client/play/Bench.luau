@@ -382,8 +382,9 @@ local function nuzzle(k: any, o: any, t: number, side: number): number
 	end
 	if k.big then -- голова тяжелее скамейки: бух, она сплющилась и машет лапами. Поднял, осмотрел с одного бока, и ещё раз
 		local first = a + 0.45 + 0.03 * k.h
-		local n = 2 + math.floor(k.extra / 1.9)
-		local each = 1.7 + (k.extra - 1.9 * (n - 2)) / n
+		local left = k.full - Lanes.REST - 0.9 - first -- на всё дело: стоять после него нечего
+		local n = max(2, math.floor(left / 1.8))
+		local each = clamp(left / n, 1.7, 2.3)
 		local wind = k.air or k.s == "phoenix" or k.s == "inferno_dragon" or k.s == "magma_therizino" or k.s == "prism_mantis" -- парящему до земли не нагнуться: дует, скамейка жмурится и машет лапами
 		for i = 0, n - 1 do
 			local s = if i % 2 == 0 then d else -d
