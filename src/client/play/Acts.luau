@@ -699,7 +699,7 @@ function Acts.stomp(k: any, t: number, power: number): number
 	k:snow(at, V3(s[2], 0.1, s[3] + k.foot.mid), 2 + power, power)
 	return at
 end
-function Acts.trio(k: any, goal: Vector3, yaw: number, top: number, how: string?, loud: boolean, on: (number, number, number) -> (), same: boolean?): number
+function Acts.trio(k: any, goal: Vector3, yaw: number, top: number, how: string?, loud: boolean, on: (number, number, number) -> (), same: boolean?, two: boolean?): number -- two: дело короткое, а зверю далеко: два тычка вместо трёх
 	local hit
 	if loud then
 		hit = Acts.stomp(k, 0.1, 0.3)
@@ -716,7 +716,7 @@ function Acts.trio(k: any, goal: Vector3, yaw: number, top: number, how: string?
 	end
 	on(1, hit, 0.2)
 	k:pose(hit + 0.05, hit + 0.2, hit + 0.3, hit + 0.45, { tilt = 0.25 * k.dir, ears = 0.7, tail = 0.4 }) -- ого
-	for i = 2, 3 do
+	for i = if two then 3 else 2, 3 do
 		local power = if i == 2 then 0.55 else 1
 		hit = if loud then Acts.stomp(k, hit + 0.35, power) else (Acts.strike(k, hit + (if i == 2 then 0.2 else 0.3), goal, yaw, top, power, how))
 		on(i, hit, power)
