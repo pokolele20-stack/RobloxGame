@@ -2028,6 +2028,29 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			cast.mark += 1
 		end)
 	end
+	if act and act.face and not a.shape then -- засмотрелся вниз и опустил бивни или челюсть в снег: взгляд чуть выше
+		local chin = (a.chin or 0) * exp(-dt * 4)
+		for turn = 1, 2 do
+			if chin > 0.002 then
+				for _, x in kind.Head do
+					pose[x.name] = (pose[x.name] or ZERO) + V3(if turn == 1 then chin else chin - (a.chin or 0), 0, 0)
+				end
+				cast.mark += 1
+			end
+			a.chin = chin
+			if turn == 1 then
+				local deep = 0
+				local high = floor:VectorToObjectSpace(Vector3.yAxis)
+				for _, q in act.face do
+					deep = max(deep, (act.snow or 0) - dot(high, world(q[1]) * q[2]) - floor.Y - above)
+				end
+				if deep < 0.02 * h then
+					break
+				end
+				chin = min(0.45, chin + min(deep / (0.45 * h), 3 * dt))
+			end
+		end
+	end
 	if after then -- сцена двора: нос, лапа или щупальце ложатся точно на вещь
 		Reach.solve(after, rig, pose, at * floor, world, fresh, keep)
 		if act and keep then -- тянулся к вещи и ушёл бивнем или челюстью в снег: касается той же вещи повыше
