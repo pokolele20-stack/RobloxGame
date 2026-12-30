@@ -526,9 +526,21 @@ for i = #arg, 1, -1 do
 	local k, v = string.match(arg[i], "^(%a+)=([%d.]+)$")
 	if k then
 		table.remove(arg, i)
-		if k == "near" or k == "seed" or k == "sudden" or k == "gone" or k == "come" or k == "long" or k == "step" then HOW[k] = tonumber(v) continue end
+		if k == "near" or k == "seed" or k == "sudden" or k == "gone" or k == "come" or k == "long" or k == "step" or k == "shut" or k == "fence" then HOW[k] = tonumber(v) continue end
 		HOW[if k == "late" then "late" else "cut"] = tonumber(v)
 		HOW.pat = k == "pat" or nil
+	end
+end
+-- Вещь у прибора всегда в одной клетке, и длинный ход оттуда бывает за забором. План ставит зверя туда, где сцена влезает, поэтому здесь меряется полный ход.
+-- shut=1: та же сцена тесной, как её строит Play.act, когда полная кого-то задевает. fence=1: выбор как в игре, забор считается.
+if not HOW.near and not HOW.fence and mode ~= "reach" and mode ~= "yard" then
+	W.mod("play/Kit").safe = function() return true end
+end
+if HOW.shut then
+	local build = Play.act
+	Play.act = function(info)
+		info.shut, info.seed = true, Play.KNOWN[info.pet.kind] or 671
+		return build(info)
 	end
 end
 local shown = 0
