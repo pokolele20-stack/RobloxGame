@@ -1517,8 +1517,9 @@ local function plain(pet: Pet, info: Play.Info): Play.Scene
 		end
 		return { moves = moves, look = { { 0, "thing", 0.9 } } }
 	elseif long < 3.4 or not info.thing and act == "look" then -- просто осматривается; остальные дела и без вещи играет: лёг, чистится
-		local name = if seed % 3 == 0 then "tilt" elseif seed % 3 == 1 then "look" else "yard_sniff"
-		return { moves = { { name = name, at = 0.3, time = min(1.6, long - 0.4), k = 0.8, dir = dir } }, look = { { 0, if seed % 3 == 0 then "owner" else "", 0.8 } } }
+		local n = math.floor(info.from / 2) % 4 -- по часам: два осмотра подряд разные и у всех одинаковые
+		local name = if n == 0 then "tilt" elseif n == 1 then "look" elseif n == 2 then "yard_sniff" else "stomp" -- последний: переступает с ноги на ногу
+		return { moves = { { name = name, at = 0.3, time = min(1.6, long - 0.4), k = 0.8, dir = dir } }, look = { { 0, if n == 0 then "owner" else "", 0.8 } } }
 	end
 	local list = FOR[pet.kind][act] or FOR[pet.kind].any
 	local win = WIN[pet.kind][list[seed % #list + 1]]
