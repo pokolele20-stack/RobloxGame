@@ -537,6 +537,7 @@ return {
 		if k.air and k.big then
 			Touch.aloft(k, 0.3, stop - 0.3)
 		end
+		Lanes.wings(k)
 		Lanes.finish(k, stop)
 		return Bow.done(k)
 	end)),
