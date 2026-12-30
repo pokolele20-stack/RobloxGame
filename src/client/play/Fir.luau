@@ -11,8 +11,8 @@ local TOP = V3(-0.166, 9.6, 0) -- низ колпака
 local RING = { [2] = 5.4, [3] = 3 } -- высота снежных юбок
 
 type Hat = { off: number, on: number, back: number, home: number, where: (number) -> Vector3, size: number?, up: number?, lean: ((number) -> CFrame)? }
-type Life = { hits: { { any } }, hat: Hat?, fall: { [number]: number }?, grow: number?, pull: ((number) -> (Vector3, number))?, eat: ((number) -> number)? }
--- Ёлка живая. hits { секунда, сила, куда? }; hat { слетел, сел, снова полетел, на макушке, где сидит }; fall { [юбка] = секунда }; grow: снег нарастает обратно; pull(t): куда и насколько её тянут.
+type Life = { hits: { { any } }, hat: Hat?, fall: { [number]: number }?, grow: number?, flex: number?, pull: ((number) -> (Vector3, number))?, eat: ((number) -> number)? }
+-- Ёлка живая. hits { секунда, сила, куда? }; hat { слетел, сел, снова полетел, на макушке, где сидит }; fall { [юбка] = секунда }; grow: снег нарастает обратно; flex: докуда гнётся; pull(t): куда и насколько её тянут.
 -- Возвращает, где сейчас точка ёлки (её оси).
 local function alive(k: any, b: any, o: Life): (number, Vector3) -> Vector3
 	local away = (k:at(0, 0, 0) * V3(1, 0, 1)).Unit
@@ -29,7 +29,7 @@ local function alive(k: any, b: any, o: Life): (number, Vector3) -> Vector3
 			v += d * f
 		end
 		local far = v.Magnitude
-		return if far < 0.0005 then CFrame.identity else Bits.tilt(k, v.Unit, min(far, 0.5), 0.6)
+		return if far < 0.0005 then CFrame.identity else Bits.tilt(k, v.Unit, min(far, o.flex or 0.5), 0.6)
 	end
 	k:toy("Body", function(t: number): (CFrame, Vector3?)
 		return bend(t), nil
@@ -579,53 +579,82 @@ function SCENE.tent(k, b)
 	return Ways.shed(k, b, home + 0.3)
 end
 
--- Выросший понюхал макушку, снег в нос... Апчхи! Ёлка голая и дрожит. Неловко. Снег пошёл и одел её снова.
+-- Выросший понюхал макушку, снег в нос... Замахнулся всей головой и апчхи вниз! Ёлка легла макушкой в снег, голая, распрямилась и щёлкнула его по носу. Квиты: снег пошёл и одел её снова.
 local function sneeze(k: any, b: any): any
-	local t = 0.5 * Craft.notice(k)
-	local z = Craft.room(k, 0, 0.1, 0.9)
+	local t = 0.4 * Craft.notice(k)
+	local gap = 2.4
+	local plan, p = Craft.find(k, { y = 5.6, top = 9, ways = if k:has("trunk") then { "trunk" } else { "nose", "chin", "brow" }, depth = 0.1, soft = 0.6 }) -- сюда придётся щелчок
+	local z = max(plan.z + gap, Craft.room(k, 0, 0.1, 0.6))
 	local go
 	if k.air then
 		go = t + 0.7
 		k:wait(t)
-		k:glide(go, 0, 0.05 * k.h, z)
+		k:glide(go, 0, plan.y, z)
 	else
 		go = Craft.walk(k, t, z)
 	end
-	local out = go + 1.55
-	local sorry = out + 0.7
-	local grow = sorry + 0.75
-	local gone = false
-	local _ = gone
-	alive(k, b, { hits = { { out + 0.05, 1.9 }, { out + 0.75, 0.25, V3(1, 0, 0) } }, fall = { [2] = out + 0.05, [3] = out + 0.1 }, grow = grow, eat = function(now: number): number
-		return if now < out + 0.02 then 1 else max(0.03, max(1 - ease((now - out) / 0.15), ease((now - grow) / 0.6)))
-	end, pull = function(now: number): (Vector3, number) -- дрожит от холода
-		return V3(1, 0, 0), 0.02 * sin(now * 43) * hill(now, out + 0.8, out + 1, grow, grow + 0.3)
-	end })
+	local out = go + 1.5
+	local up = out + 0.62 -- распрямляется
+	local slap = up + 0.2
+	local sorry = slap + 0.5
+	local grow = sorry + 0.7
+	local reach = math.asin(clamp((k:last()[3] - plan.z) / p.Y, 0.1, 0.8)) -- на столько ёлка перелетает назад, к нему
 	local c = k:at(0, 0, 0)
-	b:burst(out + 0.05, V3(c.X, 11, c.Z), 26, "snow", { speed = 20, spread = 90, size = 1.8 })
+	local away = (c * V3(1, 0, 1)).Unit
+	alive(k, b, { hits = {}, flex = 1.35, fall = { [2] = out + 0.05, [3] = out + 0.05 }, grow = grow, eat = function(now: number): number
+		return if now < out + 0.02 then 1 else max(0.03, max(1 - ease((now - out) / 0.12), ease((now - grow) / 0.6)))
+	end, pull = function(now: number): (Vector3, number)
+		local bend = -0.13 * hill(now, go + 0.5, out - 0.15, out - 0.05, out) -- вдохнул: макушку потянуло к нему
+		if now > slap then
+			bend = -reach * exp(-3.2 * (now - slap)) * cos(11 * (now - slap))
+		elseif now > up then
+			local u = (now - up) / (slap - up)
+			bend = 1.3 - (1.3 + reach) * u * u
+		elseif now > out then
+			bend = (1.3 + 0.03 * sin(now * 47)) * ease((now - out) / 0.16)
+		end
+		return if bend < 0 then -away else away, abs(bend)
+	end })
+	b:burst(out + 0.06, V3(c.X, 7, c.Z), 34, "snow", { speed = 26, spread = 70, size = 1.8 })
+	b:burst(out + 0.14, k.thing.Position + away * 9 + V3(0, 0.5, 0), 20, "snow", { speed = 14, spread = 80, size = 1.6 })
 	for i = 0, 1 do -- нюхает
-		local q = go + 0.15 + 0.35 * i
-		k:pose(q - 0.05, q + 0.1, q + 0.16, q + 0.3, { neck = -0.08, head = 0.1, slide = -0.02, ears = 0.4 })
+		local q = go + 0.02 + 0.27 * i
+		k:pose(q - 0.05, q + 0.09, q + 0.13, q + 0.27, { neck = -0.08, head = 0.1, slide = -0.02, ears = 0.4 })
 		k:cue(q + 0.1, "sneeze", 0.2)
 	end
-	b:spray(go + 0.2, go + 0.85, 0.09, function()
+	b:spray(go, go + 0.6, 0.09, function()
 		return b:fly(V3(c.X, 10.5, c.Z), b:tip("nose"), 0, 1, 1, 0.6)
 	end, 2, "snow", { size = 0.6, speed = 4 })
 	k:look(go, "", 0)
-	k:pose(go + 0.8, out - 0.16, out - 0.06, out + 0.03, { neck = 0.3, head = 0.2, jaw = if k.s == "yeti_king" then -0.3 else -0.6, shut = 0.8, chest = 0.06, ears = 0.5, spread = 0.6 })
-	k:pose(out - 0.02, out + 0.08, out + 0.2, out + 0.6, { neck = -0.14, slide = -0.05, lift = -0.03, shut = 1, ears = -1, tail = 0.5, spread = -0.2 })
-	k:cue(out, "sneeze", 1.6)
+	-- замах: голова вверх, задержал дыхание, выдохнул вниз всем телом
+	local jaw = if k.s == "yeti_king" then -0.3 else -0.6
+	k:pose(go + 0.55, out - 0.38, out - 0.1, out + 0.05, { neck = 0.42, head = 0.24, jaw = jaw, shut = 0.9, chest = 0.08, ears = 0.6, spread = 0.7, slide = 0.06, lift = 0.02 })
+	k:curve(out - 0.4, out - 0.08, "head", function(now: number): number
+		return 0.05 * sin((now - out) * 55) * hill(now, out - 0.4, out - 0.3, out - 0.14, out - 0.08)
+	end)
+	k:pose(out - 0.05, out + 0.07, up - 0.1, up + 0.12, { neck = -0.26, slide = -0.07, lift = -0.05, shut = 1, ears = -1, tail = 0.6, spread = -0.2, jaw = 0.6 * jaw })
+	if k:has("trunk") then
+		local high = CF(0, 0, k:last()[3]) * V3(0, 1.02 * k.h, k:tip("nose").Z - 0.12 * k.h)
+		k:touch("trunk", go + 0.6, out - 0.38, out - 0.08, out + 0.16, high, 1.4)
+	end
+	k:cue(out, "sneeze", 1.8)
 	k:cue(out + 0.04, "leaves", 1.4)
-	b:burst(out, function(now: number)
-		local _ = now
-		return CFrame.lookAt(b:bite(), V3(c.X, 8, c.Z)) * A(-pi / 2, 0, 0)
-	end, 24, "steam", { speed = 30, spread = 24, gravity = 0, size = 1.8 })
-	k:pose(sorry - 0.05, sorry + 0.15, grow - 0.05, grow + 0.15, { neck = 0.08, ears = 0.8, tilt = 0.22 * k.dir }) -- ой
-	k:look(sorry + 0.25, "owner", 0.9)
+	b:spray(out, out + 0.4, 0.06, function()
+		return CFrame.lookAt(b:tip(if k:has("trunk") then "trunk" else "nose"), V3(c.X, 1.5, c.Z)) * A(-pi / 2, 0, 0)
+	end, 7, "steam", { speed = 34, spread = 20, gravity = 0, size = 1.8 })
+	-- щелчок
+	local at = V3(p.X, p.Y * cos(reach), k:last()[3] - plan.z + p.Z)
+	Craft.lay(k, plan.point, plan, up - 0.12, slap, slap + 0.03, slap + 0.35, at)
+	k:cue(slap, "peck", 1.2)
+	k:cue(slap, "yip", 0.8)
+	b:burst(slap, at, 12, "leaf", { color = Color3.fromHex("3E8F6B"), color2 = Color3.fromHex("2C6B57"), speed = 12 })
+	k:pose(slap, slap + 0.1, slap + 0.3, slap + 0.8, { neck = 0.34, head = 0.08, slide = 0.07, shut = 1, ears = -0.9, tail = -0.2 })
+	k:look(sorry + 0.1, "owner", 0.9)
+	k:pose(sorry - 0.05, sorry + 0.15, grow - 0.05, grow + 0.15, { neck = 0.08, ears = 0.8, tilt = 0.22 * k.dir }) -- видал?
 	k:look(grow + 0.05, "", 0)
-	k:pose(grow + 0.05, grow + 0.3, grow + 0.9, grow + 1.2, { neck = 0.2, head = 0.1, ears = 0.3, tail = 0.3 })
+	k:pose(grow + 0.05, grow + 0.3, grow + 0.7, grow + 1, { neck = 0.2, head = 0.1, ears = 0.3, tail = 0.3 })
 	k:cue(grow + 0.2, "toss", 0.5)
-	return Ways.shed(k, b, grow + 0.75)
+	return Ways.shed(k, b, grow + 0.6)
 end
 
 -- Выросший чешет подбородок о макушку, глаза закрыл, ёлка ходит под ним. Отпустил, она распрямилась и шлёп колпаком по носу.
@@ -682,32 +711,44 @@ local function scratch(k: any, b: any): any
 	return Ways.shed(k, b, home + 0.2)
 end
 
--- Китоглав замер и смотрит в упор. На голову падает ком, второй, колпак. Не моргнул. Поклонился: ёлка поклонилась в ответ.
+-- Китоглав замер и смотрит в упор. На голову падает ком, второй, колпак. Не дрогнул, только глаз косит. Колпак сполз на клюв... щёлк! Снег осыпался, и он снова столб. Поклонился: ёлка поклонилась в ответ.
 local function statue(k: any, b: any): any
-	local t = Craft.notice(k)
-	local go = Craft.walk(k, t, Craft.room(k, 0, 0, 0.7))
-	local fall = { go + 0.9, go + 1.9, go + 2.9 }
-	local bow = fall[3] + 1.35
-	local answer = bow + 0.95
-	local toss = answer + 1.1
-	local home = toss + 0.65
+	local go = Craft.walk(k, 0.25 * Craft.notice(k), Craft.room(k, 0, 0, 0.7))
+	local first = max(0.8, go + 0.1)
+	local fall = { first, first + 1, first + 2 }
+	local turn = fall[3] + 0.55
+	local slip = turn + 0.65
+	local clack = slip + 0.75
+	local home = clack + 0.6
+	local bow = home + 1.05
+	local answer = bow + 0.6
 	local r = clamp(0.24 * k.h, 1.6, 4.5)
 	local away = (k:at(0, 0, 0) * V3(1, 0, 1)).Unit
+	local function slid(now: number): number
+		return ease((now - slip) / (clack - 0.2 - slip))
+	end
+	local function drop(i: number): number -- оба кома едут следом и валятся с клюва
+		return clack + 0.02 * i
+	end
 	alive(k, b, { hits = { { fall[1] - 0.4, 0.3 }, { fall[2] - 0.4, 0.4 }, { fall[3] - 0.45, 0.5 }, { home, 0.4 } }, pull = function(now: number): (Vector3, number)
-		return -away, 0.32 * hill(now, answer - 0.35, answer, answer + 0.35, answer + 0.8)
-	end, fall = { [3] = fall[1] - 0.35, [2] = fall[2] - 0.35 }, hat = { off = fall[3] - 0.42, on = fall[3], back = toss, home = home, size = 0.7 * r / 3.1 * 1.6, where = function(): Vector3
-		return b:tip("brow") + V3(0, 1.3 * r, 0)
+		return -away, 0.32 * hill(now, answer - 0.35, answer, answer + 0.3, answer + 0.75)
+	end, fall = { [3] = fall[1] - 0.35, [2] = fall[2] - 0.35 }, hat = { off = fall[3] - 0.42, on = fall[3], back = clack, home = home, size = 0.7 * r / 3.1 * 1.6, where = function(now: number): Vector3
+		local u = slid(now)
+		return (b:tip("brow") + V3(0, 1.3 * r, 0)):Lerp(b:tip("nose"):Lerp(b:tip("brow"), 0.62) + V3(0, 0.1 * r, 0), u)
+	end, lean = function(now: number): CFrame
+		return A(-0.7 * slid(now), 0, 0.05 * sin(now * 30) * hill(now, slip, slip + 0.1, clack - 0.3, clack - 0.2))
 	end } })
 	local c = k:at(0, 0, 0)
 	for i, w in { r, 0.72 * r } do -- снеговик на голове
 		b:put("ball", w, "FFFFFF", function(now: number): (any, any)
-			if now < fall[i] - 0.35 or now > toss then
+			if now < fall[i] - 0.35 or now > drop(i) then
 				return nil, nil
 			end
 			local function seat(): Vector3
 				return b:tip("brow") + V3(0, if i == 1 then 0.3 * r else 0.98 * r, 0)
 			end
-			return if now < fall[i] then b:fly(V3(c.X, 9 - 2 * i, c.Z + 1), seat, fall[i] - 0.35, fall[i], 2, now) else seat(), nil
+			local size = if now > slip then 1 - 0.35 * slid(now) else 1
+			return if now < fall[i] then b:fly(V3(c.X, 9 - 2 * i, c.Z + 1), seat, fall[i] - 0.35, fall[i], 2, now) else seat(), size
 		end)
 	end
 	k:look(go, "thing", 1)
@@ -719,20 +760,32 @@ local function statue(k: any, b: any): any
 		b:burst(q, function()
 			return b:tip("brow")
 		end, 10, "snow")
+		k:pose(q + 0.22, q + 0.27, q + 0.31, q + 0.38, { shut = 1 }) -- моргнул
+		k:pose(q + 0.36, q + 0.44, q + 0.68, q + 0.8, { tilt = 0.3 * k.dir, look = 0.16 * k.dir }) -- и покосился: это что было?
 		k:curve(q + 0.35, q + 0.75, "tail", function(now: number): number -- один хвост и выдаёт
 			return 0.25 * sin((now - q) * 20) * hill(now, q + 0.35, q + 0.4, q + 0.6, q + 0.75)
 		end)
 	end
-	k:pose(fall[3] + 0.5, fall[3] + 0.56, fall[3] + 0.62, fall[3] + 0.7, { shut = 1 })
-	k:pose(bow - 0.4, bow, bow + 0.5, bow + 0.95, { neck = -0.24, pitch = -0.08, hinge = -1, spread = 0.4 })
-	k:cue(answer, "leaves", 0.8)
-	k:pose(toss - 0.35, toss - 0.1, toss - 0.05, toss + 0.05, { neck = -0.2 })
-	Craft.wring(k, toss - 0.02, toss + 0.7, 1.2)
-	k:cue(toss, "leaves", 1)
-	b:burst(toss + 0.05, function()
-		return b:tip("brow")
+	k:pose(turn, slip, clack - 0.12, clack + 0.1, { look = -0.6 * k.dir, tilt = -0.42 * k.dir }) -- медленно повернул голову одним глазом к ёлке
+	k:cue(slip, "skid", 0.4)
+	k:pose(clack - 0.34, clack - 0.1, clack - 0.05, clack + 0.03, { jaw = -0.7, head = 0.1 })
+	k:pose(clack - 0.02, clack + 0.05, clack + 0.1, clack + 0.32, { neck = 0.14, shut = 1, ears = 0.8, tail = 0.4 })
+	k:cue(clack, "peck", 1.4)
+	b:burst(clack, function()
+		return b:tip("nose")
 	end, 26, "snow", { speed = 15, spread = 110 })
-	return Ways.shed(k, b, home + 0.2)
+	k:pose(home + 0.25, home + 0.3, home + 0.34, home + 0.42, { shut = 1 }) -- снова столб
+	k:pose(bow - 0.45, bow, bow + 0.35, bow + 0.8, { neck = -0.24, pitch = -0.08, hinge = -1, spread = 0.4 })
+	k:cue(answer, "leaves", 0.8)
+	k.more = function(a: number, z: number) -- и дальше столбом, только голову то на один бок, то на другой
+		local s = k.dir
+		for q = a, z - 0.75, 0.8 do
+			k:pose(q, q + 0.14, q + 0.6, q + 0.78, { tilt = 0.4 * s, look = 0.35 * s, neck = -0.05 })
+			k:pose(q + 0.3, q + 0.35, q + 0.38, q + 0.45, { shut = 1 })
+			s = -s
+		end
+	end
+	return Ways.shed(k, b, answer + 0.8)
 end
 
 -- Шутка: толкнул раз, другой: ничего. Ну и ладно, повернулся к хозяину. Тут-то всё и упало.
