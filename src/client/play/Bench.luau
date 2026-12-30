@@ -223,7 +223,7 @@ local function sit(k: any, o: any, a: number, long: number, to: Vector3?): (numb
 		k:wait(c)
 		k:pose(a, down, c, c + 0.3, { pitch = 0.12, neck = 0.06, beat = 0.15, arms = -0.5, tail = 0.5 })
 	else
-		local up = c + (if k.big then 0.55 else 0.4)
+		local up = c + (if k.big then (if k.s == "spirit_stag" then 0.75 else 0.55) else 0.4) -- олень высокий: встаёт дольше, иначе вскакивает рывком
 		Lie.perch(k, a, down, c, up, high, if k.big then 1e9 else 1.6)
 		if k.s == "prism_mantis" then -- его ноги сами до опоры не гнутся: разводит их и поднимает, иначе кончики уходят в снег
 			k:raw(function(now: number, own: { [string]: Vector3 })
