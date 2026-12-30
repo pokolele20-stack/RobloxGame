@@ -1348,7 +1348,7 @@ function Life.wrap(yard: Yard, rig: Rig.Rig, track: Walk.Track): Pet
 	local muzzle: { any } = {}
 	for bone, text in Brow[track.s] or {} do
 		if rig.index[bone] and bone ~= "Beard" then
-			local n = {}
+			local n: { number } = {}
 			for q in string.gmatch(text, "%S+") do
 				table.insert(n, (tonumber(q) or 0) / 10)
 			end

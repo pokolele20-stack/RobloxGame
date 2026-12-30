@@ -158,7 +158,7 @@ local function alone(toy: Toy, dt: number)
 		if ok and busy then
 			YardDecor.bend(toy, name, turn, size)
 		else
-			own[name] = nil
+			(own :: any)[name] = nil
 			toy.nodes[name] = nil
 		end
 	end
