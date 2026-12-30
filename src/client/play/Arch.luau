@@ -269,7 +269,7 @@ local function through(k: any, o: any, t: number, times: number): number?
 			end)
 			k:pose(go - 0.1, go + 0.12, down - 0.2, down, { fold = 0.5, spread = -0.2, ears = -0.8, tail = -0.2 })
 		else
-			local high = clamp(want / max(0.55, 1 - (1 - 2 * along) ^ 2), 1.8, 7)
+			local high = clamp(want / max(0.55, 1 - (1 - 2 * along) ^ 2), 1.8, 6.6) -- выше отрыв быстрее 40: для опоздавшего зрителя это рывок
 			down = k:leap(from, z.X, z.Z, 0, high, yaw)
 			go = down - sqrt(8 * high / Kit.G)
 			hit = go + (down - go) * along
