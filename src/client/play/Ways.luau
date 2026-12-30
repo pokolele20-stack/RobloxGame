@@ -94,8 +94,17 @@ local JOY: { [string]: (any, number, number) -> () } = {
 		k:pose(a, a + 0.3, z, z + 0.4, { spread = 0.9, neck = 0.1 })
 	end,
 }
+-- Крупному одних ушей мало, со стороны он просто стоит: всем телом с боку на бок, парящий вверх-вниз.
+local function bulk(k: any, a: number, z: number, w: number)
+	if k.big then
+		wave(k, a, z, "neck", 0.1, w)
+		wave(k, a, z, if k.air or #k.legs == 0 then "lift" else "shift", 0.032, w)
+	end
+end
 function Ways.joy(k: any, a: number, z: number)
-	(if k.s == "yeti_king" then JOY.heavy else JOY[k.kind] or JOY.paw)(k, a, z) -- йети стоит на руках
+	bulk(k, a, z, 7)
+	local joy = if k.s == "yeti_king" then JOY.heavy else JOY[k.kind] or JOY.paw -- йети стоит на руках
+	joy(k, a, z)
 end
 -- Дело кончилось раньше срока: чем занять остаток с a по z. У каждой вещи своё, потом радуется по-своему.
 local function sniff(k: any, a: number, z: number) -- понюхал вещь ещё раз
@@ -106,7 +115,8 @@ local function sniff(k: any, a: number, z: number) -- понюхал вещь е
 	end)
 end
 local MORE: { [string]: (any, any, number, number) -> () } = {
-	bowl = function(k, b, a, z) -- облизнулся и заглянул: ещё есть?
+	bowl = function(k, b, a, z) -- облизнулся и обнюхал край: ещё есть?
+		wave(k, a + 0.2, z - 0.3, "look", 0.22, 4.5)
 		b:lick(a, a + 0.45)
 		sniff(k, a + 0.3, z)
 	end,
@@ -116,7 +126,8 @@ local MORE: { [string]: (any, any, number, number) -> () } = {
 			return b:tip("back")
 		end, 5, "water", { spread = 80 })
 	end,
-	stove = function(k, b, a, z) -- внутри тепло: выдохнул пар
+	stove = function(k, b, a, z) -- внутри тепло: выдохнул пар и млеет
+		wave(k, a, z - 0.3, "neck", 0.12, 5)
 		k:pose(a, a + 0.3, z - 0.3, z, { neck = 0.14, shut = 0.9, jaw = -0.28, ears = 0.3, chest = 0.04 })
 		b:spray(a + 0.25, z - 0.35, 0.12, function()
 			return b:bite()
@@ -135,7 +146,8 @@ local MORE: { [string]: (any, any, number, number) -> () } = {
 		k:pose(a, a + 0.2, z - 0.25, z, { neck = -0.08, ears = 0.7, tail = 0.4 })
 	end,
 	fire = function(k, _, a, z) -- греется, жмурится
-		wave(k, a, z - 0.3, "roll", 0.04, 6)
+		wave(k, a, z - 0.3, "roll", 0.045, 5)
+		wave(k, a + 0.1, z - 0.3, "neck", 0.13, 5)
 		k:pose(a, a + 0.3, z - 0.3, z, { shut = 1, neck = 0.1, chest = 0.05, ears = 0.3, tail = 0.2 })
 	end,
 	fir = function(k, b, a, z) -- снег с ушей
@@ -146,15 +158,18 @@ local MORE: { [string]: (any, any, number, number) -> () } = {
 	end,
 	fish = function(k, b, a, z) -- облизнулся и сглотнул
 		b:lick(a, a + 0.5)
+		wave(k, a + 0.3, z - 0.3, "neck", 0.16, 7)
 		k:pose(a + 0.35, a + 0.5, a + 0.6, z, { neck = 0.12, head = -0.08, shut = 1, ears = 0.4 })
 	end,
 	fountain = function(k, _, a, z) -- голову набок: ещё плюнешь?
 		k:look(a, "thing", 0.7)
 		local mid = (a + z) / 2
+		wave(k, a, z - 0.3, "look", 0.2, 5)
 		k:pose(a, a + 0.15, mid - 0.1, mid + 0.05, { tilt = 0.26 * k.dir, ears = 0.7 })
 		k:pose(mid - 0.05, mid + 0.1, z - 0.2, z, { tilt = -0.26 * k.dir, ears = 0.7 })
 	end,
-	bush = function(k, _, a, z)
+	bush = function(k, _, a, z) -- принюхивается: где-то ещё ягода
+		wave(k, a, z - 0.3, "look", 0.26, 5)
 		sniff(k, a, z)
 	end,
 	pup = function(k, _, a, z) -- зовёт играть дальше
@@ -171,10 +186,11 @@ function Ways.more(k: any, b: any)
 	local act = MORE[k.info.thing.id]
 	if act then
 		k.more = function(a: number, z: number)
-			local mid = if z - a > 1.7 then a + 1.05 else z
+			local mid = if z - a > 1.7 then a + 0.55 * (z - a) else z
 			act(k, b, a, mid)
+			bulk(k, a, mid - 0.3, 4.5)
 			if mid < z then
-				Ways.joy(k, mid, z - 0.25)
+				Ways.joy(k, mid - 0.15, z - 0.25)
 			end
 		end
 	end
