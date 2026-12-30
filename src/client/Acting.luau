@@ -37,7 +37,7 @@ export type State = {
 	fade: { p: { [string]: number }, free: { [any]: { number } }, k: number }?, mine: { [string]: number }?, held: { [any]: { number } }?, -- поза и поднятые лапы последнего кадра; fade: остаток оборванной сцены
 	grip: { [string]: { any } }?, -- лапу ведёт сцена: { место в осях base, наклон стопы, доля }. Отпустила: лапа встаёт на своё место
 	close: number?, -- лапы в кучку: во сколько раз стойка короче обычной (1 и nil: как всегда)
-	shut: { [string]: { turn: Vector3, live: number, depth: number } }?, wide: number?, fling: number?, open: { number }?, -- крылья прижаты: углы костей в покое, сколько в них остаётся своего движения и какой это сустав; на сколько их сейчас можно раскрыть (0 в стойке и на ходу), просьба сцены раскрыть; open: как раскрыты плечо, локоть и конец
+	shut: { [string]: { turn: Vector3, live: number, depth: number } }?, wide: number?, fling: number?, open: { number }?, dug: number?, -- крылья прижаты: углы костей в покое, сколько в них остаётся своего движения и какой это сустав; на сколько их сейчас можно раскрыть (0 в стойке и на ходу), просьба сцены раскрыть; open: как раскрыты плечо, локоть и конец
 	raw: { [string]: Vector3 }?, -- кости, которые сцена гнёт сама: имя, прибавка углов x y z. Для того, чего нет в каналах: клешни, хребет дракона, хохолок
 }
 
@@ -665,6 +665,9 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			local cross = max(0, abs(l.a.X) * 0.4 - stands.X * l.side) / l.len
 			gone += if a.still > 0.12 then 0 else cross * 1.5
 			gone += max(0, stands.Z - l.h.Z - s.far * 0.8) / l.len * 2
+			if a.soft then -- завёрнутая дальше других шагает первой
+				gone += 3 * max(0, abs((yaw - s.yaw + pi) % TAU - pi) - 0.3)
+			end
 			s.wait += dt
 			if gone > (if a.still > 0.12 or a.soft and speed > 1 then 0.09 else 0.2) then
 				table.insert(want, { l, gone * min(1, s.wait * 8) })
@@ -704,7 +707,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			clash = true
 		end
 		local late = a.soft and air < pair + (if many then 1 else 0) and flat:PointToObjectSpace(a.legs[l.name].p + a.vel * -0.1)
-		local urgent = late and abs(late.Z - l.h.Z) > 0.75 * a.legs[l.name].far
+		local urgent = late and (abs(late.Z - l.h.Z) > 0.75 * a.legs[l.name].far or abs((yaw - a.legs[l.name].yaw + pi) % TAU - pi) > 0.45) -- и та, которую разворот вот-вот сдвинет
 		for _, m in legs do
 			local s = a.legs[m.name]
 			if m ~= l and m.down and s and s.u then
@@ -717,7 +720,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			if #legs > 2 then
 				for _, m in legs do -- вторая из пары уходит вместе с первой, а не вдогонку
 					local s = a.legs[m.name]
-					if m.down and s and s.on and not (grip and grip[m.name]) and group(m) == own and (s.gone or 0) > 0.08 and (many or air < pair) then
+					if m.down and s and s.on and not (grip and grip[m.name]) and group(m) == own and (s.gone or 0) > 0.08 and (many or air < pair) and not (a.soft and s.wait < 0.1) then
 						start(m)
 					end
 				end
@@ -754,7 +757,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			s.back = q.Z - l.a.Z
 			key[1], key[2], key[3] = s.lift * hop, s.back / l.len, if speed > 0.4 then -0.7 * sin(pi * min(1, u / 0.6)) * (if u < 0.6 then 1 else 0) + 0.22 * sin(pi * clamp((u - 0.55) / 0.45, 0, 1)) else -0.3 * hop
 			a.aside[l.name] = q.X - l.a.X
-			a.twist[l.name] = clamp((s.yaw - yaw + pi) % TAU - pi, -0.7, 0.7) * (1 - ease(u)) -- ступня доворачивается за шаг, а не за кадр
+			a.twist[l.name] = clamp((s.yaw - yaw + pi) % TAU - pi, -0.9, 0.9) * (1 - ease(u)) -- ступня доворачивается за шаг, а не за кадр
 			-- Вес уходит на стоящие лапы, таз и плечи покачиваются.
 			local side = hill(u, 0, 0.4, 0.6, 1)
 			o.shift -= 0.016 * l.side * side
@@ -777,7 +780,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			end
 			key[1], key[2], key[3] = 0, back, if a.soft and l.bones[3] == "" then 0 else -clamp((back - 0.3) * 1.5, 0, 0.85) -- отставшая лапа поднимается на носок
 			a.aside[l.name] = q.X - l.a.X
-			a.twist[l.name] = clamp((s.yaw - yaw + pi) % TAU - pi, -0.7, 0.7)
+			a.twist[l.name] = clamp((s.yaw - yaw + pi) % TAU - pi, -0.9, 0.9)
 			if rest[l.name] then
 				rest[l.name] = 1
 			end
