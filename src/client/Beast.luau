@@ -1785,7 +1785,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			-- Нога отведена вбок: в своей плоскости она длиннее, чем высота таза.
 			local wide = l.a.X - l.h.X
 			local deep = -max(0.2, goal.X * goal.X + goal.Y * goal.Y - wide * wide) ^ 0.5
-			local side0 = if toward ~= 0 and act and act.legs[l.name] and act.legs[l.name].on then 1.35 elseif act and act.soft then 1.1 else 0.8 -- на сколько нога отходит вбок
+			local side0 = if toward ~= 0 and act and act.legs[l.name] and act.legs[l.name].on then (if act.soft and not act.face then 1.7 else 1.35) elseif act and act.soft then 1.1 else 0.8 -- на сколько нога отходит вбок
 			if act and act.soft and l.down then -- тело отвернулось от стоящей лапы дальше, чем нога отходит вбок: держу высоту стопы, а не сторону, иначе она уходит в снег и подбрасывает всё тело
 				local own = math.atan2(wide, -deep)
 				local far = math.atan2(goal.X, -goal.Y) - own
