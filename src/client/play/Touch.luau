@@ -378,11 +378,15 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 				end
 			end
 		end
-		local function deepest(s: Skin): number
+		local function deepest(s: Skin, t: number): number
 			s.fresh()
 			local y = 0
 			for _, p in s.list do
-				y = max(y, k:top(p.X, p.Z) - p.Y)
+				local top = k:top(p.X, p.Z)
+				if top > 0.2 then -- вещь под весом осела, в мягкую (k.give) нога ещё и тонет
+					top = max(0, top - (if k.dip then k.dip(p.X, p.Z, t) else 0) - (k.give or 0))
+				end
+				y = max(y, top - p.Y)
 			end
 			return y
 		end
@@ -396,7 +400,7 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 					local dt = min(t - seen, 0.05)
 					local thigh = 0
 					for i = 1, #parts do
-						local y = deepest(parts[i][1])
+						local y = deepest(parts[i][1], t)
 						if type(parts[i][2]) == "string" then
 							local name = parts[i][2]
 							sole[name] = clamp((sole[name] or 0) + (if y > 0.05 then min(30 * dt, 0.5) * y else -0.8 * dt), 0, 0.45 * k.len)
@@ -620,6 +624,7 @@ local LOOK: { [string]: any } = {
 	leaf = { color = Color3.fromHex("FFC53A"), color2 = Color3.fromHex("E8414F"), size = 0.75, life = 1.2, speed = 17, spread = 65, gravity = 26 },
 	spore = { color = Color3.fromHex("C9A6FF"), color2 = Color3.fromHex("FFC9DF"), size = 1.6, life = 1.1, speed = 13, smoke = true, spread = 75, gravity = 2 },
 	straw = { color = Color3.fromHex("FFD873"), color2 = Color3.fromHex("E09A2B"), size = 0.6, life = 1.1, speed = 15, spread = 50, gravity = 24 },
+	sugar = { color = Color3.fromHex("FFD9EA"), color2 = Color3.new(1, 1, 1), size = 1, life = 0.8, speed = 12, smoke = true, spread = 80, gravity = 9 },
 	note = { color = Color3.fromHex("FFC53A"), color2 = Color3.fromHex("FF7DB8"), size = 0.6, life = 1, speed = 8, spread = 40, gravity = -4 },
 	spark = { color = Color3.fromHex("FFE27A"), color2 = Color3.fromHex("FFB81F"), size = 0.5, life = 0.4, speed = 20, spread = 80, gravity = 10 },
 }
@@ -796,7 +801,7 @@ function Touch.wrap(k: any, a: number, b: number, c: number, d: number, dir: num
 		if each then
 			each(t)
 		end
-		k.info.pet.act.curled = if t > a + 0.3 * (b - a) and t < d then names else nil
+		k.info.pet.act.curled = if t > b - 0.1 and t < c + 0.05 then names else nil -- пока сворачивает и разворачивает, снег отгибает как обычно
 	end
 	return dir
 end
