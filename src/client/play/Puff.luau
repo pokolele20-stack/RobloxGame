@@ -362,6 +362,7 @@ local function chair(k: any, behind: number): (Vector3, number)
 	return c + f * behind, yaw
 end
 local SEAT, SITS = TOP * 0.4, 3.4
+local SPIKY = { yeti_king = true } -- сзади торчит плащ из шипов: садится самой нижней точкой, а не самой дальней
 -- Сел с a, под ним пых. Возвращает миг касания.
 -- back: встал перед пуфом, чтобы не наступить на него, а садясь, подаётся назад.
 local function sit(k: any, o: any, a: number, long: number, back: number?): (number, number)
@@ -377,7 +378,7 @@ local function sit(k: any, o: any, a: number, long: number, back: number?): (num
 		k:wait(c)
 		k:glide(c + 0.45, x, 0, z)
 	end
-	Lie.perch(k, a, down, c, c + 0.45, SEAT, SITS)
+	Lie.perch(k, a, down, c, c + 0.45, SEAT, if SPIKY[k.s] then 1e9 else SITS)
 	k.give = 1
 	o.load(down - 0.14, down + 0.05, 90, 91, DEEP, DEEP)
 	o.gasp(down - 0.03, 1.2)
@@ -387,7 +388,7 @@ local function sit(k: any, o: any, a: number, long: number, back: number?): (num
 	return down, c
 end
 -- Сел, и под ним пискнуло. Замер. Осторожно подвинулся: пискнуло ещё. «Это не я». Встал, отошёл, а пуф ему вслед: пых.
-local function cushion(k: any, p: Vector3, yaw: number): any
+local function cushion(k: any, p: Vector3, yaw: number, back: number?): any
 	local o = pouf(k)
 	local dir = k.dir
 	k:look(0, "thing", 0.95)
@@ -397,7 +398,7 @@ local function cushion(k: any, p: Vector3, yaw: number): any
 	k:look(a - 0.45, "thing", 0.7)
 	k:look(a, "", 0)
 	local n = if k.hurry then 1 elseif k.full > 7.4 then 3 else 2
-	local down, c = sit(k, o, a, 0.55 + 0.62 * n)
+	local down, c = sit(k, o, a, 0.55 + 0.62 * n, back)
 	k:pose(down, down + 0.08, down + 0.3, down + 0.5, { neck = 0.2, ears = 1, jaw = -0.3 }) -- это что было?
 	for i = 1, n do
 		local at = down + 0.62 * i
@@ -708,7 +709,8 @@ end
 local function king(k: any): any
 	local dir, h = k.dir, k.h
 	local p, yaw = chair(k, k.body.back * 1.15)
-	local sits = Kit.free(k.info, p.X, p.Z, yaw) and not k.big
+	local sits = Kit.free(k.info, p.X, p.Z, yaw) and not k.big and not k.tight -- времени мало: сразу к пуфу, без присесть
+	k.again = sits
 	local o = pouf(k)
 	-- Где стоит с пуфом в руках: вполоборота к калитке, чтобы видно было и морду, и пуф. С той стороны, что ближе.
 	local far = (if k.big then 0.58 else 0.79) * h
@@ -868,11 +870,12 @@ return {
 			return lounge(k)
 		end
 		if k.kind ~= "bird" and k.s ~= "prism_mantis" then
-			local _, behind = Touch.perch(k, SEAT, SITS)
-			local p, yaw = chair(k, behind - 1.2)
+			local _, behind, _, under = Touch.perch(k, SEAT, if SPIKY[k.s] then 1e9 else SITS)
+			local front = if SPIKY[k.s] then max(under, k.foot.back + 3.1) else behind - 1.2 -- шипастый встаёт перед пуфом, а садясь, подаётся назад
+			local p, yaw = chair(k, front)
 			local turn = pi / k.body.whirl * 1.25 / 1.3 + 0.25 + pi * max(0.34, 0.8 / k.body.whirl)
 			if turn + 4.2 < 1.12 * k.full and Kit.free(k.info, p.X, p.Z, yaw) and Kit.free(k.info, p.X * 0.5, p.Z * 0.5, yaw * 0.5) then
-				return cushion(k, p, yaw)
+				return cushion(k, p, yaw, if SPIKY[k.s] then front - under else nil)
 			end
 		end
 		return if k.big and #k.legs >= 4 and not k.tight then sticky(k) else press(k) -- прилип, но не успеет вернуться: просто надавил

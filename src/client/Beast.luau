@@ -1216,8 +1216,13 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		local was, most = a.lifted or lift, 9 * legs[1].l1 * dt / h
 		if tau and lift > was + most then
 			lift = was + most
-		elseif tau and tau < 0 and lift < was - most * 0.17 then -- и садится не рывком: у коротких ног присед доходит до упора за два кадра
+		elseif (tau and tau < 0 or not tau and a.ducked) and lift < was - most * 0.17 then -- и садится не рывком: у коротких ног присед доходит до упора за два кадра. ducked: оборвали в приседе, тело не проваливается в недобранную глубину
 			lift = was - most * 0.17
+		elseif not tau then
+			a.ducked = nil
+		end
+		if tau then
+			a.ducked = if tau < 0 then true else nil
 		end
 		a.lifted = lift
 	else
