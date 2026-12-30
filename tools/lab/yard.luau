@@ -246,7 +246,9 @@ return function(lib: any)
 				local turn = math.clamp(lo + (hi - lo) * Walk.rng(conf.seed * 100 + v.pats)(), -2.4, 2.4)
 				if n > 0 then -- сцену игра предлагает, только если ей есть место (Yard.fits экрана); нет ни в одну сторону: тесная
 					local way = cuddles[WAYS[pet.s] .. "Short"][n - 1]
-					local room = way.room or {}
+					local room = table.clone(way.room or {})
+					for i, k in if way.room then {} else way.man.at do if i % 2 == 1 then table.insert(room, V3(k[2], 1.5, k[4])) end end
+					table.insert(room, V3(way.spot.X, 1.5, way.spot.Y)) -- и сам гость: зверь может сидеть у него на плече
 					for i, k in if way.room then {} else way.body do if i % 2 == 1 and math.abs(k[2]) + math.abs(k[4]) > 0.5 then table.insert(room, V3(k[2], pet.track.body.w, k[4])) end end
 					local function deep(by: number): number
 						local at, worst = CF(here.X, 0, here.Z) * CFrame.Angles(0, yaw + by, 0), -9
