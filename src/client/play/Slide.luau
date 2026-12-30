@@ -7,6 +7,7 @@ local Ride = require(script.Parent.Ride)
 local Acts = require(script.Parent.Acts)
 local V3, A = Vector3.new, CFrame.Angles
 local pi, min, max, abs, sin, exp = math.pi, math.min, math.max, math.abs, math.sin, math.exp
+local clamp = math.clamp
 local ease, hill = Kit.ease, Kit.hill
 local TOP, FAR = 5.5, 8.4 -- высота площадки и где язык кончается (оси вещи, вперёд -z)
 
@@ -39,10 +40,9 @@ local function sit(k: any, a: number, b: number, c: number, d: number, pitch: nu
 	k:lie(a, b, c, d)
 	k:pose(a, b, c, d, k:bed(if k.kind == "heavy" then pitch * 0.68 else pitch, -1))
 	k:pose(a, b, c - 0.1, c + 0.2, { F = front })
-	k:pose(a, b, c, d, { B = { 0.03, -0.92, 0 } })
-	if k.s ~= "celestial_qilin" then
-		k:pose(b - 0.1, b + 0.12, c - 0.2, c, { B = { 0.03, 0, 0.5 } }) -- носки вверх
-	end
+	k:pose(a, a + 0.25 * (b - a), a + 0.4 * (b - a), b, { B = { 0.2, 0, 0 } })
+	k:pose(a, a + 0.6 * (b - a), c, d, { B = { 0.03, -0.92, 0 } }) -- ноги впереди раньше, чем сел: иначе прошли бы под снегом
+	k:pose(b - 0.1, b + 0.12, c - 0.2, c, { B = { 0.03, 0, 0.5 } }) -- носки вверх
 end
 function RIDE.belly(k, a, b, _) -- на пузе: грудь и таз на льду, передние вперёд, задние пятками вверх, хвост флагом
 	local down = 0.32
@@ -77,7 +77,7 @@ function RIDE.ski(k, a, b, land) -- птица: крылья назад, шея 
 	k:pose(land - 0.05, land + 0.14, b - 0.05, b + 0.3, { pitch = 0.16, neck = 0.16, spread = 1, beat = 0.55, tail = 0.8, jaw = -0.3 })
 end
 local WAY: { [string]: string } = { paw = "belly", hoof = "rump", heavy = "rump", low = "belly", hop = "surf", hand = "surf", bird = "ski" }
-local OWN: { [string]: string } = { sun_lion = "rump", inferno_dragon = "surf", grove_tortoise = "belly", frost_mammoth = "belly", nebula_quetzal = "ski" }
+local OWN: { [string]: string } = { sun_lion = "rump", celestial_qilin = "surf", inferno_dragon = "surf", grove_tortoise = "belly", frost_mammoth = "belly", nebula_quetzal = "ski" }
 
 -- Наверх: спереди бегом по языку, сзади по ступеням, сбоку и мелким прыжком. Возвращает, когда стоит на площадке мордой к языку.
 local function up(k: any, t: number, fit: number, yaw: number): number
@@ -91,8 +91,9 @@ local function up(k: any, t: number, fit: number, yaw: number): number
 	if abs(turn) > 3 then
 		turn = k.dir * pi
 	end
+	local wait = k:at(0, 0, max(k.start, 2.5)) -- пока не довернулся к языку, стоит посередине: ни одна лапа не за краем
 	local function spot(w: number): (number, number)
-		local p = goal - A(0, w, 0) * V3(0, 0, mid)
+		local p = goal:Lerp(wait, min(1, abs(face + turn - w) / 0.5)) - A(0, w, 0) * V3(0, 0, mid)
 		return p.X, p.Z
 	end
 	k:tuck(t + 0.1, t + 0.5, 900, 901, fit)
@@ -235,7 +236,7 @@ local function rider(k: any, fit: number): any
 		end
 		done = at
 	end
-	k:finish(done)
+	k:finish(done, k.long - 0.8)
 	return Bow.done(k)
 end
 
@@ -270,7 +271,7 @@ local function glider(k: any): any
 	local low = -99
 	for i, z in list do
 		local p = k:at(0, 0, z - belly.Z * 0)
-		local y = max(-k:room() * 0.7, over(z) - belly.Y + 0.12)
+		local y = max(-k:room() * 0.7, over(z) - belly.Y + 0.12, low - 0.9) -- с кончика языка сходит плавно, а не падает на снег
 		low = y
 		last = rise + 0.1 + i * step
 		k:glide(last, p.X, y, p.Z, yaw)
@@ -287,7 +288,7 @@ local function glider(k: any): any
 	end
 	local peak = land + 0.5
 	k:glide(peak, p.X, max(low, 0) + 2.2 + 0.1 * k.h, p.Z, w)
-	k:pose(land - 0.05, land + 0.2, peak - 0.1, peak + 0.3, { pitch = 0.42, beat = 0.8, spread = 1, tail = -0.3 })
+	k:pose(land - 0.05, land + 0.2, peak - 0.1, peak + 0.3, { pitch = 0.42 * min(1, 5 / k.body.back), beat = 0.8, spread = 1, tail = -0.3 })
 	k:pose(land + 0.1, peak - 0.1, peak + 0.1, peak + 0.5, { roll = 0.35 * side })
 	tongue(k, function(now: number): number
 		return 0.03 * hill(now, go + 0.2, land - 0.2, land - 0.02, land + 0.06)
@@ -297,7 +298,16 @@ local function glider(k: any): any
 	k:snow(land, k:at(0, 0, -8.6), 1.4, 0.9)
 	local back = peak + max(0.8, p.Magnitude / (k.body.speed * 0.8))
 	local half = p * 0.45 + k:at(side * (7 + k.body.w), 0, -3) * 0.35 * (if abs(k:at(0, 0, 0).X) > 0.1 or true then 0 else 1)
-	k:glide((peak + back) / 2, half.X, 1.2, half.Z, w * 0.4)
+	local high = 1.2
+	for u = 0.1, 0.9, 0.1 do -- дорога домой над горкой: выше макушки
+		local q = if u < 0.5 then p:Lerp(half, u * 2) else half:Lerp(V3(), u * 2 - 1)
+		local look = A(0, w * (if u < 0.5 then 1 - 1.2 * u else 0.8 - 0.8 * u), 0)
+		for _, d in { k.body.back * 0.85, k.body.back * 0.5, 0, -k.body.nose * 0.6 } do -- и круп, и задние лапы, и морда
+			local s = q + look * V3(0, 0, d)
+			high = max(high, k:top(s.X, s.Z) + 1.2)
+		end
+	end
+	k:glide((peak + back) / 2, half.X, high, half.Z, w * 0.4)
 	k:glide(back, 0, 0, 0, 0)
 	k:finish(back - 0.2)
 	return Bow.done(k)
@@ -322,7 +332,7 @@ local function giant(k: any): any
 		end
 		return s
 	end
-	local sits = #k.legs >= 4 -- четвероногий садится на зад, остальные отскакивают
+	local sits = #k.legs >= 4 and k.s ~= "celestial_qilin" -- цилинь на облачках не садится. четвероногий садится на зад, остальные отскакивают
 	local hit = t
 	if not sits then -- потрогал
 		hit = Acts.strike(k, t, spot, 0, 5.5, 0.5, how)
@@ -340,18 +350,32 @@ local function giant(k: any): any
 		local a, b = two + 0.08, two + 0.5
 		local horn = k:has("trunk")
 		local up = b + (if horn then 1.25 else 0.95)
+		up += clamp(k.long - 0.95 - (up + 0.45), 0, 1.3) -- лишнее время досиживает: стоять ему нечего
 		local s = k:last()
 		local paws = max(1.5, edge + 0.4 + 0.5 * k.len - min(k.foot.front, k.foot.toe) - s[3]) -- вытянутые передние не должны лечь в горку
 		local back = Acts.room(k, s[2], s[3], s.yaw, paws)
 		k:skid(a, b - a, s[2], s[3] + back, s.yaw)
-		sit(k, a, b, up + 0.05, up + 0.45, if horn then 0.85 else 0.62, { 0.3, -0.45, -0.5 })
+		sit(k, a, b, up + 0.05, up + 0.45, if horn then 0.85 else 0.62, { if horn then 0.3 else 0.46, -0.45, -0.5 })
 		k:pose(a, a + 0.2, b - 0.1, b + 0.05, { neck = 0.2, head = -0.1 })
 		k:pose(a - 0.05, a + 0.12, a + 0.2, b + 0.1, { F = { 0.4, 0.2, 0 } }) -- лапу сперва вверх и к себе: горка ещё перед ней
 		k:pose(b - 0.02, b + 0.08, b + 0.12, b + 0.35, { neck = -0.22, chest = -0.08, lift = -0.012, ears = -0.6, tail = 0.4 }) -- клюнул носом от удара
 		if horn then
 			Acts.trumpet(k, b + 0.42, b) -- сел и затрубил от обиды
 		else
-			k:pose(b + 0.2, b + 0.4, up, up + 0.3, { tilt = 0.35 * k.dir, ears = 0.8, jaw = -0.35 })
+			k:pose(b + 0.2, b + 0.4, b + 0.9, b + 1.15, { tilt = 0.35 * k.dir, ears = 0.8, jaw = -0.35 })
+		end
+		if up - b > 1.45 then -- посидел, тряхнул головой, глянул на горку ещё раз
+			k:look(b + 1.05, "thing", 0.9)
+			local from, till = b + 0.95, up - 0.05
+			local beats = max(2, math.round((till - from) / 0.32))
+			local step = (till - from) / beats
+			for i = 0, beats - 1 do -- перебирает лапами в воздухе: вставать или нет
+				local one = from + i * step
+				local paw = if (i % 2 == 0) == (k.dir > 0) then "FL" else "FR"
+				k:pose(one, one + 0.4 * step, one + 0.6 * step, one + 1.2 * step, { [paw] = { 0.17, 0.12, -0.3 }, roll = (if paw == "FL" then -0.05 else 0.05), tilt = (if paw == "FL" then 0.12 else -0.12), tail = 0.25 })
+			end
+			k:pose(from, from + 0.2, from + 0.35, from + 0.7, { neck = -0.22, head = 0.1, ears = 0.5 }) -- вытянул шею к горке
+			k:look(up - 0.1, "owner", 0.8)
 		end
 		k:curve(b, up, "roll", function(now: number): number
 			return 0.09 * exp(-3 * (now - b)) * sin(11 * (now - b)) * k.dir
@@ -378,6 +402,8 @@ end
 
 return {
 	slide = Bow.hurry(function(k: any): any
+		k.lead = min(k.lead, 0.25) -- долго не присматривается: лишнее время уходит в дело и на дорогу домой
+		k.long = k.full - k.lead
 		if k.air then
 			return glider(k)
 		end
@@ -393,7 +419,7 @@ return {
 			end
 			return y
 		end
-		local fit = min(1, 1.45 / k.foot.wide, 2.6 / k.foot.half)
+		local fit = min(1, 1.45 / k.foot.wide, min(2.6, (5.7 - max(0, k.foot.front - k.foot.toe)) / 2) / k.foot.half) -- длинные пальцы тоже на площадке
 		k.start = math.clamp(k.foot.half * fit + max(0.5, k.foot.front - k.foot.toe - 0.2), 0.9, max(2.6, 5.7 - k.foot.half * fit)) -- где стоит на площадке перед языком: пальцы не свисают
 		if #k.legs > 0 and fit >= 0.54 and k.h < 15 and k.body.w < 4.2 then
 			return rider(k, fit)
