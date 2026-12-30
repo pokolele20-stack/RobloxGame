@@ -304,9 +304,9 @@ function WALK.low(k, o, l, t)
 			return now > a and now < c + 0.4
 		end
 	end
-	k:pose(a + 0.1, b, c, c + 0.3, { neck = if sail then 0.15 else 0.5, head = if sail then 0 else 0.35, jaw = if sail then -0.5 else -0.9, ears = 0.5, tail = -0.3 })
+	k:pose(a + 0.1, b, c, c + 0.3, { neck = if sail then 0.15 else -0.3, head = 0, jaw = if sail then -0.5 else -0.9, ears = 0.5, tail = if sail then -0.3 else 0.3 })
 	k:curve(b, c, "whip", function(now: number): number
-		return (if sail then 0.8 * sin(13 * (now - a) - 0.8) else -1.3 * d * sin(Lie.SWAY * (now - b) - 0.5)) * hill(now, b, b + 0.15, c - 0.15, c)
+		return (if sail then 0.8 * sin(13 * (now - a) - 0.8) else -0.8 * d * sin(Lie.SWAY * (now - b) - 0.5)) * hill(now, b, b + 0.15, c - 0.15, c)
 	end)
 	local r = V3(-l.d.Z, 0, l.d.X)
 	for i = 0, math.floor((c - b) / 0.24) - 1 do

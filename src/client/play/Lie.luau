@@ -3,7 +3,7 @@
 local Kit = require(script.Parent.Kit)
 local Touch = require(script.Parent.Touch)
 local V3 = Vector3.new
-local max, sin, clamp = math.max, math.sin, math.clamp
+local max, min, sin, clamp = math.max, math.min, math.sin, math.clamp
 
 local Lie = {}
 -- У лежачего таз ниже щиколотки: копыто кладётся набок, чтобы нога не протыкала лёд.
@@ -93,6 +93,35 @@ function Lie.back(k: any, a: number, b: number, c: number, d: number, side: numb
 	end, function(l: any, t: number): number
 		return 0.5 * sin(4.3 * t + 2 * l.side + (if l.front then 1 else 0)) -- кисти висят
 	end, "ball")
+	-- Рога и хвост длиннее спинных шипов и держали бы спину на весу: она опускается до самой опоры (или приподнимается, если утонула), голову и хвост сцена уводит вверх.
+	local trunk = Touch.skin(k, nil, "^[BCH][ouh][dem]") -- Body, Chest, Hump
+	local sink, seen = 0, nil :: number?
+	local each, over = k.each, k.over
+	k.each = function(t: number)
+		if each then
+			each(t)
+		end
+		if seen and t > seen then
+			local dt = min(t - seen, 0.05)
+			if t > b - 0.1 and t < c then
+				trunk.fresh()
+				local y = 1e9
+				for _, p in trunk.list do
+					y = min(y, p.Y - k:top(p.X, p.Z))
+				end
+				sink = clamp(sink + (y - 0.03) * min(1, 14 * dt), -0.1 * k.h, 0.2 * k.h)
+			else
+				sink *= math.exp(-9 * dt)
+			end
+		end
+		seen = t
+	end
+	k.over = function(t: number, p: any)
+		if over then
+			over(t, p)
+		end
+		p.at -= V3(0, sink, 0)
+	end
 	-- Переваливаясь через бок, отталкивается: туловище приподнято, пока под ним проходят лапы.
 	local before = k.over
 	k.over = function(t: number, p: any)
@@ -100,7 +129,7 @@ function Lie.back(k: any, a: number, b: number, c: number, d: number, side: numb
 			before(t, p)
 		end
 		local w = Kit.hill(t, a, b, c, d)
-		p.at += V3(0, 4 * w * (1 - w) * (if t < c then 0.11 else 0.03) * k.h, 0)
+		p.at += V3(0, 4 * w * (1 - w) * (if t < c then 0.11 else 0.08) * k.h, 0)
 	end
 	-- Переваливается с толчка: ногам нижнего бока нужно место, иначе они уходят в снег.
 	local before = k.over
