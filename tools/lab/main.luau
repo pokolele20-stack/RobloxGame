@@ -523,9 +523,10 @@ table.sort(species)
 local function pick(list, what) if what == "all" then return list end local out = {} for _, q in string.split(what, ",") do for _, x in list do if x == q or string.find(x, q, 1, true) and not table.find(list, q) then table.insert(out, x) end end end return out end
 -- trace, bone, strip: последним словом можно дописать cut=0.87 (вещь пропала), pat=1.06 (гладят), late=1.4 (опоздал)
 for i = #arg, 1, -1 do
-	local k, v = string.match(arg[i], "^(%a+)=([%d.]+)$")
+	local k, v = string.match(arg[i], "^(%a+)=([%w.]+)$")
 	if k then
 		table.remove(arg, i)
+		if k == "plain" then HOW.plain = v continue end
 		if k == "near" or k == "seed" or k == "sudden" or k == "gone" or k == "come" or k == "long" or k == "step" or k == "shut" or k == "fence" then HOW[k] = tonumber(v) continue end
 		HOW[if k == "late" then "late" else "cut"] = tonumber(v)
 		HOW.pat = k == "pat" or nil
@@ -1175,6 +1176,10 @@ elseif mode == "strip" then
 	local TW, TH, COL = num(11, 300), num(12, 220), num(13, 6)
 	local shots, tags = {}, {}
 	local L = nil
+	if HOW.plain then -- plain=sniff long=5.4: лента простой сцены, зерно выбирает кусок дня
+		Play.act = function() return nil end
+		Walk.act = function() return HOW.plain end
+	end
 	run(WHAT, s, SIZE == "grown", num(5, 0), num(6, 0), function(t, _, _, long) L = long return false end)
 	local many = math.floor((math.min(to, L + 0.4) - from) / step + 1e-6) + 1
 	lab.sheet(TW * math.min(COL, many), TH * math.ceil(many / COL))
