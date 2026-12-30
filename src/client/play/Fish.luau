@@ -17,6 +17,7 @@ type Life = {
 	twist: { { number } }?, -- { рыба, секунда, оборотов, за сколько }: волчком
 	pull: ((number, number) -> (Vector3?, number, number))?, -- (рыба, t) -> куда, угол, во сколько раз длиннее
 	press: ((number) -> number)?, -- на сколько просела вся сушилка
+	steal: { size: number, i: number, from: number, on: number, off: number, home: number, where: (number) -> (Vector3, CFrame) }?, -- рыба i снялась с прищепки, повисла в where и улетела обратно
 	from: number,
 }
 -- Возвращает, где сейчас точка рыбы i: доля длины вниз от прищепки, вбок и к морде.
@@ -70,6 +71,25 @@ local function alive(k: any, b: any, o: Life): (number, number, number, Vector3?
 				return CFrame.identity, nil
 			end
 			local turn, long = frame(i, t)
+			local q = o.steal
+			if q and q.i == i and t > q.from and t < q.home then
+				local spin = k.thing.Rotation
+				local function seat(now: number): Vector3
+					return (q.where(now))
+				end
+				local pin, p, rot = k.thing * PIN[i], Vector3.zero, CFrame.identity
+				local fat = 1 + (q.size - 1) * hill(t, q.from, q.on, q.off, q.home) -- надулась от важности: у великана на носу её иначе не разглядеть
+				local _, hang = q.where(t)
+				if t < q.on then
+					p, rot = b:fly(pin, seat, q.from, q.on, 0.8, t), hang.Rotation
+				elseif t < q.off then
+					p, rot = q.where(t)
+				else
+					local u = (t - q.off) / (q.home - q.off)
+					p, rot = b:fly(seat, pin, q.off, q.home, 3, t), A(0, 0, 4 * pi * u)
+				end
+				return CF(k.thing:PointToObjectSpace(p) - PIN[i]) * (spin:Inverse() * rot.Rotation * spin), V3(fat, fat, fat)
+			end
 			return turn, V3(1 / math.sqrt(long), long, 1 / math.sqrt(long))
 		end)
 	end
@@ -318,9 +338,10 @@ function SCENE.hoof(k, b)
 	local plan, far = reach(k, { "brow" }, 3.8)
 	local go, F = come(k, t, i, 0, plan.y, 0.6 + far)
 	local n = side(F)
-	local fu = go + 0.55
-	local h = fu + 0.95
-	local spin = 1.15
+	local tight = abs((k.thing:VectorToWorldSpace(V3(0, 0, 1))).Z) < 0.4 and k.full < 6 -- обходил столб: на долгое «фу» времени нет
+	local fu = go + (if tight then 0.15 else 0.55)
+	local h = fu + (if tight then 0.65 else 0.95)
+	local spin = if tight then 0.85 else 1.15
 	local kiss = h + spin + 0.12
 	local gap = 1.6
 	local at = asin(clamp((gap + 0.03 * k.h) / LONG, 0, 0.95))
@@ -523,6 +544,9 @@ function SCENE.hand(k, b)
 		k:wait(done_ + 0.1)
 	end
 	back(k, done_ + 0.1, F, 1 + 0.1 * k.h)
+	if edge and k.full < 6 then
+		return Ways.shed(k, b, done_ + 0.75)
+	end
 	local free = Ways.catch(k, b, { at = done_ + (if edge then 0.2 else 0.45), from = function(now: number): Vector3
 		return where(now, order[1], 0.9)
 	end, kind = "fish", color = RED, size = small(k), up = 3 + 0.1 * k.h, look = "water" })
@@ -569,58 +593,70 @@ function SCENE.bird(k, b)
 	return Ways.fed(k, b, free + 0.05, 2)
 end
 
--- Парящие встают в ряд четвёртой рыбой: нос вверх, замер, качается вместе со всеми. Покосился: заметили? Да ладно!
+-- Парящий подплыл к рыбе бочком и чмокнул. Рыба подумала... и залепила ему хвостом: он кувырком назад, рыба крутится, довольная.
 function SCENE.fly(k, b)
-	local t = 0.55 * Craft.notice(k)
-	local go, F = come(k, t, 2, 1.2 + 0.06 * k.h, 0)
+	local t = 0.45 * Craft.notice(k)
+	local w = pick(k)
+	local go, F = come(k, t, 2, 1.4 + 0.06 * k.h, 0)
 	local n = side(F)
-	local s = k.last(k)
-	local yaw = s.yaw
-	local spot = F * V3(0, 0, 2.6 + 0.16 * k.h)
-	local y = 0.5 * k.h + 0.4
-	local up = go + 0.7
-	local wind = up + 0.35
-	local peep = up + 1.35
-	local laugh = peep + 0.85
-	k:glide(up, spot.X, 0.06 * k.h, spot.Z, yaw)
-	k:glide(laugh, spot.X, 0.06 * k.h, spot.Z, yaw)
-	local stand = (if k.s == "crystal_dragon" or k.s == "moon_moth" then 0.7 elseif k.body.back > 0.6 * k.h then 0.85 else 1.1)
 	local across = F:VectorToWorldSpace(V3(1, 0, 0))
-	local up2 = max(0.18 * k.h, k.body.back * sin(stand) - 0.25 * k.h) -- хвосту есть куда висеть
-	local function wave(now: number): number
-		return 0.2 * sin((now - wind) * 3.6) * hill(now, wind, wind + 0.3, laugh - 0.2, laugh)
+	local s = k:last()
+	local pin = k.thing * PIN[w]
+	local sign = if (pin - k.thing * PIN[2]):Dot(across) > 0 then -1 else 1
+	local yaw = s.yaw + (if ends(k) then 0 else 0.87 * sign) -- вполоборота: рыбу и поцелуй видно
+	local nose = k:now("nose")
+	local lip = pin + V3(0, -LONG * 0.42, 0) + n * 0.45
+	local function spot(gap: number): Vector3
+		local p = lip - A(0, yaw, 0) * (nose + V3(0, 0, -gap))
+		return V3(p.X, max(0, p.Y), p.Z)
 	end
-	local was = k.over
-	k.over = function(now: number, p: any) -- стоит торчком и качается, как висит
-		if was then
-			was(now, p)
-		end
-		local u = hill(now, go + 0.05, up + 0.05, laugh, laugh + 0.9)
-		if now > go and now < laugh + 1.3 then
-			local mid = V3(0, 0.45 * k.h, 0)
-			p.at = CF(0, up2 * hill(now, go + 0.05, up + 0.05, laugh + 0.35, laugh + 1.25), 0) * p.at * CF(mid) * A(0, 0, -wave(now)) * A(stand * u, 0, 0) * CF(-mid)
-		end
+	local near = go + 0.45
+	local kiss = near + 0.4
+	local off = kiss + 0.75
+	local far = 0.7 + 0.05 * k.h
+	local smack = off + 0.85
+	local at = asin(clamp((far + 0.3) / (LONG * 0.42), 0.2, 0.95))
+	for _, q in { { near, 0.55 }, { kiss, 0 }, { kiss + 0.4, 0 }, { off, far }, { smack, far } } do
+		local p = spot(q[2])
+		k:glide(q[1], p.X, p.Y, p.Z, yaw)
 	end
-	local _ = y
-	alive(k, b, { from = wind, pull = function(_: number, now: number): (Vector3?, number, number)
-		return across, wave(now) + 0.5 * exp(-1.4 * max(0, now - laugh)) * sin(max(0, now - laugh) * 5.2), 1
+	local where = alive(k, b, { from = kiss, twist = { { w, smack + 0.35, 3, 1.1 } }, hits = { { 0, smack, 0.12 } }, pull = function(j: number, now: number): (Vector3?, number, number)
+		if j ~= w then
+			return nil, 0, 1
+		end
+		local wind = -0.55 * hill(now, smack - 0.5, smack - 0.16, smack - 0.12, smack - 0.02) -- замахнулась
+		return A(0, yaw, 0) * V3(0, 0, 1), wind + 1.1 * at * hill(now, smack - 0.12, smack, smack + 0.05, smack + 0.4) + 0.06 * sin((now - kiss) * 9) * hill(now, kiss, kiss + 0.05, kiss + 0.4, off), 1
 	end })
-	k:cue(go + 0.1, "gust", 0.3)
-	k:cue(wind, "gust", 0.6)
-	k:look(up - 0.2, "", 0)
-	k:pose(up - 0.1, up + 0.1, peep - 0.1, peep, { fold = 0.8, spread = -0.3, arms = -0.5, shut = 0.9, tail = -0.2, beat = -0.3 }) -- я рыба
-	k:pose(peep, peep + 0.12, laugh - 0.15, laugh, { fold = 0.8, spread = -0.3, arms = -0.5, tail = -0.2, tilt = 0.3 * k.dir, beat = -0.3 })
-	k:look(peep, "owner", 0.8)
-	k:cue(laugh, "gust", 0.6)
-	k:cue(laugh, "yip", 0.9)
-	k:pose(laugh, laugh + 0.2, laugh + 0.6, laugh + 0.9, { spread = 1, tail = 0.6, neck = 0.15, jaw = -0.5, beat = 0.6 })
-	b:burst(laugh + 0.05, F * V3(0, 4, 0.5), 16, "water", { speed = 12, spread = 150 })
-	local p = F * V3(0, 0, 1.2 + 0.14 * k.h - k:tip("nose").Z)
-	k:glide(laugh + 0.5, spot.X, 0.1 * k.h, spot.Z, yaw)
-	k:glide(laugh + 1.2, p.X, 0, p.Z, yaw)
-	Ways.joy(k, laugh + 0.5, laugh + 1.2)
-	local _ = n
-	return Ways.shed(k, b, laugh + 1)
+	k:look(go, "", 0)
+	k:pose(near - 0.3, near, kiss + 0.35, off, { neck = 0.04, tail = 0.3, spread = 0.3 })
+	k:touch("nose", kiss - 0.3, kiss, kiss + 0.38, off, function(now: number): Vector3
+		return where(now, w, 0.42, n * 0.45)
+	end, 0.8)
+	k:pose(kiss - 0.12, kiss - 0.02, kiss + 0.38, kiss + 0.6, { shut = 1, ears = 0.6, fold = 0.4 })
+	k:cue(kiss, "chomp", 0.6)
+	k:cue(kiss + 0.02, "gust", 0.25)
+	b:burst(kiss + 0.05, function()
+		return b:tip("nose") + V3(0, 0.5, 0)
+	end, 10, "heart", { size = 1.2 })
+	k:pose(off, off + 0.2, smack - 0.2, smack, { tilt = 0.3 * sign, ears = 0.8, tail = 0.5 }) -- ну как?
+	k:look(off + 0.1, "owner", 0.5)
+	k:look(smack - 0.4, "", 0)
+	k:cue(smack - 0.15, "gust", 0.4)
+	k:cue(smack, "peck", 1.4)
+	k:cue(smack + 0.03, "yip", 1)
+	b:burst(smack, function()
+		return b:tip("nose")
+	end, 16, "water", { speed = 13, spread = 130 })
+	k:pose(smack - 0.01, smack + 0.07, smack + 0.25, smack + 0.7, { neck = 0.2, look = 0.5 * sign, tilt = 0.3 * sign, shut = 1, ears = -1, jaw = -0.4, spread = 1 })
+	local rest = F * V3(0, 0, 1.4 + 0.16 * k.h - k:tip("nose").Z)
+	local high = max(0.18 * k.h, Craft.clear(k) * 0.6)
+	k:glide(smack + 0.5, 0.5 * (rest.X + k:last()[2]), high, max(rest.Z, k:last()[3] + 0.15 * k.h), yaw * 0.6)
+	k:glide(smack + 1.15, 0, 0, max(rest.Z, 0), 0)
+	Craft.roll(k, smack + 0.05, smack + 0.85, sign)
+	k:cue(smack + 0.5, "gust", 0.5)
+	k:look(smack + 0.9, "owner", 0.8)
+	Ways.joy(k, smack + 1, smack + 1.6)
+	return Ways.shed(k, b, smack + 1.2)
 end
 
 -- Щупальца жонглируют рыбёшками: одна, две, три, и все по очереди в рот. Рыбы на верёвке крутятся в восторге.
@@ -693,12 +729,14 @@ local function suck(k: any, b: any): any
 	local go, F = come(k, t, 2, 0, plan.y, 3.4 + far)
 	local n = side(F)
 	local a = go + 0.35
-	local out = a + 1.25
-	local spin = 1
+	local extra = clamp(k.full - (a + 4.6), 0, 2.2) -- времени много: первый раз не вышло, набирает воздуха ещё
+	local again = if extra > 0.7 then a + 0.9 else nil
+	local out = a + 1.25 + (if again then 0.45 + 0.3 * extra else 0)
+	local spin = 1 + 0.45 * extra
 	local hit = out + spin + 0.3
 	local which = pick(k)
-	alive(k, b, { from = a, loops = { { 1, out, 2, spin }, { 2, out + 0.04, 2, spin + 0.05 }, { 3, out + 0.08, 2, spin } }, hits = { { 0, out + spin, 0.2 } }, pull = function(j: number, now: number): (Vector3?, number, number)
-		local u = hill(now, a, a + 0.4, out - 0.12, out)
+	alive(k, b, { from = a, loops = { { which, out, if again then 4 else 2, spin }, { 2, out + 0.04, 2, 1.05 }, { 4 - which, out + 0.08, 2, 1 } }, hits = { { 0, out + spin, 0.2 } }, pull = function(j: number, now: number): (Vector3?, number, number)
+		local u = if again then 0.6 * hill(now, a, a + 0.35, again - 0.35, again - 0.1) + hill(now, again, again + 0.4, out - 0.12, out) else hill(now, a, a + 0.4, out - 0.12, out)
 		local f = (0.95 + 0.09 * sin(now * 31 + 2 * j)) * u
 		if j == which then
 			f += 1.15 * hill(now, out + spin, hit, hit + 0.05, hit + 0.4)
@@ -712,6 +750,10 @@ local function suck(k: any, b: any): any
 	k:pose(a - 0.1, a + 0.35, out - 0.25, out - 0.05, { neck = -0.06, head = 0.06, chest = 0.08, slide = 0.02, ears = 0.5, spread = 0.5, jaw = -0.1 })
 	k:cue(a, "gust", 0.8)
 	k:cue(a + 0.5, "gust", 0.8)
+	if again then -- а-а... нет
+		k:pose(again - 0.5, again - 0.3, again - 0.2, again, { neck = 0.16, head = 0.1, jaw = -0.3, shut = 0.7 })
+		k:cue(again, "gust", 0.8)
+	end
 	b:spray(a + 0.1, out - 0.2, 0.1, F * V3(0, 5, 1), 4, "steam", { speed = 4, size = 0.8 })
 	k:pose(out - 0.35, out - 0.1, out - 0.05, out + 0.03, { neck = 0.26, head = 0.14, jaw = if k.s == "yeti_king" then -0.3 else -0.6, shut = 0.8 })
 	k:pose(out - 0.02, out + 0.08, out + 0.2, out + 0.6, { neck = -0.1, slide = -0.04, shut = 1, ears = -1, lift = -0.03, tail = 0.4 })
@@ -729,40 +771,65 @@ local function suck(k: any, b: any): any
 	return Ways.shed(k, b, max(free, hit + 0.75))
 end
 
--- Выросший положил на верёвку подбородок: сушилка присела под ним. Удобно! Поднял голову: дзынь, рыбы кувырком.
+-- Тяжёлый ткнулся в рыбу, а та прицепилась: висит на бивне (у кого бивней нет, на носу) и качается. Он водит за ней глазами, голова туда, рыба сюда. Шлёп его по морде... чихнул, рыба улетела обратно на верёвку.
 local function rest(k: any, b: any): any
-	local t = 0.5 * Craft.notice(k)
-	local plan, far = reach(k, if k:has("trunk") then { "trunk" } else { "chin", "nose" }, 5.6)
-	local spot = if ends(k) then pick(k) else 2
-	local go, F = come(k, t, 2, 0, plan.y, far - 0.3)
+	local t = 0.4 * Craft.notice(k)
+	local i = pick(k) -- скелет ему неинтересен
+	local spot = if ends(k) then i else 2
+	local hand = math.sign((k.thing * PIN[i]).X - (k.thing * PIN[2]).X + 0.01 * k.dir)
+	local plan, far = reach(k, if k:has("trunk") then { "trunk" } else { "chin", "nose" }, 4.6)
+	local go, F = come(k, t, spot, 0, plan.y, far - 0.2)
 	local n = side(F)
-	local point = plan.point
-	local h = go + 0.6
-	local deep = 0.3
-	local off = h + 1.5
-	local where = alive(k, b, { from = h, hits = { { 0, off + 0.6, 0.25 } }, loops = { { 1, off + 0.03, 1, 0.7 }, { 2, off + 0.08, 1, 0.75 }, { 3, off + 0.03, 1, 0.7 } }, press = function(now: number): number
-		return if now < off then deep * ease((now - h) / 0.55) + 0.02 * sin((now - h) * 4) * hill(now, h + 0.5, h + 0.7, off - 0.2, off) else deep * exp(-3.6 * (now - off)) * cos((now - off) * 16)
-	end })
-	local function line(now: number): Vector3
-		return where(min(now, off), spot, -0.2)
+	local h = go + 0.5
+	local bite = h + 0.2
+	local on = bite + 0.3
+	local slap = on + 2.1 + clamp(k.full - (on + 4.7), 0, 1.2)
+	local out = slap + 0.45
+	local home = out + 0.65
+	local tusk = k.s == "frost_mammoth"
+	local pace = 3.4
+	local function sway(now: number): number
+		return 0.62 * sin((now - on) * pace) * hill(now, on - 0.1, on + 0.35, slap - 0.2, slap)
 	end
-	Craft.lay(k, point, plan, h - 0.5, h, off, off + 0.35, line, 1.2)
+	local where = alive(k, b, { from = h, hits = { { 0, h, 0.1 }, { i, home, 0.7 }, { 0, home, 0.12 } }, steal = { size = if k.big then 1.4 else 1.1, i = i, from = bite, on = on, off = out, home = home, where = function(now: number): (Vector3, CFrame)
+		local p = if tusk then b:bone("Head", V3(3.15 * hand, -3.2, -7.4)) else b:tip("nose") + V3(0, 0, -0.03 * k.h)
+		local up = 1.9 * hill(now, slap - 0.25, slap, slap + 0.05, slap + 0.4) -- взмахнула хвостом вверх, по морде
+		return p, A(-up, 0, 0) * A(0, 0, sway(now)) * A(0.1 * sin(now * 19) * hill(now, on, on + 0.1, on + 0.3, on + 0.6), 0, 0)
+	end } })
+	Craft.lay(k, plan.point, plan, h - 0.45, h, h + 0.05, h + 0.4, function(now: number): Vector3
+		return where(min(now, h), spot, 0.4)
+	end, 1.2)
 	k:cue(h, "peck", 0.7)
-	k:cue(h + 0.2, "gust", 0.3)
+	k:cue(bite, "gust", 0.4)
+	k:cue(on, "chomp", 0.9)
+	k:cue(on + 0.02, "yip", 0.6)
 	k:look(h - 0.4, "", 0)
-	k:pose(h + 0.2, h + 0.6, off - 0.2, off - 0.05, { shut = 1, ears = -0.3, tail = 0.2 }) -- дремлет
-	b:spray(h + 0.6, off - 0.1, 0.35, function()
-		return b:tip("nose") + n * 0.3
-	end, 1, "steam", { speed = 4, size = 1.2 })
-	k:cue(off, "toss", 1.3)
-	k:cue(off + 0.01, "gust", 0.7)
-	Ways.start(k, off + 0.02, 1.6)
-	b:burst(off + 0.1, F * V3(0, 5, 0), 18, "water", { speed = 15, spread = 150 })
-	local free = back(k, off + 0.12, F, 1 + 0.1 * k.h)
-	k:look(off + 0.5, "owner", 0.8)
-	k:pose(off + 0.5, off + 0.7, off + 1, off + 1.25, { tilt = 0.2 * k.dir, ears = 0.7 })
-	Ways.joy(k, off + 1, off + 1.7)
-	return Ways.shed(k, b, max(free, off + 1.05))
+	k:pose(on - 0.05, on + 0.12, on + 0.2, on + 0.5, { neck = 0.12, slide = 0.03, ears = -0.7, shut = 1 })
+	k:pose(on + 0.1, on + 0.6, slap - 0.1, slap + 0.05, { neck = 0.16, ears = 0.6, tail = 0.3 }) -- поднял, разглядывает
+	k:curve(on + 0.2, slap, "look", function(now: number): number -- голова за рыбой, с опозданием
+		return -0.34 * sin((now - on) * pace - 0.7) * hill(now, on + 0.2, on + 0.5, slap - 0.25, slap)
+	end)
+	k:curve(on + 0.2, slap, "tilt", function(now: number): number
+		return 0.24 * sin((now - on) * pace - 0.5) * hill(now, on + 0.2, on + 0.5, slap - 0.25, slap)
+	end)
+	k:cue(slap, "peck", 1.3)
+	k:cue(slap - 0.2, "gust", 0.4)
+	b:burst(slap, function()
+		return b:tip("nose")
+	end, 12, "water", { speed = 11, spread = 120 })
+	k:pose(slap, slap + 0.07, slap + 0.12, slap + 0.3, { neck = 0.12, shut = 1, ears = -1, slide = 0.04 })
+	k:pose(slap + 0.12, out - 0.08, out - 0.05, out + 0.05, { neck = 0.32, head = 0.12, shut = 0.8, jaw = if k.s == "yeti_king" then -0.3 else -0.5 })
+	k:pose(out - 0.03, out + 0.07, out + 0.2, out + 0.55, { neck = -0.16, slide = -0.05, shut = 1, ears = -0.9, tail = 0.4 })
+	k:cue(out, "sneeze", 1.4)
+	b:burst(out, function()
+		return CFrame.lookAt(b:bite(), F * V3(0, 5, 0)) * A(-pi / 2, 0, 0)
+	end, 18, "steam", { speed = 26, spread = 25, gravity = 0, size = 1.6 })
+	k:cue(home, "toss", 0.8)
+	local _ = n
+	local free = back(k, out + 0.3, F, 1 + 0.1 * k.h)
+	k:look(home + 0.1, "owner", 0.8)
+	Ways.joy(k, home + 0.15, home + 0.8)
+	return Ways.shed(k, b, max(free, home + 0.3))
 end
 
 -- Шутка: понюхал рыжую поближе, а она как влепит. Понюхал синюю... и эта туда же.
