@@ -3,7 +3,7 @@
 local Kit = require(script.Parent.Kit)
 local Touch = require(script.Parent.Touch)
 local V3 = Vector3.new
-local max, min, sin, clamp = math.max, math.min, math.sin, math.clamp
+local max, min, sin, abs, clamp = math.max, math.min, math.sin, math.abs, math.clamp
 
 local Lie = {}
 -- У лежачего таз ниже щиколотки: копыто кладётся набок, чтобы нога не протыкала лёд.
@@ -74,74 +74,156 @@ function Lie.flop(k: any, a: number, b: number, c: number, d: number, back: bool
 		return if under then 0 else flat(l, y) * (if l.front and not back then -1 else 1)
 	end)
 end
--- На спину через бок side: разомлел, корпус качается с боку на бок, ноги болтаются каждая сама по себе. Последний качок сильнее, с него и перекатывается на лапы.
+-- На спину через бок side и обратно. Прыжка нет: туловище всё время катится по опоре, высоту ему задаёт собственная шкура.
+-- Встаёт так: качнулся в одну сторону, в другую, перевалился через плечо и бедро, подставил передние лапы, потом задние, и только на них поднялся.
+-- Только для низких (kind low): длинноногий поднялся бы раньше, чем достанет лапами до земли.
 Lie.SWAY = 5.2
+Lie.ROCK = 0.28 -- один качок перед тем, как встать
 function Lie.back(k: any, a: number, b: number, c: number, d: number, side: number, tip: number?)
-	local body = k.rig.nodes[k.rig.index.Body].home
-	Touch.lay(k, a, b, c, d, function(t: number): Vector3
-		local w = clamp((t - b) * 3, 0, 1) * clamp((c - t) * 4, 0, 1)
-		local last = Kit.hill(t, c - 0.6, c - 0.32, c - 0.2, c + 0.1)
-		return V3((tip or 0) + 0.06 * w * sin(3.1 * (t - b)), 0, side * (3 + 0.5 * w * (1 - last) * sin(Lie.SWAY * (t - b)) + 0.5 * last))
-	end, function(l: any, t: number, _: number, now: CFrame): Vector3?
-		-- Согнуты и раскинуты: у каждой свой ритм, передние лениво гребут, задние подёргиваются.
-		local n = (if l.front then 0 else 2) + (if l.side > 0 then 0 else 1)
-		local w = (3.4 + 0.9 * n) * (t - a) + 1.9 * n
-		local kick = max(0, sin(1.7 * (t - a) + 2.3 * n)) ^ 3 * sin(17 * (t - a))
-		local out = l.side * (0.4 + 0.2 * sin(0.8 * w + n)) * k.len
-		local along = (if l.front then -0.12 else 0.2) * k.len + 0.3 * k.len * sin(w) + 0.14 * k.len * kick
-		return now * (V3(l.a.X, 0, l.a.Z):Lerp(V3(l.a.X, body.Y, l.a.Z), 0.46 + 0.26 * sin(1.3 * w + 2 * n)) + V3(out, 0, along))
-	end, function(l: any, t: number): number
-		return 0.5 * sin(4.3 * t + 2 * l.side + (if l.front then 1 else 0)) -- кисти висят
-	end, "ball")
-	-- Рога и хвост длиннее спинных шипов и держали бы спину на весу: она опускается до самой опоры (или приподнимается, если утонула), голову и хвост сцена уводит вверх.
-	local trunk = Touch.skin(k, nil, "^[BCH][ouh][dem]") -- Body, Chest, Hump
-	local sink, seen = 0, nil :: number?
-	local each, over = k.each, k.over
+	local home = k.rig.nodes[k.rig.index.Body].home
+	local ROCK = Lie.ROCK
+	local function step(x: number): number
+		x = clamp(x, 0, 1)
+		return x * x * (3 - 2 * x)
+	end
+	local function lain(t: number): number -- 0 стоит, 1 на спине
+		return if t < b then clamp((t - a) / (b - a), 0, 1) elseif t < c then 1 else clamp(1 - (t - c) / (d - c), 0, 1)
+	end
+	local function rock(t: number): number
+		local u = (t - c) / ROCK + 2
+		return if u <= 0 or u >= 2 then 0 elseif u < 1 then -0.3 * sin(math.pi * u) ^ 2 else 0.4 * sin(math.pi * (u - 1))
+	end
+	local function roll(t: number): number -- поворот вокруг хребта
+		local x = (lain(t) - 0.12) / 0.88
+		local far = if t < c then step(x) else max(0, x) ^ 1.5
+		local w = clamp((t - b) * 3, 0, 1) * clamp((c - 2 * ROCK - t) * 4, 0, 1)
+		return 3 * far + rock(t) + 0.5 * w * sin(Lie.SWAY * (t - b))
+	end
+	local weight: any = nil
+	local function turn(t: number): Vector3
+		local w = if weight then max(0.02, weight(t)) else 1
+		local far = roll(t)
+		local w2 = clamp((t - b) * 3, 0, 1) * clamp((c - t) * 4, 0, 1)
+		return V3((tip or 0) * clamp(far / 3, 0, 1) + 0.06 * w2 * sin(3.1 * (t - b)), 0, side * far) / w
+	end
+	-- Катится, а не вертится на месте: лежит чуть в стороне от того места, где стоял.
+	local wide = min(0.7 * k.foot.wide, 1.3)
+	local function shift(t: number): number
+		return -side * wide * clamp(roll(t) / 3, 0, 1)
+	end
+	-- Своя шкура прошлого кадра в осях туловища; поворот этого кадра известен, значит, известен и её низ.
+	local rig = k.rig
+	local node = rig.nodes[rig.index.Body]
+	-- Лежит на туловище, а на боку и на бёдрах: они у низких шире туловища. Бедро мягкое, немного проминается.
+	local parts = { { Touch.skin(k, nil, "^[BCH][ouh][dem]"), 0 }, { Touch.skin(k, nil, "^[LA][er][gm][FB]?[LR]1$"), 0.12 } }
+	local function spin(t: number): CFrame
+		local v = turn(t) * weight(t)
+		return CFrame.fromEulerAnglesYXZ(v.X, v.Y, v.Z)
+	end
+	local shape: { Vector3 }, hard, hip, turned = {}, 0, 0, CFrame.identity
+	local kept: number?, fresh = nil, 0
+	local each, root, last, was = k.each, nil :: CFrame?, nil :: CFrame?, 0
 	k.each = function(t: number)
 		if each then
 			each(t)
 		end
-		if seen and t > seen then
-			local dt = min(t - seen, 0.05)
-			if t > b - 0.1 and t < c then
-				trunk.fresh()
-				local y = 1e9
-				for _, p in trunk.list do
-					y = min(y, p.Y - k:top(p.X, p.Z))
+		if root and weight and t > a and t < d then
+			local here = node.world
+			-- Touch.skin отдаёт точки в осях двора, уже сдвинутые вслед за местом зверя: возвращает их в оси туловища.
+			local now = k.info.pet.at
+			local moved = if last and (last.Position - now.Position).Magnitude < 3 then now * last:Inverse() else CFrame.identity
+			last = now
+			local m = here:Inverse() * moved:Inverse() * k.info.pet.act.base * k.info.spot
+			table.clear(shape)
+			for i, q in parts do
+				q[1].fresh()
+				for _, p in q[1].list do
+					table.insert(shape, m * p)
 				end
-				sink = clamp(sink + (y - 0.03) * min(1, 14 * dt), -0.1 * k.h, 0.2 * k.h)
-			else
-				sink *= math.exp(-9 * dt)
+				if i == 1 then
+					hard = #shape
+				end
 			end
+			hip = here.Position.Y - root.Position.Y
+			turned = root.Rotation:Inverse() * here.Rotation * spin(was):Inverse()
 		end
-		seen = t
+		root, was = k.info.pet.at, t
+		kept = if #shape > 0 and t > a and t < d then fresh else nil
 	end
-	k.over = function(t: number, p: any)
-		if over then
-			over(t, p)
+	local function under(t: number, at: CFrame): number -- на какой высоте место зверя, чтобы туловище лежало на опоре
+		local soft = parts[2][2]
+		local sum = 0
+		for i = -1, 1 do -- гранёное тело перекатывается с ребра на ребро: среднее по соседним мигам без запаздывания
+			local m, y = at.Rotation * turned * spin(t + 0.02 * i), -1e9
+			for n, p in shape do
+				local q = m * p
+				y = max(y, k:top(at.X + q.X, at.Z + q.Z) - q.Y - (if n > hard then soft else 0))
+			end
+			sum += y
 		end
-		p.at -= V3(0, sink, 0)
+		-- Бёдра гнутся от высоты, а высота считается по бёдрам: половина шага за кадр, чтобы не задрожало.
+		fresh = sum / 3 - hip
+		if kept and abs(fresh - kept) < 1 then
+			fresh = kept + (fresh - kept) * (if lain(t) > 0.62 then 0.8 else 0.6)
+		end
+		return fresh - 0.07 * step((lain(t) - 0.45) / 0.2) -- чуть в ворс
 	end
-	-- Переваливаясь через бок, отталкивается: туловище приподнято, пока под ним проходят лапы.
+	local base = 0
 	local before = k.over
 	k.over = function(t: number, p: any)
 		if before then
 			before(t, p)
 		end
-		local w = Kit.hill(t, a, b, c, d)
-		p.at += V3(0, 4 * w * (1 - w) * (if t < c then 0.11 else 0.14) * k.h, 0)
+		base = p.at.Position.Y
 	end
-	-- Переваливается с толчка: ногам нижнего бока нужно место, иначе они уходят в снег.
-	local before = k.over
+	weight = Touch.lay(k, a, b, c, d, turn, nil, function(l: any): number
+		return 0.4 * l.side
+	end, "ball")
+	local lay = k.over
 	k.over = function(t: number, p: any)
-		if before then
-			before(t, p)
+		lay(t, p)
+		if t <= a or t >= d then
+			return
 		end
-		for _, q in { { a, b }, { c, d } } do
-			local u = (t - q[1]) / (q[2] - q[1])
-			if u > 0 and u < 1 then
-				p.at += V3(0, 0.09 * k.h * sin(math.pi * u) ^ 2, 0)
+		local r = lain(t)
+		p.at += p.at.Rotation * V3(shift(t), 0, 0)
+		local up = if #shape > 0 then under(t, p.at) else p.at.Position.Y
+		local to = up + (base - up) * step((0.7 - r) / 0.45) -- поднимается уже на лапах
+		p.at += V3(0, to - p.at.Position.Y, 0)
+	end
+	k:raw(function(t: number, own: { [string]: Vector3 })
+		local lead = Kit.hill(t, c, c + 0.25 * (d - c), c + 0.4 * (d - c), c + 0.75 * (d - c)) -- плечо впереди, бедро за ним
+		if lead > 0 then
+			own.Chest = (own.Chest or Vector3.zero) + V3(0, 0, -0.22 * side * lead)
+		end
+	end)
+	for _, l in k.legs do
+		local list = k.paws[l.name]
+		local q = list and list[#list]
+		if q and q.from == a then
+			local n = (if l.front then 0 else 2) + (if l.side > 0 then 0 else 1)
+			local late = (if l.front then 0.66 else 0.54) - (if l.side == side then 0 else 0.2) -- верхняя перешагивает первой, нижняя вытягивается из-под брюха последней
+			local function at(t: number): Vector3
+				local p = k.path(t).at
+				local r = lain(t)
+				-- На спине: согнуты и раскинуты, у каждой свой ритм, передние лениво гребут, задние подёргиваются. В перекате прижаты к животу.
+				local free = step((r - 0.75) / 0.25)
+				local w = (3.4 + 0.9 * n) * (t - a) + 1.9 * n
+				local kick = max(0, sin(1.7 * (t - a) + 2.3 * n)) ^ 3 * sin(17 * (t - a))
+				local far = free * (l.side * (0.4 + 0.2 * sin(0.8 * w + n)) - 2 * side * rock(t)) - 0.12 * (1 - free) * l.side
+				local along = free * ((if l.front then -0.12 else 0.2) + 0.3 * sin(w) + 0.14 * kick)
+				local fold = (if l.side == side then 0.72 else 0.3) * (1 - free) + free * (0.46 + 0.26 * sin(1.3 * w + 2 * n))
+				local body = p * CFrame.new(home) * spin(t) * CFrame.new(-home)
+				local air = body * (V3(l.a.X, 0, l.a.Z):Lerp(V3(l.a.X, home.Y, l.a.Z), fold) + V3(far, 0, along) * k.len)
+				local floor = p * V3(l.a.X - shift(t), 0, l.a.Z)
+				floor = V3(floor.X, k:top(floor.X, floor.Z), floor.Z)
+				local s = step((r - late + 0.12) / 0.16) -- 0 стоит, 1 в воздухе
+				local to = floor:Lerp(air, s)
+				return V3(to.X, max(to.Y, k:top(to.X, to.Z) + 0.1 * k.len * s), to.Z)
 			end
+			local set = d - (late - 0.12) * (d - c)
+			local tilt = q.points[2][3]
+			q.points = { { a, at, 0 }, { b, at, tilt }, { c, at, tilt }, { set, at, 0 }, { d, at, 0 } }
 		end
 	end
 end

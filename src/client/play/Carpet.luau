@@ -309,6 +309,11 @@ function WALK.low(k, o, l, t)
 	k:curve(b, c, "whip", function(now: number): number
 		return (if sail then 0.8 * sin(13 * (now - a) - 0.8) else -0.8 * d * sin(Lie.SWAY * (now - b) - 0.5)) * hill(now, b, b + 0.15, c - 0.15, c)
 	end)
+	if scaly then -- на боку длинный хвост ушёл бы в снег: закидывает его вслед за телом
+		k:curve(a, b + 0.1, "whip", function(now: number): number
+			return 1.4 * d * hill(now, a + 0.2 * turn, a + 0.55 * turn, a + 0.75 * turn, b + 0.1)
+		end)
+	end
 	local r = V3(-l.d.Z, 0, l.d.X)
 	for i = 0, math.floor((c - b) / 0.24) - 1 do
 		local at = b + 0.24 * i
