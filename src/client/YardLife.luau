@@ -1330,6 +1330,10 @@ local function expanse(yard: any, pet: any): number
 			end
 		end
 	end
+	for side = -1, 1, 2 do -- раскрываясь, крыло идёт назад и вбок: у забора за спиной места на это нет
+		local p = at.Position - at.LookVector * reach * 0.85 + at.RightVector * reach * 0.7 * side
+		over = max(over, abs(p.X) - Walk.SIDE, Walk.FROM - 2 - p.Z, if abs(p.X) < Walk.GATE then 0 else p.Z - Walk.TO)
+	end
 	return 1 - ease(clamp(over / 3, 0, 1))
 end
 
