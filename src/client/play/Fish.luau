@@ -97,8 +97,18 @@ local function face(k: any, i: number): (CFrame, number)
 	end
 	local a = math.atan2(n.X, n.Z)
 	local yaw = if abs(a) < 0.7 then 0 else a - (if abs(a) > 1.2 then 0.75 else 0.55) * math.sign(a)
+	local long = -k:tip("nose").Z
+	if abs(yaw) > 0.3 and (k.kind == "heavy" or math.sin(abs(yaw)) * long > 3.4) then -- длинному обходить сушилку некогда: полкруга в двадцать studs. Встаёт с торца, у ближней рыбы
+		yaw = math.sign(yaw) * (if k.big or k.kind == "heavy" then 0 else min(abs(yaw), asin(min(1, 3.4 / long))))
+		i = if i == 2 then (if (k.thing * PIN[1]).Z > (k.thing * PIN[3]).Z then 1 else 3) else i
+	end
 	local p = k.thing * (PIN[i] * V3(1, 0, 1))
 	return CF(p.X, 0, p.Z) * A(0, yaw, 0), yaw
+end
+-- Стоит с торца: до средней рыбы не достать.
+local function ends(k: any): boolean
+	local _, yaw = face(k, 2)
+	return yaw == 0 and abs((k.thing:VectorToWorldSpace(V3(0, 0, 1))).Z) < 0.4
 end
 -- Ближняя из двух живых рыб.
 local function pick(k: any): number
@@ -713,6 +723,7 @@ end
 local function rest(k: any, b: any): any
 	local t = 0.5 * Craft.notice(k)
 	local plan, far = reach(k, if k:has("trunk") then { "trunk" } else { "chin", "nose" }, 5.6)
+	local spot = if ends(k) then pick(k) else 2
 	local go, F = come(k, t, 2, 0, plan.y, far - 0.3)
 	local n = side(F)
 	local point = plan.point
@@ -723,7 +734,7 @@ local function rest(k: any, b: any): any
 		return if now < off then deep * ease((now - h) / 0.55) + 0.02 * sin((now - h) * 4) * hill(now, h + 0.5, h + 0.7, off - 0.2, off) else deep * exp(-3.6 * (now - off)) * cos((now - off) * 16)
 	end })
 	local function line(now: number): Vector3
-		return where(min(now, off), 2, -0.2)
+		return where(min(now, off), spot, -0.2)
 	end
 	Craft.lay(k, point, plan, h - 0.5, h, off, off + 0.35, line, 1.2)
 	k:cue(h, "peck", 0.7)
