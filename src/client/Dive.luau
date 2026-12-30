@@ -437,7 +437,7 @@ function Dive.update(real: number): boolean
 	-- Отпустил сани, отошёл и встаёт во весь рост, чтобы ударить. Тут друг и прыгает.
 	anim.clasp, anim.pin, anim.tau, anim.face = nil, nil, nil, nil
 	anim.up, anim.sunk, anim.next = 0, 0.2, anim.t + 9
-	local road = Path.frame(Path.START_Z - home.Position.Z, 0, 0)
+	local road = Path.frame(Path.near(home.Position), 0, 0)
 	c.stand = CFrame.new(home.Position) * road.Rotation * CFrame.new(0, 0, retreat(t))
 	Ways.run(c, "hands")
 	rig.anim.ease = if Guard.halt and not c.mark.cut then 1e3 else nil -- после своей поимки склейка: рука не едет перед камерой

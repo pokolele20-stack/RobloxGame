@@ -42,7 +42,7 @@ end
 local function come(f: Now, goal: Vector3, span: number, high: number): Vector3
 	local u = clamp(f.t / span, 0, 1)
 	local free = f.p + f.v * f.t
-	local floor = Path.frame(Path.START_Z - free.Z, 0).Position.Y + Shell.R
+	local floor = Path.frame(Path.near(free), 0).Position.Y + Shell.R
 	free = V3(free.X, max(free.Y, floor), free.Z)
 	return free:Lerp(goal, ease(u)) + V3(0, high * sin(pi * u), 0)
 end
@@ -658,7 +658,7 @@ KIND.toxic_hydra = {
 			end
 			local bump = (one + two + top) / 3 + V3(0, 1.8 * K, 0)
 			local rel = home:PointToObjectSpace(bump)
-			local floor = Path.frame(Path.START_Z - (home * V3(0, 0, -15 * K)).Z, 0).Position.Y + Shell.R * f.big * 0.6
+			local floor = Path.frame(Path.near(home * V3(0, 0, -15 * K)), 0).Position.Y + Shell.R * f.big * 0.6
 			local land = V3(1.5 * d * K, home:PointToObjectSpace(V3(home.X, floor, home.Z)).Y, -15 * K)
 			local p
 			if t < BONK then
@@ -687,7 +687,7 @@ KIND.toxic_hydra = {
 			Fx.shake(1.4)
 		end
 		if t >= FALL then
-			f.at = home * V3(1.5 * d * K, (home:PointToObjectSpace(Path.frame(Path.START_Z - home.Z, 0).Position)).Y + 1, -14 * K)
+			f.at = home * V3(1.5 * d * K, (home:PointToObjectSpace(Path.frame(Path.near(home.Position), 0).Position)).Y + 1, -14 * K)
 			glow(f, CFrame.new(f.at - V3(0, 0.8, 0)), V3(7.5, 0.9, 6) * ease((t - FALL) / 0.12) * (1 - ease((t - FALL - 0.5) / 0.3)))
 		end
 		if once(f, "hiss", FALL + 0.5) then
@@ -724,7 +724,7 @@ KIND.void_tarasque = {
 		local paw = rig:node(name .. "3").Position
 		local function spot(x: number, y: number, z: number): Vector3 -- высота от дороги
 			local p = home * V3(x * d * K, 0, z * K)
-			return V3(p.X, Path.frame(Path.START_Z - p.Z, 0).Position.Y + y * K, p.Z)
+			return V3(p.X, Path.frame(Path.near(p), 0).Position.Y + y * K, p.Z)
 		end
 		local rel = home:PointToObjectSpace(paw)
 		if not f.did.from then
@@ -1165,7 +1165,7 @@ local function act(rig: Rig.Rig, o: any, foot: any, e: any)
 				Fx.burst(nose, 5, { color = WHITE, color2 = Color3.fromHex("8A7F78"), size = 3 * K, life = 0.8, speed = 34 * K, spread = 16, smoke = true, gravity = -10 })
 			elseif b[5] and rig:has(b[5]) then
 				local at = rig:node(b[5]).Position
-				local floor = Path.frame(Path.START_Z - at.Z, 0).Position.Y
+				local floor = Path.frame(Path.near(at), 0).Position.Y
 				Fx.burst(CFrame.new(at.X, floor + 0.5, at.Z), 14, { color = WHITE, color2 = Color3.fromHex("FFE9D2"), size = 2.4 * K, life = 0.6, speed = 30 * K, smoke = true, gravity = -6 })
 				Fx.shake(0.5)
 			end

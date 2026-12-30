@@ -3,6 +3,7 @@
 -- Глыба (чётные): хранитель кидает её в сани, друг отбивает сковородой. Здесь места, сроки и чем кончилось. Чистый Luau, шаг зовёт Sim. Картинка в client/Pan.
 -- Друг видит заезд с опозданием, и его ответ идёт к каюру ещё столько же. Поэтому у друга глыба долетает в миг HIT, а у каюра летит на LATE дольше: ответ успевает.
 local Balance = require(script.Parent.Balance)
+local Fork = require(script.Parent.Fork)
 local Hills = require(script.Parent.Hills)
 local Lesson = require(script.Parent.Lesson)
 local Strike = require(script.Parent.Strike)
@@ -13,12 +14,13 @@ local Zones = require(script.Parent.Zones)
 export type Foe = { id: number, zone: number, t: number, d: number, back: number?, over: boolean, rock: Track.Item?, rush: number? }
 
 local M = {}
-M.EVERY = { 15, 24 } -- секунд езды от начала одной до начала другой. Помехи отодвигают место дальше, и выходит 25–40
+M.EVERY = { 13, 21 } -- секунд езды от начала одной до начала другой. Помехи отодвигают место дальше, и выходит 25–40
 M.WIND, M.FLY = 1.5, 0.85 -- замах и полёт на экране друга
 M.HIT = M.WIND + M.FLY
 M.LATE = 1.3 -- на столько дольше летит у каюра: запас ленты 0,3 с, кусок 0,12 с и дорога в обе стороны до 0,4 с
 M.END = M.HIT + M.LATE
 M.REST = 2.7 -- столько после этого дорога ещё пуста, если отбил: каюр оглядывается 1,6 с и ещё секунду смотрит вперёд
+M.BACK = 1.6 -- из них столько каюр смотрит назад
 M.SWING = 0.16 -- сковорода долетает до глыбы через столько после нажатия
 M.OPEN, M.TRUE = 0.2, 0.08 -- на сколько можно ошибиться: отбить вообще и точно в морду
 M.DROP, M.AHEAD, M.TEAM = 1, 1, 140 -- пропущенная падает через столько, и до неё тогда ещё столько секунд езды, но не ближе TEAM: там самая длинная упряжка
@@ -26,6 +28,7 @@ M.SIDE, M.FACE, M.ALONE = 7, 8, 9 -- Sim.Input.help: отбил вбок, точ
 M.TELL, M.STOP = 1.1, 5.6 -- бросок на экране друга: столько он вскидывается и рычит, и до этого мига его ещё можно остановить
 M.DUE = M.STOP + M.LATE
 M.MARKS, M.WIN, M.CUT = 3, 14, 0.6 -- сколько мишеней выбить, на сколько он тогда отстанет и какая доля отрыва останется, если не выбили
+M.LEAST = 9 -- и всё же не чаще
 M.PLAN = 1500 -- место выбирается за столько до него, пока дорогу там ещё не построили
 M.R, M.H = 6.4, 7 -- лежащая глыба: полуширина и высота
 
@@ -82,9 +85,15 @@ local function busy(s: any, a: number, b: number, rush: boolean): number?
 	if hill then
 		return hill.to + 41
 	end
-	local fork = Track.forkBusy(s.seed, a, b)
+	local fork = Track.forkBusy(s.seed, a, b, true)
 	if fork then
 		return fork + 1
+	end
+	-- Крутой поворот: до него каюр уже смотрит вперёд и успевает нажать, а замах может начаться на его пологом конце, глыба полетит уже на прямой.
+	-- Рывок в запас не нужен: на рывке поворот проходят и без нажатия.
+	local turn = Track.turnOver(s.seed, a + 30 + (if rush then 0 else 0.4 * pace), a + 30 + s.stats.cruise * ((if rush then M.DUE + 0.6 else M.END + M.BACK) + Fork.EARLY))
+	if turn then
+		return turn.to + (if rush then 1 else 1 - 0.4 * pace)
 	end
 	-- Горячее яйцо выбрало дорогу первым: глыба ждёт, пока его довезут.
 	local egg = s.egg3at or s.egg3 and s.egg3.spec
@@ -135,7 +144,9 @@ function M.next(s: any, k: number?)
 	s.foeId += 1
 	local roll = Track.rng(s.seed * 41 + s.foeId * 977)
 	roll()
-	s.foeAt = s.d + s.stats.cruise * (M.EVERY[1] + (M.EVERY[2] - M.EVERY[1]) * roll()) * (k or 1)
+	local wait = s.stats.cruise * (M.EVERY[1] + (M.EVERY[2] - M.EVERY[1]) * roll()) * (k or 1)
+	s.foeAt = s.d + math.max(math.min(wait, s.stats.cruise * M.LEAST), wait - s.foeDebt)
+	s.foeDebt = 0
 	s.foeSet = false
 end
 
@@ -205,6 +216,7 @@ function M.step(s: any, dt: number, before: number, events: { any }, sim: any)
 		return
 	end
 	if not s.foeSet and s.d > at - M.PLAN then
+		local plan = at
 		for _ = 1, 80 do
 			local to = busy(s, at - 30, at + room(s, s.foeId), s.foeId % 2 == 1)
 			if not to then
@@ -213,6 +225,8 @@ function M.step(s: any, dt: number, before: number, events: { any }, sim: any)
 			at = to + 32
 		end
 		s.foeAt, s.foeSet = at, true
+		-- Поворот отодвинул эту: следующая придёт раньше на столько же.
+		s.foeDebt = if at < math.huge and Track.turnOver(s.seed, plan - 60, at) then at - plan else 0
 		if at < math.huge and s.foeId % 2 == 0 then
 			local part = { s.d - at + 30, at + room(s, s.foeId) - s.d }
 			sim.clear(s, part, "gifts")
