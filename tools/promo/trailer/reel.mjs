@@ -20,7 +20,7 @@ export const SHOTS = [
   // Оба пригнулись, червь перелетает через сани и уходит в песок у них за спиной.
   { id: 'worm', clip: 'worm', long: 1.05, t: [1, 2.05], cam: q => { const w = hop(q.t, 1.15, 1.7); return { eye: q.sled(mix(-8.5, -8.6, w), mix(7.5, 8.6, w), mix(-6, -9, w)), at: q.sled(0, mix(7.5, 12.5, w), 6), fov: mix(56, 76, w) }; } },
   // Снежок дракону в пасть.
-  { id: 'drake', clip: 'drake', long: .75, t: [1.55, 2.3], look: { fill: 2.15 }, cam: q => ({ eye: q.sled(22, 3.5, -14), at: q.sled(0, 6, 2).lerp(q.bone('inferno_dragon', 'Head'), .43), fov: 40 }) },
+  { id: 'drake', clip: 'drake', long: .75, t: [1.55, 2.3], look: { fill: 2.6 }, cam: q => ({ eye: q.sled(22, 3.5, -14), at: q.sled(0, 6, 2).lerp(q.bone('inferno_dragon', 'Head'), .43), fov: 40 }) },
   { id: 'grip', clip: 'halta', long: 1.15, t: [0, 1.15], jolt: [[.29, 1.1]], cam: q => { const w = hop(q.t, .4, .9); return { eye: q.sled(mix(19, 13.5, w), mix(3, 15, w), mix(-13, -19, w)), at: q.sled(0, mix(8, 5, w), 7).lerp(yeti(q), mix(.47, .46, w)), fov: 64 }; } },
   { id: 'look', clip: 'halta', long: 1.45, t: [1.22, 2.67], cam: q => ({ eye: q.sled(8.5, 10, .5), at: pair(q).add(q.V(0, .1, 0)), fov: 46 }) },
   { id: 'leap', clip: 'hopa', long: 2.2, t: [.55, 3.2], cam: game },
