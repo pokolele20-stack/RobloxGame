@@ -874,7 +874,9 @@ local function glissando(k: any, o: any): any
 	local point = finger(k)
 	local g0 = k:at(keyx(first), 0.95, line)
 	local sx, sz = Bow.stand(k, point, g0, 0, 0.9, most)
-	local gap = V3(sx - g0.X, 0, sz - g0.Z - (if k.s == "astral_leviathan" then 2 else 0)) -- левиафан на лету тянется хуже, чем стоя
+	local whale = k.s == "astral_leviathan" -- на лету тянется хуже, чем стоя, а челюсть висит ниже носа
+	local heavy = whale and k.big
+	local gap = V3(sx - g0.X, 0, sz - g0.Z - (if whale then 2 else 0))
 	local moth = k.s == "moon_moth" -- ленты крыльев до снега, а голова высоко: к клавишам клонится весь
 	local lift = if moth then clamp(1.05 - k:now(point).Y, -k:room(), 0) elseif not long then 0.9 elseif k.big and point == "nose" then 0.06 * k.h else 0 -- летит над самими клавишами
 	local function body(i: number): Vector3
@@ -946,10 +948,10 @@ local function glissando(k: any, o: any): any
 		local p = k:at(X0 - STEP * (key(now) - 1), 0, line)
 		return V3(p.X, o.y(p.X, p.Z, now) + 0.12, p.Z)
 	end, most)
-	k:pose(on, on + 0.1, at - 0.1, at + 0.2, { ears = 0.5, tail = 0.5, spread = 0.7, jaw = -0.2 })
+	k:pose(on, on + 0.1, at - 0.1, at + 0.2, { ears = 0.5, tail = 0.5, spread = 0.7, jaw = if heavy then 0 else -0.2 })
 	k:curve(on, at, "roll", function(now: number): number
 		local v = key(now + 0.05) - key(now - 0.05)
-		return (if long then 0.5 * k.thing.XVector.X * v else 0) * hill(now, on, on + 0.2, at - 0.1, at)
+		return (if long then (if heavy then 0.2 else 0.5) * k.thing.XVector.X * v else 0) * hill(now, on, on + 0.2, at - 0.1, at)
 	end)
 	k:curve(on, at, "whip", function(now: number): number
 		return 0.45 * sin(9 * (now - on)) * hill(now, on, on + 0.3, at - 0.2, at)
@@ -978,7 +980,10 @@ local function glissando(k: any, o: any): any
 			table.insert(list, j)
 		end
 		o.chord(list, ping, ping + 0.14, 1)
-		k:pose(ping + 0.06, ping + 0.16, ping + 0.3, ping + 0.6, { neck = 0.25, ears = 1, jaw = -0.4, shut = 0.6 })
+		k:pose(ping + 0.06, ping + 0.16, ping + 0.3, ping + 0.6, { neck = 0.25, ears = 1, jaw = if heavy then 0 else -0.4, shut = 0.6 })
+		if heavy then -- нос у клавиш, а челюсть не в снегу
+			k:pose(up, ping - 0.1, ping + 0.2, ping + 0.6, { pitch = 0.3 })
+		end
 	else
 		o.hit(top, ping, ping + 0.12, 0.9)
 		k:pose(ping + 0.08, ping + 0.2, ping + 0.4, ping + 0.7, { neck = 0.16, tilt = 0.3 * k.dir, ears = 0.6, tail = 0.6 })
