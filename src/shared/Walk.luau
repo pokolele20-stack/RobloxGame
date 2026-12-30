@@ -166,7 +166,7 @@ function Walk.body(s: string, k: number?): Body
 	}
 end
 
-export type Field = { D: { number }, bucket: { { Box } }, boxes: { Box }, known: { [string]: any }, rim: number, rims: { [number]: Field }? } -- known: откуда и кому подойти к вещи
+export type Field = { D: { number }, bucket: { { Box } }, boxes: { Box }, known: { [string]: any } } -- known: откуда и кому подойти к вещи
 local B, BW, BH = 7, 9, 14
 local function far(o: Box, x: number, z: number): number -- расстояние до края вещи, внутри отрицательное
 	local a, b = abs(x - o.x) - o.hx, abs(z - o.z) - o.hz
@@ -238,13 +238,13 @@ function Walk.field(boxes: { Box }): Field
 			end
 		end
 	end
-	return { D = D, boxes = boxes, bucket = bucket, known = {}, rim = 0, rims = {} }
+	return { D = D, boxes = boxes, bucket = bucket, known = {} }
 end
 local function near(F: Field, x: number, z: number): { Box }
 	return F.bucket[clamp(z // B, 0, BH - 1) * BW + clamp((x + 31.5) // B, 0, BW - 1) + 1]
 end
 local function exact(F: Field, x: number, z: number): number
-	local d = min(CAP, edge(x, z) - F.rim)
+	local d = min(CAP, edge(x, z))
 	for _, o in near(F, x, z) do
 		local a, b = abs(x - o.x) - o.hx, abs(z - o.z) - o.hz
 		if a < d and b < d then
@@ -1020,55 +1020,6 @@ local function roomy(F: Field, shape: Reach.Shape, x: number, z: number, w: numb
 	return true
 end
 Walk.roomy = roomy
--- Двор для того, у кого крылья шире тела: край ближе на столько, на сколько они выступают.
-local function rimmed(F: Field, a: Pet): Field
-	local wide = 0
-	for _, r in Reach.of(a.s, "walk", a.k).span do
-		wide = max(wide, r[3] + abs(r[5]))
-	end
-	local rim = ceil(wide - a.body.w - OUT)
-	local rims = F.rims
-	if rim < 1 or not rims then
-		return F
-	end
-	local own = rims[rim]
-	if not own then
-		local D = table.clone(F.D)
-		for k = 1, N do
-			D[k] = min(D[k], EDGE[k] - rim)
-		end
-		own = { D = D, boxes = F.boxes, bucket = F.bucket, known = F.known, rim = rim, rims = nil }
-		rims[rim] = own
-	end
-	return own
-end
--- Не выходят ли крылья на ходу за забор.
-local function inside(a: Pet, legs: { Leg }): boolean
-	local shape, wide = Reach.of(a.s, "walk", a.k), 0
-	for _, r in shape.span do
-		wide = max(wide, r[3])
-	end
-	if wide < a.body.w + 1.5 then -- бескрылых держат круги тела
-		return true
-	end
-	for _, l in legs do
-		if l.how == "leap" then
-			continue
-		end
-		for t = l.a, l.b + 0.29, 0.3 do
-			local x, z, w = along(l, min(t, l.b))
-			local S, C = abs(sin(w)), abs(cos(w))
-			for _, r in shape.span do
-				local px, pz = x + sin(w) * r[1] + cos(w) * r[5], z + cos(w) * r[1] - sin(w) * r[5]
-				local hx, hz = r[2] * S + r[3] * C, r[2] * C + r[3] * S
-				if abs(px) + hx > Walk.SIDE + OUT or pz - hz < -OUT or pz + hz > Walk.TO + OUT and abs(px) + hx > Walk.GATE + 2 then
-					return false
-				end
-			end
-		end
-	end
-	return true
-end
 -- Задевают ли отрезки кого-то из соседей; после них зверь стоит. at: без отрезков стоит здесь с этой секунды.
 local function meets(S: State, a: Pet, legs: { Leg }, hop: boolean?, at: { number }?): boolean
 	local b = a.body
@@ -1510,7 +1461,7 @@ local function taken(S: State, a: Pet, g: Goal): boolean
 end
 -- Место у вещи с этой стороны, и влезает ли там сцена. На ходу голова качается: где есть место, встаёт чуть дальше. Двор стоит, поэтому ответ запоминает.
 local function stand(F: Field, a: { s: string, k: number, body: Body }, o: Box, yaw: number, need: number, act: string, slide: number?): Goal?
-	local key = `{a.s}{a.k},{F.rim},{o.i},{o.x},{yaw},{slide}`
+	local key = `{a.s}{a.k},{o.i},{o.x},{yaw},{slide}`
 	local old = F.known[key]
 	if old ~= nil then
 		return old or nil
@@ -2178,7 +2129,7 @@ local function decide(S: State, a: Pet): boolean
 		if hop(x, z, yaw) then
 			table.insert(a.been, 1, { x0, z0 })
 			a.been[4] = nil
-			doing(S, a, "look", 1.5 + r() * 2 + b.mass * 0.2, x0, z0)
+			doing(S, a, "look", 1 + r() * 1.5 + b.mass * 0.1, x0, z0)
 			return true
 		end
 		left -= 1
@@ -2278,7 +2229,7 @@ function Walk.step(S: State, till: number): boolean
 	for i = #a.acts, max(1, #a.acts - 3), -1 do
 		since = max(since, if a.acts[i].act ~= "look" then a.acts[i].b else 0)
 	end
-	if not out and S.t - since > 2.6 and S.eager ~= a then -- идти некуда: спокойно занят собой, а не топчется
+	if not out and S.t - since > 2.2 and S.eager ~= a then -- идти некуда: спокойно занят собой, а не топчется
 		a.stuck, a.next = nil, S.t
 		local _, _, w = last(a)
 		local calm = roomy(S.F, Reach.of(a.s, "stand", a.k), x, z, w, nil, 0, -1.3) -- в тесном углу ложиться негде: только прислушивается
