@@ -223,7 +223,7 @@ local function sit(k: any, o: any, a: number, long: number, to: Vector3?): (numb
 		k:wait(c)
 		k:pose(a, down, c, c + 0.3, { pitch = 0.12, neck = 0.06, beat = 0.15, arms = -0.5, tail = 0.5 })
 	else
-		local up = c + (if k.big then (if k.s == "spirit_stag" then 0.65 else 0.55) else 0.4) -- олень высокий: встаёт дольше, иначе вскакивает рывком
+		local up = c + (if k.big then 0.55 else 0.4)
 		Lie.perch(k, a, down, c, up, high, if k.big then 1e9 else 1.6)
 		if k.s == "prism_mantis" then -- его ноги сами до опоры не гнутся: разводит их и поднимает, иначе кончики уходят в снег
 			k:raw(function(now: number, own: { [string]: Vector3 })
@@ -243,6 +243,21 @@ local function sit(k: any, o: any, a: number, long: number, to: Vector3?): (numb
 				end
 				local w = hill(t, a, down, c, up)
 				p.at += V3(0, 4 * w * (1 - w) * (if t >= c then 0.1 elseif #k.legs > 4 then 0.09 elseif slow then 0.12 else 0.03) * k.h, 0)
+			end
+			if k.s == "spirit_stag" then -- зритель вошёл, когда олень уже сидит: опору под бёдрами Touch находит не сразу, до тех пор олень поднят заранее, иначе его подбрасывает
+				local each, over, since = k.each, k.over, nil :: number?
+				k.each = function(t: number)
+					since = since or t
+					if each then
+						each(t)
+					end
+				end
+				k.over = function(t: number, p: any)
+					over(t, p)
+					if (since or t) > a then
+						p.at += V3(0, 0.12 * k.h * min(1, 3 * hill(t, a, down, c, up)) * (1 - Kit.ease(clamp((t - (since or t)) / 0.5, 0, 1))), 0)
+					end
+				end
 			end
 		end
 		k:pose(a, down, c, up - 0.05, { tail = if k.big then -0.8 else 0.9, ears = 0.3, spread = if k.big then 1.3 else 0 })
