@@ -755,9 +755,9 @@ else
 				each()
 				if q > 0.6 and not sent then
 					sent = true
-					if tail then Tube.charge = 36 PairView.trip() else on["Tow.Trip"](hit) end
+					if tail then Tube.charge = 36 PairView.trip() else on["Tow.Tripped"](hit) end
 				end
-				if q > 0.8 and not told then told = true if tail then on["Tow.Trip"](hit, 24) elseif hit and not rec then on["Pair.Help"](Sim.TRIP) end end
+				if q > 0.8 and not told then told = true if tail then on["Tow.Tripped"](hit, 24) elseif hit and not rec then on["Pair.Help"](Sim.TRIP) end end
 				if hit and q > 1 then hold = gap + 10 * math.min(1, q - 1) end
 				if rec and table.find(arg, "num") then
 					local rig, t, tube, b = Guard.rig, mod("Trip").tube(), Rig.root:FindFirstChild("hill_tube2"), party3().frame.Position

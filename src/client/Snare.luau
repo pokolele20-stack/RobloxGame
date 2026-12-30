@@ -13,6 +13,7 @@ local ALONG = 5.5 -- на таком месте верёвки лапа
 local AIM, RUSH = 13, 26 -- где должна быть ватрушка в этот миг и как быстро идти вбок
 local CARVE, RIM = 260, 5 -- сильнее третий вбок не свернёт; ближе к лапе ватрушка не подойдёт, верёвка уже соскочила
 local SPOT = { x = 4.3, z = 10.2 } -- там верёвка в миг зацепа: туда он и прыгает
+local SLIDE = 62 -- лёжа на животе едет по снегу и отстаёт не быстрее этого, а то на большой скорости пропал бы из вида
 local PLANT = 300 -- лапа упёрлась в снег: сани уезжают от неё
 
 export type Arm = { x: number, z: number } -- где лапа от середины тела: вбок и вперёд
@@ -47,7 +48,7 @@ local function pull(s: Snare, ax: number, az: number, avx: number, avz: number, 
 		return 0, 0
 	end
 	local ux, uz = dx / far, dz / far
-	local f = max(0, 700 * (far - long) + 46 * ((avx - s.vx) * ux + (avz - s.vz) * uz))
+	local f = max(0, 1500 * (far - long) + 70 * ((avx - s.vx) * ux + (avz - s.vz) * uz))
 	s.tight = max(s.tight, min(1, f / 400))
 	return f * ux, f * uz
 end
@@ -80,6 +81,9 @@ function Snare.step(s: Snare, dt: number, sx: number, svx: number, v: number)
 		else
 			fx, fz = pull(s, s.hx, Snare.HOOK, svx, 0, Skid.LONG)
 		end
+		if left < 0 and s.z < 13 and math.abs(s.x - s.hx) < 11 then -- бок саней твёрдый
+			ax += (400 * (11 - math.abs(s.x - s.hx)) * (if s.x < s.hx then -1 else 1) - 25 * (s.vx - svx)) * min(1, (13 - s.z) / 3)
+		end
 		s.vx += (ax + fx) * h
 		s.vz += (az + fz) * h
 		s.x += s.vx * h
@@ -99,11 +103,13 @@ function Snare.step(s: Snare, dt: number, sx: number, svx: number, v: number)
 			if q < Snare.FACE then
 				s.gvz += 170 * h
 			elseif q < Snare.LIE then
-				s.gvz += (0.55 * v - s.gvz) * (1 - exp(-9 * h))
+				s.gvz += (min(0.55 * v, SLIDE) - s.gvz) * (1 - exp(-9 * h))
 			end
 		else -- перепрыгнул и бежит дальше
 			s.gvx *= exp(-h * 5)
-			s.gvz += (12 - s.gvz) * (1 - exp(-5 * h))
+			if s.t < Snare.HIT + Snare.HOP then
+				s.gvz += (12 - s.gvz) * (1 - exp(-5 * h))
+			end
 		end
 		s.gx += s.gvx * h
 		s.gz += s.gvz * h
@@ -111,9 +117,14 @@ function Snare.step(s: Snare, dt: number, sx: number, svx: number, v: number)
 end
 -- Догоняет: gap это место, куда его зовёт погоня. Возвращает, встал ли он на него.
 function Snare.back(s: Snare, dt: number, gap: number, v: number): boolean
-	local k = clamp((s.t - Snare.HIT - (if s.hit then Snare.LIE else Snare.HOP)) / 0.6, 0, 1)
-	s.gvz += ((gap - s.gz) * 9 - 6 * s.gvz) * dt * k
-	s.gvz = clamp(s.gvz, -0.9 * v, 0.55 * v)
+	local n = Skid.count(dt)
+	local h = dt / n
+	for i = 1, n do
+		local k = clamp((s.t - dt + i * h - Snare.HIT - (if s.hit then Snare.LIE else Snare.HOP)) / 0.5, 0, 1)
+		local was = s.gvz
+		s.gvz = clamp(was + ((gap - s.gz) * 16 - 8 * was) * h * k, -0.9 * v, max(was, SLIDE))
+		s.gz += (s.gvz - was) * h
+	end
 	return math.abs(gap - s.gz) < 2 and math.abs(s.gvz) < 12
 end
 return Snare

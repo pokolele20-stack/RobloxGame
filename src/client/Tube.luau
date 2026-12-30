@@ -295,7 +295,7 @@ local function haul(w: Tow, dt: number, n: number, mix: number, sd: number, step
 		local p = was:Lerp(hook, (i - 1) / n)
 		local ax, az = Skid.pull(r, p.X, p.Z, go.X, go.Z)
 		local gap = sd - step * (1 - i / n) - at
-		local ov, ox = tow(w, gap, along, sv, Rules.GAP), steer(w, x, side, sx)
+		local ov, ox = tow(w, gap, along, sv, Rules.GAP + (3 - Rules.GAP) * w.near * (1 - mix)), steer(w, x, side, sx)
 		-- Тот, кто на ней едет, правит и здесь, но слабее верёвки. У бровки снег глубже и сам выталкивает обратно.
 		local push = if w.lane then clamp((w.lane * Balance.LANE - x) * 1.5, -12, 12) else 0
 		push -= math.sign(x) * 70 * max(0, abs(x) - EDGE + 1.5)
@@ -405,12 +405,15 @@ function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: bo
 	-- Хранитель догоняет или впереди обрыв: верёвка подбирается, ватрушка едет сбоку от саней, с другой от него стороны.
 	local hill = if s.race then nil else Hills.at(s.d)
 	local fly = hill ~= nil and s.d > hill.a + 0.35 * (hill.crest - hill.a) and s.d < hill.foot + 10
-	local hide = w.go and not Trip.on() and (not ride or busy or fly or Guard.lead < (if w.near > 0.5 then 70 else 58))
+	local tripped = Trip.tube() ~= nil
+	local hide = w.go and not tripped and (not ride or busy or fly or Guard.lead < (if w.near > 0.5 then 70 else 58))
 	if hide and w.near < 0.1 then
 		w.side = if sx > 9 then -1 elseif sx < -9 then 1 else -Guard.side
 	end
 	w.tight = w.side == Guard.side and Guard.lead < 70
-	w.near = clamp(w.near + (if hide then 1.5 else -1.1) * dt, 0, 1)
+	if not tripped then
+		w.near = clamp(w.near + (if hide then 1.5 else -1.1) * dt, 0, 1)
+	end
 	w.close += ((if phase == "caught" or phase == "waiting" then 1 else 0) - w.close) * (1 - exp(-dt * 3))
 	local near = w.near
 	w.near = ease(near)
@@ -436,6 +439,7 @@ function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: bo
 		w.jerk += (snare.tight - w.jerk) * (1 - exp(-dt * 14))
 	elseif w.snared then
 		w.snared, w.want.joy = false, 0.6
+		w.side = if w.x < sx then -1 else 1 -- у саней едет с того бока, где оказалась
 		w.loose.x, w.loose.v, loose = 1, 0, 1 -- дальше такой же груз на верёвке, к обычной езде отпускается плавно
 	end
 	if loose > 0 then

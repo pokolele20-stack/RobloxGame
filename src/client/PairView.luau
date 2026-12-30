@@ -1642,7 +1642,7 @@ function PairView.init()
 			TrackView.tow = false
 		end
 	end)
-	Net.On("Tow.Trip", PairView.tripping)
+	Net.On("Tow.Tripped", PairView.tripping)
 	Net.On("Pair.Thrown", PairView.thrown)
 	Net.On("Pair.Help", PairView.help)
 	Egg.init()

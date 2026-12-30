@@ -166,6 +166,11 @@ local function step(dt: number, s: Sim.State, lead: number): any
 			mood = "air"
 		end
 	end
+	if once(n, "cross", if w.hit then 0.62 else 0.3) then -- перелетел на другой бок саней и там остаётся: ватрушка теперь с этого
+		local x = Guard.x
+		Guard.cross(w.side, s.x)
+		Guard.x = x
+	end
 	-- Смотрит на третьего, потом на верёвку: увидел, а лапу уже не остановить.
 	local x, z = Snare.spot(w)
 	Guard.prey = if q > -0.17 and q < 0.1 then floor(n, s, x, z) + V3(0, 1.5, 0) else floor(n, s, w.x, w.z) + V3(0, 4, 0)
@@ -265,6 +270,21 @@ function Trip.view(dt: number, s: Sim.State, ride: boolean, pos: any, look: any,
 	look.x += 0.3 * (Guard.x - look.x) * mad
 	look.d -= 12 * mad
 	return fov + (71 - 19 * mad - fov) * k
+end
+-- Камера каюра: хранитель прыгает там, где она висит. Она поднимается вперёд, над сани, и дорога открыта всё время.
+function Trip.lift(dt: number, s: Sim.State, pos: any, look: any, fov: number): number
+	local n = now
+	local k = Skid.chase(swing, if n and not n.home and n.s.t < HIT + (if n.s.hit then 0.85 else 0.6) then 1 else 0, 9, dt)
+	if k < 0.002 then
+		return fov
+	end
+	pos.d += (-9 - pos.d) * k
+	pos.x += (0.8 * s.x - pos.x) * k
+	pos.y += (48 + s.y * 0.2 - pos.y) * k
+	look.d += (20 - look.d) * k
+	look.x += (0.8 * s.x - look.x) * k
+	look.y += (s.y * 0.35 - look.y) * k
+	return fov + (82 - fov) * k
 end
 -- Каждый кадр после камеры: снег на его морде и на стекле.
 function Trip.tick(dt: number)

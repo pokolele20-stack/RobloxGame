@@ -161,21 +161,21 @@ local function trip(tow: Tow, d: number)
 	local s = Runs.sim(tow.driver)
 	local lead = seen(tow, d)
 	if not tow.on or not s or not lead or tow.charge < Rules.NEED or Runs.now() - tow.last < Rules.COOL * 0.8 or lead > Rules.SEEN + 4 or not Rules.open(s) then
-		Push("Tow.Trip"):Fire(tow.tail, false, tow.charge)
+		Push("Tow.Tripped"):Fire(tow.tail, false, tow.charge)
 		return
 	end
 	local hit = Rules.catches(lead) and Runs.help(tow.driver, Sim.TRIP)
 	tow.last = Runs.now()
 	tow.charge -= if hit then Rules.NEED else Rules.NEED // 2
-	Push("Tow.Trip"):Fire(tow.tail, hit, tow.charge)
-	tell(tow, "Tow.Trip", hit)
+	Push("Tow.Tripped"):Fire(tow.tail, hit, tow.charge)
+	tell(tow, "Tow.Tripped", hit)
 	if hit then
 		Tows.boost(tow.driver, Sim.TRIP)
 	end
 end
 
 function Tows.Init()
-	for _, name in { "Tow.Off", "Tow.At", "Tow.Trip" } do
+	for _, name in { "Tow.Off", "Tow.At", "Tow.Tripped" } do
 		Push(name)
 	end
 	Runs.Closed:Connect(function(driver: Player, run: any)

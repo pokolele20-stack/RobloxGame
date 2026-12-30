@@ -1151,6 +1151,8 @@ local function camera(dt: number, s: Sim.State)
 	wantFov += 5 * bend
 	if PairView.tail then
 		wantFov = Trip.view(dt, s, phase == "ride" and not Hills.over(s.d - 40, s.d + 60), pos, look, wantFov)
+	else
+		wantFov = Trip.lift(dt, s, pos, look, wantFov)
 	end
 	-- Под воротами мира камера ныряет: у них низкая перекладина.
 	for i = 2, #Zones.list do
