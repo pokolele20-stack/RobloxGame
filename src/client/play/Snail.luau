@@ -231,7 +231,7 @@ local function party(k: any): any?
 	k:look(hit + 0.1, "", 0)
 	local quick = (k.hurry or 0) > 0.5
 	local at = k:last()
-	local home = (if k.air then max(0, V3(at[2], 0, at[3]).Magnitude - 5) / (k.body.speed * 0.6) else V3(at[2], 0, at[3]).Magnitude / (k.body.speed * 0.48)) * (if k.s == "yeti_king" then 1.35 else 1) -- шагом на место; йети стоит вполоборота, ему дальше
+	local home = (if k.air then max(0, V3(at[2], 0, at[3]).Magnitude - (if k.s == "crystal_dragon" then 3 else 5)) / (k.body.speed * 0.6) else V3(at[2], 0, at[3]).Magnitude / (k.body.speed * 0.48)) * (if k.s == "yeti_king" then 1.35 else 1) -- шагом на место; йети стоит вполоборота, ему дальше
 	off = max(hit + beat * (if home > 1 then 3 else 6), k.long - 0.65 - max(0.4, home))
 	o.play(hit, off)
 	local a = o.next(down + 0.05)

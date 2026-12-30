@@ -235,7 +235,7 @@ local function keepy(k: any, o: Ball, point: string): any
 	local tip = if k.air then k:now(point) else k:tip(point)
 	local horns = k.kind == "hoof" or k.s == "lava_babirusa" or k.s == "frost_narwhal"
 	local crown = point == "brow"
-	local TILT, CURL, NAUT = 0.5, 1.4, 0.5
+	local TILT, CURL, NAUT = 0.5, 1.4, 1.2
 	local tilt = if k.s == "candy_kraken" then TILT elseif point ~= "nose" then 0.25 elseif horns then 1.3 else 0.8 -- мяч лежит спереди и сверху
 	local high = max(tip.Y * (if point == "nose" or crown then 0.96 else 0.8), 1.8)
 	local thick = if point == "trunk" and r > 2 then (if k.big then 1.1 else 0.5) else 0 -- хобот толстый: у большого мяча касается боком, а не серединой
@@ -288,7 +288,11 @@ local function keepy(k: any, o: Ball, point: string): any
 		k:paw(leg, on - 0.36, on + 0.42, {
 			{ on - 0.12, V3(c.X, 0.22 * k.len, max(z + leg.a.Z + 0.4 * k.len, c.Z + r + fist)), 0.5 }, { on, V3(c.X, min(0.5 * r, 0.3 * k.len), c.Z + r * 0.95 + fist), -0.3, hit = true }, { on + 0.12, V3(c.X, 0.45 * k.len, c.Z + r * 0.75 + fist), -0.7 },
 		})
-		k:pose(on - 0.34, on - 0.12, on - 0.05, on + 0.12, { slide = 0.03, neck = -0.14, head = -0.06, ears = 0.4, pitch = -0.02 })
+		if k.s == "void_tarasque" then -- морда нависает над мячом: задирает её до пинка
+			k:pose(on - 0.7, on - 0.35, on + 0.35, on + 0.65, { slide = 0.02, neck = 0.3, head = 0.16, ears = 0.4 })
+		else
+			k:pose(on - 0.34, on - 0.12, on - 0.05, on + 0.12, { slide = 0.03, neck = -0.14, head = -0.06, ears = 0.4, pitch = -0.02 })
+		end
 		k:pose(on - 0.04, on + 0.08, on + 0.12, on + 0.3, { slide = -0.02, neck = 0.1, pitch = 0.05, tail = 0.4 })
 	else
 		_, z = Bow.stand(k, point, V3(c.X, low.Y, low.Z), 0, 0.85)
@@ -367,7 +371,7 @@ local function keepy(k: any, o: Ball, point: string): any
 		local now = real
 		if ankle and now < first then
 			local y = ankle().Z
-			if not gone and now > on - 0.12 and (y + 2.8 * (y - (last or y)) < c.Z + r * 0.95 + footing + 0.2 or now > on + 0.1) then
+			if not gone and now > on - (if k.s == "void_tarasque" then 0.34 else 0.12) and (y + 2.8 * (y - (last or y)) < c.Z + r * 0.95 + footing + (if k.s == "void_tarasque" then 3 else 0.2) or now > on + 0.1) then
 				gone = now
 			end
 			last = y
@@ -388,9 +392,19 @@ local function keepy(k: any, o: Ball, point: string): any
 		end
 		return p, turn
 	end
+	local loose = k.s ~= "crystal_nautilus"
+	if not loose then -- верхние щупальца распахнуты, мяч сидит между ними
+		k:raw(function(now: number, out: { [string]: Vector3 })
+			local f = 1.4 * hill(now, on, on + 0.3, hold - 0.05, hold + 0.25)
+			if f ~= 0 then
+				out.TentCL, out.TentCR = V3(f, 0.4 * f, 0), V3(f, -0.4 * f, 0)
+				out.TentCL2, out.TentCR2 = V3(f, 0, 0), V3(f, 0, 0)
+			end
+		end)
+	end
 	for _, q in hits do -- приседает и встречает мяч всем телом
 		k:pose(q[1] - 0.26, q[1] - 0.13, q[1] - 0.1, q[1] - 0.02, { lift = -0.05, pitch = -0.04, ears = 0.2 })
-		k:pose(q[1] - 0.09, q[1], q[1] + 0.03, q[1] + 0.2, { neck = 0.16, head = 0.12, pitch = 0.08, lift = 0.04, ears = 0.7, beat = 0.35, spread = 0.4, tail = 0.4, roll = 0.05 * k.dir })
+		k:pose(q[1] - 0.09, q[1], q[1] + 0.03, q[1] + 0.2, { neck = 0.16, head = 0.12, pitch = 0.08, lift = 0.04, ears = 0.7, beat = 0.35, spread = loose and 0.4 or 0, tail = 0.4, roll = 0.05 * k.dir })
 	end
 	if crown then -- сел на шип. Где ком? Мотает головой, а он сидит; кивнул изо всех сил, и слетел
 		table.insert(o.free, { catch - 0.12, hold + 0.12 })
@@ -404,7 +418,7 @@ local function keepy(k: any, o: Ball, point: string): any
 			k:pose(a - 0.04, a + 0.08, a + 0.12, a + 0.26, { chestY = 0.22 * d, roll = 0.1 * d, shift = 0.03 * d, tilt = -0.2 * d, jaw = -0.3 })
 		end
 	end
-	k:pose(catch, catch + 0.15, hold - 0.1, hold + 0.1, { neck = 0.12, head = 0.14, tail = 0.35, ears = -0.3, spread = 0.7, arms = 0.5 })
+	k:pose(catch, catch + 0.15, hold - 0.1, hold + 0.1, { neck = 0.12, head = 0.14, tail = 0.35, ears = -0.3, spread = loose and 0.7 or 0, arms = loose and 0.5 or 0 })
 	k:curve(catch, hold, "roll", function(now: number): number
 		return 0.09 * sin(5.2 * (now - catch) - 0.6) * hill(now, catch, catch + 0.3, hold - 0.2, hold)
 	end)
@@ -437,7 +451,7 @@ local function keepy(k: any, o: Ball, point: string): any
 	o.dent(two, V3(0, 1, 0), 0.12)
 	k:cue(drop, "thud", 0.6)
 	k:snow(drop, V3(c.X, 0.1, c.Z), r, 0.4)
-	k:look(on - 0.45, "", 0) -- рога и клюв не метут по мячу, пока он в воздухе
+	k:look(on - (if k.s == "void_tarasque" then 0.65 else 0.45), "", 0) -- рога и клюв не метут по мячу, пока он в воздухе
 	k:look(drop - 0.05, "thing", 0.9)
 	k:pose(drop + 0.05, drop + 0.2, drop + 0.4, drop + 0.7, { neck = 0.2, chest = 0.05, tail = 0.5, ears = 0.4 })
 	k:finish(if crown then hold + 0.3 elseif k.joke then two - 0.05 else drop + 0.3)

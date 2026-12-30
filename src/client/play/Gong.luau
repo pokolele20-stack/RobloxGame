@@ -186,7 +186,7 @@ return {
 			local far = A(0, q.yaw, 0) * V3(0, 0, min(back, Acts.room(k, x, z, q.yaw, 2.5)))
 			local time = min(b - a, 1.15 + 0.01 * k.h)
 			k:wait(a)
-			k:glide(a + 0.55 * time, x + far.X, y0 + (if back == 0 then 0.07 * k.h else max(0.8 + 0.25 * k.h, 0.5 * k:tip("nose").Y)), z + far.Z, q.yaw)
+			k:glide(a + 0.55 * time, x + far.X, y0 + (if back == 0 then 0.07 * k.h else max(0.8 + 0.25 * k.h, 0.5 * k:tip("nose").Y) + (if k.big then 0 else ({ prism_mantis = 1.5, candy_glaucus = 1.7, moon_moth = 1.2 } :: { [string]: number })[k.s] or 0)), z + far.Z, q.yaw)
 			k:glide(a + time, x + far.X, 0, z + far.Z, q.yaw)
 			if back == 0 or k.big or k.s == "crystal_dragon" or k.s == "frost_narwhal" then -- длинному вверх брюхом некуда деть морду: его трясёт и раскачивает
 				jitter(a, a + time, 0.7)
@@ -206,7 +206,7 @@ return {
 		end
 		local function wave(a: number, b: number) -- щупальца: мантия ходит волной, качает с боку на бок
 			jitter(a, b, 1)
-			for name, q in { roll = { 0.16, 0 }, pitch = { 0.08, 0.25 }, tilt = { 0.35, 0.15 }, neck = { 0.2, 0.4 }, look = { 0.3, 0.3 } } do
+			for name, q in { roll = { 0.28, 0 }, pitch = { 0.14, 0.25 }, tilt = { 0.4, 0.15 }, neck = { 0.25, 0.4 }, look = { 0.3, 0.3 } } do
 				k:curve(a, b, name, function(now: number): number
 					return q[1] * k.dir * sin(2 * pi * ((now - a) / 0.8 - q[2])) * hill(now, a, a + 0.2, b - 0.3, b)
 				end)
