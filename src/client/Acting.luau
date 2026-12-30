@@ -704,7 +704,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			clash = true
 		end
 		local late = a.soft and air < pair + (if many then 1 else 0) and flat:PointToObjectSpace(a.legs[l.name].p + a.vel * -0.1)
-		local urgent = late and abs(late.Z - l.h.Z) > 0.75 * a.legs[l.name].far
+		local urgent = late and (abs(late.Z - l.h.Z) > 0.75 * a.legs[l.name].far or abs((yaw - a.legs[l.name].yaw + pi) % TAU - pi) > 0.45) -- и та, которую разворот вот-вот сдвинет
 		for _, m in legs do
 			local s = a.legs[m.name]
 			if m ~= l and m.down and s and s.u then
@@ -717,7 +717,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			if #legs > 2 then
 				for _, m in legs do -- вторая из пары уходит вместе с первой, а не вдогонку
 					local s = a.legs[m.name]
-					if m.down and s and s.on and not (grip and grip[m.name]) and group(m) == own and (s.gone or 0) > 0.08 and (many or air < pair) then
+					if m.down and s and s.on and not (grip and grip[m.name]) and group(m) == own and (s.gone or 0) > 0.08 and (many or air < pair) and not (a.soft and s.wait < 0.1) then
 						start(m)
 					end
 				end

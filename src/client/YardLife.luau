@@ -1722,7 +1722,7 @@ local function down(pet: Pet, must: boolean?, sprung: number?, spin: Spin?, go: 
 		roll = if land then Vector3.zero elseif body.leg > 0 then roll * V3(1, 0, 1) else roll
 		local turn = abs(Walk.wrap(yawOf(from) - yawOf(home)))
 		if far > 0.05 or turn > 0.05 or abs(d.Y) > 0.05 or pet.go.Magnitude > 0.5 then
-			pet.drop = { t = 0, from = from, fall = 0, sink = 0.15, time = max(0.6, (if body.leg == 0 then min(2.4, d.Magnitude / (body.speed * 0.6) * 1.5) else min(3.2, (far + abs(d.Y)) / (body.speed * 0.6) * 1.5)), turn * max(0.36, 0.9 / body.whirl) * 1.5), g = G, walk = roll, spin = spin, land = land, flat = pet.rig.anim.flat }
+			pet.drop = { t = 0, from = from, fall = 0, sink = 0.15, time = max(0.6, (if body.leg == 0 then min(2.4, d.Magnitude / (body.speed * 0.6) * 1.5) else min(3.2, (far + abs(d.Y)) / (body.speed * 0.6) * 1.5)), turn * max(0.36, 0.9 / body.whirl) * 1.5), g = G, walk = roll, go = (go or pet.go).Y, spin = spin, land = land, flat = pet.rig.anim.flat }
 			pet.off, pet.turn = Vector3.zero, 0
 		end
 	elseif from.Y > 0.25 or must then
@@ -1842,7 +1842,9 @@ local function fall(pet: Pet, home: CFrame): Acting.Place?
 		local a, u = yawOf(d.from), ease(t / d.time)
 		local p = (d.from.Position + d.walk * 0.12 * (1 - math.exp(-d.t / 0.12))):Lerp(home.Position, u) -- докатывается, а не встаёт колом
 		if d.from.Y < -0.05 then -- парящий висел низко: сперва всплывает, лапы не остаются в снегу
-			p = V3(p.X, d.from.Y + (home.Y - d.from.Y) * ease(d.t / min(d.sink + d.time, 0.5)), p.Z)
+			local time, up = min(d.sink + d.time, 0.5), home.Y - d.from.Y
+			local v = min(1, d.t / time)
+			p = V3(p.X, d.from.Y + up * ease(v) + clamp(d.go or 0, 0, 3 * up / time) * time * v * (1 - v) ^ 2, p.Z) -- уже вставал: с той же скоростью и встаёт, а не замирает на кадр
 		end
 		if d.land then -- последние вершки до снега долетает, а не сползает весь путь
 			p = V3(p.X, home.Y + max(0, d.from.Y - home.Y - 14 * d.t), p.Z)
@@ -1941,15 +1943,16 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 			local lo, hi = Life.swing(yard, pet, p.X, p.Z, a)
 			b = if b > hi and b - 2 * pi >= lo then b - 2 * pi elseif b < lo and b + 2 * pi <= hi then b + 2 * pi else b
 			local t, gap, most = hold.t, (p - q).Magnitude, (if clock.flag == "r" then Rules.FAR else Rules.BACK) - 0.1
-			local spin = if clock.flag == "" then max(0.2, 0.7 / pet.track.body.whirl) else 0.2 -- погладили и отпустили: часы его ждут, великан не крутится волчком
+			local spin = if clock.flag == "" then max(0.2, 0.85 / pet.track.body.whirl) else 0.2 -- погладили и отпустили: часы его ждут, великан не крутится волчком
 			if spin > 0.2 then
-				most += 1.2
+				most += 1.7
 			end
 			if gap > 4 then -- далеко: поворачивается, бежит лицом вперёд и там доворачивает
 				local d = a + Walk.wrap(math.atan2(p.X - q.X, p.Z - q.Z) - a)
 				local e = d + Walk.wrap(yawOf(home.at) - d)
-				local one, two = 0.2 + spin * abs(d - a), 0.2 + spin * abs(e - d)
-				local run = min(max(0.5, most - one - two), 0.3 + gap / 16)
+				local one, two, run = 0.2 + spin * abs(d - a), 0.2 + spin * abs(e - d), 0.3 + gap / 16
+				local tight = min(1, most / (one + two + run)) -- не успевает: спешит всю дорогу поровну, а не одним рывком через полдвора
+				one, two, run = one * tight, two * tight, run * tight
 				hold.out = t + one + run + two
 				hold.path = Acting.path({ { t, p.X, p.Z, y = p.Y, yaw = a }, { t + one, p.X, p.Z, yaw = d }, { t + one + run, q.X, q.Z, yaw = d }, { hold.out, q.X, q.Z, yaw = e }, { t + 900, q.X, q.Z, yaw = e } })
 			else
