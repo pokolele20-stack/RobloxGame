@@ -1112,7 +1112,7 @@ local function rest(k: any): any?
 	local tool = if k:has("trunk") then "trunk" elseif k:has("armR") and k.kind ~= "low" and k.kind ~= "hop" and k.s ~= "candy_hippocampus" and k.s ~= "yeti_king" then "armR" elseif k.kind == "tent" then "tentAR" else "chin"
 	local pat = tool ~= "chin"
 	if pat then -- звенья толще кончика
-		goal = if k.kind == "tent" then V3(c.X, 9.6 + 0.05 * h, c.Z + 4.2) else V3(c.X, 10.3 + 0.05 * h, c.Z + 2.4) -- щупальце растёт низко: гладит ближний скат
+		goal = if k.kind == "tent" or k.s == "candy_baku" then V3(c.X, 9.6 + 0.05 * h, c.Z + 4.2) else V3(c.X, 10.3 + 0.05 * h, c.Z + 2.4) -- щупальце и хобот баку растут низко: гладят ближний скат
 	end
 	if tool == "chin" then -- борода, гребни и бивни ложатся первыми
 		local chin, low = k:tip("chin"), 0
