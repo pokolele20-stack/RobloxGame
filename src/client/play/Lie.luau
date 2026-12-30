@@ -129,7 +129,7 @@ function Lie.back(k: any, a: number, b: number, c: number, d: number, side: numb
 			before(t, p)
 		end
 		local w = Kit.hill(t, a, b, c, d)
-		p.at += V3(0, 4 * w * (1 - w) * (if t < c then 0.11 else 0.08) * k.h, 0)
+		p.at += V3(0, 4 * w * (1 - w) * (if t < c then 0.11 else 0.14) * k.h, 0)
 	end
 	-- Переваливается с толчка: ногам нижнего бока нужно место, иначе они уходят в снег.
 	local before = k.over
