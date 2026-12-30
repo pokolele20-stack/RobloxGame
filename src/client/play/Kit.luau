@@ -668,6 +668,7 @@ end
 ---------------------------------------------------------------------------
 -- Сборка
 ---------------------------------------------------------------------------
+local PAIR = { F = { "FL", "FR" }, B = { "BL", "BR" } }
 local FOOT = { FL = true, FR = true, BL = true, BR = true, F = true, B = true }
 local function compile(hills: { any }, curves: { any }): { any }
 	local times: { number } = {}
@@ -712,6 +713,16 @@ local function compile(hills: { any }, curves: { any }): { any }
 					p[q[3]] = { o[1] + v[1], o[2] + v[2], o[3] + v[3] }
 				else
 					p[q[3]] = (p[q[3]] or 0) + q[4](t)
+				end
+			end
+		end
+		for name, sides in PAIR do -- пара и отдельная лапа складываются: порознь одна отменяла бы другую и роняла лапу в снег
+			local both = p[name]
+			if both then
+				p[name] = nil
+				for _, own in sides do
+					local o = p[own] or { 0, 0, 0 }
+					p[own] = { o[1] + both[1], o[2] + both[2], o[3] + both[3] }
 				end
 			end
 		end
