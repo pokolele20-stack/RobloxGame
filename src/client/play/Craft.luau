@@ -174,7 +174,7 @@ function Craft.plan(k: any, point: string, goal: Vector3, soft: number?, most: n
 		for low = 0, if air or #k.legs > 4 then 0 elseif #k.legs == 2 then 4 else 2 do -- насколько присел
 			local squat = -0.05 * low * k.h
 			local crush = 0 -- нога короче складки не станет: ниже этого стопа уходит под снег
-			if not air then
+			if k.kind == "hoof" then -- у остальных ноги гнутся глубже
 				for _, l in k.legs do
 					local down = l.h.Y - (back.Y + ca * (l.h.Y - back.Y) - sa * (l.h.Z - back.Z) + squat)
 					crush = max(crush, down - 0.75 * l.room)
@@ -688,8 +688,13 @@ function Craft.aside(k: any, t: number, gap: number?, neck: number?): number
 	local s = k:last()
 	local z = max(s[3], Craft.room(k, 0, neck, (gap or 0.3) + 0.03 * k.h))
 	if k.air then
+		local was = k.stops[#k.stops - 1]
+		if s.how == "fly" and s[1] > t and was and was[1] <= t + 0.05 then -- ещё отлетает после касания: тем же полётом и до нового места
+			s[1], s[3] = max(s[1], t + 0.5 + 0.008 * k.h), z
+			return s[1]
+		end
 		k:wait(t)
-		k:glide(max(t, s[1]) + 0.5 + 0.008 * k.h, 0, s.y, z) -- прошлый полёт мог кончиться позже t
+		k:glide(max(t, s[1]) + 0.5 + 0.008 * k.h, 0, s.y, z)
 		return k:last()[1]
 	end
 	if s.yaw and abs(s.yaw) > 0.1 then -- стоит боком: пятится по своей же линии
