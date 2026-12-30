@@ -240,11 +240,18 @@ function Touch.perch(k: any, high: number, deep: number): (number, number, numbe
 end
 function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (number) -> Vector3, foot: ((any, number, number, CFrame) -> Vector3?)?, lean: ((any, number) -> number)?, skin: string?, deep: number?): ((number) -> number, (number) -> CFrame)
 	local low, spin, pivot = under(k, skin)
+	do -- большому дальше ложиться: за то же время он падал бы рывком
+		local far = abs((deep or 0) - low(turn(b)))
+		local long = math.sqrt(far / 55)
+		b = max(b, min(a + long, c - 0.15))
+		d = max(d, c + long)
+	end
 	local function weight(t: number): number
 		return Kit.hill(t, a, b, c, d)
 	end
 	-- Клубок и парящий на боку: форму прошлого кадра поворачиваем так, как туловище стоит сейчас, и находим её низ.
 	local shape: { Vector3 }, hip, turned = {}, 0, CFrame.identity
+	local stiff = if k.big then 420 else 900
 	local soft: { number }?, late = nil, 0 -- ход вверх и вниз сглажен пружиной: гранёный клубок не дёргается
 	local drop: (number, number) -> number
 	if skin == "ball" then
@@ -281,12 +288,13 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 				local left = clamp(t - s[3], 0, 0.1)
 				while left > 0 do
 					local dt = min(left, 1 / 120)
-					s[2] += (900 * (to - s[1]) - 54 * s[2]) * dt
+					local pull = if to > s[1] then 1400 else stiff -- из снега сразу, вниз мягко
+					s[2] += (pull * (to - s[1]) - 1.8 * sqrt(pull) * s[2]) * dt
 					s[1] += s[2] * dt
 					left -= dt
 				end
 				s[3] = t
-				soft, late = s, s[1] - to
+				soft, late = s, (s[1] - to) * min(1, 4 * weight(t)) -- к концу поправка сходит на нет, иначе последний кадр скачет
 			else
 				soft, late = nil, 0
 			end
@@ -305,13 +313,13 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 	end
 	-- Стопы: по шкуре прошлого кадра видно, что ушло в опору. Стопа приподнимается, бедро поднимает туловище.
 	local heave, sole = 0, {} :: { [string]: number }
-	if skin ~= "ball" then
+	if not k.air then
 		local parts: { any } = {}
 		for _, l in k.legs do
 			local foot = if l.bones[3] ~= "" then l.bones[3] else l.bones[2]
 			table.insert(parts, { Touch.skin(k, nil, "^" .. foot .. "$"), l.name })
 			for _, b in l.bones do
-				if b ~= foot and b ~= "" then
+				if b ~= foot and b ~= "" and skin ~= "ball" then
 					table.insert(parts, { Touch.skin(k, nil, "^" .. b .. "$") })
 				end
 			end
@@ -337,12 +345,12 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 						local y = deepest(parts[i][1])
 						if type(parts[i][2]) == "string" then
 							local name = parts[i][2]
-							sole[name] = clamp((sole[name] or 0) + (if y > 0.05 then 14 * y else -0.8) * dt, 0, 0.4 * k.len)
+							sole[name] = clamp((sole[name] or 0) + (if y > 0.05 then min(30 * dt, 0.5) * y else -0.8 * dt), 0, 0.45 * k.len)
 						else
 							thigh = max(thigh, y)
 						end
 					end
-					heave = clamp(heave + (if thigh > 0.25 then 8 * (thigh - 0.15) else -0.3) * dt, 0, 0.12 * k.h)
+					heave = clamp(heave + (if thigh > 0.25 then min(16 * dt, 0.3) * (thigh - 0.15) else -0.3 * dt), 0, 0.14 * k.h)
 				end
 				seen = t
 			else
@@ -378,7 +386,8 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 				local p = here * V3(l.a.X, 0, l.a.Z)
 				local rest = V3(p.X, p.Y + low(turn(t) * w) * w, p.Z)
 				local to = if foot then foot(l, t, w, body(t)) else nil
-				return (if to then rest:Lerp(to, w) else rest) + V3(0, (sole[l.name] or 0) * w, 0)
+				local q = (if to then rest:Lerp(to, w) else rest) + V3(0, (sole[l.name] or 0) * w, 0)
+				return if skin == "ball" then V3(q.X, max(q.Y, k:top(q.X, q.Z) + 0.05 * k.len * w), q.Z) else q
 			end
 			local v = turn(b)
 			local tip = if lean then lean(l, (spin(v) * (l.h - pivot)).Y + pivot.Y - low(v)) else 0

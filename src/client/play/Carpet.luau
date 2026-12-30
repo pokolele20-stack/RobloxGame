@@ -258,10 +258,10 @@ local function wipe(k: any, o: any, t: number): number
 		local function rub(now: number): Vector3
 			local u = now - a - 0.2
 			local p = k:home(leg, now) + k.path(now).at.Rotation * V3(0, 0, -0.34 * len * math.cos(pi * u / step * 2) * min(1, max(0, u + 0.2) * 5))
-			return V3(p.X, k:top(p.X, p.Z) + 0.16 + 0.12 * len * max(0, sin(pi * u / step * 2)), p.Z)
+			return V3(p.X, k:top(p.X, p.Z) + 0.16 + (if #k.legs > 4 then 0.16 else 0.05) * len + 0.12 * len * max(0, sin(pi * u / step * 2)), p.Z)
 		end
 		k:paw(leg, a, b + 0.16, { { a + 0.18, rub, 0 }, { b, rub, 0 } })
-		k:pose(a, a + 0.2, b - 0.05, b + 0.2, { neck = -0.12, look = 0.2 * leg.side, roll = (if k.kind == "heavy" then 0.12 else 0.2) * leg.side, shift = -0.05 * leg.side, chestY = 0.2 * leg.side, tail = 0.5, ears = 0.4 })
+		k:pose(a, a + 0.2, b - 0.05, b + 0.2, { neck = -0.12, look = 0.2 * leg.side, roll = (if #k.legs > 4 then 0.05 elseif k.kind == "heavy" then 0.12 else 0.2) * leg.side, shift = -0.05 * leg.side, chestY = 0.2 * leg.side, tail = 0.5, ears = 0.4 })
 		for i = 1, n do
 			local hit = a + 0.2 + step * (i - 0.4)
 			o.tug(hit, d0 * 0.32 * (if d0.Z > 0 then 1 else -1))

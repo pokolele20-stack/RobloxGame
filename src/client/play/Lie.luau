@@ -81,5 +81,18 @@ function Lie.back(k: any, a: number, b: number, c: number, d: number, side: numb
 		local w = 15 * (t - a) + (if (l.side > 0) == l.front then 0 else math.pi)
 		return now * (V3(l.a.X, 0, l.a.Z):Lerp(V3(l.a.X, body.Y, l.a.Z), 0.3) + V3(0, 0.1 * k.len * sin(w), 0.22 * k.len * sin(w)))
 	end, nil, "ball")
+	-- Переваливается с толчка: ногам нижнего бока нужно место, иначе они уходят в снег.
+	local before = k.over
+	k.over = function(t: number, p: any)
+		if before then
+			before(t, p)
+		end
+		for _, q in { { a, b }, { c, d } } do
+			local u = (t - q[1]) / (q[2] - q[1])
+			if u > 0 and u < 1 then
+				p.at += V3(0, 0.09 * k.h * sin(math.pi * u) ^ 2, 0)
+			end
+		end
+	end
 end
 return Lie
