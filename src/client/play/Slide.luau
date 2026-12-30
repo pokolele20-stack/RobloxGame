@@ -339,7 +339,7 @@ end
 -- Не влез. Нажал на макушку: горка просела, язык выскочил. Удивился. Нажал всем весом: язык хлестнул и кинул снег.
 local function giant(k: any): any
 	local t = k:notice(true) * 0.8
-	local how = Acts.way(k)
+	local how = if k.s == "phoenix" then "dash" else Acts.way(k) -- феникс с размаху: клюя сверху, протыкал горку хохлом
 	local c = k:at(0, 0, 0)
 	local edge = Acts.edge(k, 3)
 	local spot = V3(0, 0, edge - 0.6)
