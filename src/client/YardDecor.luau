@@ -360,6 +360,12 @@ local function raise(y: Yard, it: Item)
 			it.tree[node] = { pivot = v :: any, up = model:GetAttribute("U_" .. node) :: any }
 		end
 	end
+	for _, piece in it.pieces do -- светящееся (звезда арки) сцена может взять отдельно от тела: узел Glow
+		if piece.part.Name == "Body__Glow" then
+			piece.node = "Glow"
+			it.tree.Glow = { pivot = piece.rel.Position, up = "Body" } :: any
+		end
+	end
 	it.model, model.Parent = model, y.folder
 end
 
