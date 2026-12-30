@@ -1814,7 +1814,7 @@ local function down(pet: Pet, must: boolean?, sprung: number?, spin: Spin?, go: 
 	local body = pet.track.body
 	if body.leg == 0 or from.Y < 0.25 then -- по снегу шагом, парящий плывёт
 		local roll = go or pet.go
-		local land = body.leg > 0 and roll.Y < -6 -- только что прилетел: встаёт на лапы и приседает, дальше не едет
+		local land = body.leg > 0 and roll.Y < -6 and from.Y > -0.05 -- только что прилетел: встаёт на лапы и приседает, дальше не едет; кто падал на бок и уже ниже снега, поднимается плавно
 		roll = if land then Vector3.zero elseif body.leg > 0 then roll * V3(1, 0, 1) else roll
 		local turn = abs(Walk.wrap(yawOf(from) - yawOf(home)))
 		if far > 0.05 or turn > 0.05 or abs(d.Y) > 0.05 or pet.go.Magnitude > 0.5 then

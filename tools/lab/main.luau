@@ -479,6 +479,7 @@ local function measure(id, s, big, side, seed, opt)
 		if last then
 			local v = (p - last.p) * HZ
 			if last.v then note("7 рывок тела", (v - last.v).Magnitude, if tau then 40 else 6, t, "") end
+			if last.v and from and math.abs(v.Y - last.v.Y) > 40 and math.abs(v.Y) > 40 then note("ОТКАЗ тело прыгнуло", math.abs(v.Y - last.v.Y) * 1000, 40, t, "") end -- оборвали дело, а корпус за кадр улетел вверх или вниз: прыжок и посадка медленнее
 			last.v, last.p = v, p
 		else last = { p = p } end
 		local shift, vert = lab.moved(1)
@@ -842,6 +843,33 @@ elseif mode == "trace" then
 		for _, l in a.b.legs do local g = pet.act.legs[l.name] if g then local set = m.at[if l.bones[3] ~= "" then l.bones[3] else l.bones[2]] local o = lab.low(1, set) table.insert(feet, (if g.on then "*" elseif g.u then "~" else ".") .. string.format("%.2f", o.Y - FLOOR)) end end
 		print(string.format("%.3f  y %.2f tau %s up %.2f %s | до вещи %.2f %s | вещь y %.2f s %.2f", t, pet.at.Position.Y - FLOOR, if a.tau then string.format("%.2f", a.tau) else "-", a.up or 0, table.concat(feet, " "), d, if b then m.bones[b] else "", item.pieces[1].part.Position.Y, item.pieces[1].part.Size.Y) .. string.format(" dip %.2f push %.2f lift %.2f", a.dip or 0, a.push or 0, 0) .. (if a.raise and a.raise > 0.02 then " raise " .. string.format("%.2f", a.raise) .. (function() local s = "" local base = pet.at.Position.Y for _, g in a.b.low do local n = pet.rig.index[g.name] local w = pet.rig.nodes[n].world local low = 99 local at = pet.act.base:PointToObjectSpace(w.Position) local up = if pet.act.ground then pet.act.ground(at.X, at.Z) else 0 for _, q in g.q do low = math.min(low, (w * q).Y - FLOOR - up) end if low < 0.05 then s ..= " " .. g.name .. string.format("%.2f", low) .. (if g.bend then "b" else "") end end return s end)() else ""))
 	end, table.clone(HOW))
+elseif mode == "leap" then -- оборвали дело, а корпус за кадр прыгнул: leap вещи звери размер стороны [step=0.1] [seed=N]. Обрывы подряд по всему делу, половина как «погладили»; без сеток, поэтому быстро. Прыжок и посадка скорость корпуса так не меняют
+	local many, worst, bad = 0, { 0, "" }, 0
+	for _, id in pick(Decor.order, WHAT) do
+		for i, s in pick(species, WHO) do
+			for _, big in if SIZE == "small" then { false } elseif SIZE == "grown" then { true } else { false, true } do
+				for _, side in string.split(arg[5] or "0", ",") do
+					local top, long, n = { 0, 0, false }, 5, 0
+					while 0.3 + n * (HOW.step or 0.1) < long do
+						local cut = 0.3 + n * (HOW.step or 0.1)
+						n += 1 many += 1
+						local pat, y, v = n % 2 == 0, nil, nil
+						run(id, s, big, tonumber(side), HOW.seed or i % 5, function(t, pet, _, over)
+							long = over
+							local now = pet.at.Position.Y
+							local go = if y then (now - y) * HZ else nil
+							if v and t >= cut and math.abs(go - v) > top[1] and math.abs(go) > 40 then top = { math.abs(go - v), cut, pat } end
+							y, v = now, go
+							if t > cut + 0.6 then return false end
+						end, { late = cut - 0.4, cut = cut, pat = pat or nil })
+					end
+					if top[1] > worst[1] then worst = { top[1], id .. " " .. s } end
+					if top[1] > 40 then bad += 1 print(string.format("ОТКАЗ тело прыгнуло %s %s%s ст%s: скорость за кадр %.0f, оборвано в %.2f%s", id, s, if big then " вырос" else "", side, top[1], top[2], if top[3] then " (гладят)" else "")) end
+				end
+			end
+		end
+	end
+	print(string.format("обрывов %d, отказов %d, худший %.0f %s", many, bad, worst[1], worst[2]))
 elseif mode == "feet" then -- походка: feet вещь зверь размер сторона зерно с по [pat=N]. Скорость, поворот корпуса рад/с и по лапам: стоит (*) или какая доля шага; сколько проехала нижняя точка стопы вперёд и вбок (в осях тела) и её высота, сколько ступня должна довернуть
 	local prev, seen = nil, {}
 	run(WHAT, pick(species, WHO)[1], SIZE == "grown", num(5, 0), num(6, 0), function(t, pet)
