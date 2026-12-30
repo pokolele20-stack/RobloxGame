@@ -59,7 +59,7 @@ end
 -- Сцены вещей: src/client/play, по файлу на вещь или группу. Файл возвращает { вещь = function(k) }, k собирает Kit.
 -- Функция возвращает k:done() или nil, если этому зверю тут нечего играть.
 local SCENES: { [string]: (any) -> Scene? } = {}
-for _, file in { script.Parent.play.Drum, script.Parent.play.Slide, script.Parent.play.Post, script.Parent.play.Box, script.Parent.play.Roll, script.Parent.play.Gong, script.Parent.play.Puffer, script.Parent.play.Slip, script.Parent.play.Carpet, script.Parent.play.Tile, script.Parent.play.Bench } :: { any } do
+for _, file in { script.Parent.play.Drum, script.Parent.play.Slide, script.Parent.play.Nest, script.Parent.play.Post, script.Parent.play.Box, script.Parent.play.Roll, script.Parent.play.Gong, script.Parent.play.Puffer, script.Parent.play.Slip, script.Parent.play.Carpet, script.Parent.play.Tile, script.Parent.play.Bench } :: { any } do
 	for id, build in require(file) :: any do
 		SCENES[id] = build
 	end

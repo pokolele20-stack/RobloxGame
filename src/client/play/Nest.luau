@@ -1,0 +1,322 @@
+--!strict
+-- Соломенное гнездо: взбил по-своему, плюхнулся так, что солома вверх, и заснул. Каждый выдох шевелит солому, одна соломинка садится на нос.
+-- Кто не помещается, ложится рядом и кладёт в гнездо один подбородок. Зверь пустоты сворачивается вокруг гнезда кольцом и мурлычет.
+local Bow = require(script.Parent.Bow)
+local Kit = require(script.Parent.Kit)
+local Acts = require(script.Parent.Acts)
+local Touch = require(script.Parent.Touch)
+local Make = require(script.Parent.Parent.Make)
+local Rig = require(script.Parent.Parent.Rig)
+local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
+local pi, min, max, abs, sin, exp, clamp = math.pi, math.min, math.max, math.abs, math.sin, math.exp, math.clamp
+local ease, hill = Kit.ease, Kit.hill
+local IN, RIM = 2.7, 4.8 -- радиус донышка и всего гнезда
+
+-- Гнездо под весом: push(t): насколько осело (доля высоты), толчки поверх. Голова из соломы запаздывает и кивает.
+local function straw(k: any): any
+	local o: any = { hits = {}, holds = {}, c = k:at(0, 0, 0) }
+	function o.sag(t: number): number
+		local s = 0
+		for _, q in o.holds do
+			s = max(s, q[5] * hill(t, q[1], q[2], q[3], q[4]))
+		end
+		for _, q in o.hits do
+			s += Kit.ring(t, q[1], q[2], 17, 6)
+		end
+		return clamp(s, -0.25, 0.5)
+	end
+	function o.hold(a: number, b: number, c: number, d: number, power: number)
+		table.insert(o.holds, { a, b, c, d, power })
+	end
+	-- Удар: осело, пружинит, солома вверх. n: сколько соломинок.
+	function o.hit(at: number, power: number, n: number)
+		table.insert(o.hits, { at, power })
+		if n > 0 then
+			Touch.burst(k, at + 0.03, o.c + V3(0, 1.1, 0), "straw", n, clamp(0.8 + 0.04 * k.h, 0.9, 1.5))
+			k:cue(at, "voice", clamp(0.35 + power * 2, 0.4, 1.2))
+		end
+	end
+	k:toy("Body", function(t: number): (CFrame, Vector3?)
+		local s = o.sag(t)
+		return CFrame.identity, V3(1 + 0.3 * s, 1 - s, 1 + 0.3 * s)
+	end)
+	k:toy("Head", function(t: number): (CFrame, Vector3?)
+		return CF(0, -1.1 * o.sag(t), -1 * max(0, o.sag(t))) * A(-0.9 * o.sag(t - 0.07), 0, 0.5 * o.sag(t - 0.12)), nil
+	end)
+	k.dip = function(x: number, z: number, t: number): number
+		return if (V3(x, 0, z) - k.info.spot * o.c * V3(1, 0, 1)).Magnitude < RIM then k:top(o.c.X, o.c.Z) * o.sag(t) else 0
+	end
+	return o
+end
+
+-- Где нос сейчас, в осях сцены.
+local function muzzle(k: any): Vector3
+	local bone = k.rig.index.Head or k.rig.index.HeadA or k.rig.index.Body
+	local p = k.rig.nodes[bone].world * (k:tip("nose") - k.rig.nodes[bone].home)
+	return (k.info.pet.act.base * k.info.spot):Inverse() * p
+end
+
+-- Одна настоящая соломинка: с at вылетела из гнезда на выдохе, к on, качаясь, легла на нос, в off её сдуло чихом.
+local function float(k: any, at: number, on: number, off: number, from: Vector3)
+	local part: Part? = nil
+	local bone = k.rig.index.Head or k.rig.index.HeadA or k.rig.index.Body
+	local spot = k:tip("nose") - k.rig.nodes[bone].home + V3(0, 0.05 * k.h * 0.4, 0.03 * k.h)
+	local gone: CFrame? = nil
+	local before, leave = k.each, k.leave
+	local function drop()
+		if part then
+			part:Destroy()
+			part = nil
+		end
+	end
+	k.each = function(t: number)
+		if before then
+			before(t)
+		end
+		if t < at or t > off + 0.8 then
+			drop()
+			return
+		end
+		local size = clamp(k.h / 8, 0.9, 2.2)
+		if not part then
+			part = Make.part(V3(1.5, 0.12, 0.12) * size, CFrame.identity, Color3.fromHex("FFD04D"), Rig.root)
+		end
+		local head = k.rig.nodes[bone].world * CF(spot)
+		local place = head
+		if t < on then
+			local u = (t - at) / (on - at)
+			local a = (k.info.pet.act.base * k.info.spot * CF(from)).Position
+			local s = sin(5 * (on - t)) * (1 - u)
+			place = CF(a:Lerp(head.Position, ease(u)) + V3(0.9 * s, 4 * (1.6 + 0.12 * k.h) * u * (1 - u), 0)) * A(0.8 * s, 5 * (1 - u) * (1 - u), 1.2 * s) * head.Rotation
+		elseif t > off then
+			gone = gone or head
+			local g = gone :: CFrame
+			local u = t - off
+			place = CF(g.Position + g.LookVector * 9 * u + V3(0, 5 * u - 11 * u * u, 0)) * A(9 * u, 7 * u, 4 * u) * g.Rotation
+		end
+		;(part :: Part).CFrame = place
+	end
+	k.leave = function()
+		if leave then
+			leave()
+		end
+		drop()
+	end
+end
+
+-- Дыхание спящего с a до b: бока ходят, на выдохе из-под носа летит солома. Возвращает миги выдоха.
+local function doze(k: any, o: any, a: number, b: number, deep: number): { number }
+	local beats = max(1, math.floor((b - a) / 0.95 + 0.3))
+	local step = (b - a) / beats
+	local list = {}
+	k:curve(a, b, "chest", function(t: number): number
+		return 0.09 * deep * sin(2 * pi * (t - a) / step) * min(1, 5 * (t - a), 5 * (b - t))
+	end)
+	k:curve(a, b, "neck", function(t: number): number
+		return 0.1 * deep * sin(2 * pi * (t - a) / step - 0.5) * min(1, 5 * (t - a), 5 * (b - t))
+	end)
+	k:curve(a, b, "lift", function(t: number): number
+		return 0.012 * deep * sin(2 * pi * (t - a) / step) * min(1, 5 * (t - a), 5 * (b - t))
+	end)
+	k:curve(a, b, "tail", function(t: number): number
+		return 0.2 * sin(2 * pi * (t - a) / step - 1.4) * min(1, 5 * (t - a), 5 * (b - t))
+	end)
+	for i = 1, beats do
+		local out = a + (i - 0.45) * step
+		table.insert(list, out)
+		table.insert(o.hits, { out, 0.035 * deep })
+		Touch.burst(k, out, function(): Vector3
+			return muzzle(k)
+		end, "straw", 3, 0.7)
+	end
+	return list
+end
+
+-- Где встать, чтобы середина лап пришлась на середину гнезда.
+local function over(k: any, o: any, yaw: number): (number, number)
+	local p = o.c - A(0, yaw, 0) * V3(0, 0, k.foot.mid)
+	return p.X, p.Z
+end
+
+-- Взбивает солому, каждый по-своему, и доворачивается мордой к выходу. Возвращает, когда готов ложиться.
+type Prep = (k: any, o: any, t: number, yaw: number) -> number
+local PREP: { [string]: Prep } = {}
+function PREP.paw(k, o, t, yaw) -- кружит, принюхиваясь, лапы мнут солому
+	local turn = if yaw == 0 then 2 * pi * k.dir else yaw
+	if k.full > 8 and yaw ~= 0 or k.joke then
+		turn += 2 * pi * math.sign(turn)
+	end
+	local x, z = over(k, o, turn)
+	local on = k:spin(t, x, z, turn)
+	k:pose(t, t + 0.25, on - 0.25, on, { neck = -0.42, head = -0.1, look = 0.4 * math.sign(turn), lift = -0.03, tail = 0.4, curl = 0.35 * math.sign(turn), whip = 0.5 * math.sign(turn), ears = 0.2 })
+	for i = 1, math.floor((on - t) / 0.34) do
+		o.hit(t + i * 0.34 - 0.1, 0.05, 3)
+	end
+	return on
+end
+function PREP.hop(k, o, t, yaw) -- топчет прыжками, каждый выше прежнего
+	local n = if k.full > 7 then 3 else 2
+	for i = 1, n do
+		local w = yaw * i / n
+		local x, z = over(k, o, w)
+		t = k:leap(t + 0.02, x, z, k:last().y, 0.8 + 0.7 * i + 0.05 * k.h, w)
+		o.hit(t, 0.1 + 0.05 * i, 6 + 4 * i)
+		k:pose(t - 0.3, t - 0.15, t - 0.1, t + 0.15, { ears = 0.9, arms = 0.8, tail = 0.6 })
+	end
+	return t + 0.05
+end
+function PREP.bird(k, o, t, yaw) -- топчется с ноги на ногу, крылья для равновесия, клювом поправляет соломинку
+	local x, z = over(k, o, yaw)
+	local on = k:spin(t, x, z, yaw)
+	k:pose(t, t + 0.15, on - 0.3, on, { beat = 0.45, spread = 0.4, tail = 0.5 })
+	k:curve(t, on, "roll", function(now: number): number
+		return 0.13 * sin(2 * pi * (now - t) / 0.44) * min(1, 5 * (now - t), 5 * (on - now))
+	end)
+	for i = 1, math.floor((on - t) / 0.3) do
+		o.hit(t + i * 0.3 - 0.1, 0.05, 3)
+	end
+	k:pose(on - 0.1, on + 0.12, on + 0.16, on + 0.34, { neck = -0.55, head = -0.35, look = 0.5 * k.dir })
+	k:cue(on + 0.14, "peck", 0.5)
+	Touch.burst(k, on + 0.16, function(): Vector3
+		return muzzle(k)
+	end, "straw", 5, 0.9)
+	return on + 0.32
+end
+function PREP.hoof(k, o, t, yaw) -- бьёт копытом, солома назад, потом поворот
+	local l = k:front(k.dir)
+	for i = 0, 1 do
+		local hit = t + 0.34 + 0.32 * i
+		k:paw(l, hit - 0.24, hit + 0.06, { { hit - 0.1, function(now: number): Vector3
+			return k:home(l, now) + A(0, k.path(now).at.Rotation:ToOrientation(), 0) * V3(0, 0.42 * k.len, -0.35 * k.len)
+		end, -0.5 }, { hit, function(now: number): Vector3
+			return k:home(l, now)
+		end, 0, hit = true } })
+		o.hit(hit, 0.09, 6)
+	end
+	k:pose(t, t + 0.2, t + 0.6, t + 0.8, { neck = -0.3, head = -0.12, chest = 0.05, tail = 0.4, ears = 0.4 })
+	local x, z = over(k, o, yaw)
+	return k:spin(t + 0.72, x, z, yaw)
+end
+function PREP.hand(k, o, t, yaw) -- гребёт обеими руками под себя и подбрасывает
+	k:pose(t, t + 0.18, t + 0.7, t + 0.9, { neck = -0.3, pitch = -0.12, arms = 0.5, lift = -0.04 })
+	k:move("yard_dig", t, 0.95, 0.8)
+	for i = 0, 1 do
+		o.hit(t + 0.3 + 0.32 * i, 0.09, 8)
+	end
+	local x, z = over(k, o, yaw)
+	return k:spin(t + 0.82, x, z, yaw)
+end
+function PREP.heavy(k, o, t, _) -- переминается: гнездо проседает то под одним боком, то под другим
+	local n = if k.full > 7 then 4 else 3
+	for i = 1, n do
+		local at = t + i * 0.36
+		local s = if i % 2 == 0 then 1 else -1
+		k:pose(at - 0.36, at - 0.06, at, at + 0.3, { roll = 0.08 * s, look = 0.25 * s, neck = -0.15, tail = 0.25 })
+		o.hit(at, 0.09, 6)
+		k:cue(at, "thud", 0.5)
+	end
+	return t + n * 0.36 + 0.05
+end
+PREP.low = function(k, o, t, _) -- пашет носом: морда ушла в солому, вынырнула с охапкой
+	k:pose(t - 0.1, t + 0.2, t + 0.36, t + 0.56, { neck = -0.42, head = -0.16, pitch = -0.05, tail = 0.5, slide = -0.03 })
+	k:pose(t + 0.4, t + 0.56, t + 0.6, t + 0.85, { neck = 0.3, head = 0.2, jaw = -0.3, ears = 0.5, tail = 0.5 })
+	k:curve(t, t + 0.9, "curl", function(now: number): number
+		return 0.5 * sin(2 * pi * (now - t) / 0.45) * min(1, 5 * (now - t), 5 * (t + 0.9 - now))
+	end)
+	o.hit(t + 0.24, 0.1, 6)
+	Touch.burst(k, t + 0.52, function(): Vector3
+		return muzzle(k)
+	end, "straw", 12, 1)
+	return t + 0.85
+end
+
+-- Как спит: поза головы и хвоста, пока лежит.
+local NAP: { [string]: { [string]: number } } = {
+	paw = { neck = -0.42, head = -0.1, look = 0.85, curl = 0.9, whip = 1.2, ears = -0.4 }, -- калачиком, нос к хвосту
+	hop = { neck = -0.12, ears = -1, tilt = 0.25 },
+	hoof = { neck = -0.28, head = -0.2, look = 0.55, ears = -0.5, tail = -0.2 },
+	heavy = { neck = -0.26, head = -0.06, ears = -0.6, look = 0.2 },
+	low = { neck = -0.12, look = 0.6, curl = 0.7, whip = 0.9 },
+	bird = { neck = -0.3, head = -0.35, look = 1.15, fold = 1, tilt = 0.3 }, -- клюв под крыло
+	hand = { neck = -0.36, head = -0.24, tilt = 0.3, arms = 0.15 },
+}
+
+-- Помещается: влез, взбил, плюхнулся, спит, проснулся, спрыгнул.
+local function sleeper(k: any): any
+	local o = straw(k)
+	local floor = k:top(o.c.X, o.c.Z)
+	local dir, kind = k.dir, if PREP[k.kind] then k.kind else "paw"
+	local t = k:notice(true) * 0.6
+	local x, z = over(k, o, 0)
+	local slow = kind == "heavy" or kind == "low"
+	local on
+	if slow then
+		on = k:climb(t, x, z, floor, 0, 1.7)
+		k:pose(t, t + 0.2, on - 0.2, on, { neck = 0.2, head = 0.1, tail = 0.4 })
+	else
+		on = k:leap(t, x, z, floor, 1.5 + 0.06 * k.h, 0)
+	end
+	k:look(on - 0.1, "", 0)
+	o.hit(on, if slow then 0.08 else 0.16, if slow then 4 else 8)
+	o.hold(on - 0.05, on + 0.12, 90, 91, 0.12)
+	local yaw = if slow then 0 else k:away()
+	yaw = abs(yaw) * dir
+	local down = PREP[kind](k, o, on + 0.05, yaw)
+	-- Плюх: главный миг. Солома столбом, гнездо раздалось.
+	local time = if slow then 0.6 else 0.34
+	local flat = down + time
+	local out = if slow then 1.1 else 1.9 -- сколько уйдёт на дорогу домой
+	local sneezes = k:dice(5) < 0.5
+	local rest = clamp(k.long - out - flat - (if sneezes then 0.9 else 0.35), 1.1, 3.4)
+	local wake = flat + rest
+	local up = wake + (if sneezes then 1 else 0.35)
+	local stand = up + (if slow then 0.45 else 0.3)
+	local tuck = kind ~= "low"
+	Touch.lay(k, down, flat, up, stand, function(now: number): Vector3
+		return V3(if kind == "hop" then 0.12 else 0, 0, (if kind == "paw" then 0.22 * dir else 0) + 0.015 * sin(5 * (now - flat)))
+	end, function(l: any, now: number, _: number, body: CFrame): Vector3?
+		local place = k.path(now).at
+		local p = if tuck then place * V3(0.7 * l.a.X, 0, k.foot.mid + 0.55 * (l.a.Z - k.foot.mid)) else body * l.h + place.Rotation * V3(l.side * 0.6 * k.len, 0, if l.front then -0.35 * k.len else 0.25 * k.len)
+		return V3(p.X, k:top(p.X, p.Z) + 0.05, p.Z)
+	end, nil, nil, -0.25)
+	k:pose(down, down + 0.4 * time, flat - 0.05, flat + 0.15, { neck = 0.18, ears = 0.6, tail = 0.6, arms = 0.4 })
+	o.hit(flat - 0.06, if slow then 0.16 else 0.24, if slow then 18 else 14)
+	k:cue(flat - 0.06, "thud", 0.5)
+	o.hold(flat - 0.12, flat + 0.05, up + 0.1, stand, 0.26 + 0.004 * k.h)
+	local nap: { [string]: any } = { shut = 1 }
+	for name, v in NAP[kind] do
+		nap[name] = if name == "look" or name == "curl" or name == "whip" or name == "tilt" then v * dir else v
+	end
+	k:pose(flat + 0.1, flat + 0.6, wake - 0.1, wake + 0.25, nap)
+	doze(k, o, flat + 0.45, wake + (if sneezes then 0 else 0.1), 1)
+	if sneezes then -- соломинка села на нос: щекотно
+		local hit = Acts.sneeze(k, wake, 0.8)
+		float(k, flat + 0.55, wake - 0.15, hit, o.c + V3(0, 1, 0))
+		o.hit(hit, 0.2, 14)
+	else -- потянулся и зевнул
+		k:pose(wake, wake + 0.2, wake + 0.3, stand, { neck = 0.32, head = 0.16, jaw = -0.7, ears = 0.4, arms = 0.6, tail = 0.5 })
+	end
+	local free
+	if slow then -- пятится, оглядываясь
+		free = k:climb(stand, 0, 0, 0, 0, 1.4)
+		k:look(stand, "owner", 0.8)
+	else
+		free = k:descend(stand, 1.2 + 0.05 * k.h)
+		k:cue(free, "thud", 0.4)
+		o.hit(stand + 0.1, 0.08, 6)
+	end
+	k:finish(free)
+	return Bow.done(k)
+end
+
+return {
+	nest = Bow.hurry(function(k: any): any
+		k.fits = max(k.foot.half, 0.8 * k.foot.wide) < 4.4 and k.h < 17
+		k.lead = min(k.lead, 0.25)
+		k.long = k.full - k.lead
+		if k.air or not k.fits then
+			return nil
+		end
+		return sleeper(k)
+	end),
+}
