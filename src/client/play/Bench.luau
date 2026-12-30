@@ -223,7 +223,7 @@ local function sit(k: any, o: any, a: number, long: number, to: Vector3?): (numb
 		k:wait(c)
 		k:pose(a, down, c, c + 0.3, { pitch = 0.12, neck = 0.06, beat = 0.15, arms = -0.5, tail = 0.5 })
 	else
-		local up = c + (if k.big then (if k.s == "spirit_stag" then 0.75 else 0.55) else 0.4) -- олень высокий: встаёт дольше, иначе вскакивает рывком
+		local up = c + (if k.big then (if k.s == "spirit_stag" then 0.65 else 0.55) else 0.4) -- олень высокий: встаёт дольше, иначе вскакивает рывком
 		Lie.perch(k, a, down, c, up, high, if k.big then 1e9 else 1.6)
 		if k.s == "prism_mantis" then -- его ноги сами до опоры не гнутся: разводит их и поднимает, иначе кончики уходят в снег
 			k:raw(function(now: number, own: { [string]: Vector3 })
@@ -262,8 +262,9 @@ end
 -- Спереди: сел, обняли, млеет.
 local function rest(k: any, o: any, t: number, p: Vector3, yaw: number): number
 	local d = k.dir
-	local a = turn(k, t, p, yaw)
-	local down, c = sit(k, o, a, 1.5 + k.extra)
+	local out = if k.s == "storm_wolf" then p + A(0, yaw, 0) * V3(0, 0, -1.4) else p -- у волка таз далеко сзади: встаёт ближе к зрителю и пятится, садясь, иначе задние лапы заходят на сиденье и подбрасывают его
+	local a = turn(k, t, out, yaw)
+	local down, c = sit(k, o, a, 1.5 + k.extra, if out ~= p then p else nil)
 	table.insert(o.hugs, { down + 0.1, down + 0.4, c - 0.1, c + 0.2, if k.kind == "bird" or k.kind == "hop" or k.kind == "low" then 1 else 0.6 })
 	k:pose(down, down + 0.12, down + 0.3, down + 0.5, { neck = 0.22, ears = 0.9, jaw = -0.3, arms = 0.5 }) -- ой, обняли
 	k:pose(down + 0.4, down + 0.75, c - 0.35, c - 0.05, { neck = 0.12, tilt = 0.4 * d, shut = 1, ears = -0.3, jaw = -0.12 }) -- растаял
