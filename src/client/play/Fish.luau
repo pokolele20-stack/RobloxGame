@@ -564,9 +564,9 @@ function SCENE.fly(k, b)
 	local laugh = peep + 0.85
 	k:glide(up, spot.X, 0.06 * k.h, spot.Z, yaw)
 	k:glide(laugh, spot.X, 0.06 * k.h, spot.Z, yaw)
-	local stand = (if k.s == "crystal_dragon" or k.s == "moon_moth" then 0.7 else 1.15)
+	local stand = (if k.s == "crystal_dragon" or k.s == "moon_moth" then 0.7 elseif k.body.back > 0.6 * k.h then 0.85 else 1.1)
 	local across = F:VectorToWorldSpace(V3(1, 0, 0))
-	local up2 = max(0.18 * k.h, k.body.back * sin(stand) - 0.42 * k.h) -- хвосту есть куда висеть
+	local up2 = max(0.18 * k.h, k.body.back * sin(stand) - 0.25 * k.h) -- хвосту есть куда висеть
 	local function wave(now: number): number
 		return 0.2 * sin((now - wind) * 3.6) * hill(now, wind, wind + 0.3, laugh - 0.2, laugh)
 	end
@@ -576,9 +576,9 @@ function SCENE.fly(k, b)
 			was(now, p)
 		end
 		local u = hill(now, go + 0.05, up + 0.05, laugh, laugh + 0.9)
-		if u > 0 then
+		if now > go and now < laugh + 1.3 then
 			local mid = V3(0, 0.45 * k.h, 0)
-			p.at = CF(0, up2 * u, 0) * p.at * CF(mid) * A(0, 0, -wave(now)) * A(stand * u, 0, 0) * CF(-mid)
+			p.at = CF(0, up2 * hill(now, go + 0.05, up + 0.05, laugh + 0.35, laugh + 1.25), 0) * p.at * CF(mid) * A(0, 0, -wave(now)) * A(stand * u, 0, 0) * CF(-mid)
 		end
 	end
 	local _ = y
@@ -669,7 +669,7 @@ end
 -- Выросший принюхался: рыбы потянулись к ноздрям, как на ветру. А-а-апчхи: все три крутанулись вокруг верёвки, одна шлёп по носу.
 local function suck(k: any, b: any): any
 	local t = 0.5 * Craft.notice(k)
-	local plan, far = reach(k, { "nose" }, 6)
+	local plan, far = reach(k, { "nose" }, if k.air then 7.4 else 6)
 	local go, F = come(k, t, 2, 0, plan.y, 3.4 + far)
 	local n = side(F)
 	local a = go + 0.35
@@ -687,7 +687,7 @@ local function suck(k: any, b: any): any
 	end })
 	k:look(go - 0.1, "", 0)
 	for _, q in { { go - 0.15, a, out - 0.4, out - 0.12 }, { hit - 0.5, hit - 0.12, hit, hit + 0.3 } } do -- наклонился к ним
-		Craft.lay(k, "nose", plan, q[1], q[2], q[3], q[4], F * V3(0, 6, 3.4))
+		Craft.lay(k, "nose", plan, q[1], q[2], q[3], q[4], F * V3(0, if k.air then 7.4 else 6, 3.4))
 	end
 	k:pose(a - 0.1, a + 0.35, out - 0.25, out - 0.05, { neck = -0.06, head = 0.06, chest = 0.08, slide = 0.02, ears = 0.5, spread = 0.5, jaw = -0.1 })
 	k:cue(a, "gust", 0.8)
