@@ -1036,6 +1036,12 @@ local function open(tab)
 			return title() == want
 		end, 4)
 	end
+	if tab == "tracks" then
+		press(cross())
+		till(function() return title() == nil end, 2)
+		Hud.open("tracks") -- сам «Старт» с выбором мира проверяют части 1 и 9
+		till(function() return title() == want end, 2)
+	end
 	for _, sign in Hud.SIGNS do
 		if table.find(sign.tabs, tab) then
 			if not tabButton(want) then
@@ -1239,7 +1245,7 @@ local function guide()
 	open("upgrades")
 	press(cross())
 	step("g_trail")
-	tap("обучение: кнопка со стрелкой открывает миры", Hud.sign("m_pets"), function() return title() == L.t("tracks") end)
+	tap("обучение: кнопка со стрелкой открывает миры", Hud.sign("go"), function() return title() == L.t("tracks") end)
 	press(cross())
 	step("g_again")
 	check("обучение: открытые окна помнит сервер", till(function() return data.Settings.g_team and data.Settings.g_sled and data.Settings.g_trail end, 3), Http:JSONEncode(data.Settings))

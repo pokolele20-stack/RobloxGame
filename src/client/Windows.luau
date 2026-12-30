@@ -1837,7 +1837,10 @@ local TAB: { [string]: string } = {
 	quests = "treat", gifts = "chest", daily = "campfire", shop = "potion_luck", potions = "potion_speed",
 }
 -- Окно, которое строит другой модуль: шапка, крестик и правила те же.
-local own: { [string]: any } = { potions = { color = C.violet, body = C.cyan, tabs = { "potions" } } }
+local own: { [string]: any } = {
+	potions = { color = C.violet, body = C.cyan, tabs = { "potions" } },
+	tracks = { color = C.leaf, body = C.cyan, tabs = { "tracks" } }, -- только миры: их зовёт «Старт», соседних окон в шапке нет
+}
 function Windows.add(name: string, pic: string, color: Color3, back: Color3, run: (Frame, any) -> ())
 	TAB[name], own[name], builders[name] = pic, { color = color, body = back, tabs = { name } }, run
 end
