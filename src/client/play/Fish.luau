@@ -188,7 +188,7 @@ local function back(k: any, t: number, F: CFrame, gap: number): number
 		return t
 	end
 	if abs(s[2]) > 1.2 and abs((k.thing:VectorToWorldSpace(V3(0, 0, 1))).Z) < 0.4 then -- стоял сбоку от столба: сначала назад мимо него, потом домой
-		return stride(k, t, s[2], max(p.Z, s[3]) + 0.12 * k.h, 0, 0.85)
+		return stride(k, t, 0.8 * s[2], max(p.Z, s[3]) + 0.12 * k.h, 0, 0.85)
 	end
 	return stride(k, t, 0, max(p.Z, s[3]), 0, if k.kind == "heavy" then 0.55 elseif k.big then 0.7 else 0.85)
 end

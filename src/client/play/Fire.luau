@@ -62,6 +62,7 @@ local function alive(k: any, b: any, o: Life): (number, number?) -> Vector3
 		local fat = 1 - 0.22 * clamp(tall, -1, 1.2)
 		return at, V3(size * fat, size * (1 + max(if tall > 0 then 0.72 * tall else tall, -0.6)), size * fat), tall
 	end
+	flame = b:once(flame)
 	k:toy("Flame", function(t: number): (CFrame, Vector3?)
 		if t < o.from then
 			return CFrame.identity, nil

@@ -748,6 +748,7 @@ elseif mode == "cost" then -- цена на этой машине, мс проц
 					local ms = 1000 * (spent + slice)
 					if n > 20 and ms > worst and t < 1 then worst, at = ms, t end
 					phase = if t > -3 and t < -1 then 1 elseif t > 1 and t < long - 0.5 and pet.doing then 2 else 0
+					if lab.phase then lab.phase(phase) end
 					if t > -3 and t < -1 then own.calm += ms own.nc += 1 elseif t > 1 and t < long - 0.5 and pet.doing then own.play += ms own.np += 1 end
 					if t > long then return false end
 				end, { late = -4.5, full = full, slice = 0.001 })
@@ -788,6 +789,25 @@ elseif mode == "beats" then -- ритм сцены: первое событие 
 				local first, last, gap, at = marks[1] or 99, marks[#marks] or 0, 0, 0
 				for j = 2, #marks do if marks[j] - marks[j - 1] > gap then gap, at = marks[j] - marks[j - 1], marks[j - 1] end end
 				print(string.format("%s %-20s %-5s ст%d з%d  начало %.2f  пауза %.2f с %.2f  последнее %.2f из %.2f%s", id, s, if big then "вырос" else "", num(5, 0), i % 5, first, gap, at, last, over, if first > 1 or gap > 1.5 then "  <" else ""))
+			end
+		end
+	end
+elseif mode == "same" then -- отпечаток всего движения без округления (кости, узлы вещи, мелочь): до и после правки скорости строки обязаны совпасть. same вещь зверь размер сторона зерно
+	for _, id in pick(Decor.order, WHAT) do
+		for i, s in pick(species, WHO) do
+			for _, big in if SIZE == "small" then { false } elseif SIZE == "grown" then { true } else { false, true } do
+				local sum, n = 0, 0
+				local function add(cf, size)
+					for _, v in { cf:GetComponents() } do local a, b = string.unpack("<I4I4", string.pack("<d", v + 0)) sum = bit32.bxor(bit32.lrotate(sum, 5), a, bit32.lrotate(b, 13)) n += 1 end
+					if size then add(CFrame.new(size)) end
+				end
+				run(id, s, big, num(5, i % 4), num(6, i % 5), function(_, pet, item)
+					for _, q in pet.rig.nodes do add(q.world) end
+					for _, q in item.pieces do add(q.part.CFrame, q.part.Size) end
+					local own = {} for _, q in item.pieces do own[q.part] = true end
+					for _, q in W.mod("Rig").root:GetChildren() do if q:IsA("BasePart") and not own[q] then add(q.CFrame, q.Size) end end
+				end, table.clone(HOW))
+				print(string.format("%s %s %s %08x %d", id, s, if big then "вырос" else "мелкий", sum, n))
 			end
 		end
 	end

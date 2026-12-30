@@ -95,9 +95,7 @@ local function crate(k: any): Crate
 		end
 		return A(angle, 0, 0), nil
 	end)
-	k.floor = function(): number
-		return 0
-	end
+	k.floor = k.flat
 	return o
 end
 

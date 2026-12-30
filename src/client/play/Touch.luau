@@ -35,7 +35,7 @@ local function hull(s: string): { [string]: { Vector3 } }
 	end
 	return own
 end
-export type Skin = { list: { Vector3 }, fresh: (around: Vector3?, r: number?) -> () }
+export type Skin = { list: { Vector3 }, fresh: (around: Vector3?, r: number?, only: boolean?) -> () }
 function Touch.skin(k: any, skip: string?, only: string?, gap: number?): Skin -- gap: у великана точки редки, мяч проваливается между ними: пары дальше gap получают середину
 	local rig, info = k.rig, k.info
 	local bones = {}
@@ -59,8 +59,9 @@ function Touch.skin(k: any, skip: string?, only: string?, gap: number?): Skin --
 	local scale = 0
 	local points: { { Vector3 } } = {} -- точки в размере зверя: сцена спрашивает их каждый кадр
 	local size: { number } = {}
-	-- Только кости, чьи точки могут попасть в шар around радиуса r: остальные вещи не касаются.
-	local function fresh(around: Vector3?, r: number?)
+	local core: { Vector3 }, wide: { number } = {}, {} -- шар, в котором лежат точки кости: середина и радиус
+	-- Только кости, чьи точки могут попасть в шар around радиуса r: остальные вещи не касаются. inside: точки вне шара сцене не нужны вовсе, кости отбираются строже.
+	local function fresh(around: Vector3?, r: number?, inside: boolean?)
 		if rig.scale ~= scale then
 			scale = rig.scale
 			for i, b in bones do
@@ -69,6 +70,14 @@ function Touch.skin(k: any, skip: string?, only: string?, gap: number?): Skin --
 				for j, p in b[2] do
 					points[i][j] = p * scale
 					size[i] = max(size[i], p.Magnitude * scale)
+				end
+				local low, high = points[i][1] or Vector3.zero, points[i][1] or Vector3.zero
+				for _, p in points[i] do
+					low, high = low:Min(p), high:Max(p)
+				end
+				core[i], wide[i] = (low + high) / 2, 0.01
+				for _, p in points[i] do
+					wide[i] = max(wide[i], (p - core[i]).Magnitude + 0.01)
 				end
 			end
 		end
@@ -79,10 +88,17 @@ function Touch.skin(k: any, skip: string?, only: string?, gap: number?): Skin --
 		was = root
 		local n = 0
 		for i, b in bones do
-			local w = fix * b[1].world
-			if around and (w.Position - around).Magnitude > (r :: number) + size[i] then
-				continue
+			local bone: CFrame = b[1].world
+			if around then
+				if inside then
+					if (fix * (bone * core[i]) - around).Magnitude > (r :: number) + wide[i] then
+						continue
+					end
+				elseif (fix * bone.Position - around).Magnitude > (r :: number) + size[i] then
+					continue
+				end
 			end
+			local w = fix * bone
 			for _, p in points[i] do
 				n += 1
 				out[n] = w * p
@@ -425,12 +441,10 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 		if hard or not soft then
 			return to
 		end
-		if late and t < late[1] + 0.5 then
-			return late[2] + (to - late[2]) * Kit.ease((t - late[1]) / 0.5)
-		end
 		local s = soft :: { number }
 		local own = s[1] + s[2] * clamp(t - s[3], 0, 0.05) -- пружина шагнула в прошлом кадре, а нужно место в этом
-		return to + (own - to) * (if t < c then 1 else min(1, 4 * w)) -- к концу поправка сходит на нет, иначе последний кадр скачет
+		own = to + (own - to) * (if t < c then 1 else min(1, 4 * w)) -- к концу поправка сходит на нет, иначе последний кадр скачет
+		return if late and t < late[1] + 0.5 then late[2] + (own - late[2]) * Kit.ease((t - late[1]) / 0.5) else own
 	end
 	-- Стопы: по шкуре прошлого кадра видно, что ушло в опору. Стопа приподнимается, бедро поднимает туловище.
 	local heave, sole = 0, {} :: { [string]: number }
@@ -576,7 +590,7 @@ function Touch.rod(k: any, pivot: Vector3, long: number, r: number, skin: Skin?,
 		if skin then
 			local before = a
 			local half = (rod.long or long) / 2 -- точки дальше трёх радиусов от столба его не касаются
-			skin.fresh(pivot + V3(a.X, sqrt(max(0.05, 1 - a.X * a.X - a.Z * a.Z)), a.Z) * half, sqrt(half * half + 9 * r * r) + 0.6)
+			skin.fresh(pivot + V3(a.X, sqrt(max(0.05, 1 - a.X * a.X - a.Z * a.Z)), a.Z) * half, sqrt(half * half + 9 * r * r) + 0.6, true)
 			local own = k.info.pet.act.base * k.info.spot
 			local away = pivot - own:PointToObjectSpace(k.rig:node("Body").Position)
 			away = V3(away.X, 0, away.Z)

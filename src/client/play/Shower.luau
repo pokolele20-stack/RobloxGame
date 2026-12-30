@@ -42,10 +42,11 @@ local function alive(k: any, hits: { { number } }, puff: (number) -> number, ben
 	k:toy("Trunk", function(t: number): (CFrame, Vector3?)
 		return trunk(t), nil
 	end)
-	return function(t: number): Vector3
+	local function mouth(t: number): Vector3
 		local at, size = body(t)
 		return Bits.on(k, at, (NECK + trunk(t) * (TIP - NECK)) * size)
 	end
+	return if held then mouth else Bits.steady(mouth)
 end
 local function none(_: number): number
 	return 0
@@ -206,6 +207,15 @@ local function normal(k: any, b: any): any
 	return dry(k, b, off + 0.12)
 end
 
+-- В шерсти осталась вода: по дороге домой встряхнул головой ещё раз.
+local function drip(k: any, b: any, t: number)
+	Craft.wring(k, t, t + 0.6, 0.7)
+	k:cue(t + 0.12, "leaves", 0.45)
+	b:spray(t + 0.08, t + 0.42, 0.11, function()
+		return b:tip("brow")
+	end, 5, "water", { speed = 10 + 0.5 * k.h, spread = 90, size = 0.7 + 0.03 * k.h })
+end
+
 -- Йети чешет спину о душ, как медведь о сосну: повернулся задом, сел и откинулся, трётся и скребёт пузо, со шкуры валит снег. Душ не выдержал и окатил. Встряхнулся.
 local function yeti(k: any, b: any): any
 	local t = 0.15 * Craft.notice(k)
@@ -260,6 +270,7 @@ local function yeti(k: any, b: any): any
 		return b:tip("back")
 	end, 6, "snow", { speed = 10 + 0.5 * k.h, spread = 90 })
 	k:finish(k:go(on + 1.05, 0, 0.06 * k.h, pi * 0.6 * k.dir, 0.7)) -- отошёл от душа и только тогда разворачивается
+	drip(k, b, on + 2.05)
 	return Bow.done(k)
 end
 
@@ -316,6 +327,7 @@ local function kettle(k: any, b: any): any
 	end)
 	k:cue(down, "thud", 1)
 	k:finish(max(down + 0.2, Craft.back(k, down + 0.4 * quick)))
+	drip(k, b, max(down + 1.05, k.long - 1.3))
 	b:spray(down + 0.3, down + 0.9, 0.12, function()
 		return b:tip("brow")
 	end, 8, "water", { speed = 20, spread = 80, size = 1.3 })
@@ -365,7 +377,18 @@ end
 -- Выросший рогач подставил рога, как ветки под дождь: вода бежит с отростка на отросток, а он ловит последнюю каплю языком.
 local function antlers(k: any, b: any): any
 	local t = 0.6 * Craft.notice(k)
-	local m = Craft.bump(k, t, { y = 2.4, top = 5.4, hold = 0.1 })
+	local want = { y = 2.4, top = 5.4, hold = 0.1 }
+	local plan = Craft.find(k, want)
+	local m: any
+	if (plan.miss or 0) > 1 then -- носом не достаёт, а завалится корпусом, копыта уйдут в снег: фыркнул на слоника
+		local go = Craft.walk(k, t, plan.z)
+		m = { hit = go + 0.6, free = go + 0.7 }
+		Ways.blow(k, b, m.hit, function(): Vector3
+			return V3(0, 4, k:at(0, 0, 0).Z)
+		end)
+	else
+		m = Craft.bump(k, t, want)
+	end
 	local h = m.hit
 	local a, z = h + 0.45, h + 2.25
 	local s = k.dir

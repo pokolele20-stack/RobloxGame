@@ -1954,6 +1954,8 @@ local function workshop()
 	tap("пустое зелье ведёт к торговцу", till(function() return find(L.t("trade"), C.gui.Windows:FindFirstChild("potion_coins", true)) end, 1) or find(L.t("trade"), C.gui.Windows), function() return title() == L.t("trade") end)
 	open("potions")
 	data.Boosts = {}
+	local calm, skies = P.weather(), P.weather
+	P.weather = function() return calm end -- погода не меняется, пока меряем зелья
 	local force = { -- на что действует зелье и насколько
 		speed = { function() return P.rate(player, data) end, 2 }, coins = { function() return P.coinMult(player) end, 2 }, luck = { function() return P.luck(player, data) end, 1.5 },
 	}
@@ -1964,6 +1966,7 @@ local function workshop()
 		tap("выпить зелье " .. key, find(L.t("use"), C.gui.Windows:FindFirstChild("potion_" .. key, true)), function() return (data.Boosts[key] or 0) > os.time() and have("potion_" .. key) == n - 1 end)
 		check("зелье " .. key .. " действует", force[key][1]() >= was * force[key][2] * 0.99, `{was} -> {force[key][1]()}`)
 	end
+	P.weather = skies
 end
 
 local function garage()
@@ -2624,6 +2627,8 @@ local function shop()
 		Nests = { function() return P.nestSlots(player) end, function(n) return n + 3 end }, Drakkar = { drakkar, function() return 1 end },
 		Magnet = { function() return P.runStats(player, data).magnet end, function(n) return n + 14 end }, Lucky = { function() return P.luck(player, data) end, function(n) return n + 0.4 end },
 	}
+	local sky, skies = P.weather(), P.weather
+	P.weather = function() return sky end -- погода меняется раз в пять минут и могла сменить удачу между «было» и «стало»
 	local least = { TrainHour = function() return P.rate(player, data) * 3500 end } -- сама скорость тоже растёт, поэтому мало увидеть «больше»
 	for _, key in { "CoinsS", "CoinsM", "CoinsL" } do
 		least[key] = function() return math.max(400, Balance.distanceCoins(data.Best)) * Products.products[key].mult end
@@ -2704,6 +2709,7 @@ local function shop()
 			end
 		end
 	end
+	P.weather = skies
 	press(cross())
 end
 

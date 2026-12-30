@@ -214,15 +214,30 @@ end
 function Bow.hurry(build: (any) -> any): (any) -> any
 	return function(k: any): any
 		local scene = build(k)
-		local again = false
-		for i, h in { 0.5, 1, 1 } do -- третий раз (q.tight) только если сцена просит (k.again): вместо длинной шутки короткая
-			if not scene or (k.ended or 0) <= k.full + 0.05 or i == 3 and not again then
+		local again, own = false, k
+		local function late(q: any): boolean -- дело кончится, а он ещё далеко от своего места или вещь в воздухе (k.must)
+			local at = if q.path then q.path(q.full).at.Position else Vector3.zero
+			return abs(at.X) + abs(at.Z) > 1.5 or (q.must or 0) > q.full
+		end
+		for i, h in { 0.5, 1, 1, 1 } do -- третий раз (q.tight) только если сцена просит (k.again): вместо длинной шутки короткая
+			if not scene or (k.ended or 0) <= k.full + 0.05 then
+				break
+			elseif i == 3 and not again then
+				continue
+			elseif i == 4 and not (k.fan and late(own)) then -- любимец в гостях: на свою сцену времени нет, играет, как все
 				break
 			end
 			local q = Kit.new(k.info, k.lead)
-			q.tight = i == 3
+			q.tight = i > 2
+			if i == 4 then
+				q.fan = false
+			end
 			speed(q, h)
-			scene = build(q)
+			local other = build(q)
+			if i == 4 and (not other or q.ended > k.ended) then
+				break
+			end
+			scene, own = other, q
 			k.ended, again = q.ended, q.again
 		end
 		if LOG and k.ended and k.ended > k.full + 0.05 then

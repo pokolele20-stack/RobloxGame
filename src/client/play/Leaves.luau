@@ -48,9 +48,7 @@ local function heap(k: any): any
 		s = max(0.02, s)
 		return CF(place - TAIL) * tilt, V3(0.6 + 0.4 * s, s * long, 0.6 + 0.4 * s)
 	end)
-	k.floor = function(): number
-		return 0
-	end
+	k.floor = k.flat
 	-- Листья фонтаном: r разброс, power сила.
 	function o.poof(at: number, where: Vector3, r: number, power: number)
 		k:cue(at, "leaves", 0.4 + 0.5 * power)
