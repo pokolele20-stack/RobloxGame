@@ -47,6 +47,9 @@ end
 -- Довод каждой кости от кадра к кадру: was прошлый, now нынешний, most сколько успевает за кадр. Без него шея у предела сгиба щёлкала на другую сторону.
 export type Keep = { was: { [string]: CFrame }, now: { [string]: CFrame }, most: number }
 
+-- Звено цепочки: место кости, поворот родителя, поворот кости сейчас и до касания.
+type Link = { name: string, p: Vector3, up: CFrame, now: CFrame, own: CFrame, hit: boolean }
+
 function Reach.solve(aims: { Aim }, rig: any, pose: { [string]: Vector3 }, root: CFrame, world: (number?) -> CFrame, fresh: () -> (), keep: Keep?)
 	for _, aim in aims do
 		local tip = rig.index[aim.bone]
@@ -54,55 +57,69 @@ function Reach.solve(aims: { Aim }, rig: any, pose: { [string]: Vector3 }, root:
 			continue
 		end
 		fresh()
-		local from = world(tip) * aim.tip
-		local goal = from:Lerp(root:PointToObjectSpace(aim.at), aim.k)
-		local own: { [string]: CFrame } = {}
-		for pass = 1, 7 do
-			local miss = (world(tip) * aim.tip - goal).Magnitude
-			if miss < 0.02 then
-				break
-			end
-			for _, name in aim.chain do
-				local i = rig.index[name]
-				if not i then
-					continue
-				end
+		local point = world(tip) * aim.tip
+		local goal = point:Lerp(root:PointToObjectSpace(aim.at), aim.k)
+		if (point - goal).Magnitude < 0.02 then
+			continue
+		end
+		-- Кости ставятся один раз, дальше поворот звена просто вращает вокруг него всё, что ближе к точке: заново весь скелет не считается.
+		local links: { Link } = {}
+		for _, name in aim.chain do
+			local i = rig.index[name]
+			if i then
 				local node = rig.nodes[i]
-				local bone = world(i)
-				local p = bone.Position
-				local a, b = world(tip) * aim.tip - p, goal - p
-				local axis = a:Cross(b)
-				if axis.Magnitude < 1e-5 or a.Magnitude < 0.05 or b.Magnitude < 0.05 then
-					continue
-				end
-				local angle = math.atan2(axis.Magnitude, a:Dot(b)) * (if pass < 3 then 0.4 elseif pass < 6 then 0.75 else 1) -- сперва гнётся вся цепочка понемногу, потом добирает
 				local r = pose[name] or Vector3.zero
 				local now = CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z)
-				own[name] = own[name] or now
-				local up = if node.parent then world(node.parent).Rotation else CFrame.identity
-				local next = up:Inverse() * CFrame.fromAxisAngle(axis.Unit, angle) * up * now
-				local _, far = (own[name]:Inverse() * next):ToAxisAngle()
-				if math.abs(far) > aim.most then
-					next = own[name]:Lerp(next, aim.most / math.abs(far))
-				end
-				pose[name] = euler(next)
-				fresh()
+				table.insert(links, { name = name, p = world(i).Position, up = if node.parent then world(node.parent).Rotation else CFrame.identity, now = now, own = now, hit = false })
 			end
 		end
-		if keep then
-			for name, base in own do
-				local r = pose[name]
-				local turn = base:Inverse() * CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z)
+		for pass = 1, 7 do
+			if (point - goal).Magnitude < 0.02 then
+				break
+			end
+			for n, q in links do
+				local p, now = q.p, q.now
+				local a, b = point - p, goal - p
+				local axis = a:Cross(b)
+				local size = axis.Magnitude
+				if size < 1e-5 or a.Magnitude < 0.05 or b.Magnitude < 0.05 then
+					continue
+				end
+				local angle = math.atan2(size, a:Dot(b)) * (if pass < 3 then 0.4 elseif pass < 6 then 0.75 else 1) -- сперва гнётся вся цепочка понемногу, потом добирает
+				local up = q.up
+				local turn = CFrame.fromAxisAngle(axis / size, angle)
+				local next = up:Inverse() * turn * up * now
+				local _, far = (q.own:Inverse() * next):ToAxisAngle()
+				if math.abs(far) > aim.most then
+					next = q.own:Lerp(next, aim.most / math.abs(far))
+					turn = up * next * now:Inverse() * up:Inverse()
+				end
+				q.now, q.hit = next, true
+				point = p + turn * a
+				for m = 1, n - 1 do
+					local e = links[m]
+					e.p, e.up = p + turn * (e.p - p), turn * e.up
+				end
+			end
+		end
+		for _, q in links do
+			if not q.hit then
+				continue
+			end
+			local name = q.name
+			if keep then
+				local turn = q.own:Inverse() * q.now
 				local was = keep.was[name] or CFrame.identity
 				local _, far = (was:Inverse() * turn):ToAxisAngle()
 				if math.abs(far) > keep.most then
 					turn = was:Lerp(turn, keep.most / math.abs(far))
-					pose[name] = euler(base * turn)
-					fresh()
+					q.now = q.own * turn
 				end
 				keep.now[name] = turn
 			end
+			pose[name] = euler(q.now)
 		end
+		fresh()
 	end
 end
 

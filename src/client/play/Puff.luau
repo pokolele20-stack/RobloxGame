@@ -667,8 +667,7 @@ return {
 		k.more = function(a: number, z: number) -- пудра в шерсти
 			Acts.shed(k, a, z, "sugar", 6)
 		end
-		k.lead = min(k.lead, 0.2)
-		k.long = k.full - k.lead
+		k:early(0.2)
 		if k.fan then
 			local scene = king(k)
 			if scene then

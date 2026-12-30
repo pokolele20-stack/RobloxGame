@@ -45,17 +45,29 @@ function Touch.skin(k: any, skip: string?, only: string?): Skin
 		end
 	end
 	local out: { Vector3 }, was: CFrame? = {}, nil
+	local scale = 0
+	local points: { { Vector3 } } = {} -- точки в размере зверя: сцена спрашивает их каждый кадр
 	local function fresh()
+		if rig.scale ~= scale then
+			scale = rig.scale
+			for i, b in bones do
+				points[i] = {}
+				for j, p in b[2] do
+					points[i][j] = p * scale
+				end
+			end
+		end
 		local root = info.pet.at
 		local world = info.pet.act.base * info.spot
 		-- Кости с прошлого кадра: тело с тех пор сдвинулось, точки едут вместе с ним.
 		local fix = world:Inverse() * (if was and (was.Position - root.Position).Magnitude < 3 then root * was:Inverse() else CFrame.identity)
 		was = root
-		table.clear(out)
-		for _, b in bones do
+		local n = 0
+		for i, b in bones do
 			local w = fix * b[1].world
-			for _, p in b[2] do
-				table.insert(out, w * (p * rig.scale))
+			for _, p in points[i] do
+				n += 1
+				out[n] = w * p
 			end
 		end
 	end

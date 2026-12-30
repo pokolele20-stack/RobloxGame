@@ -702,8 +702,7 @@ return {
 		k.more = function(a: number, z: number) -- солома в шерсти
 			Acts.shed(k, a, z, "straw", 7)
 		end
-		k.lead = min(k.lead, 0.25)
-		k.long = k.full - k.lead
+		k:early(0.25)
 		if k.fan then
 			return wedge(k) or ring(k)
 		end

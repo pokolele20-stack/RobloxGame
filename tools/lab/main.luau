@@ -6,6 +6,7 @@
 local W = lab.load(lab.read("tools/lab/world.luau"), "=world")()
 local V3, CF = Vector3.new, CFrame.new
 local Life, Rig, Dec, Party = W.mod("YardLife"), W.mod("Rig"), W.mod("YardDecor"), W.mod("Party")
+local Play = W.mod("Play")
 local Walk, Decor, Rules = W.shared("Walk"), W.shared("Decor"), W.shared("Yard")
 local FLOOR, HZ = Rules.FLOOR, 60
 local GROWN = 1.9
@@ -38,6 +39,7 @@ local function run(id, s, big, side, seed, eye, opt)
 	W.seed = 7 + seed * 131
 	table.clear(Rig.moveParts) table.clear(Rig.moveFrames) table.clear(W.sparks)
 	local list = { thingAt(id) }
+	for _, t in opt.full or {} do table.insert(list, t) end
 	local who = W.player
 	who._a.Decor = Decor.pack(list)
 	Dec.all = Dec.all table.clear(Dec.all)
@@ -51,6 +53,9 @@ local function run(id, s, big, side, seed, eye, opt)
 	local act = { act = Walk.act(id), a = a, b = a + long, cx = list[1].cx, cz = list[1].cz, x = px or mid.X, z = pz or mid.Z }
 	local track = { role = if big then "visit" else Rules.ROLE[s], s = s, m = "normal", g = "", n = 1, k = k, body = body, legs = {}, acts = { act }, x = x, z = z, w = w, from = 0 }
 	local yard = { base = CF(), plot = 1, player = who, pets = {}, by = {}, cue = function(name, _, power) if eye and opt.cue then opt.cue(name, power) end end, list = list, F = nil, L = nil, tracks = { track } }
+	for i = 1, if opt.full then 2 else 0 do -- в полном дворе ещё двое, у ограды
+		table.insert(yard.tracks, { role = "near" .. i, s = "night_panther", m = "normal", g = "", n = 1, k = 1, body = Walk.body("night_panther", 1), legs = {}, acts = {}, x = (2 * i - 3) * 24, z = 80, w = 0, from = 0 })
+	end
 	if opt.near then -- сосед стоит за вещью, боком к ней: near= от середины вещи до его середины
 		local away = (mid - V3(x, 0, z)) * V3(1, 0, 1)
 		local p = mid + away.Unit * opt.near
@@ -79,6 +84,7 @@ local function run(id, s, big, side, seed, eye, opt)
 			else clock.stop, clock.held, clock.rate = nil, false, 1 opt.pat = nil track.acts = { act } end
 		end
 		if opt.each then opt.each(clock, pet, who, f) end
+		if Play.work then Play.work(opt.slice or 1) end
 		Life.step(yard, pet, 1 / HZ, clock, owner, if clock.held then "me" else "watch")
 		Rig.flush()
 		Dec.update(1 / HZ, true)
@@ -489,7 +495,7 @@ for i = #arg, 1, -1 do
 	local k, v = string.match(arg[i], "^(%a+)=([%d.]+)$")
 	if k then
 		table.remove(arg, i)
-		if k == "near" then HOW.near = tonumber(v) continue end
+		if k == "near" or k == "seed" then HOW[k] = tonumber(v) continue end
 		HOW[if k == "late" then "late" else "cut"] = tonumber(v)
 		HOW.pat = k == "pat" or nil
 	end
@@ -502,7 +508,7 @@ end
 local function num(i, d) return tonumber(arg[i] or "") or d end
 
 if mode == "check" then
-	local SEED for _, w in arg do SEED = tonumber(string.match(w, "^seed=(%d+)$")) or SEED end -- seed=0: всем одно зерно (0, 4, 8 самые короткие дела), иначе по кругу 0..4
+	local SEED = HOW.seed -- seed=0: всем одно зерно (0, 4, 8 самые короткие дела), иначе по кругу 0..4
 	local rows, n, made = {}, 0, {}
 	local t0 = os.clock()
 	local sides = if arg[5] then string.split(arg[5], ",") else { "auto" }
@@ -606,6 +612,70 @@ elseif mode == "bone" then
 		for _, q in names do local n = pet.rig:node(q) local r0 for _, z in pet.rig.nodes do if z.name == q then r0 = z.rot end end local x,y,z = r0:ToOrientation() local p = pet.at:PointToObjectSpace(n.Position) local w = n.Position out ..= string.format(" | %s rot %.2f %.2f %.2f at %.2f %.2f %.2f h %.2f", q, x, y, z, p.X, p.Y, p.Z, w.Y-FLOOR) end
 		print(out)
 	end, table.clone(HOW))
+elseif mode == "cost" then -- цена на этой машине, мс процессора в полном дворе: сборка сцены целиком, худший кадр около начала, кадр в покое и кадр сцены. cost вещь зверь размер [сторона] [rows]
+	local full = {}
+	for i, q in { "pup", "lantern", "bush", "cactus", "post", "fir", "puffer", "fence", "fence", "tile", "box", "snowball", "hoop", "fountain", "bench", "shower" } do
+		local t = Decor.near(full, { id = q, cx = if i % 2 == 0 then 0 else 17, cz = (i * 5) % 28, r = 0 })
+		if t and (t.cx < 3 or t.cx > 13 or t.cz > 19) then table.insert(full, t) end
+	end
+	local act, built = Play.act, 0
+	Play.act = function(info) local t0 = lab.cpu() local out = act(info) built += lab.cpu() - t0 return out end
+	local step = Life.step
+	local spent = 0
+	Life.step = function(...) local t0 = lab.cpu() step(...) spent = lab.cpu() - t0 end
+	local work, slice, long1 = Play.work, 0, 0
+	Play.work = function(...) local t0 = lab.cpu() work(...) slice = lab.cpu() - t0 long1 = math.max(long1, slice) end
+	local phase, prof, stack = 0, {}, {} -- arg[7] == "prof": на что ушло время, по функциям модулей (без вложенных)
+	if arg[7] == "prof" then
+		local function wrap(set, name)
+			for key, f in set do
+				if type(f) == "function" and key ~= "__index" then
+					local q = { name = name .. "." .. key, n = { [0] = 0, 0, 0 }, own = { [0] = 0, 0, 0 } }
+					table.insert(prof, q)
+					set[key] = function(...)
+						local t0, mine = lab.cpu(), { 0 }
+						table.insert(stack, mine)
+						local r = table.pack(f(...))
+						table.remove(stack)
+						local time = lab.cpu() - t0
+						q.n[phase] += 1 q.own[phase] += time - mine[1]
+						if stack[#stack] then stack[#stack][1] += time end
+						return table.unpack(r, 1, r.n)
+					end
+				end
+			end
+		end
+		for _, name in { "Kit", "Bow", "Touch", "Acts", "Lanes", "Lie", "Bits", "Ways", "Craft", "Doll" } do wrap(W.mod("play/" .. name), name) end
+		wrap(W.mod("play/Kit").K, "K") wrap(W.mod("Reach"), "Reach") wrap(Walk, "Walk") wrap(W.mod("Tops"), "Tops") wrap(W.mod("Acting"), "Acting") wrap(W.mod("Rig"), "Rig") wrap(W.mod("Animator"), "Animator") wrap(W.mod("Beast"), "Beast") wrap(W.mod("YardDecor"), "YardDecor") wrap(W.mod("play/Hull"), "Hull")
+	end
+	local all, rows = { calm = 0, nc = 0, play = 0, np = 0, worst = 0 }, {}
+	for _, id in pick(Decor.order, WHAT) do
+		local own = { slice = 0, whose = "", worst = 0, who = "", built = 0, calm = 0, nc = 0, play = 0, np = 0 }
+		for i, s in pick(species, WHO) do
+			for _, big in if SIZE == "small" then { false } elseif SIZE == "grown" then { true } else { false, true } do
+				built, long1 = 0, 0
+				local n, worst, at = 0, 0, 0
+				run(id, s, big, num(5, i % 4), i % 5, function(t, pet, _, long)
+					n += 1
+					local ms = 1000 * (spent + slice)
+					if n > 20 and ms > worst and t < 1 then worst, at = ms, t end
+					phase = if t > -3 and t < -1 then 1 elseif t > 1 and t < long - 0.5 and pet.doing then 2 else 0
+					if t > -3 and t < -1 then own.calm += ms own.nc += 1 elseif t > 1 and t < long - 0.5 and pet.doing then own.play += ms own.np += 1 end
+					if t > long then return false end
+				end, { late = -4.5, full = full, slice = 0.001 })
+				if 1000 * long1 > own.slice then own.slice, own.whose = 1000 * long1, string.format("%s %s", s, if big then "вырос" else "") end
+				own.built = math.max(own.built, 1000 * built)
+				if worst > own.worst then own.worst, own.who = worst, string.format("%s %s на %.2f с", s, if big then "вырос" else "", at) end
+				if arg[6] == "rows" then print(string.format("%-9s %-20s %-5s сборка %6.2f худший кадр %6.2f на %.2f", id, s, if big then "вырос" else "", 1000 * built, worst, at)) end
+			end
+		end
+		print(string.format("%-9s кусок %5.2f %-24s сборка %6.2f  худший кадр %6.2f  покой %.3f  сцена %.3f  %s", id, own.slice, own.whose, own.built, own.worst, own.calm / math.max(1, own.nc), own.play / math.max(1, own.np), own.who))
+		for k, v in { "calm", "nc", "play", "np" } do all[v] += own[v] end
+		all.worst = math.max(all.worst, own.worst)
+	end
+	table.sort(prof, function(a, b) return a.own[2] > b.own[2] end)
+	for i = 1, math.min(#prof, 26) do local q = prof[i] print(string.format("мкс на кадр: покой %6.1f сцена %6.1f  вызовов %5.1f %5.1f  сборка %6.2f мс  %s", 1e6 * q.own[1] / math.max(1, all.nc), 1e6 * q.own[2] / math.max(1, all.np), q.n[1] / math.max(1, all.nc), q.n[2] / math.max(1, all.np), 1000 * q.own[0], q.name)) end
+	print(string.format("все: худший кадр %.2f  покой %.3f  сцена %.3f", all.worst, all.calm / math.max(1, all.nc), all.play / math.max(1, all.np)))
 elseif mode == "beats" then -- ритм сцены: первое событие (звук или вещь тронулась), самая длинная пауза, последнее. beats вещь зверь размер [сторона]
 	for _, id in pick(Decor.order, WHAT) do
 		for i, s in pick(species, WHO) do

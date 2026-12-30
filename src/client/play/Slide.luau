@@ -417,8 +417,7 @@ return {
 		k.more = function(a: number, z: number) -- снег набился в шерсть
 			Acts.shed(k, a, z, "crumb", 7)
 		end
-		k.lead = min(k.lead, 0.25) -- долго не присматривается: лишнее время уходит в дело и на дорогу домой
-		k.long = k.full - k.lead
+		k:early(0.25) -- долго не присматривается: лишнее время уходит в дело и на дорогу домой
 		if k.air then
 			return glider(k)
 		end
