@@ -2,6 +2,7 @@
 -- Прыг-барабан: кто помещается, прыгает на нём, остальные в него бьют. Шкура прогибается под тем, кто её давит, и бросает его обратно.
 local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
+local Acts = require(script.Parent.Acts)
 local CF, V3 = CFrame.new, Vector3.new
 local pi, min, max, exp, sin = math.pi, math.min, math.max, math.exp, math.sin
 local ease, hill = Kit.ease, Kit.hill
