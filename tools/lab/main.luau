@@ -864,6 +864,8 @@ elseif mode == "where" then -- место зверя и место плана: w
 		local p, z = pet.at.Position, pet.track
 		if math.floor(t * HZ + 0.5) % 6 == 0 then print(string.format("%.2f из %.2f  зверь %.1f %.1f %.1f  план %.1f %.1f  далеко %.2f  %s", t, long, p.X, p.Y - FLOOR, p.Z, z.x, z.z, ((p - V3(z.x, p.Y, z.z))).Magnitude, (if pet.doing then "дело" else "-") .. (if pet.drop then " обрыв" else ""))) end
 	end, { late = late })
+elseif mode == "yard" then -- двор целиком: tools/lab/yard.luau
+	lab.load(lab.read("tools/lab/yard.luau"), "=yard")()({ W = W, arg = arg, num = num, meshOf = meshOf, SOFTS = SOFTS, SOFT = SOFT, fall = fall, trinkets = function(id) WHAT = id trinkets() end })
 elseif mode == "strip" then
 	local s = pick(species, WHO)[1]
 	local from, to, step, view = num(7, 0), num(8, 99), num(9, 0.1), arg[10] or "side"

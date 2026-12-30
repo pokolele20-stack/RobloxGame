@@ -185,6 +185,26 @@ static int lGap(lua_State* L) {
   if (!far.empty()) { const Mesh& s = meshes[b.mesh]; size_t step = max<size_t>(1, far.size() / 40); float k = min(b.k.x, min(b.k.y, b.k.z)); for (size_t j = 0; j < far.size(); j += step) { V q = tor(b.at, a.p[far[j]] - pos(b.at)); q = {q.x / b.k.x, q.y / b.k.y, q.z / b.k.z}; float d = 1e9; for (size_t t = 0; t < s.tri.size(); t += 3) d = min(d, triDist(q, s.p[s.tri[t]], s.p[s.tri[t + 1]], s.p[s.tri[t + 2]])); if (-d * k < best) { best = -d * k; at = far[j]; } } }
   lua_pushnumber(L, best); if (at < 0) return 1; pv(L, a.p[at]); lua_pushinteger(L, m.own[at] + 1); return 3;
 }
+// Два зверя: на сколько твёрдое одного зашло в твёрдое другого (места, мягкие кости обоих таблицами). Внутри: телесный угол по шкуре, глубина: до ближайшего треугольника, чья сторона смотрит наружу.
+static vector<char> table(lua_State* L, int i, size_t n) { vector<char> t(n + 1, 0); if (lua_istable(L, i)) for (size_t j = 1; j <= n; j++) { lua_rawgeti(L, i, int(j)); t[j] = lua_toboolean(L, -1); lua_pop(L, 1); } return t; }
+static float wind(const vector<V>& p, const vector<int>& tri, V q) { float w = 0; for (size_t t = 0; t < tri.size(); t += 3) { V a = p[tri[t]] - q, b = p[tri[t + 1]] - q, c = p[tri[t + 2]] - q; float A = len(a), B = len(b), C = len(c); w += atan2f(dot(a, cross(b, c)), A * B * C + dot(a, b) * C + dot(b, c) * A + dot(c, a) * B); } return fabsf(w) * 2; }
+static int lClash(lua_State* L) {
+  Slot* s[2] = {&slot(L, 1), &slot(L, 2)}; vector<char> soft[2]; V lo[2], hi[2]; float best = 0; V where = {0, 0, 0}; int bone[2] = {0, 0};
+  for (int k = 0; k < 2; k++) { const Mesh& m = meshes[s[k]->mesh]; soft[k] = table(L, 3 + k, m.bones.size()); lo[k] = {1e9, 1e9, 1e9}; hi[k] = {-1e9, -1e9, -1e9}; for (size_t i = 0; i < s[k]->p.size(); i++) { if (soft[k][m.own[i] + 1]) continue; V p = s[k]->p[i]; lo[k] = {min(lo[k].x, p.x), min(lo[k].y, p.y), min(lo[k].z, p.z)}; hi[k] = {max(hi[k].x, p.x), max(hi[k].y, p.y), max(hi[k].z, p.z)}; } }
+  V l = {max(lo[0].x, lo[1].x), max(lo[0].y, lo[1].y), max(lo[0].z, lo[1].z)}, h = {min(hi[0].x, hi[1].x), min(hi[0].y, hi[1].y), min(hi[0].z, hi[1].z)}; if (l.x >= h.x || l.y >= h.y || l.z >= h.z) return 0;
+  for (int k = 0; k < 2; k++) {
+    const Mesh &m = meshes[s[k]->mesh], &o = meshes[s[1 - k]->mesh]; const vector<V>& P = s[1 - k]->p; vector<int> near;
+    for (size_t i = 0; i < s[k]->p.size(); i++) { V p = s[k]->p[i]; if (!soft[k][m.own[i] + 1] && p.x > l.x && p.y > l.y && p.z > l.z && p.x < h.x && p.y < h.y && p.z < h.z) near.push_back(int(i)); }
+    size_t step = max<size_t>(1, near.size() / 160); vector<std::pair<float, int>> d(o.tri.size() / 3);
+    for (size_t j = 0; j < near.size(); j += step) { V q = s[k]->p[near[j]]; if (wind(P, o.tri, q) < 6.283f) continue;
+      for (size_t t = 0; t < d.size(); t++) d[t] = {triDist(q, P[o.tri[t * 3]], P[o.tri[t * 3 + 1]], P[o.tri[t * 3 + 2]]), int(t)};
+      size_t many = min<size_t>(40, d.size()); std::partial_sort(d.begin(), d.begin() + many, d.end()); if (d[0].first <= best && d[many - 1].first <= best) continue;
+      for (size_t t = 0; t < many; t++) { int e = d[t].second * 3; V a = P[o.tri[e]], b = P[o.tri[e + 1]], c = P[o.tri[e + 2]], n = cross(b - a, c - a); float g = len(n); if (g < 1e-9f) continue; if (t + 1 < many && wind(P, o.tri, (a + b + c) * (1.f / 3) + n * (.06f / g)) > 6.283f) continue;
+        int own = o.own[o.tri[e]] + 1; if (!soft[1 - k][own] && d[t].first > best) { best = d[t].first; where = q; bone[k] = m.own[near[j]] + 1; bone[1 - k] = own; } break; } } }
+  if (best <= 0) return 0; lua_pushnumber(L, best); pv(L, where); lua_pushinteger(L, bone[0]); lua_pushinteger(L, bone[1]); return 4;
+}
+// Как далеко твёрдое зверя ушло вдоль направления внутри коробки (забор, край двора).
+static int lWall(lua_State* L) { Slot& a = slot(L, 1); const Mesh& m = meshes[a.mesh]; V lo = gv(L, 2), hi = gv(L, 3), dir = gv(L, 4); auto soft = table(L, 5, m.bones.size()); float best = -1e9; int at = -1; for (size_t i = 0; i < a.p.size(); i++) { V p = a.p[i]; if (soft[m.own[i] + 1] || p.x < lo.x || p.y < lo.y || p.z < lo.z || p.x > hi.x || p.y > hi.y || p.z > hi.z) continue; float d = dot(p, dir); if (d > best) { best = d; at = int(i); } } if (at < 0) return 0; lua_pushnumber(L, best); lua_pushinteger(L, m.own[at] + 1); return 2; }
 // Отдельные детали сетки (куски, связанные вершинами): шипы, когти, шерсть. На сколько каждая отстоит от ближайшей точки любой другой; воткнута или внутри: 0.
 struct Bits { vector<int> of; vector<vector<int>> pts, tris; }; static std::map<int, Bits> bits;
 static const Bits& bitsOf(int id) {
@@ -297,7 +317,7 @@ int main(int argc, char** argv) {
   lib(L, nullptr, ct); lua_pushstring(L, "CFrame"); lua_setfield(L, -2, "__type"); lua_setuserdatametatable(L, TAG);
   luaL_Reg vl[] = {{"new", vNew}, {0, 0}}; lib(L, nullptr, vl); struct { const char* n; V v; } k[] = {{"zero", {0, 0, 0}}, {"one", {1, 1, 1}}, {"xAxis", {1, 0, 0}}, {"yAxis", {0, 1, 0}}, {"zAxis", {0, 0, 1}}}; for (auto& q : k) { pv(L, q.v); lua_setfield(L, -2, q.n); } lua_setglobal(L, "Vector3");
   luaL_Reg cl[] = {{"new", cNew}, {"Angles", cXYZ}, {"fromEulerAnglesXYZ", cXYZ}, {"fromEulerAnglesYXZ", cYXZ}, {"fromOrientation", cYXZ}, {"fromEulerAngles", cEuler}, {"fromAxisAngle", cAxisA}, {"lookAt", cLookAt}, {"lookAlong", cAlong}, {"fromMatrix", cMatrix}, {"fromRotationBetweenVectors", cBetween}, {0, 0}}; lib(L, nullptr, cl); pc(L, ONE); lua_setfield(L, -2, "identity"); lua_setglobal(L, "CFrame");
-  luaL_Reg ll[] = {{"read", lRead}, {"write", lWrite}, {"load", lLoad}, {"mesh", lMesh}, {"body", lBody}, {"rigid", lRigid}, {"clear", lClear}, {"gap", lGap}, {"near", lNear}, {"cpu", lCpu}, {"bits", lBits}, {"bit", lBit}, {"low", lLow}, {"mass", lMass}, {"hard", lHard}, {"base", lBase}, {"vertex", lVertex}, {"moved", lMoved}, {"box", lBox}, {"top", lTop}, {"draw", lDraw}, {"dot", lDot}, {"sheet", lSheet}, {"save", lSave}, {"shoot", lShoot}, {0, 0}}; lib(L, "lab", ll);
+  luaL_Reg ll[] = {{"read", lRead}, {"write", lWrite}, {"load", lLoad}, {"mesh", lMesh}, {"body", lBody}, {"rigid", lRigid}, {"clear", lClear}, {"gap", lGap}, {"clash", lClash}, {"wall", lWall}, {"near", lNear}, {"cpu", lCpu}, {"bits", lBits}, {"bit", lBit}, {"low", lLow}, {"mass", lMass}, {"hard", lHard}, {"base", lBase}, {"vertex", lVertex}, {"moved", lMoved}, {"box", lBox}, {"top", lTop}, {"draw", lDraw}, {"dot", lDot}, {"sheet", lSheet}, {"save", lSave}, {"shoot", lShoot}, {0, 0}}; lib(L, "lab", ll);
   lua_newtable(L); for (int i = 2; i < argc; i++) { lua_pushstring(L, argv[i]); lua_rawseti(L, -2, i - 1); } lua_setglobal(L, "arg");
   std::ifstream in(argv[1]); std::stringstream s; s << in.rdbuf(); if (!compile(L, s.str(), "=main") || lua_pcall(L, 0, 0, 0)) { fprintf(stderr, "%s\n", lua_tostring(L, -1)); return 1; } return 0;
 }
