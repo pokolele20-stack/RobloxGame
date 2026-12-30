@@ -227,7 +227,7 @@ local function around(k: any, q: any, r: number, at: Vector3, drop: boolean?): n
 		end
 		out += 0.4 * r
 	end
-	return out
+	return out + (if k.s == "void_tarasque" and out > 0 then 2.4 else 0) -- морда ещё доворачивается
 end
 local function keepy(k: any, o: Ball, point: string): any
 	local r, c = o.r, o.c

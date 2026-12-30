@@ -101,7 +101,7 @@ return {
 			k:pose(-k.lead - 0.1, -k.lead, t + 0.5, t + 1, { arms = -0.8, spread = 0.6 })
 		end
 		k.beside = if k.big and k.kind == "paw" then 0.36 elseif k.s == "void_tarasque" or k.s == "yeti_king" then 0.16 else nil
-		local way = if k.s == "void_tarasque" then "paw" else nil
+		local way = if k.s == "void_tarasque" then "paw" elseif k.s == "leaf_pangolin" then "ram" else nil -- ящер в прыжке не дотягивался ногами до солнца
 		local function bom(at: number, power: number)
 			Touch.sound(k, at, "gong", 1, power)
 			k:cue(at, "thud", power)
@@ -394,12 +394,12 @@ return {
 				table.insert(hits, { next + 0.35, 0.08, 1 })
 				table.insert(hits, { next + 0.95, 0.08, 1 })
 			end
-			k:pose(cry - 0.2, cry + 0.1, cry + 1.4, cry + 1.7, { B = { 0, 0.1, 0 }, lift = -0.05, pitch = 0.16, hinge = -1, tail = 0.25, shut = 0.8 })
+			k:pose(cry - 0.2, cry + 0.1, cry + 1.4, cry + 1.7, { B = { 0, 0.1, 0 }, lift = -0.13, pitch = 0.42, hinge = -1, tail = 0.25, shut = 0.8 })
 			if not two then
 				k:finish(cry + 1.65)
 				return Bow.done(k)
 			end
-			k:pose(next - 0.1, next + 0.2, next + 0.9, next + 1.2, { B = { 0, 0.1, 0 }, lift = -0.05, pitch = 0.2, hinge = -1, tail = 0.4, shut = 0.8 })
+			k:pose(next - 0.1, next + 0.2, next + 0.9, next + 1.2, { B = { 0, 0.1, 0 }, lift = -0.13, pitch = 0.44, hinge = -1, tail = 0.4, shut = 0.8 })
 			k:finish(next + 1.15)
 			return Bow.done(k)
 		end
