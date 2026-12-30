@@ -117,6 +117,9 @@ end
 local function begin(k: any, share: number): number
 	local t = share * Craft.notice(k)
 	local z = Craft.room(k, 0, 0.26, 0.3 + 1.6 * away(k))
+	if k.s == "void_tarasque" and not k.big then -- погладят, задерёт морду, и бивни в лампе: сразу полшага назад
+		z = max(z, 1.1)
+	end
 	if z < 0.25 then
 		return t
 	elseif k.air then
