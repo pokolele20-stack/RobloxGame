@@ -61,6 +61,7 @@ end
 local mine: { yard: Item, pet: Life.Pet, t: number, late: number, base: CFrame, way: Cuddle.Way, n: number, calm: boolean, wide: Wide.Shot?, ride: number, long: number, push: number, fov: number, close: boolean, out: number?, scene: Scene?, last: CFrame?, speed: number?, there: boolean }? = nil -- speed: скорость, пока его ведут к месту, there: дошёл
 -- Сцены вида: первая полная, для первой встречи, дальше короткие.
 local cuddles: any = script.Parent.cuddles
+local unread: { any } = cuddles:GetChildren() -- сцены поглаживания читаются по одной за кадр: разом с появлением кнопки это рывок в 8–10 мс
 local WAYS: { [string]: string } = { storm_wolf = "Wolf", moss_shoebill = "Bird", frost_jerboa = "Jerboa", snow_markhor = "Markhor", frost_narwhal = "Narwhal", frost_mammoth = "Mammoth",
 	leaf_pangolin = "Pangolin", grove_tortoise = "Tortoise", spirit_stag = "Stag", lava_babirusa = "Babirusa", candy_baku = "Baku",
 	sun_lion = "Lion", ember_tarsier = "Tarsier", night_panther = "Panther",
@@ -1259,6 +1260,10 @@ function Yard.tick(dt: number)
 		Ask.hide()
 	end
 	asked = false
+	local one = table.remove(unread)
+	if one then
+		(require :: any)(one)
+	end
 	Play.work(dt) -- сцены у вещей строятся заранее, не дольше миллисекунды за кадр на весь лагерь
 	Land.step(dt)
 	melt(dt)

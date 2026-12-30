@@ -49,9 +49,12 @@ def zone(i, j):
     j = min(j, 4 + 3 * NR + 2 - j) if j < 4 else (4 + 3 * NR + 2 - j if j > 3 else j); return {0: 0, 1: 1, 2: 2, 3: 3}[max(0, min(3, j))]
 
 R, W = [], []
+def hold(y):
+    """За какие кости держится шкура на этой длине. Всё, что на ней сидит, берёт те же."""
+    w = {n: v for n, v in (('Chest', max(0, min(1, (.2 - y) / 2.6))), ('Tail', max(0, min(1, (y - 2.4) / 2.4)) * max(0, min(1, (8.0 - y) / 2.4))), ('Tail2', max(0, min(1, (y - 5.6) / 2.4)) * max(0, min(1, (10.6 - y) / 2.2))), ('Tail3', max(0, min(1, (y - 8.4) / 2.2)))) if v > .01}; r = 1 - sum(w.values()); return {**w, 'Body': r} if r > .01 else w
 for i, (y, z, w, t, b_) in enumerate(SP):
     p, q = SP[max(0, i - 1)], SP[min(len(SP) - 1, i + 1)]; d = unit(A(0, q[0] - p[0], q[1] - p[1])); u = np.cross(A(1, 0, 0), d); c = A(0, y, z); g = max(0, min(1, (6.4 - i) / 2)); R.append([c + A(1, 0, 0) * x + u * h for x, h in section(w, t, b_, g, .055 * g + .012)])
-    W.append(_ := {n: v for n, v in (('Chest', max(0, min(1, (.2 - y) / 2.6))), ('Tail', max(0, min(1, (y - 2.4) / 2.4)) * max(0, min(1, (8.0 - y) / 2.4))), ('Tail2', max(0, min(1, (y - 5.6) / 2.4)) * max(0, min(1, (10.6 - y) / 2.2))), ('Tail3', max(0, min(1, (y - 8.4) / 2.2)))) if v > .01}); r = 1 - sum(_.values()); _.update({'Body': r} if r > .01 else {})
+    W.append(hold(y))
 def bodycol(i, j, q):
     z = zone(i, j)
     if z == 4: return 'Belly' if i < 7 or (i == 7 and q == 0) else ('Neb3' if i < 9 else 'Neb2')
@@ -171,25 +174,25 @@ RR = rotm(*RT); ROCK = [(-.5, -.35), (.1, -.6), (.6, -.2), (.45, .4), (-.2, .55)
 for a, r, k in ((20, 3.7, .5), (75, 3.7, .36), (150, 3.75, .6), (215, 3.7, .38), (290, 3.75, .48)): p = A(*PL) + RR @ A(math.cos(math.radians(a)) * r, math.sin(math.radians(a)) * r, 0); m.rock(ROCK, .5, tuple(p), (a, a * 2, a), 'Ring', 'ring', ('Rock', 'RockL', 'RockL'), k=k, base=.45, mirror=False)      # астероиды в кольце
 
 # ---------- хребет: кратер под планетой, гряда скал и кристаллы до хвоста ----------
-Y_ = [q[0] for q in SP]; topz = lambda y: np.interp(y, Y_, [q[1] + q[3] for q in SP]); wid = lambda y: np.interp(y, Y_, [q[2] for q in SP]); mid = lambda y: np.interp(y, Y_, [q[1] for q in SP]); bn_ = lambda y: 'Chest' if y < -1.1 else 'Body' if y < 3.6 else 'Tail' if y < 6.6 else 'Tail2' if y < 9.2 else 'Tail3'
+Y_ = [q[0] for q in SP]; topz = lambda y: np.interp(y, Y_, [q[1] + q[3] for q in SP]); wid = lambda y: np.interp(y, Y_, [q[2] for q in SP]); mid = lambda y: np.interp(y, Y_, [q[1] for q in SP])
 def hullpt(y, a):
     """Точка на боку: a угол от верха, градусы. Возвращает точку и нормаль."""
     f = lambda y, a: A(wid(y) * math.sin(math.radians(a)) ** .88 if a > 0 else 0, y, mid(y) + (topz(y) - mid(y)) * max(0, math.cos(math.radians(a))) ** .88 if a < 90 else mid(y))
     p = f(y, a); n = np.cross(f(y + .1, a) - p, f(y, a + 1) - p); return p, unit(n if n @ (p - A(0, y, mid(y))) > 0 else -n)
 for y, h, w in ((-3.6, 1.5, .5), (3.6, 1.9, .62), (4.9, 1.7, .55), (6.1, 1.45, .48), (7.2, 1.2, .4), (8.2, 1.0, .33), (9.1, .8, .27)):      # гряда по центру
-    z = topz(y); m.lock([(0, y - .3, z - .5), (0, y + .1, z + h * .55), (0, y + .7 * h, z + h)], w, w * .8, (1, 0, 0), ['Rock', 'RockL'], bn_(y), 'ridge', n=3, sides=5, w0=.95, peak=.1, border=[.5], mirror=False)
+    z = topz(y); m.lock([(0, y - .3, z - .5), (0, y + .1, z + h * .55), (0, y + .7 * h, z + h)], w, w * .8, (1, 0, 0), ['Rock', 'RockL'], hold(y), 'ridge', n=3, sides=5, w0=.95, peak=.1, border=[.5], mirror=False)
 PLATE = [(-.75, -.5), (-.1, -.9), (.75, -.6), (.95, .25), (.2, .85), (-.65, .6)]
 for y, a, k, h, sp in ((-1.9, 16, 1.25, .8, 10), (-.6, 34, 1.15, .7, -20), (.9, 30, 1.25, .9, 15), (2.4, 20, 1.1, .8, -10), (-2.9, 36, .8, .5, 30), (2.9, 46, .8, .5, 10), (.2, 58, .75, .45, 0)):      # плиты кратера
-    p, n = hullpt(y, a); m.rock(PLATE, h, tuple(p), (-math.degrees(math.asin(n[1])), math.degrees(math.atan2(n[0], n[2])), sp), bn_(y), 'plates', ('Rock', 'RockL', 'RockL'), k=k, top=.6, peak=(.12, .08))
+    p, n = hullpt(y, a); m.rock(PLATE, h, tuple(p), (-math.degrees(math.asin(n[1])), math.degrees(math.atan2(n[0], n[2])), sp), hold(y), 'plates', ('Rock', 'RockL', 'RockL'), k=k, top=.6, peak=(.12, .08))
 for y, a, l, w, lean in ((-1.2, 20, 1.5, .28, (.5, -.3, 0)), (.2, 38, 1.7, .3, (.6, .0, 0)), (1.7, 24, 1.5, .28, (.4, .4, 0)), (-2.6, 14, 1.0, .22, (.3, -.6, 0)), (3.1, 26, 1.1, .22, (.4, .5, 0)), (4.4, 24, .9, .18, (.5, .5, 0)), (5.7, 26, .8, .16, (.5, .5, 0))):      # кристаллы
-    p, n = hullpt(y, a); m.crystal(tuple(p - n * .1), tuple(n + A(*lean)), l, w, ['Glow', 'Glow'], bn_(y), 'gems', sides=5)
+    p, n = hullpt(y, a); m.crystal(tuple(p - n * .1), tuple(n + A(*lean)), l, w, ['Glow', 'Glow'], hold(y), 'gems', sides=5)
 # созвездие на боку
 ST = [(-3.9, 62, .34), (-2.5, 78, .24), (-1.0, 66, .42), (.7, 84, .26), (2.2, 68, .36), (3.8, 82, .24), (5.2, 66, .3), (6.8, 84, .22)]; Q = [hullpt(y, a) for y, a, _ in ST]
 for i, ((p, n), (y, a, k)) in enumerate(zip(Q, ST)):
-    star(tuple(p + n * .05), tuple(n), k, 'GlowStar', bn_(y), 'stars', h=.1)
+    star(tuple(p + n * .05), tuple(n), k, 'GlowStar', hold(y), 'stars', h=.1)
     if i:
         p0, n0 = Q[i - 1]; d = unit(p - p0); a0, a1 = p0 + d * ST[i - 1][2] * .8, p - d * k * .8; mm = hullpt((ST[i - 1][0] + y) / 2, (ST[i - 1][1] + a) / 2); nn = unit(n + n0); c0 = (a0 + a1) / 2; c0 = c0 + nn * max(0, (mm[0] - c0) @ nn)
-        m.lock([a0 + n0 * .04, 2 * c0 - (a0 + a1) / 2 + nn * .05, a1 + n * .04], .035, .05, tuple(nn), ['GlowStar'], {bn_(y): .5, bn_(ST[i - 1][0]): .5} if bn_(y) != bn_(ST[i - 1][0]) else bn_(y), 'stars', n=3, sides=3, prof=lambda s: 1.0)
+        m.lock([a0 + n0 * .04, 2 * c0 - (a0 + a1) / 2 + nn * .05, a1 + n * .04], .035, .05, tuple(nn), ['GlowStar'], hold((y + ST[i - 1][0]) / 2), 'stars', n=3, sides=3, prof=lambda s: 1.0)
 for P_, L in (([(2.4, -4.3, 9.2), (6.0, -6.6, 9.6), (9.4, -4.8, 13.8), (12.2, 1.4, 16.4)], ((.16, .42), (.3, .38), (.44, .32), (.58, .26), (.71, .2))), ([(2.6, -.2, 7.4), (5.4, -1.0, 6.2), (8.6, .4, 4.6), (10.2, 4.6, 2.8)], ((.22, .3), (.4, .25), (.58, .2)))):      # каменные бугры по передней кромке
     Q = [A(*q) for q in P_]
     for u, k in L: c, d = _bez(Q, u), unit(_bez(Q, u + .02) - _bez(Q, u - .02)); f = unit(A(0, -1, .1) - d * (A(0, -1, .1) @ d)); m.lock([c - f * .25 - d * .3, c + f * k * 1.1 + d * k * .5, c + f * k * 1.2 + d * k * 2.6], k * .75, k * .6, tuple(np.cross(f, d)), ['Rock', 'RockL'], 'FinAL1' if P_[0][1] < -3 and u < .42 else 'FinAL2' if P_[0][1] < -3 else 'FinBL1' if u < .42 else 'FinBL2', 'plates', n=3, sides=5, w0=.9, peak=.1, border=[.6])
