@@ -169,6 +169,7 @@ local function drive(dt: number, s: Sim.State)
 end
 
 local bail = 0 -- сколько ещё ждём, когда сани сядут на дорогу: спрыгнуть решили в прыжке
+local offered = false -- кнопка «спрыгнуть» на экране
 local coast = 0 -- сколько сани проехали на экране друга, когда лента каюра оборвалась
 local handed = false -- в этом кадре упряжка коснулась земли после смены мест
 local takeover: number? = nil -- тот, кто рулил, вышел: с этого куска ленту пишу я
@@ -516,6 +517,7 @@ local function stop()
 		party = nil
 	end
 	Rescue.clear()
+	offered = false
 	Hud.bail(false)
 	Hud.skip(false)
 	Arrive.stop()
@@ -781,12 +783,15 @@ local function caught()
 end
 
 -- Каюр спрыгивает сам. Можно, пока дорога впереди ровная: сцена не ложится на горку, ворота, великана и чужие сцены.
-local function canBail(s: Sim.State): boolean
-	local far = s.d + 3 * s.v + 60
+-- lead: на столько секунд вперёд дорога должна оставаться такой же. Кнопка появляется, только если её успеют нажать дважды, иначе она пропадала из-под пальца перед горкой или великаном.
+local LEAD = 2
+local function canBail(s: Sim.State, lead: number): boolean
+	local far = s.d + (3 + lead) * s.v + 60
 	local next = Zones.list[s.zone + 1]
 	return phase == "ride" and not s.intro and not PairView.watching() and not Hop.on() and not s.swap and not Swap.on()
 		and s.d - s.from > 120 and tail <= 0 and not glide and not gate and not opening and not Arrive.on and (enterAt < 0 or clock - enterAt > 4)
 		and not (next and next.start < far) and not (s.stop and s.stop < far) and not Hills.over(s.d, far) and not Track.forkOver(s.seed, s.d, far) and not Giants.busy(2) and not Giants.shown()
+		and (lead == 0 or not Track.giantAt(Track.giantsOf(s.seed), s.d, s.d + (2 + lead) * s.v))
 end
 Hud.bail_ = function()
 	bail = 1.5
@@ -1466,7 +1471,7 @@ function RunView.update(dt: number)
 		dt *= PairView.slow()
 		input.revive, saved = saved, false
 		bail -= real
-		input.quit = bail > 0 and s.y <= 0 and canBail(s)
+		input.quit = bail > 0 and s.y <= 0 and canBail(s, 0)
 		if input.quit and theirs() then
 			-- Сани не мои: спрыгиваю один, а поводья подхватывает хозяин.
 			send()
@@ -1637,7 +1642,8 @@ function RunView.update(dt: number)
 		end
 	end
 	Teach.update(real, s, phase == "ride" and not glide and not s.caught, PairView.watching(), party.front)
-	Hud.bail(canBail(s))
+	offered = canBail(s, if offered then 0 else LEAD)
+	Hud.bail(offered)
 	Trace.update(dt, party, s.zone, s.air)
 	frost(dt, s, phase == "ride" and not Guard.halt and PairView.still())
 	camera(dt, s)
