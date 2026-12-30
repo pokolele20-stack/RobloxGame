@@ -153,7 +153,7 @@ local function ball(k: any, r: number, skip: string?): Ball
 			return false, CFrame.identity, Vector3.one
 		end
 		if all == 0 then
-			pin = seen.size.Y < 0.8
+			pin = seen.size.Y < 0.8 and seen.p.Y < r * seen.size.Y + 0.3 -- на снегу, а не сплющен ударом в воздухе
 		end
 		all += dt
 		if k.info.pet.hold then

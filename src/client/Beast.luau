@@ -2233,7 +2233,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		end
 	end
 	if act and act.muzzle then
-		a.plain = if act.face then 0 else min(1, (a.plain or 1) + 2 * dt)
+		a.plain = if act.face or tau then 0 else min(1, (a.plain or 1) + 2 * dt)
 	end
 	if act and act.muzzle and not a.shape and (a.prop or not act.face) then -- двор, простая сцена и покой: взгляд на вещь или рытьё опускали в снег всю голову, с гривой и челюстью. Шея и голова выпрямляются ровно настолько, чтобы она легла на снег
 		local high = floor:VectorToObjectSpace(Vector3.yAxis)
