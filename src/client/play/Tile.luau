@@ -58,7 +58,7 @@ local function plate(k: any): any
 end
 -- Клюв у всех разный: пока голова уходит под снег, цель поднимается ровно на столько.
 local function raised(k: any): { number }
-	local up, seen = { 0 }, nil :: number?
+	local up, seen = { k.h * (if k.s == "phoenix" then 0.16 elseif k.s == "prism_mantis" then 0.2 else 0) }, nil :: number?
 	local head, jaw = Touch.skin(k, nil, "^Head"), Touch.skin(k, nil, "^Jaw")
 	local each = k.each
 	k.each = function(t: number)
@@ -364,7 +364,7 @@ local function float(k: any, o: any, t: number): number
 			point, low, reach = name, y, max(0.8, -p.Z * math.cos(dip) + p.Y * sin(dip))
 		end
 	end
-	local down = clamp(HIGH - low, -0.35 * k.h, 2)
+	local down = if k.big then 0.3 - Touch.keel(k, -dip) else clamp(HIGH - low, -0.35 * k.h, 2)
 	local at, old = t, 0
 	local n = 3 + math.floor(k.extra / 0.62)
 	for i = 0, n - 1 do
@@ -377,7 +377,7 @@ local function float(k: any, o: any, t: number): number
 		local hit = at + (if i == 0 then max(0.75, reach / k.body.speed + 0.35) else 0.62)
 		local bow = math.sin(pi * i / 2)
 		k:glide(hit, p.X, down, p.Z, yaw)
-		if not tent and k.s ~= "star_anomalocaris" then -- у этих ниже морды щупальца и хваталки, след тронут они
+		if not tent and not k.big and k.s ~= "star_anomalocaris" and k.s ~= "toxic_angler" then -- у этих ниже морды щупальца и хваталки, след тронут они
 			k:touch(point, hit - 0.35, hit, hit + 0.04, hit + 0.28, spot(k), 1.4)
 		end
 		k:pose(hit - 0.3, hit - 0.02, hit + 0.03, hit + 0.25, { pitch = -dip, tail = 0.6, beat = 0.5, roll = 0.12 * d * bow })

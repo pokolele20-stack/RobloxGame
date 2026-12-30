@@ -1,5 +1,6 @@
 --!strict
 -- Лёг, шлёпнулся, сел, повалялся: туловище по-настоящему на опоре (Touch.lay), ноги разложены вокруг, а не согнуты под ним. a..b ложится, c..d встаёт.
+local Kit = require(script.Parent.Kit)
 local Touch = require(script.Parent.Touch)
 local V3 = Vector3.new
 local max, sin, clamp = math.max, math.sin, math.clamp
@@ -72,15 +73,25 @@ function Lie.flop(k: any, a: number, b: number, c: number, d: number, back: bool
 		return if under then 0 else flat(l, y) * (if l.front and not back then -1 else 1)
 	end)
 end
--- На спину через бок side и дрыгает лапами.
+-- На спину через бок side: разомлел, корпус качается с боку на бок, ноги болтаются каждая сама по себе. Последний качок сильнее, с него и перекатывается на лапы.
+Lie.SWAY = 5.2
 function Lie.back(k: any, a: number, b: number, c: number, d: number, side: number)
 	local body = k.rig.nodes[k.rig.index.Body].home
 	Touch.lay(k, a, b, c, d, function(t: number): Vector3
-		return V3(0, 0, side * (3 + 0.22 * sin(13 * (t - a)) * clamp((t - b) * 5, 0, 1) * clamp((c - t) * 5, 0, 1)))
+		local w = clamp((t - b) * 3, 0, 1) * clamp((c - t) * 4, 0, 1)
+		local last = Kit.hill(t, c - 0.6, c - 0.32, c - 0.2, c + 0.1)
+		return V3(0.06 * w * sin(3.1 * (t - b)), 0, side * (3 + 0.42 * w * (1 - last) * sin(Lie.SWAY * (t - b)) + 0.5 * last))
 	end, function(l: any, t: number, _: number, now: CFrame): Vector3?
-		local w = 15 * (t - a) + (if (l.side > 0) == l.front then 0 else math.pi)
-		return now * (V3(l.a.X, 0, l.a.Z):Lerp(V3(l.a.X, body.Y, l.a.Z), 0.3) + V3(0, 0.1 * k.len * sin(w), 0.22 * k.len * sin(w)))
-	end, nil, "ball")
+		-- Согнуты и раскинуты: у каждой свой ритм, передние лениво гребут, задние подёргиваются.
+		local n = (if l.front then 0 else 2) + (if l.side > 0 then 0 else 1)
+		local w = (3.4 + 0.9 * n) * (t - a) + 1.9 * n
+		local kick = max(0, sin(1.7 * (t - a) + 2.3 * n)) ^ 3 * sin(17 * (t - a))
+		local out = l.side * (0.34 + 0.16 * sin(0.8 * w + n)) * k.len
+		local along = (if l.front then -0.12 else 0.2) * k.len + 0.3 * k.len * sin(w) + 0.14 * k.len * kick
+		return now * (V3(l.a.X, 0, l.a.Z):Lerp(V3(l.a.X, body.Y, l.a.Z), 0.34 + 0.13 * sin(1.3 * w + 2 * n)) + V3(out, 0, along))
+	end, function(l: any, t: number): number
+		return 0.5 * sin(4.3 * t + 2 * l.side + (if l.front then 1 else 0)) -- кисти висят
+	end, "ball")
 	-- Переваливается с толчка: ногам нижнего бока нужно место, иначе они уходят в снег.
 	local before = k.over
 	k.over = function(t: number, p: any)

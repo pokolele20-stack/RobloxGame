@@ -218,7 +218,7 @@ function WALK.low(k, o, l, t)
 	local a = t + 0.08
 	local turn = 0.5 + (if k.big then 0.032 else 0.015) * k.h
 	local b = a + turn
-	local c = max(b + 1, k.full - Lanes.REST - 0.6 - (if k.s == "crystal_dimetrodon" then 0.45 else turn)) -- валяется всё дело, на то, чтобы встать и отряхнуться, 0,6 с
+	local c = max(b + 1, k.full - Lanes.REST - 0.78 - (if k.s == "crystal_dimetrodon" then 0.45 else turn)) -- валяется всё дело, на то, чтобы отряхнуться, 0,8 с
 	local d = k.dir
 	local sail = k.s == "crystal_dimetrodon" -- с парусом на спину не лечь: трётся животом
 	k:pose(t - 0.1, a, a + 0.1, a + 0.3, { neck = -0.2, lift = -0.06, tail = 0.4 })
@@ -236,9 +236,9 @@ function WALK.low(k, o, l, t)
 			return now > a and now < c + 0.4
 		end
 	end
-	k:pose(a + 0.1, b, c, c + 0.3, { neck = if sail then 0.15 else -0.35, jaw = -0.5, ears = 0.5, tail = -0.3 })
+	k:pose(a + 0.1, b, c, c + 0.3, { neck = if sail then 0.15 else 0.5, head = if sail then 0 else 0.35, jaw = if sail then -0.5 else -0.9, ears = 0.5, tail = -0.3 })
 	k:curve(b, c, "whip", function(now: number): number
-		return 0.8 * sin(13 * (now - a) - 0.8) * hill(now, b, b + 0.15, c - 0.15, c)
+		return (if sail then 0.8 * sin(13 * (now - a) - 0.8) else -1.3 * d * sin(Lie.SWAY * (now - b) - 0.5)) * hill(now, b, b + 0.15, c - 0.15, c)
 	end)
 	local r = V3(-l.d.Z, 0, l.d.X)
 	for i = 0, math.floor((c - b) / 0.24) - 1 do
@@ -249,14 +249,14 @@ function WALK.low(k, o, l, t)
 	end
 	k:cue(b - 0.05, "thud", 0.5)
 	local up = c + (if sail then 0.45 else turn)
-	k:wait(up + 0.6) -- встал и отряхнулся от носа до хвоста
-	for name, q in { roll = { 0.26, 0 }, chestY = { 0.26, 0.6 }, tilt = { 0.55, -0.6 }, whip = { 1.3, 1.4 } } do
-		k:curve(up - 0.12, up + 0.6, name, function(now: number): number
-			return q[1] * sin(26 * (now - up) - q[2]) * hill(now, up - 0.12, up + 0.05, up + 0.35, up + 0.6)
+	k:wait(up + 0.78) -- встал и отряхнулся от носа до хвоста
+	for name, q in { neck = { 0.12, -1.6 }, look = { 0.5, -1.1 }, tilt = { 0.7, -1 }, chestY = { 0.34, -0.4 }, roll = { 0.3, 0.3 }, whip = { 1.6, 1.5 } } do
+		k:curve(up - 0.12, up + 0.8, name, function(now: number): number
+			return q[1] * sin(17 * (now - up) - q[2]) * hill(now, up - 0.12 + 0.05 * (q[2] + 1), up + 0.1 + 0.05 * (q[2] + 1), up + 0.5, up + 0.78)
 		end)
 	end
 	Touch.burst(k, up + 0.1, V3(0, 0.5 * k.h, 0), "snow", 12, 1.2)
-	return up + 0.6
+	return up + 0.78
 end
 -- Парящие: низко и плавно, как шлейф, в конце поворот вокруг себя и поклон.
 local function float(k: any, o: any, l: Lane, t: number): number
@@ -293,6 +293,7 @@ local function float(k: any, o: any, l: Lane, t: number): number
 end
 -- Большой: ковёр ему как коврик у двери, вытирает ноги. Шаркает раз, два, три одной, потом другой, и притопнул.
 local function wipe(k: any, o: any, t: number): number
+	t = if k.big then 0.12 else t
 	k:wait(t)
 	local at = t + 0.05
 	local len = k.len
@@ -376,7 +377,7 @@ local function lion(k: any, o: any, l: Lane): number
 	local x, z = l.at(l.hi)
 	local p = Lanes.body(k, x, z, yaw)
 	local up = 1.6 + 0.05 * k.h
-	local spin = 0.56 * (0.25 + pi * max(0.36, 0.8 / k.body.whirl))
+	local spin = 0.58 * (0.25 + pi * max(0.36, 0.8 / k.body.whirl))
 	local time = clamp(k.full - Lanes.REST - a - 1.3 - spin - fly(k, up) - 0.1, 2.4, 4.4)
 	local n = max(6, 2 * math.round(time / 0.8)) -- чётное: каждая передняя поднимается поровну
 	local b = a + time
@@ -406,7 +407,7 @@ local function lion(k: any, o: any, l: Lane): number
 	o.salute(open + 0.08, l, 1.8)
 	-- Поклон до земли: передние лапы вперёд, грудь вниз.
 	local bow, low, rise, done = b + 0.05, b + 0.38, b + 0.95, b + 1.25
-	k:pose(bow, low, rise, done, { pitch = -0.42, hinge = 1, neck = -0.3, tail = 1.2, lift = -0.05 })
+	k:pose(bow, low, rise, done, { pitch = -0.6, hinge = 1, neck = -0.2, chest = -0.15, tail = 1.3, lift = -0.06 })
 	for _, side in { d, -d } do
 		local leg = k:front(side)
 		local function out(now: number): Vector3
@@ -423,7 +424,8 @@ local function lion(k: any, o: any, l: Lane): number
 	local e = done + spin -- тело доворачивает раньше, чем отпускает k:spin
 	k:last()[1] = e
 	k:pose(done + 0.1, done + 0.4, e, e + 0.4, { neck = 0.26, chest = 0.1, tail = 1.1, shut = 0.5 })
-	return k:leap(e + 0.02, 0, 0, 0, up, 2 * pi * d)
+	k.body.sink *= 0.45 -- присел в конце разворота, прыгает сразу
+	return k:leap(e - 0.05, 0, 0, 0, up, 2 * pi * d)
 end
 return {
 	carpet = Bow.hurry(function(k: any): any

@@ -293,6 +293,7 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 	-- Клубок и парящий на боку: форму прошлого кадра поворачиваем так, как туловище стоит сейчас, и находим её низ.
 	local shape: { Vector3 }, hip, turned = {}, 0, CFrame.identity
 	local stiff = if k.big then 420 else 900
+	local late: { number }? = nil -- вошёл посреди дела: первый кадр без шкуры, дальше место подходит к найденному плавно
 	local soft: { number }? = nil -- ход вверх и вниз сглажен пружиной: гранёный клубок не дёргается
 	local drop: (number, number, boolean?) -> number
 	if skin == "ball" then
@@ -343,7 +344,9 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 	end
 	function drop(t: number, w: number, hard: boolean?): number -- на сколько сдвинуть место, чтобы туловище легло
 		if #shape == 0 then
-			return ((deep or 0) - low(turn(t) * w)) * w
+			local guess = ((deep or 0) - low(turn(t) * w)) * w
+			late = if skin == "ball" and w > 0 then { t, guess } else nil
+			return guess
 		end
 		local m, y = turned * spin(turn(t) * w), 1e9
 		for _, p in shape do
@@ -353,9 +356,12 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 		if hard or not soft then
 			return to
 		end
+		if late and t < late[1] + 0.5 then
+			return late[2] + (to - late[2]) * Kit.ease((t - late[1]) / 0.5)
+		end
 		local s = soft :: { number }
 		local own = s[1] + s[2] * clamp(t - s[3], 0, 0.05) -- пружина шагнула в прошлом кадре, а нужно место в этом
-		return to + (own - to) * min(1, 4 * w) -- к концу поправка сходит на нет, иначе последний кадр скачет
+		return to + (own - to) * (if t < c then 1 else min(1, 4 * w)) -- к концу поправка сходит на нет, иначе последний кадр скачет
 	end
 	-- Стопы: по шкуре прошлого кадра видно, что ушло в опору. Стопа приподнимается, бедро поднимает туловище.
 	local heave, sole = 0, {} :: { [string]: number }

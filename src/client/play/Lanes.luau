@@ -44,17 +44,17 @@ function Lanes.find(k: any, half: number, short: boolean?, over: number?): Lane?
 	return best
 end
 -- Сцена кончается за REST до конца дела: стоять после главного нечего.
-Lanes.REST = 0.55
+Lanes.REST = 0.4
 function Lanes.finish(k: any, stop: number)
 	k:finish(stop + 0.02)
-	k.ended = min(k.ended, stop + 0.5)
+	k.ended = min(k.ended, stop + Lanes.REST)
 end
 -- Главный миг длится столько, сколько дело: сцену собирают, смотрят, сколько осталось, и собирают снова с k.extra лишних секунд на повторы.
 function Lanes.fit(build: (any) -> any): (any) -> any
 	return function(k: any): any
 		k.extra = 0
 		local scene = build(k)
-		local left = k.full - Lanes.REST - ((k.ended or 0) - 0.5)
+		local left = k.full - Lanes.REST - ((k.ended or 0) - Lanes.REST)
 		if not scene or left < 0.3 or (k.hurry or 0) > 0 then
 			return scene
 		end

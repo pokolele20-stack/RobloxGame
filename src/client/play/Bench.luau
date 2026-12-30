@@ -206,6 +206,34 @@ local function nuzzle(k: any, o: any, t: number, side: number): number
 	else
 		a = k:go(t, gx, gz, yaw, 0.9)
 	end
+	if k.big then -- голова тяжелее скамейки: бух, она сплющилась и машет лапами. Поднял, осмотрел с одного бока, и ещё раз
+		local first = a + 0.45 + 0.03 * k.h
+		local n = 2 + math.floor(k.extra / 1.7)
+		local each = 1.7 + (k.extra % 1.7) / n
+		for i = 0, n - 1 do
+			local s = if i % 2 == 0 then d else -d
+			local hit = first + each * i
+			local up = hit + 0.55 * each
+			k:touch(point, hit - 0.45, hit, up, up + 0.4, function(now: number): Vector3
+				return V3(goal.X, goal.Y * (1 - 0.42 * hill(now, hit - 0.03, hit + 0.1, up, up + 0.12)) + 0.05, goal.Z)
+			end, 0.9)
+			o.squash(hit, up, 0.42)
+			table.insert(o.waves, { hit + 0.05, up + 0.05 })
+			k:cue(hit, "thud", 1)
+			k:snow(hit, V3(goal.X, 0, goal.Z), 1.2 + 0.05 * k.h, 0.8)
+			k:pose(hit - 0.5, hit - 0.25, hit - 0.15, hit, { neck = 0.3, tail = 0.6 })
+			k:pose(hit, hit + 0.1, up - 0.1, up + 0.15, { lift = -0.05, pitch = -0.06, shut = 1, ears = -0.6, tail = 1 })
+			k:curve(hit + 0.1, up, "tilt", function(now: number): number
+				return 0.22 * sin(9 * (now - hit)) * hill(now, hit + 0.1, hit + 0.3, up - 0.15, up)
+			end)
+			k:curve(hit + 0.1, up, "whip", function(now: number): number
+				return sin(9 * (now - hit)) * hill(now, hit + 0.1, hit + 0.3, up - 0.15, up)
+			end)
+			k:pose(up + 0.05, up + 0.3, up + 0.5, up + 0.7, { neck = 0.2, look = 0.5 * s, tilt = 0.5 * s, ears = 0.8, roll = 0.08 * s })
+			k:cue(up + 0.1, "yip", 0.5)
+		end
+		return home(k, first + each * n - 0.25)
+	end
 	local on = a + 0.4 + (if k.big then 0.03 * k.h else 0) -- большой голове дальше ехать
 	local c = on + 1.6 + k.extra
 	if low and not k.air then
@@ -228,7 +256,10 @@ local function nuzzle(k: any, o: any, t: number, side: number): number
 	table.insert(o.pats, { from, to, if side == 0 then d else side, if side == 0 then 1.9 else 1.35, if side == 0 then 0.55 else 0.25 })
 	k:pose(on, on + 0.35, c - 0.15, c + 0.2, { shut = 1, ears = -0.5, jaw = -0.25, tail = 0.8, tilt = 0.18 * d })
 	k:curve(from, to, "tilt", function(now: number): number
-		return 0.12 * sin(17 * (now - from)) * hill(now, from, from + 0.3, to - 0.25, to)
+		return 0.2 * sin(11 * (now - from)) * hill(now, from, from + 0.3, to - 0.25, to)
+	end)
+	k:curve(from, to, "slide", function(now: number): number -- трётся всем телом
+		return 0.035 * sin(5.5 * (now - from)) * hill(now, from, from + 0.3, to - 0.25, to)
 	end)
 	k:curve(from, to, "whip", function(now: number): number
 		return 0.9 * sin(9 * (now - from)) * hill(now, from, from + 0.3, to - 0.25, to)
