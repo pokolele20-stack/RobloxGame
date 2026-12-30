@@ -303,6 +303,12 @@ local function encore(k: any)
 	local len, h = clamp(room - 0.2, 0.7, 3), k.h
 	local times = max(1, math.round(len / 1.3))
 	k:look(e, "owner", 0.95)
+	if k.more then -- сцена сама знает, чем занять остаток: движение от того же дела
+		k.more(e, e + len)
+		k.ended = e + len
+		k:wait(max(k.ended, k.long))
+		return
+	end
 	if k.air or #k.legs == 0 then -- парящий: вздымается и ныряет обратно, заложив бок
 		s[1] = min(s[1], e)
 		for i = 1, times do
@@ -364,7 +370,7 @@ end
 -- Лишнее время Kit отдаёт началу (lead). Стоять и смотреть его скучно: обнюхивает вещь понизу, вытягивается к верхушке, склоняет голову, ведёт ухом, переминается.
 local function eye(k: any)
 	local lead = k.lead
-	if lead < 0.45 then
+	if lead < 0.45 or k.eager then -- eager: сцена заняла начало сама
 		return
 	end
 	local n = math.max(1, math.floor(lead / 0.62 + 0.5))
