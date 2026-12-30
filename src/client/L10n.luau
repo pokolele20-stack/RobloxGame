@@ -441,6 +441,7 @@ local TEXT: { [string]: { string } } = {
 	hint_nitro = { "Boost is ready", "Рывок готов" },
 	hint_nest = { "Your egg is ready", "Яйцо готово" },
 	potions = { "Potions", "Зелья" },
+	starter = { "Starter", "Набор" },
 	potion_stop = { "Time stops when you leave the game", "Выйдешь из игры, и время встанет" },
 	st_potion_speed = { "Speed grows ×2 for 15 min", "Скорость растёт ×2, 15 мин" },
 	st_potion_coins = { "Coins ×2 for 15 min", "Монеты ×2, 15 мин" },
