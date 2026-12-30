@@ -24,13 +24,14 @@ if arg[1] == "cost" then -- сколько стоит сборка и кадр �
 	for i = 1, 300 do Animator.step(rig, 1 / 60, CFrame.new(0, 0, -i), "run", 60) end
 	error("COST " .. table.concat(out, " | ") .. string.format(" | все пять %.3f | живой хранитель %.3f", all, (os.clock() - t0) / 300 * 1000))
 end
--- tape: весь круг сцены по кадру в 1/30 с, как его ставит окно. Первая строка полная, дальше только то, что сдвинулось. Рисует и меряет tools/ui/duofilm.mjs.
+-- tape: весь круг сцены по кадру в 1/30 с, как его ставит окно. Первая строка полная, дальше только то, что сдвинулось. С третьим словом first: начало первого показа, без волны. Рисует и меряет tools/ui/duofilm.mjs.
 if arg[1] == "tape" then
 	local view, last, tape = Instance.new("ViewportFrame"), {}, {}
 	view.Parent = env.gui
 	local film = Film.new(arg[2], view)
-	for i = 0, film.long - 1 do
-		film:step(i / 30)
+	local first = arg[3] == "first"
+	for i = 0, if first then 9 else film.long - 1 do
+		film:step((if first then i else i + film.long) / 30 + 1e-6)
 		local list, row = {}, { n = i, d = {} :: { [string]: any } }
 		dumpParts(view, list)
 		for k, p in list do
