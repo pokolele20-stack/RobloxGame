@@ -1680,7 +1680,8 @@ local function tuck(yard: Yard, pet: Pet, raw: { [string]: Vector3 }, dt: number
 			local later = at * CFrame.Angles(0, spin * lead, 0)
 			for _, chain in state.chains do
 				local root = nodes[chain[1]].world.Position
-				local lift = later * CFrame.new(pet.at:PointToObjectSpace(root)) * CFrame.Angles(a - state.x, 0, 0) * pet.at.Rotation:Inverse()
+				local under: Vector3 = pet.at:PointToObjectSpace(root)
+				local lift = later * CFrame.new(under) * CFrame.Angles(a - state.x, 0, 0) * pet.at.Rotation:Inverse()
 				local last, step = root, Vector3.zero
 				for n = 2, #chain + 1 do
 					local p = if chain[n] then nodes[chain[n]].world.Position else last + 1.2 * step
