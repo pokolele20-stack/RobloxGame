@@ -549,8 +549,8 @@ local function buildCamp()
 	Ui.rays(starter.frame, UDim2.fromScale(0.5, 0.45), 0.22)
 	PetIcon.pet(starter.frame, Packs.byKey.StarterPack.pet, "normal", UDim2.fromScale(0.5, 0.26), UDim2.fromOffset(160, 160))
 	local price = Ui.panel(starter.frame, UDim2.new(0.5, 0, 1, 6), UDim2.fromOffset(188, 46), C.yellow, V2(0.5, 1))
-	Ui.text(price, L.name(Products.products.StarterPack), UDim2.fromOffset(12, 0), UDim2.new(1, -24, 1, -5), Ui.fitpx(L.name(Products.products.StarterPack), 104, 19, true), { align = LEFT, color = Ui.INK })
-	refs.starterPrice = Ui.text(price, "", UDim2.fromOffset(12, 0), UDim2.new(1, -24, 1, -5), 19, { align = RIGHT, color = Ui.INK })
+	Ui.text(price, L.t("starter"), UDim2.fromOffset(12, 0), UDim2.new(1, -24, 1, -5), Ui.fitpx(L.t("starter"), 92, 26, true), { align = LEFT, color = Ui.INK })
+	refs.starterPrice = Ui.text(price, "", UDim2.fromOffset(12, 0), UDim2.new(1, -24, 1, -5), 24, { align = RIGHT, color = Ui.INK })
 	refs.starter = starter
 	closer(starter.frame, "CloseStarter", UDim2.new(1, -4, 0, 4), function()
 		shut = true
@@ -685,6 +685,7 @@ function Hud.init()
 	State.changed:Connect(Hud.refresh)
 end
 
+Hud.refs = refs -- ПРОБА раскладок, убрать
 -- Кнопка меню или «Старт»: на неё показывает обучение.
 function Hud.sign(id: string): GuiObject?
 	return refs["button_" .. id]
@@ -697,7 +698,7 @@ function Hud.guide(on: boolean)
 	Hud.quiet(quiet)
 end
 -- Зелья и набор справа внизу. На телефоне там кнопка прыжка Roblox: набор или зелья встают слева от неё.
--- Места сбоку нет или его занял набор: зелья слева от списка игроков.
+-- На компьютере места сбоку нет: зелья слева от списка игроков.
 local function place()
 	local starter, potions = refs.starter.frame, refs.potions.frame
 	local high = UDim2.new(1, -372, 0, 290)
@@ -707,7 +708,11 @@ local function place()
 		local jump = touch and touch:FindFirstChild("JumpButton", true) :: GuiObject?
 		left = if jump and jump.AbsoluteSize.X > 0 then (camp.AbsolutePosition.X + camp.AbsoluteSize.X - jump.AbsolutePosition.X) * k + 14 else 110 * k
 		starter.Position = UDim2.new(1, -left, 1, -24)
-		potions.Position = if starter.Visible then high else starter.Position
+		-- Всё стоит в нижнем ряду, вид на дорогу свободен. Между «Стартом» и набором зелья не влезли (узкий телефон): над «Стартом», сбоку.
+		local both = starter.Visible
+		local fits = camp.Size.X.Scale * Env.view().X / 2 - left - 172 - 14 - 152 > 166
+		potions.Position = if not both then starter.Position elseif fits then UDim2.new(1, -left - 186, 1, -24) else UDim2.new(1, -336, 1, -190)
+		refs.snowCamp.b.frame.Position = if both and fits then UDim2.new(1, -left - 212, 1, -152) else UDim2.new(0.5, 160, 1, -24)
 		return
 	end
 	local narrow = camp.Size.X.Scale * Env.view().X < 1270
