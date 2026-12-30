@@ -59,7 +59,7 @@ end
 -- Готовые движения. u от 0 до 1, k сила, dir сторона (1 вправо от зверя, -1 влево). p: каналы, к которым прибавлять. leg: доля ноги в росте.
 -- hit: на какой доле удар о землю, по ней сцена ставит пыль и звук (e:act возвращает эту секунду).
 ---------------------------------------------------------------------------
-type Lib = { hit: number?, run: (p: { [string]: number }, u: number, k: number, dir: number, leg: number, foot: (string, number, number, number) -> ()) -> () }
+type Lib = { hit: number?, run: (p: { [string]: number }, u: number, k: number, dir: number, leg: number, foot: (string, number, number, number) -> (), rate: number) -> () }
 local MOVE: { [string]: Lib } = {
 	-- Сжался и замер: морда вниз, взгляд вперёд, хвост и загривок вверх.
 	crouch = { run = function(p, u, k, _, leg)
@@ -164,9 +164,9 @@ local MOVE: { [string]: Lib } = {
 		end
 	end },
 	-- Отряхнулся: волна от носа к хвосту.
-	shake = { run = function(p, u, k, dir)
+	shake = { run = function(p, u, k, dir, _, _, rate)
 		local head, body, tail = hill(u, 0, 0.12, 0.45, 0.62) * k, hill(u, 0.16, 0.3, 0.62, 0.8) * k, hill(u, 0.35, 0.5, 0.8, 1) * k
-		local w = u * 58 * dir
+		local w = u * rate * dir
 		p.tilt += 0.6 * head * sin(w)
 		p.look += 0.3 * head * sin(w + 0.8)
 		p.neck -= 0.22 * head
@@ -486,7 +486,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 	for _, m in a.moves do
 		local u = (a.t - m.at) / m.time
 		if u > 0 and u < 1 then
-			MOVE[m.name].run(p, u, m.k, m.dir, leg, lift)
+			MOVE[m.name].run(p, u, m.k, m.dir, leg, lift, if a.soft then min(58, m.time * clamp(46 - 1.2 * h, 26, 42)) else 58) -- двор: чем больше зверь, тем реже трясётся; чаще семи раз в секунду телефон не покажет, а зарябит
 		end
 	end
 	read(a, p, lift)

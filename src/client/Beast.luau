@@ -200,7 +200,7 @@ local function sort(rig: any): any
 		for _, x in list do
 			if x.depth >= (from or 0) then
 				local own = w * big / (1 + 0.16 * x.depth)
-				table.insert(soft, { p = x, name = x.name, dir = x.dir, mass = x.dir:Dot(x.dir) + 0.6, deep = x.depth > 0, ww = own * own, zz = 2 * z * own, g = g, x = ZERO, v = ZERO, acc = nil :: Vector3?, up = nil, wing = false })
+				table.insert(soft, { p = x, name = x.name, dir = x.dir, mass = x.dir:Dot(x.dir) + 0.6, deep = x.depth > 0, ww = own * own, zz = 2 * z * own, g = g, x = ZERO, v = ZERO, acc = nil :: Vector3?, up = nil, wing = false, ear = false })
 			end
 		end
 	end
@@ -217,6 +217,11 @@ local function sort(rig: any): any
 		s.wing = s.p.name and string.sub(s.p.name, 1, 4) == "Wing"
 	end
 	spring(kind.Other, 12, 0.26, 0.45)
+	for _, x in kind.Ear do
+		for _, s in soft do
+			s.ear = s.ear or s.p == x
+		end
+	end
 	local at: { [number]: any } = {}
 	for _, s in soft do
 		at[s.p.i] = s
@@ -555,6 +560,7 @@ local HANDS = {
 	{ key = "R", slam = "slamR", tent = { "TentBR", "TentBR2" }, one = "ArmR1", two = "ArmR2", out = 0.18 },
 }
 local MOST, LIMIT, BENT = Vector3.one * 120 :: any, Vector3.one * 900 :: any, Vector3.one * 1.3 :: any -- пределы пружин: толчок, ускорение, угол
+local EAR = Vector3.one * 11 :: any
 local JUMPS = { "pitch", "chest", "neck", "head", "tail" }
 local NONE: { [string]: number } = {}
 
@@ -1410,6 +1416,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			acc = vector.clamp(acc, -LIMIT, LIMIT)
 			s.acc = acc
 			v += acc * sd
+			if act and s.ear then -- длинное ухо в сцене машет, но не щёлкает из края в край
+				v = vector.clamp(v, -EAR, EAR)
+			end
 			s.v = v
 			s.x = vector.clamp(was + v * sd :: any, -BENT, BENT)
 		end
