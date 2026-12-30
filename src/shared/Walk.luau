@@ -1689,6 +1689,7 @@ end
 local function alone(S: State, g: Goal): number
 	return if g.t then S.t - (S.went[`{g.t.cx},{g.t.cz}`] or S.born) else 0
 end
+local LAX: { [string]: boolean } = { astral_leviathan = true, toxic_angler = true } -- этим мало где влезает полная сцена: простая лучше пустого двора
 -- Не займёт ли место, нужное соседу для сцены у любимой вещи.
 local function spoils(S: State, a: Pet, x: number, z: number, w: number, t: Decor.Thing): boolean
 	local own = Walk.turf(a.s, a.k, x, z, w, t)
@@ -1761,7 +1762,7 @@ local function choices(S: State, a: Pet, need: number, cost: { number }, F: Fiel
 			local side = if r() < 0.25 then r(4) - 1 else floor(atan2(a.qx - o.x, a.qz - o.z) / (pi / 2) + 0.5) % 4 -- чаще с той стороны, откуда идёт
 			local turns, flat = Walk.sides(t, side)
 			local good: { Goal }, poor: { Goal } = {}, {} -- poor: встать есть где с запасом на наклон, а сцена не влезает: просто посмотрит
-			local way0 = way(o.x, o.z)
+			local way0, soon = way(o.x, o.z), false
 			for i = 1, #turns + 2 * #flat do -- последними края прямых сторон
 				local n = i - #turns
 				local yaw = turns[i] or flat[(n - 1) % #flat + 1]
@@ -1777,6 +1778,10 @@ local function choices(S: State, a: Pet, need: number, cost: { number }, F: Fiel
 							break
 						end
 					elseif Decor.items[t.id].fan ~= a.s and roomy(F, Reach.of(a.s, "stand", a.k), g.sx, g.sz, g.yaw or 0, t, 0, -0.4) and not spoils(S, a, g.sx, g.sz, g.yaw or 0, t) then
+						if g.whole then -- мешает сосед, это пройдёт
+							g = table.clone(g)
+							g.whole, soon = false, true
+						end
 						table.insert(poor, g)
 					end
 				end
@@ -1786,7 +1791,11 @@ local function choices(S: State, a: Pet, need: number, cost: { number }, F: Fiel
 			if good[1] then
 				local g = table.clone(good[1])
 				g.more = table.move(good, 2, #good, 1, {})
-				table.insert(if ready or alone(S, g) > 90 then goals else later, g)
+				if ready or alone(S, g) > 90 and not soon then
+					table.insert(goals, g)
+				elseif LAX[a.s] or alone(S, g) > 25 then -- смотреть на вещь без сцены часто незачем
+					table.insert(later, g)
+				end
 			end
 		end
 	end

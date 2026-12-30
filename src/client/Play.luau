@@ -181,7 +181,7 @@ local function push(job: Job, till: number)
 	end
 end
 -- dt: длина кадра. На слабом телефоне кадр длиннее и в него помещается больше, а срочная сцена (job.rush: зверь уже у вещи) берёт вчетверо, иначе не успеет.
-local SLICE = 0.0008
+local SLICE = 0.0008 -- за кадр 0,8 мс, в спешке на слабом телефоне до 1,8 (предел 2)
 function Play.work(dt: number, most: number?) -- most: сколько секунд можно занять (прибор)
 	if not queue[1] then
 		return
@@ -191,7 +191,7 @@ function Play.work(dt: number, most: number?) -- most: сколько секун
 		rush = rush or job.rush == true
 	end
 	local slow = math.max(1, 60 * dt)
-	local till = os.clock() + (if most then most elseif rush then SLICE * math.min(4, slow * slow) else SLICE * math.min(2, slow))
+	local till = os.clock() + (if most then most elseif rush then SLICE * math.min(2.2, slow * slow) else SLICE * math.min(2, slow))
 	while queue[1] and os.clock() < till do
 		local first = queue[1]
 		for _, job in queue do
