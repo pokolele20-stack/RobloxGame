@@ -90,7 +90,10 @@ return {
 				return CFrame.identity, V3(1 + 0.6 * s, 1 - s, 1 + 0.6 * s)
 			end)
 			k.floor = function(x: number, z: number): number
-				return if (V3(x, 0, z) - c * V3(1, 0, 1)).Magnitude < 2.2 then TOP else 0
+				return if (k.info.spot:PointToObjectSpace(V3(x, 0, z)) * V3(1, 0, 1) - c * V3(1, 0, 1)).Magnitude < 2.6 then TOP else 0
+			end
+			k.dip = function(_: number, _: number, now: number): number
+				return k:sag(now)
 			end
 			for i, q in k.hops do
 				k:cue(q.at, "thud", 0.4)

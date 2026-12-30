@@ -427,7 +427,7 @@ local function ride(k: any): any?
 	local wide = min(1, 1.9 / max(0.5, k.foot.wide))
 	k:tuck(t, t + k.body.sink, 999, 1000, wide)
 	k.floor = function(px: number, pz: number): number
-		local q = k.thing:Inverse() * V3(px, 0, pz)
+		local q = k.thing:Inverse() * (k.info.spot:Inverse() * V3(px, 0, pz))
 		return if abs(q.X) < 2.6 and abs(q.Z) < 6.4 then TOP else 0
 	end
 	local on = k:leap(t, p.X, p.Z, TOP, 1.6 + 0.08 * h, along)
@@ -663,7 +663,7 @@ local function nap(k: any): any?
 		end
 		local w = hill(now, stuck + 0.6, inside, hit - 0.1, hit)
 		local far = ease((0.5 - z * o.e) / 4)
-		local all = 1.2 * hill(now, hit - 0.35, hit - 0.04, hit, hit + 0.15)
+		local all = 1.9 * hill(now, hit - 0.35, hit - 0.06, hit + 0.04, hit + 0.22)
 		return max(cover(now, z) * (1 + 0.45 * w * (breath(now) - 0.5)), 1.5 * w * far * (1 - breath(now)), all)
 	end)
 	k:curve(inside + 0.3, wake, "pitch", function(now: number): number -- бока ходят, зад поднимается и оседает

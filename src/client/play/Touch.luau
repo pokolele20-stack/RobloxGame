@@ -61,6 +61,24 @@ function Touch.skin(k: any, skip: string?): Skin
 	return { list = out, fresh = fresh }
 end
 
+-- Точки шкуры в покое, в осях зверя. skip: какие кости не считать.
+function Touch.home(k: any, skip: { string }?): { Vector3 }
+	local out = {}
+	for bone, list in hull(k.s) do
+		local i = k.rig.index[bone]
+		for _, q in skip or {} do
+			if string.find(bone, q) then
+				i = nil
+			end
+		end
+		if i then
+			for _, p in list do
+				table.insert(out, k.rig.nodes[i].home + p * k.rig.scale)
+			end
+		end
+	end
+	return out
+end
 -- На сколько отодвинуть шар радиуса r от точки from по направлению dir, чтобы голова в покое его не задевала (рога, чёлка, глаза).
 function Touch.clear(k: any, from: Vector3, dir: Vector3, r: number, most: number): number
 	local far = r
