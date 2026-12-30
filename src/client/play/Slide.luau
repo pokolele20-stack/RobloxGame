@@ -258,10 +258,11 @@ local function glider(k: any): any
 	end
 	local t = k:notice(true) * 0.7
 	local a = k:at(0, 0, 4)
-	local top = over(3) - belly.Y + 0.5
+	local long = if k.s == "crystal_dragon" then 0.27 * k.h else 0 -- тело волной вдвое длиннее горки: круп и голова идут выше, языка касается только грудь
+	local top = over(3) - belly.Y + 0.5 + long
 	k:wait(t)
 	local rise = t + 0.9
-	k:glide(t + 0.45, a.X * 0.3, max(0, top) * 0.6, a.Z * 0.3, yaw * 0.3)
+	k:glide(t + 0.45, a.X * 0.3, max(0, top) * (if long > 0 then 0.9 else 0.6), a.Z * 0.3, yaw * 0.3)
 	k:glide(rise, a.X, max(0, top) + 0.8, a.Z, yaw)
 	k:pose(t, t + 0.3, rise - 0.2, rise, { pitch = 0.22, beat = 0.6, spread = 0.7 })
 	-- Вниз.
@@ -271,13 +272,13 @@ local function glider(k: any): any
 	local low = -99
 	for i, z in list do
 		local p = k:at(0, 0, z - belly.Z * 0)
-		local y = max(-k:room() * 0.7, over(z) - belly.Y + 0.12, low - 0.9) -- с кончика языка сходит плавно, а не падает на снег
+		local y = max(-k:room() * 0.7, over(z) - belly.Y + 0.12 + long, low - (if long > 0 then 0.3 else 0.9)) -- с кончика языка сходит плавно, а не падает на снег
 		low = y
 		last = rise + 0.1 + i * step
 		k:glide(last, p.X, y, p.Z, yaw)
 	end
 	local go, land = rise, last
-	k:pose(go - 0.1, go + 0.25, go + 0.1 + 3.2 * step, land - 0.12, { pitch = -0.42 }) -- к низу выравнивается, челюсть не пашет снег
+	k:pose(go - 0.1, go + 0.25, go + 0.1 + 3.2 * step, land - 0.12, { pitch = if long > 0 then -0.15 else -0.42 }) -- к низу выравнивается, челюсть не пашет снег
 	k:pose(go - 0.1, go + 0.25, land - 0.2, land + 0.05, { fold = 0.5, tail = 0.4, ears = -0.6, jaw = -0.3 })
 	-- Взмыл, на верхушке довернул и домой.
 	local side = if (k.thing:Inverse() * V3()).X < 0 then -1 else 1
@@ -309,7 +310,8 @@ local function glider(k: any): any
 	end
 	k:glide((peak + back) / 2, half.X, high, half.Z, w * 0.4)
 	k:glide(back, 0, 0, 0, 0)
-	k:finish(back - 0.2)
+	k:pose(rise - 0.1, rise + 0.2, back - 0.5, back, { B = { 0.9, 0.3, 0 } }) -- задние лапы поджаты: свисая, они проходили сквозь горку
+	k:finish(back - 0.35)
 	return Bow.done(k)
 end
 
@@ -347,7 +349,8 @@ local function giant(k: any): any
 	k:snow(two + 0.1, k:at(0, 1, -8), 1.6, 1.5)
 	local free
 	if sits then -- язык выстрелил, он отпрянул и плюхнулся задом в снег: сидит, передние в воздухе, смотрит на горку
-		local a, b = two + 0.08, two + 0.5
+		local wait = if how == "paw" then 0.3 else 0
+		local a, b = two + 0.08 + wait, two + 0.5 + wait
 		local horn = k:has("trunk")
 		local up = b + (if horn then 1.25 else 0.95)
 		up += clamp(k.long - 0.95 - (up + 0.45), 0, 1.3) -- лишнее время досиживает: стоять ему нечего
@@ -376,6 +379,9 @@ local function giant(k: any): any
 			end
 			k:pose(from, from + 0.2, from + 0.35, from + 0.7, { neck = -0.22, head = 0.1, ears = 0.5 }) -- вытянул шею к горке
 			k:look(up - 0.1, "owner", 0.8)
+			k:curve(from, till, "pitch", function(now: number): number -- раскачивается на заду
+				return 0.075 * sin(2 * pi * (now - from) / 0.64) * min(1, (now - from) * 5, (till - now) * 5)
+			end)
 		end
 		k:curve(b, up, "roll", function(now: number): number
 			return 0.09 * exp(-3 * (now - b)) * sin(11 * (now - b)) * k.dir

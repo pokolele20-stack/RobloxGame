@@ -982,6 +982,22 @@ local function approach(F: Field, b: Body, o: Box, a: number, need: number, act:
 	return nil
 end
 
+-- С каких сторон подходить к вещи: сперва прямо, потом наискось. У горки только со стороны языка: съехав, он уже почти дома и не обходит её.
+function Walk.sides(t: Decor.Thing, side: number): { number }
+	local list = {}
+	if Decor.items[t.id].front then
+		local look = Decor.at(t).LookVector
+		local a, s = atan2(look.X, look.Z), if side % 2 == 0 then 1 else -1
+		for _, turn in if side < 2 then { s, -s, 0, 2 * s, -2 * s } else { 2 * s, s, 0, -s, -2 * s } do
+			table.insert(list, a + turn * pi / 4)
+		end
+	else
+		for i = 0, 7 do
+			table.insert(list, ((side + i) % 4 + (if i < 4 then 0 else 0.5)) * pi / 2)
+		end
+	end
+	return list
+end
 function Walk.new(list: { Decor.Thing }, seed: number, t: number): State
 	local r = Walk.rng(seed)
 	return { F = Walk.field(Walk.boxes(list)), list = list, pets = {}, r = r, t = t, meetAt = t + 14 + r() * 10, meet = nil, fresh = nil, eager = nil, stat = {}, crowded = {} }
@@ -1224,8 +1240,8 @@ local function choices(S: State, a: Pet, need: number, cost: { number }): { Goal
 			end
 		else
 			local side = r(4) - 1
-			for i = 0, 7 do -- сперва прямо к стороне, потом наискось
-				local g = approach(F, b, o, ((side + i) % 4 + (if i < 4 then 0 else 0.5)) * pi / 2, need, act, 0.35)
+			for _, turn in Walk.sides(t, side) do
+				local g = approach(F, b, o, turn, need, act, 0.35)
 				if g and cost[g.k] < math.huge then
 					table.insert(goals, g)
 					if not fresh then
@@ -1430,7 +1446,7 @@ local function decide(S: State, a: Pet): boolean
 		local t = g.t :: Decor.Thing
 		table.insert(a.last, 1, `{t.cx},{t.cz}`)
 		a.last[4] = nil
-		doing(S, a, g.act, if home then 4 + r() * 2 elseif Decor.items[t.id].fan == a.s then 7 + r() * 4 else 4.5 + r() * 3, g.lx, g.lz, t)
+		doing(S, a, g.act, if home then 4 + r() * 2 elseif Decor.items[t.id].fan == a.s then 7 + r() * 4 else max(Decor.items[t.id].long or 0, 4.5 + r() * 3), g.lx, g.lz, t)
 		count(S, "went")
 		if home then
 			home.seen += 1

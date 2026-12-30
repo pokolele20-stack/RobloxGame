@@ -10,11 +10,11 @@ local FLOOR = 0.45 -- верх снега, как Yard.FLOOR
 -- h: высота; у top это верх, на котором стоят, а tall вместе с краем и мордой: столько надо, чтобы перепрыгнуть.
 -- kind: around обходят, top ходят по верху, inside залезают, under проходят под, roll катится, flat ровная. low можно перепрыгнуть.
 -- cost ящиков, world с какого мира на полке, group цвет карточки, fan кто любит её больше всех, n номер в сохранении: не менять никогда.
-export type Item = { n: number, en: string, ru: string, w: number, d: number, h: number, tall: number?, kind: string, low: boolean?, cost: number, world: number, group: string, fan: string, many: number? }
+export type Item = { n: number, en: string, ru: string, w: number, d: number, h: number, tall: number?, kind: string, low: boolean?, cost: number, world: number, group: string, fan: string, many: number?, front: boolean?, long: number? }
 Decor.items = {
 	snowball = { n = 1, en = "Snow Ball", ru = "Снежный ком", w = 1, d = 1, h = 3.8, kind = "roll", cost = 1, world = 1, group = "play", fan = "frost_jerboa" },
 	drum = { n = 2, en = "Bounce Drum", ru = "Прыг-барабан", w = 3, d = 3, h = 2.6, tall = 3.6, kind = "top", cost = 3, world = 2, group = "play", fan = "grove_tortoise" },
-	slide = { n = 3, en = "Tongue Slide", ru = "Горка-язык", w = 3, d = 5, h = 7, kind = "top", cost = 8, world = 2, group = "play", fan = "snow_markhor" },
+	slide = { n = 3, en = "Tongue Slide", ru = "Горка-язык", w = 3, d = 5, h = 7, kind = "top", cost = 8, world = 2, group = "play", fan = "snow_markhor", front = true, long = 6.2 },
 	tunnel = { n = 4, en = "Sock Tunnel", ru = "Труба-чулок", w = 2, d = 4, h = 6.8, kind = "inside", cost = 3, world = 1, group = "play", fan = "candy_baku" },
 	box = { n = 5, en = "Gift Box", ru = "Коробка с бантом", w = 2, d = 2, h = 5.5, kind = "inside", cost = 1, world = 1, group = "play", fan = "night_panther" },
 	post = { n = 6, en = "Scratch Post", ru = "Столб-чесун", w = 1, d = 1, h = 9.3, kind = "around", cost = 3, world = 1, group = "play", fan = "lava_babirusa" },

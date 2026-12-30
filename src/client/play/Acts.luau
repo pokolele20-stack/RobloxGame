@@ -326,6 +326,24 @@ function Acts.strike(k: any, t: number, goal: Vector3, yaw: number, top: number,
 		local tool = if k.air or k.kind == "low" then "nose" else "brow"
 		local high = goal.Y
 		local x, z = Acts.stand(k, tool, goal, yaw, top)
+		local function on(): boolean -- доехал за ударом, и копыта оказались бы на самой вещи
+			for _, l in k.legs do
+				for _, reach in { 0, 0.4 } do
+					local q = V3(x, 0, z) + look * V3(l.a.X, 0, (if l.front then k.foot.toe else l.a.Z) - 0.8 + reach)
+					if k:top(q.X, q.Z) > 0.25 then
+						return true
+					end
+				end
+			end
+			return false
+		end
+		for _ = 1, if k.air then 0 else 30 do
+			if not on() then
+				break
+			end
+			local q = look * V3(0, 0, 0.2)
+			x, z = x + q.X, z + q.Z
+		end
 		local s = k:last()
 		local wind = Acts.room(k, x, z, yaw, (1.4 + 0.13 * k.h) * (0.5 + 0.5 * power))
 		local p = V3(x, 0, z) + look * V3(0, 0, wind)
