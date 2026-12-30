@@ -381,9 +381,11 @@ function Lucky.tick(self: Egg, dt: number, root: CFrame)
 	end
 end
 
--- Ставит узлы модели. Поза считана от точки на земле в размере лепки.
+-- Ставит узлы модели. Поза считана от точки на земле в размере лепки, а Rig ставит всё, кроме корпуса, от корпуса.
 function Lucky.apply(self: Egg, rig: any)
+	local body = self.pose.Body:Inverse()
 	for name, at in self.pose do
+		at = if name == "Body" then at else body * at
 		local pivot = self.pivots[name] or V(0, 0, 0)
 		local move = at * CF(pivot)
 		rig:shift(name, CF((move.Position - pivot) * rig.scale) * move.Rotation)

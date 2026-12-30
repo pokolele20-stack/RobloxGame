@@ -14,7 +14,7 @@ import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().par
 import lib; _old = getattr(lib, 'kit_export', None); lib.kit_export = lambda K: None
 import kit_eggs as E; lib.kit_export = _old
 from kit_eggs import *
-from split import lid
+from split import lid, pieces, bind
 from mathutils.bvhtree import BVHTree
 
 K = Kit('lucky', E.K.colors); K.look = 'kit_eggs'
@@ -124,6 +124,8 @@ def egg_lucky_lava(m):
 def egg_lucky_shroom(m):
     """В ластах."""
     base(m, E.egg_shroom, lambda t: t[3] == 'hard')
+    for p in pieces(m):     # шов косой и режет шляпку сзади: она вся едет с макушкой
+        if p.g in ('cap', 'gill') or p.g == 'mark' and np.linalg.norm((c := p.P.mean(0) - A(0, 0, LIFT)) - EGG.on(c)) > .4: bind(m, 'Cap', m.bones['Cap'][1], [p])
     for s in (1, -1):
         leg(m, s); b = 'Foot' + side_(s); x = s * ANKLE[0]; sole(m, s, [(.55, .9, .6), (.6, .95, .66), (.42, .45, .5)], (0, .45, .95), ['Lime', 'Lime'])
         T = np.radians([-30, -15, 0, 15, 30]); L = (2.2, 1.95, 2.45, 1.95, 2.2); H = (.12, .3, .16, .3, .12); root = [A(x + .5 * math.sin(t) / .5, -.35, .5 - .1 * abs(i - 2)) for i, t in enumerate(T)]; tip = [A(x + l * math.sin(t), -l * math.cos(t) - .1, h + .02) for t, l, h in zip(T, L, H)]

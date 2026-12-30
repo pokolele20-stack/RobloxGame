@@ -40,6 +40,49 @@ local function play(world, act, see)
 	end
 end
 
+local function pivots(world)
+	return { Body = V(0, 0, 0), Cap = CAP[world], Tail = TAIL[world], LegL = V(-0.95, 2.3, 0), LegR = V(0.95, 2.3, 0), FootL = V(-1.15, 0.55, 0), FootR = V(1.15, 0.55, 0) }
+end
+-- Узлы позы строками: место точки вращения и поворот.
+local function nodes(egg, world)
+	local out, all = {}, pivots(world)
+	for name, at in egg.pose do
+		local p = (at * CFrame.new(all[name])).Position
+		local n = { string.format("%.4f,%.4f,%.4f", p.X, p.Y, p.Z) }
+		for _, x in at.m do table.insert(n, string.format("%.4f", x)) end
+		table.insert(out, string.format('"%s":[%s]', name, table.concat(n, ",")))
+	end
+	return out
+end
+
+if (...) == "rest" then -- как яйцо сидит в гнезде: по этой позе tools/sculpt/shells.py ставит ноги скорлупе
+	PLAN.sit.time = 5
+	local rows = {}
+	for _, world in ORDER do
+		local egg
+		play(world, "sit", function(_, now) egg = now end)
+		local out = nodes(egg, world)
+		table.sort(out)
+		table.insert(rows, string.format('"%s": {%s}', world, table.concat(out, ", ")))
+	end
+	print("{" .. table.concat(rows, ",\n ") .. "}")
+	return
+end
+-- Rig.place в игре ставит узлы от корпуса: поза через apply обязана выйти той же. Отдаёт худшее расхождение.
+local function rigged(egg, world, k)
+	local all, by, worst = pivots(world), {}, 0
+	egg.pivots = all
+	egg:apply({ scale = k, shift = function(_, name, at) by[name] = at end })
+	for name, at in egg.pose do
+		local got = if name == "Body" then by.Body else by.Body * CFrame.new(all[name] * k) * by[name]
+		for _, p in { V(0, 0, 0), V(1, 2, 3) } do
+			local want = (at * (all[name] + p)) * k
+			worst = math.max(worst, (got * (p * k) - want).Magnitude)
+		end
+	end
+	return worst
+end
+
 if (...) == "film" then
 	local COUNT = tonumber((select(2, ...))) or 8 -- второе слово: сколько кадров в действии
 	for _, world in ORDER do
@@ -52,14 +95,7 @@ if (...) == "film" then
 				local want = plan.lead + (if plan.at then plan.at[k + 1] or 9 else k * time / (COUNT - (if act == "sit" then 1 else 0)))
 				if k < COUNT and t >= want - 1e-6 then
 					k += 1
-					local out = {}
-					for name, at in egg.pose do
-						local pivot = ({ Cap = CAP[world], Tail = TAIL[world], LegL = V(-0.95, 2.3, 0), LegR = V(0.95, 2.3, 0), FootL = V(-1.15, 0.55, 0), FootR = V(1.15, 0.55, 0) })[name] or V(0, 0, 0)
-						local p = (at * CFrame.new(pivot)).Position
-						local n = { string.format("%.4f,%.4f,%.4f", p.X, p.Y, p.Z) }
-						for _, x in at.m do table.insert(n, string.format("%.4f", x)) end
-						table.insert(out, string.format('"%s":[%s]', name, table.concat(n, ",")))
-					end
+					local out = nodes(egg, world)
 					table.insert(out, string.format('"t":%.2f,"d":%.3f', t - plan.lead, -root.Position.Z))
 					print(world .. " " .. act .. " {" .. table.concat(out, ",") .. "}")
 				end
@@ -112,3 +148,11 @@ for _, act in ACTS do
 		print(string.format("%-6s %-7s едет %.2f/с  подошва %+.2f (%.2f)  нога %.2f…%.2f  рывок %.2f %-10s  крен %2.0f°  выше %+.2f  низ яйца %.2f  вес мимо опоры %.2f", act, world, slip, low, lowt, short, long, jump, who, lean, high, belly, off))
 	end
 end
+for _, world in ORDER do
+	local bad = 0
+	for _, act in ACTS do
+		play(world, act, function(_, egg) bad = math.max(bad, rigged(egg, world, 1.3)) end)
+	end
+	assert(bad < 1e-3, world .. ": Rig ставит узлы не туда, " .. bad)
+end
+print("Rig: узлы там же, где в позе")
