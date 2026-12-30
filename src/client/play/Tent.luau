@@ -965,6 +965,7 @@ end
 ---------------------------------------------------------------------------
 -- Кругом не обойти (вырос или тесно): поклонился шатру, шатёр поклонился в ответ. Потом танец по дуге
 ---------------------------------------------------------------------------
+local TURN = 0.3 -- насколько ещё доворачивает корпус на краю дуги
 local function court(k: any): any?
 	local o = home(k, false)
 	local c, d = o.c, k.dir
@@ -972,7 +973,7 @@ local function court(k: any): any?
 	local t = k:notice(true)
 	local a = Acts.walk(k, t, x, z, 0.8, 0.8, 0)
 	local function bow(at: number, long: number)
-		k:pose(at, at + 0.55, at + long - 0.45, at + long, { pitch = -0.2, hinge = 1, neck = -0.3, head = -0.12, ears = -0.4, shut = 1, tail = 0.7, spread = 0.6 })
+		k:pose(at, at + 0.55, at + long - 0.45, at + long, { pitch = -0.27, hinge = -1, neck = -0.24, head = -0.12, ears = -0.4, shut = 1, tail = 0.9, spread = 0.6 })
 	end
 	local function answer(at: number, long: number, amp: number)
 		table.insert(o.body.layers, function(now: number): (CFrame, Vector3)
@@ -988,36 +989,60 @@ local function court(k: any): any?
 	answer(a + 0.75, 1.1, 0.24)
 	local s = a + 1.7
 	k:pose(a + 1.2, a + 1.4, a + 1.6, a + 1.9, { neck = 0.2, ears = 0.9, flash = 0.5, tilt = 0.22 * d })
-	-- Обрадовался: пошёл боком по дуге мордой к шатру, шатёр крутится за ним, оба кивают в такт. Обратно, и на дыбы.
+	-- Обрадовался: скачет боком по дуге туда и сюда, шатёр крутится и подпрыгивает. Потом на дыбы.
 	local close = max(s + 1.8, k.long - 2.06)
 	local from = V3(x - c.X, 0, z - c.Z)
-	local function spot(q: number): Vector3
-		return c + A(0, q, 0) * from
+	-- Прыгает боком на треть корпуса в каждую сторону: шагами на столько за танец не успеть, лапы едут.
+	local wide = 0.35 * (k.body.nose + k.body.back)
+	local round = 1 -- 1: по дуге вокруг шатра, 0: прямо вбок, когда корпусу негде развернуться
+	local function spot(q: number): (Vector3, number)
+		if round == 0 then
+			return V3(x + q * wide, 0, z), 0
+		end
+		local w = q * wide / from.Magnitude
+		return c + A(0, w, 0) * from, w + TURN * q
 	end
-	local pace = 0.36 * k.body.speed * (close - s) / from.Magnitude -- столько пройдёт боком за танец, в углах
 	local function free(q: number): boolean
-		return Acts.open(k, spot(0), spot(q), q)
+		local a0 = spot(0)
+		local a1, w1 = spot(q / 2)
+		local a2, w2 = spot(q)
+		return Acts.open(k, a0, a1, w1) and Acts.open(k, a1, a2, w2)
 	end
 	local side, e = 0, close
-	if free(d * pace / 4) and free(-d * pace / 4) then -- в одну сторону, в другую и на место
-		side = d
-		local p, q = spot(d * pace / 4), spot(-d * pace / 4)
-		k:wait(s)
-		table.insert(k.stops, { s + 0.27 * (e - s), p.X, p.Z, y = 0, yaw = d * pace / 4 })
-		table.insert(k.stops, { s + 0.73 * (e - s), q.X, q.Z, y = 0, yaw = -d * pace / 4 })
-		table.insert(k.stops, { e, x, z, y = 0, yaw = 0 })
-	else
-		for _, w in { d, -d } do
-			if side == 0 and free(w * pace / 2) then
-				side = w
-				local p = spot(w * pace / 2)
-				k:wait(s)
-				table.insert(k.stops, { (s + e) / 2, p.X, p.Z, y = 0, yaw = w * pace / 2 })
-				table.insert(k.stops, { e, x, z, y = 0, yaw = 0 })
+	local keys = {}
+	for _, way in { 1, 0 } do
+		if side == 0 then
+			round = way
+			local one, two = free(d), free(-d)
+			if one and two then
+				side, keys = d, { d, 0, -d, 0 }
+			elseif one or two then
+				side = if one then d else -d
+				keys = { side, 0, side, 0 }
 			end
 		end
 	end
-	k.straight = side ~= 0
+	local fly, sink, keep = 0.52, min(0.22, k.body.sink), k.body.sink -- приседает коротко: это подскоки, а не прыжки с места
+	local beat = max(fly + sink + 0.08, (close - 0.24 - fly - sink - s) / 3) -- с последнего прыжка на дыбы ровно в срок
+	k.body.sink = sink
+	for i, q in keys do
+		local p, yaw = spot(q)
+		local way = if q == 0 then -keys[i - 1] else q
+		local a1 = s + (i - 1) * beat
+		local down = k:leap(a1, p.X, p.Z, 0, Kit.G * fly * fly / 8, yaw)
+		k:pose(a1 + sink, a1 + sink + 0.15, down - 0.2, down - 0.05, { roll = 0.12 * way })
+		-- Голова к шатру, хвост в противоход; приземлился, присел.
+		local last = i == 4 -- с последнего сразу на дыбы
+		k:pose(a1, a1 + 0.25, down - (if last then 0.15 else 0), down + (if last then 0.08 else 0.35), { whip = 0.8 * way, look = -0.5 * q, tail = 0.8, ears = 0.6, neck = 0.15 })
+		if last then
+			e = down + 0.24
+		else
+			k:pose(down - 0.02, down + 0.1, down + 0.14, down + 0.34, { lift = -0.04, neck = -0.3, head = -0.12 })
+		end
+		k:cue(down, "thud", if k.big then 0.6 else 0.35)
+		o.kick(down, 0.9)
+	end
+	k.body.sink = keep
 	local turns = 2 * pi * max(1, math.floor((e - s) / 3.5 + 0.5))
 	table.insert(o.body.layers, function(now: number): (CFrame, Vector3)
 		local u = ease((now - s) / (e + 1 - s))
@@ -1028,15 +1053,12 @@ local function court(k: any): any?
 	if side == 0 then -- тесно: танцует на месте
 		Acts.dance(k, s, e, 0.52, nil, 1.7)
 	end
-	for i = 0, math.floor((e - s) / BEAT) - 1 do
+	for i = 0, (if side == 0 then math.floor((e - s) / BEAT) else 0) - 1 do
 		local hit = s + BEAT * (i + 0.6)
-		if side ~= 0 then
-			k:pose(hit - 0.2, hit, hit + 0.03, hit + 0.26, { neck = -0.22, head = -0.1, tail = 0.5, ears = 0.5, tilt = 0.12 * (if i % 2 == 0 then 1 else -1) })
-		end
 		k:cue(hit, "thud", 0.2)
 		o.kick(hit, 0.5)
 	end
-	k:rear(e, e + 0.4, e + 1.1, if k.big then 0.36 else 0.5)
+	k:rear(e, e + 0.42, e + 1.15, 0.66)
 	k:cue(e + 0.35, "voice", 0.9)
 	k:cue(e + 1.1, "thud", if k.big then 0.9 else 0.6)
 	k:cue(e + 0.9, "creak", 0.4)
