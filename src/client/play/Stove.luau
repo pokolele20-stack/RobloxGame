@@ -110,12 +110,20 @@ local function bagel(k: any, at: number, from: any, up: number?): any
 	return { at = at, from = from, kind = "bagel", color = CRUST, size = clamp(0.2 * k.h, 1.5, 3), up = up, look = "food" }
 end
 
+-- С какой высоты трогать печку. С лица внизу горит топка: туда мордой не лезут, тыкают выше неё.
+local function door(k: any): boolean
+	return k.thing.LookVector.Z > 0.5
+end
+local function above(k: any, y: number): number
+	return if door(k) then max(y, 4.8) else y
+end
+
 local function normal(k: any, b: any): any
 	local t = Craft.notice(k)
 	local kind = k.kind
 	local hits, m = {}, nil
 	if kind == "bird" then -- стучит клювом, как в дверь
-		m = Craft.bump(k, t, { y = 3, top = 6.2, hold = 0.72, wind = 0.24 })
+		m = Craft.bump(k, t, { y = if door(k) then 5.8 else 3, top = 6.2, hold = 0.72, wind = 0.24 })
 		for i = 0, 2 do
 			table.insert(hits, { m.hit + i * 0.27, 0.45 })
 			k:cue(m.hit + i * 0.27, "peck", 0.9)
@@ -124,11 +132,11 @@ local function normal(k: any, b: any): any
 			end
 		end
 	elseif kind == "tent" then -- обхватил и сжал
-		m = Craft.bump(k, t, { y = 2.4, top = 4.6, ways = { "tentAL", "nose" }, hold = 0.6 })
+		m = Craft.bump(k, t, { y = above(k, 2.4), top = if door(k) then 5.6 else 4.6, ways = { "tentAL", "nose" }, hold = 0.6 })
 		hits = { { m.hit, 0.5 } }
 		k:pose(m.hit + 0.1, m.hit + 0.4, m.free, m.free + 0.3, { slide = -0.03, spread = 0.6, shut = 0.6 })
 	else
-		m = Craft.bump(k, t, { y = 2, top = 5.6, hold = 0.12, ways = if k.s == "astral_leviathan" then { "nose" } elseif kind == "paw" or kind == "hoof" then { "brow", "nose" } else nil })
+		m = Craft.bump(k, t, { y = above(k, 2), top = if door(k) then 6.4 else 5.6, hold = 0.12, ways = if k.s == "astral_leviathan" then { "nose" } elseif kind == "paw" or kind == "hoof" then { "brow", "nose" } else nil })
 		hits = { { m.hit, if kind == "heavy" or kind == "hoof" then 1.2 else 1 } }
 	end
 	k:cue(m.hit, "thud", 0.7)
@@ -326,7 +334,8 @@ end
 -- Кому до трубы не дотянуться: топнул, печка подпрыгнула от испуга и высыпала бублики.
 local function stomp(k: any, b: any): any
 	local t = 0.7 * Craft.notice(k)
-	local go = if k.air then t else Craft.walk(k, t, max(Craft.room(k, 0, 0.25, 0.5), Craft.room(k, -0.1, -0.16, 0.1) + (if k.kind == "hop" then 0.07 * k.h else 0))) -- присядет: морда не должна сесть в печку
+	local far = if door(k) then 1.2 else 0 -- до топки ещё stud
+	local go = if k.air then t else Craft.walk(k, t, max(Craft.room(k, 0, 0.25, 0.5 + far), Craft.room(k, -0.1, -0.16, 0.1 + far) + (if k.kind == "hop" then 0.07 * k.h else 0))) -- присядет: морда не должна сесть в печку
 	local z0 = k:last()[3]
 	local h
 	if k.kind == "hop" then
@@ -433,7 +442,14 @@ end
 -- Гидра: бублик упал на среднюю голову короной, боковые тянутся отнять, она уворачивается; печка сжалилась, и хватило всем.
 local function hydra(k: any, b: any): any
 	local t = 0.7 * Craft.notice(k)
-	local m = Craft.bump(k, t, { y = 2, top = 5.6, hold = 0.1 })
+	local m
+	if door(k) then -- боковые головы ниже средней: тычок сунул бы их в топку. Топает издали
+		local go = Craft.walk(k, t, Craft.room(k, 0, 0, 1.8))
+		m = { hit = go + 0.75, free = go + 0.8 }
+		k:rear(go + 0.05, m.hit - 0.25, m.hit, 0.4)
+	else
+		m = Craft.bump(k, t, { y = 2, top = 5.6, hold = 0.1 })
+	end
 	local at = m.free + 0.45
 	local sit = at + 0.8
 	local more = sit + 1.75
@@ -511,7 +527,7 @@ end
 local function stag(k: any, b: any): any
 	local t = Craft.notice(k)
 	k:pose(t - 0.4, t - 0.2, t, t + 0.3, { ears = 0.9, neck = 0.1 })
-	local m = Craft.bump(k, t, { y = 2, top = 5.6, hold = 0.12, ways = { "nose", "brow" } })
+	local m = Craft.bump(k, t, { y = above(k, 2), top = if door(k) then 6.4 else 5.6, hold = 0.12, ways = { "nose", "brow" } })
 	local at = m.free + 0.5
 	local pops = { at, at + 0.7, at + 1.4 }
 	local top = alive(k, { hits = { { m.hit, 0.8 } }, pops = pops })
@@ -577,6 +593,9 @@ return {
 		elseif k.big then
 			local plan = Craft.best(k, { "nose", "chin", "low2" }, V3(0, TOP, k:at(0, 0, 0).Z), 0.3) -- у кого пасть шире печки, садится на трубу подбородком
 			return if plan.cost < 4 then plug(k, b, plan) else stomp(k, b)
+		end
+		if door(k) and k.kind ~= "tent" and (k:tip("nose").Y < 5.3 or k.kind == "paw" or k.s == "astral_leviathan" or (k.kind == "heavy" or k.kind == "low") and k:tip("chin").Y < 4.4) then -- тычок пришёлся бы вровень с топкой: топает издали, печка подпрыгивает и сыплет бублики
+			return stomp(k, b)
 		end
 		return normal(k, b)
 	end),

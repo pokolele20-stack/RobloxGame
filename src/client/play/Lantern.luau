@@ -100,10 +100,18 @@ local function alive(k: any, b: any, o: Life): (number, Vector3?) -> Vector3
 	return where
 end
 
+-- У кого морда шире, чем кажется по носу: на сколько дальше от стекла держать нос, чтобы челюсть и лоб не вошли в лампу. ! у выросшего.
+local AWAY: { [string]: number } = {
+	["celestial_qilin!"] = 1.1, celestial_qilin = 0.5, ["frost_mammoth!"] = 1, snow_markhor = 1.1,
+	crystal_dimetrodon = 0.8, crystal_dragon = 0.4, grove_tortoise = 0.5, ["grove_tortoise!"] = 0.6, ["sand_moloch!"] = 0.6, ["magma_therizino!"] = 0.5, ["spirit_stag!"] = 0.3,
+}
+local function away(k: any): number
+	return AWAY[if k.big then k.s .. "!" else k.s] or 0
+end
 -- Заметил. Лампа висит у самой морды: пока решается, отступает, чтобы вскинуть голову и не ткнуться в стекло.
 local function begin(k: any, share: number): number
 	local t = share * Craft.notice(k)
-	local z = Craft.room(k, 0, 0.26, 0.3)
+	local z = Craft.room(k, 0, 0.26, 0.3 + 1.6 * away(k))
 	if z < 0.25 then
 		return t
 	elseif k.air then
@@ -128,12 +136,13 @@ local function near(k: any, plan: any, where: any, last: number?): (number) -> V
 end
 -- Чем достаёт до лампы. nil: не дотянуться.
 local function reach(k: any, ways: { string }?): any
-	local plan, p = Craft.find(k, { y = 6.5, top = 8.9, ways = ways, r = 1.45, calm = true })
+	local plan, p = Craft.find(k, { y = 6.5, top = 8.9, ways = ways, r = 1.45 + 0.4 * away(k), calm = true })
 	if plan.cost > 5 or (plan.miss or 0) > 0.5 then
 		return nil
 	end
 	plan = table.clone(plan)
 	plan.at = p
+	plan.z += 0.7 * away(k)
 	if k.air and k.big then
 		plan.z += 0.035 * k.h -- челюсть у них шире, чем кажется из покоя
 	end
@@ -149,7 +158,7 @@ local function shove(k: any, t: number, ways: { string }?): (number, number, boo
 		end
 		return h + 0.1, h, true, plan
 	end
-	local m = Craft.bump(k, t, { y = 1.6, top = 5, hold = 0.08 })
+	local m = Craft.bump(k, t, { y = 1.6, top = 5 - 2 * away(k), hold = 0.08 })
 	return m.free, m.hit, false, nil
 end
 
@@ -323,7 +332,7 @@ end
 -- Низкие: ткнул столб, с крюка на макушку свалился ком снега. Вынырнул, отряхнулся, а фонарь мигает, смеётся.
 function SCENE.low(k, b)
 	local t = begin(k, 0.8)
-	local m = Craft.bump(k, t, { y = 1.4, top = 4.5, hold = 0.1 })
+	local m = Craft.bump(k, t, { y = 1.4, top = 4.5 - 2 * away(k), hold = 0.1 })
 	local h = m.hit
 	local fall = h + 0.72
 	local where = alive(k, b, { hits = { { h, 0.9 } }, flash = { h, fall + 0.5, fall + 0.72, fall + 0.94, fall + 1.16 } })
@@ -453,12 +462,21 @@ end
 -- Парящие танцуют с лампой: качнул её, она влево, он влево. Бочка, и лампа тоже кувыркнулась на крюке.
 function SCENE.fly(k, b)
 	local t = begin(k, 0.7)
-	local plan = reach(k)
+	local wide = k.s == "astral_leviathan" -- челюсть накрыла бы лампу: дует на неё издали
+	local plan = if wide then nil else reach(k)
 	local free, h = 0, 0
 	if plan then
 		free, h = shove(k, t)
+	elseif wide then
+		local go = t + 0.45 + 0.008 * k.h
+		k:wait(t)
+		k:glide(go, 0, 0.03 * k.h, max(Craft.room(k, 0, 0, 1.4 + 0.16 * k.h), k:at(0, 0, 0).Z + 3.2 + 0.05 * k.h - k:tip("nose").Z))
+		h = go + 0.45
+		free = h + 0.3
+		k:glide(free, 0, 0.03 * k.h, k:last()[3])
+		k:pose(go - 0.1, h - 0.15, h - 0.08, h + 0.05, { neck = 0.12, jaw = -0.3, spread = 0.6 })
 	else
-		local m = Craft.bump(k, t, { y = 1.6, top = 5, hold = 0.08 })
+		local m = Craft.bump(k, t, { y = 1.6, top = 5 - 2 * away(k), hold = 0.08 })
 		free, h = m.free, m.hit
 	end
 	local side = V3(k.dir, 0, 0)
@@ -468,7 +486,13 @@ function SCENE.fly(k, b)
 	if plan then
 		Craft.taps(k, plan, { h }, near(k, plan, where))
 	end
-	k:cue(h, "peck", 0.9)
+	if wide then
+		Ways.blow(k, b, h, function(now: number): Vector3
+			return where(now)
+		end)
+	else
+		k:cue(h, "peck", 0.9)
+	end
 	k:look(h + 0.1, "", 0)
 	local c = k:at(0, 0, 0)
 	local z = max(k:last()[3], Craft.room(k, 0, 0, 1 + 0.12 * k.h + (if k.s == "toxic_angler" then 2.5 else 0)))
@@ -688,6 +712,7 @@ local function horn(k: any, b: any): any
 			return nil
 		end
 		local p = if now < on then b:fly(hook, tine, h, on, 0.12 * k.h + 1.5, now) elseif now > flick then b:fly(tine, hook, flick, back, 0.1 * k.h + 1.5, now) else tine()
+		p += V3(0.24 * k.h * s * (hill(now, h, h + 0.3, on - 0.3, on) + hill(now, flick, flick + 0.3, back - 0.3, back)), 0, 0) -- летит сбоку от морды, а не сквозь неё
 		local u = now - on
 		local swing = if u < 0 then 0 else exp(-1.1 * u) + 0.25
 		return CF(k.thing:PointToObjectSpace(p)) * A(0.4 * swing * sin(u * 7), 0, 0.45 * swing * cos(u * 6.3) * min(1, max(0, u * 6)))
@@ -722,7 +747,7 @@ end
 -- Топнул: фонарь погас. Топнул: зажёгся! Топ-топ-топ, и он мигает в такт.
 local function stomp(k: any, b: any): any
 	local t = begin(k, 0.5)
-	local go = Craft.walk(k, t, max(0, Craft.room(k, 0, 0.15, 0.6)))
+	local go = Craft.walk(k, t, max(0, Craft.room(k, 0, 0.15, 0.6 + away(k))))
 	local z = k:last()[3]
 	local hits = {}
 	local function hop(at: number, high: number): number

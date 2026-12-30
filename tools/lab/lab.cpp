@@ -185,6 +185,16 @@ static int lGap(lua_State* L) {
   if (!far.empty()) { const Mesh& s = meshes[b.mesh]; size_t step = max<size_t>(1, far.size() / 40); float k = min(b.k.x, min(b.k.y, b.k.z)); for (size_t j = 0; j < far.size(); j += step) { V q = tor(b.at, a.p[far[j]] - pos(b.at)); q = {q.x / b.k.x, q.y / b.k.y, q.z / b.k.z}; float d = 1e9; for (size_t t = 0; t < s.tri.size(); t += 3) d = min(d, triDist(q, s.p[s.tri[t]], s.p[s.tri[t + 1]], s.p[s.tri[t + 2]])); if (-d * k < best) { best = -d * k; at = far[j]; } } }
   lua_pushnumber(L, best); if (at < 0) return 1; pv(L, a.p[at]); lua_pushinteger(L, m.own[at] + 1); return 3;
 }
+// Честное расстояние от вершин зверя (кости списком номеров) до поверхности вещи, как бы она ни была сжата: зверь, вещь, кости, дальше не искать -> расстояние (0: внутри), номер кости.
+static int lClose(lua_State* L) {
+  Slot &a = slot(L, 1), &b = slot(L, 2); const Mesh &m = meshes[a.mesh], &s = meshes[b.mesh]; float best = gn(L, 4); int at = 0; vector<char> ask(m.bones.size() + 1, 0);
+  for (int i = 1; i <= lua_objlen(L, 3); i++) { lua_rawgeti(L, 3, i); ask[lua_tointeger(L, -1)] = 1; lua_pop(L, 1); }
+  vector<V> q; V low = {1e9, 1e9, 1e9}, high = {-1e9, -1e9, -1e9}; for (V p : s.p) { V w = app(b.at, {p.x * b.k.x, p.y * b.k.y, p.z * b.k.z}); q.push_back(w); low = {min(low.x, w.x), min(low.y, w.y), min(low.z, w.z)}; high = {max(high.x, w.x), max(high.y, w.y), max(high.z, w.z)}; }
+  for (size_t i = 0; i < a.p.size(); i++) { if (!ask[m.own[i] + 1]) continue; V p = a.p[i], d = {max(0.f, max(low.x - p.x, p.x - high.x)), max(0.f, max(low.y - p.y, p.y - high.y)), max(0.f, max(low.z - p.z, p.z - high.z))}; if (len(d) >= best) continue;
+    if (away(b, p) < 0) { best = 0; at = m.own[i] + 1; break; }
+    for (size_t t = 0; t < s.tri.size(); t += 3) { float g = triDist(p, q[s.tri[t]], q[s.tri[t + 1]], q[s.tri[t + 2]]); if (g < best) { best = g; at = m.own[i] + 1; } } }
+  lua_pushnumber(L, best); lua_pushinteger(L, at); return 2;
+}
 // Отдельные детали сетки (куски, связанные вершинами): шипы, когти, шерсть. На сколько каждая отстоит от ближайшей точки любой другой; воткнута или внутри: 0.
 struct Bits { vector<int> of; vector<vector<int>> pts, tris; }; static std::map<int, Bits> bits;
 static const Bits& bitsOf(int id) {
@@ -297,7 +307,7 @@ int main(int argc, char** argv) {
   lib(L, nullptr, ct); lua_pushstring(L, "CFrame"); lua_setfield(L, -2, "__type"); lua_setuserdatametatable(L, TAG);
   luaL_Reg vl[] = {{"new", vNew}, {0, 0}}; lib(L, nullptr, vl); struct { const char* n; V v; } k[] = {{"zero", {0, 0, 0}}, {"one", {1, 1, 1}}, {"xAxis", {1, 0, 0}}, {"yAxis", {0, 1, 0}}, {"zAxis", {0, 0, 1}}}; for (auto& q : k) { pv(L, q.v); lua_setfield(L, -2, q.n); } lua_setglobal(L, "Vector3");
   luaL_Reg cl[] = {{"new", cNew}, {"Angles", cXYZ}, {"fromEulerAnglesXYZ", cXYZ}, {"fromEulerAnglesYXZ", cYXZ}, {"fromOrientation", cYXZ}, {"fromEulerAngles", cEuler}, {"fromAxisAngle", cAxisA}, {"lookAt", cLookAt}, {"lookAlong", cAlong}, {"fromMatrix", cMatrix}, {"fromRotationBetweenVectors", cBetween}, {0, 0}}; lib(L, nullptr, cl); pc(L, ONE); lua_setfield(L, -2, "identity"); lua_setglobal(L, "CFrame");
-  luaL_Reg ll[] = {{"read", lRead}, {"write", lWrite}, {"load", lLoad}, {"mesh", lMesh}, {"body", lBody}, {"rigid", lRigid}, {"clear", lClear}, {"gap", lGap}, {"near", lNear}, {"cpu", lCpu}, {"bits", lBits}, {"bit", lBit}, {"low", lLow}, {"mass", lMass}, {"hard", lHard}, {"base", lBase}, {"vertex", lVertex}, {"moved", lMoved}, {"box", lBox}, {"top", lTop}, {"draw", lDraw}, {"dot", lDot}, {"sheet", lSheet}, {"save", lSave}, {"shoot", lShoot}, {0, 0}}; lib(L, "lab", ll);
+  luaL_Reg ll[] = {{"read", lRead}, {"write", lWrite}, {"load", lLoad}, {"mesh", lMesh}, {"body", lBody}, {"rigid", lRigid}, {"clear", lClear}, {"gap", lGap}, {"close", lClose}, {"near", lNear}, {"cpu", lCpu}, {"bits", lBits}, {"bit", lBit}, {"low", lLow}, {"mass", lMass}, {"hard", lHard}, {"base", lBase}, {"vertex", lVertex}, {"moved", lMoved}, {"box", lBox}, {"top", lTop}, {"draw", lDraw}, {"dot", lDot}, {"sheet", lSheet}, {"save", lSave}, {"shoot", lShoot}, {0, 0}}; lib(L, "lab", ll);
   lua_newtable(L); for (int i = 2; i < argc; i++) { lua_pushstring(L, argv[i]); lua_rawseti(L, -2, i - 1); } lua_setglobal(L, "arg");
   std::ifstream in(argv[1]); std::stringstream s; s << in.rdbuf(); if (!compile(L, s.str(), "=main") || lua_pcall(L, 0, 0, 0)) { fprintf(stderr, "%s\n", lua_tostring(L, -1)); return 1; } return 0;
 }
