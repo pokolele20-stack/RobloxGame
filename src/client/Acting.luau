@@ -624,7 +624,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 		elseif tau and jump > 0.02 and ((rest[l.name] or 1) < 0.5 or tau > 0.08 and tau < 0.5) then
 			release()
 		elseif tau and tau > 0 and tau < 2 and jump > 0.02 then
-			if not s.on and tau > 0.97 then
+			if not s.on and not s.u and tau > 0.97 then
 				plant(spot(), if l.front or #legs == 2 then 1.4 else 1)
 			end
 		elseif fast and a.soft and s.u then
@@ -654,7 +654,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 		if s.u then
 			air += 1
 			busy = busy or s.u < 0.4
-		elseif s.on and not fast and not (tau and jump > 0.02) and not a.drag then
+		elseif s.on and not fast and not (tau and jump > 0.02 and not (a.soft and not a.face and tau > 1.3 and abs((yaw - s.yaw + pi) % TAU - pi) > 0.5)) and not a.drag then -- сел и сразу разворачивается: завёрнутая лапа переступает, не дожидаясь конца просадки
 			soon = soon or later(0.12)
 			local ahead = (soon :: CFrame) * home
 			-- Считается только отставание: лапа, вынесенная вперёд по ходу, на месте.
@@ -754,6 +754,10 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 				lead = lead.Unit * most
 			end
 			goal += lead
+			if a.soft and not a.face and l.l1 and l.bones[3] ~= "" and u > 0.5 then -- ступит далеко: приседает к касанию, а не падает на лапу за кадр после него
+				local q, full = later(left):PointToObjectSpace(goal), (l.l1 + l.l2) * 0.97
+				deep = max(deep, (l.h.Y - l.a.Y - max(0, full * full - (q.X - l.h.X) ^ 2 - (q.Z - l.h.Z) ^ 2) ^ 0.5) * ease((u - 0.5) / 0.5))
+			end
 			local q = flat:PointToObjectSpace(s.from:Lerp(goal, ease(u)))
 			if ground then -- на ступень лапа поднимается сразу, со ступени опускается в конце
 				local low, high = over(s.from), over(goal)

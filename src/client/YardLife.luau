@@ -1244,7 +1244,7 @@ export type Pet = {
 	extra: ((number) -> Acting.Place?)?, -- прыжок с дорожки и обратно
 	folds: { [string]: Vector3 }?, off: Vector3, turn: number, last: Vector3?, runs: boolean, age: number, doing: Doing?, done: number?, drop: Drop?, floor: ((x: number, z: number) -> number)?, rise: number, pull: number, air: boolean, -- done: начало дела, которое уже не играть. drop: спрыгивает с вещи, floor: пока опора под ним она. rise: скорость вверх. off, turn: насколько он ещё не догнал исправленный план
 	rest: { t: number, raw: { [string]: Vector3 }?, aims: { any }, grip: { [string]: { any } }?, close: number }?, go: Vector3, -- rest: что осталось от оборванной сцены, гаснет за REST секунд. go: скорость тела
-	tuck: Tuck?, ahead: Ahead?, slip: { v: Vector3, t: number, drag: boolean }?, -- slip: погладили на бегу или на скольжении, докатывается
+	tuck: Tuck?, ahead: Ahead?, slip: { v: Vector3, t: number, drag: boolean, jump: boolean }?, -- slip: погладили на бегу или на скольжении, докатывается
 	hold: { t: number, path: (number) -> Acting.Place, moves: { any }, out: number?, keep: boolean, long: number, mood: string }?,
 	gaze: Vector3?, owed: number, from: { [string]: CFrame }?, low: CFrame?, melt: number, soft: number, limb: { any }, bent: { CFrame }, lite: boolean?, -- lite: вдали, рывка лапы не видно. from: прежняя поза, из неё перетекает за soft секунд
 }
@@ -1906,7 +1906,7 @@ local function over(pet: Pet, held: boolean?)
 		end
 		local v = pet.go * V3(1, 0, 1)
 		if held and v.Magnitude > 3 and not (pet.drop and pet.drop.walk and not pet.drop.here) then
-			pet.slip = { v = v, t = 0, drag = pet.act.drag == true }
+			pet.slip = { v = v, t = 0, drag = pet.act.drag == true, jump = false }
 		end
 	end
 	pet.floor = if pet.drop then pet.floor else nil
@@ -2137,9 +2137,13 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 		pet.drop = if down then pet.drop else nil
 	end
 	local slip = pet.slip
+	if slip and slip.jump and not pet.drop then -- спрыгнул на своё место: докатился ещё в полёте
+		slip, pet.slip = nil, nil
+	end
 	if slip then -- скорость гаснет за десятую секунды, а не за кадр
 		slip.t += dt
 		local left = if pet.drop and not pet.drop.walk then 1 - ease(clamp((pet.drop.t - pet.drop.sink) / pet.drop.time, 0, 1)) else 1
+		slip.jump = pet.drop ~= nil and pet.drop.walk == nil
 		place.at += slip.v * 0.12 * (1 - math.exp(-slip.t / 0.12)) * left
 		place.drag = place.drag or slip.drag and slip.t < 0.35
 		pet.slip = if hold or pet.drop then slip else nil
