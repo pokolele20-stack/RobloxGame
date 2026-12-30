@@ -13,6 +13,7 @@ local Party = require(script.Parent.Party)
 local Play = require(script.Parent.Play)
 local Rig = require(script.Parent.Rig)
 local YardDecor = require(script.Parent.YardDecor)
+local Tops = require(script.Parent.Tops)
 
 local Life = {}
 local V3, CF = Vector3.new, CFrame.new
@@ -1238,7 +1239,7 @@ type Drop = { here: boolean?, t: number, from: CFrame, fall: number, sink: numbe
 export type Pet = {
 	role: string, kind: string, s: string, m: string, g: string, part: Part, rig: Rig.Rig, act: Acting.State, track: Walk.Track, c: number, at: CFrame, busy: boolean, -- kind: чей день, c: секунда двора, до которой он дожил
 	extra: ((number) -> Acting.Place?)?, -- прыжок с дорожки и обратно
-	off: Vector3, turn: number, last: Vector3?, runs: boolean, age: number, doing: Doing?, done: number?, drop: Drop?, floor: ((x: number, z: number) -> number)?, rise: number, pull: number, air: boolean, -- done: начало дела, которое уже не играть. drop: спрыгивает с вещи, floor: пока опора под ним она. rise: скорость вверх. off, turn: насколько он ещё не догнал исправленный план
+	folds: { [string]: Vector3 }?, off: Vector3, turn: number, last: Vector3?, runs: boolean, age: number, doing: Doing?, done: number?, drop: Drop?, floor: ((x: number, z: number) -> number)?, rise: number, pull: number, air: boolean, -- done: начало дела, которое уже не играть. drop: спрыгивает с вещи, floor: пока опора под ним она. rise: скорость вверх. off, turn: насколько он ещё не догнал исправленный план
 	rest: { t: number, raw: { [string]: Vector3 }?, aims: { any }, grip: { [string]: { any } }?, close: number }?, go: Vector3, -- rest: что осталось от оборванной сцены, гаснет за REST секунд. go: скорость тела
 	hold: { t: number, path: (number) -> Acting.Place, moves: { any }, out: number?, keep: boolean, long: number, mood: string }?,
 	gaze: Vector3?, owed: number, from: { [string]: CFrame }?, low: CFrame?, melt: number, soft: number, limb: { any }, bent: { CFrame }, lite: boolean?, -- lite: вдали, рывка лапы не видно. from: прежняя поза, из неё перетекает за soft секунд
@@ -1495,6 +1496,73 @@ local function stands(yard: Yard, thing: Decor.Thing): boolean
 		end
 	end
 	return y == nil
+end
+-- Щупальца шире места, которое зверь занимает: пока он ждёт или уходит, то, что зашло в вещь, отгибается от неё (от низкой вверх). В самом деле их ведёт сцена.
+local SHY: { [string]: boolean } = { candy_kraken = true, crystal_nautilus = true }
+local function shy(yard: Yard, pet: Pet, raw: { [string]: Vector3 }, busy: boolean, dt: number)
+	if not SHY[pet.s] then
+		return
+	end
+	local rig = pet.rig
+	local folds: { [string]: Vector3 } = pet.folds or {}
+	pet.folds = folds
+	local base = pet.act.base:Inverse()
+	local at = base * pet.at
+	local near: { Decor.Thing } = {}
+	if not busy then
+		Life.field(yard)
+		for _, thing in yard.list do
+			local d = Decor.at(thing).Position - at.Position
+			if d.X * d.X + d.Z * d.Z < (1.3 * pet.track.body.tall + 9) ^ 2 then
+				table.insert(near, thing)
+			end
+		end
+	end
+	for _, a in { "A", "B", "C", "D" } do
+		for _, side in { "L", "R" } do
+			local name = `Tent{a}{side}`
+			local one, two, three = rig.index[name], rig.index[name .. 2], rig.index[name .. 3]
+			local now = folds[name] or Vector3.zero
+			local deep, turn = -9, Vector3.zero
+			if two and #near > 0 then
+				local root = base * rig.nodes[one].world.Position
+				local p = base * rig.nodes[two].world.Position
+				local tip = if three then base * rig.nodes[three].world.Position else p + (p - root)
+				for u = 0, 1.75, 0.25 do
+					local q = p:Lerp(tip, u)
+					for _, thing in near do
+						local mid = Decor.at(thing).Position
+						local off = V3(at.X - mid.X, 0, at.Z - mid.Z)
+						off = if off.Magnitude > 0.1 then off.Unit else V3(0, 0, 1)
+						for _, gap in { 0, 0.5, 0.1 * pet.track.body.tall } do -- запас до стенки: щупальце толстое
+							local top = Tops.yard(thing, q.X - off.X * gap, q.Z - off.Z * gap)
+							local d = if top > 0.1 then top - q.Y - gap else -9
+							if d > deep then
+								deep = d
+								local r = q - root
+								turn = r:Cross(if d < 1.6 then V3(0, 1, 0) + 0.8 * off else off + V3(0, 0.3, 0)) / max(1, r.Magnitude)
+							end
+						end
+					end
+				end
+			end
+			if busy then
+				now *= max(0, 1 - 6 * dt)
+			elseif deep > -0.3 then
+				now += at:VectorToObjectSpace(turn) * 6 * dt
+			elseif deep < -1.4 then
+				now -= if now.Magnitude > 0.01 then now.Unit * min(now.Magnitude, 0.8 * dt) else now
+			end
+			if now.Magnitude > 1.25 then
+				now = 1.25 * now.Unit
+			end
+			folds[name] = now
+			if now.Magnitude > 0.001 then
+				raw[name] = (raw[name] or Vector3.zero) + now
+				raw[name .. 2] = (raw[name .. 2] or Vector3.zero) + 0.6 * now
+			end
+		end
+	end
 end
 local function begin(yard: Yard, pet: Pet, act: Walk.Act, late: boolean)
 	local thing: Decor.Thing? = nil
@@ -1864,6 +1932,7 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 			pet.rest, a.fade, a.grip = nil, nil, nil
 		end
 	end
+	shy(yard, pet, raw, scene ~= nil and scene.path ~= nil and not hold and t > 0.1 and t < (doing :: Doing).act.b - (doing :: Doing).act.a - 0.9, dt)
 	act.raw = if next(raw) then raw else nil
 
 	-- Взгляд ведут плавно: с одного на другого голова переходит, а не прыгает.
