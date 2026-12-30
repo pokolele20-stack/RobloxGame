@@ -365,7 +365,18 @@ end
 -- Выросший рогач подставил рога, как ветки под дождь: вода бежит с отростка на отросток, а он ловит последнюю каплю языком.
 local function antlers(k: any, b: any): any
 	local t = 0.6 * Craft.notice(k)
-	local m = Craft.bump(k, t, { y = 2.4, top = 5.4, hold = 0.1 })
+	local want = { y = 2.4, top = 5.4, hold = 0.1 }
+	local plan = Craft.find(k, want)
+	local m: any
+	if (plan.miss or 0) > 1 then -- носом не достаёт, а завалится корпусом, копыта уйдут в снег: фыркнул на слоника
+		local go = Craft.walk(k, t, plan.z)
+		m = { hit = go + 0.6, free = go + 0.7 }
+		Ways.blow(k, b, m.hit, function(): Vector3
+			return V3(0, 4, k:at(0, 0, 0).Z)
+		end)
+	else
+		m = Craft.bump(k, t, want)
+	end
 	local h = m.hit
 	local a, z = h + 0.45, h + 2.25
 	local s = k.dir
