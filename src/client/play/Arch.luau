@@ -527,6 +527,15 @@ local function ten(k: any): any?
 		local palm = V3(o.lane + x, y, o.e * 3)
 		local at = (Acts.strike(k, from, k.thing * palm, o.yaw, 13, power, how))
 		k.beside = nil
+		-- Бьёт не одним хоботом или носом: четвероногий привстаёт на задних, летучий налетает снизу.
+		local s2 = k:last()
+		if k.air then
+			k:glide(max(s2[1] + 0.1, at - 0.36), s2[2], s2.y - min(0.08 * h, 0.35 * k:room(), 0.4), s2[3])
+			k:glide(at, s2[2], s2.y + min(0.08 * h, 0.5) * (0.5 + 0.5 * power), s2[3])
+			k:glide(at + 0.22, s2[2], s2.y, s2[3])
+		elseif how == nil and #k.legs >= 4 then
+			k:rear(at - 0.45, at - 0.08, at + 0.3, 0.16 + 0.2 * power)
+		end
 		o.give(if first then 0.05 else at - 0.76, 3 - i1)
 		if dodge then
 			o.reach(i1, at - 0.75, at - 0.45, at - 0.17, at - 0.03, function(): Vector3

@@ -784,9 +784,14 @@ local function hat(k: any): any?
 	local base = (k.rig.nodes[k.rig.index[crown[1]]] :: any).home + crown[2]
 	local over = Touch.clear(k, base, V3(0, 1, 0), 1.3, 0.8 * h) - 1.5
 	local lift = if tent then over + 0.06 * h else over
+	local mane = k.s == "sun_lion" -- дно лежит на концах пик гривы, высокие задние пики стоят за шатром спинкой
+	if mane then
+		crown = { crown[1], V3(0, 0, 0.8) * k.rig.scale }
+		lift = 5.35 * k.rig.scale
+	end
 	local on = a + 0.95
 	local shake = max(on + 2, k.long - 1.75)
-	local back = 0.75
+	local back = if k.s == "sun_lion" then 0.95 else 0.75
 	local late: Vector3, was: number? = Vector3.zero, nil
 	local seat: any
 	local function head(now: number): CFrame
@@ -802,6 +807,11 @@ local function hat(k: any): any?
 		local lean = (late - up) * V3(1, 0, 1)
 		local slip = 0.3 * hill(now, shake - 0.75, shake - 0.45, shake - 0.05, shake + 0.1) -- съехал на глаза
 		local spin = if tent then 2.2 * (now - on) else 0
+		if mane then -- наклонился на край, а не сквозь пики; сел и подпрыгнул, а не осел
+			local tip = abs(slip) + 0.5 * lean.Magnitude + 0.03
+			local at = own * CF(crown[2] + V3(0, lift + 0.5 * EDGE * sin(min(1, tip)), 0)) * A(-slip, 0, 0) * A(-0.5 * lean.Z + 0.03 * sin(5 * now), 0, 0.5 * lean.X)
+			return at * CF(0, 0.8 * exp(-6 * max(0, now - on)) * abs(sin(16 * max(0, now - on))), 0)
+		end
 		local at = own * CF(crown[2] + V3(0, lift - 0.25 * slip * h * 0.1, 0)) * A(-slip, 0, 0) * A(-0.5 * lean.Z + 0.03 * sin(5 * now), spin, 0.5 * lean.X)
 		return at * CF(0, -0.35 * exp(-6 * max(0, now - on)) * abs(sin(16 * max(0, now - on))), 0)
 	end
@@ -823,7 +833,12 @@ local function hat(k: any): any?
 		end
 		held = held or seat or head(now)
 		local u = (now - shake) / back
-		return Touch.arc(held, CFrame.identity, back, u, 0), Vector3.one
+		local cf = Touch.arc(held, CFrame.identity, back, u, 0)
+		if mane then -- слетает вперёд, перед гривой: сперва прочь, потом вниз
+			local q = held.Position * V3(-1, 0, -1) * (1 - (1 - min(1, u)) ^ 3 - min(1, u))
+			cf = CF(q) * cf
+		end
+		return cf, Vector3.one
 	end)
 	o.kick(a, 1.2)
 	o.kick(on, 1)
@@ -831,6 +846,11 @@ local function hat(k: any): any?
 	k:cue(on, "thud", 0.6)
 	k:pose(a + 0.35, on - 0.2, on - 0.05, on + 0.05, { neck = 0.16, head = -0.1, ears = 0.7 })
 	k:pose(on - 0.03, on + 0.09, on + 0.14, on + 0.45, { lift = -0.05, neck = -0.2, shut = 1, ears = -0.7, pitch = -0.03 })
+	if mane then -- грива пригнулась под шатром вместе с головой и пружинит: сел, качнулась, скинул, выпрямилась
+		k:pose(on + 0.12, on + 0.22, on + 0.24, on + 0.4, { neck = 0.12, lift = 0.02 })
+		k:pose(on + 0.22, on + 0.38, on + 0.42, on + 0.6, { neck = -0.12, lift = -0.02 })
+		k:pose(shake + 0.12, shake + 0.3, shake + 0.6, shake + 0.85, { neck = 0.08, slide = 0.06, pitch = 0.05 })
+	end
 	if tent then
 		for s, name in { [1] = "tentAR", [-1] = "tentAL" } do
 			k:touch(name, on - 0.35, on, shake - 0.05, shake + 0.4, function(now: number): Vector3
@@ -841,9 +861,26 @@ local function hat(k: any): any?
 	end
 	-- Королём: грудь вперёд, медленный кивок направо и налево.
 	local s, e = on + 0.4, shake - 0.75
-	k:pose(s, s + 0.4, e, e + 0.3, { neck = 0.2, chest = 0.12, lift = 0.015, tail = 0.5, spread = 0.7, ears = 0.4 })
+	k:pose(s, s + 0.4, e, e + 0.3, { neck = if k.s == "sun_lion" then -0.12 else 0.2, chest = if k.s == "sun_lion" then 0 else 0.12, lift = 0.015, tail = 0.5, spread = 0.7, ears = 0.4 })
+	-- Поворачивается всем телом, переступая: в одну сторону, в другую и прямо. Голова впереди поворота.
+	local from, last = on + 0.3, shake - 0.5
+	local turn = min(0.6, (last - from) * k.body.whirl * (if k.kind == "low" or k.s == "void_tarasque" then 0.45 else 0.75) / 1.25 / 4) -- короткие лапы за быстрым поворотом не поспевают
+	local turned = false
+	local side = (if k.kind == "low" or k.s == "void_tarasque" then 0.03 else 0.08) * h
+	local function free(w: number): boolean
+		return Acts.open(k, V3(x, 0, z), V3(x + side * w, 0, z), -turn * w)
+	end
+	if turn > 0.1 and free(1) and free(-1) then
+		turned = true
+		local step = (last - from) / 4
+		k:wait(from)
+		for _, q in { { d, step }, { -d, 2 * step }, { 0, step } } do
+			local at = k:last()[1] + q[2]
+			table.insert(k.stops, { at, x + side * q[1], z, y = 0, yaw = -turn * q[1] })
+		end
+	end
 	k:curve(s, e + 0.2, "look", function(now: number): number
-		return 0.55 * d * sin(2 * pi * (now - s) / max(1.1, e - s)) * hill(now, s, s + 0.25, e, e + 0.2)
+		return (if turned then 0.25 else 0.55) * d * sin(2 * pi * (now - s) / max(1.1, e - s)) * hill(now, s, s + 0.25, e, e + 0.2)
 	end)
 	k:cue(s + 0.2, if k.s == "frost_mammoth" then "trumpet" elseif k.kind == "paw" then "roar" else "howl", 0.6)
 	-- Съехал на глаза: мотнул головой.
@@ -854,7 +891,7 @@ local function hat(k: any): any?
 	o.kick(shake, 1)
 	o.thud(shake + back, 1)
 	o.lean(shake + back, V3(0, 0, -1), 0.12, 11, 3)
-	k:look(shake + 0.3, "thing", 0.95)
+	k:look(shake + (if mane then back - 0.1 else 0.3), "thing", 0.95) -- нагнётся раньше, и грива встанет на пути шатра
 	k:finish(shake + back + 0.35)
 	local scene = Bow.done(k)
 	scene.worn = { Body = true, Flap = true, a = a - 0.05, b = shake + back }
