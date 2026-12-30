@@ -2060,6 +2060,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				deep = max(deep, (act.snow or 0) - dot(high, world(q[1]) * q[2]) - floor.Y - above)
 			end
 			act.duck = clamp((act.duck or 0) * exp(-dt * 3) + deep * 0.6, 0, 0.3 * h)
+			if act.face and deep > 0.015 * h then -- и голову приподнимает: следующий кадр хобот дотянется уже от поднятой
+				a.chin = min(0.45, (a.chin or 0) + min(deep / (0.45 * h), 5 * dt))
+			end
 		end
 	end
 	local joints: { [string]: boolean }? = if haul or act or hunt or not fast then nil else b.joints
