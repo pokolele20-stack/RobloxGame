@@ -172,9 +172,9 @@ do
 	local L = Decor.unpack(me:GetAttribute("Decor")) local before = read()
 	local aim for _, k in before do for _, a in k.acts do if a.cx >= 0 and a.a > T + 4 and not aim then aim = a end end end check("к вещи кто-то идёт", aim ~= nil)
 	for i, t in L do if aim and t.cx == aim.cx and t.cz == aim.cz then table.remove(L, i) break end end -- вещь, к которой уже идут: план обязан измениться
-	me:SetAttribute("Decor", Decor.pack(L)) local was = me.Walk.Value local late = nil
-	run(3, function() if not late and me.Walk.Value ~= was then late = T end end)
-	local jump = 0 for _, k in read() do for _, o in before do if o.role == k.role then local x, z = Walk.place(k, late or T) local a, b = Walk.place(o, late or T) jump = math.max(jump, math.sqrt((x - a) ^ 2 + (z - b) ^ 2)) end end end
+	me:SetAttribute("Decor", Decor.pack(L)) local was = me.Walk.Value local late, new = nil, {}
+	run(3, function() if not late and me.Walk.Value ~= was then late, new = T, read() end end) -- план того мига: через 3 с пройденные отрезки из него уже вычеркнуты
+	local jump = 0 for _, k in new do for _, o in before do if o.role == k.role then local x, z = Walk.place(k, late or T) local a, b = Walk.place(o, late or T) jump = math.max(jump, math.sqrt((x - a) ^ 2 + (z - b) ^ 2)) end end end
 	check("правка дошла", late ~= nil, late and (late - T + 3)) check("и никого не перенесло", jump < 0.3, jump)
 	print(string.format("правка: худший кадр %.1f мс", worst * 1000))
 	me:SetAttribute("Home", "frost_jerboa:normal:10") run(3) local n = 0 for _, k in read() do n += if k.role ~= "visit" then 1 else 0 end check("жильцы ушли в упряжку", n == 1, n)
