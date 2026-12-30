@@ -273,7 +273,7 @@ local function measure(id, s, big, side, seed, opt)
 		end
 		-- Полёт: парабола одна и та же. Лапы оторвались без прыжка: висит.
 		if not fly then
-			if flying then
+			if flying and not act.hung then -- hung: держится зубами за вещь и качается с ней; что зубы на месте, меряет строка 6
 				air = air or { a = t, y = {} }
 				table.insert(air.y, at.Position.Y)
 			elseif air then
@@ -291,7 +291,7 @@ local function measure(id, s, big, side, seed, opt)
 				local seat, own = lab.low(1)
 				lies = lies or seat ~= nil and seat.Y - FLOOR < 0.12 and not SOFTY(m.bones[own])
 			end
-			hang = if all > 0.3 and not flying and #legs > 0 and not lies then hang + 1 / HZ else 0
+			hang = if all > 0.3 and not flying and not act.hung and #legs > 0 and not lies then hang + 1 / HZ else 0
 			note("1 висит без прыжка", hang, 0.12, t, "")
 		end
 		-- Тело в вещи и в снегу.
