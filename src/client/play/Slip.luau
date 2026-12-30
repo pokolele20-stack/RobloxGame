@@ -52,7 +52,7 @@ type Trip = { on: number, -- уже на льду
 	 bump: number, -- первый раз в сугробе
 	 out: number, -- кончил ехать
 	 rise: number, up: number, -- когда встаёт
-	 home: number, stop: number, two: boolean, r: any }
+	 home: number, stop: number, two: boolean, r: any, r2: any }
 -- Весь путь: отошёл на край, поехал, въехал в снег. Есть время: оттолкнулся от сугроба и обратно через всю полосу задом, оттуда прыжком на место. Нет: докатился до места.
 -- Скорость такая, чтобы юз занял всё дело. spin: сколько довернётся за заезд, turn: сколько лишних по дороге домой, up: сколько встаёт перед прыжком.
 -- start(t, ready): чем трогается, возвращает { секунда, с какого места едет, скорость } или nil: оттолкнулся ногами.
@@ -98,7 +98,7 @@ local function trip(k: any, o: any, l: Lane, t: number, q: { spin: number?, turn
 	k:cue(go + 0.05, "skid", 0.6)
 	local cx, cz = l.at(l.hi)
 	local yaw = l.yaw + side + spin
-	local out, home, stop
+	local out, home, stop, r2
 	if two then
 		local start = yaw -- yaw ниже меняется, а путь считается потом
 		local b = Ride.run(k, bump + rest, { way = function(s: number): (number, number, number)
@@ -106,6 +106,7 @@ local function trip(k: any, o: any, l: Lane, t: number, q: { spin: number?, turn
 			return x, z, start + spin * ease(s / whole)
 		end, long = whole, push = 4, rub = -38, most = top, hold = whole - 1.6, least = 3 })
 		yaw += spin
+		r2 = b
 		out = b.t
 		crash(out, l.lo, -1)
 		k:cue(bump + rest + 0.05, "skid", 0.6)
@@ -131,7 +132,7 @@ local function trip(k: any, o: any, l: Lane, t: number, q: { spin: number?, turn
 		end
 		table.insert(k.stops, { stop + 0.3, 0, 0, y = 0, yaw = to })
 	end
-	return { on = max(go + 0.24, r.when(max(0, -ICE - from + 1 + (if k.kind == "heavy" then k.foot.half else 0)))), back = back, go = go, bump = bump, out = out, home = home, stop = stop, two = two, r = r, rise = if two then out + 0.04 else max(home, stop - 0.45), up = if two then home + 0.05 else stop } -- докатывается домой ещё сидя
+	return { on = max(go + 0.24, r.when(max(0, -ICE - from + 1 + (if k.kind == "heavy" then k.foot.half else 0)))), back = back, go = go, bump = bump, out = out, home = home, stop = stop, two = two, r = r, r2 = r2, rise = if two then out + 0.04 else max(home, stop - 0.45), up = if two then home + 0.05 else stop } -- докатывается домой ещё сидя
 end
 
 -- Прыжок на лёд: возвращает функцию для trip.start.
@@ -233,8 +234,8 @@ end
 local function splat(k: any, o: any, l: Lane): number
 	local t = approach(k)
 	local d = k.dir
-	local j = trip(k, o, l, t, { spin = 3 * pi * d, wind = 0.5, up = 0.3 })
-	local a, b, c, e = j.go - 0.42, j.go - 0.05, j.rise, j.up
+	local j = trip(k, o, l, t, { spin = 3 * pi * d, wind = 0.25, up = 0.3 })
+	local a, b, c, e = j.go - 0.3, j.go - 0.02, j.rise, j.up
 	Lie.flop(k, a, b, c, e)
 	k:raw(function(now: number, out: { [string]: Vector3 })
 		local w = hill(now, a, b, c, e)
@@ -381,8 +382,9 @@ end
 local function ball(k: any, o: any, l: Lane): number
 	local fan = k.fan
 	local t = approach(k)
-	local rest = if fan then 1.5 else 0.6
-	local j = trip(k, o, l, t, { wind = 0.35, rest = rest, speed = if fan then 8 else 9, two = false })
+	local rest = if fan then 1.1 else 0.6
+	local j = trip(k, o, l, t, { wind = 0.3, rest = rest, speed = 9, two = fan, up = 0.6 })
+	local over = if j.two then j.out else j.bump -- катится обратно тоже клубком
 	local go, bump = j.go, j.bump
 	-- Лапы разъехались, испугался.
 	k:pose(j.back, j.back + 0.12, go - 0.25, go - 0.1, { neck = 0.2, ears = 0.9, tail = 0.6, lift = -0.05, jaw = -0.4 })
@@ -390,32 +392,42 @@ local function ball(k: any, o: any, l: Lane): number
 	local long = l.hi - l.lo
 	local turns = max(1, math.round(long / (2 * pi * r) * 0.9))
 	local pivot = k.rig.nodes[k.rig.index.Body].home
-	Touch.lay(k, go - 0.18, go + 0.04, bump + 0.3, j.home + 0.1, function(now: number): Vector3
+	Touch.lay(k, go - 0.18, go + 0.04, over + 0.12, if j.two then j.home else j.home + 0.1, function(now: number): Vector3
 		local u = clamp(j.r.s(now) / max(0.1, long), 0, 1)
 		local w = if now <= go or now >= bump then 0 else 2 * pi * turns * u
+		if j.r2 and now > bump + rest and now < j.out then
+			w = -2 * pi * turns * clamp(j.r2.s(now) / max(0.1, long), 0, 1)
+		end
 		return V3(-(w % (2 * pi)), 0, 0)
 	end, function(leg: any, _: number, _: number, body: CFrame): Vector3? -- лапы прижаты к животу и крутятся вместе с ним
 		return body * (V3(leg.a.X * 0.5, 0, leg.a.Z):Lerp(V3(leg.a.X * 0.5, pivot.Y, pivot.Z), 0.7))
 	end, nil, "ball")
 	k.balled = function(now: number): boolean
-		return now > go - 0.36 and now < bump + 0.45
+		return now > go - 0.36 and now < over + 0.45
 	end
 	k:raw(function(now: number, out: { [string]: Vector3 }) -- хвост обёрнут вокруг живота
-		local w = hill(now, go - 0.36, go - 0.02, bump + 0.3, bump + 0.6)
+		local w = hill(now, go - 0.36, go - 0.02, over + 0.1, over + 0.5)
 		for name, x in { Tail = -0.9, Tail2 = -1.2, Tail3 = -1.2, Chest = -0.5, Neck = -0.5, Head = -0.4 } do
 			out[name] = (out[name] or Vector3.zero) + V3(x * w, 0, 0)
 		end
 	end)
-	k:pose(go - 0.2, go + 0.02, bump + 0.25, bump + 0.5, { neck = -0.7, head = -0.5, chest = -0.35, tail = -0.9, shut = 1, ears = -0.6 })
+	local function curl(a: number, b: number)
+		k:pose(a, a + 0.22, b, b + 0.25, { neck = -0.7, head = -0.5, chest = -0.35, tail = -0.9, shut = 1, ears = -0.6 })
+	end
+	curl(go - 0.2, bump + 0.15)
+	if j.two then
+		curl(bump + rest - 0.2, over + 0.12)
+	end
 	o.shove(bump, l.d * 0.3)
 	k:cue(bump, "peck", 0.7)
 	if fan then -- из клубка нос, огляделся: никто не смеётся
-		k:pose(bump + 0.45, bump + 0.65, bump + 0.85, bump + 1.05, { look = 0.6 * k.dir, neck = 0.1, ears = 0.5 })
-		k:pose(bump + 0.9, bump + 1.1, bump + 1.25, bump + 1.5, { look = -0.6 * k.dir, neck = 0.14, ears = 0.7 })
+		k:pose(bump + 0.3, bump + 0.5, bump + rest - 0.3, bump + rest - 0.1, { neck = 0.3, head = 0.15, ears = 0.8, jaw = -0.3 })
+		k:pose(bump + 0.4, bump + 0.55, bump + 0.6, bump + 0.75, { look = 0.7 * k.dir })
+		dizzy(k, over + 0.35, 1)
 	else
 		dizzy(k, bump + 0.5, 1)
 	end
-	trail(k, o, go, bump, 3, 0.8)
+	trail(k, o, go, over, 3, 0.8)
 	return j.stop
 end
 -- Парящий: зашёл с края, лёг на бок и чертит по льду, взмыл и домой.
