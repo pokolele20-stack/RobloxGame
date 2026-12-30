@@ -845,7 +845,7 @@ function K:done(): any
 					local arc = if next and was[1] ~= q.from then 0 else 4 * u * (1 - u) * 0.06 * self.len
 					local p = a:Lerp(b, u) + V3(0, arc, 0)
 					grip = grip or {}
-					;(grip :: any)[name] = { own * p, was[3] + (to[3] - was[3]) * u, 1 }
+					;(grip :: any)[name] = { own * p, was[3] + (to[3] - was[3]) * u, 1, if q.loose then q.loose(t) else nil }
 				end
 			end
 		end
@@ -903,7 +903,7 @@ function K:done(): any
 			step((t - lead) * rate, dt * rate)
 		end,
 		stop = function()
-			act.aims, act.grip, act.close, act.face, act.duck, act.slope, act.lie = nil, nil, nil, nil, nil, nil, nil
+			act.aims, act.grip, act.close, act.face, act.duck, act.slope, act.lie, act.curled = nil, nil, nil, nil, nil, nil, nil, nil
 			if toy then
 				YardDecor.free(toy)
 			end

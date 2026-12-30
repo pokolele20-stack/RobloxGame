@@ -3,6 +3,7 @@
 -- Всё держит своё состояние только внутри step: пропустил кадр или зашёл посреди сцены, пружина сама догонит.
 local Fx = require(script.Parent.Parent.Fx)
 local Hull = require(script.Parent.Hull)
+local Kit = require(script.Parent.Kit)
 
 local CF, V3 = CFrame.new, Vector3.new
 local sqrt, min, max, clamp, exp, sin, abs = math.sqrt, math.min, math.max, math.clamp, math.exp, math.sin, math.abs
@@ -31,11 +32,11 @@ local function hull(s: string): { [string]: { Vector3 } }
 	return own
 end
 export type Skin = { list: { Vector3 }, fresh: () -> () }
-function Touch.skin(k: any, skip: string?): Skin
+function Touch.skin(k: any, skip: string?, only: string?): Skin
 	local rig, info = k.rig, k.info
 	local bones = {}
 	for bone, list in hull(k.s) do
-		if not (skip and string.find(bone, skip)) and rig.index[bone] then
+		if not (skip and string.find(bone, skip)) and (not only or string.find(bone, only)) and rig.index[bone] then
 			table.insert(bones, { rig.nodes[rig.index[bone]], list })
 		end
 	end
@@ -94,6 +95,328 @@ function Touch.front(k: any, top: number, wide: number): number
 		end
 	end
 	return far
+end
+
+-- Низ туловища, повёрнутого на v вокруг кости Body: на такой высоте от места зверя.
+local function under(k: any, skin: string?): ((Vector3) -> number, (Vector3) -> CFrame, Vector3)
+	local rig = k.rig
+	local pivot = rig.nodes[rig.index.Body].home
+	local list = {}
+	for bone, points in hull(k.s) do
+		local i = rig.index[bone]
+		if i and (string.find(bone, "^Body") or string.find(bone, "^Chest") or string.find(bone, "^Shell") or string.find(bone, "^Hips") or string.find(bone, "^Back") or string.find(bone, "^Hump") or skin and string.find(bone, skin)) then
+			for _, p in points do
+				table.insert(list, rig.nodes[i].home + p * rig.scale - pivot)
+			end
+		end
+	end
+	local function spin(v: Vector3): CFrame
+		return CFrame.fromEulerAnglesYXZ(v.X, v.Y, v.Z)
+	end
+	local seen: { [number]: number } = {}
+	local function low(v: Vector3): number
+		local key = math.round(v.X * 1000) + math.round(v.Z * 1000) * 1e5
+		if not seen[key] then
+			local y, m = 1e9, spin(v)
+			for _, p in list do
+				y = min(y, (m * p).Y)
+			end
+			seen[key] = y + pivot.Y
+		end
+		return seen[key]
+	end
+	return low, spin, pivot
+end
+-- Как круто можно сесть, чтобы таз не ушёл ниже щиколоток, и на сколько ещё приподнять.
+function Touch.seat(k: any, tilt: number): (number, number)
+	local low, spin, pivot = under(k)
+	local lack = 0
+	while true do
+		local v = V3(tilt, 0, 0)
+		lack = 0
+		for _, l in k.legs do
+			if not l.front or #k.legs == 2 then
+				lack = max(lack, 0.85 * l.a.Y + 0.05 - ((spin(v) * (l.h - pivot)).Y + pivot.Y - low(v)))
+			end
+		end
+		if lack <= 0 or tilt < 0.35 then
+			break
+		end
+		tilt -= 0.05
+	end
+	return tilt, lack
+end
+-- Лёг, сел или катится: туловище повёрнуто на turn(t) вокруг своей середины (добавляется к кости Body) и лежит ровно на опоре, стопы держит foot.
+-- a..b ложится, c..d встаёт. foot(l, t, w, body): где стопа в осях сцены (body: повёрнутое туловище на опоре, body * точка модели), nil: стоит на своём месте. lean(l, y): наклон стопы, y: на какой высоте таз этой ноги у лежачего. skin: узор костей, кроме туловища, на которых лежит, ball: клубок, низ ищет по шкуре; deep: ещё ниже (парящий сам висит чуть выше места). Возвращает вес и body(t).
+-- Морда не уходит в снег всю сцену: по шкуре прошлого кадра видно, сколько до опоры, шея поднимает голову заранее. Свёрнутому (k.balled(t)) не мешает.
+function Touch.guard(k: any)
+	local heads = { Touch.skin(k, nil, "^Head"), Touch.skin(k, nil, "^Jaw") }
+	local rig = k.rig
+	local name = if rig.index.Neck then "Neck" else "Head"
+	local neck = rig.index[name]
+	if not neck then
+		return
+	end
+	local far = 0.25 * k.h
+	for bone, points in hull(k.s) do
+		if rig.index[bone] and (string.find(bone, "^Head") or string.find(bone, "^Jaw")) then
+			for _, p in points do
+				far = max(far, rig.nodes[neck].home.Z - (rig.nodes[rig.index[bone]].home + p * rig.scale).Z)
+			end
+		end
+	end
+	local nod, seen, old = 0, nil :: number?, 0
+	local each = k.each
+	k.each = function(t: number)
+		if each then
+			each(t)
+		end
+		if seen and t > seen then
+			local y = 1e9
+			for _, s in heads do
+				s.fresh()
+				for _, p in s.list do
+					y = min(y, p.Y - k:top(p.X, p.Z))
+				end
+			end
+			local gap = 0.06 * k.h - y - 3 * clamp(y - old, -0.2 * k.h, 0)
+			old = y
+			if k.balled and k.balled(t) then
+				gap = -1
+			end
+			nod = clamp(nod + (if gap > 0 then 0.4 * min(gap / far, 0.5) else -0.7 * min(t - seen, 0.05)), 0, 1.1)
+		end
+		seen = t
+	end
+	k:raw(function(_: number, out: { [string]: Vector3 })
+		if nod > 0 then
+			out[name] = (out[name] or Vector3.zero) + V3(nod, 0, 0)
+		end
+	end)
+end
+-- Сел задом на сиденье высотой high и глубиной deep, передние лапы на снегу. Возвращает: насколько поднят корпус, чтобы они стояли почти прямо, на сколько круп позади места зверя, что передать в lay как deep: опирается только то, что над сиденьем, живот впереди него ниже.
+function Touch.perch(k: any, high: number, deep: number): (number, number, number)
+	local low, spin, pivot = under(k)
+	local rig = k.rig
+	local points = {}
+	for bone, list in hull(k.s) do
+		local i = rig.index[bone]
+		if i and (string.find(bone, "^Body") or string.find(bone, "^Chest") or string.find(bone, "^Shell") or string.find(bone, "^Hips")) then
+			for _, p in list do
+				table.insert(points, rig.nodes[i].home + p * rig.scale - pivot)
+			end
+		end
+	end
+	local function rest(tilt: number): (number, number) -- низ над сиденьем, круп
+		local m = spin(V3(tilt, 0, 0))
+		local far, y = -1e9, 1e9
+		for _, p in points do
+			far = max(far, (m * p).Z)
+		end
+		for _, p in points do
+			local q = m * p
+			if q.Z > far - deep then
+				y = min(y, q.Y)
+			end
+		end
+		return y + pivot.Y, far + pivot.Z
+	end
+	local tilt = if #k.legs > 2 then 0.1 else 0.85
+	while #k.legs > 2 and tilt < 0.9 do
+		local lift = high - rest(tilt)
+		local gap = if low(V3(tilt, 0, 0)) + lift < 0.4 then -1 else 0 -- живот не в снегу
+		for _, l in k.legs do
+			if l.front and gap >= 0 then
+				gap = max(gap, (spin(V3(tilt, 0, 0)) * (l.h - pivot)).Y + pivot.Y + lift - l.a.Y - 0.93 * ((l.l1 or 0.5 * k.len) + (l.l2 or 0.5 * k.len)))
+			end
+		end
+		if gap > 0 then
+			break
+		end
+		tilt += 0.05
+	end
+	local y, far = rest(tilt)
+	return tilt, far, high - y + low(V3(tilt, 0, 0))
+end
+function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (number) -> Vector3, foot: ((any, number, number, CFrame) -> Vector3?)?, lean: ((any, number) -> number)?, skin: string?, deep: number?): ((number) -> number, (number) -> CFrame)
+	local low, spin, pivot = under(k, skin)
+	do -- большому дальше ложиться: за то же время он падал бы рывком
+		local far = abs((deep or 0) - low(turn(b)))
+		local long = math.sqrt(far / 55)
+		b = max(b, min(a + long, c - 0.15))
+		d = max(d, c + long)
+	end
+	local function weight(t: number): number
+		return Kit.hill(t, a, b, c, d)
+	end
+	-- Клубок и парящий на боку: форму прошлого кадра поворачиваем так, как туловище стоит сейчас, и находим её низ.
+	local shape: { Vector3 }, hip, turned = {}, 0, CFrame.identity
+	local stiff = if k.big then 420 else 900
+	local soft: { number }?, late = nil, 0 -- ход вверх и вниз сглажен пружиной: гранёный клубок не дёргается
+	local drop: (number, number) -> number
+	if skin == "ball" then
+		local list = {}
+		local node = k.rig.nodes[k.rig.index.Body]
+		for bone, points in hull(k.s) do
+			if k.rig.index[bone] and not string.find(bone, if k.air then "^[ETW]" else "^[LAETFW]") then
+				table.insert(list, { k.rig.nodes[k.rig.index[bone]], points })
+			end
+		end
+		local each, root = k.each, nil :: CFrame?
+		k.each = function(t: number)
+			if each then
+				each(t)
+			end
+			if root and weight(t) > 0 then
+				table.clear(shape)
+				local here = node.world
+				local back = here:Inverse()
+				for _, q in list do
+					local m = back * q[1].world
+					for _, p in q[2] do
+						table.insert(shape, m * (p * k.rig.scale))
+					end
+				end
+				hip = here.Position.Y - root.Position.Y
+				turned = root.Rotation:Inverse() * here.Rotation * spin(turn(t - 1 / 60) * weight(t - 1 / 60)):Inverse()
+			end
+			root = k.info.pet.at
+			if weight(t) > 0 then
+				late = 0
+				local to = drop(t, weight(t))
+				local s = soft or { to, 0, t }
+				local left = clamp(t - s[3], 0, 0.1)
+				while left > 0 do
+					local dt = min(left, 1 / 120)
+					local pull = if to > s[1] then 1400 else stiff -- из снега сразу, вниз мягко
+					s[2] += (pull * (to - s[1]) - 1.8 * sqrt(pull) * s[2]) * dt
+					s[1] += s[2] * dt
+					left -= dt
+				end
+				s[3] = t
+				soft, late = s, (s[1] - to) * min(1, 4 * weight(t)) -- к концу поправка сходит на нет, иначе последний кадр скачет
+			else
+				soft, late = nil, 0
+			end
+			k.info.pet.act.curled = if weight(t) > 0.3 then { "Tail" } else nil
+		end
+	end
+	function drop(t: number, w: number): number -- на сколько сдвинуть место, чтобы туловище легло
+		if #shape == 0 then
+			return ((deep or 0) - low(turn(t) * w)) * w
+		end
+		local m, y = turned * spin(turn(t) * w), 1e9
+		for _, p in shape do
+			y = min(y, (m * p).Y)
+		end
+		return ((deep or 0) - hip - y) * w + late
+	end
+	-- Стопы: по шкуре прошлого кадра видно, что ушло в опору. Стопа приподнимается, бедро поднимает туловище.
+	local heave, sole = 0, {} :: { [string]: number }
+	if not k.air then
+		local parts: { any } = {}
+		for _, l in k.legs do
+			local foot = if l.bones[3] ~= "" then l.bones[3] else l.bones[2]
+			table.insert(parts, { Touch.skin(k, nil, "^" .. foot .. "$"), l.name })
+			for _, b in l.bones do
+				if b ~= foot and b ~= "" and skin ~= "ball" then
+					table.insert(parts, { Touch.skin(k, nil, "^" .. b .. "$") })
+				end
+			end
+		end
+		local function deepest(s: Skin): number
+			s.fresh()
+			local y = 0
+			for _, p in s.list do
+				y = max(y, k:top(p.X, p.Z) - p.Y)
+			end
+			return y
+		end
+		local each, seen = k.each, nil :: number?
+		k.each = function(t: number)
+			if each then
+				each(t)
+			end
+			if weight(t) > 0 then
+				if seen and t > seen then
+					local dt = min(t - seen, 0.05)
+					local thigh = 0
+					for i = 1, #parts do
+						local y = deepest(parts[i][1])
+						if type(parts[i][2]) == "string" then
+							local name = parts[i][2]
+							sole[name] = clamp((sole[name] or 0) + (if y > 0.05 then min(30 * dt, 0.5) * y else -0.8 * dt), 0, 0.45 * k.len)
+						else
+							thigh = max(thigh, y)
+						end
+					end
+					heave = clamp(heave + (if thigh > 0.25 then min(16 * dt, 0.3) * (thigh - 0.15) else -0.3 * dt), 0, 0.14 * k.h)
+				end
+				seen = t
+			else
+				heave, seen = 0, nil
+				table.clear(sole)
+			end
+		end
+	end
+	k:raw(function(t: number, out: { [string]: Vector3 })
+		local w = weight(t)
+		if w > 0 then
+			out.Body = (out.Body or Vector3.zero) + turn(t) * w
+		end
+	end)
+	local before = k.over
+	k.over = function(t: number, p: any)
+		if before then
+			before(t, p)
+		end
+		local w = weight(t)
+		if w > 0 then
+			p.at += V3(0, drop(t, w) + heave * min(1, 3 * w), 0)
+		end
+	end
+	local function body(t: number): CFrame
+		return k.path(t).at * CF(pivot) * spin(turn(t) * weight(t)) * CF(-pivot)
+	end
+	for _, l in k.legs do
+		if not l.front or l.down or #k.legs > 2 then
+			local function at(t: number): Vector3
+				local w = weight(t)
+				local here = k.path(t).at
+				local p = here * V3(l.a.X, 0, l.a.Z)
+				local rest = V3(p.X, p.Y + low(turn(t) * w) * w, p.Z)
+				local to = if foot then foot(l, t, w, body(t)) else nil
+				local q = (if to then rest:Lerp(to, w) else rest) + V3(0, (sole[l.name] or 0) * w, 0)
+				return if skin == "ball" then V3(q.X, max(q.Y, k:top(q.X, q.Z) + 0.05 * k.len * w), q.Z) else q
+			end
+			local v = turn(b)
+			local tip = if lean then lean(l, (spin(v) * (l.h - pivot)).Y + pivot.Y - low(v)) else 0
+			k.paws[l.name] = k.paws[l.name] or {}
+			table.insert(k.paws[l.name], { from = a, to = d, l = l, loose = weight, points = { { a, at, 0 }, { b, at, tip }, { c, at, tip }, { d, at, 0 } } })
+		end
+	end
+	return weight, body
+end
+
+-- На сколько поднять нос лежачего, чтобы морда не ушла в снег (радианы).
+function Touch.chin(k: any, neck: number?): number
+	local rig = k.rig
+	local pivot = rig.nodes[rig.index.Body].home
+	local low, y, z = 1e9, 1e9, 0
+	for bone, points in hull(k.s) do
+		local i = rig.index[bone]
+		if i then
+			for _, p in points do
+				local q = rig.nodes[i].home + p * rig.scale
+				if string.find(bone, "^Body") or string.find(bone, "^Chest") then
+					low = min(low, q.Y)
+				elseif (string.find(bone, "^Head") or string.find(bone, "^Jaw")) and q.Y < y then
+					y, z = q.Y, q.Z
+				end
+			end
+		end
+	end
+	return if y > 1e8 then 0 else clamp((low + 0.06 * k.h - y) / max(1, pivot.Z - z) - (neck or 0), 0, 0.5)
 end
 
 -- Столб на пружине. pivot: ось внизу (оси сцены), long: высота от оси, r: радиус. lean(t): куда он сам хочет стоять (синусы наклона по x и z), nil: прямо.

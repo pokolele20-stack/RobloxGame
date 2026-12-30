@@ -1,0 +1,98 @@
+--!strict
+-- Лёг, шлёпнулся, сел, повалялся: туловище по-настоящему на опоре (Touch.lay), ноги разложены вокруг, а не согнуты под ним. a..b ложится, c..d встаёт.
+local Touch = require(script.Parent.Touch)
+local V3 = Vector3.new
+local max, sin, clamp = math.max, math.sin, math.clamp
+
+local Lie = {}
+-- У лежачего таз ниже щиколотки: копыто кладётся набок, чтобы нога не протыкала лёд.
+local function flat(l: any, y: number): number
+	return math.acos(clamp(0.7 * y / max(0.01, l.a.Y), 0.25, 1))
+end
+-- Стопа на льду: нога от таза вытянута в сторону dir (оси зверя), почти прямая, иначе колено уходит под лёд.
+local function out(k: any, l: any, t: number, body: CFrame, dir: Vector3, share: number): Vector3
+	local hip = body * l.h
+	local full = share * ((l.l1 or 0.5 * k.len) + (l.l2 or 0.5 * k.len))
+	local y = k:top(hip.X, hip.Z)
+	local dy = max(0, hip.Y - y - l.a.Y)
+	local far = math.sqrt(max(0.05 * full * full, full * full - dy * dy))
+	local p = hip + k.path(t).at.Rotation * dir.Unit * far
+	return V3(p.X, k:top(p.X, p.Z) + 0.03, p.Z)
+end
+-- Сел на зад: корпус вверх, задние лапы вперёд по льду, передние машут в воздухе. a..b садится, c..d встаёт.
+function Lie.rump(k: any, a: number, b: number, c: number, d: number, tilt: number)
+	local len = k.len
+	local up: number
+	tilt, up = Touch.seat(k, tilt)
+	Touch.lay(k, a, b, c, d, function(): Vector3
+		return V3(tilt, 0, 0)
+	end, function(l: any, t: number, _: number, body: CFrame): Vector3?
+		local here = k.path(t).at
+		local hip = body * l.h
+		if l.front and #k.legs > 2 then
+			local p = hip + here.Rotation * V3(l.side * 0.3 * len, (-0.3 + 0.16 * sin(15 * (t - a) + l.side)) * len, -0.62 * len)
+			return V3(p.X, max(p.Y, 0.35), p.Z)
+		end
+		return out(k, l, t, body, V3(l.side * 0.3, 0, -1), 0.86)
+	end, function(l: any): number
+		return if l.front and #k.legs > 2 then -0.7 else -0.5
+	end, nil, up)
+end
+-- Присел задом на высокое (скамейка): таз на high, задние лапы свесил вперёд, передние стоят на снегу. Возвращает, на сколько круп позади места зверя.
+function Lie.perch(k: any, a: number, b: number, c: number, d: number, high: number, wide: number): number
+	local tilt, behind, deep = Touch.perch(k, high, wide)
+	Touch.lay(k, a, b, c, d, function(): Vector3
+		return V3(tilt, 0, 0)
+	end, function(l: any, t: number, _: number, body: CFrame): Vector3?
+		local hip = body * l.h
+		local here = k.path(t).at
+		if l.front and #k.legs > 2 then
+			local p = here * V3(1.05 * l.a.X, 0, l.a.Z - 0.1 * k.len)
+			return V3(p.X, k:top(p.X, p.Z), p.Z)
+		end
+		local p = out(k, l, t, body, V3(l.side * 0.35, 0, -1), 0.8)
+		return if p.Y > high - 0.3 then V3(p.X, hip.Y - 0.5 * k.len, p.Z) else p
+	end, function(l: any): number
+		return if l.front and #k.legs > 2 then 0 else -0.4
+	end, nil, deep)
+	return behind
+end
+-- На пузо, лапы врозь звездой. back: все лапы назад, как у пингвина. under: втянул под себя.
+function Lie.flop(k: any, a: number, b: number, c: number, d: number, back: boolean?, under: boolean?)
+	local nose = Touch.chin(k)
+	Touch.lay(k, a, b, c, d, function(): Vector3
+		return V3(nose, 0, 0)
+	end, function(l: any, t: number, _: number, body: CFrame): Vector3?
+		if under then
+			local p = k.path(t).at * V3(0.65 * l.a.X, 0, 0.7 * l.a.Z)
+			return V3(p.X, k:top(p.X, p.Z) + 0.05, p.Z)
+		end
+		return out(k, l, t, body, if back then V3(l.side * 0.45, 0, 1) else V3(l.side, 0, if l.front then -0.9 else 0.9), 0.95)
+	end, function(l: any, y: number): number
+		return if under then 0 else flat(l, y) * (if l.front and not back then -1 else 1)
+	end)
+end
+-- На спину через бок side и дрыгает лапами.
+function Lie.back(k: any, a: number, b: number, c: number, d: number, side: number)
+	local body = k.rig.nodes[k.rig.index.Body].home
+	Touch.lay(k, a, b, c, d, function(t: number): Vector3
+		return V3(0, 0, side * (3 + 0.22 * sin(13 * (t - a)) * clamp((t - b) * 5, 0, 1) * clamp((c - t) * 5, 0, 1)))
+	end, function(l: any, t: number, _: number, now: CFrame): Vector3?
+		local w = 15 * (t - a) + (if (l.side > 0) == l.front then 0 else math.pi)
+		return now * (V3(l.a.X, 0, l.a.Z):Lerp(V3(l.a.X, body.Y, l.a.Z), 0.3) + V3(0, 0.1 * k.len * sin(w), 0.22 * k.len * sin(w)))
+	end, nil, "ball")
+	-- Переваливается с толчка: ногам нижнего бока нужно место, иначе они уходят в снег.
+	local before = k.over
+	k.over = function(t: number, p: any)
+		if before then
+			before(t, p)
+		end
+		for _, q in { { a, b }, { c, d } } do
+			local u = (t - q[1]) / (q[2] - q[1])
+			if u > 0 and u < 1 then
+				p.at += V3(0, 0.09 * k.h * sin(math.pi * u) ^ 2, 0)
+			end
+		end
+	end
+end
+return Lie
