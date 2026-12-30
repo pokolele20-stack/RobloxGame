@@ -9,6 +9,7 @@ local Bow = require(script.Parent.Bow)
 local Craft = require(script.Parent.Craft)
 local Bits = require(script.Parent.Bits)
 local Kit = require(script.Parent.Kit)
+local Doll = require(script.Parent.Doll)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
 local pi, min, max, sin, cos, clamp, floor, abs = math.pi, math.min, math.max, math.sin, math.cos, math.clamp, math.floor, math.abs
 local ease, hill = Kit.ease, Kit.hill
@@ -50,7 +51,7 @@ end
 local JOY: { [string]: (any, number, number) -> () } = {
 	hop = function(k, a, z) -- притопывает, уши в такт
 		k:pose(a, a + 0.2, z, z + 0.3, { arms = 0.7, neck = 0.1 })
-		wave(k, a, z, "ears", 0.6, 15)
+		wave(k, a, z, "ears", 0.32, 11)
 		wave(k, a, z, "tilt", 0.22, 7.5)
 	end,
 	paw = function(k, a, z) -- виляет всем задом
@@ -98,7 +99,13 @@ local JOY: { [string]: (any, number, number) -> () } = {
 local function bulk(k: any, a: number, z: number, w: number)
 	if k.big or k.air then
 		wave(k, a, z, "neck", 0.1, w)
-		wave(k, a, z, if k.air or #k.legs == 0 then "lift" else "shift", 0.032, w)
+		if k.air or #k.legs == 0 then -- парящий поднимается и опускается обратно, ниже своего места не идёт: внизу снег
+			k:curve(a, z + 0.3, "lift", function(t: number): number
+				return 0.03 * (1 - math.cos((t - a) * w)) * hill(t, a, a + 0.25, z, z + 0.3)
+			end)
+		else
+			wave(k, a, z, "shift", 0.032, w)
+		end
 	end
 end
 function Ways.joy(k: any, a: number, z: number)
@@ -161,9 +168,11 @@ local MORE: { [string]: (any, any, number, number) -> () } = {
 		wave(k, a + 0.3, z - 0.3, "neck", 0.16, 7)
 		k:pose(a + 0.35, a + 0.5, a + 0.6, z, { neck = 0.12, head = -0.08, shut = 1, ears = 0.4 })
 	end,
-	fountain = function(k, _, a, z) -- голову набок: ещё плюнешь?
+	fountain = function(k, b, a, z) -- голову набок: ещё плюнешь? Капнул
 		k:look(a, "thing", 0.7)
 		local mid = (a + z) / 2
+		k:cue(mid, "spout", 0.4)
+		b:burst(mid, k.thing * V3(0, 5.6, -1.2), 6, "water", { speed = 10 })
 		wave(k, a, z - 0.3, "look", 0.2, 5)
 		k:pose(a, a + 0.15, mid - 0.1, mid + 0.05, { tilt = 0.26 * k.dir, ears = 0.7 })
 		k:pose(mid - 0.05, mid + 0.1, z - 0.2, z, { tilt = -0.26 * k.dir, ears = 0.7 })
@@ -182,7 +191,33 @@ local MORE: { [string]: (any, any, number, number) -> () } = {
 		k:pose(a, a + 0.15, z - 0.25, z, { shut = 0.8, ears = -0.4, tilt = 0.18 * k.dir, neck = -0.05 })
 	end,
 }
+-- Чем вещь подзывает, пока зверь присматривается: откуда (оси вещи), что летит, звук. У куста, щенка, кактуса и фонтана это их собственный шорох.
+local CALL: { [string]: { any } } = {
+	bowl = { V3(0, 3.2, 0), "steam", "gust", { size = 1.5, spread = 40 } }, -- похлёбка дохнула паром
+	shower = { V3(0, 6.7, -2.6), "water", "spout", { size = 1.3, speed = 5, spread = 30 } }, -- капнул
+	stove = { V3(0, 8.9, 0), "steam", "tok", { size = 1.7, spread = 30 } }, -- пыхнула трубой
+	pond = { V3(1.2, 0.6, 0.8), "water", "spout", { size = 1.3, speed = 17, spread = 40 } }, -- булькнуло
+	lantern = { V3(0, 7.75, -0.14), "spark", "tok", { speed = 9, spread = 130 } }, -- мигнул
+	fire = { V3(0, 2.6, 0), "spark", "peck", { speed = 19 } }, -- стрельнул искрой
+	fir = { V3(0, 8.6, 0), "snow", "leaves", { size = 1.2, speed = 6, spread = 120 } }, -- сронила снег
+	fish = { V3(0.027, 2, 0), "water", "leaves", { size = 0.8, speed = 4, spread = 30 } }, -- капнуло с рыбы
+}
+local function call(k: any, b: any)
+	local q, lead = CALL[k.info.thing.id], k.lead or 0
+	if not q then
+		return
+	end
+	local t = 0.34 - lead
+	Doll.perk(k, t + 0.04)
+	for i = 0, if lead > 1.3 then 1 else 0 do
+		local at = t + i * min(1.15, lead - 0.4)
+		k:cue(at, q[3], 0.45)
+		b:burst(at, k.thing * q[1], 9, q[2], q[4])
+		b:burst(at + 0.12, k.thing * q[1], 6, q[2], q[4])
+	end
+end
 function Ways.more(k: any, b: any)
+	call(k, b)
 	local act = MORE[k.info.thing.id]
 	if act then
 		k.more = function(a: number, z: number)

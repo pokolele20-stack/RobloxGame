@@ -431,7 +431,7 @@ end
 function SCENE.fly(k, b)
 	k.straight = true -- дорога по кругу своя, вполоборота её не повернуть
 	local t = 0.6 * Craft.notice(k)
-	local m = Craft.bump(k, t, { y = 3, top = 5, ways = { "nose" }, hold = 0.08, depth = 0, soft = 0.3 })
+	local m = Craft.bump(k, t, { y = 3, top = 5, ways = { if k.s == "toxic_angler" then "chin" else "nose" }, hold = 0.08, depth = 0, soft = 0.3 })
 	local c = k:at(0, 0, 0)
 	local go = m.free + 0.05
 	k:wait(go)
@@ -464,7 +464,7 @@ function SCENE.fly(k, b)
 		local r = r0 + (wide - r0) * hill(u, 0, 0.3, 0.7, 1)
 		local go_ = hill(now, fly, fly + 0.4, z - 0.45, z)
 		local y = (0.1 * k.h * sin(u * 15) + 0.42 * k.h + 1) * hill(u, 0, 0.25, 0.65, 1) + (low - base) * ease((now - z + 0.25) / 0.35) * (1 - ease((now - blow - 0.1) / (full - blow)))
-		p.at = CF(c.X + sin(a) * r, p.at.Position.Y + y, c.Z + cos(a) * r) * A(0, a + 0.5 * pi * s * go_, 0) * A(0.2 * sin(u * 17) * go_, 0, 0.45 * sin(u * 15) * go_)
+		p.at = CF(c.X + sin(a) * r, p.at.Position.Y + y, c.Z + cos(a) * r) * A(0, a + 0.5 * pi * s * go_, 0) * A(0.2 * sin(u * 17) * go_, 0, (if k.s == "frost_narwhal" then 0.2 else 0.45) * sin(u * 15) * go_)
 	end
 	local where = alive(k, b, { from = m.hit, turn = m.hit + 0.15, hits = { { m.hit, 0.5 } }, away = k.long - 0.7, slide = function(now: number): (Vector3, number)
 		local u = clamp((now - fly) / (z - fly), 0, 1)
@@ -556,7 +556,7 @@ end
 local function splinter(k: any, b: any): any
 	local t = 0.5 * Craft.notice(k)
 	local snout = if k:has("trunk") then "trunk" else "nose"
-	local m = Craft.bump(k, t, { y = if snout == "trunk" then 2.4 else 3.6, top = 6, ways = { snout }, hold = 0.06, depth = -0.15, soft = 0.3 })
+	local m = Craft.bump(k, t, { y = if snout == "trunk" then 2.4 else 3.6, top = 6, ways = { if k.s == "toxic_angler" then "chin" else snout }, hold = 0.06, depth = -0.15, soft = 0.3 })
 	local c = k:at(0, 0, 0)
 	local turn = m.hit + 0.5
 	local grab = V3(0, 5.6, c.Z + 3.6)
@@ -624,7 +624,7 @@ local function thorn(k: any, b: any): any
 	local l = k:front(k.dir)
 	local home = V3(l.a.X, 0, stand + l.a.Z)
 	local skin = Craft.skin(k)
-	local reach = min(home.Z - c.Z - skin(2.6) - 0.2, 0.75 * k.len)
+	local reach = min(home.Z - c.Z - skin(2.6) - 0.55, 0.75 * k.len)
 	local poke = V3(0.55 * home.X, 0.34 * k.len + 0.8, home.Z - reach)
 	local h = go + 0.6
 	local show = V3(0.75 * home.X, 0.46 * k.len + 0.6, home.Z - 0.06 * k.len) -- держит на весу, поджал к себе
@@ -633,7 +633,7 @@ local function thorn(k: any, b: any): any
 	local pull = near + 0.3
 	local pop = pull + 1
 	local down = pop + 0.6
-	local slip = max(0, show.Z - 4.7 - 0.06 * k.len - c.Z)
+	local slip = max(0, show.Z - 5.5 - 0.06 * k.len - c.Z)
 	local function tug(now: number): number
 		return max(0, sin((now - pull) * 2 * pi / 0.5)) * hill(now, pull, pull + 0.05, pop - 0.03, pop)
 	end
@@ -700,7 +700,8 @@ local function seat(k: any, b: any): any
 	end, wave = { { land + 0.2, land + 1.3 } } })
 	k:look(t, "", 0)
 	k:look(h - 0.6, "owner", 0.8)
-	k:pose(h - 0.5, h, ow, ow + 0.12, { pitch = LEAN, hinge = -1, lift = -0.05, shut = 0.9, neck = 0.05, tail = 0.4 })
+	k:pose(h - 0.5, h, ow, ow + 0.12, { pitch = LEAN, hinge = -1, lift = -0.05, shut = 0.9, neck = 0.05, tail = -0.4 })
+	k:pose(h - 0.85, h - 0.65, h - 0.15, h + 0.1, { tail = -0.9 }) -- садится: хвост вверх, не сквозь кактус
 	k:cue(h, "leaves", 0.8)
 	k:cue(h, "thud", 0.6)
 	k:look(ow, "", 0)

@@ -4,6 +4,7 @@ local Craft = require(script.Parent.Craft)
 local Bits = require(script.Parent.Bits)
 local Kit = require(script.Parent.Kit)
 local Ways = require(script.Parent.Ways)
+local Doll = require(script.Parent.Doll)
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local pi, max, min, exp, sin, cos, clamp = math.pi, math.max, math.min, math.exp, math.sin, math.cos, math.clamp
 local ease, hill = Kit.ease, Kit.hill
@@ -21,7 +22,7 @@ type Life = {
 	from: number,
 }
 -- Фонтан живой. Возвращает, где сейчас его точка (оси вещи -> сцена).
-local function alive(k: any, o: Life): (number, Vector3) -> Vector3
+local function alive(k: any, b: any, o: Life): (number, Vector3) -> Vector3
 	local away = (k:at(0, 0, 0) * V3(1, 0, 1)).Unit
 	local d = k.thing:VectorToObjectSpace(-away)
 	local face = math.atan2(-d.X, -d.Z)
@@ -47,6 +48,27 @@ local function alive(k: any, o: Life): (number, Vector3) -> Vector3
 		local s = if o.puff then o.puff(t) else 0
 		return V3(1 + 0.6 * s, 1 + s, 1 + 0.6 * s)
 	end
+	-- Первым шевелится он: булькнул, икнул каплей. На это зверь и подошёл.
+	local hi = 0.36 - (k.lead or 0)
+	local list = { hi }
+	if hi < -0.75 then
+		table.insert(list, hi + math.min(1.15, -0.05 - hi)) -- ждать долго: икнул ещё раз
+	end
+	local function burp(t: number): number
+		local u = 0
+		for _, h in list do
+			u += hill(t, h, h + 0.12, h + 0.16, h + 0.42)
+		end
+		return u
+	end
+	Doll.perk(k, hi + 0.14)
+	if o.from > hi + 0.45 then
+		for _, h in list do
+			k:cue(h - 0.02, "gust", 0.2)
+			k:cue(h + 0.14, "spout", 0.4)
+			b:burst(h + 0.14, k.thing * MOUTH, 9, "water", { speed = 13, size = 1 })
+		end
+	end
 	k:cue(o.from, "gust", 0.2) -- лёд скрипнул, вода вздохнула: слышно, что волчонок ожил
 	if o.turn then
 		k:cue(o.turn, "gust", 0.2)
@@ -57,7 +79,8 @@ local function alive(k: any, o: Life): (number, Vector3) -> Vector3
 	end
 	k:toy("Body", function(t: number): (CFrame, Vector3?)
 		if t < o.from then
-			return CFrame.identity, nil
+			local u = if o.from > hi + 0.45 then burp(t) else 0
+			return A(0.1 * u, 0, 0), V3(1 + 0.05 * u, 1 + 0.09 * u, 1 + 0.05 * u)
 		end
 		return frame(t), if o.puff then size(t) else nil
 	end)
@@ -114,7 +137,7 @@ function SCENE.paw(k, b)
 	local one, two = h + 0.75, h + 1.5
 	local shot = two + 0.75
 	local down = shot + 0.75
-	local where = alive(k, { from = h, turn = h + 0.15, hits = { { h, 0.35 }, { shot, 0.6 } }, tilt = function(now: number): number
+	local where = alive(k, b, { from = h, turn = h + 0.15, hits = { { h, 0.35 }, { shot, 0.6 } }, tilt = function(now: number): number
 		return 0.3 * k.dir * (hill(now, one + 0.25, one + 0.4, two + 0.1, two + 0.25) - hill(now, two + 0.25, two + 0.4, shot - 0.2, shot - 0.05))
 	end, puff = function(now: number): number
 		return 0.09 * hill(now, shot - 0.3, shot - 0.05, shot, shot + 0.08) - 0.05 * hill(now, shot, shot + 0.08, shot + 0.4, shot + 0.6)
@@ -173,7 +196,7 @@ function SCENE.hop(k, b)
 			p.drag = true
 		end
 	end
-	alive(k, { from = on, hits = { { on, 0.4 }, { off, 0.3 } }, turn = on + 0.1, away = on + 0.75 })
+	alive(k, b, { from = on, hits = { { on, 0.4 }, { off, 0.3 } }, turn = on + 0.1, away = on + 0.75 })
 	k:cue(on, "skid", 0.9)
 	k:cue(on + 0.9, "skid", 0.7)
 	b:spray(on + 0.1, off - 0.1, 0.07, function(now: number): Vector3
@@ -212,7 +235,7 @@ function SCENE.hoof(k, b)
 	Craft.aside(k, m.free + 0.05, 0.5, 0.25)
 	local look = m.hit + 0.35
 	local blow = look + 0.95
-	local where = alive(k, { from = m.hit, hits = { { m.hit, 0.8 } }, turn = look, puff = function(now: number): number
+	local where = alive(k, b, { from = m.hit, hits = { { m.hit, 0.8 } }, turn = look, puff = function(now: number): number
 		return 0.13 * hill(now, look + 0.45, blow - 0.05, blow, blow + 0.12) - 0.05 * hill(now, blow, blow + 0.1, blow + 0.8, blow + 1)
 	end })
 	k:look(look, "thing", 0.8)
@@ -254,7 +277,7 @@ function SCENE.heavy(k, b)
 	local run = breath + 0.75
 	local stop = run + 1.7
 	local c = k:at(0, 0, 0)
-	local where = alive(k, { from = breath, hits = { { run, 0.5 }, { stop + 0.1, 0.4 } }, puff = function(now: number): number
+	local where = alive(k, b, { from = breath, hits = { { run, 0.5 }, { stop + 0.1, 0.4 } }, puff = function(now: number): number
 		return 0.03 * sin(now * 21) * hill(now, breath + 0.3, run, stop, stop + 0.1) + 0.06 * hill(now, run - 0.25, run - 0.03, run, run + 0.1)
 	end })
 	Ways.blow(k, b, breath, function(): Vector3
@@ -303,7 +326,7 @@ function SCENE.low(k, b)
 	local s = k:last()
 	local shot = k:go(pull, 0, s[3] + 0.24 * k.h, 0, 0.32) + 0.35
 	local free = shot + 0.32
-	local where = alive(k, { from = h, hits = { { h, 0.2 }, { free, 0.7 } }, turn = pull + 0.3, puff = function(now: number): number
+	local where = alive(k, b, { from = h, hits = { { h, 0.2 }, { free, 0.7 } }, turn = pull + 0.3, puff = function(now: number): number
 		return 0.1 * hill(now, shot - 0.3, shot - 0.04, shot, shot + 0.1)
 	end })
 	b:rod(0.065 * k.h, "FF7D9C", function(now: number): (Vector3?, Vector3?)
@@ -350,7 +373,7 @@ function SCENE.hand(k, b)
 	local snap = h + 0.55
 	local eat = snap + 0.75
 	local long = clamp(0.32 * k.h, 2, 4)
-	alive(k, { from = h, hits = { { h, 0.2 }, { snap, 0.8 } }, turn = snap + 0.2 })
+	alive(k, b, { from = h, hits = { { h, 0.2 }, { snap, 0.8 } }, turn = snap + 0.2 })
 	Craft.lay(k, arm, plan, h - 0.4, h, snap, snap + 0.3, p, 1.2)
 	k:curve(h, snap, "tilt", function(now: number): number -- расшатывает
 		return 0.1 * sin((now - h) * 23) * hill(now, h, h + 0.1, snap - 0.05, snap)
@@ -421,7 +444,7 @@ function SCENE.bird(k, b)
 	local gargle = h + 0.75
 	local shot = gargle + 0.95
 	local reply = shot + 0.85
-	local where = alive(k, { from = shot + 0.2, hits = { { shot + 0.25, 0.7 }, { reply, 0.7 } }, turn = shot + 0.3, puff = function(now: number): number
+	local where = alive(k, b, { from = shot + 0.2, hits = { { shot + 0.25, 0.7 }, { reply, 0.7 } }, turn = shot + 0.3, puff = function(now: number): number
 		return 0.17 * hill(now, reply - 0.4, reply - 0.05, reply, reply + 0.1) - 0.06 * hill(now, reply, reply + 0.1, reply + 0.55, reply + 0.8)
 	end })
 	k:look(h, "", 0)
@@ -483,7 +506,7 @@ local function float(k: any, b: any, frozen: boolean): any
 			p.at = CF(0, up(now), 0) * p.at * A(0, 2 * pi * laps * k.dir * ease((now - run - 0.2) / (stop - run - 0.2)), 0)
 		end
 	end
-	local where = alive(k, { from = run - 0.25, hits = { { run, 0.6 }, { fall, 0.5 } }, puff = function(now: number): number
+	local where = alive(k, b, { from = run - 0.25, hits = { { run, 0.6 }, { fall, 0.5 } }, puff = function(now: number): number
 		return 0.12 * hill(now, run - 0.25, run - 0.02, run, run + 0.1) + 0.02 * sin(now * 30) * hill(now, run, run + 0.1, stop - 0.1, stop)
 	end })
 	local function belly(now: number): Vector3
@@ -552,7 +575,7 @@ function SCENE.tent(k, b)
 	local function swell(now: number): number
 		return ease((now - h - 0.15) / (pop - h - 0.2))
 	end
-	local where = alive(k, { from = h, hits = { { pop, 1.2 } }, puff = function(now: number): number
+	local where = alive(k, b, { from = h, hits = { { pop, 1.2 } }, puff = function(now: number): number
 		if now < pop then
 			return swell(now) * (0.17 + 0.025 * sin(now * (22 + 14 * swell(now))))
 		end
@@ -606,7 +629,7 @@ local function tiny(k: any, b: any): any
 	local two = one + 1.35
 	local blow = two + 1.25
 	local melt = blow + 1.15
-	local where = alive(k, { from = go, hits = { { one, 0.4 }, { two, 0.5 }, { blow + 0.1, 1 }, { melt, 0.6 } }, turn = go, puff = function(now: number): number
+	local where = alive(k, b, { from = go, hits = { { one, 0.4 }, { two, 0.5 }, { blow + 0.1, 1 }, { melt, 0.6 } }, turn = go, puff = function(now: number): number
 		local u = 0
 		for _, q in { one, two } do
 			u += 0.13 * hill(now, q - 0.3, q - 0.04, q, q + 0.1) - 0.05 * hill(now, q, q + 0.08, q + 0.3, q + 0.5)
@@ -661,7 +684,7 @@ local function plug(k: any, b: any): any
 	if k.air then
 		k:glide(free, 0, plan.y, plan.z)
 	end
-	local where = alive(k, { from = h, hits = { { free, 0.9 } }, puff = function(now: number): number
+	local where = alive(k, b, { from = h, hits = { { free, 0.9 } }, puff = function(now: number): number
 		return if now < free then -0.13 * ease((now - h) / 0.35) + 0.02 * sin(now * 33) * hill(now, run, run + 0.1, free - 0.1, free) else -0.13 * exp(-4 * (now - free)) * cos((now - free) * 18)
 	end })
 	Craft.lay(k, plan.point, plan, h - 0.45, h, free, free + 0.4, function(now: number): Vector3
@@ -711,7 +734,7 @@ local function sly(k: any, b: any): any
 		turn = k:spin(bored, 0, k:last()[3] + 0.25 * k.h, yaw)
 	end
 	local shot = turn + 0.55
-	local where = alive(k, { from = turn - 0.1, turn = turn - 0.05, hits = { { shot, 0.6 } }, puff = function(now: number): number
+	local where = alive(k, b, { from = turn - 0.1, turn = turn - 0.05, hits = { { shot, 0.6 } }, puff = function(now: number): number
 		return 0.13 * hill(now, shot - 0.35, shot - 0.04, shot, shot + 0.1)
 	end })
 	k:look(turn - 0.3, "owner", 0.8)

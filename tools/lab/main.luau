@@ -605,6 +605,31 @@ elseif mode == "bone" then
 		for _, q in names do local n = pet.rig:node(q) local r0 for _, z in pet.rig.nodes do if z.name == q then r0 = z.rot end end local x,y,z = r0:ToOrientation() local p = pet.at:PointToObjectSpace(n.Position) local w = n.Position out ..= string.format(" | %s rot %.2f %.2f %.2f at %.2f %.2f %.2f h %.2f", q, x, y, z, p.X, p.Y, p.Z, w.Y-FLOOR) end
 		print(out)
 	end, table.clone(HOW))
+elseif mode == "beats" then -- ритм сцены: первое событие (звук или вещь тронулась), самая длинная пауза, последнее. beats вещь зверь размер [сторона]
+	for _, id in pick(Decor.order, WHAT) do
+		for i, s in pick(species, WHO) do
+			for _, big in if SIZE == "small" then { false } elseif SIZE == "grown" then { true } else { false, true } do
+				local marks, heard, was, over = {}, 0, {}, 0
+				run(id, s, big, num(5, 0), i % 5, function(t, pet, item, long)
+					over = long
+					if t < 0 or t > long then return end
+					local hit = false
+					for _, q in pet.doing and pet.doing.scene.cues or {} do
+						if t >= q[1] and t - q[1] < 1.01 / HZ and q[2] ~= "gust" then hit = true end
+					end
+					for j, p in item.pieces do
+						local cf = p.part.CFrame
+						if was[j] and (cf.Position - was[j].Position).Magnitude + (cf.LookVector - was[j].LookVector).Magnitude * p.part.Size.Magnitude / 4 > 1.2 / HZ then hit = true end
+						was[j] = cf
+					end
+					if hit then table.insert(marks, t) end
+				end, {})
+				local first, last, gap, at = marks[1] or 99, marks[#marks] or 0, 0, 0
+				for j = 2, #marks do if marks[j] - marks[j - 1] > gap then gap, at = marks[j] - marks[j - 1], marks[j - 1] end end
+				print(string.format("%s %-20s %-5s ст%d з%d  начало %.2f  пауза %.2f с %.2f  последнее %.2f из %.2f%s", id, s, if big then "вырос" else "", num(5, 0), i % 5, first, gap, at, last, over, if first > 1 or gap > 1.5 then "  <" else ""))
+			end
+		end
+	end
 elseif mode == "trace" then
 	run(WHAT, pick(species, WHO)[1], SIZE == "grown", num(5, 0), num(6, 0), function(t, pet, item)
 		t = real(t)
