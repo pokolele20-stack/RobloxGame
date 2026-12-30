@@ -74,7 +74,7 @@ local function before(k: any, p: Vector3, yaw: number, f: Vector3): (Vector3?, n
 		return nil, 0
 	end
 	local c = k:at(0, 0, 0)
-	local edge = 2.2 + 3.1 * abs(f:Dot(k.thing.RightVector))
+	local edge = 3.2 + 3.1 * abs(f:Dot(k.thing.RightVector))
 	local off = max(0, edge + k.foot.back - (p - V3(c.X, 0, c.Z)):Dot(f))
 	local want = off
 	while off > 0 and not Kit.free(k.info, p.X + f.X * off, p.Z + f.Z * off, yaw) do
@@ -90,7 +90,8 @@ end
 local function shaggy(k: any, on: number)
 	if k.big then
 		local set = k.body.set
-		k:pose(on, on + 0.35 * set, on + 0.45 * set, on + 0.85 * set, { lift = if k.s == "frost_mammoth" then 0.12 else 0.1 })
+		local many = #k.legs > 4 -- колени тараска уходили под снег ещё в полёте: поднимается заранее
+		k:pose(on - (if many then 0.2 else 0), on + (if many then 0 else 0.35 * set), on + 0.45 * set, on + 0.85 * set, { lift = if many then 0.15 elseif k.s == "frost_mammoth" then 0.12 else 0.1 })
 	end
 end
 local function flip(turn: number): number
@@ -125,7 +126,7 @@ local function throne(k: any, behind: number, t: number): (Vector3?, number, Vec
 					pace = rate
 				end
 			end
-			local own = 0.1 * i + 4 * lack + (if pace == 0 then 2 else 0)
+			local own = 0.1 * i + 0.3 * abs(yaw) + 4 * lack + (if pace == 0 then 2 else 0)
 			if own < cost and Kit.free(k.info, p.X, p.Z, yaw) and Kit.free(k.info, q.X * 0.5, q.Z * 0.5, yaw * 0.5) then
 				best, cost = { p, yaw, q, pace }, own
 			end
