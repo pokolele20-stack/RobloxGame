@@ -105,6 +105,12 @@ function Tops.yard(t: Decor.Thing, x: number, z: number): number
 	local a, b, k = u - i, v - j, j * n + i + 1
 	return ((g[k] or 0) * (1 - a) + (g[k + 1] or 0) * a) * (1 - b) + ((g[k + n] or 0) * (1 - a) + (g[k + n + 1] or 0) * a) * b
 end
+-- Круг в осях двора, вне которого Tops.yard всегда ноль: место и квадрат радиуса (Y).
+function Tops.zone(t: Decor.Thing): Vector3
+	local it, at = Decor.items[t.id], Decor.at(t)
+	local n, m = math.round(it.w * 3.5 / C), math.round(it.d * 3.5 / C)
+	return Vector3.new(at.X, (n * n + m * m) * C * C / 4 + 0.1, at.Z)
+end
 -- Самая высокая точка вещи.
 local peaks: { [string]: number } = {}
 function Tops.peak(id: string): number

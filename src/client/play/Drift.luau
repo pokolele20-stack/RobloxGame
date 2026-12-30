@@ -15,9 +15,7 @@ type Heap = { c: Vector3, body: any, hat: any, poof: (number, Vector3, number, n
 local function heap(k: any): Heap
 	local o: any = { c = k:at(0, 0, 0), body = Acts.thing(k, "Body") }
 	o.hat = Acts.part(k, o.body, "Hat", HAT)
-	k.floor = function(): number -- снег рыхлый: сквозь него проходят до земли
-		return 0
-	end
+	k.floor = k.flat -- снег рыхлый: сквозь него проходят до земли
 	-- Пуф: снег столбом. where в осях сцены, r разброс, power сила.
 	function o.poof(at: number, where: Vector3, r: number, power: number)
 		k:cue(at, "dig", 0.5 + 0.5 * power)

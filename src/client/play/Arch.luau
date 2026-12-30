@@ -55,9 +55,7 @@ local function arch(k: any): any
 	local out = own:VectorToWorldSpace(if flank then V3(e, 0, 0) else V3(0, 0, e))
 	local side = own:VectorToWorldSpace(V3(1, 0, 0))
 	local o: any = { c = k:at(0, 0, 0), e = e, lane = if flank then 0 else clamp(0.5 * p.X, -2.8, 2.8), flank = flank, out = out, side = side, yaw = Kit.face(-out), own = own, kicks = { {}, {} }, holds = { {}, {} }, arm = {}, gives = {} }
-	k.floor = function(): number
-		return 0
-	end
+	k.floor = k.flat
 	o.body = Acts.thing(k, "Body")
 	local skin = Touch.skin(k)
 	-- Верх зверя в столбике вокруг точки (оси вещи).

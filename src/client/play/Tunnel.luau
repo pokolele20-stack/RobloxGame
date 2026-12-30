@@ -108,9 +108,7 @@ local function sock(k: any): any
 	local o: any = { c = k:at(0, 0, 0), body = Acts.thing(k, "Body"), e = e, at = p, out = own:VectorToWorldSpace(V3(0, 0, e)), fats = {}, pulls = {}, flares = {} }
 	o.yaw = Kit.face(-o.out) -- мордой в устье
 	o.mouth = k:at(0, MID, e * END)
-	k.floor = function(): number -- внутри и на языке снег тот же
-		return 0
-	end
+	k.floor = k.flat -- внутри и на языке снег тот же
 	-- Раздулась с a по d, на пике от b до c.
 	function o.fat(a: number, b: number, c: number, d: number, amp: number)
 		table.insert(o.fats, { a, b, c, d, amp })

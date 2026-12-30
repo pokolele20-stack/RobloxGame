@@ -56,9 +56,7 @@ return {
 			end
 			return cf
 		end)
-		k.floor = function(): number
-			return 0
-		end
+		k.floor = k.flat
 		local toward = -(c * V3(1, 0, 1)).Unit * -1 -- от зверя к грибу
 		-- Пых: споры вылетают из-под шляпки в сторону зверя.
 		local function puff(at: number, power: number)
