@@ -29,7 +29,7 @@ local clock = 0
 local road: { d: number, dt: number, v: number, on: boolean } = { d = 0, dt = 0, v = 0, on = false }
 
 local function zoneAt(p: Vector3): Zones.Zone
-	local d = Path.START_Z - p.Z
+	local d = Path.near(p)
 	local r = Alive.duel
 	return Zones.list[if not r then Zones.indexAt(math.max(0, d)) elseif p.X - Track.curve(d) > r.gap / 2 then r.his else r.mine]
 end
@@ -524,7 +524,7 @@ function Alive.add(model: Model, d: number?, x: number?)
 	if owner[model] then
 		owner[model].swaying = true
 	end
-	table.insert(if d then props else camp, { model = model, d = d or Path.START_Z - pos.Z, x = x or pos.X, pos = pos, reach = reach, span = 45 + math.max(math.min(reach * 6, 100), reach * 2.5), wait = 0, live = nil })
+	table.insert(if d then props else camp, { model = model, d = d or Path.near(pos), x = x or pos.X, pos = pos, reach = reach, span = 45 + math.max(math.min(reach * 6, 100), reach * 2.5), wait = 0, live = nil })
 end
 
 -- Кто-то большой проносится по дороге: reach докуда достаёт, power насколько гнёт.
@@ -596,8 +596,8 @@ local function floorAt(p: Vector3): number
 	if p.Z > Path.START_Z then
 		return 0.3
 	end
-	local cx, cy = Path.curve(Path.START_Z - p.Z)
-	local off = Path.off(Path.START_Z - p.Z, p.X)
+	local cx, cy = Path.curve(Path.near(p))
+	local off = Path.off(p)
 	return if off < HALF + 4 or Alive.duel and math.abs(p.X - cx - Alive.duel.gap) < HALF + 4 then cy else cy - 2.4
 end
 

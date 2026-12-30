@@ -228,25 +228,72 @@ local function plate(chunk: Chunk, i: number)
 end
 
 -- На дугах и развилках плиты вдвое короче: на них видно поворот, а не ломаную. side: дорога развилки, wide: на сколько она отошла от прежней.
-local function bent(chunk: Chunk, i: number, side: number, wide: number?)
+local function bent(chunk: Chunk, i: number, side: number, wide: number?, three: boolean?)
 	local from = chunk.index * Track.CHUNK + i * SEG
 	local z = zoneOf(chunk.index * Track.CHUNK)
 	for half = 0, 1 do
 		local mid = from + (half + 0.5) * SEG / 2
 		local a, b = Path.frame(mid - SEG / 4, 0, 0, nil, side), Path.frame(mid + SEG / 4, 0, 0, nil, side)
 		local long = math.ceil((b.Position - a.Position).Magnitude * 4) / 4
-		local dip = (if half == 0 then 0 else -0.05) - (if side > 0 then 0.075 else 0) -- дороги ещё лежат внахлёст
+		local dip = (if half == 0 then 0 else -0.05) - (if side > 0 then 0.075 elseif three and side == 0 then 0.15 else 0) -- дороги ещё лежат внахлёст
+		local free = if three then HALF else 0 -- посередине есть ещё одна дорога: между крайней и ней место появляется позже
 		local color = TV.tone(z.ground, mid, 0)
 		local at = Path.frame(mid, 0, 0, nil, side)
 		local road, new = slab(chunk, "road", Vector3.new(HALF * 2 + 2, 5, long + 2.6), at * CFrame.new(0, -2.5 + dip * LEVEL, 0), color)
 		tint(road, new, color)
 		for lane = -1, 1, 2 do
-			local inner = wide and lane ~= side
-			if half == 0 and (not wide or wide > HALF + 2 or not inner and wide > 12) then
+			local inner = wide and (lane ~= side or three and side == 0)
+			if half == 0 and (not wide or wide > HALF + 2 + free or not inner and wide > 12) then
 				slab(chunk, "dash", Vector3.new(0.9, 0.2, 9), at * CFrame.new(lane * HALF / 3, 0, 0), z.ground:Lerp(z.edge, 0.35)).CastShadow = false
 			end
-			if not inner or (wide :: number) > HALF + 2.5 then
+			if not inner or (wide :: number) > HALF + 2.5 + free then
 				slab(chunk, "curb", Vector3.new(3.4, 4.4, long + 2.4), at * CFrame.new(lane * (HALF + 2.2 - dip * 0.4), -0.8 + dip * 0.4, 0), if i % 2 == 0 then z.edge else Color3.new(1, 1, 1))
+			end
+		end
+	end
+end
+
+-- Крутой поворот, i: которая плита куска. Плиты вдвое короче и по наружному краю длиннее, чем по середине: иначе снаружи между ними дыры.
+-- Снаружи изгиба вместо обычного вала наклонная бровка, по ней видно, куда поворот: на ней стрелки.
+local BERM, RISE = 13, 0.52
+local function swerve(chunk: Chunk, i: number)
+	local from = chunk.index * Track.CHUNK + i * SEG
+	local z = zoneOf(chunk.index * Track.CHUNK)
+	local function long(a: number, b: number, x: number): (CFrame, number)
+		local p, q = Path.frame(a, x).Position, Path.frame(b, x).Position
+		return CFrame.lookAt((p + q) / 2, q), (q - p).Magnitude
+	end
+	for half = 0, 1 do
+		breathe()
+		local a = from + half * SEG / 2
+		local mid, b = a + SEG / 4, a + SEG / 2
+		local at = Path.frame(mid)
+		local _, l = long(a, b, -HALF - 1)
+		local _, r = long(a, b, HALF + 1)
+		local color = TV.tone(z.ground, mid, 0)
+		local layer = 0.022 * ((i * 2 + half) % 4) -- внутри изгиба внахлёст лежат сразу несколько плит
+		local road, new = slab(chunk, "road", Vector3.new(HALF * 2 + 2, 5, math.max(l, r) + 2), at * CFrame.new(0, -2.5 - layer, 0), color)
+		tint(road, new, color)
+		local steep = Path.steep(mid)
+		for lane = -1, 1, 2 do
+			if half == 0 then
+				slab(chunk, "dash", Vector3.new(0.9, 0.2, 9), at * CFrame.new(lane * HALF / 3, 0, 0), z.ground:Lerp(z.edge, 0.35)).CastShadow = false
+			end
+			local curb, size = long(a, b, lane * (HALF + 2.2))
+			slab(chunk, "curb", Vector3.new(3.4, 4.4, size + 0.5), curb * CFrame.new(0, -0.8 - layer, 0), if half == 0 then z.edge else Color3.new(1, 1, 1))
+		end
+		local out = if steep > 0 then -1 else 1
+		local up = math.clamp(math.abs(steep) * 2.4, 0, 1)
+		up *= up * (3 - 2 * up)
+		if up > 0.02 then
+			local foot, size = long(a, b, out * (HALF + 3.6))
+			local _, far = long(a, b, out * (HALF + 3.6 + BERM))
+			local bank = foot * CFrame.new(0, 0.5 * up - 0.4, 0) * CFrame.Angles(0, 0, out * RISE * up)
+			slab(chunk, "berm", Vector3.new(BERM, 7, far + 1), bank * CFrame.new(out * BERM / 2, -3.5 - layer, 0), z.ground:Lerp(Color3.new(1, 1, 1), 0.35 - 0.1 * half))
+			if up > 0.75 and half == 0 then
+				for bar = -1, 1, 2 do
+					slab(chunk, "arrow", Vector3.new(1.5, 0.5, 6.4), bank * CFrame.new(out * (BERM * 0.46 + bar * 1.9), 0.05, (size - far) * 0) * CFrame.Angles(0, bar * 0.75, 0), z.edge:Lerp(Color3.new(0, 0, 0), 0.12)).CastShadow = false
+				end
 			end
 		end
 	end
@@ -355,6 +402,26 @@ local function build(index: number, chunk: Chunk)
 	local function apart(d: number): number
 		return if fork then Fork.apart(fork, d) else 0
 	end
+	local three = if fork and fork.three then true else nil
+	-- Крутой поворот: дорога разворачивается, и всё, что ставится далеко вбок от неё, могло бы лечь на неё же с другого конца.
+	local sharp = if introNow then nil else Track.turnOver(seedNow, from, from + Track.CHUNK)
+	local around = if introNow then nil else Track.turnOver(seedNow, from - 420, from + Track.CHUNK + 420)
+	local function within(d: number): boolean
+		return sharp ~= nil and d > sharp.from and d < sharp.to
+	end
+	-- Место предмета: в повороте вдаль от дороги меряем строго вбок, а не поперёк неё. nil: там уже дорога.
+	local function spot(d: number, x: number, y: number, plain: boolean?, side: number?, r: number?): CFrame?
+		local at = Path.frame(d, x, y, plain, side)
+		if around then
+			if r and within(d) then
+				at = CFrame.new(Path.frame(d, 0, y).Position + Vector3.new(x, 0, 0))
+			end
+			if Path.off(at.Position) < HALF + 16 + (r or 0) then
+				return nil
+			end
+		end
+		return at
+	end
 	local hill = Hills.over(from, from + Track.CHUNK) -- её дорогу и тело строит HillView
 	-- На месте великана нет ни деревьев, ни камней, ни флагов.
 	local giants = if introNow then {} else Track.giantsOf(seedNow)
@@ -384,10 +451,17 @@ local function build(index: number, chunk: Chunk)
 		end
 		local dip = if i % 2 == 0 then 0 else -0.05
 		local split = fork and mid + SEG / 2 > fork.from and mid - SEG / 2 < fork.to
+		if within(mid) then
+			swerve(chunk, i)
+			continue
+		end
 		local turn = split or not introNow and (Track.bendAt(seedNow, mid - SEG / 2) or Track.bendAt(seedNow, mid + SEG / 2))
 		if split then
 			for side = -1, 1, 2 do
-				bent(chunk, i, side, apart(mid))
+				bent(chunk, i, side, apart(mid), three)
+			end
+			if three then
+				bent(chunk, i, 0, apart(mid), true)
 			end
 		elseif turn and not hole then
 			bent(chunk, i, 0)
@@ -411,7 +485,28 @@ local function build(index: number, chunk: Chunk)
 			slab(chunk, "land", Vector3.new(150, 6, SEG + 3), at * CFrame.new(side * (HALF + 78), -5.4 + dip * LEVEL, 0), TV.tone(z.side:Lerp(z.ground, 0.06), mid, side)).CastShadow = false
 		end
 	end
+	if sharp then -- земля поворота: полосы поперёк мира, широкие настолько, чтобы лечь под всю дорогу
+		local a, b = math.max(from, sharp.from), math.min(from + Track.CHUNK, sharp.to)
+		if b > a then
+			local _, y, z0 = Path.curve(a)
+			local _, _, z1 = Path.curve(b)
+			local left: number, right: number = sharp.way[1].x, sharp.way[1].x
+			for _, p in sharp.way do
+				left = if p.x < left then p.x else left
+				right = if p.x > right then p.x else right
+			end
+			local n = math.ceil((z1 - z0) / SEG)
+			local long = (z1 - z0) / n
+			for i = 0, n - 1 do
+				breathe()
+				slab(chunk, "land", Vector3.new(right - left + 360, 6, long + 3), CFrame.new((left + right) / 2, y - 5.43 - 0.03 * (i % 2), Path.START_Z - z0 - (i + 0.5) * long), TV.tone(z.side:Lerp(z.ground, 0.06), a + (b - a) * (i + 0.5) / n, 1)).CastShadow = false
+			end
+		end
+	end
 	blots(chunk, from, function(d: number, x: number): boolean
+		if around and (within(d) or math.abs(x) > HALF and not spot(d, x, 0)) then
+			return false
+		end
 		if hill and d > hill.a - 14 and d < hill.foot + 14 then
 			return false
 		end
@@ -425,8 +520,29 @@ local function build(index: number, chunk: Chunk)
 	-- Дальше обочины земля до самого горизонта: одна плита на кусок с каждой стороны. Тонкая: на холмах куски стоят ступенькой, и торец толстой плиты темнел полосой. Нахлёст закрывает повороты, на границе миров новый мир лежит поверх прежнего: из него не видно чужой земли.
 	-- Первая плита мира начинается ровно у ворот: иначе её край вылезал углом на землю прежнего.
 	local ahead = if from > 0 and zoneOf(from - Track.CHUNK) ~= z then 130 else 0
+	-- Лежит по хорде дороги и ниже неё на всём протяжении, вбок не повёрнута: положенная по касательной поднималась над дорогой и накрывала её краем.
+	local _, _, mid = Path.curve(from + Track.CHUNK / 2 + ahead, true, 0)
+	local reach = Track.CHUNK / 2 + 130
+	local over: { { number } } = {} -- x, y и место вдоль -Z там, где над плитой идёт дорога
+	for d = math.max(0, from + ahead - if around then 420 else 130), from + ahead + (if around then 620 else 330), 20 do
+		local x, y, along = Path.curve(d, true, 0)
+		if math.abs(along - mid) <= reach + 10 then
+			table.insert(over, { x, y, along })
+		end
+	end
+	local first, last = over[1], over[#over]
+	local slope = (last[2] - first[2]) / math.max(1, last[3] - first[3])
+	local low = math.huge
+	for _, o in over do
+		low = if o[2] - slope * (o[3] - mid) < low then o[2] - slope * (o[3] - mid) else low
+	end
 	for side = -1, 1, 2 do
-		local far = slab(chunk, "far", Vector3.new(1100, 0.5, Track.CHUNK + 260), Path.frame(from + Track.CHUNK / 2 + ahead, side * TV.FAR, TV.farAt(Zones.indexAt(math.max(0, from + 60))), true), z.side:Lerp(z.ground, 0.06))
+		local edge = math.huge -- край прячется под ближнюю землю везде, где дорога ни проходит
+		for _, o in over do
+			edge = if side * o[1] < edge then side * o[1] else edge
+		end
+		local at = Vector3.new(side * (edge + TV.FAR), low + TV.farAt(Zones.indexAt(math.max(0, from + 60))), Path.START_Z - mid)
+		local far = slab(chunk, "far", Vector3.new(1100, 0.5, Track.CHUNK + 260), CFrame.lookAt(at, at + Vector3.new(0, slope, -1)), z.side:Lerp(z.ground, 0.06))
 		far.CastShadow = false
 	end
 	-- Вал вдоль дороги, у пропасти его нет. На телефоне на прямой секция вдвое длиннее.
@@ -438,7 +554,7 @@ local function build(index: number, chunk: Chunk)
 		local two = small and i % 2 == 0 and not fork
 		for k = 0, 3 do
 			local d = from + (i + k * 0.5) * SEG
-			two = two and not (not introNow and Track.bendAt(seedNow, d)) and not (hill and d > hill.a - SEG and d < hill.foot + SEG)
+			two = two and not within(d) and not (not introNow and Track.bendAt(seedNow, d)) and not (hill and d > hill.a - SEG and d < hill.foot + SEG)
 		end
 		local wide = if two then SEG * 2 else SEG
 		laid = i + wide / SEG
@@ -447,10 +563,32 @@ local function build(index: number, chunk: Chunk)
 		if hill and mid > hill.a and mid < hill.foot then
 			continue
 		end
+		if within(mid) then
+			for side = -1, 1, 2 do
+				local steep = Path.steep(mid)
+				local outer = steep * side < 0
+				-- Снаружи вал стоит на бровке и делится надвое: дорога под ним длиннее. Внутри хватает одной секции.
+				local n = if outer then 2 else 1
+				for k = 1, n do
+					local a, b = mid + SEG * ((k - 1) / n - 0.5), mid + SEG * (k / n - 0.5)
+					local up = if outer then math.clamp(math.abs(Path.steep((a + b) / 2)) * 2.4, 0, 1) else 0
+					local x = side * (HALF + 9.5 + 6.5 * up)
+					local p, q = Path.frame(a, x, -2.4 + 5.6 * up).Position, Path.frame(b, x, -2.4 + 5.6 * up).Position
+					local wall = decor(chunk, z.id .. (if rand() < 0.5 then "_side" else "_side2"), nil, CFrame.lookAt((p + q) / 2, q) * CFrame.Angles(0, if side < 0 then 0 else math.pi, 0), ((q - p).Magnitude + 0.6) / 20.6, not small)
+					table.insert(chunk.props, { model = wall, d = (a + b) / 2, x = x, wall = true })
+				end
+			end
+			continue
+		end
 		for side = -1, 1, 2 do
 			-- Секция лежит от стыка до стыка и тянется под их расстояние: поставленная по одной середине, на поворотах она расходилась с соседней на целый stud.
 			-- На развилке у каждой дороги два своих вала, внутренний появляется, когда между дорогами есть земля.
-			for _, x in if apart(mid) > HALF + 15 then { side * (HALF + 9.5), -side * (HALF + 9.5) } else { side * (HALF + 9.5) } do
+			if three and apart(mid) > HALF * 2 + 21 then
+				local x = side * (HALF + 9.5)
+				local a, b = Path.frame(mid - wide / 2, x, -2.4, nil, 0).Position, Path.frame(mid + wide / 2, x, -2.4, nil, 0).Position
+				decor(chunk, z.id .. "_side", nil, CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, if x < 0 then 0 else math.pi, 0), ((b - a).Magnitude + 0.6) / 20.6, not small)
+			end
+			for _, x in if apart(mid) > (if three then HALF * 2 + 21 else HALF + 15) then { side * (HALF + 9.5), -side * (HALF + 9.5) } else { side * (HALF + 9.5) } do
 				local a, b = Path.frame(mid - wide / 2, x, -2.4, nil, side).Position, Path.frame(mid + wide / 2, x, -2.4, nil, side).Position
 				local at = CFrame.lookAt((a + b) / 2, b)
 				local long = ((b - a).Magnitude + 0.6) / 20.6
@@ -469,12 +607,13 @@ local function build(index: number, chunk: Chunk)
 			local d = from + (i - rand()) * Track.CHUNK / 9
 			local x = side * (HALF + (if far then 66 + rand() * 50 else 20 + rand() * 26) + apart(d))
 			local id = z.id .. "_" .. KINDS[1 + math.floor(rand() * #KINDS)]
-			local at = Path.frame(d, x, -2.6, true, 0) * CFrame.Angles(0, rand() * 6.28, 0)
+			local at = spot(d, x, -2.6, true, 0, if far then 20 else 0)
+			local yaw = rand() * 6.28
 			local tall = Rig.tall(id) * (if far then 1.9 else 1) * (0.8 + rand() * 0.45)
-			if (i * many.trees + index * 4 + side) % 9 >= many.trees or not room(d, x) then -- пустые места раскиданы ровно, слева и справа разные
+			if (i * many.trees + index * 4 + side) % 9 >= many.trees or not at or not room(d, x) then -- пустые места раскиданы ровно, слева и справа разные
 				continue
 			end
-			table.insert(chunk.props, { model = decor(chunk, id, tall, at, nil, not (small and far)), d = d, x = x, wall = false })
+			table.insert(chunk.props, { model = decor(chunk, id, tall, at * CFrame.Angles(0, yaw, 0), nil, not (small and far)), d = d, x = x, wall = false })
 		end
 	end
 	for i = 1, many.bits do
@@ -484,15 +623,16 @@ local function build(index: number, chunk: Chunk)
 		local tall, d, x = Rig.tall(id) * (0.8 + rand() * 0.7), from + rand() * Track.CHUNK, side * (HALF + 15 + rand() * 40)
 		x += side * apart(d)
 		local turn = rand() * 6.28
-		if not room(d, x) then
+		local at = spot(d, x, -2.5, true, 0)
+		if not at or not room(d, x) then
 			continue
 		end
-		table.insert(chunk.props, { model = decor(chunk, id, tall, Path.frame(d, x, -2.5, true, 0) * CFrame.Angles(0, turn, 0), nil, not small), d = d, x = x, wall = false })
+		table.insert(chunk.props, { model = decor(chunk, id, tall, at * CFrame.Angles(0, turn, 0), nil, not small), d = d, x = x, wall = false })
 	end
 	for _, id in { z.id .. "_heap", z.id .. "_wall", "fork_post", "fork_way", "fork_coin", "fork_no" } do
 		Rig.warm(id)
 	end
-	if fork then
+	if fork and not three then
 		-- Указатель на носу острова: доска над каждой дорогой. Крест: проезда нет, монета: трудно, но богато.
 		local nose = fork.at + fork.split * 0.5
 		while apart(nose) < HALF + 13 do
@@ -522,7 +662,16 @@ local function build(index: number, chunk: Chunk)
 	end
 	-- Между дорогами развилки: полоска той же земли с деревьями, посередине самые высокие.
 	if fork then
-		for i = 0, 8 do
+		if three then -- островов два, по обе стороны средней дороги
+			for i = 0, 7 do
+				local d, side = from + (i + rand()) * Track.CHUNK / 8, if i % 2 == 0 then 1 else -1
+				local a, b = HALF + 17, apart(d) - HALF - 17
+				if b > a then
+					decor(chunk, z.id .. "_" .. KINDS[1 + math.floor(rand() * #KINDS)], nil, Path.frame(d, side * (a + (b - a) * rand()), -2.6, true, 0) * CFrame.Angles(0, rand() * 6.28, 0), nil, not small)
+				end
+			end
+		end
+		for i = 0, if three then -1 else 8 do
 			breathe()
 			local d = from + (i + rand()) * Track.CHUNK / 9
 			local room = apart(d) - HALF - 21 -- полширины земли между валами
@@ -539,7 +688,12 @@ local function build(index: number, chunk: Chunk)
 			breathe()
 			local peak = z.id == "snow" and i < 3
 			local id = if peak then (if rand() < 0.5 then "mount_a" else "mount_b") else z.id .. "_" .. KINDS[1 + math.floor(rand() * #KINDS)]
-			decor(chunk, id, Rig.tall(id) * (if peak then 1 + rand() * 0.6 else 3.4 + rand() * 2.2), Path.frame(from + (i - rand()) * Track.CHUNK / many.ridge, side * (HALF + 270 + rand() * 170), -3.6, true, 0) * CFrame.Angles(0, rand() * 6.28, 0), nil, false)
+			local tall = Rig.tall(id) * (if peak then 1 + rand() * 0.6 else 3.4 + rand() * 2.2)
+			local at = spot(from + (i - rand()) * Track.CHUNK / many.ridge, side * (HALF + 270 + rand() * 170), -3.6, true, 0, 90)
+			if not at then
+				continue
+			end
+			decor(chunk, id, tall, at * CFrame.Angles(0, rand() * 6.28, 0), nil, false)
 		end
 	end
 	-- Ориентир на горизонте: по одному на 600 studs, то слева, то справа.
@@ -554,7 +708,7 @@ local function build(index: number, chunk: Chunk)
 		for _, zone in Zones.list do
 			alone = alone and (from + 100 < zone.start - 60 or from + 100 > zone.start + 420)
 		end
-		if alone then
+		if alone and not around then
 			local big = stand(z.id .. "_big", nil, Path.frame(from + 100, x, -8, true, 0) * CFrame.Angles(0, side * -0.5, 0))
 			table.insert(chunk.rigs, big)
 			Alive.add(big.model, from + 100, x)

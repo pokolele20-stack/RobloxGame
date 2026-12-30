@@ -215,7 +215,7 @@ function Shell.step(e: Shell, dt: number, heat: number)
 		end
 		c.v -= V3(0, 62 * dt, 0)
 		local p = c.at.Position + c.v * dt
-		local floor = Path.frame(Path.START_Z - p.Z).Position.Y + 0.25
+		local floor = Path.frame(Path.near(p)).Position.Y + 0.25
 		if p.Y < floor and c.v.Y < 0 then
 			p = V3(p.X, floor, p.Z)
 			c.v = V3(c.v.X * 0.6, -c.v.Y * 0.35, c.v.Z * 0.6)
