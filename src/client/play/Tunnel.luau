@@ -387,7 +387,7 @@ local function tug(k: any, side: boolean?): any?
 			k:wait(a)
 			table.insert(k.stops, { a + 0.95 * gap, p.X, p.Z, y = 0, yaw = yaw })
 		end
-		k:pose(a - 0.05, a + 0.3 * gap, a + 0.5 * gap, a + gap, { slide = 0.07, lift = -0.05, pitch = 0.07, ears = -0.8, shut = 0.5, roll = 0.05 * (if i % 2 == 0 then d else -d), tail = 0.7, beat = 0.7, spread = 0.6 })
+		k:pose(a - 0.05, a + 0.3 * gap, a + 0.5 * gap, a + gap, { slide = 0.07, lift = -0.05, pitch = 0.07, ears = -0.8, shut = 0.5, roll = 0.05 * (if i % 2 == 0 then d else -d), tail = if k.s == "astral_leviathan" then 0.3 else 0.7, beat = 0.7, spread = 0.6 })
 		Touch.sound(k, a, "creak", 1 + 0.15 * i, 0.5)
 	end
 	k:curve(rel - 0.35, rel, "roll", function(now: number): number -- дрожит на пределе
