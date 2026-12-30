@@ -26,7 +26,7 @@ type Set = { world: number, art: { string }, bits: number, from: number, to: num
 Film.SETS = {
 	invite = { world = 1, art = { "yeti_king", "sled_husky", "snowball", "start_gate" }, bits = 1, wave = true, from = 120, to = 170, cam = { { 0, -15.5, 9.5, -9, 0, 9.6, 14, 60 }, { 0.7, -13, 9, -9, 2, 9.4, 18, 54 } } },
 	bat = { world = 2, art = { "forest_leshy", "sled_moss", "snowball", "mate_pan", "mate_stump", "mate_dent" }, bits = 2, from = 20, to = 210, cam = { { 0, -12, 9, -9.5, 4, 9.9, 22, 53 } } },
-	swap = { world = 3, art = { "crystal_dimetrodon", "sled_crystal", "snowball", "mate_pan", "hill_crystal_up", "hill_crystal_pit", "hill_crystal_land", "hill_crystal_seg" }, bits = 1, wave = true, from = 130, to = 130, cam = { { 0, 14, 9, -11, -1, 8, 7, 54 } } },
+	swap = { world = 3, art = { "crystal_dimetrodon", "sled_crystal", "snowball", "mate_pan", "hill_crystal_up", "hill_crystal_pit", "hill_crystal_land", "hill_crystal_seg" }, bits = 1, wave = true, from = 130, to = 130, cam = { { 0, 14, 9, -11, -1, 8, 7, 54 }, { 0.5, 14, 9, -11, -1, 8, 7, 54 }, { 0.72, 14.4, 9.6, -11.6, -1, 5.2, 7, 61 }, { 0.93, 14, 9, -11, -1, 8, 7, 54 } } },
 	save = { world = 6, art = { "inferno_dragon", "sled_husky", "snowball", "mate_pan" }, bits = 1, wave = true, ash = true, from = 120, to = 170, cam = { { 0, -19, 20, -34, 3, 18, -2, 56 }, { 0.3, -14, 34, -18, 3, 33, 6, 45 }, { 0.94, -11, 35, -15, 3, 33, 6, 43 } } },
 	throw = { world = 1, art = { "yeti_king", "sled_husky", "snowball" }, bits = 2, from = 20, to = 210, cam = { { 0, -12, 9, -9.5, 4, 9.9, 22, 53 }, { 0.62, -12.8, 9.6, -7.5, 6, 10.6, 28, 50 } } },
 } :: { [string]: Set }
@@ -458,10 +458,11 @@ function Film.step(self: any, clock: number)
 	self.camera.CFrame, self.camera.FieldOfView = lens0, fov
 	-- Волна налетает снизу слева за WAVE кадров до конца, в начале круга улетает вправо вверх.
 	local left = self.long - t
+	local again = clock * FPS >= self.long -- окно открылось: первый показ начинается чистым кадром, без волны
 	local wide = math.tan(math.rad(fov / 2)) / math.tan(math.rad(25))
 	for _, w in self.wave do
 		local lag = w[3] % 5 * 0.09 + w[3] // 5 * 0.05
-		local u = if left < WAVE then math.clamp((WAVE - left) / WAVE * 1.5 - lag, 0, 1) - 1 elseif t < WAVE then math.clamp(t / WAVE * 1.5 - lag, 0, 1) else 1
+		local u = if left < WAVE then math.clamp((WAVE - left) / WAVE * 1.5 - lag, 0, 1) - 1 elseif t < WAVE and again then math.clamp(t / WAVE * 1.5 - lag, 0, 1) else 1
 		if u >= 1 or u <= -1 then
 			w[1].CFrame = AWAY
 		else
