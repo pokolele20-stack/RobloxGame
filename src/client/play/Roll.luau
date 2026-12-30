@@ -159,11 +159,47 @@ end
 -- Чеканит: поддел, раз, два, три, всё выше, последний поймал на нос и держит, как тюлень
 ---------------------------------------------------------------------------
 -- Где встать щиколотке за шаром, чтобы пальцы легли на него в миг удара, а не проткнули и не промахнулись. y: щиколотка над серединой шара.
-local function ankleOf(k: any, leg: any): () -> Vector3
-	local last = leg.bones[#leg.bones]
-	local node = k.rig.nodes[k.rig.index[if last == "" then leg.bones[#leg.bones - 1] else last]]
-	return function(): Vector3
-		return (k.info.pet.act.base * k.info.spot):Inverse() * node.world.Position
+-- Пальцы бьющей лапы, какими они будут в этом кадре: кости прошлого кадра плюс их ход. Отдаёт, на сколько сдвинуть шар, чтобы они легли на него, а не вошли.
+local UP = V3(0, 0.35, -1).Unit
+local function toesOf(k: any, leg: any, r: number): (Vector3, number, boolean) -> number
+	local bones = {}
+	for i = max(1, #leg.bones - 2), #leg.bones do
+		if leg.bones[i] ~= "" then
+			table.insert(bones, leg.bones[i])
+		end
+	end
+	local skins = {}
+	for _, b in bones do
+		table.insert(skins, Touch.skin(k, nil, "^" .. b .. "$", 0.9))
+	end
+	local old: { { Vector3 } }, go: { { Vector3 } }, at = {}, {}, -1
+	return function(p: Vector3, now: number, gone: boolean): number
+		local far = 0
+		if now ~= at then
+			at = now
+			for i, s in skins do
+				s.fresh()
+				local was, step = old[i], {}
+				for j, v in s.list do
+					step[j] = if was and was[j] and (v - was[j]).Magnitude < 7 then v - was[j] else Vector3.zero
+				end
+				old[i], go[i] = table.clone(s.list), step
+			end
+		end
+		for i, list in old do
+			for j, v in list do
+				local step = go[i][j]
+				for e = 0, if gone then 2 else 4 do -- до удара лапа ещё разгоняется
+					local q = p - v - step * (0.5 + 0.5 * e)
+					local along = q:Dot(UP)
+					local off = r * r - q:Dot(q) + along * along
+					if off > 0 and along < r and q:Dot(q) < r * r then
+						far = max(far, sqrt(off) - along)
+					end
+				end
+			end
+		end
+		return far
 	end
 end
 local function foot(k: any, leg: any, r: number, y: number, was: number): number
@@ -238,7 +274,7 @@ local function keepy(k: any, o: Ball, point: string): any
 	local TILT, CURL, NAUT = 0.5, 1.4, 1.2
 	local tilt = if k.s == "candy_kraken" then TILT elseif point ~= "nose" then 0.25 elseif horns then 1.3 else 0.8 -- мяч лежит спереди и сверху
 	local high = max(tip.Y * (if point == "nose" or crown then 0.96 else 0.8), 1.8)
-	local thick = if point == "trunk" and r > 2 then (if k.big then 1.1 else 0.5) else 0 -- хобот толстый: у большого мяча касается боком, а не серединой
+	local thick = if point == "trunk" and r > 2 then (if k.big then 2 else 0.5) else 0 -- хобот толстый: у большого мяча касается боком, а не серединой
 	local low = V3(c.X, max(0.7, r * 0.55), c.Z + r * 0.9 + thick)
 	local puff = k.air or k.s == "prism_mantis" or k.s == "phoenix" and k.big -- клешнёй и когтем под ком не подлезть: дуют и хлопают крыльями
 	local leg = if #k.legs >= 2 and not puff and k.kind ~= "tent" and point ~= "trunk" then k:front(k.dir) else nil
@@ -286,9 +322,9 @@ local function keepy(k: any, o: Ball, point: string): any
 		footing = fist
 		on = max(t + 0.35, walk(k, t - 0.15, x, z, 0.9, 0.8) + 0.4)
 		k:paw(leg, on - 0.36, on + 0.42, {
-			{ on - 0.12, V3(c.X, 0.22 * k.len, max(z + leg.a.Z + 0.4 * k.len, c.Z + r + fist)), 0.5 }, { on, V3(c.X, min(0.5 * r, 0.3 * k.len), c.Z + r * 0.95 + fist), -0.3, hit = true }, { on + 0.12, V3(c.X, 0.45 * k.len, c.Z + r * 0.75 + fist), -0.7 },
+			{ on - (if k.big then 0.2 else 0.12), V3(c.X, 0.22 * k.len, max(z + leg.a.Z + 0.4 * k.len, c.Z + r + fist)), 0.5 }, { on, V3(c.X, min(0.5 * r, 0.3 * k.len), c.Z + r * 0.95 + fist), -0.3, hit = true }, { on + (if k.big then 0.18 else 0.12), V3(c.X, 0.45 * k.len, c.Z + r * 0.75 + fist), -0.7 },
 		})
-		if k.s == "void_tarasque" then -- морда нависает над мячом: задирает её до пинка
+		if k.s == "void_tarasque" or k.s == "grove_tortoise" and k.big then -- морда нависает над мячом: задирает её до пинка
 			k:pose(on - 1.0, on - 0.6, on + 0.35, on + 0.65, { slide = 0.02, neck = 0.3, head = 0.16, ears = 0.4 })
 		else
 			k:pose(on - 0.34, on - 0.12, on - 0.05, on + 0.12, { slide = 0.03, neck = -0.14, head = -0.06, ears = 0.4, pitch = -0.02 })
@@ -303,7 +339,7 @@ local function keepy(k: any, o: Ball, point: string): any
 	end
 	local spot = V3(x, high, z + tip.Z - 0.1) -- где нос встречает мяч
 	local dir = V3(0, cos(tilt), -sin(tilt))
-	local seat = dir * (if point == "nose" then Touch.clear(k, k:tip(point), dir, r, r + 0.4 * k.h) elseif k.kind == "tent" then r + (if k.s == "candy_kraken" then CURL + 0.25 else NAUT + 0.25) * k.rig.scale else r) -- мяч лежит на завитке, а не продет сквозь него
+	local seat = dir * (if point == "nose" then Touch.clear(k, k:tip(point), dir, r, r + 0.4 * k.h) + (if k.s == "toxic_hydra" and k.big then 0.7 else 0) elseif k.kind == "tent" then r + (if k.s == "candy_kraken" then CURL + 0.25 else NAUT + 0.25) * k.rig.scale else r) -- мяч лежит на завитке, а не продет сквозь него
 	if crown then -- ком насаживается на ледяной шип
 		seat = V3(0, -0.1 * r, 0)
 	end
@@ -365,19 +401,27 @@ local function keepy(k: any, o: Ball, point: string): any
 	local before = o.at
 	local where, slip = (Points :: any)[k.s][point], Vector3.zero -- slip: на сколько настоящий шип разошёлся с задуманным
 	-- Лапа великана быстрая: мяч трогается, когда до него правда дошла щиколотка, кадром раньше или позже, а прилетает в тот же миг.
-	local ankle, gone, last = if leg and k.big then ankleOf(k, leg) else nil, nil :: number?, nil :: number?
+	local toes, gone, lead, last = if leg and k.big then toesOf(k, leg, r + (if k.s == "inferno_dragon" then 1.4 else 0.2)) else nil, nil :: number?, 0, 0
 	local first = hits[1][1]
 	o.at = function(real: number): (Vector3, CFrame)
 		local now = real
-		if ankle and now < first then
-			local y = ankle().Z
-			if not gone and now > on - (if k.s == "void_tarasque" then 0.34 else 0.12) and (y + 2.8 * (y - (last or y)) < c.Z + r * 0.95 + footing + (if k.s == "void_tarasque" then 3 else 0.2) or now > on + 0.1) then
-				gone = now
+		local free = false
+		if toes and real > on - 0.6 and real < first then
+			local ready = real > on - (if k.s == "void_tarasque" then 0.34 else 0.14)
+			local need = toes(c, real, false)
+			if not gone and (ready and need > 0 or real > on + 0.1) then
+				gone = real
 			end
-			last = y
-			now = if gone then on + (now - gone) * (first - on) / max(0.05, first - gone) else min(now, on - 1e-3)
+			now = if gone then on + (real - gone) * (first - on) / max(0.05, first - gone) else min(real, on - 1e-3)
+			free = gone ~= nil
 		end
 		local p, turn = before(now)
+		if free and toes then
+			lead = max(lead * exp(-6 * clamp(real - last, 0, 0.05)), 0)
+			lead = max(lead, toes(p, real, true))
+			p += UP * lead * (1 - ease((real - first + 0.12) / 0.12))
+		end
+		last = real
 		if crown and now >= catch then
 			if now < hold then
 				local bone = k.rig.nodes[k.rig.index[where[1]]].world * (V3(where[2], where[3], where[4]) * k.rig.scale)
@@ -451,8 +495,8 @@ local function keepy(k: any, o: Ball, point: string): any
 	o.dent(two, V3(0, 1, 0), 0.12)
 	k:cue(drop, "thud", 0.6)
 	k:snow(drop, V3(c.X, 0.1, c.Z), r, 0.4)
-	k:look(on - (if k.s == "void_tarasque" then 0.95 else 0.45), "", 0) -- рога и клюв не метут по мячу, пока он в воздухе
-	k:look(drop - 0.05, "thing", 0.9)
+	k:look(on - (if k.s == "void_tarasque" or k.s == "grove_tortoise" and k.big then 0.95 else 0.45), "", 0) -- рога и клюв не метут по мячу, пока он в воздухе
+	k:look(drop + (if k.big then 0.4 else -0.05), "thing", 0.9) -- у большого морда над самым мячом: сперва пусть отскачет
 	k:pose(drop + 0.05, drop + 0.2, drop + 0.4, drop + 0.7, { neck = 0.2, chest = 0.05, tail = 0.5, ears = 0.4 })
 	k:finish(if crown then hold + 0.3 elseif k.joke then two - 0.05 else drop + 0.3)
 	return Bow.done(k)
