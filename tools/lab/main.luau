@@ -324,10 +324,14 @@ local function measure(id, s, big, side, seed, opt)
 					if q.vert then
 						local d = (lab.vertex(1, q.vert) - q.p) * V3(1, 0, 1)
 						if petted then -- сколько проехала с тех пор, как встала
-							q.slid = (q.slid or V3(0, 0, 0)) + (if gap < 0.1 and pet.hold then d else V3(0, 0, 0))
-							if not act.drag then note("3 лапа уехала", q.slid.Magnitude, 0.12, t, q.l.name) end
+							local firm = (rig.nodes[rig.index[if q.l.bones[3] ~= "" then q.l.bones[3] else q.l.bones[2]]].world * q.own - q.p) * V3(1, 0, 1)
+							if firm.Magnitude < d.Magnitude then d = firm end -- стопа на месте, а кожу у пятки тянет голень: это не юз
+							if act.drag then q.ice = t end -- ехал по льду горки: тормозит не с кадра
+							local ice = q.ice and t - q.ice < 0.35
+							q.slid = if ice then V3(0, 0, 0) else (q.slid or V3(0, 0, 0)) + (if gap < 0.1 and pet.hold then d else V3(0, 0, 0))
+							if not ice then note("3 лапа уехала", q.slid.Magnitude, 0.12, t, q.l.name) end
 						end
-						if not act.drag then note("3 лапа едет", d.Magnitude, 0.12, t, q.l.name) end
+						if not act.drag then note("3 лапа едет", ((lab.vertex(1, q.vert) - q.p) * V3(1, 0, 1)).Magnitude, 0.12, t, q.l.name) end
 					end
 				end
 				if id == "drum" and p.Y > FLOOR + 0.8 then gap = lab.near(p, 10 + table.find(names, "Top__Skin")) end
@@ -341,6 +345,7 @@ local function measure(id, s, big, side, seed, opt)
 				if act.grip and act.grip[q.l.name] and gap < 0.15 then box = if box then { math.min(box[1], p.X), math.max(box[2], p.X), math.min(box[3], p.Z), math.max(box[4], p.Z) } else { p.X, p.X, p.Z, p.Z } end -- лапа, которой он упёрся в вещь, тоже держит
 			end
 			q.p, q.vert = p, vert
+			if petted then q.own = rig.nodes[rig.index[if q.l.bones[3] ~= "" then q.l.bones[3] else q.l.bones[2]]].world:PointToObjectSpace(p) end
 		end
 		if #legs >= 2 and not tau and not fly and (box or fr % 3 == 0) then
 			local mass = lab.mass(1) -- не кость Body: у йети она в тазу, и он висел носом вперёд, а прибор молчал
@@ -854,10 +859,11 @@ elseif mode == "feet" then -- походка: feet вещь зверь разм�
 		for _, l in a.b.legs do
 			local s = pet.act.legs[l.name]
 			if not l.down or not s then continue end
-			local o, _, v = lab.low(1, m.at[if l.bones[3] ~= "" then l.bones[3] else l.bones[2]])
-			local q = if s.on then seen[l.name] or { v = v, p = o } else nil
+			local o = lab.low(1, m.at[if l.bones[3] ~= "" then l.bones[3] else l.bones[2]])
+			local w = pet.rig.nodes[pet.rig.index[if l.bones[3] ~= "" then l.bones[3] else l.bones[2]]].world
+			local q = if s.on then seen[l.name] or { v = w:PointToObjectSpace(o), p = o } else nil
 			seen[l.name] = q
-			local d = if q then pet.at:VectorToObjectSpace(lab.vertex(1, q.v) - q.p) else Vector3.zero
+			local d = if q then pet.at:VectorToObjectSpace(w * q.v - q.p) else Vector3.zero
 			table.insert(out, string.format("%s%s %5.2f %5.2f h %.2f tw %.2f", string.gsub(l.name, "Leg", ""), if s.on then "*  " else string.format("%.1f", s.u or -1), d.Z, d.X, o.Y - FLOOR, pet.act.twist[l.name] or 0))
 		end
 		print(string.format("%.3f v %.1f w %.2f %s", t, go, rate, table.concat(out, " | ")))
