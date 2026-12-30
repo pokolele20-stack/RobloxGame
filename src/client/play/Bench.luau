@@ -211,7 +211,8 @@ local function home(k: any, t: number, pace: number?): number
 end
 -- Уселся: сидит с a до c, скамейка обнимает.
 local function sit(k: any, o: any, a: number, long: number, to: Vector3?): (number, number)
-	local down = a + 0.35 + 0.01 * k.h
+	local slow = k.big and k.s == "grove_tortoise" -- панцирь тяжёлый: опускается дольше и дугой, иначе плюхается рывком
+	local down = a + 0.35 + 0.01 * k.h + (if slow then 0.3 else 0)
 	local c = down + long
 	local squash = if k.big then 0.8 else clamp(0.02 * k.h, 0.1, 0.3)
 	local high = if k.big then BIG else SEAT * (1 - squash)
@@ -241,7 +242,7 @@ local function sit(k: any, o: any, a: number, long: number, to: Vector3?): (numb
 					before(t, p)
 				end
 				local w = hill(t, a, down, c, up)
-				p.at += V3(0, 4 * w * (1 - w) * (if t >= c then 0.1 elseif #k.legs > 4 then 0.09 else 0.03) * k.h, 0)
+				p.at += V3(0, 4 * w * (1 - w) * (if t >= c then 0.1 elseif #k.legs > 4 then 0.09 elseif slow then 0.12 else 0.03) * k.h, 0)
 			end
 		end
 		k:pose(a, down, c, up - 0.05, { tail = if k.big then -0.8 else 0.9, ears = 0.3, spread = if k.big then 1.3 else 0 })
