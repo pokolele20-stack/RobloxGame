@@ -192,9 +192,9 @@ local function speed(k: any, h: number)
 		s[1] = from + (to - from) * (1 - 0.3 * h)
 		return s[1]
 	end
-	k.finish = function(self: any, from: number): number
+	k.finish = function(self: any, from: number, by: number?): number
 		local n = #self.stops
-		local calm = own.finish(self, from)
+		local calm = own.finish(self, from, by)
 		local f, last = 1 - 0.42 * h, from
 		for i = n + 1, #self.stops do
 			local s = self.stops[i]
