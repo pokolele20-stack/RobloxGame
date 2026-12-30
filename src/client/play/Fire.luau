@@ -191,7 +191,7 @@ function SCENE.hoof(k, b)
 		k:cue(h, "thud", 1.5)
 		k:cue(h + 0.05, "gust", if i == 1 then 0.4 else 0.8)
 		k:snow(h, V3(0, 0, z + k:front(1).a.Z), 0.14 * k.h, 0.8)
-		k:pose(h - 0.03, h + 0.06, h + 0.12, h + 0.4, { neck = 0.06, lift = -0.03, ears = -0.4 })
+		k:pose(h, h + 0.09, h + 0.15, h + 0.45, { neck = 0.06, lift = -0.03, ears = -0.4 })
 	end
 	k:look(one, "", 0)
 	k:pose(two + 0.1, two + 0.35, sit - 0.1, sit, { neck = 0.24, ears = 0.6, slide = 0.03 }) -- глядит вверх
@@ -796,11 +796,17 @@ local function howl(k: any, b: any): any
 		b:spray(q + 0.2, q + long[i], 0.12, V3(0, 5 + 2 * i, k:at(0, 0, 0).Z), 3, "spark", { speed = 14, spread = 30, gravity = -4, life = 1.2 })
 	end
 	local up = max(rest + 1, k.long - 1.7)
-	k:lie(rest, rest + 0.6, up, up + 0.5)
-	k:pose(rest, rest + 0.6, up, up + 0.5, { lift = k:low(), neck = 0.05, tilt = 0.12 * k.dir })
+	k:lie(rest, rest + 0.6, up, up + 0.9)
+	k:pose(rest, rest + 0.6, up, up + 0.9, { lift = k:low(), neck = 0.05, tilt = 0.12 * k.dir })
 	k:pose(rest + 0.7, rest + 1, up - 0.2, up, { shut = 0.9, ears = 0.2 })
 	k:look(rest + 0.2, "owner", 0.7)
-	return Ways.shed(k, b, up + 0.55)
+	for _, l in k.legs do -- встаёт на своих лапах, не переставляя их
+		local function home(now: number): Vector3
+			return k:home(l, now)
+		end
+		k:paw(l, up - 0.3, up + 1, { { up - 0.02, home, 0 }, { up + 0.85, home, 0 } })
+	end
+	return Ways.shed(k, b, up + 0.95)
 end
 
 -- Шутка: уголёк сел на макушку, дымится. Чем это пахнет? Принюхался слева, справа... и дошло.

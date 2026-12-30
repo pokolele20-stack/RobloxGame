@@ -440,9 +440,12 @@ local function mammoth(k: any, b: any): any
 	end, function(now: number): number
 		return 0.8 * hill(now, hi - 0.4, hi - 0.1, plug + 0.2, free) - 0.35 * hill(now, free, free + 0.12, z, z + 0.4)
 	end)
+	local head = V3(0, 5.6, c.Z + 1.2)
+	local far = from(0).Z < c.Z - 0.8 -- лейка с той стороны: не дотянуться, гладит и прижимает макушку
 	k:touch("trunk", go - 0.1, hi, hi + 0.45, hi + 0.8, function(now: number): Vector3
-		return near(now, from)
+		return if far then head else near(now, from)
 	end, 1.3)
+	k:cue(hi - 0.42, "gust", 0.15) -- лейка потянулась навстречу
 	k:cue(hi, "peck", 0.5)
 	k:pose(hi, hi + 0.2, hi + 0.5, hi + 0.8, { ears = 0.8, tail = 0.3, tilt = 0.12 * k.dir })
 	local skin = Craft.skin(k)
@@ -453,8 +456,8 @@ local function mammoth(k: any, b: any): any
 		return b:tip("back")
 	end, 3)
 	BATH.heavy(k, b, a + 0.35, plug - 0.3)
-	k:touch("trunk", plug - 0.45, plug, free, free + 0.3, function(now: number): Vector3
-		return near(now, from)
+	k:touch("trunk", plug - 0.45, plug, free - 0.08, free + 0.24, function(now: number): Vector3
+		return if far then head else near(now, from)
 	end, 1.4)
 	k:pose(plug, plug + 0.4, free - 0.05, free + 0.1, { lift = -0.02, ears = 0.8, neck = -0.03 })
 	k:curve(plug + 0.4, free, "shift", function(now: number): number
@@ -470,7 +473,6 @@ local function mammoth(k: any, b: any): any
 	end, 5, "water")
 	k:pose(free, free + 0.12, free + 0.5, free + 1, { neck = 0.16, ears = -0.8, slide = 0.03, head = 0.1 })
 	k:cue(free + 0.35, "trumpet", 0.9)
-	local head = V3(0, 5.6, c.Z + 1.2)
 	k:touch("trunk", pat - 0.5, pat, pat + 0.6, pat + 1, function(now: number): Vector3
 		return head + V3(0, 0.5 * math.abs(sin((now - pat) * pi / 0.45)), 0)
 	end, 1.3)

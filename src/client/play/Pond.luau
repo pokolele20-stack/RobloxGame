@@ -55,6 +55,9 @@ local function pool(k: any, o: Pool): (number) -> CFrame
 		end
 		return water * turn
 	end
+	for _, q in o.hits do -- плеск негромкий, но у каждой волны свой
+		k:cue(q[1] - 0.02, "gust", 0.12)
+	end
 	k:toy("Duck", function(t: number): (CFrame, Vector3?)
 		if t < first then
 			return CFrame.identity, nil
@@ -250,7 +253,7 @@ function SCENE.heavy(k: any, b: any): any
 	Craft.aside(k, m.free + 0.05, 0.5, 0.25)
 	k:look(m.free, "", 0)
 	if trunk then
-		local high = k:tip("brow") + V3(0, 0.12 * k.h, -0.16 * k.h)
+		local high = k:tip("brow") + V3(0, 0.1 * k.h, -0.28 * k.h)
 		Craft.show(k, "trunk", m.free + 0.1, up, z, z + 0.5, function(now: number): Vector3
 			return Craft.at(k, now) * (high + V3(0.05 * k.h * sin(now * 7), 0, 0))
 		end, 1.3)
@@ -392,7 +395,7 @@ local function yeti(k: any, b: any): any
 	local l = k:front(-1)
 	local go, F, W = Craft.beside(k, t, clamp(near(k, 0, -2.3).Z - l.a.Z, -0.7 * k.h, 0.4 * k.h), edge, 0.3)
 	local many = if k.big and (k.hurry or 0) > 0.8 then 1 else 2
-	local beat = 1.4
+	local beat = 1.6
 	local first = go + 0.34
 	local wide = min(1.8, abs(l.a.X) * 0.8)
 	local hits, last = {}, first + (many - 1) * beat + 1.1
@@ -435,7 +438,7 @@ local function yeti(k: any, b: any): any
 		local over = h + 0.62
 		local z = over + 0.55
 		Craft.squat(k, h - 0.42, h - 0.1, h + 0.08, h + 0.4)
-		Craft.sit(k, h + 0.1, over - 0.05, z - 0.05, z + 0.36)
+		Craft.sit(k, h + 0.1, over - 0.05, z - 0.1, z + 0.22)
 		k:cue(h, "thud", 0.6)
 		k:cue(h, "chomp", 0.8)
 		b:burst(h, F * V3(0, WET, edge.Z), 24, "water", { speed = 18 })
@@ -687,7 +690,7 @@ local function drinker(k: any, b: any, tool: string): any
 	k:cue(burp, "spout", 1.5)
 	if tool == "trunk" then
 		Craft.show(k, "trunk", burp - 0.4, burp, z, z + 0.4, function(now: number): Vector3
-			return Craft.at(k, now) * (k:tip("brow") + V3(0, 0.02 * k.h, -0.3 * k.h + 0.02 * k.h * sin(now * 20)))
+			return Craft.at(k, now) * (k:tip("brow") + V3(0, 0, -0.36 * k.h + 0.02 * k.h * sin(now * 20)))
 		end, 1.3)
 	end
 	b:jet(burp, z, mouth, spot, high, clamp((if tool == "trunk" then 0.048 else 0.062) * k.h, 0.9, 2.1), nil, 16)
@@ -826,9 +829,10 @@ local function narwhal(k: any, b: any): any
 	local high = max(Craft.clear(k), 0.35 * k.h)
 	local out = h + 1.1
 	k:glide(out, 0, high, mid + 0.04 * k.h)
+	local turns = if k.big then 1 else 2 -- выросшему хватает одного оборота: два за то же время уже пропеллер
 	local rolled = out + 1.5
 	k:glide(rolled, 0, high, mid + 0.06 * k.h)
-	Craft.roll(k, out - 0.1, rolled - 0.1, k.dir * 2)
+	Craft.roll(k, out - 0.1, rolled - 0.1, k.dir * turns)
 	local back = rolled + 0.9
 	k:glide(back, 0, max(0, 0.06 * k.h), max(s[3], Craft.room(k, 0, 0, 0.8)))
 	local up = 5 + 0.75 * k.h
