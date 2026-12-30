@@ -78,6 +78,11 @@ function Bits:bite(): Vector3
 	return if c then self:bone(c.head, V3(0, c.bite[1], c.bite[2])) else self:tip("nose")
 end
 
+-- Корень языка: внутри пасти, на треть пути от губ к петле челюсти. Начнись он у самых губ, у остромордых язык висит в воздухе.
+function Bits:maw(): Vector3
+	local bite = self:bite()
+	return if self.k.rig.index.Jaw then bite:Lerp(self:bone("Jaw", V3(0, 0, 0)), 0.32) else bite
+end
 -- Вещь накренилась: верх ушёл в сторону dir (оси сцены) вокруг края низа, до которого edge. Ответ для k:toy.
 function Bits.tilt(k: any, dir: Vector3, angle: number, edge: number): CFrame
 	local d = (k.thing:VectorToObjectSpace(dir) * V3(1, 0, 1)).Unit
@@ -164,9 +169,9 @@ function Bits:twin(node: string, name: string, f: (number) -> (CFrame?, Vector3?
 	end
 end
 -- Палка между двумя точками: нитка, прутик. Язык не палка: круглые звенья дугой, к концу тоньше, чуть играет.
-function Bits:rod(wide: number, color: string, f: (number) -> (Vector3?, Vector3?))
+function Bits:rod(wide: number, color: string, f: (number) -> (Vector3?, Vector3?), links: number?)
 	if color == TONGUE then
-		local n = 6
+		local n = links or 5
 		local a: Vector3?, b: Vector3? = nil, nil
 		for i = 1, n do
 			self:put("round", 1, color, function(t: number): (any, any)
@@ -186,6 +191,9 @@ function Bits:rod(wide: number, color: string, f: (number) -> (Vector3?, Vector3
 					return (a :: Vector3) + way * v + (up * 0.2 * sin(pi * v) + right * 0.07 * sin(2 * pi * v - t * 13) * v * (1 - v) * 4) * far
 				end
 				local p, q = point((i - 1) / n), point(i / n)
+				if i == 1 and (a - self:bite()).Magnitude < 0.3 then
+					p = self:maw()
+				end
 				local w = wide * (1.25 - 0.5 * i / n)
 				return CFrame.lookAt((p + q) / 2, q) * A(-pi / 2, 0, 0), V3(w, (q - p).Magnitude * 1.15 + 0.2 * w, w)
 			end)
@@ -203,7 +211,7 @@ end
 -- Живой язык: вылетел из пасти с a по hit дугой, кончиком обвил добычу where(t) шириной r (ring: бублик, обвил за край сквозь дырку) и к z втянул её в пасть. Круглые звенья, к концу тоньше, у добычи кольцо.
 function Bits:tongue(a: number, hit: number, z: number, wide: number, where: (number) -> Vector3, r: number, ring: boolean?)
 	local k = self.k
-	local n, coil = 9, 6
+	local n, coil = 7, 6
 	local side, off, rad = k.dir, if ring then 0.36 * r else 0, (if ring then 0.32 else 0.54) * r
 	local function point(t: number, v: number): Vector3 -- v 0..1 вдоль языка, 1..2 вокруг добычи
 		local from, to = self:bite(), where(t)
@@ -231,6 +239,9 @@ function Bits:tongue(a: number, hit: number, z: number, wide: number, where: (nu
 				return nil, nil
 			end
 			local p, q = point(t, u0), point(t, u1)
+			if i == 1 then
+				p = self:maw()
+			end
 			if i == n then
 				self.end_ = if t < hit then q else where(t)
 			end
@@ -280,7 +291,7 @@ function Bits:jet(a: number, z: number, from: Where, to: Where, up: number, size
 			return CFrame.lookAt((one + two) / 2, two) * A(-pi / 2, 0, 0), V3(w, (two - one).Magnitude, w)
 		end, 0, true) -- без прозрачности: внахлёст прозрачные куски рисуют полосы
 	end
-	for t = a + fall, z + fall - 0.05, 0.24 do
+	for t = a + fall, z + fall - 0.05, 0.36 do
 		self:burst(t, function(now: number): Vector3
 			local p = at(to, now)
 			return if p.Y < 0.6 then V3(p.X, 0.15, p.Z) else p
@@ -290,7 +301,7 @@ function Bits:jet(a: number, z: number, from: Where, to: Where, up: number, size
 end
 -- Столб воды снизу вверх: круглые кольца бегут кверху, внизу шире, наверху шапка пены. f(t): низ и верх; нет их, нет столба.
 function Bits:column(wide: number, f: (number) -> (Vector3?, Vector3?))
-	local n = 8
+	local n = 5
 	local a: Vector3?, b: Vector3? = nil, nil
 	for i = 1, n do
 		self:put("round", 1, if i == n then "E2F6FF" elseif i % 2 == 0 then "8FD6FC" else "74C6F7", function(t: number): (any, any)
@@ -321,7 +332,7 @@ function Bits:lick(a: number, z: number, dir: number?)
 		local bite = self:bite()
 		local swing = 1.5 * math.cos(u * pi) * s
 		return bite, bite + V3(math.sin(swing) * out, (0.75 * math.cos(swing) - 0.15) * out, -0.45 * out)
-	end)
+	end, 3)
 	k:pose(a, a + 0.12, z - 0.1, z + 0.1, { jaw = -0.25, shut = 0.6, ears = 0.3 })
 end
 function Bits:burst(t: number, where: any, many: number, look: string?, more: { [string]: any }?)

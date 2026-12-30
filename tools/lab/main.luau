@@ -642,6 +642,19 @@ elseif mode == "trace" then
 		for _, l in a.b.legs do local g = pet.act.legs[l.name] if g then local set = m.at[if l.bones[3] ~= "" then l.bones[3] else l.bones[2]] local o = lab.low(1, set) table.insert(feet, (if g.on then "*" elseif g.u then "~" else ".") .. string.format("%.2f", o.Y - FLOOR)) end end
 		print(string.format("%.3f  y %.2f tau %s up %.2f %s | до вещи %.2f %s | вещь y %.2f s %.2f", t, pet.at.Position.Y - FLOOR, if a.tau then string.format("%.2f", a.tau) else "-", a.up or 0, table.concat(feet, " "), d, if b then m.bones[b] else "", item.pieces[1].part.Position.Y, item.pieces[1].part.Size.Y) .. string.format(" dip %.2f push %.2f lift %.2f", a.dip or 0, a.push or 0, 0) .. (if a.raise and a.raise > 0.02 then " raise " .. string.format("%.2f", a.raise) .. (function() local s = "" local base = pet.at.Position.Y for _, g in a.b.low do local n = pet.rig.index[g.name] local w = pet.rig.nodes[n].world local low = 99 local at = pet.act.base:PointToObjectSpace(w.Position) local up = if pet.act.ground then pet.act.ground(at.X, at.Z) else 0 for _, q in g.q do low = math.min(low, (w * q).Y - FLOOR - up) end if low < 0.05 then s ..= " " .. g.name .. string.format("%.2f", low) .. (if g.bend then "b" else "") end end return s end)() else ""))
 	end, table.clone(HOW))
+elseif mode == "count" then -- сколько брызг и деталей живёт разом в худший миг: count вещь звери размер [сторона] [зерно]
+	for _, id in pick(Decor.order, WHAT) do
+		local top = { 0, 0 } local who = { "", "" }
+		for i, s in pick(species, WHO) do
+			for _, big in if SIZE == "small" then { false } elseif SIZE == "grown" then { true } else { false, true } do
+				run(id, s, big, num(5, 0), num(6, i % 5), function(t)
+					fall(1 / HZ)
+					for j, n in { #W.sparks, #Rig.root:GetChildren() } do if n > top[j] then top[j], who[j] = n, string.format("%s%s@%.1f", s, if big then "+" else "", t) end end
+				end, table.clone(HOW))
+			end
+		end
+		print(string.format("%-9s брызг %4d %-28s деталей %4d %s", id, top[1], who[1], top[2], who[2]))
+	end
 elseif mode == "where" then -- место зверя и место плана: where вещь зверь размер сторона зерно [вошёл в секунду]
 	local late = tonumber(arg[7] or "")
 	run(WHAT, pick(species, WHO)[1], SIZE == "grown", num(5, 0), num(6, 0), function(t, pet, _, long)

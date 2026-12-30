@@ -230,7 +230,7 @@ end
 -- Копытные: дзынь лбом по льду! Волчонок обернулся, набрал полный рот... и пустил снежинки. Ловит их языком.
 function SCENE.hoof(k, b)
 	local t = 0.7 * Craft.notice(k)
-	local m = Craft.bump(k, t, { y = RIM + 0.4, top = 3.6, ways = if k.s == "lava_babirusa" then { "nose" } else { "brow", "nose" }, hold = 0.05, depth = 0.1, soft = 0.6 })
+	local m = Craft.bump(k, t, { y = RIM + 0.4, top = 3.6, ways = if k.s == "lava_babirusa" then { "low7" } else { "brow", "nose" }, hold = 0.05, depth = 0.1, soft = 0.6 })
 	clink(k, b, m.hit, m.p)
 	Craft.aside(k, m.free + 0.05, 0.5, 0.25)
 	local look = m.hit + 0.35
@@ -522,7 +522,7 @@ local function float(k: any, b: any, frozen: boolean): any
 		local from = where(now, TOP)
 		return from - V3(0, 0.6, 0), from:Lerp(belly(now), min(1, (now - run) / 0.1)) + V3(0, 0.3, 0)
 	end)
-	b:spray(run, stop - 0.05, 0.08, belly, 6, "water", { speed = 13, spread = 150 })
+	b:spray(run, stop - 0.05, 0.09, belly, 4, "water", { speed = 13, spread = 150 })
 	k:cue(run, "spout", 1.4)
 	k:cue(run + 0.7, "spout", 0.8)
 	k:cue(run + 0.1, "yip", 0.9)
@@ -624,7 +624,7 @@ function SCENE.tent(k, b)
 	for i = 0, 5 do
 		local a = pi / 3 * i + 0.2
 		local d = V3(sin(a), 0, cos(a))
-		b:jet(pop + 0.02 * i, pop + 0.75, k.thing * V3(0, 5.6, 0) + d * 1.4, V3(c.X, 0.3, c.Z) + d * 7.5, 4, 1.15, WET, 7)
+		b:jet(pop + 0.02 * i, pop + 0.75, k.thing * V3(0, 5.6, 0) + d * 1.4, V3(c.X, 0.3, c.Z) + d * 7.5, 4, 1.15, WET, 5)
 	end
 	b:jet(pop, pop + 0.6, function(now: number)
 		return where(now, TOP)
@@ -718,7 +718,7 @@ local function plug(k: any, b: any): any
 	for i = 0, 4 do
 		local a = 2 * pi / 5 * (i + 0.5)
 		local d = V3(sin(a), 0, cos(a))
-		b:jet(run + 0.05 * i, free + 0.1, V3(c.X, 2.2, c.Z) + d * 4.4, V3(c.X, 0.2, c.Z) + d * 8.6, 3.4, 1.15, WET, 8)
+		b:jet(run + 0.05 * i, free + 0.1, V3(c.X, 2.2, c.Z) + d * 4.4, V3(c.X, 0.2, c.Z) + d * 8.6, 3.4, 1.15, WET, 6)
 	end
 	k:cue(run, "spout", 1.3)
 	k:cue(run + 0.7, "spout", 1)
@@ -739,7 +739,7 @@ local function plug(k: any, b: any): any
 		return where(now, TOP)
 	end, face, 2, 1.9, WET, 9)
 	k:cue(free + 0.02, "spout", 1.6)
-	b:spray(free + 0.18, free + 0.7, 0.1, face, 5, "water", { speed = 15, spread = 130, size = 1.2 })
+	b:spray(free + 0.18, free + 0.7, 0.13, face, 4, "water", { speed = 15, spread = 130, size = 1.2 })
 	wet(k, free + 0.12, 0.5, 1.6)
 	Craft.aside(k, free + 0.15, 1, 0.1)
 	local over = free + 1.05
@@ -752,9 +752,9 @@ local function plug(k: any, b: any): any
 		end, 2.5, 1.5, WET, 9)
 		k:cue(shot, "spout", 1.2)
 		k:cue(shot + 0.25, "peck", 0.6)
-		b:spray(shot + 0.25, shot + 0.6, 0.08, function(now: number)
+		b:spray(shot + 0.25, shot + 0.6, 0.1, function(now: number)
 			return where(now, TOP)
-		end, 6, "water", { speed = 12, spread = 110 })
+		end, 4, "water", { speed = 12, spread = 110 })
 		k:pose(shot - 0.4, shot - 0.1, shot - 0.05, shot + 0.08, { neck = 0.16, trunk = 0.3, ears = 0.8 })
 		k:pose(shot - 0.04, shot + 0.08, shot + 0.35, shot + 0.6, { neck = -0.12, ears = -0.4, tail = 0.4 })
 		over = shot + 0.6

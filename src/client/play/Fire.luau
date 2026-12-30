@@ -613,7 +613,7 @@ local function serpent(k: any, b: any): any
 	local r = clamp(0.09 * k.h + 1.4, 2.4, 4.4)
 	local root, tall = k.thing * V3(0, 0.7, 0), 5 + r
 	local side, long = V3(0, 0, 1), tall + 2.2 * pi * r
-	local n = 20
+	local n = 14
 	local function head(now: number): number
 		local up = tall * (0.15 + 0.85 * ease((now - h - 0.15) / 0.55))
 		return (up + (long - tall) * ease((now - loop - lag) / round)) * (1 - 0.8 * ease((now - back + 0.3) / 0.3))

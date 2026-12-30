@@ -263,12 +263,13 @@ local function plug(k: any, b: any, plan: any): any
 	if k.air then
 		k:wait(t)
 		go = t + 0.6
-		k:glide(go, 0, plan.y + 0.1 * k.h, plan.z + 0.08 * k.h)
+		k:glide(go, 0, plan.y + (if k.s == "star_anomalocaris" then 0.34 elseif k.s == "astral_leviathan" then 0.22 else 0.1) * k.h, plan.z + 0.08 * k.h)
 		k:glide(go + 0.45, 0, plan.y, plan.z)
 	else
-		k:pose(t, t + 0.3, t + 0.5, t + 0.9, { neck = 0.16 }) -- идёт с поднятой головой, не через печку
+		local high = if k.s == "grove_tortoise" then 0.42 else 0.16
+		k:pose(t, t + 0.3, t + 0.5, t + 0.9, { neck = high }) -- идёт с поднятой головой, не через печку
 		go = Craft.walk(k, t, plan.z)
-		k:pose(t + 0.4, t + 0.85, go, go + 0.4, { neck = 0.16 })
+		k:pose(t + 0.4, t + 0.85, go, go + 0.4, { neck = high })
 	end
 	local h = go + 0.45
 	local free = h + 1.15

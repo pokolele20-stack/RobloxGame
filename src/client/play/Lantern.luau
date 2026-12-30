@@ -359,7 +359,7 @@ end
 function SCENE.hand(k, b)
 	local t = begin(k, 0.8)
 	local size = k.rig.scale -- йети щёлкает одним пальцем, выросший по крюку сверху, маленький по стеклу: ладонь не доходит, лампа открыта
-	local hand = k:front(k.dir).side
+	local hand = if #k.legs > 0 then k:front(k.dir).side else 1
 	local palm = if k.big then V3(-1.15 * hand * size, 12.7 + 1.5 * size, 5.6 * size) else V3(-1.5 * hand * size, 9.7, 2.5 + 4.7 * size) -- палец не посередине ладони и свисает
 	local plan = if k.s == "yeti_king" then (Craft.find(k, { y = palm.Y, r = palm.Z, ways = { "paw" } })) else reach(k, { "armL", "nose", "brow" })
 	if not plan then
