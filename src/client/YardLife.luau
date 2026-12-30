@@ -1234,7 +1234,7 @@ type Doing = { act: Walk.Act, scene: Play.Scene, point: Vector3, thing: Decor.Th
 local G = 85 -- тяжесть двора, как у прыжков плана
 local REST = 0.4 -- за сколько гаснет поза оборванной сцены
 type Fly = { t: number, way: ((number) -> Acting.Place)?, spot: CFrame, vel: Vector3, set: number? } -- оборван в полёте: way: вещь на месте, летит дальше путём сцены; нет: дугой на снег. set: сел
-type Drop = { t: number, from: CFrame, fall: number, sink: number, time: number, g: number, fly: Fly?, walk: Vector3?, rise: number?, go: number? } -- rise: насколько вещь, распрямляясь, поднимет его за присед, go: скорость вверх в миг обрыва, walk: по снегу, шагом, с этой скоростью начал. Иначе спуск с вещи: откуда (оси двора), скорость вверх, сколько приседает и летит
+type Drop = { here: boolean?, t: number, from: CFrame, fall: number, sink: number, time: number, g: number, fly: Fly?, walk: Vector3?, rise: number?, go: number? } -- rise: насколько вещь, распрямляясь, поднимет его за присед, go: скорость вверх в миг обрыва, walk: по снегу, шагом, с этой скоростью начал. Иначе спуск с вещи: откуда (оси двора), скорость вверх, сколько приседает и летит
 export type Pet = {
 	role: string, kind: string, s: string, m: string, g: string, part: Part, rig: Rig.Rig, act: Acting.State, track: Walk.Track, c: number, at: CFrame, busy: boolean, -- kind: чей день, c: секунда двора, до которой он дожил
 	extra: ((number) -> Acting.Place?)?, -- прыжок с дорожки и обратно
@@ -1592,7 +1592,10 @@ local function over(pet: Pet, held: boolean?)
 			pet.floor = if on then pet.floor else nil
 			return
 		end
-		if not (held and pet.at.Position.Y - pet.act.base.Y < 0.25 and pet.track.body.leg > 0) then
+		if held and pet.at.Position.Y - pet.act.base.Y < -0.1 and pet.track.body.leg > 0 then -- гладят лежачего: встаёт, где лежал
+			pet.drop = { t = 0, from = pet.act.base:ToObjectSpace(pet.at), fall = 0, sink = 0.05, time = 0.45, g = G, walk = Vector3.zero, here = true }
+			pet.off, pet.turn = Vector3.zero, 0
+		elseif not (held and pet.at.Position.Y - pet.act.base.Y < 0.25 and pet.track.body.leg > 0) then
 			down(pet, false, sprung)
 		end
 	end
@@ -1698,7 +1701,7 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 				end
 				over(pet, true)
 			end
-			stay(yard, pet, if pet.drop then planned(pet, pet.c).at else act.base:ToObjectSpace(pet.at), act.base:PointToObjectSpace(eye), list, mood)
+			stay(yard, pet, if pet.drop and not pet.drop.here then planned(pet, pet.c).at else act.base:ToObjectSpace(pet.at), act.base:PointToObjectSpace(eye), list, mood)
 			hold = pet.hold
 		end
 	elseif hold then
@@ -1830,6 +1833,10 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 		local k = 1 - ease(rest.t / REST)
 		local a: any = act
 		a.fade.k = k
+		-- Одна поза перетекает в другую: в оборванной уже есть покой этого вида, вторым слоем он ложиться не должен.
+		for name, v in raw do
+			raw[name] = v * (1 - k)
+		end
 		for name, v in rest.raw or {} do
 			raw[name] = (raw[name] or Vector3.zero) + v * k
 		end

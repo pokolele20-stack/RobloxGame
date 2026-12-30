@@ -77,6 +77,11 @@ local function held(act: any, legs: { any }, nodes: { any }, index: { [string]: 
 			out[index[l.bones[2]]] = true
 		end
 	end
+	for _, name in act.curled or {} do -- свёрнутый хвост: снег его не разгибает
+		if index[name] then
+			out[index[name]] = true
+		end
+	end
 	for _, aim in act.aims or {} do
 		local i = index[aim.bone]
 		if i and aim.k > 0.3 then
@@ -264,9 +269,15 @@ local function sort(rig: any): any
 						end
 					end
 				end
+				local own
+				for _, l in legs do
+					if l.down and l.arm and not hunt and (x.name == l.bones[1] or x.name == l.bones[2]) and not leg then
+						own = l
+					end
+				end
 				local flat = Vector2.new(x.dir.X, x.dir.Z)
 				local bends = not leg and flat.Magnitude > 0.05 and (BEND[head] or (head == "Leg" and many) or (head == "Arm" and rig.gait ~= "ape"))
-				table.insert(low, { i = x.i, name = x.name, q = q, leg = leg, far = far, reach = reach, fix = 0, beard = string.sub(x.name, 1, 5) == "Beard", shin = string.sub(x.name, 1, 3) == "Leg", arm = string.sub(x.name, 1, 3) == "Arm", face = head == "Head" or head == "Jaw", bend = if bends then Vector3.new(-flat.Y, 0, flat.X) / flat.Magnitude else nil, limb = nil })
+				table.insert(low, { i = x.i, name = x.name, q = q, leg = leg, own = own, thigh = rig.gait == "ape" and string.match(x.name, "^Leg%u1$") ~= nil, far = far, reach = reach, fix = 0, beard = string.sub(x.name, 1, 5) == "Beard", shin = string.sub(x.name, 1, 3) == "Leg", arm = string.sub(x.name, 1, 3) == "Arm", face = head == "Head" or head == "Jaw", bend = if bends then Vector3.new(-flat.Y, 0, flat.X) / flat.Magnitude else nil, limb = nil })
 				if bends and hunt and hunt.bones[x.name] then -- щупальце, на котором хранитель бежит: в погоне это нога, а не хвост
 					low[#low].limb = low[#low].bend
 				end
@@ -280,9 +291,19 @@ local function sort(rig: any): any
 		local i = p and rig.index[p[1]]
 		if i and rig.ground and not rig.ground.low[p[1]] and BEND[string.match(p[1], "^%u%l+") or ""] then
 			local q = V3(p[2], p[3], p[4]) * rig.scale
-			local flat = V3(q.X, 0, q.Z)
+			local rim = { q }
+			for n = 1, 5 do -- и нижний край
+				local e = own["hem" .. string.sub(side, 4) .. n]
+				if e then
+					table.insert(rim, V3(e[2], e[3], e[4]) * rig.scale)
+				end
+			end
+			local flat, reach = V3(q.X, 0, q.Z), 0
+			for _, e in rim do
+				reach = max(reach, e.Magnitude)
+			end
 			if flat.Magnitude > 0.05 then
-				table.insert(low, { i = i, name = p[1], q = { q }, far = max(0.3, flat.Magnitude), reach = q.Magnitude, fix = 0, bend = V3(-flat.Z, 0, flat.X) / flat.Magnitude, yard = true })
+				table.insert(low, { i = i, name = p[1], q = rim, far = max(0.3, flat.Magnitude), reach = reach, fix = 0, bend = V3(-flat.Z, 0, flat.X) / flat.Magnitude, yard = true })
 			end
 		end
 	end
@@ -1144,7 +1165,8 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	end
 
 	-- Крен и взгляд в поворот.
-	o.roll += clamp(a.turn * 0.09, -0.3, 0.3)
+	local laid = if act and act.soft and act.grip and legs[1] then act.grip[legs[1].name] else nil
+	o.roll += clamp(a.turn * 0.09, -0.3, 0.3) * (1 - (laid and laid[4] or 0)) -- лежачий в повороте не кренится
 	o.chestY += clamp(a.turn * 0.05, -0.18, 0.18)
 	o.look += clamp(a.turn * 0.12, -0.4, 0.4)
 
@@ -1529,7 +1551,14 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		cast.mark += 1
 	end
 	local busy = if act and act.soft and (act.grip or aims or after) then held(act, legs, nodes, rig.index) else nil
+	if act and act.soft then -- поза сама поднимает корпус: прежняя поправка вверх на столько же меньше, иначе лапы повисали
+		local now = lift * h
+		a.raise = max(0, (a.raise or 0) - max(0, now - (a.liftWas or now)))
+		a.liftWas = now
+		body = V3(body.X, body.Y, body.Z * (1 - 0.8 * (a.level or 0)))
+	end
 	local sunk, rose = a.dip or 0, a.raise or 0
+	local lying = act ~= nil and (act.lie or 0) > 0.4 -- туловище на опоре: вес не на лапах, и лапы его не поднимают
 	-- Во дворе морда, ушедшая в снег (роет, спит), приподнимается сама: иначе весь зверь взлетал с лап.
 	local soft = act ~= nil and act.soft == true
 	local nod, bow = (a.nod or 0) * exp(-dt * 7), {}
@@ -1581,11 +1610,15 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				end
 				continue
 			end
+			local lax = if act and act.soft and act.grip and act.grip[l.name] then act.grip[l.name][4] or 0 else 0 -- лёг: нога вытянута по снегу, таз почти на нём (Touch.lay)
 			local f = l.step
-			local lean = if hunt then f.Z else max(f.Z * (1 - 0.35 * l.high) - f.Y * 0.75 * l.high, -l.steep)
+			local lean = if hunt then f.Z else max(f.Z * (1 - 0.35 * l.high) - f.Y * 0.75 * l.high, -l.steep - (if act and act.soft then 2 * (act.lie or 0) else 0))
 			-- Повёрнутая ступня катится через носок или пятку: щиколотка поднимается, носок не уходит в землю.
 			local toe, heel = l.toe, l.heel
 			local roll = if lean < 0 then -toe * (1 - cos(lean)) else heel * (1 - cos(lean))
+			if act and act.soft and act.lie then -- лежачий на носок не опирается: ступня просто тянется назад
+				roll *= 1 - act.lie
+			end
 			local rise = l.a.Y * cos(lean) + max(-toe * sin(lean), heel * sin(lean), 0)
 			local knuckle = l.a.Y * cos(lean)
 			if act and act.soft and (l :: any).edge and lean ~= 0 and not hunt then -- точно по точкам стопы: по длине копыта от сустава оно висело над снегом
@@ -1598,7 +1631,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				local cloud = "HornCloud" .. string.sub(l.name, 4)
 				if rig.index[cloud] then -- цилинь стоит на облачках: копыто клонится, а облачко лежит на снегу ровно
 					pose[cloud] = V3(-clamp(lean, -0.5, 0.5), 0, 0)
-					need = 0
+					need *= lax
 				end
 				rise = l.a.Y + (if need > 0 then max(0, need - max(0, l.a.Y + floor0)) else need)
 				knuckle = min(knuckle, rise) -- носок кверху, а пятки у прыгуна нет: щиколотка ниже, иначе вся стопа висит
@@ -1609,7 +1642,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			local reach = l.a.Z + f.Y * l.len
 			local x = (if hunt and not act then side else l.a.X) * across + reach * along
 			local sole = l.up + (if act then act.under[l.name] or 0 else 0) -- опора под этой лапой выше или ниже тела
-			local spot = Vector3.new(side, max(min(f.X * l.len, l.room) + (if hunt then rise else knuckle) + earth(x, x), rise + earth(x - l.half, x + l.half)) + sole, reach + l.a.Y * sin(lean) + roll)
+			local spot = Vector3.new(side, max(min(f.X * l.len, l.room + 2 * lax * l.len) + (if hunt then rise else knuckle) + earth(x, x), rise + earth(x - l.half, x + l.half)) + sole, reach + l.a.Y * sin(lean) + roll)
 			local hold = if l.down then grip else 0
 			if rest[l.name] then
 				hold = rest[l.name]
@@ -1672,12 +1705,24 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				continue
 			end
 			local goal = base:PointToObjectSpace(aim) + home - l.h
-			local top = -max(0.3 * (l.h.Y - l.a.Y), 0.85 * abs(l.l1 - l.l2))
+			local top = -max(0.3 * (l.h.Y - l.a.Y), 0.85 * abs(l.l1 - l.l2)) * (1 - lax) - 0.02 * l.len * lax
+			if act and act.soft and lax == 0 then -- лёг или сел: таз у самого снега, ступня лежит вровень с ним, а не под ним
+				top *= 1 - 0.95 * min(1, (act.lie or 0) * 1.5)
+			end
 			l.tight = goal.Y > top -- корпус присел ниже поднятой лапы: колено сложено до предела, выше стопа не поднимется
 			goal = Vector3.new(goal.X, min(goal.Y, top), goal.Z)
 			-- Нога отведена вбок: в своей плоскости она длиннее, чем высота таза.
 			local wide = l.a.X - l.h.X
 			local deep = -max(0.2, goal.X * goal.X + goal.Y * goal.Y - wide * wide) ^ 0.5
+			local side0 = if act and act.soft then 1.1 else 0.8 -- на сколько нога отходит вбок
+			if act and act.soft and l.down then -- тело отвернулось от стоящей лапы дальше, чем нога отходит вбок: держу высоту стопы, а не сторону, иначе она уходит в снег и подбрасывает всё тело
+				local own = math.atan2(wide, -deep)
+				local far = math.atan2(goal.X, -goal.Y) - own
+				if abs(far) > side0 then
+					local long = -goal.Y / max(0.3, cos(own + side0 * math.sign(far)))
+					deep = -max(0.2, long * long - wide * wide) ^ 0.5
+				end
+			end
 			local dist = clamp(Vector2.new(deep, goal.Z).Magnitude, abs(l.l1 - l.l2) + 0.05, (l.l1 + l.l2) * (if haul then 0.998 else 2))
 			if act and act.soft and l.down and hold > 0.99 and (not tau or tau < 0 or tau >= 1) and act.legs[l.name] and act.legs[l.name].on then -- лапа в воздухе корпус вниз не тянет
 				lack = max(lack, dist - (l.l1 + l.l2) * 0.985)
@@ -1720,7 +1765,8 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				act.tuck[l.bones[1]] = if tuck > 0.002 then CFrame.new(-goal.Unit * tuck) else nil
 				l.slid = if tuck > 0.002 then -goal.Unit.Y * tuck else 0 -- world этого сдвига не видит
 			end
-			local out = clamp(math.atan2(goal.X, -goal.Y) - math.atan2(wide, -deep), if act then -0.8 else -0.5, if act then 0.8 else 0.5)
+			local splay = if act then max(side0, 0.8 + 0.75 * lax) else 0.5
+			local out = clamp(math.atan2(goal.X, -goal.Y) - math.atan2(wide, -deep), -splay, splay)
 			-- Вбок отходит вся нога, а не бедро: поворот вокруг Z на out после поворота вокруг X на a1, разложенный на углы кости.
 			local s1, k1, so, co = sin(a1), cos(a1), sin(out), cos(out)
 			local x, y, z = asin(clamp(co * s1, -1, 1)), atan2(so * s1, k1), atan2(so, co * k1)
@@ -1729,7 +1775,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				local bx, by = base:ToOrientation()
 				-- Корпус в крене, а ступня лежит на земле всей подошвой.
 				local flat = lean - (bx + body.Y) * hold
-				local turn = clamp((flat - a1 - a2 + pi) % TAU - pi, -1.6, 1.6) -- без целых оборотов: иначе стопа на кадр выворачивалась вверх
+				local turn = clamp((flat - a1 - a2 + pi) % TAU - pi, if act and act.lie then -2.3 else -1.6, 1.6) -- без целых оборотов: иначе стопа на кадр выворачивалась вверх
 				if act and act.twist[l.name] then -- тело повернулось, а ступня смотрит туда, куда её поставили
 					x, y, z = (CFrame.Angles(turn - flat, 0, 0) * CFrame.Angles(0, (act.twist[l.name] - twist - (if act.soft then by else 0)) * hold, 0) * CFrame.Angles(0, 0, -out - body.Z * hold) * CFrame.Angles(flat, 0, 0)):ToOrientation()
 				else -- то же без разворота, сразу в углах: X на turn - flat, Z на крен, X на flat
@@ -1737,6 +1783,23 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 					x, y, z = asin(clamp(cp * cr * sq + sp * cq, -1, 1)), atan2(sr * sq, cp * cq - sp * cr * sq), atan2(cp * sr, cp * cr * cq - sp * sq)
 				end
 				pose[l.bones[3]] = V3(x, y, z)
+			end
+			local fan = (l :: any).fan
+			if fan and act and act.soft then -- локоть у самого снега: рука разворачивается вокруг прямой плечо-кулак, локоть уходит вбок, кулак на месте
+				local one = pose[l.bones[1]]
+				local first = CFrame.fromEulerAnglesYXZ(one.X, one.Y, one.Z)
+				local axis = goal.Unit
+				local elbow = first * ((nodes[rig.index[l.bones[2]]] :: any).home - l.h)
+				elbow -= axis * elbow:Dot(axis)
+				local turn = CFrame.fromAxisAngle(axis, if axis:Cross(elbow).X * l.side > 0 then fan else -fan)
+				local x, y, z = (turn * first):ToEulerAnglesYXZ()
+				pose[l.bones[1]] = V3(x, y, z)
+				if l.bones[3] ~= "" then -- кулак смотрит, как смотрел
+					local two, three = pose[l.bones[2]], pose[l.bones[3]]
+					local arm = first * CFrame.fromEulerAnglesYXZ(two.X, two.Y, two.Z)
+					x, y, z = (arm:Inverse() * turn:Inverse() * arm * CFrame.fromEulerAnglesYXZ(three.X, three.Y, three.Z)):ToEulerAnglesYXZ()
+					pose[l.bones[3]] = V3(x, y, z)
+				end
 			end
 		end
 		local again = hunt ~= nil and not a.shape and Hunt.sink(hunt, dt, pass)
@@ -1797,6 +1860,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			if act and act.over then -- под этой костью верх вещи, а не снег
 				local spot = shift * bone.Position
 				local up = if leg and act.under[leg.name] and not act.slope then act.under[leg.name] else act.over(spot.X, spot.Z)
+				if g.bend and up > y0 + 0.12 * h then -- хвост или хобот рядом с высокой вещью, а не на ней: он её не перелезает и тело за собой не тянет
+					up = 0
+				end
 				y0 -= up
 				low -= up
 				if leg and act.slope then -- на склоне ступня меряется от него, а не от ровного места под щиколоткой
@@ -1857,7 +1923,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 					g.sunk = if low < -0.25 then (g.sunk or 0) + dt else 0
 				end
 				if g.sunk > 0.05 or low < -0.05 * h then
-					slack = max(slack, if firm then 0 elseif act and act.soft then -low - 0.06 * h else -low) -- на бегу хвост ложится на дорогу, а не поднимает лапы с неё
+					slack = max(slack, if firm then 0 elseif act and act.soft then min(-low - 0.06 * h, (a.push or 0) + 1.2 * h * dt) else -low) -- на бегу хвост ложится на дорогу, а не поднимает лапы с неё
 				end
 				deep = max(deep, -low)
 				if low < 0 then
@@ -1886,24 +1952,37 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 					low += 0.015 * h + ((leg :: any).slid or 0)
 				end
 				if knee then -- во дворе колено чуть тонет, зато остальные лапы не отрываются
-					low += 0.02 * h
-				elseif not firm then
-					hard = max(hard, -low - (if act and act.soft and g.beard then 0.1 * h else 0))
+					low += (if g.thigh then 0.05 else 0.02) * h
+					local own = g.own
+					if own and (low < 0 or pass == 1) then -- локоть сам уходит вбок, тело из-за него не подскакивает
+						local fan = own.fan or 0
+						fan = clamp(fan - (if low < 0 then low / (0.6 * own.l1) else fan * (1 - exp(-dt * 6)) * clamp(low / (0.1 * h), 0, 1)), 0, 1.35)
+						own.fan = if fan > 0.002 then fan else nil
+					end
+					if own and low < 0 then
+						continue
+					end
+				elseif not firm and not (lying and leg) then
+					hard = max(hard, -low - (if lying then 0.2 else 0) - (if act and act.soft and g.beard then 0.1 * h else 0))
 				end
 				if still and leg and leg.tight then
 					room = min(room, low)
 				end
-				if leg and (post or not (leg.tight and low < 0)) then
+				if leg and (post or lying or not (leg.tight and low < 0)) then
 					if low < 0 or pass == 1 then
 						leg.held = if low < 0 then 0 else min((leg.held or 1) + dt / 3, 1)
 						leg.up = clamp(leg.up - (if low < 0 then low else min(leg.up * (if act and act.soft then 1 - exp(-dt * (if leg.bones[3] == "" then 40 else 14)) else relax), max(0, low - loose)) * (if still then (leg.held :: number) ^ 2 else 1)), 0, (if haul and leg.bones[3] ~= "" then 0.03 else 0.3) * h) -- в тяге стопа уже рассчитана, поправка складывала бы ногу
 					end
+				elseif lying and knee then -- лежит на брюхе: колено мнёт снег, туловище от него не поднимается
+					room = min(room, max(0, low + 0.08 * h))
 				elseif firm then
 					if not g.beard then -- шерсть на брюхе и борода чиркают по снегу, тело из-за них не подскакивает
 						room = min(room, low + 0.045 * h)
 					end
 				elseif act and act.soft and g.beard then -- борода ложится на вещь и на снег, зверя она не поднимает
 					room = min(room, low + 0.1 * h)
+				elseif lying and not leg then -- шерсть и бока чуть мнутся
+					room = min(room, low + 0.2)
 				else
 					room = min(room, if low < 0 and not leg and not knee and g.shin then low * 2 else low) -- подъём корпуса двигает колено вполовину
 				end
@@ -1916,7 +1995,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		if room < 0 or pass == 1 then
 			local raise = a.raise or 0
 			a.rested = if room < 0 then 0 else min((a.rested or 1) + dt / 3, 1)
-			local want = clamp(raise - (if room < 0 then room else min(raise * relax, max(0, room - loose)) * (if still then a.rested ^ 2 else 1)), 0, (if act and act.soft and not act.face then 0.05 else 0.25) * h)
+			local want = clamp(raise - (if room < 0 then room else min(raise * relax, max(0, room - loose)) * (if still then a.rested ^ 2 else 1)), 0, if act and act.soft and not act.face then max(0.05 * h, rose * exp(-dt * 6)) else 0.25 * h) -- сцену оборвали: поднятое тело опускается, а не падает за кадр
 			-- В тяге поднимаю за несколько кадров: колено на миг тонет в снегу, зато корпус не подскакивает.
 			a.raise = if haul and dt > 0 and want > raise then raise + (want - raise) * (1 - exp(-dt * 16)) elseif act and act.soft then min(want, rose + 0.03 * h) else want
 		end
@@ -1937,6 +2016,8 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		local both = min(a.dip, a.raise)
 		a.dip -= both
 		a.raise -= both
+		-- С одной стороны колено в снегу, с другой лапа не достаёт: крен великоват для этого тела.
+		a.level = clamp((a.level or 0) + (if both > 0.01 * h then 7 * dt else -2 * dt), 0, 1)
 	end
 	local floor = CFrame.new(0, if haul and gaitName ~= "fly" then 0 else max(hard, a.push or 0), 0) * shift
 	if a.shape and not a.gaze then

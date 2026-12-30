@@ -348,16 +348,7 @@ local function giant(k: any): any
 	skin(k, sag)
 	if k:has("trunk") then -- хобот отстаёт от удара, качается и взлетает: протрубил, это и есть конец
 		local call = up + 0.42
-		k:raw(function(now: number, out: { [string]: Vector3 })
-			local high = hill(now, call - 0.12, call + 0.2, call + 0.62, call + 1.05)
-			for i = 1, 5 do
-				local late = up - 0.1 + 0.05 * i
-				local wave = Kit.ring(now, late, 0.42 + 0.06 * i, 9 - i * 0.5, 2.6) * (1 - high)
-				out[`Trunk{i}`] = V3(wave + high * (if i == 1 then 0.95 else 0.42) + 0.05 * high * sin(now * 40 + i), 0, 0)
-			end
-		end)
-		k:pose(call - 0.12, call + 0.2, call + 0.6, call + 1.05, { neck = 0.32, head = 0.16, pitch = 0.05, jaw = -0.8, ears = 0.8, tail = 0.6 })
-		k:cue(call + 0.05, "trumpet", 0.9)
+		Acts.trumpet(k, call, up)
 		rest = max(rest, 0.42 + 0.72)
 	end
 	k:finish(up + rest)

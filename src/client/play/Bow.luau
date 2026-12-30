@@ -256,6 +256,33 @@ local function slant(k: any)
 	-- Хозяин смотрит от калитки (ось двора +z): мордой повернулся к нему.
 	local side = k.info.spot.RightVector.Z
 	local own = if abs(side) < 0.2 then k.dir elseif side > 0 then -1 else 1
+	-- Разворот сдвигает и место, а срок удара прежний: выходит раньше, а если всё равно не успевает дойти шагом, поворачивается меньше.
+	local from, to = k.stops[first - 1], k.stops[first]
+	if from and not k.air then
+		local pace = k.body.speed * 0.62 * 1.9 / 1.25
+		local function takes(b: number): number
+			local q = pivot + A(0, b, 0) * (V3(to[2], 0, to[3]) - pivot) - V3(from[2], 0, from[3])
+			local far = q.Magnitude
+			return if far < 0.05 then 0 else far * (1 + 0.9 * abs((A(0, -b / 2, 0) * (q / far)).X)) / pace
+		end
+		local prior = k.stops[first - 2]
+		local soon = if first == 2 then to[1] - from[1] else to[1] - max(0.3, if prior then prior[1] + 0.05 else 0)
+		if takes(a * own) > max(soon, 0.3) then -- самый большой разворот, до которого дойдёт, а нет такого, то самый близкий
+			local best = a
+			for b = a, 0.12, -0.04 do
+				if takes(b * own) < takes(best * own) then
+					best = b
+				end
+				if takes(b * own) <= soon then
+					break
+				end
+			end
+			a = best
+		end
+		if first > 2 then
+			from[1] = min(from[1], max(to[1] - soon, to[1] - takes(a * own)))
+		end
+	end
 	for _, d in { own, -own } do
 		local turn = A(0, a * d, 0)
 		local p = pivot + turn * (V3(near[2], 0, near[3]) - pivot)
