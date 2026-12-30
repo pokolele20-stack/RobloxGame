@@ -475,16 +475,18 @@ local function toast(k: any, b: any): any
 	local go = t + 0.75
 	k:wait(t)
 	k:glide(t + 0.35, 0, 0, z)
-	k:glide(go, 0, 0, z, 0.6 * s)
+	k:glide(go, 0, 0, z, 0.35 * s)
 	local one, two = go + 0.55, go + 1.3
 	local hot = two + 0.5
 	local puff = hot + 0.75
 	alive(k, b, { from = one - 0.2, burst = { { hot, 0.7 } }, lean = function(now: number): (Vector3, number)
 		return V3(0.35 * s * (hill(now, two - 0.3, two, hot, hot + 0.2) - hill(now, one - 0.3, one, two - 0.4, two - 0.1)), 0, 0.3) * hill(now, one - 0.2, one, hot, hot + 0.3), 0
 	end })
+	k:wait(hot + 0.05)
+	k:glide(hot + 0.6, 0, 0, z + 0.16 * k.h, 0.35 * s) -- отпрянул
 	local function warm(side: number): (number) -> Vector3
 		return function(now: number): Vector3
-			return V3(3.8 * side, 6.4 + 0.35 * sin(now * 6 + side), c.Z + 5.4)
+			return V3(4.6 * side, 6.6 + 0.35 * sin(now * 6 + side), c.Z + 5.4)
 		end
 	end
 	local a, d = if s > 0 then "tentAL" else "tentAR", if s > 0 then "tentAR" else "tentAL"
