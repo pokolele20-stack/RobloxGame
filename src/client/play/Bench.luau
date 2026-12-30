@@ -211,7 +211,8 @@ local function home(k: any, t: number, pace: number?): number
 end
 -- Уселся: сидит с a до c, скамейка обнимает.
 local function sit(k: any, o: any, a: number, long: number, to: Vector3?): (number, number)
-	local down = a + 0.35 + 0.01 * k.h
+	local slow = k.big and k.s == "grove_tortoise" -- панцирь тяжёлый: опускается дольше и дугой, иначе плюхается рывком
+	local down = a + 0.35 + 0.01 * k.h + (if slow then 0.3 else 0)
 	local c = down + long
 	local squash = if k.big then 0.8 else clamp(0.02 * k.h, 0.1, 0.3)
 	local high = if k.big then BIG else SEAT * (1 - squash)
@@ -241,7 +242,7 @@ local function sit(k: any, o: any, a: number, long: number, to: Vector3?): (numb
 					before(t, p)
 				end
 				local w = hill(t, a, down, c, up)
-				p.at += V3(0, 4 * w * (1 - w) * (if t >= c then 0.1 elseif #k.legs > 4 then 0.09 else 0.03) * k.h, 0)
+				p.at += V3(0, 4 * w * (1 - w) * (if t >= c then 0.1 elseif #k.legs > 4 then 0.09 elseif slow then 0.12 else 0.03) * k.h, 0)
 			end
 		end
 		k:pose(a, down, c, up - 0.05, { tail = if k.big then -0.8 else 0.9, ears = 0.3, spread = if k.big then 1.3 else 0 })
@@ -272,6 +273,7 @@ local function rest(k: any, o: any, t: number, p: Vector3, yaw: number): number
 	k:curve(down + 0.4, c, "whip", function(now: number): number
 		return 0.7 * sin(5 * (now - down)) * hill(now, down + 0.4, down + 0.7, c - 0.3, c)
 	end)
+	Lanes.live(k, down + 0.05, c, 8, { chest = 0.1, neck = 0.12, look = 0.2, arms = 0.35, tilt = 0.12 })
 	k:cue(down + 0.7, "yip", 0.4)
 	k:pose(c - 0.1, c + 0.15, c + 0.35, c + 0.7, { neck = 0.24, chest = 0.08, ears = 0.6, arms = 0.4 })
 	return home(k, c + 0.4)
@@ -368,7 +370,7 @@ local function nuzzle(k: any, o: any, t: number, side: number): number
 	local goal = if side == 0 then k:at(2.7 * d, BACK - 0.2, 0.3) else k:at(3.9 * side, 2.95, -0.2)
 	local dir = V3(-goal.X, 0, goal.Z * 0) -- морда по прямой к вещи
 	local _ = dir
-	local point = if k:has("trunk") then "trunk" else "chin"
+	local point = if k:has("trunk") then "trunk" elseif k.s == "spirit_stag" then "nose" else "chin" -- у оленя подбородок над самой шеей: до скамейки шея складывалась рывком
 	local tip = k:tip(point)
 	if k.legs[1] and not k.air then -- выше, чем встав на задние, не достать: трётся о спинку или о бок
 		local most = tip.Y + (if k.kind == "low" then 0.24 * k.h else 0.38 * max(2, k.foot.back - tip.Z)) -- низкие на задние не встают: трутся щекой
@@ -448,15 +450,76 @@ local function nuzzle(k: any, o: any, t: number, side: number): number
 				end
 				continue
 			end
+			-- Давит подбородком всё сильнее: три рывка, под каждым скамейка скрипнула и просела; между ними вдох, и плечи поднимаются.
+			local gap = (up - hit - 0.24) / 3
+			local function force(now: number): number
+				local p = 0
+				for j = 0, 2 do
+					local u = now - hit - 0.2 - gap * j
+					p += (Kit.ease(u / 0.08) + Kit.ring(u, 0.04, 0.35, 24, 9)) / 3
+				end
+				return p
+			end
+			local across = A(0, yaw, 0) * V3(0.075 * k.h, 0, 0) -- и ёрзает подбородком поперёк, с каждым рывком в другую сторону
+			local function rub(now: number): number
+				local x = 0
+				for j = 0, 2 do
+					x += (if j == 0 then 1 else 2) * (if j % 2 == 0 then s else -s) * Kit.ease((now - hit - 0.2 - gap * j) / (0.55 * gap))
+				end
+				return x * hill(now, hit, hit + 0.1, up - 0.1, up + 0.1)
+			end
+			local function breath(now: number): number -- вдохнул к рывку, выдохнул с ним
+				local u = (now - hit - 0.2) / gap % 1
+				return (if u < 0.3 then 1 - Kit.ease(u / 0.3) else Kit.ease((u - 0.3) / 0.7)) * hill(now, hit + 0.1, hit + 0.2, up - 0.12, up)
+			end
 			k:touch(point, hit - 0.55, hit - 0, up, up + 0.55, function(now: number): Vector3
-				return V3(goal.X, goal.Y * (1 - 0.3 * hill(now, hit - 0.03, hit + 0.1, up, up + 0.12)) + chin, goal.Z)
+				local p = V3(goal.X, goal.Y * (1 - 0.3 * hill(now, hit - 0.03, hit + 0.1, up, up + 0.12)) + chin + (if k.s == "yeti_king" then 0.08 elseif k.s == "celestial_qilin" then 0.03 else 0.04) * k.h * (1 - force(now)), goal.Z)
+				return p + across * rub(now)
 			end, 0.9)
-			o.squash(hit, up, 0.3)
+			o.squash(hit, up, 0.15)
+			for j = 0, 2 do
+				local q = hit + 0.2 + gap * j
+				table.insert(o.flat, { q, q + 0.07, up, 0.1 })
+				o.body.lean(q, across.Unit * (if j % 2 == 0 then s else -s), 0.06, 16, 5)
+				k:cue(q, "creak", 0.35 + 0.15 * j)
+			end
+			k:curve(hit + 0.1, up, "chest", function(now: number): number
+				return 0.3 * breath(now)
+			end)
+			k:curve(hit, up + 0.1, "chestY", function(now: number): number -- налегает то одним плечом, то другим
+				return -0.16 * rub(now)
+			end)
+			k:curve(hit + 0.1, up, "lift", function(now: number): number
+				return 0.02 * breath(now) - 0.01 * force(now) * hill(now, hit, hit + 0.1, up - 0.12, up)
+			end)
+			k:curve(hit + 0.1, up, "roll", function(now: number): number
+				return 0.02 * s * sin(pi * (now - hit - 0.1) / gap) * hill(now, hit + 0.1, hit + 0.25, up - 0.15, up)
+			end)
+			if k.s == "yeti_king" then -- косится на неё из-под брови и постукивает пальцами по снегу
+				k:curve(hit + 0.2, up, "look", function(now: number): number
+					return 0.12 * sin(5 * (now - hit - 0.2)) * hill(now, hit + 0.2, hit + 0.4, up - 0.15, up)
+				end)
+				k:raw(function(now: number, own: { [string]: Vector3 })
+					local w = hill(now, hit + 0.15, hit + 0.25, up - 0.1, up)
+					if w > 0 then
+						for j, finger in { "D", "C", "B", "A" } do
+							local tap = max(0, sin(13 * (now - hit) - 0.8 * j)) * w
+							own["Fingers" .. finger .. "L"] = V3(-0.55 * tap, 0, 0)
+							own["Fingers" .. finger .. "R"] = V3(-0.55 * tap, 0, 0)
+						end
+						local l, r = V3((if s > 0 then -0.85 else 0.35) * w, 0, 0), V3((if s > 0 then 0.35 else -0.85) * w, 0, 0) -- один глаз прищурил
+						own.LidL, own.LidR, own.BrowL, own.BrowR = l, r, l, r
+					end
+				end)
+				for q = hit + 0.3, up - 0.15, 2 * pi / 13 do
+					k:cue(q, "thud", 0.15)
+				end
+			end
 			table.insert(o.waves, { hit + 0.05, up + 0.05 })
 			k:cue(hit, "thud", 1)
 			k:snow(hit, V3(goal.X, 0, goal.Z), 1.2 + 0.05 * k.h, 0.8)
 			k:pose(hit - 0.5, hit - 0.25, hit - 0.15, hit, { neck = 0.3, tail = 0.6 })
-			k:pose(hit, hit + 0.1, up - 0.1, up + 0.15, { lift = down, pitch = bow, slide = push, neck = low, shut = 1, ears = -0.6, tail = 1 })
+			k:pose(hit, hit + 0.1, up - 0.1, up + 0.15, { lift = down, pitch = bow, slide = push, neck = low, shut = if k.s == "yeti_king" then 0 else 1, ears = -0.6, tail = 1 })
 			k:curve(hit + 0.1, up, "tilt", function(now: number): number
 				return horns * sin(9 * (now - hit)) * hill(now, hit + 0.1, hit + 0.3, up - 0.15, up)
 			end)
@@ -486,6 +549,7 @@ local function nuzzle(k: any, o: any, t: number, side: number): number
 	k:touch(point, a, on, c, c + 0.35, goal + V3(0, 0.05, 0), 0.9)
 	o.body.press(on, c + 0.1, if k.big then 0.16 else 0.07, 0.15)
 	k:cue(on, "thud", 0.3)
+	Lanes.live(k, on - 0.12, on + 0.7, 9, { chest = 0.1, roll = 0.05, slide = 0.03, chestY = 0.12, whip = 0.6 }) -- пристраивается щекой
 	local from, to = on + 0.25, c + 0.05
 	table.insert(o.pats, { from, to, if side == 0 then d else side, if side == 0 then 1.9 else 1.35, if side == 0 then 0.55 else 0.25 })
 	k:pose(on, on + 0.35, c - 0.15, c + 0.2, { shut = 1, ears = -0.5, jaw = -0.25, tail = 0.8, tilt = 0.18 * d })

@@ -16,6 +16,7 @@ local Den = require(script.Parent.IntroDen)
 local Reel = require(script.Parent.IntroReel)
 local Story = require(script.Parent.IntroStory)
 local Heist = require(script.Parent.IntroHeist)
+local Face = require(script.Parent.Face)
 local Flee = require(script.Parent.IntroFlee)
 local Screen = require(script.Parent.IntroScreen)
 
@@ -553,8 +554,26 @@ local function finish()
 		f(launch)
 	end
 end
+-- Лицо героя: с какого мига какое настроение.
+local MOOD: { { any } } = {
+	{ -99, "worry" }, { Flee.START - 1.2, "scream" }, { Flee.START + 0.3, "effort" }, { -7.1, "firm" }, { -6.85, "scream" }, { -6.02, "shock" }, { -5.7, "effort" }, { -5.2, "scream" }, { Flee.TO, "oof" }, { -3.45, "effort" },
+	{ -2.6, "scared" }, { -2.15, "grin" }, { -1.6, "scream" }, { Story.HIT, "oof" }, { 0.6, "effort" }, { 1.3, "scared" }, { 1.8, "cheer" },
+}
+local function mood(q: number): string
+	local out = MOOD[1][2]
+	for _, m in MOOD do
+		if q >= m[1] then
+			out = m[2]
+		end
+	end
+	return out
+end
 function Intro.update(dt: number)
 	Kit.dt = dt
+	if cast then
+		Face.set(cast.hero, mood(Intro.q))
+	end
+	Face.update(dt)
 	if not Intro.active then
 		return
 	end

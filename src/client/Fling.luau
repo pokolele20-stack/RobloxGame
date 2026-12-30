@@ -475,6 +475,7 @@ end
 -- Сбросил
 ---------------------------------------------------------------------------
 local HEAD = CFrame.new(0, 1.9, 0) * A(0, pi, 0) * A(3 * pi, 0, 0) -- воткнулся головой
+local DEEP = 1 -- ушёл в кучу по пояс
 -- Конец у каждого свой. turn: на сколько перевернулся к земле, high: где середина тела в миг касания, pop: вылетел из кучи, sat: сел.
 -- run: поза и место тела, cap: где шапка из снега, пока её видно.
 type Fin = { turn: number, high: number, pop: number, sat: number, run: (number, number) -> (), cap: (number) -> CFrame?, from: Vector3?, thud: number? } -- from: коснулся земли не у кучи, доехал до неё к thud
@@ -532,12 +533,12 @@ local function tumble(dt: number)
 end
 -- Торчит ногами вверх, выдёргивает голову, садится в шапке, стряхивает её и машет кулаком вслед.
 local function after(q: number)
-	local kick, stop = sin(q * 19), exp(-7 * q)
+	local kick, stop = sin(q * 21), exp(-7 * q)
 	local legs = flat({
-		hip = { 0.2 + 0.8 * kick + 0.9 * stop, 0.15 - 0.8 * kick + 0.9 * stop }, knee = { 0.8 + 0.55 * sin(q * 19 + 0.9), 0.8 - 0.55 * sin(q * 19 + 0.9) },
+		hip = { 0.2 + 0.95 * kick + 0.7 * stop, 0.15 - 0.95 * kick + 0.7 * stop }, knee = { 0.7 + 0.65 * sin(q * 21 + 0.9), 0.7 - 0.65 * sin(q * 21 + 0.9) },
 		arm = { 2, 2 }, folds = { 0.9, 0.9 }, wide = { 0.95, 0.95 }, lean = 0.2 * stop, neck = -0.3,
 	})
-	local inside = land * CFrame.new(0, -0.5 * exp(-9 * q) * cos(17 * q), 0) * HEAD * A(0.1 * sin(q * 9), 0, 0.08 * sin(q * 13))
+	local inside = land * CFrame.new(0, -DEEP * ease(q / 0.05) - 0.5 * exp(-9 * q) * cos(17 * q), 0) * HEAD * A(0.1 * sin(q * 9), 0, 0.08 * sin(q * 13))
 	local k = clamp((q - POP) / (SAT - POP), 0, 1)
 	local rest = max(0, q - SAT)
 	local seat = land * CFrame.new(0, 1.75 - 0.4 * exp(-9 * rest) * cos(17 * rest), 0.3) * A(0, -1.05 * off, 0)
@@ -918,6 +919,12 @@ local function chase(dt: number): (CFrame, number)
 	local floor = Path.frame(ground(look), 0).Position.Y + 1.6
 	look = V3(look.X, max(look.Y, floor), look.Z)
 	local want = CFrame.lookAt(look, target)
+	if t >= throw then
+		-- Камера спускается к куче раньше него: он всё равно остаётся в кадре.
+		local p = want:PointToObjectSpace(body)
+		local rise, room = math.atan2(p.Y, -p.Z), math.rad(fov / 2) * 0.7
+		want *= A(rise - clamp(rise, -room, room), 0, 0)
+	end
 	local k = ease(t / 0.4)
 	local base = Path.frame(s.d, s.x, s.y * 0.7)
 	return (base * view.rel):Lerp(want, k), view.fov + (fov - view.fov) * k
@@ -1046,7 +1053,7 @@ function Fling.update(dt: number): boolean
 		else
 			fin.run(q, dt)
 			if once("down", 0) then
-				Soil.puff(zone, (if fin.from then last.Position else land.Position + V3(0, 2, 0)), if fin.thud then 1 else 2)
+				Soil.puff(zone, (if fin.from then last.Position else land.Position + V3(0, 0.6, 0)), 1) -- у самой земли и невысоко: торчащие ноги облако не закрывает
 				chunks((if fin.from then last.Position else land.Position) + V3(0, 1.5, 0), if fin.thud then 6 else 16, 34, 1.3, land.Position.Y)
 				Sound.play("bo_fall", 1.3, loud(1))
 				Fx.shake(if on.watch then 4 else 0)
@@ -1134,6 +1141,28 @@ function Fling.glance(): number
 	return if on then gate(t, 0.7, 1.7, 0.15, 0.3) else 0
 end
 
+-- Лицо друга в этот миг (Face).
+function Fling.mood(): string?
+	if not on then
+		return nil
+	elseif t < OFF - 0.42 then
+		return "smug"
+	elseif t < OFF then
+		return "effort"
+	elseif throw == math.huge or t < throw then
+		local q = t - hit
+		if q < 0 then
+			return "cheer"
+		elseif q < SLID then
+			return "oof"
+		elseif way.hold then
+			return if q < way.fall - 0.5 then "effort" else "scared"
+		end
+		return if q < SLAP then "effort" elseif q < way.fall - DODGE - 0.1 then "grin" else "shock"
+	end
+	local q = t - throw - toss
+	return if q < 0 then "scream" elseif q < fin.pop + 0.15 then "oof" else "dizzy"
+end
 function Fling.clear()
 	if on and way.act and rig.anim then
 		rig.anim.clasp, rig.anim.extra = nil, nil

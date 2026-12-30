@@ -540,12 +540,9 @@ function Walk.flood(F: Field, from: number, rho: number, goals: { Goal }?): Floo
 		end
 	end
 	cost[from] = 0
-	local ring = table.remove(rings) :: any
-	if not ring then
-		ring = table.create(RING)
-		for i = 1, RING do
-			ring[i] = {}
-		end
+	local ring: { { number } } = table.remove(rings) or {}
+	for i = #ring + 1, RING do
+		ring[i] = {}
 	end
 	ring[1][1] = from
 	local left, now = 1, 0
@@ -554,7 +551,7 @@ function Walk.flood(F: Field, from: number, rho: number, goals: { Goal }?): Floo
 		if now % 24 == 0 then
 			Walk.rest()
 		end
-		local list = ring[now % RING + 1]
+		local list: { number } = ring[now % RING + 1]
 		local i = 1
 		while i <= #list do
 			local k = list[i]
@@ -1530,7 +1527,7 @@ local function decide(S: State, a: Pet): boolean
 	local leaving = home ~= nil and (S.t > home.till or home.seen >= 2)
 	if leaving then
 		local k = cell(0, Walk.PAD)
-		goals = { { k = k, sx = 0, sz = Walk.PAD, yaw = nil, t = nil, lx = 0, lz = 60, act = "look" } }
+		goals = { { k = k, sx = 0, sz = Walk.PAD, yaw = nil, t = nil, lx = 0, lz = 60, act = "look" } :: Goal }
 	else
 		local f = Walk.flood(F, from, rhos[3])
 		floods[3] = f
@@ -1540,7 +1537,8 @@ local function decide(S: State, a: Pet): boolean
 		local t = g.t :: Decor.Thing
 		table.insert(a.last, 1, `{t.cx},{t.cz}`)
 		a.last[4] = nil
-		doing(S, a, g.act, if home then 4 + r() * 2 elseif Decor.items[t.id].fan == a.s then 7 + r() * 4 else max(Decor.items[t.id].long or 0, 4 + r() * 2.6), g.lx, g.lz, t)
+		-- не меньше 5,4 с: на меньшем сроке сцены не проверены и обрываются (tools/lab)
+		doing(S, a, g.act, if home then max(Decor.items[t.id].long or 0, 5.4 + r()) elseif Decor.items[t.id].fan == a.s then 8.6 + r() * 1.6 else max(Decor.items[t.id].long or 0, 5.4 + r() * 1.2), g.lx, g.lz, t)
 		count(S, "went")
 		if home then
 			home.seen += 1
@@ -1594,7 +1592,7 @@ local function decide(S: State, a: Pet): boolean
 	if S.eager ~= a and long > 5 then -- топтаться на месте скучно: то, до чего рукой подать, в последнюю очередь
 		for i = #goals, 1, -1 do
 			if (goals[i].sx - x0) ^ 2 + (goals[i].sz - z0) ^ 2 < 16 then
-				table.insert(near, 1, table.remove(goals, i) :: Goal)
+				table.insert(near, 1, table.remove(goals, i) :: any)
 			end
 		end
 	end

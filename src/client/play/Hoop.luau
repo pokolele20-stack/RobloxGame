@@ -78,10 +78,10 @@ local function ring(k: any): any
 		local on = false
 		for _, q in o.passes do
 			on = on or t > q[1] and t < q[2]
-			-- Раздаётся за четверть секунды до носа и отскакивает пружиной, как только прошёл хвост.
+			-- Раздаётся под самым носом и отскакивает пружиной, как только прошёл хвост.
 			local u = t - q[2]
-			local v = 1 + (q[3] - 1) * (if u < 0 then ease((t - q[1] + 0.23) / 0.23) else cos(19 * u) * exp(-7 * u))
-			if t > q[1] - 0.23 and u < 1 then
+			local v = 1 + (q[3] - 1) * (if u < 0 then ease((t - q[1]) / 0.12) else cos(19 * u) * exp(-7 * u))
+			if t > q[1] and u < 1 then
 				if u < 0 then
 					wide, tall = max(wide, v), max(tall, v)
 				else
@@ -193,6 +193,9 @@ local function through(k: any, o: any, t: number, again: boolean): number?
 					out.Body = V3(0, 0, 2 * pi * d * ease(((now - go) / (down - go) - 0.12) / 0.8))
 				end
 			end)
+			if k.s == "frost_narwhal" then -- бивень вдоль тела: вверх брюхом он чертил бы по снегу
+				k:pose(go - 0.1, go + 0.12, down - 0.12, down + 0.1, { head = -0.4 })
+			end
 			k:pose(go - 0.1, go + 0.12, down - 0.2, down, { fold = 1, spread = -0.6, arms = -0.3, ears = -0.8, beat = -0.3, tail = -0.2 })
 		else
 			down = k:leap(from, z.X, z.Z, 0, high, yaw)

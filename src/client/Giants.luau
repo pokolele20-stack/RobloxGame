@@ -542,6 +542,11 @@ function Giants.busy(before: number): boolean
 	local g = now
 	return g ~= nil and g.track ~= "pass" and g.t > -before and g.t < 1.1
 end
+-- Удар приходит вот-вот или тело летит над санями: оба седока пригибаются. before: за сколько секунд до удара.
+function Giants.near(before: number): boolean
+	local g = now
+	return g ~= nil and g.track ~= "pass" and g.t > -before and g.t < 0.42
+end
 -- Морда впереди и чем-то занята: приборы у верхнего края уступают ей место.
 function Giants.shown(): boolean
 	local g = now

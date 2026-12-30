@@ -21,7 +21,7 @@ export type Carry = { rig: Rig.Rig, stand: CFrame, K: number, a: number, q: numb
 -- trail: светлый след, если глыба теряется на хранителе. view: сдвиг камеры друга, eye: откуда смотрит каюр. brace: чем ждёт отбитую (k от 0 до 1).
 -- bridge: переносица от кости головы. whip: на сколько голова и шея откидываются в кадр удара. hurt: чем заканчивает, получив в морду (t с касания).
 export type Way = {
-	id: string, size: number, r: number?, dig: number, out: number, split: number?, arc: number?, axis: Vector3?, rate: number?, back: boolean?, flat: boolean?,
+	id: string, size: number, r: number?, dig: number, out: number, split: number?, arc: number?, axis: Vector3?, rate: number?, back: boolean?, flat: boolean?, square: boolean?,
 	dust: { Color3 }, glow: boolean?, sky: boolean?, trail: Color3?,
 	bits: { { size: Vector3, color: Color3, glow: boolean? } }?, -- на что разлетается о морду; нет: комья и облако
 	view: Vector3?, eye: Vector3?, brace: ((Rig.Rig, CFrame, number, number) -> ())?,
@@ -76,7 +76,7 @@ Ways.list = WAYS
 
 -- Йети: на бегу пропахивает лапой снег, вырывает ком и поднимает над головой.
 WAYS.yeti_king = {
-	id = "ob_ammo_ice", size = 6.2, dig = 0.42, out = 0.68, dust = { hex("FFFFFF"), hex("CFE6F7") },
+	id = "ob_ammo_ice", size = 6.2, square = true, dig = 0.42, out = 0.68, dust = { hex("FFFFFF"), hex("CFE6F7") },
 	up = {
 		{ 0, V3(-13, 13, 8) }, { 0.24, V3(-17, 18, 3) }, { 0.45, V3(-16, 2.5, 13) }, { 0.62, V3(-16.5, 1.5, 6) }, { 0.78, V3(-19, 9, 1) }, { 0.98, V3(-16, 27, 3) }, { 1.16, V3(-10, 40, 0) }, { 1.4, V3(-9.5, 38.5, -1) },
 	},

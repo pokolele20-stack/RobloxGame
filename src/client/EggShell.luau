@@ -13,6 +13,7 @@ local MODELS = ReplicatedStorage:WaitForChild("Models")
 local V3, A = Vector3.new, CFrame.Angles
 local sin, exp, clamp, rnd = math.sin, math.exp, math.clamp, math.random
 local HOT, WHITE, EMBER = Color3.fromHex("FF6A12"), Color3.new(1, 1, 1), Color3.fromHex("A8330C")
+local BLAZE = Color3.fromHex("FFE08A") -- вот-вот лопнет
 Shell.TALL = 2.1 -- рост вместе с украшением: примерно туловище друга
 local MID = 3.2 -- середина скорлупы, в мерках лепки: она 5 в ширину и 6,5 в высоту
 Shell.R, Shell.H = 0.77, 1.02 -- половина ширины и половина высоты: за них держатся ладони, на них яйцо лежит
@@ -20,7 +21,7 @@ Shell.R, Shell.H = 0.77, 1.02 -- половина ширины и половин
 type Bit = { part: BasePart, at: Vector3, size: Vector3, node: string, gone: boolean? }
 type Web = { part: BasePart, at: Vector3, size: Vector3, slot: string }
 type Chunk = { parts: { { part: BasePart, rel: CFrame } }, at: CFrame, v: Vector3, spin: Vector3, t: number }
-export type Shell = { model: Model, grip: string, skin: string, way: any, bits: { Bit }, webs: { [number]: { Web } }, core: BasePart, glow: Highlight, level: number, at: CFrame, chunks: { Chunk }, light: PointLight, steam: ParticleEmitter, ember: ParticleEmitter, heat: number, t: number, open: boolean, beam: BasePart? }
+export type Shell = { model: Model, grip: string, skin: string, way: any, bits: { Bit }, webs: { [number]: { Web } }, core: BasePart, glow: Highlight, level: number, at: CFrame, chunks: { Chunk }, light: PointLight, steam: ParticleEmitter, ember: ParticleEmitter, heat: number, hot: number, t: number, open: boolean, beam: BasePart? }
 
 function Shell.new(egg: string): Shell
 	local name = "shell_" .. string.sub(egg, 5)
@@ -72,7 +73,7 @@ function Shell.new(egg: string): Shell
 	local steam = Make.emitter(core, { color = WHITE, color2 = Color3.fromHex("FFE2C4"), size = 1.1, life = 0.8, speed = 4, smoke = true, rate = 18, gravity = -16, tex = Art.smoke })
 	local ember = Make.emitter(core, { color = Color3.fromHex("FFE08A"), color2 = HOT, size = 0.35, life = 0.6, speed = 7, rate = 9, gravity = -8, glow = 1, tex = Art.ember })
 	model.Parent = Rig.root
-	local out: Shell = { model = model, grip = Grip[egg], skin = Grip["skin_" .. string.sub(egg, 5)], way = Shells[egg].ways[1], bits = bits, webs = webs, core = core, glow = glow, level = 0, at = CFrame.identity, chunks = {}, light = light, steam = steam, ember = ember, heat = 0.5, t = 0, open = false }
+	local out: Shell = { model = model, grip = Grip[egg], skin = Grip["skin_" .. string.sub(egg, 5)], way = Shells[egg].ways[1], bits = bits, webs = webs, core = core, glow = glow, level = 0, at = CFrame.identity, chunks = {}, light = light, steam = steam, ember = ember, heat = 0.5, hot = 0, t = 0, open = false }
 	Shell.crack(out, 1) -- раскалённая жилка видна всегда: по ней понятно, что яйцо горячее
 	return out
 end
@@ -202,7 +203,7 @@ function Shell.step(e: Shell, dt: number, heat: number)
 	e.heat += (heat - e.heat) * (1 - exp(-dt * 6))
 	local glow = clamp(0.2 + 0.18 * e.heat + (0.06 + 0.12 * e.heat) * sin(e.t * (5 + 7 * e.heat)), 0, 0.5)
 	e.glow.FillTransparency = if e.open then math.min(1, e.glow.FillTransparency + dt * 5) else 1 - glow
-	e.light.Brightness = if e.open then math.max(0, e.light.Brightness - dt * 6) else 1 + 3 * glow
+	e.light.Brightness = if e.open then math.max(0, e.light.Brightness - dt * 16) else 1 + 3 * glow + 3 * e.hot
 	for i = #e.chunks, 1, -1 do
 		local c = e.chunks[i]
 		c.t += dt
@@ -232,6 +233,21 @@ function Shell.step(e: Shell, dt: number, heat: number)
 	end
 end
 
+-- Перед самым хлопком нутро и трещины раскаляются добела. k: 0 обычный жар, 1 вот-вот.
+function Shell.blaze(e: Shell, k: number)
+	if math.abs(k - e.hot) < 0.04 then
+		return
+	end
+	e.hot = k
+	e.core.Color = HOT:Lerp(BLAZE, k)
+	for _, w in e.webs[e.level] or {} do
+		w.part.Color = (if w.slot == "Dark" then EMBER else HOT:Lerp(WHITE, 0.35)):Lerp(BLAZE, k)
+	end
+end
+-- Скорлупы уже нет, а свет из неё ещё гаснет.
+function Shell.shine(e: Shell, at: CFrame)
+	e.core.CFrame = at
+end
 -- Скорлупа разлетается. ride: скорость, с которой летит всё вместе (сани), kick: сила.
 function Shell.burst(e: Shell, ride: Vector3, kick: number)
 	if e.open then
@@ -239,6 +255,7 @@ function Shell.burst(e: Shell, ride: Vector3, kick: number)
 	end
 	e.open = true
 	e.steam.Enabled, e.ember.Enabled = false, false
+	e.light.Brightness, e.light.Range = 7, 18
 	e.core.Transparency = 1
 	for _, list in e.webs do
 		for _, w in list do
