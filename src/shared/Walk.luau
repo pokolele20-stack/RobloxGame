@@ -1989,7 +1989,7 @@ local function decide(S: State, a: Pet): boolean
 					end
 					return false -- уже проходом то же самое
 				end
-				turn(p, b, d)
+				turn(p, b, d :: number)
 				for _, q in pieces do
 					ride(p, b, q.pts, if how == "run" then b.run else b.speed)
 					if q.turn then
@@ -2004,7 +2004,7 @@ local function decide(S: State, a: Pet): boolean
 				if not d then
 					continue
 				end
-				turn(p, b, d)
+				turn(p, b, d :: number)
 				local pts: { Point } = {}
 				straight(pts, e[2], e[3], g.sx, g.sz, g.yaw)
 				ride(p, b, pts, min(5, b.speed))
