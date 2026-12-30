@@ -329,6 +329,9 @@ local function front(k: any): (number, number) -- где передние и з�
 			b, m = b + l.a.Z, m + 1
 		end
 	end
+	if n == 0 or m == 0 then -- ни передних, ни задних: опирается всем низом
+		return k.foot.front, k.foot.back
+	end
 	return f / max(1, n), b / max(1, m)
 end
 -- Встаёт на дыбы и обеими передними по клавишам. Возвращает секунду удара.
@@ -609,7 +612,7 @@ local function maestro(k: any, o: any): any
 		end
 		return p.X, p.Z
 	end
-	local yaw = if k.s == "yeti_king" then 0 else Bow.aside(k, 0.85, spot)
+	local yaw = if k.s == "yeti_king" then 0 else Bow.aside(k, 1.3, spot, 2.2)
 	local x
 	x, z = spot(yaw)
 	side = k.dir
@@ -673,18 +676,21 @@ local function maestro(k: any, o: any): any
 	o.chord(wide(near, fat), hit, free + 0.05, 1)
 	k:cue(hit, "thud", 0.5)
 	k:pose(hit, hit + 0.08, hit + 0.24, hit + 0.5, { ears = -0.9, shut = 0.9, neck = 0.16, jaw = -0.4, lift = -0.02 }) -- ой, громко
-	k:pose(hit + 0.36 * calm, hit + 0.55 * calm, hit + 0.85 * calm, hit + 1.1 * calm, { tilt = 0.35 * side, neck = -0.1, ears = 0.5 }) -- разглядывает лапу
-	-- Одну. Не дыша.
-	local one = hit + 1.75 * calm
-	local let = one + 0.5 * calm
-	strike(one, let, true)
-	k:pose(one - 0.8 * calm, one - 0.4 * calm, one + 0.05, one + 0.2, { neck = -0.24, head = -0.08, lift = -0.05, slide = -0.01, shut = 0.35, ears = 0.8, tilt = -0.2 * side, tail = -0.2 })
-	k:curve(one - 0.6 * calm, one, "tail", function(now: number): number -- хвост дрожит от старания
-		return 0.12 * sin(40 * now)
-	end)
-	o.hit(near, one, let + 0.04, 0.8)
-	k:look(one + 0.1, "owner", 0.95)
-	k:pose(one + 0.12, one + 0.32, let + 0.1, let + 0.3, { neck = 0.3, chest = 0.12, tail = 0.7, ears = 0.6, spread = 0.7, head = -0.08 }) -- слышали?
+	local let = hit + 0.5 * calm
+	if (k.hurry or 0) < 0.5 then
+		k:pose(hit + 0.36 * calm, hit + 0.55 * calm, hit + 0.85 * calm, hit + 1.1 * calm, { tilt = 0.35 * side, neck = -0.1, ears = 0.5 }) -- разглядывает лапу
+		-- Одну. Не дыша.
+		local one = hit + 1.75 * calm
+		let = one + 0.5 * calm
+		strike(one, let, true)
+		k:pose(one - 0.8 * calm, one - 0.4 * calm, one + 0.05, one + 0.2, { neck = -0.24, head = -0.08, lift = -0.05, slide = -0.01, shut = 0.35, ears = 0.8, tilt = -0.2 * side, tail = -0.2 })
+		k:curve(one - 0.6 * calm, one, "tail", function(now: number): number -- хвост дрожит от старания
+			return 0.12 * sin(40 * now)
+		end)
+		o.hit(near, one, let + 0.04, 0.8)
+		k:look(one + 0.1, "owner", 0.95)
+		k:pose(one + 0.12, one + 0.32, let + 0.1, let + 0.3, { neck = 0.3, chest = 0.12, tail = 0.7, ears = 0.6, spread = 0.7, head = -0.08 }) -- слышали?
+	end
 	-- Поклон, и конец: лбом или носом в клавиши; хоботом по всем подряд; а кому не дотянуться, топает от гордости, и пианино, подпрыгнув, играет само.
 	local bonk = let + 0.85 * calm
 	k:look(let + 0.05, "", 0)
@@ -823,7 +829,7 @@ local function flyby(k: any, o: any): any
 			local w = k:at(X0 - STEP * (key(now) - 1), 0, line)
 			return V3(w.X, o.y(w.X, w.Z, now) + 0.12, w.Z)
 		end, 1)
-		k:pose(t0 - 0.1, t0 + 0.1, t0 + time - 0.05, t0 + time + 0.2, { spread = 0.8, tail = 0.8, ears = -0.5, beat = 0.6, shut = 0.3 })
+		k:pose(t0 - 0.1, t0 + 0.1, t0 + time - 0.05, t0 + time + 0.2, { spread = 0.8, tail = -0.4, ears = -0.5, beat = 0.6, shut = 0.3 })
 		return t0 + time
 	end
 	local time = (0.75 + 0.02 * k.h) * calm
@@ -869,7 +875,8 @@ local function glissando(k: any, o: any): any
 	local g0 = k:at(keyx(first), 0.95, line)
 	local sx, sz = Bow.stand(k, point, g0, 0, 0.9, most)
 	local gap = V3(sx - g0.X, 0, sz - g0.Z)
-	local lift = if not long then 0.9 elseif k.big and point == "nose" then 0.06 * k.h elseif k.s == "moon_moth" then clamp(1.05 - k:now(point).Y, -k:room(), 0) else 0 -- летит над самими клавишами
+	local moth = k.s == "moon_moth" -- ленты крыльев до снега, а голова высоко: к клавишам клонится весь
+	local lift = if moth then clamp(1.05 - k:now(point).Y, -k:room(), 0) elseif not long then 0.9 elseif k.big and point == "nose" then 0.06 * k.h else 0 -- летит над самими клавишами
 	local function body(i: number): Vector3
 		local p = k:at(keyx(i), 0, line)
 		return V3(p.X, 0, p.Z) + gap
@@ -939,13 +946,13 @@ local function glissando(k: any, o: any): any
 		local p = k:at(X0 - STEP * (key(now) - 1), 0, line)
 		return V3(p.X, o.y(p.X, p.Z, now) + 0.12, p.Z)
 	end, most)
-	k:pose(on, on + 0.1, on + 0.2, on + 0.4, { ears = 0.8, tail = 0.8, spread = 0.7, jaw = -0.2 })
+	k:pose(on, on + 0.1, at - 0.1, at + 0.2, { ears = 0.5, tail = 0.5, spread = 0.7, jaw = -0.2 })
 	k:curve(on, at, "roll", function(now: number): number
 		local v = key(now + 0.05) - key(now - 0.05)
 		return (if long then 0.5 * k.thing.XVector.X * v else 0) * hill(now, on, on + 0.2, at - 0.1, at)
 	end)
 	k:curve(on, at, "whip", function(now: number): number
-		return 0.8 * sin(9 * (now - on)) * hill(now, on, on + 0.3, at - 0.2, at)
+		return 0.45 * sin(9 * (now - on)) * hill(now, on, on + 0.3, at - 0.2, at)
 	end)
 	-- Взмыл, поклон всем телом, и последняя нота кончиком носа.
 	local up = at + 0.42
@@ -958,9 +965,13 @@ local function glissando(k: any, o: any): any
 	k:glide(ping, q.X, lift, q.Z, 0)
 	k:look(up + 0.05, "", 0)
 	local c = k:at(keyx(top), 0, line)
-	k:touch(point, up, ping, ping + 0.06, ping + 0.35, function(now: number): Vector3
+	k:touch(point, up, ping, ping + (if k.s == "moon_moth" then 0.01 else 0.06), ping + 0.35, function(now: number): Vector3 -- мотылька взмах крыльев уносит сразу
 		return V3(c.X, o.y(c.X, c.Z, now) + 0.12, c.Z)
 	end, most)
+	if moth then
+		k:pose(on - 0.35, on, at, at + 0.3, { pitch = -0.32 })
+		k:pose(ping - 0.4, ping - 0.02, ping + 0.08, ping + 0.4, { pitch = -0.36 })
+	end
 	if k.big then -- тянулся к одной, а нос с целую октаву
 		local list = {}
 		for j = max(1, top - 2), min(8, top + 2) do
@@ -1122,11 +1133,17 @@ end
 return { piano = Bow.hurry(function(k: any): any
 	local o = keyboard(k)
 	local from = k.thing:PointToObjectSpace(Vector3.zero)
+	-- Долго идти: на клавишу упал ком снега, и она дзынькнула сама.
+	k.hint = { cue = "wood", power = 0.15, at = k:at(keyx(6), 1, -1.4), kind = "snow", count = 5, clump = true, once = true, move = function(u: number, node: string): (CFrame, Vector3?)
+		return if node == "Key6" then A(-DROP * hill(u, 0, 0.1, 0.25, 0.4) + 0.25 * DROP * sin(38 * u) * hill(u, 0.35, 0.45, 0.5, 1), 0, 0) else CFrame.identity
+	end, sing = function(at: number)
+		table.insert(o.notes, { at, 6, 0.7 })
+	end }
 	if k.kind == "tent" then
 		return octet(k, o)
 	elseif k.air then
 		return glissando(k, o)
-	elseif k.big or k.kind == "hand" and #k.legs > 2 then
+	elseif k.big or k.s == "prism_mantis" or k.kind == "hand" and #k.legs > 2 then
 		return maestro(k, o)
 	elseif k.kind == "hop" or #k.legs == 2 or k.foot.half < 0.6 then
 		return runner(k, o)
