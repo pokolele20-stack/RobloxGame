@@ -578,6 +578,49 @@ if mode == "check" then
 	local parts = {} for k, v in count do table.insert(parts, `{k}: {v}`) end table.sort(parts)
 	print(string.format("прогонов %d, нарушений %d, %.0f с | %s", n, #rows, os.clock() - t0, table.concat(parts, "; ")))
 	for id, k in made do print("со сценой", id, k) end
+elseif mode == "bits" then -- не отрываются ли детали сетки: bits вещь зверь размер стороны [строк] [порог] [seed=N]. В покое деталь отстоит от ближайшей соседней на столько-то, в сцене не больше чем на 0,25 (выросший 0,5) дальше
+	local rows, n, over, left = {}, 0, 0, "" -- left: худшая в норме
+	local close = 0
+	for _, s in pick(species, WHO) do
+		for _, big in if SIZE == "small" then { false } elseif SIZE == "grown" then { true } else { false, true } do
+			local rest, m, worst = nil, nil, {}
+			for _, id in pick(Decor.order, WHAT) do
+				for _, side in string.split(arg[5] or "0,2", ",") do
+					n += 1
+					local frame = 0
+					local ok, err = pcall(run, id, s, big, tonumber(side), HOW.seed or 0, function(t, pet)
+						frame += 1
+						if t < 0 or frame % 6 ~= 0 then return end
+						if not rest then
+							m = meshOf(s)
+							local list = {}
+							for i, b in m.bones do list[i] = CF(pet.rig.nodes[pet.rig.index[b]].home) end
+							lab.body(1, m.id, pet.rig.scale, list)
+							rest = lab.bits(1)
+						end
+						pose(pet)
+						for i, d in lab.bits(1) do
+							local more = d - rest[i]
+							if not worst[i] or more > worst[i].more then worst[i] = { more = more, d = d, t = t, id = id, side = side } end
+						end
+					end)
+					if not ok then table.insert(rows, { k = 999, text = `ОТКАЗ {id} {s} ст{side}: {err}` }) end
+				end
+			end
+			local most = num(7, if big then 0.5 else 0.25)
+			for i, q in worst do
+				if q.more <= most and q.more / most > close then close = q.more / most left = string.format("%s %s %s %.2f, %s %.2f с", s, if big then "вырос" else "мелкий", (lab.bit(m.id, i)), q.more, q.id, q.t) end
+				if q.more > most then
+					over += 1
+					local bone, many, c, z = lab.bit(m.id, i)
+					table.insert(rows, { k = q.more / most, text = string.format("%5.1fx  %-20s %-5s %-8s отошла на %.2f (покой %.2f, сцена %.2f)  %-7s ст%s %.2f с  место %.2f %.2f %.2f  размер %.2f %.2f %.2f  вершин %d  №%d", q.more / most, s, if big then "вырос" else "", bone, q.more, rest[i], q.d, q.id, q.side, q.t, c.X, c.Y, c.Z, z.X, z.Y, z.Z, many, i) })
+				end
+			end
+		end
+	end
+	table.sort(rows, function(a, b) return a.k > b.k end)
+	for i, r in rows do if i <= num(6, 60) then print(r.text) end end
+	print(string.format("прогонов %d, деталей отошло %d, отказов %d; ближе всех к норме: %s", n, over, #rows - over, left))
 elseif mode == "skin" then -- поверхность вещей по высотам с шестнадцати сторон -> src/client/play/Skins.luau
 	local out = { "--!nonstrict", "-- Где у вещи поверхность: шестнадцать сторон (угол от +z вещи к +x через 22,5 градуса), в строке расстояния от оси на высотах 0,25 0,75 1,25... в десятых долях, 0: пусто. Пишет tools/lab/run.sh skin вещь,вещь; читает Acts.", "return {" }
 	for _, id in string.split(WHAT, ",") do
