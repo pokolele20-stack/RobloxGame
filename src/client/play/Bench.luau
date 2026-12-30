@@ -99,8 +99,11 @@ end
 local function shaggy(k: any, on: number)
 	if k.big then
 		local set = k.body.set
-		local many = #k.legs > 4 -- колени тараска уходили под снег ещё в полёте: поднимается заранее
-		k:pose(on - (if many then 0.2 else 0), on + (if many then 0 else 0.35 * set), on + 0.45 * set, on + 0.85 * set, { lift = if many then 0.15 elseif k.s == "frost_mammoth" then 0.12 else 0.1 })
+		local many = #k.legs > 4 -- тараск: колени уходили под снег ещё в полёте, поднимается заранее и встаёт ровно, без крена разворота
+		if many then
+			k:pose(on - 0.45, on - 0.12, on, on + 0.15, { roll = -0.3 * k.dir })
+		end
+		k:pose(on - (if many then 0.2 else 0), on + (if many then 0 else 0.35 * set), on + 0.45 * set, on + 0.85 * set, if many then { lift = 0.2, pitch = 0.2 } else { lift = if k.s == "frost_mammoth" then 0.12 else 0.1 })
 	end
 end
 local function flip(turn: number): number
@@ -221,6 +224,16 @@ local function sit(k: any, o: any, a: number, long: number, to: Vector3?): (numb
 	else
 		local up = c + (if k.big then 0.55 else 0.4)
 		Lie.perch(k, a, down, c, up, high, if k.big then 1e9 else 1.6)
+		if k.big then -- садится и встаёт дугой: длинным задним ногам нужно место, иначе колени и ступни уходят под снег
+			local before = k.over
+			k.over = function(t: number, p: any)
+				if before then
+					before(t, p)
+				end
+				local w = hill(t, a, down, c, up)
+				p.at += V3(0, 4 * w * (1 - w) * (if t < c then 0.09 else 0.1) * k.h, 0)
+			end
+		end
 		k:pose(a, down, c, up - 0.05, { tail = if k.big then -0.8 else 0.9, ears = 0.3, spread = if k.big then 1.3 else 0 })
 		if to then
 			local s = k:last()
@@ -385,7 +398,11 @@ local function nuzzle(k: any, o: any, t: number, side: number): number
 		local left = k.full - Lanes.REST - 0.9 - first -- на всё дело: стоять после него нечего
 		local n = max(2, math.floor(left / 1.8))
 		local each = clamp(left / n, 1.7, 2.3)
-		local wind = k.air or k.s == "phoenix" or k.s == "inferno_dragon" or k.s == "magma_therizino" or k.s == "prism_mantis" -- парящему до земли не нагнуться: дует, скамейка жмурится и машет лапами
+		local down, bow, push = -0.05, -0.06, 0
+		if far * (1 - s) > 9 then -- двор не дал подойти: тянется всем телом
+			down, bow, push = -0.12, -0.24, 0.08
+		end
+		local wind = #k.legs > 4 or k.air or k.s == "phoenix" or k.s == "inferno_dragon" or k.s == "magma_therizino" or k.s == "prism_mantis" -- парящему до земли не нагнуться: дует, скамейка жмурится и машет лапами
 		for i = 0, n - 1 do
 			local s = if i % 2 == 0 then d else -d
 			local hit = first + each * i
@@ -403,7 +420,7 @@ local function nuzzle(k: any, o: any, t: number, side: number): number
 				k:pose(up + 0.05, up + 0.25, up + 0.4, up + 0.6, { neck = 0.2, look = 0.5 * s, tilt = 0.5 * s, ears = 0.8, roll = 0.08 * s })
 				k:cue(up + 0.1, "yip", 0.5)
 				if not k.air then -- вдохнул, откинувшись, и выдохнул всем корпусом
-					local g = if k.s == "prism_mantis" then 0.4 else 1
+					local g = if #k.legs > 4 then 0 elseif k.s == "prism_mantis" then 0.4 else 1
 					k:pose(hit - 0.75, hit - 0.25, hit - 0.15, hit, { pitch = 0.16 * g, neck = 0.2 * g, slide = -0.04 * g, spread = 0.3 })
 					k:pose(hit - 0.12, hit + 0.06, up - 0.25, up + 0.15, { pitch = -0.16 * g, neck = -0.24 * g, lift = -0.03 * g, slide = 0.04 * g, spread = 0.5 })
 				end
@@ -417,7 +434,7 @@ local function nuzzle(k: any, o: any, t: number, side: number): number
 				end
 				continue
 			end
-			k:touch(point, hit - 0.55, hit, up, up + 0.55, function(now: number): Vector3
+			k:touch(point, hit - 0.55, hit - 0, up, up + 0.55, function(now: number): Vector3
 				return V3(goal.X, goal.Y * (1 - 0.3 * hill(now, hit - 0.03, hit + 0.1, up, up + 0.12)) + 0.05, goal.Z)
 			end, 0.9)
 			o.squash(hit, up, 0.3)
@@ -425,7 +442,7 @@ local function nuzzle(k: any, o: any, t: number, side: number): number
 			k:cue(hit, "thud", 1)
 			k:snow(hit, V3(goal.X, 0, goal.Z), 1.2 + 0.05 * k.h, 0.8)
 			k:pose(hit - 0.5, hit - 0.25, hit - 0.15, hit, { neck = 0.3, tail = 0.6 })
-			k:pose(hit, hit + 0.1, up - 0.1, up + 0.15, { lift = -0.05, pitch = -0.06, shut = 1, ears = -0.6, tail = 1 })
+			k:pose(hit, hit + 0.1, up - 0.1, up + 0.15, { lift = down, pitch = bow, slide = push, shut = 1, ears = -0.6, tail = 1 })
 			k:curve(hit + 0.1, up, "tilt", function(now: number): number
 				return 0.22 * sin(9 * (now - hit)) * hill(now, hit + 0.1, hit + 0.3, up - 0.15, up)
 			end)
@@ -525,7 +542,7 @@ local function beside(k: any, o: any): number?
 	local c = k:at(0, 0, 0) * V3(1, 0, 1)
 	local u = -c.Unit
 	local f, r = k.thing.LookVector, k.thing.RightVector
-	local off = 4.9 * abs(u:Dot(r)) + 1.7 * abs(u:Dot(f)) + k.foot.wide + 0.7 -- облачкам под копытами не наступить на её лапу
+	local off = 4.9 * abs(u:Dot(r)) + 2.3 * abs(u:Dot(f)) + k.foot.wide + 2 -- облачкам под копытами не наступить на её лапу
 	local spot = c + u * off
 	local yaw: number? = nil
 	for _, d in { k.dir, -k.dir } do
@@ -541,7 +558,7 @@ local function beside(k: any, o: any): number?
 	local arm = if u:Dot(r) >= 0 then 1 else -1
 	k:look(0, "thing", 0.8)
 	k:pose(0.1, 0.4, 0.62, 0.9, { pitch = -0.2, neck = -0.22, tail = 0.4, ears = 0.4 })
-	local a = k:go(0.85, spot.X, spot.Z, turn, 0.62)
+	local a = k:go(0.85, spot.X, spot.Z, turn, 0.54)
 	local down = a + 0.6
 	local e = k.full - Lanes.REST - 0.7 -- последний поклон
 	local up = e - 1.35
@@ -561,7 +578,9 @@ local function beside(k: any, o: any): number?
 	k:pose(down, down + 0.6, wake, wake + 0.35, { neck = -0.3, look = 1.1 * side, tilt = 0.2 * side, shut = 1, ears = -0.5 })
 	local on = down + 0.35
 	local calm = min(on + 3.2, wake - 0.8)
-	table.insert(o.strokes, { on - 0.35, on, calm, up + 0.1, arm, 0.9, 0.85, 0.6 })
+	-- Лапа растёт сбоку и смотрит вперёд: до лежащего сбоку отводит её в сторону, до лежащего за спинкой заводит назад, перед сиденьем просто тянет.
+	local reach = if u:Dot(f) < -0.7 then { 0.9, 2.0, 0.5 } elseif u:Dot(f) > 0.7 then { 0.6, 0, 0.8 } else { 0.7, 0.7, 0.3 }
+	table.insert(o.strokes, { on - 0.35, on, calm, up + 0.1, arm, reach[1], reach[2], reach[3] })
 	k:curve(down + 0.5, wake, "chest", function(now: number): number -- дышит, и она качается с ним
 		return 0.06 * sin(2.6 * (now - down)) * hill(now, down + 0.5, down + 1, wake - 0.4, wake)
 	end)
