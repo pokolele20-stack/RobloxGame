@@ -720,6 +720,18 @@ local function tortoise(k: any, fit: number): any
 	k:look(down + 0.2, "owner", 0.9)
 	k:pose(down + 0.1, down + 0.35, down + 0.9, down + 1.3, { neck = 0.22, head = 0.08, jaw = -0.35, ears = 0.6, tail = 0.5 })
 	local off = max(down + 1.2, k.long - 2.6)
+	local sway = down + 0.75
+	if off - sway > 0.5 then -- понравилось: пританцовывает панцирем, пока смотрят
+		k:curve(sway, off, "roll", function(now: number): number
+			return 0.07 * sin(2 * pi * (now - sway) / 0.8) * min(1, (now - sway) * 4, (off - now) * 4)
+		end)
+		k:curve(sway, off, "neck", function(now: number): number
+			return 0.16 * sin(4 * pi * (now - sway) / 0.8) * min(1, (now - sway) * 4, (off - now) * 4)
+		end)
+		for i = 1, math.floor((off - sway) / 0.4) do
+			k:cue(sway + i * 0.4 - 0.2, "thud", 0.35)
+		end
+	end
 	k.settle = off
 	k:look(off, "", 0)
 	local low = k:climb(off, 0, 0, 0, 0, 1.6)
