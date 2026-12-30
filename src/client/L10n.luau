@@ -193,6 +193,7 @@ local TEXT: { [string]: { string } } = {
 	build_closed = { "Reach %s first", "Сначала доедь: %s" },
 	build_box = { "Bring crates from a race", "Ящики привози из заезда" },
 	build_full = { "No room left", "Места не осталось" },
+	build_tight = { "Too tight for your pets", "Питомцам тут тесно" },
 	build_many = { "That is the most of these", "Больше таких нельзя" },
 	yard_petted = { "%s is petting your %s", "%s гладит: %s" },
 	yard_fed = { "%s is feeding your %s", "%s угощает: %s" },
