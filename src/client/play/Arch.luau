@@ -207,8 +207,9 @@ local function pat(k: any): any?
 	local h, d = k.h, k.dir
 	local tool = if k:has("brow") then "brow" else "nose"
 	local tip = k:tip(tool)
-	local p = o.c + o.out * (1.2 - tip.Z)
-	if not Acts.near(k, p.X, p.Z, 3) or not Acts.open(k, p, p, o.yaw) or p.Magnitude / k.body.speed > 1.25 then
+	local horn = if k.s == "frost_narwhal" then (if k.big then 6 else 3.2) else 0 -- гладят лоб, а не кончик рога
+	local p = o.c + o.out * (1.2 - tip.Z - horn)
+	if not Acts.near(k, p.X, p.Z, 3) or not Acts.open(k, p, p, o.yaw) or p.Magnitude / k.body.speed > 1.5 then
 		return nil
 	end
 	k:look(0, "thing", 0.9)
@@ -217,7 +218,8 @@ local function pat(k: any): any?
 	k:look(ready - 0.2, "", 0)
 	local on = Acts.on(k, tool)
 	local function head(now: number): Vector3
-		return o.own:PointToObjectSpace(on(now))
+		local q = o.own:PointToObjectSpace(on(now))
+		return if horn > 0 then V3(q.X, o.top(q.X, q.Z + o.e * horn, 1.2) - 0.2, q.Z + o.e * horn) else q
 	end
 	local first = max(0.75, ready + 0.1)
 	local beat, n = 0.4, 4
@@ -285,22 +287,29 @@ local function ten(k: any): any?
 	local o = arch(k)
 	local h, d = k.h, k.dir
 	local y = clamp(0.6 * h, 7.5, 13.5)
-	local n = if k.fan then floor((k.full - 1.6) / 1.05) else 3
 	local by = o.c + o.out * (0.8 * k.body.nose + 3)
 	if not Acts.near(k, by.X, by.Z, 3.4) or by.Magnitude / k.body.speed > 1.4 then
 		return nil
 	end
-	local how: string? = if #k.legs > 0 and not k.air and not k:has("trunk") then "paw" else nil
+	local how: string? = if #k.legs > 0 and not k.air and not k:has("trunk") and k.kind ~= "heavy" then "paw" else nil
 	k:look(0, "thing", 0.9)
 	local on = 0.05
-	local sideways = if o.side.X > 0 then 1 else -1
+	local back = by.Magnitude / (k.body.speed * 0.6) * 1.25 -- дорога домой
+	local n, step = if k.fan then 7 else 3, 1.3
 	for i = 1, n do
+		if i > 1 and on + step + max(0.8, back) > k.full + (if i == 2 then 0.8 else 0) then
+			break
+		end
 		local s = (if i % 2 == 1 then d else -d) -- какой рукой бьёт: своя правая в осях сцены
 		k.dir = s
-		local i1 = if s * sideways > 0 then 1 else 2
-		local x = (if i1 == 1 then 1 else -1) * clamp(0.1 * h, 1, 2.2)
+		-- Ладонь подставляют под ту лапу, которой он бьёт: сам стоит посередине и не ходит туда-сюда.
+		local wide = if how == "paw" then abs(k:front(s).a.X) * 0.8 else 0.7
+		local reach = clamp(wide, 0.6, 3.6)
+		k.beside = if how == "paw" and wide > reach then (reach - wide) / h else nil -- широкий йети бьёт чуть внутрь
+		local x = o.own:VectorToObjectSpace(CFrame.Angles(0, o.yaw, 0) * V3(s * reach, 0, 0)).X
+		local i1 = if x > 0 then 1 else 2
 		local palm = V3(x, y, o.e * 3)
-		local power = 0.4 + 0.6 * i / n
+		local power = min(1, 0.3 + 0.25 * i)
 		local at = (Acts.strike(k, on, k.thing * palm, o.yaw, 13, power, how))
 		o.reach(i1, at - 0.6, at - 0.25, at + 0.05, at + 0.6, function(now: number): Vector3
 			return palm - V3(0, 0, o.e * 0.9 * clamp((at - now) / 0.12, 0, 1))
@@ -309,13 +318,12 @@ local function ten(k: any): any?
 		k:cue(at, "peck", 0.5 + 0.4 * power)
 		Touch.sound(k, at, "voice", 1.25 - 0.3 * power, 0.5 + 0.5 * power)
 		Touch.burst(k, at, k.thing * palm, "spark", math.round(4 + 8 * power), 1.2)
-		if i == n then
-			shower(k, o, at + 0.15, o.c + V3(0, 13, 0) + o.out, 5)
-			o.body.lean(at, -o.out, 0.05, 9, 3)
-		end
+		shower(k, o, at + 0.15, o.c + V3(0, 13, 0) + o.out, 1 + i)
+		o.body.lean(at, -o.out, 0.012 * i, 9, 3)
+		step = if i == 1 then 1.05 else at + 0.22 - on
 		on = at + 0.22
 	end
-	k.dir = d
+	k.dir, k.beside = d, nil
 	-- Обе руки трясут ладонями: ух, силён! Потом хлопают.
 	for i, s in { 1, -1 } do
 		o.reach(i, on, on + 0.25, on + 0.75, on + 1.05, function(now: number): Vector3
@@ -324,7 +332,7 @@ local function ten(k: any): any?
 	end
 	k:pose(on, on + 0.2, on + 0.5, on + 0.8, { neck = 0.24, chest = 0.12, ears = 0.6, tail = 0.7, jaw = -0.5, spread = 0.8, tilt = 0.12 * d })
 	applause(o, on + 1.15, k.full + 0.1)
-	k:finish(max(on + 0.3, k.full - 1.15))
+	k:finish(max(on + 0.45, k.full - 0.35 - max(0.8, back)))
 	return Bow.done(k)
 end
 
@@ -379,11 +387,29 @@ local function knock(k: any): any?
 	return Bow.done(k)
 end
 
+-- Далеко или долго идти: ладошки сами отбивают такт, а зверь пляшет, где стоит.
+local function party(k: any): any
+	local o = arch(k)
+	k:look(0, "thing", 0.9)
+	local a, beat = 0.35, 0.46
+	local z = a + beat * 2 * floor((k.full - 0.9 - a) / (2 * beat))
+	local q, i = a, 1
+	while q < z + 0.05 do
+		o.clap(q, if i % 4 == 1 then 1 else 0.45)
+		q += beat
+		i += 1
+	end
+	k:pose(0.05, 0.2, 0.35, 0.5, { neck = 0.18, ears = 0.7, tail = 0.4 })
+	local stop = Acts.dance(k, a + beat, z, beat)
+	k:finish(max(stop, z) - 0.1)
+	return Bow.done(k)
+end
+
 return {
 	arch = Bow.hurry(function(k: any): any
 		local o = arch(k)
 		if o.flank then
-			return knock(k)
+			return knock(k) or party(k)
 		end
 		local kind = k.kind
 		local crown = k.body.tall
@@ -401,6 +427,6 @@ return {
 				return scene
 			end
 		end
-		return ten(k) or knock(k)
+		return ten(k) or knock(k) or party(k)
 	end),
 }
