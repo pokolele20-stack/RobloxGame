@@ -1244,9 +1244,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	else
 		a.lifted = nil
 	end
-	if act and act.soft and legs[1] and legs[1].bones[3] == "" then -- во дворе: вне сцен ноги-тумбы не гнутся, от приседа и наклона одни лапы уходили в снег, другие висели
+	if act and act.soft and legs[1] and (legs[1].bones[3] == "" or legs[1].cloud) then -- во дворе: вне сцен ноги-тумбы не гнутся, от приседа и наклона одни лапы уходили в снег, другие висели
 		a.stiff = clamp((a.stiff or (if act.face then 0 else 1)) + (if act.face then -dt / 0.2 else dt / 0.4), 0, 1) -- погладили посреди приседа: выпрямляется, а не щёлкает
-		local k = ease(a.stiff)
+		local k = if legs[1].bones[3] == "" then ease(a.stiff) else 0
 		lift += (max(lift, -0.04 * legs[1].len / h) - lift) * k
 		body = V3(body.X, body.Y * (1 - 0.85 * k), body.Z * (1 - 0.5 * k))
 		chest = V3(chest.X * (1 - 0.75 * k), chest.Y, chest.Z * (1 - 0.5 * k))
@@ -1674,7 +1674,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			local f = l.step
 			local lean = if hunt then f.Z else max(f.Z * (1 - 0.35 * l.high) - f.Y * 0.75 * l.high, -l.steep - (if act and act.soft then 2 * (act.lie or 0) else 0))
 			if act and act.soft and l.cloud and not hunt then -- копыто на облачке через носок не катится, иначе облачко ползёт по снегу
-				lean *= 0.25 + 0.75 * min(1, f.X / 0.12)
+				lean *= 1 - 0.75 * ease(a.stiff or 0) * (1 - min(1, f.X / 0.12))
 			end
 			-- Повёрнутая ступня катится через носок или пятку: щиколотка поднимается, носок не уходит в землю.
 			local toe, heel = l.toe, l.heel
