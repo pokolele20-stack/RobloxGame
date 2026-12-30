@@ -244,6 +244,30 @@ return function(lib: any)
 				local here, yaw = Life.spot(pet, stop)
 				local lo, hi = Life.swing(y, pet, here.X, here.Z, yaw)
 				local turn = math.clamp(lo + (hi - lo) * Walk.rng(conf.seed * 100 + v.pats)(), -2.4, 2.4)
+				if n > 0 then -- сцену игра предлагает, только если ей есть место (Yard.fits экрана); нет ни в одну сторону: тесная
+					local way = cuddles[WAYS[pet.s] .. "Short"][n - 1]
+					local room = way.room or {}
+					for i, k in if way.room then {} else way.body do if i % 2 == 1 and math.abs(k[2]) + math.abs(k[4]) > 0.5 then table.insert(room, V3(k[2], pet.track.body.w, k[4])) end end
+					local function deep(by: number): number
+						local at, worst = CF(here.X, 0, here.Z) * CFrame.Angles(0, yaw + by, 0), -9
+						for _, r in room do
+							local p = at * V3(r.X, 0, r.Z)
+							for _, o in Life.field(y).boxes do if o.h > 0.4 then worst = math.max(worst, 0.4 + r.Y - V3(math.max(0, math.abs(p.X - o.x) - o.hx), 0, math.max(0, math.abs(p.Z - o.z) - o.hz)).Magnitude) end end
+							for _, o in y.pets do
+								local c, w = Life.spot(o, stop)
+								for _, q in if o == pet then {} else o.track.body.discs do worst = math.max(worst, 0.4 + q[2] + r.Y - V3(c.X + math.sin(w) * q[1] - p.X, 0, c.Z + math.cos(w) * q[1] - p.Z).Magnitude) end
+							end
+							worst = math.max(worst, math.abs(p.X) + r.Y - Rules.HALF, 3 + r.Y - p.Z, p.Z + r.Y - Rules.TO + 3)
+						end
+						return worst
+					end
+					local ok = nil
+					for i = 0, 40 do
+						local by = turn + (if i % 2 == 0 then 1 else -1) * ((i + 1) // 2) * 0.15
+						if by >= lo and by <= hi and deep(by) < 0.7 then ok = by break end
+					end
+					if ok then turn = ok else n = 0 end
+				end
 				q = { pet = pet, n = n, from = raw, stop = stop, base = CF(here.X, FLOOR, here.Z) * CFrame.Angles(0, yaw + turn, 0), act = pet.doing.act.act, sec = pet.c - pet.doing.act.a, long = pet.doing.act.b - pet.doing.act.a }
 				q.till = raw + (stop - clock.t) + (if n == 0 then 0 else Rules.TURN) + Rules.time(pet.s, n) + 0.4
 				Life.call(pet)
