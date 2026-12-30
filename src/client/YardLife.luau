@@ -1381,6 +1381,7 @@ local function stay(yard: Yard, pet: Pet, at: CFrame, to: Vector3, moves: { Do }
 	far = clamp(far, lo, hi)
 	local want = yaw + far
 	local spin = if abs(far) < 0.02 then 0.1 else 0.35 + max(0.34, 1.3 / pet.track.body.whirl) * abs(far)
+	spin = if mood == "watch" then spin else min(spin, Rules.TURN - 0.1) -- столько сервер отвёл на поворот к гостю
 	local stops: { Acting.Stop } = { { 0, p.X, p.Z, yaw = yaw }, { spin / 2, p.X, p.Z, yaw = yaw + far / 2 }, { spin, p.X, p.Z, yaw = want } }
 	local t = spin
 	if mood == "hello" and pet.kind == "imp" and lo < -0.4 and hi > 0.4 then -- прыгает от радости
@@ -1688,7 +1689,7 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 		pet.turn -= math.sign(pet.turn) * min(abs(pet.turn), min(abs(pet.turn) * 6 + 0.1, 3) * dt)
 	end
 
-	if clock.stop and clock.held and clock.flag ~= "o" then
+	if clock.stop and clock.held and clock.flag ~= "o" and clock.flag ~= "r" then
 		if not hold and clock.rate < 0.02 and clock.stop - pet.c < 0.02 and eye then
 			local list: { any } = {}
 			for _, m: any in if mood == "hello" or mood == "glad" then part.hello elseif mood == "me" then {} else part.watch do
@@ -1717,9 +1718,19 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 			local b = Walk.wrap(yawOf(home.at) - a)
 			local lo, hi = Life.swing(yard, pet, p.X, p.Z, a)
 			b = if b > hi and b - 2 * pi >= lo then b - 2 * pi elseif b < lo and b + 2 * pi <= hi then b + 2 * pi else b
-			local time = min(Rules.BACK - 0.1, 0.3 + 0.34 * abs(b) + (p - q).Magnitude / 7)
-			hold.out = hold.t + time
-			hold.path = Acting.path({ { hold.t, p.X, p.Z, y = p.Y, yaw = a }, { hold.t + time / 2, (p.X + q.X) / 2, (p.Z + q.Z) / 2, y = p.Y / 2, yaw = a + b / 2 }, { hold.t + time, q.X, q.Z, yaw = a + b }, { hold.t + 900, q.X, q.Z, yaw = a + b } })
+			local t, gap, most = hold.t, (p - q).Magnitude, (if clock.flag == "r" then Rules.FAR else Rules.BACK) - 0.1
+			if gap > 4 then -- далеко: поворачивается, бежит лицом вперёд и там доворачивает
+				local d = a + Walk.wrap(math.atan2(p.X - q.X, p.Z - q.Z) - a)
+				local e = d + Walk.wrap(yawOf(home.at) - d)
+				local one, two = 0.2 + 0.2 * abs(d - a), 0.2 + 0.2 * abs(e - d)
+				local run = min(max(0.5, most - one - two), 0.3 + gap / 16)
+				hold.out = t + one + run + two
+				hold.path = Acting.path({ { t, p.X, p.Z, y = p.Y, yaw = a }, { t + one, p.X, p.Z, yaw = d }, { t + one + run, q.X, q.Z, yaw = d }, { hold.out, q.X, q.Z, yaw = e }, { t + 900, q.X, q.Z, yaw = e } })
+			else
+				local time = min(most, 0.3 + 0.34 * abs(b) + gap / 7)
+				hold.out = t + time
+				hold.path = Acting.path({ { t, p.X, p.Z, y = p.Y, yaw = a }, { t + time / 2, (p.X + q.X) / 2, (p.Z + q.Z) / 2, y = p.Y / 2, yaw = a + b / 2 }, { t + time, q.X, q.Z, yaw = a + b }, { t + 900, q.X, q.Z, yaw = a + b } })
+			end
 		elseif hold.t >= (hold.out :: number) then
 			pet.hold, hold = nil, nil
 			act.moves, act.free = {}, false

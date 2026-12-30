@@ -12,13 +12,14 @@ Camp.build() Hud.init() Windows.init() mod("Guide").init() mod("Offer").init() m
 local Yard = mod("Yard") Yard.init()
 local clock = now
 Yard.now = function() return clock end
+walkPlan(Yard, function() return clock end) local THINGS = require(Shared.Decor).pack(require(Shared.Decor).START[2])
 local HOME = "storm_wolf:normal:10,moss_shoebill:normal:10,frost_jerboa:normal:10"
-me.attrs.Home, me.attrs.Camp = HOME, "13:0:12"
+me.attrs.Home, me.attrs.Camp, me.attrs.Decor = HOME, "13:0:12", THINGS
 State.changed:Fire(State.data)
 for i = 2, COUNT do
 	local c = char:Clone() c.Name = "P" .. i c.Parent = WS
 	c.HumanoidRootPart.CFrame = Plots.spawn(i)
-	env.players[i] = person("P" .. i, { Plot = i, Home = HOME, Camp = "13:0:12", Team = TEAMS[i % 3 + 1], Nests = "", NestSlots = 3, Tread = i, Sled = "sled_husky", Rebirths = 1, Speed = 1000, Coins = 0, Rate = 1, Best = 9000, Running = false, Training = true }, c)
+	env.players[i] = person("P" .. i, { Plot = i, Home = HOME, Decor = THINGS, Camp = "13:0:12", Team = TEAMS[i % 3 + 1], Nests = "", NestSlots = 3, Tread = i, Sled = "sled_husky", Rebirths = 1, Speed = 1000, Coins = 0, Rate = 1, Best = 9000, Running = false, Training = true }, c)
 	env.players[i].UserId = i
 end
 root.CFrame = State.campSpawn()

@@ -5,6 +5,7 @@ local Rules = require(Shared.Yard)
 local part, parts = string.match("--ARG", "(%d+)%D+(%d+)") part, parts = tonumber(part) or 1, tonumber(parts) or 1
 local now, got = 14.3, nil
 Yard.now = function() return now end
+me.attrs.Decor = require(Shared.Decor).pack(require(Shared.Decor).START[2]) walkPlan(Yard, function() return now end)
 Net.Send = function(name, ...) if name == "Yard.Pet" then got = { ... } end end
 State.set(state({ speed = 9e6, best = 1, rebirths = 0, coins = 3.1e6, pets = {}, team = {}, tread = 4, runs = 20, hatched = 20 }))
 me.attrs.Best, me.attrs.Rebirths, me.UserId = 1, 0, 1
@@ -32,7 +33,7 @@ for i, one in list do
 	for try = 1, 3 do
 		Yard.drop(me)
 		now += 11.7
-		if set then now += (set - 2 - Rules.clock(1, nil, now)) % Rules.LONG end
+		if set then now += (set - 2 - now) % 50 end
 		for _ = 1, 60 do -- смотрю на него и до нажатия: чего не видно, то стоит
 			local pet = Yard.all[me] and Yard.all[me].by[role]
 			if pet then WS.CurrentCamera.CFrame = CFrame.lookAt(pet.at.Position + Vector3.new(14, 9, -14), pet.at.Position) end
@@ -49,9 +50,8 @@ for i, one in list do
 		local day = pet.c
 		real:PivotTo(CFrame.new(pet.at.Position * Vector3.new(1, 0, 1) + Vector3.new(6, 3, 0)))
 		WS.CurrentCamera.CFrame = CFrame.lookAt(pet.at.Position + Vector3.new(14, 9, -14), pet.at.Position)
-		local held = Rules.clock(1, nil, now)
 		Yard.pet(me, role, n)
-		me.attrs.Yard = `0:{held}`
+		if y.stop then me.attrs.Yard = y.stop.mark end
 		if not got then print("не началась", s, n) me.attrs.Yard = nil continue end
 		local base = y.base * CFrame.new(got[4], 0, got[5]) * CFrame.Angles(0, got[6], 0)
 		local rig, old, last = pet.rig, {}, {}

@@ -41,14 +41,14 @@ local function mark(owner: Player): string?
 	return owner:GetAttribute("Yard") :: string?
 end
 -- Двор замирает на секунде clock, через time сцена кончается, звери расходятся по местам, и часы идут дальше с той же секунды.
-local function stop(owner: Player, clock: number, time: number, hello: boolean?)
+local function stop(owner: Player, clock: number, time: number, hello: boolean?, far: boolean?)
 	local turn = (turns[owner] or 0) + 1
 	turns[owner] = turn
 	owner:SetAttribute("Yard", Rules.hold(mark(owner), clock, if hello then "h" else ""))
 	Yard.delay(time, function()
 		if turns[owner] == turn and owner.Parent then
-			owner:SetAttribute("Yard", Rules.hold(mark(owner), clock, "o"))
-			Yard.delay(Rules.BACK, function()
+			owner:SetAttribute("Yard", Rules.hold(mark(owner), clock, if far then "r" else "o"))
+			Yard.delay(if far then Rules.FAR else Rules.BACK, function()
 				if turns[owner] == turn and owner.Parent then
 					owner:SetAttribute("Yard", Rules.go(clock, Yard.now()))
 				end
@@ -89,7 +89,7 @@ local function pet(player: Player, id: number, role: string, n: number, x: numbe
 	local clock = if c.held then c.stop :: number elseif want > c.t - 0.3 and want < c.t + 4 and math.abs(Walk.calm(tracks, want) - want) < 0.01 then want else Walk.calm(tracks, c.t + 0.5)
 	local who: string?, px, pz = nil, 0, 0
 	for _, one in tracks do
-		if one.role == role and role ~= "visit" and Walk.here(one, clock) then
+		if one.role == role and role ~= "visit" and Walk.here(one, math.max(clock, one.from)) then -- поселился, пока двор стоял: на экранах он уже есть
 			who, px, pz = one.s, Walk.place(one, clock)
 		end
 	end
@@ -103,7 +103,7 @@ local function pet(player: Player, id: number, role: string, n: number, x: numbe
 	end
 	local time = (if n == Rules.CLOSE then 0 else Rules.TURN) + long + math.max(0, clock - c.t)
 	hands[player] = now + time
-	stop(owner, clock, time + 0.4)
+	stop(owner, clock, time + 0.4, false, n >= Rules.TREAT)
 	local touch: Touch = { owner = owner, clock = clock, from = now, time = time, s = who, met = n > 0 and n < Rules.TREAT }
 	touches[player] = touch
 	Yard.delay(time, function()
@@ -130,7 +130,7 @@ local function leave(player: Player)
 	if touch.owner.Parent then
 		-- С угощением и мячом зверь может быть далеко от места: доигрывает своё и только потом свободен.
 		local gone = now - touch.from
-		stop(touch.owner, touch.clock, if touch.met or gone < Rules.TURN then Rules.RISE else math.clamp(touch.time - gone, Rules.RISE, 4))
+		stop(touch.owner, touch.clock, if touch.met or gone < Rules.TURN then Rules.RISE else math.clamp(touch.time - gone, Rules.RISE, 4), false, not touch.met)
 		Push("Yard.Left"):FireAll({ by = player.UserId, owner = touch.owner.UserId })
 	end
 end
