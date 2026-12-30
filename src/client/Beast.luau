@@ -1216,6 +1216,8 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		local was, most = a.lifted or lift, 9 * legs[1].l1 * dt / h
 		if tau and lift > was + most then
 			lift = was + most
+		elseif tau and tau < 0 and lift < was - most * 0.17 then -- и садится не рывком: у коротких ног присед доходит до упора за два кадра
+			lift = was - most * 0.17
 		end
 		a.lifted = lift
 	else
@@ -1562,6 +1564,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	-- Во дворе морда, ушедшая в снег (роет, спит), приподнимается сама: иначе весь зверь взлетал с лап.
 	local soft = act ~= nil and act.soft == true
 	local nod, bow = (a.nod or 0) * exp(-dt * 7), {}
+	local led = own ~= nil and kind.Head[1] ~= nil and own[kind.Head[1].name] ~= nil
 	if soft then
 		for i, x in kind.Head do
 			bow[i] = pose[x.name] or ZERO
@@ -1946,8 +1949,15 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 					g.held = min((g.held or 1) + dt, 1)
 					g.fix = max(0, g.fix - min(g.fix * relax, low / g.far) * (if still then g.held ^ 2 else 1))
 				end
+			elseif soft and g.face and led then
+				g.raw = nil -- голову ведёт касание (act.duck): копить подъём незачем, на отпускании она бы подскочила
 			elseif soft and g.face then
-				dip = max(dip, (-low - 0.03 * h) / g.reach)
+				if pass == 1 and dt > 0 then -- голова ещё опускается: поднимаю заранее, пока до снега десятая секунды
+					local raw = low - nod * g.reach
+					g.ahead = if g.raw then clamp((raw - g.raw) / dt * 0.1, -0.12 * h, 0) else 0
+					g.raw = raw
+				end
+				dip = max(dip, (-low - (g.ahead or 0) - 0.03 * h) / g.reach)
 			else
 				local knee = soft and (g.shin or g.arm) and not leg
 				local post = soft and leg and leg.bones[3] == "" -- столб без щиколотки: край ступни чуть вминается в снег, глубже поднимается вся нога
@@ -1992,7 +2002,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			end
 		end
 		if dip > 0 then
-			nod = min(nod + dip, 1.2)
+			nod = min(nod + dip, 1.2, (a.nod or 0) + 8 * dt)
 			deep = max(deep, dip * h)
 		end
 		if room < 0 or pass == 1 then

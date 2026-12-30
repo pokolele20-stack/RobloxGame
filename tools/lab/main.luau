@@ -34,6 +34,7 @@ local mesh = {}
 local function meshOf(name) local m = mesh[name] if not m then local id, bones = lab.mesh("out/lab/" .. name .. ".mesh") m = { id = id, name = name, bones = bones, at = {} } for i, b in bones do m.at[b] = i end mesh[name] = m end return m end
 
 -- Один прогон. eye(t, pet, items, c) зовётся каждый кадр.
+local HOW: any = {} -- long=4.2: дело ровно столько секунд
 local function run(id, s, big, side, seed, eye, opt)
 	opt = opt or {}
 	W.seed = 7 + seed * 131
@@ -48,7 +49,7 @@ local function run(id, s, big, side, seed, eye, opt)
 	local x, z, w, px, pz = stance(list[1], body, side)
 	local mid = Decor.at(list[1]).Position
 	local fan = Decor.items[id].fan == s
-	local long = if fan then 8.6 + (seed % 3) * 0.8 else math.max(Decor.items[id].long or 0, 5.4 + (seed % 4) * 0.6)
+	local long = if HOW and HOW.long then HOW.long elseif fan then 8.6 + (seed % 3) * 0.8 else math.max(Decor.items[id].long or 0, 5.4 + (seed % 4) * 0.6)
 	local a = 100 + seed * 0.35
 	local act = { act = Walk.act(id), a = a, b = a + long, cx = list[1].cx, cz = list[1].cz, x = px or mid.X, z = pz or mid.Z }
 	local track = { role = if big then "visit" else Rules.ROLE[s], s = s, m = "normal", g = "", n = 1, k = k, body = body, legs = {}, acts = { act }, x = x, z = z, w = w, from = 0 }
@@ -507,12 +508,11 @@ for s in Walk.SIZE do table.insert(species, s) end
 table.sort(species)
 local function pick(list, what) if what == "all" then return list end local out = {} for _, q in string.split(what, ",") do for _, x in list do if x == q or string.find(x, q, 1, true) and not table.find(list, q) then table.insert(out, x) end end end return out end
 -- trace, bone, strip: последним словом можно дописать cut=0.87 (вещь пропала), pat=1.06 (гладят), late=1.4 (опоздал)
-local HOW = {}
 for i = #arg, 1, -1 do
 	local k, v = string.match(arg[i], "^(%a+)=([%d.]+)$")
 	if k then
 		table.remove(arg, i)
-		if k == "near" or k == "seed" or k == "sudden" or k == "gone" or k == "come" then HOW[k] = tonumber(v) continue end
+		if k == "near" or k == "seed" or k == "sudden" or k == "gone" or k == "come" or k == "long" then HOW[k] = tonumber(v) continue end
 		HOW[if k == "late" then "late" else "cut"] = tonumber(v)
 		HOW.pat = k == "pat" or nil
 	end

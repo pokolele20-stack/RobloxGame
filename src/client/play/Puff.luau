@@ -455,22 +455,14 @@ local function sticky(k: any): any
 	local o = pouf(k)
 	local t = min(0.6 * k:notice(true), 0.2)
 	local goal = V3(o.c.X, 0, o.c.Z)
-	local tent = k.kind == "tent" -- щупальце поднимает его сбоку от себя, из-за тела видно
-	local yaw = if k.s == "void_tarasque" or tent or k:has("trunk") then 0 else Bow.aside(k, 0.95, function(a: number): (number, number)
+	local yaw = if k.s == "void_tarasque" then 0 else Bow.aside(k, 0.95, function(a: number): (number, number)
 		local p = goal + A(0, a, 0) * V3(0, 0, max(abs(o.c.Z), 0.3 * k.h))
 		return p.X, p.Z
 	end)
 	local look = A(0, yaw, 0)
 	local d, len, h = k.dir, k.len, k.h
 	local l = k:front(d)
-	local tool = if tent then (if d > 0 then "tentAR" else "tentAL") else "trunk"
-	local trunk = tent or k:has("trunk") -- у слона лапа под головой не видна: хлопает и трясёт хоботом
-	local x, z = 0, 0
-	if trunk then
-		x, z = Acts.stand(k, tool, V3(goal.X, TOP - 0.5, goal.Z), 0, TOP, 0.84)
-	else
-		x, z = goal.X - 0.8 * l.a.X, max(goal.Z - l.a.Z + 0.7 * len, 0.3 + goal.Z - Touch.front(k, TOP, 1.6))
-	end
+	local x, z = goal.X - 0.8 * l.a.X, max(goal.Z - l.a.Z + 0.7 * len, 0.3 + goal.Z - Touch.front(k, TOP, 1.6))
 	local stood = goal + look * (V3(x, 0, z) - goal)
 	local ready = Acts.walk(k, t, stood.X, stood.Z, 1, 0.8, yaw)
 	local calm = 1 - 0.36 * (k.hurry or 0) -- торопится: и к пуфу, и на разглядывание меньше
@@ -490,24 +482,8 @@ local function sticky(k: any): any
 		local w = hill(now, shake - 0.05, shake + 0.08, off - 0.05, off + 0.1)
 		return hold(now) + look * V3(0.26 * len * w * sin(24 * (now - shake)), 0.1 * len * w * sin(24 * (now - shake) + 1), 0)
 	end
-	if trunk then
-		local tip = k:tip(tool)
-		local function high(now: number): Vector3
-			local w = hill(now, shake - 0.05, shake + 0.08, off - 0.05, off + 0.1)
-			if tent then
-				return k.path(now).at * V3(d * 0.62 * h + 0.09 * h * w * sin(22 * (now - shake)), 0.8 * h, -0.05 * h)
-			end
-			return k.path(now).at * V3(d * 0.3 * h + 0.09 * h * w * sin(22 * (now - shake)), 1.08 * h, tip.Z + 0.08 * h) -- над головой: иначе за телом не видно
-		end
-		k:touch(tool, ready - 0.1, hit, off + 0.05, off + 0.5, function(now: number): Vector3
-			local up1 = goal + look * V3(0, TOP + 0.25 * h, 0.05 * h)
-			local down1 = goal + V3(0, TOP * (1 - o.sag(now)) - 0.4, 0)
-			return up1:Lerp(down1, ease((now - hit + 0.18) / 0.18)):Lerp(high(now), ease((now - up) / (0.33 * calm)))
-		end, 1.4)
-	else
 	k:paw(l, ready - 0.05, off + 0.5, { { hit - 0.18, goal + look * V3(0, TOP + 0.45 * len, 0.1 * len), -0.2 }, { hit, goal + V3(0, TOP - 0.3, 0), 0, hit = true }, { hit + 0.12, goal + V3(0, 0.9, 0), 0 }, { up, goal + V3(0, 0.9, 0), 0 }, { eye, hold, -0.9 }, { shake, shaken, -0.9 }, { off, shaken, -0.9 }, { off + 0.1, hold, -0.7 } })
-	end
-	k:pose(hit - 0.4, hit - 0.14, hit - 0.08, hit + 0.02, { pitch = 0.07, neck = 0.14, chestY = 0.15 * d, ears = -0.4 })
+	k:pose(hit - 0.4, hit - 0.14, hit - 0.08, hit + 0.02, { pitch = 0.07, neck = 0.14, ears = -0.4 })
 	k:pose(hit - 0.04, hit + 0.06, up - 0.1, up + 0.1, { pitch = -0.05, neck = -0.1, lift = -0.03, tail = 0.5, ears = 0.4 })
 	o.load(hit - 0.01, hit + 0.12, 90, 91, FLAT, FLAT)
 	o.gasp(hit + 0.02, 1.3)
@@ -520,16 +496,10 @@ local function sticky(k: any): any
 	k:cue(shake + 0.05, "peck", 0.6)
 	k:cue(shake + 0.33 * calm, "peck", 0.6)
 	-- Блин: на снегу, на подошве, в полёте.
-	local foot, sole, hang
-	if trunk then
-		local q = k.touches[#k.touches]
-		foot, sole, hang = q.bone, q.tip, CF(0, -0.4, 0)
-	else
-		foot = if l.bones[3] ~= "" then l.bones[3] else l.bones[2]
-		local home = k.rig.nodes[k.rig.index[foot]].home
-		sole = V3(0, -home.Y, if home.Z > l.a.Z - 0.5 * l.toe then -0.4 * l.toe else 0)
-		hang = CF(0, -TOP * (1 - FLAT) + 0.15, 0) -- под подошвой
-	end
+	local foot = if l.bones[3] ~= "" then l.bones[3] else l.bones[2]
+	local home = k.rig.nodes[k.rig.index[foot]].home
+	local sole = V3(0, -home.Y, if home.Z > l.a.Z - 0.5 * l.toe then -0.4 * l.toe else 0)
+	local hang = CF(0, -TOP * (1 - FLAT) + 0.15, 0) -- под подошвой
 	local thin = V3(1 + 0.4 * FLAT, 1 - FLAT, 1 + 0.4 * FLAT)
 	local gone: CFrame? = nil
 	o.held = function(now: number): (CFrame?, Vector3?)
@@ -556,6 +526,168 @@ local function sticky(k: any): any
 	k:pose(pop, pop + 0.08, pop + 0.3, pop + 0.6, { neck = 0.24, ears = 1, jaw = -0.5, tail = 1, flash = 0.6, spread = 0.7, slide = 0.05 })
 	k:look(pop + 0.5, "owner", 0.8)
 	k:finish(pop + 0.25 - 0.3 * (k.hurry or 0))
+	return Bow.done(k)
+end
+
+-- Троим выросшим пуф становится шапкой: стебель хвоста, корона, макушка видны из-за тела с любой стороны. at: где сидит дно пуфа, в осях кости.
+local HAT = {
+	candy_kraken = { bone = "Crown", at = V3(0, 4.7, 0.2) },
+	frost_mammoth = { bone = "Head", at = V3(0, 8.4, -1.1) },
+	candy_baku = { bone = "Tail3", at = V3(-0.2, 5.9, -1.6) },
+} :: { [string]: { bone: string, at: Vector3 } }
+
+-- Поворот пуфа по его верху: вокруг себя он круглый.
+local function lean(up: Vector3): CFrame
+	return CFrame.fromRotationBetweenVectors(Vector3.yAxis, up)
+end
+
+-- Прихлопнул, пуф прилип, подкинул, и пуф сел на него самого. Кракен косится на свою вторую корону и стряхивает. Мамонт замер, кланяется, и пуф съезжает по хоботу.
+-- Баку пуф потерял: ищет слева, справа, а он пищит на завитке хвоста; хвост кидает его через спину на место.
+local function hat(k: any): any
+	k.again = true
+	local o = pouf(k)
+	local own = HAT[k.s]
+	local d, h = k.dir, k.h
+	local tent, baku, mammoth = k.kind == "tent", k.s == "candy_baku", k.s == "frost_mammoth"
+	local tool = if tent then (if d > 0 then "tentAR" else "tentAL") else "trunk"
+	local goal = V3(o.c.X, 0, o.c.Z)
+	local t = min(0.6 * k:notice(true), 0.2)
+	local function spot(a: number): (number, number)
+		return Acts.stand(k, tool, V3(goal.X, TOP - 0.5, goal.Z), a, TOP, 0.84)
+	end
+	local yaw = if baku then Bow.aside(k, 0.9, spot, 1.9) else 0
+	d = k.dir
+	local x, z = spot(yaw)
+	local look = A(0, yaw, 0)
+	local ready = Acts.walk(k, t, x, z, 1, 0.8, yaw)
+	local calm = 1 - 0.38 * (k.hurry or 0)
+	local hit = ready + 0.45 * calm
+	local up = hit + 0.24
+	local toss = up + 0.45 * calm
+	local fly = if baku then 0.62 else 0.46
+	local on = toss + fly
+	local off = on + (if baku then 1.6 else 1.3) * (1 - 0.18 * (k.hurry or 0))
+	local fall = if mammoth then 0.8 else if baku then 0.66 else 0.52
+	local land = off + fall
+	-- Хобот или щупальце: над пуфом, вниз, прилип, вверх сбоку, кинул.
+	local tip = k:tip(tool)
+	local function high(now: number): Vector3
+		local w = ease((now - toss + 0.16) / 0.2)
+		return k.path(now).at * V3(d * (0.55 - 0.2 * w) * h, (0.8 + 0.22 * w) * h, if tent then -0.1 * h else tip.Z + 0.12 * h)
+	end
+	k:touch(tool, ready - 0.1, hit, toss + 0.04, toss + 0.5, function(now: number): Vector3
+		local up1 = goal + look * V3(0, TOP + 0.25 * h, 0.05 * h)
+		local down1 = goal + V3(0, TOP * (1 - o.sag(now)) - 0.4, 0)
+		return up1:Lerp(down1, ease((now - hit + 0.18) / 0.18)):Lerp(high(now), ease((now - up) / (toss - up - 0.08)))
+	end, 1.4)
+	k:pose(hit - 0.4, hit - 0.14, hit - 0.08, hit + 0.02, { pitch = 0.07, neck = 0.14, ears = -0.4 })
+	k:pose(hit - 0.04, hit + 0.06, up - 0.06, up + 0.14, { pitch = -0.05, neck = -0.1, lift = -0.03, tail = 0.4, ears = 0.4 })
+	o.load(hit - 0.01, hit + 0.1, up, up + 0.3, 0.55, 0.55)
+	o.gasp(hit + 0.02, 0.9)
+	k:cue(hit, "thud", 0.8)
+	k:pose(up, up + 0.2, toss - 0.1, toss + 0.1, { neck = 0.1, tilt = 0.3 * d, ears = 0.7, jaw = -0.2, chestY = -0.2 * d })
+	k:pose(toss - 0.14, toss, toss + 0.08, toss + 0.35, { lift = 0.02, neck = 0.2, ears = -0.5 }) -- оп!
+	k:cue(toss, "gust", 0.8)
+	-- Сел: пискнул, просел.
+	o.load(on - 0.02, on + 0.07, on + 0.12, on + 0.4, 0.5, 0.5)
+	o.gasp(on, 0.45)
+	k:cue(on, "thud", 0.45)
+	if baku then
+		k:pose(on - 0.02, on + 0.08, on + 0.16, on + 0.45, { tail = -0.35, lift = -0.02 }) -- хвост просел под ним
+		k:look(up + 0.1, "", 0)
+		-- Ищет: слева, справа.
+		local mid = (on + off) / 2
+		k:pose(on - 0.1, on + 0.25, mid - 0.2, mid + 0.02, { look = -0.75 * d, neck = -0.22, ears = 0.8, tilt = -0.15 * d })
+		k:pose(mid - 0.12, mid + 0.18, off - 0.35, off - 0.12, { look = 0.75 * d, neck = -0.22, ears = 0.8, tilt = 0.15 * d })
+		k:curve(on + 0.3, off - 0.2, "whip", function(now: number): number -- а он на хвосте, и хвост виляет
+			return 0.22 * sin(9 * (now - on)) * hill(now, on + 0.3, on + 0.5, off - 0.4, off - 0.2)
+		end)
+		k:cue(mid, "voice", 0.5)
+		k:pose(off - 0.34, off - 0.12, off - 0.08, off + 0.02, { tail = -0.5, slide = 0.01 }) -- замах
+		k:pose(off - 0.06, off + 0.06, off + 0.16, off + 0.5, { tail = 0.9, lift = 0.015, neck = 0.1, ears = -0.6 })
+	else
+		k:look(on - 0.1, "", 0)
+		k:pose(on - 0.02, on + 0.07, on + 0.14, on + 0.36, { neck = -0.12, lift = -0.03, shut = 0.9, ears = -0.7 }) -- ой
+		k:pose(on + 0.2, on + 0.42, off - 0.3, off - 0.12, { neck = 0.16, look = 0.3 * d, ears = 0.6, jaw = -0.2, shut = 0 }) -- косится вверх
+		k:curve(on + 0.2, off - 0.1, "tilt", function(now: number): number -- держит равновесие
+			return 0.13 * sin(7.5 * (now - on)) * hill(now, on + 0.2, on + 0.4, off - 0.3, off - 0.1)
+		end)
+		local pip = on + 0.55 * (off - on)
+		table.insert(o.hits, { pip, 0.16 })
+		o.gasp(pip, 0.25)
+		if mammoth then
+			k:pose(off - 0.2, off + 0.1, off + 0.42, off + 0.8, { neck = -0.34, pitch = -0.06, ears = 0.7, shut = 0.4 }) -- поклон, и он поехал
+			k:touch("trunk", off - 0.16, off + 0.22, land, land + 0.5, function(now: number): Vector3
+				return goal + look * V3(0, 0.9 + 2.4 * ease((land - now) / 0.4), 0.8 + 0.8 * RIM * ease((now - land + 0.25) / 0.2))
+			end, 1.2)
+		else
+			k:curve(off - 0.34, off + 0.2, "roll", function(now: number): number
+				return 0.075 * sin(26 * (now - off)) * hill(now, off - 0.34, off - 0.22, off - 0.02, off + 0.2)
+			end)
+			k:pose(off - 0.1, off + 0.03, off + 0.1, off + 0.4, { neck = -0.2, pitch = -0.05, shut = 0.8, tail = 0.5 })
+			k:cue(off - 0.3, "peck", 0.6)
+		end
+	end
+	k:cue(off, if mammoth then "wood" else "gust", 0.6)
+	-- Где он сам.
+	local foot = k.touches[1]
+	local gone: CFrame? = nil
+	local pin = CF(foot.tip)
+	local function hand(): CFrame
+		local at = Touch.bone(k, foot.bone) * pin
+		return CF(at.Position - V3(0, TOP - 0.5, 0))
+	end
+	local function head(): CFrame
+		local bone = Touch.bone(k, own.bone)
+		return CF((bone * CF(own.at)).Position) * lean(bone.UpVector)
+	end
+	local slope = { { "Head", V3(0, 4.6, -5.4), V3(0, 0.8, -0.6) }, { "Trunk1", V3(0, 0.6, -2.6), V3(0, 0.35, -0.94) }, { "Trunk3", V3(0, 0, -1.9), V3(0, 0.35, -0.94) } }
+	local function rail(u: number): CFrame -- по лбу и хоботу
+		local list = { head() }
+		for _, q in slope do
+			local bone = Touch.bone(k, q[1] :: string)
+			table.insert(list, CF((bone * CF(q[2] :: Vector3)).Position) * lean(bone:VectorToWorldSpace((q[3] :: Vector3).Unit)))
+		end
+		table.insert(list, CFrame.identity)
+		local n = clamp(u, 0, 0.999) * (#list - 1)
+		local i = math.floor(n) + 1
+		local w = n - i + 1
+		local a, b = list[max(1, i - 1)].Position, list[min(#list, i + 2)].Position
+		local p, q = list[i].Position, list[i + 1].Position
+		local at = 0.5 * (2 * p + (q - a) * w + (2 * a - 5 * p + 4 * q - b) * w * w + (3 * p - a - 3 * q + b) * w * w * w)
+		return CF(at) * list[i].Rotation:Lerp(list[i + 1].Rotation, w)
+	end
+	o.held = function(now: number): (CFrame?, Vector3?)
+		if now <= up - 0.02 or now >= land then
+			return nil, nil
+		end
+		local at
+		if now < toss then
+			at = CFrame.identity:Lerp(hand(), ease((now - up + 0.02) / 0.12))
+			gone = at
+		elseif now < on then
+			at = Touch.arc(gone or hand(), head(), fly, (now - toss) / fly, if baku then -1 else 1)
+		elseif now < off then
+			at = head()
+			gone = at
+		elseif mammoth then
+			local u = (now - off) / fall
+			at = rail(u * (0.45 + 0.55 * u))
+		else
+			at = Touch.arc(gone or head(), CFrame.identity, fall, (now - off) / fall, 1)
+		end
+		local s = o.sag(now)
+		local size = V3(1 + 0.4 * s, 1 - s, 1 + 0.4 * s)
+		return CF(at.Position / size) * at.Rotation, size
+	end
+	-- Дома: пфф, и сам себя взбил.
+	o.load(land - 0.01, land + 0.07, land + 0.14, land + 0.4, 0.45, 0.45)
+	o.gasp(land, 0.7)
+	k:cue(land, "thud", 0.5)
+	k:look(land - 0.2, "thing", 0.9)
+	k:pose(land, land + 0.12, land + 0.35, land + 0.6, { neck = 0.22, ears = 1, jaw = -0.4, tail = 0.7 })
+	k:look(land + 0.4, "owner", 0.9)
+	k:finish(land + (if baku then 0.2 else 0.35) - 0.35 * (k.hurry or 0))
 	return Bow.done(k)
 end
 
@@ -716,8 +848,8 @@ return {
 				return scene
 			end
 		end
-		if k.big and k.s == "candy_kraken" and not k.tight then
-			return sticky(k)
+		if k.big and HAT[k.s] and not k.tight then
+			return hat(k)
 		end
 		if k.air then
 			return if k.kind == "fly" and not k.big and k.body.w < 7 and k.h < 13 and TOP - 0.3 - k:now("belly").Y > -k:room() * 0.9 then belly(k) else press(k)
