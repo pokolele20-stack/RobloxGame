@@ -464,6 +464,10 @@ function SCENE.fly(k, b)
 		local r = r0 + (wide - r0) * hill(u, 0, 0.3, 0.7, 1)
 		local go_ = hill(now, fly, fly + 0.4, z - 0.45, z)
 		local y = (0.1 * k.h * sin(u * 15) + 0.42 * k.h + 1) * hill(u, 0, 0.25, 0.65, 1) + (low - base) * ease((now - z + 0.25) / 0.35) * (1 - ease((now - blow - 0.1) / (full - blow)))
+		if now > z then -- круг пройден: дальше ведёт свой путь, он может уже отплывать
+			p.at += V3(0, y, 0)
+			return
+		end
 		p.at = CF(c.X + sin(a) * r, p.at.Position.Y + y, c.Z + cos(a) * r) * A(0, a + 0.5 * pi * s * go_, 0) * A(0.2 * sin(u * 17) * go_, 0, (if k.s == "frost_narwhal" then 0.2 else 0.45) * sin(u * 15) * go_)
 	end
 	local where = alive(k, b, { from = m.hit, turn = m.hit + 0.15, hits = { { m.hit, 0.5 } }, away = k.long - 0.7, slide = function(now: number): (Vector3, number)

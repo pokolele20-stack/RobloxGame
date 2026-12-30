@@ -282,7 +282,7 @@ local function keepy(k: any, o: Ball, point: string): any
 		on = t + 0.8
 		if k.air then
 			k:wait(t)
-			k:glide(on - 0.3, x, max(-0.4 * k:room(), min(0, r * 1.2 - tip.Y)), z)
+			k:glide(on - 0.3, x, max(-0.25 * k:room(), min(0, r * 1.2 - tip.Y)), z)
 		else
 			on = walk(k, t - 0.15, x, z, 0.9, 0.8) + 0.45
 		end
@@ -397,7 +397,9 @@ local function keepy(k: any, o: Ball, point: string): any
 		for i, q in hits do
 			local p = rise(i)
 			local was = if i > 1 then hits[i - 1][1] else on
-			k:glide((was + q[1]) / 2, x + (if i > 1 then (p.X + rise(i - 1).X) / 2 else 0), -min(0.12 * k.h, 0.4 * k:room(), 0.7), z)
+			if i > 1 or (was + q[1]) / 2 > k:last()[1] + 0.25 then -- перед первым ударом он ещё всплывает от броска: на нырок остаётся кадра три, и тело дёргалось
+				k:glide((was + q[1]) / 2, x + (if i > 1 then (p.X + rise(i - 1).X) / 2 else 0), -min(0.12 * k.h, 0.3 * k:room(), 0.7), z)
+			end
 			k:glide(q[1], x + p.X, p.Y, z)
 		end
 		local w = if rise(#hits).X > 0 then -abs(wide) else abs(wide)
