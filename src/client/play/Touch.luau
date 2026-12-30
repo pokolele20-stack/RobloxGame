@@ -619,6 +619,7 @@ local LOOK: { [string]: any } = {
 	fluff = { color = Color3.fromHex("A6E6FF"), color2 = Color3.fromHex("3F7DE6"), size = 0.4, life = 0.8, speed = 9, spread = 80, gravity = 14 },
 	leaf = { color = Color3.fromHex("FFC53A"), color2 = Color3.fromHex("E8414F"), size = 0.75, life = 1.2, speed = 17, spread = 65, gravity = 26 },
 	spore = { color = Color3.fromHex("C9A6FF"), color2 = Color3.fromHex("FFC9DF"), size = 1.6, life = 1.1, speed = 13, smoke = true, spread = 75, gravity = 2 },
+	straw = { color = Color3.fromHex("FFD873"), color2 = Color3.fromHex("E09A2B"), size = 0.6, life = 1.1, speed = 15, spread = 50, gravity = 24 },
 	note = { color = Color3.fromHex("FFC53A"), color2 = Color3.fromHex("FF7DB8"), size = 0.6, life = 1, speed = 8, spread = 40, gravity = -4 },
 	spark = { color = Color3.fromHex("FFE27A"), color2 = Color3.fromHex("FFB81F"), size = 0.5, life = 0.4, speed = 20, spread = 80, gravity = 10 },
 }

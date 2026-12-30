@@ -58,7 +58,7 @@ local SHIM: { [string]: any } = {
 		for _ = 1, count do
 			local tilt, turn = (r() ^ 0.5) * math.rad(math.min(o.spread or 180, 180)), r() * 2 * math.pi
 			local dir = at:VectorToWorldSpace(V3(math.sin(tilt) * math.cos(turn), math.cos(tilt), math.sin(tilt) * math.sin(turn)))
-			table.insert(World.sparks, { p = at.Position, v = dir * o.speed * (0.5 + 0.5 * r()), g = o.gravity or 0, life = o.life * (0.6 + 0.4 * r()), age = 0, size = o.size, smoke = o.smoke, color = if r() < 0.5 then o.color else o.color2 or o.color })
+			table.insert(World.sparks, { p = at.Position, v = dir * o.speed * (0.5 + 0.5 * r()), g = o.gravity or 0, life = o.life * (0.6 + 0.4 * r()), age = 0, size = o.size, smoke = o.smoke, tex = o.tex, drag = o.drag or 0, color = if r() < 0.5 then o.color else o.color2 or o.color })
 		end
 	end }, getmetatable(none)), Sound = none, Solids = {}, Plots = { yard = function() return CFrame.identity end }, Palettes = {},
 	Make = { support = function() end, part = function(size, at, color, parent, material, shape) local p = new("Part") p.Size, p.CFrame, p.Color, p.Material, p.Shape, p.Parent = size, at, color, material, shape, parent return p end },

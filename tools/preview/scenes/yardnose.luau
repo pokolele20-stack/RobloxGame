@@ -97,7 +97,7 @@ for n = tonumber(a0), math.min(tonumber(a1), #names) do
 				end
 				seen += 1
 				if gap < 0.3 then bad += 1 fell[t.id] = math.min(fell[t.id] or 9, gap) end
-				if gap < least then least, who = gap, `{t.id} {if f < 6 then "до" else "после"} {bone}` end
+				if gap < least then least, who = gap, `{t.id} {if f < 6 then "до" else "после"} {bone}, поворот {math.round(math.deg(select(3, Walk.place(track, T))))}` end
 			end
 		end
 		for id, d in fell do table.insert(worst, string.format("%s/%s %.2f", s, id, d)) end

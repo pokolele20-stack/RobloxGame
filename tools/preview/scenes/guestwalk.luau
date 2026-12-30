@@ -5,6 +5,7 @@ local Yard, Double = mod("Yard"), mod("Double")
 local Rules = require(Shared.Yard)
 local now, got, left = 14.3, nil, 0
 Yard.now = function() return now end
+me.attrs.Decor = require(Shared.Decor).pack(require(Shared.Decor).START[2]) walkPlan(Yard, function() return now end)
 Net.Send = function(name, ...) if name == "Yard.Pet" then got = { ... } elseif name == "Yard.Leave" then left += 1 end end
 local pets, t = team({ "sun_lion:normal:600" })
 State.set(state({ speed = 9e6, best = 4e6, rebirths = 4, coins = 3.1e6, pets = pets, team = t, tread = 4, runs = 20, hatched = 20 }))
@@ -85,7 +86,7 @@ for try = 0, 11 do
 	hum.WalkSpeed = 16
 	Yard.pet(me, role, n)
 	if not got then continue end
-	me.attrs.Yard = `0:{Rules.clock(1, nil, now)}`
+	me.attrs.Yard = Yard.all[me].stop.mark
 	runs += 1
 	legs, seen = {}, 0
 	for _ = 1, 90 do

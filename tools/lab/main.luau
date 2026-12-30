@@ -51,6 +51,11 @@ local function run(id, s, big, side, seed, eye, opt)
 	local act = { act = Walk.act(id), a = a, b = a + long, cx = list[1].cx, cz = list[1].cz, x = px or mid.X, z = pz or mid.Z }
 	local track = { role = if big then "visit" else Rules.ROLE[s], s = s, m = "normal", g = "", n = 1, k = k, body = body, legs = {}, acts = { act }, x = x, z = z, w = w, from = 0 }
 	local yard = { base = CF(), plot = 1, player = who, pets = {}, by = {}, cue = function(name, _, power) if eye and opt.cue then opt.cue(name, power) end end, list = list, F = nil, L = nil, tracks = { track } }
+	if opt.near then -- сосед стоит за вещью, боком к ней: near= от середины вещи до его середины
+		local away = (mid - V3(x, 0, z)) * V3(1, 0, 1)
+		local p = mid + away.Unit * opt.near
+		table.insert(yard.tracks, { role = "near", s = "night_panther", m = "normal", g = "", n = 1, k = 1, body = Walk.body("night_panther", 1), legs = {}, acts = {}, x = p.X, z = p.Z, w = math.atan2(away.X, away.Z) + math.pi / 2, from = 0 })
+	end
 	Dec.update(1 / HZ, true) Dec.update(1 / HZ, true)
 	local pet
 	if big then
@@ -104,8 +109,24 @@ end
 -- Мелочь сцен (play/Bits) и брызги: только на лентах.
 local solid = {}
 local function code(c) return string.format("%02X%02X%02X", math.clamp(c.R, 0, 1) * 255, math.clamp(c.G, 0, 1) * 255, math.clamp(c.B, 0, 1) * 255) end
-local function cube(hex, glow)
+local function cube(hex, glow, round)
 	if glow then hex = hex .. "g" end
+	if round then -- шар: вязаный бугор трубы
+		if not solid[hex .. "o"] then
+			local v, f, N, M = {}, {}, 20, 10
+			for j = 0, M do for i = 0, N - 1 do local a, b = 2 * math.pi * i / N, math.pi * j / M table.insert(v, string.pack("<fff", 0.5 * math.sin(b) * math.cos(a), 0.5 * math.cos(b), 0.5 * math.sin(b) * math.sin(a))) end end
+			for j = 0, M - 1 do for i = 0, N - 1 do local a, b, c, d = j * N + i, j * N + (i + 1) % N, (j + 1) * N + i, (j + 1) * N + (i + 1) % N for _, q in { a, b, c, b, d, c } do table.insert(f, string.pack("<i4", q)) end end end
+			local n = tonumber(string.sub(hex, 1, 6), 16) :: number
+			local out = { string.pack("<i4i4i4", #v, #f // 3, 0), table.concat(v) }
+			for _ = 1, #v do table.insert(out, string.pack("<i4i4i4i4", 0, 0, 0, 0)) end
+			for _ = 1, #v do table.insert(out, string.pack("<ffff", 1, 0, 0, 0)) end
+			table.insert(out, table.concat(f))
+			for _ = 1, #f do table.insert(out, string.pack("<BBBB", n // 65536, n // 256 % 256, n % 256, 0)) end
+			lab.write("out/lab/_ball_" .. hex .. ".mesh", table.concat(out))
+			solid[hex .. "o"] = lab.mesh("out/lab/_ball_" .. hex .. ".mesh")
+		end
+		return solid[hex .. "o"]
+	end
 	if not solid[hex] then
 		local v, out = {}, { string.pack("<i4i4i4", 8, 12, 0) }
 		for i = 0, 7 do table.insert(out, string.pack("<fff", (i % 2) - 0.5, (i // 2 % 2) - 0.5, (i // 4) - 0.5)) end
@@ -123,13 +144,16 @@ local function trinkets()
 	local n = 0
 	for _, p in Rig.root:GetChildren() do
 		if p.ClassName == "Part" and p.Size and p.Size.Magnitude > 0.01 and (p.Transparency or 0) < 0.9 then
-			if p.Shape then lab.dot(p.CFrame.Position, p.Size.X / 2, code(p.Color), 1 - (p.Transparency or 0)) else n += 1 lab.rigid(100 + n, cube(code(p.Color), string.find(tostring(p.Material), "Neon") ~= nil), p.CFrame, p.Size) lab.draw(100 + n) end
+			if p:FindFirstChildOfClass("SpecialMesh") then n += 1 lab.rigid(100 + n, cube(code(p.Color), false, true), p.CFrame, p.Size) lab.draw(100 + n) elseif p.Shape then lab.dot(p.CFrame.Position, p.Size.X / 2, code(p.Color), 1 - (p.Transparency or 0)) else n += 1 lab.rigid(100 + n, cube(code(p.Color), string.find(tostring(p.Material), "Neon") ~= nil), p.CFrame, p.Size) lab.draw(100 + n) end
 		end
 	end
-	for _, q in W.sparks do lab.dot(q.p, if q.smoke then q.size * (0.5 + 0.5 * q.age / q.life) else 0.35 * q.size * (1 - 0.7 * q.age / q.life), code(q.color), (if q.smoke then 0.45 else 0.95) * (1 - (q.age / q.life) ^ 2)) end
+	for i, q in W.sparks do if q.tex and n < 90 then -- лист: пластинка, а не точка
+			n += 1 local s = q.size * (1 - 0.8 * q.age / q.life)
+			lab.rigid(100 + n, cube(code(q.color)), CF(q.p) * CFrame.Angles(i + 3 * q.age, 2 * i + 2 * q.age, i * 1.7), V3(0.75 * s, 0.04, 0.45 * s)) lab.draw(100 + n)
+		else lab.dot(q.p, if q.smoke then q.size * (0.5 + 0.5 * q.age / q.life) else 0.35 * q.size * (1 - 0.7 * q.age / q.life), code(q.color), (if q.smoke then 0.45 else 0.95) * (1 - (q.age / q.life) ^ 2)) end end
 end
 local function fall(dt)
-	for i = #W.sparks, 1, -1 do local q = W.sparks[i] q.age += dt if q.age > q.life then table.remove(W.sparks, i) else q.v -= V3(0, q.g * dt, 0) q.p += q.v * dt end end
+	for i = #W.sparks, 1, -1 do local q = W.sparks[i] q.age += dt if q.age > q.life then table.remove(W.sparks, i) else q.v = (q.v - V3(0, q.g * dt, 0)) * math.exp(-(q.drag or 0) * dt) q.p += q.v * dt end end
 end
 
 -- Усы, удочка, хвост, хобот, грива, щупальца: мягкие, ложатся на снег и уходят в него. Лапы, тело, голова: твёрдые, норма прежняя.
@@ -168,6 +192,30 @@ local function measure(id, s, big, side, seed, opt)
 		local m = pose(pet)
 		local names = pieces(item, id)
 		local n = #names
+		if id == "tunnel" then -- внутри трубы: что торчит сквозь вязку и бугор
+			local ribs = {}
+			for _, p in Rig.root:GetChildren() do if p.ClassName == "Part" and p:FindFirstChildOfClass("SpecialMesh") then table.insert(ribs, p) end end
+			if ribs[1] then
+				m.count = m.count or string.unpack("<i4", lab.read("out/lab/" .. s .. ".mesh"))
+				local base = ribs[1].CFrame
+				local up = base.Position.Y - FLOOR
+				local most, where = 0, ""
+				for i = 1, m.count do
+					local q = base:PointToObjectSpace(lab.vertex(1, i))
+					local x, y, z = q.X, q.Y + up, q.Z - 5.4
+					if math.abs(z) < 5.4 and y > 0.4 and y < 8.5 and math.abs(x) < 5 and (x / 2.6) ^ 2 + ((y - 2.66) / 2.4) ^ 2 > 1 then
+						local out = 9
+						for _, p in ribs do
+							local w = p.CFrame:PointToObjectSpace(lab.vertex(1, i)) / p.Size * 2
+							out = math.min(out, (w.Magnitude - 1) * p.Size.Y / 2)
+						end
+						out = math.min(out, math.sqrt(x * x + (y - 2.66) ^ 2) - 2.4)
+						if out > most then most, where = out, string.format("%.1f %.1f %.1f", x, y, z) end
+					end
+				end
+				if most > 0 then note("4 торчит из вязки", most, 0.1, t, where) end
+			end
+		end
 		if not legs then
 			legs = {}
 			fly = Walk.SIZE[s][6] == 0
@@ -371,6 +419,11 @@ local function measure(id, s, big, side, seed, opt)
 			if event then tail.quiet, tail.at = 0, t elseif fast < 0.12 * h then tail.quiet += 1 / HZ end
 			if t >= long then tail.done = true note("13 хвост стоит", tail.quiet, 0.8, tail.at, "") end
 		end
+		if t > long + (if opt.cut then 1.9 else 0.05) then -- жёсткий отказ: дело кончилось, а он дальше двух studs от своего места в плане
+			local z = pet.track
+			local far = ((p - V3(z.x, p.Y, z.z))).Magnitude
+			if far > 2 then note("ОТКАЗ далеко от плана", far * 1000, 2, t, "") end
+		end
 		if t > long + 1.9 then
 			local z = pet.track
 			note("9 не вернулся", ((p - V3(z.x, FLOOR, z.z))).Magnitude, 0.3, t, "")
@@ -391,6 +444,7 @@ for i = #arg, 1, -1 do
 	local k, v = string.match(arg[i], "^(%a+)=([%d.]+)$")
 	if k then
 		table.remove(arg, i)
+		if k == "near" then HOW.near = tonumber(v) continue end
 		HOW[if k == "late" then "late" else "cut"] = tonumber(v)
 		HOW.pat = k == "pat" or nil
 	end
@@ -428,7 +482,7 @@ if mode == "check" then
 					end
 					if stats.scene then made[id] = (made[id] or 0) + 1 end
 					for row, b in bad do
-						table.insert(rows, { k = b.k, text = string.format("%5.1fx  %-34s %-9s %-20s %-5s ст%d з%d  %.2f на %.2f с  %s", b.k, row, id, s, if big then "вырос" else "", d, i % 5, b.v, b.t, b.what) })
+						table.insert(rows, { k = b.k, text = string.format("%5.1fx  %-34s %-9s %-20s %-5s ст%d з%d  %.2f на %.2f с  %s", b.k, row, id, s, if big then "вырос" else "", d, i % 5, if string.find(row, "ОТКАЗ") then b.v / 1000 else b.v, b.t, b.what) })
 					end
 				end
 			end
@@ -516,6 +570,12 @@ elseif mode == "trace" then
 		for _, l in a.b.legs do local g = pet.act.legs[l.name] if g then local set = m.at[if l.bones[3] ~= "" then l.bones[3] else l.bones[2]] local o = lab.low(1, set) table.insert(feet, (if g.on then "*" elseif g.u then "~" else ".") .. string.format("%.2f", o.Y - FLOOR)) end end
 		print(string.format("%.3f  y %.2f tau %s up %.2f %s | до вещи %.2f %s | вещь y %.2f s %.2f", t, pet.at.Position.Y - FLOOR, if a.tau then string.format("%.2f", a.tau) else "-", a.up or 0, table.concat(feet, " "), d, if b then m.bones[b] else "", item.pieces[1].part.Position.Y, item.pieces[1].part.Size.Y) .. string.format(" dip %.2f push %.2f lift %.2f", a.dip or 0, a.push or 0, 0) .. (if a.raise and a.raise > 0.02 then " raise " .. string.format("%.2f", a.raise) .. (function() local s = "" local base = pet.at.Position.Y for _, g in a.b.low do local n = pet.rig.index[g.name] local w = pet.rig.nodes[n].world local low = 99 local at = pet.act.base:PointToObjectSpace(w.Position) local up = if pet.act.ground then pet.act.ground(at.X, at.Z) else 0 for _, q in g.q do low = math.min(low, (w * q).Y - FLOOR - up) end if low < 0.05 then s ..= " " .. g.name .. string.format("%.2f", low) .. (if g.bend then "b" else "") end end return s end)() else ""))
 	end, table.clone(HOW))
+elseif mode == "where" then -- место зверя и место плана: where вещь зверь размер сторона зерно [вошёл в секунду]
+	local late = tonumber(arg[7] or "")
+	run(WHAT, pick(species, WHO)[1], SIZE == "grown", num(5, 0), num(6, 0), function(t, pet, _, long)
+		local p, z = pet.at.Position, pet.track
+		if math.floor(t * HZ + 0.5) % 6 == 0 then print(string.format("%.2f из %.2f  зверь %.1f %.1f %.1f  план %.1f %.1f  далеко %.2f  %s", t, long, p.X, p.Y - FLOOR, p.Z, z.x, z.z, ((p - V3(z.x, p.Y, z.z))).Magnitude, (if pet.doing then "дело" else "-") .. (if pet.drop then " обрыв" else ""))) end
+	end, { late = late })
 elseif mode == "strip" then
 	local s = pick(species, WHO)[1]
 	local from, to, step, view = num(7, 0), num(8, 99), num(9, 0.1), arg[10] or "side"
@@ -548,6 +608,7 @@ elseif mode == "strip" then
 				mid = thing + V3(0, math.max(body.tall, it.h) * 0.4, 0)
 				span = math.max(math.max(it.w, it.d) * 3.5 + body.nose + body.back, it.h * 1.6)
 			end
+			mid += V3(0, num(15, 0), 0) -- камера выше: кто прыгает, не срезан
 			cam = CFrame.lookAt(mid + dir.Unit * span * 1.55 * num(14, 1.25), mid)
 		end
 		local ride = tonumber(string.match(view, "^f(%-?%d+)$")) -- f75: то же, но камера едет вместе со зверем, он на полкадра
@@ -562,7 +623,7 @@ elseif mode == "strip" then
 		lab.shoot(TW * (i % COL), TH * (i // COL), TW, TH, cam, 38, FLOOR, mid)
 		table.insert(tags, string.format("%.2f%s", t, cue)) cue = ""
 		i += 1
-	end, { cue = function(name) cue ..= " " .. name end, cut = HOW.cut, pat = HOW.pat, late = HOW.late })
+	end, { cue = function(name) cue ..= " " .. name end, cut = HOW.cut, pat = HOW.pat, late = HOW.late, near = HOW.near })
 	lab.save("out/lab/strip.ppm")
 	lab.write("out/lab/strip.txt", `{TW} {TH} {COL}\n{WHAT} {s} {SIZE} сторона {num(5, 0)} зерно {num(6, 0)}\n` .. table.concat(tags, "\n"))
 end

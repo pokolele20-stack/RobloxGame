@@ -386,6 +386,9 @@ local function newSide(services, client)
 				text = string.gsub(text, "%(Workspace%.CurrentCamera :: Camera%)%.ViewportSize", "__t.side.view")
 				text = string.gsub(text, "%(screens%[1%]%.frame%.Parent :: ScreenGui%)%.AbsoluteSize", "__t.side.view")
 			end
+			if source.Name == "Paths" then -- игрок здесь таблица, дети у него в папке
+				text = string.gsub(text, "box%.Parent = player", "box.Parent = (player :: any).attrs")
+			end
 			desk[#desk + 1] = { on = on, side = side, script = source, require = side.require, game = if source.Name == "Net" then netGame else fake, Instance = if source.Name == "Net" then netInstance else Instance }
 			box = Instance.new("ModuleScript")
 			box.Name = source.Name
@@ -3612,11 +3615,15 @@ local function yard()
 	sync()
 	local role = Rules.ROLE[species]
 	check("двор: зверь поселился", till(function() return string.find(player:GetAttribute("Home") or "", species, 1, true) end), player:GetAttribute("Home"))
+	local Walk = server.require(RS.Shared.Walk)
+	local function clock() return Rules.clock(player:GetAttribute("Yard"), WS:GetServerTimeNow()) end
 	-- Идёт за зверем, пока тот не встанет и не появится кнопка.
 	local function near()
 		local since = nil -- кнопка должна продержаться: зверь мог уже уходить
 		return till(function()
-			local x, z = Rules.place(role, (Rules.clock(plot, player:GetAttribute("Yard"), WS:GetServerTimeNow())))
+			local x, z = 0, 20 -- зверя ещё не поселили: ждём посреди двора
+			local all = YardC.all[player]
+			for _, k in if all then all.tracks else {} do if k.role == role then x, z = Walk.place(k, clock().t) end end
 			root.CFrame = Plots.yard(plot) * CFrame.new(x + 6, 3, z)
 			if not YardC.busy() then WS.CurrentCamera.CFrame = CFrame.lookAt((Plots.yard(plot) * CFrame.new(x + 16, 9, z + 6)).Position, (Plots.yard(plot) * CFrame.new(x, 3, z)).Position) end
 			local o = C.gui:FindFirstChild("YardAsk") and C.gui.YardAsk:FindFirstChild("PetHim", true)
@@ -3630,7 +3637,7 @@ local function yard()
 			return nil
 		end, 45)
 	end
-	local function held() return string.sub(player:GetAttribute("Yard") or "", 1, 2) == "0:" end
+	local function held() return clock().held end
 	tap("двор: погладить", near(), held)
 	check("двор: пока гладит, занят", YardC.busy())
 	check("двор: полная сцена досмотрена и записана", till(function() return data.Met[species] and not YardC.busy() end, 20), Http:JSONEncode(data.Met))
@@ -3672,13 +3679,13 @@ local function yard()
 	local fed = os.clock()
 	check("двор: угощение досмотрено", till(function() return not YardC.busy() end, 16) and os.clock() - fed > 5 and find(L.t("go"), C.gui.Camp) ~= nil, screenNow())
 	check("двор: угощение знакомства не даёт", not data.Met[species])
-	check("двор: волк пошёл дальше", till(function() return not held() end, 6), player:GetAttribute("Yard"))
+	check("двор: волк пошёл дальше", till(function() return not held() end, 7), player:GetAttribute("Yard"))
 	tap("двор: бросить мяч", till(function() return small("ball") end, 6), held)
 	task.wait(4.5)
 	player.Character:FindFirstChildOfClass("Humanoid").Jump = true
 	check("двор: ушёл посреди броска", till(function() return not YardC.busy() end, 2))
 	player.Character:FindFirstChildOfClass("Humanoid").Jump = false
-	check("двор: волк доиграл и свободен", till(function() return not held() and not YardC.all[player].scene end, 7), player:GetAttribute("Yard"))
+	check("двор: волк доиграл и свободен", till(function() return not held() and not YardC.all[player].scene end, 9), player:GetAttribute("Yard"))
 	check("двор: кнопки лагеря на месте", till(function() return find(L.t("go"), C.gui.Camp) end), screenNow())
 end
 
