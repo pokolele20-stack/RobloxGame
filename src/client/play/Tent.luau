@@ -5,6 +5,7 @@ local Kit = require(script.Parent.Kit)
 local Acts = require(script.Parent.Acts)
 local Touch = require(script.Parent.Touch)
 local Lie = require(script.Parent.Lie)
+local Craft = require(script.Parent.Craft)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
 local pi, min, max, sin, cos, abs, clamp, sqrt, exp = math.pi, math.min, math.max, math.sin, math.cos, math.abs, math.clamp, math.sqrt, math.exp
 local ease, hill = Kit.ease, Kit.hill
@@ -25,9 +26,25 @@ local function lever(p: Vector3, r: number, a: number): CFrame
 	end
 	return CF(p * r) * CFrame.fromAxisAngle(V3(p.Z, 0, -p.X), a) * CF(-p * r)
 end
+-- Глубина стены домика на высоте y в стороне x от середины, как она есть: у него лапы по углам и щёки. Шатёр круглый, ему хватает списка.
+local function wall(k: any, list: { { number } }): ((number, number) -> number)?
+	if list ~= WALL then
+		return nil
+	end
+	local skin, c = Craft.skin(k), k:at(0, 0, 0)
+	return function(y: number, x: number): number
+		local z = 5
+		for _ = 1, 3 do
+			local r = skin(y, c.X + x, c.Z + z)
+			z = sqrt(max(0, r * r - x * x))
+		end
+		return z
+	end
+end
 -- Как далеко от середины вещи держать хребет, чтобы бок только касался её. list: радиусы вещи по высоте.
 local function flank(k: any, d: number, list: { { number } }): number
 	local skin = Touch.home(k)
+	local deep = wall(k, list)
 	local far = 0
 	for _, q in skin do
 		if q.X * d < 0 or q.Y > list[#list][1] or q.Y < 0.4 then
@@ -40,7 +57,7 @@ local function flank(k: any, d: number, list: { { number } }): number
 				r = a[2] + (b[2] - a[2]) * (q.Y - a[1]) / (b[1] - a[1])
 			end
 		end
-		far = max(far, sqrt(max(0, r * r - min(q.Z * q.Z, r * r))) + abs(q.X))
+		far = max(far, (if deep then deep(q.Y, d * q.Z) else sqrt(max(0, r * r - min(q.Z * q.Z, r * r)))) + abs(q.X))
 	end
 	return far
 end
@@ -60,11 +77,11 @@ local function wide(list: { { number } }, y: number): number
 end
 -- Как далеко от середины вещи стоять к ней мордой, чтобы ничем не войти в неё. lift: насколько поднялся. skip: кости не в счёт.
 local function outside(k: any, list: { { number } }, lift: number, skip: { string }?): number
-	local far = 0
+	local far, deep = 0, wall(k, list)
 	for _, q in Touch.home(k, skip) do
 		local w = wide(list, q.Y + lift)
-		if abs(q.X) < w then
-			far = max(far, sqrt(w * w - q.X * q.X) - q.Z)
+		if abs(q.X) < w or deep and q.Y + lift < 2 and abs(q.X) < 8.3 then
+			far = max(far, (if deep then max(deep(max(0.25, q.Y + lift), q.X), if q.Y + lift < 2 then deep(1, q.X) else 0) else sqrt(w * w - q.X * q.X)) - q.Z)
 		end
 	end
 	return far + 0.15
@@ -173,7 +190,7 @@ local function knead(k: any, den: boolean): any?
 	local fore = k:front(d)
 	local L = hind - fore.a.Z
 	local high = if den then 6.3 else 5.6
-	local r = if den then 6 else 4.75
+	local r = if den then 7 else 4.75
 	local tilt = clamp(math.asin(clamp((high - 0.25 * len) / L, 0, 0.8)), 0.4, 0.82)
 	local z = c.Z + r + 0.3 * len + L * cos(tilt) - hind + 0.3
 	local far = max(z, c.Z + outside(k, if den then WALL else FLOOR, 0) + 0.11 * h) -- на четырёх лапах морда ещё снаружи
@@ -277,7 +294,7 @@ local function rub(k: any, den: boolean): any?
 		return nil
 	end
 	local t = k:notice(true)
-	local on = k:spin(t - 0.1, x, z + 0.9, yaw)
+	local on = k:spin(t - 0.1, x, z + 0.9 + (if k.big then 0.09 * k.h else 0), yaw) -- у большого лапы на развороте метут шире
 	on = k:go(on, x, z - 0.2, yaw, 0.8)
 	k:look(on - 0.5, "", 0) -- стоит боком: взгляд на вещь сунул бы морду в неё
 	local w = 2 * pi * (if k.kind == "heavy" then 0.95 else 1.25)
@@ -310,7 +327,7 @@ local function rub(k: any, den: boolean): any?
 	end
 	-- Навалился всем весом, вещь спружинила и отодвинула его.
 	k:pose(lean - 0.1, lean + 0.35, off - 0.02, off + 0.12, { roll = -0.13 * d, neck = 0.24, lift = -0.03 })
-	k:go(lean, x, z - 0.5, yaw, 0.7)
+	k:go(lean, x, z + (if k.s == "toxic_hydra" then 0.6 else -0.5), yaw, 0.7) -- у гидры первыми навалились бы головы
 	local back = Acts.room(k, x, z, 0, max(1.2 + 0.05 * k.h, c.Z + outside(k, if den then WALL else FLOOR, 0) + 0.3 - z)) -- морда на развороте не метёт по стене
 	k:wait(off)
 	k:skid(off, max(0.42, back / 9), x, z + back, yaw)
@@ -1095,7 +1112,7 @@ local function rest(k: any): any?
 	local tool = if k:has("trunk") then "trunk" elseif k:has("armR") and k.kind ~= "low" and k.kind ~= "hop" and k.s ~= "candy_hippocampus" and k.s ~= "yeti_king" then "armR" elseif k.kind == "tent" then "tentAR" else "chin"
 	local pat = tool ~= "chin"
 	if pat then -- звенья толще кончика
-		goal = V3(c.X, 10.3 + 0.05 * h, c.Z + 2.4)
+		goal = if k.kind == "tent" then V3(c.X, 9.6 + 0.05 * h, c.Z + 4.2) else V3(c.X, 10.3 + 0.05 * h, c.Z + 2.4) -- щупальце растёт низко: гладит ближний скат
 	end
 	if tool == "chin" then -- борода, гребни и бивни ложатся первыми
 		local chin, low = k:tip("chin"), 0
@@ -1108,7 +1125,7 @@ local function rest(k: any): any?
 	end
 	local up = if k.air then max(0, 10.6 - k:now(if pat then "brow" else "chin").Y) else 0
 	local x, z = Acts.stand(k, tool, if up > 0 then V3(goal.X, k:now(tool).Y, goal.Z) else goal, 0, if up > 0 then 1 else 9.6, 0.92)
-	z = max(z, c.Z + outside(k, WALL, up, { "Head", "Jaw", "Trunk", "Tusk", "Horn", "Arm", "Whisk", "Beard", "TentA" }))
+	z = max(z, c.Z + outside(k, WALL, up, { "Head", "Jaw", "Trunk", "Tusk", if k.s == "celestial_qilin" then "HornS" else "Horn", "Arm", "Whisk", "Beard", "TentA" }) + (if k.big and up == 0 then 0.09 * h else 0)) -- последний шаг ставит лапу дальше стойки
 	local t = k:notice(true)
 	local boom = 99
 	k:look(t, "", 0) -- взгляд на вещь клонил бы рога в стену
@@ -1120,7 +1137,7 @@ local function rest(k: any): any?
 		end
 	end)
 	-- Сперва встал поодаль и поднял голову выше крыши, потом шагнул и опустил её.
-	local far = max(z, c.Z + outside(k, WALL, -0.06 * h))
+	local far = max(z, c.Z + outside(k, WALL, -0.06 * h) + (if k.big and up == 0 then 0.09 * h else 0))
 	local a = Acts.walk(k, t, x, far, 1.2, 0.8, 0)
 	local rise = a - 0.2
 	if up > 0 then -- сперва всплыл, потом над крышу: лапы не цепляют
