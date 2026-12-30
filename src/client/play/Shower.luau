@@ -211,7 +211,7 @@ local function yeti(k: any, b: any): any
 	local t = 0.15 * Craft.notice(k)
 	local LEAN = 0.27
 	k.straight = true -- лежит на вещи спиной, поворачивать его нельзя
-	local h = k:spin(t, 0, Craft.rump(k, LEAN) - 0.1, pi * 0.98 * k.dir) + 0.45
+	local h = k:spin(t, 0, Craft.rump(k, LEAN) + 0.75, pi * 0.98 * k.dir) + 0.45
 	local rub = 0.95 + 0.4 * Craft.calm(k)
 	local shot, z = h + rub, h + rub + 0.6
 	local beat = 0.42
@@ -247,7 +247,7 @@ local function yeti(k: any, b: any): any
 	end
 	b:spray(h + 0.1, shot, 0.14, function()
 		return b:tip("back") + V3(0, -0.2 * k.h, 0)
-	end, 5, "snow", { size = 0.7 + 0.05 * k.h, spread = 100, speed = 6 })
+	end, 4, "snow", { size = 0.7 + 0.05 * k.h, spread = 100, speed = 6 })
 	local on, off = wash(k, b, shot, z, from, function()
 		return b:tip("brow")
 	end, 2 + 0.25 * k.h)
@@ -255,11 +255,11 @@ local function yeti(k: any, b: any): any
 	Craft.wring(k, on + 0.35, on + 1.15, 1)
 	b:spray(on + 0.5, on + 1.2, 0.1, function()
 		return b:tip("back")
-	end, 8, "water", { speed = 12 + 0.6 * k.h, spread = 90, size = 0.7 + 0.03 * k.h })
+	end, 5, "water", { speed = 12 + 0.6 * k.h, spread = 90, size = 0.7 + 0.03 * k.h })
 	b:spray(on + 0.55, on + 1.1, 0.16, function()
 		return b:tip("back")
 	end, 6, "snow", { speed = 10 + 0.5 * k.h, spread = 90 })
-	k:finish(k:go(on + 1.05, 0, 0.06 * k.h, pi * 0.6 * k.dir, 1)) -- отошёл от душа и только тогда разворачивается
+	k:finish(k:go(on + 1.05, 0, 0.06 * k.h, pi * 0.6 * k.dir, 0.7)) -- отошёл от душа и только тогда разворачивается
 	return Bow.done(k)
 end
 
@@ -269,10 +269,11 @@ local function kettle(k: any, b: any): any
 	local c = k:at(0, 0, 0)
 	local l = k:front(-1)
 	local go, F, W = Craft.beside(k, t, clamp(c.Z + 1.6 - l.a.Z - 0.15 * k.len, -0.35 * k.h, 0.3 * k.h), c)
-	local h = go + 0.4
-	local up = h + 0.65
-	local shot, z = up, up + 0.75 + 0.7 * Craft.calm(k)
-	local down = z + 0.65
+	local quick = 1 - 0.28 * (k.hurry or 0) -- короткое дело: те же движения, но живее, иначе не успевает домой
+	local h = go + 0.4 * quick
+	local up = h + 0.65 * quick
+	local shot, z = up, up + 0.75 * quick + 0.7 * Craft.calm(k)
+	local down = z + 0.65 * quick
 	local rest: CFrame = k.thing
 	local function held(now: number): CFrame
 		local u = Kit.ease((now - h - 0.04) / (up - h - 0.04)) * (1 - Kit.ease((now - z) / (down - z)))
@@ -314,7 +315,7 @@ local function kettle(k: any, b: any): any
 		return 0.3 * cos((now - on) * 6) * hill(now, on, on + 0.2, off - 0.2, off)
 	end)
 	k:cue(down, "thud", 1)
-	k:finish(max(down + 0.2, Craft.back(k, down + 0.4)))
+	k:finish(max(down + 0.2, Craft.back(k, down + 0.4 * quick)))
 	b:spray(down + 0.3, down + 0.9, 0.12, function()
 		return b:tip("brow")
 	end, 8, "water", { speed = 20, spread = 80, size = 1.3 })

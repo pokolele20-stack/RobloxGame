@@ -482,7 +482,7 @@ function SCENE.fly(k, b)
 	if laps == 2 then
 		k:cue(fly + 1.4, "gust", 0.7)
 	end
-	b:spray(fly, z - 0.1, 0.05, function()
+	b:spray(fly, z - 0.1, 0.07, function()
 		return b:tip("tail")
 	end, 3, "steam", { speed = 9, size = 1.1, gravity = 0 })
 	k:pose(fly, fly + 0.15, z - 0.2, z, { jaw = -0.6, ears = -0.6, spread = 0.4, tail = 0.4 })
