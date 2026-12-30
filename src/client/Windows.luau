@@ -1144,78 +1144,6 @@ end
 ---------------------------------------------------------------------------
 -- Дела, посылки, календарь
 ---------------------------------------------------------------------------
-function builders.quests(b: Frame, data: any)
-	local tall = if big then H - 56 else 408
-	local size, y = if big then 160 else 236, if big then 74 else 108
-	for i, q in data.quests do
-		local def = QuestPool.byId[q.id]
-		local id = Eggs.fit(def.reward.item, Zones.indexAt(data.best))
-		local f = card(b, UDim2.new((i - 1) / 3, (i - 1) * 6, 0, 16), UDim2.new(1 / 3, -12, 0, tall), if q.claimed then C.slate else tint(id))
-		local view = Ui.sticker(f, id, UDim2.new(0.5, 0, 0, y), UDim2.fromOffset(size, size))
-		if def.reward.count > 1 then
-			Ui.tag(f, "×" .. def.reward.count, UDim2.new(0.5, size * 0.21, 0, y + size * 0.25), 30, Ui.INK, nil, -5)
-		end
-		Ui.text(f, L.name(def), UDim2.fromOffset(18, if big then 140 else 222), UDim2.new(1, -36, 0, if big then 72 else 90), 29, { wrap = true })
-		if q.claimed then
-			view.ImageTransparency = 0.45
-			tick(f, UDim2.new(0.5, 0, 0, y), 92)
-			tile(f, L.t("claimed"), UDim2.new(0.5, 0, 1, -20), UDim2.new(1, -32, 0, 64), 27)
-		elseif q.have >= q.goal then
-			Ui.button(f, L.t("claim"), UDim2.new(0.5, 0, 1, -20), UDim2.new(1, -32, 0, 66), C.green, function()
-				if ask("Quest.Claim", i) then
-					Sound.play("win")
-				end
-			end, { anchor = V2(0.5, 1), px = 32 })
-		else
-			local bed, fill = Ui.bar(f, UDim2.new(0.5, 0, 1, -76), UDim2.new(1, -40, 0, 46), C.yellow, MID)
-			fill.Size = UDim2.fromScale(math.clamp(q.have / q.goal, 0.03, 1), 1)
-			Ui.text(bed, L.t("of", L.num(q.have), L.num(q.goal)), UDim2.new(), UDim2.fromScale(1, 1), 27)
-		end
-	end
-	local left = Ui.text(b, "", UDim2.new(0, 0, 1, if big then -34 else -40), UDim2.new(1, 0, 0, 34), 24)
-	table.insert(timers, function()
-		left.Text = L.t("quests_new", L.time(86400 - Workspace:GetServerTimeNow() % 86400))
-	end)
-end
-
-function builders.gifts(b: Frame, data: any)
-	-- Все восемь видны сразу. На телефоне карточка ниже, вещь мельче.
-	local step, y0, px = if big then H / 2 else 238, if big then 50 else 74, if big then 116 else 164
-	for i, gift in Balance.gifts do
-		local x, y = (i - 1) % 4, (i - 1) // 4
-		local id = if gift.kind == "egg" then Eggs.forZone(Zones.indexAt((Env.player:GetAttribute("Best") :: number?) or 0)) else gift.kind
-		local f = card(b, UDim2.new(x / 4, 5, 0, y * step + (if big then 6 else 12)), UDim2.new(1 / 4, -10, 0, step - (if big then 12 else 16)), tint(id))
-		local view = Ui.sticker(f, if id == "coins" then "coin" else id, UDim2.new(0.5, 0, 0, y0), if id == "coins" then UDim2.fromOffset(px * 0.82, px * 0.82) else UDim2.fromOffset(px, px))
-		if id == "coins" then
-			-- Столько же насчитает сервер (Gift.Claim).
-			Ui.tag(f, "+" .. L.num(math.floor(math.max(150, Balance.distanceCoins(data.best) * gift.amount) * data.coinMult)), UDim2.new(1, -8, 0, y0 + (if big then 18 else 24)), 25, Ui.INK, V2(1, 0), 5)
-		elseif gift.amount > 1 then
-			Ui.tag(f, "×" .. gift.amount, UDim2.new(1, -8, 0, y0 + (if big then 18 else 24)), 25, Ui.INK, V2(1, 0), 5)
-		end
-		local get = Ui.button(f, "", UDim2.new(0.5, 0, 1, if big then -12 else -18), UDim2.new(1, -28, 0, if big then 50 else 58), Ui.INK, function()
-			if not giftGot(i) and ask("Gift.Claim", i) then
-				giftDone[i] = true
-				Sound.play("win")
-			end
-		end, { anchor = V2(0.5, 1), px = 27 })
-		local shut = false
-		table.insert(timers, function()
-			local since = Workspace:GetServerTimeNow() - ((Env.player:GetAttribute("Joined") :: number?) or Workspace:GetServerTimeNow())
-			local got = giftGot(i)
-			local ready = since >= gift.at and not got
-			get.label.Text = if got then L.t("claimed") elseif ready then L.t("claim") else L.time(gift.at - since)
-			get.set(if ready then C.green else Ui.INK)
-			view.Rotation = if ready then math.sin(os.clock() * 12) * 6 else -4
-			if got and not shut then
-				shut = true
-				Ui.paint(f, C.slate)
-				view.ImageTransparency = 0.45
-				tick(f, UDim2.new(0.5, 0, 0, y0), if big then 60 else 74)
-			end
-		end)
-	end
-end
-
 -- Есть ли готовая посылка: для отметки на указателе.
 function Windows.giftReady(): boolean
 	local joined = Env.player:GetAttribute("Joined") :: number?
@@ -1239,66 +1167,135 @@ function Windows.loadDaily()
 	end
 end
 
-function builders.daily(b: Frame, _data: any)
-	if not dailyStatus then
-		return
+-- Точки снизу карточки: сколько уже взято. Вместо последней точки главный приз.
+local function dots(f: Instance, y: number, n: number, got: number, prize: string)
+	local gap = if big then 23 else 21
+	local x = -((n - 1) * gap + 24) / 2
+	for i = 1, n - 1 do
+		Ui.panel(f, UDim2.new(0.5, x + (i - 1) * gap, 0, y), UDim2.fromOffset(17, 18), if i <= got then C.yellow else Ui.INK, V2(0, 0.5), "chip")
 	end
-	local track = Config.Daily.track
-	local can = dailyStatus.canClaim == true
-	local today = dailyStatus.rewardIndex
-	local tomorrow = if can then 0 else today % #track + 1
-	-- Шесть дней сеткой, седьмой во всю высоту. Сегодняшний жёлтый и с кнопкой.
-	-- На телефоне лента вбок, начинается с сегодняшнего.
-	local DAY, hold = 236, b
-	if big then
-		local list = Ui.scroll(b, UDim2.new(), UDim2.fromScale(1, 1))
-		list.Name, list.ScrollingDirection, list.AutomaticCanvasSize, list.CanvasSize = "List", Enum.ScrollingDirection.X, Enum.AutomaticSize.None, UDim2.fromOffset(#track * DAY + 210, 0)
-		hold = Ui.box(list, UDim2.new(), UDim2.new(0, #track * DAY + 210, 1, -16))
-		home = V2(math.max(0, (today - 1.4) * DAY), 0)
+	Ui.sticker(f, prize, UDim2.new(0.5, x + (n - 1) * gap + 14, 0, y), UDim2.fromOffset(46, 46))
+end
+
+-- Одно окно на всё, что можно забрать сегодня: награда дня, посылка, три задания. Показано только то, что сейчас.
+function builders.m_today(b: Frame, data: any)
+	local tall = H - (if big then 44 else 50)
+	local y, size, foot = if big then 112 else 158, if big then 138 else 200, if big then 210 else 300
+	local function gift(x: number, color: Color3, name: string): ImageLabel
+		local f = card(b, UDim2.new(x, 5, 0, 8), UDim2.new(0.25, -12, 0, tall), color, UDim2.new(0.5, 0, 0, y))
+		Ui.text(f, name, UDim2.fromOffset(10, 8), UDim2.new(1, -20, 0, 36), Ui.fitpx(name, W / 4 - 40, 27, true))
+		return f
 	end
-	for i, reward in track do
-		local wide = i == 7
-		local got = (i < today or (i == today and not can)) and i ~= tomorrow
-		local now = i == today and can
-		local rows = if reward.rewards then reward.rewards else { reward }
-		local f = card(hold, if big then UDim2.fromOffset((i - 1) * DAY + 6, 12) elseif wide then UDim2.new(0.75, 5, 0, 10) else UDim2.new((i - 1) % 3 / 4, 5, 0, 10 + (i - 1) // 3 * 236), if big then UDim2.new(0, if wide then DAY + 196 else DAY - 10, 1, -18) else UDim2.new(1 / 4, -10, 0, if wide then 460 else 224), if now then C.yellow elseif got then C.slate elseif wide then C.red else tint(rows[1].item), if wide then UDim2.fromScale(0.5, 0.3) else nil)
+	local function claim(f: Instance, act: () -> ()): Ui.Button
+		return Ui.button(f, L.t("claim"), UDim2.new(0.5, 0, 1, -14), UDim2.new(1, -28, 0, if big then 60 else 66), C.green, act, { anchor = V2(0.5, 1), px = 29 })
+	end
+
+	-- Награда дня.
+	local days = Config.Daily.track
+	local f = gift(0, C.orange, L.t("t_daily"))
+	if dailyStatus then
+		local can, day = dailyStatus.canClaim == true, dailyStatus.rewardIndex
+		local at = if can then day else day % #days + 1
+		local prize = days[at]
+		local rows = if prize.rewards then prize.rewards else { prize }
 		for k, r in rows do
-			local y = if wide then 138 + (k - 1) * 206 elseif now then 88 else 104
-			local size = if wide and k == 1 then 210 else 156
-			local x = 0.5
-			if big then -- оба приза последнего дня рядом
-				x, y, size = if wide then k * 0.5 - 0.25 else 0.5, if now then 112 else 134, if now then 190 else 210
-			end
-			local view = Ui.sticker(f, r.item, UDim2.new(x, 0, 0, y), UDim2.fromOffset(size, size))
-			view.ImageTransparency = if got then 0.45 else 0
+			local px = if #rows > 1 then size * 0.72 else size
+			local x = if #rows > 1 then k * 0.46 - 0.19 else 0.5
+			Ui.sticker(f, r.item, UDim2.new(x, 0, 0, y), UDim2.fromOffset(px, px)).ImageTransparency = if can then 0 else 0.35
 			if r.count > 1 then
-				Ui.tag(f, "×" .. r.count, UDim2.new(if wide then x + 0.25 else 1, -8, 0, y + (if big then 40 else 14)), 25, Ui.INK, V2(1, 0), 5)
-			end
-			if big and wide then
-				Ui.text(f, L.item(r.item), UDim2.new(x - 0.25, 10, 1, -92), UDim2.new(0.5, -20, 0, 32), Ui.fitpx(L.item(r.item), 180, 23, true))
-			elseif wide and k < #rows then -- имя последнего приза стоит внизу карточки
-				Ui.text(f, L.item(r.item), UDim2.fromOffset(10, 236), UDim2.new(1, -20, 0, 32), Ui.fitpx(L.item(r.item), 180, 22, true))
+				Ui.tag(f, "×" .. r.count, UDim2.new(x, size * 0.2, 0, y + size * 0.2), 27, Ui.INK, nil, -5)
 			end
 		end
-		if got then
-			tick(f, UDim2.new(0.5, 0, 0, if big then 134 elseif wide then 200 else 104), 76)
-		end
-		Ui.tag(f, L.t(if i == tomorrow then "tomorrow" else "day", i), UDim2.fromOffset(-6, 0), 23, if now then C.red else Ui.INK, nil, -4)
-		if now then
-			Ui.button(f, L.t("claim"), UDim2.new(0.5, 0, 1, -16), UDim2.new(1, -24, 0, 56), C.green, function()
+		local last = days[#days]
+		dots(f, foot, #days, if can then day - 1 elseif at == 1 then 0 else day, (if last.rewards then last.rewards[#last.rewards] else last).item)
+		if can then
+			claim(f, function()
 				if ask("Daily.Claim") then
 					Sound.play("win")
 					Windows.loadDaily()
 					refresh()
 				end
-			end, { anchor = V2(0.5, 1), px = 27 })
+			end)
 		else
-			local name = L.item(rows[#rows].item)
-			if not (big and wide) then
-				Ui.text(f, name, UDim2.new(0, 10, 1, if big then -62 else -50), UDim2.new(1, -20, 0, 32), Ui.fitpx(name, 180, if big then 25 else 22, true))
-			end
+			tile(f, L.t("tomorrow"), UDim2.new(0.5, 0, 1, -14), UDim2.new(1, -28, 0, if big then 58 else 64), 27)
 		end
 	end
+
+	-- Посылка за время в игре: следующая по очереди.
+	local list = Balance.gifts
+	local function kind(g: any): string
+		return if g.kind == "egg" then Eggs.forZone(Zones.indexAt((Env.player:GetAttribute("Best") :: number?) or 0)) else g.kind
+	end
+	local now = 1
+	while now <= #list and giftGot(now) do
+		now += 1
+	end
+	f = gift(0.25, C.blue, L.t("t_gift"))
+	local g = list[math.min(now, #list)]
+	local id = kind(g)
+	local view = Ui.sticker(f, if id == "coins" then "coin" else id, UDim2.new(0.5, 0, 0, y), UDim2.fromOffset(size * (if id == "coins" then 0.84 else 1), size * (if id == "coins" then 0.84 else 1)))
+	dots(f, foot, #list, now - 1, kind(list[#list]))
+	if now > #list then
+		view.ImageTransparency = 0.45
+		tick(f, UDim2.new(0.5, 0, 0, y), 84)
+		tile(f, L.t("claimed"), UDim2.new(0.5, 0, 1, -14), UDim2.new(1, -28, 0, if big then 58 else 64), 27)
+	else
+		if id == "coins" then
+			-- Столько же насчитает сервер (Gift.Claim).
+			Ui.tag(f, "+" .. L.num(math.floor(math.max(150, Balance.distanceCoins(data.best) * g.amount) * data.coinMult)), UDim2.new(0.5, 0, 0, y + size * 0.27), 27, Ui.INK, V2(0.5, 0), -3)
+		elseif g.amount > 1 then
+			Ui.tag(f, "×" .. g.amount, UDim2.new(0.5, size * 0.2, 0, y + size * 0.2), 27, Ui.INK, nil, -5)
+		end
+		local get = claim(f, function()
+			if not giftGot(now) and ask("Gift.Claim", now) then
+				giftDone[now] = true
+				Sound.play("win")
+				refresh()
+			end
+		end)
+		get.frame.Name = "Gift"
+		table.insert(timers, function()
+			local since = Workspace:GetServerTimeNow() - ((Env.player:GetAttribute("Joined") :: number?) or Workspace:GetServerTimeNow())
+			local ready = since >= g.at
+			get.label.Text = if ready then L.t("claim") else L.time(g.at - since)
+			get.set(if ready then C.green else Ui.INK)
+			view.Rotation = if ready then math.sin(os.clock() * 12) * 6 else -4
+		end)
+	end
+
+	-- Задания.
+	local step = (tall + 10) / 3
+	for i, q in data.quests do
+		local def = QuestPool.byId[q.id]
+		local item = Eggs.fit(def.reward.item, Zones.indexAt(data.best))
+		local h = step - 10
+		local row = card(b, UDim2.new(0.5, 5, 0, 8 + (i - 1) * step), UDim2.new(0.5, -10, 0, h), if q.claimed then C.slate else tint(item), UDim2.new(0, 62, 0.5, -3))
+		local pic = Ui.sticker(row, item, UDim2.new(0, 62, 0.5, -3), UDim2.fromOffset(h * 1.02, h * 1.02))
+		if def.reward.count > 1 then
+			Ui.tag(row, "×" .. def.reward.count, UDim2.new(0, 74, 0.5, 6), 25, Ui.INK, nil, -5)
+		end
+		local done = q.have >= q.goal or q.claimed
+		local text = Ui.text(row, L.name(def), UDim2.fromOffset(126, if done then 0 else 8), UDim2.new(1, if done then -306 else -146, if done then 1 else 0, if done then -6 else h * 0.46), 26, { align = LEFT, wrap = true })
+		text.TextSize = if Ui.wide(text.Text, 26) > (W / 2 - 156) * (if done then 1.1 else 1.7) then 22 else 26
+		if q.claimed then
+			pic.ImageTransparency = 0.45
+			tick(row, UDim2.new(1, -92, 0.5, -3), 54)
+		elseif done then
+			Ui.button(row, L.t("claim"), UDim2.new(1, -14, 0.5, -3), UDim2.fromOffset(156, 62), C.green, function()
+				if ask("Quest.Claim", i) then
+					Sound.play("win")
+				end
+			end, { anchor = V2(1, 0.5), px = Ui.fitpx(L.t("claim"), 130, 28, true) })
+		else
+			local bed, fill = Ui.bar(row, UDim2.new(0, 126, 1, -18), UDim2.new(1, -146, 0, if big then 34 else 40), C.yellow, V2(0, 1))
+			fill.Size = UDim2.fromScale(math.clamp(q.have / q.goal, 0.03, 1), 1)
+			Ui.text(bed, L.t("of", L.num(q.have), L.num(q.goal)), UDim2.new(), UDim2.fromScale(1, 1), 24)
+		end
+	end
+	local left = Ui.text(b, "", UDim2.new(0.5, 5, 1, -30), UDim2.new(0.5, -10, 0, 30), 22)
+	table.insert(timers, function()
+		left.Text = L.t("quests_new", L.time(86400 - Workspace:GetServerTimeNow() % 86400))
+	end)
 end
 
 ---------------------------------------------------------------------------
@@ -1835,12 +1832,13 @@ end
 -- Рамка окна: шапка цвета своей кнопки меню, наклейка, крупное название. Соседние окна справа вкладками.
 local TAB: { [string]: string } = {
 	pets = "storm_wolf.normal", nests = "nest", index = "leaf_pangolin.normal", garage = "sled_husky", upgrades = "mill_2", rebirth = "tuft", tracks = "w_pine", trade = "stall", top = "podium",
-	quests = "treat", gifts = "chest", daily = "campfire", shop = "potion_luck", potions = "potion_speed",
+	m_today = "treat", shop = "potion_luck", potions = "potion_speed",
 }
 -- Окно, которое строит другой модуль: шапка, крестик и правила те же.
 local own: { [string]: any } = {
 	potions = { color = C.violet, body = C.cyan, tabs = { "potions" } },
-	tracks = { color = C.leaf, body = C.cyan, tabs = { "tracks" } }, -- только миры: их зовёт «Старт», соседних окон в шапке нет
+	tracks = { color = C.leaf, body = C.cyan, tabs = { "tracks" } }, -- его зовёт «Старт»
+	top = { color = C.pink, body = C.violet, tabs = { "top" } }, -- его зовёт доска в лагере
 }
 function Windows.add(name: string, pic: string, color: Color3, back: Color3, run: (Frame, any) -> ())
 	TAB[name], own[name], builders[name] = pic, { color = color, body = back, tabs = { name } }, run
@@ -1876,9 +1874,9 @@ local function build(name: string)
 	else
 		Ui.pic(f, "gear", UDim2.fromOffset(if big then 58 else 68, 38), UDim2.fromOffset(px * 0.7, px * 0.7), nil, V2(0.5, 0.5))
 	end
-	-- Вкладки прижаты к крестику, название берёт остальное место.
+	-- Вкладки только у питомцев: у яиц и коллекции нет ни своей кнопки, ни своего места в лагере.
 	local x, left = w - (if big then 84 else 74), if big then 112 else 146
-	for i = #sign.tabs, 1, -1 do
+	for i = if name == "pets" then #sign.tabs else 0, 1, -1 do
 		local tab = sign.tabs[i]
 		if tab ~= name then
 			local text = L.t(tab)
@@ -1931,10 +1929,10 @@ function Windows.open(name: string, stay: boolean?)
 	current, Hud.window = name, name
 	Hud.quiet(true)
 	Windows.rebuild()
-	if name == "daily" then
+	if name == "m_today" then
 		task.spawn(function()
 			Windows.loadDaily()
-			if current == "daily" then
+			if current == "m_today" then
 				refresh()
 			end
 		end)

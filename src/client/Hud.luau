@@ -37,12 +37,12 @@ local Hud = {
 	training = false, -- идёт тренировка зверя: заезд, окна и круги лагеря ждут
 	snow_ = nil :: (() -> ())?, -- кнопка снежка, ставит Snow
 	world = nil :: number?, -- из какого мира был последний заезд, если его выбирали
-	-- Стрелки указателя. Внутри окна это вкладки.
+	-- Кнопки слева. tabs: чьи это окна, нажатие открывает первое. marks: о чём отметка на кнопке, если не о самих окнах.
 	SIGNS = {
 		{ id = "m_pets", tabs = { "pets", "nests", "index" }, pic = "storm_wolf.normal", color = Ui.C.red, body = Ui.C.cyan },
 		{ id = "m_up", tabs = { "upgrades", "garage", "trade" }, pic = "sled_husky", color = Ui.C.orange, body = Ui.C.blue },
 		{ id = "m_rebirth", tabs = { "rebirth" }, pic = "tuft", color = Ui.C.leaf, body = Color3.fromHex("2BC7C0") },
-		{ id = "m_today", tabs = { "quests", "gifts", "daily", "top" }, pic = "treat", color = Ui.C.pink, body = Ui.C.violet },
+		{ id = "m_today", tabs = { "m_today" }, marks = { "quests", "gifts", "daily" }, pic = "treat", color = Ui.C.pink, body = Ui.C.violet },
 		{ id = "shop", tabs = { "shop" }, pic = "potion_luck", color = Ui.C.violet, body = Ui.C.pink },
 		{ id = "settings", tabs = { "settings" }, pic = "gear", color = Ui.C.slate, body = Ui.C.blue },
 	},
@@ -774,7 +774,7 @@ local function showMarks()
 	local all = 0
 	for i, sign in Hud.SIGNS do
 		local n = 0
-		for _, tab in sign.tabs do
+		for _, tab in (sign :: any).marks or sign.tabs do
 			n += if Hud.marks[tab] then 1 else 0
 		end
 		local mark = refs["sign" .. i]
