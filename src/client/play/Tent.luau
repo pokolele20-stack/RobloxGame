@@ -369,6 +369,7 @@ local function perch(k: any, den: boolean): any?
 		return k:sag(now)
 	end
 	-- Скачет на макушке и крутится флюгером, пока есть время.
+	local late = k.full < 6 and k.body.tail - k.body.nose > (if den then 1 else 2.5) -- хвост длинный, прыгать вниз далеко, а дело короткое: слезает задом, без разворота
 	local highs = if k.kind == "hop" then { 1.6, 2.4 } else { 0.9 }
 	local due = on
 	for _, q in highs do
@@ -380,7 +381,7 @@ local function perch(k: any, den: boolean): any?
 		due += 0.22 + Acts.time(q)
 	end
 	table.insert(highs, 0.5)
-	local away = k:away()
+	local away = if late then 0 else k:away()
 	local last = k:bounce(highs, 0.8, away + (if #highs > 3 then 2 * pi * (if away < 0 then -1 else 1) else 0))
 	table.insert(o.body.layers, function(now: number): (CFrame, Vector3)
 		local s = k:sag(now) / top

@@ -247,6 +247,14 @@ local function slant(k: any)
 	if not first then
 		return
 	end
+	while last > first and last < #k.stops do -- последний шаг почти дома: он уже дом, иначе разворот уносит его вбок и домой скачком
+		local s = k.stops[last]
+		if abs(s[2]) + abs(s[3]) > 1.2 or abs(s.yaw or 0) > 0.05 then
+			break
+		end
+		table.remove(k.stops, last)
+		last -= 1
+	end
 	local c = k:at(0, 0, 0)
 	local pivot, near = V3(c.X, 0, c.Z), nil :: any
 	for i = first, last do
@@ -519,6 +527,9 @@ function Bow.done(k: any): any
 	encore(k)
 	coda(k)
 	Bow.fit(k)
+	for i = 2, #k.stops do -- остановки строго по времени: ноль между ними даёт NaN во всей позе
+		k.stops[i][1] = max(k.stops[i][1], k.stops[i - 1][1] + 0.02)
+	end
 	return k:done()
 end
 return Bow
