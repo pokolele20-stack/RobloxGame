@@ -41,6 +41,12 @@ for s in sorted(pets):
         for key, pats in (('arm', (rf'Arm{side}\d', rf'Claw{side}\d') + ((rf'LegF{side}\d',) if s == 'candy_hippocampus' else ())), ('fin', (rf'FinA{side}\d', rf'Fin{side}\d', rf'FinA{side}', rf'WingF{side}\d', rf'Wing{side}\d', rf'FinB{side}\d')), ('horn', (rf'Horn{side}',))):
             pat = next((x for x in pats if any(re.fullmatch(x, y) for y in names)), None)
             if pat: end(key + side, pat, 0)
+        if f'fin{side}' in out and of(re.escape(out[f'fin{side}'][0])).any(): # нижний край того же крыла: им оно ложится на снег
+            bone = out[f'fin{side}'][0]; q = p[of(re.escape(bone))]
+            had = [out[f'fin{side}'][1]]
+            for d in ((0, -1, .3), (1, -.5, .2), (1, .2, .2), (1, .6, .8), (1, .6, -.5)):
+                v = q[(q @ (np.array(d) * (1 if side == 'R' else -1, 1, 1))).argmax()] - home[names.index(bone)]
+                if min(np.linalg.norm(v - x) for x in had) > 0.02 * tall: had.append(v); out[f'hem{side}{len(had) - 1}'] = (bone, v)
         for letter in 'ABCD': end(f'tent{letter}{side}', rf'Tent{letter}{side}\d?', 0)
     body = of('Body|Chest|Mantle|Hump|Spine1'); q = p[body]; c = q[np.abs(q[:, 0]) < 0.3 * np.abs(q[:, 0]).max()]
     if not len(c): c = q

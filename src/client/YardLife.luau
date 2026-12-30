@@ -1830,6 +1830,10 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 		local k = 1 - ease(rest.t / REST)
 		local a: any = act
 		a.fade.k = k
+		-- Одна поза перетекает в другую: в оборванной уже есть покой этого вида, вторым слоем он ложиться не должен.
+		for name, v in raw do
+			raw[name] = v * (1 - k)
+		end
 		for name, v in rest.raw or {} do
 			raw[name] = (raw[name] or Vector3.zero) + v * k
 		end

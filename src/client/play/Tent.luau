@@ -143,7 +143,7 @@ local function home(k: any, den: boolean): Home
 		for i = 0, 2 do
 			Touch.burst(k, at + 0.07 * i, V3(c.X + 1.3 * (i - 1), 6.4 - 1.2 * i, z - 0.3 + 0.5 * i), "snow", 5, 1.2)
 		end
-		k:cue(at + 0.1, "leaves", 0.4)
+		k:cue(at + 0.1, "toss", 0.5)
 	end
 	k.floor = function(): number
 		return 0
@@ -1010,6 +1010,15 @@ local function rest(k: any): any?
 	-- Хобот и руки гладят по макушке, у остальных ложится подбородок.
 	local tool = if k:has("trunk") then "trunk" elseif k:has("armR") and k.kind ~= "low" and k.kind ~= "hop" and k.s ~= "candy_hippocampus" and k.s ~= "yeti_king" then "armR" elseif k.kind == "tent" then "tentAR" else "chin"
 	local pat = tool ~= "chin"
+	if tool == "chin" then -- борода, гребни и бивни ложатся первыми
+		local chin, low = k:tip("chin"), 0
+		for _, q in Touch.home(k, { "Leg", "Body", "Tail", "Chest", "Wing", "Arm", "Fin" }) do
+			if abs(q.X) < 2.5 and abs(q.Z - chin.Z) < 0.16 * h then
+				low = max(low, chin.Y - q.Y)
+			end
+		end
+		goal += V3(0, 0.7 * min(low, 3.5), 0)
+	end
 	local up = if k.air then max(0, 10.6 - k:now(if pat then "brow" else "chin").Y) else 0
 	local x, z = Acts.stand(k, tool, if up > 0 then V3(goal.X, k:now(tool).Y, goal.Z) else goal, 0, if up > 0 then 1 else 9.6, 0.92)
 	z = max(z, c.Z + outside(k, WALL, up, { "Head", "Jaw", "Trunk", "Tusk", "Horn", "Arm", "Whisk", "Beard", "Tent" }))
