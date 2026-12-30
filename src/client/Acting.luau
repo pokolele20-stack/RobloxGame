@@ -21,6 +21,8 @@ export type State = {
 	sag: number?, soft: boolean?, -- двор: ходьба, бег и прыжок сменяются на ходу, лапа переходит из одного в другое без щелчка
 	free: boolean?, crawl: number, whip: number, curl: number, reach: number, drag: boolean, lead: Vector3?,
 	onFoot: ((string, Vector3, number) -> ())?, -- лапа встала: имя, место на помосте, сила
+	since: number?, mark: any, -- с какой секунды t считаны ключи (0, если не сказано) и на котором остановились
+	peak: number?, crest: number?, -- выше peak опоры нет нигде (Play.Scene), crest то же от ног зверя
 	ground: ((x: number, z: number) -> number)?, -- высота опоры в точке помоста, когда он не ровный: верх вещи. Лапа встаёт на неё, брюхо и хвост в неё не уходят
 	under: { [string]: number }, over: ((x: number, z: number) -> number)?, -- то же от уровня тела, под каждой лапой и в точке зверя, считает pose
 	keep: any, -- прошлый довод касаний (Reach.Keep)
@@ -303,43 +305,67 @@ local function glide(keys: { Key }, i: number, u: number, w: number, read: (Key)
 end
 Acting.glide = glide
 
+-- То же для одного канала по имени (часть его: up, back или tilt лапы) без замыканий: в кадре таких десятки.
+local function value(key: Key, name: string, part: number): number
+	local v: any = key[2][name]
+	return if not v then 0 elseif part > 0 then v[part] or 0 else v
+end
+local function slant(keys: { Key }, k: number, name: string, part: number): number
+	local p, q, r = keys[k - 1], keys[k], keys[k + 1]
+	if not p or not r then
+		return 0
+	end
+	local v = value(q, name, part)
+	local one, two = (v - value(p, name, part)) / (q[1] - p[1]), (value(r, name, part) - v) / (r[1] - q[1])
+	return if one * two <= 0 then 0 else 2 * one * two / (one + two)
+end
+local function channel(keys: { Key }, i: number, u: number, w: number, name: string, part: number): number
+	local va = value(keys[i], name, part)
+	if w <= 0 then
+		return va
+	end
+	local vb = value(keys[i + 1], name, part)
+	local ma, mb = slant(keys, i, name, part) * w, slant(keys, i + 1, name, part) * w
+	local u2 = u * u
+	local u3 = u2 * u
+	return (2 * u3 - 3 * u2 + 1) * va + (u3 - 2 * u2 + u) * ma + (3 * u2 - 2 * u3) * vb + (u3 - u2) * mb
+end
+
 local function read(a: State, p: { [string]: number }, foot: (string, number, number, number) -> ())
-	local keys, t = a.keys, a.t
+	local keys, t = a.keys, a.t - (a.since or 0)
 	local n = #keys
 	if n == 0 or t < keys[1][1] then
 		return
 	end
-	local i = 1
+	local mark: any = a.mark -- с прошлого кадра ключ тот же или следующий
+	local i = if mark and mark.keys == keys and mark.i <= n and keys[mark.i][1] <= t then mark.i else 1
 	while i < n and keys[i + 1][1] <= t do
 		i += 1
 	end
+	if mark then
+		mark.keys, mark.i = keys, i
+	else
+		a.mark = { keys = keys, i = i }
+	end
 	local now, next = keys[i], keys[min(n, i + 1)]
 	local w = next[1] - now[1]
-	local names = {}
-	for name in now[2] do
-		names[name] = true
-	end
-	for name in next[2] do
-		names[name] = true
-	end
-	for name in names do
+	local u = if w > 0 then (t - now[1]) / w else 0
+	local function put(name: string)
 		if FEET[name] then
-			local v = { 0, 0, 0 }
-			for k = 1, 3 do
-				local function one(key: Key): number
-					local f = key[2][name]
-					return if f then f[k] or 0 else 0
-				end
-				v[k] = if w > 0 then glide(keys, i, (t - now[1]) / w, w, one) else one(now)
-			end
-			if v[1] > 0.015 then
-				foot(name, v[1], v[2], v[3])
+			local up = channel(keys, i, u, w, name, 1)
+			if up > 0.015 then
+				foot(name, up, channel(keys, i, u, w, name, 2), channel(keys, i, u, w, name, 3))
 			end
 		else
-			local function one(key: Key): number
-				return key[2][name] or 0
-			end
-			p[name] = (p[name] or 0) + (if w > 0 then glide(keys, i, (t - now[1]) / w, w, one) else one(now))
+			p[name] = (p[name] or 0) + channel(keys, i, u, w, name, 0)
+		end
+	end
+	for name in now[2] do
+		put(name)
+	end
+	for name in next[2] do
+		if now[2][name] == nil then
+			put(name)
 		end
 	end
 end
@@ -504,6 +530,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 	local function over(p: Vector3): number
 		return if ground then ground(p.X, p.Z) - level else 0
 	end
+	a.crest = if ground and a.peak then a.peak - level else nil
 	a.over = if ground then function(x: number, z: number): number
 		return over(flat * V3(x, 0, z))
 	end else nil

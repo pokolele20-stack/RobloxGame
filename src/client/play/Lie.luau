@@ -52,7 +52,7 @@ function Lie.perch(k: any, a: number, b: number, c: number, d: number, high: num
 			local p = here * V3(1.05 * l.a.X, 0, l.a.Z - 0.1 * k.len)
 			return V3(p.X, k:top(p.X, p.Z), p.Z)
 		end
-		local p = out(k, l, t, body, V3(l.side * 0.35, 0, -1), 0.8)
+		local p = out(k, l, t, body, V3(l.side * 0.35, 0, -1), if k.big then 0.96 else 0.8)
 		return if p.Y > high - 0.3 then V3(p.X, hip.Y - 0.5 * k.len, p.Z) else p
 	end, function(l: any): number
 		return if l.front and #k.legs > 2 then 0 else -0.4

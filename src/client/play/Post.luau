@@ -642,7 +642,7 @@ local function hands(k: any): any
 	local t = k:notice(true)
 	local high = clamp(k:tip("armR").Y * 1.3, 4, 6.3)
 	local x, z = Bow.stand(k, "armR", V3(c.X, high, c.Z + R), 0, 0.9)
-	z = min(z, c.Z + R + 0.8 * k.body.front)
+	z = min(z, c.Z + R + 0.8 * k.body.nose)
 	local on = k:go(t - 0.2, c.X, z, 0, 0.9) + 0.2
 	local list = {}
 	local pace = 0.3 + 0.008 * k.h

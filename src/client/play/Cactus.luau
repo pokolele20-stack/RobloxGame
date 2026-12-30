@@ -555,8 +555,8 @@ end
 -- Выросшему кактус вынимает занозу: ткнулся носом, взвыл, на носу иголка. Кактус вытянулся, ухватился... раз, два, ЧПОК! Облегчение.
 local function splinter(k: any, b: any): any
 	local t = 0.5 * Craft.notice(k)
-	local snout = if k:has("trunk") then "trunk" else "nose"
-	local m = Craft.bump(k, t, { y = if snout == "trunk" then 2.4 else 3.6, top = 6, ways = { if k.s == "toxic_angler" then "chin" else snout }, hold = 0.06, depth = -0.15, soft = 0.3 })
+	local snout = if k:has("trunk") then "trunk" elseif k.s == "toxic_angler" then "chin" else "nose"
+	local m = Craft.bump(k, t, { y = if snout == "trunk" then 2.4 else 3.6, top = 6, ways = { snout }, hold = 0.06, depth = -0.15, soft = 0.3 })
 	local c = k:at(0, 0, 0)
 	local turn = m.hit + 0.5
 	local grab = V3(0, 5.6, c.Z + 3.6)
@@ -594,6 +594,13 @@ local function splinter(k: any, b: any): any
 		return p, p + V3(0.25, 1, 0).Unit * long
 	end)
 	k:pose(turn + 0.05, turn + 0.25, h - 0.3, h, { ears = -0.8, shut = 0.4, head = 0.04, tilt = 0.08 * k.dir }) -- мамочки
+	if k.s == "toxic_angler" then -- удочка за спину, иначе приманка висит перед кактусом
+		k:raw(function(now: number, out: { [string]: Vector3 })
+			local back = hill(now, h - 0.9, h - 0.3, pop + 0.3, pop + 1)
+			out.Rod1 = (out.Rod1 or V3(0, 0, 0)) + V3(0.95 * back, 0, 0)
+			out.Rod2 = (out.Rod2 or V3(0, 0, 0)) + V3(0.5 * back, 0, 0)
+		end)
+	end
 	Craft.lay(k, plan.point, plan, h - 0.45, h, pop - 0.02, pop + 0.2, grab, 1.1)
 	k:pose(pull, pull + 0.15, pop - 0.05, pop + 0.03, { shut = 1, ears = -1, tail = -0.3 })
 	k:curve(pull, pop, "neck", function(now: number): number

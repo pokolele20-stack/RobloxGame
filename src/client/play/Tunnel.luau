@@ -427,7 +427,7 @@ local function ride(k: any): any?
 	local wide = min(1, 1.9 / max(0.5, k.foot.wide))
 	k:tuck(t, t + k.body.sink, 999, 1000, wide)
 	k.floor = function(px: number, pz: number): number
-		local q = k.thing:Inverse() * (k.info.spot:Inverse() * V3(px, 0, pz))
+		local q = k.into * V3(px, 0, pz)
 		return if abs(q.X) < 2.6 and abs(q.Z) < 6.4 then TOP else 0
 	end
 	local on = k:leap(t, p.X, p.Z, TOP, 1.6 + 0.08 * h, along)
