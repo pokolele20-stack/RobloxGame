@@ -224,6 +224,15 @@ local function sit(k: any, o: any, a: number, long: number, to: Vector3?): (numb
 	else
 		local up = c + (if k.big then 0.55 else 0.4)
 		Lie.perch(k, a, down, c, up, high, if k.big then 1e9 else 1.6)
+		if k.s == "prism_mantis" then -- его ноги сами до опоры не гнутся: разводит их и поднимает, иначе кончики уходят в снег
+			k:raw(function(now: number, own: { [string]: Vector3 })
+				local w = hill(now, a, down - 0.1, c, up)
+				for name, much in { LegB = 1, LegC = 1.2 } do
+					own[name .. "L1"] = V3(0, 0, -much * w)
+					own[name .. "R1"] = V3(0, 0, much * w)
+				end
+			end)
+		end
 		if k.big then -- садится и встаёт дугой: длинным задним ногам нужно место, иначе колени и ступни уходят под снег
 			local before = k.over
 			k.over = function(t: number, p: any)
@@ -231,7 +240,7 @@ local function sit(k: any, o: any, a: number, long: number, to: Vector3?): (numb
 					before(t, p)
 				end
 				local w = hill(t, a, down, c, up)
-				p.at += V3(0, 4 * w * (1 - w) * (if t < c then 0.09 else 0.1) * k.h, 0)
+				p.at += V3(0, 4 * w * (1 - w) * (if t >= c then 0.1 elseif #k.legs > 4 then 0.09 else 0.03) * k.h, 0)
 			end
 		end
 		k:pose(a, down, c, up - 0.05, { tail = if k.big then -0.8 else 0.9, ears = 0.3, spread = if k.big then 1.3 else 0 })
