@@ -366,6 +366,8 @@ local function sleeper(k: any): any
 	local free
 	if slow then -- пятится, оглядываясь
 		free = k:climb(stand, 0, 0, 0, 0, 1.4)
+		o.hit(stand + 0.45 * (free - stand), 0.12, 8)
+		k:cue(stand + 0.75 * (free - stand), "thud", 0.4)
 		k:look(stand, "owner", 0.8)
 	else
 		free = k:descend(stand, 1.2 + 0.05 * k.h)
@@ -693,11 +695,14 @@ end
 
 return {
 	nest = Bow.hurry(function(k: any): any
+		k.hint = { cue = "voice", power = 0.4, at = k:at(0, 1.2, 0), kind = "straw", count = 6, move = function(u: number, node: string): (CFrame, Vector3?) -- ветер шевельнул солому
+			local s = sin(16 * u) * (1 - u) ^ 2
+			return A(0, 0, 0.05 * s), if node == "Head" then nil else V3(1 + 0.05 * s, 1 - 0.09 * s, 1 + 0.05 * s)
+		end }
 		k.more = function(a: number, z: number) -- солома в шерсти
 			Acts.shed(k, a, z, "straw", 7)
 		end
-		k.lead = min(k.lead, 0.25)
-		k.long = k.full - k.lead
+		k:early(0.25)
 		if k.fan then
 			return wedge(k) or ring(k)
 		end

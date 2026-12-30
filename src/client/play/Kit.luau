@@ -86,27 +86,65 @@ export type K = {
 	
 	dip: ((number, number, number) -> number)?, floor: ((x: number, z: number) -> number)?, draw: number?, [string]: any,
 }
--- Поместится ли тело в точке сцены (yaw влево от взгляда), не задев других вещей и зверей за всё дело. Своя вещь не считается.
-function Kit.free(info: any, x: number, z: number, yaw: number?): boolean
-	local at = info.spot * CF(x, 0, z) * A(0, yaw or 0, 0)
-	local look, others = at.LookVector, {}
-	local w = math.atan2(-look.X, -look.Z)
+-- Сцену строят по кусочкам, пока зверь идёт к вещи (Play.work): здесь стройка отдаёт кадр, если её время в нём вышло. Во всех длинных местах сборки.
+local due: number? = nil
+function Kit.breathe()
+	if due and os.clock() > due then
+		due = nil
+		coroutine.yield()
+	end
+end
+-- Построить ещё кусочек, до секунды till (os.clock).
+function Kit.slice(co: thread, till: number)
+	due = till
+	local ok, why = coroutine.resume(co)
+	due = nil
+	if not ok then
+		warn(`Play: {why}`)
+	end
+end
+Walk.rest = Kit.breathe
+-- Карта двора без своей вещи и где в это время ходят остальные: считаются один раз на дело.
+type Clear = { field: any, walks: { { any } } }
+local function clear(info: any): Clear
+	local others = {}
 	for _, t in info.yard.list do
 		if t ~= info.thing then
 			table.insert(others, t)
 		end
 	end
-	if not Walk.fits(Walk.field(Walk.boxes(others)), info.body, at.X, at.Z, w, 0.1) then
-		return false
-	end
+	local out: Clear = { field = Walk.field(Walk.boxes(others)), walks = {} }
 	for _, k in info.yard.tracks or {} do
 		if k.role ~= info.pet.role then
+			local was: { any }? = nil
 			for t = info.from, info.to, 0.25 do
-				local a, b, c = Walk.place(k, t)
-				if Walk.here(k, t) and Walk.touch(info.body, at.X, at.Z, w, k.body, a, b, c, 0.1) then
-					return false
+				if Walk.here(k, t) then
+					local a, b, c = Walk.place(k, t)
+					if not was or was[2] ~= a or was[3] ~= b or was[4] ~= c then -- стоит: второй раз мерить нечего
+						was = { k.body, a, b, c }
+						table.insert(out.walks, was :: { any })
+					end
 				end
 			end
+			Kit.breathe()
+		end
+	end
+	return out
+end
+-- Поместится ли тело в точке сцены (yaw влево от взгляда), не задев других вещей и зверей за всё дело. Своя вещь не считается.
+function Kit.free(info: any, x: number, z: number, yaw: number?): boolean
+	Kit.breathe()
+	local at = info.spot * CF(x, 0, z) * A(0, yaw or 0, 0)
+	local look = at.LookVector
+	local w = math.atan2(-look.X, -look.Z)
+	local own: Clear = info.clear or clear(info)
+	info.clear = own
+	if not Walk.fits(own.field, info.body, at.X, at.Z, w, 0.1) then
+		return false
+	end
+	for _, q in own.walks do
+		if Walk.touch(info.body, at.X, at.Z, w, q[1], q[2], q[3], q[4], 0.1) then
+			return false
 		end
 	end
 	return true
@@ -150,6 +188,11 @@ end
 -- Свой счётчик случайных: у всех экранов один. n: какой бросок.
 function K:dice(n: number): number
 	return (self.seed * 7919 + n * 104729) % 9973 / 9973
+end
+-- Присматривается не дольше most: лишнее время уходит в дело. Не раньше, чем сцену достроят (info.wait).
+function K:early(most: number)
+	self.lead = min(self.lead, max(most, self.info.wait or 0))
+	self.long = self.full - self.lead
 end
 -- Точка вещи (её оси) в осях сцены.
 function K:at(x: number, y: number, z: number): Vector3
@@ -819,6 +862,16 @@ function K:done(): any
 			table.insert(face, { self.rig.index[p[1]], V3(p[2], p[3], p[4]) * self.rig.scale })
 		end
 	end
+	-- Прогиб вещи спрашивают в кадре десятки раз на одну и ту же секунду.
+	if rawget(self :: any, "sag") == nil then
+		local when, much = -1e9, 0
+		self.sag = function(_: any, t: number): number
+			if t ~= when then
+				when, much = t, K.sag(self, t)
+			end
+			return much
+		end
+	end
 	local before: number? = nil
 	local function step(t: number, _: number)
 		for _, q in snows do
@@ -845,10 +898,12 @@ function K:done(): any
 		end
 		act.aims, act.face = if #aims > 0 then aims else nil, face
 		local grip: { [string]: { any } }? = nil
+		local stood: CFrame? = nil -- место тела в этот кадр, одно на все лапы
 		for name, list in paws do
 			for _, q in list do
 				if t > q.from and t <= q.to then
-					local here = path(t).at
+					local here = stood or path(t).at
+					stood = here
 					local rest = here * V3(q.l.a.X, 0, q.l.a.Z)
 					local was: { any }, next: { any }? = { q.from, rest, 0 }, nil
 					for _, p in q.points do
@@ -903,6 +958,7 @@ function K:done(): any
 		q[1] = q[1] / rate + lead
 	end
 	return {
+		peak = if thing and not floor and not self.line then Tops.peak(thing.id) + (if self.dip then 1.5 else 0) else nil,
 		moves = self.moves, keys = keys, look = self.looks, cues = self.cuelist, ended = (self.ended or self.long) / rate + lead,
 		path = function(t: number): Acting.Place
 			return path(max(0, t - lead) * rate)

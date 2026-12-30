@@ -4,6 +4,9 @@
 local Reach = require(script.Parent.Parent.Reach)
 local Acting = require(script.Parent.Parent.Acting)
 local Kit = require(script.Parent.Kit)
+local Touch = require(script.Parent.Touch)
+local Make = require(script.Parent.Parent.Make)
+local Rig = require(script.Parent.Parent.Rig)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
 local min, max, clamp, abs, sqrt, sin, pi = math.min, math.max, math.clamp, math.abs, math.sqrt, math.sin, math.pi
 
@@ -11,14 +14,28 @@ local Bow = {}
 local LOG = false
 
 export type Lean = { lift: number, slide: number, pitch: number, hinge: number? } -- hinge: сцена сама наклоняет вокруг таза (-1) или плеч (1), как в Acting; nil: вокруг середины
+-- Вокруг чего Acting наклоняет тело: hinge -1 таз, 0 середина между лапами, 1 плечи. У безногого парящего точка на снегу под ним.
+function Bow.axis(k: any, hinge: number): Vector3
+	local front, back, n, m = 0, 0, 0, 0
+	for _, l in k.legs do
+		if l.front then
+			front, n = front + l.h.Z, n + 1
+		else
+			back, m = back + l.h.Z, m + 1
+		end
+	end
+	if m == 0 then
+		return Vector3.zero
+	end
+	back /= m
+	front = if n > 0 then front / n else back
+	return V3(0, k.legs[1].h.Y * 0.9, (front + back) / 2 + (front - back) / 2 * clamp(hinge, -1, 1))
+end
 -- Насколько промахнулась точка, если стоять в place с наклоном lean: вектор от точки до цели в осях зверя.
 local function miss(k: any, bone: string, tip: Vector3, chain: { string }, most: number, off: Vector3, place: CFrame, lean: Lean, goal: Vector3): Vector3
 	local rig, pose = k.rig, {}
 	local h = rig.height
-	local hinge = V3(0, 0.35 * h, 0)
-	if lean.hinge and lean.hinge ~= 0 and #k.legs > 0 and not k.air then
-		hinge = V3(0, k.legs[1].h.Y * 0.9, k.foot.mid - k.foot.half * clamp(lean.hinge, -1, 1))
-	end
+	local hinge = Bow.axis(k, lean.hinge or 0)
 	local turn = A(lean.pitch, 0, 0)
 	local shift = turn + V3(0, lean.lift * h, lean.slide * h) + hinge - turn * hinge
 	local root = place * CF(off) * shift
@@ -413,7 +430,84 @@ local function hold(k: any)
 		end
 	end)
 end
+-- Первой голос подаёт вещь: на неё шлёпнулся ком снега или её шевельнул ветер. Зверь вздрагивает на это и идёт, а не стоит секунду перед мёртвой вещью. До первого дела далеко: ещё раз.
+-- k.hint = { cue, power, at (оси сцены), kind, count, clump (упал ком), move(u) -> CFrame, Vector3? (как качнулась, u от 0 до 1) }
+local function hint(k: any)
+	local q = k.hint
+	if not q then
+		return
+	end
+	local first = k.full
+	for _, c in k.cuelist do
+		first = min(first, c[1])
+	end
+	local at = 0.32 - k.lead
+	if first - at < 0.35 then
+		return
+	end
+	local times = { at }
+	while first - times[#times] > 1.4 do
+		table.insert(times, times[#times] + clamp((first - times[#times]) / 2, 0.8, 1.2))
+	end
+	local p = (if k.kind == "heavy" or k.kind == "tent" then 0.6 else 0.9) * (if k.big then 0.8 else 1)
+	k:pose(at + 0.05, at + 0.14, at + 0.3, at + 0.56, { neck = 0.2 * p, head = 0.05 * p, ears = p, slide = 0.03 * p, tail = 0.4 * p, spread = 0.4 * p })
+	for i, s in times do
+		k:cue(s, "gust", 0.15)
+		k:cue(s + 0.02, q.cue, q.power * (if i == 1 then 1 else 0.7))
+		Touch.burst(k, s, q.at, q.kind, q.count, 0.8)
+	end
+	for _, toy in k.toys do
+		local own = toy[2]
+		toy[2] = function(t: number): (CFrame, Vector3?)
+			local cf, size = own(t)
+			for _, s in times do
+				local u = (t - s) / 0.55
+				if u > 0 and u < 1 then
+					local by, much = q.move(u, toy[1])
+					cf *= by
+					if much then
+						size = (size or Vector3.one) * much
+					end
+				end
+			end
+			return cf, size
+		end
+	end
+	if q.clump then
+		local part: Part? = nil
+		local each, leave = k.each, k.leave
+		local function drop()
+			if part then
+				part:Destroy()
+				part = nil
+			end
+		end
+		k.each = function(t: number)
+			if each then
+				each(t)
+			end
+			for _, s in times do
+				local u = s - t
+				if u > 0 and u < 0.36 then
+					local size = 0.9 + 0.02 * k.h
+					local own = part or Make.part(Vector3.new(1, 0.8, 1) * size, CFrame.identity, Color3.new(1, 1, 1), Rig.root)
+					part = own
+					own.CFrame = k.info.pet.act.base * k.info.spot * CFrame.new(q.at + Vector3.new(0, 0.4 * size + 60 * u * u, 0)) * A(3 * u, 0, 5 * u)
+					return
+				end
+			end
+			drop()
+		end
+		k.leave = function()
+			if leave then
+				leave()
+			end
+			drop()
+		end
+	end
+end
 function Bow.done(k: any): any
+	hint(k)
 	eye(k)
 	if k.s == "star_anomalocaris" then
 		hold(k)

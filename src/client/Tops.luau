@@ -82,10 +82,41 @@ function Tops.at(id: string, x: number, z: number): number
 	local a, b, k = u - i, v - j, j * n + i + 1
 	return ((g[k] or 0) * (1 - a) + (g[k + 1] or 0) * a) * (1 - b) + ((g[k + n] or 0) * (1 - a) + (g[k + n + 1] or 0) * a) * b
 end
--- То же в осях двора.
+-- То же в осях двора. Место вещи и её сетка держатся наготове: в сцене сюда приходят десятки раз за кадр.
+type Spot = { id: string, cx: number, cz: number, r: number, x: number, z: number, c: number, s: number, n: number, m: number, g: { number } }
+local spots: { [any]: Spot } = setmetatable({}, { __mode = "k" }) :: any
 function Tops.yard(t: Decor.Thing, x: number, z: number): number
-	local p = Decor.at(t):PointToObjectSpace(Vector3.new(x, 0, z))
-	return Tops.at(t.id, p.X, p.Z)
+	local s = spots[t]
+	if not s or s.id ~= t.id or s.cx ~= t.cx or s.cz ~= t.cz or s.r ~= t.r then
+		local it, at = Decor.items[t.id], Decor.at(t)
+		local look = at.LookVector
+		s = {
+			id = t.id, cx = t.cx, cz = t.cz, r = t.r, x = at.X, z = at.Z, c = -look.Z, s = -look.X,
+			n = math.round(it.w * 3.5 / C) + 1, m = math.round(it.d * 3.5 / C) + 1, g = grid(t.id),
+		}
+		spots[t] = s
+	end
+	local dx, dz, n, m = x - s.x, z - s.z, s.n, s.m
+	local u, v = (s.c * dx - s.s * dz) / C + (n - 1) / 2, (s.s * dx + s.c * dz) / C + (m - 1) / 2
+	if u < 0 or v < 0 or u >= n - 1 or v >= m - 1 then
+		return 0
+	end
+	local g, i, j = s.g, math.floor(u), math.floor(v)
+	local a, b, k = u - i, v - j, j * n + i + 1
+	return ((g[k] or 0) * (1 - a) + (g[k + 1] or 0) * a) * (1 - b) + ((g[k + n] or 0) * (1 - a) + (g[k + n + 1] or 0) * a) * b
+end
+-- Самая высокая точка вещи.
+local peaks: { [string]: number } = {}
+function Tops.peak(id: string): number
+	local up = peaks[id]
+	if not up then
+		up = 0
+		for _, h in grid(id) do
+			up = math.max(up, h)
+		end
+		peaks[id] = up
+	end
+	return up
 end
 
 return Tops

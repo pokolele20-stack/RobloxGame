@@ -62,7 +62,8 @@ local player = Env.player
 do
 	local sent: { [string]: boolean }, many = {}, 0
 	LogService.MessageOut:Connect(function(text: string, kind: Enum.MessageType)
-		if kind ~= Enum.MessageType.MessageError or many >= 6 then
+		local scene = kind == Enum.MessageType.MessageWarning and string.sub(text, 1, 5) == "Play " -- сцена двора сломалась (Play.tell)
+		if kind ~= Enum.MessageType.MessageError and not scene or many >= 6 then
 			return
 		end
 		for _, one in Env.players() do

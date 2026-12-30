@@ -1,7 +1,11 @@
 --!strict
 -- Вещь чувствует тело: шкура зверя точками (Hull) в осях сцены, гибкий столб, который отъезжает от касания и качается обратно, вещица сверху, искры по секундам.
 -- Всё держит своё состояние только внутри step: пропустил кадр или зашёл посреди сцены, пружина сама догонит.
+local Art = require(script.Parent.Parent.Art)
 local Fx = require(script.Parent.Parent.Fx)
+local Make = require(script.Parent.Parent.Make)
+local Rig = require(script.Parent.Parent.Rig)
+local Sound = require(script.Parent.Parent.Sound)
 local Hull = require(script.Parent.Hull)
 local Kit = require(script.Parent.Kit)
 
@@ -41,23 +45,53 @@ function Touch.skin(k: any, skip: string?, only: string?): Skin
 		end
 	end
 	local out: { Vector3 }, was: CFrame? = {}, nil
+	local scale = 0
+	local points: { { Vector3 } } = {} -- точки в размере зверя: сцена спрашивает их каждый кадр
 	local function fresh()
+		if rig.scale ~= scale then
+			scale = rig.scale
+			for i, b in bones do
+				points[i] = {}
+				for j, p in b[2] do
+					points[i][j] = p * scale
+				end
+			end
+		end
 		local root = info.pet.at
 		local world = info.pet.act.base * info.spot
 		-- Кости с прошлого кадра: тело с тех пор сдвинулось, точки едут вместе с ним.
 		local fix = world:Inverse() * (if was and (was.Position - root.Position).Magnitude < 3 then root * was:Inverse() else CFrame.identity)
 		was = root
-		table.clear(out)
-		for _, b in bones do
+		local n = 0
+		for i, b in bones do
 			local w = fix * b[1].world
-			for _, p in b[2] do
-				table.insert(out, w * (p * rig.scale))
+			for _, p in points[i] do
+				n += 1
+				out[n] = w * p
 			end
 		end
 	end
 	return { list = out, fresh = fresh }
 end
 
+-- Точки шкуры в покое, в осях зверя. skip: какие кости не считать.
+function Touch.home(k: any, skip: { string }?): { Vector3 }
+	local out = {}
+	for bone, list in hull(k.s) do
+		local i = k.rig.index[bone]
+		for _, q in skip or {} do
+			if string.find(bone, q) then
+				i = nil
+			end
+		end
+		if i then
+			for _, p in list do
+				table.insert(out, k.rig.nodes[i].home + p * k.rig.scale)
+			end
+		end
+	end
+	return out
+end
 -- На сколько отодвинуть шар радиуса r от точки from по направлению dir, чтобы голова в покое его не задевала (рога, чёлка, глаза).
 function Touch.clear(k: any, from: Vector3, dir: Vector3, r: number, most: number): number
 	local far = r
@@ -391,7 +425,7 @@ function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (nu
 			for _, p in s.list do
 				local top = k:top(p.X, p.Z)
 				if top > 0.2 then -- вещь под весом осела, в мягкую (k.give) нога ещё и тонет
-					top = max(0, top - (if k.dip then k.dip(p.X, p.Z, t) else 0) - (k.give or 0))
+					top = max(0, top - (if k.dip and not k.sunk then k.dip(p.X, p.Z, t) else 0) - (k.give or 0))
 				end
 				y = max(y, top - p.Y)
 			end
@@ -624,12 +658,15 @@ function Touch.pop(list: { any }, t: number): (number, number?, any)
 end
 
 -- Искры, снежинки, листья в секунду t. where: оси сцены.
+local LEAF = { { Color3.fromHex("FFC53A"), Color3.fromHex("F08A24") }, { Color3.fromHex("E8414F"), Color3.fromHex("C7362F") }, { Color3.fromHex("8BCB45"), Color3.fromHex("FFC53A") } }
 local LOOK: { [string]: any } = {
 	snow = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("E3F0FF"), size = 0.9, life = 0.6, speed = 10, smoke = true, spread = 60, gravity = 20 },
 	crumb = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("DCEBFA"), size = 0.45, life = 0.7, speed = 15, spread = 65, gravity = 50 },
 	fluff = { color = Color3.fromHex("A6E6FF"), color2 = Color3.fromHex("3F7DE6"), size = 0.4, life = 0.8, speed = 9, spread = 80, gravity = 14 },
-	leaf = { color = Color3.fromHex("FFC53A"), color2 = Color3.fromHex("E8414F"), size = 0.75, life = 1.2, speed = 17, spread = 65, gravity = 26 },
-	spore = { color = Color3.fromHex("C9A6FF"), color2 = Color3.fromHex("FFC9DF"), size = 1.6, life = 1.1, speed = 13, smoke = true, spread = 75, gravity = 2 },
+	-- Лист: свой рисунок, воздух его держит (drag), поэтому не камнем вниз, а медленно и поворачиваясь. Цвет берётся по кругу из LEAF.
+	leaf = { color = Color3.fromHex("FFC53A"), color2 = Color3.fromHex("FFC53A"), size = 1.1, life = 1.7, speed = 24, spread = 65, gravity = 17, drag = 2.6, glow = 0, tex = Art.leaf },
+	spore = { color = Color3.fromHex("C9A6FF"), color2 = Color3.fromHex("FFC9DF"), size = 1.5, life = 0.75, speed = 9, smoke = true, spread = 55, gravity = 1 },
+	mist = { color = Color3.fromHex("FFC9DF"), color2 = Color3.fromHex("C9A6FF"), size = 0.6, life = 0.5, speed = 15, smoke = true, spread = 45, gravity = 3 },
 	straw = { color = Color3.fromHex("FFD873"), color2 = Color3.fromHex("E09A2B"), size = 0.6, life = 1.1, speed = 15, spread = 50, gravity = 24 },
 	sugar = { color = Color3.fromHex("FFD9EA"), color2 = Color3.new(1, 1, 1), size = 1, life = 0.8, speed = 12, smoke = true, spread = 80, gravity = 9 },
 	note = { color = Color3.fromHex("FFC53A"), color2 = Color3.fromHex("FF7DB8"), size = 0.6, life = 1, speed = 8, spread = 40, gravity = -4 },
@@ -644,12 +681,16 @@ function Touch.burst(k: any, at: number, where: any, kind: string, count: number
 			if before then
 				before(t)
 			end
-			for _, q in k.bursts do
+			for i, q in k.bursts do
 				if last and last < q[1] and t >= q[1] and t - q[1] < 0.3 then
 					local p = k.info.pet.act.base * k.info.spot * (if type(q[2]) == "function" then q[2](t) else q[2])
 					if (workspace.CurrentCamera.CFrame.Position - p).Magnitude < 110 then
 						local o = table.clone(LOOK[q[3]])
 						o.size *= q[5]
+						if q[3] == "leaf" then
+							local pair = LEAF[i % #LEAF + 1]
+							o.color, o.color2 = pair[1], pair[2]
+						end
 						Fx.burst(CF(p), q[4], o)
 					end
 				end
@@ -657,7 +698,97 @@ function Touch.burst(k: any, at: number, where: any, kind: string, count: number
 			last = t
 		end
 	end
-	table.insert(k.bursts, { at, where, kind, count, size or 1 })
+	table.insert(k.bursts, { at, where, kind, if kind == "leaf" then math.ceil(count * 0.7) else count, size or 1 })
+end
+-- Звук вещи в секунду at, имя по вещи (YardSound; нет такой записи: тишина). off: до какой секунды играть мелодию. Частоту, расстояние и сколько звучит разом держит Sound.thing.
+function Touch.sound(k: any, at: number, name: string, pitch: number, loud: number, off: (() -> number)?)
+	if not k.sounds then
+		k.sounds = {}
+		local songs: { any } = {} -- { звук, когда ему конец }
+		local before, leave = k.each, k.leave
+		local last: number? = nil
+		k.each = function(t: number)
+			if before then
+				before(t)
+			end
+			local due: any = nil
+			for _, q in k.sounds do
+				if last and last < q[1] and t >= q[1] and t - q[1] < 0.3 and (not due or q[4] > due[4]) then
+					due = q
+				end
+			end
+			last = t
+			for i = #songs, 1, -1 do -- мелодия кончается вместе с заводом
+				local q = songs[i]
+				if not q[1].IsPlaying then
+					table.remove(songs, i)
+				elseif q[2] and t > q[2]() then
+					Sound.hush(q[1])
+				end
+			end
+			if due then
+				local s = Sound.thing(k, k.info.thing.id, due[2], (k.info.pet.act.base * k.info.spot * k.thing).Position, due[3], due[4])
+				if s then
+					table.insert(songs, { s, due[5] })
+				end
+			end
+		end
+		k.leave = function() -- сцену оборвали: вещь замолкает
+			if leave then
+				leave()
+			end
+			for _, q in songs do
+				Sound.hush(q[1])
+			end
+		end
+	end
+	table.insert(k.sounds, { at, name, pitch, loud, off })
+end
+-- Один настоящий лист: с at падает, качаясь, к on ложится на морду (ahead: 0 макушка, 1 кончик носа), в off его стряхнули.
+function Touch.leaf(k: any, at: number, on: number, off: number, ahead: number)
+	local part: Part? = nil
+	local crown = Touch.crown(k)
+	local bone = k.rig.index[crown[1]]
+	local nose = k:tip("nose") - k.rig.nodes[bone].home
+	local spot = (crown[2] :: Vector3):Lerp(nose, ahead) + V3(0, 0.08, 0)
+	local gone: CFrame? = nil
+	local before, leave = k.each, k.leave
+	local function drop()
+		if part then
+			part:Destroy()
+			part = nil
+		end
+	end
+	k.each = function(t: number)
+		if before then
+			before(t)
+		end
+		if t < at or t > off + 1 then
+			drop()
+			return
+		end
+		if not part then
+			part = Make.part(V3(0.62, 0.05, 0.62) * math.clamp(k.h / 7, 1, 1.8), CFrame.identity, LEAF[2][1], Rig.root)
+		end
+		local head = k.rig.nodes[bone].world * CF(spot) * CFrame.Angles(0, math.pi / 4, 0)
+		local place = head
+		if t < on then
+			local u = (on - t) / (on - at)
+			local s = math.sin(5.2 * (on - t))
+			place = CF(head.Position + V3(1.5 * s * u, 5.5 * u, 0.6 * math.cos(4 * (on - t)) * u)) * CFrame.Angles(0.5 * u, 3 * u, 0.7 * s * math.min(1, 3 * u)) * head.Rotation
+		elseif t > off then
+			gone = gone or head
+			local u = t - off
+			place = CF((gone :: CFrame).Position + V3(1.4 * math.sin(4.5 * u), math.max(k.info.pet.act.base.Y + 0.55 - (gone :: CFrame).Position.Y, 2.5 * u - 9 * u * u), 1.2 * u)) * CFrame.Angles(3 * u, 4 * u, 0.6 * math.sin(6 * u)) * (gone :: CFrame).Rotation
+		end
+		;(part :: Part).CFrame = place
+	end
+	k.leave = function()
+		if leave then
+			leave()
+		end
+		drop()
+	end
 end
 
 -- Хвост спящего обёрнут вокруг тела кончиком к носу: главный признак сна. a..b обвивает, c..d отпускает, dir: куда повёрнута морда (знак look).

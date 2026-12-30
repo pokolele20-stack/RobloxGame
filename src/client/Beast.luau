@@ -1857,7 +1857,10 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			local row = bone:VectorToObjectSpace(high) -- высота точки: row · точка + начало кости
 			local y0 = dot(high, bone.Position) + shift.Y + above
 			local low, tip = y0 - g.reach, ZERO
-			if act and act.over then -- под этой костью верх вещи, а не снег
+			if act and act.crest and act.crest > 0 and low > act.crest and not act.slope then -- выше всей вещи: что под ней, неважно
+				y0 -= act.crest
+				low -= act.crest
+			elseif act and act.over then -- под этой костью верх вещи, а не снег
 				local spot = shift * bone.Position
 				local up = if leg and act.under[leg.name] and not act.slope then act.under[leg.name] else act.over(spot.X, spot.Z)
 				if g.bend and up > y0 + 0.12 * h or g.beard then -- хвост или хобот рядом с высокой вещью, а не на ней: он её не перелезает и тело за собой не тянет. Борода свисает по вещи
