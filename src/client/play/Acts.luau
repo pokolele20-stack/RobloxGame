@@ -11,6 +11,10 @@ local ease, hill = Kit.ease, Kit.hill
 
 local Acts = {}
 
+-- Доля полного оборота в угол от -pi до pi: оборвут под конец бочки, и тело доворачивается, а не раскручивается назад через снег.
+function Acts.lap(u: number): number
+	return (2 * math.pi * u + math.pi) % (2 * math.pi) - math.pi
+end
 -- Дойти шагом, но не дольше срока.
 function Acts.walk(k: any, t: number, x: number, z: number, rate: number, most: number, yaw: number?): number
 	local s = k:last()

@@ -3,7 +3,6 @@
 -- Каждая дорожка целиком лежит в своих координатах: side 1 моя, 2 его. Чужая сдвинута на GAP вправо и на fore вперёд (почему, написано в DuelView).
 -- Детали берутся из запаса TrackView, поэтому после гонки они достаются обычному заезду.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Balance"))
 local Leap = require(Shared:WaitForChild("Leap"))
@@ -24,7 +23,7 @@ DT.BASE = 1600 -- гонка идёт поодаль от лагеря: его �
 local SEG, HALF, CHUNK = 20, Balance.TRACK_HALF, Track.CHUNK
 local AHEAD = { 5, 5 } -- сколько кусков впереди построено
 local BUDGET = 0.001
-local small = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local small = TrackView.small
 
 type Prop = { model: Model, d: number, x: number, wall: boolean }
 type Chunk = { folder: Folder, items: { any }, props: { Prop }, lent: { any }, index: number, job: thread?, hold: boolean?, rigs: { Rig.Rig } }
@@ -123,7 +122,7 @@ local function build(lane: Lane, chunk: Chunk)
 		end
 	end
 	-- Декор только снаружи: крупное у дороги и вдвое больше вдали, мелочь, гряда на горизонте.
-	local trees = if rare then 5 else 8
+	local trees = if small then 3 elseif rare then 5 else 7
 	local KINDS = { "a", "b", "a", "c", "b" }
 	local function kind(): string
 		return z.id .. "_" .. KINDS[1 + math.floor(rand() * #KINDS)]
@@ -135,7 +134,7 @@ local function build(lane: Lane, chunk: Chunk)
 			local id, d, x = kind(), from + (i - rand()) * CHUNK / trees, k * (HALF + (if far then 66 + rand() * 50 else 20 + rand() * 26))
 			table.insert(chunk.props, { model = TrackView.decor(chunk, id, Rig.tall(id) * (if far then 1.9 else 1) * (0.8 + rand() * 0.45), Path.frame(d, x, -2.6) * CFrame.Angles(0, rand() * 6.28, 0), nil, not (far and (small or rare))), d = d, x = x, wall = false })
 		end
-		for _ = 1, if rare then 2 else 5 do
+		for _ = 1, if rare or small then 2 else 4 do
 			breathe()
 			local id, d, x = z.id .. (if rand() < 0.5 then "_bit1" else "_bit2"), from + rand() * CHUNK, k * (HALF + 15 + rand() * 40)
 			table.insert(chunk.props, { model = TrackView.decor(chunk, id, Rig.tall(id) * (0.8 + rand() * 0.7), Path.frame(d, x, -2.5) * CFrame.Angles(0, rand() * 6.28, 0), nil, not small and not rare), d = d, x = x, wall = false })

@@ -263,7 +263,7 @@ function Guard.spawn(index: number, big: number, lead: number?, open: boolean?)
 			-- Клубы в стороны из-под лапы и над дорогой: из одной точки на полу они сливались в белый шар, наполовину утопленный в неё.
 			local turn = CFrame.new(at) * CFrame.Angles(0, at.Z, 0)
 			for i = 0, 4 do
-				Fx.burst(turn * CFrame.Angles(0, i * 1.257, 0) * CFrame.new(3.4, 2, 0) * CFrame.Angles(0, 0, -1), 1, { color = Soil.color(Path.START_Z - at.Z - Path.fore), size = 3.4, life = 0.6, speed = 16, smoke = true })
+				Fx.burst(turn * CFrame.Angles(0, i * 1.257, 0) * CFrame.new(3.4, 2, 0) * CFrame.Angles(0, 0, -1), 1, { color = Soil.color(Path.near(at) - Path.fore), size = 3.4, life = 0.6, speed = 16, smoke = true })
 			end
 			if heavy > 3 then
 				Fx.shake(1.6 * near)
@@ -338,7 +338,7 @@ end
 local function impact(at: CFrame, power: number, dust: number?)
 	Trace.stamp(Guard.rig)
 	Fx.smash(at, Vector3.zero)
-	Fx.burst(at, dust or 34, { color = Soil.color(Path.START_Z - at.Position.Z - Path.fore), size = 9, life = 0.9, speed = 46, smoke = true })
+	Fx.burst(at, dust or 34, { color = Soil.color(Path.near(at.Position) - Path.fore), size = 9, life = 0.9, speed = 46, smoke = true })
 	Fx.shake(power)
 end
 
@@ -703,7 +703,7 @@ function Guard.catch(dt: number, t: number, s: Sim.State, d: number, party: any,
 		end
 		Guard.x, vx, sway, swayV, mood = s.x, 0, 0, 0, "pin"
 		Guard.at = Guard.halt:hold(dt, t, d, s.x, party)
-		Guard.lead = d - (Path.START_Z - Guard.at.Position.Z)
+		Guard.lead = d - (Path.near(Guard.at.Position))
 		return
 	end
 	local anim = rig.anim
