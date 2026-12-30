@@ -1302,7 +1302,7 @@ local function shut(s: string): { [string]: { turn: Vector3, live: number, depth
 	return out
 end
 
--- На сколько ему здесь можно раскрыть крылья: у забора и возле соседа держит сложенными.
+-- На сколько ему здесь можно раскрыть крылья: у забора, возле соседа и возле высокой чужой вещи держит сложенными.
 local WING: { [string]: number } = { phoenix = 15, inferno_dragon = 13.5 } -- от середины до конца раскрытого крыла
 local function expanse(yard: any, pet: any): number
 	local reach = (WING[pet.s] or 0) * pet.track.k
@@ -1311,6 +1311,7 @@ local function expanse(yard: any, pet: any): number
 	end
 	local at = yard.base:ToObjectSpace(pet.at)
 	local over = 0
+	local own = pet.doing and pet.doing.thing
 	for i = -2, 2 do
 		local p = at.Position + at.RightVector * reach * i / 2
 		over = max(over, abs(p.X) - Walk.SIDE, Walk.FROM - p.Z, if abs(p.X) < Walk.GATE then 0 else p.Z - Walk.TO)
@@ -1318,6 +1319,12 @@ local function expanse(yard: any, pet: any): number
 			if o ~= pet then
 				local d = (yard.base:PointToObjectSpace(o.at.Position) - p) * V3(1, 0, 1)
 				over = max(over, o.track.body.R + 1 - d.Magnitude)
+			end
+		end
+		for _, o in if yard.F then yard.F.boxes else {} do
+			if o.t ~= own and o.h > p.Y + 0.3 * pet.track.body.tall then -- крыло растёт от плеча: низкое под ним проходит
+				local dx, dz = max(0, abs(p.X - o.x) - o.hx), max(0, abs(p.Z - o.z) - o.hz)
+				over = max(over, 1.5 - sqrt(dx * dx + dz * dz))
 			end
 		end
 	end
