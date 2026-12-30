@@ -94,7 +94,7 @@ local function ball(k: any, r: number, skip: string?): Ball
 				return push
 			end
 		end
-		skin.fresh(p + push, 2.4 * r + 0.5)
+		skin.fresh(p + push, 2.4 * r + 0.5, true)
 		local away = (p - k.path(t).at.Position) * V3(1, 0, 1)
 		away = if away.Magnitude > 0.1 then away.Unit else V3(0, 0, -1)
 		if p.Y > r + 0.4 then
@@ -135,9 +135,7 @@ local function ball(k: any, r: number, skip: string?): Ball
 		end
 		return CF(own:VectorToObjectSpace(p - c)) * (own.Rotation:Inverse() * turn * own.Rotation), if size ~= Vector3.one then size else nil
 	end)
-	k.floor = function(): number
-		return 0
-	end
+	k.floor = k.flat
 	return o
 end
 

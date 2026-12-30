@@ -33,6 +33,7 @@ export type Scene = {
 	raw: ((t: number, w: number, out: { [string]: Vector3 }) -> ())?, -- свои углы костей
 	path: ((t: number) -> Acting.Place)?, -- корпус целиком в осях сцены, обычно Acting.path: шаг, прыжок на вещь (y высота верха), юз
 	ground: ((x: number, z: number, t: number) -> number)?, -- высота опоры под лапой в осях двора, обычно Play.ground(info). Без неё лапы на снегу
+	zone: Vector3?, -- вне этого круга (оси двора, Y: квадрат радиуса) опоры нет
 	peak: number?, -- выше этого опоры нет нигде: части тела над ней по высоте вещи не проверяются
 	look: { { any } }?, -- { с секунды, "thing" | "owner" | "" | Vector3 мира, доля }: на кого смотрит голова
 	cues: { { any } }?, -- { секунда, звук двора, сила }, см. cue в Yard

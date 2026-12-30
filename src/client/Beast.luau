@@ -14,7 +14,7 @@ local Reach = require(script.Parent.Reach)
 local Points = require(script.Parent.play.Points)
 
 type Part = { name: string, i: number, depth: number, side: number, seg: number, row: number, dir: Vector3 }
-type Leg = { name: string, parent: number?, bones: { string }, h: Vector3, a: Vector3, toe: number, heel: number, up: number, held: number?, tuck: number?, kept: number?, slid: number?, half: number, room: number, steep: number, tight: boolean, l1: number, l2: number, f1: number, f2: number, bend: number, len: number, high: number, stilt: number, side: number, off: number, front: boolean, down: boolean, tip: Vector3?, foot: { number }, step: Vector3, arm: boolean, keys: { string }? } -- foot: куда тянется стопа, step: то же после перехода поз
+type Leg = { name: string, parent: number?, bones: { string }, h: Vector3, a: Vector3, toe: number, heel: number, up: number, held: number?, tuck: number?, kept: number?, slid: number?, cloud: any, half: number, room: number, steep: number, tight: boolean, l1: number, l2: number, f1: number, f2: number, bend: number, len: number, high: number, stilt: number, side: number, off: number, front: boolean, down: boolean, tip: Vector3?, foot: { number }, step: Vector3, arm: boolean, keys: { string }? } -- foot: куда тянется стопа, step: то же после перехода поз
 type Bones = { [string]: Vector3 } -- поворот каждой кости: углы x, y, z
 
 local Beast = {}
@@ -1543,7 +1543,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		aims, after, own = Reach.split(act.aims, rig, legs, pose)
 		if act.soft and dt > 0 then
 			local last = act.keep
-			keep = { was = if last then last.now else {}, now = {}, most = 20 * dt }
+			keep = { was = if last then last.now else {}, now = {}, most = 20 * dt, fold = {}, folded = if last then last.fold else {} }
 		end
 	end
 	if act then
@@ -1635,8 +1635,13 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 					deepest = min(deepest, v.Y * c1 - v.Z * s1)
 				end
 				local need = floor0 - deepest
-				local cloud = "HornCloud" .. string.sub(l.name, 4)
-				if rig.index[cloud] then -- цилинь стоит на облачках: копыто клонится, а облачко лежит на снегу ровно
+				local cloud = l.cloud or nil
+				if cloud == nil and l.cloud == nil then
+					cloud = "HornCloud" .. string.sub(l.name, 4)
+					cloud = if rig.index[cloud :: string] then cloud else nil
+					l.cloud = cloud or false
+				end
+				if cloud then -- цилинь стоит на облачках: копыто клонится, а облачко лежит на снегу ровно
 					pose[cloud] = V3(-clamp(lean, -0.5, 0.5), 0, 0)
 					need *= lax
 				end
@@ -1661,18 +1666,12 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			if hunt then
 				-- Высоту щиколотки даёт сама стопа: нижняя точка повёрнутой лапы лежит на дороге и не едет, пока лапа через неё перекатывается.
 				local turn = CFrame.Angles(0, if act then act.twist[l.name] or 0 else hunt.twist[l.name] or 0, 0)
-				local tilt = CFrame.Angles(lean, 0, 0)
+				local loose = l :: any
 				local tip = l.tip
-				if tip then -- щупальце: кончик лежит на дороге, в переносе закручен вверх
-					tilt = CFrame.fromAxisAngle(tip:Cross(Vector3.yAxis), hunt.fold[l.name] or 0)
-				end
+				-- щупальце: кончик лежит на дороге, в переносе закручен вверх
+				local tilt = if tip then CFrame.fromAxisAngle(tip:Cross(Vector3.yAxis), hunt.fold[l.name] or 0) else CFrame.Angles(lean * loose.give, 0, 0)
 				local flat = turn * tilt
 				local lift = if act then min(f.X * l.len, l.room) else f.X * l.len
-				local loose = l :: any
-				if not l.tip then
-					tilt = CFrame.Angles(lean * loose.give, 0, 0)
-					flat = turn * tilt
-				end
 				for try = 1, if l.tip then 4 else 2 do
 					local up, move = Hunt.stand(l, turn, tilt)
 					local on = max(lift + up + earth(x, x), up + earth(x - l.half, x + l.half)) + sole - above * (if rest[l.name] then hold else 0)
@@ -1849,7 +1848,11 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				leg.up *= 1 - relax
 				continue
 			end
-			if act and act.soft and leg and rig.index["HornCloud" .. string.sub(leg.name, 4)] then -- и облачко, чиркнувшее краем о снег, копыто не поднимает
+			if act and act.soft and leg and leg.cloud == nil then
+				local cloud = "HornCloud" .. string.sub(leg.name, 4)
+				leg.cloud = if rig.index[cloud] then cloud else false
+			end
+			if act and act.soft and leg and leg.cloud then -- и облачко, чиркнувшее краем о снег, копыто не поднимает
 				leg.up *= 1 - relax
 				continue
 			end
@@ -1868,8 +1871,15 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				y0 -= act.crest
 				low -= act.crest
 			elseif act and act.over then -- под этой костью верх вещи, а не снег
-				local spot = shift * bone.Position
-				local up = if leg and act.under[leg.name] and not act.slope then act.under[leg.name] else act.over(spot.X, spot.Z)
+				local clear, up = act.clear, 0
+				if leg and act.under[leg.name] and not act.slope then
+					up = act.under[leg.name]
+				elseif clear and clear.Y < 0 then
+					up = act.bare
+				elseif not g.beard then
+					local spot = shift * bone.Position
+					up = if clear and (spot.X - clear.X) ^ 2 + (spot.Z - clear.Z) ^ 2 > clear.Y then act.bare else act.over(spot.X, spot.Z)
+				end
 				if g.bend and up > y0 + 0.12 * h or g.beard then -- хвост или хобот рядом с высокой вещью, а не на ней: он её не перелезает и тело за собой не тянет. Борода свисает по вещи
 					up = 0
 				end
@@ -2111,6 +2121,22 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	end
 	local play = act and dt > 0 and (a.tame or 0) > 0
 	a.tame = max(0, (a.tame or 0) - dt)
+	local trails: { [any]: number }? = nil -- какие кости отстают в сцене: 13 хвост, 7 крыло
+	if play then
+		trails = a.trails
+		if not trails then
+			trails = {}
+			for _, node: any in rig.nodes do
+				local head = string.sub(node.name, 1, 4)
+				if head == "Tail" then
+					trails[node] = 13
+				elseif head == "Wing" and b.gait ~= "fly" then
+					trails[node] = 7
+				end
+			end
+			a.trails = trails
+		end
+	end
 	for _, node: any in rig.nodes do
 		local r = pose[node.name]
 		if r then
@@ -2123,11 +2149,22 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				local _, angle = (was:Inverse() * want):ToAxisAngle()
 				node.slew = if angle > a.slew * dt then was:Lerp(want, a.slew * dt / angle) else want
 				node.rot = node.slew
-			elseif play and (string.sub(node.name, 1, 4) == "Tail" or b.gait ~= "fly" and string.sub(node.name, 1, 4) == "Wing") then -- в сцене хвост и тяжёлые крылья отстают, но не щёлкают
-				local want = CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z)
-				local _, angle = (node.rot:Inverse() * want):ToAxisAngle()
-				local most = (if string.byte(node.name) == 84 then 13 else 7) * dt -- у крыла три сустава подряд: кончик идёт втрое быстрее
-				node.rot = if angle > most then node.rot:Lerp(want, most / angle) else want
+			elseif trails and trails[node] then -- в сцене хвост и тяжёлые крылья отстают, но не щёлкают
+				local most = trails[node] * dt -- у крыла три сустава подряд: кончик идёт втрое быстрее
+				local was, put = rawget(node, "trail"), rawget(node, "trailPut")
+				if was and rawget(node, "last") == rawget(node, "rot") and node.put == put and abs(r.X - was.X) + abs(r.Y - was.Y) + abs(r.Z - was.Z) < most then -- сумма углов меньше предела: щёлкнуть нечему
+					Rig.bend(node, r)
+					node.trail, node.trailPut = r, node.put
+				else
+					local want = CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z)
+					local _, angle = (node.rot:Inverse() * want):ToAxisAngle()
+					if angle > most then
+						node.rot, node.trail = node.rot:Lerp(want, most / angle), nil
+					else
+						Rig.bend(node, r)
+						node.trail, node.trailPut = r, node.put
+					end
+				end
 			elseif joints and joints[node.name] then
 				-- Суставы ног не щёлкают: резкий поворот за один кадр растягивается на два-три.
 				node.rot = node.rot:Lerp(CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z), soften)
