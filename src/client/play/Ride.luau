@@ -42,22 +42,30 @@ function Ride.run(k: any, t: number, o: { way: Way, long: number, push: number, 
 	k:wait(t)
 	local a, p0 = k:last()[1], k:last().y
 	local way = o.way
-	local list, s, v = { { 0, o.push } }, 0, o.push
+	local list, s, v = { { 0, 0 } }, 0, o.push
 	local dt, pull, rub = 1 / 60, o.pull or 46, o.rub or 5
-	local top = v
+	local top, ramp = v, max(2, math.ceil(v / 2.5))
+	local lie: { { number } } = {} -- высота и наклон в каждом шаге
 	while s < o.long - 0.02 and #list < 400 do
 		local x, z, yaw = way(s)
-		local _, slope = Ride.under(k, x, z, yaw, -1)
+		local high, slope = Ride.under(k, x, z, yaw, -1)
+		table.insert(lie, { high, slope })
 		if s < o.hold then
 			v = clamp(v + (-pull * sin(slope) - rub) * dt, 1.2, o.most or 17)
 			top = max(top, v)
 		else -- тормозит ровно до конца пути
 			v = max(o.least or 0.35, v - v * v / (2 * max(0.05, o.long - s)) * dt)
 		end
-		s = min(o.long, s + v * dt)
-		table.insert(list, { s, v })
+		local go = v * (if #list < ramp then #list / ramp elseif #list < 5 * ramp then 1.125 else 1) -- трогается не за кадр, а за 0,04–0,1 с, и тут же навёрстывает отставание
+		s = min(o.long, s + go * dt)
+		table.insert(list, { s, go })
 	end
 	local n = #list
+	do
+		local x, z, yaw = way(s)
+		local high, slope = Ride.under(k, x, z, yaw, -1)
+		table.insert(lie, { high, slope })
+	end
 	local b = a + (n - 1) * dt
 	local function get(i: number): (number) -> number
 		return function(now: number): number
@@ -75,12 +83,40 @@ function Ride.run(k: any, t: number, o: { way: Way, long: number, push: number, 
 		end
 		return b
 	end }
+	local raw, soft: { { number } } = {}, {}
+	local function step(i: number): { number } -- опора в шаге i; если она мнётся со временем, то в свой миг
+		local q = if k.dip then raw[i] else lie[i]
+		if not q then
+			local x, z, yaw = way(list[i][1])
+			q = { Ride.under(k, x, z, yaw, a + (i - 1) * dt) }
+			raw[i] = q
+		end
+		return q
+	end
+	local function bed(i: number): { number } -- сглажено на 0,07 с в обе стороны: по граням льда тело едет, а не дрожит
+		local q = soft[i]
+		if not q then
+			local w, high, slope, all = min(4, i - 1, n - i), 0, 0, 0
+			for j = -w, w do
+				local p, m = step(i + j), w + 1 - math.abs(j)
+				high += p[1] * m
+				slope += p[2] * m
+				all += m
+			end
+			q = { high / all, slope / all }
+			soft[i] = q
+		end
+		return q
+	end
 	local mid = k.foot.mid
 	local asked, spot0, slope0 = -1e9, CF(), 0 -- в кадре об одной секунде спрашивают трое: тело, лапы и наклон
 	local function place(now: number): (CFrame, number)
 		if now ~= asked then
 			local x, z, yaw = way(r.s(now))
-			local y, slope = Ride.under(k, x, z, yaw, now)
+			local u = clamp((now - a) / dt, 0, n - 1)
+			local j = math.floor(u)
+			local p, q = bed(j + 1), bed(min(n, j + 2))
+			local y, slope = p[1] + (q[1] - p[1]) * (u - j), p[2] + (q[2] - p[2]) * (u - j)
 			asked, spot0, slope0 = now, CF(x, y, z) * A(0, yaw, 0) * CF(0, 0, -mid), slope
 		end
 		return spot0, slope0
