@@ -782,9 +782,9 @@ elseif mode == "still" then -- застыл после дела: за секун
 				local r = {}
 				for _, name in { "Head", "HeadA", "Body", "Chest" } do
 					local i = pet.rig.index[name]
-					if i then local w = pet.rig.nodes[i].world table.insert(r, (w * CFrame.new(0, 0, -1)).Position) table.insert(r, (w * CFrame.new(1, 0, 0)).Position) table.insert(r, w.Position) end
+					if i then local w = pet.rig.nodes[i].world local d = 0.25 * pet.rig.height table.insert(r, (w * CFrame.new(0, 0, -d)).Position) table.insert(r, (w * CFrame.new(d, 0, 0)).Position) table.insert(r, w.Position) end
 				end
-				tall = math.max(1, r[#r].Y - FLOOR)
+				tall = pet.rig.height
 				table.insert(list, { t, r })
 			end, table.clone(HOW))
 			local best, from, to = 0, 0, 0

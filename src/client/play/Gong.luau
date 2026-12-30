@@ -141,60 +141,142 @@ return {
 			local turn = abs((yaw + pi) % (2 * pi) - pi)
 			return max(V3(x, 0, z).Magnitude / (k.body.speed * 0.6) * 1.25, 0.25 + turn * max(0.34, 0.8 / k.body.whirl))
 		end
-		-- Ответ на звон, пока диск качается. Мелкому зверю звон ушёл в голову: качнуло назад, осел, морда ходит кругом, шерсть волной; гордый, копытный и птица водят головой за диском, на каждый проход ухо или хохол, в конце кивок.
-		local function follow(a: number, b: number)
-			local n = max(1, math.floor((b - a - 0.35) / 0.6 + 0.5))
-			local step = (b - a - 0.35) / n
-			for name, amp in { look = 0.42, tilt = 0.2, neck = 0.14, chestY = 0.12, roll = 0.05 } do
+		-- Ответ на звон, пока диск качается: звон ушёл в зверя, и тело звенит. Всё крупно, чтобы читалось издали.
+		-- Копытный и толстокожий встаёт на дыбы и дрожит, птица подпрыгивает вслед за солнцем то вправо, то влево, парящего закручивает бочкой, ящер садится на хвост и мотает головой, остальных трясёт мелкими прыжками.
+		local function jitter(a: number, b: number, power: number)
+			for name, amp in { roll = 0.09, tilt = 0.24, chestY = 0.09, look = 0.12 } do
 				k:curve(a, b, name, function(now: number): number
-					local u = (now - a) / step
-					local i = math.floor(u)
-					local side = if i % 2 == 0 then k.dir else -k.dir
-					local go = ease((u - i) / 0.55)
-					local v = (if i == 0 then 0 else -side) + (if i == 0 then side else 2 * side) * go
-					return amp * (if name == "neck" then abs(v) else v) * hill(now, a, a + 0.12, b - 0.4, b - 0.2)
+					return amp * power * sin(38 * (now - a) + (if name == "tilt" then 1.6 else 0)) * hill(now, a, a + 0.08, b - 0.2, b)
 				end)
 			end
-			for i = 0, n - 1 do
-				local p = a + step * i
-				k:pose(p, p + 0.12, p + 0.22, p + step, { ears = 0.8, spread = if k.kind == "bird" then 0.45 else 0.2, flash = 0.4, tail = 0.4 })
-			end
-			k:pose(b - 0.42, b - 0.22, b - 0.14, b + 0.08, { neck = -0.34, head = -0.16, shut = 0.8, ears = -0.4 })
 		end
-		local function dizzy(a: number, b: number)
-			local sit = k.kind == "paw" or k.kind == "hop" or k.kind == "low" and not k.big
-			k:pose(a, a + 0.22, b - 0.45, b - 0.2, { pitch = if sit then 0.26 else 0.08, hinge = -1, lift = if sit then -0.09 else -0.04, slide = 0.05, neck = 0.05, jaw = -0.35, ears = -0.5, shut = 0.35, arms = 0.4 })
-			local w = 2 * pi / 0.8
-			for name, q in { tilt = { 0.42, 0 }, look = { 0.36, 0.25 }, neck = { 0.12, 0.5 }, roll = { 0.11, 0.6 }, shift = { 0.03, 0.7 } } do
+		local function rear(a: number, b: number)
+			local angle = if k.s == "yeti_king" then 0.6 elseif k.s == "prism_mantis" then 0.3 elseif k.kind == "heavy" or k.kind == "low" then (if k.big then 0.34 else 0.4) elseif k.big then 0.4 else 0.52
+			k:rear(a + 0.22, a + 0.52, b, angle)
+			k:pose(a + 0.2, a + 0.45, b - 0.25, b, { neck = 0.25, jaw = -0.7, flash = 0.6, ears = 0.8, tail = if k.s == "prism_mantis" then -0.3 else 0.6 })
+			jitter(a + 0.3, b - 0.05, 1)
+			for name, amp in { pitch = 0.13, roll = 0.1, neck = 0.16 } do -- и шатается: стоять на задних трудно
+				k:curve(a + 0.35, b - 0.2, name, function(now: number): number
+					return amp * sin(2 * pi * (now - a - 0.35) / 0.7 + (if name == "roll" then 1.2 else 0)) * hill(now, a + 0.35, a + 0.5, b - 0.4, b - 0.2)
+				end)
+			end
+			k:cue(b, "thud", 0.8)
+			k:pose(b - 0.05, b + 0.08, b + 0.16, b + 0.45, { lift = -0.05, neck = -0.18, shut = 1 })
+		end
+		local function hops(a: number, b: number, up: number, turn: number, swing: number): number
+			local q = k:last()
+			local x, z, yaw0 = q[2], q[3], q.yaw
+			local keep = k.body.sink
+			k.body.sink = min(keep, 0.12)
+			local n = max(1, math.floor((b - a) / (Acts.time(up) + k.body.sink + 0.03) + 0.2))
+			local t0 = a
+			for i = 1, n do
+				local side = if i % 2 == 1 then k.dir else -k.dir
+				local down = k:leap(t0, x, z, 0, up, yaw0 + (if i == n then 0 else turn * side))
+				k:cue(down, "thud", 0.3)
+				k:pose(t0, t0 + 0.12, down - 0.04, down + 0.12, { roll = swing * side, tilt = -1.6 * swing * side, look = 0.3 * side, ears = 0.9, arms = 0.9, spread = 0.8, tail = 0.7, whip = 0.6 * side, neck = 0.14, jaw = -0.3, flash = 0.4 })
+				t0 = down + 0.03
+			end
+			k.body.sink = keep
+			return t0
+		end
+		local function spin(a: number, b: number, back: number): number -- back: на сколько его отнесло
+			local q = k:last()
+			local x, y0, z = q[2], q.y or 0, q[3]
+			local far = A(0, q.yaw, 0) * V3(0, 0, min(back, Acts.room(k, x, z, q.yaw, 2.5)))
+			local time = min(b - a, 1.15 + 0.01 * k.h)
+			k:wait(a)
+			k:glide(a + 0.55 * time, x + far.X, y0 + (if back == 0 then 0.07 * k.h else max(0.8 + 0.25 * k.h, 0.5 * k:tip("nose").Y)), z + far.Z, q.yaw)
+			k:glide(a + time, x + far.X, 0, z + far.Z, q.yaw)
+			if back == 0 or k.big or k.s == "crystal_dragon" or k.s == "frost_narwhal" then -- длинному вверх брюхом некуда деть морду: его трясёт и раскачивает
+				jitter(a, a + time, 0.7)
+				k:curve(a, a + time, "roll", function(now: number): number
+					return 0.42 * k.dir * sin(4 * pi * (now - a) / time) * hill(now, a, a + 0.15, a + time - 0.2, a + time)
+				end)
+				return a + time
+			end
+			k:raw(function(now: number, o: { [string]: Vector3 })
+				if now > a and now < a + time then
+					o.Body = V3(0, 0, 2 * pi * k.dir * ease((now - a) / time))
+				end
+			end)
+			k:pose(a, a + 0.15, a + time - 0.15, a + time + 0.1, { spread = 0.4, tail = 0.5, flash = 0.6, jaw = -0.5 })
+			k:cue(a + 0.1, "gust", 0.5)
+			return a + time
+		end
+		local function wave(a: number, b: number) -- щупальца: мантия ходит волной, качает с боку на бок
+			jitter(a, b, 1)
+			for name, q in { roll = { 0.16, 0 }, pitch = { 0.08, 0.25 }, tilt = { 0.35, 0.15 }, neck = { 0.2, 0.4 }, look = { 0.3, 0.3 } } do
+				k:curve(a, b, name, function(now: number): number
+					return q[1] * k.dir * sin(2 * pi * ((now - a) / 0.8 - q[2])) * hill(now, a, a + 0.2, b - 0.3, b)
+				end)
+			end
+			k:pose(a, a + 0.2, b - 0.3, b, { arms = 0.9, spread = 0.8, jaw = -0.5, flash = 0.5 })
+		end
+		local function dizzy(a: number, b: number) -- сел на хвост, морда ходит кругом, чешуя волной от носа к хвосту
+			k:pose(a, a + 0.25, b - 0.4, b - 0.1, { pitch = 0.62, hinge = -1, lift = -0.1, slide = 0.06, jaw = -0.5, shut = 0.35, arms = 0.5 })
+			local w = 2 * pi / 0.75
+			for name, q in { tilt = { 0.7, 0 }, look = { 0.6, 0.25 }, neck = { 0.25, 0.5 }, roll = { 0.16, 0.6 } } do
 				k:curve(a, b, name, function(now: number): number
 					return q[1] * k.dir * sin(w * (now - a) - q[2] * 2 * pi) * hill(now, a, a + 0.25, b - 0.35, b)
 				end)
 			end
-			-- Волна от носа к хвосту: шея, грудь, спина, хвост дыбом по очереди.
-			for i, name in { "ears", "spread", "arms", "tail" } do
-				for at = a + 0.1, b - 0.5, 0.8 do
-					local p = at + 0.12 * i
-					k:pose(p, p + 0.1, p + 0.16, p + 0.42, { [name] = 0.8 })
+			k:raw(function(now: number, o: { [string]: Vector3 })
+				if now > a and now < b then
+					local f = hill(now, a, a + 0.2, b - 0.2, b)
+					for i, name in { "Neck", "Chest", "Tail", "Tail2", "Tail3" } do
+						if k.rig.index[name] then
+							o[name] = (o[name] or Vector3.zero) + V3((if i > 2 then 0.32 else 0.16) * f * sin(w * (now - a) - 1.1 * i), (if i > 2 then 0.35 else 0) * f * sin(0.5 * w * (now - a) - 0.8 * i), 0)
+						end
+					end
 				end
-			end
-			k:curve(a, b, "whip", function(now: number): number
-				return 0.5 * sin(w * (now - a) - 3.4) * hill(now, a, a + 0.3, b - 0.3, b)
 			end)
+			k:move("shake", b - 0.35, 0.8, 1.2)
 		end
-		local watch = k.kind == "bird" or k.kind == "hoof" or k.kind == "heavy" or k.temper == "proud" or k.temper == "stern" or k.big
-		k.more = follow -- домой пришёл, а диск ещё качается
+		local function answer(a: number, b: number): number
+			if k.kind == "tent" then
+				wave(a, b)
+				return b
+			elseif k.air or #k.legs == 0 then
+				return spin(a, b, 2.5)
+			elseif k.s == "leaf_pangolin" then
+				dizzy(a, b)
+				return b
+			elseif k.kind == "hoof" or k.s == "prism_mantis" or k.kind == "heavy" and #k.legs == 4 or k.big and k.kind == "paw" then
+				rear(a, min(b, a + 1.7))
+				return min(b, a + 1.7) + 0.1
+			elseif k.kind == "bird" then
+				local e = hops(a, b - 0.3, 0.5 + 0.03 * k.h, 0.55, 0.12)
+				k:pose(e - 0.05, e + 0.15, e + 0.22, e + 0.45, { neck = -0.4, head = -0.2, shut = 0.8, ears = -0.4 }) -- кивнул: принято
+				return e + 0.12
+			end
+			return hops(a, b, 0.35 + 0.032 * k.h, 0.24, if k.big then 0.1 else 0.17)
+		end
+		k.more = function(a: number, b: number) -- домой пришёл, а диск ещё качается
+			if k.kind == "tent" then
+				wave(a, b)
+			elseif k.air or #k.legs == 0 then
+				spin(a, b, 0)
+			elseif k.kind == "bird" then -- голова за диском, на каждый проход хохол
+				for name, amp in { look = 0.5, tilt = 0.25, ears = 0.8, spread = 0.3 } do
+					k:curve(a, b, name, function(now: number): number
+						local v = sin(2 * pi * (now - a) / 0.9)
+						return amp * (if name == "ears" or name == "spread" then abs(v) else v * k.dir) * hill(now, a, a + 0.1, b - 0.2, b)
+					end)
+				end
+			elseif k.s == "leaf_pangolin" then
+				dizzy(a, b)
+			else
+				hops(a, min(b, a + 1.3), 0.35 + 0.032 * k.h, 0.3, if k.big then 0.08 else 0.14)
+			end
+		end
 		local function after(from: number): number
 			local s = k:last()
-			local b = min(k.long - 0.75 - home(s[2], s[3]), from + 2.4)
-			if b - from < 0.75 then
-				return from
-			end
-			if watch then
-				follow(from, b)
-			else
-				dizzy(from, b)
-			end
-			return b
+			local turn = abs((s.yaw + pi) % (2 * pi) - pi)
+			local far = V3(s[2], 0, s[3]).Magnitude
+			local back = if far < 0.05 and turn < 0.05 then 0.3 else max(0.35, far / (k.body.speed * 0.6) * 1.25, 0.25 + turn * max(0.34, 0.8 / k.body.whirl))
+			local b = min(k.long - 0.3 - back, from + 2.4)
+			return if b - from < 0.55 then from else answer(from, b)
 		end
 		-- Далеко или к диску не подойти: рявкнул с места, и гонг загудел в ответ громче него.
 		local function echo(): any
@@ -220,7 +302,7 @@ return {
 				k:pose(on + 0.3, on + 0.5, on + 0.9, on + 1.15, { tilt = 0.34 * (if i == 1 then k.dir else -k.dir), neck = -0.06, ears = 0.8 })
 			end
 			k:look(on + 0.4, "thing", 0.9)
-			k:finish(after(on + 1))
+			k:finish(after(on + 0.8))
 			return Bow.done(k)
 		end
 		local goal = own * V3(0, clamp(k:tip("nose").Y * 0.8, 2.4, MID + 0.6), face * THICK)
@@ -309,8 +391,11 @@ return {
 			local pole = own * V3(side * 4.45, if k.big then 5.6 else clamp(k:tip("nose").Y * 0.85, 2.2, 5.6), 0)
 			local x, z = Acts.stand(k, nose, pole + flank * 0.9, turn, 9, 0.85)
 			local ready = Acts.walk(k, t, x, z, 1, 1, turn)
-			k:touch(nose, ready - 0.3, ready + 0.15, ready + 0.5, ready + 0.7, pole + flank * 1.1, 0.7)
-			k:pose(ready, ready + 0.2, ready + 0.45, ready + 0.65, { tilt = 0.3 * k.dir, ears = 0.5 })
+			local time = k.long - ready > 5 + home(x, z) -- есть время: сперва понюхал столбик, иначе сразу бьёт, а время уходит на ответ
+			if time then
+				k:touch(nose, ready - 0.3, ready + 0.15, ready + 0.5, ready + 0.7, pole + flank * 1.1, 0.7)
+				k:pose(ready, ready + 0.2, ready + 0.45, ready + 0.65, { tilt = 0.3 * k.dir, ears = 0.5 })
+			end
 			-- Длинная морда не пускает лапу к столбику: тогда лбом или носом.
 			local how: string? = Acts.way(k)
 			local arm = if how == "kick" then 0.75 * k.len + 0.6 elseif how == "paw" then 0.62 * k.len - k:front(k.dir).a.Z else 99
@@ -319,7 +404,7 @@ return {
 			elseif 0.3 - Touch.front(k, 9, 1.6) > arm + 0.3 then
 				how = "ram"
 			end
-			local on = Acts.strike(k, ready + 0.55, pole, turn, 9, 0.6, how)
+			local on = Acts.strike(k, ready + (if time then 0.55 else 0.05), pole, turn, 9, 0.6, how)
 			local body = Acts.thing(k, "Body")
 			body.lean(on, -flank, if k.big then 0.3 else 0.13, 11, 2.2)
 			twirl = { on, 1.5 }
@@ -330,7 +415,7 @@ return {
 			k:curve(on + 0.7, on + 1.5, "look", function(now: number): number -- голова ходит за волчком
 				return 0.22 * sin(9 * (now - on)) * hill(now, on + 0.7, on + 0.85, on + 1.3, on + 1.5)
 			end)
-			k:finish(after(s + 0.45))
+			k:finish(after(s + 0.12))
 			return Bow.done(k)
 		end
 		if k.big then
@@ -371,7 +456,7 @@ return {
 			k:cue(back, "peck", 0.8)
 			local s = jolt(back, 0.55)
 			k:look(back + 0.1, "thing", 0.9)
-			k:finish(after(s + 0.35))
+			k:finish(after(s + 0.15))
 			return Bow.done(k)
 		end
 		if k.fan then
@@ -494,8 +579,8 @@ return {
 		-- Сам испугался силы удара: отскок, дрожь, потом гордится.
 		local down = if how == "ram" or how == "dash" then Acts.recoil(k, on + 0.07, 1.5 + 0.1 * k.h) elseif how == "kick" then on + 0.3 else jolt(on + (if how == "peck" then 0.32 else 0.14), 0.9)
 		hum(on, on + (if k.kind == "bird" then 2 else 1.4), 1.2)
-		local calm = down + 0.55
-		if k.long - calm > 2.4 then -- время есть: ещё раз, уже смелее
+		local calm = down + (if k.s == "leaf_pangolin" then 0.15 else 0.35)
+		if k.long - calm > 2.4 and k.s ~= "leaf_pangolin" then -- время есть: ещё раз, уже смелее
 			local again, _ = Acts.strike(k, calm, disc(calm + 1, y, 0), yaw, 9, 1.1)
 			table.insert(hits, { again, power * 1.1 })
 			bom(again, 0.9 + power)
