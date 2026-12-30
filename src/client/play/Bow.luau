@@ -57,7 +57,7 @@ local function solve(k: any, bone: string, tip: Vector3, chain: { string }, most
 		end
 		local ahead = max(0.25 * h, -tip.Z - (k.rig.nodes[k.rig.index[bone]] :: any).home.Z)
 		lean.pitch = clamp(lean.pitch + 0.55 * rest.Y / ahead, -0.34, 0.16)
-		lean.lift = clamp(lean.lift + 0.6 * rest.Y / h, low - old.lift, 0.03)
+		lean.lift = clamp(lean.lift + 0.6 * rest.Y / h, min(0.03, low - old.lift), 0.03)
 		lean.slide = clamp(lean.slide + 0.8 * rest.Z / h, -(if k.air then 0.12 else 0.3 * leg), 0.1)
 		rest = miss(k, bone, tip, chain, most, off, place, sum(), goal)
 	end
@@ -361,7 +361,57 @@ local function coda(k: any)
 	k:pose(a, a + 0.3 * d, a + 0.6 * d, b, pose)
 	k:look(a + 0.62 * d, "owner", 0.95)
 end
+-- Лишнее время Kit отдаёт началу (lead). Стоять и смотреть его скучно: обнюхивает вещь понизу, вытягивается к верхушке, склоняет голову, ведёт ухом, переминается.
+local function eye(k: any)
+	local lead = k.lead
+	if lead < 0.45 then
+		return
+	end
+	local n = math.max(1, math.floor(lead / 0.62 + 0.5))
+	local pace = lead / n
+	local soft = if k.s == "prism_mantis" then 0.12 elseif k.kind == "heavy" or k.kind == "tent" then 0.6 elseif k.air then 0.75 else 1
+	table.insert(k.looks, 1, { -lead + 0.12, "", 0 })
+	table.insert(k.looks, 1, { -lead, "thing", 0.9 })
+	for i = 1, n do
+		local a, d = -lead + pace * (i - 1), if i % 2 == 1 then k.dir else -k.dir
+		local up = (i + k.info.seed) % 2 == 0 and n > 1
+		k:pose(a, a + 0.42 * pace, a + 0.66 * pace, a + 1.12 * pace, if up then { neck = 0.3 * soft, head = 0.12 * soft, look = -0.3 * d * soft, tilt = 0.3 * d * soft, chest = 0.06 * soft, ears = 0.7, tail = 0.3, lift = 0.008 } else { neck = -0.5 * soft, head = -0.1 * soft, look = 0.42 * d * soft, tilt = -0.28 * d * soft, chestY = 0.14 * d * soft, ears = -0.3, lift = -0.035 * soft, whip = 0.5 * d })
+		if not up then -- втягивает воздух
+			k:curve(a + 0.3 * pace, a + 0.8 * pace, "head", function(now: number): number
+				return 0.045 * math.sin(20 * (now - a)) * Kit.hill(now, a + 0.3 * pace, a + 0.42 * pace, a + 0.7 * pace, a + 0.8 * pace)
+			end)
+		end
+	end
+end
+-- Членистые руки аномалокариса растут из головы и висят до снега: пока морда внизу, держит их на весу.
+local function hold(k: any)
+	local list = {}
+	for _, q in k.touches do
+		local ok, goal = true, q.where
+		if type(goal) == "function" then
+			ok, goal = pcall(goal, q.b)
+		end
+		if q.bone == "Head" and ok and typeof(goal) == "Vector3" then
+			table.insert(list, { q.a, q.b, q.c, q.d, clamp((k:now(q.point).Y - goal.Y) / (0.2 * k.h), 0, 1) })
+		end
+	end
+	k:raw(function(now: number, out: { [string]: Vector3 })
+		local w = 0
+		for _, q in list do
+			w = max(w, q[5] * Kit.hill(now, q[1] - 0.1, q[1] + 0.6 * (q[2] - q[1]), q[3], q[4] + 0.3))
+		end
+		if w > 0 then
+			for _, name in { "ArmL2", "ArmR2" } do
+				out[name] = (out[name] or Vector3.zero) - V3(w, 0, 0)
+			end
+		end
+	end)
+end
 function Bow.done(k: any): any
+	eye(k)
+	if k.s == "star_anomalocaris" then
+		hold(k)
+	end
 	slant(k)
 	encore(k)
 	coda(k)
