@@ -11,6 +11,7 @@ local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
 local pi, min, max, abs, sin, exp, clamp = math.pi, math.min, math.max, math.abs, math.sin, math.exp, math.clamp
 local ease, hill = Kit.ease, Kit.hill
 local LONG, WIDE = 6.6, 3.2 -- полдлины и полширины
+local BOWED = 0.86 -- докуда достаёт пасть до снега, в долях вылета морды
 type Lane = Lanes.Lane
 
 local function rug(k: any): any
@@ -45,6 +46,73 @@ local function rug(k: any): any
 		k:cue(at, "toss", 0.8)
 	end
 	return o
+end
+-- Выросший тараск закрывает ковёр целиком: отскакивает назад, тянется мордой через весь ковёр, хватает зубами дальний край и дёргает. Край срывается с зубов, хлопает его по носу, и ковёр ложится ровно.
+local function yank(k: any, o: any, t: number): number?
+	local d = k.thing.LookVector
+	local s = if d.Z < 0 then 1 else -1
+	local e, hinge = d * LONG * s, d * -LONG * s -- край под зубами и край, на котором ковёр поворачивается
+	local z = e.Z + BOWED * k.body.nose
+	local x = e.X
+	while abs(x) > 0.5 and not Kit.free(k.info, x, z, 0) do
+		x *= 0.6
+	end
+	if e.Z > -0.5 * LONG or not Kit.free(k.info, x, z, 0) then
+		return nil
+	end
+	k.body.sink *= 0.6
+	local on = k:leap(t, x, z, 0, 5, 0)
+	k:cue(on, "thud", 1)
+	k:snow(on, V3(x, 0, z), 2.5, 1)
+	local bite = on + 0.4
+	local n = clamp(math.floor((k.full - Lanes.REST - bite - 2.35) / 0.42), 2, 5)
+	local off = bite + 0.15 + 0.42 * n
+	local slap = off + 0.16
+	local function turn(now: number): number -- на сколько поднят край
+		local a = 0
+		for i = 0, n - 1 do
+			local q = bite + 0.15 + 0.42 * i
+			a += (0.2 + 0.14 * i / (n - 1)) * hill(now, q, q + 0.16, if i == n - 1 then off else q + 0.22, if i == n - 1 then off + 0.4 else q + 0.42)
+		end
+		a += 0.68 * hill(now, off, slap, slap + 0.02, slap + 0.34) -- сорвался
+		if now > slap + 0.34 then
+			a += 0.03 * exp(-7 * (now - slap - 0.34)) * abs(sin(14 * (now - slap - 0.34)))
+		end
+		return a
+	end
+	table.insert(o.body.layers, function(now: number): CFrame
+		local a = turn(now)
+		return if a == 0 then CFrame.identity else CF(0, 0, LONG * s) * A(s * a, 0, 0) * CF(0, 0, -LONG * s)
+	end)
+	local function edge(now: number): Vector3
+		local a = turn(now)
+		return hinge + (e - hinge) * math.cos(a) + V3(0, 0.3 + 2 * LONG * sin(a), 0)
+	end
+	k:touch("jaw", bite - 0.35, bite, off, off + 0.12, edge, 1.1)
+	k:pose(on, bite, off, off + 0.15, { pitch = -0.12, neck = -0.2 })
+	k:pose(bite - 0.35, bite - 0.12, bite - 0.05, bite, { jaw = -0.9 })
+	k:cue(bite, "chomp", 0.8)
+	for i = 0, n - 1 do
+		local q = bite + 0.15 + 0.42 * i
+		k:pose(q, q + 0.16, q + 0.22, q + 0.42, { slide = 0.05, tail = 0.8, ears = -0.5, roll = 0.04 * (if i % 2 == 0 then 1 else -1) })
+		k:cue(q + 0.08, "skid", 0.6)
+		Touch.burst(k, q + 0.1, edge, "crumb", 8, 1.3)
+	end
+	k:cue(slap, "thud", 1.2)
+	k:cue(slap + 0.05, "yip", 0.8)
+	Touch.burst(k, slap, edge, "snow", 24, 2.2)
+	k:pose(off, slap + 0.06, slap + 0.2, slap + 0.7, { neck = 0.4, pitch = 0.1, jaw = -0.8, shut = 1, ears = -1, slide = 0.06 })
+	k:curve(slap + 0.15, slap + 0.75, "tilt", function(now: number): number -- трясёт носом
+		return 0.35 * sin(24 * (now - slap)) * hill(now, slap + 0.15, slap + 0.25, slap + 0.55, slap + 0.75)
+	end)
+	k:cue(slap + 0.36, "thud", 0.5)
+	for i = -2, 2 do
+		local p = V3(-d.Z, 0, d.X) * (WIDE * 0.5 * i) + e
+		Touch.burst(k, slap + 0.36, p + V3(0, 0.3, 0), "snow", 5, 1.2)
+	end
+	local back = k:leap(slap + 0.55, 0, 0, 0, 5, 0)
+	k:cue(back, "thud", 0.8)
+	return back + 0.15
 end
 -- Домой с конца ковра: лёгкие одним прыжком, тяжёлые пятятся.
 local function home(k: any, t: number): number
@@ -449,13 +517,14 @@ return {
 		elseif fan and l then
 			stop = lion(k, o, l)
 		elseif not l or k.big and (k.kind == "hand" or k.kind == "heavy" or k.kind == "paw") then
-			stop = wipe(k, o, t)
+			stop = k.big and k.s == "void_tarasque" and yank(k, o, 0.05) or wipe(k, o, t)
 		elseif k.joke and k.kind ~= "hop" and k.kind ~= "low" then
 			stop = trip(k, o, l, t)
 		else
 			stop = (WALK[k.kind] or WALK.paw)(k, o, l, t)
 		end
 		Touch.guard(k)
+		Lanes.wings(k)
 		Lanes.finish(k, stop)
 		return Bow.done(k)
 	end),

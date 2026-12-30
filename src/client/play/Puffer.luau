@@ -12,6 +12,9 @@ local SIDE = { { 0.5, 2.5 }, { 1.8, 2.5 }, { 2.7, 2.95 }, { 3.4, 2.9 }, { 4.3, 2
 
 return {
 	puffer = Bow.hurry(function(k: any): any
+		Acts.call(k, V3(0, 5.6, 0), "snow", 5, function(s: number, node: string): (CFrame?, Vector3?) -- снег на шляпку: гриб надул щёки
+			return if node == "Cap" then CF(0, 0.12 * abs(s), 0) else nil, if string.sub(node, 1, 5) == "Cheek" then V3(1, 1, 1) * (1 + 0.14 * s) else nil
+		end, true)
 		local c = k:at(0, 0, 0)
 		local own = k.thing
 		local body = Acts.thing(k, "Body")

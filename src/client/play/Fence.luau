@@ -258,7 +258,7 @@ local function five(k: any): any?
 		if i < 3 then
 			o.rock(at, -o.out, if o.flank then 0.05 * i else 0.12 * i)
 		end
-	end, foot or k.air and k.big)
+	end, foot or k.air and k.big, k.air and k.big and k.full < 6.4)
 	local up = o.tip(on, max(on + 0.95, k.full - 1.75), if o.flank then 0.5 else 1.25)
 	-- Ой. Замер, вытянул шею, смотрит, живой ли.
 	k:pose(on + 0.12, on + 0.2, on + 0.4, on + 0.65, { ears = 0.9, neck = 0.2, jaw = -0.45, flash = 0.6, arms = 0.6, spread = 0.8 })
@@ -337,6 +337,9 @@ end
 
 return {
 	fence = Bow.hurry(function(k: any): any
+		Acts.call(k, V3(0, 3.3, 0), "snow", 6, function(s: number, node: string): (CFrame?, Vector3?) -- ком снега на перекладину
+			return A(0.03 * s, 0, 0), nil
+		end, true)
 		Acts.aloft(k)
 		local o = fence(k)
 		local kind = k.kind

@@ -11,13 +11,16 @@ local PIN, MID, THICK = 7.5, 4.4, 0.55
 
 return {
 	gong = Bow.hurry(function(k: any): any
+		Acts.call(k, V3(0, 8.8, 0), "snow", 6, function(s: number, node: string): (CFrame?, Vector3?) -- ком снега на раму: диск качнулся
+			return if node == "Gong" then A(0.07 * s, 0, 0) else nil, nil
+		end, true)
 		local own = k.thing
 		local p = own:PointToObjectSpace(Vector3.zero)
 		-- К лицу или к спине, что ближе. Место перед диском: зверь обходит раму, если стоял сбоку.
 		local face = if p.Z > 0 then 1 else -1
 		local out = own:VectorToWorldSpace(V3(0, 0, face))
 		local yaw = math.atan2(out.X, out.Z)
-		if not k.fan and not Kit.free(k.info, (own * V3(0, 0, face * (2 - k.body.front))).X, (own * V3(0, 0, face * (2 - k.body.front))).Z, yaw) and Kit.free(k.info, (own * V3(0, 0, -face * (2 - k.body.front))).X, (own * V3(0, 0, -face * (2 - k.body.front))).Z, yaw + pi) then
+		if not k.fan and not Kit.free(k.info, (own * V3(0, 0, face * (2 - k.body.nose))).X, (own * V3(0, 0, face * (2 - k.body.nose))).Z, yaw) and Kit.free(k.info, (own * V3(0, 0, -face * (2 - k.body.nose))).X, (own * V3(0, 0, -face * (2 - k.body.nose))).Z, yaw + pi) then
 			face, out = -face, -out
 			yaw = math.atan2(out.X, out.Z)
 		end
@@ -55,7 +58,7 @@ return {
 				return
 			end
 			local a = free(t)
-			skin.fresh()
+			skin.fresh(frame * V3(0, -(PIN - MID) * math.cos(a + extra), -face * (PIN - MID) * sin(a + extra)), 5)
 			for _, v in skin.list do
 				local q = frame:PointToObjectSpace(v)
 				local r = Vector2.new(q.Y, q.Z).Magnitude

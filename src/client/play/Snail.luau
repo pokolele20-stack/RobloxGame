@@ -332,6 +332,9 @@ end
 
 return {
 	snail = Bow.hurry(function(k: any): any
+		Acts.call(k, V3(0, 6.6, 0), "note", 2, function(s: number, node: string): (CFrame?, Vector3?) -- рожки повело на гостя
+			return if string.sub(node, 1, 5) == "Stalk" then A(0.3 * s, 0, 0.25 * s) else nil, nil
+		end)
 		return if k.fan then scared(k) else party(k)
 	end),
 }

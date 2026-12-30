@@ -23,6 +23,7 @@ local Lake = require(script.Parent.Lake)
 local Land = require(script.Parent.YardLand)
 local Life = require(script.Parent.YardLife)
 local Make = require(script.Parent.Make)
+local Play = require(script.Parent.Play)
 local Rig = require(script.Parent.Rig)
 local Sound = require(script.Parent.Sound)
 local State = require(script.Parent.State)
@@ -1258,6 +1259,7 @@ function Yard.tick(dt: number)
 		Ask.hide()
 	end
 	asked = false
+	Play.work(dt) -- сцены у вещей строятся заранее, не дольше миллисекунды за кадр на весь лагерь
 	Land.step(dt)
 	melt(dt)
 	Props.step(dt)

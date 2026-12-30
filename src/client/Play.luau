@@ -24,6 +24,7 @@ export type Info = {
 	from: number, to: number, long: number, seed: number, -- с какой по какую секунду двора, сколько длится; seed у всех экранов один
 	point: Vector3, -- куда смотрит (мир)
 	fan: boolean, alone: boolean, -- любимая вещь; за время дела у этой вещи больше никого
+	wait: number?, -- столько секунд от начала дела сцена ещё строится: зверь стоит на месте и смотрит на вещь
 	body: Walk.Body, spot: CFrame, -- размеры зверя (front, back, tail, w, tall, leg) и место плана в осях двора
 }
 export type Scene = {
@@ -32,6 +33,7 @@ export type Scene = {
 	raw: ((t: number, w: number, out: { [string]: Vector3 }) -> ())?, -- свои углы костей
 	path: ((t: number) -> Acting.Place)?, -- корпус целиком в осях сцены, обычно Acting.path: шаг, прыжок на вещь (y высота верха), юз
 	ground: ((x: number, z: number, t: number) -> number)?, -- высота опоры под лапой в осях двора, обычно Play.ground(info). Без неё лапы на снегу
+	peak: number?, -- выше этого опоры нет нигде: части тела над ней по высоте вещи не проверяются
 	look: { { any } }?, -- { с секунды, "thing" | "owner" | "" | Vector3 мира, доля }: на кого смотрит голова
 	cues: { { any } }?, -- { секунда, звук двора, сила }, см. cue в Yard
 	day: { from: number, at: number, long: number, rate: number }?, -- номер вида: с секунды from играет кусок его дня (PART) с секунды at
@@ -59,7 +61,7 @@ end
 -- Сцены вещей: src/client/play, по файлу на вещь или группу. Файл возвращает { вещь = function(k) }, k собирает Kit.
 -- Функция возвращает k:done() или nil, если этому зверю тут нечего играть.
 local SCENES: { [string]: (any) -> Scene? } = {}
-for _, file in { script.Parent.play.Drum, script.Parent.play.Slide, script.Parent.play.Nest, script.Parent.play.Puff, script.Parent.play.Post, script.Parent.play.Box, script.Parent.play.Roll, script.Parent.play.Gong, script.Parent.play.Puffer, script.Parent.play.Slip, script.Parent.play.Carpet, script.Parent.play.Tile, script.Parent.play.Bench, script.Parent.play.Drift, script.Parent.play.Leaves, script.Parent.play.Snail, script.Parent.play.Tunnel, script.Parent.play.Tent, script.Parent.play.Hoop, script.Parent.play.Fence, script.Parent.play.Arch, script.Parent.play.Bowl, script.Parent.play.Shower, script.Parent.play.Stove, script.Parent.play.Pond, script.Parent.play.Lantern, script.Parent.play.Fire, script.Parent.play.Fir, script.Parent.play.Fish, script.Parent.play.Fountain, script.Parent.play.Bush, script.Parent.play.Pup, script.Parent.play.Cactus } :: { any } do
+for _, file in { script.Parent.play.Drum, script.Parent.play.Slide, script.Parent.play.Nest, script.Parent.play.Puff, script.Parent.play.Piano, script.Parent.play.Post, script.Parent.play.Box, script.Parent.play.Roll, script.Parent.play.Gong, script.Parent.play.Puffer, script.Parent.play.Slip, script.Parent.play.Carpet, script.Parent.play.Tile, script.Parent.play.Bench, script.Parent.play.Drift, script.Parent.play.Leaves, script.Parent.play.Snail, script.Parent.play.Tunnel, script.Parent.play.Tent, script.Parent.play.Hoop, script.Parent.play.Fence, script.Parent.play.Arch, script.Parent.play.Bowl, script.Parent.play.Shower, script.Parent.play.Stove, script.Parent.play.Pond, script.Parent.play.Lantern, script.Parent.play.Fire, script.Parent.play.Fir, script.Parent.play.Fish, script.Parent.play.Fountain, script.Parent.play.Bush, script.Parent.play.Pup, script.Parent.play.Cactus } :: { any } do
 	for id, build in require(file) :: any do
 		SCENES[id] = build
 	end
@@ -110,11 +112,12 @@ function Play.act(info: Info): Scene?
 	if not build or info.long < 3.4 then -- за три секунды сцену не сыграть
 		return nil
 	end
-	local k = Kit.new(info)
+	local wait = info.wait or 0
+	local k = Kit.new(info, wait)
 	local ok, scene = pcall(build, k)
 	local spare = info.long - (k.ended or info.long) - 0.15
 	if ok and scene and spare > 0.3 then -- сцена короче дела: начинает позже, а не стоит после конца
-		ok, scene = pcall(build, Kit.new(info, math.min(spare, 0.8)))
+		ok, scene = pcall(build, Kit.new(info, math.min(wait + spare, 0.8)))
 	end
 	if not ok then
 		tell(info, scene)
@@ -124,6 +127,59 @@ function Play.act(info: Info): Scene?
 		guard(info, scene)
 	end
 	return scene
+end
+
+-- Стройка сцены по кусочкам: дело известно из плана за секунды, и целиком в один кадр она видна рывком.
+-- plan ставит в очередь, work каждый кадр строит не дольше budget секунд, finish достраивает сразу, drop: дело отменили.
+export type Job = { info: Info, co: thread?, scene: Scene?, start: number, rush: boolean? } -- co: ещё строится; start: секунда двора, к которой нужна
+local queue: { Job } = {}
+function Play.plan(info: Info): Job
+	local job: Job = { info = info, co = nil, scene = nil, start = info.from }
+	job.co = coroutine.create(function()
+		job.scene = Play.act(info)
+	end)
+	table.insert(queue, job)
+	return job
+end
+function Play.drop(job: Job)
+	job.co = nil
+	local i = table.find(queue, job)
+	if i then
+		table.remove(queue, i)
+	end
+end
+local function push(job: Job, till: number)
+	local co = job.co :: thread
+	Kit.slice(co, till)
+	if coroutine.status(co) == "dead" then
+		Play.drop(job)
+	end
+end
+-- dt: длина кадра. На слабом телефоне кадр длиннее и в него помещается больше, а срочная сцена (job.rush: зверь уже у вещи) берёт вчетверо, иначе не успеет.
+local SLICE = 0.0008
+function Play.work(dt: number, most: number?) -- most: сколько секунд можно занять (прибор)
+	if not queue[1] then
+		return
+	end
+	local rush = false
+	for _, job in queue do
+		rush = rush or job.rush == true
+	end
+	local slow = math.max(1, 60 * dt)
+	local till = os.clock() + (if most then most elseif rush then SLICE * math.min(4, slow * slow) else SLICE * math.min(2, slow))
+	while queue[1] and os.clock() < till do
+		local first = queue[1]
+		for _, job in queue do
+			first = if job.start < first.start then job else first
+		end
+		push(first, till)
+	end
+end
+function Play.finish(job: Job): Scene?
+	while job.co do
+		push(job, math.huge)
+	end
+	return job.scene
 end
 
 return Play

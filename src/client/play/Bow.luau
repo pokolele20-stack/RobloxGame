@@ -67,6 +67,7 @@ local function solve(k: any, bone: string, tip: Vector3, chain: { string }, most
 	local function sum(): Lean
 		return { lift = old.lift + lean.lift, slide = old.slide + lean.slide, pitch = old.pitch + lean.pitch, hinge = old.hinge }
 	end
+	Kit.breathe()
 	local rest = miss(k, bone, tip, chain, most, off, place, sum(), goal)
 	for _ = 1, 4 do
 		if rest.Magnitude < 0.12 + 0.004 * h then
@@ -246,6 +247,14 @@ local function slant(k: any)
 	end
 	if not first then
 		return
+	end
+	while last > first and last < #k.stops do -- последний шаг почти дома: он уже дом, иначе разворот уносит его вбок и домой скачком
+		local s = k.stops[last]
+		if abs(s[2]) + abs(s[3]) > 1.2 or abs(s.yaw or 0) > 0.05 then
+			break
+		end
+		table.remove(k.stops, last)
+		last -= 1
 	end
 	local c = k:at(0, 0, 0)
 	local pivot, near = V3(c.X, 0, c.Z), nil :: any
@@ -458,7 +467,7 @@ local function hint(k: any)
 		return
 	end
 	local times = { at }
-	while first - times[#times] > 1.4 do
+	while not q.once and first - times[#times] > 1.4 do
 		table.insert(times, times[#times] + clamp((first - times[#times]) / 2, 0.8, 1.2))
 	end
 	local p = (if k.kind == "heavy" or k.kind == "tent" then 0.6 else 0.9) * (if k.big then 0.8 else 1)
@@ -502,8 +511,11 @@ local function hint(k: any)
 				local u = s - t
 				if u > 0 and u < 0.36 then
 					local size = 0.9 + 0.02 * k.h
-					local own = part or Make.part(Vector3.new(1, 0.8, 1) * size, CFrame.identity, Color3.new(1, 1, 1), Rig.root)
-					part = own
+					if not part then
+						part = Make.part(Vector3.new(1.1, 0.9, 1.1) * size, CFrame.identity, Color3.new(1, 1, 1), Rig.root)
+						Instance.new("SpecialMesh", part).MeshType = Enum.MeshType.Sphere -- ком, а не кубик
+					end
+					local own = part :: Part
 					own.CFrame = k.info.pet.act.base * k.info.spot * CFrame.new(q.at + Vector3.new(0, 0.4 * size + 60 * u * u, 0)) * A(3 * u, 0, 5 * u)
 					return
 				end
@@ -531,6 +543,9 @@ function Bow.done(k: any): any
 		k.fill()
 	end
 	Bow.fit(k)
+	for i = 2, #k.stops do -- остановки строго по времени: ноль между ними даёт NaN во всей позе
+		k.stops[i][1] = max(k.stops[i][1], k.stops[i - 1][1] + 0.02)
+	end
 	return k:done()
 end
 return Bow

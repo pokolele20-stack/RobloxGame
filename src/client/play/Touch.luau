@@ -35,28 +35,61 @@ local function hull(s: string): { [string]: { Vector3 } }
 	end
 	return own
 end
-export type Skin = { list: { Vector3 }, fresh: () -> () }
-function Touch.skin(k: any, skip: string?, only: string?): Skin
+export type Skin = { list: { Vector3 }, fresh: (around: Vector3?, r: number?) -> () }
+function Touch.skin(k: any, skip: string?, only: string?, gap: number?): Skin -- gap: у великана точки редки, мяч проваливается между ними: пары дальше gap получают середину
 	local rig, info = k.rig, k.info
 	local bones = {}
 	for bone, list in hull(k.s) do
 		if not (skip and string.find(bone, skip)) and (not only or string.find(bone, only)) and rig.index[bone] then
-			table.insert(bones, { rig.nodes[rig.index[bone]], list })
+			local more = list
+			if gap then
+				more = table.clone(list)
+				for i = 1, #list do
+					for j = i + 1, #list do
+						if (list[i] - list[j]).Magnitude * rig.scale > gap then
+							table.insert(more, (list[i] + list[j]) / 2)
+						end
+					end
+				end
+			end
+			table.insert(bones, { rig.nodes[rig.index[bone]], more })
 		end
 	end
 	local out: { Vector3 }, was: CFrame? = {}, nil
-	local function fresh()
+	local scale = 0
+	local points: { { Vector3 } } = {} -- точки в размере зверя: сцена спрашивает их каждый кадр
+	local size: { number } = {}
+	-- Только кости, чьи точки могут попасть в шар around радиуса r: остальные вещи не касаются.
+	local function fresh(around: Vector3?, r: number?)
+		if rig.scale ~= scale then
+			scale = rig.scale
+			for i, b in bones do
+				points[i] = {}
+				size[i] = 0
+				for j, p in b[2] do
+					points[i][j] = p * scale
+					size[i] = max(size[i], p.Magnitude * scale)
+				end
+			end
+		end
 		local root = info.pet.at
 		local world = info.pet.act.base * info.spot
 		-- Кости с прошлого кадра: тело с тех пор сдвинулось, точки едут вместе с ним.
 		local fix = world:Inverse() * (if was and (was.Position - root.Position).Magnitude < 3 then root * was:Inverse() else CFrame.identity)
 		was = root
-		table.clear(out)
-		for _, b in bones do
+		local n = 0
+		for i, b in bones do
 			local w = fix * b[1].world
-			for _, p in b[2] do
-				table.insert(out, w * (p * rig.scale))
+			if around and (w.Position - around).Magnitude > (r :: number) + size[i] then
+				continue
 			end
+			for _, p in points[i] do
+				n += 1
+				out[n] = w * p
+			end
+		end
+		for i = #out, n + 1, -1 do
+			out[i] = nil
 		end
 	end
 	return { list = out, fresh = fresh }
@@ -217,7 +250,7 @@ function Touch.guard(k: any)
 	end)
 end
 -- Сел задом на сиденье высотой high и глубиной deep, передние лапы на снегу. Возвращает: насколько поднят корпус, чтобы они стояли почти прямо, на сколько круп позади места зверя, что передать в lay как deep: опирается только то, что над сиденьем, живот впереди него ниже.
-function Touch.perch(k: any, high: number, deep: number): (number, number, number)
+function Touch.perch(k: any, high: number, deep: number): (number, number, number, number)
 	local low, spin, pivot = under(k)
 	local rig = k.rig
 	local points = {}
@@ -258,7 +291,14 @@ function Touch.perch(k: any, high: number, deep: number): (number, number, numbe
 		tilt += 0.05
 	end
 	local y, far = rest(tilt)
-	return tilt, far, high - y + low(V3(tilt, 0, 0))
+	local under, at = 1e9, 0 -- самая нижняя точка сидящего: у мохнатых позади неё ещё торчат шипы
+	for _, p in points do
+		local q = spin(V3(tilt, 0, 0)) * p
+		if q.Y < under then
+			under, at = q.Y, q.Z + pivot.Z
+		end
+	end
+	return tilt, far, high - y + low(V3(tilt, 0, 0)), at
 end
 -- Парящий нагнулся к снегу: пока a..d, держит морду, туловище и лапы над ним, приподнимая всё тело.
 function Touch.aloft(k: any, a: number, d: number)

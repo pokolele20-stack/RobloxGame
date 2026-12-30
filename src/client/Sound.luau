@@ -195,12 +195,12 @@ function Sound.hush(s: Sound)
 	end
 end
 -- name: запись YardSound или имя из сцены, id: какой вещи касаются. at: где в мире (nil: у самого уха). Не скачалось или занято: тишина.
-function Sound.thing(key: any, id: string?, name: string, at: Vector3?, pitch: number?, loud: number?): Sound?
+function Sound.thing(key: any, id: string?, name: string, at: Vector3?, pitch: number?, loud: number?, note: number?): Sound? -- note: мелодия, ноты идут чаще и всегда этим куском записи, старшая уступает новой
 	local own = if id then YardSound.thing[id] else nil
 	local what = own and own[name] or YardSound.any[name] or name
 	local rec, now = YardSound.play[what], os.clock()
 	local power = (loud or 1) * (if at then 1 - ((workspace.CurrentCamera :: Camera).CFrame.Position - at).Magnitude / REACH else 1)
-	if not rec or power <= 0 or now - (heard[key] or -9) < GAP then
+	if not rec or power <= 0 or not note and now - (heard[key] or -9) < GAP then
 		return nil
 	end
 	for i = #live, 1, -1 do
@@ -217,7 +217,7 @@ function Sound.thing(key: any, id: string?, name: string, at: Vector3?, pitch: n
 		for _, q in live do
 			low = if q.loud < low.loud then q else low
 		end
-		if low.loud >= power then
+		if low.loud >= power and not note then
 			return nil
 		end
 		Sound.hush(low.s)
@@ -225,6 +225,7 @@ function Sound.thing(key: any, id: string?, name: string, at: Vector3?, pitch: n
 	heard[key] = now
 	local was, n = last[what], #rec.at
 	local i = if was and n > 1 then (was - 1 + math.random(n - 1)) % n + 1 else math.random(n)
+	i = note or i
 	last[what] = i
 	local span = rec.at[i]
 	s.PlaybackRegion = NumberRange.new(span[1], span[2])
