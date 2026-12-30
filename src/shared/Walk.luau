@@ -870,7 +870,7 @@ export type Pet = Track & {
 	guest: { till: number, seen: number }?, away: boolean?, far: number?, rim: number?, chance: number, -- chance: доля пробежек среди прогулок
 	camp: { number }?, been: { Point }, -- откуда прыгал в последние разы: туда же не возвращается
 }
-export type State = {
+export type State = { lag: number?, due: number?,
 	F: Field, list: { Decor.Thing }, pets: { Pet }, r: (number?) -> number, t: number,
 	meetAt: number, meet: { x: number, z: number, till: number, slots: { [Pet]: boolean } }?,
 	went: { [string]: number }, born: number, -- вещь -> когда к ней в последний раз шли
@@ -2498,8 +2498,41 @@ local function forget(S: State, at: number)
 end
 
 -- Хозяин поставил, убрал или передвинул вещи. now: секунда двора, раньше неё план не меняется. true: план изменился.
-local LEAD = 0.35 -- за столько новый план доходит до экранов
-function Walk.edit(S: State, list: { Decor.Thing }, now: number): boolean
+local LEAD = 0.35 -- за столько новый план доходит до экранов. S.lag: и столько ещё занятый сервер его считает
+Walk.undo = forget -- решённое позже этой секунды забыть: считали слишком долго
+-- Запомнить двор как есть. Вернёт то, чем его вернуть. S.due: с какой секунды последняя правка меняет план.
+function Walk.save(S: State): () -> ()
+	local was, pets = table.clone(S), table.clone(S.pets)
+	local keep: { { any } } = {}
+	for _, a in pets do
+		local c: any = table.clone(a)
+		c.legs, c.acts, c.last, c.been = table.clone(a.legs), table.clone(a.acts), table.clone(a.last), table.clone(a.been)
+		c.guest = if a.guest then table.clone(a.guest) else nil
+		table.insert(keep, { a, c })
+		for _, act in a.acts do
+			table.insert(keep, { act, table.clone(act) })
+		end
+		for _, l in a.legs do
+			local q = table.clone(l)
+			q.x, q.z, q.w = table.clone(l.x), table.clone(l.z), table.clone(l.w)
+			table.insert(keep, { l, q })
+		end
+	end
+	return function()
+		for _, one in keep do
+			table.clear(one[1])
+			for k, v in one[2] do
+				one[1][k] = v
+			end
+		end
+		table.clear(S :: any)
+		for k, v in was :: any do
+			(S :: any)[k] = v
+		end
+		S.pets = pets
+	end
+end
+function Walk.edit(S: State, list: { Decor.Thing }, now: number, clock: (() -> number)?): boolean -- clock: который час, когда поле уже посчитано
 	local function key(t: Decor.Thing): string
 		return `{t.id},{t.cx},{t.cz},{t.r}`
 	end
@@ -2522,14 +2555,14 @@ function Walk.edit(S: State, list: { Decor.Thing }, now: number): boolean
 	local only = Walk.field(boxes) -- двор, где стоит одно новое
 	S.list, S.F = list, Walk.field(Walk.boxes(list))
 	table.clear(S.crowded)
-	local at = tick(now + LEAD)
+	local at = tick((if clock then clock() else now) + LEAD + (S.lag or 0))
 	-- С какой секунды план задет: кто-то идёт или стоит там, где теперь вещь, или шёл к той, которой нет.
 	local cut, gone = math.huge, false
 	local stuck: { [Pet]: boolean } = {}
 	for _, a in S.pets do
-		for i, l in a.legs do
+		for i, l in if #boxes > 0 then a.legs else {} do -- убрали: считать нечего, и план уходит на экраны сразу
 			Walk.rest()
-			if #boxes > 0 and l.b > at and l.z[#l.z] < 98 and hits(only, a.body, l, at) then
+			if l.b > at and l.z[#l.z] < 98 and hits(only, a.body, l, at) then
 				if (l.since or 0) > at - 1e-3 then
 					cut = min(cut, l.since :: number)
 				else
@@ -2553,6 +2586,7 @@ function Walk.edit(S: State, list: { Decor.Thing }, now: number): boolean
 			end
 		end
 	end
+	S.due = at
 	cut = if next(stuck) then at else max(at, cut)
 	local changed = cut < math.huge
 	if changed then
@@ -2640,7 +2674,8 @@ function Walk.edit(S: State, list: { Decor.Thing }, now: number): boolean
 end
 -- Стройка затихла: ближайший свободный зверь бросает своё и бежит к новой вещи, не вышло у него, бежит следующий. true: кто-то пошёл.
 function Walk.call(S: State, t: Decor.Thing, now: number): boolean
-	local at = tick(now + LEAD)
+	local at = tick(now + LEAD + (S.lag or 0))
+	S.due = at
 	forget(S, at)
 	local w, d = Decor.size(t.id, t.r)
 	local tx, tz = (t.cx + w / 2) * 3.5 - 31.5, (t.cz + d / 2) * 3.5
@@ -2687,17 +2722,31 @@ function Walk.call(S: State, t: Decor.Thing, now: number): boolean
 end
 -- Состав двора меняется с этой секунды: остальные решают дальше заново.
 function Walk.again(S: State, now: number)
-	forget(S, tick(now + LEAD))
+	S.due = tick(now + LEAD + (S.lag or 0))
+	forget(S, S.due :: number)
 end
 -- Гость из упряжки спрыгивает с настила на площадку у калитки. n: который он в упряжке, k: во сколько раз больше дворового. Встанет там через JUMP секунд: прыжок рисует экран.
 Walk.JUMP = 2.4
-function Walk.guest(S: State, one: { s: string, m: string, g: string? }, n: number, k: number, now: number): boolean
-	local at = tick(now + LEAD)
+function Walk.guest(S: State, one: { s: string, m: string, g: string? }, n: number, k: number, now: number, clock: (() -> number)?): boolean
 	k = math.round(k * 1000) / 1000
 	local b = Walk.body(one.s, k)
 	if b.mass > 11 or not fits(S.F, b, 0, Walk.PAD, 0) then
 		return false
 	end
+	local _, _, all = homes(S, { s = one.s, k = k, body = b })
+	local cost, open = Walk.flood(S.F, cell(0, Walk.PAD), b.w + GAP + 0.3).cost, 0
+	for _, spots in all do
+		for _, spot0 in spots do
+			if cost[spot0] < math.huge then
+				open += 1
+				break
+			end
+		end
+	end
+	if open < 2 then -- дойти ему не к чему: стоял бы на площадке
+		return false
+	end
+	local at = tick((if clock then clock() else now) + LEAD + (S.lag or 0)) -- долгий счёт позади
 	for _, o in S.pets do -- на площадке никого и никто к ней не идёт
 		local x, z = Walk.place(o, at)
 		if o.guest or touch(b, 0, Walk.PAD, 0, o.body, x, z, select(3, Walk.place(o, at)), 1) then
@@ -2714,19 +2763,7 @@ function Walk.guest(S: State, one: { s: string, m: string, g: string? }, n: numb
 			end
 		end
 	end
-	local _, _, all = homes(S, { s = one.s, k = k, body = b })
-	local cost, open = Walk.flood(S.F, cell(0, Walk.PAD), b.w + GAP + 0.3).cost, 0
-	for _, spots in all do
-		for _, spot0 in spots do
-			if cost[spot0] < math.huge then
-				open += 1
-				break
-			end
-		end
-	end
-	if open < 2 then -- дойти ему не к чему: стоял бы на площадке
-		return false
-	end
+	S.due = at
 	forget(S, at) -- остальные решают дальше уже при нём
 	table.insert(S.pets, {
 		role = "visit", s = one.s, m = one.m, g = one.g or "", n = n, k = k, body = b, legs = {}, acts = {}, x = qx(0), z = qz(Walk.PAD), w = 0, from = tick(at + Walk.JUMP), cur = nil,
