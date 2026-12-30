@@ -5,7 +5,7 @@ local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
 local Touch = require(script.Parent.Touch)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
-local pi, min, max, sin, cos, abs, clamp, sqrt, exp = math.pi, math.min, math.max, math.sin, math.cos, math.abs, math.clamp, math.sqrt, math.exp
+local min, max, sin, cos, abs, clamp, sqrt, exp = math.min, math.max, math.sin, math.cos, math.abs, math.clamp, math.sqrt, math.exp
 local ease, hill = Kit.ease, Kit.hill
 
 local Acts = {}
@@ -301,6 +301,19 @@ function Acts.blown(k: any, a: number, b: number, power: number)
 	k:curve(a, b, "roll", function(now: number): number
 		return 0.035 * power * sin(23 * (now - a) + 1) * hill(now, a, a + 0.1, b - 0.15, b)
 	end)
+end
+-- Хобот отстаёт от удара в hit, качается и взлетает: протрубил в call.
+function Acts.trumpet(k: any, call: number, hit: number)
+	k:raw(function(now: number, out: { [string]: Vector3 })
+		local high = Kit.hill(now, call - 0.12, call + 0.2, call + 0.62, call + 1.05)
+		for i = 1, 5 do
+			local late = hit - 0.1 + 0.05 * i
+			local wave = Kit.ring(now, late, 0.42 + 0.06 * i, 9 - i * 0.5, 2.6) * (1 - high)
+			out[`Trunk{i}`] = Vector3.new(wave + high * (if i == 1 then 0.95 else 0.42) + 0.05 * high * math.sin(now * 40 + i), 0, 0)
+		end
+	end)
+	k:pose(call - 0.12, call + 0.2, call + 0.6, call + 1.05, { neck = 0.32, head = 0.16, pitch = 0.05, jaw = -0.8, ears = 0.8, tail = 0.6 })
+	k:cue(call + 0.05, "trumpet", 0.9)
 end
 -- Чих: щекотно, вдох, вдох, апчхи. Возвращает секунду чиха; тело отбросило назад.
 function Acts.sneeze(k: any, t: number, power: number): number
