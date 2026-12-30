@@ -690,10 +690,11 @@ end
 function Acts.shed(k: any, a: number, z: number, what: string, count: number)
 	local n = max(1, math.floor((z - a) / 1.25 + 0.3))
 	local step, s = (z - a) / n, k:last()
+	local soft = if k.big and k.s == "void_tarasque" then 0.4 else 1 -- колени у снега: от полной тряски лапы ехали
 	for i = 0, n - 1 do
 		local at, power = a + i * step, 1 - 0.3 * i
-		k:move("shake", at + 0.15, min(0.95, step - 0.15), 0.9 * power)
-		k:pose(at, at + 0.12, at + 0.2, at + 0.5, { lift = -0.03, neck = -0.12, ears = -0.5 })
+		k:move("shake", at + 0.15, min(0.95, step - 0.15), 0.9 * power * soft)
+		k:pose(at, at + 0.12, at + 0.2, at + 0.5, { lift = -0.03 * soft, neck = -0.12, ears = -0.5 })
 		Touch.burst(k, at + 0.32, V3(s[2], 0.62 * k.h, s[3]), what, math.ceil(count * power), 1)
 		k:pose(at + 0.75 * step, at + 0.85 * step, at + 0.95 * step, at + 1.15 * step, { tilt = (if i % 2 == 0 then 0.3 else -0.3) * k.dir, neck = 0.1, ears = 0.6, tail = 0.4 })
 	end
