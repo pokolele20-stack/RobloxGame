@@ -7,6 +7,7 @@ local Zones = require(script.Parent.Zones)
 
 export type Good = { kind: string, stock: number, runs: number }
 local M = {}
+M.RARE = { egg_yeti = 0.12, egg_next = 0.28 } -- шансы пятого товара, в остальных случаях лакомства
 
 function M.goods(window: number): { Good }
 	local rand = Track.rng(window * 53 + 29)
@@ -18,7 +19,7 @@ function M.goods(window: number): { Good }
 		{ kind = "egg_prev", stock = 1, runs = 1.5 },
 		{ kind = "treat", stock = 3, runs = 0.6 },
 		{ kind = potion, stock = 1, runs = if potion == "potion_luck" then 3 else 1.5 },
-		if rare < 0.12 then { kind = "egg_yeti", stock = 1, runs = 15 } elseif rare < 0.4 then { kind = "egg_next", stock = 1, runs = 8 } else { kind = "treat", stock = 6, runs = 0.9 },
+		if rare < M.RARE.egg_yeti then { kind = "egg_yeti", stock = 1, runs = 15 } elseif rare < M.RARE.egg_yeti + M.RARE.egg_next then { kind = "egg_next", stock = 1, runs = 8 } else { kind = "treat", stock = 6, runs = 0.9 },
 	}
 end
 
@@ -40,6 +41,11 @@ function M.offer(good: Good, best: number, rebirths: number): (string, number)
 		id = Eggs.forZone(math.min(#Zones.list, zone + 1))
 	end
 	return id, price(best, good.runs, rebirths)
+end
+
+-- Товар со случайным исходом. Монеты продаются за Robux, поэтому шансы видны до покупки, а где такое запрещено, его нет.
+function M.random(id: string): boolean
+	return Eggs.eggs[id] ~= nil or id == "potion_luck"
 end
 
 return M
