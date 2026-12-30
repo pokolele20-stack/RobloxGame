@@ -589,8 +589,8 @@ local function ride(k: any, o: Ball, hug: boolean?): any
 	-- Лапы собраны на макушке. Стоит на столько ниже верха, на сколько шар под ними уже скруглился.
 	local fit = clamp(0.5 * r / max(0.1, k.foot.half, k.foot.wide), 0.25, 1)
 	local drop = r - sqrt(r * r - min(0.8 * r, fit * V3(k.foot.wide, 0, k.foot.half).Magnitude) ^ 2)
-	local top = 2 * r - 0.85 * drop - (if still then 0.28 else 0)
-	local on = k:leap(max(0.4, t), c.X, c.Z - k.foot.mid, top, 1.2 + 0.06 * k.h, 0)
+	local top = 2 * r - 0.85 * drop + (if still then -0.28 elseif k.s == "sand_moloch" then 1 elseif k.s == "storm_wolf" then 0.35 elseif k.s == "shroom_armadillo" then 0.12 else 0) -- ноги толстые: корпус выше, чтобы бедро не лежало в мяче
+	local on = k:leap(max(0.4, t), c.X, c.Z - k.foot.mid, top, (if k.s == "ember_tarsier" and not still then 2.8 else 1.2) + 0.06 * k.h, 0)
 	local off = max(on + 1.4, k.long - (if hug then 3.3 else 1.7))
 	local w = 2 * pi * (if k.fan then 0.62 else 0.55)
 	local reach = min(1.5, 0.45 * r) * (if k.fan then 1.25 else 1)
@@ -599,7 +599,7 @@ local function ride(k: any, o: Ball, hug: boolean?): any
 		return V3(if still then 0 else 0.35 * reach * sin(w * 0.5 * (now - on) + 1) * s, 0, reach * sin(w * (now - on)) * s)
 	end
 	o.drift = drift
-	table.insert(o.free, { on - 0.2, off + 0.3 })
+	table.insert(o.free, { on - 0.2, off + 0.04 })
 	o.dent(on, V3(0, 1, 0), min(0.2, 0.08 + 0.008 * k.h))
 	k:cue(on, "thud", 0.5)
 	local function shape(p: Vector3, x: number, z: number): number -- верх шара
@@ -609,6 +609,7 @@ local function ride(k: any, o: Ball, hug: boolean?): any
 	end
 	-- Перебирает лапами: стоящая едет вместе с поверхностью, другая переступает ей навстречу.
 	local beat = if #k.legs == 2 then 0.36 else 0.44
+	local sole = if still then 0 elseif k.s == "sand_moloch" then 0.3 else 0 -- ступня плашмя: на крутом боку пятка уходила в мяч
 	for i, l in k.legs do
 		local own = V3(l.a.X * fit, 0, (l.a.Z - k.foot.mid) * fit)
 		local shift = if (l.side > 0) == (l.front or #k.legs == 2) then 0 else 0.5
@@ -630,9 +631,9 @@ local function ride(k: any, o: Ball, hug: boolean?): any
 			end
 			local p = o.at(now)
 			local x, z = p.X + own.X + rel.X, p.Z + own.Z + rel.Z
-			return V3(x, max(shape(p, x, z), p.Y + 0.5 * r) + up, z)
+			return V3(x, max(shape(p, x, z), p.Y + 0.5 * r) + up + sole, z)
 		end
-		local tilt = -0.7 * own.Z / r
+		local tilt = (if k.s == "sand_moloch" then -0.5 else -0.7) * own.Z / r
 		k:paw(l, on - 0.16, off + 0.2, { { on - 0.01, foot, tilt }, { off, foot, tilt } })
 		local _ = i
 	end
@@ -664,7 +665,7 @@ local function ride(k: any, o: Ball, hug: boolean?): any
 		k:cue(shout + 0.35, "roar", 1)
 		k:pose(shout, shout + 0.3, shout + 0.8, shout + 1, { neck = 0.34, head = 0.1, jaw = -0.7, chest = 0.12, tail = 0.7, flash = 0.8 })
 	end
-	local down = k:descend(off - k.body.sink, 0.8 + 0.05 * k.h)
+	local down = k:descend(off - k.body.sink, 2 + 0.05 * k.h)
 	k:cue(down, "thud", 0.5)
 	o.dent(off, V3(0, 1, 0), 0.16)
 	if hug then -- ком откатился, вернулся и ткнулся в живот: обнял
