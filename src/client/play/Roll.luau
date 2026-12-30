@@ -149,6 +149,9 @@ local function ball(k: any, r: number, skip: string?): Ball
 	local function loose(dt: number): (boolean, CFrame, Vector3)
 		dt = clamp(dt, 0, 0.05)
 		gone += dt
+		if all == 0 and (seen.t or 0) > (k.ended or k.long) - 0.1 and (seen.p - c).Magnitude < 0.1 and seen.v.Magnitude < 1 then -- доиграл сам: мяч уже дома и лежит
+			return false, CFrame.identity, Vector3.one
+		end
 		if all == 0 then
 			pin = seen.size.Y < 0.8
 		end
