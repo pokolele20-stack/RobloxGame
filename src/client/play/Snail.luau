@@ -110,7 +110,7 @@ local function solo(k: any, o: any, t: number, short: boolean?): number
 		k:glide(t + time, x, s.y, z, 0)
 		k:raw(function(now: number, out: { [string]: Vector3 })
 			if now > t and now < t + time then
-				out.Body = V3(0, 0, 2 * pi * d * ease((now - t) / time))
+				out.Body = V3(0, 0, Acts.lap(d * ease((now - t) / time)))
 			end
 		end)
 		k:pose(t, t + 0.15, t + time - 0.15, t + time + 0.1, { spread = -0.3, fold = 0.5, tail = 0.4 })
