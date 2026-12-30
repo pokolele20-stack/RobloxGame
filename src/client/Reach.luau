@@ -45,25 +45,34 @@ function Reach.split(all: { any }, rig: any, legs: { any }, pose: { [string]: Ve
 end
 
 -- Довод каждой кости от кадра к кадру: was прошлый, now нынешний, most сколько успевает за кадр. Без него шея у предела сгиба щёлкала на другую сторону.
-export type Keep = { was: { [string]: CFrame }, now: { [string]: CFrame }, most: number }
+export type Keep = { was: { [string]: CFrame }, now: { [string]: CFrame }, most: number, fold: { [number]: number }, folded: { [number]: number } } -- folded: у какого корня цепочка в прошлый кадр гнулась сразу к цели (way): так и держится, пока её тянет
 
 -- Звено цепочки: место кости, поворот родителя, поворот кости сейчас и до касания.
 type Link = { name: string, p: Vector3, up: CFrame, now: CFrame, own: CFrame, hit: boolean, bent: number } -- bent: сколько всего повёрнуто
 
 -- Полпути от позы до цели. Дугой вокруг корня цепочки, а не по прямой: прямая от поднятой головы к полу идёт сквозь грудь, и шея складывалась вбок.
-local function way(point: Vector3, goal: Vector3, k: number, root: number?, world: (number?) -> CFrame): Vector3
+-- Точка с другой стороны корня (подбородок над самой шеей, а цель внизу): полпути искать негде, шея складывалась и щёлкала. Тогда гнётся сразу к цели, а на полпути стоит сама поза. Второе число: какая доля сгиба берётся.
+local function way(point: Vector3, goal: Vector3, k: number, root: number?, world: (number?) -> CFrame, keep: Keep?): (Vector3, number)
 	if k >= 0.999 or not root then
-		return goal
+		return goal, 1
 	end
 	local p = world(root).Position
 	local a, b = point - p, goal - p
 	local ra, rb = a.Magnitude, b.Magnitude
 	local axis = a:Cross(b)
 	if ra < 0.05 or rb < 0.05 or axis.Magnitude < 0.02 * ra * rb then
-		return point:Lerp(goal, k)
+		return point:Lerp(goal, k), 1
 	end
-	local turn = CFrame.fromAxisAngle(axis.Unit, k * math.atan2(axis.Magnitude, a:Dot(b)))
-	return p + (turn * (a / ra)) * (ra + (rb - ra) * k)
+	local angle = math.atan2(axis.Magnitude, a:Dot(b))
+	local turn = CFrame.fromAxisAngle(axis.Unit, k * angle)
+	local half = p + (turn * (a / ra)) * (ra + (rb - ra) * k)
+	local w = math.clamp((angle - 2.2) / 0.4, 0, 1) * math.clamp((0.45 - ra / rb) / 0.15, 0, 1) -- только у самого корня: издалека дуга лучше
+	w *= w * (3 - 2 * w)
+	if keep then
+		w = math.max(w, keep.folded[root] or 0)
+		keep.fold[root] = w
+	end
+	return half:Lerp(goal, w), 1 + (k - 1) * w
 end
 
 function Reach.solve(aims: { Aim }, rig: any, pose: { [string]: Vector3 }, root: CFrame, world: (number?) -> CFrame, fresh: () -> (), keep: Keep?)
@@ -74,16 +83,20 @@ function Reach.solve(aims: { Aim }, rig: any, pose: { [string]: Vector3 }, root:
 		end
 		fresh()
 		local point = world(tip) * aim.tip
-		local goal = way(point, root:PointToObjectSpace(aim.at), aim.k, rig.index[aim.chain[#aim.chain]], world)
+		local goal, part = way(point, root:PointToObjectSpace(aim.at), aim.k, rig.index[aim.chain[#aim.chain]], world, keep)
 		if (point - goal).Magnitude < 0.02 then
 			continue
 		end
 		-- Кости ставятся один раз, дальше поворот звена просто вращает вокруг него всё, что ближе к точке: заново весь скелет не считается.
 		local links: { Link } = {}
+		local whole = true -- звенья идут подряд, от точки к корню: поворот родителя берётся у соседнего звена
+		local above: number? = nil
 		for _, name in aim.chain do
 			local i = rig.index[name]
 			if i then
 				local node = rig.nodes[i]
+				whole = whole and (not above or above == i)
+				above = node.parent
 				local r = pose[name] or Vector3.zero
 				local now = CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z)
 				table.insert(links, { name = name, p = world(i).Position, up = if node.parent then world(node.parent).Rotation else CFrame.identity, now = now, own = now, hit = false, bent = 0 })
@@ -92,6 +105,12 @@ function Reach.solve(aims: { Aim }, rig: any, pose: { [string]: Vector3 }, root:
 		for pass = 1, 7 do
 			if (point - goal).Magnitude < 0.02 then
 				break
+			end
+			if whole and pass > 1 then
+				for n = #links - 1, 1, -1 do
+					local e = links[n + 1]
+					links[n].up = e.up * e.now
+				end
 			end
 			for n, q in links do
 				local p, now = q.p, q.now
@@ -117,7 +136,10 @@ function Reach.solve(aims: { Aim }, rig: any, pose: { [string]: Vector3 }, root:
 				point = p + turn * a
 				for m = 1, n - 1 do
 					local e = links[m]
-					e.p, e.up = p + turn * (e.p - p), turn * e.up
+					e.p = p + turn * (e.p - p)
+					if not whole then
+						e.up = turn * e.up
+					end
 				end
 			end
 		end
@@ -126,6 +148,9 @@ function Reach.solve(aims: { Aim }, rig: any, pose: { [string]: Vector3 }, root:
 				continue
 			end
 			local name = q.name
+			if part < 1 then
+				q.now = q.own:Lerp(q.now, part)
+			end
 			if keep then
 				local turn = q.own:Inverse() * q.now
 				local was = keep.was[name] or CFrame.identity

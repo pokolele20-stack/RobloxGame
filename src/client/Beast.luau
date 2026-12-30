@@ -1543,7 +1543,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		aims, after, own = Reach.split(act.aims, rig, legs, pose)
 		if act.soft and dt > 0 then
 			local last = act.keep
-			keep = { was = if last then last.now else {}, now = {}, most = 20 * dt }
+			keep = { was = if last then last.now else {}, now = {}, most = 20 * dt, fold = {}, folded = if last then last.fold else {} }
 		end
 	end
 	if act then

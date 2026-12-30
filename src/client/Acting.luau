@@ -567,7 +567,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 	-- Где тело окажется через s секунд: туда и ставится лапа.
 	local rate = clamp(anim.turn or 0, -5, 5)
 	local function later(s: number): CFrame
-		return CF(a.vel * s) * CF(flat.Position) * CFrame.Angles(0, yaw + rate * s, 0)
+		return CFrame.Angles(0, yaw + rate * s, 0) + (a.vel * s + flat.Position)
 	end
 	local close = a.close or 1
 	local middle = if count[1] > 0 and count[2] > 0 then (ends[1] / count[1] + ends[2] / count[2]) / 2 else 0
