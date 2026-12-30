@@ -263,6 +263,11 @@ local function nuzzle(k: any, o: any, t: number, side: number): number
 				o.body.lean(hit, goal * V3(1, 0, 1), 0.12, 14, 3)
 				k:pose(up + 0.05, up + 0.25, up + 0.4, up + 0.6, { neck = 0.2, look = 0.5 * s, tilt = 0.5 * s, ears = 0.8, roll = 0.08 * s })
 				k:cue(up + 0.1, "yip", 0.5)
+				if not k.air then -- вдохнул, откинувшись, и выдохнул всем корпусом
+					local g = if k.s == "prism_mantis" then 0.4 else 1
+					k:pose(hit - 0.75, hit - 0.25, hit - 0.15, hit, { pitch = 0.16 * g, neck = 0.2 * g, slide = -0.04 * g, spread = 0.3 })
+					k:pose(hit - 0.12, hit + 0.06, up - 0.25, up + 0.15, { pitch = -0.16 * g, neck = -0.24 * g, lift = -0.03 * g, slide = 0.04 * g, spread = 0.5 })
+				end
 				if k.air then -- набрал воздуху, отплывая вверх, и нырнул к ней с выдохом; самого отдало назад
 					local q = k:last()
 					local x, z, y = gx, gz, max(0, goal.Y - tip.Y)
