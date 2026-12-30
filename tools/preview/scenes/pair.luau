@@ -678,7 +678,7 @@ else
 		while s.d < t.to + 2.3 * pace do
 			local was = s.lead
 			if n % 15 == 0 then wipe(t.to, t.to + 5 * pace) wipe(t.from - 3 * pace, t.from) end
-			step(true) n += 1 s.lead = 150
+			step(true) n += 1 s.lead, s.foeAt = 150, nil
 			if table.find(arg, "log") then
 				local party, tube = party3(), Rig.root:FindFirstChild("hill_tube2")
 				local _, py = party.frame:ToEulerAnglesYXZ()
