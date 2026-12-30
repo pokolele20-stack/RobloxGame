@@ -558,6 +558,14 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	return events
 end
 
+-- Занос через всю дорогу, хоть на две полосы.
+local function across(s: State, side: number, events: { Event })
+	if s.lane ~= side then
+		s.left, s.leftAt, s.lane = S.goal(s), s.t, side
+		table.insert(events, { kind = "lane", value = side })
+	end
+end
+
 -- Развилка: в точке выбора полоса саней становится полосой своей дороги, дальше их везёт за собой сама дорога.
 function S.fork(s: State, before: number, events: { Event })
 	local f = if s.race or s.intro then nil else Track.forkOver(s.seed, s.d, s.d)
@@ -613,15 +621,14 @@ function S.corner(s: State, input: Input, events: { Event })
 		return
 	elseif not w.out and input.steer ~= 0 and math.sign(input.steer) == w.side and not s.air then
 		w.ok = true
+		across(s, w.side, events) -- одно нажатие заносит сразу на внутреннюю полосу, к монетам
 		table.insert(events, { kind = "drift", value = w.side })
 	elseif not w.out and s.d > w.at + s.v * Fork.LATE then
 		if s.lane == w.side or s.nitro > 0 or s.ghost > 0 then
 			w.ok, w.free = true, true
 		else
 			w.out = true
-			while s.lane ~= -w.side do
-				S.turn(s, -w.side, events, true)
-			end
+			across(s, -w.side, events)
 		end
 	elseif w.out and not w.hit and s.d > (w.at + w.stop) / 2 then
 		w.hit = true

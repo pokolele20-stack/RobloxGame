@@ -564,7 +564,8 @@ function T.ways(seed: number, wild: { Wild }, giants: { Strike.Spot }): ({ Fork.
 			if to > stop then
 				break
 			end
-			local clash = busy(d - pace * 0.5, to + pace * 0.4)
+			local even = if sharp then 110 else 0 -- у крутого поворота дорога выравнивается с обеих сторон (Path.EVEN)
+			local clash = busy(d - math.max(pace * 0.5, even), to + math.max(pace * 0.4, even))
 			if clash then
 				-- Развилке нужно много места: не влезла, пробует дуга, она короче.
 				if split and not busy(d - pace * 0.3, bend.to + pace * 0.3) then

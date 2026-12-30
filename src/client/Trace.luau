@@ -202,7 +202,7 @@ end
 -- Верх плиты под точкой. На горке плиты лежат по хорде, над обрывом дороги нет.
 local STEP = 10
 local function road(d: number): number -- высота дороги, как у Path.frame, но без поворота
-	local _, y = Track.curve(d + Path.fore, Path.flat)
+	local _, y = Path.curve(d + Path.fore, Path.flat)
 	return y
 end
 local function floor(at: Vector3): number?

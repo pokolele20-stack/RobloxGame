@@ -4,9 +4,10 @@
 -- Своя дорога для саней всегда прямая: x отсчитывается от её середины, а вбок её уводит src/client/Path.luau.
 local Balance = require(script.Parent.Balance)
 
+-- three: дорог три, средняя идёт прямо. Пока такие ставит только сцена съёмки (tools/preview/scenes/roads.luau), Track их не раздаёт.
 -- kind: heap: одну сторону завалило низко, через завал прыгают, rich: на одной стороне тесно и много монет, shut: одну сторону засыпало совсем.
 -- open: спокойная сторона, туда же едет тот, кто остался посередине. sep: на сколько середины дорог уходят от прежней.
-export type Fork = { id: number, zone: number, kind: string, open: number, from: number, at: number, split: number, back: number, to: number, sep: number }
+export type Fork = { id: number, zone: number, kind: string, open: number, from: number, at: number, split: number, back: number, to: number, sep: number, three: boolean? }
 export type Bend = { from: number, to: number, side: number, wide: number }
 -- Крутой поворот: дорога на самом деле разворачивается в сторону (arc), идёт прямо (hold) и вторым поворотом возвращается к прежнему направлению.
 -- way: ломаная по середине через STEP, её строит Track. shift и lost: на сколько после него трасса ушла вбок и сколько пути не досталось оси Z.
@@ -87,7 +88,7 @@ end
 
 -- Куда поедут сани с этой полосы.
 function M.side(f: Fork, lane: number): number
-	return if f.kind == "shut" or lane == 0 then f.open else lane
+	return if f.three then lane elseif f.kind == "shut" or lane == 0 then f.open else lane
 end
 
 type Add = (kind: string, d: number, x: number, r: number, h: number, y: number, model: string?) -> any

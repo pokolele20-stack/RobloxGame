@@ -860,7 +860,7 @@ local function follow(h: any, t: number, x: number, go: number, pos: any, look: 
 			local p = (k[1] :: Vector3) - from
 			local deep = max(p:Dot(ahead), 1)
 			local a, b, r = math.atan(p:Dot(right) / deep), math.atan(p:Dot(up) / deep), math.atan((k[2] :: any) / deep)
-			x0, x1, y0, y1 = min(x0, a - r), max(x1, a + r), min(y0, b - r), max(y1, b + r)
+			x0, x1, y0, y1 = min(x0, a - r) :: number, max(x1, a + r) :: number, min(y0, b - r) :: number, max(y1, b + r) :: number
 		end
 		local high, long = math.atan(open * (1 - 2 * RIM)), math.atan(open * aspect * (1 - 2 * RIM))
 		back = clamp(back * max(1, (y1 - y0) / 2 / high, (x1 - x0) / 2 / long), 1, 1.5)

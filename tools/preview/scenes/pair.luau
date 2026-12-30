@@ -668,9 +668,9 @@ else
 		RunView.begin(false, seed, stats, nil, nil, zone, nil, nil, nil, { drive = true, id = 22, name = "Olaf", team = me.attrs.Team, sled = sled, tow = { id = 33, name = "Mika" } })
 		mine.Head.Transparency = 1
 		go(0.2) PairView.go(1)
-		for i = 1, 2000 do step() s.lead = 90 if s.d > t.from - 1.7 * pace then break end if i % 12 == 0 then task.wait() end end
+		for i = 1, 2000 do step() s.lead = 90 if s.d > t.from - 1.45 * pace then break end if i % 12 == 0 then task.wait() end end
 		local n = 0
-		while s.d < t.to + 2 * pace do
+		while s.d < t.to + 2.3 * pace do
 			local was = s.lead
 			if n % 15 == 0 then wipe(t.to, t.to + 5 * pace) wipe(t.from - 3 * pace, t.from) end
 			step(true) n += 1 s.lead = math.max(s.lead, 60)
