@@ -96,7 +96,7 @@ local function start(k: any, o: any, t: number): number
 	end
 	local z = Acts.edge(k, 2)
 	local y = clamp(0.42 * k.h, 1.6, if k.big then 4.8 else 3)
-	return (Acts.strike(k, t, V3(o.c.X, y, z - 0.35), 0, 3.6, if k.big then 0.55 else 0.45))
+	return (Acts.strike(k, t, V3(o.c.X, y, z - 0.35), 0, 3.6, if k.big then 0.55 else 0.45, if k.s == "spirit_stag" then "paw" else nil)) -- оленю нагнуться лбом: рога уходят в снег, он стучит копытом
 end
 
 -- Выход посередине танца: у каждого тела свой. Возвращает, когда снова стоит лицом к улитке.
