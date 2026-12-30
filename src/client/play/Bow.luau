@@ -446,7 +446,7 @@ local function hint(k: any)
 		return
 	end
 	local times = { at }
-	while first - times[#times] > 1.4 do
+	while not q.once and first - times[#times] > 1.4 do
 		table.insert(times, times[#times] + clamp((first - times[#times]) / 2, 0.8, 1.2))
 	end
 	local p = (if k.kind == "heavy" or k.kind == "tent" then 0.6 else 0.9) * (if k.big then 0.8 else 1)

@@ -523,7 +523,7 @@ function Acts.startle(k: any, t: number, power: number, far: number?): number
 end
 -- Вещь подаёт голос первой (Bow, k.hint). at: оси вещи. move(s, узел): как она качнулась, s гаснет от размаха 1. clump: на неё упал ком снега.
 function Acts.call(k: any, at: Vector3, kind: string, count: number, move: (number, string) -> (CFrame?, Vector3?), clump: boolean?)
-	k.hint = { cue = "voice", power = 0.35, at = k.thing * at, kind = kind, count = count, clump = clump, move = function(u: number, node: string): (CFrame, Vector3?)
+	k.hint = { once = true, cue = "voice", power = 0.35, at = k.thing * at, kind = kind, count = count, clump = clump, move = function(u: number, node: string): (CFrame, Vector3?)
 		local cf, size = move(sin(17 * u) * (1 - u) ^ 2, node)
 		return cf or CFrame.identity, size
 	end }
