@@ -214,6 +214,25 @@ local LIST = { "Whisk", "Rod", "Tail", "Mane", "Beard", "Feel", "Tent", "Trunk",
 function SOFTY(name) for _, q in LIST do if string.sub(name, 1, #q) == q then return true end end return false end
 local FUR = { yeti_king = { ArmL2 = true, ArmR2 = true, LegL1 = true, LegR1 = true } } -- у него с локтя и с бедра свисает шерсть до самого снега: сами кости на половине роста
 function SOFTS(m) if not m.soft then m.soft = {} for i, b in m.bones do m.soft[i] = SOFTY(b) or (FUR[m.name] or {})[b] == true end end return m.soft end
+-- Морда (голова и челюсть) у огня: расстояние до пламени, как оно нарисовано в этот миг, вместе с двойниками (Bits:twin), кость, насколько вошла внутрь. Вещь и зверь уже поставлены (pose, pieces).
+local HOT = { fire = "Flame__", stove = "GlowFire", lantern = "Lamp__Glow" }
+local function heat(item, m, id, most)
+	if not m.face then m.face = {} for i, b in m.bones do if string.find(b, "^Head") or string.find(b, "^Jaw") then table.insert(m.face, i) end end end
+	local hot, n = {}, 0
+	for i, p in item.pieces do if string.find(p.part.Name, HOT[id], 1, true) then table.insert(hot, 10 + i) end end
+	for _, p in Rig.root:GetChildren() do
+		if p.ClassName == "MeshPart" and p:GetAttribute("Whole") and string.find(p.Name, HOT[id], 1, true) then
+			n += 1 lab.rigid(100 + n, meshOf("decor_" .. id .. "." .. p.Name).id, p.CFrame, p.Size / p:GetAttribute("Whole")) table.insert(hot, 100 + n)
+		end
+	end
+	local d, who, deep = most, "", 0
+	for _, h in hot do
+		local g, b = lab.close(1, h, m.face, d)
+		if b > 0 then d, who = g, m.bones[b] end
+		if g == 0 then for _, i in m.face do deep = math.max(deep, -lab.gap(1, h, i)) end end
+	end
+	return d, who, deep
+end
 local function measure(id, s, big, side, seed, opt)
 	opt = opt or {}
 	opt.rest = {}
@@ -247,6 +266,15 @@ local function measure(id, s, big, side, seed, opt)
 		local m = pose(pet)
 		local names = pieces(item, id)
 		local n = #names
+		if (id == "fire" or id == "stove") and t >= 0 and fr % 3 == 0 then -- морда ближе 1 stud к огню: дети прочтут «суёт голову в огонь»
+			local d, who = heat(item, m, id, 1)
+			local row, k = (if from then mark else "") .. "ОТКАЗ морда ближе 1 к огню", 100 * (2 - d)
+			if d < 1 and not (from and t < from) and (not bad[row] or bad[row].k < k) then bad[row] = { k = k, v = 1000 * d, t = t, what = who .. (if from then string.format(" (в %.2f)", from) else "") } end
+		end
+		if id == "lantern" and t >= 0 and fr % 3 == 0 then -- огонь за стеклом: морде можно коснуться, внутрь нельзя
+			local _, _, into = heat(item, m, id, 1)
+			if into > 0 then note("ОТКАЗ морда внутри стекла", 1000 * into, 700, t, "") end
+		end
 		if id == "tunnel" then -- внутри трубы: что торчит сквозь вязку и бугор
 			local ribs = {}
 			for _, p in Rig.root:GetChildren() do if p.ClassName == "Part" and p:FindFirstChildOfClass("SpecialMesh") then table.insert(ribs, p) end end
@@ -977,6 +1005,27 @@ elseif mode == "gap" then -- до вещи от ближайшей кости, �
 		end
 		print(string.format("%.3f  %.2f %s на %.1f  вещь y %.2f z %.2f", t, best, bone, y, at.Y - FLOOR, at.Z))
 	end, table.clone(HOW))
+elseif mode == "heat" then -- как близко морда (голова и челюсть) к огню: heat вещь звери размер стороны [порог 1] [rows: по кадрам]. 0: внутри, 4: дальше не меряет; сколько секунд ближе порога и когда ближе всего
+	local far = num(6, 1)
+	for _, s in pick(species, WHO) do
+		for _, big in if SIZE == "small" then { false } elseif SIZE == "grown" then { true } else { false, true } do
+			for _, side in string.split(arg[5] or "0,1,2,3", ",") do
+				local best, when, long, name, frame, deep = 4, 0, 0, "", 0, 0
+				local m
+				run(WHAT, s, big, tonumber(side), HOW.seed or 0, function(t, pet, item, over)
+					frame += 1
+					if t < 0 or t > over or frame % 3 > 0 then return end
+					m = pose(pet) pieces(item, WHAT)
+					local d, who, into = heat(item, m, WHAT, 4)
+					deep = math.max(deep, into)
+					if d < far then long += 3 / HZ end
+					if arg[7] == "rows" and frame % 9 == 0 then print(string.format("   %.2f  %.2f %s  зверь z %.1f", t, d, who, (pet.at.Position - item.pieces[1].part.Position).Magnitude)) end
+					if d < best then best, when, name = d, t, who end
+				end, table.clone(HOW))
+				print(string.format("%5.2f  %s %s%s ст%s  на %.2f с  ближе порога %.2f с  %s%s", best, WHAT, s, if big then "+" else "", side, when, long, name, if deep > 0 then string.format("  внутри на %.2f", deep) else ""))
+			end
+		end
+	end
 elseif mode == "where" then -- место зверя и место плана: where вещь зверь размер сторона зерно [вошёл в секунду]
 	local late = tonumber(arg[7] or "")
 	run(WHAT, pick(species, WHO)[1], SIZE == "grown", num(5, 0), num(6, 0), function(t, pet, _, long)

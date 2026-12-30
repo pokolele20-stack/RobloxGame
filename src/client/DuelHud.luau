@@ -156,15 +156,22 @@ function DH.closeCard()
 	end
 end
 
--- Полоска о друге на месте вызова: лицо, имя и что с ним. wait: столько ждём ответа, stop: передумал, more: позвать ещё одного.
-function DH.strip(id: number, name: string, word: string, wait: number?, stop: (() -> ())?, more: (() -> ())?)
+export type Mate = { id: number, name: string, busy: boolean, pal: boolean }
+-- Полоска о друге на месте вызова: лицо, имя и что с ним. wait: столько ждём ответа, stop: передумал, more: позвать ещё одного. also: зовём сразу двоих.
+function DH.strip(id: number, name: string, word: string, wait: number?, stop: (() -> ())?, more: (() -> ())?, also: Mate?)
 	local cut = if more then 80 else 0 -- со второй кнопкой строка короче: справа на экране задания
 	DH.closeStrip()
 	local f = Ui.panel(calls, UDim2.new(0.5, 0, 0, 2), UDim2.fromOffset((if stop then 560 else 480) + (if more then 104 else 0) - cut, 118), C.blue, V2(0.5, 0), "card")
 	f.Name, f.Active = "Strip", true
 	strip = f
 	local k = grow(f)
-	DH.face(f, id, UDim2.fromOffset(62, 54), 88, C.yellow)
+	if also then
+		DH.face(f, also.id, UDim2.fromOffset(82, 66), 64, C.yellow)
+		DH.face(f, id, UDim2.fromOffset(44, 44), 64, C.yellow)
+		name = `{name}, {also.name}`
+	else
+		DH.face(f, id, UDim2.fromOffset(62, 54), 88, C.yellow)
+	end
 	Ui.text(f, name, UDim2.fromOffset(120, 12), UDim2.fromOffset(340 - (if stop then 20 else 0) - cut, 38), Ui.fitpx(name, 310 - cut, 31, true), { align = LEFT, raw = true })
 	Ui.text(f, L.t(word), UDim2.fromOffset(120, 48), UDim2.fromOffset(330 - cut, 28), Ui.fitpx(L.t(word), 322 - cut, 23, true), { align = LEFT })
 	local rest = f.Position
@@ -193,28 +200,62 @@ function DH.strip(id: number, name: string, word: string, wait: number?, stop: (
 end
 
 -- Кого взять в сани: лица тех, кто на сервере, друзья первыми, и дверь к друзьям в Roblox. how: показать, чем вдвоём лучше.
-export type Mate = { id: number, name: string, busy: boolean, pal: boolean }
-function DH.pick(list: { Mate }, choose: (i: number) -> (), out: (() -> ())?, close: () -> (), how: (() -> ())?)
+-- Нажатие отмечает, most: сколько можно отметить; зовут всех отмеченных разом, иначе первый успел бы согласиться и уехать.
+function DH.pick(list: { Mate }, most: number, choose: (picked: { number }) -> (), out: (() -> ())?, close: () -> (), how: (() -> ())?)
 	DH.closeCard()
 	local cells = #list + (if out then 1 else 0)
 	local cols = if cells <= 4 then math.max(cells, 2) elseif cells <= 6 then 3 else 4
 	local rows = math.ceil(cells / cols)
-	local f = Ui.panel(layer, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(math.max(440, cols * 138 + 40), 96 + rows * 158), C.violet, V2(0.5, 0.5), "card")
+	local f = Ui.panel(layer, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(math.max(440, cols * 138 + 40), 176 + rows * 158), C.violet, V2(0.5, 0.5), "card")
 	card = f
 	f.Name, f.Active = "Pick", true
-	grow(f)
+	Ui.scale(f, if Ui.phone() then math.min(1.4, 640 / f.Size.Y.Offset) else 1) -- два ряда с кнопкой в полный рост на телефон не влезли бы
 	Ui.rays(f, UDim2.fromScale(0.5, 0.5), 0.14)
 	Ui.text(f, L.t("to_who"), UDim2.new(0.5, 0, 0, 14), UDim2.new(1, -120, 0, 46), Ui.fitpx(L.t("to_who"), 320, 32, true), { anchor = V2(0.5, 0) })
-	local function cell(i: number, color: Color3, name: string, act: () -> ()): ImageButton
+	local function cell(i: number, color: Color3, name: string, act: () -> ()): Ui.Button
 		local row = (i - 1) // cols
 		local width = math.min(cols, cells - row * cols)
-		local b = Ui.button(f, "", UDim2.new(0.5, ((i - 1) % cols - (width - 1) / 2) * 138, 0, 72 + row * 158), UDim2.fromOffset(130, 148), color, act, { anchor = V2(0.5, 0), pic = "card" }).frame
-		b.Name = name
+		local b = Ui.button(f, "", UDim2.new(0.5, ((i - 1) % cols - (width - 1) / 2) * 138, 0, 72 + row * 158), UDim2.fromOffset(130, 148), color, act, { anchor = V2(0.5, 0), pic = "card" })
+		b.frame.Name = name
 		return b
 	end
+	local picked: { number } = {}
+	local marks: { () -> () } = {}
+	local go: Ui.Button
+	local function show()
+		for _, mark in marks do
+			mark()
+		end
+		go.set(if #picked > 0 then C.green else C.off)
+		go.label.Text = L.t(if #picked > 1 then "to_both" elseif #picked == 0 and most > 1 and #list > 1 then "to_two" else "to_call")
+	end
+	go = Ui.button(f, "", UDim2.new(0.5, 0, 1, -20), UDim2.fromOffset(330, 66), C.off, function()
+		if #picked > 0 then
+			choose(picked)
+		end
+	end, { anchor = V2(0.5, 1), px = 28 })
+	go.frame.Name = "Go"
 	for i, mate in list do
-		local b = cell(i, if mate.pal then C.green else C.slate, "Mate" .. i, function()
-			choose(i)
+		local face = cell(i, C.slate, "Mate" .. i, function()
+			local at = table.find(picked, i)
+			if at then
+				table.remove(picked, at)
+			else
+				if #picked == most then
+					table.remove(picked, 1)
+				end
+				table.insert(picked, i)
+			end
+			show()
+		end)
+		local b = face.frame
+		local tick = Ui.panel(b, UDim2.new(1, -10, 0, 10), UDim2.fromOffset(44, 46), C.green, V2(0.5, 0.5), "octo")
+		Ui.pic(tick, "check", UDim2.new(0.5, 0, 0.5, -2), UDim2.fromOffset(26, 26), nil, V2(0.5, 0.5))
+		tick.Name, tick.ZIndex = "Tick", 3
+		table.insert(marks, function()
+			local on = table.find(picked, i) ~= nil
+			tick.Visible = on
+			face.set(if on then C.orange elseif mate.pal then C.green else C.slate)
 		end)
 		DH.face(b, mate.id, UDim2.new(0.5, 0, 0, 52), 80, if mate.pal then C.yellow else nil)
 		Ui.text(b, mate.name, UDim2.new(0, 8, 0, 94), UDim2.new(1, -16, 0, 26), Ui.fitpx(mate.name, 108, 20, true), { raw = true })
@@ -222,8 +263,9 @@ function DH.pick(list: { Mate }, choose: (i: number) -> (), out: (() -> ())?, cl
 			Ui.tag(b, L.t("to_run"), UDim2.new(0.5, 0, 0, 10), 15, C.orange, V2(0.5, 0.5), -3)
 		end
 	end
+	show()
 	if out then
-		local b = cell(cells, C.blue, "Out", out)
+		local b = cell(cells, C.blue, "Out", out).frame
 		Ui.text(b, "+", UDim2.new(0.5, 0, 0, 8), UDim2.fromOffset(100, 84), 76, { anchor = V2(0.5, 0) })
 		Ui.text(b, L.t("to_out"), UDim2.new(0, 8, 0, 94), UDim2.new(1, -16, 0, 26), Ui.fitpx(L.t("to_out"), 108, 20, true))
 	end

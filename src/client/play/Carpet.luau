@@ -89,7 +89,7 @@ local function yank(k: any, o: any, t: number): number?
 		return hinge + (e - hinge) * math.cos(a) + V3(0, 0.3 + 2 * LONG * sin(a), 0)
 	end
 	k:touch("jaw", bite - 0.35, bite, off, off + 0.12, edge, 1.1)
-	k:pose(on, bite, off, off + 0.15, { pitch = -0.12, neck = -0.2 })
+	k:pose(on, bite, off, off + 0.15, { pitch = -0.12, neck = -0.45 })
 	k:pose(bite - 0.35, bite - 0.12, bite - 0.05, bite, { jaw = -0.9 })
 	k:cue(bite, "chomp", 0.8)
 	for i = 0, n - 1 do
@@ -198,7 +198,7 @@ function WALK.paw(k, o, l, t)
 	trot(t, b, 0, l.hi, yaw)
 	local c = b + sat - 0.28
 	Lie.perch(k, b + 0.02, b + 0.3, c, c + 0.26, 0.25, 1.6)
-	k:pose(b + 0.1, b + 0.34, c - 0.05, c + 0.2, { chest = 0.18, neck = 0.34, tail = 1, ears = 0.6, shut = 0.7 })
+	k:pose(b + 0.1, b + 0.34, c - 0.05, c + 0.2, { chest = 0.18, neck = 0.34, tail = -0.5, ears = 0.6, shut = 0.7 })
 	k:pose(b + 0.3, b + 0.45, c - 0.25, c, { look = 0.7 * k.dir, tilt = 0.15 * k.dir })
 	k:curve(b + 0.3, c, "whip", function(now: number): number
 		return 0.9 * sin(11 * (now - b)) * hill(now, b + 0.3, b + 0.45, c - 0.15, c)
@@ -302,6 +302,9 @@ function WALK.low(k, o, l, t)
 		end)
 	else
 		Lie.back(k, a, b, c, c + turn, d, if scaly then 0.55 else 0)
+		if k.s == "sand_moloch" then -- перекатывается с шипа на шип: опору находит рывком
+			Lie.smooth(k, a, c + turn, 70)
+		end
 		k.balled = function(now: number): boolean
 			return now > a and now < c + 0.4
 		end

@@ -596,6 +596,7 @@ local function sled(k: any, o: any, d: Vector3, far: (number) -> number) -- по
 		return CF(k.thing:VectorToObjectSpace(d * far(t)))
 	end)
 end
+local LONG = { shroom_armadillo = true, lava_babirusa = true } -- длинная челюсть: разинутая достала бы до льда
 local function conk(k: any, o: any): number
 	local d = k.dir
 	local t = min(0.4, k:notice(true) * 0.4)
@@ -631,7 +632,7 @@ local function conk(k: any, o: any): number
 	end
 	sled(k, o, dir, far)
 	local rot = A(0, yaw, 0)
-	local foot = p + rot * V3(one.a.X * 0.75, 0, one.a.Z - 0.12 * len)
+	local foot = p + rot * V3(one.a.X * (if #k.legs > 4 then 0.3 else 0.75), 0, one.a.Z - 0.12 * len)
 	local top = k:top(0, 0)
 	local function skate(now: number): Vector3
 		return V3(foot.X, top, foot.Z) + dir * far(now)
@@ -679,7 +680,7 @@ local function conk(k: any, o: any): number
 		Lie.rump(k, slip + 0.02, wide + 0.1, pull, done, 0.5)
 	end
 	k:pose(slip, wide, pull, done, { lift = if k.s == "inferno_dragon" then -0.05 elseif pair then -0.1 elseif #k.legs > 4 then -0.03 else -0.13, pitch = if pair then -0.15 elseif #k.legs > 4 then -0.06 else -0.2, slide = if pair then 0.02 else 0.08, roll = 0.05 * d })
-	k:pose(slip, wide, wide + 0.2, pull + 0.1, { neck = 0.4, ears = 1.1, jaw = -0.7, tail = if k.s == "inferno_dragon" then 0.5 else 1, arms = 1.3, spread = 1.3 })
+	k:pose(slip, wide, wide + 0.2, pull + 0.1, { neck = 0.4, ears = 1.1, jaw = if LONG[k.s] then -0.2 else -0.7, tail = if k.s == "inferno_dragon" then 0.5 else 1, arms = 1.3, spread = 1.3 })
 	k:pose(wide + 0.1, wide + 0.3, pull, pull + 0.3, { look = 0.7 * d })
 	wobble(k, wide, pull, "roll", 0.03, 24)
 	-- Подтянул, нос кверху.
