@@ -2014,10 +2014,10 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			end
 		end
 		if back > 0 and pass == 1 then
-			nod = max(0, nod - min(back, 8 * dt))
+			nod = max(0, nod - min(back, 5 * dt))
 			deep = max(deep, 0.02 * h)
 		elseif dip > 0 then
-			nod = min(nod + dip, 1.2, (a.nod or 0) + 8 * dt)
+			nod = min(nod + dip, 1.2, (a.nod or 0) + 5 * dt)
 			deep = max(deep, dip * h)
 		end
 		if room < 0 or pass == 1 then

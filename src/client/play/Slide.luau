@@ -357,7 +357,8 @@ local function giant(k: any): any
 	end
 	local sits = #k.legs >= 4 and k.s ~= "celestial_qilin" -- цилинь на облачках не садится. четвероногий садится на зад, остальные отскакивают
 	local hit = t
-	if not sits then -- потрогал
+	local probe = not sits and (k.hurry or 0) < 1 -- времени в обрез: бьёт сразу, иначе домой не успеть
+	if probe then -- потрогал
 		hit = Acts.strike(k, t, spot, 0, 5.5, 0.5, how)
 		table.insert(hits, { hit, 0.05 })
 		k:cue(hit, "thud", 0.6)
@@ -365,6 +366,7 @@ local function giant(k: any): any
 		hit += 0.62
 	end
 	local two = Acts.strike(k, hit, spot, 0, 5.5, 1.1, how)
+	sits = sits and ((k.hurry or 0) < 1 or two < k.full - 3.4) -- шёл через весь двор: отпрянул и домой, рассиживаться некогда
 	table.insert(hits, { two, 0.11 })
 	k:cue(two, "thud", 1)
 	k:snow(two + 0.1, k:at(0, 1, -8), 1.6, 1.5)
@@ -418,7 +420,7 @@ local function giant(k: any): any
 	end
 	tongue(k, function(): number
 		return 0
-	end, if sits then { { two, 0.3 } } else { { hit - 0.62, 0.09 }, { two, 0.3 } })
+	end, if not probe then { { two, 0.3 } } else { { hit - 0.62, 0.09 }, { two, 0.3 } })
 	k:toy("Body", function(now: number): (CFrame, Vector3?)
 		local s = sag(now)
 		return CFrame.identity, V3(1 + 0.6 * s, 1 - s, 1 + 0.6 * s)
