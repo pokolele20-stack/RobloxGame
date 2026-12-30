@@ -54,10 +54,10 @@ local function yank(k: any, o: any, t: number): number?
 	local e, hinge = d * LONG * s, d * -LONG * s -- край под зубами и край, на котором ковёр поворачивается
 	local z = e.Z + BOWED * k.body.nose
 	local x = e.X
-	while abs(x) > 0.5 and not Lanes.free(k.info, x, z, 0) do
+	while abs(x) > 0.5 and not Kit.free(k.info, x, z, 0) do
 		x *= 0.6
 	end
-	if e.Z > -0.5 * LONG or not Lanes.free(k.info, x, z, 0) then
+	if e.Z > -0.5 * LONG or not Kit.free(k.info, x, z, 0) then
 		return nil
 	end
 	k.body.sink *= 0.6

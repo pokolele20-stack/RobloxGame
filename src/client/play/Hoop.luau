@@ -431,6 +431,9 @@ end
 
 return {
 	hoop = Bow.hurry(function(k: any): any
+		Acts.call(k, V3(0, 7.8, 0), "snow", 5, function(s: number, node: string): (CFrame?, Vector3?) -- ветер качнул обруч
+			return if node == "Ring" then A(0.06 * s, 0, 0) else nil, nil
+		end)
 		local p = k.thing:PointToObjectSpace(Vector3.zero)
 		local flank = abs(p.X) > abs(p.Z)
 		if flank then

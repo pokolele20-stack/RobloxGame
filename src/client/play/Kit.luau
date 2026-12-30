@@ -12,7 +12,7 @@
 --   k:rear(с, наверху, удар, угол)           встал на дыбы и опустил передние; k:snow(с, середина, радиус, сила) снег из-под краёв
 --   k:finish(t)                              отдача до секунды, взгляд на хозяина, шагом на место. После него стоять нечему: лишнее время Play сам отдаёт началу (lead)
 --   k.full всё время дела: по нему считать, сколько раз повторить; k.long меньше на сдвиг начала
--- Меры только от тела: k.h рост, k.len нога, k.foot, k.body.front, k:tip("nose"). k.kind тело (hop paw hoof heavy low hand bird fly tent), k.temper нрав, k.fan любимая вещь, k.joke редкая шутка, k.big выросший.
+-- Меры только от тела: k.h рост, k.len нога, k.foot, k.body.nose, k:tip("nose"). k.kind тело (hop paw hoof heavy low hand bird fly tent), k.temper нрав, k.fan любимая вещь, k.joke редкая шутка, k.big выросший.
 -- Мерить: tools/lab/run.sh check drum. Смотреть: tools/lab/run.sh play:drum:storm_wolf; рядами: tools/lab/rows.sh drum small "storm_wolf phoenix".
 -- Всё, что собирает набор, считается от t и ничего не помнит: кто зашёл посреди сцены, видит то же.
 -- Оси сцены как в Play: x вправо от зверя, z назад, 0 его место у вещи, y от снега. Оси вещи: лицо к -z.
@@ -131,6 +131,55 @@ local function clear(info: any): Clear
 	end
 	return out
 end
+-- Не заденет ли тело вещи и ограду. Walk знает расстояния не дальше 14 (Walk.CAP: выше дорого всем), а полуширина выросшего йети 17,6, и он отвечал «занято» даже там, где зверь стоит.
+-- Круги пошире меряем здесь точно, по самим вещам и ограде; таких зверей единицы, остальные платят одну проверку.
+local MOST = 13.5
+type Wide = { slim: any, discs: { { number } } }
+local slims: { [any]: Wide | boolean } = setmetatable({}, { __mode = "k" }) :: any
+local function broad(body: any): Wide | boolean
+	local wide = {}
+	for _, d in body.discs do
+		if d[2] > MOST then
+			table.insert(wide, d)
+		end
+	end
+	if #wide == 0 then
+		return false
+	end
+	local slim = table.clone(body)
+	slim.R = min(body.R, MOST)
+	slim.discs = {}
+	for i, d in body.discs do
+		slim.discs[i] = { d[1], min(d[2], MOST) }
+	end
+	return { slim = slim, discs = wide }
+end
+function Kit.fits(field: any, body: any, x: number, z: number, w: number, gap: number): boolean
+	local own = slims[body]
+	if own == nil then
+		own = broad(body)
+		slims[body] = own
+	end
+	if not own then
+		return Walk.fits(field, body, x, z, w, gap)
+	elseif not Walk.fits(field, (own :: Wide).slim, x, z, w, gap) then
+		return false
+	end
+	for _, d in (own :: Wide).discs do
+		local px, pz, r = x + sin(w) * d[1], z + cos(w) * d[1], d[2] + gap
+		local side, back = Walk.GATE - abs(px), Walk.TO - pz -- посередине заднего забора калитка
+		if min(Walk.SIDE - abs(px), pz - Walk.FROM, if side <= 0 then back elseif back > 0 then sqrt(side * side + back * back) else side) < r then
+			return false
+		end
+		for _, o in field.boxes do
+			local a, b = max(0, abs(px - o.x) - o.hx), max(0, abs(pz - o.z) - o.hz)
+			if a * a + b * b < r * r then
+				return false
+			end
+		end
+	end
+	return true
+end
 -- Поместится ли тело в точке сцены (yaw влево от взгляда), не задев других вещей и зверей за всё дело. Своя вещь не считается.
 function Kit.free(info: any, x: number, z: number, yaw: number?): boolean
 	Kit.breathe()
@@ -139,7 +188,7 @@ function Kit.free(info: any, x: number, z: number, yaw: number?): boolean
 	local w = math.atan2(-look.X, -look.Z)
 	local own: Clear = info.clear or clear(info)
 	info.clear = own
-	if not Walk.fits(own.field, info.body, at.X, at.Z, w, 0.1) then
+	if not Kit.fits(own.field, info.body, at.X, at.Z, w, 0.1) then
 		return false
 	end
 	for _, q in own.walks do
@@ -168,10 +217,11 @@ function Kit.new(info: any, lead: number?): K
 	end
 	local own = Decor.at(thing)
 	local self: any = setmetatable({
-		info = info, s = pet.s, kind = Kit.KIND[pet.s] or "paw", temper = Kit.TEMPER[pet.s] or "brave", big = pet.track.k > 1.4, h = rig.height, body = info.body, long = info.long - (lead or 0), lead = lead or 0, full = info.long, seed = info.seed, rig = rig,
+		info = info, s = pet.s, kind = Kit.KIND[pet.s] or "paw", temper = Kit.TEMPER[pet.s] or "brave", big = pet.track.k > 1.4, h = rig.height, body = table.clone(info.body), long = info.long - (lead or 0), lead = lead or 0, full = info.long, seed = info.seed, rig = rig,
 		fan = info.fan, air = info.body.leg == 0, two = b.jump == "hop", thing = info.spot:Inverse() * CF(own.X, 0, own.Z) * own.Rotation, item = Decor.items[thing.id], dir = if info.seed % 2 == 0 then 1 else -1, legs = legs,
 		len = if legs[1] then legs[1].len else rig.height * 0.35, foot = f :: any, stops = { { 0, 0, 0, y = 0, yaw = 0 } }, hills = {}, moves = {}, looks = {}, cuelist = {}, touches = {}, paws = {}, toys = {}, closes = {}, lies = {}, hops = {}, raws = {}, curves = {}, climbs = {}, snows = {},
 	}, K)
+	self.into = (CF(own.X, 0, own.Z) * own.Rotation):Inverse() -- из осей двора в оси вещи
 	if #legs == 0 or self.air then
 		f.front, f.back, f.wide = -0.2 * rig.height, 0.2 * rig.height, 0.1 * rig.height
 	end
@@ -208,6 +258,7 @@ function Kit.face(d: Vector3): number
 end
 -- Высота верха вещи в точке сцены.
 function K:top(x: number, z: number): number
+	Kit.breathe()
 	local p = self.info.spot * V3(x, 0, z)
 	return Tops.yard(self.info.thing, p.X, p.Z)
 end
@@ -216,6 +267,7 @@ function K:has(point: string): boolean
 end
 -- Где точка тела, когда зверь стоит в покое в нуле мордой к -z.
 function K:tip(point: string): Vector3
+	Kit.breathe()
 	local p = (Points[self.s] or {})[point]
 	if not p then
 		return V3(0, self.h * 0.5, -self.body.nose)
@@ -225,6 +277,7 @@ function K:tip(point: string): Vector3
 end
 -- То же у парящего, как он висит в покое (стойка модели ему не указ). У остальных то же, что tip.
 function K:now(point: string): Vector3
+	Kit.breathe()
 	local p = (Hover[self.s] or {})[point]
 	return if p then V3(p[1], p[2], p[3]) * self.rig.scale else self:tip(point)
 end
@@ -287,6 +340,7 @@ function K:wait(t: number)
 end
 -- Идёт шагом с секунды t. Сколько идёт, решает нога: rate долей обычного шага. Возвращает, когда пришёл.
 function K:go(t: number, x: number, z: number, yaw: number?, rate: number?, y: number?): number
+	Kit.breathe()
 	self:wait(t)
 	local s = self:last()
 	local far, turn = V3(x - s[2], 0, z - s[3]).Magnitude, abs(Walk.wrap((yaw or s.yaw) - s.yaw))
@@ -312,6 +366,7 @@ function K:spin(t: number, x: number, z: number, yaw: number): number
 end
 -- Влезает или слезает шагом: высота и наклон тела по тому, что под передними и задними лапами. y: на какой высоте встанет.
 function K:climb(t: number, x: number, z: number, y: number, yaw: number?, rate: number?): number
+	Kit.breathe()
 	local s = self:last()
 	local from, to = max(t, s[1]), self:go(t, x, z, yaw, rate, y)
 	table.insert(self.climbs, { from, to })
@@ -337,6 +392,7 @@ function K:climb(t: number, x: number, z: number, y: number, yaw: number?, rate:
 end
 -- Прыжок: присел, одна дуга, сел. up: насколько дуга выше прямой между точками. Время полёта даёт тяжесть двора. Возвращает секунду касания.
 function K:leap(t: number, x: number, z: number, y: number, up: number, yaw: number?): number
+	Kit.breathe()
 	local sink = self.body.sink
 	self:wait(t + sink)
 	local s = self:last()
@@ -439,6 +495,7 @@ end
 ---------------------------------------------------------------------------
 -- Поза держится с a..b по c..d (подъём и спад). Каналы Acting.Pose, лапы { вверх, назад, наклон } в длинах ноги. Складываются сами.
 function K:pose(a: number, b: number, c: number, d: number, channels: { [string]: any })
+	Kit.breathe()
 	table.insert(self.hills, { a, b, max(b, c), max(b, c, d), channels })
 end
 function K:move(name: string, at: number, time: number, k: number?, dir: number?): number
@@ -449,10 +506,12 @@ function K:look(at: number, target: any, share: number?)
 	table.insert(self.looks, { at, target, share or 0.9 })
 end
 function K:cue(at: number, name: string, power: number?)
+	Kit.breathe()
 	table.insert(self.cuelist, { at, name, power or 1 })
 end
 -- Канал позы, который ведёт функция: от from до to. Для лап (F, B, FL) она отдаёт { вверх, назад, наклон }.
 function K:curve(from: number, to: number, name: string, f: (number) -> any)
+	Kit.breathe()
 	table.insert(self.curves, { from, to, name, f })
 end
 -- Лапы в кучку: стойка в k раз короче с a..b по c..d.
@@ -518,6 +577,7 @@ local function place(w: Where, t: number): Vector3
 end
 -- Точка тела ложится на место вещи ровно в секунду hit, держится до c, отпускает к d. a: начало движения. where: в осях сцены.
 function K:touch(point: string, a: number, hit: number, c: number, d: number, where: Where, most: number?)
+	Kit.breathe()
 	local p = (Points[self.s] or {})[point]
 	if p then
 		table.insert(self.touches, { point = point, bone = p[1], tip = V3(p[2], p[3], p[4]) * self.rig.scale, chain = self:chain(point), most = most or 0.75, a = a, b = hit, c = max(hit, c), d = d, where = where })
@@ -525,6 +585,7 @@ function K:touch(point: string, a: number, hit: number, c: number, d: number, wh
 end
 -- Рука от плеча: точка (armL, armR) идёт по местам { секунда, Where } гладкой дугой, выше и дальше вбок, чем достаёт k:paw. l: чья это нога, на это время она с земли снята.
 function K:swing(point: string, l: any, from: number, to: number, keys: { { any } })
+	Kit.breathe()
 	local function at(t: number): Vector3
 		if t <= keys[1][1] then
 			return place(keys[1][2], t)
@@ -563,6 +624,7 @@ function K:front(dir: number): any
 end
 -- Лапа идёт по точкам сцены { { секунда, Where, наклон } }, первая и последняя сами собой: её место под телом. Вес уходит на остальные.
 function K:paw(l: any, from: number, to: number, points: { { any } })
+	Kit.breathe()
 	local list = self.paws[l.name] or {}
 	self.paws[l.name] = list
 	table.insert(list, { from = from, to = to, points = points, l = l })
@@ -731,6 +793,7 @@ local function compile(hills: { any }, curves: { any }): { any }
 	table.sort(times)
 	local keys: { any } = {}
 	for _, t in times do
+		Kit.breathe()
 		local was = keys[#keys]
 		if was and t - was[1] < 0.02 then
 			continue
@@ -810,7 +873,7 @@ function K:done(): any
 	local base = Acting.path(self.stops)
 	self.base = base
 	local hops, own = self.hops, info.spot :: CFrame
-	local function path(t: number): Acting.Place
+	local function trace(t: number): Acting.Place
 		local p = base(t)
 		for _, q in self.climbs do
 			if t > q[1] and t < q[2] then
@@ -840,6 +903,15 @@ function K:done(): any
 			self.over(t, p)
 		end
 		return p
+	end
+	-- За кадр о месте тела на одну и ту же секунду спрашивают и двор, и каждая лапа.
+	local asked, given = -1e9, nil :: Acting.Place?
+	local function path(t: number): Acting.Place
+		if t ~= asked or not given then
+			given = trace(t)
+			asked = t
+		end
+		return given :: Acting.Place
 	end
 	self.path = path
 	local floor = self.floor
@@ -961,7 +1033,7 @@ function K:done(): any
 		peak = if thing and not floor and not self.line then Tops.peak(thing.id) + (if self.dip then 1.5 else 0) else nil,
 		moves = self.moves, keys = keys, look = self.looks, cues = self.cuelist, ended = (self.ended or self.long) / rate + lead,
 		path = function(t: number): Acting.Place
-			return path(max(0, t - lead) * rate)
+			return table.clone(path(max(0, t - lead) * rate)) -- двор переставляет место прямо в таблице
 		end,
 		ground = if self.air and not self.stands then function(): number -- парящий спустился: лапы, усы и плавники знают, где снег
 			return 0

@@ -61,7 +61,7 @@ end
 -- Сцены вещей: src/client/play, по файлу на вещь или группу. Файл возвращает { вещь = function(k) }, k собирает Kit.
 -- Функция возвращает k:done() или nil, если этому зверю тут нечего играть.
 local SCENES: { [string]: (any) -> Scene? } = {}
-for _, file in { script.Parent.play.Drum, script.Parent.play.Slide, script.Parent.play.Nest, script.Parent.play.Puff, script.Parent.play.Post, script.Parent.play.Box, script.Parent.play.Roll, script.Parent.play.Gong, script.Parent.play.Puffer, script.Parent.play.Slip, script.Parent.play.Carpet, script.Parent.play.Tile, script.Parent.play.Bench, script.Parent.play.Drift, script.Parent.play.Leaves, script.Parent.play.Snail, script.Parent.play.Tunnel, script.Parent.play.Tent, script.Parent.play.Hoop, script.Parent.play.Fence, script.Parent.play.Arch, script.Parent.play.Bowl, script.Parent.play.Shower, script.Parent.play.Stove, script.Parent.play.Pond, script.Parent.play.Lantern, script.Parent.play.Fire, script.Parent.play.Fir, script.Parent.play.Fish, script.Parent.play.Fountain, script.Parent.play.Bush, script.Parent.play.Pup, script.Parent.play.Cactus } :: { any } do
+for _, file in { script.Parent.play.Drum, script.Parent.play.Slide, script.Parent.play.Nest, script.Parent.play.Puff, script.Parent.play.Piano, script.Parent.play.Post, script.Parent.play.Box, script.Parent.play.Roll, script.Parent.play.Gong, script.Parent.play.Puffer, script.Parent.play.Slip, script.Parent.play.Carpet, script.Parent.play.Tile, script.Parent.play.Bench, script.Parent.play.Drift, script.Parent.play.Leaves, script.Parent.play.Snail, script.Parent.play.Tunnel, script.Parent.play.Tent, script.Parent.play.Hoop, script.Parent.play.Fence, script.Parent.play.Arch, script.Parent.play.Bowl, script.Parent.play.Shower, script.Parent.play.Stove, script.Parent.play.Pond, script.Parent.play.Lantern, script.Parent.play.Fire, script.Parent.play.Fir, script.Parent.play.Fish, script.Parent.play.Fountain, script.Parent.play.Bush, script.Parent.play.Pup, script.Parent.play.Cactus } :: { any } do
 	for id, build in require(file) :: any do
 		SCENES[id] = build
 	end
@@ -131,7 +131,7 @@ end
 
 -- Стройка сцены по кусочкам: дело известно из плана за секунды, и целиком в один кадр она видна рывком.
 -- plan ставит в очередь, work каждый кадр строит не дольше budget секунд, finish достраивает сразу, drop: дело отменили.
-export type Job = { info: Info, co: thread?, scene: Scene?, start: number } -- co: ещё строится; start: секунда двора, к которой нужна
+export type Job = { info: Info, co: thread?, scene: Scene?, start: number, rush: boolean? } -- co: ещё строится; start: секунда двора, к которой нужна
 local queue: { Job } = {}
 function Play.plan(info: Info): Job
 	local job: Job = { info = info, co = nil, scene = nil, start = info.from }
@@ -155,8 +155,18 @@ local function push(job: Job, till: number)
 		Play.drop(job)
 	end
 end
-function Play.work(budget: number)
-	local till = os.clock() + budget
+-- dt: длина кадра. На слабом телефоне кадр длиннее и в него помещается больше, а срочная сцена (job.rush: зверь уже у вещи) берёт вчетверо, иначе не успеет.
+local SLICE = 0.0008
+function Play.work(dt: number, most: number?) -- most: сколько секунд можно занять (прибор)
+	if not queue[1] then
+		return
+	end
+	local rush = false
+	for _, job in queue do
+		rush = rush or job.rush == true
+	end
+	local slow = math.max(1, 60 * dt)
+	local till = os.clock() + (if most then most elseif rush then SLICE * math.min(4, slow * slow) else SLICE * math.min(2, slow))
 	while queue[1] and os.clock() < till do
 		local first = queue[1]
 		for _, job in queue do

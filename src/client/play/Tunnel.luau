@@ -427,7 +427,7 @@ local function ride(k: any): any?
 	local wide = min(1, 1.9 / max(0.5, k.foot.wide))
 	k:tuck(t, t + k.body.sink, 999, 1000, wide)
 	k.floor = function(px: number, pz: number): number
-		local q = k.thing:Inverse() * (k.info.spot:Inverse() * V3(px, 0, pz))
+		local q = k.into * V3(px, 0, pz)
 		return if abs(q.X) < 2.6 and abs(q.Z) < 6.4 then TOP else 0
 	end
 	local on = k:leap(t, p.X, p.Z, TOP, 1.6 + 0.08 * h, along)
@@ -714,6 +714,9 @@ end
 
 return {
 	tunnel = Bow.hurry(function(k: any): any
+		Acts.call(k, V3(0, 6.6, 0), "snow", 6, function(s: number, node: string): (CFrame?, Vector3?) -- ком снега на спину трубе
+			return nil, if node == "Body" then V3(1 + 0.03 * s, 1 - 0.05 * s, 1) else nil
+		end, true)
 		local kind = k.kind
 		local p = k.thing:Inverse() * Vector3.zero
 		local front = abs(p.Z) > abs(p.X) -- пришёл к концу

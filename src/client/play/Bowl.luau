@@ -145,7 +145,7 @@ local function trunk(k: any, b: any): any
 	local up = m.free + 0.5 + 0.012 * k.h
 	local z = up + 0.9
 	k:pose(m.free, up, z, z + 0.4, { pitch = 0.16, hinge = -1, neck = 0.24, head = 0.2, jaw = -0.6, ears = 0.8, tail = 0.4 })
-	local top = V3(0, 1.02 * k.h, k:tip("nose").Z + m.z - 0.12 * k.h)
+	local top = V3(0, 0.94 * k.h, k:tip("nose").Z + m.z - 0.2 * k.h)
 	k:touch("trunk", m.free + 0.05, up, z, z + 0.5 + 0.012 * k.h, function(now: number): Vector3
 		return top + V3(0.3 * sin(now * 7), 0.15 * sin(now * 11), 0)
 	end, 1.4)
@@ -261,12 +261,13 @@ function SCENE.hand(k: any, b: any): any
 	-- Где миска: центр едет ко рту, край наклоняется в рот.
 	local bite = k:tip("nose") + V3(0, 0, plan.z)
 	local rest = V3(0, 0, c.Z)
-	local high = V3(0, bite.Y - 1.75, bite.Z - 2.9)
-	local dir = V3(0, 0, 1)
 	local function place(now: number): (Vector3, number)
 		local u = ease((now - h - 0.05) / (up - h - 0.05)) * (1 - ease((now - z) / (down - z)))
 		local a = 0.55 * hill(now, up - 0.1, up + 0.4, z - 0.15, z + 0.2)
-		return rest:Lerp(high, u) + V3(0, 0.6 * 4 * u * (1 - u) * 0.3, 0), a
+		if u > 0 then -- к настоящей пасти, где бы она сейчас ни была: ближний край под губой, миска перед мордой, а не на лбу
+			bite = b:bite()
+		end
+		return rest:Lerp(V3(0, bite.Y - 1.75 - 0.04 * k.h, bite.Z - 3 - 0.04 * k.h), u) - V3(0, 0, 1.6 * u * (1 - u)), a
 	end
 	local spin = k.thing.Rotation
 	local function frame(now: number): CFrame -- миска в осях сцены

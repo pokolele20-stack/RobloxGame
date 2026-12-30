@@ -5,6 +5,7 @@ local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
 local Ride = require(script.Parent.Ride)
 local Acts = require(script.Parent.Acts)
+local Tops = require(script.Parent.Parent.Tops)
 local V3, A = Vector3.new, CFrame.Angles
 local pi, min, max, abs, sin, exp = math.pi, math.min, math.max, math.abs, math.sin, math.exp
 local clamp = math.clamp
@@ -27,7 +28,7 @@ local function tongue(k: any, press: (number) -> number, flips: { { number } })
 		return A(angle(t), 0, 0), nil
 	end)
 	k.dip = function(x: number, z: number, t: number): number -- опора едет вниз вместе с языком
-		local p = k.thing:Inverse() * (k.info.spot:Inverse() * V3(x, 0, z))
+		local p = k.into * V3(x, 0, z)
 		return if p.Z < -0.6 and abs(p.X) < 1.9 then max(0, -angle(t)) * -p.Z else 0
 	end
 end
@@ -227,15 +228,32 @@ local function rider(k: any, fit: number): any
 			for u = 0.1, 0.9, 0.1 do
 				local p = c:Lerp(home, u)
 				if abs(p.X) < 5.05 + g and p.Z > -8 - g then
-					list = { k:at(side * max(abs(home.X), 5.05 + g), 0, min(home.Z, -4)) }
+					list = { k:at(side * (5.05 + g), 0, max(c.Z, -8 - g)) } -- самый угол, не дальше
 					break
 				end
 			end
 		end
 		local p, at = V3(s[2], 0, s[3]), done
+		local bounce = (k.hurry or 0) >= 1 and k.kind ~= "heavy" and k.kind ~= "low"
+		local function hop(q: Vector3, w: number)
+			local was = k:last().yaw
+			at = k:leap(at, q.X, q.Z, 0, 1.2 + 0.05 * k.h, was + (w - was + pi) % (2 * pi) - pi)
+		end
 		for _, q in list do
+			if bounce and (q - p).Magnitude > 3 then -- времени мало: домой вприпрыжку
+				hop(q, Kit.face(q - p))
+				p = q
+				continue
+			end
 			at = k:go(at, q.X, q.Z, Kit.face(q - p), 1.7 + 0.5 * (k.hurry or 0))
 			p = q
+		end
+		if bounce and p.Magnitude > 4 then
+			local n = math.ceil(p.Magnitude / (4 + 1.2 * k.h))
+			for i = 1, n - 1 do
+				hop(p * (1 - i / n), Kit.face(-p))
+			end
+			hop(Vector3.zero, ((Kit.face(-p) + pi) % (2 * pi) - pi) * 0.35)
 		end
 		done = at
 	end
@@ -422,12 +440,11 @@ return {
 			return glider(k)
 		end
 		k.slope = function(x: number, z: number): number -- тело держит ровно, пока ноги на площадке
-			local p = k.thing:Inverse() * (k.info.spot:Inverse() * V3(x, 0, z))
+			local p = k.into * V3(x, 0, z)
 			if abs(p.X) < 3.4 and p.Z > -0.6 and p.Z < 6.4 then
 				return TOP
 			end
-			local q = k:at(if abs(p.X) < 3 then 0 else p.X, 0, p.Z)
-			local y = k:top(q.X, q.Z)
+			local y = Tops.at(k.info.thing.id, if abs(p.X) < 3 then 0 else p.X, p.Z)
 			if abs(p.X) < 3 and p.Z < -7.2 and p.Z > -11 then -- с кончика языка слетает плавно, а не проваливается ступенькой
 				y = max(min(y, 0.75), 0.75 * (1 - ease((-7.2 - p.Z) / 3.8)))
 			end

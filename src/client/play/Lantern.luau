@@ -358,7 +358,10 @@ end
 -- Рукастые: щёлк, погас. Щёлк, горит. Щёлк, щёлк, щёлк... и лампа сама как вспыхнет.
 function SCENE.hand(k, b)
 	local t = begin(k, 0.8)
-	local plan = reach(k, if k.s == "yeti_king" then { "paw" } else { "armL", "nose", "brow" })
+	local size = k.rig.scale -- йети щёлкает одним пальцем, выросший по крюку сверху, маленький по стеклу: ладонь не доходит, лампа открыта
+	local hand = if #k.legs > 0 then k:front(k.dir).side else 1
+	local palm = if k.big then V3(-1.15 * hand * size, 12.7 + 1.5 * size, 5.6 * size) else V3(-1.5 * hand * size, 9.7, 2.5 + 4.7 * size) -- палец не посередине ладони и свисает
+	local plan = if k.s == "yeti_king" then (Craft.find(k, { y = palm.Y, r = palm.Z, ways = { "paw" } })) else reach(k, { "armL", "nose", "brow" })
 	if not plan then
 		return SCENE.low(k, b)
 	end
@@ -370,7 +373,18 @@ function SCENE.hand(k, b)
 	end
 	local where = alive(k, b, { hits = { { h[1], 0.22 }, { h[2], 0.2 }, { h[3], 0.2 }, { h[5], 0.25 }, { bang, 0.7 } }, off = { { h[1], h[2] }, { h[3], h[4] }, { h[5], bang } }, flash = { h[2], h[4], bang, bang + 0.18 } })
 	k.aslant = k.s == "yeti_king"
-	Craft.taps(k, plan, h, near(k, plan, where))
+	Craft.taps(k, plan, h, if k.aslant then k:at(0, 0, 0) * V3(1, 0, 1) + palm else near(k, plan, where))
+	if k.aslant then
+		local mine = if hand > 0 then "R" else "L"
+		k:raw(function(now: number, out: { [string]: Vector3 })
+			local u = hill(now, h[1] - 0.4, h[1] - 0.15, h[5] + 0.15, h[5] + 0.45)
+			local click = 0
+			for _, q in h do
+				click += hill(now, q - 0.16, q - 0.05, q + 0.03, q + 0.16)
+			end
+			out["FingersA" .. mine], out["FingersA" .. mine .. "2"] = V3(((if k.big then 1.35 else 1.7) - 0.3 * click) * u, 0, 0), V3(((if k.big then 1.3 else 1.5) - 0.25 * click) * u, 0, 0)
+		end)
+	end
 	for _, q in h do
 		k:cue(q, "peck", 0.9)
 	end

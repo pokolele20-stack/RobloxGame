@@ -64,7 +64,7 @@ local JOY: { [string]: (any, number, number) -> () } = {
 		wave(k, a, z, "tilt", 0.12, 8)
 	end,
 	heavy = function(k, a, z) -- раскачивается с ноги на ногу
-		wave(k, a, z, "roll", 0.045, 7)
+		wave(k, a, z, "roll", if k.s == "yeti_king" then 0.02 else 0.045, 7)
 		wave(k, a, z, "ears", 0.6, 14)
 		k:pose(a, a + 0.25, z, z + 0.3, { neck = 0.08, tail = 0.3 })
 	end,
@@ -168,11 +168,9 @@ local MORE: { [string]: (any, any, number, number) -> () } = {
 		wave(k, a + 0.3, z - 0.3, "neck", 0.16, 7)
 		k:pose(a + 0.35, a + 0.5, a + 0.6, z, { neck = 0.12, head = -0.08, shut = 1, ears = 0.4 })
 	end,
-	fountain = function(k, b, a, z) -- голову набок: ещё плюнешь? Капнул
+	fountain = function(k, _, a, z) -- голову набок: ещё плюнешь?
 		k:look(a, "thing", 0.7)
 		local mid = (a + z) / 2
-		k:cue(mid, "spout", 0.4)
-		b:burst(mid, k.thing * V3(0, 5.6, -1.2), 6, "water", { speed = 10 })
 		wave(k, a, z - 0.3, "look", 0.2, 5)
 		k:pose(a, a + 0.15, mid - 0.1, mid + 0.05, { tilt = 0.26 * k.dir, ears = 0.7 })
 		k:pose(mid - 0.05, mid + 0.1, z - 0.2, z, { tilt = -0.26 * k.dir, ears = 0.7 })
@@ -187,6 +185,17 @@ local MORE: { [string]: (any, any, number, number) -> () } = {
 		wave(k, a + 0.1, z - 0.35, "tail", 0.4, 13)
 	end,
 	cactus = function(k, _, a, z) -- нос ещё чешется
+		if k.kind == "low" then -- ящеры здороваются отжиманиями: он вниз, кактус вверх
+			k:look(a, "thing", 0.8)
+			k:curve(a, z + 0.3, "lift", function(t: number): number
+				return 0.09 * sin((t - a - 0.45) * 2 * pi / 0.575 - pi / 2) * hill(t, a, a + 0.25, z, z + 0.3)
+			end)
+			k:curve(a, z + 0.3, "neck", function(t: number): number
+				return (0.1 + 0.2 * sin((t - a - 0.45) * 2 * pi / 0.575 - pi / 2)) * hill(t, a, a + 0.25, z, z + 0.3)
+			end)
+			k:pose(a, a + 0.2, z - 0.2, z + 0.1, { tail = 0.6, ears = 0.4 })
+			return
+		end
 		wave(k, a, z - 0.3, "head", 0.06, 19)
 		k:pose(a, a + 0.15, z - 0.25, z, { shut = 0.8, ears = -0.4, tilt = 0.18 * k.dir, neck = -0.05 })
 	end,
@@ -200,29 +209,61 @@ local CALL: { [string]: { any } } = {
 	lantern = { V3(0, 7.75, -0.14), "spark", "tok", { speed = 9, spread = 130 } }, -- мигнул
 	fire = { V3(0, 2.6, 0), "spark", "peck", { speed = 19 } }, -- стрельнул искрой
 	fir = { V3(0, 8.6, 0), "snow", "leaves", { size = 1.2, speed = 6, spread = 120 } }, -- сронила снег
+	fountain = { V3(0, 6.25, -1.15), "water", "spout", { size = 1, speed = 13 } }, -- икнул каплей
 	fish = { V3(0.027, 2, 0), "water", "leaves", { size = 0.8, speed = 4, spread = 30 } }, -- капнуло с рыбы
 }
+local function puff(k: any, b: any, q: { any }, t: number)
+	k:cue(t, q[3], 0.45)
+	b:burst(t, k.thing * q[1], 9, q[2], q[4])
+	b:burst(t + 0.12, k.thing * q[1], 6, q[2], q[4])
+end
 local function call(k: any, b: any)
-	local q, lead = CALL[k.info.thing.id], k.lead or 0
-	if not q then
+	local id, lead = k.info.thing.id, k.lead or 0
+	local q = CALL[id]
+	if not q or id == "fountain" then -- фонтан икает сам, со своим телом
 		return
 	end
 	local t = 0.34 - lead
 	Doll.perk(k, t + 0.04)
 	for i = 0, if lead > 1.3 then 1 else 0 do
-		local at = t + i * min(1.15, lead - 0.4)
-		k:cue(at, q[3], 0.45)
-		b:burst(at, k.thing * q[1], 9, q[2], q[4])
-		b:burst(at + 0.12, k.thing * q[1], 6, q[2], q[4])
+		puff(k, b, q, t + i * min(1.15, lead - 0.4))
 	end
 end
 function Ways.more(k: any, b: any)
 	call(k, b)
+	local q = CALL[k.info.thing.id]
+	-- Сцена собрана: где дольше 1,3 с тишина, вещь пыхнула, капнула или стрельнула искрой, а зверь повёл ухом (Bow.done).
+	k.fill = if q then function()
+		local lead = k.lead or 0
+		local list = { -lead, k.full - lead }
+		for _, c in k.cuelist do
+			if c[2] ~= "gust" and c[1] > -lead and c[1] < k.full - lead then
+				table.insert(list, c[1])
+			end
+		end
+		table.sort(list)
+		for i = 2, #list do
+			local a, gap = list[i - 1], list[i] - list[i - 1]
+			local n = floor(gap / 1.3)
+			for j = 1, n do
+				local t = a + gap * j / (n + 1)
+				puff(k, b, q, t)
+				k:pose(t + 0.04, t + 0.12, t + 0.26, t + 0.5, { ears = 0.5, tail = 0.25, tilt = 0.06 * k.dir })
+			end
+		end
+	end else nil
 	local act = MORE[k.info.thing.id]
 	if act then
 		k.more = function(a: number, z: number)
-			local mid = if z - a > 1.7 then a + 0.55 * (z - a) else z
+			local mid = if z - a > 1.7 and not (k.fan and k.kind == "low") then a + 0.55 * (z - a) else z
 			act(k, b, a, mid)
+			if k.hop then -- и вещь не молчит, подпрыгивает
+				local n = 0
+				for t = a + 0.45, z - 0.7, 1.15 do
+					k.hop(t, 0.8 + 0.5 * (n % 2), n % 2)
+					n += 1
+				end
+			end
 			bulk(k, a, mid - 0.3, 4.5)
 			if mid < z then
 				Ways.joy(k, mid - 0.15, z - 0.25)
@@ -347,7 +388,7 @@ function CATCH.heavy(k, b, f) -- хоботом или пастью, не схо
 	return z + 0.25
 end
 function CATCH.low(k, b, f) -- языком на лету
-	local hit, z = f.at + 0.75, f.at + 1.05
+	local hit, z = f.at + 0.75, f.at + 1.17
 	local r = food(k, f)
 	local spot = V3(0, 0, 0)
 	local function place(t: number): Vector3
@@ -364,14 +405,9 @@ function CATCH.low(k, b, f) -- языком на лету
 		end
 		return spot:Lerp(b:bite(), ease((t - hit) / (z - hit))), if t > z then max(0.05, 1 - (t - z) / 0.3) else 1
 	end)
-	b:rod(0.36, "FF7D9C", function(t: number): (Vector3?, Vector3?)
-		if t < hit - 0.12 or t > z then
-			return nil, nil
-		end
-		local bite = b:bite()
-		local tip = if t < hit then place(hit) else spot
-		return bite, bite:Lerp(tip, if t < hit then ease((t - hit + 0.12) / 0.12) else 1 - ease((t - hit) / (z - hit)))
-	end)
+	b:tongue(hit - 0.14, hit, z, clamp(0.05 * k.h, 0.34, 0.6), function(t: number): Vector3
+		return if t < hit then place(hit) else spot:Lerp(b:bite(), ease((t - hit) / (z - hit)))
+	end, r, f.kind == "bagel")
 	k:pose(f.at + 0.25, hit - 0.05, z, z + 0.2, { neck = 0.18, head = 0.2, jaw = -0.5 })
 	k:pose(z - 0.02, z + 0.07, z + 0.1, z + 0.35, { neck = -0.12, slide = 0.03, tail = 0.4 })
 	k:cue(hit, "peck", 0.7)

@@ -36,7 +36,8 @@ function Craft.skin(k: any): (number, number?, number?) -> number
 		end
 		local d = k.thing:VectorToObjectSpace(V3((x or 0) - c.X, 0, (z or 0) - c.Z))
 		local side = math.atan2(d.X, d.Z) / (pi / 8) % 16
-		local j = floor(side) % 16
+		side = if side >= 16 then 0 else side -- минус ничтожный угол по модулю 16 округляется до самих шестнадцати
+		local j = floor(side)
 		local one, two = list[j + 1], list[(j + 1) % 16 + 1]
 		local i = clamp((y - 0.25) / 0.5 + 1, 1, #one)
 		local a = floor(i)
@@ -70,10 +71,43 @@ local function chain(k: any, point: string): { string }
 	return list
 end
 
+-- Дальше этого от оси вещи её нет ни с какой стороны, по высотам через полstud.
+local rims: { [string]: { number } } = {}
+local function rim(k: any): { number }
+	local id = k.info.thing.id
+	local out = rims[id]
+	if not out then
+		Craft.skin(k)
+		out = {}
+		local high = 1
+		for _, row in parsed[id] do
+			high = max(high, #row)
+		end
+		for i = 1, high do
+			local far = 0
+			for d = -1, 1 do
+				for _, row in parsed[id] do
+					far = max(far, row[clamp(i + d, 1, #row)] or 0)
+				end
+			end
+			out[i] = far
+		end
+		rims[id] = out
+	end
+	return out
+end
+
 -- Шкура зверя точками в покое (оси сцены, стоит в нуле). head: кость гнётся вместе с шеей list; лапы отдельно, они остаются на снегу.
 type Spot = { p: Vector3, head: boolean, leg: boolean, tail: boolean, j: number } -- j: на какой кости цепочки сидит, 0: на теле
 local function shape(k: any, list: { string }): { Spot }
 	local top = list[#list]
+	-- Дело меряет зверя много раз с одной и той же шеей.
+	local key = `{table.concat(list, " ")} {k.rig.scale}`
+	local kept = k.info.shapes or {}
+	k.info.shapes = kept
+	if kept[key] then
+		return kept[key]
+	end
 	local out: { Spot } = {}
 	local claws = k.s == "magma_therizino" and top ~= "ArmL1" and top ~= "ArmR1" -- когти поджаты назад, см. tuck
 	local legs = {}
@@ -106,6 +140,7 @@ local function shape(k: any, list: { string }): { Spot }
 			table.insert(out, { p = home + V3(n[j], n[j + 1], n[j + 2]) * k.rig.scale, head = head, leg = leg, tail = string.sub(bone, 1, 4) == "Tail", j = on })
 		end
 	end
+	kept[key] = out
 	return out
 end
 -- Насколько глубоко точка сидит в вещи (плюс внутри).
@@ -129,49 +164,103 @@ Craft.hover = hover
 -- soft: насколько в неё можно уйти. Парящий поднимается сам: y.
 export type Plan = { miss: number?, point: string, z: number, y: number, tilt: number, cost: number, deep: number, chain: { string }, drop: number }
 local PASS = { 0.4, 0.4, 0.75, 0.75, 1 }
-function Craft.plan(k: any, point: string, goal: Vector3, soft: number?, most: number?): Plan
+-- Числа от a до b, начиная с ближайшего к mid: дешёвые способы раньше, и дорогие отсекаются, не считаясь.
+local function near(a: number, b: number, mid: number): { number }
+	local out = {}
+	for i = a, b do
+		table.insert(out, i)
+	end
+	table.sort(out, function(p: number, q: number): boolean
+		local x, y = abs(p - mid), abs(q - mid)
+		return if x == y then p < q else x < y
+	end)
+	return out
+end
+-- cap: способ дороже этого не нужен, на нём поиск прекращается. rough: прикинуть цену по редким пробам, чтобы дорогие способы потом отсеклись сразу.
+function Craft.plan(k: any, point: string, goal: Vector3, soft: number?, most: number?, cap: number?, rough: boolean?): Plan
 	local skin, c = Craft.skin(k), k:at(0, 0, 0)
 	local tip, list = k:tip(point), chain(k, point)
 	local n, limit = #list, most or 0.85
-	local function bump(p: Vector3, q: Vector3): number -- точка и место на полпути к кости: клок длинный, его середина тоже задевает
-		return max(deep(skin, c, p), deep(skin, c, p:Lerp(q, 0.45)))
+	local mild = soft or 0
+	local far = rim(k)
+	local function dig(p: Vector3): number -- deep, но заведомо чужое место не меряет
+		local dx, dz = p.X - c.X, p.Z - c.Z
+		local d2 = dx * dx + dz * dz
+		if p.Y < 0 or d2 > 40 then
+			return -9
+		end
+		local r = (far[clamp(floor((p.Y - 0.25) / 0.5 + 1), 1, #far)] or 0) + 0.15
+		if d2 > r * r then
+			return r - math.sqrt(d2) - 0.15
+		end
+		return deep(skin, c, p)
 	end
 	local hang = hover(k)
 	local off = if k.air then k:now(point) - tip - V3(0, hang, 0) else Vector3.zero -- в воздухе голова держится не там, где у модели: выше и ближе, чем тело
 	if k.air then
 		goal -= off
 	end
+	local back = Bow.axis(k, -1)
+	-- Сцену строят дважды (второй раз со сдвигом начала), а место у вещи то же.
+	local plans = k.info.plans or {}
+	k.info.plans = plans
+	local key = `{point} {goal} {soft} {most} {c} {off} {hang} {back} {k.thing.LookVector}`
+	if plans[key] then
+		return table.clone(plans[key])
+	end
 	local home: { Vector3 } = {}
 	for j, name in list do
 		home[j] = k.rig.nodes[k.rig.index[name]].home
 	end
 	local long = (tip - home[n]).Magnitude
-	local back = Bow.axis(k, -1)
-	local spots = shape(k, list)
+	local span = 0 -- вся цепочка, вытянутая в струну
+	for j = 1, n do
+		span += ((if j == 1 then tip else home[j - 1]) - home[j]).Magnitude
+	end
 	local best: Plan? = nil
-	local cost = 1e9
+	local cost = cap or 1e9
 	local air: boolean = k.air
 	local floorY = 99 -- ниже этого парящий ляжет на снег
-	if air then
-		for _, q in spots do
-			floorY = min(floorY, q.p.Y)
+	local body, head, feet: { Vector3 } = {}, {}, {}
+	for _, q in shape(k, list) do
+		if q.leg and not air then
+			table.insert(feet, q.p)
+		elseif q.j > 0 then
+			local h = home[q.j]
+			table.insert(head, { x = q.p.X, y = q.p.Y - h.Y, z = q.p.Z - h.Z, j = q.j, up = min(q.p.Y, 0.15) })
+		else
+			table.insert(body, { x = q.p.X, y = q.p.Y - back.Y, z = q.p.Z - back.Z, up = min(q.p.Y, 0.15) })
 		end
+		floorY = min(floorY, q.p.Y)
 	end
+	local toes: { [number]: number } = {} -- ноги стоят, их место зависит только от отхода
+	local steps = near(if mild >= 9 then -14 else -5, if air then -3 else 11, if air then -4 else 0)
 	local py, pz, ang, rel = table.create(n + 1, 0), table.create(n + 1, 0), table.create(n, 0), table.create(n, 0)
-	for i = if air and limit > 1.1 then -25 elseif air then -14 elseif point == "trunk" then 0 elseif #k.legs == 2 then -9 elseif #k.legs > 4 then -2 else -7, 7 do -- короткие столбы под бахромой: низко не кланяется, иначе ноги отрываются
+	for _, i in near(if air and limit > 1.1 then -25 elseif air then -14 elseif point == "trunk" then 0 elseif #k.legs == 2 then -9 elseif #k.legs > 4 then -2 else -7, 7, 0) do -- короткие столбы под бахромой: низко не кланяется, иначе ноги отрываются
 		local a = i * 0.05
+		if 1.6 * abs(a) >= cost then
+			break
+		end
+		if rough and i % 3 ~= 0 then
+			continue
+		end
 		local ca, sa = cos(a), sin(a)
 		local sag = 0 -- насколько наклон опускает нижнюю точку парящего
 		if air then
 			sag = 9
-			for _, q in spots do
-				sag = min(sag, back.Y + ca * (q.p.Y - back.Y) - sa * (q.p.Z - back.Z))
+			for _, q in body do
+				sag = min(sag, back.Y + ca * q.y - sa * q.z)
+			end
+			for _, q in head do
+				local h = home[q.j]
+				sag = min(sag, back.Y + ca * (q.y + h.Y - back.Y) - sa * (q.z + h.Z - back.Z))
 			end
 			sag = floorY - sag
 		end
 		local ty = back.Y + ca * (tip.Y - back.Y) - sa * (tip.Z - back.Z)
 		local tz = back.Z + sa * (tip.Y - back.Y) + ca * (tip.Z - back.Z)
-		for low = 0, if air or #k.legs > 4 then 0 elseif #k.legs == 2 then 4 else 2 do -- насколько присел
+		for low = 0, if air or rough or #k.legs > 4 then 0 elseif #k.legs == 2 then 4 else 2 do -- насколько присел
+			Kit.breathe()
 			local squat = -0.05 * low * k.h
 			local crush = 0 -- нога короче складки не станет: ниже этого стопа уходит под снег
 			if k.kind == "hoof" then -- у остальных ноги гнутся глубже
@@ -180,11 +269,34 @@ function Craft.plan(k: any, point: string, goal: Vector3, soft: number?, most: n
 					crush = max(crush, down - 0.75 * l.room)
 				end
 			end
-			for step = if (soft or 0) >= 9 then -14 else -5, if air then -3 else 11 do
+			for _, step in steps do
+				if rough and step % 3 ~= 0 then
+					continue
+				end
 				local z = if air then goal.Z - tz + (step + 4) * 0.07 * k.h else step * 0.05 * k.h
 				local y = if air then clamp(goal.Y - hang - ty, sag - hang - floorY + 0.1 + 0.05 * k.h, 0.9 * k.h) else squat
 				local v = 14 * crush + 1.6 * abs(a) + (if air then 0.1 elseif k.kind == "hop" then 1 else 0.4) * abs(z) / k.h + 0.12 * low
 				if v >= cost or not air and V3(0, goal.Y - y - ty, goal.Z - z - tz).Magnitude > 1.6 * long then
+					continue
+				end
+				if not air then -- нога в вещи не стоит никогда
+					local on = toes[step]
+					if not on then
+						on = -9
+						for _, p in feet do
+							on = max(on, dig(p + V3(0, 0, z)))
+						end
+						toes[step] = on
+					end
+					v += 8 * max(0, on)
+					if v >= cost then
+						continue
+					end
+				end
+				-- Дешевле этого не выйдет: корень цепочки дальше, чем она тянется, а довод точки стоит изгиба.
+				local ry, rz = back.Y + ca * (home[n].Y - back.Y) - sa * (home[n].Z - back.Z) + y + hang, back.Z + sa * (home[n].Y - back.Y) + ca * (home[n].Z - back.Z) + z
+				local gap = math.sqrt((goal.Y - y - hang - ty) ^ 2 + (goal.Z - z - tz) ^ 2)
+				if v + 14 * max(0, math.sqrt((goal.Y - ry) ^ 2 + (goal.Z - rz) ^ 2) - span - 0.05) + 0.35 * max(0, gap - 0.05) / span >= cost then
 					continue
 				end
 				-- Цепочка доворачивается, как в Reach.
@@ -222,33 +334,47 @@ function Craft.plan(k: any, point: string, goal: Vector3, soft: number?, most: n
 				if v >= cost then
 					continue
 				end
-				local deepest, under, toes = -9, 0, -9
-				for _, q in spots do
-					local p: Vector3
-					if q.leg and not air then
-						toes = max(toes, deep(skin, c, q.p + V3(0, 0, z)))
-						continue
-					elseif q.j > 0 then
-						local h, cj, sj = home[q.j], cos(ang[q.j]), sin(ang[q.j])
-						local dy, dz = q.p.Y - h.Y, q.p.Z - h.Z
-						p = V3(q.p.X, py[q.j] + cj * dy - sj * dz, pz[q.j] + sj * dy + cj * dz)
-						under = max(under, min(q.p.Y, 0.15) - p.Y) -- бивни и подбородок не пашут снег
-						deepest = max(deepest, bump(p + off, off + V3(0, py[q.j], pz[q.j])))
-						continue
-					else
-						p = V3(q.p.X, back.Y + ca * (q.p.Y - back.Y) - sa * (q.p.Z - back.Z) + y + hang, back.Z + sa * (q.p.Y - back.Y) + ca * (q.p.Z - back.Z) + z)
-						under = max(under, min(q.p.Y, 0.15) - p.Y)
+				local deepest, under = -9, 0
+				local lost = false -- уже хуже найденного: дальше тело не меряет
+				for _, q in head do -- бивни и подбородок не пашут снег
+					local cj, sj = cos(ang[q.j]), sin(ang[q.j])
+					local root = off + V3(0, py[q.j], pz[q.j])
+					local p = V3(q.x, py[q.j] + cj * q.y - sj * q.z, pz[q.j] + sj * q.y + cj * q.z)
+					under = max(under, q.up - p.Y)
+					p += off
+					deepest = max(deepest, dig(p), dig(p:Lerp(root, 0.45))) -- точка и место на полпути к кости: клок длинный, его середина тоже задевает
+					if v + 4 * max(0, deepest + 0.15 - mild) + 14 * under >= cost then
+						lost = true
+						break
 					end
-					deepest = max(deepest, deep(skin, c, p))
 				end
-				v += 4 * max(0, deepest + 0.15 - (soft or 0)) + 14 * under + 8 * max(0, toes) -- нога в вещи не стоит никогда
+				if lost then
+					continue
+				end
+				for _, q in body do
+					local p = V3(q.x, back.Y + ca * q.y - sa * q.z + y + hang, back.Z + sa * q.y + ca * q.z + z)
+					under = max(under, q.up - p.Y)
+					deepest = max(deepest, dig(p))
+					if v + 4 * max(0, deepest + 0.15 - mild) + 14 * under >= cost then
+						lost = true
+						break
+					end
+				end
+				if lost then
+					continue
+				end
+				v += 4 * max(0, deepest + 0.15 - mild) + 14 * under
 				if v < cost then
 					cost, best = v, { miss = miss, point = point, z = z, y = y + hang, tilt = a, cost = v, deep = deepest, chain = list, drop = if air then 0 else 0.05 * low }
 				end
 			end
 		end
 	end
-	return best or { point = point, z = 0, y = hang, tilt = 0, cost = 99, deep = 0, chain = list, drop = 0 }
+	local out = best or { point = point, z = 0, y = hang, tilt = 0, cost = 99, deep = 0, chain = list, drop = 0 }
+	if not rough and (best or not cap) then
+		plans[key] = table.clone(out)
+	end
+	return out
 end
 -- Сколько отойти назад, чтобы стойка с наклоном тела tilt и шеи neck (вверх плюс) не задевала вещь: место z.
 function Craft.room(k: any, tilt: number?, neck: number?, gap: number?): number
@@ -280,7 +406,7 @@ function Craft.best(k: any, points: { string }, goal: Vector3, soft: number?): P
 	local best: Plan? = nil
 	for i, name in points do
 		if k:has(name) then
-			local p = Craft.plan(k, name, goal, soft)
+			local p = Craft.plan(k, name, goal, soft, nil, if best then best.cost - (i - 1) * 0.35 else nil)
 			p.cost += (i - 1) * 0.35
 			if not best or p.cost < best.cost then
 				best = p
@@ -310,6 +436,7 @@ local function pawplan(k: any, goal: Vector3, soft: number?): (Plan, any)
 	local spots = shape(k, { "Head" })
 	local best: Plan? = nil
 	for step = -6, 11 do
+		Kit.breathe()
 		local z = step * 0.05 * k.h
 		local d = (l.a.Z + z - goal.Z) / k.len -- насколько лапа вынесена вперёд
 		local far = V3(0, l.h.Y - goal.Y, l.h.Z + z - goal.Z).Magnitude / (l.l1 + l.l2)
@@ -541,28 +668,33 @@ function Craft.find(k: any, o: Bump): (Plan, Vector3)
 	end
 	local rest: number? = nil
 	local best: Plan?, at = nil, V3(0, o.y, c.Z + (o.r or skin(o.y) - (o.depth or 0)))
+	local tries: { { p: Vector3, way: string, i: number, cost: number } } = {}
+	local bend = if k.kind == "tent" then 1.5 else 0.85
 	for y = o.y, o.top or o.y, 0.8 do
 		local p = V3(0, y, c.Z + (o.r or skin(y) - (o.depth or 0)))
 		for i, way in ways do
-			local plan: Plan
 			if way == "paw" then
 				if #k.legs == 0 or k.air or not o.flat and k.s ~= "yeti_king" then -- на стену лапу плашмя не кладёт
 					continue
 				end
-				plan = pawplan(k, p, o.soft)
-			elseif k:has(way) then
-				plan = Craft.plan(k, way, p, o.soft, if k.kind == "tent" then 1.5 else 0.85)
-			else
+			elseif not k:has(way) then
 				continue
 			end
-			plan.cost += (i - 1) * 0.3
-			if o.calm and not k.air then -- туда ещё надо подойти с головой как в покое
-				rest = rest or Craft.room(k, if k.kind == "bird" then -0.14 else 0, 0, 0.1) -- птица на ходу клонится вперёд
-				plan.cost += 2.5 * max(0, rest :: number - plan.z)
-			end
-			if not best or plan.cost < best.cost then
-				best, at = plan, p
-			end
+			table.insert(tries, { p = p, way = way, i = i, cost = if way == "paw" then 0 else Craft.plan(k, way, p, o.soft, bend, nil, true).cost })
+		end
+	end
+	table.sort(tries, function(x: any, y: any): boolean -- с того, что похоже на лучшее: остальные отсекутся его ценой
+		return if x.cost == y.cost then (if x.p.Y == y.p.Y then x.i < y.i else x.p.Y < y.p.Y) else x.cost < y.cost
+	end)
+	for _, q in tries do
+		local plan = if q.way == "paw" then pawplan(k, q.p, o.soft) else Craft.plan(k, q.way, q.p, o.soft, bend, if best then best.cost - (q.i - 1) * 0.3 else nil)
+		plan.cost += (q.i - 1) * 0.3
+		if o.calm and not k.air then -- туда ещё надо подойти с головой как в покое
+			rest = rest or Craft.room(k, if k.kind == "bird" then -0.14 else 0, 0, 0.1) -- птица на ходу клонится вперёд
+			plan.cost += 2.5 * max(0, rest :: number - plan.z)
+		end
+		if not best or plan.cost < best.cost then
+			best, at = plan, q.p
 		end
 	end
 	best = best or Craft.plan(k, "nose", at, o.soft)

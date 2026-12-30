@@ -69,8 +69,15 @@ local function straw(k: any): any
 		end
 		return CF(0, o.high(t) - 1.1 * o.sag(t), -1 * max(0, o.sag(t))) * A(-0.9 * o.sag(t - 0.07), 0, 0.5 * o.sag(t - 0.12)), nil
 	end)
+	local mid, up, when, much = k.info.spot * o.c, k:top(o.c.X, o.c.Z), -1e9, 0
 	k.dip = function(x: number, z: number, t: number): number
-		return if (V3(x, 0, z) - k.info.spot * o.c * V3(1, 0, 1)).Magnitude < RIM then k:top(o.c.X, o.c.Z) * o.sag(t) else 0
+		if (x - mid.X) ^ 2 + (z - mid.Z) ^ 2 >= RIM * RIM then
+			return 0
+		end
+		if t ~= when then
+			when, much = t, up * o.sag(t)
+		end
+		return much
 	end
 	return o
 end

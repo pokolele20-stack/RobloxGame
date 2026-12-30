@@ -84,7 +84,7 @@ local function run(id, s, big, side, seed, eye, opt)
 			else clock.stop, clock.held, clock.rate = nil, false, 1 opt.pat = nil track.acts = { act } end
 		end
 		if opt.each then opt.each(clock, pet, who, f) end
-		if Play.work then Play.work(opt.slice or 1) end
+		if Play.work then Play.work(1 / HZ, if opt.slice then nil else 1) end
 		Life.step(yard, pet, 1 / HZ, clock, owner, if clock.held then "me" else "watch")
 		Rig.flush()
 		Dec.update(1 / HZ, true)
@@ -147,8 +147,9 @@ local function cube(hex, glow, round)
 	return solid[hex]
 end
 local round = {}
-local function tube(hex) -- круг вдоль оси X, как цилиндр Roblox
-	if not round[hex] then
+local function tube(hex, glow: boolean?) -- круг вдоль оси X, как цилиндр Roblox
+	local key = hex .. if glow then "n" else ""
+	if not round[key] then
 		local N, out = 28, {}
 		table.insert(out, string.pack("<i4i4i4", 2 * N + 2, 4 * N, 0))
 		for i = 0, N - 1 do local a = 2 * math.pi * i / N for _, x in { 0.5, -0.5 } do table.insert(out, string.pack("<fff", x, 0.5 * math.cos(a), 0.5 * math.sin(a))) end end
@@ -160,11 +161,11 @@ local function tube(hex) -- круг вдоль оси X, как цилиндр 
 			for _, q in { 2 * N, a, b, 2 * N + 1, b + 1, a + 1, a, a + 1, b, b, a + 1, b + 1 } do table.insert(out, string.pack("<i4", q)) end
 		end
 		local n = tonumber(hex, 16) :: number
-		for _ = 1, 12 * N do table.insert(out, string.pack("<BBBB", n // 65536, n // 256 % 256, n % 256, 0)) end
-		lab.write("out/lab/_tube_" .. hex .. ".mesh", table.concat(out))
-		round[hex] = lab.mesh("out/lab/_tube_" .. hex .. ".mesh")
+		for _ = 1, 12 * N do table.insert(out, string.pack("<BBBB", n // 65536, n // 256 % 256, n % 256, if glow then 1 else 0)) end
+		lab.write("out/lab/_tube_" .. key .. ".mesh", table.concat(out))
+		round[key] = lab.mesh("out/lab/_tube_" .. key .. ".mesh")
 	end
-	return round[hex]
+	return round[key]
 end
 local function trinkets()
 	local n = 0
@@ -176,7 +177,7 @@ local function trinkets()
 			local many = 1
 			for _, q in Rig.root:GetChildren() do if q ~= p and string.find(tostring(q.Shape), "Cylinder") and q.Size.Y > p.Size.Y and (q.CFrame.Position - p.CFrame.Position).Magnitude < 1 then many += 1 end end
 			local a, c, w = 1 - (p.Transparency or 0) ^ many, p.Color, { R = 0.89, G = 0.922, B = 0.98 }
-			n += 1 lab.rigid(100 + n, tube(code({ R = w.R + (c.R - w.R) * a, G = w.G + (c.G - w.G) * a, B = w.B + (c.B - w.B) * a })), p.CFrame, p.Size) lab.draw(100 + n)
+			n += 1 lab.rigid(100 + n, tube(code({ R = w.R + (c.R - w.R) * a, G = w.G + (c.G - w.G) * a, B = w.B + (c.B - w.B) * a }), string.find(tostring(p.Material), "Neon") ~= nil), p.CFrame, p.Size) lab.draw(100 + n)
 			continue
 		end
 		if p.ClassName == "Part" and p.Size and p.Size.Magnitude > 0.01 and (p.Transparency or 0) < 0.9 then
@@ -272,6 +273,9 @@ local function measure(id, s, big, side, seed, opt)
 		local tau = rig.anim.tau
 		local flying = tau ~= nil and tau > 0 and tau < 1
 		stats.high = math.max(stats.high, at.Position.Y - FLOOR)
+		for _, q in { at.Position, rig:node("Body").Position } do -- NaN сравнения проходят молча: ловится только сам с собой
+			if q ~= q or q.X ~= q.X or q.Y ~= q.Y or q.Z ~= q.Z then note("ОТКАЗ поза сломана (NaN)", 99000, 2, t, "") end
+		end
 		-- Лапы: зазор, юз, под снегом.
 		local on, all, box = 0, 99, nil
 		for _, q in legs do
@@ -662,13 +666,27 @@ elseif mode == "cost" then -- цена на этой машине, мс проц
 		if t and (t.cx < 3 or t.cx > 13 or t.cz > 19) then table.insert(full, t) end
 	end
 	local act, built = Play.act, 0
-	Play.act = function(info) local t0 = lab.cpu() local out = act(info) built += lab.cpu() - t0 return out end
+	-- сборка: сумма кусков, а не время от начала до конца
+	local finish = Play.finish
+	Play.finish = function(...) local t0 = lab.cpu() local out = finish(...) built += lab.cpu() - t0 return out end
 	local step = Life.step
 	local spent = 0
 	Life.step = function(...) local t0 = lab.cpu() step(...) spent = lab.cpu() - t0 end
 	local work, slice, long1 = Play.work, 0, 0
-	Play.work = function(...) local t0 = lab.cpu() work(...) slice = lab.cpu() - t0 long1 = math.max(long1, slice) end
+	Play.work = function(...) local t0 = lab.cpu() work(...) slice = lab.cpu() - t0 built += slice long1 = math.max(long1, slice) end
 	local phase, prof, stack = 0, {}, {} -- arg[7] == "prof": на что ушло время, по функциям модулей (без вложенных)
+	local gaps, last, from = {}, 0, "" -- arg[7] == "gaps": между какими местами стройка дольше всего не отдаёт кадр
+	if arg[7] == "gaps" then
+		local Kit = W.mod("play/Kit")
+		local rest = Kit.breathe
+		local function place() local s = "" for i = 3, 9 do local f, l, n = debug.info(i, "sln") if not f then break end if l and l > 0 then s ..= string.format("%s:%d ", string.match(f, "[%w_]+$") or f, l) end end return s end
+		local function mark(to) local ms = 1000 * (lab.cpu() - last) if ms > 0.4 then local key = string.match(from, "^%S*") .. " -> " .. string.match(to, "^%S*") local q = gaps[key] or { 0, 0 } gaps[key] = { math.max(q[1], ms), q[2] + 1, if ms > q[1] then from .. "\n      " .. to else q[3] } end end
+		local inside = false
+		Kit.breathe = function() if not inside then return rest() end local here = place() mark(here) rest() from, last = here, lab.cpu() end
+		Walk.rest = Kit.breathe
+		local act = Play.act
+		Play.act = function(info) inside, from, last = true, "начало", lab.cpu() local out = act(info) mark("конец") inside = false return out end
+	end
 	if arg[7] == "prof" then
 		local function wrap(set, name)
 			for key, f in set do
@@ -688,7 +706,7 @@ elseif mode == "cost" then -- цена на этой машине, мс проц
 				end
 			end
 		end
-		for _, name in { "Kit", "Bow", "Touch", "Acts", "Lanes", "Lie", "Bits", "Ways", "Craft", "Doll" } do wrap(W.mod("play/" .. name), name) end
+		for _, name in { "Kit", "Bow", "Touch", "Acts", "Lanes", "Lie", "Bits", "Ways", "Craft", "Doll", "Ride" } do wrap(W.mod("play/" .. name), name) end
 		wrap(W.mod("play/Kit").K, "K") wrap(W.mod("Reach"), "Reach") wrap(Walk, "Walk") wrap(W.mod("Tops"), "Tops") wrap(W.mod("Acting"), "Acting") wrap(W.mod("Rig"), "Rig") wrap(W.mod("Animator"), "Animator") wrap(W.mod("Beast"), "Beast") wrap(W.mod("YardDecor"), "YardDecor") wrap(W.mod("play/Hull"), "Hull")
 	end
 	local all, rows = { calm = 0, nc = 0, play = 0, np = 0, worst = 0 }, {}
@@ -716,6 +734,8 @@ elseif mode == "cost" then -- цена на этой машине, мс проц
 		for k, v in { "calm", "nc", "play", "np" } do all[v] += own[v] end
 		all.worst = math.max(all.worst, own.worst)
 	end
+	local list = {} for key, q in gaps do table.insert(list, { key, q[1], q[2], q[3] }) end table.sort(list, function(a, b) return a[2] > b[2] end)
+	for i = 1, math.min(#list, 14) do print(string.format("  %.2f мс, раз %d: %s", list[i][2], list[i][3], list[i][4])) end
 	table.sort(prof, function(a, b) return a.own[2] > b.own[2] end)
 	for i = 1, math.min(#prof, 26) do local q = prof[i] print(string.format("мкс на кадр: покой %6.1f сцена %6.1f  вызовов %5.1f %5.1f  сборка %6.2f мс  %s", 1e6 * q.own[1] / math.max(1, all.nc), 1e6 * q.own[2] / math.max(1, all.np), q.n[1] / math.max(1, all.nc), q.n[2] / math.max(1, all.np), 1000 * q.own[0], q.name)) end
 	print(string.format("все: худший кадр %.2f  покой %.3f  сцена %.3f", all.worst, all.calm / math.max(1, all.nc), all.play / math.max(1, all.np)))
@@ -754,6 +774,19 @@ elseif mode == "trace" then
 		for _, l in a.b.legs do local g = pet.act.legs[l.name] if g then local set = m.at[if l.bones[3] ~= "" then l.bones[3] else l.bones[2]] local o = lab.low(1, set) table.insert(feet, (if g.on then "*" elseif g.u then "~" else ".") .. string.format("%.2f", o.Y - FLOOR)) end end
 		print(string.format("%.3f  y %.2f tau %s up %.2f %s | до вещи %.2f %s | вещь y %.2f s %.2f", t, pet.at.Position.Y - FLOOR, if a.tau then string.format("%.2f", a.tau) else "-", a.up or 0, table.concat(feet, " "), d, if b then m.bones[b] else "", item.pieces[1].part.Position.Y, item.pieces[1].part.Size.Y) .. string.format(" dip %.2f push %.2f lift %.2f", a.dip or 0, a.push or 0, 0) .. (if a.raise and a.raise > 0.02 then " raise " .. string.format("%.2f", a.raise) .. (function() local s = "" local base = pet.at.Position.Y for _, g in a.b.low do local n = pet.rig.index[g.name] local w = pet.rig.nodes[n].world local low = 99 local at = pet.act.base:PointToObjectSpace(w.Position) local up = if pet.act.ground then pet.act.ground(at.X, at.Z) else 0 for _, q in g.q do low = math.min(low, (w * q).Y - FLOOR - up) end if low < 0.05 then s ..= " " .. g.name .. string.format("%.2f", low) .. (if g.bend then "b" else "") end end return s end)() else ""))
 	end, table.clone(HOW))
+elseif mode == "count" then -- сколько брызг и деталей живёт разом в худший миг: count вещь звери размер [сторона] [зерно]
+	for _, id in pick(Decor.order, WHAT) do
+		local top = { 0, 0 } local who = { "", "" }
+		for i, s in pick(species, WHO) do
+			for _, big in if SIZE == "small" then { false } elseif SIZE == "grown" then { true } else { false, true } do
+				run(id, s, big, num(5, 0), num(6, i % 5), function(t)
+					fall(1 / HZ)
+					for j, n in { #W.sparks, #Rig.root:GetChildren() } do if n > top[j] then top[j], who[j] = n, string.format("%s%s@%.1f", s, if big then "+" else "", t) end end
+				end, table.clone(HOW))
+			end
+		end
+		print(string.format("%-9s брызг %4d %-28s деталей %4d %s", id, top[1], who[1], top[2], who[2]))
+	end
 elseif mode == "where" then -- место зверя и место плана: where вещь зверь размер сторона зерно [вошёл в секунду]
 	local late = tonumber(arg[7] or "")
 	run(WHAT, pick(species, WHO)[1], SIZE == "grown", num(5, 0), num(6, 0), function(t, pet, _, long)

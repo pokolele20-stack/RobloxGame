@@ -35,7 +35,7 @@ end
 function Doll.new(k: any, b: any, o: Life): ((number, Vector3) -> Vector3, (number) -> CFrame)
 	-- Первой шевелится вещь: шорох, подскок, качнулась. Зверь на это и оглянулся, а не стоит секунду перед мёртвым кустом.
 	local hi = 0.34 - (k.lead or 0)
-	local again = if hi < -0.75 then hi + min(1.15, -0.05 - hi) else hi -- ждать долго: выглянула ещё раз
+	local again = if o.from - hi > 1.4 then 0.5 * (hi + o.from) - 0.1 else hi -- ждать долго: выглянула ещё раз
 	Doll.perk(k, hi + 0.06)
 	local function stir(t: number): (number, number, number)
 		local u = (t - (if t < again then hi else again)) / 0.55
@@ -126,11 +126,21 @@ function Doll.new(k: any, b: any, o: Life): ((number, Vector3) -> Vector3, (numb
 		end
 	end
 	local voice = o.voice or "leaves"
-	for _, q in o.hops or {} do
+	local function sound(q: { number })
 		local land = q[1] + math.sqrt(8 * q[2] / G)
-		k:cue(q[1], "gust", 0.25)
+		k:cue(q[1] - 0.16, "gust", 0.25) -- присела раньше, чем прыгнула
 		k:cue(land, voice, 0.5 + 0.1 * q[2])
 		b:burst(land, k:at(0, 0, 0) + V3(0, 0.3, 0), 6, "snow", { spread = 120 })
+	end
+	for _, q in o.hops or {} do
+		sound(q)
+	end
+	k.hop = function(t: number, high: number, turns: number?) -- дело кончилось раньше срока: вещь подпрыгивает ещё (Ways.more)
+		local list: { { number } } = o.hops or {}
+		local q = { t, high, turns or 0 }
+		table.insert(list, q)
+		o.hops = list
+		sound(q)
 	end
 	k:cue(hi, "gust", 0.2)
 	k:cue(hi + 0.02, voice, 0.5)

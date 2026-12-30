@@ -421,6 +421,9 @@ end
 
 return {
 	drift = Bow.hurry(function(k: any): any
+		Acts.call(k, V3(0, 5.4, 0), "snow", 9, function(s: number, node: string): (CFrame?, Vector3?) -- снег осыпался с макушки
+			return nil, V3(1 + 0.03 * s, 1 - 0.05 * s, 1 + 0.03 * s)
+		end)
 		local kind = k.kind
 		if k.fan then
 			return shark(k)
