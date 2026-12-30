@@ -900,7 +900,7 @@ local function carousel(k: any): any?
 	k:look(0, "thing", 0.9)
 	k:pose(a, a + 0.3, a + 0.4, a + 0.75, { neck = -0.26, head = -0.1, pitch = -0.08, hinge = 1, ears = -0.3, shut = 0.8, tail = 0.5 })
 	local go = a + 0.6
-	local up = max(go + 5, k.long - 1.75) -- к этой секунде снова у себя
+	local up = max(go + 4.6, k.long - 2.02) -- к этой секунде снова у себя
 	local list, whole = { { place(0, d) } }, 0
 	for i = 1, 24 do
 		list[i + 1] = { place(2 * pi * i / 24, d) }
@@ -970,7 +970,7 @@ local function court(k: any): any?
 	local c, d = o.c, k.dir
 	local x, z = Acts.stand(k, "nose", V3(c.X, 5, c.Z + EDGE + 1.8), 0, 11, 0.9)
 	local t = k:notice(true)
-	local a = Acts.walk(k, t, x, z, 0.8, 1.2, 0) + 0.15
+	local a = Acts.walk(k, t, x, z, 0.8, 0.8, 0)
 	local function bow(at: number, long: number)
 		k:pose(at, at + 0.55, at + long - 0.45, at + long, { pitch = -0.2, hinge = 1, neck = -0.3, head = -0.12, ears = -0.4, shut = 1, tail = 0.7, spread = 0.6 })
 	end
@@ -984,32 +984,40 @@ local function court(k: any): any?
 		k:cue(at, "creak", 0.4)
 	end
 	k:look(a, "thing", 0.7)
-	bow(a, 1.45)
-	answer(a + 1.15, 1.2, 0.24)
-	local s = a + 2.4
-	k:pose(a + 1.5, a + 1.7, a + 1.95, a + 2.3, { neck = 0.14, ears = 0.9, flash = 0.5, tilt = 0.22 * d })
+	bow(a, 1.3)
+	answer(a + 0.75, 1.1, 0.24)
+	local s = a + 1.7
+	k:pose(a + 1.2, a + 1.4, a + 1.6, a + 1.9, { neck = 0.2, ears = 0.9, flash = 0.5, tilt = 0.22 * d })
 	-- Обрадовался: пошёл боком по дуге мордой к шатру, шатёр крутится за ним, оба кивают в такт. Обратно, и на дыбы.
-	local close = max(s + 1.8, k.long - 1.75)
+	local close = max(s + 1.8, k.long - 2.06)
 	local from = V3(x - c.X, 0, z - c.Z)
 	local function spot(q: number): Vector3
 		return c + A(0, q, 0) * from
 	end
-	local step = min(0.5, k.body.speed * 0.22 * (close - s) / from.Magnitude) -- сколько успеет боком туда и обратно
-	local side = 0
-	for _, w in { d, -d } do
-		if step > 0.12 and Acts.open(k, spot(0), spot(w * step), w * step) then
-			side = w
-			break
+	local pace = 0.36 * k.body.speed * (close - s) / from.Magnitude -- столько пройдёт боком за танец, в углах
+	local function free(q: number): boolean
+		return Acts.open(k, spot(0), spot(q), q)
+	end
+	local side, e = 0, close
+	if free(d * pace / 4) and free(-d * pace / 4) then -- в одну сторону, в другую и на место
+		side = d
+		local p, q = spot(d * pace / 4), spot(-d * pace / 4)
+		k:wait(s)
+		table.insert(k.stops, { s + 0.27 * (e - s), p.X, p.Z, y = 0, yaw = d * pace / 4 })
+		table.insert(k.stops, { s + 0.73 * (e - s), q.X, q.Z, y = 0, yaw = -d * pace / 4 })
+		table.insert(k.stops, { e, x, z, y = 0, yaw = 0 })
+	else
+		for _, w in { d, -d } do
+			if side == 0 and free(w * pace / 2) then
+				side = w
+				local p = spot(w * pace / 2)
+				k:wait(s)
+				table.insert(k.stops, { (s + e) / 2, p.X, p.Z, y = 0, yaw = w * pace / 2 })
+				table.insert(k.stops, { e, x, z, y = 0, yaw = 0 })
+			end
 		end
 	end
-	local e = close
-	if side ~= 0 then
-		k.straight = true
-		local p = spot(side * step)
-		local half = k:go(s, p.X, p.Z, side * step, 1.25)
-		half = k:go(half, x, z, 0, 1.25)
-		e = max(half, min(close, half + 0.6))
-	end
+	k.straight = side ~= 0
 	local turns = 2 * pi * max(1, math.floor((e - s) / 3.5 + 0.5))
 	table.insert(o.body.layers, function(now: number): (CFrame, Vector3)
 		local u = ease((now - s) / (e + 1 - s))
