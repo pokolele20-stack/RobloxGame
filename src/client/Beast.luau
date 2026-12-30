@@ -1788,6 +1788,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				end
 			end
 			local dist = clamp(Vector2.new(deep, goal.Z).Magnitude, abs(l.l1 - l.l2) + 0.05, (l.l1 + l.l2) * (if haul then 0.998 else 2))
+			if act and act.soft and lax == 0 and dist < abs(l.l1 - l.l2) + 0.06 then -- стопа прямо под бедром, а нога короче не складывается: приподнимается корпус, стопа выше не уйдёт
+				l.tight = true
+			end
 			if act and act.soft and l.down and hold > 0.99 and (not tau or tau < 0 or tau >= 1) and act.legs[l.name] and act.legs[l.name].on then -- лапа в воздухе корпус вниз не тянет
 				lack = max(lack, dist - (l.l1 + l.l2) * 0.985)
 			end

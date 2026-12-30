@@ -730,7 +730,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 
 	table.clear(a.aside)
 	table.clear(a.twist)
-	local deep = 0 -- на сколько присесть, чтобы стоящие лапы доставали до снега
+	local deep, room = 0, 1e9 -- на сколько присесть, чтобы стоящие лапы доставали до снега
 	for _, l in legs do
 		if not l.down then
 			continue
@@ -816,11 +816,13 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 				local far = V3(l.a.X + (a.aside[l.name] or 0) - l.h.X, 0, l.a.Z + key[2] * l.len - l.h.Z).Magnitude
 				local full = (l.l1 + l.l2) * 0.97
 				deep = max(deep, l.h.Y - l.a.Y - max(0, full * full - far * far) ^ 0.5)
+				local wide, fold = l.a.X - l.h.X, abs(l.l1 - l.l2) + 0.05
+				room = min(room, l.h.Y - l.a.Y - max(0, fold * fold - far * far + wide * wide) ^ 0.5 - 0.04 * h) -- а подогнутая под тело короче не сложится: присед ниже сдвинул бы её с места
 			end
 		end
 	end
 	if a.soft then
-		a.sag = (a.sag or 0) + (min(deep, SAG * h) - (a.sag or 0)) * (1 - exp(-dt * 26))
+		a.sag = (a.sag or 0) + (min(deep, max(0, room), SAG * h) - (a.sag or 0)) * (1 - exp(-dt * 26))
 		o.lift -= a.sag / h
 	end
 	return hinge
