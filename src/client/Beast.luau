@@ -824,10 +824,20 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 					paw[3] += (-0.5 * (1 - hit) - paw[3]) * k
 				end
 				o.chestY += (if left then -1 else 1) * (0.22 * up * (1 - hit) - 0.3 * hit * (1 - ease((c - 0.65) / 0.3)))
-				if hit > 0.5 and not a.slam and type(a.onStep) == "function" then
-					(a.onStep :: any)((at * CFrame.new((if left then -0.3 else 0.3) * h, 0.2, -0.5 * h)).Position, heavy * 1.5)
+				-- Рука на пружинах опускается позже приказа: снег и толчок ждут, пока кулак ляжет на дорогу.
+				local spot = at * CFrame.new((if left then -0.3 else 0.3) * h, 0.2, -0.5 * h)
+				local met = hit > 0.5
+				for _, l in legs do
+					if met and not paw and l.arm and l.side == (if left then -1 else 1) and l.bones[3] ~= "" then
+						local fist = at:PointToObjectSpace(rig:node(l.bones[3]).Position)
+						spot = at * CFrame.new(fist.X, 0.2, fist.Z - 0.05 * h)
+						met = a.slam or fist.Y < 0.24 * h or c > 0.92
+					end
 				end
-				a.slam = hit > 0.5
+				if met and not a.slam and type(a.onStep) == "function" then
+					(a.onStep :: any)(spot.Position, heavy * 1.5)
+				end
+				a.slam = met
 			end
 		end
 	elseif mood == "air" then

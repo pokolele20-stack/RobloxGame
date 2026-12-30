@@ -758,7 +758,8 @@ local function reach(b)
 		if not list then
 			return nil, "обрезана"
 		end
-		list.CanvasPosition += Vector2.new(0, mid.Y - (row.clip.lo.Y + row.clip.hi.Y) / 2)
+		local far = mid - (row.clip.lo + row.clip.hi) / 2
+		list.CanvasPosition += if list.ScrollingDirection == Enum.ScrollingDirection.X then Vector2.new(far.X, 0) else Vector2.new(0, far.Y)
 	end
 	local mid = (row.lo + row.hi) / 2
 	if not inside(mid, { lo = Vector2.zero, hi = C.view }) then
@@ -1035,6 +1036,12 @@ local function open(tab)
 			return title() == want
 		end, 4)
 	end
+	if tab == "tracks" then
+		press(cross())
+		till(function() return title() == nil end, 2)
+		Hud.open("tracks") -- сам «Старт» с выбором мира проверяют части 1 и 9
+		till(function() return title() == want end, 2)
+	end
 	for _, sign in Hud.SIGNS do
 		if table.find(sign.tabs, tab) then
 			if not tabButton(want) then
@@ -1238,7 +1245,7 @@ local function guide()
 	open("upgrades")
 	press(cross())
 	step("g_trail")
-	tap("обучение: кнопка со стрелкой открывает миры", Hud.sign("m_pets"), function() return title() == L.t("tracks") end)
+	tap("обучение: кнопка со стрелкой открывает миры", Hud.sign("go"), function() return title() == L.t("tracks") end)
 	press(cross())
 	step("g_again")
 	check("обучение: открытые окна помнит сервер", till(function() return data.Settings.g_team and data.Settings.g_sled and data.Settings.g_trail end, 3), Http:JSONEncode(data.Settings))
@@ -1268,7 +1275,7 @@ local function guide()
 	data.Best = 8000
 	sync()
 	check("до леса предложения нет", not till(function() return C.gui.Offer:FindFirstChild("Offer", true) end, 6))
-	check("до леса кнопки набора нет", not find(L.name(Products.products.StarterPack), C.gui.Camp))
+	check("до леса кнопки набора нет", C.gui.Camp:FindFirstChild("Starter", true).Visible == false)
 	data.Best = math.max(best, 9100)
 	sync()
 	-- Лес позади: спокойно постоял в лагере, и вышло предложение.
@@ -1954,6 +1961,8 @@ local function workshop()
 	tap("пустое зелье ведёт к торговцу", till(function() return find(L.t("trade"), C.gui.Windows:FindFirstChild("potion_coins", true)) end, 1) or find(L.t("trade"), C.gui.Windows), function() return title() == L.t("trade") end)
 	open("potions")
 	data.Boosts = {}
+	local calm, skies = P.weather(), P.weather
+	P.weather = function() return calm end -- погода не меняется, пока меряем зелья
 	local force = { -- на что действует зелье и насколько
 		speed = { function() return P.rate(player, data) end, 2 }, coins = { function() return P.coinMult(player) end, 2 }, luck = { function() return P.luck(player, data) end, 1.5 },
 	}
@@ -1964,6 +1973,7 @@ local function workshop()
 		tap("выпить зелье " .. key, find(L.t("use"), C.gui.Windows:FindFirstChild("potion_" .. key, true)), function() return (data.Boosts[key] or 0) > os.time() and have("potion_" .. key) == n - 1 end)
 		check("зелье " .. key .. " действует", force[key][1]() >= was * force[key][2] * 0.99, `{was} -> {force[key][1]()}`)
 	end
+	P.weather = skies
 end
 
 local function garage()
@@ -2458,16 +2468,18 @@ local function runs()
 	data.Settings.g_done, data.Settings.duo = true, nil
 	sync()
 	till(function() return State.data.settings.g_done == true and State.data.settings.duo == nil end, 3)
-	C.mod("Duo").load() -- картинки приходят на старте заезда, а этот начался раньше, чем стёрли отметку
+	C.mod("Duo").load() -- сцены собираются на старте заезда, а этот начался раньше, чем стёрли отметку
+	check("вдвоём: сцены собраны", till(C.mod("Duo").due, 20), screenNow())
 	tap("итог: в лагерь", find(L.t("camp"), C.gui.Over), function() return not sheet() and duo("Duo") end)
 	press(duo("Later"))
 	check("вдвоём: сразу не закрыть", duo("Duo") ~= nil, screenNow())
-	local was = duo("Clip").ImageRectOffset
-	check("вдвоём: ролики идут", till(function() return duo("Clip").ImageRectOffset ~= was end, 2))
+	local was = duo("Clip").CurrentCamera.CFrame
+	check("вдвоём: ролики идут", till(function() return duo("Clip").CurrentCamera.CFrame ~= was end, 2))
 	tap("вдвоём: потом", till(function() return find(L.t("duo_later"), C.gui.Duo) end, 6), function() return not duo("Duo") and Hud.free() and data.Settings.duo == true end)
 	check("вдвоём: лагерь снова на экране", till(go))
 	check("вдвоём: второй раз не выходит", not Hud.duo())
 	State.data.settings.duo = nil
+	C.mod("Duo").load() till(C.mod("Duo").due, 20) -- закрытое окно свои сцены убрало
 	local went = false
 	Hud.duo(function() went = true end)
 	tap("вдвоём: позвать", till(function() return duo("Call") end), function() return not duo("Duo") and went end)
@@ -2593,14 +2605,13 @@ local function shop()
 	local Packs = require(RS.Shared.Packs)
 	data.Runs, data.Best = 3, math.max(data.Best, 9100)
 	sync()
-	tap("стартовый набор: показать, что внутри", till(function() return find(L.name(Products.products.StarterPack), C.gui.Camp) end), function() return C.gui.Offer:FindFirstChild("Offer", true) end)
+	tap("стартовый набор: показать, что внутри", till(function() local b = C.gui.Camp:FindFirstChild("Starter", true) return b and b.Visible and b end), function() return C.gui.Offer:FindFirstChild("Offer", true) end)
 	check("набор: в окне зверь и вещи", (function()
 		local all = words(C.gui.Offer)
 		return string.find(all, L.name(PetData.pets[Packs.byKey.StarterPack.pet]), 1, true) and string.find(all, "×3", 1, true), all
 	end)())
 	buys("набор из окна", C.gui.Offer:FindFirstChild("Buy", true), "StarterPack", false)
 	tap("набор: закрыть окно", C.gui.Offer:FindFirstChild("Close", true), function() return not C.gui.Offer:FindFirstChild("Offer", true) end)
-	tap("набор убрать с экрана", C.gui.Camp:FindFirstChild("CloseStarter", true), function() return not find(L.name(Products.products.StarterPack), C.gui.Camp) end)
 	for _, key in { "PhoenixPack", "StarterPack" } do -- афиша открывает окно своего набора
 		open("shop")
 		tap("афиша " .. key, C.gui.Windows:FindFirstChild("Poster" .. key, true):FindFirstChild("Look"), function() return C.gui.Offer:FindFirstChild("Offer", true) and string.find(words(C.gui.Offer), L.name(Packs.byKey[key]), 1, true) end)
@@ -2624,6 +2635,8 @@ local function shop()
 		Nests = { function() return P.nestSlots(player) end, function(n) return n + 3 end }, Drakkar = { drakkar, function() return 1 end },
 		Magnet = { function() return P.runStats(player, data).magnet end, function(n) return n + 14 end }, Lucky = { function() return P.luck(player, data) end, function(n) return n + 0.4 end },
 	}
+	local sky, skies = P.weather(), P.weather
+	P.weather = function() return sky end -- погода меняется раз в пять минут и могла сменить удачу между «было» и «стало»
 	local least = { TrainHour = function() return P.rate(player, data) * 3500 end } -- сама скорость тоже растёт, поэтому мало увидеть «больше»
 	for _, key in { "CoinsS", "CoinsM", "CoinsL" } do
 		least[key] = function() return math.max(400, Balance.distanceCoins(data.Best)) * Products.products[key].mult end
@@ -2704,6 +2717,7 @@ local function shop()
 			end
 		end
 	end
+	P.weather = skies
 	press(cross())
 end
 
@@ -4201,14 +4215,18 @@ local function mates_()
 	end
 	for _, name in { "Offer", "Guide" } do C.mod(name).tick = function() return false end end -- карточки, которые выходят сами, закрыли бы лагерь посреди проверки
 	C.invited = nil
-	check("друзья: на пустом сервере кнопка есть", till(function() return shows(L.t("to_friend"), "Camp") end), screenNow())
+	check("друзья: на пустом сервере кнопка есть", till(function() return shows(L.t("to_call"), "Camp") end), screenNow())
 	tap("друзья: зовём из Roblox", friendly("Camp")(), function() return C.invited end)
-	-- Пришёл друг: на кнопке его имя, одно нажатие.
+	-- Пришёл друг: на кнопке его лицо, одно нажатие.
 	P.isFriend = function() return true end
 	local friend = arrives("Friend", 104)
 	P.meet(player, {}) P.meet(friend, { player })
 	sync()
-	check("друзья: на кнопке имя", till(function() return shows(L.t("to_name", "Friend"), "Camp") end), screenNow())
+	check("друзья: на кнопке лицо", till(function()
+		local b = friendly("Camp")()
+		for _, o in if b then b:GetDescendants() else {} do if o:IsA("ImageLabel") and string.find(o.Image, "id=" .. friend.UserId, 1, true) then return true end end
+		return false
+	end), screenNow())
 	tap("друзья: одно нажатие, и он видит карточку", friendly("Camp")(), function() return heard(friend, "Duel.Invite") and heard(friend, "Duel.Invite").ride == true and on("Call", "Stop") end)
 	check("друзья: подарок обещан", heard(friend, "Duel.Invite").gift == true)
 	tap("друзья: передумал", on("Call", "Stop"), function() return heard(friend, "Duel.Off") and heard(friend, "Duel.Off").kind == "gone" and not on("Call", "Stop") end)
@@ -4241,7 +4259,7 @@ local function mates_()
 	P.part(other) P.meet(other, { player, friend })
 	sync()
 	ahead += 700
-	check("друзья: двое, на кнопке снова общие слова", till(function() return shows(L.t("to_friend"), "Camp") end), screenNow())
+	check("друзья: двое, на кнопке снова сани", till(function() local b = friendly("Camp")() if not b then return false end for _, o in b:GetDescendants() do if o:IsA("ImageLabel") and string.find(o.Image, "id=", 1, true) and string.find(o.Image, "rbxthumb", 1, true) then return false end end return true end), screenNow())
 	tap("друзья: выбор", friendly("Camp")(), function() return on("Duel", "Mate1") and on("Duel", "Mate2") and on("Duel", "Out") end)
 	tap("друзья: закрыть выбор", on("Duel", "Close"), function() return not on("Duel", "Mate1") end)
 	press(friendly("Camp")())

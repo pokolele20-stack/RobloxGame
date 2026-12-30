@@ -382,17 +382,18 @@ end
 local function ball(k: any, o: any, l: Lane): number
 	local fan = k.fan
 	local t = approach(k)
-	local rest = if fan then 1.1 else 0.6
-	local j = trip(k, o, l, t, { wind = 0.3, rest = rest, speed = 9, two = fan, up = 0.6 })
+	local rest = if fan and k.big then 1.3 elseif fan then 1.1 else 0.6
+	local j = trip(k, o, l, t, { wind = if k.big then 0.55 else 0.3, rest = rest, speed = 9, two = fan, up = if k.big then 0.85 else 0.6 })
 	local over = if j.two then j.out else j.bump -- катится обратно тоже клубком
 	local go, bump = j.go, j.bump
 	-- Лапы разъехались, испугался.
-	k:pose(j.back, j.back + 0.12, go - 0.25, go - 0.1, { neck = 0.2, ears = 0.9, tail = 0.6, lift = -0.05, jaw = -0.4 })
+	local slow = if k.big then 0.2 else 0 -- выросший тяжелее: сворачивается дольше, а садясь, держит морду выше
+	k:pose(j.back - slow, j.back + 0.12, go - 0.25 - slow, go - 0.1, { neck = if k.big then 0.5 else 0.2, ears = 0.9, tail = 0.6, lift = -0.05, jaw = -0.4, pitch = if k.big then 0.12 else 0 })
 	local r = 0.36 * k.h
 	local long = l.hi - l.lo
 	local turns = max(1, math.round(long / (2 * pi * r) * 0.9))
 	local pivot = k.rig.nodes[k.rig.index.Body].home
-	Touch.lay(k, go - 0.18, go + 0.04, over + 0.12, if j.two then j.home else j.home + 0.1, function(now: number): Vector3
+	Touch.lay(k, go - 0.18 - slow, go + 0.04, over + 0.12, if j.two then j.home else j.home + 0.1, function(now: number): Vector3
 		local u = clamp(j.r.s(now) / max(0.1, long), 0, 1)
 		local w = if now <= go or now >= bump then 0 else 2 * pi * turns * u
 		if j.r2 and now > bump + rest and now < j.out then
@@ -414,14 +415,16 @@ local function ball(k: any, o: any, l: Lane): number
 	local function curl(a: number, b: number)
 		k:pose(a, a + 0.22, b, b + 0.25, { neck = -0.7, head = -0.5, chest = -0.35, tail = -0.9, shut = 1, ears = -0.6 })
 	end
-	curl(go - 0.2, bump + 0.15)
+	local early = if k.big then 0.3 else 0 -- остановился: голова наверх сразу, иначе большое тело лежит на морде и висит
+	curl(go - 0.2, bump + 0.15 - early)
 	if j.two then
-		curl(bump + rest - 0.2, over + 0.12)
+		curl(bump + rest - 0.2 + early / 2, over + 0.12 - early / 3)
+		k:pose(over - 0.1, over + 0.2, over + 0.5, over + 0.9, { neck = if k.big then 0.8 else 0, chest = if k.big then 0.2 else 0 })
 	end
 	o.shove(bump, l.d * 0.3)
 	k:cue(bump, "peck", 0.7)
 	if fan then -- из клубка нос, огляделся: никто не смеётся
-		k:pose(bump + 0.3, bump + 0.5, bump + rest - 0.3, bump + rest - 0.1, { neck = 0.3, head = 0.15, ears = 0.8, jaw = -0.3 })
+		k:pose(bump + 0.3 - 1.5 * early, bump + 0.5 - early, bump + rest - 0.3 + early / 2, bump + rest - 0.1 + early / 2, { neck = if k.big then 0.6 else 0.3, chest = if k.big then 0.2 else 0, head = if k.big then 0.25 else 0.15, ears = 0.8, jaw = -0.3 })
 		k:pose(bump + 0.4, bump + 0.55, bump + 0.6, bump + 0.75, { look = 0.7 * k.dir })
 		dizzy(k, over + 0.35, 1)
 	else
@@ -615,6 +618,9 @@ local function conk(k: any, o: any): number
 			k:pose(s, s + 0.4 * kick, s + 0.8 * kick, s + 1.1 * kick, { pitch = -0.05, neck = -0.1, roll = 0.04 * d, tail = 0.6 })
 		end
 		k:paw(two, on + 0.06, slip + 0.2, points)
+		if #k.legs == 2 then -- гребёт одной лапой, крыльями держит равновесие
+			Lanes.live(k, a + 0.1, slip + 0.05, 11, { roll = 0.05, neck = 0.1, spread = 0.35, slide = 0.02, look = 0.12 })
+		end
 	end
 	-- Уехала: осел в шпагат.
 	k:cue(slip, "skid", 1)
@@ -780,7 +786,10 @@ return {
 				l.lo = max(l.lo, -ICE - 0.3)
 			end
 		end
-		if k.big then
+		local own = if k.fan and k.big then Lanes.find(k, ICE, false, 0) else nil
+		if own then
+			stop = ball(k, o, own)
+		elseif k.big then
 			stop = if k.air or not k.legs[1] then puck(k, o) elseif kind == "hand" then palm(k, o) else conk(k, o)
 		elseif k.air then
 			if not l then

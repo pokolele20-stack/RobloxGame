@@ -188,7 +188,7 @@ local function back(k: any, t: number, F: CFrame, gap: number): number
 		return t
 	end
 	if abs(s[2]) > 1.2 and abs((k.thing:VectorToWorldSpace(V3(0, 0, 1))).Z) < 0.4 then -- стоял сбоку от столба: сначала назад мимо него, потом домой
-		return stride(k, t, s[2], max(p.Z, s[3]) + 0.12 * k.h, 0, 0.85)
+		return stride(k, t, 0.8 * s[2], max(p.Z, s[3]) + 0.12 * k.h, 0, 0.85)
 	end
 	return stride(k, t, 0, max(p.Z, s[3]), 0, if k.kind == "heavy" then 0.55 elseif k.big then 0.7 else 0.85)
 end
@@ -922,17 +922,22 @@ end
 
 -- Пантера на охоте: припала, виляет задом... Прыжок, вцепилась и пятится, а рыба тянется, как резинка. Щёлк! Пантеру унесло кувырком.
 local function hunt(k: any, b: any): any
+	k.again = true
+	local brief = k.tight == true -- времени мало: крадётся меньше, а рыбёшку ловит, только если успеет домой
 	local low = 0.35
-	k:pose(0.1, low, low + 1.35, low + 1.6, { lift = -0.12, neck = -0.22, ears = -0.5, tail = 0.5, chest = -0.03 })
-	k:move("yard_wag", low + 0.1, 1.3, 0.9)
+	local spy = if brief then 0.75 else 1.4 -- сколько крадётся
+	k:pose(0.1, low, low + spy - 0.05, low + spy + 0.2, { lift = -0.12, neck = -0.22, ears = -0.5, tail = 0.5, chest = -0.03 })
+	k:move("yard_wag", low + 0.1, spy - 0.1, 0.9)
 	k:cue(low + 0.4, "leaves", 0.3)
-	k:cue(low + 0.9, "leaves", 0.3)
+	if not brief then
+		k:cue(low + 0.9, "leaves", 0.3)
+	end
 	local i = pick(k)
 	local plan, far = reach(k, { "nose" }, 3.6)
 	local F, yaw = face(k, i)
 	local n = side(F)
 	local p = F * V3(0, 0, 0.5 + far)
-	local h = k:leap(low + 1.4, p.X, p.Z, 0, 0.3 * k.h, yaw)
+	local h = k:leap(low + spy, p.X, p.Z, 0, 0.3 * k.h, yaw)
 	k:pose(low + 1.4, low + 1.6, h - 0.1, h, { arms = 0.8, neck = 0.12, tail = 0.3, jaw = -0.7 })
 	k:cue(h, "chomp", 1)
 	k:cue(h, "thud", 0.6)
@@ -999,6 +1004,11 @@ local function hunt(k: any, b: any): any
 	k:look(0, "thing", 1)
 	k:look(h - 0.1, "", 0)
 	k:look(land + 0.3, "thing", 0.8)
+	k.must = land + 0.3
+	if brief and k.full < land + 4.8 then
+		k:look(land + 1, "owner", 0.8)
+		return Ways.shed(k, b, land + 0.55)
+	end
 	local free = back(k, land + 0.25, F, 0.5 + pull + 0.3 * k.h)
 	local eat = Ways.catch(k, b, { at = max(free - 0.35, land + 0.6), from = pin - V3(0, 2, 0), kind = "fish", color = if i == 1 then BLUE else RED, size = small(k) * 1.2, up = 5 + 0.3 * k.h, look = "water" })
 	return Ways.fed(k, b, eat + 0.05, 2)

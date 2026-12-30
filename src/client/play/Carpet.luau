@@ -227,6 +227,7 @@ function WALK.heavy(k, o, l, t)
 	Lanes.bob(k, a, b, max(3, math.round((b - a) / 0.44)), "roll", 0.07)
 	k:pose(b, b + 0.22, b + 0.3, b + 0.42, { neck = -0.24, lift = -0.05 })
 	k:pose(b + 0.26, b + 0.5, b + 0.95, b + 1.2, { neck = 0.42, chest = 0.12, jaw = -0.7, ears = 0.9, tail = 0.8 })
+	Lanes.live(k, b + 0.3, b + 1.1, 15, { neck = 0.09, chest = 0.05, roll = 0.07, look = 0.2, slide = 0.02 }) -- трубит, весь ходуном
 	k:cue(b + 0.48, if k.s == "frost_mammoth" then "trumpet" else "roar", 0.7)
 	o.salute(b + 0.5, l, l.hi)
 	return home(k, b + 1.15)
@@ -305,7 +306,7 @@ function WALK.low(k, o, l, t)
 			return now > a and now < c + 0.4
 		end
 	end
-	k:pose(a + 0.1, b, c, c + 0.3, { neck = if sail then 0.15 elseif scaly then -0.9 else -0.3, head = 0, jaw = if sail then -0.5 else -0.9, ears = 0.5, tail = if sail then -0.3 elseif scaly then 1.3 else 0.3 })
+	k:pose(a + 0.1, b, c, c + 0.3, { neck = if sail then 0.15 elseif scaly then -0.9 else -0.3, head = 0, jaw = if sail then -0.5 else -0.9, ears = 0.5, tail = if sail then -0.3 elseif scaly then 1.7 else 0.3 })
 	k:curve(b, c, "whip", function(now: number): number
 		return (if sail then 0.8 * sin(13 * (now - a) - 0.8) else -0.8 * d * sin(Lie.SWAY * (now - b) - 0.5)) * hill(now, b, b + 0.15, c - 0.15, c)
 	end)
@@ -389,6 +390,14 @@ local function wipe(k: any, o: any, t: number): number
 		end
 		k:paw(leg, a, b + 0.16, { { a + 0.18, rub, 0 }, { b, rub, 0 } })
 		k:pose(a, a + 0.2, b - 0.05, b + 0.2, { neck = -0.12, look = 0.2 * leg.side, roll = (if #k.legs > 4 then 0 elseif k.kind == "heavy" then 0.12 else 0.2) * leg.side, shift = (if #k.legs > 4 then 0 else -0.05) * leg.side, chestY = (if #k.legs > 4 then 0 else 0.2) * leg.side, tail = 0.5, ears = 0.4 })
+		if slow and #k.legs == 4 then -- трёт всем телом: налегает на лапу и отдаёт назад в такт
+			local w = 2 * pi / step
+			for name, amp in if k.s == "grove_tortoise" then { slide = 0.01, neck = 0.18, look = 0.15, whip = 0.6 } else { slide = 0.045, neck = 0.14, pitch = 0.025, chestY = 0.09, whip = 0.6, lift = 0.02 } do
+				k:curve(a + 0.1, b + 0.15, name, function(now: number): number
+					return amp * math.cos(w * (now - a - 0.2) - (if name == "neck" or name == "whip" then 0.9 else 0)) * hill(now, a + 0.1, a + 0.3, b, b + 0.15)
+				end)
+			end
+		end
 		for i = 1, n do
 			local hit = a + 0.2 + step * (if #k.legs > 4 then i - 0.9 + 1 else i - 0.4)
 			o.tug(hit, d0 * 0.32 * (if d0.Z > 0 then 1 else -1))
@@ -455,8 +464,9 @@ local function lion(k: any, o: any, l: Lane): number
 	local p = Lanes.body(k, x, z, yaw)
 	local up = 1.6 + 0.05 * k.h
 	local spin = (if k.big then 0.85 else 0.7) * (0.25 + pi * max(0.36, 0.8 / k.body.whirl))
-	local time = clamp(k.full - Lanes.REST - a - 1.3 - spin - fly(k, up) - 0.1, 2.4, 4.4)
-	local n = max(6, 2 * math.round(time / 0.8)) -- чётное: каждая передняя поднимается поровну
+	k.again = true -- выросшему до дома дальше: на коротком деле марш короче, сцена та же
+	local time = clamp(k.full - Lanes.REST - a - 1.3 - spin - fly(k, up) - 0.1, if k.tight then 1.3 else 2.4, 4.4)
+	local n = max(if k.tight then 4 else 6, 2 * math.round(time / 0.8)) -- чётное: каждая передняя поднимается поровну
 	local b = a + time
 	local long = l.hi - l.lo
 	table.insert(k.stops, { b, p.X, p.Z, y = 0, yaw = yaw, how = "fly" })
@@ -485,6 +495,7 @@ local function lion(k: any, o: any, l: Lane): number
 	-- Поклон до земли: передние лапы вперёд, грудь вниз.
 	local bow, low, rise, done = b + 0.05, b + 0.38, b + 0.95, b + 1.25
 	k:pose(bow, low, rise, done, { pitch = -0.6, hinge = 1, neck = -0.2, chest = -0.15, tail = 1.3, lift = -0.06 })
+	Lanes.live(k, low - 0.05, rise + 0.1, 11, { neck = 0.16, look = 0.3, tilt = 0.12, whip = 1.3, spread = 0.2 }) -- тянется, подметая хвостом
 	for _, side in { d, -d } do
 		local leg = k:front(side)
 		local function out(now: number): Vector3

@@ -30,16 +30,18 @@ Film.OUT = 1.1 -- через столько после удара храните
 
 -- back: где стоит хранитель. high: высота дуги над прямой до саней. flip: кувырков вперёд (меньше нуля назад), wheel: колесом. hold: столько друга держат, прежде чем бросить, up: откуда бросят.
 -- arch: куда выгнуло ударом: меньше нуля прогнулся назад (толкнули в спину), больше сложился пополам (подбросили снизу).
-export type Kind = { back: number, high: number, flip: number, wheel: number, arch: number, hold: number?, up: Vector3? }
+-- side: на столько его уносит вбок посреди дуги, когда бьют сбоку: бьющий не должен проходить сквозь него.
+-- late: через столько после удара начал вертеться. Крутится назад, поэтому сначала отлетает от кулака, иначе голова уходит в него.
+export type Kind = { back: number, high: number, flip: number, wheel: number, arch: number, hold: number?, up: Vector3?, late: number?, side: number? }
 local KIND: { [string]: Kind } = {
-	yeti_king = { back = 32.5, high = 12.5, flip = -2, wheel = 0, arch = -1 },
+	yeti_king = { back = 32.5, high = 12.5, flip = -2, wheel = 0, arch = -1, late = 0.04 },
 	forest_leshy = { back = 30.5, high = 11, flip = 2, wheel = 0, arch = -0.6 },
-	crystal_dimetrodon = { back = 34.5, high = 12, flip = 1, wheel = 0, arch = 1 },
+	crystal_dimetrodon = { back = 38, high = 12, flip = 1, wheel = 0, arch = 1, late = 0.05 },
 	dune_ammit = { back = 32.5, high = 5.5, flip = 1, wheel = 0, arch = 0.8, hold = 0.3, up = V3(-1.4, 15, 13) },
-	candy_kraken = { back = 35.5, high = 10.5, flip = 0, wheel = -2, arch = -0.4 },
-	inferno_dragon = { back = 29.5, high = 12, flip = -1, wheel = 0, arch = -1 },
-	toxic_hydra = { back = 35.5, high = 10, flip = 1, wheel = 0, arch = -0.8 },
-	void_tarasque = { back = 43, high = 10, flip = 0, wheel = 1, arch = -0.5 },
+	candy_kraken = { back = 35.5, high = 10.5, flip = 0, wheel = -2, arch = -0.4, late = 0.06, side = -4 },
+	inferno_dragon = { back = 29.5, high = 12, flip = -1, wheel = 0, arch = -1, late = 0.05 },
+	toxic_hydra = { back = 35.5, high = 10, flip = 1, wheel = 0, arch = -0.8, late = 0.06 },
+	void_tarasque = { back = 43, high = 10, flip = 0, wheel = 1, arch = -0.5, late = 0.04, side = 3 },
 }
 Film.KIND = KIND
 
@@ -226,7 +228,12 @@ end
 
 -- Вертится в полёте: u от удара до саней.
 local function spin(k: Kind, u: number): CFrame
-	local w = u + 0.055 * sin(2 * pi * u) -- сначала быстрее, перед санями раскрылся и вертится медленнее
+	local v = u
+	if k.late then
+		local q = math.max(0, u * FLY - k.late)
+		v = (if q < 0.1 then q * q / 0.2 else q - 0.05) / (FLY - k.late - 0.05)
+	end
+	local w = v + 0.055 * sin(2 * pi * v) -- сначала быстрее, перед санями раскрылся и вертится медленнее
 	local lean = 0.3 * (1 - ease(u / 0.5))
 	return A(0, pi * ease((u - 0.3) / 0.62), 0) * A(0, 0, -2 * pi * k.wheel * w) * A(-(2 * pi * k.flip * w + lean) - 0.22 * ease((u - 0.8) / 0.2), 0, 0)
 end
@@ -293,7 +300,7 @@ local function air(f: Film, t: number, before: Flat, from: CFrame, to: CFrame): 
 			at = r:Lerp(b, w) + V3(0, 4 * k.high * w * (1 - w), 0)
 		end
 	else
-		at = a:Lerp(b, u) + V3(0, 4 * k.high * u * (1 - u), 0)
+		at = a:Lerp(b, u) + V3(0, 4 * k.high * u * (1 - u), 0) + f.home:VectorToWorldSpace(V3((k.side or 0) * sin(pi * u), 0, 0))
 	end
 	return pose, CFrame.new(at) * f.home.Rotation * spin(k, u)
 end
@@ -444,7 +451,7 @@ function Film.step(f: Film, dt: number, party: any): number
 	end
 	if once(f, "down", f.down) then
 		local at = party:hindFrame() * V3(0, -1.6, 0)
-		Man.puff(at, 1.5)
+		Man.puff(at - V3(0, 0.6, 0), 0.7) -- снег ниже его пояса: видно, как он сел
 		Man.chunks(at, 9, 22, 0.9, f.home.Position.Y)
 		party.dipV -= 17 -- сани просели под ним
 		Fx.shake(3)

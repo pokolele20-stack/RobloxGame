@@ -58,9 +58,10 @@ end
 
 -- Моё поглаживание: сначала зверь поворачивается ко мне, потом идёт сцена.
 -- calm: стоял ли с начала: клавишу мог нажать на ходу.
-local mine: { yard: Item, pet: Life.Pet, t: number, base: CFrame, way: Cuddle.Way, n: number, calm: boolean, wide: Wide.Shot?, ride: number, long: number, push: number, fov: number, close: boolean, out: number?, scene: Scene?, last: CFrame?, speed: number?, there: boolean }? = nil -- speed: скорость, пока его ведут к месту, there: дошёл
+local mine: { yard: Item, pet: Life.Pet, t: number, late: number, base: CFrame, way: Cuddle.Way, n: number, calm: boolean, wide: Wide.Shot?, ride: number, long: number, push: number, fov: number, close: boolean, out: number?, scene: Scene?, last: CFrame?, speed: number?, there: boolean }? = nil -- speed: скорость, пока его ведут к месту, there: дошёл
 -- Сцены вида: первая полная, для первой встречи, дальше короткие.
 local cuddles: any = script.Parent.cuddles
+local unread: { any } = cuddles:GetChildren() -- сцены поглаживания читаются по одной за кадр: разом с появлением кнопки это рывок в 8–10 мс
 local WAYS: { [string]: string } = { storm_wolf = "Wolf", moss_shoebill = "Bird", frost_jerboa = "Jerboa", snow_markhor = "Markhor", frost_narwhal = "Narwhal", frost_mammoth = "Mammoth",
 	leaf_pangolin = "Pangolin", grove_tortoise = "Tortoise", spirit_stag = "Stag", lava_babirusa = "Babirusa", candy_baku = "Baku",
 	sun_lion = "Lion", ember_tarsier = "Tarsier", night_panther = "Panther",
@@ -691,7 +692,7 @@ function Yard.pet(player: any, role: string, n: number?)
 	Sound.play("near", 1.5, 0.3)
 	if not base then
 		if not n then
-			mine = { yard = y, pet = pet, t = 0, base = y.base * CF(here), way = way, n = Rules.CLOSE, close = true, calm = false, fov = 70, out = nil, scene = nil, last = nil, speed = nil, there = false, wide = nil, ride = 0, long = RIDE, push = 0 }
+			mine = { yard = y, pet = pet, t = 0, late = LATE + 1.3, base = y.base * CF(here), way = way, n = Rules.CLOSE, close = true, calm = false, fov = 70, out = nil, scene = nil, last = nil, speed = nil, there = false, wide = nil, ride = 0, long = RIDE, push = 0 }
 			glad(y, pet, root.Position + V3(0, 1.5, 0))
 			Net.Send("Yard.Pet", player.UserId, role, Rules.CLOSE, here.X, here.Z, yaw, stop)
 		end
@@ -1249,7 +1250,7 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 			table.insert(moveFrames, flag.at * A(0.16 + 0.55 * gust + 0.12 * sin(t * 3.1 + flag.seed), 0.1 * sin(t * 2.3 + flag.seed * 2), 0) * CF(0, -1.7, 0))
 		end
 		local me = Env.player.Character and Env.player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		offer(y, if me then me.Position else nil, held, dt)
+		offer(y, if me and not unread[1] then me.Position else nil, held, dt) -- пока сцены не прочитаны, кнопки нет: первые полторы секунды
 	end
 	return busy
 end
@@ -1259,6 +1260,10 @@ function Yard.tick(dt: number)
 		Ask.hide()
 	end
 	asked = false
+	local one = table.remove(unread)
+	if one then
+		(require :: any)(one)
+	end
 	Play.work(dt) -- сцены у вещей строятся заранее, не дольше миллисекунды за кадр на весь лагерь
 	Land.step(dt)
 	melt(dt)

@@ -151,7 +151,7 @@ local function tapeOut()
 	local z = Enc:CompressBuffer(buffer.fromstring(table.concat(tape, "\n")), Enum.CompressionAlgorithm.Zstd, 12)
 	return buffer.tostring(Enc:Base64Encode(z))
 end
--- Автопилот для клипов: ведёт сани в проезды и к диким зверям, как живой игрок.
+-- Автопилот для клипов: ведёт сани в проезды и к диким зверям, как живой игрок. Руль в игре теперь кнопка (раз нажал, перескочил на полосу): доля вместо нажатия дёргала сани каждый кадр.
 local Sim, Zones = require(Shared.Sim), require(Shared.Zones)
 local Controls = mod("Controls")
 local s
@@ -170,7 +170,7 @@ Controls.read = function()
 			local sc = math.min(clear, 7) * 12 - math.abs(x - s.x) - math.abs(x) * 0.1 if sc > bs then bs, target = sc, x end end
 	end
 	local p = press press = {}
-	return { steer = p.steer or math.clamp((target - s.x) / 3 - s.vx * 0.02, -1, 1), jump = p.jump or false, nitro = p.nitro or false }
+	return { steer = p.steer or Sim.toward(s, target), jump = p.jump or false, nitro = p.nitro or false }
 end
 local function setup(list, sled, speed)
 	sit()

@@ -783,10 +783,12 @@ local function howl(k: any, b: any): any
 	local t = Craft.notice(k)
 	k.aslant = true
 	local go = near(k, t, 0.3, 0.9)
-	local note = { go + 0.6, go + 1.75, go + 2.95 }
-	local long = { 0.7, 0.8, 1.25 }
-	local rise = { 0.45, 0.8, 1.6 }
-	local rest = note[3] + long[3] + 0.6
+	k.again = true
+	local brief = k.tight == true -- времени мало: взял ноту и сразу главную, без средней
+	local note = if brief then { go + 0.6, go + 1.75 } else { go + 0.6, go + 1.75, go + 2.95 }
+	local long = if brief then { 0.7, 1.25 } else { 0.7, 0.8, 1.25 }
+	local rise = if brief then { 0.45, 1.6 } else { 0.45, 0.8, 1.6 }
+	local rest = note[#note] + long[#long] + 0.6
 	alive(k, b, { from = note[1], burst = {}, lean = function(now: number): (Vector3, number)
 		local up = 0
 		for i, q in note do
@@ -801,7 +803,7 @@ local function howl(k: any, b: any): any
 		k:cue(q, "howl", 0.7 + 0.2 * i)
 		b:spray(q + 0.2, q + long[i], 0.12, V3(0, 5 + 2 * i, k:at(0, 0, 0).Z), 3, "spark", { speed = 14, spread = 30, gravity = -4, life = 1.2 })
 	end
-	local up = max(rest + 1, k.long - 1.7)
+	local up = max(rest + 1, k.long - (if brief then 2.4 else 1.7))
 	k:lie(rest, rest + 0.6, up, up + 0.9)
 	k:pose(rest, rest + 0.6, up, up + 0.9, { lift = k:low(), neck = 0.05, tilt = 0.12 * k.dir })
 	k:pose(rest + 0.7, rest + 1, up - 0.2, up, { shut = 0.9, ears = 0.2 })

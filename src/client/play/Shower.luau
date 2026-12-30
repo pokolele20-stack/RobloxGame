@@ -207,6 +207,15 @@ local function normal(k: any, b: any): any
 	return dry(k, b, off + 0.12)
 end
 
+-- В шерсти осталась вода: по дороге домой встряхнул головой ещё раз.
+local function drip(k: any, b: any, t: number)
+	Craft.wring(k, t, t + 0.6, 0.7)
+	k:cue(t + 0.12, "leaves", 0.45)
+	b:spray(t + 0.08, t + 0.42, 0.11, function()
+		return b:tip("brow")
+	end, 5, "water", { speed = 10 + 0.5 * k.h, spread = 90, size = 0.7 + 0.03 * k.h })
+end
+
 -- Йети чешет спину о душ, как медведь о сосну: повернулся задом, сел и откинулся, трётся и скребёт пузо, со шкуры валит снег. Душ не выдержал и окатил. Встряхнулся.
 local function yeti(k: any, b: any): any
 	local t = 0.15 * Craft.notice(k)
@@ -261,6 +270,7 @@ local function yeti(k: any, b: any): any
 		return b:tip("back")
 	end, 6, "snow", { speed = 10 + 0.5 * k.h, spread = 90 })
 	k:finish(k:go(on + 1.05, 0, 0.06 * k.h, pi * 0.6 * k.dir, 0.7)) -- отошёл от душа и только тогда разворачивается
+	drip(k, b, on + 2.05)
 	return Bow.done(k)
 end
 
@@ -317,6 +327,7 @@ local function kettle(k: any, b: any): any
 	end)
 	k:cue(down, "thud", 1)
 	k:finish(max(down + 0.2, Craft.back(k, down + 0.4 * quick)))
+	drip(k, b, max(down + 1.05, k.long - 1.3))
 	b:spray(down + 0.3, down + 0.9, 0.12, function()
 		return b:tip("brow")
 	end, 8, "water", { speed = 20, spread = 80, size = 1.3 })
@@ -366,7 +377,18 @@ end
 -- Выросший рогач подставил рога, как ветки под дождь: вода бежит с отростка на отросток, а он ловит последнюю каплю языком.
 local function antlers(k: any, b: any): any
 	local t = 0.6 * Craft.notice(k)
-	local m = Craft.bump(k, t, { y = 2.4, top = 5.4, hold = 0.1 })
+	local want = { y = 2.4, top = 5.4, hold = 0.1 }
+	local plan = Craft.find(k, want)
+	local m: any
+	if (plan.miss or 0) > 1 then -- носом не достаёт, а завалится корпусом, копыта уйдут в снег: фыркнул на слоника
+		local go = Craft.walk(k, t, plan.z)
+		m = { hit = go + 0.6, free = go + 0.7 }
+		Ways.blow(k, b, m.hit, function(): Vector3
+			return V3(0, 4, k:at(0, 0, 0).Z)
+		end)
+	else
+		m = Craft.bump(k, t, want)
+	end
 	local h = m.hit
 	local a, z = h + 0.45, h + 2.25
 	local s = k.dir
@@ -423,6 +445,9 @@ end
 
 -- Любимец: мамонт. Потрогал хоботом хобот, помылся, заткнул струю, малыш раздулся; отпустил, и фонтан выше ёлки. Погладил.
 local function mammoth(k: any, b: any): any
+	k.again = true
+	local brief = k.tight == true -- времени мало: моется короче
+	local away = brief and k.full < 9.8 -- и сразу домой, без «погладил по макушке»
 	local t = Craft.notice(k) + 0.15
 	local c = k:at(0, 0, 0)
 	local function near(now: number, from: any): Vector3
@@ -433,11 +458,11 @@ local function mammoth(k: any, b: any): any
 	local go = Craft.walk(k, t, plan.z)
 	local hi = go + 0.7
 	local press = hi + 1.1
-	local a, plug = press + 0.15, press + 2.1
+	local a, plug = press + 0.15, press + (if brief then 1.6 else 2.1)
 	local free = plug + 1.25
 	local z = free + 1.1
 	local pat = z + 0.55
-	from = alive(k, { { press, 1 }, { free, 1.3 }, { pat, 0.35 }, { pat + 0.45, 0.35 } }, function(now: number): number
+	from = alive(k, { { press, 1 }, { free, 1.3 }, if away then nil else { pat, 0.35 }, if away then nil else { pat + 0.45, 0.35 } }, function(now: number): number
 		return 0.35 * hill(now, a, a + 0.15, plug - 0.1, plug + 0.1) + 1.7 * hill(now, plug + 0.1, free - 0.1, free, free + 0.25)
 	end, function(now: number): number
 		return 0.8 * hill(now, hi - 0.4, hi - 0.1, plug + 0.2, free) - 0.35 * hill(now, free, free + 0.12, z, z + 0.4)
@@ -475,6 +500,9 @@ local function mammoth(k: any, b: any): any
 	end, 5, "water")
 	k:pose(free, free + 0.12, free + 0.5, free + 1, { neck = 0.16, ears = -0.8, slide = 0.03, head = 0.1 })
 	k:cue(free + 0.35, "trumpet", 0.9)
+	if away then
+		return dry(k, b, z + 0.1)
+	end
 	k:touch("trunk", pat - 0.5, pat, pat + 0.6, pat + 1, function(now: number): Vector3
 		return head + V3(0, 0.5 * math.abs(sin((now - pat) * pi / 0.45)), 0)
 	end, 1.3)

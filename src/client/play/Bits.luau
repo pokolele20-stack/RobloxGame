@@ -138,7 +138,19 @@ local KINDS: { [string]: (string) -> { any } } = {
 	hoop = function(c) return ring(c, 8, true) end, -- бублик потоньше: дырка в полразмера, налезает на палец
 	berry = function(c) return { { "ball", Vector3.one, CFrame.identity, c }, { "box", V3(0.42, 0.16, 0.42), CF(0, 0.5, 0), "4FA33A" } } end,
 	bone = function(c) return { { "box", V3(1, 0.26, 0.26), CFrame.identity, c }, { "ball", V3(0.42, 0.42, 0.42), CF(0.5, 0.14, 0), c }, { "ball", V3(0.42, 0.42, 0.42), CF(0.5, -0.14, 0), c }, { "ball", V3(0.42, 0.42, 0.42), CF(-0.5, 0.14, 0), c }, { "ball", V3(0.42, 0.42, 0.42), CF(-0.5, -0.14, 0), c } } end,
-	fish = function(c) return { { "ball", V3(0.62, 0.62, 0.62), CF(0.12, 0, 0), c }, { "box", V3(0.5, 0.44, 0.3), CF(-0.2, 0, 0), c }, { "box", V3(0.26, 0.6, 0.14), CF(-0.54, 0, 0) * A(0, 0, 0.1), c } } end,
+	fish = function(c) -- голова к +X, сбоку ромбом, хвост вилкой, глаз насквозь: виден с обоих боков
+		local dark = string.format("%02X%02X%02X", tonumber(string.sub(c, 1, 2), 16) * 0.72, tonumber(string.sub(c, 3, 4), 16) * 0.72, tonumber(string.sub(c, 5, 6), 16) * 0.72)
+		return {
+			{ "box", V3(0.46, 0.46, 0.3), CF(0.06, 0, 0) * A(0, 0, pi / 4), c },
+			{ "ball", V3(0.44, 0.44, 0.44), CF(0.2, 0, 0), c },
+			{ "box", V3(0.3, 0.2, 0.2), CF(-0.3, 0, 0), c },
+			{ "box", V3(0.36, 0.15, 0.12), CF(-0.5, 0.11, 0) * A(0, 0, -0.75), dark },
+			{ "box", V3(0.36, 0.15, 0.12), CF(-0.5, -0.11, 0) * A(0, 0, 0.75), dark },
+			{ "box", V3(0.26, 0.14, 0.1), CF(-0.02, 0.33, 0) * A(0, 0, 0.35), dark },
+			{ "tube", V3(0.44, 0.17, 0.17), CF(0.2, 0.04, 0) * A(0, pi / 2, 0), "FFFFFF" },
+			{ "tube", V3(0.47, 0.09, 0.09), CF(0.22, 0.04, 0) * A(0, pi / 2, 0), "20242C" },
+		}
+	end,
 	box = function(c) return { { "box", Vector3.one, CFrame.identity, c } } end,
 	disc = function(c) -- восьмиугольник: сплющенный шар Roblox не рисует
 		local list = {}
@@ -378,7 +390,7 @@ function Bits:spray(a: number, z: number, gap: number, where: any, many: number,
 end
 
 local function whole(d: any, size: Vector3): Vector3
-	return if d[1] == "tube" then V3(size.Y, size.X, size.Z) else d[2] * size
+	return if d[1] == "tube" then V3(size.Y, size.X, size.Z) * d[2] else d[2] * size
 end
 function Bits:step(t: number)
 	local world: CFrame = self.world
