@@ -253,11 +253,20 @@ local function slant(k: any)
 		end
 		local prior = k.stops[first - 2]
 		local soon = if first == 2 then to[1] - from[1] else to[1] - max(0.3, if prior then prior[1] + 0.05 else 0)
-		while a > 0.12 and takes(a * own) > max(soon, 0.3) do
-			a -= 0.04
+		if takes(a * own) > max(soon, 0.3) then -- самый большой разворот, до которого дойдёт, а нет такого, то самый близкий
+			local best = a
+			for b = a, 0.12, -0.04 do
+				if takes(b * own) < takes(best * own) then
+					best = b
+				end
+				if takes(b * own) <= soon then
+					break
+				end
+			end
+			a = best
 		end
 		if first > 2 then
-			from[1] = min(from[1], to[1] - takes(a * own))
+			from[1] = min(from[1], max(to[1] - soon, to[1] - takes(a * own)))
 		end
 	end
 	for _, d in { own, -own } do
