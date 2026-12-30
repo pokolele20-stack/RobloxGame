@@ -280,14 +280,13 @@ function Touch.burst(k: any, at: number, where: any, kind: string, count: number
 	end
 	table.insert(k.bursts, { at, where, kind, if kind == "leaf" then math.ceil(count * 0.7) else count, size or 1 })
 end
--- Звук вещи в секунду at, имя по вещи (нет записи в SoundMap: тишина). off: до какой секунды играть мелодию. Одна вещь не чаще раза в 0,25 с, во всём лагере не больше трёх сразу.
-local LOUD: { any } = {}
+-- Звук вещи в секунду at, имя по вещи (YardSound; нет такой записи: тишина). off: до какой секунды играть мелодию. Частоту, расстояние и сколько звучит разом держит Sound.thing.
 function Touch.sound(k: any, at: number, name: string, pitch: number, loud: number, off: (() -> number)?)
 	if not k.sounds then
 		k.sounds = {}
+		local songs: { any } = {} -- { звук, когда ему конец }
 		local before, leave = k.each, k.leave
 		local last: number? = nil
-		local rest = -9 -- когда звучала в прошлый раз
 		k.each = function(t: number)
 			if before then
 				before(t)
@@ -299,26 +298,18 @@ function Touch.sound(k: any, at: number, name: string, pitch: number, loud: numb
 				end
 			end
 			last = t
-			for i = #LOUD, 1, -1 do -- мелодия кончается вместе с заводом
-				local q = LOUD[i]
-				if q[2] == k and q[3] and t > q[3]() then
-					q[1]:Stop()
+			for i = #songs, 1, -1 do -- мелодия кончается вместе с заводом
+				local q = songs[i]
+				if not q[1].IsPlaying then
+					table.remove(songs, i)
+				elseif q[2] and t > q[2]() then
+					Sound.hush(q[1])
 				end
 			end
-			if not due or t - rest < 0.25 then
-				return
-			end
-			for i = #LOUD, 1, -1 do
-				if not LOUD[i][1].IsPlaying then
-					table.remove(LOUD, i)
-				end
-			end
-			local far = (workspace.CurrentCamera.CFrame.Position - (k.info.pet.act.base * k.info.spot * k.thing).Position).Magnitude
-			if far < 75 and #LOUD < 3 then
-				rest = t
-				local s = Sound.play(due[2], due[3], due[4] * (1 - far / 75))
+			if due then
+				local s = Sound.thing(k, k.info.thing.id, due[2], (k.info.pet.act.base * k.info.spot * k.thing).Position, due[3], due[4])
 				if s then
-					table.insert(LOUD, { s, k, due[5] })
+					table.insert(songs, { s, due[5] })
 				end
 			end
 		end
@@ -326,10 +317,8 @@ function Touch.sound(k: any, at: number, name: string, pitch: number, loud: numb
 			if leave then
 				leave()
 			end
-			for _, q in LOUD do
-				if q[2] == k then
-					q[1]:Stop()
-				end
+			for _, q in songs do
+				Sound.hush(q[1])
 			end
 		end
 	end
