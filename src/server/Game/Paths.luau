@@ -84,10 +84,8 @@ end
 -- Кто должен жить во дворе. fill: только занять пустые места.
 local function settle(player: Player, y: Yard, now: number, fill: boolean?)
 	local S, want = y.S, Rules.home(y.home)
-	table.sort(want, function(a, b) -- крупных селят первыми
-		return Walk.body(a.s).R > Walk.body(b.s).R
-	end)
 	Walk.again(S, now)
+	Walk.queue(S, want)
 	for i = #S.pets, 1, -1 do
 		local a = S.pets[i]
 		if not a.guest and not fill then

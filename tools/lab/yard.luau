@@ -80,7 +80,7 @@ return function(lib: any)
 		local S = Walk.new(Decor.unpack(decor), conf.seed * 7 + 1 + (if what == "plan" then lib.num(5, 0) else 0) * 977, now)
 		local order = {}
 		for i, s in conf.live do table.insert(order, { role = ROLES[i], s = s, m = "normal" }) end
-		table.sort(order, function(a, b) return Walk.body(a.s).R > Walk.body(b.s).R end)
+		Walk.queue(S, order)
 		local gone = {}
 		for _, one in order do if not Walk.add(S, one) then table.insert(gone, one.s) end end
 		local o = { S = S, text = "", turn = 0, visitAt = now + 6, crowd = gone, guests = {}, retry = now + 6 }
@@ -375,8 +375,8 @@ return function(lib: any)
 					if not acts[key] then acts[key] = true many += 1 BY[a.role] = (BY[a.role] or 0) + 1 went[`{act.cx},{act.cz}`] = (went[`{act.cx},{act.cz}`] or 0) + 1 end
 				end
 				local _, _, _, _, _, leg = Walk.place(a, c)
-				if act and act.cx >= 0 or leg then idle[a.role] = idle[a.role] or {} if idle[a.role].since and c - idle[a.role].since > 5 then print(string.format("стоял|%s %s|%.1f с|с %.1f", a.s, a.role, c - idle[a.role].since, idle[a.role].since - START)) end idle[a.role].since = nil
-				else idle[a.role] = idle[a.role] or {} idle[a.role].since = idle[a.role].since or c end
+				if act and (act.cx >= 0 or act.act ~= "look") or leg then idle[a] = idle[a] or {} if idle[a].since and c - idle[a].since > 5 then print(string.format("стоял|%s %s|%.1f с|с %.1f", a.s, a.role, c - idle[a].since, idle[a].since - START)) end idle[a].since = nil
+				else idle[a] = idle[a] or {} idle[a].since = idle[a].since or c end
 			end
 		end
 		local none, F = {}, srv0.S.F -- не пришли: ! негде встать никому из жильцов, ~ встать есть где, а сцена не влезает, + всё влезает
