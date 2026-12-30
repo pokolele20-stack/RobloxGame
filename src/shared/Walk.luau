@@ -1747,7 +1747,7 @@ local function choices(S: State, a: Pet, need: number, cost: { number }, F: Fiel
 		else
 			local side = if r() < 0.25 then r(4) - 1 else floor(atan2(a.qx - o.x, a.qz - o.z) / (pi / 2) + 0.5) % 4 -- чаще с той стороны, откуда идёт
 			local turns, flat = Walk.sides(t, side)
-			local good: { Goal }, poor: { Goal } = {}, {} -- poor: встать есть где, а сцена не влезает: просто посмотрит
+			local good: { Goal }, poor: { Goal } = {}, {} -- poor: встать есть где с запасом на наклон, а сцена не влезает: просто посмотрит
 			local way0 = way(o.x, o.z)
 			for i = 1, #turns + 2 * #flat do -- последними края прямых сторон
 				local n = i - #turns
@@ -1763,7 +1763,7 @@ local function choices(S: State, a: Pet, need: number, cost: { number }, F: Fiel
 						if #good == 4 then
 							break
 						end
-					elseif Decor.items[t.id].fan ~= a.s and not spoils(S, a, g.sx, g.sz, g.yaw or 0, t) then
+					elseif Decor.items[t.id].fan ~= a.s and roomy(F, Reach.of(a.s, "stand", a.k), g.sx, g.sz, g.yaw or 0, t, 0, -0.4) and not spoils(S, a, g.sx, g.sz, g.yaw or 0, t) then
 						table.insert(poor, g)
 					end
 				end
