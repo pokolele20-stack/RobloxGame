@@ -1047,6 +1047,7 @@ local function meets(S: State, a: Pet, legs: { Leg }, hop: boolean?, at: { numbe
 				free = free or clash(guise(tmp, l0), x0, z0, w0, pose, p[1], p[2], p[3])
 			end
 			for t = max(first, dear.a), if free then 0 else min(dear.b, finish(tmp) + 0.2), 0.2 do
+				Walk.rest()
 				local x, z, w, _, _, l = Walk.place(tmp, t)
 				for _, p in dear.trip :: { Point } do
 					if clash(guise(tmp, l), x, z, w, pose, p[1], p[2], p[3]) then
@@ -1455,11 +1456,13 @@ local function apiece(S: State, a: Pet, g: Goal, from: number): boolean
 		if (x - g.sx) ^ 2 + (z - g.sz) ^ 2 > 60 ^ 2 then
 			continue
 		end
+		Walk.rest()
 		local his = o.acts[#o.acts]
 		local still = Reach.of(o.s, "stand", o.k)
 		for _, act in if careful then o.acts else {} do -- ждёт, пока соседи рядом закончат всё начатое
 			local thing = if act.cx >= 0 and act.b > S.t then thingAt(S.list, act.cx, act.cz) else nil
 			if thing then
+				Walk.rest()
 				local ax, az, aw = Walk.place(o, act.a)
 				local turf = Walk.turf(o.s, o.k, ax, az, aw, thing)
 				for _, p in trip do
@@ -1471,6 +1474,7 @@ local function apiece(S: State, a: Pet, g: Goal, from: number): boolean
 		end
 		for _, l in if careful then o.legs else {} do -- кто уже идёт через эту сцену
 			for now = max(S.t, l.a), l.b, 0.25 do
+				Walk.rest()
 				local lx, lz, lw = along(l, now)
 				for _, p in trip do
 					if clash(pose, p[1], p[2], p[3], Reach.of(o.s, "walk", o.k), lx, lz, lw) then
@@ -1479,6 +1483,7 @@ local function apiece(S: State, a: Pet, g: Goal, from: number): boolean
 				end
 			end
 		end
+		Walk.rest()
 		local busy = if his and his.cx >= 0 and his.b > from then thingAt(S.list, his.cx, his.cz) else nil
 		local other = if busy then Walk.turf(o.s, o.k, x, z, w, busy) else nil
 		for _, p in trip do
@@ -1697,6 +1702,7 @@ local function spoils(S: State, a: Pet, x: number, z: number, w: number, t: Deco
 		local dear = if o ~= a then staged(o) else nil
 		local thing = if dear and dear.b > S.t then thingAt(S.list, dear.cx, dear.cz) else nil
 		if dear and thing then
+			Walk.rest()
 			local pose, ox, oz, ow = Reach.of(o.s, "stand", o.k), last(o)
 			local other = Walk.turf(o.s, o.k, ox, oz, ow, thing)
 			for _, p in dear.trip do
