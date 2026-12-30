@@ -465,7 +465,7 @@ function Film.step(self: any, clock: number)
 		if u >= 1 or u <= -1 then
 			w[1].CFrame = AWAY
 		else
-			local ease = if u < 0 then -u * u else u * u
+			local ease = math.sign(u) * math.abs(u) ^ 1.25 -- круче нельзя: экран закрыт целиком не дольше 4 кадров из 30, иначе похоже на поломку
 			w[1].CFrame = lens0 * CF((w[2] + V3(9, 5.5, 0) * ease) * V3(wide, wide, 1)) * A(w[3], w[3] * 2 + u * 2, u)
 		end
 	end

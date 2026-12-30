@@ -24,6 +24,35 @@ if arg[1] == "cost" then -- сколько стоит сборка и кадр �
 	for i = 1, 300 do Animator.step(rig, 1 / 60, CFrame.new(0, 0, -i), "run", 60) end
 	error("COST " .. table.concat(out, " | ") .. string.format(" | все пять %.3f | живой хранитель %.3f", all, (os.clock() - t0) / 300 * 1000))
 end
+-- tape: весь круг сцены по кадру в 1/30 с, как его ставит окно. Первая строка полная, дальше только то, что сдвинулось. Рисует и меряет tools/ui/duofilm.mjs.
+if arg[1] == "tape" then
+	local view, last, tape = Instance.new("ViewportFrame"), {}, {}
+	view.Parent = env.gui
+	local film = Film.new(arg[2], view)
+	for i = 0, film.long - 1 do
+		film:step(i / 30)
+		local list, row = {}, { n = i, d = {} :: { [string]: any } }
+		dumpParts(view, list)
+		for k, p in list do
+			local text = H:JSONEncode({ p[2], p[3] })
+			if last[k] ~= text then
+				last[k], row.d[tostring(k)] = text, p
+			end
+		end
+		local c = { film.camera.CFrame:GetComponents() }
+		row.cam = { c, film.camera.FieldOfView }
+		row.count = #list
+		if i == 0 then
+			row.sky, row.amb = view.BackgroundColor3:ToHex(), view.Ambient:ToHex()
+		end
+		table.insert(tape, H:JSONEncode(row))
+		if i % 10 == 9 then
+			task.wait()
+		end
+	end
+	local Enc = game:GetService("EncodingService")
+	return buffer.tostring(Enc:Base64Encode(Enc:CompressBuffer(buffer.fromstring(table.concat(tape, "\n")), Enum.CompressionAlgorithm.Zstd, 12)))
+end
 local from, by, count, cols = tonumber(arg[2]) or 0, tonumber(arg[3]) or 12, tonumber(arg[4]) or 10, tonumber(arg[5]) or 5
 local W, H = 340, 189
 local cams = {}
