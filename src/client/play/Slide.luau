@@ -418,6 +418,9 @@ local function giant(k: any): any
 		k:snow(two, V3(c.X, 0, c.Z), 6, 1.4)
 		free = Acts.startle(k, two + 0.1, 0.8) + 0.35
 	end
+	if k.s == "phoenix" then -- шлейф длиннее его самого: на отскоке держит его над снегом
+		k:pose(two - 0.1, two + 0.25, free + 2, free + 2.4, { tail = -0.6 })
+	end
 	tongue(k, function(): number
 		return 0
 	end, if not probe then { { two, 0.3 } } else { { hit - 0.62, 0.09 }, { two, 0.3 } })

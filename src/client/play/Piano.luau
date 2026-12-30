@@ -874,7 +874,7 @@ local function glissando(k: any, o: any): any
 	local point = finger(k)
 	local g0 = k:at(keyx(first), 0.95, line)
 	local sx, sz = Bow.stand(k, point, g0, 0, 0.9, most)
-	local gap = V3(sx - g0.X, 0, sz - g0.Z)
+	local gap = V3(sx - g0.X, 0, sz - g0.Z - (if k.s == "astral_leviathan" then 2 else 0)) -- левиафан на лету тянется хуже, чем стоя
 	local moth = k.s == "moon_moth" -- ленты крыльев до снега, а голова высоко: к клавишам клонится весь
 	local lift = if moth then clamp(1.05 - k:now(point).Y, -k:room(), 0) elseif not long then 0.9 elseif k.big and point == "nose" then 0.06 * k.h else 0 -- летит над самими клавишами
 	local function body(i: number): Vector3
