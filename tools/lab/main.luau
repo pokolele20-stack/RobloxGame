@@ -418,12 +418,11 @@ local function measure(id, s, big, side, seed, opt)
 			end
 			if event then tail.quiet, tail.at = 0, t elseif fast < 0.12 * h then tail.quiet += 1 / HZ end
 			if t >= long then tail.done = true note("13 хвост стоит", tail.quiet, 0.8, tail.at, "") end
-			end
+		end
 		if t > long + (if opt.cut then 1.9 else 0.05) then -- жёсткий отказ: дело кончилось, а он дальше двух studs от своего места в плане
 			local z = pet.track
 			local far = ((p - V3(z.x, p.Y, z.z))).Magnitude
 			if far > 2 then note("ОТКАЗ далеко от плана", far * 1000, 2, t, "") end
-		end
 		end
 		if t > long + 1.9 then
 			local z = pet.track

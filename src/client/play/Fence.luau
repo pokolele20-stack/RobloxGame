@@ -40,13 +40,21 @@ local function fence(k: any): any
 		o.body.press(back + 0.62, back + 0.67, 0.14, 0.05)
 		return back + 0.3
 	end
+	local jerks = {}
+	function o.twitch(at: number)
+		table.insert(jerks, at)
+	end
 	table.insert(o.body.layers, function(t: number): (CFrame, Vector3?)
 		local cf, y = CFrame.identity, 1
+		local jerk = 0
+		for _, q in jerks do
+			jerk += Kit.ring(t, q, 0.16, 24, 6)
+		end
 		for _, q in o.tips do
 			local u, v = t - q[1], t - q[2]
 			local a = 0
 			if u > 0 and v < 0 then
-				a = q[3] * (1 - exp(-13 * u) * cos(15 * u)) + 0.02 * sin(34 * u) * ease(u / 0.4)
+				a = q[3] * (1 - exp(-13 * u) * cos(15 * u)) + 0.02 * sin(34 * u) * ease(u / 0.4) - abs(jerk)
 			elseif v >= 0 and v < 0.3 then
 				a = q[3] * (1 - (v / 0.3) ^ 2)
 			elseif v >= 0.3 then
@@ -87,13 +95,14 @@ local function over(k: any, o: any, t: number, times: number, rise: number): num
 		local tall = TOP * size
 		local go, down
 		if fly then -- на спине: брюхом к небу, хвост проводит по жерди, как палкой по забору
-			local high = tall + 0.9 + 0.5 * (k:now("back").Y - k:now("belly").Y) - (k:now("back").Y + k:now("belly").Y) / 2
-			high = max(high, 0.3)
+			local thick = if k:has("back") and k:has("belly") then k:now("back").Y - k:now("belly").Y else 0.4 * k.h
+			local mid = if k:has("belly") then k:now("belly").Y + thick / 2 else 0.5 * k.h
+			local high = max(tall + 0.9 + 0.5 * thick - mid, 0.3 * k.h + 0.5 * b.w) + 0.14 * b.nose
 			go, down = from, from + long / max(b.run, 15) + 0.15
 			k:wait(from)
 			local m = a:Lerp(z, 0.4)
 			k:glide(from + 0.42 * (down - from), m.X, high, m.Z, yaw)
-			k:glide(down, z.X, high * 0.45, z.Z, yaw)
+			k:glide(down, z.X, high * 0.95, z.Z, yaw)
 			k:raw(function(now: number, own: { [string]: Vector3 })
 				if now > go and now < down then
 					own.Body = V3(0, 0, 2 * pi * d * ease(((now - go) / (down - go) - 0.08) / 0.84))
@@ -149,8 +158,8 @@ local function over(k: any, o: any, t: number, times: number, rise: number): num
 				Touch.sound(k, now + 0.2, "voice", 0.9 + 0.3 * i, 0.6)
 			end
 			if fly then
-				k:glide(now + 0.45, at.X, 0.6, at.Z, yaw)
-				k:glide(now + 0.62, at.X, 0.4, at.Z, yaw)
+				k:glide(now + 0.45, at.X, 0.3 * k.h, at.Z, yaw)
+				k:glide(now + 0.62, at.X, 0.25 * k.h, at.Z, yaw)
 				now += 0.66
 			else
 				local back = k:leap(now + 0.12, at.X, at.Z, 0, 1 + 0.03 * k.h, yaw)
@@ -225,16 +234,21 @@ end
 local function five(k: any): any?
 	local o = fence(k)
 	local h, d = k.h, k.dir
-	local by = o.c + o.out * (0.9 * k.body.nose + 2)
-	local loud = k.big and k.s == "yeti_king"
-	if not Acts.near(k, by.X, by.Z, 3) then
+	local by = o.c + o.out * (0.9 * k.body.nose + (if o.flank then 5 else 1))
+	local loud = k.big and (k.s == "yeti_king" or k.s == "void_tarasque") -- одному не попасть, другому не поспеть
+	if not Acts.near(k, by.X, by.Z, if k.big then 3.6 else 3) then
 		if not k.big then
 			return nil
 		end
 		loud = true
 	end
-	local goal = o.c + o.out * (if o.flank then 5 else 0.95) + V3(0, 2.3, 0)
-	local on = Acts.trio(k, goal, o.yaw, 3.3, if k.kind == "hoof" then "paw" else nil, loud, function(i: number, at: number, power: number)
+	local tiptoe = if k.air and k.big then 1.55 else 1 -- парящий великан низко не нагнётся: забор тянется к нему на цыпочках
+	if tiptoe > 1 then
+		o.stretch(0.15, k.full - 1.3, tiptoe)
+	end
+	local goal = o.c + o.out * (if o.flank then 5 else 0.95) + V3(0, 2.3 * tiptoe, 0)
+	local foot = #k.legs > 0 and not k.air and not k:has("trunk") and (k.big or k.kind == "hoof")
+	local on = Acts.trio(k, goal, o.yaw, 3.3 * tiptoe, if foot then "paw" else nil, loud, function(i: number, at: number, power: number)
 		k:cue(at, "peck", 0.4 + 0.4 * power)
 		if loud then
 			o.body.press(o.body.hop(at, 0.4 + 0.7 * power), at + 0.9, 0.1, 0.05)
@@ -244,17 +258,23 @@ local function five(k: any): any?
 		if i < 3 then
 			o.rock(at, -o.out, if o.flank then 0.05 * i else 0.12 * i)
 		end
-	end)
+	end, foot or k.air and k.big)
 	local up = o.tip(on, max(on + 0.95, k.full - 1.75), if o.flank then 0.5 else 1.25)
 	-- Ой. Замер, вытянул шею, смотрит, живой ли.
-	local s = k:last()
 	k:pose(on + 0.12, on + 0.2, on + 0.4, on + 0.65, { ears = 0.9, neck = 0.2, jaw = -0.45, flash = 0.6, arms = 0.6, spread = 0.8 })
 	k:pose(on + 0.55, on + 0.8, up - 0.35, up - 0.2, { neck = -0.2, head = 0.1, tilt = 0.22 * d, ears = 0.3 })
 	k:look(on + 0.1, "", 0)
 	k:curve(on + 0.6, up - 0.2, "look", function(now: number): number
 		return 0.2 * sin(6 * (now - on)) * hill(now, on + 0.6, on + 0.75, up - 0.35, up - 0.2)
 	end)
-	_ = s
+	-- Тычет: эй. Лежачий дёргается.
+	local n = floor((up - 0.5 - (on + 0.7)) / 0.7)
+	for i = 1, n do
+		local q = on + 0.7 * i + 0.25
+		k:pose(q - 0.3, q - 0.05, q + 0.05, q + 0.3, { slide = -0.05, neck = -0.22, head = -0.12, pitch = -0.08, tail = 0.5, jaw = -0.3, arms = 0.5 })
+		k:cue(q, "peck", 0.3)
+		o.twitch(q)
+	end
 	-- Вскочил и шлёпнул: зверь отпрыгнул и замотал головой.
 	Touch.sound(k, up + 0.08, "peck", 0.9, 1)
 	Touch.burst(k, up + 0.1, o.c + o.out * 1.6 + V3(0, 2.6, 0), "spark", 12, 1.3)

@@ -663,7 +663,7 @@ function Acts.recoil(k: any, t: number, far: number): number
 	return stop
 end
 -- Три касания по нарастающей: с ходу мордой, лапой посильнее, со всей силы. Первое к 0,8 с. loud: вещь слишком мелкая или до неё далеко, топает с места.
--- on(i, секунда, сила): что ответила вещь. how: чем бить второй и третий раз. Возвращает секунду третьего.
+-- on(i, секунда, сила): что ответила вещь. how: чем бить второй и третий раз. same: и первый раз тем же. Возвращает секунду третьего.
 function Acts.stomp(k: any, t: number, power: number): number
 	local s = k:last()
 	k:pose(t, t + 0.15, t + 0.25, t + 0.4, { neck = 0.1, tilt = 0.2 * k.dir, ears = 0.4 })
@@ -672,10 +672,12 @@ function Acts.stomp(k: any, t: number, power: number): number
 	k:snow(at, V3(s[2], 0.1, s[3] + k.foot.mid), 2 + power, power)
 	return at
 end
-function Acts.trio(k: any, goal: Vector3, yaw: number, top: number, how: string?, loud: boolean, on: (number, number, number) -> ()): number
+function Acts.trio(k: any, goal: Vector3, yaw: number, top: number, how: string?, loud: boolean, on: (number, number, number) -> (), same: boolean?): number
 	local hit
 	if loud then
 		hit = Acts.stomp(k, 0.1, 0.3)
+	elseif same then
+		hit = (Acts.strike(k, 0.02, goal, yaw, top, 0.35, how))
 	else
 		local tool = if k:has("trunk") then "trunk" elseif k.kind == "tent" then "tentAL" else "nose"
 		k:look(0, "thing", 0.9)
