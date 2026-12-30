@@ -132,15 +132,20 @@ function Play.act(info: Info): Scene?
 		end
 		return scene
 	end
-	local scene = make()
-	local kind = 1
-	if scene and not Kit.safe(info, scene) then -- кого-то задел бы: тесная, а не влезла и она, просто посмотрит
-		kind = 2
-		;(info :: any).shut = true
-		scene = make()
-		if scene and not Kit.safe(info, scene) then
-			scene = nil
+	local scene, kind = make(), 1
+	local seed = info.seed
+	for try = 1, 3 do -- кого-то задел бы: играет её иначе, потом тесной, а не влезла ни одна, просто посмотрит
+		if not scene or Kit.safe(info, scene) then
+			break
 		end
+		scene = nil
+		if try == 3 then
+			break
+		end
+		kind = try
+		info.seed = seed + try * 7919
+		;(info :: any).shut = try == 2
+		scene = make()
 	end
 	Play.count[if scene then kind else 3] += 1
 	if scene then

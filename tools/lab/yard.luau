@@ -7,6 +7,7 @@ return function(lib: any)
 	local W, arg = lib.W, lib.arg
 	local V3, CF = Vector3.new, CFrame.new
 	local Walk, Decor, Rules, Data = W.shared("Walk"), W.shared("Decor"), W.shared("Yard"), W.shared("PetData")
+	Walk.trip = W.server("Trips")
 	local FLOOR, HZ, EACH = Rules.FLOOR, 60, 5
 	local START = 1000
 
@@ -20,6 +21,10 @@ return function(lib: any)
 		{ seed = 66, many = 23, live = { "phoenix", "grove_tortoise", "moon_moth" }, visit = { "prism_mantis", "dune_ammit", "star_anomalocaris" } },
 		{ seed = 77, many = 24, live = { "sun_lion", "nebula_quetzal", "crystal_nautilus" }, visit = { "magma_therizino", "candy_kraken", "dune_secretary" } },
 		{ seed = 88, many = 21, live = { "frost_narwhal", "dune_ammit", "lava_babirusa" }, visit = { "toxic_angler", "sand_moloch", "shroom_armadillo" } },
+		-- 9, 10, 11 как поставил бы человек: вещи не впритык. how: 1 вдоль забора, 2 уголками по смыслу, 3 россыпью; gap клеток между вещами
+		{ seed = 91, many = 22, how = 1, gap = 2, live = { "storm_wolf", "frost_mammoth", "frost_jerboa" }, visit = { "night_panther", "sun_lion", "phoenix" } },
+		{ seed = 92, many = 20, how = 2, gap = 2, live = { "astral_leviathan", "void_tarasque", "toxic_angler" }, visit = { "inferno_dragon", "toxic_hydra" } },
+		{ seed = 93, many = 14, how = 3, gap = 3, live = { "celestial_qilin", "crystal_dimetrodon", "ember_tarsier" }, visit = { "candy_kraken", "night_panther", "nebula_quetzal" } },
 	}
 	local WAYS = { storm_wolf = "Wolf", moss_shoebill = "Bird", frost_jerboa = "Jerboa", snow_markhor = "Markhor", frost_narwhal = "Narwhal", frost_mammoth = "Mammoth", leaf_pangolin = "Pangolin", grove_tortoise = "Tortoise", spirit_stag = "Stag", lava_babirusa = "Babirusa", candy_baku = "Baku", sun_lion = "Lion", ember_tarsier = "Tarsier", night_panther = "Panther", dune_ammit = "Ammit", celestial_qilin = "Qilin", yeti_king = "Yeti", sand_moloch = "Moloch", crystal_dimetrodon = "Dimetrodon", void_tarasque = "Tarasque", magma_therizino = "Therizino", dune_secretary = "Secretary", shroom_armadillo = "Armadillo", phoenix = "Phoenix", nebula_quetzal = "Quetzal", inferno_dragon = "Inferno", toxic_hydra = "Hydra", toxic_angler = "Angler", moon_moth = "Moth", crystal_nautilus = "Nautilus", prism_mantis = "Mantis", candy_glaucus = "Glaucus", candy_hippocampus = "Seahorse", candy_kraken = "Kraken", crystal_dragon = "Dragon", astral_leviathan = "Leviathan", star_anomalocaris = "Star" } -- как в Yard.luau
 	local ROLES = { "chief", "guard", "imp" }
@@ -31,6 +36,32 @@ return function(lib: any)
 	local function layout(seed: number, many: number)
 		local r, list, bag, at = Walk.rng(seed), {}, table.clone(Decor.order), {}
 		for i = #bag, 2, -1 do local j = 1 + math.floor(r() * i) bag[i], bag[j] = bag[j], bag[i] end
+		if conf.how then
+			local zone, zones = {}, 0
+			for _, id in bag do
+				if #list >= many then break end
+				local it, best, least = Decor.items[id], nil, math.huge
+				if conf.how == 2 and not zone[it.group] then zone[it.group] = zones zones += 1 end
+				for turn = 0, 1 do for cx = 0, 17 do for cz = 1, 24 do
+					local t = { id = id, cx = cx, cz = cz, r = turn }
+					local w, d = Decor.size(id, turn)
+					if cx + w > 18 or cz + d > 25 or cz + d > 22 and cx + w > 6 and cx < 12 then continue end -- у площадки гостя пусто
+					local ok = true
+					for _, o in list do
+						local ow, od = Decor.size(o.id, o.r)
+						if cx < o.cx + ow + conf.gap and o.cx < cx + w + conf.gap and cz < o.cz + od + conf.gap and o.cz < cz + d + conf.gap then ok = false break end
+					end
+					if not ok then continue end
+					local x, z, far = cx + w / 2, cz + d / 2, 0
+					if conf.how == 1 then far = math.min(x - w / 2, 18 - x - w / 2) * 3 + r() * 6
+					elseif conf.how == 2 then local n = zone[it.group] far = math.abs(x - (if n % 2 == 0 then 4 else 14)) + math.abs(z - (4 + n // 2 * 5.5)) + r() * 2
+					else far = r() end
+					if far < least then best, least = t, far end
+				end end end
+				if best then table.insert(list, best) end
+			end
+			return list
+		end
 		for i = 1, 3 do at[i] = { x = (i - 2) * 17 + r() * 8 - 4, z = 26 + r() * 44 } end
 		for i = 1, many do
 			local c, id = at[i % 3 + 1], bag[(i - 1) % #bag + 1]
@@ -104,6 +135,16 @@ return function(lib: any)
 	-- Экран одного игрока: свой набор модулей, своя случайность.
 	local function viewer(w: any, seed: number, now: number)
 		local Life, Rig, Dec, Party, Play, Visit = w.mod("YardLife"), w.mod("Rig"), w.mod("YardDecor"), w.mod("Party"), w.mod("Play"), w.mod("YardVisit")
+		local build = Play.act -- какая вышла сцена (1 полная, 2 тесная, 3 простая) и сколько мс её строили
+		Play.act = function(info)
+			local was, since = table.clone(Play.count), os.clock()
+			local scene = build(info)
+			local kind = if Play.count[1] > was[1] then 1 elseif Play.count[2] > was[2] then 2 elseif Play.count[3] > was[3] then 3 else 0
+			local plan = "?" -- что про неё думал план
+			for _, a in (_G :: any).SRV and _G.SRV.S.pets or {} do for _, act in a.acts do if a.role == info.pet.role and math.abs(act.a - info.from) < 0.1 then plan = if act.whole then "влезает" else "мимо" end end end
+			if kind > 0 then print(string.format("сцена|%d|%s %s|%s|%s|%d|%.1f|%.1f|%.2f %.2f", number_, info.pet.s, info.pet.role, info.thing.id, if info.fan then "любимая" else "", kind, (os.clock() - since) * 1000, info.from - START, info.spot.X, info.spot.Z) .. "|" .. plan) end
+			return scene
+		end
 		local Cuddle, cuddles = w.mod("Cuddle"), setmetatable({}, { __index = function(_, k) return w.mod("cuddles/" .. k) end })
 		local Wk = w.shared("Walk")
 		local PD = w.shared("PetData")
@@ -278,8 +319,14 @@ return function(lib: any)
 				else idle[a.role] = idle[a.role] or {} idle[a.role].since = idle[a.role].since or c end
 			end
 		end
-		local none = {}
-		for _, t in list do if not went[`{t.cx},{t.cz}`] then table.insert(none, t.id) end end
+		local none, F = {}, srv0.S.F -- не пришли: ! негде встать никому из жильцов, ~ встать есть где, а сцена не влезает, + всё влезает
+		for _, t in list do
+			if not went[`{t.cx},{t.cz}`] then
+				local best = 0
+				for _, s in conf.live do best = math.max(best, Walk.able(F, s, 1, t)) end
+				table.insert(none, t.id .. (if best == 0 then "!" elseif best == 1 then "~" else "+"))
+			end
+		end
 		local stat = {}
 		for k, n in srv0.S.stat do table.insert(stat, k .. " " .. n) end table.sort(stat)
 		local life = {} for k, n in alive do table.insert(life, string.format("%s %.0f", k, n)) end
@@ -312,7 +359,7 @@ return function(lib: any)
 	end
 	if what == "run" or what == "film" or what == "pat" then
 		W.seed = 7
-		local srv = server(START)
+		local srv = server(START) _G.SRV = srv
 		local v = viewer(W, 7 + conf.seed, START)
 		if #srv.crowd > 0 then print("# не поместились: " .. table.concat(srv.crowd, " ")) end
 		local open: { [string]: any } = {}
@@ -503,7 +550,7 @@ return function(lib: any)
 		print("# гости: " .. table.concat(srv.guests, ", "))
 		for s, q in tally do local n = 0 for _ in q.acts do n += 1 end print(string.format("итог|%d|%s|%.0f с во дворе|%.0f с у вещей|дел %d", number_, s, q.all, q.act, n)) end
 	elseif what == "two" then
-		local srv = server(START)
+		local srv = server(START) _G.SRV = srv
 		local function world() return lab.load(lab.read("tools/lab/world.luau"), "=world")() end
 		local A, B, C = viewer(W, 7, START), viewer(world(), 991, START), viewer(world(), 5503, START)
 		local r = Walk.rng(conf.seed + 3)

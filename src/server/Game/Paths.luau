@@ -12,6 +12,7 @@ local Rules = require(Shared.Yard)
 local Trek = require(Shared.Trek)
 local Walk = require(Shared.Walk)
 local P = require(script.Parent.Profile)
+Walk.trip = require(script.Parent.Trips)
 
 local Paths = {
 	now = function(): number -- проверки подставляют своё

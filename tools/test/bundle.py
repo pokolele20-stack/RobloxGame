@@ -18,7 +18,8 @@ mods['Racer'] = (root/'tools/test/racer.luau').read_text()
 # Планировщик двора: сервер настоящий, игрока, часы и Instance подставляет tools/test/paths.luau.
 paths = (root/'src/server/Game/Paths.luau').read_text()
 paths = re.sub(r'^local (Players|ReplicatedStorage|RunService|Workspace|Shared) = .*\n', '', paths, flags=re.M)
-mods['Paths'] = re.sub(r'require\(Shared\.(\w+)\)', r'require("\1")', paths).replace('require(script.Parent.Profile)', '{ get = function(): any return PROFILE end }').replace('[Player]', '[any]').replace('player: Player', 'player: any')
+mods['Trips'] = (root/'src/server/Game/Trips.luau').read_text().replace('game:GetService("ReplicatedStorage"):WaitForChild("Shared").Decor', '"Decor"')
+mods['Paths'] = re.sub(r'require\(Shared\.(\w+)\)', r'require("\1")', paths).replace('require(script.Parent.Profile)', '{ get = function(): any return PROFILE end }').replace('require(script.Parent.Trips)', 'require("Trips")').replace('[Player]', '[any]').replace('player: Player', 'player: any')
 out = ['local __m, __c = {}, {}',
  'local Color3 = { fromHex = function(h) return h end, new = function() return 0 end }',
  'local script = { Parent = setmetatable({}, { __index = function(_, k) return k end }) }',

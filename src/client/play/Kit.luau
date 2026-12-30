@@ -226,7 +226,7 @@ local STEP = 0.2
 function Kit.safe(info: any, scene: any): boolean
 	local own: Clear = info.clear or clear(info)
 	info.clear = own
-	local pose = Reach.of(info.pet.s, info.thing.id, info.pet.track.k)
+	local pose = own.pose
 	local was: { number }? = nil
 	for t = 0, info.long, STEP do
 		Kit.breathe()
@@ -235,7 +235,7 @@ function Kit.safe(info: any, scene: any): boolean
 		local w = math.atan2(-look.X, -look.Z)
 		if not was or abs(was[1] - at.X) + abs(was[2] - at.Z) + abs(was[3] - w) > 0.02 or was[4] > y + 0.02 then
 			was = { at.X, at.Z, w, y }
-			if not Walk.roomy(own.field, pose, at.X, at.Z, w, nil, y) then
+			if not Walk.roomy(own.field, pose, at.X, at.Z, w, nil, y, 0.6) then
 				return false
 			end
 			for _, q in own.near do

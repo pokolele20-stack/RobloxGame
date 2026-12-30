@@ -941,6 +941,53 @@ elseif mode == "reach" then -- размах зверя в сцене каждо�
 			end
 		end
 	end
+elseif mode == "trip" then -- куда зверь уходит от своего места за сцену в пустом дворе: ломаная из поз для плана (tools/lab/trip.py). trip <вещь> <зверь> [стороны|all] [shut]
+	W.mod("play/Kit").safe = function() return true end -- нужен полный ход, забор здесь ни при чём
+	local build = Play.act -- shut: тесная сцена, ей места вокруг нет совсем
+	Play.act = function(info) info.shut = arg[5] == "shut" return build(info) end
+	for _, s in pick(species, WHO) do
+		for _, id in pick(Decor.order, WHAT) do
+			local all = {}
+			for _, side in string.split(if arg[4] and arg[4] ~= "all" then arg[4] elseif Decor.items[id].front then "0,1,2,3,4" else "0,1,4,5", ",") do
+				local row = ""
+				if Decor.items[id].front then side = if side == "0" then 0 elseif side == "1" then 4 elseif side == "2" then 8 elseif side == "3" then 12 else 16 end -- пять поворотов у вещи с лицом
+				local _, _, w = stance(thingAt(id), Walk.body(s, 1), tonumber(side))
+				row = string.format("%d:", math.floor(w / (math.pi / 4) + 0.5) % 8)
+				local ok, why = pcall(run, id, s, false, tonumber(side), 0, function(t, pet, item, long)
+					if t < 0 then return end
+					local scene = pet.doing and pet.doing.scene
+					if not scene then return if t > 0.4 then false else nil end
+					if not scene.path then return false end
+					local at = {}
+					for q = 0, long, 0.1 do
+						local c = scene.path(q).at
+						local look = c.LookVector
+						table.insert(at, { c.X, c.Z, math.atan2(-look.X, -look.Z), c.Y })
+					end
+					local function thin(i, j) -- ломаная: ни одна поза не дальше 0,6 от неё
+						local a, b, far, k = at[i], at[j], 0, nil
+						for m = i + 1, j - 1 do
+							local u, d = (m - i) / (j - i), 0
+							local dx, dz = b[1] - a[1], b[2] - a[2]
+							local n = dx * dx + dz * dz
+							if n > 0.01 then u = math.clamp(((at[m][1] - a[1]) * dx + (at[m][2] - a[2]) * dz) / n, 0, 1) end
+							for c = 1, 4 do
+								local e = if c == 3 then Walk.wrap(at[m][3] - a[3] - Walk.wrap(b[3] - a[3]) * u) * 4 else (at[m][c] - a[c] - (b[c] - a[c]) * u) * (if c == 4 then 0.4 else 1)
+								d += e * e
+							end
+							if d > far then far, k = d, m end
+						end
+						if k and far > 0.36 then thin(i, k) row ..= string.format("%.1f %.1f %.2f %.1f;", table.unpack(at[k])) thin(k, j) end
+					end
+					thin(1, #at)
+					return false
+				end, { late = -0.04 })
+				if not ok then print("# сбой", s, id, why) end
+				table.insert(all, row)
+			end
+			print(string.format("ход%s|%s|%s|%s", if arg[5] == "shut" then "-" else "", s, id, table.concat(all, "|")))
+		end
+	end
 elseif mode == "yard" then -- двор целиком: tools/lab/yard.luau
 	lab.load(lab.read("tools/lab/yard.luau"), "=yard")()({ W = W, arg = arg, num = num, meshOf = meshOf, SOFTS = SOFTS, SOFT = SOFT, fall = fall, trinkets = function(id) WHAT = id trinkets() end })
 elseif mode == "strip" then
