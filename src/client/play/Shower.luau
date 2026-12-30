@@ -445,6 +445,9 @@ end
 
 -- Любимец: мамонт. Потрогал хоботом хобот, помылся, заткнул струю, малыш раздулся; отпустил, и фонтан выше ёлки. Погладил.
 local function mammoth(k: any, b: any): any
+	k.again = true
+	local brief = k.tight == true -- времени мало: моется короче
+	local away = brief and k.full < 9.8 -- и сразу домой, без «погладил по макушке»
 	local t = Craft.notice(k) + 0.15
 	local c = k:at(0, 0, 0)
 	local function near(now: number, from: any): Vector3
@@ -455,11 +458,11 @@ local function mammoth(k: any, b: any): any
 	local go = Craft.walk(k, t, plan.z)
 	local hi = go + 0.7
 	local press = hi + 1.1
-	local a, plug = press + 0.15, press + 2.1
+	local a, plug = press + 0.15, press + (if brief then 1.6 else 2.1)
 	local free = plug + 1.25
 	local z = free + 1.1
 	local pat = z + 0.55
-	from = alive(k, { { press, 1 }, { free, 1.3 }, { pat, 0.35 }, { pat + 0.45, 0.35 } }, function(now: number): number
+	from = alive(k, { { press, 1 }, { free, 1.3 }, if away then nil else { pat, 0.35 }, if away then nil else { pat + 0.45, 0.35 } }, function(now: number): number
 		return 0.35 * hill(now, a, a + 0.15, plug - 0.1, plug + 0.1) + 1.7 * hill(now, plug + 0.1, free - 0.1, free, free + 0.25)
 	end, function(now: number): number
 		return 0.8 * hill(now, hi - 0.4, hi - 0.1, plug + 0.2, free) - 0.35 * hill(now, free, free + 0.12, z, z + 0.4)
@@ -497,6 +500,9 @@ local function mammoth(k: any, b: any): any
 	end, 5, "water")
 	k:pose(free, free + 0.12, free + 0.5, free + 1, { neck = 0.16, ears = -0.8, slide = 0.03, head = 0.1 })
 	k:cue(free + 0.35, "trumpet", 0.9)
+	if away then
+		return dry(k, b, z + 0.1)
+	end
 	k:touch("trunk", pat - 0.5, pat, pat + 0.6, pat + 1, function(now: number): Vector3
 		return head + V3(0, 0.5 * math.abs(sin((now - pat) * pi / 0.45)), 0)
 	end, 1.3)
