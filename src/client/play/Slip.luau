@@ -388,7 +388,8 @@ local function ball(k: any, o: any, l: Lane): number
 	local over = if j.two then j.out else j.bump
 	local go, bump = j.go, j.bump
 	local a = go - 0.7 * fold -- поехал, ещё не докувыркавшись
-	k:pose(j.back - 0.1, j.back + 0.1, a - 0.1, a + 0.1, { neck = 0.2, ears = 0.9, tail = -0.9, lift = -0.05, jaw = -0.4 })
+	k:pose(j.back - 0.35, j.back + 0.1, a - 0.1, a + 0.1, { neck = 0.35, ears = 0.9, tail = -0.9, lift = -0.05 })
+	k:pose(j.back - 0.35, j.back + 0.1, a - 0.35, a - 0.1, { jaw = -0.4 }) -- кувыркается с закрытой пастью
 	local long = l.hi - l.lo
 	local turns = 2 * pi * max(1, math.round(long / (2 * pi * Curl.BALL[k.s].r * k.rig.scale)))
 	if j.two then -- на том конце стоит ровно: вместе с кувырком целые обороты. В один конец перекатился дальше и качнулся назад на лапы
@@ -422,6 +423,7 @@ local function ball(k: any, o: any, l: Lane): number
 		dizzy(k, bump + 0.6, 1)
 	end
 	trail(k, o, go, over, 3, 0.8)
+	k:pose(j.stop - 0.3, j.stop - 0.05, j.stop + 0.2, j.stop + 0.45, { neck = 0.4 }) -- длинная морда на посадке не клюёт снег
 	return j.stop
 end
 -- Броненосец: поскользнулся, свернулся со страху под свой панцирь и катится. В конце из клубка сперва нос.
@@ -453,6 +455,13 @@ local function shell(k: any, o: any, l: Lane): number
 		end
 	end)
 	k:pose(go - 0.2, go + 0.02, bump + 0.15, bump + 0.4, { neck = -0.7, head = -0.5, chest = -0.35, tail = -0.9, shut = 1, ears = -0.6 })
+	local was = k.over
+	k.over = function(now: number, p: any) -- кувыркается через нос: подпрыгивает, чтобы не воткнуть его в лёд
+		if was then
+			was(now, p)
+		end
+		p.at += V3(0, 0.2 * k.h * hill(now, go - 0.36, go - 0.06, go + 0.02, go + 0.25), 0)
+	end
 	o.shove(bump, l.d * 0.3)
 	k:cue(bump, "peck", 0.7)
 	dizzy(k, bump + 0.5, 1)

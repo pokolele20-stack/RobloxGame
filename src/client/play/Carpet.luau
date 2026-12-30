@@ -306,13 +306,18 @@ function WALK.low(k, o, l, t)
 			return now > a and now < c + 0.4
 		end
 	end
-	k:pose(a + 0.1, b, c, c + 0.3, { neck = if sail then 0.15 elseif scaly then -0.9 else -0.3, head = 0, jaw = if sail then -0.5 else -0.9, ears = 0.5, tail = if sail then -0.3 elseif scaly then 1.7 else 0.3 })
+	k:pose(a + 0.1, b, c, c + 0.3, { neck = if sail then 0.15 elseif scaly then -0.9 else -0.3, head = 0, jaw = if sail then -0.5 else -0.9, ears = 0.5, tail = if sail then -0.3 elseif scaly then 2.1 else 0.3 })
 	k:curve(b, c, "whip", function(now: number): number
 		return (if sail then 0.8 * sin(13 * (now - a) - 0.8) else -0.8 * d * sin(Lie.SWAY * (now - b) - 0.5)) * hill(now, b, b + 0.15, c - 0.15, c)
 	end)
 	if scaly then -- на боку длинный хвост ушёл бы в снег: закидывает его вслед за телом
 		k:curve(a, b + 0.1, "whip", function(now: number): number
 			return 1.4 * d * hill(now, a + 0.2 * turn, a + 0.55 * turn, a + 0.75 * turn, b + 0.1)
+		end)
+	end
+	if scaly then -- и обратно так же
+		k:curve(c, c + turn, "whip", function(now: number): number
+			return 1.4 * d * hill(now, c, c + 0.2 * turn, c + 0.6 * turn, c + 0.95 * turn)
 		end)
 	end
 	local r = V3(-l.d.Z, 0, l.d.X)

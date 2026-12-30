@@ -84,7 +84,7 @@ function Curl.ball(k: any, q: { a: number, b: number, c: number, d: number, roll
 	end
 	local soft = {}
 	for i, y in own.rim do
-		soft[i - 1] = -y * scale
+		soft[i - 1] = -(y + 0.02) * scale
 	end
 	local ys, zs
 	local function fold(t0: number, t1: number): { [number]: number } -- низ, пока кувыркается: u от стоящего к клубку
@@ -98,7 +98,7 @@ function Curl.ball(k: any, q: { a: number, b: number, c: number, d: number, roll
 		end
 		local stand = raw[0] + cy -- стоя шкура и так на столько ниже или выше снега
 		for i = 0, M do
-			raw[i] -= stand * (1 - i / M)
+			raw[i] -= stand * (1 - i / M) + 0.12 * scale * sin(pi * i / M) -- с запасом: челюсть и хвост в кувырке идут чуть иначе
 		end
 		for i = 0, M do
 			steps[i] = if i == 0 or i == M then raw[i] else (raw[i - 1] + 2 * raw[i] + raw[i + 1]) / 4
