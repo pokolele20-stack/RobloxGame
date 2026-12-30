@@ -329,6 +329,7 @@ local function stomp(k: any, b: any): any
 		k:pose(h - 0.05, h + 0.06, h + 0.12, h + 0.4, { neck = -0.18, lift = -0.05, tail = -0.4 })
 	end
 	k:cue(h, "thud", 1.5)
+	k:cue(h, "gust", 0.25)
 	k:snow(h, V3(0, 0, z0 - 0.3 * k.h), 0.25 * k.h, 1)
 	local pops = { h + 0.52, h + 0.76, h + 1 }
 	local top = alive(k, { hits = { { h + 0.05, 0.6 } }, pops = pops })
@@ -372,6 +373,7 @@ local function beater(k: any, b: any): any
 		k:pose(h - 0.5, h - 0.17, h - 0.12, h, { roll = -0.1 * s, shift = -0.03 * s, neck = 0.16, tilt = 0.2 * s, tail = 0.5 })
 		k:pose(h - 0.03, h + 0.05, h + 0.12, h + 0.34, { neck = -0.3, lift = -0.03, roll = 0.03 * s, ears = -0.5 })
 		k:cue(h, "thud", 1.6)
+		k:cue(h, "gust", 0.25)
 		k:snow(h, V3(l.a.X, 0, z0 + l.a.Z), 0.16 * k.h, 1)
 		local p = pops[i + 1]
 		pop(k, b, p, top, 0.8)

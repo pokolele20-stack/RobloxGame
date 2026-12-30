@@ -171,6 +171,7 @@ function SCENE.heavy(k: any, b: any): any
 	local h = m.hit
 	rock(k, { { h, 0.3 } })
 	k:cue(h, "thud", 1.4)
+	k:cue(h, "gust", 0.25)
 	k:snow(h, V3(0, 0, c.Z), 3.2, 1)
 	b:burst(h + 0.02, V3(0, SOUP, c.Z), 22, "food", { speed = 18, spread = 35 })
 	local mouths = if k.s == "toxic_hydra" then { "nose", "noseBL", "noseBR" } else { "" }
@@ -523,6 +524,7 @@ local function giant(k: any, b: any): any
 		thud = go + 0.75
 		k:rear(go + 0.05, thud - 0.25, thud, 0.36)
 		k:cue(thud, "thud", 1.5)
+		k:cue(thud, "gust", 0.25)
 		k:snow(thud, V3(0, 0, k:last()[3] - 0.25 * k.h), 0.25 * k.h, 1)
 		k:look(thud, "", 0)
 		k:pose(thud - 0.1, thud + 0.05, thud + 0.4, thud + 0.5, { neck = -0.08, ears = 0.6 })

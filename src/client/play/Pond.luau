@@ -725,6 +725,7 @@ local function stomp(k: any, b: any): any
 			k:pose(h - 0.05, h + 0.06, h + 0.12, h + 0.4, { neck = -0.18, lift = -0.05, tail = -0.4 })
 		end
 		k:cue(h, "thud", 1.6)
+		k:cue(h, "gust", 0.25)
 		k:snow(h, V3(0, 0, k:last()[3] - 0.25 * k.h), 0.25 * k.h, 1)
 		table.insert(hits, { a, 1.8 * p })
 		table.insert(falls, { a, a + fly })
@@ -858,6 +859,7 @@ local function narwhal(k: any, b: any): any
 	k:pose(free + 0.3, free + 0.6, top - 0.1, top + 0.15, { pitch = 0.35, tail = 0.5, beat = 0.7 })
 	k:pose(top - 0.05, top + 0.2, h, h + 0.3, { pitch = -0.05, spread = 0.9, beat = 0.7, jaw = -0.3 })
 	k:cue(h, "thud", 1.5)
+	k:cue(h, "gust", 0.25)
 	wall(k, b, h, V3(0, WET, c.Z), 2.1)
 	wall(k, b, h + 0.08, V3(0, WET, c.Z), 1.3)
 	k:look(h, "", 0)
