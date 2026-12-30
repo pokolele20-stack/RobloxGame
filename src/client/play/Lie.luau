@@ -169,6 +169,7 @@ function Lie.back(k: any, a: number, b: number, c: number, d: number, side: numb
 		return fresh - 0.07 * step((lain(t) - 0.45) / 0.2) -- чуть в ворс
 	end
 	local base = 0
+	local high = if tip and tip > 0 then 0.48 else 0.7 -- чешуйчатый узкий и длинноногий: встаёт с бока позже, иначе повиснет, пока лапы не под ним
 	local before = k.over
 	k.over = function(t: number, p: any)
 		if before then
@@ -188,7 +189,7 @@ function Lie.back(k: any, a: number, b: number, c: number, d: number, side: numb
 		local r = lain(t)
 		p.at += p.at.Rotation * V3(shift(t), 0, 0)
 		local up = if #shape > 0 then under(t, p.at) else p.at.Position.Y
-		local to = up + (base - up) * step((0.7 - r) / 0.45) -- поднимается уже на лапах
+		local to = up + (base - up) * step((high - r) / 0.45) -- поднимается уже на лапах
 		p.at += V3(0, to - p.at.Position.Y, 0)
 	end
 	k:raw(function(t: number, own: { [string]: Vector3 })
