@@ -941,7 +941,8 @@ local function tickle(k: any): any?
 		ear, i = other, 2
 	end
 	local goal = ear + V3(0, 0, 1.5)
-	local tool = if tents then "tentAL" else "nose"
+	local tool = if tents then (if i == 1 then "tentAR" else "tentAL") else "nose" -- тем щупальцем, что ближе к уху: накрест не дотягивались
+	local pair = if i == 1 then "tentAL" else "tentAR"
 	local _, z = Acts.stand(k, tool, V3(goal.X, 5, c.Z + 5.2), 0, 11, 0.9)
 	local lift = max(0, goal.Y - 0.6 - k:now("nose").Y)
 	z = max(z, c.Z + outside(k, WALL, lift, { "Tent" }), c.Z + outside(k, WALL, lift - 1.9, { "Tent" }))
@@ -949,10 +950,21 @@ local function tickle(k: any): any?
 		z += 2.5
 	end
 	goal = V3(goal.X, goal.Y, max(goal.Z, z + k:now(tool).Z - 0.12 * h)) -- дует издали, если ближе не подплыть
+	local side = goal.X * 0.7 + c.X * 0.3
+	local second = goal + V3((if i == 1 then -1 else 1) * 1.8, -1.5, 0)
+	if tents then -- не дальше, чем щупальце достаёт
+		local body = V3(side, lift, z)
+		local function near(p: Vector3, name: string): Vector3
+			local free = body + k:now(name)
+			local far = p - free
+			return if far.Magnitude > 1.5 then free + far.Unit * 1.5 else p
+		end
+		goal, second = near(goal, tool), near(second, pair)
+	end
 	local t = k:notice(true)
 	k:wait(t)
 	local a = t + max(0.8, abs(k:last()[3] - z) / 7)
-	k:glide(a, goal.X * 0.7 + c.X * 0.3, lift, z, 0)
+	k:glide(a, side, lift, z, 0)
 	local n = 3
 	local pace = max(0.62, min(0.85, (k.long - 2.2 - a) / n))
 	for j = 0, n - 1 do
@@ -962,7 +974,7 @@ local function tickle(k: any): any?
 			return goal + V3(0.35 * sin(17 * (now - q)), 0.25 * cos(17 * (now - q)), 1.6 * ease((q - now) / 0.2))
 		end, 0.9)
 		if tents then
-			k:touch("tentAR", q - 0.1, q + 0.22, q + 0.3, q + 0.5, goal + V3((if i == 1 then -1 else 1) * 1, -1.5, 0), 0.9)
+			k:touch(pair, q - 0.1, q + 0.22, q + 0.3, q + 0.5, second, 0.9)
 		end
 		k:pose(q - 0.25, q - 0.03, q + 0.1, q + 0.35, { jaw = -0.25, tilt = 0.2 * d, tail = 0.5, spread = 0.4 })
 		k:cue(q, "gust", 0.25)
@@ -1181,12 +1193,15 @@ local function rest(k: any): any?
 	local free = if k.air then k:now(tool) else k:tip(tool)
 	-- Морда едет вместе с телом: над крышей высоко, ложится только в середине, на чихе взлетает и уходит назад поверху.
 	local let = if k.s == "snow_markhor" then 0.4 else 0 -- коротка шея: на отскоке к крыше уже не тянется
-	k:touch(tool, rise, rise + 0.4, boom + 0.55 - let, boom + 0.95 - let, function(now: number): Vector3
+	k:touch(tool, if k.s == "yeti_king" then a - 0.25 else rise, max(rise + 0.4, a - 0.05), boom + 0.55 - let, boom + 0.95 - let, function(now: number): Vector3
 		local s = if pat then sin(4.2 * (now - a)) * hill(now, a, a + 0.3, itch, itch + 0.3) else 0
 		local over = max(ease((a - now) / 0.35), ease((now - boom + 0.16) / 0.16))
 		local own = k.path(now).at * free
 		return (goal + V3(1.7 * s, 0.35 * (1 - abs(s)) - down * weigh(now), 0)):Lerp(V3(own.X, if let > 0 and now > boom - 0.2 then own.Y else max(own.Y, goal.Y + 2.2 + 0.05 * h), own.Z), over)
 	end, 1)
+	if k.s == "yeti_king" then -- голову несёт над крышей шеей, а корпусом кланяется, только когда кулаки уже встали
+		k:pose(rise - 0.35, rise, a - 0.22, a + 0.02, { neck = 0.6, head = 0.2 })
+	end
 	o.ear(a - 0.05, a + 0.12, a + 0.5, a + 0.9, 0.8)
 	k:cue(a, "thud", 0.4)
 	k:look(a - 0.2, "", 0)
