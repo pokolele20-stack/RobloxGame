@@ -1556,30 +1556,42 @@ local function stand(F: Field, a: { s: string, k: number, body: Body }, o: Box, 
 	end
 	return nil
 end
--- Кому вещь по росту на этом месте: 0 встать негде, 1 встанет, но сцена не влезет, 2 всё влезает. Дорогу к вещи не смотрит.
-function Walk.able(F: Field, s: string, k: number, t: Decor.Thing): number
+-- По росту ли вещь зверю на этом месте и где он у неё встанет. Дорогу к вещи не смотрит.
+-- F: Walk.field(Walk.boxes(список)), вещь t уже в списке на новом месте. s: вид. k: во сколько раз он больше дворового (1: живёт здесь).
+-- 0 встать негде, 1 встанет, но сцена не влезет, 2 всё влезает; вторым x, z и поворот в осях двора (0 смотрит к дороге), при 0 пусто. Без Walk.trip (на экране) единицы не бывает.
+function Walk.able(F: Field, s: string, k: number, t: Decor.Thing): (number, { x: number, z: number, yaw: number }?)
 	local a = { s = s, k = k, body = Walk.body(s, k) }
-	local need, act, best = a.body.w + GAP + 0.3, Walk.act(t.id), 0
+	local need, act = a.body.w + GAP + 0.3, Walk.act(t.id)
 	if act == "step" then
 		local at = Decor.at(t).Position
-		return if F.D[cell(at.X, at.Z)] >= need then 2 else 0
+		if F.D[cell(at.X, at.Z)] >= need then
+			return 2, { x = at.X, z = at.Z, yaw = 0 }
+		end
+		return 0, nil
 	end
+	local best: Goal? = nil
 	for _, o in F.boxes do
-		if o.t and o.t.cx == t.cx and o.t.cz == t.cz then
+		if o.t and o.t.cx == t.cx and o.t.cz == t.cz and o.t.id == t.id then
 			for side = 0, 3 do
 				local turns, flat = Walk.sides(t, side)
 				for i = 1, #turns + 2 * #flat do
 					local n = i - #turns
+					Walk.rest()
 					local g = stand(F, a, o, turns[i] or flat[(n - 1) % #flat + 1], need, act, if n < 1 then nil elseif n <= #flat then 0.9 else -0.9)
-					best = max(best, if not g then 0 elseif g.whole then 2 else 1)
-				end
-				if best == 2 then
-					return 2
+					if g and (not best or g.whole) then
+						best = g
+					end
+					if best and best.whole then
+						return 2, { x = best.sx, z = best.sz, yaw = best.yaw :: number }
+					end
 				end
 			end
 		end
 	end
-	return best
+	if best then
+		return 1, { x = best.sx, z = best.sz, yaw = best.yaw :: number }
+	end
+	return 0, nil
 end
 local function choices(S: State, a: Pet, need: number, cost: { number }): { Goal } -- cost: докуда можно дойти
 	local F, b, r = if a.fail < 4 then rimmed(S.F, a) else S.F, a.body, S.r
