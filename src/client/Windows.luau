@@ -1203,11 +1203,11 @@ function builders.m_today(b: Frame, data: any)
 			local x = if #rows > 1 then k * 0.46 - 0.19 else 0.5
 			Ui.sticker(f, r.item, UDim2.new(x, 0, 0, y), UDim2.fromOffset(px, px)).ImageTransparency = if can then 0 else 0.35
 			if r.count > 1 then
-				Ui.tag(f, "×" .. r.count, UDim2.new(x, size * 0.2, 0, y + size * 0.2), 27, Ui.INK, nil, -5)
+				Ui.tag(f, "×" .. r.count, UDim2.new(x, size * (if #rows > 1 then -0.06 else 0.2), 0, y + size * 0.2), 27, Ui.INK, nil, -5)
 			end
 		end
 		local last = days[#days]
-		dots(f, foot, #days, if can then day - 1 elseif at == 1 then 0 else day, (if last.rewards then last.rewards[#last.rewards] else last).item)
+		dots(f, foot, #days, if can then day - 1 elseif at == 1 then 0 else day, (if last.rewards then last.rewards[1] else last).item)
 		if can then
 			claim(f, function()
 				if ask("Daily.Claim") then
