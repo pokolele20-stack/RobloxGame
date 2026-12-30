@@ -64,7 +64,7 @@ local JOY: { [string]: (any, number, number) -> () } = {
 		wave(k, a, z, "tilt", 0.12, 8)
 	end,
 	heavy = function(k, a, z) -- раскачивается с ноги на ногу
-		wave(k, a, z, "roll", 0.045, 7)
+		wave(k, a, z, "roll", if k.s == "yeti_king" then 0.02 else 0.045, 7)
 		wave(k, a, z, "ears", 0.6, 14)
 		k:pose(a, a + 0.25, z, z + 0.3, { neck = 0.08, tail = 0.3 })
 	end,
@@ -185,6 +185,17 @@ local MORE: { [string]: (any, any, number, number) -> () } = {
 		wave(k, a + 0.1, z - 0.35, "tail", 0.4, 13)
 	end,
 	cactus = function(k, _, a, z) -- нос ещё чешется
+		if k.kind == "low" then -- ящеры здороваются отжиманиями: он вниз, кактус вверх
+			k:look(a, "thing", 0.8)
+			k:curve(a, z + 0.3, "lift", function(t: number): number
+				return 0.055 * sin((t - a - 0.45) * 2 * pi / 0.575 - pi / 2) * hill(t, a, a + 0.25, z, z + 0.3)
+			end)
+			k:curve(a, z + 0.3, "neck", function(t: number): number
+				return (0.1 + 0.16 * sin((t - a - 0.45) * 2 * pi / 0.575 - pi / 2)) * hill(t, a, a + 0.25, z, z + 0.3)
+			end)
+			k:pose(a, a + 0.2, z - 0.2, z + 0.1, { tail = 0.6, ears = 0.4 })
+			return
+		end
 		wave(k, a, z - 0.3, "head", 0.06, 19)
 		k:pose(a, a + 0.15, z - 0.25, z, { shut = 0.8, ears = -0.4, tilt = 0.18 * k.dir, neck = -0.05 })
 	end,
@@ -244,7 +255,7 @@ function Ways.more(k: any, b: any)
 	local act = MORE[k.info.thing.id]
 	if act then
 		k.more = function(a: number, z: number)
-			local mid = if z - a > 1.7 then a + 0.55 * (z - a) else z
+			local mid = if z - a > 1.7 and not (k.fan and k.kind == "low") then a + 0.55 * (z - a) else z
 			act(k, b, a, mid)
 			if k.hop then -- и вещь не молчит, подпрыгивает
 				local n = 0

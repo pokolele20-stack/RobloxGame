@@ -295,6 +295,18 @@ local function slant(k: any)
 				local q = pivot + turn * (V3(s[2], 0, s[3]) - pivot)
 				s[2], s[3], s.yaw = q.X, q.Z, (s.yaw or 0) + a * d
 			end
+			-- Домой от повёрнутого места дальше: времени на дорогу столько же, сколько нужно ногам, иначе проскальзывает.
+			local out, home = k.stops[last], k.stops[last + 1]
+			if home and not k.air then
+				local far = V3(home[2] - out[2], 0, home[3] - out[3]).Magnitude
+				local late = out[1] + far * 1.25 / (k.body.speed * 0.62 * 1.9 / 1.25) + 0.1 - home[1]
+				if late > 0.02 then
+					for i = last + 1, #k.stops do
+						k.stops[i][1] += late
+					end
+					k.ended = (k.ended or 0) + late
+				end
+			end
 			return
 		end
 	end
