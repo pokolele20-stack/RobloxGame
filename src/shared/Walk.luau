@@ -2115,7 +2115,7 @@ local function decide(S: State, a: Pet): boolean
 			continue
 		end
 		local yaw = atan2(a.qx - x, a.qz - z)
-		if z > 94 or not home and pad(b, x, z) or not fits(F, b, x, z, yaw) then
+		if z > 94 or not home and pad(b, x, z) or not fits(F, b, x, z, yaw) or left > 4 and not roomy(F, Reach.of(a.s, "stand", a.k), x, z, yaw, nil, 0, -0.8) then -- там он ещё и отдохнёт: место с запасом
 			continue
 		end
 		local old = false
