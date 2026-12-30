@@ -1688,7 +1688,7 @@ end
 local function choices(S: State, a: Pet, need: number, cost: { number }, F: Field): { Goal } -- cost: докуда можно дойти
 	local b, r = a.body, S.r
 	local fresh = if S.eager == a then S.fresh else nil
-	local goals: { Goal } = {}
+	local goals: { Goal }, later: { Goal } = {}, {}
 	-- Вещи: любимая впятеро чаще, последних не повторяет: помнит половину тех, до кого дойдёт, от трёх до шести, новая раньше всех.
 	local pool: { { any } }, whole = {}, 0
 	local _, _, w0 = last(a)
@@ -1716,7 +1716,7 @@ local function choices(S: State, a: Pet, need: number, cost: { number }, F: Fiel
 	end
 	for _ = 1, 20 do
 		Walk.rest()
-		if #goals >= 5 or #pool == 0 then
+		if #goals + #later >= 5 or #pool == 0 then
 			break
 		end
 		local at, n = r() * whole, 1
@@ -1763,13 +1763,14 @@ local function choices(S: State, a: Pet, need: number, cost: { number }, F: Fiel
 			if good[1] then
 				local g = table.clone(good[1])
 				g.more = table.move(good, 2, #good, 1, {})
-				table.insert(goals, g)
+				table.insert(if g.whole or alone(S, g) > 90 then goals else later, g)
 			end
 		end
 	end
 	if fresh then
 		return goals
 	end
+	table.move(later, 1, #later, #goals + 1, goals) -- где сцена не влезает, туда после прочих, если там недавно были
 	-- Просто погулять: сперва на просторе, потом где поместится.
 	for pass = 1, 2 do
 		for _ = 1, 40 do
