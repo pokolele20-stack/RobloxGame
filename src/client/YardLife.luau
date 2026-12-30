@@ -1281,12 +1281,12 @@ end
 -- На земле крылья лежат вдоль тела, у феникса сходится и веер хвоста, у парящих плавники отведены назад: двор тесный. Углы правой стороны, левая зеркальна.
 local SHUT: { [string]: { [string]: Vector3 } } = {
 	phoenix = {
-		Wing1 = V3(0.80, -0.96, -0.18), Wing2 = V3(0.02, -0.47, 0.14), Wing3 = V3(0.02, -0.19, -1.19),
+		Wing1 = V3(0.58, -0.96, -0.18), Wing2 = V3(0.02, -0.47, 0.14), Wing3 = V3(0.02, -0.19, -1.19),
 		TailA1 = V3(0, -0.22, 0), TailB1 = V3(0, -0.5, 0), TailC1 = V3(0, -0.66, 0),
 	},
-	inferno_dragon = { Wing1 = V3(-0.04, -0.83, -0.27), Wing2 = V3(-0.09, 0.72, 0.55), Wing3 = V3(0.33, -1.31, -0.79) },
-	astral_leviathan = { FinA1 = V3(0.65, -0.91, -0.25), FinA2 = V3(0.05, 0.05, -0.17), FinB1 = V3(0.65, -0.83, 0.56), FinB2 = V3(0.04, 0.09, -0.12), Fluke = V3(0, -0.3, 0) },
-	frost_narwhal = { Fin1 = V3(0.25, -0.38, 0.4), Fin2 = V3(0.1, -0.32, -0.31), Fluke = V3(0, -0.3, 0) },
+	inferno_dragon = { Wing1 = V3(-0.16, -0.83, -0.27), Wing2 = V3(-0.09, 0.72, 0.55), Wing3 = V3(0.33, -1.31, -0.79) },
+	astral_leviathan = { FinA1 = V3(0.98, -1.37, -0.37), FinA2 = V3(0.08, 0.08, -0.25), FinB1 = V3(0.75, -0.97, 0.66), FinB2 = V3(0.05, 0.1, -0.14) },
+	frost_narwhal = { Fin1 = V3(0.35, -0.54, 0.57), Fin2 = V3(0.14, -0.45, -0.44) },
 }
 local function shut(s: string): { [string]: { turn: Vector3, live: number, depth: number } }?
 	if not SHUT[s] then
@@ -1294,10 +1294,10 @@ local function shut(s: string): { [string]: { turn: Vector3, live: number, depth
 	end
 	local out = {}
 	for name, v in SHUT[s] do
-		local head, tail = string.match(name, "^(%u%l+%u?)(%d?)$")
-		local live = if string.sub(name, 1, 4) == "Wing" then 0.07 else 0.6
-		out[`{head}R{tail}`] = { turn = v, live = live, depth = tonumber(tail) or 2 }
-		out[`{head}L{tail}`] = { turn = V3(v.X, -v.Y, -v.Z), live = live, depth = tonumber(tail) or 2 }
+		local head, tail = string.match(name, "^(%u%l+%u?)(%d)$")
+		local live = if string.sub(name, 1, 4) == "Wing" then 0.07 elseif string.sub(name, 1, 3) == "Fin" then 0.45 else 0.6
+		out[`{head}R{tail}`] = { turn = v, live = live, depth = tonumber(tail) :: number }
+		out[`{head}L{tail}`] = { turn = V3(v.X, -v.Y, -v.Z), live = live, depth = tonumber(tail) :: number }
 	end
 	return out
 end
@@ -2055,7 +2055,7 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 		end
 	end
 	if act.shut then
-		local far = 0
+		local far = if pet.track.s == "inferno_dragon" then 0.8 * ease((-place.at.Position.Y / pet.rig.height - 0.01) / 0.1) else 0 -- осел низко: сложенное крыло упёрлось бы концом в снег
 		for name, v in raw do -- сцена сама машет крылом
 			if string.sub(name, 1, 4) == "Wing" then
 				far = max(far, ease((v.Magnitude - 0.1) / 0.3))

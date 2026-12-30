@@ -200,7 +200,7 @@ local function sort(rig: any): any
 		for _, x in list do
 			if x.depth >= (from or 0) then
 				local own = w * big / (1 + 0.16 * x.depth)
-				table.insert(soft, { p = x, name = x.name, dir = x.dir, mass = x.dir:Dot(x.dir) + 0.6, deep = x.depth > 0, ww = own * own, zz = 2 * z * own, g = g, x = ZERO, v = ZERO, acc = nil :: Vector3?, up = nil, wing = false })
+				table.insert(soft, { p = x, name = x.name, dir = x.dir, mass = x.dir:Dot(x.dir) + 0.6, deep = x.depth > 0, ww = own * own, zz = 2 * z * own, g = g, x = ZERO, v = ZERO, acc = nil :: Vector3?, up = nil, wing = false, ear = false })
 			end
 		end
 	end
@@ -217,6 +217,11 @@ local function sort(rig: any): any
 		s.wing = s.p.name and string.sub(s.p.name, 1, 4) == "Wing"
 	end
 	spring(kind.Other, 12, 0.26, 0.45)
+	for _, x in kind.Ear do
+		for _, s in soft do
+			s.ear = s.ear or s.p == x
+		end
+	end
 	local at: { [number]: any } = {}
 	for _, s in soft do
 		at[s.p.i] = s
@@ -555,6 +560,7 @@ local HANDS = {
 	{ key = "R", slam = "slamR", tent = { "TentBR", "TentBR2" }, one = "ArmR1", two = "ArmR2", out = 0.18 },
 }
 local MOST, LIMIT, BENT = Vector3.one * 120 :: any, Vector3.one * 900 :: any, Vector3.one * 1.3 :: any -- пределы пружин: толчок, ускорение, угол
+local EAR = Vector3.one * 11 :: any
 local JUMPS = { "pitch", "chest", "neck", "head", "tail" }
 local NONE: { [string]: number } = {}
 
@@ -1420,6 +1426,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			acc = vector.clamp(acc, -LIMIT, LIMIT)
 			s.acc = acc
 			v += acc * sd
+			if act and s.ear then -- длинное ухо в сцене машет, но не щёлкает из края в край
+				v = vector.clamp(v, -EAR, EAR)
+			end
 			s.v = v
 			s.x = vector.clamp(was + v * sd :: any, -BENT, BENT)
 		end
@@ -1471,7 +1480,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 
 	-- Кости, которыми сцена двигает сама (хобот, щупальце, гребень): без пружин, чтобы удар попал в свою секунду.
 	if act and act.shut then -- двор: крылья лежат вдоль тела, раскрываются на главный миг. Плечо первым, концы за ним
-		local want = min(act.wide or 0, max(ease((o.spread - 0.5) / 0.4), ease((abs(o.beat) - 0.3) / 0.35), act.fling or 0, if #kind.Wing > 0 then jump else 0))
+		local want = min(act.wide or 0, max(ease((o.spread - 0.5) / 0.4), ease((abs(o.beat) - (if #kind.Wing > 0 then 0.3 else 0.75)) / 0.35), act.fling or 0, if #kind.Wing > 0 and tau and tau > -0.3 and tau < 1.05 then jump else 0))
 		local open = act.open or {}
 		act.open = open
 		for i = 1, 4 do -- первый только сглаживает начало
@@ -1481,7 +1490,11 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		end
 		for name, q in act.shut do
 			local k, was = open[q.depth + 1], pose[name] or ZERO
-			pose[name] = (q.turn + q.live * was):Lerp(was, k)
+			local turn = q.turn
+			if q.live < 0.1 and q.depth == 1 then
+				turn -= V3(1.4 * (a.wingUp or 0) + clamp((pose.Body or ZERO).X + (pose.Chest or ZERO).X, 0, 0.7), 0, 0) -- зверь задрал нос или кончик у снега: крыло поднимается от плеча
+			end
+			pose[name] = (turn + q.live * was):Lerp(was, k)
 		end
 	end
 	if act then
