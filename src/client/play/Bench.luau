@@ -297,7 +297,7 @@ local function roost(k: any, o: any, t: number): number
 	for i = 0, tries - 1 do
 		local a = first + 0.95 * i
 		k:cue(a + 0.1, "gust", 0.6)
-		k:pose(a, a + 0.3, a + 0.55, a + 0.85, { lift = if k.big then 0.07 else 0.13, spread = 1.5, neck = 0.35, chest = 0.12, tail = 0.8, jaw = -0.5, slide = 0.03 })
+		k:pose(a, a + 0.3, a + 0.55, a + 0.85, { lift = if k.big then 0 else 0.13, spread = 1.5, neck = 0.35, chest = 0.12, tail = 0.8, jaw = -0.5, slide = 0.03 })
 		k:curve(a, a + 0.75, "beat", function(now: number): number
 			return 1.1 * sin(17 * (now - a)) * hill(now, a, a + 0.12, a + 0.55, a + 0.75)
 		end)
