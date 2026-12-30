@@ -285,12 +285,14 @@ local function many(k: any, least: number, beat: number): number
 	return max(1, least - math.round(2 * (k.hurry or 0)) + math.floor(k.extra / beat))
 end
 
+-- Рога, бивни и ветки торчат вперёд и вниз: нюхая, наклоняются меньше, иначе уходят в снег.
+local BOWS = { grove_tortoise = 0.5, lava_babirusa = 0.4, crystal_dimetrodon = 0.6, frost_mammoth = 0.6, shroom_armadillo = 0.4 }
 -- Первое нажатие: тянется, коснулся, свет! Отдёрнул лапу, держит у груди, косится; потом тянется носом и нюхает. Возвращает, когда осмелел.
 local function shy(k: any, o: any, at: number, side: number): number
 	local l = k:front(side)
 	local where = spot(k, l)
 	local calm = (if k.big then 1.08 else 1) * (1 - 0.2 * (k.hurry or 0))
-	local low = if k.big and k.kind == "hand" then 0.35 else 1 -- рукастый голову почти не опускает: закрыл бы её собой
+	local low = if k.big and k.kind == "hand" then 0.35 else BOWS[k.s] or 1 -- рукастый голову почти не опускает: закрыл бы её собой
 	local function near(now: number): Vector3
 		return where(now) + V3(0, 0.3 * k.len + 0.05 * k.len * sin(14 * now), 0.05 * k.len)
 	end
@@ -358,7 +360,7 @@ end
 -- Последний след: светится, а не выскакивает. Замер, наклонился посмотреть, и он щёлкнул его по носу. Отпрянул, мотает головой.
 local function gotcha(k: any, o: any, t: number, side: number, press: boolean?): number
 	local calm = (if k.big then 1.05 else 1) * (1 - 0.15 * (k.hurry or 0))
-	local low = if k.big and k.kind == "hand" then 0.5 else 1
+	local low = if k.big and k.kind == "hand" then 0.5 else BOWS[k.s] or 1
 	local hit = t + 0.3 * calm
 	local out = hit + 0.95 * calm
 	if press ~= false then
@@ -782,6 +784,9 @@ return {
 			stop = inspector(k, o)
 		else
 			local t = min(if k.big then 0.15 else 0.35, k:notice(true) * 0.4)
+			if k.s == "frost_mammoth" then -- смотрит на неё глазами, а не всей головой: бивни длинные
+				k.looks[1][3] = 0.5
+			end
 			if k.air and (k.big or k.kind == "tent" or k.s == "star_anomalocaris" or k.s == "toxic_angler") then
 				stop = feast(k, o, t)
 			elseif k.air then
