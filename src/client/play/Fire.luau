@@ -9,6 +9,8 @@ local pi, max, min, exp, sin, cos, clamp, abs, floor = math.pi, math.max, math.m
 local ease, hill = Kit.ease, Kit.hill
 local ROOT = V3(0, 0.6, 0)
 local HIGH = 6.6 -- пламя над корнем
+local WIDE = 2.1 -- пламя от середины вбок
+local CLEAR = 1 -- насколько морда всегда дальше от огня, чем вплотную
 
 type Life = { wind: { { number } }?, burst: { { number } }?, out: { number }?, hide: { number }?, lean: ((number) -> (Vector3, number))?, from: number }
 -- Пламя с секунды from. wind { с, по, сила }: дуют от зверя, минус: тянет к нему; burst { секунда, сила }: подпрыгнуло; out { погасло, вспыхнуло }; hide { с, по }: вместо него пляшет другое пламя; lean(t): наклон (оси сцены) и рост.
@@ -70,7 +72,9 @@ local function alive(k: any, b: any, o: Life): (number, number?) -> Vector3
 		local at, size = flame(t)
 		return at, size
 	end)
-	for i, q in { { 0.7, 1.15, 0.62, 0.85 }, { 3.6, 0.95, 0.5, 1.2 } } do -- ещё два языка: угол, от середины, толщина, как тянется вверх
+	local d = k.thing:VectorToObjectSpace(away)
+	local far = math.atan2(d.X, d.Z)
+	for i, q in { { far + 1.1, 1.15, 0.62, 0.85 }, { far - 1.1, 0.95, 0.5, 1.2 } } do -- ещё два языка, оба с дальней от морды стороны: угол, от середины, толщина, как тянется вверх
 		b:twin("Flame", "GlowFire", function(t: number): (CFrame?, Vector3?)
 			if t < o.from then
 				return nil, nil
@@ -105,9 +109,15 @@ local function alive(k: any, b: any, o: Life): (number, number?) -> Vector3
 	end
 end
 
+-- Кого гладят у огня, тот опускает голову. Кто достал бы ею до пламени, стоит ещё дальше. ! у выросшего.
+local BOW: { [string]: number } = { ["grove_tortoise!"] = 2.6, ["frost_mammoth!"] = 2.6, toxic_hydra = 0.8, ["snow_markhor!"] = 0.7, ["sand_moloch!"] = 0.6 }
 -- Подошёл к огню насколько можно. neck: как высоко держит голову.
+local function safe(k: any, neck: number?, gap: number?): number -- где стоять, чтобы до огня остался stud с запасом
+	local far = (gap or 0.5) + CLEAR + (BOW[if k.big then k.s .. "!" else k.s] or 0)
+	return max(Craft.room(k, 0, neck or 0.1, far), k:at(0, 0, 0).Z + WIDE + far + 0.03 * k.h - k:tip("nose").Z) -- высокая морда тоже не над огнём: он взлетает и клонится
+end
 local function near(k: any, t: number, neck: number?, gap: number?): number
-	local z = Craft.room(k, 0, neck or 0.1, gap or 0.5)
+	local z = safe(k, neck, gap)
 	if k.air then
 		k:wait(t)
 		k:glide(t + 0.5 + 0.008 * k.h, 0, 0, z)
@@ -122,7 +132,7 @@ local SCENE: { [string]: (any, any) -> any } = {}
 -- Кошки и прыгуны: протянул лапу погреть. Хорошо... Ай! Затряс лапой, подул на неё и сунул в снег: пшшш.
 function SCENE.paw(k, b)
 	local t = 0.7 * Craft.notice(k)
-	local go = near(k, t, 0.15, 0.4)
+	local go = near(k, t, 0.15, if k.kind == "hop" then 1.3 else 0.7)
 	local hop = k.kind == "hop"
 	local s = k.dir
 	local c = k:at(0, 0, 0)
@@ -225,12 +235,12 @@ end
 -- Тяжёлые: дунул, пламя легло. Встало вдвое выше и пыхнуло в морду: чёрный нос, чих сажей.
 function SCENE.heavy(k, b)
 	local t = 0.6 * Craft.notice(k)
-	local go = near(k, t, 0.1, 0.7)
+	local go = near(k, t, 0.1, 2.9)
 	local h = go + 0.72
 	local z = h + 0.62
 	local puff = z + 0.32 -- пыхнуло в ответ
 	local sneeze = puff + 1.35
-	local top = alive(k, b, { from = h - 0.02, wind = { { h, z, 1 }, { puff - 0.05, puff + 0.2, -0.75 } }, burst = { { puff - 0.1, 0.6 } } })
+	local top = alive(k, b, { from = h - 0.02, wind = { { h, z, 1 }, { puff - 0.05, puff + 0.2, -0.5 } }, burst = { { puff - 0.1, 0.6 } } })
 	Ways.blow(k, b, h, function(now: number): Vector3
 		return top(now, 0.4)
 	end)
@@ -316,7 +326,7 @@ end
 -- Рукастые жарят зефир на когте: загорелся! Задул и съел.
 function SCENE.hand(k, b)
 	local t = 0.6 * Craft.notice(k)
-	local go = near(k, t, 0.05, 0.5)
+	local go = near(k, t, 0.05, 2)
 	local yeti = k.s == "yeti_king"
 	k.aslant = yeti
 	local s = k.dir
@@ -391,11 +401,11 @@ end
 -- Огненные ему родня: феникс расправился, и пламя выросло; поклонился, и оно поклонилось.
 local function kin(k: any, b: any): any
 	local t = 0.7 * Craft.notice(k)
-	local go = near(k, t, 0.1, 0.9)
+	local go = near(k, t, 0.1, 4.3)
 	local up, bow = go + 0.5, go + 1.75
 	local last = bow + 1.15
 	alive(k, b, { from = up - 0.3, burst = { { last, 0.9 } }, lean = function(now: number): (Vector3, number)
-		return V3(0, 0, 0.95) * hill(now, bow + 0.15, bow + 0.5, bow + 0.8, last), 0.9 * hill(now, up - 0.05, up + 0.3, up + 0.6, up + 0.95) - 0.1 * hill(now, bow, bow + 0.4, bow + 0.8, last)
+		return V3(0, 0, 0.7) * hill(now, bow + 0.15, bow + 0.5, bow + 0.8, last), 0.9 * hill(now, up - 0.05, up + 0.3, up + 0.6, up + 0.95) - 0.1 * hill(now, bow, bow + 0.4, bow + 0.8, last)
 	end })
 	k:look(go, "", 0)
 	k:pose(up - 0.35, up, up + 0.55, up + 0.9, { spread = 1, beat = 0.85, neck = 0.28, chest = 0.06, tail = 0.5, lift = 0.02 })
@@ -418,8 +428,8 @@ function SCENE.fly(k, b)
 	local up = t + 1.15 + 0.01 * k.h
 	local pop = up + 1.35
 	local roll = pop + 0.95 + 0.004 * k.h
-	local back = Craft.room(k, 0, 0, 0.8)
-	alive(k, b, { from = up - 0.5, burst = { { pop, 0.8 } } })
+	local back = safe(k, 0, 0.8)
+	alive(k, b, { from = up - 0.5, burst = { { pop, 0.65 } } })
 	k:wait(t)
 	k:glide(t + 0.45 * (up - t), 0, 0.75 * y, max(back, 0))
 	k:glide(up, 0, y, z)
@@ -480,7 +490,7 @@ local function toast(k: any, b: any): any
 	k.straight = true
 	local c = k:at(0, 0, 0)
 	local s = k.dir
-	local z = Craft.room(k, 0, 0, 1.4 + 0.1 * k.h)
+	local z = safe(k, 0, 1.4 + 0.07 * k.h)
 	local go = t + 0.75
 	k:wait(t)
 	k:glide(t + 0.35, 0, 0, z)
@@ -495,7 +505,7 @@ local function toast(k: any, b: any): any
 	k:glide(hot + 0.6, 0, 0, z + 0.16 * k.h, 0.35 * s) -- отпрянул
 	local function warm(side: number): (number) -> Vector3
 		return function(now: number): Vector3
-			return V3(4.6 * side, 6.6 + 0.35 * sin(now * 6 + side), c.Z + 5.4)
+			return V3(4.6 * side, 6.6 + 0.35 * sin(now * 6 + side), c.Z + (if k.s == "candy_kraken" then 4.4 else 6.1))
 		end
 	end
 	local a, d = if s > 0 then "tentAL" else "tentAR", if s > 0 then "tentAR" else "tentAL"
@@ -530,7 +540,7 @@ end
 local function candle(k: any, b: any): any
 	local t = 0.5 * Craft.notice(k)
 	local stomp = k.kind == "hoof" or k.kind == "hop" -- эти гасят топотом: снег накрыл огонь
-	local go = near(k, t, 0.1, 0.8)
+	local go = near(k, t, 0.1, if k.s == "toxic_angler" then 4 elseif k.air then 1.8 else 1.4)
 	local h = go + 0.85
 	if stomp then
 		h = if k.kind == "hop" then k:leap(go, 0, k:last()[3], 0, 1.6 + 0.1 * k.h) else go + 0.75
@@ -538,7 +548,7 @@ local function candle(k: any, b: any): any
 	local off = h + (if stomp then 0.12 else 0.32)
 	local proud = off + 0.45
 	local back = proud + 1.1
-	local top = alive(k, b, { from = if stomp then h else go + 0.1, out = { off, back }, wind = if stomp then nil else { { go + 0.25, h - 0.12, -0.5 }, { h, h + 0.6, 0.9 } } })
+	local top = alive(k, b, { from = if stomp then h else go + 0.1, out = { off, back }, wind = if stomp then nil else { { go + 0.25, h - 0.12, -0.3 }, { h, h + 0.6, 0.9 } } })
 	if stomp then
 		if k.kind == "hoof" then
 			k:rear(go + 0.05, h - 0.24, h, 0.34)
@@ -782,7 +792,7 @@ end
 local function howl(k: any, b: any): any
 	local t = Craft.notice(k)
 	k.aslant = true
-	local go = near(k, t, 0.3, 0.9)
+	local go = near(k, t, 0.3, if k.big then 4 else 2.6) -- лежит с головой на лапах: ей нужно место перед огнём
 	k.again = true
 	local brief = k.tight == true -- времени мало: взял ноту и сразу главную, без средней
 	local note = if brief then { go + 0.6, go + 1.75 } else { go + 0.6, go + 1.75, go + 2.95 }
@@ -804,10 +814,12 @@ local function howl(k: any, b: any): any
 		b:spray(q + 0.2, q + long[i], 0.12, V3(0, 5 + 2 * i, k:at(0, 0, 0).Z), 3, "spark", { speed = 14, spread = 30, gravity = -4, life = 1.2 })
 	end
 	local up = max(rest + 1, k.long - (if brief then 2.4 else 1.7))
+	local right = k.info.spot.RightVector.Z
+	local seen = if abs(right) < 0.2 then k.dir elseif right > 0 then -1 else 1 -- вбок к калитке: морду видно
 	k:lie(rest, rest + 0.6, up, up + 0.9)
-	k:pose(rest, rest + 0.6, up, up + 0.9, { lift = k:low(), neck = 0.05, tilt = 0.12 * k.dir })
-	k:pose(rest + 0.7, rest + 1, up - 0.2, up, { shut = 0.9, ears = 0.2 })
-	k:look(rest + 0.2, "owner", 0.7)
+	k:pose(rest, rest + 0.6, up, up + 0.9, { lift = k:low(), neck = -0.85, head = 0.4, look = 0.22 * seen, tilt = 0.08 * seen })
+	k:pose(rest + 0.7, rest + 1, up - 0.2, up, { shut = 0.75, ears = 0.2 }) -- голова на лапах, щурится на огонь
+	k:look(rest - 0.1, "", 0)
 	for _, l in k.legs do -- встаёт на своих лапах, не переставляя их
 		local function home(now: number): Vector3
 			return k:home(l, now)
@@ -820,7 +832,7 @@ end
 -- Шутка: уголёк сел на макушку, дымится. Чем это пахнет? Принюхался слева, справа... и дошло.
 local function smell(k: any, b: any): any
 	local t = 0.6 * Craft.notice(k)
-	local go = near(k, t, 0.15, 0.8)
+	local go = near(k, t, 0.15, 1.7)
 	local h = go + 0.35
 	local sit = h + 0.75
 	local oh = sit + 1.7
