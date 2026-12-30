@@ -10,20 +10,20 @@ local sin, cos, exp, abs, min, max, clamp, PI, TAU = math.sin, math.cos, math.ex
 
 export type Act = "stand" | "notice" | "run" | "caught" | "sit"
 -- cad: во сколько раз чаще шаг. lift: подъём ступни. roll: крен вразвалку. toe: от щиколотки до носка, за него держится перекат. g: тяжесть.
--- limp: на сколько выше левая нога. splay: разворот носков. wag: размах вещи сзади. sit: ступни у сидящего (вынос вперёд, на сколько задран носок).
-type Shoe = { cad: number, lift: number, roll: number, toe: number, heel: number, g: number, limp: number, splay: number, glide: boolean, wag: number, sit: { number } }
+-- limp: на сколько выше левая нога. splay: разворот носков. wag: размах вещи сзади. tall: на сколько выше корпус над высокой обувью. sit: ступни у сидящего (вынос вперёд, на сколько задран носок).
+type Shoe = { cad: number, lift: number, roll: number, toe: number, heel: number, g: number, limp: number, splay: number, glide: boolean, wag: number, tall: number, sit: { number } }
 local function shoe(t: { [string]: any }): Shoe
-	return { cad = t.cad or 1, lift = t.lift or 0.6, roll = t.roll or 0.2, toe = t.toe or 1.6, heel = t.heel or 0.8, g = t.g or 55, limp = t.limp or 0, splay = t.splay or 0, glide = t.glide == true, wag = t.wag or 1, sit = t.sit or { 2.1, 1.05 } }
+	return { cad = t.cad or 1, lift = t.lift or 0.6, roll = t.roll or 0.2, toe = t.toe or 1.6, heel = t.heel or 0.8, g = t.g or 55, limp = t.limp or 0, splay = t.splay or 0, glide = t.glide == true, wag = t.wag or 1, tall = t.tall or 0, sit = t.sit or { 2.5, 0.85 } }
 end
 local SHOES: { [string]: Shoe } = {
-	snow = shoe({ glide = true, toe = 2.5, heel = 1.3, lift = 0.35, splay = -0.23, sit = { 2.0, 0.62 } }), -- в покое плуг: носки вместе
-	pine = shoe({ cad = 0.9, lift = 0.75, roll = 0.24, toe = 1.65, wag = 0.5, sit = { 2.5, 0.95 } }), -- сапоги велики, топает высоко
-	crystal = shoe({ limp = 0.2, lift = 0.5 }), -- одна нога на каблуке
-	desert = shoe({ cad = 0.92, lift = 0.32, roll = 0.26, sit = { 2.55, 0.95 } }), -- бинты не гнутся, шаркает и валится с боку на бок
-	candy = shoe({ lift = 0.6, roll = 0.22, toe = 1.9, heel = 1.4, sit = { 2.95, 0.7 } }),
+	snow = shoe({ glide = true, toe = 2.5, heel = 1.3, lift = 0.35, splay = -0.23, sit = { 2.35, 0.45 } }), -- в покое плуг: носки вместе
+	pine = shoe({ cad = 0.9, lift = 0.75, roll = 0.24, toe = 1.65, wag = 0.5, sit = { 2.75, 0.85 } }), -- сапоги велики, топает высоко
+	crystal = shoe({ limp = 0.2, lift = 0.5, sit = { 2.65, 0.8 } }), -- одна нога на каблуке
+	desert = shoe({ cad = 0.92, lift = 0.32, roll = 0.26, tall = 0.32, sit = { 2.95, 0.8 } }), -- бинты не гнутся, шаркает и валится с боку на бок
+	candy = shoe({ lift = 0.6, roll = 0.22, toe = 1.9, heel = 1.4, tall = 0.3, sit = { 3.15, 0.3 } }), -- пончик широкий, остаётся под бантом
 	lava = shoe({ cad = 1.2, lift = 0.85, roll = 0.17 }), -- жжётся: чаще и выше
-	shroom = shoe({ cad = 0.92, lift = 1.05, toe = 2.5, splay = 0.12, sit = { 2.2, 0.8 } }), -- ласту надо поднять целиком
-	space = shoe({ cad = 0.85, lift = 0.8, toe = 1.7, heel = 0.95, g = 30, wag = 0.4, sit = { 2.95, 0.7 } }), -- висит в прыжке
+	shroom = shoe({ cad = 0.92, lift = 1.05, toe = 2.5, splay = 0.12, sit = { 2.6, 0.6 } }), -- ласту надо поднять целиком
+	space = shoe({ cad = 0.85, lift = 0.8, toe = 1.7, heel = 0.95, g = 30, wag = 0.4, sit = { 1.6, 0 } }), -- висит в прыжке; сидя сапоги плашмя под кольцом
 }
 local HIP, ANKLE, LIFT, GRIP = V(0.95, 2.3, 0), V(1.15, 0.55, 0), 1.75, V(0, 7.6, 0)
 local SIDE = { -1, 1 } -- левая нога зверя слева по ходу: -X
@@ -137,7 +137,7 @@ function Lucky.run(self: Egg, dt: number, root: CFrame, yaw: number): (number, n
 	end
 	-- Опора посередине между серединами опорных фаз; крен в сторону опорной ноги, там же корпус выше всего.
 	local w = cos((self.phase - duty / 2) * TAU)
-	return -0.42 * w, -0.06 + 0.2 * w * w, k.roll * w, -0.1 - 0.012 * speed
+	return -0.42 * w, 0.14 + k.tall + 0.12 * w * w, k.roll * w, -0.1 - 0.012 * speed
 end
 
 -- Заметило: макушка подскочила, замерло, присело, прыгнуло. Полёт честный: по скорости толчка и тяжести.
@@ -150,7 +150,7 @@ function Lucky.notice(self: Egg, dt: number, root: CFrame, yaw: number): (number
 	if t < 0.16 then
 		return 0, 0.1, 0, 0.12
 	elseif t < 0.44 then
-		return 0, -0.6, 0, -0.12
+		return 0, -0.45, 0, -0.12
 	elseif self.leap == 0 then
 		self.leap = 1
 	end
@@ -201,11 +201,11 @@ function Lucky.tick(self: Egg, dt: number, root: CFrame)
 			local start = 0.12 + (i - 1) * 0.2
 			if f.mode == "free" or f.mode == "down" and t >= start and t - dt < start then -- из рук ноги идут вперёд сразу
 				f.pitch = if f.mode == "free" then f.droop.x else f.pitch
-				self:lift(i, root * V(SIDE[i] * ANKLE.X, 0, -k.sit[1]), 0.26, 0.35)
+				self:lift(i, root * V(SIDE[i] * ANKLE.X, 0, -k.sit[1]), 0.26, 0.2)
 			end
 		end
-		gy = if t < 0.42 then -0.45 * ease(t / 0.42) else -LIFT
-		gz, gpitch = if t < 0.62 then 0.12 else 0, if t < 0.5 then 0.1 elseif t < 0.8 then 0.2 else 0
+		gy = if t < 0.52 then 0.18 * ease(t / 0.2) else -LIFT
+		gz, gpitch = if t < 0.62 then 0.12 else 0, if k.sit[2] == 0 then 0 elseif t < 0.5 then 0.1 elseif t < 0.8 then 0.2 else 0
 		gx = if t < 0.36 then 0.25 * -SIDE[if t < 0.3 then 1 else 2] else 0
 	end
 
@@ -232,7 +232,7 @@ function Lucky.tick(self: Egg, dt: number, root: CFrame)
 			end
 		end
 	elseif not held then
-		local soft = if now == "sit" and self.t > 0.42 then 2.1 else 2.9
+		local soft = if now == "sit" and self.t > 0.52 then 2.1 else 2.9
 		pull(self.y, gy, soft, 0.5, dt)
 		if now == "sit" and self.y.x < -LIFT then -- пол: яйцо твёрдое, отскакивает немного
 			self.y.x = -LIFT
@@ -304,7 +304,7 @@ function Lucky.tick(self: Egg, dt: number, root: CFrame)
 		local foot: CFrame
 		if f.mode == "free" then
 			-- Висит на бедре: hang вперёд-назад, side вбок, носок обвисает.
-			local long = LONG * (if held then 1.06 else 1)
+			local long = LONG * (if held then 1.06 + 0.6 * k.tall else 1)
 			local base = body.Rotation * ANG(f.hang.x, 0, f.side.x)
 			local ankle = hip + base * (V(s * (ANKLE.X - HIP.X), ANKLE.Y - HIP.Y, 0) * (long / LONG))
 			foot = CF(ankle) * base * ANG(f.droop.x, 0, 0)
@@ -331,7 +331,7 @@ function Lucky.tick(self: Egg, dt: number, root: CFrame)
 				lift = clamp(0.75 - k.toe * sin(max(0, -f.pitch)), 0, f.high) * sin(min(u, 1) * PI)
 			elseif now == "sit" then -- сидит: пятка у яйца, носок вверх, иногда шевелит
 				local u = ease((self.t - 0.62 - 0.08 * i) / 0.4)
-				f.pitch = k.sit[2] * u + 0.07 * u * sin(self.t * 5 + i * 1.8)
+				f.pitch = k.sit[2] * u + 0.1 * k.sit[2] * u * sin(self.t * 5 + i * 1.8)
 				lift = ANKLE.Y * (cos(f.pitch) - 1) + k.heel * sin(max(0, f.pitch))
 			elseif now ~= "run" and f.pitch ~= 0 then
 				f.pitch *= exp(-dt * 16)

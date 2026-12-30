@@ -41,7 +41,7 @@ local function play(world, act, see)
 end
 
 if (...) == "film" then
-	local COUNT = 8
+	local COUNT = tonumber((select(2, ...))) or 8 -- второе слово: сколько кадров в действии
 	for _, world in ORDER do
 		for _, act in ACTS do
 			if act == "nest" then continue end

@@ -101,7 +101,10 @@ def egg_lucky_desert(m):
 @lucky()
 def egg_lucky_candy(m):
     """В тапках-пончиках."""
-    base(m, E.egg_candy); C = ('Gold', 'Teal', 'Snow', 'Red', 'Lime')
+    base(m, E.egg_candy)
+    for t in m.t:     # хвосты банта короче: сидя пончики встают под ними
+        if t[3] == 'bow' and t[1][:, 2].mean() < LIFT + 1.75: t[1] = t[1].copy(); z = t[1][:, 2]; t[1][:, 2] = np.where(z < LIFT + 1.9, LIFT + 1.9 - (LIFT + 1.9 - z) * .4, z)
+    C = ('Gold', 'Teal', 'Snow', 'Red', 'Lime')
     for s in (1, -1):
         leg(m, s, False, 6); a, b_ = A(s * HIP[0], 0, HIP[2] - .35), A(s * ANKLE[0], 0, .5); b = 'Foot' + side_(s); o = A(s * 1.4, -.2, .5)
         for i in range(4): m.cyl(a + (b_ - a) * i / 4, a + (b_ - a) * (i + 1) / 4, .4, .4, ('Snow', 'Red')[i % 2], 6, bone='Leg' + side_(s))
