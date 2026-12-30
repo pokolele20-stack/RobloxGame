@@ -337,6 +337,7 @@ end
 
 return {
 	fence = Bow.hurry(function(k: any): any
+		Acts.aloft(k)
 		local o = fence(k)
 		local kind = k.kind
 		if not o.flank and not k.big then

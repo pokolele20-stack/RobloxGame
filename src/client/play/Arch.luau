@@ -1,6 +1,8 @@
 --!strict
 -- Арка-ладошки: две мохнатые руки над дорожкой. Прыгает под ними, шлёпают по макушке на лету; кто не прыгун, того гладят и чешут за ушами;
 -- выросшему протягивают ладони, и он бьёт «дай пять»; пришёл сбоку, толкнул столб, и на голову съехал снег.
+local Make = require(script.Parent.Parent.Make)
+local Rig = require(script.Parent.Parent.Rig)
 local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
 local Acts = require(script.Parent.Acts)
@@ -20,7 +22,7 @@ local function arch(k: any): any
 	local e = if flank then (if p.X > 0 then 1 else -1) else (if p.Z > 0 then 1 else -1)
 	local out = own:VectorToWorldSpace(if flank then V3(e, 0, 0) else V3(0, 0, e))
 	local side = own:VectorToWorldSpace(V3(1, 0, 0))
-	local o: any = { c = k:at(0, 0, 0), e = e, flank = flank, out = out, side = side, yaw = Kit.face(-out), own = own, kicks = { {}, {} }, holds = { {}, {} } }
+	local o: any = { c = k:at(0, 0, 0), e = e, lane = if flank then 0 else clamp(0.5 * p.X, -2.8, 2.8), flank = flank, out = out, side = side, yaw = Kit.face(-out), own = own, kicks = { {}, {} }, holds = { {}, {} } }
 	k.floor = function(): number
 		return 0
 	end
@@ -201,64 +203,141 @@ local function applause(o: any, from: number, to: number)
 	end
 end
 
--- Гладят по голове по очереди, потом чешут за ушами с двух сторон. Зверь тает: глаза закрыл, голову подставил, лапа стучит.
-local function pat(k: any): any?
-	local o = arch(k)
-	local h, d = k.h, k.dir
-	local tool = if k:has("brow") then "brow" else "nose"
-	local tip = k:tip(tool)
-	local horn = if k.s == "frost_narwhal" then (if k.big then 6 else 3.2) else 0 -- гладят лоб, а не кончик рога
-	local p = o.c + o.out * (1.2 - tip.Z - horn)
-	if not Acts.near(k, p.X, p.Z, 3) or not Acts.open(k, p, p, o.yaw) or p.Magnitude / k.body.speed > 1.5 then
-		return nil
+-- Макушка сейчас, в осях вещи: с наклоном, а не как в покое.
+local function skull(k: any): { any }
+	if k.s == "frost_narwhal" then -- «макушка» у него кончик рога, гладят лоб за рогом
+		return { "Head", V3(0, 2.2, -1) * k.rig.scale }
 	end
-	k:look(0, "thing", 0.9)
-	k:pose(0.05, 0.3, 0.5, 0.8, { neck = 0.14, ears = 0.5, tail = 0.4 })
-	local ready = Acts.walk(k, 0.1, p.X, p.Z, 1.6, 0.6, o.yaw)
-	k:look(ready - 0.2, "", 0)
-	local on = Acts.on(k, tool)
-	local function head(now: number): Vector3
-		local q = o.own:PointToObjectSpace(on(now))
-		return if horn > 0 then V3(q.X, o.top(q.X, q.Z + o.e * horn, 1.2) - 0.2, q.Z + o.e * horn) else q
+	return Touch.crown(k)
+end
+local function crownOf(k: any): (number) -> Vector3
+	local crown = skull(k)
+	return function(): Vector3
+		return (Touch.bone(k, crown[1]) * CF(crown[2])).Position
 	end
-	local first = max(0.75, ready + 0.1)
-	local beat, n = 0.4, 4
-	for i = 1, n do
-		local at = first + beat * (i - 1)
-		local i1 = if (i % 2 == 1) == (d > 0) then 1 else 2
-		local s = if i1 == 1 then 1 else -1
-		o.reach(i1, at - (if i == 1 then 0.45 else 0.3), at, at + 0.1, at + 0.42, function(now: number): Vector3
-			local q = head(now)
-			local y = o.top(q.X + s * 0.6, q.Z, 1.1)
-			return V3(q.X + s * 0.5, max(y, q.Y - 0.5) + 0.12 + 2.6 * clamp((at - now) / 0.26, 0, 1) ^ 2, q.Z)
-		end)
-		Touch.sound(k, at, "voice", 0.9 + 0.08 * i, 0.6)
-		k:cue(at, "tok", 0.5)
-		k:pose(at - 0.02, at + 0.07, at + 0.1, at + 0.32, { neck = -0.16, lift = -0.025, ears = -0.5, shut = 0.6, tilt = 0.12 * s })
-		Touch.burst(k, at, on, "snow", 2, 0.8)
-	end
-	-- За ушами.
-	local a = first + beat * n + 0.05
-	local z = max(a + 1.1, k.full - 1.35)
-	local half = 0
+end
+-- Ладонь i шлёпает по голове в at. head(t): где голова в осях вещи.
+local function stroke(k: any, o: any, head: (number) -> Vector3, i: number, at: number, early: number)
+	local s = if i == 1 then 1 else -1
+	o.reach(i, at - early, at, at + 0.1, at + 0.42, function(now: number): Vector3
+		local q = head(now)
+		local y = o.top(q.X + s * 0.6, q.Z, 1.1)
+		return V3(q.X + s * 0.5, max(y, q.Y - 0.5) + 0.12 + 2.6 * clamp((at - now) / 0.26, 0, 1) ^ 2, q.Z)
+	end)
+	k:cue(at, "tok", 0.5)
+	k:pose(at - 0.02, at + 0.07, at + 0.1, at + 0.32, { neck = -0.16, lift = -0.025, ears = -0.5, shut = 0.6, tilt = 0.12 * s })
+	Touch.burst(k, at, function(now: number): Vector3
+		return k.thing * head(now)
+	end, "snow", 2, 0.8)
+end
+-- Чешут за ушами с двух сторон с a по z.
+local function scratch(k: any, o: any, head: (number) -> Vector3, a: number, z: number)
+	local h = k.h
+	local half = clamp(0.1 * h, 0.7, 2.4)
 	for i, s in { 1, -1 } do
 		o.reach(i, a - 0.4, a, z, z + 0.35, function(now: number): Vector3
 			local q = head(now)
-			if half == 0 then
-				half = clamp(0.1 * h, 0.7, 2.4)
-			end
 			local rub = 24 * now + (if i == 1 then 0 else 2)
-			return V3(q.X + s * (half + 0.12 * sin(rub)), q.Y - 0.05 * h + 0.35 * cos(rub), q.Z + 0.1 * h + 0.3 * sin(rub))
+			return V3(q.X + s * (half + 0.12 * sin(rub)), q.Y - 0.05 * h + 0.35 * cos(rub), q.Z + 0.1 * h * o.e + 0.3 * sin(rub))
 		end)
 	end
 	Touch.sound(k, a, "voice", 0.7, 0.6)
-	k:pose(a, a + 0.3, z - 0.1, z + 0.2, { shut = 1, jaw = -0.4, ears = -0.9, neck = -0.1, lift = -0.05, tail = 0.9, tilt = 0.18 * d })
+	k:pose(a, a + 0.3, z - 0.1, z + 0.2, { shut = 1, jaw = -0.4, ears = -0.9, neck = -0.1, lift = -0.05, tail = 0.9, tilt = 0.18 * k.dir })
 	k:curve(a, z + 0.2, "roll", function(now: number): number
 		return 0.05 * sin(5.2 * (now - a)) * hill(now, a, a + 0.3, z - 0.1, z + 0.2)
 	end)
 	k:curve(a, z + 0.2, "neck", function(now: number): number
 		return 0.05 * sin(24 * now) * hill(now, a, a + 0.3, z - 0.1, z + 0.2)
 	end)
+end
+-- Снежный ком с ладони: лежит на ней с at, в drop соскользнул, в on накрыл голову, в out голова вынырнула (на макушке шапка), в off шапку смахнули.
+local function lump(k: any, at: number, drop: number, on: number, out: number, off: number, size: number, hand: (number) -> Vector3, away: Vector3)
+	local balls: { Part } = {}
+	local crown = skull(k)
+	local bone = k.rig.index[crown[1]]
+	local gone: Vector3? = nil
+	local function drops()
+		for _, p in balls do
+			p:Destroy()
+		end
+		table.clear(balls)
+	end
+	local before, leave = k.each, k.leave
+	k.each = function(t: number)
+		if before then
+			before(t)
+		end
+		if t < at or t > off + 0.8 then
+			drops()
+			return
+		end
+		if #balls == 0 then
+			for i = 1, 4 do
+				table.insert(balls, Make.part(Vector3.one, CFrame.identity, Color3.fromHex(if i == 1 then "FFFFFF" else "EEF6FF"), Rig.root, nil, Enum.PartType.Ball))
+			end
+		end
+		local base = k.info.pet.act.base * k.info.spot
+		local head = k.rig.nodes[bone].world * (crown[2] :: Vector3)
+		local r, place = size * ease((t - at) / 0.35), Vector3.zero
+		if t < drop then
+			place = base * (hand(t) + V3(0, size * 0.8, 0))
+		elseif t < on then
+			local u = (t - drop) / (on - drop)
+			local a, b = base * (hand(drop) + V3(0, size * 0.8, 0)), head + V3(0, size * 0.1, 0)
+			place = V3(a.X + (b.X - a.X) * u, a.Y + (b.Y - a.Y) * u * u, a.Z + (b.Z - a.Z) * u)
+		else
+			local melt = ease((t - out) / 0.12)
+			r = size * (1 + 0.18 * exp(-9 * (t - on)) * sin(22 * (t - on))) * (1 - 0.5 * melt)
+			place = head + V3(0, size * (0.1 + 0.32 * melt), 0)
+			if t > off then
+				gone = gone or place
+				local u = t - off
+				local fly = base:VectorToWorldSpace(away)
+				place = (gone :: Vector3) + fly * (9 * u) + V3(0, 6 * u - 0.5 * Kit.G * u * u, 0)
+				r *= clamp(1 - u / 0.7, 0.05, 1)
+			end
+		end
+		for i, p in balls do -- один большой и три комка по бокам: ком, а не мяч
+			local a = 2.1 * i
+			p.Size = Vector3.one * (2 * r * (if i == 1 then 1 else 0.62))
+			p.CFrame = CF(place + (if i == 1 then Vector3.zero else V3(cos(a), 0.25 * sin(3 * a), sin(a)) * (0.55 * r)))
+		end
+	end
+	k.leave = function()
+		if leave then
+			leave()
+		end
+		drops()
+	end
+end
+
+-- Гладят по голове по очереди, потом чешут за ушами с двух сторон. Зверь тает: глаза закрыл, голову подставил, лапа стучит.
+local function pat(k: any): any?
+	local o = arch(k)
+	local h, d = k.h, k.dir
+	local tool = if k:has("brow") then "brow" else "nose"
+	local tip = k:tip(tool)
+	local horn = if k.s == "frost_narwhal" then (if k.big then 6 else 4) else 0 -- гладят лоб, а не кончик рога
+	local p = o.c + o.side * (0.5 * o.lane) + o.out * (1.2 - tip.Z - horn) -- не к самой середине: руки дотянутся, а идти вдвое ближе
+	if not Acts.near(k, p.X, p.Z, if horn > 0 then 2.2 else 2.7) or not Acts.open(k, p, p, o.yaw) or p.Magnitude / k.body.speed > 1.5 then
+		return nil
+	end
+	k:look(0, "thing", 0.9)
+	k:pose(0.05, 0.3, 0.5, 0.8, { neck = 0.14, ears = 0.5, tail = 0.4 })
+	local ready = Acts.walk(k, 0.1, p.X, p.Z, 1.6, 0.6, o.yaw)
+	k:look(ready - 0.2, "", 0)
+	local head = crownOf(k)
+	local first = max(0.75, ready + 0.1)
+	local beat, n = 0.4, 4
+	for i = 1, n do
+		local at = first + beat * (i - 1)
+		stroke(k, o, head, if (i % 2 == 1) == (d > 0) then 1 else 2, at, if i == 1 then 0.45 else 0.3)
+		Touch.sound(k, at, "voice", 0.9 + 0.08 * i, 0.6)
+	end
+	-- За ушами.
+	local a = first + beat * n + 0.05
+	local z = max(a + 1.1, k.full - 1.35)
+	scratch(k, o, head, a, z)
 	local leg = k.legs[#k.legs]
 	if leg and not k.air and #k.legs >= 4 then -- задняя лапа чешет воздух
 		local pts, q = {}, a + 0.35
@@ -287,7 +366,7 @@ local function ten(k: any): any?
 	local o = arch(k)
 	local h, d = k.h, k.dir
 	local y = clamp(0.6 * h, 7.5, 13.5)
-	local by = o.c + o.out * (0.8 * k.body.nose + 3)
+	local by = o.c + o.side * o.lane + o.out * (0.8 * k.body.nose + 3)
 	if not Acts.near(k, by.X, by.Z, 3.4) or by.Magnitude / k.body.speed > 1.4 then
 		return nil
 	end
@@ -295,22 +374,37 @@ local function ten(k: any): any?
 	k:look(0, "thing", 0.9)
 	local on = 0.05
 	local back = by.Magnitude / (k.body.speed * 0.6) * 1.25 -- дорога домой
-	local n, step = if k.fan then 7 else 3, 1.3
-	for i = 1, n do
-		if i > 1 and on + step + max(0.8, back) > k.full + (if i == 2 then 0.8 else 0) then
-			break
-		end
-		local s = (if i % 2 == 1 then d else -d) -- какой рукой бьёт: своя правая в осях сцены
+	local n, step = 3, 1.3
+	local trick = how == "paw" and k.full - back > 4.4 -- руки хитрят: убирают ладонь, и лапа бьёт воздух
+	if trick then
+		n = if k.s == "yeti_king" then 3 else 2
+	end
+	local miss = 0
+	-- «Дай пять» в подставленную ладонь; dodge: ладонь убрали под самым носом.
+	local function five(from: number, s: number, power: number, dodge: boolean?, first: boolean?): number
 		k.dir = s
-		-- Ладонь подставляют под ту лапу, которой он бьёт: сам стоит посередине и не ходит туда-сюда.
+		-- Ладонь подставляют под ту лапу, которой он бьёт: сам стоит на месте и не ходит туда-сюда.
 		local wide = if how == "paw" then abs(k:front(s).a.X) * 0.8 else 0.7
 		local reach = clamp(wide, 0.6, 3.6)
 		k.beside = if how == "paw" and wide > reach then (reach - wide) / h else nil -- широкий йети бьёт чуть внутрь
 		local x = o.own:VectorToObjectSpace(CFrame.Angles(0, o.yaw, 0) * V3(s * reach, 0, 0)).X
 		local i1 = if x > 0 then 1 else 2
-		local palm = V3(x, y, o.e * 3)
-		local power = min(1, 0.3 + 0.25 * i)
-		local at = (Acts.strike(k, on, k.thing * palm, o.yaw, 13, power, how))
+		local palm = V3(o.lane + x, y, o.e * 3)
+		local at = (Acts.strike(k, from, k.thing * palm, o.yaw, 13, power, how))
+		k.beside = nil
+		if dodge then
+			o.reach(i1, at - 0.75, at - 0.45, at - 0.17, at - 0.03, function(): Vector3
+				return palm
+			end)
+			k:cue(at, "gust", 0.6)
+			return at
+		end
+		if first then -- «ну, давай!»: манит
+			o.reach(i1, 0.15, 0.45, at - 0.3, at - 0.1, function(now: number): Vector3
+				return palm + V3(0, 0.7 * sin(17 * now), o.e * 0.5 * cos(17 * now))
+			end)
+			k:cue(0.35, "tok", 0.4)
+		end
 		o.reach(i1, at - 0.6, at - 0.25, at + 0.05, at + 0.6, function(now: number): Vector3
 			return palm - V3(0, 0, o.e * 0.9 * clamp((at - now) / 0.12, 0, 1))
 		end)
@@ -318,12 +412,68 @@ local function ten(k: any): any?
 		k:cue(at, "peck", 0.5 + 0.4 * power)
 		Touch.sound(k, at, "voice", 1.25 - 0.3 * power, 0.5 + 0.5 * power)
 		Touch.burst(k, at, k.thing * palm, "spark", math.round(4 + 8 * power), 1.2)
-		shower(k, o, at + 0.15, o.c + V3(0, 13, 0) + o.out, 1 + i)
-		o.body.lean(at, -o.out, 0.012 * i, 9, 3)
+		shower(k, o, at + 0.15, o.c + V3(0, 13, 0) + o.out, math.round(1 + 3 * power))
+		o.body.lean(at, -o.out, 0.045 * power, 9, 3)
+		return at
+	end
+	for i = 1, n do
+		if i > 1 and not trick and on + step + max(0.8, back) > k.full + (if i == 2 then 0.8 else 0) then
+			break
+		end
+		local dodge = trick and i == n
+		local at = five(on, if i % 2 == 1 then d else -d, min(if k.s == "void_tarasque" then 0.7 else 1, if trick then 0.25 + 0.4 * i else 0.3 + 0.25 * i), dodge, i == 1)
+		if dodge then
+			miss = at
+			break
+		end
 		step = if i == 1 then 1.05 else at + 0.22 - on
 		on = at + 0.22
 	end
+	local s = k.dir
 	k.dir, k.beside = d, nil
+	if miss > 0 then
+		local yeti = k.s == "yeti_king"
+		local head = crownOf(k)
+		-- Лапа ушла в пустоту, корпус за ней.
+		local save = miss + 0.34
+		k:look(miss - 0.05, "", 0)
+		k:pose(miss - 0.04, miss + 0.2, save + 0.08, save + 0.5, { pitch = if yeti then -0.2 else -0.12, slide = -0.05, neck = -0.2, head = 0.15, roll = -0.1 * s, ears = 1, jaw = -0.5, flash = 0.6, tail = 0.9, arms = 0.8 })
+		Touch.sound(k, miss + 0.12, "voice", 1.35, 0.7)
+		local soft
+		if yeti then -- поймали за плечи, поставили ровно
+			for i, q in { 1, -1 } do
+				o.reach(i, miss + 0.02, save, save + 0.65, save + 1.05, function(now: number): Vector3
+					local c = o.own:PointToObjectSpace(k.path(now).at.Position)
+					local x, z = c.X + q * min(0.6 * k.body.w, 4.2), c.Z - o.e * 0.6 * k.body.nose
+					return V3(x, o.top(x, z, 1.3) + 0.1, z)
+				end)
+			end
+			k:cue(save, "thud", 0.6)
+			Touch.sound(k, save, "thud", 1.1, 0.7)
+			k:pose(save + 0.12, save + 0.45, save + 0.55, save + 0.85, { pitch = 0.07, slide = 0.03, neck = 0.08, ears = -0.6 })
+			soft = save + 0.95
+		else -- обиделся: отвернулся, глаза щёлкой
+			k:pose(save + 0.12, save + 0.4, save + 0.8, save + 1.2, { look = -0.55 * s, chestY = -0.12 * s, neck = 0.22, head = -0.1, shut = 0.6, ears = -1, tail = -0.4, jaw = 0.1 })
+			soft = save + 0.85
+		end
+		for i = 0, 2 do
+			stroke(k, o, head, if (i % 2 == 0) == (d > 0) then 1 else 2, soft + 0.38 * i, 0.38)
+			Touch.sound(k, soft + 0.38 * i, "voice", 0.85 + 0.06 * i, 0.5)
+		end
+		local a = soft + 0.38 * 3 + 0.05
+		local z = k.full - 0.35 - max(0.8, back)
+		if z - a > 2.2 then -- времени вдоволь (главная сцена йети): почесали, и честное «дай пять» на прощание
+			scratch(k, o, head, a, a + 0.8)
+			five(a + 1, d, 1)
+			a = z
+		elseif z - a > 0.7 then
+			scratch(k, o, head, a, z)
+			a = z
+		end
+		applause(o, a + 0.4, k.full + 0.1)
+		k:finish(a + 0.1)
+		return Bow.done(k)
+	end
 	-- Обе руки трясут ладонями: ух, силён! Потом хлопают.
 	for i, s in { 1, -1 } do
 		o.reach(i, on, on + 0.25, on + 0.75, on + 1.05, function(now: number): Vector3
@@ -354,24 +504,51 @@ local function knock(k: any): any?
 	local on = Acts.trio(k, goal, o.yaw, 13, if foot then "paw" else nil, loud, function(i: number, at: number, power: number)
 		k:cue(at, "peck", 0.3 + 0.4 * power)
 		Touch.sound(k, at, "thud", 1.2 - 0.3 * power, 0.4 + 0.4 * power)
-		o.body.lean(at, -o.out, 0.02 + 0.035 * power, 10, 3)
-		o.clap(at + 0.3, 0.3 * i)
+		o.body.lean(at, -o.out, 0.035 + 0.05 * power, 11, 3)
+		for j, q in { 1, -1 } do -- арка вздрогнула, пальцы сжались
+			o.reach(j, at, at + 0.07, at + 0.16 + 0.12 * power, at + 0.5, function(now: number): Vector3
+				return V3(q * (2.1 + 0.15 * sin(50 * now)), 14 - 0.5 * power, 0)
+			end)
+			o.kick(j, at + 0.2, V3(q * 0.4, 0.6, 0) * power)
+		end
+		Touch.sound(k, at + 0.08, "voice", 1.4 - 0.25 * power, 0.4 + 0.3 * power)
 		Touch.burst(k, at, goal, "snow", math.round(2 + 5 * power), 1)
 	end, foot)
 	local s = k:last()
 	local crown = V3(s[2], k:tip("nose").Y + 0.25 * h, s[3]) - o.out * (0.7 * k.body.nose)
-	k:look(on + 0.15, "", 0)
-	k:pose(on + 0.12, on + 0.3, on + 0.6, on + 0.75, { neck = 0.3, head = 0.2, ears = 0.6, tilt = 0.15 * k.dir }) -- что там наверху?
-	local fall = on + 0.72
-	for i = 0, 3 do
-		Touch.burst(k, fall - 0.35 + 0.06 * i, crown + V3(0, 5 - 1.4 * i, 0), "snow", 6, 1.4)
-	end
+	k:look(on + 0.1, "", 0)
+	k:pose(on + 0.08, on + 0.26, on + 0.5, on + 0.62, { neck = 0.3, head = 0.2, ears = 0.6, tilt = 0.15 * k.dir }) -- что там наверху?
+	-- Ближняя рука выносит над головой ком и роняет.
+	local own = o.own:PointToObjectSpace(crown)
+	local near = if own.X > 0 then 1 else 2
+	local sign = if near == 1 then 1 else -1
+	local size = clamp(0.2 * h, 1.15, 3)
+	local over = V3(clamp(own.X, -10, 10), max(13.6, own.Y + 2.6 + size), clamp(own.Z, -6, 6))
+	local drop = on + 0.4
+	local fall = drop + max(0.2, sqrt(2 * (over.Y - own.Y) / Kit.G))
+	o.reach(near, on - 0.05, on + 0.3, drop + 0.05, drop + 0.4, function(now: number): Vector3
+		return over + V3(0, -1.2 * ease((now - drop) / 0.12), 0)
+	end)
+	local out = fall + 0.42
+	local wipe = out + 0.55
+	lump(k, on, drop, fall, out, wipe, size, function(): Vector3
+		return k.thing * over
+	end, o.side * sign)
+	local live = crownOf(k)
+	o.reach(near, wipe - 0.45, wipe - 0.08, wipe + 0.12, wipe + 0.5, function(now: number): Vector3
+		local q = live(now) + V3(0, 0.35 * size, 0)
+		local back = V3(sign * ELBOW.X, ELBOW.Y, 0) - q -- смахивает кончиками пальцев, а не накрывает ладонью
+		return q + back.Unit * min(2.6, 0.4 * back.Magnitude) - V3(0, 0, clamp((now - wipe) * 14, -1, 2) * o.e)
+	end)
+	Touch.burst(k, fall, crown, "snow", 8, 1.4)
+	Touch.burst(k, out, crown, "snow", 8, 1.2)
+	Touch.burst(k, wipe, crown, "snow", 5, 1)
 	k:cue(fall, "toss", 0.6)
 	Touch.sound(k, fall, "thud", 0.8, 1)
 	k:snow(fall + 0.05, V3(crown.X, 0.1, crown.Z), 2, 0.8)
-	k:pose(fall - 0.02, fall + 0.08, fall + 0.3, fall + 0.5, { neck = -0.35, lift = -0.08, ears = -1, shut = 1, tail = -0.4 }) -- плюх
-	local shake = fall + 0.42
-	local calm = max(shake + 0.7, k.full - 0.95)
+	k:pose(fall - 0.02, fall + 0.08, out - 0.1, out + 0.08, { neck = if k.air then -0.2 else -0.35, lift = if k.air then 0 else -0.08, ears = -1, shut = 1, tail = -0.4 }) -- плюх
+	local shake = out - 0.08 -- вынырнул и отряхивается
+	local calm = max(shake + 0.8, k.full - 0.95)
 	k:curve(shake, calm, "roll", function(now: number): number
 		return 0.13 * sin(27 * (now - shake)) * hill(now, shake, shake + 0.12, calm - 0.35, calm)
 	end)
@@ -382,7 +559,7 @@ local function knock(k: any): any?
 	for i = 0, 2 do
 		Touch.burst(k, shake + 0.12 * i, crown, "snow", 5, 1)
 	end
-	applause(o, shake + 0.1, min(calm + 0.5, k.full))
+	applause(o, wipe + 0.5, min(calm + 0.5, k.full))
 	k:finish(calm - 0.1)
 	return Bow.done(k)
 end
@@ -407,6 +584,7 @@ end
 
 return {
 	arch = Bow.hurry(function(k: any): any
+		Acts.aloft(k)
 		local o = arch(k)
 		if o.flank then
 			return knock(k) or party(k)

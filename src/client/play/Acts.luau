@@ -422,6 +422,14 @@ function Acts.strike(k: any, t: number, goal: Vector3, yaw: number, top: number,
 end
 
 -- Где сейчас точка тела в осях сцены (для клубов снега и листьев), up: на сколько выше.
+-- Парящему, у кого челюсть, плавник или хвост в игре метут снег: всю сцену держится выше на столько-то (маленький, выросший). Для вещей, у которых внизу делать нечего.
+local ALOFT = { toxic_angler = { 1.5, 2.7 }, frost_narwhal = { 0.8, 1.6 }, astral_leviathan = { 0.8, 1.6 }, candy_hippocampus = { 1.1, 0.8 }, candy_glaucus = { 0.9, 0.6 } }
+function Acts.aloft(k: any)
+	local up = ALOFT[k.s]
+	if up then
+		k:pose(0, 0.5, k.full - 0.6, k.full, { lift = (if k.big then up[2] else up[1]) / k.h })
+	end
+end
 function Acts.on(k: any, point: string, up: number?): (number) -> Vector3
 	local own = k:now(point) + V3(0, up or 0, 0)
 	return function(t: number): Vector3
