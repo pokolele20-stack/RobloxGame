@@ -546,7 +546,7 @@ end
 local function loose(m: Me, s: any, dt: number)
 	local f = m.free
 	f.v -= V3(0, 62 * dt, 0)
-	local d = Path.START_Z - f.p.Z
+	local d = Path.near(f.p)
 	local road = Path.frame(d, 0)
 	local ahead = road.LookVector
 	local along = f.v:Dot(ahead)
@@ -583,7 +583,7 @@ end
 -- Всё считается от саней: скорость теряют вместе. Сани тормозят резче, и часть их хода достаётся яйцу.
 local function under_(party: any): CFrame
 	local p = party.frame.Position
-	local road = Path.frame(Path.START_Z - p.Z - Path.fore, 0)
+	local road = Path.frame(Path.near(p) - Path.fore, 0)
 	return road * CFrame.new(road:PointToObjectSpace(p).X, 0, 0)
 end
 -- С какой скоростью бросить, чтобы упало у борта с той стороны, где камера.
@@ -2168,7 +2168,7 @@ function M.step(dt: number, s: any, party: any, free: boolean)
 		if Guard.halt then
 			Guard.halt.prize = { at = m.at, r = H } -- камера поимки держит яйцо в кадре
 		end
-		if s.d - (Path.START_Z - m.at.Z) > 90 then
+		if s.d - (Path.near(m.at)) > 90 then
 			Shell.destroy(sh)
 			m.shell, m.mode = nil, "over"
 			return

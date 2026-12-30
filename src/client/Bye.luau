@@ -31,7 +31,7 @@ local function heard(name: string, at: Vector3)
 end
 -- Дублёр прыгает с этого места в сторону side, скорость саней v.
 function Bye.throw(who: Double.Double, at: CFrame, v: number, side: number)
-	local d = Path.START_Z - at.Position.Z
+	local d = Path.near(at.Position)
 	local p = Path.frame(d, 0):PointToObjectSpace(at.Position)
 	table.insert(jumps, {
 		who = who, d = d, x = p.X, y = p.Y, x2 = side * (Balance.TRACK_HALF + 5), v = 0.55 * v, t = 0,

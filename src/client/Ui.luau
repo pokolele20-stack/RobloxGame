@@ -434,6 +434,11 @@ function Ui.scroll(parent: Instance?, pos: UDim2, size: UDim2): ScrollingFrame
 	}, parent)
 end
 
+-- Длина списка числом. Сама Roblox меряет и лучи под карточками, обрезанные рамкой: ниже последнего ряда листалось пустое место.
+function Ui.long(list: ScrollingFrame, tall: number)
+	list.AutomaticCanvasSize, list.CanvasSize = Enum.AutomaticSize.None, UDim2.fromOffset(0, tall)
+end
+
 function Ui.grid(parent: Instance, cell: UDim2, gap: number)
 	new("UIGridLayout", { CellSize = cell, CellPadding = UDim2.fromOffset(gap, gap), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Left }, parent)
 	new("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10), PaddingRight = UDim.new(0, 12) }, parent)
@@ -472,14 +477,14 @@ function Ui.fill(w: number, h: number, always: boolean?): number
 	local view = screen()
 	return if always or Ui.phone() then math.min((view.X - 24) / w, (view.Y - 12) / h) / factor() else 1
 end
--- Окно на телефоне: ширина и высота листа в его точках, увеличение и сколько слева в шапке заняли кнопки Roblox.
--- Высота не меньше 470, ширина не меньше 1000: на это рассчитаны карточки.
+-- Окно на телефоне: ширина и высота листа в его точках, увеличение и на сколько точек экрана середина ниже середины экрана.
+-- Стоит под полосой Roblox, по бокам виден лагерь. Высота листа 470, ширина до 1040: на это рассчитаны карточки.
 function Ui.room(): (number, number, number, number)
 	local view = screen()
-	local w, h = view.X - 12, view.Y - 8
-	local z = math.min(w / 1000, h / 470)
-	local bar = if Env.test then view.X * 0.27 else GuiService.TopbarInset.Min.X
-	return w / z, h / z, z / factor(), math.clamp(bar / z, 0, w / z * 0.3)
+	local bar = if Env.test then 58 else GuiService:GetGuiInset().Y
+	local h = view.Y - bar - 8
+	local z = math.min(h / 470, (view.X - 24) / 1000)
+	return math.min(1040, (view.X - 24) / z), h / z, z / factor(), (bar - 2) / 2 / factor()
 end
 -- Самая мелкая строка внутри увеличенного листа. Без k: как на всём экране.
 function Ui.least(k: number?)

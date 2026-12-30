@@ -54,6 +54,7 @@ local PairTape = require(script.Parent.PairTape)
 local Pan = require(script.Parent.Pan)
 local Rush = require(script.Parent.Rush)
 local Sway = require(script.Parent.Sway)
+local Skid = require(script.Parent.Skid)
 local Kit = require(script.Parent.IntroKit)
 local Camp = require(script.Parent.CampView)
 local IntroFall = require(script.Parent.IntroFall)
@@ -785,7 +786,7 @@ local function canBail(s: Sim.State): boolean
 	local next = Zones.list[s.zone + 1]
 	return phase == "ride" and not s.intro and not PairView.watching() and not Hop.on() and not s.swap and not Swap.on()
 		and s.d - s.from > 120 and tail <= 0 and not glide and not gate and not opening and not Arrive.on and (enterAt < 0 or clock - enterAt > 4)
-		and not (next and next.start < far) and not (s.stop and s.stop < far) and not Hills.over(s.d, far) and not Track.forkOver(s.seed, s.d, far) and not Giants.busy(2) and not Giants.shown()
+		and not (next and next.start < far) and not (s.stop and s.stop < far) and not Hills.over(s.d, far) and not Track.forkOver(s.seed, s.d, far) and not Track.turnOver(s.seed, s.d, far) and not Giants.busy(2) and not Giants.shown()
 end
 Hud.bail_ = function()
 	bail = 1.5
@@ -950,6 +951,19 @@ local function react(s: Sim.State, events: { Sim.Event })
 		elseif e.kind == "fork" then
 			Teach.done("fork")
 			Sound.play("jump", 0.7, 0.5)
+		elseif e.kind == "drift" then
+			Teach.done("turn")
+			Sound.play("lane", 0.62, 1.2)
+			Sound.play("snow_out", 0.8, 0.8)
+		elseif e.kind == "drift_out" then
+			Sound.play("boost", 1.1)
+			Fx.burst(party.frame * CFrame.new(0, 1, 5), 22, { color = Soil.color(s.d), size = 3.4, life = 0.6, speed = 32, smoke = true })
+		elseif e.kind == "scrape" then
+			local side = e.value or 1
+			Sound.play("crash", 1.25, 0.8)
+			Fx.shake(2.4)
+			party:bump(-side, 0.55)
+			Fx.burst(party.frame * CFrame.new(side * 6, 2, 0), 30, { color = Soil.color(s.d), size = 3.6, life = 0.8, speed = 36, smoke = true })
 		elseif e.kind == "swerve" then
 			PairView.swerve(e.value :: number)
 		elseif e.kind == "duck" then
@@ -1041,6 +1055,7 @@ end
 -- Камера догоняет сани вбок своей пружиной: полосу меняют сани, а не весь мир вокруг них.
 local CALM, SHAKE = 5, 0.4 -- как быстро догоняет; сколько тряски остаётся, пока игрок рулит
 local pan, panV = 0, 0
+local turned: Skid.Chase = { x = 0, v = 0 } -- насколько камера сейчас ведёт крутой поворот
 local function camera(dt: number, s: Sim.State)
 	if not camPos then
 		pan, panV = s.x, 0
@@ -1098,7 +1113,7 @@ local function camera(dt: number, s: Sim.State)
 	local keen, muzzle = Hop.focus()
 	if keen > 0 then -- друг летит на хранителя: в кадре пополам морда с другом и дорога
 		local k = 0.5 * keen
-		look = { d = look.d + (Path.START_Z - muzzle.Z - s.d - look.d) * k, x = look.x + (muzzle.X - look.x) * k, y = look.y - 2 * keen }
+		look = { d = look.d + (Path.near(muzzle) - s.d - look.d) * k, x = look.x + (muzzle.X - look.x) * k, y = look.y - 2 * keen }
 		pos.d -= 7 * keen -- сани остаются в нижнем углу кадра
 		wantFov += (48 - wantFov) * keen
 	end
@@ -1120,6 +1135,12 @@ local function camera(dt: number, s: Sim.State)
 		local near = (hill.land - hill.lip) * 0.4
 		pos.d -= 15 * math.clamp((s.d - hill.land + near) / near, 0, 1) * math.clamp((hill.foot + 20 - s.d) / (hill.foot + 20 - hill.land), 0, 1)
 	end
+	-- Крутой поворот: камера смотрит ближе и поворачивает вслед за санями, а не раньше их. Горизонт почти ровный.
+	local curl = if s.race or s.intro then nil else Track.turnOver(s.seed, s.d + 0.55 * s.v, s.d + 0.55 * s.v)
+	local bend = Skid.chase(turned, if curl then 1 else 0, 3.2, dt)
+	look.d -= 17 * bend
+	look.y += 4.5 * bend
+	wantFov += 5 * bend
 	-- Под воротами мира камера ныряет: у них низкая перекладина.
 	for i = 2, #Zones.list do
 		local near = 1 - math.clamp((math.abs(s.d + pos.d - Zones.list[i].start) - 22) / 40, 0, 1)
@@ -1189,7 +1210,7 @@ local function camera(dt: number, s: Sim.State)
 	end
 	TrackView.veil(s.d + p.d, p.x, s.x)
 	fov += (wantFov - fov) * (if cutTo then 1 else 1 - math.exp(-dt * 5))
-	local at = CFrame.lookAt(Path.frame(s.d + p.d, p.x, p.y).Position, Path.frame(s.d + l.d, l.x, l.y).Position) * CFrame.Angles(0, 0, if phase == "ride" then -panV / 1100 else 0)
+	local at = CFrame.lookAt(Path.frame(s.d + p.d, p.x, p.y).Position, Path.frame(s.d + l.d, l.x, l.y).Position) * CFrame.Angles(0, 0, if phase == "ride" then -panV / 1100 - 0.015 * party.slide else 0)
 	local wide = fov
 	local g = glide
 	if g then
@@ -1615,6 +1636,10 @@ function RunView.update(dt: number)
 	local fork = Track.forkOver(s.seed, s.d, s.d + s.v * 2.2)
 	if fork and s.d < fork.at and not s.giant and not s.caught and not s.intro then
 		Teach.tip("fork", { act = "steer" })
+	end
+	local curve = if s.drift then nil else Track.turnOver(s.seed, s.d, s.d + s.v * 1.8)
+	if not s.caught and not s.intro and (curve and s.d < curve.from or s.drift and not s.drift.ok and not s.drift.out) then
+		Teach.tip("turn", { act = "steer" })
 	end
 	if given and PairView.active and PairView.drive and not s.caught then
 		if s.lane == given then
