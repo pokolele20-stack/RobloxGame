@@ -2099,12 +2099,17 @@ local function today()
 	local n = have("potion_speed")
 	tap("забрать награду дня", till(function() return onCard(L.t("t_daily"), L.t("claim")) end), function() return have("potion_speed") == n + 1 end)
 	check("второй раз не забрать", till(function() return shows(L.t("tomorrow"), "Windows") and not onCard(L.t("t_daily"), L.t("claim")) end))
-	tap("посылка ещё не пришла", onCard(L.t("t_gift")), said(L.t("too_early")))
-	for _, side in { server, C } do
-		for _, gift in side.require(RS.Shared.Balance).gifts do
-			gift.at = 0
+	local function due(at) -- проверка идёт третью минуту, первая посылка к этому времени уже пришла бы
+		for _, side in { server, C } do
+			for _, gift in side.require(RS.Shared.Balance).gifts do
+				gift.at = at
+			end
 		end
 	end
+	due(9e6)
+	task.wait(0.4) -- награда дня перерисовала окно
+	tap("посылка ещё не пришла", onCard(L.t("t_gift")), said(L.t("too_early")))
+	due(0)
 	for i = 1, #Balance.gifts do
 		task.wait(0.3)
 		local gift = Balance.gifts[i]
@@ -2161,6 +2166,8 @@ local function settings()
 	sync()
 	tap("обучение снова", win(L.t("how_again")), function() return title() == nil and not data.Settings.g_done and C.mod("Guide").active() end, 6)
 	tap("обучение пропустить", till(function() return find(L.t("skip"), C.gui.Guide) end), function() return data.Settings.g_done == true and not C.mod("Guide").active() end)
+	till(function() return C.gui.Guide:FindFirstChild("News", true) end, 2)
+	C.mod("Guide").closeNews() -- карточка о новом мире выходит по часам и держит окно «Вдвоём»
 	films("обучение пропущено")
 	open("settings")
 	local function code(text)
@@ -2300,6 +2307,7 @@ local function runs()
 	for _, id in { "l_roller", "l_swing", "l_pulse", "l_drop", "l_mud", "l_bounce", "l_ramp", "l_egg", "l_power", "l_wild" } do
 		data.Settings[id] = true
 	end
+	data.Settings.g_trade, data.Settings.g_fuse = true, true -- карточки подсказок выходят по часам и закрыли бы «Старт»
 	data.FreeRevive, data.Speed, data.Runs = -1, 5e3, 3
 	data.Journey = { Step = 1000, Have = 0 } -- награды «Пути каюра» не должны сойти за плату за заезд
 	sync()
