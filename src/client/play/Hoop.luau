@@ -195,6 +195,9 @@ local function through(k: any, o: any, t: number, again: boolean): number?
 					out.Body = V3(0, 0, 2 * pi * d * ease(((now - go) / (down - go) - 0.12) / 0.8))
 				end
 			end)
+			if k.s == "frost_narwhal" then -- бивень вдоль тела: вверх брюхом он чертил бы по снегу
+				k:pose(go - 0.1, go + 0.12, down - 0.12, down + 0.1, { head = -0.4 })
+			end
 			k:pose(go - 0.1, go + 0.12, down - 0.2, down, { fold = 1, spread = -0.6, arms = -0.3, ears = -0.8, beat = -0.3, tail = -0.2 })
 		else
 			down = k:leap(from, z.X, z.Z, 0, high, yaw)
