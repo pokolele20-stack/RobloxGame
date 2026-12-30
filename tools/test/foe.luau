@@ -84,19 +84,24 @@ local function ride(seed, home, fps, lag, how, lose, speed, fast, learn)
 	return out
 end
 
+-- По частям: tools/test/parts.sh foe 33. PART: только один мир или одна задержка, без него всё подряд.
+local job = 0
+local function mine() job += 1 return PART == nil or (job - 1) % PARTS + 1 == PART end
 local sum = {}
 for home = 1, 8 do
+	if not mine() then continue end
 	local n, a, b = 0, {}, 0
-	for seed = 1, 6 do
+	for seed = 1, 24 do -- на шести число глыб скачет
 		local r = ride(seed, home, 60, 0.15, "face")
 		n += r.foes
 		assert(r.dirty == 0, `мир {home} зерно {seed}: на дороге что-то есть`)
 		assert(r.foes == 0 or r.back >= r.foes - 1 and r.miss == 0 and r.late == 0 and r.wrong == 0, `мир {home} зерно {seed}: отбил {r.back} из {r.foes}, мимо {r.miss}, опоздало {r.late}, разошлись {r.wrong}`)
 	end
-	print("мир", home, "глыб за 200 с:", math.floor(n / 6 * 10) / 10)
-	assert(n >= 8, "глыб слишком мало") -- через одну идёт бросок хранителя
+	print("мир", home, "глыб за 200 с:", math.floor(n / 24 * 10) / 10)
+	assert(n >= 32, "глыб слишком мало") -- через одну идёт бросок хранителя
 end
 for home = 1, 8 do
+	if not mine() then continue end
 	for _, speed in { 0, 400, 1e6, 1e12 } do
 		for _, fast in { false, true } do
 			local r = ride(20 + home, home, 30, 0.15, "face", false, speed, fast)
@@ -107,6 +112,7 @@ for home = 1, 8 do
 end
 print("оглядка каюра: дорога пуста во всех мирах на четырёх скоростях, с рывком и без")
 for home = 1, 8 do
+	if not mine() then continue end
 	local n, m = 0, 0
 	for seed = 1, 4 do
 		local r = ride(seed, home, 30, 0.15, "face", false, nil, false, Lesson.left({}, {}))
@@ -118,6 +124,7 @@ for home = 1, 8 do
 end
 for _, lag in { 0.05, 0.15, 0.4 } do
 	for _, fps in { 24, 30, 60 } do
+		if not mine() then continue end
 		for _, how in { "face", "side", "none", "blind" } do
 			local all = { foes = 0, back = 0, miss = 0, late = 0, wrong = 0, crash = 0 }
 			for seed = 11, 14 do local r = ride(seed, 1 + seed % 3, fps, lag, how) for k in all do all[k] += r[k] end end

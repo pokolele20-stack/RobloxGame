@@ -8,15 +8,17 @@ import numpy as np
 START_Z = -190
 # scene, arg: сцена tools/preview/scenes и её слова. rigs: чьи кости пишем, first: какой по счёту с таким именем (упряжка каюра стоит раньше чужих).
 # loop: где искать начало и конец круга, кадры. cut: один отрезок, стык в игре закрывает снег. after: переводить начало круга (запись после конца есть, до начала нет).
+# pin: хранитель стоит, а сани уже едут, и в заезде его в это время отодвигает назад со стоящими лапами: на сколько studs, через кадр, с какого кадра. Здесь это снимается.
+# lift: друг приземляется на голову дракона и в заезде на треть секунды уходит в неё до плеч; здесь он приподнят, (кадр круга, studs).
 # origin: где стоит дорога этого места, x и y. still: неподвижные куски мира из записи. climb: камера поднимается вместе с санями. flip: цвета людей наоборот, друг всегда синий.
 SCENES = {
-    'invite': dict(scene='pair', arg='film_1_husky', rigs=['yeti_king'], sled='sled_husky', cut=(34, 172), loose=r'm:snowball/', still=r'm:start_gate/'),
+    'invite': dict(scene='pair', arg='film_1_husky', rigs=['yeti_king'], sled='sled_husky', cut=(34, 172), loose=r'm:snowball/', pin=(63, [.0, 1.4, 2.7, 3.9, 5.2, 6.1, 6.6, 7.2, 7.8, 8.3, 8.8, 9.4, 9.9, 10.3, 10.8, 11.2, 11.6, 12.0, 12.4, 12.7, 13.0, 13.3, 13.5, 13.7, 13.9, 14.1, 14.3, 14.35, 14.4, 14.5]), still=r'm:start_gate/'),
     'throw': dict(scene='pair', arg='stun_1_husky_tidy_laneC', rigs=['yeti_king'], sled='sled_husky', loop=((30, 62), (160, 250)), loose=r'm:snowball/', melt=12),
     'bat': dict(scene='pair', arg='foe_2_moss_face_tidy', rigs=['forest_leshy'], sled='sled_moss', loop=((0, 7), (132, 137)), loose=r'm:mate_|t:snowball', melt=20, after=True),
     'swap': dict(scene='pair', arg='swap_3_crystal_new_tidy', rigs=['crystal_dimetrodon'], sled='sled_crystal', cut=(20, 160), loose=r'm:mate_pan|t:snowball', still=r'm:hill_crystal_', climb=True),
-    'save': dict(scene='dive', arg='6:0:330:1:d6:me:film', rigs=['inferno_dragon'], sled='sled_husky', cut=(28, 190), loose=r'm:mate_pan', flip=True, origin=(-20, -8.4)),
+    'save': dict(scene='dive', arg='6:0:330:1:d6:me:film', rigs=['inferno_dragon'], sled='sled_husky', cut=(28, 190), loose=r'm:mate_pan', flip=True, lift=((50, 0), (52, .6), (53, 1.3), (54, 1.9), (55, 1.85), (56, 1.6), (57, 1.75), (60, 1.75), (61, .3), (62, 0), (65, 0), (66, .3), (67, .7), (69, .5), (72, 0), (75, 0), (77, .5), (79, .35), (82, .25), (122, .25), (128, 0)), origin=(-20, -8.4)),
 }
-TOL = dict(bone=.022, turn=.004, pos=.05) # радианы, радианы, studs
+TOL = dict(bone=.022, leg=.006, turn=.004, pos=.05) # радианы, радианы, studs
 MEN = ['LowerTorso', 'UpperTorso', 'Head', 'LeftUpperArm', 'LeftLowerArm', 'LeftHand', 'RightUpperArm', 'RightLowerArm', 'RightHand', 'LeftUpperLeg', 'LeftLowerLeg', 'LeftFoot', 'RightUpperLeg', 'RightLowerLeg', 'RightFoot']
 UP = {'UpperTorso': 'LowerTorso', 'Head': 'UpperTorso', 'LeftUpperArm': 'UpperTorso', 'LeftLowerArm': 'LeftUpperArm', 'LeftHand': 'LeftLowerArm', 'RightUpperArm': 'UpperTorso', 'RightLowerArm': 'RightUpperArm', 'RightHand': 'RightLowerArm',
       'LeftUpperLeg': 'LowerTorso', 'LeftLowerLeg': 'LeftUpperLeg', 'LeftFoot': 'LeftLowerLeg', 'RightUpperLeg': 'LowerTorso', 'RightLowerLeg': 'RightUpperLeg', 'RightFoot': 'RightLowerLeg'}
@@ -105,6 +107,7 @@ def scene(name, o):
         one = all_[int(nth or 0)]
         rows = [next(t for t in f['tb'] if t[5] == one) for f in F]
         root = Track(home([r[3][:3] for r in rows]), smooth([r[3][3:] for r in rows]))
+        if o.get('pin'): root.pos[:, 2] -= np.interp(np.arange(n) - o['cut'][0] - o['pin'][0], np.arange(len(o['pin'][1])) * 2, o['pin'][1])
         bones = {b: Track(None, smooth([r[4][b][-4:] for r in rows])) for b in rows[0][4]}
         rigs.append((kind, rows[0][1], rows[0][2], root, bones))
     # люди: каюр и друг, у друга синяя куртка
@@ -124,7 +127,9 @@ def scene(name, o):
             for k in range(3): A[:, 3 + k] = -rot(rel, np.eye(3)[k][None].repeat(n, 0)).reshape(-1)
             x, *_ = np.linalg.lstsq(np.vstack([A, np.eye(6) * .02]), np.concatenate([far.reshape(-1), np.zeros(6)]), rcond=None)
             miss = np.abs(A @ x - far.reshape(-1)).max(); joints[p] = (x[:3], x[3:], miss); g[p + '~'] = rel
-        men.append(dict(blue=blue, id=h[1], root=Track(home(g['LowerTorso'][0]), g['LowerTorso'][1]), limbs=[Track(None, g[p + '~']) for p in MEN[1:]], joints=joints, g=g))
+        spot = home(g['LowerTorso'][0])
+        if o.get('lift') and blue != bool(o.get('flip')): spot[:, 1] += np.interp(np.arange(n) - o['cut'][0], *zip(*o['lift']))
+        men.append(dict(blue=blue, id=h[1], root=Track(spot, g['LowerTorso'][1]), limbs=[Track(None, g[p + '~']) for p in MEN[1:]], joints=joints, g=g))
     men.sort(key=lambda m: m['blue'])
     # сани
     big = next(l[3][2] for l, _ in F[0]['parts'].values() if l[1] == f"m:{o['sled']}/Body__Skin")
@@ -146,7 +151,7 @@ def scene(name, o):
     w.u8(len(rigs)); size = {}
     for kind, look, k, root, bones in rigs:
         at = len(w.b); w.s(kind); w.s((look or kind).split(':')[0]); w.f(k); r = cut(root); w.move(r.pos, TOL['pos']); w.turn(r.rot, TOL['turn']); w.u8(len(bones))
-        for bone, t in bones.items(): w.s(bone); w.turn(cut(t).rot, TOL['bone'])
+        for bone, t in bones.items(): w.s(bone); w.turn(cut(t).rot, TOL['leg' if re.match('Leg|Body|Chest|Neck|Head', bone) else 'bone']) # лапы держатся дороги, на голове стоит друг: им допуск меньше
         size[kind] = len(w.b) - at
     w.u8(len(men))
     for m in men:

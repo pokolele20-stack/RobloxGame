@@ -58,6 +58,10 @@ end
 Lanes.REST = 0.4
 function Lanes.finish(k: any, stop: number)
 	k:finish(stop + 0.02)
+	local land, rest = k.stops[#k.stops - 1], k:last()
+	if land and land.how == "leap" and rest.how ~= "leap" then -- допрыгнул домой к самому концу: ещё приседает на посадке, а не втыкается прямыми лапами
+		rest[1] = max(rest[1], land[1] + (land.set or 0.4) + 0.02)
+	end
 	k.ended = min(k.ended, stop + Lanes.REST)
 end
 -- Главный миг длится столько, сколько дело: сцену собирают, смотрят, сколько осталось, и собирают снова с k.extra лишних секунд на повторы.

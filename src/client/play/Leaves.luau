@@ -371,7 +371,7 @@ local function wheel(k: any): any?
 	k:raw(function(now: number, out: { [string]: Vector3 }) -- кувырок через голову вокруг середины тела, пока в воздухе
 		for _, q in turns do
 			if now > q[1] and now < q[2] then
-				out.Body = V3(-2 * pi * ease((now - q[1]) / (q[2] - q[1])), 0, 0)
+				out.Body = V3(Acts.lap(-ease((now - q[1]) / (q[2] - q[1]))), 0, 0)
 			end
 		end
 	end)

@@ -4,6 +4,7 @@ local Sim, Track, Fork = require(Shared.Sim), require(Shared.Track), require(Sha
 local arg = string.split("--ARG", ",")
 local world, kind, lane, view, nth = tonumber(arg[1]), arg[2], tonumber(arg[3] or "1"), arg[4] or "camera", tonumber(arg[5] or "0")
 if view == "phone" then env.view = Vector2.new(844, 390) end
+mod("Yard").plan = function() return nil end -- у человека съёмки нет двора
 Hud.init()
 local pets, t = team({ "frost_narwhal:normal:900", "leaf_pangolin:normal:100", "moss_shoebill:normal:40" })
 State.set(state({ speed = 9000, pets = pets, team = t, best = 120000, runs = 9, sleds = { sled_start = true, sled_husky = true }, sled = "sled_husky" }))

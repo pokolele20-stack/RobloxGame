@@ -902,7 +902,7 @@ local function other(player: Player, plot: Plot, dt: number, near: number?)
 		passenger(player, plot)
 		return
 	end
-	local d = Path.START_Z - at.Z
+	local d = Path.near(at)
 	local function close(): boolean
 		return near ~= nil and plot.party ~= nil and math.abs(d - near) < 60 + plot.party.length
 	end
@@ -1151,7 +1151,7 @@ function Camp.update(dt: number, inCamp: boolean)
 	local now = Workspace:GetServerTimeNow()
 	local t = os.clock()
 	local me = Env.player.Character and Env.player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local near = if me and not inCamp then Path.START_Z - me.Position.Z else nil
+	local near = if me and not inCamp then Path.near(me.Position) else nil
 	-- От камеры почти до головы игрока. До самой головы нельзя: зверь пропадал бы, стоит подойти к нему вплотную.
 	local eye = Env.camera().CFrame.Position
 	local head = if me then eye:Lerp(me.Position + Vector3.new(0, 1.5, 0), 0.75) else eye

@@ -342,14 +342,44 @@ local function keepy(k: any, o: Ball, point: string): any
 		seat = V3(0, -0.1 * r, 0)
 	end
 	local hits = {}
-	local at = o.fly(on, spot + seat, if crown then 4 + 0.1 * k.h elseif k.big then 2.5 + 0.08 * k.h else 1 + 0.06 * k.h, 0.3)
+	-- Бьёт всем телом: подскакивает к мячу, туда и сюда вбок, и мяч ходит за ним. sides: где стоит между ударами.
+	local still = crown or k.s == "phoenix" and k.big -- у большого феникса крылья до снега: стоит и хлопает
+	local wide = 0
+	if not still then
+		for _, q in if k.air then { 0.3, 0.2, 0.1 } else { 0.22, 0.12 } do
+			if wide == 0 and Acts.open(k, V3(x, 0, z), V3(x + q * k.h, 0, z), 0) and Acts.open(k, V3(x, 0, z), V3(x - q * k.h, 0, z), 0) then
+				wide = (if k.air then min(q * k.h, 1.5) else q * k.h) * k.dir -- летучего на большой мах дёргало бы
+			end
+		end
+	end
+	local SIDES = { 0, wide, 0, -wide, 0, wide, 0 }
+	local function high2(n: number): number -- на сколько подлетает мяч после удара n
+		return (1.3 + 0.75 * n) * (1 + 0.02 * k.h)
+	end
+	local function gap(n: number): number
+		return 2 * sqrt(2 * high2(n) / Kit.G)
+	end
+	local sink, keep = 0.1, k.body.sink
+	local airy = clamp(sqrt(8 * 0.2 * k.h / Kit.G), 0.2, if k.kind == "heavy" then 0.26 else 0.36)
+	local function rise(i: number): (Vector3, number) -- где тело в миг удара i и сколько длится подскок
+		if still then
+			return Vector3.zero, 0
+		end
+		if k.air then
+			return V3(if i % 2 == 1 then wide else -wide, min(0.2 * k.h, 1) * min(1, 0.4 + 0.2 * i), 0), 0
+		end
+		local time = max(0.18, min(airy, gap(i - 1) - sink - 0.02, if i > 1 then gap(i - 2) - sink - 0.02 else 9))
+		return V3((SIDES[i] + SIDES[i + 1]) / 2, Kit.G * time * time / 8, 0), time
+	end
+	local first0 = rise(1)
+	local at = o.fly(on, spot + seat + first0, if crown then 4 + 0.1 * k.h elseif k.big then 2.5 + 0.08 * k.h else 1 + 0.06 * k.h, 0.3)
 	o.legs[#o.legs].out = around(k, o.legs[#o.legs], r, V3(x, 0, z))
 	table.insert(hits, { at, 0 })
 	o.dent(on, V3(0, 1, 0.6), 0.12)
 	k:cue(on, "thud", 0.4)
 	local flyTo, until2, n = at, k.long - 2.4, 0
 	while n < 5 do
-		local up = (1.3 + 0.75 * n) * (1 + 0.02 * k.h)
+		local up = high2(n)
 		local time = 2 * sqrt(2 * up / Kit.G)
 		if crown or at + time > until2 and n >= 2 then
 			break
@@ -358,11 +388,49 @@ local function keepy(k: any, o: Ball, point: string): any
 		local dx = (if n % 2 == 1 then k.dir else -k.dir) * 0.05 * k.h * min(1, 0.4 * n)
 		o.dent(at, V3(0, 1, 0), 0.12)
 		k:cue(at, "peck", 0.5 + 0.1 * n)
-		at = o.fly(at, spot + seat + V3(dx, 0, 0), up, 0.5)
+		at = o.fly(at, spot + seat + V3(dx, 0, 0) + rise(n + 1), up, 0.5)
 		table.insert(hits, { at, dx })
 	end
 	local catch = at
 	local hold = if crown then max(catch + 0.95, min(k.long - 1.5, k.full - 0.3 - (if k.big then 1.1 else 0.8) - 2.1 * V3(x, 0, z).Magnitude / k.body.speed * (if k.big then 1.7 else 1))) else catch + 0.95
+	if k.air then -- ныряет между ударами
+		for i, q in hits do
+			local p = rise(i)
+			local was = if i > 1 then hits[i - 1][1] else on
+			k:glide((was + q[1]) / 2, x + (if i > 1 then (p.X + rise(i - 1).X) / 2 else 0), -min(0.12 * k.h, 0.4 * k:room(), 0.7), z)
+			k:glide(q[1], x + p.X, p.Y, z)
+		end
+		local w = if rise(#hits).X > 0 then -abs(wide) else abs(wide)
+		k:glide(catch + 0.45, x + w, 0, z)
+		local bank = clamp(0.5 * k:room() / k.h, 0.05, 0.22)
+		for i, q in hits do -- кренится в сторону, куда несёт
+			local was, way = if i > 1 then hits[i - 1][1] else on, if rise(i).X > 0 then 1 else -1
+			k:pose(was + 0.02, (was + q[1]) / 2, (was + q[1]) / 2 + 0.05, q[1] + 0.08, { roll = -bank * way, whip = 0.6 * way, tail = 0.4 })
+		end
+	elseif not still then
+		k.body.sink = sink
+		for i, q in hits do
+			local _, time = rise(i)
+			if q[1] - time / 2 - sink > k:last()[1] - 0.02 then
+				k:leap(q[1] - time / 2 - sink, x + SIDES[i + 1], z, 0, Kit.G * time * time / 8, 0)
+			end
+		end
+		local time = min(airy, 0.28) -- поймал: перескакивает под мячом, чтобы не уронить
+		local a = if SIDES[#hits + 1] ~= 0 then -SIDES[#hits + 1] else wide
+		for i, w in { a, 0 } do
+			local down = k:leap(catch + 0.26 + (i - 1) * 0.36, x + w, z, 0, Kit.G * time * time / 8, 0)
+			k:cue(down, "thud", 0.25)
+		end
+		k.body.sink = keep
+	end
+	local function body(now: number): Vector3 -- на сколько тело ушло от места, где встало
+		if still or now < on then
+			return Vector3.zero
+		elseif not k.path then -- сцена ещё складывается: спрашивают только про поимку и конец
+			return if now < hold - 0.01 then rise(#hits) else Vector3.zero
+		end
+		return k.path(now).at.Position - V3(x, 0, z)
+	end
 	local function nose(now: number): Vector3
 		local dx, y = 0, 0
 		for i, q in hits do
@@ -385,7 +453,7 @@ local function keepy(k: any, o: Ball, point: string): any
 		if now > hold and k.kind == "tent" then -- отдал и убрал щупальце вбок: мяч падает мимо
 			off = V3(0.22 * k.dir, 0.02, 0.08) * k.h * (if k.s == "crystal_nautilus" then 0.55 else 1) * ease((now - hold) / 0.3)
 		end
-		return spot + V3(dx, y, 0) + off
+		return spot + V3(dx, y, 0) + off + body(now)
 	end
 	if not leg and not puff then
 		k:touch(point, on - 0.5, on - 0.3, on, if point == "trunk" then on + 0.35 else on + 0.01, function(now: number): Vector3 -- сзади по снегу под низ шара, и вверх
