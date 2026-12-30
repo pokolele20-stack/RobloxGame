@@ -489,7 +489,7 @@ for i = #arg, 1, -1 do
 	local k, v = string.match(arg[i], "^(%a+)=([%d.]+)$")
 	if k then
 		table.remove(arg, i)
-		if k == "near" then HOW.near = tonumber(v) continue end
+		if k == "near" or k == "seed" then HOW[k] = tonumber(v) continue end
 		HOW[if k == "late" then "late" else "cut"] = tonumber(v)
 		HOW.pat = k == "pat" or nil
 	end
@@ -502,7 +502,7 @@ end
 local function num(i, d) return tonumber(arg[i] or "") or d end
 
 if mode == "check" then
-	local SEED for _, w in arg do SEED = tonumber(string.match(w, "^seed=(%d+)$")) or SEED end -- seed=0: всем одно зерно (0, 4, 8 самые короткие дела), иначе по кругу 0..4
+	local SEED = HOW.seed -- seed=0: всем одно зерно (0, 4, 8 самые короткие дела), иначе по кругу 0..4
 	local rows, n, made = {}, 0, {}
 	local t0 = os.clock()
 	local sides = if arg[5] then string.split(arg[5], ",") else { "auto" }
