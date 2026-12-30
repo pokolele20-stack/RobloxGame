@@ -38,12 +38,9 @@ local own: { Decor.Thing }? = nil -- расстановка своего дво�
 local root = Instance.new("Folder")
 root.Name = "YardDecor"
 
--- Каждая вещь звучит по-своему: звук по тому, что это, высота по размеру и номеру.
-local VOICE: { [string]: string } = { play = "boing", rest = "snow_kick", food = "bong", light = "tok", nature = "snow_shake", fence = "tok", home = "creak", pretty = "drum_tall" }
-local OWN: { [string]: string } = { snowball = "snow_man", drum = "drum_boom", piano = "drum_lid", pond = "splat", shower = "steam", fire = "fire", fir = "timber", drift = "snow_hit", carpet = "level", slip = "ice", fountain = "ice", gong = "bong", bush = "chomp", puffer = "hic" }
+-- Каждая вещь звучит по-своему: какая запись, сказано в YardSound.
 function YardDecor.voice(id: string, loud: number?)
-	local it = Decor.items[id]
-	Sound.play(OWN[id] or VOICE[it.group] or "tok", math.clamp(1.35 - it.w * it.d * it.h / 160, 0.7, 1.35) + it.n * 7 % 5 * 0.04, loud)
+	Sound.thing(id, id, "voice", nil, nil, loud)
 end
 
 ---------------------------------------------------------------------------
@@ -350,6 +347,7 @@ local function make(t: Decor.Thing, fresh: boolean): Item
 	}
 end
 local function raise(y: Yard, it: Item)
+	Sound.ready(it.t.id)
 	local model = YardDecor.model(it.t.id)
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
