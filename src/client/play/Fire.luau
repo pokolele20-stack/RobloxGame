@@ -109,9 +109,11 @@ local function alive(k: any, b: any, o: Life): (number, number?) -> Vector3
 	end
 end
 
+-- Кого гладят у огня, тот опускает голову. Кто достал бы ею до пламени, стоит ещё дальше. ! у выросшего.
+local BOW: { [string]: number } = { ["grove_tortoise!"] = 2.6, ["frost_mammoth!"] = 2.6, toxic_hydra = 0.8, ["snow_markhor!"] = 0.7, ["sand_moloch!"] = 0.6 }
 -- Подошёл к огню насколько можно. neck: как высоко держит голову.
 local function safe(k: any, neck: number?, gap: number?): number -- где стоять, чтобы до огня остался stud с запасом
-	local far = (gap or 0.5) + CLEAR
+	local far = (gap or 0.5) + CLEAR + (BOW[if k.big then k.s .. "!" else k.s] or 0)
 	return max(Craft.room(k, 0, neck or 0.1, far), k:at(0, 0, 0).Z + WIDE + far + 0.03 * k.h - k:tip("nose").Z) -- высокая морда тоже не над огнём: он взлетает и клонится
 end
 local function near(k: any, t: number, neck: number?, gap: number?): number

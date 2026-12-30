@@ -334,7 +334,7 @@ end
 -- Кому до трубы не дотянуться: топнул, печка подпрыгнула от испуга и высыпала бублики.
 local function stomp(k: any, b: any): any
 	local t = 0.7 * Craft.notice(k)
-	local far = if door(k) then 1.2 else 0 -- до топки ещё stud
+	local far = if not door(k) then 0 elseif k.s == "void_tarasque" then 1.9 else 1.2 -- до топки ещё stud, и когда гладят тоже
 	local go = if k.air then t else Craft.walk(k, t, max(Craft.room(k, 0, 0.25, 0.5 + far), Craft.room(k, -0.1, -0.16, 0.1 + far) + (if k.kind == "hop" then 0.07 * k.h else 0))) -- присядет: морда не должна сесть в печку
 	local z0 = k:last()[3]
 	local h
@@ -371,7 +371,7 @@ end
 local function beater(k: any, b: any): any
 	local t = 0.4 * Craft.notice(k)
 	k.aslant = true
-	local go = Craft.near(k, t)
+	local go = Craft.walk(k, t, if door(k) then max(Craft.room(k, 0, 0.25, 0.5), Craft.room(k, 0, -0.25, 5.5)) else Craft.room(k, 0, 0.25, 0.5)) -- у топки гладят: нагнётся, и морда всё равно не у огня
 	local z0 = k:last()[3]
 	local first, beat = go + 0.6, 1.12
 	local many = clamp(math.floor((k.long - 0.9 - first) / beat), 2, 3)
