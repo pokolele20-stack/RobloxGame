@@ -250,7 +250,7 @@ function Touch.guard(k: any)
 	end)
 end
 -- Сел задом на сиденье высотой high и глубиной deep, передние лапы на снегу. Возвращает: насколько поднят корпус, чтобы они стояли почти прямо, на сколько круп позади места зверя, что передать в lay как deep: опирается только то, что над сиденьем, живот впереди него ниже.
-function Touch.perch(k: any, high: number, deep: number): (number, number, number)
+function Touch.perch(k: any, high: number, deep: number): (number, number, number, number)
 	local low, spin, pivot = under(k)
 	local rig = k.rig
 	local points = {}
@@ -291,7 +291,14 @@ function Touch.perch(k: any, high: number, deep: number): (number, number, numbe
 		tilt += 0.05
 	end
 	local y, far = rest(tilt)
-	return tilt, far, high - y + low(V3(tilt, 0, 0))
+	local under, at = 1e9, 0 -- самая нижняя точка сидящего: у мохнатых позади неё ещё торчат шипы
+	for _, p in points do
+		local q = spin(V3(tilt, 0, 0)) * p
+		if q.Y < under then
+			under, at = q.Y, q.Z + pivot.Z
+		end
+	end
+	return tilt, far, high - y + low(V3(tilt, 0, 0)), at
 end
 -- Парящий нагнулся к снегу: пока a..d, держит морду, туловище и лапы над ним, приподнимая всё тело.
 function Touch.aloft(k: any, a: number, d: number)

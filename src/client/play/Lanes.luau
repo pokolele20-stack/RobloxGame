@@ -43,6 +43,17 @@ function Lanes.find(k: any, half: number, short: boolean?, over: number?): Lane?
 	end
 	return best
 end
+-- Выросший дракон отталкивается, хлопая крыльями вниз, и концы уходят в снег: на толчке крылья подняты.
+function Lanes.wings(k: any)
+	if k.big and k.s == "inferno_dragon" then
+		for i, q in table.clone(k.stops) do
+			if q.how == "leap" then
+				local up = k.stops[i - 1][1]
+				k:pose(up - 0.2, up - 0.06, up + 0.06, up + 0.3, { beat = 0.7 })
+			end
+		end
+	end
+end
 -- Сцена кончается за REST до конца дела: стоять после главного нечего.
 Lanes.REST = 0.4
 function Lanes.finish(k: any, stop: number)

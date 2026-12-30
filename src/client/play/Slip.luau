@@ -807,6 +807,7 @@ return {
 			stop = sit(k, o, l)
 		end
 		Touch.guard(k)
+		Lanes.wings(k)
 		Lanes.finish(k, stop)
 		return Bow.done(k)
 	end),
