@@ -35,7 +35,7 @@ local function hull(s: string): { [string]: { Vector3 } }
 	end
 	return own
 end
-export type Skin = { list: { Vector3 }, fresh: (around: Vector3?, r: number?, only: boolean?) -> () }
+export type Skin = { list: { Vector3 }, fresh: (around: Vector3?, r: number?, only: boolean?, still: boolean?) -> () }
 function Touch.skin(k: any, skip: string?, only: string?, gap: number?): Skin -- gap: у великана точки редки, мяч проваливается между ними: пары дальше gap получают середину
 	local rig, info = k.rig, k.info
 	local bones = {}
@@ -61,7 +61,7 @@ function Touch.skin(k: any, skip: string?, only: string?, gap: number?): Skin --
 	local size: { number } = {}
 	local core: { Vector3 }, wide: { number } = {}, {} -- шар, в котором лежат точки кости: середина и радиус
 	-- Только кости, чьи точки могут попасть в шар around радиуса r: остальные вещи не касаются. inside: точки вне шара сцене не нужны вовсе, кости отбираются строже.
-	local function fresh(around: Vector3?, r: number?, inside: boolean?)
+	local function fresh(around: Vector3?, r: number?, inside: boolean?, still: boolean?) -- still: кости уже этого кадра (зовут после расчёта зверя)
 		if rig.scale ~= scale then
 			scale = rig.scale
 			for i, b in bones do
@@ -84,7 +84,7 @@ function Touch.skin(k: any, skip: string?, only: string?, gap: number?): Skin --
 		local root = info.pet.at
 		local world = info.pet.act.base * info.spot
 		-- Кости с прошлого кадра: тело с тех пор сдвинулось, точки едут вместе с ним.
-		local fix = world:Inverse() * (if was and (was.Position - root.Position).Magnitude < 3 then root * was:Inverse() else CFrame.identity)
+		local fix = world:Inverse() * (if was and not still and (was.Position - root.Position).Magnitude < 3 then root * was:Inverse() else CFrame.identity)
 		was = root
 		local n = 0
 		for i, b in bones do

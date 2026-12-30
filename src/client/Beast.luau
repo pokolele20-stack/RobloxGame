@@ -2207,6 +2207,59 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			end
 		end
 	end
+	if act and act.muzzle and not act.face and not a.shape then -- двор, простая сцена и покой: взгляд на вещь или рытьё опускали в снег всю голову, с гривой и челюстью. Шея и голова выпрямляются ровно настолько, чтобы она легла на снег
+		local high = floor:VectorToObjectSpace(Vector3.yAxis)
+		local limit = (act.snow or 0) - floor.Y - above + 0.01 * h
+		local function deep(): number
+			local most = -1e9
+			for _, q in act.muzzle do
+				most = max(most, limit - dot(high, world(q[1]) * q[2]))
+			end
+			return most
+		end
+		local base = {}
+		for _, list in { kind.Neck, kind.Head } do
+			for _, x in list do
+				local up: any = nodes[x.i].parent
+				base[x] = { pose[x.name] or ZERO, up }
+			end
+		end
+		local function put(u: number)
+			for _, list in { kind.Neck, kind.Head } do
+				for _, x in list do
+					local was = base[x][1]
+					-- шея вверх, морда прямо: как в покое, а наклон тела вперёд снят
+					local lean = if base[x][2] then dot(high, world(base[x][2]).LookVector) else 0
+					local more = if #kind.Neck == 0 then 0.5 elseif list == kind.Neck then 1 / (1 + 0.5 * x.depth) else -0.5
+					local level = V3(max(was.X, min(0.9, -lean)) + more, was.Y, was.Z * 0.3)
+					pose[x.name] = was:Lerp(level, u)
+				end
+				cast.mark += 1
+			end
+		end
+		local u = (a.prop or 0) * exp(-dt * 4)
+		if u > 0.002 then
+			put(u)
+		end
+		if deep() > 0 then
+			local low, top = u, 1
+			put(1)
+			if deep() < 0 then
+				for _ = 1, 5 do
+					local mid = (low + top) / 2
+					put(mid)
+					if deep() > 0 then
+						low = mid
+					else
+						top = mid
+					end
+				end
+			end
+			u = top
+			put(u)
+		end
+		a.prop = if u > 0.002 then u else nil
+	end
 	if after then -- сцена двора: нос, лапа или щупальце ложатся точно на вещь
 		Reach.solve(after, rig, pose, at * floor, world, fresh, keep)
 		if act and keep then -- тянулся к вещи и ушёл бивнем или челюстью в снег: касается той же вещи повыше

@@ -1129,7 +1129,7 @@ function K:done(): any
 		stop = function()
 			act.aims, act.grip, act.close, act.face, act.duck, act.slope, act.lie, act.curled = nil, nil, nil, nil, nil, nil, nil, nil
 			if toy then
-				YardDecor.free(toy)
+				YardDecor.free(toy, self.freed)
 			end
 			if self.leave then
 				self.leave()

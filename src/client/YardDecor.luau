@@ -23,7 +23,9 @@ local WHITE, FLAT = Color3.new(1, 1, 1), V3(1, 0, 1)
 type Piece = { part: BasePart, rel: CFrame, size: Vector3, was: Vector3, node: string, sent: { own: CFrame, w: Vector3, k: Vector3, at: CFrame }? } -- sent: где часть стояла в прошлый кадр сцены
 type Node = { pivot: Vector3, up: string? } -- ось узла в системе вещи и к чему он прикреплён
 -- Как сцена согнула вещь: узел -> поворот и сдвиг вокруг его оси, растяжение по осям вещи. left: сцена кончилась, сколько секунд отыгрывает пружина.
-export type Toy = { nodes: { [string]: { turn: CFrame, size: Vector3 } }, left: number?, item: Item }
+-- own: узлы, которые после сцены возвращаются сами, а не пружиной (мяч катится мимо зверя): зовётся каждый кадр, false: дошёл до места.
+type Own = { [string]: (dt: number) -> (boolean, CFrame, Vector3) }
+export type Toy = { nodes: { [string]: { turn: CFrame, size: Vector3 } }, left: number?, item: Item, own: Own? }
 -- p и v: место в системе двора и скорость, yaw: поворот сейчас, s и sv: сплющенность. hold: держат в руке, gone: сколько секунд схлопывается, wait: ждёт своей очереди упасть.
 export type Item = {
 	t: Decor.Thing, model: Model?, pieces: { Piece }, solid: Folder?, shade: Part?,
@@ -144,8 +146,23 @@ function YardDecor.bend(toy: Toy, node: string, turn: CFrame, size: Vector3?)
 		toy.nodes[node] = { turn = turn, size = size or Vector3.one }
 	end
 end
-function YardDecor.free(toy: Toy)
+function YardDecor.free(toy: Toy, own: Own?)
 	toy.left = toy.left or 0
+	toy.own = own
+end
+-- Кадр узлов, которые возвращаются сами. Сломались: доигрывает пружина.
+local function alone(toy: Toy, dt: number)
+	local own = toy.own or {}
+	for name, f in own do
+		local ok, busy, turn, size = pcall(f, dt)
+		if ok and busy then
+			YardDecor.bend(toy, name, turn, size)
+		else
+			own[name] = nil
+			toy.nodes[name] = nil
+		end
+	end
+	toy.own = if next(own) then own else nil
 end
 local BACK = 0.6
 -- Какая доля сгиба ещё осталась через t секунд после free.
@@ -159,7 +176,7 @@ local function bent(it: Item, name: string): (CFrame, Vector3)
 		local n = toy.nodes[name]
 		if n then
 			local t = toy.left
-			if t then
+			if t and not (toy.own and toy.own[name]) then
 				local k = YardDecor.back(t)
 				local axis, angle = n.turn:ToAxisAngle()
 				turn *= CF(n.turn.Position * k) * CFrame.fromAxisAngle(axis, angle * k)
@@ -553,7 +570,10 @@ function YardDecor.update(dt: number, camp: boolean)
 			for i = #it.toys, 1, -1 do
 				local toy = it.toys[i]
 				toy.left = if toy.left then toy.left + dt else nil
-				if toy.left and toy.left > BACK then
+				if toy.own then
+					alone(toy, dt)
+				end
+				if toy.left and toy.left > BACK and not toy.own then
 					table.remove(it.toys, i)
 				end
 			end

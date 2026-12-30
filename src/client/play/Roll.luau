@@ -113,6 +113,134 @@ local function ball(k: any, r: number, skip: string?): Ball
 		end
 		return push
 	end
+	-- Где мяч сейчас и как быстро летит: дело оборвут, и дальше он живёт сам.
+	local seen: any = { t = nil, p = c, v = Vector3.zero, turn = CFrame.identity, size = Vector3.one, held = false }
+	o.seen = seen
+	local function note(t: number, p: Vector3, turn: CFrame, size: Vector3)
+		local dt = if seen.t then t - seen.t else 0
+		if dt > 0.004 and dt < 0.1 then
+			local v = (p - seen.p) / dt
+			seen.v = if v.Magnitude > 26 then v.Unit * 26 else v
+		elseif dt ~= 0 then
+			seen.v = Vector3.zero
+		end
+		seen.t, seen.p, seen.turn, seen.size, seen.held = t, p, turn, size, false
+		for _, q in o.free do
+			seen.held = seen.held or t > q[1] - 0.45 and t < q[2] -- и когда ещё летит на него: сядет, оттолкнётся
+		end
+	end
+	-- Дело оборвали: мяч падает, катится домой и обходит зверя, а не пружинит к месту сквозь него. Зверь стоит на этом месте: мяч ждёт у его бока.
+	local whole, spare = Touch.skin(k, nil, nil, if k.big then 1.6 else 1), if k.s == "yeti_king" and k.big then 1.5 elseif k.big then 1.2 else 0.35 -- точки шкуры редки: запас побольше, пока зверь рядом ходит
+	local marks: { Vector3 }, side = {}, Vector3.zero
+	local out, least = (c * V3(1, 0, 1)).Unit, if r > 2 then 0.5 else 0.15 -- least: до скольки мнётся
+	local gone, all = 0, 0 -- gone: сколько он уже сам по себе, пока гладят, не считается: потом зверь пойдёт домой мимо мяча
+	local function loose(dt: number): (boolean, CFrame, Vector3)
+		dt = clamp(dt, 0, 0.05)
+		gone += dt
+		all += dt
+		if k.info.pet.hold then
+			gone = min(gone, 0.3)
+		end
+		local p, v = seen.p, seen.v
+		local wide = r + spare
+		local to = (c - p) * V3(1, 0, 1)
+		local low = r * seen.size.Y
+		local air = p.Y > low + 0.05
+		v += (to * 12 - v * V3(1, 0, 1) * 6.5) * dt * (if air then 0.3 else 1)
+		v -= V3(0, Kit.G * dt, 0)
+		local was = p
+		p += v * dt
+		if p.Y < low then
+			p = V3(p.X, low, p.Z)
+			v = V3(v.X, if v.Y < -6 then -0.35 * v.Y else 0, v.Z)
+		end
+		local drop = k.info.pet.drop
+		local early = seen.held and (all < 0.06 or drop ~= nil and not drop.walk and (drop.fly ~= nil or drop.t < drop.sink + 0.02)) -- ехал верхом: отталкивается от макушки, мяч под ним, а потом укатывается вперёд: зверь прыгает назад
+		local fast = Vector3.zero
+		local busy = drop ~= nil or gone < 2 or seen.size.Y < 0.75 or k.info.pet.go.Magnitude > 1 or to.Magnitude > r
+		if busy then
+			whole.fresh(nil, nil, nil, true) -- все точки: у каждой своя скорость, номера не должны съезжать
+		end
+		-- Точки, до которых он сейчас достаёт, и где они будут через миг: откатывается заранее, а не скачком, когда лапа уже в нём.
+		local near, under, most = {}, 0, 0
+		local reach = (4 * r + 9) ^ 2
+		for i, q in if busy then whole.list else {} do
+			local mark = marks[i]
+			marks[i] = q
+			local far = p - q
+			if far:Dot(far) > reach then
+				continue
+			end
+			local go = if mark and dt > 0 then (q - mark) / dt else Vector3.zero
+			go = if go.Magnitude > 120 then Vector3.zero else go
+			for e = 0, 3 do
+				local d = p - q - go * (0.033 * e)
+				if (early or r < 2 and seen.size.Y < 0.75) and d.Y < -0.2 * r * seen.size.Y then -- и пока примятый не расправился: под лапой не растёт
+					local flat = d.X * d.X + d.Z * d.Z
+					if e == 0 and flat < r * r then -- мнётся под лапами: сколько от верха целого шара до лапы
+						under = max(under, sqrt(r * r - flat) + max(p.Y, if air then 0 else r) - q.Y + 0.1)
+					end
+				elseif d.Magnitude < (if e == 0 then 4 * r else wide) then
+					table.insert(near, d)
+					most = max(most, wide - d.Magnitude)
+				end
+			end
+		end
+		if most > 0 and busy then -- потом зверь уже на своём месте, а щупальца и хвосты в покое мяч не катают
+			local best, way = 1e9, side
+			for i = 0, 15 do
+				local dir = V3(sin(i * pi / 8), 0, cos(i * pi / 8))
+				local need, free = 0, false
+				for _ = 1, 9 do -- до первого свободного места в эту сторону: выкатится из-под одной лапы, а там вторая
+					local more = need
+					for _, d in near do
+						local along = d:Dot(dir)
+						local off = along * along + wide * wide - d:Dot(d)
+						if off > 0 and need + along > -sqrt(off) and need + along < sqrt(off) then
+							more = max(more, sqrt(off) - along)
+						end
+					end
+					if more - need < 0.01 then
+						free = true
+						break
+					end
+					need = more
+				end
+				local cost = need * (1.4 - 0.4 * dir:Dot(side)) + (if free then 0 else 2 * r) + min(4, max(0, 0.8 * c.Magnitude - (p + dir * need):Dot(out))) -- за спину зверю не катится: оттуда ему домой не пройти
+				if cost < best then
+					best, way = cost, dir
+					fast = dir * need
+				end
+			end
+			side = way
+			most = 120 * dt
+			if fast.Magnitude > most then
+				fast = fast.Unit * most
+			end
+			p += fast
+			if dt > 0 then
+				local go = (p - was) / dt * V3(1, 0, 1)
+				v = V3(0, v.Y, 0) + (if go.Magnitude > 9 then go.Unit * 9 else go)
+			end
+		end
+		local far = (p - was) * V3(1, 0, 1)
+		local turn = seen.turn
+		if far.Magnitude > 1e-4 then
+			turn = CFrame.fromAxisAngle(V3(far.Unit.Z, 0, -far.Unit.X), far.Magnitude / r) * turn
+		end
+		turn = turn:Lerp(CFrame.identity, 1 - exp(-dt * 3))
+		local size = seen.size:Lerp(Vector3.one, 1 - exp(-dt * 12))
+		if under > 0 then
+			local down = clamp(1 - under / (2 * r), least, size.Y)
+			p = V3(p.X, if air then p.Y else r * down, p.Z)
+			size = V3(max(size.X, 1 + 0.4 * (1 - down)), down, max(size.Z, 1 + 0.4 * (1 - down)))
+		end
+		seen.p, seen.v, seen.turn, seen.size = p, v, turn, size
+		local _, angle = turn:ToAxisAngle()
+		local home = (p - c).Magnitude < 0.02 and v.Magnitude < 0.3 and abs(angle) < 0.02 and (size - Vector3.one).Magnitude < 0.01
+		return not (home and not busy) and all < 120, CF(own:VectorToObjectSpace(p - c)) * (own.Rotation:Inverse() * turn * own.Rotation), size
+	end
+	k.freed = { Ball = loose }
 	k:toy("Ball", function(t: number): (CFrame, Vector3?)
 		local p, turn = o.at(t)
 		local d = shove(t, p)
@@ -133,6 +261,7 @@ local function ball(k: any, r: number, skip: string?): Ball
 			size *= V3(1 + 0.4 * flat, 1 - flat, 1 + 0.4 * flat)
 			p -= V3(0, r * flat, 0)
 		end
+		note(t, p, turn, size)
 		return CF(own:VectorToObjectSpace(p - c)) * (own.Rotation:Inverse() * turn * own.Rotation), if size ~= Vector3.one then size else nil
 	end)
 	k.floor = k.flat
@@ -708,6 +837,11 @@ local function ride(k: any, o: Ball, hug: boolean?): any
 	end
 	k.dip = function(x: number, z: number, now: number): number
 		local q = k.info.spot:Inverse() * V3(x, 0, z)
+		o.cut = o.cut or now <= -0.99
+		if o.cut and o.seen.held then -- дело оборвали (YardLife спрашивает секунду -1): опора под ним всё ещё мяч, а не снег сквозь него
+			local d2 = (q.X - o.seen.p.X) ^ 2 + (q.Z - o.seen.p.Z) ^ 2
+			return if d2 < 9 * r * r then top - r - sqrt(max(0.3 * r * r, r * r - 0.35 * d2)) else top -- лапы расходятся с макушки и мимо неё: корпус за ними до снега не тянется, иначе сел бы в мяч
+		end
 		return if now < on - 0.25 or now > off + 0.2 then top else top - shape(o.at(now), q.X, q.Z)
 	end
 	k.over = function(now: number, p: any)

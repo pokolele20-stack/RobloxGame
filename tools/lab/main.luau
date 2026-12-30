@@ -1029,6 +1029,61 @@ elseif mode == "reach" then -- размах зверя в сцене каждо�
 			end
 		end
 	end
+elseif mode == "plain" then -- вещь занята или сцене негде: простая сцена YardLife. Глубже всего под снегом голова и остальное твёрдое тело, каждый кусок дня каждого вида: plain <вещь> <звери> <размер> [сколько секунд через запятую] [норма] [rows]
+	Play.act = function() return nil end
+	local kinds = Walk.act
+	for _, s in pick(species, WHO) do
+		for _, big in if SIZE == "small" then { false } elseif SIZE == "grown" then { true } else { false, true } do
+			local seen, worst, m, sets = {}, { head = { 0, "покой" }, body = { 0, "покой" } }, nil, nil
+			local rest = { head = 9, body = 9 }
+			local norm = num(6, 0.3)
+			for _, long in string.split(arg[5] or "3,5.4,7.2,9.5", ",") do
+				HOW.long = tonumber(long)
+				for _, what in if HOW.long < 3.4 then { "push" } elseif long == "7.2" then { "meet", "eat", "lie", "warm", "sniff", "listen", "scratch", "sit", "push" } else { "eat", "lie", "warm", "sniff", "listen", "scratch", "sit", "push" } do
+					Walk.act = function() return what end
+					for seed = 0, 23 do
+						local key, top
+						run(WHAT, s, big, 0, seed, function(t, pet)
+							if t < 0 and not sets then
+								m = meshOf(s)
+								sets = { head = {}, body = {} }
+								for i, b in m.bones do
+									local up, on = pet.rig.nodes[pet.rig.index[b]], false
+									while up do on = on or up.name == "Head" or string.find(up.name, "^Head%u$") ~= nil up = up.parent and pet.rig.nodes[up.parent] end
+									sets.head[i], sets.body[i] = SOFTS(m)[i] or not on, SOFTS(m)[i] or on -- кого не считать
+								end
+							end
+							if t < 0 then return end
+							local scene = pet.doing and pet.doing.scene
+							if not key and scene then
+								key = long .. " " .. (if what == "meet" then what elseif scene.day then string.format("%.1f", scene.day.at) else scene.moves[1].name .. scene.moves[1].dir)
+								if seen[key] then return false end
+								seen[key] = true
+								top = { head = { 0, 0 }, body = { 0, 0 } }
+							end
+							if not key then return end
+							pose(pet)
+							for part, set in sets do
+								local o, b = lab.hard(1, set)
+								if not o then continue end
+								local deep = FLOOR - o.Y
+								rest[part] = math.min(rest[part], -deep)
+								if deep > top[part][1] then top[part] = { deep, t, b and m.bones[b] or "" } end
+							end
+							return
+						end)
+						for part, q in top or {} do
+							if arg[7] == "rows" and q[1] > norm then print(string.format("  %s %s %s кусок %s: %.2f на %.2f %s", s, if big then "вырос" else "мелкий", part, key, q[1], q[2], q[3])) end
+							if q[1] > worst[part][1] then worst[part] = { q[1], string.format("%s с, кусок %s, на %.2f с", long, key, q[2]) .. " " .. q[3] } end
+						end
+					end
+				end
+			end
+			local many = 0 for _ in seen do many += 1 end
+			print(string.format("%s %-20s %-6s кусков %2d  голова %.2f (%s)  тело %.2f (%s)", if worst.head[1] > norm then "ОТКАЗ" else "ладно", s, if big then "вырос" else "мелкий", many, worst.head[1], worst.head[2], worst.body[1], worst.body[2]))
+		end
+	end
+	Walk.act = kinds
 elseif mode == "trip" then -- куда зверь уходит от своего места за сцену в пустом дворе: ломаная из поз для плана (tools/lab/trip.py). trip <вещь> <зверь> [стороны|all] [shut]
 	W.mod("play/Kit").safe = function() return true end -- нужен полный ход, забор здесь ни при чём
 	local build = Play.act -- shut: тесная сцена, ей места вокруг нет совсем

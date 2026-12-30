@@ -15,6 +15,7 @@ local Play = require(script.Parent.Play)
 local Rig = require(script.Parent.Rig)
 local YardDecor = require(script.Parent.YardDecor)
 local Tops = require(script.Parent.Tops)
+local Brow = require(script.Parent.play.Brow)
 
 local Life = {}
 local V3, CF = Vector3.new, CFrame.new
@@ -204,7 +205,8 @@ end }
 -- Чем занят: { движение, секунда, длится, сила, сторона }. Секунды дня в 50 с, кусок на остановку выбирает WIN.
 ---------------------------------------------------------------------------
 type Do = { any }
-export type Part = { moves: { Do }, raw: ((t: number, w: number, out: { [string]: Vector3 }) -> ())?, hello: { Do }, watch: { Do }, cues: { { any } } }
+-- rolls: перевороты парящего, всем телом вокруг середины и над снегом { с, по } полный оборот, { с, по, обратно с, по } на спину и обратно. Секунды дня.
+export type Part = { moves: { Do }, raw: ((t: number, w: number, out: { [string]: Vector3 }) -> ())?, hello: { Do }, watch: { Do }, cues: { { any } }, rolls: { { number } }? }
 local WING = { V3(-1.32, -0.8), V3(-0.5, -0.34), V3(-0.3, -0.3) }
 local PART: { [string]: Part } = {
 	chief = {
@@ -306,9 +308,9 @@ PART.frost_narwhal = {
 		local function turn(a: number, b: number): number
 			return ease((t - a) / (b - a))
 		end
-		-- Бочка на горке, на снегу перекат на спину и обратно: лежит кверху брюхом и болтает плавниками.
+		-- На спине болтает плавниками. Сами перевороты в rolls: углом кости Body он уходил рогом под снег.
 		local belly = turn(30.6, 31.3) * (1 - turn(33.2, 33.9)) + turn(1.2, 1.9) * (1 - turn(4.4, 5.1))
-		out.Body = V3(0.05 * sin(t * 1.6), 0, (2 * pi * (if t < 17 then turn(15.6, 17) else 0) + 0.86 * pi * belly) * w) -- полный оборот и есть ноль, иначе на зов он крутил бы бочку назад
+		out.Body = V3(0.05 * sin(t * 1.6), 0, 0)
 		local wave, row1 = sin(t * 2.6), sin(t * 9) * belly
 		for side, s in { L = -1, R = 1 } :: { [string]: number } do
 			local fold = 0.9 * hill(t, 15.4, 15.8, 16.8, 17.2)
@@ -324,6 +326,7 @@ PART.frost_narwhal = {
 	hello = { { "tilt", 0.3, 1, 1, 1 }, { "howl", 1.4, 1.8, 0.5, 1 } },
 	watch = { { "tilt", 1.8, 1.2, 0.9, 1 }, { "howl", 4.4, 1.8, 0.4, -1 }, { "tilt", 8, 1.2, 0.8, -1 } },
 	cues = { { 14.4, "thud", 0.8 }, { 17.6, "spout" }, { 19.2, "spout" }, { 21.15, "thud", 0.8 }, { 31.6, "spout" }, { 38, "chomp" } },
+	rolls = { { 15.6, 17 }, { 30.6, 31.3, 33.2, 33.9 }, { 51.2, 51.9, 54.4, 55.1 } },
 }
 
 -- Мамонт: добрый дед. Обсыпается снегом из хобота, трубит, когда малышня расшумелась, и дотягивается до них хоботом.
@@ -1338,6 +1341,19 @@ function Life.wrap(yard: Yard, rig: Rig.Rig, track: Walk.Track): Pet
 	local act = Acting.new(yard.base * CF(0, Rules.FLOOR, 0))
 	act.soft = true
 	act.shut = shut(track.s)
+	local muzzle: { any } = {}
+	for bone, text in Brow[track.s] or {} do
+		if rig.index[bone] then
+			local n = {}
+			for q in string.gmatch(text, "%S+") do
+				table.insert(n, (tonumber(q) or 0) / 10)
+			end
+			for i = 1, #n, 3 do
+				table.insert(muzzle, { rig.index[bone], V3(n[i], n[i + 1], n[i + 2]) * rig.scale })
+			end
+		end
+	end
+	act.muzzle = muzzle
 	local limb = {}
 	for _, node in rig.nodes :: any do
 		if string.sub(node.name, 1, 3) == "Leg" or string.sub(node.name, 1, 4) == "Wing" or string.find(node.name, "^Arm%a3$") then -- у того, кто ходит на руках, ладонь ставится как стопа
@@ -1507,6 +1523,64 @@ function Life.ready(pet: Pet): boolean
 	return Life.left(pet) == 0
 end
 
+-- Перевороты куска дня: сперва всплывает на свою высоту, крутится вокруг середины, ровный опускается. Не успевает вернуться до конца дела: в этот раз без переворота.
+-- Путём, а не углом кости: оборвут на спине, и его докрутит тот же спуск, что и сцены (rolled).
+local ROLL = { mid = 0.42, up = 0.72, time = 0.75, early = 0.45, head = -0.3, tail = 0.52 } -- mid, up: доли роста; time: переворот на спину; early: за сколько до него всплывает; head, tail: на спине бивень и хвост прижаты к телу, а не свисают
+local function rolls(pet: Pet, day: any, long: number): (((number) -> Acting.Place)?, ((t: number, w: number, out: { [string]: Vector3 }) -> ())?)
+	local list = {}
+	for _, q in pet.part.rolls or {} do
+		local a = day.from + (q[1] - day.at) / day.rate
+		if a - ROLL.early < day.from or a > day.from + day.long then
+			continue
+		end
+		local last = long - 0.35 - ROLL.early
+		if q[3] then
+			local b = a + ROLL.time
+			local c = min(day.from + (q[3] - day.at) / day.rate, last - ROLL.time)
+			if c > b + 0.4 then
+				table.insert(list, { a, b, c, c + ROLL.time })
+			end
+		else
+			local b = a + (q[2] - q[1]) / day.rate
+			if b <= last then
+				table.insert(list, { a, b })
+			end
+		end
+	end
+	if #list == 0 then
+		return nil, nil
+	end
+	local h = pet.rig.height
+	local mid = V3(0, ROLL.mid * h, 0)
+	local function turned(t: number): number
+		for _, q in list do
+			if t > q[1] and t < (q[4] or q[2]) then
+				return if q[4] then 0.86 * pi * ease((t - q[1]) / (q[2] - q[1])) * (1 - ease((t - q[3]) / (q[4] - q[3]))) else 2 * pi * ease((t - q[1]) / (q[2] - q[1]))
+			end
+		end
+		return 0
+	end
+	return function(t: number): Acting.Place
+		local out: Acting.Place = { at = CFrame.identity, mood = "idle", speed = 0, up = 0, drag = false }
+		for _, q in list do
+			local on, off = q[1], q[4] or q[2]
+			if t > on - ROLL.early and t < off + ROLL.early then
+				local up = ease((t - on + ROLL.early) / (2 * ROLL.early)) * ease((off + ROLL.early - t) / (2 * ROLL.early))
+				out.at = CF(0, ROLL.up * h * up, 0)
+				if t > on and t < off then
+					out.at *= CF(mid) * CFrame.Angles(0, 0, turned(t)) * CF(-mid)
+					out.mid = mid
+				end
+			end
+		end
+		return out
+	end, function(t: number, w: number, out: { [string]: Vector3 })
+		local k = (0.5 - 0.5 * math.cos(turned(t))) * w
+		for _, name in { "Head", "Tail", "Tail2", "Tail3" } do
+			out[name] = (out[name] or Vector3.zero) + V3((if name == "Head" then ROLL.head else ROLL.tail) * k, 0, 0)
+		end
+	end
+end
 -- Простая сцена у вещи: понюхал, свой номер, посмотрел на хозяина.
 local function plain(pet: Pet, info: Play.Info): Play.Scene
 	local long, seed, act = info.to - info.from, info.seed, info.act
@@ -1549,7 +1623,8 @@ local function plain(pet: Pet, info: Play.Info): Play.Scene
 			table.insert(cues, { from + at, q[2], q[3] or 1 })
 		end
 	end
-	return { moves = moves, cues = cues, day = day, look = { { 0, "thing", 0.9 }, { from, "", 0 }, { long - 1.3, "owner", 0.95 } } }
+	local path, raw = rolls(pet, day, long)
+	return { moves = moves, cues = cues, day = day, path = path, raw = raw, look = { { 0, "thing", 0.9 }, { from, "", 0 }, { long - 1.3, "owner", 0.95 } } }
 end
 -- Стоит ли вещь на экране на своём месте: её могли взять пальцем раньше, чем об этом узнал сервер.
 local function stands(yard: Yard, thing: Decor.Thing): boolean

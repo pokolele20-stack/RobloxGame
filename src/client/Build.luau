@@ -347,7 +347,7 @@ end
 ---------------------------------------------------------------------------
 -- Площадка: где у вещи встанет зверь. Зелёная: место есть хотя бы одному жильцу двора, оранжевая вокруг вещи: тесно всем
 ---------------------------------------------------------------------------
-local SLICE = 0.0006 -- секунд счёта за кадр
+local SLICE = 0.0004 -- секунд счёта за кадр: последний кусочек перебирает ещё до 0,15 мс
 local CLOSE = 9 * CELL -- дальше этого новая вещь чужой подход не закроет: самый длинный жилец короче
 type Pad = { color: Color3, x: number, z: number, yaw: number, w: number, d: number }
 
@@ -430,7 +430,9 @@ local function survey(t: Thing, i: number?, from: number?)
 	end
 	s.about = about
 	s.survey = coroutine.create(function()
-		local F = Walk.field(Walk.boxes(now))
+		local boxes = Walk.boxes(now)
+		Kit.breathe()
+		local F = Walk.field(boxes)
 		local own = berth(F, t)
 		local pads, shut = { own or tight(t) }, {}
 		if i then
@@ -445,6 +447,7 @@ local function survey(t: Thing, i: number?, from: number?)
 				end
 			end
 		end
+		Kit.breathe()
 		lay(pads)
 		s.shut = own == nil -- клетки под самой вещью того же цвета, что и площадка
 		for _, p in s.cells do
@@ -452,6 +455,7 @@ local function survey(t: Thing, i: number?, from: number?)
 				p.Color = if own then GREEN else ORANGE
 			end
 		end
+		Kit.breathe()
 		local items: { YardDecor.Item } = {}
 		if not own then
 			local it = if i then YardDecor.item(i) else s.hand and s.hand.item
