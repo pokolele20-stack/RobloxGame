@@ -1,7 +1,7 @@
 """Феникс: раскинутые крылья в три слоя перьев, золотой воротник, огненный хохол, хвост веером из семи длинных перьев."""
 import sys; sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from lib import *
-from lib import _bez
+from lib import _bez, _chain
 HEAD = (0, -2.15, 9.8); PITCH = 8
 S, E, W, T = (.95, -.6, 6.4), (3.1, .9, 7.5), (4.8, -.5, 10.3), (6.7, .5, 12.4)      # плечо, локоть, кисть, конец крыла
 PL = {'A': [(.25, 1.7, 4.8), (1.5, 5.0, 3.6), (3.6, 8.6, 6.0), (4.6, 8.3, 11.6)], 'B': [(.45, 1.6, 4.7), (2.6, 4.6, 3.0), (6.2, 7.4, 4.2), (8.4, 7.6, 8.4)], 'C': [(.6, 1.5, 4.5), (3.0, 3.6, 2.3), (7.0, 5.6, 1.7), (10.4, 5.9, 4.4)]}      # веер: 7 перьев, концы разведены
@@ -12,7 +12,7 @@ B = {'Body': (None, (0, 1.2, 4.8), (0, 0, 5.0)), 'Chest': ('Body', (0, 0, 5.0), 
  'LegBL1': ('Body', (.7, .5, 4.3), (.9, -.2, 3.1)), 'LegBL2': ('LegBL1', (.9, -.2, 3.1), (.85, .85, 1.7)), 'LegBL3': ('LegBL2', (.85, .85, 1.7), (.9, -.3, .3)),
  'Tail': ('Body', C0[0], at(C0, .45)), 'Tail2': ('Tail', at(C0, .45), C0[3])}
 for k, P in PL.items(): B[f'Tail{k}L1'] = ('Body', P[0], at(P, .45)); B[f'Tail{k}L2'] = (f'Tail{k}L1', at(P, .45), P[3])
-m = Model('phoenix', dict(Main='#c4202c', Deep='#7d1230', Orange='#ff6a1c', Gold='#ffb224', Beak='#ffc93c', Dark='#2a0c1a', Glow='#ffd23a', GlowEye='#7dfcff'), B)
+m = Model('phoenix', dict(Main='#c4202c', Deep='#7d1230', Orange='#ff6a1c', Gold='#ffb224', Beak='#ffc93c', Dark='#2a0c1a', Glow='#ffd23a', GlowEye='#7dfcff'), B, gait='bird')
 
 # тело
 b = Body()
@@ -92,9 +92,9 @@ def plume(P, w_, bn, mir, up, k=1.0):
     for i, s in enumerate((.34, .48, .62, .76)):      # бахрома
         c, d = _bez(Q, s), unit(_bez(Q, s + .02) - _bez(Q, s - .02)); x = unit(np.cross(d, A(*up))); l = (1.5 + 1.0 * s) * k
         for sg in ((1,) if not mir else (1, -1)):
-            r0 = c + x * sg * w_ * pr(s) * .55; m.lock([r0 - d * .2, r0 + x * sg * l * .4 + d * l * .45, r0 + x * sg * l * .42 + d * l * 1.05],   .28 * k, .1, up, [('Orange', 'Orange', 'Gold', 'Gold')[i]], bn[1] if s > .45 else bn[0], 'tail', n=3, w0=.6)
+            r0 = c + x * sg * w_ * pr(s) * .55; m.lock([r0 - d * .2, r0 + x * sg * l * .4 + d * l * .45, r0 + x * sg * l * .42 + d * l * 1.05],   .28 * k, .1, up, [('Orange', 'Orange', 'Gold', 'Gold')[i]], _chain([(bn[0], 0), (bn[1], .45)], s), 'tail', n=3, w0=.6)
     c, d = _bez(Q, .76), unit(_bez(Q, .78) - _bez(Q, .74))
-    m.lock([c - d * .75 * k, c - d * .2 * k, c + d * .8 * k], .4 * k, .28, up, ['Glow'], bn[1], 'tail', n=4, w0=.2, peak=.45, mirror=mir)
+    m.lock([c - d * .75 * k, c - d * .2 * k, c + d * .8 * k], .4 * k, .28, up, ['Glow'], _chain([(bn[0], 0), (bn[1], .45)], .76), 'tail', n=4, w0=.2, peak=.45, mirror=mir)
 plume(C0, 1.05, ('Tail', 'Tail2'), False, (0, -.7, 1))
 for k, P in PL.items(): plume(P, {'A': 1.0, 'B': .92, 'C': .82}[k], (f'Tail{k}L1', f'Tail{k}L2'), True, (-.3 if k != 'C' else -.4, -.7, 1), {'A': 1, 'B': .92, 'C': .84}[k])
 m.fur([(0, .7, 4.9), (0, 1.7, 4.7), (0, 3.4, 4.2)], .85, (.05, .28, .5), 5, (1.3, 1.8), (.36, .42), ['Deep', 'Main', 'Main'], 'Body', out=.2, up=(0, .2, 1), n=3, thick=.32)      # основание хвоста
