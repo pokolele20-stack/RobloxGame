@@ -194,6 +194,50 @@ function Touch.guard(k: any)
 		end
 	end)
 end
+-- Сел задом на сиденье высотой high и глубиной deep, передние лапы на снегу. Возвращает: насколько поднят корпус, чтобы они стояли почти прямо, на сколько круп позади места зверя, что передать в lay как deep: опирается только то, что над сиденьем, живот впереди него ниже.
+function Touch.perch(k: any, high: number, deep: number): (number, number, number)
+	local low, spin, pivot = under(k)
+	local rig = k.rig
+	local points = {}
+	for bone, list in hull(k.s) do
+		local i = rig.index[bone]
+		if i and (string.find(bone, "^Body") or string.find(bone, "^Chest") or string.find(bone, "^Shell") or string.find(bone, "^Hips")) then
+			for _, p in list do
+				table.insert(points, rig.nodes[i].home + p * rig.scale - pivot)
+			end
+		end
+	end
+	local function rest(tilt: number): (number, number) -- низ над сиденьем, круп
+		local m = spin(V3(tilt, 0, 0))
+		local far, y = -1e9, 1e9
+		for _, p in points do
+			far = max(far, (m * p).Z)
+		end
+		for _, p in points do
+			local q = m * p
+			if q.Z > far - deep then
+				y = min(y, q.Y)
+			end
+		end
+		return y + pivot.Y, far + pivot.Z
+	end
+	local tilt = if #k.legs > 2 then 0.1 else 0.85
+	while #k.legs > 2 and tilt < 0.9 do
+		local lift = high - rest(tilt)
+		local gap = if low(V3(tilt, 0, 0)) + lift < 0.4 then -1 else 0 -- живот не в снегу
+		for _, l in k.legs do
+			if l.front and gap >= 0 then
+				gap = max(gap, (spin(V3(tilt, 0, 0)) * (l.h - pivot)).Y + pivot.Y + lift - l.a.Y - 0.93 * ((l.l1 or 0.5 * k.len) + (l.l2 or 0.5 * k.len)))
+			end
+		end
+		if gap > 0 then
+			break
+		end
+		tilt += 0.05
+	end
+	local y, far = rest(tilt)
+	return tilt, far, high - y + low(V3(tilt, 0, 0))
+end
 function Touch.lay(k: any, a: number, b: number, c: number, d: number, turn: (number) -> Vector3, foot: ((any, number, number, CFrame) -> Vector3?)?, lean: ((any, number) -> number)?, skin: string?, deep: number?): ((number) -> number, (number) -> CFrame)
 	local low, spin, pivot = under(k, skin)
 	local function weight(t: number): number

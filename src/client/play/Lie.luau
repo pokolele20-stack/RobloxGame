@@ -38,6 +38,25 @@ function Lie.rump(k: any, a: number, b: number, c: number, d: number, tilt: numb
 		return if l.front and #k.legs > 2 then -0.7 else -0.5
 	end, nil, up)
 end
+-- Присел задом на высокое (скамейка): таз на high, задние лапы свесил вперёд, передние стоят на снегу. Возвращает, на сколько круп позади места зверя.
+function Lie.perch(k: any, a: number, b: number, c: number, d: number, high: number, wide: number): number
+	local tilt, behind, deep = Touch.perch(k, high, wide)
+	Touch.lay(k, a, b, c, d, function(): Vector3
+		return V3(tilt, 0, 0)
+	end, function(l: any, t: number, _: number, body: CFrame): Vector3?
+		local hip = body * l.h
+		local here = k.path(t).at
+		if l.front and #k.legs > 2 then
+			local p = here * V3(1.05 * l.a.X, 0, l.a.Z - 0.1 * k.len)
+			return V3(p.X, k:top(p.X, p.Z), p.Z)
+		end
+		local p = out(k, l, t, body, V3(l.side * 0.35, 0, -1), 0.8)
+		return if p.Y > high - 0.3 then V3(p.X, hip.Y - 0.5 * k.len, p.Z) else p
+	end, function(l: any): number
+		return if l.front and #k.legs > 2 then 0 else -0.4
+	end, nil, deep)
+	return behind
+end
 -- На пузо, лапы врозь звездой. back: все лапы назад, как у пингвина. under: втянул под себя.
 function Lie.flop(k: any, a: number, b: number, c: number, d: number, back: boolean?, under: boolean?)
 	local nose = Touch.chin(k)
