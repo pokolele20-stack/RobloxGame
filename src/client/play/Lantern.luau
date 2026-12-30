@@ -116,10 +116,12 @@ end
 
 local BACK = V3(0, 0, 1)
 -- Точка стекла со стороны зверя.
-local function near(k: any, plan: any, where: any): (number) -> Vector3
+-- Касание у лампы. last: с этого мига цель стоит, лампа дальше летит сама (на рог зверя тоже, и голова гналась бы за собой).
+local function near(k: any, plan: any, where: any, last: number?): (number) -> Vector3
 	local y = plan.at.Y
 	local r = plan.at.Z - k:at(0, 0, 0).Z
-	return function(t: number): Vector3
+	return function(now: number): Vector3
+		local t = if last then min(now, last) else now
 		return where(t, k.thing:PointToObjectSpace(k:at(0, 0, 0)) * V3(1, 0, 1) + V3(0, y, 0)) + r * BACK
 	end
 end
@@ -179,7 +181,7 @@ function SCENE.paw(k, b)
 	local out = nose + 1.15 -- чихнул
 	where = alive(k, b, { hits = { { h, 1 }, { out + 0.3, 0.3 } }, flash = { h, out + 0.3 } })
 	if plan then
-		Craft.taps(k, plan, { h }, near(k, plan, where))
+		Craft.taps(k, plan, { h }, near(k, plan, where, h + 0.04))
 	end
 	k:cue(h, "peck", 0.9)
 	local function spot(t: number): Vector3 -- бегает по снегу перед лапами, от удара отскакивает
@@ -690,7 +692,7 @@ local function horn(k: any, b: any): any
 		return CF(k.thing:PointToObjectSpace(p)) * A(0.4 * swing * sin(u * 7), 0, 0.45 * swing * cos(u * 6.3) * min(1, max(0, u * 6)))
 	end })
 	if plan then
-		Craft.taps(k, plan, { h }, near(k, plan, where))
+		Craft.taps(k, plan, { h }, near(k, plan, where, h - 0.001))
 	end
 	k:cue(h, "peck", 1)
 	k:cue(h + 0.02, "toss", 0.7)
