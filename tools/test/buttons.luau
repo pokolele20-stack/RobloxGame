@@ -1262,7 +1262,7 @@ local function guide()
 	data.Best = 8000
 	sync()
 	check("до леса предложения нет", not till(function() return C.gui.Offer:FindFirstChild("Offer", true) end, 6))
-	check("до леса кнопки набора нет", not find(L.name(Products.products.StarterPack), C.gui.Camp))
+	check("до леса кнопки набора нет", C.gui.Camp:FindFirstChild("Starter", true).Visible == false)
 	data.Best = math.max(best, 9100)
 	sync()
 	-- Лес позади: спокойно постоял в лагере, и вышло предложение.
@@ -2587,14 +2587,13 @@ local function shop()
 	local Packs = require(RS.Shared.Packs)
 	data.Runs, data.Best = 3, math.max(data.Best, 9100)
 	sync()
-	tap("стартовый набор: показать, что внутри", till(function() return find(L.name(Products.products.StarterPack), C.gui.Camp) end), function() return C.gui.Offer:FindFirstChild("Offer", true) end)
+	tap("стартовый набор: показать, что внутри", till(function() local b = C.gui.Camp:FindFirstChild("Starter", true) return b and b.Visible and b end), function() return C.gui.Offer:FindFirstChild("Offer", true) end)
 	check("набор: в окне зверь и вещи", (function()
 		local all = words(C.gui.Offer)
 		return string.find(all, L.name(PetData.pets[Packs.byKey.StarterPack.pet]), 1, true) and string.find(all, "×3", 1, true), all
 	end)())
 	buys("набор из окна", C.gui.Offer:FindFirstChild("Buy", true), "StarterPack", false)
 	tap("набор: закрыть окно", C.gui.Offer:FindFirstChild("Close", true), function() return not C.gui.Offer:FindFirstChild("Offer", true) end)
-	tap("набор убрать с экрана", C.gui.Camp:FindFirstChild("CloseStarter", true), function() return not find(L.name(Products.products.StarterPack), C.gui.Camp) end)
 	for _, key in { "PhoenixPack", "StarterPack" } do -- афиша открывает окно своего набора
 		open("shop")
 		tap("афиша " .. key, C.gui.Windows:FindFirstChild("Poster" .. key, true):FindFirstChild("Look"), function() return C.gui.Offer:FindFirstChild("Offer", true) and string.find(words(C.gui.Offer), L.name(Packs.byKey[key]), 1, true) end)
@@ -3997,14 +3996,18 @@ local function mates_()
 	end
 	for _, name in { "Offer", "Guide" } do C.mod(name).tick = function() return false end end -- карточки, которые выходят сами, закрыли бы лагерь посреди проверки
 	C.invited = nil
-	check("друзья: на пустом сервере кнопка есть", till(function() return shows(L.t("to_friend"), "Camp") end), screenNow())
+	check("друзья: на пустом сервере кнопка есть", till(function() return shows(L.t("to_call"), "Camp") end), screenNow())
 	tap("друзья: зовём из Roblox", friendly("Camp")(), function() return C.invited end)
-	-- Пришёл друг: на кнопке его имя, одно нажатие.
+	-- Пришёл друг: на кнопке его лицо, одно нажатие.
 	P.isFriend = function() return true end
 	local friend = arrives("Friend", 104)
 	P.meet(player, {}) P.meet(friend, { player })
 	sync()
-	check("друзья: на кнопке имя", till(function() return shows(L.t("to_name", "Friend"), "Camp") end), screenNow())
+	check("друзья: на кнопке лицо", till(function()
+		local b = friendly("Camp")()
+		for _, o in if b then b:GetDescendants() else {} do if o:IsA("ImageLabel") and string.find(o.Image, "id=" .. friend.UserId, 1, true) then return true end end
+		return false
+	end), screenNow())
 	tap("друзья: одно нажатие, и он видит карточку", friendly("Camp")(), function() return heard(friend, "Duel.Invite") and heard(friend, "Duel.Invite").ride == true and on("Call", "Stop") end)
 	check("друзья: подарок обещан", heard(friend, "Duel.Invite").gift == true)
 	tap("друзья: передумал", on("Call", "Stop"), function() return heard(friend, "Duel.Off") and heard(friend, "Duel.Off").kind == "gone" and not on("Call", "Stop") end)
@@ -4037,7 +4040,7 @@ local function mates_()
 	P.part(other) P.meet(other, { player, friend })
 	sync()
 	ahead += 700
-	check("друзья: двое, на кнопке снова общие слова", till(function() return shows(L.t("to_friend"), "Camp") end), screenNow())
+	check("друзья: двое, на кнопке снова сани", till(function() local b = friendly("Camp")() if not b then return false end for _, o in b:GetDescendants() do if o:IsA("ImageLabel") and string.find(o.Image, "id=", 1, true) and string.find(o.Image, "rbxthumb", 1, true) then return false end end return true end), screenNow())
 	tap("друзья: выбор", friendly("Camp")(), function() return on("Duel", "Mate1") and on("Duel", "Mate2") and on("Duel", "Out") end)
 	tap("друзья: закрыть выбор", on("Duel", "Close"), function() return not on("Duel", "Mate1") end)
 	press(friendly("Camp")())

@@ -1475,53 +1475,36 @@ function builders.trade(b: Frame, data: any)
 end
 
 -- Миры: где можно начать заезд, сколько «Скорости» нужно до закрытого и какой дикий зверь там сейчас.
-Windows.look = "a"
 function builders.tracks(b: Frame, data: any)
 	local wild = Track.wildOf((Workspace:GetAttribute("TrackSeed") :: number?) or 1)
 	local from = Zones.from(data.speed, data.best)
-	local look = if big then Windows.look else "pc"
-	local reroll = Hud.sold("TrackReroll") and Env.player:GetAttribute("PaidRandomAllowed") ~= false
-	local hold, cols, tall, gap = b, 4, 204, 8
-	if look == "a" then
-		-- По три в ряд. Миров восемь, девятая клетка: смена трассы, поэтому ряды ровные.
-		local list = Ui.scroll(b, UDim2.new(), UDim2.fromScale(1, 1))
-		list.Name = "List"
-		cols, tall = 3, 206
-		Ui.long(list, 3 * (tall + 14) + 6)
-		hold = Ui.box(list, UDim2.new(), UDim2.new(1, -18, 0, 3 * (tall + 14)))
-		gap = 14
-		home = if data.world > 6 then V2(0, 400) elseif data.world > 3 then V2(0, 200) else nil
-	elseif look == "b" then
-		tall = (H - 58 - 14) / 2 - 4
-		gap = 12
-	elseif look == "c" then
+	-- На телефоне карточки крупные и листаются вбок: одним взглядом видно три мира. На большом экране все восемь разом.
+	local hold, cols, tall = b, if big then #Zones.list else 4, if big then H - 84 else 204
+	if big then
+		local WIDE = 300
 		local list = Ui.scroll(b, UDim2.new(), UDim2.new(1, 0, 1, -58))
-		list.Name, list.ScrollingDirection, list.AutomaticCanvasSize = "List", Enum.ScrollingDirection.X, Enum.AutomaticSize.None
-		list.CanvasSize = UDim2.fromOffset(8 * 300 + 8, 0)
-		cols, tall = 8, H - 58 - 26
-		hold = Ui.box(list, UDim2.new(), UDim2.new(0, 8 * 300 + 8, 1, -14))
-		home = if data.world > 2 then V2((data.world - 2) * 300, 0) else nil
+		list.Name, list.ScrollingDirection, list.AutomaticCanvasSize, list.CanvasSize = "List", Enum.ScrollingDirection.X, Enum.AutomaticSize.None, UDim2.fromOffset(cols * WIDE + 8, 0)
+		hold = Ui.box(list, UDim2.new(), UDim2.new(0, cols * WIDE + 8, 1, -14))
+		home = if data.world > 2 then V2((data.world - 2) * WIDE, 0) else nil
 	end
 	for i, z in Zones.list do
 		local x, y = (i - 1) % cols, (i - 1) // cols
 		local open = i <= data.world
-		local f = card(hold, UDim2.new(x / cols, 5, 0, 6 + y * (tall + gap)), UDim2.new(1 / cols, -10, 0, tall), if open then worldColor(i) else worldColor(i):Lerp(Ui.INK, 0.55))
-		local low = if look == "b" then 40 else 52 -- высота кнопки
-		local art = tall - low - 44
-		local size = if look == "c" then 190 elseif look == "a" then 140 elseif look == "b" then 104 else 128
-		local view = Ui.sticker(f, "w_" .. z.id, if look == "c" then UDim2.new(0.38, 0, 0, art * 0.5) else UDim2.new(0, size * 0.54, 0, art * 0.5), UDim2.fromOffset(size, size))
+		local f = card(hold, UDim2.new(x / cols, 5, 0, 6 + y * (tall + 8)), UDim2.new(1 / cols, -10, 0, tall), if open then worldColor(i) else worldColor(i):Lerp(Ui.INK, 0.55))
+		local low, art = 52, tall - 96 -- высота кнопки и место под картинку
+		local size, px = if big then 190 else 128, if big then 124 else 88
+		local view = Ui.sticker(f, "w_" .. z.id, if big then UDim2.new(0.38, 0, 0, art * 0.5) else UDim2.fromOffset(68, 54), UDim2.fromOffset(size, size))
 		view.Rotation = -4
 		view.ImageColor3 = if open then Color3.new(1, 1, 1) else Color3.new(0.3, 0.27, 0.42)
 		local pet = PetData.pets[wild[i].pet]
 		if pet then
-			local px = if look == "c" then 124 elseif look == "a" then 112 else size * 0.7
-			PetIcon.pet(f, wild[i].pet, "normal", UDim2.new(1, -px * 0.54, 0, if look == "c" then art * 0.72 else art * 0.55), UDim2.fromOffset(px, px), not Hud.knows(data, wild[i].pet))
+			PetIcon.pet(f, wild[i].pet, "normal", UDim2.new(1, -px * 0.54, 0, if big then art * 0.72 else 58), UDim2.fromOffset(px, px), not Hud.knows(data, wild[i].pet))
 			if table.find(data.wild, i) then
 				tick(f, UDim2.new(1, -18, 0, 26), 30)
 			end
 		end
 		local name = L.t("z_" .. z.id)
-		Ui.text(f, name, UDim2.new(0, 8, 1, -low - 44), UDim2.new(1, -16, 0, 28), Ui.fitpx(name, if look == "a" or look == "c" then 260 else 190, if look == "a" or look == "c" then 28 else 24, true))
+		Ui.text(f, name, UDim2.new(0, 8, 1, -low - 44), UDim2.new(1, -16, 0, 28), Ui.fitpx(name, if big then 260 else 190, if big then 28 else 24, true))
 		if i > 1 then
 			Ui.tag(f, L.t("world_coins", L.num(z.coin)), UDim2.new(1, 6, 0, -4), 18, C.yellow, V2(1, 0), 4)
 		end
@@ -1543,23 +1526,9 @@ function builders.tracks(b: Frame, data: any)
 			Ui.text(f, text, UDim2.new(0, 8, 1, -low + 3), UDim2.new(1, -16, 0, 28), Ui.fitpx(text, 180, 18, true), { over = true })
 		end
 	end
-	if look == "a" then
-		local f = card(hold, UDim2.new(2 / 3, 5, 0, 6 + 2 * (tall + gap)), UDim2.new(1 / 3, -10, 0, tall), C.slate)
-		local label = Ui.text(f, "", UDim2.fromOffset(10, 14), UDim2.new(1, -20, 0, 100), 28, { wrap = true })
-		table.insert(timers, function()
-			label.Text = L.t("tracks_new", L.time(((Workspace:GetAttribute("WindowEnds") :: number?) or 0) - Workspace:GetServerTimeNow()))
-		end)
-		if reroll then
-			local again = Ui.button(f, L.name(Products.products.TrackReroll), UDim2.new(0.5, 0, 1, -13), UDim2.new(1, -22, 0, 58), C.yellow, function()
-				Windows.gamble("TrackReroll")
-			end, { anchor = V2(0.5, 1), px = 23, align = LEFT })
-			Hud.price("TrackReroll", again.right)
-		end
-		return
-	end
 	untilNext(b, "tracks_new")
-	if reroll then
-		local again = Ui.button(b, L.name(Products.products.TrackReroll), UDim2.new(1, -5, 1, 2), UDim2.fromOffset(330, if look == "b" then 52 else 58), C.yellow, function()
+	if Hud.sold("TrackReroll") and Env.player:GetAttribute("PaidRandomAllowed") ~= false then
+		local again = Ui.button(b, L.name(Products.products.TrackReroll), UDim2.new(1, -5, 1, 2), UDim2.fromOffset(330, 58), C.yellow, function()
 			Windows.gamble("TrackReroll")
 		end, { anchor = V2(1, 1), px = 23, align = LEFT })
 		Hud.price("TrackReroll", again.right)

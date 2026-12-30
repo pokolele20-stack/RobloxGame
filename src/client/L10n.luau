@@ -65,6 +65,7 @@ local TEXT: { [string]: { string } } = {
 	pair_ask = { "Ride with me", "Поехали вместе" },
 	pair_wants = { "wants you on the sled", "зовёт в свои сани" },
 	to_friend = { "Invite a friend", "Позвать друга" },
+	to_call = { "Invite", "Позвать" },
 	to_name = { "Call %s", "Позвать: %s" },
 	to_who = { "Who rides with you", "Кого взять в сани" },
 	to_out = { "Not here yet", "Друг не здесь" },
