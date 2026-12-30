@@ -1281,12 +1281,12 @@ end
 -- На земле крылья лежат вдоль тела, у феникса сходится и веер хвоста, у парящих плавники отведены назад: двор тесный. Углы правой стороны, левая зеркальна.
 local SHUT: { [string]: { [string]: Vector3 } } = {
 	phoenix = {
-		Wing1 = V3(0.58, -0.96, -0.18), Wing2 = V3(0.02, -0.47, 0.14), Wing3 = V3(0.02, -0.19, -1.19),
+		Wing1 = V3(0.23, -0.9, -0.03), Wing2 = V3(0.08, -0.46, 0.1), Wing3 = V3(0.05, -0.17, -1.27),
 		TailA1 = V3(0, -0.22, 0), TailB1 = V3(0, -0.5, 0), TailC1 = V3(0, -0.66, 0),
 	},
-	inferno_dragon = { Wing1 = V3(-0.16, -0.83, -0.27), Wing2 = V3(-0.09, 0.72, 0.55), Wing3 = V3(0.33, -1.31, -0.79) },
-	astral_leviathan = { FinA1 = V3(0.98, -1.37, -0.37), FinA2 = V3(0.08, 0.08, -0.25), FinB1 = V3(0.75, -0.97, 0.66), FinB2 = V3(0.05, 0.1, -0.14) },
-	frost_narwhal = { Fin1 = V3(0.35, -0.54, 0.57), Fin2 = V3(0.14, -0.45, -0.44) },
+	inferno_dragon = { Wing1 = V3(-0.55, -0.93, 0.16), Wing2 = V3(0.97, 0.72, 0.48), Wing3 = V3(0.2, -0.94, -0.64) },
+	astral_leviathan = { FinA1 = V3(0.2, -1.2, 0), FinA2 = V3(0.08, 0.08, -0.25), FinB1 = V3(0.3, -1.2, 0.9), FinB2 = V3(0.05, 0.1, -0.14) },
+	frost_narwhal = { Fin1 = V3(0.3, -0.65, 0.7), Fin2 = V3(0.14, -0.45, -0.44) },
 }
 local function shut(s: string): { [string]: { turn: Vector3, live: number, depth: number } }?
 	if not SHUT[s] then
@@ -2055,7 +2055,7 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 		end
 	end
 	if act.shut then
-		local far = if pet.track.s == "inferno_dragon" then 0.8 * ease((-place.at.Position.Y / pet.rig.height - 0.01) / 0.1) else 0 -- осел низко: сложенное крыло упёрлось бы концом в снег
+		local far = 0
 		for name, v in raw do -- сцена сама машет крылом
 			if string.sub(name, 1, 4) == "Wing" then
 				far = max(far, ease((v.Magnitude - 0.1) / 0.3))

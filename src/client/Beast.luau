@@ -1471,6 +1471,15 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	-- Кости, которыми сцена двигает сама (хобот, щупальце, гребень): без пружин, чтобы удар попал в свою секунду.
 	if act and act.shut then -- двор: крылья лежат вдоль тела, раскрываются на главный миг. Плечо первым, концы за ним
 		local want = min(act.wide or 0, max(ease((o.spread - 0.5) / 0.4), ease((abs(o.beat) - (if #kind.Wing > 0 then 0.3 else 0.75)) / 0.35), act.fling or 0, if #kind.Wing > 0 and tau and tau > -0.3 and tau < 1.05 then jump else 0))
+		local deep = 0 -- конец крыла или плавника дошёл до снега: оно раскрывается, а не роет
+		for _, g in b.low do
+			if g.bend and act.shut[g.name] and string.byte(g.name) ~= 84 then
+				deep = max(deep, g.fix)
+			end
+		end
+		local dug = act.dug or 0
+		act.dug = dug + (min(1, 4 * deep) - dug) * (1 - exp(-dt * (if deep > 0.02 then 16 else 1.2)))
+		want = max(want, act.dug :: number)
 		local open = act.open or {}
 		act.open = open
 		for i = 1, 4 do -- первый только сглаживает начало
@@ -1482,7 +1491,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			local k, was = open[q.depth + 1], pose[name] or ZERO
 			local turn = q.turn
 			if q.live < 0.1 and q.depth == 1 then
-				turn -= V3(1.4 * (a.wingUp or 0) + clamp((pose.Body or ZERO).X + (pose.Chest or ZERO).X, 0, 0.7), 0, 0) -- зверь задрал нос или кончик у снега: крыло поднимается от плеча
+				turn -= V3(clamp(o.pitch + (pose.Body or ZERO).X + (pose.Chest or ZERO).X, -0.6, 0.7) + 2 * k, 0, 0) -- зверь задрал нос или нагнулся: крыло остаётся вровень с землёй; раскрываясь, поднимается от плеча, а не метёт концом снег
 			end
 			pose[name] = (turn + q.live * was):Lerp(was, k)
 		end
