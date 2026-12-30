@@ -18,6 +18,22 @@ local WRIST = V3(2.45, 14.7, -0.05) -- тонкое место между рук
 local SLEEVE = { Color3.fromRGB(196, 212, 236), Color3.fromRGB(77, 134, 230) } -- вязка рукавов
 local HALF, POST = 4.5, 6.7 -- просвет от оси, столб снаружи
 
+-- Деталь на место одним переносом со всеми (Rig.flush), и только если она сдвинулась: запись в каждую по отдельности дорога.
+local function put(p: any, was: { [any]: any }, size: Vector3, at: CFrame)
+	local w = was[p]
+	if not w then
+		w = {}
+		was[p] = w
+	end
+	if w[1] ~= size then
+		p.Size, w[1] = size, size
+	end
+	if w[2] ~= at then
+		w[2] = at
+		table.insert(Rig.moveParts, p)
+		table.insert(Rig.moveFrames, at)
+	end
+end
 -- Макушка сейчас, в осях вещи: с наклоном, а не как в покое.
 local function skull(k: any): { any }
 	if k.s == "frost_narwhal" then -- «макушка» у него кончик рога, гладят лоб за рогом
@@ -144,6 +160,7 @@ local function arch(k: any): any
 	end)
 	-- Рукав: рёбра вязки на локте и дальше, пока рука согнута или вытянута. Шва и дыры не видно.
 	local ribs: { { Part } } = { {}, {} }
+	local places = {}
 	local before, leave = k.each, k.leave
 	k.each = function(t: number)
 		if before then
@@ -172,17 +189,14 @@ local function arch(k: any): any
 			for n, p in ribs[i] do
 				if bent and n == 9 then
 					local r = 0.95 * arm.size
-					p.Size = V3(1.5 * r, 2 * r, 2 * r)
-					p.CFrame = own * CF((arm.base + arm.turn * ((WRIST - ELBOW) * V3(s, 1, 1) * arm.size)) * wide) * arm.turn
+					put(p, places, V3(1.5 * r, 2 * r, 2 * r), own * CF((arm.base + arm.turn * ((WRIST - ELBOW) * V3(s, 1, 1) * arm.size)) * wide) * arm.turn)
 				elseif bent and n <= min(n0, 8) then
 					local at = elbow + far * (if n0 > 1 then (n - 1) / (n0 - 1) else 0)
 					local r = 1.12 + max(0, arm.size - 1) * 0.9 * (n / n0)
 					local ball = n == 1
-					p.Size = V3(2 * r, if ball then 2 * r else 1.5, 2 * r)
-					p.CFrame = own * CF(at * wide) * (if far.Magnitude > 0.05 then CFrame.lookAt(Vector3.zero, far) * CFrame.Angles(pi / 2, 0, 0) else CFrame.identity)
+					put(p, places, V3(2 * r, if ball then 2 * r else 1.5, 2 * r), own * CF(at * wide) * (if far.Magnitude > 0.05 then CFrame.lookAt(Vector3.zero, far) * CFrame.Angles(pi / 2, 0, 0) else CFrame.identity))
 				else
-					p.Size = V3(0.02, 0.02, 0.02)
-					p.CFrame = own * CF(elbow)
+					put(p, places, V3(0.02, 0.02, 0.02), own * CF(elbow))
 				end
 			end
 		end
@@ -362,6 +376,7 @@ end
 -- Снежный ком с ладони: лежит на ней с at, в drop соскользнул, в on накрыл голову, в out голова вынырнула (на макушке шапка), в off шапку смахнули.
 local function lump(k: any, at: number, drop: number, on: number, out: number, off: number, size: number, hand: (number) -> Vector3, away: Vector3)
 	local balls: { Part } = {}
+	local places = {}
 	local crown = skull(k)
 	local bone = k.rig.index[crown[1]]
 	local gone: Vector3? = nil
@@ -409,8 +424,7 @@ local function lump(k: any, at: number, drop: number, on: number, out: number, o
 		end
 		for i, p in balls do -- один большой и три комка по бокам: ком, а не мяч
 			local a = 2.1 * i
-			p.Size = Vector3.one * (2 * r * (if i == 1 then 1 else 0.62))
-			p.CFrame = CF(place + (if i == 1 then Vector3.zero else V3(cos(a), 0.25 * sin(3 * a), sin(a)) * (0.55 * r)))
+			put(p, places, Vector3.one * (2 * r * (if i == 1 then 1 else 0.62)), CF(place + (if i == 1 then Vector3.zero else V3(cos(a), 0.25 * sin(3 * a), sin(a)) * (0.55 * r))))
 		end
 	end
 	k.leave = function()

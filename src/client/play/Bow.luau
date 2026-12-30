@@ -239,9 +239,17 @@ function Bow.aside(k: any, angle: number, spot: (number) -> (number, number)): n
 	end
 	local right = k.info.spot.RightVector.Z
 	local own = if abs(right) < 0.2 then k.dir elseif right > 0 then -1 else 1
-	for _, a in { angle * own, -angle * own, 0.6 * angle * own, -0.6 * angle * own } do
+	local b = k.body
+	local function cost(a: number): (number, number, number) -- за сколько дойдёт (Acts.walk)
 		local x, z = spot(a)
-		if Kit.free(k.info, x, z, a) then
+		local far, rate = V3(x, 0, z).Magnitude, if abs(a) > 0.6 then 1.15 else 1.9
+		local side = if far > 0.1 then abs((A(0, a / 2, 0):VectorToObjectSpace(V3(x, 0, z) / far)).X) else 0
+		return 1.25 * max(far * (1 + 0.9 * side) / (0.62 * rate * b.speed), abs(a) / (rate * b.whirl)), x, z
+	end
+	local most = max(1.4, min(cost(0) + 0.5, if (k.hurry or 0) >= 1 then 1.4 else 2.2)) -- дольше обходить некогда
+	for _, a in { angle * own, -angle * own, 0.6 * own, -0.6 * own, 0.35 * own, -0.35 * own } do
+		local time, x, z = cost(a)
+		if time < most and Kit.free(k.info, x, z, a) then
 			k.straight, k.dir = true, if a > 0 then -1 else 1
 			return a
 		end

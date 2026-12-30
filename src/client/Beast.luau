@@ -2022,6 +2022,11 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		-- С одной стороны колено в снегу, с другой лапа не достаёт: крен великоват для этого тела.
 		a.level = clamp((a.level or 0) + (if both > 0.01 * h then 7 * dt else -2 * dt), 0, 1)
 	end
+	if act and act.soft and dt > 0 then -- во дворе кончик гривы или рога, чиркнувший по снегу, не подкидывает всего зверя за кадр
+		local was = a.hard or 0
+		hard = clamp(hard, was - 1.8 * h * dt, was + 0.9 * h * dt)
+		a.hard = if hard > 0.001 then hard else nil
+	end
 	local floor = CFrame.new(0, if haul and gaitName ~= "fly" then 0 else max(hard, a.push or 0), 0) * shift
 	if a.shape and not a.gaze then
 		a.gazeK = nil -- голову ведёт сцена
@@ -2062,7 +2067,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			for _, q in (act.face or {}) :: { any } do
 				deep = max(deep, (act.snow or 0) - dot(high, world(q[1]) * q[2]) - floor.Y - above)
 			end
-			act.duck = clamp((act.duck or 0) * exp(-dt * 3) + deep * 0.6, 0, 0.3 * h)
+			act.duck = clamp((act.duck or 0) * exp(-dt * 3) + min(deep * 0.6, 1.2 * h * dt), 0, 0.3 * h) -- не разом: голова отскакивала за кадр
 		end
 	end
 	local joints: { [string]: boolean }? = if haul or act or hunt or not fast then nil else b.joints

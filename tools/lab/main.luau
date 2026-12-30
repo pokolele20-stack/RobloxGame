@@ -74,6 +74,7 @@ local function run(id, s, big, side, seed, eye, opt)
 	local owner = CF(mid) * V3(9, 4.5, 16)
 	local start = a + (opt.late or -1)
 	local off, held = 0, 0
+	local ghost
 	for f = 0, (long + 2.2 - (opt.late or -1)) * HZ do
 		clock.t = start + (f - off) / HZ
 		if opt.cut and clock.t - a >= opt.cut then
@@ -84,11 +85,23 @@ local function run(id, s, big, side, seed, eye, opt)
 			else clock.stop, clock.held, clock.rate = nil, false, 1 opt.pat = nil track.acts = { act } end
 		end
 		if opt.each then opt.each(clock, pet, who, f) end
-		if Play.work then Play.work(1 / HZ, if opt.slice then nil else 1) end
+		if opt.sudden and not opt.cut0 then -- план переписали, и дело позвали в тот же кадр
+			if clock.t - a < opt.sudden then track.acts = {} else track.acts = { act } opt.cut0 = true end
+		end
+		if opt.gone and clock.t - a >= opt.gone then -- вещь забрали
+			opt.gone, opt.took = nil, true
+			track.acts = {}
+			table.clear(yard.list)
+			who._a.Decor = Decor.pack(yard.list)
+		end
+		if opt.come and clock.t - a >= opt.come then owner = pet.at * V3(3, 4, -6) end -- хозяин встал перед мордой
+		if Play.work and not opt.slow then Play.work(1 / HZ, if opt.slice then nil else 1) end -- slow: телефон не успевает ничего построить
 		Life.step(yard, pet, 1 / HZ, clock, owner, if clock.held then "me" else "watch")
 		Rig.flush()
 		Dec.update(1 / HZ, true)
-		if eye(clock.t - a, pet, Dec.all[who].items[1], long, body, yard) == false then break end
+		local item = Dec.all[who] and Dec.all[who].items[1]
+		if item then ghost = item else for _, p in ghost.pieces do p.part.CFrame = CF(0, -500, 0) end end -- вещи уже нет: меряем только зверя
+		if eye(clock.t - a, pet, item or ghost, long, body, yard) == false then break end
 	end
 	Life.over(pet)
 	pet.rig:destroy()
@@ -201,12 +214,12 @@ function SOFTS(m) if not m.soft then m.soft = {} for i, b in m.bones do m.soft[i
 local function measure(id, s, big, side, seed, opt)
 	opt = opt or {}
 	opt.rest = {}
-	local from = opt.cut or opt.late
-	local mark = if opt.cut then (if opt.pat then "9 гладят: " else "9 обрыв: ") else "14 опоздал: "
+	local from = opt.cut or opt.gone or opt.late or opt.sudden
+	local mark = if opt.sudden and not opt.cut and not opt.gone then "14 внезапно: " elseif opt.gone then "9 убрали: " elseif opt.cut then (if opt.pat then "9 гладят: " else "9 обрыв: ") else "14 опоздал: "
 	local bad = {}
 	local function note(row, value, norm, t, what) -- худшее по каждой строке
 		if from then
-			if t < from or string.sub(row, 1, 1) == "5" then return end
+			if t < from or string.sub(row, 1, 1) == "5" or (opt.gone or opt.took) and string.find(row, "вещь") then return end
 			row = mark .. row what = string.format("%s (в %.2f)", what, from)
 		end
 		local k = value / norm
@@ -395,7 +408,7 @@ local function measure(id, s, big, side, seed, opt)
 			for bone, v in reachs do if not now[bone] then note("6 не дотянулся", v, 0.45, t, bone) end end
 			reachs = now
 		end
-		-- Вещь тронулась: её касаются или коснулись только что (0,5 с), рядом чихнули, дунули или великан топнул рядом (стук от 1,4 и до вещи от лапы не дальше 6), либо она на пружине и её ход только стихает.
+		-- Вещь тронулась: её касаются или коснулись только что (0,5 с), рядом чихнули, дунули или великан топнул рядом (стук от 1,4 и до вещи от лапы не дальше 6 или 0,75 его роста), либо она на пружине и её ход только стихает.
 		if pet.lick then -- язык сцены вещью мерить нечем: он не кость. Кончик у части вещи считается касанием
 			for _, p in item.pieces do
 				local q, half = p.part.CFrame:PointToObjectSpace(pet.lick), p.part.Size / 2
@@ -418,7 +431,7 @@ local function measure(id, s, big, side, seed, opt)
 			end
 		end
 		for _, q in pet.doing and pet.doing.scene.cues or {} do
-			if (q[2] == "sneeze" or q[2] == "gust" or q[2] == "howl" or q[2] == "roar" or q[2] == "thud" and (q[3] or 1) >= 1.4 and near < 6) and t - q[1] > -0.05 and t - q[1] < 0.5 then push = true end
+			if (q[2] == "sneeze" or q[2] == "gust" or q[2] == "howl" or q[2] == "roar" or q[2] == "thud" and (q[3] or 1) >= 1.4 and near < math.max(6, 0.75 * h)) and t - q[1] > -0.05 and t - q[1] < 0.5 then push = true end
 		end
 		local most = 0
 		for _, v in wave do most = math.max(most, v) end
@@ -499,7 +512,7 @@ for i = #arg, 1, -1 do
 	local k, v = string.match(arg[i], "^(%a+)=([%d.]+)$")
 	if k then
 		table.remove(arg, i)
-		if k == "near" or k == "seed" then HOW[k] = tonumber(v) continue end
+		if k == "near" or k == "seed" or k == "sudden" or k == "gone" or k == "come" then HOW[k] = tonumber(v) continue end
 		HOW[if k == "late" then "late" else "cut"] = tonumber(v)
 		HOW.pat = k == "pat" or nil
 	end
@@ -533,6 +546,20 @@ if mode == "check" then
 							local ok2, more = pcall(measure, id, s, big, d, (SEED or i % 5), if j == 6 then { late = at, rise = stats.rise } else { cut = at, pat = j > 3, rise = stats.rise })
 							if not ok2 then table.insert(rows, { k = 999, text = `999.0x  ОТКАЗ ошибка {id} {s} {if big then "вырос" else ""} ст{d} з{(SEED or i % 5)}, обрыв или опоздал: {more}` }) else
 								for row, b in more do if not bad[row] or bad[row].k < b.k then bad[row] = b end end
+							end
+						end
+					end
+					if arg[7] == "seam" and ok then -- дело позвали раньше, чем сцена достроена, и в этот миг что-то случилось
+						for j, how in { { sudden = 0, slice = true }, { sudden = 0, slow = true }, { sudden = 0, slice = true, cut = 0.05 }, { sudden = 0, slice = true, cut = 0.05, pat = true }, { sudden = 0, slice = true, gone = 0.05 }, { sudden = 0, slice = true, come = 0.05 }, { sudden = -0.5, slice = true, gone = -0.1 }, { sudden = 0, slow = true, cut = 0.8 } } do
+							local own = table.clone(how) :: any
+							own.rise = stats.rise
+							local ok2, more, got = pcall(measure, id, s, big, d, (SEED or i % 5), own)
+							local case = ({ "рано", "не успел", "отменили", "погладили", "вещь убрали", "хозяин подошёл", "убрали до дела", "не успел и отменили" })[j]
+							if not ok2 then table.insert(rows, { k = 999, text = `999.0x  ОТКАЗ ошибка стыка ({case}) {id} {s} {if big then "вырос" else ""} ст{d}: {more}` }) else
+								for row, b in more do
+									local usual = bad[row] or bad[string.gsub(row, "^%d+ [^:]+: ", "")] -- то же, что и без стыка, не печатает
+									if b.k > 1.5 * (if usual then usual.k else 0) and b.k > 1.5 then table.insert(rows, { k = b.k, text = string.format("%5.1fx  %-28s стык: %-20s %-9s %-20s %-5s ст%d  %.2f на %.2f с  %s", b.k, row, case, id, s, if big then "вырос" else "", d, if string.find(row, "ОТКАЗ") then b.v / 1000 else b.v, b.t, b.what) }) end
+								end
 							end
 						end
 					end
