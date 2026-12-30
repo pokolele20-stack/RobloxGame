@@ -121,7 +121,7 @@ local function cube(hex, glow, round)
 			for _ = 1, #v do table.insert(out, string.pack("<i4i4i4i4", 0, 0, 0, 0)) end
 			for _ = 1, #v do table.insert(out, string.pack("<ffff", 1, 0, 0, 0)) end
 			table.insert(out, table.concat(f))
-			for _ = 1, #f do table.insert(out, string.pack("<BBBB", n // 65536, n // 256 % 256, n % 256, 0)) end
+			for _ = 1, #f do table.insert(out, string.pack("<BBBB", n // 65536, n // 256 % 256, n % 256, if glow then 1 else 0)) end
 			lab.write("out/lab/_ball_" .. hex .. ".mesh", table.concat(out))
 			solid[hex .. "o"] = lab.mesh("out/lab/_ball_" .. hex .. ".mesh")
 		end
@@ -174,7 +174,7 @@ local function trinkets()
 			continue
 		end
 		if p.ClassName == "Part" and p.Size and p.Size.Magnitude > 0.01 and (p.Transparency or 0) < 0.9 then
-			if p:FindFirstChildOfClass("SpecialMesh") then n += 1 lab.rigid(100 + n, cube(code(p.Color), false, true), p.CFrame, p.Size) lab.draw(100 + n) elseif p.Shape then lab.dot(p.CFrame.Position, p.Size.X / 2, code(p.Color), 1 - (p.Transparency or 0)) else n += 1 lab.rigid(100 + n, cube(code(p.Color), string.find(tostring(p.Material), "Neon") ~= nil), p.CFrame, p.Size) lab.draw(100 + n) end
+			if p:FindFirstChildOfClass("SpecialMesh") then n += 1 lab.rigid(100 + n, cube(code(p.Color), string.find(tostring(p.Material), "Neon") ~= nil, true), p.CFrame, p.Size) lab.draw(100 + n) elseif p.Shape then lab.dot(p.CFrame.Position, p.Size.X / 2, code(p.Color), 1 - (p.Transparency or 0)) else n += 1 lab.rigid(100 + n, cube(code(p.Color), string.find(tostring(p.Material), "Neon") ~= nil), p.CFrame, p.Size) lab.draw(100 + n) end
 		end
 	end
 	for i, q in W.sparks do if q.tex and n < 90 then -- лист: пластинка, а не точка
@@ -502,6 +502,7 @@ end
 local function num(i, d) return tonumber(arg[i] or "") or d end
 
 if mode == "check" then
+	local SEED for _, w in arg do SEED = tonumber(string.match(w, "^seed=(%d+)$")) or SEED end -- seed=0: всем одно зерно (0, 4, 8 самые короткие дела), иначе по кругу 0..4
 	local rows, n, made = {}, 0, {}
 	local t0 = os.clock()
 	local sides = if arg[5] then string.split(arg[5], ",") else { "auto" }
@@ -511,23 +512,23 @@ if mode == "check" then
 				for _, side in sides do
 					local d = if side == "auto" then (i + (if big then 3 else 0)) % 8 else tonumber(side) :: number
 					n += 1
-					local ok, bad, stats = pcall(measure, id, s, big, d, i % 5)
+					local ok, bad, stats = pcall(measure, id, s, big, d, (SEED or i % 5))
 					if not ok then
-						table.insert(rows, { k = 999, text = `999.0x  ОТКАЗ ошибка {id} {s} {if big then "вырос" else ""} ст{d} з{i % 5}: {bad}` })
+						table.insert(rows, { k = 999, text = `999.0x  ОТКАЗ ошибка {id} {s} {if big then "вырос" else ""} ст{d} з{(SEED or i % 5)}: {bad}` })
 						continue
 					end
 					if arg[7] == "cut" and ok then -- обрыв в пять случайных мигов (два раза гладят) и опоздавший
 						for j = 1, 6 do
 							local at = 0.4 + ((i * 7919 + j * 104729 + (if big then 31 else 0)) % 997 / 997) * 4.4
-							local ok2, more = pcall(measure, id, s, big, d, i % 5, if j == 6 then { late = at, rise = stats.rise } else { cut = at, pat = j > 3, rise = stats.rise })
-							if not ok2 then table.insert(rows, { k = 999, text = `999.0x  ОТКАЗ ошибка {id} {s} {if big then "вырос" else ""} ст{d} з{i % 5}, обрыв или опоздал: {more}` }) else
+							local ok2, more = pcall(measure, id, s, big, d, (SEED or i % 5), if j == 6 then { late = at, rise = stats.rise } else { cut = at, pat = j > 3, rise = stats.rise })
+							if not ok2 then table.insert(rows, { k = 999, text = `999.0x  ОТКАЗ ошибка {id} {s} {if big then "вырос" else ""} ст{d} з{(SEED or i % 5)}, обрыв или опоздал: {more}` }) else
 								for row, b in more do if not bad[row] or bad[row].k < b.k then bad[row] = b end end
 							end
 						end
 					end
 					if stats.scene then made[id] = (made[id] or 0) + 1 end
 					for row, b in bad do
-						table.insert(rows, { k = b.k, text = string.format("%5.1fx  %-34s %-9s %-20s %-5s ст%d з%d  %.2f на %.2f с  %s", b.k, row, id, s, if big then "вырос" else "", d, i % 5, if string.find(row, "ОТКАЗ") then b.v / 1000 else b.v, b.t, b.what) })
+						table.insert(rows, { k = b.k, text = string.format("%5.1fx  %-34s %-9s %-20s %-5s ст%d з%d  %.2f на %.2f с  %s", b.k, row, id, s, if big then "вырос" else "", d, (SEED or i % 5), if string.find(row, "ОТКАЗ") then b.v / 1000 else b.v, b.t, b.what) })
 					end
 				end
 			end
@@ -678,6 +679,13 @@ elseif mode == "strip" then
 				mid = thing + V3(0, math.max(body.tall, it.h) * 0.4, 0)
 				span = math.max(math.max(it.w, it.d) * 3.5 + body.nose + body.back, it.h * 1.6)
 			end
+			local gate = tonumber(string.match(view, "^g(%-?%d+)$")) -- g0: хозяин смотрит от калитки, g30: на 30 градусов правее
+			if gate then
+				local w = math.rad(gate)
+				dir = V3(math.sin(w), 0.45, math.cos(w))
+				mid = thing:Lerp(me, 0.4) * V3(1, 0, 1) + V3(0, math.max(body.tall, it.h) * 0.45, 0)
+				span = math.max(math.max(it.w, it.d) * 2.5 + body.nose + body.back, it.h * 1.6)
+			end
 			mid += V3(0, num(15, 0), 0) -- камера выше: кто прыгает, не срезан
 			cam = CFrame.lookAt(mid + dir.Unit * span * 1.55 * num(14, 1.25), mid)
 		end
@@ -687,6 +695,7 @@ elseif mode == "strip" then
 			mid = (pet.at * CFrame.new(0, body.tall * 0.42, 0)).Position
 			cam = CFrame.lookAt(mid + (Decor.at(item.t).Rotation * V3(math.sin(w), 0.36, -math.cos(w))).Unit * math.max(body.tall, body.nose + body.back) * 1.55 * num(14, 1.25), mid)
 		end
+		W.camera.CFrame = cam -- что повёрнуто к камере, на ленте повёрнуто к её камере
 		lab.draw(1)
 		for j = 1, #pieces(item, WHAT) do lab.draw(10 + j) end
 		trinkets()

@@ -48,24 +48,34 @@ local function ice(k: any): any
 end
 
 type Trip = { on: number, -- уже на льду
-	 back: number, go: number, bump: number, home: number, stop: number, r: any }
--- Весь путь: отошёл на край, поехал, въехал в снег, отскочил на место. spin: сколько довернётся за первый проезд, turn: сколько лишних на обратном.
+	 back: number, go: number,
+	 bump: number, -- первый раз в сугробе
+	 out: number, -- кончил ехать
+	 rise: number, up: number, -- когда встаёт
+	 home: number, stop: number, two: boolean, r: any, r2: any }
+-- Весь путь: отошёл на край, поехал, въехал в снег. Есть время: оттолкнулся от сугроба и обратно через всю полосу задом, оттуда прыжком на место. Нет: докатился до места.
+-- Скорость такая, чтобы юз занял всё дело. spin: сколько довернётся за заезд, turn: сколько лишних по дороге домой, up: сколько встаёт перед прыжком.
 -- start(t, ready): чем трогается, возвращает { секунда, с какого места едет, скорость } или nil: оттолкнулся ногами.
-local function trip(k: any, o: any, l: Lane, t: number, q: { spin: number?, turn: number?, wind: number?, start: any?, speed: number?, rest: number?, side: number?, rate: number? }): Trip
-	local side = q.side or 0
-	local lo, hi = l.lo, l.hi
-	local back = Lanes.back(k, t, l, q.rate)
-	local go, from, v = back + (q.wind or 0.35), lo, 3
+local function trip(k: any, o: any, l: Lane, t: number, q: { spin: number?, turn: number?, wind: number?, start: any?, speed: number?, rest: number?, side: number?, rate: number?, two: boolean?, up: number? }): Trip
+	local side, rest, up = q.side or 0, q.rest or 0.2, q.up or 0.1
+	local back = Lanes.back(k, t, l, q.rate or 1)
+	local go, from, v = back + (q.wind or 0.25), l.lo, 3
 	if q.start then
 		go, from, v = q.start(back, go)
 	end
-	local top = q.speed or min(14, 9.5 + 0.35 * k.h)
-	local long = hi - from
+	local long, whole = l.hi - from, l.hi - l.lo
+	local mid = k.foot.mid
+	local jump = 1 + 0.05 * k.h
+	local left = k.full - Lanes.REST - go -- столько можно ехать
+	local fly = airtime(jump) + k.body.sink + up
+	local two = q.two ~= false and k.kind ~= "heavy" and k.kind ~= "hand" and 1.2 * (long + whole) / max(0.1, left - rest - fly) < 21
+	local need = if two then 1.2 * (long + whole) / (left - rest - fly) else (1.2 * long + 1.4 * abs(l.hi)) / max(0.3, left - rest)
+	local top = clamp(need, 5, q.speed or 17)
 	local spin = q.spin or 0
 	local r = Ride.run(k, go, { way = function(s: number): (number, number, number)
 		local x, z = l.at(from + s)
 		return x, z, l.yaw + side + spin * ease(s / max(1, long))
-	end, long = long, push = v, rub = if v > 6 then 2 else -38, most = top, hold = max(long * 0.5, long - 1.6) })
+	end, long = long, push = min(v, top), rub = if v > 6 then 2 else -38, most = top, hold = max(long * 0.5, long - 1.6), least = 3 })
 	if q.start then -- приземлился и сразу едет: ноги гасят прыжок на ходу
 		local before = k.over
 		k.over = function(now: number, p: any)
@@ -77,34 +87,52 @@ local function trip(k: any, o: any, l: Lane, t: number, q: { spin: number?, turn
 			end
 		end
 	end
-	local ex, ez = l.at(hi + k.foot.half + 0.6)
+	local function crash(at: number, e: number, s: number) -- въехал в снег на конце e
+		local x, z = l.at(e + s * (k.foot.half + 0.6))
+		o.shove(at - 0.08, l.d * 0.35 * s)
+		o.bank(at - 0.1, V3(x, 0, z), if k.big then 1.4 else 0.9)
+		k:pose(at - 0.05, at + 0.05, at + 0.1, at + 0.28, { neck = -0.16 * s, ears = -0.9 * s, chest = -0.04 * s })
+	end
 	local bump = r.t
-	o.shove(bump - 0.08, l.d * 0.35)
-	o.bank(bump - 0.1, V3(ex, 0, ez), if k.big then 1.4 else 0.9)
+	crash(bump, l.hi, 1)
 	k:cue(go + 0.05, "skid", 0.6)
-	-- Обратно: оттолкнулся от сугроба и приехал на место, доворачиваясь мордой, как стоял.
-	local home = bump + (q.rest or 0.35)
-	local cx, cz = l.at(hi)
-	local mid = k.foot.mid
+	local cx, cz = l.at(l.hi)
 	local yaw = l.yaw + side + spin
-	local to = (q.turn or 0) * 2 * pi
-	if spin ~= 0 or side ~= 0 then -- докручивается в ту же сторону
-		to = 2 * pi * math.round((yaw + (q.turn or 0) * 2 * pi) / (2 * pi))
+	local out, home, stop, r2
+	if two then
+		local start = yaw -- yaw ниже меняется, а путь считается потом
+		local b = Ride.run(k, bump + rest, { way = function(s: number): (number, number, number)
+			local x, z = l.at(l.hi - s)
+			return x, z, start + spin * ease(s / whole)
+		end, long = whole, push = 4, rub = -38, most = top, hold = whole - 1.6, least = 3 })
+		yaw += spin
+		r2 = b
+		out = b.t
+		crash(out, l.lo, -1)
+		k:cue(bump + rest + 0.05, "skid", 0.6)
+		local to = if spin ~= 0 or side ~= 0 then 2 * pi * math.round((yaw + (q.turn or 0) * 2 * pi) / (2 * pi)) else (q.turn or 0) * 2 * pi
+		home = out + up
+		stop = k:leap(home, 0, 0, 0, jump, to)
+	else -- обратно: оттолкнулся от сугроба и приехал на место, доворачиваясь мордой, как стоял
+		out = bump
+		home = bump + rest
+		local to = (q.turn or 0) * 2 * pi
+		if spin ~= 0 or side ~= 0 then -- докручивается в ту же сторону
+			to = 2 * pi * math.round((yaw + (q.turn or 0) * 2 * pi) / (2 * pi))
+		end
+		local far = V3(cx, 0, cz - mid).Magnitude
+		stop = home
+		if far > 0.4 or abs(yaw - to) > 0.1 then
+			local span = max(far, 1.6 * abs(yaw - to), 1.5)
+			local b = Ride.run(k, home, { way = function(s: number): (number, number, number)
+				local u = s / span
+				return cx * (1 - u), cz + (mid - cz) * u, yaw + (to - yaw) * u
+			end, long = span, push = 1.5, rub = -30, most = min(9, 4 + 0.7 * span), hold = 0.6 * span, least = 2.6 })
+			stop = b.t
+		end
+		table.insert(k.stops, { stop + 0.3, 0, 0, y = 0, yaw = to })
 	end
-	local far = V3(cx, 0, cz - mid).Magnitude
-	local stop = home
-	if far > 0.4 or abs(yaw - to) > 0.1 then
-		local span = max(far, 1.6 * abs(yaw - to), 1.5)
-		local b = Ride.run(k, home, { way = function(s: number): (number, number, number)
-			local u = s / span
-			return cx * (1 - u), cz + (mid - cz) * u, yaw + (to - yaw) * u
-		end, long = span, push = 1.5, rub = -30, most = min(9, 4 + 0.7 * span), hold = 0.3 * span })
-		stop = b.t
-	end
-	local s = k:last()
-	table.insert(k.stops, { stop + 0.3, 0, 0, y = 0, yaw = to })
-	local _ = s
-	return { on = max(go + 0.24, r.when(max(0, -ICE - from + 1 + (if k.kind == "heavy" then k.foot.half else 0)))), back = back, go = go, bump = bump, home = home, stop = stop, r = r }
+	return { on = max(go + 0.24, r.when(max(0, -ICE - from + 1 + (if k.kind == "heavy" then k.foot.half else 0)))), back = back, go = go, bump = bump, out = out, home = home, stop = stop, two = two, r = r, r2 = r2, rise = if two then out + 0.04 else max(home, stop - 0.45), up = if two then home + 0.05 else stop } -- докатывается домой ещё сидя
 end
 
 -- Прыжок на лёд: возвращает функцию для trip.start.
@@ -156,43 +184,10 @@ local function trail(k: any, o: any, a: number, b: number, many: number, size: n
 	end
 end
 
--- Заяц и богомол: боком, как на доске.
-local function surf(k: any, o: any, l: Lane): number
-	local t = test(k, k:notice(true) * 0.7)
-	local d = k.dir
-	local j = trip(k, o, l, t, { side = 1.35 * d, spin = 0, start = pounce(k, l, 1.3 + 0.08 * k.h, 3.4, 1.35 * d), rest = 0.22, turn = d })
-	k:pose(j.back, j.back + 0.15, j.go - airtime(1.3), j.go - 0.1, { ears = 0.6, tail = 0.4, neck = -0.1 })
-	k:pose(j.go - 0.1, j.go + 0.12, j.bump - 0.1, j.bump + 0.1, { lift = -0.09, arms = 1, spread = 0.9, tail = 0.5, ears = -0.9, neck = 0.1, look = -0.9 * d, jaw = -0.3 })
-	-- Широкая стойка: лапы врозь вдоль доски, центр ходит, руки и уши машут против завала.
-	for _, leg in k.legs do
-		if leg.down then
-			local function wide(now: number): Vector3
-				local p = k:home(leg, now) + k.path(now).at.Rotation * V3(leg.side * 0.3 * k.len, 0, if #k.legs > 2 then (if leg.front then -0.25 else 0.2) * k.len else 0)
-				return V3(p.X, k:top(p.X, p.Z), p.Z)
-			end
-			k.paws[leg.name] = k.paws[leg.name] or {}
-			table.insert(k.paws[leg.name], { from = j.go, to = j.bump + 0.3, l = leg, points = { { j.go + 0.12, wide, 0 }, { j.bump, wide, 0 } } })
-		end
-	end
-	wobble(k, j.go, j.bump, "roll", 0.26, 7.5)
-	wobble(k, j.go, j.bump, "pitch", 0.12, 5.5, 0.8)
-	wobble(k, j.go, j.bump, "tilt", -0.34, 7.5, 0.4)
-	wobble(k, j.go, j.bump, "arms", 0.6, 15)
-	wobble(k, j.go, j.bump, "ears", 0.6, 7.5, 1)
-	k:pose(j.bump - 0.12, j.bump, j.bump + 0.05, j.home + 0.2, { roll = -0.22 * d, lift = -0.05, ears = 0.8, arms = 1.2 })
-	k:pose(j.home, j.home + 0.2, j.stop - 0.2, j.stop + 0.1, { arms = 1.1, spread = 1, ears = 0.5, neck = 0.16, tail = 0.7, lift = -0.04 })
-	trail(k, o, j.go, j.bump, 3, 0.8)
-	return j.stop
-end
--- Подход по нраву: пробует лёд, робкий дважды, смелый не пробует вовсе.
+-- Подход: недолго присмотрелся и пошёл. Робкий, если есть время, сперва трогает лёд.
 local function approach(k: any): number
-	local t = k:notice(true) * 0.7
-	local n = k.temper
-	if n == "brave" or n == "naughty" or n == "proud" then
-		return t
-	end
-	t = test(k, t)
-	return if n == "shy" and k.full > 5.8 then test(k, t + 0.25) else t
+	local t = min(0.3, k:notice(true) * 0.35)
+	return if k.temper == "shy" and k.full > 7 and not k.fan then test(k, t) else t
 end
 -- После катания голова кругом.
 local function dizzy(k: any, t: number, power: number)
@@ -203,28 +198,89 @@ local function dizzy(k: any, t: number, power: number)
 		return 0.13 * power * cos(9 * (now - t)) * exp(-1.6 * (now - t)) * min(1, 8 * (now - t))
 	end)
 end
-
+-- Заяц: боком, как на доске.
+local function surf(k: any, o: any, l: Lane): number
+	local t = approach(k)
+	local d = k.dir
+	local j = trip(k, o, l, t, { side = 1.35 * d, start = pounce(k, l, 1.3 + 0.08 * k.h, 3.4, 1.35 * d), turn = d })
+	k:pose(j.back, j.back + 0.15, j.go - airtime(1.3), j.go - 0.1, { ears = 0.6, tail = 0.4, neck = -0.1 })
+	k:pose(j.go - 0.1, j.go + 0.12, j.out - 0.1, j.out + 0.1, { lift = -0.09, arms = 1, spread = 0.9, tail = 0.5, ears = -0.5, neck = 0.1, jaw = -0.3 })
+	k:pose(j.go - 0.1, j.go + 0.12, j.bump - 0.1, j.bump + 0.15, { look = -0.9 * d })
+	if j.two then -- едет назад и глядит через другое плечо
+		k:pose(j.bump, j.bump + 0.25, j.out - 0.1, j.out + 0.1, { look = 0.9 * d })
+	end
+	-- Широкая стойка: лапы врозь вдоль доски, центр ходит, руки и уши машут против завала.
+	for _, leg in k.legs do
+		if leg.down then
+			local function wide(now: number): Vector3
+				local p = k:home(leg, now) + k.path(now).at.Rotation * V3(leg.side * 0.3 * k.len, 0, if #k.legs > 2 then (if leg.front then -0.25 else 0.2) * k.len else 0)
+				return V3(p.X, k:top(p.X, p.Z), p.Z)
+			end
+			local e = if j.two then j.out + 0.02 else j.out + 0.3
+			k.paws[leg.name] = k.paws[leg.name] or {}
+			table.insert(k.paws[leg.name], { from = j.go, to = e, l = leg, points = { { j.go + 0.12, wide, 0 }, { e - 0.12, wide, 0 } } })
+		end
+	end
+	wobble(k, j.go, j.out, "roll", 0.26, 7.5)
+	wobble(k, j.go, j.out, "pitch", 0.12, 5.5, 0.8)
+	wobble(k, j.go, j.out, "tilt", -0.34, 7.5, 0.4)
+	wobble(k, j.go, j.out, "arms", 0.6, 15)
+	wobble(k, j.go, j.out, "ears", 0.6, 7.5, 1)
+	k:pose(j.home, j.home + 0.2, j.stop - 0.2, j.stop + 0.1, { arms = 1.1, spread = 1, ears = 0.5, neck = 0.16, tail = 0.7 })
+	trail(k, o, j.go, j.out, 3, 0.8)
+	return j.stop
+end
+-- Богомол: ножки разъехались парами в стороны, брюхом шлёп, и крутится волчком, хвост веером кверху.
+local function splat(k: any, o: any, l: Lane): number
+	local t = approach(k)
+	local d = k.dir
+	local j = trip(k, o, l, t, { spin = 3 * pi * d, wind = 0.25, up = 0.3 })
+	local a, b, c, e = j.go - 0.3, j.go - 0.02, j.rise, j.up
+	Lie.flop(k, a, b, c, e)
+	k:raw(function(now: number, out: { [string]: Vector3 })
+		local w = hill(now, a, b, c, e)
+		if w <= 0 then
+			return
+		end
+		for i, pair in { "A", "B", "C" } do
+			local own = ease((now - a - 0.07 * (i - 1)) / 0.24) * min(1, w * 1.5) -- пара за парой
+			local kick = 0.14 * sin(15 * (now - a) + 2 * i) * w
+			for _, s in { 1, -1 } do
+				local up = "Leg" .. pair .. (if s > 0 then "R" else "L")
+				out[up] = (out[up] or Vector3.zero) + V3(0, 0, -s * (2.1 * own + kick))
+				out[up .. "2"] = (out[up .. "2"] or Vector3.zero) + V3(0, 0, -s * 0.3 * own)
+			end
+		end
+	end)
+	k:pose(a, a + 0.15, b, b + 0.3, { neck = 0.25, ears = 1, arms = 1.2, tail = 0.6 })
+	k:pose(j.go, j.go + 0.3, j.out, j.out + 0.25, { tail = 1.3, spread = 1.4, neck = 0.2, arms = 1, jaw = -0.4 })
+	wobble(k, j.go, j.rise, "tail", 0.25, 11)
+	k:cue(b, "thud", 0.5)
+	o.shove(j.on, l.d * -0.2)
+	dizzy(k, j.rise, 1)
+	trail(k, o, j.go, j.out, 4, 1)
+	return j.stop
+end
 -- Мягкие лапы, рукастые, тяжёлые: лапы убежали вперёд, шлёп на зад и поехал; лёгкие ещё и крутятся.
 local function sit(k: any, o: any, l: Lane): number
 	local t = approach(k)
 	local d = k.dir
 	local light = k.kind == "paw"
-	local j = trip(k, o, l, t, { spin = if light then (if k.joke then 4 else 2) * pi * d else 0, start = if light then pounce(k, l, 1 + 0.06 * k.h, 3 + 0.12 * k.h) else nil, wind = 0.4, rest = 0.5 })
-	k:pose(j.back - 0.1, j.back + 0.15, j.go - 0.3, j.go - 0.1, { lift = -0.07, slide = 0.05, neck = -0.1, ears = -0.4, tail = 0.4 })
-	Lie.rump(k, j.go, j.go + 0.26, j.bump + 0.05, j.home + 0.25, if k.kind == "heavy" then 0.62 else 0.78)
-	k:pose(j.go, j.go + 0.25, j.bump, j.home + 0.2, { neck = -0.3, head = -0.12, ears = 0.8, jaw = -0.4, tail = -0.3, arms = 0.8 })
-	wobble(k, j.go, j.bump, "tilt", 0.14, 9)
-	k:pose(j.bump - 0.05, j.bump + 0.05, j.bump + 0.12, j.bump + 0.3, { neck = -0.25, ears = -1.4, jaw = 0.3 })
-	dizzy(k, j.bump + 0.15, if light then 1 else 0.5)
+	local j = trip(k, o, l, t, { spin = if light then (if k.joke then 4 else 2) * pi * d else 0, start = if light then pounce(k, l, 1 + 0.06 * k.h, 3 + 0.12 * k.h) else nil, rest = if light then 0.2 else 0.4, up = 0.28 })
+	k:pose(j.back - 0.1, j.back + 0.12, j.go - 0.3, j.go - 0.1, { lift = -0.07, slide = 0.05, neck = -0.1, ears = -0.4, tail = 0.4 })
+	Lie.rump(k, j.go, j.go + 0.26, j.rise, j.up, if k.kind == "heavy" then 0.62 else 0.78)
+	k:pose(j.go, j.go + 0.25, j.out, j.home + 0.2, { neck = -0.3, head = -0.12, ears = 0.8, jaw = -0.4, tail = -0.3, arms = 0.8 })
+	wobble(k, j.go, j.rise, "tilt", 0.14, 9)
+	dizzy(k, j.rise, if light then 1 else 0.5)
 	k:cue(j.go + 0.24, "thud", 0.4)
-	o.shove(j.on + (if k.big then 0.35 else 0), l.d * -0.2)
-	trail(k, o, j.go, j.bump, 3, 0.9)
+	o.shove(j.on, l.d * -0.2)
+	trail(k, o, j.go, j.out, 3, 0.9)
 	return j.stop
 end
 -- Копыта: молотят на месте, разъехались, шлёп на живот и поехал звездой, доворачиваясь задом наперёд.
 local function star(k: any, o: any, l: Lane): number
-	local t = k:notice(true) * 0.7
-	local j = trip(k, o, l, t, { wind = 0.75, spin = (if k.joke then 3 else 1) * pi * k.dir, rest = 0.6 })
+	local t = approach(k)
+	local j = trip(k, o, l, t, { wind = 0.55, spin = (if k.joke then 3 else 1) * pi * k.dir, rest = 0.25, up = 0.32 })
 	local a, b = j.back + 0.02, j.go
 	for _, leg in k.legs do
 		local phase = if (leg.side > 0) == leg.front then 0 else pi
@@ -236,7 +292,7 @@ local function star(k: any, o: any, l: Lane): number
 		k.paws[leg.name] = k.paws[leg.name] or {}
 		table.insert(k.paws[leg.name], { from = a, to = b, l = leg, points = { { a + 0.1, step, -0.15 }, { b - 0.1, step, -0.15 } } })
 	end
-	for i = 0, 5 do
+	for i = 0, 3 do
 		k:cue(a + 0.08 + 0.11 * i, "peck", 0.35)
 		o.chips(a + 0.1 + 0.11 * i, function(now: number): Vector3
 			return k.path(now).at * V3(0, 0.2, k.foot.back or 0)
@@ -244,21 +300,22 @@ local function star(k: any, o: any, l: Lane): number
 	end
 	wobble(k, a, b, "roll", 0.05, 24)
 	k:pose(a, a + 0.12, b - 0.1, b + 0.05, { neck = 0.14, ears = 0.9, tail = 0.5, jaw = -0.3, lift = -0.05 })
-	Lie.flop(k, b, b + 0.22, j.bump + 0.12, j.home + 0.3)
-	k:pose(b - 0.1, b + 0.1, j.bump, j.home + 0.25, { neck = 0.24, ears = -0.7, jaw = -0.45, tail = 0.5 })
-	dizzy(k, j.bump + 0.1, 0.8)
+	Lie.flop(k, b, b + 0.22, j.rise, j.up)
+	k:pose(b - 0.1, b + 0.1, j.out, j.home + 0.25, { neck = 0.24, ears = -0.7, jaw = -0.45, tail = 0.5 })
+	wobble(k, b + 0.2, j.out, "look", 0.45, 6)
+	dizzy(k, j.rise, 0.8)
 	k:cue(b + 0.2, "thud", 0.5)
 	o.shove(j.on, l.d * -0.25)
-	trail(k, o, j.go, j.bump, 4, 1)
+	trail(k, o, j.go, j.out, 4, 1)
 	return j.stop
 end
 -- Цилинь: облачка под копытами едут сами, каждое в свою сторону, он ловит равновесие широким шагом конькобежца.
 local function skate(k: any, o: any, l: Lane): number
-	local t = k:notice(true) * 0.7
+	local t = approach(k)
 	local d = k.dir
-	local j = trip(k, o, l, t, { wind = 0.4, rest = 0.4, turn = d })
-	local a, b = j.go, j.bump
-	k:pose(a - 0.1, a + 0.2, b - 0.1, j.home + 0.2, { lift = -0.28 * k.len / k.h, neck = 0.14, tail = 0.6, ears = -0.5, jaw = -0.3 })
+	local j = trip(k, o, l, t, { turn = d })
+	local a, b = j.go, j.out
+	k:pose(a - 0.1, a + 0.2, b - 0.1, b + 0.15, { lift = -0.28 * k.len / k.h, neck = 0.14, tail = 0.6, ears = -0.5, jaw = -0.3 })
 	wobble(k, a, b, "roll", 0.16, 7)
 	wobble(k, a, b, "tilt", -0.22, 7, 0.4)
 	wobble(k, a, b, "whip", 0.6, 7, 0.9)
@@ -269,30 +326,35 @@ local function skate(k: any, o: any, l: Lane): number
 			return V3(p.X, k:top(p.X, p.Z), p.Z)
 		end
 		k.paws[leg.name] = k.paws[leg.name] or {}
-		table.insert(k.paws[leg.name], { from = a, to = b + 0.3, l = leg, points = { { a + 0.25, push, 0 }, { b, push, 0 } } })
+		table.insert(k.paws[leg.name], { from = a, to = b + (if j.two then 0.03 else 0.3), l = leg, points = { { a + 0.25, push, 0 }, { b - 0.1, push, 0 } } })
 	end
-	k:pose(b - 0.1, b, b + 0.12, b + 0.35, { neck = -0.3, ears = -0.8, pitch = -0.08 })
 	trail(k, o, a, b, 4, 1)
 	return j.stop
 end
--- Птица: ласточка на одной ноге.
+-- Птица: ласточка на одной ноге, обратно на другой.
 local function swallow(k: any, o: any, l: Lane): number
-	local t = k:notice(true) * 0.7
+	local t = approach(k)
 	local d = k.dir
-	local j = trip(k, o, l, t, { wind = 0.35, rest = 0.35, turn = d * (if k.joke then 2 else 1), start = pounce(k, l, 0.8 + 0.05 * k.h, 3) })
-	local leg = k:front(-d)
-	local function up(now: number): Vector3
-		return k:home(leg, now) + k.path(now).at.Rotation * V3(0, 0.75 * k.len, 0.8 * k.len)
+	local j = trip(k, o, l, t, { turn = d * (if k.joke then 2 else 1), start = pounce(k, l, 0.8 + 0.05 * k.h, 3) })
+	k:pose(j.back, j.back + 0.12, j.go - 0.3, j.go - 0.1, { neck = -0.1, spread = 0.5, tail = 0.3 })
+	local function pass(a: number, b: number, side: number)
+		local leg = k:front(-side)
+		local function up(now: number): Vector3
+			return k:home(leg, now) + k.path(now).at.Rotation * V3(0, 0.75 * k.len, 0.8 * k.len)
+		end
+		k:paw(leg, a + 0.08, b + 0.03, { { a + 0.33, up, 1 }, { b - 0.2, up, 1 } })
+		k:pose(a + 0.05, a + 0.33, b - 0.18, b + 0.02, { pitch = -0.4, neck = 0.42, head = 0.22, shift = 0.03 * side, ears = 0.4 })
+		wobble(k, a + 0.1, b, "roll", 0.2, 6.5)
+		wobble(k, a + 0.1, b, "tilt", -0.25, 6.5, 0.4)
 	end
-	k:paw(leg, j.go + 0.1, j.bump + 0.15, { { j.go + 0.35, up, 1 }, { j.bump - 0.12, up, 1 } })
-	k:pose(j.back, j.back + 0.15, j.go - 0.3, j.go - 0.1, { neck = -0.1, spread = 0.5, tail = 0.3 })
-	k:pose(j.go + 0.05, j.go + 0.35, j.bump - 0.15, j.bump + 0.05, { pitch = -0.4, neck = 0.42, head = 0.22, spread = 1.3, beat = 0.45, tail = 0.6, shift = 0.03 * d, ears = 0.4 })
-	wobble(k, j.go + 0.1, j.bump, "roll", 0.2, 6.5)
-	wobble(k, j.go + 0.1, j.bump, "tilt", -0.25, 6.5, 0.4)
-	wobble(k, j.go + 0.1, j.bump, "beat", 0.35, 13)
-	k:pose(j.bump - 0.12, j.bump, j.bump + 0.1, j.home + 0.2, { beat = 1, spread = 1, pitch = 0.12, neck = 0.1, jaw = -0.3, lift = -0.05 })
+	pass(j.go, j.bump, d)
+	if j.two then
+		pass(j.bump + 0.2, j.out, -d)
+	end
+	k:pose(j.go, j.go + 0.3, j.out - 0.1, j.out + 0.1, { spread = 1.3, beat = 0.45, tail = 0.6 })
+	wobble(k, j.go + 0.1, j.out, "beat", 0.35, 13)
 	k:pose(j.home, j.home + 0.2, j.stop - 0.2, j.stop + 0.2, { spread = 1, beat = 0.55, neck = 0.2, tail = 0.5 })
-	trail(k, o, j.go, j.bump, 2, 0.7)
+	trail(k, o, j.go, j.out, 2, 0.7)
 	return j.stop
 end
 -- Низкие: на животе, лапы назад, как пингвин. Черепаха втянула всё и крутится шайбой.
@@ -300,28 +362,29 @@ local function belly(k: any, o: any, l: Lane): number
 	local t = approach(k)
 	local puck = k.s == "grove_tortoise"
 	local d = k.dir
-	local j = trip(k, o, l, t, { start = if puck then nil else pounce(k, l, 0.9 + 0.05 * k.h, 3), rest = 0.5, spin = if puck then 4 * pi * d else if k.joke then 2 * pi * d else 0, wind = 0.45 })
+	local j = trip(k, o, l, t, { start = if puck then nil else pounce(k, l, 0.9 + 0.05 * k.h, 3), rest = if puck then 0.4 else 0.2, spin = if puck then 4 * pi * d else if k.joke then 2 * pi * d else 0, wind = if puck then 0.4 else nil, up = 0.3 })
 	k:pose(j.back - 0.1, j.back + 0.15, j.go - 0.4, j.go - 0.2, { lift = -0.05, slide = 0.04, neck = -0.1, tail = 0.4 })
 	if puck then
 		Lie.flop(k, j.go - 0.22, j.go + 0.05, j.bump + 0.25, j.home + 0.35, false, true)
 		k:pose(j.go - 0.25, j.go + 0.05, j.bump + 0.2, j.home + 0.2, { neck = -0.5, head = 0.45, shut = 1, tail = -0.5 })
 		dizzy(k, j.home + 0.1, 1)
 	else
-		Lie.flop(k, j.go + 0.02, j.go + 0.18, j.bump + 0.1, j.home + 0.25, true)
-		k:pose(j.go - 0.2, j.go, j.bump, j.home + 0.2, { neck = 0.2, ears = -0.8, tail = 0.5, jaw = -0.35 })
-		wobble(k, j.go, j.bump, "whip", 0.6, 11, 0.9)
-		wobble(k, j.go, j.bump, "look", 0.25, 5.5)
+		Lie.flop(k, j.go + 0.02, j.go + 0.18, j.rise, j.up, true)
+		k:pose(j.go - 0.2, j.go, j.out, j.home + 0.2, { neck = 0.2, ears = -0.8, tail = 0.5, jaw = -0.35 })
+		wobble(k, j.go, j.out, "whip", 0.6, 11, 0.9)
+		wobble(k, j.go, j.out, "look", 0.35, 5.5)
 	end
 	k:cue(j.go + 0.05, "thud", 0.4)
-	trail(k, o, j.go, j.bump, 4, 0.9)
+	trail(k, o, j.go, j.out, 4, 0.9)
 	return j.stop
 end
 -- Панголин (и броненосец без пробы): поскользнулся, свернулся со страху и катится клубком. В конце из клубка сперва нос.
 local function ball(k: any, o: any, l: Lane): number
 	local fan = k.fan
-	local t = if k.s == "leaf_pangolin" then test(k, k:notice(true) * 0.7) else k:notice(true) * 0.7
-	local rest = if fan then 1.5 else 0.75
-	local j = trip(k, o, l, t, { wind = 0.5, rest = rest, speed = if fan then 7 else 9 })
+	local t = approach(k)
+	local rest = if fan then 1.1 else 0.6
+	local j = trip(k, o, l, t, { wind = 0.3, rest = rest, speed = 9, two = fan, up = 0.6 })
+	local over = if j.two then j.out else j.bump -- катится обратно тоже клубком
 	local go, bump = j.go, j.bump
 	-- Лапы разъехались, испугался.
 	k:pose(j.back, j.back + 0.12, go - 0.25, go - 0.1, { neck = 0.2, ears = 0.9, tail = 0.6, lift = -0.05, jaw = -0.4 })
@@ -329,37 +392,47 @@ local function ball(k: any, o: any, l: Lane): number
 	local long = l.hi - l.lo
 	local turns = max(1, math.round(long / (2 * pi * r) * 0.9))
 	local pivot = k.rig.nodes[k.rig.index.Body].home
-	Touch.lay(k, go - 0.18, go + 0.04, bump + 0.3, j.home + 0.1, function(now: number): Vector3
+	Touch.lay(k, go - 0.18, go + 0.04, over + 0.12, if j.two then j.home else j.home + 0.1, function(now: number): Vector3
 		local u = clamp(j.r.s(now) / max(0.1, long), 0, 1)
 		local w = if now <= go or now >= bump then 0 else 2 * pi * turns * u
+		if j.r2 and now > bump + rest and now < j.out then
+			w = -2 * pi * turns * clamp(j.r2.s(now) / max(0.1, long), 0, 1)
+		end
 		return V3(-(w % (2 * pi)), 0, 0)
 	end, function(leg: any, _: number, _: number, body: CFrame): Vector3? -- лапы прижаты к животу и крутятся вместе с ним
 		return body * (V3(leg.a.X * 0.5, 0, leg.a.Z):Lerp(V3(leg.a.X * 0.5, pivot.Y, pivot.Z), 0.7))
 	end, nil, "ball")
 	k.balled = function(now: number): boolean
-		return now > go - 0.36 and now < bump + 0.45
+		return now > go - 0.36 and now < over + 0.45
 	end
 	k:raw(function(now: number, out: { [string]: Vector3 }) -- хвост обёрнут вокруг живота
-		local w = hill(now, go - 0.36, go - 0.02, bump + 0.3, bump + 0.6)
+		local w = hill(now, go - 0.36, go - 0.02, over + 0.1, over + 0.5)
 		for name, x in { Tail = -0.9, Tail2 = -1.2, Tail3 = -1.2, Chest = -0.5, Neck = -0.5, Head = -0.4 } do
 			out[name] = (out[name] or Vector3.zero) + V3(x * w, 0, 0)
 		end
 	end)
-	k:pose(go - 0.2, go + 0.02, bump + 0.25, bump + 0.5, { neck = -0.7, head = -0.5, chest = -0.35, tail = -0.9, shut = 1, ears = -0.6 })
+	local function curl(a: number, b: number)
+		k:pose(a, a + 0.22, b, b + 0.25, { neck = -0.7, head = -0.5, chest = -0.35, tail = -0.9, shut = 1, ears = -0.6 })
+	end
+	curl(go - 0.2, bump + 0.15)
+	if j.two then
+		curl(bump + rest - 0.2, over + 0.12)
+	end
 	o.shove(bump, l.d * 0.3)
 	k:cue(bump, "peck", 0.7)
 	if fan then -- из клубка нос, огляделся: никто не смеётся
-		k:pose(bump + 0.45, bump + 0.65, bump + 0.85, bump + 1.05, { look = 0.6 * k.dir, neck = 0.1, ears = 0.5 })
-		k:pose(bump + 0.9, bump + 1.1, bump + 1.25, bump + 1.5, { look = -0.6 * k.dir, neck = 0.14, ears = 0.7 })
+		k:pose(bump + 0.3, bump + 0.5, bump + rest - 0.3, bump + rest - 0.1, { neck = 0.3, head = 0.15, ears = 0.8, jaw = -0.3 })
+		k:pose(bump + 0.4, bump + 0.55, bump + 0.6, bump + 0.75, { look = 0.7 * k.dir })
+		dizzy(k, over + 0.35, 1)
 	else
 		dizzy(k, bump + 0.5, 1)
 	end
-	trail(k, o, go, bump, 3, 0.8)
+	trail(k, o, go, over, 3, 0.8)
 	return j.stop
 end
 -- Парящий: зашёл с края, лёг на бок и чертит по льду, взмыл и домой.
 local function skim(k: any, o: any, l: Lane): number
-	local t = k:notice(true) * 0.7
+	local t = approach(k)
 	local d = k.dir
 	local tent = k.kind == "tent"
 	local sx, sz = l.at(l.lo)
@@ -370,7 +443,7 @@ local function skim(k: any, o: any, l: Lane): number
 	k:glide(a, sx, 0.9, sz, l.yaw)
 	k:pose(t, t + 0.3, a - 0.15, a + 0.1, { pitch = 0.2, beat = 0.6, spread = 0.7 })
 	local long = l.hi - l.lo
-	local b = a + 0.35 + long / 9
+	local b = a + clamp(k.full - Lanes.REST - a - 1.5, 0.35 + long / 9, 0.35 + long / 5.5)
 	local n = 8
 	for i = 1, n do
 		local u = i / n
@@ -405,50 +478,311 @@ local function skim(k: any, o: any, l: Lane): number
 	k:glide(home, 0, 0, 0, to)
 	return home
 end
--- Разъехаться негде: лапы расползлись на месте, шлёп на пузо, лёд ходит ходуном; поскрёбся и вскочил.
+-- Разъехаться негде: лапы расползлись на месте, шлёп. Вскочил, и опять разъехались, уже в другую сторону. Лёд под ним ходит ходуном.
 local function splits(k: any, o: any): number
 	local t = approach(k)
 	k:wait(t)
-	local a = t + 0.25
-	local down = a + 0.34
-	local up = down + (if k.big then 1.35 else 1.1)
-	k:pose(t - 0.05, t + 0.12, a, a + 0.15, { neck = 0.12, ears = 0.8, tail = 0.4 })
-	if k.kind == "hand" or k.kind == "heavy" or k.kind == "paw" then -- лапы уехали вперёд: шлёп на зад
-		Lie.rump(k, a, down, up, up + 0.4, 0.8)
-		k:pose(a + 0.1, down, up, up + 0.3, { neck = -0.35, head = -0.1, tail = -0.3 })
-	else
-		Lie.flop(k, a, down, up, up + 0.4)
+	local rise = 0.4
+	local last = k.full - Lanes.REST - rise
+	local first = t + 0.1
+	local many = if last - first > 2.4 then 2 else 1
+	local each = (last - first) / many
+	k:pose(t - 0.05, t + 0.05, first, first + 0.15, { neck = 0.12, ears = 0.8, tail = 0.4 })
+	local seat = k.kind == "hand" or k.kind == "heavy" or k.kind == "paw"
+	for i = 1, many do
+		local d = if i % 2 == 0 then -k.dir else k.dir
+		local a = first + each * (i - 1)
+		local down = a + 0.34
+		local up = a + each - (if i < many then rise + 0.05 else 0)
+		if seat == (i == 1) then -- раз на зад, раз на живот
+			Lie.rump(k, a, down, up, up + rise, 0.8)
+			k:pose(a + 0.1, down, up, up + 0.3, { neck = -0.35, head = -0.1, tail = -0.3 })
+		else
+			Lie.flop(k, a, down, up, up + rise)
+		end
+		k:pose(a, a + 0.2, down, down + 0.2, { neck = 0.35, ears = 1, jaw = -0.5, tail = 0.8, arms = 1, spread = 1 })
+		k:pose(down, down + 0.1, down + 0.2, down + 0.4, { neck = -0.25, ears = -1, chest = -0.05 })
+		wobble(k, down + 0.2, up, "roll", 0.12, 11)
+		wobble(k, down + 0.2, up, "look", 0.5 * d, 6)
+		wobble(k, down + 0.2, up, "whip", 0.6, 12, 0.8)
+		k:cue(a, "skid", 0.5)
+		k:cue(down, "thud", 0.7)
+		o.shove(down, k.thing.LookVector * 0.35 * d)
+		k:snow(down, V3(0, 0.2, 0), 1.6 + 0.12 * k.h, 0.8)
+		for n = 0, 3 do
+			local w = n * pi / 2 + 0.6
+			local far = k.foot.half + 1.2
+			Touch.burst(k, down + 0.02, V3(far * cos(w) * 0.6, 0.4, far * sin(w)), if n % 2 == 0 then "snow" else "crumb", 5, 0.9)
+		end
+		for q = down + 0.3, up - 0.1, 0.2 do
+			k:cue(q, "peck", 0.4)
+			o.shove(q, k.thing.RightVector * (0.2 * (if math.floor(q * 5) % 2 == 0 then 1 else -1)))
+		end
 	end
-	k:pose(a, a + 0.2, down, down + 0.2, { neck = 0.35, ears = 1, jaw = -0.5, tail = 0.8, arms = 1, spread = 1 })
-	k:pose(down, down + 0.1, down + 0.2, down + 0.4, { neck = -0.25, ears = -1, chest = -0.05 })
-	wobble(k, down + 0.35, up, "roll", 0.09, 14)
-	wobble(k, down + 0.35, up, "look", 0.4, 7)
-	wobble(k, down + 0.35, up, "whip", 0.5, 14, 0.8)
-	k:cue(a, "skid", 0.5)
-	k:cue(down, "thud", if k.big then 1.2 else 0.7)
-	o.shove(down, k.thing.LookVector * 0.35)
-	k:snow(down, V3(0, 0.2, 0), 1.6 + 0.12 * k.h, if k.big then 1.4 else 0.8)
+	k:wait(last + rise)
+	return last + rise
+end
+-- Выросший: вся полоса ему один конёк. Отступил, поставил лапу, оттолкнулся другой раз и два, лапа уехала вперёд вместе с полосой: шпагат. Замер. Подтянул обратно, будто так и надо.
+local function behind(k: any, reach: number): (Vector3, number, Vector3) -- где встать, чтобы полоса лежала перед ним: место, поворот, куда смотрит полоса
+	local best, yaw, dir, most = Vector3.zero, 0, V3(0, 0, -1), -99
+	for _, s in { 1, -1 } do
+		local d = k.thing.LookVector * s
+		local w = Kit.face(d)
+		if abs(w) > pi / 2 + 0.05 then
+			continue
+		end
+		for far = reach, 0, -0.75 do
+			local p = d * -far
+			if Lanes.free(k.info, p.X, p.Z, w) then
+				if far - 1.5 * abs(w) > most then
+					best, yaw, dir, most = p, w, d, far - 1.5 * abs(w)
+				end
+				break
+			end
+		end
+	end
+	return best, yaw, dir
+end
+local function sled(k: any, o: any, d: Vector3, far: (number) -> number) -- полоса едет вместе с тем, что на ней
+	table.insert(o.body.layers, function(t: number): CFrame
+		return CF(k.thing:VectorToObjectSpace(d * far(t)))
+	end)
+end
+local function conk(k: any, o: any): number
+	local d = k.dir
+	local t = min(0.4, k:notice(true) * 0.4)
+	local v = k.body.speed * 0.62 * 1.2 / 1.25
+	local reach = min(-k.foot.front + ICE - 1.5, 1.1 * k.h)
+	local p, yaw, dir = behind(k, clamp(min(reach, (k.full - Lanes.REST - t - 2.6) / 2 * v), 0, 99))
+	local calm = 1 + (if k.kind == "low" then 0.9 else 0.4) * abs(yaw) -- с поворотом тяжёлый переступает дольше: не так далеко
+	if abs(yaw) > 0.3 then
+		v /= calm
+		p, yaw, dir = behind(k, clamp(min(reach, (k.full - Lanes.REST - t - 2.6) / 2 * v), 0, 99))
+	end
+	local a = max(t, k:go(t, p.X, p.Z, yaw, 1.2 / calm))
+	local one, two = k:front(d), k:front(-d)
+	local left = k.full - Lanes.REST - a - max(p.Magnitude / v, abs(yaw) / (k.body.whirl * 1.2 / calm) * 1.25)
+	local m = clamp((left - 0.5) / 2.35, 0.8, 2.1) -- растянуть под всё дело
+	local on = a + 0.32 * m
+	local kick = 0.34 * m
+	local slip = on + 0.1 + 2 * kick
+	local wide = slip + 0.26
+	local pull = wide + 0.55 * m
+	local done = pull + 0.75 * m
+	local e = done + 0.15
+	local len = k.len
+	local S = (if #k.legs == 2 then 0.45 elseif k.kind == "low" then 0.6 else 1) * len
+	local function far(now: number): number -- на сколько уехала полоса вместе с лапой
+		local x = 0
+		for i = 0, 1 do
+			x += 0.1 * len * ease((now - on - 0.1 - kick * (i + 0.45)) / (0.4 * kick))
+		end
+		x += (S - 0.2 * len) * ease((now - slip) / 0.26)
+		x += 0.03 * len * sin(26 * (now - wide)) * hill(now, wide, wide + 0.05, pull - 0.15, pull)
+		return x * (1 - ease((now - pull) / (done - pull)))
+	end
+	sled(k, o, dir, far)
+	local rot = A(0, yaw, 0)
+	local foot = p + rot * V3(one.a.X * 0.75, 0, one.a.Z - 0.12 * len)
+	local top = k:top(0, 0)
+	local function skate(now: number): Vector3
+		return V3(foot.X, top, foot.Z) + dir * far(now)
+	end
+	k:paw(one, a, e + 0.2, { { on - 0.12, function(now: number): Vector3
+		return skate(now) + V3(0, 0.3 * len, 0)
+	end, -0.4 }, { on, skate, 0, hit = true }, { slip, skate, 0 }, { wide, skate, 0.2 }, { pull, skate, 0.2 }, { done, skate, 0 } })
+	o.body.press(on, on + 0.1, 0.2, 0.05)
+	k:cue(on, "peck", 0.6)
+	-- Другая гребёт по снегу.
+	if two and two ~= one then
+		local points: { any } = {}
+		for i = 0, 1 do
+			local s = on + 0.1 + kick * i
+			local function at(z: number, y: number): (number) -> Vector3
+				return function(now: number): Vector3
+					local q = k:home(two, now) + rot * V3(0, 0, z * len)
+					return V3(q.X, k:top(q.X, q.Z) + y * len, q.Z)
+				end
+			end
+			table.insert(points, { s + 0.2 * kick, at(-0.22, 0.2), -0.3 })
+			table.insert(points, { s + 0.42 * kick, at(-0.22, 0), 0, hit = true })
+			table.insert(points, { s + 0.85 * kick, at(0.22, 0), 0.3 })
+			local w = s + 0.6 * kick
+			k:cue(w, "gust", 0.4)
+			Touch.burst(k, w, function(now: number): Vector3
+				return k:home(two, now) + rot * V3(0, 0.4, 0.5 * len)
+			end, "snow", 9, 1.6)
+			k:pose(s, s + 0.4 * kick, s + 0.8 * kick, s + 1.1 * kick, { pitch = -0.05, neck = -0.1, roll = 0.04 * d, tail = 0.6 })
+		end
+		k:paw(two, on + 0.06, slip + 0.2, points)
+	end
+	-- Уехала: осел в шпагат.
+	k:cue(slip, "skid", 1)
+	k:cue(wide, "thud", 0.8)
+	o.chips(slip + 0.1, function(now: number): Vector3
+		return skate(now) + V3(0, 0.3, 0)
+	end, 10, 1.6)
+	k:snow(wide, skate(slip) + dir * S, 1.2 + 0.08 * k.h, 0.8)
+	local pair = #k.legs == 2
+	if k.kind == "hand" then -- ноги коротки и в шерсти: шпагата не видно, садится со всего маху
+		Lie.rump(k, slip + 0.02, wide + 0.1, pull, done, 0.5)
+	end
+	k:pose(slip, wide, pull, done, { lift = if k.s == "inferno_dragon" then -0.05 elseif pair then -0.1 elseif #k.legs > 4 then -0.03 else -0.13, pitch = if pair then -0.15 elseif #k.legs > 4 then -0.06 else -0.2, slide = if pair then 0.02 else 0.08, roll = 0.05 * d })
+	k:pose(slip, wide, wide + 0.2, pull + 0.1, { neck = 0.4, ears = 1.1, jaw = -0.7, tail = if k.s == "inferno_dragon" then 0.5 else 1, arms = 1.3, spread = 1.3 })
+	k:pose(wide + 0.1, wide + 0.3, pull, pull + 0.3, { look = 0.7 * d })
+	wobble(k, wide, pull, "roll", 0.03, 24)
+	-- Подтянул, нос кверху.
+	k:pose(pull + 0.05, pull + 0.3, done, done + 0.5, { neck = 0.26, chest = 0.1, look = -0.45 * d, shut = 0.8, tail = 0.4 })
+	return k:go(e, 0, 0, 0, 1.2 / calm)
+end
+-- Рукастый выросший: полоса перед ним, а не под ним. Катнул её ладонью туда-сюда, понравилось; ступил, она поехала, сел на зад и едет.
+local function palm(k: any, o: any): number
+	local d = k.dir
+	local len = k.len
+	local t = min(0.2, k:notice(true) * 0.2)
+	local arm = k:front(d)
+	local p, yaw, dir = behind(k, clamp(-arm.a.Z + ICE + 0.34 * len, 0, 1.2 * k.h))
+	local a = k:go(t, p.X, p.Z, yaw, 1.5)
+	local v = k.body.speed * 0.62 * 1.5 / 1.25
+	local left = k.full - Lanes.REST - a - 2 * p.Magnitude / v
+	local m = clamp((left - 1.5) / 1.6, 0.6, 1.5)
+	local on, off = a + 0.3, a + 0.3 + 1.2 * m
+	local S = 0.32 * len
+	local step = off + 0.12
+	local q = p + dir * min(p.Magnitude, 0.75 * p.Magnitude + 0.3) -- стал на неё
+	local go = k:go(step, q.X, q.Z, yaw, 1.5)
+	local slide = clamp(0.3 * k.h, 1.5, 5)
+	while slide > 1 and not Lanes.free(k.info, q.X + dir.X * slide, q.Z + dir.Z * slide, yaw) do
+		slide -= 0.5
+	end
+	local e = q + dir * slide
+	local stop = k:skid(go, 0.5, e.X, e.Z, yaw)
+	local up = stop + 0.7 * m
+	k:wait(up + 0.35)
+	local back = k:go(up + 0.35, 0, 0, 0, 1.4)
+	local function far(now: number): number
+		if now < off + 0.1 then -- туда-сюда под ладонью
+			return S * sin(2 * pi * (now - on) / (0.6 * m)) * hill(now, on, on + 0.1, off - 0.15, off)
+		elseif now < up then -- едет под ним
+			return max(0, (k.path(now).at.Position - q):Dot(dir)) * hill(now, go - 0.05, go + 0.05, 99, 99)
+		end
+		return slide * (1 - ease((now - up) / 0.4)) -- вставая, отпихнул её назад
+	end
+	sled(k, o, dir, far)
+	local hold = V3(0, k:top(0, 0), 0) - dir * (ICE - 1.6) + A(0, yaw, 0) * V3(0.3 * arm.a.X, 0, 0)
+	local function hand(now: number): Vector3
+		return hold + dir * far(now)
+	end
+	k:paw(arm, a, off + 0.3, { { on - 0.1, function(now: number): Vector3
+		return hand(now) + V3(0, 0.35 * len, 0)
+	end, -0.4 }, { on, hand, 0, hit = true }, { off, hand, 0 } })
+	k:cue(on, "peck", 0.7)
 	for i = 0, 3 do
-		local w = i * pi / 2 + 0.6
-		local r = k.foot.half + 1.2
-		Touch.burst(k, down + 0.02, V3(r * cos(w) * 0.6, 0.4, r * sin(w)), if i % 2 == 0 then "snow" else "crumb", 5, if k.big then 1.3 else 0.9)
+		k:cue(on + 0.1 + 0.3 * m * i, "skid", 0.5)
 	end
-	for q = down + 0.4, up - 0.1, 0.2 do
-		k:cue(q, "peck", 0.4)
-		o.shove(q, k.thing.RightVector * (0.12 * (if math.floor(q * 5) % 2 == 0 then 1 else -1)))
+	k:pose(a, on, off, off + 0.25, { pitch = -0.16, neck = 0.3, chest = 0.1, lift = -0.05, ears = 0.5 })
+	wobble(k, on, off, "tilt", 0.3 * d, 2 * pi / (0.6 * m))
+	k:pose(off, off + 0.15, go - 0.1, go + 0.1, { neck = 0.25, jaw = -0.4, ears = 0.8, tail = 0.7 })
+	-- Поехала: руки вверх, сел.
+	Lie.rump(k, go, go + 0.36, up, up + 0.35, 0.6)
+	k:pose(go, go + 0.15, up - 0.1, up + 0.2, { arms = 1.5, neck = 0.3, jaw = -0.8, ears = 1, tail = 1 })
+	wobble(k, go + 0.3, up, "roll", 0.12, 9)
+	k:cue(go, "skid", 1)
+	k:cue(go + 0.34, "thud", 1.2)
+	k:snow(go + 0.34, q + dir * slide, 1.5 + 0.08 * k.h, 1)
+	for now = go, stop, 0.1 do
+		o.chips(now, function(at: number): Vector3
+			return dir * (far(at) + ICE)
+		end, 6, 1.6)
 	end
-	k:wait(up + 0.42)
-	return up + 0.42
+	return back
+end
+-- Большой без лап: носом толкает полосу, как санки, и тащит обратно.
+local function puck(k: any, o: any): number
+	local t = min(0.4, k:notice(true) * 0.4)
+	local point = if k.s == "prism_mantis" then "armR" elseif k:has("chin") then "chin" else "nose"
+	local tip = k:tip(point)
+	local p, yaw, dir = behind(k, clamp(-tip.Z + 3, 0, 1.2 * k.h))
+	local low = 0.2
+	local down = if k.air then (if k.kind == "tent" or k.s == "crystal_dragon" then 1.6 else 0.5) - Touch.keel(k, -low) else 0
+	local function go(at: number, q: Vector3, y: number, w: number, time: number): number
+		if k.air then
+			k:glide(at + time, q.X, y, q.Z, w)
+			return at + time
+		end
+		return k:go(at, q.X, q.Z, w, 1.1)
+	end
+	k:wait(t)
+	local on = go(t, p, down, yaw, max(0.9, p.Magnitude / k.body.speed + 0.3 * abs(yaw)))
+	local S = 0.42 * k.h
+	while S > 1 and not Lanes.free(k.info, p.X + dir.X * S, p.Z + dir.Z * S, yaw) do
+		S -= 1
+	end
+	local a = on + 0.12
+	local m = clamp((k.full - Lanes.REST - a) / 3.1, 0.7, 1.6)
+	k:wait(a)
+	local b = go(a, p + dir * S, down, yaw, 0.7 * m)
+	local c = b + 0.3 * m
+	k:wait(c)
+	local e = go(c, p, down, yaw, 0.8 * m)
+	local function far(now: number): number
+		return if now < a or now > e + 0.05 then 0 else max(0, (k.path(now).at.Position - p):Dot(dir))
+	end
+	if k.air then
+		Touch.aloft(k, t + 0.2, e + 0.9)
+	end
+	sled(k, o, dir, far)
+	local base = V3(0, 0.3, 0) + dir * clamp((p + A(0, yaw, 0) * V3(0, 0, tip.Z)):Dot(dir), -ICE + 1, ICE - 1)
+	local BREATH = { toxic_angler = true, crystal_dragon = true, moon_moth = true, candy_hippocampus = true, star_anomalocaris = true }
+	if k.kind == "tent" or BREATH[k.s] then -- мордой до льда не достать: выдохнул, полоса уехала, втянул воздух, приехала
+		for i, w in { a, c } do
+			k:cue(w - 0.05, "gust", 1)
+			k:pose(w - 0.4, w - 0.12, w - 0.08, w + 0.05, { chest = 0.14, neck = 0.16, jaw = -0.2, slide = 0.03 })
+			k:pose(w - 0.05, w + 0.08, w + 0.4 * m, w + 0.6 * m, { chest = -0.1, neck = if i == 1 then -0.16 else 0.1, jaw = -1, ears = 0.8 })
+			for n = 0, 2 do
+				Touch.burst(k, w + 0.12 * n, function(now: number): Vector3
+					return base + dir * (far(now) - 1) + V3(0, 0.4, 0)
+				end, "snow", 6, 1.8)
+			end
+		end
+	else
+		k:touch(point, on - 0.3, on, e, e + 0.3, function(now: number): Vector3
+			return base + dir * far(now)
+		end, 0.5)
+	end
+	k:pose(on - 0.4, on, e, e + 0.4, { pitch = -low, tail = 0.6, beat = 0.5, spread = 0.8 })
+	wobble(k, a, e, "whip", 0.7, 8)
+	k:cue(on, "peck", 0.7)
+	k:cue(a + 0.1, "skid", 0.9)
+	k:cue(c + 0.1, "skid", 0.6)
+	for now = a + 0.1, e, 0.12 do
+		o.chips(now, function(at: number): Vector3
+			return base + dir * (far(at) + (if at < c then 3 else -3))
+		end, 4, 1.5)
+	end
+	k:pose(b - 0.05, b + 0.12, c, c + 0.2, { ears = 0.8 })
+	k:pose(e + 0.1, e + 0.4, e + 0.7, e + 1.1, { neck = 0.3, chest = 0.08, spread = 1.2, beat = 0.9, tail = if k.air then -0.3 else 1 })
+	k:wait(e + 0.1)
+	return go(e + 0.1, Vector3.zero, 0, 0, max(0.8, p.Magnitude / k.body.speed + 0.3 * abs(yaw)))
 end
 
 return {
 	slip = Bow.hurry(function(k: any): any
 		k.straight = true -- едет по льду вдоль, вполоборота его не ставить
-		local l = Lanes.find(k, ICE)
 		local o = ice(k)
 		local kind = k.kind
 		local stop
-		if k.air then
+		local l = if k.big then nil else Lanes.find(k, ICE, false, min(4, 0.25 * (k.body.nose + k.body.back) + 1))
+		if l then
+			if k.kind == "heavy" or k.kind == "hand" then -- пятиться долго: садится, где стоит
+				l.lo = max(l.lo, -1)
+			elseif not k.air then
+				l.lo = max(l.lo, -ICE - 0.3)
+			end
+		end
+		if k.big then
+			stop = if k.air or not k.legs[1] then puck(k, o) elseif kind == "hand" then palm(k, o) else conk(k, o)
+		elseif k.air then
 			if not l then
 				return nil
 			end
@@ -457,7 +791,9 @@ return {
 			stop = splits(k, o)
 		elseif k.s == "leaf_pangolin" or k.s == "shroom_armadillo" then
 			stop = ball(k, o, l)
-		elseif kind == "hop" or k.s == "prism_mantis" then
+		elseif k.s == "prism_mantis" then
+			stop = splat(k, o, l)
+		elseif kind == "hop" then
 			stop = surf(k, o, l)
 		elseif k.s == "celestial_qilin" then
 			stop = skate(k, o, l)
@@ -471,7 +807,7 @@ return {
 			stop = sit(k, o, l)
 		end
 		Touch.guard(k)
-		k:finish(stop + 0.05)
+		Lanes.finish(k, stop)
 		return Bow.done(k)
 	end),
 }

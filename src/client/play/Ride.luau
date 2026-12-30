@@ -33,7 +33,7 @@ function Ride.under(k: any, x: number, z: number, yaw: number, t: number): (numb
 	return y, atan2(up[-4] - up[4], 2 * half)
 end
 
-function Ride.run(k: any, t: number, o: { way: Way, long: number, push: number, hold: number, pull: number?, rub: number?, most: number?, tilt: number? }): Run
+function Ride.run(k: any, t: number, o: { way: Way, long: number, push: number, hold: number, pull: number?, rub: number?, most: number?, tilt: number?, least: number? }): Run -- least: медленнее не тормозит, упирается на ходу
 	k:wait(t)
 	local a, p0 = k:last()[1], k:last().y
 	local way = o.way
@@ -47,7 +47,7 @@ function Ride.run(k: any, t: number, o: { way: Way, long: number, push: number, 
 			v = clamp(v + (-pull * sin(slope) - rub) * dt, 1.2, o.most or 17)
 			top = max(top, v)
 		else -- тормозит ровно до конца пути
-			v = max(0.35, v - v * v / (2 * max(0.05, o.long - s)) * dt)
+			v = max(o.least or 0.35, v - v * v / (2 * max(0.05, o.long - s)) * dt)
 		end
 		s = min(o.long, s + v * dt)
 		table.insert(list, { s, v })

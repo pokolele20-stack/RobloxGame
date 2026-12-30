@@ -24,7 +24,7 @@ local function straw(k: any): any
 		for _, q in o.hits do
 			s += Kit.ring(t, q[1], q[2], 17, 6)
 		end
-		return clamp(s, -0.25, 0.5)
+		return clamp(s, -0.25, o.most or 0.5)
 	end
 	function o.high(t: number): number -- подпрыгнуло целиком, с одним отскоком
 		for _, q in o.jumps do
@@ -51,10 +51,22 @@ local function straw(k: any): any
 		end
 	end
 	k:toy("Body", function(t: number): (CFrame, Vector3?)
+		if o.worn then -- прилипло к заду: место в осях вещи
+			local at, size = o.worn(t)
+			if at then
+				return at, size
+			end
+		end
 		local s, y = o.sag(t), o.high(t)
-		return CF(0, y, 0) * A(0.12 * sin(9 * y), 0, 0.1 * sin(7 * y)), V3(1 + 0.3 * s, 1 - s, 1 + 0.3 * s)
+		return CF(0, y, 0) * A(0.12 * sin(9 * y), 0, 0.1 * sin(7 * y)), V3(1 + (o.wide or 0.3) * s, 1 - s, 1 + (o.wide or 0.3) * s)
 	end)
 	k:toy("Head", function(t: number): (CFrame, Vector3?)
+		if o.worn then
+			local at = o.worn(t)
+			if at then
+				return at, nil
+			end
+		end
 		return CF(0, o.high(t) - 1.1 * o.sag(t), -1 * max(0, o.sag(t))) * A(-0.9 * o.sag(t - 0.07), 0, 0.5 * o.sag(t - 0.12)), nil
 	end)
 	k.dip = function(x: number, z: number, t: number): number
@@ -300,11 +312,15 @@ local function sleeper(k: any): any
 		on = k:leap(t, x, z, floor, 1.5 + 0.06 * k.h, 0)
 	end
 	k:look(on - 0.1, "", 0)
+	local wide = max(k.foot.half, k.foot.wide)
+	if wide > IN + 0.3 then -- кто шире донышка, собирает ноги вместе, как козёл на камне
+		o.gather = clamp((IN + 0.3) / wide, 0.6, 1)
+	end
 	o.hit(on, if slow then 0.08 else 0.16, if slow then 4 else 8)
 	o.hold(on - 0.05, on + 0.12, 90, 91, 0.12)
-	local yaw = if slow then 0 else k:away()
+	local yaw = if slow or o.gather then 0 else k:away()
 	yaw = abs(yaw) * dir
-	local down = PREP[kind](k, o, on + 0.05, yaw)
+	local down = if o.gather then on + 0.1 else PREP[kind](k, o, on + 0.05, yaw) -- на носочках не топчется: сразу ложится
 	-- Плюх: главный миг. Солома столбом, гнездо раздалось.
 	local time = if slow then 0.6 else 0.34
 	local flat = down + time
@@ -315,6 +331,9 @@ local function sleeper(k: any): any
 	local up = wake + (if sneezes then 1 else 0.35)
 	local stand = up + (if slow then 0.45 else 0.3)
 	local tuck = kind ~= "low"
+	if o.gather then
+		k:tuck(on - 0.25, on, down, down + 0.2, o.gather)
+	end
 	settle(k, down, flat, up, stand, function(now: number): Vector3
 		return V3(if kind == "hop" then 0.12 else 0, 0, (if kind == "paw" then 0.22 * dir else 0) + 0.015 * sin(5 * (now - flat)))
 	end, function(l: any, now: number, _: number, body: CFrame): Vector3?
@@ -347,12 +366,14 @@ local function sleeper(k: any): any
 	local free
 	if slow then -- пятится, оглядываясь
 		free = k:climb(stand, 0, 0, 0, 0, 1.4)
+		o.hit(stand + 0.45 * (free - stand), 0.12, 8)
+		k:cue(stand + 0.75 * (free - stand), "thud", 0.4)
 		k:look(stand, "owner", 0.8)
 	else
 		free = k:descend(stand, 1.2 + 0.05 * k.h)
 		k:cue(free, "thud", 0.4)
 		o.hit(stand + k.body.sink, 0.08, 6)
-		free += 0.6 * k.body.set
+		free += k.body.set
 	end
 	k:finish(free)
 	return Bow.done(k)
@@ -535,15 +556,156 @@ local function ring(k: any): any
 	return Bow.done(k)
 end
 
+-- Любимец: пятится в гнездо задом, не влезает, ёрзает и садится с хрустом: гнездо сплющилось и раздалось. Вздох, задремал.
+-- Встал, а гнездо на заду. Шаг, оглянулся, встряхнулся: слетело, упало на место и расправилось. Выросшему оно на один зубок: прилипло на миг и отвалилось.
+local function wedge(k: any): any
+	local dir, big = k.dir, k.big
+	local c = k:at(0, 0, 0) * V3(1, 0, 1)
+	local f = (V3() - c).Unit
+	local yaw = Kit.face(f)
+	if yaw * dir < 0 and abs(yaw) > 2.8 then
+		yaw += 2 * pi * dir
+	end
+	local high = if big then 0.5 else 0.95
+	local behind = k.body.back
+	local seat = c + f * (behind * (if big then 0.84 else 0.8)) -- гнездо под крупом, а не за ним
+	local far = c + f * (behind + RIM * 0.75)
+	-- У края двора великан и на своём месте стоит впритык; спиной к гнезду он занимает не больше, чем мордой: ближе к вещи и не длиннее.
+	if Kit.free(k.info, 0, 0, 0) and not (Kit.free(k.info, seat.X, seat.Z, yaw) and Kit.free(k.info, far.X, far.Z, yaw)) then
+		return nil
+	end
+	local o = straw(k)
+	k:look(0, "thing", 0.95)
+	k:pose(0, 0.25, 0.4, 0.7, { neck = -0.12, ears = 0.6, tail = 0.5 }) -- моё!
+	-- Повернулся спиной, оглядывается через плечо и пятится, хвост над гнездом.
+	local back = k:go(0.3, far.X, far.Z, yaw, 1.5)
+	k:pose(0.4, back - 0.2, back + 0.2, back + 0.6, { tail = 1 })
+	k:look(back - 0.3, "thing", 0.8)
+	local on = k:go(back, seat.X, seat.Z, yaw, 0.9)
+	-- Не влезает: ёрзает, гнездо кряхтит то под одним боком, то под другим.
+	local a = on + 0.05
+	local wiggles = if big then 2 else 3
+	local step = 0.3
+	local b = a + wiggles * step
+	local down = b + 0.32 + (if big then 0.15 else 0)
+	local legs = 0.45 + (if big then 0.15 else 0)
+	local nap = clamp(k.long - down - 3.9 - (if big then -0.7 else 0), 1.1, 3)
+	local wake = down + nap
+	local stand = wake + legs
+	local tilt = if big then 0.22 else 0.3
+	k.give = 0.6
+	Touch.lay(k, a, down, wake, stand, function(): Vector3
+		return V3(tilt, 0, 0)
+	end, function(l: any, t: number, _: number, body: CFrame): Vector3?
+		if l.a.Z < 0.2 * k.foot.front then -- передние стоят
+			local p = k.path(t).at * V3(l.a.X, 0, l.a.Z)
+			return V3(p.X, 0, p.Z)
+		end
+		return Lie.out(k, l, t, body, V3(l.side, 0, if l.front then -0.8 else -0.45), 0.9) -- задние разъехались в стороны
+	end, function(l: any): number
+		return 0
+	end, nil, high)
+	k:look(a + 0.1, "", 0)
+	k:curve(a, down, "roll", function(t: number): number
+		return 0.1 * dir * sin(pi * (t - a) / step) * hill(t, a, a + 0.1, b, down)
+	end)
+	k:curve(a, down, "whip", function(t: number): number
+		return 0.5 * dir * sin(pi * (t - a) / step - 0.7) * hill(t, a, a + 0.1, b, down)
+	end)
+	k:pose(a, a + 0.2, b, down, { ears = -0.5, neck = 0.1, jaw = -0.15, tail = 0.8 })
+	for i = if big then 2 else 1, wiggles do -- выросший садится дольше: сначала гнездо ещё не тронуто
+		o.hit(a + (i - 0.3) * step, 0.1, 6)
+	end
+	-- Хрусть.
+	local hit = down - 0.06
+	o.most, o.wide = 0.62, 0.5
+	o.hit(hit, 0.12, 30)
+	k:cue(hit, "thud", 1.2)
+	k:cue(hit + 0.04, "peck", 1)
+	k:snow(hit, c, RIM, 1)
+	o.hold(if big then hit - 0.12 else a + 0.15, down, 90, 91, if big then 0.62 else 0.52)
+	k:pose(hit - 0.04, hit + 0.06, hit + 0.3, hit + 0.55, { neck = 0.16, ears = 0.9, jaw = -0.35 }) -- ой
+	-- Вздох на весь двор, голова на грудь.
+	k:pose(down + 0.3, down + 0.62, down + 0.72, down + 1.05, { neck = 0.2, chest = 0.1, shut = 0.7, ears = -0.2 })
+	Touch.burst(k, down + 0.85, function(): Vector3
+		return muzzle(k)
+	end, "straw", 4, 1)
+	k:pose(down + 0.75, down + 1.1, wake - 0.15, wake + 0.1, { shut = 1, neck = -0.5, head = -0.16, look = 0.3 * dir, tilt = 0.2 * dir, ears = -0.6, tail = 0 })
+	doze(k, o, down + 0.95, wake - 0.05, 0.7)
+	-- Встал, а оно на заду.
+	k:pose(wake, wake + 0.2, stand - 0.1, stand + 0.2, { neck = 0.14, ears = 0.4, tail = 0.8 })
+	local s = k:last()
+	local walked = if big then stand else k:go(stand, s[2] + f.X * 1.6, s[3] + f.Z * 1.6, yaw, 1)
+	local shake = walked + (if big then 0.02 else 0.75)
+	local loose = shake + (if big then 0.12 else 0.42)
+	if not big then
+		k:pose(walked - 0.15, walked + 0.05, walked + 0.2, walked + 0.4, { ears = 0.9, neck = 0.14, lift = -0.02 }) -- что-то не то
+		k:look(walked - 0.05, c + V3(0, 2, 0), 1)
+		k:pose(walked + 0.2, walked + 0.4, shake, shake + 0.15, { ears = 0.6, tilt = 0.3 * dir, jaw = -0.3 })
+	end
+	k:look(shake, "", 0)
+	k:curve(shake, loose + 0.3, "roll", function(t: number): number
+		return 0.13 * sin(26 * (t - shake)) * hill(t, shake, shake + 0.08, loose, loose + 0.3)
+	end)
+	k:curve(shake, loose + 0.3, "whip", function(t: number): number
+		return 0.7 * sin(26 * (t - shake) - 0.8) * hill(t, shake, shake + 0.08, loose, loose + 0.3)
+	end)
+	k:cue(shake + 0.1, "voice", 0.7)
+	Touch.burst(k, loose, function(): Vector3
+		return c + f * 2 + V3(0, 0.3 * k.h, 0)
+	end, "straw", 16, 1.2)
+	-- Гнездо в осях вещи: чашкой к заду, потом дугой на место.
+	local rump = k:tip("rump") - k.rig.nodes[k.rig.index.Body].home
+	local lean = if big then 0.45 else 1.15
+	local turn = A(0, yaw, 0):Inverse() * k.thing.Rotation
+	local into = A(-lean, 0, 0) * V3(0, 1, 0)
+	local gone: CFrame? = nil
+	local high2 = if big then 0.5 else 2.6
+	local time = Touch.air(V3(0, if big then 1.5 else 0.45 * k.h, 0), V3(), high2)
+	local land = loose + time
+	o.worn = function(t: number): (CFrame?, Vector3?)
+		if t <= wake or t >= land then
+			return nil, nil
+		elseif t < loose then
+			local w = ease((t - wake - 0.05) / (stand - wake))
+			local size = V3(1.26, 0.48, 1.26):Lerp(V3(1.05, 0.85, 1.05), w)
+			local held = Touch.bone(k, "Body") * CF(rump - into * 0.7) * A(-lean, 0, 0) * turn
+			local at = CFrame.identity:Lerp(held, w)
+			at = CF(at.Position / size) * at.Rotation
+			gone = at
+			return at, size
+		elseif gone then
+			local u = (t - loose) / time
+			local size = V3(1.05, 0.85, 1.05):Lerp(Vector3.one, u)
+			return Touch.arc(gone :: CFrame, CFrame.identity, time, u, 0), size
+		end
+		return nil, nil
+	end
+	o.holds[1][3], o.holds[1][4] = land - 0.01, land + 0.02
+	o.hit(land, 0.22, 22)
+	o.hold(land - 0.02, land + 0.04, land + 0.25, land + 0.7, 0.3)
+	k:cue(land, "thud", 0.6)
+	k:snow(land, c, RIM, 0.6)
+	k:look(land - 0.1, "thing", 0.95)
+	k:pose(land - 0.05, land + 0.1, land + 0.3, land + 0.6, { ears = 0.9, neck = 0.12 })
+	k:look(land + 0.7, "owner", 0.8)
+	k:finish(land + 0.3)
+	return Bow.done(k)
+end
+
 return {
 	nest = Bow.hurry(function(k: any): any
+		k.hint = { cue = "voice", power = 0.4, at = k:at(0, 1.2, 0), kind = "straw", count = 6, move = function(u: number, node: string): (CFrame, Vector3?) -- ветер шевельнул солому
+			local s = sin(16 * u) * (1 - u) ^ 2
+			return A(0, 0, 0.05 * s), if node == "Head" then nil else V3(1 + 0.05 * s, 1 - 0.09 * s, 1 + 0.05 * s)
+		end }
 		k.more = function(a: number, z: number) -- солома в шерсти
 			Acts.shed(k, a, z, "straw", 7)
 		end
 		k.lead = min(k.lead, 0.25)
 		k.long = k.full - k.lead
 		if k.fan then
-			return ring(k)
+			return wedge(k) or ring(k)
 		end
 		local fits = if k.air then k.body.w < 7 and k.h < 13 and not k.big else max(k.foot.half, 0.8 * k.foot.wide) < 4.4 and (k.h < 17 or k.kind == "bird" and k.h < 26)
 		if not fits then

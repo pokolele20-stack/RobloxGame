@@ -791,6 +791,9 @@ end
 
 return {
 	drum = Bow.hurry(function(k: any): any
+		k.hint = { cue = "voice", power = 0.4, at = k:at(0.6, TOP, 0.4), kind = "snow", count = 6, clump = true, move = function(u: number): (CFrame, Vector3?) -- ком снега на шкуру: бум
+			return CFrame.identity, V3(1, 1 - 0.14 * sin(17 * u) * (1 - u) ^ 2, 1)
+		end }
 		k.more = function(a: number, z: number) -- ритм ещё в ушах: притопывает
 			Acts.dance(k, a, z, if k.h > 14 then 0.66 else 0.48)
 		end

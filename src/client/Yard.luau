@@ -97,13 +97,6 @@ end
 local function c(hex: string): Color3
 	return Color3.fromHex(hex)
 end
--- Звук во дворе слышен рядом.
-local function hear(at: Vector3, name: string, pitch: number, loud: number)
-	local far = (Env.camera().CFrame.Position - at).Magnitude
-	if far < 75 then
-		Sound.play(name, pitch, loud * (1 - far / 75))
-	end
-end
 -- Голос питомца: каждый раз в 20–60 с, во всём лагере не чаще раза в 6–10 с, поэтому хором они не кричат.
 local quiet, calm = setmetatable({}, { __mode = "k" }) :: { [any]: number }, 0
 local function say(pet: Life.Pet, event: string, loud: number)
@@ -138,16 +131,16 @@ local function cue(y: Item, name: string, pet: Life.Pet, k: number)
 	if (Env.camera().CFrame.Position - at.Position).Magnitude > 130 then
 		return
 	end
+	local thing = pet.doing and pet.doing.thing
+	Sound.thing(pet, if thing then thing.id else nil, name, at.Position, math.clamp(1.25 - pet.rig.height * 0.03, 0.8, 1.2), 0.6 * math.min(k, 1.3)) -- мелкий звучит выше
 	if name == "thud" then
 		puff(at, k)
-		hear(at.Position, "land", 1.3 - 0.4 * k, 0.4 * k)
 	elseif name == "skid" then
 		for i = 0, 2 do
 			task.delay(i * 0.14, function()
 				puff(pet.at * CF(0, 0.3, -pet.rig.height * 0.25), 1.2)
 			end)
 		end
-		hear(at.Position, "snow_hit", 0.7, 0.7)
 	elseif name == "howl" then
 		shed(y, 1.2)
 		say(pet, "big", 0.6)
@@ -156,15 +149,11 @@ local function cue(y: Item, name: string, pet: Life.Pet, k: number)
 	elseif name == "roar" then
 		say(pet, "big", 0.5)
 	elseif name == "gust" then
-		hear(at.Position, "bo_fly", 1.3, 0.35 * k)
 		for i = 1, 6 do
 			puff(at * A(0, i * pi / 3, 0) * CF(0, 0.3, -3.5 - k), 0.6 * k)
 		end
 	elseif name == "peck" then
 		puff(at * CF(0, 0.2, -pet.rig.height * 0.6), 0.4)
-		hear(at.Position, "click", 0.7, 0.4)
-	elseif name == "chomp" then
-		hear(at.Position, "chomp", 1, 0.4)
 	elseif name == "sneeze" then
 		say(pet, "puff", 0.6)
 		puff(at * CF(0, 1.4, -2.5), 0.4)
@@ -172,7 +161,6 @@ local function cue(y: Item, name: string, pet: Life.Pet, k: number)
 		local up = name == "spout"
 		local head = pet.rig:node(if up then "Head" else "Trunk4").Position + V3(0, if up then 1.5 else 0, 0)
 		Fx.burst(CF(head) * A(if up then 0 else 0.5, 0, 0), if up then 16 else 12, { color = Color3.fromHex("FFFFFF"), color2 = Color3.fromHex("DFF1FF"), size = 1.3, life = 1, speed = if up then 22 else 13, smoke = true, gravity = 26, spread = 24 })
-		hear(head, if up then "steam" else "snow_kick", 1.2, 0.4)
 	elseif name == "trumpet" then
 		shed(y, 1)
 		say(pet, "big", 0.6)
@@ -181,7 +169,6 @@ local function cue(y: Item, name: string, pet: Life.Pet, k: number)
 	elseif name == "dig" and y.dig then
 		(y.dig.Parent :: BasePart).CFrame = at * CF(0, 0.5, 1.2) * A(0.9, 0, 0)
 		y.dig.Enabled, y.digOff = true, k
-		hear(at.Position, "snow_kick", 1.5, 0.35)
 	end
 end
 
