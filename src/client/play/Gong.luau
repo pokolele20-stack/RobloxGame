@@ -101,7 +101,7 @@ return {
 			k:pose(-k.lead - 0.1, -k.lead, t + 0.5, t + 1, { arms = -0.8, spread = 0.6 })
 		end
 		k.beside = if k.big and k.kind == "paw" then 0.36 elseif k.s == "void_tarasque" or k.s == "yeti_king" then 0.16 else nil
-		local way = if k.s == "void_tarasque" then "paw" elseif k.s == "leaf_pangolin" then "ram" else nil -- ящер в прыжке не дотягивался ногами до солнца
+		local way = if k.s == "void_tarasque" then "paw" elseif k.s == "spirit_stag" and k.big then "paw" elseif k.s == "leaf_pangolin" or k.s == "crystal_nautilus" and k.big then "ram" else nil -- ящер в прыжке не дотягивался ногами до солнца
 		local function bom(at: number, power: number)
 			Touch.sound(k, at, "gong", 1, power)
 			k:cue(at, "thud", power)
@@ -111,7 +111,7 @@ return {
 		end
 		-- Отпрянул. Секретарь отскакивает, не приседая: в приседе его длинная стопа ехала; левиафан поджимает хвост, иначе хлещет им по снегу.
 		local function jolt(at: number, power: number): number
-			if k.s == "dune_secretary" then
+			if k.s == "dune_secretary" or k.s == "spirit_stag" and not k.big then
 				k:pose(at, at + 0.07, at + 0.3, at + 0.6, { ears = 0.9, neck = 0.24, jaw = -0.45, flash = 0.6, spread = 0.8, beat = 0.5, tail = 0.5 })
 				return Acts.recoil(k, at, 1.3 * power + 0.4)
 			elseif k.s == "astral_leviathan" then
@@ -174,7 +174,7 @@ return {
 				local side = if i % 2 == 1 then k.dir else -k.dir
 				local down = k:leap(t0, x, z, 0, up, yaw0 + (if i == n then 0 else turn * side))
 				k:cue(down, "thud", 0.3)
-				k:pose(t0, t0 + 0.12, down - 0.04, down + 0.12, { roll = swing * side, tilt = -1.6 * swing * side, look = 0.3 * side, ears = 0.9, arms = 0.9, spread = 0.8, tail = 0.7, whip = 0.6 * side, neck = 0.14, jaw = -0.3, flash = 0.4 })
+				k:pose(t0, t0 + 0.12, down - 0.04, down + 0.12, { roll = swing * side, tilt = -1.6 * swing * side, look = 0.3 * side, ears = 0.9, arms = 0.9, spread = 0.8, tail = 0.7, whip = 0.6 * side, neck = if k.s == "void_tarasque" then 0.32 else 0.14, jaw = -0.3, flash = 0.4 })
 				t0 = down + 0.03
 			end
 			k.body.sink = keep
@@ -381,7 +381,7 @@ return {
 			return slap()
 		end
 		if (k.big or not k.fan) and abs(p.X) > abs(p.Z) then
-			if k.big and k.s == "yeti_king" then -- кулаки у него шире ворот: до столбика идти дальше, чем успеет
+			if k.big and (k.s == "yeti_king" or k.s == "void_tarasque") then -- лапы шире ворот: до столбика идти дальше, чем успеет, и с разбега колени в снегу
 				return echo()
 			end
 			-- Пришёл сбоку: великану обходить крошечные воротца лень, мелкий не успеет вернуться, тюкнул столбик. Рама накренилась, солнце на верёвках закрутилось волчком.
@@ -397,11 +397,11 @@ return {
 				k:pose(ready, ready + 0.2, ready + 0.45, ready + 0.65, { tilt = 0.3 * k.dir, ears = 0.5 })
 			end
 			-- Длинная морда не пускает лапу к столбику: тогда лбом или носом.
-			local how: string? = Acts.way(k)
+			local how: string? = if k.s == "spirit_stag" and k.big then "paw" else Acts.way(k) -- рога великана на низком ударе уходят в снег
 			local arm = if how == "kick" then 0.75 * k.len + 0.6 elseif how == "paw" then 0.62 * k.len - k:front(k.dir).a.Z else 99
 			if how == "arm" then
 				how = "peck"
-			elseif 0.3 - Touch.front(k, 9, 1.6) > arm + 0.3 then
+			elseif k.s == "crystal_nautilus" and k.big or 0.3 - Touch.front(k, 9, 1.6) > arm + 0.3 then -- выросший наутилус щупальцем не достаёт: наплывает всем телом
 				how = "ram"
 			end
 			local on = Acts.strike(k, ready + (if time then 0.55 else 0.05), pole, turn, 9, 0.6, how)
