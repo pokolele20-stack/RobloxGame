@@ -746,8 +746,12 @@ else
 		local before, long = if how == "start" then 0 else 7, if how == "start" then 7 elseif how == "hill" then 11 elseif how == "bo" then 13 else 8
 		-- trip: подсечка через 0,6 с после начала записи, miss: хранитель перешагнул. Дорога впереди ровная и пустая от сцен.
 		local Tow, Track = require(game.ReplicatedStorage.Shared.Tow), require(game.ReplicatedStorage.Shared.Track)
+		local function bare() -- и без препятствий у камеры
+				for i = s.d // Track.CHUNK, (s.d + 330) // Track.CHUNK do for _, item in Sim.chunk(s, i) do if item.kind ~= "coin" and item.d > s.d + 120 and item.d < s.d + 330 then return false end end end
+				return true
+			end
 		local function hunt(rec, tail)
-			for k = 1, 60 * FPS do if Tow.open(s) and s.d > 900 and not Hills.over(s.d - 60, s.d + 700) and not Track.turnOver(s.seed, s.d - 60, s.d + 700) and not Track.forkOver(s.seed, s.d, s.d + 700) then break end each() step() if k % 12 == 0 then task.wait() end end
+			for k = 1, 60 * FPS do if Tow.open(s) and s.d > 900 and (k > 40 * FPS or bare()) and not Hills.over(s.d - 60, s.d + 700) and not Track.turnOver(s.seed, s.d - 60, s.d + 700) and not Track.forkOver(s.seed, s.d, s.d + 700) then break end each() step() if k % 12 == 0 then task.wait() end end
 			local gap = tonumber(string.match("--ARG", "lead(%d+)") or "34")
 			local hit, sent, told = how == "trip", false, false
 			go(1.6, false, function(q) each() hold = 75 - (75 - gap) * math.min(1, q / 1.4) end)
