@@ -2,9 +2,10 @@
 -- Едет сам: горка и лёд. Путь задан линией, скорость считает тяжесть и трение, тело лежит на том, что под ним. Всё от секунды сцены.
 --   local r = Ride.run(k, t, { way = function(s) return x, z, yaw end, long = длина, push = с какой скоростью тронулся, hold = где начинает тормозить })   r.t: когда встал
 --   way: место середины лап в осях сцены по пройденному пути s
+local Kit = require(script.Parent.Kit)
 local Tops = require(script.Parent.Parent.Tops)
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
-local min, max, atan2, sin, clamp = math.min, math.max, math.atan2, math.sin, math.clamp
+local min, max, atan2, sin, cos, clamp = math.min, math.max, math.atan2, math.sin, math.cos, math.clamp
 
 local Ride = {}
 export type Way = (s: number) -> (number, number, number)
@@ -12,16 +13,20 @@ export type Run = { a: number, t: number, s: (number) -> number, v: (number) -> 
 
 -- Высота и наклон тела в точке пути: прямая через передние и задние лапы, поднятая так, чтобы ничто между ними не торчало сквозь неё. k.slope(x, z) в осях двора: по чему едет тело, если не по самой вещи.
 function Ride.under(k: any, x: number, z: number, yaw: number, t: number): (number, number)
-	local look = A(0, yaw, 0)
+	Kit.breathe()
+	local spot, thing = k.info.spot, k.info.thing
 	local half = max(1.2, 0.13 * k.h, k.foot.half * 0.9, 2 * (k.foot.front - k.foot.toe)) -- двуногий тоже переезжает край плавно, на всю ступню
+	local c, d = spot * V3(x, 0, z), spot:VectorToWorldSpace(V3(sin(yaw), 0, cos(yaw))) -- середина и назад вдоль тела, в осях двора
+	local cx, cz, dx, dz = c.X, c.Z, d.X, d.Z
+	local slope, floor, dip = k.slope, k.floor, k.dip
 	local up = {}
 	for i = -4, 4 do
 		local sum = 0
 		for j = -1, 1 do
-			local at = V3(x, 0, z) + look * V3(0, 0, half * i / 4 + j * 0.12 * k.len)
-			local p = k:yard(at)
-			local y = if k.slope then k.slope(p.X, p.Z) elseif k.floor then k.floor(p.X, p.Z) else k:top(at.X, at.Z)
-			sum += (if k.dip then max(0, y - k.dip(p.X, p.Z, t)) else y) / 3
+			local far = half * i / 4 + j * 0.12 * k.len
+			local px, pz = cx + dx * far, cz + dz * far
+			local y = if slope then slope(px, pz) elseif floor then floor(px, pz) else Tops.yard(thing, px, pz)
+			sum += (if dip then max(0, y - dip(px, pz, t)) else y) / 3
 		end
 		up[i] = sum
 	end
@@ -71,10 +76,14 @@ function Ride.run(k: any, t: number, o: { way: Way, long: number, push: number, 
 		return b
 	end }
 	local mid = k.foot.mid
+	local asked, spot0, slope0 = -1e9, CF(), 0 -- в кадре об одной секунде спрашивают трое: тело, лапы и наклон
 	local function place(now: number): (CFrame, number)
-		local x, z, yaw = way(r.s(now))
-		local y, slope = Ride.under(k, x, z, yaw, now)
-		return CF(x, y, z) * A(0, yaw, 0) * CF(0, 0, -mid), slope
+		if now ~= asked then
+			local x, z, yaw = way(r.s(now))
+			local y, slope = Ride.under(k, x, z, yaw, now)
+			asked, spot0, slope0 = now, CF(x, y, z) * A(0, yaw, 0) * CF(0, 0, -mid), slope
+		end
+		return spot0, slope0
 	end
 	local ex, ez, eyaw = way(o.long)
 	local last = CF(ex, 0, ez) * A(0, eyaw, 0) * CF(0, 0, -mid)

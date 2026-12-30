@@ -92,7 +92,7 @@ local function ball(k: any, r: number, skip: string?): Ball
 				return push
 			end
 		end
-		skin.fresh()
+		skin.fresh(p + push, 2.4 * r + 0.5)
 		local away = (p - k.path(t).at.Position) * V3(1, 0, 1)
 		away = if away.Magnitude > 0.1 then away.Unit else V3(0, 0, -1)
 		if p.Y > r + 0.4 then
@@ -471,7 +471,7 @@ local function ride(k: any, o: Ball, hug: boolean?): any
 	if hug then -- ком откатился, вернулся и ткнулся в живот: обнял
 		local s = k:last()
 		local away = o.roll(off + 0.02, 0.55, V3(c.X, r, c.Z - 1.6), "kick")
-		local p = V3(c.X, r, min(c.Z + 0.6, max(c.Z - 0.5, s[3] - k.body.front - r - 0.1)))
+		local p = V3(c.X, r, min(c.Z + 0.6, max(c.Z - 0.5, s[3] - k.body.nose - r - 0.1)))
 		local bump = o.roll(away + 0.25, 0.6, p, "soft")
 		k:pose(bump - 0.06, bump + 0.04, bump + 0.1, bump + 0.4, { slide = 0.05, neck = 0.14, ears = 0.9, tail = 0.5 })
 		k:cue(bump, "peck", 0.6)

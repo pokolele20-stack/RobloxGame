@@ -67,6 +67,7 @@ local function solve(k: any, bone: string, tip: Vector3, chain: { string }, most
 	local function sum(): Lean
 		return { lift = old.lift + lean.lift, slide = old.slide + lean.slide, pitch = old.pitch + lean.pitch, hinge = old.hinge }
 	end
+	Kit.breathe()
 	local rest = miss(k, bone, tip, chain, most, off, place, sum(), goal)
 	for _ = 1, 4 do
 		if rest.Magnitude < 0.12 + 0.004 * h then

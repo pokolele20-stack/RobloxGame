@@ -17,7 +17,7 @@ return {
 		local face = if p.Z > 0 then 1 else -1
 		local out = own:VectorToWorldSpace(V3(0, 0, face))
 		local yaw = math.atan2(out.X, out.Z)
-		if not k.fan and not Kit.free(k.info, (own * V3(0, 0, face * (2 - k.body.front))).X, (own * V3(0, 0, face * (2 - k.body.front))).Z, yaw) and Kit.free(k.info, (own * V3(0, 0, -face * (2 - k.body.front))).X, (own * V3(0, 0, -face * (2 - k.body.front))).Z, yaw + pi) then
+		if not k.fan and not Kit.free(k.info, (own * V3(0, 0, face * (2 - k.body.nose))).X, (own * V3(0, 0, face * (2 - k.body.nose))).Z, yaw) and Kit.free(k.info, (own * V3(0, 0, -face * (2 - k.body.nose))).X, (own * V3(0, 0, -face * (2 - k.body.nose))).Z, yaw + pi) then
 			face, out = -face, -out
 			yaw = math.atan2(out.X, out.Z)
 		end
@@ -55,7 +55,7 @@ return {
 				return
 			end
 			local a = free(t)
-			skin.fresh()
+			skin.fresh(frame * V3(0, -(PIN - MID) * math.cos(a + extra), -face * (PIN - MID) * sin(a + extra)), 5)
 			for _, v in skin.list do
 				local q = frame:PointToObjectSpace(v)
 				local r = Vector2.new(q.Y, q.Z).Magnitude

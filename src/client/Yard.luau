@@ -1259,7 +1259,7 @@ function Yard.tick(dt: number)
 		Ask.hide()
 	end
 	asked = false
-	Play.work(0.001) -- сцены у вещей строятся заранее, не дольше миллисекунды за кадр на весь лагерь
+	Play.work(dt) -- сцены у вещей строятся заранее, не дольше миллисекунды за кадр на весь лагерь
 	Land.step(dt)
 	melt(dt)
 	Props.step(dt)

@@ -588,7 +588,7 @@ local function cat(k: any): any
 		return at.Position.Y
 	end
 	k.floor = function(x: number, z: number): number
-		local p = k.thing:Inverse() * (k.info.spot:Inverse() * V3(x, 0, z))
+		local p = k.into * V3(x, 0, z)
 		return if abs(p.X) < 2.3 and abs(p.Z) < 2.4 then inside else 0
 	end
 	k.dip = function(_: number, _: number, t: number): number

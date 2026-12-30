@@ -84,7 +84,7 @@ local function run(id, s, big, side, seed, eye, opt)
 			else clock.stop, clock.held, clock.rate = nil, false, 1 opt.pat = nil track.acts = { act } end
 		end
 		if opt.each then opt.each(clock, pet, who, f) end
-		if Play.work then Play.work(opt.slice or 1) end
+		if Play.work then Play.work(1 / HZ, if opt.slice then nil else 1) end
 		Life.step(yard, pet, 1 / HZ, clock, owner, if clock.held then "me" else "watch")
 		Rig.flush()
 		Dec.update(1 / HZ, true)
@@ -619,13 +619,27 @@ elseif mode == "cost" then -- цена на этой машине, мс проц
 		if t and (t.cx < 3 or t.cx > 13 or t.cz > 19) then table.insert(full, t) end
 	end
 	local act, built = Play.act, 0
-	Play.act = function(info) local t0 = lab.cpu() local out = act(info) built += lab.cpu() - t0 return out end
+	-- сборка: сумма кусков, а не время от начала до конца
+	local finish = Play.finish
+	Play.finish = function(...) local t0 = lab.cpu() local out = finish(...) built += lab.cpu() - t0 return out end
 	local step = Life.step
 	local spent = 0
 	Life.step = function(...) local t0 = lab.cpu() step(...) spent = lab.cpu() - t0 end
 	local work, slice, long1 = Play.work, 0, 0
-	Play.work = function(...) local t0 = lab.cpu() work(...) slice = lab.cpu() - t0 long1 = math.max(long1, slice) end
+	Play.work = function(...) local t0 = lab.cpu() work(...) slice = lab.cpu() - t0 built += slice long1 = math.max(long1, slice) end
 	local phase, prof, stack = 0, {}, {} -- arg[7] == "prof": на что ушло время, по функциям модулей (без вложенных)
+	local gaps, last, from = {}, 0, "" -- arg[7] == "gaps": между какими местами стройка дольше всего не отдаёт кадр
+	if arg[7] == "gaps" then
+		local Kit = W.mod("play/Kit")
+		local rest = Kit.breathe
+		local function place() local s = "" for i = 3, 9 do local f, l, n = debug.info(i, "sln") if not f then break end if l and l > 0 then s ..= string.format("%s:%d ", string.match(f, "[%w_]+$") or f, l) end end return s end
+		local function mark(to) local ms = 1000 * (lab.cpu() - last) if ms > 0.4 then local key = string.match(from, "^%S*") .. " -> " .. string.match(to, "^%S*") local q = gaps[key] or { 0, 0 } gaps[key] = { math.max(q[1], ms), q[2] + 1, if ms > q[1] then from .. "\n      " .. to else q[3] } end end
+		local inside = false
+		Kit.breathe = function() if not inside then return rest() end local here = place() mark(here) rest() from, last = here, lab.cpu() end
+		Walk.rest = Kit.breathe
+		local act = Play.act
+		Play.act = function(info) inside, from, last = true, "начало", lab.cpu() local out = act(info) mark("конец") inside = false return out end
+	end
 	if arg[7] == "prof" then
 		local function wrap(set, name)
 			for key, f in set do
@@ -645,7 +659,7 @@ elseif mode == "cost" then -- цена на этой машине, мс проц
 				end
 			end
 		end
-		for _, name in { "Kit", "Bow", "Touch", "Acts", "Lanes", "Lie", "Bits", "Ways", "Craft", "Doll" } do wrap(W.mod("play/" .. name), name) end
+		for _, name in { "Kit", "Bow", "Touch", "Acts", "Lanes", "Lie", "Bits", "Ways", "Craft", "Doll", "Ride" } do wrap(W.mod("play/" .. name), name) end
 		wrap(W.mod("play/Kit").K, "K") wrap(W.mod("Reach"), "Reach") wrap(Walk, "Walk") wrap(W.mod("Tops"), "Tops") wrap(W.mod("Acting"), "Acting") wrap(W.mod("Rig"), "Rig") wrap(W.mod("Animator"), "Animator") wrap(W.mod("Beast"), "Beast") wrap(W.mod("YardDecor"), "YardDecor") wrap(W.mod("play/Hull"), "Hull")
 	end
 	local all, rows = { calm = 0, nc = 0, play = 0, np = 0, worst = 0 }, {}
@@ -673,6 +687,8 @@ elseif mode == "cost" then -- цена на этой машине, мс проц
 		for k, v in { "calm", "nc", "play", "np" } do all[v] += own[v] end
 		all.worst = math.max(all.worst, own.worst)
 	end
+	local list = {} for key, q in gaps do table.insert(list, { key, q[1], q[2], q[3] }) end table.sort(list, function(a, b) return a[2] > b[2] end)
+	for i = 1, math.min(#list, 14) do print(string.format("  %.2f мс, раз %d: %s", list[i][2], list[i][3], list[i][4])) end
 	table.sort(prof, function(a, b) return a.own[2] > b.own[2] end)
 	for i = 1, math.min(#prof, 26) do local q = prof[i] print(string.format("мкс на кадр: покой %6.1f сцена %6.1f  вызовов %5.1f %5.1f  сборка %6.2f мс  %s", 1e6 * q.own[1] / math.max(1, all.nc), 1e6 * q.own[2] / math.max(1, all.np), q.n[1] / math.max(1, all.nc), q.n[2] / math.max(1, all.np), 1000 * q.own[0], q.name)) end
 	print(string.format("все: худший кадр %.2f  покой %.3f  сцена %.3f", all.worst, all.calm / math.max(1, all.nc), all.play / math.max(1, all.np)))

@@ -69,7 +69,7 @@ function Acts.vacant(k: any, places: { { number } }, low: number?): boolean
 	local info = k.info
 	for _, q in info.yard.tracks or {} do
 		if q.role ~= info.pet.role then
-			local gap = 0.5 * (q.body.front + q.body.back)
+			local gap = 0.5 * (q.body.nose + q.body.back)
 			for t = info.from, info.to, 0.2 do
 				if Walk.here(q, t) then
 					local x, z, w = Walk.place(q, t)
@@ -197,11 +197,15 @@ function Acts.thing(k: any, node: string): Thing
 	function o.round(list: { { number } }, middle: Vector3?)
 		local skin, mid = Touch.skin(k), middle or Vector3.zero
 		local lean, before = Vector3.zero, nil :: number?
+		local wide = 0
+		for _, q in list do
+			wide = max(wide, q[2] + 0.42 * q[1])
+		end
 		table.insert(o.layers, function(t: number): CFrame
 			lean *= exp(-7 * (if before then clamp(t - before, 0, 0.05) else 0.016))
 			before = t
-			skin.fresh()
 			local top = list[#list][1]
+			skin.fresh(own * (mid + V3(0, top / 2, 0)), top / 2 + wide)
 			local far, push = 0, Vector3.zero
 			for _, v in skin.list do
 				local q = own:PointToObjectSpace(v) - mid

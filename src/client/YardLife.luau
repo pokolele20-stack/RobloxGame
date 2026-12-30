@@ -1589,7 +1589,7 @@ local function facts(yard: Yard, pet: Pet, act: Walk.Act): Play.Info
 		point = point, fan = it ~= nil and it.fan == pet.s, long = act.b - act.a, alone = alone, body = pet.track.body, spot = planned(pet, act.a).at,
 	}
 end
-local AHEAD, WAIT = 4, 0.35 -- за сколько секунд до дела начинает строить сцену; сколько зверь просто смотрит на вещь, если строить начали с опозданием
+local AHEAD, WAIT = 10, 0.35 -- за сколько секунд до дела начинает строить сцену; сколько зверь просто смотрит на вещь, если строить начали с опозданием
 -- Сцены нет, а дело уже идёт: план переписали или зверя позвали. Пока достраивается, смотрит на вещь.
 local LOOK: Play.Scene = { moves = {}, look = { { 0, "thing", 0.7 } } :: any }
 local function fits(yard: Yard, pet: Pet, act: Walk.Act): Ahead?
@@ -1621,8 +1621,11 @@ local function ahead(yard: Yard, pet: Pet)
 				if info.thing and Rig.exists("decor_" .. (info.thing :: Decor.Thing).id) then
 					local x, z, w, y = Walk.place(pet.track, act.a)
 					info.spot = CF(x, y, z) * CFrame.Angles(0, w, 0)
-					plan(yard, pet, act, info)
+					own = plan(yard, pet, act, info)
 				end
+			end
+			if own then
+				own.job.rush = act.a - pet.c < 2
 			end
 			return
 		end
@@ -1648,6 +1651,7 @@ local function begin(yard: Yard, pet: Pet, act: Walk.Act, late: boolean, new: bo
 				info.wait = WAIT
 				own = plan(yard, pet, act, info)
 			end
+			;(own :: Ahead).job.rush = true
 			job, scene = (own :: Ahead).job, LOOK
 		end
 	end
@@ -1657,13 +1661,16 @@ local function begin(yard: Yard, pet: Pet, act: Walk.Act, late: boolean, new: bo
 	end
 	pet.doing = { act = act, scene = if scene then scene else plain(pet, info), point = point, thing = if late then nil else thing, yard = yard, job = job, join = nil }
 end
--- Достроили: зверь ещё стоит на месте, поза сцены входит плавно. Не успели к сроку: достраивает сразу.
+-- Достроили: зверь ещё стоит на месте, поза сцены входит плавно. Не успели к сроку: в этот раз простая реакция, а не замерший кадр.
 local function join(pet: Pet, doing: Doing, t: number)
 	local job = doing.job :: Play.Job
 	local wait = job.info.wait or 0
 	if not job.co or t >= wait - 0.02 then
 		doing.job, pet.ahead = nil, nil
-		doing.scene = Play.finish(job) or plain(pet, job.info)
+		if job.co then
+			Play.drop(job)
+		end
+		doing.scene = job.scene or plain(pet, job.info)
 		doing.join = t
 	end
 end
