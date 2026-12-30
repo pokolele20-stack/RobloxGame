@@ -13,7 +13,7 @@ local hill = Kit.hill
 local SEAT, BACK, BIG = 1.5, 4, 0.6 -- сиденье, верх спинки, смятая под большим
 
 local function sofa(k: any): any
-	local o: any = { body = Acts.thing(k, "Body"), hugs = {}, pats = {}, waves = {}, flat = {}, pulls = {} }
+	local o: any = { body = Acts.thing(k, "Body"), hugs = {}, pats = {}, waves = {}, flat = {}, pulls = {}, strokes = {} }
 	table.insert(o.body.layers, function(t: number): (CFrame, Vector3)
 		local s = 0
 		for _, q in o.flat do -- смята, потом вскакивает
@@ -37,6 +37,15 @@ local function sofa(k: any): any
 					local w = hill(t, q[1], q[1] + 0.3, q[2] - 0.25, q[2])
 					up += w * (q[4] + 0.28 * sin(17 * (t - q[1])))
 					hug += w * q[5]
+				end
+			end
+			for _, q in o.strokes do -- гладит спящего: { с, накрыла, с какой секунды просто лежит, убрала, какая, вверх, наружу, рост }
+				if q[5] == side then
+					local w = hill(t, q[1], q[1] + 0.45, q[4] - 0.35, q[4])
+					local pet = hill(t, q[2], q[2] + 0.3, q[3] - 0.3, q[3])
+					up += w * (q[6] + 0.32 * pet * sin(4.6 * (t - q[2])) + 0.04 * sin(2.6 * t))
+					out += w * (q[7] - 0.12 * pet * math.cos(4.6 * (t - q[2])))
+					grow += w * q[8]
 				end
 			end
 			for _, q in o.waves do -- машут из-под севшего
@@ -510,6 +519,68 @@ local function qilin(k: any, o: any, p: Vector3, yaw: number): number
 	k:pose(e, e + 0.3, e + 0.42, e + 0.7, { pitch = -0.16, neck = -0.22, ears = 0.5, slide = 0.02 })
 	return e + 0.7
 end
+-- Мелкий цилинь: поклонился, лёг к скамейке боком и свернулся, хвост к носу. Она погладила его лапой и накрыла, качается с ним в такт. Проснулся, поднял голову, поблагодарил носом.
+local function beside(k: any, o: any): number?
+	local c = k:at(0, 0, 0) * V3(1, 0, 1)
+	local u = -c.Unit
+	local f, r = k.thing.LookVector, k.thing.RightVector
+	local off = 4.9 * abs(u:Dot(r)) + 1.7 * abs(u:Dot(f)) + k.foot.wide + 0.7 -- облачкам под копытами не наступить на её лапу
+	local spot = c + u * off
+	local yaw: number? = nil
+	for _, d in { k.dir, -k.dir } do
+		if not yaw and Kit.free(k.info, spot.X, spot.Z, d * pi / 2) then
+			yaw = d * pi / 2
+		end
+	end
+	if not yaw then
+		return nil
+	end
+	local turn = yaw :: number
+	local d = if turn > 0 then 1 else -1 -- скамейка у него справа при d > 0
+	local arm = if u:Dot(r) >= 0 then 1 else -1
+	k:look(0, "thing", 0.8)
+	k:pose(0.1, 0.4, 0.62, 0.9, { pitch = -0.2, neck = -0.22, tail = 0.4, ears = 0.4 })
+	local a = k:go(0.85, spot.X, spot.Z, turn, 0.62)
+	local down = a + 0.6
+	local e = k.full - Lanes.REST - 0.7 -- последний поклон
+	local up = e - 1.35
+	local wake = up - 0.75
+	k:look(a - 0.3, "", 0)
+	Touch.lay(k, a, down, up, up + 0.5, function(): Vector3 -- облачка из-под копыт не убрать, он ложится на них: передние вперёд, задние под себя
+		return Vector3.zero
+	end, function(l: any, now: number): Vector3?
+		local out, along = if l.front then 0.2 else 0.6, if l.front then -0.8 else -0.7
+		local q = k.path(now).at * V3(l.a.X + out * l.side * k.len, 0, l.a.Z + along * k.len)
+		return V3(q.X, k:top(q.X, q.Z) + 0.3, q.Z)
+	end, nil, nil, 2.7)
+	local side = Touch.wrap(k, a + 0.2, down + 0.6, wake + 0.1, up + 0.3, d) or d
+	k:cue(down - 0.05, "thud", 0.4)
+	k:snow(down - 0.05, spot, 0.8, 0.5)
+	k:pose(a, a + 0.2, a + 0.4, a + 0.7, { look = -0.7 * d, neck = 0.1, ears = 0.6 }) -- глянул на скамейку: можно?
+	k:pose(down, down + 0.6, wake, wake + 0.35, { neck = -0.3, look = 1.1 * side, tilt = 0.2 * side, shut = 1, ears = -0.5 })
+	local on = down + 0.35
+	local calm = min(on + 3.2, wake - 0.8)
+	table.insert(o.strokes, { on - 0.35, on, calm, up + 0.1, arm, 0.9, 0.85, 0.6 })
+	k:curve(down + 0.5, wake, "chest", function(now: number): number -- дышит, и она качается с ним
+		return 0.06 * sin(2.6 * (now - down)) * hill(now, down + 0.5, down + 1, wake - 0.4, wake)
+	end)
+	k:curve(on, calm, "roll", function(now: number): number -- от каждого поглаживания подаётся боком к ней
+		return -0.03 * d * (1 + sin(4.6 * (now - on))) * hill(now, on, on + 0.3, calm - 0.4, calm)
+	end)
+	for q = on + 0.3, wake - 0.3, 0.85 do
+		k:cue(q, "gust", 0.15)
+		Touch.burst(k, q, k:at(-1.5 * arm, 4.2, 0), "note", 2, 1)
+		o.body.lean(q, r, 0.05 * arm, 4, 1.5)
+	end
+	local ear = calm + 0.1 -- лапа замерла: ухо дёрнулось, один глаз приоткрылся, она накрыла плотнее
+	k:pose(ear, ear + 0.1, ear + 0.2, ear + 0.4, { ears = 1, tilt = 0.15 })
+	k:cue(wake, "yip", 0.4)
+	k:pose(wake, wake + 0.3, up - 0.15, up + 0.2, { neck = 0.3, head = 0.12, jaw = -0.6, ears = 0.5, look = -0.6 * d }) -- потянулся, зевнул, глянул на неё
+	k:wait(up + 0.5)
+	local h = home(k, up + 0.5, 0.62)
+	k:pose(h - 0.1, h + 0.2, h + 0.35, h + 0.65, { pitch = -0.18, neck = -0.24, ears = 0.5 })
+	return h + 0.6
+end
 
 return {
 	bench = Bow.hurry(Lanes.fit(function(k: any): any
@@ -535,9 +606,12 @@ return {
 			end
 		end
 		local stop
-		if room and k.fan and k.s == "celestial_qilin" then
+		if k.fan and k.s == "celestial_qilin" and not k.big then
+			stop = beside(k, o)
+		end
+		if room and not stop and k.fan and k.s == "celestial_qilin" then
 			stop = qilin(k, o, p, yaw)
-		else
+		elseif not stop then
 			local t = min(0.3, k:notice(true) * 0.35)
 			if k.s == "phoenix" then
 				stop = roost(k, o, t)
