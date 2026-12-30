@@ -303,7 +303,7 @@ function WALK.low(k, o, l, t)
 	else
 		Lie.back(k, a, b, c, c + turn, d, if scaly then 0.55 else 0)
 		if k.s == "sand_moloch" then -- перекатывается с шипа на шип: опору находит рывком
-			Lie.smooth(k, a, c + turn, 90)
+			Lie.smooth(k, a, c + turn, 70)
 		end
 		k.balled = function(now: number): boolean
 			return now > a and now < c + 0.4
