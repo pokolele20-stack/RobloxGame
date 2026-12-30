@@ -50,7 +50,11 @@ TV.fresh = nil :: number? -- построены ворота, которые с�
 -- раз в секунду останавливало кадр на телефоне. Проеханное лежит на месте, пока не понадобится: сзади его не видно.
 type Lent = { key: string, model: Model?, parts: { BasePart }, rest: { CFrame }, size: { Vector3 }, color: { Color3 }, clear: { number } }
 local spare: { [string]: { Lent } } = {}
-local small = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled -- телефон: мелочь и вал без теней
+-- Сколько украшений на кусок в 200 studs. Препятствия, монеты и яйца везде одни: по ним сервер повторяет заезд.
+-- trees: деревья и камни с каждой стороны из 9 мест, bits: мелочь, blots: пятна земли, hem: пятна у границы мира, ridge: гряда вдали с каждой стороны из 3.
+local FULL = { trees = 6, bits = 9, blots = 12, hem = 100, ridge = 3 }
+local PHONE = { trees = 3, bits = 3, blots = 4, hem = 36, ridge = 2 }
+TV.small = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled -- телефон: украшений втрое меньше, у дороги, вала и мелочи теней нет
 local DEEP = Vector3.new(0, 4000, 0) -- туда уходит запас
 local moveParts, moveFrames = Rig.moveParts, Rig.moveFrames
 local function put(part: BasePart, at: CFrame) -- встанет вместе со всеми в конце кадра (Rig.flush): по одной детали двигать вдвое дороже
@@ -82,6 +86,7 @@ local function slab(chunk: Chunk, key: string, size: Vector3, at: CFrame, color:
 		return part, false
 	end
 	local part = Make.part(size, at, color, ground)
+	part.CastShadow = not TV.small
 	table.insert(chunk.lent, { key = key, parts = { part :: BasePart }, rest = {}, size = {}, color = {}, clear = {} })
 	return part, true
 end
@@ -259,7 +264,8 @@ local function blots(chunk: Chunk, from: number, free: (number, number) -> boole
 			hem, other = zone.start, if from < zone.start then zone else Zones.list[i - 1]
 		end
 	end
-	for i = 1, if hem then 100 else 16 do
+	local many = if TV.small then PHONE else FULL
+	for i = 1, if hem then many.hem else many.blots do
 		breathe()
 		local d, road = from + rand() * Track.CHUNK, i % 2 == 0
 		local side = if rand() < 0.5 then -1 else 1
@@ -268,7 +274,7 @@ local function blots(chunk: Chunk, from: number, free: (number, number) -> boole
 		local dark, mix = rand() < 0.6, rand()
 		local close = if hem then math.max(0, 1 - math.abs(d - hem) / BLEND) else 0
 		local base = if other and mix < close * 0.85 then other else here
-		if i > 16 and base == here or not free(d, x) then
+		if i > many.blots and base == here or not free(d, x) then
 			continue
 		end
 		local color = if road then base.ground else base.side
@@ -330,6 +336,8 @@ local function pieces(index: number): { Track.Item }
 	return out
 end
 local function build(index: number, chunk: Chunk)
+	local small = TV.small
+	local many = if small then PHONE else FULL
 	local folder = chunk.folder
 	local from = index * Track.CHUNK
 	local z = zoneOf(from)
@@ -421,9 +429,20 @@ local function build(index: number, chunk: Chunk)
 		local far = slab(chunk, "far", Vector3.new(1100, 0.5, Track.CHUNK + 260), Path.frame(from + Track.CHUNK / 2 + ahead, side * TV.FAR, TV.farAt(Zones.indexAt(math.max(0, from + 60))), true), z.side:Lerp(z.ground, 0.06))
 		far.CastShadow = false
 	end
-	-- Вал вдоль дороги, у пропасти его нет.
+	-- Вал вдоль дороги, у пропасти его нет. На телефоне на прямой секция вдвое длиннее.
+	local laid = 0
 	for i = 0, Track.CHUNK / SEG - 1 do
-		local mid = from + (i + 0.5) * SEG
+		if i < laid then
+			continue
+		end
+		local two = small and i % 2 == 0 and not fork
+		for k = 0, 3 do
+			local d = from + (i + k * 0.5) * SEG
+			two = two and not (not introNow and Track.bendAt(seedNow, d)) and not (hill and d > hill.a - SEG and d < hill.foot + SEG)
+		end
+		local wide = if two then SEG * 2 else SEG
+		laid = i + wide / SEG
+		local mid = from + i * SEG + wide / 2
 		breathe()
 		if hill and mid > hill.a and mid < hill.foot then
 			continue
@@ -432,7 +451,7 @@ local function build(index: number, chunk: Chunk)
 			-- Секция лежит от стыка до стыка и тянется под их расстояние: поставленная по одной середине, на поворотах она расходилась с соседней на целый stud.
 			-- На развилке у каждой дороги два своих вала, внутренний появляется, когда между дорогами есть земля.
 			for _, x in if apart(mid) > HALF + 15 then { side * (HALF + 9.5), -side * (HALF + 9.5) } else { side * (HALF + 9.5) } do
-				local a, b = Path.frame(mid - SEG / 2, x, -2.4, nil, side).Position, Path.frame(mid + SEG / 2, x, -2.4, nil, side).Position
+				local a, b = Path.frame(mid - wide / 2, x, -2.4, nil, side).Position, Path.frame(mid + wide / 2, x, -2.4, nil, side).Position
 				local at = CFrame.lookAt((a + b) / 2, b)
 				local long = ((b - a).Magnitude + 0.6) / 20.6
 				-- Два вида вперемешку, торцы у них одинаковые: с одним вал повторялся, как обои.
@@ -452,14 +471,13 @@ local function build(index: number, chunk: Chunk)
 			local id = z.id .. "_" .. KINDS[1 + math.floor(rand() * #KINDS)]
 			local at = Path.frame(d, x, -2.6, true, 0) * CFrame.Angles(0, rand() * 6.28, 0)
 			local tall = Rig.tall(id) * (if far then 1.9 else 1) * (0.8 + rand() * 0.45)
-			if not room(d, x) then
+			if (i * many.trees + index * 4 + side) % 9 >= many.trees or not room(d, x) then -- пустые места раскиданы ровно, слева и справа разные
 				continue
 			end
 			table.insert(chunk.props, { model = decor(chunk, id, tall, at, nil, not (small and far)), d = d, x = x, wall = false })
 		end
 	end
-	-- На развилке две дороги и четыре вала: на телефоне мелочи меньше, чтобы кадр стоил столько же.
-	for i = 1, if small and fork then 4 else 14 do
+	for i = 1, many.bits do
 		breathe()
 		local side = if i % 2 == 0 then 1 else -1
 		local id = z.id .. (if rand() < 0.5 then "_bit1" else "_bit2")
@@ -516,12 +534,12 @@ local function build(index: number, chunk: Chunk)
 		end
 	end
 	-- Дальняя гряда: те же предметы мира, но огромные, за ними не видно края земли.
-	for i = 1, 3 do
+	for i = 1, many.ridge do
 		for side = -1, 1, 2 do
 			breathe()
 			local peak = z.id == "snow" and i < 3
 			local id = if peak then (if rand() < 0.5 then "mount_a" else "mount_b") else z.id .. "_" .. KINDS[1 + math.floor(rand() * #KINDS)]
-			decor(chunk, id, Rig.tall(id) * (if peak then 1 + rand() * 0.6 else 3.4 + rand() * 2.2), Path.frame(from + (i - rand()) * Track.CHUNK / 3, side * (HALF + 270 + rand() * 170), -3.6, true, 0) * CFrame.Angles(0, rand() * 6.28, 0), nil, false)
+			decor(chunk, id, Rig.tall(id) * (if peak then 1 + rand() * 0.6 else 3.4 + rand() * 2.2), Path.frame(from + (i - rand()) * Track.CHUNK / many.ridge, side * (HALF + 270 + rand() * 170), -3.6, true, 0) * CFrame.Angles(0, rand() * 6.28, 0), nil, false)
 		end
 	end
 	-- Ориентир на горизонте: по одному на 600 studs, то слева, то справа.

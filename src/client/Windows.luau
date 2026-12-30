@@ -61,7 +61,7 @@ local ask = Hud.ask
 local refresh: () -> ()
 
 local MID, MIDDLE = Vector2.new(0.5, 0), Vector2.new(0.5, 0.5)
--- Место внутри окна в его точках. big: телефон, окно во весь экран: карточки крупнее, на виду их меньше, остальное листается.
+-- Место внутри окна в его точках. big: телефон: карточки крупнее, на виду их меньше, остальное листается.
 local big, W, H = false, 874, 478
 -- Высокое содержимое на телефоне листается целиком.
 function Windows.fold(b: Frame, tall: number): Frame
@@ -1179,19 +1179,20 @@ function builders.quests(b: Frame, data: any)
 end
 
 function builders.gifts(b: Frame, data: any)
-	b = Windows.fold(b, 478)
+	-- Все восемь видны сразу. На телефоне карточка ниже, вещь мельче.
+	local step, y0, px = if big then H / 2 else 238, if big then 50 else 74, if big then 116 else 164
 	for i, gift in Balance.gifts do
 		local x, y = (i - 1) % 4, (i - 1) // 4
 		local id = if gift.kind == "egg" then Eggs.forZone(Zones.indexAt((Env.player:GetAttribute("Best") :: number?) or 0)) else gift.kind
-		local f = card(b, UDim2.new(x / 4, 5, 0, y * 238 + 12), UDim2.new(1 / 4, -10, 0, 222), tint(id))
-		local view = Ui.sticker(f, if id == "coins" then "coin" else id, UDim2.new(0.5, 0, 0, 74), UDim2.fromOffset(if id == "coins" then 134 else 164, if id == "coins" then 134 else 164))
+		local f = card(b, UDim2.new(x / 4, 5, 0, y * step + (if big then 6 else 12)), UDim2.new(1 / 4, -10, 0, step - (if big then 12 else 16)), tint(id))
+		local view = Ui.sticker(f, if id == "coins" then "coin" else id, UDim2.new(0.5, 0, 0, y0), if id == "coins" then UDim2.fromOffset(px * 0.82, px * 0.82) else UDim2.fromOffset(px, px))
 		if id == "coins" then
 			-- Столько же насчитает сервер (Gift.Claim).
-			Ui.tag(f, "+" .. L.num(math.floor(math.max(150, Balance.distanceCoins(data.best) * gift.amount) * data.coinMult)), UDim2.new(1, -8, 0, 98), 25, Ui.INK, V2(1, 0), 5)
+			Ui.tag(f, "+" .. L.num(math.floor(math.max(150, Balance.distanceCoins(data.best) * gift.amount) * data.coinMult)), UDim2.new(1, -8, 0, y0 + (if big then 18 else 24)), 25, Ui.INK, V2(1, 0), 5)
 		elseif gift.amount > 1 then
-			Ui.tag(f, "×" .. gift.amount, UDim2.new(1, -8, 0, 98), 25, Ui.INK, V2(1, 0), 5)
+			Ui.tag(f, "×" .. gift.amount, UDim2.new(1, -8, 0, y0 + (if big then 18 else 24)), 25, Ui.INK, V2(1, 0), 5)
 		end
-		local get = Ui.button(f, "", UDim2.new(0.5, 0, 1, -18), UDim2.new(1, -28, 0, 58), Ui.INK, function()
+		local get = Ui.button(f, "", UDim2.new(0.5, 0, 1, if big then -12 else -18), UDim2.new(1, -28, 0, if big then 50 else 58), Ui.INK, function()
 			if not giftGot(i) and ask("Gift.Claim", i) then
 				giftDone[i] = true
 				Sound.play("win")
@@ -1209,7 +1210,7 @@ function builders.gifts(b: Frame, data: any)
 				shut = true
 				Ui.paint(f, C.slate)
 				view.ImageTransparency = 0.45
-				tick(f, UDim2.new(0.5, 0, 0, 74), 74)
+				tick(f, UDim2.new(0.5, 0, 0, y0), if big then 60 else 74)
 			end
 		end)
 	end
@@ -1860,23 +1861,23 @@ local function build(name: string)
 			sign = row
 		end
 	end
-	-- На телефоне окно во весь экран. Слева в шапке стоят кнопки Roblox, картинка и название начинаются за ними.
+	-- На телефоне окно почти во всю высоту, под кнопками Roblox (Ui.room).
 	big = Ui.phone() and name ~= "admin"
-	local w, h, bar = 930, 600, 0
+	local w, h, down = 930, 600, 0
 	zoom = 1
 	if big then
-		w, h, zoom, bar = Ui.room()
+		w, h, zoom, down = Ui.room()
 	end
 	W, H = w - (if big then 44 else 56), h - (if big then 110 else 122)
-	local f = Ui.sheet(layer, if big then UDim2.fromScale(0.5, 0.5) else UDim2.new(0.5, 88, 0.5, 26), UDim2.fromOffset(w, h), sign.color, sign.body, zoom)
+	local f = Ui.sheet(layer, if big then UDim2.new(0.5, 0, 0.5, down) else UDim2.new(0.5, 88, 0.5, 26), UDim2.fromOffset(w, h), sign.color, sign.body, zoom)
 	local px = if big then 108 else 144
 	if TAB[name] then
-		Ui.sticker(f, TAB[name], UDim2.fromOffset(bar + (if big then 58 else 70), if big then 38 else 24), UDim2.fromOffset(px, px)).Rotation = -6
+		Ui.sticker(f, TAB[name], UDim2.fromOffset(if big then 58 else 70, if big then 38 else 24), UDim2.fromOffset(px, px)).Rotation = -6
 	else
-		Ui.pic(f, "gear", UDim2.fromOffset(bar + (if big then 58 else 68), 38), UDim2.fromOffset(px * 0.7, px * 0.7), nil, V2(0.5, 0.5))
+		Ui.pic(f, "gear", UDim2.fromOffset(if big then 58 else 68, 38), UDim2.fromOffset(px * 0.7, px * 0.7), nil, V2(0.5, 0.5))
 	end
 	-- Вкладки прижаты к крестику, название берёт остальное место.
-	local x, left = w - (if big then 84 else 74), if big then bar + 112 else 146
+	local x, left = w - (if big then 84 else 74), if big then 112 else 146
 	for i = #sign.tabs, 1, -1 do
 		local tab = sign.tabs[i]
 		if tab ~= name then
@@ -1927,8 +1928,8 @@ function Windows.open(name: string, stay: boolean?)
 	Hud.closeResult()
 	Windows.close()
 	frame = build(name)
-	Hud.quiet(true)
 	current, Hud.window = name, name
+	Hud.quiet(true)
 	Windows.rebuild()
 	if name == "daily" then
 		task.spawn(function()
