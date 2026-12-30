@@ -39,7 +39,7 @@ local Hud = {
 	world = nil :: number?, -- из какого мира был последний заезд, если его выбирали
 	-- Стрелки указателя. Внутри окна это вкладки.
 	SIGNS = {
-		{ id = "m_pets", tabs = { "pets", "nests", "index", "tracks" }, pic = "storm_wolf.normal", color = Ui.C.red, body = Ui.C.cyan },
+		{ id = "m_pets", tabs = { "pets", "nests", "index" }, pic = "storm_wolf.normal", color = Ui.C.red, body = Ui.C.cyan },
 		{ id = "m_up", tabs = { "upgrades", "garage", "trade" }, pic = "sled_husky", color = Ui.C.orange, body = Ui.C.blue },
 		{ id = "m_rebirth", tabs = { "rebirth" }, pic = "tuft", color = Ui.C.leaf, body = Color3.fromHex("2BC7C0") },
 		{ id = "m_today", tabs = { "quests", "gifts", "daily", "top" }, pic = "treat", color = Ui.C.pink, body = Ui.C.violet },
@@ -63,11 +63,25 @@ local mobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEn
 ---------------------------------------------------------------------------
 -- Лагерь
 ---------------------------------------------------------------------------
+-- Квадратная кнопка лагеря: картинка сверху, слово под ней. Все одного размера: слева в два столбика, внизу в ряд со «Стартом».
+local SQ, STEP = 102, 112
+local function square(parent: Instance, text: string, pic: string?, pos: UDim2, color: Color3, act: () -> (), anchor: Vector2?): Ui.Button
+	local b = Ui.button(parent, text, pos, UDim2.fromOffset(SQ, SQ), color, act, { anchor = anchor, px = Ui.fitpx(text, SQ - 14, 23, true) })
+	b.label.Position, b.label.Size = UDim2.new(0, 3, 1, -40), UDim2.new(1, -6, 0, 30);
+	(b.label.Parent :: Frame).ZIndex = 3
+	if pic == "gear" then
+		Ui.pic(b.frame, pic, UDim2.new(0.5, 0, 0.5, -14), UDim2.fromOffset(78, 78), nil, V2(0.5, 0.5)).ZIndex = 2
+	elseif pic then
+		local view = Ui.sticker(b.frame, pic, UDim2.new(0.5, 0, 0.5, -16), UDim2.fromOffset(94, 94))
+		view.Rotation, view.ZIndex = -4, 2
+	end
+	return b
+end
 local function buildSignpost(parent: Instance)
-	local post = Ui.box(parent, UDim2.fromOffset(16, 124), UDim2.fromOffset(230, 640))
+	local post = Ui.box(parent, UDim2.fromOffset(16, 124), UDim2.fromOffset(230, 340))
 	refs.post = post
 	-- Стрелка рядом с первой кнопкой сворачивает меню, у края экрана остаётся она одна.
-	refs.menu = Ui.button(parent, "", UDim2.fromOffset(222, 132), UDim2.fromOffset(48, 50), C.ink, function()
+	refs.menu = Ui.button(parent, "", UDim2.fromOffset(238, 132), UDim2.fromOffset(48, 50), C.ink, function()
 		Hud.fold("f_menu")
 	end, { quiet = true })
 	refs.menu.frame.Name = "FoldMenu"
@@ -88,31 +102,21 @@ local function buildSignpost(parent: Instance)
 			end
 		end
 	end
-	local TILT = { -1.6, 1.2, -1, 1.5, -1.2, 1 }
 	for i, sign in Hud.SIGNS do
-		local text = L.t(sign.id)
-		local b = Ui.button(post, "", UDim2.fromOffset(0, (i - 1) * 80), UDim2.fromOffset(200, 70), sign.color, function()
+		local b = square(post, L.t(sign.id), sign.pic, UDim2.fromOffset((i - 1) % 2 * STEP, (i - 1) // 2 * STEP), sign.color, function()
 			if Hud.open then
 				Hud.open(if Hud.aim and table.find(sign.tabs :: { string }, Hud.aim) then Hud.aim else sign.tabs[1]) -- aim: вкладка шага обучения. Иначе всегда то, что написано на кнопке; где что-то ждёт, показывает значок на вкладке
 			end
 		end)
-		local shine = Ui.pic(b.frame, "slant", UDim2.new(1, -9, 0, 5), UDim2.fromOffset(52, 54), Ui.WHITE, V2(1, 0))
-		shine.ImageTransparency, shine.ScaleType = 0.82, Enum.ScaleType.Stretch
-		b.label.Text, b.label.TextXAlignment, b.label.TextSize = text, LEFT, Ui.fitpx(text, 98, 25, true)
-		b.label.Position, b.label.Size, b.label.ZIndex = UDim2.fromOffset(92, 0), UDim2.new(1, -98, 1, 0), 2
-		if sign.pic == "gear" then
-			Ui.pic(b.frame, "gear", UDim2.fromOffset(42, 32), UDim2.fromOffset(62, 62), nil, V2(0.5, 0.5))
-		else
-			Ui.sticker(b.frame, sign.pic, UDim2.fromOffset(42, 26), UDim2.fromOffset(92, 92)).Rotation = -5
-		end
 		if sign.id == "m_rebirth" then
 			-- Сколько осталось до перерождения, видно всегда.
-			b.label.Size = UDim2.new(1, -98, 1, -20)
-			refs.rebirthBar, refs.rebirthFill = Ui.bar(b.frame, UDim2.new(0, 92, 1, -27), UDim2.new(1, -108, 0, 11), C.yellow)
+			b.label.Position = UDim2.new(0, 3, 1, -50)
+			refs.rebirthBar, refs.rebirthFill = Ui.bar(b.frame, UDim2.new(0, 12, 1, -23), UDim2.new(1, -24, 0, 11), C.yellow)
+			refs.rebirthBar.ZIndex = 4
 		end
-		b.frame.Rotation = TILT[i]
 		refs["button_" .. sign.id] = b.frame
-		refs["sign" .. i] = Ui.badge(b.frame, UDim2.new(1, -8, 0, 6), 21)
+		refs["sign" .. i] = Ui.badge(b.frame, UDim2.new(1, -6, 0, 6), 21)
+		refs["sign" .. i].ZIndex = 5
 	end
 end
 
@@ -123,7 +127,6 @@ end
 
 -- Что игрок свернул. Помнится между входами. Во время обучения меню открыто: ведущий показывает на кнопки.
 local folds: { [string]: boolean } = {}
-local shut = false -- стартовый набор закрыт до следующего входа
 local function folded(key: string): boolean
 	if folds[key] == nil then
 		return State.data ~= nil and State.data.settings[key] == true
@@ -317,13 +320,13 @@ local function showTip(data: any)
 		refs.tip = nil
 	end
 	refs.best.Visible = tip == nil
-	refs.hintBoard.Position = UDim2.new(0.5, 0, 1, if not tip then -134 elseif small then -176 else -196)
+	refs.hintBoard.Position = UDim2.new(0.5, 0, 1, if not tip then -134 elseif small then -186 else -206)
 	if not tip then
 		return
 	end
 	if small then
 		-- Свёрнут до картинки: зелёная, когда есть на что потратить.
-		local b = Ui.button(refs.bottom, "", UDim2.new(0.5, 0, 1, -106), UDim2.fromOffset(66, 58), if tip.can then C.green else C.slate, function()
+		local b = Ui.button(refs.bottom, "", UDim2.new(0.5, 0, 1, -116), UDim2.fromOffset(66, 58), if tip.can then C.green else C.slate, function()
 			Hud.fold("f_tip")
 		end, { anchor = V2(0.5, 1), quiet = true })
 		b.frame.Name = "TipSmall"
@@ -331,7 +334,7 @@ local function showTip(data: any)
 		refs.tip = b.frame
 		return
 	end
-	local f = Ui.button(refs.bottom, "", UDim2.new(0.5, 0, 1, -106), UDim2.fromOffset(430, 76), if tip.can then C.cyan else C.slate, function()
+	local f = Ui.button(refs.bottom, "", UDim2.new(0.5, 0, 1, -116), UDim2.fromOffset(430, 76), if tip.can then C.cyan else C.slate, function()
 		if tip.can and tip.ask then
 			if Hud.ask(table.unpack(tip.ask :: { any })) then
 				Sound.play("buy")
@@ -374,7 +377,16 @@ local function showTip(data: any)
 	end)
 end
 
--- Кнопка «Позвать друга»: в лагере и на листе итога. Кого звать, знает Together. Друг на сервере один: на кнопке его лицо и имя.
+-- Лицо друга в жёлтом кольце.
+local function face(parent: Instance, who: Player, pos: UDim2, anchor: Vector2, px: number): Frame
+	local ring = Ui.new("Frame", { BackgroundColor3 = C.yellow, BorderSizePixel = 0, AnchorPoint = anchor, Position = pos, Size = UDim2.fromOffset(px, px) }, parent)
+	local pic = Ui.new("ImageLabel", { BackgroundColor3 = C.slate, BorderSizePixel = 0, Image = `rbxthumb://type=AvatarHeadShot&id={who.UserId}&w=150&h=150`, Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -6) }, ring)
+	for _, o in { ring, pic } do
+		Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, o)
+	end
+	return ring
+end
+-- Кнопка «Позвать друга»: на листе итога. В лагере она квадратная. Кого звать, знает Together. Друг на сервере один: на кнопке его лицо и имя.
 Hud.mate = nil :: (() -> (string?, Player?))? -- one: зовём этого друга, many: выбор, out: приглашение Roblox, nil: звать некого и нельзя
 Hud.friend_ = nil :: (() -> ())?
 Hud.build_ = nil :: (() -> ())? -- стройка во дворе (Build)
@@ -389,18 +401,15 @@ local function friendButton(parent: Instance, kind: string, who: Player?, pos: U
 	local text = if name then L.t("to_name", name) else L.t("to_friend")
 	local left = 12
 	if who and name then
-		local ring = Ui.new("Frame", { BackgroundColor3 = C.yellow, BorderSizePixel = 0, AnchorPoint = V2(0, 0.5), Position = UDim2.new(0, 10, 0.5, -3), Size = UDim2.fromOffset(size.Y - 26, size.Y - 26) }, b.frame)
-		local pic = Ui.new("ImageLabel", { BackgroundColor3 = C.slate, BorderSizePixel = 0, Image = `rbxthumb://type=AvatarHeadShot&id={who.UserId}&w=150&h=150`, Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -6) }, ring)
-		for _, o in { ring, pic } do
-			Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, o)
-		end
+		face(b.frame, who, UDim2.new(0, 10, 0.5, -3), V2(0, 0.5), size.Y - 26)
 		left = size.Y - 10
 	end
 	local wide = size.X - left - 10
 	Ui.text(b.frame, text, UDim2.fromOffset(left, 0), UDim2.new(1, -left - 10, 1, -7), Ui.fitpx(text, wide, px), { wrap = true, raw = name ~= nil })
 	return b
 end
--- Кнопка в лагере слева от старта. Сменился сервер или друзья на нём: рисуется заново.
+-- Кнопка в лагере слева от старта. ROW: где начинается ряд квадратов от середины. Сменился сервер или друзья на нём: рисуется заново.
+local ROW = 162
 local friendKey = ""
 function Hud.friends()
 	local kind: string?, who: Player? = nil, nil
@@ -411,9 +420,9 @@ function Hud.friends()
 	if not data or data.settings.g_done ~= true and data.rebirths == 0 then
 		kind = nil -- идёт обучение: лишняя кнопка сбивает
 	end
-	-- «Строить» стоит на месте кнопки друга, а при ней над ней.
+	-- Друга звать некуда: «Строить» встаёт вплотную к «Старту».
 	refs.build.frame.Visible = data ~= nil and (data.settings.g_done == true or data.rebirths > 0)
-	refs.build.frame.Position = UDim2.new(0.5, if kind then -232 else -160, 1, if kind then -96 else -8)
+	refs.build.frame.Position = UDim2.new(0.5, if kind then -ROW - STEP else -ROW, 1, 0)
 	local key = `{kind}:{if who then who.UserId else 0}`
 	if key == friendKey then
 		return
@@ -424,7 +433,16 @@ function Hud.friends()
 		refs.friend = nil
 	end
 	if kind then
-		refs.friend = friendButton(refs.bottom, kind, who, UDim2.new(0.5, -160, 1, -8), V2(172, 80), V2(1, 1), if kind == "one" then 23 else 28)
+		-- Друг на сервере один: на кнопке его лицо.
+		refs.friend = square(refs.bottom, L.t("to_call"), if kind == "one" and who then nil else "sled_husky", UDim2.new(0.5, -ROW, 1, 0), C.blue, function()
+			if Hud.friend_ then
+				Hud.friend_()
+			end
+		end, V2(1, 1))
+		refs.friend.frame.Name = "Friend"
+		if kind == "one" and who then
+			face(refs.friend.frame, who, UDim2.new(0.5, 0, 0, 38), V2(0.5, 0.5), 64).ZIndex = 2
+		end
 		refs.friend.frame.Visible = refs.go.frame.Visible
 	end
 end
@@ -486,15 +504,12 @@ local function buildCamp()
 	refs.button_go = refs.go.frame
 	Ui.title(refs.go.frame, L.t("go"), UDim2.new(0.5, 24, 0.5, -4), Ui.fitpx(L.t("go"), 200, 56, true), V2(0.5, 0.5))
 	refs.goWorld = Ui.box(refs.go.frame, UDim2.new(0, 40, 0.5, -6), UDim2.fromOffset(116, 116), V2(0.5, 0.5)) -- мир, из которого поедет
-	refs.build = Ui.button(bottom, L.t("build"), UDim2.new(), UDim2.fromOffset(100, 100), C.violet, function()
+	refs.build = square(bottom, L.t("build"), "crate_1", UDim2.new(), C.violet, function()
 		if Hud.build_ then
 			Hud.build_()
 		end
-	end, { anchor = V2(1, 1), px = Ui.fitpx(L.t("build"), 76, 22, true), pic = "octo" })
-	refs.build.label.Position, refs.build.label.Size = UDim2.fromScale(0, 0.62), UDim2.fromScale(1, 0.26);
-	(refs.build.label.Parent :: Frame).ZIndex = 3
+	end, V2(1, 1))
 	refs.build.frame.Name, refs.build.frame.Visible = "Build", false
-	Ui.sticker(refs.build.frame, "crate_1", UDim2.fromScale(0.5, 0.34), UDim2.fromOffset(88, 88)).ZIndex = 2
 	refs.best = Ui.text(bottom, "", UDim2.new(0.5, 0, 1, -102), UDim2.fromOffset(420, 28), 22, { anchor = V2(0.5, 1), over = true })
 	-- Что делать новичку.
 	refs.hintBoard = Ui.panel(bottom, UDim2.new(0.5, 0, 1, -134), UDim2.fromOffset(0, 54), C.yellow, V2(0.5, 1))
@@ -525,37 +540,28 @@ local function buildCamp()
 	refs.who.right.TextSize = 21
 	refs.whoList = Ui.scroll(safe, UDim2.new(1, -320, 0, 150), UDim2.fromOffset(304, 0))
 	refs.whoList.Name = "Who"
-	-- Зелья: сколько есть. Сюда же прилетает каждое новое.
-	local potions = note(camp, UDim2.new(1, -24, 1, -24), UDim2.fromOffset(152, 112), V2(1, 1), C.violet, function()
+	-- Зелья: сколько есть. Сюда же прилетает каждое новое. За ними стартовый набор, до леса его нет.
+	refs.potions = square(bottom, L.t("potions"), nil, UDim2.new(0.5, ROW, 1, 0), C.violet, function()
 		if Hud.open then
 			Hud.open("potions")
 		end
-	end)
-	potions.frame.Name = "Potions"
-	Ui.sticker(potions.frame, "potion_coins", UDim2.fromOffset(50, 42), UDim2.fromOffset(88, 88)).Rotation = -14
-	Ui.sticker(potions.frame, "potion_speed", UDim2.fromOffset(92, 40), UDim2.fromOffset(100, 100)).Rotation = 8
-	Ui.text(potions.frame, L.t("potions"), UDim2.new(0, 6, 1, -40), UDim2.new(1, -12, 0, 28), Ui.fitpx(L.t("potions"), 136, 25, true))
-	refs.potions = potions
-	refs.snowCamp = snowButton(camp, UDim2.new(0.5, 160, 1, -24), 100, V2(0, 1))
-	refs.potionCount = Ui.tag(potions.frame, "00", UDim2.new(1, 8, 0, -12), 22, C.red, V2(1, 0), 5)
-	-- Стартовый набор: зверь крупно, под ним ценник. До леса не показывается.
-	local starter = Ui.button(camp, "", UDim2.new(1, -24, 1, -24), UDim2.fromOffset(172, 142), C.orange, function()
-		-- Сначала показываем, что внутри. Покупка кнопкой в самом окне.
+	end, V2(0, 1))
+	local potions = refs.potions.frame
+	potions.Name = "Potions"
+	for i, id in { "potion_coins", "potion_speed" } do
+		local view = Ui.sticker(potions, id, UDim2.new(0.5, i * 36 - 54, 0.5, -16), UDim2.fromOffset(78, 78))
+		view.Rotation, view.ZIndex = i * 20 - 30, 2
+	end
+	refs.potionCount = Ui.tag(potions, "00", UDim2.new(1, 8, 0, -12), 22, C.red, V2(1, 0), 5)
+	refs.potionCount.ZIndex = 5
+	-- Нажатие показывает, что внутри. Покупка кнопкой в самом окне.
+	refs.starter = square(bottom, L.t("starter"), Packs.byKey.StarterPack.pet .. ".normal", UDim2.new(0.5, ROW + STEP, 1, 0), C.orange, function()
 		if Hud.offer then
 			Hud.offer("StarterPack")
 		end
-	end, { pic = "card", anchor = V2(1, 1) })
-	starter.frame.Name = "Starter"
-	Ui.rays(starter.frame, UDim2.fromScale(0.5, 0.45), 0.22)
-	PetIcon.pet(starter.frame, Packs.byKey.StarterPack.pet, "normal", UDim2.fromScale(0.5, 0.26), UDim2.fromOffset(160, 160))
-	local price = Ui.panel(starter.frame, UDim2.new(0.5, 0, 1, 6), UDim2.fromOffset(188, 46), C.yellow, V2(0.5, 1))
-	Ui.text(price, L.name(Products.products.StarterPack), UDim2.fromOffset(12, 0), UDim2.new(1, -24, 1, -5), Ui.fitpx(L.name(Products.products.StarterPack), 104, 19, true), { align = LEFT, color = Ui.INK })
-	refs.starterPrice = Ui.text(price, "", UDim2.fromOffset(12, 0), UDim2.new(1, -24, 1, -5), 19, { align = RIGHT, color = Ui.INK })
-	refs.starter = starter
-	closer(starter.frame, "CloseStarter", UDim2.new(1, -4, 0, 4), function()
-		shut = true
-		Hud.quiet(false)
-	end)
+	end, V2(0, 1))
+	refs.starter.frame.Name = "Starter"
+	refs.snowCamp = snowButton(bottom, UDim2.new(0.5, ROW + STEP, 1, -SQ - 14), 100, V2(0, 1))
 end
 
 ---------------------------------------------------------------------------
@@ -696,29 +702,10 @@ function Hud.guide(on: boolean)
 	guided = on
 	Hud.quiet(quiet)
 end
--- Зелья и набор справа внизу. На телефоне там кнопка прыжка Roblox: набор или зелья встают слева от неё.
--- Места сбоку нет или его занял набор: зелья слева от списка игроков.
-local function place()
-	local starter, potions = refs.starter.frame, refs.potions.frame
-	local high = UDim2.new(1, -372, 0, 290)
-	if mobile or Ui.phone() then
-		local k, left = camp.Size.X.Scale, 0
-		local touch = Env.gui:FindFirstChild("TouchGui")
-		local jump = touch and touch:FindFirstChild("JumpButton", true) :: GuiObject?
-		left = if jump and jump.AbsoluteSize.X > 0 then (camp.AbsolutePosition.X + camp.AbsoluteSize.X - jump.AbsolutePosition.X) * k + 14 else 110 * k
-		starter.Position = UDim2.new(1, -left, 1, -24)
-		potions.Position = if starter.Visible then high else starter.Position
-		return
-	end
-	local narrow = camp.Size.X.Scale * Env.view().X < 1270
-	starter.Position = UDim2.new(1, -24, 1, if narrow then -134 else -24)
-	potions.Position = if narrow then high else UDim2.new(1, if starter.Visible then -216 else -24, 1, -24)
-end
-
--- «Старт»: миров открыто несколько, сначала выбрать, в какой. Один: сразу в путь.
+-- «Старт»: миров открыто несколько, сначала выбрать, в какой. Один: сразу в путь. Шаг обучения о мирах показывает их и при одном.
 function Hud.race()
 	local data = State.data
-	if data and Hud.open and Zones.from(data.speed, data.best) > 1 then
+	if data and Hud.open and (Zones.from(data.speed, data.best) > 1 or Hud.aim == "tracks") then
 		Hud.open("tracks")
 	elseif Hud.run_ then
 		Hud.run_()
@@ -739,12 +726,12 @@ function Hud.quiet(on: boolean): boolean
 		refs.whoInvite.Visible = refs.whoList.Visible
 	end
 	refs.potions.frame.Visible = refs.who.frame.Visible and not guided
-	refs.starter.frame.Visible = not on and not shut and refs.starterPrice:GetAttribute("On") == true
+	refs.starter.frame.Visible = refs.potions.frame.Visible and refs.starter.frame:GetAttribute("On") == true
 	local data = State.data
 	local menu = data ~= nil and data.settings.g_done == true and folded("f_menu")
 	refs.post.Visible = not menu and not (on and Ui.phone()) -- на телефоне окно во весь экран: кнопка из-под него торчала углом
 	refs.menu.frame.Visible = not on and data ~= nil and data.settings.g_done == true
-	refs.menu.frame.Position = UDim2.fromOffset(if menu then 16 else 222, 132)
+	refs.menu.frame.Position = UDim2.fromOffset(if menu then 16 else 238, 132)
 	refs.menuArrow.Rotation = if menu then 0 else 180
 	return was
 end
@@ -870,8 +857,7 @@ function Hud.refresh(data: any)
 	Hud.showStep(data)
 	showTip(data)
 	Hud.showWorlds(data)
-	refs.starterPrice:SetAttribute("On", Hud.sold("StarterPack") and (data.purchases.StarterPack or 0) == 0 and Packs.ready(data.best))
-	Hud.price("StarterPack", refs.starterPrice)
+	refs.starter.frame:SetAttribute("On", Hud.sold("StarterPack") and (data.purchases.StarterPack or 0) == 0 and Packs.ready(data.best))
 	local up = Balance.treadmills[data.tread + 1] ~= nil and data.coins >= Balance.treadmills[data.tread + 1].cost
 	for _, id in Balance.UPGRADE_ORDER do
 		local level = data.up[id] or 0
@@ -1045,7 +1031,6 @@ function Hud.campUpdate(dt: number)
 	refs.event.Text = if on then `{L.t("event_on")}. {L.time(event - now)}` elseif novice or period - now % period > 180 then "" else L.t("event_in", L.time(period - now % period))
 	refs.event.TextSize = if on then 26 else 19
 	showWho()
-	place()
 end
 
 ---------------------------------------------------------------------------

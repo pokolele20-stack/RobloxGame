@@ -70,6 +70,7 @@ function Windows.fold(b: Frame, tall: number): Frame
 	end
 	local list = Ui.scroll(b, UDim2.new(), UDim2.fromScale(1, 1))
 	list.Name = "List"
+	Ui.long(list, tall)
 	return Ui.box(list, UDim2.new(), UDim2.new(1, -16, 0, tall))
 end
 local zoom = 1 -- во сколько раз окно крупнее общего масштаба
@@ -81,7 +82,7 @@ local SPARE, OVER = 12, 24 -- OVER: на столько картинки и би
 local function lazy(list: ScrollingFrame, high: number, rows: { Row })
 	local last = rows[#rows]
 	Ui.new("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10), PaddingRight = UDim.new(0, 12) }, list)
-	Ui.box(list, UDim2.new(), UDim2.fromOffset(1, if last then last.y + last.h else 0)) -- держит полную длину
+	Ui.long(list, if last then last.y + last.h + 20 else 0)
 	table.insert(timers, function()
 		local real = list.AbsoluteSize.Y
 		local top = list.CanvasPosition.Y * (if real > 0 then high / real else 1) - 10
@@ -676,6 +677,7 @@ local function chances(b: Frame, pic: string, color: Color3, name: string, luck:
 	local tall = fill(hold, x0, span)
 	if big then
 		hold.Size = UDim2.new(1, -16, 0, tall)
+		Ui.long(hold.Parent :: ScrollingFrame, tall)
 	end
 	Ui.button(b, L.t("back"), UDim2.new(0, 300, 1, -4), UDim2.fromOffset(170, 78), C.slate, back, { anchor = V2(0, 1), px = 28 })
 	return note
@@ -857,7 +859,9 @@ function builders.nests(b: Frame, data: any)
 	if big and data.nestSlots > 3 then
 		local list = Ui.scroll(b, UDim2.new(), UDim2.new(1, 0, 1, -40))
 		list.Name = "List"
-		hold = Ui.box(list, UDim2.new(), UDim2.new(1, -14, 0, 20 + math.ceil(data.nestSlots / cols) * (h + 16)))
+		local tall = 20 + math.ceil(data.nestSlots / cols) * (h + 16)
+		Ui.long(list, tall)
+		hold = Ui.box(list, UDim2.new(), UDim2.new(1, -14, 0, tall))
 	end
 	for i = 1, data.nestSlots do
 		local x, y = (i - 1) % cols, math.floor((i - 1) / cols)
@@ -1474,34 +1478,38 @@ end
 function builders.tracks(b: Frame, data: any)
 	local wild = Track.wildOf((Workspace:GetAttribute("TrackSeed") :: number?) or 1)
 	local from = Zones.from(data.speed, data.best)
-	local hold = b
+	-- На телефоне карточки крупные и листаются вбок: одним взглядом видно три мира. На большом экране все восемь разом.
+	local hold, cols, tall = b, if big then #Zones.list else 4, if big then H - 84 else 204
 	if big then
+		local WIDE = 300
 		local list = Ui.scroll(b, UDim2.new(), UDim2.new(1, 0, 1, -58))
-		list.Name = "List"
-		hold = Ui.box(list, UDim2.new(), UDim2.new(1, -14, 0, 428))
-		home = if data.world > 4 then V2(0, 200) else nil
+		list.Name, list.ScrollingDirection, list.AutomaticCanvasSize, list.CanvasSize = "List", Enum.ScrollingDirection.X, Enum.AutomaticSize.None, UDim2.fromOffset(cols * WIDE + 8, 0)
+		hold = Ui.box(list, UDim2.new(), UDim2.new(0, cols * WIDE + 8, 1, -14))
+		home = if from > 2 then V2((from - 2) * WIDE, 0) else nil -- посередине самый дальний мир, куда уже можно поехать
 	end
 	for i, z in Zones.list do
-		local x, y = (i - 1) % 4, (i - 1) // 4
+		local x, y = (i - 1) % cols, (i - 1) // cols
 		local open = i <= data.world
-		local f = card(hold, UDim2.new(x / 4, 5, 0, 4 + y * 212), UDim2.new(1 / 4, -10, 0, 204), if open then worldColor(i) else worldColor(i):Lerp(Ui.INK, 0.55))
-		local view = Ui.sticker(f, "w_" .. z.id, UDim2.new(0, 68, 0, 54), UDim2.fromOffset(128, 128))
+		local f = card(hold, UDim2.new(x / cols, 5, 0, 6 + y * (tall + 8)), UDim2.new(1 / cols, -10, 0, tall), if open then worldColor(i) else worldColor(i):Lerp(Ui.INK, 0.55))
+		local low, art = 52, tall - 96 -- высота кнопки и место под картинку
+		local size, px = if big then 190 else 128, if big then 124 else 88
+		local view = Ui.sticker(f, "w_" .. z.id, if big then UDim2.new(0.38, 0, 0, art * 0.5) else UDim2.fromOffset(68, 54), UDim2.fromOffset(size, size))
 		view.Rotation = -4
 		view.ImageColor3 = if open then Color3.new(1, 1, 1) else Color3.new(0.3, 0.27, 0.42)
 		local pet = PetData.pets[wild[i].pet]
 		if pet then
-			PetIcon.pet(f, wild[i].pet, "normal", UDim2.new(1, -44, 0, 58), UDim2.fromOffset(88, 88), not Hud.knows(data, wild[i].pet))
+			PetIcon.pet(f, wild[i].pet, "normal", UDim2.new(1, -px * 0.54, 0, if big then art * 0.72 else 58), UDim2.fromOffset(px, px), not Hud.knows(data, wild[i].pet))
 			if table.find(data.wild, i) then
 				tick(f, UDim2.new(1, -18, 0, 26), 30)
 			end
 		end
 		local name = L.t("z_" .. z.id)
-		Ui.text(f, name, UDim2.fromOffset(8, 106), UDim2.new(1, -16, 0, 26), Ui.fitpx(name, 190, 24, true))
+		Ui.text(f, name, UDim2.new(0, 8, 1, -low - 44), UDim2.new(1, -16, 0, 28), Ui.fitpx(name, if big then 260 else 190, if big then 28 else 24, true))
 		if i > 1 then
 			Ui.tag(f, L.t("world_coins", L.num(z.coin)), UDim2.new(1, 6, 0, -4), 18, C.yellow, V2(1, 0), 4)
 		end
 		if i <= from then
-			Ui.button(f, L.t("world_go"), UDim2.new(0.5, 0, 1, -13), UDim2.new(1, -22, 0, 52), C.green, function()
+			Ui.button(f, L.t("world_go"), UDim2.new(0.5, 0, 1, -13), UDim2.new(1, -22, 0, low), C.green, function()
 				Windows.close()
 				if Hud.run_ then
 					Hud.run_(i)
@@ -1513,9 +1521,9 @@ function builders.tracks(b: Frame, data: any)
 			if share >= 1 then
 				text, share = L.t("world_ride", L.far(data.best), L.far(z.start)), data.best / z.start
 			end
-			local _, fill = Ui.bar(f, UDim2.new(0.5, 0, 1, -48), UDim2.new(1, -26, 0, 28), C.yellow, V2(0.5, 0))
+			local _, fill = Ui.bar(f, UDim2.new(0.5, 0, 1, -low + 4), UDim2.new(1, -26, 0, 28), C.yellow, V2(0.5, 0))
 			fill.Size = UDim2.fromScale(math.clamp(share, 0.02, 1), 1)
-			Ui.text(f, text, UDim2.new(0, 8, 1, -49), UDim2.new(1, -16, 0, 28), Ui.fitpx(text, 180, 18, true), { over = true })
+			Ui.text(f, text, UDim2.new(0, 8, 1, -low + 3), UDim2.new(1, -16, 0, 28), Ui.fitpx(text, 180, 18, true), { over = true })
 		end
 	end
 	untilNext(b, "tracks_new")
@@ -1829,7 +1837,10 @@ local TAB: { [string]: string } = {
 	quests = "treat", gifts = "chest", daily = "campfire", shop = "potion_luck", potions = "potion_speed",
 }
 -- Окно, которое строит другой модуль: шапка, крестик и правила те же.
-local own: { [string]: any } = { potions = { color = C.violet, body = C.cyan, tabs = { "potions" } } }
+local own: { [string]: any } = {
+	potions = { color = C.violet, body = C.cyan, tabs = { "potions" } },
+	tracks = { color = C.leaf, body = C.cyan, tabs = { "tracks" } }, -- только миры: их зовёт «Старт», соседних окон в шапке нет
+}
 function Windows.add(name: string, pic: string, color: Color3, back: Color3, run: (Frame, any) -> ())
 	TAB[name], own[name], builders[name] = pic, { color = color, body = back, tabs = { name } }, run
 end

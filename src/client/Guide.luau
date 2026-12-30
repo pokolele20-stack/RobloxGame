@@ -42,7 +42,7 @@ local STEPS: { Step } = {
 	end },
 	{ id = "g_team", pic = "storm_wolf.normal", window = "pets", sign = "m_pets" },
 	{ id = "g_sled", pic = "sled_husky", window = "upgrades", sign = "m_up" },
-	{ id = "g_trail", pic = "sign", window = "tracks", sign = "m_pets" },
+	{ id = "g_trail", pic = "sign", window = "tracks", sign = "go" },
 	{ id = "g_again", pic = "flag_gold", sign = "go", done = function(data, was)
 		return data.runs > was.runs + 2
 	end },

@@ -29,6 +29,7 @@ for i, n in { "NordicFox", "Pavel_2014", "sledqueen", "Игрок", "Mika", "Tun
 local Products = require(Shared.Products)
 Hud.price = function(key, label) label.Text = utf8.char(0xE002) .. (Products.passes[key] or Products.products[key]).price end -- цены магазина в облаке не спросить
 -- Соседи по серверу для списка справа.
+me.FindFirstChild = me.FindFirstChild or function() return nil end
 for i, n in { "NordicFox", "Pavel_2014", "sledqueen", "Tundra88", "Olaf", "Mika_the_Fox99" } do
 	local at = { Speed = 10 ^ (i + 2.3), Best = ({ 900, 3400, 7200, 11800, 16000, 26000 })[i], Admin = i == 5 or nil }
 	table.insert(env.players, setmetatable({ DisplayName = n, Name = n, UserId = i + 20, GetAttribute = function(_, k) return at[k] end }, { __index = me }))
@@ -40,7 +41,7 @@ WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 16, 178), Vector3.new(-66
 local EXTRA = { oddsyeti = { "shop", function() Windows.gamble("YetiEvent") end }, oddstrack = { "tracks", function() Windows.gamble("TrackReroll") end }, oddsegg = { "trade", function() Windows.gamble("egg", 1) end }, egg = { "nests", function() Windows.deal(4) end }, sled = { "garage", function() Windows.tell("sled_husky") end },
 	drop = { "pets", function() click("Bulk") click(L.name(PetData.RARITY[2])) end }, dropsure = { "pets", function() click("Bulk") click(L.name(PetData.RARITY[2])) click(10) click(14) click("Drop") end } }
 local tail = (if ru then "_ru" else "") .. (if small then (if table.find(arg, "se") then "_se" else "_phone") else "") .. (if table.find(arg, "low") then "_low" elseif table.find(arg, "pad") then "_pad" elseif table.find(arg, "packs") then "_" .. arg[#arg] elseif table.find(arg, "new") then "_" .. arg[#arg] else "")
-State.data.boosts.speed = os.time() + 740 Hud.campUpdate(1 / 30)
+if table.find(arg, "mate") then Hud.mate = function() return "one", env.players[2] end end Hud.friends() State.data.boosts.speed = os.time() + 740 Hud.campUpdate(1 / 30)
 if what == "goal" then Hud.follow() shot("ui_goal" .. tail) return done() end
 if what == "" or what == "camp" or what == "0" then shot("ui_camp" .. tail) return done() end
 for _, w in if what == "all" then { "pets", "nests", "index", "garage", "upgrades", "rebirth", "tracks", "trade", "top", "quests", "gifts", "daily", "shop", "potions", "settings", "egg", "sled" } else { if what == "nests3" then "nests" else what } do

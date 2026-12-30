@@ -434,6 +434,11 @@ function Ui.scroll(parent: Instance?, pos: UDim2, size: UDim2): ScrollingFrame
 	}, parent)
 end
 
+-- Длина списка числом. Сама Roblox меряет и лучи под карточками, обрезанные рамкой: ниже последнего ряда листалось пустое место.
+function Ui.long(list: ScrollingFrame, tall: number)
+	list.AutomaticCanvasSize, list.CanvasSize = Enum.AutomaticSize.None, UDim2.fromOffset(0, tall)
+end
+
 function Ui.grid(parent: Instance, cell: UDim2, gap: number)
 	new("UIGridLayout", { CellSize = cell, CellPadding = UDim2.fromOffset(gap, gap), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Left }, parent)
 	new("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10), PaddingRight = UDim.new(0, 12) }, parent)
