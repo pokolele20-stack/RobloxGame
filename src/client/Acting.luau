@@ -13,7 +13,7 @@ local TAU = pi * 2
 -- hinge: вокруг чего наклон, -1 таз, 1 плечи. flash свечение, shut глаза закрыты. FL FR BL BR (F и B парой): лапа поднята { вверх, назад, наклон } в длинах ноги.
 export type Pose = { [string]: any }
 export type Key = { any } -- { секунда, поза }
-type Leg = { on: boolean, p: Vector3, yaw: number, from: Vector3, off: Vector3, age: number, u: number?, time: number, lift: number, wait: number, who: number?, high: number, tilt: number, since: number?, wasUp: number, wasTilt: number, far: number, back: number?, gone: number?, spent: boolean? }
+type Leg = { on: boolean, p: Vector3, yaw: number, from: Vector3, off: Vector3, age: number, u: number?, time: number, lift: number, wait: number, who: number?, high: number, tilt: number, since: number?, wasUp: number, wasTilt: number, far: number, back: number?, gone: number?, spent: boolean?, stood: number?, fell: number?, high0: number? }
 type Move = { name: string, at: number, time: number, k: number, dir: number }
 export type State = {
 	base: CFrame, t: number, keys: { Key }, moves: { Move }, legs: { [string]: Leg }, aside: { [string]: number }, twist: { [string]: number }, pos: Vector3?, vel: Vector3,
@@ -618,8 +618,20 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			key[2] *= 1 - calm * ease((tau - 0.6) / 0.34)
 		end
 		local up = free[l] or (if grip and grip[l.name] then { 0, 0, 0 } else nil) or (if a.free and key[1] > 0.02 then key else nil) -- жест от себя: лапу поднимает он
+		if a.soft and not a.face and s.on and not s.fell and (s.stood or 0) > 0.12 * l.len and (s.stood or 0) - (if ground then over(s.p) else 0) > 0.12 * l.len and jump < 0.02 then -- сцену оборвали, а лапа стояла на вещи: сходит с неё, а не падает за кадр
+			s.fell, s.high0 = 0, s.stood
+		end
+		local fell = s.fell
+		if fell then
+			fell += dt / 0.25
+			s.fell = if fell < 1 and not a.face then fell else nil
+			a.under[l.name] = (s.high0 or 0) * (1 - ease(fell))
+		end
 		if up then
 			key[1], key[2], key[3] = up[1], up[2], up[3]
+			release()
+		elseif s.fell then
+			key[1], key[2], key[3] = 0.03 * hill(fell :: number, 0, 0.3, 0.6, 1), 0, 0
 			release()
 		elseif tau and jump > 0.02 and ((rest[l.name] or 1) < 0.5 or tau > 0.08 and tau < 0.5) then
 			release()
@@ -672,7 +684,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			gone += if a.still > 0.12 then 0 else cross * 1.5
 			gone += max(0, stands.Z - l.h.Z - s.far * 0.8) / l.len * 2
 			if a.soft then -- завёрнутая дальше других шагает первой
-				gone += 3 * max(0, abs((yaw - s.yaw + pi) % TAU - pi) - 0.3)
+				gone += 3 * max(0, abs((yaw - s.yaw + pi) % TAU - pi) - (if l.bones[3] == "" and not a.face then 0.12 else 0.3)) -- у столба с ногой крутится и край подошвы, он шагает раньше
 			end
 			s.wait += dt
 			if gone > (if a.still > 0.12 or a.soft and speed > 1 then 0.09 else 0.2) then
@@ -822,6 +834,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 				key[1], key[3] = max(0, key[1] + (if s.on then 0 else s.high * k)), key[3] + s.tilt * k
 			end
 			s.wasUp, s.wasTilt = key[1], key[3]
+			s.stood = if s.on then a.under[l.name] or 0 else nil
 			if s.on and l.l1 and l.bones[3] ~= "" then -- без щиколотки присед гнёт колено, и ступня встаёт на ребро
 				local far = V3(l.a.X + (a.aside[l.name] or 0) - l.h.X, 0, l.a.Z + key[2] * l.len - l.h.Z).Magnitude
 				local full = (l.l1 + l.l2) * 0.97
