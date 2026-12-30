@@ -187,9 +187,14 @@ local function keepy(k: any, o: Ball, point: string): any
 	elseif leg then -- подкинул ступнёй
 		x = c.X - leg.a.X * 0.6
 		z = c.Z + r + 0.3 * k.len + max(0, k.foot.front - k.foot.toe) * 0.5 - k.foot.front
+		local fist = 0
+		if k.s == "yeti_king" then -- кулаки и лоб далеко впереди плеч: встаёт так, чтобы мяч был перед ними
+			z = max(z, c.Z + r + 0.35 - Touch.front(k, 2.2 * r, 4))
+			fist = 0.8 * (leg.a.Z - Touch.front(k, 2.2 * r, 4)) -- мяч подбивают пальцы, а не запястье
+		end
 		on = max(t + 0.35, walk(k, t - 0.15, x, z, 0.9, 0.8) + 0.4)
 		k:paw(leg, on - 0.36, on + 0.42, {
-			{ on - 0.12, V3(c.X, 0.22 * k.len, z + leg.a.Z + 0.4 * k.len), 0.5 }, { on, V3(c.X, min(0.5 * r, 0.3 * k.len), c.Z + r * 0.95), -0.3, hit = true }, { on + 0.12, V3(c.X, 0.45 * k.len, c.Z + r * 0.75), -0.7 },
+			{ on - 0.12, V3(c.X, 0.22 * k.len, max(z + leg.a.Z + 0.4 * k.len, c.Z + r + fist)), 0.5 }, { on, V3(c.X, min(0.5 * r, 0.3 * k.len), c.Z + r * 0.95 + fist), -0.3, hit = true }, { on + 0.12, V3(c.X, 0.45 * k.len, c.Z + r * 0.75 + fist), -0.7 },
 		})
 		k:pose(on - 0.34, on - 0.12, on - 0.05, on + 0.12, { slide = 0.03, neck = -0.14, head = -0.06, ears = 0.4, pitch = -0.02 })
 		k:pose(on - 0.04, on + 0.08, on + 0.12, on + 0.3, { slide = -0.02, neck = 0.1, pitch = 0.05, tail = 0.4 })
