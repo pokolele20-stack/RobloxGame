@@ -6,7 +6,7 @@ local Kit = require(script.Parent.Kit)
 local Touch = require(script.Parent.Touch)
 local Walk = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Walk")) :: any
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
-local min, max, sin, cos, abs, clamp, sqrt, exp = math.min, math.max, math.sin, math.cos, math.abs, math.clamp, math.sqrt, math.exp
+local pi, min, max, sin, cos, abs, clamp, sqrt, exp = math.pi, math.min, math.max, math.sin, math.cos, math.abs, math.clamp, math.sqrt, math.exp
 local ease, hill = Kit.ease, Kit.hill
 
 local Acts = {}
