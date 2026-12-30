@@ -88,10 +88,8 @@ function Double.cast(who: Model?): Double?
 				motor.Parent = b.Parent
 			end
 			o:Destroy()
-		elseif o:IsA("LuaSourceContainer") or o:IsA("Animator") or o:IsA("Sound") or o:IsA("BallSocketConstraint") or o:IsA("ForceField") then
+		elseif o:IsA("LuaSourceContainer") or o:IsA("Animator") or o:IsA("Sound") or o:IsA("BallSocketConstraint") or o:IsA("ForceField") or o:IsA("BillboardGui") then
 			o:Destroy()
-		elseif o:IsA("BillboardGui") then
-			o.Enabled = true -- метку над настоящим персонажем могли уже спрятать: её несёт дублёр
 		elseif o:IsA("BasePart") then
 			o.CanCollide, o.CanTouch, o.CanQuery, o.Anchored = false, false, false, o == root
 		end

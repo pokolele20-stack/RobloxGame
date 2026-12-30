@@ -1699,20 +1699,22 @@ function builders.settings(b: Frame, data: any)
 	-- Музыка и звуки делят первую строку, гонкам вторая, снежкам третья.
 	local COLOR, PICTURE = { C.violet, C.pink, C.orange, C.cyan, C.leaf, C.blue, C.slate }, { "note", "speaker", "globe", "chest", "frost_jerboa.normal", "cup", "snow_mitt" }
 	local PLACE = { 1, 1, 4, 5, 6, 2, 3 }
+	local step = if big then 95 else (H + 6) / 6 -- на большом экране листа нет: все шесть строк влезают в окно
+	local high = if big then 60 else 54
 	local function row(i: number, text: string): ImageLabel
-		local f = Ui.panel(b, UDim2.new(if i == 2 then 0.5 else 0, 4, 0, 4 + (PLACE[i] - 1) * 95), UDim2.new(if i <= 2 then 0.5 else 1, -8, 0, 86), COLOR[i], nil, "card")
+		local f = Ui.panel(b, UDim2.new(if i == 2 then 0.5 else 0, 4, 0, 4 + (PLACE[i] - 1) * step), UDim2.new(if i <= 2 then 0.5 else 1, -8, 0, step - 9), COLOR[i], nil, "card")
 		if PICTURE[i] == "cup" then
-			Ui.cup(f, UDim2.new(0, 62, 0.5, -4), 66)
+			Ui.cup(f, UDim2.new(0, 62, 0.5, -4), high + 6)
 		elseif i <= 3 then
-			Ui.pic(f, PICTURE[i], UDim2.new(0, 62, 0.5, -4), UDim2.fromOffset(76, 76), nil, MIDDLE)
+			Ui.pic(f, PICTURE[i], UDim2.new(0, 62, 0.5, -4), UDim2.fromOffset(high + 16, high + 16), nil, MIDDLE)
 		else
-			Ui.sticker(f, PICTURE[i], UDim2.new(0, 62, 0.5, -8), UDim2.fromOffset(112, 112)).Rotation = -5
+			Ui.sticker(f, PICTURE[i], UDim2.new(0, 62, 0.5, -8), UDim2.fromOffset(step + 17, step + 17)).Rotation = -5
 		end
 		Ui.text(f, text, UDim2.fromOffset(124, 0), UDim2.new(0.5, 0, 1, -7), 34, { align = LEFT })
 		return f
 	end
 	local function line(i: number, text: string, value: string, on: boolean, act: () -> ())
-		Ui.button(row(i, text), value, UDim2.new(1, -20, 0.5, -3), UDim2.fromOffset(if i <= 2 then 130 else 200, 60), if on then C.green else C.off, act, { anchor = V2(1, 0.5), px = 28 })
+		Ui.button(row(i, text), value, UDim2.new(1, -20, 0.5, -3), UDim2.fromOffset(if i <= 2 then 130 else 200, high), if on then C.green else C.off, act, { anchor = V2(1, 0.5), px = 28 })
 	end
 	for i, key in { "music", "sound" } do
 		local off = data.settings[key] == true
@@ -1732,7 +1734,7 @@ function builders.settings(b: Frame, data: any)
 	local tongue = row(3, L.t("translate"))
 	for i, name in { "English", L.other(L.locale) } do
 		local on = L.foreign(data.settings) == (i == 2)
-		local b = Ui.button(tongue, name, UDim2.new(1, if i == 2 then -20 else -230, 0.5, -3), UDim2.fromOffset(200, 60), if on then C.green else C.off, function()
+		local b = Ui.button(tongue, name, UDim2.new(1, if i == 2 then -20 else -230, 0.5, -3), UDim2.fromOffset(200, high), if on then C.green else C.off, function()
 			if not on and ask("Setting", "en", i == 1) and ask("Setting", "ru", i == 2) then
 				local now = State.data.settings -- свежие данные могли ещё не дойти
 				now.en, now.ru = i == 1, i == 2
@@ -1743,7 +1745,7 @@ function builders.settings(b: Frame, data: any)
 		b.label.AutoLocalize = false
 	end
 	local f = row(4, L.t("codes"))
-	local slot = Ui.panel(f, UDim2.new(0, 270, 0.5, -3), UDim2.new(1, -510, 0, 58), Ui.WHITE, V2(0, 0.5), "plank")
+	local slot = Ui.panel(f, UDim2.new(0, 270, 0.5, -3), UDim2.new(1, -510, 0, high - 2), Ui.WHITE, V2(0, 0.5), "plank")
 	local box = Ui.new("TextBox", {
 		BackgroundTransparency = 1, Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -36, 1, -6), Text = typed, PlaceholderText = L.t("code_hint"), TextSize = 27, PlaceholderColor3 = C.off,
 		FontFace = Ui.font(), TextColor3 = Ui.INK, ClearTextOnFocus = false, TextXAlignment = LEFT,
@@ -1752,16 +1754,16 @@ function builders.settings(b: Frame, data: any)
 		typed = box.Text
 	end)
 	local how = row(5, L.t("how"))
-	Ui.button(how, L.t("how_open"), UDim2.new(1, -20, 0.5, -3), UDim2.fromOffset(200, 60), C.green, function()
+	Ui.button(how, L.t("how_open"), UDim2.new(1, -20, 0.5, -3), UDim2.fromOffset(200, high), C.green, function()
 		Windows.open("guide")
 	end, { anchor = V2(1, 0.5), px = 28 })
-	Ui.button(how, L.t("hints_again"), UDim2.new(1, -230, 0.5, -3), UDim2.fromOffset(270, 60), C.blue, function()
+	Ui.button(how, L.t("hints_again"), UDim2.new(1, -230, 0.5, -3), UDim2.fromOffset(270, high), C.blue, function()
 		if ask("Teach.Again") then
 			Teach.again()
 			Hud.toast(L.t("hints_ok"))
 		end
 	end, { anchor = V2(1, 0.5), px = 28 })
-	Ui.button(f, L.t("redeem"), UDim2.new(1, -20, 0.5, -3), UDim2.fromOffset(200, 60), C.green, function()
+	Ui.button(f, L.t("redeem"), UDim2.new(1, -20, 0.5, -3), UDim2.fromOffset(200, high), C.green, function()
 		if ask("Codes.Redeem", box.Text) then
 			Hud.toast(L.t("code_ok"))
 			box.Text = ""

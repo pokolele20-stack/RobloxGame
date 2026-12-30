@@ -174,6 +174,17 @@ function Sway.hide(k: number, who: Model?)
 	end
 end
 
+-- Только имя и метки над головой.
+function Sway.bare(char: Model)
+	for _, o in char:GetDescendants() do
+		if o:IsA("BillboardGui") then
+			o.Enabled = false
+		elseif o:IsA("Humanoid") then
+			o.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		end
+	end
+end
+
 ---------------------------------------------------------------------------
 -- За бортом
 ---------------------------------------------------------------------------
