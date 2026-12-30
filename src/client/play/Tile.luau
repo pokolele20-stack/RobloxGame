@@ -784,7 +784,7 @@ return {
 	tile = Bow.hurry(Lanes.fit(function(k: any): any
 		k.straight = true
 		local o = plate(k)
-		local fan = k.fan and k.s == "moss_shoebill" and not Lanes.brief(k)
+		local fan = k.fan and k.s == "moss_shoebill" and not Lanes.brief(k, 8.5)
 		local stop
 		if fan then
 			stop = inspector(k, o)

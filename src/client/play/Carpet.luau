@@ -517,7 +517,7 @@ end
 return {
 	carpet = Bow.hurry(function(k: any): any
 		k.straight = true
-		local fan = k.fan and k.s == "sun_lion" and not Lanes.brief(k)
+		local fan = k.fan and k.s == "sun_lion" and not Lanes.brief(k, 8.5)
 		local l = Lanes.find(k, LONG, true, if fan then 2 * k.foot.half + 1 elseif k.kind == "paw" then 2.5 else 1.5)
 		if l and (k.kind == "heavy" or k.kind == "hand") then -- пятиться долго: шаг назад, и пошёл
 			l.lo = max(l.lo, -2)

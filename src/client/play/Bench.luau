@@ -683,7 +683,7 @@ end
 return {
 	bench = Bow.hurry(Lanes.fit(function(k: any): any
 		local o = sofa(k)
-		local fan = k.fan and k.s == "celestial_qilin" and not Lanes.brief(k)
+		local fan = k.fan and k.s == "celestial_qilin" and not Lanes.brief(k, 8.5)
 		local c = k:at(0, 0, 0) * V3(1, 0, 1)
 		local f, r = k.thing.LookVector, k.thing.RightVector
 		local front, right = f:Dot(-c.Unit), r:Dot(-c.Unit)

@@ -56,9 +56,9 @@ function Lanes.wings(k: any)
 end
 -- Сцена кончается за REST до конца дела: стоять после главного нечего.
 Lanes.REST = 0.4
--- Делу дали меньше пяти секунд: длинная сцена любимца, повторы и концовка не помещаются, играет главное.
-function Lanes.brief(k: any): boolean
-	return k.full < 5
+-- Делу дали меньше обычного (самое короткое 5,4 с): длинная сцена любимца, повторы и концовка не помещаются, играет главное.
+function Lanes.brief(k: any, need: number?): boolean
+	return k.full < (need or 5.3)
 end
 function Lanes.finish(k: any, stop: number)
 	k:finish(stop + 0.02)
