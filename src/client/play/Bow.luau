@@ -435,6 +435,9 @@ function Bow.done(k: any): any
 	slant(k)
 	encore(k)
 	coda(k)
+	if k.fill then -- сцена сама заполняет долгую тишину (Ways.more)
+		k.fill()
+	end
 	Bow.fit(k)
 	return k:done()
 end
