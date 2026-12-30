@@ -417,6 +417,14 @@ local function moth(k: any, b: any): any
 	local z = t + 1.15 * laps + 0.35 -- на месте у трубы
 	local h = z + 0.42
 	Craft.orbit(k, t, z, laps, plan, 2.4)
+	local lap = k.over
+	k.over = function(now: number, p: any) -- трогается плавно: первую пятую круга набирает ход
+		local v = (now - t) / (z - t)
+		if v > 0 and v < 1 then
+			v = (if v < 0.2 then v * v / 0.4 else v - 0.1) / 0.9
+		end
+		lap(t + (z - t) * v, p)
+	end
 	k:glide(h, 0, plan.y, plan.z)
 	k:glide(h + 0.06, 0, plan.y, plan.z)
 	k:glide(h + 0.4, 0, plan.y + 0.12 * k.h, plan.z + 0.5 * k.h) -- отпрянул

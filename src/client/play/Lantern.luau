@@ -103,7 +103,7 @@ end
 -- У кого морда шире, чем кажется по носу: на сколько дальше от стекла держать нос, чтобы челюсть и лоб не вошли в лампу. ! у выросшего.
 local AWAY: { [string]: number } = {
 	["celestial_qilin!"] = 1.1, celestial_qilin = 0.5, ["frost_mammoth!"] = 1, snow_markhor = 1.1,
-	phoenix = 0.5, void_tarasque = 0.6, crystal_dimetrodon = 0.8, crystal_dragon = 0.4, grove_tortoise = 0.5, ["grove_tortoise!"] = 1.2, ["toxic_hydra!"] = 0.8, ["sand_moloch!"] = 0.6, ["magma_therizino!"] = 0.5, ["spirit_stag!"] = 0.3, ["frost_narwhal!"] = 0.5,
+	phoenix = 0.5, void_tarasque = 0.6, frost_narwhal = 0.5, crystal_dimetrodon = 0.8, crystal_dragon = 0.4, grove_tortoise = 0.5, ["grove_tortoise!"] = 1.2, ["toxic_hydra!"] = 0.8, ["sand_moloch!"] = 0.6, ["magma_therizino!"] = 0.5, ["spirit_stag!"] = 0.3, ["frost_narwhal!"] = 0.5,
 }
 local function away(k: any): number
 	return AWAY[if k.big then k.s .. "!" else k.s] or 0
