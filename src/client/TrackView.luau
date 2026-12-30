@@ -509,8 +509,10 @@ local function build(index: number, chunk: Chunk)
 	for side = -1, 1, 2 do
 		local depth = TV.farAt(Zones.indexAt(math.max(0, from + 60)))
 		local flat = Path.frame(from + Track.CHUNK / 2 + ahead, side * TV.FAR, depth, true)
-		if sharp then
-			flat = CFrame.new(Path.frame(from + Track.CHUNK / 2 + ahead, 0, depth, true).Position + Vector3.new(side * TV.FAR, 0, 0))
+		if around then -- дальняя плита длиннее куска и лежит по его наклону: у крутого поворота её край поднялся бы над дорогой
+			local mid = Path.frame(from + Track.CHUNK / 2 + ahead, 0, 0, true).Position
+			local _, y = Path.curve(around.from + 1)
+			flat = CFrame.new(mid.X + side * TV.FAR, math.min(mid.Y, y) + depth - 0.4, mid.Z)
 		end
 		local far = slab(chunk, "far", Vector3.new(1100, 0.5, Track.CHUNK + 260), flat, z.side:Lerp(z.ground, 0.06))
 		far.CastShadow = false

@@ -170,6 +170,9 @@ end
 local function swing(w: Tow, s: Sim.State, dt: number, sd: number, sv: number, sx: number, ride: boolean)
 	local gap = sd - w.at
 	local goal = Rules.GAP + (3 - 6 * w.close - Rules.GAP) * w.near
+	if Path.steep(w.at) ~= 0 then -- верёвка не резиновая: чем дальше ватрушку вынесло вбок, тем ближе она к саням
+		goal = math.sqrt(max(64, 27 * 27 - (w.x - sx) ^ 2))
+	end
 	local e = gap - goal
 	local push = -22 * clamp(w.v / 6, 0, 1) -- снег тормозит
 	if e > 0 or w.near > 0.05 then
@@ -190,8 +193,8 @@ local function swing(w: Tow, s: Sim.State, dt: number, sd: number, sv: number, s
 	local edge = if w.x * steep < 0 then EDGE + 15 * wall else EDGE
 	if ride and wall > 0.05 then
 		local out = -math.sign(steep)
-		w.vx += ((out * (EDGE + 13) - w.x) * 40 * wall - w.vx * 3.6) * dt
-		if w.x * out > EDGE + 6 and w.flung ~= out then -- на гребне бровки её крутит
+		w.vx += ((clamp(sx + out * 25, -EDGE - 13, EDGE + 13) - w.x) * 44 * wall - w.vx * 5) * dt
+		if (w.x - sx) * out > 15 and w.flung ~= out then -- долетела до конца верёвки: её крутит
 			w.flung = out
 			w.goal += 2 * pi * out
 			w.want.reel, w.want.joy = 0.75, 0.5

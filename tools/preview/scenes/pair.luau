@@ -22,6 +22,7 @@ local clock = 0
 Net.Send = function(name, ...) table.insert(wire, { t = clock, name = name, ... }) end
 -- Чужое сложение: слово <каюр>+<друг> в имени, например tall+r6. motor: шарниры Motor6D, как у старых персонажей (новые приходят на AnimationConstraint), gear: волосы, крылья и плащ.
 local BUILD = { block = {}, motor = {}, gear = {}, r6 = {}, tall = { BodyTypeScale = 1, ProportionScale = 1, HeightScale = 1.05 }, wide = { HeightScale = 0.9, WidthScale = 1, HeadScale = 1 } }
+mod("Yard").plan = function() return nil end -- у человека съёмки нет двора
 local builds = { "block", "block" }
 for _, a in arg do local o, n = string.match(a, "^(%w+)%+(%w+)$") if o then builds = { o, n } end end
 local function human(shirt, skin, legs, build)
@@ -671,6 +672,7 @@ else
 		local n = 0
 		while s.d < t.to + 2 * pace do
 			local was = s.lead
+			if n % 15 == 0 then wipe(t.to, t.to + 5 * pace) wipe(t.from - 3 * pace, t.from) end
 			step(true) n += 1 s.lead = math.max(s.lead, 60)
 			if n % 5 == 0 then
 				local party, tube = party3(), Rig.root:FindFirstChild("hill_tube2")
