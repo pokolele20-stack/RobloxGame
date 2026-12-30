@@ -2016,9 +2016,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		end
 	end
 	if act and act.soft and a.dip and a.raise then -- одно и то же вверх и вниз: вычитается, чтобы запас не кончился с обеих сторон
-		local both = min(a.dip :: number, a.raise :: number)
-		a.dip = (a.dip :: number) - both
-		a.raise = (a.raise :: number) - both
+		local dip: any, raise: any = a.dip, a.raise
+		local both = min(dip, raise)
+		a.dip, a.raise = dip - both, raise - both
 		-- С одной стороны колено в снегу, с другой лапа не достаёт: крен великоват для этого тела.
 		a.level = clamp((a.level or 0) + (if both > 0.01 * h then 7 * dt else -2 * dt), 0, 1)
 	end

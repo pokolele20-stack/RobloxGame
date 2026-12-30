@@ -48,6 +48,16 @@ local function pouf(k: any): any
 			k:snow(at, o.c * V3(1, 0, 1), RIM, power)
 		end
 	end
+	-- Млеет дольше секунды: повернулся поудобнее, и под ним пискнуло.
+	function o.squeak(a: number, b: number)
+		local n = math.floor((b - a) / 1.1)
+		for i = 1, n do
+			local at = a + (b - a) * i / (n + 1)
+			table.insert(o.hits, { at, 0.09 })
+			o.gasp(at, 0.15)
+			k:pose(at - 0.1, at + 0.05, at + 0.15, at + 0.4, { neck = 0.12, ears = 0.6, tilt = -0.3 * k.dir })
+		end
+	end
 	-- Хлоп: блин надулся сам, подпрыгнул, пудра столбом.
 	function o.pop(at: number, power: number)
 		table.insert(o.hits, { at, -0.42 * power, 15 })
@@ -277,6 +287,7 @@ local function lounge(k: any): any
 	k:curve(flat + 0.2, wake, "chest", function(now: number): number
 		return 0.06 * sin(4.4 * (now - flat)) * hill(now, flat + 0.2, flat + 0.5, wake - 0.2, wake)
 	end)
+	o.squeak(flat, wake)
 	-- Пуф икнул: подбросило.
 	table.insert(o.hits, { wake - 0.1, -0.1 })
 	k:cue(wake - 0.1, "voice", 0.5)
@@ -318,6 +329,7 @@ local function belly(k: any): any
 	table.insert(o.hits, { hit, 0.1 })
 	o.gasp(hit, 1)
 	k:cue(hit, "thud", 0.6)
+	o.squeak(hit, wake)
 	k:wait(wake)
 	ride(k, o, hit - 0.03, wake + 0.2)
 	k:pose(hit + 0.2, hit + 0.55, wake - 0.2, wake + 0.05, { shut = 1, neck = -0.12, tilt = 0.35 * dir, spread = -0.3, arms = -0.3, fold = 0.5, jaw = -0.1 })
@@ -407,7 +419,7 @@ local function press(k: any): any
 	local yaw = 0
 	if k.big and k.s ~= "yeti_king" and k.s ~= "void_tarasque" then
 		local far = max(abs(o.c.Z), 0.3 * k.h)
-		yaw = Bow.aside(k, 0.95, function(a: number): (number, number)
+		yaw = Bow.aside(k, if k.kind == "tent" then 1.5 else 0.95, function(a: number): (number, number) -- щупальца со всех сторон: встаёт совсем сбоку
 			local p = V3(o.c.X, 0, o.c.Z) + A(0, a, 0) * V3(0, 0, far)
 			return p.X, p.Z
 		end)
@@ -417,7 +429,7 @@ local function press(k: any): any
 	o.gasp(hit, 1.2)
 	k:cue(hit, "thud", 0.8)
 	Acts.blown(k, hit + 0.06, hit + 0.55, 1.1)
-	local look = hit + 0.9
+	local look = hit + 0.75
 	local n = if k.hurry or k.long - look < 3.4 then 0 else 1
 	local pop = look + 0.75 + 1.05 * n
 	k:look(look - 0.2, "thing", 1)
@@ -439,32 +451,37 @@ end
 
 -- Великану пуф с пятку: наступил, пых, а блин прилип к подошве. Поднял лапу, смотрит, трясёт раз, другой: слетел, шлёпнулся и надулся с хлопком.
 local function sticky(k: any): any
+	k.again = true
 	local o = pouf(k)
 	local t = min(0.6 * k:notice(true), 0.2)
 	local goal = V3(o.c.X, 0, o.c.Z)
-	local yaw = if k.s == "void_tarasque" then 0 else Bow.aside(k, 0.95, function(a: number): (number, number)
+	local tent = k.kind == "tent" -- щупальце поднимает его сбоку от себя, из-за тела видно
+	local yaw = if k.s == "void_tarasque" or tent or k:has("trunk") then 0 else Bow.aside(k, 0.95, function(a: number): (number, number)
 		local p = goal + A(0, a, 0) * V3(0, 0, max(abs(o.c.Z), 0.3 * k.h))
 		return p.X, p.Z
 	end)
 	local look = A(0, yaw, 0)
 	local d, len, h = k.dir, k.len, k.h
 	local l = k:front(d)
-	local z = max(goal.Z - l.a.Z + 0.7 * len, 0.3 + goal.Z - Touch.front(k, TOP, 1.6))
-	local trunk = k:has("trunk") -- у слона лапа под головой не видна: хлопает и трясёт хоботом
-	local x = goal.X - 0.8 * l.a.X
+	local tool = if tent then (if d > 0 then "tentAR" else "tentAL") else "trunk"
+	local trunk = tent or k:has("trunk") -- у слона лапа под головой не видна: хлопает и трясёт хоботом
+	local x, z = 0, 0
 	if trunk then
-		x, z = Acts.stand(k, "trunk", V3(goal.X, TOP - 0.5, goal.Z), 0, TOP, 0.84)
+		x, z = Acts.stand(k, tool, V3(goal.X, TOP - 0.5, goal.Z), 0, TOP, 0.84)
+	else
+		x, z = goal.X - 0.8 * l.a.X, max(goal.Z - l.a.Z + 0.7 * len, 0.3 + goal.Z - Touch.front(k, TOP, 1.6))
 	end
 	local stood = goal + look * (V3(x, 0, z) - goal)
 	local ready = Acts.walk(k, t, stood.X, stood.Z, 1, 0.8, yaw)
-	local hit = ready + 0.55
-	local up = hit + 0.35
-	local eye = up + 0.35
-	local shake = eye + 0.45
-	local off = shake + 0.62
-	local time = 0.5
+	local calm = 1 - 0.36 * (k.hurry or 0) -- торопится: и к пуфу, и на разглядывание меньше
+	local hit = ready + 0.45 * calm
+	local up = hit + 0.28 * calm
+	local eye = up + 0.33 * calm
+	local shake = eye + 0.4 * calm
+	local off = shake + 0.58 * calm
+	local time = 0.44
 	local land = off + time
-	local pop = land + clamp(k.long - land - 1.6, 0.35, 0.9)
+	local pop = land + clamp(k.long - land - 2.7, 0.3 - 0.36 * (k.hurry or 0), 0.9)
 	-- Где подошва: над пуфом, вниз, прилипла, вверх к глазам, трясёт.
 	local function hold(now: number): Vector3
 		return k:home(l, now) + look * V3(d * 0.12 * len, 0.62 * len, -0.75 * len)
@@ -474,16 +491,19 @@ local function sticky(k: any): any
 		return hold(now) + look * V3(0.26 * len * w * sin(24 * (now - shake)), 0.1 * len * w * sin(24 * (now - shake) + 1), 0)
 	end
 	if trunk then
-		local tip = k:tip("trunk")
+		local tip = k:tip(tool)
 		local function high(now: number): Vector3
 			local w = hill(now, shake - 0.05, shake + 0.08, off - 0.05, off + 0.1)
-			return k.path(now).at * V3(d * 0.12 * h + 0.09 * h * w * sin(22 * (now - shake)), 0.62 * h, tip.Z - 0.12 * h)
+			if tent then
+				return k.path(now).at * V3(d * 0.62 * h + 0.09 * h * w * sin(22 * (now - shake)), 0.8 * h, -0.05 * h)
+			end
+			return k.path(now).at * V3(d * 0.3 * h + 0.09 * h * w * sin(22 * (now - shake)), 1.08 * h, tip.Z + 0.08 * h) -- над головой: иначе за телом не видно
 		end
-		k:touch("trunk", ready - 0.1, off + 0.02, off + 0.05, off + 0.5, function(now: number): Vector3
+		k:touch(tool, ready - 0.1, hit, off + 0.05, off + 0.5, function(now: number): Vector3
 			local up1 = goal + look * V3(0, TOP + 0.25 * h, 0.05 * h)
 			local down1 = goal + V3(0, TOP * (1 - o.sag(now)) - 0.4, 0)
-			return up1:Lerp(down1, ease((now - hit + 0.18) / 0.18)):Lerp(high(now), ease((now - up) / 0.35))
-		end, 1)
+			return up1:Lerp(down1, ease((now - hit + 0.18) / 0.18)):Lerp(high(now), ease((now - up) / (0.33 * calm)))
+		end, 1.4)
 	else
 	k:paw(l, ready - 0.05, off + 0.5, { { hit - 0.18, goal + look * V3(0, TOP + 0.45 * len, 0.1 * len), -0.2 }, { hit, goal + V3(0, TOP - 0.3, 0), 0, hit = true }, { hit + 0.12, goal + V3(0, 0.9, 0), 0 }, { up, goal + V3(0, 0.9, 0), 0 }, { eye, hold, -0.9 }, { shake, shaken, -0.9 }, { off, shaken, -0.9 }, { off + 0.1, hold, -0.7 } })
 	end
@@ -498,15 +518,17 @@ local function sticky(k: any): any
 	end)
 	k:pose(shake - 0.05, shake + 0.1, off, off + 0.25, { ears = -0.7, shut = 0.8, neck = 0.1, tail = 0.8 })
 	k:cue(shake + 0.05, "peck", 0.6)
-	k:cue(shake + 0.35, "peck", 0.6)
+	k:cue(shake + 0.33 * calm, "peck", 0.6)
 	-- Блин: на снегу, на подошве, в полёте.
-	local foot = if l.bones[3] ~= "" then l.bones[3] else l.bones[2]
-	local home = k.rig.nodes[k.rig.index[foot]].home
-	local sole = V3(0, -home.Y, if home.Z > l.a.Z - 0.5 * l.toe then -0.4 * l.toe else 0)
-	local hang = CF(0, -TOP * (1 - FLAT) + 0.15, 0) -- под подошвой
+	local foot, sole, hang
 	if trunk then
 		local q = k.touches[#k.touches]
 		foot, sole, hang = q.bone, q.tip, CF(0, -0.4, 0)
+	else
+		foot = if l.bones[3] ~= "" then l.bones[3] else l.bones[2]
+		local home = k.rig.nodes[k.rig.index[foot]].home
+		sole = V3(0, -home.Y, if home.Z > l.a.Z - 0.5 * l.toe then -0.4 * l.toe else 0)
+		hang = CF(0, -TOP * (1 - FLAT) + 0.15, 0) -- под подошвой
 	end
 	local thin = V3(1 + 0.4 * FLAT, 1 - FLAT, 1 + 0.4 * FLAT)
 	local gone: CFrame? = nil
@@ -533,7 +555,7 @@ local function sticky(k: any): any
 	o.pop(pop, 1.3)
 	k:pose(pop, pop + 0.08, pop + 0.3, pop + 0.6, { neck = 0.24, ears = 1, jaw = -0.5, tail = 1, flash = 0.6, spread = 0.7, slide = 0.05 })
 	k:look(pop + 0.5, "owner", 0.8)
-	k:finish(pop + 0.45)
+	k:finish(pop + 0.25 - 0.3 * (k.hurry or 0))
 	return Bow.done(k)
 end
 
@@ -576,6 +598,9 @@ local function king(k: any): any
 		k:pose(down, down + 0.1, down + 0.2, down + 0.4, { neck = -0.16, lift = -0.02, jaw = -0.4 })
 		k:pose(down + 0.25, down + 0.5, down + 0.65, down + 0.85, { look = 0.9 * dir, neck = 0.1, tilt = 0.3 * dir }) -- а где?
 		k:pose(down + 0.65, down + 0.9, c - 0.1, c + 0.15, { look = -0.9 * dir, neck = 0.1, tilt = -0.3 * dir })
+		table.insert(o.hits, { down + 0.95, 0.09 })
+		o.gasp(down + 0.95, 0.25) -- пискнуло под ним: а, вот он
+		k:cue(c + 0.3, "yip", 0.5)
 		ready = c + 0.35
 	end
 	turned = was - (was - turned + pi) % (2 * pi) + pi -- короткой дорогой
@@ -619,6 +644,8 @@ local function king(k: any): any
 		return V3(0, 0, -far):Lerp(V3(0, 0.44 * h, -0.8 * h), w) + V3(0, 0, -1.5 * sin(pi * w)), w
 	end
 	o.loads[1][3], o.loads[1][4], o.loads[1][6] = grab, grab + 0.02, FLAT
+	k:cue(grab, "peck", 0.5)
+	k:cue(up - 0.1, "yip", 0.4) -- нашёл
 	local back = k.thing:Inverse()
 	local yawed = k.thing.Rotation
 	o.held = function(t: number): (CFrame?, Vector3?)
@@ -689,6 +716,9 @@ return {
 				return scene
 			end
 		end
+		if k.big and k.s == "candy_kraken" and not k.tight then
+			return sticky(k)
+		end
 		if k.air then
 			return if k.kind == "fly" and not k.big and k.body.w < 7 and k.h < 13 and TOP - 0.3 - k:now("belly").Y > -k:room() * 0.9 then belly(k) else press(k)
 		end
@@ -703,6 +733,6 @@ return {
 				return cushion(k, p, yaw)
 			end
 		end
-		return if k.big and #k.legs >= 4 and (k.hurry or 0) < 1 then sticky(k) else press(k) -- прилип, но не успеет вернуться: просто надавил
+		return if k.big and #k.legs >= 4 and not k.tight then sticky(k) else press(k) -- прилип, но не успеет вернуться: просто надавил
 	end),
 }

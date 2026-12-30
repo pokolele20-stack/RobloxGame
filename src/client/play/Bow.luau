@@ -214,14 +214,16 @@ end
 function Bow.hurry(build: (any) -> any): (any) -> any
 	return function(k: any): any
 		local scene = build(k)
-		for _, h in { 0.5, 1 } do
-			if not scene or (k.ended or 0) <= k.full + 0.05 then
+		local again = false
+		for i, h in { 0.5, 1, 1 } do -- третий раз (q.tight) только если сцена просит (k.again): вместо длинной шутки короткая
+			if not scene or (k.ended or 0) <= k.full + 0.05 or i == 3 and not again then
 				break
 			end
 			local q = Kit.new(k.info, k.lead)
+			q.tight = i == 3
 			speed(q, h)
 			scene = build(q)
-			k.ended = q.ended
+			k.ended, again = q.ended, q.again
 		end
 		if LOG and k.ended and k.ended > k.full + 0.05 then
 			print("OVER", k.s, k.big, string.format("full %.1f ended %.2f", k.full, k.ended))
@@ -233,7 +235,7 @@ end
 local WIDE = { yeti_king = 0.52, void_tarasque = 0.52 }
 -- Выросший спиной к калитке закрывает собой мелкую вещь: встаёт к ней вполоборота. Какой поворот взять (0: и так видно или тесно); spot(yaw): где он тогда встанет.
 -- Бьёт той лапой, что с этой стороны видна (k.dir). Звать до сборки сцены.
-function Bow.aside(k: any, angle: number, spot: (number) -> (number, number)): number
+function Bow.aside(k: any, angle: number, spot: (number) -> (number, number), long: number?): number
 	if k.info.spot.LookVector.Z > -0.3 then
 		return 0
 	end
@@ -246,8 +248,8 @@ function Bow.aside(k: any, angle: number, spot: (number) -> (number, number)): n
 		local side = if far > 0.1 then abs((A(0, a / 2, 0):VectorToObjectSpace(V3(x, 0, z) / far)).X) else 0
 		return 1.25 * max(far * (1 + 0.9 * side) / (0.62 * rate * b.speed), abs(a) / (rate * b.whirl)), x, z
 	end
-	local most = max(1.4, min(cost(0) + 0.5, if (k.hurry or 0) >= 1 then 1.4 else 2.2)) -- дольше обходить некогда
-	for _, a in { angle * own, -angle * own, 0.6 * own, -0.6 * own, 0.35 * own, -0.35 * own } do
+	local most = max(1.4, min(cost(0) + (if long then 1 else 0.5), long or if (k.hurry or 0) >= 1 then 1.4 else 2.2)) -- дольше обходить некогда
+	for _, a in { angle * own, -angle * own, 0.9 * own, -0.9 * own, 0.6 * own, -0.6 * own, 0.47 * own, -0.47 * own, 0.35 * own, -0.35 * own } do
 		local time, x, z = cost(a)
 		if time < most and Kit.free(k.info, x, z, a) then
 			k.straight, k.dir = true, if a > 0 then -1 else 1
@@ -500,6 +502,9 @@ local function hint(k: any)
 	for i, s in times do
 		k:cue(s, "gust", 0.15)
 		k:cue(s + 0.02, q.cue, q.power * (if i == 1 then 1 else 0.7))
+		if q.sing then
+			q.sing(s)
+		end
 		Touch.burst(k, s, q.at, q.kind, q.count, 0.8)
 	end
 	for _, toy in k.toys do
