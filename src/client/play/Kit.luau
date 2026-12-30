@@ -248,6 +248,10 @@ function K:go(t: number, x: number, z: number, yaw: number?, rate: number?, y: n
 	local s = self:last()
 	local far, turn = V3(x - s[2], 0, z - s[3]).Magnitude, abs(Walk.wrap((yaw or s.yaw) - s.yaw))
 	local v = self.body.speed * 0.62 * (rate or 1)
+	if far > 0.3 * self.h then -- боком и задом шаг короче, чем вперёд
+		local ahead = A(0, s.yaw + Walk.wrap((yaw or s.yaw) - s.yaw) / 2, 0):VectorToObjectSpace(V3(x - s[2], 0, z - s[3]) / far)
+		v /= 1 + 0.9 * abs(ahead.X)
+	end
 	local time = max(0.3, far / v * 1.25, turn / (self.body.whirl * (rate or 1)) * 1.25)
 	if far < 0.05 and turn < 0.05 then
 		return s[1]
@@ -415,6 +419,10 @@ end
 -- Лежит или сидит с b до c: тело опускается до самой опоры, хоть ноги так и не складываются (их уносит поза). Насколько ниже: k:low().
 function K:lie(a: number, b: number, c: number, d: number)
 	table.insert(self.lies, { a, b, c, d })
+end
+-- lift позы, с которым брюхо ложится на опору.
+function K:low(gap: number?): number
+	return -max(0.3 * self.len, self:tip("belly").Y - (gap or 0.12)) / self.h
 end
 -- Поза корпуса, с которой он лежит на опоре: туловище касается её и грудью, и тазом. pitch задан: сидит с таким наклоном, касается самой нижней точкой.
 -- Возвращает { pitch, lift, hinge }: ноги к ней каждая сцена кладёт сама. gap: на сколько выше опоры (в соломе меньше нуля).
