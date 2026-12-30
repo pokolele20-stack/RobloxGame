@@ -251,7 +251,7 @@ local function yeti(k: any, b: any): any
 	b:burst(bite, function()
 		return b:bite()
 	end, 10, "food", { speed = 9 })
-	return hot(k, b, bite + 0.1, 3)
+	return hot(k, b, bite + 0.3, 3)
 end
 
 -- Большой заткнул трубу носом: печка раздувается, усы дрожат, он отпустил, и бублики летят очередью прямо в пасть.
