@@ -71,7 +71,7 @@ local function chain(k: any, point: string): { string }
 end
 
 -- Шкура зверя точками в покое (оси сцены, стоит в нуле). head: кость гнётся вместе с шеей list; лапы отдельно, они остаются на снегу.
-type Spot = { p: Vector3, head: boolean, leg: boolean, j: number } -- j: на какой кости цепочки сидит, 0: на теле
+type Spot = { p: Vector3, head: boolean, leg: boolean, tail: boolean, j: number } -- j: на какой кости цепочки сидит, 0: на теле
 local function shape(k: any, list: { string }): { Spot }
 	local top = list[#list]
 	local out: { Spot } = {}
@@ -103,7 +103,7 @@ local function shape(k: any, list: { string }): { Spot }
 			table.insert(n, tonumber(q) :: number / 10)
 		end
 		for j = 1, #n, 3 do
-			table.insert(out, { p = home + V3(n[j], n[j + 1], n[j + 2]) * k.rig.scale, head = head, leg = leg, j = on })
+			table.insert(out, { p = home + V3(n[j], n[j + 1], n[j + 2]) * k.rig.scale, head = head, leg = leg, tail = string.sub(bone, 1, 4) == "Tail", j = on })
 		end
 	end
 	return out
@@ -441,7 +441,7 @@ function Craft.rump(k: any, tilt: number): number
 	local back = Bow.axis(k, -1)
 	local ca, sa, z = cos(tilt), sin(tilt), -99
 	for _, q in shape(k, { "Head" }) do
-		if not q.leg and abs(q.p.X) < 0.25 * k.h then
+		if not q.leg and not q.tail and abs(q.p.X) < 0.25 * k.h then -- хвост отогнётся, садится он задом
 			local dy, dz = q.p.Y - back.Y, q.p.Z - back.Z
 			local y = back.Y + ca * dy - sa * dz
 			local r = if y > 0.5 then skin(y) else 0
@@ -682,7 +682,7 @@ function Craft.aside(k: any, t: number, gap: number?, neck: number?): number
 	local z = max(s[3], Craft.room(k, 0, neck, (gap or 0.3) + 0.03 * k.h))
 	if k.air then
 		k:wait(t)
-		k:glide(t + 0.5 + 0.008 * k.h, 0, s.y, z)
+		k:glide(max(t, s[1]) + 0.5 + 0.008 * k.h, 0, s.y, z) -- прошлый полёт мог кончиться позже t
 		return k:last()[1]
 	end
 	if s.yaw and abs(s.yaw) > 0.1 then -- стоит боком: пятится по своей же линии
