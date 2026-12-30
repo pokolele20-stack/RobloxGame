@@ -513,7 +513,7 @@ function Acts.startle(k: any, t: number, power: number, far: number?): number
 		k:wait(t)
 		k:glide(t + 0.28, p.X, s.y * 0.3 + (0.6 + 0.05 * k.h) * power, p.Z, yaw)
 		k:glide(t + 0.75, p.X, 0, p.Z, yaw)
-		k:pose(t, t + 0.1, t + 0.25, t + 0.6, { pitch = 0.25 })
+		k:pose(t, t + 0.1, t + 0.25, t + 0.6, { pitch = if k.s == "astral_leviathan" then 0.08 else 0.25 })
 		down = t + 0.6
 	else
 		local keep = k.body.sink
