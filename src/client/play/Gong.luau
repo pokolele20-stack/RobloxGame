@@ -153,6 +153,11 @@ return {
 			k:finish(on + 1)
 			return Bow.done(k)
 		end
+		-- Сколько идти отсюда домой (счёт тот же, что у Kit.finish).
+		local function home(x: number, z: number): number
+			local turn = abs((yaw + pi) % (2 * pi) - pi)
+			return max(V3(x, 0, z).Magnitude / (k.body.speed * 0.6) * 1.25, 0.25 + turn * max(0.34, 0.8 / k.body.whirl))
+		end
 		local goal = own * V3(0, clamp(k:tip("nose").Y * 0.8, 2.4, MID + 0.6), face * THICK)
 		local nose = if k:has("trunk") then "trunk" else "nose"
 		if (k.big or not k.fan) and abs(p.X) > abs(p.Z) then
@@ -193,11 +198,12 @@ return {
 		if k.big then
 			-- Великан: наклонился, рассмотрел себя, щёлкнул. Солнце крутанулось вокруг перекладины и тюкнуло его.
 			local x, z = Acts.stand(k, nose, goal + out * 0.8, yaw, 9, 0.85)
-			if not Acts.near(k, x, z, 2.4) or not Acts.open(k, V3(x, 0, z), V3(x, 0, z), yaw) then
+			local slow = t + 1.7 * home(x, z) + 2.1 > k.full and not k.beside -- дойдёт и ударит, а домой не поспеет
+			if slow or not Acts.near(k, x, z, 2.4) or not Acts.open(k, V3(x, 0, z), V3(x, 0, z), yaw) then
 				return echo()
 			end
 			local ready = if k.beside then t else Acts.walk(k, t, x, z, 1, 1, yaw)
-			local time = k.long - ready > 3.4 and not k.beside
+			local time = k.long - ready > 3.4 and k.full - ready > 2.4 + home(x, z) and not k.beside
 			if time then
 				k:touch(nose, ready - 0.3, ready + 0.2, ready + 0.55, ready + 0.8, goal + out * 0.9, 0.7)
 				k:pose(ready, ready + 0.2, ready + 0.5, ready + 0.75, { tilt = 0.3 * k.dir, ears = 0.4, neck = -0.05 })
@@ -213,7 +219,8 @@ return {
 				return 0.3 * sin(2 * pi * (now - on) / 0.95) * hill(now, on + 0.1, on + 0.3, on + 0.9, on + 1.1)
 			end)
 			local back = on + 0.98
-			if k.beside then -- солнце вернулось: что внутри? Нос к диску, а он ещё гудит
+			local here = k:last()
+			if k.beside and on + 2.75 + home(here[2], here[3]) < k.full then -- солнце вернулось: что внутри? Нос к диску, а он ещё гудит
 				back = on + 1.75
 				k:touch(nose, on + 0.95, on + 1.4, back, back + 0.12, function(now: number): Vector3
 					return disc(now, goal.Y - MID, 0) + out * 0.15
@@ -256,11 +263,20 @@ return {
 			k:cue(cry + 0.45, "howl", 0.9)
 			local gap = clamp(k.long - cry - 1.65 - 1.15 - 0.9, 0.35, 0.8)
 			local next = cry + 1.65 + gap
-			listen(cry + 1.5, next, -k.dir)
+			local two = next + 1.15 + home(x, z) < k.full -- пришёл сбоку: домой далеко, хватит одной песни
+			if two then
+				listen(cry + 1.5, next, -k.dir)
+			end
 			-- Подобрал ноту: второй раз короче и выше.
-			k:move("howl", next, 1.15, 1)
-			k:cue(next + 0.3, "howl", 0.75)
+			if two then
+				k:move("howl", next, 1.15, 1)
+				k:cue(next + 0.3, "howl", 0.75)
+			end
 			k:pose(cry - 0.2, cry + 0.1, cry + 1.4, cry + 1.7, { B = { 0, 0.1, 0 }, lift = -0.05, pitch = 0.16, hinge = -1, tail = 0.25, shut = 0.8 })
+			if not two then
+				k:finish(cry + 1.65)
+				return Bow.done(k)
+			end
 			k:pose(next - 0.1, next + 0.2, next + 0.9, next + 1.2, { B = { 0, 0.1, 0 }, lift = -0.05, pitch = 0.2, hinge = -1, tail = 0.4, shut = 0.8 })
 			k:finish(next + 1.15)
 			return Bow.done(k)
