@@ -444,7 +444,7 @@ for i = #arg, 1, -1 do
 	local k, v = string.match(arg[i], "^(%a+)=([%d.]+)$")
 	if k then
 		table.remove(arg, i)
-		if k == "near" then HOW.near = tonumber(v) continue end
+		if k == "near" or k == "seed" then HOW[k] = tonumber(v) continue end
 		HOW[if k == "late" then "late" else "cut"] = tonumber(v)
 		HOW.pat = k == "pat" or nil
 	end
@@ -457,32 +457,34 @@ end
 local function num(i, d) return tonumber(arg[i] or "") or d end
 
 if mode == "check" then
+	local SEED = HOW.seed -- seed=0: всем одно зерно (0, 4, 8 самые короткие дела), иначе по кругу 0..4
 	local rows, n, made = {}, 0, {}
 	local t0 = os.clock()
 	local sides = if arg[5] then string.split(arg[5], ",") else { "auto" }
 	for _, id in pick(Decor.order, WHAT) do
 		for i, s in pick(species, WHO) do
+			local zerno = SEED or i % 5
 			for _, big in if SIZE == "small" then { false } elseif SIZE == "grown" then { true } else { false, true } do
 				for _, side in sides do
 					local d = if side == "auto" then (i + (if big then 3 else 0)) % 8 else tonumber(side) :: number
 					n += 1
-					local ok, bad, stats = pcall(measure, id, s, big, d, i % 5)
+					local ok, bad, stats = pcall(measure, id, s, big, d, zerno)
 					if not ok then
-						table.insert(rows, { k = 999, text = `999.0x  ОТКАЗ ошибка {id} {s} {if big then "вырос" else ""} ст{d} з{i % 5}: {bad}` })
+						table.insert(rows, { k = 999, text = `999.0x  ОТКАЗ ошибка {id} {s} {if big then "вырос" else ""} ст{d} з{zerno}: {bad}` })
 						continue
 					end
 					if arg[7] == "cut" and ok then -- обрыв в пять случайных мигов (два раза гладят) и опоздавший
 						for j = 1, 6 do
 							local at = 0.4 + ((i * 7919 + j * 104729 + (if big then 31 else 0)) % 997 / 997) * 4.4
-							local ok2, more = pcall(measure, id, s, big, d, i % 5, if j == 6 then { late = at, rise = stats.rise } else { cut = at, pat = j > 3, rise = stats.rise })
-							if not ok2 then table.insert(rows, { k = 999, text = `999.0x  ОТКАЗ ошибка {id} {s} {if big then "вырос" else ""} ст{d} з{i % 5}, обрыв или опоздал: {more}` }) else
+							local ok2, more = pcall(measure, id, s, big, d, zerno, if j == 6 then { late = at, rise = stats.rise } else { cut = at, pat = j > 3, rise = stats.rise })
+							if not ok2 then table.insert(rows, { k = 999, text = `999.0x  ОТКАЗ ошибка {id} {s} {if big then "вырос" else ""} ст{d} з{zerno}, обрыв или опоздал: {more}` }) else
 								for row, b in more do if not bad[row] or bad[row].k < b.k then bad[row] = b end end
 							end
 						end
 					end
 					if stats.scene then made[id] = (made[id] or 0) + 1 end
 					for row, b in bad do
-						table.insert(rows, { k = b.k, text = string.format("%5.1fx  %-34s %-9s %-20s %-5s ст%d з%d  %.2f на %.2f с  %s", b.k, row, id, s, if big then "вырос" else "", d, i % 5, if string.find(row, "ОТКАЗ") then b.v / 1000 else b.v, b.t, b.what) })
+						table.insert(rows, { k = b.k, text = string.format("%5.1fx  %-34s %-9s %-20s %-5s ст%d з%d  %.2f на %.2f с  %s", b.k, row, id, s, if big then "вырос" else "", d, zerno, if string.find(row, "ОТКАЗ") then b.v / 1000 else b.v, b.t, b.what) })
 					end
 				end
 			end
