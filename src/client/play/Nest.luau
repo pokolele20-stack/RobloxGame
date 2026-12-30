@@ -119,11 +119,18 @@ local function float(k: any, at: number, on: number, off: number, from: Vector3)
 end
 
 -- Куда лежачий кладёт ногу: подобрана под себя, у птицы вытянута вперёд, пальцы вверх (согнутое колено ушло бы сквозь дно). tight: насколько подобрана.
-local function limb(k: any, l: any, now: number, body: CFrame, tight: number): Vector3
+local function limb(k: any, l: any, now: number, body: CFrame, tight: number, off: Vector3?): Vector3
 	if k.kind == "bird" then
 		return Lie.out(k, l, now, body, V3(l.side * 0.3, 0, -1), 0.9)
 	end
 	local p = k.path(now).at * V3((0.4 + 0.6 * tight) * l.a.X, 0, k.foot.mid + tight * (l.a.Z - k.foot.mid))
+	if off then -- лежит рядом: лапу кладёт за край гнезда, а не в него
+		local d = V3(p.X - off.X, 0, p.Z - off.Z)
+		local far = RIM + 0.5 * k.foot.r + 0.3
+		if d.Magnitude < far then
+			p = off + (if d.Magnitude > 0.1 then d.Unit else V3(l.side, 0, 0)) * far
+		end
+	end
 	return V3(p.X, k:top(p.X, p.Z) + 0.05, p.Z)
 end
 
@@ -268,7 +275,7 @@ end
 
 -- Как спит: поза головы и хвоста, пока лежит.
 local NAP: { [string]: { [string]: number } } = {
-	paw = { neck = -0.85, head = 0.05, look = 1.3, curl = 1.6, whip = 2, ears = -0.5 }, -- калачиком, нос к хвосту
+	paw = { neck = -0.85, head = 0.05, look = 1.3, curl = 1.6, whip = 1.4, tail = -0.6, ears = -0.5 }, -- калачиком, нос к хвосту
 	hop = { neck = -0.12, ears = -1, tilt = 0.25 },
 	hoof = { neck = -0.28, head = -0.2, look = 0.55, ears = -0.5, tail = -0.2 },
 	heavy = { neck = -0.26, head = -0.06, ears = -0.6, look = 0.2 },
@@ -393,6 +400,8 @@ local function floater(k: any): any
 	return Bow.done(k)
 end
 
+-- Гнездо слишком низкое, чтобы по нему бить: рога, бивни и клешни уйдут в снег. Ложится сразу.
+local DIRECT: { [string]: boolean } = { spirit_stag = true, prism_mantis = true, frost_mammoth = true }
 -- Не влез. Взбил край своим способом, прилёг рядом и положил в гнездо один подбородок. Выдохи гонят солому, соломинка садится на нос: чих, и гнездо подпрыгивает.
 local function guest(k: any): any
 	local o = straw(k)
@@ -400,14 +409,14 @@ local function guest(k: any): any
 	local rim = o.c + V3(0, 0, IN + 0.9)
 	rim = V3(rim.X, k:top(rim.X, rim.Z), rim.Z)
 	local hit = t
-	if not k.air and not k.hurry then -- времени в обрез: сразу ложится
+	if not k.air and not k.hurry and not DIRECT[k.s] then -- времени в обрез: сразу ложится
 		hit = Acts.strike(k, t, rim, 0, 1.6, 0.4, if Acts.way(k) == "ram" then "paw" else nil) -- рогами в низкое гнездо не бьют: копытом
 		o.hit(hit, 0.24, 18)
 		hit += 0.3
 	end
 	local point = if k.s == "star_anomalocaris" then "nose" else "chin"
 	local chin = k:tip(point)
-	local goal = o.c + V3(0, 1.15, 0.8)
+	local goal = o.c + V3(0, if k.s == "toxic_angler" then 2.4 else 1.15, 0.8) -- у удильщика челюсть при чихе уходит вниз
 	local z = goal.Z - chin.Z * 0.9
 	if not k.air then
 		z = max(z, o.c.Z + RIM + 0.3 - (k.foot.mid + 0.75 * (k.foot.toe - k.foot.mid)))
@@ -427,7 +436,7 @@ local function guest(k: any): any
 			dive += 0.03
 		end
 		local reach = A(-dive, 0, 0) * (face - pivot) + pivot
-		far = reach.Y + low - goal.Y > 2.4
+		far = far or reach.Y + low - goal.Y > 2.4
 		if far then
 			dive = 0.38
 			reach = A(-dive, 0, 0) * (face - pivot) + pivot
@@ -442,13 +451,10 @@ local function guest(k: any): any
 		settle(k, down, flat, up, stand, function(): Vector3
 			return Vector3.zero
 		end, function(l: any, now: number, _: number, body: CFrame): Vector3?
-			return limb(k, l, now, body, 0.75)
+			return limb(k, l, now, body, 0.75, o.c)
 		end, 0)
 		k:cue(flat - 0.08, "thud", 1)
 		k:snow(flat - 0.08, V3(goal.X, 0, z), 0.3 * k.h, 1)
-	end
-	if far and not k.air then
-		k:pose(down, flat, wake, wake + 0.4, { pitch = -0.2, neck = -0.3, head = -0.2 })
 	end
 	if not far then
 		k:touch(point, down + 0.1, flat + 0.05, wake + 0.1, wake + 0.45, function(now: number): Vector3
@@ -496,17 +502,18 @@ local function ring(k: any): any
 	settle(k, down, flat, up, stand, function(): Vector3
 		return Vector3.zero
 	end, function(l: any, now: number, _: number, body: CFrame): Vector3?
-		return limb(k, l, now, body, 0.8)
+		return limb(k, l, now, body, 0.8, o.c)
 	end, 0)
 	k:cue(flat - 0.1, "thud", 1)
 	k:snow(flat - 0.1, V3(x, 0, z), 0.32 * k.h, 1.2)
 	local goal = o.c + V3(0, 1.15 + 0.045 * k.h, 0)
-	k:touch("chin", at + 0.3, flat + 0.15, wake + 0.1, wake + 0.5, function(now: number): Vector3
+	k:touch("chin", at + 0.3, flat + (if k.big then 0.4 else 0.15), wake + 0.1, wake + 0.5, function(now: number): Vector3
 		return goal - V3(0, 1.1 * o.sag(now), 0)
 	end, 1.2)
-	o.hit(flat + 0.15, 0.16, 18)
-	o.hold(flat + 0.15, flat + 0.4, wake + 0.1, wake + 0.45, 0.22)
-	k:pose(at, flat, wake, stand, { look = -dir * 0.9 * turn, curl = -0.9 * dir, whip = 1.6 * dir, tail = -0.2 })
+	local lies = flat + (if k.big then 0.4 else 0.15) -- выросший ложится дольше
+	o.hit(lies, 0.16, 18)
+	o.hold(lies, lies + 0.25, wake + 0.1, wake + 0.45, 0.22)
+	k:pose(at, flat, wake, stand, { look = -dir * 0.9 * turn, curl = -0.9 * dir, whip = 1.6 * dir, tail = -0.7 })
 	k:pose(flat, flat + 0.5, wake - 0.25, wake, { shut = 1, ears = -0.4 })
 	doze(k, o, flat + 0.4, wake - 0.2, 0.8)
 	k:cue(flat + 0.7, "purr", 0.6)
