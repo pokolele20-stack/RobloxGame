@@ -1455,7 +1455,20 @@ local function apiece(S: State, a: Pet, g: Goal, from: number): boolean
 		end
 		local his = o.acts[#o.acts]
 		local still = Reach.of(o.s, "stand", o.k)
-		for _, l in if Decor.items[t.id].fan == a.s then o.legs else {} do -- кто уже идёт через любимую сцену
+		local fan = Decor.items[t.id].fan == a.s
+		for _, act in if fan then o.acts else {} do -- у любимой вещи ждёт, пока соседи рядом закончат всё начатое
+			local thing = if act.cx >= 0 and act.b > S.t then thingAt(S.list, act.cx, act.cz) else nil
+			if thing then
+				local ax, az, aw = Walk.place(o, act.a)
+				local turf = Walk.turf(o.s, o.k, ax, az, aw, thing)
+				for _, p in trip do
+					if not Walk.mine(pose, p[1], p[2], p[3], own, turf) then
+						return false
+					end
+				end
+			end
+		end
+		for _, l in if fan then o.legs else {} do -- кто уже идёт через любимую сцену
 			for now = max(from, l.a), if l.how == "leap" then 0 else l.b, 0.25 do
 				local lx, lz, lw = along(l, now)
 				for _, p in trip do
@@ -2186,7 +2199,7 @@ local function decide(S: State, a: Pet): boolean
 			continue
 		end
 		local yaw = if hard then r(16) * pi / 8 else atan2(a.qx - x, a.qz - z)
-		if z > 94 or not home and pad(b, x, z) or not fits(F, b, x, z, yaw) or left > 4 and not roomy(F, Reach.of(a.s, "stand", a.k), x, z, yaw, nil, 0, if hard then -0.2 else -0.8) then -- там он ещё и отдохнёт: место с запасом
+		if z > 94 or not home and pad(b, x, z) or not fits(F, b, x, z, yaw) or not roomy(F, Reach.of(a.s, "stand", a.k), x, z, yaw, nil, 0, if hard then -0.2 elseif left > 4 then -0.8 else 0) then -- там он ещё и отдохнёт: место с запасом
 			continue
 		end
 		local old = false

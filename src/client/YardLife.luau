@@ -6,6 +6,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Decor = require(Shared:WaitForChild("Decor"))
 local Rules = require(Shared:WaitForChild("Yard"))
 local Walk = require(Shared:WaitForChild("Walk"))
+local Reach = require(Shared:WaitForChild("Reach"))
 local Acting = require(script.Parent.Acting)
 local Animator = require(script.Parent.Animator)
 local Beast = require(script.Parent.Beast)
@@ -1518,6 +1519,11 @@ local function plain(pet: Pet, info: Play.Info): Play.Scene
 		return { moves = moves, look = { { 0, "thing", 0.9 } } }
 	elseif long < 3.4 or not info.thing and act == "look" then -- просто осматривается; остальные дела и без вещи играет: лёг, чистится
 		local n = math.floor(info.from / 2) % 4 -- по часам: два осмотра подряд разные и у всех одинаковые
+		if n == 2 then -- в тесном углу нагнётся и заденет забор или вещь
+			local yard, at = info.yard :: any, info.spot
+			local face = at.LookVector
+			n = if yard.F and Walk.roomy(yard.F, Reach.of(pet.s, "stand", pet.track.k), at.X, at.Z, math.atan2(-face.X, -face.Z), nil, 0, -1.6) then 2 else 1
+		end
 		local name = if n == 0 then "tilt" elseif n == 1 then "look" elseif n == 2 then "yard_sniff" else "stomp" -- последний: переступает с ноги на ногу
 		return { moves = { { name = name, at = 0.3, time = min(1.6, long - 0.4), k = 0.8, dir = dir } }, look = { { 0, if n == 0 then "owner" else "", 0.8 } } }
 	end
