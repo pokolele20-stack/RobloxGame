@@ -388,7 +388,7 @@ function CATCH.heavy(k, b, f) -- хоботом или пастью, не схо
 	return z + 0.25
 end
 function CATCH.low(k, b, f) -- языком на лету
-	local hit, z = f.at + 0.75, f.at + 1.05
+	local hit, z = f.at + 0.75, f.at + 1.17
 	local r = food(k, f)
 	local spot = V3(0, 0, 0)
 	local function place(t: number): Vector3
@@ -405,14 +405,9 @@ function CATCH.low(k, b, f) -- языком на лету
 		end
 		return spot:Lerp(b:bite(), ease((t - hit) / (z - hit))), if t > z then max(0.05, 1 - (t - z) / 0.3) else 1
 	end)
-	b:rod(0.36, "FF7D9C", function(t: number): (Vector3?, Vector3?)
-		if t < hit - 0.12 or t > z then
-			return nil, nil
-		end
-		local bite = b:bite()
-		local tip = if t < hit then place(hit) else spot
-		return bite, bite:Lerp(tip, if t < hit then ease((t - hit + 0.12) / 0.12) else 1 - ease((t - hit) / (z - hit)))
-	end)
+	b:tongue(hit - 0.14, hit, z, clamp(0.05 * k.h, 0.34, 0.6), function(t: number): Vector3
+		return if t < hit then place(hit) else spot:Lerp(b:bite(), ease((t - hit) / (z - hit)))
+	end, r, f.kind == "bagel")
 	k:pose(f.at + 0.25, hit - 0.05, z, z + 0.2, { neck = 0.18, head = 0.2, jaw = -0.5 })
 	k:pose(z - 0.02, z + 0.07, z + 0.1, z + 0.35, { neck = -0.12, slide = 0.03, tail = 0.4 })
 	k:cue(hit, "peck", 0.7)

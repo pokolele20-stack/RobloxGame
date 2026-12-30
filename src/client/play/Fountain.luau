@@ -352,6 +352,7 @@ function SCENE.low(k, b)
 	k:cue(pull + 0.3, "yip", 0.7)
 	k:cue(pull + 0.8, "yip", 0.8)
 	k:look(h, "", 0)
+	k:cue(shot - 0.3, "gust", 0.25) -- набрал в щёки
 	spit(k, b, where, shot, 0.3, p, 0.9)
 	k:cue(free, "peck", 1.3)
 	Ways.start(k, free + 0.02, 1.4)
