@@ -1020,10 +1020,11 @@ local function roomy(F: Field, shape: Reach.Shape, x: number, z: number, w: numb
 	return true
 end
 Walk.roomy = roomy
--- Последнее дело, если это сцена у любимой вещи: простой она не бывает, остальные её обходят.
-local function favourite(o: Pet): any
+local LAX: { [string]: boolean } = { astral_leviathan = true, toxic_angler = true } -- этим мало где влезает полная сцена: простая лучше пустого двора
+-- Последнее дело, если это полная сцена: остальные её обходят, а у любимой вещи простой она не бывает вовсе.
+local function staged(o: Pet): any
 	local his = o.acts[#o.acts]
-	return if his and his.fan and his.trip then his else nil
+	return if his and his.trip and (his.fan or his.whole and not LAX[o.s]) then his else nil
 end
 -- Задевают ли отрезки кого-то из соседей; после них зверь стоит. at: без отрезков стоит здесь с этой секунды.
 local function meets(S: State, a: Pet, legs: { Leg }, hop: boolean?, at: { number }?): boolean
@@ -1037,8 +1038,8 @@ local function meets(S: State, a: Pet, legs: { Leg }, hop: boolean?, at: { numbe
 		if o == a or gone <= first then
 			continue
 		end
-		local dear = favourite(o)
-		if dear and dear.b > first then -- у любимой вещи ему не мешают ни пройти, ни встать
+		local dear = staged(o)
+		if dear and dear.b > first then -- его сцене не мешают ни пройти, ни встать
 			local pose = Reach.of(o.s, "stand", o.k)
 			local x0, z0, w0, _, _, l0 = Walk.place(tmp, first)
 			local free = false -- уже в его сцене: пусть выйдет
@@ -1046,8 +1047,8 @@ local function meets(S: State, a: Pet, legs: { Leg }, hop: boolean?, at: { numbe
 				free = free or clash(guise(tmp, l0), x0, z0, w0, pose, p[1], p[2], p[3])
 			end
 			for t = max(first, dear.a), if free then 0 else min(dear.b, finish(tmp) + 0.2), 0.2 do
-				local x, z, w, _, fly, l = Walk.place(tmp, t)
-				for _, p in if fly then {} else dear.trip :: { Point } do
+				local x, z, w, _, _, l = Walk.place(tmp, t)
+				for _, p in dear.trip :: { Point } do
 					if clash(guise(tmp, l), x, z, w, pose, p[1], p[2], p[3]) then
 						return true
 					end
@@ -1445,6 +1446,7 @@ local function apiece(S: State, a: Pet, g: Goal, from: number): boolean
 	local pose, t = Reach.of(a.s, "stand", a.k), g.t :: Decor.Thing
 	local own = Walk.turf(a.s, a.k, g.sx, g.sz, g.yaw or 0, t)
 	local trip = g.trip :: { Point }
+	local careful = not LAX[a.s] or Decor.items[t.id].fan == a.s
 	for _, o in S.pets do
 		if o == a or o.away then
 			continue
@@ -1455,8 +1457,7 @@ local function apiece(S: State, a: Pet, g: Goal, from: number): boolean
 		end
 		local his = o.acts[#o.acts]
 		local still = Reach.of(o.s, "stand", o.k)
-		local fan = Decor.items[t.id].fan == a.s
-		for _, act in if fan then o.acts else {} do -- у любимой вещи ждёт, пока соседи рядом закончат всё начатое
+		for _, act in if careful then o.acts else {} do -- ждёт, пока соседи рядом закончат всё начатое
 			local thing = if act.cx >= 0 and act.b > S.t then thingAt(S.list, act.cx, act.cz) else nil
 			if thing then
 				local ax, az, aw = Walk.place(o, act.a)
@@ -1468,8 +1469,8 @@ local function apiece(S: State, a: Pet, g: Goal, from: number): boolean
 				end
 			end
 		end
-		for _, l in if fan then o.legs else {} do -- кто уже идёт через любимую сцену
-			for now = max(from, l.a), if l.how == "leap" then 0 else l.b, 0.25 do
+		for _, l in if careful then o.legs else {} do -- кто уже идёт через эту сцену
+			for now = max(S.t, l.a), l.b, 0.25 do
 				local lx, lz, lw = along(l, now)
 				for _, p in trip do
 					if clash(pose, p[1], p[2], p[3], Reach.of(o.s, "walk", o.k), lx, lz, lw) then
@@ -1689,12 +1690,11 @@ end
 local function alone(S: State, g: Goal): number
 	return if g.t then S.t - (S.went[`{g.t.cx},{g.t.cz}`] or S.born) else 0
 end
-local LAX: { [string]: boolean } = { astral_leviathan = true, toxic_angler = true } -- этим мало где влезает полная сцена: простая лучше пустого двора
--- Не займёт ли место, нужное соседу для сцены у любимой вещи.
+-- Не займёт ли место, нужное соседу для начатой сцены.
 local function spoils(S: State, a: Pet, x: number, z: number, w: number, t: Decor.Thing): boolean
 	local own = Walk.turf(a.s, a.k, x, z, w, t)
 	for _, o in S.pets do
-		local dear = if o ~= a then favourite(o) else nil
+		local dear = if o ~= a then staged(o) else nil
 		local thing = if dear and dear.b > S.t then thingAt(S.list, dear.cx, dear.cz) else nil
 		if dear and thing then
 			local pose, ox, oz, ow = Reach.of(o.s, "stand", o.k), last(o)
