@@ -210,9 +210,9 @@ function Man.tow(b: Body, tube: CFrame, p: Pull): Out
 	-- Крутой поворот: клонится внутрь дуги, ноги отстают и тянутся наружу, свободная рука с наружной стороны держит равновесие. arc приходит с опозданием, поэтому тело догоняет ватрушку.
 	local free = ease((abs(arc) - 0.12) / 0.6) * (1 - p.duck) * (1 - p.fear)
 	if arc ~= 0 then
-		s.lean += V3(0, 0, -0.26 * arc)
-		s.back += V3(0.06 * abs(arc), -0.16 * arc, -0.1 * arc)
-		s.look += V3(-0.25 * arc, 0, 0.16 * arc)
+		s.lean += V3(0, 0, 0.3 * arc)
+		s.back += V3(0.06 * abs(arc), -0.16 * arc, 0.12 * arc)
+		s.look += V3(-0.25 * arc, 0, -0.26 * arc)
 		s.lf += V3(0.4 * arc, 0.12 * abs(arc), 0.1 * abs(arc))
 		s.rf += V3(-0.4 * arc, 0.12 * abs(arc), 0.1 * abs(arc))
 		local key = if arc > 0 then "lh" else "rh"

@@ -29,7 +29,7 @@ end
 export type Load = { x: number, z: number, vx: number, vz: number }
 Skid.LONG, Skid.CLOSE = 14.5, 7 -- от крюка саней до середины ватрушки; ближе не подъезжает
 -- Снег тормозит вдоль верёвки слабо, поперёк сильнее. Это доля скорости за секунду, поэтому на любой скорости саней ватрушку выносит одинаково.
-Skid.ALONG, Skid.ACROSS = 1.1, 2.5
+Skid.ALONG, Skid.ACROSS = 1.1, 2.7
 local STIFF, CALM = 700, 46 -- тянется не больше чем на 3 %
 function Skid.count(dt: number): number
 	return math.max(1, math.floor(dt * RATE + 0.5))

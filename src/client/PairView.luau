@@ -813,7 +813,7 @@ local function pose(dt: number, s: Sim.State, party: any, phase: string)
 	-- Крутой поворот: его мягко клонит наружу, он держится за сиденье двумя руками. На перегибе переваливается на другую сторону.
 	local slide = Skid.chase(sway.late, if dodge < 0.1 and phase == "ride" and not Hop.empty() then party.slide or 0 else 0, 14, dt)
 	local grip = ease(math.abs(party.turning.x) * (if dodge < 0.1 and phase == "ride" then 1 else 0))
-	local roll = clamp(Sway.step(sway, dt, s.vx, 0.03 * (1 - 0.6 * grip), 8.5, 0.26 + 0.4 * grip, -0.25 * slide), -0.75, 0.75)
+	local roll = clamp(Sway.step(sway, dt, s.vx, 0.03 * (1 - 0.6 * grip), 8.5, 0.26 + 0.4 * grip, -0.19 * slide), -0.75, 0.75)
 	local back = seat * A(0, pi, 0) * CFrame.new(0, -0.9 * dodge, 1.8 * dodge)
 	local root = CFrame.new(back.Position) * seat.Rotation * CFrame.new(-0.3 * clamp(slide, -1, 1), loose + hop + 0.06 * math.abs(slide) + Sway.float(party.drop) * 0.9, 0) * A(0, pi + facing, 0) * A(0, 0, roll * math.cos(facing))
 	local now = table.clone(at)

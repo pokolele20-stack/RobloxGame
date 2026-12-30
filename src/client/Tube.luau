@@ -277,7 +277,7 @@ end
 local function links(w: Tow, sled: CFrame, tube: CFrame)
 	local a, b = sled * HOOK, tube * TIED
 	local far = (b - a).Magnitude
-	local slack = 0.35 + 0.42 * clamp(Rules.GAP - 9 - far, 0, 12) -- провисает, когда ватрушка близко
+	local slack = 0.35 - 0.25 * w.loose.x + 0.42 * clamp(Rules.GAP - 9 - 0.5 * w.loose.x - far, 0, 12) -- провисает, когда ватрушка близко
 	local floor = Path.frame(w.at, w.x, 0).Position.Y + 0.25
 	local last = a
 	for i, link in w.rope do
@@ -366,7 +366,7 @@ function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: bo
 	local k = 1 - exp(-dt * 10)
 	local slope = (height(w, w.at + 2.5) - height(w, w.at - 2.5)) / 5
 	local r = w.load
-	local base = Path.frame(w.at, w.x, height(w, w.at) + w.h)
+	local base = Path.frame(w.at, w.x, height(w, w.at) * (1 - loose) + w.h) -- на крутом повороте сани приподняты креном, ей это ни к чему
 	local slip, face = w.vx, math.atan2(w.x - sx, gap) * (1 - ease(w.near))
 	if r then
 		-- Смотрит туда, куда её тянет верёвка. slip: насколько едет боком к этому направлению.
@@ -382,11 +382,11 @@ function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: bo
 		Skid.chase(w.arc, 0, 9, dt)
 	end
 	w.yaw += (face - w.yaw) * k
-	w.roll += (clamp(-slip * 0.0085, -0.32, 0.32) - w.roll) * k
+	w.roll += (clamp(-slip * (0.0085 - 0.0025 * loose), -0.32, 0.32) - w.roll) * k
 	w.pitch += (clamp(math.atan(slope) + w.vh * 0.012, -0.5, 0.5) + 0.12 * w.jerk - w.pitch) * k
 	w.bob += dt * clamp(w.v / 14, 0, 9)
 	local rough = 0.16 * clamp(w.v / 90, 0, 1) * abs(sin(w.bob))
-	base *= CF(0, 0.3 + rough, 0)
+	base *= CF(0, 0.3 - 0.25 * loose + 2.4 * loose * abs(sin(w.roll)) + rough, 0) -- кренится через край, а не сквозь снег
 	local tube = base * A(w.pitch, w.yaw + w.turn, w.roll + 0.03 * sin(w.bob * 1.7) * clamp(w.v / 90, 0, 1))
 	w.model:PivotTo(tube)
 	links(w, party.frame, tube * A(0, -w.turn, 0))

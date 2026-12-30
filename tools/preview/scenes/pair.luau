@@ -647,7 +647,7 @@ else
 		Con.read = function()
 			local w = s and s.drift
 			local steer = 0
-			if w and good and not w.ok and not done1[w.at] and s.d > w.at - s.v * 0.12 then steer, done1[w.at] = w.side, true
+			if w and good and not w.ok and not done1[w.at] and s.d > w.at + s.v * 0.1 then steer, done1[w.at] = w.side, true
 			elseif not w and s and s.lane ~= 0 and (s.d > t.to + 0.5 * pace or s.d < t.from - pace) then steer = -s.lane end
 			return { steer = steer, jump = false, nitro = false }
 		end
@@ -673,12 +673,12 @@ else
 		RunView.begin(false, seed, stats, nil, nil, zone, nil, nil, nil, { drive = true, id = 22, name = "Olaf", team = me.attrs.Team, sled = sled, tow = { id = 33, name = "Mika" } })
 		mine.Head.Transparency = 1
 		go(0.2) PairView.go(1)
-		for i = 1, 2000 do step() s.lead = 90 if s.d > t.from - 1.45 * pace then break end if i % 12 == 0 then task.wait() end end
+		for i = 1, 2000 do step() s.lead = 150 if s.d > t.from - 1.45 * pace then break end if i % 12 == 0 then task.wait() end end
 		local n = 0
 		while s.d < t.to + 2.3 * pace do
 			local was = s.lead
 			if n % 15 == 0 then wipe(t.to, t.to + 5 * pace) wipe(t.from - 3 * pace, t.from) end
-			step(true) n += 1 s.lead = math.max(s.lead, 60)
+			step(true) n += 1 s.lead = 150
 			if table.find(arg, "log") then
 				local party, tube = party3(), Rig.root:FindFirstChild("hill_tube2")
 				local _, py = party.frame:ToEulerAnglesYXZ()
@@ -686,7 +686,7 @@ else
 				local hook, at = party.frame * V3(0, 2.2, 6.5), tube:GetPivot().Position
 				local _, ty = tube:GetPivot():ToEulerAnglesYXZ()
 				local _, ry = Path3.frame(s.d, 0, 0):ToEulerAnglesYXZ()
-				print(string.format("LOG %d %.4f %.3f %.2f %.4f %.4f %.4f %.3f %.3f %.3f %.3f %.4f %.4f %.3f", n, s.t, s.d - t.from, s.v, py, cy, cr, hook.X, hook.Z, at.X, at.Z, ty, ry, party.slide))
+				print(string.format("LOG %d %.4f %.3f %.2f %.4f %.4f %.4f %.3f %.3f %.3f %.3f %.4f %.4f %.3f", n, s.t, s.d - t.from, s.v, py, cy, cr, hook.X, hook.Z, at.X, at.Z, ty, ry, party.slide) .. string.format(" %.3f %.3f %.3f %.4f", party.frame.X, party.frame.Y, party.frame.Z, select(3, party.frame:ToEulerAnglesYXZ())))
 			end
 			if n % 5 == 0 then
 				local party, tube = party3(), Rig.root:FindFirstChild("hill_tube2")

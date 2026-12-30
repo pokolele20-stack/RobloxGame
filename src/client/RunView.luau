@@ -962,7 +962,6 @@ local function react(s: Sim.State, events: { Sim.Event })
 			Sound.play("snow_out", 0.8, 0.8)
 		elseif e.kind == "drift_out" then
 			Sound.play("boost", 1.1)
-			Fx.shake(1)
 			Fx.burst(party.frame * CFrame.new(0, 1, 5), 22, { color = Soil.color(s.d), size = 3.4, life = 0.6, speed = 32, smoke = true })
 		elseif e.kind == "scrape" then
 			local side = e.value or 1

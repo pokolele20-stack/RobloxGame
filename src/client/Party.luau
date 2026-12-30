@@ -364,9 +364,9 @@ function Party.drift(self: any, dt: number, d: number, s: Sim.State?, v: number)
 	-- Снег веером из-под задка, пока сани боком.
 	self.fan = (self.fan or 0) - dt
 	if self.loud and self.amp == 1 and math.abs(self.slide) > 0.45 and self.fan <= 0 then
-		self.fan = 0.06
+		self.fan = 0.09
 		local side = -math.sign(self.slide)
-		Fx.burst(self.frame * CFrame.new(side * self.sled.size.X * 0.45, 0.3, self.sled.size.Z * 0.32) * CFrame.Angles(0.5, 0, -side * 0.95), 3, { color = Soil.color(d), size = 2.4, life = 0.5, speed = 24, spread = 24, smoke = true, gravity = 34 })
+		Fx.burst(self.frame * CFrame.new(side * self.sled.size.X * 0.45, 0.3, self.sled.size.Z * 0.32) * CFrame.Angles(0.5, 0, -side * 1.15), 2, { color = Soil.color(d), size = 1.9, life = 0.45, speed = 26, spread = 20, smoke = true, gravity = 34 })
 	end
 end
 
@@ -511,7 +511,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	end
 	local out = -math.sign(if math.abs(slide) > 0.25 then slide else vx)
 	self.carve.Enabled = not air and v > 20 and (math.abs(vx) > 22 or math.abs(slide) > 0.25)
-	self.carve.Rate = 130 * (1 - 0.92 * self.tuck) -- друг с ношей на задке: снег из-под полоза его не прячет
+	self.carve.Rate = 130 * (1 - 0.92 * self.tuck) * (1 - 0.5 * math.abs(slide)) -- друг с ношей на задке: снег из-под полоза его не прячет
 	self.edge.CFrame = self.frame * CFrame.new(out * self.sled.size.X * 0.42, 0.3, self.sled.size.Z * 0.12) * CFrame.Angles(-0.35, 0, -out * 0.85)
 	-- Прыжок бежит по упряжке волной: каждый ряд чуть позже.
 	-- tau: фаза прыжка по высоте и скорости саней. Полёт симметричный, поэтому середина там, где скорость ноль.
