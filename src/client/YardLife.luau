@@ -1237,7 +1237,7 @@ local G = 85 -- тяжесть двора, как у прыжков плана
 local REST = 0.4 -- за сколько гаснет поза оборванной сцены
 type Fly = { t: number, way: ((number) -> Acting.Place)?, spot: CFrame, vel: Vector3, set: number? } -- оборван в полёте: way: вещь на месте, летит дальше путём сцены; нет: дугой на снег. set: сел
 type Spin = { mid: Vector3, x: number, a: number, w: number, to: number, time: number } -- mid: вокруг чего, x: наклон, a: крен в миг обрыва, w: его скорость, to: ровно, time: за сколько
-type Drop = { here: boolean?, t: number, from: CFrame, fall: number, sink: number, time: number, g: number, fly: Fly?, walk: Vector3?, rise: number?, go: number?, spin: Spin? } -- spin: докручивает оборванную бочку, rise: насколько вещь, распрямляясь, поднимет его за присед, go: скорость вверх в миг обрыва, walk: по снегу, шагом, с этой скоростью начал. Иначе спуск с вещи: откуда (оси двора), скорость вверх, сколько приседает и летит
+type Drop = { here: boolean?, t: number, from: CFrame, fall: number, sink: number, time: number, g: number, fly: Fly?, walk: Vector3?, rise: number?, go: number?, spin: Spin?, land: boolean? } -- spin: докручивает оборванную бочку, rise: насколько вещь, распрямляясь, поднимет его за присед, go: скорость вверх в миг обрыва, walk: по снегу, шагом, с этой скоростью начал. Иначе спуск с вещи: откуда (оси двора), скорость вверх, сколько приседает и летит. land: только что прилетел на снег
 export type Pet = {
 	role: string, kind: string, s: string, m: string, g: string, part: Part, rig: Rig.Rig, act: Acting.State, track: Walk.Track, c: number, at: CFrame, busy: boolean, -- kind: чей день, c: секунда двора, до которой он дожил
 	extra: ((number) -> Acting.Place?)?, -- прыжок с дорожки и обратно
@@ -1692,9 +1692,12 @@ local function down(pet: Pet, must: boolean?, sprung: number?, spin: Spin?, go: 
 	local far = (d * V3(1, 0, 1)).Magnitude
 	local body = pet.track.body
 	if body.leg == 0 or from.Y < 0.25 then -- по снегу шагом, парящий плывёт
+		local roll = go or pet.go
+		local land = body.leg > 0 and roll.Y < -6 -- только что прилетел: приседает, а скорость вниз на снегу кончилась
+		roll = if body.leg > 0 then roll * V3(1, 0, 1) else roll
 		local turn = abs(Walk.wrap(yawOf(from) - yawOf(home)))
 		if far > 0.05 or turn > 0.05 or abs(d.Y) > 0.05 or pet.go.Magnitude > 0.5 then
-			pet.drop = { t = 0, from = from, fall = 0, sink = 0.15, time = max(0.6, (if body.leg == 0 then min(2.4, d.Magnitude / (body.speed * 0.6) * 1.5) else min(3.5, (far + abs(d.Y)) / (body.speed * 0.6) * 1.5)), turn * max(0.36, 0.9 / body.whirl) * 1.5), g = G, walk = go or pet.go, spin = spin }
+			pet.drop = { t = 0, from = from, fall = 0, sink = 0.15, time = max(0.6, (if body.leg == 0 then min(2.4, d.Magnitude / (body.speed * 0.6) * 1.5) else min(3.2, (far + abs(d.Y)) / (body.speed * 0.6) * 1.5)), turn * max(0.36, 0.9 / body.whirl) * 1.5), g = G, walk = roll, spin = spin, land = land }
 			pet.off, pet.turn = Vector3.zero, 0
 		end
 	elseif from.Y > 0.25 or must then
@@ -1824,7 +1827,7 @@ local function fall(pet: Pet, home: CFrame): Acting.Place?
 			local r = s.a + s.w * s.time * v * (1 - v) * (1 - v) + far * v * v * (3 - 2 * v)
 			place *= CF(s.mid) * CFrame.Angles(s.x * (1 - ease(v)), 0, 0) * CFrame.Angles(0, 0, r) * CF(-s.mid)
 		end
-		return { at = place, mood = "idle", speed = 0, tau = nil, up = 0, drag = false }
+		return { at = place, mood = "idle", speed = 0, tau = if d.land and d.t < 0.35 then 1 + d.t / 0.35 else nil, up = 0, drag = false }
 	end
 	if t > d.time + 0.35 then
 		return nil
