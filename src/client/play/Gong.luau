@@ -463,7 +463,20 @@ return {
 			local tight = k.tight == true -- пришёл сбоку, а дело короткое: бегом, два «шмыг», одна песня
 			local nose1 = if tight then 0.35 else 0.8
 			local x, z = Acts.stand(k, "nose", goal + out * 0.5, yaw, 9, 0.85)
-			local ready = Acts.walk(k, if tight then t - 0.3 else t, x, z, if tight then 2.2 else 1, if tight then 0.7 else 0.9, yaw)
+			-- Сбоку: сперва мимо столба, мордой вперёд, и только за ним поворот к диску. Домой так же.
+			local side = abs(p.X) > abs(p.Z)
+			local bend = V3(x, 0, z) * 0.72 + out * 0.42 * (V3(x, 0, z):Dot(out))
+			local begin = if tight then t - 0.3 else t
+			if side then
+				begin = k:go(begin, bend.X, bend.Z, 0.2 * yaw, if tight then 1.9 else 1.4)
+			end
+			local function leave(at: number)
+				if side then
+					at = k:go(at, bend.X, bend.Z, 0.2 * yaw, 1.4)
+				end
+				k:finish(at)
+			end
+			local ready = Acts.walk(k, begin, x, z, if tight then 2.2 else 1, if tight then 0.7 else 0.9, yaw)
 			k:touch("nose", ready - 0.25, ready, ready + nose1, ready + nose1 + 0.2, function(now: number): Vector3
 				return goal + out * (0.45 + 0.12 * sin(16 * now)) + V3(0, 0.6 * sin(3 * (now - ready)), 0)
 			end, 0.8)
@@ -538,11 +551,11 @@ return {
 			end
 			k:pose(cry - 0.2, cry + 0.1, cry + song - 0.25, cry + song + 0.05, { B = { 0, 0.1, 0 }, lift = -0.13, pitch = 0.42, hinge = -1, tail = 0.25, shut = 0.8 })
 			if not two then
-				k:finish(cry + (if tight then 1.1 else 1.65))
+				leave(cry + (if tight then 1.1 else 1.65))
 				return Bow.done(k)
 			end
 			k:pose(next - 0.1, next + 0.2, next + 0.9, next + 1.2, { B = { 0, 0.1, 0 }, lift = -0.13, pitch = 0.44, hinge = -1, tail = 0.4, shut = 0.8 })
-			k:finish(next + 1.15)
+			leave(next + 1.15)
 			return Bow.done(k)
 		end
 		local y = goal.Y - MID
