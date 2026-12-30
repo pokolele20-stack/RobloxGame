@@ -4,10 +4,10 @@
 -- Своя дорога для саней всегда прямая: x отсчитывается от её середины, а вбок её уводит src/client/Path.luau.
 local Balance = require(script.Parent.Balance)
 
--- three: дорог три, средняя идёт прямо. Пока такие ставит только сцена съёмки (tools/preview/scenes/roads.luau), Track их не раздаёт.
--- kind: heap: одну сторону завалило низко, через завал прыгают, rich: на одной стороне тесно и много монет, shut: одну сторону засыпало совсем.
+-- three: дорог три, средняя идёт прямо, на какой полосе стоишь, на ту и едешь. ask: сторона дороги с вопросом (Ask), на другой стороне монеты, посередине спокойно.
+-- kind: heap: одну сторону завалило низко, через завал прыгают, rich: на одной стороне тесно и много монет, shut: одну сторону засыпало совсем, ask: дорог три.
 -- open: спокойная сторона, туда же едет тот, кто остался посередине. sep: на сколько середины дорог уходят от прежней.
-export type Fork = { id: number, zone: number, kind: string, open: number, from: number, at: number, split: number, back: number, to: number, sep: number, three: boolean? }
+export type Fork = { id: number, zone: number, kind: string, open: number, from: number, at: number, split: number, back: number, to: number, sep: number, three: boolean?, ask: number? }
 export type Bend = { from: number, to: number, side: number, wide: number }
 -- Крутой поворот: дорога на самом деле разворачивается в сторону длинной дугой (arc) и второй такой же возвращается к прежнему направлению.
 -- lap: на столько вторая дуга начинается раньше, чем кончилась первая, поэтому прямого куска между ними нет.
@@ -19,6 +19,10 @@ local LANE = Balance.LANE
 M.KINDS = { "heap", "rich", "shut" }
 -- Секунды езды: расширение, расхождение, порознь, схождение.
 M.TIME = { 1.7, 3.3, 3.8, 4.3 }
+-- Развилка на три. Выключена, пока владелец не посмотрел пример. EACH: какая по счёту развилка на три, остальные на две.
+M.ASK = false
+M.EACH = 2
+M.TIME3, M.SEP3 = { 1.7, 4.2, 4.4, 4.6 }, 108
 M.BEND = { 7.5, 10 }
 -- Крутые повороты. Признак обязан совпасть у сервера и игроков: с ним трасса при том же зерне другая.
 M.SHARP = true
@@ -38,10 +42,12 @@ end
 function M.fork(id: number, zone: number, d: number, kind: string, open: number): Fork
 	local pace = Balance.paceAt(d)
 	local from = math.round(d / 20) * 20
-	local at = from + pace * M.TIME[1]
-	local split = pace * M.TIME[2]
-	local back = at + split + pace * M.TIME[3]
-	return { id = id, zone = zone, kind = kind, open = open, from = from, at = at, split = split, back = back, to = back + pace * M.TIME[4], sep = math.clamp(pace * 1.1, 66, 88) }
+	local ask = kind == "ask"
+	local time = if ask then M.TIME3 else M.TIME
+	local at = from + pace * time[1]
+	local split = pace * time[2]
+	local back = at + split + pace * time[3]
+	return { id = id, zone = zone, kind = kind, open = if ask then 0 else open, from = from, at = at, split = split, back = back, to = back + pace * time[4], sep = if ask then M.SEP3 else math.clamp(pace * 1.1, 66, 88), three = if ask then true else nil, ask = if ask then open else nil }
 end
 
 -- На сколько середина каждой из дорог отошла от прежней.
@@ -106,7 +112,7 @@ function M.fill(f: Fork, rand: () -> number, put: (number) -> Add)
 	local pace = Balance.paceAt(f.from)
 	local HALF, WIDE = Balance.TRACK_HALF, 6.4
 	local start = f.at + f.split + pace * 0.5
-	local calm, hard = put(f.open), put(-f.open)
+	local calm, hard = put(f.open), put(if f.ask then -f.ask else -f.open)
 	local function coins(add: Add, d: number, lane: number, count: number, arc: number?)
 		for i = 0, count - 1 do
 			add("coin", d + i * 9, lane * LANE, 1.4, 99, 2.2 + (if arc then math.sin(i / (count - 1) * math.pi) * arc else 0))
@@ -138,7 +144,7 @@ function M.fill(f: Fork, rand: () -> number, put: (number) -> Add)
 			coins(hard, at + math.abs(i) * 12, i, if i == 0 then 4 else 6)
 		end
 		hard("power", at + pace * 1.1, 0, 3.4, 99, 3, ({ "rage", "shield", "magnet" })[1 + math.floor(rand() * 3)])
-	elseif f.kind == "rich" then
+	elseif f.kind == "rich" or f.ask then
 		-- Три стены подряд, проход каждый раз на соседней полосе, и вдоль всей змейки монеты.
 		local at = if rand() < 0.5 then -1 else 1
 		local gap = pace * 1.25

@@ -12,6 +12,7 @@ local Egg3 = require(script.Parent.Egg3)
 local Foe = require(script.Parent.Foe)
 local Lesson = require(script.Parent.Lesson)
 local Fork = require(script.Parent.Fork)
+local Ask = require(script.Parent.Ask)
 
 -- revive и gift тоже ввод: спасение после поимки и полная шкала рывка в уроке. Сервер проигрывает заезд по тем же нажатиям.
 -- help: куда попал снежок пассажира (Pair): 1 в хранителя, 2 в мишень на нём, 3 в дикого зверя. 4: пассажир сам прыгнул на хранителя. 5 и 6: поймал горячее яйцо или упустил (Egg3). 7, 8: отбил глыбу вбок или точно в морду, 9: пассажира больше нет (Foe). 10: третий собрал с ватрушки столько монет, что рывок накопился быстрее (Tube).
@@ -47,7 +48,7 @@ export type State = {
 	doom: { [number]: Track.Item }, ramAt: number, ram: number?, -- что зверь из набора снесёт (для саней этого на дороге уже нет), с какой секунды бык снова готов и где его удар толкнёт сани
 	learn: { [string]: number }, learned: { [string]: number }, lesson: Lesson.Lesson?, plans: { Lesson.Plan }, scout: number, mild: boolean, -- уроки (Lesson): чего игрок не знает и сколько раз показано, что изменилось за заезд, какой идёт, какие впереди, докуда просмотрена трасса; лоза урока не тормозит
 	drift: Drift?, drifts: number, glide: boolean, -- изгиб крутого поворота и сколько из них взято вовремя; glide: полосу меняют плавно
-	way: { [number]: number }, -- какую дорогу выбрали на каждой развилке: -1 левую, 1 правую
+	way: { [number]: number }, ask: Ask.Ask?, -- какую дорогу выбрали на каждой развилке: -1 левую, 1 правую, 0 среднюю; что на дороге с вопросом, по которой едем
 	tamed: { [number]: boolean }, taken: { [number]: boolean }, near: { [number]: boolean }, chunks: { [number]: { Track.Item } },
 }
 
@@ -383,7 +384,10 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	-- Скорость вперёд.
 	local cruise = cruiseOf(s)
 	local target = cruise
-	if s.slow > 0 then
+	local drag = s.ask and Ask.drag(s.ask, s.d, s.air)
+	if drag then
+		target *= drag
+	elseif s.slow > 0 then
 		target *= 0.42
 	elseif s.nitro > 0 then
 		target *= 1.5
@@ -444,11 +448,16 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	end
 
 	-- Прыжок.
+	local jumped = false
 	if input.jump and not s.air and not s.swap and (s.race or not Hills.flying(s.d)) then
 		s.air = true
 		s.duck = 0
 		s.vy, s.spry = S.LEAP, true
 		table.insert(events, { kind = "jump" })
+		jumped = true
+	end
+	if s.ask then
+		Ask.step(s, before, jumped, events)
 	end
 	S.wake(s)
 	local floor = S.floor(s, s.d, s.x, s.y)
@@ -514,6 +523,11 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		if s.grace > 0 then
 			s.grace -= dt
 			s.lead = math.max(s.lead, S.GRACE.lead)
+		end
+		local kept = s.ask and Ask.lead(s.ask, s.d)
+		if s.ask and kept then
+			s.ask.lead += shove
+			s.lead = kept
 		end
 		if s.lead <= 0 and (hill and s.d > hill.a - 60 and s.d < hill.foot + 30 or Track.turnOver(s.seed, s.d - 60, s.d + 2 * s.v)) then
 			s.lead = 0 -- на стене, в воздухе, на крутом повороте и за две секунды до него не ловит: дождётся ровной дороги
@@ -588,6 +602,10 @@ function S.fork(s: State, before: number, events: { Event })
 			end
 		end
 		table.insert(events, { kind = "fork", value = side })
+		if f.ask == side then
+			s.ask = Ask.new(f, s.d, s.lead)
+			table.insert(events, { kind = "ask" })
+		end
 		if lane ~= s.lane then -- ту сторону засыпало: сани уходят в объезд
 			table.insert(events, { kind = "lane", value = side })
 		end
@@ -705,6 +723,9 @@ function S.help(s: State, kind: number, events: { Event })
 		if s.wild then
 			s.wild.meter = math.min(1, s.wild.meter + S.TEASE)
 		end
+	elseif kind > Ask.MARK then
+		Ask.answer(s, kind - Ask.MARK, events)
+		return
 	elseif kind == S.TOW then
 		s.energy = math.min(1, s.energy + S.FUEL)
 		table.insert(events, { kind = "tow" })
