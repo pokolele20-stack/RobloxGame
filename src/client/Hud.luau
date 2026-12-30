@@ -37,12 +37,12 @@ local Hud = {
 	training = false, -- идёт тренировка зверя: заезд, окна и круги лагеря ждут
 	snow_ = nil :: (() -> ())?, -- кнопка снежка, ставит Snow
 	world = nil :: number?, -- из какого мира был последний заезд, если его выбирали
-	-- Стрелки указателя. Внутри окна это вкладки.
+	-- Кнопки слева. tabs: чьи это окна, нажатие открывает первое. marks: о чём отметка на кнопке, если не о самих окнах.
 	SIGNS = {
 		{ id = "m_pets", tabs = { "pets", "nests", "index" }, pic = "storm_wolf.normal", color = Ui.C.red, body = Ui.C.cyan },
 		{ id = "m_up", tabs = { "upgrades", "garage", "trade" }, pic = "sled_husky", color = Ui.C.orange, body = Ui.C.blue },
 		{ id = "m_rebirth", tabs = { "rebirth" }, pic = "tuft", color = Ui.C.leaf, body = Color3.fromHex("2BC7C0") },
-		{ id = "m_today", tabs = { "quests", "gifts", "daily", "top" }, pic = "treat", color = Ui.C.pink, body = Ui.C.violet },
+		{ id = "m_today", tabs = { "m_today" }, marks = { "quests", "gifts", "daily" }, pic = "treat", color = Ui.C.pink, body = Ui.C.violet },
 		{ id = "shop", tabs = { "shop" }, pic = "potion_luck", color = Ui.C.violet, body = Ui.C.pink },
 		{ id = "settings", tabs = { "settings" }, pic = "gear", color = Ui.C.slate, body = Ui.C.blue },
 	},
@@ -488,12 +488,14 @@ end
 local function buildCamp()
 	local safe
 	camp, safe = Ui.screen("Camp", 1)
-	Ui.pic(safe, "bolt", UDim2.fromOffset(18, -4), UDim2.fromOffset(50, 50))
-	refs.speed = Ui.text(safe, "0", UDim2.fromOffset(72, -4), UDim2.fromOffset(260, 48), 44, { align = LEFT, over = true })
-	refs.rate = Ui.text(safe, "", UDim2.fromOffset(72, 6), UDim2.fromOffset(280, 34), 22, { align = LEFT, over = true, color = C.yellow })
-	Ui.sticker(safe, "coin", UDim2.fromOffset(43, 72), UDim2.fromOffset(54, 54))
-	refs.coins = Ui.text(safe, "0", UDim2.fromOffset(72, 49), UDim2.fromOffset(260, 46), 40, { align = LEFT, over = true })
-	refs.mult = Ui.text(safe, "", UDim2.fromOffset(72, 58), UDim2.fromOffset(80, 34), 22, { align = LEFT, over = true, color = C.yellow })
+	local purse = Ui.box(safe, UDim2.new(), UDim2.fromScale(1, 1))
+	refs.purse = purse
+	Ui.pic(purse, "bolt", UDim2.fromOffset(18, -4), UDim2.fromOffset(50, 50))
+	refs.speed = Ui.text(purse, "0", UDim2.fromOffset(72, -4), UDim2.fromOffset(260, 48), 44, { align = LEFT, over = true })
+	refs.rate = Ui.text(purse, "", UDim2.fromOffset(72, 6), UDim2.fromOffset(280, 34), 22, { align = LEFT, over = true, color = C.yellow })
+	Ui.sticker(purse, "coin", UDim2.fromOffset(43, 72), UDim2.fromOffset(54, 54))
+	refs.coins = Ui.text(purse, "0", UDim2.fromOffset(72, 49), UDim2.fromOffset(260, 46), 40, { align = LEFT, over = true })
+	refs.mult = Ui.text(purse, "", UDim2.fromOffset(72, 58), UDim2.fromOffset(80, 34), 22, { align = LEFT, over = true, color = C.yellow })
 	buildSignpost(safe)
 
 	local bottom = Ui.box(camp, UDim2.new(0.5, 0, 1, -20), UDim2.fromOffset(900, 110), V2(0.5, 1))
@@ -729,7 +731,8 @@ function Hud.quiet(on: boolean): boolean
 	refs.starter.frame.Visible = refs.potions.frame.Visible and refs.starter.frame:GetAttribute("On") == true
 	local data = State.data
 	local menu = data ~= nil and data.settings.g_done == true and folded("f_menu")
-	refs.post.Visible = not menu and not (on and Ui.phone()) -- на телефоне окно во весь экран: кнопка из-под него торчала углом
+	refs.post.Visible = not menu and not (on and Ui.phone()) -- на телефоне кнопки и числа слева торчали бы из-под окна
+	refs.purse.Visible = not (on and Ui.phone() and Hud.window ~= nil)
 	refs.menu.frame.Visible = not on and data ~= nil and data.settings.g_done == true
 	refs.menu.frame.Position = UDim2.fromOffset(if menu then 16 else 238, 132)
 	refs.menuArrow.Rotation = if menu then 0 else 180
@@ -781,7 +784,7 @@ local function showMarks()
 	local all = 0
 	for i, sign in Hud.SIGNS do
 		local n = 0
-		for _, tab in sign.tabs do
+		for _, tab in (sign :: any).marks or sign.tabs do
 			n += if Hud.marks[tab] then 1 else 0
 		end
 		local mark = refs["sign" .. i]
@@ -1372,7 +1375,7 @@ local toast: ImageLabel? = nil
 local later: { any }? = nil
 local function spot(f: ImageLabel): UDim2
 	if Hud.window or over:FindFirstChildWhichIsA("ImageLabel") then
-		return UDim2.new(0.5, if Hud.window then 88 else 0, 0.5, 300)
+		return UDim2.new(0.5, if Hud.window and not Ui.phone() then 88 else 0, 0.5, 300)
 	end
 	local y = taken()
 	y += if ride.Visible then 0 elseif prize and prize.Parent then 100 else 4

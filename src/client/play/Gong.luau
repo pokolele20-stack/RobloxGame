@@ -195,7 +195,7 @@ return {
 			end
 			k:raw(function(now: number, o: { [string]: Vector3 })
 				if now > a and now < a + time then
-					o.Body = V3(0, 0, 2 * pi * k.dir * ease((now - a) / time))
+					o.Body = V3(0, 0, Acts.lap(k.dir * ease((now - a) / time)))
 				end
 			end)
 			k:pose(a, a + 0.15, a + time - 0.15, a + time + 0.1, { spread = 0.4, tail = 0.5, flash = 0.6, jaw = -0.5 })

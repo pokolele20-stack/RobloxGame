@@ -224,7 +224,7 @@ local function place(id: number): (Vector3?, number)
 	for _, player in Env.players() do
 		if player.UserId == id then
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			return if root then root.Position else nil, if root then Path.START_Z - root.Position.Z else 0
+			return if root then root.Position else nil, if root then Path.near(root.Position) else 0
 		end
 	end
 	return nil, 0

@@ -6,6 +6,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Decor = require(Shared:WaitForChild("Decor"))
 local Rules = require(Shared:WaitForChild("Yard"))
 local Walk = require(Shared:WaitForChild("Walk"))
+local Reach = require(Shared:WaitForChild("Reach"))
 local Acting = require(script.Parent.Acting)
 local Animator = require(script.Parent.Animator)
 local Beast = require(script.Parent.Beast)
@@ -1303,6 +1304,35 @@ local function shut(s: string): { [string]: { turn: Vector3, live: number, depth
 	return out
 end
 
+-- На сколько ему здесь можно раскрыть крылья: у забора, возле соседа и возле высокой чужой вещи держит сложенными.
+local WING: { [string]: number } = { phoenix = 15, inferno_dragon = 13.5 } -- от середины до конца раскрытого крыла
+local function expanse(yard: any, pet: any): number
+	local reach = (WING[pet.s] or 0) * pet.track.k
+	if reach == 0 then
+		return 1
+	end
+	local at = yard.base:ToObjectSpace(pet.at)
+	local over = 0
+	local own = pet.doing and pet.doing.thing
+	for i = -2, 2 do
+		local p = at.Position + at.RightVector * reach * i / 2
+		over = max(over, abs(p.X) - Walk.SIDE, Walk.FROM - p.Z, if abs(p.X) < Walk.GATE then 0 else p.Z - Walk.TO)
+		for _, o in yard.pets do
+			if o ~= pet then
+				local d = (yard.base:PointToObjectSpace(o.at.Position) - p) * V3(1, 0, 1)
+				over = max(over, o.track.body.R + 1 - d.Magnitude)
+			end
+		end
+		for _, o in if yard.F then yard.F.boxes else {} do
+			if o.t ~= own and o.h > p.Y + 0.3 * pet.track.body.tall then -- крыло растёт от плеча: низкое под ним проходит
+				local dx, dz = max(0, abs(p.X - o.x) - o.hx), max(0, abs(p.Z - o.z) - o.hz)
+				over = max(over, 1.5 - sqrt(dx * dx + dz * dz))
+			end
+		end
+	end
+	return 1 - ease(clamp(over / 3, 0, 1))
+end
+
 -- Любой зверь, которому дали путь во дворе.
 function Life.wrap(yard: Yard, rig: Rig.Rig, track: Walk.Track): Pet
 	local act = Acting.new(yard.base * CF(0, Rules.FLOOR, 0))
@@ -1487,9 +1517,15 @@ local function plain(pet: Pet, info: Play.Info): Play.Scene
 			table.insert(moves, { name = m[1], at = m[2] + 0.2 * (seed % 4), time = m[3], k = 0.8 * (m[4] or 1), dir = m[5] or dir })
 		end
 		return { moves = moves, look = { { 0, "thing", 0.9 } } }
-	elseif long < 3.4 or not info.thing then
-		local name = if seed % 3 == 0 then "tilt" elseif seed % 3 == 1 then "look" else "yard_sniff"
-		return { moves = { { name = name, at = 0.3, time = min(1.6, long - 0.4), k = 0.8, dir = dir } }, look = { { 0, if seed % 3 == 0 then "owner" else "", 0.8 } } }
+	elseif long < 3.4 or not info.thing and act == "look" then -- просто осматривается; остальные дела и без вещи играет: лёг, чистится
+		local n = math.floor(info.from / 2) % 4 -- по часам: два осмотра подряд разные и у всех одинаковые
+		if n == 2 then -- в тесном углу нагнётся и заденет забор или вещь
+			local yard, at = info.yard :: any, info.spot
+			local face = at.LookVector
+			n = if yard.F and Walk.roomy(yard.F, Reach.of(pet.s, "stand", pet.track.k), at.X, at.Z, math.atan2(-face.X, -face.Z), nil, 0, -1.6) then 2 else 1
+		end
+		local name = if n == 0 then "tilt" elseif n == 1 then "look" elseif n == 2 then "yard_sniff" else "stomp" -- последний: переступает с ноги на ногу
+		return { moves = { { name = name, at = 0.3, time = min(1.6, long - 0.4), k = 0.8, dir = dir } }, look = { { 0, if n == 0 then "owner" else "", 0.8 } } }
 	end
 	local list = FOR[pet.kind][act] or FOR[pet.kind].any
 	local win = WIN[pet.kind][list[seed % #list + 1]]
@@ -1731,10 +1767,7 @@ local function plan(yard: Yard, pet: Pet, act: Walk.Act, info: Play.Info): Ahead
 	return q
 end
 -- Следующее дело у вещи видно из плана: строит заранее, по кусочкам.
-local function ahead(yard: Yard, pet: Pet)
-	if pet.extra then
-		return
-	end
+local function ahead(yard: Yard, pet: Pet) -- и гостю: иначе его сцена у всех началась бы позже, чем у вошедшего посередине
 	for _, act in pet.track.acts do
 		if act.a > pet.c and act.a < pet.c + AHEAD then
 			if act.cx < 0 then
@@ -2177,7 +2210,7 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 				far = max(far, ease((v.Magnitude - 0.1) / 0.3))
 			end
 		end
-		act.fling, act.wide = far, if scene and not hold then w else 0
+		act.fling, act.wide = far, if scene and not hold then w * expanse(yard, pet) else 0
 	end
 	act.moves = moves
 	if part.raw then
