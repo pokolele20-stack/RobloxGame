@@ -2100,7 +2100,7 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 	elseif not pet.drop or pet.drop.t > pet.drop.sink + pet.drop.time * 0.6 then
 		pet.floor = nil
 	end
-	act.ground, act.peak = pet.floor, if ground then (scene :: any).peak else nil
+	act.ground, act.peak, act.zone = pet.floor, if ground then (scene :: any).peak else nil, if ground then (scene :: any).zone else nil
 	pet.runs = place.mood == "run" and speed > (if pet.runs then 5.5 else 7)
 	local mood2 = if pet.runs then "run" else "idle"
 	at = act.base * at

@@ -50,6 +50,7 @@ local function alive(k: any, b: any, o: Life): (number, Vector3?) -> Vector3
 		v = V3(v.X, 0, if v.Z > 0.05 then 0.05 - 0.4 * (v.Z - 0.05) else v.Z)
 		return A(-v.Z, turn, v.X)
 	end
+	lamp = b:once(lamp)
 	k:toy("Lamp", function(t: number): (CFrame, Vector3?)
 		return if t < first then CFrame.identity else lamp(t), nil
 	end)

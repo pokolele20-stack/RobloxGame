@@ -205,7 +205,7 @@ function Acts.thing(k: any, node: string): Thing
 			lean *= exp(-7 * (if before then clamp(t - before, 0, 0.05) else 0.016))
 			before = t
 			local top = list[#list][1]
-			skin.fresh(own * (mid + V3(0, top / 2, 0)), top / 2 + wide)
+			skin.fresh(own * (mid + V3(0, top / 2, 0)), top / 2 + wide, true)
 			local far, push = 0, Vector3.zero
 			for _, v in skin.list do
 				local q = own:PointToObjectSpace(v) - mid

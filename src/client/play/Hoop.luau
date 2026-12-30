@@ -21,9 +21,7 @@ local function ring(k: any): any
 	local e = if flank then (if p.X > 0 then 1 else -1) else (if p.Z > 0 then 1 else -1)
 	local out = own:VectorToWorldSpace(if flank then V3(e, 0, 0) else V3(0, 0, e))
 	local o: any = { c = k:at(0, 0, 0), e = e, flank = flank, out = out, yaw = Kit.face(-out), at = p, leans = {}, waves = {}, spins = {}, swings = {}, passes = {}, pull = nil }
-	k.floor = function(): number
-		return 0
-	end
+	k.floor = k.flat
 	o.body = Acts.thing(k, "Body")
 	-- Качнулся в сторону dir (оси сцены) на amp радиан.
 	function o.lean(at: number, dir: Vector3, amp: number, w: number?, damp: number?)

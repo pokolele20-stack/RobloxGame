@@ -44,7 +44,7 @@ local LOOK: { [string]: any } = {
 
 local TONGUE = "FF7D9C"
 function Bits.new(k: any): any
-	local self = setmetatable({ k = k, world = k.info.pet.act.base * k.info.spot, list = {}, shots = {}, was = -1 }, Bits)
+	local self = setmetatable({ k = k, world = k.info.pet.act.base * k.info.spot, list = {}, shots = {}, was = -1, tick = 0, now = nil :: number? }, Bits)
 	k.bits = self
 	k.each = function(t: number)
 		self:step(t)
@@ -59,6 +59,25 @@ local function at(w: Where, t: number): Vector3
 	return if type(w) == "function" then (w :: any)(t) else w :: any
 end
 Bits.at = at
+-- Один ответ на кадр: сколько бы деталей ни спросили f(t) за шаг, считается она раз.
+function Bits:once(f: (number) -> ...any): (number) -> ...any
+	local when, one, two, three = -1, nil :: any, nil :: any, nil :: any
+	return function(t: number): ...any
+		if t ~= self.now then
+			return f(t)
+		elseif when ~= self.tick then
+			one, two, three = f(t)
+			when = self.tick
+		end
+		return one, two, three
+	end
+end
+-- Откуда бьёт струя, если это зависит только от секунды: каждый кусок помнит место, где вылетел.
+local steady: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+function Bits.steady(f: (number) -> Vector3): (number) -> Vector3
+	steady[f] = true
+	return f
+end
 -- Точка зверя в осях сцены, как она стоит в этот кадр.
 function Bits:tip(point: string): Vector3
 	local p = (Points[self.k.s] or {})[point]
@@ -132,14 +151,15 @@ local KINDS: { [string]: (string) -> { any } } = {
 KINDS.round = function(c) -- круг: size { поперёк, высота, поперёк }
 	return { { "tube", Vector3.one, A(0, 0, pi / 2), c } }
 end
-type Item = { kind: string, size: any, color: string, f: (number) -> (any, any), parts: { any }?, clear: number?, neon: boolean?, copy: { any }? }
+type Item = { kind: string, size: any, color: string, f: (number) -> (any, any), parts: { any }?, clear: number?, neon: boolean?, copy: { any }?, dim: Vector3 }
 function Bits:put(kind: string, size: any, color: string, f: (number) -> (any, any), clear: number?, neon: boolean?): Item
-	local item: Item = { kind = kind, size = size, color = color, f = f, clear = clear, neon = neon, parts = nil }
+	local item: Item = { kind = kind, size = size, color = color, f = f, clear = clear, neon = neon, parts = nil, dim = if type(size) == "vector" then size else V3(size, size, size) }
 	table.insert(self.list, item)
 	return item
 end
 -- Мягкое пятно света на снегу: круги друг в друге, к середине гуще. f(t): где, во сколько раз шире и как ярко (0..1). Места нет: света нет.
 function Bits:light(wide: number, color: string, f: (number) -> (Vector3?, number?, number?))
+	f = self:once(f :: any) :: any
 	for i, part in { 1, 0.84, 0.68, 0.5, 0.32 } do
 		self:put("round", V3(wide, 0.04, wide), color, function(t: number): (any, any)
 			local p, w, power = f(t)
@@ -263,7 +283,9 @@ end
 function Bits:jet(a: number, z: number, from: Where, to: Where, up: number, size: number?, color: string?, many: number?)
 	local n, d = many or 12, 0.55 * (size or 0.75)
 	local fall = sqrt(max(0.4, 8 * up / 60))
+	local keeps = steady[from] == true
 	for i = 1, n do
+		local born, mouth = nil :: number?, Vector3.zero
 		self:put("round", 1, color or if i % 4 == 0 then "C4ECFF" elseif i % 4 == 2 then "74C6F7" else "8FD6FC", function(t: number): (any, any)
 			local u = (t - a) / fall - i / n
 			local e = a + (floor(u) + i / n) * fall
@@ -271,7 +293,10 @@ function Bits:jet(a: number, z: number, from: Where, to: Where, up: number, size
 				return nil, nil
 			end
 			u %= 1
-			local p, q = at(from, e), at(to, e)
+			if not keeps or born ~= e then
+				born, mouth = e, at(from, e)
+			end
+			local p, q = mouth, at(to, e)
 			local v = min(1, u + 1.6 / n) -- куски заходят друг на друга, просветов нет
 			if u < 1 / n and e + fall / n <= z then
 				u = 0 -- хвост куска не отрывается от носика, пока не вылетел следующий
@@ -358,6 +383,8 @@ end
 function Bits:step(t: number)
 	local world: CFrame = self.world
 	self.end_ = nil
+	self.tick += 1
+	self.now = t
 	local far = (Workspace.CurrentCamera :: Camera).CFrame.Position - world.Position
 	local see = far.Magnitude < NEAR
 	for _, item in self.list do
@@ -378,9 +405,8 @@ function Bits:step(t: number)
 			continue
 		end
 		item.p, item.k = p, k
-		local base = world * (if typeof(p) == "Vector3" then CF(p) else p)
-		local size: any = if typeof(item.size) == "Vector3" then item.size else V3(item.size, item.size, item.size)
-		size *= if k == nil then 1 else k
+		local base = if type(p) == "vector" then world * CF(p) else world * p
+		local size: any = if k == nil then item.dim else item.dim * k
 		if item.copy then -- место части, как у YardDecor
 			local piece, pivot: Vector3, thing: CFrame = item.copy[1], item.copy[2], item.copy[3]
 			if not item.parts then
@@ -404,18 +430,20 @@ function Bits:step(t: number)
 			for _, d in KINDS[item.kind](item.color) do
 				local part = Make.part(whole(d, size), base, hex(d[4]), Rig.root, if item.neon then Enum.Material.Neon else nil, if d[1] == "ball" then Enum.PartType.Ball elseif d[1] == "tube" then Enum.PartType.Cylinder else nil)
 				part.CastShadow, part.Transparency = item.clear == nil and not item.neon, item.clear or 0
-				table.insert(item.parts, { part = part, d = d, was = size })
+				local rel: CFrame = d[3]
+				table.insert(item.parts, { part = part, d = d, was = size, at = if rel.Position == Vector3.zero then nil else rel.Position, turn = if rel == CFrame.identity then nil else rel.Rotation })
 			end
 		end
 		for _, q in item.parts do
 			if (q.was - size).Magnitude > 0.02 then
 				q.part.Size, q.was = whole(q.d, size), size
 			end
-			local rel: CFrame = q.d[3]
+			local place = if q.at then base * CF(q.at * size) else base
 			table.insert(Rig.moveParts, q.part)
-			table.insert(Rig.moveFrames, base * CF(rel.Position * size) * rel.Rotation)
+			table.insert(Rig.moveFrames, if q.turn then place * q.turn else place)
 		end
 	end
+	self.now = nil
 	self.k.info.pet.lick = if self.end_ then world * self.end_ else nil -- кончик языка: прибор считает его касанием
 	for _, s in self.shots do
 		if see and s[1] > self.was and s[1] <= t and t - s[1] < 0.3 then

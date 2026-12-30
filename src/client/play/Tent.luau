@@ -163,9 +163,7 @@ local function home(k: any, den: boolean): Home
 		end
 		k:cue(at + 0.1, "toss", 0.5)
 	end
-	k.floor = function(): number
-		return 0
-	end
+	k.floor = k.flat
 	return o
 end
 
