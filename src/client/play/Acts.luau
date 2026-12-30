@@ -503,7 +503,7 @@ function Acts.startle(k: any, t: number, power: number, far: number?): number
 	local yaw = s.yaw
 	local back = Acts.room(k, s[2], s[3], yaw, far or (0.8 + 0.11 * k.h) * power)
 	local p = V3(s[2], 0, s[3]) + A(0, yaw, 0) * V3(0, 0, back)
-	k:pose(t, t + 0.07, t + 0.3, t + 0.6, { ears = 0.9, neck = 0.24, head = 0.06, jaw = -0.45, flash = 0.6, arms = 0.9, spread = 1, beat = 0.6, tail = 0.7 })
+	k:pose(t, t + 0.07, t + 0.3, t + 0.6, { ears = 0.9, neck = 0.24, head = 0.06, jaw = -0.45, flash = 0.6, arms = 0.9, spread = 1, beat = 0.6, tail = if k.s == "inferno_dragon" then 0 else 0.7 }) -- драконий хвост, вздрогнув, бил в пол и отрывал лапы раньше прыжка
 	local down
 	if k.air then
 		k:wait(t)

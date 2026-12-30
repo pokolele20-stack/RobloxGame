@@ -14,6 +14,7 @@ local PIN = V3(3.183, 14.521, -0.016) -- шарнир узла руки (пра�
 local ELBOW = V3(4.75, 13.2, 0) -- рука гнётся тут: середина шва, где кончается столб
 local PALM = V3(0.45, 15.2, 0) -- середина ладони в покое
 local STAR = V3(0, 15.61, -0.016) -- звезда между ладонями
+local WRIST = V3(2.45, 14.7, -0.05) -- тонкое место между рукавом и кистью
 local SLEEVE = { Color3.fromRGB(196, 212, 236), Color3.fromRGB(77, 134, 230) } -- вязка рукавов
 local HALF, POST = 4.5, 6.7 -- просвет от оси, столб снаружи
 
@@ -110,9 +111,9 @@ local function arch(k: any): any
 					local axis = v0:Cross(v)
 					local r = if axis.Magnitude > 1e-3 then CFrame.fromAxisAngle(axis.Unit, math.acos(clamp(v0.Unit:Dot(v.Unit), -1, 1))) else CFrame.identity
 					turn = turn:Lerp(r, w)
-					local need = clamp(v.Magnitude / v0.Magnitude, 0.6, 1.3) -- ладонь растёт чуть-чуть, дальше тянется рукав
+					local need = clamp(v.Magnitude / v0.Magnitude, 0.82, 1.3) -- ладонь растёт чуть-чуть, дальше тянется рукав
 					size += (need - size) * w
-					base = base:Lerp(elbow + v.Unit * clamp(v.Magnitude - need * v0.Magnitude, 0, 6), w)
+					base = base:Lerp(elbow + v.Unit * clamp(v.Magnitude - need * v0.Magnitude, -0.9, 6), w)
 				end
 			end
 			if push.Magnitude > 1e-3 then
@@ -155,7 +156,7 @@ local function arch(k: any): any
 			local elbow = ELBOW * V3(s, 1, 1)
 			local bent = arm and (arm.turn.LookVector:Dot(Vector3.zAxis) > -0.999 or arm.turn.UpVector.Y < 0.999 or (arm.base - elbow).Magnitude > 0.05)
 			if bent and not ribs[i][1] then
-				for n = 1, 8 do
+				for n = 1, 9 do
 					ribs[i][n] = Make.part(Vector3.one, CFrame.identity, SLEEVE[i], Rig.root)
 					Instance.new("SpecialMesh", ribs[i][n]).MeshType = Enum.MeshType.Sphere
 				end
@@ -164,11 +165,18 @@ local function arch(k: any): any
 				continue
 			end
 			local far = arm.base - elbow
+			if far:Dot(arm.turn * (PIN * V3(s, 1, 1) - elbow)) < 0 then -- рука короче: ушла в рукав, тянуть нечего
+				far = Vector3.zero
+			end
 			local n0 = math.ceil(far.Magnitude / 0.75) + 1
 			for n, p in ribs[i] do
-				if bent and n <= n0 then
+				if bent and n == 9 then
+					local r = 0.95 * arm.size
+					p.Size = V3(1.5 * r, 2 * r, 2 * r)
+					p.CFrame = own * CF((arm.base + arm.turn * ((WRIST - ELBOW) * V3(s, 1, 1) * arm.size)) * wide) * arm.turn
+				elseif bent and n <= min(n0, 8) then
 					local at = elbow + far * (if n0 > 1 then (n - 1) / (n0 - 1) else 0)
-					local r = 1.12 + (arm.size - 1) * 0.9 * (n / n0)
+					local r = 1.12 + max(0, arm.size - 1) * 0.9 * (n / n0)
 					local ball = n == 1
 					p.Size = V3(2 * r, if ball then 2 * r else 1.5, 2 * r)
 					p.CFrame = own * CF(at * wide) * (if far.Magnitude > 0.05 then CFrame.lookAt(Vector3.zero, far) * CFrame.Angles(pi / 2, 0, 0) else CFrame.identity)
