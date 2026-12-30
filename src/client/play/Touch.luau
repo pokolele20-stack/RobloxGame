@@ -36,12 +36,23 @@ local function hull(s: string): { [string]: { Vector3 } }
 	return own
 end
 export type Skin = { list: { Vector3 }, fresh: (around: Vector3?, r: number?) -> () }
-function Touch.skin(k: any, skip: string?, only: string?): Skin
+function Touch.skin(k: any, skip: string?, only: string?, gap: number?): Skin -- gap: у великана точки редки, мяч проваливается между ними: пары дальше gap получают середину
 	local rig, info = k.rig, k.info
 	local bones = {}
 	for bone, list in hull(k.s) do
 		if not (skip and string.find(bone, skip)) and (not only or string.find(bone, only)) and rig.index[bone] then
-			table.insert(bones, { rig.nodes[rig.index[bone]], list })
+			local more = list
+			if gap then
+				more = table.clone(list)
+				for i = 1, #list do
+					for j = i + 1, #list do
+						if (list[i] - list[j]).Magnitude * rig.scale > gap then
+							table.insert(more, (list[i] + list[j]) / 2)
+						end
+					end
+				end
+			end
+			table.insert(bones, { rig.nodes[rig.index[bone]], more })
 		end
 	end
 	local out: { Vector3 }, was: CFrame? = {}, nil

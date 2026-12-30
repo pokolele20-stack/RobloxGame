@@ -507,7 +507,7 @@ function Acts.startle(k: any, t: number, power: number, far: number?): number
 	local yaw = s.yaw
 	local back = Acts.room(k, s[2], s[3], yaw, far or (0.8 + 0.11 * k.h) * power)
 	local p = V3(s[2], 0, s[3]) + A(0, yaw, 0) * V3(0, 0, back)
-	k:pose(t, t + 0.07, t + 0.3, t + 0.6, { ears = 0.9, neck = 0.24, head = 0.06, jaw = -0.45, flash = 0.6, arms = 0.9, spread = 1, beat = 0.6, tail = 0.7 })
+	k:pose(t, t + 0.07, t + 0.3, t + 0.6, { ears = 0.9, neck = 0.24, head = 0.06, jaw = -0.45, flash = 0.6, arms = 0.9, spread = 1, beat = 0.6, tail = if k.s == "inferno_dragon" then 0 else 0.7 }) -- драконий хвост, вздрогнув, бил в пол и отрывал лапы раньше прыжка
 	local down
 	if k.air then
 		k:wait(t)
@@ -524,6 +524,13 @@ function Acts.startle(k: any, t: number, power: number, far: number?): number
 	end
 	k:pose(down - 0.05, down + 0.1, down + 0.3, down + 0.6, { lift = -0.05, slide = 0.03, neck = 0.1 })
 	return down
+end
+-- Вещь подаёт голос первой (Bow, k.hint). at: оси вещи. move(s, узел): как она качнулась, s гаснет от размаха 1. clump: на неё упал ком снега.
+function Acts.call(k: any, at: Vector3, kind: string, count: number, move: (number, string) -> (CFrame?, Vector3?), clump: boolean?)
+	k.hint = { once = true, cue = "voice", power = 0.35, at = k.thing * at, kind = kind, count = count, clump = clump, move = function(u: number, node: string): (CFrame, Vector3?)
+		local cf, size = move(sin(17 * u) * (1 - u) ^ 2, node)
+		return cf or CFrame.identity, size
+	end }
 end
 -- Ветер в морду: шерсть, уши, хвост назад, глаза закрыты, упёрся.
 function Acts.blown(k: any, a: number, b: number, power: number)
@@ -552,10 +559,14 @@ end
 function Acts.sneeze(k: any, t: number, power: number, lies: boolean?): number -- lies: чихает лёжа, корпус на месте
 	local hit = t + 0.85
 	local j = if lies then 0 elseif k.kind == "hoof" then 0.4 else 0.85 -- на тонких прямых ногах корпусу некуда нырять
+	local huge = k.air and k.big -- парящего великана чих подбрасывает плавно: от рывка вниз хвост хлещет по снегу
+	if huge then
+		k:pose(t, hit - 0.05, hit + 0.35, hit + 1.3, { lift = 0.1 })
+	end
 	k:pose(t, t + 0.18, t + 0.24, t + 0.38, { neck = 0.14, head = 0.1, shut = 0.6, ears = 0.3, jaw = -0.12 })
 	k:pose(t + 0.32, t + 0.5, t + 0.54, t + 0.64, { neck = 0.22, head = 0.16, shut = 0.8, ears = 0.4, jaw = -0.25, pitch = 0.03 })
-	k:pose(t + 0.56, hit - 0.08, hit - 0.03, hit + 0.02, { neck = 0.36, head = 0.24, shut = 1, ears = 0.6, jaw = -0.5, pitch = 0.12 * j, slide = 0.06 * j, lift = 0.02 * j, chest = 0.06 })
-	k:pose(hit - 0.05, hit + 0.06, hit + 0.12, hit + 0.42, { neck = -0.34, head = -0.3, shut = 1, ears = -1, jaw = -0.6, pitch = -0.14 * j, slide = -0.05 * j, lift = -0.08 * j, tail = 0.8, chest = -0.08, spread = 0.7, arms = 0.6 })
+	k:pose(t + 0.56, hit - 0.08, hit - 0.03, hit + 0.02, { neck = 0.36, head = 0.24, shut = 1, ears = 0.6, jaw = -0.5, pitch = if huge then 0.05 else 0.12 * j, slide = if huge then -0.08 else 0.06 * j, lift = if huge then 0 else 0.02 * j, chest = 0.06 })
+	k:pose(hit - 0.05, hit + 0.06, hit + 0.12, hit + 0.42, { neck = -0.34, head = -0.3, shut = 1, ears = -1, jaw = -0.6, pitch = -0.14 * j, slide = if huge then -0.13 else -0.05 * j, lift = if huge then 0 else -0.08 * j, tail = if huge then 0.35 else 0.8, chest = -0.08, spread = 0.7, arms = 0.6 })
 	k:cue(hit, "sneeze", power)
 	return hit
 end
@@ -696,7 +707,7 @@ function Acts.stomp(k: any, t: number, power: number): number
 	k:snow(at, V3(s[2], 0.1, s[3] + k.foot.mid), 2 + power, power)
 	return at
 end
-function Acts.trio(k: any, goal: Vector3, yaw: number, top: number, how: string?, loud: boolean, on: (number, number, number) -> (), same: boolean?): number
+function Acts.trio(k: any, goal: Vector3, yaw: number, top: number, how: string?, loud: boolean, on: (number, number, number) -> (), same: boolean?, two: boolean?): number -- two: дело короткое, а зверю далеко: два тычка вместо трёх
 	local hit
 	if loud then
 		hit = Acts.stomp(k, 0.1, 0.3)
@@ -713,7 +724,7 @@ function Acts.trio(k: any, goal: Vector3, yaw: number, top: number, how: string?
 	end
 	on(1, hit, 0.2)
 	k:pose(hit + 0.05, hit + 0.2, hit + 0.3, hit + 0.45, { tilt = 0.25 * k.dir, ears = 0.7, tail = 0.4 }) -- ого
-	for i = 2, 3 do
+	for i = if two then 3 else 2, 3 do
 		local power = if i == 2 then 0.55 else 1
 		hit = if loud then Acts.stomp(k, hit + 0.35, power) else (Acts.strike(k, hit + (if i == 2 then 0.2 else 0.3), goal, yaw, top, power, how))
 		on(i, hit, power)

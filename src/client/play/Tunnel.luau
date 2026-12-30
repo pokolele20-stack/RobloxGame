@@ -714,6 +714,9 @@ end
 
 return {
 	tunnel = Bow.hurry(function(k: any): any
+		Acts.call(k, V3(0, 6.6, 0), "snow", 6, function(s: number, node: string): (CFrame?, Vector3?) -- ком снега на спину трубе
+			return nil, if node == "Body" then V3(1 + 0.03 * s, 1 - 0.05 * s, 1) else nil
+		end, true)
 		local kind = k.kind
 		local p = k.thing:Inverse() * Vector3.zero
 		local front = abs(p.Z) > abs(p.X) -- пришёл к концу

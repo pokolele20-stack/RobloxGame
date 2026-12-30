@@ -422,6 +422,9 @@ end
 
 return {
 	leaves = Bow.hurry(function(k: any): any
+		Acts.call(k, V3(0, 4, 0), "leaf", 9, function(s: number, node: string): (CFrame?, Vector3?) -- ветер поворошил листья
+			return nil, if node == "Body" then V3(1 + 0.05 * s, 1 - 0.08 * s, 1 + 0.05 * s) else nil
+		end)
 		local kind = k.kind
 		if k.fan then
 			return wheel(k)

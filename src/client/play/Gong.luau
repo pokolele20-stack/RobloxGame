@@ -11,6 +11,9 @@ local PIN, MID, THICK = 7.5, 4.4, 0.55
 
 return {
 	gong = Bow.hurry(function(k: any): any
+		Acts.call(k, V3(0, 8.8, 0), "snow", 6, function(s: number, node: string): (CFrame?, Vector3?) -- ком снега на раму: диск качнулся
+			return if node == "Gong" then A(0.07 * s, 0, 0) else nil, nil
+		end, true)
 		local own = k.thing
 		local p = own:PointToObjectSpace(Vector3.zero)
 		-- К лицу или к спине, что ближе. Место перед диском: зверь обходит раму, если стоял сбоку.

@@ -4,7 +4,7 @@ local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
 local Acts = require(script.Parent.Acts)
 local Touch = require(script.Parent.Touch)
-local CF, V3 = CFrame.new, Vector3.new
+local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
 local pi, min, max, sin, cos, abs, clamp = math.pi, math.min, math.max, math.sin, math.cos, math.abs, math.clamp
 local ease, hill = Kit.ease, Kit.hill
 local LONG, R = 7.4, 1.27 -- от оси до шапки и радиус меха
@@ -782,6 +782,9 @@ end
 
 return {
 	post = Bow.hurry(function(k: any): any
+		Acts.call(k, V3(0, 9.5, 0), "snow", 6, function(s: number, node: string): (CFrame?, Vector3?) -- ком снега на шапку
+			return if node == "Hat" then A(0.07 * s, 0, 0.09 * s) else nil, nil
+		end, true)
 		local kind, s = k.kind, k.s
 		local scene
 		if s == "void_tarasque" or k.big and (kind == "paw" or kind == "hoof" or kind == "heavy" or kind == "low" or kind == "hand" or kind == "fly") then

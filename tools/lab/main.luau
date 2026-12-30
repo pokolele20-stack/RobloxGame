@@ -272,6 +272,9 @@ local function measure(id, s, big, side, seed, opt)
 		local tau = rig.anim.tau
 		local flying = tau ~= nil and tau > 0 and tau < 1
 		stats.high = math.max(stats.high, at.Position.Y - FLOOR)
+		for _, q in { at.Position, rig:node("Body").Position } do -- NaN сравнения проходят молча: ловится только сам с собой
+			if q ~= q or q.X ~= q.X or q.Y ~= q.Y or q.Z ~= q.Z then note("ОТКАЗ поза сломана (NaN)", 99000, 2, t, "") end
+		end
 		-- Лапы: зазор, юз, под снегом.
 		local on, all, box = 0, 99, nil
 		for _, q in legs do

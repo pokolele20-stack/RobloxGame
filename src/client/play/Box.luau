@@ -3,6 +3,7 @@
 local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
 local Touch = require(script.Parent.Touch)
+local Acts = require(script.Parent.Acts)
 local Walk = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Walk"))
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
 local pi, min, max, sin, cos, abs, clamp, sqrt = math.pi, math.min, math.max, math.sin, math.cos, math.abs, math.clamp, math.sqrt
@@ -610,6 +611,9 @@ end
 
 return {
 	box = Bow.hurry(function(k: any): any
+		Acts.call(k, V3(0, 5, 0), "spark", 5, function(s: number, node: string): (CFrame?, Vector3?) -- внутри кто-то поскрёбся: крышка подпрыгнула
+			return if node == "Lid" then A(0.2 * abs(s), 0, 0) else nil, nil
+		end)
 		local kind = k.kind
 		if k.fan and kind == "paw" and not k.big then
 			return cat(k)

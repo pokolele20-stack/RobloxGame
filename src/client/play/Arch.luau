@@ -7,13 +7,14 @@ local Bow = require(script.Parent.Bow)
 local Kit = require(script.Parent.Kit)
 local Acts = require(script.Parent.Acts)
 local Touch = require(script.Parent.Touch)
-local CF, V3 = CFrame.new, Vector3.new
+local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
 local pi, min, max, sin, cos, abs, clamp, exp, sqrt, floor = math.pi, math.min, math.max, math.sin, math.cos, math.abs, math.clamp, math.exp, math.sqrt, math.floor
 local ease, hill = Kit.ease, Kit.hill
 local PIN = V3(3.183, 14.521, -0.016) -- шарнир узла руки (правая, у левой x с минусом)
 local ELBOW = V3(4.75, 13.2, 0) -- рука гнётся тут: середина шва, где кончается столб
 local PALM = V3(0.45, 15.2, 0) -- середина ладони в покое
 local STAR = V3(0, 15.61, -0.016) -- звезда между ладонями
+local WRIST = V3(2.45, 14.7, -0.05) -- тонкое место между рукавом и кистью
 local SLEEVE = { Color3.fromRGB(196, 212, 236), Color3.fromRGB(77, 134, 230) } -- вязка рукавов
 local HALF, POST = 4.5, 6.7 -- просвет от оси, столб снаружи
 
@@ -110,9 +111,9 @@ local function arch(k: any): any
 					local axis = v0:Cross(v)
 					local r = if axis.Magnitude > 1e-3 then CFrame.fromAxisAngle(axis.Unit, math.acos(clamp(v0.Unit:Dot(v.Unit), -1, 1))) else CFrame.identity
 					turn = turn:Lerp(r, w)
-					local need = clamp(v.Magnitude / v0.Magnitude, 0.6, 1.3) -- ладонь растёт чуть-чуть, дальше тянется рукав
+					local need = clamp(v.Magnitude / v0.Magnitude, 0.82, 1.3) -- ладонь растёт чуть-чуть, дальше тянется рукав
 					size += (need - size) * w
-					base = base:Lerp(elbow + v.Unit * clamp(v.Magnitude - need * v0.Magnitude, 0, 6), w)
+					base = base:Lerp(elbow + v.Unit * clamp(v.Magnitude - need * v0.Magnitude, -0.9, 6), w)
 				end
 			end
 			if push.Magnitude > 1e-3 then
@@ -155,7 +156,7 @@ local function arch(k: any): any
 			local elbow = ELBOW * V3(s, 1, 1)
 			local bent = arm and (arm.turn.LookVector:Dot(Vector3.zAxis) > -0.999 or arm.turn.UpVector.Y < 0.999 or (arm.base - elbow).Magnitude > 0.05)
 			if bent and not ribs[i][1] then
-				for n = 1, 8 do
+				for n = 1, 9 do
 					ribs[i][n] = Make.part(Vector3.one, CFrame.identity, SLEEVE[i], Rig.root)
 					Instance.new("SpecialMesh", ribs[i][n]).MeshType = Enum.MeshType.Sphere
 				end
@@ -164,11 +165,18 @@ local function arch(k: any): any
 				continue
 			end
 			local far = arm.base - elbow
+			if far:Dot(arm.turn * (PIN * V3(s, 1, 1) - elbow)) < 0 then -- рука короче: ушла в рукав, тянуть нечего
+				far = Vector3.zero
+			end
 			local n0 = math.ceil(far.Magnitude / 0.75) + 1
 			for n, p in ribs[i] do
-				if bent and n <= n0 then
+				if bent and n == 9 then
+					local r = 0.95 * arm.size
+					p.Size = V3(1.5 * r, 2 * r, 2 * r)
+					p.CFrame = own * CF((arm.base + arm.turn * ((WRIST - ELBOW) * V3(s, 1, 1) * arm.size)) * wide) * arm.turn
+				elseif bent and n <= min(n0, 8) then
 					local at = elbow + far * (if n0 > 1 then (n - 1) / (n0 - 1) else 0)
-					local r = 1.12 + (arm.size - 1) * 0.9 * (n / n0)
+					local r = 1.12 + max(0, arm.size - 1) * 0.9 * (n / n0)
 					local ball = n == 1
 					p.Size = V3(2 * r, if ball then 2 * r else 1.5, 2 * r)
 					p.CFrame = own * CF(at * wide) * (if far.Magnitude > 0.05 then CFrame.lookAt(Vector3.zero, far) * CFrame.Angles(pi / 2, 0, 0) else CFrame.identity)
@@ -682,7 +690,13 @@ local function knock(k: any, far: boolean?): any?
 	k:snow(fall + 0.05, V3(crown.X, 0.1, crown.Z), 2, 0.8)
 	k:pose(fall - 0.02, fall + 0.08, out - 0.1, out + 0.08, { neck = if k.air then -0.2 else -0.35, lift = if k.air then 0 else -0.08, ears = -1, shut = 1, tail = -0.4 }) -- плюх
 	local shake = out - 0.08 -- вынырнул и отряхивается
-	local calm = max(shake + 0.8, k.full - 0.95)
+	if k.air and s.y < 0.4 then -- отряхивается на весу: хвост и крылья не гребут снег
+		k:wait(fall + 0.1)
+		k:glide(out + 0.1, s[2], 0.4 + (if k.s == "frost_narwhal" then 0.28 else 0.12) * h, s[3], o.yaw)
+	end
+	local at = k:last()
+	local way = V3(at[2], 0, at[3]).Magnitude / (k.body.speed * 0.6) * 1.25 -- домой успевает до конца дела
+	local calm = max(shake + 0.8, k.full - max(0.95, way + 0.25))
 	k:curve(shake, calm, "roll", function(now: number): number
 		return 0.13 * sin(27 * (now - shake)) * hill(now, shake, shake + 0.12, calm - 0.35, calm)
 	end)
@@ -718,10 +732,13 @@ end
 
 return {
 	arch = Bow.hurry(function(k: any): any
+		Acts.call(k, V3(1.5, 17.8, 0), "snow", 6, function(s: number, node: string): (CFrame?, Vector3?) -- ком снега на пальцы
+			return if node == "Body" then A(0.012 * s, 0, 0) else nil, nil
+		end, true)
 		Acts.aloft(k)
 		local o = arch(k)
 		if o.flank then
-			return knock(k) or party(k)
+			return knock(k, k.big and k.s == "void_tarasque") or party(k)
 		end
 		local kind = k.kind
 		local crown = k.body.tall
