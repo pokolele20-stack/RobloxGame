@@ -340,7 +340,7 @@ local function roost(k: any, o: any, t: number): number
 	k:cue(on, "thud", 0.5)
 	o.body.press(on, on + 0.1, if k.big then 0.12 else 0.06, 0.05)
 	Touch.burst(k, on, top, "fluff", 8, 1.2)
-	local tries = (if Lanes.brief(k) then 1 else 2) + math.floor(k.extra / 0.95)
+	local tries = 2 + math.floor(k.extra / 0.95)
 	local first = on + 0.5
 	local calm = first + 0.95 * tries
 	local off = calm + 0.75
@@ -408,7 +408,7 @@ local function nuzzle(k: any, o: any, t: number, side: number): number
 	if k.big then -- голова тяжелее скамейки: бух, она сплющилась и машет лапами. Поднял, осмотрел с одного бока, и ещё раз
 		local first = a + 0.45 + 0.03 * k.h
 		local left = k.full - Lanes.REST - 0.9 - first -- на всё дело: стоять после него нечего
-		local n = max(if Lanes.brief(k) then 1 else 2, math.floor(left / 1.8))
+		local n = max(2, math.floor(left / 1.8))
 		local each = clamp(left / n, 1.7, 2.3)
 		local down, bow, push = -0.05, -0.06, 0
 		local horns, chin, low = 0.22, 0.05, 0
@@ -683,7 +683,6 @@ end
 return {
 	bench = Bow.hurry(Lanes.fit(function(k: any): any
 		local o = sofa(k)
-		local fan = k.fan and k.s == "celestial_qilin" and not Lanes.brief(k, 8.5)
 		local c = k:at(0, 0, 0) * V3(1, 0, 1)
 		local f, r = k.thing.LookVector, k.thing.RightVector
 		local front, right = f:Dot(-c.Unit), r:Dot(-c.Unit)
@@ -694,15 +693,10 @@ return {
 		end
 		local p, yaw = seat(k, behind)
 		local room = front > 0.5 and Kit.free(k.info, p.X, p.Z, yaw) and Kit.free(k.info, p.X * 0.5, p.Z * 0.5, yaw * 0.5)
-		if Lanes.brief(k) and not k.air and takes(k, p.Magnitude, yaw, 1) > 1.9 then -- неповоротливому не успеть сесть и вернуться: трётся щекой
-			room = false
-		end
 		local place, turned, stand, pace = nil :: Vector3?, 0, p, 1
 		if k.big then -- большому парящему на неё не сесть: хвост уходит в снег. Дуют, а остальные садятся с любой стороны
 			room = false
-			if Lanes.brief(k) then -- развернуться, сесть и вернуться не успеть: бухает головой с того места, где стоит
-				place = nil
-			elseif not k.air and not fan then
+			if not k.air and not (k.fan and k.s == "celestial_qilin") then
 				local _, _, _, under = Touch.perch(k, BIG, 1e9)
 				place, turned, stand, pace = throne(k, under, 0.12)
 			elseif not k.air then
@@ -710,10 +704,10 @@ return {
 			end
 		end
 		local stop
-		if fan and not k.big then
+		if k.fan and k.s == "celestial_qilin" and not k.big then
 			stop = beside(k, o)
 		end
-		if room and not stop and fan then
+		if room and not stop and k.fan and k.s == "celestial_qilin" then
 			stop = qilin(k, o, p, yaw)
 		elseif not stop then
 			local t = min(0.3, k:notice(true) * 0.35)
