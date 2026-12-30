@@ -462,6 +462,16 @@ local function shell(k: any, o: any, l: Lane): number
 		end
 		p.at += V3(0, 0.2 * k.h * hill(now, go - 0.36, go - 0.06, go + 0.02, go + 0.25), 0)
 	end
+	local leave = k.leave
+	k.leave = function()
+		if leave then
+			leave()
+		end
+		local raw = k.info.pet.rest and k.info.pet.rest.raw
+		if raw and raw.Body then -- оборвали в кувырке: до лап ближней дорогой и носом кверху, а не целый оборот назад
+			raw.Body = V3((raw.Body.X + 0.9) % (2 * pi) - 0.9, raw.Body.Y, raw.Body.Z)
+		end
+	end
 	o.shove(bump, l.d * 0.3)
 	k:cue(bump, "peck", 0.7)
 	dizzy(k, bump + 0.5, 1)
