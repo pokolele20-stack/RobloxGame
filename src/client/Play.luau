@@ -59,7 +59,7 @@ end
 -- Сцены вещей: src/client/play, по файлу на вещь или группу. Файл возвращает { вещь = function(k) }, k собирает Kit.
 -- Функция возвращает k:done() или nil, если этому зверю тут нечего играть.
 local SCENES: { [string]: (any) -> Scene? } = {}
-for _, file in { script.Parent.play.Drum } :: { any } do
+for _, file in { script.Parent.play.Drum, script.Parent.play.Slide, script.Parent.play.Post, script.Parent.play.Box, script.Parent.play.Roll, script.Parent.play.Gong, script.Parent.play.Puffer, script.Parent.play.Slip, script.Parent.play.Carpet, script.Parent.play.Tile, script.Parent.play.Bench } :: { any } do
 	for id, build in require(file) :: any do
 		SCENES[id] = build
 	end
@@ -74,7 +74,7 @@ function Play.act(info: Info): Scene?
 	local ok, scene = pcall(build, k)
 	local spare = info.long - (k.ended or info.long) - 0.15
 	if ok and scene and spare > 0.3 then -- сцена короче дела: начинает позже, а не стоит после конца
-		ok, scene = pcall(build, Kit.new(info, math.min(spare, 1.6)))
+		ok, scene = pcall(build, Kit.new(info, math.min(spare, 0.8)))
 	end
 	if not ok then
 		warn(`Play {(info.thing :: any).id} {info.pet.s}: {scene}`)

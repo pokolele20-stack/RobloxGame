@@ -1022,6 +1022,24 @@ local function approach(F: Field, b: Body, o: Box, a: number, need: number, act:
 	return nil
 end
 
+-- С каких сторон подходить к вещи: сперва прямо, потом наискось. У горки только со стороны языка: съехав, он уже почти дома и не обходит её.
+-- Вторым списком прямые стороны: у них можно встать и с краю.
+function Walk.sides(t: Decor.Thing, side: number): ({ number }, { number })
+	local list: { number }, flat: { number } = {}, {}
+	if Decor.items[t.id].front then
+		local a, s = wrap(t.r * pi / 2 + pi), if side % 2 == 0 then 1 else -1 -- a: куда вещь смотрит
+		flat[1] = a
+		for _, turn in if side < 2 then { s, -s, 0, 2 * s, -2 * s } else { 2 * s, s, 0, -s, -2 * s } do
+			table.insert(list, a + turn * pi / 4)
+		end
+	else
+		for i = 0, 7 do
+			table.insert(list, ((side + i) % 4 + (if i < 4 then 0 else 0.5)) * pi / 2)
+		end
+		table.move(list, 1, 4, 1, flat)
+	end
+	return list, flat
+end
 function Walk.new(list: { Decor.Thing }, seed: number, t: number): State
 	local r = Walk.rng(seed)
 	return { F = Walk.field(Walk.boxes(list)), list = list, pets = {}, r = r, t = t, meetAt = t + 14 + r() * 10, meet = nil, fresh = nil, eager = nil, stat = {}, crowded = {} }
@@ -1309,8 +1327,11 @@ local function choices(S: State, a: Pet, need: number, cost: { number }): { Goal
 			end
 		else
 			local side = if r() < 0.25 then r(4) - 1 else floor(atan2(a.qx - o.x, a.qz - o.z) / (pi / 2) + 0.5) % 4 -- чаще с той стороны, откуда идёт
-			for i = 0, 15 do -- сперва прямо к стороне, потом наискось, потом к краю стороны
-				local way, slide = ((side + i) % 4 + (if i < 4 or i > 7 then 0 else 0.5)) * pi / 2, if i > 7 then (if i < 12 then 0.9 else -0.9) else nil
+			local turns, flat = Walk.sides(t, side)
+			for i = 1, #turns + 2 * #flat do -- последними края прямых сторон
+				local n = i - #turns
+				local way = turns[i] or flat[(n - 1) % #flat + 1]
+				local slide = if n < 1 then nil elseif n <= #flat then 0.9 else -0.9
 				-- На ходу голова качается: где есть место, встаёт чуть дальше
 				local g = approach(F, b, o, way, need, act, 0.5, slide) or approach(F, b, o, way, need, act, 0.35, slide)
 				if g and cost[g.k] < math.huge then
@@ -1519,7 +1540,7 @@ local function decide(S: State, a: Pet): boolean
 		local t = g.t :: Decor.Thing
 		table.insert(a.last, 1, `{t.cx},{t.cz}`)
 		a.last[4] = nil
-		doing(S, a, g.act, if home then 4 + r() * 2 elseif Decor.items[t.id].fan == a.s then 7 + r() * 4 else 4 + r() * 2.6, g.lx, g.lz, t)
+		doing(S, a, g.act, if home then 4 + r() * 2 elseif Decor.items[t.id].fan == a.s then 7 + r() * 4 else max(Decor.items[t.id].long or 0, 4 + r() * 2.6), g.lx, g.lz, t)
 		count(S, "went")
 		if home then
 			home.seen += 1

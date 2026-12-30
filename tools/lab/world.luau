@@ -48,10 +48,20 @@ local none: any = setmetatable({}, { __index = function() return function() retu
 local real: any = table.clone(math) real.random = function(a, b) World.seed = (World.seed * 16807) % 2147483647 local u = World.seed / 2147483647 return if not a then u elseif b then a + math.floor(u * (b - a + 1)) else 1 + math.floor(u * a) end
 real.noise = math.noise
 World.seed = 7
+World.sparks = {} :: { any }
+local dice = 1
+local function Random2() dice = (dice * 48271) % 2147483647 return dice / 2147483647 end
 local SHIM: { [string]: any } = {
 	Env = { player = World.player, test = true, camera = function() return Workspace.CurrentCamera end, players = function() return { World.player } end, safe = function(f, ...) f(...) end },
-	Fx = none, Sound = none, Solids = {}, Plots = { yard = function() return CFrame.identity end }, Palettes = {},
-	Make = { support = function() end, part = function(size, at, color, parent) local p = new("Part") p.Size, p.CFrame, p.Color, p.Parent = size, at, color, parent return p end },
+	Fx = setmetatable({ burst = function(at, count, o) -- брызги сцен видны на лентах
+		local r = Random2
+		for _ = 1, count do
+			local tilt, turn = (r() ^ 0.5) * math.rad(math.min(o.spread or 180, 180)), r() * 2 * math.pi
+			local dir = at:VectorToWorldSpace(V3(math.sin(tilt) * math.cos(turn), math.cos(tilt), math.sin(tilt) * math.sin(turn)))
+			table.insert(World.sparks, { p = at.Position, v = dir * o.speed * (0.5 + 0.5 * r()), g = o.gravity or 0, life = o.life * (0.6 + 0.4 * r()), age = 0, size = o.size, smoke = o.smoke, color = if r() < 0.5 then o.color else o.color2 or o.color })
+		end
+	end }, getmetatable(none)), Sound = none, Solids = {}, Plots = { yard = function() return CFrame.identity end }, Palettes = {},
+	Make = { support = function() end, part = function(size, at, color, parent, material, shape) local p = new("Part") p.Size, p.CFrame, p.Color, p.Material, p.Shape, p.Parent = size, at, color, material, shape, parent return p end },
 }
 local loaded: { [string]: any } = {}
 local get
@@ -59,7 +69,7 @@ local function path(dir: string): any return setmetatable({ _dir = dir }, { __in
 local ReplicatedStorage: any = setmetatable({ Shared = path("src/shared"), Models = Models }, { __index = function(o, k) if k == "WaitForChild" or k == "FindFirstChild" then return function(_, n) return rawget(o, n) end end return nil end })
 local game = { GetService = function(_, n) return if n == "ReplicatedStorage" then ReplicatedStorage elseif n == "Workspace" then Workspace else none end }
 local ENV: any = ({ game = game, workspace = Workspace, Enum = E, Color3 = C3, Instance = { new = function(c, p) local o = new(c) if p then o.Parent = p end return o end }, math = real,
-	task = { spawn = function(f, ...) f(...) end, delay = function() end, wait = function() end, defer = function(f, ...) f(...) end, cancel = function() end }, warn = print, tick = os.clock, require = function(p) return get(p._dir) end })
+	task = { spawn = function(f, ...) f(...) end, delay = function() end, wait = function() end, defer = function(f, ...) f(...) end, cancel = function() end }, warn = function(...) OOPS = OOPS or {} table.insert(OOPS, table.concat({ ... }, " ")) print(...) end, tick = os.clock, require = function(p) return get(p._dir) end })
 for _, name in { "Vector3", "CFrame", "table", "string", "os", "coroutine", "bit32", "buffer", "vector", "utf8", "debug", "print", "error", "assert", "type", "typeof", "next", "pairs", "ipairs", "select", "unpack", "rawget", "rawset", "rawequal", "rawlen", "setmetatable", "getmetatable", "tonumber", "tostring", "pcall", "xpcall", "lab" } do ENV[name] = (getfenv() :: any)[name] end
 ENV._G = {}
 ENV.RaycastParams = { new = function() return {} end }
