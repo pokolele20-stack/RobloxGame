@@ -11,10 +11,25 @@ local CF, V3 = CFrame.new, Vector3.new
 local pi, min, max, sin, cos, abs, clamp, exp, sqrt, floor = math.pi, math.min, math.max, math.sin, math.cos, math.abs, math.clamp, math.exp, math.sqrt, math.floor
 local ease, hill = Kit.ease, Kit.hill
 local PIN = V3(3.183, 14.521, -0.016) -- шарнир узла руки (правая, у левой x с минусом)
-local ELBOW = V3(5.45, 12.4, 0) -- рука гнётся тут: где кончается столб
+local ELBOW = V3(4.75, 13.2, 0) -- рука гнётся тут: середина шва, где кончается столб
 local PALM = V3(0.45, 15.2, 0) -- середина ладони в покое
+local STAR = V3(0, 15.61, -0.016) -- звезда между ладонями
+local SLEEVE = { Color3.fromRGB(196, 212, 236), Color3.fromRGB(77, 134, 230) } -- вязка рукавов
 local HALF, POST = 4.5, 6.7 -- просвет от оси, столб снаружи
 
+-- Макушка сейчас, в осях вещи: с наклоном, а не как в покое.
+local function skull(k: any): { any }
+	if k.s == "frost_narwhal" then -- «макушка» у него кончик рога, гладят лоб за рогом
+		return { "Head", V3(0, 2.2, -1) * k.rig.scale }
+	end
+	return Touch.crown(k)
+end
+local function crownOf(k: any): (number) -> Vector3
+	local crown = skull(k)
+	return function(): Vector3
+		return (Touch.bone(k, crown[1]) * CF(crown[2])).Position
+	end
+end
 local function arch(k: any): any
 	local own = k.thing
 	local p = own:PointToObjectSpace(Vector3.zero)
@@ -22,7 +37,7 @@ local function arch(k: any): any
 	local e = if flank then (if p.X > 0 then 1 else -1) else (if p.Z > 0 then 1 else -1)
 	local out = own:VectorToWorldSpace(if flank then V3(e, 0, 0) else V3(0, 0, e))
 	local side = own:VectorToWorldSpace(V3(1, 0, 0))
-	local o: any = { c = k:at(0, 0, 0), e = e, lane = if flank then 0 else clamp(0.5 * p.X, -2.8, 2.8), flank = flank, out = out, side = side, yaw = Kit.face(-out), own = own, kicks = { {}, {} }, holds = { {}, {} } }
+	local o: any = { c = k:at(0, 0, 0), e = e, lane = if flank then 0 else clamp(0.5 * p.X, -2.8, 2.8), flank = flank, out = out, side = side, yaw = Kit.face(-out), own = own, kicks = { {}, {} }, holds = { {}, {} }, arm = {}, gives = {} }
 	k.floor = function(): number
 		return 0
 	end
@@ -60,12 +75,27 @@ local function arch(k: any): any
 		k:cue(at, "peck", 0.3 + 0.3 * power)
 		Touch.burst(k, at, o.c + V3(0, 15.5, 0), "spark", math.round(4 + 6 * power), 1)
 	end
+	-- Звезда всегда у кого-то: в пальцах руки i (1, 2) или у зверя на макушке ("head"). С at её держит who.
+	function o.give(at: number, who: any)
+		table.insert(o.gives, { at, who })
+	end
+	local crown = crownOf(k)
+	local bone = skull(k)[1]
+	local small = clamp(0.09 * k.h, 0.55, 1.25)
+	local function star(who: any): (CFrame, number)
+		if who == "head" then
+			local turn = Touch.bone(k, bone).Rotation
+			return CF(crown() + turn * V3(0, 1.7 * small, 0)) * turn, small
+		end
+		local arm = o.arm[who]
+		return CF(arm.base + arm.turn * ((STAR - ELBOW * V3(if who == 1 then 1 else -1, 1, 1)) * arm.size)) * arm.turn, 1
+	end
 	for i, s in { 1, -1 } do
 		local flip = V3(s, 1, 1)
 		local pin, elbow, palm = PIN * flip, ELBOW * flip, PALM * flip
 		local v0 = palm - elbow
 		k:toy("Hand" .. i, function(t: number): (CFrame, Vector3?)
-			local turn, size = CFrame.identity, 1
+			local turn, size, base = CFrame.identity, 1, elbow
 			local push = Vector3.zero
 			for _, q in o.kicks[i] do
 				local u = t - q[1]
@@ -80,7 +110,9 @@ local function arch(k: any): any
 					local axis = v0:Cross(v)
 					local r = if axis.Magnitude > 1e-3 then CFrame.fromAxisAngle(axis.Unit, math.acos(clamp(v0.Unit:Dot(v.Unit), -1, 1))) else CFrame.identity
 					turn = turn:Lerp(r, w)
-					size += (clamp(v.Magnitude / v0.Magnitude, 0.6, 1.9) - size) * w
+					local need = clamp(v.Magnitude / v0.Magnitude, 0.6, 1.3) -- ладонь растёт чуть-чуть, дальше тянется рукав
+					size += (need - size) * w
+					base = base:Lerp(elbow + v.Unit * clamp(v.Magnitude - need * v0.Magnitude, 0, 6), w)
 				end
 			end
 			if push.Magnitude > 1e-3 then
@@ -90,10 +122,89 @@ local function arch(k: any): any
 					turn = CFrame.fromAxisAngle(axis.Unit, min(0.6, push.Magnitude / v.Magnitude)) * turn
 				end
 			end
-			return CF(elbow + turn * ((pin - elbow) * size) - pin) * turn, if abs(size - 1) > 1e-4 then V3(size, size, size) else nil
+			o.arm[i] = { base = base, turn = turn, size = size }
+			return CF(base + turn * ((pin - elbow) * size) - pin) * turn, if abs(size - 1) > 1e-4 then V3(size, size, size) else nil
 		end)
 	end
+	k:toy("Glow", function(t: number): (CFrame, Vector3?)
+		local now: any, was: any, at = 2, 2, -9
+		for _, q in o.gives do
+			if t >= q[1] and q[1] >= at then
+				now, was, at = q[2], now, q[1]
+			end
+		end
+		local cf, size = star(now)
+		if now ~= was and t < at + 0.2 then
+			local u = ease((t - at) / 0.2)
+			local cf0, size0 = star(was)
+			cf, size = cf0:Lerp(cf, u), size0 + (size - size0) * u
+		end
+		return CF(cf.Position - STAR) * cf.Rotation, if abs(size - 1) > 1e-4 then V3(size, size, size) else nil
+	end)
+	-- Рукав: рёбра вязки на локте и дальше, пока рука согнута или вытянута. Шва и дыры не видно.
+	local ribs: { { Part } } = { {}, {} }
+	local before, leave = k.each, k.leave
+	k.each = function(t: number)
+		if before then
+			before(t)
+		end
+		local body, wide = o.body.state(t)
+		local own = k.info.pet.act.base * k.info.spot * k.thing * body
+		for i, s in { 1, -1 } do
+			local arm = o.arm[i]
+			local elbow = ELBOW * V3(s, 1, 1)
+			local bent = arm and (arm.turn.LookVector:Dot(Vector3.zAxis) > -0.999 or arm.turn.UpVector.Y < 0.999 or (arm.base - elbow).Magnitude > 0.05)
+			if bent and not ribs[i][1] then
+				for n = 1, 8 do
+					ribs[i][n] = Make.part(Vector3.one, CFrame.identity, SLEEVE[i], Rig.root)
+					Instance.new("SpecialMesh", ribs[i][n]).MeshType = Enum.MeshType.Sphere
+				end
+			end
+			if not arm then
+				continue
+			end
+			local far = arm.base - elbow
+			local n0 = math.ceil(far.Magnitude / 0.75) + 1
+			for n, p in ribs[i] do
+				if bent and n <= n0 then
+					local at = elbow + far * (if n0 > 1 then (n - 1) / (n0 - 1) else 0)
+					local r = 1.12 + (arm.size - 1) * 0.9 * (n / n0)
+					local ball = n == 1
+					p.Size = V3(2 * r, if ball then 2 * r else 1.5, 2 * r)
+					p.CFrame = own * CF(at * wide) * (if far.Magnitude > 0.05 then CFrame.lookAt(Vector3.zero, far) * CFrame.Angles(pi / 2, 0, 0) else CFrame.identity)
+				else
+					p.Size = V3(0.02, 0.02, 0.02)
+					p.CFrame = own * CF(elbow)
+				end
+			end
+		end
+	end
+	k.leave = function()
+		if leave then
+			leave()
+		end
+		for _, list in ribs do
+			for _, p in list do
+				p:Destroy()
+			end
+			table.clear(list)
+		end
+	end
 	return o
+end
+-- Есть ли на макушке что-то выше неё: рога, шипы, корона. Звезде там не сидеть.
+local function horned(k: any): boolean
+	if k.s == "frost_narwhal" then
+		return true
+	end
+	local crown = Touch.crown(k)
+	local top = k.rig.nodes[k.rig.index[crown[1]]].home + crown[2]
+	for _, q in Touch.home(k, { "Body", "Chest", "Leg", "Tail", "Wing", "Arm", "Fin", "Tent", "Back", "Hips" }) do
+		if q.Y > top.Y + 0.07 * k.h + 0.3 and abs(q.X) < 2.5 * k.rig.scale and abs(q.Z - top.Z) < 0.25 * k.h then
+			return true
+		end
+	end
+	return false
 end
 -- Снег с рук на голову.
 local function shower(k: any, o: any, at: number, where: Vector3, count: number)
@@ -203,19 +314,6 @@ local function applause(o: any, from: number, to: number)
 	end
 end
 
--- Макушка сейчас, в осях вещи: с наклоном, а не как в покое.
-local function skull(k: any): { any }
-	if k.s == "frost_narwhal" then -- «макушка» у него кончик рога, гладят лоб за рогом
-		return { "Head", V3(0, 2.2, -1) * k.rig.scale }
-	end
-	return Touch.crown(k)
-end
-local function crownOf(k: any): (number) -> Vector3
-	local crown = skull(k)
-	return function(): Vector3
-		return (Touch.bone(k, crown[1]) * CF(crown[2])).Position
-	end
-end
 -- Ладонь i шлёпает по голове в at. head(t): где голова в осях вещи.
 local function stroke(k: any, o: any, head: (number) -> Vector3, i: number, at: number, early: number)
 	local s = if i == 1 then 1 else -1
@@ -231,10 +329,13 @@ local function stroke(k: any, o: any, head: (number) -> Vector3, i: number, at: 
 	end, "snow", 2, 0.8)
 end
 -- Чешут за ушами с двух сторон с a по z.
-local function scratch(k: any, o: any, head: (number) -> Vector3, a: number, z: number)
+local function scratch(k: any, o: any, head: (number) -> Vector3, a: number, z: number, only: number?)
 	local h = k.h
 	local half = clamp(0.1 * h, 0.7, 2.4)
 	for i, s in { 1, -1 } do
+		if only and only ~= i then
+			continue
+		end
 		o.reach(i, a - 0.4, a, z, z + 0.35, function(now: number): Vector3
 			local q = head(now)
 			local rub = 24 * now + (if i == 1 then 0 else 2)
@@ -273,7 +374,8 @@ local function lump(k: any, at: number, drop: number, on: number, out: number, o
 		end
 		if #balls == 0 then
 			for i = 1, 4 do
-				table.insert(balls, Make.part(Vector3.one, CFrame.identity, Color3.fromHex(if i == 1 then "FFFFFF" else "EEF6FF"), Rig.root, nil, Enum.PartType.Ball))
+				table.insert(balls, Make.part(Vector3.one, CFrame.identity, Color3.fromHex(if i == 1 then "FFFFFF" else "EEF6FF"), Rig.root))
+				Instance.new("SpecialMesh", balls[i]).MeshType = Enum.MeshType.Sphere
 			end
 		end
 		local base = k.info.pet.act.base * k.info.spot
@@ -329,15 +431,28 @@ local function pat(k: any): any?
 	local head = crownOf(k)
 	local first = max(0.75, ready + 0.1)
 	local beat, n = 0.4, 4
+	local lead = if d > 0 then 1 else 2
+	local one: number? = nil
+	if horned(k) then -- на рога и корону звезду не положишь: одна рука её держит, другая гладит
+		one = if o.lane > 0 or o.lane == 0 and d > 0 then 1 else 2
+		beat = 0.52
+		o.give(0, 3 - one :: number)
+	else -- кладут звезду на макушку: сидит как корона, в конце забирают
+		o.give(0, lead)
+		o.give(first - 0.02, "head")
+	end
 	for i = 1, n do
 		local at = first + beat * (i - 1)
-		stroke(k, o, head, if (i % 2 == 1) == (d > 0) then 1 else 2, at, if i == 1 then 0.45 else 0.3)
+		stroke(k, o, head, one or if (i % 2 == 1) == (d > 0) then 1 else 2, at, if i == 1 then 0.45 else 0.3)
 		Touch.sound(k, at, "voice", 0.9 + 0.08 * i, 0.6)
 	end
 	-- За ушами.
 	local a = first + beat * n + 0.05
 	local z = max(a + 1.1, k.full - 1.35)
-	scratch(k, o, head, a, z)
+	scratch(k, o, head, a, z, one)
+	if not one then
+		o.give(z - 0.05, lead)
+	end
 	local leg = k.legs[#k.legs]
 	if leg and not k.air and #k.legs >= 4 then -- задняя лапа чешет воздух
 		local pts, q = {}, a + 0.35
@@ -392,6 +507,7 @@ local function ten(k: any): any?
 		local palm = V3(o.lane + x, y, o.e * 3)
 		local at = (Acts.strike(k, from, k.thing * palm, o.yaw, 13, power, how))
 		k.beside = nil
+		o.give(if first then 0.05 else at - 0.76, 3 - i1)
 		if dodge then
 			o.reach(i1, at - 0.75, at - 0.45, at - 0.17, at - 0.03, function(): Vector3
 				return palm
@@ -456,19 +572,36 @@ local function ten(k: any): any?
 			k:pose(save + 0.12, save + 0.4, save + 0.8, save + 1.2, { look = -0.55 * s, chestY = -0.12 * s, neck = 0.22, head = -0.1, shut = 0.6, ears = -1, tail = -0.4, jaw = 0.1 })
 			soft = save + 0.85
 		end
+		local one: number? = nil
+		local lead = if d > 0 then 1 else 2
+		if horned(k) then
+			one = if o.lane > 0 or o.lane == 0 and d > 0 then 1 else 2
+			o.give(soft - 0.4, 3 - one :: number)
+		else
+			o.give(soft - 0.4, lead)
+			o.give(soft - 0.02, "head")
+		end
 		for i = 0, 2 do
-			stroke(k, o, head, if (i % 2 == 0) == (d > 0) then 1 else 2, soft + 0.38 * i, 0.38)
+			stroke(k, o, head, one or if (i % 2 == 0) == (d > 0) then 1 else 2, soft + 0.38 * i, 0.38)
 			Touch.sound(k, soft + 0.38 * i, "voice", 0.85 + 0.06 * i, 0.5)
 		end
 		local a = soft + 0.38 * 3 + 0.05
 		local z = k.full - 0.35 - max(0.8, back)
 		if z - a > 2.2 then -- времени вдоволь (главная сцена йети): почесали, и честное «дай пять» на прощание
-			scratch(k, o, head, a, a + 0.8)
+			scratch(k, o, head, a, a + 0.8, one)
+			if not one then
+				o.give(a + 0.75, lead)
+			end
 			five(a + 1, d, 1)
 			a = z
 		elseif z - a > 0.7 then
-			scratch(k, o, head, a, z)
+			scratch(k, o, head, a, z, one)
 			a = z
+			if not one then
+				o.give(z - 0.05, lead)
+			end
+		elseif not one then
+			o.give(a - 0.1, lead)
 		end
 		applause(o, a + 0.4, k.full + 0.1)
 		k:finish(a + 0.1)
@@ -523,6 +656,7 @@ local function knock(k: any, far: boolean?): any?
 	local near = if own.X > 0 then 1 else 2
 	local sign = if near == 1 then 1 else -1
 	local size = clamp(0.2 * h, 1.15, 3)
+	o.give(0, 3 - near) -- звезду держит дальняя рука
 	local over = V3(clamp(own.X, -10, 10), max(13.6, own.Y + 2.6 + size), clamp(own.Z, -6, 6))
 	local drop = on + 0.4
 	local fall = drop + max(0.2, sqrt(2 * (over.Y - own.Y) / Kit.G))
