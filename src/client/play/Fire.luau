@@ -10,8 +10,8 @@ local ease, hill = Kit.ease, Kit.hill
 local ROOT = V3(0, 0.6, 0)
 local HIGH = 6.6 -- пламя над корнем
 
-type Life = { wind: { { number } }?, burst: { { number } }?, out: { number }?, lean: ((number) -> (Vector3, number))?, from: number }
--- Пламя с секунды from. wind { с, по, сила }: дуют от зверя, минус: тянет к нему; burst { секунда, сила }: подпрыгнуло; out { погасло, вспыхнуло }; lean(t): наклон (оси сцены) и рост.
+type Life = { wind: { { number } }?, burst: { { number } }?, out: { number }?, hide: { number }?, lean: ((number) -> (Vector3, number))?, from: number }
+-- Пламя с секунды from. wind { с, по, сила }: дуют от зверя, минус: тянет к нему; burst { секунда, сила }: подпрыгнуло; out { погасло, вспыхнуло }; hide { с, по }: вместо него пляшет другое пламя; lean(t): наклон (оси сцены) и рост.
 -- Возвращает, где сейчас верхушка.
 local function alive(k: any, b: any, o: Life): (number, number?) -> Vector3
 	local away = (k:at(0, 0, 0) * V3(1, 0, 1)).Unit
@@ -48,6 +48,9 @@ local function alive(k: any, b: any, o: Life): (number, number?) -> Vector3
 			else
 				size = 1 - ease((t - o.out[1]) / 0.16)
 			end
+		end
+		if o.hide then
+			size *= 1 - ease((t - o.hide[1]) / 0.3) + ease((t - o.hide[2] + 0.1) / 0.12)
 		end
 		size = max(size, 0.03)
 		local far = min(v.Magnitude, 1.25)
@@ -89,7 +92,7 @@ local function alive(k: any, b: any, o: Life): (number, number?) -> Vector3
 	end
 	b:light(13, "FFD58C", function(t: number): (Vector3?, number?, number?) -- отсвет на снегу дышит вместе с пламенем
 		local s = hill(t, o.from, o.from + 0.4, k.long - 0.6, k.long)
-		if s < 0.02 or o.out and t > o.out[1] and t < o.out[2] then
+		if s < 0.02 or o.out and t > o.out[1] and t < o.out[2] or o.hide and t > o.hide[1] + 0.15 and t < o.hide[2] then
 			return nil
 		end
 		local _, size = flame(t)
@@ -188,7 +191,7 @@ function SCENE.hoof(k, b)
 		k:cue(h, "thud", 1.5)
 		k:cue(h + 0.05, "gust", if i == 1 then 0.4 else 0.8)
 		k:snow(h, V3(0, 0, z + k:front(1).a.Z), 0.14 * k.h, 0.8)
-		k:pose(h - 0.03, h + 0.06, h + 0.12, h + 0.4, { neck = 0.06, lift = -0.03, ears = -0.4 })
+		k:pose(h, h + 0.09, h + 0.15, h + 0.45, { neck = 0.06, lift = -0.03, ears = -0.4 })
 	end
 	k:look(one, "", 0)
 	k:pose(two + 0.1, two + 0.35, sit - 0.1, sit, { neck = 0.24, ears = 0.6, slide = 0.03 }) -- глядит вверх
@@ -563,6 +566,189 @@ local function candle(k: any, b: any): any
 	Ways.joy(k, back + 0.85, back + 1.5)
 	return Ways.shed(k, b, back + 0.95)
 end
+-- Кристальный дракон дохнул, и пламя стало его цвета: вытянулось змейкой. Он сделал петлю, змейка повторила. Пых, и снова рыжее.
+local SERPENT = { "58E8DC", "62D6E8", "78BDF0", "8FA4F4", "A78DF4", "BC7EF2", "CF76EE", "DE7BEA" }
+local function serpent(k: any, b: any): any
+	local t = 0.4 * Craft.notice(k)
+	local R = 0.2 * k.h + 1.5 -- петля дракона
+	local z0 = max(Craft.room(k, 0, 0, 0.8), 0) + 0.55 * R
+	local y0 = 0.05 * k.h
+	local h = t + 0.75
+	local loop = h + 1.05
+	local round = 1.2 + 0.025 * k.h
+	local lag = 0.38
+	local back = loop + lag + round + 0.35
+	local top = alive(k, b, { from = h - 0.3, burst = { { back, 1 } }, wind = { { h, h + 0.35, 0.5 } }, hide = { h + 0.12, back } })
+	k:wait(t)
+	k:glide(h - 0.2, 0, y0, z0)
+	k:glide(loop, 0, y0, z0)
+	k:glide(loop + round, 0, y0, z0)
+	k:glide(back + 0.6, 0, 0, z0)
+	k:look(t, "", 0)
+	Ways.blow(k, b, h, function(now: number): Vector3
+		return top(min(now, h + 0.1), 0.4)
+	end)
+	k:pose(h - 0.05, h + 0.08, h + 0.5, h + 0.75, { jaw = -0.6, spread = 1 })
+	for i, c in { "7FF0E6", "C98BF5" } do -- дыхание его цвета
+		b:spray(h + 0.03 * i, h + 0.5, 0.07, function(now: number)
+			return CFrame.lookAt(b:bite(), k.thing * V3(0, 3.2, 0)) * A(-pi / 2, 0, 0)
+		end, 4, "spark", { speed = 26, spread = 9, size = 1.5, gravity = 0, color = Color3.fromHex(c), color2 = Color3.fromHex(c) })
+	end
+	local was = k.over
+	k.over = function(now: number, p: any) -- петля носом вверх
+		if was then
+			was(now, p)
+		end
+		if now > loop and now < loop + round then
+			local c = CF(0, k:now("belly").Y + y0 + R, 0)
+			p.at = CF(0, 0.33 * k.h * hill(now, loop, loop + 0.32 * round, loop + 0.68 * round, loop + round), 0) * p.at * c * A(2 * pi * ease((now - loop) / round), 0, 0) * c:Inverse()
+		end
+	end
+	k:cue(h - 0.3, "gust", 0.25)
+	k:cue(loop, "gust", 0.8)
+	k:cue(loop + 0.1, "yip", 0.7)
+	k:pose(loop - 0.3, loop - 0.08, loop, loop + 0.2, { neck = -0.12, spread = 0.5, lift = -0.02 }) -- присел перед прыжком
+	k:pose(loop, loop + 0.2, loop + round - 0.2, loop + round + 0.1, { neck = 0.2, spread = 1, tail = 0.3, ears = -0.5 })
+	-- змейка: корень в костре, голова впереди, тело тянется по её следу
+	local r = clamp(0.09 * k.h + 1.4, 2.4, 4.4)
+	local root, tall = k.thing * V3(0, 0.7, 0), 5 + r
+	local side, long = V3(0, 0, 1), tall + 2.2 * pi * r
+	local n = 20
+	local function head(now: number): number
+		local up = tall * (0.15 + 0.85 * ease((now - h - 0.15) / 0.55))
+		return (up + (long - tall) * ease((now - loop - lag) / round)) * (1 - 0.8 * ease((now - back + 0.3) / 0.3))
+	end
+	local function point(now: number, s: number): Vector3
+		local p
+		if s < tall then
+			p = V3(0, s, 0)
+		else
+			local a = (s - tall) / r
+			p = V3(0, tall + r * sin(a), 0) + side * r * (1 - cos(a)) + V3(k.dir * 0.12 * r * a, 0, 0)
+		end
+		local free = min(1, s / 4)
+		return root + p + V3(0.55 * sin(now * 5 - s * 0.75), 0, 0.4 * cos(now * 4.3 - s * 0.6)) * free
+	end
+	for i = 1, n do
+		b:put("round", 1, SERPENT[1 + floor((i - 1) * #SERPENT / n)], function(now: number): (any, any)
+			if now < h + 0.12 or now > back then
+				return nil, nil
+			end
+			local s = head(now)
+			local p, q = point(now, s * (i - 1) / n), point(now, s * i / n)
+			local v = i / n
+			local w = (1.7 * (1 - v) ^ 2 + 0.75 + 0.65 * hill(v, 0.72, 0.88, 0.92, 1.12)) * (1 + 0.08 * sin(now * 17 + i * 1.9)) * ease((now - h - 0.12) / 0.25) * (0.7 + 0.12 * r)
+			return CFrame.lookAt((p + q) / 2, q) * A(-pi / 2, 0, 0), V3(w, (q - p).Magnitude * 1.12 + 0.12 * w, w)
+		end, 0, true)
+	end
+	b:put("ball", 1.05 + 0.2 * r, "F0A8F5", function(now: number): (any, any)
+		if now < h + 0.2 or now > back then
+			return nil, nil
+		end
+		return point(now, head(now)), ease((now - h - 0.2) / 0.3)
+	end, 0, true)
+	b:light(13, "C9A6F7", function(now: number): (Vector3?, number?, number?)
+		if now < h + 0.15 or now > back then
+			return nil
+		end
+		return k.thing.Position, 1 + 0.03 * sin(now * 11), 0.8
+	end)
+	b:spray(h + 0.5, back - 0.3, 0.2, function(now: number): Vector3
+		return point(now, head(now))
+	end, 2, "spark", { color = Color3.fromHex("E3A6F7"), color2 = Color3.fromHex("7FF0E6"), speed = 5, gravity = 0 })
+	k:cue(loop + lag, "gust", 0.6)
+	k:pose(loop + round + 0.1, loop + round + 0.35, back - 0.05, back, { tilt = 0.3 * k.dir, ears = 0.6, neck = 0.08 }) -- любуется ученицей
+	k:cue(back, "toss", 0.9)
+	k:cue(back + 0.05, "yip", 1)
+	k:pose(back, back + 0.1, back + 0.45, back + 0.8, { neck = 0.2, jaw = -0.5, spread = 1, tail = 0.4 })
+	Ways.joy(k, back + 0.5, back + 1.2)
+	return Ways.shed(k, b, back + 0.65)
+end
+
+-- Гидра дует по очереди: первая голова еле-еле, вторая сильнее, третья задула совсем. Две смотрят на третью. Та виновато дышит на угли, и огонь возвращается.
+local function trio(k: any, b: any): any
+	local t = 0.4 * Craft.notice(k)
+	local go = near(k, t, 0.12, 1)
+	local one, two = if k.dir > 0 then "BL" else "BR", if k.dir > 0 then "BR" else "BL"
+	local quick = if (k.hurry or 0) > 0.6 then 0.8 else 1
+	local list = { { go + 0.5, one, 0.3, 0.3 }, { go + 0.5 + 0.72 * quick, two, 0.75, 0.38 }, { go + 0.5 + 1.62 * quick, "A", 1.2, 0.5 } }
+	local big = list[3][1]
+	local off = big + 0.32
+	local sorry = off + 1.15 * quick
+	local back = sorry + 0.95
+	local winds, turn = {}, { BL = -1, BR = 1 }
+	for _, q in list do
+		table.insert(winds, { q[1] + 0.05, q[1] + q[4], q[3] })
+	end
+	local top = alive(k, b, { from = go + 0.2, wind = winds, out = { off, back }, burst = { { back + 0.05, 0.7 } } })
+	k:look(t, "", 0)
+	k:raw(function(now: number, out: { [string]: Vector3 })
+		local function add(name: string, x: number, y: number, z: number)
+			out[name] = (out[name] or V3(0, 0, 0)) + V3(x, y, z)
+		end
+		for i, q in list do -- набрала, дунула
+			local name = q[2] :: any
+			local wind = hill(now, q[1] - 0.45, q[1] - 0.14, q[1] - 0.08, q[1] + 0.06)
+			local puff = hill(now, q[1] - 0.05, q[1] + 0.1, q[1] + q[4], q[1] + q[4] + 0.35)
+			local p = 0.45 + 0.28 * i
+			local side = turn[name] or 0
+			add("Neck" .. name, p * (0.22 * wind - 0.12 * puff), side * 0.22 * puff, 0)
+			add("Neck" .. name .. "2", p * (0.26 * wind - 0.14 * puff), side * 0.2 * puff, 0)
+			add("Head" .. name, p * (0.16 * wind) - 0.12 * puff, side * 0.28 * puff, 0)
+			add("Jaw" .. name, -0.1 * wind - (0.18 + 0.12 * i) * puff, 0, 0)
+		end
+		local stare = hill(now, off + 0.2, off + 0.55, back - 0.1, back + 0.2) -- две смотрят на третью
+		local jump = hill(now, back, back + 0.1, back + 0.25, back + 0.7)
+		for name, side in turn do
+			local late = if name == one then 0.12 else 0
+			local u = hill(now, off + 0.2 + late, off + 0.5 + late, back - 0.1, back + 0.2)
+			add("Head" .. name, 0.22 * u + 0.2 * jump, side * 0.95 * u, side * -0.22 * u)
+			add("Neck" .. name .. "2", -0.06 * u + 0.16 * jump, side * -0.1 * u, 0)
+			add("Jaw" .. name, -0.35 * jump, 0, 0)
+		end
+		local s = turn[one]
+		local shy = hill(now, off + 0.5, off + 0.75, sorry - 0.25, sorry) -- третья: на одну, на другую, голову в плечи
+		add("HeadA", -0.18 * shy, s * -0.55 * shy * cos(ease((now - off - 0.75) / (sorry - off - 0.95)) * pi), 0)
+		add("NeckA", 0.12 * shy, 0, 0)
+		add("NeckA2", -0.2 * shy * stare, 0, 0)
+	end)
+	for i, q in list do
+		local from = if q[2] == "A" then "nose" else "nose" .. q[2] :: any
+		k:cue(q[1], "gust", 0.35 + 0.35 * i)
+		b:spray(q[1], q[1] + q[4], 0.075, function(now: number)
+			return CFrame.lookAt(b:tip(from), top(min(now, off - 0.05), 0.45)) * A(-pi / 2, 0, 0)
+		end, 1 + 2 * i, "steam", { speed = 12 + 6 * i + 0.3 * k.h, spread = 12, gravity = 0, size = 0.5 + 0.25 * i + 0.012 * k.h })
+	end
+	k:cue(go + 0.2, "gust", 0.25)
+	k:pose(big - 0.5, big - 0.12, big - 0.08, big + 0.04, { neck = 0.16, chest = 0.05, lift = 0.012, slide = 0.04 })
+	k:pose(big - 0.04, big + 0.1, big + 0.5, big + 0.8, { neck = -0.1, slide = -0.05, tail = 0.3 })
+	k:pose(sorry - 0.2, sorry + 0.15, back - 0.05, back + 0.1, { neck = -0.16, head = -0.04, jaw = -0.25, ears = -0.4 }) -- тихонько дышит на угли
+	k:cue(sorry + 0.1, "gust", 0.35)
+	k:cue(sorry + 0.5, "gust", 0.5)
+	for _, a in { sorry + 0.1, sorry + 0.5 } do
+		b:spray(a, a + 0.24, 0.08, function(): CFrame
+			return CFrame.lookAt(b:tip("nose"), k.thing * V3(0, 1, 0)) * A(-pi / 2, 0, 0)
+		end, 2, "steam", { speed = 9 + 0.2 * k.h, spread = 10, gravity = 0, size = 0.7 })
+	end
+	for i = 0, 3 do -- угли: тлеют, от дыхания разгораются
+		b:put("ball", 1 - 0.1 * i, if i % 2 == 0 then "FF6A2A" else "FFB03B", function(now: number): (any, any)
+			if now < off + 0.1 or now > back + 0.05 then
+				return nil, nil
+			end
+			local glow = hill(now, sorry + 0.1, sorry + 0.3, sorry + 0.35, sorry + 0.5) + 1.5 * ease((now - sorry - 0.5) / 0.35)
+			return k.thing * V3(1.25 * sin(i * 1.7), 1.7 + 0.2 * i + 0.15 * glow, 1.25 * cos(i * 1.7)), (0.75 + 0.12 * sin(now * 7 + i * 2)) * (1 + 0.55 * glow) * ease((now - off - 0.1) / 0.2)
+		end, 0, true)
+	end
+	b:spray(sorry + 0.25, back - 0.05, 0.12, k.thing * V3(0, 1.2, 0), 2, "spark", { speed = 7, spread = 60 })
+	k:cue(back, "toss", 0.9)
+	k:cue(back + 0.08, "yip", 1)
+	Ways.start(k, back + 0.04, 1)
+	k:look(back + 0.45, "owner", 0.8)
+	k:pose(back + 0.35, back + 0.6, back + 1, back + 1.3, { neck = 0.14, tail = 0.4, ears = 0.4 })
+	Ways.joy(k, back + 0.5, back + 1.2)
+	return Ways.shed(k, b, back + 0.7)
+end
+
 -- Кому задувать не к лицу: дохнул огнём сам, и костёр вырос до неба.
 local function breath(k: any, b: any): any
 	local t = 0.6 * Craft.notice(k)
@@ -610,11 +796,17 @@ local function howl(k: any, b: any): any
 		b:spray(q + 0.2, q + long[i], 0.12, V3(0, 5 + 2 * i, k:at(0, 0, 0).Z), 3, "spark", { speed = 14, spread = 30, gravity = -4, life = 1.2 })
 	end
 	local up = max(rest + 1, k.long - 1.7)
-	k:lie(rest, rest + 0.6, up, up + 0.5)
-	k:pose(rest, rest + 0.6, up, up + 0.5, { lift = k:low(), neck = 0.05, tilt = 0.12 * k.dir })
+	k:lie(rest, rest + 0.6, up, up + 0.9)
+	k:pose(rest, rest + 0.6, up, up + 0.9, { lift = k:low(), neck = 0.05, tilt = 0.12 * k.dir })
 	k:pose(rest + 0.7, rest + 1, up - 0.2, up, { shut = 0.9, ears = 0.2 })
 	k:look(rest + 0.2, "owner", 0.7)
-	return Ways.shed(k, b, up + 0.55)
+	for _, l in k.legs do -- встаёт на своих лапах, не переставляя их
+		local function home(now: number): Vector3
+			return k:home(l, now)
+		end
+		k:paw(l, up - 0.3, up + 1, { { up - 0.02, home, 0 }, { up + 0.85, home, 0 } })
+	end
+	return Ways.shed(k, b, up + 0.95)
 end
 
 -- Шутка: уголёк сел на макушку, дымится. Чем это пахнет? Принюхался слева, справа... и дошло.
@@ -659,6 +851,10 @@ return {
 			return howl(k, b)
 		elseif k.s == "phoenix" or k.s == "inferno_dragon" then
 			return if k.big then breath(k, b) else kin(k, b)
+		elseif k.s == "crystal_dragon" then
+			return serpent(k, b)
+		elseif k.s == "toxic_hydra" then
+			return trio(k, b)
 		elseif k.big then
 			return if k.kind == "tent" then toast(k, b) else candle(k, b)
 		elseif k.joke then

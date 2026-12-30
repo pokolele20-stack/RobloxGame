@@ -719,9 +719,9 @@ local function statue(k: any, b: any): any
 	local turn = fall[3] + 0.55
 	local slip = turn + 0.65
 	local clack = slip + 0.75
-	local home = clack + 0.6
-	local bow = home + 1.05
-	local answer = bow + 0.6
+	local home = clack + 0.45
+	local bow = clack + 0.68
+	local answer = bow + 0.15 -- от щелчка до ответа ёлки 0,8 с: паузы короче, чем у зрителя терпение
 	local r = clamp(0.24 * k.h, 1.6, 4.5)
 	local away = (k:at(0, 0, 0) * V3(1, 0, 1)).Unit
 	local function slid(now: number): number
@@ -774,8 +774,7 @@ local function statue(k: any, b: any): any
 	b:burst(clack, function()
 		return b:tip("nose")
 	end, 26, "snow", { speed = 15, spread = 110 })
-	k:pose(home + 0.25, home + 0.3, home + 0.34, home + 0.42, { shut = 1 }) -- снова столб
-	k:pose(bow - 0.45, bow, bow + 0.35, bow + 0.8, { neck = -0.24, pitch = -0.08, hinge = -1, spread = 0.4 })
+	k:pose(bow - 0.33, bow, bow + 0.35, bow + 0.8, { neck = -0.24, pitch = -0.08, hinge = -1, spread = 0.4 })
 	k:cue(answer, "leaves", 0.8)
 	k.more = function(a: number, z: number) -- и дальше столбом, только голову то на один бок, то на другой
 		local s = k.dir

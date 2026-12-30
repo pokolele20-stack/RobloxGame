@@ -17,7 +17,11 @@ local YardDecor = require(script.Parent.Parent.YardDecor)
 local Points = require(script.Parent.Points)
 
 local CF, V3, A = CFrame.new, Vector3.new, CFrame.Angles
-local pi, max, min, floor, sqrt = math.pi, math.max, math.min, math.floor, math.sqrt
+local pi, max, min, floor, sqrt, sin, cos, exp = math.pi, math.max, math.min, math.floor, math.sqrt, math.sin, math.cos, math.exp
+local function ease(u: number): number
+	u = math.clamp(u, 0, 1)
+	return u * u * (3 - 2 * u)
+end
 local NEAR = 110 -- дальше мелочи не видно, её и нет
 
 local Bits = {}
@@ -96,17 +100,18 @@ function Bits.chew(k: any, a: number, n: number, amp: number?)
 end
 
 -- Виды предметов: { форма, размер, место, цвет }.
-local function ring(color: string, n: number): { any }
+local function ring(color: string, n: number, thin: boolean?): { any }
 	local list = {}
 	for i = 1, n do
 		local a = 2 * pi * i / n
-		table.insert(list, { "box", V3(0.34, 0.36, 0.52), A(0, a, 0) * CF(0.36, 0, 0), if i % 2 == 0 then color else "D98B35" })
+		table.insert(list, { "box", if thin then V3(0.22, 0.24, 0.42) else V3(0.34, 0.36, 0.52), A(0, a, 0) * CF(if thin then 0.385 else 0.36, 0, 0), if i % 2 == 0 then color else "D98B35" })
 	end
 	return list
 end
 local KINDS: { [string]: (string) -> { any } } = {
 	ball = function(c) return { { "ball", Vector3.one, CFrame.identity, c } } end,
 	bagel = function(c) return ring(c, 8) end,
+	hoop = function(c) return ring(c, 8, true) end, -- бублик потоньше: дырка в полразмера, налезает на палец
 	berry = function(c) return { { "ball", Vector3.one, CFrame.identity, c }, { "box", V3(0.42, 0.16, 0.42), CF(0, 0.5, 0), "4FA33A" } } end,
 	bone = function(c) return { { "box", V3(1, 0.26, 0.26), CFrame.identity, c }, { "ball", V3(0.42, 0.42, 0.42), CF(0.5, 0.14, 0), c }, { "ball", V3(0.42, 0.42, 0.42), CF(0.5, -0.14, 0), c }, { "ball", V3(0.42, 0.42, 0.42), CF(-0.5, 0.14, 0), c }, { "ball", V3(0.42, 0.42, 0.42), CF(-0.5, -0.14, 0), c } } end,
 	fish = function(c) return { { "ball", V3(0.62, 0.62, 0.62), CF(0.12, 0, 0), c }, { "box", V3(0.5, 0.44, 0.3), CF(-0.2, 0, 0), c }, { "box", V3(0.26, 0.6, 0.14), CF(-0.54, 0, 0) * A(0, 0, 0.1), c } } end,
@@ -158,28 +163,97 @@ function Bits:twin(node: string, name: string, f: (number) -> (CFrame?, Vector3?
 		end
 	end
 end
--- Палка между двумя точками: язык, нитка.
+-- Палка между двумя точками: нитка, прутик. Язык не палка: круглые звенья дугой, к концу тоньше, чуть играет.
 function Bits:rod(wide: number, color: string, f: (number) -> (Vector3?, Vector3?))
-	return self:put("box", 1, color, function(t: number): (any, any)
+	if color == TONGUE then
+		local n = 6
+		local a: Vector3?, b: Vector3? = nil, nil
+		for i = 1, n do
+			self:put("round", 1, color, function(t: number): (any, any)
+				if i == 1 then -- точки одни на все звенья, спрашиваем раз за кадр
+					a, b = f(t)
+					self.end_ = b
+				end
+				if not a or not b or (b - a).Magnitude < 0.05 then
+					return nil, nil
+				end
+				local way = b - a
+				local far, flat = way.Magnitude, way.Unit
+				local right = flat:Cross(Vector3.yAxis)
+				right = if right.Magnitude > 0.05 then right.Unit else V3(1, 0, 0)
+				local up = right:Cross(flat)
+				local function point(v: number): Vector3
+					return (a :: Vector3) + way * v + (up * 0.2 * sin(pi * v) + right * 0.07 * sin(2 * pi * v - t * 13) * v * (1 - v) * 4) * far
+				end
+				local p, q = point((i - 1) / n), point(i / n)
+				local w = wide * (1.25 - 0.5 * i / n)
+				return CFrame.lookAt((p + q) / 2, q) * A(-pi / 2, 0, 0), V3(w, (q - p).Magnitude * 1.15 + 0.2 * w, w)
+			end)
+		end
+		return
+	end
+	self:put("box", 1, color, function(t: number): (any, any)
 		local a, b = f(t)
-		self.end_ = if color == TONGUE then b else self.end_
 		if not a or not b or (b - a).Magnitude < 0.05 then
 			return nil, nil
 		end
 		return CFrame.lookAt((a + b) / 2, b), V3(wide, wide, (b - a).Magnitude)
 	end)
 end
+-- Живой язык: вылетел из пасти с a по hit дугой, кончиком обвил добычу where(t) шириной r (ring: бублик, обвил за край сквозь дырку) и к z втянул её в пасть. Круглые звенья, к концу тоньше, у добычи кольцо.
+function Bits:tongue(a: number, hit: number, z: number, wide: number, where: (number) -> Vector3, r: number, ring: boolean?)
+	local k = self.k
+	local n, coil = 9, 6
+	local side, off, rad = k.dir, if ring then 0.36 * r else 0, (if ring then 0.32 else 0.54) * r
+	local function point(t: number, v: number): Vector3 -- v 0..1 вдоль языка, 1..2 вокруг добычи
+		local from, to = self:bite(), where(t)
+		local out = ease((t - a) / (hit - a))
+		local tip = from:Lerp(to, out)
+		local way = tip - from
+		local far = way.Magnitude
+		local flat = if far > 0.01 then way.Unit else V3(0, 0, -1)
+		local right = flat:Cross(Vector3.yAxis)
+		right = if right.Magnitude > 0.05 then right.Unit else V3(1, 0, 0)
+		local up = right:Cross(flat)
+		local wrap = ease((t - hit + 0.02) / 0.12)
+		if v > 1 then
+			local w = (v - 1) * 1.7 * pi * wrap
+			return tip + (flat * -cos(w) + up * sin(w)) * rad - flat * off * wrap + right * side * 0.3 * rad * (v - 1) * wrap
+		end
+		local bow = 0.24 * far * (if t < hit then 1 else 1 - 0.5 * ease((t - hit) / (z - hit)))
+		local wave = 0.09 * far * sin(2 * pi * v - (t - a) * 24) * v * exp(-5 * max(0, t - hit))
+		return from:Lerp(tip - flat * (off + rad) * wrap, v) + up * (bow * sin(pi * v)) + right * (side * 0.14 * far * sin(pi * v) + wave)
+	end
+	for i = 1, n + coil do
+		local u0, u1 = if i <= n then (i - 1) / n else 1 + (i - n - 1) / coil, if i <= n then i / n else 1 + (i - n) / coil
+		self:put("round", 1, TONGUE, function(t: number): (any, any)
+			if t < a or t > z or i > n and t < hit then
+				return nil, nil
+			end
+			local p, q = point(t, u0), point(t, u1)
+			if i == n then
+				self.end_ = if t < hit then q else where(t)
+			end
+			local long = (q - p).Magnitude
+			if long < 0.03 then
+				return nil, nil
+			end
+			local w = wide * (if i <= n then 1.25 - 0.45 * u1 else 0.8 - 0.12 * (u1 - 1))
+			return CFrame.lookAt((p + q) / 2, q) * A(-pi / 2, 0, 0), V3(w, long * 1.2 + 0.25 * w, w)
+		end)
+	end
+end
 -- Дуга броска. Цель может двигаться: предмет прилетает туда, где она в этот миг.
 function Bits:fly(from: Where, to: Where, a: number, z: number, up: number, t: number): Vector3
 	local u = math.clamp((t - a) / (z - a), 0, 1)
 	return at(from, a):Lerp(at(to, t), u) + V3(0, 4 * up * u * (1 - u), 0)
 end
--- Струя: гибкая нить из бегущих кусков, у конца тоньше. from и to спрашивают в миг, когда кусок вылетел; едет цель, едет и струя.
+-- Струя: гибкая нить из бегущих круглых кусков, у выхода толстая, к концу тонкая, к концу рвётся на капли, на снегу всплеск. from и to спрашивают в миг, когда кусок вылетел; едет цель, едет и струя.
 function Bits:jet(a: number, z: number, from: Where, to: Where, up: number, size: number?, color: string?, many: number?)
 	local n, d = many or 12, 0.55 * (size or 0.75)
 	local fall = sqrt(max(0.4, 8 * up / 60))
 	for i = 1, n do
-		self:put("box", 1, color or "86D2FC", function(t: number): (any, any)
+		self:put("round", 1, color or if i % 4 == 0 then "C4ECFF" elseif i % 4 == 2 then "74C6F7" else "8FD6FC", function(t: number): (any, any)
 			local u = (t - a) / fall - i / n
 			local e = a + (floor(u) + i / n) * fall
 			if u < 0 or e > z then
@@ -195,11 +269,44 @@ function Bits:jet(a: number, z: number, from: Where, to: Where, up: number, size
 			if (two - one).Magnitude < 0.05 then
 				return nil, nil
 			end
-			local w = d * (1.12 - 0.55 * u + 0.08 * math.sin(i * 2.4))
-			return CFrame.lookAt((one + two) / 2, two), V3(w, w, (two - one).Magnitude)
-		end, 0, true) -- один цвет и без прозрачности: внахлёст прозрачные куски рисуют полосы
+			local side = (q - p):Cross(Vector3.yAxis)
+			if side.Magnitude > 0.05 then -- вода виляет, чем дальше от носика, тем сильнее
+				one += side.Unit * 0.5 * d * u * sin(7 * u - 11 * t)
+				two += side.Unit * 0.5 * d * v * sin(7 * v - 11 * t)
+			end
+			local rip = ease((u - 0.62) / 0.3) -- к концу рвётся на капли
+			two = one:Lerp(two, 1 - 0.55 * rip)
+			local w = d * (1.62 - 1.05 * u) * (1 + (0.12 + 0.2 * rip) * sin(i * 2.4))
+			return CFrame.lookAt((one + two) / 2, two) * A(-pi / 2, 0, 0), V3(w, (two - one).Magnitude, w)
+		end, 0, true) -- без прозрачности: внахлёст прозрачные куски рисуют полосы
+	end
+	for t = a + fall, z + fall - 0.05, 0.24 do
+		self:burst(t, function(now: number): Vector3
+			local p = at(to, now)
+			return if p.Y < 0.6 then V3(p.X, 0.15, p.Z) else p
+		end, 2, "water", { speed = 9, spread = 140, size = 0.6 + 0.3 * d })
 	end
 	return a + fall, z + fall
+end
+-- Столб воды снизу вверх: круглые кольца бегут кверху, внизу шире, наверху шапка пены. f(t): низ и верх; нет их, нет столба.
+function Bits:column(wide: number, f: (number) -> (Vector3?, Vector3?))
+	local n = 8
+	local a: Vector3?, b: Vector3? = nil, nil
+	for i = 1, n do
+		self:put("round", 1, if i == n then "E2F6FF" elseif i % 2 == 0 then "8FD6FC" else "74C6F7", function(t: number): (any, any)
+			if i == 1 then
+				a, b = f(t)
+			end
+			if not a or not b or (b - a).Magnitude < 0.1 then
+				return nil, nil
+			end
+			local far = b - a
+			local u = (i - 0.5) / n
+			local lean = V3(sin(9 * t - 5 * u), 0, cos(8 * t - 5 * u)) * 0.12 * wide * u
+			local w = wide * (1.3 - 0.5 * u + (if i == n then 0.7 else 0)) * (1 + 0.13 * sin(2.4 * i - 21 * t))
+			return a + far * u + lean, V3(w, far.Magnitude / n * 1.2, w)
+		end, 0, true)
+	end
 end
 -- Облизывается: язык обошёл морду дугой с a по z.
 function Bits:lick(a: number, z: number, dir: number?)

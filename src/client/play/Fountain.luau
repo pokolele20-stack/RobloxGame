@@ -51,8 +51,8 @@ local function alive(k: any, b: any, o: Life): (number, Vector3) -> Vector3
 	-- Первым шевелится он: булькнул, икнул каплей. На это зверь и подошёл.
 	local hi = 0.36 - (k.lead or 0)
 	local list = { hi }
-	if hi < -0.75 then
-		table.insert(list, hi + math.min(1.15, -0.05 - hi)) -- ждать долго: икнул ещё раз
+	if o.from - hi > 1.4 then
+		table.insert(list, 0.5 * (hi + o.from) - 0.1) -- ждать долго: икнул ещё раз
 	end
 	local function burp(t: number): number
 		local u = 0
@@ -95,7 +95,7 @@ local function spit(k: any, b: any, where: any, a: number, long: number, target:
 		return where(now, MOUTH)
 	end, target, 1.4 * p, 0.9 * p, WET, 9)
 	k:cue(a, "spout", 1.1 * p)
-	b:spray(a + 0.25, a + long + 0.25, 0.09, target, 5, "water", { speed = 11, spread = 120 })
+	b:spray(a + 0.25, a + long + 0.25, 0.12, target, 4, "water", { speed = 11, spread = 120 })
 end
 -- Зверю в морду: зажмурился, голова назад.
 local function wet(k: any, a: number, long: number, power: number?)
@@ -230,7 +230,7 @@ end
 -- Копытные: дзынь лбом по льду! Волчонок обернулся, набрал полный рот... и пустил снежинки. Ловит их языком.
 function SCENE.hoof(k, b)
 	local t = 0.7 * Craft.notice(k)
-	local m = Craft.bump(k, t, { y = RIM + 0.4, top = 3.6, ways = { "brow", "nose" }, hold = 0.05, depth = 0.1, soft = 0.6 })
+	local m = Craft.bump(k, t, { y = RIM + 0.4, top = 3.6, ways = if k.s == "lava_babirusa" then { "nose" } else { "brow", "nose" }, hold = 0.05, depth = 0.1, soft = 0.6 })
 	clink(k, b, m.hit, m.p)
 	Craft.aside(k, m.free + 0.05, 0.5, 0.25)
 	local look = m.hit + 0.35
@@ -273,9 +273,9 @@ end
 function SCENE.heavy(k, b)
 	local t = 0.6 * Craft.notice(k)
 	local go = Craft.walk(k, t, Craft.room(k, 0, 0.12, 0.5))
-	local breath = go + 0.75
-	local run = breath + 0.75
-	local stop = run + 1.7
+	local breath = max(go + 0.1, 0.62)
+	local run = breath + 0.6
+	local stop = run + 1.9
 	local c = k:at(0, 0, 0)
 	local where = alive(k, b, { from = breath, hits = { { run, 0.5 }, { stop + 0.1, 0.4 } }, puff = function(now: number): number
 		return 0.03 * sin(now * 21) * hill(now, breath + 0.3, run, stop, stop + 0.1) + 0.06 * hill(now, run - 0.25, run - 0.03, run, run + 0.1)
@@ -288,7 +288,7 @@ function SCENE.heavy(k, b)
 	for i = 1, 5 do -- ручьи по кругу, кроме того, что к морде
 		local a = pi / 3 * i
 		local d = V3(sin(a), 0, cos(a))
-		b:jet(run + 0.04 * i, stop - 0.03 * i, k.thing * V3(0, 6.2, 0) + d * 0.8, V3(c.X, 1.3, c.Z) + d * 3.6, 1.6, 0.75, WET, 5)
+		b:jet(run + 0.04 * i, stop - 0.03 * i, k.thing * V3(0, 6.2, 0) + d * 0.8, V3(c.X, 1.3, c.Z) + d * 3.6, 1.6, 0.95, WET, 6)
 	end
 	local function mouth(): Vector3
 		return b:bite()
@@ -298,7 +298,7 @@ function SCENE.heavy(k, b)
 	end, mouth, 1.8, 0.95, WET, 9)
 	k:cue(run, "spout", 1.2)
 	k:cue(run + 0.8, "spout", 0.7)
-	b:spray(run + 0.4, stop, 0.12, mouth, 4, "water", { speed = 8, spread = 130 })
+	b:spray(run + 0.4, stop, 0.18, mouth, 3, "water", { speed = 8, spread = 130 })
 	k:pose(run - 0.1, run + 0.3, stop, stop + 0.25, { neck = 0.14, head = 0.14, jaw = if k.s == "yeti_king" then -0.35 else -0.7, ears = 0.5, tail = 0.4, shut = 0.5 })
 	k:curve(run + 0.4, stop, "head", function(now: number): number -- глотает
 		return 0.05 * sin((now - run) * 15) * hill(now, run + 0.4, run + 0.5, stop - 0.1, stop)
@@ -343,6 +343,7 @@ function SCENE.low(k, b)
 	k:pose(h - 0.4, h - 0.12, h - 0.1, h, { neck = -0.04, lift = -0.02 })
 	k:pose(h - 0.14, h, free, free + 0.12, { jaw = -0.4 })
 	clink(k, b, h, p)
+	k:cue(h - 0.02, "gust", 0.2)
 	k:pose(h + 0.2, h + 0.35, pull, pull + 0.2, { ears = 1, neck = 0.05 }) -- не понял
 	k:pose(pull, pull + 0.3, free - 0.02, free + 0.05, { slide = 0.1, lift = -0.05, neck = 0.06, ears = -0.8, tail = 0.5, shut = 0.6 })
 	k:curve(pull + 0.2, free, "tilt", function(now: number): number
@@ -351,6 +352,7 @@ function SCENE.low(k, b)
 	k:cue(pull + 0.3, "yip", 0.7)
 	k:cue(pull + 0.8, "yip", 0.8)
 	k:look(h, "", 0)
+	k:cue(shot - 0.3, "gust", 0.25) -- набрал в щёки
 	spit(k, b, where, shot, 0.3, p, 0.9)
 	k:cue(free, "peck", 1.3)
 	Ways.start(k, free + 0.02, 1.4)
@@ -487,7 +489,7 @@ local function float(k: any, b: any, frozen: boolean): any
 	local run = over + 0.3
 	local laps = if frozen or (k.hurry or 0) > 0.6 then 1 else 2
 	local stop = run + 0.9 * laps + 0.9
-	local crack = stop + 1.2
+	local crack = stop + 1
 	local fall = if frozen then crack else stop
 	k:wait(t)
 	k:glide(t + 0.5 * slow, 0, high * 0.75, 0.25 * c.Z)
@@ -513,15 +515,13 @@ local function float(k: any, b: any, frozen: boolean): any
 		local top = where(now, TOP)
 		return V3(top.X, max(top.Y + 0.4, b:tip("back").Y - 0.42 * k.h), top.Z)
 	end
-	for i, w in { 1.5, 0.9 } do -- столб воды и пена
-		b:rod(w, if i == 1 then WET else "D9F3FF", function(now: number): (Vector3?, Vector3?)
-			if now < run or now > stop + 0.06 then
-				return nil, nil
-			end
-			local from = where(now, TOP)
-			return from - V3(0, 0.6, 0), from:Lerp(belly(now), min(1, (now - run) / 0.1)) + V3(0.25 * sin(now * 27 + i * 2), if i == 2 then 0.35 else 0, 0.25 * cos(now * 23 + i))
-		end)
-	end
+	b:column(1.35, function(now: number): (Vector3?, Vector3?)
+		if now < run or now > stop + 0.06 then
+			return nil, nil
+		end
+		local from = where(now, TOP)
+		return from - V3(0, 0.6, 0), from:Lerp(belly(now), min(1, (now - run) / 0.1)) + V3(0, 0.3, 0)
+	end)
 	b:spray(run, stop - 0.05, 0.08, belly, 6, "water", { speed = 13, spread = 150 })
 	k:cue(run, "spout", 1.4)
 	k:cue(run + 0.7, "spout", 0.8)
@@ -535,12 +535,16 @@ local function float(k: any, b: any, frozen: boolean): any
 		b:spray(stop - 0.15, stop + 0.1, 0.05, function()
 			return CFrame.lookAt(b:bite(), k.thing * TOP) * A(-pi / 2, 0, 0)
 		end, 5, "snow", { speed = 18, spread = 20, gravity = 0 })
-		b:rod(2, ICE, function(now: number): (Vector3?, Vector3?)
-			if now < stop or now > crack then
-				return nil, nil
-			end
-			return where(now, TOP) - V3(0, 0.6, 0), belly(now)
-		end)
+		for i, w in { 2.2, 1.75, 2 } do -- лёд застыл наплывами
+			b:put("disc", 1, if i == 2 then "E9F7FF" else ICE, function(now: number): (any, any)
+				if now < stop or now > crack then
+					return nil, nil
+				end
+				local low = where(now, TOP) - V3(0, 0.6, 0)
+				local far = belly(now) - low
+				return CF(low + far * (i - 0.5) / 3) * A(0, 0.4 * i, 0), V3(w, far.Magnitude / 3 * 1.02, w)
+			end)
+		end
 		k:cue(stop, "peck", 1.2)
 		k:look(stop + 0.35, "owner", 0.9)
 		k:pose(stop + 0.35, stop + 0.55, crack - 0.1, crack, { neck = 0.16, chest = 0.06, fold = 0.7, tail = 0.5 })
@@ -554,6 +558,25 @@ local function float(k: any, b: any, frozen: boolean): any
 	k:pose(fall, fall + 0.12, fall + 0.3, fall + 0.6, { spread = 1, beat = 0.7, ears = 0.6, tail = -0.3 })
 	k:look(fall, "", 0)
 	b:burst(fall + 0.3, k.thing * TOP, 16, "water", { speed = 13, spread = 140 })
+	if frozen then -- столб не пропадает: треснул под ним и осыпался, куски съезжают вниз
+		for i = 0, 6 do
+			local a, y = i * 2.4, 0.35 + 0.42 * i
+			local out = V3(cos(a), 0, sin(a))
+			b:put("box", V3(0.95, 0.8, 0.9), if i % 2 == 0 then ICE else "E9F7FF", function(now: number): (any, any)
+				local u = now - crack
+				if u < 0 or u > 1.5 then
+					return nil, nil
+				end
+				local far = 1.3 + 0.35 * i
+				local p = where(crack, TOP) + V3(0, y, 0) + out * (far * 1.9 * u) + V3(0, 5 * u - 30 * u * u, 0)
+				local low = 0.35
+				if p.Y < low then -- упал и лежит, пока не растает
+					p = V3(p.X, low, p.Z)
+				end
+				return CF(p) * A(a + min(u, 0.6) * 7, i, min(u, 0.6) * 5), 1 - ease((u - 1) / 0.5)
+			end)
+		end
+	end
 	k:wait(fall + 0.4)
 	k:glide(fall + 0.4 + 0.55 * slow, 0, high * 0.6, 0.35 * c.Z)
 	k:glide(fall + 0.4 + 1.2 * slow, 0, 0, 0)
@@ -601,7 +624,7 @@ function SCENE.tent(k, b)
 	for i = 0, 5 do
 		local a = pi / 3 * i + 0.2
 		local d = V3(sin(a), 0, cos(a))
-		b:jet(pop + 0.02 * i, pop + 0.75, k.thing * V3(0, 5.6, 0) + d * 1.4, V3(c.X, 0.3, c.Z) + d * 7.5, 4, 1, WET, 5)
+		b:jet(pop + 0.02 * i, pop + 0.75, k.thing * V3(0, 5.6, 0) + d * 1.4, V3(c.X, 0.3, c.Z) + d * 7.5, 4, 1.15, WET, 7)
 	end
 	b:jet(pop, pop + 0.6, function(now: number)
 		return where(now, TOP)
@@ -684,7 +707,7 @@ local function plug(k: any, b: any): any
 	if k.air then
 		k:glide(free, 0, plan.y, plan.z)
 	end
-	local where = alive(k, b, { from = h, hits = { { free, 0.9 } }, puff = function(now: number): number
+	local where = alive(k, b, { from = h, hits = { { free, 0.9 }, { free + 1.75, if k:has("trunk") then 0.6 else 0 } }, puff = function(now: number): number
 		return if now < free then -0.13 * ease((now - h) / 0.35) + 0.02 * sin(now * 33) * hill(now, run, run + 0.1, free - 0.1, free) else -0.13 * exp(-4 * (now - free)) * cos((now - free) * 18)
 	end })
 	Craft.lay(k, plan.point, plan, h - 0.45, h, free, free + 0.4, function(now: number): Vector3
@@ -692,10 +715,10 @@ local function plug(k: any, b: any): any
 	end, 1.1)
 	clink(k, b, h, V3(c.X, 7.6, c.Z))
 	k:cue(h + 0.1, "gust", 0.3)
-	for i = 0, 6 do
-		local a = 2 * pi / 7 * i
+	for i = 0, 4 do
+		local a = 2 * pi / 5 * (i + 0.5)
 		local d = V3(sin(a), 0, cos(a))
-		b:jet(run + 0.05 * i, free + 0.1, V3(c.X, 2.2, c.Z) + d * 4.4, V3(c.X, 0.2, c.Z) + d * 9, 3.2, 1, WET, 5)
+		b:jet(run + 0.05 * i, free + 0.1, V3(c.X, 2.2, c.Z) + d * 4.4, V3(c.X, 0.2, c.Z) + d * 8.6, 3.4, 1.15, WET, 8)
 	end
 	k:cue(run, "spout", 1.3)
 	k:cue(run + 0.7, "spout", 1)
@@ -709,12 +732,36 @@ local function plug(k: any, b: any): any
 	k:cue(free, "toss", 0.9)
 	b:burst(free, function(now: number)
 		return where(now, TOP)
-	end, 22, "water", { speed = 22, spread = 50 })
-	Ways.start(k, free + 0.02, 1.2)
+	end, 14, "water", { speed = 22, spread = 50 })
+	-- Напор копился и рванул в морду. Кто с хоботом, успел набрать и плеснул в ответ.
+	local face = nose(b)
+	b:jet(free + 0.02, free + 0.55, function(now: number)
+		return where(now, TOP)
+	end, face, 2, 1.9, WET, 9)
+	k:cue(free + 0.02, "spout", 1.6)
+	b:spray(free + 0.18, free + 0.7, 0.1, face, 5, "water", { speed = 15, spread = 130, size = 1.2 })
+	wet(k, free + 0.12, 0.5, 1.6)
 	Craft.aside(k, free + 0.15, 1, 0.1)
-	k:look(free + 0.5, "owner", 0.8)
-	Ways.joy(k, free + 0.75, free + 1.4)
-	return Ways.shed(k, b, free + 0.9, "water")
+	local over = free + 1.05
+	if k:has("trunk") then
+		local shot = over + 0.45
+		b:jet(shot, shot + 0.35, function()
+			return b:tip("trunk")
+		end, function(now: number)
+			return where(now, TOP)
+		end, 2.5, 1.5, WET, 9)
+		k:cue(shot, "spout", 1.2)
+		k:cue(shot + 0.25, "peck", 0.6)
+		b:spray(shot + 0.25, shot + 0.6, 0.08, function(now: number)
+			return where(now, TOP)
+		end, 6, "water", { speed = 12, spread = 110 })
+		k:pose(shot - 0.4, shot - 0.1, shot - 0.05, shot + 0.08, { neck = 0.16, trunk = 0.3, ears = 0.8 })
+		k:pose(shot - 0.04, shot + 0.08, shot + 0.35, shot + 0.6, { neck = -0.12, ears = -0.4, tail = 0.4 })
+		over = shot + 0.6
+	end
+	k:look(over, "owner", 0.8)
+	Ways.joy(k, over + 0.1, over + 0.75)
+	return Ways.shed(k, b, over + 0.15, "water")
 end
 
 -- Шутка: ждал воды, ждал... тишина. Повернулся к хозяину пожаловаться, а волчонок ему в затылок.

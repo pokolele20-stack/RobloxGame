@@ -336,7 +336,7 @@ end
 local function whirl(k: any, b: any, bloom: boolean): any
 	local t = 0.5 * Craft.notice(k)
 	local c = k:at(0, 0, 0)
-	local laps = if (k.hurry or 0) > 0.5 or k.h > 11 then 1 else 2
+	local laps = if (k.hurry or 0) > 0.5 or k.h > 11 then 1 elseif bloom then clamp(math.floor((k.full - 4) / (1.35 + 0.02 * k.h)), 2, 4) else 2 -- любимице кругов столько, сколько есть времени
 	local z = t + (1.35 + 0.02 * k.h) * laps + 0.45
 	local slow = 0.9 + 0.012 * k.h
 	local r0, wide = c.Magnitude, 3.4 + 0.3 * k.h
@@ -371,7 +371,7 @@ local function whirl(k: any, b: any, bloom: boolean): any
 	k:cue(t + 0.7, "leaves", 0.6)
 	k:cue(z - 0.5, "leaves", 0.8)
 	if bloom then
-		local n = 12
+		local n = 5 + 4 * laps
 		for j = 1, n do
 			local at = t + 0.4 + (z - t - 0.4) * j / n
 			local a, y = j * 2.4, 1.6 + 3.4 * (j * 0.618 % 1)

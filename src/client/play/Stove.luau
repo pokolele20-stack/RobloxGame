@@ -161,32 +161,27 @@ local function normal(k: any, b: any): any
 	return hot(k, b, Ways.catch(k, b, bagel(k, at, top)), 3)
 end
 
--- Йети присел, обнял печку и жмёт, как тюбик: бублик вылез и сел ему на палец. Повертел перед носом, рассмотрел и съел. Выросший выжал три, нанизал и съел все разом.
+-- Йети присел, обнял печку и жмёт, как тюбик: бублик вылез и наделся ему на палец, как кольцо. Отвёл руку, полюбовался, похвастался и съел.
 local function yeti(k: any, b: any): any
 	local t = 0.3 * Craft.notice(k)
 	local c = k:at(0, 0, 0)
 	local l = k:front(-1)
 	local go, F, W = Craft.beside(k, t, clamp(c.Z + 2.4 - l.a.Z - 0.1 * k.len, -0.2 * k.h, 0.3 * k.h), c, 0.36)
 	local h = go + 0.42
-	local many = if k.big and (k.hurry or 0) < 0.9 then 3 else 1
-	local beat = 0.45
-	local pops = {}
-	for i = 1, many do
-		table.insert(pops, h + 0.45 + (i - 1) * beat)
-	end
-	local off = pops[1] - 0.05 -- эта рука отпускает печку и ловит, вторая ещё жмёт
-	local sit = pops[many] + 0.62
-	local bite = sit + 1.15
+	local p = h + 0.45
+	local off = p - 0.05 -- эта рука отпускает печку и ловит, вторая ещё жмёт
+	local sit = p + 0.7
+	local bite = sit + (if (k.hurry or 0) > 0.6 then 1.2 else 1.75)
 	local function press(now: number): number
-		local s = 0.35 * hill(now, h, h + 0.12, pops[many], pops[many] + 0.25)
-		for _, p in pops do
-			s += 0.65 * hill(now, p - 0.22, p - 0.02, p + 0.05, p + 0.25)
-		end
-		return s
+		return 0.35 * hill(now, h, h + 0.12, p, p + 0.25) + 0.65 * hill(now, p - 0.22, p - 0.02, p + 0.05, p + 0.25)
 	end
-	local top = alive(k, { hits = { { h, 0.2 } }, pops = pops, squeeze = press, side = W * V3(1, 0, 0) })
+	local top = alive(k, { hits = { { h, 0.2 } }, pops = { p }, squeeze = press, side = W * V3(1, 0, 0) })
 	local s = if (k.info.spot:Inverse() * V3(0, 0, 0)).X > 0 then 1 else -1 -- рука со стороны двора: оттуда смотрят
-	local size = clamp(0.25 * k.h, 2.6, 7)
+	local size = clamp(0.16 * k.h, 2.4, 4.2) -- не шире двух труб
+	local mine = if s > 0 then "R" else "L"
+	local function finger(): CFrame -- середина пальца, верх вдоль него
+		return b:frame("FingersB" .. mine .. "2") * CF(V3(0, -0.42, 1.95) * k.rig.scale) * A(pi / 2, 0, 0)
+	end
 	for _, side in { -1, 1 } do
 		local function hug(now: number): Vector3
 			return F * V3(side * (3.1 - 0.7 * press(now)), 3.4, c.Z + 0.3)
@@ -195,60 +190,62 @@ local function yeti(k: any, b: any): any
 			return hug(now) + W * V3(side * 0.12 * k.h, 0.04 * k.h, 0.05 * k.h)
 		end, 0 }, { h, hug, 0, hit = true } }
 		if side == s then
-			local function up(now: number): Vector3 -- палец с бубликом перед мордой, вертит
-				local u = hill(now, sit + 0.15, sit + 0.35, bite - 0.35, bite - 0.05)
-				return b:tip("brow") + W * V3(side * (0.2 - 0.06 * u) * k.h, -0.08 * k.h + 0.02 * k.h * sin(now * 8) * u, -(0.3 - 0.06 * u) * k.h)
+			local function up(now: number): Vector3 -- отвёл руку с кольцом подальше и любуется, поворачивает
+				local u = hill(now, sit + 0.1, sit + 0.4, bite - 0.45, bite - 0.1)
+				return Craft.at(k, now) * V3(side * (0.16 + 0.03 * u + 0.03 * u * sin(now * 4)) * k.h, (0.6 + 0.03 * u * sin(now * 5.2)) * k.h, k:tip("nose").Z - (0.02 + 0.08 * u) * k.h)
 			end
 			table.insert(keys, { off, hug, 0 })
-			table.insert(keys, { pops[1] + 0.4, up, 1 })
-			table.insert(keys, { bite - 0.12, up, 1 })
-			table.insert(keys, { bite, function(): Vector3
-				return b:bite() + W * V3(side * 0.06 * k.h, -0.05 * k.h, -0.08 * k.h)
-			end, 1 })
-			table.insert(keys, { bite + 0.12, function(): Vector3
-				return b:bite() + W * V3(side * 0.1 * k.h, -0.08 * k.h, -0.1 * k.h)
-			end, 1 })
+			table.insert(keys, { p + 0.45, up, 1 })
+			table.insert(keys, { bite - 0.42, up, 1 })
+			local function mouth(): Vector3 -- бублик к пасти: ладонь ниже на палец
+				return b:bite() - (finger().Position - b:bone("Arm" .. mine .. "3"))
+			end
+			table.insert(keys, { bite - 0.04, mouth, 1 })
+			table.insert(keys, { bite + 0.1, mouth, 1 })
 			k:paw(k:front(side), h - 0.5, bite + 0.6, keys)
 		else
 			local own = k:front(side)
 			local function lap(now: number): Vector3 -- сидит, свободная рука на пузе
 				return Craft.at(k, now) * V3(side * 0.13 * k.h, 0.36 * k.h, own.a.Z + 0.12 * k.h)
 			end
-			table.insert(keys, { pops[many] + 0.1, hug, 0 })
+			table.insert(keys, { p + 0.1, hug, 0 })
 			table.insert(keys, { sit, lap, 0.6 })
 			table.insert(keys, { bite + 0.1, lap, 0.6 })
 			k:paw(own, h - 0.5, bite + 0.6, keys)
 		end
 	end
-	Craft.squat(k, h - 0.55, h - 0.1, pops[many], pops[many] + 0.5)
-	Craft.sit(k, pops[many] + 0.1, sit, bite - 0.1, bite + 0.45)
+	Craft.squat(k, h - 0.55, h - 0.1, p, p + 0.5)
+	Craft.sit(k, p + 0.1, sit, bite - 0.1, bite + 0.45)
 	k:cue(h, "thud", 0.6)
 	k:look(h, "", 0)
-	local arm = k:front(s)
-	local wrist = arm.bones[#arm.bones]
-	local function finger(): Vector3 -- бублик сидит над кистью
-		return b:bone(wrist) + W * V3(0, (if k.big then 0.09 else 0.05) * k.h + 0.3 * size, -0.1 * k.h)
-	end
-	for i, p in pops do
-		pop(k, b, p, top)
-		k:pose(p - 0.24, p - 0.04, p + 0.02, p + 0.2, { neck = -0.08, shut = 1, slide = -0.02 }) -- поднатужился
-		local on = p + 0.62
-		b:put("bagel", size, CRUST, function(now: number): (any, any)
-			if now < p or now > bite + 0.02 then
-				return nil, nil
-			end
-			local up = V3(0, (i - 1) * 0.36 * size, 0)
-			local at = if now < on then b:fly(top, function()
-				return finger() + up
-			end, p, on, 0.1 * k.h + 2, now) else finger() + up
-			return CF(at) * W * A((now - p) * 6 * (1 - ease((now - on + 0.25) / 0.25)), if now > on then (now - on) * 3.2 else 0, 0), nil
-		end)
-		k:cue(on, "peck", 0.7)
-		b:burst(on, finger, 5, "spark", { speed = 7 })
-	end
+	k:raw(function(now: number, out: { [string]: Vector3 }) -- палец с кольцом разогнут
+		local u = hill(now, off + 0.1, off + 0.4, bite + 0.05, bite + 0.4)
+		out["FingersB" .. mine], out["FingersB" .. mine .. "2"] = V3(1.2 * u, 0, 0), V3(1.45 * u, 0, 0)
+	end)
+	pop(k, b, p, top)
+	k:pose(p - 0.24, p - 0.04, p + 0.02, p + 0.2, { neck = -0.08, shut = 1, slide = -0.02 }) -- поднатужился
+	b:put("hoop", size, CRUST, function(now: number): (any, any)
+		if now < p or now > bite + 0.02 then
+			return nil, nil
+		end
+		local on = finger()
+		if now > sit then
+			return on * A(0, (now - sit) * 2.4, 0), nil
+		end
+		local u = ease((now - sit + 0.35) / 0.35) -- повернулся дыркой к пальцу и наделся
+		local far = on * CF(0, -2.4 * k.rig.scale * (1 - ease((now - sit + 0.12) / 0.12)), 0)
+		local fly = CF(b:fly(top, function()
+			return far.Position
+		end, p, sit - 0.08, 0.1 * k.h + 2, now))
+		return (fly * A((now - p) * 7, 0, 0)):Lerp(fly * on.Rotation, u), nil
+	end)
+	k:cue(sit, "peck", 0.8)
+	b:burst(sit, function()
+		return finger().Position
+	end, 9, "spark", { speed = 8 })
 	k:pose(off + 0.1, off + 0.4, sit, sit + 0.2, { neck = 0.12, head = 0.1, ears = 0.4 })
-	k:pose(sit, sit + 0.22, sit + 0.36, sit + 0.56, { tilt = 0.32 * s, look = -0.14 * s, neck = 0.04 }) -- одним глазом
-	k:pose(sit + 0.4, sit + 0.62, sit + 0.76, sit + 0.95, { tilt = -0.3 * s, look = -0.1 * s, neck = 0.04 }) -- другим
+	k:pose(sit, sit + 0.25, sit + 0.42, sit + 0.65, { tilt = 0.32 * s, look = -0.2 * s, neck = 0.04 }) -- склонил голову: хорош!
+	k:pose(sit + 0.5, sit + 0.75, bite - 0.55, bite - 0.32, { tilt = -0.28 * s, look = -0.16 * s, neck = 0.1, shut = 0.5 })
 	k:pose(bite - 0.32, bite - 0.12, bite - 0.02, bite + 0.06, { jaw = -0.7, neck = 0.06 })
 	k:cue(bite, "chomp", 1.2)
 	b:burst(bite, function()
@@ -269,7 +266,9 @@ local function plug(k: any, b: any, plan: any): any
 		k:glide(go, 0, plan.y + 0.1 * k.h, plan.z + 0.08 * k.h)
 		k:glide(go + 0.45, 0, plan.y, plan.z)
 	else
+		k:pose(t, t + 0.3, t + 0.5, t + 0.9, { neck = 0.16 }) -- идёт с поднятой головой, не через печку
 		go = Craft.walk(k, t, plan.z)
+		k:pose(t + 0.4, t + 0.85, go, go + 0.4, { neck = 0.16 })
 	end
 	local h = go + 0.45
 	local free = h + 1.15
@@ -287,10 +286,10 @@ local function plug(k: any, b: any, plan: any): any
 	end
 	k:cue(h, "peck", 0.7)
 	Craft.lay(k, plan.point, plan, h - 0.4, h, free, free + 0.25, function(now: number): Vector3
-		return top(now) + V3(0, 0.12, 0)
+		return top(now) + V3(0, 0.12 + 0.35 * hill(now, h + 0.15, free - 0.1, free, free + 0.12), 0)
 	end, 0.9)
 	k:look(h, "", 0)
-	k:pose(h + 0.2, h + 0.5, free - 0.05, free + 0.05, { shut = 0.8, ears = 0.6, tail = 0.4, beat = 0.25 })
+	k:pose(h + 0.2, h + 0.5, free - 0.05, free + 0.05, { shut = 0.8, ears = 0.6, tail = 0.4, beat = 0.25, arms = 0.8 })
 	k:curve(h + 0.4, free, "roll", function(now: number): number -- трясёт вместе с печкой
 		return 0.012 * sin(now * 38) * hill(now, h + 0.4, free - 0.1, free - 0.05, free)
 	end)
@@ -312,7 +311,7 @@ end
 -- Кому до трубы не дотянуться: топнул, печка подпрыгнула от испуга и высыпала бублики.
 local function stomp(k: any, b: any): any
 	local t = 0.7 * Craft.notice(k)
-	local go = Craft.near(k, t)
+	local go = if k.air then t else Craft.walk(k, t, max(Craft.room(k, 0, 0.25, 0.5), Craft.room(k, -0.1, -0.16, 0.1) + (if k.kind == "hop" then 0.07 * k.h else 0))) -- присядет: морда не должна сесть в печку
 	local z0 = k:last()[3]
 	local h
 	if k.kind == "hop" then
@@ -452,11 +451,17 @@ local function hydra(k: any, b: any): any
 	for i = 0, 2 do -- тянутся по очереди, средняя отдёргивается
 		local a = sit + 0.2 + i * 0.5
 		local name = if s > 0 then "noseBR" else "noseBL"
-		k:touch(name, a - 0.05, a + 0.24, a + 0.28, a + 0.5, function(): Vector3
-			return crown() + V3(0.05 * k.h * s, 0, 0)
-		end, 0.9)
+		local side, x = string.sub(name, 5), s
+		k:raw(function(now: number, out: { [string]: Vector3 }) -- вытянулась к бублику и щёлкнула зубами
+			local u = hill(now, a - 0.05, a + 0.22, a + 0.28, a + 0.5)
+			local jaw = -0.7 * hill(now, a, a + 0.16, a + 0.2, a + 0.26)
+			for part, v in { Neck = V3(0.26, 0.2 * x, -0.12 * x) * u, Neck2 = V3(0.2, 0.3 * x, -0.12 * x) * u, Head = V3(0.1, 0.5 * x, 0) * u, Jaw = V3(jaw, 0, 0) } do
+				local bone = if part == "Neck2" then "Neck" .. side .. "2" else part .. side
+				out[bone] = (out[bone] or V3(0, 0, 0)) + v
+			end
+		end)
 		k:cue(a + 0.24, "chomp", 0.6)
-		k:pose(a + 0.06, a + 0.22, a + 0.32, a + 0.5, { look = 0.4 * s, tilt = -0.3 * s, neck = 0.1, roll = 0.03 * s })
+		k:pose(a + 0.06, a + 0.22, a + 0.32, a + 0.5, { look = 0.4 * s, tilt = -0.3 * s, neck = 0.1 })
 		s = -s
 	end
 	for i, name in { "noseBL", "noseBR" } do
@@ -471,7 +476,14 @@ local function hydra(k: any, b: any): any
 				return b:tip(name)
 			end, p, z, 2 + 0.25 * k.h, now)) * A((now - p) * 8, 0, 0), nil
 		end)
-		k:touch(name, p + 0.15, z - 0.08, z + 0.05, z + 0.4, Craft.here(k) * (k:tip(name) + V3(0.05 * k.h * x, 0.16 * k.h, 0.02 * k.h)), 0.9)
+		local side = if x < 0 then "BL" else "BR"
+		k:raw(function(now: number, out: { [string]: Vector3 }) -- боковая задрала голову и раскрыла пасть
+			local u = hill(now, p + 0.05, p + 0.35, z - 0.03, z + 0.3)
+			local jaw = -0.6 * hill(now, p + 0.2, p + 0.45, z - 0.06, z + 0.02)
+			for name, v in { Neck = 0.18 * u, Head = 0.42 * u, Jaw = jaw } do
+				out[name .. side] = (out[name .. side] or V3(0, 0, 0)) + V3(v, 0, 0)
+			end
+		end)
 		k:cue(z, "chomp", 0.9)
 	end
 	k:pose(drop - 0.2, drop - 0.06, drop - 0.04, drop + 0.08, { neck = -0.18 })
@@ -548,7 +560,7 @@ return {
 		elseif k.s == "toxic_hydra" then
 			return hydra(k, b)
 		elseif k.big then
-			local plan = Craft.plan(k, "nose", V3(0, TOP, k:at(0, 0, 0).Z), 0.3)
+			local plan = Craft.best(k, { "nose", "chin", "low2" }, V3(0, TOP, k:at(0, 0, 0).Z), 0.3) -- у кого пасть шире печки, садится на трубу подбородком
 			return if plan.cost < 4 then plug(k, b, plan) else stomp(k, b)
 		end
 		return normal(k, b)
