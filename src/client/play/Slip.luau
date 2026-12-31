@@ -858,7 +858,7 @@ return {
 			stop = star(k, o, l)
 		elseif kind == "bird" then
 			stop = swallow(k, o, l)
-		elseif kind == "low" then
+		elseif kind == "low" or k.s == "walrus_pup" then
 			stop = belly(k, o, l)
 		else
 			stop = sit(k, o, l)

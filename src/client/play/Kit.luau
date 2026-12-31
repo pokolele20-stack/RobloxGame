@@ -35,14 +35,14 @@ local Kit = { G = G }
 -- Девять тел и семь нравов: docs/build/things.md, 3.3 и 3.4.
 local KIND: { [string]: { string } } = {
 	hop = { "frost_jerboa", "ember_tarsier" }, paw = { "storm_wolf", "night_panther", "sun_lion", "dune_ammit" },
-	hoof = { "snow_markhor", "spirit_stag", "celestial_qilin", "lava_babirusa" }, heavy = { "frost_mammoth", "candy_baku", "grove_tortoise", "toxic_hydra", "void_tarasque" },
+	hoof = { "snow_markhor", "spirit_stag", "celestial_qilin", "lava_babirusa" }, heavy = { "frost_mammoth", "candy_baku", "grove_tortoise", "toxic_hydra", "void_tarasque", "walrus_pup" },
 	low = { "sand_moloch", "shroom_armadillo", "crystal_dimetrodon", "leaf_pangolin" }, hand = { "magma_therizino", "yeti_king", "prism_mantis" },
 	bird = { "moss_shoebill", "dune_secretary", "nebula_quetzal", "phoenix", "inferno_dragon" },
 	fly = { "frost_narwhal", "candy_glaucus", "toxic_angler", "star_anomalocaris", "astral_leviathan", "candy_hippocampus", "moon_moth", "crystal_dragon" },
 	tent = { "candy_kraken", "crystal_nautilus" },
 }
 local TEMPER: { [string]: { string } } = {
-	brave = { "storm_wolf", "lava_babirusa", "prism_mantis", "inferno_dragon" }, naughty = { "frost_jerboa", "shroom_armadillo", "moon_moth", "night_panther", "candy_kraken", "toxic_hydra", "crystal_nautilus" },
+	brave = { "storm_wolf", "lava_babirusa", "prism_mantis", "inferno_dragon" }, naughty = { "frost_jerboa", "shroom_armadillo", "moon_moth", "night_panther", "candy_kraken", "toxic_hydra", "crystal_nautilus", "walrus_pup" },
 	shy = { "leaf_pangolin", "toxic_angler", "ember_tarsier", "spirit_stag", "star_anomalocaris" }, sleepy = { "candy_baku", "void_tarasque", "grove_tortoise", "crystal_dimetrodon", "candy_glaucus", "yeti_king" },
 	proud = { "snow_markhor", "sun_lion", "frost_narwhal", "nebula_quetzal", "crystal_dragon", "phoenix" }, kind = { "celestial_qilin", "candy_hippocampus", "frost_mammoth", "magma_therizino", "astral_leviathan" },
 	stern = { "dune_ammit", "dune_secretary", "moss_shoebill", "sand_moloch" },

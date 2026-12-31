@@ -50,7 +50,7 @@ local double = Double.cast(real)
 if bare then real.Parent = nil end
 local c = Cuddle.new(way, rig, base, double)
 local cam = WS.CurrentCamera
-local VIEW = { side = { V3(34, 10, -14), V3(0, 5, -13), 50 }, left = { V3(-34, 10, -14), V3(0, 5, -13), 50 }, front = { V3(8, 7, -40), V3(0, 5, -10), 45 }, near = { V3(11, 6, -13), V3(0, 5, -12), 50 }, back = { V3(-12, 8, 12), V3(0, 4, -12), 50 }, top = { V3(2, 40, -13), V3(0, 0, -12.9), 50 } }
+local VIEW = { side = { V3(34, 10, -14), V3(0, 5, -13), 50 }, left = { V3(-34, 10, -14), V3(0, 5, -13), 50 }, front = { V3(8, 7, -40), V3(0, 5, -10), 45 }, near = { V3(11, 6, -13), V3(0, 5, -12), 50 }, close = { V3(9, 4.4, -11), V3(0, 4.2, -10.6), 44 }, back = { V3(-12, 8, 12), V3(0, 4, -12), 50 }, top = { V3(2, 40, -13), V3(0, 0, -12.9), 50 } }
 local function lens()
 	local v = nil for k, x in VIEW do if string.find(view, k) then v = x end end
 	if v then cam.CFrame, cam.FieldOfView = base * CFrame.lookAt(v[1], v[2]), v[3] else cam.CFrame, cam.FieldOfView = Cuddle.camera(c) end

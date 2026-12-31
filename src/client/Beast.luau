@@ -29,6 +29,7 @@ local KNOWN = { "Tail", "Wing", "Fin", "Spine", "Tent", "Leg", "Arm", "Claw", "N
 -- Гибкие части: упёршись в землю, отгибаются сами; остальные поднимают всё тело.
 local BEND: { [string]: boolean } = { Tail = true, Fluke = true, Wing = true, Fin = true, Tent = true, Claw = true, Spine = true, Whisker = true, Trunk = true }
 -- Лицо и пальцы держит сама сцена: на пружинах глаза дрожали бы вместе с бородой. Рога жёсткие.
+local LIDS: { [string]: number } = { walrus_pup = 1.7 } -- на сколько веко опускается
 local STILL: { [string]: boolean } = { Horn = true, Brow = true, Lid = true, Low = true, Lip = true, Fingers = true, Thumb = true }
 local ROW: { [string]: number } = { [""] = 0, F = 0, M = 1, B = 1, A = 0, C = 2, D = 3 }
 
@@ -2381,15 +2382,21 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			end
 		end
 	end
-	a.push = (a.push or 0) + (slack - (a.push or 0)) * (1 - exp(-dt * (if slack > (a.push or 0) then 32 else 9)))
-	-- В тяге поднятое тело утащило бы за собой и стоящие лапы.
-	rig:place(at * CFrame.new(0, if haul and gaitName ~= "fly" then 0 else max(hard, a.push), 0) * shift)
-
-	-- Моргание: светящийся глаз гаснет на мгновение, под ним тёмное веко.
+	-- Моргание: светящийся глаз гаснет на мгновение, под ним тёмное веко. У большеглазого веко своё, без него глаз как чёрная дыра.
 	if t > a.blink + 0.12 then
 		a.blink = t + 1.6 + math.random() * 3.6
 	end
 	local shut = o.blink or t > a.blink
+	if LIDS[rig.id] then
+		a.lid = (a.lid or 0) + ((if shut then 1 else 0) - (a.lid or 0)) * (1 - exp(-dt * 40))
+		for _, name in { "LidL", "LidR" } do
+			Rig.bend(rig.nodes[rig.index[name]], V3(-LIDS[rig.id] * a.lid, 0, 0))
+		end
+	end
+	a.push = (a.push or 0) + (slack - (a.push or 0)) * (1 - exp(-dt * (if slack > (a.push or 0) then 32 else 9)))
+	-- В тяге поднятое тело утащило бы за собой и стоящие лапы.
+	rig:place(at * CFrame.new(0, if haul and gaitName ~= "fly" then 0 else max(hard, a.push), 0) * shift)
+
 	if shut ~= a.shut then
 		a.shut = shut
 		for _, eye in b.eyes do

@@ -1181,6 +1181,38 @@ PART.toxic_hydra = {
 	watch = { { "crouch", 2, 1.2, 0.5 }, { "stomp", 5, 1.6, 0.4 } },
 	cues = { { 15.2, "chomp", 0.8 }, { 15.9, "chomp", 0.8 }, { 16.95, "roar", 0.7 }, { 27.4, "roar", 0.8 }, { 28.2, "thud", 1.3 } },
 }
+-- Детёныш моржа: играет в почтальона. Честь отдаёт, поклажу нюхает, а отцовская фуражка всё время съезжает на глаза.
+PART.walrus_pup = {
+	moves = {
+		{ "yard_sniff", 1.6, 1.4, 0.7 }, { "yard_eat", 2.8, 3.2, 0.6, 1 }, { "shake", 8.1, 1.1, 0.9 }, { "howl", 17.5, 2.2, 0.45, 1 }, { "stomp", 27.3, 1.4, 0.9, 1 }, { "stomp", 28.7, 1.2, 0.7, -1 },
+		{ "tilt", 31.8, 1.2, 0.8, 1 }, { "yard_lie", 42.2, 7.2, 0.5, 1 }, { "yard_doze", 43.4, 4.8, 1, 1 },
+	},
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local nap = hill(t, 43.2, 44, 47.8, 48.4) * w
+		local air = sin(t * 2.4) -- вдох
+		-- Фуражка сползла, вскинул голову, села как надо.
+		local slip = (hill(t, 5.4, 6.6, 7.0, 7.12) + hill(t, 29.4, 30.4, 31, 31.12)) * w
+		local toss = (hill(t, 6.82, 6.98, 7.04, 7.3) + hill(t, 30.82, 30.98, 31.04, 31.3)) * w
+		local settle = 0
+		for _, at in { 7.12, 31.12, 9.0, 28.12, 29.4 } do
+			if t > at and t < at + 1 then
+				settle += 0.16 * sin((t - at) * 21) * math.exp(-5 * (t - at)) * w
+			end
+		end
+		out.Cap = V3(-0.3 * slip + 0.2 * toss + settle + 0.03 * nap * air, 0, 0.05 * sin(t * 0.8) + 0.12 * slip)
+		out.Head = V3(0.34 * toss - 0.1 * slip + 0.02 * sin(t * 1.5), 0.05 * sin(t * 0.8), 0.05 * sin(t * 1.0 - 0.6) + 0.12 * nap)
+		out.Neck = V3(0.14 * toss + 0.03 * sin(t * 1.2) + 0.03 * nap * air, 0, 0)
+		local chew = hill(t, 3.2, 3.5, 5.6, 6) * w
+		out.Jaw = V3(-0.42 * (hill(t, 17.9, 18.1, 18.35, 18.5) + hill(t, 18.6, 18.75, 19.1, 19.3)) * w - 0.1 * chew * max(0, sin(t * 9)) - 0.1 * nap * max(0, -air), 0, 0)
+		-- Пухлые щёки дрожат: принюхался, жуёт, выдохнул во сне.
+		local puff = (hill(t, 1.8, 1.95, 2.7, 2.9) + 0.7 * chew) * sin(t * 23) * w + nap * max(0, -air) * sin(t * 31)
+		out.PadL, out.PadR = V3(0.1 * puff, 0.06 * nap * max(0, air), 0), V3(-0.08 * puff, -0.06 * nap * max(0, air), 0)
+		out.Tail = V3(0.05 * sin(t * 1.6), 0.18 * sin(t * 1.3) + 0.3 * hill(t, 18, 18.3, 19.6, 20) * w * sin(t * 13), 0)
+	end,
+	hello = { { "howl", 0.4, 1.5, 0.45, 1 }, { "stomp", 2, 1.2, 0.6, 1 } },
+	watch = { { "tilt", 1.6, 1.3, 0.9, 1 }, { "yard_sniff", 4.4, 1.5, 0.7 }, { "stomp", 8, 1.2, 0.5, -1 } },
+	cues = { { 3.6, "chomp" }, { 5.2, "chomp", 0.7 }, { 7.1, "thud", 0.2 }, { 18, "yip" }, { 28.1, "thud", 1 }, { 29.4, "thud", 0.7 }, { 45.6, "gust", 0.3 } },
+}
 -- Феникс: спит углём у костра, на горке раскрывается на весь двор, а погоню кончает взмахом.
 PART.phoenix = {
 	moves = {

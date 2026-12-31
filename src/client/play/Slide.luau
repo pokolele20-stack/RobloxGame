@@ -79,7 +79,7 @@ function RIDE.ski(k, a, b, land) -- птица: крылья назад, шея 
 	k:pose(land - 0.05, land + 0.14, b - 0.05, b + 0.3, { pitch = 0.16, neck = 0.16, spread = 1, beat = 0.55, tail = 0.8, jaw = -0.3 })
 end
 local WAY: { [string]: string } = { paw = "belly", hoof = "rump", heavy = "rump", low = "belly", hop = "surf", hand = "surf", bird = "ski" }
-local OWN: { [string]: string } = { sun_lion = "rump", celestial_qilin = "surf", inferno_dragon = "surf", grove_tortoise = "belly", frost_mammoth = "belly", nebula_quetzal = "ski" }
+local OWN: { [string]: string } = { sun_lion = "rump", celestial_qilin = "surf", inferno_dragon = "surf", grove_tortoise = "belly", frost_mammoth = "belly", walrus_pup = "belly", nebula_quetzal = "ski" }
 
 -- Наверх: спереди бегом по языку, сзади по ступеням, сбоку и мелким прыжком. Возвращает, когда стоит на площадке мордой к языку.
 local function up(k: any, t: number, fit: number, yaw: number): number

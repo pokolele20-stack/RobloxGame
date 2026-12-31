@@ -17,7 +17,7 @@ Yard.TIME = {
 	sand_moloch = { 9.7, 5.3, 6 }, crystal_dimetrodon = { 10, 4.9, 4.9 }, void_tarasque = { 10.1, 6.65, 5.6 },
 	magma_therizino = { 10.04, 5, 5 }, dune_secretary = { 9.9, 5.2, 5.3 },
 	shroom_armadillo = { 9.9, 5.1, 5.6 }, phoenix = { 10.3, 5.7, 5.6 }, nebula_quetzal = { 10.2, 5.3, 5.4 },
-	inferno_dragon = { 10.4, 6, 5.6 }, toxic_hydra = { 10.2, 5.4, 5.6 }, toxic_angler = { 10.1, 5.5, 5.7 }, moon_moth = { 10, 5.8, 5.9 }, crystal_nautilus = { 10.2, 5.7, 6.5 }, prism_mantis = { 10.1, 5.7, 6 }, candy_glaucus = { 10.1, 5.7, 5.6 }, candy_hippocampus = { 10.1, 6.3, 5.9 }, candy_kraken = { 10.4, 6.3, 6 }, crystal_dragon = { 10.4, 5.9, 6.5 }, astral_leviathan = { 10.5, 5.9, 6 }, star_anomalocaris = { 10.3, 6.5, 6.1 },
+	inferno_dragon = { 10.4, 6, 5.6 }, toxic_hydra = { 10.2, 5.4, 5.6 }, toxic_angler = { 10.1, 5.5, 5.7 }, moon_moth = { 10, 5.8, 5.9 }, crystal_nautilus = { 10.2, 5.7, 6.5 }, prism_mantis = { 10.1, 5.7, 6 }, candy_glaucus = { 10.1, 5.7, 5.6 }, candy_hippocampus = { 10.1, 6.3, 5.9 }, candy_kraken = { 10.4, 6.3, 6 }, crystal_dragon = { 10.4, 5.9, 6.5 }, astral_leviathan = { 10.5, 5.9, 6 }, star_anomalocaris = { 10.3, 6.5, 6.1 }, walrus_pup = { 10.2, 5.4, 5.6 },
 } :: { [string]: { number } }
 -- Чем ещё заняться со зверем: номер сцены 8 угощение, 9 мяч. Кого здесь нет, у того нет и кнопки.
 Yard.TREAT, Yard.BALL = 8, 9
@@ -51,7 +51,7 @@ Yard.ROLE = {
 	dune_ammit = "guard", celestial_qilin = "chief", yeti_king = "guard",
 	sand_moloch = "imp", crystal_dimetrodon = "guard", void_tarasque = "guard",
 	magma_therizino = "guard", dune_secretary = "chief",
-	shroom_armadillo = "imp", phoenix = "chief", nebula_quetzal = "guard", inferno_dragon = "chief", toxic_hydra = "guard", toxic_angler = "imp", moon_moth = "imp", crystal_nautilus = "imp", prism_mantis = "guard", candy_glaucus = "imp", candy_hippocampus = "guard", candy_kraken = "chief", crystal_dragon = "chief", astral_leviathan = "chief", star_anomalocaris = "imp",
+	shroom_armadillo = "imp", phoenix = "chief", nebula_quetzal = "guard", inferno_dragon = "chief", toxic_hydra = "guard", toxic_angler = "imp", moon_moth = "imp", crystal_nautilus = "imp", prism_mantis = "guard", candy_glaucus = "imp", candy_hippocampus = "guard", candy_kraken = "chief", crystal_dragon = "chief", astral_leviathan = "chief", star_anomalocaris = "imp", walrus_pup = "guard",
 } :: { [string]: string }
 
 -- Часы двора: секунда плана (Walk) отстаёт от времени сервера на столько, сколько двор всего простоял.
