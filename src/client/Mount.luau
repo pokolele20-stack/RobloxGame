@@ -46,7 +46,7 @@ local CHUNK: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex
 export type One = {
 	player: Player, char: Model, root: BasePart, hum: Humanoid, doll: Stance.Doll, joints: { any }, text: string?, mark: Marks.Mark?, look: any, body: Kit.Body, phase: string, t: number, w: number,
 	at: CFrame, from: CFrame, start: CFrame, goal: CFrame, shown: CFrame, side: number, up: number, vy: number, wasY: number, high: number, air: number, leap: number, landed: number, v0: number,
-	lean: Vector3, leanV: Vector3, gaze: number, calm: number, trick: number?, tired: number, gesture: { name: string, t: number, side: number }?, next: number, seed: number, foot0: { Vector3 }, skip: number, hits: { [string]: boolean }, gap: number, late: number, owed: number, seen: boolean, own: boolean, low: number, deep: number, crouch: number, tuck: number, drag: Vector3, dragV: Vector3, rush: number, tip: number, rear: number, force: number, odd: number, phase0: number, spot: CFrame, legs: { boolean }, step: number, mound: BasePart?, kept: { CFrame }, want: number, hands: { number }, -- hands: насколько рука держится, для замера
+	lean: Vector3, leanV: Vector3, gaze: number, calm: number, trick: number?, tired: number, gesture: { name: string, t: number, side: number }?, next: number, seed: number, foot0: { Vector3 }, skip: number, hits: { [string]: boolean }, gap: number, late: number, owed: number, seen: boolean, own: boolean, low: number, deep: number, crouch: number, tuck: number, drag: Vector3, dragV: Vector3, rush: number, tip: number, rear: number, force: number, odd: number, phase0: number, spot: CFrame, legs: { boolean }, step: number, mound: BasePart?, kept: { CFrame }, want: number, hands: { number }, rest: any, -- hands: насколько рука держится, для замера
 }
 local all: { [Player]: One } = {}
 Mount.all = all
@@ -219,7 +219,7 @@ local function meet(player: Player, char: Model, text: string, m: Marks.Mark): O
 	local one: One = {
 		player = player, char = char, root = d.root, hum = hum, doll = Stance.doll(d), joints = joints, text = text, mark = m, look = body.look, body = body, phase = if late then "ride" else "come", t = 0, w = if late then 1 else 0,
 		at = CFrame.identity, from = CFrame.identity, start = CFrame.identity, goal = CFrame.identity, shown = CFrame.identity, side = -1, up = 0, vy = 0, wasY = d.root.Position.Y, high = 0, air = 0, leap = 0, landed = 9, v0 = 0,
-		lean = Vector3.zero, leanV = Vector3.zero, gaze = 0, calm = 0, trick = nil, tired = 4, gesture = nil, next = 2, seed = math.random() * 40, foot0 = {}, skip = 0, hits = {}, gap = 1, late = 0, owed = 0, seen = true, own = player == Env.player, low = low, deep = deep, crouch = 0, tuck = 0, drag = Vector3.zero, dragV = Vector3.zero, rush = 0, tip = 0, rear = 0, force = 1, odd = 1, phase0 = 0, spot = CFrame.identity, legs = legs, step = 0, mound = nil, kept = {}, want = 0, hands = { 0, 0 },
+		lean = Vector3.zero, leanV = Vector3.zero, gaze = 0, calm = 0, trick = nil, tired = 4, gesture = nil, next = 2, seed = math.random() * 40, foot0 = {}, skip = 0, hits = {}, gap = 1, late = 0, owed = 0, seen = true, own = player == Env.player, low = low, deep = deep, crouch = 0, tuck = 0, drag = Vector3.zero, dragV = Vector3.zero, rush = 0, tip = 0, rear = 0, force = 1, odd = 1, phase0 = 0, spot = CFrame.identity, legs = legs, step = 0, mound = nil, kept = {}, want = 0, hands = { 1, 1 }, rest = { mode = "", add = {}, left = {}, hand = {} },
 	}
 	local floor = floorOf(one)
 	one.at, one.start, one.goal, one.shown, one.spot = floor, floor, floor, floor, floor
@@ -543,6 +543,8 @@ local function rider(one: One, dt: number)
 		Saddle.feel(one, dt)
 		spec = Saddle.sit(one)
 		local hands: any = {}
+		local bare = table.clone(spec)
+		local mode: any = if one.trick then "trick" elseif one.calm > 0.5 then "calm" else "go"
 		if one.calm > 0.5 and not one.trick then
 			local g = one.gesture
 			if not g and b.t > one.next then
@@ -583,6 +585,21 @@ local function rider(one: One, dt: number)
 		if one.trick and one.look.stunt then -- что в это время делает седок, решает файл вида
 			(one.look.stunt :: any)(one, one.trick, spec, hands, dt, TOOLS)
 		end
+		-- Жест или трюк оборвали на полпути (прыгнул, поехал): то, что от него осталось, гаснет за десятые доли секунды, а не за кадр.
+		mode = one.gesture or mode
+		local rest = one.rest
+		if mode ~= rest.mode then
+			for k, v in bare :: any do
+				rest.left[k] = (rest.left[k] or v * 0) + (rest.add[k] or v * 0) - ((spec :: any)[k] - v)
+			end
+			rest.mode = mode
+		end
+		for k, v in bare :: any do
+			rest.add[k] = (spec :: any)[k] - v
+			local left = (rest.left[k] or v * 0) * exp(-dt * 11)
+			rest.left[k] = left;
+			(spec :: any)[k] += left
+		end
 		o.gap = hands
 		local function grip(side: number, h: any): any
 			local at = Kit.grip(b, side)
@@ -593,7 +610,16 @@ local function rider(one: One, dt: number)
 			return { at = at, n = n, w = if h and h.free then 1 - h.free else 1 }
 		end
 		o.lh, o.rh = grip(-1, hands.lh), grip(1, hands.rh)
-		one.hands[1], one.hands[2] = o.lh.w, o.rh.w
+		for x, h in { o.lh, o.rh } do -- рука возвращается на загривок не прыжком
+			local was = one.hands[x]
+			h.w = clamp(h.w, was - 7 * dt, was + 7 * dt)
+			local gap = h.at - Kit.grip(b, x * 2 - 3)
+			local old = rest.hand[x] or gap
+			gap = old + (gap - old) * (1 - exp(-dt * 20))
+			rest.hand[x] = gap
+			h.at += gap - (h.at - Kit.grip(b, x * 2 - 3))
+			one.hands[x] = h.w
+		end
 		name, soft = "ride", 0.3
 		one.w, one.step = min(1, one.w + dt / 0.16), 1
 	elseif one.phase == "down" then
