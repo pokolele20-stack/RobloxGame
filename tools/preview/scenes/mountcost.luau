@@ -1,4 +1,5 @@
--- Числа: сколько за кадр стоит чужой всадник рядом, вдали и за спиной против одного зверя двора. mountcost:1
+-- Числа: сколько за кадр стоит чужой всадник рядом, вдали и за спиной против одного зверя двора; свой: сколько стоит вести зверя вдоль стен лагеря. mountcost:1, mountcost:frost_mammoth
+local SORT = if "--ARG" == "1" then "storm_wolf" else "--ARG"
 local now, D = 1014.3, 1 / 60
 local Yard, Mount, Marks, Plots = mod("Yard"), mod("Mount"), require(Shared.Mounts), require(Shared.Plots)
 Yard.now = function() return now end
@@ -27,7 +28,7 @@ friend.UserId, friend.Parent = 77, true
 table.insert(env.players, friend)
 local function measure(name, home, ride)
 	me.attrs.Home = home
-	friend.attrs.Mount = ride and Marks.write("storm_wolf:normal:40", now - 9) or nil
+	friend.attrs.Mount = ride and Marks.write(SORT .. ":normal:40", now - 9) or nil
 	local list, rider, sum, rsum = {}, 0, 0, 0
 	local a0 = 0
 	for i = 1, 60 * 14 do
@@ -61,4 +62,26 @@ local near = measure("всадник рядом", nil, ring(35)) - none
 local far = measure("всадник в 170", nil, ring(170)) - none
 local back = measure("всадник за спиной", nil, ring(60, true)) - none
 print(string.format("ИТОГ зверь двора %.3f мс, всадник рядом %.3f (больше на %.3f), вдали %.3f, за спиной %.3f", pet, near, near - pet, far, back))
+-- Свой: упоры и камера. Едет вперёд по двору, где до стен близко, и упирается.
+local body = him:Clone()
+body.Parent, me.Character = WS, body
+local root = body.HumanoidRootPart
+me.attrs.Mount = Marks.write(SORT .. ":normal:40", now - 9)
+root.CFrame = base * CFrame.new(4, 3, 10)
+for _ = 1, 60 * 4 do now += D Mount.drive(D) Mount.pose(D) Mount.update(D) end
+local mover = Mount.all[me]
+local sum, worst = 0, {}
+for i = 1, 600 do
+	now += D
+	root.CFrame = (base * CFrame.new(20 * math.sin(i / 60), 3, 10 + 20 * math.cos(i / 47))) * CFrame.Angles(0, i / 40, 0)
+	Mount.shift(i / 40)
+	local a = os.clock()
+	Mount.drive(D) Mount.eye(D)
+	local b = os.clock()
+	Mount.pose(D) Mount.update(D)
+	sum += (b - a) * 1000 table.insert(worst, (b - a) * 1000)
+	if i % 60 == 0 then task.wait() end
+end
+table.sort(worst)
+print(string.format("СВОЙ %s: упоры и камера %.3f мс, 95%% %.3f, фаза %s", SORT, sum / 600, worst[570], tostring(mover and mover.phase)))
 return done()
