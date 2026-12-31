@@ -1812,7 +1812,7 @@ local function choices(S: State, a: Pet, need: number, cost: { number }, F: Fiel
 		local seen = table.find(a.last, `{t.cx},{t.cz}`)
 		local fan = Decor.items[t.id].fan == a.s
 		if if fresh then t == fresh else not seen or fan and seen > 1 then
-			local w = (if a.guest and t == S.show then 50 elseif fan then 5 else 1) / (3 + way(o.x, o.z)) ^ 2
+			local w = (if fan then 5 else 1) / (3 + way(o.x, o.z)) ^ 2
 			whole += w
 			table.insert(pool, { o, w })
 		end
@@ -1820,7 +1820,7 @@ local function choices(S: State, a: Pet, need: number, cost: { number }, F: Fiel
 	for i, t in S.list do
 		if Decor.items[t.id].kind == "flat" and (if fresh then t == fresh else not table.find(a.last, `{t.cx},{t.cz}`)) then
 			local w, d = Decor.size(t.id, t.r)
-			local k = (if a.guest and t == S.show then 50 elseif Decor.items[t.id].fan == a.s then 5 else 0.6) / 9 ^ 2
+			local k = (if Decor.items[t.id].fan == a.s then 5 else 0.6) / 9 ^ 2
 			whole += k
 			table.insert(pool, { { x = (t.cx + w / 2) * 3.5 - 31.5, z = (t.cz + d / 2) * 3.5, hx = 0, hz = 0, h = 0, t = t, i = i } :: Box, k })
 		end
@@ -2399,6 +2399,15 @@ function Walk.step(S: State, till: number): boolean
 		else
 			table.insert(a.acts, { act = "gone", a = tick(S.t + 0.2), b = tick(S.t + 60), cx = -1, cz = -1, x = 0, z = 110, since = S.t })
 			a.away, a.next = true, math.huge
+			return true
+		end
+	end
+	local show = S.show
+	if home and home.seen == 0 and show and table.find(S.list, show) then -- гостя позвали к новой вещи: сперва только к ней
+		S.fresh, S.eager = show, a
+		local went = decide(S, a)
+		S.fresh, S.eager = nil, nil
+		if went then
 			return true
 		end
 	end
