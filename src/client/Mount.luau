@@ -80,8 +80,9 @@ end
 local params = RaycastParams.new()
 params.RespectCanCollide = true
 params.CollisionGroup = "Players"
+-- Лагерь со всеми стенами лежит в Rig.root, поэтому исключаются только люди: у самих зверей и снега столкновений нет.
 local function men(): { Instance }
-	local out: { Instance } = { Rig.root }
+	local out: { Instance } = {}
 	for _, p in Env.players() do
 		if p.Character then
 			table.insert(out, p.Character)
@@ -96,6 +97,14 @@ end
 local function blocked(from: Vector3, way: Vector3): number? -- сколько до стены
 	local hit = Workspace:Raycast(from, way, params)
 	return if hit and hit.Normal.Y < 0.6 then hit.Distance else nil
+end
+-- То же коробом: size.Z вдоль пути. Короб не видит того, во что упёрся с самого начала, поэтому рядом всегда идёт луч.
+local function boxed(at: CFrame, size: Vector3, way: Vector3): number?
+	local hit = Workspace:Blockcast(at, size, way, params)
+	return if hit and hit.Normal.Y < 0.6 then hit.Distance else nil
+end
+local function less(a: number?, b: number?): number?
+	return if a and b then min(a, b) else a or b
 end
 
 local function hear(at: Vector3, name: string, pitch: number?, loud: number)
@@ -730,8 +739,12 @@ end
 ---------------------------------------------------------------------------
 -- Управление своим
 ---------------------------------------------------------------------------
-local ride = { v = 0, w = 0, yaw = 0, on = false }
+local ride = { v = 0, w = 0, yaw = 0, shy = 0, on = false }
+local view: { cam: CFrame?, k: number, up: number } = { cam = nil, k = 1, up = 0 }
 local function drive(dt: number)
+	if view.cam then -- обзор считает камеру от прошлого кадра: ему возвращается его собственная
+		Env.camera().CFrame, view.cam = view.cam :: CFrame, nil
+	end
 	local one = mine()
 	if not one or one.hum.Health <= 0 then
 		ride.on = false
@@ -810,7 +823,7 @@ local function drive(dt: number)
 		return
 	end
 	if not ride.on then
-		ride.on, ride.v, ride.w, ride.yaw = true, 0, 0, yaw
+		ride.on, ride.v, ride.w, ride.shy, ride.yaw = true, 0, 0, 0, yaw
 		hold(one, false)
 	end
 	local free = one.air <= 0
@@ -832,26 +845,59 @@ local function drive(dt: number)
 	local rate = (look.turn or 1) * (6.6 - 2.9 * fast) * (if free then 1 else 0.55)
 	local spin = clamp(miss * 9, -rate, rate)
 	ride.w += clamp(spin - ride.w, -48 * dt, 48 * dt) -- раскручивается, а не щёлкает
-	ride.yaw += ride.w * dt
 	if free then
 		ride.v += clamp(top - ride.v, -(if top < 1 then 72 else 46) * dt, (if ride.v < 12 then 62 else 38) * dt)
 	end
-	-- Стена впереди: зверь длиннее игрока, морда в неё не входит.
+	-- Упор по зверю, а не по игроку: короб от колен до плеч во всю ширину. Морда в стену не входит, у стены он сбавляет ход и отворачивает голову.
 	local at = CF(root.Position) * A(0, ride.yaw, 0)
-	local long = look.nose * one.body.s
-	for _, x in { -0.9, 0.9 } do
-		local far = blocked((at * CF(x * look.wide, 0.3, 0)).Position, at.LookVector * (long + ride.v * 0.14 + 0.5))
-		if far then
-			ride.v = min(ride.v, max(if look.back then -8 else 0, (far - long) * 8)) -- back: длинный отступает, когда морда повернулась в стену
-		end
+	local long, half = look.nose * one.body.s, look.wide + 0.6
+	local low, high = 1.7 - one.doll.d.stand, 0.8 * look.height - one.doll.d.stand
+	local mid, tall = V3(0, (low + high) / 2, 0), high - low
+	local reach = long + ride.v * 0.22 + 2.5
+	local ahead = boxed(at + mid, V3(half * 2, tall, 0.4), at.LookVector * reach)
+	for _, x in { -0.8, 0, 0.8 } do
+		ahead = less(ahead, blocked((at * CF(x * half, 0.3, 0)).Position, at.LookVector * reach))
 	end
-	local side = 0
+	local side, shy, tight, pinch = 0, 0, 0, 0
 	for _, x in { -1, 1 } do
-		local far = blocked((at * CF(0, 0.3, -1.5)).Position, at.RightVector * x * (look.wide + 0.9))
-		if far then
-			side -= x * min(6, (look.wide + 0.9 - far) * 9)
+		local span = V3(0.4, tall, long * 1.1)
+		local from = at * CF(0, mid.Y, -long * 0.47)
+		local gap = less(boxed(from, span, at.RightVector * x * (half + 2.2)), blocked((at * CF(0, 0.3, -1.5)).Position, at.RightVector * x * (half + 2.2)))
+		if gap then
+			gap -= half
+			if gap < 0 then
+				pinch += 1
+			end
+			side -= x * clamp((0.3 - gap) * 9, 0, 7)
+			shy += x * clamp(1 - gap / 2.2, 0, 1) -- влево плюс
+			if ride.w * x < 0 then -- мордой в стену не машет
+				local most = max(0, (gap - 0.1) * 9 / long)
+				ride.w = clamp(ride.w, -most, most)
+				if gap < 0.3 and abs(miss) > 0.6 then -- длинному не развернуться: сдаёт назад и доворачивает
+					ride.v = min(ride.v, max(-6, ride.v - 60 * dt))
+				end
+			end
 		end
 	end
+	if ahead then
+		local room = ahead - long
+		tight = clamp(1 - room / 3, 0, 1)
+		if room < -0.2 and blocked((at * CF(0, 0.3, 0)).Position, -at.LookVector * (long * 0.7 + 1)) then -- сзади тоже стена
+			room = 0
+		end
+		ride.v = min(ride.v, max(-9, room * (if room < 0 then min(14, 0.8 / dt) else 6)))
+	end
+	if pinch == 2 then -- зажат с двух сторон: щель уже его, пятится
+		ride.v = min(ride.v, -4)
+	end
+	if tight > 0 and shy == 0 then -- стена прямо перед носом: смотрит туда, где просторнее
+		local l = blocked((at * CF(0, 0.3, 0)).Position, (at * A(0, 0.7, 0)).LookVector * (long + 6)) or 99
+		local r = blocked((at * CF(0, 0.3, 0)).Position, (at * A(0, -0.7, 0)).LookVector * (long + 6)) or 99
+		shy = if abs(l - r) < 0.5 then (if ride.shy < 0 then -1 else 1) elseif l > r then 1 else -1
+	end
+	ride.shy += (clamp(shy, -1, 1) * max(tight, 0.35 * abs(shy)) - ride.shy) * (1 - exp(-dt * 7))
+	one.body.own.shy = ride.shy
+	ride.yaw += ride.w * dt
 	local v = at.LookVector * ride.v + at.RightVector * side
 	Mount.move(one, v.X, v.Z, ride.yaw)
 	if stop and ride.v < 1.5 and one.air <= 0 then
@@ -869,6 +915,53 @@ local function drive(dt: number)
 	end
 end
 Mount.drive = drive
+function Mount.shift(yaw: number) -- переставили: едет заново отсюда
+	ride.v, ride.w, ride.shy, ride.yaw = 0, 0, 0, yaw
+end
+
+-- Камера не заходит в стены, дома и горы: ищет место выше, а если и там тесно, подъезжает. Сама возвращается плавно.
+function Mount.eye(dt: number)
+	local one, cam = mine(), Env.camera()
+	if not one or one.phase == "come" or Env.film or not Env.test and cam.CameraType ~= Enum.CameraType.Custom then
+		view.k, view.up = 1, 0
+		return
+	end
+	local focus = one.root.Position + V3(0, 1.5 + one.high, 0)
+	local out = cam.CFrame.Position - focus
+	local far = out.Magnitude
+	if far < 1 then
+		return
+	end
+	params.FilterDescendantsInstances = men()
+	local dir = out / far
+	local right = cam.CFrame.RightVector
+	local function free(up: number): number
+		local d = CFrame.fromAxisAngle(right, -up):VectorToWorldSpace(dir)
+		local hit = Workspace:Spherecast(focus, 1.2, d * far, params)
+		return if hit and not (hit.Instance:IsA("Part") and (hit.Instance :: Part).Shape == Enum.PartType.Cylinder and hit.Instance.Size.Y < 5) then max(1.5, hit.Distance - 0.3) else far -- столбы и фонари не в счёт
+	end
+	local need = min(far, one.look.nose * one.body.s + 4) -- ближе камера окажется в шерсти
+	local best, up = free(0), 0
+	if best < need then
+		for _, u in { 0.3, 0.55, 0.8, 1.05 } do
+			local room = free(u)
+			if room > best + 0.5 then
+				best, up = room, u
+			end
+			if best >= need then
+				break
+			end
+		end
+	end
+	view.up += (up - view.up) * (1 - exp(-dt * (if up > view.up then 9 else 2.5)))
+	local k = min(best, free(view.up)) / far
+	view.k = if k < view.k then min(k + (view.k - k) * exp(-dt * 22), k + 0.5 / far) else view.k + (k - view.k) * (1 - exp(-dt * 2.5))
+	if view.k < 0.995 or view.up > 0.01 then
+		view.cam = cam.CFrame
+		local d = CFrame.fromAxisAngle(right, -view.up):VectorToWorldSpace(dir)
+		cam.CFrame = CFrame.lookAt(focus + d * far * view.k, focus)
+	end
+end
 
 local twice = 0
 function Mount.jump()
@@ -1031,6 +1124,7 @@ function Mount.init()
 	if not Env.test then
 		UserInputService.JumpRequest:Connect(Mount.jump)
 		RunService:BindToRenderStep("Mount", Enum.RenderPriority.Input.Value + 1, drive)
+		RunService:BindToRenderStep("MountEye", Enum.RenderPriority.Camera.Value + 1, Mount.eye)
 	end
 end
 return Mount

@@ -95,6 +95,81 @@ local function clean(name) -- всё убрано: зверя нет, лишни
 	check(name, one == nil and rest <= empty and hum.JumpPower == 50 and math.abs(hum.JumpHeight - 7.2) < 0.01 and hum.AutoRotate, string.format("зверь %s, деталей лишних %d, прыжок %.0f", tostring(one and one.phase), rest - empty, hum.JumpPower))
 	stick = Vector3.zero
 end
+-- Настоящий лагерь: mountride.sh <вид>:camp. Верхом на полном ходу во всё, что больше человека, с двух сторон, и поворот у стены.
+if BODY == "camp" then
+	local Camp = mod("CampView")
+	me.attrs.Decor = me.attrs.Decor Camp.build() for _ = 1, 20 do Camp.update(0.1, true) end
+	AT = V3(0, 0, 0)
+	local solids = {}
+	for _, o in WS:GetDescendants() do
+		if o:IsA("BasePart") and o.CanCollide and o.Size.Y > 0 and o ~= p then
+			local _, size = o.CFrame, o.ExtentsSize
+			if o.Position.Y + size.Y / 2 > 3 and o.Position.Z < 420 and math.abs(o.Position.X) < 420 then table.insert(solids, o) end
+		end
+	end
+	local wide = OverlapParams.new() wide.RespectCanCollide = true wide.FilterDescendantsInstances = {}
+	born()
+	wide:AddToFilter(me.Character) wide:AddToFilter(p)
+	sit()
+	local one = Mount.all[me]
+	local long, tall = look.nose * one.body.s, look.height * 0.8
+	local probe = Instance.new("Part") probe.Anchored = true probe.CanCollide = false probe.CanQuery = false probe.Transparency = 1 probe.Parent = WS
+	local function within(at, size) probe.Size = size probe.CFrame = at return WS:GetPartsInPart(probe, wide) end -- по самой форме, а не по коробке вокруг неё: у стволов углы пустые
+	local function hits(at, cut) -- что внутри короба зверя, ужатого на cut
+		local out = {}
+		for _, o in within(at * CF(0, 1.9 + (tall - 1.9) / 2, -(long - cut) / 2), V3(math.max(0.4, (look.wide - cut) * 2), tall - 1.9, long - cut)) do if o.CanCollide and o.Position.Y + o.ExtentsSize.Y / 2 > 3 then table.insert(out, o) end end
+		return out
+	end
+	-- что видно, а преграды нет
+	local seen, open = {}, {}
+	for _, m in WS:GetDescendants() do
+		if m:IsA("Model") and m ~= me.Character then
+			local at, size = m:GetBoundingBox()
+			if m.Name ~= "bo_finch" and size.Y > 6 and size.Y < 120 and at.Y - size.Y / 2 < 3 and mod("CampLand").clear(at.X, at.Z, -40) and #WS:GetPartBoundsInBox(at, size * V3(0.8, 1, 0.8), wide) == 0 then
+				local key = m.Name if not seen[key] then seen[key] = true table.insert(open, string.format("%s %.0f,%.0f (%.0fx%.0fx%.0f)", key, at.X, at.Z, size.X, size.Y, size.Z)) end
+			end
+		end
+	end
+	check("у всего, что выше 6 studs, есть преграда", #open == 0, table.concat(open, "; "))
+	table.sort(solids, function(a, b) return a.ExtentsSize.Magnitude > b.ExtentsSize.Magnitude end)
+	local tried, through, deep, spun, names = 0, 0, 0, 0, {}
+	local cams, camin = 0, 0
+	local ends = os.clock() + 110
+	for i, o in solids do
+		task.wait() if os.clock() > ends then break end
+		local size = o.ExtentsSize
+		for n = 0, 3 do
+			local dir = CFrame.Angles(0, n * math.pi / 2 + 0.35, 0).LookVector
+			local aim = o.Position * V3(1, 0, 1)
+			local back = math.min(60, (math.abs(dir.X) * size.X + math.abs(dir.Z) * size.Z) / 2) + long + 16
+			local start = aim - dir * back
+			local face = CFrame.lookAlong(start, dir)
+			if #hits(face, -1.5) == 0 and mod("CampLand").clear(start.X, start.Z, 6) and #WS:GetPartBoundsInBox(face * CF(0, 6, 4), V3(8, 8, 14), wide) == 0 then
+				tried += 1
+				r.CFrame = CF(start.X, ICE + high, start.Z) * face.Rotation
+				Mount.shift(select(2, face:ToEulerAnglesYXZ()))
+				stick = dir
+				local inside, turned = 0, 0
+				local function look2(from) for _, c in { 0.25, 0.6, 1.1 } do if #hits(CF(r.Position.X, 0, r.Position.Z) * r.CFrame.Rotation, c) > 0 then if from == 1 then inside = math.max(inside, c) else turned = math.max(turned, c) end end end end
+				local function eye() -- камера игрока: за спиной, 17 studs, наклон как в игре
+					cam.CFrame = CFrame.lookAt(r.Position + V3(0, 4, 0) - dir * 16 + V3(0, 5, 0), r.Position + V3(0, 4, 0))
+					Mount.eye(1 / HZ) cams += 1
+					if #within(cam.CFrame, V3(0.2, 0.2, 0.2)) > 0 then camin += 1 end
+				end
+				run(1.3, function() look2(1) eye() end)
+				stick = CFrame.Angles(0, if n % 2 == 0 then 1.6 else -1.6, 0) * dir
+				run(0.7, function() look2(2) eye() end)
+				stick = Vector3.zero run(0.1)
+				if inside >= 0.6 or turned >= 1.1 then through += 1 if #names < 14 then table.insert(names, string.format("%.0f,%.0f %.0fx%.0fx%.0f путь %d: прямо %.1f, в повороте %.1f", aim.X, aim.Z, size.X, size.Y, size.Z, n, inside, turned)) end end
+				deep, spun = math.max(deep, inside), math.max(spun, turned)
+			end
+		end
+	end
+	check(string.format("лагерь: %d подъездов к %d преградам, зверь в них не входит", tried, #solids), through == 0 and tried > 30, string.format("вошёл %d раз, прямо до %.1f, в повороте до %.1f; %s", through, deep, spun, table.concat(names, "; ")))
+	check("камера не внутри преград", camin == 0, string.format("%d кадров из %d", camin, cams))
+	print(table.concat(log, "\n") .. "\nошибок " .. fails .. " из " .. #log)
+	return "x"
+end
 born()
 -- 1. Уходит посреди посадки: сервер снял с седла.
 for _, t in { 0.1, 0.5, 1.1, 1.7, 2.1, 2.5, 2.9, 3.3, 3.8 } do
@@ -129,7 +204,7 @@ born() sit() run(9) check("трюк сам начался", Mount.all[me] and Mo
 -- 4. Стены.
 do
 	born() sit()
-	wall(V3(60, 30, 4), CF(0, 15, -40))
+	wall(V3(400, 30, 4), CF(0, 15, -40)) -- шире, чем успеет обежать
 	local deep, back, was, s = -9, 0, 0, nil
 	stick = V3(0, 0, -1)
 	run(4, function(one) s = one.body.s deep = math.max(deep, look.nose * s - (38 - (AT.Z - one.root.Position.Z))) end)

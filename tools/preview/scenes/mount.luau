@@ -126,6 +126,7 @@ local function step(dt)
 	Mount.update(dt) FxRec.update(dt) mod("YardLand").step(dt) Rig.flush()
 	for _, b in bodies do for m, c0 in b.joints do m.C0 = c0 * m.Transform end end
 	lens(dt)
+	if view == "film" then Mount.eye(dt) end
 end
 -- Замеры: место костей, лап, седла и рук.
 _G.Mark = function(f)
