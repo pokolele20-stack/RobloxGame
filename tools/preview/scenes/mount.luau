@@ -149,7 +149,7 @@ _G.Mark = function(f)
 	local seat = one.at * require(Client.mounts.Kit).seat(b)
 	local g1, g2 = one.at * require(Client.mounts.Kit).grip(b, -1), one.at * require(Client.mounts.Kit).grip(b, 1)
 	local hands = one.hands or { 0, 0 }
-	f.m = { s = b.s, hz = hz, floor = ICE, at = { one.at.X, one.at.Y, one.at.Z }, hand = hands, phase = one.phase, state = b.state, legs = list, seat = { seat:GetComponents() }, grip = { put(g1), put(g2) }, w = one.w, spec = one.doll.spec and one.doll.spec.hip.Y, speed = r3(b.info.speed), ph = r3(b.phase), y = r3(b.body.Y), pitch = r3(select(1, b.body:ToEulerAnglesYXZ())), trick = one.trick }
+	f.m = { s = b.s, hz = hz, floor = ICE, at = { one.at.X, one.at.Y, one.at.Z }, hand = hands, phase = one.phase, state = b.state, legs = list, seat = { seat:GetComponents() }, grip = { put(g1), put(g2) }, w = one.w, roll = b.own and b.own.w or 0, spec = one.doll.spec and one.doll.spec.hip.Y, speed = r3(b.info.speed), ph = r3(b.phase), y = r3(b.body.Y), pitch = r3(select(1, b.body:ToEulerAnglesYXZ())), trick = one.trick }
 	local men = {}
 	for _, p in real:GetChildren() do if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" then men[p.Name] = { { p.CFrame:GetComponents() }, { p.Size.X, p.Size.Y, p.Size.Z } } end end
 	f.man = men

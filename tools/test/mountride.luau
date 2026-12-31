@@ -84,7 +84,7 @@ local function count() -- звери, сугробы и светящиеся п�
 	return n
 end
 local function on() me.attrs.Mount = Marks.write(KIND .. ":normal:40", now) end
-local function sit() on() run(look.board.long + 3.4) end
+local function sit() stick = Vector3.zero on() run(look.board.long + 3.4) end -- ручка отпущена: иначе посадку оборвёт и зверь уедет раньше проверки
 local empty = count()
 local function clean(name) -- всё убрано: зверя нет, лишних деталей нет, прыжок прежний, игрок на земле
 	run(8)
@@ -363,6 +363,124 @@ if look.glide then
 	check("огонь пошёл", lit) clean("  слез посреди огня")
 	born() sit() run(9.6) me.attrs.Mount = nil me.Character:Destroy() me.Character = nil step() step()
 	born() clean("  погиб посреди огня")
+end
+-- 8. Змея: виток и колесо переходят друг в друга, ног нет.
+if look.tall then
+	local function low(one) local y = 99 for _, node in one.body.rig.nodes do if node.world and not string.find(node.name, "^[HV][oe][oi][dl]") then y = math.min(y, node.world.Y) end end return y - ICE end
+	local function man(one) return one.root.Position.Y - high + one.doll.spec.hip.Y * one.doll.k end
+	for _, hz in { 10, 30, 60 } do -- трогается и встаёт без передышки
+		HZ = hz born() sit()
+		local v, last, top, deep, turns, goal = nil, nil, 0, 9, 0, 0
+		for i = 1, 6 * hz do
+			stick = if (i / hz) % 0.9 < 0.5 then CFrame.Angles(0, i / hz, 0) * V3(0, 0, -1) else Vector3.zero
+			step(function(one)
+				local q = man(one) if last then local d = q - last if v then top = math.max(top, math.abs(d - v) * hz) end v = d end last = q
+				deep = math.min(deep, low(one))
+				if one.body.snake.goal ~= goal then turns += 1 goal = one.body.snake.goal end
+			end)
+		end
+		check(string.format("%d кадров: трогается и встаёт каждые 0,45 с, таз без рывка, кости не под снегом", hz), top < 15 and deep > -0.2 and turns > 3, string.format("рывок %.1f, ниже всего %.2f, переходов %d", top, deep, turns))
+		me.attrs.Mount = nil clean("  слез")
+	end
+	HZ = 30
+	for _, w in { 0.15, 0.5, 0.85 } do for _, out in { false, true } do -- прыжок и продажа посреди перехода, в обе стороны
+		for _, act in { "прыгнул", "продан" } do
+			born() sit() stick = V3(0, 0, -1)
+			if out then run(1.5) stick = Vector3.zero end
+			local got, i = nil, 0
+			while i < 90 and not got do i += 1 step(function(one) local x = one.body.own.w if (out and x < 1 and x <= 1 - w) or (not out and x >= w) then got = x end end) end
+			local name = string.format("%s, пока %s (%.2f)", act, if out then "раскрывается" else "сворачивается", got or -1)
+			if act == "прыгнул" then
+				vy = 50 * (look.spring or 1)
+				local under, over = 9, 0
+				run(2, function(one) under = math.min(under, man(one) - ICE) over = math.max(over, man(one) - ICE - hop) end)
+				local one = Mount.all[me]
+				check(name, got ~= nil and one and one.phase == "ride" and one.body.own.w == (if out then 0 else 1) and under > 3 and over < 14, string.format("таз над снегом от %.1f, над змеёй до %.1f", under, over))
+				me.attrs.Mount = nil stick = Vector3.zero run(8)
+			else me.attrs.Mount = nil stick = Vector3.zero clean(name) end
+		end
+	end end
+	do -- две кобры: одна катится, другая стоит, тела не путаются
+		born()
+		local him = body()
+		local friend = person("Друг", { Plot = 5 }, him) friend.UserId, friend.Parent = 78, true
+		table.insert(env.players, friend)
+		him.HumanoidRootPart.CFrame = CF(AT + V3(14, ICE + high, 0))
+		friend.attrs.Mount = Marks.write(KIND .. ":gold:40", now) on() run(7)
+		stick = V3(0, 0, -1) run(1.2)
+		local a, b = Mount.all[me], Mount.all[friend]
+		check("две кобры: своя колесом, чужая витком", a and b and a.body.own.w == 1 and b.body.own.w == 0, a and b and string.format("%.2f и %.2f", a.body.own.w, b.body.own.w))
+		table.remove(env.players) friend.Parent = nil friend.attrs.Mount = nil him:Destroy()
+		run(0.5) if Mount.all[friend] then Mount.all[friend].body.rig:destroy() Mount.all[friend] = nil end
+		me.attrs.Mount = nil stick = Vector3.zero clean("  слез")
+	end
+	do -- дудка: поехал посреди трюка, дудки нет; погиб посреди трюка, деталей нет
+		born() sit() run(6.4) local n = 0
+		while n < 300 and not (Mount.all[me].trick and next(Mount.all[me].props)) do n += 1 step() end
+		run(0.6) local had = next(Mount.all[me].props) ~= nil
+		stick = V3(0, 0, -1) run(1)
+		local one = Mount.all[me]
+		check("поехал посреди трюка: дудка убрана, едет колесом", had and next(one.props) == nil and one.body.own.w == 1, string.format("была %s", tostring(had)))
+		stick = Vector3.zero run(1) n = 0
+		while n < 600 and not (Mount.all[me].trick and next(Mount.all[me].props)) do n += 1 step() end
+		run(1) me.attrs.Mount = nil me.Character:Destroy() me.Character = nil step() step() born() clean("  погиб с дудкой")
+	end
+	do -- медленно: чуть толкают ручку, не мигает между видами
+		born() sit() local turns, goal = 0, 0
+		for i = 1, 4 * HZ do stick = V3(0, 0, -0.12 - 0.04 * math.sin(i * 0.9)) step(function(one) if one.body.snake.goal ~= goal then turns += 1 goal = one.body.snake.goal end end) end
+		check("ползёт еле-еле: не мигает между витком и колесом", turns <= 1, turns .. " переходов")
+		me.attrs.Mount = nil clean("  слез")
+	end
+	do -- колесо в крутом повороте не проваливается и подошвы над снегом
+		born() sit() local deep = 9
+		stick = V3(0, 0, -1) run(1.2)
+		for i = 1, 3 * HZ do stick = CFrame.Angles(0, i / HZ * 2.6, 0) * V3(0, 0, -1) step(function(one) deep = math.min(deep, low(one)) end) end
+		check("крутой поворот: колесо не в снегу", deep > -0.2, string.format("%.2f", deep))
+		me.attrs.Mount = nil clean("  слез")
+	end
+end
+-- 9. Сколько ждать управления: от нажатия до хода не дольше 3,5 с, от схода 1,25 с. Ручку держат с самого начала, хвост сцены обрывается без щелчка позы.
+do
+	local last = {}
+	local function snap() -- наибольший поворот сустава за кадр и сдвиг тела против земли
+		local most, name = 0, ""
+		for _, m in me.Character:GetDescendants() do
+			if m:IsA("Motor6D") then
+				local was = last[m]
+				if was then local _, a = (was:Inverse() * m.Transform):ToAxisAngle() if math.abs(a) > most then most, name = math.abs(a), m.Name end end
+				last[m] = m.Transform
+			end
+		end
+		return most, name
+	end
+	for _, hold in { false, true } do
+		born() on() if hold then stick = V3(0.3, 0, -1).Unit end
+		local t, sat, most, where = 0, nil, 0, ""
+		table.clear(last)
+		for _ = 1, 6 * HZ do
+			step() t += 1 / HZ
+			local one = Mount.all[me]
+			local a, n = snap()
+			if sat and t < sat + 0.5 and a > most then most, where = a, n end
+			if one and one.phase == "ride" and not sat then sat = t end
+		end
+		check(string.format("от нажатия до управления, ручка %s", if hold then "зажата" else "отпущена"), sat ~= nil and sat <= (if hold then 3.5 else 4), string.format("%.2f с", sat or -1))
+		check("  поза на обрыве без щелчка", most < 1.3, string.format("%.2f рад за кадр, %s", most, where))
+		stick = Vector3.zero run(1.5)
+		me.attrs.Mount = nil
+		if hold then stick = V3(0.3, 0, -1).Unit end
+		t = 0 local off
+		most, where = 0, "" table.clear(last) snap()
+		for _ = 1, 3 * HZ do
+			step() t += 1 / HZ
+			local a, n = snap()
+			if off and t < off + 0.4 and a > most then most, where = a, n end
+			if not Mount.all[me] and not off then off = t end
+		end
+		check(string.format("от схода до управления, ручка %s", if hold then "зажата" else "отпущена"), off ~= nil and off <= 1.3, string.format("%.2f с", off or -1))
+		check("  поза на обрыве без щелчка", most < 1.3, string.format("%.2f рад за кадр, %s", most, where))
+		clean("  и всё убрано")
+	end
 end
 check("ни одного сломанного числа", worst.bad == 0, worst.bad)
 print(table.concat(log, "\n") .. "\nошибок " .. fails .. " из " .. #log)

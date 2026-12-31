@@ -3,6 +3,7 @@
 import json, sys, numpy as np
 from scipy.spatial import cKDTree
 CREST = float(__import__('os').environ.get('CREST', 0)) # полуширина тонкого гребня посреди спины в мерке модели: он растёт из шеи, проходит сквозь таз нарочно и в замер таза не идёт (дракон 0.35)
+FAST = bool(__import__('os').environ.get('FAST')) # без долгого обхода «в теле»
 kind = sys.argv[2] if len(sys.argv) > 2 else 'storm_wolf'
 skin = json.load(open('/home/user/robloxgame/out/models/%s.skin.json' % kind)); mesh = skin['meshes']['Skin']
 P, N = np.array(mesh['p']).reshape(-1, 3), np.array(mesh['n']).reshape(-1, 3)
@@ -26,14 +27,15 @@ def off(c, T): # до поверхности, а не до вершины: на 
     g = [(i / 6, j / 6) for i in range(7) for j in range(7 - i)]
     for u, v in g: best = min(best, np.linalg.norm(a + ab * u + ac * v - c, axis=1).min())
     return best
+G3 = np.array([[a / 6, b / 6, 1 - a / 6 - b / 6] for a in range(7) for b in range(7 - a)])
 worst = {}
 def note(key, v, f):
     if key not in worst or v > worst[key][0]: worst[key] = (v, f)
 sums = {}
-prev, vel = None, {}
+prev, vel, was_pts, sole = None, {}, None, {}
 floor = frames[0]['m'].get('floor', .5)
 for i, f in enumerate(frames):
-    m = f['m']; no = i + 1
+    m = f['m']; no = i + 1; m['legs'] = m['legs'] or {} # у змеи ног нет: луа отдаёт пустой список
     if prev:
         for l, q in m['legs'].items():
             p = prev['m']['legs'][l]
@@ -44,11 +46,25 @@ for i, f in enumerate(frames):
     man = f.get('man') or {}
     pts, nor = body(f); 
     if m['phase'] in ('ride', 'up', 'down') and man:
+        if not m['legs']: # катится или лежит: низ тела на снегу, подошвы седока идут вместе с чешуёй под ними
+            if m['state'] not in ('air', 'jump'): low = pts[:, 1].min() - floor; note('тело выше снега', low, no); note('тело ниже снега', -low, no); sums.setdefault('тело выше снега', []).append(low)
+            whole = cKDTree(pts); now = {}
+            for side in ('Left', 'Right'):
+                h = man.get(side + 'Foot') or man.get(side + ' Leg')
+                if not h: continue
+                R, t = cf(h[0]); c = t - R[:, 1] * h[1][1] / 2; d, j = whole.query(c); T = pts.reshape(-1, 3, 3); T = T[(np.abs(T - c) < 2.5).all(2).any(1)]
+                if len(T): d = min(d, off(c, T))
+                now[side] = (c, j, d)
+                if side in sole and was_pts is not None and d < .15 and sole[side][2] < .15 and m.get('roll', 1) > .98:
+                    e = np.linalg.norm((c - sole[side][0]) - (pts[sole[side][1]] - was_pts[sole[side][1]])); note('подошва по колесу', e, no); sums.setdefault('подошва по колесу', []).append(e)
+            if now and m['phase'] == 'ride' and m.get('roll', 0) > .98: d = min(v[2] for v in now.values()); note('подошва до колеса', d, no); sums.setdefault('подошва до колеса', []).append(d)
+            sole, was_pts = now, pts
         near = pts[(np.abs(pts - np.array(m['seat'][:3])) < 4.5).all(1)]; nn = nor[(np.abs(pts - np.array(m['seat'][:3])) < 4.5).all(1)]
         tree = cKDTree(near)
         hipname = 'LowerTorso' if 'LowerTorso' in man else 'Torso'
-        if m['phase'] == 'ride':
-            R, t = cf(man[hipname][0]); q = (near - t) @ R; PX = P[(np.abs(pts - np.array(m['seat'][:3])) < 4.5).all(1), 0]; z = man[hipname][1]
+        if m['phase'] == 'ride' and m.get('roll', 0) < .02:
+            R, t = cf(man[hipname][0]); z = man[hipname][1]; T3 = pts.reshape(-1, 3, 3); at = (np.abs(T3 - t) < 2.5).all(2).any(1) # по граням, а не по вершинам: на спине треугольники крупные
+            q = (np.einsum('gk,tkx->tgx', G3, T3[at]).reshape(-1, 3) - t) @ R; PX = np.einsum('gk,tk->tg', G3, P.reshape(-1, 3, 3)[at][:, :, 0]).ravel()
             under = q[(np.abs(q[:, 0]) < .35) & (np.abs(PX) >= CREST) & (np.abs(q[:, 2]) < .4) & (q[:, 1] < .4)]
             if len(under): 
                 gap = -z[1] / 2 - under[:, 1].max(); sums.setdefault('таз', []).append(gap); note('таз зазор', gap, no); note('таз заход', -gap, no)
@@ -56,7 +72,7 @@ for i, f in enumerate(frames):
                 h = man.get(side + 'Hand') or man.get(side + ' Arm')
                 if h and m['hand'][g] > .98:
                     R, t = cf(h[0]); palm = t - R[:, 1] * h[1][1] / 2; d = off(palm, (T := pts.reshape(-1, 3, 3))[(np.abs(T - palm) < 2.5).all(2).any(1)]) if tree.query(palm)[0] > .08 else 0; sums.setdefault('кисть', []).append(d); note('кисть', d, no)
-        if no % 5 == 0 and (m['phase'] == 'ride' or m['w'] > .95): # внутри ли точка: обход сетки вокруг неё
+        if no % 5 == 0 and not FAST and (m['phase'] == 'ride' or m['w'] > .95): # внутри ли точка: обход сетки вокруг неё
             tri = pts.reshape(-1, 3, 3)
             for part in man:
                 q = box(man[part], 3); q = q[tree.query(q)[0] < 1.5]; deep = 0
