@@ -837,7 +837,7 @@ end
 -- Управление своим
 ---------------------------------------------------------------------------
 local ride = { v = 0, w = 0, yaw = 0, shy = 0, on = false }
-local view: { cam: CFrame?, k: number, up: number } = { cam = nil, k = 1, up = 0 }
+local view: { cam: CFrame?, k: number, up: number, side: number, way: number, last: Vector3?, own: boolean } = { cam = nil, k = 1, up = 0, side = 0, way = 1, last = nil, own = false }
 local function drive(dt: number)
 	if view.cam then -- обзор считает камеру от прошлого кадра: ему возвращается его собственная
 		Env.camera().CFrame, view.cam = view.cam :: CFrame, nil
@@ -1031,10 +1031,11 @@ function Mount.shift(yaw: number) -- переставили: едет занов
 end
 
 -- Камера не заходит в стены, дома и горы: ищет место выше, а если и там тесно, подъезжает. Сама возвращается плавно.
+local SIDE, LOWER = 0.72, 0.17 -- на трюке: вбок на 41 градус и ниже на 10
 function Mount.eye(dt: number)
 	local one, cam = mine(), Env.camera()
 	if not one or one.phase == "come" or Env.film or not Env.test and cam.CameraType ~= Enum.CameraType.Custom then
-		view.k, view.up = 1, 0
+		view.k, view.up, view.side, view.last = 1, 0, 0, nil
 		return
 	end
 	local focus = one.root.Position + V3(0, 1.5 + one.high, 0)
@@ -1046,6 +1047,28 @@ function Mount.eye(dt: number)
 	params.FilterDescendantsInstances = men()
 	local dir = out / far
 	local right = cam.CFrame.RightVector
+	-- Трюк сзади не прочесть: камера сама отходит вбок и ниже, к концу возвращается. Игрок повернул обзор: уступает сразу и до конца трюка не лезет.
+	local u = one.phase == "ride" and one.trick or nil
+	if not u then
+		view.own = false
+	elseif view.last and cam.CFrame.LookVector:Dot(view.last) < 0.99995 then
+		view.own = true
+	end
+	view.last = cam.CFrame.LookVector
+	if u and u < 0.05 and view.side < 0.02 then -- с какой стороны просторнее, с той и смотрит
+		local function room(x: number): number
+			local hit = Workspace:Spherecast(focus, 1.2, A(0, x * SIDE, 0):VectorToWorldSpace(dir) * far, params)
+			return if hit then hit.Distance else far
+		end
+		view.way = if room(1) >= room(-1) then 1 else -1
+	end
+	local to = if u and not view.own then hill(u, 0, 0.02, 0.86, 0.88) else 0
+	view.side += (to - view.side) * (1 - exp(-dt * (if view.own then 7 else 3)))
+	if view.side > 0.003 then
+		local turned = A(0, view.way * SIDE * view.side, 0)
+		right = turned:VectorToWorldSpace(right)
+		dir = CFrame.fromAxisAngle(right, LOWER * view.side):VectorToWorldSpace(turned:VectorToWorldSpace(dir))
+	end
 	local function free(up: number): number
 		local d = CFrame.fromAxisAngle(right, -up):VectorToWorldSpace(dir)
 		local hit = Workspace:Spherecast(focus, 1.2, d * far, params)
@@ -1067,7 +1090,7 @@ function Mount.eye(dt: number)
 	view.up += (up - view.up) * (1 - exp(-dt * (if up > view.up then 9 else 2.5)))
 	local k = min(best, free(view.up)) / far
 	view.k = if k < view.k then min(k + (view.k - k) * exp(-dt * 22), k + 0.5 / far) else view.k + (k - view.k) * (1 - exp(-dt * 2.5))
-	if view.k < 0.995 or view.up > 0.01 then
+	if view.k < 0.995 or view.up > 0.01 or view.side > 0.003 then
 		view.cam = cam.CFrame
 		local d = CFrame.fromAxisAngle(right, -view.up):VectorToWorldSpace(dir)
 		cam.CFrame = CFrame.lookAt(focus + d * far * view.k, focus)
