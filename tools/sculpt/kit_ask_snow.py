@@ -2,7 +2,8 @@
 ask_gate ворота над развилкой: пролёт 100, доски висят отдельно. ask_way, ask_coin, ask_what доски 20 на 11: середина в 0, лицо в +Y, к саням.
 ask1_cloud_* комья тучи, что стоит поперёк дороги с вопросом: радиус около 9, середина в 0.
 ask1_head, ask1_body, ask1_nose снеговик поверх человека: голова радиусом 1,2, тело 1,75, середины в 0, лицо в -Y.
-ask1_tuft_* клок пуха, которым завалило дорогу: 13 на 13, верх на 5,6, под дорогу уходит на 3. ask1_gold_* куча монет того же размера, верх на 7.
+ask1_tuft_* клок пуха, которым завалило дорогу: 13 на 13, верх на 5,6, под дорогу уходит на 3. ask1_gold_* куча монет того же размера, верх на 4,6, юбка до -9: кучи стоят горой одна выше другой.
+ask1_haul горка монет на корме саней: радиус 2,3, низ в 0.
 Ходят комья целиком: клок не сжимается, а уходит под дорогу."""
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from ob_kit import *
@@ -42,22 +43,24 @@ def ask_what(m):
 lump = lambda c, v, i: 'Snow' if v[2] > .28 else 'SnowB' if v[2] > -.25 else 'Lil'
 lump3 = lambda d, n: 'Snow' if n[2] > -.05 else 'SnowB' if n[2] > -.7 else 'SnowD'
 def cloud(m, P, seed):
+    """Клуб тучи: низ у всех комьев общий и ровный, верх пухлый, тень нежная."""
     for i, (x, y, z, r) in enumerate(P):
-        rnd = np.random.default_rng(seed + i); q = rnd.uniform(0, 6, 3); orb(m, (x, y, z), r, lambda d, n: 'Snow' if n[2] > .2 else 'SnowB' if n[2] > -.3 else 'Lil' if n[2] > -.75 else 'LilD', 2, lambda v: 1 + .07 * math.sin(3 * v[0] + q[0]) + .07 * math.sin(4 * v[1] + q[1]) + .05 * math.sin(5 * v[2] + q[2]))
+        q = np.random.default_rng(seed + i).uniform(0, 6, 3)
+        orb(m, (x, y, z), (r, r, r * .94), lambda d, n: 'Snow' if d[2] > -.02 else 'SnowB' if d[2] > -.62 else 'Lil', 3, lambda v: 1 + .035 * math.sin(3 * v[0] + q[0]) + .035 * math.sin(3 * v[1] + q[1]))
 @K.prop
-def ask1_cloud_a(m): cloud(m, ((0, 0, 0, 6.4), (5.6, -1, 1.6, 4.4), (-5.4, 1.2, -1.2, 4.6), (1.4, .8, 5.2, 4.2), (-1.8, -2, -4.6, 4.0)), 3)
+def ask1_cloud_a(m): cloud(m, ((0, 0, .4, 7.2), (6.6, -.8, -1.2, 4.9), (-6.2, .8, -1.0, 5.2)), 3)
 @K.prop
-def ask1_cloud_b(m): cloud(m, ((0, 0, 0, 5.8), (4.6, 1.4, -2.4, 4.6), (-4.4, -1.4, 2.4, 4.8), (3.2, -1, 4.2, 3.6), (-5.2, 1.4, -3.0, 3.2)), 11)
+def ask1_cloud_b(m): cloud(m, ((-1.6, 0, 1.0, 6.4), (4.6, .6, -.4, 6.0), (-7.4, -.6, -1.6, 4.2)), 11)
 
 def tuft(m, P, seed):
-    white = lambda i, j, c, n: 'SnowB' if c[2] < .9 or n[2] < .12 else 'Snow'
-    for i, (x, y, r, h) in enumerate(P): m.puff((x, y, -3), (r, r * .94, h + 3), white, 9, rot=(0, 0, 23 * i + seed), low=0, n=5, wob=.09, seed=seed + i)
+    """Подушка пуха: широкая и низкая, чтобы поле читалось мягким, а не россыпью шаров."""
+    for i, (x, y, r, h) in enumerate(P): m.puff((x, y, 0), (r, r * .94, h), lambda i, j, c, n: 'SnowB' if c[2] < .5 or n[2] < .1 else 'Snow', 12 if i == 0 else 9, rot=(0, 0, 23 * i + seed), low=-.5, n=5 if i == 0 else 4, wob=.07, seed=seed + i)
 @K.prop
-def ask1_tuft_a(m): tuft(m, ((-.6, .4, 5.6, 5.6), (4.0, -2.6, 3.4, 4.3), (-4.2, -3.2, 3.0, 4.0), (2.4, 4.2, 3.0, 3.6)), 2)
+def ask1_tuft_a(m): tuft(m, ((0, 0, 8.6, 5.0), (4.4, -3.6, 4.6, 5.0), (-4.6, 3.4, 4.0, 4.4)), 2)
 @K.prop
-def ask1_tuft_b(m): tuft(m, ((1.4, -.8, 5.2, 5.0), (-3.6, 2.2, 3.9, 5.3), (-3.0, -4.0, 2.8, 3.4), (4.2, 3.8, 2.9, 4.1)), 7)
+def ask1_tuft_b(m): tuft(m, ((.6, -.4, 8.8, 4.4), (-3.4, -2.6, 5.4, 5.6), (4.8, 4.0, 3.6, 3.6)), 7)
 @K.prop
-def ask1_tuft_c(m): tuft(m, ((0, 1.2, 5.8, 4.6), (-3.4, -3.0, 3.6, 5.2), (4.0, -3.0, 3.2, 3.6)), 13)
+def ask1_tuft_c(m): tuft(m, ((-.4, .6, 8.4, 4.7), (2.8, 3.0, 5.0, 5.4)), 13)
 
 @K.prop
 def ask1_head(m):
@@ -74,17 +77,28 @@ def ask1_body(m):
 @K.prop
 def ask1_nose(m): m.lathe([(.26, 0), (.19, .5), (.0, 1.25)], ['Carrot'], (0, 0, 0), (90, 0, 0), 7)
 
-def gold(m, P, seed, n):
-    rnd = np.random.default_rng(seed); H = lambda x, y: max(h * max(0, 1 - ((x - a) ** 2 + (y - b) ** 2) / (r * r)) for a, b, r, h in P); X = np.linspace(-6.8, 6.8, 9); q = rnd.uniform(-.35, .35, (9, 9, 3))
-    G = [[A(x + q[i, j, 0], y + q[i, j, 1], (H(x, y) + abs(q[i, j, 2]) if 0 < i < 8 and 0 < j < 8 else -3)) for j, x in enumerate(X)] for i, y in enumerate(X)]
-    m.net(G, lambda i, j, c, v: 'GoldD' if v[2] < .4 or (i * 3 + j) % 7 == 0 else 'Gold', 'rock')
+def gold(m, P, seed, n=34):
+    """Куча монет: под ними плотный золотой холм, сверху монеты внахлёст по склону, у каждой светлое лицо и тёмное ребро."""
+    rnd = np.random.default_rng(seed); H = lambda x, y: max(h * max(0, 1 - ((x - a) ** 2 + (y - b) ** 2) / (r * r)) for a, b, r, h in P); X = np.linspace(-7.6, 7.6, 8)
+    G = [[A(x, y, H(x, y) if 0 < i < 7 and 0 < j < 7 else -9) for j, x in enumerate(X)] for i, y in enumerate(X)]
+    m.net(G, lambda i, j, c, v: 'Gold', 'round')
     for t in m.t:
         if np.cross(t[1][1] - t[1][0], t[1][2] - t[1][0])[2] < 0: t[1] = t[1][[0, 2, 1]]
-    for k in range(n):       # монеты лежат по склону вразнобой, часть торчит ребром
-        a, r = k * 2.4 + rnd.uniform(-.3, .3), 6.3 * (k + .5) ** .5 / n ** .5; x, y = r * math.cos(a), r * math.sin(a); e = .3; d = unit(A(H(x - e, y) - H(x + e, y), H(x, y - e) - H(x, y + e), 2 * e) + rnd.normal(0, .38, 3)); o = A(x, y, H(x, y) + .28); q = rnd.uniform(1.05, 1.4)
-        m.cyl(o - d * .22, o + d * .22, q, q, 'GoldD' if k % 6 == 5 else 'Gold', 9); m.cyl(o + d * .2, o + d * .3, q * .68, q * .68, 'GoldL', 8)
+    for k in range(n):
+        a, r = k * 2.4, 7.2 * ((k + .4) / n) ** .5; x, y = r * math.cos(a), r * math.sin(a); e = .3; q = rnd.uniform(1.35, 1.8)
+        d = unit(A(H(x - e, y) - H(x + e, y), H(x, y - e) - H(x, y + e), 2 * e) + rnd.normal(0, .26 if k % 5 else .8, 3)); o = A(x, y, H(x, y) + .2)
+        m.cyl(o - d * .2, o + d * .24, q, q, lambda c, v, d=d: 'GoldL' if v @ d > .9 else 'GoldD', 9)
+        m.cyl(o + d * .2, o + d * .3, q * .62, q * .62, 'Gold', 6)
 @K.prop
-def ask1_gold_a(m): gold(m, ((-.6, .3, 7.4, 6.4), (3.4, -2.6, 4.4, 4.6)), 3, 26)
+def ask1_gold_a(m): gold(m, ((-.6, .3, 8.4, 4.6), (3.6, -2.8, 5.2, 3.8)), 3)
 @K.prop
-def ask1_gold_b(m): gold(m, ((1.6, -.8, 7.0, 5.4), (-3.2, 2.4, 5.0, 5.8)), 8, 26)
+def ask1_gold_b(m): gold(m, ((1.4, -.8, 8.2, 4.0), (-3.2, 2.6, 5.6, 4.4)), 8)
+@K.prop
+def ask1_haul(m):
+    rnd = np.random.default_rng(5); R, T = 2.15, 1.7; H = lambda x, y: T * max(0, 1 - (x * x + y * y) / (R * R)) ** .8
+    m.puff((0, 0, 0), (R * .95, R * .95, T * .93), ['GoldD', 'Gold'], 10, border=(1,), low=-.12, n=2, wob=.05, seed=2)
+    for k in range(24):
+        a, r = k * 2.4, 1.95 * ((k + .3) / 24) ** .55; x, y = r * math.cos(a), r * math.sin(a); e = .12; q = rnd.uniform(.56, .76)
+        d = unit(A(H(x - e, y) - H(x + e, y), H(x, y - e) - H(x, y + e), 2.6 * e) + rnd.normal(0, .3 if k % 4 else .7, 3)); o = A(x, y, H(x, y) + .1)
+        m.cyl(o - d * .1, o + d * .12, q, q, lambda c, v, d=d: 'GoldL' if v @ d > .9 else 'GoldD', 9); m.cyl(o + d * .1, o + d * .15, q * .62, q * .62, 'Gold', 6)
 K.done()

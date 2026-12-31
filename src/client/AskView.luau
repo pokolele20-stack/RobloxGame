@@ -10,17 +10,19 @@ local Sim = require(Players:WaitForChild("Sim"))
 local Track = require(Players:WaitForChild("Track"))
 local Env = require(script.Parent.Env)
 local Fx = require(script.Parent.Fx)
+local Guard = require(script.Parent.Guard)
+local Make = require(script.Parent.Make)
 local Man = require(script.Parent.SnowMan)
 local Path = require(script.Parent.Path)
 local Rig = require(script.Parent.Rig)
 local Sound = require(script.Parent.Sound)
+local TrackView = require(script.Parent.TrackView)
 
 local AskView = {}
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local sin, cos, pi, exp, min, max, abs, clamp = math.sin, math.cos, math.pi, math.exp, math.min, math.max, math.abs, math.clamp
 local WHITE, SHADE, GOLD, AMBER = Color3.fromHex("F6FAFF"), Color3.fromHex("C2DCF8"), Color3.fromHex("FFD23F"), Color3.fromHex("FFF3B0")
 local SEEN = 620 -- за сколько до развилки строить ворота и тучу
-local CELL = 13 -- клок пуха и куча монет одного размера
 local SHAKE = 3.2 -- через столько секунд снеговики отряхнутся сами
 
 local function noise(a: number, b: number): number -- одно и то же для всех экранов, 0..1
@@ -45,10 +47,9 @@ local function put(b: Bit, at: CFrame, k: number?)
 	local s = k or 1
 	if s ~= 1 then
 		b.part.Size = b.size * max(s, 0.02)
-		b.part.CFrame = at * CF(b.rest.Position * s) * b.rest.Rotation
-	else
-		b.part.CFrame = at * b.rest
 	end
+	table.insert(Rig.moveParts, b.part)
+	table.insert(Rig.moveFrames, if s == 1 then at * b.rest else at * CF(b.rest.Position * s) * b.rest.Rotation)
 end
 local function drop(b: Bit)
 	if b.part.Parent then
@@ -56,15 +57,17 @@ local function drop(b: Bit)
 	end
 end
 
-type Puff = { b: Bit, d: number, x: number, y: number, turn: CFrame, seed: number, t: number?, way: Vector3, at: CFrame }
+type Puff = { b: Bit, d: number, x: number, y: number, turn: CFrame, seed: number, t: number?, way: Vector3, at: CFrame, set: boolean }
 type Tuft = { b: Bit, d: number, x: number, at: CFrame, top: number, y: number, v: number, side: number, rest: number, gone: number?, gold: boolean }
 type Coin = { b: Bit, at: Vector3, v: Vector3, spin: number, t: number, floor: number, take: number }
 type Man3 = { head: Bit, body: Bit, nose: Bit, who: Model, on: number, nosed: number?, look: number }
 type Scene = {
+	chest: { b: Rig.Rig, d: number, t: number?, at: Vector3, go: Vector3?, spin: number }?, haze: { BasePart },
 	f: Fork.Fork, gate: number, sign: { Model }, dim: number, puffs: { Puff }, tufts: { Tuft }, men: { Man3 },
-	what: number?, t: number, bed: number?, out: number?, shook: boolean, hop: number, air: boolean, spray: number, bound: number,
+	pile: Bit?, heap: number, heapV: number, bonus: number, left: number, what: number?, t: number, bed: number?, out: number?, shook: boolean, hop: number, air: boolean, spray: number, bound: number,
 }
 local scene: Scene? = nil
+local clock = 0
 local coins: { Coin } = {}
 local spare: { Bit } = {}
 local answer: number? = nil
@@ -96,33 +99,37 @@ local function gates(o: Scene)
 		table.insert(o.sign, Rig.static(id, nil, base * CF(side * 31, 20.4, 0), nil, Rig.root))
 	end
 end
--- Туча: три слоя вразбежку, выше камеры. Стоит только на дороге с вопросом.
+-- Туча: два слоя вразбежку, выше камеры. На телефоне клубов меньше, зато они крупнее.
 local function storm(o: Scene)
-	local f = o.f
+	local f, small = o.f, TrackView.small
 	local pace = Balance.paceAt(f.from)
-	local from = f.at + pace * Ask.VEIL
-	local deep = pace * (Ask.OUT - Ask.VEIL)
-	for layer = 0, 2 do
-		local d = from + deep * (0.28 + 0.2 * layer)
-		for row = 0, 3 do
-			for i = -3, 3 do
+	local from, deep = f.at + pace * Ask.VEIL, pace * (Ask.OUT - Ask.VEIL)
+	local wide, tall, k = if small then 17 else 13.5, if small then 9.5 else 8, if small then 1.3 else 1
+	local span = math.floor(28 / wide + 0.5)
+	for layer = 0, 1 do
+		local d = from + deep * (0.3 + 0.36 * layer)
+		for row = 0, if small then 2 else 3 do
+			local odd = (row + layer) % 2 == 1
+			for i = -span, if odd then span - 1 else span do
 				local a, b = noise(layer * 9 + row, i + 4), noise(i, layer * 5 + row * 3 + 2)
-				local x, y = (i + (if (row + layer) % 2 == 0 then 0 else 0.5)) * 10.5 + (a - 0.5) * 3, 3 + row * 9 + (b - 0.5) * 3 - 0.35 * abs(i) * row
-				if abs(x) > 36 then
-					continue
-				end
-				local at = road(f, d + (a - 0.5) * 8, x, y)
+				local x = (if odd then i + 0.5 else i) * wide * (1 - 0.07 * row) + (a - 0.5) * 3
+				local y = 4.5 + row * tall + (b - 0.5) * 2.5 - 0.004 * x * x * row
 				table.insert(o.puffs, {
-					b = bit(if (i + row) % 2 == 0 then "ask1_cloud_a" else "ask1_cloud_b", 0.92 + 0.25 * b), d = d, x = x, y = y, at = at,
-					turn = A((a - 0.5) * 0.5, b * 6.3, (b - 0.5) * 0.5), seed = a * 6.3, t = nil, way = V3(),
+					b = bit(if (i + row) % 2 == 0 then "ask1_cloud_a" else "ask1_cloud_b", k * (0.95 + 0.2 * b)), d = d, x = x, y = y, at = road(f, d + (a - 0.5) * 6, x, y),
+					turn = A((a - 0.5) * 0.3, (b - 0.5) * 1.1 + (if a > 0.5 then pi else 0), (b - 0.5) * 0.35), seed = a * 6.3, t = nil, way = V3(), set = false,
 				})
 			end
 		end
+		-- Мягкая дымка по краям клубов: без неё они похожи на камни.
+		local haze = Make.anchor(road(f, d - 7, 0, 12), Rig.root)
+		haze.Size = V3(56, 22, 5)
+		Make.emitter(haze, { color = WHITE, color2 = SHADE, size = 5, life = 1.1, speed = 3, rate = if small then 8 else 24, smoke = true, gravity = 0.5 })
+		table.insert(o.haze, haze)
 	end
 end
 
 local function build(f: Fork.Fork): Scene
-	local o: Scene = { f = f, gate = f.at + Balance.paceAt(f.from) * 0.2, sign = {}, dim = 0, puffs = {}, tufts = {}, men = {}, what = nil, t = 0, bed = nil, out = nil, shook = false, hop = 9, air = false, spray = 0, bound = 0 }
+	local o: Scene = { f = f, chest = nil, haze = {}, pile = nil, heap = 0, heapV = 0, bonus = 0, left = 0, gate = f.at + Balance.paceAt(f.from) * 0.2, sign = {}, dim = 0, puffs = {}, tufts = {}, men = {}, what = nil, t = 0, bed = nil, out = nil, shook = false, hop = 9, air = false, spray = 0, bound = 0 }
 	gates(o)
 	storm(o)
 	return o
@@ -145,8 +152,17 @@ local function clear(o: Scene, party: any?)
 	for _, m in o.men do
 		shed(m)
 	end
+	for _, h in o.haze do
+		h:Destroy()
+	end
+	if o.pile then
+		drop(o.pile)
+	end
+	if o.chest then
+		o.chest.b:destroy()
+	end
 	if party then
-		party.pitch, party.bank = 0, 0
+		party.pitch, party.bank, party.wade = 0, 0, nil
 		for _, p in party.pets do
 			p.lift, p.nod, p.speed = nil, nil, nil
 		end
@@ -173,17 +189,27 @@ local function fill(o: Scene, a: Ask.Ask)
 	local f, gold = o.f, a.what == Ask.HEAP
 	local from = if gold then Ask.row(a, 1) - 4 else a.out - 6
 	local to = if gold then Ask.row(a, Ask.PILE.rows) + 8 else a.bed - 2
-	local rows = math.ceil((to - from) / (CELL * 0.86))
+	local small = TrackView.small
+	local side, step, big = if small then 1 else 2, if small then 15.5 else 11, if small then 1.32 else 1
+	local rows = math.ceil((to - from) / step)
 	for i = 0, rows do
 		local u = i / rows
-		for k = -2, 2 do
+		for k = -side, side do
 			local q, w = noise(i * 3 + 1, k + 5), noise(k * 7, i + 2)
-			local d, x = from + (to - from) * u + (q - 0.5) * 4, k * 11.6 + (w - 0.5) * 3 + (if i % 2 == 0 then 1.6 else -1.6)
+			local d, x = from + (to - from) * u + (q - 0.5) * 3, k * (23.5 / side) + (w - 0.5) * 2.5 + (if i % 2 == 0 then 1.6 else -1.6)
 			-- Гора выше к середине, край у пуха пологий.
-			local top = if gold then 7.6 * sin(pi * clamp(u * 0.86 + 0.1, 0, 1)) * (1 - 0.18 * k * k) - 0.8 else -2.6 * max(0, 1 - i / 1.4) - 3.4 * max(0, 1 - (rows - i) / 1.6) + (q - 0.5) * 1.5
+			local out = abs(k) / side
+			local top = if gold then 14 * sin(pi * clamp(u * 0.92 + 0.05, 0, 1)) ^ 1.15 * (1 - 0.72 * out) - 1 else -2.6 * max(0, 1 - i / 1.4) - 3.4 * max(0, 1 - (rows - i) / 1.6) + (q - 0.5) * 1.5
 			local id = if gold then (if (i + k) % 2 == 0 then "ask1_gold_a" else "ask1_gold_b") else ({ "ask1_tuft_a", "ask1_tuft_b", "ask1_tuft_c" })[1 + (i * 2 + k + 2) % 3]
-			table.insert(o.tufts, { b = bit(id, if gold then 1.06 else 1.08, gold), d = d, x = x, at = road(f, d, x, 0) * A(0, w * 6.3, 0), top = top, y = top, v = 0, side = 0, rest = top, gone = nil, gold = gold })
+			table.insert(o.tufts, { b = bit(id, big * (if gold then 1.02 else 1), gold and not small), d = d, x = x, at = road(f, d, x, 0) * A(0, w * 6.3, 0), top = top, y = top, v = 0, side = 0, rest = top, gone = nil, gold = gold })
 		end
+	end
+	if gold then -- на вершине сундук
+		local d = from + (to - from) * 0.47
+		local at = road(f, d, 0, 16.2) * A(0.12, pi + 0.35, 0.1)
+		local rig = Rig.new("chest", Rig.tall("chest") * 1.35)
+		rig:place(at)
+		o.chest = { b = rig, d = d, t = nil, at = at.Position, go = nil, spin = 0 }
 	end
 	for _, p in o.tufts do
 		put(p.b, p.at * CF(0, p.y, 0))
@@ -198,7 +224,8 @@ local function toss(at: Vector3, v: Vector3, floor: number)
 	local b = table.remove(spare) or bit("coin", 0.62)
 	table.insert(coins, { b = b, at = at, v = v, spin = math.random() * 6, t = 0, floor = floor, take = 0.42 + math.random() * 0.35 })
 end
-local function fly(dt: number, party: any)
+local function fly(dt: number, party: any, v: number)
+	local go = party.frame.LookVector * v * dt
 	local seat = (party.frame * CF(0, 3.4, 1)).Position
 	for i = #coins, 1, -1 do
 		local c = coins[i]
@@ -213,7 +240,7 @@ local function fly(dt: number, party: any)
 			end
 		else
 			local u = clamp((c.t - c.take) / 0.34, 0, 1)
-			c.at = c.at:Lerp(seat, 1 - (1 - u) ^ (dt * 30))
+			c.at = (c.at + go):Lerp(seat, 1 - (1 - u) ^ (dt * 30))
 			k = 1 - 0.55 * u * u
 			if u >= 1 then
 				c.b.part.CFrame = CF(0, -900, 0)
@@ -285,7 +312,7 @@ function AskView.react(e: any, s: Sim.State, party: any)
 		for side = -1, 1 do
 			Fx.burst(at * CF(side * 7, 0, 0), 22, { color = WHITE, color2 = SHADE, size = 3.4, life = 0.9, speed = 38, smoke = true, gravity = 30 })
 		end
-		Man.chunks(at.Position, 10, 30, 1.8, party.frame.Position.Y)
+		Man.chunks(at.Position, if TrackView.small then 5 else 10, 30, 1.8, party.frame.Position.Y)
 		for _, who in AskView.riders() do
 			table.insert(o.men, { head = bit("ask1_head", 1, true), body = bit("ask1_body", 1, true), nose = bit("ask1_nose", 1), who = who, on = 0, nosed = nil, look = 0 })
 		end
@@ -304,41 +331,123 @@ function AskView.react(e: any, s: Sim.State, party: any)
 		Fx.burst(at * CF(0, 1, -4), 30, { color = WHITE, color2 = SHADE, size = 3, life = 0.8, speed = 40, smoke = true, gravity = 26 })
 	elseif e.kind == "hoard" and (s :: any).ask.what == Ask.HEAP then
 		Sound.play("coin", 1.1 + 0.07 * (s :: any).ask.row)
+		o.pile = o.pile or bit("ask1_haul")
 		Fx.shake(0.7)
 	end
 end
 
--- Туча расступается перед упряжкой, а рядом с камерой редеет сама.
-local function part(o: Scene, dt: number, clock: number, front: number, body: Vector3, eye: Vector3)
+-- Туча лопается от упряжки кругами: ближние клубы первыми, дальние вслед. Камера проезжает, когда воздух уже чист.
+local function part(o: Scene, dt: number, front: number, body: Vector3, eye: number)
 	for i = #o.puffs, 1, -1 do
 		local p = o.puffs[i]
-		local home = p.at.Position + V3(0.7 * sin(clock * 0.9 + p.seed), 0.8 * sin(clock * 1.2 + 2 * p.seed), 0)
-		if not p.t then
-			local near = front > p.d - 5 and (home - body) * V3(1, 1, 0)
-			if near and near.Magnitude < 19 or (home - eye).Magnitude < 24 then
-				p.t = 0
-				local from = if near and near.Magnitude < 19 then body - V3(0, 4, 0) else eye - V3(0, 6, 0)
-				local way = (home - from) * V3(1, 1, 0.15)
-				p.way = (if way.Magnitude > 0.1 then way.Unit else V3(0, 1, 0)) * (30 + 14 * p.seed / 6)
-				if i % 3 == 0 then
-					Fx.burst(CF(home), 7, { color = WHITE, color2 = SHADE, size = 3.4, life = 0.7, speed = 20, smoke = true, gravity = 4 })
-				end
-			end
+		local home = p.at.Position
+		if not p.t and front > p.d - 13 then
+			local way = (home - body + V3(0, 2, 0)) * V3(1, 1, 0)
+			local far = way.Magnitude
+			p.t = -min(0.34, far / 105)
+			p.way = (if far > 0.1 then way.Unit else V3(0, 1, 0)) * (30 + 8 * p.seed / 6) + V3(0, 6, 0)
 		end
-		local size, turn = 1 + 0.03 * sin(clock * 1.6 + p.seed), p.turn
-		if p.t then
-			local t = p.t + dt
+		local t = p.t
+		if not t then
+			if p.d - eye > 330 and p.set then
+				continue -- издали не видно, что он дышит
+			end
+			p.set = true
+		else
+			if t < 0 and t + dt >= 0 and i % (if TrackView.small then 3 else 2) == 0 then
+				Fx.burst(CF(home), 8, { color = WHITE, color2 = SHADE, size = 3.6, life = 0.6, speed = 26, smoke = true, gravity = 5 })
+			end
+			t += dt
 			p.t = t
-			home += p.way * (1 - exp(-3.2 * t)) / 2.2 * 1.5
-			turn *= A(t * 2, 0, t * 1.6 * (if p.x > 0 then -1 else 1))
-			size *= 1 - clamp(t / 0.62, 0, 1) ^ 2.2
-			if t > 0.62 then
+		end
+		home += V3(0.6 * sin(clock * 0.9 + p.seed), 0.7 * sin(clock * 1.2 + 2 * p.seed), 0)
+		local size, turn = 1 + 0.03 * sin(clock * 1.6 + p.seed), p.turn
+		if t and t > 0 then
+			home += p.way * (1 - exp(-3.4 * t))
+			turn *= A(0, 0, t * 1.7 * (if p.x > 0 then -1 else 1))
+			size = (size + 0.12 * sin(pi * clamp(t / 0.25, 0, 1))) * (1 - clamp((t - 0.12) / 0.62, 0, 1) ^ 1.7)
+			if t > 0.74 then
 				drop(p.b)
 				table.remove(o.puffs, i)
 				continue
 			end
 		end
 		put(p.b, CF(home) * p.at.Rotation * turn, size)
+	end
+	for _, h in o.haze do
+		local e = h:FindFirstChildOfClass("ParticleEmitter")
+		if e and front > Path.near(h.Position) - 8 then
+			e.Enabled = false
+		end
+	end
+end
+
+-- Сундук с вершины: подлетел, кувыркнулся, сыплет монеты на ходу, бьёт по корме, вытряхивает остаток
+-- и пустой кувырком уходит на обочину.
+local function treasure(o: Scene, dt: number, s: Sim.State, party: any, front: number)
+	local c = o.chest
+	if not c then
+		return
+	end
+	if not c.t then
+		if front < c.d + 2 then
+			return
+		end
+		c.t = 0
+		party.yay = 0
+		Sound.play("win", 1.2)
+		Fx.shake(1.6)
+	end
+	local t = (c.t :: number) + dt
+	c.t = t
+	local go = c.go
+	if go then
+		-- Отскочил: дальше сам по себе, медленнее саней, поэтому уезжает из кадра назад и вбок.
+		c.spin += dt * 7
+		go -= V3(0, 95 * dt, 0)
+		c.at += go * dt
+		local floor = party.frame.Position.Y + 3.2
+		if c.at.Y < floor and go.Y < 0 then
+			c.at = V3(c.at.X, floor, c.at.Z)
+			go = V3(go.X * 0.7, -go.Y * 0.45, go.Z * 0.7)
+			Fx.burst(CF(c.at - V3(0, 2.5, 0)), 6, { color = WHITE, color2 = SHADE, size = 3, life = 0.5, speed = 14, smoke = true, gravity = 5 })
+		end
+		c.go = go
+		c.b:place(CF(c.at) * party.frame.Rotation * A(0, pi, 0) * A(0.5 + c.spin, 0, -0.5 * c.spin) * CF(0, -3.6, 0))
+		if t > 3.4 then
+			c.b:destroy()
+			o.chest = nil
+		end
+		return
+	end
+	-- Взлетает над упряжкой, чтобы не закрыть дорогу, а в конце падает на корму, в горку монет.
+	local u, fall = clamp(t / 1.35, 0, 1), clamp((t - 1.35) / 0.3, 0, 1)
+	local high = 19 + 26 * u * (1 - u)
+	local stern = party:hindFrame() * CF(0, 6.5, 1)
+	local want = (party.frame * CF(0, 0, -20 + 9 * u)).Position + V3(0, high, 0)
+	want = want:Lerp(stern.Position, fall) + V3(0, 9 * fall * (1 - fall), 0)
+	c.at = c.at:Lerp(want, if fall > 0 then 1 else 1 - exp(-dt * (6 + 24 * u)))
+	local turn = party.frame.Rotation * A(0, pi, 0) * A(-2 * pi * (1 - (1 - clamp(t / 0.95, 0, 1)) ^ 2) + 0.5 * clamp((t - 0.6) / 0.4, 0, 1), 0, 0.2 * sin(t * 9) * (1 - fall))
+	c.b:place(CF(c.at) * turn * CF(0, -3.6 + 0.35 * sin(t * 34) * clamp((t - 0.5) * 4, 0, 1), 0)) -- трясётся, пока сыплет
+	o.spray -= dt
+	if t > 0.35 and fall == 0 and o.spray <= 0 then
+		o.spray = 0.055
+		toss(c.at, party.frame.LookVector * s.v + V3((math.random() - 0.5) * 24, 12 + math.random() * 12, (math.random() - 0.5) * 10), party.frame.Position.Y + 1)
+	end
+	if fall >= 1 then
+		local run, side = party.frame.LookVector * s.v, party.frame.RightVector * (if s.x > 0 then -1 else 1)
+		party.dipV, party.yay = -11, 0
+		o.heapV += 9 -- горка подпрыгнула и стала больше
+		o.bonus = 0.18
+		Fx.shake(2)
+		Sound.play("crash", 1.6, 0.4)
+		Fx.burst(CF(c.at) + run * 0.16, 14, { color = GOLD, color2 = AMBER, size = 1.8, life = 0.6, speed = 40, gravity = 30, glow = 0.4 })
+		for _ = 1, if TrackView.small then 5 else 9 do
+			toss(c.at, run + V3((math.random() - 0.5) * 40, 14 + math.random() * 22, (math.random() - 0.5) * 24), party.frame.Position.Y + 1)
+		end
+		Sound.play("sparkle")
+		c.go = run * 0.62 + side * 24 + V3(0, 34, 0)
+		c.spin = 0
 	end
 end
 
@@ -357,7 +466,10 @@ local function sink(o: Scene, dt: number, s: Sim.State, party: any, feet: { Vect
 			if not p.gone and front > p.d - 4 then
 				p.gone = 0
 				local far = abs(p.x - s.x)
-				local many = if far < 16 then 4 elseif far < 28 then 2 else 0
+				local many = if far < 16 then (if TrackView.small then 3 else 4) elseif far < 28 then 2 else 0
+				if party.yay > 1.4 then
+					party.yay = 0 -- каюр и друг вскидывают руки
+				end
 				for _ = 1, many do
 					toss(at + V3((math.random() - 0.5) * 8, p.y + 5.5, 0), V3((math.random() - 0.5) * 26, 26 + math.random() * 24, 0) + party.frame.LookVector * s.v * (0.75 + math.random() * 0.35), at.Y + 1)
 				end
@@ -368,7 +480,7 @@ local function sink(o: Scene, dt: number, s: Sim.State, party: any, feet: { Vect
 			if p.gone then
 				p.gone += dt
 				local far = clamp((abs(p.x - s.x) - 9) / 14, 0, 1)
-				local want = -9.5 + 8.5 * far
+				local want = -9.5 + 8.5 * far + 0.35 * max(0, p.top) * far
 				p.v += ((min(p.top, want) - p.y) * 95 - p.v * 13) * dt
 				p.y += p.v * dt
 				p.side += ((p.x - s.x) * 0.22 * (1 - far) - p.side) * (1 - exp(-dt * 8))
@@ -382,6 +494,9 @@ local function sink(o: Scene, dt: number, s: Sim.State, party: any, feet: { Vect
 			local far = abs(p.x - s.x)
 			press = clamp((14 - far) / 7, 0, 1) * (if s.y > 1.5 then 0 else 1)
 			swell = clamp(1 - abs(far - 15) / 7, 0, 1)
+		end
+		if abs(p.d - Guard.d) < 13 then -- хранитель проминает пух своей тушей
+			press = max(press, clamp((16 - abs(p.x - Guard.x)) / 7, 0, 1))
 		end
 		for k, foot in feet do
 			local far = ((foot - at) * V3(1, 0, 1)).Magnitude
@@ -398,7 +513,7 @@ local function sink(o: Scene, dt: number, s: Sim.State, party: any, feet: { Vect
 			p.y += p.v * dt / 2
 		end
 		p.side += (math.sign(p.x - s.x) * 1.6 * press - p.side) * (1 - exp(-dt * 7))
-		put(p.b, p.at * A(0.05 * p.v / 10, 0, 0) + p.at.RightVector * 0 + V3(p.side, p.y, 0))
+		put(p.b, p.at + V3(p.side, p.y, 0))
 	end
 end
 
@@ -429,6 +544,7 @@ local function wade(o: Scene, dt: number, s: Sim.State, party: any, a: any): { V
 	end
 	-- Сани переваливаются, как лодка, и толкают перед собой вал.
 	local k = clamp((s.d - a.out + 4) / 10, 0, 1) * clamp((a.bed - s.d) / 12, 0, 1)
+	party.wade = 0.8 * k
 	party.pitch = k * (0.075 * sin(o.bound * 0.62) + 0.03)
 	party.bank = k * 0.075 * sin(o.bound * 0.41 + 1)
 	if spray and k > 0.3 and s.y < 1.5 then
@@ -455,7 +571,9 @@ local function dress(o: Scene, dt: number, bed: number)
 		end
 		if o.out then
 			local after = o.out - 0.18 * i
-			m.look = 2.5 * (clamp((after - 0.1) / 0.28, 0, 1) - clamp((after - 1.7) / 0.35, 0, 1)) * (if i % 2 == 0 then -1 else 1)
+			if i == 1 then -- друг и так сидит лицом к камере
+				m.look = 2.6 * (clamp((after - 0.1) / 0.28, 0, 1) - clamp((after - 1.7) / 0.35, 0, 1))
+			end
 			if after > 0.3 and not m.nosed then
 				m.nosed = 0
 				Sound.play("pop", 1.2 + 0.2 * i)
@@ -474,7 +592,6 @@ local function dress(o: Scene, dt: number, bed: number)
 	end
 end
 
-local clock = 0
 -- Каждый кадр после упряжки. Развилка с вопросом ищется впереди сама.
 function AskView.update(dt: number, s: Sim.State, party: any)
 	clock += dt
@@ -490,7 +607,7 @@ function AskView.update(dt: number, s: Sim.State, party: any)
 			scene = o
 		end
 	end
-	fly(dt, party)
+	fly(dt, party, s.v)
 	if not o then
 		return
 	end
@@ -511,10 +628,30 @@ function AskView.update(dt: number, s: Sim.State, party: any)
 	end
 	if #o.puffs > 0 then
 		local at = party.frame.Position
-		part(o, dt, clock, if a then s.d + (party.front or 40) else -1, at + V3(0, 6, 0), cam)
+		part(o, dt, if a then s.d + (party.front or 40) else -1, at + V3(0, 4, 0), s.d)
 	end
 	if a and #o.tufts > 0 then
 		sink(o, dt, s, party, if a.what == Ask.WOE then wade(o, dt, s, party, a) else {})
+	end
+	-- Собранное золото горкой растёт на корме перед другом, там его видно. После дороги ещё пару секунд едет.
+	if o.pile then
+		if not a then
+			o.left += dt
+		end
+		local full = if a then (a.row / Ask.PILE.rows + o.bonus) elseif o.left < 2.6 then 1 + o.bonus else 0
+		local step = min(dt, 1 / 30)
+		o.heapV += ((full - o.heap) * 150 - o.heapV * 13) * step
+		o.heap = max(0, o.heap + o.heapV * step)
+		if o.left > 2.6 and o.heap < 0.05 then
+			drop(o.pile)
+			o.pile = nil
+		else
+			local k = max(0.02, 0.35 + 0.65 * o.heap) * min(1, o.heap * 6)
+			put(o.pile, party:hindFrame() * CF(0, -1.7, 1.1), k)
+		end
+	end
+	if a or o.chest and o.chest.t then
+		treasure(o, dt, s, party, s.d + (party.front or 40))
 	end
 	if o.bed then
 		o.bed += dt

@@ -98,9 +98,9 @@ function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: an
 		low = -Sway.float(u) * 1.25
 	elseif party.yay > 0.3 and party.yay < 1.5 then
 		p, wave = { arm = 2.7, splay = 0.3, neck = 0.2, lean = -0.12 }, 0.35 -- съехали: вожжи над головой
-	elseif party.climb > 0.05 then
+	elseif math.max(party.climb, party.wade or 0) > 0.05 then -- wade: сани вязнут в пуху (AskView)
 		-- В гору: лёг вперёд и погоняет вожжами в такт рывкам.
-		local k, tug = party.climb, sin(r.t * 11)
+		local k, tug = math.max(party.climb, party.wade or 0), sin(r.t * 11)
 		p = { lean = 0.1 + 0.5 * k + 0.08 * tug, arm = 1.1 + 0.5 * k + 0.25 * tug, fold = 0.35 + 0.25 * k - 0.2 * tug, neck = 0.4 * k, hip = 1.45 + 0.15 * k, twist = 0.08 * sin(r.t * 5.5) }
 	elseif s.y > 0.8 then
 		-- Взлетел: толчок вжал его в сани, у верхней точки он оторвался от лавки, вожжи над головой, на спуске подбирается к посадке.

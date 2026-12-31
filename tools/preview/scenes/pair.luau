@@ -639,6 +639,7 @@ else
 	if what == "ask" then
 		local Sim, Track, Fork, Con, Ask, View = require(game.ReplicatedStorage.Shared.Sim), require(game.ReplicatedStorage.Shared.Track), require(game.ReplicatedStorage.Shared.Fork), mod("Controls"), require(game.ReplicatedStorage.Shared.Ask), mod("AskView")
 		Fork.ASK, Fork.EACH = true, 1
+		mod("TrackView").small = table.find(arg, "phone") ~= nil
 		local how = arg[4]
 		local seed, f = 5, nil
 		for try = 5, 300 do
@@ -677,8 +678,8 @@ else
 		RunView.begin(false, seed, stats, nil, nil, zone, nil, nil, nil, { drive = true, id = 22, name = "Olaf", team = me.attrs.Team, sled = sled })
 		mine.Head.Transparency = 1
 		go(0.2) PairView.go(1)
-		for i = 1, 2000 do step() s.lead = 120 if s.d > f.from - 0.15 * pace then break end if i % 12 == 0 then task.wait() end end
-		local n, out = 0, nil
+		for i = 1, 2000 do step() s.lead = 84 if s.d > f.from - 0.15 * pace then break end if i % 12 == 0 then task.wait() end end
+		local n, out, last = 0, nil, nil
 		local from5, upto5 = tonumber(string.match("--ARG", "_n(%d+)")) or 0, tonumber(string.match("--ARG", "_u(%d+)")) or 1e9 -- _n0_u200: шаги, которые попадут в запись
 		local jumps = if how == "woe" then { 1.7, 3.3, 4.9 } else {}
 		while n < 1500 do
@@ -690,16 +691,16 @@ else
 				bed += 1 / FPS
 				if jumps[1] and bed > jumps[1] then press = true table.remove(jumps, 1) end
 			end
-			local last = s.ask and (if s.ask.what == Ask.WOE then s.ask.bed else Ask.row(s.ask, Ask.PILE.rows) + 10)
+			last = last or s.ask and s.ask.what and (if s.ask.what == Ask.WOE then s.ask.bed else Ask.row(s.ask, Ask.PILE.rows) + 10)
 			if last and s.d > last then out = (out or 0) + 1 end
-			if how == "woe" and out == 72 then press = true end
-			if out and out > (if how == "woe" then 105 else 50) then break end
+			if how == "woe" and out == 56 then press = true end
+			if out and out > (if how == "woe" then 170 else 60) then break end
 			local held4 = s.lead
 			if table.find(arg, "gui") and s.d > f.at - 0.45 * pace then shot("ask_sign" .. (if table.find(arg, "phone") then "_phone" else "")) return done() end
 			local from4 = f.at + pace * (tonumber(string.match("--ARG", "_a([%d%.]+)")) or -9)
 			local each4 = tonumber(string.match("--ARG", "_e(%d+)")) or 1 -- _e12: каждый двенадцатый кадр, для листа
 			step(s.d > from4 and n >= from5 and n < upto5 and n % each4 == 0) n += 1
-			if not s.ask then s.lead = math.max(held4, 100) end
+			if last then if out and out > 60 then s.lead = held4 end else s.lead = 84 if s.ask then s.ask.lead = 84 end end
 			if n % 6 == 0 then print(string.format("%d d %.0f v %.0f y %.1f отрыв %.0f хранитель %.0f", n, s.d - f.at, s.v, s.y, s.lead, Guard.lead)) end
 			if n % 6 == 0 then task.wait() end
 		end
