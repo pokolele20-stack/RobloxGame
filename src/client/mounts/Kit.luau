@@ -236,6 +236,9 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			o[key] = (o[key] or v * 0) + v * w
 		end
 	end
+	if look.finish then -- поза сложена: файл вида дописывает кости, которые считаются из общих чисел (воротник, крылья)
+		(look.finish :: any)(o, b, dt)
+	end
 	b.o = o
 	local function get(key: string): number
 		return o[key] or 0
@@ -519,6 +522,16 @@ function Kit.seat(b: Body): CFrame
 	local p = b.look.seat * b.s
 	local one, two = b.body * CF(p), b.chest * CF(p - b.homes.Chest)
 	return one:Lerp(two, 0.5)
+end
+-- Кость относительно земли под зверем: в позе этого кадра, ещё до того как она поставлена.
+function Kit.bone(b: Body, name: string): CFrame
+	local nodes, i = b.rig.nodes, b.index[name]
+	if name == "Body" then
+		return b.body * CF(b.homes.Body)
+	elseif name == "Chest" then
+		return b.chest
+	end
+	return Kit.bone(b, nodes[nodes[i].parent].name) * nodes[i].offset * nodes[i].rot
 end
 -- Спина под седоком: точки pad из файла вида там, где они сейчас. hip: место корня седока, turn: его поворот, low: от корня до низа таза, half: полутаза вперёд и назад.
 -- Возвращает, насколько поднять корень, чтобы таз лёг на шерсть и не вошёл в неё: на вираже и на дыбах спина под ним другая.

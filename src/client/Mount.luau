@@ -46,7 +46,7 @@ local CHUNK: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex
 export type One = {
 	player: Player, char: Model, root: BasePart, hum: Humanoid, doll: Stance.Doll, joints: { any }, text: string?, mark: Marks.Mark?, look: any, body: Kit.Body, phase: string, t: number, w: number,
 	at: CFrame, from: CFrame, start: CFrame, goal: CFrame, shown: CFrame, side: number, up: number, vy: number, wasY: number, high: number, air: number, leap: number, landed: number, v0: number,
-	lean: Vector3, leanV: Vector3, gaze: number, calm: number, trick: number?, tired: number, gesture: { name: string, t: number, side: number }?, next: number, seed: number, foot0: { Vector3 }, skip: number, hits: { [string]: boolean }, gap: number, late: number, owed: number, seen: boolean, low: number, deep: number, crouch: number, tuck: number, drag: Vector3, dragV: Vector3, rush: number, force: number, odd: number, phase0: number, spot: CFrame, legs: { boolean }, step: number, mound: BasePart?, kept: { CFrame }, want: number, hands: { number }, -- hands: насколько рука держится, для замера
+	lean: Vector3, leanV: Vector3, gaze: number, calm: number, trick: number?, tired: number, gesture: { name: string, t: number, side: number }?, next: number, seed: number, foot0: { Vector3 }, skip: number, hits: { [string]: boolean }, gap: number, late: number, owed: number, seen: boolean, own: boolean, low: number, deep: number, crouch: number, tuck: number, drag: Vector3, dragV: Vector3, rush: number, force: number, odd: number, phase0: number, spot: CFrame, legs: { boolean }, step: number, mound: BasePart?, kept: { CFrame }, want: number, hands: { number }, -- hands: насколько рука держится, для замера
 }
 local all: { [Player]: One } = {}
 Mount.all = all
@@ -114,6 +114,7 @@ local function puff(at: Vector3, k: number)
 	end
 end
 
+local TOOLS: any = { puff = puff, hear = hear }
 local looks: { [string]: any } = {}
 local function lookOf(s: string): any
 	looks[s] = looks[s] or (require :: any)((script.Parent :: any).mounts[Marks.KIND[s]])
@@ -129,6 +130,9 @@ local function beast(m: Marks.Mark): Kit.Body
 	local body = Kit.new(rig, look)
 	body.onFoot = function(name: string, at: Vector3, yaw: number, power: number)
 		local fast = body.info.speed / look.run
+		if look.footfall then
+			(look.footfall :: any)(body, name, at, power, TOOLS)
+		end
 		Land.foot(CF(at) * A(0, yaw, 0) * CF(0, 0, -0.5), "mount", look.height * (look.print or 1))
 		if fast > 0.45 and (string.sub(name, 4, 4) == "B" or power > 0.65) then
 			puff(at + V3(0, 0.2, 0), 0.25 + 0.5 * fast * power)
@@ -160,7 +164,8 @@ local function hold(one: One, still: boolean) -- still: стоит, пока с�
 	end
 	local h = held :: any
 	one.hum.AutoRotate = false
-	one.hum.JumpPower, one.hum.JumpHeight = if still then 0 else h.jump, if still then 0 else h.high
+	local k = one.look.spring or 1 -- во сколько раз сильнее толчок, чем у игрока
+	one.hum.JumpPower, one.hum.JumpHeight = if still then 0 else h.jump * k, if still then 0 else h.high * k * k
 end
 local function release()
 	local h = held
@@ -204,7 +209,7 @@ local function meet(player: Player, char: Model, text: string, m: Marks.Mark): O
 	local one: One = {
 		player = player, char = char, root = d.root, hum = hum, doll = Stance.doll(d), joints = joints, text = text, mark = m, look = body.look, body = body, phase = if late then "ride" else "come", t = 0, w = if late then 1 else 0,
 		at = CFrame.identity, from = CFrame.identity, start = CFrame.identity, goal = CFrame.identity, shown = CFrame.identity, side = -1, up = 0, vy = 0, wasY = d.root.Position.Y, high = 0, air = 0, leap = 0, landed = 9, v0 = 0,
-		lean = Vector3.zero, leanV = Vector3.zero, gaze = 0, calm = 0, trick = nil, tired = 4, gesture = nil, next = 2, seed = math.random() * 40, foot0 = {}, skip = 0, hits = {}, gap = 1, late = 0, owed = 0, seen = true, low = low, deep = deep, crouch = 0, tuck = 0, drag = Vector3.zero, dragV = Vector3.zero, rush = 0, force = 1, odd = 1, phase0 = 0, spot = CFrame.identity, legs = legs, step = 0, mound = nil, kept = {}, want = 0, hands = { 0, 0 },
+		lean = Vector3.zero, leanV = Vector3.zero, gaze = 0, calm = 0, trick = nil, tired = 4, gesture = nil, next = 2, seed = math.random() * 40, foot0 = {}, skip = 0, hits = {}, gap = 1, late = 0, owed = 0, seen = true, own = player == Env.player, low = low, deep = deep, crouch = 0, tuck = 0, drag = Vector3.zero, dragV = Vector3.zero, rush = 0, force = 1, odd = 1, phase0 = 0, spot = CFrame.identity, legs = legs, step = 0, mound = nil, kept = {}, want = 0, hands = { 0, 0 },
 	}
 	local floor = floorOf(one)
 	one.at, one.start, one.goal, one.shown, one.spot = floor, floor, floor, floor, floor
@@ -217,6 +222,9 @@ local function meet(player: Player, char: Model, text: string, m: Marks.Mark): O
 			one.start = floor * CF(12.5, 0, -6.5) * A(0, pi / 2, 0)
 			one.hits.dig = true
 			one.gap = DIG + LEAP + 0.68
+		end
+		if one.look.enter then -- откуда и сколько секунд идёт, решает файл вида
+			(one.look.enter :: any)(one, floor)
 		end
 		if player == Env.player then
 			hold(one, true)
@@ -298,6 +306,9 @@ local function flying(one: One, dt: number, base: CFrame): CFrame -- высот�
 		Kit.hit(one.body, clamp(-one.vy, 0, 90) * 0.2 * one.body.s)
 		puff(base.Position, 1)
 		hear(base.Position, "land", 0.85, 0.7)
+		if one.look.thud then
+			(one.look.thud :: any)(one, clamp(-one.vy / 50, 0.3, 1.2), TOOLS)
+		end
 		if one.want ~= 0 or one.hits.twice then
 			one.hits.twice = false
 		end
@@ -383,7 +394,7 @@ local function rider(one: One, dt: number)
 		face += near(y1 - face) * ease((u - 0.6) / 0.4)
 		local base = CF(at) * A(0, face, 0)
 		local want: string? = nil
-		if dig then
+		if dig and not one.look.arrive then
 			local j = (one.t - DIG) / LEAP
 			heap(one, p, one.t)
 			if j > 0 and not one.hits.out then
@@ -405,9 +416,13 @@ local function rider(one: One, dt: number)
 				hear(at, "land", 0.8, 0.6)
 			end
 		end
+		local swift = if want then 0.05 else 0.16
+		if one.look.arrive then
+			base, want, swift = (one.look.arrive :: any)(one, base, dt, TOOLS)
+		end
 		one.at = base
 		b.own.glance = 0.5 * one.side
-		Kit.move(b, dt, base, want, if want then 0.05 else 0.16)
+		Kit.move(b, dt, base, want, swift)
 		if left <= 0 then
 			heap(one, p, 9)
 			one.phase, one.t = "up", 0
@@ -428,8 +443,11 @@ local function rider(one: One, dt: number)
 			spec = Stance.flip(spec)
 		end
 		if how.reach > 0 then
-			local hand = { at = Kit.grip(b, one.side), n = V3(0.45 * one.side, 0.85, 0.1), w = 0.92 * how.reach }
+			local hand = { at = how.at or Kit.grip(b, one.side), n = V3(0.45 * one.side, 0.85, 0.1), w = 0.92 * how.reach }
 			o[if one.side < 0 then "lh" else "rh"] = hand
+			if how.at2 then -- тянет обе руки
+				o[if one.side < 0 then "rh" else "lh"] = { at = how.at2, n = hand.n, w = hand.w }
+			end
 		end
 		grab = base
 		one.at = base
@@ -524,7 +542,7 @@ local function rider(one: One, dt: number)
 			end
 		end
 		if one.trick and one.look.stunt then -- что в это время делает седок, решает файл вида
-			(one.look.stunt :: any)(one, one.trick, spec, hands, dt, { puff = puff, hear = hear })
+			(one.look.stunt :: any)(one, one.trick, spec, hands, dt, TOOLS)
 		end
 		o.gap = hands
 		local function grip(side: number, h: any): any
@@ -571,10 +589,11 @@ local function rider(one: One, dt: number)
 		end
 	end
 	Walk.off[one.player] = if w > 0.5 and step > 0.5 then true else nil
+	local hold: CFrame = (grab or at) :: any
 	local function world(g: any): any
 		if g then
-			g.at = (grab or at) * g.at
-			g.n = (grab or at):VectorToWorldSpace(g.n)
+			g.at = hold * g.at
+			g.n = hold:VectorToWorldSpace(g.n)
 		end
 		return g
 	end
@@ -643,6 +662,18 @@ function Mount.pose(dt: number)
 		local s = strays[i]
 		local b, look = s.body, s.body.look
 		s.t += dt
+		if look.depart then -- уходит по-своему
+			local own: any = s
+			local base, want, swift, gone = (look.depart :: any)(own, dt, TOOLS)
+			b.ground = nil
+			Kit.move(b, dt, base, want, swift)
+			own.shown = b.base
+			if gone then
+				drop(b)
+				table.remove(strays, i)
+			end
+			continue
+		end
 		local go = s.t - 0.35
 		if go > 0 then
 			s.v = min(look.run * 0.72, s.v + 30 * dt)
@@ -658,7 +689,6 @@ function Mount.pose(dt: number)
 		b.own.leap = 0.55 + 0.5 * dive
 		b.ground = nil
 		Kit.move(b, dt, s.at * CF(0, 2.2 * sin(pi * min(1, dive * 1.4)) - 11 * dive * dive, 0) * A(-1.1 * ease(dive), 0, 0), if dive > 0 then "air" else nil, if dive > 0 then 0.1 else 0.3)
-		s.at = s.at
 		;(s :: any).shown = b.base
 		if dive >= 1 then
 			drop(b)
@@ -689,7 +719,7 @@ local function drive(dt: number)
 			one.want = first
 			for _, turn in { 0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, pi } do
 				local at = CF(root.Position - V3(0, 1, 0)) * A(0, first + turn, 0)
-				if not blocked(at.Position, at.LookVector * (look.wide * 2 + 3 + STEP)) and not blocked((at * CF(0, 0, -3)).Position, at.RightVector * 6) and not blocked((at * CF(0, 0, -3)).Position, at.RightVector * -6) then
+				if not blocked(at.Position, at.LookVector * (look.room or look.wide * 2 + 3 + STEP)) and not blocked((at * CF(0, 0, -3)).Position, at.RightVector * 6) and not blocked((at * CF(0, 0, -3)).Position, at.RightVector * -6) then
 					one.want = first + turn
 					break
 				end
@@ -780,7 +810,7 @@ local function drive(dt: number)
 	for _, x in { -0.9, 0.9 } do
 		local far = blocked((at * CF(x * look.wide, 0.3, 0)).Position, at.LookVector * (long + ride.v * 0.14 + 0.5))
 		if far then
-			ride.v = min(ride.v, max(0, (far - long) * 8))
+			ride.v = min(ride.v, max(if look.back then -8 else 0, (far - long) * 8)) -- back: длинный отступает, когда морда повернулась в стену
 		end
 	end
 	local side = 0
