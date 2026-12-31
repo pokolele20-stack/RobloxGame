@@ -533,8 +533,12 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		end
 		local kept = s.ask and Ask.lead(s.ask, s.d)
 		if s.ask and kept then
-			s.ask.lead += shove
-			s.lead = kept
+			if s.held > 0 then
+				Ask.spare(s.ask, s.d, s.lead) -- пока Бо держит хранителя, отрыв не тает и здесь
+			else
+				s.ask.lead += shove
+				s.lead = kept
+			end
 		end
 		if s.lead <= 0 and (hill and s.d > hill.a - 60 and s.d < hill.foot + 30 or Track.turnOver(s.seed, s.d - 60, s.d + 2 * s.v)) then
 			s.lead = 0 -- на стене, в воздухе, на крутом повороте и за две секунды до него не ловит: дождётся ровной дороги

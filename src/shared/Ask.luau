@@ -69,6 +69,11 @@ function M.lead(a: Ask, d: number): number?
 	return math.max(bed.floor, a.lead * (1 - bed.share * u))
 end
 
+-- Отрыв сейчас такой: дальше тает от него, без скачка.
+function M.spare(a: Ask, d: number, lead: number)
+	a.lead = lead / (1 - M.woe(a.zone).share * math.clamp((d - a.out) / (a.stop - a.out), 0, 1))
+end
+
 -- Счастливое яйцо в списке собранных: такой номер в куске не занят обычными предметами.
 local MARK = 999
 function M.egg(a: Ask): number
