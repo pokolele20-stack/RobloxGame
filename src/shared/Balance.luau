@@ -244,7 +244,7 @@ B.SAFE = 4
 function B.maxDistance(stats: RunStats, t: number, revives: number, from: number?, aid: number?): (number, number)
 	local step, v = 0.1, stats.cruise * 1.5
 	local start = from or 0
-	local spare = 560 + v * 2 -- на горке хранитель не ловит, она не длиннее 500. Ещё горки сдвигают миг поимки: после гребня сани уходят вперёд ровного расчёта на секунду-две
+	local spare = 560 + v * 2 -- на горке хранитель не ловит, она не длиннее 500. Ещё горки сдвигают миг поимки: после гребня сани уходят вперёд ровного расчёта на секунду-две. Повороты и ухабы копят ещё до 1,2% пути, поэтому к пути даётся 2%
 	local d, lead, ghost, left, held = start, B.LEAD_START, 0, revives, 0
 	local zone = Zones.indexAt(start)
 	local help = aid or 0
@@ -262,14 +262,14 @@ function B.maxDistance(stats: RunStats, t: number, revives: number, from: number
 		end
 		if lead <= 0 and ghost <= 0 then
 			if left == 0 then
-				return d + spare, now
+				return d + spare + (d - start) * 0.02, now
 			end
 			left -= 1
 			lead, ghost, held = B.LEAD_MAX, 3, B.HELD
 			d += B.SKID
 		end
 	end
-	return d + spare, t
+	return d + spare + (d - start) * 0.02, t
 end
 
 -- Подарки за время в игре: секунды с начала сессии.
