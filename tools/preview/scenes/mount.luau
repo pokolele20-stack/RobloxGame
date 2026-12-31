@@ -182,7 +182,7 @@ elseif what == "turn" then
 	run(6.5, true, function(t) stick = if t < 0.8 then V3(0, 0, 1) elseif t < 2 then Vector3.zero elseif t < 3 then V3(0, 0, -1) elseif t < 4 then V3(1, 0, -0.3).Unit elseif t < 5 then V3(0, 0, 1) else Vector3.zero end)
 elseif what == "jump" then sit(false) stick = V3(0, 0, -1) run(1.4, false) run(0.2, true) jump() run(1.3, true)
 elseif what == "hop" then sit(false) run(0.3, false) run(0.1, true) jump() run(1.4, true)
-elseif what == "trick" then sit(false) run(4.4, false) run(7.6, true)
+elseif what == "trick" then sit(false) run(5.2, false) run((if string.find(arg, "_mammoth") then 8.4 else 7.6), true)
 elseif what == "down" then sit(false) run(0.4, false) if guest then me.attrs.Mount = nil else mod("Mount").press() end run(3.6, true)
 elseif what == "all" then
 	sit(true)
