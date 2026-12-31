@@ -170,27 +170,16 @@ local function drawBoard()
 end
 
 local podium: { { rig: Rig.Rig?, key: string, at: CFrame, label: TextLabel, owed: number } } = {}
--- Пьедестал: трое с лучшим рекордом на сервере и их сильнейшие звери. Строит не больше одного за раз и тогда отвечает true.
+-- Пьедестал: первые трое из таблицы рекордов и их сильнейшие звери (сервер, Podium.luau). Строит не больше одного за раз и тогда отвечает true.
 local function drawPodium(): boolean
-	local rows: { { name: string, best: number, pet: Party.Member } } = {}
-	for _, player in Env.players() do
-		local best = (player:GetAttribute("Best") :: number?) or 0
-		local team = Party.parse(player:GetAttribute("Team") :: string?)
-		if best > 0 and #team > 0 then
-			local top, low = Balance.edge(team :: any)
-			table.sort(team, function(a: any, b: any)
-				local x, y = Balance.pull(a, top, low), Balance.pull(b, top, low)
-				return if x == y then a.m == "radiant" and b.m ~= "radiant" else x > y
-			end)
-			table.insert(rows, { name = player.DisplayName, best = best, pet = team[1] })
-		end
+	local rows: { { name: string, best: number, pet: Party.Member? } } = {}
+	for best, pet, name in string.gmatch((Workspace:GetAttribute("Podium") :: string?) or "", "(%d+)|([^|\n]*)|([^\n]*)") do
+		table.insert(rows, { name = name :: string, best = tonumber(best) :: number, pet = Party.parse(pet)[1] })
 	end
-	table.sort(rows, function(a: any, b: any): boolean
-		return a.best > b.best
-	end)
 	for i, spot in podium do
 		local row = rows[i]
-		local key = if row then `{row.pet.s}:{row.pet.m}:{row.pet.g}` else ""
+		local pet = row and row.pet
+		local key = if pet then `{pet.s}:{pet.m}:{pet.g}` else ""
 		spot.label.Text = if row then `{row.name}\n{L.t("far", L.far(row.best))}` else ""
 		if key ~= spot.key then
 			spot.key = key
@@ -198,8 +187,8 @@ local function drawPodium(): boolean
 				spot.rig:destroy()
 				spot.rig = nil
 			end
-			if row then
-				spot.rig = Party.petRig(row.pet.s, row.pet.m, 10 - i, 11, row.pet.g)
+			if pet then
+				spot.rig = Party.petRig(pet.s, pet.m, 10 - i, 11, pet.g)
 				spot.owed = -1
 				return true
 			end
@@ -416,9 +405,9 @@ function Camp.build()
 	Make.support("sign", CFrame.new(27, 0, 196) * CFrame.Angles(0, 0.35, 0), 12 / Rig.tall("sign"), folder)
 	house("podium", CFrame.new(0, 0, 262))
 	breath()
-	for i, spot in { { 0, 6 }, { -8.6, 4.2 }, { 8.6, 3 } } do
+	for i, spot in { { 0, 6 }, { 8.6, 4.2 }, { -8.6, 3 } } do
 		local at = CFrame.new(spot[1], spot[2], 262)
-		local _, label = billboard(Make.anchor(at * CFrame.new(0, 12, 0), folder), UDim2.fromScale(9, 3.6), Vector3.zero)
+		local _, label = billboard(Make.anchor(at * CFrame.new(0, 14, 0), folder), UDim2.fromScale(8.4, 3.4), Vector3.zero)
 		label.TextColor3 = c(({ "FFE04A", "E6F0FF", "FFB27A" })[i])
 		label.AutoLocalize = false
 		podium[i] = { rig = nil, key = "", at = at, label = label, owed = -1 }

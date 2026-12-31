@@ -79,6 +79,7 @@ start(require(Game.Events).Init)
 start(require(Game.Merchant).Init)
 start(require(Game.Trek).Init)
 start(require(Game.Store).Init)
+start(require(Game.Podium).Init)
 Admin.Init()
 
 Receipts.Start()
