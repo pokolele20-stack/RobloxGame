@@ -369,7 +369,7 @@ blaze = function(b: any, dt: number)
 		-- Отсвет на снегу: мягкие тёплые пятна вспыхивают вразнобой и сливаются в одно, край у него неровный и дрожит с пламенем.
 		hot.warm = Make.part(V3(8, 0.1, 7), CF(0, -500, 0), GOLD, Rig.root)
 		hot.warm.Name, hot.warm.Transparency, hot.warm.CastShadow = "warm", 1, false
-		hot.shine = Make.soft(hot.warm, { tex = "glow", colors = { "FFD08A", "FFA04A" }, size = 19, rate = 16, life = 0.42, speed = 0, flat = true, alpha = 0.72, grow = 0.75 })
+		hot.shine = Make.soft(hot.warm, { tex = "glow", colors = { "FFDC96", "FFB050" }, size = 19, rate = 16, life = 0.42, speed = 0, flat = true, alpha = 0.72, grow = 0.75 })
 		hot.jet = {}
 		for i = 1, CORE + MANTLE do
 			local core = i <= CORE
@@ -433,7 +433,7 @@ local LEVEL = CFrame.lookAt(Vector3.zero, V3(0, 0.64, -0.77)) -- вперёд в
 local SADDLE: { { size: Vector3, at: Vector3, color: Color3 } } = {
 	{ size = V3(1.9, 1.3, 3), at = V3(0, 9.35, 2.69), color = CLOTH },
 	{ size = V3(2.2, 0.4, 4.2), at = V3(0, 9.35, 2.4), color = TRIM },
-	{ size = V3(2, 1.4, 0.4), at = V3(0, 10.87, 2.27), color = CLOTH },
+	{ size = V3(2, 1.4, 0.95), at = V3(0, 10.71, 2.46), color = CLOTH },
 	{ size = V3(2.2, 0.22, 0.55), at = V3(0, 11.45, 2.74), color = TRIM },
 	{ size = V3(0.95, 1.2, 1.8), at = V3(0, 13.26, -0.05), color = CLOTH },
 }

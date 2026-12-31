@@ -76,10 +76,10 @@ local function step(keep)
 	end
 end
 local function run(sec, keep) for _ = 1, math.ceil(sec * HZ) do step(keep) end end
-local function count() -- звери, сугробы и светящиеся полоски. Отпечатки лап живут в общем запасе, сияние неба принадлежит миру: не считаются
+local function count() -- звери, сугробы, попона и светящиеся полоски. Отпечатки лап живут в общем запасе, сияние неба принадлежит миру: не считаются
 	local n = 0
 	for _, o in Rig.root:GetChildren() do
-		if o:IsA("Model") and not string.find(o.Name, "^print_") or o:IsA("Part") and o.Position.Y > -300 and o.Size.X < 100 and (o.Shape == Enum.PartType.Ball or o.Material == Enum.Material.Neon) then n += 1 end
+		if o:IsA("Model") and not string.find(o.Name, "^print_") or o.Name == "cloth" or o:IsA("Part") and o.Position.Y > -300 and o.Size.X < 100 and (o.Shape == Enum.PartType.Ball or o.Material == Enum.Material.Neon) then n += 1 end
 	end
 	return n
 end
@@ -379,7 +379,7 @@ if look.tall then
 				if one.body.snake.goal ~= goal then turns += 1 goal = one.body.snake.goal end
 			end)
 		end
-		check(string.format("%d кадров: трогается и встаёт каждые 0,45 с, таз без рывка, кости не под снегом", hz), top < 15 and deep > -0.2 and turns > 3, string.format("рывок %.1f, ниже всего %.2f, переходов %d", top, deep, turns))
+		check(string.format("%d кадров: трогается и встаёт каждые 0,45 с, таз без рывка, кости не под снегом", hz), top < 15 and deep > -0.2 and turns >= 1, string.format("рывок %.1f, ниже всего %.2f, переходов %d", top, deep, turns))
 		me.attrs.Mount = nil clean("  слез")
 	end
 	HZ = 30
@@ -414,8 +414,17 @@ if look.tall then
 		run(0.5) if Mount.all[friend] then Mount.all[friend].body.rig:destroy() Mount.all[friend] = nil end
 		me.attrs.Mount = nil stick = Vector3.zero clean("  слез")
 	end
+	do -- слезает на ходу, прямо с колеса: оно ждёт под ним, пока он не оттолкнётся
+		born() sit() stick = V3(0, 0, -1) run(1.5)
+		local function high_(one) return one.root.Position.Y - high + one.doll.spec.hip.Y * one.doll.k end
+		local from, low, wheel = high_(Mount.all[me]), 99, 1
+		stick = Vector3.zero me.attrs.Mount = nil
+		run(0.38, function(one) low, wheel = math.min(low, high_(one)), math.min(wheel, one.body.own.w) end)
+		check("слезает с колеса: не проваливается сквозь него", from - low < 1.4 and wheel == 1, string.format("ниже на %.2f, колесо %.2f", from - low, wheel))
+		clean("  слез с колеса")
+	end
 	do -- дудка: поехал посреди трюка, дудки нет; погиб посреди трюка, деталей нет
-		born() sit() run(6.4) local n = 0
+		born() sit() run(3) local n = 0
 		while n < 300 and not (Mount.all[me].trick and next(Mount.all[me].props)) do n += 1 step() end
 		run(0.6) local had = next(Mount.all[me].props) ~= nil
 		stick = V3(0, 0, -1) run(1)
