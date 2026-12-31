@@ -90,7 +90,7 @@ local function newPlayer(name, id)
 	local gui = Instance.new("Folder")
 	gui.Name = "PlayerGui"
 	gui.Parent = attrs
-	local p = { Name = name, DisplayName = name, UserId = id, LocaleId = "en-us", CharacterAdded = signal(), gui = gui, attrs = attrs, heard = {} }
+	local p = { Name = name, DisplayName = name, UserId = id, LocaleId = "en-us", CharacterAdded = signal(), CameraMinZoomDistance = 4, CameraMaxZoomDistance = 60, gui = gui, attrs = attrs, heard = {} }
 	for _, method in { "GetAttribute", "SetAttribute", "GetAttributeChangedSignal", "WaitForChild", "FindFirstChild" } do
 		p[method] = function(_, ...)
 			return (attrs :: any)[method](attrs, ...)
@@ -4229,6 +4229,116 @@ end
 ---------------------------------------------------------------------------
 -- 12б. Остальные места лагеря (Client/Place): кнопка у вещи, камера, прыжок, свободное тело
 ---------------------------------------------------------------------------
+-- Верхом: сел у дорожки, проехал, прыгнул, слез; сел из окна; попал в озеро, в стройку и в заезд, не слезая.
+local function mount_()
+	local Mount, Marks = C.mod("Mount"), server.require(RS.Shared.Mounts)
+	local root = player.Character.HumanoidRootPart
+	local hum = player.Character:FindFirstChildOfClass("Humanoid")
+	data.Settings.g_done = true
+	data.Pets, data.Team = {}, {}
+	local uid = pet("storm_wolf")
+	data.Team = { uid }
+	sync()
+	local function layer() return C.gui:FindFirstChild("YardAsk") end
+	local function small() -- маленькая кнопка «Верхом» или «Слезть»
+		for _, b in if layer() then layer():GetDescendants() else {} do
+			if C.made[b] and b.Name == "ride" or C.made[b] and b.Parent and b.Parent.Name == "ride" then
+				local f = b.Name == "ride" and b or b.Parent
+				if f.Visible and layer():FindFirstChildWhichIsA("Frame").Visible then return b end
+			end
+		end
+		return nil
+	end
+	local function on() return player:GetAttribute("Mount") ~= nil end
+	local function phase() local one = Mount.all[player] return one and one.phase end
+	local function stand(at)
+		root.Anchored = true
+		root.CFrame = CFrame.new(at) * CFrame.Angles(0, 1, 0)
+		root.Anchored = false
+		if WS.CurrentCamera.CameraType ~= Enum.CameraType.Scriptable then WS.CurrentCamera.CFrame = CFrame.lookAt(at + Vector3.new(4, 8, 14), at) end
+	end
+	local wolf = till(function() for _, r in C.mod("CampView").runners(player) do if r.pet.s == "storm_wolf" then return r end end return nil end, 20)
+	check("верхом: волк на дорожке", wolf ~= nil)
+	local spot = wolf.at.Position + wolf.at.RightVector * 9
+	spot = Vector3.new(spot.X, 3.5, spot.Z)
+	local function ride(name) -- до седла
+		check(name .. ": сел", till(function() return phase() == "ride" end, 9), phase())
+	end
+	tap("верхом: кнопка у дорожки", till(function() stand(spot) return small() end, 8), on)
+	check("верхом: пока садится, кнопки нет", till(function() return small() == nil end))
+	check("верхом: дорожка опустела", till(function() local a = Mount.away[player] return a and a.mill end, 3))
+	ride("верхом")
+	check("верхом: стоит, есть «Слезть»", till(small, 6) ~= nil)
+	-- Едет: облако физики не считает, поэтому корень ведёт сама проверка.
+	local from = root.Position
+	Mount.input = function() return Vector3.new(0, 0, -1) end
+	local far = 0
+	Mount.move = function(_, x, z, yaw) local p = root.Position + Vector3.new(x, 0, z) / 60 far += Vector3.new(x, 0, z).Magnitude / 60 root.CFrame = CFrame.new(p) * CFrame.Angles(0, yaw, 0) end
+	Mount.ground = function() return from.Y - 3 end
+	check("верхом: поехал", till(function() return far > 20 end, 6), far)
+	check("верхом: на ходу кнопки нет", small() == nil)
+	check("верхом: в седле", phase() == "ride" and on())
+	Mount.input = function() return Vector3.zero end
+	till(function() return Mount.all[player].body.info.speed < 1 end, 3)
+	-- Прыжок.
+	local high = root.Position.Y
+	local t0, flew = os.clock(), false
+	till(function()
+		local t = os.clock() - t0
+		root.CFrame = CFrame.new(root.Position.X, high + math.max(0, 50 * t - 98 * t * t), root.Position.Z) * root.CFrame.Rotation
+		flew = flew or Mount.all[player].air > 0
+		return t > 0.9
+	end, 2)
+	root.CFrame = CFrame.new(root.Position.X, high, root.Position.Z) * root.CFrame.Rotation
+	check("верхом: прыгнул и приземлился верхом", flew and till(function() return Mount.all[player] and Mount.all[player].air == 0 end, 2) and on())
+	tap("верхом: слезть", till(small, 6), function() return not on() end, 4)
+	check("верхом: на земле", till(function() return Mount.all[player] == nil end, 5), phase())
+	check("верхом: волк вернулся на дорожку", till(function() return Mount.away[player] == nil end, 6))
+	check("верхом: прыжок и поворот вернулись", hum.AutoRotate and hum.JumpPower > 0 and hum.CameraOffset.Magnitude < 0.1, `{hum.AutoRotate} {hum.JumpPower} {hum.CameraOffset}`)
+	-- Из окна питомцев.
+	open("pets")
+	pick(function(id) return id == uid end)
+	tap("верхом: из окна", win(L.t("mount_on")), on, 4)
+	check("верхом: окно закрылось", till(function() return title() == nil end), title())
+	ride("верхом из окна")
+	open("pets")
+	pick(function(id) return id == uid end)
+	tap("верхом: слезть из окна", win(L.t("mount_off")), function() return not on() end, 4)
+	till(function() return Mount.all[player] == nil and Mount.away[player] == nil end, 8)
+	-- Клавиша G и озеро: сперва слезает.
+	local function mounted(name)
+		task.wait(1.2)
+		Mount.press(uid)
+		ride(name)
+	end
+	mounted("озеро верхом")
+	local net = Mount.send
+	net("Lake.Hand")
+	check("озеро верхом: слез", till(function() return not on() end, 3))
+	till(function() return Mount.all[player] == nil end, 5)
+	-- Стройка: зверь пропадает сразу.
+	mounted("стройка верхом")
+	C.mod("Build").open()
+	check("стройка верхом: без зверя", till(function() return Mount.all[player] == nil and not on() end, 3), phase())
+	check("стройка верхом: управление вернулось", hum.CameraOffset.Magnitude < 0.1)
+	C.mod("Build").close()
+	till(function() return C.mod("Hud").free() end, 4)
+	-- Зверя продали под седлом.
+	mounted("продан под седлом")
+	local kept = data.Pets[uid]
+	data.Pets[uid], data.Team = nil, {}
+	sync()
+	check("продан под седлом: слез сам", till(function() return not on() and Mount.all[player] == nil end, 6), phase())
+	data.Pets[uid], data.Team = kept, { uid }
+	sync()
+	-- Заезд прямо из седла.
+	mounted("заезд верхом")
+	C.mod("Hud").run_()
+	check("заезд верхом: начался", till(function() return player:GetAttribute("Running") == true end, 12))
+	check("заезд верхом: зверя под игроком нет", till(function() return Mount.all[player] == nil and not on() end, 3), phase())
+	check("заезд верхом: тело свободно", hum.CameraOffset.Magnitude < 0.1 and C.mod("Walk").off[player] == nil)
+end
+
 local function spots_()
 	local Place, Marks = C.mod("Place"), server.require(RS.Shared.Places)
 	local World_ = server.require(G.Places)
@@ -5015,6 +5125,8 @@ local ok, err = pcall(function()
 		data.Settings.g_done = true
 		sync()
 		late_()
+	elseif HALF == 20 then
+		mount_()
 	elseif HALF == 15 then
 		data.Settings.g_done = true
 		sync()

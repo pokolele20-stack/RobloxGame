@@ -24,6 +24,7 @@ local Snow = require(script.Parent.Snow)
 local Sound = require(script.Parent.Sound)
 local Stance = require(script.Parent.Stance)
 local State = require(script.Parent.State)
+local Turn = require(script.Parent.Turn)
 local Walk = require(script.Parent.Walk)
 local Yard = require(script.Parent.Yard)
 
@@ -39,7 +40,7 @@ local CRUMB: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex
 export type One = {
 	player: Player, char: Model, root: BasePart, hum: Humanoid, doll: Stance.Doll, joints: { any }, text: string?, mark: Marks.Mark?, look: any, body: Kit.Body, phase: string, t: number, w: number,
 	at: CFrame, from: CFrame, start: CFrame, goal: CFrame, shown: CFrame, side: number, up: number, vy: number, wasY: number, high: number, air: number, leap: number, landed: number, v0: number,
-	lean: Vector3, leanV: Vector3, gaze: number, calm: number, trick: number?, tired: number, gesture: { name: string, t: number, side: number }?, next: number, seed: number, foot0: { Vector3 }, skip: number, hits: { [string]: boolean }, gap: number, late: number, want: number, hands: { number }, -- hands: насколько рука держится, для замера
+	lean: Vector3, leanV: Vector3, gaze: number, calm: number, trick: number?, tired: number, gesture: { name: string, t: number, side: number }?, next: number, seed: number, foot0: { Vector3 }, skip: number, hits: { [string]: boolean }, gap: number, late: number, owed: number, seen: boolean, kept: { CFrame }, want: number, hands: { number }, -- hands: насколько рука держится, для замера
 }
 local all: { [Player]: One } = {}
 Mount.all = all
@@ -186,7 +187,7 @@ local function meet(player: Player, char: Model, text: string, m: Marks.Mark): O
 	local one: One = {
 		player = player, char = char, root = d.root, hum = hum, doll = Stance.doll(d), joints = joints, text = text, mark = m, look = body.look, body = body, phase = if late then "ride" else "come", t = 0, w = if late then 1 else 0,
 		at = CFrame.identity, from = CFrame.identity, start = CFrame.identity, goal = CFrame.identity, shown = CFrame.identity, side = -1, up = 0, vy = 0, wasY = d.root.Position.Y, high = 0, air = 0, leap = 0, landed = 9, v0 = 0,
-		lean = Vector3.zero, leanV = Vector3.zero, gaze = 0, calm = 0, trick = nil, tired = 4, gesture = nil, next = 2, seed = math.random() * 40, foot0 = {}, skip = 0, hits = {}, gap = 1, late = 0, want = 0, hands = { 0, 0 },
+		lean = Vector3.zero, leanV = Vector3.zero, gaze = 0, calm = 0, trick = nil, tired = 4, gesture = nil, next = 2, seed = math.random() * 40, foot0 = {}, skip = 0, hits = {}, gap = 1, late = 0, owed = 0, seen = true, kept = {}, want = 0, hands = { 0, 0 },
 	}
 	local floor = floorOf(one)
 	one.at, one.start, one.goal, one.shown = floor, floor, floor, floor
@@ -233,6 +234,7 @@ end
 function Mount.on(): boolean
 	return mine() ~= nil
 end
+Mount.send, Mount.away = Net.Send, Marks.away -- для проверок: та же дорога и та же таблица
 -- Кнопка. Слезть можно и на бегу: сперва зверь встанет.
 local asked, stop = -9, false
 function Mount.waiting(): boolean -- попросился, сервер ещё не ответил
@@ -654,10 +656,36 @@ local function begin(one: One) -- слезает: зверь остаётся, �
 	end
 end
 
+-- Во сколько раз реже считать чужого: своего и ближних каждый кадр, вдали через один, за спиной почти никогда.
+local function rarity(one: One): number
+	if one.player == Env.player or one.phase ~= "ride" or Env.film then
+		return 1
+	end
+	local seen = Env.camera().CFrame:PointToObjectSpace(one.root.Position)
+	local far = seen.Magnitude
+	return if seen.Z > 14 then 12 elseif far < 120 then 1 elseif far < 220 then 2 elseif far < 330 then 3 else 6
+end
+Mount.rarity = rarity
 function Mount.pose(dt: number)
 	for _, one in all do
 		if one.root.Parent then
-			Env.safe(rider, one, dt)
+			one.owed += dt
+			local rare = rarity(one)
+			if one.owed > (rare - 0.5) / 60 then
+				local since = os.clock()
+				Env.safe(rider, one, min(one.owed, 0.2))
+				Turn.done(since)
+				one.owed, one.seen = 0, rare < 10
+				if rare > 1 then
+					for i, m in one.joints do
+						one.kept[i] = m.Transform
+					end
+				end
+			elseif one.kept[1] then -- поза прежняя: Roblox каждый кадр ставит суставы заново
+				for i, m in one.joints do
+					m.Transform = one.kept[i]
+				end
+			end
 			if one.phase == "down" and one.w <= 0 then
 				finish(one)
 			end
@@ -874,10 +902,10 @@ local function invite(dt: number)
 end
 
 -- Пока на нём едут или он убегает, другого такого же ни во дворе, ни на дорожке нет.
-local function hide(player: Player, text: string)
+local function hide(player: Player, text: string, was: any)
 	local m = Marks.read(text)
 	if m then
-		Marks.away[player] = { key = m.key, s = m.s, m = m.m, g = m.g, mill = nil }
+		Marks.away[player] = if was and was.key == m.key then was else { key = m.key, s = m.s, m = m.m, g = m.g, mill = nil }
 	end
 end
 ---------------------------------------------------------------------------
@@ -929,7 +957,7 @@ function Mount.update(dt: number)
 	for player, one in all do
 		if not player.Parent and not Env.test then
 			part(one)
-		elseif one.body.base then
+		elseif one.body.base and (one.seen or one.owed == 0) then -- за спиной тело переставляется вместе с позой
 			local at = one.at
 			if one.phase == "ride" and not one.root.Anchored then -- тело ставится туда, где корень стоит в этом кадре
 				at += one.root.Position - one.from.Position
@@ -942,12 +970,13 @@ function Mount.update(dt: number)
 			Kit.place(s.body, s.body.base :: CFrame)
 		end
 	end
+	local was = table.clone(Marks.away)
 	table.clear(Marks.away)
 	for _, s in strays do
-		hide(s.player, s.text)
+		hide(s.player, s.text, was[s.player])
 	end
 	for player, one in all do
-		hide(player, one.text or "")
+		hide(player, one.text or "", was[player])
 	end
 	invite(dt)
 	-- Камера выше и чуть дальше, без качки.
