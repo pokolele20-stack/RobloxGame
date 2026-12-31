@@ -3419,7 +3419,7 @@ local function pair()
 		together("смена мест")
 		local top = server.require(RS.Shared.Hills).list[1]
 		local RunsS, PV = server.require(G.Runs), C.mod("PairView")
-		local function button() local o = on("Swap", "Swap") return if o and o.Parent.Visible then o else nil end
+		local function button() local o = on("Swap", "Swap") return if o and o.Parent.Visible and o.AbsoluteSize.X > 40 then o else nil end -- первый кадр кнопка растёт из точки
 		check("смена мест: на ровном месте кнопки нет", not button())
 		bend(function(s) s.d, s.lead, s.ghost, s.wild, s.giant, s.chunks = top.from + 5, 100, 1e9, nil, nil, {} s.foe, s.foeAt, s.giantNext, s.wildNext = nil, nil, 0, 1e6 end) -- звери и глыбы случайны, у горки им не место
 		tap("смена мест: позвать", till(button), function() return heard("Pair.Swap") ~= nil and find(L.t("swap_wait"), C.gui.Swap) end, 2)
