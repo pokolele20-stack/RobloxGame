@@ -32,11 +32,11 @@ local function back(u: number): number
 end
 
 export type Bit = { p: BasePart, full: Vector3, i: number, pane: boolean, hue: Color3, clear: number, show: number, tint: number, k: number }
-export type Dome = { bits: { Bit }, root: Instance, stage: boolean, age: number?, left: number, over: { t: number, how: string }?, hit: number, turn: { number }, from: CFrame?, last: CFrame, ticks: number, quiet: boolean, size: number, blast: (Dome) -> (), update: (Dome, number, number, CFrame, CFrame?) -> (), close: (Dome, string) -> (), hide: (Dome) -> (), destroy: (Dome) -> () }
+export type Dome = { bits: { Bit }, holds: { Instance }, root: Instance, stage: boolean, age: number?, left: number, over: { t: number, how: string }?, hit: number, turn: { number }, from: CFrame?, last: CFrame, ticks: number, quiet: boolean, size: number, blast: (Dome) -> (), update: (Dome, number, number, CFrame, CFrame?) -> (), close: (Dome, string) -> (), hide: (Dome) -> (), destroy: (Dome) -> () }
 
 -- root: куда класть части. stage: окно набора, там части двигает само окно. size: во сколько раз больше обычного.
 function Dome.new(root: Instance, stage: boolean?, size: number?): Dome
-	local self: any = setmetatable({ bits = {}, root = root, stage = stage == true, age = nil, left = 0, over = nil, hit = 9, turn = table.create(RIBS, LOW), from = nil, last = CFrame.identity, ticks = 0, quiet = stage == true, size = size or 1 }, Dome)
+	local self: any = setmetatable({ bits = {}, holds = {}, root = root, stage = stage == true, age = nil, left = 0, over = nil, hit = 9, turn = table.create(RIBS, LOW), from = nil, last = CFrame.identity, ticks = 0, quiet = stage == true, size = size or 1 }, Dome)
 	return self
 end
 
@@ -45,6 +45,7 @@ local function build(self: any)
 	for _, kind in { "rib", "pane" } do
 		local pane = kind == "pane"
 		local model = Rig.static(`dome_{kind}`, nil, CFrame.identity, nil, self.root)
+		table.insert(self.holds, model)
 		local first: BasePart = model:FindFirstChildWhichIsA("MeshPart") or model:FindFirstChildWhichIsA("BasePart") :: BasePart
 		for i = 1, if pane then RIBS - 1 else RIBS do
 			local p: any = first:Clone()
@@ -55,12 +56,12 @@ local function build(self: any)
 			if p:IsA("MeshPart") then
 				p.TextureID = ""
 			end
-			p.Name, p.Material, p.CastShadow, p.Color, p.Transparency = "Dome", Enum.Material.SmoothPlastic, false, hue, 1
+			p.Material, p.CastShadow, p.Color, p.Transparency = Enum.Material.SmoothPlastic, false, hue, 1
 			p.CFrame = AWAY
-			p.Parent = self.root
+			p.Parent = model
 			table.insert(self.bits, { p = p, full = first.Size, i = i, pane = pane, hue = hue, clear = if pane then 0.8 elseif i > 4 then 0.45 else 0.12, show = 1, tint = 0, k = 1 })
 		end
-		model:Destroy()
+		first:Destroy()
 	end
 end
 
@@ -233,9 +234,10 @@ function Dome.hide(self: any)
 end
 
 function Dome.destroy(self: any)
-	for _, b in self.bits do
-		b.p:Destroy()
+	for _, hold in self.holds do
+		hold:Destroy()
 	end
+	table.clear(self.holds)
 	table.clear(self.bits)
 	self.age, self.over = nil, nil
 end
