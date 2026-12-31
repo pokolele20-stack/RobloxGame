@@ -13,7 +13,7 @@ local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
 local Beast: any = {
-	height = 12.2, run = 32, soak = 0.65, nose = 10.2, zoom = 25, bounce = 10, start = 0.7, bow = 0.45, hop = 0.35, spring = 0.63, room = 24, rear = 1.15, turn = 0.72, touch = 0.1, print = 1.05, fidget = true, bye = true,
+	height = 12.2, run = 32, soak = 0.65, nose = 10.2, zoom = 25, bounce = 10, start = 0.7, bow = 0.45, hop = 0.35, spring = 0.63, room = 24, rear = 1.15, turn = 0.72, touch = 0.1, print = 1.05, fidget = true, close = 0.74, bye = true,
 	from = CF(17, 0, -15) * A(0, pi / 2, 0),
 	seat = V3(0, 9.5, 1.3), grip = { V3(1.02, 10.6, 0.32) }, wide = 2.7, hang = V3(1.95, -1.05, -0.05),
 	pad = { { -0.3, 9.97, 0.66, 1.00 }, { 0, 9.48, 0.70, 1.00 }, { 0.3, 9.97, 0.66, 1.00 }, { -0.14, 9.52, 1.00, 0.00 }, { 0.36, 9.47, 1.13, 0.00 }, { -0.45, 9.38, 1.34, 0.00 }, { -0.3, 9.32, 0.95, 1.00 }, { 0, 9.42, 0.95, 1.00 }, { 0.3, 9.32, 0.95, 1.00 }, { -0.3, 9.56, 1.20, 0.00 }, { 0, 9.76, 1.20, 0.00 }, { 0.3, 9.65, 1.20, 0.00 } },
@@ -101,12 +101,13 @@ end
 -- Разогнался: на каждый удар туша оседает и валится вбок, голова кивает следом, хобот поджат и догоняет, уши парусом.
 function P.amble(o: Kit.Pose, p: number, i: Kit.Info)
 	local hit, late = thump(p, 0.03), thump(p, 0.13)
-	o.y = -0.24 - 0.62 * hit
-	o.x, o.roll = -0.42 * wave(p, 0.26), 0.13 * wave(p, 0.26)
-	o.pitch, o.arch = -0.03 + 0.065 * wave(p, 0.3, 2), 0.03 + 0.07 * wave(p, 0.5, 2)
+	o.y = 0.02 - 1.15 * hit
+	o.x, o.roll = -0.5 * wave(p, 0.26), 0.17 * wave(p, 0.26)
+	o.pitch, o.arch = -0.03 + 0.1 * wave(p, 0.3, 2), 0.03 + 0.11 * wave(p, 0.55, 2) -- круп ныряет, грудь догоняет: волна по шерсти
 	o.bend, o.z = 0.09 * wave(p, 0.05), -0.18 * wave(p, 0.4, 2)
-	o.twist = 0.06 * wave(p, 0.4)
-	o.neck, o.nose = 0.14 - 0.26 * late, 0.07 - 0.17 * thump(p, 0.21)
+	o.twist = 0.13 * wave(p, 0.42)
+	o.swell = 0.07 * thump(p, 0.2)
+	o.neck, o.nose = 0.16 - 0.34 * late, 0.08 - 0.22 * thump(p, 0.21)
 	o.look, o.tilt = -0.07 * wave(p, 0.3), -0.13 * wave(p, 0.4)
 	ears(o, 0.35 + 0.75 * thump(p, 0.24), 0)
 	trunk(o, 0.6 - 0.3 * thump(p, 0.24), 0.32 - 0.26 * thump(p, 0.32), 0.36 - 0.26 * thump(p, 0.4), 0.35, 1.2, TAU * (p + 0.1))
@@ -159,38 +160,39 @@ function P.lie(o: Kit.Pose, p: number, i: Kit.Info)
 	trunk(o, 0.35, 0.1, 0.1, 0.2, 0.4, i.t)
 end
 
--- Трюк, 7,4 с: втягивает снег, три вздутия идут по хоботу снизу вверх; закинул хобот, замер, окатил обоих фонтаном. Стоят в снегу. Отряхивается всем телом, хлопает ушами и трубит. own.trick от 0 до 1.
-local LONG = 7.4
-local GULP, HOLD, BLOW, STILL, SHED, GLAD = { 0.75, 1.15, 1.55 }, 2.35, 2.75, 3.95, 4.55, 5.75
+-- Трюк, 5 с: хоботом сбоку, где его видит игрок, втягивает снег, три вздутия идут по хоботу снизу вверх; закинул хобот, залп столбом выше ушей окатил обоих. Стоят в снегу. Отряхивается всем телом, хлопает ушами и трубит. own.trick от 0 до 1.
+local LONG = 5
+local GULP, HOLD, BLOW, STOP, SHED, GLAD = { 0.4, 0.62, 0.84 }, 1.4, 1.62, 2.65, 2.95, 3.65
 function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local t = (i.own.trick or 0) * LONG
 	rest(o, p, i)
-	local dip = hill(t, 0.1, 0.65, 1.95, 2.3)
-	local suck = hill(t, 0.9, 2.2, BLOW, BLOW + 0.9)
-	local swing = keys({ { 1.95, 0 }, { 2.42, 1.12 }, { BLOW - 0.04, 0.92 }, { BLOW + 0.12, 1.1 }, { 3.85, 1 }, { 4.35, 0.25 }, { SHED + 0.2, 0 } }, t)
+	local dip = hill(t, 0.02, 0.34, 1.04, 1.32)
+	local suck = hill(t, 0.4, 1.15, BLOW, BLOW + 0.7)
+	local swing = keys({ { 1.05, 0 }, { 1.42, 1.12 }, { BLOW - 0.04, 0.92 }, { BLOW + 0.12, 1.1 }, { STOP - 0.1, 1 }, { STOP + 0.25, 0.25 }, { SHED + 0.2, 0 } }, t)
 	local hold = hill(t, HOLD, HOLD + 0.1, BLOW - 0.05, BLOW + 0.03)
-	local blow = hill(t, BLOW, BLOW + 0.1, 3.7, 3.95)
-	local shake = hill(t, SHED, SHED + 0.18, GLAD - 0.35, GLAD)
-	local glad = hill(t, GLAD - 0.1, GLAD + 0.2, 7, LONG)
+	local blow = hill(t, BLOW, BLOW + 0.1, STOP - 0.2, STOP)
+	local shake = hill(t, SHED, SHED + 0.14, GLAD - 0.2, GLAD + 0.05)
+	local glad = hill(t, GLAD - 0.1, GLAD + 0.15, LONG - 0.35, LONG)
 	local calm = 1 - max(dip, math.min(1, max(0, swing)), shake, glad)
 	local gulp = 0
 	for _, from in GULP do
-		gulp += hill(t, from - 0.1, from, from + 0.06, from + 0.3)
+		gulp += hill(t, from - 0.08, from, from + 0.04, from + 0.2)
 	end
 	o.x, o.roll = o.x * calm, o.roll * calm
 	o.y += -0.55 * dip + 0.12 * gulp + 0.12 * hold - 0.3 * hill(t, BLOW, BLOW + 0.08, BLOW + 0.1, BLOW + 0.4)
 	o.pitch += -0.06 * dip + 0.03 * gulp - 0.05 * hold + 0.1 * blow
 	o.swell = 0.2 * suck
 	o.neck, o.nose = o.neck * calm - 0.24 * dip + 0.06 * gulp + 0.12 * max(0, swing), -0.24 * dip + 0.05 * gulp - 0.12 * hold + 0.1 * blow + 0.02 * (blow + hold) * sin(t * 42)
+	local way = i.own.view or 1 -- с какого бока камера: хобот загребает там
 	local sweep = blow * sin((t - BLOW) * 6.2)
-	o.look, o.tilt = o.look * calm + 0.24 * sweep, 0.1 * sweep
-	o.Trunk1 = V3(-0.05 * dip + 1.75 * swing + 0.1 * gulp, 0, 0.26 * sweep)
-	o.Trunk2 = V3(0.12 * dip + 0.75 * swing - 0.1 * gulp, 0, 0.3 * blow * sin((t - BLOW) * 6.2 - 0.5))
+	o.look, o.tilt = o.look * calm + 0.24 * sweep - 0.42 * way * dip, 0.1 * sweep - 0.1 * way * dip
+	o.Trunk1 = V3(-0.05 * dip + 1.75 * swing + 0.1 * gulp, 0, 0.26 * sweep + 0.55 * way * dip)
+	o.Trunk2 = V3(0.12 * dip + 0.75 * swing - 0.1 * gulp, 0, 0.3 * blow * sin((t - BLOW) * 6.2 - 0.5) + 0.35 * way * dip)
 	o.Trunk3 = V3(-0.1 * dip + 0.3 * swing + 0.12 * gulp, 0, 0.3 * blow * sin((t - BLOW) * 6.2 - 1))
 	o.Trunk4 = V3(-0.9 * dip - 0.75 * swing + 0.35 * hold + 0.45 * blow + 0.08 * blow * sin(t * 42), 0, 0.35 * blow * sin((t - BLOW) * 6.2 - 1.5))
 	ears(o, 0.2 * dip + 0.25 * gulp + 0.9 * hold + 0.3 * blow, 0)
 	-- Отряхивается: рывок идёт от головы к хвосту, хобот и уши летят вслед.
-	local q = (t - SHED) * TAU * 2.9
+	local q = (t - SHED) * TAU * 3.3
 	if shake > 0 then
 		o.tilt += 0.34 * shake * sin(q)
 		o.look += 0.14 * shake * sin(q + 0.5)
@@ -232,15 +234,21 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 end
 Beast.trick = { long = LONG, sound = (GLAD + 0.15) / LONG, event = "big" }
 
+local KICK: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("C6DBF1"), size = 1, life = 0.75, speed = 21, spread = 34, gravity = 62 }
 -- Тяжёлый: снег подскакивает от каждого шага, под ногой глухо бухает.
 function Beast.footfall(b: Kit.Body, _: string, at: Vector3, _: number, tools: any)
 	local fast = math.clamp(b.info.speed / b.look.run, 0, 1)
 	tools.puff(at + V3(0, 0.2, 0), 0.4 + 0.6 * fast)
+	if fast > 0.3 then -- комья из-под ноги, назад и вверх
+		Fx.burst(CF(at + V3(0, 0.3, 0)) * (b.base :: CFrame).Rotation * A(0.6, 0, 0), 4 + math.floor(8 * fast), KICK)
+	end
 	Kit.hit(b, 1.5 + 3 * fast)
 	tools.hear(at, "land", 0.6, 0.1 + 0.25 * fast)
 end
 local SUCK: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("D5E8F8"), size = 0.6, life = 0.35, speed = 5, spread = 70, gravity = -20 }
 local JET: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("CFE4F7"), size = 3.6, life = 1.5, speed = 30, smoke = true, spread = 15, gravity = 42 }
+local POST: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("D5E8F8"), size = 3.2, life = 1.2, speed = 38, smoke = true, spread = 7, gravity = 55 }
+local HIGH: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("BBD6F0"), size = 1.1, life = 1.4, speed = 41, spread = 9, gravity = 55 }
 local BITS: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("BBD6F0"), size = 1, life = 1.6, speed = 33, spread = 18, gravity = 48 }
 local FALL: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("D5E8F8"), size = 1.1, life = 0.45, speed = 12, spread = 26, gravity = 40 }
 local SPLASH: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("DDF1FF"), size = 2.2, life = 0.6, speed = 8, smoke = true, spread = 80, gravity = 14 }
@@ -262,12 +270,12 @@ function Beast.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number,
 	if u < 0.03 then
 		list.lit = 0
 	end
-	local shake = hill(t, SHED, SHED + 0.18, GLAD - 0.35, GLAD)
-	local glad = hill(t, GLAD - 0.1, GLAD + 0.2, 7, LONG)
-	local q = (t - SHED) * TAU * 2.9
+	local shake = hill(t, SHED, SHED + 0.14, GLAD - 0.2, GLAD + 0.05)
+	local glad = hill(t, GLAD - 0.1, GLAD + 0.15, LONG - 0.35, LONG)
+	local q = (t - SHED) * TAU * 3.3
 	-- Вздутия идут по хоботу от кончика к голове.
 	for k, from in GULP do
-		local w = (t - from) / 0.72
+		local w = (t - from) / 0.5
 		local key = "gulp" .. k
 		if w > 0 and w < 1 then
 			local a = w * (#LINE - 1)
@@ -284,12 +292,12 @@ function Beast.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number,
 		end
 	end
 	-- События: втягивает; фонтан залпами; шлепки снега; снег слетает; топает.
-	local n = if t < 0.7 then 0 elseif t < 2 then 1 + math.floor((t - 0.7) / 0.13) elseif t < BLOW then 11 elseif t < 3.8 then 12 + math.floor((t - BLOW) / 0.075) elseif t < SHED then 28 elseif t < GLAD - 0.2 then 29 + math.floor((t - SHED) / 0.11) elseif t < GLAD + 0.1 then 50 else 51 + math.floor((t - GLAD - 0.1) * 3)
+	local n = if t < 0.35 then 0 elseif t < 1.1 then 1 + math.floor((t - 0.35) / 0.075) elseif t < BLOW then 11 elseif t < STOP - 0.1 then 12 + math.floor((t - BLOW) / 0.06) elseif t < SHED then 28 elseif t < GLAD - 0.1 then 29 + math.floor((t - SHED) / 0.06) elseif t < GLAD + 0.1 then 50 else 51 + math.floor((t - GLAD - 0.1) * 3)
 	if n > list.lit then
 		list.lit = n
 		local at = base * tip(b)
 		if n < 11 then
-			Fx.burst(CF(V3(at.X, base.Y + 0.2, at.Z)), 6, SUCK)
+			Fx.burst(CF(V3(at.X, base.Y + 0.2, at.Z)), 12, SUCK)
 			if n % 3 == 1 then
 				tools.hear(at.Position, "snow_shake", 1.7, 0.5)
 			end
@@ -297,20 +305,23 @@ function Beast.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number,
 			local root = base * Kit.bone(b, "Trunk4").Position
 			local out = (at.Position - root).Unit
 			local jet = CFrame.fromMatrix(at.Position, at.RightVector, out, at.RightVector:Cross(out)) -- струя вдоль конца хобота
-			Fx.burst(jet, 7, JET)
-			Fx.burst(jet, 12, BITS)
+			Fx.burst(jet, 9, JET)
+			Fx.burst(jet, 16, BITS)
+			local up = CF(at.Position) * A(0.12 * sin(n * 2.1), 0, 0.12 * cos(n * 3.3)) -- столб выше ушей
+			Fx.burst(up, 12, POST)
+			Fx.burst(up, 16, HIGH)
 			local seat = base * CF(Kit.seat(b).Position + V3(0, 4.5, 0)) -- и обрушивается сверху на седока и спину
 			if n > 14 then
-				Fx.burst(seat * A(pi, 0, 0), 9, FALL)
-				Fx.burst(seat * CF(0, -3.4, 0), 3, SPLASH)
-				Fx.burst(base * CF(0, 11.5 * b.s, 2.5 * b.s) * A(pi, 0, 0), 6, FALL)
+				Fx.burst(seat * A(pi, 0, 0), 18, FALL)
+				Fx.burst(seat * CF(0, -3.4, 0), 7, SPLASH)
+				Fx.burst(base * CF(0, 11.5 * b.s, 2.5 * b.s) * A(pi, 0, 0), 14, FALL)
 			end
 			if n % 4 == 0 then
 				tools.hear(at.Position, "snow_out", 1.15, 0.7)
 			end
 		elseif n >= 29 and n < 50 then
 			local side = if n % 2 == 0 then 1 else -1
-			for _, key in { "cap", "left", "right", "brow", "hump", "hump2" } do
+			for _, key in { "cap", "peak", "left", "right", "brow", "hump", "hump2" } do
 				local lump = one.props[key]
 				if lump and shake > 0.3 then
 					Fx.burst(CF(lump.Position) * A(0, 0, -side * 1.1), 3, OFF)
@@ -327,13 +338,13 @@ function Beast.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number,
 		end
 	end
 	-- Седок: косится, что тот задумал; хобот завис над ним, он отшатнулся и закрылся; окатило, вжал голову; сидит в снегу, опускает руки, глядит в сторону; отряхивание мотает его; смеётся и хлопает мамонта.
-	local peek, fear, hide = hill(t, 0.4, 0.8, 1.9, 2.2), hill(t, 2.1, 2.4, BLOW - 0.05, BLOW + 0.1), hill(t, BLOW - 0.12, BLOW + 0.1, 3.75, 4.1)
-	local numb, laugh = hill(t, 3.85, 4.15, SHED, SHED + 0.15), hill(t, GLAD - 0.05, GLAD + 0.25, 6.9, LONG)
+	local peek, fear, hide = hill(t, 0.2, 0.45, 1, 1.25), hill(t, 1.15, 1.4, BLOW - 0.05, BLOW + 0.1), hill(t, BLOW - 0.12, BLOW + 0.1, STOP - 0.15, STOP + 0.1)
+	local numb, laugh = hill(t, STOP - 0.05, STOP + 0.15, SHED + 0.05, SHED + 0.2), hill(t, GLAD - 0.05, GLAD + 0.2, LONG - 0.4, LONG)
 	local shiver, ha = sin(t * 37), abs(sin((t - GLAD) * 9.5))
 	s.hip += V3(0, 0.05 * laugh * ha, 0)
 	s.lean += V3(0, 0, 0.17 * shake * sin(q - 1.4))
 	s.back += V3(0.25 * peek - 0.22 * fear + 0.5 * hide + 0.12 * numb + 0.15 * shake - 0.14 * laugh + 0.1 * laugh * ha, 0.3 * peek - 0.12 * hide, 0.16 * peek + 0.015 * numb * shiver - 0.34 * shake * sin(q - 2.1))
-	s.look += V3(0.3 * peek + 0.75 * numb * sin((t - 3.95) * 5) + 0.25 * shake * sin(q - 2.7), -0.3 * peek + 0.6 * fear - 0.45 * hide + 0.05 * numb + 0.3 * laugh, 0.03 * numb * shiver + 0.35 * shake * sin(q - 2.9))
+	s.look += V3(0.3 * peek + 0.75 * numb * sin((t - STOP) * 7) + 0.25 * shake * sin(q - 2.7), -0.3 * peek + 0.6 * fear - 0.45 * hide + 0.05 * numb + 0.3 * laugh, 0.03 * numb * shiver + 0.35 * shake * sin(q - 2.9))
 	s.lf += V3(0.2 * shake * (1 + sin(q - 2)), 0.12 * shake * (1 + sin(q - 2)), 0)
 	s.rf += V3(0.2 * shake * (1 - sin(q - 2)), 0.12 * shake * (1 - sin(q - 2)), 0)
 	local up = max(fear, hide)
@@ -345,15 +356,15 @@ end
 
 -- Снег лежит на голове и плечах седока, на темени и горбу мамонта; стряхивается по кускам. { имя, с какой секунды, до какой, размер, место }.
 local HEAP: { any } = {
-	{ "brow", 3.1, 4.95, V3(1.7, 0.9, 1.5), V3(-0.55, 11.2, -4.3) }, { "brow2", 3.2, 5.1, V3(1.5, 0.8, 1.4), V3(0.7, 11, -4.5) },
-	{ "hump", 3.05, 5.3, V3(2.6, 1.2, 2.2), V3(0.35, 9.2, 2.6) }, { "hump2", 3.15, 5.2, V3(2, 1, 1.8), V3(-1, 9, 2.2) }, { "hump3", 3.25, 5.05, V3(1.7, 0.9, 1.7), V3(0.2, 8.7, 3.8) },
+	{ "brow", 1.95, 3.2, V3(1.7, 0.9, 1.5), V3(-0.55, 11.2, -4.3) }, { "brow2", 2.05, 3.3, V3(1.5, 0.8, 1.4), V3(0.7, 11, -4.5) },
+	{ "hump", 1.9, 3.5, V3(2.6, 1.2, 2.2), V3(0.35, 9.2, 2.6) }, { "hump2", 2, 3.4, V3(2, 1, 1.8), V3(-1, 9, 2.2) }, { "hump3", 2.1, 3.3, V3(1.7, 0.9, 1.7), V3(0.2, 8.7, 3.8) },
 }
-local CLODS, FALLS = 20, 0.6 -- комьев в воздухе и сколько летит каждый
+local CLODS, FALLS = 44, 0.85 -- комьев в воздухе и сколько летит каждый
 function Beast.wear(one: any, u: number, tools: any)
 	local t, b, man, k = u * LONG, one.body, one.doll.man, one.doll.k
 	local base: CFrame = one.at
 	local function lump(key: string, from: number, off: number, size: Vector3, at: CFrame)
-		local w = ease((t - from) / 0.55) * (1 - ease((t - off) / 0.16))
+		local w = ease((t - from) / 0.45) * (1 - ease((t - off) / 0.16))
 		if w > 0.02 then
 			tools.prop(one, key, size * (0.3 + 0.7 * w), at * CF(0, -0.4 * (1 - w) * size.Y, 0), WHITE)
 		else
@@ -363,9 +374,10 @@ function Beast.wear(one: any, u: number, tools: any)
 	local head, chest = one.char:FindFirstChild("Head") :: BasePart?, (one.char:FindFirstChild("UpperTorso") or one.char:FindFirstChild("Torso")) :: BasePart?
 	if head and chest then
 		local wide, high = chest.Size.X * 0.62, chest.Size.Y * 0.46
-		lump("cap", 3, 5.15, V3(1.45, 0.95, 1.4) * k, man.head * CF(0, head.Size.Y * 0.52, 0))
-		lump("left", 3.15, 4.85, V3(1.3, 0.8, 1.35) * k, man.chest * CF(-wide, high, 0))
-		lump("right", 3.2, 5, V3(1.35, 0.85, 1.3) * k, man.chest * CF(wide, high, 0.1))
+		lump("cap", 1.85, 3.45, V3(1.75, 1.15, 1.7) * k, man.head * CF(0, head.Size.Y * 0.55, 0)) -- шапка снега
+		lump("peak", 2.15, 3.3, V3(1.15, 1.05, 1.1) * k, man.head * CF(0.08, head.Size.Y * 0.55 + 0.62 * k, 0.05))
+		lump("left", 1.95, 3.25, V3(1.45, 0.95, 1.45) * k, man.chest * CF(-wide, high, 0))
+		lump("right", 2, 3.35, V3(1.5, 1, 1.4) * k, man.chest * CF(wide, high, 0.1))
 	end
 	for _, h in HEAP do
 		local at = if h[5].Z < 0 then Kit.bone(b, "Head") * CF(h[5] * b.s - b.homes.Head) else b.body * CF(h[5] * b.s)
@@ -374,11 +386,11 @@ function Beast.wear(one: any, u: number, tools: any)
 	-- Комья фонтана: из хобота дугой вверх и на седока, на спину, мимо боков.
 	local mouth = tip(b).Position
 	for n = 1, CLODS do
-		local key, w = "clod" .. n, (t - BLOW - n * 0.047) / FALLS
+		local key, w = "clod" .. n, (t - BLOW - n * 0.021) / FALLS
 		if w > 0 and w < 1 then
 			local a, r = n * 2.4, (n * 0.37) % 1
-			local to = b.body * (V3((0.6 + 2.6 * r) * sin(a), 10.6 - 1.6 * r, 1.2 + (0.4 + 2.4 * r) * cos(a)) * b.s)
-			local at = mouth:Lerp(to, w) + V3(0, (3 + 1.6 * r) * 4 * w * (1 - w), 0)
+			local to = b.body * (V3((0.6 + 3.4 * r) * sin(a), 10.6 - 1.6 * r, 1.2 + (0.4 + 2.4 * r) * cos(a)) * b.s)
+			local at = mouth:Lerp(to, w) + V3(0, (4.5 + 5 * r) * 4 * w * (1 - w), 0)
 			local size = (0.75 + 0.75 * r) * math.min(1, 0.4 + 3 * w)
 			tools.prop(one, key, V3(size, size, size), base * CF(at) * A(a + w * 7, a, 0), WHITE)
 		else

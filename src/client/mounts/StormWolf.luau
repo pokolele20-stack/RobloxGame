@@ -24,7 +24,7 @@ local function tail(o: Kit.Pose, root: number, tip: number, fan: number, sway: n
 end
 
 local Wolf: any = {
-	height = 8.2, run = 40, fidget = true, bye = true, nose = 4.6, zoom = 17, bounce = 17, start = 0.72,
+	height = 8.2, run = 40, fidget = true, close = 0.7, bye = true, nose = 4.6, zoom = 17, bounce = 17, start = 0.72,
 	seat = V3(0, 5.74, 0.78), grip = { V3(0.55, 6.62, -1.02), V3(0.42, 6.53, -0.62) }, reins = true, wide = 1.25, hang = V3(1.62, -1.8, -0.1),
 	pad = { { 0, 6.81, -0.88, 1 }, { -0.3, 6.53, -0.58, 1 }, { 0, 6.65, -0.58, 1 }, { 0.3, 6.53, -0.58, 1 }, { -0.3, 6.39, -0.28, 1 }, { 0, 6.47, -0.28, 1 }, { 0.3, 6.39, -0.28, 1 }, { -0.3, 6.22, 0.02, 1 }, { 0, 6.22, 0.02, 1 }, { 0.3, 6.22, 0.02, 1 }, { -0.3, 6.01, 0.32, 1 }, { 0, 5.97, 0.32, 1 }, { 0.3, 6.01, 0.32, 1 }, { -0.3, 5.76, 0.62, 0.7 }, { 0, 5.71, 0.62, 0.7 }, { 0.3, 5.76, 0.62, 0.7 }, { -0.3, 5.72, 0.92, 0.29 }, { 0, 5.8, 0.92, 0.33 }, { 0.3, 5.72, 0.92, 0.27 }, { -0.3, 5.68, 1.22, 0.15 }, { 0, 5.75, 1.22, 0.18 }, { 0.3, 5.68, 1.22, 0.14 }, { 0, 5.71, 1.52, 0.06 }, { 0, 5.72, 1.82, 0.03 } },
 	thigh = { { "LegB", 0.73, 5.41, 1.89, 0.36 }, { "LegB", 1.02, 5.33, 2.09, 0.66 }, { "LegB", 0.82, 5.17, 1.6, 0.43 }, { "LegB", 1.22, 2.84, 1.22, 0.65, true }, { "LegB", 1.26, 2.64, 1.34, 0.63, true } },
@@ -168,10 +168,17 @@ function P.lie(o: Kit.Pose, _: number, i: Kit.Info)
 	tail(o, 0.62, 0.85, 0.08, 0.4, i.t * 1.6)
 end
 
--- Трюк на шесть секунд. Садится на зад, набирает воздух, воет дважды, хвосты раскрываются по одному, потом встаёт и отряхивается. own.trick от 0 до 1.
-local LONG = 6.75
-local function at(second: number): number
-	return second / LONG
+-- Трюк. Садится на зад, набирает воздух, воет дважды, хвосты раскрываются по одному, потом встаёт и отряхивается. own.trick от 0 до 1.
+local LONG = 5.8
+-- Записан он на 6,75 с, а показывается быстрее там, где волк садится, набирает воздух и встаёт. { секунда на экране, секунда записи }
+local PACE = { { 0, 0 }, { 0.8, 1.4 }, { 1.95, 2.55 }, { 2.4, 3.2 }, { 3.85, 4.65 }, { 4.35, 5.3 }, { LONG, 6.75 } }
+local function script(t: number): number
+	local n = 1
+	while n < #PACE - 1 and t > PACE[n + 1][1] do
+		n += 1
+	end
+	local a, b = PACE[n], PACE[n + 1]
+	return a[2] + (b[2] - a[2]) * (t - a[1]) / (b[1] - a[1])
 end
 local CRY = { { 1.45, 2.75 }, { 3.35, 4.75 } } -- два воя, между ними опускает голову и набирает воздух; второй выше
 local OPEN: { [string]: number } = { TailA = 1.6, TailBL = 1.78, TailBR = 1.92, TailCL = 2.1, TailCR = 2.24 }
@@ -183,9 +190,10 @@ local function voices(t: number): (number, number, number) -- первый во�
 	return hill(t, CRY[1][1], CRY[1][1] + 0.34, CRY[1][2] - 0.25, CRY[1][2] + 0.1), hill(t, 2.7, 3.02, 3.14, 3.42), hill(t, CRY[2][1] - 0.06, CRY[2][1] + 0.26, CRY[2][2] - 0.3, CRY[2][2] + 0.12)
 end
 function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
-	local t = (i.own.trick or 0) * LONG
+	local t = script((i.own.trick or 0) * LONG)
 	rest(o, p, i)
 	local sit = hill(t, 0.05, 0.8, 4.75, 5.3)
+	i.own.soar = -1.7 * sit -- сидит низко: камера опускается вместе с ним
 	local first, gulp, second = voices(t)
 	local draw = hill(t, 0.7, 1.28, 1.34, 1.6) + 1.15 * gulp
 	local cry = max(first, second)
@@ -240,7 +248,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 		end
 	end
 end
-Wolf.trick = { long = LONG, sound = at(CRY[1][1]), event = "big" }
+Wolf.trick = { long = LONG, sound = 0.85 / LONG, event = "big" }
 
 -- Огни по знакам-молниям: { кость, место в мерках модели }, от крупа к голове.
 local BOLT = { { "LegBL1", V3(-1.6, 4, 2.4) }, { "LegBR1", V3(1.6, 4, 2.4) }, { "Body", V3(0, 6, 1.9) }, { "Chest", V3(-1.4, 5.6, -0.6) }, { "Chest", V3(1.4, 5.6, -0.6) }, { "Head", V3(0, 8.5, -3.2) } }
@@ -249,7 +257,7 @@ local DUST: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex(
 local WHITE = Color3.fromHex("F2FFFF")
 -- Что делает седок и что видно вокруг.
 function Wolf.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number, tools: any)
-	local t, b = u * LONG, one.body
+	local t, b = script(u * LONG), one.body
 	local base: CFrame = one.at
 	local rock = hill(t, 0.05, 0.5, 0.7, 1.1)
 	local first, gulp, second = voices(t - 0.1)
@@ -375,8 +383,21 @@ end
 -- Сход на ту же сторону: наклон, нога назад через круп, соскользнул по боку, присел, выпрямился, похлопал.
 Wolf.leave = { long = 1.15, off = 0.35, feet = 0.65, pose = function(one: any, t: number): (string?, number)
 	one.body.own.glance = one.side * -0.6 * hill(t, 0.3, 0.7, 5, 6)
+	one.body.own.fold = 1 -- хвосты сложены и опущены: с телефона они закрывали бы половину экрана
 	return "lie", 0.4
 end }
+function Wolf.finish(o: any, b: Kit.Body, dt: number)
+	local own = b.own
+	if not own.fold then
+		return
+	end
+	own.folded = (own.folded or 0) + (1 - (own.folded or 0)) * (1 - math.exp(-dt * 7))
+	for name, side in TAILS do
+		local wag = 0.06 * sin(b.t * 2.2 - abs(side))
+		local root: Vector3, tip: Vector3 = o[name] or Vector3.zero, o[name .. "2"] or Vector3.zero
+		o[name], o[name .. "2"] = root:Lerp(V3(1.15, side * 0.42 + wag, 0), own.folded), tip:Lerp(V3(0.35, side * 0.2 + wag, 0), own.folded)
+	end
+end
 function Wolf.slide(one: any, t: number): (Stance.Spec, any)
 	local b, k = one.body, one.doll.k
 	local q = Kit.seat(b)
