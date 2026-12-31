@@ -33,6 +33,10 @@ local function poster(ctx: any, pack: any, data: any, x: number, y: number, w: n
 	end)
 	local name = L.name(pack)
 	Ui.title(f, name, UDim2.fromOffset(left, 22), Ui.fitpx(name, room, 58, true))
+	if pack.key == "DomePack" then
+		local _, wave = Deal.only(f, UDim2.fromOffset(11 + left * 0.5, 44), left - 40, -3)
+		ctx.wave(wave)
+	end
 	local boost = Goods.boost(data, pack)
 	if boost.times >= 1.05 then
 		local text = "×" .. L.dec(boost.times, if boost.times < 10 then 1 else 0) .. " " .. L.t("pack_short")

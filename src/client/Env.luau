@@ -26,4 +26,5 @@ function Env.safe<A...>(fn: (A...) -> (), ...: A...)
 	end
 end
 Env.film = false -- камеру держит сцена у шара
+Env.stage = false -- камера улетела к моржу (PostNote): места лагеря живут, хотя кнопок нет
 return Env

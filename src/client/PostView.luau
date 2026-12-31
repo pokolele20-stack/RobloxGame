@@ -54,6 +54,8 @@ local awake, met, idle, joys = false, {} :: { [Player]: boolean }, 5, 0
 local eye = { who = nil :: Player?, till = 0 }
 local giving: number? = nil -- секунда сервера, с которой идёт вручение
 local fetch = false -- за следующим яйцом
+local film = nil :: Vector3? -- отсюда на него смотрит камера «Ивент начался» (PostNote)
+local hail = false
 
 local function left(): number?
 	return Workspace:GetAttribute("PostLeft") :: number?
@@ -276,6 +278,15 @@ local function guest(): Place.One?
 end
 -- На кого смотрит: чаще на ближнего, иногда на того, кто бежит мимо.
 local function gaze(p: Postman.Postman, now: number)
+	if film then
+		p.look = film
+		if hail and Postman.free(p) then
+			hail = false
+			Postman.play(p, "greet")
+			idle = 5
+		end
+		return math.huge
+	end
 	local best, far = nil :: Player?, SEEN
 	local others: { Player } = {}
 	local places: { [Player]: Vector3 } = {}
@@ -381,7 +392,7 @@ local function step(dt: number, now: number)
 		p.give = FLOOR:PointToObjectSpace(Rules.SPOT * Man.near(now - m.at)) / p.k
 	end
 	Camp.dim("post", m ~= nil)
-	if m and who and who.player == Env.player then
+	if film or m and who and who.player == Env.player then
 		alone(true)
 	elseif hiding then
 		alone(false)
@@ -391,7 +402,7 @@ local function step(dt: number, now: number)
 	end
 	if not awake then
 		-- Ждёт под снегом, пока его не увидят.
-		if Hud.free() and (Env.camera().CFrame.Position - FLOOR.Position).Magnitude < 105 or Env.test then
+		if film or Hud.free() and (Env.camera().CFrame.Position - FLOOR.Position).Magnitude < 105 or Env.test then
 			awake = true
 		else
 			show(Rules.EGG, p.egg, Postman.EGG * p.k, dt)
@@ -580,7 +591,7 @@ local function window(b: Frame, data: any)
 	end
 	Ui.button(col, text, UDim2.new(0.5, 0, 1, -4), UDim2.fromOffset(side, 72), color, act, { anchor = V2(0.5, 1), px = Ui.fitpx(text, side - 36, 30, true) }).frame.Name = "Act"
 end
-View.window = window
+View.window, View.left, View.live = window, left, false
 
 -- Отметка пришла в заезде: показать, когда вернётся в лагерь. Морж порадуется, когда увидит.
 local notes: { any } = {}
@@ -609,22 +620,11 @@ local function tell()
 	telling = false
 end
 
--- Дорога к моржу: у правого ряда он за спиной. Раз в день, пока есть яйца. Гаснет, когда дошёл, открыл окно или поехал.
+-- Дорога к моржу: у правого ряда он за спиной. Зажигает кнопка «К моржу» (PostNote). Гаснет, когда дошёл, открыл окно или поехал.
 local lead: { on: boolean, done: boolean, t: number } = { on = false, done = false, t = 0 }
 local function road(from: Vector3): (Vector3?, string?)
-	local post, data = State.data and State.data.post, State.data
-	if lead.done or not post then
+	if lead.done or not lead.on then
 		return nil, nil
-	end
-	if not lead.on then
-		if not post.way or post.got > 0 or left() == 0 then
-			lead.done = true
-			return nil, nil
-		elseif data.settings.g_done ~= true or not Hud.free() then
-			return nil, nil
-		end
-		lead.on, lead.t = true, os.clock()
-		task.spawn(Net.Request, "Post.Way")
 	end
 	if ((from - RING) * V3(1, 0, 1)).Magnitude < 24 or Hud.window == "post" or os.clock() - lead.t > 90 then
 		lead.done = true
@@ -633,10 +633,21 @@ local function road(from: Vector3): (Vector3?, string?)
 	return RING + V3(0, 9, 0), "hint_post"
 end
 
+-- «К моржу»: стрелки ведут к нему.
+function View.go()
+	lead.on, lead.done, lead.t = true, false, os.clock()
+end
+-- Камера показывает моржа крупно: он глядит в неё и здоровается, чужих рядом не видно. true: он ещё спит и сейчас вылезет.
+function View.film(at: Vector3?): boolean
+	film, hail = at, at ~= nil
+	return at ~= nil and not awake
+end
+
 function View.init()
 	if not Rules.ON and Workspace:GetAttribute("Post") ~= true then -- второе для проверок
 		return
 	end
+	View.live = true
 	Windows.add("post", Rules.EGG, C.violet, C.blue, window, V2(792, 524))
 	Camp.ring("post", RING, "B06CFF")
 	Camp.lead = road

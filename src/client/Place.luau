@@ -453,7 +453,7 @@ local function drive()
 	end
 end
 function Place.update(dt: number)
-	local camp = Hud.home() or cam ~= nil or Env.test
+	local camp = Hud.home() or cam ~= nil or Env.stage or Env.test
 	if not Place.ready then
 		if camp and State.data and State.data.intro then
 			begin()

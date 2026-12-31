@@ -55,6 +55,7 @@ local Drums = require(script.Parent.Drums)
 local Spring = require(script.Parent.Spring)
 local Bluff = require(script.Parent.Bluff)
 local PostView = require(script.Parent.PostView)
+local PostNote = require(script.Parent.PostNote)
 local Place = require(script.Parent.Place)
 local Lake = require(script.Parent.Lake)
 local L = require(script.Parent.L10n)
@@ -110,6 +111,7 @@ Drums.init()
 Spring.init()
 Bluff.init()
 PostView.init()
+PostNote.init()
 Place.init()
 table.insert(Camp.places, Place.quit)
 PairView.init()
@@ -376,6 +378,7 @@ end)
 local wasActive = false
 local slowTick = 0
 local calm = 0
+local spoke, hush = -1, 0 -- на каком счёте заездов само вышло большое окно и до какой секунды молчат остальные
 local safe = Env.safe -- ошибка в одном куске кадра не останавливает остальные
 RunService.RenderStepped:Connect(function(real: number)
 	local dt = math.min(real, 0.1)
@@ -419,13 +422,18 @@ RunService.RenderStepped:Connect(function(real: number)
 			Duo.load()
 		end
 		if calm >= 1 and (Guide.ask() or Hud.duo()) then
-			calm = 0
+			calm, spoke = 0, State.data.runs
 		end
-		if calm >= 3 and (Guide.tick() or Duel.tick() or Offer.tick()) then
+		-- Окна не идут очередью: после «Вдвоём» или события следующее само выйдет только после заезда.
+		if calm >= 1 and spoke ~= State.data.runs and PostNote.tick() then
+			calm, spoke, hush = 0, State.data.runs, os.clock() + 60
+		end
+		if calm >= 3 and os.clock() > hush and (Guide.tick() or Duel.tick() or spoke ~= State.data.runs and Offer.tick()) then
 			calm = 0
 		end
 	end
 	Offer.update(dt)
+	safe(PostNote.update, dt)
 	Duo.update(dt)
 	Guide.update()
 end)

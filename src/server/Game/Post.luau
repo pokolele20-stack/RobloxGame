@@ -215,7 +215,7 @@ end
 
 -- Что видит игрок: места друзей, готово ли яйцо и какой номер.
 function Post.view(data: any): any
-	return if Post.on then { list = Rules.top(data.Post.F), no = data.Post.No, got = data.Post.Got, full = Rules.full(data.Post.F), way = data.Post.Day ~= today() } else nil
+	return if Post.on then { list = Rules.top(data.Post.F), no = data.Post.No, got = data.Post.Got, full = Rules.full(data.Post.F), way = data.Post.Day ~= today(), new = data.Post.Day < 0 } else nil
 end
 
 -- Кому хранилище не ответило, тех спрашиваем снова.

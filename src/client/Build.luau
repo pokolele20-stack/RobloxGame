@@ -1526,6 +1526,7 @@ local function steer(on: boolean) -- ноги и стик: пока строят
 	end
 	GuiService.TouchControlsEnabled = on
 end
+Build.steer = steer
 
 function Build.open()
 	local plot, root = Env.player:GetAttribute("Plot") :: number?, body()

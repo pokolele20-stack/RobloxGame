@@ -83,15 +83,20 @@ local function build(pack: Packs.Pack, data: any): any
 	local big = Ui.fitpx(name, side - 104, 88, true)
 	Ui.title(right, name, UDim2.fromOffset(0, 80), big)
 	local after = 80 + big * 1.05
-	local only = Ui.tag(right, L.t("pack_only"), UDim2.fromOffset(0, after + 8), 23, C.violet, nil, 2)
-	part(only, 0.18)
+	if pack.key == "DomePack" then
+		local only, wave = Deal.only(right, UDim2.fromOffset(side / 2, after + 40), side, -2)
+		self.wave = wave
+		part(only, 0.18, nil, nil, { "land", 1.5 })
+	else
+		part(Ui.tag(right, L.t("pack_only"), UDim2.fromOffset(0, after + 8), 23, C.violet, nil, 2), 0.18)
+	end
 
 	local boost = Goods.boost(data, pack)
 	local strong = boost.times >= 1.05 -- у того, чьё ложе и так полно сильнейших, вместо «×1» стоит скорость набора
 	local floor = H - 40 - 116 -- верх кнопки
 	local bars = if strong then 118 else 0
 	local plateHigh = 156
-	local plateY = (after + 60 + floor - bars) / 2
+	local plateY = (after + (if self.wave then 74 else 60) + floor - bars) / 2
 	local plate = Ui.panel(right, UDim2.fromOffset(side / 2, plateY), UDim2.fromOffset(side, plateHigh), C.red, MID, "card")
 	plate.Rotation, plate.Name = -2, "Times"
 	local function count(n: number): string
@@ -205,6 +210,9 @@ local function step(self: any, dt: number)
 			s.b.scale.Scale = 1 + 0.13 * s.k
 			s.pic.Rotation = -7 + s.k * math.sin(t * 9) * 8
 		end
+	end
+	if self.wave then
+		self.wave(t)
 	end
 	self.level.Visible = stage.level ~= nil
 	if stage.level and stage.level ~= self.shown then
