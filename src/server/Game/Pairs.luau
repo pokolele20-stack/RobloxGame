@@ -139,6 +139,9 @@ local function lend(pair: Pair, run: any, leap: boolean): boolean
 	free(pair)
 	guest:SetAttribute("Running", true)
 	guest:SetAttribute("Ride", ride)
+	if not run then
+		pair.driver:SetAttribute("Rides", Duels.id(guest)) -- до конца своего полёта он числится в этих санях: иначе соседи и он сам видят вторые такие же
+	end
 	Push("Pair.Off"):Fire(guest, leap)
 	Push("Pair.Wheel"):Fire(guest, part)
 	alone(guest)
@@ -149,6 +152,9 @@ end
 local function closed(driver: Player, run: any)
 	driver:SetAttribute("Ride", nil)
 	local pair = pairs[driver]
+	if not pair and not Tows.tailed(driver) then
+		driver:SetAttribute("Rides", nil) -- отдал сани и досмотрел свой полёт (lend)
+	end
 	if not pair or pair.driver ~= driver then
 		return
 	end

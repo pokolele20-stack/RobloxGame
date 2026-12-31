@@ -81,6 +81,20 @@ function Store.verify(player: Player, key: string, again: boolean?)
 	mine[key] = nil :: any
 end
 
+-- Сколько Robux игрок потратил: счёт покупок лежит в сохранении с первого дня, поэтому прошлые покупки тоже здесь. Цены наши, без скидок Roblox по странам.
+function Store.spent(player: Player, profile: any): number
+	local sum = 0
+	for key, product in Products.products do
+		sum += (profile.Data.Purchases[key] or 0) * product.price
+	end
+	for key, pass in Products.passes do
+		if Shop.OwnsPass(player, key) then
+			sum += pass.price
+		end
+	end
+	return sum
+end
+
 -- Наборы ----------------------------------------------------------------------
 -- Опыт зверя из набора. Секунда сверху: ровно на границе уровень мог бы округлиться вниз.
 local function grown(pack: Packs.Pack): number

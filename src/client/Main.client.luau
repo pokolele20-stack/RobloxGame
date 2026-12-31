@@ -212,6 +212,10 @@ Net.On("Pair.Start", function(info: any)
 	Hud.show(false)
 	local r = info.run
 	Hud.fade(function()
+		-- На экране мог остаться пьедестал гонки или конец прошлой поездки: две сцены разом делили бы камеру и игрока.
+		DuelView.stop()
+		RunView.clear()
+		Hud.show(false)
 		Camp.far(false)
 		RunView.begin(false, r.seed, r.stats, r.done, nil, r.home, r.open, r.calm, r.marks, info, r.learn)
 	end)

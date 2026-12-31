@@ -552,6 +552,12 @@ local function stop()
 	Sound.rescue(false)
 end
 RunView.stop = stop
+-- Начинается другое: прошлый заезд, если он ещё на экране, убран целиком.
+function RunView.clear()
+	if phase ~= "off" then
+		stop()
+	end
+end
 
 -- Кусок ленты уходит на сервер. Первая погоня не проверяется, её лента никому не нужна.
 local function send()
@@ -568,8 +574,12 @@ local function home()
 		return
 	end
 	leaving = true
+	local old = sim
 	Hud.fade(function()
 		leaving = false
+		if sim ~= old then
+			return -- пока темнело, начался следующий заезд
+		end
 		stop()
 		local root = character()
 		if root then
@@ -600,6 +610,8 @@ local function finish()
 	if loan then
 		RunView.out() -- сани чужие: итог пассажира сервер прислал отдельно
 		return
+	elseif sim ~= s or phase == "off" then
+		return -- друг уже увёз в новый заезд
 	end
 	home()
 	Hud.result(if result.ok then result.data else nil, s)
