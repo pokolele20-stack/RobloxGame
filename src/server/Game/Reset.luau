@@ -10,7 +10,7 @@ local Reset = {}
 Reset.PARTS = { "speed", "coins", "pets", "rebirths", "all" }
 
 -- Остаётся и при полном сбросе. Post: иначе морж отдал бы второе яйцо. Packs: иначе набор выдался бы заново (Store.top). Calls: оплаченные зовы.
-local KEEP = { "Post", "Packs", "Calls", "FreeRevive", "YetiEvent", "Offered", "Road", "Tag" }
+local KEEP = { "Post", "Early", "Packs", "Calls", "FreeRevive", "YetiEvent", "Offered", "Road", "Tag" }
 local SETTINGS = { "music", "sound", "ru", "en", "duel_off", "snow_off" }
 
 -- Сколько питомцев ушло. Упряжка остаётся из тех, кто не ушёл.
