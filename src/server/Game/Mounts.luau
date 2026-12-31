@@ -9,6 +9,7 @@ local Trek = require(ReplicatedStorage:WaitForChild("Shared").Trek)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local P = require(script.Parent.Profile)
 local Places = require(script.Parent.Places)
+local Lake = require(script.Parent.Lake)
 
 local Mounts = {
 	delay = task.delay, -- проверки подставляют своё
@@ -17,7 +18,7 @@ local COOL = 1 -- слез и тут же сел: не чаще
 type Ride = { uid: string, key: string, at: number, char: Model? }
 local rides: { [Player]: Ride } = {}
 local last: { [Player]: number } = {}
-local waits: { [Player]: number } = {} -- просил место, пока сидел верхом: номер просьбы
+local waits: { [Player]: boolean } = {} -- просил место, пока сидел верхом: слезает
 Mounts.rides = rides
 
 local function keyOf(player: Player, uid: string): string?
@@ -62,14 +63,14 @@ function Mounts.tick()
 end
 function Mounts.Init()
 	-- Место просят верхом: сперва слезает, потом место.
-	Places.first = function(player: Player, again: () -> ()): boolean
+	local function first(player: Player, again: () -> ()): boolean
 		if waits[player] then
 			return true
 		elseif not rides[player] then
 			return false
 		end
 		Mounts.off(player)
-		waits[player] = 1
+		waits[player] = true
 		Mounts.delay(Marks.DOWN + 0.35, function()
 			waits[player] = nil
 			if player.Parent then
@@ -78,6 +79,7 @@ function Mounts.Init()
 		end)
 		return true
 	end
+	Places.first, Lake.first = first, first
 	Net.Listen("Mount.On", { rate = { burst = 3, perSecond = 1 }, args = { Net.T.string(40) }, handler = Mounts.on })
 	Net.Listen("Mount.Off", { rate = { burst = 4, perSecond = 2 }, args = {}, handler = Mounts.off })
 	Players.PlayerRemoving:Connect(function(player: Player)

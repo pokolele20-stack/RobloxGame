@@ -25,6 +25,7 @@ local Lake = {
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		return if root then root.Position else nil
 	end,
+	first = nil :: ((Player, () -> ()) -> boolean)?, -- игрок верхом: сперва слезет (Mounts)
 	pace = function(player: Player): Vector3
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		return if root then root.AssemblyLinearVelocity else Vector3.zero
@@ -231,11 +232,25 @@ end
 Lake.tick, Lake.hand, Lake.push, Lake.leave, Lake.trick, Lake.fish, Lake.busy = tick, hand, push, leave, trick, fish, busy
 
 function Lake.Init()
-	Net.Listen("Lake.Hand", { rate = { burst = 3, perSecond = 1 }, args = {}, handler = hand })
+	-- Верхом: сперва слезает, потом рука или лунка (Mounts).
+	local function afoot(player: Player, act: () -> ())
+		if not (Lake.first and Lake.first(player, act)) then
+			act()
+		end
+	end
+	Net.Listen("Lake.Hand", { rate = { burst = 3, perSecond = 1 }, args = {}, handler = function(player: Player)
+		afoot(player, function()
+			hand(player)
+		end)
+	end })
 	Net.Listen("Lake.Push", { rate = { burst = 4, perSecond = 3 }, args = {}, handler = push })
 	Net.Listen("Lake.Leave", { rate = { burst = 3, perSecond = 1 }, args = {}, handler = leave })
 	Net.Listen("Lake.Trick", { rate = { burst = 4, perSecond = 1.5 }, args = { T.string(8), T.integer(0, 3) }, handler = trick })
-	Net.Listen("Lake.Fish", { rate = { burst = 3, perSecond = 1 }, args = { T.integer(1, Rules.SEATS) }, handler = fish })
+	Net.Listen("Lake.Fish", { rate = { burst = 3, perSecond = 1 }, args = { T.integer(1, Rules.SEATS) }, handler = function(player: Player, seat: number)
+		afoot(player, function()
+			fish(player, seat)
+		end)
+	end })
 	Players.PlayerRemoving:Connect(function(player: Player)
 		leave(player)
 		clear(player)
