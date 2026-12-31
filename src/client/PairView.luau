@@ -752,7 +752,7 @@ local function want(s: Sim.State, party: any): Film.Flat
 		-- Великан бросился над санями: вжал голову в плечи и накрыл её руками.
 		local shake = 0.05 * sin(clock * 34)
 		return Film.flat({ hip = { 1.9, 1.8 }, knee = { 2.1, 2.0 }, arm = { 2.3 + shake, 2.3 - shake }, folds = { 1.55, 1.55 }, wide = { -0.2, -0.2 }, lean = 0.85, neck = -0.5 })
-	elseif party.grab and party.grab.u > 0.1 and party.grab.u < AskEgg.GONE + 0.25 then
+	elseif party.grab and party.grab.u > 0.1 and party.grab.u < AskEgg.GONE then
 		-- Каюр поймал счастливое яйцо и перекидывает его назад (AskEgg): оглянулся, протянул руки, поймал и обнял.
 		local u: number = party.grab.u
 		if u < AskEgg.THROW - 0.35 then

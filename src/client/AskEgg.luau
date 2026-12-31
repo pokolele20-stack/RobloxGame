@@ -28,8 +28,8 @@ local BIG, HAND = 1.42, 0.82
 local TOP = 7.6 * HAND
 -- Секунды до руки: заметило, прыгнуло, побежало.
 local SEE, HOP, RUN = 3.3, 2.86, 2.3
--- После руки: подняло над собой, бросил назад, село на корму, пропало.
-local UP, THROW, LAND, GONE = 0.55, 1.75, 2.15, 4.6
+-- После руки: подняло над собой, бросил назад, село на корму, нырнуло в сани (DIVE: сколько ныряет).
+local UP, THROW, LAND, GONE, DIVE = 0.55, 1.75, 2.15, 4.4, 0.62
 
 local function ease(u: number): number
 	u = clamp(u, 0, 1)
@@ -168,13 +168,24 @@ function AskEgg.step(self: Egg, dt: number, s: Sim.State, party: any): boolean
 	self.glow = clamp((-u - 0.75) / 0.5, 0, 1) -- столб гаснет раньше, чем яйцо поравняется со зверями
 	if self.got then
 		if self.sat then
-			local k = clamp((u - GONE) / 0.22, 0, 1)
+			local k = clamp((u - GONE) / DIVE, 0, 1)
 			local seat = AskEgg.seat(party)
-			-- Сидит между друзьями, на кочках подпрыгивает вместе с санями.
-			self:put(dt, party.frame * seat * CF(0, -low(self), 0), V3())
+			-- Сидит между друзьями, на кочках подпрыгивает вместе с санями. Потом приседает, подскакивает и ныряет в сани вниз макушкой.
+			local spot = party.frame * seat * CF(0, -low(self), 0)
+			if k > 0 then
+				local q = max(0, (k - 0.2) / 0.8)
+				local size = HAND * (1 - 0.75 * ease((k - 0.62) / 0.38))
+				self.rig:resize(size / self.size)
+				self.size = size
+				local mid = TOP / 2 * size / HAND
+				self.egg:act(if q > 0 then "caught" else "sit")
+				spot *= CF(0, 17 * q - 18.5 * q * q - 0.7 * sin(pi * min(1, k / 0.2)) + mid, -2.4 * q) * A(-pi * ease((k - 0.25) / 0.45), 0, 0) * CF(0, -mid, 0)
+			end
+			self:put(dt, spot, V3())
 			if k >= 1 then
+				party.dipV -= 4
 				Sound.play("pop", 1.3)
-				Fx.burst(party.frame * seat * CF(0, 2.5, 0), 16, { color = GOLD, color2 = AMBER, size = 1.8, life = 0.6, speed = 24, glow = 0.5 })
+				Fx.burst(party.frame * seat * CF(0, 1.5, 0), 16, { color = GOLD, color2 = AMBER, size = 1.8, life = 0.6, speed = 24, glow = 0.5 })
 				return false
 			end
 		end
@@ -250,5 +261,5 @@ function AskEgg.driver(u: number, side: number): ({ number }, number, number, nu
 	local go = ease((u - THROW + 0.12) / 0.25)
 	return { 0.85 + 2.2 * go, 1.75 - 1.2 * go, 0.1 }, out, 0.9 * (1 - go) + 1.3 * go * out, -0.15 * out, 0.22 * out, 0.7 * out
 end
-AskEgg.THROW, AskEgg.LAND, AskEgg.GONE = THROW, LAND, GONE
+AskEgg.THROW, AskEgg.LAND, AskEgg.GONE = THROW, LAND, GONE + DIVE
 return AskEgg

@@ -675,9 +675,10 @@ else
 			end
 			old(...)
 		end end
-		RunView.begin(false, seed, stats, nil, nil, zone, nil, nil, nil, { drive = true, id = 22, name = "Olaf", team = me.attrs.Team, sled = sled })
+		local solo = table.find(arg, "solo") ~= nil -- едет один
+		RunView.begin(false, seed, stats, nil, nil, zone, nil, nil, nil, if solo then nil else { drive = true, id = 22, name = "Olaf", team = me.attrs.Team, sled = sled })
 		mine.Head.Transparency = 1
-		go(0.2) PairView.go(1)
+		go(0.2) if not solo then PairView.go(1) end
 		for i = 1, 2000 do step() s.lead = 84 if s.d > f.from - 0.15 * pace then break end if i % 12 == 0 then task.wait() end end
 		local n, out, last = 0, nil, nil
 		local from5, upto5 = tonumber(string.match("--ARG", "_n(%d+)")) or 0, tonumber(string.match("--ARG", "_u(%d+)")) or 1e9 -- _n0_u200: шаги, которые попадут в запись
