@@ -128,6 +128,29 @@ r = call("Run.Start") check("вернулся: начало идёт снова"
 r = call("Run.Finish", 1, EMPTY)
 check("финиш погони: 100 монет и яйцо", r.ok and r.data.coins == 100 and #data.Nests == 1, r.code)
 check("первое яйцо через 5 секунд", data.Nests[1].at - os.time() <= 5)
+do -- подарок первым двумстам: плашка и космическое яйцо
+	local W, cell, down = require(G.Welcome), nil, true
+	W.write = function(change) if down then return false end return (pcall(function() cell = change(cell) or cell end)) end
+	check("новичок в очереди за подарком", data.Early == -1, data.Early)
+	W.give(player) check("до первого яйца подарка нет", data.Early == -1 and cell == nil and #data.Nests == 1)
+	local hatched = data.Hatched
+	data.Hatched = 1
+	W.give(player) check("хранилище молчит: ждёт дальше", data.Early == -1 and data.Tag == nil)
+	down = false
+	W.give(player) check("сразу не переспрашивает", cell == nil)
+	task.wait(15.2)
+	W.give(player)
+	check("подарок пришёл: номер 1, VIP, яйцо", data.Early == 1 and data.Tag.Text == "VIP" and #data.Nests == 2 and data.Nests[2].egg == "egg_space" and data.Nests[2].at - os.time() > 3000, data.Early)
+	check("плашку видят все", player:GetAttribute("Tag") == "FFFF00VIP", player:GetAttribute("Tag"))
+	check("игроку сказали", pushes.Announce and pushes.Announce.kind == "welcome")
+	W.give(player) check("второй раз не даёт", #data.Nests == 2)
+	check("тот же игрок получает тот же номер", W.reserve(tostring(player.UserId)) == 1 and cell.N == 1)
+	for i = 2, 200 do W.reserve("n" .. i) end
+	check("двести первому нет", cell.N == 200 and W.reserve("n201") == 0 and W.reserve("n200") == 200)
+	cell = "порча" check("испорченный список не раздаёт заново", W.reserve("n5") == nil)
+	data.Nests[1].at = os.time() + 5 -- пятнадцать секунд прошло, а дальше проверяется рано открытое
+	table.remove(data.Nests, 2) data.Tag, data.Hatched, pushes.Announce = nil, hatched, nil
+end
 r = call("Nest.Open", 1) check("рано открыть нельзя", r.code == "TooEarly", r.code)
 data.Nests[1].at = 0
 r = call("Nest.Open", 1) check("первое яйцо не ниже редкого", r.ok and table.find({ "snow_markhor", "frost_narwhal", "frost_mammoth" }, r.data.s), r.ok and (r.data.s .. ":" .. r.data.m) or r.code)

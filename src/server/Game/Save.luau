@@ -77,6 +77,7 @@ function Save.check(all: { [string]: any }): { string }
 	number(data, "Wins", 0, 1e7, true)
 	number(data, "YetiEvent", 0, 1e11)
 	number(data, "LastSeen", 0, 1e11)
+	number(data, "Early", -2, 1e6, true)
 	number(data.Journey, "Step", 1, 1000, true)
 	number(data.Journey, "Have", 0, 1e9)
 	number(data.Quests, "Day", -1, 1e9)
