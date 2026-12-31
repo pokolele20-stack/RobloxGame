@@ -2839,25 +2839,35 @@ local function dome_()
 	leave()
 	client("Second", 104, {})
 	check("купол: вышел сразу после выдачи, всё на месте", mine() == 1 and data.Packs.DomePack == Packs.VERSION, (mine()))
-	-- Двадцать первых разобрали: у нового игрока цена 2999, а набор тот же.
-	local Scarce = server.require(G.Scarce)
 	check("купол: двое купили, осталось 18", WS:GetAttribute("LeftDomePack") == 18, WS:GetAttribute("LeftDomePack"))
-	leave()
-	stores.Sled_v1.U_105 = Http:JSONEncode({ v = { Schema = 1, Data = { Game = { Intro = true, Best = 9100, Runs = 3 } } } }) -- фильм уже видел
-	client("Third", 105, {})
-	till(function() return State.data and C.gui:FindFirstChild("Camp") and find(L.t("go"), C.gui.Camp) end, 20)
-	data.Settings.duo, data.Settings.g_ask = true, true
+end
+
+-- Двадцать первых разобрали: цена 2999, а набор тот же. Часть 19.
+local function late_()
+	C.mod("Offer").tick = function() return false end
+	local pack, Scarce = require(RS.Shared.Packs).byKey.DomePack, server.require(G.Scarce)
+	local function mine()
+		local n = 0
+		for _, p in data.Pets do
+			n += if p.s == pack.pet then 1 else 0
+		end
+		return n
+	end
+	local function poster()
+		local f = C.gui.Windows:FindFirstChild("PosterDomePack", true)
+		return f and f:FindFirstChild("Buy", true)
+	end
 	data.Runs, data.Best = 3, math.max(data.Best, 9100)
 	sync()
 	open("shop")
-	shown = till(function() return poster() and string.find(words(poster()), "999", 1, true) and poster() end, 8)
-	check("купол: пока 999 и видно, сколько осталось", shown and string.find(words(shown), "999", 1, true) and not string.find(words(shown), "2999", 1, true) and shows(L.t("deal_left", 18, 20), "Windows"), shown and words(shown))
-	for i = 1, 18 do
+	local shown = till(function() return poster() and string.find(words(poster()), "999", 1, true) and poster() end, 8)
+	check("купол: пока 999 и видно, сколько осталось", shown and string.find(words(shown), "999", 1, true) and not string.find(words(shown), "2999", 1, true) and shows(L.t("deal_left", 20, 20), "Windows"), shown and words(shown))
+	for i = 1, 20 do
 		Scarce.sold("DomePack", "x" .. i)
 	end
 	check("купол: цена на открытой афише сменилась сама", till(function() return string.find(words(poster()), "2999", 1, true) end, 6), words(poster()))
-	check("купол: бирки «осталось» больше нет", not shows(L.t("deal_left", 0, 20), "Windows"))
-	r = C.require(RS.LihFolk.Net).Request("Shop.PromptProduct", "DomePack")
+	check("купол: бирки «осталось» больше нет", C.gui.Windows:FindFirstChild("PosterDomePack", true):FindFirstChild("Left", true).Visible == false)
+	local r = C.require(RS.LihFolk.Net).Request("Shop.PromptProduct", "DomePack")
 	check("купол: по 999 сервер больше не продаёт", r and r.code == "SoldOut" and not dialog, r and r.code)
 	buys("купол за 2999", poster, "DomeLate", true)
 	hatched("купол за 2999")
@@ -5001,6 +5011,10 @@ local ok, err = pcall(function()
 		data.Settings.g_done = true
 		sync()
 		dome_()
+	elseif HALF == 19 then
+		data.Settings.g_done = true
+		sync()
+		late_()
 	elseif HALF == 15 then
 		data.Settings.g_done = true
 		sync()
