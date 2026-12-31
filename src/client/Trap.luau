@@ -532,6 +532,8 @@ function Trap.beside(item: Track.Item, d: number, x: number): boolean
 	return (item.kind == "ball" or item.kind == "fall" or item.kind == "log" or item.kind == "bar") and abs(item.d - d) < 16 and abs(x) < 62
 end
 local LIVELY = 420
+-- Камера третьего в погоне висит впереди саней: на сколько и насколько она уже там. Что идёт сквозь неё, того не видно (Trip.view).
+Trap.eye = { d = 0, k = 0 }
 -- Насколько погашен предмет: gap от саней до его дальнего края. У водителя проеханное гаснет совсем,
 -- у пассажира только пока идёт мимо его камеры, и загорается снова: дальше его топчет хранитель.
 -- tow: за санями едет ватрушка, до неё предметы видны всем.
@@ -539,7 +541,8 @@ function Trap.past(gap: number, keep: boolean, tow: boolean): number
 	if keep and tow then
 		return clamp((14 - gap) / 6, 0, 1) * clamp((gap + 16) / 8, 0, 1)
 	elseif tow then
-		return clamp((-26 - gap) / 8, 0, 1)
+		local eye = gap - Trap.eye.d
+		return math.max(clamp((-26 - gap) / 8, 0, 1), 1.25 * clamp((24 - eye) / 6, 0, 1) * clamp((eye + 18) / 8, 0, 1) * Trap.eye.k)
 	elseif keep then
 		return clamp((14 - gap) / 6, 0, 1) * clamp((gap + 30) / 12, 0, 1)
 	end

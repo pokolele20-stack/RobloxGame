@@ -1,6 +1,7 @@
 --!strict
 -- Посадка третьего на ходу (docs/third.md): ждёт у саней с ватрушкой под мышкой, бежит за ними, верёвка кончается, рывок, животом на ватрушку, перекинул ноги, сел.
 -- Ватрушка и тело это два груза: верёвка и руки только тянут, остальное тяжесть и снег. Места в осях дороги: x вбок, высота над дорогой, z назад от места старта.
+local Balance = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Balance"))
 local Cord = require(script.Parent.Cord)
 local Double = require(script.Parent.Double)
 local Face = require(script.Parent.Face)
@@ -11,6 +12,7 @@ local Sound = require(script.Parent.Sound)
 local Stance = require(script.Parent.Stance)
 
 local Start = {}
+Start.CLOSE, Start.DRAG, Start.EDGE = 9.5, 6, Balance.TRACK_HALF - 3 -- ближе к крюку ватрушку тормозит снег, доля разницы скоростей за секунду, и докуда ей можно вбок
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local sin, cos, pi, exp, max, min, abs, clamp = math.sin, math.cos, math.pi, math.exp, math.max, math.min, math.abs, math.clamp
 local ease, of, mix = Stance.ease, Stance.of, Stance.mix
@@ -208,7 +210,10 @@ local function fly(b: Start, h: number, hook: Vector3, hv: Vector3)
 		if flat.Magnitude > 0.5 then
 			b.tv -= flat.Unit * 22 * h
 		end
-		b.tv = V3(b.tv.X * exp(-1.6 * h), b.tv.Y, b.tv.Z)
+		-- Рывок саней вбок выстреливает ею вперёд: вне колеи снег глубже, вровень с санями она не выезжает. У бровки он сталкивает обратно.
+		local over = if b.tube.Z - hook.Z < Start.CLOSE then max(0, hv.Z - b.tv.Z) else 0
+		local side = max(0, abs(b.tube.X) - Start.EDGE + 1.5)
+		b.tv = V3(b.tv.X * exp(-1.6 * h) - math.sign(b.tube.X) * 140 * side * h, b.tv.Y, b.tv.Z + over * min(1, Start.DRAG * h))
 	end
 	tied(b, hook, hv)
 	local pull = hook - b.tube

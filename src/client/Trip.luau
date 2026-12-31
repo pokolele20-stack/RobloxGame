@@ -16,6 +16,7 @@ local Man = require(script.Parent.SnowMan)
 local Sound = require(script.Parent.Sound)
 local Trace = require(script.Parent.Trace)
 local TrackView = require(script.Parent.TrackView)
+local Trap = require(script.Parent.Trap)
 
 local Trip = { mine = false }
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
@@ -73,6 +74,7 @@ function Trip.clear()
 end
 -- Третий вышел посреди сцены: хранитель доигрывает один.
 function Trip.leave()
+	Trap.eye.k = 0
 	if now then
 		(now :: Scene).home = true
 	end
@@ -255,30 +257,32 @@ function Trip.view(dt: number, s: Sim.State, ride: boolean, pos: any, look: any,
 	end
 	local k = Skid.chase(watch, if seen then 1 else 0, 5, dt)
 	local q = Skid.chase(swing, if now then 1 else 0, 6, dt)
+	Trap.eye.k = k
 	if k < 0.002 then
 		return fov
 	end
-	pos.d += (13 - q - pos.d) * k
+	pos.d += (13 - 2.5 * q - pos.d) * k
+	Trap.eye.d = pos.d
 	pos.x += (clamp(0.7 * s.x + (8 + 13 * q) * aside, -33, 33) - pos.x) * k
-	pos.y += (12.5 - 2.5 * q - pos.y) * k
+	pos.y += (12.5 + 2 * q - pos.y) * k
 	look.d += (-20 + 2 * q - look.d) * k
 	look.x += (0.7 * s.x - 2 * aside - look.x) * k
 	look.y += (6 + q - look.y) * k
 	-- Поднял голову из снега: объектив подъезжает к его морде, ватрушка остаётся сбоку.
 	local n = now
-	local mad = if n and n.s.hit then gate(n.s.t - HIT, FACE + 0.15, 2, 0.45, 0.6) * k else 0
+	local mad = if n and n.s.hit then gate(n.s.t - HIT, FACE + 0.15, 1.2, 0.45, 0.35) * k else 0
 	look.x += 0.3 * (Guard.x - look.x) * mad
 	look.d -= 12 * mad
-	return fov + (71 - 19 * mad - fov) * k
+	return fov + (71 - 14 * mad - fov) * k
 end
 -- Камера каюра: хранитель прыгает там, где она висит. Она поднимается вперёд, над сани, и дорога открыта всё время.
 function Trip.lift(dt: number, s: Sim.State, pos: any, look: any, fov: number): number
 	local n = now
-	local k = Skid.chase(swing, if n and not n.home and n.s.t < HIT + (if n.s.hit then 0.85 else 0.6) then 1 else 0, 9, dt)
+	local k = Skid.chase(swing, if n and not n.home and n.s.t < HIT + (if n.s.hit then 0.85 else 0.6) then 1 else 0, 11, dt)
 	if k < 0.002 then
 		return fov
 	end
-	pos.d += (-9 - pos.d) * k
+	pos.d += (-3 - pos.d) * k
 	pos.x += (0.8 * s.x - pos.x) * k
 	pos.y += (48 + s.y * 0.2 - pos.y) * k
 	look.d += (20 - look.d) * k

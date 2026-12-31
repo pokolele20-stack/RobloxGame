@@ -278,7 +278,7 @@ local function locate(w: Tow, r: Skid.Load)
 	return look, right
 end
 -- mix: насколько она уже груз (0..1). Вход и выход плавные: на прямой складываются оба счёта.
-local function haul(w: Tow, dt: number, n: number, mix: number, sd: number, step: number, sv: number, sx: number, hook: Vector3)
+local function haul(w: Tow, dt: number, n: number, mix: number, sd: number, step: number, sv: number, sx: number, hook: Vector3, bent: boolean)
 	local was = w.hook or hook
 	local r: Skid.Load = w.load or { x = 0, z = 0, vx = 0, vz = 0 }
 	if not w.load then
@@ -299,8 +299,9 @@ local function haul(w: Tow, dt: number, n: number, mix: number, sd: number, step
 		-- Тот, кто на ней едет, правит и здесь, но слабее верёвки. У бровки снег глубже и сам выталкивает обратно.
 		local push = if w.lane then clamp((w.lane * Balance.LANE - x) * 1.5, -12, 12) else 0
 		push -= math.sign(x) * 70 * max(0, abs(x) - EDGE + 1.5)
-		local fx = (1 - mix) * (look.X * ov + right.X * ox) + mix * (ax + right.X * push)
-		local fz = (1 - mix) * (look.Z * ov + right.Z * ox) + mix * (az + right.Z * push)
+		local slow = if bent or gap - HOOK.Z > Start.CLOSE then 0 else -Start.DRAG * max(0, along - sv) -- сани дёрнули вбок и она разогналась: вровень с ними не выезжает
+		local fx = (1 - mix) * (look.X * ov + right.X * ox) + mix * (ax + right.X * push + look.X * slow)
+		local fz = (1 - mix) * (look.Z * ov + right.Z * ox) + mix * (az + right.Z * push + look.Z * slow)
 		r.vx += fx * h
 		r.vz += fz * h
 		r.x += r.vx * h
@@ -384,6 +385,7 @@ function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: bo
 	if start then
 		local tube, sat = Start.step(start, dt, s, party, party.frame * HOOK, w.d, w.doll, gaze, w.pull, w.mine)
 		w.model:PivotTo(tube)
+		w.hook = party.frame * HOOK
 		local from = w.at
 		w.at, w.x, w.h = start.d0 - start.tube.Z, start.tube.X, start.tube.Y
 		if start.mode == "fly" and phase == "ride" then
@@ -443,7 +445,7 @@ function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: bo
 		w.loose.x, w.loose.v, loose = 1, 0, 1 -- дальше такой же груз на верёвке, к обычной езде отпускается плавно
 	end
 	if loose > 0 then
-		haul(w, dt, Skid.count(dt), clamp(loose, 0, 1), sd, step, sv, sx, hook)
+		haul(w, dt, Skid.count(dt), clamp(loose, 0, 1), sd, step, sv, sx, hook, bent)
 	else
 		w.load = nil
 	end
