@@ -694,13 +694,35 @@ else
 			last = last or s.ask and s.ask.what and (if s.ask.what == Ask.WOE then s.ask.bed else Ask.row(s.ask, Ask.PILE.rows) + 10)
 			if last and s.d > last then out = (out or 0) + 1 end
 			if how == "woe" and out == 56 then press = true end
-			if out and out > (if how == "woe" then 170 else 60) then break end
+			if out and out > (if how == "woe" then 170 else 96) then break end
 			local held4 = s.lead
 			if table.find(arg, "gui") and s.d > f.at - 0.45 * pace then shot("ask_sign" .. (if table.find(arg, "phone") then "_phone" else "")) return done() end
 			local from4 = f.at + pace * (tonumber(string.match("--ARG", "_a([%d%.]+)")) or -9)
 			local each4 = tonumber(string.match("--ARG", "_e(%d+)")) or 1 -- _e12: каждый двенадцатый кадр, для листа
 			step(s.d > from4 and n >= from5 and n < upto5 and n % each4 == 0) n += 1
 			if last then if out and out > 60 then s.lead = held4 end else s.lead = 84 if s.ask then s.ask.lead = 84 end end
+			if how == "heap" then -- сундук не должен проходить сквозь людей и зверей: точки его короба против каждой их детали
+				local box = workspace:FindFirstChild("ask1_chest", true) box = box and box:FindFirstChildWhichIsA("BasePart")
+				local party = party3()
+				if box and party and party.prize then
+					local worst, who = 99, "-"
+					local function test(model, name)
+						for _, part in model:GetDescendants() do
+							if part:IsA("BasePart") and part.Transparency < 1 then
+								for i = -2, 2 do for j = -2, 2 do for k = -2, 2 do
+									local p = part.CFrame:PointToObjectSpace((box.CFrame * CFrame.new(box.Size * V3(i, j, k) / 4)).Position)
+									local h = part.Size / 2
+									local far = math.max(math.abs(p.X) - h.X, math.abs(p.Y) - h.Y, math.abs(p.Z) - h.Z)
+									if far < worst then worst, who = far, name .. ":" .. part.Name end
+								end end end
+							end
+						end
+					end
+					for i, m in View.riders() do test(m, if i == 1 then "каюр" else "друг") end
+					for i, p in party.pets do test(p.rig.model, "зверь" .. i) end
+					print(string.format("сундук %d t %.2f зазор %.2f %s", n, party.prize, worst, who))
+				end
+			end
 			if n % 6 == 0 then print(string.format("%d d %.0f v %.0f y %.1f отрыв %.0f хранитель %.0f", n, s.d - f.at, s.v, s.y, s.lead, Guard.lead)) end
 			if n % 6 == 0 then task.wait() end
 		end

@@ -2,7 +2,7 @@
  "id": "kit_ask_snow",
  "kit": true,
  "assetId": 126145695940208,
- "mark": "58e5a696d9be",
+ "mark": "bf207e6fdd11",
  "slots": {
   "Snow": "#F6FAFF",
   "SnowB": "#C2DCF8",
@@ -24,6 +24,7 @@
   "Vio": "#8A45F2",
   "VioD": "#5423B0",
   "Coal": "#2B2E48",
+  "Wood": "#C07F3E",
   "Tin": "#8CA0BE",
   "Tin2": "#5E7196",
   "Carrot": "#FF7F2E"
@@ -253,6 +254,51 @@
     ]
    },
    "tris": 1278
+  },
+  "ask1_chest": {
+   "size": [
+    6.66,
+    3.45,
+    4.69
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 624
+  },
+  "ask1_lid": {
+   "size": [
+    6.62,
+    3.44,
+    5.36
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 378
+  },
+  "ask1_fill": {
+   "size": [
+    5.61,
+    1.4,
+    3.7
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 826
   }
  }
 }

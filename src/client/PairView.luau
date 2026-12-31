@@ -751,6 +751,21 @@ local function want(s: Sim.State, party: any): Film.Flat
 		-- Великан бросился над санями: вжал голову в плечи и накрыл её руками.
 		local shake = 0.05 * sin(clock * 34)
 		return Film.flat({ hip = { 1.9, 1.8 }, knee = { 2.1, 2.0 }, arm = { 2.3 + shake, 2.3 - shake }, folds = { 1.55, 1.55 }, wide = { -0.2, -0.2 }, lean = 0.85, neck = -0.5 })
+	elseif party.prize and party.prize > -0.24 and party.prize < 2.6 then
+		-- Сундук падает у него перед носом (AskView). Накрыл голову, на ударе вздрогнул всем телом, потом загребает золото и подбрасывает над собой.
+		local u: number = party.prize
+		if u < 0.34 then
+			local jolt = 0.12 * sin(clock * 40) * clamp(1 - math.abs(u) / 0.3, 0, 1)
+			return Film.flat({ hip = { 1.95, 1.85 }, knee = { 2.0, 1.9 }, arm = { 2.3 + jolt, 2.3 - jolt }, folds = { 1.6, 1.6 }, wide = { -0.15, -0.15 }, lean = 1.05, neck = -0.45 })
+		elseif u < 0.62 then -- выглянул из-под рук
+			return Film.flat({ hip = { 1.5, 1.4 }, knee = { 1.2, 1.05 }, arm = { 1.9, 2.1 }, folds = { 1.5, 1.6 }, wide = { 0.5, 0.5 }, lean = 0.25, neck = 0.15, turn = 0.2 })
+		end
+		local q = (u - 0.62) % 0.95
+		if u < 0.62 + 2 * 0.95 and q < 0.36 then -- руки в горку
+			return fitted(f, Film.flat({ hip = { 1.5, 1.4 }, knee = { 1.2, 1.05 }, arm = { 0.75, 0.85 }, folds = { 0.35, 0.3 }, wide = { 0.3, 0.3 }, lean = 0.6, neck = -0.1 }))
+		elseif u < 0.62 + 2 * 0.95 and q < 0.8 then -- вверх, голова за монетами
+			return Film.flat({ hip = { 1.4, 1.3 }, knee = { 1.0, 0.85 }, arm = { 2.55, 2.75 }, folds = { 0.15, 0.2 }, wide = { 0.7, 0.6 }, lean = -0.22, neck = 0.4 })
+		end
 	elseif s.slow > 0.45 then
 		-- Врезались: мотает, держится за воздух.
 		local w = clock * 14

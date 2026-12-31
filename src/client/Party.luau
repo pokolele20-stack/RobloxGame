@@ -119,7 +119,7 @@ end
 -- flair: ключ набора (shared/Packs), из которого цветной след за полозьями.
 -- kit: упряжка гонки вдвоём, у обоих одна и та же. paint: цвет постромок и флажка, по нему видно, чьи сани, reach: рост зверей.
 function Party.new(team: { Member }, sled: string, kit: { paint: string, reach: number }?, flair: string?): Party
-	local self: any = setmetatable({ slide = 0, amp = 0.6, skid = Skid.sled(), turning = { x = 0, v = 0 }, pets = {}, lines = {}, arc = 0, soft = 1, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, weigh = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, climb = 0, drop = nil, yay = 99, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, tuck = 0, clock = 0, past = {}, spots = {}, jolt = nil, crushed = {}, smash = function(item: any) end }, Party)
+	local self: any = setmetatable({ cord = {}, slide = 0, amp = 0.6, skid = Skid.sled(), turning = { x = 0, v = 0 }, pets = {}, lines = {}, arc = 0, soft = 1, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, weigh = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, climb = 0, drop = nil, yay = 99, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, tuck = 0, clock = 0, past = {}, spots = {}, jolt = nil, crushed = {}, smash = function(item: any) end }, Party)
 	self.sled = Rig.new(sled, Rig.tall(sled) * SLED)
 	self.tow = TOW[sled] or { 1.6, 3 }
 	local flag = kit and self.sled.model:FindFirstChild("Flag__Skin")
@@ -681,6 +681,8 @@ function Party.bind(self: any)
 	-- Общая верёвка идёт от саней посередине через все ряды. От неё к каждому из пары своя, впереди идущий один привязан прямо к ней.
 	local from = (self.frame * CFrame.new(0, self.tow[1], -self.sled.size.Z / 2 + self.tow[2])).Position
 	local i = 1
+	local cord: { Vector3 } = self.cord -- где сейчас верёвки, парами точек: по ним в глубоком пуху расступается снег (AskView)
+	table.clear(cord)
 	for row, line in self.lines do
 		local a, b = self.pets[i], self.pets[i + 1]
 		local pair = b ~= nil and b.row == row
@@ -690,6 +692,10 @@ function Party.bind(self: any)
 			knot = mid + (from - mid).Unit * math.min((from - mid).Magnitude * 0.6, (a.neck - b.neck).Magnitude * 0.55)
 			tie(a.rope, knot, a.neck, 0.26)
 			tie(b.rope, knot, b.neck, 0.26)
+			table.insert(cord, knot)
+			table.insert(cord, a.neck)
+			table.insert(cord, knot)
+			table.insert(cord, b.neck)
 		end
 		a.rope.Transparency = if pair then 0 else 1
 		if row == 1 and (self.twang or self.mid) then -- в сцене верёвка провисла или дрожит от рывка: у первой есть середина
@@ -703,6 +709,8 @@ function Party.bind(self: any)
 		else
 			tie(line, from, knot, 0.36)
 		end
+		table.insert(cord, from)
+		table.insert(cord, knot)
 		from = knot
 		i += if pair then 2 else 1
 	end

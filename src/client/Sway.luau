@@ -76,6 +76,22 @@ function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: an
 	elseif m.low then -- великан над санями: втянул голову, вожжи не бросил
 		p = { lean = 0.8, arm = 1.75, fold = 0.75, splay = 0.05, neck = -0.45, hip = 1.7, knee = 1.8 }
 		low = 0.35
+	elseif party.prize and party.prize > -0.34 and party.prize < 2.6 then
+		-- Сундук (AskView), prize: секунды от удара в корму. Вжал голову, когда тот прошёл над ним; тряхнуло; оглянулся на золото и бьёт кулаком воздух.
+		local u: number = party.prize
+		if u < 0.02 then
+			p = { lean = 0.85, arm = 1.6, fold = 0.8, neck = -0.4, hip = 1.7, knee = 1.8 }
+			low = 0.3
+		elseif u < 0.32 then
+			p = { lean = -0.2, arm = 1.5, fold = 0.6, splay = 0.35, neck = 0.25 }
+		elseif u < 1.3 then
+			p = { lean = 0, arm = 0.75, fold = 0.75, splay = 0.2, turn = 1.3, twist = 0.65, neck = -0.1 }
+		else
+			local beat = (u - 1.3) / 0.42
+			local up = if beat < 3 then sin(pi * clamp((beat % 1) / 0.75, 0, 1)) else 0
+			p = { lean = 0.06 - 0.1 * up, arm = 1.35 + 0.4 * up, skew = -0.35 - 1.0 * up, fold = 0.9 - 0.85 * up, splay = 0.2, neck = 0.1 + 0.2 * up, turn = 0.25 * (1 - up), knee = 1.4 - 0.7 * up }
+			low = -0.9 * up -- привстаёт с лавки, иначе за другом его не видно
+		end
 	elseif s.duck > 0 then
 		p = { lean = 1.25, arm = 1.9, fold = 0.35, neck = 0.55, hip = 1.75, knee = 1.9 }
 		low = 0.5

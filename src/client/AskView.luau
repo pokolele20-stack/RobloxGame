@@ -61,8 +61,10 @@ type Puff = { b: Bit, d: number, x: number, y: number, turn: CFrame, seed: numbe
 type Tuft = { b: Bit, d: number, x: number, at: CFrame, top: number, y: number, v: number, side: number, rest: number, gone: number?, gold: boolean }
 type Coin = { b: Bit, at: Vector3, v: Vector3, spin: number, t: number, floor: number, take: number }
 type Man3 = { head: Bit, body: Bit, nose: Bit, who: Model, on: number, nosed: number?, look: number }
+-- turn: кувырок вокруг своей ширины, lid и lidV: крышка на петле, full: сколько золота ещё внутри.
+type Chest = { box: Bit, lid: Bit, fill: Bit, d: number, t: number?, at: Vector3, go: Vector3, spin: number, turn: number, tilt: number, hit: boolean, lie: CFrame, lidA: number, lidV: number, full: number }
 type Scene = {
-	chest: { b: Rig.Rig, d: number, t: number?, at: Vector3, go: Vector3?, spin: number }?, haze: { BasePart },
+	chest: Chest?, haze: { BasePart },
 	f: Fork.Fork, gate: number, sign: { Model }, dim: number, puffs: { Puff }, tufts: { Tuft }, men: { Man3 },
 	pile: Bit?, heap: number, heapV: number, bonus: number, left: number, what: number?, t: number, bed: number?, out: number?, shook: boolean, hop: number, air: boolean, spray: number, bound: number,
 }
@@ -139,6 +141,15 @@ local function shed(m: Man3)
 	drop(m.body)
 	drop(m.nose)
 end
+local function lose(o: Scene)
+	local c = o.chest
+	if c then
+		drop(c.box)
+		drop(c.lid)
+		drop(c.fill)
+		o.chest = nil
+	end
+end
 local function clear(o: Scene, party: any?)
 	for _, model in o.sign do
 		model:Destroy()
@@ -159,9 +170,10 @@ local function clear(o: Scene, party: any?)
 		drop(o.pile)
 	end
 	if o.chest then
-		o.chest.b:destroy()
+		lose(o)
 	end
 	if party then
+		party.prize = nil
 		party.pitch, party.bank, party.wade = 0, 0, nil
 		for _, p in party.pets do
 			p.lift, p.nod, p.speed = nil, nil, nil
@@ -182,6 +194,15 @@ function AskView.clear()
 	table.clear(coins)
 	table.clear(spare)
 	answer = nil
+end
+
+-- Сундук целиком. at: его середина.
+local CHEST = 1.18
+local function hold(c: Chest, at: CFrame)
+	local base = at * CF(0, -2.6 * CHEST, 0)
+	put(c.box, base)
+	put(c.lid, base * CF(0, 3.42 * CHEST, 2.3 * CHEST) * A(c.lidA, 0, 0))
+	put(c.fill, base * CF(0, 3.05 * CHEST, 0), max(0.02, c.full))
 end
 
 -- За тучей. Клоки и кучи стоят сеткой, крайние заходят под вал.
@@ -207,9 +228,9 @@ local function fill(o: Scene, a: Ask.Ask)
 	if gold then -- на вершине сундук
 		local d = from + (to - from) * 0.47
 		local at = road(f, d, 0, 16.2) * A(0.12, pi + 0.35, 0.1)
-		local rig = Rig.new("chest", Rig.tall("chest") * 1.35)
-		rig:place(at)
-		o.chest = { b = rig, d = d, t = nil, at = at.Position, go = nil, spin = 0 }
+		local c: Chest = { box = bit("ask1_chest", CHEST, true), lid = bit("ask1_lid", CHEST, true), fill = bit("ask1_fill", CHEST), d = d, t = nil, at = at.Position, go = V3(), spin = 0, turn = 0, tilt = 0, hit = false, lie = at.Rotation, lidA = 0.33, lidV = 0, full = 1 }
+		o.chest = c
+		hold(c, at)
 	end
 	for _, p in o.tufts do
 		put(p.b, p.at * CF(0, p.y, 0))
@@ -382,75 +403,107 @@ local function part(o: Scene, dt: number, front: number, body: Vector3, eye: num
 	end
 end
 
--- Сундук с вершины: подлетел, кувыркнулся, сыплет монеты на ходу, бьёт по корме, вытряхивает остаток
--- и пустой кувырком уходит на обочину.
+-- Сундук с вершины: вожак сбил его с горы, он летит кувырком над санями, хлопает крышкой и сыплет монеты,
+-- бьёт в корму и, крутясь обратно, отскакивает на обочину. Полёт до удара FLY секунд, дальше обычное падение.
+local FLY, DROP, TURNS = 0.74, 150, 1.12
 local function treasure(o: Scene, dt: number, s: Sim.State, party: any, front: number)
 	local c = o.chest
 	if not c then
 		return
 	end
+	local run = party.frame.LookVector * s.v
+	local back4 = party.frame.Rotation * A(0, pi, 0) -- замком к камере
+	-- Куда бьёт: задняя доска саней, за спиной у друга.
+	local stern = (party.frame * CF(0, party.hind.Y + 2.6 + 2.6 * CHEST, party.sled.size.Z / 2 + 2.2 * CHEST)).Position
 	if not c.t then
-		if front < c.d + 2 then
+		if front < c.d - 8 then
 			return
 		end
 		c.t = 0
-		party.yay = 0
+		-- Начальная скорость такая, чтобы через FLY секунд оказаться точно у кормы.
+		local gap = stern + run * FLY - c.at
+		c.go = V3(gap.X / FLY, gap.Y / FLY + DROP * FLY / 2, gap.Z / FLY)
+		c.lidV = 16
 		Sound.play("win", 1.2)
+		Sound.play("crash", 1.5, 0.35)
 		Fx.shake(1.6)
 	end
 	local t = (c.t :: number) + dt
 	c.t = t
-	local go = c.go
-	if go then
-		-- Отскочил: дальше сам по себе, медленнее саней, поэтому уезжает из кадра назад и вбок.
-		c.spin += dt * 7
-		go -= V3(0, 95 * dt, 0)
-		c.at += go * dt
-		local floor = party.frame.Position.Y + 3.2
-		if c.at.Y < floor and go.Y < 0 then
+	local small = TrackView.small
+	if not c.hit then
+		local left = FLY - t
+		if left > 0.1 then -- сани чуть сменили ход: полёт поправляется, пока до удара далеко
+			local gap = stern + run * left - c.at
+			local need = V3(gap.X / left, gap.Y / left + DROP * left / 2, gap.Z / left)
+			c.go = c.go:Lerp(need, 1 - exp(-dt * 12))
+		end
+		c.go -= V3(0, DROP * dt, 0)
+		c.at += c.go * dt
+		c.turn = 2 * pi * TURNS * clamp(t / FLY, 0, 1)
+		c.tilt = 0.32 * sin(t * 7)
+	else
+		-- Отскочил: крутится в другую сторону, медленнее саней, поэтому уходит из кадра назад и вбок.
+		c.turn -= c.spin * dt
+		c.tilt += c.spin * 0.45 * dt
+		c.go -= V3(0, 110 * dt, 0)
+		c.at += c.go * dt
+		local floor = party.frame.Position.Y + 3
+		if c.at.Y < floor and c.go.Y < 0 then
 			c.at = V3(c.at.X, floor, c.at.Z)
-			go = V3(go.X * 0.7, -go.Y * 0.45, go.Z * 0.7)
+			c.go = V3(c.go.X * 0.7, -c.go.Y * 0.42, c.go.Z * 0.7)
+			c.spin *= 0.7
+			c.lidV += 9
 			Fx.burst(CF(c.at - V3(0, 2.5, 0)), 6, { color = WHITE, color2 = SHADE, size = 3, life = 0.5, speed = 14, smoke = true, gravity = 5 })
 		end
-		c.go = go
-		c.b:place(CF(c.at) * party.frame.Rotation * A(0, pi, 0) * A(0.5 + c.spin, 0, -0.5 * c.spin) * CF(0, -3.6, 0))
-		if t > 3.4 then
-			c.b:destroy()
-			o.chest = nil
+		if t > 3 then
+			lose(o)
+			return
 		end
-		return
 	end
-	-- Взлетает над упряжкой, чтобы не закрыть дорогу, а в конце падает на корму, в горку монет.
-	local u, fall = clamp(t / 1.35, 0, 1), clamp((t - 1.35) / 0.3, 0, 1)
-	local high = 19 + 26 * u * (1 - u)
-	local stern = party:hindFrame() * CF(0, 6.5, 1)
-	local want = (party.frame * CF(0, 0, -20 + 9 * u)).Position + V3(0, high, 0)
-	want = want:Lerp(stern.Position, fall) + V3(0, 9 * fall * (1 - fall), 0)
-	c.at = c.at:Lerp(want, if fall > 0 then 1 else 1 - exp(-dt * (6 + 24 * u)))
-	local turn = party.frame.Rotation * A(0, pi, 0) * A(-2 * pi * (1 - (1 - clamp(t / 0.95, 0, 1)) ^ 2) + 0.5 * clamp((t - 0.6) / 0.4, 0, 1), 0, 0.2 * sin(t * 9) * (1 - fall))
-	c.b:place(CF(c.at) * turn * CF(0, -3.6 + 0.35 * sin(t * 34) * clamp((t - 0.5) * 4, 0, 1), 0)) -- трясётся, пока сыплет
-	o.spray -= dt
-	if t > 0.35 and fall == 0 and o.spray <= 0 then
-		o.spray = 0.055
-		toss(c.at, party.frame.LookVector * s.v + V3((math.random() - 0.5) * 24, 12 + math.random() * 12, (math.random() - 0.5) * 10), party.frame.Position.Y + 1)
-	end
-	if fall >= 1 then
-		local run, side = party.frame.LookVector * s.v, party.frame.RightVector * (if s.x > 0 then -1 else 1)
-		party.dipV, party.yay = -11, 0
-		o.heapV += 9 -- горка подпрыгнула и стала больше
-		o.bonus = 0.18
-		Fx.shake(2)
-		Sound.play("crash", 1.6, 0.4)
-		Fx.burst(CF(c.at) + run * 0.16, 14, { color = GOLD, color2 = AMBER, size = 1.8, life = 0.6, speed = 40, gravity = 30, glow = 0.4 })
-		for _ = 1, if TrackView.small then 5 else 9 do
-			toss(c.at, run + V3((math.random() - 0.5) * 40, 14 + math.random() * 22, (math.random() - 0.5) * 24), party.frame.Position.Y + 1)
+	-- Крышка: тяжёлая, на петле. Доходит до упора и хлопает назад.
+	for _ = 1, 2 do
+		c.lidV += (-70 * (c.lidA - 0.9 * (if c.hit then 0.6 else 1)) - 3 * c.lidV) * dt / 2
+		c.lidA += c.lidV * dt / 2
+		if c.lidA < 0 or c.lidA > 1.9 then
+			c.lidA = clamp(c.lidA, 0, 1.9)
+			c.lidV *= -0.75
 		end
-		Sound.play("sparkle")
-		c.go = run * 0.62 + side * 24 + V3(0, 34, 0)
-		c.spin = 0
+	end
+	local pose = back4 * A(c.turn, 0, 0) * A(0, 0, c.tilt)
+	hold(c, CF(c.at) * c.lie:Lerp(pose, clamp(t / 0.12, 0, 1)))
+	-- Монеты летят туда, куда сейчас смотрит раскрытый сундук: выходит дуга.
+	if not c.hit then
+		c.full = max(0.35, 1 - 0.65 * t / FLY)
+		o.spray -= dt
+		while t > 0.06 and o.spray <= 0 do
+			o.spray += if small then 0.07 else 0.034
+			toss(c.at + pose.UpVector * 3, c.go * 0.75 + pose.UpVector * (17 + math.random() * 9) + V3((math.random() - 0.5) * 14, 6, 0), party.frame.Position.Y + 1)
+		end
+		if t >= FLY then
+			c.hit = true
+			c.go = run * 0.66 + party.frame.RightVector * ((if s.x > 0 then -1 else 1) * 23) + V3(0, 36, 0)
+			c.spin, c.lidV, c.full = 8.5, 18, 0
+			party.dipV, party.noseV = -17, party.noseV + 2.4 -- корму вбило в снег, нос подбросило
+			o.heapV += 9
+			o.bonus = 0.18
+			Fx.shake(3)
+			Sound.play("crash", 1.3, 0.5)
+			Sound.play("sparkle")
+			local at = c.at - V3(0, 2.5, 0)
+			Fx.burst(CF(at) + run * 0.12, 14, { color = GOLD, color2 = AMBER, size = 1.8, life = 0.6, speed = 40, gravity = 30, glow = 0.4 })
+			Fx.burst(party.frame * CF(0, 0.6, party.sled.size.Z / 2), 10, { color = WHITE, color2 = SHADE, size = 2.6, life = 0.5, speed = 26, smoke = true, gravity = 20 })
+			for _ = 1, if small then 6 else 12 do
+				toss(at, run + V3((math.random() - 0.5) * 40, 14 + math.random() * 22, (math.random() - 0.5) * 24), party.frame.Position.Y + 1)
+			end
+		end
+	end
+	if not party.prize or not c.hit then
+		party.prize = t - FLY
 	end
 end
 
+local TUFT = 5 -- высота клока над его серединой
 -- Пух проседает под санями и лапами, рядом вспухает, позади остаётся борозда. Кучи монет разлетаются.
 local function sink(o: Scene, dt: number, s: Sim.State, party: any, feet: { Vector3 })
 	local d, half = s.d, party.sled.size.Z * 0.5
@@ -467,9 +520,6 @@ local function sink(o: Scene, dt: number, s: Sim.State, party: any, feet: { Vect
 				p.gone = 0
 				local far = abs(p.x - s.x)
 				local many = if far < 16 then (if TrackView.small then 3 else 4) elseif far < 28 then 2 else 0
-				if party.yay > 1.4 then
-					party.yay = 0 -- каюр и друг вскидывают руки
-				end
 				for _ = 1, many do
 					toss(at + V3((math.random() - 0.5) * 8, p.y + 5.5, 0), V3((math.random() - 0.5) * 26, 26 + math.random() * 24, 0) + party.frame.LookVector * s.v * (0.75 + math.random() * 0.35), at.Y + 1)
 				end
@@ -506,6 +556,18 @@ local function sink(o: Scene, dt: number, s: Sim.State, party: any, feet: { Vect
 		end
 		if p.d < d - half and abs(p.x - s.x) < 13 then
 			p.rest = min(p.rest, p.top - 3.4 * clamp((13 - abs(p.x - s.x)) / 6, 0, 1)) -- борозда
+		end
+		-- Верёвка натянута над снегом: где она идёт ниже, там звери уже протоптали канавку.
+		local cord: { Vector3 } = party.cord
+		for i = 1, #cord, 2 do
+			local a, b = cord[i], cord[i + 1]
+			local run = (b - a) * V3(1, 0, 1)
+			local u = clamp((at - a):Dot(run) / max(0.01, run:Dot(run)), 0, 1)
+			local on = a + (b - a) * u
+			local far = ((on - at) * V3(1, 0, 1)).Magnitude
+			if far < 9 then
+				p.rest = min(p.rest, on.Y - at.Y - 1.5 - TUFT * p.b.size.X / 17 * (1 - (far / 9) ^ 2))
+			end
 		end
 		local want = p.rest - 4.3 * press + 1.3 * swell
 		for _ = 1, 2 do
@@ -648,6 +710,21 @@ function AskView.update(dt: number, s: Sim.State, party: any)
 		else
 			local k = max(0.02, 0.35 + 0.65 * o.heap) * min(1, o.heap * 6)
 			put(o.pile, party:hindFrame() * CF(0, -1.7, 1.1), k)
+		end
+	end
+	if party.prize then
+		-- Друг дважды подбрасывает пригоршню (позы: Sway.driver и PairView). Монеты вылетают вместе с руками.
+		local was: number = party.prize
+		party.prize = if was < 2.7 then was + dt else nil
+		for i = 0, 1 do
+			local when = 1.04 + 0.95 * i
+			if was < when and was + dt >= when then
+				for _ = 1, 5 do
+					toss((party:hindFrame() * CF(0, 3.4, 0.6)).Position, party.frame.LookVector * s.v + V3((math.random() - 0.5) * 15, 27 + math.random() * 9, (math.random() - 0.5) * 7), party.frame.Position.Y + 1)
+				end
+				o.heapV -= 2.5
+				Sound.play("coin", 1.5)
+			end
 		end
 	end
 	if a or o.chest and o.chest.t then

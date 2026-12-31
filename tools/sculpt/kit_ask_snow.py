@@ -3,12 +3,13 @@ ask_gate ворота над развилкой: пролёт 100, доски в
 ask1_cloud_* комья тучи, что стоит поперёк дороги с вопросом: радиус около 9, середина в 0.
 ask1_head, ask1_body, ask1_nose снеговик поверх человека: голова радиусом 1,2, тело 1,75, середины в 0, лицо в -Y.
 ask1_tuft_* клок пуха, которым завалило дорогу: 13 на 13, верх на 5,6, под дорогу уходит на 3. ask1_gold_* куча монет того же размера, верх на 4,6, юбка до -9: кучи стоят горой одна выше другой.
+ask1_chest сундук без крышки, ask1_lid крышка (петля в 0, у сундука она в y 2,3, z 3,42), ask1_fill золото внутри: оно убывает само.
 ask1_haul горка монет на корме саней: радиус 2,3, низ в 0.
 Ходят комья целиком: клок не сжимается, а уходит под дорогу."""
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from ob_kit import *
 K = Kit('ask_snow', {'Snow': '#F6FAFF', 'SnowB': '#C2DCF8', 'SnowD': '#8FB4E6', 'Lil': '#CBB9FF', 'LilD': '#9A7FEA', 'Bark': '#7A4B36', 'BarkD': '#4E2F2E', 'Red': '#EE3B4C', 'Red2': '#AE2145', 'Gold': '#FFC23A', 'GoldL': '#FFE27A', 'GoldD': '#E08A1E',
-    'Rope': '#D9B27C', 'Way': '#35C95A', 'WayD': '#1C8A45', 'Rich': '#FFA51F', 'RichD': '#C2600F', 'Vio': '#8A45F2', 'VioD': '#5423B0', 'Coal': '#2B2E48', 'Tin': '#8CA0BE', 'Tin2': '#5E7196', 'Carrot': '#FF7F2E'})
+    'Rope': '#D9B27C', 'Way': '#35C95A', 'WayD': '#1C8A45', 'Rich': '#FFA51F', 'RichD': '#C2600F', 'Vio': '#8A45F2', 'VioD': '#5423B0', 'Coal': '#2B2E48', 'Wood': '#C07F3E', 'Tin': '#8CA0BE', 'Tin2': '#5E7196', 'Carrot': '#FF7F2E'})
 
 @K.prop
 def ask_gate(m):
@@ -101,4 +102,40 @@ def ask1_haul(m):
         a, r = k * 2.4, 1.95 * ((k + .3) / 24) ** .55; x, y = r * math.cos(a), r * math.sin(a); e = .12; q = rnd.uniform(.56, .76)
         d = unit(A(H(x - e, y) - H(x + e, y), H(x, y - e) - H(x, y + e), 2.6 * e) + rnd.normal(0, .3 if k % 4 else .7, 3)); o = A(x, y, H(x, y) + .1)
         m.cyl(o - d * .1, o + d * .12, q, q, lambda c, v, d=d: 'GoldL' if v @ d > .9 else 'GoldD', 9); m.cyl(o + d * .1, o + d * .15, q * .62, q * .62, 'Gold', 6)
+
+def face(m, color, pts, out, group='hard'):
+    for i in range(1, len(pts) - 1):
+        q = [pts[0], pts[i], pts[i + 1]]; n = np.cross(q[1] - q[0], q[2] - q[0])
+        if np.linalg.norm(n) > 1e-7: m.t.append([color, np.array(q if n @ out > 0 else [q[0], q[2], q[1]]), [{'Body': 1.0}] * 3, group])
+@K.prop
+def ask1_chest(m):
+    for z, w, d, c in ((.95, 5.7, 3.9, 'Bark'), (1.8, 5.95, 4.05, 'Wood'), (2.65, 6.2, 4.2, 'Bark')): m.box((0, 0, z), (w, d, .86), c, bevel=0)
+    for x in (2.75, -2.75):
+        for y in (1.75, -1.75): m.box((x * 1.02, y * 1.04, .3), (1.05, 1.05, .6), 'GoldD', bevel=0, taper=(.8, .8)); m.box((x * 1.04, y * 1.07, 1.8), (.78, .78, 2.75), 'Gold', bevel=.14, taper=(1.12, 1.1))
+    for y in (2.05, -2.05): m.box((0, y, 3.2), (6.6, .55, .5), 'Gold', bevel=.1)
+    for x in (3.02, -3.02): m.box((x, 0, 3.2), (.56, 3.6, .5), 'Gold', bevel=.1)
+    m.box((0, 0, 3.08), (5.6, 3.7, .1), 'BarkD', bevel=0)
+    for x in (1.35, -1.35):
+        for y in (-2.12, 2.12): m.box((x, y, 1.8), (.6, .3, 2.5), 'GoldD', bevel=0)
+@K.prop
+def ask1_lid(m):
+    arc = [(math.cos(math.radians(t)) * 2.3, math.sin(math.radians(t)) * 1.75) for t in (0, 32, 64, 90, 116, 148, 180)]
+    def half(x0, x1, k, col):
+        V = [A(x, y * k, max(0, h) * k) for x in (x0, x1) for y, h in arc]; n = len(arc)
+        for i in range(n - 1): face(m, col(i), [V[i], V[i + 1], V[n + i + 1], V[n + i]], (V[i] + V[i + 1]) * A(0, 1, 1))
+        for s, o in ((V[:n], x0), (V[n:], x1)): face(m, col(-1), s, A(1 if o > (x0 + x1) / 2 else -1, 0, 0))
+        face(m, col(-2), [V[0], V[n - 1], V[2 * n - 1], V[n]], A(0, 0, -1))
+    half(-3.0, 3.0, 1.0, lambda i: 'BarkD' if i == -2 else ('Wood', 'Bark')[i % 2])
+    for x in (-2.95, -1.35, 1.35, 2.95): half(x - .34, x + .34, 1.09, lambda i: 'Gold')
+    for y in (2.3, -2.3): m.box((0, y, .12), (6.5, .4, .5), 'Gold', bevel=.1)
+    m.cyl((0, -2.35, -.15), (0, -2.75, -.15), .98, .9, 'Gold', 10); m.cyl((0, -2.7, -.15), (0, -2.85, -.15), .62, .62, 'Red', 10)
+    for x, y, z, a, b in ((-1.9, .5, 1.72, 1.4, 1.05), (.4, .2, 1.82, 1.55, 1.15), (2.3, .9, 1.55, 1.0, .85)): m.stone((x, y, z), (a, b, .5), 'Snow', int(a * 10), 14, flat=-.3)
+    m.turn(0, (0, 0, 0), (0, -2.3, 0))
+@K.prop
+def ask1_fill(m):
+    rnd = np.random.default_rng(4); m.puff((0, 0, 0), (2.7, 1.75, .8), ['GoldD', 'Gold'], 10, border=(1,), low=0, n=2, wob=.05, seed=3)
+    for k in range(15):
+        a = k * 2.4; r = ((k + .3) / 15) ** .5; x, y = 2.45 * r * math.cos(a), 1.5 * r * math.sin(a); d = unit(A(x * .16, y * .25, 1) + rnd.normal(0, .3, 3)); o = A(x, y, .85 - .7 * r * r)
+        m.cyl(o - d * .1, o + d * .12, .68, .68, lambda c, v, d=d: 'GoldL' if v @ d > .9 else 'GoldD', 9); m.cyl(o + d * .1, o + d * .15, .42, .42, 'Gold', 6)
+    m.stone((-1.5, -1.0, .6), (.42, .36, .46), 'Red', 5, 10, flat=-9)
 K.done()
