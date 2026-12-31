@@ -398,6 +398,7 @@ local function build(r: any): any
 	e.folder = Instance.new("Folder")
 	e.folder.Name = "Hatch"
 	e.props = e.folder
+	e.stage = STAGE -- где помост в мире: частям, которые двигает не e:put
 	e.relic = Relic.new(rig, { root = e.folder, burst = Fx.burst }) -- звери наборов: черепки, капюшон и колесо
 	local dark = zone.edge:Lerp(zone.sky, 0.4):Lerp(BLACK, 0.74)
 	e.dark = dark

@@ -784,7 +784,7 @@ E.prism_ceratops = { time = 5, hero = { turn = 0.4, high = 0.08, look = 0.56, se
 	{ t = 0, turn = 0.2, high = 0.12, look = 0.42, see = 1.35, on = 0.4 },
 	{ t = 0.8, turn = 0.26, high = 0.08, look = 0.5, see = 1.4 },
 	-- Отъехали вверх: видно глыбу и как он прикрылся.
-	{ t = 1.25, turn = 0.3, high = 0.05, look = 0.74, see = 2.05 },
+	{ t = 1.25, turn = 0.3, high = 0.05, look = 0.72, see = 1.9 },
 	{ t = 1.8, turn = 0.32, high = 0.06, look = 0.66, see = 1.9 },
 	-- Под куполом крупно: лучи ещё дрожат от удара.
 	{ t = 1.98, turn = 0.62, high = 0.08, look = 0.06, see = 0.84, node = "Head", fov = 36, cut = true },
@@ -807,8 +807,9 @@ E.prism_ceratops = { time = 5, hero = { turn = 0.4, high = 0.08, look = 0.56, se
 		{ 2.7, 0, 0, yaw = 0.5 },
 		{ 5.6, 0, 0, yaw = 0.12 },
 	}, 0, 0.42)
-	local rock = e:prop(`{e.zone.id}_o1`, h * 0.5, HIDE)
+	local rock = e:prop(`{e.zone.id}_o1`, h * 0.72, HIDE)
 	local top = V3(0, h * 1.06, 0)
+	local side = e.stage * A(0, pi / 2 + 0.3, 0) -- боком к камере: лучи расходятся веером, как его воротник, и не закрывают морду
 	relic.shut = 1
 	e:cue(0.1, function()
 		e:slam(V3(0, 0, 0), 0.7, "crash")
@@ -872,10 +873,10 @@ E.prism_ceratops = { time = 5, hero = { turn = 0.4, high = 0.08, look = 0.56, se
 		relic.shut = 1 - ramp(t, UP + 0.1, UP + 0.12) + hump(t, 2.9, 3.3, fall - 0.06, fall + 0.02)
 		relic.rattle = 1.1 * hump(t, HIT, HIT + 0.03, HIT + 0.2, 2.5)
 		relic.flare = hump(t, fall + 0.1, fall + 0.3, 4.8, 5.4)
-		dome:update(dt, left, CF(0, 0, 0), relic:crown())
+		dome:update(dt, left, side, relic:crown())
 		-- Глыба падает всё быстрее и крутится, на стенке её больше нет.
 		local u = (t - 0.7) / (HIT - 0.7)
-		e:put(rock, if u > 0 and u < 1 then CF(top + V3(h * 0.25 * (1 - u), h * 2.1 * (1 - u * u), 0)) * A(u * 2.2, 1 + u, 0.4) else HIDE)
+		e:put(rock, if u > 0 and u < 1 then CF(top + V3(h * 0.25 * (1 - u), h * 2.1 * (1 - u * u), 0)) * A(2.2 * (u - 1), 1 + u, 0) else HIDE)
 		for _, one in arcs do
 			local k = pop(t, one.from, one.from + 0.34)
 			if k > 0.02 and k ~= one.k then
