@@ -5,7 +5,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Balance = require(Shared:WaitForChild("Balance"))
 local Rules = require(Shared:WaitForChild("Pair"))
 local Sim = require(Shared:WaitForChild("Sim"))
 local Tow = require(Shared:WaitForChild("Tow"))
@@ -30,6 +29,8 @@ local Hit = require(script.Parent.PairHit)
 local PairTape = require(script.Parent.PairTape)
 local Swap = require(script.Parent.Swap)
 local Tube = require(script.Parent.Tube)
+local TowStart = require(script.Parent.TowStart)
+local Trip = require(script.Parent.Trip)
 local Man = require(script.Parent.SnowMan)
 local Move = require(script.Parent.SnowMove)
 local Sway = require(script.Parent.Sway)
@@ -131,6 +132,7 @@ end
 local sheet: Frame, safe: Frame = nil :: any, nil :: any
 local ring: Frame, inner: Frame, dot: Frame, mark: UIStroke
 local throwing: Ui.Button, off: Ui.Button
+local lasso: Ui.Button, charge: Frame -- подсечка: кнопка третьего и сколько на неё накоплено
 local mitt: ImageLabel, bat: ImageLabel, shown = nil :: any, nil :: any, "snow_mitt" -- что нарисовано на кнопке броска
 local waiting: TextLabel? = nil
 local leap: Ui.Button? = nil -- кнопка «прыгнуть»
@@ -175,6 +177,13 @@ local function build()
 	throwing.frame.MouseButton1Up:Connect(function()
 		held = false
 	end)
+	-- Подсечка: кнопка третьего. Пока копится заряд, она маленькая и с полоской, можно подсечь: в полный рост.
+	lasso = Ui.button(sheet, "", UDim2.new(1, -30, 1, -30), UDim2.fromOffset(168, 168), C.orange, PairView.trip, { anchor = V2(1, 1), press = true })
+	lasso.frame.Name = "Trip"
+	Ui.sticker(lasso.frame, "Lasso", UDim2.fromScale(0.5, 0.46), UDim2.fromOffset(138, 138))
+	local back
+	back, charge = Ui.bar(lasso.frame, UDim2.new(0.5, 0, 1, -26), UDim2.fromOffset(120, 18), C.yellow, V2(0.5, 1))
+	back.ZIndex = 5
 	off = Ui.sure(safe, L.t("pair_off"), L.t("jump_sure"), UDim2.new(0, 22, 1, -26), UDim2.fromOffset(150, 58), function()
 		if PairView.quit then
 			PairView.quit()
@@ -463,6 +472,7 @@ local function hook(rig: Rig.Rig?, kicks: boolean)
 			Swap.pose(rig, o, foot)
 			Pan.guard(rig, o, foot)
 			Rush.pose(rig, o, foot)
+			Trip.pose(rig, o, foot)
 			Ammo.pose(rig, o, foot)
 			Fate.pose(rig, o, foot)
 			return nil
@@ -1112,7 +1122,9 @@ function PairView.view(dt: number, s: Sim.State, party: any, phase: string): (CF
 		return nil, 0
 	end
 	local f = film
-	if f and phase == "start" then
+	if TowStart.on then -- своя сцена и своя камера (PairView.back)
+		return nil, 0
+	elseif f and phase == "start" then
 		local view, fov = Film.view(f)
 		return view * Fx.shakeOffset(dt), fov
 	elseif PairView.drive or phase ~= "ride" then
@@ -1120,11 +1132,15 @@ function PairView.view(dt: number, s: Sim.State, party: any, phase: string): (CF
 	end
 	local at, lensNow = shoulder(dt, s, party)
 	at, lensNow = Pan.view(dt, at, lensNow, s, party)
-	return arc(dt, s, party, Egg.view(dt, s, party, at, lensNow))
+	local eye, lens = arc(dt, s, party, Egg.view(dt, s, party, at, lensNow))
+	return Tube.show(dt, eye, party.frame), lens
 end
 -- Каюр: обычная камера заезда, к которой подводит тот же пролёт.
 function PairView.back(dt: number, s: Sim.State, party: any, view: CFrame, fov: number): (CFrame, number)
-	if join and PairView.drive then
+	if TowStart.on then
+		join = nil
+		return TowStart.view(dt, view, fov)
+	elseif join and PairView.drive then
 		return arc(dt, s, party, view, fov)
 	elseif PairView.drive then
 		view, fov = Pan.back(dt, view, fov, s)
@@ -1159,7 +1175,7 @@ function PairView.begin(new: Info, s: Sim.State, party: any)
 	Guard.center = not drive
 	TrackView.keep = not drive
 	if new.tow then
-		Tube.begin(charOf(new.tow.id), tail, s)
+		Tube.begin(charOf(new.tow.id), tail, s, film)
 		TrackView.tow = true
 	end
 	yaw, join, fresh, hot = 0, nil, true, false
@@ -1174,7 +1190,7 @@ function PairView.begin(new: Info, s: Sim.State, party: any)
 		local mult = if State.data then State.data.coinMult else 1
 		-- Табло пассажира: его доля, как её посчитает сервер.
 		Hud.share = function(far: number): number
-			return Balance.distanceCoins(far, s.from, most) * Rules.share(if tail then Tube.count // Tow.SHARE else score) * mult
+			return Sim.road(s, far, most) * Rules.share(if tail then Tube.count // Tow.SHARE else score) * mult
 		end
 	end
 end
@@ -1221,6 +1237,7 @@ function PairView.finish()
 	Ammo.clear()
 	Pan.finish()
 	Rush.clear()
+	Trip.clear()
 	table.clear(cues)
 	PairView.offer(false)
 	hope(-1)
@@ -1380,8 +1397,31 @@ function PairView.film(dt: number, party: any): (number, boolean)
 	return went, f.t >= f.over
 end
 
--- Экран третьего: сколько монет осталось до рывка и кнопка «сойти».
-function third(phase: string)
+-- Третий тянет верёвку под лапы хранителя. Ватрушка пошла сразу, а попал ли он, решает сервер по тому, что было на этом экране.
+local cooled = 0
+function PairView.trip()
+	local s = ride
+	if not s or not PairView.tail or not lasso.frame.Visible or Tube.charge < Tow.NEED or clock < cooled or Guard.lead > Tow.SEEN or not Tow.open(s) or not Tube.trip(Tow.catches(s.lead)) then
+		return
+	end
+	cooled = clock + Tow.COOL
+	Teach.done("trip")
+	Net.Send("Tow.Trip", s.d)
+end
+-- Исход от сервера. charge: сколько заряда осталось, это знает только третий.
+function PairView.tripping(hit: boolean, left: number?)
+	if left then
+		Tube.charge = left
+	end
+	if PairView.tail then
+		Trip.judge(hit)
+	else
+		Tube.trip(hit)
+	end
+end
+-- Экран третьего: сколько монет осталось до рывка, кнопка подсечки и кнопка «сойти».
+local shape = { x = 0, v = 0 }
+function third(dt: number, phase: string)
 	local free = phase == "ride" and film == nil and not Dive.on() and not Hop.on()
 	sheet.Visible = free or waiting ~= nil
 	off.frame.Visible = free
@@ -1390,6 +1430,14 @@ function third(phase: string)
 		Teach.tip("tow", { act = "steer" })
 	elseif free then
 		Teach.done("tow")
+	end
+	local s = ride
+	local armed = free and s ~= nil and Trip.can() and clock > cooled and Tube.charge >= Tow.NEED and Guard.lead < Tow.SEEN and Tow.open(s)
+	lasso.frame.Visible = free and (Tube.charge > 0 or armed)
+	charge.Size = UDim2.fromScale(math.min(1, Tube.charge / Tow.NEED), 1)
+	lasso.scale.Scale = (0.5 + 0.5 * Skid.chase(shape, if armed then 1 else 0, 14, dt)) * (if armed then 1 + 0.05 * sin(clock * 9) else 1)
+	if armed then
+		Teach.tip("trip", { act = "throw", pic = "Lasso" })
 	end
 end
 -- Каждый кадр, когда сани и хранитель уже стоят на своих местах. calm: других сцен нет, местами меняться можно.
@@ -1480,7 +1528,7 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 			end
 		end
 	end
-	Tube.step(dt, s, party, phase, Hop.on())
+	Tube.step(dt, s, party, phase, Hop.on(), if film and film.t > film.kick and film.pal then film.pal.Position elseif film and film.t > film.land and Guard.rig then Guard.rig:node("Head").Position elseif pal then pal.root.Position else nil)
 	if phase == "start" then
 		Hit.limbs(film)
 	elseif Guard.prey and not Hop.on() then
@@ -1506,7 +1554,7 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	Ammo.update(dt, phase ~= "ride")
 	Swap.ask(dt, s, party, phase == "ride" and calm == true and not Egg.busy() and film == nil and pal ~= nil and mate ~= nil and not Hop.on() and not Dive.on() and not Tube.on(), PairView.drive, mate and mate.d, PairView.who())
 	if PairView.tail then
-		third(phase)
+		third(dt, phase)
 	end
 	moods(dt, phase)
 	if PairView.drive then
@@ -1584,7 +1632,12 @@ function PairView.init()
 	build()
 	Swap.init()
 	UserInputService.InputBegan:Connect(function(input: InputObject, used: boolean)
-		if not PairView.active or PairView.drive then
+		if not PairView.active then
+			return
+		elseif PairView.tail and THROW[input.KeyCode] and not UserInputService:GetFocusedTextBox() then
+			PairView.trip()
+			return
+		elseif PairView.drive then
 			return
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 and not used or THROW[input.KeyCode] and not UserInputService:GetFocusedTextBox() then
 			if leap and input.UserInputType ~= Enum.UserInputType.MouseButton1 then
@@ -1637,6 +1690,7 @@ function PairView.init()
 			TrackView.tow = false
 		end
 	end)
+	Net.On("Tow.Tripped", PairView.tripping)
 	Net.On("Pair.Thrown", PairView.thrown)
 	Net.On("Pair.Help", PairView.help)
 	Egg.init()

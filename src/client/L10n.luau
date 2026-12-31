@@ -447,6 +447,7 @@ local TEXT: { [string]: { string } } = {
 	t_tow = { "Steer the ring and grab coins", "Рули ватрушкой и лови монеты" },
 	t_mark = { "Hit the target 3 times in a row", "Попади в мишень 3 раза подряд" },
 	t_swap = { "You drive now", "Теперь рулишь ты" },
+	t_trip = { "Pull the rope under its paws", "Верёвкой под лапы" },
 	t_fork = { "Pick a road", "Выбирай дорогу" },
 	t_turn = { "Steer with the road", "Поворачивай вместе с дорогой" },
 	t_pull = { "Pull them off the berries", "Оттаскивай от ягод" },

@@ -64,6 +64,61 @@ check("другу в санях тоже", last(b, "Pair.End") and last(b, "Pair
 check("рекорда третьему нет", dc.Best == 0, dc.Best)
 check("все свободны", none(b) and none(c) and Tows.tail(a) == nil and Duels.idle(c))
 
+-- Подсечка: копит монетами, судит сервер по тому, что третий видел
+workspace:SetAttribute("TrackSeed", 419692013) -- своя дорога: на иной сани врезаются перед самым нажатием, и хранитель уже близко
+check("снова втроём", trio(b, c)) go() pass(1)
+local stage, since, fixed, grabbed, caught2, more = 0, 0, 90, {}, 0, 0
+local function trips(p) local n = 0 for _, m in inbox[p] do if m[1] == "Tow.Tripped" then n += 1 end end return n end
+local function answer() for i = #inbox[c], 1, -1 do local m = inbox[c][i] if m[1] == "Tow.Tripped" then return m[2], m[3] end end return nil end
+local function pull() now += 2 clock += 5 local n = trips(c) call(c, "Tow.Trip", Runs.sim(a).d - 8) local hit, left = answer() return trips(c) > n, hit, left end
+local after
+local s2 = ride(75, function(t, s)
+	local serv = Runs.sim(a)
+	if stage == 0 then
+		for i = math.max(0, s.d // Track.CHUNK - 1), s.d // Track.CHUNK do
+			for _, item in Sim.chunk(s, i) do
+				if caught2 < 20 + more and item.kind == "coin" and item.d < s.d - 15 and item.d > s.d - 40 and not grabbed[item.id] and not serv.taken[item.id] then
+					grabbed[item.id] = true caught2 += 1 call(c, "Tow.Coin", item.id)
+				end
+			end
+		end
+		if caught2 == 5 then local got, hit = pull() check("заряда мало: ничего не вышло", got and not hit) more = 1 caught2 = 6 end
+		if caught2 == 20 + more then stage, since, fixed = 1, t, 30 end
+	elseif t > since + 3 and Tow.open(serv) then
+		since = t
+		if stage == 1 then
+			local a0 = count(a, "Tow.Tripped") local got, hit, left = pull()
+			check("поймал лапы: минус заряд", got and hit == true and left == 8, `{hit} {left}`)
+			check("каюр получил это в ленту, видят оба", last(a, "Pair.Help") == Sim.TRIP and count(a, "Tow.Tripped") == a0 + 1 and last(b, "Tow.Tripped") == true)
+			after, stage, fixed = serv.lead, 2, nil
+		elseif stage == 2 then
+			check("хранитель отстал", serv.lead > after + 5, `{after} {serv.lead}`)
+			caught2, stage, fixed = 16 + more, 3, 90
+		elseif stage == 4 then
+			local got, hit, left = pull()
+			check("рано: перешагнул, половина осталась", got and hit == false and left == 6, `{hit} {left}`) stage, fixed = 5, 30
+		elseif stage == 5 then
+			local got, hit, left = pull()
+			check("остатка на вторую не хватает", got and hit == false and left == 6, `{hit} {left}`) stage = 6
+		end
+	elseif stage == 3 then
+		for i = math.max(0, s.d // Track.CHUNK - 1), s.d // Track.CHUNK do
+			for _, item in Sim.chunk(s, i) do
+				if caught2 < 20 + more and item.kind == "coin" and item.d < s.d - 15 and item.d > s.d - 40 and not grabbed[item.id] and not serv.taken[item.id] then
+					grabbed[item.id] = true caught2 += 1 call(c, "Tow.Coin", item.id)
+				end
+			end
+		end
+		if caught2 == 20 + more then stage, since, fixed = 4, t, 55 end
+	end
+	if fixed then s.lead, serv.lead = fixed, fixed end
+end)
+check("все случаи подсечки пройдены", stage == 6, stage)
+check("заезд у сервера тот же и после подсечки", math.abs(Runs.sim(a).d - s2.d) < 8, Runs.sim(a).d - s2.d)
+check("метры, отыгранные третьим, сосчитаны у всех одинаково", s2.won > 100 and math.abs(Runs.sim(a).won - s2.won) < 3, `{s2.won} {Runs.sim(a).won}`)
+check("друг и каюр подсекать не могут", (function() local n = trips(a) + trips(b) + trips(c) call(b, "Tow.Trip", s2.d) call(a, "Tow.Trip", s2.d) return trips(a) + trips(b) + trips(c) == n end)())
+check("сторож молчит и тут", calm(), next(signals)) clear()
+
 -- Кто раньше согласился, тот в санях
 check("снова втроём", trio(c, b)) check("первым был в: он в санях", b:GetAttribute("Rides") == 1 and Tows.tailed(b) and last(b, "Pair.Start").rear == 3) clear()
 -- Второй отказал

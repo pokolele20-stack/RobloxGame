@@ -4,7 +4,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Balance = require(Shared.Balance)
 local Rules = require(Shared.Tow)
 local Pair = require(Shared.Pair)
 local Sim = require(Shared.Sim)
@@ -18,13 +17,13 @@ local Runs = require(script.Parent.Runs)
 local Duels = require(script.Parent.Duels)
 
 local T = Net.T
-type Tow = { driver: Player, tail: Player, ready: boolean, on: boolean, coins: number, got: { [number]: boolean } }
+type Tow = { driver: Player, tail: Player, ready: boolean, on: boolean, coins: number, got: { [number]: boolean }, charge: number, last: number, seen: { { d: number, lead: number } } } -- charge: монеты на подсечку, seen: где хранитель был за последние секунды: третий видит его с опозданием
 local Tows = {
 	-- Кто сидит в санях этого каюра и кому сказать о прибавке к рывку. Ставит Pairs.
 	crew = function(driver: Player): { Player }
 		return { driver }
 	end,
-	boost = function(driver: Player) end,
+	boost = function(driver: Player, kind: number) end,
 }
 local tows: { [Player]: Tow } = {} -- по каюру и по третьему
 
@@ -44,7 +43,7 @@ function Tows.tailed(player: Player): boolean
 	return mine(player) ~= nil
 end
 function Tows.begin(driver: Player, tail: Player)
-	local tow: Tow = { driver = driver, tail = tail, ready = false, on = false, coins = 0, got = {} }
+	local tow: Tow = { driver = driver, tail = tail, ready = false, on = false, coins = 0, got = {}, charge = 0, last = 0, seen = {} }
 	tows[driver], tows[tail] = tow, tow
 	Runs.held[tail], Runs.host[tail] = true, driver
 	tail:SetAttribute("Running", true)
@@ -61,6 +60,13 @@ function Tows.push(driver: Player, name: string, ...: any)
 	local tow = his(driver)
 	if tow then
 		tow.on = tow.on or name == "Pair.Go"
+		local s = if name == "Pair.Tape" then Runs.sim(driver) else nil
+		if s then
+			table.insert(tow.seen, { d = s.d, lead = s.lead })
+			if #tow.seen > 60 then
+				table.remove(tow.seen, 1)
+			end
+		end
 		Push(name):Fire(tow.tail, ...)
 	end
 end
@@ -93,7 +99,7 @@ local function pay(tow: Tow, s: Sim.State)
 	local far, coins = math.floor(s.d), 0
 	if far - s.from >= 100 then
 		local most = Zones.list[Zones.indexAt(data.Best)].coin
-		local _, got = Currency.Earn(tow.tail, "Coins", math.floor(Balance.distanceCoins(far, s.from, most) * Pair.share(tow.coins // Rules.SHARE)), "pair")
+		local _, got = Currency.Earn(tow.tail, "Coins", math.floor(Sim.road(s, far, most) * Pair.share(tow.coins // Rules.SHARE)), "pair")
 		coins = got
 		P.changed(tow.tail)
 	end
@@ -138,8 +144,37 @@ local function coin(s: Sim.State, id: number): boolean
 	return false
 end
 
+-- Отставание хранителя в тот миг, который третий видел на экране, когда сани были в d.
+local function seen(tow: Tow, d: number): number?
+	local list = tow.seen
+	for i = #list, 2, -1 do
+		local a, b = list[i - 1], list[i]
+		if a.d <= d and d <= b.d then
+			return a.lead + (b.lead - a.lead) * (d - a.d) / math.max(0.01, b.d - a.d)
+		end
+	end
+	return nil
+end
+-- Подсечка: поймал лапы, минус целый заряд. Рано или поздно: хранитель перешагнул, половина осталась.
+local function trip(tow: Tow, d: number)
+	local s = Runs.sim(tow.driver)
+	local lead = seen(tow, d)
+	if not tow.on or not s or not lead or tow.charge < Rules.NEED or Runs.now() - tow.last < Rules.COOL * 0.8 or lead > Rules.SEEN + 4 or not Rules.open(s) then
+		Push("Tow.Tripped"):Fire(tow.tail, false, tow.charge)
+		return
+	end
+	local hit = Rules.catches(lead) and Runs.help(tow.driver, Sim.TRIP)
+	tow.last = Runs.now()
+	tow.charge -= if hit then Rules.NEED else Rules.NEED // 2
+	Push("Tow.Tripped"):Fire(tow.tail, hit, tow.charge)
+	tell(tow, "Tow.Tripped", hit)
+	if hit then
+		Tows.boost(tow.driver, Sim.TRIP)
+	end
+end
+
 function Tows.Init()
-	for _, name in { "Tow.Off", "Tow.At" } do
+	for _, name in { "Tow.Off", "Tow.At", "Tow.Tripped" } do
 		Push(name)
 	end
 	Runs.Closed:Connect(function(driver: Player, run: any)
@@ -164,6 +199,16 @@ function Tows.Init()
 			end
 		end,
 	})
+	Net.Listen("Tow.Trip", {
+		rate = { burst = 2, perSecond = 0.5 },
+		args = { T.number(0, 1e6) },
+		handler = function(player: Player, d: number)
+			local tow = mine(player)
+			if tow then
+				trip(tow, d)
+			end
+		end,
+	})
 	Net.Listen("Tow.Coin", {
 		rate = { burst = 14, perSecond = 12 },
 		args = { T.integer(0, 1e9) },
@@ -175,8 +220,9 @@ function Tows.Init()
 			end
 			tow.got[id] = true
 			tow.coins += 1
+			tow.charge = math.min(Rules.NEED * Rules.SPARE, tow.charge + 1)
 			if tow.coins % Rules.PUSH == 0 and Runs.help(tow.driver, Sim.TOW) then
-				Tows.boost(tow.driver)
+				Tows.boost(tow.driver, Sim.TOW)
 			end
 		end,
 	})
