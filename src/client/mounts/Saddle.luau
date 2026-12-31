@@ -142,6 +142,14 @@ local GESTURE: { [string]: { long: number, run: (any, Stance.Spec, number, numbe
 		s.look += V3(-0.35 * side, -0.4, 0) * on
 		o[if side > 0 then "rh" else "lh"] = { p = p, on = ease(on * 1.6) }
 	end },
+	slap = { long = 1.5, run = function(one, s, u, side, o) -- три хлопка по шее, наклонившись вбок: видно издали
+		local on = hill(u, 0, 0.16, 0.8, 1)
+		local up = abs(sin(clamp((u - 0.12) / 0.7, 0, 1) * pi * 3))
+		s.back += V3(0.42, -0.3 * side, 0.3 * side) * on
+		s.lean += V3(0, 0, 0.12 * side) * on
+		s.look += V3(-0.5 * side, -0.35 + 0.1 * up, 0.12 * side) * on
+		o[if side > 0 then "rh" else "lh"] = { p = Kit.grip(one.body, side) + V3(0.75 * side, -0.1 + 0.75 * up, -0.35), on = on }
+	end },
 	shift = { long = 1.5, run = function(_, s, u, side)
 		local up, sway = hill(u, 0.05, 0.3, 0.45, 0.8), sin(u * pi * 2) * hill(u, 0, 0.2, 0.8, 1)
 		s.hip += V3(0.08 * sway * side, 0.1 * up, -0.05 * up)
@@ -192,5 +200,37 @@ local GESTURE: { [string]: { long: number, run: (any, Stance.Spec, number, numbe
 Saddle.GESTURE = GESTURE
 Saddle.RACE = { "glance", "low", "cheer", "glance" }
 Saddle.ORDER = { "pat", "shift", "around", "shift", "pat", "stretch" }
+
+-- Чем занять руки, без одного ритма: по шее хлопает раз в 4–7 секунд, между хлопками остальное вразнобой.
+local OTHER = { "shift", "around", "around", "stretch", "glance", "shift", "around" }
+function Saddle.fidget(one: any): string
+	local now = one.body.t
+	if now > (one.patAt or 0) then
+		one.patAt = now + 4 + 3 * math.random()
+		one.last = "slap"
+		return "slap"
+	end
+	local pick = OTHER[math.random(#OTHER)]
+	if pick == one.last then
+		pick = if pick == "shift" then "around" else "shift"
+	end
+	one.last = pick
+	return pick
+end
+
+-- Проводы, секунды: повернулся (корень вертит Mount), хлопнул по боку, машет рукой над головой, смотрит вслед. to: где зверь в осях игрока.
+Saddle.BYE = 2.7
+function Saddle.bye(_: any, t: number, to: Vector3): (Stance.Spec, any)
+	local s = Stance.of({})
+	local yaw = clamp(math.atan2(-to.X, -to.Z), -1.45, 1.45)
+	local see = hill(t, 0, 0.2, 2.2, 2.65)
+	local pat, tap = hill(t, 0.02, 0.2, 0.55, 0.75), abs(sin((t - 0.18) * 12))
+	local wag, glad = hill(t, 0.75, 1.0, 2.1, 2.5), sin(t * 9.5)
+	s.look = V3(yaw * see, (0.12 + 0.1 * wag) * see, 0.07 * wag * sin(t * 4.7))
+	s.back = V3(0.1 * pat - 0.1 * wag, 0.3 * yaw * see, 0.05 * wag * glad)
+	s.rh = s.rh:Lerp(V3(0.5 - 0.5 * yaw, 0.15 + 0.16 * tap, -1.25 + 0.12 * tap), pat):Lerp(V3(0.62 + 0.4 * glad, 1.72 - 0.1 * abs(glad), -0.25), wag)
+	s.lh = s.lh:Lerp(V3(0.35, -1.45, -0.35), 0.6 * see)
+	return s, {}
+end
 
 return Saddle
