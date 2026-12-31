@@ -180,6 +180,7 @@ local function build()
 	-- Подсечка: кнопка третьего. Пока копится заряд, она маленькая и с полоской, можно подсечь: в полный рост.
 	lasso = Ui.button(sheet, "", UDim2.new(1, -30, 1, -30), UDim2.fromOffset(168, 168), C.orange, PairView.trip, { anchor = V2(1, 1), press = true })
 	lasso.frame.Name = "Trip"
+	lasso.frame.Visible = false -- пассажиру она закрывала бы бросок: показывает её только третий (third)
 	Ui.sticker(lasso.frame, "Lasso", UDim2.fromScale(0.5, 0.46), UDim2.fromOffset(138, 138))
 	local back
 	back, charge = Ui.bar(lasso.frame, UDim2.new(0.5, 0, 1, -26), UDim2.fromOffset(120, 18), C.yellow, V2(0.5, 1))
@@ -1183,7 +1184,7 @@ function PairView.begin(new: Info, s: Sim.State, party: any)
 		Egg.begin(new.egg, drive, s, party)
 	end
 	sheet.Visible = not drive
-	ring.Visible, throwing.frame.Visible, off.frame.Visible = false, false, false
+	ring.Visible, throwing.frame.Visible, off.frame.Visible, lasso.frame.Visible = false, false, false, false
 	if not new.drive then
 		park(true)
 		local most = Zones.list[Zones.indexAt(if State.data then State.data.best else 0)].coin
@@ -1277,7 +1278,7 @@ function PairView.turn()
 	local aft = not PairView.drive
 	Hud.aft, Guard.center, TrackView.keep = aft, aft, aft
 	sheet.Visible = aft
-	ring.Visible, throwing.frame.Visible, off.frame.Visible = false, false, false
+	ring.Visible, throwing.frame.Visible, off.frame.Visible, lasso.frame.Visible = false, false, false, false
 	hope(-1)
 	if not aft then
 		park(false)
