@@ -134,10 +134,7 @@ local function beast(m: Marks.Mark): Kit.Body
 			(look.footfall :: any)(body, name, at, power, TOOLS)
 		end
 		Land.foot(CF(at) * A(0, yaw, 0) * CF(0, 0, -0.5), "mount", look.height * (look.print or 1))
-		if look.heavy then -- снег подскакивает от каждого шага
-			puff(at + V3(0, 0.2, 0), look.heavy * (0.35 + 0.5 * fast))
-			hear(at, "land", 0.6, 0.12 + 0.3 * fast)
-		elseif fast > 0.45 and (string.sub(name, 4, 4) == "B" or power > 0.65) then
+		if fast > 0.45 and (string.sub(name, 4, 4) == "B" or power > 0.65) then
 			puff(at + V3(0, 0.2, 0), 0.25 + 0.5 * fast * power)
 		end
 		hear(at, "step", clamp(1.3 - look.height * 0.045, 0.6, 1.2), 0.16 + 0.4 * power * fast)
@@ -167,8 +164,8 @@ local function hold(one: One, still: boolean) -- still: стоит, пока с�
 	end
 	local h = held :: any
 	one.hum.AutoRotate = false
-	local k = if still then 0 else one.look.jump or 1 -- во сколько раз выше или ниже, чем прыгает сам
-	one.hum.JumpPower, one.hum.JumpHeight = h.jump * k ^ 0.5, h.high * k
+	local k = if still then 0 else one.look.spring or 1 -- во сколько раз сильнее толчок, чем у игрока
+	one.hum.JumpPower, one.hum.JumpHeight = h.jump * k, h.high * k * k
 end
 local function release()
 	local h = held
@@ -515,10 +512,16 @@ local function rider(one: One, dt: number)
 				end
 				hear(at, "land", 0.6, 1)
 			end
+			b.own.rear = min(one.rear, 1) -- остаётся 1, пока поза гаснет
 			if one.rear >= 1 and one.air <= 0 then
 				one.rear = 0
 			end
-			b.own.rear = min(one.rear, 1)
+			if one.rear > 0 then -- задние стоят на земле, хотя корень подпрыгнул
+				base *= CF(0, -one.up, 0)
+				one.at = base
+			end
+		elseif one.air > 0 then
+			b.own.rear = 0
 		end
 		local want = if one.air > 0 or one.rear > 0 then "air" elseif one.landed < 0.24 and i.speed < 6 then "land" elseif one.trick then "trick" else nil
 		Kit.move(b, dt, base, want, if want == "air" then 0.08 elseif want == "trick" then 0.4 elseif one.landed < 0.3 then 0.13 else 0.24, one.vy, one.up)

@@ -54,7 +54,7 @@ for i, f in enumerate(frames):
             for side, g in (('Left', 0), ('Right', 1)):
                 h = man.get(side + 'Hand') or man.get(side + ' Arm')
                 if h and m['hand'][g] > .98:
-                    R, t = cf(h[0]); palm = t - R[:, 1] * h[1][1] / 2; d = tree.query(palm)[0]; sums.setdefault('кисть', []).append(d); note('кисть', d, no)
+                    R, t = cf(h[0]); palm = t - R[:, 1] * h[1][1] / 2; d = off(palm, (T := pts.reshape(-1, 3, 3))[(np.abs(T - palm) < 2.5).all(2).any(1)]) if tree.query(palm)[0] > .08 else 0; sums.setdefault('кисть', []).append(d); note('кисть', d, no)
         if no % 5 == 0 and (m['phase'] == 'ride' or m['w'] > .95): # внутри ли точка: обход сетки вокруг неё
             tri = pts.reshape(-1, 3, 3)
             for part in man:
