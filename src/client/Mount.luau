@@ -200,6 +200,7 @@ local function meet(player: Player, char: Model, text: string, m: Marks.Mark): O
 	end
 	local low, deep = pelvis(d)
 	local body = beast(m)
+	body.own.short = if d.knees then clamp((1 - d.stand / 3) / 0.2, 0, 1) else 1 -- короткая рука берётся ближе
 	local late = Mount.now() - m.at > 3.5 -- вошёл позже: он уже едет
 	local one: One = {
 		player = player, char = char, root = d.root, hum = hum, doll = Stance.doll(d), joints = joints, text = text, mark = m, look = body.look, body = body, phase = if late then "ride" else "come", t = 0, w = if late then 1 else 0,
@@ -494,7 +495,7 @@ local function rider(one: One, dt: number)
 				one.gesture = g
 			end
 			-- Между жестами он живёт: дышит, качается вместе со зверем, смотрит туда же.
-			spec.back += V3(0.035 * sin(b.t * 2.1 - 0.5), 0.05 * sin(b.t * 0.9 + one.seed), 0.03 * sin(b.t * 0.83))
+			spec.back += V3(0.05 * sin(b.t * 2.1 - 0.5), 0.09 * sin(b.t * 0.9 + one.seed), 0.06 * sin(b.t * 0.83))
 			spec.look += V3(0.35 * sin(b.t * 0.62 + one.seed), 0.08 * sin(b.t * 0.77), 0.05 * sin(b.t * 1.1))
 			if g then
 				g.t += dt

@@ -164,7 +164,7 @@ local function sit(record)
 end
 local function jump() if hop == 0 then vy = 50 end end
 if what == "sit" then sit(true)
-elseif what == "idle" then sit(false) run(5.8, true)
+elseif what == "idle" then sit(false) for i = 1, 14 do run(1, true) local one = Mount.all[me] if one then one.tired = 4 end end
 elseif what == "ride" then
 	sit(false)
 	run(6.4, true, function(t) stick = if t < 0.2 then Vector3.zero elseif t < 1.7 then V3(0, 0, -0.17) elseif t < 3 then V3(0, 0, -0.36) elseif t < 5 then V3(0, 0, -1) else Vector3.zero end)

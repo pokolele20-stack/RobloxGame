@@ -14,7 +14,7 @@ export type Pose = { [string]: any }
 export type Gait = { from: number, rate: (number) -> number, duty: number, high: { [string]: number }, curl: { [string]: number }, off: { [string]: number }, hit: number }
 export type Info = { speed: number, turn: number, vy: number, up: number, t: number, accel: number, dir: number, own: { [string]: number } }
 export type Look = {
-	height: number, run: number, seat: Vector3, grip: { Vector3 }, wide: number, hang: Vector3, -- рост, скорость, седло, за что держатся (правая рука), куда свисает стопа от седла
+	height: number, run: number, seat: Vector3, grip: { Vector3 }, wide: number, hang: Vector3, -- рост, скорость, седло, за что держатся (правая рука: обычная и короткая), куда свисает стопа от седла
 	legs: { [string]: { tip: number, heel: number, y: number?, z: number? } }, -- края подошвы от щиколотки, вперёд и назад
 	gaits: { { name: string, gait: Gait } }, poses: { [string]: (Pose, number, Info) -> () },
 	soft: { [string]: { number } }, -- мягкие кости: частота, затухание, сила инерции
@@ -534,7 +534,8 @@ function Kit.touch(b: Body, hip: Vector3, turn: CFrame, low: number, half: numbe
 	return if best > -9 then best - 0.05 else 0
 end
 function Kit.grip(b: Body, side: number): Vector3
-	local g = b.look.grip[1] * b.s
+	local list = b.look.grip
+	local g = list[1]:Lerp(list[2] or list[1], b.own.short or 0) * b.s
 	return if b.look.reins then b.neck * (V3(g.X * side, g.Y, g.Z) - b.homes.Neck) else b.chest * (V3(g.X * side, g.Y, g.Z) - b.homes.Chest)
 end
 

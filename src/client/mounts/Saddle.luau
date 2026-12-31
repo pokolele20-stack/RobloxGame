@@ -135,7 +135,7 @@ local GESTURE: { [string]: { long: number, run: (any, Stance.Spec, number, numbe
 		local on = hill(u, 0, 0.22, 0.78, 1)
 		local rub = sin(u * 26)
 		local p = Kit.grip(one.body, side) + V3(0.35 * side, 0.12 + 0.1 * max(0, rub), -0.3 - 0.25 * sin(u * 13))
-		s.back += V3(0.24, -0.16 * side, 0.1 * side) * on
+		s.back += V3(0.4, -0.2 * side, 0.12 * side) * on
 		s.look += V3(-0.35 * side, -0.4, 0) * on
 		o[if side > 0 then "rh" else "lh"] = { p = p, on = ease(on * 1.6) }
 	end },

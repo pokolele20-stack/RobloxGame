@@ -25,7 +25,7 @@ end
 
 local Wolf: any = {
 	height = 8.2, run = 40, nose = 4.6, zoom = 17, bounce = 17, start = 0.72,
-	seat = V3(0, 5.74, 0.78), grip = { V3(0.55, 6.62, -1.02) }, reins = true, wide = 1.25, hang = V3(1.62, -1.8, -0.1),
+	seat = V3(0, 5.74, 0.78), grip = { V3(0.55, 6.62, -1.02), V3(0.42, 6.53, -0.62) }, reins = true, wide = 1.25, hang = V3(1.62, -1.8, -0.1),
 	pad = { { 0, 6.81, -0.88, 1 }, { -0.3, 6.53, -0.58, 1 }, { 0, 6.65, -0.58, 1 }, { 0.3, 6.53, -0.58, 1 }, { -0.3, 6.39, -0.28, 1 }, { 0, 6.47, -0.28, 1 }, { 0.3, 6.39, -0.28, 1 }, { -0.3, 6.22, 0.02, 1 }, { 0, 6.22, 0.02, 1 }, { 0.3, 6.22, 0.02, 1 }, { -0.3, 6.01, 0.32, 1 }, { 0, 5.97, 0.32, 1 }, { 0.3, 6.01, 0.32, 1 }, { -0.3, 5.76, 0.62, 0.7 }, { 0, 5.71, 0.62, 0.7 }, { 0.3, 5.76, 0.62, 0.7 }, { -0.3, 5.72, 0.92, 0.29 }, { 0, 5.8, 0.92, 0.33 }, { 0.3, 5.72, 0.92, 0.27 }, { -0.3, 5.68, 1.22, 0.15 }, { 0, 5.75, 1.22, 0.18 }, { 0.3, 5.68, 1.22, 0.14 }, { 0, 5.71, 1.52, 0.06 }, { 0, 5.72, 1.82, 0.03 } },
 	push = 2.2, -- до этой высоты задние ещё толкаются от земли
 	legs = { LegFL = { tip = 1.05, heel = 0.2 }, LegFR = { tip = 1.05, heel = 0.2 }, LegBL = { tip = 1.43, heel = -0.2 }, LegBR = { tip = 1.43, heel = -0.2 } },
@@ -48,7 +48,7 @@ local function ears(o: Kit.Pose, back: number, out: number) -- прижаты н
 end
 
 -- Стоит: дышит, переносит вес, оглядывается, хвосты живут.
-function P.idle(o: Kit.Pose, _: number, i: Kit.Info)
+local function rest(o: Kit.Pose, _: number, i: Kit.Info)
 	local t = i.t
 	local breath = sin(t * 2.1)
 	local lean = sin(t * 0.83)
@@ -61,6 +61,34 @@ function P.idle(o: Kit.Pose, _: number, i: Kit.Info)
 	o.jaw = 0.12 + 0.06 * sin(t * 5.2) * max(0, sin(t * 0.4))
 	ears(o, 0.12 * max(0, sin(t * 1.9)) ^ 8, 0)
 	tail(o, 0.6, 1, 0.1, 0.5, t * 1.5)
+end
+-- Стоит, но не столбом: нюхает снег, оглядывается на седока, скребёт лапой, потягивается. Круг 12,6 с.
+function P.idle(o: Kit.Pose, p: number, i: Kit.Info)
+	rest(o, p, i)
+	local t = (i.t + 11.6) % 12.6
+	local sniff = hill(t, 0.2, 0.9, 1.9, 2.7)
+	local back = hill(t, 3.5, 4.1, 5.1, 5.8)
+	local dig, on = hill(t, 6.7, 7, 8.2, 8.5), hill(t, 6.4, 6.9, 8.3, 8.8)
+	local yawn = hill(t, 9.7, 10.4, 11.2, 11.9)
+	o.neck += -0.8 * sniff + 0.05 * back - 0.3 * on + 0.3 * yawn
+	o.nose += -0.35 * sniff + 0.05 * sniff * sin(t * 19) - 0.25 * on + 0.22 * yawn
+	o.look = o.look * (1 - max(back, on, 0.6 * sniff)) + 0.28 * sniff * sin(t * 2.6) + 1.35 * back - 0.25 * on
+	o.tilt += 0.2 * back - 0.12 * on
+	o.bend = 0.16 * back
+	o.y += -0.3 * sniff - 0.12 * on - 0.22 * yawn
+	o.pitch += -0.07 * sniff - 0.12 * yawn
+	o.x += 0.2 * on
+	o.roll -= 0.03 * on
+	o.jaw += 0.62 * yawn + 0.05 * sniff * max(0, sin(t * 19))
+	ears(o, 0.45 * yawn + 0.1 * sniff, 0.15 * back)
+	if dig > 0.5 then -- три гребка
+		o.fFL = 1
+	end
+	if dig > 0 then
+		local scrape = (t - 7) * TAU / 0.42
+		o.FL = V3(0, 0.22 + 0.28 * max(0, sin(scrape)), -0.45 + 0.65 * math.cos(scrape)) * dig
+		o.cFL = 0.3 + 0.4 * max(0, sin(scrape))
+	end
 end
 function P.walk(o: Kit.Pose, p: number, i: Kit.Info)
 	o.y = -0.3 + 0.07 * wave(p, 0.12, 2)
@@ -119,7 +147,7 @@ function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 end
 -- Сел с прыжка на месте: просел и встал.
 function P.land(o: Kit.Pose, p: number, i: Kit.Info)
-	P.idle(o, p, i)
+	rest(o, p, i)
 	o.y -= 0.5
 	o.FL, o.FR = V3(0.1, 0, -0.35), V3(0.1, 0, -0.2)
 	o.neck -= 0.12
@@ -152,7 +180,7 @@ local function shaking(t: number): number
 end
 function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local t = (i.own.trick or 0) * LONG
-	P.idle(o, p, i)
+	rest(o, p, i)
 	local sit = hill(t, 0.05, 0.8, 4.6, 5.15)
 	local draw = hill(t, 0.75, 1.4, 1.48, 1.7) + 0.6 * hill(t, 2.9, 3.08, 3.12, 3.3)
 	local cry, second = hill(t, CRY[1][1], CRY[1][1] + 0.3, CRY[2][2] - 0.2, CRY[2][2] + 0.25), hill(t, CRY[2][1], CRY[2][1] + 0.25, CRY[2][2] - 0.2, CRY[2][2] + 0.2)
