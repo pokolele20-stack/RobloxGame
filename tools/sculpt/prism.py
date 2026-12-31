@@ -8,9 +8,14 @@ from lib import *
 from lib import _bez, _chain
 from curls import skin
 HEAD, PITCH, K = (0, -7.8, 14.8), 3, 2.75
+O = A(0, .55, .25); U = unit(A(0, .42, 1)); N = unit(np.cross(A(1, 0, 0), U)); N = N if N[1] < 0 else -N; X = A(1, 0, 0)
+NN = 7; ST = 128 / (NN - .5); RAY = 'ABCDEFG'      # воротник: средний луч и шесть пар, у каждого своя кость, чтобы раскрываться волной
+def pt(a, r, h): t = math.radians(a); return O + (X * math.sin(t) + U * math.cos(t)) * r + N * (h + .07 * r * r * .5)      # чаша: края чуть вперёд
+fb = lambda a: 'FrillA' if a < ST / 2 else f'Frill{RAY[min(NN - 1, int(a / ST + .5))]}L'
+def far(a, r): return tuple(float(v) for v in (pt(a, r, 0) * K) @ rotm(PITCH, 0, 0).T + A(*HEAD))
 BOW = ('Ruby', 'Amber', 'Lemon', 'Lime', 'Teal', 'Sky', 'Violet', 'Rose')
 B = {'Body': (None, (0, 5.6, 8.4), (0, 1.0, 9.0)), 'Chest': ('Body', (0, 1.0, 9.0), (0, -3.6, 9.6)), 'Neck': ('Chest', (0, -3.6, 10.8), (0, -6.2, 13.8)), 'Head': ('Neck', (0, -6.4, 14.4), (0, -13.2, 13.8)), 'Jaw': ('Head', (0, -8.2, 13.0), (0, -12.4, 11.8)),
- 'FrillA': ('Head', (0, -5.4, 17.0), (0, -3.0, 24.8)), 'FrillBL': ('Head', (2.2, -5.4, 16.0), (7.0, -3.4, 22.0)), 'FrillCL': ('Head', (2.6, -5.4, 14.4), (8.6, -3.8, 14.8)),
+ 'FrillA': ('Head', far(0, 1.0), far(0, 3.5)), **{f'Frill{RAY[i]}L': ('Head', far(ST * i, 1.0), far(ST * i, 3.4)) for i in range(1, NN)},
  'LegFL1': ('Chest', (3.2, -3.0, 8.2), (3.8, -2.4, 5.2)), 'LegFL2': ('LegFL1', (3.8, -2.4, 5.2), (3.7, -3.2, 2.2)), 'LegFL3': ('LegFL2', (3.7, -3.2, 2.2), (3.7, -4.2, .4)),
  'LegBL1': ('Body', (2.7, 6.0, 8.2), (3.5, 4.8, 5.2)), 'LegBL2': ('LegBL1', (3.5, 4.8, 5.2), (3.3, 7.0, 3.0)), 'LegBL3': ('LegBL2', (3.3, 7.0, 3.0), (3.4, 6.0, .4)),
  'Tail': ('Body', (0, 8.2, 8.6), (0, 11.6, 7.6)), 'Tail2': ('Tail', (0, 11.6, 7.6), (0, 14.6, 7.0)), 'Tail3': ('Tail2', (0, 14.6, 7.0), (0, 17.4, 9.0))}
@@ -42,15 +47,12 @@ horn([(.52, -.42, .72), (.95, -1.1, 1.5), (1.3, -2.1, 1.9), (1.25, -2.7, 3.1)], 
 m.lock([(.86, -.3, -.42), (1.45, -.1, -.7), (1.9, .4, -.95)], .3, .24, (.3, -.8, .2), ['Light', 'Horn'], 'Head', 'horn', n=4, w0=.9, peak=.2, border=.45)
 
 # ---------- воротник: веер из двух рядов самоцветов, каждый луч своего цвета ----------
-O = A(0, .55, .25); U = unit(A(0, .42, 1)); N = unit(np.cross(A(1, 0, 0), U)); N = N if N[1] < 0 else -N; X = A(1, 0, 0)
-fb = lambda a: 'FrillA' if a < 24 else 'FrillBL' if a < 78 else 'FrillCL'
-def pt(a, r, h): t = math.radians(a); return O + (X * math.sin(t) + U * math.cos(t)) * r + N * (h + .07 * r * r * .5)      # чаша: края чуть вперёд
 def gem(a0, a1, r0, r1, col, th, bone, tip=0.0, gap=1.6, group='frill', mirror=True, back='Deep'):
     g = lambda a, r: gap / max(r, .3); rm = r0 + (r1 - r0) * .62; am = (a0 + a1) / 2; A0, A1 = a0 + g(a0, r1), a1 - g(a1, r1); R = [(A0 + .3, r0), (A1 - .3, r0), (A1, rm), (am + (a1 - a0) * .16, r1), (am, r1 + tip), (am - (a1 - a0) * .16, r1), (A0, rm)]
     c = (am, (r0 + r1) / 2); lay = lambda k, h: [pt(c[0] + (a - c[0]) * k, c[1] + (r - c[1]) * k, h) for a, r in R]
     m.loft([lay(.9, -.16), lay(1.0, -.02), lay(1.0, .1), lay(.66, .1 + th)], [back, 'GlowVein', col], [{bone: 1.0}] * 4, group, mirror=mirror)
     m.loft([[p - N * .02 for p in lay(.86, -.16)], [p - N * .16 for p in lay(.55, -.16)]], [col], [{bone: 1.0}] * 2, group, mirror=mirror)      # изнанка тоже цветная: её видно с саней
-NN = 7; ST = 128 / (NN - .5); ang = [0] + [ST * i for i in range(1, NN)]
+ang = [0] + [ST * i for i in range(1, NN)]
 for i, a in enumerate(ang):
     h = ST / 2; mir = i > 0; c1, c2 = BOW[i % 8], BOW[(i + 1) % 8]
     gem(a - h, a + h, 1.02, 2.0, c2, .2, fb(a), mirror=mir); L = 3.55 - .1 * i
@@ -58,10 +60,9 @@ for i, a in enumerate(ang):
     q = pt(a, L + .3, .0); d = unit(pt(a, L + 1, 0) - pt(a, L, 0)); m.lock([q - d * .3, q + d * .35 + N * .06, q + d * .85 + N * .22], .17, .15, tuple(N), ['HornD', 'Horn'], fb(a), 'frill', n=3, sides=4, w0=1, peak=.05, border=.3, mirror=mir)      # зубец-жемчужина
     if i < NN - 1:
         aa = a + h; q = pt(aa, L - .05, .02); d = unit(pt(aa, 4, 0) - pt(aa, 3, 0)); m.lock([q - d * .75, q + d * .1, q + d * .62 + N * .1], .13, .13, tuple(N), ['GlowVein'], fb(aa), 'frill', n=3, w0=.6, peak=.6)
-SH = [pt(a, 2.0, -.1) for a in np.linspace(0, 128, 9)]      # тёмная основа воротника под камнями
-for r0, r1 in ((.3, 1.9), (1.9, 3.0)):
-    for j in range(8):
-        a0, a1 = 128 * j / 8, 128 * (j + 1) / 8; q = [pt(a0, r0, -.06), pt(a1, r0, -.06), pt(a1, r1, -.06), pt(a0, r1, -.06)]; m.loft([[p - N * .08 for p in q], [p + N * .06 for p in q]], ['Deep'], [{fb((a0 + a1) / 2): 1.0}] * 2, 'frill')
+for i, a in enumerate(ang):      # тёмная основа под камнями: у каждого луча своя, чтобы веер складывался
+    for r0, r1 in ((.3, 1.9), (1.9, 3.0)):
+        q = [pt(a - ST / 2, r0, -.06), pt(a + ST / 2, r0, -.06), pt(a + ST / 2, r1, -.06), pt(a - ST / 2, r1, -.06)]; m.loft([[p - N * .08 for p in q], [p + N * .06 for p in q]], ['Deep'], [{fb(a): 1.0}] * 2, 'frill', mirror=i > 0)
 m.badge('Lemon', [[(0, .5), (.36, .0), (0, -.5), (-.36, .0)]], (0, -.35, .98), (0, -.4, 1), thick=.3); m.badge('GlowVein', [[(0, .32), (.22, .0), (0, -.32), (-.22, .0)]], (0, -.37, 1.08), (0, -.4, 1), thick=.28)
 m.place(('head', 'beak', 'brow', 'horn', 'mark', 'frill'), HEAD, (PITCH, 0, 0), K)
 
@@ -71,6 +72,8 @@ def slabs(o, d, w, l, bone, col, tip=None, lean=.12, up=(0, 1, -.15), mir=True, 
     if not mir: L = (lambda L0: lambda s, z, dy=0: [p for p in L0(s, z, dy)])(L)
     m.loft([L(1.0, -.3), L(1.02, h * .5), L(.72, h)], ['Night' if col != 'Light' else 'Stone', 'Light' if col == 'Stone' else 'Stone', col], [{bone: 1.0}] * 3, 'plates', mirror=mir)
     if tip: c = P + Q * (h + .02); m.loft([[c + x * a * w * .2 + e * k * l * .26 - Q * .1 for a, k in ((0, 1), (1, 0), (0, -1), (-1, 0))], [c + x * a * w * .13 + e * k * l * .16 + Q * .16 for a, k in ((0, 1), (1, 0), (0, -1), (-1, 0))]], [tip], [{bone: 1.0}] * 2, 'gems', mirror=mir)
+for z, y, w in ((12.9, -4.6, 2.3), (11.0, -3.9, 2.5)):      # шея: загривок и бока
+    for a in (34, 82): t = math.radians(a); slabs((0, y, z), (math.sin(t), .35 * math.cos(t), math.cos(t)), w, 2.0, 'Neck' if z > 12 else 'Chest', 'Stone' if a > 50 else 'Main', BOW[1] if a < 50 and z < 12 else None, h=.45)
 ax = lambda y: float(np.interp(y, [-6, -2, 2, 6, 9], [12.2, 9.4, 9.0, 8.8, 8.6]))
 for i, y in enumerate((-3.2, -.9, 1.4, 3.7, 6.0, 8.0)):
     bn = 'Chest' if y < 0 else 'Body'; k = 1 - .07 * i
