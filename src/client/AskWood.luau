@@ -21,6 +21,8 @@ local sin, pi, exp, min, max, abs, clamp = math.sin, math.pi, math.exp, math.min
 local LIME, LEAF, JUICE, JUICE2 = Color3.fromHex("BCE64A"), Color3.fromHex("46A84A"), Color3.fromHex("A92AD2"), Color3.fromHex("D77BF5")
 local HEDGE = 28.5 -- где стоят кусты
 local FACE = 23.5 -- где у них ягоды
+local BRIM = 21.7 -- дальше бок зверя не заходит: в кусте только морда
+local TURN = 6.5 -- быстрее голова не поворачивается, радиан в секунду
 local BITE = 0.36 -- один укус, с
 local SOON = 0.4 -- за столько секунд до рывка звери поворачивают головы
 
@@ -163,9 +165,9 @@ function AskWood.destroy(self: Wood, party: any?)
 		end
 	end
 	if party then
-		party.heave, party.nibble, party.lens, party.calm = nil, nil, nil, nil
+		party.heave, party.nibble, party.lens, party.calm, party.brim = nil, nil, nil, nil, nil
 		for _, p in party.pets do
-			p.pull, p.veer = nil, nil
+			p.pull, p.veer, p.mid = nil, nil, nil
 			p.rig.anim.munch = nil
 		end
 	end
@@ -254,6 +256,9 @@ function AskWood.step(self: Wood, dt: number, s: Sim.State, party: any, a: Ask.A
 	local h = self.heave
 	local k = if a then clamp((s.d - a.out + 4) / 10, 0, 1) * clamp((a.bed - s.d) / 12, 0, 1) else 0
 	party.wade = 0.45 * k
+	-- Упряжка входит в кусты раньше саней.
+	local thick = if a then clamp((s.d + (party.front or 30) - a.out + 14) / 14, 0, 1) * clamp((a.bed + 6 - s.d) / 12, 0, 1) else 0
+	party.brim = if thick > 0 then BRIM + 9 * (1 - thick) else nil
 	party.yaw = -0.17 * h
 	party.calm = self.lens
 	party.bank = -0.13 * h + 0.03 * k * sin(self.sway * 7)
@@ -292,7 +297,7 @@ function AskWood.step(self: Wood, dt: number, s: Sim.State, party: any, a: Ask.A
 		-- Тянется, пока губы не дойдут до ягод: длинному и высокому хватает шеи, короткий отходит от верёвки сам.
 		local want = 0
 		if on then
-			want = clamp(w.pull + FACE + (if w.tall > 8 then 1.6 else 0) - here.X * side, 0, 6 + 4 * min(2, p.row))
+			want = clamp(w.pull + FACE + (if w.tall > 8 then 1.6 else 0) - here.X * side - (p.stuck or 0), 0, 6 + 4 * min(2, p.row)) -- stuck: упёрся в куст боком, дальше тянется одной шеей
 		elseif tugging and self.since > late + 0.1 and side == turned then -- дальний в паре подтягивается следом
 			local pal = if p.lane > 0 then self.pets[i - 1] else self.pets[i + 1]
 			want = if pal then 0.6 * pal.pull else 0
@@ -304,8 +309,9 @@ function AskWood.step(self: Wood, dt: number, s: Sim.State, party: any, a: Ask.A
 		w.t += dt
 		local bite = (w.t + i * 0.13) % BITE / BITE -- укус: ткнулся, рванул на себя
 		local dig = w.eat * (if bite < 0.35 then sin(pi * bite / 0.35) else -0.45 * sin(pi * (bite - 0.35) / 0.65))
+		p.mid = Path.frame(s.d + p.ahead, 0, 0):PointToObjectSpace(at.Position).X -- дорога с вопросом отходит от трассы вбок
 		p.pull = side * (w.pull + 0.9 * dig * min(1.6, rig.scale))
-		p.veer = -side * 0.32 * w.eat * clamp(11 / rig.size.Z, 0.35, 1)
+		p.veer = -side * 0.4 * w.eat * clamp(11 / rig.size.Z, 0.35, 1)
 		local open = 0
 		-- Взгляд. Крайний смотрит в куст, дальний на то, что летит к нему, остальные на ягоды рядом.
 		local ahead = rig.size.Z * 0.35
@@ -422,10 +428,21 @@ function AskWood.step(self: Wood, dt: number, s: Sim.State, party: any, a: Ask.A
 		local w, gaze = self.pets[i], p.rig.anim.gaze
 		if w and gaze then
 			local at = road(self.f, s.d + p.ahead, 0, 0)
-			local goal = at:PointToObjectSpace(gaze.at)
-			local look = if w.look then w.look:Lerp(goal, 1 - exp(-dt * 11)) else goal
+			-- Взгляд ведёт по кругу через дорогу впереди: по прямой точка прошла бы сквозь самого зверя, и голова щёлкнула бы за кадр. look: угол, высота, даль.
+			local own = at:PointToObjectSpace(p.rig.root.Position) * V3(1, 0, 1)
+			local rel = at:PointToObjectSpace(gaze.at) - own
+			local yaw = clamp(math.atan2(rel.X, -rel.Z), -2.3, 2.3)
+			if w.look and abs(yaw) > 2 and abs(w.look.X) > 1 and yaw * w.look.X < 0 then
+				yaw = -yaw -- на каюра за спиной смотрит через то же плечо
+			end
+			local goal = V3(yaw, rel.Y, max(6, (rel * V3(1, 0, 1)).Magnitude))
+			local look = goal
+			if w.look then
+				local d = (goal - w.look) * (1 - exp(-dt * 11))
+				look = w.look + V3(clamp(d.X, -TURN * dt, TURN * dt), d.Y, d.Z)
+			end
 			w.look = look
-			gaze.at = (at * CF(look)).Position
+			gaze.at = (at * CF(own + V3(look.Z * sin(look.X), look.Y, -look.Z * math.cos(look.X)))).Position
 		elseif w then
 			w.look = nil
 		end

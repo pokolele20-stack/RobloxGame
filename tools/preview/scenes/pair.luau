@@ -746,6 +746,11 @@ else
 					if top > 3 then print(string.format("поворот %d за шаг %.1f кто %d", n, top, who)) end
 				end
 				spun = all
+				if f.zone == 2 and n % 5 == 0 then -- где бок зверя: кусты начинаются с 23,5
+					local far = {}
+					for i, p in party.pets do local x = Path3.frame(s.d + p.ahead, 0, 0, nil, f.ask):PointToObjectSpace(p.rig.root.Position).X table.insert(far, string.format("%.1f+%.1f", x, p.body.half)) end
+					print(string.format("бок %d сани %.1f звери %s", n, s.x, table.concat(far, " ")))
+				end
 			end
 			if n % 40 == 0 then -- нагрузка: видимые сетки и треугольники не считаются, только детали, тени и источники частиц
 				local all, seen, shade, dust = 0, 0, 0, 0

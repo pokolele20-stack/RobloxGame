@@ -554,6 +554,21 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		if spots then
 			side += (spots[i] + (p.pull or 0) - side) * (1 - math.exp(-dt * 16)) -- pull: в сцене зверя тянет вбок
 		end
+		-- brim: на таком расстоянии от середины дороги (mid) стоят кусты. Крайний упирается в них боком и дальше не идёт, напарник держит от него своё место.
+		p.stuck = 0
+		if self.brim then
+			local base = p.x + p.gate + p.lane * math.cos(p.lean) + side - (p.mid or 0)
+			local way = if base > 0 then 1 else -1
+			local outer = p
+			for _, q in self.pets do
+				if q.row == p.row and q.lane * way > outer.lane * way then
+					outer = q
+				end
+			end
+			local limit = self.brim - outer.body.half - (outer.lane - p.lane) * way
+			p.stuck = math.max(0, base * way - limit)
+			side -= way * p.stuck
+		end
 		-- Куда повёрнут: по тому, как зверь на деле смещается вбок. Разворачивается не рывком, а пара поворачивает строем, как одно целое: иначе хвост одного проходит сквозь другого.
 		local lean = -math.atan((vx + (side - p.side) / math.max(dt, 0.001)) / math.max(v, 60 + 70 * (self.calm or 0))) -- calm: в малиннике сани ползут, и тот же увод вбок развернул бы упряжку рывком
 		p.lean += (lean - p.lean) * (1 - math.exp(-dt * 12))
