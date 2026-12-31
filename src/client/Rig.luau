@@ -157,6 +157,15 @@ function Rig.bend(node: any, r: Vector3, order: Enum.RotationOrder?)
 	node.bone.Transform = put
 end
 
+-- Веко большеглазого: k от 0 до 1. Глаз смотрит чуть вбок, и веко идёт вокруг его оси, а не вокруг оси головы.
+Rig.LIDS = { walrus_pup = { 2.0, 0.35 } } :: { [string]: { number } } -- на сколько опускается, на сколько глаз повёрнут наружу
+function Rig.lid(id: string, side: string, k: number): Vector3
+	local way = Rig.LIDS[id]
+	local out = if side == "L" then way[2] else -way[2]
+	local x, y, z = (CFrame.Angles(0, out, 0) * CFrame.Angles(-way[1] * k, 0, 0) * CFrame.Angles(0, -out, 0)):ToEulerAnglesYXZ()
+	return Vector3.new(x, y, z)
+end
+
 -- Зверь со скелетом: узлы это кости, цвет сетки берётся из палитры look:mutation.
 local function skinned(source: Model, height: number?, colors: { [string]: string }?, mutation: string?, look: string?): Rig
 	local model = source:Clone()

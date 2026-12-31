@@ -50,13 +50,13 @@ local EXTRA = { oddsyeti = { "shop", function() Windows.gamble("YetiEvent") end 
 local tail = (if ru then "_ru" else "") .. (if small then (if table.find(arg, "se") then "_se" else "_phone") else "") .. (if table.find(arg, "low") then "_low" elseif table.find(arg, "got") then "_got" elseif table.find(arg, "pad") then "_pad" elseif table.find(arg, "packs") then "_" .. arg[#arg] elseif table.find(arg, "new") or table.find(arg, "late") or table.find(arg, "full") or table.find(arg, "few") then "_" .. arg[#arg] else "")
 if table.find(arg, "mate") then Hud.mate = function() return "one", env.players[2] end end Hud.friends() State.data.boosts.speed = os.time() + 740 Hud.campUpdate(1 / 30)
 if what == "postlead" then -- стрелки до моржа из своего участка: у ворот, с настила, на полпути и у круга, где они гаснут
-	local cam, Post = WS.CurrentCamera, require(Shared.Post)
+	local cam, Post, P = WS.CurrentCamera, require(Shared.Post), mod("Place")
 	local function look(at, name)
 		root.CFrame = at
 		for _ = 1, 20 do frame(1 / 30, true) end
 		cam.CFrame, cam.FieldOfView = CFrame.lookAt((at * CFrame.new(0, 11, 17)).Position, (at * CFrame.new(0, 1, -14)).Position), 70
-		for _ = 1, 40 do frame(1 / 30, true) end
-		Rig.flush() shot("ui_postlead_" .. name .. tail)
+		for _ = 1, 40 do frame(1 / 30, true) P.update(1 / 30) P.pose(1 / 30) mod("SnowMan").update(1 / 30) end
+		Rig.flush() drawSigns() shot("ui_postlead_" .. name .. tail) signs:ClearAllChildren()
 		print(name, "стрелка", Camp.leading, Hud.hint)
 	end
 	local goal, here = (Post.AT * CFrame.new(0, 0, -21)).Position, State.campSpawn()
