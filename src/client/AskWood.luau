@@ -48,7 +48,7 @@ local function drop(b: Bit)
 end
 
 type Bush = { b: Bit, d: number, side: number, at: CFrame, k: number, bend: number, bendV: number, want: number }
-type Pet = { mouth: any, tall: number, eat: number, pull: number, pullV: number, t: number, bites: number, sprig: { b: Bit, t: number, k: number }?, hic: number? }
+type Pet = { mouth: any, tall: number, eat: number, pull: number, pullV: number, t: number, bites: number, sprig: { b: Bit, t: number, k: number }?, hic: number?, side: number, look: Vector3? }
 type Snack = { b: Bit, from: Vector3, t: number, to: number } -- to: какому зверю, 0: другу
 export type Wood = typeof(setmetatable({} :: { f: Fork.Fork, hedge: { Bush }, pets: { Pet }, snacks: { Snack }, heave: number, heaveV: number, side: number, since: number, out: number?, belch: number, fed: boolean, sway: number, t: number, lens: number }, AskWood))
 
@@ -145,7 +145,7 @@ function AskWood.new(f: Fork.Fork, a: Ask.Ask, party: any): Wood
 	end
 	for _, p in party.pets do
 		local mouth = (Muzzle :: any)[p.rig.id] or { { bone = "Head", at = { 0, 0, -1 }, wide = 1 } }
-		table.insert(self.pets, { mouth = mouth, tall = 5, eat = 0, pull = 0, pullV = 0, t = 0, bites = 0, sprig = nil, hic = nil })
+		table.insert(self.pets, { mouth = mouth, tall = 5, eat = 0, pull = 0, pullV = 0, t = 0, bites = 0, sprig = nil, hic = nil, side = 0, look = nil })
 	end
 	return self
 end
@@ -163,7 +163,7 @@ function AskWood.destroy(self: Wood, party: any?)
 		end
 	end
 	if party then
-		party.heave, party.nibble, party.lens = nil, nil, nil
+		party.heave, party.nibble, party.lens, party.calm = nil, nil, nil, nil
 		for _, p in party.pets do
 			p.pull, p.veer = nil, nil
 			p.rig.anim.munch = nil
@@ -200,7 +200,7 @@ function AskWood.react(self: Wood, e: any, s: Sim.State, party: any)
 	elseif e.kind == "yank" then
 		-- Рывок вожжами: кусты отпустило, у кого морда была в кусте, у того в зубах осталась ветка.
 		self.since = 0
-		self.heaveV -= 11
+		self.heaveV -= 7
 		party.tug, party.yank = 0, 0
 		party.noseV += 1.2
 		Sound.play("snap")
@@ -245,7 +245,7 @@ function AskWood.step(self: Wood, dt: number, s: Sim.State, party: any, a: Ask.A
 	if a and not tugging and not self.out and a.tug < #Ask.BUSH.tugs then
 		soon = Ask.tug(a, a.tug + 1) - s.d < SOON * s.v
 	end
-	local side = if soon and a then (if a.tug % 2 == 0 then a.side else -a.side) else self.side
+	local turned = if soon and a then (if a.tug % 2 == 0 then a.side else -a.side) else self.side
 	-- Сани: корму заносит, их валит к кустам, на рывке вожжами перекидывает обратно.
 	for _ = 1, 2 do
 		self.heaveV += (((if tugging then self.side else 0) - self.heave) * 60 - self.heaveV * 8) * dt / 2
@@ -254,10 +254,11 @@ function AskWood.step(self: Wood, dt: number, s: Sim.State, party: any, a: Ask.A
 	local h = self.heave
 	local k = if a then clamp((s.d - a.out + 4) / 10, 0, 1) * clamp((a.bed - s.d) / 12, 0, 1) else 0
 	party.wade = 0.45 * k
-	party.yaw = -0.2 * h
+	party.yaw = -0.17 * h
+	party.calm = self.lens
 	party.bank = -0.13 * h + 0.03 * k * sin(self.sway * 7)
 	party.pitch = 0.025 * k * sin(self.sway * 9)
-	party.heave = if tugging or soon or self.since < 0.55 and not self.out then { side = side, pull = if tugging then clamp(self.since / 0.15, 0, 1) else 0, after = if tugging or soon then nil else self.since } else nil
+	party.heave = if tugging or soon or self.since < 0.55 and not self.out then { side = turned, pull = if tugging then clamp(self.since / 0.15, 0, 1) else 0, after = if tugging or soon then nil else self.since } else nil
 	-- Камера ближе к зверям, пока они в кустах и пока икают.
 	local close = if self.out then (if self.out < 1.7 then 1 else 0) elseif self.t > 0 then 1 else 0
 	self.lens += (close - self.lens) * (1 - exp(-dt * 2.6))
@@ -275,10 +276,15 @@ function AskWood.step(self: Wood, dt: number, s: Sim.State, party: any, a: Ask.A
 		local rig, anim = p.rig, p.rig.anim
 		local mouth = mouthAt(p, w.mouth[1])
 		local at = road(self.f, s.d + p.ahead, 0, 0)
+		-- К другому кусту зверь идёт, только когда вернулся от первого: иначе тело перекинуло бы за один кадр.
+		if w.side ~= turned and w.eat < 0.04 and abs(w.pull) < 0.3 then
+			w.side = turned
+		end
+		local side: number = w.side
 		local here = at:PointToObjectSpace(mouth.Position)
 		local near = abs(p.lane) < 0.1 or p.lane * side > 0
 		local late = (rows - p.row) * 0.06 -- вожаки первыми
-		local on = tugging ~= nil and near and self.since > late
+		local on = tugging ~= nil and near and self.since > late and side == turned
 		if w.eat < 0.05 and not on then
 			w.tall += (clamp(here.Y, 1.5, 13) - w.tall) * min(1, dt * 6)
 		end
@@ -287,7 +293,7 @@ function AskWood.step(self: Wood, dt: number, s: Sim.State, party: any, a: Ask.A
 		local want = 0
 		if on then
 			want = clamp(w.pull + FACE + (if w.tall > 8 then 1.6 else 0) - here.X * side, 0, 6 + 4 * min(2, p.row))
-		elseif tugging and self.since > late + 0.1 then -- дальний в паре подтягивается следом
+		elseif tugging and self.since > late + 0.1 and side == turned then -- дальний в паре подтягивается следом
 			local pal = if p.lane > 0 then self.pets[i - 1] else self.pets[i + 1]
 			want = if pal then 0.6 * pal.pull else 0
 		end
@@ -411,6 +417,19 @@ function AskWood.step(self: Wood, dt: number, s: Sim.State, party: any, a: Ask.A
 			put(q.b, CF(now) * A(q.t * 9, i, 0), 1.15)
 		end
 	end
+	-- Взгляд переводит, а не щёлкает с куста на куст.
+	for i, p in party.pets do
+		local w, gaze = self.pets[i], p.rig.anim.gaze
+		if w and gaze then
+			local at = road(self.f, s.d + p.ahead, 0, 0)
+			local goal = at:PointToObjectSpace(gaze.at)
+			local look = if w.look then w.look:Lerp(goal, 1 - exp(-dt * 11)) else goal
+			w.look = look
+			gaze.at = (at * CF(look)).Position
+		elseif w then
+			w.look = nil
+		end
+	end
 	-- Друг: поймал, съел, сок на щеках, в конце икнул последним и так, что подпрыгнули сани.
 	local n = party.nibble
 	if n then
@@ -440,7 +459,7 @@ function AskWood.step(self: Wood, dt: number, s: Sim.State, party: any, a: Ask.A
 			for i, p in party.pets do
 				local w = self.pets[i]
 				local far = abs(s.d + p.ahead + p.rig.size.Z * 0.35 - b.d)
-				if w and far < 10 and b.side == side and w.eat > 0.2 then
+				if w and far < 10 and b.side == w.side and w.eat > 0.2 then
 					local bite = (w.t + i * 0.13) % BITE / BITE
 					want = max(want, w.eat * (1 - far / 10) * (0.1 + 0.16 * sin(pi * bite)))
 				end

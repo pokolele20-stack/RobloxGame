@@ -666,7 +666,7 @@ else
 		end
 		if table.find(arg, "phone") then Con.device = function() return "touch" end end
 		local look = nil
-		for _, v in { "side", "top", "near", "face", "low", "mug" } do if table.find(arg, v) then look = v end end
+		for _, v in { "side", "top", "near", "face", "low", "mug", "seat" } do if table.find(arg, v) then look = v end end
 		do local old = snap snap = function(...)
 			local party = party3()
 			if look and party then
@@ -674,6 +674,7 @@ else
 				if look == "side" then eye, to, fov = V3(-34, 13, 4), V3(0, 4, -12), 62
 				elseif look == "near" then eye, to = V3(-9, 11, 17), V3(0, 4, 0)
 				elseif look == "face" then eye, to = V3(-13, 10, -26), V3(0, 4, -2)
+				elseif look == "seat" then eye, to, fov = V3(-13, 9, -10), V3(0, 5, 1), 44 -- лица каюра и друга
 				elseif look == "mug" then local q = party.pets[#party.pets].ahead eye, to, fov = V3(-15, 12, -q - 30), V3(5, 5, -q * 0.75), 60
 				elseif look == "low" then eye, to = V3(-16, 5, 22), V3(0, 4, -8)
 				else eye, to, fov = V3(0, 70, 14), V3(0, 0, -8), 60 end
@@ -690,6 +691,7 @@ else
 		local n, out, last = 0, nil, nil
 		local from5, upto5 = tonumber(string.match("--ARG", "_n(%d+)")) or 0, tonumber(string.match("--ARG", "_u(%d+)")) or 1e9 -- _n0_u200: шаги, которые попадут в запись
 		local jumps = if how == "woe" and zone == 1 then { 1.7, 3.3, 4.9 } else {}
+		local spun: any = nil
 		while n < 1500 do
 			if s.ask and not s.ask.what then
 				waited += 1
@@ -730,6 +732,18 @@ else
 					for i, p in party.pets do test(p.rig.model, "зверь" .. i) end
 					print(string.format("сундук %d t %.2f зазор %.2f %s", n, party.prize, worst, who))
 				end
+			end
+			local party = party3()
+			if how == "woe" and party then -- поворот за шаг: рывок поз виден числом
+				local function yaw(cf) return math.deg(math.atan2(-cf.LookVector.X, -cf.LookVector.Z)) end
+				local all = { yaw(party.frame) }
+				for _, p in party.pets do table.insert(all, yaw(p.rig.root)) end
+				if spun then
+					local top, who = 0, 0
+					for i, a in all do local q = math.abs((a - spun[i] + 180) % 360 - 180) if q > top then top, who = q, i - 1 end end
+					if top > 3 then print(string.format("поворот %d за шаг %.1f кто %d", n, top, who)) end
+				end
+				spun = all
 			end
 			if n % 6 == 0 then print(string.format("%d d %.0f v %.0f y %.1f отрыв %.0f хранитель %.0f", n, s.d - f.at, s.v, s.y, s.lead, Guard.lead)) end
 			if n % 6 == 0 then task.wait() end

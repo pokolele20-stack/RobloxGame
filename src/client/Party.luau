@@ -413,7 +413,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	local n = math.max(1, math.ceil(dt * 120))
 	for _ = 1, n do
 		local h = dt / n
-		self.tiltV += ((vx / 52 * (1 - 0.4 * self.turning.x) + self.weigh - self.tilt) * 340 - self.tiltV * 17) * h
+		self.tiltV += ((vx / 52 * (1 - 0.4 * self.turning.x) * (1 - 0.5 * (self.calm or 0)) + self.weigh - self.tilt) * 340 - self.tiltV * 17) * h
 		self.tilt += self.tiltV * h
 		self.noseV += (-self.nose * 110 - self.noseV * 9) * h
 		self.nose += self.noseV * h
@@ -555,7 +555,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 			side += (spots[i] + (p.pull or 0) - side) * (1 - math.exp(-dt * 16)) -- pull: в сцене зверя тянет вбок
 		end
 		-- Куда повёрнут: по тому, как зверь на деле смещается вбок. Разворачивается не рывком, а пара поворачивает строем, как одно целое: иначе хвост одного проходит сквозь другого.
-		local lean = -math.atan((vx + (side - p.side) / math.max(dt, 0.001)) / math.max(v, 60))
+		local lean = -math.atan((vx + (side - p.side) / math.max(dt, 0.001)) / math.max(v, 60 + 70 * (self.calm or 0))) -- calm: в малиннике сани ползут, и тот же увод вбок развернул бы упряжку рывком
 		p.lean += (lean - p.lean) * (1 - math.exp(-dt * 12))
 		p.side = side
 		p.fore = p.lane * math.sin(p.lean)
