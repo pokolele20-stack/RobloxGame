@@ -547,7 +547,7 @@ local function rider(one: One, dt: number)
 			local g = one.gesture
 			if not g and b.t > one.next then
 				one.skip = one.skip % #Saddle.ORDER + 1
-				g = { name = Saddle.ORDER[one.skip], t = 0, side = if math.random() < 0.5 then -1 else 1 }
+				g = { name = if look.fidget then Saddle.fidget(one) else Saddle.ORDER[one.skip], t = 0, side = if math.random() < 0.5 then -1 else 1 }
 				one.gesture = g
 			end
 			-- Между жестами он живёт: дышит, качается вместе со зверем, смотрит туда же.
@@ -560,7 +560,7 @@ local function rider(one: One, dt: number)
 				if u < 1 then
 					G.run(one, spec, u, g.side, hands)
 				else
-					one.gesture, one.next = nil, b.t + 0.7 + math.random() * 0.8
+					one.gesture, one.next = nil, b.t + (if look.fidget then 0.3 + 1.3 * math.random() else 0.7 + math.random() * 0.8)
 				end
 			end
 		elseif one.calm == 0 then
@@ -645,9 +645,49 @@ local function rider(one: One, dt: number)
 	one.shown = one.at
 end
 
+-- Провожает: повернулся к зверю, хлопнул по боку, машет вслед. Управление уже у игрока: шагнул, и проводы кончились.
+local byes: { [Player]: { one: One, s: Stray, t: number, over: boolean } } = {}
+Mount.byes = byes
+local function farewell(player: Player, e: any, dt: number)
+	local one: One = e.one
+	local root = one.root
+	if all[player] or player.Character ~= one.char or not root.Parent or one.hum.Health <= 0 then
+		byes[player] = nil
+		return
+	end
+	e.t += dt
+	local at = root.CFrame.Position
+	local gone = (at - one.from.Position) * V3(1, 0, 1)
+	if e.t > 0.1 and dt > 0 and gone.Magnitude / dt > 3 or e.t > (Saddle.BYE :: number) then
+		e.over = true
+	end
+	one.w = clamp(one.w + (if e.over then -dt / 0.2 else dt / 0.18), 0, 1)
+	one.from = root.CFrame
+	if e.over and one.w <= 0 then
+		byes[player] = nil
+		return
+	end
+	local floor = floorOf(one)
+	local to = ((e.s :: any).shown or e.s.at) :: CFrame
+	local spec, o = Saddle.bye(one, e.t, floor:PointToObjectSpace(to.Position))
+	local before: { CFrame } = {}
+	for i, m in one.joints do
+		before[i] = m.Transform
+	end
+	Stance.put(one.doll, floor, Stance.turnTo(one.doll, "bye", spec, dt, 0.2), dt, { from = root.CFrame, lh = o.lh, rh = o.rh, quick = true, sunk = true })
+	local w = ease(one.w)
+	for i, m in one.joints do
+		m.Transform = if one.legs[i] then before[i] else before[i]:Lerp(m.Transform, w)
+	end
+end
 local function finish(one: One) -- игрок на земле: дальше зверь сам
-	table.insert(strays, { player = one.player, text = one.text or "", body = one.body, at = one.goal, t = 0, v = 0, turn = one.side })
+	local s: Stray = { player = one.player, text = one.text or "", body = one.body, at = one.goal, t = 0, v = 0, turn = one.side }
+	table.insert(strays, s)
 	part(one, true)
+	if one.look.bye and (one.player ~= Env.player or not after) then
+		one.doll.spec, one.w, one.from = nil, 0, one.root.CFrame
+		byes[one.player] = { one = one, s = s, t = 0, over = false }
+	end
 	if one.player == Env.player and after then
 		local uid = after
 		after = nil
@@ -696,6 +736,9 @@ function Mount.pose(dt: number)
 				finish(one)
 			end
 		end
+	end
+	for player, e in byes do
+		Env.safe(farewell, player, e, dt)
 	end
 	for i = #strays, 1, -1 do
 		local s = strays[i]
@@ -746,6 +789,20 @@ local function drive(dt: number)
 		Env.camera().CFrame, view.cam = view.cam :: CFrame, nil
 	end
 	local one = mine()
+	local left = byes[Env.player]
+	if not one and left and not left.over then -- провожает: поворачивается вслед, пока игрок сам не пошёл
+		if Mount.input().Magnitude > 0.1 or left.one.hum.Health <= 0 then
+			left.over = true
+		else
+			local root = left.one.root
+			local to = ((((left.s :: any).shown or left.s.at) :: CFrame).Position - root.Position) * FLAT
+			local _, yaw = root.CFrame:ToEulerAnglesYXZ()
+			local miss = near(math.atan2(-to.X, -to.Z) - yaw)
+			if left.t < 1.9 and abs(miss) > 0.25 then
+				Mount.move(left.one, 0, 0, yaw + clamp(miss * (1 - exp(-dt * 8)), -6 * dt, 6 * dt))
+			end
+		end
+	end
 	if not one or one.hum.Health <= 0 then
 		ride.on = false
 		return

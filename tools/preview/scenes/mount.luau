@@ -1,4 +1,5 @@
 -- Верхом: настоящий код Mount на ровном снегу. SCENE=mount strip.sh <дело>_<вид>: sit, ride, turn, jump, trick, idle, down, all; виды film (камера игры), side, left, front, back, top, near.
+-- Зверь: _dome трицератопс, _fire дракон, _hoop кобра, без пометки волк. _far дальше камера.
 -- _r6, _tall (0.8), _hz24, _hz60, _phone, _camp (в лагере), _guest: верхом чужой, корень приходит по сети рывками и с опозданием.
 local arg = "--ARG"
 local what, view = string.match(arg, "^(%w+)_(%a+)")
@@ -65,6 +66,7 @@ Mount.input = function() return stick end
 Net.Send = function(name) if name == "Mount.Off" then me.attrs.Mount = nil end end
 local cam = WS.CurrentCamera
 -- Чужой: его ведёт не этот экран. Корень приходит двадцать раз в секунду с опозданием 0,15 с и между письмами плавно догоняет, как по сети.
+local KIND = if string.find(arg, "_dome") then "prism_ceratops" elseif string.find(arg, "_fire") then "inferno_dragon" elseif string.find(arg, "_hoop") then "hoop_cobra" elseif string.find(arg, "_mammoth") then "frost_mammoth" elseif string.find(arg, "_hare") then "frost_jerboa" else "storm_wolf"
 local guest = string.find(arg, "_guest") ~= nil
 local mail, truth, sentAt = {}, nil, 0
 if guest then
@@ -92,6 +94,7 @@ local function lens(dt)
 	if view == "film" then
 		eye = eye or 0
 		local _, yaw = r.CFrame:ToEulerAnglesYXZ()
+		if not one or one.phase == "down" then yaw = eye end -- на сходе камера в игре не поворачивается вслед за телом
 		eye += math.clamp((yaw - eye + math.pi) % (2 * math.pi) - math.pi, -2.2 * dt, 2.2 * dt)
 		cam.CFrame = CFrame.new(r.Position + V3(0, 1.5, 0) + hum.CameraOffset) * CFrame.Angles(0, eye, 0) * CFrame.Angles(-0.3, 0, 0) * CFrame.new(0, 0, 12.5 + 4.5 * math.min(1, hum.CameraOffset.Y / 3))
 		cam.FieldOfView = 70
@@ -106,7 +109,7 @@ local function lens(dt)
 	local p = V3(at.X, ICE, at.Z)
 	see = if see then see:Lerp(p, 1 - math.exp(-dt * 30)) else p
 	local spin = CFrame.new(see) * CFrame.Angles(0, turn, 0)
-	cam.CFrame, cam.FieldOfView = CFrame.lookAt(spin * (v[1] * big), spin * (v[2] * big)), v[3]
+	cam.CFrame, cam.FieldOfView = CFrame.lookAt(spin * (v[1] * (if string.find(arg, "_far") then 1.8 else big)), spin * (v[2] * (if string.find(arg, "_far") then 1.35 else big))), v[3]
 end
 local function step(dt)
 	now += dt tapeClock += dt
@@ -115,7 +118,7 @@ local function step(dt)
 	net(dt)
 	if camp then ICE = Mount.ground(V3(r.Position.X, 3, r.Position.Z), 2, 8) or ICE end -- физики нет: на дороге и на снегу вокруг пол разный
 	if not guest then r.CFrame = CFrame.new(r.Position.X, ICE + high + hop, r.Position.Z) * r.CFrame.Rotation end
-	for _, b in bodies do for m in b.joints do m.Transform = CFrame.identity end end
+	for _, b in bodies do for m, c0 in b.joints do m.C0, m.Transform = c0, CFrame.identity end end -- C0 тоже: иначе езда снимет мерку с тела посреди шага, и руки мимо
 	local on = Mount.all[me]
 	if gait and (not on or on.phase == "come") then -- пока не в седле, ноги ведёт походка, как в игре
 		if not on then pace = Vector3.zero end
@@ -162,10 +165,10 @@ local function run(sec, record, act)
 end
 local function sit(record)
 	run(0.3, false)
-	me.attrs.Mount = require(Shared.Mounts).write((if string.find(arg, "_mammoth") then "frost_mammoth" elseif string.find(arg, "_hare") then "frost_jerboa" else "storm_wolf") .. ":normal:40", now)
+	me.attrs.Mount = require(Shared.Mounts).write(KIND .. ":normal:40", now)
 	run(3.9, record)
 end
-local function jump() if hop == 0 then vy = 50 end end
+local function jump() if hop == 0 then vy = 50 * (Mount.all[me] and Mount.all[me].look.spring or 1) end end
 if what == "sit" then sit(true)
 elseif what == "idle" then sit(false) for i = 1, 14 do run(1, true) local one = Mount.all[me] if one then one.tired = 4 end end
 elseif what == "ride" then
