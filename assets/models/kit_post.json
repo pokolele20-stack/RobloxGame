@@ -1,0 +1,89 @@
+{
+ "id": "kit_post",
+ "kit": true,
+ "assetId": 93624469393030,
+ "mark": "74fd4a12b1dc",
+ "slots": {
+  "Snow": "#F6FBFF",
+  "Pale": "#CBE4FF",
+  "Wood": "#B8793F",
+  "Wood2": "#8A5530",
+  "Bark": "#5F3A26",
+  "Coat": "#2F55A8",
+  "CoatD": "#1D3573",
+  "Gold": "#FFC23D",
+  "Gold2": "#D98A1E",
+  "Red": "#E2443F",
+  "Paper": "#FFF6E2",
+  "Paper2": "#E9D3A8",
+  "Card": "#D9A15E",
+  "Card2": "#B97E40",
+  "Rope": "#F3DDB0",
+  "Night": "#22306B",
+  "GlowIce": "#84F6DC",
+  "GlowPink": "#FF9FF0",
+  "GlowLamp": "#FFD873"
+ },
+ "props": {
+  "post_letter": {
+   "size": [
+    2.2,
+    0.33,
+    1.5
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 41
+  },
+  "post_board": {
+   "size": [
+    10.62,
+    10.16,
+    2.34
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 975
+  },
+  "post_parcels": {
+   "size": [
+    10.67,
+    5.39,
+    6.16
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1101
+  },
+  "post_floor": {
+   "size": [
+    20.07,
+    1.19,
+    20.04
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 542
+  }
+ }
+}

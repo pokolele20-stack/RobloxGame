@@ -288,6 +288,21 @@ def egg_yeti(m):
     strip(m, 'Ice2', [(a, 4.72) for a in range(0, 360, 36)], .26, .52); mark(m, 'GlowPink', [ngon(6, .32)], 0, 4.72, .7, dome=.12); m.lathe([(1.3, 5.0), (.9, 5.35), (0, 5.5)], ['Snow'], sides=8, wob=.1)
     for i in range(8): a = i * 45; p, n, *_ = EGG.frame(a, 4.78); gem(m, p + n * .25 - A(0, 0, .1), A(0, 0, 1) + n * A(1, 1, 0) * .4, (1.6, 1.05)[i % 2], (.36, .28)[i % 2], ('GlowIce', 'Ice')[i % 2], ('GlowIce', 'Snow')[i % 2], 4)
 
+@K.prop
+def egg_radiant(m):
+    """Яйцо из почты севера: жемчужная скорлупа, вокруг завязана лента сияния, на лбу сургучная печать с лапой, на макушке стоит занавес сияния. Их всего сто."""
+    shell(m, lambda i, j: ('Vio2', 'Vio', 'Lilac', 'Pale', 'Snow', 'Snow', 'Snow')[i], (0, .6, 1.25, 2.0, 2.9, 3.9, 4.8), 16)
+    wav = lambda z, a, n, f, ph=0: [(360 * i / n, z + a * math.sin(math.radians(f * 360 * i / n + ph))) for i in range(n)]
+    strip(m, ['GlowIce'], wav(1.62, .3, 24, 3), .2, .16); strip(m, ['Vio'], wav(1.2, .3, 24, 3), .2, .1); strip(m, ['GlowPink'], wav(2.06, .3, 24, 3), .15, .13)
+    for a, z, r, c in ((52, 3.35, .5, 'Gold'), (-50, 3.5, .5, 'Gold'), (92, 3.0, .36, 'GlowPink'), (-95, 3.05, .36, 'GlowPink'), (132, 3.6, .46, 'Gold'), (-140, 3.4, .46, 'Gold'), (178, 3.1, .5, 'GlowIce'), (30, .75, .3, 'GlowIce'), (-34, .8, .3, 'GlowIce'), (80, .75, .3, 'GlowPink'), (-86, .75, .3, 'GlowPink')): mark(m, c, star(4, r, r * .32), a, z, .16, rot=6)
+    mark(m, 'Rose', [ngon(11, .98, 0, 0, 1, .2)], 0, 3.2, .26, inset=.84); mark(m, 'Red', [ngon(11, .78)], 0, 3.2, .3); mark(m, 'Snow', PAW, 0, 3.2, .42, k=.72, inset=.8)      # сургуч с лапой
+    strip(m, 'Gold', [(a, 4.42) for a in range(0, 360, 30)], .2, .2)
+    m.lathe([(1.45, 4.5), (1.0, 5.0), (0, 5.3)], ['Lilac', 'Snow'], sides=10)
+    for i in range(9):      # занавес сияния: языки кольцом, высокий сменяется низким, все закручены в одну сторону
+        b = math.radians(40 * i); d = A(math.sin(b), -math.cos(b), 0); t = A(math.cos(b), math.sin(b), 0); h = (1.9, 1.15, 1.5)[i % 3]; o = d * 1.12 + A(0, 0, 4.55)
+        m.lock([o, o + d * .22 + t * .12 + A(0, 0, h * .5), o + d * .02 + t * .5 + A(0, 0, h)], .46, .13, tuple(d), [('GlowIce', 'GlowPink', 'GlowIce')[i % 3], ('GlowPink', 'Vio', 'Lilac')[i % 3]], 'Body', 'veil', n=4, sides=6, w0=.7, peak=.35, border=.55, zig=.06, mirror=False)
+    gem(m, (0, 0, 4.9), (0, 0, 1), 1.7, .42, 'Gold', 'Snow', 4)
+
 def plate(m, color, polys, o, n, h=.12, up=(0, 0, 1), k=1.0, inset=.88, dome=0.0, side=None, bone='Body', sink=.05):
     """То же, что mark, но на плоскости: точка o, нормаль n."""
     N = unit(A(*n)); X = unit(np.cross(A(*up), N)); Y = np.cross(N, X); O = A(*o)

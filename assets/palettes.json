@@ -882,6 +882,27 @@
 ],
 "id": 129655755884916
 },
+"yeti_king:radiant": {
+"colors": [
+"F7FFFB",
+"A5F3DC",
+"8A7BE8",
+"3D2F7D",
+"251A57",
+"7264CF",
+"120C33",
+"FF9FE6",
+"FFE3FA",
+"C055DD",
+"2FBFB0",
+"C9FFF0",
+"FFF6DF",
+"D13A8C",
+"6DFFD6",
+"FFE9FF"
+],
+"id": 115737556920613
+},
 "nebula_quetzal:normal": {
 "colors": [
 "2B3A80",
@@ -1829,6 +1850,27 @@
 "E697FA"
 ],
 "id": 107646394583713
+},
+"post_walrus:normal": {
+"colors": [
+"9A6450",
+"6D4040",
+"E8B592",
+"FFE2C2",
+"4A2438",
+"1D1026",
+"FFFFFF",
+"FFF8E0",
+"A83256",
+"2F55A8",
+"1D3573",
+"FFC23D",
+"E2443F",
+"A8683A",
+"FFF6E2",
+"FFFFFF"
+],
+"id": 80082673763196
 },
 "arrive_fennec:normal": {
 "colors": [
@@ -2818,6 +2860,26 @@
 ],
 "id": 119548157528772
 },
+"celestial_qilin:radiant": {
+"colors": [
+"D9D2FF",
+"FFFAFD",
+"7BE8D2",
+"6A56D6",
+"1D1650",
+"FFD6F4",
+"D987E6",
+"7A4BE0",
+"FF86D2",
+"5FE6CD",
+"C8FFF0",
+"FDF8FF",
+"FFB7EC",
+"A5FFE6",
+"FFF3FF"
+],
+"id": 76468479335932
+},
 "shroom_armadillo:normal": {
 "colors": [
 "F58AA6",
@@ -3618,6 +3680,48 @@
 ],
 "id": 85561561578915
 },
+"walrus_pup:normal": {
+"colors": [
+"B9796C",
+"84485A",
+"FFD9B8",
+"FFF1DF",
+"5A2B52",
+"1A1030",
+"FFFFFF",
+"FFFBE8",
+"C2456C",
+"2F55A8",
+"1D3573",
+"FFC23D",
+"E2443F",
+"FFFFFF",
+"7FF5D0",
+"FFD0FF"
+],
+"id": 88076799830832
+},
+"walrus_pup:radiant": {
+"colors": [
+"CFC4FF",
+"7A5FDC",
+"FFF3FB",
+"FFFFFF",
+"4A2F8F",
+"150F3A",
+"FFFFFF",
+"FFFBE8",
+"E0559C",
+"2FBFB0",
+"1D6F8F",
+"FFD36A",
+"FF6FB8",
+"FFFFFF",
+"8AFFDC",
+"FFB0F0"
+],
+"id": 136887471854844
+},
 "crystal_dimetrodon:normal": {
 "colors": [
 "1F9C70",
@@ -4002,6 +4106,27 @@
 "F489F2"
 ],
 "id": 72592058704903
+},
+"void_tarasque:radiant": {
+"colors": [
+"6FD9CF",
+"D6FFF2",
+"3D62B8",
+"0F0D3A",
+"F4FFFB",
+"5A35C4",
+"A35BF0",
+"FFA8EA",
+"2B2A86",
+"5A5FD6",
+"B9FFF0",
+"FFF7EA",
+"D13A8C",
+"FF8BEA",
+"A5FFE6",
+"FFFBE0"
+],
+"id": 94317310145975
 },
 "void_tarasque:guise": {
 "colors": [
@@ -5471,6 +5596,30 @@
 "FF8F30"
 ],
 "id": 116485243558411
+},
+"kit_post": {
+"colors": [
+"F6FBFF",
+"CBE4FF",
+"B8793F",
+"8A5530",
+"5F3A26",
+"2F55A8",
+"1D3573",
+"FFC23D",
+"D98A1E",
+"E2443F",
+"FFF6E2",
+"E9D3A8",
+"D9A15E",
+"B97E40",
+"F3DDB0",
+"22306B",
+"84F6DC",
+"FF9FF0",
+"FFD873"
+],
+"id": 101855388637460
 },
 "kit_candy": {
 "colors": [

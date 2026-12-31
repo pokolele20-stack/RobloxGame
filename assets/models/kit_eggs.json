@@ -2,7 +2,7 @@
  "id": "kit_eggs",
  "kit": true,
  "assetId": 122042183395788,
- "mark": "272377d1be44",
+ "mark": "a01502c9aa22",
  "slots": {
   "Snow": "#F6FBFF",
   "Pale": "#CBE4FF",
@@ -217,6 +217,26 @@
     ]
    },
    "tris": 1379
+  },
+  "egg_radiant": {
+   "size": [
+    4.69,
+    6.6,
+    4.94
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "Cap": [
+     -0.0,
+     3.3,
+     0.0
+    ]
+   },
+   "tris": 1903
   },
   "nest": {
    "size": [

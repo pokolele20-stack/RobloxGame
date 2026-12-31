@@ -33,6 +33,7 @@ EGGS = {
     'egg_shroom': dict(face=(14, 1.9, .6), cut=(('Cream', .7), ('Lilac', .5), ('Teal2', .25)), cap=3.75, top=('cap', 'gill'), seed=9),
     'egg_space': dict(face=(12, 3.1, 1.2), cut=(('Lilac', .7), ('GlowPink', .45), ('Night', .3)), cap=4.4, top=(), seed=10),
     'egg_yeti': dict(face=(0, 3.05, 1.25), cut=(('Snow', .62), ('Ice', .5), ('Ice2', .25)), cap=4.45, top=('horn',), seed=11),
+    'egg_radiant': dict(face=(0, 3.2, 1.0), cut=(('Snow', .8), ('Pink', .55), ('Vio2', .3)), cap=4.3, top=('veil',), seed=12),
 }
 base_ = lambda name: name.replace('lucky_', '')
 ALL = [*EGGS, *(n for n, _, _ in L.K.list)]; SIT = json.loads((root / 'tools/sculpt/lucky_sit.json').read_text())
