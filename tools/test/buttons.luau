@@ -3226,7 +3226,7 @@ local function duel()
 	says("Pair.Leave")
 	server.require(G.Runs).leave(friend)
 	RunView.leave()
-	check("пьедестал и сани: вернулся, камера у игрока", till(function() return not RunView.active and not PV.active and go() end, 5) and WS.CurrentCamera.CameraType == Enum.CameraType.Custom and not player.Character.HumanoidRootPart.Anchored, screenNow())
+	check("пьедестал и сани: вернулся, камера у игрока", till(function() return not RunView.active and not PV.active and go() and WS.CurrentCamera.CameraType == Enum.CameraType.Custom and not player.Character.HumanoidRootPart.Anchored end, 5), screenNow())
 	server.require(G.Runs).leave(player)
 	-- Ещё одна гонка, теперь с реваншем.
 	friend.heard = {}
