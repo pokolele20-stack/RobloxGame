@@ -136,7 +136,7 @@ function P.bound(o: Kit.Pose, p: number, i: Kit.Info)
 	o.pitch = -0.1 + 0.2 * wave(p, 0.3)
 	o.arch = 0.03 + 0.14 * wave(p, 0.98)
 	o.neck, o.nose = 0, -0.03 + 0.06 * wave(p, 0.35)
-	o.BL, o.BR = V3(0, 0, -0.08), V3(0, 0, -0.08)
+	o.BL, o.BR = V3(0, 0, 0.5), V3(0, 0, 0.5)
 	o.roll, o.tilt = 0.02 * sin(TAU * p), 0
 	ears(o, 0.16, 0.75 + 0.35 * wave(p, 0.55), 0.1)
 	paws(o, 0.45 + 0.25 * wave(p, 0.4), TAU * p)
