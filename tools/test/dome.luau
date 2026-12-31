@@ -88,7 +88,7 @@ for n = PART or 1, 200, PARTS or 1 do
 				end
 				if born then met[e.kind] = (met[e.kind] or 0) + 1 end
 			end
-			assert(not (now.dome > 0 and (now.fly or Hills.flying(now.d))), "купол в воздухе")
+			assert(not (now.dome > 0 and (now.fly or now.swap or Hills.flying(now.d))), "купол в воздухе или при смене мест")
 			most = math.max(most, now.dome)
 			if now.dome > 0 and now.nitro > 0 then met.nitro_on = (met.nitro_on or 0) + 1 end
 			if now.dome > 0 and now.ask then met.ask_on = (met.ask_on or 0) + 1 end

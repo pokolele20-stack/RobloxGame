@@ -1011,8 +1011,8 @@ function S.shelter(s: State, dt: number, events: { Event })
 		if s.dome <= 0 then
 			s.dome = 0
 			table.insert(events, { kind = "dome_off", value = 0 })
-		elseif s.fly or Hills.flying(s.d) or s.ask and s.ask.what == Ask.WOE and s.d > s.ask.out then
-			S.fold(s, events) -- на дороге с вопросом сани вязнут сами, купол там ни при чём
+		elseif s.fly or s.swap or Hills.flying(s.d) or s.ask and s.ask.what == Ask.WOE and s.d > s.ask.out then
+			S.fold(s, events) -- на дороге с вопросом сани вязнут сами, купол там ни при чём; меняясь местами, люди перелетают друг через друга
 		elseif S.domed(s) then
 			local function wall(item: Track.Item)
 				local d = Pieces.d(item, s.t)

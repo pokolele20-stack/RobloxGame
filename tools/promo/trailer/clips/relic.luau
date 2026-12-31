@@ -23,6 +23,22 @@ if view == 0 then
 	end
 	return tapeOut()
 end
+if view == 4 or view == 5 then -- купол перед пропастью: на трамплине он складывается сам. 4 сбоку, 5 с камеры игрока
+	local ramp
+	for i = 4, 400 do for _, it in Sim.chunk(s, i) do if it.kind == "ramp" and not ramp then ramp = it end end end
+	s.d, s.x, s.vx, s.y, s.v = ramp.d - 230, ramp.x, 0, 0, 105
+	s.lane = math.round(ramp.x / 18)
+	for i = 1, 5.2 * FPS do
+		s.lead, s.domeAt = 90, 1e9
+		if s.d < ramp.d then s.x, s.vx, s.v = ramp.x, 0, 105 end
+		if i == 8 then s.dome = 4.45 end
+		press.steer = 0
+		frame(1 / FPS)
+		if view == 4 then look(34, -30, 12, 20, 1, 7, 58) end
+		snap()
+	end
+	return tapeOut()
+end
 if view == 3 then
 	wipe(s.d - 50, s.d + 900)
 	local rig = Party.petRig(who, "normal", 20, 60, nil)
