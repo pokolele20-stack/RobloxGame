@@ -10,6 +10,7 @@ local Fx = require(script.Parent.Fx)
 local Skid = require(script.Parent.Skid)
 local Sound = require(script.Parent.Sound)
 local Env = require(script.Parent.Env)
+local AskEgg = require(script.Parent.AskEgg)
 
 local Sway = {}
 local V3, A = Vector3.new, CFrame.Angles
@@ -172,11 +173,27 @@ function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: an
 		p.splay = 0.05 + (if wave > 0 then 0.75 else 0.2) * peek
 		p.neck = -0.12 * peek
 	end
+	-- Счастливое яйцо (AskEgg): одна рука тянется за борт, хватает его и поднимает, другая держит вожжи.
+	local grab, tilt, slip = party.grab, 0, 0
+	r.one = nil
+	if grab and grab.u > -0.75 and grab.u < AskEgg.LAND + 0.4 and not m.pose and m.hug < 0.1 then
+		local arm, w, look, neck, lean, stand = AskEgg.driver(grab.u, grab.side)
+		r.one = { side = if grab.side < 0 then 1 else 2, w = w, arm = arm }
+		p.turn = ((p.turn or 0) :: number) * (1 - w) - look * grab.side * w
+		p.twist = ((p.twist or 0) :: number) * (1 - w) - 0.35 * look * grab.side * w
+		p.neck = -neck * w
+		tilt = -lean * grab.side
+		slip = 1.3 * w * grab.side -- съехал по лавке к борту
+		low -= stand
+	end
 	-- Поймали: сцена хранителя ведёт каюра от общего места, посадка своих саней плавно уходит.
 	party.own = if m.at then (party.own or 1) * exp(-14 * dt) else 1
 	local own: number = party.own
-	local roll = clamp(a, -0.5, 0.5) - 0.16 * back * (m.side or 1)
-	DuelRider.sit(r, dt, party:seatFrame() * (m.at or CFrame.identity) * CFrame.new(0.2 * clamp(slide, -1, 1) * own, own * f[1] - 0.4 - low, own * f[2] - 1.5 - 0.4 * m.hug) * A(0, 0, roll), p, wave)
+	local roll = clamp(a, -0.5, 0.5) - 0.16 * back * (m.side or 1) + tilt
+	DuelRider.sit(r, dt, party:seatFrame() * (m.at or CFrame.identity) * CFrame.new(0.2 * clamp(slide, -1, 1) * own + slip, own * f[1] - 0.4 - low, own * f[2] - 1.5 - 0.4 * m.hug) * A(0, 0, roll), p, wave)
+	if grab then
+		grab.hand(r.d.model, dt)
+	end
 end
 
 -- Сам игрок в санях не виден: вместо него дублёр, которого можно согнуть как угодно. Соседи видят настоящего.

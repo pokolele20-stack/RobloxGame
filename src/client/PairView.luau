@@ -39,6 +39,7 @@ local Path = require(script.Parent.Path)
 local Controls = require(script.Parent.Controls)
 local TrackView = require(script.Parent.TrackView)
 local State = require(script.Parent.State)
+local AskEgg = require(script.Parent.AskEgg)
 local Ammo = require(script.Parent.Ammo)
 local Egg = require(script.Parent.EggRide)
 local Fate = require(script.Parent.EggFate)
@@ -751,6 +752,17 @@ local function want(s: Sim.State, party: any): Film.Flat
 		-- Великан бросился над санями: вжал голову в плечи и накрыл её руками.
 		local shake = 0.05 * sin(clock * 34)
 		return Film.flat({ hip = { 1.9, 1.8 }, knee = { 2.1, 2.0 }, arm = { 2.3 + shake, 2.3 - shake }, folds = { 1.55, 1.55 }, wide = { -0.2, -0.2 }, lean = 0.85, neck = -0.5 })
+	elseif party.grab and party.grab.u > 0.1 and party.grab.u < AskEgg.GONE + 0.25 then
+		-- Каюр поймал счастливое яйцо и перекидывает его назад (AskEgg): оглянулся, протянул руки, поймал и обнял.
+		local u: number = party.grab.u
+		if u < AskEgg.THROW - 0.35 then
+			local w = 0.12 * sin(clock * 13)
+			return fitted(f, Film.flat({ hip = { 1.45, 1.35 }, knee = { 1.2, 1.05 }, arm = { 1.0 + w, 1.0 - w }, folds = { 1.3, 1.3 }, wide = { 0.35, 0.35 }, lean = 0.05, neck = 0.25, turn = 1.0 * party.grab.side, twist = 0.35 * party.grab.side }))
+		elseif u < AskEgg.LAND then
+			return fitted(f, Film.flat({ hip = { 1.45, 1.35 }, knee = { 1.2, 1.05 }, arm = { 2.5, 2.5 }, folds = { 0.25, 0.25 }, wide = { 0.35, 0.35 }, lean = -0.05, neck = 0.4 }))
+		end
+		local pat = 0.18 * sin(clock * 11) * clamp((u - AskEgg.LAND - 0.5) / 0.3, 0, 1)
+		return fitted(f, Film.flat({ hip = { 1.45, 1.35 }, knee = { 0.9, 0.8 }, arm = { 1.35, 1.35 + pat }, folds = { 0.75, 0.6 }, wide = { 0.55, 0.55 }, lean = 0.12, neck = 0.1, turn = 0.25 * sin(clock * 2.3) }))
 	elseif party.prize and party.prize > -0.24 and party.prize < 2.6 then
 		-- Сундук падает у него перед носом (AskView). Накрыл голову, на ударе вздрогнул всем телом, потом загребает золото и подбрасывает над собой.
 		local u: number = party.prize

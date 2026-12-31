@@ -8,6 +8,7 @@ local Balance = require(Players:WaitForChild("Balance"))
 local Fork = require(Players:WaitForChild("Fork"))
 local Sim = require(Players:WaitForChild("Sim"))
 local Track = require(Players:WaitForChild("Track"))
+local AskEgg = require(script.Parent.AskEgg)
 local Env = require(script.Parent.Env)
 local Fx = require(script.Parent.Fx)
 local Guard = require(script.Parent.Guard)
@@ -64,7 +65,7 @@ type Man3 = { head: Bit, body: Bit, nose: Bit, who: Model, on: number, nosed: nu
 -- turn: кувырок вокруг своей ширины, lid и lidV: крышка на петле, full: сколько золота ещё внутри.
 type Chest = { box: Bit, lid: Bit, fill: Bit, d: number, t: number?, at: Vector3, go: Vector3, spin: number, turn: number, tilt: number, hit: boolean, lie: CFrame, lidA: number, lidV: number, full: number }
 type Scene = {
-	chest: Chest?, haze: { BasePart },
+	chest: Chest?, egg: AskEgg.Egg?, haze: { BasePart },
 	f: Fork.Fork, gate: number, sign: { Model }, dim: number, puffs: { Puff }, tufts: { Tuft }, men: { Man3 },
 	pile: Bit?, heap: number, heapV: number, bonus: number, left: number, what: number?, t: number, bed: number?, out: number?, shook: boolean, hop: number, air: boolean, spray: number, bound: number,
 }
@@ -133,7 +134,7 @@ local function storm(o: Scene)
 end
 
 local function build(f: Fork.Fork): Scene
-	local o: Scene = { f = f, chest = nil, haze = {}, pile = nil, heap = 0, heapV = 0, bonus = 0, left = 0, gate = f.at + Balance.paceAt(f.from) * 0.2, sign = {}, dim = 0, puffs = {}, tufts = {}, men = {}, what = nil, t = 0, bed = nil, out = nil, shook = false, hop = 9, air = false, spray = 0, bound = 0 }
+	local o: Scene = { f = f, chest = nil, egg = nil, haze = {}, pile = nil, heap = 0, heapV = 0, bonus = 0, left = 0, gate = f.at + Balance.paceAt(f.from) * 0.2, sign = {}, dim = 0, puffs = {}, tufts = {}, men = {}, what = nil, t = 0, bed = nil, out = nil, shook = false, hop = 9, air = false, spray = 0, bound = 0 }
 	gates(o)
 	storm(o)
 	return o
@@ -173,6 +174,10 @@ local function clear(o: Scene, party: any?)
 	end
 	if o.chest then
 		lose(o)
+	end
+	if o.egg then
+		o.egg:destroy(party)
+		o.egg = nil
 	end
 	if party then
 		party.prize = nil
@@ -326,7 +331,13 @@ function AskView.react(e: any, s: Sim.State, party: any)
 	end
 	if e.kind == "answer" then
 		o.what = e.value
-		fill(o, (s :: any).ask)
+		if e.value == Ask.EGG then
+			o.egg = AskEgg.new(o.f)
+		else
+			fill(o, (s :: any).ask)
+		end
+	elseif e.kind == "lucky" and o.egg then
+		o.egg:caught(party)
 	elseif e.kind == "bed" then
 		o.bed = 0
 		Sound.play("land", 0.6)
@@ -598,7 +609,7 @@ local function wade(o: Scene, dt: number, s: Sim.State, party: any, a: any): { V
 		p.lift = k * (0.4 + 4.6 * max(0, u) ^ 1.2)
 		p.nod = k * 0.3 * cos(ph)
 		p.speed = if k > 0.05 then max(s.v, 95) else nil
-		local at = road(o.f, ahead, p.x, 0).Position
+		local at = road(o.f, ahead, p.x + p.lane, 0).Position
 		table.insert(feet, at)
 		-- Нырнул: снег фонтаном.
 		local was = sin(ph - dt * 8.6)
@@ -728,6 +739,10 @@ function AskView.update(dt: number, s: Sim.State, party: any)
 				Sound.play("coin", 1.5)
 			end
 		end
+	end
+	if o.egg and not o.egg:step(dt, s, party) then
+		o.egg:destroy(party)
+		o.egg = nil
 	end
 	if a or o.chest and o.chest.t then
 		treasure(o, dt, s, party, s.d + (party.front or 40))

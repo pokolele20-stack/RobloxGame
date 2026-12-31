@@ -874,6 +874,9 @@ local function react(s: Sim.State, events: { Sim.Event })
 		if e.kind == "ask" and phase == "ride" and not PairView.watching() then
 			sent = true -- свернули на дорогу с вопросом: сервер должен узнать сразу, ответ нужен до тумана
 		end
+		if e.kind == "lucky" then
+			Hud.egg()
+		end
 		if Giants.event(e) then
 			giant(s, e)
 		elseif e.kind == "rush_win" or e.kind == "rush_lost" then

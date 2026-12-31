@@ -685,16 +685,16 @@ else
 		while n < 1500 do
 			if s.ask and not s.ask.what then
 				waited += 1
-				if waited == 8 then View.told(nil, (({ heap = Ask.HEAP, egg = Ask.EGG, woe = Ask.WOE })[how]) end
+				if waited == 8 then View.told(nil, ({ heap = Ask.HEAP, egg = Ask.EGG, woe = Ask.WOE })[how]) end
 			end
 			if s.ask and s.ask.what == Ask.WOE and s.d > s.ask.out and s.d < s.ask.bed then
 				bed += 1 / FPS
 				if jumps[1] and bed > jumps[1] then press = true table.remove(jumps, 1) end
 			end
-			last = last or s.ask and s.ask.what and (if s.ask.what == Ask.WOE then s.ask.bed else Ask.row(s.ask, Ask.PILE.rows) + 10)
+			last = last or s.ask and s.ask.what and (if s.ask.what == Ask.WOE then s.ask.bed elseif s.ask.what == Ask.EGG then Ask.nest(s.ask) else Ask.row(s.ask, Ask.PILE.rows) + 10)
 			if last and s.d > last then out = (out or 0) + 1 end
 			if how == "woe" and out == 56 then press = true end
-			if out and out > (if how == "woe" then 170 else 96) then break end
+			if out and out > (if how == "woe" then 170 elseif how == "egg" then 156 else 96) then break end
 			local held4 = s.lead
 			if table.find(arg, "gui") and s.d > f.at - 0.45 * pace then shot("ask_sign" .. (if table.find(arg, "phone") then "_phone" else "")) return done() end
 			local from4 = f.at + pace * (tonumber(string.match("--ARG", "_a([%d%.]+)")) or -9)
