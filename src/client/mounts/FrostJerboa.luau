@@ -457,7 +457,8 @@ function Beast.climb(one: any, t: number, tools: any): (Stance.Spec, any)
 end
 
 -- Сход: зверь припал и опустил морду, седок съезжает по лбу, как с горки, и встаёт перед ним.
-Beast.leave = { long = 1.25, off = 0.4, feet = 0.78, pose = function(_: any, _: number): (string?, number)
+local QUICK = 1.25 / 1.18 -- запись на 1,25 с, управление отдаётся раньше 1,2
+Beast.leave = { long = 1.18, off = 0.38, feet = 0.74, pose = function(_: any, _: number): (string?, number)
 	return "lie", 0.3
 end }
 local OUT = -5.2
@@ -465,6 +466,7 @@ function Beast.spot(_: any): CFrame
 	return CF(0, 0, OUT)
 end
 function Beast.slide(one: any, t: number): (Stance.Spec, any)
+	t *= QUICK
 	local b, k = one.body, one.doll.k
 	local ride = Saddle.sit(one)
 	local y = ride.hip.Y * k

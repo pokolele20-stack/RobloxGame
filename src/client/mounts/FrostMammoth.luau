@@ -494,7 +494,8 @@ function Beast.climb(one: any, t: number): (Stance.Spec, any)
 end
 
 -- Сход: мамонт опускается на передние, седок перекидывает ногу и съезжает по лопатке спиной к ней.
-Beast.leave = { long = 1.35, off = 0.45, feet = 0.92, pose = function(one: any, t: number): (string?, number)
+local QUICK = 1.35 / 1.18 -- сход записан на 1,35 с, а управление отдаётся раньше 1,2: всё движение идёт быстрее
+Beast.leave = { long = 1.18, off = 0.4, feet = 0.8, pose = function(one: any, t: number): (string?, number)
 	one.body.own.glance = one.side * -0.35 * hill(t, 0.3, 0.7, 5, 6)
 	return "lie", 0.42
 end }
@@ -502,6 +503,7 @@ function Beast.spot(one: any): CFrame -- слезает лицом от мамо
 	return CF(one.side * (one.look.wide + 1.35), 0, 0.2) * A(0, -one.side * pi / 2, 0)
 end
 function Beast.slide(one: any, t: number): (Stance.Spec, any)
+	t *= QUICK
 	local b, k = one.body, one.doll.k
 	local q = Kit.seat(b)
 	local ride = Saddle.sit(one)
