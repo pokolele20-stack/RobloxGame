@@ -11,7 +11,7 @@ local PEOPLE = {
 local p = PEOPLE[WHO]
 local stats = Balance.runStats(p.speed, p.up, Balance.sleds[p.sled])
 local home = Zones.launch(p.speed, 0)
-local out = { n = 0, t = 0, coins = 0, way = 0, lucky = 0, forks = 0, asks = 0, heap = 0, woe = 0, long = 0, crash = 0 }
+local out = { n = 0, t = 0, coins = 0, way = 0, lucky = 0, forks = 0, asks = 0, heap = 0, woe = 0, long = 0, crash = 0, part = 0, gain = 0, cut = 0 } -- part и gain: секунды и монеты на самих развилках с вопросом, cut: сколько из них не доехали
 local open = 1 while Zones.ready(p.speed) > open do open += 1 end
 home = Zones.launch(p.speed, Zones.list[open].start + 1500)
 for i = 1, RUNS do
@@ -22,6 +22,8 @@ for i = 1, RUNS do
 	for _ = 1, 5 do roll() end
 	local s = Sim.new(seed, stats, false, { 1, 2, 3, 4, 5, 6, 7, 8 }, home, open)
 	local seen, target, plan, told = {}, 0, {}, nil
+	local cross = nil -- развилка с вопросом, по которой едем: когда въехали и сколько монет было
+	local function purse() return Balance.distanceCoins(s.d, s.from) + s.coins * (1 + stats.coins) end
 	while not s.done and not s.caught and s.t < 500 do
 		local to, jump, duck, idle = Pilot.read(s, seen, p.skill)
 		local g = s.giant
@@ -41,6 +43,9 @@ for i = 1, RUNS do
 			elseif f.kind == "rich" and go ~= "calm" then target = -f.open * 18 -- на развилке надвое все трое едут одинаково
 			else target = f.open * 18 end
 		end
+		local q = Track.forkOver(seed, s.d, s.d)
+		if cross and (not q or q.id ~= cross.id) then out.part += s.t - cross.t out.gain += purse() - cross.coins cross = nil end
+		if q and q.ask and not cross then cross = { id = q.id, t = s.t, coins = purse() } end
 		local help = nil
 		if s.ask and told ~= s.ask.id then
 			told = s.ask.id
@@ -53,11 +58,13 @@ for i = 1, RUNS do
 		if s.ask and s.ask.what == 3 and s.pilotHop and s.d > s.ask.out + 6 and s.d < s.ask.bed then jump = true end
 		for _, e in Sim.step(s, 1 / 30, { steer = Sim.toward(s, target), jump = jump, duck = duck, nitro = s.energy >= 1 and s.lead < 90, help = help }) do
 			if e.kind == "crash" then out.crash += 1 end
+			if e.kind == "bed" and SPILL then s.coins *= 1 - SPILL end -- проба: в неприятности из саней высыпается доля собранного
 		end
 	end
+	if cross then out.cut += 1 out.part += s.t - cross.t out.gain += purse() - cross.coins end
 	for _, id in s.eggs do if Ask.lucky(id) then out.lucky += 1 end end
 	out.n += 1 out.t += s.t out.way += Balance.distanceCoins(s.d, s.from) out.coins += s.coins * (1 + stats.coins) out.long += s.d - s.from
 end
 local line = "СЧЁТ " .. WHO .. " " .. MODE
-for _, k in { "n", "t", "coins", "way", "lucky", "forks", "asks", "heap", "woe", "long", "crash" } do line ..= string.format(" %s=%.1f", k, out[k]) end
+for _, k in { "n", "t", "coins", "way", "lucky", "forks", "asks", "heap", "woe", "long", "crash", "part", "gain", "cut" } do line ..= string.format(" %s=%.1f", k, out[k]) end
 print(line, "из мира", home, "открыто", open)

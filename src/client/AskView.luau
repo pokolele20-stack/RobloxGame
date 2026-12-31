@@ -599,7 +599,7 @@ local function wade(o: Scene, dt: number, s: Sim.State, party: any, a: any): { V
 	o.spray -= dt
 	local spray = o.spray <= 0
 	if spray then
-		o.spray = 0.09
+		o.spray = if TrackView.small then 0.2 else 0.09
 	end
 	for i, p in party.pets do
 		local ahead = s.d + p.ahead
@@ -613,7 +613,7 @@ local function wade(o: Scene, dt: number, s: Sim.State, party: any, a: any): { V
 		table.insert(feet, at)
 		-- Нырнул: снег фонтаном.
 		local was = sin(ph - dt * 8.6)
-		if k > 0.4 and was > 0.05 and u <= 0.05 then
+		if k > 0.4 and was > 0.05 and u <= 0.05 and (not TrackView.small or i % 2 == 1) then -- на телефоне фонтан из-под каждого второго
 			Fx.burst(CF(at + V3(0, 3, 0)), 9, { color = WHITE, color2 = SHADE, size = 2.6, life = 0.7, speed = 30, smoke = true, gravity = 34 })
 		end
 	end

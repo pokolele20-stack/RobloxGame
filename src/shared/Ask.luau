@@ -18,7 +18,7 @@ M.PILE = { at = 0.7, rows = 9, gap = 0.16, pay = 6 }
 M.NEST = 3.1
 -- Неприятность. Сани вязнут: long секунд дороги едут в slow от своего хода, каждый прыжок (не больше three) прибавляет up. crumbs: монетки после неё.
 -- share: какую долю отрыва хранитель отыгрывает за всю дорогу. Поймать он на ней не может.
-M.BED = { long = 2.7, slow = 0.31, up = 0.022, three = 3, fly = 0.035, crumbs = 4, share = 0.5, floor = 14 }
+M.BED = { long = 2.85, slow = 0.31, up = 0.026, three = 3, fly = 0.035, crumbs = 0, share = 0.5, floor = 14 }
 
 export type Ask = { id: number, what: number?, d: number, lead: number, hops: number, row: number, veil: number, out: number, stop: number, bed: number, pace: number }
 

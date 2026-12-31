@@ -119,7 +119,7 @@ for _, kind in { "zone", "gate", "caught", "revive", "gift", "wild", "tamed", "e
 
 -- Кадр, которого настоящая игра не пишет.
 local function raw(long, marks, side) local b = buffer.create(12) buffer.writeu16(b, 0, long) buffer.writei8(b, 2, side or 0) buffer.writeu8(b, 3, marks) return Tape.read(b, 0) end
-assert(raw(0, 0) == nil and raw(65535, 0) == nil and raw(9000, 160) ~= nil and raw(9000, 176) == nil and raw(9000, 176, 14) == nil and select(2, raw(9000, 176, 15)).help == 5 and select(2, raw(9000, 176, 29)).help == 9 and select(2, raw(9000, 176, 32)).help == 10 and raw(9000, 176, 33) == nil and raw(9000, 240) == nil and raw(9000, 127) ~= nil, "невозможный кадр принят")
+assert(raw(0, 0) == nil and raw(65535, 0) == nil and raw(9000, 160) ~= nil and raw(9000, 176) == nil and raw(9000, 176, 14) == nil and select(2, raw(9000, 176, 15)).help == 5 and select(2, raw(9000, 176, 29)).help == 9 and select(2, raw(9000, 176, 32)).help == 10 and select(2, raw(9000, 176, 33)).help == 11 and select(2, raw(9000, 176, 41)).help == 13 and raw(9000, 176, 42) == nil and raw(9000, 240) == nil and raw(9000, 127) ~= nil, "невозможный кадр принят")
 assert(select(2, raw(9000, 128)).help == 4 and select(2, raw(9000, 144)).quit and not select(2, raw(9000, 144)).help, "прыжок с саней")
 
 -- Спрыгнул: дальше лента ничего не прибавляет. В гонке и в первой погоне спрыгнуть нельзя. Прыжок друга слабее оглушения снежками.

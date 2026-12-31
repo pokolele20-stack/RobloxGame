@@ -2,6 +2,9 @@
 local Egg3 = require("Egg3")
 local Balance, Sim, Track, Zones, PetData, Eggs, Weather, Drill, Strike, Pilot, Journey, QuestPool, Merchant = require("Balance"), require("Sim"), require("Track"), require("Zones"), require("PetData"), require("Eggs"), require("Weather"), require("Drill"), require("Strike"), require("Pilot"), require("Journey"), require("QuestPool"), require("Merchant")
 if TUNE then TUNE(Balance, Zones, Eggs) end
+local Fork, Ask = require("Fork"), require("Ask")
+if ASK then Fork.ASK = ASK ~= "old" end -- дорога с вопросом: "old" её нет, "coin" всегда мимо неё к монетам, "ask" всегда на неё
+local LUCKIES, INCOME = 0, 0
 local function playRun(stats, skill, seed, done, home, open, calm, hot)
 	local s = Sim.new(seed, stats, false, done, home, open, calm)
 	if hot then Egg3.begin(s, hot, Sim.clear) end
@@ -21,6 +24,11 @@ local function playRun(stats, skill, seed, done, home, open, calm, hot)
 		else target = to end
 		if s.egg3 and s.egg3.mode == "roll" then target = s.egg3.spec.lane * Balance.LANE end
 		local help = nil
+		if ASK and ASK ~= "old" and not s.giant then
+			local f = Track.forkOver(seed, s.d, s.d + s.v * 1.2)
+			if f and f.ask and s.d < f.at and s.d > f.at - s.v * 1.1 then target = (if ASK == "ask" then f.ask else -f.ask) * 18 end
+			if s.ask and not s.ask.what then help = Ask.MARK + Ask.roll(math.random()) end
+		end
 		if due and s.t > due then help, due = if math.random() < (HOT.grab or 0.85) then 5 else 6, nil end
 		for _, e in Sim.step(s, 1 / 30, { steer = Sim.toward(s, target), jump = jump, duck = duck, nitro = s.energy >= 1 and s.lead < 90, help = help }) do
 			if e.kind == "egg_out" then due = s.t + 2 elseif e.kind == "egg_done" then hatched = true end
@@ -273,9 +281,9 @@ function simulate(who, seed, hours, pass, log)
 		prices[z][1] += income / cost prices[z][2] += 1 prices[z][3] += s.t
 		world()
 		local z = {}
-		for _, id in s.eggs do table.insert(z, Zones.indexAt((math.floor(id / 1000) + 0.5) * Track.CHUNK)) end
+		for _, id in s.eggs do table.insert(z, Zones.indexAt((math.floor(id / 1000) + 0.5) * Track.CHUNK) + (if Ask.lucky(id) then 8 else 0)) end
 		table.sort(z, function(a, b) return a > b end)
-		for i = 1, math.min(#z, stats.basket) do item(Eggs.forZone(z[i]), 1, "заезд") end
+		for i = 1, math.min(#z, stats.basket) do if z[i] > 8 then LUCKIES += 1 item(Eggs.lucky(z[i] - 8), 1, "счастливые") else item(Eggs.forZone(z[i]), 1, "заезд") end end
 		if event and s.d - s.from >= 800 and yeti ~= event then
 			yeti = event item("egg_yeti", 1, "йети") tuft += 1 report("event", 1)
 		end
@@ -349,6 +357,7 @@ local function main()
 		local av = {}
 		for w = 2, 8 do local a, n = 0, 0 for _, r in list do if r.opened[w] then a += r.opened[w] n += 1 end end table.insert(av, if n == 0 then "-" else string.format("%.0f%s", a / n, if n < seeds then "(" .. n .. ")" else "")) end
 		print("СРЕДНЕЕ " .. table.concat(av, " "))
+		if ASK then local n, sum = 0, 0 for _, r in list do n += 1 sum += math.log10(math.max(1, r.crew)) end print(string.format("ВОПРОС %s: сила упряжки в конце 10^%.3f, счастливых в час %.2f", ASK, sum / n, LUCKIES / n / HOURS)) end
 		-- Когда доехал сам: середина и девятый из десяти.
 		local ride = {}
 		for w = 2, 8 do
