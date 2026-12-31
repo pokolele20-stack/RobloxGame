@@ -166,6 +166,20 @@ idle() db.Intro = false local q = call(a, "Together.Call", 2, 1) pass(Rule.LATE 
 idle() call(b, "Run.Start") call(a, "Together.Call", 2, 1) call(a, "Run.Start") Runs.leave(b) pass(10) check("звавший сам уехал: друг ждать не обязан", count(b, "Duel.Invite") == 0) Runs.leave(a) pass(4) check("вернулся: зовём", count(b, "Duel.Invite") == 1)
 idle() db.Settings.duel_off = true check("кто не принимает вызовы, того не зовём", call(a, "Together.Call", 2, 1).code == "DuelsOff") db.Settings.duel_off = nil
 idle() call(a, "Together.Call", 2, 1) call(b, "Duel.Answer", false, 1) check("отказал: сразу снова не позвать", call(a, "Together.Call", 2, 1).code == "Cooldown")
+idle() call(a, "Together.Call", 2, 1) pass(Rules.ANSWER + 1) check("друг промолчал: сразу ещё рано", call(a, "Together.Call", 2, 1).code == "Cooldown") pass(Rules.PAL) check("друг промолчал: через десять секунд зовём снова", call(a, "Together.Call", 2, 1).ok)
+-- Мир выбирает тот, кто зовёт: в карточке, на его полоске и в заезде один и тот же.
+da.Speed = 1e12
+for world = 1, 3 do
+	idle() call(a, "Together.Call", 2, world) local card = last(b, "Duel.Invite") call(b, "Duel.Answer", true, 1)
+	check("едут в выбранный мир " .. world, card.world == world and last(a, "Pair.Start").run.home == world and last(b, "Pair.Start").run.home == world, card.world)
+end
+idle() call(b, "Run.Start") call(a, "Together.Call", 2, 2) Runs.leave(b) pass(5) check("отложенный зов помнит мир", last(b, "Duel.Invite").world == 2 and last(a, "Together.Now").world == 2)
+idle() da.Speed = 0 call(a, "Together.Call", 2, 3) local card = last(b, "Duel.Invite").world call(b, "Duel.Answer", true, 1) check("после перерождения карточка не обещает мир, куда сани не поедут", card == 1 and last(a, "Pair.Start").run.home == 1, card) da.Speed = 1e6
+idle() call(a, "Together.Call", 2, 2) call(a, "Together.Call", 3, 1) check("второй едет туда же, куда позван первый", last(c, "Duel.Invite").world == 2)
+idle() call(a, "Together.Call", 2, 1) call(b, "Duel.Answer", true, 1) idle() call(a, "Together.Call", 2, 1) check("карточка знает, сколько ей висеть", math.abs(last(b, "Duel.Invite").wait - Rules.ANSWER) < 0.1)
+idle() call(b, "Run.Start") call(a, "Together.Call", 2, 1) Runs.leave(b) call(b, "Together.Call", 1, 1) call(a, "Duel.Answer", true, 1) check("отложил зов, а друг позвал сам: поехали", last(b, "Pair.Start") and last(b, "Pair.Start").drive == true)
+Runs.leave(b) pass(20) check("и после заезда лишней карточки нет", count(b, "Duel.Invite") == 0)
+idle() call(b, "Together.Call", 1, 1) call(a, "Together.Call", 3, 1) check("меня зовёт один, а я зову другого: первому сказано, карточка снята", count(b, "Duel.Off", "busy") == 1 and count(a, "Duel.Off", "gone") == 1 and last(c, "Duel.Invite") ~= nil)
 idle()
 
 -- Вошёл по приглашению

@@ -48,6 +48,12 @@ elseif what == "pick" then
 	crowd(4) DuelHud.pick({ { id = 21, name = "NordicFox", busy = false, pal = true }, { id = 22, name = "Pavel_2014", busy = true, pal = true }, { id = 23, name = "sledqueen", busy = false, pal = false }, { id = 24, name = "Tundra88", busy = false, pal = false } }, 2, function() end, function() end, function() end, function() end) shot("fr_pick0" .. tail)
 	for _, n in { "Mate1", "Mate3" } do for _, row in acts do if row[1].frame.Name == n then row[2]() end end end shot("fr_pick" .. tail) DuelHud.closeCard()
 	DuelHud.strip(21, "NordicFox", "to_ask", 15, function() end, nil, { id = 23, name = "sledqueen", busy = false, pal = false }) shot("fr_wait2" .. tail)
+elseif what == "worlds" then -- выбор мира: один друг, три открытых мира и все восемь; второй друг едет туда же
+	local Zones = require(Shared.Zones)
+	for _, n in { 3, 8 } do base.best, base.speed = Zones.list[n].start + 10, 1e12 State.set(state(base)) crowd(1) DuelHud.pick({ { id = 21, name = "NordicFox", busy = false, pal = true } }, 1, function() end, function() end, function() end, function() end, 1) shot("fr_worlds" .. n .. tail) end
+	DuelHud.pick({ { id = 22, name = "Pavel_2014", busy = false, pal = true } }, 1, function() end, function() end, function() end, function() end, 1, 5) shot("fr_worlds_second" .. tail)
+	crowd(4) DuelHud.pick({ { id = 21, name = "NordicFox", busy = false, pal = true }, { id = 22, name = "Pavel_2014", busy = true, pal = true }, { id = 23, name = "sledqueen", busy = false, pal = false }, { id = 24, name = "Tundra88", busy = false, pal = false } }, 2, function() end, function() end, function() end, function() end) shot("fr_worlds_many" .. tail) DuelHud.closeCard()
+	DuelHud.strip(21, "NordicFox", "to_ask", 15, function() end, function() end, nil, 5) shot("fr_worlds_wait" .. tail)
 elseif what == "invite" then
 	crowd(1)
 	DuelHud.invite({ id = 21, name = "NordicFox", world = 2, wins = 7, ride = true, gift = true }, function() end) shot("fr_invite" .. tail) DuelHud.closeInvite()

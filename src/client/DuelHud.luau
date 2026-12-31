@@ -31,12 +31,22 @@ local function grow(f: GuiObject): number
 	return k
 end
 
--- Ряд открытых миров: мир своей дорожки. Закрытых тут нет: выбирать не из чего, а место они занимают.
-local chosen: number? = nil
-function DH.worlds(parent: Instance, pos: UDim2, wide: number): Frame
-	local open = if State.data then Zones.indexAt(State.data.best) else 1 -- куда уже доезжал сам
-	chosen = math.clamp(chosen or open, 1, open)
-	local step = math.min(64, wide / open)
+-- Ряд открытых миров: мир своей дорожки или куда едут общие сани (ride). Закрытых тут нет: выбирать не из чего, а место они занимают.
+local lane: number?, trip: number? = nil, nil
+-- Самый дальний мир. В гонку: куда уже доезжал сам. В общих санях ещё и «Скорость», как в обычном заезде.
+function DH.most(ride: boolean?): number
+	local data = State.data
+	return if not data then 1 elseif ride then Zones.from(data.speed, data.best) else Zones.indexAt(data.best)
+end
+function DH.world(ride: boolean?): number
+	local most = DH.most(ride)
+	return math.clamp((if ride then trip else lane) or most, 1, most)
+end
+-- only: мир уже назван первому другу, второй едет туда же.
+function DH.worlds(parent: Instance, pos: UDim2, wide: number, ride: boolean?, only: number?): Frame
+	local first, open = only or 1, only or DH.most(ride)
+	local chosen = only or DH.world(ride)
+	local step = math.min(64, wide / (open - first + 1))
 	local row = Ui.box(parent, pos, UDim2.fromOffset(wide, 88), V2(0.5, 0))
 	row.Name = "Worlds"
 	local cells: { Ui.Button } = {}
@@ -45,13 +55,18 @@ function DH.worlds(parent: Instance, pos: UDim2, wide: number): Frame
 		for i, b in cells do
 			b.set(if i == chosen then C.yellow else C.slate)
 		end
-		name.Text = L.t("duel_lane", L.t("z_" .. Zones.list[chosen :: number].id))
+		name.Text = L.t(if ride then "to_world" else "duel_lane", L.t("z_" .. Zones.list[chosen].id))
 		name.TextSize = Ui.fitpx(name.Text, wide, 20, true)
 	end
-	for i = 1, open do
+	for i = first, open do
 		local size = math.min(step, 60)
-		cells[i] = Ui.button(row, "", UDim2.new(0.5, (i - (open + 1) / 2) * step, 0, 0), UDim2.fromOffset(step - 2, 58), C.slate, function()
+		cells[i] = Ui.button(row, "", UDim2.new(0.5, (i - (first + open) / 2) * step, 0, 0), UDim2.fromOffset(step - 2, 58), C.slate, function()
 			chosen = i
+			if ride then
+				trip = i
+			else
+				lane = i
+			end
 			paint()
 		end, { anchor = V2(0.5, 0), pic = "chip", quiet = true })
 		cells[i].frame.Name = "World" .. i
@@ -59,9 +74,6 @@ function DH.worlds(parent: Instance, pos: UDim2, wide: number): Frame
 	end
 	paint()
 	return row
-end
-function DH.world(): number
-	return chosen or if State.data then Zones.indexAt(State.data.best) else 1
 end
 
 local top: Frame, layer: Frame -- поверх лагеря и гонки
@@ -93,7 +105,8 @@ function DH.closeInvite()
 	end
 end
 -- Вызов пришёл. Карточка сверху, 15 секунд на ответ.
-function DH.invite(info: { id: number, name: string, world: number, wins: number?, ride: boolean?, gift: boolean? }, answer: (yes: boolean) -> ())
+-- wait: второму в те же сани времени меньше.
+function DH.invite(info: { id: number, name: string, world: number, wait: number?, wins: number?, ride: boolean?, gift: boolean? }, answer: (yes: boolean) -> ())
 	DH.closeInvite()
 	DH.closeStrip()
 	local f = Ui.panel(calls, UDim2.new(0.5, 0, 0, 2), UDim2.fromOffset(640, if info.ride then (if info.gift then 248 else 204) else 290), C.blue, V2(0.5, 0), "card")
@@ -135,9 +148,10 @@ function DH.invite(info: { id: number, name: string, world: number, wins: number
 	local rest = f.Position
 	f.Position = UDim2.new(0.5, 0, 0, -330 * k)
 	Ui.tween(f, 0.4, { Position = rest })
-	Ui.tween(fill, Rules.ANSWER, { Size = UDim2.new() }, Enum.EasingStyle.Linear)
-	fill.Size = UDim2.fromScale(1, 1)
-	task.delay(Rules.ANSWER, function()
+	local wait = info.wait or Rules.ANSWER
+	fill.Size = UDim2.fromScale(math.clamp(wait / Rules.ANSWER, 0, 1), 1)
+	Ui.tween(fill, wait, { Size = UDim2.fromScale(0, 1) }, Enum.EasingStyle.Linear)
+	task.delay(wait, function()
 		if invite == f then
 			DH.closeInvite()
 		end
@@ -157,8 +171,8 @@ function DH.closeCard()
 end
 
 export type Mate = { id: number, name: string, busy: boolean, pal: boolean }
--- Полоска о друге на месте вызова: лицо, имя и что с ним. wait: столько ждём ответа, stop: передумал, more: позвать ещё одного. also: зовём сразу двоих.
-function DH.strip(id: number, name: string, word: string, wait: number?, stop: (() -> ())?, more: (() -> ())?, also: Mate?)
+-- Полоска о друге на месте вызова: лицо, имя и что с ним. wait: столько ждём ответа, stop: передумал, more: позвать ещё одного. also: зовём сразу двоих. world: куда зовём.
+function DH.strip(id: number, name: string, word: string, wait: number?, stop: (() -> ())?, more: (() -> ())?, also: Mate?, world: number?)
 	local cut = if more then 80 else 0 -- со второй кнопкой строка короче: справа на экране задания
 	DH.closeStrip()
 	local f = Ui.panel(calls, UDim2.new(0.5, 0, 0, 2), UDim2.fromOffset((if stop then 560 else 480) + (if more then 104 else 0) - cut, 118), C.blue, V2(0.5, 0), "card")
@@ -173,6 +187,9 @@ function DH.strip(id: number, name: string, word: string, wait: number?, stop: (
 		DH.face(f, id, UDim2.fromOffset(62, 54), 88, C.yellow)
 	end
 	Ui.text(f, name, UDim2.fromOffset(120, 12), UDim2.fromOffset(340 - (if stop then 20 else 0) - cut, 38), Ui.fitpx(name, 310 - cut, 31, true), { align = LEFT, raw = true })
+	if world then
+		Ui.sticker(f, "w_" .. Zones.list[world].id, UDim2.fromOffset(26, 88), UDim2.fromOffset(54, 54)).Name = "Where" .. world
+	end
 	Ui.text(f, L.t(word), UDim2.fromOffset(120, 48), UDim2.fromOffset(330 - cut, 28), Ui.fitpx(L.t(word), 322 - cut, 23, true), { align = LEFT })
 	local rest = f.Position
 	if not Env.test then
@@ -201,12 +218,13 @@ end
 
 -- Кого взять в сани: лица тех, кто на сервере, друзья первыми, и дверь к друзьям в Roblox. how: показать, чем вдвоём лучше.
 -- Нажатие отмечает, most: сколько можно отметить; зовут всех отмеченных разом, иначе первый успел бы согласиться и уехать.
-function DH.pick(list: { Mate }, most: number, choose: (picked: { number }) -> (), out: (() -> ())?, close: () -> (), how: (() -> ())?)
+-- mark: кто отмечен сразу, only: мир уже назван первому.
+function DH.pick(list: { Mate }, most: number, choose: (picked: { number }) -> (), out: (() -> ())?, close: () -> (), how: (() -> ())?, mark: number?, only: number?)
 	DH.closeCard()
 	local cells = #list + (if out then 1 else 0)
 	local cols = if cells <= 4 then math.max(cells, 2) elseif cells <= 6 then 3 else 4
 	local rows = math.ceil(cells / cols)
-	local f = Ui.panel(layer, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(math.max(440, cols * 138 + 40), 176 + rows * 158), C.violet, V2(0.5, 0.5), "card")
+	local f = Ui.panel(layer, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(math.max(if DH.most(true) > 6 and not only then 600 else 440, cols * 138 + 40), 272 + rows * 158), C.violet, V2(0.5, 0.5), "card")
 	card = f
 	f.Name, f.Active = "Pick", true
 	Ui.scale(f, if Ui.phone() then math.min(1.4, 640 / f.Size.Y.Offset) else 1) -- два ряда с кнопкой в полный рост на телефон не влезли бы
@@ -219,7 +237,9 @@ function DH.pick(list: { Mate }, most: number, choose: (picked: { number }) -> (
 		b.frame.Name = name
 		return b
 	end
-	local picked: { number } = {}
+	-- Куда едем: под лицами, над кнопкой.
+	DH.worlds(f, UDim2.new(0.5, 0, 0, 82 + rows * 158), f.Size.X.Offset - 48, true, only)
+	local picked: { number } = if mark then { mark } else {}
 	local marks: { () -> () } = {}
 	local go: Ui.Button
 	local function show()

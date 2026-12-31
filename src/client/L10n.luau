@@ -72,6 +72,7 @@ local TEXT: { [string]: { string } } = {
 	to_two = { "Pick up to two", "Можно двоих" },
 	to_name = { "Call %s", "Позвать: %s" },
 	to_who = { "Who rides with you", "Кого взять в сани" },
+	to_world = { "Going to: %s", "Едем сюда: %s" },
 	to_out = { "Not here yet", "Друг не здесь" },
 	to_prompt = { "Take a friend on your sled", "Возьми друга в свои сани" },
 	to_gift = { "First ride together. Bring the egg home, a pet for both.", "Впервые вместе. Довезёте яйцо, питомец будет у обоих." },

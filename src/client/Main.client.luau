@@ -211,6 +211,9 @@ Net.On("Pair.Start", function(info: any)
 	Snow.leave()
 	Hud.show(false)
 	local r = info.run
+	if info.drive then
+		Hud.world = math.floor(r.home) -- «Ещё раз» после поездки вдвоём ведёт туда же
+	end
 	Hud.fade(function()
 		-- На экране мог остаться пьедестал гонки или конец прошлой поездки: две сцены разом делили бы камеру и игрока.
 		DuelView.stop()

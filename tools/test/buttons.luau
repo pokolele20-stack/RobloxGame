@@ -4334,6 +4334,22 @@ local function mates_()
 	tap("друзья: одно нажатие, и он видит карточку", friendly("Camp")(), function() return heard(friend, "Duel.Invite") and heard(friend, "Duel.Invite").ride == true and on("Call", "Stop") end)
 	check("друзья: подарок обещан", heard(friend, "Duel.Invite").gift == true)
 	tap("друзья: передумал", on("Call", "Stop"), function() return heard(friend, "Duel.Off") and heard(friend, "Duel.Off").kind == "gone" and not on("Call", "Stop") end)
+	-- Открыто несколько миров: сперва выбор, друг уже отмечен. Едут в тот, который нажали.
+	local was, fast = data.Best, data.Speed
+	data.Best, data.Speed = server.require(RS.Shared.Zones).list[4].start + 10, 1e12
+	sync()
+	for _, world in { 2, 4 } do
+		ahead += 700
+		friend.heard = {}
+		tap("миры: выбор открылся", friendly("Camp")(), function() return on("Duel", "World4") and not on("Duel", "World5") and not heard(friend, "Duel.Invite") end)
+		press(till(function() return on("Duel", "World" .. world) end))
+		tap("миры: друг видит тот самый мир", on("Duel", "Go"), function() return heard(friend, "Duel.Invite") and heard(friend, "Duel.Invite").world == world and on("Call", "Stop") end)
+		check("миры: на полоске он же", C.gui.Call:FindFirstChild("Where" .. world, true) ~= nil, screenNow())
+		press(on("Call", "Stop"))
+		task.wait(2)
+	end
+	data.Best, data.Speed = was, fast
+	sync()
 	-- С листа итога, пока друг едет: зов ждёт.
 	friend.heard = {}
 	ahead += 700
@@ -4401,7 +4417,6 @@ local function mates_()
 	press(till(function() return on("Duel", "Mate1") end))
 	press(on("Duel", "Go"))
 	tap("втроём: позвать ещё одного", till(function() return on("Call", "More") end), function() return on("Duel", "Mate1") and not on("Duel", "Mate2") end)
-	press(on("Duel", "Mate1"))
 	tap("втроём: остался только второй", on("Duel", "Go"), function() return heard(other, "Duel.Invite") and on("Call", "Stop") and not on("Call", "More") end)
 	says(friend, "Duel.Answer", true, 1)
 	check("втроём: первый ждёт второго", till(function() return heard(friend, "Together.Wait") end) and not RunView.active)
