@@ -175,7 +175,7 @@ local GESTURE: { [string]: { long: number, run: (any, Stance.Spec, number, numbe
 		s.look += V3(0.1 * side, 0.2, 0) * on
 		local key = if side > 0 then "rh" else "lh"
 		o[key] = { free = on }
-		;(s :: any)[key] = (s :: any)[key]:Lerp(V3(0.35 + 0.28 * sin(spin), 1.55, 0.05 + 0.3 * math.cos(spin)), on)
+		;(s :: any)[key] = (s :: any)[key]:Lerp(V3(0.7 + 0.32 * sin(spin), 1.75, -0.2 + 0.35 * math.cos(spin)), on)
 		local _ = one
 	end },
 	low = { long = 1.5, run = function(_, s, u, side)

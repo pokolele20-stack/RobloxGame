@@ -159,11 +159,11 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local calm = 1 - max(sit, shaking(t))
 	-- Сел: круп на снегу, передние стоят, грудь высоко.
 	o.x, o.roll, o.arch = o.x * calm, o.roll * calm, o.arch * calm + 0.1 * sit - 0.1 * cry
-	o.y = o.y * calm - 0.72 * sit + 0.12 * draw
-	o.z = 0.35 * sit
-	o.pitch = o.pitch * calm + 0.52 * sit + 0.05 * cry
-	o.BL, o.BR = V3(0.35, 0, -1.15) * sit, V3(0.35, 0, -0.95) * sit
-	o.FL, o.FR = V3(0.05, 0, 0.45) * sit, V3(0.05, 0, 0.3) * sit
+	o.y = o.y * calm - 1.68 * sit + 0.1 * draw
+	o.z = 0.2 * sit
+	o.pitch = o.pitch * calm + 0.7 * sit + 0.03 * cry
+	o.BL, o.BR = V3(0.5, 0, -1.5) * sit, V3(0.5, 0, -1.35) * sit
+	o.FL, o.FR = V3(0.05, 0, 0.3) * sit, V3(0.05, 0, 0.12) * sit
 	o.swell = 0.2 * draw + 0.08 * cry
 	-- Горло: волна идёт от груди к морде, на каждом вое по три раза.
 	local ring = t * 11
@@ -210,10 +210,10 @@ function Wolf.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number, 
 	local cry = hill(t, 1.6, 2, 4.35, 4.75)
 	local pump = sin(t * 9)
 	-- Волк садится: седока тянет назад, он хватается; потом откидывается, держится левой, правую вскидывает и кричит вместе с ним.
-	s.back += V3(0.3 * rock + 0.18 * draw - 0.34 * cry + 0.04 * cry * pump, 0.16 * cry, 0.05 * cry * sin(t * 4.5))
+	s.back += V3(0.3 * rock + 0.18 * draw - 0.16 * cry + 0.05 * cry * pump, 0.16 * cry, 0.05 * cry * sin(t * 4.5))
 	s.look += V3(0.12 * cry * sin(t * 2.2), -0.15 * rock - 0.1 * draw + 0.6 * cry, 0)
 	hands.rh = { free = cry }
-	s.rh = s.rh:Lerp(V3(0.42 + 0.1 * sin(t * 5), 1.62 + 0.1 * pump, -0.15 + 0.16 * math.cos(t * 5)), cry)
+	s.rh = s.rh:Lerp(V3(0.8 + 0.18 * sin(t * 5), 1.8 + 0.12 * pump, -0.45 + 0.22 * math.cos(t * 5)), cry)
 	local shake = shaking(t - 0.05)
 	if shake > 0 then -- болтает: таз с волком, плечи и голова против него
 		local q = (t - SHAKE[1]) * TAU * 3.7
