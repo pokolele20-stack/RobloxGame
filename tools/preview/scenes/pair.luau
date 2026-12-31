@@ -88,7 +88,10 @@ if table.find(arg, "phone") then env.view = Vector2.new(844, 390) end
 local tapSwap = nil
 do local Ui = mod("Ui") local old = Ui.button Ui.button = function(...) local b, click = old(...), select(6, ...) if (...) and (...).Name == "SwapBox" then tapSwap = click end return b end end
 Hud.init() Windows.init() PairView.init() Camp.build() Camp.far(false) mod("DuelHud").init()
-local pets, t = team(if table.find(arg, "big") then { "inferno_dragon:normal:9000", "void_tarasque:normal:9000", "yeti_king:normal:9000" } else { "storm_wolf:normal:200", "snow_markhor:normal:120" })
+local group = tonumber(string.match("--ARG", "_g(%d)")) -- _g3: третья шестёрка из всех зверей, _grown: взрослые
+local six = {}
+for i, id in require(game.ReplicatedStorage.Shared.PetData).order do if group and math.ceil(i / 6) == group then table.insert(six, id .. ":normal:" .. (if table.find(arg, "grown") then 9000 else 5)) end end
+local pets, t = team(if group then six elseif table.find(arg, "big") then { "inferno_dragon:normal:9000", "void_tarasque:normal:9000", "yeti_king:normal:9000" } else { "storm_wolf:normal:200", "snow_markhor:normal:120" })
 State.set(state({ speed = math.max(9000, 2 * require(game.ReplicatedStorage.Shared.Zones).list[zone].need), pets = pets, team = t, runs = 9, sled = sled, sleds = { sled_start = true, [sled] = true }, best = 90000, settings = SEEN }))
 for k, name in { "roll", "belly", "back" } do if table.find(arg, name) then me.attrs.Bails, pal.attrs.Bails = 2 + k, 2 + k end end -- каким уходом спрыгивает: Bail
 local stats = State.data.stats
@@ -639,6 +642,7 @@ else
 	if what == "ask" then
 		local Sim, Track, Fork, Con, Ask, View = require(game.ReplicatedStorage.Shared.Sim), require(game.ReplicatedStorage.Shared.Track), require(game.ReplicatedStorage.Shared.Fork), mod("Controls"), require(game.ReplicatedStorage.Shared.Ask), mod("AskView")
 		Fork.ASK, Fork.EACH = true, 1
+		for i in Fork.WORLDS do Fork.WORLDS[i] = true end
 		mod("TrackView").small = table.find(arg, "phone") ~= nil
 		local how = arg[4]
 		local seed, f = 5, nil
@@ -651,16 +655,18 @@ else
 		local pace = Balance.paceAt(f.from)
 		stats.cruise = pace
 		do local old = Sim.new Sim.new = function(...) local r = old(...) r.d = f.from - 5.2 * pace r.from = r.d - 200 r.giantNext, r.wildNext = 0, 99 s = r return r end end
-		local press, waited, bed = false, 0, 0
+		local press, waited, bed, held3 = false, 0, 0, 0
+		local lazy = table.find(arg, "lazy") ~= nil -- лес: каюр не оттаскивает
 		Con.read = function()
 			local steer = 0
 			if s and s.d > f.from + 0.55 * pace and s.d < f.at - 6 and s.lane ~= f.ask then steer = f.ask end
+			if s and s.ask and s.ask.pull then held3 += 1 if held3 == (if s.ask.tug == 2 then 60 else 30) and not lazy then steer = -s.ask.pull end else held3 = 0 end -- оттаскивает: по второму разу дольше думал
 			local j = press press = false
 			return { steer = steer, jump = j, nitro = false }
 		end
 		if table.find(arg, "phone") then Con.device = function() return "touch" end end
 		local look = nil
-		for _, v in { "side", "top", "near", "face", "low" } do if table.find(arg, v) then look = v end end
+		for _, v in { "side", "top", "near", "face", "low", "mug" } do if table.find(arg, v) then look = v end end
 		do local old = snap snap = function(...)
 			local party = party3()
 			if look and party then
@@ -668,6 +674,7 @@ else
 				if look == "side" then eye, to, fov = V3(-34, 13, 4), V3(0, 4, -12), 62
 				elseif look == "near" then eye, to = V3(-9, 11, 17), V3(0, 4, 0)
 				elseif look == "face" then eye, to = V3(-13, 10, -26), V3(0, 4, -2)
+				elseif look == "mug" then local q = party.pets[#party.pets].ahead eye, to, fov = V3(-15, 12, -q - 30), V3(5, 5, -q * 0.75), 60
 				elseif look == "low" then eye, to = V3(-16, 5, 22), V3(0, 4, -8)
 				else eye, to, fov = V3(0, 70, 14), V3(0, 0, -8), 60 end
 				local mid = Path3.frame(s.d, s.x, 0)
@@ -682,7 +689,7 @@ else
 		for i = 1, 2000 do step() s.lead = 84 if s.d > f.from - 0.15 * pace then break end if i % 12 == 0 then task.wait() end end
 		local n, out, last = 0, nil, nil
 		local from5, upto5 = tonumber(string.match("--ARG", "_n(%d+)")) or 0, tonumber(string.match("--ARG", "_u(%d+)")) or 1e9 -- _n0_u200: шаги, которые попадут в запись
-		local jumps = if how == "woe" then { 1.7, 3.3, 4.9 } else {}
+		local jumps = if how == "woe" and zone == 1 then { 1.7, 3.3, 4.9 } else {}
 		while n < 1500 do
 			if s.ask and not s.ask.what then
 				waited += 1
@@ -694,7 +701,7 @@ else
 			end
 			last = last or s.ask and s.ask.what and (if s.ask.what == Ask.WOE then s.ask.bed elseif s.ask.what == Ask.EGG then Ask.nest(s.ask) else Ask.row(s.ask, Ask.PILE.rows) + 10)
 			if last and s.d > last then out = (out or 0) + 1 end
-			if how == "woe" and out == 56 then press = true end
+			if how == "woe" and zone == 1 and out == 56 then press = true end
 			if out and out > (if how == "woe" then 170 elseif how == "egg" then 156 else 96) then break end
 			local held4 = s.lead
 			if table.find(arg, "gui") and s.d > f.at - 0.45 * pace then shot("ask_sign" .. (if table.find(arg, "phone") then "_phone" else "")) return done() end
@@ -703,7 +710,7 @@ else
 			step(s.d > from4 and n >= from5 and n < upto5 and n % each4 == 0) n += 1
 			if last then if out and out > 60 then s.lead = held4 end else s.lead = 84 if s.ask then s.ask.lead = 84 end end
 			if how == "heap" then -- сундук не должен проходить сквозь людей и зверей: точки его короба против каждой их детали
-				local box = workspace:FindFirstChild("ask1_chest", true) box = box and box:FindFirstChildWhichIsA("BasePart")
+				local box = workspace:FindFirstChild(if zone == 2 then "ask2_chest" else "ask1_chest", true) box = box and box:FindFirstChildWhichIsA("BasePart")
 				local party = party3()
 				if box and party and party.prize then
 					local worst, who = 99, "-"

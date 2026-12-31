@@ -1281,6 +1281,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		-- Голова держит горизонт, пока корпус качается под ней. В крике запрокидывается: иначе нижняя челюсть тонет в шерсти на горле.
 		pose[x.name] = V3(o.head + max(0, -0.4 - o.jaw) * 0.55 - (body.Y + chest.X) * 0.55 + (if x.side ~= 0 then 0.08 * sin(t * 2.2 + own) else 0), o.look * 0.62 + (if x.side ~= 0 then 0.18 * sin(t * 0.9 + own) else 0), o.tilt - body.Z * 0.6)
 	end
+	if a.munch then -- жуёт или ловит ртом (AskWood)
+		o.jaw = min(o.jaw, -a.munch)
+	end
 	for _, x in kind.Jaw do
 		pose[x.name] = V3(max(-0.95, o.jaw * (if x.side == 0 then 1 else 0.6 + 0.7 * max(0, sin(t * 1.9 + x.side * 2)))), 0, 0)
 	end

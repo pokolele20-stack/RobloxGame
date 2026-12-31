@@ -459,7 +459,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	if s.ask then
 		local pulled = Ask.step(s, before, jumped, input.steer, events)
 		if pulled then
-			S.across(s, pulled, events)
+			S.across(s, 2 * pulled, events)
 		end
 	end
 	S.wake(s)
@@ -577,11 +577,11 @@ end
 
 -- Вынесло на одну полосу наружу.
 local function across(s: State, side: number, events: { Event })
-	local lane = math.clamp(s.lane + side, -1, 1)
+	local lane = math.clamp(s.lane + side, -1, 1) -- side 2: сразу к самому краю
 	if s.lane ~= lane then
 		s.left, s.leftAt, s.lane = S.goal(s), s.t, lane
 		s.glide = true
-		table.insert(events, { kind = "lane", value = side })
+		table.insert(events, { kind = "lane", value = math.sign(side) })
 	end
 end
 S.across = across

@@ -979,6 +979,8 @@ local function react(s: Sim.State, events: { Sim.Event })
 		elseif e.kind == "fork" then
 			Teach.done("fork")
 			Sound.play("jump", 0.7, 0.5)
+		elseif e.kind == "yank" then
+			Teach.done("pull")
 		elseif e.kind == "drift" then
 			Teach.done("turn")
 			Sound.play("lane", 0.62, 1.2)
@@ -1680,6 +1682,10 @@ function RunView.update(dt: number)
 	local curve = if s.drift then nil else Track.turnOver(s.seed, s.d, s.d + s.v * 1.8)
 	if not s.caught and not s.intro and (curve and s.d < curve.from or s.drift and not s.drift.ok and not s.drift.out) then
 		Teach.tip("turn", { act = "steer" })
+	end
+	local bush = (s :: any).ask
+	if bush and bush.pull and not s.caught then -- малинник: звери тянут к ягодам
+		Teach.tip("pull", { act = if bush.pull > 0 then "left" else "right" })
 	end
 	if given and PairView.active and PairView.drive and not s.caught then
 		if s.lane == given then

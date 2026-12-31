@@ -778,6 +778,28 @@ local function want(s: Sim.State, party: any): Film.Flat
 		elseif u < 0.62 + 2 * 0.95 and q < 0.8 then -- вверх, голова за монетами
 			return Film.flat({ hip = { 1.4, 1.3 }, knee = { 1.0, 0.85 }, arm = { 2.55, 2.75 }, folds = { 0.15, 0.2 }, wide = { 0.7, 0.6 }, lean = -0.22, neck = 0.4 })
 		end
+	elseif party.nibble and party.nibble.t < 1.9 or party.nibble and party.nibble.hic and party.nibble.hic < 0.75 then
+		-- Малинник (AskWood): ягода летит к нему. Протянул руки, поймал, съел. В самом конце икнул и прикрыл рот.
+		local n: any = party.nibble
+		local hic: number? = n.hic
+		if hic and hic < 0.22 then
+			return fitted(f, Film.flat({ hip = { 1.6, 1.5 }, knee = { 1.0, 0.85 }, arm = { 0.6, 0.7 }, folds = { 0.6, 0.6 }, wide = { 0.8, 0.8 }, lean = -0.16, neck = 0.4 }))
+		elseif hic then
+			return fitted(f, Film.flat({ hip = { 1.45, 1.35 }, knee = { 1.2, 1.05 }, arm = { 0.75, 2.05 }, folds = { 0.8, 2.15 }, wide = { 0.3, -0.25 }, lean = 0.16, neck = -0.1 }))
+		elseif n.t < 0.02 then
+			local w = 0.1 * sin(clock * 15)
+			return fitted(f, Film.flat({ hip = { 1.45, 1.35 }, knee = { 1.2, 1.05 }, arm = { 2.2 + w, 2.3 - w }, folds = { 0.35, 0.35 }, wide = { 0.35, 0.35 }, lean = -0.1, neck = 0.4, turn = 0.35 * n.side }))
+		elseif n.t < 0.5 then
+			return fitted(f, Film.flat({ hip = { 1.45, 1.35 }, knee = { 1.2, 1.05 }, arm = { 1.45, 1.5 }, folds = { 1.2, 1.2 }, wide = { -0.1, -0.1 }, lean = 0.12, neck = -0.15 }))
+		elseif n.t < 1.15 then
+			local w = 0.12 * sin(clock * 22)
+			return fitted(f, Film.flat({ hip = { 1.45, 1.35 }, knee = { 1.2, 1.05 }, arm = { 1.75, 1.8 }, folds = { 2.05 + w, 2.1 - w }, wide = { -0.2, -0.2 }, lean = 0.1, neck = 0.05 + w }))
+		end
+		return fitted(f, Film.flat({ hip = { 1.45, 1.35 }, knee = { 1.0, 0.85 }, arm = { 1.0, 2.6 }, folds = { 0.5, 0.35 }, wide = { 0.4, 0.45 }, lean = -0.08, neck = 0.2 }))
+	elseif party.heave and not party.heave.after and party.heave.pull > 0.3 then
+		-- Сани тащит боком: упёрся ногами и держится за задний борт, смотрит на кусты.
+		local tug = 0.1 * sin(clock * 12)
+		return fitted(f, Film.flat({ hip = { 1.35 + tug, 1.25 + tug }, knee = { 0.8, 0.7 }, arm = { -0.45 - f[5], -0.35 - f[5] }, folds = { 0.35 - f[6], 0.35 - f[6] }, wide = { 0.4, 0.4 }, lean = -0.15 + f[8] + tug, neck = 0.1, turn = 0.6 * party.heave.side }))
 	elseif s.slow > 0.45 then
 		-- Врезались: мотает, держится за воздух.
 		local w = clock * 14

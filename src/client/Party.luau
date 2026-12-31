@@ -552,7 +552,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		end
 		local side = p.side
 		if spots then
-			side += (spots[i] - side) * (1 - math.exp(-dt * 16))
+			side += (spots[i] + (p.pull or 0) - side) * (1 - math.exp(-dt * 16)) -- pull: в сцене зверя тянет вбок
 		end
 		-- Куда повёрнут: по тому, как зверь на деле смещается вбок. Разворачивается не рывком, а пара поворачивает строем, как одно целое: иначе хвост одного проходит сквозь другого.
 		local lean = -math.atan((vx + (side - p.side) / math.max(dt, 0.001)) / math.max(v, 60))
@@ -600,7 +600,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		end
 		anim.crouch = self.cower * 0.7
 		-- У края дороги лапы встают на бордюр. Повёрнутый зверь достаёт до него и длиной.
-		local turn = self.cower * (if p.lane > 0 then 2.5 else -2.5) + p.lean
+		local turn = self.cower * (if p.lane > 0 then 2.5 else -2.5) + p.lean + (p.veer or 0)
 		anim.face = turn
 		anim.road = if math.abs(px) + p.body.half + p.rig.size.Z * 0.5 * math.abs(math.sin(turn)) > Balance.TRACK_HALF - 1 + over then px else nil
 		if jolt then
