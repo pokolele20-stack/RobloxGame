@@ -3,7 +3,7 @@
 -- Игрок приподнял козырёк, секунда тишины, узнал! Дальше радости больше, чем он умеет: плюхнулся, замурлыкал и захлопал ластами так, что гость подлетает на каждом шлепке.
 local Cuddle = require(script.Parent.Parent.Cuddle)
 local Fx = require(script.Parent.Parent.Fx)
-local Rig = require(script.Parent.Parent.Rig)
+local Beast = require(script.Parent.Parent.Beast)
 local Sound = require(script.Parent.Parent.Sound)
 
 local V3, CF = Vector3.new, CFrame.new
@@ -115,7 +115,7 @@ local function lids(v: any, t: number, eyes: { Cuddle.Key })
 		end
 	end
 	for _, side in { "L", "R" } do
-		local r = Rig.lid("walrus_pup", side, k)
+		local r = Beast.lid("walrus_pup", side, k)
 		v.add("Lid" .. side, r.X, r.Y, r.Z)
 	end
 end

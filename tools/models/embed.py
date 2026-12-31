@@ -19,7 +19,8 @@ for p in sorted(src.glob('*.json')):
     d = json.loads(p.read_text())
     key = [d.get('assetId'), d.get('nodes') or d.get('mark'), d['slots'], d.get('seat'), *([d['mark']] if d.get('mark') else []), *([pal.get(d.get('look', p.stem))] if d.get('kit') else []), *thin(p.stem, d), *([d['clear']] if d.get('clear') else [])]
     if not d.get('assetId'): continue
-    if (want and p.stem in want) or (not want and state.get(p.stem) != key): jobs.append((p.stem, d, key))
+    f = dst/f'{p.stem}.rbxm'; stale = d.get('skin') and d.get('gait') and f.exists() and d['gait'].encode() not in f.read_bytes()     # походку сменили, а сетка та же
+    if (want and p.stem in want) or (not want and (stale or state.get(p.stem) != key)): jobs.append((p.stem, d, key))
 HEAD = '''local IS, SER, ENC = game:GetService("InsertService"), game:GetService("SerializationService"), game:GetService("EncodingService")
 local H = game:GetService("HttpService")
 local jobs = H:JSONDecode([==[%s]==])

@@ -18,6 +18,15 @@ type Leg = { name: string, parent: number?, bones: { string }, h: Vector3, a: Ve
 type Bones = { [string]: Vector3 } -- поворот каждой кости: углы x, y, z
 
 local Beast = {}
+
+-- Веко большеглазого: k от 0 до 1. Глаз смотрит чуть вбок, и веко идёт вокруг его оси, а не вокруг оси головы.
+local LIDS = { walrus_pup = { 2.0, 0.35 } } :: { [string]: { number } } -- на сколько опускается, на сколько глаз повёрнут наружу
+function Beast.lid(id: string, side: string, k: number): Vector3
+	local way = LIDS[id]
+	local out = if side == "L" then way[2] else -way[2]
+	local x, y, z = (CFrame.Angles(0, out, 0) * CFrame.Angles(-way[1] * k, 0, 0) * CFrame.Angles(0, -out, 0)):ToEulerAnglesYXZ()
+	return Vector3.new(x, y, z)
+end
 local sin, cos, abs, max, min, pi, clamp, exp = math.sin, math.cos, math.abs, math.max, math.min, math.pi, math.clamp, math.exp
 local asin, atan2 = math.asin, math.atan2
 local dot: (any, any) -> number = vector.dot -- вдвое быстрее, чем через метод
@@ -2389,10 +2398,10 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		a.blink = t + 1.6 + math.random() * 3.6
 	end
 	local shut = o.blink or t > a.blink
-	if Rig.LIDS[rig.id] then
+	if LIDS[rig.id] then
 		a.lid = (a.lid or 0) + ((if shut then 1 else 0) - (a.lid or 0)) * (1 - exp(-dt * 40))
 		for _, side in { "L", "R" } do
-			Rig.bend(rig.nodes[rig.index["Lid" .. side]], Rig.lid(rig.id, side, a.lid))
+			Rig.bend(rig.nodes[rig.index["Lid" .. side]], Beast.lid(rig.id, side, a.lid))
 		end
 	end
 	a.push = (a.push or 0) + (slack - (a.push or 0)) * (1 - exp(-dt * (if slack > (a.push or 0) then 32 else 9)))
