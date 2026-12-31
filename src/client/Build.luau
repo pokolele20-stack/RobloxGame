@@ -607,7 +607,7 @@ local function card(id: string, i: number)
 	local gives = Ui.panel(b.frame, UDim2.new(0.5, 0, 0, -5 * k), UDim2.fromOffset(size + 4 * k, 25 * k), Ui.INK, V2(0.5, 0), "chip")
 	gives.Name, gives.ZIndex = "Gives", 3
 	sign(gives, Decor.KIND[it.group], UDim2.new(0, 14 * k, 0.5, -2 * k), 18 * k)
-	local plus = Ui.text(gives, "", UDim2.fromOffset(25 * k, 0), UDim2.new(1, -25 * k, 1, -4), 15 * k, { align = Enum.TextXAlignment.Left })
+	local plus = Ui.text(gives, "", UDim2.fromOffset(27 * k, 0), UDim2.new(1, -27 * k, 1, -4), 15 * k, { align = Enum.TextXAlignment.Left })
 	local rest = Ui.text(gives, "", UDim2.new(), UDim2.new(1, -7 * k, 1, -3), 12 * k, { align = Enum.TextXAlignment.Right, color = Ui.DIM, plain = true })
 	s.cards[id] = { b = b, price = price, crate = crate, word = word, shut = shut, plus = plus, rest = rest }
 end
