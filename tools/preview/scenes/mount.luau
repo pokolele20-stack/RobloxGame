@@ -175,6 +175,7 @@ if what == "sit" then sit(true)
 elseif what == "rush" then -- ручка вперёд с самого нажатия: обрыв хвоста посадки и схода, без рывка
 	stick = V3(0, 0, -1) run(0.3, false) me.attrs.Mount = require(Shared.Mounts).write(KIND .. ":normal:40", now) local told = false
 	run(8, true, function(t) if t > 5.5 and not told then told = true me.attrs.Mount = nil end end)
+elseif what == "push" then stick = V3(0, 0, -1) sit(true) run(0.7, true) -- жмёт вперёд с самого начала: хвост посадки обрывается
 elseif what == "idle" then sit(false) for i = 1, 14 do run(1, true) local one = Mount.all[me] if one then one.tired = 4 end end
 elseif what == "ride" then
 	sit(false)
@@ -187,8 +188,8 @@ elseif what == "turn" then
 	run(6.5, true, function(t) stick = if t < 0.8 then V3(0, 0, 1) elseif t < 2 then Vector3.zero elseif t < 3 then V3(0, 0, -1) elseif t < 4 then V3(1, 0, -0.3).Unit elseif t < 5 then V3(0, 0, 1) else Vector3.zero end)
 elseif what == "jump" then sit(false) stick = V3(0, 0, -1) run(1.4, false) run(0.2, true) jump() if KIND == "inferno_dragon" then run(0.62, true) Mount.jump() run(2.1, true) else run(1.3, true) end
 elseif what == "hop" then sit(false) run(0.3, false) run(0.1, true) jump() run(if KIND == "inferno_dragon" then 2.4 else 1.4, true)
-elseif what == "trick" then sit(false) run(5.2, false) run((if string.find(arg, "_mammoth") then 8.4 else 7.6), true)
-elseif what == "down" then sit(false) run(0.4, false) if guest then me.attrs.Mount = nil else mod("Mount").press() end run(3.6, true)
+elseif what == "trick" then sit(false) run(5.2, false) run((if string.find(arg, "_mammoth") then 6 else 6.8), true)
+elseif what == "down" then sit(false) run(0.4, false) if guest then me.attrs.Mount = nil else mod("Mount").press() end run(if KIND == "frost_jerboa" then 5 else 3.6, true)
 elseif what == "all" then
 	sit(true)
 	run(5, true, function(t) stick = if t < 0.4 then Vector3.zero elseif t < 1 then V3(0, 0, -0.3) else V3(math.clamp((t - 2.6) * 2, 0, 1), 0, -1).Unit end)
