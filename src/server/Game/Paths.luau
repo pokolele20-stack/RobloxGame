@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Decor = require(Shared.Decor)
+local Balance = require(Shared.Balance)
 local PetData = require(Shared.PetData)
 local Rules = require(Shared.Yard)
 local Trek = require(Shared.Trek)
@@ -76,10 +77,11 @@ local function smaller(player: Player, role: string, than: string): { { role: st
 	if not data then
 		return out
 	end
+	local top, low = P.edge(data)
 	for uid, pet in data.Pets do
 		if Rules.ROLE[pet.s] == role and not table.find(data.Team, uid) and not Trek.flying(data.Trek, uid) and Walk.body(pet.s).R < Walk.body(than).R - 0.3 then
 			local one = { role = role, s = pet.s, m = pet.m, g = pet.g }
-			power[one] = PetData.power(pet.s, pet.m, pet.x, pet.g)
+			power[one] = Balance.pull(pet :: any, top, low)
 			table.insert(out, one)
 		end
 	end

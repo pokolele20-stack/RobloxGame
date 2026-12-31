@@ -25,6 +25,11 @@ function Skills.of(tier: string): { Skill }
 	return out
 end
 
+-- Сияющий растёт вместе с игроком. Из-за этого его сила не меняется от уровня, и карточка говорит почему.
+function Skills.glow(species: string): Skill
+	return { pic = "s_power", name = L.t("sk_bond"), text = L.t("sk_bond_d", math.round((PetData.bond(species, "radiant") :: number) * 100)) }
+end
+
 -- Свои умения зверя из набора, теми же словами, что в окне покупки. Уровень при покупке не умение.
 function Skills.own(species: string): { Skill }
 	local out: { Skill } = {}

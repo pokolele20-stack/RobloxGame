@@ -177,8 +177,10 @@ local function drawPodium(): boolean
 		local best = (player:GetAttribute("Best") :: number?) or 0
 		local team = Party.parse(player:GetAttribute("Team") :: string?)
 		if best > 0 and #team > 0 then
-			table.sort(team, function(a, b)
-				return PetData.power(a.s, a.m, nil, a.g) > PetData.power(b.s, b.m, nil, b.g)
+			local top, low = Balance.edge(team :: any)
+			table.sort(team, function(a: any, b: any)
+				local x, y = Balance.pull(a, top, low), Balance.pull(b, top, low)
+				return if x == y then a.m == "radiant" and b.m ~= "radiant" else x > y
 			end)
 			table.insert(rows, { name = player.DisplayName, best = best, pet = team[1] })
 		end

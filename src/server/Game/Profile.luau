@@ -220,6 +220,15 @@ function P.team(player: Player, data: Data): { PetRow }
 	return out
 end
 
+-- По кому в упряжке меряется сила неразлучных зверей (Balance.pull).
+function P.edge(data: Data): (number, number)
+	local team = {}
+	for _, uid in data.Team do
+		table.insert(team, data.Pets[uid])
+	end
+	return Balance.edge(team :: any)
+end
+
 function P.teamSlots(player: Player, data: Data): number
 	return Balance.teamSlots(data.Rebirths, Shop.OwnsPass(player, "PackLeader"))
 end
@@ -272,14 +281,16 @@ function P.equipBest(player: Player, data: Data)
 	for uid in data.Pets do
 		table.insert(uids, uid)
 	end
-	table.sort(uids, function(a, b)
-		local pa, pb = data.Pets[a], data.Pets[b]
-		-- Неразлучные звери считаются сильнейшими.
-		local x = PetData.power(pa.s, pa.m, pa.x, pa.g) * (if PetData.bond(pa.s, pa.m) then 1e9 else 1)
-		local y = PetData.power(pb.s, pb.m, pb.x, pb.g) * (if PetData.bond(pb.s, pb.m) then 1e9 else 1)
-		return if x == y then a < b else x > y
-	end)
-	data.Team = table.move(uids, 1, math.min(#uids, P.teamSlots(player, data)), 1, {})
+	table.sort(uids)
+	local pets = {}
+	for i, uid in uids do
+		pets[i] = data.Pets[uid]
+	end
+	local team = {}
+	for i, at in Balance.best(pets :: any, P.teamSlots(player, data)) do
+		team[i] = uids[at]
+	end
+	data.Team = team
 end
 
 -- Без зверей и без упряжки игрок не остаётся.
@@ -295,10 +306,11 @@ end
 -- Кто живёт во дворе: сильнейшие из тех, кто не в упряжке и не в небе, по одному на каждую роль (Shared/Yard).
 function P.home(data: Data): string
 	local best: { [string]: any } = {}
+	local top, low = P.edge(data)
 	for uid, pet in data.Pets do
 		local role = Yard.ROLE[pet.s]
 		if role and not table.find(data.Team, uid) and not Trek.flying(data.Trek, uid) then
-			local power = PetData.power(pet.s, pet.m, pet.x, pet.g)
+			local power = Balance.pull(pet :: any, top, low)
 			if not best[role] or power > best[role].power or power == best[role].power and uid < best[role].uid then
 				best[role] = { power = power, uid = uid, pet = pet }
 			end

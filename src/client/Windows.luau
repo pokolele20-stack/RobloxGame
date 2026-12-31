@@ -307,6 +307,9 @@ local function details(b: Frame, data: any)
 	local rarity = PetData.pets[pet.s].rarity
 	-- Умения картинками: сначала свои, за ними то, что даёт ступень. Нажал на картинку, под ней написано, что она даёт.
 	local skills = Skills.own(pet.s)
+	if pet.m == "radiant" then
+		table.insert(skills, 1, Skills.glow(pet.s))
+	end
 	local own = #skills
 	if pet.g then
 		table.move(Skills.of(pet.g), 1, 9, own + 1, skills)
@@ -356,7 +359,7 @@ local function details(b: Frame, data: any)
 	-- Взросление: уровень и сколько осталось до следующего.
 	local from, to = PetData.levelXp(level), PetData.levelXp(level + 1)
 	Ui.text(side, L.t("age", level), UDim2.fromOffset(20, ageY), UDim2.fromOffset(180, 26), 21, { align = LEFT })
-	Ui.text(side, L.t("pulls", L.num(PetData.power(pet.s, pet.m, pet.x, pet.g))), UDim2.new(1, -20, 0, ageY), UDim2.fromOffset(180, 26), 21, { anchor = V2(1, 0), align = RIGHT })
+	Ui.text(side, L.t("pulls", L.num(Balance.pull(pet, Goods.edge(data)))), UDim2.new(1, -20, 0, ageY), UDim2.fromOffset(180, 26), 21, { anchor = V2(1, 0), align = RIGHT })
 	local _, fill = Ui.bar(side, UDim2.new(0.5, 0, 0, ageY + (if big then 25 else 28)), UDim2.new(1, -40, 0, if big then 13 else 16), C.yellow, MID)
 	fill.Size = UDim2.fromScale(if level >= PetData.MAX_LEVEL then 1 else math.clamp((pet.x - from) / (to - from), 0.03, 1), 1)
 	-- Большая кнопка одна: зверя из запаса зовут в команду, того, кто уже в ней, тренируют. Остальное мельче, по две в ряд.
@@ -463,12 +466,13 @@ function builders.pets(b: Frame, data: any)
 	for _, uid in data.team do
 		inTeam[uid] = true
 	end
+	local strong, low = Goods.edge(data)
 	table.sort(uids, function(x: string, y: string): boolean
 		if inTeam[x] ~= inTeam[y] then
 			return inTeam[x] == true
 		end
 		local a, c = data.pets[x], data.pets[y]
-		local pa, pc = PetData.power(a.s, a.m, a.x, a.g), PetData.power(c.s, c.m, c.x, c.g)
+		local pa, pc = Balance.pull(a, strong, low), Balance.pull(c, strong, low)
 		return if pa == pc then x < y else pa > pc
 	end)
 	if picking then
@@ -525,18 +529,19 @@ function builders.pets(b: Frame, data: any)
 	local function say(line: string)
 		Ui.text(b, line, UDim2.fromOffset(4, y), UDim2.fromOffset(x - 8, 46), Ui.fitpx(line, x - 8, 27, true), { align = LEFT })
 	end
-	-- Зелёная, пока в запасе есть кто-то сильнее или место пустует.
-	local worst, spare = math.huge, 0
+	-- Зелёная, пока упряжку можно собрать сильнее.
+	local crew, all = {}, {}
 	for i, uid in uids do
-		local pet = data.pets[uid]
-		local power = PetData.power(pet.s, pet.m, pet.x, pet.g)
+		all[i] = data.pets[uid]
 		if i <= mates then
-			worst = math.min(worst, power)
-		else
-			spare = math.max(spare, power)
+			table.insert(crew, data.pets[uid])
 		end
 	end
-	top(L.t("best_team"), 156, if spare > worst or spare > 0 and mates < data.slots then C.green else C.off, function()
+	local better = {}
+	for i, at in Balance.best(all, data.slots) do
+		better[i] = all[at]
+	end
+	top(L.t("best_team"), 156, if Balance.teamPower(better) > Balance.teamPower(crew) * 1.0001 then C.green else C.off, function()
 		ask("Team.Best")
 	end)
 	say(L.t("in_harness", mates, data.slots))
@@ -593,7 +598,7 @@ function builders.pets(b: Frame, data: any)
 			(Ui.rays(f, UDim2.fromScale(0.5, 0.4), 0.2).Parent :: Frame).ZIndex = 0
 			local size = math.min(w, h) + 4
 			PetIcon.pet(f, pet.s, pet.m, UDim2.new(0.5, 0, 0, h * 0.42), UDim2.fromOffset(size, size)).ZIndex = 0
-			local power = L.num(PetData.power(pet.s, pet.m, pet.x, pet.g))
+			local power = L.num(Balance.pull(pet, strong, low))
 			Ui.text(f, power, UDim2.new(0, 2, 1, -38), UDim2.new(1, -4, 0, 32), Ui.fitpx(power, w - 10, 26, true))
 			if pet.g and on == list then -- в команде плитки низкие, бирка закрыла бы зверя
 				local text = L.name(PetData.TIER[pet.g])

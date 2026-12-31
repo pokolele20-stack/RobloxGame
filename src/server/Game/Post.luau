@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rules = require(Shared.Post)
+local Zones = require(Shared.Zones)
 local LF = ServerScriptService:WaitForChild("LihFolk")
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local Inventory = require(LF.Inventory)
@@ -199,7 +200,7 @@ function Post.take(player: Player): (string?, any)
 		return "Taken", nil
 	end
 	local no = data.Post.No
-	local egg = if no > 0 then Rules.EGG else Rules.LATE
+	local egg = if no > 0 then Rules.EGG else Rules.late(data.Best)
 	-- Дальше без ожиданий: яйцо и отметка о нём попадают в одно сохранение.
 	if not Inventory.Add(player, egg, 1, { force = true }) then
 		return "Later", nil
@@ -207,7 +208,7 @@ function Post.take(player: Player): (string?, any)
 	data.Post.Got = if no > 0 then 1 else 2
 	Stats.event(player, if no > 0 then "Post egg" else "Post late egg")
 	Pets.fillNests(player) -- сам зовёт P.changed
-	Places.set(player, "post", "take", math.max(no, 0), 0, Rules.SCENE, true)
+	Places.set(player, "post", "take", math.max(no, 0), Zones.indexAt(data.Best), Rules.SCENE, true)
 	return nil, { egg = egg, no = if no > 0 then no else nil }
 end
 

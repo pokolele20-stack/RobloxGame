@@ -74,16 +74,24 @@ function Pets.give(player: Player, data: P.Data, species: string, mutation: stri
 	if #data.Team < P.teamSlots(player, data) then
 		table.insert(data.Team, uid)
 	else
-		local weakest, low = nil, PetData.power(species, mutation, x, tier)
+		-- Неразлучный встаёт в упряжку и при равной силе: он особый.
+		local crew: { any } = {}
 		for i, other in data.Team do
-			local pet = data.Pets[other]
-			local power = if pet then PetData.power(pet.s, pet.m, pet.x, pet.g) else 0
-			if power < low and not (pet and PetData.bond(pet.s, pet.m)) then
-				weakest, low = i, power
+			crew[i] = data.Pets[other] or { s = "frost_jerboa", m = "normal", gone = true }
+		end
+		local place, best = nil, Balance.teamPower(crew) * (if PetData.bond(species, mutation) then 1 - 1e-9 else 1 + 1e-9)
+		for i, was in table.clone(crew) do
+			if was.gone or not PetData.bond(was.s, was.m) then
+				crew[i] = data.Pets[uid]
+				local power = Balance.teamPower(crew)
+				if power > best then
+					place, best = i, power
+				end
+				crew[i] = was
 			end
 		end
-		if weakest then
-			data.Team[weakest] = uid
+		if place then
+			data.Team[place] = uid
 		end
 	end
 	return uid, isNew
@@ -154,7 +162,7 @@ local function hatch(player: Player, data: P.Data, slot: number, from: { { egg: 
 	local first = data.Hatched == 0 and not egg.coat
 	local species = if first then Eggs.first(random:NextNumber()) else Eggs.species(egg, luck, random:NextNumber(), least)
 	local mutation = if egg.coat then egg.coat elseif first then "normal" else Eggs.mutation(random:NextNumber(), math.max(luck, P.weather().mutation))
-	local tier = if first then nil else Eggs.tier(random:NextNumber(), luck)
+	local tier = if first or egg.coat then nil else Eggs.tier(random:NextNumber(), luck)
 	if egg.zone > 0 then
 		for i, row in Balance.PITY do
 			if PetData.pets[species].rarity >= row.rarity then
@@ -290,9 +298,10 @@ function Pets.Init()
 					table.remove(data.Team, at)
 				end
 				local low, least = 1, math.huge
+				local top, floor = P.edge(data)
 				for i = 1, P.teamSlots(player, data) do
 					local pet = data.Pets[data.Team[i]]
-					local power = PetData.power(pet.s, pet.m, pet.x, pet.g)
+					local power = Balance.pull(pet :: any, top, floor) * (if PetData.bond(pet.s, pet.m) then 1.001 else 1) -- при равной силе остаётся неразлучный
 					if power < least then
 						low, least = i, power
 					end

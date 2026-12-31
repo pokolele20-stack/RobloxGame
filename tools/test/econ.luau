@@ -64,8 +64,8 @@ function simulate(who, seed, hours, pass, log)
 	local function slots() return Balance.teamSlots(rebirths, pass) end
 	local crew = {}
 	local function team()
-		table.sort(pets, function(a, b) return PetData.power(a.s, a.m, a.x, a.g) * (if PetData.pets[a.s].bond then 1e9 else 1) > PetData.power(b.s, b.m, b.x, b.g) * (if PetData.pets[b.s].bond then 1e9 else 1) end)
-		crew = table.move(pets, 1, math.min(#pets, slots()), 1, {})
+		crew = {}
+		for i, at in Balance.best(pets, slots()) do crew[i] = pets[at] end
 		return crew
 	end
 	local function count(map) local n = 0 for _ in map do n += 1 end return n end
@@ -104,7 +104,7 @@ function simulate(who, seed, hours, pass, log)
 				report("fuse", 1)
 			end
 		end
-		while #pets > 150 do table.sort(pets, function(a, b) return PetData.power(a.s, a.m, a.x, a.g) > PetData.power(b.s, b.m, b.x, b.g) end) table.remove(pets) end
+		while #pets > 150 do table.sort(pets, function(a, b) return PetData.power(a.s, a.m, a.x, a.g) * (if a.m == "radiant" then 1e9 else 1) > PetData.power(b.s, b.m, b.x, b.g) * (if b.m == "radiant" then 1e9 else 1) end) table.remove(pets) end
 		team()
 	end
 	local function item(id, n, source)
@@ -291,11 +291,13 @@ function simulate(who, seed, hours, pass, log)
 		return s
 	end
 	local hist = {}
+	local glowing = false
 	local day0 = 0
 	local parity = 0
 	local tick = 0
 	while t < hours * 3600 do
 		local at = t
+		if GLOW and not glowing and t >= GLOW.at * 60 then glowing = true if GLOW.pet then table.insert(pets, { s = GLOW.pet, m = "radiant", x = 0 }) team() else item(Eggs.lucky(Zones.indexAt(best)), 1, "морж") end end -- событие: сияющий зверь на минуте at, без pet утешительное счастливое яйцо
 		if who == "afk" and t > 600 then
 			camp("лагерь", 60)
 			world()

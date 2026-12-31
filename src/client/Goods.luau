@@ -11,6 +11,15 @@ local L = require(script.Parent.L10n)
 
 local Goods = {}
 
+-- По кому в упряжке меряется сила неразлучных зверей (Balance.pull).
+function Goods.edge(data: any): (number, number)
+	local crew = {}
+	for _, uid in data.team do
+		table.insert(crew, data.pets[uid])
+	end
+	return Balance.edge(crew)
+end
+
 -- Монеты за races лучших заездов: столько же начислит Store.
 function Goods.coins(data: any, races: number): number
 	return math.floor(math.max(400, Balance.distanceCoins(data.best)) * races * data.coinMult)
@@ -18,18 +27,18 @@ end
 
 -- «Скорость» в секунду с этим зверем в упряжке. Отбор тот же, что у Profile.equipBest: зверь из набора едет всегда.
 function Goods.withPet(data: any, species: string, level: number): number
-	local rows: { any } = { { s = species, m = "normal", x = PetData.levelXp(level) + 1, w = math.huge } }
+	local rows: { any } = { { s = species, m = "normal", x = PetData.levelXp(level) + 1 } }
 	local crew = {}
 	for _, uid in data.team do
 		table.insert(crew, data.pets[uid])
 	end
 	for _, pet in data.pets do
-		table.insert(rows, { s = pet.s, m = pet.m, x = pet.x, g = pet.g, w = PetData.power(pet.s, pet.m, pet.x, pet.g) * (if PetData.bond(pet.s, pet.m) then 1e9 else 1) })
+		table.insert(rows, pet)
 	end
-	table.sort(rows, function(a: any, b: any): boolean
-		return a.w > b.w
-	end)
-	local best = table.move(rows, 1, math.min(#rows, data.slots), 1, {}) :: any
+	local best = {}
+	for i, at in Balance.best(rows, data.slots) do
+		best[i] = rows[at]
+	end
 	return math.max(data.rate, data.rate * Balance.teamPower(best) / Balance.teamPower(crew))
 end
 

@@ -32,8 +32,11 @@ local MUTATION: { [string]: any } = {
 	ice = { id = "ice", order = 2, mult = 2, chance = 0.08, en = "Frozen", ru = "Ледяной", color = "7FE3FF" },
 	gold = { id = "gold", order = 3, mult = 5, chance = 0.02, en = "Gold", ru = "Золотой", color = "FFC928" },
 	rainbow = { id = "rainbow", order = 4, mult = 12, chance = 0.003, en = "Rainbow", ru = "Радужный", color = "FF5CE1" },
-	radiant = { id = "radiant", order = 5, mult = 1, bond = 1, en = "Radiant", ru = "Сияющий", color = "7DF5D2" }, -- только из сияющего яйца (Post): не выпадает, не сливается, не удаляется
+	-- Только из сияющего яйца (Post): не выпадает, не сливается, не улучшается. Сила своя вместо силы вида, иначе новичок перепрыгнул бы шесть миров.
+	radiant = { id = "radiant", order = 5, mult = 1, power = 14, en = "Radiant", ru = "Сияющий", color = "7DF5D2" },
 }
+-- Сияющий растёт вместе с игроком: доля от сильнейшего обычного зверя в упряжке. Купленным (1 и больше) уступает.
+local GLOW: { [string]: number } = { yeti_king = 0.6, celestial_qilin = 0.65, void_tarasque = 0.7, walrus_pup = 0.8 }
 local MUTATION_ORDER = { "normal", "ice", "gold", "rainbow" }
 
 -- Ступени: выпадают любому зверю поверх редкости и окраса. mult умножает силу, perk прибавляется к параметрам заезда, пока зверь в упряжке.
@@ -133,9 +136,9 @@ M.MUTATION = MUTATION
 M.TIER = TIER
 M.TIER_ORDER = TIER_ORDER
 M.MUTATION_ORDER = MUTATION_ORDER
--- Доля от сильнейшего в упряжке, ниже которой зверь не опускается: от вида или от окраса.
+-- Доля от сильнейшего в упряжке, ниже которой зверь не опускается. Сколько он даёт на деле, считает Balance.pull.
 function M.bond(id: string, mutation: string): number?
-	return pets[id].bond or MUTATION[mutation].bond
+	return if mutation == "radiant" then GLOW[id] or 0.6 else pets[id].bond
 end
 
 -- В какой окрас сливаются четверо таких. nil: выше некуда, или это сияющий, его не сливают.
@@ -160,7 +163,7 @@ function M.grown(level: number): number
 end
 
 function M.power(petId: string, mutation: string, x: number?, tier: string?): number
-	return pets[petId].power * MUTATION[mutation].mult * (if tier then TIER[tier].mult else 1) * (1 + M.GROWTH * (M.level(x) - 1))
+	return (MUTATION[mutation].power or pets[petId].power) * MUTATION[mutation].mult * (if tier then TIER[tier].mult else 1) * (1 + M.GROWTH * (M.level(x) - 1))
 end
 
 -- О какой ступени слышит весь сервер: «Удачливый» выпадает слишком часто.

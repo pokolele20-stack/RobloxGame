@@ -1,10 +1,11 @@
 --!strict
 -- Событие «Сияющее яйцо»: морж-почтальон у спавна отдаёт сто яиц тем, кто трижды съездил с пятью друзьями. Подробно в docs/event.md.
 -- Числа и разбор отметок, общие для клиента, сервера и проверок.
+local Eggs = require(script.Parent.Eggs)
+local Zones = require(script.Parent.Zones)
 local M = {
 	ON = false, -- выключатель: true включает событие при следующем выпуске
 	EGG = "egg_radiant",
-	LATE = "egg_yeti", -- кто закончил, когда сияющие кончились
 	EGGS = 100,
 	FRIENDS = 5, RIDES = 3,
 	FAR = 1000, LONG = 45, LEAST = 600, -- поездка в зачёт: столько studs вдвоём, или столько секунд и не меньше LEAST
@@ -19,6 +20,11 @@ local M = {
 	WALK = 1.5, SCENE = 8.7, -- столько гость идёт к моржу, столько длится всё вручение
 }
 M.SPOT = M.AT * CFrame.new(0, 0, -19.1) * CFrame.Angles(0, math.pi, 0)
+
+-- Кто закончил, когда сияющие кончились, получает счастливое яйцо мира, до которого доехал: сильнее нельзя, это прыжок через миры.
+function M.late(best: number): string
+	return Eggs.lucky(Zones.indexAt(best))
+end
 
 export type Mark = { n: number, t: number }
 export type Marks = { [string]: Mark }

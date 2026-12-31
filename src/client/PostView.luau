@@ -7,11 +7,13 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Eggs = require(Shared:WaitForChild("Eggs"))
 local Rules = require(Shared:WaitForChild("Post"))
+local Zones = require(Shared:WaitForChild("Zones"))
 local Camp = require(script.Parent.CampView)
 local Env = require(script.Parent.Env)
 local Fx = require(script.Parent.Fx)
 local Hud = require(script.Parent.Hud)
 local L = require(script.Parent.L10n)
+local LuckyEgg = require(script.Parent.LuckyEgg)
 local Lumps = require(script.Parent.SnowMan)
 local Make = require(script.Parent.Make)
 local Man = require(script.Parent.PostGuest)
@@ -47,7 +49,7 @@ local spark: ParticleEmitter? = nil
 local board: { left: TextLabel }? = nil
 local tag: BillboardGui? = nil
 local tagText: TextLabel
-local eggs: { [string]: { rig: Rig.Rig, k: number, mid: number, one: number } } = {} -- k: нынешний размер, mid: высота широкого места, one: размер, при котором оно как у сияющего
+local eggs: { [string]: { rig: Rig.Rig, k: number, mid: number, one: number, lucky: any } } = {} -- k: нынешний размер, mid: высота широкого места, one: размер, при котором оно как у сияющего
 local awake, met, idle, joys = false, {} :: { [Player]: boolean }, 5, 0
 local eye = { who = nil :: Player?, till = 0 }
 local giving: number? = nil -- секунда сервера, с которой идёт вручение
@@ -82,16 +84,17 @@ local function egg(id: string): any
 	local e = eggs[id]
 	if not e then
 		local tall = Rig.tall(id)
-		local one = Rig.tall(Rules.EGG) / tall -- все одной высоты
+		local lucky = Eggs.eggs[id].luck > 1 -- на своих ногах: сидит в ластах и шевелит носками
+		local one = Rig.tall(Rules.EGG) / (if lucky then Rig.tall(Eggs.eggs[id].base) else tall) -- все одной высоты
 		local rig = Rig.new(id, tall)
 		rig.model.Parent = Rig.root
-		e = { rig = rig, k = 1, mid = Postman.MID / one, one = one }
+		e = { rig = rig, k = 1, mid = Postman.MID / one, one = one, lucky = if lucky then LuckyEgg.seat(rig) else nil }
 		eggs[id] = e
 	end
 	return e
 end
 -- at: середина широкого места, k: во сколько раз яйцо больше вылепленного сияющего.
-local function show(id: string, at: CFrame?, k: number)
+local function show(id: string, at: CFrame?, k: number, dt: number)
 	for name, e in eggs do
 		if name ~= id then
 			e.rig:place(AWAY)
@@ -106,6 +109,10 @@ local function show(id: string, at: CFrame?, k: number)
 	if math.abs(want / e.k - 1) > 0.004 then
 		Rig.resize(e.rig, want / e.k)
 		e.k = want
+	end
+	if e.lucky then
+		e.lucky:step(min(dt, 0.1), CFrame.identity)
+		e.lucky:apply(e.rig)
 	end
 	e.rig:place(at * CF(0, -e.mid * want, 0))
 end
@@ -387,7 +394,7 @@ local function step(dt: number, now: number)
 		if Hud.free() and (Env.camera().CFrame.Position - FLOOR.Position).Magnitude < 105 or Env.test then
 			awake = true
 		else
-			show(Rules.EGG, p.egg, Postman.EGG * p.k)
+			show(Rules.EGG, p.egg, Postman.EGG * p.k, dt)
 			return
 		end
 	end
@@ -430,14 +437,14 @@ local function step(dt: number, now: number)
 	end
 end
 -- Яйцо ставится после тел: у гостя оно едет за его ногами.
-local function after(_: number, now: number)
+local function after(dt: number, now: number)
 	local p, lamp, dots = walrus, light, spark
 	if not p or not lamp or not dots then
 		return
 	end
 	local who = guest()
 	local m = who and who.mark
-	local id = if m then (if m.a > 0 then Rules.EGG else Rules.LATE) elseif left() == 0 then Rules.LATE else Rules.EGG
+	local id = if m and m.a > 0 or not m and left() ~= 0 then Rules.EGG elseif m then Eggs.lucky(clamp(m.b, 1, #Zones.list)) else Rules.late(if State.data then State.data.best else 0)
 	local at: CFrame?, k = p.egg, Postman.EGG * p.k * p.grown
 	local t = if m then now - m.at else 0
 	if who and m and t >= Postman.GIVE.low then
@@ -460,7 +467,7 @@ local function after(_: number, now: number)
 			at = nil
 		end
 	end
-	show(id, at, k)
+	show(id, at, k, dt)
 	local glow = at or CF(0, -500, 0)
 	local a = dots.Parent :: BasePart
 	a.CFrame = CF(glow.Position)

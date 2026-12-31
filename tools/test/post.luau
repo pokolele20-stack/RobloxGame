@@ -32,6 +32,7 @@ Leaderboard.Init(Config.Leaderboard)
 require(LF.Codes).Init(Secrets.Codes)
 require(LF.DailyRewards).Init(Config.Daily)
 
+local Zones = require(RS.Shared.Zones)
 local Rules, PetData, Eggs, Balance = require(RS.Shared.Post), require(RS.Shared.PetData), require(RS.Shared.Eggs), require(RS.Shared.Balance)
 check("выключатель в коде выключен", Rules.ON == false)
 local Post = require(G.Post)
@@ -192,14 +193,14 @@ check("два нажатия разом: одно яйцо", eggs(c, dc, "egg_ra
 -- Два сервера берут последнее.
 while cell.N < 99 do Post.reserve("x" .. cell.N) end
 check("отдано 99", cell.N == 99)
-local d, dd = ready("Г")
+local d, dd = ready("Г") dd.Best = Zones.list[4].start + 10
 rival = function() cell.N = 100 cell.O["чужой"] = 100 end
 r = call(d, "Post.Take")
-check("другой сервер забрал сотое, пока шёл наш запрос: достаётся яйцо йети", r.ok and r.data.egg == "egg_yeti" and r.data.no == nil and cell.N == 100 and eggs(d, dd, "egg_radiant") == 0 and eggs(d, dd, "egg_yeti") == 1, r.code)
-check("и только одно", call(d, "Post.Take").code == "Taken" and eggs(d, dd, "egg_yeti") == 1)
-local e, de = ready("Е")
+check("другой сервер забрал сотое, пока шёл наш запрос: достаётся счастливое яйцо своего мира", r.ok and r.data.egg == "egg_lucky_desert" and r.data.no == nil and cell.N == 100 and eggs(d, dd, "egg_radiant") == 0 and eggs(d, dd, "egg_lucky_desert") == 1, r.code or r.data.egg)
+check("и только одно", call(d, "Post.Take").code == "Taken" and eggs(d, dd, "egg_lucky_desert") == 1)
+local e, de = ready("Е") de.Best = 0
 r = call(e, "Post.Take")
-check("101-й получает яйцо йети", r.ok and r.data.egg == "egg_yeti" and cell.N == 100)
+check("101-й новичок получает счастливое снежное", r.ok and r.data.egg == "egg_lucky_snow" and cell.N == 100 and eggs(e, de, "egg_yeti") == 0, r.code or r.data.egg)
 local used, twice = {}, false
 for _, x in cell.O do twice = twice or used[x] used[x] = true end
 check("номера не повторяются", not twice and #used == 100, #used)
@@ -250,12 +251,60 @@ for i = 1, 60 do
 	dp.Hatched, dp.Nests = 0, { { egg = "egg_radiant", at = 0 } }
 	local x = call(p, "Nest.Open", 1)
 	if x.ok then seen[x.data.m] = (seen[x.data.m] or 0) + 1 seen[PetData.pets[x.data.s].rarity] = true
+		if x.data.g then seen.tier = true end
 	else seen.err = x.code end
 end
+check("ступень из сияющего яйца не выпадает", not seen.tier)
 check("и первое в жизни яйцо, если оно сияющее, даёт сияющего секретного", seen.radiant == 60 and seen[2] == nil and seen[5], seen.err)
-local team = { { s = "frost_jerboa", m = "normal" }, { s = "void_tarasque", m = "rainbow" }, { s = "yeti_king", m = "radiant" } }
-local top = PetData.power("void_tarasque", "rainbow")
-check("сияющий равен сильнейшему в упряжке", math.abs(Balance.teamPower(team) - (2 * top + PetData.power("frost_jerboa", "normal"))) < 1)
+local GLOW = { yeti_king = 0.6, celestial_qilin = 0.65, void_tarasque = 0.7, walrus_pup = 0.8 }
+local function near(a, b) return math.abs(a - b) <= 1e-6 * math.max(1, math.abs(b)) end
+local function T(...) local t = {} for _, x in { ... } do local s, m, x_ = table.unpack(string.split(x, ":")) table.insert(t, { s = s, m = m or "normal", x = tonumber(x_) or 0 }) end return t end
+local big, bunny = PetData.power("void_tarasque", "rainbow"), PetData.power("frost_jerboa", "normal")
+local soft, grow, less = true, true, true
+for id, k in GLOW do
+	soft = soft and PetData.power(id, "radiant", 0) == 14 and PetData.power(id, "radiant", 1e9) == PetData.power("frost_mammoth", "normal", 1e9)
+	local g = Balance.teamPower(T("frost_jerboa", "void_tarasque:rainbow", id .. ":radiant")) - big - bunny
+	grow = grow and near(g, k * big)
+	less = less and g < Balance.teamPower(T("frost_jerboa", "void_tarasque:rainbow", "shatter_bull")) - big - bunny
+end
+check("сияющий на первом уровне как снежный мамонт, вид силы не даёт", soft and PetData.power("frost_mammoth", "normal") == 14)
+check("сияющий растёт с упряжкой: 0,6 0,65 0,7 0,8 от сильнейшего", grow)
+check("и слабее быка", less)
+check("один сияющий даёт 14", Balance.teamPower(T("void_tarasque:radiant")) == 14)
+check("шесть сияющих друг друга не раздувают", Balance.teamPower(T("void_tarasque:radiant", "walrus_pup:radiant", "walrus_pup:radiant", "yeti_king:radiant", "yeti_king:radiant", "celestial_qilin:radiant")) == 84)
+check("сияющий рядом с быком без обычных зверей", Balance.teamPower(T("shatter_bull", "walrus_pup:radiant")) == 74, Balance.teamPower(T("shatter_bull", "walrus_pup:radiant")))
+check("сияющий и бык рядом с сильным: 1 + 1 + 0,8", near(Balance.teamPower(T("void_tarasque:rainbow", "shatter_bull", "walrus_pup:radiant")), 2.8 * big))
+local shown = T("void_tarasque:rainbow", "sun_lion", "walrus_pup:radiant")
+local strong, low = Balance.edge(shown)
+local sum = 0 for _, x in shown do sum += Balance.pull(x, strong, low) end
+check("сумма чисел на карточках равна силе упряжки", near(sum, Balance.teamPower(shown)))
+do -- отбор упряжки
+	local q, dq = kid("Отбор")
+	local function fill(t) dq.Pets, dq.Team = {}, {} for _, x in t do P.addPet(dq, x.s, x.m, x.x) end P.equipBest(q, dq) end
+	local function has(id, m) for _, uid in dq.Team do if dq.Pets[uid].s == id and dq.Pets[uid].m == m then return true end end return false end
+	fill(T("void_tarasque:rainbow", "sun_lion", "sun_lion", "walrus_pup:radiant"))
+	check("лучшая упряжка берёт сияющего", #dq.Team == 3 and has("walrus_pup", "radiant") and has("void_tarasque", "rainbow"))
+	fill(T("void_tarasque:rainbow", "shatter_bull", "phoenix", "walrus_pup:radiant"))
+	check("неразлучные не вытесняют зверя, от которого растут", #dq.Team == 3 and has("void_tarasque", "rainbow") and near(Balance.teamPower(P.team(q, dq)), 3 * big), Balance.teamPower(P.team(q, dq)))
+	fill(T("frost_jerboa", "shatter_bull", "phoenix", "walrus_pup:radiant"))
+	check("у новичка едут трое сильных", not has("frost_jerboa", "normal"))
+	fill(T("void_tarasque:rainbow", "sun_lion", "sun_lion"))
+	local was = Balance.teamPower(P.team(q, dq)) Pets.give(q, dq, "yeti_king", "radiant")
+	check("из яйца сразу в упряжку, и она не слабее", has("yeti_king", "radiant") and Balance.teamPower(P.team(q, dq)) >= was - 1e-6)
+	fill(T("sun_lion", "shatter_bull", "phoenix"))
+	was = Balance.teamPower(P.team(q, dq)) Pets.give(q, dq, "yeti_king", "radiant")
+	check("но не вместо единственного обычного", has("sun_lion", "normal") and Balance.teamPower(P.team(q, dq)) == was)
+	fill(T("frost_jerboa", "frost_jerboa", "walrus_pup:radiant"))
+	was = Balance.teamPower(P.team(q, dq)) dq.Rebirths = 3 P.equipBest(q, dq)
+	check("перерождение силу упряжки не меняет", Balance.teamPower(P.team(q, dq)) == was and dq.Pets ~= nil)
+	dq.Rebirths = 0 fill(T("sun_lion", "sun_lion", "sun_lion"))
+	was = Balance.teamPower(P.team(q, dq)) Pets.give(q, dq, "yeti_king", "radiant")
+	check("трое равных сильнее: сияющий ждёт во дворе, упряжка не слабеет", not has("yeti_king", "radiant") and Balance.teamPower(P.team(q, dq)) == was and string.find(P.home(dq), "yeti_king:radiant") ~= nil, P.home(dq))
+	-- Пускают нового, когда мест нет: выходит слабейший по тому, что даёт на деле.
+	fill(T("void_tarasque:rainbow", "sun_lion", "walrus_pup:radiant")) local new = P.addPet(dq, "frost_jerboa", "normal")
+	call(q, "Team.Toggle", new)
+	check("уступает слабейший на деле, а не сияющий с его 14", has("walrus_pup", "radiant") and has("frost_jerboa", "normal"))
+end
 check("обычный король йети остаётся со своей силой", PetData.bond("yeti_king", "normal") == nil)
 local HttpService = game:GetService("HttpService")
 local uid, plain = nil, nil
