@@ -212,6 +212,19 @@ local function shot(name, what)
 	table.insert(shots, s)
 end
 local function done() return H:JSONEncode(shots) end
+-- То же, но одинаковые детали записаны один раз и всё сжато: в ответ облака влезают сотни кадров. Разбирает unpack.py.
+local function zipped()
+	local pool, at = {}, {}
+	for _, s in shots do
+		for i, p in s.parts do
+			local key = H:JSONEncode(p)
+			if not at[key] then table.insert(pool, p) at[key] = #pool end
+			s.parts[i] = at[key]
+		end
+	end
+	local Enc = game:GetService("EncodingService")
+	return "Z" .. buffer.tostring(Enc:Base64Encode(Enc:CompressBuffer(buffer.fromstring(H:JSONEncode({ pool = pool, shots = shots })), Enum.CompressionAlgorithm.Zstd, 9)))
+end
 local Rig, World, Hud, State, RunView, Camp, Windows, Ui = mod("Rig"), mod("World"), mod("Hud"), mod("State"), mod("RunView"), mod("CampView"), mod("Windows"), mod("Ui")
 World.init()
 local function frame(dt, camp)

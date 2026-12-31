@@ -170,14 +170,13 @@ export type Bonus = { [string]: number }
 function Decor.gives(id: string, n: number): number
 	return Decor.GIVE[Decor.items[id].cost] // 2 ^ (n - 1)
 end
--- all: без потолка, для полосок в стройке.
-function Decor.bonus(list: { Thing }, all: boolean?): Bonus
+function Decor.bonus(list: { Thing }): Bonus
 	local out: Bonus, have: { [string]: number } = { speed = 0, coins = 0, luck = 0 }, {}
 	for _, t in list do
 		have[t.id] = (have[t.id] or 0) + 1
 		out[Decor.KIND[Decor.items[t.id].group]] += Decor.gives(t.id, have[t.id])
 	end
-	for kind, n in if all then {} else out do
+	for kind, n in out do
 		out[kind] = math.min(Decor.TOP, n)
 	end
 	return out

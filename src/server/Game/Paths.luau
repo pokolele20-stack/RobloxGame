@@ -214,7 +214,12 @@ local function look(player: Player, y: Yard)
 		for _, t in y.S.list do
 			if `{t.id},{t.cx},{t.cz}` == y.new then
 				first = function()
-					Walk.call(y.S, t, clock(player))
+					if not Walk.call(y.S, t, clock(player)) then -- жильцов нет или все заняты: посмотреть прибежит зверь из упряжки
+						y.S.show = t
+						if not lives(y.S, "visit", now) then
+							y.visitAt = now
+						end
+					end
 					y.goal, y.hurry = now + SOON, true
 				end
 				break

@@ -1389,7 +1389,7 @@ local function guide(dt: number)
 		l.to = nil
 	end
 	local thing = if s.pick then list[s.pick] else nil
-	say(l, if now == "tick" then L.t("bl_tick", gain(thing :: Thing)) else L.t("bl_" .. now))
+	say(l, if now == "tick" then L.t("bl_tick", gain(thing :: Thing)) else L.t("bl_" .. (if now == "take" and s.hand and s.hand.id then "move" else now)))
 	-- Рукавица и стрелка. Пока игрок сам водит пальцем, её нет.
 	local t = l.t - 0.6
 	if s.hand or s.idle < 0.7 then

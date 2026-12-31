@@ -1,4 +1,4 @@
--- build:phone:teach[:ru|:en[:t1t2]]: обучение новичка по шагам и карточки с бонусом. Разом все шаги не влезают в ответ облака, поэтому по частям: t1, t2t3, t4t5.
+-- build:phone:teach[:ru|:en]: обучение новичка по шагам; build:phone:teach:ru:film: оно же целиком, 15 кадров в секунду (tools/preview/teachfilm.sh).
 -- Стройка во дворе, настоящий код Build и YardDecor. build:phone, build:se, build:pc; второе слово оставляет один кадр (camp rise hand tap drop drag full close). build:phone:tight: площадка для зверя, три случая.
 local arg = string.split("--ARG", ":")
 local size, only = arg[1], arg[2]
@@ -6,12 +6,12 @@ local Plots, Decor, Yards, Build, Things = require(Shared.Plots), require(Shared
 env.view = if size == "phone" then Vector2.new(844, 390) elseif size == "se" then Vector2.new(667, 375) else Vector2.new(1280, 720)
 mod("L10n").ru = if arg[3] then arg[3] == "ru" else size ~= "pc"
 if size ~= "pc" then mod("Controls").device = function() return "touch" end end
-local pets, crew = team({ "storm_wolf:normal:300", "sun_lion:normal:600", "frost_jerboa:normal:90" })
-State.set(state({ speed = 90000, coins = 5300, best = 12000, pets = pets, team = crew, hatched = 9, runs = 20, settings = { g_done = true } }))
+local pets, crew = team(if only == "teach" then { "storm_wolf:normal:3" } else { "storm_wolf:normal:300", "sun_lion:normal:600", "frost_jerboa:normal:90" })
+State.set(state({ speed = if only == "teach" then 60 else 90000, coins = if only == "teach" then 40 else 5300, best = if only == "teach" then 900 else 12000, pets = pets, team = crew, hatched = 9, runs = 20, settings = { g_done = true } }))
 me.FindFirstChild = function() end
 me.attrs.Plot, me.attrs.Home, me.attrs.Running = 1, "storm_wolf:normal:30,sun_lion:normal:60,frost_jerboa:normal:9", false
 me.attrs.Decor, me.attrs.Box = Decor.pack(Decor.START[3]), 14
-if only == "teach" then me.attrs.Home, me.attrs.Decor, me.attrs.Box = "frost_jerboa:normal:9,storm_wolf:normal:5", Decor.pack(Decor.START[1]), 0 end
+if only == "teach" then me.attrs.Home, me.attrs.Decor, me.attrs.Box = "", Decor.pack(Decor.START[1]), 0 end
 if only == "tight" then -- крупные жильцы и двор, где есть все три случая: просторно, тесно, закрыл соседа
 	me.attrs.Home = "sun_lion:normal:60,frost_mammoth:normal:9"
 	local own = {}
@@ -33,6 +33,7 @@ answers["Yard.Edit"] = function(q)
 	me.attrs.Decor, me.attrs.Box = Decor.pack(list), box
 	return { ok = true, data = { rev = rev, L = Decor.pack(list), own = table.clone(have), box = box } }
 end
+local acts = {} do local Ui = mod("Ui") local real = Ui.button Ui.button = function(p, text, pos, size, color, act, o) local b = real(p, text, pos, size, color, act, o) table.insert(acts, { b, act }) return b end end
 Hud.init() Windows.init() Camp.build() Things.init() Build.init()
 local base, t0 = Plots.yard(1), 10000
 Yards.now = function() return t0 end
@@ -42,9 +43,23 @@ WS.CurrentCamera.FieldOfView = 70
 local function step(n) for _ = 1, n do t0 += 1 / 30 frame(1 / 30, true) Yards.tick(1 / 30) Things.update(1 / 30, true) Build.update(1 / 30) task.wait() end end
 WS.CurrentCamera.CFrame = CFrame.lookAt((base * CFrame.new(4, 11, 6)).Position, (base * CFrame.new(0, 3, 45)).Position)
 WS.CurrentCamera.Focus = root.CFrame
+-- Новичок: жильцов нет, к вещи прибегает зверь из упряжки. План считает настоящий Walk, а решения Paths повторены здесь.
+if only == "teach" then
+	local all, old, at = walkPlan(Yards, function() return t0 end), me.attrs.Decor, nil
+	local tick = Yards.tick
+	Yards.tick = function(dt)
+		if me.attrs.Decor ~= old then old, at = me.attrs.Decor, t0 + 2 end
+		if at and t0 > at then
+			at = nil
+			for _, t in all[me].S.list do all[me].S.show = t end
+			me.attrs.Out = "storm_wolf:normal:1:1.2"
+		end
+		tick(dt)
+	end
+end
 step(120)
 local plain = shot
-shot = function(name) if (not only or only == name) and (not arg[4] or string.find(arg[4], string.sub(name, 1, 2), 1, true)) then drawSigns() plain(`build_{size}_{name}{if arg[3] then "_" .. arg[3] else ""}`) end end
+shot = function(name) if not only or only == name then drawSigns() plain(`build_{size}_{name}{if arg[3] then "_" .. arg[3] else ""}`) end end
 Hud.friends()
 shot("camp")
 if only == "hud" then -- кнопка рядом с кнопкой друга и ящик в итоге заезда
@@ -56,25 +71,42 @@ end
 Build.open()
 if only == "teach" then
 	only = nil
-	local function named(name) for _, o in gui.Build:GetDescendants() do if o.Name == name then return o end end end
-	local function tap(name) -- кнопка под пальцем: в проверке нет Roblox, который бы её нажал
-		Build.press("f", Vector2.new(env.view.X - 5, env.view.Y - 5), false, true) step(1) Build.release("f")
-		if name == "check" then Build.key(Enum.KeyCode.E) else Build.close() end
+	local film, frames = arg[4] == "film", 0
+	local tip = Instance.new("Frame") -- подушечка пальца
+	tip.AnchorPoint, tip.Size, tip.BackgroundColor3, tip.BackgroundTransparency, tip.Visible = Vector2.new(0.5, 0.5), UDim2.fromOffset(44, 44), Color3.fromHex("C98F6B"), 0.25, false
+	Instance.new("UICorner", tip).CornerRadius = UDim.new(0.5, 0)
+	local over = Instance.new("ScreenGui") over.IgnoreGuiInset, over.DisplayOrder, over.Parent = true, 99, gui
+	tip.Parent = over
+	if film then -- каждый второй кадр в ролик, кадры листа не нужны
+		local plain, one = shot, step
+		shot = function() end
+		step = function(n) for _ = 1, n do one(1) frames += 1 if frames % 2 == 0 then plain(string.format("f%03d", frames // 2)) end end end
 	end
-	step(60) shot("t1_a") step(18) shot("t1_b") step(20) shot("t1_c")
-	if string.find(arg[4] or "", "t9", 1, true) then Build.key(Enum.KeyCode.R) for _, o in gui.Build:GetDescendants() do if o.Name == "box" then Build.press("f", Vector2.new(48, 100), false, false) Build.release("f") end end end
-	local card = named("box")
-	local at = card.Position
-	local k = env.view.X / (gui.Build:FindFirstChildWhichIsA("Frame").AbsoluteSize.X * (env.view.Y / 720)) -- карточка в пикселях
-	local z = named("Shelf").Size.Y.Offset / env.view.Y
-	local from = Vector2.new(at.X.Offset + card.Size.X.Offset / 2, at.Y.Offset + card.Size.Y.Offset / 2) / z
-	Build.press("f", from, true, false) Build.drag("f", from + Vector2.new(60, 4)) step(4)
-	local to = Vector2.new(env.view.X * 0.6, env.view.Y * 0.62)
-	Build.drag("f", from:Lerp(to, 0.6)) step(4) Build.drag("f", to) step(10) shot("t2_drag")
-	Build.release("f") step(20) shot("t3_plus") step(16) shot("t3_fly") step(40) shot("t3_tick")
-	tap("check") step(36) shot("t4_exit")
-	tap("cross") step(12) shot("t5_fall") step(34) shot("t5_end")
-	return done()
+	local function named(name) for i = #acts, 1, -1 do local f = acts[i][1].frame if f.Name == name and f:IsDescendantOf(gui) then return f, acts[i][2] end end end
+	local function put(p, down) tip.Visible, tip.Position, tip.Size = true, UDim2.fromOffset(p.X, p.Y), if down then UDim2.fromOffset(36, 36) else UDim2.fromOffset(44, 44) end
+	local function tap(name) -- в проверке нет Roblox, который нажал бы кнопку: палец рисуется, а нажатие зовём сами
+		local f, act = named(name)
+		local p = f.AbsolutePosition + f.AbsoluteSize / 2
+		local base = over.AbsolutePosition
+		p -= base
+		if film then for i = 6, 1, -1 do put(p + Vector2.new(6 * i, 9 * i), false) step(1) end end
+		put(p, true) Build.press("f", p, true, true) step(2) Build.release("f") act() step(2) tip.Visible = false
+	end
+	local t = arg[4] or "take"
+	if t == "take" then step(60) shot("t1_a") step(18) shot("t1_b") else step(126) end
+	local f = named("box")
+	local from = f.AbsolutePosition + f.AbsoluteSize / 2 - over.AbsolutePosition
+	local to = Vector2.new(env.view.X * 0.62, env.view.Y * 0.62)
+	put(from, true) Build.press("f", from, true, false) step(4)
+	for i = 1, 18 do local e = i / 18 e = e * e * (3 - 2 * e) local p = from:Lerp(to, e) - Vector2.new(0, math.sin(e * math.pi) * 20) put(p, true) Build.drag("f", p) step(1) end
+	step(6) shot("t2_drag")
+	Build.release("f") tip.Visible = false
+	step(20) shot("t3_plus") step(24) shot("t3_fly") step(34) shot("t3_tick")
+	tap("check") step(34) shot("t4_exit")
+	if film then step(10) end
+	tap("cross") step(34) shot("t5_end")
+	if film then step(270) end
+	return zipped()
 end
 step(10) shot("rise")
 step(52) shot("hand") step(18)

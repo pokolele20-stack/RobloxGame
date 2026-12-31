@@ -874,6 +874,7 @@ export type State = { lag: number?, due: number?,
 	F: Field, list: { Decor.Thing }, pets: { Pet }, r: (number?) -> number, t: number,
 	meetAt: number, meet: { x: number, z: number, till: number, slots: { [Pet]: boolean } }?,
 	went: { [string]: number }, born: number, -- вещь -> когда к ней в последний раз шли
+	show: Decor.Thing?, -- новая вещь, к которой жильцов не нашлось: гость идёт к ней первой
 	fresh: Decor.Thing?, eager: Pet?, stat: { [string]: number }, crowded: { [string]: boolean },
 }
 local function touch(b1: Body, x1: number, z1: number, w1: number, b2: Body, x2: number, z2: number, w2: number, room: number): boolean
@@ -1811,7 +1812,7 @@ local function choices(S: State, a: Pet, need: number, cost: { number }, F: Fiel
 		local seen = table.find(a.last, `{t.cx},{t.cz}`)
 		local fan = Decor.items[t.id].fan == a.s
 		if if fresh then t == fresh else not seen or fan and seen > 1 then
-			local w = (if fan then 5 else 1) / (3 + way(o.x, o.z)) ^ 2
+			local w = (if a.guest and t == S.show then 50 elseif fan then 5 else 1) / (3 + way(o.x, o.z)) ^ 2
 			whole += w
 			table.insert(pool, { o, w })
 		end
@@ -1819,7 +1820,7 @@ local function choices(S: State, a: Pet, need: number, cost: { number }, F: Fiel
 	for i, t in S.list do
 		if Decor.items[t.id].kind == "flat" and (if fresh then t == fresh else not table.find(a.last, `{t.cx},{t.cz}`)) then
 			local w, d = Decor.size(t.id, t.r)
-			local k = (if Decor.items[t.id].fan == a.s then 5 else 0.6) / 9 ^ 2
+			local k = (if a.guest and t == S.show then 50 elseif Decor.items[t.id].fan == a.s then 5 else 0.6) / 9 ^ 2
 			whole += k
 			table.insert(pool, { { x = (t.cx + w / 2) * 3.5 - 31.5, z = (t.cz + d / 2) * 3.5, hx = 0, hz = 0, h = 0, t = t, i = i } :: Box, k })
 		end
