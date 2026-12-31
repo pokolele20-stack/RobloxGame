@@ -13,8 +13,8 @@ local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
 local Beast: any = {
-	height = 11.4, run = 38, fidget = true, nose = 1.7, zoom = 21, bounce = 15, start = 0.05, room = 6, spring = 1.32, touch = 0, print = 0.45, bow = 0.62, wide = 2.1,
-	on = "Head", hold = "Ear", seat = V3(0, 3.36, 0), grip = { V3(0.5, 3.56, -0.5), V3(0.44, 3.45, -0.48) }, hang = V3(2.05, -1.2, -0.55),
+	height = 11.4, run = 38, soak = 0.5, loft = 0.16, fidget = true, nose = 1.7, zoom = 21, bounce = 15, start = 0.05, room = 6, spring = 1.32, touch = 0, print = 0.45, bow = 0.62, wide = 2.1,
+	on = "Head", hold = "Ear", seat = V3(0, 3.36, 0), grip = { V3(0.46, 3.52, -0.5), V3(0.44, 3.45, -0.48) }, hang = V3(2.05, -1.2, -0.55),
 	pad = { { -0.3, 3.29, -0.1, 0 }, { 0, 3.4, -0.1, 0 }, { 0.3, 3.29, -0.1, 0 }, { -0.3, 3.26, 0.1, 0 }, { 0, 3.38, 0.1, 0 }, { 0.3, 3.26, 0.1, 0 }, { -0.3, 3.11, 0.3, 0 }, { 0, 3.21, 0.3, 0 }, { 0.3, 3.11, 0.3, 0 } },
 	push = 1,
 	legs = { LegBL = { tip = 1.45, heel = 0.05 }, LegBR = { tip = 1.45, heel = 0.05 } },
@@ -59,7 +59,8 @@ local function rest(o: Kit.Pose, _: number, i: Kit.Info)
 	o.EarL2 += V3(0.3 * abs(dart(t * 0.9 + 2, 1)), 0.75 * dart(t * 0.9 + 2, 1), 0)
 	o.EarR2 += V3(0.3 * abs(dart(t * 0.7 + 7, 1)), 0.75 * dart(t * 0.7 + 7, 1), 0)
 	paws(o, 0, t * 2)
-	o.Tail, o.Tail2, o.Tail3 = V3(-0.05, 0.2 * sin(t * 1.4), 0), V3(0, 0.25 * sin(t * 1.4 - 0.7), 0), V3(0.1 * sin(t * 2.1), 0.3 * sin(t * 1.4 - 1.3), 0)
+	-- Хвост отведён вбок: иначе кисть висит перед камерой и закрывает седока.
+	o.Tail, o.Tail2, o.Tail3 = V3(0.06, 0.42 + 0.14 * sin(t * 1.4), 0), V3(0.08, 0.34 + 0.2 * sin(t * 1.4 - 0.7), 0), V3(0.12 + 0.1 * sin(t * 2.1), 0.2 + 0.25 * sin(t * 1.4 - 1.3), 0)
 end
 -- Круг 11 с: прислушался; умылся лапками; почесался задней; подпрыгнул от нетерпения.
 function P.idle(o: Kit.Pose, p: number, i: Kit.Info)
@@ -127,19 +128,19 @@ function P.hop(o: Kit.Pose, p: number, i: Kit.Info)
 	o.nose = -0.04 * wave(p, 0.55)
 	ears(o, 0.05, 0.18 + 0.28 * wave(p, 0.62), 0.08)
 	paws(o, 0.2, TAU * p)
-	o.Tail, o.Tail2, o.Tail3 = V3(-0.1 + 0.18 * wave(p, 0.55), 0, 0), V3(0.2 * wave(p, 0.67), 0, 0), V3(0.3 * wave(p, 0.8), 0, 0)
+	o.Tail, o.Tail2, o.Tail3 = V3(0.14 + 0.18 * wave(p, 0.55), 0.38, 0), V3(0.18 + 0.2 * wave(p, 0.67), 0.32, 0), V3(0.25 + 0.3 * wave(p, 0.8), 0.2, 0)
 end
 -- Большие скачки: толчок, вытянулся, подобрал ноги, вынес их вперёд. Хвост машет навстречу телу.
 function P.bound(o: Kit.Pose, p: number, i: Kit.Info)
-	o.y = -0.1 + arc(p, 0.15, 0.42, 0.72)
+	o.y = -0.1 + arc((p + 0.08) % 1, 0.31, 0.42, 0.72) -- просадка длиннее опоры: скорость тела на толчке не рвётся
 	o.pitch = -0.1 + 0.2 * wave(p, 0.3)
 	o.arch = 0.03 + 0.14 * wave(p, 0.98)
 	o.neck, o.nose = 0, -0.03 + 0.06 * wave(p, 0.35)
-	o.BL, o.BR = V3(0, 0, -0.35), V3(0, 0, -0.35)
+	o.BL, o.BR = V3(0, 0, -0.08), V3(0, 0, -0.08)
 	o.roll, o.tilt = 0.02 * sin(TAU * p), 0
 	ears(o, 0.16, 0.75 + 0.35 * wave(p, 0.55), 0.1)
 	paws(o, 0.45 + 0.25 * wave(p, 0.4), TAU * p)
-	o.Tail, o.Tail2, o.Tail3 = V3(0.08 + 0.26 * wave(p, 0.3), 0, 0), V3(0.24 + 0.26 * wave(p, 0.42), 0, 0), V3(0.34 + 0.34 * wave(p, 0.55), 0, 0) -- разогнут: кисть хвоста не достаёт до спины седока
+	o.Tail, o.Tail2, o.Tail3 = V3(0.34 + 0.2 * wave(p, 0.3), 0.34 + 0.1 * wave(p, 0.5), 0), V3(0.36 + 0.22 * wave(p, 0.42), 0.3 + 0.12 * wave(p, 0.6), 0), V3(0.4 + 0.3 * wave(p, 0.55), 0.2, 0) -- разогнут: кисть хвоста не достаёт до спины седока
 	local _ = i
 end
 -- Прыжок: вдвое выше обычного, вниз спускается на крутящихся ушах.
@@ -206,20 +207,20 @@ local function leap(t: number): (number, boolean, number)
 	for n, h in HOP do
 		if t > h[1] and t < h[2] then
 			local u = (t - h[1]) / (h[2] - h[1])
-			return h[3] * 4 * u * (1 - u), true, 0
+			return h[3] * 4 * u * (1 - u), true, press + (0.8 + 0.2 * n) * hill(t, h[1] - 0.22, h[1] - 0.11, h[1] - 0.09, h[1] + 0.06)
 		end
-		press = max(press, (0.8 + 0.2 * n) * hill(t, h[1] - 0.16, h[1] - 0.05, h[1] - 0.03, h[1] + 0.02), hill(t, h[2] - 0.02, h[2] + 0.06, h[2] + 0.08, h[2] + 0.2))
+		press = max(press, (0.8 + 0.2 * n) * hill(t, h[1] - 0.22, h[1] - 0.11, h[1] - 0.09, h[1] + 0.06), hill(t, h[2] - 0.02, h[2] + 0.06, h[2] + 0.08, h[2] + 0.2))
 	end
 	if t > FLY and t < HIT then
 		if t < TOPS then
 			local u = 1 - (t - FLY) / (TOPS - FLY)
-			return HIGH * (1 - u * u), true, 0
+			return HIGH * (1 - u * u), true, 1.35 * hill(t, FLY - 0.36, FLY - 0.14, FLY - 0.1, FLY + 0.06)
 		end
 		-- На ушах спускается ровно и покачиваясь, потом они сдают.
 		local slow = HIGH * (1 - 0.62 * ease((t - TOPS) / (DROP - TOPS) * 0.5) * 2 * 0.72)
 		return if t < DROP then slow + 0.1 * sin(t * 8) * hill(t, TOPS, TOPS + 0.3, DROP - 0.2, DROP) else (HIGH * (1 - 0.62 * 0.72)) * (1 - ((t - DROP) / (HIT - DROP)) ^ 2), true, 0
 	end
-	return 0, false, max(press, 1.35 * hill(t, FLY - 0.36, FLY - 0.1, FLY - 0.06, FLY + 0.01))
+	return 0, false, max(press, 1.35 * hill(t, FLY - 0.36, FLY - 0.14, FLY - 0.1, FLY + 0.06))
 end
 function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local t = (i.own.trick or 0) * LONG
@@ -227,6 +228,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local tall = hill(t, 0.05, 0.35, 1, 1.15)
 	local drum = hill(t, DRUM, DRUM + 0.1, 1.02, 1.12)
 	local up, flying, press = leap(t)
+	i.own.soar = 1.3 * up
 	local big = hill(t, FLY, FLY + 0.3, DROP, HIT)
 	local oops = hill(t, DROP - 0.12, DROP + 0.04, HIT, HIT + 0.1)
 	local flat = hill(t, HIT - 0.02, HIT + 0.07, HIT + 0.2, HIT + 0.55)
@@ -261,7 +263,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local fly = if flying then 1 - big else 0
 	ears(o, 0, 0.05 + 0.5 * flat - 0.3 * oops + 0.35 * press + 0.5 * fly * cos(t * 9), 0.08 + 0.5 * flat)
 	paws(o, 0.3 * tall + 0.8 * fly + 0.9 * big, t * (3 + 9 * big))
-	o.Tail = V3(0.05 - 0.2 * tall + 0.4 * big + 0.35 * press, 0.35 * big * sin(t * 5), 0)
+	o.Tail = V3(0.05 - 0.2 * tall + 0.4 * big + 0.35 * press, 0.42 * (1 - big) + 0.35 * big * sin(t * 5), 0)
 	o.Tail2 += V3(0.2 * fly + 0.2 * big, 0, 0)
 	o.Tail3 += V3(0.25 * fly + 0.25 * big, 0.5 * big * sin(t * 5 - 1.2), 0)
 	o.swell = 0.08 * press

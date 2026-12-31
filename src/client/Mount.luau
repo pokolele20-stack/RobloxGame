@@ -335,7 +335,7 @@ local function flying(one: One, dt: number, base: CFrame): CFrame -- высот�
 	elseif up < 0.35 and vy < 4 then
 		one.air, one.landed = 0, 0
 		one.body.phase = one.look.touch or 0.43
-		Kit.hit(one.body, clamp(-one.vy, 0, 90) * 0.2 * one.body.s)
+		Kit.hit(one.body, clamp(-one.vy, 0, 90) * 0.2 * (one.look.soak or 1) * one.body.s) -- soak: сколько удара гасят ноги
 		puff(base.Position, 1)
 		hear(base.Position, "land", 0.85, 0.7)
 		if one.look.thud then
@@ -561,7 +561,7 @@ local function rider(one: One, dt: number)
 			b.own.rear = 0
 		end
 		local want = if one.air > 0 or one.rear > 0 then "air" elseif one.landed < 0.24 and i.speed < 6 then "land" elseif one.trick then "trick" else nil
-		Kit.move(b, dt, base, want, if want == "air" then 0.08 elseif want == "trick" then 0.4 elseif one.landed < 0.3 then 0.13 else 0.24, one.vy, one.up)
+		Kit.move(b, dt, base, want, if want == "air" then one.look.loft or 0.08 elseif want == "trick" then 0.4 elseif one.landed < 0.3 then 0.13 else 0.24, one.vy, one.up)
 		Saddle.feel(one, dt)
 		spec = Saddle.sit(one)
 		local hands: any = {}
@@ -1236,7 +1236,7 @@ function Mount.update(dt: number)
 		local seat = one.look.seat.Y * one.body.s
 		local small = Env.view().Y < 500 -- телефон: хвост и круп закрывали бы дорогу, поэтому выше
 		local up = seat - 0.7 + (if small then 1 else 0)
-		local to = if one.phase == "down" then 0 else up
+		local to = if one.phase == "down" then 0 else up + (if one.trick then one.body.own.soar or 0 else 0) -- soar: зверь в трюке взлетел сам, камера провожает
 		one.high += (to - one.high) * (1 - exp(-dt * 3.2))
 		one.hum.CameraOffset = V3(0, one.high, 0)
 		if not Env.test and held then
