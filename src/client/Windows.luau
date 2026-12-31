@@ -357,6 +357,22 @@ local function details(b: Frame, data: any)
 	end
 	local name = L.name(PetData.pets[pet.s])
 	Ui.text(side, name, if big then UDim2.fromOffset(186, 12) else UDim2.fromOffset(12, 198), if big then UDim2.new(1, -198, 0, 38) else UDim2.new(1, -24, 0, 36), Ui.fitpx(name, if big then 216 else 280, 31, true), { align = if big then LEFT else nil })
+	-- Верхом: у самой картинки, в ряду дел внизу места для пятой кнопки нет. Подпись там, где ей есть место.
+	if Mounts.KIND[pet.s] and Hud.ride_ then
+		local riding = Mounts.read(Env.player:GetAttribute("Mount") :: string?)
+		local here = riding ~= nil and riding.key == Mounts.key(pet.s, pet.m, level, pet.g)
+		local say = L.t(if here then "mount_off" else "mount_on")
+		local wordy = big and not pet.g
+		local ride = Ui.button(side, if wordy then say else "", if big then UDim2.new(1, -14, 0, 102) else UDim2.fromOffset(12, if rich then 88 else 140), UDim2.fromOffset(if wordy then 62 + Ui.wide(say, 22) else 52, 52), C.blue, function()
+			Windows.close()
+			if Hud.ride_ then
+				Hud.ride_(if here then nil else uid)
+			end
+		end, { anchor = if big then V2(1, 0) else nil, pic = "chip", px = 22, align = LEFT })
+		ride.frame.Name = "Ride"
+		ride.label.Position, ride.label.Size = UDim2.fromOffset(50, 0), UDim2.new(1, -50, 1, 0)
+		Ui.sticker(ride.frame, if here then "ride_off" else "ride", UDim2.new(0, 26, 0.5, -3), UDim2.fromOffset(46, 46))
+	end
 	-- Взросление: уровень и сколько осталось до следующего.
 	local from, to = PetData.levelXp(level), PetData.levelXp(level + 1)
 	Ui.text(side, L.t("age", level), UDim2.fromOffset(20, ageY), UDim2.fromOffset(180, 26), 21, { align = LEFT })
@@ -386,16 +402,6 @@ local function details(b: Frame, data: any)
 		table.insert(acts, { L.t("feed"), C.pink, function()
 			if ask("Pets.Feed", uid) then
 				Sound.play("feed")
-			end
-		end })
-	end
-	if Mounts.KIND[pet.s] and Hud.ride_ then
-		local riding = Mounts.read(Env.player:GetAttribute("Mount") :: string?)
-		local here = riding ~= nil and riding.key == Mounts.key(pet.s, pet.m, level, pet.g)
-		table.insert(acts, { L.t(if here then "mount_off" else "mount_on"), C.green, function()
-			Windows.close()
-			if Hud.ride_ then
-				Hud.ride_(if here then nil else uid)
 			end
 		end })
 	end

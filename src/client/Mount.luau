@@ -40,7 +40,7 @@ local CRUMB: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex
 export type One = {
 	player: Player, char: Model, root: BasePart, hum: Humanoid, doll: Stance.Doll, joints: { any }, text: string?, mark: Marks.Mark?, look: any, body: Kit.Body, phase: string, t: number, w: number,
 	at: CFrame, from: CFrame, start: CFrame, goal: CFrame, shown: CFrame, side: number, up: number, vy: number, wasY: number, high: number, air: number, leap: number, landed: number, v0: number,
-	lean: Vector3, leanV: Vector3, gaze: number, calm: number, trick: number?, tired: number, gesture: { name: string, t: number, side: number }?, next: number, seed: number, foot0: { Vector3 }, skip: number, hits: { [string]: boolean }, gap: number, late: number, owed: number, seen: boolean, kept: { CFrame }, want: number, hands: { number }, -- hands: насколько рука держится, для замера
+	lean: Vector3, leanV: Vector3, gaze: number, calm: number, trick: number?, tired: number, gesture: { name: string, t: number, side: number }?, next: number, seed: number, foot0: { Vector3 }, skip: number, hits: { [string]: boolean }, gap: number, late: number, owed: number, seen: boolean, low: number, kept: { CFrame }, want: number, hands: { number }, -- hands: насколько рука держится, для замера
 }
 local all: { [Player]: One } = {}
 Mount.all = all
@@ -172,6 +172,15 @@ local function release()
 	end
 end
 
+-- Сколько от середины корня до низа таза: у тел с длинными ногами таз не больше обычного, по ногам его не измерить.
+local function pelvis(d: Double.Double): number
+	local j: any = d.joints.Root or d.joints.RootJoint
+	local m: any = j.motor
+	local live = m:IsA("AnimationConstraint")
+	local part = (if live then m.Attachment1.Parent else m.Part1) :: BasePart
+	local rest = j.base * (if live then m.Attachment1.CFrame else m.C1):Inverse()
+	return part.Size.Y / 2 - rest.Y
+end
 local function meet(player: Player, char: Model, text: string, m: Marks.Mark): One?
 	local d = Double.of(char)
 	local hum = char:FindFirstChildOfClass("Humanoid")
@@ -187,7 +196,7 @@ local function meet(player: Player, char: Model, text: string, m: Marks.Mark): O
 	local one: One = {
 		player = player, char = char, root = d.root, hum = hum, doll = Stance.doll(d), joints = joints, text = text, mark = m, look = body.look, body = body, phase = if late then "ride" else "come", t = 0, w = if late then 1 else 0,
 		at = CFrame.identity, from = CFrame.identity, start = CFrame.identity, goal = CFrame.identity, shown = CFrame.identity, side = -1, up = 0, vy = 0, wasY = d.root.Position.Y, high = 0, air = 0, leap = 0, landed = 9, v0 = 0,
-		lean = Vector3.zero, leanV = Vector3.zero, gaze = 0, calm = 0, trick = nil, tired = 4, gesture = nil, next = 2, seed = math.random() * 40, foot0 = {}, skip = 0, hits = {}, gap = 1, late = 0, owed = 0, seen = true, kept = {}, want = 0, hands = { 0, 0 },
+		lean = Vector3.zero, leanV = Vector3.zero, gaze = 0, calm = 0, trick = nil, tired = 4, gesture = nil, next = 2, seed = math.random() * 40, foot0 = {}, skip = 0, hits = {}, gap = 1, late = 0, owed = 0, seen = true, low = pelvis(d), kept = {}, want = 0, hands = { 0, 0 },
 	}
 	local floor = floorOf(one)
 	one.at, one.start, one.goal, one.shown = floor, floor, floor, floor
@@ -265,7 +274,7 @@ local function sitting(one: One): Stance.Spec
 	local pitch = 0.05 + 0.5 * ease(fast) -- пригибается к холке
 	local lean = one.lean
 	local toss = if air then 0.34 * hill(one.leap, 0.18, 0.42, 0.72, 1) else 0.1 * hill(one.landed, 0.1, 0.2, 0.2, 0.36)
-	local hip = q * V3(0, 0, 0) + q.UpVector * (k * (1 - 0.02)) + V3(0, toss, 0)
+	local hip = q * V3(0, 0, 0) + q.UpVector * (one.low + 0.07) + V3(0, toss, 0)
 	local hang = one.look.hang
 	local tuck = 0.28 * ease(fast) + (if air then 0.35 else 0)
 	local function foot(side: number): Vector3
@@ -329,7 +338,7 @@ local function climb(one: One, t: number): (Stance.Spec, any)
 	local q = Kit.seat(b)
 	local ride = sitting(one)
 	local z, h = q.Z, q.Y -- седло
-	local y = h + k * 0.98 - st -- таз над седлом
+	local y = h + one.low + 0.07 - st -- таз над седлом
 	local X = -(one.look.wide + 1.05)
 	local function v(x: number, yy: number, zz: number): Vector3
 		return V3(x, yy, zz) / k
@@ -359,7 +368,7 @@ local function slide(one: One, t: number): (Stance.Spec, any)
 	local q = Kit.seat(b)
 	local ride = sitting(one)
 	local z, h = q.Z, q.Y
-	local y = h + k * 0.98 - st
+	local y = h + one.low + 0.07 - st
 	local X = -(one.look.wide + 1.15)
 	local function v(x: number, yy: number, zz: number): Vector3
 		return V3(x, yy, zz) / k
@@ -573,6 +582,7 @@ local function rider(one: One, dt: number)
 			local draw, cry = hill(u, 0, 0.17, 0.2, 0.33), hill(u, 0.22, 0.42, 0.82, 1)
 			spec.back += V3(0.22 * draw - 0.42 * cry, 0, 0.05 * sin(u * 14) * cry)
 			spec.lean += V3(-0.1 * cry, 0, 0)
+			spec.hip += V3(0, 0.14 * cry, 0.05 * cry) -- спина зверя выгибается: всадник привстаёт
 			spec.look += V3(0.1 * sin(u * 9) * cry, -0.2 * draw + 0.75 * cry, 0)
 			hands.rh = { free = cry }
 			spec.rh = spec.rh:Lerp(V3(-0.15, 0.62, -0.75), cry)

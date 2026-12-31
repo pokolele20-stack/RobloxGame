@@ -11,12 +11,14 @@ if small then env.view = Vector2.new(844, 390) end
 if table.find(arg, "pad") then env.view = Vector2.new(1024, 768) end
 if table.find(arg, "se") then small, env.view = true, Vector2.new(667, 375) end -- самый узкий телефон
 if string.sub("--ARG", 1, 4) == "post" or string.sub("--ARG", 1, 5) == "evwin" then WS:SetAttribute("Post", true) WS:SetAttribute("PostLeft", if table.find(arg, "late") then 0 else 83) end
+Hud.ride_ = function() end
 Hud.init() Windows.init() if WS:GetAttribute("Post") then mod("PostView").init() end Camp.build()
 local now = os.time()
 local pets, t = team({ "frost_mammoth:normal:3000:celestial", "crystal_dragon:gold:1200:eternal", "sun_lion:normal:600:apocalyptic", "moss_shoebill:ice:300:mythic", "prism_mantis:normal:80:shadow", "frost_jerboa:rainbow:40:lucky", "leaf_pangolin:normal:40:cosmic", "candy_baku:normal:20:haunted", "crystal_nautilus:normal:20", "storm_wolf:normal:400" })
 if string.sub(what, 1, 4) == "drop" then for i = 1, 60 do pets["z" .. i] = { s = PetData.order[i * i % 19 + 1], m = if i % 9 == 0 then "gold" elseif i % 5 == 0 then "ice" else "normal", x = i * 3 } end end
 if table.find(arg, "packs") then pets, t = team({ "prism_ceratops:normal:18000", "shatter_bull:normal:18000", "hoop_cobra:normal:4100", "shatter_bull:normal:18000:eternal", "frost_mammoth:normal:3000" }) end -- звери наборов; cardN последним словом: открыть карточку N
 local glow = table.find(arg, "glow") if glow then table.insert(arg, #arg, "packs") pets, t = team({ "walrus_pup:radiant:0", "void_tarasque:radiant:0", "celestial_qilin:radiant:0", "yeti_king:radiant:0", "frost_mammoth:normal:3000" }) end -- звери сияющего яйца, карточка так же: glow:card1
+if table.find(arg, "wolves") then for i = 1, 3 do pets["w" .. i] = { s = "storm_wolf", m = "normal", x = 400, g = if table.find(arg, "rich") then "mythic" else nil } end end -- четыре одинаковых: на карточке все пять дел
 if table.find(arg, "new") then pets, t = team({ "frost_jerboa:normal:3", "snow_markhor:normal:0" }) t = { t[1] } end -- новичок: один в команде, один в запасе
 local nests = {}
 for i, e in { "egg_snow", if table.find(arg, "glow") then "egg_radiant" else "egg_desert", "egg_candy", "egg_crystal", "egg_lava", "egg_space" } do table.insert(nests, { egg = e, at = now + ({ -5, 123, -5, 460, 852, -5 })[i] }) end
@@ -125,7 +127,7 @@ if what == "" or what == "camp" or what == "0" then shot("ui_camp" .. tail) retu
 for _, w in if what == "all" then { "pets", "nests", "index", "garage", "upgrades", "rebirth", "tracks", "trade", "top", "m_today", "shop", "potions", "settings", "egg", "sled" } else { if what == "nests3" then "nests" else what } do
 	Windows.open(if EXTRA[w] then EXTRA[w][1] else w)
 	if EXTRA[w] then EXTRA[w][2]() end
-	for _, one in arg do if string.match(one, "^card%d$") then click(tonumber(string.sub(one, 5))) end end
+	for _, one in arg do if string.match(one, "^card%d+$") then click(tonumber(string.sub(one, 5))) end end
 	for _ = 1, 3 do frame(1 / 30, true) end
 	local list = table.find(arg, "low") and env.gui:FindFirstChild("List", true)
 	if list then

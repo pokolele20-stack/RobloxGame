@@ -4296,14 +4296,15 @@ local function mount_()
 	check("верхом: волк вернулся на дорожку", till(function() return Mount.away[player] == nil end, 6))
 	check("верхом: прыжок и поворот вернулись", hum.AutoRotate and hum.JumpPower > 0 and hum.CameraOffset.Magnitude < 0.1, `{hum.AutoRotate} {hum.JumpPower} {hum.CameraOffset}`)
 	-- Из окна питомцев.
+	local function named_() return till(function() for _, o in C.gui.Windows:GetDescendants() do if o.Name == "Ride" then return o end end return nil end) end
 	open("pets")
 	pick(function(id) return id == uid end)
-	tap("верхом: из окна", win(L.t("mount_on")), on, 4)
+	tap("верхом: из окна", named_(), on, 4)
 	check("верхом: окно закрылось", till(function() return title() == nil end), title())
 	ride("верхом из окна")
 	open("pets")
 	pick(function(id) return id == uid end)
-	tap("верхом: слезть из окна", win(L.t("mount_off")), function() return not on() end, 4)
+	tap("верхом: слезть из окна", named_(), function() return not on() end, 4)
 	till(function() return Mount.all[player] == nil and Mount.away[player] == nil end, 8)
 	-- Клавиша G и озеро: сперва слезает.
 	local function mounted(name)
