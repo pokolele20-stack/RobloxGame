@@ -402,7 +402,8 @@ local function step(dt: number, now: number)
 	end
 	if not awake then
 		-- Ждёт под снегом, пока его не увидят.
-		if film or Hud.free() and (Env.camera().CFrame.Position - FLOOR.Position).Magnitude < 105 or Env.test then
+		local away = (Env.camera().CFrame.Position - FLOOR.Position).Magnitude
+		if film or Hud.free() and away < (if View.due() then 50 else 105) or Env.test and not View.due() then
 			awake = true
 		else
 			show(Rules.EGG, p.egg, Postman.EGG * p.k, dt)
@@ -592,6 +593,9 @@ local function window(b: Frame, data: any)
 	Ui.button(col, text, UDim2.new(0.5, 0, 1, -4), UDim2.fromOffset(side, 72), color, act, { anchor = V2(0.5, 1), px = Ui.fitpx(text, side - 36, 30, true) }).frame.Name = "Act"
 end
 View.window, View.left, View.live = window, left, false
+function View.due(): boolean -- ставит PostNote: окно «Ивент начался» этому игроку ещё покажут
+	return false
+end
 
 -- Отметка пришла в заезде: показать, когда вернётся в лагерь. Морж порадуется, когда увидит.
 local notes: { any } = {}

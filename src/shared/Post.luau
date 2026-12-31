@@ -4,7 +4,7 @@
 local Eggs = require(script.Parent.Eggs)
 local Zones = require(script.Parent.Zones)
 local M = {
-	ON = false, -- выключатель: true включает событие при следующем выпуске
+	ON = true, -- выключатель: true включает событие при следующем выпуске
 	EGG = "egg_radiant",
 	EGGS = 100,
 	FRIENDS = 5, RIDES = 3,

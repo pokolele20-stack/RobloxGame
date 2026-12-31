@@ -25,8 +25,8 @@ local V2, V3, CF = Vector2.new, Vector3.new, CFrame.new
 local C, LEFT, MID = Ui.C, Enum.TextXAlignment.Left, V2(0.5, 0.5)
 local tan, rad = math.tan, math.rad
 local AT = Rules.AT
-local FOV, SPOT = 37, 0.3 -- где морж стоит по ширине экрана, справа от него слова
-local EYE, FACE = AT * V3(-27, 5, -35), AT * V3(0, 9, 0)
+local FOV, SPOT = 43, 0.3 -- где морж стоит по ширине экрана, справа от него слова
+local EYE, FACE = AT * V3(-28, 6, -36), AT * V3(0, 10.2, 0)
 local WAKE = 0.72 -- на какой доле полёта морж просыпается
 local BURST = 1.06 -- через столько после этого он вылетает из сугроба, тогда же падает печать
 local BACK = 0.75
@@ -37,6 +37,10 @@ local sheet: any = nil
 local function smooth(u: number): number
 	u = math.clamp(u, 0, 1)
 	return u * u * u * (u * (u * 6 - 15) + 10)
+end
+-- Полёт между камерой игрока и моржом: сразу вверх, над воротами лагеря, и вниз. w: доля пути.
+function Note.path(a: CFrame, b: CFrame, w: number, arc: number): CFrame
+	return CF(V3(0, arc * math.sin(math.pi * w ^ 0.6), 0)) * a:Lerp(b, w)
 end
 -- Кадр у моржа: он слева на любом экране.
 local function shot(): CFrame
@@ -52,10 +56,10 @@ local function build(post: any): any
 	local x = W * 0.56
 	local w = math.min(600, W - x - 44)
 	local high = w / 4 -- плита с питомцами
-	local y = H / 2 - (388 + high) / 2
+	local y = H / 2 - (398 + high) / 2
 	local self: any = { root = root, t = 0, parts = {}, pets = {} }
-	local function part(o: GuiObject, at: number, from: Vector2?, note: { any }?)
-		local s = Ui.scale(o)
+	local function part(o: GuiObject, at: number, from: Vector2?, note: { any }?, scale: UIScale?)
+		local s = scale or Ui.scale(o)
 		s.Scale = 0
 		table.insert(self.parts, { o = o, s = s, at = at, from = from, to = o.Position, note = note })
 	end
@@ -81,17 +85,17 @@ local function build(post: any): any
 	end
 	local how = if post.full then L.t("post_full") else L.t("post_rides", Rules.RIDES, Rules.FRIENDS)
 	local below = y + 178 + high + 14
-	local line = Ui.text(root, how, UDim2.fromOffset(x, below), UDim2.fromOffset(w, 44), Ui.fitpx(how, w, 36, true), { align = LEFT })
+	local line = Ui.text(root, how, UDim2.fromOffset(x, below), UDim2.fromOffset(w, 50), Ui.fitpx(how, w, 44, true), { align = LEFT })
 	part(line, 0.95)
 	local rest = if ready > 0 and not post.full then L.t("post_ready", ready, Rules.FRIENDS) else L.t("post_left", PostView.left() or Rules.EGGS, Rules.EGGS)
-	part(Ui.text(root, rest, UDim2.fromOffset(x, below + 46), UDim2.fromOffset(w, 40), Ui.fitpx(rest, w, 32, true), { align = LEFT, color = C.yellow }), 1.03)
-	local go = Ui.button(root, L.t("post_go"), UDim2.fromOffset(x + w / 2, below + 148), UDim2.fromOffset(w, 92), C.green, function()
+	part(Ui.text(root, rest, UDim2.fromOffset(x, below + 52), UDim2.fromOffset(w, 44), Ui.fitpx(rest, w, 38, true), { align = LEFT, color = C.yellow }), 1.03)
+	local go = Ui.button(root, L.t("post_go"), UDim2.fromOffset(x + w / 2, below + 158), UDim2.fromOffset(w, 92), C.green, function()
 		PostView.go()
 		Note.close()
 	end, { px = Ui.fitpx(L.t("post_go"), w - 60, 42, true), anchor = MID })
 	go.frame.Name = "Go"
 	self.go = go
-	part(go.frame, 1.15, nil, { "pop", 1 })
+	part(go.frame, 1.15, nil, { "pop", 1 }, go.scale)
 	Deal.close(root, UDim2.new(1, -62, 0, 62), Note.close)
 	return self
 end
@@ -109,7 +113,7 @@ function Note.show(): boolean
 	sheet = build(data.post)
 	sheet.from, sheet.fov = cam.CFrame, cam.FieldOfView
 	sheet.long = math.clamp(0.95 + far / 260, 1.1, 1.8)
-	sheet.arc = math.min(26, far * 0.16)
+	sheet.arc = math.min(18, far * 0.24)
 	cam.CameraType = Enum.CameraType.Scriptable
 	Env.stage = true
 	Hud.show(false)
@@ -141,11 +145,15 @@ function Note.open(): boolean
 	return sheet ~= nil
 end
 
--- Раз в секунду, когда игрок свободен в лагере. true: окно вышло.
-function Note.tick(): boolean
+-- Окно этому игроку ещё покажем: морж ждёт под снегом, чтобы вылезти в кадре.
+local function due(): boolean
 	local data = State.data
 	local post = data and data.post
-	if not post or not PostView.live or not post.way or post.got > 0 or (PostView.left() or 0) <= 0 or data.settings.g_done ~= true and data.rebirths == 0 or World.indoors then
+	return post ~= nil and post.way == true and post.got == 0 and (PostView.left() or 0) > 0 and (data.settings.g_done == true or data.rebirths > 0)
+end
+-- Раз в секунду, когда игрок свободен в лагере. true: окно вышло.
+function Note.tick(): boolean
+	if not PostView.live or not due() or World.indoors then
 		return false
 	end
 	local char = Env.player.Character
@@ -153,7 +161,7 @@ function Note.tick(): boolean
 	if not hum or hum.Health <= 0 or hum.Sit or hum.MoveDirection.Magnitude > 0.1 or not Note.show() then -- идёт сам: не останавливаем
 		return false
 	end
-	post.way = false
+	State.data.post.way = false
 	task.spawn(Net.Request, "Post.Way") -- сервер запоминает день
 	return true
 end
@@ -179,7 +187,7 @@ function Note.update(dt: number)
 			end
 		end
 		local w = smooth(u)
-		cam.CFrame = CF(V3(0, self.arc * math.sin(w * math.pi), 0)) * self.last:Lerp(self.from, w)
+		cam.CFrame = Note.path(self.from, self.last, 1 - w, self.arc)
 		cam.FieldOfView = self.wide + (self.fov - self.wide) * w
 		if u >= 1 then
 			finish(false)
@@ -190,7 +198,7 @@ function Note.update(dt: number)
 	local t = self.t
 	local w = smooth(t / self.long)
 	local drift = CFrame.Angles(0, rad(0.9) * math.sin(t * 0.35) * w, 0) -- камера живая, но едва
-	cam.CFrame = CF(V3(0, self.arc * math.sin(w * math.pi), 0)) * self.from:Lerp(shot() * drift, w) * Fx.shakeOffset(dt)
+	cam.CFrame = Note.path(self.from, shot() * drift, w, self.arc) * Fx.shakeOffset(dt)
 	cam.FieldOfView = self.fov + (FOV - self.fov) * w
 	if not self.stamp then
 		if t >= self.long * WAKE then
@@ -238,5 +246,6 @@ end
 
 function Note.init()
 	layer = Ui.screen("PostNote", 6)
+	PostView.due = due
 end
 return Note

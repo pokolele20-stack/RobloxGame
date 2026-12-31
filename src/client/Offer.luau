@@ -211,8 +211,9 @@ local function step(self: any, dt: number)
 			s.pic.Rotation = -7 + s.k * math.sin(t * 9) * 8
 		end
 	end
-	if self.wave then
-		self.wave(t)
+	local wave = self.wave
+	if wave then
+		(wave :: any)(t)
 	end
 	self.level.Visible = stage.level ~= nil
 	if stage.level and stage.level ~= self.shown then

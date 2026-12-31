@@ -32,20 +32,21 @@ local function poster(ctx: any, pack: any, data: any, x: number, y: number, w: n
 		end
 	end)
 	local name = L.name(pack)
-	Ui.title(f, name, UDim2.fromOffset(left, 22), Ui.fitpx(name, room, 58, true))
-	if pack.key == "DomePack" then
-		local _, wave = Deal.only(f, UDim2.fromOffset(11 + left * 0.5, 44), left - 40, -3)
+	local only = pack.key == "DomePack" -- сверху EXCLUSIVE во всю афишу, имя и бирка под ним ниже и мельче
+	Ui.title(f, name, UDim2.fromOffset(left, if only then 64 else 22), Ui.fitpx(name, room, if only then 38 else 58, true))
+	if only then
+		local _, wave = Deal.only(f, UDim2.fromOffset(w / 2, 40), math.min(w - 56, 372), -1)
 		ctx.wave(wave)
 	end
 	local boost = Goods.boost(data, pack)
 	if boost.times >= 1.05 then
 		local text = "×" .. L.dec(boost.times, if boost.times < 10 then 1 else 0) .. " " .. L.t("pack_short")
-		Ui.tag(f, text, UDim2.fromOffset(left, 84), Ui.fitpx(text, room - 44, 30, true), C.red, nil, -2)
+		Ui.tag(f, text, UDim2.fromOffset(left, if only then 104 else 84), Ui.fitpx(text, room - 44, if only then 25 else 30, true), C.red, nil, -2)
 	end
 	local things = Goods.inside(data, pack)
 	local step = math.min(74, room / #things)
 	for i, row in things do
-		Ui.sticker(f, row.pic, UDim2.fromOffset(left + (i - 0.5) * step, 164), UDim2.fromOffset(step * 1.12, step * 1.12)).Rotation = if i % 2 == 0 then 6 else -6
+		Ui.sticker(f, row.pic, UDim2.fromOffset(left + (i - 0.5) * step, if only then 171 else 164), UDim2.fromOffset(step * 1.12, step * 1.12)).Rotation = if i % 2 == 0 then 6 else -6
 	end
 	Deal.buy(f, pack.key, UDim2.fromOffset(left, TALL - 94), UDim2.fromOffset(room, 72), if room < 290 then 30 else 34)
 	if say then
