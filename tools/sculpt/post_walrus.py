@@ -92,11 +92,11 @@ m.loft([[EYE + (X * math.cos(a) + D * math.sin(a) * math.sin(g) + U * (math.sin(
 m.lock([(.42, -5.35, 9.8), (1.15, -5.55, 9.98), (2.05, -4.75, 9.42)], .27, .24, (.2, -.5, .85), ['White', 'Paper'], 'BrowL', 'brow', n=5, sides=6, border=.62, zig=.07, w0=.6, peak=.4)
 ballm((.86, -5.3, 8.02), (1.06, .96, .84), ['Muz'] * 6, 'PadL', 'pad', (7, 11), (-8, 0, 12))
 ballm((0, -5.85, 8.66), (.6, .42, .38), 'Nose', 'Head', 'nose', (5, 8), (-14, 0, 0), mirror=False)
-for r_, (z, n_, L) in enumerate(((8.24, 3, .9), (7.93, 4, 1.15), (7.62, 3, 1.0))):
+for r_, (z, n_, L) in enumerate(((8.24, 3, .8), (7.93, 3, .95), (7.62, 2, .8))):
     for i in range(n_):
-        a = math.radians(6 + (i + .4 * (r_ % 2)) * 78 / n_); o = A(.86 + 1.0 * math.sin(a), -5.3 - .92 * math.cos(a), z); d = unit(A(math.sin(a) * .9 + .15, -math.cos(a) * .7, .05 - .32 * r_))
-        m.lock([o - d * .1, o + d * L * .5, o + d * L * .92 - A(0, 0, L * .42)], .115, .115, (0, 0, 1), ['White'], 'PadL', 'whisk', n=3, sides=5, prof=lambda s: 1 - .7 * s ** 1.6)
-m.lock([(.74, -5.4, 7.75), (1.0, -5.85, 6.6), (.86, -5.6, 5.55)], .32, .32, (1, 0, 0), ['Tusk'], 'Head', 'tusk', n=7, sides=8, prof=lambda s: 1 - .42 * s if s < .86 else (.64 - 1.9 * (s - .86)))
+        a = math.radians(38 + (i + .4 * (r_ % 2)) * 62 / n_); o = A(.86 + 1.0 * math.sin(a), -5.3 - .92 * math.cos(a), z); d = unit(A(math.sin(a) * .9 + .15, -math.cos(a) * .7, .05 - .32 * r_))
+        m.lock([o - d * .1, o + d * L * .5, o + d * L * .92 - A(0, 0, L * .3)], .115, .115, (0, 0, 1), ['White'], 'PadL', 'whisk', n=3, sides=5, prof=lambda s: 1 - .7 * s ** 1.6)
+m.lock([(.72, -5.55, 7.75), (1.0, -6.15, 6.75), (.9, -6.0, 5.75)], .4, .4, (1, 0, 0), ['Tusk'], 'Head', 'tusk', n=7, sides=8, prof=lambda s: 1 - .42 * s if s < .86 else (.64 - 1.9 * (s - .86)))
 j = Body(); j.ball('Jaw', (0, -4.75, 7.3), (1.02, 1.05, .52), rot=(10, 0, 0)).ball('Jaw', (0, -5.35, 7.22), (.6, .5, .38), k=.2); V, F = j.mesh((0, -6.4, 6.3), (1.4, -3.4, 8.2), .1, 200); m.body(V, F, [one('Jaw')] * len(V), 'Muz', 'jaw')
 ballm((0, -4.75, 7.62), (.82, .95, .3), 'Mouth', 'Head', 'mouth', (5, 9), mirror=False); m.lock([(0, -4.3, 7.62), (0, -5.1, 7.86), (0, -5.75, 7.6)], .46, .13, (0, 0, 1), ['Mouth'], 'Jaw', 'jaw', n=4, sides=6, mirror=False)
 m.place(FACE, tuple(HC - HG * HK), (0, 0, 0), HK)

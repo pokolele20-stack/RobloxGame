@@ -28,7 +28,7 @@ lab.sheet(TW * math.min(COL, many), TH * math.ceil(many / COL))
 local tags, i, said = {}, 0, ""
 local guest = V3(tonumber(arg[9] or 0), 4.5, -19)
 p.look = guest
-for _ = 1, HZ * 2 do Postman.step(p, 1 / HZ, at) end -- улёгся
+if name ~= "rise" then for _ = 1, HZ * 2 do Postman.step(p, 1 / HZ, at) end end -- улёгся. Просыпается с первого кадра, как в игре
 if name ~= "idle" then
 	p.give = (V3(0, 2.6, -16.8) - V3(0, 1.1 * DAIS, 0)) / k
 	Postman.play(p, name)
@@ -47,7 +47,7 @@ for f = 0, math.ceil(long * HZ) do
 		lab.draw(1)
 		local kk = Postman.EGG * k * math.max(p.grown, 0.01)
 		prop("egg_radiant", (if name == "give" and p.u > Postman.GIVE.let then at * CF(p.give * k) else p.egg) * CF(0, -Postman.MID * kk, 0), kk)
-		prop("post_floor", CF(), DAIS)
+		prop("post_floor", CF(0, p.sink, 0), DAIS)
 		if view ~= "face" then prop("post_board", CF(-17, 0, -3) * CFrame.Angles(0, -0.35, 0), 1.15) end
 		local dir = if view == "front" then V3(0.05, 0.12, -1) elseif view == "side" then V3(-1, 0.12, -0.15) elseif view == "right" then V3(1, 0.12, -0.25) elseif view == "back" then V3(0.7, 0.3, 1) elseif view == "face" then V3(-0.35, 0.05, -1) else V3(-0.62, 0.16, -1)
 		local mid = if view == "face" then V3(0, 19, -3) else V3(0, 11, -4)

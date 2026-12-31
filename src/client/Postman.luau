@@ -15,10 +15,10 @@ type Spring = { x: Vector3, v: Vector3 }
 type Hand = { hold: number, at: Vector3, way: Vector3, roll: number }
 type Pose = {
 	body: Vector3, move: Vector3, chest: Vector3, neck: Vector3, head: Vector3, egg: Vector3, free: number, tilt: Vector3, L: Hand, R: Hand,
-	lid: number, squint: number, brow: number, sad: number, jaw: number, cheek: number, flukeL: number, flukeR: number, cap: Vector3, tip: Vector3, flap: number, mind: number, size: number,
+	lid: number, squint: number, brow: number, sad: number, jaw: number, cheek: number, flukeL: number, flukeR: number, hop: number, squash: number, cap: Vector3, tip: Vector3, flap: number, mind: number, size: number,
 }
 export type Postman = {
-	rig: Rig.Rig, k: number, t: number, look: Vector3?, act: string?, u: number, holds: boolean, egg: CFrame, grown: number, said: { string }, cheer: number,
+	rig: Rig.Rig, k: number, t: number, look: Vector3?, sink: number, act: string?, u: number, holds: boolean, egg: CFrame, grown: number, said: { string }, cheer: number,
 	soft: { [string]: Spring }, heard: { [string]: boolean }, seen: { [string]: Vector3 }, next: number, blink: number, side: number, home: CFrame, give: Vector3?, back: { [string]: Vector3 },
 }
 Postman.EGG = 0.5 -- во сколько раз яйцо в ластах мельче вылепленного, в единицах лепки моржа
@@ -27,6 +27,12 @@ local R = 1.17 -- его радиус там
 Postman.REST = V3(0, 3.75, -4.75) -- где оно лежит в покое: у живота, корона под клыками
 local REST = Postman.REST
 local HAND0 = V3(0, -0.24, -1.9).Unit -- куда смотрит ласт у вылепленного
+
+-- Чем он сидит на досках: точки таза, x зеркалится. По ним таз не проваливается, как бы ни наклонился.
+local SEAT = { V3(1.9, 0.22, 1.27), V3(2.1, 0.52, 2.4), V3(1.42, 0.2, -0.34), V3(1, 0.1, 2.64), V3(2.6, 0.75, 1.29), V3(1.36, 0.69, 3.38), V3(2.1, 1.39, -2.2), V3(1, 1.08, -2.63), V3(0.6, 0.64, -2.1), V3(0.2, 0.14, 2.97) }
+local HIP = V3(0, 1, 0.6)
+local LOW = 0.05
+local HEEL, BALL = V3(0, -0.6, 1.1), V3(0, -0.56, -0.95) -- пятка и подушечка ступни от её кости
 
 local function ease(u: number): number
 	u = clamp(u, 0, 1)
@@ -45,7 +51,7 @@ end
 function Postman.new(height: number): Postman
 	local rig = Rig.new("post_walrus", height)
 	return {
-		rig = rig, k = rig.scale, t = 0, look = nil, act = nil, u = 0, holds = true, egg = CF(), grown = 1, said = {}, cheer = 0, soft = {}, heard = {}, seen = {}, next = 3, blink = 2, side = 1, home = CF(), give = nil, back = {},
+		rig = rig, k = rig.scale, t = 0, look = nil, sink = 0, act = nil, u = 0, holds = true, egg = CF(), grown = 1, said = {}, cheer = 0, soft = {}, heard = {}, seen = {}, next = 3, blink = 2, side = 1, home = CF(), give = nil, back = {},
 	}
 end
 
@@ -68,11 +74,15 @@ local function num(p: Postman, key: string, want: number, hz: number, damp: numb
 	return soft(p, key, V3(want, 0, 0), hz, damp, dt).X
 end
 
+local function sag(p: Postman, dt: number): number
+	return clamp(soft(p, "sink", ZERO, 3.4, 0.24, dt).Y, -0.35, 0.12)
+end
+
 local function rest(): Pose
 	return {
 		body = ZERO, move = ZERO, chest = ZERO, neck = ZERO, head = ZERO, egg = REST, free = 0, tilt = ZERO,
 		L = { hold = 1, at = V3(-2.3, 3.5, -3.1), way = V3(0.75, -0.2, -0.6), roll = 20 }, R = { hold = 1, at = V3(2.3, 3.5, -3.1), way = V3(-0.75, -0.2, -0.6), roll = 20 },
-		lid = 0, squint = 0, brow = 0, sad = 0, jaw = 0, cheek = 0, flukeL = 0, flukeR = 0, cap = ZERO, tip = ZERO, flap = 0, mind = 0, size = 1,
+		lid = 0, squint = 0, brow = 0, sad = 0, jaw = 0, cheek = 0, flukeL = 0, flukeR = 0, hop = 0, squash = 0, cap = ZERO, tip = ZERO, flap = 0, mind = 0, size = 1,
 	}
 end
 
@@ -182,29 +192,35 @@ ACTS.greet = {
 }
 -- Отметка: присел, три раза подпрыгнул на заду, ласты хлопают, яйцо поднято к гостю.
 ACTS.joy = {
-	long = 3.1,
+	long = 3.6,
 	play = function(q: any, u: number, _: Postman, say: Say)
-		local w = hill(u, 0.05, 0.35, 2.35, 2.95)
-		q.brow += 1.1 * w
-		q.squint = max(q.squint, 0.85 * hill(u, 0.35, 0.6, 2.2, 2.8))
-		q.jaw += 17 * hill(u, 0.2, 0.42, 2.1, 2.7)
+		local w = hill(u, 0.05, 0.35, 2.7, 3.4)
+		q.brow += 1.5 * w
+		q.lid = max(q.lid, hill(u, 1.1, 1.24, 2.25, 2.5)) -- зажмурился от радости
+		q.jaw += 17 * hill(u, 0.2, 0.42, 2.4, 3.1)
 		q.cheek = max(q.cheek, 0.5 * w)
-		q.egg += V3(0, 0.85, -1.05) * w
-		q.move += V3(0, -0.3, 0) * hill(u, 0, 0.16, 0.2, 0.34)
+		q.egg += V3(0, 0.55, -0.7) * w
+		say("joy", 0.2)
 		for i = 0, 2 do
-			local a = u - 0.3 - i * 0.58
-			if a > 0 and a < 0.58 then
-				local fly = clamp(a / 0.36, 0, 1)
-				q.move += V3(0, (0.95 - 0.2 * i) * 4 * fly * (1 - fly) - 0.28 * hill(a, 0.34, 0.4, 0.42, 0.58), 0)
-				local s = if i % 2 == 0 then 1 else -1
-				q.body += V3(0, 0, 6 * s) * sin(pi * min(1, a / 0.5))
-				q.tilt += V3(0, 0, -10 * s) * sin(pi * min(1, a / 0.5))
-				q.flukeL += 34 * sin(pi * fly)
-				q.flukeR += 34 * sin(pi * fly)
-				q.head += V3(5 * sin(pi * fly), 0, -5 * s)
-			end
-			say(if i == 0 then "joy" else "none", 0.24)
-			say("thump", 0.66 + i * 0.58)
+			-- Присел 0.26, оттолкнулся ступнями, взлетел 0.4, сел всем весом.
+			local a = u - 0.12 - i * 0.78
+			local high = 1 - 0.14 * i
+			local s = if i % 2 == 0 then 1 else -1
+			local crouch = hill(a, 0, 0.2, 0.22, 0.32)
+			local fly = clamp((a - 0.26) / 0.4, 0, 1)
+			local land = hill(a, 0.64, 0.7, 0.72, 0.98)
+			local air = 4 * fly * (1 - fly)
+			q.squash += 0.5 * crouch + 0.62 * high * land - 0.16 * air
+			q.chest += V3(-9 * crouch - 8 * land + 5 * air, 0, 0)
+			q.head += V3(7 * crouch + 6 * land + 5 * air, 0, -4 * s * air)
+			q.hop += 1.0 * high * air
+			q.body += V3(0, 0, 5 * s * air)
+			q.tilt += V3(0, 0, -9 * s * air)
+			local toe = hill(a, 0.68, 0.76, 0.8, 0.98) -- сел, и носки подбросило
+			q.flukeL += 24 * toe
+			q.flukeR += 24 * toe
+			say("push", 0.38 + i * 0.78)
+			say("thump", 0.78 + i * 0.78)
 		end
 	end,
 }
@@ -217,7 +233,7 @@ ACTS.give = {
 		local to = p.give or V3(0, 0.2, -7.6)
 		-- Прижал в последний раз.
 		local bye = hill(u, 0.25, 0.7, 0.95, 1.4)
-		q.egg += V3(-0.3, 0.8, 0.25) * bye
+		q.egg += V3(-0.25, 0.45, -0.25) * bye
 		q.head += V3(0, 0, 9) * bye
 		q.lid = max(q.lid, hill(u, 0.4, 0.62, 0.95, 1.2))
 		q.sad += 0.8 * hill(u, 0.3, 0.7, 1.5, 2.3)
@@ -268,16 +284,18 @@ ACTS.give = {
 ACTS.fetch = {
 	long = 3,
 	play = function(q: any, u: number, p: Postman, say: Say)
-		local w = hill(u, 0.1, 0.6, 1.25, 1.9)
-		local bag = V3(3.5, 4.55, -0.5)
+		local w = hill(u, 0.1, 0.6, 1.0, 1.65)
+		local wow = hill(u, 0.92, 1.2, 1.6, 2.1) -- отпрянул: вот оно
+		local bag = V3(3.55, 4.1, -0.4)
 		q.body += V3(0, -9, -3) * w
 		q.chest += V3(-3, -15, -5) * w
 		q.neck += V3(-4, -14, 0) * w
-		q.head += V3(-7, -20, -5) * w
+		q.head += V3(-7, -20, -5) * w + V3(12, 0, 0) * wow
+		q.chest += V3(7, 0, 0) * wow
 		q.flap = max(q.flap, hill(u, 0.35, 0.7, 1.7, 2.1))
 		local go = ease((u - 1.05) / 0.85)
 		q.free = 1 - go
-		q.egg = bag:Lerp(REST, go) + V3(0.6, 1.9, -1.4) * sin(pi * go)
+		q.egg = bag:Lerp(REST, go) + V3(1.0, -0.2, -2.5) * sin(pi * go) -- наружу и вперёд, мимо морды
 		q.size = ease((u - 0.95) / 0.7)
 		q.L.hold = min(q.L.hold, ease((u - 1.55) / 0.45))
 		q.R.hold = ease((u - 0.8) / 0.3)
@@ -290,22 +308,34 @@ ACTS.fetch = {
 }
 -- Просыпается под снегом: ворочается, рывком выпрямляется, отряхивает голову.
 ACTS.rise = {
-	long = 3.4,
+	long = 4.7,
 	play = function(q: any, u: number, _: Postman, say: Say)
 		local low = 1 - ease((u - 1.0) / 0.34)
-		q.move += V3(0, -2.6, 0.2) * low
-		q.body += V3(-15, 0, 0) * low + V3(9, 0, 0) * hill(u, 1.02, 1.3, 1.35, 1.8)
-		q.chest += V3(-14, 0, 0) * low
-		q.head += V3(-9, 0, 0) * low
-		q.body += V3(0, 0, 4 * sin(u * 9)) * hill(u, 0.15, 0.4, 0.7, 0.95)
-		local shake = hill(u, 1.55, 1.75, 2.35, 2.75)
+		local up = hill(u, 1.02, 1.3, 1.35, 1.8)
+		local over = ease((u - 2.55) / 0.35) * (1 - ease((u - 3.15) / 0.6)) -- нагнулся за яйцом
+		-- Спит, свернувшись вокруг яйца: таз на досках, грудь и голова легли вперёд.
+		q.body += V3(-9 * low + 7 * up - 7 * over, 0, 0)
+		q.squash += 0.75 * low + 0.25 * over
+		q.chest += V3(-15 * low - 15 * over, 0, 0)
+		q.neck += V3(-5 * low, 0, 0)
+		q.head += V3(9 * low + 4 * over, 0, 7 * low)
+		q.body += V3(0, 0, 3.5 * sin(u * 9)) * hill(u, 0.15, 0.4, 0.7, 0.95)
+		local shake = hill(u, 1.55, 1.75, 2.2, 2.55)
 		local a = sin((u - 1.55) * 2 * pi * 3.1)
-		q.head += V3(-5, 24 * a, 5 * a) * shake
+		q.head += V3(-3, 22 * a, 5 * a) * shake
 		q.neck += V3(0, 9 * a, 0) * shake
 		q.chest += V3(0, 4 * a, 0) * shake
 		q.lid = max(q.lid, 1 - ease((u - 1.15) / 0.2), shake)
-		q.brow += 1.4 * hill(u, 2.7, 2.85, 3.05, 3.4)
-		say("stir", 0.2) say("rise", 1.02) say("shed", 1.7) say("shed", 2.05)
+		q.brow += 1.4 * hill(u, 3.9, 4.1, 4.4, 4.7)
+		q.mind = max(q.mind, hill(u, 2.45, 2.7, 3.7, 4.1))
+		-- Яйцо всё это время стоит перед ним на досках, ласты на нём. Поднимает: сперва подался к нему, потом выпрямился вместе с ним.
+		local go = ease((u - 3.05) / 0.8)
+		local down = V3(0, Postman.MID * Postman.EGG + 0.12, -5.65)
+		q.free = 1 - go
+		q.egg = down:Lerp(REST, go) + V3(0, 0.35, -0.45) * sin(pi * go)
+		local grip = max(low, ease((u - 2.7) / 0.3))
+		q.L.hold, q.R.hold = min(q.L.hold, grip), min(q.R.hold, grip)
+		say("stir", 0.2) say("rise", 1.02) say("shed", 1.7) say("shed", 2.05) say("shine", 3.75)
 	end,
 }
 
@@ -436,12 +466,17 @@ function Postman.step(p: Postman, dt: number, at: CFrame)
 	local chest = soft(p, "chest", q.chest + V3(0.14 * gx, gy * 0.2, -gy * 0.04), 1.9, 0.6, dt)
 	local neck = soft(p, "neck", q.neck + V3(0.2 * gx, gy * 0.24, 0), 2.3, 0.62, dt)
 	local face = soft(p, "head", q.head + V3(clamp(0.26 * gx, -11, 14), gy * 0.36, gy * 0.05), 2.8, 0.6, dt)
-	if p.act == "joy" then -- прыжок: пружина съела бы его высоту
-		move = V3(move.X, move.Y + (q.move.Y - move.Y) * 0.7, move.Z)
+	local squash = num(p, "squash", q.squash, 4.6, 0.42, dt)
+	local hip = CF(move) * turn(body)
+	local deep = 9
+	for _, v in SEAT do
+		deep = min(deep, (hip * (v - HIP)).Y, (hip * (V3(-v.X, v.Y, v.Z) - HIP)).Y)
 	end
+	move += V3(0, max(0, LOW - HIP.Y - deep) + q.hop, 0) -- сидит на досках, прыжок поверх: пружина съела бы его высоту
+	hip = CF(move * k) * turn(body)
 
-	put(p, "Body", CF(move * k) * turn(body))
-	put(p, "Chest", turn(chest))
+	put(p, "Body", hip)
+	put(p, "Chest", CF(V3(0, -squash, -0.25 * squash) * k) * turn(chest))
 	put(p, "Neck", turn(neck))
 	put(p, "Head", turn(face))
 
@@ -449,7 +484,7 @@ function Postman.step(p: Postman, dt: number, at: CFrame)
 	local shove = jerk(p, "chest", where(p, "Chest"), dt)
 	local nod = jerk(p, "head", where(p, "Head"), dt)
 	local belly = soft(p, "belly", V3(clamp(-shove.Y * 0.5, -9, 9) - 1.6 * b, 0, clamp(shove.X * 0.6, -8, 8)), 2.1, 0.22, dt)
-	put(p, "Belly", CF(V3(0, 0.035 * b + belly.X * 0.012, -0.07 * b) * k) * turn(belly))
+	put(p, "Belly", CF(V3(0, 0.035 * b + belly.X * 0.012 - 0.35 * squash, -0.07 * b - 0.3 * squash) * k) * turn(belly))
 	local bag = soft(p, "bag", V3(clamp(shove.Z * 0.9, -22, 22) - body.X * 0.7, 0, clamp(-shove.X * 0.9, -14, 5) - body.Z * 0.4), 1.5, 0.16, dt)
 	put(p, "Bag", turn(V3(bag.X, 0, min(bag.Z, 3))))
 	put(p, "Flap", turn(V3(0, 0, num(p, "flap", 105 * q.flap + clamp(-shove.Y * 0.8, 0, 12), 2.6, 0.4, dt))))
@@ -475,15 +510,20 @@ function Postman.step(p: Postman, dt: number, at: CFrame)
 	local cheek = num(p, "cheek", q.cheek, 3.4, 0.5, dt)
 	put(p, "Jaw", turn(V3(-max(0, jaw), 0, 0)))
 	for side, s in SIDES do
-		put(p, "Eye" .. side, turn(V3(ex, ey, 0)))
+		put(p, "Eye" .. side, CF(V3(0, 0, 0.16) * k * ease((lid - 0.55) / 0.35)) * turn(V3(ex, ey, 0))) -- закрытый глаз уходит под веко вместе с бликом
 		put(p, "Lid" .. side, turn(V3(-Postman.LID * lid, 0, 0)))
 		put(p, "Brow" .. side, CF(V3(0, 0.2 * brow - 0.25 * lid * 0.4, 0) * k) * turn(V3(0, 0, -s * (5 + 4 * brow + 15 * sad))))
 		put(p, "Cheek" .. side, CF(V3(0.2 * s, 0.03, -0.1) * k * cheek))
 		local pad = soft(p, "pad" .. side, V3(clamp(-nod.Y * 0.35, -9, 9) + 5 * cheek - 0.3 * jaw, 0, s * (2.2 * b2 + 5 * q.squint)), 3.2, 0.3, dt)
 		put(p, "Pad" .. side, turn(pad))
 		local fluke = num(p, "fluke" .. side, if s < 0 then q.flukeL else q.flukeR, 4.5, 0.55, dt)
-		-- Таз качается, а ступни лежат на полу: доворачиваются обратно.
-		put(p, "Fluke" .. side, CF(-move * k) * turn(V3(max(0, fluke) - body.X, -body.Y * 0.6, -body.Z)))
+		-- Таз качается, а ступни стоят на досках сами: носок поднимается от пятки, в прыжке пятка идёт вверх, носок толкается последним.
+		local own: any = p.rig.nodes[p.rig.index["Fluke" .. side]]
+		local toe, heel = CF(HEEL * k), CF(BALL * k)
+		local push = -clamp(math.deg(math.atan(q.hop / 2.05)), 0, 30)
+		local foot = CF(own.home + V3(0.25 * move.X, max(0, q.hop - 0.45) * 0.8, 0.2 * move.Z) * k)
+			* toe * turn(V3(max(0, fluke), -s * 0.25 * max(0, fluke), 0)) * toe:Inverse() * heel * turn(V3(push, 0, 0)) * heel:Inverse()
+		put(p, "Fluke" .. side, (where(p, "Body") * own.offset):Inverse() * foot)
 	end
 
 	-- Яйцо и ласты.
@@ -497,7 +537,7 @@ function Postman.step(p: Postman, dt: number, at: CFrame)
 		local h: Hand = if s < 0 then q.L else q.R
 		local w = num(p, "hold" .. side, h.hold, 4, 1, dt)
 		-- У бока яйца: чуть ниже середины, ладонь вверх, будто оно может выскользнуть.
-		local wrist = egg * (V3(s * (R + 0.5), -0.28, 1.28) * k)
+		local wrist = egg * (V3(s * (R * (0.4 + 0.6 * grown) + 0.62), -0.28, 1.28) * k)
 		local way = egg:VectorToWorldSpace(V3(-s * 0.2, -0.2, -1).Unit)
 		local free = own * (h.at * k)
 		if p.act == "give" and p.u > G.low - 0.5 and p.u < 4.3 then
@@ -513,6 +553,15 @@ function Postman.step(p: Postman, dt: number, at: CFrame)
 		arm(p, side, s, hand * k, soft(p, "way" .. side, aim, 5, 0.85, dt).Unit, num(p, "roll" .. side, h.roll + (38 - h.roll) * w, 4, 0.8, dt))
 	end
 
+	-- Помост на снегу: от посадки проседает и качается. Сцена опускает его на p.sink вместе с моржом.
+	for _, name in p.said do
+		if name == "thump" or name == "slap" then
+			p.soft.sink = p.soft.sink or { x = ZERO, v = ZERO }
+			p.soft.sink.v -= V3(0, if name == "thump" then 4.2 else 1, 0)
+		end
+	end
+	p.sink = sag(p, dt)
+	at += V3(0, p.sink, 0)
 	p.home = at
 	p.egg, p.grown = at * egg, grown
 	p.rig:place(at)
