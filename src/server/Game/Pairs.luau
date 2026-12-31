@@ -8,7 +8,6 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Balance = require(Shared.Balance)
 local Rules = require(Shared.Pair)
 local Tape = require(Shared.Tape)
 local Foe = require(Shared.Foe)
@@ -113,7 +112,7 @@ local function pay(pair: Pair, s: any)
 	local most = Zones.list[Zones.indexAt(data.Best)].coin
 	local coins = 0
 	if pair.on and far - s.from >= 100 then
-		local _, got = Currency.Earn(guest, "Coins", math.floor(Balance.distanceCoins(far, s.from, most) * (if pair.saved then Rules.SAVED else Rules.share(pair.hits))), "pair")
+		local _, got = Currency.Earn(guest, "Coins", math.floor(Sim.road(s, far, most) * (if pair.saved then Rules.SAVED else Rules.share(pair.hits))), "pair")
 		coins = got
 		P.changed(guest)
 	end

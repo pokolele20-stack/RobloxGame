@@ -510,7 +510,7 @@ local function settle(player: Player, run: Run): Net.Result
 	if s.caught then
 		Fallen.add(player.DisplayName, player.UserId, distance, s.x)
 	end
-	local _, earned = Currency.Earn(player, "Coins", (Balance.distanceCoins(distance, s.from) + s.coins * (1 + run.stats.coins) + digs(player, run)) * sky.coins / P.weather().coins, "run")
+	local _, earned = Currency.Earn(player, "Coins", (Sim.road(s, distance) + s.coins * (1 + run.stats.coins) + digs(player, run)) * sky.coins / P.weather().coins, "run")
 	count(run)
 	local own = run.own
 	local far = math.min(distance, math.floor(own.far)) -- рекорд: докуда рулил сам

@@ -114,6 +114,7 @@ local s2 = ride(75, function(t, s)
 end)
 check("все случаи подсечки пройдены", stage == 6, stage)
 check("заезд у сервера тот же и после подсечки", math.abs(Runs.sim(a).d - s2.d) < 8, Runs.sim(a).d - s2.d)
+check("метры, отыгранные третьим, сосчитаны у всех одинаково", s2.won > 100 and math.abs(Runs.sim(a).won - s2.won) < 3, `{s2.won} {Runs.sim(a).won}`)
 check("друг и каюр подсекать не могут", (function() local n = trips(a) + trips(b) + trips(c) call(b, "Tow.Trip", s2.d) call(a, "Tow.Trip", s2.d) return trips(a) + trips(b) + trips(c) == n end)())
 check("сторож молчит и тут", calm(), next(signals)) clear()
 

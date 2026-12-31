@@ -42,6 +42,7 @@ export type State = {
 	cue: { [number]: number }, live: { Track.Item }, vine: number, low: boolean, spry: boolean, -- когда какое препятствие проснулось, какие сейчас живут, сколько ещё держит лоза, невесомость, прыгнули сами
 	swap: number?, hands: number, -- на какой горке меняются местами и сколько раз руль уже перешёл
 	aid: number, dazed: number, streak: number, -- на сколько хранитель ещё отстанет от снежков пассажира сколько из них уже попало и сколько мишеней подряд
+	won: number, owed: number, -- метры, которые отыграл третий: сколько проехано и сколько впереди (S.road)
 	egg3: Egg3.Egg?, egg3at: Egg3.Spec?, hatched: Egg3.Spec?, -- горячее яйцо: что с ним сейчас, где оно ждёт на трассе и довезли ли
 	foe: Foe.Foe?, foeAt: number?, foeSet: boolean, foeId: number, foeDebt: number, -- глыба хранителя: какая летит, где следующая (nil: едут не вдвоём), выбрано ли место
 	doom: { [number]: Track.Item }, ramAt: number, ram: number?, -- что зверь из набора снесёт (для саней этого на дороге уже нет), с какой секунды бык снова готов и где его удар толкнёт сани
@@ -106,7 +107,7 @@ function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { n
 		shields = stats.shields, coins = 0, coinCount = 0, eggs = {}, combo = 0,
 		nearCount = 0, smashCount = 0, crashes = 0, revives = 0, ghost = 0, held = 0, air = false, fly = false, caught = false, done = false, quit = false, zone = home or 1,
 		giant = nil, giantNext = if intro or calm then 0 else 1, grace = 0,
-		aid = 0, dazed = 0, streak = 0, swap = nil, hands = 0, foe = nil, foeAt = nil, foeSet = false, foeId = 0, foeDebt = 0,
+		aid = 0, dazed = 0, streak = 0, won = 0, owed = 0, swap = nil, hands = 0, foe = nil, foeAt = nil, foeSet = false, foeId = 0, foeDebt = 0,
 		cue = {}, live = {}, vine = 0, low = false, spry = false,
 		doom = {}, ramAt = 6, ram = nil,
 		learn = if learn and not intro then table.clone(learn) else {}, learned = {}, lesson = nil, plans = {}, scout = math.floor(from / Track.CHUNK), mild = false,
@@ -403,6 +404,9 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	s.v += (target - s.v) * math.min(1, rate * dt)
 	local before = s.d
 	s.d += s.v * dt
+	local won = math.min(s.owed, s.v * dt)
+	s.owed -= won
+	s.won += won
 
 	local hill = if s.race then nil else Hills.at(s.d)
 	if hill then
@@ -700,6 +704,11 @@ S.DAZE, S.STAGGER = 3, 9 -- сколько мишеней подряд сбив�
 S.TOW, S.FUEL = 10, 0.2 -- третий на ватрушке: что пишет в ленту и какую долю рывка добавляет
 S.TRIP = 11 -- он же подсёк хранителя верёвкой
 S.AID[S.TRIP] = 10
+S.WON = { [S.TOW] = 0.5, [S.TRIP] = 2.5 } -- на столько секунд пути каждое из них продлевает заезд
+-- Монеты за дорогу. Метры, отыгранные третьим, платятся по цене места старта: иначе втроём вышло бы выгоднее, чем вдвоём, из-за одной границы мира.
+function S.road(s: State, far: number, most: number?): number
+	return Balance.distanceCoins(far - s.won, s.from, most) + Balance.distanceCoins(s.from + s.won, s.from, most)
+end
 S.SHOVE = 18 -- отстаёт с такой скоростью, а не прыжком
 S.TEASE = 0.22 -- на сколько полнее круг приручения
 function S.help(s: State, kind: number, events: { Event })
@@ -709,10 +718,12 @@ function S.help(s: State, kind: number, events: { Event })
 		end
 	elseif kind == S.TOW then
 		s.energy = math.min(1, s.energy + S.FUEL)
+		s.owed += s.v * S.WON[kind]
 		table.insert(events, { kind = "tow" })
 		return
 	elseif kind == S.TRIP then
 		s.aid += S.AID[kind]
+		s.owed += s.v * S.WON[kind]
 		s.grace = math.max(s.grace, S.GRACE.time) -- пока лежит, не поймает
 		return
 	elseif kind > 4 then

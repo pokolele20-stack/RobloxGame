@@ -4,7 +4,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Balance = require(Shared.Balance)
 local Rules = require(Shared.Tow)
 local Pair = require(Shared.Pair)
 local Sim = require(Shared.Sim)
@@ -100,7 +99,7 @@ local function pay(tow: Tow, s: Sim.State)
 	local far, coins = math.floor(s.d), 0
 	if far - s.from >= 100 then
 		local most = Zones.list[Zones.indexAt(data.Best)].coin
-		local _, got = Currency.Earn(tow.tail, "Coins", math.floor(Balance.distanceCoins(far, s.from, most) * Pair.share(tow.coins // Rules.SHARE)), "pair")
+		local _, got = Currency.Earn(tow.tail, "Coins", math.floor(Sim.road(s, far, most) * Pair.share(tow.coins // Rules.SHARE)), "pair")
 		coins = got
 		P.changed(tow.tail)
 	end

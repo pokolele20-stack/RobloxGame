@@ -5,7 +5,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Balance = require(Shared:WaitForChild("Balance"))
 local Rules = require(Shared:WaitForChild("Pair"))
 local Sim = require(Shared:WaitForChild("Sim"))
 local Tow = require(Shared:WaitForChild("Tow"))
@@ -1142,7 +1141,7 @@ function PairView.begin(new: Info, s: Sim.State, party: any)
 		local mult = if State.data then State.data.coinMult else 1
 		-- Табло пассажира: его доля, как её посчитает сервер.
 		Hud.share = function(far: number): number
-			return Balance.distanceCoins(far, s.from, most) * Rules.share(if tail then Tube.count // Tow.SHARE else score) * mult
+			return Sim.road(s, far, most) * Rules.share(if tail then Tube.count // Tow.SHARE else score) * mult
 		end
 	end
 end
