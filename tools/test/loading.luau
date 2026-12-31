@@ -22,6 +22,17 @@ local whole = 0
 for id, n in files do whole += n end
 local new = me({ Intro = false, Speed = 0, Best = 0, Tread = 1, Team = "frost_jerboa:normal:1", Nests = "", Sled = "sled_start" })
 local old = me({ Intro = true, Speed = 4e7, Best = 21000, Tread = 5, Team = "phoenix:gold:30:T,candy_baku:normal:3", Nests = "egg_crystal@17", Sled = "sled_lava" })
+-- Почта с моржом: вход тот же до файла, морж со скарбом первым после входа, без почты он в самом конце.
+for name, who in { new = new, old = old } do
+	local eggs = require(RS.Shared.Eggs).eggs
+	local a0, _, c0 = Loading.plan(who, zones, names, eggs)
+	local a1, b1 = Loading.plan(who, zones, names, eggs, true)
+	ok(name .. ": почта входа не меняет", table.concat(a0, ",") == table.concat(a1, ","), sum(a0) .. " " .. sum(a1))
+	local far, own = 0, 0
+	for _, id in names do if string.find(id, "^post_") or id == "egg_radiant" then own += files[id] far = math.max(far, where(id, b1)) end end
+	local at = table.find(b1, "post_walrus") or 999
+	ok(name .. ": морж сразу за входом", far == 1 and table.find(c0, "post_walrus") ~= nil and (name == "new" or at < 12), at .. " файлов " .. own)
+end
 for name, who in { new = new, old = old } do
 	local a, b, c = Loading.plan(who, zones, names, require(RS.Shared.Eggs).eggs)
 	local seen, twice, missing, unknown = {}, 0, 0, {}
