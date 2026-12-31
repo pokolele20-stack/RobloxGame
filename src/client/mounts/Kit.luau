@@ -360,8 +360,10 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			l.p, l.yaw = spot(l, 0)
 			l.mode, l.roll = "on", 0
 		end
+		local torn = false
 		if l.tear then -- нога кончилась: лапа уже в воздухе и доходит до своего места
 			l.tear = false
+			torn = true
 			if l.mode == "on" and not (going and pick) then
 				step(l, l.p, l.yaw, 0.15, 0.3 * s)
 				l.curl = 0.4
@@ -380,7 +382,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			local off = pick.off[l.name]
 			l.off += near((off - l.off) * TAU) / TAU * (1 - exp(-dt * 9))
 			local u = (b.phase - l.off) % 1
-			if l.mode == "on" and (u > b.duty and u < 0.96 or l.lost and u > 0.08) then
+			if l.mode == "on" and (u > b.duty and u < 0.96 or l.lost and u > 0.08 or torn) then -- оторванная на бегу идёт дальше, а не висит
 				l.off0 = min(u, b.duty)
 				step(l, l.p, l.yaw, 1, pick.high[if l.front then "F" else "B"] * s)
 			elseif l.mode == "free" then
