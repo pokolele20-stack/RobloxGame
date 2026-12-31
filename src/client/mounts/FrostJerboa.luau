@@ -52,7 +52,7 @@ local function rest(o: Kit.Pose, _: number, i: Kit.Info)
 	o.y, o.arch, o.swell = -0.05 + 0.035 * sin(t * 5), 0.03 * sin(t * 5), 0.03 * sin(t * 5 + 0.6)
 	-- Голова поворачивается рывками, как у грызуна; нос принюхивается очередями, челюсть ему вторит.
 	local sniff = max(0, sin(t * 1.7)) ^ 2 * sin(t * 27)
-	o.nose, o.look, o.tilt = 0.05 * sin(t * 1.3) + 0.04 * sniff, dart(t * 0.8, 0.42), dart(t * 0.8 + 0.5, 0.13)
+	o.nose, o.look, o.tilt = 0.05 * sin(t * 1.3) + 0.04 * sniff, dart(t * 0.8, 0.6), dart(t * 0.8 + 0.5, 0.17)
 	o.jaw = 0.1 * max(0, sniff)
 	-- Уши слушают порознь: то одно, то другое отворачивается на звук.
 	ears(o, 0, 0.08 * sin(t * 1.3), 0.08)
@@ -70,11 +70,13 @@ function P.idle(o: Kit.Pose, p: number, i: Kit.Info)
 	local wash = hill(t, 3, 3.4, 4.8, 5.2)
 	local itch = hill(t, 6.3, 6.7, 7.8, 8.1)
 	local h = clamp((t - 9.3) / 0.75, 0, 1)
-	o.y += 0.12 * hark - 0.08 * wash - 0.2 * itch
-	o.pitch = 0.1 * hark - 0.05 * wash
+	o.y += 0.3 * hark - 0.16 * wash - 0.28 * itch
+	o.pitch = 0.2 * hark - 0.16 * wash
+	o.arch += 0.14 * wash - 0.06 * hark
+	o.neck = 0.05 * hark - 0.12 * wash
 	o.look = o.look * (1 - max(hark, wash, itch)) + 0.5 * hark * sin((t - 0.7) * 5)
-	o.nose += -0.1 * wash + 0.06 * hark
-	o.tilt += 0.06 * wash * sin(t * 15) + 0.17 * itch + 0.03 * itch * sin(t * 40)
+	o.nose += -0.2 * wash + 0.08 * hark
+	o.tilt += 0.09 * wash * sin(t * 15) + 0.26 * itch + 0.03 * itch * sin(t * 40)
 	-- Переступает: одна, следом другая, тело переносит вес.
 	for _, from in { 2.45, 5.35, 8.5 } do
 		local l, r = clamp((t - from) / 0.24, 0, 1), clamp((t - from - 0.24) / 0.24, 0, 1)
@@ -95,8 +97,8 @@ function P.idle(o: Kit.Pose, p: number, i: Kit.Info)
 	o.ArmL2 += V3(0.7 * wash, 0, 0)
 	o.ArmR2 += V3(0.7 * wash, 0, 0)
 	if itch > 0 then
-		o.x -= 0.2 * itch
-		o.roll += 0.08 * itch
+		o.x -= 0.28 * itch
+		o.roll += 0.13 * itch
 		if itch > 0.5 then
 			o.fBR = 1
 		end
