@@ -118,6 +118,7 @@ local function step(dt)
 	Mount.drive(dt)
 	if hop > 0 or vy > 0 then vy -= 196.2 * dt vy = Mount.fall(vy, dt) or vy hop = math.max(0, hop + vy * dt) if hop == 0 then vy = 0 end end
 	net(dt)
+	if camp then ICE = Mount.ground(V3(r.Position.X, 3, r.Position.Z), 2, 8) or ICE end -- физики нет: на дороге и на снегу вокруг пол разный
 	if not guest then r.CFrame = CFrame.new(r.Position.X, ICE + high + hop, r.Position.Z) * r.CFrame.Rotation end
 	for _, b in bodies do for m, c0 in b.joints do m.C0, m.Transform = c0, CFrame.identity end end -- C0 тоже: иначе езда снимет мерку с тела посреди шага, и руки мимо
 	local on = Mount.all[me]
@@ -183,7 +184,7 @@ elseif what == "turn" then
 	run(6.5, true, function(t) stick = if t < 0.8 then V3(0, 0, 1) elseif t < 2 then Vector3.zero elseif t < 3 then V3(0, 0, -1) elseif t < 4 then V3(1, 0, -0.3).Unit elseif t < 5 then V3(0, 0, 1) else Vector3.zero end)
 elseif what == "jump" then sit(false) stick = V3(0, 0, -1) run(1.4, false) run(0.2, true) jump() if KIND == "inferno_dragon" then run(0.62, true) Mount.jump() run(2.1, true) else run(1.3, true) end
 elseif what == "hop" then sit(false) run(0.3, false) run(0.1, true) jump() run(if KIND == "inferno_dragon" then 2.4 else 1.4, true)
-elseif what == "trick" then sit(false) run(4.4, false) run(7.6, true)
+elseif what == "trick" then sit(false) run(5.2, false) run((if string.find(arg, "_mammoth") then 8.4 else 7.6), true)
 elseif what == "down" then sit(false) run(0.4, false) if guest then me.attrs.Mount = nil else mod("Mount").press() end run(3.6, true)
 elseif what == "all" then
 	sit(true)

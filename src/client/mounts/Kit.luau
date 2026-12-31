@@ -18,7 +18,7 @@ export type Look = {
 	legs: { [string]: { tip: number, heel: number, y: number?, z: number? } }, -- края подошвы от щиколотки, вперёд и назад
 	gaits: { { name: string, gait: Gait } }, poses: { [string]: (Pose, number, Info) -> () },
 	soft: { [string]: { number } }, -- мягкие кости: частота, затухание, сила инерции
-	reins: boolean?, pad: { { number } }?, -- pad: верх спины под седоком (tools/preview/mountpad.py)
+	reins: boolean?, pad: { { number } }?, thigh: { { any } }?, -- pad: верх спины под седоком (tools/preview/mountpad.py)
 	 -- держатся за шею, а не за холку
 	[string]: any,
 }
@@ -555,6 +555,15 @@ function Kit.touch(b: Body, hip: Vector3, turn: CFrame, low: number, half: numbe
 		local at = if bone then bone * (p - b.homes[on]) else (b.body * p):Lerp(b.chest * (p - b.homes.Chest), q[4])
 		local d = back * (at - hip)
 		best = max(best, d.Y + low - 3.5 * max(0, abs(d.Z) - half) - 3.5 * max(0, abs(d.X) - 0.45))
+	end
+	for _, q in b.look.thigh or {} do -- бедро на махе поднимает мех под самый таз
+		for _, side in { -1, 1 } do
+			local p = V3(q[2] * side, q[3], q[4]) * b.s
+			local name = q[1] .. (if side < 0 then "L1" else "R1")
+			local at = (b.body * p):Lerp(Kit.bone(b, name) * (p - b.homes[name]), q[5])
+			local d = back * (at - hip)
+			best = max(best, d.Y + low - 3.5 * max(0, abs(d.Z) - half) - 3.5 * max(0, abs(d.X) - 0.45))
+		end
 	end
 	return if best > -9 then best - 0.05 else 0
 end
