@@ -1399,7 +1399,7 @@ local function guide(dt: number)
 		l.t = 0.6
 		if l.lit then
 			l.lit = false
-			if not s.pick and not s.hand then
+			if not s.pick and not (s.hand and s.hand.item) then
 				mark({})
 			end
 		end
