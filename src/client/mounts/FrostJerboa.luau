@@ -17,7 +17,7 @@ local Beast: any = {
 	height = 11.4, run = 38, soak = 0.5, loft = 0.16, fidget = true, bye = true, nose = 1.7, zoom = 21, bounce = 15, start = 0.05, room = 6, spring = 1.32, touch = 0, print = 0.45, bow = 0.4, stoop = 0.24, wide = 2.1,
 	on = "Head", hold = "Ear", seat = V3(0, 3.36, 0), grip = { V3(0.46, 3.52, -0.5), V3(0.44, 3.45, -0.48) }, hang = V3(2.2, -1.2, -0.55),
 	pad = { { -0.3, 3.29, -0.1, 0 }, { 0, 3.4, -0.1, 0 }, { 0.3, 3.29, -0.1, 0 }, { -0.3, 3.26, 0.1, 0 }, { 0, 3.38, 0.1, 0 }, { 0.3, 3.26, 0.1, 0 }, { -0.3, 3.11, 0.3, 0 }, { 0, 3.21, 0.3, 0 }, { 0.3, 3.11, 0.3, 0 } },
-	push = 1, brush = { "Tail3", V3(0, 4.1, 1.9), 0.45 },
+	push = 1, way = -1, brush = { "Tail3", V3(0, 4.1, 1.9), 0.45 },
 	legs = { LegBL = { tip = 1.45, heel = 0.05 }, LegBR = { tip = 1.45, heel = 0.05 } },
 	gaits = {
 		{ name = "hop", gait = { from = 0, rate = function(v) return 1.35 + 0.05 * v end, duty = 0.42, high = { F = 0, B = 0.5 }, curl = { F = 0, B = 0.7 }, off = { LegBL = 0, LegBR = 0.04 }, hit = 0.5 } },
@@ -266,7 +266,11 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local fly = if flying then 1 - big else 0
 	ears(o, 0, 0.05 + 0.5 * flat - 0.3 * oops + 0.35 * press + 0.5 * fly * cos(t * 9), 0.08 + 0.5 * flat)
 	paws(o, 0.3 * tall + 0.8 * fly + 0.9 * big, t * (3 + 9 * big))
-	o.Tail = V3(0.05 - 0.2 * tall + 0.4 * big + 0.35 * press, 0.72 * (1 - big) + 0.35 * big * sin(t * 5), 0)
+	if i.own.view == 1 then -- игрок смотрит справа, со стороны хвоста: на время трюка хвост уходит влево
+		o.Tail2 *= V3(1, -1, 1)
+		o.Tail3 *= V3(1, -1, 1)
+	end
+	o.Tail = V3(0.05 - 0.2 * tall + 0.4 * big + 0.35 * press, 0.72 * (1 - big) * (if i.own.view == 1 then -1 else 1) + 0.35 * big * sin(t * 5), 0)
 	o.Tail2 += V3(0.2 * fly + 0.2 * big, 0, 0)
 	o.Tail3 += V3(0.25 * fly + 0.25 * big, 0.5 * big * sin(t * 5 - 1.2), 0)
 	o.swell = 0.08 * press
@@ -513,13 +517,13 @@ function P.dive(o: Kit.Pose, p: number, i: Kit.Info)
 		o.BL, o.BR = V3(0, 0.1 * back, 0.75 + 0.15 * back), V3(0, 0.05 * back, 0.75)
 		o.cBL, o.cBR = 1.1, 1.2
 	end
-	ears(o, 0.15 * fly, 0.25 * nod * sin(t * 13) + 0.35 * press + 0.85 * fly, 0.25 * nod)
+	ears(o, 0.4 * fly, 0.25 * nod * sin(t * 13) + 0.35 * press + 0.9 * fly, 0.25 * nod)
 	paws(o, 1.3 * fly, t)
 	-- Хвост вытянут за телом, а когда торчит один, машет на прощание.
 	local w = t * 17
-	o.Tail = o.Tail:Lerp(V3(0.42, 0.22 * wag * sin(w), 0), fly)
-	o.Tail2 = o.Tail2:Lerp(V3(0.5, 0.4 * wag * sin(w - 0.6), 0), fly)
-	o.Tail3 = o.Tail3:Lerp(V3(0.5, 0.55 * wag * sin(w - 1.2), 0), fly)
+	o.Tail = o.Tail:Lerp(V3(0.9, 0.22 * wag * sin(w), 0), fly)
+	o.Tail2 = o.Tail2:Lerp(V3(1, 0.4 * wag * sin(w - 0.6), 0), fly)
+	o.Tail3 = o.Tail3:Lerp(V3(0.75, 0.55 * wag * sin(w - 1.2), 0), fly)
 end
 local SHADE, RIM = Color3.fromHex("8FAFD0"), Color3.fromHex("F6FBFF")
 function Beast.depart(s: any, dt: number, tools: any): (CFrame, string?, number, boolean)
@@ -535,10 +539,10 @@ function Beast.depart(s: any, dt: number, tools: any): (CFrame, string?, number,
 	local u, mid = t - LEAP, 2.2 * b.s
 	if u > 0 then -- тело крутится вокруг своей середины, она летит дугой, а под снегом уходит туда же, куда нырнула
 		local free = math.min(u, IN)
-		local drop = keys({ { IN, 0 }, { IN + 0.12, 2.2 }, { IN + 0.42, 3.4 }, { GONE, 17 } }, u)
-		local tilt = keys({ { 0, 0 }, { 0.14, 0.5 }, { 0.34, 0.05 }, { 0.6, -0.8 }, { IN, -1.15 } }, u)
+		local drop = keys({ { IN, 0 }, { IN + 0.16, 4.6 }, { IN + 0.46, 6.6 }, { GONE, 26 } }, u)
+		local tilt = keys({ { 0, 0 }, { 0.12, 0.08 }, { 0.34, -0.75 }, { 0.6, -1.75 }, { IN, -2.15 } }, u)
 		local y = mid + UP * free - DOWNWARD * free * free
-		base = s.at * CF(0, y - 0.92 * drop, -AHEAD * free - 0.39 * drop) * A(tilt, 0, 0) * CF(0, -mid, 0)
+		base = s.at * CF(0, y - 0.92 * drop, -AHEAD * free - 0.3 * math.min(drop, 4)) * A(tilt, 0, 0) * CF(0, -mid, 0)
 	end
 	local hole: CFrame = s.at * CF(0, 0, -AHEAD * IN - 0.6)
 	s.props = s.props or {}

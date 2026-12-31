@@ -395,7 +395,7 @@ function Wolf.finish(o: any, b: Kit.Body, dt: number)
 	for name, side in TAILS do
 		local wag = 0.06 * sin(b.t * 2.2 - abs(side))
 		local root: Vector3, tip: Vector3 = o[name] or Vector3.zero, o[name .. "2"] or Vector3.zero
-		o[name], o[name .. "2"] = root:Lerp(V3(1.15, side * 0.42 + wag, 0), own.folded), tip:Lerp(V3(0.35, side * 0.2 + wag, 0), own.folded)
+		o[name], o[name .. "2"] = root:Lerp(V3(0.95, wag - side * 0.34, 0), own.folded), tip:Lerp(V3(0.75, wag - side * 0.16, 0), own.folded)
 	end
 end
 function Wolf.slide(one: any, t: number): (Stance.Spec, any)

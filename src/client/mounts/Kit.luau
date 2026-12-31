@@ -166,6 +166,9 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 	dt = min(dt, 0.1)
 	b.t += dt
 	local _, yaw = base:ToEulerAnglesYXZ()
+	if base.UpVector.Y < 0 then -- вниз головой: углы Эйлера развернули бы его задом наперёд
+		yaw = math.atan2(-base.RightVector.Z, base.RightVector.X)
+	end
 	local vel, turn = Vector3.zero, 0
 	if b.base and dt > 0 then
 		vel = (base.Position - b.base.Position) / dt * V3(1, 0, 1)

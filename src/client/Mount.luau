@@ -1146,7 +1146,8 @@ function Mount.eye(dt: number)
 			local hit = Workspace:Spherecast(focus, 1.2, A(0, x * SIDE, 0):VectorToWorldSpace(dir) * far, params)
 			return if hit then hit.Distance else far
 		end
-		view.way = if room(1) >= room(-1) then 1 else -1
+		local side = one.look.way or 1 -- вид сам говорит, с какого бока его лучше видно
+		view.way = if room(side) >= room(-side) then side else -side
 		one.body.own.view = view.way -- с какого бока смотрит игрок: 1 справа
 	end
 	local to = if u and not view.own then hill(u, 0, 0.02, 0.86, 0.88) else 0
