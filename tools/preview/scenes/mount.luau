@@ -94,6 +94,7 @@ local function lens(dt)
 	if view == "film" then
 		eye = eye or 0
 		local _, yaw = r.CFrame:ToEulerAnglesYXZ()
+		if not one or one.phase == "down" then yaw = eye end -- на сходе камера в игре не поворачивается вслед за телом
 		eye += math.clamp((yaw - eye + math.pi) % (2 * math.pi) - math.pi, -2.2 * dt, 2.2 * dt)
 		cam.CFrame = CFrame.new(r.Position + V3(0, 1.5, 0) + hum.CameraOffset) * CFrame.Angles(0, eye, 0) * CFrame.Angles(-0.3, 0, 0) * CFrame.new(0, 0, 12.5 + 4.5 * math.min(1, hum.CameraOffset.Y / 3))
 		cam.FieldOfView = 70
@@ -116,7 +117,7 @@ local function step(dt)
 	if hop > 0 or vy > 0 then vy -= 196.2 * dt hop = math.max(0, hop + vy * dt) if hop == 0 then vy = 0 end end
 	net(dt)
 	if not guest then r.CFrame = CFrame.new(r.Position.X, ICE + high + hop, r.Position.Z) * r.CFrame.Rotation end
-	for _, b in bodies do for m in b.joints do m.Transform = CFrame.identity end end
+	for _, b in bodies do for m, c0 in b.joints do m.C0, m.Transform = c0, CFrame.identity end end -- C0 тоже: иначе езда снимет мерку с тела посреди шага, и руки мимо
 	local on = Mount.all[me]
 	if gait and (not on or on.phase == "come") then -- пока не в седле, ноги ведёт походка, как в игре
 		if not on then pace = Vector3.zero end

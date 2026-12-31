@@ -187,7 +187,7 @@ for _, hz in { 10, 30, 60 } do -- мера в studs/с, а не в studs за к
 	vy = 50 * (look.jump or 1) ^ 0.5
 	run(1.6, function(one)
 		local h = one.char:FindFirstChild("Head")
-		local q = one.body.o and one.doll.spec and one.doll.spec.hip.Y or 0
+		local q = one.body.o and one.doll.spec and one.doll.spec.hip.Y * one.doll.k or 0 -- hip в мерке тела
 		if last then local d = q - last if v and math.abs(d - v) * hz > top then top = math.abs(d - v) * hz when = string.format("на %.2f с, прыжок %.2f, приземлён %.2f", clock, one.leap, one.landed) end v = d end clock += 1 / hz
 		last = q
 		local _ = h
