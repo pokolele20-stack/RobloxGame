@@ -1088,6 +1088,10 @@ function builders.shop(b: Frame, data: any)
 	function ctx.alive(o: ImageLabel)
 		table.insert(living, o)
 	end
+	local waves: { (number) -> () } = {}
+	function ctx.wave(run: (number) -> ()) -- вызывается каждый кадр, пока окно открыто
+		table.insert(waves, run)
+	end
 	function ctx.card(pos: UDim2, size: UDim2, item: any): ImageLabel
 		local f = card(list, pos, size, if item.owned then C.slate else WARES[item.key], UDim2.fromScale(0.25, 0.45))
 		if item.owned then
@@ -1144,6 +1148,9 @@ function builders.shop(b: Frame, data: any)
 		end
 		for i, o in living do
 			o.Rotation = -3 + math.sin(now * 1.7 + i * 1.9) * 4
+		end
+		for _, run in waves do
+			run(now)
 		end
 		was = now
 	end)

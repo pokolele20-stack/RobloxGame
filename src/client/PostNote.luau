@@ -59,7 +59,7 @@ local function build(post: any): any
 		s.Scale = 0
 		table.insert(self.parts, { o = o, s = s, at = at, from = from, to = o.Position, note = note })
 	end
-	local tag = Ui.tag(root, L.t(if post.new then "post_new" else "post_on"), UDim2.fromOffset(x, y + 28), 34, C.yellow, V2(0, 0.5), -3)
+	local tag = Ui.tag(root, L.t(if post.seen then "post_on" else "post_new"), UDim2.fromOffset(x, y + 28), 34, C.yellow, V2(0, 0.5), -3)
 	tag.Name = "Tag"
 	self.tag, self.tagScale = tag, Ui.scale(tag)
 	self.tagScale.Scale = 0
