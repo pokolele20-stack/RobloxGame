@@ -457,7 +457,10 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		jumped = true
 	end
 	if s.ask then
-		Ask.step(s, before, jumped, events)
+		local pulled = Ask.step(s, before, jumped, input.steer, events)
+		if pulled then
+			S.across(s, pulled, events)
+		end
 	end
 	S.wake(s)
 	local floor = S.floor(s, s.d, s.x, s.y)
@@ -581,6 +584,7 @@ local function across(s: State, side: number, events: { Event })
 		table.insert(events, { kind = "lane", value = side })
 	end
 end
+S.across = across
 
 -- Развилка: в точке выбора полоса саней становится полосой своей дороги, дальше их везёт за собой сама дорога.
 function S.fork(s: State, before: number, events: { Event })
