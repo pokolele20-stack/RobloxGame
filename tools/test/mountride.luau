@@ -84,7 +84,7 @@ local function count() -- звери, сугробы и светящиеся п�
 	return n
 end
 local function on() me.attrs.Mount = Marks.write(KIND .. ":normal:40", now) end
-local function sit() on() run(look.board.long + 3.4) end
+local function sit() stick = Vector3.zero on() run(look.board.long + 3.4) end -- ручка отпущена: иначе посадку оборвёт и зверь уедет раньше проверки
 local empty = count()
 local function clean(name) -- всё убрано: зверя нет, лишних деталей нет, прыжок прежний, игрок на земле
 	run(8)
@@ -417,6 +417,49 @@ if look.tall then
 		for i = 1, 3 * HZ do stick = CFrame.Angles(0, i / HZ * 2.6, 0) * V3(0, 0, -1) step(function(one) deep = math.min(deep, low(one)) end) end
 		check("крутой поворот: колесо не в снегу", deep > -0.2, string.format("%.2f", deep))
 		me.attrs.Mount = nil clean("  слез")
+	end
+end
+-- 9. Сколько ждать управления: от нажатия до хода не дольше 3,5 с, от схода 1,25 с. Ручку держат с самого начала, хвост сцены обрывается без щелчка позы.
+do
+	local last = {}
+	local function snap() -- наибольший поворот сустава за кадр и сдвиг тела против земли
+		local most, name = 0, ""
+		for _, m in me.Character:GetDescendants() do
+			if m:IsA("Motor6D") then
+				local was = last[m]
+				if was then local _, a = (was:Inverse() * m.Transform):ToAxisAngle() if math.abs(a) > most then most, name = math.abs(a), m.Name end end
+				last[m] = m.Transform
+			end
+		end
+		return most, name
+	end
+	for _, hold in { false, true } do
+		born() on() if hold then stick = V3(0.3, 0, -1).Unit end
+		local t, sat, most, where = 0, nil, 0, ""
+		table.clear(last)
+		for _ = 1, 6 * HZ do
+			step() t += 1 / HZ
+			local one = Mount.all[me]
+			local a, n = snap()
+			if sat and t < sat + 0.5 and a > most then most, where = a, n end
+			if one and one.phase == "ride" and not sat then sat = t end
+		end
+		check(string.format("от нажатия до управления, ручка %s", if hold then "зажата" else "отпущена"), sat ~= nil and sat <= (if hold then 3.5 else 4), string.format("%.2f с", sat or -1))
+		check("  поза на обрыве без щелчка", most < 1.3, string.format("%.2f рад за кадр, %s", most, where))
+		stick = Vector3.zero run(1.5)
+		me.attrs.Mount = nil
+		if hold then stick = V3(0.3, 0, -1).Unit end
+		t = 0 local off
+		most, where = 0, "" table.clear(last) snap()
+		for _ = 1, 3 * HZ do
+			step() t += 1 / HZ
+			local a, n = snap()
+			if off and t < off + 0.4 and a > most then most, where = a, n end
+			if not Mount.all[me] and not off then off = t end
+		end
+		check(string.format("от схода до управления, ручка %s", if hold then "зажата" else "отпущена"), off ~= nil and off <= 1.3, string.format("%.2f с", off or -1))
+		check("  поза на обрыве без щелчка", most < 1.3, string.format("%.2f рад за кадр, %s", most, where))
+		clean("  и всё убрано")
 	end
 end
 check("ни одного сломанного числа", worst.bad == 0, worst.bad)

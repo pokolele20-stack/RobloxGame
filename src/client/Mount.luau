@@ -428,6 +428,10 @@ local function heap(one: One, at: Vector3, t: number)
 	mound(one, at, w, if t < DIG then w * sin(t * 46) else 0, one.look.height / 8.2)
 end
 
+local OFF = 1.2 -- за сколько секунд от схода управление у игрока
+local function pushed(one: One): boolean -- игрок толкает ручку
+	return one.player == Env.player and Mount.input().Magnitude > 0.1
+end
 local function rider(one: One, dt: number)
 	local root, doll, b = one.root, one.doll, one.body
 	local from = root.CFrame + (if root.Anchored then Vector3.zero else root.AssemblyLinearVelocity * dt)
@@ -541,9 +545,10 @@ local function rider(one: One, dt: number)
 		if one.side > 0 then
 			spec, o.lh, o.rh = Stance.flip(spec), o.rh, o.lh
 		end
+		one.hands[1], one.hands[2] = if o.lh then o.lh.w else 0, if o.rh then o.rh.w else 0
 		name, soft = "up", 0.2
 		one.w, one.step = min(1, one.w + dt / 0.16), min(1, one.step + dt / 0.18)
-		if t >= board.long then
+		if t >= board.long or t >= max(board.sat, board.free) and pushed(one) then -- сел: ручка сразу обрывает хвост посадки
 			one.phase, one.t, one.landed = "ride", 0, 9
 		end
 	elseif one.phase == "ride" then
@@ -694,9 +699,7 @@ local function rider(one: One, dt: number)
 			hear(one.goal.Position, "land", 1.3, 0.35)
 		end
 		name, soft = "down", 0.12
-		if t > leave.long - 0.12 then
-			one.w = max(0, one.w - dt / 0.24)
-		end
+		one.hits.over = t >= min(leave.long, OFF) or t > leave.feet + 0.06 and pushed(one)
 	end
 	local at = if grab then floor else one.at
 	local before: { CFrame } = {}
@@ -728,8 +731,9 @@ local function rider(one: One, dt: number)
 	one.shown = one.at
 end
 
+-- Сошёл: поза схода перетекает в обычную, а у кого есть прощание, сперва в него.
 -- Провожает: повернулся к зверю, хлопнул по боку, машет вслед. Управление уже у игрока: шагнул, и проводы кончились.
-local byes: { [Player]: { one: One, s: Stray, t: number, over: boolean } } = {}
+local byes: { [Player]: { one: One, s: Stray, t: number, over: boolean, plain: boolean } } = {}
 Mount.byes = byes
 local function farewell(player: Player, e: any, dt: number)
 	local one: One = e.one
@@ -745,6 +749,7 @@ local function farewell(player: Player, e: any, dt: number)
 		e.over = true
 	end
 	one.w = clamp(one.w + (if e.over then -dt / 0.2 else dt / 0.18), 0, 1)
+	one.step = max(0, one.step - dt / 0.18) -- ноги сразу отдаёт походке
 	one.from = root.CFrame
 	if e.over and one.w <= 0 then
 		byes[player] = nil
@@ -752,15 +757,18 @@ local function farewell(player: Player, e: any, dt: number)
 	end
 	local floor = floorOf(one)
 	local to = ((e.s :: any).shown or e.s.at) :: CFrame
-	local spec, o = Saddle.bye(one, e.t, floor:PointToObjectSpace(to.Position))
+	local spec: Stance.Spec, o: any = Stance.of({}), {}
+	if not e.plain then
+		spec, o = Saddle.bye(one, e.t, floor:PointToObjectSpace(to.Position))
+	end
 	local before: { CFrame } = {}
 	for i, m in one.joints do
 		before[i] = m.Transform
 	end
 	Stance.put(one.doll, floor, Stance.turnTo(one.doll, "bye", spec, dt, 0.2), dt, { from = root.CFrame, lh = o.lh, rh = o.rh, quick = true, sunk = true })
-	local w = ease(one.w)
+	local w, step = ease(one.w), ease(one.step)
 	for i, m in one.joints do
-		m.Transform = if one.legs[i] then before[i] else before[i]:Lerp(m.Transform, w)
+		m.Transform = before[i]:Lerp(m.Transform, if one.legs[i] then w * step else w)
 	end
 end
 -- Куда уйти пешком: не в стену и не в камеру. Поворот от морды.
@@ -786,9 +794,18 @@ local function finish(one: One) -- игрок на земле: дальше зв
 	local s: Stray = { player = one.player, text = one.text or "", body = one.body, at = one.goal, t = 0, v = 0, turn = way(one) }
 	table.insert(strays, s)
 	part(one, true)
-	if one.look.bye and (one.player ~= Env.player or not after) then
-		one.doll.spec, one.w, one.from = nil, 0, one.root.CFrame
-		byes[one.player] = { one = one, s = s, t = 0, over = false }
+	if one.doll.spec and one.root.Parent then
+		Saddle.shift(one.doll, floorOf(one):ToObjectSpace(one.at))
+		local spec = one.doll.spec :: Stance.Spec -- сальто и развороты считались от нуля: лишние обороты снимаются, иначе он раскрутился бы назад
+		local lean = spec.lean
+		local yaw = near(lean.Y) - lean.Y
+		spec.lean = V3(near(lean.X), near(lean.Y), near(lean.Z))
+		spec.look += V3(yaw, 0, 0)
+		spec.lt += V3(yaw, 0, 0)
+		spec.rt -= V3(yaw, 0, 0)
+		one.w, one.step, one.from = 1, 1, one.root.CFrame
+		local plain = not one.look.bye or one.player == Env.player and after ~= nil
+		byes[one.player] = { one = one, s = s, t = 0, over = plain, plain = plain }
 	end
 	if one.player == Env.player and after then
 		local uid = after
@@ -834,7 +851,7 @@ function Mount.pose(dt: number)
 					m.Transform = one.kept[i]
 				end
 			end
-			if one.phase == "down" and one.w <= 0 then
+			if one.hits.over then
 				finish(one)
 			end
 		end
