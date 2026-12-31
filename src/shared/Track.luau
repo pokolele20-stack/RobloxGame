@@ -573,7 +573,7 @@ function T.ways(seed: number, wild: { Wild }, giants: { Strike.Spot }): ({ Fork.
 			pace = Balance.paceAt(d)
 			local side = if rand() < 0.5 then -1 else 1
 			local split = turn % 3 == 0
-			local f = Fork.fork(#forks + 1, zone, d, if Fork.ASK and #forks % Fork.EACH == 0 then "ask" else Fork.KINDS[kind % 3 + 1], side)
+			local f = Fork.fork(#forks + 1, zone, d, if Fork.ASK and zone == 1 and #forks % Fork.EACH == 0 then "ask" else Fork.KINDS[kind % 3 + 1], side)
 			local bend: Fork.Bend = { from = d, to = d + pace * (Fork.BEND[1] + rand() * (Fork.BEND[2] - Fork.BEND[1])), side = side, wide = 0 }
 			bend.wide = (bend.to - bend.from) * 0.115
 			local to = if split then f.to else bend.to
