@@ -62,6 +62,26 @@ local stick, sent = Vector3.zero, {}
 Mount.input = function() return stick end
 Net.Send = function(name) if name == "Mount.Off" then me.attrs.Mount = nil end end
 local cam = WS.CurrentCamera
+-- Чужой: его ведёт не этот экран. Корень приходит двадцать раз в секунду с опозданием 0,15 с и между письмами плавно догоняет, как по сети.
+local guest = string.find(arg, "_guest") ~= nil
+local mail, truth, sentAt = {}, nil, 0
+if guest then
+	local ghost = person("Зритель", { Plot = 2 }, nil) ghost.UserId, ghost.Parent = 99, true
+	env.player = ghost
+	env.players = { me }
+	truth = r.CFrame
+end
+local function net(dt)
+	if not guest then return end
+	local one = Mount.all[me]
+	if one and one.phase == "up" and one.t > 0.35 then truth = truth:Lerp(CFrame.new(one.goal.X, truth.Y, one.goal.Z) * one.goal.Rotation, 1 - math.exp(-dt * 6)) end
+	if one and one.phase == "down" and one.t > 0.35 then local to = one.goal * CFrame.new(one.side * (one.look.wide + 1.15), 0, one.look.seat.Z * one.body.s) * CFrame.Angles(0, one.side * math.pi / 2, 0) truth = to + V3(0, high, 0) end
+	if one and one.phase == "ride" and stick.Magnitude > 0 then truth *= CFrame.Angles(0, -0.5 * dt, 0) * CFrame.new(0, 0, -34 * stick.Magnitude * dt) end
+	truth = CFrame.new(truth.X, ICE + high + hop, truth.Z) * truth.Rotation
+	if now - sentAt > 0.05 then sentAt = now table.insert(mail, { now + 0.15, truth }) end
+	while mail[2] and mail[2][1] <= now do table.remove(mail, 1) end
+	if mail[2] and mail[1][1] <= now then r.CFrame = mail[1][2]:Lerp(mail[2][2], (now - mail[1][1]) / (mail[2][1] - mail[1][1])) end
+end
 local VIEW = { side = { V3(19, 5, 0), V3(0, 4.3, 0), 42 }, left = { V3(-19, 5, 0), V3(0, 4.3, 0), 42 }, near = { V3(11, 7, 1), V3(0, 6, 0.5), 45 }, front = { V3(2.5, 6, -19), V3(0, 4.6, 0), 42 }, back = { V3(3, 10, 17), V3(0, 5, 0), 45 }, top = { V3(1, 26, 9), V3(0, 3, 0), 40 }, quarter = { V3(-13, 7, -13), V3(0, 4.4, 0), 42 } }
 local see, eye, turn, last = nil, nil, nil, nil
 local function lens(dt)
@@ -89,7 +109,8 @@ local function step(dt)
 	now += dt tapeClock += dt
 	Mount.drive(dt)
 	if hop > 0 or vy > 0 then vy -= 196.2 * dt hop = math.max(0, hop + vy * dt) if hop == 0 then vy = 0 end end
-	r.CFrame = CFrame.new(r.Position.X, ICE + high + hop, r.Position.Z) * r.CFrame.Rotation
+	net(dt)
+	if not guest then r.CFrame = CFrame.new(r.Position.X, ICE + high + hop, r.Position.Z) * r.CFrame.Rotation end
 	for _, b in bodies do for m in b.joints do m.Transform = CFrame.identity end end
 	Mount.pose(dt)
 	World.update(dt)
@@ -149,7 +170,7 @@ elseif what == "turn" then
 elseif what == "jump" then sit(false) stick = V3(0, 0, -1) run(1.4, false) run(0.2, true) jump() run(1.3, true)
 elseif what == "hop" then sit(false) run(0.3, false) run(0.1, true) jump() run(1.4, true)
 elseif what == "trick" then sit(false) run(5, false) run(5, true)
-elseif what == "down" then sit(false) run(0.4, false) mod("Mount").press() run(3.6, true)
+elseif what == "down" then sit(false) run(0.4, false) if guest then me.attrs.Mount = nil else mod("Mount").press() end run(3.6, true)
 elseif what == "all" then
 	sit(true)
 	run(5, true, function(t) stick = if t < 0.4 then Vector3.zero elseif t < 1 then V3(0, 0, -0.3) else V3(math.clamp((t - 2.6) * 2, 0, 1), 0, -1).Unit end)
