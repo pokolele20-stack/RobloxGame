@@ -12,6 +12,7 @@ local Rig = require(script.Parent.Rig)
 local Party = require(script.Parent.Party)
 local Animator = require(script.Parent.Animator)
 local Relic = require(script.Parent.Relic)
+local Dome = require(script.Parent.Dome)
 local Make = require(script.Parent.Make)
 local Sound = require(script.Parent.Sound)
 
@@ -49,7 +50,7 @@ local function say(self: any, name: string, pitch: number?, loud: number?)
 end
 
 ---------------------------------------------------------------------------
--- Способности: у быка ram, stomp, mend, у кобры hoop, dash, molt. t: секунды сценки. Возвращает настроение зверя и скорость бега на месте.
+-- Способности: у быка ram, stomp, mend, у кобры hoop, dash, molt, у трицератопса dome, reign, bloom. t: секунды сценки. Возвращает настроение зверя и скорость бега на месте.
 -- Позу по телу (разлёт черепков, колесо, капюшон) ведёт Relic, тот же, что в заезде.
 ---------------------------------------------------------------------------
 type Act = { long: number, start: ((any) -> ())?, step: (any, number, number) -> (string, number), stop: ((any) -> ())? }
@@ -302,6 +303,157 @@ ACTS.molt = {
 	end,
 	stop = grownStop,
 }
+
+-- Трицератопс накрывает сани: воротник вскинулся, дуги слетели с него и раскрылись, две преграды разбиваются о стенку. Боком к игроку: видно и зверя, и купол.
+local WIDE = 0.36
+local RISE, LEAVE = 0.55, 3.35 -- когда вскинул воротник и когда купол сложился
+ACTS.dome = {
+	long = 4.2,
+	start = function(self: any)
+		if not self.sled then
+			self.sled = Rig.static("sled_husky", 5.4 * WIDE * self.q, AWAY, nil, self.view)
+			self.dome = Dome.new(self.view, true, WIDE * self.q)
+			self.dome.solid = 1
+		end
+	end,
+	step = function(self: any, t: number, dt: number): (string, number)
+		local q = self.q
+		local seat = self.right * 0.7 * q - self.back * 1.5 * q -- сани перед зверем: сам он отошёл назад и смотрит поверх купола
+		local ahead = -self.right
+		local site = CF(seat) * A(0, yaw(ahead) + 0.28, 0)
+		local up = spring(t / 0.4) * (1 - smooth((t - 3.85) / 0.3))
+		self.sled:PivotTo(if up > 0.02 then site * CF(0, -5 * q * (1 - up), 0) else AWAY)
+		if once(self, "act", t >= RISE) then
+			self.relic:act()
+			say(self, "prism_ceratops.call", 1, 0.6)
+			say(self, "whip", 0.9)
+		end
+		local left = if t < RISE then 0 elseif t < RISE + 1.6 then Dome.LONG - (t - RISE) else math.max(0, LEAVE - t) -- середина пропущена: в игре он стоит дольше
+		self.relic.held = left
+		local wide = Dome.SIZE.Z * WIDE * q
+		for i, wall in self.walls do
+			local hit = 0.95 + 0.75 * i
+			local far = wide + 1.6 * q + math.max(0, hit - t) * 26 * q
+			local on = t > hit - 0.8 and t < hit
+			wall:PivotTo(if on then CF(seat + ahead * far + V3(0, -0.4, 0)) * A(0, i * 1.7, 0) else AWAY)
+			if once(self, "hit" .. i, t >= hit) then
+				self.jolt = 0.9
+				self.paid[i] = t
+				self.dome:blast()
+				self:burst(seat + ahead * wide + V3(0, 2.5 * q, 0), 12, 14)
+				say(self, "glass", 1.2)
+				say(self, "coin", 1.3 + i * 0.2)
+			end
+		end
+		for i, coin in self.coins do
+			local wall = (i - 1) // 5 + 1
+			local from = self.paid[wall]
+			local age = if from then t - from else -1
+			if age < 0 or age > 1.05 then
+				coin:PivotTo(AWAY)
+			else
+				local a = i * 1.3 + wall
+				local p = seat + ahead * wide + V3(math.cos(a) * 3.5 * age, 1.5 + (9 + i % 3 * 2) * age - 13 * age * age, sin(a) * 3.5 * age) * q
+				coin:PivotTo(CF(p) * A(0, age * 11 + i, 0))
+			end
+		end
+		self.dome:update(dt, left, site, self.relic:crown())
+		local off = smooth(t / 0.4) * (1 - smooth((t - 3.7) / 0.45))
+		self.pan = V3(0, -0.11 * q * 15 * off, 0) -- камера ниже: купол встаёт над вещами набора
+		self.spot = CF((self.back * 9 - self.right * 0.6) * q * off) * CF(0, 0.5 * math.abs(sin(off * math.pi * 3)), 0)
+		return "idle", 0
+	end,
+	stop = function(self: any)
+		self.relic.held = 0
+		self.pan = nil
+		self.sled:PivotTo(AWAY)
+		self.dome:hide()
+		for _, list in { self.walls, self.coins } do
+			for _, m in list do
+				m:PivotTo(AWAY)
+			end
+		end
+	end,
+}
+-- Самый сильный: привстал, ударил передними, и за спиной дугами поднялась радуга.
+local HUES = { "FF4058", "FF8A1F", "FFD21F", "3FD04A", "18C8C0", "2F86FF", "8A4BFF" }
+ACTS.reign = {
+	long = 3.1,
+	start = function(self: any)
+		if not self.bow then
+			self.bow = {}
+			for i, hue in HUES do
+				local model = Rig.static("dome_rib", nil, AWAY, nil, self.view)
+				local p: any = model:FindFirstChildWhichIsA("BasePart")
+				if p:IsA("MeshPart") then
+					p.TextureID = ""
+				end
+				p.Color, p.Material = hex(HUES[#HUES + 1 - i]), Enum.Material.SmoothPlastic
+				self.bow[i] = p
+			end
+		end
+	end,
+	step = function(self: any, t: number): (string, number)
+		local down = 0.86
+		local rear = hill(t, 0.05, 0.55, down - 0.14, down)
+		self.relic.rear = rear
+		self.relic.shut = hill(t, 0.02, 0.4, down - 0.05, down + 0.16)
+		self.relic.flare = hill(t, down, down + 0.15, down + 1.4, down + 1.9)
+		local z = self.nose * 0.5
+		self.spot = CF(0, -0.4 * hill(t, 0, 0.1, 0.1, 0.25), z) * A(0.44 * rear - 0.08 * hill(t, down, down + 0.06, down + 0.1, down + 0.4), 0, 0) * CF(0, 0, -z)
+		if once(self, "down", t >= down) then
+			self.jolt = 1.5
+			self:burst(V3(0, 0.3, -z * 1.3), 18, 15)
+			say(self, "smash", 0.6)
+			say(self, "prism_ceratops.big", 1, 0.7)
+			say(self, "glass", 0.7, 0.6)
+		end
+		local site = CF(self.back * 5 * self.q) * A(0, yaw(self.back), 0)
+		for i, p in self.bow do -- дуги растут от земли, малая первой
+			local on = spring((t - down - 0.03 - 0.015 * i) / 0.34) * (1 - smooth((t - 2.3 - 0.015 * i) / 0.3))
+			if on > 0.03 then
+				local r = TALL * (0.74 + 0.062 * i) * self.q * on
+				p.Size = V3(r * 2, r, 1.2 * self.q)
+				p.CFrame = site * CF(0, r * 0.5, 0)
+			else
+				p.CFrame = AWAY
+			end
+		end
+		return if t > down and t < down + 1.2 then "roar" else "idle", 0
+	end,
+	stop = function(self: any)
+		self.relic.rear, self.relic.shut, self.relic.flare = 0, 0, 0
+		for _, p in self.bow do
+			p.CFrame = AWAY
+		end
+	end,
+}
+-- Сразу взрослый: растёт толчками, и с каждым воротник раскрывается шире, как цветок.
+ACTS.bloom = {
+	long = 3.1,
+	step = function(self: any, t: number): (string, number)
+		local since = grow(self, t, function(i)
+			self.jolt = 0.2 + 0.2 * i
+			self:burst(V3(0, TALL * GROW[i][2] * 0.6, 0), 5, 10)
+			say(self, "tok", 0.8 + i * 0.18)
+		end)
+		local open = 0
+		for i, row in GROW do
+			open += (if i == #GROW then 0.46 else 0.18) * smooth((t - row[1]) / 0.16)
+		end
+		self.relic.shut = smooth(t / 0.25) * (1 - open)
+		self.relic.flare = hill(t, 1.95, 2.1, 2.6, 3)
+		self.relic.rattle = 0.5 * hill(t, 1.6, 1.75, 1.85, 1.95)
+		if once(self, "full", t > GROW[#GROW][1]) then
+			say(self, "prism_ceratops.call", 1, 0.6)
+		end
+		return if t > 2 and since > 0.2 then "roar" else "idle", 0
+	end,
+	stop = function(self: any)
+		grownStop(self)
+		self.relic.shut = 0
+	end,
+}
 Stage.ACTS = ACTS
 
 ---------------------------------------------------------------------------
@@ -375,7 +527,7 @@ function Stage.new(parent: Instance, pos: UDim2, size: UDim2, pack: Packs.Pack, 
 		self.walls[i] = Rig.static(`{world}_o1`, 7, AWAY, nil, view)
 	end
 	for i = 1, if o.still then 0 else 10 do
-		self.coins[i] = Rig.static("coin", 2.1 * q, AWAY, nil, view)
+		self.coins[i] = Rig.static("coin", (if pack.pet == "prism_ceratops" then 1.4 else 2.1) * q, AWAY, nil, view)
 	end
 	for i = 1, if o.still then 0 else 45 do
 		self.flame[i] = hidden(Make.shard(V3(2, 3, 2.6), CF(), if i % 3 == 0 then two else one, view, true))
@@ -394,7 +546,13 @@ function Stage.new(parent: Instance, pos: UDim2, size: UDim2, pack: Packs.Pack, 
 			self:burst(at.Position, math.ceil(n / 3), b.speed * 0.45)
 		end,
 	})
+	if self.relic and o.still then
+		self.relic.nod = 1
+	end
 	for _ = 1, 24 do
+		if o.still and self.relic then
+			self.relic:before(1 / 30, 0) -- картинка в магазине сразу в позе: воротник уже раскрыт
+		end
 		Animator.step(rig, 1 / 30, CF(0, -0.45, 0), if o.still then "idle" else "run", 40)
 	end
 	self.enter = not o.still
@@ -507,7 +665,12 @@ function Stage.update(self: any, dt: number)
 		end
 	elseif self.still then
 		-- Картинка в магазине: раз в несколько секунд красуется.
-		mood = if t % 6 < 1.7 then "joy" else "idle"
+		if self.relic and self.pack.pet == "prism_ceratops" then -- воротник к зрителю: радость задрала бы голову, и веер был бы виден с ребра
+			self.relic.flare = hill(t % 6, 0, 0.3, 1.3, 1.8)
+			at *= A(0, 0.2, 0)
+		else
+			mood = if t % 6 < 1.7 then "joy" else "idle"
+		end
 	end
 	local relic = self.relic
 	if relic then
@@ -535,10 +698,13 @@ function Stage.update(self: any, dt: number)
 	self.jolt *= exp(-dt * 7)
 	local sway = if self.still then 0.3 else 0.8
 	local cam: Camera = self.view.CurrentCamera
-	cam.CFrame = self.lens * CF(sin(t * 0.55) * sway, sin(t * 0.4) * 0.25 * sway + sin(t * 60) * 0.35 * self.jolt, -0.6 * self.jolt)
+	cam.CFrame = self.lens * CF(self.pan or Vector3.zero) * CF(sin(t * 0.55) * sway, sin(t * 0.4) * 0.25 * sway + sin(t * 60) * 0.35 * self.jolt, -0.6 * self.jolt)
 end
 
 function Stage.destroy(self: any)
+	if self.dome then
+		self.dome:destroy()
+	end
 	if self.relic then
 		self.relic:destroy()
 	end

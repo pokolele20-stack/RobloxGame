@@ -456,7 +456,7 @@ do -- «Путь каюра»: сделанное до цели засчитан
 	check("прежний счёт цели сохранён", held == 2 and data.Journey.Step == step and data.Journey.Have == 3, `{held} {data.Journey.Have}`)
 	data.Index, data.Album = {}, 1000
 	for id in PetData.pets do data.Index[id .. ":normal"] = true end
-	check("альбом полон без купленных", P.species(data) == PetData.FREE and PetData.FREE == #PetData.order - 4, P.species(data))
+	check("альбом полон без купленных", P.species(data) == PetData.FREE and PetData.FREE == #PetData.order - 5, P.species(data))
 	data.Journey, data.Did, data.Index, data.Album = kept, did, index, album
 	local Stats, road = require(G.Stats), data.Road
 	check("путь новичка в аналитике идёт по делам", road >= 10, road)
@@ -574,6 +574,14 @@ do
 	data.Team = { big, small, cobra } check("кобра вдвое слабее сильнейшего", math.abs(Balance.teamPower(P.team(player, data)) / top - pair - 0.5) < 1e-6, Balance.teamPower(P.team(player, data)) / top)
 	data.Team = { big, cobra } check("кобра не слабее слабейшего в упряжке", math.abs(Balance.teamPower(P.team(player, data)) / top - 2) < 1e-6)
 	local hoop = P.runStats(player, data)
+	do -- трицератопс-купол: на четверть сильнее сильнейшего, рядом с быком тоже, купол включает только сервер по составу упряжки
+		local dome = P.addPet(data, "prism_ceratops", "normal")
+		data.Team = { big, dome } check("купол сильнее сильнейшего на четверть", math.abs(Balance.teamPower(P.team(player, data)) / top - 2.25) < 1e-6, Balance.teamPower(P.team(player, data)) / top)
+		check("купол включён упряжкой", P.runStats(player, data).dome == 1 and one.dome == nil and ram.dome == nil)
+		data.Team = { big, bull, dome } local both = P.runStats(player, data)
+		check("купол и бык вместе: сила и оба умения", both.dome == 1 and both.ram == 1 and math.abs(Balance.teamPower(P.team(player, data)) / top - 3.25) < 1e-6, Balance.teamPower(P.team(player, data)) / top)
+		data.Pets[dome] = nil
+	end
 	check("бык сносит, кобра даёт монеты и секунду рывка", ram.ram == 1 and not ram.hoop and hoop.hoop == 1 and not hoop.ram and math.abs(hoop.nitro - one.nitro - 1) < 1e-9)
 	local function ride(stats, nitro) -- прямо по средней полосе; снесённое быком не должно задеть сани
 		local n = { ram = 0, hoop = 0, crash = 0, bad = 0, last = -99, least = 99 }

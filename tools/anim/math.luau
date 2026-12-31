@@ -10,11 +10,13 @@ Vector3.__div = function(a, b) return V(a.X / b, a.Y / b, a.Z / b) end
 function Vector3.Dot(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end
 function Vector3.Cross(a, b) return V(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X) end
 function Vector3.Lerp(a, b, k) return a + (b - a) * k end
+Vector3.one = V(1, 1, 1)
+local vector = { dot = Vector3.Dot, clamp = function(v, a, b) return V(math.clamp(v.X, a.X, b.X), math.clamp(v.Y, a.Y, b.Y), math.clamp(v.Z, a.Z, b.Z)) end }
 Vector3.zero, Vector3.xAxis, Vector3.yAxis, Vector3.zAxis = V(), V(1), V(0, 1), V(0, 0, 1)
 local Vector2 = { new = function(x, y) return { X = x, Y = y, Magnitude = math.sqrt(x * x + y * y) } end }
 Vector2.zero = Vector2.new(0, 0)
 local CFrame = {} CFrame.__index = function(c, k)
-	if k == "Position" then return V(c[1], c[2], c[3]) elseif k == "Rotation" then local o = table.clone(c) o[1], o[2], o[3] = 0, 0, 0 return setmetatable(o, CFrame) elseif k == "LookVector" then return V(-c[6], -c[9], -c[12]) end return CFrame[k] end
+	if k == "X" then return c[1] elseif k == "Y" then return c[2] elseif k == "Z" then return c[3] elseif k == "UpVector" or k == "YVector" then return V(c[5], c[8], c[11]) elseif k == "RightVector" or k == "XVector" then return V(c[4], c[7], c[10]) elseif k == "ZVector" then return V(c[6], c[9], c[12]) elseif k == "Position" then return V(c[1], c[2], c[3]) elseif k == "Rotation" then local o = table.clone(c) o[1], o[2], o[3] = 0, 0, 0 return setmetatable(o, CFrame) elseif k == "LookVector" then return V(-c[6], -c[9], -c[12]) end return CFrame[k] end
 local function C(...) return setmetatable({ ... }, CFrame) end
 function CFrame.new(x, y, z) if type(x) == "table" then x, y, z = x.X, x.Y, x.Z end return C(x or 0, y or 0, z or 0, 1, 0, 0, 0, 1, 0, 0, 0, 1) end
 CFrame.identity = CFrame.new()
@@ -28,6 +30,8 @@ CFrame.__mul = function(a, b)
 	end
 	return setmetatable(o, CFrame)
 end
+function CFrame.__add(c, v) local o = table.clone(c) o[1] += v.X o[2] += v.Y o[3] += v.Z return setmetatable(o, CFrame) end
+function CFrame.__sub(c, v) return c + -v end
 function CFrame.Inverse(c)
 	local x, y, z = c[1], c[2], c[3]
 	return C(-(c[4] * x + c[7] * y + c[10] * z), -(c[5] * x + c[8] * y + c[11] * z), -(c[6] * x + c[9] * y + c[12] * z), c[4], c[7], c[10], c[5], c[8], c[11], c[6], c[9], c[12])
@@ -37,6 +41,8 @@ local function axis(i, a) local s, c = math.sin(a), math.cos(a)
 function CFrame.Angles(x, y, z) return axis(1, x) * axis(2, y) * axis(3, z) end
 function CFrame.fromEulerAnglesYXZ(x, y, z) return axis(2, y) * axis(1, x) * axis(3, z) end
 function CFrame.ToOrientation(c) return math.asin(math.clamp(-c[9], -1, 1)), math.atan2(c[6], c[12]), math.atan2(c[7], c[8]) end
+CFrame.ToEulerAnglesYXZ = CFrame.ToOrientation
+function CFrame.VectorToWorldSpace(c, v) return c.Rotation * v end
 function CFrame.ToObjectSpace(c, o) return c:Inverse() * o end
 function CFrame.PointToObjectSpace(c, v) return c:Inverse() * v end
 function CFrame.VectorToObjectSpace(c, v) return V(c[4] * v.X + c[7] * v.Y + c[10] * v.Z, c[5] * v.X + c[8] * v.Y + c[11] * v.Z, c[6] * v.X + c[9] * v.Y + c[12] * v.Z) end

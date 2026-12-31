@@ -46,6 +46,7 @@ export type State = {
 	won: number, owed: number, -- метры, которые отыграл третий: сколько проехано и сколько впереди (S.road)
 	egg3: Egg3.Egg?, egg3at: Egg3.Spec?, hatched: Egg3.Spec?, -- горячее яйцо: что с ним сейчас, где оно ждёт на трассе и довезли ли
 	foe: Foe.Foe?, foeAt: number?, foeSet: boolean, foeId: number, foeDebt: number, -- глыба хранителя: какая летит, где следующая (nil: едут не вдвоём), выбрано ли место
+	dome: number, domeAt: number, -- сколько секунд купол ещё стоит (вместе с подъёмом) и с какой секунды готов снова
 	doom: { [number]: Track.Item }, ramAt: number, ram: number?, -- что зверь из набора снесёт (для саней этого на дороге уже нет), с какой секунды бык снова готов и где его удар толкнёт сани
 	learn: { [string]: number }, learned: { [string]: number }, lesson: Lesson.Lesson?, plans: { Lesson.Plan }, scout: number, mild: boolean, -- уроки (Lesson): чего игрок не знает и сколько раз показано, что изменилось за заезд, какой идёт, какие впереди, докуда просмотрена трасса; лоза урока не тормозит
 	drift: Drift?, drifts: number, glide: boolean, -- изгиб крутого поворота и сколько из них взято вовремя; glide: полосу меняют плавно
@@ -66,6 +67,10 @@ S.SWERVE = { 0.5, 9 } -- два рывка подряд быстрее перв�
 -- Звери из наборов. Бык сносит препятствие раз в wait секунд, его удар толкает сани на boost секунд. Препятствие на полосе он берёт за see секунд, room: сколько от саней до его рогов.
 -- Кобра на рывке сносит полосу перед собой и за каждое препятствие даёт coins монеток.
 S.RAM = { wait = 12, see = { 0.45, 1.1 }, room = 40, boost = 1.5, coins = 6 }
+-- Купол трицератопса. Готов раз в wait секунд и раскрывается сам, когда на полосе саней впереди препятствие: rise секунд встаёт, time держит.
+-- see: за сколько секунд до препятствия он начинает вставать, reach: на сколько впереди середины саней его стенка, coins: монеток за каждое разбитое.
+-- Держит только препятствия и удары великанов. От хранителя он не спасает, а в воздухе (трамплин, горка) складывается: остаток идёт в счёт следующего.
+S.DOME = { wait = 20, first = 8, rise = 0.45, time = 4, warn = 1, see = { 0.55, 1.15 }, reach = 11, boost = 1.5, coins = 6 }
 S.SOLID = { block = true, log = true, bar = true, roller = true } -- что они сносят заранее
 S.MIN_ENERGY = 0.3 -- с какой доли шкалы можно рвануть
 
@@ -110,7 +115,7 @@ function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { n
 		giant = nil, giantNext = if intro or calm then 0 else 1, grace = 0,
 		aid = 0, dazed = 0, streak = 0, won = 0, owed = 0, swap = nil, hands = 0, foe = nil, foeAt = nil, foeSet = false, foeId = 0, foeDebt = 0,
 		cue = {}, live = {}, vine = 0, low = false, spry = false,
-		doom = {}, ramAt = 6, ram = nil,
+		doom = {}, ramAt = 6, ram = nil, dome = 0, domeAt = S.DOME.first,
 		learn = if learn and not intro then table.clone(learn) else {}, learned = {}, lesson = nil, plans = {}, scout = math.floor(from / Track.CHUNK), mild = false,
 		drift = nil, drifts = 0, glide = false,
 		way = {}, taken = {}, near = {}, chunks = {},
@@ -277,7 +282,7 @@ function S.school(s: State, events: { Event })
 			S.teach(s, plan, events)
 		end
 	elseif l then
-		l.void = l.void or l.id ~= "giant" and s.d > l.from - 6 and (s.nitro > 0 or s.ghost > 0)
+		l.void = l.void or l.id ~= "giant" and s.d > l.from - 6 and (s.nitro > 0 or s.ghost > 0 or s.dome > 0)
 		if s.d > l.to + 14 and l.id ~= "giant" then
 			S.taught(s, events)
 		end
@@ -506,6 +511,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 
 	S.school(s, events)
 	S.beast(s, events)
+	S.shelter(s, dt, events)
 	S.pieces(s, dt, before, events)
 	S.chase(s, dt, events)
 	S.strike(s, dt, before, events)
@@ -546,6 +552,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 			s.lead = 0
 			s.caught, s.swap = true, nil
 			s.foe = nil
+			S.fold(s, events) -- хранителя купол не держит: он его сминает
 			S.clear(s, S.ROOM.caught)
 			table.insert(events, { kind = "caught" })
 			if s.giant then
@@ -656,7 +663,7 @@ function S.corner(s: State, input: Input, events: { Event })
 		w.ok = true
 		table.insert(events, { kind = "drift", value = w.side })
 	elseif not w.out and s.d > w.at + s.v * Fork.LATE then
-		if s.lane == w.side or s.nitro > 0 or s.ghost > 0 then
+		if s.lane == w.side or s.nitro > 0 or s.ghost > 0 or S.domed(s) then
 			w.ok, w.free = true, true
 		else
 			w.out = true
@@ -918,7 +925,7 @@ function S.strike(s: State, dt: number, before: number, events: { Event })
 			g.gap = math.min(g.gap, gap)
 			if gap < 0 and not g.hit then
 				g.hit = true
-				if s.nitro > 0 or s.ghost > 0 then
+				if s.nitro > 0 or s.ghost > 0 or S.domed(s) then
 					s.smashCount += 1
 					table.insert(events, { kind = "giant_smash", value = g.id })
 					if s.lesson and s.lesson.id == "giant" then
@@ -965,6 +972,100 @@ function S.strike(s: State, dt: number, before: number, events: { Event })
 	table.insert(events, { kind = "giant_end", value = if g.hit then 0 elseif near then 2 else 1 })
 end
 
+-- Стоит ли купол: пока встаёт, ещё не держит.
+function S.domed(s: State): boolean
+	return s.dome > 0 and s.dome <= S.DOME.time
+end
+-- Купол сложился раньше срока: сколько не достоял, на столько же раньше встанет следующий.
+function S.fold(s: State, events: { Event })
+	if s.dome > 0 then
+		s.domeAt -= S.DOME.wait * math.min(1, s.dome / S.DOME.time)
+		s.dome = 0
+		table.insert(events, { kind = "dome_off", value = 1 })
+	end
+end
+-- Препятствие рассыпалось о стенку купола.
+local function crumble(s: State, item: Track.Item, events: { Event })
+	s.taken[item.id] = true
+	s.smashCount += 1
+	s.coins += Zones.list[item.zone].coin * S.DOME.coins
+	table.insert(events, { kind = "dome_hit", item = item })
+end
+-- Что рассыпается о стенку. Дыры в дороге (thin, pit), лоза и грязь под куполом просто не цепляют.
+local SHELL = { block = true, log = true, bar = true, roller = true, swing = true, pulse = true, drop = true, ball = true, fall = true, column = true, wheel = true, flame = true }
+-- Заденут ли сани это препятствие, если через wait секунд будут у него на полосе x.
+local function lies(s: State, item: Track.Item, x: number, wait: number): boolean
+	local t = s.t + wait
+	if s.taken[item.id] or not SHELL[item.kind] or item.kind == "pulse" and not S.pulseOn(item, t) then
+		return false
+	end
+	local live = Pieces.LIVE[item.kind] and item.cue ~= nil
+	return math.abs(S.itemX(item, t) - x) < (if live then Pieces.size(item, t) else item.r) + SLED - 1
+end
+function S.shelter(s: State, dt: number, events: { Event })
+	if not s.stats.dome or s.race or s.intro then
+		return
+	end
+	if s.dome > 0 then
+		s.dome -= dt
+		if s.dome <= 0 then
+			s.dome = 0
+			table.insert(events, { kind = "dome_off", value = 0 })
+		elseif s.fly or s.swap or Hills.flying(s.d) or s.ask and s.ask.what == Ask.WOE and s.d > s.ask.out then
+			S.fold(s, events) -- на дороге с вопросом сани вязнут сами, купол там ни при чём; меняясь местами, люди перелетают друг через друга
+		elseif S.domed(s) then
+			local function wall(item: Track.Item)
+				local d = Pieces.d(item, s.t)
+				if d > s.d - 4 and d < s.d + S.DOME.reach and s.y < item.h + 2 and lies(s, item, s.x, 0) then
+					crumble(s, item, events)
+				end
+			end
+			for index = math.max(0, (s.d - 4) // Track.CHUNK), (s.d + S.DOME.reach) // Track.CHUNK do
+				for _, item in S.chunk(s, index) do
+					if not Pieces.LIVE[item.kind] then
+						wall(item)
+					end
+				end
+			end
+			for _, item in s.live do
+				wall(item)
+			end
+			local rock = s.foe and s.foe.rock
+			if rock then
+				wall(rock)
+			end
+		end
+		return
+	end
+	-- Раскрывается, только когда есть от чего закрыть и ничто другое сани уже не несёт.
+	local far = s.v * S.DOME.see[2]
+	if s.t < s.domeAt or s.nitro > S.DOME.see[1] or s.ghost > S.DOME.see[1] or s.lesson or s.egg3 or s.swap or s.fly or s.stop and s.d > s.stop - 2 * far
+		or Hills.at(s.d) or Hills.at(s.d + 2 * far) or s.ask and s.d > s.ask.veil then
+		return
+	end
+	local plan = s.plans[1]
+	local found: Track.Item? = nil
+	for index = s.d // Track.CHUNK, (s.d + 2 * far) // Track.CHUNK do
+		for _, item in S.chunk(s, index) do
+			if item.kind == "ramp" and item.d > s.d and not s.taken[item.id] then
+				if item.d < s.d + 2 * far then
+					return -- сейчас взлетим: купол ставится на дороге
+				end
+			elseif not found and not (plan and item.d > plan.from - 8) then
+				local wait = (Pieces.d(item, s.t) - s.d) / math.max(s.v, 20)
+				if wait > S.DOME.see[1] and wait < S.DOME.see[2] and lies(s, item, S.goal(s), wait) then
+					found = item
+				end
+			end
+		end
+	end
+	if found then
+		s.dome, s.domeAt = S.DOME.time + S.DOME.rise, s.t + S.DOME.wait
+		s.boost = math.max(s.boost, S.DOME.boost)
+		table.insert(events, { kind = "dome", item = found })
+	end
+end
+
 -- Зверь из набора сносит препятствие впереди: для саней и счёта его больше нет, на экране оно разлетится, когда зверь до него добежит.
 function S.beast(s: State, events: { Event })
 	local stats = s.stats
@@ -981,7 +1082,7 @@ function S.beast(s: State, events: { Event })
 		table.insert(events, { kind = "ram_push" })
 	end
 	local roll = stats.hoop and s.nitro > 0
-	local ready = stats.ram and s.t >= s.ramAt
+	local ready = stats.ram and s.t >= s.ramAt and s.dome <= 0 -- под куполом бык силы бережёт
 	if s.lesson or s.caught or not (roll or ready) then
 		return
 	end
@@ -1015,6 +1116,8 @@ function S.hit(s: State, item: Track.Item, events: { Event })
 			s.coins += Zones.list[item.zone].coin * S.RAM.coins
 		end
 		table.insert(events, { kind = "smash", item = item })
+	elseif S.domed(s) then
+		crumble(s, item, events)
 	elseif spare(s, item.d) then
 		table.insert(events, { kind = "soft", item = item })
 	elseif s.shields > 0 then
@@ -1050,7 +1153,7 @@ function S.pieces(s: State, dt: number, before: number, events: { Event })
 		local over = d + 4 > before and d - 4 < s.d
 		local dx = math.abs(Pieces.x(item, s.t) - s.x)
 		if item.kind == "thin" then
-			if s.d > d and s.d < d + long and dx < item.r and s.y <= 0 and s.nitro <= 0 and s.ghost <= 0 then
+			if s.d > d and s.d < d + long and dx < item.r and s.y <= 0 and s.nitro <= 0 and s.ghost <= 0 and not S.domed(s) then
 				local on = item.on or 0
 				item.on = on + dt
 				if on < S.THIN[1] and on + dt >= S.THIN[1] then
@@ -1061,7 +1164,7 @@ function S.pieces(s: State, dt: number, before: number, events: { Event })
 			end
 		elseif item.kind == "pit" then
 			-- Песок тянет к середине один раз, на подъезде. В самой воронке сани вязнут.
-			if s.d > d - (item.move :: number) and s.d < d and not item.on and s.nitro <= 0 and s.ghost <= 0 then
+			if s.d > d - (item.move :: number) and s.d < d and not item.on and s.nitro <= 0 and s.ghost <= 0 and not S.domed(s) then
 				if not s.air then
 					item.on = 1
 					if s.lane ~= 0 then
@@ -1131,7 +1234,7 @@ function S.touch(s: State, item: Track.Item, before: number, events: { Event })
 			table.insert(events, { kind = if what == "rage" then "rage" else what .. "_up", item = item })
 		end
 	elseif item.kind == "mud" then
-		if item.d + 8 > before and item.d - 8 < s.d and dx < item.r and s.y < item.h and s.nitro <= 0 then
+		if item.d + 8 > before and item.d - 8 < s.d and dx < item.r and s.y < item.h and s.nitro <= 0 and not S.domed(s) then
 			if s.mud <= 0 then
 				table.insert(events, { kind = "mud", item = item })
 			end
@@ -1181,7 +1284,7 @@ function S.touch(s: State, item: Track.Item, before: number, events: { Event })
 				table.insert(events, { kind = "shatter", item = item })
 			end
 		elseif item.kind == "vine" then
-			if dx < item.r and s.y < item.h and s.nitro <= 0 and s.ghost <= 0 then
+			if dx < item.r and s.y < item.h and s.nitro <= 0 and s.ghost <= 0 and not S.domed(s) then
 				s.taken[item.id] = true
 				s.vine, s.mild = Pieces.VINE, spare(s, item.d)
 				table.insert(events, { kind = "vine", item = item })

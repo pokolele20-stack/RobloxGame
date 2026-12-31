@@ -2,8 +2,9 @@
 Нужны out/models/*.skin.json. На спину грузят только тех, у кого она ровная."""
 import json, pathlib, re, numpy as np
 root = pathlib.Path(__file__).resolve().parents[2]
-BACK = {'snow_markhor', 'storm_wolf', 'night_panther', 'sun_lion', 'frost_mammoth', 'lava_babirusa', 'candy_baku', 'dune_ammit', 'spirit_stag', 'shatter_bull', 'celestial_qilin', 'grove_tortoise'}
+BACK = {'snow_markhor', 'storm_wolf', 'night_panther', 'sun_lion', 'frost_mammoth', 'lava_babirusa', 'candy_baku', 'dune_ammit', 'spirit_stag', 'shatter_bull', 'prism_ceratops', 'celestial_qilin', 'grove_tortoise'}
 names = [n for n in re.findall(r'^\t(\w+) = \{', (root / 'src/shared/Ground.luau').read_text(), re.M) if not n.startswith(('giant_', 'big_bo', 'yeti_king'))]
+names = [n for n in names if (root / f'out/models/{n}.skin.json').exists()]
 num = lambda v: f'{v:.2f}'.rstrip('0').rstrip('.').replace('-0', '0') if abs(v) < .005 else f'{v:.2f}'.rstrip('0').rstrip('.')
 out = ['--!strict', '-- Собрано tools/sculpt/carry.py, руками не править: кость головы, конец морды и пасть от неё, спина от своей кости.', 'return {']
 for n in names:

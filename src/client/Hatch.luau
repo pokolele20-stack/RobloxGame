@@ -34,7 +34,7 @@ local MODELS = ReplicatedStorage:WaitForChild("Models")
 local Hatch = {}
 local STAGE = CFrame.new(0, 2000, 4000) * CFrame.Angles(0, math.pi, 0) -- -Z сцены смотрит на солнце: там стоит камера
 local REACH = { 7.5, 9.5, 12.5, 16, 21 } -- рост зверя на сцене по редкости
-local THEME: { [string]: number } = { storm_wolf = 2, phoenix = 6, shatter_bull = 6, hoop_cobra = 4, yeti_king = 1, celestial_qilin = 5, void_tarasque = 8 } -- мир зверей не из обычных яиц
+local THEME: { [string]: number } = { storm_wolf = 2, phoenix = 6, shatter_bull = 6, hoop_cobra = 4, prism_ceratops = 3, yeti_king = 1, celestial_qilin = 5, void_tarasque = 8 } -- мир зверей не из обычных яиц
 local Framing = require(script.Parent.HatchFraming)
 local HERO = HatchCam.HERO
 local HIDE = CFrame.new(0, -500, 0)
@@ -398,6 +398,7 @@ local function build(r: any): any
 	e.folder = Instance.new("Folder")
 	e.folder.Name = "Hatch"
 	e.props = e.folder
+	e.stage = STAGE -- где помост в мире: частям, которые двигает не e:put
 	e.relic = Relic.new(rig, { root = e.folder, burst = Fx.burst }) -- звери наборов: черепки, капюшон и колесо
 	local dark = zone.edge:Lerp(zone.sky, 0.4):Lerp(BLACK, 0.74)
 	e.dark = dark

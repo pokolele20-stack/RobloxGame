@@ -1,0 +1,63 @@
+{
+ "id": "kit_dome",
+ "kit": true,
+ "look": "kit_snow",
+ "assetId": 120269279151390,
+ "mark": "15193e5ba72a",
+ "slots": {
+  "Snow": "#F6FAFF",
+  "SnowB": "#B3D4F6",
+  "SnowD": "#7FA9E0",
+  "Fir": "#23877F",
+  "FirD": "#12525C",
+  "FirL": "#49B79A",
+  "Bark": "#7A4B36",
+  "BarkD": "#4E2F2E",
+  "Pale": "#BCEBFF",
+  "Ice": "#58BFF6",
+  "Ice2": "#2B83E0",
+  "IceD": "#2450B4",
+  "Rock": "#56688F",
+  "RockD": "#38456F",
+  "Red": "#EE3B4C",
+  "Red2": "#AE2145",
+  "Gold": "#FFC23A",
+  "Fish": "#FF7F2E",
+  "Fish2": "#D94A22",
+  "Coal": "#2B2E48",
+  "Glow": "#8FF6FF",
+  "GlowWarm": "#FFD767"
+ },
+ "props": {
+  "dome_rib": {
+   "size": [
+    20.4,
+    10.2,
+    1.65
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 138
+  },
+  "dome_pane": {
+   "size": [
+    19.44,
+    9.72,
+    4.33
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 104
+  }
+ }
+}

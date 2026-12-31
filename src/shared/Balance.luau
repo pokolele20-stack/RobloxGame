@@ -202,7 +202,7 @@ end
 
 -- Параметры саней в заезде.
 -- force: сила хода, cruise: та же сила на экране.
-export type RunStats = { speed: number, force: number, cruise: number, shields: number, magnet: number, nitro: number, basket: number, coins: number, ram: number?, hoop: number? }
+export type RunStats = { speed: number, force: number, cruise: number, shields: number, magnet: number, nitro: number, basket: number, coins: number, ram: number?, hoop: number?, dome: number? }
 function B.runStats(speed: number, up: { [string]: number }, ride: Sled): RunStats
 	local force = B.force(speed, up.runners or 0) * (1 + ride.speed)
 	return {

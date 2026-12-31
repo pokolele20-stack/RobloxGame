@@ -28,6 +28,7 @@ return {
 	nebula_quetzal = { head = "Head", face = { -0.71, -4.2 }, bite = { -0.47, -3.75 }, front = { 7.29, 5.48 } },
 	night_panther = { head = "Head", face = { -0.21, -2.5 }, bite = { -0.83, -2.07 }, front = { 6.49, 6 }, back = { 2.08, -0.77 } },
 	phoenix = { head = "Head", face = { 0.31, -2.3 }, bite = { -0.22, -1.95 }, front = { 9.61, 4.2 } },
+	prism_ceratops = { head = "Head", face = { -2.72, -7.4 }, bite = { -1.53, -6.77 }, front = { 11.68, 13.8 }, back = { 4.58, -0.58 } },
 	prism_mantis = { head = "Head", face = { 0.08, -1.61 }, bite = { 0.08, -1.61 }, front = { 4.26, 3.7 } },
 	sand_moloch = { head = "Head", face = { -0.19, -1.52 }, bite = { -0.44, -1.52 }, front = { 2.75, 3.73 } },
 	shatter_bull = { head = "Head", face = { -1.12, -5.49 }, bite = { -1.12, -5.49 }, front = { 12.08, 13.06 }, back = { 4.69, -0.48 } },

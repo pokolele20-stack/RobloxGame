@@ -1,6 +1,8 @@
 -- Сколько дороги закрывает один зверь: сотни номер зверя, десятки 0 вожаком и 1 вторым рядом, единицы 0 камера каюра и 1 камера пассажира, когда он целится вперёд.
 -- Считает tools/promo/trailer/check.js (over), рядом кадры с той же записи.
-local WHO = { [0] = "shatter_bull", "hoop_cobra", "inferno_dragon", "celestial_qilin", "phoenix", "astral_leviathan", "void_tarasque", "frost_mammoth" }
+local WHO = { [0] = "shatter_bull", "hoop_cobra", "inferno_dragon", "celestial_qilin", "phoenix", "astral_leviathan", "void_tarasque", "frost_mammoth", "prism_ceratops" }
+local DOME = ARG // 1000 == 1 -- тысячи: 1 сани под куполом
+ARG %= 1000
 for id, name in { shatter_bull = "Shatter Bull", hoop_cobra = "Hoop Cobra" } do
 	PetData.pets[id] = { id = id, zone = 0, rarity = 4, power = 60, size = 16, en = name, ru = name, bond = true, paid = true }
 end
@@ -52,6 +54,7 @@ local function go(sec, name)
 	for i = 1, math.floor(sec * FPS) do
 		AIM = X[math.floor(i / sec / FPS * 2.99) + 1]
 		s.lead, s.ghost, s.v = 90, 9, 105
+		if DOME then s.dome = math.max(0, 4.45 - i / FPS % 5) end
 		press = { steer = math.clamp((AIM - s.x) * 0.3 - s.vx * 0.03, -1, 1) }
 		frame(1 / FPS)
 		if i % 5 == 0 then snap() end

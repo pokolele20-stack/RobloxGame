@@ -53,7 +53,7 @@ def module():
     rows = []
     for f in sorted((root / 'assets/models').glob('*.json')):
         d = json.loads(f.read_text())
-        if 'low' in d: rows.append(f"\t{d['id']} = {lua({'feet': d['feet'], 'low': d['low'], 'wing': d['wing']})},")
+        if 'low' in d and d.get('assetId'): rows.append(f"\t{d['id']} = {lua({'feet': d['feet'], 'low': d['low'], 'wing': d['wing']})},")
     (root / 'src/shared/Ground.luau').write_text('--!strict\n-- Собрано tools/sculpt/feet.py: ступни, крайние точки низких костей и пределы взмаха крыльев каждого зверя.\nlocal Ground: { [string]: { feet: { [string]: { number } }, low: { [string]: { { number } } }, wing: { [string]: { number } } } } = {\n' + '\n'.join(rows) + '\n}\n\nreturn Ground\n'); return len(rows)
 
 if __name__ == '__main__':

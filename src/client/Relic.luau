@@ -421,7 +421,80 @@ function Bull.after(self: any, dt: number, at: CFrame, v: number)
 end
 
 ---------------------------------------------------------------------------
-local KIND: { [string]: any } = { hoop_cobra = Cobra, shatter_bull = Bull }
+-- Трицератопс-купол
+---------------------------------------------------------------------------
+-- Воротник из тринадцати лучей. В упряжке он лежит на спине плащом и дышит, на замахе вскидывается волной от темени к щекам и стоит, пока стоит купол.
+local Prism: any = { HIT = 0.16, LONG = 0.9, FRONT = 0 }
+local RAYS: { { any } } = { { "FrillA", 0, 0 } }
+for i, k in { "B", "C", "D", "E", "F", "G" } do
+	for _, s in SIDES do
+		table.insert(RAYS, { "Frill" .. k .. s[1], rad(20 * i), s[2] })
+	end
+end
+local LAID = 1.02 -- на сколько верхний луч лежит назад в упряжке, боковые меньше: ниже плечи
+
+function Prism.make(self: any)
+	self.up, self.upV = 0, 0 -- насколько воротник раскрыт, на пружине
+end
+
+function Prism.before(self: any, dt: number, v: number)
+	local t, go, e = self.t, self.go, self.extra
+	table.clear(e)
+	local held = self.held or 0 -- купол стоит; в окне набора и на сцене ставит сама сцена
+	local rest = if self.stage then 1 - (self.shut or 0) else 0
+	local wind = if go then hill(go, 0, 0.1, 0.12, 0.2) else 0 -- замах: воротник прижат до конца, голова вниз
+	local want = if go and go < 0.13 then 0 elseif held > 0 then 1 else rest
+	local n = max(1, math.ceil(dt * 120))
+	for _ = 1, n do
+		self.upV += ((want - self.up) * 420 - self.upV * 17) * dt / n
+		self.up += self.upV * dt / n
+	end
+	local up = self.up
+	local toss = if go and go > 0.13 then ring(go - 0.13, 9, 5) else 0 -- вскинул голову и вернул
+	local shake = (self.rattle or 0) + (if held > 0 and held < Sim.DOME.warn then 0.7 else 0)
+	for _, ray in RAYS do
+		local phi, s = ray[2], ray[3]
+		local late = phi / rad(120)
+		local lie = LAID * (1 - 0.62 * late)
+		-- Волна от темени к щекам: ближние к темени лучи встают первыми.
+		local open = clamp(up * (1 + 0.35 * late) - 0.35 * late * (1 - clamp(up, 0, 1)), -0.15, 1.25)
+		local a = lie * (1 - open) + 0.3 * wind * (1 - late)
+			+ 0.035 * (1 - 0.5 * open) * sin(t * 2.1 - late * 2.2) -- дышит
+			+ 0.05 * (self.flare or 0) * sin(t * 9 - late * 4) - 0.14 * (self.flare or 0)
+			+ 0.07 * shake * sin(t * 47 + late * 9 + s) - 0.12 * (self.nod or 0)
+			+ (if self.stage then 0 else 0.02 * clamp(v / 100, 0, 1) * sin(t * 15 - late * 5)) -- ветер треплет края
+		-- Поворот вокруг касательной к воротнику, разложенный на углы позы.
+		local ax, ay = cos(phi), -sin(phi) * s
+		local sn, cs = sin(a), cos(a)
+		e[ray[1]] = { math.asin(clamp(sn * ax, -1, 1)), math.atan2(sn * ay, cs), math.atan2((1 - cs) * ax * ay, (1 - cs) * ay * ay + cs) }
+	end
+	-- Голова: клюнула на замахе, вскинулась на раскрытии и упрямо опущена, пока держит.
+	local brace = clamp(up, 0, 1) * (if self.stage then 0 else 1)
+	local nod = self.nod or 0 -- картинка в магазине: голова опущена, веер смотрит на игрока
+	e.Neck = { -0.3 * wind + 0.34 * toss - 0.06 * brace - 0.2 * nod, 0, 0 }
+	e.Head = { -0.34 * wind + 0.42 * toss + 0.1 * brace - 0.14 * nod, 0.12 * nod + 0.02 * shake * sin(t * 40), 0 }
+	e.Jaw = { -0.4 * (if go then hill(go, 0.13, 0.22, 0.45, 0.7) else 0), 0, 0 }
+	local rear = self.rear or 0
+	if rear > 0 then -- окно набора: привстал перед ударом
+		for _, s in SIDES do
+			e["LegF" .. s[1] .. "1"] = { 0.85 * rear * (if s[2] > 0 then 1 else 0.8), 0, 0 }
+			e["LegF" .. s[1] .. "2"] = { -1.3 * rear, 0, 0 }
+			e["LegB" .. s[1] .. "1"] = { -0.4 * rear, 0, 0 }
+		end
+	end
+	self.push = if go then 1.6 * hill(go, 0.12, 0.24, 0.4, 0.85) - 1.2 * wind else 0
+	self.lift = 0
+end
+
+function Prism.after(self: any, dt: number, at: CFrame, v: number)
+	if self.go and self.go >= Prism.HIT and not self.broke then
+		self.broke = true
+		self.burst(self:crown(), 16, { color = Color3.fromHex("FFD21F"), color2 = Color3.fromHex("2F86FF"), size = 1.4, life = 0.4, speed = 34, spread = 180, glow = 1 })
+	end
+end
+
+---------------------------------------------------------------------------
+local KIND: { [string]: any } = { hoop_cobra = Cobra, shatter_bull = Bull, prism_ceratops = Prism }
 
 -- stage: окно набора. root: куда класть части, burst: чем рисовать искры.
 function Relic.new(rig: Rig.Rig, stage: { root: Instance, burst: (CFrame, number, any) -> () }?): Relic?
@@ -444,6 +517,12 @@ function Relic.move(self: any, p: BasePart, at: CFrame)
 	end
 end
 
+-- Середина раскрытого воротника, лицом вперёд: отсюда слетает купол.
+function Relic.crown(self: any): CFrame
+	local rig = self.rig
+	return CF((rig:node("FrillA") :: CFrame).Position) * rig.root.Rotation
+end
+
 -- Главный миг. Бык: удар о преграду через HIT секунд. Кобра: long секунд катится колесом.
 function Relic.act(self: any, long: number?)
 	self.go, self.broke, self.rate = 0, nil, 1
@@ -454,6 +533,13 @@ end
 -- Сводит зверя с тем, что решил Sim.beast: бык успевает разбежаться к приговорённому препятствию, кобра сворачивается на весь рывок.
 -- ahead, x: где зверь на трассе. Отдаёт, где ему бежать поперёк дороги. smash: препятствие разлетелось.
 function Relic.road(self: any, s: Sim.State, ahead: number, x: number, smash: (any) -> ()): number
+	if self.kind == Prism then
+		if s.dome > 0 and (self.held or 0) <= 0 then
+			self:act()
+		end
+		self.held = s.dome
+		return x
+	end
 	local front = ahead + self.rig.size.Z * 0.35 + self.kind.FRONT
 	if next(s.doom) == nil then
 		table.clear(self.done)
