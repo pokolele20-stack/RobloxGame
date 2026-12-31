@@ -9,7 +9,8 @@ local L = mod("L10n") L.ru = ru
 if small then env.view = Vector2.new(844, 390) end
 if table.find(arg, "pad") then env.view = Vector2.new(1024, 768) end
 if table.find(arg, "se") then small, env.view = true, Vector2.new(667, 375) end -- самый узкий телефон
-Hud.init() Windows.init() Camp.build()
+if string.sub("--ARG", 1, 4) == "post" then WS:SetAttribute("Post", true) WS:SetAttribute("PostLeft", if table.find(arg, "late") then 0 else 83) end
+Hud.init() Windows.init() if WS:GetAttribute("Post") then mod("PostView").init() end Camp.build()
 local now = os.time()
 local pets, t = team({ "frost_mammoth:normal:3000:celestial", "crystal_dragon:gold:1200:eternal", "sun_lion:normal:600:apocalyptic", "moss_shoebill:ice:300:mythic", "prism_mantis:normal:80:shadow", "frost_jerboa:rainbow:40:lucky", "leaf_pangolin:normal:40:cosmic", "candy_baku:normal:20:haunted", "crystal_nautilus:normal:20", "storm_wolf:normal:400" })
 if string.sub(what, 1, 4) == "drop" then for i = 1, 60 do pets["z" .. i] = { s = PetData.order[i * i % 19 + 1], m = if i % 9 == 0 then "gold" elseif i % 5 == 0 then "ice" else "normal", x = i * 3 } end end
@@ -29,6 +30,11 @@ for i, n in { "NordicFox", "Pavel_2014", "sledqueen", "Игрок", "Mika", "Tun
 local Products = require(Shared.Products)
 Hud.price = function(key, label) label.Text = utf8.char(0xE002) .. (Products.passes[key] or Products.products[key]).price end -- цены магазина в облаке не спросить
 -- Соседи по серверу для списка справа.
+if what == "post" then -- few начало, full собрал, late кончились, got получил
+	local n = if table.find(arg, "few") then { 2, 0 } elseif table.find(arg, "full") or table.find(arg, "got") or table.find(arg, "late") then { 3, 3, 3, 3, 3 } else { 3, 3, 2, 1 }
+	local list = {} for i, k in n do if k > 0 then table.insert(list, { id = 100 + i, n = k }) end end
+	State.data.post = { list = list, full = #n == 5, got = if table.find(arg, "got") then 1 else 0, no = if table.find(arg, "got") then 17 elseif table.find(arg, "late") then -1 else 0 }
+end
 me.FindFirstChild = me.FindFirstChild or function() return nil end
 for i, n in { "NordicFox", "Pavel_2014", "sledqueen", "Tundra88", "Olaf", "Mika_the_Fox99" } do
 	local at = { Speed = 10 ^ (i + 2.3), Best = ({ 900, 3400, 7200, 11800, 16000, 26000 })[i], Admin = i == 5 or nil }
@@ -40,8 +46,19 @@ for _ = 1, 30 do frame(1 / 30, true) end
 WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 16, 178), Vector3.new(-66, 5, 138))
 local EXTRA = { oddsyeti = { "shop", function() Windows.gamble("YetiEvent") end }, oddstrack = { "tracks", function() Windows.gamble("TrackReroll") end }, oddsegg = { "trade", function() Windows.gamble("egg", 1) end }, egg = { "nests", function() Windows.deal(4) end }, sled = { "garage", function() Windows.tell("sled_husky") end },
 	drop = { "pets", function() click("Bulk") click(L.name(PetData.RARITY[2])) end }, dropsure = { "pets", function() click("Bulk") click(L.name(PetData.RARITY[2])) click(10) click(14) click("Drop") end } }
-local tail = (if ru then "_ru" else "") .. (if small then (if table.find(arg, "se") then "_se" else "_phone") else "") .. (if table.find(arg, "low") then "_low" elseif table.find(arg, "got") then "_got" elseif table.find(arg, "pad") then "_pad" elseif table.find(arg, "packs") then "_" .. arg[#arg] elseif table.find(arg, "new") then "_" .. arg[#arg] else "")
+local tail = (if ru then "_ru" else "") .. (if small then (if table.find(arg, "se") then "_se" else "_phone") else "") .. (if table.find(arg, "low") then "_low" elseif table.find(arg, "got") then "_got" elseif table.find(arg, "pad") then "_pad" elseif table.find(arg, "packs") then "_" .. arg[#arg] elseif table.find(arg, "new") or table.find(arg, "late") or table.find(arg, "full") or table.find(arg, "few") then "_" .. arg[#arg] else "")
 if table.find(arg, "mate") then Hud.mate = function() return "one", env.players[2] end end Hud.friends() State.data.boosts.speed = os.time() + 740 Hud.campUpdate(1 / 30)
+if what == "postcamp" then -- морж глазами игрока: у места появления и у круга
+	local P, cam = mod("Place"), WS.CurrentCamera
+	local function look(a, b, name) cam.CFrame, cam.FieldOfView = CFrame.lookAt(a, b), 70 for _ = 1, 150 do frame(1 / 30, true) P.update(1 / 30) P.pose(1 / 30) end Rig.flush() drawSigns() shot("ui_postcamp_" .. name .. tail) signs:ClearAllChildren() end
+	local spawn = State.campSpawn()
+	print("место появления", spawn)
+	look((spawn * CFrame.new(0, 7, 12)).Position, (spawn * CFrame.new(0, 2, -10)).Position, "spawn")
+	local X = require(Shared.Post).AT
+	root.CFrame = X * CFrame.new(5, 0, -40)
+	look(X * Vector3.new(9, 10, -54), X * Vector3.new(-3, 8.5, 0), "near")
+	return done()
+end
 if what == "goal" then Hud.follow() shot("ui_goal" .. tail) return done() end
 if what == "" or what == "camp" or what == "0" then shot("ui_camp" .. tail) return done() end
 for _, w in if what == "all" then { "pets", "nests", "index", "garage", "upgrades", "rebirth", "tracks", "trade", "top", "m_today", "shop", "potions", "settings", "egg", "sled" } else { if what == "nests3" then "nests" else what } do

@@ -17,6 +17,10 @@ Man.LET = 3.2 -- морж отпустил
 Man.BAG, Man.OUT = 6.5, 7.05 -- яйцо пошло вверх, ушло в сумку
 local HOLD = V3(0, 2.6, -2.3) -- где морж ставит его в руки
 Man.HOLD = HOLD
+-- Морж опускает яйцо на вытянутые руки, гость притягивает его к себе: иначе большое яйцо прошло бы ему сквозь лицо.
+function Man.near(t: number): Vector3
+	return HOLD - V3(0, 0, 0.95) * (1 - ease((t - 2.4) / (Man.LET - 2.4)))
+end
 
 local function hill(t: number, a: number, b: number, c: number, d: number): number
 	return ease((t - a) / (b - a)) * (1 - ease((t - c) / (d - c)))
@@ -65,8 +69,8 @@ function Man.take(start: CFrame, t: number, k: number, face: Vector3, egg: CFram
 	local close = 1 - ease((t - 7.05) / 0.45)
 	local s: any = of({
 		hip = V3(0.1 * sin((t - 3.4) * 5.2) * hill(t, 3.4, 3.7, 4.1, 4.8), 0.06 * reach - down + shake, 0.26 * load),
-		lean = V3(0.14 * reach + 0.34 * hill(t, 3.2, 3.36, 3.44, 3.75) - 0.2 * ease((t - 3.6) / 0.5) * load, 0, 0.05 * sin((t - 3.4) * 5.2) * hill(t, 3.4, 3.7, 4.1, 4.8)),
-		back = V3(0.12 * reach + 0.2 * hill(t, 3.2, 3.38, 3.5, 3.9) - 0.12 * ease((t - 3.7) / 0.5) * load - 0.12 * free, 0, 0),
+		lean = V3(0.14 * reach + 0.2 * hill(t, 3.2, 3.36, 3.44, 3.75) - 0.2 * ease((t - 3.6) / 0.5) * load, 0, 0.05 * sin((t - 3.4) * 5.2) * hill(t, 3.4, 3.7, 4.1, 4.8)),
+		back = V3(0.12 * reach + 0.06 * hill(t, 3.2, 3.38, 3.5, 3.9) - 0.12 * ease((t - 3.7) / 0.5) * load - 0.12 * free, 0, 0),
 		look = V3(0, 0.15 * reach, 0),
 		lf = V3(wide, 0.36 * sin(pi * clamp((t - L0) / (L1 - L0), 0, 1)), lz * close / k), rf = V3(wide, 0.36 * sin(pi * clamp((t - R0) / (R1 - R0), 0, 1)), rz * close / k),
 		lt = V3(0.32 * (wide - 0.5) / 0.34, 0.12 * reach, 0), rt = V3(0.32 * (wide - 0.5) / 0.34, 0.12 * reach, 0),

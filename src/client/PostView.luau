@@ -173,7 +173,7 @@ local function build(folder: Folder, todo: { () -> () })
 		egg(Rules.EGG)
 		local a = Make.anchor(FLOOR * CF(0, 7, -10), folder)
 		a.Name = "Glow"
-		light = Ui.new("PointLight", { Color = Color3.fromHex("C9A8FF"), Range = 22, Brightness = 1.2, Shadows = false, Enabled = false }, a)
+		light = Ui.new("PointLight", { Color = Color3.fromHex("E2D2FF"), Range = 18, Brightness = 0.8, Shadows = false, Enabled = false }, a)
 		spark = Make.emitter(a, { color = Color3.fromHex("FFB4F4"), color2 = Color3.fromHex("9BF6FF"), size = 0.55, life = 1.6, speed = 2.4, rate = 5, spread = 180, gravity = -1.2 })
 		;(spark :: ParticleEmitter).Enabled = false
 		tag = (Ui.new :: any)("BillboardGui", { Size = UDim2.fromScale(7, 2.6), LightInfluence = 0, MaxDistance = 140, Enabled = false }, a)
@@ -210,15 +210,28 @@ local function pose(one: Place.One, m: Place.Mark, t: number, _: number): (CFram
 		shine((out.at * CF(0, 7.2, -2.4)).Position, 22)
 		hear("buy", 1, 0.8)
 		if one.player == Env.player then
-			Hud.toast(if m.a > 0 then L.t("post_mine", m.a) else L.t("post_late_mine"), nil, if m.a > 0 then C.violet else C.blue)
+			Hud.toast(if m.a > 0 then L.t("post_mine", m.a, Rules.EGGS) else L.t("post_late_mine"), nil, if m.a > 0 then C.violet else C.blue)
 		end
 	end
 	return out.at, out.s, out.o, out.name, out.soft
 end
 local POS = { { 0, V3(21, 9, -35) }, { 2.3, V3(17, 6.6, -32) }, { 3.3, V3(12.5, 4.4, -31.5) }, { 4.3, V3(13, 4.4, -34) }, { 5.2, V3(14.5, 3.9, -38) }, { 6.4, V3(9.5, 4.6, -36.5) }, { 7.6, V3(8, 5.6, -36) } }
 local SEE = { { 0, V3(0, 10.5, -7) }, { 2.3, V3(0, 7.2, -13.5) }, { 3.3, V3(0, 3.9, -17.6) }, { 4.3, V3(0, 5.8, -16.5) }, { 5.2, V3(0, 10.4, -10) }, { 6.4, V3(0, 5, -19.5) }, { 7.6, V3(0, 5.2, -20) } }
-local function view(_: Place.One, _: Place.Mark, t: number): (CFrame?, number)
-	return CFrame.lookAt(AT * (Stance.at(POS, t) :: Vector3), AT * (Stance.at(SEE, t) :: Vector3)), 50
+-- Камера встаёт с той стороны, где меньше чужих спин.
+local function view(one: Place.One, _: Place.Mark, t: number): (CFrame?, number)
+	if not one.gap.side then
+		local right = 0
+		for _, player in Env.players() do
+			local root = player ~= one.player and player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local at = root and AT:PointToObjectSpace(root.Position)
+			if at and math.abs(at.X) < 26 and at.Z < -12 and at.Z > -48 then
+				right += if at.X > 1 then 1 elseif at.X < -1 then -1 else 0
+			end
+		end
+		one.gap.side = V3(if right > 0 then -1 else 1, 1, 1)
+	end
+	local side = one.gap.side :: Vector3
+	return CFrame.lookAt(AT * ((Stance.at(POS, t) :: Vector3) * side), AT * ((Stance.at(SEE, t) :: Vector3) * side)), 50
 end
 
 ---------------------------------------------------------------------------
@@ -332,10 +345,12 @@ local function step(dt: number, now: number)
 		Postman.play(p, "give")
 		p.u = clamp(now - m.at, 0, Postman.GIVE.done)
 		p.holds = true
-		p.give = FLOOR:PointToObjectSpace((Rules.SPOT * CF(Man.HOLD)).Position) / p.k
 		if mound[1] then
 			SAID.rise()
 		end
+	end
+	if m then
+		p.give = FLOOR:PointToObjectSpace(Rules.SPOT * Man.near(now - m.at)) / p.k
 	end
 	if giving and not m then
 		giving, fetch = nil, true
@@ -489,7 +504,7 @@ local function window(b: Frame, data: any)
 	end
 	local count = left() or Rules.EGGS
 	local none = count <= 0
-	local what = if post.got == 1 then L.t("post_mine", post.no)
+	local what = if post.got == 1 then L.t("post_mine", post.no, Rules.EGGS)
 		elseif post.got == 2 then L.t("post_late_mine")
 		elseif post.full then L.t(if post.no < 0 then "post_full_late" else "post_full")
 		elseif #post.list < many then L.t("post_how", many)

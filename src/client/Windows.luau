@@ -1881,10 +1881,10 @@ local function build(name: string)
 	if big then
 		w, h, zoom, down = Ui.room()
 	elseif small then
-		w, h, zoom = small.X, small.Y, math.min(1.6, Ui.fill(small.X, small.Y + 24))
+		w, h, zoom = small.X, small.Y, math.min(1.6, Ui.fill(small.X, small.Y + 58))
 	end
 	W, H = w - (if big then 44 else 56), h - (if big then 110 else 122)
-	local f = Ui.sheet(layer, if big or small and Ui.phone() then UDim2.new(0.5, 0, 0.5, down) else UDim2.new(0.5, if small then 0 else 88, 0.5, 26), UDim2.fromOffset(w, h), sign.color, sign.body, zoom)
+	local f = Ui.sheet(layer, if big or small and Ui.phone() then UDim2.new(0.5, 0, 0.5, if small then 14 else down) else UDim2.new(0.5, if small then 0 else 88, 0.5, 26), UDim2.fromOffset(w, h), sign.color, sign.body, zoom)
 	local px = if big then 108 else 144
 	if TAB[name] then
 		Ui.sticker(f, TAB[name], UDim2.fromOffset(if big then 58 else 70, if big then 38 else 24), UDim2.fromOffset(px, px)).Rotation = -6
