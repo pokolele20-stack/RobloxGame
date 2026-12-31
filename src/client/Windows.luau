@@ -126,6 +126,7 @@ local function grid(list: ScrollingFrame, wide: number, high: number, cell: Vect
 	end
 	lazy(list, high, rows)
 end
+Windows.grid = grid -- и для окна админа
 -- Карточка с лучами от предмета. at: где предмет.
 local function card(parent: Instance, pos: UDim2, size: UDim2, color: Color3, at: UDim2?): ImageLabel
 	local f = Ui.panel(parent, pos, size, color, nil, "card")
@@ -1623,8 +1624,23 @@ function builders.index(b: Frame, data: any)
 end
 
 local boards: { [string]: any } = {}
+local loadBoard: (string) -> ()
+local hidden: { any } = {} -- кого админ убрал из топа. Список и кнопки видит только он
+local cutting = 0 -- о ком переспросили
+-- off: убрать или вернуть. Без id только список.
+local function cut(id: number?, off: boolean?)
+	local got = ask("Admin.Top", id or 0, off == true)
+	if got then
+		hidden, cutting = got, 0
+		if id then
+			table.clear(boards)
+			task.spawn(loadBoard, board)
+		end
+		refresh()
+	end
+end
 -- Таблицы листают быстрее, чем сервер разрешает спрашивать: спросить ещё раз, пока игрок на неё смотрит.
-local function loadBoard(key: string)
+function loadBoard(key: string)
 	while current == "top" and board == key do
 		local r = Net.Request("Leaderboard.Get", key)
 		if r.ok then
@@ -1647,20 +1663,47 @@ function builders.top(b: Frame, _data: any)
 	list.Name = "List"
 	local rows = boards[board] or {}
 	local PLACE = { C.orange, C.blue, C.violet }
+	local boss = Env.player:GetAttribute("Admin") == true
+	-- Вопрос вместо строки: кого и что с ним будет.
+	local function sure(f: ImageLabel, id: number, name: string, off: boolean)
+		Ui.paint(f, C.red)
+		local text = L.t(if off then "admin_top_off" else "admin_top_on", name)
+		Ui.text(f, text, UDim2.fromOffset(24, 0), UDim2.new(1, -350, 1, -6), Ui.fitpx(text, W - 380, 26, true), { align = LEFT, raw = true })
+		Ui.button(f, L.t("admin_no"), UDim2.new(1, -164, 0.5, -3), UDim2.fromOffset(140, 50), C.blue, function()
+			cutting = 0
+			Windows.rebuild()
+		end, { anchor = V2(1, 0.5), px = 22 })
+		Ui.button(f, L.t(if off then "admin_cut" else "admin_back"), UDim2.new(1, -14, 0.5, -3), UDim2.fromOffset(140, 50), C.ink, function()
+			cut(id, off)
+		end, { anchor = V2(1, 0.5), px = 22 }).frame.Name = "Sure"
+	end
+	local function doubtful(f: ImageLabel, id: number, off: boolean)
+		Ui.button(f, L.t(if off then "admin_cut" else "admin_back"), UDim2.new(1, -14, 0.5, -3), UDim2.fromOffset(120, 48), C.slate, function()
+			cutting = id
+			Windows.rebuild()
+		end, { anchor = V2(1, 0.5), px = 20 }).frame.Name = if off then "Cut" else "Return"
+	end
 	local function place(i: number, entry: any, y: number)
 		local f = Ui.panel(list, UDim2.fromOffset(0, y), UDim2.new(1, 0, 0, if i <= 3 then 76 else 64), if entry.userId == Env.player.UserId then C.green else PLACE[i] or C.slate, nil, "plank")
 		f.LayoutOrder = i
+		if boss and cutting == entry.userId then
+			return sure(f, entry.userId, entry.displayName, true)
+		end
+		local side = if boss and entry.userId ~= Env.player.UserId then 130 else 0 -- место под кнопку админа
+		if side > 0 then
+			doubtful(f, entry.userId, true)
+		end
 		local mid = UDim2.new(0, 48, 0.5, -3)
 		if i <= 3 then
 			Ui.panel(f, mid, UDim2.fromOffset(62, 66), C.yellow, MIDDLE, "octo")
 		end
 		Ui.text(f, tostring(entry.rank), mid - UDim2.fromOffset(0, 3), UDim2.fromOffset(70, 50), if i <= 3 then 34 else 28, { anchor = MIDDLE, color = if i <= 3 then Ui.INK else nil })
 		Ui.new("ImageLabel", { BackgroundTransparency = 1, Image = `rbxthumb://type=AvatarHeadShot&id={entry.userId}&w=100&h=100`, Position = UDim2.new(0, 116, 0.5, -3), Size = UDim2.fromOffset(54, 54), AnchorPoint = MIDDLE }, f)
-		Ui.text(f, entry.displayName, UDim2.fromOffset(154, 0), UDim2.new(1, -400, 1, -6), 28, { align = LEFT, raw = true })
+		Ui.text(f, entry.displayName, UDim2.fromOffset(154, 0), UDim2.new(1, -400 - side, 1, -6), 28, { align = LEFT, raw = true })
 		if board == "Wins" then
-			Ui.cup(f, UDim2.new(1, -44, 0.5, -3), 40)
+			Ui.cup(f, UDim2.new(1, -44 - side, 0.5, -3), 40)
 		end
-		Ui.text(f, if board == "Donate" then utf8.char(0xE002) .. L.far(entry.value) elseif board == "Rebirths" or board == "Wins" then L.num(entry.value) else L.t("far", L.far(entry.value)), UDim2.new(1, if board == "Wins" then -290 else -240, 0, 0), UDim2.new(0, 216, 1, -6), 30, { align = RIGHT, color = C.yellow })
+		Ui.text(f, if board == "Donate" then utf8.char(0xE002) .. L.far(entry.value) elseif board == "Rebirths" or board == "Wins" then L.num(entry.value) else L.t("far", L.far(entry.value)), UDim2.new(1, (if board == "Wins" then -290 else -240) - side, 0, 0), UDim2.new(0, 216, 1, -6), 30, { align = RIGHT, color = C.yellow })
 	end
 	local all: { Row }, y = {}, 0
 	for i, entry in rows do
@@ -1669,6 +1712,21 @@ function builders.top(b: Frame, _data: any)
 			place(i, entry, at)
 		end })
 		y += h + 8
+	end
+	y = if #rows == 0 then 120 else y
+	for i, one in if boss then hidden else {} do
+		local at = y
+		table.insert(all, { y = at, h = 64, make = function()
+			local f = Ui.panel(list, UDim2.fromOffset(0, at), UDim2.new(1, 0, 0, 64), C.off, nil, "plank")
+			f.LayoutOrder = #rows + i
+			if cutting == one.userId then
+				return sure(f, one.userId, one.name, false)
+			end
+			local text = L.t("admin_top_hidden", one.name)
+			Ui.text(f, text, UDim2.fromOffset(24, 0), UDim2.new(1, -180, 1, -6), Ui.fitpx(text, W - 220, 26, true), { align = LEFT, raw = true })
+			doubtful(f, one.userId, false)
+		end })
+		y += 72
 	end
 	lazy(list, H - 66, all)
 	if #rows == 0 then
@@ -1968,7 +2026,7 @@ function Windows.open(name: string, stay: boolean?)
 		end
 		return
 	end
-	doomed, deal, odds, told, picking, going = nil, nil, nil, nil, nil, false
+	doomed, deal, odds, told, picking, going, cutting = nil, nil, nil, nil, nil, false, 0
 	Hud.closeResult()
 	Windows.close()
 	frame = build(name)
@@ -1984,6 +2042,9 @@ function Windows.open(name: string, stay: boolean?)
 		end)
 	elseif name == "top" then
 		task.spawn(loadBoard, board)
+		if Env.player:GetAttribute("Admin") == true then
+			task.spawn(cut, nil, nil)
+		end
 	end
 end
 

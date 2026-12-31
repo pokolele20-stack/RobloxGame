@@ -42,6 +42,23 @@ function Goods.withPet(data: any, species: string, level: number): number
 	return math.max(data.rate, data.rate * Balance.teamPower(best) / Balance.teamPower(crew))
 end
 
+-- Что даст новый зверь игроку, о котором рассказал сервер (Admin «look»): сила, его «Скорость» в секунду, «Скорость» упряжки после выдачи.
+function Goods.gift(who: any, pet: any): (number, number, number)
+	local crew: { any } = {}
+	for i, uid in who.team do
+		crew[i] = who.pets[uid] or { s = "frost_jerboa", m = "normal", gone = true }
+	end
+	local lines: number? = nil
+	if who.index[`{pet.s}:{pet.m}`] == nil then
+		local n = 0
+		for _ in who.index do
+			n += 1
+		end
+		lines = n
+	end
+	return Balance.gift(crew, who.slots, who.rate, pet, lines)
+end
+
 -- Скорость за час набора: зверь к этому времени уже в упряжке.
 function Goods.hour(data: any, pack: Packs.Pack): number
 	return Goods.withPet(data, pack.pet, pack.level) * 3600 * pack.hours

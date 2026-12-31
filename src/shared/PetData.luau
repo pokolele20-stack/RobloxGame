@@ -164,6 +164,11 @@ function M.grown(level: number): number
 	return 0.7 + 0.6 * (level - 1) / (M.MAX_LEVEL - 1)
 end
 
+-- Куплен за Robux или получен на ивенте: второй раз его не взять, поэтому сброс прогресса его не забирает.
+function M.dear(pet: { s: string, m: string }): boolean
+	return pets[pet.s].paid == true or pets[pet.s].event == true or pet.m == "radiant"
+end
+
 function M.power(petId: string, mutation: string, x: number?, tier: string?): number
 	return (MUTATION[mutation].power or pets[petId].power) * MUTATION[mutation].mult * (if tier then TIER[tier].mult else 1) * (1 + M.GROWTH * (M.level(x) - 1))
 end

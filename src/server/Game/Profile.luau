@@ -50,6 +50,7 @@ export type Data = {
 	Help: string?, -- кого тренировали последним: ему достанется помощь, оплата которой дошла после перезахода
 	Packs: { [string]: number }, -- какой состав набора уже выдан (Shared/Packs.VERSION)
 	Offered: number, -- в какой день предложение выходило само
+	Early: number, -- подарок первым новичкам: 0 не положен, -1 ждёт, -2 кончились, больше нуля номер (Welcome)
 	Tag: { Text: string, Color: string }?, -- плашка над головой, даёт админ
 	Trek: Trek.Data, -- шар и стройка
 	Yard: { V: number, L: string, Own: { [string]: number }, Box: number, Track: number, Gift: boolean }, -- двор: расстановка (Decor.pack), сколько чего куплено, ящики в кошельке, за какую трассу ящик уже дан, подарена ли первая вещь
@@ -80,7 +81,7 @@ function P.default(): Data
 		Pets = {}, Team = {}, Index = {},
 		Sleds = { sled_start = true }, Sled = "sled_start", Pity = { 0, 0, 0 }, Journey = { Step = 1, Have = 0 }, Album = 0,
 		Wild = { Window = 0, Got = {} }, Trade = { Window = 0, Sold = {} },
-		Nests = {}, Boosts = {}, LastSeen = 0, Quests = { Day = -1, List = {} },
+		Nests = {}, Boosts = {}, LastSeen = 0, Early = 0, Quests = { Day = -1, List = {} },
 		Intro = false, Runs = 0, Hatched = 0, FreeRevive = -1, Calls = 0, YetiEvent = 0, Settings = {},
 		Gifts = { Day = -1, Sec = 0, Got = {} }, HotEgg = { Day = -1, Got = 0 }, Pals = { Day = -1, Got = 0, List = {} }, Post = { F = {}, No = 0, Got = 0, Day = -1 }, Wins = 0, Duels = {}, Learned = {}, Met = {}, Did = {}, Road = 0, Packs = {}, Offered = -1, Trek = Trek.default(),
 		Yard = { V = 1, L = "", Own = {}, Box = 0, Track = -1, Gift = false },
@@ -175,7 +176,7 @@ function P.yard(data: Data): Decor.Bonus
 end
 
 function P.trainMult(player: Player, data: Data): number
-	local mult = (1 + 0.02 * P.indexCount(data)) * P.weather().train * (1 + P.yard(data).speed / 100)
+	local mult = (1 + Balance.ALBUM * P.indexCount(data)) * P.weather().train * (1 + P.yard(data).speed / 100)
 	if Shop.OwnsPass(player, "SpeedX2") then
 		mult *= 2
 	end

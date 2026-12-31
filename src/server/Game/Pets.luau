@@ -71,28 +71,13 @@ function Pets.give(player: Player, data: P.Data, species: string, mutation: stri
 		end
 	end
 	local uid, isNew = P.addPet(data, species, mutation, x, tier)
-	if #data.Team < P.teamSlots(player, data) then
-		table.insert(data.Team, uid)
-	else
-		-- Неразлучный встаёт в упряжку и при равной силе: он особый.
-		local crew: { any } = {}
-		for i, other in data.Team do
-			crew[i] = data.Pets[other] or { s = "frost_jerboa", m = "normal", gone = true }
-		end
-		local place, best = nil, Balance.teamPower(crew) * (if PetData.bond(species, mutation) then 1 - 1e-9 else 1 + 1e-9)
-		for i, was in table.clone(crew) do
-			if was.gone or not PetData.bond(was.s, was.m) then
-				crew[i] = data.Pets[uid]
-				local power = Balance.teamPower(crew)
-				if power > best then
-					place, best = i, power
-				end
-				crew[i] = was
-			end
-		end
-		if place then
-			data.Team[place] = uid
-		end
+	local crew: { any } = {}
+	for i, other in data.Team do
+		crew[i] = data.Pets[other] or { s = "frost_jerboa", m = "normal", gone = true }
+	end
+	local place = Balance.join(crew, P.teamSlots(player, data), data.Pets[uid] :: any)
+	if place then
+		data.Team[place] = uid
 	end
 	return uid, isNew
 end

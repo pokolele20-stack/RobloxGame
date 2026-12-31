@@ -44,6 +44,7 @@ local paid = {} -- какие пропуска «куплены»: настоя�
 require(LF.Shop).OwnsPass = function(_, key) return paid[key] == true end
 Config.Leaderboard.boards.Best.source = function() return 0 end
 Config.Leaderboard.boards.Rebirths.source = function() return 0 end
+require(G.Tops).Init(Config.Leaderboard)
 Leaderboard.Init(Config.Leaderboard)
 require(LF.Codes).Init(Secrets.Codes)
 local Eggs, PetData, Sleds, Steps = require(RS.Shared.Eggs), require(RS.Shared.PetData), require(RS.Shared.Balance).sledList, require(RS.Shared.Journey)
@@ -127,6 +128,29 @@ r = call("Run.Start") check("вернулся: начало идёт снова"
 r = call("Run.Finish", 1, EMPTY)
 check("финиш погони: 100 монет и яйцо", r.ok and r.data.coins == 100 and #data.Nests == 1, r.code)
 check("первое яйцо через 5 секунд", data.Nests[1].at - os.time() <= 5)
+do -- подарок первым двумстам: плашка и космическое яйцо
+	local W, cell, down = require(G.Welcome), nil, true
+	W.write = function(change) if down then return false end return (pcall(function() cell = change(cell) or cell end)) end
+	check("новичок в очереди за подарком", data.Early == -1, data.Early)
+	W.give(player) check("до первого яйца подарка нет", data.Early == -1 and cell == nil and #data.Nests == 1)
+	local hatched = data.Hatched
+	data.Hatched = 1
+	W.give(player) check("хранилище молчит: ждёт дальше", data.Early == -1 and data.Tag == nil)
+	down = false
+	W.give(player) check("сразу не переспрашивает", cell == nil)
+	task.wait(15.2)
+	W.give(player)
+	check("подарок пришёл: номер 1, VIP, яйцо", data.Early == 1 and data.Tag.Text == "VIP" and #data.Nests == 2 and data.Nests[2].egg == "egg_space" and data.Nests[2].at - os.time() > 3000, data.Early)
+	check("плашку видят все", player:GetAttribute("Tag") == "FFFF00VIP", player:GetAttribute("Tag"))
+	check("игроку сказали", pushes.Announce and pushes.Announce.kind == "welcome")
+	W.give(player) check("второй раз не даёт", #data.Nests == 2)
+	check("тот же игрок получает тот же номер", W.reserve(tostring(player.UserId)) == 1 and cell.N == 1)
+	for i = 2, 200 do W.reserve("n" .. i) end
+	check("двести первому нет", cell.N == 200 and W.reserve("n201") == 0 and W.reserve("n200") == 200)
+	cell = "порча" check("испорченный список не раздаёт заново", W.reserve("n5") == nil)
+	data.Nests[1].at = os.time() + 5 -- пятнадцать секунд прошло, а дальше проверяется рано открытое
+	table.remove(data.Nests, 2) data.Tag, data.Hatched, pushes.Announce = nil, hatched, nil
+end
 r = call("Nest.Open", 1) check("рано открыть нельзя", r.code == "TooEarly", r.code)
 data.Nests[1].at = 0
 r = call("Nest.Open", 1) check("первое яйцо не ниже редкого", r.ok and table.find({ "snow_markhor", "frost_narwhal", "frost_mammoth" }, r.data.s), r.ok and (r.data.s .. ":" .. r.data.m) or r.code)
@@ -1327,6 +1351,161 @@ do -- админ: чужому отказ на всё, админу каждая
 	r = go({ "say", "привет", 0, "" }, 1) check("фильтр не ответил: объявления нет", r.code == "Bad", r.code)
 	weeks = 0 Leaderboard.Add(player, "Week", 5) Leaderboard.Add(target, "Week", 7)
 	check("рекорды админа в таблицу не идут", weeks == 7, weeks)
+	-- Что даст питомец: число в карточке это сила и «Скорость», которые выйдут на самом деле, порядок тот же
+	do
+		local Save, Tops, Reset = require(G.Save), require(G.Tops), require(G.Reset)
+		local function look() return go({ "look", "", 0, "" }).data end
+		local function gift(who, pet)
+			local crew, n = {}, 0
+			for i, uid in who.team do crew[i] = who.pets[uid] or { s = "frost_jerboa", m = "normal", gone = true } end
+			for _ in who.index do n += 1 end
+			return Balance.gift(crew, who.slots, who.rate, pet, if who.index[pet.s .. ":" .. pet.m] == nil then n else nil)
+		end
+		local function near(a, b) return math.abs(a - b) <= 1e-6 * math.max(1, math.abs(b)) end
+		local rng, seen, off = Random.new(5), 0, {}
+		local kinds, coats, steps = PetData.order, PetData.MUTATION_ORDER, { "", table.unpack(PetData.TIER_ORDER) }
+		local function any() local g = steps[rng:NextInteger(1, #steps)] return { s = kinds[rng:NextInteger(1, #kinds)], m = coats[rng:NextInteger(1, #coats)], x = PetData.levelXp(rng:NextInteger(1, 20)), g = if g == "" then nil else g } end
+		for try = 1, 60 do
+			his.Rebirths, his.Pets, his.Team, his.Index = rng:NextInteger(0, 30), {}, {}, {}
+			for i = 1, rng:NextInteger(1, 6) do local pet = any() his.Pets["p" .. i] = pet if i <= P.teamSlots(target, his) then table.insert(his.Team, "p" .. i) end if rng:NextInteger(1, 2) == 1 then his.Index[pet.s .. ":" .. pet.m] = true end end
+			local pets, team, index = copy(his.Pets), copy(his.Team), copy(his.Index)
+			local lvl, coat, tier, last = rng:NextInteger(1, 20), coats[rng:NextInteger(1, #coats)], steps[rng:NextInteger(1, #steps)], {}
+			for _, id in kinds do
+				if try > 12 and rng:NextInteger(1, 6) > 1 then continue end
+				his.Pets, his.Team, his.Index = copy(pets), copy(team), copy(index)
+				local pet = { s = id, m = coat, x = PetData.levelXp(lvl), g = if tier == "" then nil else tier }
+				local power, each, after = gift(look(), pet)
+				local old = {} for uid in his.Pets do old[uid] = true end
+				local before2 = P.rate(target, his)
+				if not go({ "pet", id, lvl, coat .. (if tier == "" then "" else ":" .. tier) }).ok then table.insert(off, id .. " не выдан") continue end
+				local uid for u in his.Pets do if not old[u] then uid = u end end
+				local crew = P.team(target, his)
+				local top, low = Balance.edge(crew)
+				local real = Balance.pull(his.Pets[uid], top, low)
+				seen += 1 table.insert(last, { power, real })
+				if not near(power, real) then table.insert(off, `{id} сила {power} на деле {real}`) end
+				if not near(after, P.rate(target, his)) then table.insert(off, `{id} упряжка {after} на деле {P.rate(target, his)}`) end
+				if before2 > 0 and not near(each / power, before2 / Balance.teamPower((function() local o = {} for i, u in team do if i <= P.teamSlots(target, his) then table.insert(o, pets[u]) end end return o end)())) then table.insert(off, id .. " в секунду") end
+			end
+			table.sort(last, function(a, b) return a[1] > b[1] end)
+			for i = 2, #last do if last[i - 1][2] < last[i][2] * (1 - 1e-9) then table.insert(off, "порядок") end end
+		end
+		check("админ: сила, «Скорость» и порядок в карточках как после выдачи", #off == 0 and seen > 500, `{seen} выдач. {table.concat(off, "; ", 1, math.min(5, #off))}`)
+
+		-- Права на новое: обычный игрок
+		local function take(uids, id) return call("Admin.Take", id or 7, uids) end
+		local function top(id, on) return call("Admin.Top", id, on) end
+		local realOwner = Admin.is
+		his.Rebirths, his.Index, his.Speed = 5, {}, 1e6
+		his.Pets, his.Team = {}, {}
+		local paidOne for _, id in kinds do if PetData.pets[id].paid then paidOne = id break end end
+		local function id(n) return string.format("%s-0000-4000-8000-%s", string.rep("0", 8), string.format("%012d", n)) end
+		local function fill()
+			his.Pets = { [id(1)] = { s = "crystal_dragon", m = "gold", x = 900 }, [id(2)] = { s = "frost_jerboa", m = "normal", x = 0 }, [id(3)] = { s = paidOne, m = "normal", x = 0 }, [id(4)] = { s = "storm_wolf", m = "radiant", x = 0 }, [id(5)] = { s = "sun_lion", m = "ice", x = 0, g = "mythic" } }
+			his.Team = { id(1), id(3), id(5) }
+		end
+		fill()
+		Admin.is = function() return false end
+		local stop, was = {}, wealth(his)
+		for _, row in { { "look", "", 0, "" }, { "reset", "all", 0, "" }, { "reset", "pets", 0, "" }, { "copies", "", 0, "" }, { "back", "", 1, "" } } do if go(row).code ~= "Locked" then table.insert(stop, row[1]) end end
+		if take({ id(1) }).code ~= "Locked" then table.insert(stop, "take") end
+		if top(55, true).code ~= "Locked" or top(0, false).code ~= "Locked" or Tops.off(55) then table.insert(stop, "top") end
+		check("не админ: ни посмотреть, ни забрать, ни сбросить, ни убрать из топа", #stop == 0 and wealth(his) == was and P.petCount(his) >= 4, table.concat(stop, " "))
+		Admin.is = realOwner
+
+		-- Забрать
+		local Drill, Hatch = require(G.Drill), require(G.Pets)
+		local hw = Hatch.hatching Hatch.hatching = function() return false end
+		table.clear(journal)
+		r = take({ id(1), id(2) }) check("админ: забрать двоих, один из упряжки", r.ok and r.data.count == 2 and not his.Pets[id(1)] and not his.Pets[id(2)] and his.Pets[id(3)] and #his.Team == 2 and his.Team[1] == id(3), r.code)
+		check("админ: изъятие в журнале", #journal == 1 and string.find(journal[1], "crystal_dragon:gold", 1, true) ~= nil, journal[1])
+		r = take({ id(1) }) check("админ: повторный запрос на того же", r.code == "NotFound" and his.Pets[id(3)] ~= nil, r.code)
+		r = take({ id(1), id(5), id(5) }) check("админ: кого уже нет, тот пропущен", r.ok and r.data.count == 1, r.code)
+		r = take({ id(3), id(4) }) local _, bunny = next(his.Pets) check("админ: забрал последних, остался зайчик", r.ok and P.petCount(his) == 1 and bunny.s == "frost_jerboa" and #his.Team == 1 and his.Pets[his.Team[1]] == bunny, r.code)
+		check("после изъятия сохранение цело", #Save.check(targetProfile.Data) == 0)
+		check("админ: забирать не того", take({ "x" }).ok == false and take({}).ok == false and take({ id(1) }, 99).code == "Gone", take({ id(1) }, 99).code)
+		fill()
+		target:SetAttribute("Running", true) r = take({ id(1) }) local r2 = go({ "reset", "pets", 0, "" }) check("админ: игрок в заезде, питомца не вынуть", r.code == "Busy" and r2.code == "Busy" and his.Pets[id(1)] ~= nil, r.code) target:SetAttribute("Running", nil)
+		local bw = Drill.busy Drill.busy = function() return true end check("админ: игрок на тренировке, питомца не вынуть", take({ id(1) }).code == "Busy") Drill.busy = bw
+
+		-- Сброс по частям
+		local speed = his.Speed
+		Cur.Set(target, "Coins", 777, "test")
+		r = go({ "reset", "coins", 0, "" }) check("сброс монет: только монеты", r.ok and Cur.Get(target, "Coins") == 0 and his.Speed == speed and P.petCount(his) >= 4, r.code)
+		r = go({ "reset", "speed", 0, "" }) check("сброс скорости", r.ok and his.Speed == 0 and his.Rebirths == 5, r.code)
+		r = go({ "reset", "rebirths", 0, "" }) check("сброс перерождений: упряжка по местам", r.ok and his.Rebirths == 0 and #his.Team <= P.teamSlots(target, his), `{r.code} {#his.Team}`)
+		r = go({ "reset", "pets", 0, "" }) check("сброс питомцев: купленный и сияющий остались", r.ok and his.Pets[id(3)] and his.Pets[id(4)] and not his.Pets[id(1)] and not his.Pets[id(5)], r.code)
+		check("сброс: чего нет в списке, того нет", go({ "reset", "bans", 0, "" }).code == "Bad" and go({ "reset", "", 0, "" }).code == "Bad")
+		check("после частей сохранение цело", #Save.check(targetProfile.Data) == 0, #Save.check(targetProfile.Data))
+
+		-- Полный сброс и возврат
+		fill()
+		local all, shop = targetProfile.Data, {}
+		his.Speed, his.Rebirths, his.Best, his.Intro = 5e6, 4, 9000, true
+		his.Post = { F = {}, No = 2, Got = 1, Day = 5 } his.Packs = { DomePack = 1 } his.Calls = 3 his.Settings.ru = true
+		Cur.Set(target, "Coins", 4321, "test")
+		all.Purchases = all.Purchases or {} all.Purchases.DomePack = 1
+		all.Watch.Strikes, all.Watch.Pace, all.Watch.Taught = 2, true, nil
+		all.Daily.Streak, all.Daily.LastDay = 4, 20000
+		targetProfile.Meta = { receipts = { "чек" } }
+		local rich = copy(all)
+		local function leave() PlayerData.Releasing:Fire(target, targetProfile) his = targetProfile.Data.Game end
+		local json = function(x) return game:GetService("HttpService"):JSONEncode(x) end
+		local write = Admin.write
+		table.clear(kicked)
+		Admin.write = function() return false end
+		r = go({ "reset", "all", 0, "" }) leave() check("копия не записалась: сброса нет", not r.ok and #kicked == 0 and his.Speed == 5e6 and P.petCount(his) >= 4, r.code)
+		local second
+		Admin.write = function(...) second = go({ "reset", "all", 0, "" }) return write(...) end
+		r = go({ "reset", "all", 0, "" }) check("полный сброс: второе нажатие во время записи отбито", r.ok and second.code == "Busy" and #kicked == 1, `{r.code} {second and second.code}`)
+		Admin.write = write
+		check("полный сброс: ещё одно нажатие и возврат отбиты", go({ "reset", "all", 0, "" }).code == "Busy" and go({ "back", "", 1, "" }).code == "Busy")
+		his.Best, his.Speed = 12000, 6e6 -- доехал, пока выходил
+		leave()
+		check("полный сброс: прогресс с нуля", his.Speed == 0 and his.Rebirths == 0 and his.Best == 0 and next(all.Currency.Balances) == nil and next(all.Inventory.Stacks) == nil and not his.Pets[id(1)] and all.Daily.Streak == 0, his.Speed)
+		check("полный сброс: оплаченное, чеки, сторож и морж на месте", all.Purchases.DomePack == 1 and targetProfile.Meta.receipts[1] == "чек" and all.Watch.Strikes == 2 and his.Post.No == 2 and his.Post.Got == 1 and his.Post.Day == 5 and his.Packs.DomePack == 1 and his.Calls == 3 and his.Pets[id(3)] and his.Pets[id(4)] and his.Settings.ru == true and all.Daily.LastDay == 20000)
+		check("полный сброс: сохранение проходит проверку", #Save.check(all) == 0, json(Save.check(all)))
+		P.starter(target, his)
+		check("полный сброс: игра продолжается", P.rate(target, his) > 0 and #his.Team > 0, P.rate(target, his))
+		leave() check("полный сброс: второй выход ничего не стирает", P.petCount(his) >= 1 and #his.Team > 0)
+		-- возврат
+		his.Post.No, his.Calls, his.Pets[id(9)] = 7, 1, { s = paidOne, m = "normal", x = 0 } all.Watch.Taught, all.Purchases.Vip = true, 1
+		r = go({ "copies", "", 0, "" }) check("копия видна: рекорд, перерождения, питомцы", r.ok and #r.data == 1 and r.data[1].best == 9000 and r.data[1].rebirths == 4 and r.data[1].pets == 5, r.code)
+		local at = r.data[1].at
+		check("возврат несуществующей копии", go({ "back", "", at + 1, "" }).code == "Bad")
+		table.clear(kicked)
+		r = go({ "back", "", at, "" }) check("возврат принят, повтор отбит", r.ok and #kicked == 1 and go({ "back", "", at, "" }).code == "Busy", r.code)
+		leave() all = targetProfile.Data
+		check("возврат: прогресс прежний", his.Speed == 5e6 and his.Rebirths == 4 and his.Best == 9000 and all.Currency.Balances.Coins == 4321 and his.Pets[id(1)] and his.Pets[id(5)] and #his.Team == 3 and all.Daily.Streak == 4, his.Speed)
+		check("возврат: новое оплаченное не пропало, морж и зовы нынешние", his.Pets[id(9)] ~= nil and his.Post.No == 7 and his.Calls == 1 and all.Purchases.Vip == 1 and all.Watch.Strikes == 2 and all.Watch.Taught == nil and all.Watch.Pace == true)
+		check("возврат: сохранение проходит проверку", #Save.check(all) == 0, json(Save.check(all)))
+		for _ = 1, 4 do his.Best += 1 go({ "reset", "all", 0, "" }) leave() end
+		r = go({ "copies", "", 0, "" }) check("хранятся три последние копии", r.ok and #r.data == 3, r.data and #r.data)
+		Hatch.hatching = hw
+
+		-- Топ: навсегда, на всех серверах, и того, кто не в игре
+		Admin.names = function(ids) local out = {} for i, one in ids do out[i] = { userId = one, name = "N" .. one } end return out end
+		local boards = Config.Leaderboard.boards
+		local rec, row = { Data = copy(rich), State = "active" }, { UserId = 555 }
+		rec.Data.Watch.Strikes = 0 people[row] = rec
+		local source = Config.Leaderboard.boards.Best.source
+		weeks = 0
+		r = top(555, true) check("топ: убрать того, кто не в игре", r.ok and #r.data == 1 and r.data[1].userId == 555 and Tops.off(555) and Config.Leaderboard.exclude(555) and not Config.Leaderboard.exclude(556), r.code)
+		local leak = {}
+		for name, board in boards do if board.source and board.source(row, rec) ~= 0 then table.insert(leak, name) end end
+		rec.Data.Game.Best = 1e6
+		if source(row, rec) ~= 0 then table.insert(leak, "новый рекорд") end
+		Leaderboard.Add(row, "Week", 50) check("топ: новый рекорд и неделя не пишутся", #leak == 0 and weeks == 0, table.concat(leak, " "))
+		check("топ: с отметкой сторожа не связан", not Watch.marked(rec) and Tops.off(555))
+		check("топ: повтор не ломает", top(555, true).ok and #Tops.list() == 1)
+		check("топ: другой сервер прочёл список", Tops.pull() and Tops.off(555))
+		local rw, rr = Tops.write, Tops.read
+		Tops.write = function() return false end r = top(556, true) check("топ: хранилище молчит, ничего не поменялось", not r.ok and not Tops.off(556) and Tops.off(555), r.code) Tops.write = rw
+		Tops.read = function() return false, nil end Tops.pull() check("топ: список не прочёлся, убранный не вернулся", Tops.off(555)) Tops.read = function() return true, "мусор" end Tops.pull() check("топ: испорченный список не вернул убранного", Tops.off(555)) Tops.read = rr
+		r = top(555, false) Leaderboard.Add(row, "Week", 50) check("топ: вернуть", r.ok and #r.data == 0 and not Tops.off(555) and weeks == 50, weeks)
+		people[row] = nil
+		check("топ: список без изменений", top(0, false).ok and #Tops.list() == 0)
+	end
 	people[target] = nil
 end
 -- Шар и стройка лагеря

@@ -626,6 +626,7 @@ local function finish(player: Player, part: number, b: buffer): Net.Result
 		-- Первая погоня: награда постоянная, результат не проверяется.
 		close(player)
 		data.Intro = true
+		data.Early = if data.Early == 0 then -1 else data.Early -- подарок первым двумстам новичкам (Welcome)
 		data.Runs += 1
 		Currency.Add(player, "Coins", 100, "intro")
 		Inventory.Add(player, "egg_snow", 1)

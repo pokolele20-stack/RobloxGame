@@ -2922,7 +2922,8 @@ local function admin()
 		if title() ~= L.t("admin") then
 			tap("админ: кнопка в углу", till(function() return C.gui.Admin:FindFirstChild("AdminButton", true) end), function() return title() == L.t("admin") end)
 		end
-		tap("админ: выбрать игрока", win("Friend"), function() return win(L.t("admin_give")) end)
+		tap("админ: выбрать игрока", till(function() return win("Friend") end), function() return win(L.t("admin_kick")) end)
+		task.wait(0.4) -- ответ сервера о питомцах перерисует полку «Отнять»
 	end
 	panel()
 	local function gives(name, card, done)
@@ -2932,6 +2933,7 @@ local function admin()
 	end
 	local n = P.petCount(his)
 	tap("админ: окрас", win(L.name(PetData.MUTATION.gold)), function() return true end)
+	tap("админ: ступень второго ряда", win(L.name(PetData.TIER.cosmic)), function() return true end)
 	tap("админ: ступень", win(L.name(PetData.TIER.mythic)), function() return true end)
 	gives("зверя", L.name(PetData.pets.phoenix), function()
 		for _, p in his.Pets do
@@ -2941,6 +2943,39 @@ local function admin()
 		end
 		return false
 	end)
+	-- Карточки стоят от сильного к слабому, набранный уровень меняет числа на месте.
+	local box = C.gui.Windows:FindFirstChildWhichIsA("TextBox", true)
+	local function shelf()
+		local out = {}
+		for _, f in C.gui.Windows:FindFirstChild("List", true):GetChildren() do
+			if f:IsA("ImageButton") then
+				local words = {}
+				for _, l in f:GetDescendants() do
+					if l:IsA("TextLabel") and l.Text ~= "" then
+						table.insert(words, l.Text)
+					end
+				end
+				table.insert(out, { order = f.LayoutOrder, words = words })
+			end
+		end
+		table.sort(out, function(a, z) return a.order < z.order end)
+		return out
+	end
+	local function head(level)
+		local best, top = nil, 0
+		for id in PetData.pets do
+			local power = PetData.power(id, "gold", PetData.levelXp(level), "mythic")
+			if power > top then
+				best, top = id, power
+			end
+		end
+		local first = shelf()[1].words
+		return table.find(first, L.name(PetData.pets[best])) and table.find(first, L.num(top)) ~= nil
+	end
+	box.Text = "1"
+	check("админ: сильнейший первым", till(function() return #shelf() == #PetData.order and head(1) end, 3), shelf()[1] and table.concat(shelf()[1].words, " "))
+	box.Text = "20"
+	check("админ: уровень набран, числа сменились", till(function() return head(20) end, 3), shelf()[1] and table.concat(shelf()[1].words, " "))
 	tap("админ: полка вещей", win(L.t("admin_items")), function() return win(L.item("treat")) end)
 	local treats = Inventory.Count(friend, "treat")
 	press(win(L.item("treat")))
@@ -2958,6 +2993,65 @@ local function admin()
 		return his.Tag and his.Tag.Text == "Captain" and friend:GetAttribute("Tag") == his.Tag.Color .. "Captain" and g and g:FindFirstChildWhichIsA("TextLabel", true).Text == "Captain"
 	end, 3)
 	tap("админ: снять плашку", win(L.t("admin_off")), function() return his.Tag == nil and not friend.Character.Head:FindFirstChild("PlayerTag") end, 3)
+	-- Полка «Отнять»: забрать, сбросить, вернуть, убрать из топа. Без подтверждения ничего не уходит.
+	local Tops, journal, logged = server.require(G.Tops), {}, Watch.log
+	Watch.log = function(text) table.insert(journal, text) end
+	local function named(name, n)
+		local seen2 = 0
+		for _, f in C.gui.Windows:GetDescendants() do
+			if f.Name == name and f:IsA("ImageButton") then
+				seen2 += 1
+				if seen2 == (n or 1) then
+					return f
+				end
+			end
+		end
+		return nil
+	end
+	tap("админ: полка «Отнять»", win(L.t("admin_take")), function() return win(L.t("admin_undo")) end, 4)
+	local many = P.petCount(his)
+	tap("админ: никто не выбран", named("Take"), function() return shows(L.t("admin_take_who"), "Pops") and P.petCount(his) == many end)
+	tap("админ: отметить питомца", win(L.name(PetData.pets.phoenix)), function() return win(L.t("admin_take_n", 1)) end)
+	tap("админ: забрать переспрашивает", named("Take"), function() return named("Sure") and shows(L.t("admin_take_paid", 1), "Windows") and P.petCount(his) == many end)
+	tap("админ: передумал забирать", win(L.t("admin_no")), function() return not named("Sure") and win(L.t("admin_take_n", 1)) and P.petCount(his) == many end)
+	press(named("Take"))
+	tap("админ: забрать", till(function() return named("Sure") end), function()
+		for _, p in his.Pets do
+			if p.s == "phoenix" then
+				return false
+			end
+		end
+		return P.petCount(his) == many - 1 and win(L.t("admin_take_n", 0)) and not win(L.name(PetData.pets.phoenix))
+	end, 4)
+	his.Speed = 5e5
+	tap("админ: сброс скорости переспрашивает", till(function() return named("Reset") end), function() return named("Sure") and his.Speed == 5e5 end)
+	tap("админ: сброс скорости", named("Sure"), function() return his.Speed < 1e5 and Currency.Get(friend, "Coins") > 0 and named("Reset") end, 4)
+	tap("админ: копий ещё нет", win(L.t("admin_undo")), function() return shows(L.t("admin_undo_none"), "Windows") end, 4)
+	tap("админ: назад от копий", win(L.t("back")), function() return named("Reset") end)
+	tap("админ: убрать из топа переспрашивает", win(L.t("admin_top")), function() return named("Sure") and not Tops.off(102) end)
+	tap("админ: убрать из топа", named("Sure"), function() return Tops.off(102) and win(L.t("admin_top_return")) end, 4)
+	press(cross())
+	task.wait(0.4)
+	C.mod("Windows").open("top")
+	tap("топ: вернуть переспрашивает", till(function() return named("Return") end, 5), function() return named("Sure") and Tops.off(102) end)
+	tap("топ: передумал", win(L.t("admin_no")), function() return not named("Sure") and named("Return") and Tops.off(102) end)
+	press(named("Return"))
+	tap("топ: вернуть", till(function() return named("Sure") end), function() return not Tops.off(102) and not named("Return") end, 4)
+	press(cross())
+	task.wait(0.4)
+	panel()
+	his.Speed = 4e5
+	tap("админ: полный сброс переспрашивает", named("Reset", 5), function() return named("Sure") and shows(L.t("admin_reset_all"), "Windows") and kicked == 0 end)
+	tap("админ: полный сброс", named("Sure"), function() return kicked == 1 and not win(L.t("admin_give")) end, 4)
+	-- Игрок «не вышел»: в проверке он остаётся, поэтому копию возвращаем под именем нового входа.
+	kicked = 0
+	panel()
+	tap("админ: копия в списке", win(L.t("admin_undo")), function() return named("Copy") end, 4)
+	tap("админ: возврат переспрашивает", named("Copy"), function() return named("Sure") and kicked == 0 end)
+	press(win(L.t("admin_no")))
+	tap("админ: закрыть копии", till(function() return win(L.t("back")) end), function() return named("Reset") end)
+	check("админ: пять строк в журнале, имён в нём нет", #journal == 5 and not string.find(table.concat(journal), "Friend"), table.concat(journal, " | "))
+	Watch.log = logged
 	local at = friend.Character.HumanoidRootPart
 	at.CFrame = CFrame.new(300, 4, 300)
 	tap("админ: позвать", win(L.t("admin_bring")), function() return (at.Position - player.Character.HumanoidRootPart.Position).Magnitude < 12 end)
@@ -3030,7 +3124,7 @@ local function phone()
 	client("Newbie", 101, { locale = "ru-ru", touch = true, view = Vector2.new(844, 390) })
 	check("вернувшийся сразу в лагере", till(function() return C.gui:FindFirstChild("Camp") and C.gui.Camp:FindFirstChildWhichIsA("Frame").Visible and find(L.t("go"), C.gui.Camp) end, 20))
 	check("язык русский", L.ru and L.t("go") == "Старт")
-	check("«Пока тебя не было» на экране", till(function() return find(L.t("great"), C.gui.Windows) end, 4))
+	check("«Пока тебя не было» на экране", till(function() return find(L.t("great"), C.gui.Windows) end, 9)) -- сервер ждёт ответа о пропусках до шести секунд
 	-- Лист не закрыли и сразу поехали: на дорогу он не попадает.
 	check("под листом нет «Старт»", not go())
 	C.sim = nil
@@ -5080,6 +5174,9 @@ local ok, err = pcall(function()
 		snow()
 		duel()
 		drill()
+	elseif HALF == 20 then -- вместе с третьей частью не влезает в пять минут облака
+		data.Settings.g_done = true
+		sync()
 		admin()
 	elseif HALF == 4 or HALF == 6 or HALF == 7 then
 		pair()

@@ -14,6 +14,7 @@ local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"
 local Env = require(script.Parent.Env)
 local Ui = require(script.Parent.Ui)
 local L = require(script.Parent.L10n)
+local Goods = require(script.Parent.Goods)
 local Hud = require(script.Parent.Hud)
 local Windows = require(script.Parent.Windows)
 local Intro = require(script.Parent.Intro)
@@ -22,6 +23,7 @@ local World = require(script.Parent.World)
 
 local AdminPanel = { film = nil :: (() -> ())?, race = nil :: ((Player) -> ())? } -- задаёт Main
 local C, V2 = Ui.C, Vector2.new
+local W, H = 874, 478 -- место внутри окна (Windows)
 local LEFT = Enum.TextXAlignment.Left
 
 local function mine(): boolean
@@ -156,6 +158,13 @@ local message = ""
 local words, ink = "", "FF4D5E" -- плашка: слова и цвет
 local worded: Player? = nil -- чьи они
 local doubt: string? = nil -- переспрашиваем: «kick» выгнать, «ban» закрыть вход
+local whose: Player? = nil -- о ком who
+local who: any = nil -- что у него есть (сервер, «look»)
+local marked: { [string]: boolean } = {} -- кого забрать
+local copies: { any }? = nil -- копии перед сбросом: список открыт
+type Sure = { title: string, lines: { string }, pets: { any }?, go: string, act: () -> () }
+local sure: Sure? = nil -- вопрос перед изъятием и сбросом: у кого и что
+local fill: (() -> ())? = nil -- числа и порядок зверей на полке выдачи
 
 local function face(parent: Instance, player: Player, pos: UDim2, px: number)
 	local f = Ui.panel(parent, pos, UDim2.fromOffset(px, px + 6), C.cyan, V2(0.5, 0.5), "card")
@@ -178,6 +187,45 @@ local function field(parent: Instance, pos: UDim2, size: UDim2, text: string, hi
 	return box
 end
 
+-- Спросить сервер, что у игрока есть: по этому считаются сила и «Скорость».
+local function study(player: Player)
+	local got = Hud.ask("Admin", "look", player.UserId, "", 0, "")
+	if got and whose == player then
+		who = got
+		if fill then
+			fill()
+		elseif kind == "take" and Hud.window == "admin" then
+			Windows.rebuild()
+		end
+	end
+end
+local function meetPlayer(player: Player)
+	whose, who, marked, copies, sure = player, nil, {}, nil, nil
+	task.spawn(study, player)
+end
+
+-- Сила, «Скорость» в секунду и «Скорость» игрока после выдачи: с выбранным окрасом, уровнем и ступенью.
+local function weigh(id: string): (number, number, number)
+	local n = tonumber(amount)
+	local level = if n and n == n then math.clamp(math.floor(n), 1, PetData.MAX_LEVEL) else 1
+	local pet = { s = id, m = coat, x = PetData.levelXp(level), g = if tier == "" then nil else tier }
+	if who then
+		return Goods.gift(who, pet)
+	end
+	return PetData.power(id, coat, pet.x, pet.g), 0, 0
+end
+-- Все виды от сильного к слабому.
+local function ranked(): { string }
+	local power: { [string]: number }, out = {}, table.clone(PetData.order)
+	for _, id in out do
+		power[id] = weigh(id)
+	end
+	table.sort(out, function(x, y)
+		return if power[x] == power[y] then x < y else power[x] > power[y]
+	end)
+	return out
+end
+
 type Row = { id: string, pic: string?, icon: string?, color: Color3, name: string, ask: string, thing: string, sums: { number } }
 -- Полки: что можно дать. sums: готовые числа, другое вписывают руками.
 local function shelf(): { Row }
@@ -186,8 +234,7 @@ local function shelf(): { Row }
 		table.insert(out, { id = id, pic = pic, icon = icon, color = color, name = name, ask = ask, thing = thing, sums = sums })
 	end
 	if kind == "pets" then
-		for i = #PetData.order, 1, -1 do
-			local id = PetData.order[i]
+		for _, id in ranked() do
 			put(id, Ui.RANK[PetData.pets[id].rarity], L.name(PetData.pets[id]), "pet", id, { 1, 10, PetData.MAX_LEVEL }, `{id}.{coat}`)
 		end
 	elseif kind == "items" then
@@ -217,11 +264,39 @@ local function shelf(): { Row }
 	return out
 end
 
-local function chip(parent: Instance, text: string, x: number, y: number, w: number, on: boolean, act: () -> ())
-	Ui.button(parent, text, UDim2.fromOffset(x, y), UDim2.fromOffset(w, 46), if on then C.yellow else C.slate, function()
-		act()
-		Windows.rebuild()
-	end, { px = 21 })
+-- Кнопки в ряд от x на ширину room: каждой столько места, сколько её слову.
+type Chip = { text: string, color: Color3, act: () -> (), name: string? }
+local function chips(parent: Instance, list: { Chip }, x: number, y: UDim, room: number, high: number, size: number?)
+	local px = size or 21
+	local sum = 0
+	for _, one in list do
+		sum += Ui.wide(one.text, px)
+	end
+	local pad = (room - sum - 6 * (#list - 1)) / #list
+	for _, one in list do
+		local w = Ui.wide(one.text, px) + pad
+		local made = Ui.button(parent, one.text, UDim2.new(0, x, y.Scale, y.Offset), UDim2.fromOffset(w, high), one.color, one.act, { px = px })
+		made.label.Position, made.label.Size = UDim2.fromOffset(4, 0), UDim2.new(1, -8, 1, 0)
+		made.frame.Name = one.name or "Chip"
+		x += w + 6
+	end
+end
+
+-- Карточка зверя: сила слева сверху, картинка, имя, внизу его «Скорость» в секунду. Уровень справа сверху, если зверь уже чей-то.
+type Card = { button: Ui.Button, power: TextLabel, each: TextLabel }
+local CARD = V2(150, 150)
+local function petCard(parent: Instance, at: UDim2, pet: any, color: Color3, on: boolean, act: () -> (), level: number?): Card
+	local card = Ui.button(parent, "", at, UDim2.fromOffset(CARD.X, CARD.Y), if on then C.yellow else color, act, { pic = "card", quiet = true })
+	local f, ink = card.frame, if on then Ui.INK else nil
+	Ui.sticker(f, `{pet.s}.{pet.m}`, UDim2.new(0.5, 0, 0, 54), UDim2.fromOffset(90, 90))
+	Ui.sticker(f, "s_power", UDim2.fromOffset(18, 17), UDim2.fromOffset(30, 30))
+	local power = Ui.text(f, "", UDim2.fromOffset(34, 3), UDim2.fromOffset(80, 28), 21, { align = LEFT })
+	if level then
+		Ui.text(f, L.t("admin_lvl", level), UDim2.new(1, -68, 0, 3), UDim2.fromOffset(58, 28), 18, { align = Enum.TextXAlignment.Right, color = C.yellow })
+	end
+	Ui.text(f, L.name(PetData.pets[pet.s]), UDim2.fromOffset(6, 82), UDim2.new(1, -12, 0, 38), 18, { wrap = true, color = ink })
+	local each = Ui.text(f, "", UDim2.fromOffset(6, 117), UDim2.new(1, -12, 0, 24), 21, { color = if on then Ui.INK else C.yellow })
+	return { button = card, power = power, each = each }
 end
 
 -- Любой цвет: двенадцать тонов по пять оттенков, серые, а точный кодом.
@@ -285,6 +360,247 @@ local function tagShelf(b: Frame, player: Player)
 	give.frame.Name = "Give"
 end
 
+-- Полка «Питомцы»: у каждого вида видно, что он даст этому игроку, сильные впереди. Уровень и ступень меняют порядок на месте: список не прыгает, выбранный тот же.
+local function petShelf(b: Frame)
+	local tall = 214
+	local list = Ui.scroll(b, UDim2.fromOffset(224, 48), UDim2.new(1, -224, 1, -56 - tall))
+	list.Name = "List"
+	Ui.grid(list, UDim2.fromOffset(CARD.X, CARD.Y), 8)
+	local cards: { [string]: Card } = {}
+	for _, id in PetData.order do
+		cards[id] = petCard(list, UDim2.new(), { s = id, m = coat }, Ui.RANK[PetData.pets[id].rarity], id == picked, function()
+			picked = id
+			Windows.rebuild()
+		end)
+	end
+	local stand = Ui.box(b, UDim2.new(0, 226 + 4 * 112, 1, -160), UDim2.new(1, -226 - 4 * 112, 0, 44)) -- «Скорость» игрока сейчас и с выбранным
+	fill = function()
+		if not list.Parent then
+			return
+		end
+		for i, id in ranked() do
+			local power, each = weigh(id)
+			local card = cards[id]
+			card.button.frame.LayoutOrder = i
+			card.power.Text = L.num(power)
+			card.each.Text = if who then "+" .. L.num(each) .. L.t("per_sec") else ""
+		end
+		stand:ClearAllChildren()
+		if who then
+			local _, _, after = weigh(picked)
+			if after > who.rate * (1 + 1e-9) then
+				Ui.sticker(stand, "s_power", UDim2.fromOffset(16, 20), UDim2.fromOffset(34, 34))
+				Ui.change(stand, L.num(who.rate), L.num(after) .. L.t("per_sec"), 32, 6, 164, 24)
+			else
+				Ui.text(stand, L.t("admin_same"), UDim2.fromOffset(6, 0), UDim2.new(1, -8, 1, 0), 21, { wrap = true })
+			end
+		end
+	end;
+	(fill :: () -> ())()
+	local dots: { Chip } = {}
+	for i, m in PetData.MUTATION_ORDER do
+		dots[i] = { text = if m == "normal" then L.t("admin_plain") else L.name(PetData.MUTATION[m]), color = if coat == m then C.yellow else C.slate, name = "Coat", act = function()
+			coat = m
+			Windows.rebuild()
+		end }
+	end
+	chips(b, dots, 226, UDim.new(1, -112), W - 226, 46)
+	local rows: { { Chip } } = { {}, {} }
+	for i, id in { "", table.unpack(PetData.TIER_ORDER) } do
+		table.insert(rows[if i <= 5 then 1 else 2], { text = if id == "" then L.t("no_tier") else L.name(PetData.TIER[id]), color = if tier == id then C.yellow else C.slate, name = "Tier", act = function()
+			tier = id
+			Windows.rebuild()
+		end })
+	end
+	chips(b, rows[1], 226, UDim.new(1, -208), W - 226, 44, 18)
+	chips(b, rows[2], 226, UDim.new(1, -160), 4 * 112 - 6, 44, 18)
+end
+
+-- Вопрос вместо полки: у кого и что убирается. Без «да» ничего не уходит.
+local function question(b: Frame, q: Sure)
+	local f = Ui.panel(b, UDim2.fromOffset(226, 0), UDim2.new(1, -226, 1, 0), C.blue, nil, "card")
+	Ui.text(f, q.title, UDim2.fromOffset(22, 10), UDim2.new(1, -44, 0, 44), Ui.fitpx(q.title, W - 280, 32, true), { align = LEFT, raw = true })
+	local y = 62
+	local pets = q.pets or {}
+	for i = 1, math.min(#pets, if #pets > 5 then 4 else 5) do
+		local pet = pets[i]
+		Ui.sticker(f, `{pet.s}.{pet.m}`, UDim2.fromOffset(46, y + 20), UDim2.fromOffset(54, 54))
+		local name = (if pet.g then L.name(PetData.TIER[pet.g]) .. " " else "") .. (if pet.m ~= "normal" then L.name(PetData.MUTATION[pet.m]) .. " " else "") .. L.name(PetData.pets[pet.s])
+		local text = L.t("admin_pet_line", name, tostring(PetData.level(pet.x)))
+		Ui.text(f, text, UDim2.fromOffset(82, y), UDim2.new(1, -104, 0, 40), Ui.fitpx(text, W - 340, 24, true), { align = LEFT })
+		y += 44
+	end
+	if #pets > 5 then
+		Ui.text(f, L.t("admin_more", #pets - 4), UDim2.fromOffset(82, y), UDim2.new(1, -104, 0, 40), 24, { align = LEFT })
+		y += 44
+	end
+	Ui.text(f, table.concat(q.lines, "\n"), UDim2.fromOffset(22, y + 6), UDim2.new(1, -44, 1, -y - 104), 23, { align = LEFT, wrap = true, top = true, color = if q.pets then C.yellow else nil })
+	Ui.button(f, L.t("admin_no"), UDim2.new(0, 18, 1, -22), UDim2.fromOffset(240, 66), C.green, function()
+		sure = nil
+		Windows.rebuild()
+	end, { anchor = V2(0, 1), px = 28 })
+	Ui.button(f, q.go, UDim2.new(1, -18, 1, -22), UDim2.fromOffset(300, 66), C.red, q.act, { anchor = V2(1, 1), px = Ui.fitpx(q.go, 260, 28, true) }).frame.Name = "Sure"
+end
+
+-- Копии перед полным сбросом: какую вернуть.
+local function undo(b: Frame, player: Player, list: { any })
+	local name = player.DisplayName
+	Ui.button(b, L.t("back"), UDim2.fromOffset(226, 58), UDim2.fromOffset(150, 50), C.slate, function()
+		copies = nil
+		Windows.rebuild()
+	end, { px = 23 })
+	if #list == 0 then
+		Ui.text(b, L.t("admin_undo_none"), UDim2.fromOffset(236, 130), UDim2.new(1, -250, 0, 80), 26, { wrap = true })
+	end
+	for i, copy in list do
+		local when = os.date("%d.%m %H:%M", copy.at) :: string
+		local f = Ui.panel(b, UDim2.fromOffset(226, 58 + 62 * i), UDim2.new(1, -226, 0, 58), C.blue, nil, "plank")
+		Ui.text(f, when, UDim2.fromOffset(18, 0), UDim2.fromOffset(130, 52), 21, { align = LEFT, raw = true })
+		local text = L.t("admin_copy", L.far(copy.best), tostring(copy.rebirths), tostring(copy.pets))
+		Ui.text(f, text, UDim2.fromOffset(152, 0), UDim2.new(1, -300, 0, 52), Ui.fitpx(text, W - 226 - 300, 21, true), { align = LEFT, wrap = true })
+		Ui.button(f, L.t("admin_back"), UDim2.new(1, -8, 0.5, -3), UDim2.fromOffset(130, 46), C.green, function()
+			sure = { title = L.t("admin_undo_ask", name), lines = { L.t("admin_undo_text", when) }, go = L.t("admin_back"), act = function()
+				if send("back", "", copy.at) then
+					target = nil
+					Hud.toast(L.t("admin_ready"))
+					Windows.rebuild()
+				end
+			end }
+			Windows.rebuild()
+		end, { anchor = V2(1, 0.5), px = 21 }).frame.Name = "Copy"
+	end
+end
+
+-- Полка «Отнять»: питомцы игрока, сброс по частям и целиком, возврат, топ.
+local PARTS = { { "speed", "speed" }, { "coins", "coins" }, { "pets", "admin_pets" }, { "rebirths", "rebirths" }, { "all", "admin_all" } }
+local function taking(b: Frame, player: Player)
+	if not who then
+		Ui.text(b, L.t("busy"), UDim2.fromOffset(226, 160), UDim2.new(1, -226, 0, 60), 30)
+		return
+	end
+	if copies then
+		undo(b, player, copies)
+		return
+	end
+	local name = player.DisplayName
+	local crew = {}
+	for i, uid in who.team do
+		if i <= who.slots and who.pets[uid] then
+			table.insert(crew, who.pets[uid])
+		end
+	end
+	local top, low = Balance.edge(crew)
+	local each = who.rate / Balance.teamPower(crew)
+	local power: { [string]: number }, uids, chosen, dear = {}, {} :: { string }, {} :: { string }, 0
+	for uid: string, pet in who.pets do
+		power[uid] = Balance.pull(pet, top, low)
+		table.insert(uids, uid)
+	end
+	table.sort(uids, function(x, y)
+		return if power[x] == power[y] then x < y else power[x] > power[y]
+	end)
+	for _, uid in uids do
+		if marked[uid] then
+			table.insert(chosen, uid)
+		end
+	end
+	local list = Ui.scroll(b, UDim2.fromOffset(224, 48), UDim2.new(1, -224, 1, -48 - 122))
+	list.Name = "List"
+	Windows.grid(list, W - 224, H - 170, CARD, 8, #uids, function(i: number, at: UDim2)
+		local uid = uids[i]
+		local pet = who.pets[uid]
+		local card = petCard(list, at, pet, if pet.g then Ui.TIER[pet.g] else Ui.RANK[PetData.pets[pet.s].rarity], marked[uid] == true, function()
+			marked[uid] = if marked[uid] then nil else true
+			Windows.rebuild()
+		end, PetData.level(pet.x))
+		card.power.Text, card.each.Text = L.num(power[uid]), "+" .. L.num(power[uid] * each) .. L.t("per_sec")
+		if table.find(who.team, uid) then
+			Ui.sticker(card.button.frame, "sled_husky", UDim2.fromOffset(26, 64), UDim2.fromOffset(46, 46)) -- едет в упряжке
+		end
+		if PetData.pets[pet.s].paid then
+			Ui.tag(card.button.frame, utf8.char(0xE002), UDim2.new(1, -8, 0, 34), 20, C.orange, V2(1, 0), 4)
+		end
+	end)
+	local function go(part: string, id: string)
+		local count = 0
+		for _, pet in who.pets do
+			count += if PetData.dear(pet) then 0 else 1
+		end
+		local now = if part == "pets" then count elseif part == "rebirths" then who.rebirths else L.num(who[part] or 0)
+		sure = { title = L.t("admin_reset_ask", name, L.t(id)), lines = { if part == "all" then L.t("admin_reset_all") else L.t("admin_reset_" .. part, tostring(now)) }, go = L.t("admin_reset_do"), act = function()
+			if send("reset", part) then
+				Hud.toast(L.t("admin_ready"))
+				sure = nil
+				if part == "all" then
+					target = nil -- он уже выходит
+				else
+					study(player)
+				end
+				Windows.rebuild()
+			end
+		end }
+		Windows.rebuild()
+	end
+	local resets: { Chip } = {}
+	for i, row in PARTS do
+		resets[i] = { text = L.t(row[2]), color = if row[1] == "all" then C.red else C.slate, name = "Reset", act = function()
+			go(row[1], row[2])
+		end }
+	end
+	local word = L.t("admin_reset")
+	Ui.text(b, word, UDim2.new(0, 230, 1, -118), UDim2.fromOffset(90, 44), 22, { align = LEFT })
+	chips(b, resets, 310, UDim.new(1, -118), W - 310, 48)
+	local low2: { Chip } = { { text = L.t("admin_undo"), color = C.slate, act = function()
+		local got = Hud.ask("Admin", "copies", player.UserId, "", 0, "")
+		if got and target == player then
+			copies = got
+			Windows.rebuild()
+		end
+	end } }
+	if player ~= Env.player then -- сам админ в таблицы и так не попадает
+		table.insert(low2, { text = L.t(if who.off then "admin_top_return" else "admin_top"), color = C.slate, act = function()
+			local off = not who.off
+			sure = { title = L.t(if off then "admin_top_off" else "admin_top_on", name), lines = { if off then L.t("admin_top_text") else "" }, go = L.t(if off then "admin_cut" else "admin_back"), act = function()
+				if Hud.ask("Admin.Top", player.UserId, off) then
+					Hud.toast(L.t("admin_ready"))
+					sure = nil
+					study(player)
+					Windows.rebuild()
+				end
+			end }
+			Windows.rebuild()
+		end })
+	end
+	table.insert(low2, { text = L.t("admin_take_n", #chosen), color = if #chosen > 0 then C.red else C.off, name = "Take", act = function()
+		if #chosen == 0 then
+			Hud.toast(L.t("admin_take_who"))
+			return
+		end
+		local pets, lines, paid = {}, {}, 0
+		for i, uid in chosen do
+			pets[i] = who.pets[uid]
+			paid += if PetData.pets[pets[i].s].paid then 1 else 0
+		end
+		if paid > 0 then
+			table.insert(lines, L.t("admin_take_paid", paid))
+		end
+		if #chosen == #uids then
+			table.insert(lines, L.t("admin_take_last"))
+		end
+		sure = { title = L.t("admin_take_ask", name), lines = lines, pets = pets, go = L.t("admin_take_n", #chosen), act = function()
+			local got = Hud.ask("Admin.Take", player.UserId, chosen)
+			if got then
+				Hud.toast(L.t("admin_taken", got.count))
+				sure, marked = nil, {}
+				study(player)
+				Windows.rebuild()
+			end
+		end }
+		Windows.rebuild()
+	end })
+	chips(b, low2, 226, UDim.new(1, -62), W - 226, 62)
+end
+
 -- Кому и что дать.
 local function person(b: Frame, player: Player)
 	local side = Ui.panel(b, UDim2.new(), UDim2.new(0, 214, 1, 0), C.red)
@@ -340,12 +656,26 @@ local function person(b: Frame, player: Player)
 			end)
 		end
 	end
-	for i, name in { "pets", "items", "sleds", "stats", "tags" } do
-		chip(b, L.t("admin_" .. name), 226 + (i - 1) * 131, 0, 125, kind == name, function()
-			kind, picked, amount = name, "", ""
-		end)
+	fill = nil
+	if whose ~= player then
+		meetPlayer(player)
 	end
-	if kind == "tags" then
+	if sure then
+		question(b, sure)
+		return
+	end
+	local tabs: { Chip } = {}
+	for i, name in { "pets", "items", "sleds", "stats", "tags", "take" } do
+		tabs[i] = { text = L.t("admin_" .. name), color = if kind == name then C.yellow else C.slate, act = function()
+			kind, picked, amount, copies = name, "", "", nil
+			Windows.rebuild()
+		end }
+	end
+	chips(b, tabs, 226, UDim.new(0, 0), W - 226, 46)
+	if kind == "take" then
+		taking(b, player)
+		return
+	elseif kind == "tags" then
 		tagShelf(b, player)
 		return
 	end
@@ -358,41 +688,27 @@ local function person(b: Frame, player: Player)
 	if amount == "" and #now.sums > 0 then
 		amount = tostring(now.sums[1])
 	end
-	local low = if kind == "pets" then 214 else 64
-	local list = Ui.scroll(b, UDim2.fromOffset(224, 48), UDim2.new(1, -224, 1, -56 - low))
-	list.Name = "List"
-	Ui.grid(list, UDim2.fromOffset(150, 142), 8)
-	for i, row in rows do
-		local card = Ui.button(list, "", UDim2.new(), UDim2.new(), if row == now then C.yellow else row.color, function()
-			picked = row.id
-			if #row.sums > 0 and not table.find(row.sums, tonumber(amount) or -1) then
-				amount = tostring(row.sums[1])
-			end
-			Windows.rebuild()
-		end, { pic = "card", quiet = true })
-		card.frame.LayoutOrder = i
-		if row.pic then
-			Ui.sticker(card.frame, row.pic, UDim2.new(0.5, 0, 0, 44), UDim2.fromOffset(124, 124))
-		else
-			Ui.pic(card.frame, row.icon :: string, UDim2.new(0.5, 0, 0, 48), UDim2.fromOffset(76, 76), nil, V2(0.5, 0.5))
-		end
-		Ui.text(card.frame, row.name, UDim2.fromOffset(8, 92), UDim2.new(1, -16, 0, 40), 18, { wrap = true, color = if row == now then Ui.INK else nil })
-	end
 	if kind == "pets" then
-		for i, m in PetData.MUTATION_ORDER do
-			local text = if m == "normal" then L.t("admin_plain") else L.name(PetData.MUTATION[m])
-			local dot = Ui.button(b, text, UDim2.new(0, 226 + (i - 1) * 164, 1, -112), UDim2.fromOffset(156, 46), if coat == m then C.yellow else C.slate, function()
-				coat = m
+		petShelf(b)
+	else
+		local list = Ui.scroll(b, UDim2.fromOffset(224, 48), UDim2.new(1, -224, 1, -56 - 64))
+		list.Name = "List"
+		Ui.grid(list, UDim2.fromOffset(150, 142), 8)
+		for i, row in rows do
+			local card = Ui.button(list, "", UDim2.new(), UDim2.new(), if row == now then C.yellow else row.color, function()
+				picked = row.id
+				if #row.sums > 0 and not table.find(row.sums, tonumber(amount) or -1) then
+					amount = tostring(row.sums[1])
+				end
 				Windows.rebuild()
-			end, { px = 21 })
-			dot.frame.Name = "Coat"
-		end
-		for i, id in { "", table.unpack(PetData.TIER_ORDER) } do
-			local text = if id == "" then L.t("no_tier") else L.name(PetData.TIER[id])
-			Ui.button(b, text, UDim2.new(0, 226 + (i - 1) % 5 * 131, 1, -208 + (i - 1) // 5 * 48), UDim2.fromOffset(125, 44), if tier == id then C.yellow else C.slate, function()
-				tier = id
-				Windows.rebuild()
-			end, { px = Ui.fitpx(text, 100, 20, true) }).frame.Name = "Tier"
+			end, { pic = "card", quiet = true })
+			card.frame.LayoutOrder = i
+			if row.pic then
+				Ui.sticker(card.frame, row.pic, UDim2.new(0.5, 0, 0, 44), UDim2.fromOffset(124, 124))
+			else
+				Ui.pic(card.frame, row.icon :: string, UDim2.new(0.5, 0, 0, 48), UDim2.fromOffset(76, 76), nil, V2(0.5, 0.5))
+			end
+			Ui.text(card.frame, row.name, UDim2.fromOffset(8, 92), UDim2.new(1, -16, 0, 40), 18, { wrap = true, color = if row == now then Ui.INK else nil })
 		end
 	end
 	local x = 226
@@ -400,6 +716,9 @@ local function person(b: Frame, player: Player)
 		Ui.text(b, L.t(if now.ask == "pet" or now.ask == "tread" or now.ask == "up" then "admin_level" else "admin_count"), UDim2.new(0, x, 1, -56), UDim2.fromOffset(92, 48), 22, { align = LEFT })
 		field(b, UDim2.new(0, x + 94, 1, -56), UDim2.fromOffset(120, 48), amount, "1", function(text: string)
 			amount = text
+			if fill then
+				fill()
+			end
 		end)
 		for i, n in now.sums do
 			Ui.button(b, L.num(n), UDim2.new(0, x + 222 + (i - 1) * 74, 1, -56), UDim2.fromOffset(68, 50), if tonumber(amount) == n then C.yellow else C.slate, function()
@@ -411,6 +730,7 @@ local function person(b: Frame, player: Player)
 	local give = Ui.button(b, L.t("admin_give"), UDim2.new(1, 0, 1, 2), UDim2.fromOffset(188, 66), C.green, function()
 		if send(now.ask, now.thing, tonumber(amount) or 0, if tier == "" then coat else `{coat}:{tier}`) then
 			Hud.toast(L.t("admin_done"))
+			study(player)
 		end
 	end, { anchor = V2(1, 1), px = 32 })
 	give.frame.Name = "Give"
@@ -418,6 +738,7 @@ end
 
 -- Список игроков и то, что касается всего сервера.
 local function crowd(b: Frame)
+	whose = nil -- выберут снова, спросим заново
 	local list = Ui.scroll(b, UDim2.new(), UDim2.new(1, 0, 1, -148))
 	list.Name = "List"
 	Ui.grid(list, UDim2.fromOffset(204, 156), 10)
@@ -461,9 +782,9 @@ local function crowd(b: Frame)
 	end, { anchor = V2(1, 1), px = 27 })
 end
 
--- shelf_: какая полка открыта, sure: сразу с вопросом о запрете входа.
-function AdminPanel.open(player: Player?, shelf_: string?, sure: boolean?)
-	target, kind, doubt, amount = player, shelf_ or kind, if sure then "ban" else nil, ""
+-- shelf_: какая полка открыта, ban: сразу с вопросом о запрете входа.
+function AdminPanel.open(player: Player?, shelf_: string?, ban: boolean?)
+	target, kind, doubt, amount, whose = player, shelf_ or kind, if ban then "ban" else nil, "", nil
 	Windows.close()
 	Windows.open("admin")
 end
@@ -565,6 +886,8 @@ function AdminPanel.init()
 	Net.On("Announce", function(info: any)
 		if info.kind == "say" then
 			tell(info.name, info.text)
+		elseif info.kind == "welcome" then
+			Hud.prize(L.t("early_title"), info.id, L.t("early_gift"))
 		elseif info.kind == "gift" then
 			-- Что выдал админ.
 			local pic, text = info.id, ""

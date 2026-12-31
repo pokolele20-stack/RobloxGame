@@ -222,6 +222,42 @@ function B.best(pets: { Mate }, n: number): { number }
 	return best
 end
 
+-- Куда встанет новый зверь: номер места в упряжке из slots мест. nil: он её не усиливает. gone у места: зверя на нём уже нет.
+-- Неразлучный встаёт и при равной силе: он особый.
+function B.join(team: { any }, slots: number, pet: Mate): number?
+	if #team < slots then
+		return #team + 1
+	end
+	local crew = table.clone(team)
+	local place, best = nil, B.teamPower(crew) * (if PetData.bond(pet.s, pet.m) then 1 - 1e-9 else 1 + 1e-9)
+	for i, was in team do
+		if was.gone or not PetData.bond(was.s, was.m) then
+			crew[i] = pet
+			local power = B.teamPower(crew)
+			if power > best then
+				place, best = i, power
+			end
+			crew[i] = was
+		end
+	end
+	return place
+end
+
+B.ALBUM = 0.02 -- прибавка к тренировке за каждую строку альбома
+-- Что даст зверь, если его выдать: сила рядом с этой упряжкой, его «Скорость» в секунду и «Скорость» всей упряжки после выдачи.
+-- rate: «Скорость» сейчас. index: сколько строк в альбоме, если такого зверя в нём ещё нет.
+function B.gift(team: { any }, slots: number, rate: number, pet: Mate, index: number?): (number, number, number)
+	local crew = table.move(team, 1, math.min(#team, slots), 1, {}) :: { any }
+	local each = rate / B.teamPower(crew)
+	local at = B.join(team, slots, pet)
+	if at and at <= slots then
+		crew[at] = pet
+	end
+	local top, low = B.edge(crew)
+	local power = B.pull(pet, top, low)
+	return power, power * each, B.teamPower(crew) * each * (if index then 1 + B.ALBUM / (1 + B.ALBUM * index) else 1)
+end
+
 -- Прирост «Скорости» в секунду без ускорителей.
 function B.trainRate(teamPower: number, treadmill: number, rebirths: number): number
 	return teamPower * B.treadmills[treadmill].mult * B.rebirthMult(rebirths)
