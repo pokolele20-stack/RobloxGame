@@ -52,6 +52,7 @@ local queue: { { q: any, L: string } } = {} -- правки, которых се
 local sending, led, ledTill = false, false, 0 -- led: двор на экране ведём мы, а не атрибут
 local s: any = nil -- открытая стройка
 local told = false -- про одинаковые вещи уже сказано
+local POP, HANG, FLY = 0.42, 0.95, 0.42 -- прибавка: когда вещь уже на снегу; сколько видно на месте; сколько летит
 local out: any = nil -- камера опускается
 local screen: Frame, layer: Frame -- экран с общим масштабом и всё, что на нём
 local refresh: () -> (), pick: (number?) -> (), turned: () -> (), layout: () -> (), sorted: () -> { string }
@@ -204,11 +205,14 @@ local function place(id: string, want: Thing): boolean
 	s.turns[id] = t.r
 	change({ op = op, id = id, cx = t.cx, cz = t.cz, r = t.r }, new)
 	if plus > 0 then
+		for _, f in s.flights do -- прошлая прибавка уступает место: летит сразу
+			f.t = math.max(f.t, POP + HANG)
+		end
 		table.insert(s.flights, { t = 0, at = t, n = plus, kind = Decor.KIND[Decor.items[id].group] })
 	end
 	if not told and Decor.count(new, id) == 2 then -- правило одинаковых словами, раз за игру
 		told = true
-		Hud.toast(L.t("build_half"))
+		s.note = 3.5
 	end
 	pick(#new)
 	return true
@@ -802,7 +806,6 @@ local function count(dt: number)
 	end
 end
 -- «+6%» выскакивает над вставшей вещью, висит и по дуге уходит в свою плашку.
-local POP, HANG, FLY = 0.42, 0.95, 0.42 -- когда вещь уже на снегу; сколько видно на месте; сколько летит
 local function fly(dt: number)
 	for i = #s.flights, 1, -1 do
 		local f = s.flights[i]
@@ -1360,7 +1363,31 @@ local function centreOf(o: GuiObject): Vector2 -- середина кнопки 
 	local a = o.AnchorPoint
 	return V2(o.Position.X.Offset + o.Size.X.Offset * (0.5 - a.X), o.Position.Y.Offset + o.Size.Y.Offset * (0.5 - a.Y)) / s.k
 end
+-- Слова внизу экрана: наверху они закрыли бы плашку, куда как раз летит число.
+local function remind(dt: number)
+	s.note -= dt
+	local f = layer:FindFirstChild("Note")
+	if s.note <= 0 or s.lesson then
+		s.note = nil
+		if f then
+			f:Destroy()
+		end
+	elseif not f then
+		local text, room = L.t("build_half"), s.view.X - s.left - 20
+		local px = Ui.fitpx(text, (room - 34) * s.k, 20 * s.k, true)
+		local board = Ui.panel(layer, UDim2.new(), UDim2.fromOffset(Ui.wide(text, px) + 34 * s.k, 44 * s.k), C.yellow, V2(0.5, 1), "chip")
+		board.Name = "Note"
+		Ui.text(board, text, UDim2.new(), UDim2.new(1, 0, 1, -5), px, { color = Ui.INK })
+		put(board, s.left + 8 + room / 2, s.view.Y - 8)
+		local size = Ui.scale(board)
+		size.Scale = 0.8
+		Ui.tween(size, 0.3, { Scale = 1 })
+	end
+end
 local function guide(dt: number)
+	if s.note then
+		remind(dt)
+	end
 	local l = s.lesson
 	if not l then
 		return

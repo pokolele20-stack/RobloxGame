@@ -3789,6 +3789,7 @@ local function build_()
 	local was = stands()[n + 1]
 	tap("стройка: повернуть", named("turn"), function() return stands()[n + 1].r ~= was.r end)
 	tap("стройка: ещё такая", named("two"), function() return #stands() == n + 2 and data.Yard.Box == 28 end)
+	check("стройка: вторая такая же, правило словами", till(function() return shows(L.t("build_half"), "Build") end), screenNow())
 	do -- вплотную
 		local a, b = stands()[n + 1], stands()[n + 2]
 		check("стройка: встала вплотную", math.abs(a.cx - b.cx) + math.abs(a.cz - b.cz) == 2, data.Yard.L)

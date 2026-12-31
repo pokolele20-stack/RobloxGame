@@ -105,7 +105,7 @@ if only == "teach" then
 	tap("check") step(34) shot("t4_exit")
 	if film then step(10) end
 	tap("cross") step(34) shot("t5_end")
-	if film then step(270) end
+	if film then step(420) end
 	return zipped()
 end
 step(10) shot("rise")
