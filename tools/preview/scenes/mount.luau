@@ -116,7 +116,7 @@ local function step(dt)
 	now += dt tapeClock += dt
 	if ground then ground.CFrame = CFrame.new(r.Position.X, ICE - 1, r.Position.Z) end -- запись бросает деталь, если до её середины далеко: земля едет с игроком
 	Mount.drive(dt)
-	if hop > 0 or vy > 0 then vy -= 196.2 * dt hop = math.max(0, hop + vy * dt) if hop == 0 then vy = 0 end end
+	if hop > 0 or vy > 0 then vy -= 196.2 * dt vy = Mount.fall(vy, dt) or vy hop = math.max(0, hop + vy * dt) if hop == 0 then vy = 0 end end
 	net(dt)
 	if not guest then r.CFrame = CFrame.new(r.Position.X, ICE + high + hop, r.Position.Z) * r.CFrame.Rotation end
 	for _, b in bodies do for m, c0 in b.joints do m.C0, m.Transform = c0, CFrame.identity end end -- C0 тоже: иначе езда снимет мерку с тела посреди шага, и руки мимо
@@ -167,7 +167,7 @@ end
 local function sit(record)
 	run(0.3, false)
 	me.attrs.Mount = require(Shared.Mounts).write(KIND .. ":normal:40", now)
-	run(3.9, record)
+	run(if KIND == "inferno_dragon" then 4.8 else 3.9, record) -- дракон дольше летит
 end
 local function jump() if hop == 0 then vy = 50 * (Mount.all[me] and Mount.all[me].look.spring or 1) end end
 if what == "sit" then sit(true)
@@ -181,13 +181,13 @@ elseif what == "trot" then sit(false) stick = V3(0, 0, -0.36) run(1.5, false) ru
 elseif what == "turn" then
 	sit(false)
 	run(6.5, true, function(t) stick = if t < 0.8 then V3(0, 0, 1) elseif t < 2 then Vector3.zero elseif t < 3 then V3(0, 0, -1) elseif t < 4 then V3(1, 0, -0.3).Unit elseif t < 5 then V3(0, 0, 1) else Vector3.zero end)
-elseif what == "jump" then sit(false) stick = V3(0, 0, -1) run(1.4, false) run(0.2, true) jump() run(1.3, true)
-elseif what == "hop" then sit(false) run(0.3, false) run(0.1, true) jump() run(1.4, true)
+elseif what == "jump" then sit(false) stick = V3(0, 0, -1) run(1.4, false) run(0.2, true) jump() if KIND == "inferno_dragon" then run(0.62, true) Mount.jump() run(2.1, true) else run(1.3, true) end
+elseif what == "hop" then sit(false) run(0.3, false) run(0.1, true) jump() run(if KIND == "inferno_dragon" then 2.4 else 1.4, true)
 elseif what == "trick" then sit(false) run(4.4, false) run(7.6, true)
 elseif what == "down" then sit(false) run(0.4, false) if guest then me.attrs.Mount = nil else mod("Mount").press() end run(3.6, true)
 elseif what == "all" then
 	sit(true)
 	run(5, true, function(t) stick = if t < 0.4 then Vector3.zero elseif t < 1 then V3(0, 0, -0.3) else V3(math.clamp((t - 2.6) * 2, 0, 1), 0, -1).Unit end)
-	jump() run(1.5, true) stick = Vector3.zero run(4, true) Mount.press() run(3.4, true)
+	jump() run(if KIND == "inferno_dragon" then 2.4 else 1.5, true) stick = Vector3.zero run(4, true) Mount.press() run(3.4, true)
 end
 return tapeOut()

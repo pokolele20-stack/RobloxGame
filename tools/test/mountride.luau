@@ -61,8 +61,7 @@ local function step(keep)
 	now += dt
 	Mount.drive(dt)
 	if hop > 0 or vy > 0 then
-		if Mount.fall then vy = Mount.fall(vy, dt) or vy end
-		vy -= 196.2 * dt hop = math.max(0, hop + vy * dt) if hop == 0 then vy = 0 end
+		vy -= 196.2 * dt vy = Mount.fall(vy, dt) or vy hop = math.max(0, hop + vy * dt) if hop == 0 then vy = 0 end
 	end
 	if r and r.Parent then r.CFrame = CF(r.Position.X, ICE + high + hop, r.Position.Z) * r.CFrame.Rotation end
 	Mount.pose(dt) World.update(dt) Mount.update(dt) Rig.flush()
@@ -167,6 +166,36 @@ if BODY == "camp" then
 	end
 	check(string.format("лагерь: %d подъездов к %d преградам, зверь в них не входит", tried, #solids), through == 0 and tried > 30, string.format("вошёл %d раз, прямо до %.1f, в повороте до %.1f; %s", through, deep, spun, table.concat(names, "; ")))
 	check("камера не внутри преград", camin == 0, string.format("%d кадров из %d", camin, cams))
+	if look.glide then -- крылатый: двенадцать сторон, прыгает со взмахом без передышки: за край лагеря и на крыши не попал
+		local out, roof, seen2 = 0, 0, {}
+		local function inside(x, z)
+			local yes, list = false, mod("CampLand").EDGE
+			for i, a in list do local b = list[i % #list + 1] if (a[2] > z) ~= (b[2] > z) and x < (b[1] - a[1]) * (z - a[2]) / (b[2] - a[2]) + a[1] then yes = not yes end end
+			return yes
+		end
+		local under = RaycastParams.new() under.RespectCanCollide = true under.FilterDescendantsInstances = { me.Character, p }
+		for n = 0, 11 do
+			task.wait()
+			local way = CFrame.Angles(0, n * math.pi / 6 + 0.13, 0).LookVector
+			hop, vy = 0, 0
+			r.CFrame = CFrame.lookAlong(V3(0, ICE + high, 60), way)
+			Mount.shift(select(2, r.CFrame:ToEulerAnglesYXZ())) stick = way
+			for i = 1, 12 * HZ do
+				if hop == 0 and i % 9 == 0 then vy = 50 * look.spring elseif i % 4 == 0 then Mount.jump() end
+				step()
+				if i % 60 == 0 then stick = CFrame.Angles(0, 0.35 * math.sin(i), 0) * way end
+				local at = r.Position
+				if not inside(at.X, at.Z) then out += 1 end
+				if hop > 1 then
+					local hit = WS:Raycast(at, V3(0, -hop - high, 0), under)
+					if hit and hit.Position.Y > ICE + 5.3 then roof += 1 seen2[hit.Instance:GetFullName()] = (seen2[hit.Instance:GetFullName()] or 0) + 1 end
+				end
+			end
+		end
+		local names2 = {} for k, v in seen2 do table.insert(names2, k .. " " .. v) end
+		check("полёт по лагерю в 12 сторон: за край не вылетает", out == 0, out .. " кадров")
+		check("полёт по лагерю: над высоким не оказывается", roof == 0, roof .. " кадров; " .. table.concat(names2, "; "))
+	end
 	print(table.concat(log, "\n") .. "\nошибок " .. fails .. " из " .. #log)
 	return "x"
 end
@@ -271,7 +300,48 @@ for _, hz in { 10, 30, 60 } do -- мера в studs/с, а не в studs за к
 	me.attrs.Mount = nil stick = Vector3.zero clean("  слез")
 end
 HZ = 30
---EXTRA
+-- 7. На крыльях: высота и спуск ограничены, выше дома не взлететь, через низкое можно.
+if look.glide then
+	for _, hz in { 10, 30, 60 } do
+		HZ = hz born() sit() stick = V3(0, 0, -1) run(1)
+		vy = 50 * (look.spring or 1)
+		local top, quick, long, leap, back = 0, 0, 0, 0, 0
+		for i = 1, 5 * hz do
+			if i % 3 == 0 then Mount.jump() end -- жмёт прыжок без остановки
+			step(function(one) if one.air > 0 then long += 1 / hz back = math.max(back, leap - one.leap) leap = one.leap end end)
+			top, quick = math.max(top, hop), math.max(quick, -vy)
+			if hop == 0 and i > 3 then break end
+		end
+		check(string.format("%d кадров: полёт не выше %d, спуск не быстрее 14, доля полёта назад не идёт", hz, look.glide.over), top < look.glide.over + 0.6 and top > 9 and quick <= 14 and long > 1 and long < 3 and back <= 0, string.format("высота %.1f, спуск %.1f, %.1f с", top, quick, long))
+		me.attrs.Mount = nil clean("  слез после полёта")
+	end
+	HZ = 30
+	local over, near = 0, 99
+	for from = 8, 44, 4 do -- с любого расстояния до стены высотой с низкий дом
+		for _, side in { 0, 0.5 } do
+			born() sit() wall(V3(160, 8, 60), CF(0, 4, -90)) stick = CFrame.Angles(0, side, 0) * V3(0, 0, -1)
+			local up = false
+			run(5, function(one)
+				local gap = 60 - (AT.Z - one.root.Position.Z)
+				if not up and gap < from + look.nose * one.body.s then up = true vy = 50 * look.spring end
+				if up and one.air > 0.3 then Mount.jump() end
+				near = math.min(near, gap) if gap < 1 then over += 1 end
+			end)
+			walls:ClearAllChildren()
+		end
+	end
+	check("на крышу в 8 studs не залетает ни с какого разбега", over == 0, string.format("ближе всего %.1f", near))
+	born() sit() wall(V3(160, 3.4, 2), CF(0, 1.7, -60)) stick = V3(0, 0, -1)
+	local up, far = false, 0
+	run(3.4, function(one) far = AT.Z - one.root.Position.Z if not up and far > 60 - 17 - look.nose * one.body.s then up = true vy = 50 * look.spring end end)
+	check("через забор в 3,4 перелетает", far > 64, string.format("%.1f", far))
+	walls:ClearAllChildren() me.attrs.Mount = nil clean("  слез за забором")
+	-- Трюк с огнём: сняли посреди пламени, лужа и уголь убраны.
+	born() sit() run(9.6) local lit = Mount.all[me] and Mount.all[me].body.own.burn ~= nil me.attrs.Mount = nil
+	check("огонь пошёл", lit) clean("  слез посреди огня")
+	born() sit() run(9.6) me.attrs.Mount = nil me.Character:Destroy() me.Character = nil step() step()
+	born() clean("  погиб посреди огня")
+end
 check("ни одного сломанного числа", worst.bad == 0, worst.bad)
 print(table.concat(log, "\n") .. "\nошибок " .. fails .. " из " .. #log)
 return "x"

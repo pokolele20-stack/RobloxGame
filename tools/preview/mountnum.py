@@ -2,6 +2,7 @@
 Печатает: лапа (сдвиг опорной за кадр), земля (насколько лапа выше или ниже снега), таз (зазор над спиной и заход), кисти (до шерсти), тело (заход тела всадника в зверя), рывок (ускорение таза и костей)."""
 import json, sys, numpy as np
 from scipy.spatial import cKDTree
+CREST = float(__import__('os').environ.get('CREST', 0)) # полуширина тонкого гребня посреди спины: он проходит сквозь таз нарочно и в замер не идёт (дракон 0.2)
 kind = sys.argv[2] if len(sys.argv) > 2 else 'storm_wolf'
 skin = json.load(open('/home/user/robloxgame/out/models/%s.skin.json' % kind)); mesh = skin['meshes']['Skin']
 P, N = np.array(mesh['p']).reshape(-1, 3), np.array(mesh['n']).reshape(-1, 3)
@@ -48,7 +49,7 @@ for i, f in enumerate(frames):
         hipname = 'LowerTorso' if 'LowerTorso' in man else 'Torso'
         if m['phase'] == 'ride':
             R, t = cf(man[hipname][0]); q = (near - t) @ R; z = man[hipname][1]
-            under = q[(np.abs(q[:, 0]) < .35) & (np.abs(q[:, 2]) < .4) & (q[:, 1] < .4)]
+            under = q[(np.abs(q[:, 0]) < .35) & (np.abs(q[:, 0]) >= CREST) & (np.abs(q[:, 2]) < .4) & (q[:, 1] < .4)]
             if len(under): 
                 gap = -z[1] / 2 - under[:, 1].max(); sums.setdefault('таз', []).append(gap); note('таз зазор', gap, no); note('таз заход', -gap, no)
             for side, g in (('Left', 0), ('Right', 1)):

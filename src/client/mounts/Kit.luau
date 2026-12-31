@@ -4,7 +4,7 @@
 -- Кадр в два шага: Kit.move решает позу и шаги от места, где тело будет, Kit.place ставит кости туда, где оно стало.
 local Kit = {}
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
-local sin, cos, pi, abs, max, min, clamp, exp, sqrt, atan2 = math.sin, math.cos, math.pi, math.abs, math.max, math.min, math.clamp, math.exp, math.sqrt, math.atan2
+local sin, cos, pi, abs, max, min, clamp, exp, sqrt, atan2, asin = math.sin, math.cos, math.pi, math.abs, math.max, math.min, math.clamp, math.exp, math.sqrt, math.atan2, math.asin
 local TAU = pi * 2
 
 -- Поза: числа и углы. x y z сдвиг тела (вправо, вверх, назад), pitch нос вверх, roll, yaw; arch горб спины, bend изгиб влево; neck, nose (морда от горизонта), look влево, tilt; jaw раскрыта, ears прижаты.
@@ -463,7 +463,7 @@ end
 
 -- Ставит зверя: base это земля под ним в этом кадре. gone: насколько ушёл под снег.
 function Kit.place(b: Body, base: CFrame)
-	local nodes = b.rig.nodes
+	local nodes, look = b.rig.nodes, b.look
 	local full = base * b.body
 	local chest = base * b.chest
 	local s, o = b.s, b.o :: { [string]: any }
@@ -516,7 +516,14 @@ function Kit.place(b: Body, base: CFrame)
 			ankle = got
 			l.tear = true
 		end
-		local r1, r2 = reach(l, goal)
+		local r1: CFrame, r2: CFrame
+		if look.upright then -- корпус лежит, а ноги под ним стоят: углы бедра считаются от отвеса, иначе вынесенная вперёд нога оказалась бы выше бедра
+			local level = A(-asin(clamp(base:VectorToObjectSpace(up.LookVector).Y, -1, 1)), 0, 0)
+			r1, r2 = reach(l, level:Inverse() * goal)
+			r1 = level * r1
+		else
+			r1, r2 = reach(l, goal)
+		end
 		local r3 = (up.Rotation * r1 * r2):Inverse() * rot
 		nodes[l.b[1]].rot, nodes[l.b[2]].rot = CF(0, 0, glide) * r1, r2
 		if l.b[3] then
@@ -534,7 +541,7 @@ function Kit.seat(b: Body): CFrame
 		return Kit.bone(b, b.look.on) * CF(p - b.homes[b.look.on])
 	end
 	local one, two = b.body * CF(p), b.chest * CF(p - b.homes.Chest)
-	return one:Lerp(two, 0.5)
+	return one:Lerp(two, 0.5) * A(b.look.rake or 0, 0, 0) -- rake: спина под седлом положе всего корпуса
 end
 -- Спина под седоком: точки pad из файла вида там, где они сейчас. hip: место корня седока, turn: его поворот, low: от корня до низа таза, half: полутаза вперёд и назад.
 -- Возвращает, насколько поднять корень, чтобы таз лёг на шерсть и не вошёл в неё: на вираже и на дыбах спина под ним другая.
