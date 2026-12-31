@@ -967,6 +967,27 @@ local function react(s: Sim.State, events: { Sim.Event })
 		elseif e.kind == "float" then
 			flight = true
 			Sound.play("portal", 0.6)
+		elseif e.kind == "dome" then
+			Sound.voice("prism_ceratops", "call", nil, 0.7)
+			Sound.play("whip", 0.9)
+			Fx.shake(1)
+		elseif e.kind == "dome_hit" and item then
+			TrackView.smash(item.id, party.frame.LookVector * s.v)
+			local dome = party.dome
+			if dome then
+				dome:blast()
+			end
+			Fx.coin(Path.frame(item.d, item.x, 5))
+			Sound.play("glass", 1.25)
+			Sound.play("smash", 1.15, 0.7)
+			Sound.play("coin", 1.6)
+			Hud.coin()
+			Fx.shake(1.5)
+		elseif e.kind == "dome_off" then
+			local dome = party.dome
+			if dome then
+				dome:close(if e.value ~= 1 then "fold" elseif s.caught then "smash" else "snap")
+			end
 		elseif (e.kind == "smash" or e.kind == "soft") and item then
 			TrackView.smash(item.id, party.frame.LookVector * s.v)
 			Sound.play("smash")

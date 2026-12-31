@@ -41,7 +41,7 @@ elseif what == "blow" then run(0.2) set(me, "horn", "blow", plot, 1.2) run(1.2 +
 elseif what == "peer" then run(0.2) set(me, "scope", "look", plot, 1.2) run(6) me.attrs.Place = nil run(0.5)
 elseif what == "send" or what == "home" or what == "sky" then
 	local who, list = {}, { { s = "frost_jerboa", m = "normal" }, { s = "leaf_pangolin", m = "normal" }, { s = "moss_shoebill", m = "normal" }, { s = "snow_markhor", m = "normal" } }
-	local crew = ({ { "frost_jerboa", "shroom_armadillo", "storm_wolf", "frost_mammoth" }, { "candy_glaucus", "lava_babirusa", "snow_markhor", "forest_leshy" }, { "moon_moth", "sand_moloch", "night_panther", "sun_lion" }, { "candy_kraken", "frost_narwhal", "dune_ammit", "shatter_bull" } })[flag("b", 0)] -- _bK другая четвёрка
+	local crew = ({ { "frost_jerboa", "shroom_armadillo", "storm_wolf", "frost_mammoth" }, { "candy_glaucus", "lava_babirusa", "snow_markhor", "forest_leshy" }, { "moon_moth", "sand_moloch", "night_panther", "sun_lion" }, { "candy_kraken", "frost_narwhal", "dune_ammit", "shatter_bull" }, { "hoop_cobra", "prism_ceratops", "shatter_bull", "prism_ceratops" } })[flag("b", 0)] -- _bK другая четвёрка
 	if crew then for i, name in crew do list[i] = { s = name, m = "normal" } end end
 	for i = 5 - flag("m", 4), 4 do table.insert(who, list[i]) end
 	local w, ago = flag("w", 1), flag("a", 60)

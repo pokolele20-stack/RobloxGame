@@ -1,4 +1,5 @@
 -- Окно набора и магазин. Через двоеточие: shop, ru, phone, se, pad, pc, low (новичок, стартовый набор), at240 (пролистать), t40 (кадр на 4.0 с),
+-- dome: набор трицератопса, в магазине он рядом с остальными,
 -- full (команда и так сильнее), имя пропуска (куплен), pet=вид (поставить в набор другого зверя: проверить высоких и длинных).
 -- film=0-60: кадры с 0 по 60, 20 в секунду, для ролика. low:full: стартовый набор у сильной команды.
 local text = "--ARG"
@@ -12,7 +13,8 @@ Offer.init()
 local Products = require(Shared.Products)
 Hud.price = function(key, label) label.Text = utf8.char(0xE002) .. (Products.passes[key] or Products.products[key]).price end -- цены магазина в облаке не спросить
 local new = has("low")
-local pack = Packs.byKey[if new then "StarterPack" else "PhoenixPack"]
+if has("dome") and Products.products.DomePack.id == 0 then Products.products.DomePack.id = 1 end
+local pack = Packs.byKey[if new then "StarterPack" elseif has("dome") then "DomePack" else "PhoenixPack"]
 local other = string.match(text, "pet=([%w_]+)")
 if other then pack.pet, pack.en, pack.ru = other, PetData.pets[other].en, PetData.pets[other].ru end
 local pets, t = team(if new and not has("full") then { "snow_markhor:normal:400", "frost_jerboa:normal:300", "leaf_pangolin:normal:60" } elseif has("full") then { "astral_leviathan:gold:90000", "astral_leviathan:gold:90000", "astral_leviathan:gold:90000" } else { "frost_mammoth:normal:3000", "crystal_dragon:normal:1200", "moss_shoebill:normal:600" })

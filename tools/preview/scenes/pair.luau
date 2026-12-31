@@ -6,7 +6,7 @@
 -- turn_<мир>_<сани>_<good|late>[_left][_num][_side|_top|_near|_back]: крутой поворот с двумя друзьями. good: нажал вовремя, late: проспал. _left: первый изгиб влево, _phone: экран телефона.
 -- ask_<мир>_<сани>_<heap|egg|woe>[_left][_side|_near|_face|_low|_top][_a2]: дорога с вопросом: гора монет, счастливое яйцо, пух. _a2: запись со второй секунды после въезда.
 -- _tall, _low, _old (R6), _anim (AnimationConstraint), _gear (шляпа и рюкзак): тело обоих.
--- _big: в упряжке самые крупные.
+-- _big: в упряжке самые крупные. _dome: вожаком трицератопс-купол, купол встаёт через 0,6 с после начала записи и дальше раз в 6 с (_dome2: через 2 с, _domeon: стоит всё время).
 -- _lag40: дорога 0,40 с в одну сторону.
 -- bail_..._roll, _belly, _back: какой из трёх уходов. _x20, _x-20: сани у края дороги.
 -- drive: сцена и старт у каюра. film: сцена у пассажира. shots: броски. stun: пятый удар подряд. catch: поимка и Бо. wild: дикий зверь впереди. seat: сани сбоку.
@@ -91,12 +91,15 @@ Hud.init() Windows.init() PairView.init() Camp.build() Camp.far(false) mod("Duel
 local group = tonumber(string.match("--ARG", "_g(%d)")) -- _g3: третья шестёрка из всех зверей, _grown: взрослые
 local six = {}
 for i, id in require(game.ReplicatedStorage.Shared.PetData).order do if group and math.ceil(i / 6) == group then table.insert(six, id .. ":normal:" .. (if table.find(arg, "grown") then 9000 else 5)) end end
-local pets, t = team(if group then six elseif table.find(arg, "big") then { "inferno_dragon:normal:9000", "void_tarasque:normal:9000", "yeti_king:normal:9000" } else { "storm_wolf:normal:200", "snow_markhor:normal:120" })
+local pets, t = team(if group then six elseif string.find("--ARG", "_dome") then { "prism_ceratops:normal:9000", "storm_wolf:normal:200", "snow_markhor:normal:120" } elseif table.find(arg, "big") then { "inferno_dragon:normal:9000", "void_tarasque:normal:9000", "yeti_king:normal:9000" } else { "storm_wolf:normal:200", "snow_markhor:normal:120" })
 State.set(state({ speed = math.max(9000, 2 * require(game.ReplicatedStorage.Shared.Zones).list[zone].need), pets = pets, team = t, runs = 9, sled = sled, sleds = { sled_start = true, [sled] = true }, best = 90000, settings = SEEN }))
 for k, name in { "roll", "belly", "back" } do if table.find(arg, name) then me.attrs.Bails, pal.attrs.Bails = 2 + k, 2 + k end end -- каким уходом спрыгивает: Bail
 local stats = State.data.stats
+local domed = if string.find("--ARG", "_dome2") then 2 elseif string.find("--ARG", "_dome") then 0.6 else nil
+if domed then require(Shared.Balance).perks(stats, { { s = "prism_ceratops" } } :: any) end
 mod("Controls").device = function() return "touch" end -- кнопка сама целится в середину зверя
 local hold -- держит отрыв
+local Sim9 = require(Shared.Sim)
 local Hop, Chunks = mod("Hop"), mod("SnowMan")
 local act: any -- кто прыгает
 local side = table.find(arg, "side") ~= nil
@@ -143,6 +146,15 @@ end
 local function step(rec)
 	local dt = 1 / FPS
 	clock += dt
+	if domed and s then
+		s.domeAt = 1e9 -- сам не встаёт: съёмке он нужен в срок
+		if table.find(arg, "domeon") then
+			if not s.caught and s.dome < 1.2 and clock > 3 then s.dome = 4 end
+		elseif rec then
+			domed -= dt
+			if domed <= 0 and not s.caught then domed = 6 s.dome = Sim9.DOME.time + Sim9.DOME.rise end
+		end
+	end
 	if row and s then s.lane, s.x, s.vx = row, row * 18, 0 end
 	if tidy and s then wipe(s.d - 40, s.d + 700) end
 	if hold and s then s.lead = hold if what == "foe" or what == "rush" then s.held = 1e9 else s.ghost = 9 end end

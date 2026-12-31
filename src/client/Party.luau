@@ -22,6 +22,7 @@ local Skid = require(script.Parent.Skid)
 local Trace = require(script.Parent.Trace)
 local Soil = require(script.Parent.Soil)
 local Relic = require(script.Parent.Relic)
+local Dome = require(script.Parent.Dome)
 
 local Party = {}
 Party.__index = Party
@@ -180,6 +181,11 @@ function Party.new(team: { Member }, sled: string, kit: { paint: string, reach: 
 		ahead += back + front + 1
 	end
 	self.length = ahead
+	for _, pet in team do
+		if ((PetData.pets[pet.s].perk or {}) :: any).dome then
+			self.dome = Dome.new(Rig.root)
+		end
+	end
 	-- Снег из-под лап: один источник на всю упряжку, переставляется под каждый шаг.
 	self.dust = Make.anchor(CFrame.identity, Rig.root)
 	local puff = Make.emitter(self.dust, { color = Color3.new(1, 1, 1), size = 1, life = 0.45, speed = 8, spread = 60, smoke = true, gravity = 12 })
@@ -197,6 +203,9 @@ function Party.new(team: { Member }, sled: string, kit: { paint: string, reach: 
 	for _, p in self.pets do
 		p.relic = Relic.new(p.rig)
 		p.body.ram = p.relic ~= nil or nil
+		if p.rig.id == "prism_ceratops" then
+			self.keeper = p.relic
+		end
 		p.slim = math.clamp(0.25 + 0.42 * p.rig.size.Y / math.max(1, 2 * p.body.half), 0.45, 1.25) -- насколько ложится в крутой поворот
 		p.quick = 90 + 90 * p.slim -- и как быстро
 	end
@@ -229,8 +238,12 @@ function Party.new(team: { Member }, sled: string, kit: { paint: string, reach: 
 	if pack then
 		self.flair = true
 		local one, two = Color3.fromHex(pack.trail[1]), Color3.fromHex(pack.trail[2])
+		local keys = {}
+		for i, hue in pack.trail do
+			keys[i] = ColorSequenceKeypoint.new((i - 1) / (#pack.trail - 1), Color3.fromHex(hue))
+		end
 		for _, trail in self.trails do
-			trail.Color, trail.Transparency = ColorSequence.new(one, two), NumberSequence.new(0.1, 1)
+			trail.Color, trail.Transparency = ColorSequence.new(keys), NumberSequence.new(0.1, 1)
 			trail.Lifetime, trail.LightEmission = 1.1, 0.5
 			trail.WidthScale = NumberSequence.new(1.5, 0.3)
 		end
@@ -677,6 +690,9 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		end
 	end
 	self:bind()
+	if self.dome then
+		self.dome:update(bones or dt, if s and not s.done and not s.quit then s.dome else 0, self.frame, if self.keeper then self.keeper:crown() else nil)
+	end
 	for _, item in if s then s.doom else {} do
 		if d + self.sled.size.Z / 2 + 8 > item.d then -- зверя в упряжке не видно или он не достал: разлетится перед самыми санями
 			self:crush(item)
@@ -767,6 +783,9 @@ function Party.destroy(self: any)
 	end
 	for _, line in self.lines do
 		line:Destroy()
+	end
+	if self.dome then
+		self.dome:destroy()
 	end
 	if self.half then
 		self.half:Destroy()

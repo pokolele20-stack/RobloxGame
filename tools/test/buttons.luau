@@ -22,7 +22,7 @@ end
 local seenError = {}
 Logs.MessageOut:Connect(function(text, kind)
 	-- Рывки ×50 и ×100 для тренировки вдвоём в магазине ещё не заведены, и сервер об этом честно пишет.
-	if (kind == Enum.MessageType.MessageError or kind == Enum.MessageType.MessageWarning) and not seenError[text] and not string.find(text, "Pull%d+ has id 0") then
+	if (kind == Enum.MessageType.MessageError or kind == Enum.MessageType.MessageWarning) and not seenError[text] and not string.find(text, "Pull%d+ has id 0") and not string.find(text, "DomePack has id 0") then
 		seenError[text] = true
 		check("консоль чистая", false, string.sub(text, 1, 400))
 	end
@@ -161,7 +161,10 @@ end
 -- Магазин Roblox: окно покупки одно, номер товара сверяется с настоящим каталогом.
 local market = { PromptProductPurchaseFinished = signal(), PromptGamePassPurchaseFinished = signal() } :: any
 local dialog, passes, verdict = nil, {}, nil
+local paper -- последний чек: его можно прислать ещё раз
 local catalog = {}
+local DOME = 999999001 -- пока у набора купола нет товара, часть 18 подставляет ему этот номер
+catalog[DOME] = { Name = "Dome Pack", PriceInRobux = 999, IsForSale = true }
 local function lookUp(id, kind)
 	assert(type(id) == "number" and id > 0 and id % 1 == 0, "номер товара: " .. tostring(id))
 	catalog[id] = catalog[id] or Real:GetService("MarketplaceService"):GetProductInfoAsync(id, kind)
@@ -199,7 +202,8 @@ local function pay(yes, late)
 		return true
 	end
 	local function receipt()
-		verdict = market.ProcessReceipt({ PlayerId = d.player.UserId, ProductId = d.id, PurchaseId = Http:GenerateGUID(false), CurrencySpent = 1, PlaceIdWherePurchased = 1 })
+		paper = { PlayerId = d.player.UserId, ProductId = d.id, PurchaseId = Http:GenerateGUID(false), CurrencySpent = 1, PlaceIdWherePurchased = 1 }
+		verdict = market.ProcessReceipt(paper)
 	end
 	if yes and not late then
 		receipt()
@@ -367,6 +371,9 @@ local function newSide(services, client)
 		local box = boxes[source]
 		if not box then
 			local text = source.Source
+			if HALF == 18 and source.Name == "Products" then
+				text = string.gsub(text, "DomePack = { id = 0,", `DomePack = {"{"} id = {DOME},`)
+			end
 			if #text > 190000 then -- таблица форм тел: кнопок в ней нет, а длиннее 200 000 знаков исходник не записать
 				return require(source)
 			end
@@ -1280,7 +1287,7 @@ local function guide()
 	sync()
 	-- Лес позади: спокойно постоял в лагере, и вышло предложение.
 	check("предложение вышло само после заезда", till(function() return C.gui.Offer:FindFirstChild("Offer", true) end, 8), screenNow())
-	buys("предложение, отказ", C.gui.Offer:FindFirstChild("Buy", true), "PhoenixPack", false)
+	buys("предложение, отказ", C.gui.Offer:FindFirstChild("Buy", true), if Products.products.DomePack.id ~= 0 then "DomePack" else "PhoenixPack", false)
 	tap("предложение само: крестик", C.gui.Offer:FindFirstChild("Close", true), function() return not C.gui.Offer:FindFirstChild("Offer", true) end)
 	check("предложение: сервер запомнил день", till(function() return State.data.offered == true end, 3))
 	-- Подписи: нажал, и зверь показал именно это.
@@ -1299,9 +1306,10 @@ local function guide()
 end
 -- Предложение зверя: только после заезда, цена из Roblox, крестик сразу.
 local function offer()
+	local BIG = if Products.products.DomePack.id ~= 0 then "DomePack" else "PhoenixPack"
 	local Offer = C.mod("Offer")
 	local pack = Offer.pick(State.data)
-	check("предложение: сначала большой набор", pack and pack.key == "PhoenixPack")
+	check("предложение: сначала большой набор", pack and pack.key == BIG)
 	check("предложение: второй раз подряд молчит", not Offer.tick())
 	local function show()
 		Offer.show(pack)
@@ -1313,12 +1321,12 @@ local function offer()
 	check("предложение ушло, когда открыли окно", till(function() return not C.gui.Offer:FindFirstChild("Offer", true) end, 1))
 	press(cross())
 	show()
-	buys("предложение", C.gui.Offer:FindFirstChild("Buy", true), "PhoenixPack", true)
+	buys("предложение", C.gui.Offer:FindFirstChild("Buy", true), BIG, true)
 	hatched("предложение: зверь вышел в лагерь")
-	check("предложение: зверь у игрока", till(function() return (State.data.purchases.PhoenixPack or 0) > 0 end, 3))
+	check("предложение: зверь у игрока", till(function() return (State.data.purchases[BIG] or 0) > 0 end, 3))
 	check("предложение: купленное больше не предлагают", till(function()
 		local next = Offer.pick(State.data)
-		return next and next.key == "StarterPack"
+		return next and next.key == (if BIG == "DomePack" then "PhoenixPack" else "StarterPack")
 	end, 3))
 end
 local function camp()
@@ -2646,14 +2654,14 @@ local function shop()
 	for _, key in { "CoinsS", "CoinsM", "CoinsL" } do
 		least[key] = function() return math.max(400, Balance.distanceCoins(data.Best)) * Products.products[key].mult end
 	end
-	local inside2 = { StarterPack = { potion_speed = 3, potion_coins = 3 }, PhoenixPack = { potion_speed = 3, potion_coins = 3, treat = 20 }, Potions = { potion_speed = 3, potion_coins = 3 } }
+	local inside2 = { StarterPack = { potion_speed = 3, potion_coins = 3 }, PhoenixPack = { potion_speed = 3, potion_coins = 3, treat = 20 }, DomePack = { potion_speed = 5, potion_coins = 5, treat = 40 }, Potions = { potion_speed = 3, potion_coins = 3 } }
 	local gain = {
-		StarterPack = pets2, PhoenixPack = pets2, TrainHour = function() return data.Speed end, CoinsS = money, CoinsM = money, CoinsL = money,
+		StarterPack = pets2, PhoenixPack = pets2, DomePack = pets2, TrainHour = function() return data.Speed end, CoinsS = money, CoinsM = money, CoinsL = money,
 		Potions = function() return have("potion_speed") end, YetiEvent = function() return WS:GetAttribute("YetiEvent") end, TrackReroll = function() return WS:GetAttribute("Window") end,
 	}
 	for _, source in { Products.passes, Products.products } do
 		for key, def in source do
-			if def.hidden then
+			if def.hidden or def.id == 0 then
 				continue
 			end
 			local name = L.name(def)
@@ -2724,6 +2732,100 @@ local function shop()
 	end
 	P.weather = skies
 	press(cross())
+end
+
+---------------------------------------------------------------------------
+-- 10б. Набор купола: покупка целиком, пока настоящего товара ещё нет. Полные гнёзда, повтор чека, выход между оплатой и выдачей
+---------------------------------------------------------------------------
+local function dome_()
+	C.mod("Offer").tick = function() return false end
+	local Packs = require(RS.Shared.Packs)
+	local pack = Packs.byKey.DomePack
+	local function mine() -- сколько таких зверей и один из них
+		local n, one = 0, nil
+		for uid, pet in data.Pets do
+			if pet.s == pack.pet then
+				n += 1
+				one = uid
+			end
+		end
+		return n, one
+	end
+	local function poster()
+		local f = C.gui.Windows:FindFirstChild("PosterDomePack", true)
+		return f and f:FindFirstChild("Buy", true)
+	end
+	data.Runs, data.Best = 3, math.max(data.Best, 9100)
+	-- Гнёзда забиты до отказа, в упряжке три сильных, среди остальных один слабейший.
+	local team = {}
+	data.Pets, data.Team = {}, {}
+	for i = 1, 3 do
+		team[i] = P.addPet(data, "astral_leviathan", "normal", 90000)
+	end
+	data.Team = table.clone(team)
+	while P.petCount(data) < Balance.PET_CAP do
+		P.addPet(data, "storm_wolf", "normal")
+	end
+	local weak = nil
+	for uid in data.Pets do
+		if not weak and not table.find(team, uid) then
+			weak = uid
+		end
+	end
+	data.Pets[weak].s = "frost_jerboa"
+	sync()
+	open("shop")
+	local shown = till(poster)
+	check("купол: афиша в магазине с ценой", shown and string.find(words(shown), "999", 1, true), shown and words(shown))
+	local bull = C.gui.Windows:FindFirstChild("PosterPhoenixPack", true)
+	check("купол: афиша рядом с быком, слева от него", bull and shown and bull.Position.Y == C.gui.Windows:FindFirstChild("PosterDomePack", true).Position.Y and bull.Position.X.Offset > 0)
+	local treats, speed, purse = have("treat"), data.Speed, money()
+	buys("купол, отказ", poster, "DomePack", false)
+	task.wait(0.3)
+	check("купол: отказался, ничего не выдано", mine() == 0 and have("treat") == treats and P.petCount(data) == Balance.PET_CAP)
+	buys("купол", poster, "DomePack", true)
+	hatched("купол")
+	local n, uid = mine()
+	check("купол: один зверь", n == 1, n)
+	check("купол: уровень", uid and PetData.level(data.Pets[uid].x) == pack.level)
+	check("купол: сразу в упряжке", table.find(data.Team, uid) ~= nil and player:GetAttribute("Team") and string.find(player:GetAttribute("Team"), pack.pet, 1, true))
+	check("купол: гнёзда полны, ушёл слабейший, упряжка цела", P.petCount(data) == Balance.PET_CAP and data.Pets[weak] == nil and data.Pets[team[1]] and data.Pets[team[2]] and data.Pets[team[3]], P.petCount(data))
+	check("купол: вкусняшки, ещё одна за ушедшего", have("treat") == treats + 41, have("treat") - treats)
+	check("купол: скорость и монеты", data.Speed > speed and money() >= purse + math.max(400, Balance.distanceCoins(data.Best)) * pack.races)
+	check("купол: умение в заезде", P.runStats(player, data).dome == 1)
+	check("купол: след виден", player:GetAttribute("Flair") == "DomePack", player:GetAttribute("Flair"))
+	open("shop")
+	check("купол: второй раз не продаётся", till(function() return not poster() end))
+	local r = C.require(RS.LihFolk.Net).Request("Shop.PromptProduct", "DomePack")
+	check("купол: сервер второй раз не продаст", r and r.code == "LimitReached" and not dialog, r and r.code)
+	press(cross())
+	-- Roblox прислал тот же чек ещё раз.
+	purse, treats = money(), have("treat")
+	check("купол: повтор чека принят", market.ProcessReceipt(paper) == Enum.ProductPurchaseDecision.PurchaseGranted)
+	check("купол: по повтору второй раз не выдано", mine() == 1 and money() == purse and have("treat") == treats and P.petCount(data) == Balance.PET_CAP)
+	-- Перезашёл: зверь на месте, повтор старого чека снова ничего не даёт.
+	local old = paper
+	leave()
+	client("Newbie", 101, {})
+	till(function() return State.data and C.gui:FindFirstChild("Camp") and find(L.t("go"), C.gui.Camp) end, 20)
+	check("купол: после возвращения зверь в упряжке", mine() == 1 and table.find(data.Team, (select(2, mine()))) ~= nil)
+	check("купол: старый чек после возвращения", market.ProcessReceipt(old) == Enum.ProductPurchaseDecision.PurchaseGranted and mine() == 1, (mine()))
+	-- Другой игрок заплатил и вышел раньше, чем чек дошёл.
+	leave()
+	client("Second", 104, {})
+	data.Settings.duo, data.Settings.g_ask = true, true
+	check("купол: у другого игрока зверя нет", mine() == 0)
+	local late = { PlayerId = 104, ProductId = Products.products.DomePack.id, PurchaseId = Http:GenerateGUID(false), CurrencySpent = 1, PlaceIdWherePurchased = 1 }
+	leave()
+	check("купол: вышел после оплаты, чек ждёт", market.ProcessReceipt(late) == Enum.ProductPurchaseDecision.NotProcessedYet)
+	client("Second", 104, {})
+	check("купол: вернулся, чек дошёл", market.ProcessReceipt(late) == Enum.ProductPurchaseDecision.PurchaseGranted)
+	check("купол: зверь выдан один раз", mine() == 1 and table.find(data.Team, (select(2, mine()))) ~= nil, (mine()))
+	check("купол: повтор после выдачи", market.ProcessReceipt(late) == Enum.ProductPurchaseDecision.PurchaseGranted and mine() == 1, (mine()))
+	-- Чек дошёл, и игрок вышел в ту же секунду: выданное сохранено.
+	leave()
+	client("Second", 104, {})
+	check("купол: вышел сразу после выдачи, всё на месте", mine() == 1 and data.Packs.DomePack == Packs.VERSION, (mine()))
 end
 
 ---------------------------------------------------------------------------
@@ -4853,6 +4955,10 @@ local ok, err = pcall(function()
 		build_()
 	elseif HALF == 17 then
 		teach_()
+	elseif HALF == 18 then
+		data.Settings.g_done = true
+		sync()
+		dome_()
 	elseif HALF == 15 then
 		data.Settings.g_done = true
 		sync()

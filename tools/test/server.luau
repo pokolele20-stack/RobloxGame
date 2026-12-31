@@ -574,6 +574,14 @@ do
 	data.Team = { big, small, cobra } check("кобра вдвое слабее сильнейшего", math.abs(Balance.teamPower(P.team(player, data)) / top - pair - 0.5) < 1e-6, Balance.teamPower(P.team(player, data)) / top)
 	data.Team = { big, cobra } check("кобра не слабее слабейшего в упряжке", math.abs(Balance.teamPower(P.team(player, data)) / top - 2) < 1e-6)
 	local hoop = P.runStats(player, data)
+	do -- трицератопс-купол: на четверть сильнее сильнейшего, рядом с быком тоже, купол включает только сервер по составу упряжки
+		local dome = P.addPet(data, "prism_ceratops", "normal")
+		data.Team = { big, dome } check("купол сильнее сильнейшего на четверть", math.abs(Balance.teamPower(P.team(player, data)) / top - 2.25) < 1e-6, Balance.teamPower(P.team(player, data)) / top)
+		check("купол включён упряжкой", P.runStats(player, data).dome == 1 and one.dome == nil and ram.dome == nil)
+		data.Team = { big, bull, dome } local both = P.runStats(player, data)
+		check("купол и бык вместе: сила и оба умения", both.dome == 1 and both.ram == 1 and math.abs(Balance.teamPower(P.team(player, data)) / top - 3.25) < 1e-6, Balance.teamPower(P.team(player, data)) / top)
+		data.Pets[dome] = nil
+	end
 	check("бык сносит, кобра даёт монеты и секунду рывка", ram.ram == 1 and not ram.hoop and hoop.hoop == 1 and not hoop.ram and math.abs(hoop.nitro - one.nitro - 1) < 1e-9)
 	local function ride(stats, nitro) -- прямо по средней полосе; снесённое быком не должно задеть сани
 		local n = { ram = 0, hoop = 0, crash = 0, bad = 0, last = -99, least = 99 }

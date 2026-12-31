@@ -49,6 +49,7 @@ local WHO: { [string]: { any } } = {
 	storm_wolf = { "FFE14A", "34458C", "F1F5FF", "paw" },
 	phoenix = { "7DFCFF", "C4202C", "FFC93C", "beak" },
 	shatter_bull = { "FFE14A", "F6EBDD", "FFB72B", "hoof", true },
+	prism_ceratops = { "FFD92E", "1C1A26", "F4DDE8", "hoof", true },
 	hoop_cobra = { "FF5A2C", "3F2C8C", "FFB72B", "arm" },
 	yeti_king = { "9DFBFF", "A3C6F4", "3A4678", "paw" },
 	celestial_qilin = { "FFDF2E", "52C9A0", "FFC02E", "hoof", true },

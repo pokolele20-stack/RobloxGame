@@ -13,15 +13,17 @@ local Market = {}
 local C, V2 = Ui.C, Vector2.new
 local LEFT = Enum.TextXAlignment.Left
 local TALL, HIGH, GAP = 292, 226, 14 -- высота афиши и карточки
+local SAY = 62 -- полоса с умением под афишей, когда рядом два зверя с похожим умением: сравнить взглядом
 
 -- Афиша: мир зверя в белой раме, справа имя, во сколько раз быстрее, что внутри и цена. Нажал на афишу: открылось всё окно.
-local function poster(ctx: any, pack: any, data: any, x: number, y: number, w: number)
-	local f = Ui.panel(ctx.list, UDim2.fromOffset(x, y), UDim2.fromOffset(w, TALL), Ui.WHITE, nil, "card")
+local function poster(ctx: any, pack: any, data: any, x: number, y: number, w: number, say: boolean?)
+	local high = if say then TALL + SAY else TALL
+	local f = Ui.panel(ctx.list, UDim2.fromOffset(x, y), UDim2.fromOffset(w, high), Ui.WHITE, nil, "card")
 	f.Name = "Poster" .. pack.key
-	local iw, ih = w - 22, TALL - 29
+	local iw, ih = w - 22, high - 29
 	local left = math.max(w * 0.47, w - 420)
 	local room = w - left - 28
-	table.insert(ctx.stages, Stage.new(f, UDim2.fromOffset(11, 11), UDim2.fromOffset(iw, ih), pack, { at = (left * 0.5) / iw, foot = 0.88, room = V2(left * 1.05 / iw, 0.8), aspect = iw / ih, still = true }))
+	table.insert(ctx.stages, Stage.new(f, UDim2.fromOffset(11, 11), UDim2.fromOffset(iw, ih), pack, { at = (left * 0.5) / iw, foot = if say then 0.72 else 0.88, room = V2(left * 1.05 / iw, if say then 0.66 else 0.8), aspect = iw / ih, still = true }))
 	local all = Ui.new("TextButton", { Name = "Look", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Text = "", AutoButtonColor = false }, f)
 	all.Activated:Connect(function()
 		if Hud.open and Hud.offer then
@@ -42,6 +44,14 @@ local function poster(ctx: any, pack: any, data: any, x: number, y: number, w: n
 		Ui.sticker(f, row.pic, UDim2.fromOffset(left + (i - 0.5) * step, 164), UDim2.fromOffset(step * 1.12, step * 1.12)).Rotation = if i % 2 == 0 then 6 else -6
 	end
 	Deal.buy(f, pack.key, UDim2.fromOffset(left, TALL - 94), UDim2.fromOffset(room, 72), if room < 290 then 30 else 34)
+	if say then
+		local skill = pack.skills[1]
+		local text = L.name(skill)
+		local line = Ui.panel(f, UDim2.fromOffset(22, TALL - 14), UDim2.fromOffset(w - 44, 54), Ui.INK, nil, "chip")
+		line.Name = "Skill"
+		Ui.sticker(line, skill.pic, UDim2.fromOffset(32, 24), UDim2.fromOffset(62, 62)).Rotation = -7
+		Ui.text(line, text, UDim2.fromOffset(70, 0), UDim2.new(1, -86, 1, -5), Ui.fitpx(text, (w - 136) * 1.8, 25), { align = LEFT, wrap = true })
+	end
 end
 
 local function ware(ctx: any, item: any, x: number, y: number, w: number)
@@ -65,13 +75,22 @@ function Market.fill(ctx: any, data: any)
 	local inner, y = ctx.inner, 0
 	if #ctx.packs > 0 then
 		local first = if #ctx.packs > 1 then math.floor((inner - GAP) * 0.54) else inner
-		ctx.row(0, TALL, function()
-			poster(ctx, ctx.packs[1], data, 0, 0, first)
+		local say = #ctx.packs > 1 and ctx.packs[1].key == "DomePack"
+		local high = if say then TALL + SAY else TALL
+		ctx.row(0, high, function()
+			poster(ctx, ctx.packs[1], data, 0, 0, first, say)
 			if ctx.packs[2] then
-				poster(ctx, ctx.packs[2], data, first + GAP, 0, inner - first - GAP)
+				poster(ctx, ctx.packs[2], data, first + GAP, 0, inner - first - GAP, say)
 			end
 		end)
-		y = TALL + GAP
+		y = high + GAP
+		if ctx.packs[3] then
+			local at = y
+			ctx.row(at, TALL, function()
+				poster(ctx, ctx.packs[3], data, 0, at, inner)
+			end)
+			y += TALL + GAP
+		end
 	end
 	local cols = math.max(2, inner // 420)
 	local w = math.floor((inner - GAP * (cols - 1)) / cols)

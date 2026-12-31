@@ -13,7 +13,7 @@ from casting import CAST
 root = pathlib.Path(__file__).resolve().parents[2]; out = root / 'out/sound'; raw = out / 'raw'; raw.mkdir(parents=True, exist_ok=True)
 # Громкость события, дБ. Хранители громче питомцев, ласка тише зова.
 LOUD = dict(roar=-13, effort=-16, pain=-15, win=-14, step=-18, call=-20, big=-17, soft=-23, puff=-24, hum=-18, growl=-16, breath=-20, laugh=-17, snore=-19, sniff=-20, grunt=-18, sneeze=-16)
-LATE = {'walrus_pup': 4, 'post_walrus': 4}   # кто пришёл после выпуска и в каком он файле. Третий занят другой веткой
+LATE = {'prism_ceratops': 3, 'walrus_pup': 4, 'post_walrus': 4}   # кто пришёл после выпуска и в каком он файле: места в первых двух не сдвигаются. voices.py late пишет только эти файлы
 BIG = {'roar', 'effort', 'pain', 'win', 'step', 'hum', 'growl', 'breath', 'laugh', 'snore', 'sniff', 'grunt', 'sneeze'}
 LAYER = re.compile(r'(\d+)\.(\d+)((?:[\^*@!<>][\d.]+)*)$')
 _got = {}

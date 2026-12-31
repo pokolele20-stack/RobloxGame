@@ -2505,6 +2505,98 @@
 ],
 "id": 112960387421482
 },
+"prism_ceratops:normal": {
+"colors": [
+"2B3148",
+"1D2136",
+"12141F",
+"4A5476",
+"8B9AC4",
+"FFF2F7",
+"E6B9E6",
+"0D0820",
+"FF3B55",
+"FF8A1F",
+"FFD21F",
+"4FD63A",
+"16C9B0",
+"2F8DFF",
+"8A3DFF",
+"FF4FC0",
+"FFF6D8",
+"FFE22E"
+],
+"id": 112200960048937
+},
+"prism_ceratops:ice": {
+"colors": [
+"4599B8",
+"3B8EAE",
+"3283A4",
+"5EAFC9",
+"92D3E3",
+"DEF9FD",
+"BAE9F1",
+"2C7B9B",
+"78C3D7",
+"97D6E5",
+"BAE9F1",
+"93D4E3",
+"8ACFDF",
+"7CC5D9",
+"6DBBD1",
+"8ACEDF",
+"DDF9FD",
+"C3EDF5"
+],
+"id": 100559372876394
+},
+"prism_ceratops:gold": {
+"colors": [
+"BD6E0B",
+"B3630A",
+"A95909",
+"CD8311",
+"E5AB2C",
+"FDE181",
+"F3C851",
+"A05108",
+"DB981C",
+"E7AF30",
+"F3C851",
+"E6AC2D",
+"E2A627",
+"DC9A1E",
+"D58F16",
+"E2A527",
+"FDE07F",
+"F6CE5C"
+],
+"id": 98228073976856
+},
+"prism_ceratops:rainbow": {
+"colors": [
+"C84292",
+"C03A5E",
+"B63C33",
+"D68752",
+"EACA73",
+"F7FDA1",
+"CBF58B",
+"51AE2F",
+"63E16B",
+"77ECA5",
+"8CF5D9",
+"74E3EB",
+"6EB7E8",
+"6587E3",
+"645CDD",
+"9F6EE8",
+"E5A1FD",
+"F791F1"
+],
+"id": 93891163223838
+},
 "aura_shade:normal": {
 "colors": [
 "1B1330",

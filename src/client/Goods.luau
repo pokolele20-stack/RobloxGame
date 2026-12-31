@@ -56,7 +56,7 @@ end
 export type Thing = { pic: string, count: string, name: string, mark: string? }
 function Goods.inside(data: any, pack: Packs.Pack): { Thing }
 	local out: { Thing } = {
-		{ pic = "TrainHour", count = "+" .. L.num(Goods.hour(data, pack)), name = L.t("in_hour"), mark = "s_power" },
+		{ pic = "TrainHour", count = "+" .. L.num(Goods.hour(data, pack)), name = if pack.hours == 1 then L.t("in_hour") else L.t("in_hours", pack.hours), mark = "s_power" },
 		{ pic = if pack.races >= 60 then "CoinsM" else "CoinsS", count = "+" .. L.num(Goods.coins(data, pack.races)), name = L.t("in_coins"), mark = "coin" },
 	}
 	for _, id in Packs.ITEMS do
