@@ -211,7 +211,6 @@ local function place(id: string, want: Thing): boolean
 		table.insert(s.flights, { t = 0, at = t, n = plus, kind = Decor.KIND[Decor.items[id].group] })
 	end
 	if not told and Decor.count(new, id) == 2 then -- правило одинаковых словами, раз за игру
-		told = true
 		s.note = 3.5
 	end
 	pick(#new)
@@ -1365,9 +1364,13 @@ local function centreOf(o: GuiObject): Vector2 -- середина кнопки 
 end
 -- Слова внизу экрана: наверху они закрыли бы плашку, куда как раз летит число.
 local function remind(dt: number)
+	if s.lesson then -- там слова обучения, эти подождут
+		return
+	end
+	told = true
 	s.note -= dt
 	local f = layer:FindFirstChild("Note")
-	if s.note <= 0 or s.lesson then
+	if s.note <= 0 then
 		s.note = nil
 		if f then
 			f:Destroy()

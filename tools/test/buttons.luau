@@ -3789,7 +3789,6 @@ local function build_()
 	local was = stands()[n + 1]
 	tap("стройка: повернуть", named("turn"), function() return stands()[n + 1].r ~= was.r end)
 	tap("стройка: ещё такая", named("two"), function() return #stands() == n + 2 and data.Yard.Box == 28 end)
-	check("стройка: вторая такая же, правило словами", till(function() return shows(L.t("build_half"), "Build") end), screenNow())
 	do -- вплотную
 		local a, b = stands()[n + 1], stands()[n + 2]
 		check("стройка: встала вплотную", math.abs(a.cx - b.cx) + math.abs(a.cz - b.cz) == 2, data.Yard.L)
@@ -4708,6 +4707,15 @@ local function teach_()
 	Build.quit()
 	fresh({}, { box = 0, fire = 1 }) enter() task.wait(1.6)
 	check("обучение: кто всё убрал, тому тоже", named("Lesson") == nil and data.Yard.Gift == false, screenNow())
+	Build.quit()
+	-- Правило одинаковых: словами один раз, плашки при этом видны.
+	fresh(mine, nil, 9) enter()
+	tap("бонус: первая", named("box"), function() return #stands() == #mine + 1 end)
+	tap("бонус: ещё такая", named("two"), function() return #stands() == #mine + 2 end)
+	check("бонус: вторая даёт половину, сказано словами", till(function() return says("build_half") end) and shows(meter("speed"), "Build") ~= nil, screenNow())
+	check("бонус: слова уходят сами", till(function() return not says("build_half") end, 5), screenNow())
+	tap("бонус: третья", named("two"), function() return #stands() == #mine + 3 end)
+	check("бонус: второй раз не повторяет", (function() task.wait(0.8) return not says("build_half") end)(), screenNow())
 	Build.quit()
 	-- С ящиками подарок не нужен: учит на первой, что по карману.
 	fresh(start, nil, 5) enter()
