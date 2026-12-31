@@ -29,7 +29,7 @@ local TrackView = require(script.Parent.TrackView)
 local STAGE = CFrame.new(0, 2000, 8000) * CFrame.Angles(0, math.pi, 0) -- -Z сцены смотрит на солнце: там стоит камера
 local HIDE = CFrame.new(0, -400, 0)
 local REACH = { 7.5, 9.5, 12.5, 16, 21 } -- рост взрослого зверя по редкости, как при вылуплении
-local THEME: { [string]: number } = { storm_wolf = 2, phoenix = 6, shatter_bull = 6, hoop_cobra = 4, yeti_king = 1, celestial_qilin = 8, void_tarasque = 8 } -- мир зверей не из обычных яиц
+local THEME: { [string]: number } = { storm_wolf = 2, phoenix = 6, shatter_bull = 6, hoop_cobra = 4, prism_ceratops = 3, yeti_king = 1, celestial_qilin = 8, void_tarasque = 8 } -- мир зверей не из обычных яиц
 local V2, V3, A, rnd = Vector2.new, Vector3.new, CFrame.Angles, math.random
 local sin, cos, pi, min, max, clamp, exp, abs = math.sin, math.cos, math.pi, math.min, math.max, math.clamp, math.exp, math.abs
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()

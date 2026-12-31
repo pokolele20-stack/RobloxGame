@@ -12,6 +12,7 @@ from casting import CAST
 root = pathlib.Path(__file__).resolve().parents[2]; out = root / 'out/sound'; raw = out / 'raw'; raw.mkdir(parents=True, exist_ok=True)
 # Громкость события, дБ. Хранители громче питомцев, ласка тише зова.
 LOUD = dict(roar=-13, effort=-16, pain=-15, win=-14, step=-18, call=-20, big=-17, soft=-23, puff=-24, hum=-18, growl=-16, breath=-20, laugh=-17, snore=-19, sniff=-20, grunt=-18, sneeze=-16)
+LATE = {'prism_ceratops'}   # пришли после выпуска: лежат в третьем файле, места первых двух не сдвигаются. voices.py late пишет только его
 BIG = {'roar', 'effort', 'pain', 'win', 'step', 'hum', 'growl', 'breath', 'laugh', 'snore', 'sniff', 'grunt', 'sneeze'}
 LAYER = re.compile(r'(\d+)\.(\d+)((?:[\^*@!<>][\d.]+)*)$')
 _got = {}
@@ -51,8 +52,17 @@ def everything(only=()):
     J = [(w, e, t) for w, E in CAST.items() if not only or w in only for e, T in E.items() for t in T.split('|')]
     with ProcessPoolExecutor() as ex: return J, list(ex.map(job, J, chunksize=4))
 def write(f, x): subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libvorbis', '-q:a', '5', str(f)], input=x.astype('<f4').tobytes(), check=True)
+def late():
+    J, X = everything(LATE); T, parts, t = {}, [np.zeros(SR // 4)], .25
+    for (w, e, _), x in zip(J, X): T.setdefault(w, {}).setdefault(e, []).append(f'{{ {t:.3f}, {t + len(x) / SR:.3f}, 3 }}'); gap = np.zeros(int(.12 * SR)); parts += [x, gap]; t += (len(x) + len(gap)) / SR
+    write(out / 'voices3.ogg', np.concatenate(parts)); print(f'voices3.ogg: {t:.0f} с'); return T
+def line(w, E): return f'\t{w} = {{ ' + ', '.join(f'{e} = {{ {", ".join(v)} }}' for e, v in E.items()) + ' },\n'
 if __name__ == '__main__':
-    J, X = everything(sys.argv[2:] if sys.argv[1:2] == ['test'] else ())
+    if sys.argv[1:2] == ['late']:
+        f = root / 'src/shared/Voices.luau'; s = f.read_text()
+        for w, E in late().items(): s = re.sub(rf'\t{w} = .*\n', '', s).replace('} :: {', line(w, E) + '} :: {', 1)
+        f.write_text(s); sys.exit()
+    J, X = everything(sys.argv[2:] if sys.argv[1:2] == ['test'] else set(CAST) - LATE)
     if sys.argv[1:2] == ['test']:
         (out / 'v').mkdir(exist_ok=True); n = {}
         for (w, e, _), x in zip(J, X): n[w, e] = n.get((w, e), 0) + 1; write(out / 'v' / f'{w}-{e}{n[w, e]}.ogg', x)
@@ -64,4 +74,5 @@ if __name__ == '__main__':
             if (e in BIG) != big: continue
             T.setdefault(w, {}).setdefault(e, []).append(f'{{ {t:.3f}, {t + len(x) / SR:.3f}{", 2" if big else ""} }}'); gap = np.zeros(int(.12 * SR)); parts += [x, gap]; t += (len(x) + len(gap)) / SR
         f = out / f'voices{n}.ogg'; write(f, np.concatenate(parts)); print(f'{f.name}: {t:.0f} с, {f.stat().st_size // 1024} КБ')
+    T |= late()
     (root / 'src/shared/Voices.luau').write_text('--!strict\n-- Голоса зверей: кто, событие, варианты { с какой секунды, до какой, номер файла } в Assets.voices. Пишет tools/sound/voices.py, руками не править.\nreturn {\n' + ''.join(f'\t{w} = {{ ' + ', '.join(f'{e} = {{ {", ".join(v)} }}' for e, v in E.items()) + ' },\n' for w, E in T.items()) + '} :: { [string]: { [string]: { { number } } } }\n')

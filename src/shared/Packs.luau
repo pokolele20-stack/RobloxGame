@@ -3,7 +3,7 @@
 -- Сменить зверя: pet, en и ru, world и три строки skills. Сменить состав: level, hours, races, items и прибавить VERSION.
 -- world: мир, в котором зверь стоит в окне. sky и sun: небо и солнце за спиной, цвет против цвета зверя. ground: земля.
 -- skills: что умеет зверь. pic: имя наклейки из client/Stickers, act: сценка из ACTS в client/Stage, у каждого зверя свои, en и ru: короткая правдивая фраза.
--- trail: два цвета следа за санями, он достаётся вместе с набором.
+-- trail: цвета следа за санями (от двух), он достаётся вместе с набором.
 -- was: что выдавали раньше. Кто купил набор тогда, один раз получает при входе недостающее (server/Game/Store).
 local Zones = require(script.Parent.Zones)
 
@@ -19,6 +19,18 @@ export type Pack = {
 local Packs = { VERSION = 2 } -- 1: состав до 28.12.2026
 Packs.ITEMS = { "potion_speed", "potion_coins", "treat" } -- в каком порядке вещи лежат в окне
 Packs.list = {
+	{
+		key = "DomePack", pet = "prism_ceratops", en = "Dome Ceratops", ru = "Трицератопс-купол", level = 20, world = 3,
+		sky = "8FD0FF", sun = "FFF3C4", ground = "B7A0EC",
+		skills = {
+			{ pic = "s_shield", act = "dome", en = "Covers the sled with a dome every 20 seconds", ru = "Раз в 20 секунд закрывает сани куполом" },
+			{ pic = "s_power", act = "reign", en = "25% stronger than your best pet", ru = "На 25% сильнее лучшего в команде" },
+			{ pic = "podium", act = "bloom", en = "Comes at level 20", ru = "Сразу 20-й уровень" },
+		},
+		trail = { "FF4058", "FFD21F", "18C8C0", "8A4BFF" },
+		hours = 2, races = 120, items = { potion_speed = 5, potion_coins = 5, treat = 40 },
+		was = { items = { potion_speed = 5, potion_coins = 5, treat = 40 } },
+	},
 	{
 		key = "PhoenixPack", pet = "shatter_bull", en = "Shatter Bull", ru = "Бык-осколок", level = 20, world = 6,
 		sky = "E8502E", sun = "FFE08A", ground = "7A2233",
