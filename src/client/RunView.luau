@@ -1165,6 +1165,14 @@ local function camera(dt: number, s: Sim.State)
 		local near = (hill.land - hill.lip) * 0.4
 		pos.d -= 15 * math.clamp((s.d - hill.land + near) / near, 0, 1) * math.clamp((hill.foot + 20 - s.d) / (hill.foot + 20 - hill.land), 0, 1)
 	end
+	-- Малинник (AskWood): сани еле ползут, камера спускается к зверям и чуть отходит от куста, к которому они тянут.
+	local bush: any = party.lens
+	if bush then
+		local k: number = bush.k
+		pos.d, pos.y, pos.x = pos.d + 4 * k, pos.y - 6 * k, pos.x - 4 * bush.side * k
+		look.d, look.y, look.x = look.d - 20 * k, look.y + 0.5 * k, look.x + 5 * bush.side * k
+		wantFov -= 6 * k
+	end
 	-- Крутой поворот: камера смотрит ближе и поворачивает вслед за санями, а не раньше их. Горизонт почти ровный.
 	local curl = if s.race or s.intro then nil else Track.turnOver(s.seed, s.d + 0.55 * s.v, s.d + 0.55 * s.v)
 	local bend = Skid.chase(turned, if curl then 1 else 0, 3.2, dt)

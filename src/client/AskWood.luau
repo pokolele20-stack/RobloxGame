@@ -50,7 +50,7 @@ end
 type Bush = { b: Bit, d: number, side: number, at: CFrame, k: number, bend: number, bendV: number, want: number }
 type Pet = { mouth: any, tall: number, eat: number, pull: number, pullV: number, t: number, bites: number, sprig: { b: Bit, t: number, k: number }?, hic: number? }
 type Snack = { b: Bit, from: Vector3, t: number, to: number } -- to: какому зверю, 0: другу
-export type Wood = typeof(setmetatable({} :: { f: Fork.Fork, hedge: { Bush }, pets: { Pet }, snacks: { Snack }, heave: number, heaveV: number, side: number, since: number, out: number?, belch: number, fed: boolean, sway: number }, AskWood))
+export type Wood = typeof(setmetatable({} :: { f: Fork.Fork, hedge: { Bush }, pets: { Pet }, snacks: { Snack }, heave: number, heaveV: number, side: number, since: number, out: number?, belch: number, fed: boolean, sway: number, t: number, lens: number }, AskWood))
 
 -- Пятна живут дольше самой дороги, поэтому лежат отдельно. at: куда и как лечь в осях кости или головы человека.
 type Blot = { b: Bit, rig: any, bone: string, who: Model?, at: CFrame, r: number, t: number, gone: number? }
@@ -130,7 +130,7 @@ end
 
 function AskWood.new(f: Fork.Fork, a: Ask.Ask, party: any): Wood
 	local small = TrackView.small
-	local self: Wood = setmetatable({ f = f, hedge = {}, pets = {}, snacks = {}, heave = 0, heaveV = 0, side = a.side, since = 9, out = nil, belch = 0, fed = false, sway = 0 }, AskWood)
+	local self: Wood = setmetatable({ f = f, hedge = {}, pets = {}, snacks = {}, heave = 0, heaveV = 0, side = a.side, since = 9, out = nil, belch = 0, fed = false, sway = 0, t = 0, lens = 0 }, AskWood)
 	local step, k = if small then 17 else 10.5, if small then 1.28 else 1
 	local n = math.ceil((a.bed + 6 - a.out) / step)
 	for i = 0, n do
@@ -163,7 +163,7 @@ function AskWood.destroy(self: Wood, party: any?)
 		end
 	end
 	if party then
-		party.heave, party.nibble = nil, nil
+		party.heave, party.nibble, party.lens = nil, nil, nil
 		for _, p in party.pets do
 			p.pull, p.veer = nil, nil
 			p.rig.anim.munch = nil
@@ -183,6 +183,7 @@ end
 function AskWood.react(self: Wood, e: any, s: Sim.State, party: any)
 	local small = TrackView.small
 	if e.kind == "bed" then
+		self.t = 1
 		Sound.play("splat", 0.8)
 		Sound.play("snow_shake", 0.8)
 		Fx.shake(1.8)
@@ -228,8 +229,8 @@ function AskWood.react(self: Wood, e: any, s: Sim.State, party: any)
 end
 
 -- Лиловый пузырь икоты.
-local function hiccup(at: CFrame, k: number, high: number)
-	Fx.burst(at, if TrackView.small then 4 else 7, { color = JUICE2, color2 = JUICE, size = 1.5 * k, life = 0.7, speed = 11, smoke = true, gravity = -6 })
+local function hiccup(at: CFrame, k: number, high: number, run: Vector3) -- run: облачко чуть летит следом
+	Fx.burst(at + run * 0.12, if TrackView.small then 6 else 11, { color = JUICE2, color2 = JUICE, size = 2.3 * k, life = 0.75, speed = 14, smoke = true, gravity = -6 })
 	Sound.play("hic", high)
 end
 
@@ -257,6 +258,10 @@ function AskWood.step(self: Wood, dt: number, s: Sim.State, party: any, a: Ask.A
 	party.bank = -0.13 * h + 0.03 * k * sin(self.sway * 7)
 	party.pitch = 0.025 * k * sin(self.sway * 9)
 	party.heave = if tugging or soon or self.since < 0.55 and not self.out then { side = side, pull = if tugging then clamp(self.since / 0.15, 0, 1) else 0, after = if tugging or soon then nil else self.since } else nil
+	-- Камера ближе к зверям, пока они в кустах и пока икают.
+	local close = if self.out then (if self.out < 1.7 then 1 else 0) elseif self.t > 0 then 1 else 0
+	self.lens += (close - self.lens) * (1 - exp(-dt * 2.6))
+	party.lens = if self.lens > 0.004 then { k = self.lens, side = clamp(h, -1, 1) } else nil
 	if party.yank then
 		party.yank = if party.yank < 0.7 then party.yank + dt else nil
 	end
@@ -356,15 +361,16 @@ function AskWood.step(self: Wood, dt: number, s: Sim.State, party: any, a: Ask.A
 		-- Икота на выезде: подпрыгнул, рот открылся, пузырь.
 		if self.out then
 			if sorry >= 0 and sorry - dt < 0 and w.bites > 0 then
-				hiccup(mouth, clamp(w.mouth[1].wide * rig.scale, 1.2, 3), 1.35 - 0.03 * min(18, rig.height))
+				hiccup(mouth, clamp(w.mouth[1].wide * rig.scale, 1.2, 3), 1.35 - 0.03 * min(18, rig.height), party.frame.LookVector * s.v)
+				bits(mouth, 1, 1, 16, ground)
 				w.hic = 0
 			end
 		end
 		if w.hic then
 			w.hic += dt
 			local u = w.hic / 0.34
-			p.lift = if u < 1 then (1.2 + 0.14 * min(10, rig.height)) * sin(pi * u) else nil
-			p.nod = if u < 1 then 0.16 * sin(pi * u) else nil
+			p.lift = if u < 1 then (2 + 0.15 * min(10, rig.height)) * sin(pi * u) else nil
+			p.nod = if u < 1 then 0.26 * sin(pi * u) else nil
 			open = max(open, 0.7 * max(0, 1 - w.hic / 0.3))
 			if u >= 1 then
 				w.hic = nil
@@ -419,7 +425,7 @@ function AskWood.step(self: Wood, dt: number, s: Sim.State, party: any, a: Ask.A
 			n.hic = 0
 			local head = riders[2] and riders[2]:FindFirstChild("Head") :: BasePart?
 			if head then
-				hiccup(head.CFrame * CF(0, -0.2, -1), 1.5, 0.95)
+				hiccup(head.CFrame * CF(0, -0.2, -1), 1, 0.95, party.frame.LookVector * s.v)
 			end
 			party.dipV -= 9
 		elseif n.hic then
