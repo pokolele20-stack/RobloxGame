@@ -132,6 +132,10 @@ local function openStore(name)
 		end
 		return new
 	end
+	function s.GetAsync(_, key)
+		task.wait(LAG)
+		return if rows[key] then Http:JSONDecode(rows[key]).v else nil
+	end
 	function s.SetAsync(_, key, value)
 		rows[key] = Http:JSONEncode({ v = value })
 	end
@@ -163,8 +167,6 @@ local market = { PromptProductPurchaseFinished = signal(), PromptGamePassPurchas
 local dialog, passes, verdict = nil, {}, nil
 local paper -- последний чек: его можно прислать ещё раз
 local catalog = {}
-local DOME = 999999001 -- пока у набора купола нет товара, часть 18 подставляет ему этот номер
-catalog[DOME] = { Name = "Dome Pack", PriceInRobux = 999, IsForSale = true }
 local function lookUp(id, kind)
 	assert(type(id) == "number" and id > 0 and id % 1 == 0, "номер товара: " .. tostring(id))
 	catalog[id] = catalog[id] or Real:GetService("MarketplaceService"):GetProductInfoAsync(id, kind)
@@ -371,9 +373,6 @@ local function newSide(services, client)
 		local box = boxes[source]
 		if not box then
 			local text = source.Source
-			if HALF == 18 and source.Name == "Products" then
-				text = string.gsub(text, "DomePack = { id = 0,", `DomePack = {"{"} id = {DOME},`)
-			end
 			if #text > 190000 then -- таблица форм тел: кнопок в ней нет, а длиннее 200 000 знаков исходник не записать
 				return require(source)
 			end
@@ -1160,6 +1159,7 @@ end
 -- 1. Новый игрок: фильм, первая погоня с обучением, первый итог
 ---------------------------------------------------------------------------
 stores.LB_Best_v3 = { ["555"] = Http:JSONEncode({ v = 4321 }) }
+stores.Sled_v1 = { U_555 = Http:JSONEncode({ v = { Schema = 1, Data = { Game = { Team = { "a", "b" }, Pets = { a = { s = "frost_jerboa", m = "normal", x = 0 }, b = { s = "astral_leviathan", m = "radiant", x = 90000, g = "shadow" } } } } } }) }
 stores.LB_Rebirths_v1 = { ["556"] = Http:JSONEncode({ v = 7 }) }
 local function first()
 	check("фильм начался", till(function() return Intro and Intro.active end, 40))
@@ -1284,6 +1284,7 @@ local function guide()
 	check("до леса предложения нет", not till(function() return C.gui.Offer:FindFirstChild("Offer", true) end, 6))
 	check("до леса кнопки набора нет", C.gui.Camp:FindFirstChild("Starter", true).Visible == false)
 	data.Best = math.max(best, 9100)
+	data.Runs += 1 -- вопросы обучения уже выходили на прошлом счёте заездов: второе окно ждёт следующего
 	sync()
 	-- Лес позади: спокойно постоял в лагере, и вышло предложение.
 	check("предложение вышло само после заезда", till(function() return C.gui.Offer:FindFirstChild("Offer", true) end, 8), screenNow())
@@ -2083,6 +2084,18 @@ local function trail()
 	check("разобранного товара не купить", till(function() return not cell(3 / 5, 26) and shows(L.t("sold_out"), "Windows") end))
 	open("top")
 	check("таблица рекордов заполнена", till(function() return shows("User 555", "Windows") end), screenNow())
+	-- Чемпиона на сервере нет, а на пьедестале он со своим сильнейшим зверем.
+	server.require(G.Podium).refresh()
+	local champ = `4321|astral_leviathan:radiant:{PetData.level(90000)}:shadow|User 555`
+	check("пьедестал: тот же первый, что в таблице", string.find("\n" .. WS:GetAttribute("Podium") .. "\n", "\n" .. champ .. "\n", 1, true), WS:GetAttribute("Podium"))
+	check("пьедестал: в лагере его имя и метры", till(function()
+		for _, t in WS:GetDescendants() do
+			if t:IsA("TextLabel") and t.Text == "User 555\n" .. L.t("far", L.far(4321)) then
+				return true
+			end
+		end
+		return false
+	end, 5))
 	tap("вкладка перерождений", win(L.t("rebirths")), function() return shows("User 556", "Windows") end)
 	tap("вкладка недели", win(L.t("week")), function() return shows(L.t("top_empty"), "Windows") end)
 	-- Быстрое листание упирается в ограничение частоты: пустой таблица от этого не становится.
@@ -2735,7 +2748,7 @@ local function shop()
 end
 
 ---------------------------------------------------------------------------
--- 10б. Набор купола: покупка целиком, пока настоящего товара ещё нет. Полные гнёзда, повтор чека, выход между оплатой и выдачей
+-- 10б. Набор купола: покупка целиком, первым двадцати 999, потом 2999. Полные гнёзда, повтор чека, выход между оплатой и выдачей
 ---------------------------------------------------------------------------
 local function dome_()
 	C.mod("Offer").tick = function() return false end
@@ -2775,7 +2788,7 @@ local function dome_()
 	data.Pets[weak].s = "frost_jerboa"
 	sync()
 	open("shop")
-	local shown = till(poster)
+	local shown = till(function() return poster() and string.find(words(poster()), "999", 1, true) and poster() end, 8)
 	check("купол: афиша в магазине с ценой", shown and string.find(words(shown), "999", 1, true), shown and words(shown))
 	local bull = C.gui.Windows:FindFirstChild("PosterPhoenixPack", true)
 	check("купол: афиша рядом с быком, слева от него", bull and shown and bull.Position.Y == C.gui.Windows:FindFirstChild("PosterDomePack", true).Position.Y and bull.Position.X.Offset > 0)
@@ -2826,6 +2839,45 @@ local function dome_()
 	leave()
 	client("Second", 104, {})
 	check("купол: вышел сразу после выдачи, всё на месте", mine() == 1 and data.Packs.DomePack == Packs.VERSION, (mine()))
+	check("купол: двое купили, осталось 18", WS:GetAttribute("LeftDomePack") == 18, WS:GetAttribute("LeftDomePack"))
+end
+
+-- Двадцать первых разобрали: цена 2999, а набор тот же. Часть 19.
+local function late_()
+	C.mod("Offer").tick = function() return false end
+	local pack, Scarce = require(RS.Shared.Packs).byKey.DomePack, server.require(G.Scarce)
+	local function mine()
+		local n = 0
+		for _, p in data.Pets do
+			n += if p.s == pack.pet then 1 else 0
+		end
+		return n
+	end
+	local function poster()
+		local f = C.gui.Windows:FindFirstChild("PosterDomePack", true)
+		return f and f:FindFirstChild("Buy", true)
+	end
+	data.Runs, data.Best = 3, math.max(data.Best, 9100)
+	sync()
+	open("shop")
+	local shown = till(function() return poster() and string.find(words(poster()), "999", 1, true) and poster() end, 8)
+	check("купол: пока 999 и видно, сколько осталось", shown and string.find(words(shown), "999", 1, true) and not string.find(words(shown), "2999", 1, true) and shows(L.t("deal_left", 20, 20), "Windows"), shown and words(shown))
+	for i = 1, 20 do
+		Scarce.sold("DomePack", "x" .. i)
+	end
+	check("купол: цена на открытой афише сменилась сама", till(function() return string.find(words(poster()), "2999", 1, true) end, 6), words(poster()))
+	check("купол: бирки «осталось» больше нет", C.gui.Windows:FindFirstChild("PosterDomePack", true):FindFirstChild("Left", true).Visible == false)
+	local r = C.require(RS.LihFolk.Net).Request("Shop.PromptProduct", "DomePack")
+	check("купол: по 999 сервер больше не продаёт", r and r.code == "SoldOut" and not dialog, r and r.code)
+	buys("купол за 2999", poster, "DomeLate", true)
+	hatched("купол за 2999")
+	check("купол за 2999: один зверь и отметка покупки", mine() == 1 and State.data.purchases.DomePack == 1 and State.data.purchases.DomeLate == 1, (mine()))
+	local mid = P.get(player) and select(2, P.get(player))
+	check("купол за 2999: в топе доната 2999, а не 3998", server.require(G.Store).spent(player, mid) == 2999, server.require(G.Store).spent(player, mid))
+	open("shop")
+	check("купол за 2999: второй раз не продаётся", till(function() return not poster() end))
+	r = C.require(RS.LihFolk.Net).Request("Shop.PromptProduct", "DomeLate")
+	check("купол за 2999: сервер второй раз не продаст", r and r.code == "LimitReached" and not dialog, r and r.code)
 end
 
 ---------------------------------------------------------------------------
@@ -5056,6 +5108,10 @@ local ok, err = pcall(function()
 		data.Settings.g_done = true
 		sync()
 		dome_()
+	elseif HALF == 19 then
+		data.Settings.g_done = true
+		sync()
+		late_()
 	elseif HALF == 15 then
 		data.Settings.g_done = true
 		sync()
