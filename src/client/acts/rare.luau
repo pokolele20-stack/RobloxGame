@@ -4,6 +4,7 @@ local Kit = require(script.Parent.Parent.ActKit)
 local Make = require(script.Parent.Parent.Make)
 local Acting = require(script.Parent.Parent.Acting)
 local V3, A, CF, rnd, sin, pi, TAU, WHITE, BLACK = Vector3.new, CFrame.Angles, CFrame.new, math.random, math.sin, math.pi, math.pi * 2, Color3.new(1, 1, 1), Color3.new()
+local Rig, Dome = require(script.Parent.Parent.Rig), require(script.Parent.Parent.Dome)
 local hump, Sound = Kit.hump, require(script.Parent.Parent.Sound)
 local c, ramp, soft, pop, polar = Kit.c, Kit.ramp, Kit.soft, Kit.pop, Kit.polar
 local HIDE = CF(0, -500, 0)
@@ -774,6 +775,116 @@ E.shatter_bull = { time = 5, hero = { turn = 0.46, high = 0.1, look = 0.37, see 
 			end
 		end
 		light.Brightness = 3 * hump(t, HIT - 0.05, HIT + 0.05, HIT + 0.2, HIT + 0.9) + 3.4 * hump(t, fall, fall + 0.08, fall + 0.6, fall + 1.8)
+		return at, mood, speed
+	end
+end }
+
+-- Трицератопс-купол. Вышел с прижатым воротником, сверху на него падает глыба; воротник вскинулся, купол закрыл его, и глыба разбилась. Купол сложился, он ударил ногами, и за спиной встала радуга.
+E.prism_ceratops = { time = 5, hero = { turn = 0.4, high = 0.08, look = 0.56, see = 1.62 }, shots = {
+	{ t = 0, turn = 0.2, high = 0.12, look = 0.42, see = 1.35, on = 0.4 },
+	{ t = 0.8, turn = 0.26, high = 0.08, look = 0.5, see = 1.4 },
+	-- Отъехали вверх: видно глыбу и как он прикрылся.
+	{ t = 1.25, turn = 0.3, high = 0.05, look = 0.74, see = 2.05 },
+	{ t = 1.8, turn = 0.32, high = 0.06, look = 0.66, see = 1.9 },
+	-- Под куполом крупно: лучи ещё дрожат от удара.
+	{ t = 1.98, turn = 0.62, high = 0.08, look = 0.06, see = 0.84, node = "Head", fov = 36, cut = true },
+	{ t = 2.6, turn = 0.5, high = 0.07, look = 0.06, see = 0.76, node = "Head", fov = 36 },
+	{ t = 2.62, turn = 0.3, high = 0.05, look = 0.4, see = 1.45, cut = true },
+	{ t = 3.3, turn = 0.34, high = 0.05, look = 0.5, see = 1.5 },
+	{ t = 3.9, turn = 0.4, high = 0.07, look = 0.6, see = 1.7 },
+}, play = function(e: any): Move
+	local h = e.tall
+	local relic = e.relic
+	local hues = { "8A4BFF", "2F86FF", "18C8C0", "3FD04A", "FFD21F", "FF8A1F", "FF4058" }
+	e.world.want, e.world.light = 0.36, 0.36
+	local UP, HIT, FOLD = 1.16, 1.74, 2.66 -- вскинул воротник, глыба ударила, купол сложился
+	local size = h * 1.1 / Dome.SIZE.Y
+	local dome = Dome.new(e.folder, true, size)
+	local play = e:path({
+		{ 0, 0, h * 0.1, yaw = 0.95, y = 1 },
+		{ 0.52, 0, 0, how = "leap", high = h * 0.1, yaw = 0.75, sink = 0.012, set = 0.3 },
+		{ 1.1, 0, 0, yaw = 0.6 },
+		{ 2.7, 0, 0, yaw = 0.5 },
+		{ 5.6, 0, 0, yaw = 0.12 },
+	}, 0, 0.42)
+	local rock = e:prop(`{e.zone.id}_o1`, h * 0.5, HIDE)
+	local top = V3(0, h * 1.06, 0)
+	relic.shut = 1
+	e:cue(0.1, function()
+		e:slam(V3(0, 0, 0), 0.7, "crash")
+		e:puff_(V3(0, 0, 0), 10, 4, 18)
+	end)
+	e:cue(0.52, function()
+		e:slam(V3(0, 0, 0), 0.9, "land")
+	end)
+	e:cue(UP, function()
+		relic:act()
+		e:boom(0.35, "roar", 1.3)
+		Sound.play("whip", 0.8)
+	end)
+	e:cue(HIT, function()
+		e.freeze = 0.1
+		dome:blast()
+		e:flash(c("FFF3C4"))
+		e:slam(top, 1.25, "smash")
+		e:burst(top, 18, e.zone.ground, h * 1.1, 1.8, true)
+		e:burst(top + V3(0, h * 0.08, 0), 14, c("FFD21F"), h * 1.3, 1.1, true)
+		Sound.play("glass", 0.8)
+	end)
+	e:cue(FOLD, function()
+		dome:close("fold")
+		Sound.play("whip", 1.05, 0.7)
+	end)
+	local fall = e:act_("rear", 2.95, 1.35, 1)
+	e:act_("roar", fall + 0.12, 1.1, 0.8)
+	e:pose(lanes({
+		-- Глянул вверх на глыбу, пригнулся под ударом, отряхнулся.
+		look = { { 0.6, 0 }, { 0.95, 0.5 }, { 1.14, 0.35 }, { 1.4, 0 }, { HIT, 0 }, { HIT + 0.07, -0.35 }, { 2.3, -0.12 }, { 2.7, 0 }, { 4.2, 0 }, { 4.7, -0.2 }, { 5.6, -0.15 } },
+		jaw = { { 1.98, 0 }, { 2.2, -0.3 }, { 2.5, 0 } },
+	}, 5.6))
+	-- Радуга: семь дуг за спиной, растут от земли, от маленькой к большой. Стоят до конца сцены.
+	local arcs = {}
+	for i, hue in hues do
+		local model = Rig.static("dome_rib", nil, HIDE, nil, e.folder)
+		local p: any = model:FindFirstChildWhichIsA("BasePart")
+		if p:IsA("MeshPart") then
+			p.TextureID = ""
+		end
+		p.Color, p.Material, p.CastShadow = c(hue), Enum.Material.SmoothPlastic, false
+		arcs[i] = { p = p, r = h * (0.92 + 0.076 * i), from = fall + 0.03 + 0.055 * i, k = 0 }
+	end
+	e:cue(fall, function()
+		e:flash(c("FFD21F"))
+		e:slam(V3(0, 0, -h * 0.2), 1.6, "crash")
+		Sound.play("glass", 0.6)
+		e:gust(V3(0, 0, 0), 0.7)
+		e.world.want = 1
+	end)
+	e:cue(fall + 0.36, function()
+		e:boom(1.1, "roar", 0.8)
+	end)
+	local light = e:glow(V3(0, h * 0.5, h * 0.4), c("FFE9A8"), h * 1.4, 0)
+	return function(t: number, dt: number): ...any
+		local at, mood, speed = play(t, dt)
+		stare(e, t, HIT)
+		local left = if t < UP + 0.1 or t >= FOLD then 0 else Dome.LONG - (t - UP - 0.1)
+		relic.held = left
+		relic.shut = 1 - ramp(t, UP + 0.1, UP + 0.12) + hump(t, 2.9, 3.3, fall - 0.06, fall + 0.02)
+		relic.rattle = 1.1 * hump(t, HIT, HIT + 0.03, HIT + 0.2, 2.5)
+		relic.flare = hump(t, fall + 0.1, fall + 0.3, 4.8, 5.4)
+		dome:update(dt, left, CF(0, 0, 0), relic:crown())
+		-- Глыба падает всё быстрее и крутится, на стенке её больше нет.
+		local u = (t - 0.7) / (HIT - 0.7)
+		e:put(rock, if u > 0 and u < 1 then CF(top + V3(h * 0.25 * (1 - u), h * 2.1 * (1 - u * u), 0)) * A(u * 2.2, 1 + u, 0.4) else HIDE)
+		for _, one in arcs do
+			local k = pop(t, one.from, one.from + 0.34)
+			if k > 0.02 and k ~= one.k then
+				one.k = k
+				one.p.Size = V3(one.r * 2 * k, one.r * k, h * 0.13)
+				e:put(one.p, CF(0, one.r * k * 0.5 - h * 0.02, h * 0.72))
+			end
+		end
+		light.Brightness = 2.6 * hump(t, UP + 0.1, UP + 0.3, HIT + 0.1, FOLD) + 3 * hump(t, fall, fall + 0.1, fall + 0.7, fall + 1.8)
 		return at, mood, speed
 	end
 end }
