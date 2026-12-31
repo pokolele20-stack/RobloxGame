@@ -32,11 +32,12 @@ local function back(u: number): number
 end
 
 export type Bit = { p: BasePart, full: Vector3, i: number, pane: boolean, hue: Color3, clear: number, show: number, tint: number, k: number }
-export type Dome = { bits: { Bit }, holds: { Instance }, root: Instance, stage: boolean, age: number?, left: number, over: { t: number, how: string }?, hit: number, turn: { number }, from: CFrame?, last: CFrame, ticks: number, quiet: boolean, size: number, blast: (Dome) -> (), update: (Dome, number, number, CFrame, CFrame?) -> (), close: (Dome, string) -> (), hide: (Dome) -> (), destroy: (Dome) -> () }
+export type Dome = { bits: { Bit }, holds: { Instance }, root: Instance, stage: boolean, age: number?, left: number, over: { t: number, how: string }?, hit: number, turn: { number }, from: CFrame?, last: CFrame, ticks: number, quiet: boolean, size: number, solid: number, veil: number, blast: (Dome) -> (), update: (Dome, number, number, CFrame, CFrame?) -> (), close: (Dome, string) -> (), hide: (Dome) -> (), destroy: (Dome) -> () }
 
+-- solid: насколько он плотнее игрового (0..1): в окне набора сквозь него ехать не надо, должен читаться целым. veil: насколько спрятан (0..1), когда камера сцены подошла вплотную.
 -- root: куда класть части. stage: окно набора, там части двигает само окно. size: во сколько раз больше обычного.
 function Dome.new(root: Instance, stage: boolean?, size: number?): Dome
-	local self: any = setmetatable({ bits = {}, holds = {}, root = root, stage = stage == true, age = nil, left = 0, over = nil, hit = 9, turn = table.create(RIBS, LOW), from = nil, last = CFrame.identity, ticks = 0, quiet = stage == true, size = size or 1 }, Dome)
+	local self: any = setmetatable({ bits = {}, holds = {}, root = root, stage = stage == true, age = nil, left = 0, over = nil, hit = 9, turn = table.create(RIBS, LOW), from = nil, last = CFrame.identity, ticks = 0, quiet = stage == true, size = size or 1, solid = 0, veil = 0 }, Dome)
 	return self
 end
 
@@ -190,7 +191,7 @@ function Dome.update(self: any, dt: number, left: number, at: CFrame, from: CFra
 		local i = b.i
 		local a = if b.pane then (turn[i] + turn[i + 1]) / 2 else turn[i]
 		local spread = if b.pane then math.clamp((turn[i + 1] - turn[i]) / STEP, 0.05, 1.3) else 1
-		local clear, tint = b.clear, 0
+		local clear, tint = b.clear + ((if b.pane then 0.58 else 0.05) - b.clear) * self.solid, 0
 		local t = hit - 0.025 * (i - 1)
 		if t > 0 and t < 0.3 then
 			tint = 0.8 * (1 - t / 0.3)
@@ -213,6 +214,7 @@ function Dome.update(self: any, dt: number, left: number, at: CFrame, from: CFra
 				frame = CF(at:VectorToWorldSpace(V3((i % 3 - 1) * 26 * s, (26 * math.sin(out) + 12) * s - 48 * s * s, -30 * math.cos(out) * s)) :: Vector3) * frame * ANG(4 * s * (i % 2 * 2 - 1), 1.5 * s, 3 * s * (i % 3 - 1))
 			end
 		end
+		clear += ((if b.pane then 1 else 0.93) - clear) * self.veil
 		look(b, math.clamp(clear, 0, 1), tint)
 		-- Размер меняется, пока купол растёт или складывается; стоящий купол только едет.
 		local k = size * (1 + (if b.pane then spread * 10 else 0))

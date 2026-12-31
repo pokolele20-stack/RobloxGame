@@ -305,19 +305,20 @@ ACTS.molt = {
 }
 
 -- Трицератопс накрывает сани: воротник вскинулся, дуги слетели с него и раскрылись, две преграды разбиваются о стенку. Боком к игроку: видно и зверя, и купол.
-local WIDE = 0.5
+local WIDE = 0.36
 local RISE, LEAVE = 0.55, 3.35 -- когда вскинул воротник и когда купол сложился
 ACTS.dome = {
 	long = 4.2,
 	start = function(self: any)
 		if not self.sled then
-			self.sled = Rig.static("sled_husky", 2.7 * self.q, AWAY, nil, self.view)
+			self.sled = Rig.static("sled_husky", 5.4 * WIDE * self.q, AWAY, nil, self.view)
 			self.dome = Dome.new(self.view, true, WIDE * self.q)
+			self.dome.solid = 1
 		end
 	end,
 	step = function(self: any, t: number, dt: number): (string, number)
 		local q = self.q
-		local seat = self.right * 0.6 * q + self.back * 0.4 * q -- сани перед зверем: сам он отошёл назад и смотрит поверх купола
+		local seat = self.right * 0.7 * q - self.back * 1.5 * q -- сани перед зверем: сам он отошёл назад и смотрит поверх купола
 		local ahead = -self.right
 		local site = CF(seat) * A(0, yaw(ahead) + 0.28, 0)
 		local up = spring(t / 0.4) * (1 - smooth((t - 3.85) / 0.3))
@@ -352,17 +353,19 @@ ACTS.dome = {
 				coin:PivotTo(AWAY)
 			else
 				local a = i * 1.3 + wall
-				local p = seat + ahead * wide + V3(math.cos(a) * 6 * age, 2.5 + (17 + i % 3 * 3) * age - 21 * age * age, sin(a) * 6 * age) * q
+				local p = seat + ahead * wide + V3(math.cos(a) * 3.5 * age, 1.5 + (9 + i % 3 * 2) * age - 13 * age * age, sin(a) * 3.5 * age) * q
 				coin:PivotTo(CF(p) * A(0, age * 11 + i, 0))
 			end
 		end
 		self.dome:update(dt, left, site, self.relic:crown())
 		local off = smooth(t / 0.4) * (1 - smooth((t - 3.7) / 0.45))
-		self.spot = CF(self.back * 8 * q * off) * CF(0, 0.5 * math.abs(sin(off * math.pi * 3)), 0)
+		self.pan = V3(0, -0.11 * q * 15 * off, 0) -- камера ниже: купол встаёт над вещами набора
+		self.spot = CF((self.back * 9 - self.right * 0.6) * q * off) * CF(0, 0.5 * math.abs(sin(off * math.pi * 3)), 0)
 		return "idle", 0
 	end,
 	stop = function(self: any)
 		self.relic.held = 0
+		self.pan = nil
 		self.sled:PivotTo(AWAY)
 		self.dome:hide()
 		for _, list in { self.walls, self.coins } do
@@ -524,7 +527,7 @@ function Stage.new(parent: Instance, pos: UDim2, size: UDim2, pack: Packs.Pack, 
 		self.walls[i] = Rig.static(`{world}_o1`, 7, AWAY, nil, view)
 	end
 	for i = 1, if o.still then 0 else 10 do
-		self.coins[i] = Rig.static("coin", 2.1 * q, AWAY, nil, view)
+		self.coins[i] = Rig.static("coin", (if pack.pet == "prism_ceratops" then 1.4 else 2.1) * q, AWAY, nil, view)
 	end
 	for i = 1, if o.still then 0 else 45 do
 		self.flame[i] = hidden(Make.shard(V3(2, 3, 2.6), CF(), if i % 3 == 0 then two else one, view, true))
@@ -656,7 +659,11 @@ function Stage.update(self: any, dt: number)
 		end
 	elseif self.still then
 		-- Картинка в магазине: раз в несколько секунд красуется.
-		mood = if t % 6 < 1.7 then "joy" else "idle"
+		if self.pack.pet == "prism_ceratops" then -- воротник к зрителю: радость задрала бы голову, и веер был бы виден с ребра
+			self.relic.flare = hill(t % 6, 0, 0.3, 1.3, 1.8)
+		else
+			mood = if t % 6 < 1.7 then "joy" else "idle"
+		end
 	end
 	local relic = self.relic
 	if relic then
@@ -684,7 +691,7 @@ function Stage.update(self: any, dt: number)
 	self.jolt *= exp(-dt * 7)
 	local sway = if self.still then 0.3 else 0.8
 	local cam: Camera = self.view.CurrentCamera
-	cam.CFrame = self.lens * CF(sin(t * 0.55) * sway, sin(t * 0.4) * 0.25 * sway + sin(t * 60) * 0.35 * self.jolt, -0.6 * self.jolt)
+	cam.CFrame = self.lens * CF(self.pan or Vector3.zero) * CF(sin(t * 0.55) * sway, sin(t * 0.4) * 0.25 * sway + sin(t * 60) * 0.35 * self.jolt, -0.6 * self.jolt)
 end
 
 function Stage.destroy(self: any)
