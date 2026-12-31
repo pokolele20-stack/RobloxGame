@@ -321,12 +321,14 @@ local function tongues(hot: any, m: CFrame, t: number, long: number, dt: number,
 			continue
 		end
 		local far = (if q.core then 14 else 21) * (0.85 + 0.3 * surge) * (1 - (1 - u) ^ 1.5)
-		local r = (if q.core then (0.85 + 2.3 * u) * (1 - u ^ 3) else (1.3 + 4 * u) * (1 - max(0, (u - 0.5) / 0.5) ^ 1.6)) * q.k * s / 0.62
-		local wide = 0.09 * far
-		p.Size = V3(r, r, r * (2.9 - 0.9 * u))
-		p.CFrame = (q.born :: CFrame) * CF(q.x * wide, q.y * wide, -far - r * 0.8) * A(0, 0, t * 5 + q.at * 9) + V3(0, 2.2 * u * u, 0)
+		local tear = max(0, (u - 0.4) / 0.6) -- оторвался: тоньше, острее, уходит в сторону
+		local r = (if q.core then (0.85 + 1.9 * u) * (1 - u ^ 2.4) else (1.4 + 2.6 * u) * (1 - tear ^ 0.8)) * q.k * s / 0.62
+		local wide = (0.1 + 0.15 * tear) * far
+		local len = (if q.core then 2.4 + 4 * u else 4 + 6.5 * u) * (0.9 + 0.35 * abs(q.x + q.y)) * (1 - 0.6 * tear * tear) * s / 0.62
+		p.Size = V3(r, r, max(r, len))
+		p.CFrame = (q.born :: CFrame) * CF(q.x * wide, q.y * wide, -far - 0.35 * len) * A((0.12 + 0.35 * tear) * q.y, -(0.12 + 0.35 * tear) * q.x, 0) + V3(0, 2.2 * u * u, 0)
 		p.Color = if q.core then PALE:Lerp(GOLD, u) elseif u < 0.5 then GOLD:Lerp(RUST, u * 2) else RUST:Lerp(COAL, u * 2 - 1)
-		p.Transparency = if q.core then 0.05 + 0.4 * u else 0.36 + 0.3 * u * u
+		p.Transparency = if q.core then 0.05 + 0.4 * u else 0.3 + 0.12 * u
 	end
 end
 local WET, DEEP = Color3.fromHex("BFDDF2"), Color3.fromHex("8FBFE3")
@@ -336,9 +338,7 @@ local function douse(hot: any)
 			q.p:Destroy()
 		end
 	end
-	for _, p in hot.glow do
-		p:Destroy()
-	end
+	hot.warm:Destroy()
 	hot.coal:Destroy()
 end
 blaze = function(b: any, dt: number)
@@ -366,11 +366,10 @@ blaze = function(b: any, dt: number)
 				table.insert(hot.pool, { p = flat(if k == 1 then WET else DEEP), at = V3(sin(a) * out * 1.12, 0, cos(a) * out) * (if k == 1 then 1 else 0.74), r = r * (if k == 1 then 1 else 0.8) * 2, y = 0.008 * i + 0.055 * (k - 1), late = 0.05 * (i % 3) })
 			end
 		end
-		-- Отсвет на снегу: пять тёплых кругов один в другом, край размыт, дышат вместе с пламенем.
-		hot.glow = {}
-		for k = 1, 5 do
-			hot.glow[k] = flat(Color3.fromHex("FFB347"))
-		end
+		-- Отсвет на снегу: мягкие тёплые пятна вспыхивают вразнобой и сливаются в одно, край у него неровный и дрожит с пламенем.
+		hot.warm = Make.part(V3(8, 0.1, 7), CF(0, -500, 0), GOLD, Rig.root)
+		hot.warm.Name, hot.warm.Transparency, hot.warm.CastShadow = "warm", 1, false
+		hot.shine = Make.soft(hot.warm, { tex = "glow", colors = { "FFD08A", "FFA04A" }, size = 19, rate = 16, life = 0.42, speed = 0, flat = true, alpha = 0.72, grow = 0.75 })
 		hot.jet = {}
 		for i = 1, CORE + MANTLE do
 			local core = i <= CORE
@@ -408,12 +407,8 @@ blaze = function(b: any, dt: number)
 	local flicker = 1 + 0.16 * sin(t * 41) + 0.1 * sin(t * 67)
 	hot.light.Brightness = on * 5 * flicker
 	tongues(hot, m, t, long, dt, b.s)
-	for k, p in hot.glow do
-		local wide = (25 - 4.2 * k) * on * (0.94 + 0.06 * flicker)
-		p.Size = V3(0.1, max(0.05, wide), max(0.05, wide))
-		p.CFrame = if on > 0.02 then at * CF(0, 0.1 + 0.012 * k, 0) * A(0, 0, pi / 2) else CF(0, -500, 0)
-		p.Transparency = 0.93 - 0.05 * on * (flicker - 0.6) - 0.01 * k
-	end
+	hot.shine.Enabled = t < long - 0.1
+	hot.warm.CFrame = at * CF(0, 0.12, 0)
 	hot.drip += dt
 	if hot.drip > 0.11 and t < long + 1.1 and t > 0.3 then -- пар с мокрого, капли
 		hot.drip = 0
@@ -428,6 +423,39 @@ blaze = function(b: any, dt: number)
 		hot.gone:Disconnect()
 		douse(hot)
 		b.hot = nil
+	end
+end
+
+-- Попона: подушка вдоль спины, спинка за седоком и валик перед ним закрывают зубцы гребня. Надета с самого прилёта и улетает с ним.
+-- Место и размер в мерках модели, поворот от груди.
+local CLOTH, TRIM = Color3.fromHex("A3262A"), Color3.fromHex("FFA62E")
+local LEVEL = CFrame.lookAt(Vector3.zero, V3(0, 0.64, -0.77)) -- вперёд вдоль спины, какой она бывает под седоком
+local SADDLE: { { size: Vector3, at: Vector3, color: Color3 } } = {
+	{ size = V3(1.9, 1.3, 3), at = V3(0, 9.35, 2.69), color = CLOTH },
+	{ size = V3(2.2, 0.4, 4.2), at = V3(0, 9.35, 2.4), color = TRIM },
+	{ size = V3(2, 1.4, 0.4), at = V3(0, 10.87, 2.27), color = CLOTH },
+	{ size = V3(2.2, 0.22, 0.55), at = V3(0, 11.45, 2.74), color = TRIM },
+	{ size = V3(0.95, 1.2, 1.8), at = V3(0, 13.26, -0.05), color = CLOTH },
+}
+function Dragon.dress(b: any, chest: CFrame)
+	local worn = b.worn
+	if not worn then
+		worn = {}
+		b.worn = worn
+		for i, q in SADDLE do
+			local p = Make.part(q.size * b.s, CF(0, -500, 0), q.color, Rig.root)
+			p.Name = "cloth"
+			worn[i] = p
+		end
+		b.rig.model.Destroying:Once(function()
+			for _, p in worn do
+				p:Destroy()
+			end
+		end)
+	end
+	local home = CF(-b.homes.Chest)
+	for i, q in SADDLE do
+		worn[i].CFrame = chest * home * CF(q.at * b.s) * LEVEL
 	end
 end
 

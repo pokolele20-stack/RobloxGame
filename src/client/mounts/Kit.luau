@@ -539,6 +539,9 @@ function Kit.place(b: Body, base: CFrame)
 		l.ankle, l.was = ankle, CF(ankle) * rot
 	end
 	b.rig:place(full)
+	if look.dress then -- что на звере надето: ставится по спине этого же кадра
+		(look.dress :: any)(b, chest)
+	end
 end
 
 -- Седло и загривок относительно земли под зверем.

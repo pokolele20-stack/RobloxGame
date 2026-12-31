@@ -63,7 +63,7 @@ local function sit()
 end
 local function emitters(f)
 	for _, e in WS:GetDescendants() do
-		if e:IsA("ParticleEmitter") and e.Enabled and e.Rate > 0 and e.Parent:IsA("BasePart") and not ((World.indoors or _G.Soft) and string.find(e.Texture, "rbxassetid")) then
+		if e:IsA("ParticleEmitter") and e.Enabled and e.Rate > 0 and e.Parent:IsA("BasePart") and not ((World.indoors or _G.Soft or _G.Warm and e.Parent.Name == "warm") and string.find(e.Texture, "rbxassetid")) then
 			local id = emId[e]
 			local p = e.Parent
 			if not id then
@@ -92,10 +92,10 @@ local function snap(what)
 	local seen = {}
 	-- Сцена вылупления: нарисованный мир, лучи и мягкие частицы. Номер частицам нужен, чтобы облако не мигало от кадра к кадру.
 	if (World.hush or 0) > 0 then f.dim = r3(World.hush) end
-	if World.indoors or _G.Soft then -- _G.Soft: мягкие частицы и лучи записать и под открытым небом (сияния)
+	if World.indoors or _G.Soft or _G.Warm then -- _G.Soft: мягкие частицы и лучи записать и под открытым небом (сияния), _G.Warm: только у деталей warm (отсвет огня)
 		f.x, f.dim = {}, if World.indoors then r3(World.gloom) else 0
 		local all = WS:GetDescendants()
-		if _G.Soft then all = {} for _, core in mod("Rig").root:GetChildren() do if core.Name == "Aura" then for _, p in core:GetDescendants() do table.insert(all, p) end end end end
+		if not World.indoors then all = {} for _, core in mod("Rig").root:GetChildren() do if core.Name == "Aura" or core.Name == "warm" then for _, p in core:GetDescendants() do table.insert(all, p) end end end end
 		for _, p in all do
 			local n = #f.x
 			if dumpArt(p, f.x) and #f.x > n and p:IsA("ParticleEmitter") then
