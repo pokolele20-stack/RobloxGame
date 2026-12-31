@@ -201,6 +201,26 @@ if BODY == "camp" then
 	return "x"
 end
 born()
+-- 0. Сколько ждёт игрок: от просьбы до первого своего шага, от слезания до свободы.
+do
+	on()
+	local t, went = 0, nil
+	while t < 6 and not went do
+		t += 1 / HZ
+		local one = Mount.all[me]
+		if one and one.phase ~= "come" then stick = V3(0, 0, -1) end
+		local was = r.Position
+		step()
+		if one and one.phase ~= "come" and (one.phase == "ride" or one.t > look.board.free) and ((r.Position - was) * V3(1, 0, 1)).Magnitude * HZ > 1.5 then went = t end
+	end
+	check("от нажатия до своего шага не дольше 3,5 с", went and went <= 3.5, tostring(went))
+	stick = Vector3.zero run(3)
+	me.attrs.Mount = nil
+	local gone = 0
+	while Mount.all[me] and gone < 6 do gone += 1 / HZ step() end
+	check("сход отдаёт управление за 1,2 с", look.leave.long <= 1.2 and gone < 1.5, string.format("%.2f", gone))
+	clean("  сел, проехал, слез")
+end
 -- 1. Уходит посреди посадки: сервер снял с седла.
 for _, t in { 0.1, 0.5, 1.1, 1.7, 2.1, 2.5, 2.9, 3.3, 3.8 } do
 	born() on() run(t)
