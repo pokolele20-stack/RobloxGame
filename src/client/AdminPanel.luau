@@ -565,6 +565,8 @@ function AdminPanel.init()
 	Net.On("Announce", function(info: any)
 		if info.kind == "say" then
 			tell(info.name, info.text)
+		elseif info.kind == "welcome" then
+			Hud.prize(L.t("early_title"), info.id, L.t("early_gift"))
 		elseif info.kind == "gift" then
 			-- Что выдал админ.
 			local pic, text = info.id, ""
