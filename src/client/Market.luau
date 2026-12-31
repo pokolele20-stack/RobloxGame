@@ -49,6 +49,9 @@ local function poster(ctx: any, pack: any, data: any, x: number, y: number, w: n
 		Ui.sticker(f, row.pic, UDim2.fromOffset(left + (i - 0.5) * step, if only then 171 else 164), UDim2.fromOffset(step * 1.12, step * 1.12)).Rotation = if i % 2 == 0 then 6 else -6
 	end
 	Deal.buy(f, pack.key, UDim2.fromOffset(left, TALL - 94), UDim2.fromOffset(room, 72), if room < 290 then 30 else 34)
+	if only then
+		Deal.left(f, pack.key, UDim2.fromOffset(20, TALL - 64), 22, -3)
+	end
 	if say then
 		local skill = pack.skills[1]
 		local text = L.name(skill)

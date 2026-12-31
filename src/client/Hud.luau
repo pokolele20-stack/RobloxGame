@@ -1493,7 +1493,7 @@ local ERR: { [string]: string } = {
 	TooFast = "busy", Busy = "busy", NotReady = "busy", NetworkError = "no_link",
 	["Codes.Redeem:NotFound"] = "code_bad", ["Codes.Redeem:Invalid"] = "code_bad", ["Codes.Redeem:AlreadyRedeemed"] = "code_used", ["Codes.Redeem:Locked"] = "code_wait",
 	["Run.FreeRevive:Unavailable"] = "taken", ["Pets.Fuse:NotEnough"] = "fuse_why", ["Pets.FuseAll:NotEnough"] = "fuse_why", ["Pets.Feed:NotEnough"] = "none_left", ["Potion.Use:NotEnough"] = "none_left", ["Rebirth:NotEnough"] = "slow",
-	["Balloon.Send:Nobody"] = "sky_nobody",
+	["Balloon.Send:Nobody"] = "sky_nobody", [":SoldOut"] = "deal_over", [":Held"] = "deal_held",
 	["Yard.Edit:NoPlace"] = "build_full", ["Yard.Edit:Full"] = "build_full", ["Yard.Edit:Many"] = "build_many", ["Yard.Edit:NotEnough"] = "build_box",
 }
 function Hud.fail(name: string, code: string)

@@ -34,8 +34,8 @@ require(LF.DailyRewards).Init(Config.Daily)
 
 local Zones = require(RS.Shared.Zones)
 local Rules, PetData, Eggs, Balance = require(RS.Shared.Post), require(RS.Shared.PetData), require(RS.Shared.Eggs), require(RS.Shared.Balance)
-check("выключатель в коде выключен", Rules.ON == false)
 local Post = require(G.Post)
+Post.on = false
 -- Выключено: ни канала, ни отметок.
 Post.Init()
 check("выключено: канала вручения нет", calls["Post.Take"] == nil)

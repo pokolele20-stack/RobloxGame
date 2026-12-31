@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local PetData = require(Shared:WaitForChild("PetData"))
 local Packs = require(Shared:WaitForChild("Packs"))
+local Products = require(Shared:WaitForChild("Products"))
 local Env = require(script.Parent.Env)
 local Ui = require(script.Parent.Ui)
 local L = require(script.Parent.L10n)
@@ -79,6 +80,10 @@ local function build(pack: Packs.Pack, data: any): any
 	local rank = PetData.pets[pack.pet].rarity
 	local tag = Ui.tag(right, L.name(PetData.RARITY[rank]), UDim2.fromOffset(0, 24), 24, Ui.RANK[rank], nil, -3)
 	part(tag, 0.1)
+	local few = Products.products[pack.key].count ~= nil -- первым покупателям дешевле: вместо редкости видно, сколько осталось
+	if few then
+		part(Deal.left(right, pack.key, UDim2.fromOffset(0, 24), 24, -3, tag), 0.1)
+	end
 	local name = L.name(pack)
 	local big = Ui.fitpx(name, side - 104, 88, true)
 	Ui.title(right, name, UDim2.fromOffset(0, 80), big)
@@ -127,6 +132,9 @@ local function build(pack: Packs.Pack, data: any): any
 	end
 	local buy = Deal.buy(right, pack.key, UDim2.fromOffset(side / 2, H - 40 - 58), UDim2.fromOffset(side, 116), 52, MID)
 	self.buy = buy
+	if few then
+		part(Deal.later(right, pack.key, UDim2.fromOffset(side + 6, H - 40 - 116), 24), 1.35)
+	end
 	local cross = Deal.close(root, UDim2.new(1, -62, 0, 62), Offer.close)
 	self.fixed = { buy.frame, cross.frame }
 

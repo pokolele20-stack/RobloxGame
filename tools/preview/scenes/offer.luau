@@ -14,6 +14,7 @@ local Products = require(Shared.Products)
 Hud.price = function(key, label) label.Text = utf8.char(0xE002) .. (Products.passes[key] or Products.products[key]).price end -- цены магазина в облаке не спросить
 local new = has("low")
 if has("dome") and Products.products.DomePack.id == 0 then Products.products.DomePack.id = 1 end
+workspace:SetAttribute("LeftDomePack", if has("late") then 0 else 17)
 local pack = Packs.byKey[if new then "StarterPack" elseif has("dome") then "DomePack" else "PhoenixPack"]
 local other = string.match(text, "pet=([%w_]+)")
 if other then pack.pet, pack.en, pack.ru = other, PetData.pets[other].en, PetData.pets[other].ru end

@@ -26,6 +26,7 @@ local Progress = require(script.Parent.Progress)
 local Drill = require(script.Parent.Drill)
 local Rules = require(Shared.Drill)
 local Watch = require(script.Parent.Watch)
+local Scarce = require(script.Parent.Scarce)
 
 local Store = {
 	-- Проверки подставляют свои ответ и паузы.
@@ -85,7 +86,8 @@ end
 function Store.spent(player: Player, profile: any): number
 	local sum = 0
 	for key, product in Products.products do
-		sum += (profile.Data.Purchases[key] or 0) * product.price
+		local late = if product.late then profile.Data.Purchases[product.late] or 0 else 0 -- купленное дороже стоит и под первым именем
+		sum += ((profile.Data.Purchases[key] or 0) - late) * product.price
 	end
 	for key, pass in Products.passes do
 		if Shop.OwnsPass(player, key) then
@@ -179,7 +181,7 @@ function Store.Init()
 		end
 	end
 	for _, pack in Packs.list do
-		Receipts.SetCustomGrant(pack.key, function(player: Player): boolean
+		local function grant(player: Player): boolean
 			local data = P.get(player)
 			if not data then
 				return false
@@ -191,8 +193,25 @@ function Store.Init()
 			P.equipBest(player, data)
 			earn(player, data, pack)
 			return true
-		end)
+		end
+		Receipts.SetCustomGrant(pack.key, grant)
+		-- Тот же набор по цене для опоздавших: в сохранении он числится и купленным набором, поэтому второй раз не продаётся.
+		local late = (Products.products[pack.key] :: any).late
+		if late then
+			Receipts.SetCustomGrant(late, function(player: Player, profile: any): boolean
+				local purchases = profile.Data.Purchases
+				local ok = grant(player)
+				if ok then
+					purchases[pack.key] = (purchases[pack.key] or 0) + 1
+				end
+				return ok
+			end)
+			Receipts.SetPromptCheck(late, function(player: Player): (boolean, string?)
+				return (Receipts.PurchaseCount(player, pack.key) or 0) == 0, "LimitReached"
+			end)
+		end
 	end
+	Scarce.Init()
 	Net.Handle("Offer.Seen", {
 		rate = { burst = 3, perSecond = 0.5 },
 		args = {},
