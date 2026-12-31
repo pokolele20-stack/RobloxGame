@@ -1489,7 +1489,7 @@ end
 local ERR: { [string]: string } = {
 	SoldOut = "sold_out", NotEnough = "not_enough", BagFull = "bag_full", Restricted = "restricted", Unavailable = "not_sold", AlreadyOwned = "owned", LimitReached = "owned",
 	TooEarly = "too_early", NotComplete = "too_early", Locked = "too_early", AlreadyClaimed = "taken", Empty = "nest_empty", LastPet = "last_pet", Max = "max", NotOwned = "gone", Late = "too_late",
-	Tired = "drill_tired", Gone = "admin_gone", ["Admin:BagFull"] = "admin_full", ["Drill.Start:Max"] = "drill_max", ["Duel.Answer:Late"] = "duel_missed",
+	Tired = "drill_tired", Gone = "admin_gone", ["Admin:BagFull"] = "admin_full", ["Admin:Busy"] = "admin_busy", ["Admin.Take:Busy"] = "admin_busy", ["Admin.Take:NotFound"] = "admin_took", ["Drill.Start:Max"] = "drill_max", ["Duel.Answer:Late"] = "duel_missed",
 	TooFast = "busy", Busy = "busy", NotReady = "busy", NetworkError = "no_link",
 	["Codes.Redeem:NotFound"] = "code_bad", ["Codes.Redeem:Invalid"] = "code_bad", ["Codes.Redeem:AlreadyRedeemed"] = "code_used", ["Codes.Redeem:Locked"] = "code_wait",
 	["Run.FreeRevive:Unavailable"] = "taken", ["Pets.Fuse:NotEnough"] = "fuse_why", ["Pets.FuseAll:NotEnough"] = "fuse_why", ["Pets.Feed:NotEnough"] = "none_left", ["Potion.Use:NotEnough"] = "none_left", ["Rebirth:NotEnough"] = "slow",

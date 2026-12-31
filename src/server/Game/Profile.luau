@@ -175,7 +175,7 @@ function P.yard(data: Data): Decor.Bonus
 end
 
 function P.trainMult(player: Player, data: Data): number
-	local mult = (1 + 0.02 * P.indexCount(data)) * P.weather().train * (1 + P.yard(data).speed / 100)
+	local mult = (1 + Balance.ALBUM * P.indexCount(data)) * P.weather().train * (1 + P.yard(data).speed / 100)
 	if Shop.OwnsPass(player, "SpeedX2") then
 		mult *= 2
 	end

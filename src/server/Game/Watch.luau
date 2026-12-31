@@ -123,9 +123,15 @@ end
 function Watch.marked(profile: any): boolean
 	return profile.Data.Watch.Strikes > 0
 end
-function Watch.forget(player: Player, profile: any)
-	profile.Data.Leaderboards.Values = {}
-	for _, board in Config.Leaderboard.boards do
+-- only: одна таблица, без него все.
+function Watch.forget(player: Player, profile: any, only: string?)
+	if not only then
+		profile.Data.Leaderboards.Values = {}
+	end
+	for name, board in Config.Leaderboard.boards do
+		if only and name ~= only then
+			continue
+		end
 		task.spawn(function()
 			local ok, err = pcall(function()
 				if LIVE then
