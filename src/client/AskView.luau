@@ -464,10 +464,13 @@ local function treasure(o: Scene, dt: number, s: Sim.State, party: any, front: n
 		local floor = party.frame.Position.Y + 3
 		if c.at.Y < floor and c.go.Y < 0 then
 			c.at = V3(c.at.X, floor, c.at.Z)
-			c.go = V3(c.go.X * 0.7, -c.go.Y * 0.42, c.go.Z * 0.7)
+			local hard = c.go.Y < -14 -- слабее уже лежит: иначе облачко вылетало бы каждый кадр
+			c.go = V3(c.go.X * 0.7, if hard then -c.go.Y * 0.42 else 0, c.go.Z * 0.7)
 			c.spin *= 0.7
-			c.lidV += 9
-			Fx.burst(CF(c.at - V3(0, 2.5, 0)), 6, { color = WHITE, color2 = SHADE, size = 3, life = 0.5, speed = 14, smoke = true, gravity = 5 })
+			if hard then
+				c.lidV += 9
+				Fx.burst(CF(c.at - V3(0, 2.5, 0)), 6, { color = WHITE, color2 = SHADE, size = 3, life = 0.5, speed = 14, smoke = true, gravity = 5 })
+			end
 		end
 		if t > 3 then
 			lose(o)
