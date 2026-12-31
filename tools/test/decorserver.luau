@@ -213,5 +213,75 @@ check("новая трасса: снова ящик", got and got.data.box == 1 
 de.Intro = false workspace:SetAttribute("Window", 5020) Runs.start(e) r = calls["Run.Finish"].handler(e, 1, buffer.create(8))
 check("обучение ящика не даёт", r.ok and r.data.intro and r.data.box == nil and de.Yard.Box == 12)
 
+-- Бонусы двора: считает сервер по тому, что стоит. Сравниваем с тем же игроком и пустым двором.
+do
+	local Http = game:GetService("HttpService")
+	local rich = Zones.list[8].start + 10
+	local g, dg, pg = join("Бонус", function(d) d.Best = rich d.Yard = { V = 1, L = "", Own = { tile = 1 }, Box = 500, Track = -1 } end)
+	local rev, clean = 0, { P.trainMult(g, dg), P.coinMult(g), P.luck(g, dg) }
+	local function near(a, b) return math.abs(a - b) < 1e-6 end
+	local function gives(speed, coins, luck) -- множители ровно на столько процентов больше
+		return near(P.trainMult(g, dg) / clean[1], 1 + speed / 100) and near(P.coinMult(g) / clean[2], 1 + coins / 100) and near(P.luck(g, dg) / clean[3], 1 + luck / 100)
+	end
+	local function show() local b = P.yard(dg) return `{b.speed} {b.coins} {b.luck}` end
+	local function edit(q) q.rev = rev local got = ask(g, q) rev = got.data and got.data.rev or rev return got end
+	check("бонус: у пустого двора его нет", gives(0, 0, 0), show())
+	local rate = g:GetAttribute("Rate")
+	edit({ op = "buy", id = "box", cx = 5, cz = 6, r = 0 }) check("бонус: коробка даёт 3 % тренировки", gives(3, 0, 0), show())
+	check("бонус: дошёл и до видимой скорости", rate == nil or g:GetAttribute("Rate") >= rate, `{rate} {g:GetAttribute("Rate")}`)
+	edit({ op = "buy", id = "bowl", cx = 5, cz = 10, r = 0 }) check("бонус: миска даёт 3 % монет", gives(3, 3, 0), show())
+	edit({ op = "buy", id = "fir", cx = 5, cz = 14, r = 0 }) check("бонус: ёлка даёт 6 % удачи", gives(3, 3, 6), show())
+	edit({ op = "buy", id = "fir", cx = 8, cz = 14, r = 0 }) check("бонус: вторая ёлка вдвое меньше", gives(3, 3, 9), show())
+	edit({ op = "buy", id = "fir", cx = 11, cz = 14, r = 0 }) check("бонус: третья ещё вдвое", gives(3, 3, 10), show())
+	edit({ op = "buy", id = "fir", cx = 5, cz = 18, r = 0 }) check("бонус: четвёртая уже ничего", gives(3, 3, 10), show())
+	edit({ op = "move", i = 3, cx = 14, cz = 18, r = 1 }) check("бонус: перенос не теряет и не удваивает", gives(3, 3, 10) and #stands(dg) == 6, show())
+	edit({ op = "move", i = 3, cx = 50, cz = 50, r = 1 }) check("бонус: неудачный перенос тоже", gives(3, 3, 10), show())
+	edit({ op = "take", i = 1 }) check("бонус: убрал коробку, ушёл", gives(0, 3, 10), show())
+	edit({ op = "take", i = 1 }) check("бонус: убрал миску, ушёл", gives(0, 0, 10), show())
+	check("бонус: на полке не считается", dg.Yard.Own.box == 1 and dg.Yard.Own.bowl == 1)
+	edit({ op = "buy", id = "den" }) check("бонус: куплено, но не стоит: ничего", dg.Yard.Own.den == 1 and gives(0, 0, 10), show())
+	local L, box = dg.Yard.L, dg.Yard.Box
+	for _, q in { { op = "put", id = "gong", cx = 5, cz = 6, r = 0 }, { op = "buy", id = "box", cx = 0 / 0, cz = 6, r = 0 }, { op = "bonus", speed = 900 }, { op = "load", L = Decor.pack({ { id = "slide", cx = 5, cz = 6, r = 0 }, { id = "piano", cx = 5, cz = 14, r = 0 } }) .. "zzzz" } } do edit(q) end
+	check("бонус: подделанный запрос ничего не даёт", P.yard(dg).speed == 0 and P.yard(dg).coins == 0 and P.yard(dg).luck <= 10 and dg.Yard.Box == box, show())
+	edit({ op = "load", L = L }) check("бонус: вернул расстановку, вернулся", gives(0, 0, 10), show())
+	-- Потолок
+	dg.Yard.Box = 1000
+	local all = { n = 0 }
+	for _, id in Decor.order do if Decor.KIND[Decor.items[id].group] == "speed" then local got = edit({ op = "buy", id = id, cx = 8, cz = 10, r = 0 }) all.n += if got.ok then 1 else 0 end end
+	for _, id in Decor.order do if Decor.KIND[Decor.items[id].group] == "speed" then edit({ op = "buy", id = id, cx = 8, cz = 10, r = 0 }) end end
+	local raw, have = 0, {}
+	for _, t in stands(dg) do have[t.id] = (have[t.id] or 0) + 1 if Decor.KIND[Decor.items[t.id].group] == "speed" then raw += Decor.gives(t.id, have[t.id]) end end
+	check("бонус: потолок держит", raw > Decor.TOP and P.yard(dg).speed == Decor.TOP and near(P.trainMult(g, dg) / clean[1], 1 + Decor.TOP / 100), `сумма {raw}, дано {P.yard(dg).speed}`)
+	-- Перезаход и перерождение
+	local kept, was = Http:JSONDecode(Http:JSONEncode(dg.Yard)), show()
+	local again, dn, pn = join("Перезашёл", function(d) d.Best = rich d.Yard = kept end)
+	local b = P.yard(dn) check("бонус: после перезахода тот же", `{b.speed} {b.coins} {b.luck}` == was and #Save.check(pn.Data) == 0, was)
+	check("бонус: множитель после перезахода тот же", near(P.trainMult(again, dn), P.trainMult(g, dg)))
+	dg.Speed, dg.Best = 1e12, 1e9
+	local reborn = calls.Rebirth.handler(g) check("бонус: после перерождения двор и бонус на месте", reborn.ok and dg.Rebirths == 1 and show() == was, `{reborn.code} {show()}`)
+	-- Первая вещь даром
+	local n, dn2, pn2 = join("Новый")
+	local start = dn2.Yard.L
+	r = ask(n, { op = "gift", rev = 0 }) check("подарок: лёг на полку, двор не тронут", r.ok and r.data.own.box == 1 and r.data.L == start and r.data.box == 0 and dn2.Yard.Gift == true, r.code)
+	r = ask(n, { op = "gift", rev = 1 }) check("подарок: второй раз не даёт", r.data.own.box == 1)
+	r = ask(n, { op = "gift", rev = 0 }) check("подарок: повтор старого запроса не даёт", r.data.own.box == 1)
+	r = ask(n, { op = "put", id = "box", cx = 5, cz = 10, r = 0, rev = 2 }) check("подарок: ставится", r.ok and P.yard(dn2).speed == Decor.bonus(Decor.START[1]).speed + 3, r.code)
+	r = ask(n, { op = "take", i = #stands(dn2), rev = r.data.rev }) r = ask(n, { op = "gift", rev = r.data.rev }) check("подарок: убрал и просит снова: нет", r.data.own.box == 1)
+	local copy = Http:JSONDecode(Http:JSONEncode(dn2.Yard))
+	local m, dm, pm = join("Новый снова", function(d) d.Yard = copy end)
+	r = ask(m, { op = "gift", rev = 0 }) check("подарок: после перезахода не даёт", r.data.own.box == 1 and dm.Yard.Gift == true and #Save.check(pm.Data) == 0)
+	m, dm = join("С ящиком") dm.Yard.Box = 1
+	r = ask(m, { op = "gift", rev = 0 }) check("подарок: у кого есть ящик, тому нет", r.data.own.box == nil and dm.Yard.Gift == false)
+	r = ask(m, { op = "buy", id = "box", cx = 5, cz = 10, r = 0, rev = 1 }) r = ask(m, { op = "gift", rev = r.data.rev }) check("подарок: кто уже строил, тому нет", r.data.own.box == 1 and dm.Yard.Gift == false)
+	m, dm = join("Старый игрок", function(d) d.Best = rich end)
+	r = ask(m, { op = "gift", rev = 0 }) check("подарок: старому с нетронутым двором можно, один раз", r.data.own.box == 1 or r.data.own.box == Decor.count(Decor.START[3], "box") + 1)
+	Runs.held[n] = true local got = ask(n, { op = "gift", rev = -1 }) check("подарок: в санях друга нельзя", got.code == "Busy") Runs.held[n] = nil
+	-- Поле старых сохранений без Gift и испорченное
+	m, dm, pm = join("Без поля", function(d) d.Yard = { V = 1, L = start, Own = { fire = 1 }, Box = 0, Track = -1, Gift = "да" } end)
+	check("подарок: испорченная отметка чинится", type(dm.Yard.Gift) == "boolean" and #Save.check(pm.Data) == 0, tostring(dm.Yard.Gift))
+	m, dm, pm = join("Старая запись", function(d) d.Yard = { V = 1, L = start, Own = { fire = 1 }, Box = 0, Track = -1 } end)
+	r = ask(m, { op = "gift", rev = 0 }) check("подарок: старая запись без отметки не роняет", r.data ~= nil and #Save.check(pm.Data) == 0, tostring(dm.Yard.Gift))
+end
+
 table.insert(log, 1, fails == 0 and `ВСЁ ПРОШЛО: {#log}` or ("ОШИБОК: " .. fails))
 return table.concat(log, "\n")

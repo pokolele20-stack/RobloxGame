@@ -36,7 +36,7 @@ end
 
 type Query = { op: string, rev: number, i: number?, id: string?, cx: number?, cz: number?, r: number?, L: string? }
 local FIELDS: { [string]: Net.Validator } = {
-	op = T.oneOf({ "put", "buy", "move", "take", "load" }), rev = T.integer(-1, 1e9),
+	op = T.oneOf({ "put", "buy", "move", "take", "load", "gift" }), rev = T.integer(-1, 1e9),
 	i = T.optional(T.integer(1, Rules.MAX)), id = T.optional(T.key(Rules.items)),
 	cx = T.optional(T.integer(-99, 99)), cz = T.optional(T.integer(-99, 99)), r = T.optional(T.integer(0, 3)),
 	L = T.optional(T.string(Rules.MAX * 4)),
@@ -89,6 +89,11 @@ local function apply(data: P.Data, q: Query): string?
 		local at = if spot and #list < Rules.MAX then Rules.near(list, spot) else nil
 		if at then
 			table.insert(list, at)
+		end
+	elseif q.op == "gift" then -- первая вещь даром: один раз, кто двор ещё не трогал и у кого ни одного ящика. Остальным молча ничего
+		if not yard.Gift and yard.Box < 1 and Rules.novice(list, own) then
+			yard.Gift = true
+			own[Rules.GIFT] = (own[Rules.GIFT] or 0) + 1
 		end
 	elseif q.op == "load" then
 		list = Rules.owned(Rules.unpack(q.L), own)

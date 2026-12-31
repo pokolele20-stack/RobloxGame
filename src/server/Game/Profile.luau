@@ -15,6 +15,7 @@ local Weather = require(Shared.Weather)
 local Zones = require(Shared.Zones)
 local Lesson = require(Shared.Lesson)
 local Yard = require(Shared.Yard)
+local Decor = require(Shared.Decor)
 local Trek = require(Shared.Trek)
 local LF = ServerScriptService:WaitForChild("LihFolk")
 local PlayerData = require(LF.PlayerData)
@@ -50,7 +51,7 @@ export type Data = {
 	Offered: number, -- в какой день предложение выходило само
 	Tag: { Text: string, Color: string }?, -- плашка над головой, даёт админ
 	Trek: Trek.Data, -- шар и стройка
-	Yard: { V: number, L: string, Own: { [string]: number }, Box: number, Track: number }, -- двор: расстановка (Decor.pack), сколько чего куплено, ящики в кошельке, за какую трассу ящик уже дан
+	Yard: { V: number, L: string, Own: { [string]: number }, Box: number, Track: number, Gift: boolean }, -- двор: расстановка (Decor.pack), сколько чего куплено, ящики в кошельке, за какую трассу ящик уже дан, подарена ли первая вещь
 	Unknown: any, -- звери и предметы, которых этот сервер не знает (Save)
 }
 
@@ -68,7 +69,7 @@ local pals: { [Player]: { [Player]: boolean } } = {} -- кто из присут
 local again: { [Player]: number } = {} -- когда игрок в последний раз просил показать подсказки снова
 local SETTINGS = { "music", "sound", "ru", "en", "t_aim", "t_mark", "t_tow", "t_egg", "t_swap", "t_pan", "t_fork", "t_turn", "t_pull", "l_steer", "l_jump", "l_mush", "l_roller", "l_swing", "l_pulse", "l_drop", "l_mud", "l_bounce", "l_ramp", "l_egg", "l_power", "l_wild", "l_giant", "l_duck", "l_ball", "l_thin", "l_slab", "l_fall", "l_crack", "l_pit", "l_column", "l_jelly", "l_wheel", "l_flame", "l_cap", "l_vine", "l_portal", "l_float", "l_drill",
 	"g_done", "g_team", "g_sled", "g_trail", "g_fuse", "g_rebirth", "g_world", "g_trade", "g_potion",
-	"f_menu", "f_step", "f_who", "f_tip", "duel_off", "duel_hint", "tight_hint", "snow_off", "duo", "g_ask" } -- g_ask: согласился пройти обучение, f_: панель лагеря свёрнута, duel_hint: подсказка про гонку показана, tight_hint: стройка уже сказала, что питомцам тесно, duo: окно «Вдвоём» показано, snow_off: снежки в него не летят
+	"f_menu", "f_step", "f_who", "f_tip", "duel_off", "duel_hint", "tight_hint", "build_done", "snow_off", "duo", "g_ask" } -- g_ask: согласился пройти обучение, f_: панель лагеря свёрнута, duel_hint: подсказка про гонку показана, tight_hint: стройка уже сказала, что питомцам тесно, build_done: первую вещь во двор поставил или обучение стройке пропустил, duo: окно «Вдвоём» показано, snow_off: снежки в него не летят
 
 function P.default(): Data
 	-- Первый зверь выдаётся в P.starter: всё, что лежит здесь, дописывается в каждое сохранение при каждом входе.
@@ -80,7 +81,7 @@ function P.default(): Data
 		Nests = {}, Boosts = {}, LastSeen = 0, Quests = { Day = -1, List = {} },
 		Intro = false, Runs = 0, Hatched = 0, FreeRevive = -1, Calls = 0, YetiEvent = 0, Settings = {},
 		Gifts = { Day = -1, Sec = 0, Got = {} }, HotEgg = { Day = -1, Got = 0 }, Pals = { Day = -1, Got = 0, List = {} }, Wins = 0, Duels = {}, Learned = {}, Met = {}, Did = {}, Road = 0, Packs = {}, Offered = -1, Trek = Trek.default(),
-		Yard = { V = 1, L = "", Own = {}, Box = 0, Track = -1 },
+		Yard = { V = 1, L = "", Own = {}, Box = 0, Track = -1, Gift = false },
 	} :: any
 end
 
@@ -160,8 +161,19 @@ function P.friends(a: Player, b: Player): boolean
 	return pals[a] ~= nil and pals[a][b] == true
 end
 
+-- Бонус двора в процентах: считается по тому, что стоит, и только здесь входит в множители. Счёт повторяется, лишь когда двор сменился.
+local yards: { [any]: { L: string, bonus: Decor.Bonus } } = setmetatable({}, { __mode = "k" }) :: any
+function P.yard(data: Data): Decor.Bonus
+	local was = yards[data]
+	if not was or was.L ~= data.Yard.L then
+		was = { L = data.Yard.L, bonus = Decor.bonus(Decor.unpack(data.Yard.L)) }
+		yards[data] = was
+	end
+	return was.bonus
+end
+
 function P.trainMult(player: Player, data: Data): number
-	local mult = (1 + 0.02 * P.indexCount(data)) * P.weather().train
+	local mult = (1 + 0.02 * P.indexCount(data)) * P.weather().train * (1 + P.yard(data).speed / 100)
 	if Shop.OwnsPass(player, "SpeedX2") then
 		mult *= 2
 	end
@@ -179,7 +191,7 @@ function P.coinMult(player: Player): number
 	if not data then
 		return 1
 	end
-	local mult = Balance.rebirthMult(data.Rebirths) * P.weather().coins * (1 + 0.1 * around(player))
+	local mult = Balance.rebirthMult(data.Rebirths) * P.weather().coins * (1 + 0.1 * around(player)) * (1 + P.yard(data).coins / 100)
 	if Shop.OwnsPass(player, "CoinsX2") then
 		mult *= 2
 	end
@@ -201,7 +213,7 @@ function P.luck(player: Player, data: Data, sky: Weather.Weather?): number
 	if P.boosted(data, "luck") then
 		luck += 1
 	end
-	return luck * (sky or P.weather()).luck
+	return luck * (sky or P.weather()).luck * (1 + P.yard(data).luck / 100)
 end
 
 -- Кто тянет. Место от пропуска могло пропасть (вернули деньги, кончилась проба): лишние звери ждут в сохранении, но не считаются.
