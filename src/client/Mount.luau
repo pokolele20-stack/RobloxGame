@@ -338,9 +338,8 @@ local function berth(one: One, spot: CFrame): CFrame
 	local seat = one.look.seat * one.body.s
 	return spot * A(0, -one.side * pi / 2, 0) * CF(-one.side * (one.look.wide + 1.05), 0, -seat.Z)
 end
--- Сугроб, из которого он выпрыгнет: вспухает, дрожит и разлетается.
-local function heap(one: One, at: Vector3, t: number)
-	local w = if t < DIG then ease(t / DIG) else 1 - ease((t - DIG) / 0.3)
+-- Бугор снега: w от 0 до 1 насколько вспух, shake: дрожь, k: размер. Один на всадника, убирает его part.
+local function mound(one: One, at: Vector3, w: number, shake: number, k: number)
 	local p = one.mound
 	if w <= 0 then
 		if p then
@@ -354,10 +353,19 @@ local function heap(one: One, at: Vector3, t: number)
 		;(p :: BasePart).CastShadow = false
 		one.mound = p
 	end
-	local shake = if t < DIG then w * sin(t * 46) else 0
-	local k = one.look.height / 8.2
 	;(p :: BasePart).Size = V3(9, 5.4, 9) * k * (0.35 + 0.65 * w)
 	;(p :: BasePart).CFrame = CF(at + V3(0.12 * shake, (2.6 * w - 2.9 + 0.12 * shake) * k, 0)) * A(0.05 * shake, 0, 0.05 * shake)
+end
+local function blast(at: Vector3) -- снег взлетает облаком и комьями
+	Fx.burst(CF(at + V3(0, 1, 0)), 22, CLOUD)
+	Fx.burst(CF(at + V3(0, 1.5, 0)), 26, CHUNK)
+	hear(at, "snow_out", 0.7, 0.8)
+end
+TOOLS.mound, TOOLS.blast = mound, blast
+-- Сугроб, из которого он выпрыгнет: вспухает, дрожит и разлетается.
+local function heap(one: One, at: Vector3, t: number)
+	local w = if t < DIG then ease(t / DIG) else 1 - ease((t - DIG) / 0.3)
+	mound(one, at, w, if t < DIG then w * sin(t * 46) else 0, one.look.height / 8.2)
 end
 
 local function rider(one: One, dt: number)
@@ -400,9 +408,7 @@ local function rider(one: One, dt: number)
 			heap(one, p, one.t)
 			if j > 0 and not one.hits.out then
 				one.hits.out = true
-				Fx.burst(CF(p + V3(0, 1, 0)), 22, CLOUD)
-				Fx.burst(CF(p + V3(0, 1.5, 0)), 26, CHUNK)
-				hear(p, "snow_out", 0.7, 0.8)
+				blast(p)
 				Sound.voice(b.rig.id, "call", p, 0.7)
 			end
 			if j < 1 then
@@ -471,7 +477,7 @@ local function rider(one: One, dt: number)
 			Sound.voice(one.look.voice or b.rig.id, "soft", base.Position, 0.8)
 		end
 		Saddle.feel(one, dt)
-		spec, o = one.look.climb(one, t)
+		spec, o = one.look.climb(one, t, TOOLS)
 		if one.side > 0 then
 			spec, o.lh, o.rh = Stance.flip(spec), o.rh, o.lh
 		end

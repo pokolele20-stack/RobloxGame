@@ -530,6 +530,9 @@ end
 -- Седло и загривок относительно земли под зверем.
 function Kit.seat(b: Body): CFrame
 	local p = b.look.seat * b.s
+	if b.look.on then -- сидит на кости: на темени, а не на спине
+		return Kit.bone(b, b.look.on) * CF(p - b.homes[b.look.on])
+	end
 	local one, two = b.body * CF(p), b.chest * CF(p - b.homes.Chest)
 	return one:Lerp(two, 0.5)
 end
@@ -538,9 +541,11 @@ end
 function Kit.touch(b: Body, hip: Vector3, turn: CFrame, low: number, half: number): number
 	local best = -9
 	local back = turn:Inverse()
+	local on = b.look.on
+	local bone = if on then Kit.bone(b, on) else nil
 	for _, q in b.look.pad or {} do
 		local p = V3(q[1], q[2], q[3]) * b.s
-		local at = (b.body * p):Lerp(b.chest * (p - b.homes.Chest), q[4])
+		local at = if bone then bone * (p - b.homes[on]) else (b.body * p):Lerp(b.chest * (p - b.homes.Chest), q[4])
 		local d = back * (at - hip)
 		best = max(best, d.Y + low - 3.5 * max(0, abs(d.Z) - half) - 3.5 * max(0, abs(d.X) - 0.45))
 	end
@@ -555,6 +560,10 @@ end
 function Kit.grip(b: Body, side: number): Vector3
 	local list = b.look.grip
 	local g = list[1]:Lerp(list[2] or list[1], b.own.short or 0) * b.s
+	if b.look.hold then -- держится за парную кость: уши
+		local name = b.look.hold .. (if side < 0 then "L1" else "R1")
+		return Kit.bone(b, name) * (V3(g.X * side, g.Y, g.Z) - b.homes[name])
+	end
 	return if b.look.reins then b.neck * (V3(g.X * side, g.Y, g.Z) - (b.homes.Neck or b.homes.Head)) else b.chest * (V3(g.X * side, g.Y, g.Z) - b.homes.Chest)
 end
 

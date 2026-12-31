@@ -86,7 +86,7 @@ local function net(dt)
 end
 local VIEW = { side = { V3(19, 5, 0), V3(0, 4.3, 0), 42 }, left = { V3(-19, 5, 0), V3(0, 4.3, 0), 42 }, near = { V3(11, 7, 1), V3(0, 6, 0.5), 45 }, front = { V3(2.5, 6, -19), V3(0, 4.6, 0), 42 }, back = { V3(3, 10, 17), V3(0, 5, 0), 45 }, top = { V3(1, 26, 9), V3(0, 3, 0), 40 }, face = { V3(-6, 7.5, -17), V3(0, 4.6, 0), 42 }, quarter = { V3(-13, 7, -13), V3(0, 4.4, 0), 42 } }
 local see, eye, turn, last = nil, nil, nil, nil
-local big = if string.find(arg, "_mammoth") then 1.6 elseif string.find(arg, "_hare") then 0.8 else 1
+local big = if string.find(arg, "_mammoth") then 1.6 elseif string.find(arg, "_hare") then 1.6 else 1
 local function lens(dt)
 	local one = Mount.all[me]
 	if view == "film" then
