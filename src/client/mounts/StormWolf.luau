@@ -54,7 +54,7 @@ function P.idle(o: Kit.Pose, _: number, i: Kit.Info)
 	o.nose = -0.05 + 0.05 * sin(t * 0.7)
 	o.jaw = 0.12 + 0.06 * sin(t * 5.2) * max(0, sin(t * 0.4))
 	ears(o, 0.12 * max(0, sin(t * 1.9)) ^ 8, 0)
-	tail(o, 0.1, 0.75, 0.05, 0.5, t * 1.5)
+	tail(o, 0.36, 0.72, 0.05, 0.5, t * 1.5)
 end
 function P.walk(o: Kit.Pose, p: number, i: Kit.Info)
 	o.y = -0.3 + 0.07 * wave(p, 0.12, 2)
@@ -149,7 +149,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	o.tilt *= 1 - cry
 	o.jaw = 0.1 + 0.42 * hill(u, 0.24, 0.36, 0.78, 0.92) + 0.02 * shake
 	ears(o, 0.9 * cry, 0.1 * cry)
-	tail(o, 0.1 - 0.1 * cry, 0.75 - 0.35 * cry, 0.05 + 0.12 * cry, 0.5 - 0.3 * cry, i.t * 1.5)
+	tail(o, 0.36 - 0.12 * cry, 0.72 - 0.35 * cry, 0.05 + 0.12 * cry, 0.5 - 0.3 * cry, i.t * 1.5)
 end
 Wolf.trick = { long = 3, sound = 0.24, event = "big" }
 

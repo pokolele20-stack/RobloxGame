@@ -40,7 +40,7 @@ local CRUMB: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex
 export type One = {
 	player: Player, char: Model, root: BasePart, hum: Humanoid, doll: Stance.Doll, joints: { any }, text: string?, mark: Marks.Mark?, look: any, body: Kit.Body, phase: string, t: number, w: number,
 	at: CFrame, from: CFrame, start: CFrame, goal: CFrame, shown: CFrame, side: number, up: number, vy: number, wasY: number, high: number, air: number, leap: number, landed: number, v0: number,
-	lean: Vector3, leanV: Vector3, gaze: number, calm: number, trick: number?, tired: number, gesture: { name: string, t: number, side: number }?, next: number, seed: number, foot0: { Vector3 }, skip: number, hits: { [string]: boolean }, gap: number, late: number, owed: number, seen: boolean, low: number, kept: { CFrame }, want: number, hands: { number }, -- hands: насколько рука держится, для замера
+	lean: Vector3, leanV: Vector3, gaze: number, calm: number, trick: number?, tired: number, gesture: { name: string, t: number, side: number }?, next: number, seed: number, foot0: { Vector3 }, skip: number, hits: { [string]: boolean }, gap: number, late: number, owed: number, seen: boolean, low: number, crouch: number, tuck: number, kept: { CFrame }, want: number, hands: { number }, -- hands: насколько рука держится, для замера
 }
 local all: { [Player]: One } = {}
 Mount.all = all
@@ -196,7 +196,7 @@ local function meet(player: Player, char: Model, text: string, m: Marks.Mark): O
 	local one: One = {
 		player = player, char = char, root = d.root, hum = hum, doll = Stance.doll(d), joints = joints, text = text, mark = m, look = body.look, body = body, phase = if late then "ride" else "come", t = 0, w = if late then 1 else 0,
 		at = CFrame.identity, from = CFrame.identity, start = CFrame.identity, goal = CFrame.identity, shown = CFrame.identity, side = -1, up = 0, vy = 0, wasY = d.root.Position.Y, high = 0, air = 0, leap = 0, landed = 9, v0 = 0,
-		lean = Vector3.zero, leanV = Vector3.zero, gaze = 0, calm = 0, trick = nil, tired = 4, gesture = nil, next = 2, seed = math.random() * 40, foot0 = {}, skip = 0, hits = {}, gap = 1, late = 0, owed = 0, seen = true, low = pelvis(d), kept = {}, want = 0, hands = { 0, 0 },
+		lean = Vector3.zero, leanV = Vector3.zero, gaze = 0, calm = 0, trick = nil, tired = 4, gesture = nil, next = 2, seed = math.random() * 40, foot0 = {}, skip = 0, hits = {}, gap = 1, late = 0, owed = 0, seen = true, low = pelvis(d), crouch = 0, tuck = 0, kept = {}, want = 0, hands = { 0, 0 },
 	}
 	local floor = floorOf(one)
 	one.at, one.start, one.goal, one.shown = floor, floor, floor, floor
@@ -276,12 +276,12 @@ local function sitting(one: One): Stance.Spec
 	local toss = if air then 0.34 * hill(one.leap, 0.18, 0.42, 0.72, 1) else 0.1 * hill(one.landed, 0.1, 0.2, 0.2, 0.36)
 	local hip = q * V3(0, 0, 0) + q.UpVector * (one.low + 0.07) + V3(0, toss, 0)
 	local hang = one.look.hang
-	local tuck = 0.28 * ease(fast) + (if air then 0.35 else 0)
+	local tuck = 0.28 * ease(fast) + 0.35 * one.tuck
 	local function foot(side: number): Vector3
 		local f = q * V3(hang.X * side, hang.Y * k + 0.1 * tuck, hang.Z + 0.75 * tuck + 0.06 * sin(b.t * 1.4 + side))
 		return V3(f.X * side, f.Y, f.Z) / k
 	end
-	local crouch = if air then 0.3 * hill(one.leap, 0, 0.12, 0.3, 0.6) - 0.22 * hill(one.leap, 0.6, 0.85, 0.95, 1.2) else 0.42 * hill(one.landed, 0, 0.1, 0.13, 0.42)
+	local crouch = one.crouch
 	local s: Stance.Spec = {
 		hip = (hip - V3(0, one.doll.d.stand, 0)) / k,
 		lean = V3(pitch * 0.55 - rx * 0.6 + lean.X * 0.4, 0, -rz * 0.75 + lean.Z * 0.5),
@@ -404,6 +404,11 @@ local function brisk(one: One, dt: number, base: CFrame) -- пружина сп�
 	one.gaze += (gaze - one.gaze) * (1 - exp(-dt * 11))
 	local chest = b.bobV
 	local goal = V3(clamp(-i.accel * 0.011, -0.2, 0.42) + 0.09 * fast * Kit.wave(b.phase, 0.24) + clamp(-chest * 0.012, -0.12, 0.16), clamp(go * 0.05, -0.2, 0.2), clamp(-go * 0.11 * (0.35 + fast), -0.42, 0.42))
+	-- Поджатые ноги и согнутая спина перетекают из полёта в приземление: скачком нельзя.
+	local air = one.air > 0
+	local crouch = if air then 0.3 * hill(one.leap, 0, 0.12, 0.3, 0.6) - 0.22 * hill(one.leap, 0.6, 0.85, 0.95, 1.2) else 0.42 * hill(one.landed, 0, 0.1, 0.13, 0.42)
+	one.crouch += (crouch - one.crouch) * (1 - exp(-dt * 26))
+	one.tuck += ((if air then 1 else 0) - one.tuck) * (1 - exp(-dt * 16))
 	local n = max(1, math.ceil(dt / 0.012))
 	for _ = 1, n do
 		one.leanV += ((goal - one.lean) * 130 - one.leanV * 15) * dt / n
@@ -581,8 +586,8 @@ local function rider(one: One, dt: number)
 			local u = one.trick :: number
 			local draw, cry = hill(u, 0, 0.17, 0.2, 0.33), hill(u, 0.22, 0.42, 0.82, 1)
 			spec.back += V3(0.22 * draw - 0.42 * cry, 0, 0.05 * sin(u * 14) * cry)
-			spec.lean += V3(-0.1 * cry, 0, 0)
-			spec.hip += V3(0, 0.14 * cry, 0.05 * cry) -- спина зверя выгибается: всадник привстаёт
+			spec.lean += V3(0.06 * cry, 0, 0)
+			spec.hip += V3(0, 0.3 * cry, -0.1 * cry) -- спина зверя выгибается: всадник привстаёт
 			spec.look += V3(0.1 * sin(u * 9) * cry, -0.2 * draw + 0.75 * cry, 0)
 			hands.rh = { free = cry }
 			spec.rh = spec.rh:Lerp(V3(-0.15, 0.62, -0.75), cry)

@@ -13,7 +13,7 @@ local pets, t = team({ "storm_wolf:normal:400", "snow_markhor:normal:80", "sun_l
 pets.wild = { s = "storm_wolf", m = "ice", x = 400 }
 State.set(state({ speed = 9e6, best = 4e6, rebirths = 4, coins = 3.1e6, pets = pets, team = t, tread = 4, runs = 20, hatched = 20, settings = { g_done = true } }))
 State.data.intro = true
-me.attrs.Best, me.attrs.Rebirths, me.attrs.UserId = 4e6, 4, 1
+me.attrs.Best, me.attrs.Rebirths = 4000, 0
 me.attrs.Home, me.UserId = "storm_wolf:ice:10,phoenix:normal:10,frost_jerboa:normal:10", 1
 L10n.locale = if ru then "ru-ru" else "en-us" L10n.pick({})
 World.init() Hud.init() Windows.init() Camp.build() Yard.init() Mount.init()

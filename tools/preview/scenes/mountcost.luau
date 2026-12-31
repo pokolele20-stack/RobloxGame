@@ -1,0 +1,64 @@
+-- Числа: сколько за кадр стоит чужой всадник рядом, вдали и за спиной против одного зверя двора. mountcost:1
+local now, D = 1014.3, 1 / 60
+local Yard, Mount, Marks, Plots = mod("Yard"), mod("Mount"), require(Shared.Mounts), require(Shared.Plots)
+Yard.now = function() return now end
+Mount.now = Yard.now mod("Lake").now = Yard.now
+walkPlan(Yard, Yard.now)
+State.set(state({ speed = 9e6, best = 4000, pets = {}, team = {}, runs = 20, hatched = 20 }))
+World.init() Hud.init() Windows.init() Camp.build() Yard.init() Mount.init()
+World.zone(1)
+local base = Plots.yard(1)
+local cam = WS.CurrentCamera
+cam.CameraType = Enum.CameraType.Scriptable
+cam.CFrame = CFrame.lookAt((base * CFrame.new(4, 18, 0)).Position, (base * CFrame.new(0, 2, 45)).Position)
+root.CFrame = base * CFrame.new(4, 3, 10)
+local him = game:GetService("Players"):CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+for _, o in him:GetDescendants() do
+	if o:IsA("AnimationConstraint") then
+		local m = Instance.new("Motor6D")
+		m.Name, m.C0, m.C1, m.Part0, m.Part1 = o.Name, o.Attachment0.CFrame, o.Attachment1.CFrame, o.Attachment0.Parent, o.Attachment1.Parent
+		m.Parent = o.Parent o:Destroy()
+	end
+end
+him.Parent = WS
+local r = him.HumanoidRootPart r.Anchored = true
+local friend = person("Friend", { Plot = 5 }, him)
+friend.UserId, friend.Parent = 77, true
+table.insert(env.players, friend)
+local function measure(name, home, ride)
+	me.attrs.Home = home
+	friend.attrs.Mount = ride and Marks.write("storm_wolf:normal:40", now - 9) or nil
+	local list, rider, sum, rsum = {}, 0, 0, 0
+	local a0 = 0
+	for i = 1, 60 * 14 do
+		now += D
+		a0 += D * 0.6
+		if ride then r.CFrame = ride(a0) end
+		local a = os.clock()
+		Mount.pose(D)
+		local b = os.clock()
+		Camp.update(D, true) Yard.tick(D)
+		local c = os.clock()
+		Mount.update(D)
+		local d = os.clock()
+		Rig.flush()
+		local e = os.clock()
+		if i > 240 then table.insert(list, (e - a) * 1000) sum += (e - a) * 1000 rsum += (b - a + d - c) * 1000 end
+		if i % 60 == 0 then task.wait() end
+	end
+	table.sort(list)
+	print(string.format("%s: кадр %.3f мс, 95%% %.3f, сама езда %.3f, фаза %s", name, sum / #list, list[#list * 95 // 100], rsum / #list, tostring(Mount.all[friend] and Mount.all[friend].phase)))
+	return sum / #list
+end
+local function ring(far, back) -- скачет по кругу вокруг точки перед камерой
+	local at = cam.CFrame * CFrame.new(0, 0, if back then far else -far)
+	return function(t) return CFrame.new(at.X, 3.5, at.Z) * CFrame.Angles(0, t * 2.2, 0) * CFrame.new(-16, 0, 0) end
+end
+local zero = measure("пусто", nil, nil)
+local pet = measure("один зверь двора", "storm_wolf:normal:60", nil) - zero
+local none = measure("снова пусто", nil, nil)
+local near = measure("всадник рядом", nil, ring(35)) - none
+local far = measure("всадник в 170", nil, ring(170)) - none
+local back = measure("всадник за спиной", nil, ring(60, true)) - none
+print(string.format("ИТОГ зверь двора %.3f мс, всадник рядом %.3f (больше на %.3f), вдали %.3f, за спиной %.3f", pet, near, near - pet, far, back))
+return done()
