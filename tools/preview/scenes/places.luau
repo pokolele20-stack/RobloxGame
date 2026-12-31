@@ -10,6 +10,7 @@ _G.Near = 150
 env.view = if has("phone") then Vector2.new(844, 390) else Vector2.new(1500, 700)
 local now = 1000
 for _, n in { "Doze", "Hill", "Tower", "Drums", "Spring", "Bluff" } do if Client:FindFirstChild(n) then mod(n).init() end end
+if string.sub(what, 1, 4) == "post" then WS:SetAttribute("Post", true) WS:SetAttribute("PostLeft", if has("last") then 0 else 83) mod("PostView").init() end
 Place.now = function() return now end
 mod("Lake").now = Place.now
 State.set(state({ speed = 9e6, best = 40000, runs = 20, hatched = 20, settings = { mill = true } }))

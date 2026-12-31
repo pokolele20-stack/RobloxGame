@@ -1827,7 +1827,7 @@ function Windows.rebuild()
 		end
 	end
 	panel, tired, home = nil, nil, nil
-	Ui.least(if big then zoom else nil)
+	Ui.least(if zoom ~= 1 then zoom else nil)
 	if not gambled(body, State.data) then
 		builders[current](body, State.data)
 	end
@@ -1853,8 +1853,9 @@ local own: { [string]: any } = {
 	tracks = { color = C.leaf, body = C.cyan, tabs = { "tracks" } }, -- его зовёт «Старт»
 	top = { color = C.pink, body = C.violet, tabs = { "top" } }, -- его зовёт доска в лагере
 }
-function Windows.add(name: string, pic: string, color: Color3, back: Color3, run: (Frame, any) -> ())
-	TAB[name], own[name], builders[name] = pic, { color = color, body = back, tabs = { name } }, run
+-- size: небольшое окно своего размера, на телефоне увеличено до его высоты.
+function Windows.add(name: string, pic: string, color: Color3, back: Color3, run: (Frame, any) -> (), size: Vector2?)
+	TAB[name], own[name], builders[name] = pic, { color = color, body = back, tabs = { name }, size = size }, run
 end
 
 local PRICED = { upgrades = true, garage = true, trade = true }
@@ -1873,14 +1874,17 @@ local function build(name: string)
 		end
 	end
 	-- На телефоне окно почти во всю высоту, под кнопками Roblox (Ui.room).
-	big = Ui.phone() and name ~= "admin"
+	local small: Vector2? = sign.size
+	big = Ui.phone() and name ~= "admin" and not small
 	local w, h, down = 930, 600, 0
 	zoom = 1
 	if big then
 		w, h, zoom, down = Ui.room()
+	elseif small then
+		w, h, zoom = small.X, small.Y, math.min(1.6, Ui.fill(small.X, small.Y + 24))
 	end
 	W, H = w - (if big then 44 else 56), h - (if big then 110 else 122)
-	local f = Ui.sheet(layer, if big then UDim2.new(0.5, 0, 0.5, down) else UDim2.new(0.5, 88, 0.5, 26), UDim2.fromOffset(w, h), sign.color, sign.body, zoom)
+	local f = Ui.sheet(layer, if big or small and Ui.phone() then UDim2.new(0.5, 0, 0.5, down) else UDim2.new(0.5, if small then 0 else 88, 0.5, 26), UDim2.fromOffset(w, h), sign.color, sign.body, zoom)
 	local px = if big then 108 else 144
 	if TAB[name] then
 		Ui.sticker(f, TAB[name], UDim2.fromOffset(if big then 58 else 70, if big then 38 else 24), UDim2.fromOffset(px, px)).Rotation = -6

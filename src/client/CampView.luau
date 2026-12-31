@@ -56,7 +56,7 @@ type Plot = { -- base: середина настила
 	bails: number?, was: { number }?, -- сколько раз хозяин спрыгивал; где, на какой полосе и как быстро его сани ехали в прошлом кадре
 	todo: { () -> () }, -- какие звери ещё не построены: по одному за кадр
 }
-type Station = { window: string, at: Vector3, ring: Part, sign: BillboardGui, inside: boolean }
+type Station = { window: string, at: Vector3, ring: Part, sign: BillboardGui?, inside: boolean }
 local plots: { [Player]: Plot } = {}
 type Thin = { model: Model, at: CFrame, faint: number, spark: ParticleEmitter? }
 local thin: { Thin } = {} -- фонари, флаги, указатель, костёр: гаснут между камерой и игроком
@@ -136,10 +136,15 @@ end
 
 -- Круг на снегу: зашёл в него, открылось окно.
 local SIGN = { trade = "stall", garage = "garage", top = "podium", tracks = "sign", go = "sled_husky" }
-local function station(window: string, at: Vector3, color: string)
+-- plain: круг без вывески, над ним и так стоит тот, к кому подошли.
+local function station(window: string, at: Vector3, color: string, plain: boolean?)
 	local ring = Make.part(Vector3.new(0.5, 13, 13), CFrame.new(at + Vector3.new(0, 0.35, 0)) * CFrame.Angles(0, 0, math.pi / 2), c(color), folder, Enum.Material.Neon, Enum.PartType.Cylinder)
 	ring.Transparency = 0.45
 	ring.CastShadow = false
+	if plain then
+		table.insert(stations, { window = window, at = at, ring = ring, sign = nil, inside = false })
+		return
+	end
 	local anchor = Make.anchor(CFrame.new(at + Vector3.new(0, 9, 0)), folder)
 	local g = Ui.new("BillboardGui", { Size = UDim2.fromScale(15.5, 6), LightInfluence = 0, MaxDistance = 260 }, anchor)
 	local plate = Ui.panel(g, UDim2.fromScale(0.12, 0.2), UDim2.fromScale(0.88, 0.68), c(color), nil, "world")
@@ -456,6 +461,10 @@ function Camp.build()
 	station("top", Vector3.new(0, 0, 244), "8A4DFF")
 	station("tracks", Vector3.new(-41, 0, -152), "2EC4F0") -- дальше площадки 7: от её места появления вывеска уходила под список игроков справа
 	station("go", Vector3.new(0, 0, GATE + 10), "3FDC5A")
+end
+
+function Camp.ring(window: string, at: Vector3, color: string)
+	station(window, at, color, true)
 end
 
 -- Дальняя дорога мешает настоящей трассе: на время заезда прячется.
@@ -1389,7 +1398,9 @@ function Camp.update(dt: number, inCamp: boolean)
 	for _, s in stations do
 		s.ring.Transparency = 0.45 + 0.2 * math.sin(t * 3)
 		-- У самой камеры вывеска заняла бы весь экран, а в круге и так откроется окно.
-		s.sign.Enabled = (eye - s.at * Vector3.new(1, 0, 1)).Magnitude > 20
+		if s.sign then
+			s.sign.Enabled = (eye - s.at * Vector3.new(1, 0, 1)).Magnitude > 20
+		end
 		if root then
 			local inside = (Vector3.new(root.Position.X, 0, root.Position.Z) - s.at).Magnitude < 6.5
 			if inside and not s.inside then

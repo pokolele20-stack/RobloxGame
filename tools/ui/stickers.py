@@ -19,8 +19,8 @@ PLACES = ['lake_fish', 'lake_hands', 'doze_feather', 'doze_bear', 'hill_tube1', 
 TREK = ['yeti_balloon', 'haul_snow', 'crate_1', 'wheel_2', 'kettle_2', 'horn_2', 'scope_2']
 TURN = {'haul_snow': 20, 'crate_1': 28, 'wheel_2': 24, 'kettle_2': 26, 'horn_2': -120, 'scope_2': 32}
 PACKS = ['shatter_bull', 'hoop_cobra'] # звери наборов: стоят как вылеплены и лежат отдельным листом, остальные листы не трогает. python3 tools/ui/stickers.py packs
-# Событие у моржа: сияющие звери, яйцо, сам почтальон. Отдельный лист: python3 tools/ui/stickers.py post
-POST = ['egg_radiant', 'post_walrus.normal', 'yeti_king.radiant', 'celestial_qilin.radiant', 'void_tarasque.radiant', 'walrus_pup.radiant', 'walrus_pup.normal', 'post_letter']
+# Событие у моржа: сияющие звери и яйцо. Отдельный лист: python3 tools/ui/stickers.py post
+POST = ['egg_radiant', 'yeti_king.radiant', 'celestial_qilin.radiant', 'void_tarasque.radiant', 'walrus_pup.radiant', 'walrus_pup.normal']
 LOOKS = ('normal', 'ice', 'gold', 'rainbow')
 names = [f'{p}.normal' for p in pets] + eggs + [n for n in THINGS if n not in PLACES] + sleds + GOODS + ['yeti_king.normal'] * ('yeti_king' not in pets) + [f'{p}.{k}' for k in LOOKS[1:] for p in pets] + [f'w_{w}' for w in WORLDS] + ['s_shield', 's_nitro', 's_power', 'big_bo', 'snow_mitt', 'snow_hero', 'snow_legs', 'forest_leshy.normal', 's_pan']
 names += PLACES + TREK + POST

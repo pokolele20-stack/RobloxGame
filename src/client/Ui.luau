@@ -26,7 +26,7 @@ Ui.TIER = {
 	cosmic = hex("3F3FD9"), celestial = hex("1FA8FF"), shadow = hex("331C63"), eternal = hex("FFF3C4"),
 } :: { [string]: Color3 }
 -- Цвет карточки яйца: как его мир.
-Ui.EGG = { egg_snow = hex("35B6FF"), egg_pine = hex("2FBF5B"), egg_crystal = hex("9358FF"), egg_desert = hex("FFB02E"), egg_candy = hex("FF62B0"), egg_lava = hex("FF5A3C"), egg_shroom = hex("16B8A6"), egg_space = hex("4B46D8"), egg_yeti = hex("2C6BE0") } :: { [string]: Color3 }
+Ui.EGG = { egg_radiant = hex("B06CFF"), egg_snow = hex("35B6FF"), egg_pine = hex("2FBF5B"), egg_crystal = hex("9358FF"), egg_desert = hex("FFB02E"), egg_candy = hex("FF62B0"), egg_lava = hex("FF5A3C"), egg_shroom = hex("16B8A6"), egg_space = hex("4B46D8"), egg_yeti = hex("2C6BE0") } :: { [string]: Color3 }
 for id, color in table.clone(Ui.EGG) do
 	Ui.EGG[(string.gsub(id, "^egg_", "egg_lucky_"))] = color
 end

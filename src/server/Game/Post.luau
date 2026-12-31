@@ -19,6 +19,7 @@ local Push = require(script.Parent.Push)
 local Pairs = require(script.Parent.Pairs)
 local Duels = require(script.Parent.Duels)
 local Pets = require(script.Parent.Pets)
+local Places = require(script.Parent.Places)
 local Stats = require(script.Parent.Stats)
 
 type Book = { N: number, O: { [string]: number } } -- сколько отдано и кому какой номер
@@ -43,6 +44,9 @@ local Post = {
 	now = os.time,
 	age = function(player: Player): number
 		return player.AccountAge
+	end,
+	near = function(player: Player): boolean
+		return Places.near(player, Rules.SPOT.Position, Rules.NEAR)
 	end,
 }
 
@@ -140,7 +144,7 @@ local function mark(player: Player, other: Player, far: number, secs: number)
 	local id, now = key(other), Post.now()
 	local why = Rules.why(far, secs, Post.age(other), data.Post.F[id], now)
 	if why then
-		if why ~= "full" and why ~= "soon" then
+		if why ~= "full" then
 			Push("Post.Mark"):Fire(player, { id = Duels.id(other), name = other.DisplayName, why = why })
 		end
 		return
@@ -174,6 +178,13 @@ function Post.take(player: Player): (string?, any)
 		return "Taken", nil
 	elseif not Rules.full(data.Post.F) then
 		return "NotYet", nil
+	elseif not Post.near(player) then
+		return "Far", nil
+	end
+	for _, b in Places.busy do -- морж отдаёт по одному яйцу: сцену видят все
+		if b.place == "post" then
+			return "Busy", nil
+		end
 	end
 	if data.Post.No == 0 then
 		book_(player)
@@ -193,6 +204,7 @@ function Post.take(player: Player): (string?, any)
 	data.Post.Got = if no > 0 then 1 else 2
 	Stats.event(player, if no > 0 then "Post egg" else "Post late egg")
 	Pets.fillNests(player) -- сам зовёт P.changed
+	Places.set(player, "post", "take", math.max(no, 0), 0, Rules.SCENE, true)
 	return nil, { egg = egg, no = if no > 0 then no else nil }
 end
 
@@ -215,6 +227,7 @@ function Post.Init()
 	end
 	Workspace:SetAttribute("Post", true)
 	P.post = Post.view
+	Places.add("post", { use = function() end }) -- занять самому нельзя, место даёт Post.take
 	local was = Pairs.rode
 	Pairs.rode = function(driver: Player, guest: Player, far: number, secs: number)
 		if was then

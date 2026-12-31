@@ -70,6 +70,9 @@ Post.write = function(change) return (pcall(update, change)) end -- ошибка
 local now, ages = 1e9, {}
 Post.now = function() return now end
 Post.age = function(p) return ages[p] or 400 end
+local Places, close, busy = require(G.Places), true, false
+local byRule = Post.near
+Post.near = function() return close end
 
 local people, ids, buddies = {}, {}, {}
 PlayerData.Get = function(p) return people[p] end
@@ -95,6 +98,7 @@ local function call(p, name, ...)
 	local spec = calls[name]
 	for i, v in spec.args do if not v((select(i, ...))) then return { ok = false, code = "BadArg" .. i } end end
 	local ok, r = pcall(spec.handler, p, ...)
+	if name == "Post.Take" and not busy then for q in table.clone(Places.busy) do Places.clear(q) end end -- сцена вручения кончилась
 	return if ok then r or { ok = true } else { ok = false, code = "ERROR " .. tostring(r) }
 end
 local function last(p) for i = #(inbox[p] or {}), 1, -1 do if inbox[p][i][1] == "Post.Mark" then return inbox[p][i][2] end end return nil end
@@ -110,7 +114,7 @@ ride(a, f[7][1]) check("не друг: отметки нет", n(da, f[7][1]) ==
 ride(a, f[1][1], 500, 200) check("короткая дорога: отметки нет, подсказка проехать дальше", n(da, f[1][1]) == 0 and last(a).why == "far")
 ride(a, f[1][1], 700, 50) check("медленный новичок: 700 studs за 50 секунд в зачёт", n(da, f[1][1]) == 1)
 check("отметка обоим", n(f[1][2], a) == 1 and last(f[1][1]).n == 1)
-now += 10 Pairs.rode(a, f[1][1], 1500, 70) check("та же пара через 10 секунд не в зачёт", n(da, f[1][1]) == 1)
+now += 10 Pairs.rode(a, f[1][1], 1500, 70) check("та же пара через 10 секунд не в зачёт, подсказка подождать", n(da, f[1][1]) == 1 and last(a).why == "soon")
 now += 90 Pairs.rode(f[1][1], a, 1500, 70) check("через 100 секунд в зачёт, и каюром может быть друг", n(da, f[1][1]) == 2)
 ages[f[2][1]] = 3
 ride(a, f[2][1]) check("аккаунту друга три дня: не в зачёт, а другу старый аккаунт засчитан", n(da, f[2][1]) == 0 and last(a).why == "new" and n(f[2][2], a) == 1)
@@ -134,7 +138,24 @@ check("собрал пять по три, связи нет: номера нет
 broken, lost = false, true
 check("запись прошла, ответ потерялся: яйца ещё нет", call(a, "Post.Take").code == "Later" and cell.N == 1)
 lost = false
+close = false
+check("издалека не отдаёт", call(a, "Post.Take").code == "Far" and da.Post.Got == 0)
+close = true
+do -- настоящая проверка: по телу в мире
+	local body = Instance.new("Model") body.Name = "Character" body.Parent = a
+	check("настоящая проверка места: без тела не рядом", byRule(a) == false)
+	body:Destroy()
+end
+Places.set(f[1][1], "post", "take", 5, 0, 7, true)
+busy = true
+check("морж занят другим: подождать", call(a, "Post.Take").code == "Busy" and da.Post.Got == 0)
+Places.clear(f[1][1])
 local r = call(a, "Post.Take")
+local scene = Places.busy[a]
+check("сцена вручения записана для всех, с номером, и отпускает сама", scene ~= nil and scene.place == "post" and scene.a == 1 and scene.free == true and a:GetAttribute("Place") ~= nil)
+Places.leave(a)
+check("из сцены раньше не выйти", Places.busy[a] ~= nil)
+busy = false Places.clear(a)
 local function eggs(p, d, id) local k = Inventory.Count(p, id) for _, nest in d.Nests do k += if nest.egg == id then 1 else 0 end return k end
 check("повтор отдаёт тот же номер 1, номер не потрачен дважды", r.ok and r.data.no == 1 and cell.N == 1 and eggs(a, da, "egg_radiant") == 1, r.code)
 check("второй раз не дают", call(a, "Post.Take").code == "Taken" and eggs(a, da, "egg_radiant") == 1)
