@@ -982,7 +982,7 @@ E.walrus_pup = { time = 5.2, hero = { turn = 0.4, high = 0.3, look = 0.44, see =
 		if t > 2.02 and t < 2.96 then
 			e.rig.anim.tau, e.rig.anim.up, e.body.drag = if t < 2.56 then 0.5 elseif t < 2.7 then 0.5 + 0.5 * (t - 2.56) / 0.14 else 1 + (t - 2.7) / 0.26, 0, false
 		end
-		e.body.move.Cap = CF(V3(0, -2.6 * down + bob + up - squash, -1.7 * down) * e.rig.scale) * A(-0.12 * down + 0.5 * up / 1.7, 0, -tip)
+		e.body.move.Cap = CF(V3(0.45 * down, -2.1 * down + bob + up - squash, -2.3 * down) * e.rig.scale) * A(-0.12 * down + 0.5 * up / 1.7, 0, -tip - 0.17 * down)
 		return at, mood, speed
 	end
 end }
