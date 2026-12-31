@@ -764,6 +764,12 @@ else
 		local before, long = if how == "start" then 0 else 7, if how == "start" then 7 elseif how == "hill" then 11 elseif how == "bo" then 13 else 8
 		-- trip: подсечка через 0,6 с после начала записи, miss: хранитель перешагнул. Дорога впереди ровная и пустая от сцен.
 		local Tow, Track = require(game.ReplicatedStorage.Shared.Tow), require(game.ReplicatedStorage.Shared.Track)
+		local clean = table.find(arg, "clean") ~= nil -- для ролика: на дороге одни монеты, запись на секунду длиннее
+		if clean then
+			local chunk = Track.chunk
+			Track.chunk = function(...) local list = chunk(...) for i = #list, 1, -1 do if list[i].kind ~= "coin" then table.remove(list, i) end end return list end
+			mod("TrackView").quake = function() return nil end -- и глыбы рядом не падают
+		end
 		local function bare() -- и без препятствий у камеры
 				for i = s.d // Track.CHUNK, (s.d + 330) // Track.CHUNK do for _, item in Sim.chunk(s, i) do if item.kind ~= "coin" and item.d > s.d + 120 and item.d < s.d + 330 then return false end end end
 				return true
@@ -773,7 +779,7 @@ else
 			local gap = tonumber(string.match("--ARG", "lead(%d+)") or "34")
 			local hit, sent, told = how == "trip", false, false
 			go(1.6, false, function(q) each() hold = 75 - (75 - gap) * math.min(1, q / 1.4) end)
-			go(4, rec, function(q)
+			go(if clean then 5 else 4, rec, function(q)
 				each()
 				if q > 0.6 and not sent then
 					sent = true
