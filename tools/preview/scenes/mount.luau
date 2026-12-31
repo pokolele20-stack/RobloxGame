@@ -1,0 +1,158 @@
+-- Верхом: настоящий код Mount на ровном снегу. SCENE=mount strip.sh <дело>_<вид>: sit, ride, turn, jump, trick, idle, down, all; виды film (камера игры), side, left, front, back, top, near.
+-- _r6, _tall (0.8), _hz24, _hz60, _phone, _camp (в лагере), _guest: верхом чужой, корень приходит по сети рывками и с опозданием.
+local arg = "--ARG"
+local what, view = string.match(arg, "^(%w+)_(%a+)")
+local hz = tonumber(string.match(arg, "hz(%d+)") or "") or 30
+local Mount, Walk = mod("Mount"), mod("Walk")
+local V3 = Vector3.new
+_G.Near = 150
+env.view = if string.find(arg, "phone") then Vector2.new(844, 390) else Vector2.new(1500, 700)
+local now = 1000
+Mount.now = function() return now end
+mod("Lake").now = Mount.now
+State.set(state({ speed = 9e6, best = 40000, runs = 20, hatched = 20, settings = { mill = true } }))
+World.init() Hud.init() Windows.init()
+local camp = string.find(arg, "_camp") ~= nil
+if camp then Camp.build() end
+World.zone(1)
+char:Destroy()
+local ICE = 0.5
+local AT = if camp then V3(0, 0, 0) else V3(4000, 0, 4000)
+if not camp then
+	local p = Instance.new("Part") p.Anchored = true p.Size = V3(1600, 2, 1600) p.CFrame = CFrame.new(4000, ICE - 1, 4000) p.Color = Color3.fromHex("E6EFFA") p.Parent = WS
+	for i = -40, 40 do for _, x in { -14, 14 } do local q = Instance.new("Part") q.Anchored = true q.CanCollide = false q.Size = V3(1, 0.1, 1) q.CFrame = CFrame.new(4000 + x, ICE + 0.02, 4000 + i * 8) q.Color = Color3.fromHex("9FB4D8") q.Parent = WS end end
+end
+local bodies = {}
+local function ready(model)
+	local joints = {}
+	for _, o in model:GetDescendants() do
+		if o:IsA("AnimationConstraint") then
+			local m = Instance.new("Motor6D")
+			m.Name, m.C0, m.C1, m.Part0, m.Part1 = o.Name, o.Attachment0.CFrame, o.Attachment1.CFrame, o.Attachment0.Parent, o.Attachment1.Parent
+			m.Parent = o.Parent o:Destroy()
+		end
+	end
+	for _, o in model:GetDescendants() do
+		if o:IsA("Motor6D") then joints[o] = o.C0 elseif o:IsA("BasePart") then o.Anchored = o.Name == "HumanoidRootPart" end
+	end
+	table.insert(bodies, { model = model, joints = joints })
+	return model
+end
+if string.find(arg, "_r6") then
+	real:Destroy()
+	local look = Instance.new("HumanoidDescription")
+	for part, hex in { Head = "F5CD30", LeftArm = "F5CD30", RightArm = "F5CD30", Torso = "1D74D8", LeftLeg = "8FC63D", RightLeg = "8FC63D" } do look[part .. "Color"] = Color3.fromHex(hex) end
+	real = game:GetService("Players"):CreateHumanoidModelFromDescription(look, Enum.HumanoidRigType.R6)
+	real.HumanoidRootPart.Transparency = 1
+end
+if string.find(arg, "_tall") then real:ScaleTo(0.8) end
+real.Name = "Me" real.Parent = WS me.Character = real
+ready(real)
+me.Parent = true
+local hum, r = real:FindFirstChildOfClass("Humanoid"), real.HumanoidRootPart
+local high = if real:FindFirstChild("LeftFoot") then hum.HipHeight + r.Size.Y / 2 else 3
+r.CFrame = CFrame.new(AT.X, ICE + high, AT.Z)
+-- Физики нет: ходит и прыгает сцена.
+local hop, vy = 0, 0
+Mount.move = function(one, vx, vz, yaw)
+	local p = one.root.Position
+	one.root.CFrame = CFrame.new(p.X + vx / hz, p.Y, p.Z + vz / hz) * CFrame.Angles(0, yaw, 0)
+end
+local stick, sent = Vector3.zero, {}
+Mount.input = function() return stick end
+Net.Send = function(name) if name == "Mount.Off" then me.attrs.Mount = nil end end
+local cam = WS.CurrentCamera
+local VIEW = { side = { V3(19, 5, 0), V3(0, 4.3, 0), 42 }, left = { V3(-19, 5, 0), V3(0, 4.3, 0), 42 }, near = { V3(11, 7, 1), V3(0, 6, 0.5), 45 }, front = { V3(2.5, 6, -19), V3(0, 4.6, 0), 42 }, back = { V3(3, 10, 17), V3(0, 5, 0), 45 }, top = { V3(1, 26, 9), V3(0, 3, 0), 40 }, quarter = { V3(-13, 7, -13), V3(0, 4.4, 0), 42 } }
+local see, eye, turn, last = nil, nil, nil, nil
+local function lens(dt)
+	local one = Mount.all[me]
+	if view == "film" then
+		eye = eye or 0
+		local _, yaw = r.CFrame:ToEulerAnglesYXZ()
+		eye += math.clamp((yaw - eye + math.pi) % (2 * math.pi) - math.pi, -2.2 * dt, 2.2 * dt)
+		cam.CFrame = CFrame.new(r.Position + V3(0, 1.5, 0) + hum.CameraOffset) * CFrame.Angles(0, eye, 0) * CFrame.Angles(-0.3, 0, 0) * CFrame.new(0, 0, 12.5 + 4.5 * math.min(1, hum.CameraOffset.Y / 3))
+		cam.FieldOfView = 70
+		return
+	end
+	local v = VIEW[view]
+	local at = if one and one.body.base then one.at else CFrame.new(r.Position - V3(0, high, 0)) * r.CFrame.Rotation
+	local _, yaw = at:ToEulerAnglesYXZ()
+	if (what == "sit" or what == "down") and (one or last) then last = if one then one.goal else last _, yaw = last:ToEulerAnglesYXZ() at = last end
+	turn = turn or yaw
+	turn += ((yaw - turn + math.pi) % (2 * math.pi) - math.pi) * (if what == "turn" then 0 else 1 - math.exp(-dt * 10))
+	local p = V3(at.X, ICE, at.Z)
+	see = if see then see:Lerp(p, 1 - math.exp(-dt * 30)) else p
+	local spin = CFrame.new(see) * CFrame.Angles(0, turn, 0)
+	cam.CFrame, cam.FieldOfView = CFrame.lookAt(spin * v[1], spin * v[2]), v[3]
+end
+local function step(dt)
+	now += dt tapeClock += dt
+	Mount.drive(dt)
+	if hop > 0 or vy > 0 then vy -= 196.2 * dt hop = math.max(0, hop + vy * dt) if hop == 0 then vy = 0 end end
+	r.CFrame = CFrame.new(r.Position.X, ICE + high + hop, r.Position.Z) * r.CFrame.Rotation
+	for _, b in bodies do for m in b.joints do m.Transform = CFrame.identity end end
+	Mount.pose(dt)
+	World.update(dt)
+	if camp then Camp.update(dt, true) end
+	Mount.update(dt) FxRec.update(dt) mod("YardLand").step(dt) Rig.flush()
+	for _, b in bodies do for m, c0 in b.joints do m.C0 = c0 * m.Transform end end
+	lens(dt)
+end
+-- Замеры: место костей, лап, седла и рук.
+_G.Mark = function(f)
+	local one = Mount.all[me]
+	if not one or not one.body.base then return end
+	local b = one.body
+	local list = {}
+	local function put(p) return { r3(p.X * 10) / 10, math.floor(p.Y * 1000) / 1000, math.floor(p.Z * 1000) / 1000 } end
+	for _, l in b.legs do
+		local edge = if l.roll >= 0 then -l.tip else l.heel
+		local tip = b.rig.nodes[l.b[3]].world * V3(0, -l.a.Y, edge) -- по настоящей кости, а не по расчёту
+		list[l.name] = { l.mode, 0, 0, 0, math.floor(l.roll * 100) / 100, math.floor(tip.X * 1000) / 1000, math.floor(tip.Y * 1000) / 1000, math.floor(tip.Z * 1000) / 1000 }
+	end
+	local seat = one.at * require(Client.mounts.Kit).seat(b)
+	local g1, g2 = one.at * require(Client.mounts.Kit).grip(b, -1), one.at * require(Client.mounts.Kit).grip(b, 1)
+	local hands = one.hands or { 0, 0 }
+	f.m = { s = b.s, hz = hz, floor = ICE, at = { one.at.X, one.at.Y, one.at.Z }, hand = hands, phase = one.phase, state = b.state, legs = list, seat = { seat:GetComponents() }, grip = { put(g1), put(g2) }, w = one.w, spec = one.doll.spec and one.doll.spec.hip.Y, speed = r3(b.info.speed), ph = r3(b.phase), y = r3(b.body.Y), pitch = r3(select(1, b.body:ToEulerAnglesYXZ())), trick = one.trick }
+	local men = {}
+	for _, p in real:GetChildren() do if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" then men[p.Name] = { { p.CFrame:GetComponents() }, { p.Size.X, p.Size.Y, p.Size.Z } } end end
+	f.man = men
+	local bones = {}
+	for _, n in b.rig.nodes do local w = n.world bones[n.name] = { w:GetComponents() } end
+	f.bones = bones
+end
+lens(0)
+local function run(sec, record, act)
+	for i = 1, math.floor(sec * hz + 0.5) do
+		if act then act(i / hz) end
+		step(1 / hz)
+		if record then snap(arg) end
+	end
+end
+local function sit(record)
+	run(0.3, false)
+	me.attrs.Mount = require(Shared.Mounts).write("storm_wolf:normal:40", now)
+	run(3.3, record)
+end
+local function jump() if hop == 0 then vy = 50 end end
+if what == "sit" then sit(true)
+elseif what == "idle" then sit(false) run(5.8, true)
+elseif what == "ride" then
+	sit(false)
+	run(6.4, true, function(t) stick = if t < 0.2 then Vector3.zero elseif t < 1.7 then V3(0, 0, -0.17) elseif t < 3 then V3(0, 0, -0.36) elseif t < 5 then V3(0, 0, -1) else Vector3.zero end)
+elseif what == "run" then sit(false) stick = V3(0, 0, -1) run(1.5, false) run(1.2, true)
+elseif what == "walk" then sit(false) stick = V3(0, 0, -0.17) run(1.5, false) run(1.6, true)
+elseif what == "trot" then sit(false) stick = V3(0, 0, -0.36) run(1.5, false) run(1.2, true)
+elseif what == "turn" then
+	sit(false)
+	run(6.5, true, function(t) stick = if t < 0.8 then V3(0, 0, 1) elseif t < 2 then Vector3.zero elseif t < 3 then V3(0, 0, -1) elseif t < 4 then V3(1, 0, -0.3).Unit elseif t < 5 then V3(0, 0, 1) else Vector3.zero end)
+elseif what == "jump" then sit(false) stick = V3(0, 0, -1) run(1.4, false) run(0.2, true) jump() run(1.3, true)
+elseif what == "hop" then sit(false) run(0.3, false) run(0.1, true) jump() run(1.4, true)
+elseif what == "trick" then sit(false) run(5, false) run(5, true)
+elseif what == "down" then sit(false) run(0.4, false) mod("Mount").press() run(3.6, true)
+elseif what == "all" then
+	sit(true)
+	run(5, true, function(t) stick = if t < 0.4 then Vector3.zero elseif t < 1 then V3(0, 0, -0.3) else V3(math.clamp((t - 2.6) * 2, 0, 1), 0, -1).Unit end)
+	jump() run(1.5, true) stick = Vector3.zero run(4, true) Mount.press() run(3.4, true)
+end
+return tapeOut()

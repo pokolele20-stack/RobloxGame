@@ -76,6 +76,7 @@ local pools: { [string]: { list: { Print }, next: number, id: string, many: numb
 	chief = { list = {}, next = 1, id = "print_paw", many = 22, k = 0.155 },
 	imp = { list = {}, next = 1, id = "print_paw", many = 16, k = 0.085 },
 	guard = { list = {}, next = 1, id = "print_claw", many = 12, k = 0.17 },
+	mount = { list = {}, next = 1, id = "print_paw", many = 30, k = 0.155 }, -- верховые (Mount)
 }
 function Land.foot(at: CFrame, role: string, high: number)
 	local pool = pools[role]

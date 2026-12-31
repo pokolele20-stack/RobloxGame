@@ -59,7 +59,7 @@ end
 
 local function free(player: Player): boolean
 	local data = P.get(player)
-	return data ~= nil and data.Intro and not Runs.where(player) and not Duels.busy(player) and not Drill.busy(player) and player:GetAttribute("Running") ~= true and player:GetAttribute("Snowman") == nil
+	return data ~= nil and data.Intro and not Runs.where(player) and not Duels.busy(player) and not Drill.busy(player) and player:GetAttribute("Running") ~= true and player:GetAttribute("Snowman") == nil and player:GetAttribute("Mount") == nil
 end
 
 -- Встреча засчитана, если посмотрел хотя бы половину: следующая сцена будет короткой.

@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Mounts = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Mounts"))
 local Rules = require(Shared:WaitForChild("Yard"))
 local Decor = require(Shared:WaitForChild("Decor"))
 local Walk = require(Shared:WaitForChild("Walk"))
@@ -1013,13 +1014,18 @@ local function room(y: Item, pet: Life.Pet, n: number, dt: number): boolean
 	end
 	return one.ok
 end
+-- На нём сейчас едут: во дворе его нет.
+local function saddled(player: Player, pet: Life.Pet): boolean
+	local ride = Mounts.away[player]
+	return ride ~= nil and not ride.mill and pet.role ~= "visit" and pet.s == ride.s and pet.m == ride.m and pet.g == (ride.g or "")
+end
 local function offer(y: Item, me: Vector3?, held: boolean, dt: number)
 	local best, who: any = Rules.REACH, nil
-	if me and (not held or y.hello) and not mine and Hud.free() and Env.player:GetAttribute("Running") ~= true then
+	if me and (not held or y.hello) and not mine and Hud.free() and Env.player:GetAttribute("Running") ~= true and not Mounts.away[Env.player] then
 		for _, pet in y.pets do
 			local far = ((pet.at.Position - me) * V3(1, 0, 1)).Magnitude - max(0, Bodies.trunk(pet.rig).far + 1.5 - Rules.REACH) -- к самым длинным ближе не подойти
 			far -= if pet.role == y.asks then 4 else 0
-			if far < best and pet.role ~= "visit" and (pet.owed < 0.5 or pet.role == y.asks) then -- owed: он за спиной у камеры, и где он сейчас, экран не знает
+			if far < best and pet.role ~= "visit" and not saddled(y.player, pet) and (pet.owed < 0.5 or pet.role == y.asks) then -- owed: он за спиной у камеры, и где он сейчас, экран не знает
 				best, who = far, pet
 			end
 		end
@@ -1050,6 +1056,8 @@ local function offer(y: Item, me: Vector3?, held: boolean, dt: number)
 		for n in MORE do
 			of ..= if Rules.time(who.s, n) and room(y, who, n, dt) then n else "_"
 		end
+		local mount = y.player == Env.player and Mounts.KIND[who.s] ~= nil and Hud.ride_ ~= nil
+		of ..= if mount then "r" else ""
 		local more = extra[of]
 		if not more then
 			more = {}
@@ -1062,6 +1070,16 @@ local function offer(y: Item, me: Vector3?, held: boolean, dt: number)
 						end
 					end })
 				end
+			end
+			if mount then
+				table.insert(more, { id = "ride", pic = "ride", act = function()
+					local now = asking
+					local pet = now and now.near and now.by[now.near]
+					local uid = pet and Yard.uid(pet)
+					if uid and Hud.ride_ then
+						Hud.ride_(uid)
+					end
+				end })
 			end
 			table.sort(more, function(p: any, q: any)
 				return p.id > q.id
@@ -1154,7 +1172,7 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 	end
 	visit(y, team, stay or not inCamp)
 	for _, pet in y.pets do
-		if inCamp and pet.c > -1e8 and pet.owed < 0.5 then -- где зверь за спиной у камеры, экран не знает
+		if inCamp and pet.c > -1e8 and pet.owed < 0.5 and not saddled(player, pet) then -- где зверь за спиной у камеры, экран не знает
 			Bodies.put(pet.rig, pet.at)
 		end
 	end
@@ -1193,6 +1211,11 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 	end
 	local eyes = Env.camera().CFrame.Position
 	for i, pet in y.pets do
+		if saddled(player, pet) then
+			pet.owed += dt
+			pet.rig:place(CF(0, -500, 0))
+			continue
+		end
 		local far = (pet.at.Position - eyes).Magnitude
 		local seen = every(pet.at.Position, pet.rig.height, math.huge) > 0
 		local skin = (pet.rig :: any).skin :: BasePart?
@@ -1258,6 +1281,16 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 		offer(y, if me and not unread[1] then me.Position else nil, held, dt) -- пока сцены не прочитаны, кнопки нет: первые полторы секунды
 	end
 	return busy
+end
+-- Какой это питомец у меня: такой же и не в упряжке.
+function Yard.uid(pet: Life.Pet): string?
+	local data = State.data
+	for uid, one in if data then data.pets else {} do
+		if one.s == pet.s and one.m == pet.m and (one.g or "") == pet.g and not table.find(data.team, uid) then
+			return uid
+		end
+	end
+	return nil
 end
 function Yard.tick(dt: number)
 	if asking and not asked then

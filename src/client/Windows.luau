@@ -7,6 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Balance"))
 local PetData = require(Shared:WaitForChild("PetData"))
+local Mounts = require(Shared:WaitForChild("Mounts"))
 local Eggs = require(Shared:WaitForChild("Eggs"))
 local Products = require(Shared:WaitForChild("Products"))
 local Zones = require(Shared:WaitForChild("Zones"))
@@ -385,6 +386,16 @@ local function details(b: Frame, data: any)
 		table.insert(acts, { L.t("feed"), C.pink, function()
 			if ask("Pets.Feed", uid) then
 				Sound.play("feed")
+			end
+		end })
+	end
+	if Mounts.KIND[pet.s] and Hud.ride_ then
+		local riding = Mounts.read(Env.player:GetAttribute("Mount") :: string?)
+		local here = riding ~= nil and riding.key == Mounts.key(pet.s, pet.m, level, pet.g)
+		table.insert(acts, { L.t(if here then "mount_off" else "mount_on"), C.green, function()
+			Windows.close()
+			if Hud.ride_ then
+				Hud.ride_(if here then nil else uid)
 			end
 		end })
 	end

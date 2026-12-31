@@ -76,7 +76,7 @@ end
 -- Поворачивает своего персонажа к цели, пока идёт замах.
 local function turn(to: Vector3)
 	local char = Env.player.Character
-	if char then
+	if char and Env.player:GetAttribute("Mount") == nil then -- верхом корпус ведёт зверь
 		face = { char = char, to = to, left = 0.42 }
 	end
 end
@@ -279,7 +279,7 @@ local function choose(me: BasePart): (string?, number?)
 		local way = root.Position - me.Position
 		local far = way.Magnitude
 		if men[player] then
-			if far < Rules.KICK and far - 100 < best then
+			if far < Rules.KICK and far - 100 < best and Env.player:GetAttribute("Mount") == nil then
 				best, who, what = far - 100, player.UserId, "kick"
 			end
 		elseif far < Rules.REACH and not frozen(player) then

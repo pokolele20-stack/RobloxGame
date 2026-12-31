@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Balance"))
 local PetData = require(Shared:WaitForChild("PetData"))
+local Mounts = require(Shared:WaitForChild("Mounts"))
 local Drill = require(Shared:WaitForChild("Drill"))
 local Eggs = require(Shared:WaitForChild("Eggs"))
 local Track = require(Shared:WaitForChild("Track"))
@@ -45,7 +46,7 @@ local Camp = { places = {} :: { () -> () }, yeti = nil :: Rig.Rig?, doze = false
 local folder = Instance.new("Folder")
 folder.Name = "Camp"
 
-type Runner = { rig: Rig.Rig, at: CFrame, mill: Rig.Rig, base: CFrame, block: Part, row: number, gap: number, lane: number, faint: number, wide: number, owed: number, out: any, prompt: ProximityPrompt?, click: ClickDetector? }
+type Runner = { rig: Rig.Rig, at: CFrame, mill: Rig.Rig, base: CFrame, block: Part, row: number, gap: number, lane: number, faint: number, wide: number, owed: number, out: any, under: boolean?, prompt: ProximityPrompt?, click: ClickDetector? } -- under: на нём едут, дорожка пустая
 type Nest = { rig: Rig.Rig, at: CFrame, ready: number, label: TextLabel, left: number?, prompt: ProximityPrompt?, click: ClickDetector? }
 type Plot = { -- base: середина настила
 	key: string, team: string, built: number, members: { Party.Member }, folder: Folder, pets: { Runner },
@@ -532,6 +533,36 @@ local function invite(p: Runner, name: string)
 	end
 	(p.prompt :: ProximityPrompt).Triggered:Connect(go);
 	(p.click :: ClickDetector).MouseClick:Connect(go)
+end
+
+-- Верхом ездят на одном: первая дорожка с таким же зверем пустеет.
+local function saddle(player: Player, plot: Plot)
+	local ride = Mounts.away[player]
+	local found = false
+	for _, p in plot.pets do
+		local pet = plot.members[p.row]
+		local under = ride ~= nil and not found and pet ~= nil and Mounts.key(pet.s, pet.m, pet.level, pet.g) == ride.key
+		found = found or under
+		if under and not p.under then
+			p.rig:place(CFrame.new(0, -500, 0))
+		end
+		p.under = under
+	end
+	if ride then
+		ride.mill = found
+	end
+end
+-- Дорожки игрока: кто на них и где (Mount).
+function Camp.runners(player: Player): { { at: CFrame, pet: Party.Member, height: number, long: number } }
+	local out = {}
+	local plot = plots[player]
+	for _, p in if plot then plot.pets else {} do
+		local pet = plot.members[p.row]
+		if pet and not p.out then
+			table.insert(out, { at = p.at, pet = pet, height = p.rig.height, long = p.rig.size.Z / 2 })
+		end
+	end
+	return out
 end
 
 -- Насколько зверь с дорожкой и своей тенью выступает от своей точки: дальше края экрана его не считают.
@@ -1251,10 +1282,11 @@ function Camp.update(dt: number, inCamp: boolean)
 				busy = true
 				(table.remove(plot.todo, 1) :: () -> ())()
 			end
+			saddle(player, plot)
 			busy = Yard.update(player, Plots.yard(plot.number), dt, inCamp, frames, every, busy, plot.pets, player:GetAttribute("Running") == true or #plot.todo > 0 or player == Env.player and (opening or Hud.training == true))
 			if inCamp and not plot.gone and me and (plot.base.Position - me.Position).Magnitude < 62 then
 				for _, p in plot.pets do
-					if not p.out then
+					if not p.out and not p.under then
 						Bodies.put(p.rig, p.at)
 					end
 				end
@@ -1266,10 +1298,10 @@ function Camp.update(dt: number, inCamp: boolean)
 				for i, p in plot.pets do
 					p.owed = math.min(p.owed + dt, 0.2)
 					if p.prompt and p.click then
-						local ready = not away and not opening and trainee(p.row) ~= nil
+						local ready = not away and not opening and not p.under and trainee(p.row) ~= nil
 						p.prompt.Enabled, p.click.MaxActivationDistance = ready, if ready then 90 else 0
 					end
-					if p.out then -- гуляет во дворе: дорожка стоит
+					if p.out or p.under then -- гуляет во дворе или под седлом: дорожка стоит
 						p.owed = 0
 						continue
 					end

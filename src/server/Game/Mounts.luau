@@ -1,0 +1,93 @@
+--!strict
+-- Верхом на своём питомце. Сервер решает, можно ли: питомец есть и его, вид под седло, игрок в лагере и ничем не занят. В сохранение ничего не пишется, силы и монет езда не даёт.
+-- Кто на ком, лежит у игрока в атрибуте "Mount" (Shared/Mounts). Началось любое другое дело: атрибут снят, слезает уже клиент.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Marks = require(ReplicatedStorage:WaitForChild("Shared").Mounts)
+local PetData = require(ReplicatedStorage:WaitForChild("Shared").PetData)
+local Trek = require(ReplicatedStorage:WaitForChild("Shared").Trek)
+local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
+local P = require(script.Parent.Profile)
+local Places = require(script.Parent.Places)
+
+local Mounts = {
+	delay = task.delay, -- проверки подставляют своё
+}
+local COOL = 1 -- слез и тут же сел: не чаще
+type Ride = { uid: string, key: string, at: number, char: Model? }
+local rides: { [Player]: Ride } = {}
+local last: { [Player]: number } = {}
+local waits: { [Player]: number } = {} -- просил место, пока сидел верхом: номер просьбы
+Mounts.rides = rides
+
+local function keyOf(player: Player, uid: string): string?
+	local data = P.get(player)
+	local pet = data and data.Pets[uid]
+	if not data or not pet or not Marks.KIND[pet.s] or Trek.flying(data.Trek, uid) then
+		return nil
+	end
+	return Marks.key(pet.s, pet.m, PetData.level(pet.x or 0), pet.g)
+end
+-- Свободен ли для езды: всё, что в лагере занимает игрока, с ездой не вместе.
+local function free(player: Player): boolean
+	return Places.free(player, true) and Places.busy[player] == nil
+end
+function Mounts.off(player: Player)
+	if rides[player] then
+		rides[player], last[player] = nil, Places.now()
+		if player.Parent then
+			player:SetAttribute("Mount", nil)
+		end
+	end
+end
+function Mounts.on(player: Player, uid: string)
+	local now = Places.now()
+	local key = keyOf(player, uid)
+	if not key or rides[player] or now - (last[player] or -9) < COOL or not Places.place(player) or not free(player) then
+		return
+	end
+	rides[player] = { uid = uid, key = key, at = now, char = player.Character }
+	player:SetAttribute("Mount", Marks.write(key, now))
+end
+function Mounts.tick()
+	for player, r in table.clone(rides) do
+		local key = keyOf(player, r.uid)
+		if not player.Parent or not key or not free(player) or not Places.place(player) or player.Character ~= r.char then -- продан, слит, улетел на шаре, начался заезд, персонаж погиб
+			Mounts.off(player)
+		elseif key ~= r.key then -- подрос под седлом: зверь тот же
+			r.key = key
+			player:SetAttribute("Mount", Marks.write(key, r.at))
+		end
+	end
+end
+function Mounts.Init()
+	-- Место просят верхом: сперва слезает, потом место.
+	Places.first = function(player: Player, again: () -> ()): boolean
+		if waits[player] then
+			return true
+		elseif not rides[player] then
+			return false
+		end
+		Mounts.off(player)
+		waits[player] = 1
+		Mounts.delay(Marks.DOWN + 0.35, function()
+			waits[player] = nil
+			if player.Parent then
+				again()
+			end
+		end)
+		return true
+	end
+	Net.Listen("Mount.On", { rate = { burst = 3, perSecond = 1 }, args = { Net.T.string(40) }, handler = Mounts.on })
+	Net.Listen("Mount.Off", { rate = { burst = 4, perSecond = 2 }, args = {}, handler = Mounts.off })
+	Players.PlayerRemoving:Connect(function(player: Player)
+		rides[player], last[player], waits[player] = nil, nil, nil
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(0.25)
+			Mounts.tick()
+		end
+	end)
+end
+return Mounts

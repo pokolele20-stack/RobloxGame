@@ -23,6 +23,7 @@ local Places = {
 	roll = function(): number
 		return math.random()
 	end,
+	first = nil :: ((Player, () -> ()) -> boolean)?, -- игрок верхом: сперва слезет, потом займёт место (Mounts)
 	place = function(player: Player): Vector3?
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		return if root then root.Position else nil
@@ -36,10 +37,10 @@ function Places.add(name: string, place: Place)
 	assert(not list[name], "место " .. name .. " уже есть")
 	list[name] = place
 end
--- Свободен ли для лагерных дел.
-function Places.free(player: Player): boolean
+-- Свободен ли для лагерных дел. riding: верхом тоже считается.
+function Places.free(player: Player, riding: boolean?): boolean
 	local data = P.get(player)
-	return data ~= nil and data.Intro and not Runs.where(player) and not Duels.busy(player) and not Drill.busy(player) and player:GetAttribute("Running") ~= true and player:GetAttribute("Snowman") == nil and player:GetAttribute("Lake") == nil
+	return data ~= nil and (riding == true or player:GetAttribute("Mount") == nil) and data.Intro and not Runs.where(player) and not Duels.busy(player) and not Drill.busy(player) and player:GetAttribute("Running") ~= true and player:GetAttribute("Snowman") == nil and player:GetAttribute("Lake") == nil
 end
 -- Свободен, ничем не занят и стоит не дальше far от точки.
 function Places.near(player: Player, at: Vector3, far: number): boolean
@@ -83,7 +84,9 @@ function Places.leave(player: Player)
 end
 function Places.use(player: Player, place: string, kind: string, a: number)
 	local one = list[place]
-	if one then
+	if one and not (Places.first and Places.first(player, function()
+		one.use(player, kind, a)
+	end)) then
 		one.use(player, kind, a)
 	end
 end

@@ -1198,7 +1198,7 @@ function Lake.update(dt: number)
 		end
 		local p = root.Position
 		local busy = one and one.mark ~= nil
-		local on = busy or p.Y < 26 and Rules.on(p, if one and one.on then 1.2 else -0.4) and player:GetAttribute("Running") ~= true and ((player:GetAttribute("Snowman") :: number?) or 0) <= now
+		local on = busy or p.Y < 26 and Rules.on(p, if one and one.on then 1.2 else -0.4) and player:GetAttribute("Running") ~= true and player:GetAttribute("Mount") == nil and ((player:GetAttribute("Snowman") :: number?) or 0) <= now
 		if one or on and (p - eye.Position).Magnitude < SEE then
 			local it = one or meet(player, char :: Model)
 			if it then

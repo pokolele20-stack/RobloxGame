@@ -27,6 +27,9 @@ names += PLACES + TREK + ['DomePack'] + POST; GOODS.append('DomePack')
 THINGS.update(TURN)
 # Кнопки во дворе: чем угощают и мяч, отдельный лист, python3 tools/ui/stickers.py guest. Снимает tools/ui/guest_st.py: этих вещей нет в out/promo/props.json.
 GUEST = ['treat_fish', 'treat_corn', 'treat_bone', 'treat_nut', 'treat_hay', 'treat_honey', 'yard_ball']
+# Верхом: седло «Верхом» и сапог со стрелкой «Слезть», python3 -I tools/ui/stickers.py render 0/1 ride ride_off, потом python3 tools/ui/stickers.py ride.
+RIDE = ['ride', 'ride_off']
+names += RIDE
 # Вещи для стройки во дворе, четыре листа: python3 -I tools/decor/cards.py снимает, python3 tools/ui/stickers.py decor выкладывает.
 DECOR = ['decor_' + n for n in re.findall(r'^\t(\w+) = \{ n = \d+', (root / 'src/shared/Decor.luau').read_text(), re.M)]
 
@@ -52,6 +55,8 @@ def render(part, of, only=None):
             g[n] = lambda: (island(g, n[2:]), '#fff')[1]
         elif n[:2] == 's_':
             g[n] = lambda: (skill(g, n[2:]), '#fff')[1]
+        elif n in RIDE:
+            g[n] = lambda: (riding(g, n), '#fff')[1]
         elif n == 'big_bo':
             g[n] = lambda: (g['bo'](-8, 16, 0, False), ('#fff', (.02, .74, .58)))[1]
         elif '.' in n:
@@ -98,6 +103,39 @@ def skill(g, n):
         for a in (100, 128, 156): c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); plate([(c * r - s * w, s * r + c * w) for r, w in ((6.4, -.4), (9.6, -.95), (9.6, .95), (6.4, .4))], '#ffd84a', 0, .8, .15)
     else:
         plate([(1.6, 5.6), (-3.6, -.7), (-.4, -.7), (-1.9, -5.6), (3.7, 1.1), (.5, 1.1), (3.0, 5.6)], '#ffc81f', 0, 1.8, .4)
+
+
+def riding(g, n):
+    import math, numpy as np
+    T = g['rot'](0, 0, -6) @ g['rot'](24) @ g['rot'](0, 64 if n == 'ride' else 52)
+    go = lambda x, y, z: tuple(T @ np.array((x, y, z), float))
+    def sheet(f, nu, nv, color, thick):
+        # Лист с толщиной: верх, низ и край.
+        top = [f(u, v, 0) for u in np.linspace(-1, 1, nu) for v in np.linspace(-1, 1, nv)]; low = [f(u, v, thick) for u in np.linspace(-1, 1, nu) for v in np.linspace(-1, 1, nv)]; k = nu * nv
+        F = [(i * nv + j, i * nv + j + 1, (i + 1) * nv + j + 1, (i + 1) * nv + j) for i in range(nu - 1) for j in range(nv - 1)]
+        ring = [j for j in range(nv)] + [i * nv + nv - 1 for i in range(1, nu)] + [(nu - 1) * nv + j for j in range(nv - 2, -1, -1)] + [i * nv for i in range(nu - 2, 0, -1)]
+        g['solid']([go(*p) for p in top + low], F[:] + [tuple(q + k for q in f_[::-1]) for f_ in F] + [(a, a + k, b + k, b) for a, b in zip(ring, ring[1:] + ring[:1])], color)
+    if n == 'ride':
+        def seat(wide, long, drop, lift):
+            def f(u, v, t):
+                a = v * 1.5; back = 3.3 if u > 0 else 2.6; y = lift + back * abs(u) ** 2.6 * math.cos(a * .8) ** 2
+                r = (wide - .5 * abs(u)) - t; return (r * math.sin(a), y + r * (math.cos(a) - 1) - (abs(v) ** 2.2) * drop * (1 - .55 * u * u) - t * .3, u * long)
+            return f
+        sheet(seat(3.3, 5.4, .9, -.1), 17, 21, '#ee3b4c', .5) # потник
+        sheet(seat(3.75, 4.5, -.6, .9), 17, 21, '#c8642f', .8) # седло
+        g['tube']([go(3.1 * math.sin(a), 4.5 + 2.6 * (math.cos(a) - 1), 4.5) for a in np.linspace(-1.1, 1.1, 13)], .6, '#ffc23a')
+        g['tube']([go(0, 3.0, -4.2), go(0, 4.5, -4.7), go(0, 5.2, -5.2)], [.8, .7, .95], '#ffc23a', n=16)
+        g['tube']([go(4.0, .2, -.6), go(4.3, -3.4, -.6)], .55, '#7a3818')
+        g['tube']([go(4.35, y, -.6 + z) for y, z in ((-3.3, 0), (-4.0, .9), (-5.6, 1.7), (-6.5, 1.75), (-6.6, 0), (-6.5, -1.75), (-5.6, -1.7), (-4.0, -.9), (-3.3, 0))], .42, '#ffc23a')
+    else:
+        # Сапог: голенище, стопа, каблук, рядом стрелка вниз.
+        g['tube']([go(0, 6.4, 1.6), go(0, 2.5, 1.7), go(0, -.6, 1.6), go(0, -2.4, 1.4)], [2.4, 2.05, 1.95, 2.1], '#c8642f', n=22); g['tube']([go(0, 6.9, 1.6), go(0, 5.3, 1.6)], 2.75, '#ffc23a', n=22)
+        g['tube']([go(0, -1.6, 1.6), go(0, -1.9, -.6), go(0, -2.2, -2.8), go(0, -2.35, -4.4), go(0, -2.4, -5.3)], [2.0, 2.05, 1.95, 1.6, .7], '#c8642f', n=22)
+        for z0, z1, y in ((3.6, .9, -4.35), (-1.0, -5.4, -4.1)): g['solid']([go(x, y + h, z) for h in (0, .9) for x, z in ((-1.8, z0), (1.8, z0), (1.8, z1), (-1.8, z1))], [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], '#5a2a14')
+        A = g['rot'](0, 12, -4)
+        P = np.array([(-1.1, 5), (-1.1, .4), (-2.9, .4), (0, -3.6), (2.9, .4), (1.1, .4), (1.1, 5)], float); P[:, 0] -= 6.2
+        c = P.mean(0); I = c + (P - c) * .84; k = len(P); V = [A @ np.array((x, y, z)) for Q, z in ((P, 1.2), (P, .3), (I, 0)) for x, y in Q]
+        F = [(r * k + i, r * k + (i + 1) % k, (r + 1) * k + (i + 1) % k, (r + 1) * k + i) for r in (0, 1) for i in range(k)]; g['solid'](V, F, '#36c95f'); g['solid']([A @ np.array((x, y, 0)) for x, y in I], [(6, 5, 1, 0), (4, 3, 2)], '#36c95f')
 
 
 def island(g, w):
@@ -153,6 +191,7 @@ def packs(): places([f"{p}.{k}" for p in PACKS[:2] for k in LOOKS])
 def dome(): places([f"prism_ceratops.{k}" for k in LOOKS] + ['DomePack'])
 def post(): places(POST)
 def guest(): places(GUEST)
+def ride(): places(RIDE)
 def lucky(): places(LUCKY)
 def decor(): places(DECOR)
 def places(PLACES=PLACES):
