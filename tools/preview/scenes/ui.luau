@@ -50,13 +50,13 @@ local tail = (if ru then "_ru" else "") .. (if small then (if table.find(arg, "s
 if table.find(arg, "mate") then Hud.mate = function() return "one", env.players[2] end end Hud.friends() State.data.boosts.speed = os.time() + 740 Hud.campUpdate(1 / 30)
 if what == "postcamp" then -- морж глазами игрока: у места появления и у круга
 	local P, cam = mod("Place"), WS.CurrentCamera
-	local function look(a, b, name) cam.CFrame, cam.FieldOfView = CFrame.lookAt(a, b), 70 for _ = 1, 150 do frame(1 / 30, true) P.update(1 / 30) P.pose(1 / 30) end Rig.flush() drawSigns() shot("ui_postcamp_" .. name .. tail) signs:ClearAllChildren() end
+	local function look(a, b, name) cam.CFrame, cam.FieldOfView = CFrame.lookAt(a, b), 70 for _ = 1, 150 do frame(1 / 30, true) P.update(1 / 30) P.pose(1 / 30) mod("SnowMan").update(1 / 30) end Rig.flush() drawSigns() shot("ui_postcamp_" .. name .. tail) signs:ClearAllChildren() end
 	local spawn = State.campSpawn()
 	print("место появления", spawn)
 	look((spawn * CFrame.new(0, 7, 12)).Position, (spawn * CFrame.new(0, 2, -10)).Position, "spawn")
 	local X = require(Shared.Post).AT
-	root.CFrame = X * CFrame.new(5, 0, -40)
-	look(X * Vector3.new(9, 10, -54), X * Vector3.new(-3, 8.5, 0), "near")
+	root.CFrame = X * CFrame.new(3, 0, -34)
+	look(X * Vector3.new(4, 7, -47), X * Vector3.new(3, 8.5, 0), "near")
 	return done()
 end
 if what == "goal" then Hud.follow() shot("ui_goal" .. tail) return done() end

@@ -118,10 +118,10 @@ local function solid(size: Vector3, at: CFrame, folder: Instance, round: boolean
 	p.Transparency, p.CanCollide, p.CastShadow = 1, true, false
 end
 local function sign(folder: Folder)
-	local k = 1.5
-	local at = AT * CF(-16.5, 0, -2.5) * A(0, -0.4, 0)
+	local k = 1.3
+	local at = AT * CF(17, 0, -1.5) * A(0, 0.3, 0)
 	Rig.static("post_board", Rig.tall("post_board") * k, at, nil, folder)
-	solid(V3(11.6, 12, 1.4), at * CF(0, 6, 0), folder)
+	solid(V3(10.2, 11, 1.4), at * CF(0, 5.5, 0), folder)
 	local plate = Make.part(V3(6.2 * k, 3.7 * k, 0.1), at * CF(0, 5.4 * k, -0.46 * k), WHITE, folder)
 	plate.Transparency, plate.CastShadow = 1, false
 	local g = Ui.new("SurfaceGui", { Face = Enum.NormalId.Front, PixelsPerStud = 50, LightInfluence = 0.15, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, MaxDistance = 240 }, plate)
@@ -146,7 +146,7 @@ local function build(folder: Folder, todo: { () -> () })
 		sign(folder)
 	end)
 	add(function()
-		local at = AT * CF(13.5, 0, 6.5) * A(0, 0.9, 0)
+		local at = AT * CF(-13.5, 0, 6.5) * A(0, -0.9, 0)
 		Rig.static("post_parcels", Rig.tall("post_parcels") * 1.25, at, nil, folder)
 		solid(V3(11, 6, 6), at * CF(0, 3, 0), folder)
 	end)
@@ -200,38 +200,60 @@ local function pose(one: Place.One, m: Place.Mark, t: number, _: number): (CFram
 	elseif Place.once(one, "back", 3.8, t) or Place.once(one, "back2", 4.24, t) then
 		hear("step", 0.9, 0.5)
 		puff(out.at.Position + V3(0, 0.3, 0), 5, 1, 6)
-	elseif Place.once(one, "toss", 5.8, t) then
+	elseif Place.once(one, "toss", 5.8, t) or Place.once(one, "throw", Man.TOSS - 0.1, t) then
 		hear("jump", 1.1, 0.4)
+	elseif Place.once(one, "catch", Man.CATCH, t) then
+		hear("land", 1.7, 0.4)
 	elseif Place.once(one, "number", 4.6, t) then
 		if m.a > 0 then
 			hear("win", 1, 0.6)
 		end
-	elseif Place.once(one, "bag", Man.OUT - 0.05, t) then
-		shine((out.at * CF(0, 7.2, -2.4)).Position, 22)
+	elseif Place.once(one, "bag", Man.OUT - 0.06, t) then
+		shine((out.at * CF(0.4, 3.3, 0.9)).Position, 14)
 		hear("buy", 1, 0.8)
 		if one.player == Env.player then
-			Hud.toast(if m.a > 0 then L.t("post_mine", m.a, Rules.EGGS) else L.t("post_late_mine"), nil, if m.a > 0 then C.violet else C.blue)
+			Hud.toast(if m.a > 0 then L.t("post_mine", m.a) else L.t("post_late_mine"), nil, if m.a > 0 then C.violet else C.blue)
 		end
 	end
 	return out.at, out.s, out.o, out.name, out.soft
 end
-local POS = { { 0, V3(21, 9, -35) }, { 2.3, V3(17, 6.6, -32) }, { 3.3, V3(12.5, 4.4, -31.5) }, { 4.3, V3(13, 4.4, -34) }, { 5.2, V3(14.5, 3.9, -38) }, { 6.4, V3(9.5, 4.6, -36.5) }, { 7.6, V3(8, 5.6, -36) } }
-local SEE = { { 0, V3(0, 10.5, -7) }, { 2.3, V3(0, 7.2, -13.5) }, { 3.3, V3(0, 3.9, -17.6) }, { 4.3, V3(0, 5.8, -16.5) }, { 5.2, V3(0, 10.4, -10) }, { 6.4, V3(0, 5, -19.5) }, { 7.6, V3(0, 5.2, -20) } }
--- Камера встаёт с той стороны, где меньше чужих спин.
-local function view(one: Place.One, _: Place.Mark, t: number): (CFrame?, number)
-	if not one.gap.side then
-		local right = 0
+-- В кадре всегда трое: морда моржа с фуражкой, яйцо и гость.
+local POS = { { 0, V3(24, 8, -41) }, { 2.3, V3(24, 6.5, -39) }, { 3.3, V3(22, 5, -37) }, { 4.3, V3(23, 5, -40) }, { 5.2, V3(25, 4.6, -44) }, { 6.4, V3(16, 5, -43) }, { 7.6, V3(14, 5.6, -46) }, { 8.7, V3(14, 6, -47) } }
+local SEE = { { 0, V3(0, 11.5, -6) }, { 2.3, V3(0, 9.4, -13) }, { 3.3, V3(0, 9, -14) }, { 4.3, V3(0, 10, -12) }, { 5.2, V3(0, 12.6, -8) }, { 6.4, V3(0, 6.6, -17) }, { 7.6, V3(0, 9, -14) }, { 8.7, V3(0, 9.6, -13) } }
+-- Соседи не стоят между камерой и гостем: у него на экране их на время сцены нет.
+local hid: { [BasePart]: boolean } = {}
+local names: { [Humanoid]: Enum.HumanoidDisplayDistanceType } = {}
+local hiding = false
+local function alone(on: boolean)
+	if on then
 		for _, player in Env.players() do
-			local root = player ~= one.player and player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			local at = root and AT:PointToObjectSpace(root.Position)
-			if at and math.abs(at.X) < 26 and at.Z < -12 and at.Z > -48 then
-				right += if at.X > 1 then 1 elseif at.X < -1 then -1 else 0
+			local char = player ~= Env.player and player.Character
+			if char then
+				for _, o in char:GetDescendants() do
+					if o:IsA("BasePart") then
+						hid[o] = true
+						o.LocalTransparencyModifier = 1
+					elseif o:IsA("Humanoid") and not names[o] then
+						names[o] = o.DisplayDistanceType
+						o.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+					end
+				end
 			end
 		end
-		one.gap.side = V3(if right > 0 then -1 else 1, 1, 1)
+	elseif hiding then
+		for part in hid do
+			part.LocalTransparencyModifier = 0
+		end
+		for hum, was in names do
+			hum.DisplayDistanceType = was
+		end
+		table.clear(hid)
+		table.clear(names)
 	end
-	local side = one.gap.side :: Vector3
-	return CFrame.lookAt(AT * ((Stance.at(POS, t) :: Vector3) * side), AT * ((Stance.at(SEE, t) :: Vector3) * side)), 50
+	hiding = on
+end
+local function view(_: Place.One, _: Place.Mark, t: number): (CFrame?, number)
+	return CFrame.lookAt(AT * (Stance.at(POS, t) :: Vector3), AT * (Stance.at(SEE, t) :: Vector3)), 50
 end
 
 ---------------------------------------------------------------------------
@@ -323,7 +345,6 @@ local SAID: { [string]: () -> () } = {
 	end,
 	shed = function()
 		puff(FLOOR * V3(0, 16, -5), 12, 1.6, 18)
-		Lumps.chunks(FLOOR * V3(0, 17, -5), 5, 16, 0.7, TOP)
 		hear("snow_shake", 0.9, 0.5)
 	end,
 }
@@ -351,6 +372,12 @@ local function step(dt: number, now: number)
 	end
 	if m then
 		p.give = FLOOR:PointToObjectSpace(Rules.SPOT * Man.near(now - m.at)) / p.k
+	end
+	Camp.dim("post", m ~= nil)
+	if m and who and who.player == Env.player then
+		alone(true)
+	elseif hiding then
+		alone(false)
 	end
 	if giving and not m then
 		giving, fetch = nil, true
@@ -438,11 +465,11 @@ local function after(_: number, now: number)
 	local a = dots.Parent :: BasePart
 	a.CFrame = CF(glow.Position)
 	lamp.Enabled, dots.Enabled = at ~= nil and awake, at ~= nil and awake and id == Rules.EGG
-	local on = m ~= nil and m.a > 0 and t > 4.55 and t < 7.3 and who ~= nil
+	local on = m ~= nil and m.a > 0 and t > 4.55 and t < 6.6 and who ~= nil
 	if tag then
 		tag.Enabled = on
 		if on and m then
-			tagText.Text = L.t("post_no", m.a, Rules.EGGS)
+			tagText.Text = L.t("post_no", m.a)
 			local w = ease((t - 4.55) / 0.3)
 			tag.Size = UDim2.fromScale(7 * w, 2.6 * w)
 			tag.StudsOffsetWorldSpace = ((who :: Place.One).shown * CF(0, 8.4, -1)).Position - glow.Position
@@ -504,7 +531,7 @@ local function window(b: Frame, data: any)
 	end
 	local count = left() or Rules.EGGS
 	local none = count <= 0
-	local what = if post.got == 1 then L.t("post_mine", post.no, Rules.EGGS)
+	local what = if post.got == 1 then L.t("post_mine", post.no)
 		elseif post.got == 2 then L.t("post_late_mine")
 		elseif post.full then L.t(if post.no < 0 then "post_full_late" else "post_full")
 		elseif #post.list < many then L.t("post_how", many)
@@ -585,7 +612,10 @@ function View.init()
 		return "stay"
 	end, roam = function()
 		return false
-	end, step = step, after = after, swift = 0.9 })
+	end, step = step, after = after, quit = function()
+		alone(false)
+		Camp.dim("post", false)
+	end, swift = 0.9 })
 	Net.On("Post.Mark", function(info: any)
 		table.insert(notes, info)
 		task.spawn(tell)

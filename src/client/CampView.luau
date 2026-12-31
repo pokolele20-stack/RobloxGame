@@ -466,6 +466,14 @@ end
 function Camp.ring(window: string, at: Vector3, color: string)
 	station(window, at, color, true)
 end
+-- Круг прячут на время сцены у него: иначе он накрывает ступни.
+function Camp.dim(window: string, off: boolean)
+	for _, s in stations do
+		if s.window == window then
+			s.ring.Transparency = if off then 1 else 0.45
+		end
+	end
+end
 
 -- Дальняя дорога мешает настоящей трассе: на время заезда прячется.
 function Camp.far(on: boolean)
