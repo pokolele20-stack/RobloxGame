@@ -35,6 +35,9 @@ local Duels = {
 	ride = nil :: ((Player, Player, number, Player?) -> boolean)?,
 	-- Ждёт ли двоих подарок за первую поездку вдвоём: об этом скажет карточка. Ставит Together.
 	gift = nil :: ((Player, Player) -> boolean)?,
+	-- Друзья ли они и кто сейчас поехал вместе. Ставит Together.
+	pal = nil :: ((Player, Player) -> boolean)?,
+	sailed = nil :: (({ Player }) -> ())?,
 }
 
 type Side = { player: Player, id: string, world: number, ready: boolean, gone: boolean, lane: any } -- lane: заезд в том виде, в каком его ведёт Runs
@@ -138,8 +141,12 @@ end
 local function refuse(call: Invite, kind: string)
 	drop(call)
 	local row = rested(call.from, call.to)
-	row.no += 1
-	row.till = Runs.now() + Rules.COOL[math.min(row.no, #Rules.COOL)]
+	if kind == "late" and call.ride and Duels.pal and Duels.pal(call.from, call.to) then
+		row.till = Runs.now() + Rules.PAL
+	else
+		row.no += 1
+		row.till = Runs.now() + Rules.COOL[math.min(row.no, #Rules.COOL)]
+	end
 	Push("Duel.Off"):Fire(call.from, { kind = kind, name = call.to.DisplayName })
 	if kind == "late" then
 		Push("Duel.Off"):Fire(call.to, { kind = "gone" })
@@ -156,10 +163,13 @@ end
 
 local sail: (Invite, Invite?) -> ()
 
-local function open(player: Player, world: number): number
+-- Гонка: только миры, до которых доезжал сам. Общие сани (ride) едут как обычный заезд, поэтому нужна ещё и «Скорость»:
+-- иначе после перерождения в карточке стоял бы один мир, а ехали бы в другой.
+local function open(player: Player, world: number, ride: boolean?): number
 	local data = P.get(player)
-	return if data then math.clamp(world, 1, Zones.indexAt(data.Best)) else 1 -- только миры, до которых доезжал сам
+	return if data then math.clamp(world, 1, if ride then Zones.from(data.Speed, data.Best) else Zones.indexAt(data.Best)) else 1
 end
+Duels.open = open
 
 local function forget(player: Player)
 	local row = again[player]
@@ -180,7 +190,7 @@ local function still(host: Player)
 	elseif call.yes then
 		sail(call, nil)
 	else
-		Push("Together.Now"):Fire(host, { id = Duels.id(call.to), name = call.to.DisplayName, wait = call.ends - Runs.now() })
+		Push("Together.Now"):Fire(host, { id = Duels.id(call.to), name = call.to.DisplayName, wait = call.ends - Runs.now(), world = call.world })
 	end
 end
 
@@ -239,6 +249,9 @@ sail = function(call: Invite, third: Invite?)
 		agreed(player, if player == host then call.to else host)
 		forget(player)
 	end
+	if Duels.sailed then
+		Duels.sailed(crew)
+	end
 	if not (Duels.ride :: any)(host, call.to, call.world, third and third.to) then
 		for _, player in crew do
 			Push("Duel.Off"):Fire(player, { kind = "broken" })
@@ -261,7 +274,7 @@ local function accept(call: Invite, answer: number)
 		call.yes = true
 		local wait = other.ends - Runs.now()
 		Push("Together.Wait"):Fire(call.to, { id = Duels.id(call.from), name = call.from.DisplayName, wait = wait })
-		Push("Together.Now"):Fire(call.from, { id = Duels.id(other.to), name = other.to.DisplayName, wait = wait })
+		Push("Together.Now"):Fire(call.from, { id = Duels.id(other.to), name = other.to.DisplayName, wait = wait, world = other.world })
 	end
 end
 
@@ -284,6 +297,12 @@ function Duels.call(player: Player, other: Player?, mine: number, ride: boolean)
 		drop(call)
 		Push("Duel.Off"):Fire(other, { kind = "gone" })
 		Push("Duel.Off"):Fire(player, { kind = "gone" })
+	elseif call then
+		-- Меня зовёт один, а я зову другого: первому ответ ясен сразу, его карточка уходит с моего экрана.
+		drop(call)
+		Push("Duel.Off"):Fire(call.from, { kind = "busy", name = player.DisplayName })
+		Push("Duel.Off"):Fire(player, { kind = "gone" })
+		still(call.from)
 	end
 	local old, more = sent[player], plus[player]
 	for _, one in { old or false, more or false } :: { any } do
@@ -298,14 +317,14 @@ function Duels.call(player: Player, other: Player?, mine: number, ride: boolean)
 	if old and not both then
 		withdraw(old)
 	end
-	local new: Invite = { from = player, to = other, world = if both and old then old.world else open(player, mine), ends = Runs.now() + (if both and old and old.yes then Tow.ASK else Rules.ANSWER), ride = ride, yes = false }
+	local new: Invite = { from = player, to = other, world = if both and old then old.world else open(player, mine, ride), ends = Runs.now() + (if both and old and old.yes then Tow.ASK else Rules.ANSWER), ride = ride, yes = false }
 	if both then
 		plus[player] = new -- в сани зовут и второго
 	else
 		sent[player] = new
 	end
 	got[other] = new
-	Push("Duel.Invite"):Fire(other, { id = Duels.id(player), name = player.DisplayName, world = new.world, wins = player:GetAttribute("Wins"), ride = ride, gift = if ride and Duels.gift then Duels.gift(player, other) else nil })
+	Push("Duel.Invite"):Fire(other, { id = Duels.id(player), name = player.DisplayName, world = new.world, wait = new.ends - Runs.now(), wins = player:GetAttribute("Wins"), ride = ride, gift = if ride and Duels.gift then Duels.gift(player, other) else nil })
 	return nil, new.ends - Runs.now()
 end
 

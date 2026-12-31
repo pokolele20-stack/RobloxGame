@@ -15,6 +15,7 @@ local Windows = require(script.Parent.Windows)
 local Together = {}
 local busy = false -- ответ сервера ещё в пути
 local waiting = false -- на экране полоска «ждём ответа»: зов можно отозвать
+local going = 1 -- в какой мир зовём
 local called: { [number]: boolean } = {} -- кого зовём сейчас: в сани влезают двое, один сзади, другой на ватрушке
 local picking = false -- открыт выбор попутчика
 local calling: { () -> () } = {} -- что показать, когда игрок вернётся в лагерь: в заезде поверх дороги ничего не пишем
@@ -43,11 +44,11 @@ local function stop()
 	DuelHud.closeStrip()
 	task.spawn(Net.Request, "Duel.Cancel")
 end
-local function ask(id: number, name: string, wait: number, also: DuelHud.Mate?)
+local function ask(id: number, name: string, wait: number, world: number, also: DuelHud.Mate?)
 	if not waiting then
 		table.clear(called)
 	end
-	waiting, called[id] = true, true
+	waiting, called[id], going = true, true, world
 	if also then
 		called[also.id] = true
 	end
@@ -56,7 +57,9 @@ local function ask(id: number, name: string, wait: number, also: DuelHud.Mate?)
 		n += 1
 	end
 	-- Пока он думает, можно позвать и третьего.
-	DuelHud.strip(id, name, "to_ask", wait, stop, if n < 2 and #mates() > 0 then Together.press else nil, also)
+	DuelHud.strip(id, name, "to_ask", wait, stop, if n < 2 and #mates() > 0 then function()
+		Together.press()
+	end else nil, also, world)
 end
 
 -- Второй зовётся тем же нажатием: кто согласился первым, ждёт его ответа, и сани не уезжают без него.
@@ -69,8 +72,9 @@ function Together.call(player: Player, second: Player?)
 	Windows.close()
 	Hud.closeResult()
 	local asked: { DuelHud.Mate }, wait = {}, 0
+	local world = if waiting then going else DuelHud.world(true)
 	for _, who in { player, second :: any } :: { Player } do
-		local r = Net.Request("Together.Call", who.UserId, DuelHud.world())
+		local r = Net.Request("Together.Call", who.UserId, world)
 		if not r.ok then
 			local word = "duel_" .. r.code
 			Hud.toast(`{who.DisplayName}: {L.t(if L.t(word) ~= word then word else "duel_failed")}`, nil, Ui.C.red, true)
@@ -79,27 +83,35 @@ function Together.call(player: Player, second: Player?)
 		elseif r.data and r.data.wait and r.data.wait > 0 then
 			wait = r.data.wait
 			table.insert(asked, { id = who.UserId, name = who.DisplayName, busy = false, pal = false })
+		else
+			break -- он сам уже звал меня: едем, второго звать поздно
 		end
 	end
 	busy = false
 	local one = asked[1]
 	if one and Hud.home() then
-		ask(one.id, one.name, wait, asked[2])
+		ask(one.id, one.name, wait, world, asked[2])
 	end
 end
 
--- Одна кнопка на всё: друг здесь один, здесь есть кто-то ещё, никого нет.
-function Together.press()
+-- Одна кнопка на всё: друг здесь один, здесь есть кто-то ещё, никого нет. who: этот отмечен сразу.
+function Together.press(who: Player?)
 	local list, pals = mates()
 	if #list == 0 then
 		if Hud.invite then
 			Hud.invite()
 		end
 		return
-	elseif #list == 1 and pals == 1 then
-		Together.call(list[1])
+	elseif #list == 1 and pals == 1 and (waiting or DuelHud.most(true) == 1) then
+		Together.call(list[1]) -- мир выбирать не из чего
 		return
 	end
+	local at = who and table.find(list, who)
+	if at then
+		table.insert(list, 1, table.remove(list, at) :: Player)
+		pals += if at > pals then 1 else 0
+	end
+	local mark = if at or #list == 1 then 1 else nil
 	list = table.move(list, 1, math.min(#list, 7), 1, {}) :: { Player }
 	local rows: { DuelHud.Mate } = {}
 	for i, player in list do
@@ -116,7 +128,7 @@ function Together.press()
 	end else nil, DuelHud.closeCard, function()
 		DuelHud.closeCard()
 		Duo.show(nil, true)
-	end)
+	end, mark, if waiting then going else nil)
 end
 
 local function mate(): (string?, Player?)
@@ -140,7 +152,7 @@ local function later(show: () -> ())
 end
 
 function Together.init()
-	Hud.mate, Hud.friend_ = mate, Together.press
+	Hud.mate, Hud.friend_ = mate, Together.press :: any
 	DuelHud.off = function()
 		waiting = false
 		table.clear(called)
@@ -155,7 +167,7 @@ function Together.init()
 	Net.On("Together.Now", function(info: any)
 		if Hud.home() then
 			Hud.closeResult()
-			ask(info.id, info.name, info.wait)
+			ask(info.id, info.name, info.wait, info.world)
 		end
 	end)
 	Net.On("Together.Off", function(info: any)

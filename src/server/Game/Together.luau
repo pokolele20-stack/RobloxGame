@@ -30,6 +30,7 @@ local Together = {
 -- host зовёт guest, но кто-то из двоих занят. came: guest вошёл по приглашению. calm: с какого времени оба свободны.
 type Late = { host: Player, guest: Player, world: number, ends: number, came: boolean, calm: number? }
 local late: { Late } = {}
+local door: { [Player]: number } = {} -- в какой мир хотел ехать тот, кто открыл приглашение Roblox
 local linked: { [Player]: { [Player]: boolean } } = {} -- пришёл по приглашению: Roblox подтвердил, кто звал
 -- Эти причины пройдут сами: зов подождёт. Остальные это отказ.
 local SOON = { New = true, Racing = true, Dueling = true, Training = true, Hatching = true, Asked = true }
@@ -143,7 +144,7 @@ function Together.tick()
 			if code then
 				Push("Together.Off"):Fire(host, { kind = "late", name = guest.DisplayName })
 			else
-				Push("Together.Now"):Fire(host, { id = Duels.id(guest), name = guest.DisplayName, wait = wait })
+				Push("Together.Now"):Fire(host, { id = Duels.id(guest), name = guest.DisplayName, wait = wait, world = Duels.open(host, call.world, true) })
 			end
 		end
 	end
@@ -205,8 +206,7 @@ function Together.arrive(player: Player)
 	linked[player], linked[host] = linked[player] or {}, linked[host] or {}
 	linked[player][host], linked[host][player] = true, true
 	Stats.event(player, "Friend joined")
-	local best = P.get(host) :: any
-	keep(host, player, Zones.indexAt(best.Best), true)
+	keep(host, player, door[host] or #Zones.list, true) -- мира не выбирал: самый дальний открытый, это решит Duels.open
 	Push("Together.Here"):Fire(player, { id = Duels.id(host), name = host.DisplayName, plot = host:GetAttribute("Plot"), busy = Duels.busy(host) ~= nil })
 	Push("Together.Came"):Fire(host, { id = Duels.id(player), name = player.DisplayName, new = not data.Intro })
 end
@@ -221,7 +221,7 @@ function Together.part(player: Player)
 			end
 		end
 	end
-	linked[player] = nil
+	linked[player], door[player] = nil, nil
 	for _, list in linked do
 		list[player] = nil
 	end
@@ -231,7 +231,15 @@ function Together.Init()
 	for _, name in { "Together.Now", "Together.Wait", "Together.Off", "Together.Here", "Together.Came", "Together.Lost" } do
 		Push(name)
 	end
-	Duels.gift = Together.gift
+	Duels.gift, Duels.pal = Together.gift, known
+	-- Уже едут вместе: отложенный зов между ними больше не нужен, иначе после заезда вышла бы лишняя карточка.
+	Duels.sailed = function(crew: { Player })
+		for _, call in table.clone(late) do
+			if table.find(crew, call.host) and table.find(crew, call.guest) then
+				drop(call)
+			end
+		end
+	end
 	HotEgg.sure = Together.gift
 	HotEgg.done = function(a: Player, b: Player)
 		if known(a, b) then
@@ -259,8 +267,9 @@ function Together.Init()
 	-- Открыл окно приглашения Roblox. Кого позвали, Roblox не говорит, поэтому это только счёт.
 	Net.Listen("Together.Open", {
 		rate = { burst = 2, perSecond = 0.1 },
-		args = {},
-		handler = function(player: Player)
+		args = { T.integer(1, #Zones.list) },
+		handler = function(player: Player, world: number)
+			door[player] = world
 			Stats.event(player, "Invite opened")
 		end,
 	})

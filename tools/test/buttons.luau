@@ -4334,6 +4334,22 @@ local function mates_()
 	tap("друзья: одно нажатие, и он видит карточку", friendly("Camp")(), function() return heard(friend, "Duel.Invite") and heard(friend, "Duel.Invite").ride == true and on("Call", "Stop") end)
 	check("друзья: подарок обещан", heard(friend, "Duel.Invite").gift == true)
 	tap("друзья: передумал", on("Call", "Stop"), function() return heard(friend, "Duel.Off") and heard(friend, "Duel.Off").kind == "gone" and not on("Call", "Stop") end)
+	-- Открыто несколько миров: сперва выбор, друг уже отмечен. Едут в тот, который нажали.
+	local was, fast = data.Best, data.Speed
+	data.Best, data.Speed = server.require(RS.Shared.Zones).list[4].start + 10, 1e12
+	sync()
+	for _, world in { 2, 4 } do
+		ahead += 700
+		friend.heard = {}
+		tap("миры: выбор открылся", friendly("Camp")(), function() return on("Duel", "World4") and not on("Duel", "World5") and not heard(friend, "Duel.Invite") end)
+		press(till(function() return on("Duel", "World" .. world) end))
+		tap("миры: друг видит тот самый мир", on("Duel", "Go"), function() return heard(friend, "Duel.Invite") and heard(friend, "Duel.Invite").world == world and on("Call", "Stop") end)
+		check("миры: на полоске он же", C.gui.Call:FindFirstChild("Where" .. world, true) ~= nil, screenNow())
+		press(on("Call", "Stop"))
+		task.wait(2)
+	end
+	data.Best, data.Speed = was, fast
+	sync()
 	-- С листа итога, пока друг едет: зов ждёт.
 	friend.heard = {}
 	ahead += 700
@@ -4401,7 +4417,6 @@ local function mates_()
 	press(till(function() return on("Duel", "Mate1") end))
 	press(on("Duel", "Go"))
 	tap("втроём: позвать ещё одного", till(function() return on("Call", "More") end), function() return on("Duel", "Mate1") and not on("Duel", "Mate2") end)
-	press(on("Duel", "Mate1"))
 	tap("втроём: остался только второй", on("Duel", "Go"), function() return heard(other, "Duel.Invite") and on("Call", "Stop") and not on("Call", "More") end)
 	says(friend, "Duel.Answer", true, 1)
 	check("втроём: первый ждёт второго", till(function() return heard(friend, "Together.Wait") end) and not RunView.active)
@@ -4584,6 +4599,199 @@ local function bodies_()
 end
 
 ---------------------------------------------------------------------------
+-- 17. Обучение стройке: до конца, с уходом на каждом шаге, ещё раз по «?», у кого не показывается; бонус на экране
+---------------------------------------------------------------------------
+local function teach_()
+	local Build, Things, Decor, Plots, Controls = C.mod("Build"), C.mod("YardDecor"), server.require(RS.Shared.Decor), server.require(RS.Shared.Plots), C.mod("Controls")
+	local cam, plot, root = WS.CurrentCamera, player:GetAttribute("Plot"), player.Character.HumanoidRootPart
+	data.Settings.g_done, data.Best = true, 700
+	root.CFrame = Plots.yard(plot) * CFrame.new(3, 3, 30)
+	local gui = C.gui.Build
+	local function named(name) local o = gui:FindFirstChild(name, true) return if o and o.Visible then o else nil end
+	local function open() return named("cross") ~= nil end
+	local function stands() return Decor.unpack(data.Yard.L) end
+	local function free() return cam.CameraType == Enum.CameraType.Custom and cam.FieldOfView == 70 and find(L.t("go"), C.gui.Camp) ~= nil and not open() end
+	local function says(key, ...) return shows(L.t(key, ...), "Build") ~= nil end
+	local function meter(kind) local m = named("Bonus_" .. kind) return m and m:FindFirstChildWhichIsA("TextLabel", true).Text end
+	local function word(card) local g = named(card):FindFirstChild("Gives") local out = {} for _, o in g:GetDescendants() do if o:IsA("TextLabel") and o.Text ~= "" then table.insert(out, o.Text) end end return table.concat(out, " ") end
+	-- Двор с нуля: list стоит, больше ничего не куплено.
+	local function fresh(list, own, box, done, gift)
+		till(function() return not open() end)
+		local have = own or {}
+		if not own then for _, t in list do have[t.id] = (have[t.id] or 0) + 1 end end
+		data.Yard = { V = 1, L = Decor.pack(list), Own = have, Box = box or 0, Track = -1, Gift = gift or false }
+		data.Settings.build_done = done
+		sync()
+		till(function() local y = Things.all[player] return y and Decor.pack(y.list) == data.Yard.L end, 6)
+		task.wait(4.2) -- столько после стройки экран ещё верит себе, а не атрибуту
+	end
+	local function enter(wait)
+		till(free, 4)
+		local ok = tap("обучение: открыть стройку", till(function() local b = C.gui.Camp:FindFirstChild("Build", true) return b and b.Visible and find(L.t("build"), C.gui.Camp) end, 4), open)
+		if wait ~= false then till(function() return cam.CameraType == Enum.CameraType.Scriptable and math.abs(cam.FieldOfView - 48) < 0.01 end, 3) end
+		return ok
+	end
+	local function spot(t)
+		local q = cam.CFrame:PointToObjectSpace((Plots.yard(plot) * Decor.at(t)).Position)
+		local k = C.view.Y / 2 / math.tan(math.rad(cam.FieldOfView / 2)) / -q.Z
+		return Vector2.new(C.view.X / 2 + q.X * k, C.view.Y / 2 - q.Y * k)
+	end
+	local function poke(p)
+		local f = { UserInputType = Enum.UserInputType.Touch, KeyCode = Enum.KeyCode.Unknown, Position = Vector3.new(p.X, p.Y - 58, 0) }
+		C.input.InputBegan:Fire(f, false) task.wait(0.05) C.input.InputEnded:Fire(f, false) task.wait(0.05)
+	end
+	local start = Decor.START[1]
+	local n = #start
+	local before = Decor.bonus(start)
+	-- Шаги по одному: каждый делает то, что просят.
+	local steps = {
+		{ "bl_take", function() tap("обучение: взял вещь", named("box"), function() return #stands() == n + 1 end) end },
+		{ "bl_move", function() local t = stands()[n + 1] poke(spot(Decor.near(stands(), { id = "box", cx = t.cx + 4, cz = t.cz + 2, r = t.r }, n + 1))) check("обучение: переставил", till(function() local q = stands()[n + 1] return q.cx ~= t.cx or q.cz ~= t.cz end), data.Yard.L) end },
+		{ "bl_tick", function() tap("обучение: галочка", named("check"), function() return named("bin") == nil end) end },
+		{ "bl_exit", function() tap("обучение: крест", named("cross"), function() return not open() end) end },
+	}
+	local plus = `{L.t("bonus_speed")} +3%`
+	local function at(i) return says(steps[i][1], plus) end
+
+	-- 1. До конца, без ящиков: первую вещь подарил сервер.
+	fresh(start)
+	check("обучение: до первого нажатия его нет", named("Lesson") == nil and gui:FindFirstChild("Lesson", true) == nil)
+	enter()
+	check("обучение: началось само", till(function() return at(1) end, 3), screenNow())
+	check("обучение: вещь подарена", data.Yard.Own.box == 1 and data.Yard.Gift == true and data.Yard.Box == 0)
+	check("обучение: рука тащит вещь", till(function() return named("Mitt") end))
+	check("обучение: шаг сам не идёт дальше", (function() task.wait(3) return at(1) and #stands() == n end)())
+	check("бонус: плашки двора", meter("speed") == `+{before.speed}%` and meter("coins") == `+{before.coins}%` and meter("luck") == `+{before.luck}%`, `{meter("speed")} {meter("coins")} {meter("luck")}`)
+	check("бонус: на карточке", string.find(word("box"), "+3%", 1, true) ~= nil and string.find(word("box"), "+1", 1, true) ~= nil, word("box"))
+	steps[1][2]()
+	check("обучение: шаг «поставь на клетку»", till(function() return at(2) end), screenNow())
+	check("бонус: число летит от вещи", till(function() return gui:FindFirstChild("Plus", true) end))
+	check("бонус: число прибавилось", till(function() return meter("speed") == `+{before.speed + 3}%` end, 4), meter("speed"))
+	check("бонус: сервер насчитал столько же", P.yard(data).speed == before.speed + 3)
+	check("бонус: следующая такая на карточке уже меньше", word("box") == "+1%", word("box"))
+	steps[2][2]()
+	check("обучение: шаг «галочка»", till(function() return at(3) end), screenNow())
+	check("бонус: перенос числа не сменил", (function() task.wait(0.8) return meter("speed") == `+{before.speed + 3}%` end)(), meter("speed"))
+	steps[3][2]()
+	check("обучение: шаг «закрой»", till(function() return at(4) end), screenNow())
+	steps[4][2]()
+	check("обучение: последние слова в лагере", till(function() return shows(L.t("bl_end", plus), "Pops") end, 3), screenNow())
+	check("обучение: сервер запомнил", till(function() return data.Settings.build_done == true end, 4))
+	-- 2. Второй раз не показывается, но есть «?».
+	enter()
+	check("обучение: второй раз молчит", (function() task.wait(1.6) return named("Lesson") == nil and named("Mitt") == nil end)(), screenNow())
+	tap("обучение: ещё раз по вопросу", named("Learn"), function() return says("bl_tap") end)
+	poke(spot(stands()[1]))
+	check("обучение: ставить нечего, учит на том, что стоит", till(function() return says("bl_move") end), screenNow())
+	tap("обучение: галочка по вопросу", named("check"), function() return says("bl_exit") end)
+	tap("обучение: пропустить", named("Skip"), function() return named("Lesson") == nil and named("Skip") == nil and named("Mitt") == nil end)
+	data.Yard.Box = 3 sync()
+	tap("обучение: крест после пропуска", named("cross"), function() return not open() end)
+	enter()
+	tap("обучение: вопрос с ящиками", named("Learn"), function() return says("bl_take") end)
+	-- Убранная вещь уносит бонус, число падает.
+	poke(spot(stands()[n + 1]))
+	tap("бонус: убрать вещь", named("bin"), function() return #stands() == n end)
+	check("бонус: число ушло", till(function() return meter("speed") == `+{before.speed}%` end, 3) and P.yard(data).speed == before.speed, meter("speed"))
+	tap("бонус: назад вернул вещь", named("back"), function() return #stands() == n + 1 end)
+	check("бонус: и число вернулось", till(function() return meter("speed") == `+{before.speed + 3}%` end, 3), meter("speed"))
+	tap("обучение: выход посреди повтора", named("cross"), function() return not open() end)
+
+	-- 3. Пропустил сразу: двор цел, больше не покажется, подарок остался на полке.
+	fresh(start)
+	enter()
+	till(function() return at(1) end, 3)
+	tap("обучение: пропустить сразу", named("Skip"), function() return named("Lesson") == nil and named("Mitt") == nil end)
+	check("обучение: пропуск запомнен, двор цел", till(function() return data.Settings.build_done == true end, 4) and #stands() == n and data.Yard.Own.box == 1)
+	tap("обучение: крест", named("cross"), function() return not open() end)
+
+	-- 4. Уход на каждом шаге и разными дорогами. Не поставил ничего: покажется снова; поставил: уже нет.
+	local real = player.Character
+	local ways = {
+		{ "крест", function() Build.close() end },
+		{ "приглашение", function() C.mod("CampView").leave() for _, quit in C.mod("CampView").places do quit() end end },
+		{ "смерть", function() player.Character = nil till(function() return not open() end) player.Character = real end },
+		{ "поворот экрана", function() C.view = Vector2.new(720, 1280) till(function() return not open() end) C.view = Vector2.new(1280, 720) C.mod("Ui").fit() end },
+	}
+	for i = 1, 4 do
+		local way = ways[i]
+		fresh(start)
+		enter()
+		till(function() return at(1) end, 3)
+		for k = 1, i - 1 do steps[k][2]() till(function() return at(k + 1) end) end
+		check(`обучение: дошёл до шага {i}`, at(i), screenNow())
+		way[2]()
+		check(`обучение: ушёл на шаге {i} ({way[1]}), экран чист`, till(free, 4) and gui:FindFirstChild("Lesson", true) == nil and gui:FindFirstChild("Mitt", true) == nil, screenNow())
+		task.wait(4.2)
+		enter()
+		task.wait(1.4)
+		check(`обучение: после шага {i} {if i == 1 then "покажется снова" else "не покажется"}`, (named("Lesson") ~= nil) == (i == 1), screenNow())
+		check(`обучение: после шага {i} подарок один`, data.Yard.Own.box == 1, tostring(data.Yard.Own.box))
+		Build.quit()
+	end
+	-- Ушёл до ответа сервера о подарке.
+	fresh(start)
+	enter(false) task.wait(0.65) Build.quit() task.wait(1)
+	enter()
+	check("обучение: ушёл, не дождавшись подарка: всё равно начнётся", till(function() return at(1) end, 4) and data.Yard.Own.box == 1, screenNow())
+	-- Заезд посреди шага.
+	steps[1][2]()
+	Build.quit()
+
+	-- 5. У кого само не показывается.
+	local mine = table.clone(start) table.insert(mine, Decor.near(mine, { id = "nest", cx = 8, cz = 14, r = 0 }))
+	fresh(mine) enter() task.wait(1.6)
+	check("обучение: старому строителю не показывается", named("Lesson") == nil and data.Yard.Gift == false and named("Learn") ~= nil, screenNow())
+	Build.quit()
+	-- Правило одинаковых: словами один раз, плашки при этом видны.
+	fresh(mine, nil, 9) enter()
+	tap("бонус: первая", named("box"), function() return #stands() == #mine + 1 end)
+	tap("бонус: ещё такая", named("two"), function() return #stands() == #mine + 2 end)
+	check("бонус: вторая даёт половину, сказано словами", till(function() return says("build_half") end) and shows(meter("speed"), "Build") ~= nil, screenNow())
+	check("бонус: слова уходят сами", till(function() return not says("build_half") end, 5), screenNow())
+	tap("бонус: третья", named("two"), function() return #stands() == #mine + 3 end)
+	check("бонус: второй раз не повторяет", (function() task.wait(0.8) return not says("build_half") end)(), screenNow())
+	Build.quit()
+	fresh({}, { box = 0, fire = 1 }) enter() task.wait(1.6)
+	check("обучение: кто всё убрал, тому тоже", named("Lesson") == nil and data.Yard.Gift == false, screenNow())
+	Build.quit()
+	-- С ящиками подарок не нужен: учит на первой, что по карману.
+	fresh(start, nil, 5) enter()
+	check("обучение: с ящиками своё покупает", till(function() return at(1) end, 3) and data.Yard.Gift == false and data.Yard.Own.box == nil, screenNow())
+	Build.quit()
+	-- Без единого зверя в запасе и в упряжке.
+	do
+		local home, crew = player:GetAttribute("Home"), player:GetAttribute("Team")
+		fresh(start)
+		player:SetAttribute("Home", "") player:SetAttribute("Team", "")
+		enter()
+		check("обучение: без зверей работает", till(function() return at(1) end, 3), screenNow())
+		steps[1][2]() check("обучение: без зверей идёт дальше", till(function() return at(2) end), screenNow())
+		Build.close()
+		till(free, 3)
+		player:SetAttribute("Home", home) player:SetAttribute("Team", crew)
+	end
+	-- 6. Геймпад: рамка сразу на вещи, дальше кнопками.
+	do
+		local device = Controls.device
+		Controls.device = function() return "pad" end
+		fresh(start) enter()
+		check("обучение: геймпад начал", till(function() return at(1) and named("Mitt") end, 3), screenNow())
+		-- Рамку Roblox на карточке здесь не проверить: в облаке SelectedObject всегда пуст.
+		steps[1][2]()
+		till(function() return at(2) end)
+		local t = stands()[n + 1]
+		key(Enum.KeyCode.DPadRight)
+		check("обучение: геймпад сдвинул, шаг дальше", till(function() return at(3) end) and (stands()[n + 1].cz ~= t.cz or stands()[n + 1].cx ~= t.cx), screenNow())
+		key(Enum.KeyCode.ButtonA)
+		check("обучение: геймпад поставил", till(function() return at(4) end), screenNow())
+		key(Enum.KeyCode.ButtonB)
+		check("обучение: геймпад закрыл", till(free, 3), screenNow())
+		Controls.device = device
+	end
+end
+
+---------------------------------------------------------------------------
 -- 13. Есть ли в коде кнопка, которую проверка не видела или не нажала
 ---------------------------------------------------------------------------
 local places, pressed, count = {}, {}, 0
@@ -4643,6 +4851,8 @@ local ok, err = pcall(function()
 		settings()
 	elseif HALF == 16 then
 		build_()
+	elseif HALF == 17 then
+		teach_()
 	elseif HALF == 15 then
 		data.Settings.g_done = true
 		sync()
