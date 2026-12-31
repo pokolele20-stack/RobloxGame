@@ -1,5 +1,6 @@
 --!strict
 -- Стройка во дворе: вид сверху по клеткам. Полка слева, вещь ставят нажатием или тащат пальцем, вокруг выбранной четыре кнопки.
+-- Каждая вещь даёт бонус (Decor.bonus): он на карточке, общий на трёх плашках сверху, новый прилетает туда от вещи. Впервые здесь короткое обучение (guide).
 -- Экран меняет двор сразу, запросы идут следом по одному; отказ сервера возвращает двор к его ответу.
 -- Любой выход (крест, заезд, смерть, поворот телефона) отпускает управление и камеру в restore.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -50,9 +51,10 @@ local box, rev = 0, nil :: number?
 local queue: { { q: any, L: string } } = {} -- правки, которых сервер ещё не подтвердил, и каким после них станет двор
 local sending, led, ledTill = false, false, 0 -- led: двор на экране ведём мы, а не атрибут
 local s: any = nil -- открытая стройка
+local told = false -- про одинаковые вещи уже сказано
 local out: any = nil -- камера опускается
 local screen: Frame, layer: Frame -- экран с общим масштабом и всё, что на нём
-local refresh: () -> (), pick: (number?) -> (), turned: () -> ()
+local refresh: () -> (), pick: (number?) -> (), turned: () -> (), layout: () -> (), sorted: () -> { string }
 
 local function show()
 	led = true
@@ -64,7 +66,7 @@ local function adopt(d: any)
 	rev, own, box = d.rev, d.own, d.box
 	list = Decor.unpack(d.L)
 	if s then
-		s.steps = {}
+		s.steps, s.news = {}, nil
 		pick(nil)
 	end
 	show()
@@ -89,6 +91,10 @@ local function pump()
 					rev = d.rev
 					if #queue == 0 then
 						own, box = d.own, d.box
+						if row.q.op == "gift" and s then
+							s.ids = sorted() -- подарок лёг на полку первым
+							layout()
+						end
 						refresh()
 					end
 				elseif r.code == "TooFast" or r.code == "Busy" or r.code == "NetworkError" or r.code == "NotReady" then
@@ -171,6 +177,13 @@ local function refuse(id: string, code: string)
 		Hud.fail("Yard.Edit", code)
 	end
 end
+-- Сколько процентов добавит ещё одна такая: одинаковые дают всё меньше, а у вида есть потолок.
+local function more(id: string): number
+	local new = table.clone(list)
+	table.insert(new, { id = id, cx = 0, cz = 0, r = 0 })
+	local kind = Decor.KIND[Decor.items[id].group]
+	return Decor.bonus(new)[kind] - Decor.bonus(list)[kind]
+end
 -- Поставить: с полки или за ящики. Правда, если встала.
 local function place(id: string, want: Thing): boolean
 	local code = if own then why(id) else "Busy"
@@ -185,11 +198,18 @@ local function place(id: string, want: Thing): boolean
 		own[id] = (own[id] or 0) + 1
 		box -= Decor.items[id].cost
 	end
-	local new = table.clone(list)
+	local new, plus = table.clone(list), more(id)
 	table.insert(new, t)
 	s.news = t
 	s.turns[id] = t.r
 	change({ op = op, id = id, cx = t.cx, cz = t.cz, r = t.r }, new)
+	if plus > 0 then
+		table.insert(s.flights, { t = 0, at = t, n = plus, kind = Decor.KIND[Decor.items[id].group] })
+	end
+	if not told and Decor.count(new, id) == 2 then -- правило одинаковых словами, раз за игру
+		told = true
+		Hud.toast(L.t("build_half"))
+	end
 	pick(#new)
 	return true
 end
@@ -201,6 +221,9 @@ local function shift(i: number, t: Thing)
 		s.turns[t.id] = t.r
 		if s.news == was then
 			s.news = t
+		end
+		if s.lesson then
+			s.lesson.moved = true
 		end
 		change({ op = "move", i = i, cx = t.cx, cz = t.cz, r = t.r }, new)
 	end
@@ -531,6 +554,25 @@ local function centre(): Thing
 	local m = if s.cell then Decor.at({ id = "tile", cx = s.cell.X, cz = s.cell.Y, r = 0 }).Position else middle()
 	return Decor.snap(id, s.turns[id] or 1, m.X, m.Z)
 end
+-- Знак бонуса: молния, монета или четырёхлистник.
+local function sign(parent: Instance, kind: string, pos: UDim2, size: number): GuiObject
+	if kind == "speed" then
+		return Ui.pic(parent, "bolt", pos, UDim2.fromOffset(size, size), nil, V2(0.5, 0.5))
+	elseif kind == "coins" then
+		return Ui.sticker(parent, "coin", pos, UDim2.fromOffset(size * 1.15, size * 1.15))
+	end
+	local leaf = Ui.box(parent, pos, UDim2.fromOffset(size, size), V2(0.5, 0.5))
+	for pass = 1, 2 do
+		local wide = size * (if pass == 1 then 0.54 else 0.38)
+		for i = 0, 4 do
+			local x, y = if i == 4 then 0.5 else 0.5 + (i % 2 - 0.5) * 0.44, if i == 4 then 0.5 else 0.5 + (i // 2 - 0.5) * 0.44
+			local f = Ui.new("Frame", { BackgroundColor3 = if pass == 1 then Ui.WHITE else C.green, BorderSizePixel = 0, AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.fromOffset(wide, wide), ZIndex = pass }, leaf)
+			Ui.new("UICorner", { CornerRadius = UDim.new(0.42, 0) }, f)
+		end
+	end
+	return leaf
+end
+local TINT: { [string]: Color3 } = { speed = C.blue, coins = C.orange, luck = C.leaf } -- цвет карточки говорит, какой у вещи бонус
 -- Нажали картинку: вещь сама встаёт ближе к середине экрана.
 local function tapped(id: string)
 	if not s or os.clock() - s.swallow < 0.15 then
@@ -546,11 +588,11 @@ local function card(id: string, i: number)
 	local size = s.card * k
 	local shut = it.world > world() and spare(id) == 0
 	local pos = UDim2.fromOffset((8 + (i - 1) % 2 * (s.card + 8)) * k, (s.top + (i - 1) // 2 * (s.card + 14)) * k)
-	local b = Ui.button(s.shelf, "", pos, UDim2.fromOffset(size, size * 1.07), if shut then C.off else Color3.fromHex(YardDecor.COLOR[it.group]), function()
+	local b = Ui.button(s.shelf, "", pos, UDim2.fromOffset(size, size * 1.07), if shut then C.off else TINT[Decor.KIND[it.group]], function()
 		tapped(id)
 	end, { pic = "octo", quiet = true })
 	b.frame.Name = id
-	local pic = picture(b.frame, id, UDim2.fromScale(0.52, 0.42), size * 1.06);
+	local pic = picture(b.frame, id, UDim2.fromScale(0.52, 0.51), size * 0.94);
 	(pic :: any).ImageColor3 = if shut then Ui.INK else Ui.WHITE
 	pic.ZIndex = 2
 	-- В углу мордочка того, кто любит вещь больше всех; у закрытой мир, где она откроется.
@@ -561,12 +603,30 @@ local function card(id: string, i: number)
 	price.ZIndex = 3
 	local crate = Ui.sticker(price, "crate_1", UDim2.new(0, 13 * k, 0.5, -3 * k), UDim2.fromOffset(27 * k, 27 * k))
 	local word = Ui.text(price, "", UDim2.fromOffset(24 * k, 0), UDim2.new(1, -27 * k, 1, -5), 15 * k)
-	s.cards[id] = { b = b, price = price, crate = crate, word = word, shut = shut }
+	-- Сверху бонус: крупно от следующей такой, мельче от той, что после неё: одинаковые дают вдвое меньше.
+	local gives = Ui.panel(b.frame, UDim2.new(0.5, 0, 0, -5 * k), UDim2.fromOffset(size + 4 * k, 25 * k), Ui.INK, V2(0.5, 0), "chip")
+	gives.Name, gives.ZIndex = "Gives", 3
+	sign(gives, Decor.KIND[it.group], UDim2.new(0, 14 * k, 0.5, -2 * k), 18 * k)
+	local plus = Ui.text(gives, "", UDim2.fromOffset(25 * k, 0), UDim2.new(1, -25 * k, 1, -4), 15 * k, { align = Enum.TextXAlignment.Left })
+	local rest = Ui.text(gives, "", UDim2.new(), UDim2.new(1, -7 * k, 1, -3), 12 * k, { align = Enum.TextXAlignment.Right, color = Ui.DIM, plain = true })
+	s.cards[id] = { b = b, price = price, crate = crate, word = word, shut = shut, plus = plus, rest = rest }
 end
--- Цены, числа на полке, кошелёк и кнопки назад.
+-- Цены, числа на полке, бонусы, кошелёк и кнопки назад.
 function refresh()
 	if not s then
 		return
+	end
+	s.goal = Decor.bonus(list)
+	for i = #s.flights, 1, -1 do -- вещь убрали раньше, чем число долетело
+		if not table.find(list, s.flights[i].at) and s.flights[i].at ~= s.news then
+			if s.flights[i].box then
+				s.flights[i].box:Destroy()
+			end
+			table.remove(s.flights, i)
+		end
+	end
+	if s.pick and list[s.pick] then
+		s.again.Text = "+" .. more(list[s.pick].id) .. "%"
 	end
 	for id, c in s.cards do
 		local n = spare(id)
@@ -577,6 +637,11 @@ function refresh()
 		c.word.TextColor3 = if n > 0 then Ui.INK elseif box < Decor.items[id].cost then C.red else Ui.WHITE;
 		(c.word:FindFirstChildOfClass("UIStroke") :: UIStroke).Enabled = n == 0
 		Ui.paint(c.price, if n > 0 then C.yellow else Ui.INK)
+		local at, plus = Decor.count(list, id), more(id)
+		c.plus.Text = "+" .. plus .. "%"
+		c.plus.TextColor3 = if plus > 0 then Ui.WHITE else C.off
+		local next = Decor.gives(id, at + 2)
+		c.rest.Text = if plus > 0 and next > 0 then "+" .. next else ""
 	end
 	s.purseText.Text = tostring(box)
 	s.back.frame.Visible = #s.steps > 0
@@ -584,7 +649,7 @@ function refresh()
 end
 
 -- Порядок на полке: лежит без дела, новое в этом мире, любимое своими зверями, доступное, закрытое.
-local function sorted(): { string }
+function sorted(): { string }
 	local data, now, mine = State.data, world(), {}
 	for _, uid in data and data.team or {} do
 		mine[data.pets[uid] and data.pets[uid].s or ""] = true
@@ -611,6 +676,9 @@ function pick(i: number?)
 	end
 	local fresh = i ~= nil and i ~= s.pick
 	s.pick = i
+	if i then
+		s.again.Text = "+" .. more(list[i].id) .. "%"
+	end
 	mark(if i then { { t = list[i], color = GREEN } } else {})
 	if i then
 		survey(list[i], i)
@@ -680,12 +748,14 @@ local function undo()
 end
 
 -- Круглая кнопка со знаком. key: клавиша на бирке, только у компьютера.
-local function round(name: string, color: Color3, size: number, key: string?, act: () -> ()): Ui.Button
+-- pad: буква геймпада на той же бирке.
+local function round(name: string, color: Color3, size: number, key: string?, pad: string, act: () -> ()): Ui.Button
 	local b = Ui.button(layer, "", UDim2.new(), UDim2.fromOffset(size * s.k, size * 1.07 * s.k), color, act, { pic = "octo", anchor = V2(0.5, 0.5), press = true })
 	b.frame.Name = name
 	glyph(b.label.Parent :: Frame, name, size * 0.52 * s.k, color == C.yellow)
-	if key and Controls.device() == "keys" then
-		Ui.tag(b.frame, key, UDim2.new(1, -6, 0, 6), 17, Ui.WHITE, V2(0.5, 0.5)).ZIndex = 4
+	local device = Controls.device()
+	if key and device == "keys" or device == "pad" then
+		Ui.tag(b.frame, if device == "pad" then pad else key :: string, UDim2.new(1, -6, 0, 6), 17, Ui.WHITE, V2(0.5, 0.5)).ZIndex = 4
 	end
 	return b
 end
@@ -693,8 +763,89 @@ local function put(o: GuiObject, x: number, y: number)
 	o.Position = UDim2.fromOffset(x * s.k, y * s.k)
 end
 
-local function layout()
+-- Три плашки сверху: сколько процентов даёт весь двор. Полоска под числом растёт до потолка.
+local learn: () -> ()
+local function meters(right: number, k: number)
+	local w, h = if Ui.phone() then 80 else 92, if Ui.phone() then 38 else 42
+	s.meter = {}
+	for i, kind in Decor.KINDS do
+		local f = Ui.panel(layer, UDim2.fromOffset((right - (3 - i) * (w + 6)) * k, 12 * k), UDim2.fromOffset(w * k, h * k), Ui.INK, V2(1, 0), "chip")
+		f.Name = "Bonus_" .. kind
+		sign(f, kind, UDim2.new(0, 17 * k, 0.5, -3 * k), 26 * k)
+		local bar, fill = Ui.bar(f, UDim2.new(0, 32 * k, 1, -14 * k), UDim2.new(1, -40 * k, 0, 6 * k), TINT[kind])
+		bar.BackgroundColor3 = C.slate
+		s.meter[kind] = { f = f, scale = Ui.scale(f), fill = fill, word = Ui.text(f, "", UDim2.fromOffset(31 * k, 0), UDim2.new(1, -38 * k, 1, -13 * k), 17 * k), wait = 0 }
+	end
+	local ask = Ui.button(layer, "?", UDim2.fromOffset((right - 3 * (w + 6)) * k, 12 * k), UDim2.fromOffset(h * k, h * k), C.slate, learn, { anchor = V2(1, 0), px = 22 * k, pic = "chip" })
+	ask.label.Position, ask.label.Size = UDim2.new(), UDim2.fromScale(1, 1)
+	ask.frame.Name = "Learn"
+end
+-- Число на плашке догоняет счёт по одному проценту; то, что ещё летит, не считается.
+local function count(dt: number)
+	for kind, m in s.meter do
+		local goal = s.goal[kind]
+		for _, f in s.flights do
+			goal -= if f.kind == kind then f.n else 0
+		end
+		goal = math.max(0, goal)
+		m.wait -= dt
+		if s.now[kind] ~= goal and m.wait <= 0 then
+			s.now[kind] += math.sign(goal - s.now[kind])
+			m.wait, m.text = 0.05, nil
+		end
+		local text = "+" .. s.now[kind] .. "%"
+		if m.text ~= text then
+			m.text, m.word.Text = text, text
+			m.fill.Size = UDim2.fromScale(s.now[kind] / Decor.TOP, 1)
+		end
+		m.word.TextColor3 = if s.now[kind] < goal then C.yellow elseif s.now[kind] > goal then C.red else Ui.WHITE
+	end
+end
+-- «+6%» выскакивает над вставшей вещью, висит и по дуге уходит в свою плашку.
+local POP, HANG, FLY = 0.42, 0.95, 0.42 -- когда вещь уже на снегу; сколько видно на месте; сколько летит
+local function fly(dt: number)
+	for i = #s.flights, 1, -1 do
+		local f = s.flights[i]
+		f.t += dt
+		local t, k = f.t - POP, s.k
+		if t < 0 then
+			continue
+		elseif t >= HANG + FLY then
+			f.box:Destroy()
+			table.remove(s.flights, i)
+			local m = s.meter[f.kind]
+			m.scale.Scale = 1.28
+			Ui.tween(m.scale, 0.5, { Scale = 1 }, Enum.EasingStyle.Elastic)
+			Sound.play("coin", 1.1, 0.5)
+			continue
+		end
+		if not f.box or not f.box.Parent then
+			f.box = Ui.panel(layer, UDim2.new(), UDim2.fromOffset(98 * k, 44 * k), TINT[f.kind], V2(0.5, 0.5), "chip")
+			f.box.Name, f.box.ZIndex = "Plus", 8
+			sign(f.box, f.kind, UDim2.new(0, 22 * k, 0.5, -3 * k), 32 * k)
+			Ui.text(f.box, "+" .. f.n .. "%", UDim2.fromOffset(38 * k, 0), UDim2.new(1, -44 * k, 1, -5), 24 * k)
+			f.size = Ui.scale(f.box)
+		end
+		local it = Decor.items[f.at.id]
+		local from = spot(Decor.at(f.at).Position + V3(0, math.min(it.h, 9), 0)) - V2(0, 34)
+		from = V2(math.clamp(from.X, s.left + 56, s.view.X - 60), math.clamp(from.Y, 80, s.view.Y - 40))
+		local at = s.meter[f.kind].f.Position
+		local to = V2(at.X.Offset, at.Y.Offset) / k + V2(-40, 19)
+		local e = math.clamp((t - HANG) / FLY, 0, 1)
+		e = e * e * (3 - 2 * e)
+		local rise = 1 - math.exp(-t * 9) * math.cos(t * 17) -- выскочила, перелетела свой рост и успокоилась
+		local p = from:Lerp(to, e) - V2(0, math.sin(e * math.pi) * 30 + 10 * math.min(1, t / HANG))
+		put(f.box, p.X, p.Y)
+		f.size.Scale = math.max(0.01, rise * (1 - 0.45 * e))
+	end
+end
+
+function layout()
 	layer:ClearAllChildren()
+	s.mitt = nil
+	if s.lesson then
+		s.lesson.board = nil
+	end
 	local view = Env.view()
 	s.view, s.k = view, screen.Size.X.Scale -- k: сколько точек экрана 720 в одном пикселе
 	s.card, s.round, s.side = sizes()
@@ -708,21 +859,21 @@ local function layout()
 		card(table.remove(s.todo, 1) :: string, i)
 	end
 	s.ring = {
-		round("bin", C.red, s.round, "X", function()
+		round("bin", C.red, s.round, "X", "X", function()
 			take(s.pick)
 		end),
-		round("two", C.blue, s.round, "C", another),
-		round("turn", C.violet, s.round, "R", turned),
-		round("check", C.green, s.round, "E", function()
+		round("two", C.blue, s.round, "C", "Y", another),
+		round("turn", C.violet, s.round, "R", "R1", turned),
+		round("check", C.green, s.round, "E", "A", function()
 			Sound.play("click")
 			leave()
 		end),
 	}
-	s.close = round("cross", C.yellow, s.side, nil, function()
+	s.close = round("cross", C.yellow, s.side, nil, "B", function()
 		Sound.play("click")
 		Build.close()
 	end)
-	s.back = round("back", C.slate, s.side, nil, undo)
+	s.back = round("back", C.slate, s.side, nil, "L1", undo)
 	local edge = view.X - 10 - s.side / 2
 	put(s.close.frame, edge, 8 + s.side / 2)
 	put(s.back.frame, edge, 16 + s.side * 1.55)
@@ -733,6 +884,10 @@ local function layout()
 	s.reset.frame.Name = "Reset"
 	s.purse = Ui.panel(layer, UDim2.fromOffset((view.X - 24 - s.side) * k, 14 * k), UDim2.fromOffset(78 * k, 34 * k), Ui.INK, V2(1, 0), "chip")
 	Ui.sticker(s.purse, "crate_1", UDim2.new(0, 18 * k, 0.5, -3 * k), UDim2.fromOffset(38 * k, 38 * k))
+	meters(view.X - 24 - s.side - 78 - 8, k)
+	local badge = Ui.panel(s.ring[2].frame, UDim2.fromScale(0.5, 1), UDim2.fromOffset(46 * k, 23 * k), Ui.INK, V2(0.5, 0.62), "chip") -- сколько даст ещё одна такая же
+	badge.ZIndex = 4
+	s.again = Ui.text(badge, "", UDim2.new(), UDim2.new(1, 0, 1, -4), 14 * k)
 	s.purseText = Ui.text(s.purse, "", UDim2.fromOffset(34 * k, 0), UDim2.new(1, -40 * k, 1, -5), 19 * k)
 	pick(s.pick)
 	refresh()
@@ -749,7 +904,7 @@ local function around()
 		lo, hi = lo:Min(p), hi:Max(p)
 	end
 	local c, gap = (lo + hi) / 2, r / 2 + 8
-	local x0, x1, y0, y1 = s.left + r / 2 + 4, view.X - r / 2 - 8, r / 2 + 6, view.Y - r / 2 - 8
+	local x0, x1, y0, y1 = s.left + r / 2 + 4, view.X - r / 2 - 8, r / 2 + 60, view.Y - r / 2 - (if s.lesson then 62 else 12) -- сверху плашки, снизу слова обучения
 	local corner = V2(view.X - 112 - r / 2, 80 + s.side * 2.15 + r / 2) -- справа вверху свои кнопки
 	local function fits(p: Vector2): boolean
 		return p.X >= x0 and p.X <= x1 and p.Y >= y0 and p.Y <= y1 and not (p.X > corner.X and p.Y < corner.Y)
@@ -847,7 +1002,7 @@ function Build.press(key: any, p: Vector2, touch: boolean, used: boolean)
 	if not s or s.t < 0.5 then
 		return
 	end
-	s.ghost = nil
+	s.idle = 0
 	local h = s.hand
 	if h and (h.key == key or h.touch and h.key.UserInputState == Enum.UserInputState.End) then -- прошлое касание кончилось, а знака не пришло
 		Build.release(h.key)
@@ -964,7 +1119,11 @@ function Build.release(key: any)
 		if h.item then
 			s.swallow = os.clock()
 			h.item.hold = nil
-			if not h.t or not place(h.id, h.t) then
+			if h.t and place(h.id, h.t) then
+				if s.lesson then
+					s.lesson.moved = true
+				end
+			else
 				YardDecor.toss(h.item)
 				Sound.play("snow_hit", 1.3, 0.4)
 				pick(nil)
@@ -1080,7 +1239,7 @@ function Build.key(code: Enum.KeyCode)
 	if not s or s.t < 0.5 or not act or s.hand and code ~= Enum.KeyCode.R then
 		return
 	end
-	s.ghost = nil
+	s.idle = 0
 	if GuiService.SelectedObject and Controls.device() == "pad" then -- на полке крестик водит сам Roblox
 		if code == Enum.KeyCode.ButtonB then
 			GuiService.SelectedObject = nil
@@ -1092,69 +1251,226 @@ function Build.key(code: Enum.KeyCode)
 end
 
 ---------------------------------------------------------------------------
--- Новичку: рукавица показывает, как вытащить вещь. Пропадает от первого касания
+-- Обучение: выбрал вещь, поставил, нажал галочку, закрыл. Шаг меняет только сам игрок: рукавица тащит вещь с полки, стрелка показывает, на что нажать.
+-- Первый раз само, пока двор не тронут; дальше по кнопке «?». Ушёл раньше, чем поставил вещь: в следующий раз начнётся снова.
 ---------------------------------------------------------------------------
-local function novice(): boolean
-	local now = Decor.pack(list)
-	for _, ready in Decor.START do
-		if now == Decor.pack(ready) then
-			return true
+local function fresh(): boolean
+	return Decor.novice(list, own or {}, true)
+end
+-- «Тренировка +6%»
+local function gain(t: Thing): string
+	local kind = Decor.KIND[Decor.items[t.id].group]
+	return `{L.t("bonus_" .. kind)} +{Decor.gives(t.id, math.max(1, Decor.count(list, t.id)))}%`
+end
+-- Больше само не покажется.
+local function learned()
+	local data = State.data
+	if data and data.settings and not data.settings.build_done then
+		data.settings.build_done = true
+		task.spawn(Hud.ask, "Setting", "build_done", true)
+	end
+end
+local function quiet() -- обучение закончено или пропущено
+	for _, o in { s.mitt, s.lesson.board, s.lesson.skip } :: { any } do
+		o:Destroy()
+	end
+	s.lesson, s.mitt = nil, nil
+end
+function learn()
+	if not s or s.t < 1 then
+		return
+	end
+	if s.lesson then
+		quiet()
+	end
+	s.news = nil
+	pick(nil)
+	s.lesson, s.idle = { t = 0, again = true }, 9
+end
+-- Какой сейчас шаг: видно по самому двору, поэтому «назад» и «убрать» ничего не ломают.
+local function stage(l: any): string
+	if l.empty then
+		l.seen = l.seen or s.pick ~= nil
+		if not l.seen then
+			return "tap"
+		end
+	elseif not s.news then
+		return "take"
+	end
+	return if not s.pick then "exit" elseif l.moved then "tick" else "move"
+end
+-- Что брать и куда ставить. Нет ни ящиков, ни вещей на полке: новичку дарит сервер, остальные учатся на том, что уже стоит.
+local function prepare(l: any): boolean
+	if not own or #queue > 0 then
+		return false
+	end
+	if not l.again and not fresh() then
+		s.lesson = nil
+		return false
+	end
+	for _, id in s.ids do
+		if not l.id and not why(id) then
+			l.id = id
 		end
 	end
-	return #list == 0
+	if not l.id and not l.again and not l.asked then
+		l.asked = true
+		table.insert(queue, { q = { op = "gift" }, L = Decor.pack(list) })
+		pump()
+		return false
+	end
+	l.empty = l.id == nil
+	if l.empty and #list == 0 then
+		s.lesson = nil
+		Hud.toast(L.t("build_box"))
+		return false
+	end
+	l.ready = true
+	return true
 end
-local function ghost(dt: number)
-	local g = s.ghost
-	if not g then
+-- Слова снизу и «Пропустить».
+local function say(l: any, text: string)
+	if l.board and l.text == text then
+		return
+	end
+	if not l.board then
+		local word = L.t("skip")
+		local wide = math.min(130, Ui.wide(word, 17) + 34)
+		l.skip = Ui.button(layer, word, UDim2.fromOffset((s.view.X - 10) * s.k, (s.view.Y - 10) * s.k), UDim2.fromOffset(wide * s.k, 42 * s.k), C.slate, function()
+			learned()
+			quiet()
+			mark({})
+			pick(s.pick)
+		end, { anchor = V2(1, 1), px = Ui.fitpx(word, (wide - 26) * s.k, 17 * s.k, true), pic = "chip" }).frame
+		l.skip.Name, l.wide = "Skip", wide
+		l.board = Ui.panel(layer, UDim2.new(), UDim2.new(), C.yellow, V2(0.5, 1), "chip")
+		l.board.Name, l.size = "Lesson", Ui.scale(l.board)
+		l.word = Ui.text(l.board, "", UDim2.new(), UDim2.new(1, 0, 1, -5), 22 * s.k, { color = Ui.INK })
+	end
+	l.text, l.word.Text = text, text
+	local room = s.view.X - s.left - l.wide - 34
+	local px = Ui.fitpx(text, (room - 34) * s.k, 22 * s.k, true)
+	l.word.TextSize = px
+	l.board.Size = UDim2.fromOffset(Ui.wide(text, px) + 34 * s.k, 46 * s.k)
+	put(l.board, s.left + 8 + room / 2, s.view.Y - 8)
+	l.size.Scale = 0.8
+	Ui.tween(l.size, 0.3, { Scale = 1 })
+end
+local function centreOf(o: GuiObject): Vector2 -- середина кнопки в пикселях
+	local a = o.AnchorPoint
+	return V2(o.Position.X.Offset + o.Size.X.Offset * (0.5 - a.X), o.Position.Y.Offset + o.Size.Y.Offset * (0.5 - a.Y)) / s.k
+end
+local function guide(dt: number)
+	local l = s.lesson
+	if not l then
+		return
+	end
+	l.t += dt
+	s.idle += dt
+	if l.t < 0.6 or not l.ready and not prepare(l) then
+		return
+	end
+	local now = stage(l)
+	if now ~= l.now then
+		if now ~= "take" and now ~= "tap" and not l.again then
+			learned()
+		end
+		if now == "take" or now == "tap" then
+			l.moved = false
+		end
+		if now == "take" and Controls.device() == "pad" then
+			GuiService.SelectedObject = s.cards[l.id].b.frame
+		end
+		l.now, l.t = now, 0.6
 		if s.mitt then
 			s.mitt:Destroy()
 			s.mitt = nil
-			if not s.hand and not s.pick then
+		end
+		l.to = nil
+	end
+	local thing = if s.pick then list[s.pick] else nil
+	say(l, if now == "tick" then L.t("bl_tick", gain(thing :: Thing)) else L.t("bl_" .. now))
+	-- Рукавица и стрелка. Пока игрок сам водит пальцем, её нет.
+	local t = l.t - 0.6
+	if s.hand or s.idle < 0.7 then
+		if s.mitt then
+			s.mitt.Visible = false
+		end
+		l.t = 0.6
+		if l.lit then
+			l.lit = false
+			if not s.pick and not s.hand then
 				mark({})
 			end
 		end
 		return
 	end
-	g.t += dt
-	if g.t < 0.6 or not own then
-		return
-	end
+	local haul = now == "take" and Controls.device() ~= "pad"
 	if not s.mitt then
-		for _, id in s.ids do
-			if not g.id and s.cards[id] and not why(id) then
-				g.id = id
-			end
-		end
-		if not g.id then
-			s.ghost = nil
-			return
-		end
 		s.mitt = Ui.box(layer, UDim2.new(), UDim2.fromOffset(90 * s.k, 90 * s.k), V2(0.5, 0.5))
 		s.mitt.Name, s.mitt.ZIndex = "Mitt", 9
-		g.pic = picture(s.mitt, g.id, UDim2.fromScale(0.36, 0.3), 74 * s.k)
-		g.mitt = Ui.sticker(s.mitt, "snow_mitt", UDim2.fromScale(0.6, 0.66), UDim2.fromScale(0.9, 0.9))
-		g.mitt.ZIndex, g.size = 3, Ui.scale(s.mitt)
-		local m = middle()
-		g.to = Decor.near(list, Decor.snap(g.id, 1, m.X, m.Z))
+		if haul then
+			l.pic = picture(s.mitt, l.id, UDim2.fromScale(0.36, 0.3), 74 * s.k)
+			l.mitt = Ui.sticker(s.mitt, "snow_mitt", UDim2.fromScale(0.6, 0.66), UDim2.fromScale(0.9, 0.9))
+			l.mitt.ZIndex, l.grip = 3, Ui.scale(s.mitt)
+		else
+			for i = 0, 8 do -- стрелка с чернильным кантом
+				local a = i * math.pi / 4
+				local o = if i == 8 then V2() else V2(math.cos(a), math.sin(a)) * 4 * s.k
+				Ui.pic(s.mitt, "arrow", UDim2.new(0.5, o.X, 0.5, o.Y), UDim2.fromOffset(60 * s.k, 60 * s.k), if i == 8 then C.yellow else Ui.INK, V2(0.5, 0.5)).ZIndex = if i == 8 then 2 else 1
+			end
+		end
 	end
-	if not g.to then
-		s.ghost = nil
+	s.mitt.Visible = true
+	if haul then
+		if not l.to then
+			local m = middle()
+			l.to = Decor.near(list, Decor.snap(l.id, 1, m.X, m.Z))
+			l.to = l.to or { id = l.id, cx = 8, cz = 12, r = 0 }
+		end
+		-- 0,4 с подошла, 0,2 сжала, 1,1 везёт по дуге, 0,3 отпустила, 0,5 пауза.
+		t %= 2.5
+		local from, to = centreOf(s.cards[l.id].b.frame) - V2(0, s.shelf.CanvasPosition.Y / s.k), spot(Decor.at(l.to).Position)
+		local e = math.clamp((t - 0.6) / 1.1, 0, 1)
+		e = e * e * (3 - 2 * e)
+		local p = from:Lerp(to, e) - V2(0, math.sin(e * math.pi) * 46)
+		put(s.mitt, p.X + math.max(0, 0.4 - t) * 60, p.Y + math.max(0, 0.4 - t) * 90)
+		local shut = math.clamp((t - 0.4) / 0.2, 0, 1) - math.clamp((t - 1.7) / 0.15, 0, 1)
+		l.grip.Scale = 1.1 - 0.16 * shut
+		l.mitt.ImageTransparency = 0.15 + 0.85 * (math.clamp(1 - t / 0.25, 0, 1) + math.clamp((t - 1.9) / 0.2, 0, 1))
+		l.pic.Visible = t > 0.45 and t < 1.75
+		local lit = t > 0.9 and t < 2 and not s.pick
+		if lit ~= l.lit then
+			l.lit = lit
+			if not s.pick then
+				mark(if lit then { { t = l.to, color = GREEN } } else {})
+			end
+		end
 		return
 	end
-	-- 0,4 с подошла, 0,2 сжала, 1,1 везёт по дуге, 0,3 отпустила, 0,5 пауза.
-	local t = (g.t - 0.6) % 2.5
-	local frame = s.cards[g.id].b.frame.Position
-	local from = V2(frame.X.Offset, frame.Y.Offset) / s.k + V2(0.5, 0.5) * s.card
-	local to = spot(Decor.at(g.to).Position)
-	local e = math.clamp((t - 0.6) / 1.1, 0, 1)
-	e = e * e * (3 - 2 * e)
-	local p = from:Lerp(to, e) - V2(0, math.sin(e * math.pi) * 46)
-	put(s.mitt, p.X + math.max(0, 0.4 - t) * 60, p.Y + math.max(0, 0.4 - t) * 90)
-	local shut = math.clamp((t - 0.4) / 0.2, 0, 1) - math.clamp((t - 1.7) / 0.15, 0, 1)
-	g.size.Scale = 1.1 - 0.16 * shut
-	g.mitt.ImageTransparency = 0.15 + 0.85 * (math.clamp(1 - t / 0.25, 0, 1) + math.clamp((t - 1.9) / 0.2, 0, 1))
-	g.pic.Visible = t > 0.45 and t < 1.75
-	mark(if t > 0.9 and t < 2 then { { t = g.to, color = GREEN } } else {})
+	local to: Vector2, turn, gap = nil :: any, -45, s.round * 0.3 -- стрелка снизу слева, чтобы не закрыть кнопку
+	if now == "take" then
+		to, turn, gap = centreOf(s.cards[l.id].b.frame) - V2(0, s.shelf.CanvasPosition.Y / s.k), 180, s.card * 0.4
+	elseif now == "tap" then
+		to = spot(Decor.at(list[1]).Position)
+	elseif now == "move" then
+		if not l.to then -- в сторону от вещи, туда, где видно
+			local q: Thing = thing :: Thing
+			local p = Decor.at(q).Position
+			l.to = Decor.near(list, Decor.snap(q.id, q.r, p.X + (if p.X > 0 then -14 else 14), p.Z + 14), s.pick) or q
+			mark({ { t = q, color = GREEN }, { t = l.to, color = C.yellow } })
+		end
+		to, gap = spot(Decor.at(l.to).Position), 0
+	else
+		to = centreOf(if now == "tick" then s.ring[4].frame else s.close.frame)
+	end
+	-- Тычет в цель: разгон, короткий удар, отскок.
+	local u = t % 0.9 / 0.9
+	local back = if u < 0.35 then 1 - (u / 0.35) ^ 2 else math.sin((u - 0.35) / 0.65 * math.pi / 2)
+	local way = math.rad(turn)
+	local at = to - V2(math.cos(way), math.sin(way)) * (gap + 32 + 13 * back)
+	put(s.mitt, at.X, at.Y)
+	s.mitt.Rotation = turn
 end
 
 ---------------------------------------------------------------------------
@@ -1202,7 +1518,7 @@ function Build.open()
 	folder.Name, folder.Parent = "Build", Rig.root
 	s = {
 		base = base, t = 0, from = cam.CFrame, fov = cam.FieldOfView, back = nil, zoomed = math.clamp((cam.CFrame.Position - cam.Focus.Position).Magnitude, 8, 20),
-		zoom = 1, fz = 49, fx = 0, char = Env.player.Character, folder = folder, lines = {}, cells = {}, pads = {}, laid = {}, shut = false, rocking = {}, home = Yards.home(Env.player:GetAttribute("Home") :: string?),
+		zoom = 1, fz = 49, fx = 0, char = Env.player.Character, folder = folder, lines = {}, cells = {}, pads = {}, laid = {}, shut = false, rocking = {}, flights = {}, meter = {}, goal = Decor.bonus(list), now = Decor.bonus(list), idle = 9, home = Yards.home(Env.player:GetAttribute("Home") :: string?),
 		steps = {}, turns = {}, way = 1, swallow = 0, start = Decor.pack(list), ids = {}, wide = Env.view().X >= Env.view().Y,
 	}
 	for i = 1, Decor.W + Decor.L + 2 do
@@ -1211,7 +1527,8 @@ function Build.open()
 	end
 	grid(0)
 	s.ids = sorted()
-	s.ghost = if novice() then { t = 0 } else nil
+	local data = State.data
+	s.lesson = if data and data.settings and not data.settings.build_done and fresh() then { t = 0 } else nil
 	layer.Visible = true
 	layout()
 	Hud.show(false)
@@ -1228,6 +1545,7 @@ function Build.open()
 				rev, own, box = r.data.rev, r.data.own, r.data.box
 				if #s.steps == 0 and r.data.L ~= Decor.pack(list) then
 					list, s.start = Decor.unpack(r.data.L), r.data.L
+					s.now = Decor.bonus(list)
 					show()
 				end
 				if #s.steps == 0 and not s.hand then -- что лежит на полке, стало известно только теперь
@@ -1286,11 +1604,14 @@ function Build.close()
 	if not s then
 		return
 	end
-	local news, base, from, zoomed, look = s.news, s.base, s.cam, s.zoomed, s.from.LookVector
+	local news, base, from, zoomed, look, taught = s.news, s.base, s.cam, s.zoomed, s.from.LookVector, s.lesson ~= nil
 	restore()
 	out = { t = 0, from = from, zoom = zoomed, look = look, at = if news then (base * Decor.at(news)).Position + V3(0, Decor.items[news.id].h * 0.35, 0) else nil }
 	if news and Build.come then
 		Build.come(news)
+	end
+	if news and taught then -- последнее слово обучения уже в лагере, пока зверь бежит к вещи
+		Hud.toast(L.t("bl_end", gain(news)))
 	end
 end
 local function descend(dt: number)
@@ -1359,7 +1680,9 @@ function Build.update(dt: number)
 		s.drawn = math.clamp(s.t * 1.6 - 0.6, 0, 1)
 		grid(s.drawn)
 	end
-	ghost(dt)
+	fly(dt)
+	count(dt)
+	guide(dt)
 	if s.survey then
 		Kit.slice(s.survey, os.clock() + SLICE)
 		if s.survey and coroutine.status(s.survey) == "dead" then

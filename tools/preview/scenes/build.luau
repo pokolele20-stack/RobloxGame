@@ -1,15 +1,17 @@
+-- build:phone:teach[:ru|:en[:t1t2]]: обучение новичка по шагам и карточки с бонусом. Разом все шаги не влезают в ответ облака, поэтому по частям: t1, t2t3, t4t5.
 -- Стройка во дворе, настоящий код Build и YardDecor. build:phone, build:se, build:pc; второе слово оставляет один кадр (camp rise hand tap drop drag full close). build:phone:tight: площадка для зверя, три случая.
 local arg = string.split("--ARG", ":")
 local size, only = arg[1], arg[2]
 local Plots, Decor, Yards, Build, Things = require(Shared.Plots), require(Shared.Decor), mod("Yard"), mod("Build"), mod("YardDecor")
 env.view = if size == "phone" then Vector2.new(844, 390) elseif size == "se" then Vector2.new(667, 375) else Vector2.new(1280, 720)
-mod("L10n").ru = size ~= "pc"
+mod("L10n").ru = if arg[3] then arg[3] == "ru" else size ~= "pc"
 if size ~= "pc" then mod("Controls").device = function() return "touch" end end
 local pets, crew = team({ "storm_wolf:normal:300", "sun_lion:normal:600", "frost_jerboa:normal:90" })
 State.set(state({ speed = 90000, coins = 5300, best = 12000, pets = pets, team = crew, hatched = 9, runs = 20, settings = { g_done = true } }))
 me.FindFirstChild = function() end
 me.attrs.Plot, me.attrs.Home, me.attrs.Running = 1, "storm_wolf:normal:30,sun_lion:normal:60,frost_jerboa:normal:9", false
 me.attrs.Decor, me.attrs.Box = Decor.pack(Decor.START[3]), 14
+if only == "teach" then me.attrs.Home, me.attrs.Decor, me.attrs.Box = "frost_jerboa:normal:9,storm_wolf:normal:5", Decor.pack(Decor.START[1]), 0 end
 if only == "tight" then -- крупные жильцы и двор, где есть все три случая: просторно, тесно, закрыл соседа
 	me.attrs.Home = "sun_lion:normal:60,frost_mammoth:normal:9"
 	local own = {}
@@ -17,12 +19,14 @@ if only == "tight" then -- крупные жильцы и двор, где ес�
 	me.attrs.Decor = Decor.pack(own)
 end
 -- Ответчик на договоре Yard.Edit: считает так же, как экран.
-local have, list, rev, box = {}, Decor.unpack(me.attrs.Decor), 0, 14
+local have, list, rev, box = {}, Decor.unpack(me.attrs.Decor), 0, me.attrs.Box
 for _, t in list do have[t.id] = (have[t.id] or 0) + 1 end
-have.fence, have.ball = if only == "tight" then nil else 4, 1
+if only ~= "teach" then have.fence, have.ball = if only == "tight" then nil else 4, 1 end
+answers.Setting = function() return { ok = true } end
 answers["Yard.Edit"] = function(q)
 	if q.rev == rev then
 		if q.op == "load" then list = Decor.unpack(q.L) elseif q.op == "take" then table.remove(list, q.i) elseif q.op == "move" then list[q.i] = { id = list[q.i].id, cx = q.cx, cz = q.cz, r = q.r }
+		elseif q.op == "gift" then have.box = (have.box or 0) + 1
 		else if q.op == "buy" then have[q.id] = (have[q.id] or 0) + 1 box -= Decor.items[q.id].cost end table.insert(list, { id = q.id, cx = q.cx, cz = q.cz, r = q.r }) end
 		rev += 1
 	end
@@ -40,7 +44,7 @@ WS.CurrentCamera.CFrame = CFrame.lookAt((base * CFrame.new(4, 11, 6)).Position, 
 WS.CurrentCamera.Focus = root.CFrame
 step(120)
 local plain = shot
-shot = function(name) if not only or only == name then drawSigns() plain(`build_{size}_{name}`) end end
+shot = function(name) if (not only or only == name) and (not arg[4] or string.find(arg[4], string.sub(name, 1, 2), 1, true)) then drawSigns() plain(`build_{size}_{name}{if arg[3] then "_" .. arg[3] else ""}`) end end
 Hud.friends()
 shot("camp")
 if only == "hud" then -- кнопка рядом с кнопкой друга и ящик в итоге заезда
@@ -50,6 +54,28 @@ if only == "hud" then -- кнопка рядом с кнопкой друга и
 	return done()
 end
 Build.open()
+if only == "teach" then
+	only = nil
+	local function named(name) for _, o in gui.Build:GetDescendants() do if o.Name == name then return o end end end
+	local function tap(name) -- кнопка под пальцем: в проверке нет Roblox, который бы её нажал
+		Build.press("f", Vector2.new(env.view.X - 5, env.view.Y - 5), false, true) step(1) Build.release("f")
+		if name == "check" then Build.key(Enum.KeyCode.E) else Build.close() end
+	end
+	step(60) shot("t1_a") step(18) shot("t1_b") step(20) shot("t1_c")
+	if string.find(arg[4] or "", "t9", 1, true) then Build.key(Enum.KeyCode.R) for _, o in gui.Build:GetDescendants() do if o.Name == "box" then Build.press("f", Vector2.new(48, 100), false, false) Build.release("f") end end end
+	local card = named("box")
+	local at = card.Position
+	local k = env.view.X / (gui.Build:FindFirstChildWhichIsA("Frame").AbsoluteSize.X * (env.view.Y / 720)) -- карточка в пикселях
+	local z = named("Shelf").Size.Y.Offset / env.view.Y
+	local from = Vector2.new(at.X.Offset + card.Size.X.Offset / 2, at.Y.Offset + card.Size.Y.Offset / 2) / z
+	Build.press("f", from, true, false) Build.drag("f", from + Vector2.new(60, 4)) step(4)
+	local to = Vector2.new(env.view.X * 0.6, env.view.Y * 0.62)
+	Build.drag("f", from:Lerp(to, 0.6)) step(4) Build.drag("f", to) step(10) shot("t2_drag")
+	Build.release("f") step(20) shot("t3_plus") step(16) shot("t3_fly") step(40) shot("t3_tick")
+	tap("check") step(36) shot("t4_exit")
+	tap("cross") step(12) shot("t5_fall") step(34) shot("t5_end")
+	return done()
+end
 step(10) shot("rise")
 step(52) shot("hand") step(18)
 if only == "strip" then -- падение и уборка подряд
