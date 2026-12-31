@@ -283,13 +283,21 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 	local side = get("look") + clamp(spin[1] * 0.16, -0.5, 0.5)
 	local neck = get("neck") - 0.35 * (bx - b.tilt)
 	b.neck = b.chest
+	local spare = 0 -- шеи нет: её наклон и поворот берёт голова
 	if b.index.Neck then
 		local turned = A(0, 0.42 * side + clamp(spin[2] * 0.03, -0.1, 0.1), 0) * A(neck, 0, 0)
 		nodes[b.index.Neck].rot = turned
 		b.neck = b.chest * CF(b.homes.Neck - b.homes.Chest) * turned
 	end
+	if not b.index.Neck then
+		spare, neck = neck, 0
+	end
 	if b.index.Head then
-		nodes[b.index.Head].rot = A(0, 0.58 * side, 0) * A(get("nose") - 0.85 * (bx + neck - b.tilt * 0.6), 0, get("tilt") - roll * 0.6)
+		local turned = A(0, 0.58 * side, 0) * A(get("nose") + spare - 0.85 * (bx + neck - b.tilt * 0.6), 0, get("tilt") - roll * 0.6)
+		nodes[b.index.Head].rot = turned
+		if not b.index.Neck then
+			b.neck = b.chest * CF(b.homes.Head - b.homes.Chest) * turned
+		end
 	end
 	if b.index.Jaw then
 		nodes[b.index.Jaw].rot = A(-get("jaw"), 0, 0)
@@ -533,10 +541,16 @@ function Kit.touch(b: Body, hip: Vector3, turn: CFrame, low: number, half: numbe
 	end
 	return if best > -9 then best - 0.05 else 0
 end
+-- Кость сейчас, относительно земли под зверем: за хобот, рог или крыло берётся и на них встаёт седок.
+function Kit.bone(b: Body, name: string): CFrame
+	local node = b.rig.nodes[b.index[name]]
+	local up = if node.parent then b.rig.nodes[node.parent] else nil
+	return (if up then Kit.bone(b, up.name) * CF(node.home - up.home) else b.body * CF(node.home)) * node.rot
+end
 function Kit.grip(b: Body, side: number): Vector3
 	local list = b.look.grip
 	local g = list[1]:Lerp(list[2] or list[1], b.own.short or 0) * b.s
-	return if b.look.reins then b.neck * (V3(g.X * side, g.Y, g.Z) - b.homes.Neck) else b.chest * (V3(g.X * side, g.Y, g.Z) - b.homes.Chest)
+	return if b.look.reins then b.neck * (V3(g.X * side, g.Y, g.Z) - (b.homes.Neck or b.homes.Head)) else b.chest * (V3(g.X * side, g.Y, g.Z) - b.homes.Chest)
 end
 
 return Kit

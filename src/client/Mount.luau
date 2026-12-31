@@ -46,7 +46,7 @@ local CHUNK: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex
 export type One = {
 	player: Player, char: Model, root: BasePart, hum: Humanoid, doll: Stance.Doll, joints: { any }, text: string?, mark: Marks.Mark?, look: any, body: Kit.Body, phase: string, t: number, w: number,
 	at: CFrame, from: CFrame, start: CFrame, goal: CFrame, shown: CFrame, side: number, up: number, vy: number, wasY: number, high: number, air: number, leap: number, landed: number, v0: number,
-	lean: Vector3, leanV: Vector3, gaze: number, calm: number, trick: number?, tired: number, gesture: { name: string, t: number, side: number }?, next: number, seed: number, foot0: { Vector3 }, skip: number, hits: { [string]: boolean }, gap: number, late: number, owed: number, seen: boolean, low: number, deep: number, crouch: number, tuck: number, drag: Vector3, dragV: Vector3, rush: number, tip: number, force: number, odd: number, phase0: number, spot: CFrame, legs: { boolean }, step: number, mound: BasePart?, kept: { CFrame }, want: number, hands: { number }, -- hands: насколько рука держится, для замера
+	lean: Vector3, leanV: Vector3, gaze: number, calm: number, trick: number?, tired: number, gesture: { name: string, t: number, side: number }?, next: number, seed: number, foot0: { Vector3 }, skip: number, hits: { [string]: boolean }, gap: number, late: number, owed: number, seen: boolean, low: number, deep: number, crouch: number, tuck: number, drag: Vector3, dragV: Vector3, rush: number, tip: number, rear: number, force: number, odd: number, phase0: number, spot: CFrame, legs: { boolean }, step: number, mound: BasePart?, kept: { CFrame }, want: number, hands: { number }, -- hands: насколько рука держится, для замера
 }
 local all: { [Player]: One } = {}
 Mount.all = all
@@ -130,7 +130,10 @@ local function beast(m: Marks.Mark): Kit.Body
 	body.onFoot = function(name: string, at: Vector3, yaw: number, power: number)
 		local fast = body.info.speed / look.run
 		Land.foot(CF(at) * A(0, yaw, 0) * CF(0, 0, -0.5), "mount", look.height * (look.print or 1))
-		if fast > 0.45 and (string.sub(name, 4, 4) == "B" or power > 0.65) then
+		if look.heavy then -- снег подскакивает от каждого шага
+			puff(at + V3(0, 0.2, 0), look.heavy * (0.35 + 0.5 * fast))
+			hear(at, "land", 0.6, 0.12 + 0.3 * fast)
+		elseif fast > 0.45 and (string.sub(name, 4, 4) == "B" or power > 0.65) then
 			puff(at + V3(0, 0.2, 0), 0.25 + 0.5 * fast * power)
 		end
 		hear(at, "step", clamp(1.3 - look.height * 0.045, 0.6, 1.2), 0.16 + 0.4 * power * fast)
@@ -160,7 +163,8 @@ local function hold(one: One, still: boolean) -- still: стоит, пока с�
 	end
 	local h = held :: any
 	one.hum.AutoRotate = false
-	one.hum.JumpPower, one.hum.JumpHeight = if still then 0 else h.jump, if still then 0 else h.high
+	local k = if still then 0 else one.look.jump or 1 -- во сколько раз выше или ниже, чем прыгает сам
+	one.hum.JumpPower, one.hum.JumpHeight = h.jump * k ^ 0.5, h.high * k
 end
 local function release()
 	local h = held
@@ -205,7 +209,7 @@ local function meet(player: Player, char: Model, text: string, m: Marks.Mark): O
 	local one: One = {
 		player = player, char = char, root = d.root, hum = hum, doll = Stance.doll(d), joints = joints, text = text, mark = m, look = body.look, body = body, phase = if late then "ride" else "come", t = 0, w = if late then 1 else 0,
 		at = CFrame.identity, from = CFrame.identity, start = CFrame.identity, goal = CFrame.identity, shown = CFrame.identity, side = -1, up = 0, vy = 0, wasY = d.root.Position.Y, high = 0, air = 0, leap = 0, landed = 9, v0 = 0,
-		lean = Vector3.zero, leanV = Vector3.zero, gaze = 0, calm = 0, trick = nil, tired = 4, gesture = nil, next = 2, seed = math.random() * 40, foot0 = {}, skip = 0, hits = {}, gap = 1, late = 0, owed = 0, seen = true, low = low, deep = deep, crouch = 0, tuck = 0, drag = Vector3.zero, dragV = Vector3.zero, rush = 0, tip = 0, force = 1, odd = 1, phase0 = 0, spot = CFrame.identity, legs = legs, step = 0, mound = nil, kept = {}, want = 0, hands = { 0, 0 },
+		lean = Vector3.zero, leanV = Vector3.zero, gaze = 0, calm = 0, trick = nil, tired = 4, gesture = nil, next = 2, seed = math.random() * 40, foot0 = {}, skip = 0, hits = {}, gap = 1, late = 0, owed = 0, seen = true, low = low, deep = deep, crouch = 0, tuck = 0, drag = Vector3.zero, dragV = Vector3.zero, rush = 0, tip = 0, rear = 0, force = 1, odd = 1, phase0 = 0, spot = CFrame.identity, legs = legs, step = 0, mound = nil, kept = {}, want = 0, hands = { 0, 0 },
 	}
 	local floor = floorOf(one)
 	one.at, one.start, one.goal, one.shown, one.spot = floor, floor, floor, floor, floor
@@ -215,7 +219,7 @@ local function meet(player: Player, char: Model, text: string, m: Marks.Mark): O
 			one.start = CF(from.X, floor.Y, from.Z) * from.Rotation
 			one.gap = clamp((one.start.Position - floor.Position).Magnitude / 17, 1.15, 1.7)
 		else -- вызван из окна: справа впереди вспухает сугроб, и зверь выпрыгивает из него
-			one.start = floor * CF(12.5, 0, -6.5) * A(0, pi / 2, 0)
+			one.start = floor * (body.look.from or CF(12.5, 0, -6.5) * A(0, pi / 2, 0))
 			one.hits.dig = true
 			one.gap = DIG + LEAP + 0.68
 		end
@@ -397,7 +401,7 @@ local function rider(one: One, dt: number)
 			if j < 1 then
 				b.own.leap = clamp(0.12 + 0.88 * j, 0, 1)
 				want = "air"
-				base *= CF(0, -11 * (1 - ease((j + 0.1) / 0.42)) + 3 * max(0, sin(pi * clamp((j - 0.1) / 0.9, 0, 1))), 0)
+				base *= CF(0, -1.35 * one.look.height * (1 - ease((j + 0.1) / 0.42)) + 3 * (one.look.hop or 1) * max(0, sin(pi * clamp((j - 0.1) / 0.9, 0, 1))), 0)
 			elseif not one.hits.down then
 				one.hits.down = true
 				b.phase = one.look.touch or 0.43
@@ -429,7 +433,7 @@ local function rider(one: One, dt: number)
 			spec = Stance.flip(spec)
 		end
 		if how.reach > 0 then
-			local hand = { at = Kit.grip(b, one.side), n = V3(0.45 * one.side, 0.85, 0.1), w = 0.92 * how.reach }
+			local hand = { at = how.at or Kit.grip(b, one.side), n = V3(0.45 * one.side, 0.85, 0.1), w = 0.92 * how.reach }
 			o[if one.side < 0 then "lh" else "rh"] = hand
 		end
 		grab = base
@@ -465,8 +469,8 @@ local function rider(one: One, dt: number)
 	elseif one.phase == "ride" then
 		local base = flying(one, dt, floor)
 		one.at = base
-		local i = b.info
-		one.calm = if i.speed > 1 or abs(b.turn) > 0.4 or one.air > 0 then 0 else one.calm + dt
+		local i, look = b.info, one.look
+		one.calm = if i.speed > 1 or abs(b.turn) > 0.4 or one.air > 0 or one.rear > 0 then 0 else one.calm + dt
 		one.tired += dt
 		b.own.leap = one.leap
 		if one.trick then
@@ -482,7 +486,24 @@ local function rider(one: One, dt: number)
 			one.hits.cry = true
 			Sound.voice(b.rig.id, one.look.trick.event, base.Position, 1)
 		end
-		local want = if one.air > 0 then "air" elseif one.landed < 0.24 and i.speed < 6 then "land" elseif one.trick then "trick" else nil
+		-- Тяжёлый на месте не прыгает, а встаёт на дыбы и бьёт передними.
+		if look.rear and (one.rear > 0 or one.air > 0 and i.speed < 6) then
+			local was = one.rear
+			one.rear += dt / look.rear * (if i.speed > 6 then 2 else 1)
+			if was < 0.8 and one.rear >= 0.8 then
+				local at = base * V3(0, 0, -2.2 * b.s)
+				Kit.hit(b, 10 * b.s)
+				for _, x in { -1.6, 0, 1.6 } do
+					puff((base * CF(x * b.s, 0.2, -2.2 * b.s)).Position, 1.5)
+				end
+				hear(at, "land", 0.6, 1)
+			end
+			if one.rear >= 1 and one.air <= 0 then
+				one.rear = 0
+			end
+			b.own.rear = min(one.rear, 1)
+		end
+		local want = if one.air > 0 or one.rear > 0 then "air" elseif one.landed < 0.24 and i.speed < 6 then "land" elseif one.trick then "trick" else nil
 		Kit.move(b, dt, base, want, if want == "air" then 0.08 elseif want == "trick" then 0.4 elseif one.landed < 0.3 then 0.13 else 0.24, one.vy, one.up)
 		Saddle.feel(one, dt)
 		spec = Saddle.sit(one)
@@ -690,7 +711,7 @@ local function drive(dt: number)
 			one.want = first
 			for _, turn in { 0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, pi } do
 				local at = CF(root.Position - V3(0, 1, 0)) * A(0, first + turn, 0)
-				if not blocked(at.Position, at.LookVector * (look.wide * 2 + 3 + STEP)) and not blocked((at * CF(0, 0, -3)).Position, at.RightVector * 6) and not blocked((at * CF(0, 0, -3)).Position, at.RightVector * -6) then
+				if not blocked(at.Position, at.LookVector * ((look.room or look.wide * 2 + 3) + STEP)) and not blocked((at * CF(0, 0, -3)).Position, at.RightVector * 6) and not blocked((at * CF(0, 0, -3)).Position, at.RightVector * -6) then
 					one.want = first + turn
 					break
 				end

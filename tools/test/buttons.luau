@@ -5223,7 +5223,7 @@ local ok, err = pcall(function()
 		data.Settings.g_done = true
 		sync()
 		late_()
-	elseif HALF == 20 then
+	elseif HALF == 21 then
 		mount_()
 	elseif HALF == 15 then
 		data.Settings.g_done = true

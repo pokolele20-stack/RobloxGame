@@ -32,7 +32,7 @@ function Saddle.sit(one: any): Stance.Spec
 	local fast = clamp(i.speed / one.look.run, 0, 1.1)
 	local air = one.air > 0
 	local rush = one.rush
-	local pitch = 0.05 + 0.42 * ease(fast) + 0.3 * rush -- пригибается к холке, на разгоне почти ложится на шею
+	local pitch = 0.05 + (0.42 * ease(fast) + 0.3 * rush) * (one.look.bow or 1) -- пригибается к холке, на разгоне почти ложится на шею
 	local lean, drag = one.lean, one.drag
 	-- В прыжке привстаёт на толчке, наверху висит над седлом, на земле садится глубоко.
 	local toss = if air then 0.16 * hill(one.leap, 0, 0.12, 0.2, 0.4) + 0.26 * hill(one.leap, 0.24, 0.46, 0.72, 1) else 0.1 * hill(one.landed, 0.1, 0.2, 0.2, 0.36)
@@ -113,6 +113,9 @@ function Saddle.shift(doll: Stance.Doll, rel: CFrame)
 	end
 	local k = doll.k
 	local _, yaw = rel:ToEulerAnglesYXZ()
+	if yaw < -3 then -- лицом к лицу: всегда плюс пи, иначе между позами он крутанётся
+		yaw += 2 * pi
+	end
 	local function put(v: Vector3, side: number): Vector3
 		local p = rel * (V3(v.X * side, v.Y, v.Z) * k) / k
 		return V3(p.X * side, p.Y, p.Z)
