@@ -852,7 +852,7 @@ E.prism_ceratops = { time = 5, hero = { turn = 0.4, high = 0.08, look = 0.56, se
 			p.TextureID = ""
 		end
 		p.Color, p.Material, p.CastShadow = c(hue), Enum.Material.SmoothPlastic, false
-		arcs[i] = { p = p, r = h * (0.92 + 0.076 * i), from = fall + 0.03 + 0.055 * i, k = 0 }
+		arcs[i] = { p = p, r = h * (0.92 + 0.076 * i), from = fall + 0.03 + 0.018 * i, k = 0 }
 	end
 	e:cue(fall, function()
 		e:flash(c("FFD21F"))
@@ -873,7 +873,11 @@ E.prism_ceratops = { time = 5, hero = { turn = 0.4, high = 0.08, look = 0.56, se
 		relic.shut = 1 - ramp(t, UP + 0.1, UP + 0.12) + hump(t, 2.9, 3.3, fall - 0.06, fall + 0.02)
 		relic.rattle = 1.1 * hump(t, HIT, HIT + 0.03, HIT + 0.2, 2.5)
 		relic.flare = hump(t, fall + 0.1, fall + 0.3, 4.8, 5.4)
-		dome.veil = if t > 1.98 and t < 2.62 then 1 else 0 -- крупный план снят изнутри: цветные доли между камерой и мордой мутили бы воротник
+		local close = t > 1.98 and t < 2.62
+		if t < fall then
+			e.world.want = if close then 0.75 else 0.36
+		end
+		dome.veil = if close then 1 else 0 -- крупный план снят изнутри: цветные доли между камерой и мордой мутили бы воротник
 		dome:update(dt, left, side, relic:crown())
 		-- Глыба падает всё быстрее и крутится, на стенке её больше нет.
 		local u = (t - 0.7) / (HIT - 0.7)

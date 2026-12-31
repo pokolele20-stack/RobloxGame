@@ -410,7 +410,7 @@ ACTS.reign = {
 		end
 		local site = CF(self.back * 5 * self.q) * A(0, yaw(self.back), 0)
 		for i, p in self.bow do -- дуги растут от земли, малая первой
-			local on = spring((t - down - 0.03 - 0.05 * i) / 0.34) * (1 - smooth((t - 2.3 - 0.04 * i) / 0.3))
+			local on = spring((t - down - 0.03 - 0.015 * i) / 0.34) * (1 - smooth((t - 2.3 - 0.015 * i) / 0.3))
 			if on > 0.03 then
 				local r = TALL * (0.74 + 0.062 * i) * self.q * on
 				p.Size = V3(r * 2, r, 1.2 * self.q)
@@ -546,7 +546,13 @@ function Stage.new(parent: Instance, pos: UDim2, size: UDim2, pack: Packs.Pack, 
 			self:burst(at.Position, math.ceil(n / 3), b.speed * 0.45)
 		end,
 	})
+	if self.relic and o.still then
+		self.relic.nod = 1
+	end
 	for _ = 1, 24 do
+		if o.still and self.relic then
+			self.relic:before(1 / 30, 0) -- картинка в магазине сразу в позе: воротник уже раскрыт
+		end
 		Animator.step(rig, 1 / 30, CF(0, -0.45, 0), if o.still then "idle" else "run", 40)
 	end
 	self.enter = not o.still
@@ -659,8 +665,9 @@ function Stage.update(self: any, dt: number)
 		end
 	elseif self.still then
 		-- Картинка в магазине: раз в несколько секунд красуется.
-		if self.pack.pet == "prism_ceratops" then -- воротник к зрителю: радость задрала бы голову, и веер был бы виден с ребра
+		if self.relic and self.pack.pet == "prism_ceratops" then -- воротник к зрителю: радость задрала бы голову, и веер был бы виден с ребра
 			self.relic.flare = hill(t % 6, 0, 0.3, 1.3, 1.8)
+			at *= A(0, 0.2, 0)
 		else
 			mood = if t % 6 < 1.7 then "joy" else "idle"
 		end

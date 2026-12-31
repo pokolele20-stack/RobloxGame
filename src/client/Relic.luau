@@ -461,7 +461,7 @@ function Prism.before(self: any, dt: number, v: number)
 		local a = lie * (1 - open) + 0.3 * wind * (1 - late)
 			+ 0.035 * (1 - 0.5 * open) * sin(t * 2.1 - late * 2.2) -- дышит
 			+ 0.05 * (self.flare or 0) * sin(t * 9 - late * 4) - 0.14 * (self.flare or 0)
-			+ 0.07 * shake * sin(t * 47 + late * 9 + s)
+			+ 0.07 * shake * sin(t * 47 + late * 9 + s) - 0.12 * (self.nod or 0)
 			+ (if self.stage then 0 else 0.02 * clamp(v / 100, 0, 1) * sin(t * 15 - late * 5)) -- ветер треплет края
 		-- Поворот вокруг касательной к воротнику, разложенный на углы позы.
 		local ax, ay = cos(phi), -sin(phi) * s
@@ -470,8 +470,9 @@ function Prism.before(self: any, dt: number, v: number)
 	end
 	-- Голова: клюнула на замахе, вскинулась на раскрытии и упрямо опущена, пока держит.
 	local brace = clamp(up, 0, 1) * (if self.stage then 0 else 1)
-	e.Neck = { -0.3 * wind + 0.34 * toss - 0.06 * brace, 0, 0 }
-	e.Head = { -0.34 * wind + 0.42 * toss + 0.1 * brace, 0.02 * shake * sin(t * 40), 0 }
+	local nod = self.nod or 0 -- картинка в магазине: голова опущена, веер смотрит на игрока
+	e.Neck = { -0.3 * wind + 0.34 * toss - 0.06 * brace - 0.2 * nod, 0, 0 }
+	e.Head = { -0.34 * wind + 0.42 * toss + 0.1 * brace - 0.14 * nod, 0.12 * nod + 0.02 * shake * sin(t * 40), 0 }
 	e.Jaw = { -0.4 * (if go then hill(go, 0.13, 0.22, 0.45, 0.7) else 0), 0, 0 }
 	local rear = self.rear or 0
 	if rear > 0 then -- окно набора: привстал перед ударом
