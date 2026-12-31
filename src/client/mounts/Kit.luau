@@ -568,8 +568,12 @@ function Kit.touch(b: Body, hip: Vector3, turn: CFrame, low: number, half: numbe
 	for _, q in b.look.thigh or {} do -- бедро на махе поднимает мех под самый таз
 		for _, side in { -1, 1 } do
 			local p = V3(q[2] * side, q[3], q[4]) * b.s
-			local name = q[1] .. (if side < 0 then "L1" else "R1")
-			local at = (b.body * p):Lerp(Kit.bone(b, name) * (p - b.homes[name]), q[5])
+			local limb = q[1] .. (if side < 0 then "L" else "R")
+			local name, under = limb .. "1", b.body * p
+			if q[6] then -- мех колена: остаток веса у голени
+				under = Kit.bone(b, limb .. "2") * (p - b.homes[limb .. "2"])
+			end
+			local at = under:Lerp(Kit.bone(b, name) * (p - b.homes[name]), q[5])
 			local d = back * (at - hip)
 			best = max(best, d.Y + low - 3.5 * max(0, abs(d.Z) - half) - 3.5 * max(0, abs(d.X) - 0.45))
 		end
