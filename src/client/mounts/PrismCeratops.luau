@@ -77,10 +77,11 @@ function P.idle(o: Kit.Pose, _: number, i: Kit.Info)
 	o.arch, o.pitch = 0.012 * breath, 0.01 * sin(t * 0.7)
 	o.swell = 0.05 * (1 + breath)
 	local glance = sin(t * 0.49) + 0.55 * sin(t * 1.13 + 2)
-	o.neck = -0.34 + 0.04 * breath + 0.07 * sin(t * 0.41)
-	o.nose, o.look, o.tilt = -0.2 + 0.06 * sin(t * 0.63 + 1), 0.24 * glance, 0.07 * sin(t * 0.8)
+	local aside = clamp(1.6 * sin(t * 0.31 + 0.6), -1, 1) -- подолгу держит голову вбок и ниже, иначе воротник закрывал бы седока
+	o.neck = -0.52 + 0.04 * breath + 0.07 * sin(t * 0.41)
+	o.nose, o.look, o.tilt = -0.3 + 0.06 * sin(t * 0.63 + 1), 0.36 * aside + 0.1 * glance, 0.1 * aside + 0.05 * sin(t * 0.8)
 	o.jaw = 0.05 + 0.05 * max(0, sin(t * 0.9)) ^ 4
-	o.open, o.ripple, o.flow = 0.6, 0.16 * max(0, sin(t * 0.52)) ^ 6, t * 7 -- не до конца: из-за раскрытого не видно седока
+	o.open, o.ripple, o.flow = 0.48, 0.16 * max(0, sin(t * 0.52)) ^ 6, t * 7 -- не до конца: из-за раскрытого не видно седока
 	tail(o, 0.03, 0.2, t * 0.95)
 end
 function P.walk(o: Kit.Pose, p: number, i: Kit.Info)
@@ -122,19 +123,22 @@ function P.gallop(o: Kit.Pose, p: number, i: Kit.Info)
 end
 
 -- Прыжок: не летит, а подбрасывает себя. Ноги поджаты все разом, к земле выпрямляются столбами.
-local TUCK = { { 0, V3(0, 0.2, 0.7) }, { 0.3, V3(0, 1.7, 0.4) }, { 0.6, V3(0, 1.6, -0.3) }, { 0.86, V3(0, 0.15, -0.35) }, { 1, V3(0, 0, -0.3) } }
+local TUCK = { { 0, V3(0, 0.9, 1.0) }, { 0.2, V3(0, 2.7, 1.2) }, { 0.5, V3(0, 2.3, -0.2) }, { 0.78, V3(0, 0.5, -1.5) }, { 1, V3(0, 0, -1.0) } } -- передние: поджал под грудь, вынес вперёд к земле
+local KICK = { { 0, V3(0, 0, 0.8) }, { 0.16, V3(0, 0.6, 1.6) }, { 0.42, V3(0, 2.5, 0.2) }, { 0.7, V3(0, 1.9, -1.1) }, { 1, V3(0, 0, -0.5) } } -- задние: дотолкнули, подобрались под брюхо
 function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	local u = i.own.leap or 0.5
 	o.fFL, o.fFR, o.fBL, o.fBR = 1, 1, 1, 1
 	o.FL, o.FR = keys(TUCK, u + 0.03), keys(TUCK, u - 0.02)
-	o.BL, o.BR = keys(TUCK, u - 0.05), keys(TUCK, u - 0.09)
-	local curl = keys({ { 0, 0.7 }, { 0.3, 1.0 }, { 0.7, 0.5 }, { 1, 0 } }, u)
-	o.cFL, o.cFR, o.cBL, o.cBR = curl, curl, curl * 0.7, curl * 0.7
+	o.BL, o.BR = keys(KICK, u), keys(KICK, u - 0.04)
+	local curl = keys({ { 0, 0.9 }, { 0.2, 1.6 }, { 0.5, 1.2 }, { 0.78, 0.2 }, { 1, 0 } }, u)
+	local toe = keys({ { 0, 0.6 }, { 0.2, 1.1 }, { 0.45, 0.8 }, { 0.8, 0.1 }, { 1, 0 } }, u)
+	o.cFL, o.cFR, o.cBL, o.cBR = curl, curl * 0.9, toe, toe
 	o.pitch = keys({ { 0, 0.17 }, { 0.35, 0.1 }, { 0.75, -0.06 }, { 1, 0 } }, u)
 	o.y = keys({ { 0, -1.1 }, { 0.2, -0.6 }, { 0.6, 0 }, { 1, 0 } }, u)
 	o.neck, o.nose = keys({ { 0, -0.1 }, { 0.5, -0.35 }, { 1, -0.7 } }, u), keys({ { 0, -0.05 }, { 0.5, -0.3 }, { 1, -0.6 } }, u)
-	o.jaw, o.open, o.ripple, o.flow = 0.2, 0.18 + 0.3 * sin(pi * clamp(u, 0, 1)), 0, 0
-	tail(o, keys({ { 0, 0.35 }, { 0.5, -0.05 }, { 1, 0.4 } }, u), 0.05, i.t * 4)
+	-- Хвост и воротник опаздывают: на взлёте тянутся вниз, наверху ещё догоняют, к земле их вздувает.
+	o.jaw, o.open, o.ripple, o.flow = 0.2, keys({ { 0, 0.04 }, { 0.35, 0.08 }, { 0.8, 0.62 }, { 1, 0.8 } }, u), 0, 0
+	tail(o, keys({ { 0, 0 }, { 0.3, -0.24 }, { 0.75, 0.42 }, { 1, 0.6 } }, u), 0.05, i.t * 4)
 end
 function P.land(o: Kit.Pose, p: number, i: Kit.Info)
 	P.idle(o, p, i)
@@ -142,6 +146,7 @@ function P.land(o: Kit.Pose, p: number, i: Kit.Info)
 	o.FL, o.FR = V3(0.25, 0, -0.4), V3(0.25, 0, -0.4)
 	o.neck -= 0.25
 	o.open = 0.8
+	tail(o, -0.1, 0.1, i.t)
 end
 -- Под снегом: наружу один воротник.
 function P.swim(o: Kit.Pose, p: number, i: Kit.Info)
@@ -178,7 +183,7 @@ end
 ---------------------------------------------------------------------------
 -- Трюк
 ---------------------------------------------------------------------------
-local LONG = 6.6
+local LONG = 6.3
 local SLAM = 3.2
 -- Передняя правая: выносит вперёд, врезается и выгребает снег под себя. Три раза, каждый злее.
 local PAW = { { 0.12, V3(0, 0, 0) }, { 0.3, V3(0, 1.5, -1) }, { 0.44, V3(0, 0.1, -2) }, { 0.66, V3(0, 0, 1.5) }, { 0.8, V3(0, 1.7, -0.3) }, { 0.93, V3(0, 0.1, -2.1) }, { 1.13, V3(0, 0, 1.6) }, { 1.27, V3(0, 1.9, -0.3) }, { 1.38, V3(0, 0.1, -2.2) }, { 1.58, V3(0, 0, 1.7) }, { 1.75, V3(0, 0.5, 0.3) }, { 1.95, V3(0, 0, 0) } }
@@ -214,7 +219,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 		o.cFL, o.cFR = (1 + 0.4 * sin(kick)) * up, (1 - 0.4 * sin(kick)) * up
 	end
 	o.jaw = 0.06 + 0.45 * hill(t, 2.1, 2.3, 2.9, 3.1)
-	o.open = 0.6 - 0.25 * wind + 0.4 * max(high, hill(t, SLAM, SLAM + 0.05, 5.4, 6.2))
+	o.open = 0.6 - 0.25 * wind + 0.4 * max(high, hill(t, SLAM, SLAM + 0.05, 5.2, 6))
 	o.flare = 1.1 * high - 0.2 * hit
 	-- После удара волна: лучи отбрасывает по очереди сверху вниз.
 	o.ripple = 0.12 * dig + 0.34 * hill(t, SLAM, SLAM + 0.08, SLAM + 0.5, SLAM + 1.4)
@@ -326,7 +331,8 @@ function Cera.stunt(one: any, u: number, s: Stance.Spec, hands: any, dt: number,
 	local wind, high = hill(t, 1.55, 1.9, 1.98, 2.15), hill(t, 2.0, 2.3, 3.0, SLAM)
 	local toss = hill(t, SLAM + 0.02, SLAM + 0.16, SLAM + 0.18, SLAM + 0.42)
 	local sink = hill(t, SLAM + 0.36, SLAM + 0.48, SLAM + 0.5, SLAM + 0.85)
-	local glad = hill(t, SLAM + 0.75, SLAM + 1.1, 5.3, 5.9)
+	local glad = hill(t, SLAM + 0.75, SLAM + 1.1, 4.85, 5.1)
+	local pat = hill(t, 4.95, 5.15, 6.0, 6.25) -- отмахал и хлопает зверя по пластине: молодец
 	local jerk = 0
 	for _, from in DIGS do
 		jerk += hill(t, from, from + 0.1, from + 0.14, from + 0.34)
@@ -345,8 +351,16 @@ function Cera.stunt(one: any, u: number, s: Stance.Spec, hands: any, dt: number,
 		w[key] += V3(0.12 * toss - 0.15 * high, 0.45 * toss - 0.25 * high, 1.15 * high - 0.3 * toss + 0.28 * kick)
 	end
 	-- Свет побежал: оглядывается на купол и машет рукой.
-	hands.rh = { free = max(glad, 0.9 * toss) }
+	if pat <= 0 then
+		hands.rh = { free = max(glad, 0.9 * toss) }
+	end
 	s.rh = s.rh:Lerp(V3(0.75, 0.9, -0.3), toss):Lerp(V3(0.55 + 0.35 * sin(t * 9), 1.7, -0.1), glad)
+	if pat > 0 then
+		local tap = abs(sin((t - 5.12) * 9.5))
+		s.back += V3(0.4, -0.25, 0.25) * pat
+		s.look += V3(-0.35, -0.35 + 0.12 * tap, 0.1) * pat
+		hands.rh = { p = Kit.grip(b, 1) + V3(0.7, -0.1 + 0.7 * tap, -0.3), on = pat }
+	end
 	Saddle.rest(one, s, 1.05 * toss)
 	local list = b.own
 	if u < 0.03 then
