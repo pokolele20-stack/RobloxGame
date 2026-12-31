@@ -283,7 +283,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 	nodes[b.index.Chest].rot = CF(0, get("swell") * s, -0.6 * get("swell") * s) * chest -- swell: набрал воздуха
 	-- Шея ведёт, голова держит горизонт.
 	local bx = select(1, b.chest:ToEulerAnglesYXZ())
-	local side = get("look") + clamp(spin[1] * 0.16, -0.5, 0.5)
+	local side = get("look") * (1 - abs(b.own.shy or 0)) + 0.9 * (b.own.shy or 0) + clamp(spin[1] * 0.16, -0.5, 0.5) -- shy: отворачивается от стены
 	local neck = get("neck") - 0.35 * (bx - b.tilt)
 	b.neck = b.chest
 	local spare = 0 -- шеи нет: её наклон и поворот берёт голова
