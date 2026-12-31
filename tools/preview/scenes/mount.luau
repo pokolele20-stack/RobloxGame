@@ -19,8 +19,9 @@ World.zone(1)
 char:Destroy()
 local ICE = 0.5
 local AT = if camp then V3(0, 0, 0) else V3(4000, 0, 4000)
+local ground: any = nil
 if not camp then
-	local p = Instance.new("Part") p.Anchored = true p.Size = V3(1600, 2, 1600) p.CFrame = CFrame.new(4000, ICE - 1, 4000) p.Color = Color3.fromHex("E6EFFA") p.Parent = WS
+	local p = Instance.new("Part") ground = p p.Anchored = true p.Size = V3(1600, 2, 1600) p.CFrame = CFrame.new(4000, ICE - 1, 4000) p.Color = Color3.fromHex("E6EFFA") p.Parent = WS
 	for i = -40, 40 do for _, x in { -14, 14 } do local q = Instance.new("Part") q.Anchored = true q.CanCollide = false q.Size = V3(1, 0.1, 1) q.CFrame = CFrame.new(4000 + x, ICE + 0.02, 4000 + i * 8) q.Color = Color3.fromHex("9FB4D8") q.Parent = WS end end
 end
 local bodies = {}
@@ -113,6 +114,7 @@ local function lens(dt)
 end
 local function step(dt)
 	now += dt tapeClock += dt
+	if ground then ground.CFrame = CFrame.new(r.Position.X, ICE - 1, r.Position.Z) end -- запись бросает деталь, если до её середины далеко: земля едет с игроком
 	Mount.drive(dt)
 	if hop > 0 or vy > 0 then vy -= 196.2 * dt hop = math.max(0, hop + vy * dt) if hop == 0 then vy = 0 end end
 	net(dt)
