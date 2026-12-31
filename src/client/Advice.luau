@@ -82,7 +82,7 @@ function Advice.all(data: any): { Stat }
 		if not mine then
 			spare = spare or kind
 		end
-		if pet.m ~= "rainbow" then
+		if PetData.after(pet.m) then
 			same[kind] = (same[kind] or 0) + 1
 		end
 	end

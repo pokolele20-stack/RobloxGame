@@ -8,6 +8,7 @@ main = pathlib.Path(subprocess.run(['git', '-C', str(root), 'rev-parse', '--git-
 SKIN = pathlib.Path(os.environ.get('SKIN', main / 'out/models'))
 DECOR = pathlib.Path(os.environ.get('DECOR', next((p for p in (root / 'out/models', root / 'out/decor/models', root.parent / 'yd_things/out/models') if (p / 'kit_decor.skin.json').exists()), root)))
 pets = re.findall(r'\n\t(\w+) = \{ [-\d.]+, [-\d.]+, [-\d.]+, [-\d.]+, [-\d.]+, [-\d.]+ \}', (root / 'src/shared/Walk.luau').read_text())
+pets += [i for i in os.environ.get('EXTRA', '').split() if i not in pets] # звери не из двора: EXTRA='post_walrus' tools/lab/pack.py
 decor = ['decor_' + i for i in re.findall(r'\t(\w+) = \{ n = \d+', (root / 'src/shared/Decor.luau').read_text())]
 pal = json.loads((root / 'assets/palettes.json').read_text())
 
@@ -79,4 +80,14 @@ skin, box = (json.loads((DECOR / f'kit_decor.{k}.json').read_text()) for k in ('
 for id in decor:
     for part, m in skin[id].items():
         at, size = box[id][part]; mesh(out / f'{id}.{part}.mesh', np.array(m['p']).reshape(-1, 3) * size, m['c'], m['s'], pal['kit_decor']['colors'], 'Glow' in part)
+# Предметы наборов не из двора: PROPS='kit_post:post_board kit_eggs:egg_radiant', места деталей из out/promo/props.json (tools/promo/props.sh).
+if os.environ.get('PROPS'):
+    where = json.loads((root / 'out/promo/props.json').read_text()); table = []
+    for kit, id in (q.split(':') for q in os.environ['PROPS'].split()):
+        ms = json.loads((SKIN / f'{kit}.skin.json').read_text())[id]; row = []
+        for key, c, z, col, tr, neon in [q[:6] for q in where[id]['parts']]:
+            part = key.split('/')[1]; m = ms[part]; plain = not part.endswith('__Skin'); mesh(out / f'{id}.{part}.mesh', np.array(m['p']).reshape(-1, 3) * z, [0] * len(m['c']) if plain else m['c'], [.6] * len(m['s']) if plain else m['s'], [col] if plain else pal[kit]['colors'], bool(neon))
+            row.append('{ "%s", CFrame.new(%s) }' % (part, ', '.join('%.5g' % v for v in c)))
+        table.append(f'{id} = {{ {", ".join(row)} }}')
+    (out / 'props.luau').write_text('return { ' + ', '.join(table) + ' }\n')
 print('сетки', len(list(out.glob('*.mesh'))), 'из', SKIN, DECOR)

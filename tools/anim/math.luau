@@ -5,16 +5,20 @@ local V = Vector3.new
 Vector3.__add = function(a, b) return V(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
 Vector3.__sub = function(a, b) return V(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
 Vector3.__unm = function(a) return V(-a.X, -a.Y, -a.Z) end
-Vector3.__mul = function(a, b) if type(a) == "number" then a, b = b, a end return V(a.X * b, a.Y * b, a.Z * b) end
-Vector3.__div = function(a, b) return V(a.X / b, a.Y / b, a.Z / b) end
+Vector3.__mul = function(a, b) if type(a) == "number" then a, b = b, a end if type(b) == "table" then return V(a.X * b.X, a.Y * b.Y, a.Z * b.Z) end return V(a.X * b, a.Y * b, a.Z * b) end
+Vector3.__div = function(a, b) if type(b) == "table" then return V(a.X / b.X, a.Y / b.Y, a.Z / b.Z) end return V(a.X / b, a.Y / b, a.Z / b) end
 function Vector3.Dot(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end
 function Vector3.Cross(a, b) return V(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X) end
 function Vector3.Lerp(a, b, k) return a + (b - a) * k end
 Vector3.zero, Vector3.xAxis, Vector3.yAxis, Vector3.zAxis = V(), V(1), V(0, 1), V(0, 0, 1)
+Vector3.one = V(1, 1, 1)
+local function by(f) return function(a, b) return V(f(a.X, b.X), f(a.Y, b.Y), f(a.Z, b.Z)) end end
+Vector3.Min, Vector3.Max = by(math.min), by(math.max)
+local vector = { clamp = function(v, a, b) return v:Max(a):Min(b) end, dot = Vector3.Dot, cross = Vector3.Cross, magnitude = function(v) return v.Magnitude end, create = V }
 local Vector2 = { new = function(x, y) return { X = x, Y = y, Magnitude = math.sqrt(x * x + y * y) } end }
 Vector2.zero = Vector2.new(0, 0)
 local CFrame = {} CFrame.__index = function(c, k)
-	if k == "Position" then return V(c[1], c[2], c[3]) elseif k == "Rotation" then local o = table.clone(c) o[1], o[2], o[3] = 0, 0, 0 return setmetatable(o, CFrame) elseif k == "LookVector" then return V(-c[6], -c[9], -c[12]) end return CFrame[k] end
+	if k == "Position" then return V(c[1], c[2], c[3]) elseif k == "Rotation" then local o = table.clone(c) o[1], o[2], o[3] = 0, 0, 0 return setmetatable(o, CFrame) elseif k == "X" then return c[1] elseif k == "Y" then return c[2] elseif k == "Z" then return c[3] elseif k == "UpVector" then return V(c[5], c[8], c[11]) elseif k == "RightVector" then return V(c[4], c[7], c[10]) elseif k == "LookVector" then return V(-c[6], -c[9], -c[12]) end return CFrame[k] end
 local function C(...) return setmetatable({ ... }, CFrame) end
 function CFrame.new(x, y, z) if type(x) == "table" then x, y, z = x.X, x.Y, x.Z end return C(x or 0, y or 0, z or 0, 1, 0, 0, 0, 1, 0, 0, 0, 1) end
 CFrame.identity = CFrame.new()
@@ -28,6 +32,8 @@ CFrame.__mul = function(a, b)
 	end
 	return setmetatable(o, CFrame)
 end
+local function slide(c, x, y, z) local o = table.clone(c) o[1] += x o[2] += y o[3] += z return setmetatable(o, CFrame) end
+if not CFrame.__add then CFrame.__add = function(c, v) return slide(c, v.X, v.Y, v.Z) end CFrame.__sub = function(c, v) return slide(c, -v.X, -v.Y, -v.Z) end end
 function CFrame.Inverse(c)
 	local x, y, z = c[1], c[2], c[3]
 	return C(-(c[4] * x + c[7] * y + c[10] * z), -(c[5] * x + c[8] * y + c[11] * z), -(c[6] * x + c[9] * y + c[12] * z), c[4], c[7], c[10], c[5], c[8], c[11], c[6], c[9], c[12])
@@ -37,6 +43,8 @@ local function axis(i, a) local s, c = math.sin(a), math.cos(a)
 function CFrame.Angles(x, y, z) return axis(1, x) * axis(2, y) * axis(3, z) end
 function CFrame.fromEulerAnglesYXZ(x, y, z) return axis(2, y) * axis(1, x) * axis(3, z) end
 function CFrame.ToOrientation(c) return math.asin(math.clamp(-c[9], -1, 1)), math.atan2(c[6], c[12]), math.atan2(c[7], c[8]) end
+if not CFrame.ToEulerAnglesYXZ then CFrame.ToEulerAnglesYXZ = CFrame.ToOrientation end
+function CFrame.VectorToWorldSpace(c, v) return V(c[4] * v.X + c[5] * v.Y + c[6] * v.Z, c[7] * v.X + c[8] * v.Y + c[9] * v.Z, c[10] * v.X + c[11] * v.Y + c[12] * v.Z) end
 function CFrame.ToObjectSpace(c, o) return c:Inverse() * o end
 function CFrame.PointToObjectSpace(c, v) return c:Inverse() * v end
 function CFrame.VectorToObjectSpace(c, v) return V(c[4] * v.X + c[7] * v.Y + c[10] * v.Z, c[5] * v.X + c[8] * v.Y + c[11] * v.Z, c[6] * v.X + c[9] * v.Y + c[12] * v.Z) end

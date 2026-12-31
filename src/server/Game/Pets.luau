@@ -368,7 +368,7 @@ function Pets.Init()
 				return Net.fail("NotReady")
 			end
 			local order = PetData.MUTATION[mutation].order
-			if not PetData.MUTATION_ORDER[order + 1] or not PetData.MUTATION_ORDER[order] then
+			if not PetData.after(mutation) then
 				return Net.fail("Max")
 			end
 			local same = {}

@@ -4,9 +4,9 @@ python3 tools/ui/stickers.py pack                      -> out/ui/atlas_<n>.png 1
 python3 tools/ui/stickers.py sheet                     -> out/ui/sheet.jpg, посмотреть глазами"""
 import sys, pathlib, json, re
 root = pathlib.Path(__file__).resolve().parents[2]; ST = root / 'out/ui/st'; ST.mkdir(parents=True, exist_ok=True)
-pets = re.findall(r'^add\("(\w+)"', (root / 'src/shared/PetData.luau').read_text(), re.M)
+pets = [p for p in re.findall(r'^add\("(\w+)"', (root / 'src/shared/PetData.luau').read_text(), re.M) if p != 'walrus_pup']
 sleds = [p.stem for p in sorted((root / 'assets/rbxm').glob('sled_*.rbxm'))]
-eggs = [p.stem for p in sorted((root / 'assets/rbxm').glob('egg_*.rbxm')) if '_lucky_' not in p.stem]
+eggs = [p.stem for p in sorted((root / 'assets/rbxm').glob('egg_*.rbxm')) if '_lucky_' not in p.stem and p.stem != 'egg_radiant']
 # Счастливые яйца лежат отдельным листом: python3 -I tools/ui/lucky_st.py снимает, python3 tools/ui/stickers.py lucky выкладывает.
 LUCKY = [e.replace('egg_', 'egg_lucky_') for e in eggs if e != 'egg_yeti']
 THINGS = {'tower_climb': 20, 'tower_cart': 60, 'drum_jump': 20, 'drum_tall': 205, 'drum_bongo': 20, 'drum_lid': 24, 'spring_towel': 25, 'spring_wave': 155, 'hill_tube1': 24, 'doze_feather': 30, 'doze_bear': 20, 'lake_fish': 64, 'lake_hands': 8, 'nest': 0, 'coin': 20, 'treat': 14, 'tuft': 14, 'sign': 14, 'potion_speed': 14, 'potion_coins': 14, 'potion_luck': 14, 'chest': 30, 'podium': 14, 'flag_gold': 0, 'stall': 24, 'garage': 24, 'mill_1': 34, 'mill_2': 34, 'mill_3': 34, 'mill_4': 34, 'campfire': 0, 'lantern': 0, 'cabin': 24}
@@ -19,9 +19,11 @@ PLACES = ['lake_fish', 'lake_hands', 'doze_feather', 'doze_bear', 'hill_tube1', 
 TREK = ['yeti_balloon', 'haul_snow', 'crate_1', 'wheel_2', 'kettle_2', 'horn_2', 'scope_2']
 TURN = {'haul_snow': 20, 'crate_1': 28, 'wheel_2': 24, 'kettle_2': 26, 'horn_2': -120, 'scope_2': 32}
 PACKS = ['shatter_bull', 'hoop_cobra'] # звери наборов: стоят как вылеплены и лежат отдельным листом, остальные листы не трогает. python3 tools/ui/stickers.py packs
+# Событие у моржа: сияющие звери, яйцо, сам почтальон. Отдельный лист: python3 tools/ui/stickers.py post
+POST = ['egg_radiant', 'post_walrus.normal', 'yeti_king.radiant', 'celestial_qilin.radiant', 'void_tarasque.radiant', 'walrus_pup.radiant', 'walrus_pup.normal', 'post_letter']
 LOOKS = ('normal', 'ice', 'gold', 'rainbow')
 names = [f'{p}.normal' for p in pets] + eggs + [n for n in THINGS if n not in PLACES] + sleds + GOODS + ['yeti_king.normal'] * ('yeti_king' not in pets) + [f'{p}.{k}' for k in LOOKS[1:] for p in pets] + [f'w_{w}' for w in WORLDS] + ['s_shield', 's_nitro', 's_power', 'big_bo', 'snow_mitt', 'snow_hero', 'snow_legs', 'forest_leshy.normal', 's_pan']
-names += PLACES + TREK
+names += PLACES + TREK + POST
 THINGS.update(TURN)
 # Кнопки во дворе: чем угощают и мяч, отдельный лист, python3 tools/ui/stickers.py guest. Снимает tools/ui/guest_st.py: этих вещей нет в out/promo/props.json.
 GUEST = ['treat_fish', 'treat_corn', 'treat_bone', 'treat_nut', 'treat_hay', 'treat_honey', 'yard_ball']
@@ -53,7 +55,7 @@ def render(part, of, only=None):
         elif n == 'big_bo':
             g[n] = lambda: (g['bo'](-8, 16, 0, False), ('#fff', (.02, .74, .58)))[1]
         elif '.' in n:
-            i, look = n.split('.'); g[n] = lambda: (g['beast'](i, (0, 0, 0), 24, 8, () if i in PACKS else g['IDLE'], 1.3, look=look), '#fff')[1]
+            i, look = n.split('.'); g[n] = lambda: (g['beast'](i, (0, 0, 0), 24, 8, () if i in PACKS or i == 'post_walrus' else g['IDLE'], 1.3, look=look), '#fff')[1]
         elif n in SKINS:
             g[n] = lambda: (skinned(g, n, THINGS[n]), '#fff')[1]
         elif n not in GOODS:
@@ -148,6 +150,7 @@ def upload():
 
 def trek(): places(TREK)
 def packs(): places([f"{p}.{k}" for p in PACKS for k in LOOKS])
+def post(): places(POST)
 def guest(): places(GUEST)
 def lucky(): places(LUCKY)
 def decor(): places(DECOR)
@@ -175,5 +178,6 @@ def sheet():
 
 if __name__ == '__main__':
     a = sys.argv[1:]
-    if a[0] == 'render': render(*(int(x) for x in (a[1] if len(a) > 1 else '0/1').split('/')))
+    if a[0] == 'render': render(*(int(x) for x in (a[1] if len(a) > 1 else '0/1').split('/')), a[2:]) # третье слово и дальше: только эти наклейки
+    elif a[0] == 'post' and a[1:] == ['render']: render(0, 1, POST)
     else: globals()[a[0]](*a[1:])

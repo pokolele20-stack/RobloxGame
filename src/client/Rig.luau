@@ -22,6 +22,7 @@ export type Rig = {
 	resize: (Rig, number) -> (),
 	destroy: (Rig) -> (),
 	anim: any, tint: any, full: Vector3?, gait: string?, ground: any, skin: BasePart?, rest: CFrame?, -- skin: корень зверя со скелетом
+	aurora: boolean?, -- сияющий окрас: свет переливается медленно
 	direct: boolean?, -- модель внутри ViewportFrame: BulkMoveTo её не двигает
 	at: CFrame?, pace: number?, -- точка на земле под зверем и скорость бега: за них держится сияние ступени (Aura)
 	deck: { high: number, half: number, tail: number }?, -- зверь бежит на дорожке: высота полотна, половина ширины дорожки, сколько полотна за точкой зверя
@@ -124,6 +125,12 @@ local function paint(part: BasePart, slot: string, colors: { [string]: string }?
 end
 
 local GLOW = { gold = "FFE27A", ice = "9FF4FF" }
+-- Сияющий окрас: свет на звере медленно переливается, как небо. Глаза стоят на месте.
+local SHEEN = { Color3.fromHex("8AFFDC"), Color3.fromHex("8FB8FF"), Color3.fromHex("FFA6EE"), Color3.fromHex("C79BFF") }
+local function sheen(t: number): Color3
+	local i = math.floor(t % #SHEEN)
+	return SHEEN[i + 1]:Lerp(SHEEN[(i + 1) % #SHEEN + 1], t % 1)
+end
 
 -- Место кости в мире и её поворот нужны редко (голова, грудь, пара лап), поэтому считаются, только когда их спросят.
 -- Место всегда то, каким было при последней постановке зверя, даже если кость с тех пор повернули.
@@ -185,7 +192,10 @@ local function skinned(source: Model, height: number?, colors: { [string]: strin
 				if hex then
 					part.Color = Color3.fromHex(hex)
 				end
-				if mutation == "rainbow" then
+				if mutation == "radiant" and part.Name == "GlowEye" then
+					part.Color = Color3.fromHex("FFF6FF")
+				elseif mutation == "rainbow" or mutation == "radiant" then
+					self.aurora = mutation == "radiant"
 					table.insert(self.tint, part)
 				end
 			end
@@ -350,7 +360,7 @@ function Rig.place(self: Rig, root: CFrame)
 	if #self.tint > 0 then
 		local t = os.clock() * 0.25
 		for i, part in self.tint do
-			part.Color = Color3.fromHSV((t + i * 0.07) % 1, 0.62, 1)
+			part.Color = if self.aurora then sheen(t * 2.4 + i * 0.9) else Color3.fromHSV((t + i * 0.07) % 1, 0.62, 1)
 		end
 	end
 end

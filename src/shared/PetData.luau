@@ -138,6 +138,12 @@ function M.bond(id: string, mutation: string): number?
 	return pets[id].bond or MUTATION[mutation].bond
 end
 
+-- В какой окрас сливаются четверо таких. nil: выше некуда, или это сияющий, его не сливают.
+function M.after(mutation: string): string?
+	local at = table.find(MUTATION_ORDER, mutation)
+	return if at then MUTATION_ORDER[at + 1] else nil
+end
+
 -- Взросление. x — секунды работы: на дорожке 1 за секунду, в заезде 4.
 M.MAX_LEVEL = 20
 M.GROWTH = 0.2 -- на столько от силы детёныша каждый уровень добавляет: взрослый сильнее впятеро

@@ -189,7 +189,7 @@ end
 -- Кого оптом не отпускают: строка с причиной.
 local function held(uid: string): string?
 	local pet = State.data.pets[uid]
-	return if not pet then "gone" elseif table.find(State.data.team, uid) then "drop_team" elseif PetData.pets[pet.s].bond then "drop_bond" else nil
+	return if not pet then "gone" elseif table.find(State.data.team, uid) then "drop_team" elseif PetData.bond(pet.s, pet.m) then "drop_bond" else nil
 end
 -- Отмеченные карточки жёлтые с красной галкой, те, кого не отпустить, серые. За кадр не больше 16: разом сотня карточек роняет кадр.
 local function dress()
@@ -391,7 +391,7 @@ local function details(b: Frame, data: any)
 			same += 1
 		end
 	end
-	if pet.m ~= "rainbow" and same > 1 then
+	if PetData.after(pet.m) and same > 1 then
 		table.insert(acts, { if same >= 4 then L.t("fuse") else L.t("fuse_have", same), if same >= 4 then C.violet else C.off, function()
 			if same < 4 then
 				Hud.toast(L.t("fuse_why"))
@@ -405,7 +405,7 @@ local function details(b: Frame, data: any)
 		end })
 	end
 	local del: Ui.Button
-	if not on then
+	if not on and pet.m ~= "radiant" then -- сияющего не отпускают: такой же не вернётся
 		table.insert(acts, { L.t(if doomed == uid then "sure" else "delete"), C.red, function()
 			if doomed ~= uid then
 				doomed = uid
@@ -1562,14 +1562,22 @@ function builders.index(b: Frame, data: any)
 	local list = Ui.scroll(b, UDim2.fromOffset(0, 80), UDim2.new(1, 0, 1, -80))
 	list.Name = "List"
 	local cell = V2(if big then (W - 12 - 42) / 4 else 205, 238)
-	grid(list, W, H - 80, cell, 14, #PetData.order, function(i: number, at: UDim2)
-		local id = PetData.order[i]
+	local all = {} -- зверя из события видно, только когда он есть: остальным его уже не достать
+	for _, id in PetData.order do
+		if not PetData.pets[id].event or Hud.knows(data, id) then
+			table.insert(all, id)
+		end
+	end
+	grid(list, W, H - 80, cell, 14, #all, function(i: number, at: UDim2)
+		local id = all[i]
 		local pet = PetData.pets[id]
 		local known = Hud.knows(data, id)
 		local f = card(list, at, UDim2.fromOffset(cell.X, cell.Y), Ui.RANK[pet.rarity])
 		f.LayoutOrder = i
-		PetIcon.pet(f, id, "normal", UDim2.new(0.5, 0, 0, 90), UDim2.fromOffset(182, 182), not known)
-		if pet.paid then -- в счёт альбома не идёт
+		PetIcon.pet(f, id, if pet.event then "radiant" else "normal", UDim2.new(0.5, 0, 0, 90), UDim2.fromOffset(182, 182), not known)
+		if data.index[`{id}:radiant`] ~= nil then
+			Ui.tag(f, L.name(PetData.MUTATION.radiant), UDim2.fromOffset(-6, 0), 18, Color3.fromHex("6A56D6"), nil, -4)
+		elseif pet.paid then -- в счёт альбома не идёт
 			Ui.tag(f, L.t("index_shop"), UDim2.fromOffset(-6, 0), 18, C.orange, nil, -4)
 		end
 		if known then
@@ -1578,7 +1586,7 @@ function builders.index(b: Frame, data: any)
 			Ui.text(f, "?", UDim2.fromOffset(0, 54), UDim2.new(1, 0, 0, 80), 64)
 		end
 		-- Четыре окраса: обычный, ледяной, золотой, радужный.
-		for k, m in PetData.MUTATION_ORDER do
+		for k, m in if pet.event then {} else PetData.MUTATION_ORDER do
 			local got = data.index[`{id}:{m}`] ~= nil
 			Ui.pic(f, "slot", UDim2.new(0.5, (k - 2.5) * 32, 1, -29), UDim2.fromOffset(24, 24), if got then Color3.fromHex(PetData.MUTATION[m].color) else Ui.INK, MIDDLE)
 		end

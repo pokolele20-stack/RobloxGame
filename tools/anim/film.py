@@ -41,18 +41,18 @@ def sink(i, d, order, rows):
         T = np.array([[float(v) for v in b.split(',')] for b in w.split(';')])[at]; R, T = T[:, 3:].reshape(-1, 3, 3), T[:, :3]
         y = (((R[B, 1] * (P[:, None] - home[B])).sum(-1) + T[B, 1]) * W).sum(-1); v = y.argmin(); low[mood] = min(low.get(mood, (9, '')), (y[v] / d['size'][1] * 100, names[B[v][W[v].argmax()]]))
     print(f'{i:20}', ' '.join(f'{m} {a:6.1f}% {b:8}' for m, (a, b) in low.items()), flush=True)
-beast = (root / 'src/client/Beast.luau').read_text().replace('local Rig = require(script.Parent.Rig)', 'local Rig = {}').replace('--!strict', '')
+beast = (root / 'src/client/Beast.luau').read_text().replace('local Rig = require(script.Parent.Rig)', 'local Rig = { bend = function(node, r) node.rot = CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z) end }').replace('--!strict', '')
 beast = beast[:beast.rindex('return Beast')]
 jump = '' # поза прыжка и поза тяги лежат отдельными файлами
-MODS = [m for m in ('Jump', 'Haul', 'Act', 'Acting', 'Hunt') if f'require(script.Parent.{m})' in beast]
-for name in MODS: code = (root / f'src/client/{name}.luau').read_text().replace('--!strict', ''); jump += 'do\n' + code[:code.rindex('return ' + name)].replace(f'local {name} = {{}}', name + ' = {}') + '\nend\n'
-beast = re.sub(r'local (\w+) = require\(script\.Parent\.\1\)', '', beast)
+MODS = [m for m in ('Jump', 'Haul', 'Act', 'Acting', 'Hunt', 'Gaze', 'Reach', 'play.Points') if f'require(script.Parent.{m})' in beast]
+for path in MODS: name = path.split('.')[-1]; code = (root / f'src/client/{path.replace(chr(46), chr(47))}.luau').read_text().replace('--!strict', ''); jump += 'do\n' + (code[:code.rindex('return ' + name)].replace(f'local {name} = {{}}', name + ' = {}') if 'return ' + name in code else code.replace('\nreturn {', f'\n{name} = {{', 1)) + '\nend\n'
+beast = re.sub(r'local (\w+) = require\(script\.Parent\.(?:play\.)?\1\)', '', beast)
 leap = (root / 'src/shared/Leap.luau').read_text(); leap = 'local RISE = 0.45\n' + leap[leap.index('local function curve'):leap.index('-- Что на пути')] # дуга прыжка та же, что в игре
 procs, table = [], []
 for i in ids:
     d = json.loads((root / f'assets/models/{i}.json').read_text()); d['order'] = list(d['nodes'])
     keep = {k: d.get(k) for k in ('id', 'size', 'core', 'gait', 'feet', 'low', 'wing', 'nodes', 'order') if d.get(k)}
-    code = (root / 'tools/anim/math.luau').read_text() + 'math.randomseed(7)\nlocal Beast, Jump, Haul, Act, Acting, Hunt\n' + jump + 'do\n' + beast.replace('local Beast = {}', 'Beast = {}') + '\nend\n' + leap + f'local HUNTER, D, LINE = {'true' if os.environ.get('HUNTER') else 'nil'}, {lua(keep)}, {lua([list(x) for x in TIMELINE])}\n' + '''
+    code = (root / 'tools/anim/math.luau').read_text() + 'math.randomseed(7)\nlocal Beast, Jump, Haul, Act, Acting, Hunt, Gaze, Reach, Points\n' + jump + 'do\n' + beast.replace('local Beast = {}', 'Beast = {}') + '\nend\n' + leap + f'local HUNTER, D, LINE = {'true' if os.environ.get('HUNTER') else 'nil'}, {lua(keep)}, {lua([list(x) for x in TIMELINE])}\n' + '''
 local rig = makeRig(D, (D.core or D.size)[2])
 rig.anim.hunter = HUNTER
 rig.full, rig.size = Vector3.new(table.unpack(D.size)), Vector3.new(table.unpack(D.core or D.size))

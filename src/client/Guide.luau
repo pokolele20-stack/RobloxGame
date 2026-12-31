@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Balance"))
+local PetData = require(Shared:WaitForChild("PetData"))
 local Zones = require(Shared:WaitForChild("Zones"))
 local Env = require(script.Parent.Env)
 local Ui = require(script.Parent.Ui)
@@ -257,7 +258,7 @@ local NEWS: { News } = {
 		for _, pet in data.pets do
 			local key = `{pet.s}:{pet.m}`
 			have[key] = (have[key] or 0) + 1
-			if have[key] >= 4 and pet.m ~= "rainbow" then
+			if have[key] >= 4 and PetData.after(pet.m) then
 				return true
 			end
 		end

@@ -1,7 +1,7 @@
 """Сцена для иконки и обложек: звери, сани и миры игры в Blender, свет Cycles. Позы считает код игры (src/client/Beast.luau) на месте, через ~/lt/luau.
 Размеры предметов лежат в out/promo/props.json, его пишет tools/promo/props.sh. Координаты как в Roblox: Y вверх, зверь смотрит в -Z.
 Пример: python3 -I tools/promo/covers.py icon"""
-import json, math, os, pathlib, subprocess, colorsys, hashlib
+import re, json, math, os, pathlib, subprocess, colorsys, hashlib
 import bpy, numpy as np
 from mathutils import Vector
 root = pathlib.Path(__file__).resolve().parents[2]; out = root / 'out/promo'; out.mkdir(parents=True, exist_ok=True)
@@ -50,11 +50,11 @@ def pose(i, line, t, seed=7, yaw=0):
     key = hashlib.md5(json.dumps([i, line, t, seed, d.get('mark'), (root / 'src/client/Beast.luau').stat().st_mtime]).encode()).hexdigest()[:12]; f = out / f'pose_{key}.json'
     if not f.exists():
         def lua(v): return '{' + ','.join((f'["{k}"]=' + lua(x)) for k, x in v.items()) + '}' if isinstance(v, dict) else '{' + ','.join(map(lua, v)) + '}' if isinstance(v, (list, tuple)) else json.dumps(v)
-        beast = (root / 'src/client/Beast.luau').read_text().replace('local Rig = require(script.Parent.Rig)', 'local Rig = {}').replace('--!strict', ''); beast = beast[:beast.rindex('return Beast')].replace('local Beast = {}', 'Beast = {}').replace('local Jump = require(script.Parent.Jump)', '').replace('local Haul = require(script.Parent.Haul)', '').replace('local Act = require(script.Parent.Act)', '').replace('local Hunt = require(script.Parent.Hunt)', 'local Hunt = nil -- только у хранителей в погоне').replace('local Acting = require(script.Parent.Acting)', 'local Act, Acting = nil, nil -- нужны только сценам вылупления')
+        beast = (root / 'src/client/Beast.luau').read_text().replace('local Rig = require(script.Parent.Rig)', 'local Rig = { bend = function(node, r) node.rot = CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z) end }').replace('--!strict', ''); beast = re.sub(r'local (\w+) = require\(script\.Parent\.(?:play\.)?\1\)', '', beast[:beast.rindex('return Beast')]).replace('local Beast = {}', 'Beast = {}')
         jump = ''     # поза прыжка и поза тяги лежат отдельными файлами
-        for name in ('Jump', 'Haul'): part = (root / f'src/client/{name}.luau').read_text().replace('--!strict', ''); jump += 'do\n' + part[:part.rindex('return ' + name)].replace(f'local {name} = {{}}', name + ' = {}') + '\nend\n'
+        for path in ('Jump', 'Haul', 'Act', 'Acting', 'Hunt', 'Gaze', 'Reach', 'play/Points'): name = path.split('/')[-1]; part = (root / f'src/client/{path}.luau').read_text().replace('--!strict', ''); jump += 'do\n' + (part[:part.rindex('return ' + name)].replace(f'local {name} = {{}}', name + ' = {}') if 'return ' + name in part else part.replace('\nreturn {', f'\n{name} = {{', 1)) + '\nend\n'
         keep = {k: d.get(k) for k in ('id', 'size', 'core', 'gait', 'feet', 'low', 'nodes') if d.get(k)}; keep['order'] = order
-        code = (root / 'tools/anim/math.luau').read_text() + f'math.randomseed({seed})\nlocal Beast, Jump, Haul\n{jump}do\n{beast}\nend\nlocal D, LINE, STOP = {lua(keep)}, {lua([list(x) + ["", 0][len(x) - 2:] for x in line])}, {t}\n' + '''
+        code = (root / 'tools/anim/math.luau').read_text() + f'math.randomseed({seed})\nlocal Beast, Jump, Haul, Act, Acting, Hunt, Gaze, Reach, Points\n{jump}do\n{beast}\nend\nlocal D, LINE, STOP = {lua(keep)}, {lua([list(x) + ["", 0][len(x) - 2:] for x in line])}, {t}\n' + '''
 local rig = makeRig(D, (D.core or D.size)[2]) local yaw, T = 0, 0
 rig.full, rig.size = Vector3.new(table.unpack(D.size)), Vector3.new(table.unpack(D.core or D.size))
 for _, part in LINE do local mood, was = part[1], T
