@@ -305,18 +305,19 @@ ACTS.molt = {
 }
 
 -- Трицератопс накрывает сани: воротник вскинулся, дуги слетели с него и раскрылись, две преграды разбиваются о стенку. Боком к игроку: видно и зверя, и купол.
+local WIDE = 0.5
 local RISE, LEAVE = 0.55, 3.35 -- когда вскинул воротник и когда купол сложился
 ACTS.dome = {
 	long = 4.2,
 	start = function(self: any)
 		if not self.sled then
-			self.sled = Rig.static("sled_husky", 3.4 * self.q, AWAY, nil, self.view)
-			self.dome = Dome.new(self.view, true, 0.62 * self.q)
+			self.sled = Rig.static("sled_husky", 2.7 * self.q, AWAY, nil, self.view)
+			self.dome = Dome.new(self.view, true, WIDE * self.q)
 		end
 	end,
 	step = function(self: any, t: number, dt: number): (string, number)
 		local q = self.q
-		local seat = self.right * 3.6 * q - self.back * 6.2 * q + V3(0, -0.5, 0) -- сани перед зверем, ближе к игроку
+		local seat = self.right * 0.6 * q + self.back * 0.4 * q -- сани перед зверем: сам он отошёл назад и смотрит поверх купола
 		local ahead = -self.right
 		local site = CF(seat) * A(0, yaw(ahead) + 0.28, 0)
 		local up = spring(t / 0.4) * (1 - smooth((t - 3.85) / 0.3))
@@ -328,7 +329,7 @@ ACTS.dome = {
 		end
 		local left = if t < RISE then 0 elseif t < RISE + 1.6 then Dome.LONG - (t - RISE) else math.max(0, LEAVE - t) -- середина пропущена: в игре он стоит дольше
 		self.relic.held = left
-		local wide = Dome.SIZE.Z * 0.62 * q
+		local wide = Dome.SIZE.Z * WIDE * q
 		for i, wall in self.walls do
 			local hit = 0.95 + 0.75 * i
 			local far = wide + 1.6 * q + math.max(0, hit - t) * 26 * q
@@ -356,7 +357,8 @@ ACTS.dome = {
 			end
 		end
 		self.dome:update(dt, left, site, self.relic:crown())
-		self.spot = CF(self.back * 2.2 * q * smooth(t / 0.4) * (1 - smooth((t - 3.7) / 0.45)) - self.right * 1.2 * q * smooth(t / 0.4) * (1 - smooth((t - 3.7) / 0.45)))
+		local off = smooth(t / 0.4) * (1 - smooth((t - 3.7) / 0.45))
+		self.spot = CF(self.back * 8 * q * off) * CF(0, 0.5 * math.abs(sin(off * math.pi * 3)), 0)
 		return "idle", 0
 	end,
 	stop = function(self: any)
@@ -370,13 +372,22 @@ ACTS.dome = {
 		end
 	end,
 }
--- Самый сильный: привстал, ударил передними, и за спиной веером поднялась радуга во весь кадр.
+-- Самый сильный: привстал, ударил передними, и за спиной дугами поднялась радуга.
 local HUES = { "FF4058", "FF8A1F", "FFD21F", "3FD04A", "18C8C0", "2F86FF", "8A4BFF" }
 ACTS.reign = {
 	long = 3.1,
 	start = function(self: any)
-		for i, p in self.flame do
-			p.Color = hex(HUES[(i - 1) % 15 // 2 % #HUES + 1])
+		if not self.bow then
+			self.bow = {}
+			for i, hue in HUES do
+				local model = Rig.static("dome_rib", nil, AWAY, nil, self.view)
+				local p: any = model:FindFirstChildWhichIsA("BasePart")
+				if p:IsA("MeshPart") then
+					p.TextureID = ""
+				end
+				p.Color, p.Material = hex(HUES[#HUES + 1 - i]), Enum.Material.SmoothPlastic
+				self.bow[i] = p
+			end
 		end
 	end,
 	step = function(self: any, t: number): (string, number)
@@ -394,25 +405,23 @@ ACTS.reign = {
 			say(self, "prism_ceratops.big", 1, 0.7)
 			say(self, "glass", 0.7, 0.6)
 		end
-		local mid = self.back * 5 * self.q + V3(0, 1.5, 0)
-		for i, p in self.flame do
-			local n, k = (i - 1) // 15, (i - 1) % 15 -- три ряда лучей, от темени в обе стороны
-			local a = (k - 7) / 7 * 1.45
-			local from = down + 0.03 + math.abs(k - 7) * 0.035 + n * 0.09
-			local on = spring((t - from) / 0.32) * (1 - smooth((t - 2.35 - math.abs(k - 7) * 0.02) / 0.35))
-			local r = (8.6 + n * 2.7) * self.q
-			local high = (2.9 - n * 0.35) * self.q
-			local dir = self.right * sin(a) + V3(0, math.cos(a), 0)
-			p.Transparency = if on <= 0.03 then 1 else 0
-			p.Size = V3(1.35 * self.q, math.max(0.05, high * on), 0.7 * self.q)
-			p.CFrame = CFrame.fromMatrix(mid + dir * (r * (0.55 + 0.45 * on)), dir:Cross(-self.back), dir, -self.back)
+		local site = CF(self.back * 5 * self.q) * A(0, yaw(self.back), 0)
+		for i, p in self.bow do -- дуги растут от земли, малая первой
+			local on = spring((t - down - 0.03 - 0.05 * i) / 0.34) * (1 - smooth((t - 2.3 - 0.04 * i) / 0.3))
+			if on > 0.03 then
+				local r = TALL * (0.74 + 0.062 * i) * self.q * on
+				p.Size = V3(r * 2, r, 1.2 * self.q)
+				p.CFrame = site * CF(0, r * 0.5, 0)
+			else
+				p.CFrame = AWAY
+			end
 		end
 		return if t > down and t < down + 1.2 then "roar" else "idle", 0
 	end,
 	stop = function(self: any)
 		self.relic.rear, self.relic.shut, self.relic.flare = 0, 0, 0
-		for _, p in self.flame do
-			p.Transparency = 1
+		for _, p in self.bow do
+			p.CFrame = AWAY
 		end
 	end,
 }

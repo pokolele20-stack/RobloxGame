@@ -602,6 +602,7 @@ local TEXT: { [string]: { string } } = {
 	training = { "Speed", "Скорость" },
 	buy = { "Buy", "Купить" },
 	in_hour = { "1 hour of speed", "Час скорости" },
+	in_hours = { "%d hours of speed", "%d часа скорости" },
 	in_coins = { "Coins", "Монеты" },
 	per_sec = { "/s", "/с" },
 	pack_faster = { "team speed", "скорость команды" },
