@@ -284,7 +284,8 @@ do
 	clean("  свой слез")
 end
 -- 6. Кадры: голова не дёргается, числа целы.
-for _, hz in { 10, 30, 60 } do -- мера в studs/с, а не в studs за кадр: толчок прыжка это скачок скорости, он не должен зависеть от частоты кадров
+for _, hz in { 10, 30, 60 } do
+	local most = if hz == 10 then 24 else 15 -- при 10 кадрах на один удар шага приходится два кадра: ровная раскачка в полстуда сама даёт до 20 -- мера в studs/с, а не в studs за кадр: толчок прыжка это скачок скорости, он не должен зависеть от частоты кадров
 	HZ = hz born() on()
 	local top, last, v, when, clock = 0, nil, nil, "", 0
 	run(5)
@@ -297,7 +298,7 @@ for _, hz in { 10, 30, 60 } do -- мера в studs/с, а не в studs за к
 		last = q
 		local _ = h
 	end)
-	check(string.format("%d кадров в секунду: едет, прыгает, скорость таза меняется за кадр не больше чем на 15", hz), Mount.all[me] and Mount.all[me].phase == "ride" and top < 15, string.format("%.1f %s", top, when))
+	check(string.format("%d кадров в секунду: едет, прыгает, скорость таза меняется за кадр не больше чем на %d", hz, most), Mount.all[me] and Mount.all[me].phase == "ride" and top < most, string.format("%.1f %s", top, when))
 	me.attrs.Mount = nil stick = Vector3.zero clean("  слез")
 end
 HZ = 30

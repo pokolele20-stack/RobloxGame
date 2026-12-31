@@ -97,7 +97,7 @@ local function lens(dt)
 		local _, yaw = r.CFrame:ToEulerAnglesYXZ()
 		if not one or one.phase == "down" then yaw = eye end -- на сходе камера в игре не поворачивается вслед за телом
 		eye += math.clamp((yaw - eye + math.pi) % (2 * math.pi) - math.pi, -2.2 * dt, 2.2 * dt)
-		cam.CFrame = CFrame.new(r.Position + V3(0, 1.5, 0) + hum.CameraOffset) * CFrame.Angles(0, eye, 0) * CFrame.Angles(-0.3, 0, 0) * CFrame.new(0, 0, 12.5 + 4.5 * math.min(1, hum.CameraOffset.Y / 3))
+		cam.CFrame = CFrame.new(r.Position + V3(0, 1.5, 0) + hum.CameraOffset) * CFrame.Angles(0, eye, 0) * CFrame.Angles(-0.3, 0, 0) * CFrame.new(0, 0, 12.5 + ((if one then one.look.zoom or 17 else 17) + (if string.find(arg, "_phone") then 2.5 else 0.5) - 12.5) * math.min(1, hum.CameraOffset.Y / 3))
 		cam.FieldOfView = 70
 		return
 	end

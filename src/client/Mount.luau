@@ -51,7 +51,7 @@ export type One = {
 }
 local all: { [Player]: One } = {}
 Mount.all = all
-type Stray = { player: Player, text: string, body: Kit.Body, at: CFrame, t: number, v: number, turn: number }
+type Stray = { player: Player, text: string, body: Kit.Body, at: CFrame, t: number, v: number, turn: number } -- turn: на сколько ещё повернуть, чтобы уйти на свободное место
 local strays: { Stray } = {} -- звери, с которых слезли: уходят сами
 local dead: { [Player]: string } = {} -- эту запись уже закончили, сервер её ещё не стёр
 
@@ -357,7 +357,7 @@ local function flying(one: One, dt: number, base: CFrame): CFrame -- высот�
 	elseif up < 0.35 and vy < 4 then
 		one.air, one.landed = 0, 0
 		one.body.phase = one.look.touch or 0.43
-		Kit.hit(one.body, clamp(-one.vy, 0, 90) * 0.2 * one.body.s)
+		Kit.hit(one.body, clamp(-one.vy, 0, 90) * 0.2 * (one.look.soak or 1) * one.body.s) -- soak: сколько удара гасят ноги
 		puff(base.Position, 1)
 		hear(base.Position, "land", 0.85, 0.7)
 		if one.look.thud then
@@ -590,7 +590,7 @@ local function rider(one: One, dt: number)
 			b.own.rear = 0
 		end
 		local want = if one.air > 0 or one.rear > 0 then "air" elseif one.landed < 0.24 and i.speed < 6 then "land" elseif one.trick then "trick" else nil
-		Kit.move(b, dt, base, want, if want == "air" then 0.08 elseif want == "trick" then 0.4 elseif one.landed < 0.3 then (look.settle or 0.13) else 0.24, one.vy, one.up)
+		Kit.move(b, dt, base, want, if want == "air" then look.loft or 0.08 elseif want == "trick" then 0.4 elseif one.landed < 0.3 then (look.settle or 0.13) else 0.24, one.vy, one.up)
 		Saddle.feel(one, dt)
 		local hands: any = {}
 		spec = if look.sit then (look.sit :: any)(one, hands, dt) else Saddle.sit(one)
@@ -763,8 +763,27 @@ local function farewell(player: Player, e: any, dt: number)
 		m.Transform = if one.legs[i] then before[i] else before[i]:Lerp(m.Transform, w)
 	end
 end
+-- Куда уйти пешком: не в стену и не в камеру. Поворот от морды.
+local AWAY = { 0.3, -0.3, 0.8, -0.8, 1.4, -1.4, 2.1, -2.1, 3 }
+local function way(one: One): number
+	local at, best, turn = one.goal * CF(0, 3, 0), -1e9, 0.3
+	local eye = (Env.camera().CFrame.Position - at.Position) * FLAT
+	for _, off in AWAY do
+		local face = at * A(0, off * one.side, 0)
+		local out = face.LookVector
+		local open = boxed(face, V3(2 * (one.look.wide or 1.5) + 0.6, 3, 1), out * 26) or 26
+		local score = open - 2 * abs(off)
+		if one.player == Env.player then
+			score -= 3 * max(0, 11 - (eye - out * clamp(eye:Dot(out), 0, 26)).Magnitude)
+		end
+		if score > best then
+			best, turn = score, off * one.side
+		end
+	end
+	return turn
+end
 local function finish(one: One) -- игрок на земле: дальше зверь сам
-	local s: Stray = { player = one.player, text = one.text or "", body = one.body, at = one.goal, t = 0, v = 0, turn = one.side }
+	local s: Stray = { player = one.player, text = one.text or "", body = one.body, at = one.goal, t = 0, v = 0, turn = way(one) }
 	table.insert(strays, s)
 	part(one, true)
 	if one.look.bye and (one.player ~= Env.player or not after) then
@@ -841,9 +860,10 @@ function Mount.pose(dt: number)
 		end
 		local go = s.t - 0.35
 		if go > 0 then
-			s.v = min(look.run * 0.72, s.v + 30 * dt)
-			local curve = s.turn * 1.5 * hill(go, 0.2, 0.45, 0.6, 1)
-			s.at = s.at * A(0, curve * dt, 0) * CF(0, 0, -s.v * dt)
+			s.v = min(look.run * (if abs(s.turn) > 0.8 then 0.2 else 0.72), s.v + 30 * dt)
+			local curve = clamp(s.turn * 6, -4.5, 4.5) * min(1, go / 0.2) * dt
+			s.turn -= curve
+			s.at = s.at * A(0, curve, 0) * CF(0, 0, -s.v * dt)
 		end
 		local dive = clamp((go - 1.15) / 0.4, 0, 1)
 		if dive > 0 and not (s :: any).dug then
@@ -1309,7 +1329,7 @@ function Mount.update(dt: number)
 		local seat = if one.look.tall then (one.look.tall :: any)(one) else one.look.seat.Y * one.body.s
 		local small = Env.view().Y < 500 -- телефон: хвост и круп закрывали бы дорогу, поэтому выше
 		local up = seat - 0.7 + (if small then 1 else 0)
-		local to = if one.phase == "down" then 0 else up
+		local to = if one.phase == "down" then 0 else up + (if one.trick then one.body.own.soar or 0 else 0) -- soar: зверь в трюке взлетел сам, камера провожает
 		one.high += (to - one.high) * (1 - exp(-dt * 3.2))
 		one.hum.CameraOffset = V3(0, one.high, 0)
 		if not Env.test and held then

@@ -13,9 +13,9 @@ local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
 local Beast: any = {
-	height = 12.2, run = 32, nose = 10.2, zoom = 25, bounce = 10, start = 0.7, bow = 0.45, hop = 0.35, spring = 0.63, room = 24, rear = 1.15, turn = 0.72, touch = 0.1, print = 1.05, fidget = true,
+	height = 12.2, run = 32, soak = 0.65, nose = 10.2, zoom = 25, bounce = 10, start = 0.7, bow = 0.45, hop = 0.35, spring = 0.63, room = 24, rear = 1.15, turn = 0.72, touch = 0.1, print = 1.05, fidget = true,
 	from = CF(17, 0, -15) * A(0, pi / 2, 0),
-	seat = V3(0, 9.5, 1.3), grip = { V3(0.95, 10.45, 0.22) }, wide = 2.7, hang = V3(1.95, -1.05, -0.05),
+	seat = V3(0, 9.5, 1.3), grip = { V3(1.02, 10.6, 0.32) }, wide = 2.7, hang = V3(1.95, -1.05, -0.05),
 	pad = { { -0.3, 9.97, 0.66, 1.00 }, { 0, 9.48, 0.70, 1.00 }, { 0.3, 9.97, 0.66, 1.00 }, { -0.14, 9.52, 1.00, 0.00 }, { 0.36, 9.47, 1.13, 0.00 }, { -0.45, 9.38, 1.34, 0.00 }, { -0.3, 9.32, 0.95, 1.00 }, { 0, 9.42, 0.95, 1.00 }, { 0.3, 9.32, 0.95, 1.00 }, { -0.3, 9.56, 1.20, 0.00 }, { 0, 9.76, 1.20, 0.00 }, { 0.3, 9.65, 1.20, 0.00 } },
 	legs = { LegFL = { tip = 1.25, heel = 0.85, y = 0.15, z = -2.3 }, LegFR = { tip = 1.25, heel = 0.85, y = 0.15, z = -2.3 }, LegBL = { tip = 1, heel = 0.85, y = 0.15, z = 2.75 }, LegBR = { tip = 1, heel = 0.85, y = 0.15, z = 2.75 } },
 	gaits = { -- иноходь: ноги одной стороны идут почти вместе
@@ -494,7 +494,8 @@ function Beast.climb(one: any, t: number): (Stance.Spec, any)
 end
 
 -- Сход: мамонт опускается на передние, седок перекидывает ногу и съезжает по лопатке спиной к ней.
-Beast.leave = { long = 1.35, off = 0.45, feet = 0.92, pose = function(one: any, t: number): (string?, number)
+local QUICK = 1.35 / 1.18 -- сход записан на 1,35 с, а управление отдаётся раньше 1,2: всё движение идёт быстрее
+Beast.leave = { long = 1.18, off = 0.4, feet = 0.8, pose = function(one: any, t: number): (string?, number)
 	one.body.own.glance = one.side * -0.35 * hill(t, 0.3, 0.7, 5, 6)
 	return "lie", 0.42
 end }
@@ -502,6 +503,7 @@ function Beast.spot(one: any): CFrame -- слезает лицом от мамо
 	return CF(one.side * (one.look.wide + 1.35), 0, 0.2) * A(0, -one.side * pi / 2, 0)
 end
 function Beast.slide(one: any, t: number): (Stance.Spec, any)
+	t *= QUICK
 	local b, k = one.body, one.doll.k
 	local q = Kit.seat(b)
 	local ride = Saddle.sit(one)
