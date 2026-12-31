@@ -213,9 +213,9 @@ function Post.take(player: Player): (string?, any)
 	return nil, { egg = egg, no = if no > 0 then no else nil }
 end
 
--- Что видит игрок: места друзей, готово ли яйцо и какой номер.
+-- Что видит игрок: места друзей, готово ли яйцо и какой номер. way: дорогу сегодня ещё не показывали, seen: показывали хоть раз.
 function Post.view(data: any): any
-	return if Post.on then { list = Rules.top(data.Post.F), no = data.Post.No, got = data.Post.Got, full = Rules.full(data.Post.F), way = data.Post.Day ~= today() } else nil
+	return if Post.on then { list = Rules.top(data.Post.F), no = data.Post.No, got = data.Post.Got, full = Rules.full(data.Post.F), way = data.Post.Day ~= today(), seen = data.Post.Day >= 0 } else nil
 end
 
 -- Кому хранилище не ответило, тех спрашиваем снова.

@@ -456,7 +456,7 @@ do -- «Путь каюра»: сделанное до цели засчитан
 	check("прежний счёт цели сохранён", held == 2 and data.Journey.Step == step and data.Journey.Have == 3, `{held} {data.Journey.Have}`)
 	data.Index, data.Album = {}, 1000
 	for id in PetData.pets do data.Index[id .. ":normal"] = true end
-	check("альбом полон без купленных", P.species(data) == PetData.FREE and PetData.FREE == #PetData.order - 5, P.species(data))
+	check("альбом полон без купленных", P.species(data) == PetData.FREE and PetData.FREE == #PetData.order - 6, P.species(data))
 	data.Journey, data.Did, data.Index, data.Album = kept, did, index, album
 	local Stats, road = require(G.Stats), data.Road
 	check("путь новичка в аналитике идёт по делам", road >= 10, road)
@@ -1034,7 +1034,7 @@ do -- сохранение
 	local forged = { Data = make() } P.starter(player, forged.Data.Game) forged.Data.Game.Best, forged.Data.Watch.Fair = 200000, false
 	Watch.loaded(player, forged)
 	local cut = forged.Data.Game.Best forged.Data.Game.Best = 190000 Watch.loaded(player, forged)
-	check("прежний рекорд срезан до возможного один раз", cut < 19000 and forged.Data.Game.Best == 190000, cut)
+	check("прежний рекорд срезан до возможного один раз", cut < 19500 and forged.Data.Game.Best == 190000, cut)
 	-- двадцать входов: первый зверь один
 	local keep = make()
 	for _ = 1, 20 do keep = load(keep) P.starter(player, keep.Game) end

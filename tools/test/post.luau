@@ -221,10 +221,10 @@ check("испорченный список: выдача ждёт", call(g, "Pos
 -- Дорога к моржу: раз в день.
 do
 	local w, dw = kid("Дорога")
-	check("первый вход за день: дорогу показать", Post.view(dw).way == true)
+	check("первый вход за день: дорогу показать, события ещё не видел", Post.view(dw).way == true and Post.view(dw).seen == false)
 	check("показали", call(w, "Post.Way").ok and Post.view(dw).way == false)
 	dw.Post.Day -= 1
-	check("назавтра снова", Post.view(dw).way == true)
+	check("назавтра снова, а событие уже видел", Post.view(dw).way == true and Post.view(dw).seen == true)
 end
 
 -- Подделки.
