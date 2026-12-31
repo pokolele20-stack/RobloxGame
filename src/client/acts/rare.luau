@@ -857,4 +857,134 @@ E.hoop_cobra = { time = 4.8, hero = { turn = 0.34, high = 0.08, look = 0.4, see 
 	end
 end }
 
+-- Детёныш моржа. Выкатился, от радости шлёпает на пузе полный круг, разогнался и проехал животом к зрителю.
+-- На торможении отцовская фуражка съехала на глаза: темно. Поискал свет, вскинул голову, фуражка подскочила и села как надо.
+E.walrus_pup = { time = 5.2, hero = { turn = 0.4, high = 0.3, look = 0.44, see = 1.62 }, shots = {
+	{ t = 0, turn = 0.1, high = 0.16, look = 0.3, see = 1.5, on = 0.4 },
+	{ t = 0.6, turn = 0.05, high = 0.14, look = 0.28, see = 1.55, on = 0.6 },
+	{ t = 1.6, turn = -0.1, high = 0.12, look = 0.3, see = 1.5, on = 0.6 },
+	-- Едет в объектив, камера у самого снега.
+	{ t = 2.1, turn = -0.06, high = 0.16, look = 0.36, see = 1.5, on = 0.6 },
+	{ t = 2.8, turn = 0.05, high = 0.24, look = 0.44, see = 1.4, on = 1 },
+	-- Козырёк на глазах.
+	{ t = 2.95, turn = 0.16, high = 0.46, look = 0.02, see = 0.8, node = "Head", fov = 34, cut = true },
+	{ t = 3.8, turn = 0.24, high = 0.42, look = 0.1, see = 1, node = "Head", fov = 34 },
+	{ t = 4.25, turn = 0.3, high = 0.32, look = 0.5, see = 1.3 },
+}, play = function(e: any): Move
+	local h = e.tall
+	e.world.want = 0.8
+	-- Круг четырьмя шлепками, пятый в разгон. Каждый: выжался на ластах, пролетел низко, шлёпнулся.
+	local hops = { { 0.5, 0.62, 0.12, -1.75 }, { 0.92, 0.72, 0.62, -3.0 }, { 1.32, 0.16, 0.98, -4.5 }, { 1.7, -0.42, 0.78, -5.8 } }
+	local stops: { any } = { { 0, 0, 0, yaw = -1.3, y = h * 0.08 } }
+	for i, s in hops do
+		table.insert(stops, { s[1], s[2] * h, s[3] * h, how = "leap", yaw = s[4], high = h * (if i == 1 then 0.17 else 0.07), sink = if i == 1 then 0.01 else 0.08, set = 0.1 })
+	end
+	local last = 2 * pi
+	table.insert(stops, { 2.02, -0.2 * h, 0.5 * h, how = "leap", yaw = -5.95, high = h * 0.05, sink = 0.08, set = 0.16 })
+	table.insert(stops, { 2.86, 0, 0, how = "slide", yaw = -last - 0.08 })
+	table.insert(stops, { 9, 0, 0, yaw = -last - 0.08 })
+	local play = e:path(stops, 0, 0.45)
+	e:cue(0.02, function()
+		e:puff_(V3(0, 0, 0), 8, h * 0.16, h * 0.8, WHITE)
+	end)
+	local function flop(at: number, x: number, z: number, power: number)
+		e:cue(at, function()
+			e:slam(V3(x, 0, z), 0.5 * power, "land")
+			Sound.play("splat", 1.15 + 0.1 * rnd(), 0.5 * power)
+			e:puff_(V3(x, 0, z), 7, h * 0.12, h * 0.7 * power, WHITE)
+		end)
+	end
+	for i, s in hops do
+		flop(s[1], s[2] * h, s[3] * h, if i == 1 then 1.5 else 1)
+	end
+	flop(2.02, -0.2 * h, 0.5 * h, 1.4)
+	-- Снег усами в обе стороны от груди, пока едет.
+	for i = 0, 8 do
+		e:cue(2.06 + i * 0.07, function()
+			local p, k = e.here, 1 - i / 11
+			for _, side in { -1, 1 } do
+				e:spray(p + V3(side * h * 0.22, 0, -h * 0.16), V3(side * h * 0.8, h * 0.3, h * 0.2) * k, 2, h * 0.05 * k)
+				e:puff_(p + V3(side * h * 0.24, 0, 0), 2, h * 0.11 * k, h * 0.5 * k, WHITE)
+			end
+		end)
+	end
+	local DROP, TOSS, SIT = 2.62, 3.86, 4.2 -- фуражка съехала, голова пошла вверх, фуражка села
+	e:cue(DROP + 0.12, function()
+		Sound.play("land", 1.7, 0.35)
+	end)
+	e:cue(TOSS + 0.02, function()
+		Sound.play("snow_throw", 1.3, 0.5)
+	end)
+	e:cue(SIT, function()
+		Sound.play("land", 1.6, 0.45)
+	end)
+	e:cue(4.46, function()
+		e:boom(0.35, "wild")
+	end)
+	e.body.onFoot = nil
+	local spread = { { 0.5, 0 }, { 1.98, 0 }, { 2.12, 1 }, { 2.7, 1 }, { 2.98, 0 } }
+	local pose: { [string]: Lane } = {
+		-- Хребет волной: перед прыжком грудь вверх, на шлепке вниз.
+		pitch = { { 0, 0.1 } }, chest = { { 0, 0.1 } }, neck = { { 0, 0.1 } }, head = { { 0, 0 } }, lift = { { 0, 0 } }, tail = { { 0, 0.3 } },
+		look = { { 2.86, 0 }, { 3.08, 0.42 }, { 3.3, 0.36 }, { 3.52, -0.44 }, { 3.7, -0.38 }, { 3.84, 0 }, { 4.7, 0 }, { 5.3, -0.24 } },
+		tilt = { { 2.9, 0 }, { 3.1, 0.12 }, { 3.5, -0.14 }, { 3.8, 0 }, { 4.75, 0 }, { 5.2, 0.12 } },
+		jaw = { { 1.9, 0 }, { 2.1, -0.4 }, { 2.6, -0.35 }, { 2.76, 0 }, { 4.36, 0 }, { 4.5, -0.55 }, { 4.72, -0.5 }, { 4.9, -0.1 }, { 5.4, -0.12 } },
+	}
+	local function put(name: string, t: number, v: number)
+		table.insert(pose[name], { t, v })
+	end
+	for i, t in { 0.5, 0.92, 1.32, 1.7, 2.02 } do
+		put("pitch", t - 0.13, -0.02) put("pitch", t, -0.12) put("pitch", t + 0.13, 0.02)
+		put("chest", t - 0.12, 0.12) put("chest", t + 0.03, -0.14) put("chest", t + 0.18, 0.1)
+		put("neck", t - 0.1, 0.16) put("neck", t + 0.07, -0.2) put("neck", t + 0.21, 0.12)
+		put("head", t - 0.08, 0.05) put("head", t + 0.1, -0.16) put("head", t + 0.23, 0.05)
+		put("lift", t - 0.1, 0) put("lift", t + 0.05, -0.05) put("lift", t + 0.2, 0)
+		put("tail", t - 0.1, 0.35) put("tail", t + 0.12, -0.1)
+	end
+	-- Едет на груди, потом встал на ласты, клюнув носом.
+	for _, k in { { "chest", 2.3, -0.1 }, { "chest", 2.62, -0.12 }, { "chest", 2.84, -0.16 }, { "chest", 3.06, 0 }, { "chest", 3.72, 0.04 }, { "chest", 3.84, -0.1 }, { "chest", 3.98, 0.16 }, { "chest", 4.24, -0.04 }, { "chest", 4.5, 0.06 }, { "chest", 5.4, 0 },
+		{ "neck", 2.3, 0.24 }, { "neck", 2.6, 0.2 }, { "neck", 2.8, -0.22 }, { "neck", 3.06, 0 }, { "neck", 3.72, 0.02 }, { "neck", 3.86, -0.24 }, { "neck", 3.99, 0.2 }, { "neck", 4.22, -0.16 }, { "neck", 4.5, 0 }, { "neck", 5.4, -0.08 },
+		{ "head", 2.3, 0.08 }, { "head", 2.6, 0.04 }, { "head", 2.8, -0.14 }, { "head", 3.06, 0.02 }, { "head", 3.72, 0 }, { "head", 3.87, -0.2 }, { "head", 4.0, 0.2 }, { "head", 4.22, -0.16 }, { "head", 4.5, 0.02 }, { "head", 5.4, -0.1 },
+		{ "lift", 2.12, -0.17 }, { "lift", 2.62, -0.19 }, { "lift", 2.76, -0.1 }, { "lift", 3.0, 0 }, { "lift", 3.86, -0.04 }, { "lift", 4.0, 0.01 }, { "lift", 4.24, -0.03 }, { "lift", 4.5, 0 },
+		{ "pitch", 2.18, -0.2 }, { "pitch", 2.66, -0.2 }, { "pitch", 2.86, -0.14 }, { "pitch", 3.1, 0 }, { "tail", 2.3, 0.3 }, { "tail", 2.9, 0 }, { "tail", 4.5, 0.25 }, { "tail", 5.2, 0 } } :: { { any } } do
+		put(k[1], k[2], k[3])
+	end
+	-- В полёте и на пузе ласты в стороны и назад.
+	pose.F = { { 0, 0.5, 0.2, 0 }, { 0.4, 0.35, -0.2, 0 }, { 0.52, 0, 0, 0 }, { 2.0, 0, 0, 0 } }
+	-- Правым ластом шлёп по снегу дважды: готов ехать.
+	pose.FR = { { 4.46, 0, 0, 0 }, { 4.6, 0.34, -0.3, -0.3 }, { 4.72, 0, 0, 0 }, { 4.84, 0.26, -0.24, -0.2 }, { 4.95, 0, 0, 0 } }
+	for _, at in { 4.72, 4.95 } do
+		e:cue(at, function()
+			local spot = e.here + V3(-h * 0.24, 0, -h * 0.28)
+			Sound.play("splat", 1.4, 0.4)
+			e:puff_(spot, 5, h * 0.08, h * 0.5, WHITE)
+			e:spray(spot, V3(-h * 0.4, h * 0.5, -h * 0.1), 3, h * 0.035)
+		end)
+	end
+	e:pose(lanes(pose, 5.6))
+	local wide = lanes({ on = spread }, 5.6)
+	return function(t: number, dt: number): ...any
+		local at, mood, speed = play(t, dt)
+		stare(e, t, 2.7)
+		local out = wide[math.clamp(math.floor(t * 24) + 1, 1, #wide)][2].on
+		e.body.extra.LegFL1, e.body.extra.LegFR1 = { 0, 0, -0.5 * out }, { 0, 0, 0.5 * out }
+		-- Фуражка: сползла вперёд на глаза, от рывка головы подскочила по дуге и села чуть набок.
+		local down = soft(t, DROP, DROP + 0.13) * (1 - soft(t, TOSS + 0.04, TOSS + 0.12))
+		local bob = 0.12 * hump(t, DROP + 0.11, DROP + 0.18, DROP + 0.18, DROP + 0.3)
+		local up = 0
+		if t > TOSS + 0.08 and t < SIT then
+			local u = (t - TOSS - 0.08) / (SIT - TOSS - 0.08)
+			up = 4 * u * (1 - u) * 1.7
+		end
+		local squash = 0.14 * hump(t, SIT, SIT + 0.05, SIT + 0.06, SIT + 0.2)
+		local tip = 0.16 * soft(t, TOSS + 0.1, SIT)
+		-- На пузе ласты вытянуты, как в полёте, и встают на снег, когда почти остановился.
+		if t > 2.02 and t < 2.96 then
+			e.rig.anim.tau, e.rig.anim.up, e.body.drag = if t < 2.56 then 0.5 elseif t < 2.7 then 0.5 + 0.5 * (t - 2.56) / 0.14 else 1 + (t - 2.7) / 0.26, 0, false
+		end
+		e.body.move.Cap = CF(V3(0, -2.6 * down + bob + up - squash, -1.7 * down) * e.rig.scale) * A(-0.12 * down + 0.5 * up / 1.7, 0, -tip)
+		return at, mood, speed
+	end
+end }
+
 return E

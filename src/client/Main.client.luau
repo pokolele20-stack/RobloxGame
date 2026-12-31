@@ -406,7 +406,7 @@ RunService.RenderStepped:Connect(function(real: number)
 		Hud.dot("gifts", Windows.giftReady())
 		Ui.fit()
 		-- Свободен в лагере третью секунду подряд: новое объяснение или предложение, но не то и другое разом.
-		calm = if Hud.free() and not DuelHud.open() and not Guide.active() and not Hud.training and not Intro.active and not RunView.active and not World.indoors then calm + 1 else 0
+		calm = if Hud.free() and not DuelHud.open() and not Guide.active() and not Hud.training and not Intro.active and not RunView.active and not World.indoors and not Camp.leading then calm + 1 else 0
 		-- Обучение пройдено или пропущено: сразу окно «Вдвоём». Ролики качаются, пока оно идёт.
 		if Guide.active() or Hud.window == "guide" or calm == 1 then
 			Duo.load()

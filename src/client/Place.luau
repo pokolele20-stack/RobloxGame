@@ -173,6 +173,10 @@ function Place.quit()
 	local one = all[Env.player]
 	if one then
 		if one.mark then
+			local def = defs[one.mark.place]
+			if def and def.quit then
+				def.quit()
+			end
 			left = one.text
 			Net.Send("Place.Leave")
 			one.root.Anchored = false

@@ -450,6 +450,7 @@ local TEXT: { [string]: { string } } = {
 	t_pan = { "Knock the boulder away", "Отбей глыбу" },
 	hint_nitro = { "Boost is ready", "Рывок готов" },
 	hint_nest = { "Your egg is ready", "Яйцо готово" },
+	hint_post = { "Meet the walrus", "Загляни к моржу" },
 	post = { "Radiant egg", "Сияющее яйцо" },
 	post_board = { "Left", "Осталось" },
 	post_of = { "of %d", "из %d" },

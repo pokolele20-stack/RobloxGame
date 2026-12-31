@@ -1131,6 +1131,28 @@ local function goal(plot: Plot, now: number): (string?, Vector3?)
 	return step, if step then spotOf(plot, step, now) else nil
 end
 
+-- Дорога, которую просит показать не обучение, а событие лагеря (морж-почтальон). Новичку свои стрелки важнее.
+Camp.lead = nil :: ((Vector3) -> (Vector3?, string?))?
+Camp.leading = false
+
+-- Со своего участка на дорогу, по дороге к площади, оттуда прямо. Сквозь двор и заборы стрелки не идут.
+local PLAZA = Vector3.new(-14, 0, 173)
+local function out(plot: Plot, from: Vector3, to: Vector3): Vector3
+	local frame, side = Plots.frame(plot.number), Plots.side(plot.number)
+	local a, x = frame:PointToObjectSpace(from), -side * Plots.AISLE
+	if math.abs(a.X) < Plots.WIDE / 2 and a.Z > Plots.FRONT - 6 then
+		if math.abs(a.X - x) < 5 then
+			return frame * Vector3.new(x, 0, Plots.FRONT - 17)
+		elseif a.Z > Plots.BACK - 2 then
+			return frame * Vector3.new(x, 0, Plots.BACK + 3)
+		elseif a.Z > Plots.FRONT then
+			return frame * Vector3.new(side * 5.5, 0, Plots.BACK + 1)
+		end
+		return frame * Vector3.new(x, 0, Plots.FRONT - 17)
+	end
+	return if from.Z < PLAZA.Z - 8 then Vector3.new(math.clamp(from.X, -14, 14), 0, PLAZA.Z) else to
+end
+
 local function guide(plot: Plot, root: BasePart, now: number, t: number, dt: number)
 	if #arrow == 0 then
 		buildGuide()
@@ -1138,6 +1160,13 @@ local function guide(plot: Plot, root: BasePart, now: number, t: number, dt: num
 	local step, to = goal(plot, now)
 	Hud.hint = if not step and to then "hint_nest" else ""
 	Guide.show(step, to, dt)
+	Camp.leading = false
+	if not step and not to and Camp.lead then
+		local spot, hint = Camp.lead(root.Position)
+		if spot then
+			to, Camp.leading, Hud.hint = spot, true, hint or ""
+		end
+	end
 	local on = to ~= nil
 	if on ~= shown then
 		shown = on
@@ -1156,7 +1185,7 @@ local function guide(plot: Plot, root: BasePart, now: number, t: number, dt: num
 		piece.part.CFrame = at * piece.at
 	end
 	local from = Vector3.new(root.Position.X, 0, root.Position.Z)
-	local way = (via(plot, from, to) - from) * Vector3.new(1, 0, 1)
+	local way = ((if Camp.leading then out else via)(plot, from, to) - from) * Vector3.new(1, 0, 1)
 	for i, pair in chevrons do
 		local far = 4 + (i - 1 + t * 1.6 % 1) * 5
 		local hidden = far > way.Magnitude - 3

@@ -212,6 +212,15 @@ local g, dg = ready("Ж")
 cell = "мусор"
 check("испорченный список: выдача ждёт", call(g, "Post.Take").code == "Later" and cell == "мусор" and dg.Post.Got == 0) cell = keep
 
+-- Дорога к моржу: раз в день.
+do
+	local w, dw = kid("Дорога")
+	check("первый вход за день: дорогу показать", Post.view(dw).way == true)
+	check("показали", call(w, "Post.Way").ok and Post.view(dw).way == false)
+	dw.Post.Day -= 1
+	check("назавтра снова", Post.view(dw).way == true)
+end
+
 -- Подделки.
 check("лишние слова в запросе ничего не дают", call(f[7][1], "Post.Take", 1, "egg_radiant").code == "NotYet")
 local h = kid("З") people[h] = nil

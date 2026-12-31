@@ -40,7 +40,7 @@ export type Data = {
 	Gifts: { Day: number, Sec: number, Got: { number } }, -- посылки за сегодня: сколько секунд сыграно, какие взяты
 	HotEgg: { Day: number, Got: number }, -- сколько горячих яиц довёз за сегодня
 	Pals: { Day: number, Got: number, List: { [string]: number } }, -- с кем ехал вдвоём: 1 ехали, 2 подарок получен. Got: сколько новых за сутки (Together)
-	Post: { F: { [string]: { n: number, t: number } }, No: number, Got: number }, -- событие моржа: поездки с друзьями, номер яйца (-1 кончились), 1 сияющее взято, 2 яйцо йети (Post)
+	Post: { F: { [string]: { n: number, t: number } }, No: number, Got: number, Day: number }, -- событие моржа: поездки с друзьями, номер яйца (-1 кончились), 1 сияющее взято, 2 яйцо йети, день, когда показали дорогу (Post)
 	Wins: number, Duels: { [string]: { number } }, -- кубки гонки вдвоём и когда за какого соперника платили
 	Learned: { [string]: number }, -- уроки препятствий: сколько раз показаны (Lesson)
 	Did: { [string]: number }, -- сколько раз делал то, что «Путь каюра» просит сделать хоть раз (Journey.EVER)
@@ -81,7 +81,7 @@ function P.default(): Data
 		Wild = { Window = 0, Got = {} }, Trade = { Window = 0, Sold = {} },
 		Nests = {}, Boosts = {}, LastSeen = 0, Quests = { Day = -1, List = {} },
 		Intro = false, Runs = 0, Hatched = 0, FreeRevive = -1, Calls = 0, YetiEvent = 0, Settings = {},
-		Gifts = { Day = -1, Sec = 0, Got = {} }, HotEgg = { Day = -1, Got = 0 }, Pals = { Day = -1, Got = 0, List = {} }, Post = { F = {}, No = 0, Got = 0 }, Wins = 0, Duels = {}, Learned = {}, Met = {}, Did = {}, Road = 0, Packs = {}, Offered = -1, Trek = Trek.default(),
+		Gifts = { Day = -1, Sec = 0, Got = {} }, HotEgg = { Day = -1, Got = 0 }, Pals = { Day = -1, Got = 0, List = {} }, Post = { F = {}, No = 0, Got = 0, Day = -1 }, Wins = 0, Duels = {}, Learned = {}, Met = {}, Did = {}, Road = 0, Packs = {}, Offered = -1, Trek = Trek.default(),
 		Yard = { V = 1, L = "", Own = {}, Box = 0, Track = -1 },
 	} :: any
 end

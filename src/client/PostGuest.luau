@@ -1,6 +1,6 @@
 --!strict
 -- Игрок принимает яйцо у моржа-почтальона: подошёл, протянул руки, просел под тяжестью, попятился, устоял, подбросил его двумя руками, поймал уже маленьким и убрал за спину. Считается от секунды дела.
--- Яйцо от передачи и до сумки стоит относительно его ног: PostMan.egg.
+-- Яйцо от передачи и до сумки стоит относительно его ног: PostGuest.egg.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Rules = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Post"))
 local Stance = require(script.Parent.Stance)

@@ -22,6 +22,9 @@ local Pets = require(script.Parent.Pets)
 local Places = require(script.Parent.Places)
 local Stats = require(script.Parent.Stats)
 
+local function today(): number
+	return os.time() // 86400
+end
 type Book = { N: number, O: { [string]: number } } -- сколько отдано и кому какой номер
 local LIVE = RunService:IsRunning() and not RunService:IsStudio()
 
@@ -210,7 +213,7 @@ end
 
 -- Что видит игрок: места друзей, готово ли яйцо и какой номер.
 function Post.view(data: any): any
-	return if Post.on then { list = Rules.top(data.Post.F), no = data.Post.No, got = data.Post.Got, full = Rules.full(data.Post.F) } else nil
+	return if Post.on then { list = Rules.top(data.Post.F), no = data.Post.No, got = data.Post.Got, full = Rules.full(data.Post.F), way = data.Post.Day ~= today() } else nil
 end
 
 -- Кому хранилище не ответило, тех спрашиваем снова.
@@ -241,6 +244,19 @@ function Post.Init()
 		handler = function(player: Player)
 			local code, data = Post.take(player)
 			return if code then Net.fail(code) else Net.ok(data)
+		end,
+	})
+	-- Дорогу к моржу сегодня уже показали.
+	Net.Handle("Post.Way", {
+		rate = { burst = 3, perSecond = 0.5 },
+		args = {},
+		handler = function(player: Player)
+			local data = P.get(player)
+			if not data then
+				return Net.fail("NotReady")
+			end
+			data.Post.Day = today()
+			return Net.ok()
 		end,
 	})
 	if not LIVE then

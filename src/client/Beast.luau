@@ -40,6 +40,8 @@ local GAIT: { [string]: Gait } = {
 	walk = { duty = 0.55, step = 0.95, clear = 0.3, max = 2.1, off = { LegBL = 0, LegFL = 0.27, LegBR = 0.5, LegFR = 0.77, LegML = 0.63, LegMR = 0.13 } },
 	biped = { duty = 0.4, step = 1.2, clear = 0.42, max = 2.8, off = { LegL = 0, LegR = 0.5, LegBL = 0, LegBR = 0.5 } },
 	ape = { duty = 0.38, step = 1.15, clear = 0.4, max = 2.2, off = { ArmL = 0, ArmR = 0.13, LegL = 0.46, LegR = 0.58 } },
+	-- Ластоногий: выжался на обоих передних ластах, шлёпнулся на пузо и проехал, хвостовые ласты подталкивают.
+	flop = { duty = 0.46, step = 1.35, clear = 0.5, max = 2.5, off = { LegFL = 0, LegFR = 0.05, LegBL = 0.4, LegBR = 0.46 } },
 	hop = { duty = 0.42, step = 1.5, clear = 0.35, max = 2.3, off = { LegBL = 0, LegBR = 0.02, LegL = 0, LegR = 0.02 } },
 }
 
@@ -749,6 +751,15 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			o.chest = 0.14 * cos(w)
 			o.neck, o.head = -0.1 * sin(w + 2.5), -0.08 * sin(w + 2.1)
 			o.roll = 0.03 * sin(w)
+		elseif gaitName == "flop" then
+			o.lift = 0.075 * cos(w - 1.35) - 0.005
+			o.pitch = 0.02 + 0.14 * cos(w - 0.75)
+			o.chest = 0.1 * cos(w - 1.7)
+			o.neck, o.head = 0.02 - 0.1 * cos(w - 1.5), -0.07 * cos(w - 2.1)
+			o.slide = -0.06 * cos(w - 3.4)
+			o.roll = 0.03 * sin(w + 0.4)
+			o.tail = 0.24 * cos(w - 4.6)
+			o.ears = 0.1 * cos(w - 2.4)
 		elseif gaitName == "hop" then
 			-- Толчок, полёт по дуге, приземление на задние.
 			local d = (gait :: Gait).duty

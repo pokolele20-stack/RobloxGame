@@ -41,6 +41,7 @@ for i, n in { "NordicFox", "Pavel_2014", "sledqueen", "Tundra88", "Olaf", "Mika_
 	table.insert(env.players, setmetatable({ DisplayName = n, Name = n, UserId = i + 20, GetAttribute = function(_, k) return at[k] end }, { __index = me }))
 end
 me.attrs.Speed, me.attrs.Best = 8.01e7, 12480
+if what == "postlead" then me.attrs.Plot = tonumber(string.match("--ARG", "plot(%d)")) or 2 State.data.post = { list = {}, full = false, got = 0, no = 0, way = true } end
 root.CFrame = State.campSpawn()
 for _ = 1, 30 do frame(1 / 30, true) end
 WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 16, 178), Vector3.new(-66, 5, 138))
@@ -48,6 +49,23 @@ local EXTRA = { oddsyeti = { "shop", function() Windows.gamble("YetiEvent") end 
 	drop = { "pets", function() click("Bulk") click(L.name(PetData.RARITY[2])) end }, dropsure = { "pets", function() click("Bulk") click(L.name(PetData.RARITY[2])) click(10) click(14) click("Drop") end } }
 local tail = (if ru then "_ru" else "") .. (if small then (if table.find(arg, "se") then "_se" else "_phone") else "") .. (if table.find(arg, "low") then "_low" elseif table.find(arg, "got") then "_got" elseif table.find(arg, "pad") then "_pad" elseif table.find(arg, "packs") then "_" .. arg[#arg] elseif table.find(arg, "new") or table.find(arg, "late") or table.find(arg, "full") or table.find(arg, "few") then "_" .. arg[#arg] else "")
 if table.find(arg, "mate") then Hud.mate = function() return "one", env.players[2] end end Hud.friends() State.data.boosts.speed = os.time() + 740 Hud.campUpdate(1 / 30)
+if what == "postlead" then -- стрелки до моржа из своего участка: у ворот, с настила, на полпути и у круга, где они гаснут
+	local cam, Post = WS.CurrentCamera, require(Shared.Post)
+	local function look(at, name)
+		root.CFrame = at
+		for _ = 1, 20 do frame(1 / 30, true) end
+		cam.CFrame, cam.FieldOfView = CFrame.lookAt((at * CFrame.new(0, 11, 17)).Position, (at * CFrame.new(0, 1, -14)).Position), 70
+		for _ = 1, 40 do frame(1 / 30, true) end
+		Rig.flush() shot("ui_postlead_" .. name .. tail)
+		print(name, "стрелка", Camp.leading, Hud.hint)
+	end
+	local goal, here = (Post.AT * CFrame.new(0, 0, -21)).Position, State.campSpawn()
+	look(CFrame.lookAt(here.Position, Vector3.new(0, here.Y, 173)), "spawn")
+	look(require(Shared.Plots).deck(me.attrs.Plot) * CFrame.new(6, 3, 0), "deck")
+	look(CFrame.lookAt(Vector3.new(-8, 3, 168), goal * Vector3.new(1, 0, 1) + Vector3.new(0, 3, 0)), "plaza")
+	look(CFrame.lookAt(goal + Vector3.new(10, 3, -3), goal + Vector3.new(0, 3, 0)), "ring")
+	return done()
+end
 if what == "postcamp" then -- морж глазами игрока: у места появления и у круга
 	local P, cam = mod("Place"), WS.CurrentCamera
 	local function look(a, b, name) cam.CFrame, cam.FieldOfView = CFrame.lookAt(a, b), 70 for _ = 1, 150 do frame(1 / 30, true) P.update(1 / 30) P.pose(1 / 30) mod("SnowMan").update(1 / 30) end Rig.flush() drawSigns() shot("ui_postcamp_" .. name .. tail) signs:ClearAllChildren() end

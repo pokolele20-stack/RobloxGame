@@ -1,5 +1,5 @@
 --!strict
--- Событие «Сияющее яйцо» в лагере: морж-почтальон у выхода с дороги, доска с остатком, вручение и небольшое окно. Правила в shared/Post, движения моржа в Postman, игрока в PostMan.
+-- Событие «Сияющее яйцо» в лагере: морж-почтальон у выхода с дороги, доска с остатком, вручение и небольшое окно. Правила в shared/Post, движения моржа в Postman, игрока в PostGuest.
 -- Пока событие выключено, ничего не строится. Строится после входа, по вещи за кадр (Place).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -14,7 +14,7 @@ local Hud = require(script.Parent.Hud)
 local L = require(script.Parent.L10n)
 local Lumps = require(script.Parent.SnowMan)
 local Make = require(script.Parent.Make)
-local Man = require(script.Parent.PostMan)
+local Man = require(script.Parent.PostGuest)
 local PetIcon = require(script.Parent.PetIcon)
 local Place = require(script.Parent.Place)
 local Postman = require(script.Parent.Postman)
@@ -602,12 +602,40 @@ local function tell()
 	telling = false
 end
 
+-- Дорога к моржу: у правого ряда он за спиной. Раз в день, пока есть яйца. Гаснет, когда дошёл, открыл окно или поехал.
+local lead: { on: boolean, done: boolean, t: number } = { on = false, done = false, t = 0 }
+local function road(from: Vector3): (Vector3?, string?)
+	local post, data = State.data and State.data.post, State.data
+	if lead.done or not post then
+		return nil, nil
+	end
+	if not lead.on then
+		if not post.way or post.got > 0 or left() == 0 then
+			lead.done = true
+			return nil, nil
+		elseif data.settings.g_done ~= true or not Hud.free() then
+			return nil, nil
+		end
+		lead.on, lead.t = true, os.clock()
+		task.spawn(Net.Request, "Post.Way")
+	end
+	if ((from - RING) * V3(1, 0, 1)).Magnitude < 24 or Hud.window == "post" or os.clock() - lead.t > 90 then
+		lead.done = true
+		return nil, nil
+	end
+	return RING + V3(0, 9, 0), "hint_post"
+end
+
 function View.init()
 	if not Rules.ON and Workspace:GetAttribute("Post") ~= true then -- второе для проверок
 		return
 	end
 	Windows.add("post", Rules.EGG, C.violet, C.blue, window, V2(792, 524))
 	Camp.ring("post", RING, "B06CFF")
+	Camp.lead = road
+	Env.player:GetAttributeChangedSignal("Running"):Connect(function()
+		lead.done = lead.done or lead.on
+	end)
 	Place.add("post", { at = AT.Position, far = 230, idle = FLOOR * V3(0, 10, -6), build = build, pose = pose, view = view, jump = function()
 		return "stay"
 	end, roam = function()

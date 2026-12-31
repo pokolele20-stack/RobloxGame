@@ -53,6 +53,7 @@ local WHO: { [string]: { any } } = {
 	yeti_king = { "9DFBFF", "A3C6F4", "3A4678", "paw" },
 	celestial_qilin = { "FFDF2E", "52C9A0", "FFC02E", "hoof", true },
 	void_tarasque = { "FFC53A", "9786CC", "FFF3DF", "claw", true },
+	walrus_pup = { "8FD8FF", "9C5A45", "7A3B45", "paw" },
 }
 function Eye.who(id: string): { any }
 	return WHO[id] or { "FFE14A", "7296D4", "FFF1D2", "paw" }

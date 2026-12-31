@@ -17,7 +17,7 @@ for name, e in Eggs.eggs do if e.zone == pet.zone and e.luck == 1 and egg == "eg
 egg = string.match(arg, ",(egg_[%w_]+)") or egg -- ,egg_space: из другого яйца, мир сцены его
 local wild, g = string.find(arg, ",wild") ~= nil, nil
 for t in PetData.TIER do if string.find(arg, "," .. t) then g = t end end
-local e = Hatch.begin({ s = id, m = "normal", x = 0, new = true, egg = if wild then nil else egg, wild = wild or nil, g = g, way = tonumber(string.match(arg, ",way(%d)")) } :: any)
+local e = Hatch.begin({ s = id, m = if string.find(arg, ",radiant") then "radiant" else "normal", x = 0, new = true, egg = if wild then nil else egg, wild = wild or nil, g = g, way = tonumber(string.match(arg, ",way(%d)")) } :: any)
 local made, t0 = 0, os.clock()
 local peak = 0
 local function count() -- пик за сцену: на телефон не больше 260 своих деталей

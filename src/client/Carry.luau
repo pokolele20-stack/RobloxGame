@@ -40,4 +40,5 @@ return {
 	toxic_angler = { head = "Head", face = { -1.14, -3.62 }, bite = { -0.89, -3.62 }, front = { 2.11, 3.56 } },
 	toxic_hydra = { head = "HeadA", face = { -0.06, -3.91 }, bite = { -0.94, -3.87 }, front = { 12.39, 6.01 } },
 	void_tarasque = { head = "Head", face = { -0.17, -5.61 }, bite = { -1.98, -5.12 }, front = { 9.5, 12.67 } },
+	walrus_pup = { head = "Head", face = { 1.04, -4.35 }, bite = { -0.28, -3.73 }, front = { 6.84, 7.85 } },
 } :: { [string]: { head: string, face: { number }, bite: { number }, front: { number }, back: { number }? } }

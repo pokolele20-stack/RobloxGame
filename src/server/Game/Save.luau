@@ -95,6 +95,7 @@ function Save.check(all: { [string]: any }): { string }
 	end
 	number(data.Post, "No", -1, 1e6, true)
 	number(data.Post, "Got", 0, 2, true)
+	number(data.Post, "Day", -1, 1e9)
 	if type(data.Post.F) ~= "table" then
 		data.Post.F = {}
 		table.insert(fixed, "Post")
