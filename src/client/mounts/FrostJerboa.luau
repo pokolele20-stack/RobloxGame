@@ -13,8 +13,8 @@ local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
 local Beast: any = {
-	height = 11.4, run = 38, soak = 0.5, loft = 0.16, fidget = true, nose = 1.7, zoom = 21, bounce = 15, start = 0.05, room = 6, spring = 1.32, touch = 0, print = 0.45, bow = 0.62, wide = 2.1,
-	on = "Head", hold = "Ear", seat = V3(0, 3.36, 0), grip = { V3(0.46, 3.52, -0.5), V3(0.44, 3.45, -0.48) }, hang = V3(2.05, -1.2, -0.55),
+	height = 11.4, run = 38, soak = 0.5, loft = 0.16, fidget = true, nose = 1.7, zoom = 21, bounce = 15, start = 0.05, room = 6, spring = 1.32, touch = 0, print = 0.45, bow = 0.4, stoop = 0.24, wide = 2.1,
+	on = "Head", hold = "Ear", seat = V3(0, 3.36, 0), grip = { V3(0.46, 3.52, -0.5), V3(0.44, 3.45, -0.48) }, hang = V3(2.2, -1.2, -0.55),
 	pad = { { -0.3, 3.29, -0.1, 0 }, { 0, 3.4, -0.1, 0 }, { 0.3, 3.29, -0.1, 0 }, { -0.3, 3.26, 0.1, 0 }, { 0, 3.38, 0.1, 0 }, { 0.3, 3.26, 0.1, 0 }, { -0.3, 3.11, 0.3, 0 }, { 0, 3.21, 0.3, 0 }, { 0.3, 3.11, 0.3, 0 } },
 	push = 1,
 	legs = { LegBL = { tip = 1.45, heel = 0.05 }, LegBR = { tip = 1.45, heel = 0.05 } },
@@ -158,7 +158,7 @@ function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	o.nose = 0.04
 	ears(o, 0.1, 0.5 - 0.5 * hill(u, 0.3, 0.5, 0.9, 1.1), 0.1)
 	paws(o, 0.6, i.t * 11)
-	o.Tail, o.Tail2, o.Tail3 = keys({ { 0, V3(0.35, 0, 0) }, { 0.5, V3(-0.1, 0, 0) }, { 1, V3(-0.4, 0, 0) } }, u), V3(0.2 * sin(u * 5), 0, 0), V3(0.3 * sin(u * 5 - 1), 0, 0)
+	o.Tail, o.Tail2, o.Tail3 = keys({ { 0, V3(0.35, 0, 0) }, { 0.5, V3(0.12, 0.3, 0) }, { 1, V3(0.02, 0.45, 0) } }, u), V3(0.2 + 0.18 * sin(u * 5), 0.25, 0), V3(0.3 + 0.25 * sin(u * 5 - 1), 0.1, 0)
 end
 function P.land(o: Kit.Pose, p: number, i: Kit.Info)
 	rest(o, p, i)
@@ -396,7 +396,7 @@ function P.board(o: Kit.Pose, p: number, i: Kit.Info)
 	o.BR, o.cBL, o.cBR = o.BL, keys({ { POP, 1.1 }, { TOP, 0.6 }, { DOWN, 0 } }, t), keys({ { POP, 1.1 }, { TOP, 0.6 }, { DOWN, 0 } }, t)
 	ears(o, 0.1, keys({ { POP, 1.3 }, { TOP, 0.4 }, { DOWN, -0.5 }, { DOWN + 0.15, 0.6 }, { DOWN + 0.4, 0 } }, t), 0.1 + 0.4 * hill(t, DOWN, DOWN + 0.1, DOWN + 0.2, DOWN + 0.5))
 	paws(o, 0.8 * hill(t, POP, TOP, TOP, DOWN + 0.2), t * 12)
-	o.Tail = V3(keys({ { POP, 0.5 }, { TOP, 0.1 }, { DOWN, -0.6 }, { DOWN + 0.4, 0 } }, t), 0, 0)
+	o.Tail = V3(keys({ { POP, 0.5 }, { TOP, 0.1 }, { DOWN, -0.1 }, { DOWN + 0.4, 0.06 } }, t), 0.4, 0)
 end
 function Beast.climb(one: any, t: number, tools: any): (Stance.Spec, any)
 	local b, k, own = one.body, one.doll.k, one.body.own
