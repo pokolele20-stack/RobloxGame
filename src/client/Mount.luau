@@ -47,6 +47,7 @@ export type One = {
 	player: Player, char: Model, root: BasePart, hum: Humanoid, doll: Stance.Doll, joints: { any }, text: string?, mark: Marks.Mark?, look: any, body: Kit.Body, phase: string, t: number, w: number,
 	at: CFrame, from: CFrame, start: CFrame, goal: CFrame, shown: CFrame, side: number, up: number, vy: number, wasY: number, high: number, air: number, leap: number, landed: number, v0: number,
 	lean: Vector3, leanV: Vector3, gaze: number, calm: number, trick: number?, tired: number, gesture: { name: string, t: number, side: number }?, next: number, seed: number, foot0: { Vector3 }, skip: number, hits: { [string]: boolean }, gap: number, late: number, owed: number, seen: boolean, own: boolean, low: number, deep: number, crouch: number, tuck: number, drag: Vector3, dragV: Vector3, rush: number, tip: number, rear: number, force: number, odd: number, phase0: number, spot: CFrame, legs: { boolean }, step: number, mound: BasePart?, kept: { CFrame }, want: number, hands: { number }, rest: any, props: { [string]: BasePart }, -- hands: насколько рука держится, для замера
+	lift: number?, flaps: number?, sink: number?, free: number?, -- откуда прыгнул, взмахи в воздухе, скорость спуска; сколько свободно там, куда слезает
 }
 local all: { [Player]: One } = {}
 Mount.all = all
@@ -89,6 +90,14 @@ local function men(): { Instance }
 		end
 	end
 	return out
+end
+-- Ноги слезающего ставятся для левого бока, у правого всё зеркально: и то, за что он держится.
+local function mirror(g: any): any
+	if g then
+		g.at *= V3(-1, 1, 1)
+		g.n *= V3(-1, 1, 1)
+	end
+	return g
 end
 Mount.ground = function(p: Vector3, up: number, down: number): number?
 	local hit = Workspace:Raycast(p + V3(0, up, 0), V3(0, -up - down, 0), params)
@@ -142,7 +151,9 @@ local function beast(m: Marks.Mark): Kit.Body
 		if look.footfall then
 			(look.footfall :: any)(body, name, at, power, TOOLS)
 		end
-		Land.foot(CF(at) * A(0, yaw, 0) * CF(0, 0, -0.5), "mount", look.height * (look.print or 1))
+		if look.print ~= 0 then
+			Land.foot(CF(at) * A(0, yaw, 0) * CF(0, 0, -0.5), "mount", look.height * (look.print or 1))
+		end
 		if fast > 0.45 and (string.sub(name, 4, 4) == "B" or power > 0.65) then
 			puff(at + V3(0, 0.2, 0), 0.25 + 0.5 * fast * power)
 		end
@@ -317,16 +328,27 @@ end
 ---------------------------------------------------------------------------
 -- Каждый кадр до физики: где тело будет, поза зверя и всадника
 ---------------------------------------------------------------------------
+local function flap(one: One, strong: boolean) -- взмах: поза считает от него, снег отвечает
+	one.body.own.flap = if strong then 0 else 0.45
+	if strong and one.look.flap then
+		(one.look.flap :: any)(one, TOOLS)
+	end
+end
 local function flying(one: One, dt: number, base: CFrame): CFrame -- высота над землёй, прыжок и посадка
 	local y = base.Y
 	local floor = Mount.ground(base.Position + V3(0, 0.5, 0), 1.5, 40)
 	local up = if floor then y - floor else 0
 	local vy = if dt > 0 then (one.root.Position.Y - one.wasY) / dt else 0
 	one.wasY = one.root.Position.Y
+	local was = one.vy
 	one.vy += (vy - one.vy) * (1 - exp(-dt * 30))
 	if one.air <= 0 then
 		if up > 0.3 and vy > 10 or up > 1.6 then
 			one.air, one.leap, one.v0 = dt, 0, max(vy, 1)
+			one.lift, one.flaps = y - up, 0 -- пол, с которого он прыгнул
+			if one.look.glide then
+				flap(one, vy > 10)
+			end
 			if vy > 10 then
 				puff(base.Position - V3(0, up, 0), 0.7)
 				hear(base.Position, "jump", 0.8, 0.5)
@@ -348,6 +370,13 @@ local function flying(one: One, dt: number, base: CFrame): CFrame -- высот�
 		one.air += dt
 		local g = Workspace.Gravity
 		local left = max(0, one.vy + sqrt(max(0, one.vy * one.vy + 2 * g * max(0, up)))) / g
+		if one.look.glide then -- на крыльях падает ровно
+			left = max(0, one.vy) / g + (max(0, up) + max(0, one.vy) ^ 2 / (2 * g)) / one.look.glide.fall
+			one.body.own.flap += dt
+			if one.air > 0.2 and vy > was + 12 then
+				flap(one, true)
+			end
+		end
 		one.leap = max(one.leap, one.air / max(0.05, one.air + left))
 	end
 	one.landed += dt
@@ -561,10 +590,10 @@ local function rider(one: One, dt: number)
 			b.own.rear = 0
 		end
 		local want = if one.air > 0 or one.rear > 0 then "air" elseif one.landed < 0.24 and i.speed < 6 then "land" elseif one.trick then "trick" else nil
-		Kit.move(b, dt, base, want, if want == "air" then one.look.loft or 0.08 elseif want == "trick" then 0.4 elseif one.landed < 0.3 then 0.13 else 0.24, one.vy, one.up)
+		Kit.move(b, dt, base, want, if want == "air" then look.loft or 0.08 elseif want == "trick" then 0.4 elseif one.landed < 0.3 then (look.settle or 0.13) else 0.24, one.vy, one.up)
 		Saddle.feel(one, dt)
-		spec = Saddle.sit(one)
 		local hands: any = {}
+		spec = if look.sit then (look.sit :: any)(one, hands, dt) else Saddle.sit(one)
 		local bare = table.clone(spec)
 		local mode: any = if one.trick then "trick" elseif one.calm > 0.5 then "calm" else "go"
 		if one.calm > 0.5 and not one.trick then
@@ -657,7 +686,7 @@ local function rider(one: One, dt: number)
 		Saddle.feel(one, dt)
 		spec, o = one.look.slide(one, t)
 		if one.side > 0 then
-			spec, o.lh, o.rh = Stance.flip(spec), o.rh, o.lh
+			spec, o.lh, o.rh = Stance.flip(spec), mirror(o.rh), mirror(o.lh)
 		end
 		if t > leave.feet and not one.hits.feet then
 			one.hits.feet = true
@@ -973,9 +1002,20 @@ local function drive(dt: number)
 	end
 	one.want = miss
 	local fast = clamp(ride.v / look.run, 0, 1)
-	local rate = (look.turn or 1) * (6.6 - 2.9 * fast) * (if free then 1 else 0.55)
+	local rate = (look.turn or 1) * (6.6 - 2.9 * fast) * (if free then 1 elseif look.glide then 0.8 else 0.55)
 	local spin = clamp(miss * 9, -rate, rate)
 	ride.w += clamp(spin - ride.w, -48 * dt, 48 * dt) -- раскручивается, а не щёлкает
+	local wing = if free then nil else look.glide
+	if wing then
+		ride.v += clamp(top - ride.v, -26 * dt, 22 * dt)
+		if not Env.test then
+			local now = root.AssemblyLinearVelocity
+			local vy = Mount.fall(now.Y, dt)
+			if vy then -- тяжесть успеет прибавить своё ещё в этом кадре
+				root.AssemblyLinearVelocity = V3(now.X, vy + (if vy < now.Y then 0 else Workspace.Gravity * dt / 2), now.Z)
+			end
+		end
+	end
 	if free then
 		ride.v += clamp(top - ride.v, -(if top < 1 then 72 else 46) * dt, (if ride.v < 12 then 62 else 38) * dt)
 	end
@@ -983,6 +1023,9 @@ local function drive(dt: number)
 	local at = CF(root.Position) * A(0, ride.yaw, 0)
 	local long, half = look.nose * one.body.s, look.wide + 0.6
 	local low, high = 1.7 - one.doll.d.stand, 0.8 * look.height - one.doll.d.stand
+	if not free and look.glide then -- летит: упирается во всё, что выше пяти от места толчка, и на крышу с забора не попадёт
+		low = min(low, (one.lift or root.Position.Y) + 5 - root.Position.Y)
+	end
 	local mid, tall = V3(0, (low + high) / 2, 0), high - low
 	local reach = long + ride.v * 0.22 + 2.5
 	local ahead = boxed(at + mid, V3(half * 2, tall, 0.4), at.LookVector * reach)
@@ -1039,9 +1082,15 @@ local function drive(dt: number)
 		dead[one.player] = one.text or ""
 		one.side = -1
 		local spot = one.at * CF(0, 2, 0)
-		if blocked(spot.Position, -spot.RightVector * (look.wide + 2.6)) then
-			one.side = 1
+		local far = look.off or look.wide + 2.6
+		local gap = blocked(spot.Position, -spot.RightVector * far)
+		if gap then
+			local other = blocked(spot.Position, spot.RightVector * far)
+			if not other or other > gap then
+				one.side, gap = 1, other
+			end
 		end
+		one.free = gap -- сколько там свободно, nil: хватает
 		begin(one)
 	end
 end
@@ -1117,10 +1166,34 @@ function Mount.eye(dt: number)
 	end
 end
 
+-- На крыльях (glide в файле вида): падает не быстрее fall, у земли ещё тише, второе нажатие толкает вверх, выше over от места толчка не поднимается. Отдаёт скорость по высоте или nil.
+function Mount.fall(vy: number, dt: number): number?
+	local one = mine()
+	local w = one and one.look.glide
+	if not one or not w or one.phase ~= "ride" or one.air <= 0 then
+		return nil
+	end
+	local lift = one.lift or one.root.Position.Y
+	local up = one.root.Position.Y - one.doll.d.stand - lift
+	if one.flaps == 1 then
+		one.flaps = 2
+		vy = w.flap
+	end
+	vy = min(vy, sqrt(2 * Workspace.Gravity * max(0, w.over - up)))
+	if vy < 0 then
+		local most = w.fall * (0.55 + 0.45 * ease((one.up - 1) / 4))
+		one.sink = max(vy, (one.sink or 0) - 45 * dt, -most) -- крылья подхватывают плавно, а не щелчком
+		return one.sink
+	end
+	one.sink = 0
+	return vy
+end
 local twice = 0
 function Mount.jump()
 	local one = mine()
-	if one and one.phase == "ride" and one.air > 0.12 and one.air - twice > 0 then
+	if one and one.phase == "ride" and one.look.glide and one.air > 0.22 and (one.flaps or 1) == 0 then
+		one.flaps = 1 -- ещё взмах, один на прыжок: исполнит Mount.fall
+	elseif one and one.phase == "ride" and one.air > 0.12 and one.air - twice > 0 then
 		one.hits.twice = true -- второй прыжок в воздухе: завоет, когда сядет и встанет
 	end
 end
@@ -1253,7 +1326,7 @@ function Mount.update(dt: number)
 	-- Камера выше и чуть дальше, без качки.
 	local one = mine()
 	if one and one.phase ~= "come" and not Env.film then
-		local seat = one.look.seat.Y * one.body.s
+		local seat = if one.look.tall then (one.look.tall :: any)(one) else one.look.seat.Y * one.body.s
 		local small = Env.view().Y < 500 -- телефон: хвост и круп закрывали бы дорогу, поэтому выше
 		local up = seat - 0.7 + (if small then 1 else 0)
 		local to = if one.phase == "down" then 0 else up + (if one.trick then one.body.own.soar or 0 else 0) -- soar: зверь в трюке взлетел сам, камера провожает
