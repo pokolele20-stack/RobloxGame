@@ -659,7 +659,7 @@ data.Quests.List[1].have = data.Quests.List[1].goal
 r = call("Quest.Claim", 1) check("награда за дело", r.ok and r.data.item ~= nil, r.code)
 r = call("Quest.Claim", 1) check("награда за дело один раз", r.code == "AlreadyClaimed", r.code)
 for _, key in { "music", "sound", "ru" } do r = call("Setting", key, true) check("настройка " .. key, r.ok and data.Settings[key] == true, r.code) end
-for _, key in { "Best", "Week", "Rebirths" } do r = call("Leaderboard.Get", key) check("таблица " .. key, r.ok and type(r.data) == "table", r.code) end
+for _, key in { "Best", "Week", "Rebirths", "Donate" } do r = call("Leaderboard.Get", key) check("таблица " .. key, r.ok and type(r.data) == "table", r.code) end
 r = call("Shop.PromptProduct", "StarterPack") check("товар без номера не продаётся", require(RS.Shared.Products).products.StarterPack.id ~= 0 or r.code == "Unavailable", r.code)
 -- посылки: время в игре идёт с события загрузки и копится за день
 PlayerData.Loaded:Fire(player, profile) task.wait(0.1)

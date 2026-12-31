@@ -1160,7 +1160,7 @@ function Hud.run(s: any, dt: number, start: boolean)
 	local nextZone = Zones.list[s.zone + 1]
 	refs.ahead.Text = if nextZone and s.stop and nextZone.start > s.stop then L.t("world_gate", L.t("z_" .. nextZone.id), L.num(nextZone.need)) elseif nextZone then L.t("ahead", L.t("z_" .. nextZone.id), L.far(nextZone.start - s.d)) else L.t("z_" .. Zones.list[s.zone].id)
 	local mult = if State.data then State.data.coinMult else 1
-	refs.runCoins.Text = L.num(math.floor((s.coins * (1 + s.stats.coins) + Balance.distanceCoins(far, s.from) + Hud.dug) * mult)) -- как в Runs: иначе итог не сойдётся с табло
+	refs.runCoins.Text = L.num(math.floor((s.coins * (1 + s.stats.coins) + Sim.road(s, far) + Hud.dug) * mult)) -- как в Runs: иначе итог не сойдётся с табло
 	local share = Hud.share
 	if share then
 		refs.runCoins.Text = L.num(math.floor(share(far)))

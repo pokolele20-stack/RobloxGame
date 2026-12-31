@@ -18,7 +18,7 @@ local BEFORE, AFTER = L.LEAD, 0.9 -- сколько секунд пустой д
 L.OF = { ball = "ball", thin = "thin", fall = "fall", roots = "roots", beam = "beam", glass = "crack", pit = "pit", column = "column", jelly = "jelly", wheel = "wheel", sink = "slab", flame = "flame", caps = "cap", vine = "vine", portal = "portal", float = "float" } :: { [string]: string }
 L.IDS = { "steer", "duck", "ramp", "hill", "giant", "ball", "thin", "fall", "roots", "beam", "crack", "pit", "column", "jelly", "wheel", "slab", "flame", "cap", "vine", "portal", "float" }
 -- Подсказки без правил: только картинка и клавиша (Teach.tip). aim: пассажир учится кидать.
-L.TIPS = { "mark", "egg", "swap", "pan", "tow", "fork", "turn" }
+L.TIPS = { "mark", "egg", "swap", "pan", "tow", "trip", "fork", "turn", "pull" }
 
 export type Plan = { id: string, from: number, to: number }
 -- Урок в заезде. first: первый показ, удар прощается. hit: задел. void: проехал неуязвимым, такой показ не считается.

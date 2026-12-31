@@ -8,7 +8,6 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Balance = require(Shared.Balance)
 local Rules = require(Shared.Pair)
 local Tape = require(Shared.Tape)
 local Foe = require(Shared.Foe)
@@ -113,7 +112,7 @@ local function pay(pair: Pair, s: any)
 	local most = Zones.list[Zones.indexAt(data.Best)].coin
 	local coins = 0
 	if pair.on and far - s.from >= 100 then
-		local _, got = Currency.Earn(guest, "Coins", math.floor(Balance.distanceCoins(far, s.from, most) * (if pair.saved then Rules.SAVED else Rules.share(pair.hits))), "pair")
+		local _, got = Currency.Earn(guest, "Coins", math.floor(Sim.road(s, far, most) * (if pair.saved then Rules.SAVED else Rules.share(pair.hits))), "pair")
 		coins = got
 		P.changed(guest)
 	end
@@ -139,6 +138,9 @@ local function lend(pair: Pair, run: any, leap: boolean): boolean
 	free(pair)
 	guest:SetAttribute("Running", true)
 	guest:SetAttribute("Ride", ride)
+	if not run then
+		pair.driver:SetAttribute("Rides", Duels.id(guest)) -- до конца своего полёта он числится в этих санях: иначе соседи и он сам видят вторые такие же
+	end
 	Push("Pair.Off"):Fire(guest, leap)
 	Push("Pair.Wheel"):Fire(guest, part)
 	alone(guest)
@@ -149,6 +151,9 @@ end
 local function closed(driver: Player, run: any)
 	driver:SetAttribute("Ride", nil)
 	local pair = pairs[driver]
+	if not pair and not Tows.tailed(driver) then
+		driver:SetAttribute("Rides", nil) -- отдал сани и досмотрел свой полёт (lend)
+	end
 	if not pair or pair.driver ~= driver then
 		return
 	end
@@ -308,9 +313,9 @@ function Pairs.Init()
 		local pair = pairs[driver]
 		return if pair and not pair.gone then { driver, pair.guest } else { driver }
 	end
-	Tows.boost = function(driver: Player)
+	Tows.boost = function(driver: Player, kind: number)
 		local pair = pairs[driver]
-		Push("Pair.Help"):Fire(if pair then pair.wheel else driver, Sim.TOW)
+		Push("Pair.Help"):Fire(if pair then pair.wheel else driver, kind)
 	end
 	for _, name in { "Pair.Start", "Pair.Go", "Pair.Tape", "Pair.Thrown", "Pair.Help", "Pair.Called", "Pair.Off", "Pair.End", "Pair.Save", "Pair.Swap", "Pair.Wheel", "Pair.Pet" } do
 		Push(name)

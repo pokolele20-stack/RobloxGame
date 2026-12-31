@@ -58,6 +58,7 @@ Config.Leaderboard = {
 	boards = {
 		Best = { storeName = "LB_Best_v3", period = "all", topN = 50 },
 		Rebirths = { storeName = "LB_Rebirths_v1", period = "all", topN = 50 },
+		Donate = { storeName = "LB_Donate_v1", period = "all", topN = 50 }, -- сколько Robux потрачено в игре (Store.spent)
 		Wins = { storeName = "LB_Wins_v1", period = "weekly", topN = 50 }, -- гонки вдвоём
 		Week = { storeName = "LB_Week_v3", period = "weekly", topN = 50 },
 	} :: { [string]: any },

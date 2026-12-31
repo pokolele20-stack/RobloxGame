@@ -3215,6 +3215,29 @@ local function duel()
 	task.wait(1)
 	local finish = heard("Duel.End")
 	check("гонка: лист итога", again and finish and shows(L.t("far", L.far(finish.his)), "Duel"), screenNow())
+	-- Сервер уже считает обоих свободными, а у меня ещё пьедестал. Общие сани: гонка убрана целиком, меню лагеря не поверх дороги, потом камера снова у игрока.
+	friend.heard = {}
+	check("пьедестал и сани: поехали", server.require(G.Pairs).begin(player, friend, 1))
+	says("Pair.Ready")
+	local PV = C.mod("PairView")
+	check("пьедестал и сани: одна сцена", till(function() return heard("Pair.Go") and PV.active and not View.active and not named("Again") end, 6) and RunView.active and not C.mod("Hud").home(), screenNow())
+	task.wait(1.5)
+	check("пьедестал и сани: и дальше едем", RunView.active and PV.active and not View.active and not C.mod("Hud").home(), screenNow())
+	says("Pair.Leave")
+	server.require(G.Runs).leave(friend)
+	RunView.leave()
+	check("пьедестал и сани: вернулся, камера у игрока", till(function() return not RunView.active and not PV.active and go() and WS.CurrentCamera.CameraType == Enum.CameraType.Custom and not player.Character.HumanoidRootPart.Anchored end, 5), screenNow())
+	server.require(G.Runs).leave(player)
+	-- Ещё одна гонка, теперь с реваншем.
+	friend.heard = {}
+	ahead += 700
+	says("Duel.Ask", player.UserId, 1)
+	press(till(function() return named("Yes") end))
+	rides(false)
+	C.speed = FAST
+	again = till(function() return named("Again") end, 40)
+	C.speed = 1
+	task.wait(1)
 	friend.heard = {}
 	tap("гонка: реванш", again, function() return find(L.t("duel_again_wait"), C.gui.Duel) and heard("Duel.Rematch") end)
 	says("Duel.Again", true)

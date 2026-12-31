@@ -221,6 +221,12 @@ check("оба замолчали: считается, сколько проех�
 local wins = db.Wins
 wipe() call(a, "Duel.Again", true) call(b, "Duel.Again", true) ea, eb = race(a, b, { stop = 20 }, { stop = 30 })
 check("четвёртая за час без награды", eb.result == "won" and not eb.paid and eb.coins == 0 and not eb.cup and db.Wins == wins)
+-- Он ещё смотрит пьедестал и лист итога: в эту минуту его никуда не увозят
+wipe() check("лист итога открыт: не свободен, звать рано", not Duels.idle(b) and call(c, "Duel.Can", 2).code == "Dueling" and call(c, "Duel.Ask", 2, 1, true).code == "Dueling" and count(b, "Duel.Invite") == 0)
+call(b, "Duel.Again", false) check("закрыл лист: снова свободен", Duels.idle(b) and not Duels.idle(a)) call(a, "Duel.Again", false)
+-- Один зовёт в сани, второй его же на гонку: это не согласие ехать
+call(c, "Duel.Ask", 2, 1, true) check("в сани позван", last(b, "Duel.Invite").ride == true) call(b, "Duel.Ask", 3, 1) check("ответил своим зовом на гонку: никто не уехал, зов теперь его", not Runs.isRunning(b) and not Runs.isRunning(c) and last(c, "Duel.Invite") and last(c, "Duel.Invite").ride == false and count(b, "Duel.Off", "gone") == 1)
+call(b, "Duel.Cancel") pass(700)
 wipe() r = call(c, "Duel.Ask", 2, 1) call(b, "Duel.Answer", true, 1) ea, eb = race(c, b, { stop = 5 }, { stop = 9 })
 check("с другим соперником награда есть", eb.paid and eb.cup, eb and `{eb.result} {eb.mine} {eb.paid}`)
 -- Ничья

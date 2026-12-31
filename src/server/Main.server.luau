@@ -30,6 +30,9 @@ end
 Config.Leaderboard.boards.Rebirths.source = function(player: Player, profile: any): number
 	return if Watch.marked(profile) or Admin.is(player) then 0 else profile.Data.Game.Rebirths
 end
+Config.Leaderboard.boards.Donate.source = function(player: Player, profile: any): number
+	return if Watch.marked(profile) or Admin.is(player) then 0 else require(Game.Store).spent(player, profile)
+end
 require(LF.Leaderboard).Init(Config.Leaderboard)
 require(LF.Codes).Init(Secrets.Codes)
 local Daily = require(LF.DailyRewards)

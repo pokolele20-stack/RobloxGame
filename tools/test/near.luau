@@ -79,6 +79,13 @@ before = #made
 local clock = os.clock()
 for i = 1, 60 do foe.attrs.Running = i % 2 == 0 frames(1, true) end
 check("заезд каждый кадр: не больше упряжки за две секунды", #made - before <= 1 + (os.clock() - clock) // 2, #made - before)
+-- Поменялись местами, я спрыгнул, а он едет дальше на моих санях. Пока я лечу, вторых таких же саней рядом нет.
+foe.attrs.Running = false frames(1, true) task.wait(2.1)
+foe.UserId = 2 foe.attrs.Running, foe.attrs.Ride = true, "1|leaf_pangolin:normal:1|sled_comet|" frames(6, true)
+check("без метки они бы двоились", #spots() > 0 and shown(spots()[1]))
+me.attrs.Rides = 2 frames(6, true) check("лечу из саней, которые теперь ведёт он: вторых саней нет", #spots() == 0 or not shown(spots()[1]))
+me.attrs.Rides = nil
+foe.attrs.Ride = nil
 foe.attrs.Running = false frames(1, true)
 check("доехал: сани убраны", #spots() == 0)
 table.insert(log, 1, if fails == 0 then "ВСЁ ПРОШЛО" else "ОШИБОК: " .. fails)

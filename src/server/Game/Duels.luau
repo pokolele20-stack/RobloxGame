@@ -48,6 +48,7 @@ local races: { [Player]: Race } = {}
 local sent: { [Player]: Invite }, got: { [Player]: Invite } = {}, {} -- кого я зову и кто зовёт меня
 local plus: { [Player]: Invite } = {} -- второй, кого я зову в те же сани: поедем втроём
 local again: { [Player]: Again } = {} -- прошлый соперник ещё на листе итога
+local sheet: { [Player]: number } = {} -- гонка решена, а на экране ещё пьедестал и лист итога: до какого времени никуда не зовём
 -- Кто кого звал зря. Ключи это номера игроков: перезаход остывания не снимает.
 local cool: { [string]: { [string]: Rest } } = {}
 local FORGET = 1800 -- столько после остывания помнится, сколько раз звали
@@ -76,9 +77,13 @@ local function busy(player: Player): string?
 end
 
 Duels.busy = busy
+-- Смотрит итог гонки. Общие сани в эту минуту начались бы поверх пьедестала.
+local function watching(player: Player): boolean
+	return (sheet[player] or 0) > Runs.now()
+end
 -- Ничем не занят, никого не зовёт, и его никто.
 function Duels.idle(player: Player): boolean
-	return busy(player) == nil and not sent[player] and not got[player]
+	return busy(player) == nil and not watching(player) and not sent[player] and not got[player]
 end
 
 -- Почему нельзя позвать этого игрока.
@@ -95,6 +100,8 @@ local function why(player: Player, other: Player?): string?
 	local reason = busy(other)
 	if reason then
 		return reason
+	elseif watching(other) then
+		return "Dueling"
 	end
 	-- Его зовёт третий или сам он зовёт третьего. Зовём друг друга: это согласие.
 	local call, out = got[other], sent[other]
@@ -179,6 +186,7 @@ end
 
 -- Двое договорились: кто ждал ответа от одного из них или звал их сам, узнаёт сразу. С прошлым соперником реванша уже не будет.
 local function agreed(player: Player, other: Player)
+	sheet[player] = nil
 	for _, call in { plus[player] or false, sent[player] or false, got[player] or false } :: { any } do
 		if call then
 			drop(call)
@@ -265,11 +273,17 @@ function Duels.call(player: Player, other: Player?, mine: number, ride: boolean)
 	elseif busy(player) then
 		return "Busy", 0
 	end
-	-- Он зовёт меня, а я его: это и есть согласие.
+	sheet[player] = nil -- зовёт сам: лист итога уже закрыт
+	-- Он зовёт меня, а я его, и туда же: это и есть согласие. Он звал в сани, а я на гонку: его зов снят, остаётся мой.
 	local call = got[player]
 	if call and call.from == other then
-		accept(call, mine)
-		return nil, 0
+		if call.ride == ride then
+			accept(call, mine)
+			return nil, 0
+		end
+		drop(call)
+		Push("Duel.Off"):Fire(other, { kind = "gone" })
+		Push("Duel.Off"):Fire(player, { kind = "gone" })
 	end
 	local old, more = sent[player], plus[player]
 	for _, one in { old or false, more or false } :: { any } do
@@ -340,6 +354,7 @@ local function settle(race: Race)
 		if side.gone or not data then
 			continue
 		end
+		sheet[side.player] = Runs.now() + REST + Rules.GRACE
 		local result: "won" | "lost" | "draw" = if first == 0 then "draw" elseif first == i then "won" else "lost"
 		local now = os.time()
 		local same, all = Rules.recent(data.Duels, other.id, now)
@@ -545,6 +560,7 @@ function Duels.Init()
 		handler = function(player: Player, want: boolean)
 			local row = again[player]
 			if not want then
+				sheet[player] = nil
 				forget(player)
 				return Net.ok()
 			end
@@ -607,6 +623,7 @@ function Duels.Init()
 		Players.PlayerRemoving:Connect(function(player: Player)
 			leave(player)
 			forget(player)
+			sheet[player] = nil
 			for _, call in { plus[player] or false, sent[player] or false } :: { any } do
 				if call then
 					withdraw(call)

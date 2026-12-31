@@ -198,6 +198,7 @@ for _, way in { "прыгнул", "пропал", "спас", "бо" } do
 	if way == "прыгнул" then r = call(a, "Pair.Leave") check("прыжок хозяина", r.ok and r.data == true, r.code) elseif way == "спас" then call(a, "Pair.Jump") else if way == "бо" then Runs.canRevive(a) check("бо: вызван", Runs.grantRevive(a)) end Runs.leave(a) end
 	check(way .. ": глыб больше не кидают", last(b, "Pair.Help") == Foe.ALONE, last(b, "Pair.Help"))
 	check(way .. ": друг едет дальше", Runs.isRunning(b) and Runs.sim(b) ~= nil and b:GetAttribute("Running") == true and last(b, "Pair.Wheel") == you.reel.part and b:GetAttribute("Ride") ~= nil, last(b, "Pair.Wheel"))
+	check(way .. ": вторых саней нет, пока хозяин летит", a:GetAttribute("Rides") == (if way == "прыгнул" or way == "спас" then 2 else nil), a:GetAttribute("Rides"))
 	if way ~= "пропал" and way ~= "бо" then
 		now += 500 r = call(a, "Run.Finish", me.reel.part, buffer.create(8)) check(way .. ": итог хозяина на этом месте", r.ok and r.data.distance == math.floor(d) and Cur.Get(a, "Coins") - cash == r.data.coins, r.code or r.data.distance)
 	else check(way .. ": итог хозяина посчитан", Cur.Get(a, "Coins") > cash) end
