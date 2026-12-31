@@ -6,6 +6,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Ask = require(Shared.Ask)
 local Balance = require(Shared.Balance)
 local Products = require(Shared.Products)
 local Track = require(Shared.Track)
@@ -58,6 +59,7 @@ type Run = {
 	marks: { Snow.Mark }, mark: number, dug: { Snow.Mark }, -- ноги у дороги (Fallen): какие есть, какая следующая, какие откопаны
 	swap: number, -- сколько меток смены мест (Sim.Input.swap) можно вписать в ленту
 	away: Player?, good: number, own: Count, base: Count, -- кто рулит вместо хозяина и сколько кадров его последнего куска годится; что хозяин набрал сам до последней смены и сколько было в этот миг
+	road: { id: number, what: number }?, -- дорога с вопросом, которую проехали последней: развилка и что на ней выпало
 	loan: ((Sim.State) -> ())?, -- сани чужие, их хозяин вышел раньше: за дорогу платит Pairs
 	asked: boolean, called: { [number]: number }, -- открывал ли игрок покупку зова; какой по счёту зов был бесплатным и каким до него был день бесплатного
 }
@@ -222,12 +224,35 @@ local function count(run: Run)
 	end
 	run.base = now
 end
+-- Дорога с вопросом: что на ней, решается здесь, когда сани на неё уже свернули, и сразу уходит тому, кто рулит.
+-- В ленту исход можно вписать один раз и только этот. Скрыл ответ: Sim сам поставит неприятность, хуже неё ничего нет.
+local function reveal(player: Player, run: Run)
+	local a = run.sim.ask
+	if not a or a.what or run.road and run.road.id == a.id then
+		return
+	end
+	local what = Ask.roll(random:NextNumber())
+	run.road = { id = a.id, what = what }
+	for i = 1, 3 do
+		run.help[Ask.MARK + i] = if i == what then 1 else 0
+	end
+	Push("Run.Ask"):Fire(run.away or player, a.id, what)
+end
+-- Руль сменился, пока ответ был в пути: новому каюру он тоже нужен.
+local function retell(player: Player, run: Run)
+	local a, road = run.sim.ask, run.road
+	if a and road and not a.what and road.id == a.id then
+		Push("Run.Ask"):Fire(run.away or player, road.id, road.what)
+	end
+end
+
 -- Руль перешёл к другу (other) или вернулся к хозяину.
 function Runs.turn(player: Player, other: Player?)
 	local run = active[player]
 	if run then
 		count(run)
 		run.away = other
+		retell(player, run)
 	end
 end
 -- Разрешает вписать в ленту одну метку смены мест. fresh: писать будет другой, с куска, который отдаёт функция.
@@ -260,6 +285,7 @@ function Runs.lend(host: Player, run: Run?, guest: Player, loan: (Sim.State) -> 
 	Runs.held[guest], Runs.host[guest] = nil, nil
 	active[guest], P.trail[guest] = new, run.window
 	guest:SetAttribute("Running", true)
+	retell(guest, new)
 	return new.next
 end
 
@@ -322,6 +348,7 @@ local function play(player: Player, run: Run, b: buffer)
 			end
 		end
 		run.steps -= Tape.ride(s, dt, input)
+		reveal(player, run)
 		run.mark = Snow.pass(run.marks, run.mark, s.d, s.x, function(mark)
 			table.insert(run.dug, mark)
 		end)
@@ -363,7 +390,7 @@ Runs.take = take
 function Runs.lane(sim: Sim.State): Run
 	return {
 		seed = sim.seed, started = 0, stats = sim.stats, intro = false, event = 0, freeUsed = true, revives = 0, window = 0, asked = false, called = {},
-		sim = sim, gift = false, next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = {}, mark = 1, dug = {}, help = table.create(10, 0), aid = 0, swap = 0, away = nil, good = 0, own = zero(0), base = zero(0), loan = nil,
+		sim = sim, gift = false, next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = {}, mark = 1, dug = {}, help = table.create(Ask.MARK + 3, 0), aid = 0, swap = 0, away = nil, good = 0, own = zero(0), base = zero(0), road = nil, loan = nil,
 	}
 end
 
@@ -454,17 +481,18 @@ local function settle(player: Player, run: Run): Net.Result
 	-- Погода та, при которой выехали: иначе финиш выгодно придержать до золотого дождя, а честный, выехав под дождём, теряет половину.
 	local sky = Weather.of(run.window)
 
-	-- Яйца: в корзину идут лучшие.
+	-- Яйца: в корзину идут лучшие, счастливое впереди всех. lucky: прибавка к номеру мира, только чтобы их различить и поставить первыми.
 	local found: { number } = {}
+	local lucky = #Zones.list
 	for _, id in s.eggs do
-		table.insert(found, Zones.indexAt((math.floor(id / 1000) + 0.5) * Track.CHUNK))
+		table.insert(found, Zones.indexAt((math.floor(id / 1000) + 0.5) * Track.CHUNK) + (if Ask.lucky(id) then lucky else 0))
 	end
 	table.sort(found, function(a: number, b: number)
 		return a > b
 	end)
 	local kept = {}
 	for i = 1, math.min(#found, run.stats.basket) do
-		local egg = Eggs.forZone(found[i])
+		local egg = if found[i] > lucky then Eggs.lucky(found[i] - lucky) else Eggs.forZone(found[i])
 		if Inventory.Add(player, egg, 1) then
 			table.insert(kept, egg)
 		end
@@ -573,8 +601,8 @@ local function start(player: Player, home: number?, pal: Player?): Net.Result
 		seed = seed, started = math.max(Runs.now(), rest[player] or 0), stats = stats, intro = intro,
 		event = if event > os.time() then event else 0, freeUsed = false, revives = 0, window = P.window(), asked = false, called = {},
 		sim = Sim.new(seed, stats, intro, done, home, open, calm, learn), gift = not (data.Settings.l_mush or data.Settings.gift),
-		next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = marks, mark = 1, dug = {}, help = table.create(10, 0), aid = 0,
-		swap = 0, away = nil, good = 0, own = zero(Balance.startAt(home :: number)), base = zero(0), loan = nil,
+		next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = marks, mark = 1, dug = {}, help = table.create(Ask.MARK + 3, 0), aid = 0,
+		swap = 0, away = nil, good = 0, own = zero(Balance.startAt(home :: number)), base = zero(0), road = nil, loan = nil,
 	}
 	if pal and not intro then
 		Foe.begin(active[player].sim)
@@ -619,6 +647,7 @@ end
 function Runs.Init()
 	Runs.Suspect:Connect(Watch.report)
 	Push("Run.Revive")
+	Push("Run.Ask")
 	turn()
 	task.spawn(function()
 		while true do

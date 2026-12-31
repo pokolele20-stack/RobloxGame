@@ -72,18 +72,20 @@ local scene: Scene? = nil
 local clock = 0
 local coins: { Coin } = {}
 local spare: { Bit } = {}
-local answer: number? = nil
+local answer: { id: number?, what: number }? = nil
 
 -- Ответ сервера и то, что с ним уходит в ленту.
-function AskView.told(what: number)
-	answer = what
+function AskView.told(id: number?, what: number)
+	answer = { id = id, what = what }
 end
 function AskView.cue(s: Sim.State): number?
 	local a = (s :: any).ask
 	if answer and a and not a.what then
-		local out = Ask.MARK + answer
+		local got = answer
 		answer = nil
-		return out
+		if not got.id or got.id == a.id then -- ответ мог опоздать с прошлой развилки
+			return Ask.MARK + got.what
+		end
 	end
 	return nil
 end

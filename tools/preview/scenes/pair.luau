@@ -685,7 +685,7 @@ else
 		while n < 1500 do
 			if s.ask and not s.ask.what then
 				waited += 1
-				if waited == 8 then View.told(({ heap = Ask.HEAP, egg = Ask.EGG, woe = Ask.WOE })[how]) end
+				if waited == 8 then View.told(nil, (({ heap = Ask.HEAP, egg = Ask.EGG, woe = Ask.WOE })[how]) end
 			end
 			if s.ask and s.ask.what == Ask.WOE and s.d > s.ask.out and s.d < s.ask.bed then
 				bed += 1 / FPS

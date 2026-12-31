@@ -173,6 +173,7 @@ end
 local bail = 0 -- сколько ещё ждём, когда сани сядут на дорогу: спрыгнуть решили в прыжке
 local offered = false -- кнопка «спрыгнуть» на экране
 local coast = 0 -- сколько сани проехали на экране друга, когда лента каюра оборвалась
+local sent = false -- кусок ленты уйдёт в этом же кадре
 local handed = false -- в этом кадре упряжка коснулась земли после смены мест
 local takeover: number? = nil -- тот, кто рулил, вышел: с этого куска ленту пишу я
 local given: number? = nil -- на какой полосе мне отдали руль: пока не свернул, висит подсказка
@@ -870,6 +871,9 @@ local function react(s: Sim.State, events: { Sim.Event })
 			Teach.event(e)
 		end
 		AskView.react(e, s, party)
+		if e.kind == "ask" and phase == "ride" and not PairView.watching() then
+			sent = true -- свернули на дорогу с вопросом: сервер должен узнать сразу, ответ нужен до тумана
+		end
 		if Giants.event(e) then
 			giant(s, e)
 		elseif e.kind == "rush_win" or e.kind == "rush_lost" then
@@ -1530,8 +1534,8 @@ function RunView.update(dt: number)
 			PairView.reel.part = part
 			PairTape.push(PairView.reel, part, b)
 			Swap.fly(s)
-		elseif handed or Tape.full(tape, PairView.shared()) then
-			handed = false
+		elseif handed or sent or Tape.full(tape, PairView.shared()) then
+			handed, sent = false, false
 			send()
 		end
 		if s.slow > 0.45 then

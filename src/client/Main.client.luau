@@ -28,6 +28,7 @@ local Guide = require(script.Parent.Guide)
 local Offer = require(script.Parent.Offer)
 local World = require(script.Parent.World)
 local Camp = require(script.Parent.CampView)
+local AskView = require(script.Parent.AskView)
 local RunView = require(script.Parent.RunView)
 local Duel = require(script.Parent.Duel)
 local Hatch = require(script.Parent.Hatch)
@@ -313,6 +314,7 @@ local function news(text: string, raw: boolean?)
 end
 
 Net.On("Run.Revive", RunView.revive)
+Net.On("Run.Ask", AskView.told)
 Net.On("Announce", function(info: any)
 	if info.kind == "yeti" then
 		news(if info.name then L.t("event_by", info.name) else L.t("event_on"), info.name ~= nil)
