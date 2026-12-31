@@ -9,7 +9,7 @@ local L = mod("L10n") L.ru = ru
 if small then env.view = Vector2.new(844, 390) end
 if table.find(arg, "pad") then env.view = Vector2.new(1024, 768) end
 if table.find(arg, "se") then small, env.view = true, Vector2.new(667, 375) end -- самый узкий телефон
-if string.sub("--ARG", 1, 4) == "post" then WS:SetAttribute("Post", true) WS:SetAttribute("PostLeft", if table.find(arg, "late") then 0 else 83) end
+if string.sub("--ARG", 1, 4) == "post" or string.sub("--ARG", 1, 5) == "evwin" then WS:SetAttribute("Post", true) WS:SetAttribute("PostLeft", if table.find(arg, "late") then 0 else 83) end
 Hud.init() Windows.init() if WS:GetAttribute("Post") then mod("PostView").init() end Camp.build()
 local now = os.time()
 local pets, t = team({ "frost_mammoth:normal:3000:celestial", "crystal_dragon:gold:1200:eternal", "sun_lion:normal:600:apocalyptic", "moss_shoebill:ice:300:mythic", "prism_mantis:normal:80:shadow", "frost_jerboa:rainbow:40:lucky", "leaf_pangolin:normal:40:cosmic", "candy_baku:normal:20:haunted", "crystal_nautilus:normal:20", "storm_wolf:normal:400" })
@@ -75,6 +75,88 @@ if what == "postcamp" then -- морж глазами игрока: у мест�
 	local X = require(Shared.Post).AT
 	root.CFrame = X * CFrame.new(3, 0, -34)
 	look(X * Vector3.new(4, 7, -47), X * Vector3.new(3, 8.5, 0), "near")
+	return done()
+end
+if what == "evwin" then -- три примера окна события: scene живой кадр, letter письмо, card карточка
+	local Ui, P, cam, C, V2 = mod("Ui"), mod("Place"), WS.CurrentCamera, mod("Ui").C, Vector2.new
+	local X = require(Shared.Post).AT
+	local function tr(en, r) return if ru then r else en end
+	local function live(a, b, fov) cam.CFrame, cam.FieldOfView = CFrame.lookAt(a, b), fov for _ = 1, 110 do frame(1 / 30, true) P.update(1 / 30) P.pose(1 / 30) mod("SnowMan").update(1 / 30) end Rig.flush() end
+	local L_, MID = Enum.TextXAlignment.Left, V2(0.5, 0.5)
+	local function walrus(parent, pos, size)
+		local PM = mod("Postman") local p = PM.new(10) for _ = 1, 30 do PM.step(p, 1 / 30, CFrame.identity) end
+		return Ui.model(parent, p.rig, pos, size, MID)
+	end
+	local function cross(parent, pos) local b = Ui.button(parent, "", pos, UDim2.fromOffset(68, 70), C.yellow, function() end, { anchor = MID, pic = "chip" }) Ui.pic(b.frame, "cross", UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(32, 32), Ui.INK, MID) end
+	local pick = arg[2]
+	local hudOff = function() for _, n in { "Camp", "Pops", "Ride" } do local g = gui:FindFirstChild(n, true) if g then g.Enabled = false end end end
+	local layer = Ui.screen("Show", 9) Ui.fit()
+	local view = env.view
+	local W, H = view.X * layer.Size.X.Scale, view.Y * layer.Size.Y.Scale
+	print("экран", W, H)
+	local pets = { "yeti_king.radiant", "celestial_qilin.radiant", "void_tarasque.radiant", "walrus_pup.radiant" }
+	if pick == "scene" then
+		hudOff()
+		root.CFrame = X * CFrame.new(-22, 3, -42)
+		live(X * Vector3.new(-27, 5, -35), X * Vector3.new(-10.5, 9, 0), 37)
+		for _, d in WS:GetDescendants() do
+			if d:IsA("SurfaceGui") and d.PixelsPerStud == 50 and (d.Parent :: any).Position and ((d.Parent :: any).Position - X.Position).Magnitude < 40 then d:Destroy() end
+		end
+		local x = W * 0.56
+		local w = math.min(600, W - x - 40)
+		local y = H / 2 - 270
+		Ui.tag(layer, tr("EVENT IS ON", "ИВЕНТ НАЧАЛСЯ"), UDim2.fromOffset(x, y), 34, C.yellow, nil, -3)
+		local big = tr("Radiant egg", "Сияющее яйцо")
+		Ui.title(layer, big, UDim2.fromOffset(x, y + 74), Ui.fitpx(big, w, 90, true))
+		local one = Ui.panel(layer, UDim2.fromOffset(x, y + 178), UDim2.fromOffset(w, 150), C.violet, nil, "card")
+		for i, n in pets do Ui.sticker(one, n, UDim2.new((i - 0.5) / 4, 0, 0.5, -6), UDim2.fromOffset(150, 150)) end
+		local how = tr("Ride 3 times with each of 5 friends", "Съезди по 3 раза с 5 друзьями")
+		Ui.text(layer, how, UDim2.fromOffset(x, y + 344), UDim2.fromOffset(w, 44), Ui.fitpx(how, w, 36, true), { align = L_, over = true })
+		local left = tr("83 of 100 eggs left", "Осталось яиц: 83 из 100")
+		Ui.text(layer, left, UDim2.fromOffset(x, y + 390), UDim2.fromOffset(w, 40), Ui.fitpx(left, w, 32, true), { align = L_, color = C.yellow, over = true })
+		Ui.button(layer, tr("Go to the walrus", "К моржу"), UDim2.fromOffset(x, y + 446), UDim2.fromOffset(w, 92), C.green, function() end, { px = 42 })
+		cross(layer, UDim2.fromOffset(W - 62, 60))
+	else
+		local spawn = State.campSpawn()
+		live((spawn * CFrame.new(0, 7, 12)).Position, (spawn * CFrame.new(0, 2, -10)).Position, 70)
+		if pick == "letter" then
+			local shade = Ui.new("Frame", { BackgroundColor3 = Ui.INK, BackgroundTransparency = 0.45, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1) }, layer)
+			local hub = Ui.box(layer, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(900, 560), MID) Ui.scale(hub, math.min(1.1, (H - 40) / 640))
+			local back = Ui.panel(hub, UDim2.new(0.5, 0, 0.5, 40), UDim2.fromOffset(900, 470), C.red, MID, "card") back.Rotation = -4
+			local paper = Ui.panel(hub, UDim2.new(0.5, 0, 0.5, 0), UDim2.fromOffset(820, 520), Color3.fromRGB(255, 244, 217), MID, "card")
+			for i = 0, 17 do for _, top in { true, false } do -- полосы почтового конверта
+				Ui.new("Frame", { BackgroundColor3 = if i % 2 == 0 then C.red else C.blue, BorderSizePixel = 0, Position = UDim2.new(0, 30 + i * 43, if top then 0 else 1, if top then 16 else -36), Size = UDim2.fromOffset(30, 12) }, paper)
+			end end
+			local ink = { color = Ui.INK, align = L_ }
+			local head = tr("A letter from the walrus", "Письмо от моржа")
+			Ui.text(paper, head, UDim2.fromOffset(290, 48), UDim2.fromOffset(330, 60), Ui.fitpx(head, 330, 46, true), ink)
+			local body = tr("Bring 5 friends and ride 3 times with each. I will give you a radiant egg.", "Приведи 5 друзей и съезди с каждым 3 раза. Отдам тебе сияющее яйцо.")
+			Ui.text(paper, body, UDim2.fromOffset(290, 112), UDim2.fromOffset(340, 170), 32, { color = Ui.INK, align = L_, wrap = true, top = true })
+			local stamp = Ui.panel(paper, UDim2.new(1, -112, 0, 138), UDim2.fromOffset(144, 164), C.violet, MID, "card") stamp.Rotation = 6
+			Ui.sticker(stamp, "egg_radiant", UDim2.new(0.5, 0, 0.5, -6), UDim2.fromOffset(150, 150))
+			for i, n in pets do Ui.sticker(paper, n, UDim2.fromOffset(340 + (i - 1) * 118, 330), UDim2.fromOffset(128, 128)) end
+			Ui.tag(paper, tr("83 of 100 left", "Осталось 83 из 100"), UDim2.new(1, -118, 0, 246), 20, C.yellow, MID, 3)
+			Ui.button(paper, tr("Go to the walrus", "К моржу"), UDim2.new(0, 290, 1, -48), UDim2.fromOffset(490, 80), C.green, function() end, { px = 38, anchor = V2(0, 1) })
+			walrus(hub, UDim2.new(0, 130, 0.5, 20), UDim2.fromOffset(470, 560))
+			Ui.tag(hub, tr("EVENT IS ON", "ИВЕНТ НАЧАЛСЯ"), UDim2.new(0, 170, 0, -6), 34, C.yellow, MID, -7)
+			cross(hub, UDim2.new(1, -40, 0, 18))
+		else
+			local k = if small then 1 else 1
+			local card = Ui.panel(layer, UDim2.new(0.5, 0, 0, if small then 196 else 210), UDim2.fromOffset(620, 176), C.violet, MID, "card")
+			Ui.rays(card, UDim2.fromScale(0.2, 0.5), 0.2)
+			walrus(card, UDim2.new(0, 84, 0.5, -34), UDim2.fromOffset(280, 290))
+			local big = tr("Radiant egg", "Сияющее яйцо")
+			Ui.title(card, big, UDim2.fromOffset(184, 26), Ui.fitpx(big, 300, 42, true))
+			local how = tr("5 friends, 3 rides with each", "5 друзей, 3 поездки с каждым")
+			Ui.text(card, how, UDim2.fromOffset(184, 74), UDim2.fromOffset(300, 30), Ui.fitpx(how, 300, 24, true), { align = L_ })
+			Ui.button(card, tr("Show me", "Покажи"), UDim2.fromOffset(184, 108), UDim2.fromOffset(180, 54), C.green, function() end, { px = 26 })
+			Ui.text(card, tr("83 of 100", "83 из 100"), UDim2.fromOffset(374, 114), UDim2.fromOffset(120, 36), 24, { color = C.yellow, align = L_ })
+			Ui.sticker(card, "egg_radiant", UDim2.new(1, -66, 0.5, -10), UDim2.fromOffset(170, 170))
+			Ui.tag(card, tr("EVENT IS ON", "ИВЕНТ НАЧАЛСЯ"), UDim2.fromOffset(250, 0), 24, C.yellow, MID, -4)
+			cross(card, UDim2.new(1, -8, 0, 6))
+		end
+	end
+	Rig.flush() drawSigns() shot("evwin_" .. pick .. tail) signs:ClearAllChildren()
 	return done()
 end
 if what == "goal" then Hud.follow() shot("ui_goal" .. tail) return done() end
