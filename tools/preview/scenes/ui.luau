@@ -13,7 +13,7 @@ Hud.init() Windows.init() Camp.build()
 local now = os.time()
 local pets, t = team({ "frost_mammoth:normal:3000:celestial", "crystal_dragon:gold:1200:eternal", "sun_lion:normal:600:apocalyptic", "moss_shoebill:ice:300:mythic", "prism_mantis:normal:80:shadow", "frost_jerboa:rainbow:40:lucky", "leaf_pangolin:normal:40:cosmic", "candy_baku:normal:20:haunted", "crystal_nautilus:normal:20", "storm_wolf:normal:400" })
 if string.sub(what, 1, 4) == "drop" then for i = 1, 60 do pets["z" .. i] = { s = PetData.order[i * i % 19 + 1], m = if i % 9 == 0 then "gold" elseif i % 5 == 0 then "ice" else "normal", x = i * 3 } end end
-if table.find(arg, "packs") then pets, t = team({ "shatter_bull:normal:18000", "hoop_cobra:normal:4100", "shatter_bull:normal:18000:eternal", "frost_mammoth:normal:3000" }) end -- звери наборов; cardN последним словом: открыть карточку N
+if table.find(arg, "packs") then pets, t = team({ "prism_ceratops:normal:18000", "shatter_bull:normal:18000", "hoop_cobra:normal:4100", "shatter_bull:normal:18000:eternal", "frost_mammoth:normal:3000" }) end -- звери наборов; cardN последним словом: открыть карточку N
 if table.find(arg, "new") then pets, t = team({ "frost_jerboa:normal:3", "snow_markhor:normal:0" }) t = { t[1] } end -- новичок: один в команде, один в запасе
 local nests = {}
 for i, e in { "egg_snow", "egg_desert", "egg_candy", "egg_crystal", "egg_lava", "egg_space" } do table.insert(nests, { egg = e, at = now + ({ -5, 123, -5, 460, 852, -5 })[i] }) end
@@ -27,6 +27,7 @@ answers["Daily.Status"] = if table.find(arg, "got") then { canClaim = false, rew
 answers["Leaderboard.Get"] = {}
 for i, n in { "NordicFox", "Pavel_2014", "sledqueen", "Игрок", "Mika", "Tundra88", "Olaf" } do table.insert(answers["Leaderboard.Get"], { rank = i, userId = if i == 4 then 1 else i + 9, displayName = n, value = 41250 - i * 2310 }) end
 local Products = require(Shared.Products)
+if Products.products.DomePack.id == 0 and not table.find(arg, "nodome") then Products.products.DomePack.id = 1 end -- товара ещё нет: в кадре он как в продаже
 Hud.price = function(key, label) label.Text = utf8.char(0xE002) .. (Products.passes[key] or Products.products[key]).price end -- цены магазина в облаке не спросить
 -- Соседи по серверу для списка справа.
 me.FindFirstChild = me.FindFirstChild or function() return nil end

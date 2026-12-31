@@ -23,7 +23,7 @@ Packs.list = {
 		key = "DomePack", pet = "prism_ceratops", en = "Dome Ceratops", ru = "Трицератопс-купол", level = 20, world = 3,
 		sky = "8FD0FF", sun = "FFF3C4", ground = "B7A0EC",
 		skills = {
-			{ pic = "s_shield", act = "dome", en = "Covers the sled with a dome every 20 seconds", ru = "Раз в 20 секунд закрывает сани куполом" },
+			{ pic = "s_shield", act = "dome", en = "Can cover the sled with a dome every 20 seconds", ru = "Раз в 20 секунд может закрыть сани куполом" },
 			{ pic = "s_power", act = "reign", en = "25% stronger than your best pet", ru = "На 25% сильнее лучшего в команде" },
 			{ pic = "podium", act = "bloom", en = "Comes at level 20", ru = "Сразу 20-й уровень" },
 		},
