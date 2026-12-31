@@ -65,6 +65,7 @@ check("рекорда третьему нет", dc.Best == 0, dc.Best)
 check("все свободны", none(b) and none(c) and Tows.tail(a) == nil and Duels.idle(c))
 
 -- Подсечка: копит монетами, судит сервер по тому, что третий видел
+workspace:SetAttribute("TrackSeed", 419692013) -- своя дорога: на иной сани врезаются перед самым нажатием, и хранитель уже близко
 check("снова втроём", trio(b, c)) go() pass(1)
 local stage, since, fixed, grabbed, caught2, more = 0, 0, 90, {}, 0, 0
 local function trips(p) local n = 0 for _, m in inbox[p] do if m[1] == "Tow.Tripped" then n += 1 end end return n end

@@ -814,6 +814,8 @@ else
 			Con.device = function() return if table.find(arg, "phone") then "touch" else "keys" end
 			first = false
 			begin(false, true) hold = 75 go(9, false, each) shot("trio_ride" .. tail)
+			Tube.charge, Tube.count = 7, 7 go(0.4, false, each) shot("trio_low" .. tail) -- подсечка копится, потом заряжена и хранитель рядом
+			go(1.6, false, function(q) each() hold = 75 - 41 * math.min(1, q / 1.4) end) Tube.charge, Tube.count = 14, 14 go(0.6, false, each) shot("trio_trip" .. tail)
 			RunView.leave() Hud.show(true) root.CFrame = State.campSpawn()
 			for _ = 1, 20 do frame(1 / FPS, true) end
 			cam.CFrame = CFrame.lookAt(V3(-6, 15, 178), V3(-84, 4, 128))

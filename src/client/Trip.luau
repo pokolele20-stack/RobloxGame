@@ -191,7 +191,7 @@ local function step(dt: number, s: Sim.State, lead: number): any
 		if once(n, "face", FACE) then
 			local loud = clamp(1.3 - Guard.lead / 130, 0.35, 1)
 			dust(snout, 34, 9, 44)
-			Man.chunks(snout + V3(0, 1.5, 0), 14, 40, 2.6, snout.Y, function(p: BasePart)
+			Man.chunks(snout + V3(0, 1.5, 0), 10, 40, 3, snout.Y, function(p: BasePart)
 				(p :: MeshPart).TextureID, p.Color = "", TrackView.ground(s.d)
 			end)
 			Fx.shake(4.5 * loud)
@@ -219,7 +219,7 @@ local function step(dt: number, s: Sim.State, lead: number): any
 		end
 		if once(n, "shake", RISE + 0.22) then -- мотнул головой: шапка слетела
 			local head = n.rig:node(n.way.head)
-			Man.chunks((head * CF(0, 3, -4)).Position, 9, 22, 1.8, snout.Y)
+			Man.chunks((head * CF(0, 3, -4)).Position, 6, 22, 2.1, snout.Y)
 			for _, c in n.caps do
 				Man.gone(c.part)
 			end
@@ -307,6 +307,7 @@ function Trip.tick(dt: number)
 end
 
 -- Поза поверх общей. Зовётся из anim.tweak.
+local CALM = { "pitch", "roll", "slide", "shift", "chest", "chestY", "neck", "head", "look", "tilt", "beat" }
 function Trip.pose(rig: Rig.Rig, o: any, foot: { [string]: { number } })
 	local n = now
 	if not n or n.rig ~= rig then
@@ -326,7 +327,7 @@ function Trip.pose(rig: Rig.Rig, o: any, foot: { [string]: { number } })
 		add(name, 1, x, y, z)
 	end
 	local function calm(k: number)
-		for _, name in { "pitch", "roll", "slide", "shift", "chest", "chestY", "neck", "head", "look", "tilt", "beat" } do
+		for _, name in CALM do
 			o[name] *= 1 - 0.85 * k
 		end
 	end

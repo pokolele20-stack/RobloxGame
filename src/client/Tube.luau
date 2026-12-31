@@ -318,7 +318,7 @@ end
 
 local function links(w: Tow, sled: CFrame, tube: CFrame, snare: Snare.Snare?)
 	local a, b = sled * HOOK, tube * TIED
-	local far = (b - a).Magnitude
+	local far, floor = (b - a).Magnitude, Path.frame(w.at, w.x, 0).Position.Y + 0.25
 	if snare then
 		-- Длина та же, лишнее провисает. Зацепилась за лапу: ломаная через неё.
 		local via = if snare.held and not snare.slip then Path.frame(w.was - snare.pz, snare.px, 1.3).Position else nil
@@ -329,7 +329,7 @@ local function links(w: Tow, sled: CFrame, tube: CFrame, snare: Snare.Snare?)
 			local u = if i <= one then i / one else (i - one) / (LINKS - one)
 			local long = (to - from).Magnitude
 			local p = from:Lerp(to, u) - V3(0, if via then 0 else 4 * u * (1 - u) * math.sqrt(0.375 * long * max(0.05, LONG - long)), 0)
-			p = V3(p.X, max(p.Y, Path.frame(w.at, w.x, 0).Position.Y + 0.25), p.Z)
+			p = V3(p.X, max(p.Y, floor), p.Z)
 			link.Size = V3(0.35, 0.35, (p - last).Magnitude + 0.12)
 			link.CFrame = CFrame.lookAt((last + p) / 2, p)
 			last = p
@@ -337,7 +337,6 @@ local function links(w: Tow, sled: CFrame, tube: CFrame, snare: Snare.Snare?)
 		return
 	end
 	local slack = 0.35 - 0.25 * w.loose.x + 0.42 * clamp(Rules.GAP - 8.3 - 0.5 * w.loose.x - far, 0, 12) -- провисает, когда ватрушка близко
-	local floor = Path.frame(w.at, w.x, 0).Position.Y + 0.25
 	local last = a
 	for i, link in w.rope do
 		local u = i / LINKS
