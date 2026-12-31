@@ -706,7 +706,9 @@ else
 			if how == "woe" and zone == 1 and out == 56 then press = true end
 			if out and out > (if how == "woe" then 170 elseif how == "egg" then 156 else 96) then break end
 			local held4 = s.lead
-			if table.find(arg, "gui") and s.d > f.at - 0.45 * pace then shot("ask_sign" .. (if table.find(arg, "phone") then "_phone" else "")) return done() end
+			if table.find(arg, "gui") and how == "woe" and zone == 2 then -- shoot.sh pair:ask_2_husky_woe_gui[_phone][_ru]: подсказка, пока звери тянут
+				if s.ask and s.ask.pull and held3 > 20 then env.far = 1e9 shot("pull_tip" .. (if table.find(arg, "phone") then "_phone" else "") .. (if table.find(arg, "ru") then "_ru" else "")) return done() end
+			elseif table.find(arg, "gui") and s.d > f.at - 0.45 * pace then shot("ask_sign" .. (if table.find(arg, "phone") then "_phone" else "")) return done() end
 			local from4 = f.at + pace * (tonumber(string.match("--ARG", "_a([%d%.]+)")) or -9)
 			local each4 = tonumber(string.match("--ARG", "_e(%d+)")) or 1 -- _e12: каждый двенадцатый кадр, для листа
 			step(s.d > from4 and n >= from5 and n < upto5 and n % each4 == 0) n += 1
@@ -744,6 +746,14 @@ else
 					if top > 3 then print(string.format("поворот %d за шаг %.1f кто %d", n, top, who)) end
 				end
 				spun = all
+			end
+			if n % 40 == 0 then -- нагрузка: видимые сетки и треугольники не считаются, только детали, тени и источники частиц
+				local all, seen, shade, dust = 0, 0, 0, 0
+				for _, p in WS:GetDescendants() do
+					if p:IsA("BasePart") then all += 1 if p.Transparency < 1 then seen += 1 if p.CastShadow then shade += 1 end end
+					elseif p:IsA("ParticleEmitter") then dust += 1 end
+				end
+				print(string.format("нагрузка %d: деталей %d видно %d с тенью %d источников %d", n, all, seen, shade, dust))
 			end
 			if n % 6 == 0 then print(string.format("%d d %.0f v %.0f y %.1f отрыв %.0f хранитель %.0f", n, s.d - f.at, s.v, s.y, s.lead, Guard.lead)) end
 			if n % 6 == 0 then task.wait() end
