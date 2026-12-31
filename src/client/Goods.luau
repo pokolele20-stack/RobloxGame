@@ -24,7 +24,7 @@ function Goods.withPet(data: any, species: string, level: number): number
 		table.insert(crew, data.pets[uid])
 	end
 	for _, pet in data.pets do
-		table.insert(rows, { s = pet.s, m = pet.m, x = pet.x, g = pet.g, w = PetData.power(pet.s, pet.m, pet.x, pet.g) * (if PetData.pets[pet.s].bond then 1e9 else 1) })
+		table.insert(rows, { s = pet.s, m = pet.m, x = pet.x, g = pet.g, w = PetData.power(pet.s, pet.m, pet.x, pet.g) * (if PetData.bond(pet.s, pet.m) then 1e9 else 1) })
 	end
 	table.sort(rows, function(a: any, b: any): boolean
 		return a.w > b.w

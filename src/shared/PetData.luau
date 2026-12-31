@@ -13,6 +13,7 @@ export type Pet = {
 	en: string,
 	ru: string,
 	paid: boolean?, -- только за Robux: в счёт альбома не идёт
+	event: boolean?, -- только из события: в счёт альбома не идёт
 	bond: number?, -- сила не ниже такой доли от сильнейшего в упряжке: зверь не устаревает и всегда едет
 	perk: { [string]: number }?, -- прибавка к параметрам заезда, пока зверь в упряжке
 }
@@ -31,6 +32,7 @@ local MUTATION: { [string]: any } = {
 	ice = { id = "ice", order = 2, mult = 2, chance = 0.08, en = "Frozen", ru = "Ледяной", color = "7FE3FF" },
 	gold = { id = "gold", order = 3, mult = 5, chance = 0.02, en = "Gold", ru = "Золотой", color = "FFC928" },
 	rainbow = { id = "rainbow", order = 4, mult = 12, chance = 0.003, en = "Rainbow", ru = "Радужный", color = "FF5CE1" },
+	radiant = { id = "radiant", order = 5, mult = 1, bond = 1, en = "Radiant", ru = "Сияющий", color = "7DF5D2" }, -- только из сияющего яйца (Post): не выпадает, не сливается, не удаляется
 }
 local MUTATION_ORDER = { "normal", "ice", "gold", "rainbow" }
 
@@ -115,6 +117,8 @@ pets.hoop_cobra.perk = { hoop = 1, nitro = 1 } -- рывок на секунду
 add("yeti_king", 0, 5, "Yeti King", "Король йети", 2500)
 add("celestial_qilin", 0, 5, "Sky Qilin", "Небесный цилинь", 6000)
 add("void_tarasque", 0, 5, "Void Beast", "Зверь пустоты", 36000)
+add("walrus_pup", 0, 5, "Walrus Pup", "Моржонок", 2500)
+pets.walrus_pup.event, pets.walrus_pup.size = true, 13
 pets.crystal_dragon.size *= 1.5 -- свёрнут кольцом: по росту иначе вышел бы мельче обычных
 
 local M = {}
@@ -122,13 +126,17 @@ M.pets = pets
 M.order = order
 M.FREE = 0 -- сколько видов собирается без Robux
 for _, pet in pets do
-	M.FREE += if pet.paid then 0 else 1
+	M.FREE += if pet.paid or pet.event then 0 else 1
 end
 M.RARITY = RARITY
 M.MUTATION = MUTATION
 M.TIER = TIER
 M.TIER_ORDER = TIER_ORDER
 M.MUTATION_ORDER = MUTATION_ORDER
+-- Доля от сильнейшего в упряжке, ниже которой зверь не опускается: от вида или от окраса.
+function M.bond(id: string, mutation: string): number?
+	return pets[id].bond or MUTATION[mutation].bond
+end
 
 -- Взросление. x — секунды работы: на дорожке 1 за секунду, в заезде 4.
 M.MAX_LEVEL = 20

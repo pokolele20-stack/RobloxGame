@@ -61,7 +61,7 @@ function Pets.give(player: Player, data: P.Data, species: string, mutation: stri
 		local weakest, low = nil, math.huge
 		for uid, pet in data.Pets do
 			local power = PetData.power(pet.s, pet.m, pet.x, pet.g)
-			if power < low and not PetData.pets[pet.s].bond and not table.find(data.Team, uid) then
+			if power < low and not PetData.bond(pet.s, pet.m) and not table.find(data.Team, uid) then
 				weakest, low = uid, power
 			end
 		end
@@ -78,7 +78,7 @@ function Pets.give(player: Player, data: P.Data, species: string, mutation: stri
 		for i, other in data.Team do
 			local pet = data.Pets[other]
 			local power = if pet then PetData.power(pet.s, pet.m, pet.x, pet.g) else 0
-			if power < low and not (pet and PetData.pets[pet.s].bond) then
+			if power < low and not (pet and PetData.bond(pet.s, pet.m)) then
 				weakest, low = i, power
 			end
 		end
@@ -151,9 +151,10 @@ local function hatch(player: Player, data: P.Data, slot: number, from: { { egg: 
 			end
 		end
 	end
-	local species = if data.Hatched == 0 then Eggs.first(random:NextNumber()) else Eggs.species(egg, luck, random:NextNumber(), least)
-	local mutation = if data.Hatched == 0 then "normal" else Eggs.mutation(random:NextNumber(), math.max(luck, P.weather().mutation))
-	local tier = if data.Hatched == 0 then nil else Eggs.tier(random:NextNumber(), luck)
+	local first = data.Hatched == 0 and not egg.coat
+	local species = if first then Eggs.first(random:NextNumber()) else Eggs.species(egg, luck, random:NextNumber(), least)
+	local mutation = if egg.coat then egg.coat elseif first then "normal" else Eggs.mutation(random:NextNumber(), math.max(luck, P.weather().mutation))
+	local tier = if first then nil else Eggs.tier(random:NextNumber(), luck)
 	if egg.zone > 0 then
 		for i, row in Balance.PITY do
 			if PetData.pets[species].rarity >= row.rarity then
@@ -167,7 +168,7 @@ local function hatch(player: Player, data: P.Data, slot: number, from: { { egg: 
 	local uid, isNew = Pets.give(player, data, species, mutation, nil, tier)
 	Quests.report(player, "hatch", 1)
 	Pets.fillNests(player)
-	if PetData.pets[species].rarity >= 4 or mutation == "gold" or mutation == "rainbow" or PetData.loud(tier) then
+	if PetData.pets[species].rarity >= 4 or mutation == "gold" or mutation == "rainbow" or egg.coat or PetData.loud(tier) then
 		Push("Announce"):FireAll({ kind = "hatch", name = player.DisplayName, s = species, m = mutation, g = tier })
 	end
 	return { uid = uid, s = species, m = mutation, g = tier, egg = nest.egg, new = isNew }
@@ -367,7 +368,7 @@ function Pets.Init()
 				return Net.fail("NotReady")
 			end
 			local order = PetData.MUTATION[mutation].order
-			if not PetData.MUTATION_ORDER[order + 1] then
+			if not PetData.MUTATION_ORDER[order + 1] or not PetData.MUTATION_ORDER[order] then
 				return Net.fail("Max")
 			end
 			local same = {}
@@ -394,7 +395,7 @@ function Pets.Init()
 			end
 			local count = 0
 			for _, uid in uids do
-				if data.Pets[uid] and not table.find(data.Team, uid) then
+				if data.Pets[uid] and data.Pets[uid].m ~= "radiant" and not table.find(data.Team, uid) then
 					data.Pets[uid] = nil
 					count += 1
 				end

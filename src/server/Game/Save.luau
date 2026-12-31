@@ -93,6 +93,21 @@ function Save.check(all: { [string]: any }): { string }
 	for id in data.Pals.List do
 		number(data.Pals.List, id, 1, 2, true)
 	end
+	number(data.Post, "No", -1, 1e6, true)
+	number(data.Post, "Got", 0, 2, true)
+	if type(data.Post.F) ~= "table" then
+		data.Post.F = {}
+		table.insert(fixed, "Post")
+	end
+	for id, row in data.Post.F do
+		if type(row) == "table" then
+			number(row, "n", 1, 3, true)
+			number(row, "t", 0, 1e11)
+		else
+			data.Post.F[id] = nil
+			table.insert(fixed, "Post")
+		end
+	end
 	for i in Balance.PITY do
 		number(data.Pity, i, 0, 1e6, true)
 	end

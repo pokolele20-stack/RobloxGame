@@ -3,7 +3,7 @@
 -- Шансы собираются из PetData, поэтому таблица в интерфейсе и бросок на сервере одинаковы.
 local PetData = require(script.Parent.PetData)
 
-export type Egg = { id: string, zone: number, seconds: number, en: string, ru: string, shell: string, spot: string, base: string, luck: number, tiers: { any } }
+export type Egg = { id: string, zone: number, seconds: number, en: string, ru: string, shell: string, spot: string, base: string, luck: number, tiers: { any }, coat: string? }
 
 local HATCH = { 15, 45, 120, 300, 600, 1200, 2400, 3600 }
 local LOOK = {
@@ -56,6 +56,15 @@ for zone, ru in LUCKY do
 	table.insert(order, egg.id)
 end
 
+-- Сияющее яйцо события (Post): свой состав, удача и окрас из него не меняются. Его не продают и не дарят.
+local RADIANT = { { "yeti_king", 50 }, { "celestial_qilin", 30 }, { "void_tarasque", 15 }, { "walrus_pup", 5 } }
+local radiant = {}
+for _, row in RADIANT do
+	table.insert(radiant, { name = "secret", rarity = 5, weight = row[2], lucky = false, items = { { id = row[1], weight = 1 } } })
+end
+eggs.egg_radiant = { id = "egg_radiant", zone = 0, seconds = 60, en = "Radiant Egg", ru = "Сияющее яйцо", shell = "F6FBFF", spot = "8F63F2", base = "egg_radiant", luck = 1, tiers = radiant, coat = "radiant" }
+table.insert(order, "egg_radiant")
+
 local M = {}
 M.eggs = eggs
 M.order = order
@@ -71,7 +80,7 @@ end
 M.YETI = 4
 function M.fit(id: string, zone: number): string
 	local egg = eggs[id]
-	if not egg or (if egg.zone == 0 then zone >= M.YETI else egg.zone <= zone + 1) then
+	if not egg or egg.coat or (if egg.zone == 0 then zone >= M.YETI else egg.zone <= zone + 1) then
 		return id
 	end
 	return order[zone + 1]

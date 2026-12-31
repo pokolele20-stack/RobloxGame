@@ -61,6 +61,7 @@ start(require(Game.Duels).Init)
 start(require(Game.Pairs).Init)
 start(require(Game.Tows).Init)
 start(require(Game.Together).Init)
+start(require(Game.Post).Init) -- после Together: слушает те же поездки
 start(require(Game.Snow).Init)
 start(require(Game.Paths).Init)
 start(require(Game.Yard).Init)

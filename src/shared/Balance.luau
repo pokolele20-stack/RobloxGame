@@ -162,8 +162,9 @@ function B.teamPower(team: { { s: string, m: string, x: number?, g: string? } })
 	local bonds: { { number } } = {}
 	for _, pet in team do
 		local power = PetData.power(pet.s, pet.m, pet.x, pet.g)
-		if PetData.pets[pet.s].bond then
-			table.insert(bonds, { power, PetData.pets[pet.s].bond :: number })
+		local bond = PetData.bond(pet.s, pet.m)
+		if bond then
+			table.insert(bonds, { power, bond })
 		else
 			sum += power
 			top = math.max(top, power)
