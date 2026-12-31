@@ -991,6 +991,8 @@ local function react(s: Sim.State, events: { Sim.Event })
 		elseif e.kind == "fork" then
 			Teach.done("fork")
 			Sound.play("jump", 0.7, 0.5)
+		elseif e.kind == "yank" then
+			Teach.done("pull")
 		elseif e.kind == "drift" then
 			Teach.done("turn")
 			Sound.play("lane", 0.62, 1.2)
@@ -1174,6 +1176,14 @@ local function camera(dt: number, s: Sim.State)
 	if hill then -- на скате высота камеры уводит её вперёд, прямо над сани: настолько же отходит назад
 		local near = (hill.land - hill.lip) * 0.4
 		pos.d -= 15 * math.clamp((s.d - hill.land + near) / near, 0, 1) * math.clamp((hill.foot + 20 - s.d) / (hill.foot + 20 - hill.land), 0, 1)
+	end
+	-- Малинник (AskWood): сани еле ползут, камера спускается к зверям и чуть отходит от куста, к которому они тянут.
+	local bush: any = party.lens
+	if bush then
+		local k: number = bush.k
+		pos.d, pos.y, pos.x = pos.d + 4 * k, pos.y - 6 * k, pos.x - 4 * bush.side * k
+		look.d, look.y, look.x = look.d - 20 * k, look.y + 0.5 * k, look.x + 5 * bush.side * k
+		wantFov -= 6 * k
 	end
 	-- Крутой поворот: камера смотрит ближе и поворачивает вслед за санями, а не раньше их. Горизонт почти ровный.
 	local curl = if s.race or s.intro then nil else Track.turnOver(s.seed, s.d + 0.55 * s.v, s.d + 0.55 * s.v)
@@ -1692,6 +1702,10 @@ function RunView.update(dt: number)
 	local curve = if s.drift then nil else Track.turnOver(s.seed, s.d, s.d + s.v * 1.8)
 	if not s.caught and not s.intro and (curve and s.d < curve.from or s.drift and not s.drift.ok and not s.drift.out) then
 		Teach.tip("turn", { act = "steer" })
+	end
+	local bush = (s :: any).ask
+	if bush and bush.pull and not s.caught then -- малинник: звери тянут к ягодам
+		Teach.tip("pull", { act = if bush.pull > 0 then "left" else "right" })
 	end
 	if given and PairView.active and PairView.drive and not s.caught then
 		if s.lane == given then

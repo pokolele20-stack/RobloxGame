@@ -449,6 +449,7 @@ local TEXT: { [string]: { string } } = {
 	t_swap = { "You drive now", "Теперь рулишь ты" },
 	t_fork = { "Pick a road", "Выбирай дорогу" },
 	t_turn = { "Steer with the road", "Поворачивай вместе с дорогой" },
+	t_pull = { "Pull them off the berries", "Оттаскивай от ягод" },
 	t_pan = { "Knock the boulder away", "Отбей глыбу" },
 	hint_nitro = { "Boost is ready", "Рывок готов" },
 	hint_nest = { "Your egg is ready", "Яйцо готово" },
