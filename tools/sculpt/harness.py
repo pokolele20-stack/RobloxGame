@@ -2,7 +2,7 @@
 Плоскость петли ставится у основания шеи (у двуногих вокруг груди, у рыб и змей вокруг тела), точки ложатся на шкуру.
 Точки лежат от начала кости, на которой держится ремень: она двигается, и ремень с ней. Итог: src/client/Harness.luau.
 Запуск после export.py: python3 -I tools/sculpt/harness.py"""
-import json, math, pathlib
+import sys, json, math, pathlib
 import numpy as np
 root = pathlib.Path(__file__).resolve().parents[2]
 N = 12
@@ -48,10 +48,10 @@ def loop(i):
     return bone, [[round(float(x), 2) + 0. for x in q] for q in pts]
 
 if __name__ == '__main__':
-    rows = []
+    have = (root / 'src/client/Harness.luau').read_text(); rows = []
     for f in sorted((root / 'assets/models').glob('*.json')):
         d = json.loads(f.read_text())
-        if 'gait' not in d: continue
+        if 'gait' not in d or f'\t{d["id"]} = ' not in have and d['id'] not in sys.argv: continue      # кто уже в списке и кого назвали: python3 -I tools/sculpt/harness.py <id>
         bone, pts = loop(d['id'])
         rows.append(f'\t{d["id"]} = {{ "{bone}", ' + ', '.join('{ %g, %g, %g }' % tuple(q) for q in pts) + ' },')
     (root / 'src/client/Harness.luau').write_text('--!strict\n-- Собрано tools/sculpt/harness.py: ремень упряжи на каждом звере. Кость и точки петли от её начала, первая на загривке, дальше через правый бок.\nreturn {\n' + '\n'.join(rows) + '\n} :: { [string]: { any } }\n')

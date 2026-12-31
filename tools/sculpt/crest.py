@@ -1,7 +1,7 @@
 """Где на звере растёт сияние ступени (src/client/Aura.luau): восемь точек хребта от темени до корня хвоста, верх головы и корень хвоста.
 Берётся срез сетки по середине тела: из середины груди лучи идут от головы назад, крайняя точка на луче и есть спина. Точки лежат от начала своей кости, в мерках модели.
 Запуск после export.py: python3 -I tools/sculpt/crest.py. Итог: src/client/Crest.luau"""
-import json, math, pathlib
+import sys, json, math, pathlib
 import numpy as np
 root = pathlib.Path(__file__).resolve().parents[2]
 BODY = ('Body', 'Chest', 'Neck', 'Spine', 'Mantle', 'Head', 'Abdo'); N = 8
@@ -33,11 +33,13 @@ def crest(i):
     hb = 'Head' if 'Head' in B else R[0][1] and names[R[0][1]]
     return out, (hb, *((top - B[hb]) * np.array([0, 1, 1]))), ('Body', *(rp * np.array([0, 1, 1]) - B['Body']))
 
+OWN = {'prism_ceratops': ('Head', 0, 3.1, -1.9)}      # рог на носу выше темени: верх головы назван руками
+
 if __name__ == '__main__':
-    rows = []; f = lambda q: '{ "%s", %s }' % (q[0], ', '.join('%g' % (round(float(x), 2) + 0.) for x in q[1:]))
+    have = (root / 'src/client/Crest.luau').read_text(); rows = []; f = lambda q: '{ "%s", %s }' % (q[0], ', '.join('%g' % (round(float(x), 2) + 0.) for x in q[1:]))
     for j in sorted((root / 'assets/models').glob('*.json')):
         d = json.loads(j.read_text())
-        if 'gait' not in d: continue
-        line, head, tail = crest(d['id']); rows.append(f'\t{d["id"]} = {{ {", ".join(map(f, line))}, head = {f(head)}, tail = {f(tail)} }},')
+        if 'gait' not in d or f'\t{d["id"]} = ' not in have and d['id'] not in sys.argv: continue      # кто уже в списке и кого назвали: python3 -I tools/sculpt/crest.py <id>
+        line, head, tail = crest(d['id']); o = OWN.get(d['id']); line, head = ([(*o, .15), *line[1:]], o) if o else (line, head); rows.append(f'\t{d["id"]} = {{ {", ".join(map(f, line))}, head = {f(head)}, tail = {f(tail)} }},')
     (root / 'src/client/Crest.luau').write_text('--!strict\n-- Собрано tools/sculpt/crest.py: хребет каждого зверя от темени до хвоста. Кость, место от её начала и наклон наружу (0 вверх, больше назад); head верх головы, tail корень хвоста.\nreturn {\n' + '\n'.join(rows) + '\n} :: { [string]: any }\n')
     print(len(rows), 'зверей')

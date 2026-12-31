@@ -18,12 +18,12 @@ PLACES = ['lake_fish', 'lake_hands', 'doze_feather', 'doze_bear', 'hill_tube1', 
 # Шар и постройки лагеря: отдельный лист, python3 tools/ui/stickers.py trek. Шар снят кадром из сцены (bluff home_film, кадр 30): его лицо живёт на костях, render такое не умеет.
 TREK = ['yeti_balloon', 'haul_snow', 'crate_1', 'wheel_2', 'kettle_2', 'horn_2', 'scope_2']
 TURN = {'haul_snow': 20, 'crate_1': 28, 'wheel_2': 24, 'kettle_2': 26, 'horn_2': -120, 'scope_2': 32}
-PACKS = ['shatter_bull', 'hoop_cobra'] # звери наборов: стоят как вылеплены и лежат отдельным листом, остальные листы не трогает. python3 tools/ui/stickers.py packs
+PACKS = ['shatter_bull', 'hoop_cobra', 'prism_ceratops'] # звери наборов: стоят как вылеплены и лежат отдельными листами, остальные листы не трогает. python3 tools/ui/stickers.py packs бык и кобра, dome трицератопс и картинка его набора
 # Событие у моржа: сияющие звери и яйцо. Отдельный лист: python3 tools/ui/stickers.py post
 POST = ['egg_radiant', 'yeti_king.radiant', 'celestial_qilin.radiant', 'void_tarasque.radiant', 'walrus_pup.radiant', 'walrus_pup.normal']
 LOOKS = ('normal', 'ice', 'gold', 'rainbow')
 names = [f'{p}.normal' for p in pets] + eggs + [n for n in THINGS if n not in PLACES] + sleds + GOODS + ['yeti_king.normal'] * ('yeti_king' not in pets) + [f'{p}.{k}' for k in LOOKS[1:] for p in pets] + [f'w_{w}' for w in WORLDS] + ['s_shield', 's_nitro', 's_power', 'big_bo', 'snow_mitt', 'snow_hero', 'snow_legs', 'forest_leshy.normal', 's_pan']
-names += PLACES + TREK + POST
+names += PLACES + TREK + ['DomePack'] + POST; GOODS.append('DomePack')
 THINGS.update(TURN)
 # Кнопки во дворе: чем угощают и мяч, отдельный лист, python3 tools/ui/stickers.py guest. Снимает tools/ui/guest_st.py: этих вещей нет в out/promo/props.json.
 GUEST = ['treat_fish', 'treat_corn', 'treat_bone', 'treat_nut', 'treat_hay', 'treat_honey', 'yard_ball']
@@ -149,7 +149,8 @@ def upload():
 
 
 def trek(): places(TREK)
-def packs(): places([f"{p}.{k}" for p in PACKS for k in LOOKS])
+def packs(): places([f"{p}.{k}" for p in PACKS[:2] for k in LOOKS])
+def dome(): places([f"prism_ceratops.{k}" for k in LOOKS] + ['DomePack'])
 def post(): places(POST)
 def guest(): places(GUEST)
 def lucky(): places(LUCKY)

@@ -46,6 +46,7 @@ export type Def = {
 	step: ((number, number) -> ())?, -- каждый шаг, пока место близко: до тел
 	after: ((number, number) -> ())?, -- и после тел
 	quit: (() -> ())?,
+	keen: boolean?, -- крупная фигура на виду: живёт вдвое чаще прочих мест, пока на неё смотрят
 	swift: number?, -- за сколько секунд камера игры становится камерой сцены, обычно 1,2
 }
 local defs: { [string]: Def } = {}
@@ -259,6 +260,9 @@ local function due(name: string, def: Def, eye: CFrame, dt: number): boolean
 	if r.run then
 		local behind = far > 25 and way:Dot(eye.LookVector) < -0.2 * far
 		r.wait = if r.hot > 0 then (if behind and far > 60 then 3 else 1) elseif behind then 9 elseif far < 24 then 1 elseif far < 60 then 2 elseif far < 100 then 3 else 6
+		if def.keen and not behind then
+			r.wait = (r.wait + 1) // 2
+		end
 	end
 	return r.run
 end

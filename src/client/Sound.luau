@@ -46,8 +46,8 @@ end
 local LEVEL: { [string]: number } = { roar = 1.1, effort = 1.2, pain = 1.3, win = 1.1, step = 0.5, call = 1.8, big = 1.6, soft = 1.8, puff = 1.8, growl = 1.3, breath = 1.2, laugh = 1.4, snore = 1.4, sniff = 1.4, grunt = 1.4 }
 local NEXT: { [string]: string } = { roar = "big", win = "big", effort = "call", pain = "call", big = "roar", call = "effort", soft = "effort", puff = "effort" }
 local OLD: { [string]: string } = { roar = "roar", win = "roar", effort = "bo_growl", pain = "roar", step = "step", call = "wild", big = "tame", soft = "bo_hum", puff = "bo_breath", hum = "bo_hum", growl = "bo_growl", breath = "bo_breath", laugh = "bo_growl", snore = "snore", sniff = "sniff", grunt = "bo_growl", sneeze = "sneeze" }
-local LIVE = 5 -- столько голосов сразу из каждого из двух файлов
-local throats: { { Sound } } = { {}, {} }
+local LIVE = 5 -- столько голосов сразу из каждого файла
+local throats: { { Sound } } = { {}, {}, {}, {} } -- по файлу Assets.voices
 local last: { [string]: number }, hush: { [string]: number } = {}, {}
 -- Кто, событие, откуда (nil: рядом с ухом), во сколько раз громче и с какого расстояния не слышно. Один вариант дважды подряд не звучит.
 function Sound.voice(who: string, event: string, at: Vector3?, loud: number?, reach: number?)

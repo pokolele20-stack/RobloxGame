@@ -1,6 +1,6 @@
--- Звери наборов в заезде (src/client/Relic.luau). ARG: десятки 0 бык, 1 кобра; единицы 0 бег с камеры игрока, 1 способность сбоку, 2 она же с камеры игрока, 3 стойка, как в лагере: спереди и вокруг к спине.
+-- Звери наборов в заезде (src/client/Relic.luau). ARG: десятки 0 бык, 1 кобра, 2 трицератопс; единицы 0 бег с камеры игрока, 1 способность сбоку, 2 она же с камеры игрока, 3 стойка, как в лагере: спереди и вокруг к спине.
 -- Способность включает сама игра (Sim.beast): запись только ставит сани перед препятствием и жмёт рывок кобре.
-local who = if ARG // 10 == 1 then "hoop_cobra" else "shatter_bull"
+local who = ({ [0] = "shatter_bull", "hoop_cobra", "prism_ceratops" })[ARG // 10]
 local view = ARG % 10
 local party
 local Party = mod("Party")
@@ -19,6 +19,22 @@ if view == 0 then
 		hold()
 		press = { steer = math.sin(i / FPS * 1.1) * 0.75 - s.x * 0.03, jump = i == 150 }
 		frame(1 / FPS)
+		snap()
+	end
+	return tapeOut()
+end
+if view == 4 or view == 5 then -- купол перед пропастью: на трамплине он складывается сам. 4 сбоку, 5 с камеры игрока
+	local ramp
+	for i = 4, 400 do for _, it in Sim.chunk(s, i) do if it.kind == "ramp" and not ramp then ramp = it end end end
+	s.d, s.x, s.vx, s.y, s.v = ramp.d - 230, ramp.x, 0, 0, 105
+	s.lane = math.round(ramp.x / 18)
+	for i = 1, 5.2 * FPS do
+		s.lead, s.domeAt = 90, 1e9
+		if s.d < ramp.d then s.x, s.vx, s.v = ramp.x, 0, 105 end
+		if i == 8 then s.dome = 4.45 end
+		press.steer = 0
+		frame(1 / FPS)
+		if view == 4 then look(34, -30, 12, 20, 1, 7, 58) end
 		snap()
 	end
 	return tapeOut()
@@ -46,14 +62,16 @@ end
 local item
 for i = 4, 20 do for _, it in Sim.chunk(s, i) do if it.kind == "block" and math.abs(it.x) < 9 and not item then item = it end end end
 local V = 105
-for i = math.floor(item.d / 200) - 3, math.floor(item.d / 200) + 3 do for _, it in Sim.chunk(s, i) do
-	if it.id ~= item.id and it.kind ~= "coin" and it.d < item.d + 260 and it.d > item.d - 300 then s.taken[it.id] = true end
+for i = math.floor(item.d / 200) - 3, math.floor(item.d / 200) + 4 do for _, it in Sim.chunk(s, i) do
+	if ARG // 10 == 2 and (it.kind == "ramp" or it.kind == "gap") then s.taken[it.id] = true end
+	if it.id ~= item.id and it.kind ~= "coin" and it.d < item.d + (if ARG // 10 == 2 then 140 else 260) and it.d > item.d - 300 then s.taken[it.id] = true end
 end end
 TV.open(item.d - 300, item.d - 20) TV.open(item.d + 20, item.d + 260)
 s.d, s.v, s.x, s.vx, s.y, s.air, s.slow, s.energy = item.d - 330, V, item.x, 0, 0, false, 0, 1
 s.taken[item.id] = nil
-s.lane, s.ramAt = math.round(item.x / 18), 0
-while s.d < item.d + 190 do
+s.lane, s.ramAt, s.domeAt = math.round(item.x / 18), 0, 0
+local LAST = if ARG // 10 == 2 then 560 else 190
+while s.d < item.d + LAST do
 	s.lead, s.x, s.vx = 90, item.x, 0
 	if s.nitro <= 0 then s.v = V end
 	bare()

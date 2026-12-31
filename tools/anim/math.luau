@@ -10,6 +10,8 @@ Vector3.__div = function(a, b) if type(b) == "table" then return V(a.X / b.X, a.
 function Vector3.Dot(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end
 function Vector3.Cross(a, b) return V(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X) end
 function Vector3.Lerp(a, b, k) return a + (b - a) * k end
+Vector3.one = V(1, 1, 1)
+local vector = { dot = Vector3.Dot, clamp = function(v, a, b) return V(math.clamp(v.X, a.X, b.X), math.clamp(v.Y, a.Y, b.Y), math.clamp(v.Z, a.Z, b.Z)) end }
 Vector3.zero, Vector3.xAxis, Vector3.yAxis, Vector3.zAxis = V(), V(1), V(0, 1), V(0, 0, 1)
 Vector3.one = V(1, 1, 1)
 local function by(f) return function(a, b) return V(f(a.X, b.X), f(a.Y, b.Y), f(a.Z, b.Z)) end end
@@ -18,7 +20,7 @@ local vector = { clamp = function(v, a, b) return v:Max(a):Min(b) end, dot = Vec
 local Vector2 = { new = function(x, y) return { X = x, Y = y, Magnitude = math.sqrt(x * x + y * y) } end }
 Vector2.zero = Vector2.new(0, 0)
 local CFrame = {} CFrame.__index = function(c, k)
-	if k == "Position" then return V(c[1], c[2], c[3]) elseif k == "Rotation" then local o = table.clone(c) o[1], o[2], o[3] = 0, 0, 0 return setmetatable(o, CFrame) elseif k == "X" then return c[1] elseif k == "Y" then return c[2] elseif k == "Z" then return c[3] elseif k == "UpVector" then return V(c[5], c[8], c[11]) elseif k == "RightVector" then return V(c[4], c[7], c[10]) elseif k == "LookVector" then return V(-c[6], -c[9], -c[12]) end return CFrame[k] end
+	if k == "X" then return c[1] elseif k == "Y" then return c[2] elseif k == "Z" then return c[3] elseif k == "UpVector" or k == "YVector" then return V(c[5], c[8], c[11]) elseif k == "RightVector" or k == "XVector" then return V(c[4], c[7], c[10]) elseif k == "ZVector" then return V(c[6], c[9], c[12]) elseif k == "Position" then return V(c[1], c[2], c[3]) elseif k == "Rotation" then local o = table.clone(c) o[1], o[2], o[3] = 0, 0, 0 return setmetatable(o, CFrame) elseif k == "LookVector" then return V(-c[6], -c[9], -c[12]) end return CFrame[k] end
 local function C(...) return setmetatable({ ... }, CFrame) end
 function CFrame.new(x, y, z) if type(x) == "table" then x, y, z = x.X, x.Y, x.Z end return C(x or 0, y or 0, z or 0, 1, 0, 0, 0, 1, 0, 0, 0, 1) end
 CFrame.identity = CFrame.new()

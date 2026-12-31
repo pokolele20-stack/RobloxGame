@@ -111,10 +111,12 @@ add("storm_wolf", 0, 4, "Storm Wolf", "Грозовой волк", 24, 1)
 add("phoenix", 0, 4, "Phoenix", "Феникс", 60, 1)
 add("shatter_bull", 0, 4, "Shatter Bull", "Бык-осколок", 60, 1)
 add("hoop_cobra", 0, 4, "Hoop Cobra", "Кобра-колесо", 16, 0.5)
-for _, id in { "storm_wolf", "phoenix", "shatter_bull", "hoop_cobra" } do
+add("prism_ceratops", 0, 4, "Dome Ceratops", "Трицератопс-купол", 90, 1.25)
+for _, id in { "storm_wolf", "phoenix", "shatter_bull", "hoop_cobra", "prism_ceratops" } do
 	pets[id].paid = true
 end
 pets.shatter_bull.perk = { ram = 1 } -- раз в S.RAM.wait секунд сносит препятствие (Sim.beast)
+pets.prism_ceratops.perk = { dome = 1 } -- раз в S.DOME.wait секунд накрывает сани куполом (Sim.shelter)
 pets.hoop_cobra.perk = { hoop = 1, nitro = 1 } -- рывок на секунду дольше, снесённое на нём даёт монеты
 
 add("yeti_king", 0, 5, "Yeti King", "Король йети", 2500)

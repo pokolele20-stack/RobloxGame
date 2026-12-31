@@ -238,7 +238,7 @@ local function pin(char: Model)
 end
 
 -- Очередь имён: что нужно до входа (first), трасса своего мира (next), остальное от ближнего к дальнему (rest).
-function Loading.plan(me: any, zones: { any }, names: { string }, eggs: any): ({ string }, { string }, { string })
+function Loading.plan(me: any, zones: { any }, names: { string }, eggs: any, post: boolean?): ({ string }, { string }, { string })
 	local first, near, rest = {}, {}, {}
 	local seen: { [string]: boolean } = {}
 	local function put(to: { string }, id: string)
@@ -306,6 +306,15 @@ function Loading.plan(me: any, zones: { any }, names: { string }, eggs: any): ({
 	end
 	for id in string.gmatch((me:GetAttribute("Team") :: string?) or "", "([%w_]+):%w+:%d+") do
 		put(first, id)
+	end
+	-- Пока идёт почта, морж стоит у самого спавна: он сразу за входом, перед трассой.
+	if post then
+		put(near, "egg_radiant")
+		for _, id in names do
+			if string.find(id, "^post_") then
+				put(near, id)
+			end
+		end
 	end
 	world(near, home)
 	for id in string.gmatch((me:GetAttribute("Nests") :: string?) or "", "([%w_]+)@") do
@@ -459,7 +468,7 @@ local function load()
 		table.insert(names, model.Name)
 	end
 	table.sort(names)
-	local first, near, rest = Loading.plan(player, (require(shared:WaitForChild("Zones")) :: any).list, names, (require(shared:WaitForChild("Eggs")) :: any).eggs)
+	local first, near, rest = Loading.plan(player, (require(shared:WaitForChild("Zones")) :: any).list, names, (require(shared:WaitForChild("Eggs")) :: any).eggs, workspace:GetAttribute("Post") == true)
 	local seen: { [string]: boolean } = {}
 	local function skin(to: { Instance }, key: string)
 		if palettes[key] and not seen[key] then
