@@ -14,7 +14,7 @@ export type Pose = { [string]: any }
 export type Gait = { from: number, rate: (number) -> number, duty: number, high: { [string]: number }, curl: { [string]: number }, off: { [string]: number }, hit: number }
 export type Info = { speed: number, turn: number, vy: number, up: number, t: number, accel: number, dir: number, own: { [string]: number } }
 export type Look = {
-	height: number, run: number, seat: Vector3, grip: { Vector3 }, wide: number, hang: Vector3, -- рост, скорость, седло, за что держатся (правая рука), куда свисает стопа от седла
+	height: number, run: number, seat: Vector3, grip: { Vector3 }, wide: number, hang: Vector3, -- рост, скорость, седло, за что держатся (правая рука: обычная и короткая), куда свисает стопа от седла
 	legs: { [string]: { tip: number, heel: number, y: number?, z: number? } }, -- края подошвы от щиколотки, вперёд и назад
 	gaits: { { name: string, gait: Gait } }, poses: { [string]: (Pose, number, Info) -> () },
 	soft: { [string]: { number } }, -- мягкие кости: частота, затухание, сила инерции
@@ -286,13 +286,21 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 	local side = get("look") + clamp(spin[1] * 0.16, -0.5, 0.5)
 	local neck = get("neck") - 0.35 * (bx - b.tilt)
 	b.neck = b.chest
+	local spare = 0 -- шеи нет: её наклон и поворот берёт голова
 	if b.index.Neck then
 		local turned = A(0, 0.42 * side + clamp(spin[2] * 0.03, -0.1, 0.1), 0) * A(neck, 0, 0)
 		nodes[b.index.Neck].rot = turned
 		b.neck = b.chest * CF(b.homes.Neck - b.homes.Chest) * turned
 	end
+	if not b.index.Neck then
+		spare, neck = neck, 0
+	end
 	if b.index.Head then
-		nodes[b.index.Head].rot = A(0, 0.58 * side, 0) * A(get("nose") - 0.85 * (bx + neck - b.tilt * 0.6), 0, get("tilt") - roll * 0.6)
+		local turned = A(0, 0.58 * side, 0) * A(get("nose") + spare - 0.85 * (bx + neck - b.tilt * 0.6), 0, get("tilt") - roll * 0.6)
+		nodes[b.index.Head].rot = turned
+		if not b.index.Neck then
+			b.neck = b.chest * CF(b.homes.Head - b.homes.Chest) * turned
+		end
 	end
 	if b.index.Jaw then
 		nodes[b.index.Jaw].rot = A(-get("jaw"), 0, 0)
@@ -523,16 +531,6 @@ function Kit.seat(b: Body): CFrame
 	local one, two = b.body * CF(p), b.chest * CF(p - b.homes.Chest)
 	return one:Lerp(two, 0.5)
 end
--- Кость относительно земли под зверем: в позе этого кадра, ещё до того как она поставлена.
-function Kit.bone(b: Body, name: string): CFrame
-	local nodes, i = b.rig.nodes, b.index[name]
-	if name == "Body" then
-		return b.body * CF(b.homes.Body)
-	elseif name == "Chest" then
-		return b.chest
-	end
-	return Kit.bone(b, nodes[nodes[i].parent].name) * nodes[i].offset * nodes[i].rot
-end
 -- Спина под седоком: точки pad из файла вида там, где они сейчас. hip: место корня седока, turn: его поворот, low: от корня до низа таза, half: полутаза вперёд и назад.
 -- Возвращает, насколько поднять корень, чтобы таз лёг на шерсть и не вошёл в неё: на вираже и на дыбах спина под ним другая.
 function Kit.touch(b: Body, hip: Vector3, turn: CFrame, low: number, half: number): number
@@ -542,13 +540,20 @@ function Kit.touch(b: Body, hip: Vector3, turn: CFrame, low: number, half: numbe
 		local p = V3(q[1], q[2], q[3]) * b.s
 		local at = (b.body * p):Lerp(b.chest * (p - b.homes.Chest), q[4])
 		local d = back * (at - hip)
-		best = max(best, d.Y + low - 1.6 * max(0, abs(d.Z) - half) - 1.6 * max(0, abs(d.X) - 0.45))
+		best = max(best, d.Y + low - 3.5 * max(0, abs(d.Z) - half) - 3.5 * max(0, abs(d.X) - 0.45))
 	end
 	return if best > -9 then best - 0.05 else 0
 end
+-- Кость сейчас, относительно земли под зверем: за хобот, рог или крыло берётся и на них встаёт седок.
+function Kit.bone(b: Body, name: string): CFrame
+	local node = b.rig.nodes[b.index[name]]
+	local up = if node.parent then b.rig.nodes[node.parent] else nil
+	return (if up then Kit.bone(b, up.name) * CF(node.home - up.home) else b.body * CF(node.home)) * node.rot
+end
 function Kit.grip(b: Body, side: number): Vector3
-	local g = b.look.grip[1] * b.s
-	return if b.look.reins then b.neck * (V3(g.X * side, g.Y, g.Z) - b.homes.Neck) else b.chest * (V3(g.X * side, g.Y, g.Z) - b.homes.Chest)
+	local list = b.look.grip
+	local g = list[1]:Lerp(list[2] or list[1], b.own.short or 0) * b.s
+	return if b.look.reins then b.neck * (V3(g.X * side, g.Y, g.Z) - (b.homes.Neck or b.homes.Head)) else b.chest * (V3(g.X * side, g.Y, g.Z) - b.homes.Chest)
 end
 
 return Kit

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Каждая кнопка игры на живой логике (buttons.luau), двадцать частей сразу, около трёх минут. RBX_VERSION=<номер> для черновика.
 cd "$(dirname "$0")/../.."
-for half in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+for half in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21; do
   sed "s/^local HALF = 1$/local HALF = $half/" tools/test/buttons.luau > "out/buttons$half.luau"
   bash tools/roblox/run_luau.sh "out/buttons$half.luau" > "out/buttons$half.log" 2>&1 &
 done

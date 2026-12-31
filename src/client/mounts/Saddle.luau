@@ -27,14 +27,15 @@ function Saddle.sit(one: any): Stance.Spec
 	local b, k = one.body, one.doll.k
 	local i = b.info
 	local q = Kit.seat(b)
-	local rx, _, rz = q:ToEulerAnglesYXZ()
+	local _, _, rz = q:ToEulerAnglesYXZ()
+	local rx = one.tip -- спина клюёт, а плечи за ней не успевают
 	local fast = clamp(i.speed / one.look.run, 0, 1.1)
 	local air = one.air > 0
 	local rush = one.rush
-	local pitch = 0.05 + 0.42 * ease(fast) + 0.3 * rush -- пригибается к холке, на разгоне почти ложится на шею
+	local pitch = 0.05 + (0.42 * ease(fast) + 0.3 * rush) * (one.look.bow or 1) -- пригибается к холке, на разгоне почти ложится на шею
 	local lean, drag = one.lean, one.drag
 	-- В прыжке привстаёт на толчке, наверху висит над седлом, на земле садится глубоко.
-	local toss = if air then 0.16 * hill(one.leap, 0, 0.12, 0.2, 0.4) + 0.34 * hill(one.leap, 0.24, 0.46, 0.72, 1) else 0.1 * hill(one.landed, 0.1, 0.2, 0.2, 0.36)
+	local toss = if air then 0.16 * hill(one.leap, 0, 0.12, 0.2, 0.4) + 0.26 * hill(one.leap, 0.24, 0.46, 0.72, 1) else 0.1 * hill(one.landed, 0.1, 0.2, 0.2, 0.36)
 	local beat = if air then 0 else ease(fast) * one.force -- удар шага; force: каждый шаг немного другой
 	local hang = one.look.hang
 	local tuck = 0.28 * ease(fast) + 0.35 * one.tuck + 0.12 * rush
@@ -69,6 +70,7 @@ function Saddle.feel(one: any, dt: number)
 		one.force, one.odd = 0.65 + 0.6 * math.random(), if math.random() < 0.5 then -1 else 1
 	end
 	one.phase0 = b.phase
+	one.tip += (select(1, Kit.seat(b):ToEulerAnglesYXZ()) - one.tip) * (1 - exp(-dt * 15))
 	local goal = V3(clamp(-i.accel * 0.011, -0.2, 0.42) + 0.06 * fast * wave(b.phase, 0.24) + clamp(-b.bobV * 0.012, -0.12, 0.16), clamp(go * 0.05, -0.2, 0.2), clamp(-go * 0.11 * (0.35 + fast), -0.42, 0.42))
 	-- Поджатые ноги и согнутая спина перетекают из полёта в приземление: скачком нельзя.
 	local air = one.air > 0
@@ -111,6 +113,9 @@ function Saddle.shift(doll: Stance.Doll, rel: CFrame)
 	end
 	local k = doll.k
 	local _, yaw = rel:ToEulerAnglesYXZ()
+	if yaw < -3 then -- лицом к лицу: всегда плюс пи, иначе между позами он крутанётся
+		yaw += 2 * pi
+	end
 	local function put(v: Vector3, side: number): Vector3
 		local p = rel * (V3(v.X * side, v.Y, v.Z) * k) / k
 		return V3(p.X * side, p.Y, p.Z)
@@ -133,7 +138,7 @@ local GESTURE: { [string]: { long: number, run: (any, Stance.Spec, number, numbe
 		local on = hill(u, 0, 0.22, 0.78, 1)
 		local rub = sin(u * 26)
 		local p = Kit.grip(one.body, side) + V3(0.35 * side, 0.12 + 0.1 * max(0, rub), -0.3 - 0.25 * sin(u * 13))
-		s.back += V3(0.24, -0.16 * side, 0.1 * side) * on
+		s.back += V3(0.4, -0.2 * side, 0.12 * side) * on
 		s.look += V3(-0.35 * side, -0.4, 0) * on
 		o[if side > 0 then "rh" else "lh"] = { p = p, on = ease(on * 1.6) }
 	end },

@@ -86,6 +86,7 @@ local function net(dt)
 end
 local VIEW = { side = { V3(19, 5, 0), V3(0, 4.3, 0), 42 }, left = { V3(-19, 5, 0), V3(0, 4.3, 0), 42 }, near = { V3(11, 7, 1), V3(0, 6, 0.5), 45 }, front = { V3(2.5, 6, -19), V3(0, 4.6, 0), 42 }, back = { V3(3, 10, 17), V3(0, 5, 0), 45 }, top = { V3(1, 26, 9), V3(0, 3, 0), 40 }, face = { V3(-6, 7.5, -17), V3(0, 4.6, 0), 42 }, quarter = { V3(-13, 7, -13), V3(0, 4.4, 0), 42 } }
 local see, eye, turn, last = nil, nil, nil, nil
+local big = if string.find(arg, "_mammoth") then 1.6 elseif string.find(arg, "_hare") then 0.8 else 1
 local function lens(dt)
 	local one = Mount.all[me]
 	if view == "film" then
@@ -105,7 +106,7 @@ local function lens(dt)
 	local p = V3(at.X, ICE, at.Z)
 	see = if see then see:Lerp(p, 1 - math.exp(-dt * 30)) else p
 	local spin = CFrame.new(see) * CFrame.Angles(0, turn, 0)
-	cam.CFrame, cam.FieldOfView = CFrame.lookAt(spin * v[1], spin * v[2]), v[3]
+	cam.CFrame, cam.FieldOfView = CFrame.lookAt(spin * (v[1] * big), spin * (v[2] * big)), v[3]
 end
 local function step(dt)
 	now += dt tapeClock += dt
@@ -135,7 +136,7 @@ _G.Mark = function(f)
 	local function put(p) return { r3(p.X * 10) / 10, math.floor(p.Y * 1000) / 1000, math.floor(p.Z * 1000) / 1000 } end
 	for _, l in b.legs do
 		local edge = if l.roll >= 0 then -l.tip else l.heel
-		local tip = b.rig.nodes[l.b[3]].world * V3(0, -l.a.Y, edge) -- по настоящей кости, а не по расчёту
+		local tip = b.rig.nodes[l.b[3] or l.b[2]].world * ((if l.b[3] then Vector3.zero else l.v2) + V3(0, -l.a.Y, edge)) -- по настоящей кости, а не по расчёту
 		list[l.name] = { if l.tear then "off" else l.mode, 0, 0, 0, math.floor(l.roll * 100) / 100, math.floor(tip.X * 1000) / 1000, math.floor(tip.Y * 1000) / 1000, math.floor(tip.Z * 1000) / 1000 }
 	end
 	local seat = one.at * require(Client.mounts.Kit).seat(b)
@@ -159,12 +160,12 @@ local function run(sec, record, act)
 end
 local function sit(record)
 	run(0.3, false)
-	me.attrs.Mount = require(Shared.Mounts).write("storm_wolf:normal:40", now)
+	me.attrs.Mount = require(Shared.Mounts).write((if string.find(arg, "_mammoth") then "frost_mammoth" elseif string.find(arg, "_hare") then "frost_jerboa" else "storm_wolf") .. ":normal:40", now)
 	run(3.9, record)
 end
 local function jump() if hop == 0 then vy = 50 end end
 if what == "sit" then sit(true)
-elseif what == "idle" then sit(false) run(5.8, true)
+elseif what == "idle" then sit(false) for i = 1, 14 do run(1, true) local one = Mount.all[me] if one then one.tired = 4 end end
 elseif what == "ride" then
 	sit(false)
 	run(6.4, true, function(t) stick = if t < 0.2 then Vector3.zero elseif t < 1.7 then V3(0, 0, -0.17) elseif t < 3 then V3(0, 0, -0.36) elseif t < 5 then V3(0, 0, -1) else Vector3.zero end)
