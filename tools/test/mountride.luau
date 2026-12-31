@@ -64,6 +64,7 @@ local function step(keep)
 		if Mount.fall then vy = Mount.fall(vy, dt) or vy end
 		vy -= 196.2 * dt hop = math.max(0, hop + vy * dt) if hop == 0 then vy = 0 end
 	end
+	if BODY == "camp" then ICE = Mount.ground(V3(r.Position.X, 3, r.Position.Z), 2, 8) or ICE end
 	if r and r.Parent then r.CFrame = CF(r.Position.X, ICE + high + hop, r.Position.Z) * r.CFrame.Rotation end
 	Mount.pose(dt) World.update(dt) Mount.update(dt) Rig.flush()
 	if r and r.Parent then cam.CFrame = CFrame.lookAt(r.Position + V3(10, 12, 18), r.Position) end

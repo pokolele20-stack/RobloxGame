@@ -113,6 +113,7 @@ local function step(dt)
 	Mount.drive(dt)
 	if hop > 0 or vy > 0 then vy -= 196.2 * dt hop = math.max(0, hop + vy * dt) if hop == 0 then vy = 0 end end
 	net(dt)
+	if camp then ICE = Mount.ground(V3(r.Position.X, 3, r.Position.Z), 2, 8) or ICE end -- физики нет: на дороге и на снегу вокруг пол разный
 	if not guest then r.CFrame = CFrame.new(r.Position.X, ICE + high + hop, r.Position.Z) * r.CFrame.Rotation end
 	for _, b in bodies do for m in b.joints do m.Transform = CFrame.identity end end
 	local on = Mount.all[me]
