@@ -11,6 +11,10 @@ local ease, hill = Kit.ease, Kit.hill
 
 local Acts = {}
 
+-- Доля полного оборота в угол от -pi до pi: оборвут под конец бочки, и тело доворачивается, а не раскручивается назад через снег.
+function Acts.lap(u: number): number
+	return (2 * math.pi * u + math.pi) % (2 * math.pi) - math.pi
+end
 -- Дойти шагом, но не дольше срока.
 function Acts.walk(k: any, t: number, x: number, z: number, rate: number, most: number, yaw: number?): number
 	local s = k:last()
@@ -35,6 +39,9 @@ end
 -- Свободен ли весь путь от a к b (оси сцены) лицом yaw: ни чужих вещей, ни ограды, ни зверей за всё дело. Kit.free смотрит одну точку, а катятся насквозь.
 function Acts.open(k: any, a: Vector3, b: Vector3, yaw: number): boolean
 	local info = k.info
+	if info.shut then
+		return false
+	end
 	if not k.others then
 		local list = {}
 		for _, t in info.yard.list do
@@ -67,6 +74,9 @@ end
 -- Никого ли на дуге вещи за всё дело: places { x, z, r } (оси сцены). Соседа смотрит там, куда он дойдёт за это время, и держится от него на полкорпуса. Ещё высокие вещи двора. low: на какой высоте она проходит над ними.
 function Acts.vacant(k: any, places: { { number } }, low: number?): boolean
 	local info = k.info
+	if info.shut then
+		return false
+	end
 	for _, q in info.yard.tracks or {} do
 		if q.role ~= info.pet.role then
 			local gap = 0.5 * (q.body.nose + q.body.back)
@@ -513,7 +523,7 @@ function Acts.startle(k: any, t: number, power: number, far: number?): number
 		k:wait(t)
 		k:glide(t + 0.28, p.X, s.y * 0.3 + (0.6 + 0.05 * k.h) * power, p.Z, yaw)
 		k:glide(t + 0.75, p.X, 0, p.Z, yaw)
-		k:pose(t, t + 0.1, t + 0.25, t + 0.6, { pitch = 0.25 })
+		k:pose(t, t + 0.1, t + 0.25, t + 0.6, { pitch = if k.s == "astral_leviathan" then 0.08 else 0.25 })
 		down = t + 0.6
 	else
 		local keep = k.body.sink

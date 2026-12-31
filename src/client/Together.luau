@@ -43,20 +43,24 @@ local function stop()
 	DuelHud.closeStrip()
 	task.spawn(Net.Request, "Duel.Cancel")
 end
-local function ask(id: number, name: string, wait: number)
+local function ask(id: number, name: string, wait: number, also: DuelHud.Mate?)
 	if not waiting then
 		table.clear(called)
 	end
 	waiting, called[id] = true, true
+	if also then
+		called[also.id] = true
+	end
 	local n = 0
 	for _ in called do
 		n += 1
 	end
 	-- Пока он думает, можно позвать и третьего.
-	DuelHud.strip(id, name, "to_ask", wait, stop, if n < 2 and #mates() > 0 then Together.press else nil)
+	DuelHud.strip(id, name, "to_ask", wait, stop, if n < 2 and #mates() > 0 then Together.press else nil, also)
 end
 
-function Together.call(player: Player)
+-- Второй зовётся тем же нажатием: кто согласился первым, ждёт его ответа, и сани не уезжают без него.
+function Together.call(player: Player, second: Player?)
 	if busy then
 		return
 	end
@@ -64,15 +68,23 @@ function Together.call(player: Player)
 	DuelHud.closeCard()
 	Windows.close()
 	Hud.closeResult()
-	local r = Net.Request("Together.Call", player.UserId, DuelHud.world())
+	local asked: { DuelHud.Mate }, wait = {}, 0
+	for _, who in { player, second :: any } :: { Player } do
+		local r = Net.Request("Together.Call", who.UserId, DuelHud.world())
+		if not r.ok then
+			local word = "duel_" .. r.code
+			Hud.toast(`{who.DisplayName}: {L.t(if L.t(word) ~= word then word else "duel_failed")}`, nil, Ui.C.red, true)
+		elseif r.data and r.data.later then
+			Hud.toast(L.t("to_later", who.DisplayName), nil, nil, true)
+		elseif r.data and r.data.wait and r.data.wait > 0 then
+			wait = r.data.wait
+			table.insert(asked, { id = who.UserId, name = who.DisplayName, busy = false, pal = false })
+		end
+	end
 	busy = false
-	if not r.ok then
-		local word = "duel_" .. r.code
-		Hud.toast(`{player.DisplayName}: {L.t(if L.t(word) ~= word then word else "duel_failed")}`, nil, Ui.C.red, true)
-	elseif r.data and r.data.later then
-		Hud.toast(L.t("to_later", player.DisplayName), nil, nil, true)
-	elseif r.data and r.data.wait and r.data.wait > 0 and Hud.home() then
-		ask(player.UserId, player.DisplayName, r.data.wait)
+	local one = asked[1]
+	if one and Hud.home() then
+		ask(one.id, one.name, wait, asked[2])
 	end
 end
 
@@ -96,8 +108,8 @@ function Together.press()
 	Windows.close()
 	Hud.closeResult()
 	picking = true
-	DuelHud.pick(rows, function(i: number)
-		Together.call(list[i])
+	DuelHud.pick(rows, if waiting then 1 else 2, function(picked: { number })
+		Together.call(list[picked[1]], list[picked[2]])
 	end, if Hud.invite then function()
 		DuelHud.closeCard();
 		(Hud.invite :: any)()

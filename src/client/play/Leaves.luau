@@ -262,7 +262,7 @@ local function whirl(k: any): any?
 	local rise = 1 + 0.06 * h
 	k:wait(t)
 	local n, loop = 10, 2.1 + 0.012 * h
-	local spin = t + 0.3
+	local spin = t + max(0.3, V3(c.X - s[2], 0, c.Z + r - s[3]).Magnitude / 32) -- издалека подплывает дольше, а не выстреливает
 	k:glide(spin, c.X, 0.6 * rise, c.Z + r, 0)
 	k:look(t + 0.1, "", 0)
 	k:pose(t, t + 0.2, spin - 0.05, spin + 0.15, { pitch = 0.1, beat = 0.6, tail = 0.4 })
@@ -371,7 +371,7 @@ local function wheel(k: any): any?
 	k:raw(function(now: number, out: { [string]: Vector3 }) -- кувырок через голову вокруг середины тела, пока в воздухе
 		for _, q in turns do
 			if now > q[1] and now < q[2] then
-				out.Body = V3(-2 * pi * ease((now - q[1]) / (q[2] - q[1])), 0, 0)
+				out.Body = V3(Acts.lap(-ease((now - q[1]) / (q[2] - q[1]))), 0, 0)
 			end
 		end
 	end)

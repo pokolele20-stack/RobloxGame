@@ -959,6 +959,7 @@ local function react(s: Sim.State, events: { Sim.Event })
 			Teach.done("fork")
 			Sound.play("jump", 0.7, 0.5)
 		elseif e.kind == "drift" then
+			Teach.done("turn")
 			Sound.play("lane", 0.62, 1.2)
 			Sound.play("snow_out", 0.8, 0.8)
 		elseif e.kind == "drift_out" then
@@ -1660,6 +1661,10 @@ function RunView.update(dt: number)
 	local fork = Track.forkOver(s.seed, s.d, s.d + s.v * 2.2)
 	if fork and s.d < fork.at and not s.giant and not s.caught and not s.intro then
 		Teach.tip("fork", { act = "steer" })
+	end
+	local curve = if s.drift then nil else Track.turnOver(s.seed, s.d, s.d + s.v * 1.8)
+	if not s.caught and not s.intro and (curve and s.d < curve.from or s.drift and not s.drift.ok and not s.drift.out) then
+		Teach.tip("turn", { act = "steer" })
 	end
 	if given and PairView.active and PairView.drive and not s.caught then
 		if s.lane == given then

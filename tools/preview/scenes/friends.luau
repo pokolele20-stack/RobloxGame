@@ -4,6 +4,7 @@ local arg = string.split("--ARG", ":")
 local ru, small = table.find(arg, "ru") ~= nil, table.find(arg, "phone") ~= nil
 mod("L10n").ru = ru
 env.view = if small then Vector2.new(844, 390) else Vector2.new(1920, 1080)
+local acts = {} do local Ui = mod("Ui") local real = Ui.button Ui.button = function(p, text, pos, size, color, act, o) local b = real(p, text, pos, size, color, act, o) table.insert(acts, { b, act }) return b end end
 local DuelHud = mod("DuelHud")
 me.GetAttributeChangedSignal = function() return Instance.new("BindableEvent").Event end
 Hud.init() Windows.init() Camp.build() DuelHud.init()
@@ -44,7 +45,9 @@ elseif what == "side" then -- Д2: лица сбоку от листа, одно
 elseif what == "camp" then
 	for _, n in { 0, 1, 4 } do crowd(n) shot("fr_camp" .. n .. tail) end
 elseif what == "pick" then
-	crowd(4) DuelHud.pick({ { id = 21, name = "NordicFox", busy = false, pal = true }, { id = 22, name = "Pavel_2014", busy = true, pal = true }, { id = 23, name = "sledqueen", busy = false, pal = false }, { id = 24, name = "Tundra88", busy = false, pal = false } }, function() end, function() end, function() end, function() end) shot("fr_pick" .. tail)
+	crowd(4) DuelHud.pick({ { id = 21, name = "NordicFox", busy = false, pal = true }, { id = 22, name = "Pavel_2014", busy = true, pal = true }, { id = 23, name = "sledqueen", busy = false, pal = false }, { id = 24, name = "Tundra88", busy = false, pal = false } }, 2, function() end, function() end, function() end, function() end) shot("fr_pick0" .. tail)
+	for _, n in { "Mate1", "Mate3" } do for _, row in acts do if row[1].frame.Name == n then row[2]() end end end shot("fr_pick" .. tail) DuelHud.closeCard()
+	DuelHud.strip(21, "NordicFox", "to_ask", 15, function() end, nil, { id = 23, name = "sledqueen", busy = false, pal = false }) shot("fr_wait2" .. tail)
 elseif what == "invite" then
 	crowd(1)
 	DuelHud.invite({ id = 21, name = "NordicFox", world = 2, wins = 7, ride = true, gift = true }, function() end) shot("fr_invite" .. tail) DuelHud.closeInvite()

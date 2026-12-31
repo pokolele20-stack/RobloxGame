@@ -178,7 +178,7 @@ local function turn(k: any, t: number, p: Vector3, yaw: number, pace: number?): 
 		table.insert(k.stops, { s[1] + time, p.X, p.Z, y = 0, yaw = yaw })
 		return s[1] + time
 	end
-	return k:go(t, p.X, p.Z, yaw, rate)
+	return k:go(t, p.X, p.Z, yaw, rate * (if k.s == "shroom_armadillo" then 0.75 else 1))
 end
 local function home(k: any, t: number, pace: number?): number
 	local s = k:last()
@@ -195,7 +195,7 @@ local function home(k: any, t: number, pace: number?): number
 	k:wait(t)
 	s = k:last()
 	local rate = (if k.big then 0.85 else 1.1) * (1 + (if k.big then 0.1 else 0.4) * (k.hurry or 0))
-	if pace == 0 then
+	if pace == 0 or k.s == "shroom_armadillo" and not k.big then -- и коротким лапам прыжком: на быстром развороте шагом они складываются в снег
 		crouch(k, t)
 		local on = k:leap(t, 0, 0, 0, flip(to - s.yaw), to)
 		shaggy(k, on)
@@ -244,6 +244,7 @@ local function sit(k: any, o: any, a: number, long: number, to: Vector3?): (numb
 				local w = hill(t, a, down, c, up)
 				p.at += V3(0, 4 * w * (1 - w) * (if t >= c then 0.1 elseif #k.legs > 4 then 0.09 elseif slow then 0.12 else 0.03) * k.h, 0)
 			end
+			Lie.smooth(k, a, up, if k.s == "void_tarasque" then 120 else 45) -- бёдра находят опору рывком
 		end
 		k:pose(a, down, c, up - 0.05, { tail = if k.big then -0.8 else 0.9, ears = 0.3, spread = if k.big then 1.3 else 0 })
 		if to then
@@ -262,8 +263,9 @@ end
 -- Спереди: сел, обняли, млеет.
 local function rest(k: any, o: any, t: number, p: Vector3, yaw: number): number
 	local d = k.dir
-	local a = turn(k, t, p, yaw)
-	local down, c = sit(k, o, a, 1.5 + k.extra)
+	local out = if k.s == "storm_wolf" then p + A(0, yaw, 0) * V3(0, 0, -1.4) else p -- у волка таз далеко сзади: встаёт ближе к зрителю и пятится, садясь, иначе задние лапы заходят на сиденье и подбрасывают его
+	local a = turn(k, t, out, yaw)
+	local down, c = sit(k, o, a, 1.5 + k.extra, if out ~= p then p else nil)
 	table.insert(o.hugs, { down + 0.1, down + 0.4, c - 0.1, c + 0.2, if k.kind == "bird" or k.kind == "hop" or k.kind == "low" then 1 else 0.6 })
 	k:pose(down, down + 0.12, down + 0.3, down + 0.5, { neck = 0.22, ears = 0.9, jaw = -0.3, arms = 0.5 }) -- ой, обняли
 	k:pose(down + 0.4, down + 0.75, c - 0.35, c - 0.05, { neck = 0.12, tilt = 0.4 * d, shut = 1, ears = -0.3, jaw = -0.12 }) -- растаял

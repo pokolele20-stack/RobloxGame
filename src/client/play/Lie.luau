@@ -59,6 +59,35 @@ function Lie.perch(k: any, a: number, b: number, c: number, d: number, high: num
 	end, nil, deep)
 	return behind
 end
+-- Бёдра находят опору рывком: высоту ведёт пружина, она отстаёт на сотые секунды, зато тяжёлого не дёргает.
+function Lie.smooth(k: any, a: number, b: number, stiff: number?)
+	local STIFF = stiff or 60
+	local each, over = k.each, k.over
+	local kept, last = nil :: { number }?, nil :: { number }? -- высота, скорость и секунда прошлого кадра и этого
+	k.over = function(t: number, p: any)
+		over(t, p)
+		if t < a or t > b then
+			return
+		end
+		local y, v = p.at.Y, 0
+		local dt = if kept then t - kept[3] else -1
+		if kept and dt >= 0 and dt < 0.1 then
+			local gap, pull = kept[1] - y, math.exp(-STIFF * dt)
+			local go = kept[2] + STIFF * gap
+			y, v = y + (gap + go * dt) * pull, (kept[2] - STIFF * go * dt) * pull
+			p.at += V3(0, y - p.at.Y, 0)
+		end
+		last = { y, v, t }
+	end
+	k.each = function(t: number)
+		if each then
+			each(t)
+		end
+		if last and last[3] == t then
+			kept = last
+		end
+	end
+end
 -- На пузо, лапы врозь звездой. back: все лапы назад, как у пингвина. under: втянул под себя.
 function Lie.flop(k: any, a: number, b: number, c: number, d: number, back: boolean?, under: boolean?)
 	local nose = Touch.chin(k)
@@ -166,7 +195,11 @@ function Lie.back(k: any, a: number, b: number, c: number, d: number, side: numb
 		if kept and abs(fresh - kept) < 1 then
 			fresh = kept + (fresh - kept) * (if lain(t) > 0.62 then 0.8 else 0.6)
 		end
-		return fresh - 0.07 * step((lain(t) - 0.45) / 0.2) -- чуть в ворс
+		local flat = step((lain(t) - 0.45) / 0.2)
+		if tip and tip > 0 then -- у чешуйчатого точек шкуры мало: на другом боку спина круглее, чем по ним выходит
+			return fresh + k.rig.scale * flat * (0.03 + 0.2 * max(0, roll(t) - 2.7) + 0.2 * (if t < b then Kit.hill(roll(t), 1.7, 2.1, 2.5, 2.9) else 0))
+		end
+		return fresh - 0.07 * flat -- чуть в ворс
 	end
 	local base = 0
 	local high = if tip and tip > 0 then 0.48 else 0.7 -- чешуйчатый узкий и длинноногий: встаёт с бока позже, иначе повиснет, пока лапы не под ним
@@ -181,6 +214,7 @@ function Lie.back(k: any, a: number, b: number, c: number, d: number, side: numb
 		return 0.4 * l.side
 	end, "ball")
 	local lay = k.over
+	local blind: number?, join: { number }? = nil, nil -- вошёл посреди дела: первые кадры шкуры ещё нет, найденная по ней высота подходит плавно
 	k.over = function(t: number, p: any)
 		lay(t, p)
 		if t <= a or t >= d then
@@ -190,6 +224,17 @@ function Lie.back(k: any, a: number, b: number, c: number, d: number, side: numb
 		p.at += p.at.Rotation * V3(shift(t), 0, 0)
 		local up = if #shape > 0 then under(t, p.at) else p.at.Position.Y
 		local to = up + (base - up) * step((high - r) / 0.45) -- поднимается уже на лапах
+		if #shape == 0 then
+			if t > a + 0.1 then
+				to += 0.12 * k.h * abs(sin(roll(t))) * step(r / 0.3) -- на боку лежит на бёдрах, они шире туловища
+				blind = to
+			end
+		elseif blind then
+			join, blind = { t, blind - to }, nil
+		end
+		if join then
+			to += join[2] * (1 - step((t - join[1]) / 0.18))
+		end
 		p.at += V3(0, to - p.at.Position.Y, 0)
 	end
 	k:raw(function(t: number, own: { [string]: Vector3 })

@@ -43,7 +43,7 @@ export type State = {
 	swap: number?, hands: number, -- на какой горке меняются местами и сколько раз руль уже перешёл
 	aid: number, dazed: number, streak: number, -- на сколько хранитель ещё отстанет от снежков пассажира сколько из них уже попало и сколько мишеней подряд
 	egg3: Egg3.Egg?, egg3at: Egg3.Spec?, hatched: Egg3.Spec?, -- горячее яйцо: что с ним сейчас, где оно ждёт на трассе и довезли ли
-	foe: Foe.Foe?, foeAt: number?, foeSet: boolean, foeId: number, -- глыба хранителя: какая летит, где следующая (nil: едут не вдвоём), выбрано ли место
+	foe: Foe.Foe?, foeAt: number?, foeSet: boolean, foeId: number, foeDebt: number, -- глыба хранителя: какая летит, где следующая (nil: едут не вдвоём), выбрано ли место
 	doom: { [number]: Track.Item }, ramAt: number, ram: number?, -- что зверь из набора снесёт (для саней этого на дороге уже нет), с какой секунды бык снова готов и где его удар толкнёт сани
 	learn: { [string]: number }, learned: { [string]: number }, lesson: Lesson.Lesson?, plans: { Lesson.Plan }, scout: number, mild: boolean, -- уроки (Lesson): чего игрок не знает и сколько раз показано, что изменилось за заезд, какой идёт, какие впереди, докуда просмотрена трасса; лоза урока не тормозит
 	drift: Drift?, drifts: number, glide: boolean, -- изгиб крутого поворота и сколько из них взято вовремя; glide: полосу меняют плавно
@@ -106,7 +106,7 @@ function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { n
 		shields = stats.shields, coins = 0, coinCount = 0, eggs = {}, combo = 0,
 		nearCount = 0, smashCount = 0, crashes = 0, revives = 0, ghost = 0, held = 0, air = false, fly = false, caught = false, done = false, quit = false, zone = home or 1,
 		giant = nil, giantNext = if intro or calm then 0 else 1, grace = 0,
-		aid = 0, dazed = 0, streak = 0, swap = nil, hands = 0, foe = nil, foeAt = nil, foeSet = false, foeId = 0,
+		aid = 0, dazed = 0, streak = 0, swap = nil, hands = 0, foe = nil, foeAt = nil, foeSet = false, foeId = 0, foeDebt = 0,
 		cue = {}, live = {}, vine = 0, low = false, spry = false,
 		doom = {}, ramAt = 6, ram = nil,
 		learn = if learn and not intro then table.clone(learn) else {}, learned = {}, lesson = nil, plans = {}, scout = math.floor(from / Track.CHUNK), mild = false,
@@ -515,8 +515,8 @@ function S.step(s: State, dt: number, input: Input): { Event }
 			s.grace -= dt
 			s.lead = math.max(s.lead, S.GRACE.lead)
 		end
-		if s.lead <= 0 and (hill and s.d > hill.a - 60 and s.d < hill.foot + 30 or Track.turnOver(s.seed, s.d - 60, s.d + 60)) then
-			s.lead = 0 -- на стене, в воздухе и на крутом повороте не ловит: дождётся ровной дороги
+		if s.lead <= 0 and (hill and s.d > hill.a - 60 and s.d < hill.foot + 30 or Track.turnOver(s.seed, s.d - 60, s.d + 2 * s.v)) then
+			s.lead = 0 -- на стене, в воздухе, на крутом повороте и за две секунды до него не ловит: дождётся ровной дороги
 		elseif s.lead <= 0 and s.ghost <= 0 then
 			s.lead = 0
 			s.caught, s.swap = true, nil

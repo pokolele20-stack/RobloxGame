@@ -104,7 +104,7 @@ local function over(k: any, o: any, t: number, times: number, rise: number): num
 			k:glide(down, z.X, high * 0.95, z.Z, yaw)
 			k:raw(function(now: number, own: { [string]: Vector3 })
 				if now > go and now < down then
-					own.Body = V3(0, 0, 2 * pi * d * ease(((now - go) / (down - go) - 0.08) / 0.84))
+					own.Body = V3(0, 0, Acts.lap(d * ease(((now - go) / (down - go) - 0.08) / 0.84)))
 				end
 			end)
 			k:pose(go - 0.1, go + 0.12, down - 0.2, down, { fold = 0.7, spread = -0.3, arms = -0.3, ears = -0.8, tail = -0.2 })

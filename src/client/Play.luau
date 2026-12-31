@@ -108,25 +108,46 @@ local function guard(info: Info, scene: any)
 		end
 	end
 end
+-- 1 полная сцена, 2 тесная, 3 простая: сколько каких вышло, для tools/lab.
+Play.count = { 0, 0, 0 }
+Play.KNOWN = { chief = 671, guard = 671, imp = 669 } -- с этим зерном tools/lab мерил ход сцен для плана
 function Play.act(info: Info): Scene?
 	local build = if info.thing then SCENES[info.thing.id] else nil
 	if not build or info.long < 3.4 then -- за три секунды сцену не сыграть
 		return nil
 	end
 	local wait = info.wait or 0
-	local k = Kit.new(info, wait)
-	local ok, scene = pcall(build, k)
-	local spare = info.long - (k.ended or info.long) - 0.15
-	if ok and scene and spare > 0.3 then -- сцена короче дела: начинает позже, а не стоит после конца
-		ok, scene = pcall(build, Kit.new(info, math.min(wait + spare, 0.8)))
+	local function make(): Scene?
+		local k = Kit.new(info, wait)
+		local ok, scene = pcall(build, k)
+		local spare = info.long - (k.ended or info.long) - 0.15
+		if ok and scene and spare > 0.3 then -- сцена короче дела: начинает позже, а не стоит после конца
+			ok, scene = pcall(build, Kit.new(info, math.min(wait + spare, 0.8)))
+		end
+		if not ok then
+			tell(info, scene)
+			return nil
+		end
+		if wait > 0 and (k.ended or 0) > info.long + 0.1 then -- начали позже, и домой он уже не успеет: в этот раз просто посмотрит
+			return nil
+		end
+		return scene
 	end
-	if not ok then
-		tell(info, scene)
-		return nil
+	local scene, kind = make(), 1
+	for try = 1, 3 do -- кого-то задел бы: играет ту, чей ход знает план (Trips), потом её же тесной, а не влезла ни одна, просто посмотрит
+		if scene and Kit.safe(info, scene) then
+			break
+		end
+		scene = nil
+		if try == 3 then
+			break
+		end
+		kind = try
+		info.seed = Play.KNOWN[(info.pet :: any).kind] or 671
+		;(info :: any).shut = try == 2
+		scene = make()
 	end
-	if wait > 0 and (k.ended or 0) > info.long + 0.1 then -- начали позже, и домой он уже не успеет: в этот раз просто посмотрит
-		return nil
-	end
+	Play.count[if scene then kind else 3] += 1
 	if scene then
 		guard(info, scene)
 	end
@@ -160,7 +181,7 @@ local function push(job: Job, till: number)
 	end
 end
 -- dt: длина кадра. На слабом телефоне кадр длиннее и в него помещается больше, а срочная сцена (job.rush: зверь уже у вещи) берёт вчетверо, иначе не успеет.
-local SLICE = 0.0008
+local SLICE = 0.0008 -- за кадр 0,8 мс, в спешке на слабом телефоне до 1,8 (предел 2)
 function Play.work(dt: number, most: number?) -- most: сколько секунд можно занять (прибор)
 	if not queue[1] then
 		return
@@ -170,7 +191,7 @@ function Play.work(dt: number, most: number?) -- most: сколько секун
 		rush = rush or job.rush == true
 	end
 	local slow = math.max(1, 60 * dt)
-	local till = os.clock() + (if most then most elseif rush then SLICE * math.min(4, slow * slow) else SLICE * math.min(2, slow))
+	local till = os.clock() + (if most then most elseif rush then SLICE * math.min(2.2, slow * slow) else SLICE * math.min(2, slow))
 	while queue[1] and os.clock() < till do
 		local first = queue[1]
 		for _, job in queue do

@@ -21,6 +21,7 @@ local Decor = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"
 local Fx = require(script.Parent.Parent.Fx)
 local Tops = require(script.Parent.Parent.Tops)
 local Walk = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Walk"))
+local Reach = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Reach"))
 local YardDecor = require(script.Parent.Parent.YardDecor)
 local Points = require(script.Parent.Points)
 local Hover = require(script.Parent.Hover)
@@ -105,7 +106,7 @@ function Kit.slice(co: thread, till: number)
 end
 Walk.rest = Kit.breathe
 -- Карта двора без своей вещи и где в это время ходят остальные: считаются один раз на дело.
-type Clear = { field: any, walks: { { any } } }
+type Clear = { field: any, walks: { { any } }, pose: any, own: any, near: { { any } } } -- pose: размах стоя, own: своя земля, near: у кого рядом своё дело: { с, по, земля, путь }
 local function clear(info: any): Clear
 	local others = {}
 	for _, t in info.yard.list do
@@ -113,15 +114,28 @@ local function clear(info: any): Clear
 			table.insert(others, t)
 		end
 	end
-	local out: Clear = { field = Walk.field(Walk.boxes(others)), walks = {} }
+	local s, size, look = info.pet.s, info.pet.track.k, info.spot.LookVector
+	local out: Clear = {
+		field = Walk.field(Walk.boxes(others)), walks = {}, pose = Reach.of(s, "stand", size), near = {},
+		own = Walk.turf(s, size, info.spot.X, info.spot.Z, math.atan2(-look.X, -look.Z), info.thing),
+	}
 	for _, k in info.yard.tracks or {} do
 		if k.role ~= info.pet.role then
+			local still = Reach.of(k.s, "stand", k.k)
+			for _, act in k.acts do
+				for _, t in if act.cx >= 0 and act.a < info.to and act.b > info.from then info.yard.list else {} do
+					if t.cx == act.cx and t.cz == act.cz then
+						local a, b, c = Walk.place(k, act.a)
+						table.insert(out.near, { act.a, act.b, Walk.turf(k.s, k.k, a, b, c, t), k })
+					end
+				end
+			end
 			local was: { any }? = nil
 			for t = info.from, info.to, 0.25 do
 				if Walk.here(k, t) then
 					local a, b, c = Walk.place(k, t)
 					if not was or was[2] ~= a or was[3] ~= b or was[4] ~= c then -- стоит: второй раз мерить нечего
-						was = { k.body, a, b, c }
+						was = { k.body, a, b, c, still }
 						table.insert(out.walks, was :: { any })
 					end
 				end
@@ -183,6 +197,9 @@ end
 -- Поместится ли тело в точке сцены (yaw влево от взгляда), не задев других вещей и зверей за всё дело. Своя вещь не считается.
 function Kit.free(info: any, x: number, z: number, yaw: number?): boolean
 	Kit.breathe()
+	if info.shut then
+		return false
+	end
 	local at = info.spot * CF(x, 0, z) * A(0, yaw or 0, 0)
 	local look = at.LookVector
 	local w = math.atan2(-look.X, -look.Z)
@@ -192,8 +209,53 @@ function Kit.free(info: any, x: number, z: number, yaw: number?): boolean
 		return false
 	end
 	for _, q in own.walks do
-		if Walk.touch(info.body, at.X, at.Z, w, q[1], q[2], q[3], q[4], 0.1) then
+		if Walk.touch(info.body, at.X, at.Z, w, q[1], q[2], q[3], q[4], 0.1) or Walk.clash(own.pose, at.X, at.Z, w, q[5], q[2], q[3], q[4]) then
 			return false
+		end
+	end
+	for _, q in own.near do -- сосед занят своей вещью: каждый на своей половине
+		if not Walk.mine(own.pose, at.X, at.Z, w, own.own, q[3]) then
+			return false
+		end
+	end
+	return true
+end
+-- Готовая сцена целиком: не заходит ли зверь на своём пути в чужую вещь, за забор или в соседа. Размах берёт замеренный (Shared/Reach).
+-- Смотрит только на план двора и расстановку, поэтому у всех экранов ответ один.
+local STEP = 0.2
+function Kit.safe(info: any, scene: any): boolean
+	local own: Clear = info.clear or clear(info)
+	info.clear = own
+	local pose = own.pose
+	local was: { number }? = nil
+	for t = 0, info.long, STEP do
+		Kit.breathe()
+		local at = info.spot * (if scene.path then scene.path(t).at else CFrame.identity)
+		local look, y = at.LookVector, at.Y - info.spot.Y
+		local w = math.atan2(-look.X, -look.Z)
+		if not was or abs(was[1] - at.X) + abs(was[2] - at.Z) + abs(was[3] - w) > 0.02 or was[4] > y + 0.02 then
+			was = { at.X, at.Z, w, y }
+			if not Walk.roomy(own.field, pose, at.X, at.Z, w, nil, y, 0.6) then
+				return false
+			end
+			for _, q in own.near do
+				if not Walk.mine(pose, at.X, at.Z, w, own.own, q[3]) then
+					return false
+				end
+			end
+		end
+		for _, k in if #own.walks > 0 then info.yard.tracks else {} do
+			local now = info.from + t
+			if k.role ~= info.pet.role and Walk.here(k, now) then
+				local x, z, c, _, _, leg = Walk.place(k, now)
+				local busy = false
+				for _, q in own.near do
+					busy = busy or q[4] == k and now >= q[1] and now < q[2]
+				end
+				if not busy and Walk.clash(pose, at.X, at.Z, w, Reach.of(k.s, if leg then "walk" else "stand", k.k), x, z, c) then
+					return false
+				end
+			end
 		end
 	end
 	return true
@@ -387,8 +449,37 @@ function K:climb(t: number, x: number, z: number, y: number, yaw: number?, rate:
 		local a, b = under(at, f.mid - half), under(at, f.mid + half)
 		return (a + b) / 2, math.atan2(a - b, 2 * half)
 	end
+	-- По краю вещи высота идёт ступеньками: пробные точки переступают край по одной. Поэтому берётся среднее за 0,07 с в обе стороны, каждый шаг сетки считается один раз.
+	local STEP = 1 / 30
+	local raw: { [number]: { number } } = {}
+	local function step(i: number): (number, number)
+		local q = raw[i]
+		if not q then
+			q = { self.lean2(self.base(clamp(i * STEP, from, to)).at) }
+			raw[i] = q
+		end
+		return q[1], q[2]
+	end
+	local asked, y0, tilt0 = -1e9, 0, 0
+	local function level(now: number): (number, number)
+		if now ~= asked then
+			local i = math.floor(now / STEP)
+			local u = now / STEP - i
+			asked, y0, tilt0 = now, 0, 0
+			for j = -2, 3 do -- треугольник 1 2 3 2 1, между шагами сетки сдвигается плавно
+				local w = (max(0, 3 - abs(j)) * (1 - u) + max(0, 3 - abs(j - 1)) * u) / 9
+				if w > 0 then
+					local y, tilt = step(i + j)
+					y0 += y * w
+					tilt0 += tilt * w
+				end
+			end
+		end
+		return y0, tilt0
+	end
+	self.climbs[#self.climbs][3] = level
 	self:curve(from - 0.1, to + 0.1, "pitch", function(now: number): number
-		local _, tilt = self.lean2(self.base(clamp(now, from, to)).at)
+		local _, tilt = level(now)
 		return tilt
 	end)
 	return to
@@ -881,7 +972,7 @@ function K:done(): any
 		for _, q in self.climbs do
 			if t > q[1] and t < q[2] then
 				local near = ease(min((t - q[1]) / 0.2, (q[2] - t) / 0.2, 1)) -- концы влезания точно на своих высотах, без скачка
-				local y = self.lean2(p.at)
+				local y = q[3](t)
 				y = p.at.Y + (y - p.at.Y) * near
 				p.at = CF(p.at.X, y - (if self.dip then self:sag(t) * min(1, y / max(0.1, self:top(p.at.X, p.at.Z))) else 0), p.at.Z) * p.at.Rotation
 			end
@@ -928,7 +1019,7 @@ function K:done(): any
 		return if self.dip then max(0, up - self.dip(x, z, t)) else up
 	end
 	local world = act.base * own
-	local toy: any, tried = nil, false
+	local toy: any, tried = nil, -1
 	local touches, paws, snows = self.touches, self.paws, self.snows
 	local face: { any } = {}
 	for i = 1, 7 do
@@ -950,13 +1041,13 @@ function K:done(): any
 	local before: number? = nil
 	local function step(t: number, _: number)
 		for _, q in snows do
-			if before and before < q[1] and t >= q[1] and t - q[1] < 0.3 then
+			if before and before < q[1] and t >= q[1] and t - q[1] < 0.3 and not info.pet.warm then
 				burst(world * q[2], q[3], q[4])
 			end
 		end
 		before = t
-		if #self.toys > 0 and not tried then
-			tried, toy = true, YardDecor.toy(info.yard.player, thing)
+		if #self.toys > 0 and not toy and abs(t - tried) > 0.25 then -- вошедшему вещь ещё строят: ищет, пока не встанет
+			tried, toy = t, YardDecor.toy(info.yard.player, thing)
 		end
 		if toy then
 			for _, q in self.toys do
@@ -968,7 +1059,7 @@ function K:done(): any
 		for _, q in touches do
 			if t > q.a and t < q.d then
 				local k = if t < q.b then ease((t - q.a) / (q.b - q.a)) else 1 - ease((t - q.c) / max(1e-3, q.d - q.c))
-				table.insert(aims, { bone = q.bone, tip = q.tip, chain = q.chain, most = q.most, at = world * place(q.where, t), k = k * force })
+				table.insert(aims, { bone = q.bone, tip = q.tip, chain = q.chain, most = q.most, at = world * place(q.where, t), k = k * force, key = q })
 			end
 		end
 		act.aims, act.face = if #aims > 0 then aims else nil, face
@@ -1067,7 +1158,7 @@ function K:done(): any
 		stop = function()
 			act.aims, act.grip, act.close, act.face, act.duck, act.slope, act.lie, act.curled = nil, nil, nil, nil, nil, nil, nil, nil
 			if toy then
-				YardDecor.free(toy)
+				YardDecor.free(toy, self.freed)
 			end
 			if self.leave then
 				self.leave()
