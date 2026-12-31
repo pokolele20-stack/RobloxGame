@@ -46,7 +46,7 @@ local CHUNK: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex
 export type One = {
 	player: Player, char: Model, root: BasePart, hum: Humanoid, doll: Stance.Doll, joints: { any }, text: string?, mark: Marks.Mark?, look: any, body: Kit.Body, phase: string, t: number, w: number,
 	at: CFrame, from: CFrame, start: CFrame, goal: CFrame, shown: CFrame, side: number, up: number, vy: number, wasY: number, high: number, air: number, leap: number, landed: number, v0: number,
-	lean: Vector3, leanV: Vector3, gaze: number, calm: number, trick: number?, tired: number, gesture: { name: string, t: number, side: number }?, next: number, seed: number, foot0: { Vector3 }, skip: number, hits: { [string]: boolean }, gap: number, late: number, owed: number, seen: boolean, low: number, deep: number, crouch: number, tuck: number, drag: Vector3, dragV: Vector3, rush: number, force: number, odd: number, phase0: number, spot: CFrame, legs: { boolean }, step: number, mound: BasePart?, kept: { CFrame }, want: number, hands: { number }, -- hands: насколько рука держится, для замера
+	lean: Vector3, leanV: Vector3, gaze: number, calm: number, trick: number?, tired: number, gesture: { name: string, t: number, side: number }?, next: number, seed: number, foot0: { Vector3 }, skip: number, hits: { [string]: boolean }, gap: number, late: number, owed: number, seen: boolean, low: number, deep: number, crouch: number, tuck: number, drag: Vector3, dragV: Vector3, rush: number, tip: number, force: number, odd: number, phase0: number, spot: CFrame, legs: { boolean }, step: number, mound: BasePart?, kept: { CFrame }, want: number, hands: { number }, -- hands: насколько рука держится, для замера
 }
 local all: { [Player]: One } = {}
 Mount.all = all
@@ -204,7 +204,7 @@ local function meet(player: Player, char: Model, text: string, m: Marks.Mark): O
 	local one: One = {
 		player = player, char = char, root = d.root, hum = hum, doll = Stance.doll(d), joints = joints, text = text, mark = m, look = body.look, body = body, phase = if late then "ride" else "come", t = 0, w = if late then 1 else 0,
 		at = CFrame.identity, from = CFrame.identity, start = CFrame.identity, goal = CFrame.identity, shown = CFrame.identity, side = -1, up = 0, vy = 0, wasY = d.root.Position.Y, high = 0, air = 0, leap = 0, landed = 9, v0 = 0,
-		lean = Vector3.zero, leanV = Vector3.zero, gaze = 0, calm = 0, trick = nil, tired = 4, gesture = nil, next = 2, seed = math.random() * 40, foot0 = {}, skip = 0, hits = {}, gap = 1, late = 0, owed = 0, seen = true, low = low, deep = deep, crouch = 0, tuck = 0, drag = Vector3.zero, dragV = Vector3.zero, rush = 0, force = 1, odd = 1, phase0 = 0, spot = CFrame.identity, legs = legs, step = 0, mound = nil, kept = {}, want = 0, hands = { 0, 0 },
+		lean = Vector3.zero, leanV = Vector3.zero, gaze = 0, calm = 0, trick = nil, tired = 4, gesture = nil, next = 2, seed = math.random() * 40, foot0 = {}, skip = 0, hits = {}, gap = 1, late = 0, owed = 0, seen = true, low = low, deep = deep, crouch = 0, tuck = 0, drag = Vector3.zero, dragV = Vector3.zero, rush = 0, tip = 0, force = 1, odd = 1, phase0 = 0, spot = CFrame.identity, legs = legs, step = 0, mound = nil, kept = {}, want = 0, hands = { 0, 0 },
 	}
 	local floor = floorOf(one)
 	one.at, one.start, one.goal, one.shown, one.spot = floor, floor, floor, floor, floor
@@ -670,7 +670,7 @@ end
 ---------------------------------------------------------------------------
 -- Управление своим
 ---------------------------------------------------------------------------
-local ride = { v = 0, yaw = 0, on = false }
+local ride = { v = 0, w = 0, yaw = 0, on = false }
 local function drive(dt: number)
 	local one = mine()
 	if not one or one.hum.Health <= 0 then
@@ -750,7 +750,7 @@ local function drive(dt: number)
 		return
 	end
 	if not ride.on then
-		ride.on, ride.v, ride.yaw = true, 0, yaw
+		ride.on, ride.v, ride.w, ride.yaw = true, 0, 0, yaw
 		hold(one, false)
 	end
 	local free = one.air <= 0
@@ -770,7 +770,9 @@ local function drive(dt: number)
 	one.want = miss
 	local fast = clamp(ride.v / look.run, 0, 1)
 	local rate = (look.turn or 1) * (6.6 - 2.9 * fast) * (if free then 1 else 0.55)
-	ride.yaw += clamp(miss * 9, -rate, rate) * dt
+	local spin = clamp(miss * 9, -rate, rate)
+	ride.w += clamp(spin - ride.w, -48 * dt, 48 * dt) -- раскручивается, а не щёлкает
+	ride.yaw += ride.w * dt
 	if free then
 		ride.v += clamp(top - ride.v, -(if top < 1 then 72 else 46) * dt, (if ride.v < 12 then 62 else 38) * dt)
 	end

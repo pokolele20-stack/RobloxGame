@@ -25,7 +25,7 @@ end
 
 local Wolf: any = {
 	height = 8.2, run = 40, nose = 4.6, zoom = 17, bounce = 17, start = 0.72,
-	seat = V3(0, 5.74, 0.95), grip = { V3(0.55, 6.62, -1.02) }, reins = true, wide = 1.25, hang = V3(1.62, -1.8, -0.1),
+	seat = V3(0, 5.74, 0.78), grip = { V3(0.55, 6.62, -1.02) }, reins = true, wide = 1.25, hang = V3(1.62, -1.8, -0.1),
 	pad = { { 0, 6.81, -0.88, 1 }, { -0.3, 6.53, -0.58, 1 }, { 0, 6.65, -0.58, 1 }, { 0.3, 6.53, -0.58, 1 }, { -0.3, 6.39, -0.28, 1 }, { 0, 6.47, -0.28, 1 }, { 0.3, 6.39, -0.28, 1 }, { -0.3, 6.22, 0.02, 1 }, { 0, 6.22, 0.02, 1 }, { 0.3, 6.22, 0.02, 1 }, { -0.3, 6.01, 0.32, 1 }, { 0, 5.97, 0.32, 1 }, { 0.3, 6.01, 0.32, 1 }, { -0.3, 5.76, 0.62, 0.7 }, { 0, 5.71, 0.62, 0.7 }, { 0.3, 5.76, 0.62, 0.7 }, { -0.3, 5.72, 0.92, 0.29 }, { 0, 5.8, 0.92, 0.33 }, { 0.3, 5.72, 0.92, 0.27 }, { -0.3, 5.68, 1.22, 0.15 }, { 0, 5.75, 1.22, 0.18 }, { 0.3, 5.68, 1.22, 0.14 }, { 0, 5.71, 1.52, 0.06 }, { 0, 5.72, 1.82, 0.03 } },
 	push = 2.2, -- до этой высоты задние ещё толкаются от земли
 	legs = { LegFL = { tip = 1.05, heel = 0.2 }, LegFR = { tip = 1.05, heel = 0.2 }, LegBL = { tip = 1.43, heel = -0.2 }, LegBR = { tip = 1.43, heel = -0.2 } },
@@ -60,7 +60,7 @@ function P.idle(o: Kit.Pose, _: number, i: Kit.Info)
 	o.nose = -0.05 + 0.05 * sin(t * 0.7)
 	o.jaw = 0.12 + 0.06 * sin(t * 5.2) * max(0, sin(t * 0.4))
 	ears(o, 0.12 * max(0, sin(t * 1.9)) ^ 8, 0)
-	tail(o, 0.36, 0.72, 0.05, 0.5, t * 1.5)
+	tail(o, 0.6, 1, 0.1, 0.5, t * 1.5)
 end
 function P.walk(o: Kit.Pose, p: number, i: Kit.Info)
 	o.y = -0.3 + 0.07 * wave(p, 0.12, 2)
@@ -70,7 +70,7 @@ function P.walk(o: Kit.Pose, p: number, i: Kit.Info)
 	o.neck, o.nose = -0.24 + 0.08 * wave(p, 0.32, 2), -0.05
 	o.look, o.jaw = -0.05 * wave(p, 0.3), 0.14
 	ears(o, 0.05, 0)
-	tail(o, 0.16, 0.85, 0.05, 0.45, TAU * p)
+	tail(o, 0.5, 1.05, 0.1, 0.45, TAU * p)
 	local _ = i
 end
 function P.trot(o: Kit.Pose, p: number, i: Kit.Info)
@@ -80,7 +80,7 @@ function P.trot(o: Kit.Pose, p: number, i: Kit.Info)
 	o.neck, o.nose = -0.26 + 0.05 * wave(p, 0.55, 2), -0.04
 	o.jaw = 0.2
 	ears(o, 0.25, 0)
-	tail(o, 0.28, 1.05, 0, 0.35, TAU * p)
+	tail(o, 0.52, 1.2, 0.1, 0.35, TAU * p)
 	local _ = i
 end
 -- Галоп: собрался комом над землёй, задние вынесены вперёд; толчок, вытянулся стрелой, передние тянут.
@@ -95,7 +95,7 @@ function P.gallop(o: Kit.Pose, p: number, i: Kit.Info)
 	o.neck = -0.4 + 0.13 * wave(p, 0.86)
 	o.nose, o.jaw = -0.06, 0.26 + 0.08 * wave(p, 0.1)
 	ears(o, 0.75, 0.12)
-	tail(o, 0.42 + 0.16 * wave(p, 0.6), 1.12 - 0.2 * wave(p, 0.72), -0.04, 0.12, TAU * p)
+	tail(o, 0.56 + 0.16 * wave(p, 0.6), 1.3 - 0.2 * wave(p, 0.72), 0.08, 0.12, TAU * p)
 end
 
 -- Прыжок: own.leap идёт от толчка (0) до земли (1). Стелется: передние вперёд, задние назад, спина прямая; к земле собирается.
@@ -123,7 +123,7 @@ function P.land(o: Kit.Pose, p: number, i: Kit.Info)
 	o.y -= 0.5
 	o.FL, o.FR = V3(0.1, 0, -0.35), V3(0.1, 0, -0.2)
 	o.neck -= 0.12
-	tail(o, 0.3, 0.9, 0.05, 0.3, i.t * 3)
+	tail(o, 0.56, 1.1, 0.1, 0.3, i.t * 3)
 end
 
 -- Лёг на локти, спина ниже: можно садиться. Зад опускается следом за грудью.
@@ -176,7 +176,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	for name, from in OPEN do
 		open[name] = Kit.keys({ { from, 0 }, { from + 0.28, 1.2 }, { from + 0.5, 0.95 }, { 4.4, 1 }, { 5, 0 } }, t) + 0.06 * cry * sin(ring - 0.8 * abs(TAILS[name]))
 	end
-	tail(o, 0.36 + 0.5 * sit, 0.72 - 0.05 * sit, 0.05 * calm, 0.5 - 0.35 * cry, i.t * 1.5, open)
+	tail(o, 0.6 + 0.26 * sit, 1 - 0.33 * sit, 0.1 * calm, 0.5 - 0.35 * cry, i.t * 1.5, open)
 	-- Отряхивается: рывок начинается с головы и уходит в хвосты.
 	local shake = shaking(t)
 	if shake > 0 then
@@ -213,7 +213,7 @@ function Wolf.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number, 
 	s.back += V3(0.3 * rock + 0.18 * draw - 0.16 * cry + 0.05 * cry * pump, 0.16 * cry, 0.05 * cry * sin(t * 4.5))
 	s.look += V3(0.12 * cry * sin(t * 2.2), -0.15 * rock - 0.1 * draw + 0.6 * cry, 0)
 	hands.rh = { free = cry }
-	s.rh = s.rh:Lerp(V3(0.8 + 0.18 * sin(t * 5), 1.8 + 0.12 * pump, -0.45 + 0.22 * math.cos(t * 5)), cry)
+	s.rh = s.rh:Lerp(V3(0.25 + 0.2 * sin(t * 5), 2.1 + 0.1 * pump, -0.8 + 0.2 * math.cos(t * 5)), cry)
 	local shake = shaking(t - 0.05)
 	if shake > 0 then -- болтает: таз с волком, плечи и голова против него
 		local q = (t - SHAKE[1]) * TAU * 3.7

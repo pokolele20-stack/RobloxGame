@@ -529,7 +529,7 @@ function Kit.touch(b: Body, hip: Vector3, turn: CFrame, low: number, half: numbe
 		local p = V3(q[1], q[2], q[3]) * b.s
 		local at = (b.body * p):Lerp(b.chest * (p - b.homes.Chest), q[4])
 		local d = back * (at - hip)
-		best = max(best, d.Y + low - 1.6 * max(0, abs(d.Z) - half) - 1.6 * max(0, abs(d.X) - 0.45))
+		best = max(best, d.Y + low - 3.5 * max(0, abs(d.Z) - half) - 3.5 * max(0, abs(d.X) - 0.45))
 	end
 	return if best > -9 then best - 0.05 else 0
 end
