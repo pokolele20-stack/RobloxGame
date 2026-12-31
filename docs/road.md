@@ -105,7 +105,8 @@
 | выезд | лиловые морды оглядываются на каюра и по очереди икают лиловым облачком, последним друг |
 | до конца мира | пятна остаются на мордах |
 
-Пятна на 39 зверях стоят по их же сеткам: `tools/lab/muzzle.py` ищет у рта ровные места и пишет `src/client/Muzzle.luau`. Появился новый зверь, его надо туда добавить. Смотреть все морды: `bash tools/preview/shoot.sh muzzle:all`.
+Пятна на 39 зверях стоят по их же сеткам: `tools/lab/muzzle.py` ищет у рта ровные места и пишет `src/client/Muzzle.luau`. Появился новый зверь, его надо туда добавить. Смотреть все морды: `bash tools/preview/shoot.sh muzzle:all`. Пятно держится от радужки на толщину века. Одного зверя крупно: `shoot.sh muzzle:only_sand_moloch`.
+Крайний зверь упирается в кусты боком и дальше не идёт (`BRIM`, `party.brim`), напарник держит место рядом. Если каюр не оттаскивает, сани доезжают до самого края, а в кусте остаются только морды.
 
 ## Затеи
 
@@ -170,5 +171,5 @@
 - Поворот: `SCENE=pair bash tools/preview/strip.sh turn_1_husky_good`, ещё `late`, `_left`, `_near`, `_phone`, `_num`.
 - Развилки: `bash tools/preview/shoot.sh roads:three,camera`, ещё `four`, `top`, `phone`.
 - Дорога с вопросом: `SCENE=pair bash tools/preview/strip.sh ask_1_husky_egg`, ещё `heap`, `woe`, `_near`, `_phone`. Правила `ask.luau`, сервер и весь путь яйца до вылупления `bash tools/test/askserver.sh`.
-- Лес: `ask_2_husky_woe`, `_g1`…`_g7` шестёрки из всех зверей, `_grown` взрослые, `_mug` морды спереди, `_seat` каюр и друг, `_lazy` не оттаскивает, `_solo_phone`. Сервер: `ZONE=2 bash tools/test/askserver.sh`, мир включает сама проверка.
+- Лес: `ask_2_husky_woe`, `_g1`…`_g7` шестёрки из всех зверей, `_grown` взрослые, `_mug` морды спереди, `_seat` каюр и друг, `_lazy` не оттаскивает, `_solo_phone`. Сервер: `ZONE=2 bash tools/test/askserver.sh`, мир включает сама проверка. В `out/preview/kits.json` нужны `tr1_`…`tr8_`, без них следы рисуются белыми брусками.
 - Правила поворота: `python3 tools/test/bundle.py tools/test/turn.luau && luau out/test.luau`.
