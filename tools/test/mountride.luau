@@ -1,0 +1,202 @@
+-- Как ломают езду верхом: настоящий Mount, тело игрока и стены. Запуск: bash tools/test/mountride.sh prism_ceratops [r6|tall|small]
+-- Уходит посреди посадки, гибнет, зверя продают на бегу, стена у носа и сбоку, чужой всадник рядом, 10, 30 и 60 кадров в секунду. После каждого случая лишних деталей в мире нет и прыжок прежний.
+local KIND, BODY = string.match("--ARG", "^([%w_]+):?(%w*)")
+local V3, CF = Vector3.new, CFrame.new
+local log, fails = {}, 0
+local function check(name, cond, extra)
+	if not cond then fails += 1 end
+	table.insert(log, (if cond then "ok   " else "FAIL ") .. name .. (if extra ~= nil then " — " .. tostring(extra) else ""))
+end
+local Mount, Marks, Rig = mod("Mount"), require(Shared.Mounts), mod("Rig")
+local look = require(Client.mounts[Marks.KIND[KIND]])
+local now, HZ = 1000, 30
+Mount.now = function() return now end
+mod("Lake").now = Mount.now
+State.set(state({ speed = 9e6, best = 40000, runs = 20, hatched = 20 }))
+World.init() Hud.init() Windows.init() World.zone(1)
+char:Destroy()
+local AT = V3(4000, 0, 4000)
+local p = Instance.new("Part") p.Anchored = true p.Size = V3(900, 2, 900) p.CFrame = CF(4000, -0.5, 4000) p.Parent = WS
+local ICE = 0.5
+local walls = Instance.new("Folder") walls.Parent = WS
+local function wall(size, at) local w = Instance.new("Part") w.Anchored = true w.Size = size w.CFrame = CF(AT) * at w.Parent = walls return w end
+local function body()
+	local kind = if BODY == "r6" then Enum.HumanoidRigType.R6 else Enum.HumanoidRigType.R15
+	local m = game:GetService("Players"):CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), kind)
+	for _, o in m:GetDescendants() do
+		if o:IsA("AnimationConstraint") then
+			local j = Instance.new("Motor6D")
+			j.Name, j.C0, j.C1, j.Part0, j.Part1 = o.Name, o.Attachment0.CFrame, o.Attachment1.CFrame, o.Attachment0.Parent, o.Attachment1.Parent
+			j.Parent = o.Parent o:Destroy()
+		end
+	end
+	if BODY == "tall" then m:ScaleTo(1.3) elseif BODY == "small" then m:ScaleTo(0.7) end
+	m.HumanoidRootPart.Anchored = true
+	m.Parent = WS
+	return m
+end
+local hum, r, high, vy, hop, top0
+local function born()
+	if me.Character then me.Character:Destroy() end
+	local m = body()
+	me.Character, me.Parent = m, true
+	hum, r = m:FindFirstChildOfClass("Humanoid"), m.HumanoidRootPart
+	high = if m:FindFirstChild("LeftFoot") then hum.HipHeight + r.Size.Y / 2 else 3
+	vy, hop = 0, 0
+	r.CFrame = CF(AT + V3(0, ICE + high, 0))
+	hum.JumpPower, hum.JumpHeight = 50, 7.2
+end
+Mount.move = function(one, vx, vz, yaw)
+	local q = one.root.Position
+	one.root.CFrame = CF(q.X + vx / HZ, q.Y, q.Z + vz / HZ) * CFrame.Angles(0, yaw, 0)
+end
+local stick = Vector3.zero
+Mount.input = function() return stick end
+Net.Send = function(name) if name == "Mount.Off" then me.attrs.Mount = nil end end
+local cam = WS.CurrentCamera
+local worst = { bad = 0, head = 0, low = 9 }
+local wasHead
+local function step(keep)
+	local dt = 1 / HZ
+	now += dt
+	Mount.drive(dt)
+	if hop > 0 or vy > 0 then
+		if Mount.fall then vy = Mount.fall(vy, dt) or vy end
+		vy -= 196.2 * dt hop = math.max(0, hop + vy * dt) if hop == 0 then vy = 0 end
+	end
+	if r and r.Parent then r.CFrame = CF(r.Position.X, ICE + high + hop, r.Position.Z) * r.CFrame.Rotation end
+	Mount.pose(dt) World.update(dt) Mount.update(dt) Rig.flush()
+	if r and r.Parent then cam.CFrame = CFrame.lookAt(r.Position + V3(10, 12, 18), r.Position) end
+	local one = Mount.all[me]
+	if one and one.body.base then
+		for _, node in one.body.rig.nodes do local w = node.world if w and w.X ~= w.X then worst.bad += 1 end end
+		local hip = one.doll.spec and one.doll.spec.hip
+		if hip and hip.X ~= hip.X then worst.bad += 1 end
+		if keep then keep(one) end
+	end
+end
+local function run(sec, keep) for _ = 1, math.ceil(sec * HZ) do step(keep) end end
+local function count() -- звери, сугробы и светящиеся полоски. Отпечатки лап живут в общем запасе, сияние неба принадлежит миру: не считаются
+	local n = 0
+	for _, o in Rig.root:GetChildren() do
+		if o:IsA("Model") and not string.find(o.Name, "^print_") or o:IsA("Part") and o.Position.Y > -300 and o.Size.X < 100 and (o.Shape == Enum.PartType.Ball or o.Material == Enum.Material.Neon) then n += 1 end
+	end
+	return n
+end
+local function on() me.attrs.Mount = Marks.write(KIND .. ":normal:40", now) end
+local function sit() on() run(look.board.long + 3.4) end
+local empty = count()
+local function clean(name) -- всё убрано: зверя нет, лишних деталей нет, прыжок прежний, игрок на земле
+	run(8)
+	local one = Mount.all[me]
+	local rest = count()
+	local still = 0
+	for _, m in if me.Character then me.Character:GetDescendants() else {} do if m:IsA("Motor6D") then local x, y, z = m.Transform:ToOrientation() still = math.max(still, math.abs(x) + math.abs(y) + math.abs(z)) end end
+	check(name, one == nil and rest <= empty and hum.JumpPower == 50 and math.abs(hum.JumpHeight - 7.2) < 0.01 and hum.AutoRotate, string.format("зверь %s, деталей лишних %d, прыжок %.0f", tostring(one and one.phase), rest - empty, hum.JumpPower))
+	stick = Vector3.zero
+end
+born()
+-- 1. Уходит посреди посадки: сервер снял с седла.
+for _, t in { 0.1, 0.5, 1.1, 1.7, 2.1, 2.5, 2.9, 3.3, 3.8 } do
+	born() on() run(t)
+	local phase = Mount.all[me] and Mount.all[me].phase
+	me.attrs.Mount = nil
+	clean(string.format("ушёл через %.1f с после просьбы (%s)", t, tostring(phase)))
+end
+-- 2. Персонаж исчез или погиб: на зове, на посадке, на бегу, на трюке.
+for _, t in { 0.8, 2.3, 4.8, 12 } do
+	born() on() run(4, nil) if t < 4 then me.attrs.Mount = nil run(6) born() on() run(t) elseif t < 9 then stick = V3(0, 0, -1) run(1) else run(8) end
+	local one = Mount.all[me]
+	local what = one and (one.phase .. (if one.trick then ", трюк" else ""))
+	hum.Health = 0 me.attrs.Mount = nil step() 
+	local gone = Mount.all[me] == nil
+	born()
+	clean(string.format("погиб (%s)", tostring(what)))
+	check("  в тот же кадр снят", gone)
+end
+do
+	born() sit() stick = V3(0, 0, -1) run(0.6)
+	me.Character:Destroy() me.Character = nil step() step()
+	check("персонаж пропал на бегу: не падает", Mount.all[me] == nil)
+	me.attrs.Mount = nil born() clean("  и всё убрано")
+end
+-- 3. Зверя продали на бегу и в прыжке.
+born() sit() stick = V3(0, 0, -1) run(1.5) me.attrs.Mount = nil
+clean("продан на бегу")
+born() sit() stick = V3(0, 0, -1) run(1) vy = 50 * (look.spring or 1) run(0.2) me.attrs.Mount = nil
+clean("продан в прыжке")
+born() sit() run(9) check("трюк сам начался", Mount.all[me] and Mount.all[me].trick ~= nil) me.attrs.Mount = nil clean("продан на трюке")
+-- 4. Стены.
+do
+	born() sit()
+	wall(V3(60, 30, 4), CF(0, 15, -40))
+	local deep, back, was, s = -9, 0, 0, nil
+	stick = V3(0, 0, -1)
+	run(4, function(one) s = one.body.s deep = math.max(deep, look.nose * s - (38 - (AT.Z - one.root.Position.Z))) end)
+	check("морда в стену не входит", deep < 0.7, string.format("%.2f", deep))
+	-- крутой поворот вдоль стены и обратно
+	local jump, last = 0, r.Position
+	for _, way in { V3(1, 0, 0), V3(-1, 0, 0), V3(0.7, 0, -0.7), V3(-0.7, 0, -0.7), V3(0, 0, 1), V3(0, 0, -1) } do
+		stick = way
+		run(1.1, function(one) jump = math.max(jump, (one.root.Position - last).Magnitude) last = one.root.Position back = math.max(back, 2 - (38 - (AT.Z - one.root.Position.Z))) end)
+	end
+	check("крутой поворот у стены: корень не в стене и без скачка", back < 1.2 and jump < look.run * 1.25 / HZ + 0.15, string.format("%.2f, шаг %.2f", back, jump))
+	me.attrs.Mount = nil clean("  слез у стены")
+	walls:ClearAllChildren()
+	-- дом с углом: проход шире корня, уже зверя
+	born() sit() wall(V3(20, 20, 20), CF(-14, 10, -30)) wall(V3(20, 20, 20), CF(14, 10, -30))
+	stick = V3(0, 0, -1) local far = 0
+	run(3, function(one) far = math.max(far, AT.Z - one.root.Position.Z) end)
+	check("в щель уже себя не лезет", look.wide <= 3.4 or far < 24, string.format("прошёл %.1f", far))
+	me.attrs.Mount = nil stick = Vector3.zero clean("  слез в щели")
+	walls:ClearAllChildren()
+	-- сел в тесном углу
+	born() wall(V3(40, 20, 2), CF(0, 10, -5)) wall(V3(2, 20, 40), CF(-6, 10, 0))
+	on() local inside = 0
+	run(look.board.long + 3.2, function(one) if one.phase == "up" and one.t > one.look.board.free then local q = CF(AT):PointToObjectSpace(one.root.Position) inside = math.max(inside, 1 - (q.Z + 4), 1 - (q.X + 5)) end end)
+	check("в углу садится там, где есть место", Mount.all[me] and Mount.all[me].phase == "ride" and inside < 0.6, string.format("%.2f", inside))
+	me.attrs.Mount = nil clean("  слез в углу")
+	walls:ClearAllChildren()
+end
+-- 5. Рядом едет чужой, потом выходит из игры.
+do
+	born()
+	local him = body()
+	local friend = person("Друг", { Plot = 5 }, him) friend.UserId, friend.Parent = 77, true
+	table.insert(env.players, friend)
+	him.HumanoidRootPart.CFrame = CF(AT + V3(9, ICE + high, 0))
+	friend.attrs.Mount = Marks.write(KIND .. ":gold:40", now) on() run(6)
+	local both = Mount.all[me] and Mount.all[friend] and Mount.all[me].phase == "ride" and Mount.all[friend].phase == "ride"
+	check("чужой рядом: сели оба", both)
+	run(6)
+	table.remove(env.players) Mount.all[friend].player.Parent = nil
+	friend.attrs.Mount = nil env.players = { me } him:Destroy()
+	local ok, why = pcall(run, 1)
+	check("чужой вышел: не падает", ok, why)
+	me.attrs.Mount = nil
+	-- чужого без кода выхода убирает проверка player.Parent, в облаке она молчит
+	if Mount.all[friend] then Mount.all[friend].body.rig:destroy() Mount.all[friend] = nil end
+	clean("  свой слез")
+end
+-- 6. Кадры: голова не дёргается, числа целы.
+for _, hz in { 10, 30, 60 } do -- мера в studs/с, а не в studs за кадр: толчок прыжка это скачок скорости, он не должен зависеть от частоты кадров
+	HZ = hz born() on()
+	local top, last, v, when, clock = 0, nil, nil, "", 0
+	run(5)
+	run(1, nil) stick = V3(0, 0, -1) run(2)
+	vy = 50 * (look.spring or 1)
+	run(1.6, function(one)
+		local h = one.char:FindFirstChild("Head")
+		local q = one.body.o and one.doll.spec and one.doll.spec.hip.Y * one.doll.k or 0 -- таз в studs: в позе он в долях роста, у маленького тела число было бы больше самого рывка
+		if last then local d = q - last if v and math.abs(d - v) * hz > top then top = math.abs(d - v) * hz when = string.format("на %.2f с, прыжок %.2f, приземлён %.2f", clock, one.leap, one.landed) end v = d end clock += 1 / hz
+		last = q
+		local _ = h
+	end)
+	check(string.format("%d кадров в секунду: едет, прыгает, скорость таза меняется за кадр не больше чем на 15", hz), Mount.all[me] and Mount.all[me].phase == "ride" and top < 15, string.format("%.1f %s", top, when))
+	me.attrs.Mount = nil stick = Vector3.zero clean("  слез")
+end
+HZ = 30
+--EXTRA
+check("ни одного сломанного числа", worst.bad == 0, worst.bad)
+print(table.concat(log, "\n") .. "\nошибок " .. fails .. " из " .. #log)
+return "x"
