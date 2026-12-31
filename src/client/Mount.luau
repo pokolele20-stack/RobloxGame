@@ -134,10 +134,7 @@ local function beast(m: Marks.Mark): Kit.Body
 			(look.footfall :: any)(body, name, at, power, TOOLS)
 		end
 		Land.foot(CF(at) * A(0, yaw, 0) * CF(0, 0, -0.5), "mount", look.height * (look.print or 1))
-		if look.heavy then -- снег подскакивает от каждого шага
-			puff(at + V3(0, 0.2, 0), look.heavy * (0.35 + 0.5 * fast))
-			hear(at, "land", 0.6, 0.12 + 0.3 * fast)
-		elseif fast > 0.45 and (string.sub(name, 4, 4) == "B" or power > 0.65) then
+		if fast > 0.45 and (string.sub(name, 4, 4) == "B" or power > 0.65) then
 			puff(at + V3(0, 0.2, 0), 0.25 + 0.5 * fast * power)
 		end
 		hear(at, "step", clamp(1.3 - look.height * 0.045, 0.6, 1.2), 0.16 + 0.4 * power * fast)
@@ -167,8 +164,8 @@ local function hold(one: One, still: boolean) -- still: стоит, пока с�
 	end
 	local h = held :: any
 	one.hum.AutoRotate = false
-	local k = if still then 0 else one.look.jump or 1 -- во сколько раз выше или ниже, чем прыгает сам
-	one.hum.JumpPower, one.hum.JumpHeight = h.jump * k ^ 0.5, h.high * k
+	local k = if still then 0 else one.look.spring or 1 -- во сколько раз сильнее толчок, чем у игрока
+	one.hum.JumpPower, one.hum.JumpHeight = h.jump * k, h.high * k * k
 end
 local function release()
 	local h = held
@@ -341,9 +338,8 @@ local function berth(one: One, spot: CFrame): CFrame
 	local seat = one.look.seat * one.body.s
 	return spot * A(0, -one.side * pi / 2, 0) * CF(-one.side * (one.look.wide + 1.05), 0, -seat.Z)
 end
--- Сугроб, из которого он выпрыгнет: вспухает, дрожит и разлетается.
-local function heap(one: One, at: Vector3, t: number)
-	local w = if t < DIG then ease(t / DIG) else 1 - ease((t - DIG) / 0.3)
+-- Бугор снега: w от 0 до 1 насколько вспух, shake: дрожь, k: размер. Один на всадника, убирает его part.
+local function mound(one: One, at: Vector3, w: number, shake: number, k: number)
 	local p = one.mound
 	if w <= 0 then
 		if p then
@@ -357,10 +353,19 @@ local function heap(one: One, at: Vector3, t: number)
 		;(p :: BasePart).CastShadow = false
 		one.mound = p
 	end
-	local shake = if t < DIG then w * sin(t * 46) else 0
-	local k = one.look.height / 8.2
 	;(p :: BasePart).Size = V3(9, 5.4, 9) * k * (0.35 + 0.65 * w)
 	;(p :: BasePart).CFrame = CF(at + V3(0.12 * shake, (2.6 * w - 2.9 + 0.12 * shake) * k, 0)) * A(0.05 * shake, 0, 0.05 * shake)
+end
+local function blast(at: Vector3) -- снег взлетает облаком и комьями
+	Fx.burst(CF(at + V3(0, 1, 0)), 22, CLOUD)
+	Fx.burst(CF(at + V3(0, 1.5, 0)), 26, CHUNK)
+	hear(at, "snow_out", 0.7, 0.8)
+end
+TOOLS.mound, TOOLS.blast = mound, blast
+-- Сугроб, из которого он выпрыгнет: вспухает, дрожит и разлетается.
+local function heap(one: One, at: Vector3, t: number)
+	local w = if t < DIG then ease(t / DIG) else 1 - ease((t - DIG) / 0.3)
+	mound(one, at, w, if t < DIG then w * sin(t * 46) else 0, one.look.height / 8.2)
 end
 
 local function rider(one: One, dt: number)
@@ -403,9 +408,7 @@ local function rider(one: One, dt: number)
 			heap(one, p, one.t)
 			if j > 0 and not one.hits.out then
 				one.hits.out = true
-				Fx.burst(CF(p + V3(0, 1, 0)), 22, CLOUD)
-				Fx.burst(CF(p + V3(0, 1.5, 0)), 26, CHUNK)
-				hear(p, "snow_out", 0.7, 0.8)
+				blast(p)
 				Sound.voice(b.rig.id, "call", p, 0.7)
 			end
 			if j < 1 then
@@ -474,7 +477,7 @@ local function rider(one: One, dt: number)
 			Sound.voice(one.look.voice or b.rig.id, "soft", base.Position, 0.8)
 		end
 		Saddle.feel(one, dt)
-		spec, o = one.look.climb(one, t)
+		spec, o = one.look.climb(one, t, TOOLS)
 		if one.side > 0 then
 			spec, o.lh, o.rh = Stance.flip(spec), o.rh, o.lh
 		end
@@ -515,10 +518,16 @@ local function rider(one: One, dt: number)
 				end
 				hear(at, "land", 0.6, 1)
 			end
+			b.own.rear = min(one.rear, 1) -- остаётся 1, пока поза гаснет
 			if one.rear >= 1 and one.air <= 0 then
 				one.rear = 0
 			end
-			b.own.rear = min(one.rear, 1)
+			if one.rear > 0 then -- задние стоят на земле, хотя корень подпрыгнул
+				base *= CF(0, -one.up, 0)
+				one.at = base
+			end
+		elseif one.air > 0 then
+			b.own.rear = 0
 		end
 		local want = if one.air > 0 or one.rear > 0 then "air" elseif one.landed < 0.24 and i.speed < 6 then "land" elseif one.trick then "trick" else nil
 		Kit.move(b, dt, base, want, if want == "air" then 0.08 elseif want == "trick" then 0.4 elseif one.landed < 0.3 then 0.13 else 0.24, one.vy, one.up)

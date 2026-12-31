@@ -13,14 +13,15 @@ local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
 local Beast: any = {
-	height = 12.2, run = 32, nose = 10.2, zoom = 25, bounce = 10, start = 0.7, heavy = 0.7, bow = 0.45, hop = 0.35, jump = 0.4, room = 24, rear = 1.15, turn = 0.72, touch = 0.1, print = 0.75,
+	height = 12.2, run = 32, nose = 10.2, zoom = 25, bounce = 10, start = 0.7, bow = 0.45, hop = 0.35, spring = 0.63, room = 24, rear = 1.15, turn = 0.72, touch = 0.1, print = 0.75,
 	from = CF(17, 0, -15) * A(0, pi / 2, 0),
-	seat = V3(0, 10.1, 0.35), grip = { V3(0.55, 11.2, -0.75), V3(0.45, 11.15, -0.45) }, reins = true, wide = 2.7, hang = V3(1.95, -1.05, -0.5),
-	pad = { { -0.3, 10.14, -0.25, 1 }, { 0, 9.7, -0.25, 1 }, { 0.3, 10.14, -0.25, 1 }, { -0.3, 10.14, 0.05, 1 }, { 0.3, 10.14, 0.05, 1 }, { -0.3, 10.14, 0.35, 1 }, { 0.3, 10.14, 0.35, 1 }, { -0.3, 10.14, 0.65, 1 }, { 0, 9.57, 0.65, 1 }, { 0.3, 10.14, 0.65, 1 }, { 0, 9.5, 0.95, 1 } },
-	legs = { LegFL = { tip = 1.25, heel = 0.85, y = 0.75, z = -2.1 }, LegFR = { tip = 1.25, heel = 0.85, y = 0.75, z = -2.1 }, LegBL = { tip = 1, heel = 0.85, y = 0.75, z = 2.75 }, LegBR = { tip = 1, heel = 0.85, y = 0.75, z = 2.75 } },
+	seat = V3(0, 9.5, 0.95), grip = { V3(0.95, 10.45, 0.22) }, wide = 2.7, hang = V3(1.95, -1.05, -0.05),
+	pad = { { -0.3, 9.84, 0.70, 1.00 }, { 0, 9.56, 0.70, 1.00 }, { 0.3, 9.84, 0.70, 1.00 }, { -0.3, 9.40, 0.95, 1.00 }, { 0, 9.50, 0.95, 1.00 }, { 0.3, 9.40, 0.95, 1.00 }, { -0.3, 9.64, 1.20, 0.00 }, { 0, 9.84, 1.20, 0.00 }, { 0.3, 9.73, 1.20, 0.00 } },
+	legs = { LegFL = { tip = 1.25, heel = 0.85, y = 0.15, z = -2.3 }, LegFR = { tip = 1.25, heel = 0.85, y = 0.15, z = -2.3 }, LegBL = { tip = 1, heel = 0.85, y = 0.15, z = 2.75 }, LegBR = { tip = 1, heel = 0.85, y = 0.15, z = 2.75 } },
 	gaits = { -- иноходь: ноги одной стороны идут почти вместе
-		{ name = "walk", gait = { from = 0, rate = function(v) return 0.46 + 0.052 * v end, duty = 0.64, high = { F = 0.75, B = 0.6 }, curl = { F = 0.3, B = 0.3 }, off = { LegBL = 0, LegFL = 0.14, LegBR = 0.5, LegFR = 0.64 }, hit = 0.55 } },
-		{ name = "amble", gait = { from = 14, rate = function(v) return 1.05 + 0.03 * v end, duty = 0.4, high = { F = 1.15, B = 0.9 }, curl = { F = 0.45, B = 0.4 }, off = { LegBL = 0, LegFL = 0.1, LegBR = 0.5, LegFR = 0.6 }, hit = 1.1 } },
+		{ name = "walk", gait = { from = 0, rate = function(v) return 0.55 + 0.11 * v end, duty = 0.62, high = { F = 0.75, B = 0.6 }, curl = { F = 0.3, B = 0.3 }, off = { LegBL = 0, LegFL = 0.14, LegBR = 0.5, LegFR = 0.64 }, hit = 0.55 } },
+		{ name = "amble", gait = { from = 9, rate = function(v) return 0.95 + 0.06 * v end, duty = 0.42, high = { F = 0.95, B = 0.75 }, curl = { F = 0.4, B = 0.35 }, off = { LegBL = 0, LegFL = 0.12, LegBR = 0.5, LegFR = 0.62 }, hit = 0.8 } },
+		{ name = "charge", gait = { from = 20, rate = function(v) return 1.2 + 0.036 * v end, duty = 0.3, high = { F = 1.25, B = 0.95 }, curl = { F = 0.5, B = 0.45 }, off = { LegBL = 0, LegFL = 0.16, LegBR = 0.5, LegFR = 0.66 }, hit = 1.1 } },
 	},
 	soft = {
 		Trunk1 = { 3.2, 0.6, 0.12 }, Trunk2 = { 3, 0.5, 0.16 }, Trunk3 = { 2.8, 0.45, 0.2 }, Trunk4 = { 2.8, 0.4, 0.24 },
@@ -80,7 +81,7 @@ function P.idle(o: Kit.Pose, p: number, i: Kit.Info)
 	end
 end
 function P.walk(o: Kit.Pose, p: number, i: Kit.Info)
-	o.y = -0.22 + 0.09 * wave(p, 0.32, 2)
+	o.y = -0.34 + 0.09 * wave(p, 0.32, 2)
 	o.x, o.roll = -0.24 * wave(p, 0.3), 0.055 * wave(p, 0.3) -- тело валится на ту сторону, что стоит
 	o.pitch, o.arch = 0.015 * wave(p, 0.2, 2), 0.02 * wave(p, 0.4, 2)
 	o.bend = 0.05 * wave(p, 0.05)
@@ -93,17 +94,19 @@ function P.walk(o: Kit.Pose, p: number, i: Kit.Info)
 end
 -- Разогнался: тело идёт вперёд, голова кивает на каждый удар, хобот поджат, уши парусом.
 function P.amble(o: Kit.Pose, p: number, i: Kit.Info)
-	o.y = -0.42 + 0.2 * wave(p, 0.5, 2)
+	o.y = -0.55 + 0.2 * wave(p, 0.5, 2)
 	o.x, o.roll = -0.3 * wave(p, 0.26), 0.085 * wave(p, 0.26)
 	o.pitch, o.arch = -0.02 + 0.03 * wave(p, 0.3, 2), 0.03 + 0.05 * wave(p, 0.5, 2)
 	o.bend, o.z = 0.06 * wave(p, 0.05), -0.1 * wave(p, 0.4, 2)
-	o.neck, o.nose = 0.03 + 0.09 * wave(p, 0.62, 2), 0.02 + 0.05 * wave(p, 0.74, 2)
+	o.neck, o.nose = 0.01 + 0.07 * wave(p, 0.62, 2), 0.05 * wave(p, 0.74, 2)
 	o.look, o.tilt = -0.04 * wave(p, 0.3), -0.07 * wave(p, 0.36)
 	ears(o, 0.5 + 0.3 * wave(p, 0.7, 2), 0)
 	trunk(o, 0.55 + 0.12 * wave(p, 0.8, 2), 0.2 + 0.12 * wave(p, 0.92, 2), 0.25 + 0.12 * wave(p, 0.04, 2), 0.35, 0.7, TAU * (p + 0.1))
 	o.Tail = V3(-0.7 + 0.2 * wave(p, 0.6, 2), 0.3 * wave(p, 0.5), 0)
 	local _ = i
 end
+
+P.charge = P.amble
 
 -- Прыжок. На месте: садится на задние, встаёт на дыбы, бьёт передними (own.rear 0…1). На бегу: тяжёлый подскок, own.leap от толчка до земли.
 function P.air(o: Kit.Pose, p: number, i: Kit.Info)
@@ -114,7 +117,7 @@ function P.air(o: Kit.Pose, p: number, i: Kit.Info)
 		o.fFL, o.fFR = if r > 0.1 and r < 0.66 then 1 else 0, if r > 0.13 and r < 0.68 then 1 else 0
 		local kick = sin((r - 0.3) * 30) * hill(r, 0.3, 0.38, 0.55, 0.62)
 		o.pitch, o.y, o.z = 0.58 * up, 1.3 * up - 0.25 * hill(r, 0, 0.08, 0.1, 0.2), 0.75 * up
-		o.y -= (i.up / 0.9) + 0.35 * hill(r, 0.72, 0.8, 0.82, 1)
+		o.y -= 0.35 * hill(r, 0.72, 0.8, 0.82, 1)
 		o.arch = -0.12 * up
 		o.FL, o.FR = V3(0, 1.1 * up, -0.9 * up + 0.7 * kick), V3(0, 1.1 * up, -0.9 * up - 0.7 * kick)
 		o.cFL, o.cFR = 0.5 * up, 0.5 * up
@@ -162,22 +165,29 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	o.y += -0.5 * dip + 0.18 * suck
 	o.pitch += -0.05 * dip + 0.07 * swing
 	o.swell = 0.16 * suck - 0.05 * blow
-	o.neck, o.nose = o.neck * calm - 0.22 * dip + 0.1 * swing, -0.22 * dip + 0.42 * swing + 0.03 * blow * sin(t * 40)
+	o.neck, o.nose = o.neck * calm - 0.22 * dip + 0.1 * swing, -0.22 * dip + 0.04 * swing + 0.03 * blow * sin(t * 40)
 	o.look, o.tilt = o.look * calm + 0.14 * blow * sin(t * 3.2), 0.05 * blow * sin(t * 3.2 + 1) + 0.24 * shake * sin(t * 21)
 	local gulp = 0.07 * hill(t, 0.7, 0.8, 1.4, 1.55) * sin(t * 20)
 	o.Trunk1 = V3(-0.05 * dip + 1.75 * swing + gulp, 0, 0.12 * blow * sin(t * 3.2))
 	o.Trunk2 = V3(0.12 * dip + 0.75 * swing, 0, 0.15 * blow * sin(t * 3.2 - 0.4))
-	o.Trunk3 = V3(-0.1 * dip + 0.55 * swing + gulp, 0, 0.15 * blow * sin(t * 3.2 - 0.8))
-	o.Trunk4 = V3(-0.9 * dip - 0.25 * swing + 0.06 * blow * sin(t * 40), 0, 0.15 * blow * sin(t * 3.2 - 1.2))
+	o.Trunk3 = V3(-0.1 * dip + 0.3 * swing + gulp, 0, 0.15 * blow * sin(t * 3.2 - 0.8))
+	o.Trunk4 = V3(-0.9 * dip - 0.75 * swing + 0.06 * blow * sin(t * 40), 0, 0.15 * blow * sin(t * 3.2 - 1.2))
 	local beat = sin(t * 19)
 	ears(o, 0.15 * dip + 0.55 * swing + 0.7 * shake * (0.6 + 0.6 * beat), 0)
 	o.roll += 0.05 * shake * sin(t * 21 - 0.9)
 end
 Beast.trick = { long = LONG, sound = 2.2 / LONG, event = "big" }
 
+-- Тяжёлый: снег подскакивает от каждого шага, под ногой глухо бухает.
+function Beast.footfall(b: Kit.Body, _: string, at: Vector3, _: number, tools: any)
+	local fast = math.clamp(b.info.speed / b.look.run, 0, 1)
+	tools.puff(at + V3(0, 0.2, 0), 0.25 + 0.35 * fast)
+	tools.hear(at, "land", 0.6, 0.1 + 0.25 * fast)
+end
 local SUCK: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("D5E8F8"), size = 0.6, life = 0.35, speed = 5, spread = 70, gravity = -20 }
-local JET: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("CFE4F7"), size = 1.5, life = 1.15, speed = 24, smoke = true, spread = 13, gravity = 34 }
-local BITS: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("BBD6F0"), size = 0.5, life = 1.3, speed = 27, spread = 16, gravity = 42 }
+local JET: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("CFE4F7"), size = 2.6, life = 1.3, speed = 22, smoke = true, spread = 16, gravity = 30 }
+local BITS: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("BBD6F0"), size = 0.7, life = 1.4, speed = 25, spread = 20, gravity = 38 }
+local OFF: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("D5E8F8"), size = 0.45, life = 0.7, speed = 13, spread = 90, gravity = 40 }
 -- Конец хобота относительно земли под мамонтом; изгиб, на который встают.
 local function tip(b: Kit.Body): CFrame
 	return Kit.bone(b, "Trunk4") * CF((V3(0, 3.3, -9.3) - b.homes.Trunk4 / b.s) * b.s)
@@ -193,7 +203,7 @@ function Beast.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number,
 		list.lit = 0
 	end
 	-- Втягивает снег, потом струя: залпы каждые 0,12 с.
-	local n = if t < 0.75 then 0 elseif t < 1.5 then 1 + math.floor((t - 0.75) / 0.18) elseif t < 2.3 then 5 elseif t < 3.75 then 6 + math.floor((t - 2.3) / 0.12) else 19
+	local n = if t < 0.75 then 0 elseif t < 1.5 then 1 + math.floor((t - 0.75) / 0.18) elseif t < 2.3 then 5 elseif list.lit >= 30 then 30 elseif t < 3.75 then 6 + math.floor((t - 2.3) / 0.12) else 19
 	if n > list.lit then
 		list.lit = n
 		local at = base * tip(b)
@@ -204,12 +214,23 @@ function Beast.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number,
 			local way = at.RightVector:Cross((at.Position - base * Kit.bone(b, "Trunk4").Position).Unit) -- струя идёт вдоль конца хобота
 			local out = (at.Position - base * Kit.bone(b, "Trunk4").Position).Unit
 			local jet = CFrame.fromMatrix(at.Position, at.RightVector, out, way)
-			Fx.burst(jet, 5, JET)
-			Fx.burst(jet, 5, BITS)
+			Fx.burst(jet, 6, JET)
+			Fx.burst(jet, 9, BITS)
 			if n % 3 == 0 then
 				tools.hear(at.Position, "snow_out", 1.25, 0.45)
 			end
 		end
+	end
+	if t > 4.4 and list.lit < 30 then -- снег слетает с головы седока и с ушей мамонта
+		list.lit = 30
+		local head = one.char:FindFirstChild("Head") :: BasePart?
+		if head then
+			Fx.burst(CF(head.Position), 14, OFF)
+		end
+		for _, ear in { "EarL", "EarR" } do
+			Fx.burst(CF((base * Kit.bone(b, ear)).Position), 10, OFF)
+		end
+		tools.hear(base.Position, "snow_shake", 1, 0.7)
 	end
 	-- Седок: смотрит, что тот задумал; над ним поднимается хобот, он прячет голову под руку; потом стряхивает снег и смеётся, качаясь.
 	local peek, hide, wipe = hill(t, 0.4, 0.8, 1.5, 1.9), hill(t, 2.15, 2.5, 3.9, 4.2), hill(t, 4.2, 4.5, 5.1, 5.5)
@@ -247,7 +268,7 @@ function P.board(o: Kit.Pose, p: number, i: Kit.Info)
 	local squat = hill(t, 0.36, 0.56, 0.6, 0.85)
 	o.y += -0.45 * squat + 0.25 * hill(t, 0.8, TOSS, TOSS + 0.1, 1.6)
 	o.pitch = -0.05 * squat + 0.1 * lift
-	o.neck, o.nose = 0, 0.04 * down - 0.08 * squat + 0.36 * lift - 0.35 * hill(t, TOSS + 0.05, TOSS + 0.25, SAT, 2.1)
+	o.neck, o.nose = 0, 0.04 * down - 0.08 * squat + 0.18 * lift - 0.2 * hill(t, TOSS + 0.05, TOSS + 0.25, SAT, 2.1)
 	-- Сумма наклонов около нуля: изгиб остаётся ступенькой, пока хобот идёт вверх.
 	o.Trunk1 = V3(0.3 * down + 0.05 * squat + 2.05 * lift, 0, 0)
 	o.Trunk2 = V3(-0.1 * down - 0.35 * lift, 0, 0)

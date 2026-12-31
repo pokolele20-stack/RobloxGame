@@ -123,7 +123,7 @@ end
 -- 3. Зверя продали на бегу и в прыжке.
 born() sit() stick = V3(0, 0, -1) run(1.5) me.attrs.Mount = nil
 clean("продан на бегу")
-born() sit() stick = V3(0, 0, -1) run(1) vy = 50 * (look.jump or 1) ^ 0.5 run(0.2) me.attrs.Mount = nil
+born() sit() stick = V3(0, 0, -1) run(1) vy = 50 * (look.spring or 1) run(0.2) me.attrs.Mount = nil
 clean("продан в прыжке")
 born() sit() run(9) check("трюк сам начался", Mount.all[me] and Mount.all[me].trick ~= nil) me.attrs.Mount = nil clean("продан на трюке")
 -- 4. Стены.
@@ -184,10 +184,10 @@ for _, hz in { 10, 30, 60 } do -- мера в studs/с, а не в studs за к
 	local top, last, v, when, clock = 0, nil, nil, "", 0
 	run(5)
 	run(1, nil) stick = V3(0, 0, -1) run(2)
-	vy = 50 * (look.jump or 1) ^ 0.5
+	vy = 50 * (look.spring or 1)
 	run(1.6, function(one)
 		local h = one.char:FindFirstChild("Head")
-		local q = one.body.o and one.doll.spec and one.doll.spec.hip.Y * one.doll.k or 0 -- hip в мерке тела
+		local q = one.body.o and one.doll.spec and one.doll.spec.hip.Y * one.doll.k or 0 -- таз в studs: в позе он в долях роста, у маленького тела число было бы больше самого рывка
 		if last then local d = q - last if v and math.abs(d - v) * hz > top then top = math.abs(d - v) * hz when = string.format("на %.2f с, прыжок %.2f, приземлён %.2f", clock, one.leap, one.landed) end v = d end clock += 1 / hz
 		last = q
 		local _ = h
