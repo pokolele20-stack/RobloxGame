@@ -6,7 +6,9 @@ import sys, pathlib, json, re
 root = pathlib.Path(__file__).resolve().parents[2]; ST = root / 'out/ui/st'; ST.mkdir(parents=True, exist_ok=True)
 pets = re.findall(r'^add\("(\w+)"', (root / 'src/shared/PetData.luau').read_text(), re.M)
 sleds = [p.stem for p in sorted((root / 'assets/rbxm').glob('sled_*.rbxm'))]
-eggs = [p.stem for p in sorted((root / 'assets/rbxm').glob('egg_*.rbxm'))]
+eggs = [p.stem for p in sorted((root / 'assets/rbxm').glob('egg_*.rbxm')) if '_lucky_' not in p.stem]
+# Счастливые яйца лежат отдельным листом: python3 -I tools/ui/lucky_st.py снимает, python3 tools/ui/stickers.py lucky выкладывает.
+LUCKY = [e.replace('egg_', 'egg_lucky_') for e in eggs if e != 'egg_yeti']
 THINGS = {'tower_climb': 20, 'tower_cart': 60, 'drum_jump': 20, 'drum_tall': 205, 'drum_bongo': 20, 'drum_lid': 24, 'spring_towel': 25, 'spring_wave': 155, 'hill_tube1': 24, 'doze_feather': 30, 'doze_bear': 20, 'lake_fish': 64, 'lake_hands': 8, 'nest': 0, 'coin': 20, 'treat': 14, 'tuft': 14, 'sign': 14, 'potion_speed': 14, 'potion_coins': 14, 'potion_luck': 14, 'chest': 30, 'podium': 14, 'flag_gold': 0, 'stall': 24, 'garage': 24, 'mill_1': 34, 'mill_2': 34, 'mill_3': 34, 'mill_4': 34, 'campfire': 0, 'lantern': 0, 'cabin': 24}
 GOODS = [g for g in 'SpeedX2 CoinsX2 PackLeader Vip Nests Magnet Drakkar Lucky StarterPack PhoenixPack TrackReroll Lasso TrainHour CoinsS CoinsM CoinsL Potions YetiEvent Revive SkipHatch Pull50 Pull100'.split()]
 # Миры: островок из дороги, большого предмета, предмета поменьше и камня. (роль, рост, x, z, поворот)
@@ -147,6 +149,7 @@ def upload():
 def trek(): places(TREK)
 def packs(): places([f"{p}.{k}" for p in PACKS for k in LOOKS])
 def guest(): places(GUEST)
+def lucky(): places(LUCKY)
 def decor(): places(DECOR)
 def places(PLACES=PLACES):
     """Лист для одних PLACES: дописывается к уже выложенным, остальные листы не трогает."""

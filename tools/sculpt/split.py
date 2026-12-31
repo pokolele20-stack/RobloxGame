@@ -254,7 +254,7 @@ def split(m):
         if next(iter(t[2][0])) in ('Sway', 'Spin'): t[2] = [{'Body': 1.0}] * 3
     plan = PLAN.get(m.id) or PLAN.get(m.id.removesuffix('2'))     # второй вид вала делится так же, как первый
     if plan: plan(m)
-    elif m.id.startswith('egg_'): lid(m)
+    elif m.id.startswith('egg_'): 'Cap' in m.bones or lid(m)     # счастливые яйца приходят уже с макушкой
     elif m.id[-3:] in ('_o1', '_o2') or m.id[-2:] in ('_r', '_s'): shards(m)
     live = {next(iter(t[2][0])) for t in m.t}; m.bones = {n: b for n, b in m.bones.items() if n == 'Body' or n in live}     # прежний узел, который разобрали на части, не остаётся пустым
 

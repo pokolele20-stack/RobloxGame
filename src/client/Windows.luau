@@ -640,10 +640,12 @@ end
 -- Что ещё бывает у зверя сверх вида: окрас строкой, ступени плашками. Возвращает низ.
 local function extras(hold: Frame, x0: number, span: number, y: number, luck: number): number
 	local boost = math.max(luck, Weather.of((Workspace:GetAttribute("Window") :: number?) or 0).mutation)
-	local coats = {}
-	for i = 2, #PetData.MUTATION_ORDER do
+	local coats, rest = {}, 1 -- бросок идёт от редкого окраса к частому: при большой удаче частому достаётся остаток
+	for i = #PetData.MUTATION_ORDER, 2, -1 do
 		local coat = PetData.MUTATION[PetData.MUTATION_ORDER[i]]
-		table.insert(coats, `{L.name(coat)} {L.percent(coat.chance * boost * 100)}`)
+		local share = math.min(rest, coat.chance * boost)
+		rest -= share
+		table.insert(coats, 1, `{L.name(coat)} {L.percent(share * 100)}`)
 	end
 	local text = L.t("tier_odds", table.concat(coats, ", "))
 	Ui.text(hold, text, UDim2.fromOffset(x0 + 2, y), UDim2.fromOffset(span - 14, 22), Ui.fitpx(text, span - 20, 17), { align = LEFT })
@@ -700,9 +702,10 @@ local function inside(egg: any, luck: number): (Frame, number, number) -> number
 end
 -- Перед покупкой «Сразу»: чьё это яйцо и кто из него выйдет, с шансами.
 local function egg(b: Frame, data: any, nest: any)
-	local time = chances(b, nest.egg, Ui.EGG[nest.egg], L.name(Eggs.eggs[nest.egg]), data.luck, function()
+	local luck = data.luck * Eggs.eggs[nest.egg].luck
+	local time = chances(b, nest.egg, Ui.EGG[nest.egg], L.name(Eggs.eggs[nest.egg]), luck, function()
 		Windows.deal(nil)
-	end, inside(Eggs.of(nest.egg, Zones.indexAt(data.best)), data.luck))
+	end, inside(Eggs.of(nest.egg, Zones.indexAt(data.best)), luck))
 	table.insert(timers, function()
 		local wait = nest.at - Workspace:GetServerTimeNow()
 		time.Text = L.time(wait)

@@ -140,6 +140,7 @@ local function hatch(player: Player, data: P.Data, slot: number, from: { { egg: 
 	local nests = from or data.Nests
 	local nest = nests[slot]
 	local egg = Eggs.of(nest.egg, Zones.indexAt(data.Best))
+	local luck = P.luck(player, data) * egg.luck
 	-- Счётчик удачи поднимает нижнюю планку редкости.
 	local least = 0
 	if egg.zone > 0 then
@@ -150,9 +151,9 @@ local function hatch(player: Player, data: P.Data, slot: number, from: { { egg: 
 			end
 		end
 	end
-	local species = if data.Hatched == 0 then Eggs.first(random:NextNumber()) else Eggs.species(egg, P.luck(player, data), random:NextNumber(), least)
-	local mutation = if data.Hatched == 0 then "normal" else Eggs.mutation(random:NextNumber(), math.max(P.luck(player, data), P.weather().mutation))
-	local tier = if data.Hatched == 0 then nil else Eggs.tier(random:NextNumber(), P.luck(player, data))
+	local species = if data.Hatched == 0 then Eggs.first(random:NextNumber()) else Eggs.species(egg, luck, random:NextNumber(), least)
+	local mutation = if data.Hatched == 0 then "normal" else Eggs.mutation(random:NextNumber(), math.max(luck, P.weather().mutation))
+	local tier = if data.Hatched == 0 then nil else Eggs.tier(random:NextNumber(), luck)
 	if egg.zone > 0 then
 		for i, row in Balance.PITY do
 			if PetData.pets[species].rarity >= row.rarity then

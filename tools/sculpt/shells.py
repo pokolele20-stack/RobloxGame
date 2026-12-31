@@ -1,5 +1,6 @@
 """Режет каждое яйцо из kit_eggs.py на куски скорлупы для сцены вылупления (src/client/HatchEgg.luau). Нужен shapely (pip install shapely).
-Запуск: python3 -I tools/sculpt/shells.py [egg_snow ...]   без имён все девять. После правки kit_eggs.py запустить снова.
+Запуск: python3 -I tools/sculpt/shells.py [egg_snow egg_lucky_snow ...]   без имён все девять и восемь счастливых. После правки kit_eggs.py или kit_lucky.py запустить снова.
+Счастливое яйцо режется по тем же сотам, что обычное своего мира; ноги и хвост (узлы LegL, LegR, Tail) цельные, сидят как в гнезде: позу печатает tools/test/luckywalk.luau rest.
 Пишет: out/models/kit_shell_<имя>.fbx и .skin.json, assets/models/kit_shell_<имя>.json (дальше upload.py и embed.py, как у наборов) и src/client/Shells.luau.
 
 Как режется. Лучи из середины яйца делят его на соты, края сот ломаные: это линии излома. Скорлупа и всё, что её обтягивает (снег, глазурь, пояс), режется точно по ним,
@@ -16,6 +17,7 @@ from scipy.spatial import SphericalVoronoi
 from split import pieces
 argv = sys.argv[1:]; got = {}
 lib.kit_export = lambda K: got.update(kit=K); sys.argv = ['kit_eggs.py']; G = runpy.run_path(str(root / 'tools/sculpt/kit_eggs.py')); K, EGG, raw = got['kit'], G['EGG'], G['make']
+import kit_lucky as L
 sys.argv = ['export.py']; X = runpy.run_path(str(root / 'tools/sculpt/export.py')); corners = X['corners']
 A, unit = lib.A, lib.unit; C = EGG.C; out = root / 'out/models'
 FULL = {n: p['size'] for n, p in json.loads((root / 'assets/models/kit_eggs.json').read_text())['props'].items()}
@@ -32,6 +34,16 @@ EGGS = {
     'egg_space': dict(face=(12, 3.1, 1.2), cut=(('Lilac', .7), ('GlowPink', .45), ('Night', .3)), cap=4.4, top=(), seed=10),
     'egg_yeti': dict(face=(0, 3.05, 1.25), cut=(('Snow', .62), ('Ice', .5), ('Ice2', .25)), cap=4.45, top=('horn',), seed=11),
 }
+base_ = lambda name: name.replace('lucky_', '')
+ALL = [*EGGS, *(n for n, _, _ in L.K.list)]; SIT = json.loads((root / 'tools/sculpt/lucky_sit.json').read_text())
+def lucky(name, m):
+    """Счастливое яйцо сидит: корпус на полу до чистки граней, как обычный, и отдельно его ноги и хвост в позе покоя."""
+    f, nodes = next((f, n) for q, f, n in L.K.list if q == name); l = L.K.make(name, f, nodes); m.t = l.egg; ax = np.array([[-1, 0, 0], [0, 0, 1], [0, 1, 0]], float); out_ = {}
+    for t in l.t:
+        n = next(iter(t[2][0]))
+        if n in ('Body', 'Cap'): continue
+        q = SIT[name[10:]][n]; P = (t[1] - l.bones[n][1]) @ (ax.T @ np.array(q[3:]).reshape(3, 3) @ ax).T + ax.T @ np.array(q[:3]); out_.setdefault(n.replace('Foot', 'Leg'), []).append([t[0], P, t[2], t[3]])
+    return out_
 INNER, CORE = .86, .8 # изнанка и нутро в долях радиуса
 
 def rad(d):
@@ -122,7 +134,7 @@ def tree(T): P = np.concatenate(T); return BVHTree.FromPolygons(P.tolist(), [(i,
 
 # ---------- яйцо ----------
 def build(name, f, nodes):
-    cfg = EGGS[name]; m = raw(name, f, nodes)
+    cfg = EGGS[base_(name)]; m = raw(name, f, nodes); extra = lucky(name, m) if name != base_(name) else {}
     for t in m.t: t[1] = t[1].copy(); t[1][:, 2] = np.maximum(t[1][:, 2], 0)
     m.t = [t for t in m.t if np.linalg.norm(np.cross(t[1][1] - t[1][0], t[1][2] - t[1][0])) > 1e-7]
     S, D, V, ring, edge, near, home = cells(cfg); names = sorted(set(home.values()), key=lambda n: (n[0] != 'F', int(n[1:]) if n[1:].isdigit() else 0)); cone = {n: Cone([ring[c] for c in home if home[c] == n]) for n in names}
@@ -166,7 +178,7 @@ def build(name, f, nodes):
     core = []; rnd = np.random.default_rng(5); i = np.arange(46) + .5; ph = np.arccos(1 - 2 * i / 46); th = math.pi * (1 + 5 ** .5) * i; Q = np.stack([np.cos(th) * np.sin(ph), np.sin(th) * np.sin(ph), np.cos(ph)], 1); Q = np.array([C + d * rad(d) * CORE * rnd.uniform(.9, 1) for d in Q])
     from scipy.spatial import ConvexHull
     for s in ConvexHull(Q).simplices: q = Q[s]; core.append(q if np.cross(q[1] - q[0], q[2] - q[0]) @ (q.mean(0) - C) < 0 else q[::-1])
-    return dict(m=m, cfg=cfg, S=S, D=D, V=V, ring=ring, edge=edge, near=near, home=home, names=names, cone=cone, parts=parts, skin=whole, wall=wall, core=core, full=full, base=base)
+    return dict(m=m, cfg=cfg, S=S, D=D, V=V, ring=ring, edge=edge, near=near, home=home, names=names, cone=cone, parts=parts, skin=whole, wall=wall, core=core, full=full, base=base, extra=extra)
 
 # ---------- какие куски падают ----------
 def script(e, k, was=()):
@@ -303,13 +315,15 @@ def clean(T):
 
 FLAT = {'GlowGold': 'Gold', 'GlowFire': 'Gold', 'GlowPink': 'Pink'}
 def export(name):
-    f, nodes = next((f, n) for q, f, n in K.list if q == name); e = build(name, f, nodes); m = e['m']; view, keep, order = {}, [], list(K.colors); P = np.concatenate([t[1] for t in m.t]); lo, hi = P.min(0), P.max(0); total = 0; prop = 'shell_' + name[4:]
-    for node, T in e['parts'].items():
-        s = type(m)(name, K.colors, None); s.t = clean([[c, w, [{'Body': 1.0}] * 3, g] for c, w, _, g in T]); s._bvh, s._lo, s._hi, s._sz = e['full'], lo[2], hi[2], np.linalg.norm(hi - lo)
+    f, nodes = next((f, n) for q, f, n in K.list if q == base_(name)); e = build(name, f, nodes); m = e['m']; view, keep, order = {}, [], list(K.colors); P = np.concatenate([t[1] for t in m.t]); lo, hi = P.min(0), P.max(0); total = 0; prop = 'shell_' + name[4:]
+    for node, T in [*e['parts'].items(), *e['extra'].items()]:
+        s = type(m)(name, K.colors, None); s.t = clean([[c, w, [{'Body': 1.0}] * 3, g] for c, w, _, g in T])
+        if node in e['extra']: s.lit = lambda v: .62
+        s._bvh, s._lo, s._hi, s._sz = e['full'], lo[2], hi[2], np.linalg.norm(hi - lo)
         glow = {}
         for t in s.t:
             if t[0].startswith('Glow'): glow[t[0]] = glow.get(t[0], 0) + np.linalg.norm(np.cross(t[1][1] - t[1][0], t[1][2] - t[1][0])) / 2
-        back = node[0] == 'F' and unit(e['cone'][node].c * A(1, 1, 0)) @ A(0, -1, 0) < (-.45 if name in ('egg_pine', 'egg_lava') else -.2) if node in e['cone'] else False
+        back = node[0] == 'F' and unit(e['cone'][node].c * A(1, 1, 0)) @ A(0, -1, 0) < (-.45 if base_(name) in ('egg_pine', 'egg_lava') else -.2) if node in e['cone'] else False
         keepglow = sorted(glow, key=glow.get, reverse=True)[:0 if back else 1]     # светится самое большое пятно куска, остальное цветом: так деталей меньше
         s.colors = {(c if not c.startswith('Glow') or c in keepglow else c): v for c, v in K.colors.items()}; dull = {c for c in glow if c not in keepglow}
         for t in s.t:     # светящихся цветов в отпечатанной палитре яиц нет (кроме голубого), берём ближайший матовый
@@ -333,7 +347,7 @@ def export(name):
                 if T: put(plain(T, 0, .5), prop, f'V{k + 1}L{L + 1}', slot, view, keep); lines[k, L] = lines.get((k, L), 0) + len(T)
     for o in [o for o in bpy.data.objects if o not in keep]: bpy.data.objects.remove(o)
     bpy.ops.export_scene.fbx(filepath=str(out / f'kit_{prop}.fbx'), object_types={'MESH'}, apply_scale_options='FBX_SCALE_ALL', bake_anim=False, axis_forward='-Z', axis_up='Y', mesh_smooth_type='FACE', colors_type='NONE')
-    rb = lambda p: [round(float(-p[0]), 3), round(float(p[2]), 3), round(float(p[1]), 3)]; size = FULL[name]
+    rb = lambda p: [round(float(-p[0]), 3), round(float(p[2]), 3), round(float(p[1]), 3)]; size = FULL[base_(name)]
     jf = root / f'assets/models/kit_{prop}.json'; old = json.loads(jf.read_text()) if jf.exists() else {}; dyn = {'Dark': '#141020', 'Hot': '#FFF0C0', 'Far': '#FFD27A', 'Core': '#201830'}
     nodes = {'Body': [0, 0, 0]}     # узлы скорлупы двигает HatchEgg, точек вращения им не нужно
     jf.write_text(json.dumps({'id': 'kit_' + prop, 'kit': True, 'look': 'kit_eggs', 'assetId': old.get('assetId'), 'mark': old.get('mark'), 'slots': {**K.colors, **dyn}, 'props': {prop: {'size': size, 'nodes': nodes, 'tris': total}}}, ensure_ascii=False, indent=1))
@@ -346,11 +360,11 @@ def export(name):
     print(name, 'кусков', len(e['names']), 'деталей', vis, 'сеток', len(view), 'треугольников', total, 'трещины', max(lines.values()), 'выпадает', [s['lost'] for s in V], 'размеры', sizes, flush=True)
 
 if __name__ == '__main__':
-    todo = argv or list(EGGS)
+    todo = argv or ALL
     if len(todo) > 1:     # каждое яйцо в своём процессе: Blender держит одну сцену
         import subprocess, concurrent.futures as cf, os
         def one(n): r = subprocess.run([sys.executable, '-I', __file__, n], capture_output=True, text=True); return '\n'.join(l for l in (r.stdout + r.stderr[-1500:] * (r.returncode != 0)).split('\n') if l.startswith('egg_') or r.returncode)
         with cf.ThreadPoolExecutor(int(os.environ.get('JOBS', 2))) as ex: [print(x) for x in ex.map(one, todo)]
     else: export(todo[0])
-    if all((out / f'shell_{n[4:]}.part.luau').exists() for n in EGGS):
-        (root / 'src/client/Shells.luau').write_text('--!strict\n-- Пишет tools/sculpt/shells.py: как разбивается скорлупа каждого яйца. Размеры в мерках лепки, оси Roblox.\n-- low: нижние куски, из них остаётся чаша. ways: три варианта, turn какой стороной яйцо стоит к камере, levels шесть степеней: место, наружу, радиус и какие куски отлетают.\nlocal V3 = Vector3.new\nexport type Level = { at: Vector3, out: Vector3, r: number, drop: { string } }\nreturn {\n' + ''.join((out / f'shell_{n[4:]}.part.luau').read_text() for n in EGGS) + '} :: { [string]: { low: { string }, ways: { { turn: number, levels: { Level } } } } }\n')
+    if all((out / f'shell_{n[4:]}.part.luau').exists() for n in ALL):
+        (root / 'src/client/Shells.luau').write_text('--!strict\n-- Пишет tools/sculpt/shells.py: как разбивается скорлупа каждого яйца. Размеры в мерках лепки, оси Roblox.\n-- low: нижние куски, из них остаётся чаша. ways: три варианта, turn какой стороной яйцо стоит к камере, levels шесть степеней: место, наружу, радиус и какие куски отлетают.\nlocal V3 = Vector3.new\nexport type Level = { at: Vector3, out: Vector3, r: number, drop: { string } }\nreturn {\n' + ''.join((out / f'shell_{n[4:]}.part.luau').read_text() for n in ALL) + '} :: { [string]: { low: { string }, ways: { { turn: number, levels: { Level } } } } }\n')
