@@ -18,6 +18,7 @@ local Animator = require(script.Parent.Animator)
 local TrackView = require(script.Parent.TrackView)
 local HillView = require(script.Parent.HillView)
 local Trap = require(script.Parent.Trap)
+local Trip = require(script.Parent.Trip)
 local Alive = require(script.Parent.Alive)
 local Party = require(script.Parent.Party)
 local Hatch = require(script.Parent.Hatch)
@@ -552,6 +553,12 @@ local function stop()
 	Sound.rescue(false)
 end
 RunView.stop = stop
+-- Начинается другое: прошлый заезд, если он ещё на экране, убран целиком.
+function RunView.clear()
+	if phase ~= "off" then
+		stop()
+	end
+end
 
 -- Кусок ленты уходит на сервер. Первая погоня не проверяется, её лента никому не нужна.
 local function send()
@@ -568,8 +575,12 @@ local function home()
 		return
 	end
 	leaving = true
+	local old = sim
 	Hud.fade(function()
 		leaving = false
+		if sim ~= old then
+			return -- пока темнело, начался следующий заезд
+		end
 		stop()
 		local root = character()
 		if root then
@@ -600,6 +611,8 @@ local function finish()
 	if loan then
 		RunView.out() -- сани чужие: итог пассажира сервер прислал отдельно
 		return
+	elseif sim ~= s or phase == "off" then
+		return -- друг уже увёз в новый заезд
 	end
 	home()
 	Hud.result(if result.ok then result.data else nil, s)
@@ -979,6 +992,8 @@ local function react(s: Sim.State, events: { Sim.Event })
 		elseif e.kind == "fork" then
 			Teach.done("fork")
 			Sound.play("jump", 0.7, 0.5)
+		elseif e.kind == "yank" then
+			Teach.done("pull")
 		elseif e.kind == "drift" then
 			Teach.done("turn")
 			Sound.play("lane", 0.62, 1.2)
@@ -1133,7 +1148,9 @@ local function camera(dt: number, s: Sim.State)
 		look.x += 0.4 * off * room
 		look.d -= 12 * room
 	end
-	pos.x += (Guard.keepOff(pos.d, pos.x) - pos.x) * (1 - staged)
+	if not (PairView.tail and Trip.on()) then -- в подсечке хранитель перелетает на другой бок, свою камеру она ставит сама
+		pos.x += (Guard.keepOff(pos.d, pos.x) - pos.x) * (1 - staged)
+	end
 	pos.d -= 5 * staged
 	look.x += 9 * Guard.side * staged -- морде нужно место с её стороны, сани чуть отходят в другую
 	local wantFov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + danger * 14 + (if s.nitro > 0 then 14 elseif s.boost > 0 then 7 elseif s.spry then 4 else 0)
@@ -1163,12 +1180,25 @@ local function camera(dt: number, s: Sim.State)
 		local near = (hill.land - hill.lip) * 0.4
 		pos.d -= 15 * math.clamp((s.d - hill.land + near) / near, 0, 1) * math.clamp((hill.foot + 20 - s.d) / (hill.foot + 20 - hill.land), 0, 1)
 	end
+	-- Малинник (AskWood): сани еле ползут, камера спускается к зверям и чуть отходит от куста, к которому они тянут.
+	local bush: any = party.lens
+	if bush then
+		local k: number = bush.k
+		pos.d, pos.y, pos.x = pos.d + 4 * k, pos.y - 6 * k, pos.x - 4 * bush.side * k
+		look.d, look.y, look.x = look.d - 20 * k, look.y + 0.5 * k, look.x + 5 * bush.side * k
+		wantFov -= 6 * k
+	end
 	-- Крутой поворот: камера смотрит ближе и поворачивает вслед за санями, а не раньше их. Горизонт почти ровный.
 	local curl = if s.race or s.intro then nil else Track.turnOver(s.seed, s.d + 0.55 * s.v, s.d + 0.55 * s.v)
 	local bend = Skid.chase(turned, if curl then 1 else 0, 3.2, dt)
 	look.d -= 17 * bend
 	look.y += 4.5 * bend
 	wantFov += 5 * bend
+	if PairView.tail then
+		wantFov = Trip.view(dt, s, phase == "ride" and not Hills.over(s.d - 40, s.d + 60), pos, look, wantFov)
+	else
+		wantFov = Trip.lift(dt, s, pos, look, wantFov)
+	end
 	-- Под воротами мира камера ныряет: у них низкая перекладина.
 	for i = 2, #Zones.list do
 		local near = 1 - math.clamp((math.abs(s.d + pos.d - Zones.list[i].start) - 22) / 40, 0, 1)
@@ -1681,6 +1711,10 @@ function RunView.update(dt: number)
 	if not s.caught and not s.intro and (curve and s.d < curve.from or s.drift and not s.drift.ok and not s.drift.out) then
 		Teach.tip("turn", { act = "steer" })
 	end
+	local bush = (s :: any).ask
+	if bush and bush.pull and not s.caught then -- малинник: звери тянут к ягодам
+		Teach.tip("pull", { act = if bush.pull > 0 then "left" else "right" })
+	end
 	if given and PairView.active and PairView.drive and not s.caught then
 		if s.lane == given then
 			Teach.tip("swap", { act = "steer" })
@@ -1695,6 +1729,7 @@ function RunView.update(dt: number)
 	Trace.update(dt, party, s.zone, s.air)
 	frost(dt, s, phase == "ride" and not Guard.halt and PairView.still())
 	camera(dt, s)
+	Trip.tick(dt)
 	if phase == "caught" and asked >= 0 then
 		Rescue.tease(real, clock - asked)
 	end

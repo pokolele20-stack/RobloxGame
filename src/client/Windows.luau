@@ -1612,8 +1612,8 @@ local function loadBoard(key: string)
 	end
 end
 function builders.top(b: Frame, _data: any)
-	for i, key in { "Best", "Week", "Rebirths", "Wins" } do
-		Ui.button(b, L.t(({ "top_best", "week", "rebirths", "duel_wins" })[i]), UDim2.new((i - 1) / 4, 5, 0, 0), UDim2.new(1 / 4, -10, 0, 58), if board == key then C.red else C.leaf, function()
+	for i, key in { "Best", "Week", "Rebirths", "Wins", "Donate" } do
+		Ui.button(b, L.t(({ "top_best", "week", "rebirths", "duel_wins", "top_donate" })[i]), UDim2.new((i - 1) / 5, 4, 0, 0), UDim2.new(1 / 5, -8, 0, 58), if board == key then C.red else C.leaf, function()
 			board = key
 			Windows.rebuild()
 			loadBoard(key)
@@ -1636,7 +1636,7 @@ function builders.top(b: Frame, _data: any)
 		if board == "Wins" then
 			Ui.cup(f, UDim2.new(1, -44, 0.5, -3), 40)
 		end
-		Ui.text(f, if board == "Rebirths" or board == "Wins" then L.num(entry.value) else L.t("far", L.far(entry.value)), UDim2.new(1, if board == "Wins" then -290 else -240, 0, 0), UDim2.new(0, 216, 1, -6), 30, { align = RIGHT, color = C.yellow })
+		Ui.text(f, if board == "Donate" then utf8.char(0xE002) .. L.far(entry.value) elseif board == "Rebirths" or board == "Wins" then L.num(entry.value) else L.t("far", L.far(entry.value)), UDim2.new(1, if board == "Wins" then -290 else -240, 0, 0), UDim2.new(0, 216, 1, -6), 30, { align = RIGHT, color = C.yellow })
 	end
 	local all: { Row }, y = {}, 0
 	for i, entry in rows do
@@ -1648,7 +1648,7 @@ function builders.top(b: Frame, _data: any)
 	end
 	lazy(list, H - 66, all)
 	if #rows == 0 then
-		Ui.text(list, L.t(if boards[board] then "top_empty" else "busy"), UDim2.new(), UDim2.new(1, 0, 0, 120), 28)
+		Ui.text(list, L.t(if not boards[board] then "busy" elseif board == "Donate" then "top_nobody" else "top_empty"), UDim2.new(), UDim2.new(1, 0, 0, 120), 28)
 	end
 end
 

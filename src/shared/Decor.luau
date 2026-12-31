@@ -158,6 +158,30 @@ function Decor.many(id: string): number
 	return Decor.items[id].many or Decor.MANY
 end
 
+-- Бонус двора. Правило одно: каждая стоящая вещь прибавляет своё, вторая такая же вдвое меньше, третья ещё вдвое. Дробь отбрасываем.
+-- Вид зависит от рода вещи, сила от цены. Проценты одного вида складываются и упираются в потолок.
+Decor.KINDS = { "speed", "coins", "luck" } -- тренировка, монеты, удача
+Decor.KIND = { play = "speed", rest = "speed", food = "coins", light = "coins", home = "coins", nature = "luck", fence = "luck", pretty = "luck" } :: { [string]: string }
+Decor.GIVE = { [1] = 3, [3] = 6, [8] = 10 } :: { [number]: number } -- ящиков стоит, процентов даёт первая
+Decor.TOP = 60
+Decor.GIFT = "box" -- что дарят новичку без ящиков
+export type Bonus = { [string]: number }
+-- Сколько процентов даёт n-я такая же.
+function Decor.gives(id: string, n: number): number
+	return Decor.GIVE[Decor.items[id].cost] // 2 ^ (n - 1)
+end
+function Decor.bonus(list: { Thing }): Bonus
+	local out: Bonus, have: { [string]: number } = { speed = 0, coins = 0, luck = 0 }, {}
+	for _, t in list do
+		have[t.id] = (have[t.id] or 0) + 1
+		out[Decor.KIND[Decor.items[t.id].group]] += Decor.gives(t.id, have[t.id])
+	end
+	for kind, n in out do
+		out[kind] = math.min(Decor.TOP, n)
+	end
+	return out
+end
+
 -- Запись: четыре знака на вещь (номер двумя, потом место и поворот), порядок сохраняется.
 local ABC = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_"
 local function put(v: number, n: number): string
@@ -241,5 +265,21 @@ Decor.START = {
 		{ "tile", 7, 3 }, { "tile", 10, 3 }, { "post", 17, 24 }
 	),
 } :: { { Thing } }
+
+-- Двор ещё не трогали: стоит ровно то, что выдано на входе. given: на полке может лежать подаренное.
+function Decor.novice(list: { Thing }, own: { [string]: number }, given: boolean?): boolean
+	local L = Decor.pack(list)
+	for _, ready in Decor.START do
+		if L == Decor.pack(ready) then
+			for id, n in own do
+				if n > Decor.count(ready, id) + (if given and id == Decor.GIFT then 1 else 0) then
+					return false
+				end
+			end
+			return true
+		end
+	end
+	return false
+end
 
 return Decor

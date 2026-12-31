@@ -4,6 +4,9 @@ local Balance, Sim, Track, Zones, PetData, Eggs, Weather, Drill, Strike, Pilot, 
 if TUNE then TUNE(Balance, Zones, Eggs) end
 local Fork, Ask = require("Fork"), require("Ask")
 if ASK then Fork.ASK = ASK ~= "old" end -- дорога с вопросом: "old" её нет, "coin" всегда мимо неё к монетам, "ask" всегда на неё
+-- Двор: BUILD = "none" бонусов нет вовсе, "start" стоит только готовый двор, "best" ставит то, что даёт больше за ящик, "any" что попало.
+local Decor = require("Decor")
+BUILD = BUILD or "start"
 local LUCKIES, INCOME = 0, 0
 local function playRun(stats, skill, seed, done, home, open, calm, hot)
 	local s = Sim.new(seed, stats, false, done, home, open, calm)
@@ -59,6 +62,36 @@ function simulate(who, seed, hours, pass, log)
 	local wait = 0
 	local seedday = seed % 30
 	local clock = function() return t + gone end
+	-- Двор строят из ящиков: один за трассу (Runs.BOX), десять из шара после первых минут и ещё десять за ночь.
+	local yard, box, boxes, boxed, flown = Decor.owned(Decor.START[1], { fire = 1, nest = 1, lantern = 1, slip = 1, drift = 1, snowball = 1, puffer = 1 }), 0, 0, -1, -1
+	local gain: { [string]: number } = if BUILD == "none" then { speed = 0, coins = 0, luck = 0 } else Decor.bonus(yard)
+	local bonusAt, thing = {}, 0
+	local function home(k) return 1 + gain[k] / 100 end
+	local function build()
+		local day = math.floor(t / (SESSION * 60))
+		if t > 600 and flown < day then flown = day box += 10 boxes += 10 end
+		if BUILD == "none" or BUILD == "start" then return end
+		while true do
+			local pick, top = nil, 0
+			local fit = {}
+			for _, id in Decor.order do
+				local it = Decor.items[id]
+				local n = Decor.count(yard, id)
+				local plus = Decor.gives(id, n + 1)
+				if it.world <= open and n < Decor.many(id) and #yard < Decor.MAX and gain[Decor.KIND[it.group]] < Decor.TOP and plus > 0 then
+					if BUILD == "best" and plus / it.cost > top then pick, top = id, plus / it.cost end
+					if BUILD == "any" and it.cost <= box then table.insert(fit, id) end
+				end
+			end
+			if BUILD == "any" and #fit > 0 then thing += 1 pick = fit[(thing * 7919 + seed) % #fit + 1] end
+			if not pick or Decor.items[pick].cost > box then break end
+			box -= Decor.items[pick].cost
+			table.insert(yard, { id = pick, cx = 0, cz = 0, r = 0 })
+			gain = Decor.bonus(yard)
+		end
+		local h = math.floor(t / 3600)
+		bonusAt[h] = { gain.speed, gain.coins, gain.luck, #yard, boxes }
+	end
 	local function mark(what) if t - last > dry and open < 8 then dry = t - last wait = t end last = t if log then print(string.format("  %6.1f мин  %s", t / 60, what)) end end
 	local function weather() return Weather.of(math.floor(clock() / Balance.WINDOW) * 10 + 777770 + seed * 1000) end
 	local function slots() return Balance.teamSlots(rebirths, pass) end
@@ -71,10 +104,10 @@ function simulate(who, seed, hours, pass, log)
 	local function count(map) local n = 0 for _ in map do n += 1 end return n end
 	local function boosted(k) return (boosts[k] or 0) > t end
 	local function rate()
-		return Balance.trainRate(Balance.teamPower(crew), tread, rebirths) * (1 + (Balance.INDEX or 0.02) * count(index)) * weather().train * (if boosted("speed") then 2 else 1) * (if pass then 2.4 else 1)
+		return Balance.trainRate(Balance.teamPower(crew), tread, rebirths) * (1 + (Balance.INDEX or 0.02) * count(index)) * weather().train * (if boosted("speed") then 2 else 1) * (if pass then 2.4 else 1) * home("speed")
 	end
-	local function coinMult() return Balance.rebirthMult(rebirths) * weather().coins * (if boosted("coins") then 2 else 1) * (if pass then 2.4 else 1) end
-	local function luck() return weather().luck + (if boosted("luck") then weather().luck else 0) end
+	local function coinMult() return Balance.rebirthMult(rebirths) * weather().coins * (if boosted("coins") then 2 else 1) * (if pass then 2.4 else 1) * home("coins") end
+	local function luck() return (weather().luck + (if boosted("luck") then weather().luck else 0)) * home("luck") end
 	local report
 	local function add(source, sec, mult)
 		if sec <= 0 then return end
@@ -208,6 +241,7 @@ function simulate(who, seed, hours, pass, log)
 		end
 	end
 	local function shop()
+		build()
 		for id, key in POTION do if (bag[id] or 0) > 0 and not boosted(key) then bag[id] -= 1 boosts[key] = t + Balance.POTION_SECONDS end end
 		if treats > 0 and crew[1] then for _, p in crew do while treats > 0 and PetData.level(p.x) < 20 do p.x += Balance.TREAT_XP treats -= 1 end end end
 		for i, gift in Balance.gifts do
@@ -264,6 +298,7 @@ function simulate(who, seed, hours, pass, log)
 		add("заезд", s.t, Balance.RUN_TRAIN)
 		t += s.t
 		runs += 1 ridden += s.t
+		if s.d - s.from >= 600 and runs > 1 and boxed ~= window then boxed = window box += 1 boxes += 1 end
 		for _, zone in s.got do
 			table.insert(wildDone, zone)
 			got["дикие"] = (got["дикие"] or 0) + 1
@@ -340,7 +375,7 @@ function simulate(who, seed, hours, pass, log)
 			end
 		end
 	end
-	return { came = came, opened = opened, got = got, units = units, runs = runs, hatched = hatched, t = t, ridden = ridden, rebirths = rebirths, tread = tread, buys = buys, dry = dry / 60, dryAt = wait / 60, gotAt = gotAt, hatchAt = hatchAt, prices = prices, speed = speed, crew = Balance.teamPower(team()), jstep = jstep, bag = bag, species = count(species), best = best, trend = rate() }
+	return { came = came, opened = opened, got = got, units = units, runs = runs, hatched = hatched, t = t, ridden = ridden, rebirths = rebirths, tread = tread, buys = buys, dry = dry / 60, dryAt = wait / 60, gotAt = gotAt, hatchAt = hatchAt, prices = prices, speed = speed, crew = Balance.teamPower(team()), jstep = jstep, bag = bag, species = count(species), best = best, trend = rate(), bonusAt = bonusAt }
 end
 local function main()
 	SESSION = SESSION or 120
@@ -368,6 +403,7 @@ local function main()
 			table.sort(a)
 			table.insert(ride, string.format("%.0f/%.0f", a[math.ceil(#a / 2)], a[math.ceil(#a * 0.9)]))
 		end
+		for h = 0, HOURS - 1 do local b, n = { 0, 0, 0, 0, 0 }, 0 for _, r in list do if r.bonusAt[h] then n += 1 for i, v in r.bonusAt[h] do b[i] += v end end end if n > 0 then print(string.format("ДВОР к концу часа %d: тренировка +%.0f%%, монеты +%.0f%%, удача +%.0f%%, вещей %.0f, ящиков %.0f", h + 1, b[1] / n, b[2] / n, b[3] / n, b[4] / n, b[5] / n)) end end
 		print("ДОЕХАЛ " .. table.concat(ride, " "))
 		local bags = 0 for _, r in list do for id, n in r.bag do if Eggs.eggs[id] then bags += n end end end print("лежит яиц в сумке в конце: " .. bags / seeds)
 		local function sum(field) local out, all = {}, 0 for _, r in list do for k, v in r[field] do out[k] = (out[k] or 0) + v all += v end end return out, all end

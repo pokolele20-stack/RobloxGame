@@ -219,6 +219,7 @@ do -- каюр едет дальше: спасение в ленте одно и
 end
 s = catch(PairRules.NEED + 2) call(b, "Pair.Jump") local free, kept = da.FreeRevive, da.Calls call(a, "Run.Finish", sentAll, buffer.create(8)) check("каюр вышел во время прыжка: лишних зовов нет", da.FreeRevive == free and da.Calls == kept and b:GetAttribute("Rides") == nil)
 -- Глыба хранителя: один верный ответ на каждую, чужой, ранний и повторный не в счёт
+workspace:SetAttribute("TrackSeed", 1234) -- своя дорога: на иной дороге дня за 150 с глыбы не бывает
 check("снова вместе", board2().ok) call(a, "Pair.Ready") call(b, "Pair.Ready") now += 5 table.clear(signals)
 do
 	local foes, early, got, backs, seen, won, lost = 0, 0, 0, 0, nil, 0, 0

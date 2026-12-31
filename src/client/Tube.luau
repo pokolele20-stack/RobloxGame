@@ -20,12 +20,16 @@ local Skid = require(script.Parent.Skid)
 local SnowMan = require(script.Parent.SnowMan)
 local Sound = require(script.Parent.Sound)
 local Stance = require(script.Parent.Stance)
+local Start = require(script.Parent.TowStart)
+local Snare = require(script.Parent.Snare)
 local TrackView = require(script.Parent.TrackView)
+local Trip = require(script.Parent.Trip)
 
-local Tube = { count = 0 } -- count: сколько монет поймал сам игрок
+local Tube = { count = 0, charge = 0 } -- сколько монет поймал сам игрок, charge: и сколько из них накоплено на подсечку
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local sin, exp, pi, max, min, abs, clamp = math.sin, math.exp, math.pi, math.max, math.min, math.abs, math.clamp
-local LINKS, HOOK, TIED = 10, V3(0, 2.2, 6.5), V3(0, 1.4, -2.9) -- звенья верёвки, где она привязана к саням и к ватрушке
+local LINKS, HOOK, TIED = 10, V3(0, 2.2, 6.5), V3(0, 1.4, -2.2) -- звенья верёвки, где она привязана к саням и к ватрушке
+local LONG = Skid.LONG + TIED.Z -- от крюка до узла
 local EDGE = Balance.TRACK_HALF - 3
 local BUMP = { block = true, log = true, bar = true, roller = true, swing = true }
 
@@ -37,7 +41,7 @@ type Tow = {
 	near: number, side: number, tight: boolean, close: number, -- 0..1: прижата к саням, и с какого бока. tight: у края дороги места нет, жмётся со стороны хранителя. close: сани остановили, она вплотную к ним и чуть впереди
 	past: { { d: number, y: number } }, -- на какой высоте шли сани: ватрушка повторяет их путь
 	load: Skid.Load?, hook: Vector3?, loose: Skid.Chase, course: number, arc: Skid.Chase, -- крутой поворот: она груз на верёвке; где был крюк саней, насколько она груз, куда едет в мире и как быстро её заворачивает
-	pull: HillMan.Pull, jerk: number, want: { duck: number, joy: number, reel: number }, hit: { [number]: boolean }, got: { [number]: boolean }, go: boolean, bob: number, spray: number,
+	pull: HillMan.Pull, jerk: number, want: { duck: number, joy: number, reel: number }, start: Start.Start?, hit: { [number]: boolean }, got: { [number]: boolean }, go: boolean, bob: number, spray: number, snared: boolean, -- сейчас проносит верёвку перед хранителем
 }
 local now: Tow? = nil
 
@@ -57,7 +61,8 @@ end
 -- puff: третий сошёл на ходу, на его месте облачко.
 function Tube.finish(puff: boolean?)
 	local w = now
-	now = nil
+	now, Start.on = nil, nil
+	Trip.leave()
 	if w then
 		if puff then
 			SnowMan.puff(w.model:GetPivot().Position, 2)
@@ -71,27 +76,45 @@ function Tube.finish(puff: boolean?)
 		end
 	end
 end
--- who: настоящий персонаж третьего.
-function Tube.begin(who: Model?, mine: boolean, s: Sim.State)
+-- who: настоящий персонаж третьего. film: сцена второго, под неё третий ждёт и бежит (TowStart).
+function Tube.begin(who: Model?, mine: boolean, s: Sim.State, film: any)
 	Tube.finish()
-	Tube.count = 0
+	Tube.count, Tube.charge = 0, 0
 	local d = Double.cast(who)
 	local rope = {}
-	for i = 1, LINKS do
+	for i = 1, 2 * LINKS do -- бухта из мелких звеньев, на ходу хватает половины
 		rope[i] = Make.part(V3(0.35, 0.35, 1), CF(0, -300, 0), Color3.fromHex("E9C46A"), Rig.root)
 	end
 	now = {
 		mine = mine, model = Rig.static("hill_tube2", Rig.tall("hill_tube2"), CF(0, -300, 0), nil, Rig.root), d = d, doll = d and Stance.doll(d), rope = rope,
 		at = s.d - 12, x = s.x + 11, h = 0, v = 0, vx = 0, vh = 0, lane = nil, was = s.d, sx = s.x, sv = 0,
 		turn = 0, turnV = 0, goal = 0, yaw = 0, roll = 0, pitch = 0, near = 0, side = 1, tight = false, close = 0, past = {},
-		pull = { side = 0, back = 0, air = 0, duck = 0, joy = 0, reel = 0, fear = 0, way = 1, t = 0, arc = 0, turn = 0 }, jerk = 0, want = { duck = 0, joy = 0, reel = 0 }, hit = {}, got = {}, go = false, bob = 0, spray = 0, loose = { x = 0, v = 0 }, course = 0, arc = { x = 0, v = 0 },
+		pull = { side = 0, back = 0, air = 0, duck = 0, joy = 0, reel = 0, fear = 0, way = 1, t = 0, arc = 0, turn = 0 }, jerk = 0, want = { duck = 0, joy = 0, reel = 0 }, start = Start.new(s.d, s.x, film, if d then d.stand else 3, rope), hit = {}, got = {}, go = false, bob = 0, spray = 0, snared = false, loose = { x = 0, v = 0 }, course = 0, arc = { x = 0, v = 0 },
 	}
+	Start.on = if mine then (now :: Tow).start else nil
+end
+
+-- Второй видит рывок третьего: камера сдвигается вбок, чтобы не смотреть на него через собственную спину.
+local shown, aimed = 0, 0
+function Tube.show(dt: number, view: CFrame, sled: CFrame): CFrame
+	local b = if now then (now :: Tow).start else nil
+	local on = b ~= nil and (b.mode == "fly" and b.since < 0.32 or b.mode == "run" and -b.hv.Z > 1)
+	shown += ((if on then 1 else 0) - shown) * (1 - exp(-dt * (if on then 5 else 3.5)))
+	if shown < 0.01 then
+		return view
+	end
+	view += (sled.RightVector * 8.5 + V3(0, 1.6, 0)) * shown
+	if now then -- вышел посреди сцены: камера возвращается так же плавно
+		local at = view:PointToObjectSpace((now :: Tow).model:GetPivot().Position)
+		aimed = clamp(math.atan2(-at.X, -at.Z), -0.7, 0.7)
+	end
+	return view * A(0, aimed * 0.6 * shown, 0) * A(-0.09 * shown, 0, 0)
 end
 
 -- Правит третий: одна полоса за нажатие, от той, где он сейчас.
 function Tube.steer(way: number)
 	local w = now
-	if w and w.mine and way ~= 0 and w.near < 0.5 then
+	if w and w.mine and way ~= 0 and w.near < 0.5 and not w.start then
 		w.lane = clamp((w.lane or math.round(w.x / Balance.LANE)) + way, -1, 1)
 		Sound.play("lane", 1.15 + math.random() * 0.1, 0.7)
 		Net.Send("Tow.Lane", w.lane)
@@ -101,6 +124,19 @@ function Tube.aim(lane: number)
 	if now then
 		now.lane = lane
 	end
+end
+
+-- Подсечка: третий бросает сани и проносит верёвку перед хранителем (Trip). Возвращает, началась ли.
+function Tube.trip(hit: boolean): boolean
+	local w = now
+	if not w or w.start or not Trip.can() then
+		return false
+	end
+	local off = w.x - w.sx
+	local side = if abs(off) > 2 then math.sign(off) else -Guard.side
+	Trip.begin(Snare.new(side, hit, { x = 0, z = 0 }, w.x, w.was - w.at, w.vx, w.sv - w.v, Guard.x, w.was - Guard.d), w.mine)
+	w.lane = nil
+	return true
 end
 
 -- Высота, на которой сани прошли это место.
@@ -127,10 +163,14 @@ local function bump(w: Tow, s: Sim.State, item: Track.Item, x: number)
 		return
 	end
 	local side = if x > w.x then -1 else 1
-	w.vh, w.vx, w.v = 24, w.vx * 0.3 + 34 * side, w.v * 0.72
-	w.goal += 2 * pi * side
-	w.want.reel = 1
-	w.load = nil -- толчок дошёл и до груза на верёвке
+	if w.snared then
+		w.vh = 14 -- разгон держит верёвка: ящик разлетелся, а он только подскочил
+	else
+		w.vh, w.vx, w.v = 24, w.vx * 0.3 + 34 * side, w.v * 0.72
+		w.goal += 2 * pi * side
+		w.want.reel = 1
+		w.load = nil -- толчок дошёл и до груза на верёвке
+	end
 	local at = Path.frame(item.d, x, 0)
 	TrackView.smash(item.id, at.LookVector * max(w.v, 40))
 	Fx.burst(at * CF(0, 2, 0), 14, { color = Color3.new(1, 1, 1), size = 3.2, life = 0.5, speed = 26, smoke = true })
@@ -157,6 +197,7 @@ local function touch(w: Tow, s: Sim.State, from: number)
 					end
 					if w.mine then
 						Tube.count += 1
+						Tube.charge = min(Rules.NEED * Rules.SPARE, Tube.charge + 1)
 						Sound.play("coin", 1.4 + min(0.6, (Tube.count % Rules.PUSH) * 0.06))
 						Net.Send("Tow.Coin", item.id)
 					end
@@ -237,7 +278,7 @@ local function locate(w: Tow, r: Skid.Load)
 	return look, right
 end
 -- mix: насколько она уже груз (0..1). Вход и выход плавные: на прямой складываются оба счёта.
-local function haul(w: Tow, dt: number, n: number, mix: number, sd: number, step: number, sv: number, sx: number, hook: Vector3)
+local function haul(w: Tow, dt: number, n: number, mix: number, sd: number, step: number, sv: number, sx: number, hook: Vector3, bent: boolean)
 	local was = w.hook or hook
 	local r: Skid.Load = w.load or { x = 0, z = 0, vx = 0, vz = 0 }
 	if not w.load then
@@ -254,12 +295,13 @@ local function haul(w: Tow, dt: number, n: number, mix: number, sd: number, step
 		local p = was:Lerp(hook, (i - 1) / n)
 		local ax, az = Skid.pull(r, p.X, p.Z, go.X, go.Z)
 		local gap = sd - step * (1 - i / n) - at
-		local ov, ox = tow(w, gap, along, sv, Rules.GAP), steer(w, x, side, sx)
+		local ov, ox = tow(w, gap, along, sv, Rules.GAP + (3 - Rules.GAP) * w.near * (1 - mix)), steer(w, x, side, sx)
 		-- Тот, кто на ней едет, правит и здесь, но слабее верёвки. У бровки снег глубже и сам выталкивает обратно.
 		local push = if w.lane then clamp((w.lane * Balance.LANE - x) * 1.5, -12, 12) else 0
 		push -= math.sign(x) * 70 * max(0, abs(x) - EDGE + 1.5)
-		local fx = (1 - mix) * (look.X * ov + right.X * ox) + mix * (ax + right.X * push)
-		local fz = (1 - mix) * (look.Z * ov + right.Z * ox) + mix * (az + right.Z * push)
+		local slow = if bent or gap - HOOK.Z > Start.CLOSE then 0 else -Start.DRAG * max(0, along - sv) -- сани дёрнули вбок и она разогналась: вровень с ними не выезжает
+		local fx = (1 - mix) * (look.X * ov + right.X * ox) + mix * (ax + right.X * push + look.X * slow)
+		local fz = (1 - mix) * (look.Z * ov + right.Z * ox) + mix * (az + right.Z * push + look.Z * slow)
 		r.vx += fx * h
 		r.vz += fz * h
 		r.x += r.vx * h
@@ -274,11 +316,27 @@ local function haul(w: Tow, dt: number, n: number, mix: number, sd: number, step
 	locate(w, r)
 end
 
-local function links(w: Tow, sled: CFrame, tube: CFrame)
+local function links(w: Tow, sled: CFrame, tube: CFrame, snare: Snare.Snare?)
 	local a, b = sled * HOOK, tube * TIED
-	local far = (b - a).Magnitude
-	local slack = 0.35 - 0.25 * w.loose.x + 0.42 * clamp(Rules.GAP - 9 - 0.5 * w.loose.x - far, 0, 12) -- провисает, когда ватрушка близко
-	local floor = Path.frame(w.at, w.x, 0).Position.Y + 0.25
+	local far, floor = (b - a).Magnitude, Path.frame(w.at, w.x, 0).Position.Y + 0.25
+	if snare then
+		-- Длина та же, лишнее провисает. Зацепилась за лапу: ломаная через неё.
+		local via = if snare.held and not snare.slip then Path.frame(w.was - snare.pz, snare.px, 1.3).Position else nil
+		local one = if via then clamp(math.round(LINKS * (via - a).Magnitude / ((via - a).Magnitude + (b - via).Magnitude)), 1, LINKS - 1) else LINKS
+		local last = a
+		for i, link in w.rope do
+			local from, to = if via and i > one then via else a, if via and i <= one then via else b
+			local u = if i <= one then i / one else (i - one) / (LINKS - one)
+			local long = (to - from).Magnitude
+			local p = from:Lerp(to, u) - V3(0, if via then 0 else 4 * u * (1 - u) * math.sqrt(0.375 * long * max(0.05, LONG - long)), 0)
+			p = V3(p.X, max(p.Y, floor), p.Z)
+			link.Size = V3(0.35, 0.35, (p - last).Magnitude + 0.12)
+			link.CFrame = CFrame.lookAt((last + p) / 2, p)
+			last = p
+		end
+		return
+	end
+	local slack = 0.35 - 0.25 * w.loose.x + 0.42 * clamp(Rules.GAP - 8.3 - 0.5 * w.loose.x - far, 0, 12) -- провисает, когда ватрушка близко
 	local last = a
 	for i, link in w.rope do
 		local u = i / LINKS
@@ -292,10 +350,11 @@ local function links(w: Tow, sled: CFrame, tube: CFrame)
 	end
 end
 
+-- gaze: на что смотрит третий, пока ждёт.
 -- Каждый кадр, когда сани уже на месте. ride: дорога идёт, иначе сцена и ватрушка ждёт рядом с санями.
-function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: boolean)
+function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: boolean, gaze: Vector3?)
 	local w = now
-	if not w or dt <= 0 then
+	if not w or dt <= 0 and not w.start then
 		return
 	end
 	local road = Path.frame(s.d)
@@ -308,7 +367,7 @@ function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: bo
 		table.clear(w.past)
 		step = 0
 	end
-	local sv = max(0, step / dt)
+	local sv = if dt > 0 then max(0, step / dt) else 0
 	w.was, w.sx, w.sv = sd, sx, sv
 	local lift = Path.frame(sd, sx, 0):PointToObjectSpace(party.frame.Position).Y
 	local p = w.past
@@ -321,16 +380,41 @@ function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: bo
 		p[#p].y = lift
 	end
 	w.go = w.go or phase ~= "start"
+	local start = w.start
+	if start then
+		local tube, sat = Start.step(start, dt, s, party, party.frame * HOOK, w.d, w.doll, gaze, w.pull, w.mine)
+		w.model:PivotTo(tube)
+		w.hook = party.frame * HOOK
+		local from = w.at
+		w.at, w.x, w.h = start.d0 - start.tube.Z, start.tube.X, start.tube.Y
+		if start.mode == "fly" and phase == "ride" then
+			touch(w, s, from) -- монеты и ящики по дороге
+		end
+		if sat then
+			w.start, w.goal, w.turn = nil, 0, 0
+			w.loose.x = 1 -- ещё груз на верёвке, к обычной езде отпускается плавно
+			w.v, w.vx, w.vh = -start.tv.Z, start.tv.X, start.tv.Y
+			w.pitch, w.yaw, w.roll = start.turn.X, start.turn.Y, start.turn.Z
+			for i = 2 * LINKS, LINKS + 1, -1 do
+				w.rope[i]:Destroy()
+				w.rope[i] = nil
+			end
+		end
+		return
+	end
 	local ride = phase == "ride"
 	-- Хранитель догоняет или впереди обрыв: верёвка подбирается, ватрушка едет сбоку от саней, с другой от него стороны.
 	local hill = if s.race then nil else Hills.at(s.d)
 	local fly = hill ~= nil and s.d > hill.a + 0.35 * (hill.crest - hill.a) and s.d < hill.foot + 10
-	local hide = w.go and (not ride or busy or fly or Guard.lead < (if w.near > 0.5 then 70 else 58))
+	local tripped = Trip.tube() ~= nil
+	local hide = w.go and not tripped and (not ride or busy or fly or Guard.lead < (if w.near > 0.5 then 70 else 58))
 	if hide and w.near < 0.1 then
 		w.side = if sx > 9 then -1 elseif sx < -9 then 1 else -Guard.side
 	end
 	w.tight = w.side == Guard.side and Guard.lead < 70
-	w.near = clamp(w.near + (if hide then 1.5 else -1.1) * dt, 0, 1)
+	if not tripped then
+		w.near = clamp(w.near + (if hide then 1.5 else -1.1) * dt, 0, 1)
+	end
 	w.close += ((if phase == "caught" or phase == "waiting" then 1 else 0) - w.close) * (1 - exp(-dt * 3))
 	local near = w.near
 	w.near = ease(near)
@@ -342,15 +426,32 @@ function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: bo
 		w.loose.x, w.loose.v, loose = 0, 0, 0
 	end
 	local hook = party.frame * HOOK
+	local snare = if ride then Trip.tube() else nil
+	if snare then
+		w.snared = true
+		if snare.slip and not snare.spun then -- верёвка сорвалась с лапы: его закрутило
+			snare.spun = true
+			w.goal += 2 * pi * snare.side
+			w.want.reel = 1
+			Sound.play("jump", 1.5, if w.mine then 0.8 else 0.4)
+		end
+		w.at, w.x, w.v, w.vx, w.load, loose = sd - snare.z, snare.x, max(0, sv - snare.vz), snare.vx, nil, 0
+		w.loose.x, w.loose.v = 0, 0
+		w.jerk += (snare.tight - w.jerk) * (1 - exp(-dt * 14))
+	elseif w.snared then
+		w.snared, w.want.joy = false, 0.6
+		w.side = if w.x < sx then -1 else 1 -- у саней едет с того бока, где оказалась
+		w.loose.x, w.loose.v, loose = 1, 0, 1 -- дальше такой же груз на верёвке, к обычной езде отпускается плавно
+	end
 	if loose > 0 then
-		haul(w, dt, Skid.count(dt), clamp(loose, 0, 1), sd, step, sv, sx, hook)
+		haul(w, dt, Skid.count(dt), clamp(loose, 0, 1), sd, step, sv, sx, hook, bent)
 	else
 		w.load = nil
 	end
 	w.hook = hook
 	local n = math.ceil(dt * 120)
 	for i = 1, n do
-		if loose == 0 then
+		if loose == 0 and not snare then
 			swing(w, dt / n, sd - step * (1 - i / n), sv, sx, w.go and sv > 1 or w.near > 0)
 		end
 		hop(w, dt / n)
@@ -368,7 +469,10 @@ function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: bo
 	local r = w.load
 	local base = Path.frame(w.at, w.x, height(w, w.at) * (1 - loose) + w.h) -- на крутом повороте сани приподняты креном, ей это ни к чему
 	local slip, face = w.vx, math.atan2(w.x - sx, gap) * (1 - ease(w.near))
-	if r then
+	if snare then
+		local held = snare.held and not snare.slip
+		face = math.atan2(w.x - (if held then snare.px else sx), max(1.5, snare.z - (if held then snare.pz else Snare.HOOK))) * ease(snare.t / 0.5)
+	elseif r then
 		-- Смотрит туда, куда её тянет верёвка. slip: насколько едет боком к этому направлению.
 		base = base.Rotation + V3(r.x, base.Position.Y, r.z)
 		local to = base:PointToObjectSpace(hook)
@@ -389,7 +493,11 @@ function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: bo
 	base *= CF(0, 0.3 - 0.25 * loose + 2.4 * loose * abs(sin(w.roll)) + rough, 0) -- кренится через край, а не сквозь снег
 	local tube = base * A(w.pitch, w.yaw + w.turn, w.roll + 0.03 * sin(w.bob * 1.7) * clamp(w.v / 90, 0, 1))
 	w.model:PivotTo(tube)
-	links(w, party.frame, tube * A(0, -w.turn, 0))
+	local seen = Start.on
+	if seen then -- камера сцены ещё едет за ним
+		seen.c, seen.v = V3(w.x, 1.9, seen.d0 - w.at), V3(w.vx, 0, -w.v)
+	end
+	links(w, party.frame, tube * A(0, -w.turn, 0), snare)
 	-- Снег из-под края на виражах
 	w.spray -= dt
 	if w.spray <= 0 and w.h < 0.2 and abs(slip) > (if r then 13 else 22) and w.v > 30 then
@@ -412,6 +520,7 @@ function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: bo
 		to("joy", if w.want.joy > 0 then 1 else 0, 14)
 		to("reel", clamp(w.want.reel * 1.6, 0, 1), 8)
 		local scared = if phase == "caught" then 0.85 + 0.15 * sin(q.t * 9) -- замер вполоборота и дрожит
+			elseif snare then 0.7 * ease((snare.t - 0.1) / 0.2)
 			elseif ride and w.near > 0.4 and w.go and Guard.lead < 70 then 0.5 + 0.5 * clamp(sin(q.t * 1.6) * 3, -1, 1)
 			else 0
 		to("fear", scared, 7)

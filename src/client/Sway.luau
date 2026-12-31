@@ -115,6 +115,20 @@ function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: an
 		low = -Sway.float(u) * 1.25
 	elseif party.yay > 0.3 and party.yay < 1.5 then
 		p, wave = { arm = 2.7, splay = 0.3, neck = 0.2, lean = -0.12 }, 0.35 -- съехали: вожжи над головой
+	elseif party.heave then
+		-- Малинник (AskWood): звери тянут вбок, он откинулся в другую сторону и держит вожжи у груди. side: куда тянут, after: секунды после рывка.
+		local g: any = party.heave
+		local w: number, u: number? = g.side, g.after
+		if u and u < 0.16 then -- рванул
+			p = { lean = -0.42, arm = 0.85, fold = 1.25, splay = 0.3, neck = 0.1, hip = 1.35, knee = 0.95, skew = -0.55 * w, turn = 0.35 * w, twist = 0.45 * w }
+		elseif u then
+			p = { lean = 0.16, arm = 1.3, fold = 0.5, splay = 0.12, neck = 0.05, turn = -0.2 * w }
+		elseif g.pull > 0 then
+			local pump = 0.5 + 0.5 * sin(r.t * 12)
+			p = { lean = -0.22 - 0.12 * pump, arm = 1.3 - 0.2 * pump, fold = 0.45 + 0.45 * pump, splay = 0.12, hip = 1.4, knee = 1.05, skew = -0.3 * w, turn = -0.55 * w, twist = 0.12 * w, neck = 0.05 }
+		else -- заметил, куда они смотрят
+			p = { lean = 0.02, arm = 1.15, fold = 0.45, turn = -0.7 * w, neck = 0.05 }
+		end
 	elseif math.max(party.climb, party.wade or 0) > 0.05 then -- wade: сани вязнут в пуху (AskView)
 		-- В гору: лёг вперёд и погоняет вожжами в такт рывкам.
 		local k, tug = math.max(party.climb, party.wade or 0), sin(r.t * 11)
@@ -186,6 +200,9 @@ function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: an
 		slip = 1.3 * w * grab.side -- съехал по лавке к борту
 		low -= stand
 	end
+	local heave: any = party.heave
+	party.heft = (party.heft or 0) + ((if heave and not m.pose then heave.side * (if heave.after then 1.3 * clamp(1 - heave.after / 0.4, 0, 1) else heave.pull) else 0) - (party.heft or 0)) * (1 - exp(-dt * 12))
+	tilt += 0.26 * party.heft -- всем телом в другую сторону
 	-- Поймали: сцена хранителя ведёт каюра от общего места, посадка своих саней плавно уходит.
 	party.own = if m.at then (party.own or 1) * exp(-14 * dt) else 1
 	local own: number = party.own

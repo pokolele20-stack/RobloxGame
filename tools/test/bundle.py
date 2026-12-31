@@ -11,6 +11,7 @@ mods['PairTape'] = re.sub(r'Shared:WaitForChild\(("\w+")\)', r'\1', re.sub(r'^lo
 # Походка: чистый счёт позы, Vector3 и CFrame ей подставляет Cf.
 mods['Gait'] = (root/'src/client/Gait.luau').read_text()
 mods['LuckyEgg'] = (root/'src/client/LuckyEgg.luau').read_text()
+mods['Snare'] = (root/'src/client/Snare.luau').read_text()
 mods['Skid'] = (root/'src/client/Skid.luau').read_text()
 mods['SwapAct'] = (root/'src/client/SwapAct.luau').read_text()
 mods['SwapMoves'] = (root/'src/client/SwapMoves.luau').read_text()

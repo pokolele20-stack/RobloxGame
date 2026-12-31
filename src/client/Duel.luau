@@ -78,6 +78,10 @@ local function press(ride: boolean)
 		set("load")
 		Net.Request("Duel.Cancel")
 		task.delay(0.6, look, player) -- отзывал уже не раз: звать снова можно не сразу
+	elseif state == "ask" and ride and Hud.friend_ and DuelHud.world() > DuelHud.most(true) then
+		-- До этого мира он доезжал, а «Скорости» после перерождения ещё не хватает: пусть выберет из тех, куда сани поедут.
+		close();
+		(Hud.friend_ :: any)(player)
 	elseif state == "ask" then
 		set("wait")
 		local r = Net.Request("Duel.Ask", player.UserId, DuelHud.world(), ride)
@@ -227,7 +231,7 @@ function Duel.init()
 		end)
 		if ok and can then
 			Hud.invite = function()
-				Net.Send("Together.Open")
+				Net.Send("Together.Open", DuelHud.world(true))
 				pcall(function()
 					SocialService:PromptGameInvite(Env.player, options)
 				end)

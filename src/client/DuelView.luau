@@ -221,6 +221,8 @@ function DV.begin(new: Info)
 		if dropped >= my then
 			DV.stop()
 		elseif my == try then
+			RunView.clear() -- сервер уже свободен, а на экране ещё конец прошлого заезда
+			RunView.active = true
 			build(new)
 			Net.Send("Duel.Ready")
 		end
@@ -265,7 +267,7 @@ function DV.leave()
 	dropped = try
 	if phase ~= "off" then
 		Hud.fade(function()
-			if dropped == try then
+			if dropped == try and DV.active then
 				DV.stop()
 			end
 		end)

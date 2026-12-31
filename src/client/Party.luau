@@ -413,7 +413,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	local n = math.max(1, math.ceil(dt * 120))
 	for _ = 1, n do
 		local h = dt / n
-		self.tiltV += ((vx / 52 * (1 - 0.4 * self.turning.x) + self.weigh - self.tilt) * 340 - self.tiltV * 17) * h
+		self.tiltV += ((vx / 52 * (1 - 0.4 * self.turning.x) * (1 - 0.5 * (self.calm or 0)) + self.weigh - self.tilt) * 340 - self.tiltV * 17) * h
 		self.tilt += self.tiltV * h
 		self.noseV += (-self.nose * 110 - self.noseV * 9) * h
 		self.nose += self.noseV * h
@@ -552,10 +552,25 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		end
 		local side = p.side
 		if spots then
-			side += (spots[i] - side) * (1 - math.exp(-dt * 16))
+			side += (spots[i] + (p.pull or 0) - side) * (1 - math.exp(-dt * 16)) -- pull: в сцене зверя тянет вбок
+		end
+		-- brim: на таком расстоянии от середины дороги (mid) стоят кусты. Крайний упирается в них боком и дальше не идёт, напарник держит от него своё место.
+		p.stuck = 0
+		if self.brim then
+			local base = p.x + p.gate + p.lane * math.cos(p.lean) + side - (p.mid or 0)
+			local way = if base > 0 then 1 else -1
+			local outer = p
+			for _, q in self.pets do
+				if q.row == p.row and q.lane * way > outer.lane * way then
+					outer = q
+				end
+			end
+			local limit = self.brim - outer.body.half - (outer.lane - p.lane) * way
+			p.stuck = math.max(0, base * way - limit)
+			side -= way * p.stuck
 		end
 		-- Куда повёрнут: по тому, как зверь на деле смещается вбок. Разворачивается не рывком, а пара поворачивает строем, как одно целое: иначе хвост одного проходит сквозь другого.
-		local lean = -math.atan((vx + (side - p.side) / math.max(dt, 0.001)) / math.max(v, 60))
+		local lean = -math.atan((vx + (side - p.side) / math.max(dt, 0.001)) / math.max(v, 60 + 70 * (self.calm or 0))) -- calm: в малиннике сани ползут, и тот же увод вбок развернул бы упряжку рывком
 		p.lean += (lean - p.lean) * (1 - math.exp(-dt * 12))
 		p.side = side
 		p.fore = p.lane * math.sin(p.lean)
@@ -600,7 +615,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		end
 		anim.crouch = self.cower * 0.7
 		-- У края дороги лапы встают на бордюр. Повёрнутый зверь достаёт до него и длиной.
-		local turn = self.cower * (if p.lane > 0 then 2.5 else -2.5) + p.lean
+		local turn = self.cower * (if p.lane > 0 then 2.5 else -2.5) + p.lean + (p.veer or 0)
 		anim.face = turn
 		anim.road = if math.abs(px) + p.body.half + p.rig.size.Z * 0.5 * math.abs(math.sin(turn)) > Balance.TRACK_HALF - 1 + over then px else nil
 		if jolt then

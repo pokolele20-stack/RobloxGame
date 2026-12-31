@@ -1,6 +1,6 @@
 -- Дорога с вопросом: сколько времени, монет и отрыва даёт каждый исход, сходится ли повтор ленты и не выгодно ли скрыть ответ сервера.
 local Track, Sim, Balance, Fork, Ask, Tape = require("Track"), require("Sim"), require("Balance"), require("Fork"), require("Ask"), require("Tape")
-Fork.ASK = true
+Fork.ASK, Fork.WORLDS = true, { true, true, true, true, true, true, true, true } -- лес готов, но для игроков выключен: здесь проверяются все
 local bad = 0
 local function check(ok, what) if not ok then bad += 1 if bad < 20 then print("ПЛОХО", what) end end end
 local all, per = {}, {}
@@ -19,24 +19,27 @@ local function new(seed, f, lead, lane)
 	s.d, s.v, s.lane, s.x, s.lead, s.giantNext, s.zone = f.from - 20, pace, lane, lane * 18, lead, 0, f.zone
 	return s
 end
--- what: исход, nil: ответ не пришёл. hop: жмёт прыжок. rec: лента.
+-- what: исход, nil: ответ не пришёл. hop: жмёт прыжок, в лесу оттаскивает зверей, hop == "wrong": жмёт к ягодам. rec: лента.
 local function ride(seed, f, what, hop, lead, fps, rec)
 	local s = new(seed, f, lead, f.ask)
 	local out = { hoard = 0, low = 1e9, events = {} }
-	local told, wait = false, 0
+	local told, wait, felt = false, 0, 0
 	while s.d < f.to do
 		local input = { steer = 0, jump = false, nitro = false }
 		if s.ask and not told then
 			wait += 1 / fps
 			if what and wait > 0.25 then input.help, told = Ask.MARK + what, true end
 		end
-		if hop and s.ask and s.ask.what == Ask.WOE and s.d > s.ask.out + 6 and s.d < s.ask.bed and not s.air then input.jump = true end
+		if f.zone == 2 and s.ask and s.ask.pull then
+			felt += 1 / fps
+			if hop and felt > 0.4 then input.steer, felt = (if hop == "wrong" then 1 else -1) * s.ask.pull, 0 end
+		elseif hop and s.ask and s.ask.what == Ask.WOE and s.d > s.ask.out + 6 and s.d < s.ask.bed and not s.air then input.jump = true end
 		local dt = 1 / fps
 		if rec then dt, input = Tape.write(rec, dt, dt, input) end
 		Tape.ride(s, dt, input, function(_, ev)
 			for _, e in ev do
 				out.events[e.kind] = (out.events[e.kind] or 0) + 1
-				if e.kind == "hoard" then out.hoard += e.value elseif e.kind == "ask_end" then out.lead, out.was = s.lead, out.was or 0 end if e.kind == "ask" then out.was = s.lead end
+				if e.kind == "caught" then print("пойман", s.d) end if e.kind == "hoard" then out.hoard += e.value elseif e.kind == "ask_end" then out.lead, out.was = s.lead, out.was or 0 end if e.kind == "ask" then out.was = s.lead end
 				check(e.kind ~= "caught" and e.kind ~= "crash", `{e.kind} на дороге с вопросом {f.zone}`)
 			end
 		end)
@@ -48,10 +51,10 @@ end
 local function lucky(s) local n = 0 for _, id in s.eggs do if Ask.lucky(id) then n += 1 end end return n end
 local sum = {}
 for i, one in all do
-	if i % 9 ~= 1 then continue end
+	if i % 9 ~= 1 and one[2].zone ~= 2 then continue end
 	local seed, f = one[1], one[2]
 	local plain = ride(seed, f, Ask.EGG, false, 90, 60).t
-	for _, case in { { "гора", 1 }, { "яйцо", 2 }, { "неприятность", 3 }, { "неприятность, прыжки", 3, true }, { "ответа нет" } } do
+	for _, case in if f.zone == 2 then { { "лес: гора", 1 }, { "лес: яйцо", 2 }, { "лес: ничего не жал", 3 }, { "лес: оттаскивал", 3, true }, { "лес: жал не туда", 3, "wrong" }, { "лес: ответа нет" } } else { { "гора", 1 }, { "яйцо", 2 }, { "неприятность", 3 }, { "неприятность, прыжки", 3, true }, { "ответа нет" } } do
 		local name, what, hop = case[1], case[2], case[3]
 		local r, r2 = ride(seed, f, what, hop, 90, 60), ride(seed, f, what, hop, 90, 30)
 		check(math.abs(r.t - r2.t) < 0.2, `30 и 60 к/с {name} {r.t} {r2.t}`)

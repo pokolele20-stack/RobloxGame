@@ -390,7 +390,7 @@ Runs.take = take
 function Runs.lane(sim: Sim.State): Run
 	return {
 		seed = sim.seed, started = 0, stats = sim.stats, intro = false, event = 0, freeUsed = true, revives = 0, window = 0, asked = false, called = {},
-		sim = sim, gift = false, next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = {}, mark = 1, dug = {}, help = table.create(Ask.MARK + 3, 0), aid = 0, swap = 0, away = nil, good = 0, own = zero(0), base = zero(0), road = nil, loan = nil,
+		sim = sim, gift = false, next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = {}, mark = 1, dug = {}, help = table.create(Sim.TRIP, 0), aid = 0, swap = 0, away = nil, good = 0, own = zero(0), base = zero(0), road = nil, loan = nil,
 	}
 end
 
@@ -538,7 +538,7 @@ local function settle(player: Player, run: Run): Net.Result
 	if s.caught then
 		Fallen.add(player.DisplayName, player.UserId, distance, s.x)
 	end
-	local _, earned = Currency.Earn(player, "Coins", (Balance.distanceCoins(distance, s.from) + s.coins * (1 + run.stats.coins) + digs(player, run)) * sky.coins / P.weather().coins, "run")
+	local _, earned = Currency.Earn(player, "Coins", (Sim.road(s, distance) + s.coins * (1 + run.stats.coins) + digs(player, run)) * sky.coins / P.weather().coins, "run")
 	count(run)
 	local own = run.own
 	local far = math.min(distance, math.floor(own.far)) -- рекорд: докуда рулил сам
@@ -601,7 +601,7 @@ local function start(player: Player, home: number?, pal: Player?): Net.Result
 		seed = seed, started = math.max(Runs.now(), rest[player] or 0), stats = stats, intro = intro,
 		event = if event > os.time() then event else 0, freeUsed = false, revives = 0, window = P.window(), asked = false, called = {},
 		sim = Sim.new(seed, stats, intro, done, home, open, calm, learn), gift = not (data.Settings.l_mush or data.Settings.gift),
-		next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = marks, mark = 1, dug = {}, help = table.create(Ask.MARK + 3, 0), aid = 0,
+		next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = marks, mark = 1, dug = {}, help = table.create(Sim.TRIP, 0), aid = 0,
 		swap = 0, away = nil, good = 0, own = zero(Balance.startAt(home :: number)), base = zero(0), road = nil, loan = nil,
 	}
 	if pal and not intro then

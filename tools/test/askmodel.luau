@@ -3,10 +3,13 @@
 -- RUNS заездов на каждого, FROM первое зерно, MODE и WHO: только эта привычка и этот игрок. Строка СЧЁТ складывается с другими запусками.
 local Track, Sim, Balance, Fork, Ask, Zones, Strike, Pilot = require("Track"), require("Sim"), require("Balance"), require("Fork"), require("Ask"), require("Zones"), require("Strike"), require("Pilot")
 Fork.ASK = MODE ~= "old"
+-- WORLD: в каком мире едут, вопрос стоит только в нём. Слабый только что открыл этот мир, сильный скоро откроет следующий.
+local W = WORLD or 1
+Fork.WORLDS = { W == 1, W == 2 }
 if TUNE then TUNE(Fork, Ask) end
 local PEOPLE = {
-	weak = { speed = 700, skill = 0.6, hop = 0.3, sled = "sled_start", up = {} },
-	strong = { speed = 4e5, skill = 0.93, hop = 0.95, sled = "sled_crystal", up = { runners = 7, magnet = 3, nitro = 3 } },
+	weak = { speed = ({ 700, 14000 })[W], skill = 0.6, hop = 0.3, sled = "sled_start", up = {} },
+	strong = { speed = ({ 9000, 4e5 })[W], skill = 0.93, hop = 0.95, sled = "sled_crystal", up = { runners = 7, magnet = 3, nitro = 3 } },
 }
 local p = PEOPLE[WHO]
 local stats = Balance.runStats(p.speed, p.up, Balance.sleds[p.sled])
@@ -55,7 +58,11 @@ for i = 1, RUNS do
 			if what == 1 then out.heap += 1 elseif what == 3 then out.woe += 1 end
 			s.pilotHop = math.random() < p.hop
 		end
-		if s.ask and s.ask.what == 3 and s.pilotHop and s.d > s.ask.out + 6 and s.d < s.ask.bed then jump = true end
+		if s.ask and s.ask.pull then -- малинник: оттаскивает через треть секунды
+			s.pilotFelt = (s.pilotFelt or 0) + 1 / 30
+			target = s.lane * 18
+			if s.pilotFelt > 0.35 and s.pilotHop then target, s.pilotFelt = (s.lane - s.ask.pull) * 18, 0 end
+		elseif s.ask and s.ask.zone == 1 and s.ask.what == 3 and s.pilotHop and s.d > s.ask.out + 6 and s.d < s.ask.bed then jump = true end
 		for _, e in Sim.step(s, 1 / 30, { steer = Sim.toward(s, target), jump = jump, duck = duck, nitro = s.energy >= 1 and s.lead < 90, help = help }) do
 			if e.kind == "crash" then out.crash += 1 end
 			if e.kind == "bed" and SPILL then s.coins *= 1 - SPILL end -- проба: в неприятности из саней высыпается доля собранного

@@ -875,6 +875,7 @@ export type State = { lag: number?, due: number?,
 	F: Field, list: { Decor.Thing }, pets: { Pet }, r: (number?) -> number, t: number,
 	meetAt: number, meet: { x: number, z: number, till: number, slots: { [Pet]: boolean } }?,
 	went: { [string]: number }, born: number, -- вещь -> когда к ней в последний раз шли
+	show: Decor.Thing?, -- новая вещь, к которой жильцов не нашлось: гость идёт к ней первой
 	fresh: Decor.Thing?, eager: Pet?, stat: { [string]: number }, crowded: { [string]: boolean },
 }
 local function touch(b1: Body, x1: number, z1: number, w1: number, b2: Body, x2: number, z2: number, w2: number, room: number): boolean
@@ -2399,6 +2400,15 @@ function Walk.step(S: State, till: number): boolean
 		else
 			table.insert(a.acts, { act = "gone", a = tick(S.t + 0.2), b = tick(S.t + 60), cx = -1, cz = -1, x = 0, z = 110, since = S.t })
 			a.away, a.next = true, math.huge
+			return true
+		end
+	end
+	local show = S.show
+	if home and home.seen == 0 and show and table.find(S.list, show) then -- гостя позвали к новой вещи: сперва только к ней
+		S.fresh, S.eager = show, a
+		local went = decide(S, a)
+		S.fresh, S.eager = nil, nil
+		if went then
 			return true
 		end
 	end

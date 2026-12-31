@@ -18,6 +18,7 @@ local Inventory = require(LF.Inventory)
 local P = require(script.Parent.Profile)
 local Push = require(script.Parent.Push)
 local Pairs = require(script.Parent.Pairs)
+local Tows = require(script.Parent.Tows)
 local Duels = require(script.Parent.Duels)
 local Pets = require(script.Parent.Pets)
 local Places = require(script.Parent.Places)
@@ -239,6 +240,7 @@ function Post.Init()
 		end
 		Post.rode(driver, guest, far, secs)
 	end
+	Tows.rode = Post.rode -- третий на ватрушке тоже ехал с каюром
 	Net.Handle("Post.Take", {
 		rate = { burst = 3, perSecond = 0.5 },
 		args = {},
