@@ -601,7 +601,7 @@ function Cera.climb(one: any, t: number): (Stance.Spec, any)
 end
 
 -- Сход: правая нога через шею, сел боком, съехал по пластинам плеча, приземлился на обе; зверь оглядывается на него.
-Cera.leave = { long = 1.3, off = 0.45, feet = 0.72, pose = function(one: any, t: number): (string?, number)
+Cera.leave = { long = 1.2, off = 0.45, feet = 0.72, pose = function(one: any, t: number): (string?, number)
 	local own = one.body.own
 	own.side = one.side
 	own.glance = -0.75 * one.side * ease((t - 0.45) / 0.4)
