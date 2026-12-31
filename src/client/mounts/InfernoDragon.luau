@@ -18,8 +18,8 @@ local TAU = pi * 2
 local Dragon: any = {
 	height = 12, run = 36, nose = 13.5, zoom = 21, bounce = 14, start = 0, turn = 0.8, spring = 1.15, room = 13, off = 9.6, bye = true, fidget = true, print = 1.1, settle = 0.26, tread = 0.26, toe = 1.1, touch = 0.05,
 	glide = { fall = 12, flap = 36, over = 14 }, -- как быстро спускается, как сильно толкает второй взмах, выше чего от места толчка не поднимется
-	hinge = V3(0, 6.5, 1.8), rake = 0.64, seat = V3(0, 12.2, 0.35), grip = { V3(0.88, 14.9, -1.23), V3(0.88, 14.24, -0.81) }, reins = true, upright = true, wide = 3, hang = V3(1.75, -1.1, -0.75), bow = 0.75,
-	pad = { { 0.45, 13.14, -0.92, 1 }, { 0.75, 13.20, -0.87, 1 }, { 0.45, 12.99, -0.59, 1 }, { 0.75, 12.96, -0.62, 1 }, { 0.45, 12.80, -0.29, 1 }, { 0.75, 12.77, -0.32, 1 }, { 0.45, 12.59, -0.02, 1 }, { 0.75, 12.56, -0.04, 1 }, { 0.45, 12.40, 0.28, 1 }, { 0.75, 12.42, 0.30, 1 }, { 0.45, 12.25, 0.60, 1 }, { 0.75, 12.10, 0.49, 1 }, { 0.45, 11.78, 0.69, 1 }, { 0.75, 11.78, 0.69, 1 }, { 0.45, 11.24, 0.71, 1 }, { 0.75, 11.21, 0.69, 1 }, { 0.45, 10.89, 0.89, 1 }, { 0.75, 10.86, 0.87, 1 }, { -0.45, 13.14, -0.92, 1 }, { -0.75, 13.20, -0.87, 1 }, { -0.45, 12.99, -0.59, 1 }, { -0.75, 12.96, -0.62, 1 }, { -0.45, 12.80, -0.29, 1 }, { -0.75, 12.77, -0.32, 1 }, { -0.45, 12.59, -0.02, 1 }, { -0.75, 12.56, -0.04, 1 }, { -0.45, 12.40, 0.28, 1 }, { -0.75, 12.42, 0.30, 1 }, { -0.45, 12.25, 0.60, 1 }, { -0.75, 12.10, 0.49, 1 }, { -0.45, 11.78, 0.69, 1 }, { -0.75, 11.78, 0.69, 1 }, { -0.45, 11.24, 0.71, 1 }, { -0.75, 11.21, 0.69, 1 }, { -0.45, 10.89, 0.89, 1 }, { -0.75, 10.86, 0.87, 1 } },
+	hinge = V3(0, 6.5, 1.8), rake = 0.64, seat = V3(0, 11.6, 1.32), grip = { V3(0.8, 12.4, 0.05), V3(0.8, 12.32, 0.22) }, upright = true, wide = 3, hang = V3(1.75, -1.1, -0.75), bow = 0.35,
+	pad = { { 0.45, 11.25, 1, 1 }, { -0.45, 11.25, 1, 1 }, { 0.45, 10.7, 1.35, 1 }, { -0.45, 10.7, 1.35, 1 }, { 0.45, 12.39, 0.00, 1 }, { 0.75, 12.33, 0.00, 1 }, { -0.45, 12.39, 0.00, 1 }, { -0.75, 12.33, 0.00, 1 }, { 0.45, 12.30, 0.30, 1 }, { 0.75, 12.32, 0.30, 1 }, { -0.45, 12.30, 0.30, 1 }, { -0.75, 12.32, 0.30, 1 }, { 0.45, 11.65, 0.60, 1 }, { 0.75, 11.66, 0.60, 1 }, { -0.45, 11.65, 0.60, 1 }, { -0.75, 11.66, 0.60, 1 }, { 0.45, 10.57, 0.90, 1 }, { 0.75, 10.51, 0.90, 1 }, { -0.45, 10.57, 0.90, 1 }, { -0.75, 10.51, 0.90, 1 }, { 0.45, 10.10, 1.20, 1 }, { 0.75, 9.96, 1.20, 1 }, { -0.45, 10.10, 1.20, 1 }, { -0.75, 9.96, 1.20, 1 }, { 0.45, 9.78, 1.50, 1 }, { 0.75, 9.61, 1.50, 1 }, { -0.45, 9.78, 1.50, 1 }, { -0.75, 9.61, 1.50, 1 }, { 0.45, 9.33, 1.80, 1 }, { 0.75, 9.17, 1.80, 1 }, { -0.45, 9.33, 1.80, 1 }, { -0.75, 9.17, 1.80, 1 }, { 0.45, 8.70, 2.10, 1 }, { 0.75, 8.42, 2.10, 1 }, { -0.45, 8.70, 2.10, 1 }, { -0.75, 8.42, 2.10, 1 } },
 	push = 2.4,
 	legs = { LegBL = { tip = 6.05, heel = 1.25 }, LegBR = { tip = 6.05, heel = 1.25 } },
 	gaits = {
@@ -35,8 +35,8 @@ local P = Dragon.poses
 -- Крылья. Поза говорит, куда смотрят плечо, предплечье и два края перепонки (в осях зверя, левое крыло); повороты костей считает finish.
 ---------------------------------------------------------------------------
 type Wing = { Vector3 }
-local FOLD: Wing = { V3(-1.6, 0.8, 4.5), V3(-1.1, 6.8, -1.8), V3(-0.3, 0.84, 0.5), V3(0.003, -0.616, 0.788) } -- кисть за спиной седока: сбоку его видно
-local LOW: Wing = { V3(-1.9, 0.4, 4.5), V3(-1.7, 6.2, -2.4), V3(-0.38, 0.66, 0.65), V3(0.02, -0.66, 0.75) } -- на бегу: откинуты назад
+local FOLD: Wing = { V3(-1.2, 1.5, 4.5), V3(-0.6, 5.9, 2.6), V3(-0.05, 0.62, 0.8), V3(0, -0.8, 0.6) } -- прижаты вдоль спины, ребром к камере: сзади видно дорогу
+local LOW: Wing = { V3(-1.4, 1.6, 4.5), V3(-0.9, 5.8, 3), V3(-0.08, 0.5, 0.86), V3(0, -0.72, 0.7) } -- на бегу: вытянуты назад
 local MID: Wing = { V3(-4.5, 0.8, 1.5), V3(-6.2, 1.2, -4), V3(-0.97, 0.1, 0.15), V3(-0.1, -0.05, 1) }
 local UP: Wing = { V3(-3.5, 3.5, 1), V3(-4.5, 5.5, -3), V3(-0.6, 0.8, 0.1), V3(-0.45, 0, 0.9) }
 local DOWN: Wing = { V3(-4.6, -1.2, 1), V3(-6.5, -2.5, -3), V3(-0.8, -0.6, 0), V3(-0.1, -0.3, 0.95) }
@@ -134,8 +134,12 @@ function P.idle(o: Kit.Pose, _: number, i: Kit.Info)
 	o.nose, o.look, o.tilt = -0.06 + 0.07 * sin(t * 0.63 + 1), glance, 0.12 * sin(t * 0.71) - 0.08 * glance
 	o.jaw = 0.04 + 0.12 * max(0, sin(t * 0.9)) ^ 6
 	local shrug = max(0, sin(t * 0.61)) ^ 10 -- приподнял крылья и сложил снова
-	wings(o, mix(FOLD, MID, 0.05 + 0.02 * breath + 0.2 * shrug))
-	tail(o, 0.16, 0.45, 0.2, t * 0.9)
+	wings(o, mix(FOLD, MID, 0.03 + 0.02 * breath + 0.2 * shrug))
+	tail(o, 0.16, 0.45, 0.24, t * 0.9)
+end
+local function jolt(p: number): number -- отдача от каждого удара стопы, две за круг: качнуло и успокоилось
+	local q = p * 2 % 1
+	return exp(-3.4 * q) * sin(TAU * 1.5 * q)
 end
 -- Шаг: вразвалку, вес переходит с ноги на ногу, голова кивает вперёд на каждый шаг.
 function P.walk(o: Kit.Pose, p: number, i: Kit.Info)
@@ -146,9 +150,9 @@ function P.walk(o: Kit.Pose, p: number, i: Kit.Info)
 	o.look, o.tilt = -0.07 * wave(p, 0.1), -0.05 * wave(p, 0.32)
 	o.BL, o.BR = V3(-0.3, 0, 0), V3(-0.3, 0, 0)
 	o.jaw = 0.05
-	wing(o, -1, mix(FOLD, MID, 0.08 + 0.04 * wave(p, 0.3)))
-	wing(o, 1, mix(FOLD, MID, 0.08 - 0.04 * wave(p, 0.3)))
-	tail(o, 0.14, 0.7, 0.16, TAU * p)
+	wing(o, -1, mix(FOLD, MID, 0.07 + 0.05 * wave(p, 0.3) + 0.05 * jolt(p)))
+	wing(o, 1, mix(FOLD, MID, 0.07 - 0.05 * wave(p, 0.3) + 0.05 * jolt(p)))
+	tail(o, 0.14, 0.7, 0.24, TAU * p)
 	local _ = i
 end
 -- Бег: спина ложится, ноги мечут длинные шаги, крылья полуоткрыты и подгребают вниз на каждом толчке.
@@ -162,10 +166,14 @@ function P.stride(o: Kit.Pose, p: number, i: Kit.Info)
 	o.tilt = -0.04 * wave(p, 0.24)
 	o.BL, o.BR = V3(-0.7, 0, -0.6), V3(-0.7, 0, -0.6)
 	o.jaw = 0.1 + 0.05 * wave(p, 0.4, 2)
-	-- Гребок вниз приходится на толчок, наверх крылья идут сложенными.
-	local v = wave(p, 0.1)
-	wings(o, mix(LOW, beat(0.1 + 0.8 * v), 0.08 + on * (0.26 + 0.14 * wave(p, 0.42))))
-	tail(o, 0.1 + 0.06 * wave(p, 0.5, 2), 0.9, 0.08, TAU * p)
+	-- Крылья прижаты: вздрагивают на каждый удар, на разгоне расправляются и гребут, на ровном ходу ложатся назад.
+	local dash, hit = clamp(i.accel / 38, 0, 1), jolt(p)
+	local w = mix(LOW, beat(0.15 + 0.6 * hit), 0.05 + 0.06 * on + 0.34 * dash + 0.11 * hit + 0.04 * wave(p, 0.42, 2))
+	local flick = V3(0, 0.16 * hit, 0) -- кисть подбрасывает
+	w[3], w[2] = w[3] + flick, w[2] + V3(-0.5, 0.9, 0) * hit
+	wings(o, w)
+	-- Хвост ведёт волну от корня к вееру и бьёт в такт ногам.
+	tail(o, 0.1 + 0.1 * wave(p, 0.5, 2), 0.9, 0.27, TAU * p)
 end
 
 -- Прыжок: взмах, лёг на крылья, у земли привстал, тормозит крыльями и выносит ноги. own.flap: сколько секунд от взмаха.
@@ -233,50 +241,52 @@ end
 ---------------------------------------------------------------------------
 -- Трюк: огонь в небо
 ---------------------------------------------------------------------------
-local LONG = 6.4
-local FIRE, OUT = 1.6, 3.6 -- пламя пошло, пламя кончилось
+local LONG = 4.8
+local FIRE, PEAK, OUT, SNAP = 1.05, 1.85, 2.95, 4.05 -- пламя пошло, самое сильное, кончилось, щёлкнул пастью
 function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local t = (i.own.trick or 0) * LONG
 	P.idle(o, p, i)
-	local breath = hill(t, 0.15, 1.15, 1.3, FIRE) -- тянет воздух, голова уходит к груди
-	local cough = hill(t, 0.5, 0.58, 0.6, 0.75) + hill(t, 0.82, 0.9, 0.92, 1.06) -- в горле щёлкает искра
-	local fire = hill(t, FIRE - 0.14, FIRE + 0.1, OUT - 0.1, OUT + 0.35)
-	local kick = hill(t, FIRE - 0.05, FIRE + 0.06, FIRE + 0.1, FIRE + 0.5)
-	local shake = hill(t, 4.0, 4.15, 4.6, 4.9)
-	local calm = 1 - hill(t, 0, 0.35, 4.9, 5.5)
-	local roar = fire * (sin(t * 31) * 0.5 + sin(t * 23)) -- дрожит от напора
+	local breath = hill(t, 0.05, 0.72, 0.86, FIRE) -- тянет воздух, голова уходит к груди
+	local cough = hill(t, 0.28, 0.35, 0.37, 0.5) + hill(t, 0.55, 0.62, 0.64, 0.78) -- в горле щёлкает искра
+	local fire = hill(t, FIRE - 0.12, FIRE + 0.1, OUT - 0.1, OUT + 0.3)
+	local kick = hill(t, FIRE - 0.05, FIRE + 0.06, FIRE + 0.1, FIRE + 0.45)
+	local surge = hill(t, PEAK - 0.22, PEAK, PEAK + 0.3, PEAK + 0.7) -- сильнее всего: отдача вжимает голову в плечи
+	local shake = hill(t, OUT + 0.25, OUT + 0.36, OUT + 0.62, OUT + 0.85)
+	local gape, snap = hill(t, SNAP - 0.34, SNAP - 0.12, SNAP - 0.09, SNAP), hill(t, SNAP - 0.06, SNAP, SNAP + 0.03, SNAP + 0.3)
+	local calm = 1 - hill(t, 0, 0.3, LONG - 0.75, LONG - 0.2)
+	local roar = fire * (sin(t * 31) * 0.5 + sin(t * 23)) * (1 + 0.8 * surge) -- дрожит от напора
 	o.x, o.look, o.tilt = o.x * calm, o.look * calm, o.tilt * calm
-	o.y += -0.9 * breath - 1.5 * fire - 0.5 * kick
-	o.z = 0.6 * breath + 0.5 * kick
-	o.pitch += -0.16 * breath + 0.13 * fire + 0.008 * roar
+	o.y += -0.9 * breath - 1.5 * fire - 0.5 * kick - 0.5 * surge
+	o.z = 0.6 * breath + 0.5 * kick + 0.5 * surge
+	o.pitch += -0.16 * breath + 0.13 * fire + 0.05 * surge + 0.008 * roar
 	o.swell += 0.55 * breath - 0.1 * fire
-	o.neck += -0.3 * breath - 0.12 * cough + 0.34 * fire
-	o.nose += -0.82 * breath + 0.12 * cough + 0.98 * fire + 0.012 * roar
-	o.look += 0.42 * fire * sin((t - FIRE) * 2.5) + 0.38 * shake * sin(t * 21)
+	o.neck += -0.3 * breath - 0.12 * cough + 0.34 * fire - 0.3 * surge - 0.1 * snap
+	o.nose += -0.82 * breath + 0.12 * cough + 0.98 * fire + 0.24 * surge + 0.012 * roar + 0.22 * gape - 0.16 * snap
+	o.look += 0.34 * fire * sin((t - FIRE) * 2.5) * (1 - 0.5 * surge) + 0.38 * shake * sin(t * 21)
 	o.tilt += 0.22 * shake * sin(t * 21 + 0.8)
-	o.jaw = 0.04 + 0.18 * cough + 0.78 * fire + 0.03 * roar + 0.16 * hill(t, 3.8, 4, 4.4, 5)
+	o.jaw = 0.04 + 0.18 * cough + 0.78 * fire + 0.12 * surge + 0.03 * roar + 0.5 * gape
 	o.BL, o.BR = V3(0.9, 0, -0.5) * max(breath, fire), V3(0.9, 0, -0.5) * max(breath, fire)
-	-- Крылья открываются, пока вдыхает, с огнём бьют вниз и упираются в воздух.
-	-- Потом стоят низко и остужают воздух, пока седок радуется: сложенное ближнее крыло закрывало его от камеры.
+	-- Крылья открываются, пока вдыхает, с огнём бьют вниз и упираются в воздух, потом встряхнулись и сложились.
 	local w = mix(FOLD, beat(0.5), 0.75 * breath)
-	local wide = max(fire, hill(t, FIRE, OUT, 5.4, 6.25))
-	wings(o, mix(w, beat(keys({ { FIRE - 0.14, 0.6 }, { FIRE + 0.12, -0.55 }, { FIRE + 0.5, 0.05 }, { OUT, 0.15 }, { OUT + 0.45, -0.3 }, { 4.6, 0.02 }, { 5.05, -0.26 }, { 5.5, -0.02 }, { 6.2, 0.1 } }, t) + 0.05 * roar), wide))
-	tail(o, 0.16 + 0.14 * breath + 0.12 * fire, 0.45 + 0.2 * fire, 0.2 * calm + 0.1 * fire, i.t * (1.1 + 2 * fire))
+	local wide = max(fire, hill(t, FIRE, OUT, OUT + 0.75, LONG - 0.15))
+	wings(o, mix(w, beat(keys({ { FIRE - 0.12, 0.6 }, { FIRE + 0.12, -0.55 }, { FIRE + 0.5, 0.05 }, { PEAK, -0.3 }, { OUT, 0.15 }, { OUT + 0.35, -0.35 }, { OUT + 0.75, 0.1 }, { LONG, 0.2 } }, t) + 0.05 * roar), wide))
+	tail(o, 0.16 + 0.14 * breath + 0.12 * fire, 0.45 + 0.2 * fire, 0.24 * calm + 0.1 * fire + 0.12 * shake, i.t * (0.9 + 2 * fire))
 end
 Dragon.trick = { long = LONG, sound = (FIRE - 0.03) / LONG, event = "roar" }
 
-local HOT: Make.Burst = { color = Color3.fromHex("FFE15A"), color2 = Color3.fromHex("FFA01C"), size = 0.9, life = 0.4, speed = 62, spread = 4, smoke = true, glow = 0.25, gravity = -8 }
-local FLAME: Make.Burst = { color = Color3.fromHex("FFB01E"), color2 = Color3.fromHex("F2380C"), size = 1.7, life = 0.6, speed = 54, spread = 10, smoke = true, glow = 0.15, gravity = -12 }
-local SOOT: Make.Burst = { color = Color3.fromHex("DD3A12"), color2 = Color3.fromHex("6A4650"), size = 2.6, life = 0.95, speed = 44, spread = 14, smoke = true, glow = 0.1, gravity = -10 }
-local EMBER: Make.Burst = { color = Color3.fromHex("FFE27A"), color2 = Color3.fromHex("FF6A1A"), size = 0.55, life = 1.3, speed = 46, spread = 26, glow = 1, gravity = 26, drag = 1.2 }
+local FLAME: Make.Burst = { color = Color3.fromHex("FFB01E"), color2 = Color3.fromHex("F2380C"), size = 1.6, life = 0.5, speed = 50, spread = 9, smoke = true, glow = 0.3, gravity = -10 }
+local EMBER: Make.Burst = { color = Color3.fromHex("FFE27A"), color2 = Color3.fromHex("FF6A1A"), size = 0.6, life = 1.5, speed = 17, spread = 75, glow = 1, gravity = 34, drag = 0.6 }
 local STEAM: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("E8F2FF"), size = 1.8, life = 1.1, speed = 7, spread = 25, smoke = true, gravity = -7 }
 local DROP: Make.Burst = { color = Color3.fromHex("CFEBFF"), color2 = Color3.fromHex("8CC8F2"), size = 0.4, life = 0.5, speed = 13, spread = 40, gravity = 60 }
-local SMOKE: Make.Burst = { color = Color3.fromHex("8C8794"), color2 = Color3.fromHex("C9C6CF"), size = 0.8, life = 0.9, speed = 6, spread = 16, smoke = true, gravity = -6 }
+local SMOKE: Make.Burst = { color = Color3.fromHex("8C8794"), color2 = Color3.fromHex("C9C6CF"), size = 1, life = 1.3, speed = 5, spread = 12, smoke = true, gravity = -5 }
 local CLOUD: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("CFE4F7"), size = 3, life = 0.8, speed = 22, spread = 24, smoke = true, gravity = 8, drag = 1.5 }
 local CHUNK: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("BBD6F0"), size = 0.8, life = 0.8, speed = 28, spread = 26, gravity = 75 }
 local HOP: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("DDF1FF"), size = 0.5, life = 0.45, speed = 11, spread = 16, gravity = 60 }
 local PUFF: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("DDF1FF"), size = 1.4, life = 0.55, speed = 14, spread = 22, smoke = true, gravity = 6, drag = 1.5 }
 
+local function nostril(b: any, side: number): CFrame -- ноздря: струйка вверх и вбок
+	return Kit.bone(b, "Head") * CF(V3(0.55 * side, 0.1, -4.1) * b.s) * A(-0.5, 0, -0.5 * side)
+end
 local function mouth(b: any): CFrame -- пасть и куда она смотрит
 	return Kit.bone(b, "Head") * CF(V3(0, -1.5, -3.7) * b.s) * A(-0.12, 0, 0)
 end
@@ -289,7 +299,48 @@ local function wash(at: CFrame, far: number, count: number, each: number, o: Mak
 end
 
 -- Всё горячее живёт отдельно от позы: b.own.burn, сколько секунд назад пошёл огонь. Лужа тает вширь, потом схватывается; свет и уголь в пасти.
+-- Столб: язычки огня рождаются в пасти и летят туда, куда она смотрела в тот миг, поэтому на повороте головы струя изгибается. Внутри белые и жёлтые, снаружи рыжие, к концу шире.
+type Tongue = { p: BasePart, core: boolean, at: number, born: CFrame?, was: number, x: number, y: number, k: number }
+local CORE, MANTLE = 9, 14
+local PALE, GOLD, RUST, COAL = Color3.fromHex("FFF9DC"), Color3.fromHex("FFD23C"), Color3.fromHex("FF8A1E"), Color3.fromHex("FF6A14")
+local function tongues(hot: any, m: CFrame, t: number, long: number, dt: number, s: number)
+	local surge = hill(t, PEAK - FIRE - 0.22, PEAK - FIRE, PEAK - FIRE + 0.35, PEAK - FIRE + 0.8)
+	for _, q: Tongue in hot.jet do
+		local life = if q.core then 0.34 else 0.5
+		local u = (t / life + q.at) % 1
+		if u < q.was then
+			q.born = if t < long then m else nil
+			q.x, q.y, q.k = math.random() - 0.5, math.random() - 0.5, 0.85 + 0.3 * math.random() + 0.3 * surge
+		end
+		q.was = u
+		local p = q.p
+		if not q.born then
+			if p.Transparency < 1 then
+				p.Transparency, p.CFrame = 1, CF(0, -500, 0)
+			end
+			continue
+		end
+		local far = (if q.core then 14 else 21) * (0.85 + 0.3 * surge) * (1 - (1 - u) ^ 1.5)
+		local r = (if q.core then (0.85 + 2.3 * u) * (1 - u ^ 3) else (1.3 + 4 * u) * (1 - max(0, (u - 0.5) / 0.5) ^ 1.6)) * q.k * s / 0.62
+		local wide = 0.09 * far
+		p.Size = V3(r, r, r * (2.9 - 0.9 * u))
+		p.CFrame = (q.born :: CFrame) * CF(q.x * wide, q.y * wide, -far - r * 0.8) * A(0, 0, t * 5 + q.at * 9) + V3(0, 2.2 * u * u, 0)
+		p.Color = if q.core then PALE:Lerp(GOLD, u) elseif u < 0.5 then GOLD:Lerp(RUST, u * 2) else RUST:Lerp(COAL, u * 2 - 1)
+		p.Transparency = if q.core then 0.05 + 0.4 * u else 0.36 + 0.3 * u * u
+	end
+end
 local WET, DEEP = Color3.fromHex("BFDDF2"), Color3.fromHex("8FBFE3")
+local function douse(hot: any)
+	for _, list in { hot.pool, hot.jet } do
+		for _, q in list do
+			q.p:Destroy()
+		end
+	end
+	for _, p in hot.glow do
+		p:Destroy()
+	end
+	hot.coal:Destroy()
+end
 blaze = function(b: any, dt: number)
 	local t = b.own.burn
 	if not t then
@@ -299,7 +350,7 @@ blaze = function(b: any, dt: number)
 	b.own.burn = t
 	local hot: any = b.hot
 	if not hot then
-		hot = { drip = 0, jet = 0 }
+		hot = { drip = 0 }
 		b.hot = hot
 		local function flat(color: Color3): BasePart
 			local p = Make.part(V3(0.1, 1, 1), CF(0, -500, 0), color, Rig.root, nil, Enum.PartType.Cylinder)
@@ -315,16 +366,26 @@ blaze = function(b: any, dt: number)
 				table.insert(hot.pool, { p = flat(if k == 1 then WET else DEEP), at = V3(sin(a) * out * 1.12, 0, cos(a) * out) * (if k == 1 then 1 else 0.74), r = r * (if k == 1 then 1 else 0.8) * 2, y = 0.008 * i + 0.055 * (k - 1), late = 0.05 * (i % 3) })
 			end
 		end
+		-- Отсвет на снегу: пять тёплых кругов один в другом, край размыт, дышат вместе с пламенем.
+		hot.glow = {}
+		for k = 1, 5 do
+			hot.glow[k] = flat(Color3.fromHex("FFB347"))
+		end
+		hot.jet = {}
+		for i = 1, CORE + MANTLE do
+			local core = i <= CORE
+			local p = Make.part(Vector3.one, CF(0, -500, 0), GOLD, Rig.root, Enum.Material.Neon)
+			p.CastShadow, p.Transparency = false, 1
+			Instance.new("SpecialMesh", p).MeshType = Enum.MeshType.Sphere
+			table.insert(hot.jet, { p = p, core = core, at = if core then i / CORE else (i - CORE) / MANTLE, was = 1, x = 0, y = 0, k = 1 })
+		end
 		hot.coal = Make.part(V3(1, 1, 1), CF(0, -500, 0), Color3.fromHex("FFB23A"), Rig.root, Enum.Material.Neon, Enum.PartType.Ball)
 		hot.coal.CastShadow = false
 		hot.light = Instance.new("PointLight")
-		hot.light.Color, hot.light.Range, hot.light.Brightness, hot.light.Shadows = Color3.fromHex("FF9A3C"), 34, 0, false
+		hot.light.Color, hot.light.Range, hot.light.Brightness, hot.light.Shadows = Color3.fromHex("FF9A3C"), 46, 0, false
 		hot.light.Parent = hot.coal
 		hot.gone = b.rig.model.Destroying:Once(function()
-			for _, q in hot.pool do
-				q.p:Destroy()
-			end
-			hot.coal:Destroy()
+			douse(hot)
 		end)
 		hot.at = b.base * CF(0, 0, -5.4)
 	end
@@ -344,7 +405,15 @@ blaze = function(b: any, dt: number)
 	local glow = max(on, 0.35 * hill(t, long, long + 0.1, long + 0.4, long + 1.4))
 	hot.coal.Size = Vector3.one * max(0.05, (0.75 + 0.2 * sin(t * 57)) * glow)
 	hot.coal.CFrame = if glow > 0.02 then m * CF(0, 0, 0.7) else CF(0, -500, 0)
-	hot.light.Brightness = on * (2.6 + 0.9 * sin(t * 41) + 0.6 * sin(t * 67))
+	local flicker = 1 + 0.16 * sin(t * 41) + 0.1 * sin(t * 67)
+	hot.light.Brightness = on * 5 * flicker
+	tongues(hot, m, t, long, dt, b.s)
+	for k, p in hot.glow do
+		local wide = (25 - 4.2 * k) * on * (0.94 + 0.06 * flicker)
+		p.Size = V3(0.1, max(0.05, wide), max(0.05, wide))
+		p.CFrame = if on > 0.02 then at * CF(0, 0.1 + 0.012 * k, 0) * A(0, 0, pi / 2) else CF(0, -500, 0)
+		p.Transparency = 0.93 - 0.05 * on * (flicker - 0.6) - 0.01 * k
+	end
 	hot.drip += dt
 	if hot.drip > 0.11 and t < long + 1.1 and t > 0.3 then -- пар с мокрого, капли
 		hot.drip = 0
@@ -357,10 +426,7 @@ blaze = function(b: any, dt: number)
 	if t > long + 4 then
 		b.own.burn = nil
 		hot.gone:Disconnect()
-		for _, q in hot.pool do
-			q.p:Destroy()
-		end
-		hot.coal:Destroy()
+		douse(hot)
 		b.hot = nil
 	end
 end
@@ -368,15 +434,14 @@ end
 function Dragon.stunt(one: any, u: number, s: Stance.Spec, hands: any, dt: number, tools: any)
 	local t, b = u * LONG, one.body
 	local base: CFrame = one.at
-	local curious = hill(t, 0.2, 0.6, 1.0, 1.3) -- что это он набирает воздух
+	local curious = hill(t, 0.1, 0.4, 0.62, 0.88) -- что это он набирает воздух
 	local flinch = hill(t, FIRE - 0.08, FIRE + 0.1, FIRE + 0.12, FIRE + 0.6)
-	local heat = hill(t, FIRE - 0.02, FIRE + 0.16, OUT + 0.15, OUT + 0.55)
-	local peek = hill(t, OUT - 1.0, OUT - 0.75, OUT - 0.6, OUT - 0.4) -- выглянул из-под локтя и спрятался опять
-	local fan = hill(t, OUT + 0.4, OUT + 0.65, 4.7, 4.95) -- машет ладонью у лица: жарко
-	local glad = hill(t, 4.85, 5.1, 5.85, 6.2)
-	s.back += V3(0.16 * curious - 0.34 * heat - 0.2 * flinch - 0.1 * glad, 0.32 * heat - 0.12 * peek, 0.12 * heat + 0.05 * heat * sin(t * 19) * 0.4)
-	s.lean += V3(-0.12 * heat, 0, 0.07 * heat)
-	s.hip += V3(0, 0, 0.12 * heat)
+	local heat = hill(t, FIRE - 0.02, FIRE + 0.16, OUT + 0.1, OUT + 0.4)
+	local peek = hill(t, OUT - 0.55, OUT - 0.35, OUT - 0.25, OUT - 0.08) -- выглянул из-под локтя и спрятался опять
+	local fan = hill(t, OUT + 0.22, OUT + 0.42, 3.75, 3.95) -- машет ладонью у лица: жарко
+	local glad = hill(t, 3.85, 4.08, 4.42, 4.76)
+	s.back += V3(0.16 * curious - 0.22 * heat - 0.14 * flinch - 0.1 * glad, 0.32 * heat - 0.12 * peek, 0.12 * heat + 0.05 * heat * sin(t * 19) * 0.4)
+	s.lean += V3(-0.04 * heat, 0, 0.07 * heat)
 	s.look += V3(0.5 * curious - 0.62 * heat + 0.35 * peek, 0.12 * curious - 0.42 * heat + 0.4 * peek + 0.25 * glad, -0.2 * heat + 0.1 * glad * sin(t * 9))
 	-- Правая рука козырьком: предплечье перед лицом, ладонь наружу.
 	local wag = sin(t * 17)
@@ -396,7 +461,7 @@ function Dragon.stunt(one: any, u: number, s: Stance.Spec, hands: any, dt: numbe
 			run()
 		end
 	end
-	for _, at in { 0.52, 0.84 } do
+	for _, at in { 0.3, 0.58 } do
 		on(at, function() -- искра в горле
 			Fx.burst(base * mouth(b) * A(-pi / 2, 0, 0), 5, EMBER)
 			Fx.burst(base * mouth(b) * A(-pi / 2, 0, 0), 3, SMOKE)
@@ -413,26 +478,40 @@ function Dragon.stunt(one: any, u: number, s: Stance.Spec, hands: any, dt: numbe
 			Fx.shake(0.6)
 		end
 	end)
-	on(FIRE + 1, function()
-		tools.hear(base.Position, "fire", 0.7, 0.8)
+	on(PEAK, function() -- прибавил: снег отшатнулся ещё раз
+		Kit.hit(b, 7 * b.s)
+		wash(base, 4, 10, 3, CLOUD)
+		tools.hear(base.Position, "fire", 0.62, 1)
+		if one.own then
+			Fx.shake(0.45)
+		end
 	end)
 	on(OUT + 0.1, function()
 		tools.hear(base.Position, "steam", 0.9, 0.7)
 	end)
-	on(4.1, function() -- чихнул дымом
-		Fx.burst(base * mouth(b) * A(-pi / 2, 0, 0.4), 6, SMOKE)
-		Fx.burst(base * mouth(b) * A(-pi / 2, 0, -0.4), 6, SMOKE)
+	on(OUT + 0.3, function()
 		Sound.voice(b.rig.id, "puff", base.Position, 0.8)
 	end)
+	on(SNAP, function() -- щёлкнул пастью
+		Fx.burst(base * mouth(b) * A(-pi / 2, 0, 0), 6, EMBER)
+		tools.hear(base.Position, "tok", 0.45, 0.9)
+	end)
+	if t > OUT + 0.1 and t < SNAP + 0.35 then -- дым из ноздрей: шлейф тянется за головой
+		b.fume = (b.fume or 0) + dt
+		if b.fume > 0.07 then
+			b.fume = 0
+			for side = -1, 1, 2 do
+				Fx.burst(base * nostril(b, side), 2, SMOKE)
+			end
+		end
+	end
 	if t > FIRE and t < OUT then
 		b.jet = (b.jet or 0) + dt
 		if b.jet > 0.045 then
 			b.jet = 0
 			local jet = base * mouth(b) * A(-pi / 2, 0, 0)
-			Fx.burst(jet, 5, HOT)
-			Fx.burst(jet, 7, FLAME)
-			Fx.burst(jet * CF(0, 1.4, 0), 3, SOOT)
-			Fx.burst(jet, 2, EMBER)
+			Fx.burst(jet, 5, FLAME)
+			Fx.burst(jet * CF(0, 6 + 9 * math.random(), 0), 3, EMBER) -- искры сыплются из столба
 			if one.own then
 				Fx.shake(0.12)
 			end
@@ -474,7 +553,7 @@ local START = V3(-8.9, 0, -3) -- где стоит игрок в осях зве
 function Dragon.berth(_: any): CFrame
 	return CF(-START.Z, 0, START.X) * A(0, pi / 2, 0)
 end
-local DOWNED, GAP = 1.86, 2.36 -- коснулся снега, крыло легло
+local DOWNED, GAP = 1.5, 1.72 -- коснулся снега, крыло легло
 function Dragon.enter(one: any, _: CFrame)
 	one.gap, one.hits.dig = GAP, true
 end
@@ -496,25 +575,25 @@ function Dragon.arrive(one: any, _: CFrame, dt: number, tools: any): (CFrame, st
 			end
 		end
 		own.glance = -0.5 * one.side
-		return g, "ramp", 0.3
+		return g, "ramp", 0.2
 	end
 	-- Дугой с неба: издалека и сверху, последние полсекунды стоит на крыльях.
 	local u = clamp(t / DOWNED, 0, 1)
 	local left = 1 - u
-	local far, high = 62 * left ^ 1.7, 40 * left ^ 1.45
+	local far, high = 54 * left ^ 1.7, 36 * left ^ 1.45
 	local swing = 22 * left ^ 2
 	local flare = ease((t - DOWNED + 0.72) / 0.5)
 	own.flare = flare
 	own.beat = ((own.beat or 0) + dt * (0.95 + 1.35 * flare)) % 1
-	own.cry = hill(t, 0.45, 0.6, 0.9, 1.1)
+	own.cry = hill(t, 0.3, 0.45, 0.75, 0.95)
 	own.watch = -0.35 * one.side * (1 - flare)
 	local at = g * CF(swing, high, far)
-	local before = g * CF(22 * (left + 0.02) ^ 2, 40 * (left + 0.02) ^ 1.45, 62 * (left + 0.02) ^ 1.7)
+	local before = g * CF(22 * (left + 0.02) ^ 2, 36 * (left + 0.02) ^ 1.45, 54 * (left + 0.02) ^ 1.7)
 	local way = at.Position - before.Position
 	local yaw = math.atan2(-way.X, -way.Z)
 	local _, y1 = g:ToEulerAnglesYXZ()
 	local miss = Kit.near(yaw - y1)
-	if not one.hits.cry and t > 0.5 then
+	if not one.hits.cry and t > 0.35 then
 		one.hits.cry = true
 		Sound.voice(b.rig.id, "call", at.Position, 1)
 	end
@@ -560,7 +639,9 @@ end
 -- Взбегает: шесть шагов, крыло пружинит под каждым, с плеча прыжок с разворотом, нога через гриву.
 local STEPS = { { 1, 0.36, 0.75 }, { -1, 0.52, 1.25 }, { 1, 0.67, 1.72 }, { -1, 0.82, 2.18 }, { 1, 0.97, 2.62 }, { -1, 1.12, 3 } } -- нога, когда встала, где
 local HOP0, SAT = 1.17, 1.56
-Dragon.board = { long = 2, root = 0.3, free = 1.45, sat = SAT, weight = 7, pose = function(one: any, t: number): (string?, number)
+local PACE = 1.12 -- во сколько раз взбегает быстрее, чем размечено
+Dragon.board = { long = 1.78, root = 0.27, free = 1.3, sat = SAT / PACE, weight = 7, pose = function(one: any, t: number): (string?, number)
+	t *= PACE
 	local own = one.body.own
 	local sag = 0
 	for _, q in STEPS do
@@ -571,6 +652,7 @@ Dragon.board = { long = 2, root = 0.3, free = 1.45, sat = SAT, weight = 7, pose 
 	return if t < 1.72 then "ramp" else nil, if t < 1.72 then 0.2 else 0.5
 end }
 function Dragon.climb(one: any, t: number, tools: any): (Stance.Spec, any)
+	t *= PACE
 	local b, k, st = one.body, one.doll.k, one.doll.d.stand
 	local ride = Saddle.sit(one)
 	local s = table.clone(ride)
@@ -654,8 +736,10 @@ function Dragon.climb(one: any, t: number, tools: any): (Stance.Spec, any)
 	return s, o
 end
 
+local GLIDE = 1.17
 -- Сход: перекинул ногу, сел боком на плечо и съехал по крылу, как с горки; внизу вскочил и пробежал два шага.
-Dragon.leave = { long = 1.4, off = 0.5, feet = 0.98, pose = function(one: any, t: number): (string?, number)
+Dragon.leave = { long = 1.2, off = 0.43, feet = 0.84, pose = function(one: any, t: number): (string?, number)
+	t *= GLIDE
 	local own = one.body.own
 	own.side = one.side
 	own.sag = 0.8 * hill(t, 0.36, 0.5, 0.8, 1)
@@ -668,6 +752,7 @@ function Dragon.spot(one: any): CFrame
 	return CF(min(-SPOT.X, room - 1) * one.side, 0, SPOT.Z) * A(0, -one.side * pi / 2, 0)
 end
 function Dragon.slide(one: any, t: number): (Stance.Spec, any)
+	t *= GLIDE
 	local b, k, st = one.body, one.doll.k, one.doll.d.stand
 	local side = one.side
 	local ride = Saddle.sit(one)

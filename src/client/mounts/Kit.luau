@@ -400,7 +400,8 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 				local left = max(0, 1 - v) * (1 - l.off0) / rate
 				l.to, l.toYaw = spot(l, left + 0.5 * b.duty / rate)
 				local was = l.u
-				l.u = clamp(max(v, was), 0, if l.high0 > 0 or v >= 1 then was + dt / 0.05 else 1) -- сел с прыжка: лапа доходит, а не перескакивает
+				local slow = look.upright and l.dur < 1 -- шаг начат стоя: на двух ногах лапа доносится, а не перескакивает за два кадра
+				l.u = clamp(max(v, was), 0, if slow then was + dt / 0.22 elseif l.high0 > 0 or v >= 1 then was + dt / 0.05 else 1) -- сел с прыжка: лапа доходит, а не перескакивает
 				l.curl = pick.curl[if l.front then "F" else "B"]
 			end
 		else

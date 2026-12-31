@@ -1,4 +1,4 @@
--- Верхом: настоящий код Mount на ровном снегу. SCENE=mount strip.sh <дело>_<вид>: sit, ride, turn, jump, trick, idle, down, all; виды film (камера игры), side, left, front, back, top, near.
+-- Верхом: настоящий код Mount на ровном снегу. SCENE=mount strip.sh <дело>_<вид>: sit, rush, ride, turn, jump, trick, idle, down, all; виды film (камера игры), side, left, front, back, top, near.
 -- Зверь: _dome трицератопс, _fire дракон, _hoop кобра, без пометки волк. _far дальше камера.
 -- _r6, _tall (0.8), _hz24, _hz60, _phone, _camp (в лагере), _guest: верхом чужой, корень приходит по сети рывками и с опозданием.
 local arg = "--ARG"
@@ -172,6 +172,9 @@ local function sit(record)
 end
 local function jump() if hop == 0 then vy = 50 * (Mount.all[me] and Mount.all[me].look.spring or 1) end end
 if what == "sit" then sit(true)
+elseif what == "rush" then -- ручка вперёд с самого нажатия: обрыв хвоста посадки и схода, без рывка
+	stick = V3(0, 0, -1) run(0.3, false) me.attrs.Mount = require(Shared.Mounts).write(KIND .. ":normal:40", now) local told = false
+	run(8, true, function(t) if t > 5.5 and not told then told = true me.attrs.Mount = nil end end)
 elseif what == "idle" then sit(false) for i = 1, 14 do run(1, true) local one = Mount.all[me] if one then one.tired = 4 end end
 elseif what == "ride" then
 	sit(false)
