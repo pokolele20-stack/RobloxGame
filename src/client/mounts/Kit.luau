@@ -211,6 +211,9 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 	local rate = 0
 	if pick then
 		rate = pick.rate(speed / s ^ 0.5) / s ^ 0.5
+		if look.upright then -- на двух ногах крутой поворот только частыми шагами: иначе ноги перекрещивались
+			rate = max(rate, 0.42 * abs(b.turn))
+		end
 		b.duty += (pick.duty - b.duty) * (1 - exp(-dt * 8))
 	end
 	b.phase = (b.phase + rate * dt) % 1
@@ -332,8 +335,11 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 	-- Лапы ---------------------------------------------------------------------
 	local full = base * b.body
 	local chestAt = base * b.chest
+	local function twirl(t: number): number -- насколько повернётся к тому мигу
+		return if look.upright then clamp(b.turn * t, -0.55, 0.55) else b.turn * t
+	end
 	local function later(t: number): CFrame
-		return CF(base.Position + b.vel * t) * A(0, yaw + b.turn * t, 0)
+		return CF(base.Position + b.vel * t) * A(0, yaw + twirl(t), 0)
 	end
 	local function spot(l: Leg, t: number): (Vector3, number)
 		local at = later(t)
@@ -345,7 +351,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 				p = V3(p.X, y, p.Z)
 			end
 		end
-		return p, yaw + b.turn * t
+		return p, yaw + twirl(t)
 	end
 	local late, pair = nil :: Leg?, 0.3 * s
 	local push: number = ((look.push :: any) or 0) * s
@@ -492,7 +498,7 @@ function Kit.place(b: Body, base: CFrame)
 			-- Не достаёт: пятка поднимается, носок стоит.
 			local most = l.full * 0.985
 			if l.mode == "on" and (ankle - hip).Magnitude > most then
-				local a0, a1 = 0, 1.15
+				local a0, a1 = 0, if look.upright then 0.75 else 1.15
 				for _ = 1, 7 do
 					local mid = (a0 + a1) / 2
 					if (sole(l, p, l.yaw, mid) - hip).Magnitude > most then
@@ -502,7 +508,7 @@ function Kit.place(b: Body, base: CFrame)
 					end
 				end
 				ankle, rot = sole(l, p, l.yaw, a1)
-				l.roll, l.lost = a1, a1 > 1.1
+				l.roll, l.lost = a1, a1 > (if look.upright then 0.7 else 1.1)
 			elseif l.mode == "on" then
 				l.roll, l.lost = 0, false
 			end
@@ -536,6 +542,9 @@ end
 
 -- Седло и загривок относительно земли под зверем.
 function Kit.seat(b: Body): CFrame
+	if b.look.chair then -- место и поворот седла считает файл вида
+		return (b.look.chair :: any)(b)
+	end
 	local p = b.look.seat * b.s
 	if b.look.on then -- сидит на кости: на темени, а не на спине
 		return Kit.bone(b, b.look.on) * CF(p - b.homes[b.look.on])
@@ -574,6 +583,9 @@ function Kit.bone(b: Body, name: string): CFrame
 	return (if up then Kit.bone(b, up.name) * CF(node.home - up.home) else b.body * CF(node.home)) * node.rot
 end
 function Kit.grip(b: Body, side: number): Vector3
+	if b.look.rest then
+		return (b.look.rest :: any)(b, side)
+	end
 	local list = b.look.grip
 	local g = list[1]:Lerp(list[2] or list[1], b.own.short or 0) * b.s
 	if b.look.hold then -- держится за парную кость: уши

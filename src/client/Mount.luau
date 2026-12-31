@@ -151,7 +151,9 @@ local function beast(m: Marks.Mark): Kit.Body
 		if look.footfall then
 			(look.footfall :: any)(body, name, at, power, TOOLS)
 		end
-		Land.foot(CF(at) * A(0, yaw, 0) * CF(0, 0, -0.5), "mount", look.height * (look.print or 1))
+		if look.print ~= 0 then
+			Land.foot(CF(at) * A(0, yaw, 0) * CF(0, 0, -0.5), "mount", look.height * (look.print or 1))
+		end
 		if fast > 0.45 and (string.sub(name, 4, 4) == "B" or power > 0.65) then
 			puff(at + V3(0, 0.2, 0), 0.25 + 0.5 * fast * power)
 		end
@@ -590,8 +592,8 @@ local function rider(one: One, dt: number)
 		local want = if one.air > 0 or one.rear > 0 then "air" elseif one.landed < 0.24 and i.speed < 6 then "land" elseif one.trick then "trick" else nil
 		Kit.move(b, dt, base, want, if want == "air" then 0.08 elseif want == "trick" then 0.4 elseif one.landed < 0.3 then (look.settle or 0.13) else 0.24, one.vy, one.up)
 		Saddle.feel(one, dt)
-		spec = Saddle.sit(one)
 		local hands: any = {}
+		spec = if look.sit then (look.sit :: any)(one, hands, dt) else Saddle.sit(one)
 		local bare = table.clone(spec)
 		local mode: any = if one.trick then "trick" elseif one.calm > 0.5 then "calm" else "go"
 		if one.calm > 0.5 and not one.trick then
@@ -1304,7 +1306,7 @@ function Mount.update(dt: number)
 	-- Камера выше и чуть дальше, без качки.
 	local one = mine()
 	if one and one.phase ~= "come" and not Env.film then
-		local seat = one.look.seat.Y * one.body.s
+		local seat = if one.look.tall then (one.look.tall :: any)(one) else one.look.seat.Y * one.body.s
 		local small = Env.view().Y < 500 -- телефон: хвост и круп закрывали бы дорогу, поэтому выше
 		local up = seat - 0.7 + (if small then 1 else 0)
 		local to = if one.phase == "down" then 0 else up
