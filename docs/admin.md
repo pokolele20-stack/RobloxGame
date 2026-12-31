@@ -29,4 +29,4 @@
 
 Изъятие, сброс, возврат и топ пишутся через `Watch.log` строкой `[Admin] кто -> кого: что`, только номера.
 
-`tools/test/server.luau` (блок «админ»), `tools/test/buttons.luau` часть 19, кадры `tools/preview/shoot.sh admin[:ru][:phone]`.
+`tools/test/server.luau` (блок «админ»), `tools/test/buttons.luau` часть 20, кадры `tools/preview/shoot.sh admin[:ru][:phone]`.

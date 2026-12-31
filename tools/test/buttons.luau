@@ -5063,7 +5063,7 @@ local ok, err = pcall(function()
 		snow()
 		duel()
 		drill()
-	elseif HALF == 19 then -- вместе с третьей частью не влезает в пять минут облака
+	elseif HALF == 20 then -- вместе с третьей частью не влезает в пять минут облака
 		data.Settings.g_done = true
 		sync()
 		admin()

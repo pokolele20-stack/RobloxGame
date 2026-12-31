@@ -22,7 +22,7 @@ step("Codes", function() require(LF.Codes).Init(Secrets.Codes) end)
 step("DailyRewards", function() require(LF.DailyRewards).Init(Config.Daily) end)
 -- Список берётся из самого Main: модуль, забытый здесь, однажды уронил бы сервер.
 for n in string.gmatch(SSS.Server.Main.Source, "require%(Game%.(%w+)%)%.Init") do
-	step(n, function() require(Game[n]).Init() end)
+	step(n, function() require(Game[n]).Init(if n == "Tops" then Config.Leaderboard else nil) end)
 end
 step("Admin", function() require(Game.Admin).Init() end)
 step("Receipts.Start", function() require(LF.Receipts).Start() end)
