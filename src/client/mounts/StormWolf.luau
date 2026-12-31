@@ -1,27 +1,33 @@
 --!strict
 -- Грозовой волк. За загривок держатся, ложится на локти; галоп волчий: спина то дугой, то стрелой, уши назад; прыжок длинный и стелющийся; трюк вой.
 -- Числа в studs и радианах модели (assets/models/storm_wolf.json), что значит каждое, сказано в Kit.
+local Fx = require(script.Parent.Parent.Fx)
 local Kit = require(script.Parent.Kit)
-local V3 = Vector3.new
+local Make = require(script.Parent.Parent.Make)
+local Saddle = require(script.Parent.Saddle)
+local Sound = require(script.Parent.Parent.Sound)
+local Stance = require(script.Parent.Parent.Stance)
+local V3, CF = Vector3.new, CFrame.new
 local sin, pi, max, abs = math.sin, math.pi, math.max, math.abs
-local wave, hill, keys = Kit.wave, Kit.hill, Kit.keys
+local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
 local TAILS = { TailA = 0, TailBL = -0.5, TailBR = 0.5, TailCL = -1, TailCR = 1 } :: { [string]: number }
--- Пять хвостов: root и tip клонят корень и конец назад, fan сводит веер к середине, sway качает, волна бежит от середины к краям.
-local function tail(o: Kit.Pose, root: number, tip: number, fan: number, sway: number, t: number)
+-- Пять хвостов: root и tip клонят корень и конец назад, fan сводит веер к середине, sway качает, волна бежит от середины к краям. open: насколько раскрылся каждый (вой).
+local function tail(o: Kit.Pose, root: number, tip: number, fan: number, sway: number, t: number, open: { [string]: number }?)
 	for name, side in TAILS do
 		local lag = t - 0.7 * abs(side)
-		o[name] = V3(root + 0.1 * sway * sin(lag * 1.7), sway * 0.3 * sin(lag) + side * fan, 0)
-		o[name .. "2"] = V3(tip + 0.16 * sway * sin(lag * 1.7 - 1), sway * 0.42 * sin(lag - 0.9) + side * fan * 1.2, 0)
+		local w = if open then open[name] else 0
+		o[name] = V3(root + 0.1 * sway * sin(lag * 1.7) - 0.75 * w, sway * 0.3 * sin(lag) + side * fan - 0.55 * side * w, 0)
+		o[name .. "2"] = V3(tip + 0.16 * sway * sin(lag * 1.7 - 1) - 0.8 * w, sway * 0.42 * sin(lag - 0.9) + side * fan * 1.2 - 0.3 * side * w, 0)
 	end
 end
 
 local Wolf: any = {
 	height = 8.2, run = 40, nose = 4.6, zoom = 17, bounce = 17, start = 0.72,
-	seat = V3(0, 5.72, 0.62), grip = { V3(0.55, 6.62, -1.02) }, reins = true, wide = 1.25, hang = V3(1.62, -1.8, -0.1),
+	seat = V3(0, 5.74, 0.95), grip = { V3(0.55, 6.62, -1.02) }, reins = true, wide = 1.25, hang = V3(1.62, -1.8, -0.1),
+	pad = { { 0, 6.81, -0.88, 1 }, { -0.3, 6.53, -0.58, 1 }, { 0, 6.65, -0.58, 1 }, { 0.3, 6.53, -0.58, 1 }, { -0.3, 6.39, -0.28, 1 }, { 0, 6.47, -0.28, 1 }, { 0.3, 6.39, -0.28, 1 }, { -0.3, 6.22, 0.02, 1 }, { 0, 6.22, 0.02, 1 }, { 0.3, 6.22, 0.02, 1 }, { -0.3, 6.01, 0.32, 1 }, { 0, 5.97, 0.32, 1 }, { 0.3, 6.01, 0.32, 1 }, { -0.3, 5.76, 0.62, 0.7 }, { 0, 5.71, 0.62, 0.7 }, { 0.3, 5.76, 0.62, 0.7 }, { -0.3, 5.72, 0.92, 0.29 }, { 0, 5.8, 0.92, 0.33 }, { 0.3, 5.72, 0.92, 0.27 }, { -0.3, 5.68, 1.22, 0.15 }, { 0, 5.75, 1.22, 0.18 }, { 0.3, 5.68, 1.22, 0.14 }, { 0, 5.71, 1.52, 0.06 }, { 0, 5.72, 1.82, 0.03 } },
 	push = 2.2, -- до этой высоты задние ещё толкаются от земли
-	lie = 1.9, -- насколько опускается спина, когда ложится
 	legs = { LegFL = { tip = 1.05, heel = 0.2 }, LegFR = { tip = 1.05, heel = 0.2 }, LegBL = { tip = 1.43, heel = -0.2 }, LegBR = { tip = 1.43, heel = -0.2 } },
 	gaits = {
 		{ name = "walk", gait = { from = 0, rate = function(v) return 0.72 + 0.075 * v end, duty = 0.6, high = { F = 0.75, B = 0.55 }, curl = { F = 0.8, B = 0.5 }, off = { LegBL = 0, LegFL = 0.25, LegBR = 0.5, LegFR = 0.75 }, hit = 0.3 } },
@@ -133,24 +139,212 @@ function P.lie(o: Kit.Pose, _: number, i: Kit.Info)
 	tail(o, 0.62, 0.85, 0.08, 0.4, i.t * 1.6)
 end
 
--- Трюк: опустил морду, набрал воздуха и завыл в небо, грудь вверх. own.trick от 0 до 1.
-function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
-	local u = i.own.trick or 0
-	P.idle(o, p, i)
-	local draw, cry = hill(u, 0, 0.17, 0.2, 0.33), hill(u, 0.2, 0.38, 0.82, 1)
-	local shake = sin(i.t * 27) * cry
-	o.y += -0.35 * draw - 0.12 * cry
-	o.pitch += -0.09 * draw + 0.22 * cry
-	o.arch += 0.12 * draw - 0.16 * cry
-	o.BL, o.BR = V3(0.12, 0, -0.5) * cry, V3(0.12, 0, -0.25) * cry
-	o.neck += -0.55 * draw + 0.12 * cry
-	o.nose += -0.35 * draw + 1.2 * cry + 0.012 * shake
-	o.look = o.look * (1 - max(draw, cry)) + 0.14 * sin(u * 9) * cry
-	o.tilt *= 1 - cry
-	o.jaw = 0.1 + 0.42 * hill(u, 0.24, 0.36, 0.78, 0.92) + 0.02 * shake
-	ears(o, 0.9 * cry, 0.1 * cry)
-	tail(o, 0.36 - 0.12 * cry, 0.72 - 0.35 * cry, 0.05 + 0.12 * cry, 0.5 - 0.3 * cry, i.t * 1.5)
+-- Трюк на шесть секунд. Садится на зад, набирает воздух, воет дважды, хвосты раскрываются по одному, потом встаёт и отряхивается. own.trick от 0 до 1.
+local LONG = 6.4
+local function at(second: number): number
+	return second / LONG
 end
-Wolf.trick = { long = 3, sound = 0.24, event = "big" }
+local CRY = { { 1.55, 2.95 }, { 3.15, 4.55 } } -- два воя, второй выше
+local OPEN: { [string]: number } = { TailA = 1.7, TailBL = 1.88, TailBR = 2.02, TailCL = 2.2, TailCR = 2.34 }
+local SHAKE = { 5.15, 6.2 }
+local function shaking(t: number): number
+	return hill(t, SHAKE[1], SHAKE[1] + 0.18, SHAKE[2] - 0.35, SHAKE[2])
+end
+function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
+	local t = (i.own.trick or 0) * LONG
+	P.idle(o, p, i)
+	local sit = hill(t, 0.05, 0.8, 4.6, 5.15)
+	local draw = hill(t, 0.75, 1.4, 1.48, 1.7) + 0.6 * hill(t, 2.9, 3.08, 3.12, 3.3)
+	local cry, second = hill(t, CRY[1][1], CRY[1][1] + 0.3, CRY[2][2] - 0.2, CRY[2][2] + 0.25), hill(t, CRY[2][1], CRY[2][1] + 0.25, CRY[2][2] - 0.2, CRY[2][2] + 0.2)
+	local calm = 1 - max(sit, shaking(t))
+	-- Сел: круп на снегу, передние стоят, грудь высоко.
+	o.x, o.roll, o.arch = o.x * calm, o.roll * calm, o.arch * calm + 0.1 * sit - 0.1 * cry
+	o.y = o.y * calm - 0.72 * sit + 0.12 * draw
+	o.z = 0.35 * sit
+	o.pitch = o.pitch * calm + 0.52 * sit + 0.05 * cry
+	o.BL, o.BR = V3(0.35, 0, -1.15) * sit, V3(0.35, 0, -0.95) * sit
+	o.FL, o.FR = V3(0.05, 0, 0.45) * sit, V3(0.05, 0, 0.3) * sit
+	o.swell = 0.2 * draw + 0.08 * cry
+	-- Горло: волна идёт от груди к морде, на каждом вое по три раза.
+	local ring = t * 11
+	o.neck = o.neck * calm - 0.3 * sit - 0.32 * draw + 0.42 * cry + 0.05 * second + 0.05 * cry * sin(ring)
+	o.nose = o.nose * calm - 0.3 * draw + 0.82 * cry + 0.12 * second + 0.06 * cry * sin(ring - 1.1)
+	o.look, o.tilt = o.look * calm + 0.16 * cry * sin(t * 2.4) + 0.5 * hill(t, 0, 0.25, 0.45, 0.8), o.tilt * calm + 0.1 * cry * sin(t * 1.7)
+	o.jaw = 0.1 + 0.06 * draw + (0.42 + 0.08 * second) * (hill(t, CRY[1][1] + 0.05, CRY[1][1] + 0.25, CRY[1][2] - 0.25, CRY[1][2]) + hill(t, CRY[2][1] + 0.03, CRY[2][1] + 0.2, CRY[2][2] - 0.3, CRY[2][2])) + 0.03 * cry * sin(ring * 2.3)
+	ears(o, 0.9 * cry - 0.15 * draw, 0.12 * cry)
+	local open: { [string]: number } = {}
+	for name, from in OPEN do
+		open[name] = Kit.keys({ { from, 0 }, { from + 0.28, 1.2 }, { from + 0.5, 0.95 }, { 4.4, 1 }, { 5, 0 } }, t) + 0.06 * cry * sin(ring - 0.8 * abs(TAILS[name]))
+	end
+	tail(o, 0.36 + 0.5 * sit, 0.72 - 0.05 * sit, 0.05 * calm, 0.5 - 0.35 * cry, i.t * 1.5, open)
+	-- Отряхивается: рывок начинается с головы и уходит в хвосты.
+	local shake = shaking(t)
+	if shake > 0 then
+		local s = (t - SHAKE[1]) * TAU * 3.7
+		o.tilt += 0.42 * shake * sin(s)
+		o.look += 0.12 * shake * sin(s + 0.6)
+		o.twist = 0.2 * shake * sin(s - 0.8)
+		o.roll += 0.16 * shake * sin(s - 1.3)
+		o.neck -= 0.32 * shake
+		o.y -= 0.3 * shake
+		ears(o, 0.35 * shake * (1 + sin(s + 1)), 0.4 * shake * sin(s + 1.2))
+		for name, side in TAILS do
+			o[name] += V3(0, 0.34 * shake * sin(s - 2.2 - 0.3 * abs(side)), 0)
+			o[name .. "2"] += V3(0, 0.5 * shake * sin(s - 3.1 - 0.3 * abs(side)), 0)
+		end
+	end
+end
+Wolf.trick = { long = LONG, sound = at(CRY[1][1]), event = "big" }
+
+-- Огни по знакам-молниям: { кость, место в мерках модели }, от крупа к голове.
+local BOLT = { { "LegBL1", V3(-1.6, 4, 2.4) }, { "LegBR1", V3(1.6, 4, 2.4) }, { "Body", V3(0, 6, 1.9) }, { "Chest", V3(-1.4, 5.6, -0.6) }, { "Chest", V3(1.4, 5.6, -0.6) }, { "Head", V3(0, 8.5, -3.2) } }
+local SPARK: Make.Burst = { color = Color3.fromHex("FFFFFF"), color2 = Color3.fromHex("52F3FF"), size = 0.55, life = 0.35, speed = 7, spread = 180, gravity = 6 }
+local DUST: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("DDF1FF"), size = 0.5, life = 0.55, speed = 12, spread = 16, gravity = 60 }
+local WHITE = Color3.fromHex("F2FFFF")
+-- Что делает седок и что видно вокруг.
+function Wolf.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number, tools: any)
+	local t, b = u * LONG, one.body
+	local base: CFrame = one.at
+	local rock = hill(t, 0.05, 0.5, 0.7, 1.1)
+	local draw = hill(t, 0.85, 1.4, 1.5, 1.7)
+	local cry = hill(t, 1.6, 2, 4.35, 4.75)
+	local pump = sin(t * 9)
+	-- Волк садится: седока тянет назад, он хватается; потом откидывается, держится левой, правую вскидывает и кричит вместе с ним.
+	s.back += V3(0.3 * rock + 0.18 * draw - 0.34 * cry + 0.04 * cry * pump, 0.16 * cry, 0.05 * cry * sin(t * 4.5))
+	s.look += V3(0.12 * cry * sin(t * 2.2), -0.15 * rock - 0.1 * draw + 0.6 * cry, 0)
+	hands.rh = { free = cry }
+	s.rh = s.rh:Lerp(V3(0.42 + 0.1 * sin(t * 5), 1.62 + 0.1 * pump, -0.15 + 0.16 * math.cos(t * 5)), cry)
+	local shake = shaking(t - 0.05)
+	if shake > 0 then -- болтает: таз с волком, плечи и голова против него
+		local q = (t - SHAKE[1]) * TAU * 3.7
+		s.lean += V3(0, 0, 0.1 * shake * sin(q - 1.7))
+		s.back += V3(0.2 * shake, 0.1 * shake * sin(q - 2), -0.2 * shake * sin(q - 2.5))
+		s.look += V3(0.14 * shake * sin(q - 3), -0.15 * shake, 0.24 * shake * sin(q - 3.2))
+	end
+	Saddle.rest(one, s)
+	-- События. own.lit: сколько уже случилось.
+	local list = b.own
+	if u < 0.03 then
+		list.lit = 0
+	end
+	local n = 0
+	local function on(second: number, run: () -> ())
+		n += 1
+		if t >= second and list.lit == n - 1 then
+			list.lit = n
+			run()
+		end
+	end
+	on(0.72, function() -- круп на снегу
+		Kit.hit(b, 4 * b.s)
+		tools.puff((base * CF(0, 0.3, 3.4 * b.s)).Position, 0.7)
+		tools.hear(base.Position, "land", 1, 0.35)
+	end)
+	for k, from in { 1.62, 3.2 } do
+		for i, q in BOLT do
+			on(from + 0.075 * i, function()
+				Fx.burst(b.rig:node(q[1] :: string) * CF(((q[2] :: Vector3) - b.homes[q[1] :: string] / b.s) * b.s), 5, SPARK)
+			end)
+		end
+		for i = 1, 3 do -- снег подпрыгивает кольцом, каждый раз шире
+			on(from + 0.46 + 0.2 * i, function()
+				for a = 0, 11 do
+					local way = a / 12 * TAU + 0.26 * i
+					Fx.burst(base * CF(sin(way) * (2.4 + 1.5 * i), 0.1, math.cos(way) * (2.8 + 1.5 * i)), 2, DUST)
+				end
+			end)
+		end
+		if k == 1 then
+			on(3.18, function()
+				Sound.voice(b.rig.id, "big", base.Position, 1)
+			end)
+		end
+	end
+	on(5.3, function()
+		tools.puff((base * CF(0, 4, 0)).Position, 0.6)
+		tools.hear(base.Position, "snow_shake", 0.9, 0.5)
+	end)
+	-- Сами знаки на вое белеют волной.
+	local glow = b.rig.model:FindFirstChild("Glow", true)
+	if glow and #(b.rig.tint or {}) == 0 then
+		local own = glow:GetAttribute("Own") or glow.Color
+		glow:SetAttribute("Own", own)
+		glow.Color = own:Lerp(WHITE, cry * (0.45 + 0.45 * sin(t * 13)) * (if u > 0.97 then 0 else 1))
+	end
+end
+
+-- Посадка слева. Обе руки на звере, глубокий присед, толчок левой, нога и таз дугой через круп, плюхнулся; волк просел и встал.
+-- pose: чем занят зверь; root..free: когда корень игрока уезжает под седло; sat: когда сел.
+Wolf.board = { long = 1.78, root = 0.62, free = 1.32, sat = 1.2, weight = 9, pose = function(one: any, t: number): (string?, number)
+	one.body.own.glance = one.side * -0.85 * hill(t, 0, 0.25, 0.85, 1.2)
+	return if t < 1.36 then "lie" else nil, if t < 1.36 then 0.34 else 0.42
+end }
+type Trip = { [string]: { any } }
+function Wolf.climb(one: any, t: number): (Stance.Spec, any)
+	local b, k, st = one.body, one.doll.k, one.doll.d.stand
+	local q = Kit.seat(b)
+	local ride = Saddle.sit(one)
+	local z, h = q.Z, q.Y -- седло
+	local y = ride.hip.Y * k -- таз в седле
+	local X = -(one.look.wide + 1.05)
+	local function v(x: number, yy: number, zz: number): Vector3
+		return V3(x, yy, zz) / k
+	end
+	local S: Trip = {
+		hip = { { 0, v(X, 0, z) }, { 0.2, v(X + 0.3, -0.1, z) }, { 0.44, v(X + 0.32, -0.95, z + 0.05), hold = true }, { 0.62, v(X + 0.5, y * 0.3 + 0.2, z - 0.1) }, { 0.8, v(X * 0.62, y + 0.45, z - 0.35) }, { 0.96, v(X * 0.24, y + 0.85, z - 0.42) }, { 1.1, v(0, y + 0.55, z - 0.15) }, { 1.22, v(0, y, z), hold = true }, { 1.4, ride.hip } },
+		lean = { { 0, V3(0, -1.57, 0) }, { 0.24, V3(0.12, -1.45, 0) }, { 0.44, V3(0.42, -1.3, 0), hold = true }, { 0.64, V3(0.5, -1.0, 0.1) }, { 0.82, V3(0.88, -0.6, 0.2) }, { 0.98, V3(0.85, -0.2, 0.1) }, { 1.12, V3(0.35, 0, 0) }, { 1.24, V3(0.02, 0, 0) }, { 1.42, ride.lean } },
+		back = { { 0, V3(0.1, 0, 0) }, { 0.44, V3(0.38, 0.1, 0), hold = true }, { 0.66, V3(0.05, 0.1, 0) }, { 0.95, V3(0.2, 0.12, 0) }, { 1.16, V3(0.05, 0, 0) }, { 1.3, V3(0.52, 0, 0), hold = true }, { 1.52, V3(-0.12, 0, 0) }, { 1.78, ride.back } },
+		look = { { 0, V3(-1.57, -0.1, 0) }, { 0.44, V3(-1.1, -0.1, 0) }, { 0.8, V3(-0.4, -0.5, 0) }, { 1.24, V3(0, -0.45, 0) }, { 1.5, V3(0, 0.1, 0) }, { 1.78, ride.look } },
+		lf = { { 0, v(-X + 0.05, 0, z - 0.5) }, { 0.06, v(-X + 0.02, 0.05, z - 0.5) }, { 0.15, v(-X - 0.2, 0.26, z - 0.36) }, { 0.24, v(-X - 0.34, 0, z - 0.25), hold = true }, { 0.6, v(-X - 0.34, 0, z - 0.25), hold = true }, { 0.74, v(-X - 0.36, h * 0.2, z + 0.1) }, { 0.95, v(-X - 0.42, h * 0.36, z + 0.45) }, { 1.12, v(ride.lf.X * k + 0.15, h - 1.6 * k, z + 0.2) }, { 1.26, v(ride.lf.X * k + 0.3, h - 1.75 * k, z - 0.25) }, { 1.45, ride.lf } },
+		rf = { { 0, v(X - 0.05, 0, z + 0.5), hold = true }, { 0.16, v(X - 0.05, 0, z + 0.5) }, { 0.28, v(X - 0.2, 0.3, z + 0.9) }, { 0.38, v(X - 0.15, 0, z + 1.15), hold = true }, { 0.5, v(X - 0.1, 0.05, z + 1.25) }, { 0.64, v(X - 0.1, h * 0.5, z + 2) }, { 0.8, v(X * 0.6, h + 0.75, z + 2.3) }, { 0.94, v(0.3, h + 1.15, z + 2) }, { 1.07, v(1.65, h + 0.45, z + 1.2) }, { 1.2, v(ride.rf.X * k + 0.35, h - 1.2 * k, z + 0.1) }, { 1.3, v(ride.rf.X * k + 0.25, h - 1.75 * k, z - 0.25) }, { 1.45, ride.rf } },
+		lt = { { 0, V3(-1.57, 0, 0) }, { 0.44, V3(-1.35, 0.1, 0) }, { 0.62, V3(-1.25, 0.95, 0) }, { 0.95, V3(-0.5, 0.8, 0) }, { 1.3, ride.lt } },
+		rt = { { 0, V3(1.57, 0, 0) }, { 0.3, V3(1.4, 0.4, 0) }, { 0.45, V3(1.4, 0.3, 0) }, { 0.64, V3(1.2, 1, 0) }, { 0.95, V3(0.6, 0.9, 0) }, { 1.3, ride.rt } },
+	}
+	local s = Stance.play(S :: any, t, ride)
+	local low = 0
+	if t > 0.9 then -- со спины уже не проваливается
+		low = Kit.touch(b, s.hip * k + V3(0, st, 0), CFrame.Angles(0, s.lean.Y, 0) * CFrame.Angles(-s.lean.X, 0, -s.lean.Z), one.low, one.deep) * ease((t - 0.95) / 0.1)
+		s.hip += V3(0, if t > 1.22 then low else max(0, low), 0) / k
+	end
+	local o: any = { step = true }
+	o.lh = { at = Kit.grip(b, -1), n = V3(-0.45, 0.85, 0.1), w = 0.92 + 0.08 * ease(t / 0.2) }
+	-- Правая: на спину за седлом, на неё опирается, пока таз летит; потом тоже за загривок.
+	local prop, grab = hill(t, 0.12, 0.34, 0.92, 1.06), ease((t - 1.06) / 0.2)
+	o.rh = if grab > 0 then { at = Kit.grip(b, 1), n = V3(0.45, 0.85, 0.1), w = max(grab, 0.001) } else { at = q * V3(0.1, 0.05, 0.75), n = V3(0, 1, 0), w = prop }
+	return s, o
+end
+
+-- Сход на ту же сторону: наклон, нога назад через круп, соскользнул по боку, присел, выпрямился, похлопал.
+Wolf.leave = { long = 1.15, off = 0.35, feet = 0.65, pose = function(one: any, t: number): (string?, number)
+	one.body.own.glance = one.side * -0.6 * hill(t, 0.3, 0.7, 5, 6)
+	return "lie", 0.4
+end }
+function Wolf.slide(one: any, t: number): (Stance.Spec, any)
+	local b, k = one.body, one.doll.k
+	local q = Kit.seat(b)
+	local ride = Saddle.sit(one)
+	local z, h = q.Z, q.Y
+	local y = ride.hip.Y * k
+	local X = -(one.look.wide + 1.15)
+	local function v(x: number, yy: number, zz: number): Vector3
+		return V3(x, yy, zz) / k
+	end
+	local S: Trip = {
+		hip = { { 0, ride.hip }, { 0.16, v(0, y + 0.1, z - 0.12) }, { 0.36, v(-0.55, y + 0.3, z - 0.22) }, { 0.52, v(X * 0.62, y * 0.72, z - 0.1) }, { 0.66, v(X * 0.93, -0.12, z) }, { 0.78, v(X, -0.62, z) }, { 0.95, v(X - 0.02, -0.12, z) }, { 1.12, v(X, 0, z) } },
+		lean = { { 0, ride.lean }, { 0.2, V3(0.5, -0.12, 0) }, { 0.4, V3(0.62, -0.8, -0.05) }, { 0.62, V3(0.22, -1.4, 0) }, { 0.8, V3(0.35, -1.5, 0) }, { 1.12, V3(0, -1.57, 0) } },
+		back = { { 0, ride.back }, { 0.35, V3(0.3, 0, 0) }, { 0.7, V3(0.1, 0, 0) }, { 0.82, V3(0.3, 0, 0) }, { 1.12, Vector3.zero } },
+		look = { { 0, ride.look }, { 0.2, V3(0.5, -0.4, 0) }, { 0.6, V3(-0.6, -0.5, 0) }, { 1.12, V3(-1.1, 0.1, 0) } },
+		rf = { { 0, ride.rf }, { 0.14, v(1.35, h - 0.7 * k, z + 0.9) }, { 0.27, v(0.8, h + 0.75, z + 1.7) }, { 0.4, v(-0.7, h + 0.55, z + 1.75) }, { 0.54, v(X + 0.35, h * 0.42, z + 0.95) }, { 0.66, v(X + 0.02, 0, z + 0.5), hold = true }, { 1.2, v(X, 0, z + 0.5) } },
+		lf = { { 0, ride.lf }, { 0.3, v(ride.lf.X * k + 0.05, h - 1.8 * k, z) }, { 0.5, v(-X - 0.2, h * 0.32, z - 0.25) }, { 0.64, v(-X + 0.05, 0, z - 0.45), hold = true }, { 1.2, v(-X, 0, z - 0.45) } },
+		lt = { { 0, ride.lt }, { 0.35, V3(-0.4, 0.5, 0) }, { 0.6, V3(-1.4, 0.55, 0) }, { 0.7, V3(-1.5, 0.1, 0) }, { 1.12, V3(-1.57, 0, 0) } },
+		rt = { { 0, ride.rt }, { 0.3, V3(0.8, 0.9, 0) }, { 0.6, V3(1.4, 0.5, 0) }, { 0.7, V3(1.5, 0.1, 0) }, { 1.12, V3(1.57, 0, 0) } },
+	}
+	local s = Stance.play(S :: any, t, ride)
+	local o: any = { step = true }
+	o.lh = { at = Kit.grip(b, -1), n = V3(-0.45, 0.85, 0.1), w = 1 - ease((t - 0.72) / 0.3) }
+	local lean = hill(t, 0.08, 0.2, 0.42, 0.66)
+	o.rh = if t < 0.08 then { at = Kit.grip(b, 1), n = V3(0.45, 0.85, 0.1), w = 1 - ease(t / 0.08) } else { at = (q * V3(-0.1, 0.03, 0.5)), n = V3(-0.1, 1, 0), w = lean }
+	return s, o
+end
 
 return Wolf :: Kit.Look

@@ -3,7 +3,7 @@
 local arg = "--ARG"
 local what, view = string.match(arg, "^(%w+)_(%a+)")
 local hz = tonumber(string.match(arg, "hz(%d+)") or "") or 30
-local Mount, Walk = mod("Mount"), mod("Walk")
+local Mount, Walk, Gait = mod("Mount"), mod("Walk"), mod("Gait")
 local V3 = Vector3.new
 _G.Near = 150
 env.view = if string.find(arg, "phone") then Vector2.new(844, 390) else Vector2.new(1500, 700)
@@ -54,8 +54,10 @@ local high = if real:FindFirstChild("LeftFoot") then hum.HipHeight + r.Size.Y / 
 r.CFrame = CFrame.new(AT.X, ICE + high, AT.Z)
 -- Физики нет: ходит и прыгает сцена.
 local hop, vy = 0, 0
+local gait, pace = if real:FindFirstChild("LeftFoot") then Walk.measure(real) else nil, Vector3.zero
 Mount.move = function(one, vx, vz, yaw)
 	local p = one.root.Position
+	pace = V3(vx, 0, vz)
 	one.root.CFrame = CFrame.new(p.X + vx / hz, p.Y, p.Z + vz / hz) * CFrame.Angles(0, yaw, 0)
 end
 local stick, sent = Vector3.zero, {}
@@ -97,7 +99,7 @@ local function lens(dt)
 	local v = VIEW[view]
 	local at = if one and one.body.base then one.at else CFrame.new(r.Position - V3(0, high, 0)) * r.CFrame.Rotation
 	local _, yaw = at:ToEulerAnglesYXZ()
-	if (what == "sit" or what == "down") and (one or last) then last = if one then one.goal else last _, yaw = last:ToEulerAnglesYXZ() at = last end
+	if (what == "sit" or what == "down") and (one or last) then last = if one then (if what == "sit" and last then last:Lerp(one.goal, 0.2) else one.goal) else last _, yaw = last:ToEulerAnglesYXZ() at = last end
 	turn = turn or yaw
 	turn += ((yaw - turn + math.pi) % (2 * math.pi) - math.pi) * (if what == "turn" then 0 else 1 - math.exp(-dt * 10))
 	local p = V3(at.X, ICE, at.Z)
@@ -112,6 +114,11 @@ local function step(dt)
 	net(dt)
 	if not guest then r.CFrame = CFrame.new(r.Position.X, ICE + high + hop, r.Position.Z) * r.CFrame.Rotation end
 	for _, b in bodies do for m in b.joints do m.Transform = CFrame.identity end end
+	local on = Mount.all[me]
+	if gait and (not on or on.phase == "come") then -- пока не в седле, ноги ведёт походка, как в игре
+		if not on then pace = Vector3.zero end
+		for _ = 1, 2 do Walk.put(gait.parts, Gait.step(gait.g, dt / 2, r.CFrame + pace * dt, pace, ICE, nil), 1) end
+	end
 	Mount.pose(dt)
 	World.update(dt)
 	if camp then Camp.update(dt, true) end
@@ -129,7 +136,7 @@ _G.Mark = function(f)
 	for _, l in b.legs do
 		local edge = if l.roll >= 0 then -l.tip else l.heel
 		local tip = b.rig.nodes[l.b[3]].world * V3(0, -l.a.Y, edge) -- по настоящей кости, а не по расчёту
-		list[l.name] = { l.mode, 0, 0, 0, math.floor(l.roll * 100) / 100, math.floor(tip.X * 1000) / 1000, math.floor(tip.Y * 1000) / 1000, math.floor(tip.Z * 1000) / 1000 }
+		list[l.name] = { if l.tear then "off" else l.mode, 0, 0, 0, math.floor(l.roll * 100) / 100, math.floor(tip.X * 1000) / 1000, math.floor(tip.Y * 1000) / 1000, math.floor(tip.Z * 1000) / 1000 }
 	end
 	local seat = one.at * require(Client.mounts.Kit).seat(b)
 	local g1, g2 = one.at * require(Client.mounts.Kit).grip(b, -1), one.at * require(Client.mounts.Kit).grip(b, 1)
@@ -153,7 +160,7 @@ end
 local function sit(record)
 	run(0.3, false)
 	me.attrs.Mount = require(Shared.Mounts).write("storm_wolf:normal:40", now)
-	run(3.3, record)
+	run(3.9, record)
 end
 local function jump() if hop == 0 then vy = 50 end end
 if what == "sit" then sit(true)
@@ -169,7 +176,7 @@ elseif what == "turn" then
 	run(6.5, true, function(t) stick = if t < 0.8 then V3(0, 0, 1) elseif t < 2 then Vector3.zero elseif t < 3 then V3(0, 0, -1) elseif t < 4 then V3(1, 0, -0.3).Unit elseif t < 5 then V3(0, 0, 1) else Vector3.zero end)
 elseif what == "jump" then sit(false) stick = V3(0, 0, -1) run(1.4, false) run(0.2, true) jump() run(1.3, true)
 elseif what == "hop" then sit(false) run(0.3, false) run(0.1, true) jump() run(1.4, true)
-elseif what == "trick" then sit(false) run(5, false) run(5, true)
+elseif what == "trick" then sit(false) run(4.4, false) run(7.6, true)
 elseif what == "down" then sit(false) run(0.4, false) if guest then me.attrs.Mount = nil else mod("Mount").press() end run(3.6, true)
 elseif what == "all" then
 	sit(true)

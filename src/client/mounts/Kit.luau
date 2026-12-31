@@ -15,20 +15,21 @@ export type Gait = { from: number, rate: (number) -> number, duty: number, high:
 export type Info = { speed: number, turn: number, vy: number, up: number, t: number, accel: number, dir: number, own: { [string]: number } }
 export type Look = {
 	height: number, run: number, seat: Vector3, grip: { Vector3 }, wide: number, hang: Vector3, -- рост, скорость, седло, за что держатся (правая рука), куда свисает стопа от седла
-	legs: { [string]: { tip: number, heel: number } }, -- края подошвы от щиколотки, вперёд и назад
+	legs: { [string]: { tip: number, heel: number, y: number?, z: number? } }, -- края подошвы от щиколотки, вперёд и назад
 	gaits: { { name: string, gait: Gait } }, poses: { [string]: (Pose, number, Info) -> () },
 	soft: { [string]: { number } }, -- мягкие кости: частота, затухание, сила инерции
-	reins: boolean?, -- держатся за шею, а не за холку
+	reins: boolean?, pad: { { number } }?, -- pad: верх спины под седоком (tools/preview/mountpad.py)
+	 -- держатся за шею, а не за холку
 	[string]: any,
 }
 type Leg = {
 	name: string, key: string, front: boolean, side: number, b: { number }, h: Vector3, k: Vector3, a: Vector3, up: Vector3, v1: Vector3, v2: Vector3, bend: number, gap: number, l1: number, l2: number, full: number, tip: number, heel: number,
-	off: number, mode: string, p: Vector3, yaw: number, from: Vector3, fromYaw: number, to: Vector3, toYaw: number, u: number, dur: number, lift: number, high0: number, roll: number, roll0: number, curl: number, ankle: Vector3, was: CFrame?, blend: number, rel: CFrame, wait: number, lost: boolean, off0: number, -- lost: не дотягивается, off0: доля шага, на которой оторвалась
+	off: number, mode: string, p: Vector3, yaw: number, from: Vector3, fromYaw: number, to: Vector3, toYaw: number, u: number, dur: number, lift: number, high0: number, roll: number, roll0: number, curl: number, ankle: Vector3, was: CFrame?, blend: number, rel: CFrame, wait: number, lost: boolean, tear: boolean?, off0: number, -- lost: не дотягивается, off0: доля шага, на которой оторвалась
 }
 type Soft = { i: number, dir: Vector3, w: number, z: number, g: number, x: Vector3, v: Vector3, name: string }
 export type Body = {
 	rig: any, look: Look, s: number, legs: { Leg }, soft: { Soft }, w: { [string]: number }, o: Pose, phase: number, gait: string, duty: number, t: number, base: CFrame?, vel: Vector3, turn: number, yaw: number, spin: { number },
-	bob: number, bobV: number, state: string, body: CFrame, chest: CFrame, neck: CFrame, homes: { [string]: Vector3 }, index: { [string]: number }, info: Info, onFoot: ((string, Vector3, number, number) -> ())?, ground: ((Vector3) -> number)?, still: number, tilt: number, own: { [string]: number },
+	bob: number, bobV: number, kick: number, state: string, body: CFrame, chest: CFrame, neck: CFrame, homes: { [string]: Vector3 }, index: { [string]: number }, info: Info, onFoot: ((string, Vector3, number, number) -> ())?, ground: ((Vector3) -> number)?, still: number, tilt: number, own: { [string]: number },
 }
 
 local function ease(u: number): number
@@ -82,7 +83,8 @@ function Kit.new(rig: any, look: Look): Body
 	end
 	local legs: { Leg } = {}
 	for name, foot in look.legs do
-		local h, k, a = homes[name .. "1"], homes[name .. "2"], homes[name .. "3"]
+		local h, k = homes[name .. "1"], homes[name .. "2"]
+		local a = homes[name .. "3"] or V3(k.X, (foot.y or 0.4) * s, (foot.z or k.Z / s) * s) -- нога из двух костей: щиколотка это низ голени
 		local v1, v2 = k - h, a - k
 		local gap = near(angle(v2) - angle(v1))
 		local front = string.sub(name, 4, 4) == "F"
@@ -113,13 +115,13 @@ function Kit.new(rig: any, look: Look): Body
 	end
 	return {
 		rig = rig, look = look, s = s, legs = legs, soft = soft, w = {}, o = {}, phase = 0, gait = "", duty = 0.5, t = math.random() * 30, base = nil, vel = Vector3.zero, turn = 0, yaw = 0, spin = { 0, 0, 0, 0 },
-		bob = 0, bobV = 0, state = "", body = CFrame.identity, chest = CFrame.identity, neck = CFrame.identity, homes = homes, index = index, info = { speed = 0, turn = 0, vy = 0, up = 0, t = 0, accel = 0, dir = 0, own = {} }, onFoot = nil, ground = nil, still = 0, tilt = 0, own = {},
+		bob = 0, bobV = 0, kick = 0, state = "", body = CFrame.identity, chest = CFrame.identity, neck = CFrame.identity, homes = homes, index = index, info = { speed = 0, turn = 0, vy = 0, up = 0, t = 0, accel = 0, dir = 0, own = {} }, onFoot = nil, ground = nil, still = 0, tilt = 0, own = {},
 	}
 end
 
--- Удар о землю или толчок: тело проседает на пружине.
+-- Удар о землю или толчок: тело проседает на пружине. Толчок расходится на несколько кадров, иначе спина дёргает седока.
 function Kit.hit(b: Body, power: number)
-	b.bobV -= power
+	b.kick += power
 end
 
 -- Щиколотка и поворот лапы, когда её край стоит в точке p. roll больше нуля: пятка вверх, катится через носок.
@@ -240,8 +242,14 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 	end
 	-- Отскок тела.
 	local bw = (look.bounce or 17) / s ^ 0.5
-	b.bobV += (-bw * bw * b.bob - 2 * 0.5 * bw * b.bobV) * dt
-	b.bob = clamp(b.bob + b.bobV * dt, -1.5 * s, 0.35 * s)
+	local parts = max(1, math.ceil(dt / 0.009))
+	for _ = 1, parts do
+		local h = dt / parts
+		local give = b.kick * (1 - exp(-h / 0.035))
+		b.kick -= give
+		b.bobV += (-bw * bw * b.bob - bw * b.bobV) * h - give
+		b.bob = clamp(b.bob + b.bobV * h, -1.5 * s, 0.35 * s)
+	end
 
 	-- Тело: крен внутрь поворота, корпус гнётся по дуге.
 	local fast = clamp(speed / look.run, 0, 1)
@@ -251,7 +259,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 	local hinge = (look.hinge or b.homes.Chest / s) * s
 	local arch = get("arch")
 	local tilt = 0 -- склон под лапами
-	if b.ground and #b.legs > 0 and not want then
+	if b.ground and #b.legs > 2 and not want then
 		local f, r, zf, zr = 0, 0, 0, 0
 		for _, l in b.legs do
 			if l.front then
@@ -268,8 +276,8 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 	b.body = CF(get("x") * s, get("y") * s + b.bob, get("z") * s) * CF(hinge) * A(b.tilt, 0, 0) * A(get("pitch") + arch / 2 - b.bob * 0.04, get("yaw") - bend * 0.4, roll) * CF(-hinge)
 	local nodes = b.rig.nodes
 	local chest = A(-arch + get("chest"), bend, get("twist") - roll * 0.25)
-	b.chest = b.body * CF(b.homes.Chest) * chest
-	nodes[b.index.Chest].rot = chest
+	b.chest = b.body * CF(b.homes.Chest + V3(0, 1, -0.6) * get("swell") * s) * chest
+	nodes[b.index.Chest].rot = CF(0, get("swell") * s, -0.6 * get("swell") * s) * chest -- swell: набрал воздуха
 	-- Шея ведёт, голова держит горизонт.
 	local bx = select(1, b.chest:ToEulerAnglesYXZ())
 	local side = get("look") + clamp(spin[1] * 0.16, -0.5, 0.5)
@@ -340,6 +348,13 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 		if l.mode == "" then
 			l.p, l.yaw = spot(l, 0)
 			l.mode, l.roll = "on", 0
+		end
+		if l.tear then -- нога кончилась: лапа уже в воздухе и доходит до своего места
+			l.tear = false
+			if l.mode == "on" and not (going and pick) then
+				step(l, l.p, l.yaw, 0.15, 0.3 * s)
+				l.curl = 0.4
+			end
 		end
 		local free = get("f" .. l.key)
 		if free > 0.5 then -- держит тело: прыжок, поднятая лапа
@@ -486,10 +501,14 @@ function Kit.place(b: Body, base: CFrame)
 			local got = up * (hip0 + V3(0, 0, glide) + goal.Unit * l.full * 0.999)
 			l.p += got - ankle
 			ankle = got
+			l.tear = true
 		end
 		local r1, r2 = reach(l, goal)
 		local r3 = (up.Rotation * r1 * r2):Inverse() * rot
-		nodes[l.b[1]].rot, nodes[l.b[2]].rot, nodes[l.b[3]].rot = CF(0, 0, glide) * r1, r2, r3
+		nodes[l.b[1]].rot, nodes[l.b[2]].rot = CF(0, 0, glide) * r1, r2
+		if l.b[3] then
+			nodes[l.b[3]].rot = r3
+		end
 		l.ankle, l.was = ankle, CF(ankle) * rot
 	end
 	b.rig:place(full)
@@ -500,6 +519,19 @@ function Kit.seat(b: Body): CFrame
 	local p = b.look.seat * b.s
 	local one, two = b.body * CF(p), b.chest * CF(p - b.homes.Chest)
 	return one:Lerp(two, 0.5)
+end
+-- Спина под седоком: точки pad из файла вида там, где они сейчас. hip: место корня седока, turn: его поворот, low: от корня до низа таза, half: полутаза вперёд и назад.
+-- Возвращает, насколько поднять корень, чтобы таз лёг на шерсть и не вошёл в неё: на вираже и на дыбах спина под ним другая.
+function Kit.touch(b: Body, hip: Vector3, turn: CFrame, low: number, half: number): number
+	local best = -9
+	local back = turn:Inverse()
+	for _, q in b.look.pad or {} do
+		local p = V3(q[1], q[2], q[3]) * b.s
+		local at = (b.body * p):Lerp(b.chest * (p - b.homes.Chest), q[4])
+		local d = back * (at - hip)
+		best = max(best, d.Y + low - 1.6 * max(0, abs(d.Z) - half) - 1.6 * max(0, abs(d.X) - 0.45))
+	end
+	return if best > -9 then best - 0.05 else 0
 end
 function Kit.grip(b: Body, side: number): Vector3
 	local g = b.look.grip[1] * b.s
