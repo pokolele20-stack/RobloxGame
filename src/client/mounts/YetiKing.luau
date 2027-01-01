@@ -606,7 +606,7 @@ function Beast.slide(one: any, t: number): (Stance.Spec, any)
 	t *= QUICK
 	local b, k = one.body, one.doll.k
 	local side = if one.side < 0 then "L" else "R"
-	local w = ease(t / 0.26)
+	local w = ease(t / 0.26) * (1 - ease((t - 1) / 0.28))
 	fist(b, side, 5.4, -2.6, w)
 	fist(b, if side == "L" then "R" else "L", 3.2, -2.9, w)
 	local ride = Saddle.sit(one)
@@ -646,27 +646,27 @@ function Beast.slide(one: any, t: number): (Stance.Spec, any)
 end
 
 ---------------------------------------------------------------------------
--- Уходит: кулак к груди, поклон, развернулся, разбежался и нырнул в снег руками вперёд.
+-- Уходит: поднял кулак, кивнул, развернулся, разбежался и нырнул в снег руками вперёд.
 ---------------------------------------------------------------------------
 function P.salute(o: Kit.Pose, _: number, i: Kit.Info)
 	local t = i.own.bid or 0
-	local on, bow = hill(t, 0.05, 0.28, 0.85, 1.1), hill(t, 0.35, 0.6, 0.8, 1.1)
-	stand(o, 0.5 - 0.12 * bow, 0.25 - 0.1 * bow)
+	local on, nod = hill(t, 0.08, 0.5, 0.88, 1.25), hill(t, 0.5, 0.66, 0.74, 1)
+	stand(o, 0.5 + 0.06 * on, 0.25 + 0.04 * on)
 	breathe(o, i.t)
-	o.look, o.nose, o.neck = 0, -0.3 * bow, -0.1 * bow
-	o.y -= 0.25 * bow
-	arm(o, "R", 0.75 * on, 0.1, 0.3 + 1.55 * on, 1.05 * on)
+	o.look, o.tilt, o.nose = 0, 0.08 * on, 0.1 * on - 0.32 * nod
+	o.y += 0.15 * on - 0.2 * nod
+	o.x, o.roll = -0.3 * on, 0.04 * on
+	arm(o, "R", 2.05 * on + 0.16 * nod, 0.05 + 0.4 * on, 0.3 + 1.1 * on - 0.35 * nod)
 end
 function Beast.depart(s: any, dt: number, tools: any): (CFrame, string?, number, boolean)
 	local b = s.body
 	local look, own, t = b.look, b.own, s.t
 	own.bid = t
-	if t > 0.3 and not s.knock then
+	if t > 0.46 and not s.knock then
 		s.knock = true
-		Kit.hit(b, 0.8)
-		tools.hear(s.at.Position, "step", 0.55, 0.7)
+		tools.hear(s.at.Position, "step", 0.55, 0.5)
 	end
-	local go = t - 1
+	local go = t - 1.12
 	if go <= 0 then
 		return s.at, "salute", 0.22, false
 	end
