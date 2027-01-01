@@ -135,6 +135,37 @@ MOVE.yard_dig = { run = function(p: Pose, u: number, k: number, dir: number, leg
 	p.whip += 0.3 * sin(u * 30 - 0.8) * on * dir
 	p.ears -= 0.35 * on
 end }
+-- Отпустили из постромок: отряхнулся от носа до хвоста всем телом, шкура ходит волной, глаза зажмурены. Размашистее обычного, видно с дороги.
+MOVE.yard_rattle = { run = function(p: Pose, u: number, k: number, dir: number, leg: number, _, rate: number)
+	local head, body, tail = hill(u, 0, 0.1, 0.5, 0.7) * k, hill(u, 0.1, 0.24, 0.66, 0.86) * k, hill(u, 0.3, 0.45, 0.84, 1) * k
+	local w = u * rate * dir
+	p.lift -= 0.13 * leg * body
+	p.tilt += 0.85 * head * sin(w)
+	p.look += 0.42 * head * sin(w + 0.8)
+	p.neck -= 0.3 * head
+	p.chestY += 0.27 * body * sin(w - 0.7)
+	p.roll += 0.24 * body * sin(w - 1.3)
+	p.shift += 0.02 * body * sin(w - 1.3)
+	p.whip += 1.1 * tail * sin(w - 2.2)
+	p.curl += 0.6 * body * sin(w - 1.6)
+	p.ears += 0.5 * head * sin(w * 1.1)
+	p.beat += 0.3 * body * sin(w - 1)
+	p.shut += head
+end }
+-- Фыркнул: вдох, голова вверх, резкий кивок вниз и мотнул мордой.
+MOVE.yard_snort = { hit = 0.42, run = function(p: Pose, u: number, k: number, dir: number, leg: number)
+	local draw, go, toss = hill(u, 0, 0.24, 0.3, 0.42) * k, hill(u, 0.34, 0.46, 0.54, 0.74) * k, hill(u, 0.6, 0.7, 0.84, 1) * k
+	p.neck += 0.26 * draw - 0.34 * go + 0.1 * toss
+	p.head += 0.24 * draw - 0.34 * go
+	p.chest += 0.06 * draw
+	p.pitch += 0.03 * draw - 0.05 * go
+	p.lift -= 0.1 * leg * go
+	p.jaw -= 0.12 * draw + 0.22 * go
+	p.ears += 0.2 * draw - 0.6 * go
+	p.look += 0.34 * toss * sin(u * 40) * dir
+	p.tilt += 0.3 * toss * sin(u * 40 + 0.8) * dir
+	p.whip += 0.5 * (go - toss) * dir
+end }
 -- Столбиком: вытянулся, уши врозь, голова рывками.
 MOVE.yard_listen = { run = function(p: Pose, u: number, k: number, dir: number, leg: number)
 	local on = hill(u, 0, 0.07, 0.9, 1) * k
@@ -1372,7 +1403,9 @@ type Drop = { here: boolean?, on: Doing?, t: number, from: CFrame, fall: number,
 type Tuck = { x: number, v: number, goal: number, chains: { { number } } } -- x: насколько хвост поднят (меньше нуля) или поджат под себя, v: скорость, goal: куда ведут, chains: кости хвостов от корня
 export type Pet = {
 	role: string, kind: string, s: string, m: string, g: string, part: Part, rig: Rig.Rig, act: Acting.State, track: Walk.Track, c: number, at: CFrame, busy: boolean, -- kind: чей день, c: секунда двора, до которой он дожил
-	extra: ((number) -> Acting.Place?)?, -- прыжок с дорожки и обратно
+	extra: ((number) -> Acting.Place?)?, land: ((x: number, z: number) -> number)?, ride: any, due: Walk.Track?, -- дорога во двор и из него, на дорожку и обратно (YardDoor). land: где там какая земля, ride: весь этот бег, due: его место уже известно, а постромки ещё держат
+	belt: ((number) -> Vector3)?, jog: any, see: Vector3?, -- бежит на общей дорожке (YardDoor.jog): насколько полотно уехало под ним к секунде c, подробности бега и лакомство, на которое смотрит
+	size: number, parked: boolean?, gone: boolean?, shift: number?, look: number?, show: { any }?, since: number?, till: number?, -- size: во сколько раз крупнее мерок двора построен. parked: стоит в упряжке у двора, gone: убегает в заезд (оба живут по своим часам: shift). look: как крепко смотрит на хозяина, show: что делает в пути, off от since. till: когда добежит
 	folds: { [string]: Vector3 }?, off: Vector3, turn: number, last: Vector3?, runs: boolean, age: number, doing: Doing?, done: number?, drop: Drop?, floor: ((x: number, z: number) -> number)?, rise: number, pull: number, air: boolean, -- done: начало дела, которое уже не играть. drop: спрыгивает с вещи, floor: пока опора под ним она. rise: скорость вверх. off, turn: насколько он ещё не догнал исправленный план
 	rest: { t: number, raw: { [string]: Vector3 }?, aims: { any }, grip: { [string]: { any } }?, close: number }?, go: Vector3, -- rest: что осталось от оборванной сцены, гаснет за REST секунд. go: скорость тела
 	tuck: Tuck?, ahead: Ahead?, slip: { v: Vector3, t: number, drag: boolean, jump: boolean }?, -- slip: погладили на бегу или на скольжении, докатывается
@@ -1496,12 +1529,12 @@ function Life.wrap(yard: Yard, rig: Rig.Rig, track: Walk.Track): Pet
 	end
 	local kind = Rules.ROLE[track.s] or "chief"
 	local pet: Pet = {
-		role = track.role, kind = kind, s = track.s, m = track.m, g = track.g, part = PART[track.s] or PART[kind], rig = rig, act = act, track = track, c = -math.huge, at = CFrame.identity, busy = false,
+		role = track.role, kind = kind, s = track.s, m = track.m, g = track.g, part = PART[track.s] or PART[kind], rig = rig, act = act, size = track.k, track = track, c = -math.huge, at = CFrame.identity, busy = false,
 		extra = nil, off = Vector3.zero, turn = 0, last = nil, runs = false, age = 0, doing = nil, done = nil, drop = nil, floor = nil, rise = 0, pull = G, air = false, hold = nil, gaze = nil, rest = nil, go = Vector3.zero, owed = 0, from = nil, low = nil, melt = 0, soft = 0.45, limb = limb, bent = {}, lite = nil, ahead = nil,
 	}
 	local print = if track.role ~= "visit" then kind elseif rig.gait == "biped" or rig.gait == "bird" then "guard" elseif rig.gait == "hop" then "imp" else "chief" -- чей след
 	act.onFoot = function(name: string, p: Vector3)
-		if pet.warm then
+		if pet.warm or p.Z < 0 or p.Z > Rules.TO then -- на дороге и на настиле следы не дворовые
 			return
 		end
 		if yard.foot and not (name == "LegFL" or name == "LegFR") then -- задняя ступает в след передней
@@ -2044,6 +2077,8 @@ local function begin(yard: Yard, pet: Pet, act: Walk.Act, late: boolean, new: bo
 			;(own :: Ahead).job.rush = true
 			job, scene = (own :: Ahead).job, LOOK
 		end
+	elseif act.act == "bowl" then
+		scene = Play.dish(info)
 	end
 	if pet.ahead and not job then
 		Play.drop(pet.ahead.job)
@@ -2275,6 +2310,9 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 	elseif not hold then
 		pet.c += dt * clamp(clock.rate + gap * (if clock.stop then 4 else 0.6), 0, clock.rate + 0.5)
 	end
+	if pet.belt then -- стоит на полотне, а оно едет: земля под лапами сдвигается вместе с ним
+		act.base = yard.base * CF(0, Rules.FLOOR, 0) * CF(-pet.belt(pet.c))
+	end
 	-- Догоняет исправленный план не быстрее шага.
 	local off = pet.off.Magnitude
 	if off > 0 and not hold then
@@ -2405,6 +2443,12 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 		act.free = false
 		place = where(pet, pet.c)
 	end
+	if pet.show and not hold then
+		pet.since = pet.since or pet.c
+		for _, m in pet.show do
+			table.insert(moves, { name = m.name, at = pet.since + m.off, time = m.time, k = m.k, dir = m.dir })
+		end
+	end
 	if pet.drop then
 		local fly = pet.drop.fly
 		local on = pet.drop.on
@@ -2528,6 +2572,10 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 	local goal, k = nil :: Vector3?, 0
 	if hold and not hold.out then
 		goal, k = eye, 0.95
+	elseif pet.see and not hold then
+		goal, k = pet.see, 0.8
+	elseif pet.look and not hold then
+		goal, k = eye, pet.look
 	elseif not hold and doing then
 		local see
 		for _, l in doing.scene.look or {} do
@@ -2561,7 +2609,7 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 			return ground(x, z, t)
 		end
 	elseif not pet.drop or pet.drop.t > pet.drop.sink + pet.drop.time * 0.6 then
-		pet.floor = nil
+		pet.floor = pet.land
 	end
 	act.ground, act.peak, act.zone = pet.floor, if ground then (scene :: any).peak else nil, if ground then (scene :: any).zone else nil
 	pet.runs = place.mood == "run" and speed > (if pet.runs then 5.5 else 7)
@@ -2635,11 +2683,26 @@ function Life.glide(pet: Pet, clock: Rules.Clock)
 		return
 	end
 	local from, to = where(pet, pet.c).at, where(pet, pet.c + pet.owed * clock.rate).at
+	if pet.belt then
+		to = CF(pet.belt(pet.c) - pet.belt(pet.c + pet.owed * clock.rate)) * to
+	end
 	if (to.Position - from.Position).Magnitude > 0.004 then
 		local base = pet.act.base
 		table.insert(Rig.moveParts, rig.skin)
 		table.insert(Rig.moveFrames, base * to * from:Inverse() * base:Inverse() * rig.root * rig.rest)
 	end
+end
+
+-- Полотно встало: дальше зверь снова живёт в осях двора.
+function Life.rebase(pet: Pet, base: CFrame)
+	local act = pet.act
+	local to = base * CF(0, Rules.FLOOR, 0)
+	local by = to:PointToObjectSpace(act.base.Position)
+	Acting.shift(act, by)
+	if pet.last then
+		pet.last += by
+	end
+	act.base = to
 end
 
 -- Зверя забирает сцена поглаживания и возвращает.

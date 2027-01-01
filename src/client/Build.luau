@@ -32,6 +32,7 @@ local Kit = require(script.Parent.play.Kit)
 local CF, V2, V3 = CFrame.new, Vector2.new, Vector3.new
 local C = Ui.C
 local CELL, FLOOR = Decor.CELL, 0.45
+local LONG = Yards.TO
 local RISE = 0.7 -- подъём и спуск камеры, секунд
 local STEPS = 20
 local LOOK, FOV = V3(35, -80, 0).Unit, 48 -- камера над дальним от дорожек краем: дорога слева, под полкой
@@ -260,7 +261,7 @@ local function aim(): (number, number, number)
 	local view = Env.view()
 	local K = view.Y / 2 / TAN
 	local free = view.X - s.left - 14
-	local D = math.min(12.6 + 103 * K / free, K / (18 / CELL)) / s.zoom
+	local D = math.min(12.6 + (LONG + 5) * K / free, K / (18 / CELL)) / s.zoom
 	local x0 = 0
 	for _ = 1, 6 do -- верх и низ двора одинаково далеко от краёв экрана
 		local function high(x: number): number
@@ -273,9 +274,9 @@ local function aim(): (number, number, number)
 			D *= (top - low) / (view.Y - 14)
 		end
 	end
-	local side = math.max(0, 51.5 - free / 2 / K * (D - 12.6))
+	local side = math.max(0, LONG / 2 + 2.5 - free / 2 / K * (D - 12.6))
 	local deep = math.max(0, 32 * (1 - 1 / s.zoom))
-	s.fz, s.fx = math.clamp(s.fz, 49 - side, 49 + side), math.clamp(s.fx, -deep, deep)
+	s.fz, s.fx = math.clamp(s.fz, LONG / 2 - side, LONG / 2 + side), math.clamp(s.fx, -deep, deep)
 	return x0 + s.fx, s.fz - s.left / 2 / K * D, D
 end
 local function frame(x: number, z: number, D: number): CFrame
@@ -338,10 +339,10 @@ local function grid(e: number)
 	for i, line in s.lines do
 		local along = i <= Decor.W + 1
 		local n = if along then i - 1 else i - Decor.W - 2
-		local k = math.clamp(e * 1.5 - (if along then math.abs(n - 9) / 9 else n / 28) * 0.5, 0, 1)
+		local k = math.clamp(e * 1.5 - (if along then math.abs(n - 9) / 9 else n / Decor.L) * 0.5, 0, 1)
 		k = 1 - (1 - k) ^ 3
-		local at = if along then V3(-31.5 + n * CELL, FLOOR + 0.06, 49 * k) else V3(0, FLOOR + 0.06, n * CELL)
-		line.Size = if along then V3(thick, 0.04, 98 * k) else V3(63 * k, 0.04, thick)
+		local at = if along then V3(-31.5 + n * CELL, FLOOR + 0.06, LONG / 2 * k) else V3(0, FLOOR + 0.06, n * CELL)
+		line.Size = if along then V3(thick, 0.04, LONG * k) else V3(63 * k, 0.04, thick)
 		line.CFrame = s.base * CF(at)
 		line.Transparency = 1 - 0.75 * k
 	end
@@ -1143,7 +1144,7 @@ function Build.release(key: any)
 		end
 	elseif not h.moved then
 		local g = ground(h.at)
-		if s.pick and math.abs(g.X) < 31.5 and g.Z > 0 and g.Z < 98 then -- ткнули в другую клетку: вещь переезжает
+		if s.pick and math.abs(g.X) < 31.5 and g.Z > 0 and g.Z < LONG then -- ткнули в другую клетку: вещь переезжает
 			local t = list[s.pick]
 			local to = Decor.near(list, Decor.snap(t.id, t.r, g.X, g.Z), s.pick)
 			if to then
@@ -1536,7 +1537,7 @@ function Build.open()
 	out = nil
 	Camp.leave(Build.stays)
 	local base = Plots.yard(plot)
-	if ((base * CF(0, 0, 49)).Position - root.Position).Magnitude > 100 then
+	if ((base * CF(0, 0, LONG / 2)).Position - root.Position).Magnitude > LONG / 2 + 51 then
 		root.CFrame = State.campSpawn() -- строить позвали издалека: сразу у своего двора
 		Env.camera().CFrame = CFrame.lookAt((root.CFrame * CF(0, 6, 13)).Position, root.Position)
 	end
@@ -1549,7 +1550,7 @@ function Build.open()
 	folder.Name, folder.Parent = "Build", Rig.root
 	s = {
 		base = base, t = 0, from = cam.CFrame, fov = cam.FieldOfView, back = nil, zoomed = math.clamp((cam.CFrame.Position - cam.Focus.Position).Magnitude, 8, 40),
-		zoom = 1, fz = 49, fx = 0, char = Env.player.Character, folder = folder, lines = {}, cells = {}, pads = {}, laid = {}, shut = false, rocking = {}, flights = {}, meter = {}, goal = Decor.bonus(list), now = Decor.bonus(list), idle = 9, home = Yards.home(Env.player:GetAttribute("Home") :: string?),
+		zoom = 1, fz = LONG / 2, fx = 0, char = Env.player.Character, folder = folder, lines = {}, cells = {}, pads = {}, laid = {}, shut = false, rocking = {}, flights = {}, meter = {}, goal = Decor.bonus(list), now = Decor.bonus(list), idle = 9, home = Yards.home(Env.player:GetAttribute("Home") :: string?),
 		steps = {}, turns = {}, way = 1, swallow = 0, start = Decor.pack(list), ids = {}, wide = Env.view().X >= Env.view().Y,
 	}
 	for i = 1, Decor.W + Decor.L + 2 do

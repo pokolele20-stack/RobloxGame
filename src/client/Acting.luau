@@ -47,6 +47,17 @@ function Acting.new(base: CFrame): State
 	return { base = base, t = 0, keys = {}, moves = {}, legs = {}, aside = {}, twist = {}, vel = Vector3.zero, still = 9, extra = {}, move = {}, tuck = {}, crawl = 0, off = {}, whip = 0, curl = 0, reach = 0, drag = false, under = {}, bare = 0 }
 end
 
+-- Помост под зверем сдвинули (полотно дорожки): всё, что помнится в его осях, едет вместе с ним.
+function Acting.shift(a: State, by: Vector3)
+	for _, s in a.legs do
+		s.p += by
+		s.from += by
+	end
+	if a.pos then
+		a.pos += by
+	end
+end
+
 local asin = math.asin
 local SINK = 0.03 -- ровный ход: таз ниже стойки на столько ростов, и нога достаёт дальше
 local SAG = 0.06 -- на сколько ростов тело приседает на ходу, чтобы стопа доставала

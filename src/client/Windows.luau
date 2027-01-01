@@ -2066,6 +2066,11 @@ local function build(name: string)
 end
 
 -- stay: не закрывать, если окно уже открыто. Так его открывает круг на снегу.
+-- Окно питомцев сразу на этом звере.
+function Windows.pick(uid: string)
+	selected = uid
+	Windows.open("pets", true)
+end
 function Windows.open(name: string, stay: boolean?)
 	if not (layer.Parent :: ScreenGui).Enabled or Hud.training then
 		return -- идёт сцена вылупления или тренировка

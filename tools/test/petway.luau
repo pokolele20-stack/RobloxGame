@@ -125,7 +125,7 @@ for h, home in HOMES do
 	end
 end
 local solids = 0
-for _, o in WS:GetDescendants() do if o:IsA("BasePart") and o.CanCollide and o.Transparency == 1 then local q = yard:PointToObjectSpace(o.Position) if math.abs(q.X) < 31 and q.Z > 0 and q.Z < 98 then solids += 1 end end end
+for _, o in WS:GetDescendants() do if o:IsA("BasePart") and o.CanCollide and o.Transparency == 1 then local q = yard:PointToObjectSpace(o.Position) if math.abs(q.X) < 31 and q.Z > 0 and q.Z < require(Shared.Yard).TO then solids += 1 end end end
 check("преграды двора на месте", solids >= 10, solids)
 table.sort(cost)
 check(string.format("двор %d: %d раз погладили", DECOR, tries), tries >= 12)

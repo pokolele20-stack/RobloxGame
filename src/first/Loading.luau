@@ -29,7 +29,7 @@ local CAVE = { "den", "den_face", "den_shell", "den_wall", "den_spike", "den_roc
 local CAMP = { "start_gate", "campfire", "lodge", "cabin", "garage", "stall", "podium", "board", "nest", "fence", "lantern", "flag", "sign", "yeti_king", "cave", "sled_crystal",
 	"mount_a", "mount_b", "snow_a", "snow_b", "snow_c", "snow_big", "snow_bit1", "snow_bit2", "big_bo", "bo_finch", "bo_rowan" }
 
-local PLACES = { "^lake_", "^tower_", "^drum_", "^spring_", "^doze_", "^yard_", "^hill_[bdgt]%a+%d?$" } -- озеро, места на карте и двор: видны из лагеря сразу
+local PLACES = { "^lake_", "^tower_", "^drum_", "^spring_", "^doze_", "^yard_", "^lawn_", "^hill_[bdgt]%a+%d?$" } -- озеро, места на карте и двор: видны из лагеря сразу
 local TRIES = 3 -- файл не пришёл из-за сети: спрашиваем ещё
 
 local hex = Color3.fromHex
@@ -290,6 +290,7 @@ function Loading.plan(me: any, zones: { any }, names: { string }, eggs: any, pos
 		for _, id in CAMP do
 			put(near, id)
 		end
+		put(near, "run_1")
 		places(near)
 	else
 		for _, id in CAMP do
@@ -301,7 +302,7 @@ function Loading.plan(me: any, zones: { any }, names: { string }, eggs: any, pos
 				home = i
 			end
 		end
-		put(first, "mill_" .. math.ceil(((me:GetAttribute("Tread") :: number?) or 1) / 2))
+		put(first, "run_" .. math.ceil(((me:GetAttribute("Tread") :: number?) or 1) / 2))
 		put(near, (me:GetAttribute("Sled") :: string?) or "sled_start")
 	end
 	for id in string.gmatch((me:GetAttribute("Team") :: string?) or "", "([%w_]+):%w+:%d+") do

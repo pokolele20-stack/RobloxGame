@@ -454,7 +454,7 @@ return function(lib: any)
 			if arg[2] ~= "all" and not string.find(s, arg[2], 1, true) then continue end
 			conf.live, conf.visit = { s }, {}
 			local m, kind = meshOf(s), {}
-			for i, b in m.bones do kind[i] = if SOFTS(m)[i] then 3 elseif string.find(b, "^Wing") or string.find(b, "^Fin") or string.find(b, "^Fluke") then 2 else 1 end
+			for i, b in m.bones do kind[i] = if SOFTS(m)[i] then 3 elseif string.find(b, "^Wing") or string.find(b, "^Fin") or string.find(b, "^Fluke") or string.find(b, "^Float") then 2 else 1 end
 			for _, how in { "walk", "leap", "stand" } do
 				local srv, v = server(START), viewer(W, 7, START)
 				for f = 1, LONG * HZ do
@@ -464,6 +464,8 @@ return function(lib: any)
 					local pet = v.y.pets[1]
 					if not pet or f % 4 ~= 0 or f < 60 then continue end
 					local x, z, w, _, tau, leg = Walk.place(pet.track, pet.c)
+					local eats = false for _, q in pet.track.acts do eats = eats or q.act == "bowl" and pet.c > q.a and pet.c < q.b + 0.5 end -- у миски подшагивает: это не стойка
+					if eats then continue end
 					if how == (if leg and leg.how == "leap" or tau then "leap" elseif leg then "walk" else "stand") then skin(pet, 1) lab.span(1, V3(x, 0, z), w, kind) end
 				end
 				print(string.format("размах|%s|%s|мелкий|%s", s, how, lab.span()))
@@ -496,7 +498,7 @@ return function(lib: any)
 		local tally = {}
 		-- лента
 		local film = what == "film"
-		local os_bones = string.match(table.concat(arg, " "), "bones=(%S+)") -- углы костей вместо кадров: bones=Head,Neck
+		local os_bones = lib.bones -- углы костей вместо кадров: bones=Head,Neck
 		local t0, gap, fx, fz, span, deg, shots, up = lib.num(4, 10), lib.num(5, 0.2), lib.num(6, 0), lib.num(7, 50), lib.num(8, 24), lib.num(9, 30), lib.num(10, 8), lib.num(11, 0.55)
 		local TW, TH, COL, taken, tags = 420, 320, 4, 0, {}
 		if film then LONG = t0 + gap * shots + 0.1 lab.sheet(TW * COL, TH * math.ceil(shots / COL)) end
@@ -585,7 +587,7 @@ return function(lib: any)
 				local soft = SOFTS(m)
 				if st ~= "прыжок с дорожки" and st ~= "уходит" then
 					for side = -1, 1, 2 do
-						local d, b = lab.wall(slot, V3(if side < 0 then -60 else 29.2, -9, 14), V3(if side < 0 then -29.2 else 60, 6, 98), V3(side, 0, 0), soft)
+						local d, b = lab.wall(slot, V3(if side < 0 then -60 else 29.2, -9, 14), V3(if side < 0 then -29.2 else 60, 6, 133), V3(side, 0, 0), soft)
 						if d and d - 29.2 > 0.3 then hit("в заборе", pet, if side < 0 then "левый" else "правый", d - 29.2, 0.3, c, m.bones[b], "", st, "") end
 						local e, g = lab.wall(slot, V3(if side < 0 then -60 else 31.5, -9, -9), V3(if side < 0 then -31.5 else 60, 60, 120), V3(side, 0, 0), soft)
 						if e then hit("за двором", pet, if side < 0 then "слева" else "справа", e - 31.5, 0.3, c, m.bones[g], "", st, "") end

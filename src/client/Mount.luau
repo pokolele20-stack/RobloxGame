@@ -1358,10 +1358,10 @@ local function drive(dt: number)
 	local long, half = look.nose * one.body.s, look.wide + 0.6
 	local plot = Env.player:GetAttribute("Plot") :: number?
 	local spot = if plot then Plots.yard(plot):PointToObjectSpace(root.Position) else nil
-	if spot and abs(spot.X) < 34 and spot.Z > -14 and spot.Z < 100 then -- в своём дворе между вещами тесно: края широких задевают, иначе не проехать
-		-- Морда уже за боковым краем двора: там щиты и столбы, ширина растёт вместе с тем, сколько зверя вышло.
+	if spot and abs(spot.X) < 48 and spot.Z > -14 and spot.Z < Plots.LONG + 2 then -- в своём дворе между вещами и в проходе под аркой тесно: края широких задевают, иначе не проехать
+		-- Морда уже за проходом: там щиты и столбы, ширина растёт вместе с тем, сколько зверя вышло.
 		local nose = abs(Plots.yard(plot :: number):PointToObjectSpace((at * CF(0, 0, -long)).Position).X)
-		half = min(half, 2.3 + max(0, half - 2.3) * clamp((nose - 34) / (0.8 * long), 0, 1))
+		half = min(half, 2.3 + max(0, half - 2.3) * clamp((nose - 48) / (0.8 * long), 0, 1))
 	end
 	local low, high = 1.7 - one.doll.d.stand, 0.8 * look.height - one.doll.d.stand
 	if not free and look.glide then -- летит: упирается во всё, что выше пяти от места толчка, и на крышу с забора не попадёт

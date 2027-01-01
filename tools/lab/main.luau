@@ -551,10 +551,11 @@ table.sort(species)
 local function pick(list, what) if what == "all" then return list end local out = {} for _, q in string.split(what, ",") do for _, x in list do if x == q or string.find(x, q, 1, true) and not table.find(list, q) then table.insert(out, x) end end end return out end
 -- trace, bone, strip: последним словом можно дописать cut=0.87 (вещь пропала), pat=1.06 (гладят), late=1.4 (опоздал)
 for i = #arg, 1, -1 do
-	local k, v = string.match(arg[i], "^(%a+)=([%w.]+)$")
+	local k, v = string.match(arg[i], "^(%a+)=([%w.,_]+)$")
 	if k then
 		table.remove(arg, i)
 		if k == "plain" then HOW.plain = v continue end
+		if k == "bones" then HOW.bones = v continue end
 		if k == "near" or k == "seed" or k == "sudden" or k == "gone" or k == "come" or k == "long" or k == "step" or k == "shut" or k == "fence" then HOW[k] = tonumber(v) continue end
 		HOW[if k == "late" then "late" else "cut"] = tonumber(v)
 		HOW.pat = k == "pat" or nil
@@ -1066,7 +1067,7 @@ elseif mode == "reach" then -- размах зверя в сцене каждо�
 		for _, id in pick(Decor.order, WHAT) do
 			for _, big in if SIZE == "small" or Walk.body(s, GROWN).mass > 11 then (if SIZE == "grown" then {} else { false }) elseif SIZE == "grown" then { true } else { false, true } do -- гости тяжелее не бывают
 				local m, kind = meshOf(s), {}
-				for i, b in m.bones do kind[i] = if SOFTS(m)[i] then 3 elseif string.find(b, "^Wing") or string.find(b, "^Fin") or string.find(b, "^Fluke") then 2 else 1 end
+				for i, b in m.bones do kind[i] = if SOFTS(m)[i] then 3 elseif string.find(b, "^Wing") or string.find(b, "^Fin") or string.find(b, "^Fluke") or string.find(b, "^Float") then 2 else 1 end
 				for _, side in string.split(arg[5] or "0,5", ",") do
 					side = tonumber(side)
 					local n = 0
@@ -1218,7 +1219,7 @@ elseif mode == "jerk" then -- рывки тела по кадрам (плавн�
 		end
 	end end end end
 elseif mode == "yard" then -- двор целиком: tools/lab/yard.luau
-	lab.load(lab.read("tools/lab/yard.luau"), "=yard")()({ W = W, arg = arg, num = num, meshOf = meshOf, SOFTS = SOFTS, SOFT = SOFT, fall = fall, trinkets = function(id) WHAT = id trinkets() end })
+	lab.load(lab.read("tools/lab/yard.luau"), "=yard")()({ W = W, arg = arg, num = num, meshOf = meshOf, SOFTS = SOFTS, SOFT = SOFT, fall = fall, trinkets = function(id) WHAT = id trinkets() end, bones = HOW.bones })
 elseif mode == "strip" then
 	local s = pick(species, WHO)[1]
 	local from, to, step, view = num(7, 0), num(8, 99), num(9, 0.1), arg[10] or "side"

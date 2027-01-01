@@ -96,6 +96,9 @@ local function newPlayer(name, id)
 			return (attrs :: any)[method](attrs, ...)
 		end
 	end
+	function p.IsA(_, class)
+		return class == "Player" or class == "Instance"
+	end
 	function p.HasAppearanceLoaded()
 		return true
 	end

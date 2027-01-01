@@ -53,6 +53,39 @@ for _, s in { "", "zz", "????", "0100", 5, "00zz11", ("01"):rep(400) } do
 	ok("битая запись не роняет", typeof(Decor.unpack(s)) == "table", s)
 end
 -- Готовые дворы: сколько вещей, каждая на годном месте, середина от дороги до калитки пуста, запись влезает целиком.
+-- Двор стал глубже, 28 рядов было, 38 стало. Сохранение прежней версии стоит где стояло, а при откате дальние вещи
+-- прежняя версия не ставит, но и купленными они быть не перестают: лежат на полке.
+local NEW, KEEP = Decor.L, Decor.KEEP
+ok("глубина та же, что у поля и у плана", Decor.L * Decor.CELL == require("Yard").TO and require("Yard").TO == require("Plots").LONG, Decor.L)
+for round = 1, 40 do
+	local function fill(from, to)
+		local list, own = {}, {}
+		for _ = 1, 50 do
+			local id = Decor.order[rng:NextInteger(1, #Decor.order)]
+			local t = Decor.near(list, Decor.snap(id, rng:NextInteger(0, 3), rng:NextNumber(-34, 34), rng:NextNumber(from, to)))
+			if t and Decor.count(list, id) < Decor.many(id) then table.insert(list, t) own[id] = (own[id] or 0) + 1 end
+		end
+		return list, own
+	end
+	Decor.L, Decor.KEEP = 28, { { 7, 0, 4, 2 }, { 6, 24, 6, 4 } }
+	local raw = Decor.pack((fill(0, 98)))
+	local was = Decor.unpack(raw)
+	Decor.L, Decor.KEEP = NEW, KEEP
+	local now = Decor.unpack(raw)
+	local same = #was == #now
+	for i, t in was do local n = now[i] same = same and n ~= nil and n.id == t.id and n.cx == t.cx and n.cz == t.cz and n.r == t.r and Decor.at(n).Position.X == Decor.at(t).Position.X and Decor.at(n).Position.Z == Decor.at(t).Position.Z end
+	ok("старое сохранение: вещи на своих местах", same, #was .. " " .. #now)
+	local list, own = fill(0, 133)
+	raw = Decor.pack(list)
+	Decor.L, Decor.KEEP = 28, { { 7, 0, 4, 2 }, { 6, 24, 6, 4 } }
+	local back = Decor.owned(Decor.unpack(raw), own)
+	local stood, near = {}, true
+	for _, t in back do local _, d = Decor.size(t.id, t.r) near = near and t.cz + d <= 28 stood[t.id] = (stood[t.id] or 0) + 1 end
+	local all = true
+	for id, n in own do all = all and n - (stood[id] or 0) >= 0 end
+	ok("откат: дальних нет, остальные стоят, все куплены", near and all and #back < #list, #back .. " " .. #list)
+	Decor.L, Decor.KEEP = NEW, KEEP
+end
 for level, most in { 7, 14, 22 } do
 	local list = Decor.START[level]
 	ok("вещей в готовом дворе", #list == most, #list)
