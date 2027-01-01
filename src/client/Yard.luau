@@ -64,7 +64,7 @@ end
 
 -- Моё поглаживание: сначала зверь поворачивается ко мне, потом идёт сцена.
 -- calm: стоял ли с начала: клавишу мог нажать на ходу.
-local mine: { yard: Item, pet: Life.Pet, t: number, late: number, base: CFrame, way: Cuddle.Way, n: number, calm: boolean, wide: Wide.Shot?, ride: number, long: number, push: number, fov: number, close: boolean, out: number?, scene: Scene?, last: CFrame?, speed: number?, there: boolean }? = nil -- speed: скорость, пока его ведут к месту, there: дошёл
+local mine: { yard: Item, pet: Life.Pet, t: number, late: number, base: CFrame, way: Cuddle.Way, n: number, calm: boolean, wide: Wide.Shot?, ride: number, long: number, push: number, hid: boolean, fov: number, close: boolean, out: number?, scene: Scene?, last: CFrame?, speed: number?, there: boolean }? = nil -- speed: скорость, пока его ведут к месту, there: дошёл
 -- Сцены вида: первая полная, для первой встречи, дальше короткие.
 local cuddles: any = script.Parent.cuddles
 local unread: { any } = cuddles:GetChildren() -- сцены поглаживания читаются по одной за кадр: разом с появлением кнопки это рывок в 8–10 мс
@@ -718,7 +718,7 @@ function Yard.pet(player: any, role: string, n: number?)
 	Sound.play("near", 1.5, 0.3)
 	if not base then
 		if not n then
-			mine = { yard = y, pet = pet, t = 0, late = LATE + 1.3, base = y.base * CF(here), way = way, n = Rules.CLOSE, close = true, calm = false, fov = 70, out = nil, scene = nil, last = nil, speed = nil, there = false, wide = nil, ride = 0, long = RIDE, push = 0 }
+			mine = { yard = y, pet = pet, t = 0, late = LATE + 1.3, base = y.base * CF(here), way = way, n = Rules.CLOSE, close = true, calm = false, fov = 70, out = nil, scene = nil, last = nil, speed = nil, there = false, wide = nil, ride = 0, long = RIDE, push = 0, hid = false }
 			glad(y, pet, root.Position + V3(0, 1.5, 0))
 			Net.Send("Yard.Pet", player.UserId, role, Rules.CLOSE, here.X, here.Z, yaw, stop)
 		end
@@ -728,10 +728,11 @@ function Yard.pet(player: any, role: string, n: number?)
 	Yard.way = way
 	y.turn, y.glad = (base * CF(0, 0, -12)).Position, false
 	local cam = Env.camera()
-	mine = { yard = y, pet = pet, t = 0, late = max(LATE + 1.3, stop - clock.t + Rules.TURN + 0.6), base = base, way = way, n = which, close = false, calm = false, fov = cam.FieldOfView, out = nil, scene = nil, last = nil, speed = nil, there = false, wide = if which >= Rules.TREAT then wide(y, pet, way, base, root.Position) else nil, ride = 0, long = RIDE, push = 0 }
+	local hid = which == 1 or which >= Rules.TREAT or Yard.brief
+	mine = { yard = y, pet = pet, t = 0, late = max(LATE + 1.3, stop - clock.t + Rules.TURN + 0.6), base = base, way = way, n = which, close = false, calm = false, fov = cam.FieldOfView, out = nil, scene = nil, last = nil, speed = nil, there = false, wide = if which >= Rules.TREAT then wide(y, pet, way, base, root.Position) else nil, ride = 0, long = RIDE, push = 0, hid = hid }
 	y.near, y.hello = role, false
-	if which == 1 or which >= Rules.TREAT then
-		Hud.show(false) -- короткая сцена кнопок не прячет
+	if hid then
+		Hud.show(false) -- короткая сцена кнопок не прячет, только в обучении
 	end
 	cam.CameraType = Enum.CameraType.Scriptable
 	board(y, false)
@@ -874,7 +875,7 @@ local function handle(dt: number)
 	end
 	local go = Yard.steer()
 	m.calm = m.calm or not go
-	if go and (m.calm or m.t > 0.35) or not root or m.n > 1 and m.n < Rules.TREAT and not Hud.free() then
+	if go and (m.calm or m.t > 0.35) or not root or not m.hid and not Hud.free() then
 		let(m, true)
 	elseif not m.scene then
 		local hum = (char :: Model):FindFirstChildOfClass("Humanoid")
@@ -1172,7 +1173,7 @@ local function offer(y: Item, me: Vector3?, held: boolean, dt: number)
 	y.asks = if who then who.role else nil
 	-- Рука у миски или у мяча: их кнопка, если рядом никто не ждёт ласки.
 	local toy, comes: Life.Pet? = nil :: Toy?, nil
-	if me and y.player == Env.player and not mine and not held and Hud.free() and not Mounts.away[Env.player] and not (who and waits(who)) then
+	if me and y.player == Env.player and not Yard.brief and not mine and not held and Hud.free() and not Mounts.away[Env.player] and not (who and waits(who)) then
 		for _, one in TOYS do
 			local far = ((y.base:PointToObjectSpace(me) - one.spot) * V3(1, 0, 1)).Magnitude - (if y.toy == one.n then 1.5 else 0)
 			local him = if who then (((who :: Life.Pet).at.Position - me) * V3(1, 0, 1)).Magnitude else math.huge
@@ -1347,7 +1348,7 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 		if pet.c > -1e8 and pet.owed <= 0.5 and seen and late then
 			pet.owed += dt
 			Life.glide(pet, clock)
-		elseif s or seen or y.turn or pet.c < -1e8 or pet.owed > 3 then -- кого не видно, тот живёт только по часам
+		elseif s or seen or y.turn or pet.extra or pet.c < -1e8 or pet.owed > 3 then -- кого не видно, тот живёт только по часам
 			if pet.owed > 0.4 then
 				table.clear(pet.act.legs)
 			end
