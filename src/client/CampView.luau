@@ -22,6 +22,7 @@ local Guide = require(script.Parent.Guide)
 local Novice = require(script.Parent.Novice)
 local Path = require(script.Parent.Path)
 local Yard = require(script.Parent.Yard)
+local YardDecor = require(script.Parent.YardDecor)
 local Turn = require(script.Parent.Turn)
 local Animator = require(script.Parent.Animator)
 local Double = require(script.Parent.Double)
@@ -1191,6 +1192,40 @@ function Camp.nested(): boolean
 	return plot ~= nil and #plot.nests > 0
 end
 
+-- Ряд гнёзд закрывает двор от дороги, а вещи двора стоят теснее широкого зверя. Пока я верхом, гнёзда и низкие вещи не держат; слез рядом: снова твёрдые, когда отойду.
+local soft = false
+local function yield(me: BasePart?)
+	local ride = Env.player:GetAttribute("Mount") ~= nil
+	if not ride and not soft then
+		return
+	end
+	soft = ride
+	local here = if me then me.Position else nil
+	local function each(box: Instance)
+		for _, p in box:GetChildren() do
+			if p:IsA("Part") and p.Transparency == 1 and (p.CanCollide or p:GetAttribute("Soft")) then
+				local size = p.ExtentsSize
+				local clear = not ride and (not here or (((here :: Vector3) - p.Position) * Vector3.new(1, 0, 1)).Magnitude > math.max(size.X, size.Z) / 2 + 1.7)
+				if ride and p.CanCollide then
+					p.CanCollide = false
+					p:SetAttribute("Soft", true)
+				elseif clear then
+					p.CanCollide = true
+					p:SetAttribute("Soft", nil)
+				end
+				soft = soft or not clear
+			end
+		end
+	end
+	for _, plot in plots do
+		local nests = plot.folder:FindFirstChild("Nests")
+		if nests then
+			each(nests)
+		end
+	end
+	YardDecor.low(each)
+end
+
 function Camp.update(dt: number, inCamp: boolean)
 	local seen: { [Player]: boolean } = {}
 	local busy = false -- за кадр строится один зверь на весь лагерь
@@ -1210,6 +1245,7 @@ function Camp.update(dt: number, inCamp: boolean)
 	local t = os.clock()
 	local me = Env.player.Character and Env.player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local near = if me and not inCamp then Path.near(me.Position) else nil
+	yield(me)
 	-- От камеры почти до головы игрока. До самой головы нельзя: зверь пропадал бы, стоит подойти к нему вплотную.
 	local eye = Env.camera().CFrame.Position
 	local head = if me then eye:Lerp(me.Position + Vector3.new(0, 1.5, 0), 0.75) else eye
