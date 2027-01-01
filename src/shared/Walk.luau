@@ -72,6 +72,9 @@ local SIZE: { [string]: { number } } = {
 	astral_leviathan = { 5.33, 10.6, 10.6, 6.17, 11.1, 0 },
 	star_anomalocaris = { 8.37, 5.48, 5.48, 2.04, 7.26, 0 },
 	walrus_pup = { 7.9, 7.1, 8.5, 4.6, 9.69, 3.2 },
+	prism_ceratops = { 5.9, 4.3, 8.1, 2.7, 11.32, 3.7 },
+	hoop_cobra = { 4.9, 5.6, 7.4, 3.3, 11.32, 0 },
+	shatter_bull = { 5.3, 4.4, 7.3, 2.3, 11.32, 4.3 },
 }
 Walk.SIZE = SIZE
 -- Морда у вещи: насколько вперёд от точки зверя выходит твёрдое (нос, клюв, бивни), когда он стоит и смотрит. Без усов, хобота, ушей и рогов.
@@ -86,7 +89,7 @@ local NOSE: { [string]: number } = {
 	crystal_dimetrodon = 8.7, void_tarasque = 14.4, magma_therizino = 4.5, dune_secretary = 3.0, shroom_armadillo = 6.5, phoenix = 4.9,
 	nebula_quetzal = 6.3, inferno_dragon = 5.2, toxic_hydra = 6.9, toxic_angler = 5.4, moon_moth = 3.1, crystal_nautilus = 4.0,
 	prism_mantis = 7.1, candy_glaucus = 5.9, candy_hippocampus = 4.3, candy_kraken = 4.2, crystal_dragon = 10.6, astral_leviathan = 11.2,
-	star_anomalocaris = 8.6, walrus_pup = 8.9,
+	star_anomalocaris = 8.6, walrus_pup = 8.9, prism_ceratops = 7.4, hoop_cobra = 6.6, shatter_bull = 6.6,
 }
 Walk.NOSE = NOSE
 -- На сколько дальше встать, когда подходит под 45 градусов: полширины головы, бивней, лап.
@@ -97,7 +100,7 @@ local CHEEK: { [string]: number } = {
 	crystal_dimetrodon = 0.5, void_tarasque = 0.6, magma_therizino = 1.1, dune_secretary = 0.5, shroom_armadillo = 1.0, phoenix = 0.5,
 	nebula_quetzal = 0.5, inferno_dragon = 0.5, toxic_hydra = 4.2, toxic_angler = 0.5, moon_moth = 0.5, crystal_nautilus = 0.9,
 	prism_mantis = 0.5, candy_glaucus = 0.5, candy_hippocampus = 0.5, candy_kraken = 0.6, crystal_dragon = 1.4, astral_leviathan = 0.5,
-	star_anomalocaris = 0.5, walrus_pup = 1.4,
+	star_anomalocaris = 0.5, walrus_pup = 1.4, prism_ceratops = 2.2, hoop_cobra = 1.2, shatter_bull = 1.4,
 }
 Walk.ACTS = { "look", "meet", "push", "climb", "enter", "pass", "step", "eat", "warm", "lie", "sniff", "peek", "sit", "listen", "scratch", "gone", "wait", "bowl" } -- wait: сидит перед хозяином и ждёт ласки
 local GROUP: { [string]: string } = { food = "eat", light = "warm", rest = "lie", nature = "sniff", fence = "peek", home = "sit", pretty = "listen", play = "scratch" }
