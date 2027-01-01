@@ -949,6 +949,17 @@ local L, State, Hud, RunView, Intro, Controls
 local function client(name, id, o)
 	join(name, id, o)
 	L, State, Hud, RunView, Intro, Controls = C.mod("L10n"), C.mod("State"), C.mod("Hud"), C.mod("RunView"), C.mod("Intro"), C.mod("Controls")
+	-- В облаке Humanoid сам не ходит: во дворе к зверю его ведёт проверка, с той скоростью, которую просит игра.
+	local Lake, Yard = C.mod("Lake"), C.mod("Yard")
+	local go, last = Lake.move, 0
+	Lake.move = function(one, vx, vz, yaw)
+		go(one, vx, vz, yaw)
+		local dt = math.min(0.1, os.clock() - last)
+		last = os.clock()
+		if Yard.busy() then
+			one.root.CFrame += Vector3.new(vx, 0, vz) * dt
+		end
+	end
 end
 -- Ждёт на клиенте состояние, отправленное после вызова: то, что уже в пути, старое.
 local function sync()
