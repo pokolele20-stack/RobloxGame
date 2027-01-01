@@ -647,7 +647,7 @@ local function rider(one: One, dt: number)
 			b.own.rear = 0
 		end
 		local want = if one.air > 0 or one.rear > 0 then "air" elseif one.landed < 0.24 and i.speed < 6 then "land" elseif one.trick then "trick" else nil
-		Kit.move(b, dt, base, want, if want == "air" then look.loft or 0.08 elseif want == "trick" then 0.4 elseif one.landed < 0.3 then (look.settle or 0.13) else 0.24, one.vy, one.up)
+		Kit.move(b, dt, base, want, if want == "air" then look.loft or 0.08 elseif want == "trick" then 0.4 elseif one.landed < 0.3 then (look.settle or 0.13) else 0.24, one.vy, if one.rear > 0 then 0 else one.up)
 		Saddle.feel(one, dt)
 		local hands: any = {}
 		spec = if look.sit then (look.sit :: any)(one, hands, dt) else Saddle.sit(one)
