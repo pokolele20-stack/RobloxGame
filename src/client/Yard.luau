@@ -36,6 +36,7 @@ local Wide = require(script.Parent.YardWide)
 local Yard = {
 	way = nil :: Cuddle.Way?,
 	brief = false, -- обучение: первое поглаживание короткое, полная сцена останется на потом
+	saddle = false, -- обучение, шаг верхом: и у ждущего зверя большая кнопка «Верхом»
 	ride = nil :: ((string) -> ())?, -- сесть верхом на своего питомца, ставит Mount
 }
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
@@ -1187,7 +1188,7 @@ local function offer(y: Item, me: Vector3?, held: boolean, dt: number)
 	if toy and comes then
 		who = comes
 	end
-	local uid = if who and not toy and y.player == Env.player and Mounts.KIND[who.s] and not waits(who) and Yard.ride then uidOf(who) else nil
+	local uid = if who and not toy and y.player == Env.player and Mounts.KIND[who.s] and (not waits(who) or Yard.saddle) and Yard.ride then uidOf(who) else nil
 	if who and not y.prompt then
 		y.handle = Make.anchor(who.at, y.folder)
 		local prompt = Ui.new("ProximityPrompt", { ActionText = "", ObjectText = "", MaxActivationDistance = Rules.REACH + 8, RequiresLineOfSight = false, Enabled = false, Style = Enum.ProximityPromptStyle.Custom, KeyboardKeyCode = Enum.KeyCode.E, GamepadKeyCode = Enum.KeyCode.ButtonX }, y.handle) :: ProximityPrompt
