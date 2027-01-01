@@ -17,11 +17,17 @@ local Beast: any = {
 	height = 11.4, run = 38, soak = 0.5, loft = 0.16, fidget = true, bye = true, nose = 1.7, zoom = 21, bounce = 15, start = 0.05, room = 6, spring = 1.32, touch = 0, print = 0.45, bow = 0.4, stoop = 0.24, wide = 2.1,
 	on = "Head", hold = "Ear", seat = V3(0, 3.36, 0), grip = { V3(0.46, 3.52, -0.5), V3(0.44, 3.45, -0.48) }, hang = V3(2.2, -1.2, -0.55),
 	pad = { { -0.3, 3.29, -0.1, 0 }, { 0, 3.4, -0.1, 0 }, { 0.3, 3.29, -0.1, 0 }, { -0.3, 3.26, 0.1, 0 }, { 0, 3.38, 0.1, 0 }, { 0.3, 3.26, 0.1, 0 }, { -0.3, 3.11, 0.3, 0 }, { 0, 3.21, 0.3, 0 }, { 0.3, 3.11, 0.3, 0 } },
-	push = 1, way = -1, brush = { "Tail3", V3(0, 4.1, 1.9), 0.45 },
+	push = 1, way = -1, brush = { "Tail3", V3(0, 4.05, 1.85), 0.6 },
 	legs = { LegBL = { tip = 1.45, heel = 0.05 }, LegBR = { tip = 1.45, heel = 0.05 } },
 	gaits = {
-		{ name = "hop", gait = { from = 0, rate = function(v) return 1.35 + 0.05 * v end, duty = 0.42, high = { F = 0, B = 0.5 }, curl = { F = 0, B = 0.7 }, off = { LegBL = 0, LegBR = 0.04 }, hit = 0.5 } },
-		{ name = "bound", gait = { from = 13, rate = function(v) return 1.5 + 0.012 * v end, duty = 0.15, high = { F = 0, B = 1.05 }, curl = { F = 0, B = 1 }, off = { LegBL = 0, LegBR = 0.03 }, hit = 0.9 } },
+		{ name = "hop", gait = { from = 0, rate = function(v) return 1.35 + 0.05 * v end, duty = 0.42, high = { F = 0, B = 0.5 }, curl = { F = 0, B = 0.7 }, off = { LegBL = 0, LegBR = 0.03 }, hit = 0.2 } },
+		{ name = "bound", gait = { from = 13, rate = function(v) return 1.37 + 0.0305 * v end, duty = 0.24, high = { F = 0, B = 1.05 }, curl = { F = 0, B = 1 }, off = { LegBL = 0, LegBR = 0.02 }, hit = 0.3 } },
+	},
+	-- Как скачет тушканчик: касается чуть впереди таза полусогнутой ногой; стопа стоит, тело проезжает над ней и оседает; нога распрямляется назад, последним отрывается палец;
+	-- в полёте догоняет, складывается под телом, пятка у основания хвоста, и раскрывается перед самой землёй. Числа сняты tools/preview/gait.py.
+	stride = {
+		hop = { B = { roll0 = 0.106, flat = 0.345, from = 0.21, sl = 0.678, ext = 0.869, swing = { { -0.1, V3(0.986, -0.403, 0.991) }, { 0, V3(0.744, -0.394, 1.41) }, { 0.236, V3(1.47, -0.535, 0.954) }, { 0.461, V3(0.877, -0.62, 0.422) }, { 0.691, V3(0.282, -0.832, -0.084) }, { 0.781, V3(0.237, -0.922, 0.0266) }, { 1, V3(0.106, -0.827, 0.686) }, { 1.1, V3(0.233, -0.434, 0.713) } } } },
+		bound = { B = { roll0 = 0.05, flat = 0.6, from = 0.2, sl = 0.00706, ext = 0.966, swing = { { -0.1, V3(0.258, -0.344, 1.43) }, { 0, V3(1.19, -0.558, 1.53) }, { 0.126, V3(1.7, -0.955, 1.21) }, { 0.488, V3(2.09, -0.92, 0.637) }, { 0.659, V3(1, -0.888, -0.266) }, { 0.749, V3(0.481, -0.984, -0.204) }, { 1, V3(0.05, -1.35, 0.135) }, { 1.1, V3(0.479, -0.437, 3.13) } } } },
 	},
 	soft = {
 		EarL1 = { 4, 0.5, 0.15 }, EarR1 = { 3.9, 0.5, 0.15 }, EarL2 = { 2.3, 0.28, 0.7 }, EarR2 = { 2.15, 0.28, 0.7 },
@@ -103,7 +109,7 @@ function P.idle(o: Kit.Pose, p: number, i: Kit.Info)
 		if itch > 0.5 then
 			o.fBR = 1
 		end
-		o.BR, o.cBR = V3(0.25, 0.75 + 0.12 * sin(t * 40), -0.15) * itch, 0.5 * itch
+		o.BR, o.cBR = V3(0.28, 0.22 + 0.08 * sin(t * 40), -0.05) * itch, 0.5 * itch
 	end
 	if h > 0 and h < 1 then
 		o.y += keys({ { 0, 0 }, { 0.25, -0.22 }, { 0.55, 0.5 }, { 0.85, -0.16 }, { 1, 0 } }, h)
@@ -115,18 +121,28 @@ function P.idle(o: Kit.Pose, p: number, i: Kit.Info)
 	end
 end
 
--- Высота скачка: в опоре проседает, в полёте дуга.
-local function arc(p: number, duty: number, deep: number, high: number): number
-	if p < duty then
-		return -deep * sin(pi * p / duty)
+-- Высота тела за скачок: коснулся на yd, осел до ym в доле qm опоры, оторвался на yt, в полёте поднялся ещё на high. Скорость нигде не рвётся.
+local function arc(p: number, duty: number, yd: number, ym: number, yt: number, high: number, qm: number): number
+	local a = 2 * high + math.sqrt(4 * high * (high + yt - yd))
+	local c = a + yt - yd
+	if p >= duty then
+		local w = (p - duty) / (1 - duty)
+		return yt + a * w - c * w * w
 	end
-	local u = (p - duty) / (1 - duty)
-	return high * 4 * u * (1 - u)
+	local k = duty / (1 - duty)
+	return Kit.herm({ { 0, yd, (a - 2 * c) * k }, { qm, ym, 0 }, { 1, yt, a * k } }, p / duty)
 end
+-- Нога в воздухе: щиколотка от бедра и поворот стопы (X поворот, Y и Z место), как в stride.
+local function dangle(o: any, key: string, q: Vector3)
+	o["f" .. key], o["c" .. key], o[key] = 1, q.X, V3(0, q.Y + 0.83, q.Z - 0.34)
+end
+-- Прыжок вверх: вытянутая нога с опущенным носком, поджал под себя, раскрыл к земле.
+local UPWARD = { { 0, V3(1.3, -1.45, 0.3) }, { 0.2, V3(1.45, -1.3, 0.5) }, { 0.5, V3(0.95, -0.7, 0.35) }, { 0.8, V3(0.4, -0.95, 0.15) }, { 1, V3(0.05, -1.2, 0.25) } }
 function P.hop(o: Kit.Pose, p: number, i: Kit.Info)
 	rest(o, p, i)
 	o.x, o.roll, o.look = 0, 0, 0
-	o.y = -0.05 + arc(p, 0.42, 0.2, 0.32)
+	o.y = arc(p, 0.42, 0.146, -0.12, 0.34, 0.25, 0.473)
+	o.BL, o.BR = V3(0, 0, 1.21), V3(0, 0, 1.21) -- опора под тазом и за ним, а не перед мордой
 	o.pitch, o.arch = 0.09 * wave(p, 0.5), 0.05 * wave(p, 0.15)
 	o.nose = -0.04 * wave(p, 0.55)
 	ears(o, 0.05, 0.18 + 0.28 * wave(p, 0.62), 0.08)
@@ -135,11 +151,11 @@ function P.hop(o: Kit.Pose, p: number, i: Kit.Info)
 end
 -- Большие скачки: толчок, вытянулся, подобрал ноги, вынес их вперёд. Хвост машет навстречу телу.
 function P.bound(o: Kit.Pose, p: number, i: Kit.Info)
-	o.y = -0.1 + arc((p + 0.08) % 1, 0.31, 0.42, 0.72) -- просадка длиннее опоры: скорость тела на толчке не рвётся
-	o.pitch = -0.1 + 0.2 * wave(p, 0.3)
-	o.arch = 0.03 + 0.14 * wave(p, 0.98)
+	o.pitch = -0.06 + 0.13 * wave(p, 0.3)
+	o.arch = 0.02 + 0.1 * wave(p, 0.98)
+	o.y = arc(p, 0.24, 0.59, 0.24, 0.584, 0.381, 0.37) + 0.37 * (o.pitch + o.arch / 2) -- нос вверх опускает зад: таз держит свою высоту
 	o.neck, o.nose = 0, -0.03 + 0.06 * wave(p, 0.35)
-	o.BL, o.BR = V3(0, 0, 0.5), V3(0, 0, 0.5)
+	o.BL, o.BR = V3(0, 0, 1.44), V3(0, 0, 1.44)
 	o.roll, o.tilt = 0.02 * sin(TAU * p), 0
 	ears(o, 0.16, 0.75 + 0.35 * wave(p, 0.55), 0.1)
 	paws(o, 0.45 + 0.25 * wave(p, 0.4), TAU * p)
@@ -149,11 +165,10 @@ end
 -- Прыжок: вдвое выше обычного, вниз спускается на крутящихся ушах.
 function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	local u = i.own.leap or 0.5
-	o.fBL, o.fBR = 1, 1
-	o.BL = keys({ { 0, V3(0, 0, 0.7) }, { 0.2, V3(0, 0.15, 0.9) }, { 0.5, V3(0, 0.55, 0) }, { 0.85, V3(0, 0.3, -0.45) }, { 1, V3(0, 0, -0.5) } }, u)
-	o.BR = o.BL + V3(0, 0.08 * sin(i.t * 13), 0.12 * sin(i.t * 13)) * hill(u, 0.3, 0.5, 0.8, 0.95)
-	o.cBL = keys({ { 0, 1.1 }, { 0.3, 1.2 }, { 0.6, 0.4 }, { 1, -0.15 } }, u)
-	o.cBR = o.cBL
+	local leg: Vector3 = keys(Beast.stride.bound.B.swing, u)
+	local kick = hill(u, 0.35, 0.5, 0.75, 0.9)
+	dangle(o, "BL", leg)
+	dangle(o, "BR", leg + V3(0.15 * sin(i.t * 13), 0, 0.12 * sin(i.t * 13)) * kick)
 	o.pitch = keys({ { 0, 0.24 }, { 0.4, 0.12 }, { 0.8, -0.06 }, { 1, -0.02 } }, u)
 	o.arch = keys({ { 0, -0.1 }, { 0.5, 0.06 }, { 1, 0.1 } }, u)
 	o.nose = 0.04
@@ -251,17 +266,18 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 		o.fBR = 1
 	end
 	o.BR, o.cBR = V3(0.05, 0.34 * beat, -0.1) * drum, -0.42 * beat * drum
-	if flying then
-		o.fBL, o.fBR = 1, 1
-		-- Вытянулся на толчке, поджал ноги наверху, вынес их к земле; на пропеллере перебирает ими в воздухе.
-		local rise = if t < 1.9 then (t - HOP[1][1]) / 0.48 elseif t < 2.9 then (t - HOP[2][1]) / 0.64 else clamp((t - FLY) / (TOPS - FLY), 0, 1) * 0.5
-		local legs = keys({ { 0, V3(0, 0, 0.7) }, { 0.25, V3(0, 0.1, 0.6) }, { 0.5, V3(0, 0.45, 0) }, { 0.8, V3(0, 0.15, -0.35) }, { 1, V3(0, 0, -0.1) } }, rise)
+	local first = if t < 1.9 then HOP[1] elseif t < 2.9 then HOP[2] else nil
+	local rise = if first then (t - first[1]) / (first[2] - first[1]) else clamp((t - FLY) / (TOPS - FLY), 0, 1) * 0.5
+	if flying and up > (if rise < 0.4 then 1 else 0.35) then -- на толчке стопы ещё на снегу, нога распрямляется под телом
+		local leg: Vector3 = keys(UPWARD, rise)
+		-- На пропеллере перебирает ногами, к земле вытягивает обе.
 		local spin = hill(t, TOPS - 0.1, TOPS + 0.2, DROP - 0.1, DROP + 0.05)
 		local paddle = t * 11
-		o.BL = legs:Lerp(V3(0, -0.1 + 0.16 * sin(paddle), 0.2 + 0.34 * cos(paddle)), spin):Lerp(V3(0, 0, -0.1), oops)
-		o.BR = legs:Lerp(V3(0, -0.1 - 0.16 * sin(paddle), 0.2 - 0.34 * cos(paddle)), spin):Lerp(V3(0, 0, -0.1), oops)
-		o.cBL = (1 - rise * 0.6) * (1 - oops)
-		o.cBR = o.cBL
+		local function foot(side: number): Vector3
+			return leg:Lerp(V3(1.1 + 0.3 * sin(paddle + 1.2) * side, -1.05 + 0.18 * sin(paddle) * side, 0.35 + 0.4 * cos(paddle) * side), spin):Lerp(V3(0.35, -1.3, 0.2), oops)
+		end
+		dangle(o, "BL", foot(1))
+		dangle(o, "BR", foot(-1))
 	end
 	local fly = if flying then 1 - big else 0
 	ears(o, 0, 0.05 + 0.5 * flat - 0.3 * oops + 0.35 * press + 0.5 * fly * cos(t * 9), 0.08 + 0.5 * flat)
