@@ -292,10 +292,11 @@ do
 	born() sit()
 	wall(V3(400, 30, 4), CF(0, 15, -40)) -- шире, чем успеет обежать
 	local deep, back, was, s = -9, 0, 0, nil
+	local x0 = r.Position.X -- зверь мог лечь сбоку от игрока: едет оттуда
 	stick = V3(0, 0, -1)
 	run(4, function(one) s = one.body.s deep = math.max(deep, look.nose * s - (38 - (AT.Z - one.root.Position.Z))) end)
 	check("морда в стену не входит", deep < 0.7, string.format("%.2f", deep))
-	check("  и вдоль неё не едет: игрок жмёт прямо", math.abs(r.Position.X - AT.X) < 3, string.format("%.1f", r.Position.X - AT.X))
+	check("  и вдоль неё не едет: игрок жмёт прямо", math.abs(r.Position.X - x0) < 3, string.format("%.1f", r.Position.X - x0))
 	-- крутой поворот вдоль стены и обратно
 	local jump, last = 0, r.Position
 	for _, way in { V3(1, 0, 0), V3(-1, 0, 0), V3(0.7, 0, -0.7), V3(-0.7, 0, -0.7), V3(0, 0, 1), V3(0, 0, -1) } do
