@@ -191,7 +191,7 @@ local function covers(b: Kit.Body, from: Vector3, to: Vector3): boolean
 	return max(low.X, low.Y, low.Z, 0) <= min(high.X, high.Y, high.Z, 1)
 end
 local function unveil(one: any, eye: Vector3, dt: number)
-	local b: Kit.Body? = if one and one.phase ~= "ride" then one.body else nil
+	local b: Kit.Body? = if one and one.phase ~= "ride" and not (one.phase == "up" and one.look.mound) then one.body else nil -- mound: вылетает из-под ног, игрок сразу сверху, прятать зверя в его главный миг незачем
 	if b and b.base and b.rig ~= veil.rig then
 		if veil.rig then
 			tint(0)

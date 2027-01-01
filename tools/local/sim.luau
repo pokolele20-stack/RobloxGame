@@ -210,11 +210,12 @@ local function legs(one, mark)
 			local low = math.min((m * (if n3 then V3.new(0, -l.a.Y, -l.tip) else l.v2 - V3.new(0, l.a.Y, 0))).Y, (m * (if n3 then V3.new(0, -l.a.Y, l.heel) else l.v2 - V3.new(0, l.a.Y, 0))).Y)
 			if not (b.o and b.o.dug) then note(mark .. ": под снегом " .. l.name, one.at.Y - b.info.up - low, 0.4 * b.s, true) end -- dug: сам вылетает из снега
 			if l.mode == "on" and vy <= 0 and old[l.name] and old[l.name].mode == "on" and not l.tear and not (b.o and b.o.dug) then note(mark .. ": висит над снегом " .. l.name, (if n3 then low else math.min((m * (l.v2 - V3.new(0, l.a.Y, l.tip))).Y, (m * (l.v2 - V3.new(0, l.a.Y, -l.heel))).Y)) - one.at.Y + b.info.up, 0.1 * b.s, true) end -- второй кадр подряд считается стоящей, tear: уже отрывается
-			if l.mode == "on" and vy <= 0 and old[l.name] and old[l.name].mode == "on" and l.roll < 0.05 and old[l.name].roll < 0.05 then local p = m * V3.new(0, -l.a.Y, 0) if n3 then note(mark .. ": скользит " .. l.name, (p - old[l.name].p).Magnitude, 0.1, true) end end
+			if l.mode == "on" and vy <= 0 and old[l.name] and old[l.name].mode == "on" and l.roll < 0.05 and old[l.name].roll < 0.05 then local p = m * V3.new(0, -l.a.Y, 0) if n3 then note(mark .. ": скользит " .. l.name, ((p - old[l.name].p) * V3.new(1, 0, 1)).Magnitude, 0.1, true) end end
 			local toe = if n3 then m * V3.new(0, -l.a.Y, -l.tip) else m * (l.v2 - V3.new(0, l.a.Y, l.tip))
+			local heel = if n3 then m * V3.new(0, -l.a.Y, l.heel) else m * (l.v2 - V3.new(0, l.a.Y, -l.heel))
 			local was = old[l.name]
-			if l.mode == "on" and vy <= 0 and was and was.mode == "on" and not l.tear and not (b.o and b.o.dug) then note(mark .. ": носок едет " .. l.name, V3.new(toe.X - was.toe.X, 0, toe.Z - was.toe.Z).Magnitude, 0.2 * b.s, true) end -- стоит, значит носок на месте; кадр отрыва не в счёт
-			old[l.name] = { toe = toe, p = m * V3.new(0, -l.a.Y, 0), mode = l.mode, roll = l.roll, r = old[l.name] and old[l.name].r }
+			if l.mode == "on" and vy <= 0 and was and was.mode == "on" and not l.tear and not (b.o and b.o.dug) then note(mark .. ": носок едет " .. l.name, (if l.roll + was.roll > 0 then V3.new(toe.X - was.toe.X, 0, toe.Z - was.toe.Z) else V3.new(heel.X - was.heel.X, 0, heel.Z - was.heel.Z)).Magnitude, 0.2 * b.s, true) end -- стоит, значит край, на котором катится стопа, на месте; кадр отрыва не в счёт
+			old[l.name] = { toe = toe, heel = heel, p = m * V3.new(0, -l.a.Y, 0), mode = l.mode, roll = l.roll, r = old[l.name] and old[l.name].r }
 		end
 		if one.at.UpVector.Y > 0.9 then
 			local knee = n2.world.Position
@@ -257,7 +258,10 @@ local function snap(one, mark)
 	local torso = parts.LowerTorso or parts.Torso
 	if torso and one and one.phase == "come" then hipWas, hipV = nil, nil end
 	if torso and one and one.phase ~= "come" then local p = one.at:PointToObjectSpace(torso.Position) local head = one.at:PointToObjectSpace(parts.Head.Position)
-		if hipWas then note(mark .. ": таз за кадр", (p - hipWas).Magnitude, if one.phase == "ride" then 0.35 else 0.75, true) local v = p - hipWas if hipV then note(mark .. ": рывок таза", (v - hipV).Magnitude, 0.22, true) end hipV = v else hipV = nil end hipWas = p
+		-- Сколько таз проходит за кадр. В трюке с честным прыжком предел по тяжести: с высоты high (мерки модели) при G = 36 мерок/с² скорость у земли √(2·36·high), ещё десятая сверху на седока, его подбрасывает отдельно.
+		local high = one.look.trick.high
+		local most = if one.phase ~= "ride" then 0.75 elseif one.body and one.body.state == "trick" and high then 1.1 * math.sqrt(72 * high) * one.body.s / 60 else 0.35
+		if hipWas then note(mark .. ": таз за кадр", (p - hipWas).Magnitude, most, true) local v = p - hipWas if hipV then note(mark .. ": рывок таза", (v - hipV).Magnitude, 0.22, true) end hipV = v else hipV = nil end hipWas = p
 		local _ = head end
 	if f.at then -- кости ног для bones.py: бедро, колено, щиколотка, пятка, пальцы
 		f.legs = {}

@@ -176,9 +176,14 @@ function P.lie(o: Kit.Pose, _: number, i: Kit.Info)
 	tail(o, -0.3, 0.06, i.t * 1.4) -- прижат: через него несут ногу
 end
 
--- Трюк «весна». own.trick от 0 до 1. Поклон до снега, от рогов расходится поляна; шесть тактов пиаффе, под каждым копытом вырастает цветок; привстал на задних, с рогов взлетели огоньки; один сел седоку на ладонь, тот его сдул, и весна ушла под снег.
-local LONG = 4.9
-local DIP, BLOOM, DANCE, STEP, REAR, SET, BLOW, FADE = 0.3, 0.72, 1.36, 0.285, 3.07, 3.72, 4.16, 4.3
+-- Трюк «весна». own.trick от 0 до 1. Поклон до снега, от рогов расходится поляна; шесть тактов пиаффе, под каждым копытом вырастает цветок; привстал на задних, с рогов взлетели огоньки; один сел седоку на ладонь, тот его сдул; олень дважды встряхнул рогами, с них сорвались листья, и весна ушла под снег.
+local LONG = 5
+local DIP, BLOOM, DANCE, STEP, REAR, SET, BLOW, TOSS, FADE = 0.3, 0.72, 1.36, 0.285, 3.07, 3.7, 3.94, 4.1, 4.48
+-- Встряхнул рогами: рывок в одну сторону, в другую, и рога ещё доходят по весу. late: насколько опаздывает эта часть тела.
+local JERK = { { -0.16, 0 }, { -0.07, -0.25 }, { 0.05, 1 }, { 0.12, 0.9 }, { 0.28, -1 }, { 0.35, -0.9 }, { 0.49, 0.3 }, { 0.62, -0.08 }, { 0.72, 0 } }
+local function jerk(t: number, late: number): number
+	return keys(JERK, t - TOSS - late)
+end
 local function lifted(t: number, pair: number): number -- насколько поднята пара ног: 0 левая передняя с правой задней, 1 другая
 	local u = (t - DANCE) / STEP
 	if u < 0 or u >= 6 or math.floor(u) % 2 ~= pair then
@@ -189,11 +194,11 @@ end
 function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local t = (i.own.trick or 0) * LONG
 	rest(o, p, i)
-	local calm = 1 - hill(t, 0.05, 0.25, 4.5, 4.85)
+	local calm = 1 - hill(t, 0.05, 0.25, 4.65, 4.97)
 	local up = hill(t, 0, 0.2, 0.24, 0.42)
 	local dip = hill(t, DIP, BLOOM, BLOOM + 0.16, DANCE - 0.02)
 	local dance = hill(t, DANCE - 0.1, DANCE + 0.15, REAR - 0.15, REAR + 0.05)
-	local rear, land = hill(t, REAR, REAR + 0.28, SET - 0.22, SET), hill(t, SET - 0.02, SET + 0.1, SET + 0.12, SET + 0.45)
+	local rear, land = hill(t, REAR, REAR + 0.28, SET - 0.22, SET), hill(t, SET - 0.02, SET + 0.1, SET + 0.12, SET + 0.42)
 	local press = hill(t, REAR - 0.14, REAR, REAR + 0.02, REAR + 0.16)
 	local q = (t - DANCE) / STEP
 	local hop = dance * sin((q % 1) * pi)
@@ -211,9 +216,19 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	o.look = o.look * calm + 0.16 * sway + 0.14 * dip * sin((t - BLOOM) * 20) * hill(t, BLOOM, BLOOM + 0.05, 0.95, 1.1)
 	o.tilt = o.tilt * calm + 0.09 * sway
 	o.BL, o.BR = V3(0.1, 0, 0.1), V3(0.1, 0, 0.1)
+	-- Рога тяжёлые: первой идёт голова, шея за ней, плечи последними.
+	local shake = hill(t, TOSS - 0.14, TOSS, TOSS + 0.36, TOSS + 0.68)
+	o.tilt += 0.44 * jerk(t, 0)
+	o.look += 0.3 * jerk(t, 0.05)
+	o.neck -= 0.2 * shake
+	o.nose -= 0.1 * shake
+	o.twist = -0.07 * jerk(t, 0.08)
+	o.roll -= 0.05 * jerk(t, 0.1)
+	o.x -= 0.14 * jerk(t, 0.1)
+	o.y -= 0.16 * shake
 	i.own.soar = 0.7 * rear
 	i.own.steps = if t > DANCE - 0.25 and t < SET + 0.12 then t else 0
-	ears(o, 0.3 * dip + 0.25 * rear, 0.08 + 0.08 * hop)
+	ears(o, 0.3 * dip + 0.25 * rear, 0.08 + 0.08 * hop + 0.3 * jerk(t, 0.07))
 	tail(o, 0.05 + 0.12 * dance + 0.25 * rear + 0.15 * dip, 0.1 + 0.16 * dance, if dance > 0 then q * pi else i.t * 1.25)
 end
 Beast.trick = { long = LONG, sound = 0.62 / LONG, event = "big" }
@@ -275,6 +290,7 @@ local GREEN: { { any } } = {
 local BUD = Color3.fromHex("C4FF57")
 local PETAL: Make.Burst = { color = Color3.fromHex("B8A0FF"), color2 = Color3.fromHex("7A5AF0"), size = 0.5, life = 0.9, speed = 9, spread = 60, gravity = 14 }
 local LEAF: Make.Burst = { color = Color3.fromHex("BCE64A"), color2 = Color3.fromHex("46A84A"), size = 0.5, life = 0.8, speed = 8, spread = 70, gravity = 18 }
+local FALL: Make.Burst = { color = Color3.fromHex("BCE64A"), color2 = Color3.fromHex("46A84A"), size = 0.5, life = 0.75, speed = 13, spread = 35, gravity = 26 }
 local SPARK: Make.Burst = { color = Color3.fromHex("F4FFC9"), color2 = BUD, size = 0.45, life = 0.5, speed = 7, spread = 80, gravity = 0 }
 local TINE = { V3(-4.6, 14.6, -2.2), V3(4.9, 14.2, -2.2), V3(-3, 13.3, -2.9), V3(3.1, 13.4, -2.9), V3(-5.6, 15.4, -2), V3(5.7, 15.2, -2), V3(-2, 12, -3.4) } -- откуда с рогов взлетают огоньки
 local PALM = V3(0.95, 2.55, -1.3) -- раскрытая ладонь седока от седла, studs
@@ -312,7 +328,7 @@ local function spring(one: any, t: number, tools: any)
 		local at: Vector3, size: number
 		if mine then
 			local hand = seat * CF(PALM).Position + V3(0, 0.36, 0)
-			local w = ease((t - REAR - 0.17) / (BLOW - REAR - 0.5))
+			local w = ease((t - REAR - 0.17) / (BLOW - REAR - 0.32))
 			at, size = from:Lerp(hand, w) + V3(-1.2 * sin(w * pi), 1.7 * sin(w * pi), 0), 0.75 * ease(u * 8)
 			local off = (t - BLOW) / 0.34
 			if off > 0 then -- сдул
@@ -332,13 +348,16 @@ function Beast.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number,
 	local dip = hill(t, DIP, BLOOM, BLOOM + 0.16, DANCE - 0.05)
 	local dance = hill(t, DANCE, DANCE + 0.25, REAR - 0.2, REAR + 0.02)
 	local rear, hit = hill(t, REAR + 0.03, REAR + 0.3, SET - 0.2, SET + 0.04), hill(t, SET, SET + 0.12, SET + 0.15, SET + 0.5)
-	local hold, blow = hill(t, REAR + 0.15, REAR + 0.5, BLOW + 0.3, BLOW + 0.6), hill(t, BLOW - 0.2, BLOW - 0.02, BLOW + 0.16, BLOW + 0.36)
+	local hold, blow = hill(t, REAR + 0.15, REAR + 0.5, BLOW + 0.08, BLOW + 0.3), hill(t, BLOW - 0.18, BLOW - 0.02, BLOW + 0.06, BLOW + 0.2)
+	local duck = hill(t, TOSS - 0.12, TOSS + 0.04, TOSS + 0.36, TOSS + 0.66)
 	local q = (t - DANCE) / STEP
 	local sway = sin((q - 0.5) * pi)
 	-- Поклон: откинулся и развёл руки. Танец: бёдра за спиной зверя, руки ведут мелодию. Свечка: прижался. Огонёк: смотрит на ладонь и дует.
 	s.back += V3(-0.3 * dip - 0.05 * dance + 0.34 * rear + 0.3 * hit + 0.14 * blow - 0.1 * hill(t, BLOW - 0.42, BLOW - 0.24, BLOW - 0.2, BLOW - 0.06), -0.14 * dance * sway, 0.16 * dance * sway)
-	s.lean += V3(-0.1 * dip, 0, -0.06 * dance * sway)
+	s.back += V3(0.5 * duck, -0.1 * jerk(t, 0.12), 0.12 * jerk(t, 0.12)) -- пригнулся: рога проходят над ним
+	s.lean += V3(-0.1 * dip + 0.1 * duck, 0, -0.06 * dance * sway)
 	s.look += V3(0.28 * dance * sway + 0.42 * hold, 0.16 * dip - 0.3 * hold + 0.1 * dance, 0.14 * dance * sway)
+	s.look -= V3(0, 0.3 * duck, 0)
 	local free = max(dip, dance)
 	hands.lh, hands.rh = { free = free }, { free = free }
 	s.lh = s.lh:Lerp(V3(1.15, -0.5, -0.9), dip):Lerp(V3(1.35, 0.5 - 0.55 * sway, -0.75), dance)
@@ -382,9 +401,18 @@ function Beast.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number,
 		Fx.burst(base * CF(0, 0.3, -2), 12, LEAF)
 		tools.hear(base.Position, "land", 1.2, 0.7)
 	end)
-	on(BLOW + 0.3, function()
+	on(BLOW + 0.17, function()
 		Fx.burst(base * CF(Kit.seat(b) * PALM) * CF(0.5, 1.4, -4), 10, SPARK)
 	end)
+	for side, second in { 0.02, 0.2 } do -- листья срываются с рогов от рывка, в ту сторону, куда мотнул
+		on(TOSS + second, function()
+			local head: CFrame = base * Kit.bone(b, "Head")
+			for _, tine in TINE do
+				Fx.burst(CF((head * CF(tine * b.s - b.homes.Head)).Position) * base.Rotation * A(0, 0, if side == 1 then 1.05 else -1.05), 4, FALL)
+			end
+			tools.hear(base.Position, "snow_shake", 1.35 - 0.1 * side, 0.5)
+		end)
+	end
 	on(FADE + 0.05, function()
 		for k, g in GREEN do
 			Fx.burst(base * CF(g[2], 0.8, g[3]), 3, if k % 2 == 0 then LEAF else PETAL)
