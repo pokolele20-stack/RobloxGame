@@ -784,6 +784,15 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			o.roll = 0.03 * sin(w + 0.4)
 			o.tail = 0.24 * cos(w - 4.6)
 			o.ears = 0.1 * cos(w - 2.4)
+			if a.act and a.act.soft then -- двор: ласт короткий, грудь не взлетает выше, чем он достаёт, а после толчка отрывается от снега сразу
+				o.lift -= 0.045 * max(0, cos(w - 0.5))
+				o.chest, o.pitch = 0.06 * cos(w - 1.7), 0.02 + 0.1 * cos(w - 0.75)
+				for _, l in legs do
+					if l.front then
+						foot[l.name][1] += 0.2 * hill(clamp((p - 0.47) / 0.3, 0, 1), 0.45)
+					end
+				end
+			end
 		elseif gaitName == "hop" then
 			-- Толчок, полёт по дуге, приземление на задние.
 			local d = (gait :: Gait).duty
