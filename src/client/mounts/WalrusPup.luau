@@ -464,7 +464,7 @@ local QUICK = 1.28 / 1.13 -- запись на 1,28 с, управление о�
 function P.ramp(o: Kit.Pose, _: number, i: Kit.Info)
 	local t, side = (i.own.ramp or 0) * QUICK, i.own.side or -1
 	breathe(o, i.t)
-	local tip = hill(t, 0.12, 0.5, 0.58, 1.05)
+	local tip = hill(t, 0.1, 0.44, 0.5, 0.92)
 	o.roll = -side * 0.5 * tip
 	o.x = -side * 0.35 * tip
 	o.twist = side * 0.12 * tip
@@ -473,7 +473,7 @@ function P.ramp(o: Kit.Pose, _: number, i: Kit.Info)
 	o.chest += -0.06 * tip
 	o.jaw += 0.3 * tip
 	local key = if side < 0 then "FR" else "FL" -- дальний ласт отрывается и машет
-	fin(o, key, V3(0.9 * tip, (1.4 + 0.4 * sin(t * 18)) * tip, 0), 0.2 * tip, if t < 1.02 then 1 else 0)
+	fin(o, key, V3(0.9 * tip, (1.4 + 0.4 * sin(t * 18)) * tip, 0), 0.2 * tip, if t < 0.86 then 1 else 0)
 	fin(o, if side < 0 then "FL" else "FR", V3(0, 0, 0), 0, if t < 0.3 then 1 else 0) -- поднятый в жесте ласт опускается сам, а не одним кадром
 	rear(o, 0.3 * tip, side * 0.3 * tip, 0.3 + 0.5 * tip)
 end
@@ -535,7 +535,7 @@ function P.bye(o: Kit.Pose, _: number, i: Kit.Info)
 	o.pitch = 0.07 * up
 	o.chest += 0.16 * up - 0.06 * nod
 	o.neck, o.nose = 0.1 * up - 0.14 * nod, 0.1 * up - 0.18 * nod
-	o.look = side * -0.55 * up
+	o.look = side * -0.55 * hill(t, -0.3, 0, 0.95, 1.2)
 	o.tilt, o.jaw = side * 0.16 * up, 0.05 + 0.3 * up
 	o.Cap = V3(-0.12 * nod, 0, 0)
 	if up > 0.02 then
