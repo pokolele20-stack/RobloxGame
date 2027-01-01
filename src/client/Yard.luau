@@ -64,7 +64,7 @@ end
 
 -- Моё поглаживание: сначала зверь поворачивается ко мне, потом идёт сцена.
 -- calm: стоял ли с начала: клавишу мог нажать на ходу.
-local mine: { yard: Item, pet: Life.Pet, t: number, late: number, base: CFrame, way: Cuddle.Way, n: number, calm: boolean, wide: Wide.Shot?, ride: number, long: number, push: number, hid: boolean, fov: number, close: boolean, out: number?, scene: Scene?, last: CFrame?, speed: number?, there: boolean }? = nil -- speed: скорость, пока его ведут к месту, there: дошёл
+local mine: { yard: Item, pet: Life.Pet, t: number, late: number, base: CFrame, way: Cuddle.Way, n: number, calm: boolean, wide: Wide.Shot?, ride: number, long: number, push: number, hid: boolean, fov: number, close: boolean, out: number?, scene: Scene?, last: CFrame?, speed: number?, there: boolean, path: { Vector3 }, still: number, at: Vector3, again: boolean }? = nil -- speed: скорость, пока его ведут к месту, there: дошёл, path: дорога вокруг вещей, still: сколько жмёт и не идёт
 -- Сцены вида: первая полная, для первой встречи, дальше короткие.
 local cuddles: any = script.Parent.cuddles
 local unread: { any } = cuddles:GetChildren() -- сцены поглаживания читаются по одной за кадр: разом с появлением кнопки это рывок в 8–10 мс
@@ -451,9 +451,85 @@ local function fits(y: Item, pet: Life.Pet, way: Cuddle.Way, stop: number?): boo
 end
 Yard.fits = fits -- для проверок
 
+-- Дорога гостя по двору: вокруг вещей, зверей и гнёзд. Напрямик он упирался в скамейку и бежал на месте.
+type Road = { F: Walk.Field, land: Walk.Field, me: Vector3, flood: Walk.Flood }
+local BODY, LONG = 1.5, 42 -- столько от середины игрока до вещей; длиннее дорогу не затеваем
+local feel = RaycastParams.new()
+feel.RespectCanCollide, feel.CollisionGroup = true, "Players"
+local function roads(y: Item, pet: Life.Pet, from: Vector3, stop: number): Road?
+	local land = Life.field(y :: any)
+	local boxes = table.clone(land.boxes)
+	for _, one in y.pets do
+		if Walk.here(one.track, stop) then
+			local at, yaw = Life.spot(one, stop)
+			for _, c in one.track.body.discs do
+				local r = c[2] * (if one == pet then 0.6 else 0.85)
+				table.insert(boxes, { x = at.X + sin(yaw) * c[1], z = at.Z + cos(yaw) * c[1], hx = r, hz = r, h = 2, t = nil, i = 0 })
+			end
+		end
+	end
+	local F = Walk.field(boxes)
+	local me = y.base:PointToObjectSpace(from) * V3(1, 0, 1)
+	local first = Walk.cell(me.X, me.Z)
+	local x, z = Walk.spot(first)
+	if F.D[first] < BODY or (V3(x, 0, z) - me).Magnitude > 2 then -- стоит у самой вещи, за гнёздами или за оградой: сперва на ближайшее место, куда пройти прямо
+		local list: { { k: number, far: number, at: Vector3 } } = {}
+		for k, d in F.D do
+			if d >= BODY then
+				x, z = Walk.spot(k)
+				local far = (V3(x, 0, z) - me).Magnitude
+				if far < 14 then
+					table.insert(list, { k = k, far = far, at = V3(x, 0, z) })
+				end
+			end
+		end
+		table.sort(list, function(a: any, b: any): boolean
+			return a.far < b.far
+		end)
+		feel.FilterDescendantsInstances = { Env.player.Character :: Instance }
+		first = 0
+		for i = 1, min(40, #list) do
+			if not Workspace:Spherecast(from, 1, y.base:VectorToWorldSpace(list[i].at - me), feel) then
+				first = list[i].k
+				break
+			end
+		end
+		if first == 0 then
+			return nil
+		end
+	end
+	return { F = F, land = land, me = me, flood = Walk.flood(F, first, BODY) }
+end
+-- Ближайшая к цели точка, куда дорога есть, и сколько до цели идти.
+local function reach(road: Road, goal: Vector3): (number?, number)
+	local best, most = nil :: number?, LONG
+	for i = -2, 2 do
+		for j = -2, 2 do
+			local k = Walk.cell(goal.X + i * 1.75, goal.Z + j * 1.75)
+			local x, z = Walk.spot(k)
+			local far = road.flood.cost[k] * 0.175 + 1.5 * (V3(x, 0, z) - goal).Magnitude
+			if far < most and Walk.clear(road.land, x, z, goal.X, goal.Z, 0.9) then
+				best, most = k, far
+			end
+		end
+	end
+	return best, most
+end
+local function path(y: Item, road: Road, to: number): { Vector3 }
+	local list = {}
+	local points = Walk.trace(road.F, road.flood, to, BODY)
+	for i, p in points do
+		local next = points[2]
+		if i > 1 or not next or not Walk.clear(road.F, road.me.X, road.me.Z, next[1], next[2], BODY - 0.3) then -- первая точка лишняя, если следующую видно
+			table.insert(list, y.base * V3(p[1], 0, p[2]))
+		end
+	end
+	return list
+end
+
 -- Куда повернуть сцену: игрок остаётся со своей стороны, камера и его путь не задевают ни построек, ни соседей, фон за головами чистый.
 -- stop: на какой секунде двор замрёт. nil: места нет.
-local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3, stop: number): (CFrame?, Cuddle.Way)
+local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3, stop: number, road: Road): (CFrame?, Cuddle.Way, number)
 	local here, yaw = Life.spot(pet, stop)
 	local p = y.base:PointToObjectSpace(me) * V3(1, 0, 1)
 	local to = p - here
@@ -462,13 +538,18 @@ local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3, stop
 	local walls, firm, boxes = around(y, pet, here, stop)
 	local lo, hi = Life.swing(y :: any, pet, here.X, here.Z, yaw)
 	local room, long = needs(pet, way), way.room ~= nil
-	local best, most = first, math.huge
+	local best, most, last = first, math.huge, 0
 	for i = 0, 62 do
 		local turn = first + (if i % 2 == 0 then 1 else -1) * ((i + 1) // 2) * 0.1
 		if not can(room, here, turn, firm, boxes, yaw, lo, hi) then
 			continue
 		end
-		local cost = abs(turn - first) * (if way.long > 6 then 4 else 12) -- короткую встречу не растягивают обходом вокруг зверя
+		local door = Cuddle.door(way, turned(-turn, to))
+		local k, studs = reach(road, here + turned(turn, door))
+		if not k then
+			continue
+		end
+		local cost = studs * 0.8 + abs(turn - first) * (if way.long > 6 then 4 else 12) -- короткую встречу не растягивают обходом вокруг зверя
 		local function check(p: Vector3, room: number, k: number)
 			for _, w in walls do
 				local far = V3(p.X - w.X, 0, p.Z - w.Z).Magnitude
@@ -488,17 +569,6 @@ local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3, stop
 			cost += backdrop(y, eye, see, k[8]) / #(way.cam :: any) * (if way.long > 6 then 3 else 1.5)
 		end
 		check(here + turned(turn, spot), 2, 3)
-		-- Дорога гостя вокруг зверя: напролом через вещи его не поведут.
-		local goal = here + turned(turn, spot)
-		local a, r = math.atan2(to.X, to.Z), to.Magnitude
-		local by = Walk.wrap(math.atan2(goal.X - here.X, goal.Z - here.Z) - a)
-		for u = 0.2, 0.8, 0.2 do
-			local far = r + (spot.Magnitude - r) * u
-			local q = here + V3(sin(a + by * u), 0, cos(a + by * u)) * far
-			for _, w in firm do
-				cost += 6 * max(0, w.Y + 1 - V3(q.X - w.X, 0, q.Z - w.Z).Magnitude)
-			end
-		end
 		for _, r in if long then room else {} do
 			local q = here + turned(turn, V3(r.X, 0, r.Z))
 			for _, w in firm do
@@ -507,13 +577,13 @@ local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3, stop
 			cost += 6 * (max(0, abs(q.X) + r.Y - HALF) + max(0, 4 + r.Y - q.Z) + max(0, q.Z + r.Y - OVER))
 		end
 		if cost < most then
-			best, most = turn, cost
+			best, most, last = turn, cost, k
 		end
 	end
 	if most == math.huge then
-		return nil, way
+		return nil, way, 0
 	end
-	return y.base * CF(here.X, Rules.FLOOR, here.Z) * A(0, best, 0), if long then closer(y, pet, way, here, best) else way
+	return y.base * CF(here.X, Rules.FLOOR, here.Z) * A(0, best, 0), if long then closer(y, pet, way, here, best) else way, last
 end
 
 local function start(y: Item, pet: Life.Pet, way: Cuddle.Way, base: CFrame, char: Model, own: boolean): Scene?
@@ -550,6 +620,18 @@ local function free(y: Item, s: Scene)
 	if s.mine and root then
 		local at = d.root.CFrame
 		local spot = y.base:PointToObjectSpace(at.Position)
+		local land = Life.field(y :: any)
+		if Walk.exact(land, spot.X, spot.Z) < 1.1 then -- сцена кончилась впритык к вещи: встаёт рядом с ней
+			local near = 4
+			for k, room in land.D do
+				local x, z = Walk.spot(k)
+				local far = V3(x - spot.X, 0, z - spot.Z).Magnitude
+				if room >= 1.2 and far < near then
+					near, at = far, at - at.Position + y.base * V3(x, 0, z)
+				end
+			end
+			spot = y.base:PointToObjectSpace(at.Position)
+		end
 		local foot = y.base * V3(spot.X, Rules.FLOOR + d.stand + 0.05, spot.Z)
 		root.CFrame = CFrame.lookAt(foot, foot + at.LookVector * V3(1, 0, 1))
 	end
@@ -705,11 +787,15 @@ function Yard.pet(player: any, role: string, n: number?)
 		end
 	end
 	local which = n or pick(pet.s)
-	local way: Cuddle.Way, base: CFrame? = nil :: any, nil
+	local road = roads(y, pet, root.Position, stop)
+	local way: Cuddle.Way, base: CFrame?, last = wayOf(pet.s, which), nil, 0
 	for i = 0, if n then 0 else #Rules.TIME[pet.s] - (if which == 1 then 1 else 2) do -- не влезла эта сцена, влезет другая короткая
 		local try = if i == 0 then which else (which - 2 + i) % (#Rules.TIME[pet.s] - 1) + 2
+		if not road then
+			break
+		end
 		local fit
-		fit, way = choose(y, pet, wayOf(pet.s, try), root.Position, stop)
+		fit, way, last = choose(y, pet, wayOf(pet.s, try), root.Position, stop, road)
 		if fit then
 			base, which = fit, try
 			break
@@ -721,7 +807,7 @@ function Yard.pet(player: any, role: string, n: number?)
 	Sound.play("near", 1.5, 0.3)
 	if not base then
 		if not n then
-			mine = { yard = y, pet = pet, t = 0, late = LATE + 1.3, base = y.base * CF(here), way = way, n = Rules.CLOSE, close = true, calm = false, fov = 70, out = nil, scene = nil, last = nil, speed = nil, there = false, wide = nil, ride = 0, long = RIDE, push = 0, hid = false }
+			mine = { yard = y, pet = pet, t = 0, late = LATE + 1.3, base = y.base * CF(here), way = way, n = Rules.CLOSE, close = true, calm = false, fov = 70, out = nil, scene = nil, last = nil, speed = nil, there = false, wide = nil, ride = 0, long = RIDE, push = 0, hid = false, path = {}, still = 0, at = root.Position, again = false }
 			glad(y, pet, root.Position + V3(0, 1.5, 0))
 			Net.Send("Yard.Pet", player.UserId, role, Rules.CLOSE, here.X, here.Z, yaw, stop)
 		end
@@ -732,7 +818,7 @@ function Yard.pet(player: any, role: string, n: number?)
 	y.turn, y.glad = (base * CF(0, 0, -12)).Position, false
 	local cam = Env.camera()
 	local hid = which == 1 or which >= Rules.TREAT or Yard.brief
-	mine = { yard = y, pet = pet, t = 0, late = max(LATE + 1.3, stop - clock.t + Rules.TURN + 0.6), base = base, way = way, n = which, close = false, calm = false, fov = cam.FieldOfView, out = nil, scene = nil, last = nil, speed = nil, there = false, wide = if which >= Rules.TREAT then wide(y, pet, way, base, root.Position) else nil, ride = 0, long = RIDE, push = 0, hid = hid }
+	mine = { yard = y, pet = pet, t = 0, late = max(LATE + 1.3, stop - clock.t + Rules.TURN + 0.6), base = base, way = way, n = which, close = false, calm = false, fov = cam.FieldOfView, out = nil, scene = nil, last = nil, speed = nil, there = false, wide = if which >= Rules.TREAT then wide(y, pet, way, base, root.Position) else nil, ride = 0, long = RIDE, push = 0, hid = hid, path = path(y, road :: Road, last), still = 0, at = root.Position, again = false }
 	y.near, y.hello = role, false
 	if hid then
 		Hud.show(false) -- короткая сцена кнопок не прячет, только в обучении
@@ -747,6 +833,19 @@ end
 local function approach(m: any, root: BasePart, hum: Humanoid, dt: number)
 	if not m.speed then
 		m.speed, hum.AutoRotate = hum.WalkSpeed, false
+	end
+	local walked = ((root.Position - m.at) * V3(1, 0, 1)).Magnitude
+	m.still = if not m.there and walked < 2 * dt and m.t > 0.25 then m.still + dt else 0 -- жмёт, а не идёт
+	m.at = root.Position
+	while m.path[1] do -- по дороге вокруг вещей, у самого места дальше сам
+		local to = (m.path[1] - root.Position) * V3(1, 0, 1)
+		if to.Magnitude > 0.8 then
+			local _, now = root.CFrame:ToEulerAnglesYXZ()
+			local v = to.Unit * 22
+			Lake.move({ hum = hum, root = root }, v.X, v.Z, now + ((math.atan2(-v.X, -v.Z) - now + pi) % (2 * pi) - pi) * (1 - math.exp(-12 * dt)))
+			return
+		end
+		table.remove(m.path, 1)
 	end
 	local p = m.base:PointToObjectSpace(root.Position) * V3(1, 0, 1)
 	local goal, yaw = Cuddle.door(m.way, p)
@@ -887,8 +986,26 @@ local function handle(dt: number)
 			return
 		end
 		approach(m, root :: BasePart, hum, dt)
+		if m.still > 0.35 then -- что-то встало на дороге: один раз ищет другую, нет её, зверь радуется где стоит, а игрок свободен
+			local road = if m.again then nil else roads(m.yard, m.pet, (root :: BasePart).Position, m.yard.clock.stop or m.yard.clock.t)
+			local goal = Cuddle.door(m.way, m.base:PointToObjectSpace((root :: BasePart).Position) * V3(1, 0, 1))
+			local last = if road then reach(road, m.yard.base:PointToObjectSpace(m.base * goal)) else nil
+			if road and last then
+				m.path, m.still, m.again = path(m.yard, road, last), 0, true
+			else
+				local y, pet = m.yard, m.pet
+				let(m, true)
+				glad(y, pet, (root :: BasePart).Position + V3(0, 1.5, 0))
+				task.delay(Rules.time(pet.s, Rules.CLOSE) :: number, function()
+					if y.glad and not mine then
+						y.turn, y.glad = nil, false
+					end
+				end)
+				return
+			end
+		end
 		local left = Life.left(m.pet)
-		if left and (left == 0 or m.wide and m.there) and m.t > 0.35 and (m.there or m.t > LATE) and not m.yard.scene then
+		if left and (left == 0 or m.wide and m.there) and m.t > 0.35 and m.there and not m.yard.scene then
 			halt(m)
 			m.scene = start(m.yard, m.pet, m.way, m.base, char :: Model, true)
 		end

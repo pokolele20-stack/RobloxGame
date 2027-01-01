@@ -1013,10 +1013,12 @@ local function sync(player: Player): Plot
 end
 
 -- Уходит из лагеря или занят другим: сцены двора и мест кончаются.
-function Camp.leave()
+function Camp.leave(stays: (() -> ())?) -- stays: это дело остаётся
 	Yard.quit()
 	for _, quit in Camp.places do
-		quit()
+		if quit ~= stays then
+			quit()
+		end
 	end
 end
 
@@ -1245,6 +1247,7 @@ function Camp.update(dt: number, inCamp: boolean)
 	local t = os.clock()
 	local me = Env.player.Character and Env.player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local near = if me and not inCamp then Path.near(me.Position) else nil
+	Env.egg = false
 	yield(me)
 	-- От камеры почти до головы игрока. До самой головы нельзя: зверь пропадал бы, стоит подойти к нему вплотную.
 	local eye = Env.camera().CFrame.Position
@@ -1298,6 +1301,7 @@ function Camp.update(dt: number, inCamp: boolean)
 					local ready = n.ready <= now
 					if n.prompt and n.click then
 						n.prompt.Enabled, n.click.MaxActivationDistance = ready and not opening, if ready then 90 else 0
+						Env.egg = Env.egg or ready and me ~= nil and (me.Position - n.at.Position).Magnitude < 20
 					end
 					n.sign.Enabled = not Env.build -- в стройке камера сверху: надпись вылезала бы из-под полки
 					local left = if ready then 0 else math.ceil(n.ready - now)
