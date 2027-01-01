@@ -330,11 +330,14 @@ function Film.new(name: string, home: Instance, place: CFrame, breathe: (() -> (
 	for _, model in bank do
 		model:Destroy()
 	end
-	self.model = world
+	self.model, self.home = world, home
 	self:step(0)
-	world.Parent = home
-	rest()
 	return self
+end
+
+-- Ставит момент в мир и убирает: рисуется только тот, что на экране.
+function Film.show(self: any, on: boolean)
+	self.model.Parent = if on then self.home else nil
 end
 
 -- Свет места: тот же, что в заезде по этому миру.

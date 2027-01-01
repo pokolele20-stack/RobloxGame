@@ -7,15 +7,20 @@ import base64, json, math, os, pathlib, re, struct, subprocess, sys
 import numpy as np
 START_Z, FPS = -190, 30
 # scene, arg: сцена tools/preview/scenes и её слова. cut: кадры записи. rigs: чьи кости пишем, число это радиус от саней. still: без неё живёт поза одного кадра.
+# back: зверь стоит дальше на столько studs до такого-то кадра, к другому возвращается на место. haze: брызги крупнее не берём. hill: камера едет по горке вместе с санями. later=(с какого кадра, на сколько позже, когда трогаются; в записи они срываются с места за один кадр, здесь разгон 10 кадров): сани, упряжка и ездоки из другого куска записи.
 # cam: свои ключи камеры { кадр отрезка: глаз x y z, точка x y z, угол }, от точки stand, в осях саней (x вправо, y вверх, z назад); нет её, камера игры. hits: кадры удара о землю, там скачок законный.
 SCENES = {
-    'invite': dict(scene='pair', arg='film_1_husky', cut=(1, 152), world=1, sled='sled_husky'),
+    # Левый нижний угол кадра занят подписью и картинками окна: сани и друг держатся в середине и справа. Камера всех сцен стоит справа от саней (x > 0) и смотрит на хранителя.
+    'invite': dict(scene='pair', arg='film_1_husky', cut=(16, 152), world=1, sled='sled_husky', haze=3, back=('yeti_king', 5, 36, 50), # пыль приземления и морда закрывали друга
+        cam={0: (5.5, 2.8, 10, -1, 5.8, 21, 56), 24: (5.8, 2.6, 9.2, -1, 6.5, 21, 56), 44: (9, 5, 5, -.5, 7.5, 15.5, 56), 56: (10, 6, 0, 0, 10.5, 12, 58), 66: (10.5, 7.5, -6, .5, 12, 9, 58), 76: (10.5, 8.5, -10, 1, 9, 8, 54), 90: (9.5, 9, -12, 1.5, 8.5, 9, 52), 104: (8.5, 10, -12.5, 2, 8, 10, 54), 136: (8, 11, -12.5, 2.5, 8, 12, 56)}),
     'throw': dict(scene='pair', arg='stun_1_husky_tidy_laneC', cut=(36, 156), world=1, sled='sled_husky',
-        cam={0: (-13.5, 11.5, -13, 1.5, 9.2, 14, 52), 62: (-12.5, 11, -11.5, 2.5, 9.6, 17, 50), 104: (-11, 10.5, -8.5, 4, 11, 24, 46), 136: (-11.5, 10.8, -9.5, 4, 10.8, 23, 47)}),
-    'bat': dict(scene='pair', arg='foe_2_moss_face_tidy', cut=(14, 142), world=2, sled='sled_moss'),
-    'swap': dict(scene='pair', arg='swap_3_crystal_new_tidy', cut=(4, 136), world=3, sled='sled_crystal', drop='b5e2f17|^m:tr', tiny=.014), # вожжи, 144 куска верёвки, и следы: на горке они висят в воздухе
-    'save': dict(scene='dive', arg='6:0:330:1:d6:me:film', cut=(6, 166), world=6, sled='sled_husky', stand=(170.5, 0, 164.6),
-        cam={0: (-20, 7, -7, 0, -.5, 3, 50), 26: (-25, 11, -4, 0, 5, 5, 54), 56: (-26, 19, 0, 1, 19.5, 14, 56), 82: (-21, 29, 2, 2, 28, 24, 52), 110: (-14, 33, 4, 2, 29.3, 25, 48), 160: (-12, 33.5, 7, 2, 29.8, 24, 46)}),
+        cam={0: (13.5, 11.5, -13, 0, 9.2, 14, 52), 62: (12.5, 11, -11.5, 0, 9.6, 17, 50), 104: (11, 10.5, -8.5, 0, 10.5, 24, 48), 120: (11.3, 10.7, -9, 0, 10.5, 23, 48)}),
+    'bat': dict(scene='pair', arg='foe_2_moss_face_tidy', cut=(14, 142), world=2, sled='sled_moss',
+        cam={0: (8, 13, -10, 2.5, 10, 12, 60), 48: (9, 12.5, -9, 2, 11, 14, 60), 64: (12.5, 11, -4, 1.5, 11.5, 9, 56), 84: (13, 11.5, -5, 2, 13, 12, 58), 104: (13, 13, -8, 2.5, 14, 18, 60), 128: (9, 13.5, -11, 3, 11.5, 18, 60)}),
+    'swap': dict(scene='pair', arg='swap_3_crystal_new_tidy', cut=(4, 136), world=3, sled='sled_crystal', drop='b5e2f17|^m:tr', tiny=.014, hill=True, # вожжи, 144 куска верёвки, и следы: на горке они висят в воздухе
+        cam={0: (12, 9, -9, 1.5, 5, 10, 58), 24: (13, 7, -8, 1.5, 7, 9, 54), 48: (12.5, 5.5, -7, .6, 8.5, 5.5, 50), 80: (13, 5, -5, .6, 8.5, 4, 50), 96: (14.5, 7, 0, 0, 6.5, 4.5, 54), 112: (15, 9, 5, -1, 5, 5, 58), 132: (15.5, 10.5, 9, -3, 4, 5, 58)}),
+    'save': dict(scene='dive', arg='6:0:330:1:d6:me:film', cut=(6, 168), world=6, sled='sled_husky', stand=(170.5, 0, 164.6), later=(70, 150, 142), # пока камера у головы дракона, сани берутся из более позднего куска записи, где они уезжают
+        cam={0: (13, 9, -13, 2, 4.5, 8, 60), 18: (13.5, 9.5, -13, 2, 5, 8.5, 60), 36: (15, 13, -11, 3, 16, 15, 58), 54: (15, 20, -8, 3, 24.5, 20, 56), 80: (13, 32, -4, 4, 28.5, 24, 50), 108: (13, 33, -3, 4, 29, 25, 46), 140: (28, 22, -52, 1, 7, -4, 58), 162: (29, 20, -56, 0, 5, -8, 58)}),
 }
 TOL = dict(bone=.014, root=.004, limb=.012, pos=.03, loose=.06, turn=.03) # радианы и studs
 HEAR = {'roar', 'smash', 'crash', 'land', 'near', 'snow_hit', 'snow_throw', 'snow_kick', 'snow_shake', 'bong', 'oops', 'bo_fly', 'whoosh', 'creak', 'flap', 'fire'} # звуки момента, шаги и монеты не берём
@@ -107,8 +112,28 @@ class Out:
         k = keys(p, tol, False); self.u8(len(k), *k); self.n += len(k)
         for i in k: self.b += struct.pack('<3h', *[max(-32767, min(32767, round(float(c) * unit))) for c in p[i]])
 
+def late(F, o):
+    if 'later' not in o: return
+    t, by, go = o['later']; a = o['cut'][0] + t; body = f"m:{o['sled']}/Body__Skin"; at = next(v for l, v in F[a]['parts'].values() if l[1] == body)
+    far = lambda k, i: F[i]['parts'][k][1][:3] if k in F[i]['parts'] else None
+    mine = [k for k, (l, v) in F[a]['parts'].items() if math.dist(v[:3], at[:3]) < 40 and far(k, a + by) and far(k, len(F) - 1) and math.dist(far(k, a + by), far(k, len(F) - 1)) > 20]
+    crew = [h[1] for h in F[a + by]['hb'] if 'Head' in h[2] and math.dist(h[2]['Head'][:3], at[:3]) < 12]; end = {x[5]: x[3] for x in F[-1]['tb']}; team = {x[5] for x in F[a + by]['tb'] if math.dist(x[3][:3], at[:3]) < 45 and x[5] in end and math.dist(x[3][:3], end[x[5]][:3]) > 20}
+    def mix(x, y, u, q): # место и поворот между двумя кадрами записи; q: с какого числа кватернион
+        x, y = np.array(x, float), np.array(y, float)
+        if q is not None and (x[q:] * y[q:]).sum() < 0: y[q:] = -y[q:]
+        z = x * (1 - u) + y * u
+        if q is not None: z[q:] /= np.linalg.norm(z[q:])
+        return z.tolist()
+    new = []
+    for i in range(a, o['cut'][1] + 1):
+        n = max(0, i - o['cut'][0] - go); w = (o['cut'][0] + go + by if n else i + by) + (n * n / 20 if n < 10 else n - 5); j, u = int(w), w % 1; f, g, h = dict(F[i]), F[j], F[j + 1]
+        f['parts'] = {**f['parts'], **{k: (g['parts'][k][0], mix(g['parts'][k][1], h['parts'][k][1], u, None)) for k in mine}}; man = {x[1]: x[2] for x in h['hb']}; pet = {x[5]: x for x in h['tb']}
+        f['hb'] = [x for x in f['hb'] if x[1] not in crew] + [[*x[:2], {p: mix(v, man[x[1]][p], u, None) for p, v in x[2].items()}, *x[3:]] for x in g['hb'] if x[1] in crew]
+        f['tb'] = [x for x in f['tb'] if x[5] not in team] + [[*x[:3], mix(x[3], pet[x[5]][3], u, 3), {q: mix(v[-4:], pet[x[5]][4][q][-4:], u, 0) for q, v in x[4].items()}, *x[5:]] for x in g['tb'] if x[5] in team]; new.append(f)
+    F[a:o['cut'][1] + 1] = new; print('   сани позже:', len(mine), 'деталей, ездоки', crew, 'звери', len(team))
+
 def scene(name, o):
-    F = load(name); a, b = o['cut']; d = np.array([f['sd'][0] for f in F]); N = b - a; n = N + 1; G = F[a:b + 1]; assert N < 256
+    F = load(name); a, b = o['cut']; late(F, o); d = np.array([f['sd'][0] for f in F]); N = b - a; n = N + 1; G = F[a:b + 1]; assert N < 256
     def home(p): p = np.array(p, float); p[:, 2] -= START_Z - d[a:b + 1]; return p # оси саней: место саней на дороге это ноль
     e = d[a:b + 1]; ends = np.concatenate([2 * e[0] - e[30:0:-1], e, 2 * e[-1] - e[-2:-32:-1]]) # за краями отрезка сани едут с той же скоростью
     path = blur(ends[:, None], o.get('ride', 4.5))[30:30 + n, 0]; path -= path[0]
@@ -118,6 +143,8 @@ def scene(name, o):
     if o.get('cam'):
         k = sorted(o['cam']); v = np.array([o['cam'][i] for i in k], float); c = curve(k, v, n); spot = np.array(o.get('stand', (0, 0, 0)), float); eye, look, fov = c[:, :3] + spot, c[:, 3:6] + spot, c[:, 6:]
         z = unit(eye - look); x = unit(np.cross(np.array([[0, 1., 0]]), z)); y = np.cross(z, x); turn = smooth([quat(np.stack([x[i], y[i], z[i]], 1)) for i in range(n)])
+        if o.get('hill'):
+            on = home([next(v for l, v in f['parts'].values() if l[1] == f"m:{o['sled']}/Body__Skin")[:3] for f in G]); eye = eye + blur(blur(on, 4), 4)
     s = o.get('soft', 3.2); eye, turn, fov = blur(blur(eye, s), s), blur(blur(turn, s, True), s, True), blur(blur(fov, s), s)
     # звери: хранитель, упряжка и кто ещё стоит рядом
     rigs = []
@@ -127,6 +154,7 @@ def scene(name, o):
         runs = []; [runs[-1].append(i) if runs and runs[-1][-1] == i - 1 else runs.append([i]) for i, r in enumerate(rows) if r]; run = max(runs, key=len); i0, i1 = run[0], run[-1] # игра прячет зверя за краем кадра: вне своих кадров его нет и здесь
         if len(run) < 8: continue
         rows = [rows[min(i1, max(i0, i))] for i in range(n)]; root = np.array([r[3][:3] for r in rows], float); root[:, 2] -= START_Z - d[[a + min(i1, max(i0, i)) for i in range(n)]]
+        if o.get('back', [0])[0] == t[0]: _, by, t0, t1 = o['back']; u = np.clip((np.arange(n) - t0) / (t1 - t0), 0, 1); root[:, 2] += by * (1 - u * u * (3 - 2 * u))
         if root[i0:i1 + 1, 1].max() < -50 or np.linalg.norm(root - eye, axis=1)[i0:i1 + 1].min() > 30 + 130 * t[2]: continue
         rigs.append(dict(kind=t[0], look=(t[1] or t[0]).split(':')[0], k=t[2], i0=i0, i1=i1, root=root, turn=tame([r[3][3:] for r in rows]), raw={q: smooth([r[4][q][-4:] for r in rows]) for q in t[4]}))
         rigs[-1]['bones'] = {q: tame(x) for q, x in rigs[-1]['raw'].items()}
@@ -188,7 +216,7 @@ def scene(name, o):
     for i, f in enumerate(G):
         for x in f['b']:
             p = np.array(x[:3], float); p[2] -= START_Z - d[a + i]; rest = x[3:14] + ([0, 1, 0] if x[9] >= 90 else [round(c, 1) for c in x[14:17]])
-            if np.linalg.norm(p - eye[i]) > 110 or i == 0: continue
+            if np.linalg.norm(p - eye[i]) > 110 or i == 0 or rest[3] > o.get('haze', 99): continue
             if rest not in sorts: sorts.append(rest)
             puffs.append((i, sorts.index(rest), p))
     # упаковка
@@ -229,6 +257,13 @@ def scene(name, o):
     for i, x in loud: w.u8(i); w.s(x[0]); w.f(x[1], x[2])
     mark('брызги')
     print(f"== {name}: {N / FPS:.2f} с, {len(w.b) // 1024} КБ {size}, ключей {w.n}; звери {[r['kind'] for r in rigs]}, людей {len(men)}, мир {len(still)}, живое {len(live)} (якоря {sum(t['at'] > 1 for t in live)}), убрано {gone}, брызг {len(puffs)}; суставы разошлись на {max([j[2] for m in men for j in m['joints'].values()], default=0):.3f}")
+    if os.environ.get('COUNT'): # чего в кадре больше: в самом заезде, с которого снято, или здесь
+        kits, geo = (json.load(open(f'out/preview/{x}.json')) for x in ('kits', 'geo'))
+        def tri(kind): q = re.split('[:/]', kind); m = kits.get(q[1], {}).get('m', {}).get(q[2]) if len(q) == 3 else None; return len(m['p']) // 9 if m else 12
+        def body(kind): return sum(len(v) // 9 for k, v in geo.items() if k.split('/')[0] == kind)
+        ride = [(len(f['parts']), sum(':' in l[1] for l, _ in f['parts'].values()), sum(tri(l[1]) for l, _ in f['parts'].values()) + sum(body(x[0]) for x in f['tb'] if x[3][1] > -60), len(f['tb'])) for f in G[::10]]
+        here = [(len(on), sum(':' in t['kind'] for t in on), sum(tri(t['kind']) for t in on) + sum(body(r['kind']) for r in rigs if r['i0'] <= i <= r['i1']), sum(r['i0'] <= i <= r['i1'] for r in rigs)) for i in range(0, n, 10) for on in [[t for t in things if t['i0'] <= i <= t['i1']]]]
+        for what, x in (('заезд', ride), ('момент', here)): print('  ', what, 'деталей, из них мешей, треугольников, зверей:', [round(float(v)) for v in np.mean(x, 0)], 'больше всего', [int(v) for v in np.max(x, 0)])
     # проверка ровного хода
     def jump(x): return np.linalg.norm(x[2:] - 2 * x[1:-1] + x[:-2], axis=1) * FPS
     gaze = eye + aim * 20

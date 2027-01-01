@@ -1209,9 +1209,13 @@ end
 -- 2. Лагерь: указатель, карточки, закрытие окон
 ---------------------------------------------------------------------------
 -- После обучения и после отказа само выходит окно «Вдвоём».
+local function shut() -- крестик окна «Вдвоём»: появляется после первого момента
+	local b = C.gui.Duo:FindFirstChild("Close", true)
+	return if b and b.Visible then b else nil
+end
 local function films(name)
 	check(name .. ": вышло окно «Вдвоём»", till(function() return C.gui.Duo:FindFirstChild("Duo", true) end, 5), screenNow())
-	tap(name .. ": окно «Вдвоём» закрыть", till(function() return find(L.t("duo_later"), C.gui.Duo) end, 6), function() return not C.gui.Duo:FindFirstChild("Duo", true) and data.Settings.duo == true end)
+	tap(name .. ": окно «Вдвоём» закрыть", till(shut, 12), function() return not C.gui.Duo:FindFirstChild("Duo", true) and data.Settings.duo == true end)
 end
 -- Обучение: каждый шаг закрывается делом. Дальше проверка идёт без него.
 local function guide()
@@ -2497,11 +2501,17 @@ local function runs()
 	C.mod("Duo").load() -- сцены собираются на старте заезда, а этот начался раньше, чем стёрли отметку
 	check("вдвоём: сцены собраны", till(C.mod("Duo").due, 20), screenNow())
 	tap("итог: в лагерь", find(L.t("camp"), C.gui.Over), function() return not sheet() and duo("Duo") end)
-	press(duo("Later"))
-	check("вдвоём: сразу не закрыть", duo("Duo") ~= nil, screenNow())
-	local was = duo("Clip").CurrentCamera.CFrame
-	check("вдвоём: ролики идут", till(function() return duo("Clip").CurrentCamera.CFrame ~= was end, 2))
-	tap("вдвоём: потом", till(function() return find(L.t("duo_later"), C.gui.Duo) end, 6), function() return not duo("Duo") and Hud.free() and data.Settings.duo == true end)
+	check("вдвоём: сразу не закрыть", duo("Close") and not shut(), screenNow())
+	local Env, Loading = C.mod("Env"), require(game.ReplicatedFirst.First.Loading)
+	local function gone() -- после окна: сцен нет, камера у игрока, свет лагеря
+		return not workspace:FindFirstChild("DuoFilm") and not Env.stage and C.mod("World").stage == nil and Env.camera().CameraType == Enum.CameraType.Custom and Env.camera().FieldOfView == 70
+	end
+	local was = Env.camera().CFrame
+	check("вдвоём: момент идёт", till(function() return Env.camera().CFrame ~= was end, 2))
+	check("вдвоём: крестик после первого момента", till(shut, 12), screenNow())
+	tap("вдвоём: третий момент", duo("Moment3"), function() return duo("Moment3") and duo("Moment3").Rail.Visible end, 8)
+	tap("вдвоём: закрыть", shut(), function() return not duo("Duo") and Hud.free() and data.Settings.duo == true end)
+	check("вдвоём: всё убрано", till(gone, 8))
 	check("вдвоём: лагерь снова на экране", till(go))
 	check("вдвоём: второй раз не выходит", not Hud.duo())
 	State.data.settings.duo = nil
@@ -2509,6 +2519,38 @@ local function runs()
 	local went = false
 	Hud.duo(function() went = true end)
 	tap("вдвоём: позвать", till(function() return duo("Call") end), function() return not duo("Duo") and went end)
+	-- Поломки: закрыли, пока остальные моменты ещё строятся; модели не скачаны; начался заезд.
+	till(gone, 8)
+	local Duo = C.mod("Duo")
+	Duo.show(nil, true)
+	task.wait(0.4)
+	Duo.close()
+	check("вдвоём: закрыто посреди сборки, сцен не осталось", till(gone, 8))
+	local has, now = Loading.has, Loading.now
+	local ready = false
+	Loading.has = function() return true end
+	Loading.now = function() while not ready do task.wait() end end
+	Duo.show(nil, true)
+	task.wait(1.2)
+	check("вдвоём: модели качаются, окно ждёт с картинкой", duo("Veil") and duo("Veil").BackgroundTransparency < 0.01 and duo("Veil"):FindFirstChildWhichIsA("ImageLabel", true) ~= nil, screenNow())
+	ready = true
+	check("вдвоём: скачалось, момент пошёл", till(function() return duo("Moment1") and duo("Moment1").Rail.Visible and duo("Veil").BackgroundTransparency > 0.9 end, 20), screenNow())
+	Duo.close()
+	till(gone, 8)
+	Loading.has, Loading.now = function() return false end, function() end
+	went = false
+	Duo.show(function() went = true end, true)
+	check("вдвоём: не скачалось совсем, игра идёт дальше", till(function() return went and not duo("Duo") end, 10), screenNow())
+	Loading.has, Loading.now = has, now
+	till(gone, 8)
+	went = false
+	Duo.show(function() went = true end, true)
+	till(function() return duo("Moment1") and duo("Moment1").Rail.Visible end, 20)
+	Env.player:SetAttribute("Running", true)
+	check("вдвоём: начался заезд, окно убрано, камеру не трогаем", till(function() return not duo("Duo") and not workspace:FindFirstChild("DuoFilm") end, 8) and not went)
+	Env.player:SetAttribute("Running", nil)
+	Env.camera().CameraType, Env.camera().FieldOfView = Enum.CameraType.Custom, 70
+	Hud.show(true)
 	data.Settings.g_done = learned
 	sync()
 	-- Окно покупки не открылось (у Roblox уже висело другое): из сцены поимки есть выход.
@@ -4636,7 +4678,7 @@ local function mates_()
 	press(friendly("Camp")())
 	-- Из выбора можно снова открыть окно «Вдвоём»: закрыть его можно сразу, «Позвать друга» в нём та же кнопка, что в лагере.
 	tap("друзья: чем вдвоём лучше", till(function() return on("Duel", "How") end), function() return C.gui.Duo:FindFirstChild("Duo", true) and not on("Duel", "Mate1") end)
-	tap("друзья: окно закрывается сразу", on("Duo", "Later"), function() return not C.gui.Duo:FindFirstChild("Duo", true) and Hud.free() end)
+	tap("друзья: окно закрывается сразу", shut(), function() return not C.gui.Duo:FindFirstChild("Duo", true) and Hud.free() end)
 	press(friendly("Camp")())
 	press(till(function() return on("Duel", "How") end))
 	tap("друзья: из окна обратно в выбор", till(function() return on("Duo", "Call") end), function() return on("Duel", "Mate1") and not C.gui.Duo:FindFirstChild("Duo", true) end)
