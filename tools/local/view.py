@@ -22,7 +22,7 @@ def main(src,view,sel,out,cols=6,w=330,zoom=1.0,mark=None):
     for n in sel:
         f=F[n]; polys=[]; cols_=[]
         if 'rig' in f:
-            s=f.get('s') or S0['s']; S0['s']=s
+            s=f.get('s') or S0.get('s') or next(x['s'] for x in F if x.get('s')); S0['s']=s
             for (key,P,c,b,wt),wl in zip(ms,idx):
                 q=np.zeros_like(P)
                 for nm,ww in wl:
