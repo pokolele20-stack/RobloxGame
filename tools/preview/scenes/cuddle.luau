@@ -12,12 +12,13 @@ hz = tonumber(hz) or 30
 local file, more = (string.gsub(name, "^%l", string.upper)), tonumber(string.match(arg, "^%a+(%d)")) -- wolf2_film: вторая короткая сцена, wolf_film: полная
 local way = if more then require((Client.cuddles:FindFirstChild(file .. "Short") or { Name = file .. "Short" }))[more] else require(Client.cuddles:FindFirstChild(file) or { Name = file })
 local fit = require(Client.cuddles:FindFirstChild("Fit") or { Name = "Fit" })[file] fit = fit and fit[(more or 0) + 1] way.fit = if fit and fit[1] then fit else nil
-local rig = Party.petRig(way.id, "normal", Party.reach({ s = way.id, m = "normal", level = 10 } :: any, 6, 0.55))
+local rig = Party.petRig(way.id, "normal", Party.reach({ s = way.id, m = "normal", level = 10 } :: any, 6, 0.55) * (tonumber(string.match(arg, "_k(%d+)")) or 100) / 100) -- wolf_side_k75: зверь мельче, 0,75
 local base = CFrame.new(0, 0, 0)
 for _ = 1, 50 do Animator.step(rig, 1 / 60, base, "idle", 0) end
 Rig.flush()
 real.Parent = WS local double = Double.cast(real)
 real.Parent = nil
+if Cuddle.sized then way = Cuddle.sized(way, (tonumber(string.match(arg, "_k(%d+)")) or 100) / 100) end
 local c = Cuddle.new(way, rig, base, double)
 local cam = WS.CurrentCamera
 local VIEW = { side = { V3(24, 9, -8), V3(0, 4, -4), 42 }, left = { V3(-24, 9, -8), V3(0, 4, -4), 42 }, front = { V3(3, 8, -30), V3(0, 4, -2), 40 }, near = { V3(10, 7.5, -15), V3(0, 3.6, -3.5), 42 }, top = { V3(2, 34, -6), V3(0, 0, -5), 40 }, back = { V3(-13, 9, 11), V3(0, 3, -4), 45 } }
