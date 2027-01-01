@@ -118,7 +118,9 @@ table.insert(Camp.places, Place.quit)
 Mount.init() -- после мест: поза в седле ложится поверх
 table.insert(Camp.places, Mount.quit)
 PairView.init()
-Hatch.leave, Duel.leave = Camp.leave, function()
+Hatch.leave, Duel.leave = function(ride: boolean?)
+	Camp.leave(if ride then Mount.quit else nil)
+end, function()
 	Camp.leave()
 	Snow.leave()
 end
@@ -324,6 +326,14 @@ Hud.train_ = function(uid: string)
 	Hud.closeResult()
 	Camp.leave()
 	Drill.start(uid)
+end
+Hud.ride = function(uid: string) -- из окна питомцев: зверь прибежит сам, где бы он ни был
+	if Snow.frozen() or starting or Hud.training or RunView.active or Intro.active or World.indoors then
+		return
+	end
+	Windows.close()
+	Hud.closeResult()
+	Mount.press(uid)
 end
 -- Новости не ложатся поверх фильма, тренировки, приборов заезда и доски урока.
 -- raw: в строке имя игрока, Roblox её не переводит.
