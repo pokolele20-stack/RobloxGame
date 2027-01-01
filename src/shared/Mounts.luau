@@ -37,6 +37,7 @@ Mounts.KIND = { -- вид и его файл в src/client/mounts
 	dune_secretary = "DuneSecretary",
 	crystal_dragon = "CrystalSerpent",
 	magma_therizino = "MagmaTherizino",
+	moon_moth = "MoonMoth",
 	celestial_qilin = "CelestialQilin",
 	candy_baku = "CandyBaku",
 } :: { [string]: string }
