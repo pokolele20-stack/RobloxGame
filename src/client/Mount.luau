@@ -511,8 +511,9 @@ local function flying(one: One, dt: number, base: CFrame): CFrame -- высот�
 			if own.flap <= 0 then
 				one.wind = nil
 			end
-			one.dip = min(one.dip or 99, one.vy)
-			if one.player ~= Env.player and one.flaps == 0 and one.dip < 4 and one.vy > max(one.dip + 12, 6) then -- чужой взмах: спускался и полетел вверх; заминка пакета так высоко не толкнёт
+			local dip = min(one.dip or 99, one.vy)
+			one.dip = dip
+			if one.player ~= Env.player and one.flaps == 0 and dip < 4 and one.vy > max(dip + 12, 6) then -- чужой взмах: спускался и полетел вверх; заминка пакета так высоко не толкнёт
 				one.flaps = 2
 				flap(one, true)
 			end
