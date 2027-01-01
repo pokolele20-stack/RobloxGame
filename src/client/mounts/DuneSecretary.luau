@@ -299,8 +299,8 @@ Bird.leave = { long = 1.19, off = PUSH + 0.04, feet = FEET, pose = function(one:
 	own.low = hill(t, 0, 0.13, 0.15, PUSH + 0.1)
 	own.kick = hill(t, PUSH - 0.04, PUSH + 0.1, PUSH + 0.14, FEET - 0.1)
 	own.watch = ease((t - 0.3) / 0.2)
-	own.knee = hill(t, FEET - 0.04, FEET + 0.14, FEET + 0.16, FEET + 0.26)
-	own.held = t > FEET - 0.04 and t < FEET + 0.25
+	own.knee = hill(t, FEET + 0.07, FEET + 0.19, FEET + 0.2, FEET + 0.27) -- раньше нельзя: если игрок сразу ушёл, лапа обрывалась бы на взмахе
+	own.held = t > FEET + 0.07 and t < FEET + 0.27
 	own.snap = hill(t, FEET + 0.22, FEET + 0.27, FEET + 0.34, FEET + 0.5)
 	return "vault", 0.12
 end }
