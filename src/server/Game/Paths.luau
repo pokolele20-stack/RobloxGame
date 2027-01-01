@@ -107,6 +107,7 @@ local DOORS: { [string]: Walk.Door } = {
 	nest = { x = -10, z = 10, n = Walk.DOOR.nest, wait = 1.8 },
 }
 local REST = 45 -- столько отдыхает тот, кому стало тесно
+local GROW = 0.15 -- вырос сильнее за один раз: прежнее место ему мало, уходит и селится заново
 local SWAP = 90 -- раз в столько секунд один свободный уступает место тому, кто ждёт
 -- Сколько зверей сразу: сервер загружен дворами, тогда меньше.
 local function most(): number
@@ -126,7 +127,11 @@ local function settle(player: Player, y: Yard, now: number, fill: boolean?)
 	for i = #S.pets, 1, -1 do
 		local a = S.pets[i]
 		local one: any = names[a.role]
-		if not a.guest and not (one and one.s == a.s and one.m == a.m and (one.g or "") == a.g and one.k == a.k) then
+		local same = one and one.s == a.s and one.m == a.m and (one.g or "") == a.g
+		if same and one.k ~= a.k and math.abs(one.k / a.k - 1) < GROW then -- получил уровень: растёт там, где стоит
+			a.k, a.body = one.k, Walk.body(a.s, one.k)
+		end
+		if not a.guest and not (same and one.k == a.k) then
 			if off[a.role] then
 				y.back[a.role] = off[a.role]
 			end

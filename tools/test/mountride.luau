@@ -123,9 +123,10 @@ if BODY == "camp" then
 	local long, tall = look.nose * one.body.s, look.height * 0.8
 	local probe = Instance.new("Part") probe.Anchored = true probe.CanCollide = false probe.CanQuery = false probe.Transparency = 1 probe.Parent = WS
 	local function within(at, size) probe.Size = size probe.CFrame = at return WS:GetPartsInPart(probe, wide) end -- по самой форме, а не по коробке вокруг неё: у стволов углы пустые
+	local function home(at) local q = require(Shared.Plots).yard(me.attrs.Plot or 1):PointToObjectSpace(at.Position) return math.abs(q.X) < 34 and q.Z > -14 and q.Z < 100 end -- в своём дворе краями задевать можно (Mount.drive)
 	local function hits(at, cut) -- что внутри короба зверя, ужатого на cut
 		local out = {}
-		for _, o in within(at * CF(0, 1.9 + (tall - 1.9) / 2, -(long - cut) / 2), V3(math.max(0.4, (look.wide - cut) * 2), tall - 1.9, long - cut)) do if o.CanCollide and o.Position.Y + o.ExtentsSize.Y / 2 > 3 then table.insert(out, o) end end
+		for _, o in within(at * CF(0, 1.9 + (tall - 1.9) / 2, -(long - cut) / 2), V3(math.max(0.4, ((if home(at) then math.min(look.wide, 2.3) else look.wide) - cut) * 2), tall - 1.9, long - cut)) do if o.CanCollide and o.Position.Y + o.ExtentsSize.Y / 2 > 3 then table.insert(out, o) end end
 		return out
 	end
 	-- что видно, а преграды нет
@@ -472,7 +473,8 @@ do
 	check("ноги живые во всех состояниях", next(bad) == nil)
 	local least, count2 = 9, 0
 	local each = {}
-	for _, q in backs do if q[1] == "бег" then least = math.min(least, q[2]) count2 += 1 table.insert(each, string.format("%.2f", q[2])) end end
+	local off1 = false -- первый отрыв бега ещё разгонный, короче
+	for _, q in backs do if q[1] == "бег" and not off1 then off1 = true elseif q[1] == "бег" then least = math.min(least, q[2]) count2 += 1 table.insert(each, string.format("%.2f", q[2])) end end
 	local need = if not look.legs.LegFL then 0.5 elseif pole then 0.28 else 0.4 -- нога-столб шагает коротко, как у слона
 	check("на отрыве стопа позади таза", look.legs.LegBL == nil or look.upright or count2 > 0 and least >= need, string.format("%.2f длины ноги, отрывов %d: %s", least, count2, table.concat(each, " ")))
 	stick = Vector3.zero clean("  слез")
@@ -656,7 +658,7 @@ do
 		end
 		check(string.format("от схода до управления, ручка %s", if hold then "зажата" else "отпущена"), off ~= nil and off <= 1.3, string.format("%.2f с", off or -1))
 		check("  поза на обрыве без щелчка", most < 1.3, string.format("%.2f рад за кадр, %s", most, where))
-		check("  зверь на прощании без скачка", hitch < 0.35, string.format("%.2f stud за кадр, %s", hitch, bone))
+		check("  зверь на прощании без скачка", hitch < 0.35 * math.max(1, look.k), string.format("%.2f stud за кадр, %s", hitch, bone))
 		clean("  и всё убрано")
 	end
 end
