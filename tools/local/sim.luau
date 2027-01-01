@@ -221,9 +221,11 @@ local function legs(one, mark)
 end
 local chestWas, chestT = nil, 0
 local hipWas, hipV, handWas = nil, nil, {}
+local bodies: any = {}
 local function snap(one, mark)
 	local f = { t = r3(T), phase = if one then one.phase else "", mark = mark, b = bursts, snd = sounds } bursts, sounds = {}, {}
 	local rig = (if one then one.body.rig else rigs[#rigs])
+	if opt.debug and not one then local b = bodies[rig] if b then print("уход", r3(T), b.state, "look", r3(b.o.look or 0), "glance", b.own.glance and r3(b.own.glance), "watch", b.own.watch and r3(b.own.watch), b.own.watched and r3(b.own.watched), "side", b.own.side, "spin", r3(b.spin[1]), "w", b.w) end end
 	if rig and rig.stood then
 		f.rig = {} for _, n in rig.nodes do f.rig[n.name] = comps(n.world) end
 	end
@@ -237,6 +239,7 @@ local function snap(one, mark)
 		f.seat = comps(one.at * Kit.seat(b)) local g1, g2 = one.at * Kit.grip(b, -1), one.at * Kit.grip(b, 1) f.grip = { { g1.X, g1.Y, g1.Z }, { g2.X, g2.Y, g2.Z } }
 		f.ph = r3(b.phase) f.dbg = { r3(b.bob / b.s), r3(b.o.y or 0), r3(b.o.pitch or 0), r3(b.info.up / b.s) } f.state = b.state f.speed = r3(b.info.speed) f.s = b.s f.hip = one.doll.spec and { one.doll.spec.hip.X, one.doll.spec.hip.Y, one.doll.spec.hip.Z }
 		legs(one, mark)
+		f.feet = {} for _, l in b.legs do f.feet[l.name] = { l.mode, r3(l.u or 0), r3(l.q or 0), r3(l.roll), r3(one.at:PointToObjectSpace(l.p).Z), r3(one.at:PointToObjectSpace(l.ankle).Z), r3(l.ankle.Y), r3(l.lie or 0), l.way ~= nil, l.tear or false, l.lost or false } end
 	end
 	local torso = parts.LowerTorso or parts.Torso
 	if torso and one and one.phase == "come" then hipWas, hipV = nil, nil end
@@ -275,7 +278,6 @@ local function step(mark, rec)
 end
 local function run(sec, mark, rec, act) for i = 1, math.floor(sec * hz + 0.5) do if act then act(i / hz) end step(mark, rec) end end
 -- Стык схода и прощания: кости не прыгают.
-local bodies: any = {}
 do local was = Kit.new Kit.new = function(rig, look) local b = was(rig, look) bodies[rig] = b return b end end
 local spot, pace, faced, most = {}, {}, {}, {}
 local function part(mark, judge)
