@@ -598,7 +598,7 @@ local function rider(one: One, dt: number)
 				base *= CF(0, -1.35 * one.look.height * (1 - ease((j + 0.1) / 0.42)) + 3 * (one.look.hop or 1) * max(0, sin(pi * clamp((j - 0.1) / 0.9, 0, 1))), 0)
 			elseif not one.hits.down then
 				one.hits.down = true
-				b.phase = one.look.touch or 0.43
+				b.phase = one.look.alight or one.look.touch or 0.43
 				Kit.hit(b, 11 * b.s)
 				puff(at, 1)
 				hear(at, "land", 0.8, 0.6)
