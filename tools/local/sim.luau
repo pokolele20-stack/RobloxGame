@@ -289,7 +289,7 @@ local function part(mark, judge)
 	end
 end
 local function off(hold)
-	stick = V3.zero run(0.6, "", false) me.attrs.Mount = nil
+	stick = V3.zero run(tonumber(process.env.WAIT) or 0.6, "перед сходом", true) me.attrs.Mount = nil
 	local g = 0
 	if hold then stick = V3.new(0.3, 0, -1).Unit end
 	while Mount.all[me] and g < 200 do g += 1 step("сход", true) part("сход", false) end
@@ -334,7 +334,7 @@ for _, w in string.split(WHAT, ",") do
 	elseif w == "walk" then stick = F * 0.17 run(1, "шаг", false) run(1.2, "шаг", true)
 	elseif w == "trot" then stick = F * 0.36 run(1, "рысь", false) run(1, "рысь", true)
 	elseif w == "start" then stick = V3.zero run(1, "", false) stick = F run(1, "разгон", true)
-	elseif w == "run" then stick = F run(1.5, "бег", false) run(1, "бег", true)
+	elseif w == "run" then stick = F run(1.5, "бег", false) run(2.2, "бег", true)
 	elseif w == "stop" then stick = F run(1, "", false) stick = V3.zero run(1, "встал", true)
 	elseif w == "turn" then stick = F run(0.6, "", false) run(2.2, "поворот", true, function(t) stick = V3.new(math.sin(t * 2.4), 0, -math.cos(t * 2.4)) end)
 	elseif w == "jump" then stick = V3.zero run(0.8, "", false) jump() run(1.6, "прыжок", true)
@@ -346,6 +346,10 @@ for _, w in string.split(WHAT, ",") do
 	end
 end
 fs.writeFile(OUT, serde.encode("json", { kind = KIND, hz = hz, frames = frames }))
+-- Крупная вещь (бугор, сугроб) пропала ровно на кадр: мигает.
+local function big(f, at) for _, p in f.props do if math.max(p[2][1], p[2][2], p[2][3]) > 2.5 and (V3.new(p[1][1], p[1][2], p[1][3]) - at).Magnitude < 2 then return true end end return false end
+for n = 2, #frames - 1 do local a, f, c = frames[n - 1], frames[n], frames[n + 1]
+	if c.t - a.t < 2.5 / hz then for _, p in a.props do local at = V3.new(p[1][1], p[1][2], p[1][3]) if math.max(p[2][1], p[2][2], p[2][3]) > 2.5 and not big(f, at) and big(c, at) then T = f.t note(f.mark .. ": вещь мигнула", 1, 0, true) end end end end
 worst.rot = nil
 local keys = {} for k in worst do table.insert(keys, k) end table.sort(keys)
 for _, k in keys do local w = worst[k] if w[3] > 0 or opt.all then print(string.format("%s %s %.2f (предел %.2f) кадров %d, t%.2f", if w[3] > 0 then "ПЛОХО" else "ок", k, w[1], w[4], w[3], w[2])) end end

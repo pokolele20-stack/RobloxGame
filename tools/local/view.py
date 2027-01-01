@@ -1,5 +1,5 @@
 import os
-"""view.py out.json вид кадры(через запятую или a:b:шаг) лист.jpg [cols] [ширина] [масштаб]. Виды: side left front back top 34 film phone"""
+"""view.py out.json вид кадры(через запятую или a:b:шаг) лист.jpg [cols] [ширина] [масштаб]. Виды: side left front back top 34 feet film phone"""
 import sys,json,numpy as np
 sys.path.insert(0,'tools/local'); import pv
 from PIL import Image,ImageDraw
@@ -44,8 +44,10 @@ def main(src,view,sel,out,cols=6,w=330,zoom=1.0,mark=None):
         if view in('film','phone'):
             Rc,tc=cf(f['cam']); fov=70; asp=844/390 if view=='phone' else 16/9
         else:
-            d={'side':(1,0.12,0),'left':(-1,0.12,0),'front':(0,.1,-1),'back':(0,.1,1),'top':(0,1,.01),'34':(-1,.5,-1),'43':(1,.5,1),'34b':(-1,.45,1)}[view]; d=np.array(d,float); d/=np.linalg.norm(d)
+            d={'side':(1,0.12,0),'left':(-1,0.12,0),'front':(0,.1,-1),'back':(0,.1,1),'top':(0,1,.01),'34':(-1,.5,-1),'43':(1,.5,1),'34b':(-1,.45,1),'feet':(-.8,.22,-1)}[view]; d=np.array(d,float); d/=np.linalg.norm(d)
             t1=np.array([t0[0],0,t0[2]]) if view!='w' else t0
+            if view=='feet': # сход: игрок в середине кадра, его ступни и снег под ними видны целиком
+                tor=f['man'].get('UpperTorso') or f['man']['Torso']; t1=(t1+np.array([tor[0][0],0,tor[0][2]]))/2-np.array([0,H*.05,0])
             mid=t1+np.array([0,H*.42,0]); z=Y@d; x=np.cross((0,1,0),z); x/=np.linalg.norm(x); y=np.cross(z,x); Rc=np.stack([x,y,z],1); fov=22; tc=mid+z*(H/2/np.tan(np.radians(fov/2))); asp=1
         h=int(w/asp); im=Image.new('RGB',(w,h),(196,216,238)); dr=ImageDraw.Draw(im)
         fl=h/2/np.tan(np.radians(fov/2))

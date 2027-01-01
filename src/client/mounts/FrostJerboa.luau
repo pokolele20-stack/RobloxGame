@@ -469,6 +469,7 @@ end
 
 -- Посадка: снег под ногами вспухает, игрок ловит равновесие; взрыв, зверь вылетает и выносит его на темени; наверху седок отрывается, приземлились, плюхнулся, схватил уши.
 local POP, TOP, DOWN = 0.36, 0.76, 1.04
+Beast.mound = true -- бугор с прихода остаётся под ногами
 Beast.board = { long = 1.65, root = 0.5, free = 0.95, sat = DOWN + 0.05, weight = 6, pose = function(one: any, t: number): (string?, number)
 	one.body.own.board = t
 	return if t < 1.3 then "board" else nil, if t < 1.3 then 0.02 else 0.3

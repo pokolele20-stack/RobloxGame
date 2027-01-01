@@ -537,7 +537,9 @@ local function rider(one: One, dt: number)
 		b.own.glance = 0.5 * one.side
 		Kit.move(b, dt, base, want, swift, 0, if dig then nil else 0)
 		if left <= 0 then
-			heap(one, p, 9)
+			if not one.look.mound then -- иначе бугор уже под игроком, дальше его ведёт посадка
+				heap(one, p, 9)
+			end
 			left = 0
 		end
 		if not one.hits.whistle and one.t > 0.27 then
