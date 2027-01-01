@@ -621,14 +621,20 @@ function Dragon.berth(_: any): CFrame
 	return CF(-START.Z, 0, START.X) * A(0, pi / 2, 0)
 end
 local DOWNED, GAP = 1.5, 1.72 -- коснулся снега, крыло легло
+local LAY = 0.34 -- столько крыло ложится на снег
 function Dragon.enter(one: any, _: CFrame)
-	one.gap, one.hits.dig = GAP, true
+	one.gap = if one.hits.dig then GAP else max(one.gap, 1.2) + LAY -- стоял рядом: подходит сам, с неба не падает
 end
 function Dragon.arrive(one: any, _: CFrame, dt: number, tools: any): (CFrame, string?, number)
 	local b, t = one.body, one.t
 	local g: CFrame = one.goal
 	local own = b.own
 	own.side, own.sag = one.side, 0
+	if not one.hits.dig then
+		local left = one.gap - LAY - t
+		own.glance = -0.5 * one.side * ease(1 - left / 0.4)
+		return Kit.way(one, 1 - max(0, left) / (one.gap - LAY)), if left <= 0 then "ramp" else nil, 0.3
+	end
 	if t >= DOWNED then
 		if not one.hits.down then
 			one.hits.down = true

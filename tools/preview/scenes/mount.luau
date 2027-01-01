@@ -68,8 +68,11 @@ Mount.input = function() return stick end
 Net.Send = function(name) if name == "Mount.Off" then me.attrs.Mount = nil end end
 local cam = WS.CurrentCamera
 -- Чужой: его ведёт не этот экран. Корень приходит двадцать раз в секунду с опозданием 0,15 с и между письмами плавно догоняет, как по сети.
-local KIND = if string.find(arg, "_dome") then "prism_ceratops" elseif string.find(arg, "_fire") then "inferno_dragon" elseif string.find(arg, "_hoop") then "hoop_cobra" elseif string.find(arg, "_mammoth") then "frost_mammoth" elseif string.find(arg, "_hare") then "frost_jerboa" else "storm_wolf"
+local KIND = "storm_wolf" -- слово в имени сцены: часть имени вида (_phoenix, _shoebill) или короткое из списка
+for word, kind in { dome = "prism_ceratops", fire = "inferno_dragon", hoop = "hoop_cobra", mammoth = "frost_mammoth", hare = "frost_jerboa" } do if string.find(arg, "_" .. word) then KIND = kind end end
+for kind in require(Shared.Mounts).KIND do for _, word in string.split(kind, "_") do if string.find(arg .. "_", "_" .. word .. "_", 1, true) then KIND = kind end end end
 local guest = string.find(arg, "_guest") ~= nil
+if string.find(arg, "_beside") then Mount.source = function() local at = me.Character.HumanoidRootPart.Position return CFrame.new(at) * CFrame.Angles(0, 0.5, 0) * CFrame.new(-4.5, 0, -8) * CFrame.Angles(0, 2.3, 0) end end -- зверь уже стоит рядом, как во дворе
 local mail, truth, sentAt = {}, nil, 0
 if guest then
 	local ghost = person("Зритель", { Plot = 2 }, nil) ghost.UserId, ghost.Parent = 99, true
@@ -182,7 +185,7 @@ end
 local function sit(record)
 	run(0.3, false)
 	me.attrs.Mount = require(Shared.Mounts).write(KIND .. ":normal:40", now)
-	run(if KIND == "inferno_dragon" then 4.8 else 3.9, record) -- дракон дольше летит
+	run(if require(Client.mounts[require(Shared.Mounts).KIND[KIND]]).glide then 4.8 else 3.9, record) -- дракон дольше летит
 end
 local function jump() if hop == 0 then vy = 50 * (Mount.all[me] and Mount.all[me].look.spring or 1) end end
 if what == "sit" then sit(true)
