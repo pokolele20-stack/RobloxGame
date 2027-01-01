@@ -1396,7 +1396,10 @@ local BOUND: { [string]: { [string]: number } } = {
 	imp = { duty = 0.34 },
 }
 function Life.new(yard: Yard, track: Walk.Track): Pet
-	local rig = Party.petRig(track.s, track.m, Party.reach({ s = track.s, m = track.m, level = 10 }, 6, 0.55), nil, if track.g ~= "" then track.g else nil)
+	local rig, ribbon = Party.petRig(track.s, track.m, Party.reach({ s = track.s, m = track.m, level = 10 }, 6, 0.55), nil, if track.g ~= "" then track.g else nil)
+	if ribbon then -- на бегу по двору лента висит клином
+		ribbon:Destroy()
+	end
 	local pet = Life.wrap(yard, rig, track)
 	-- Двор тесный, бегут не во всю силу: волк перебирает чаще, мелкий дольше висит в прыжке.
 	local body: any = rig.anim.b or Beast.ready(rig)

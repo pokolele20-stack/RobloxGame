@@ -235,7 +235,7 @@ function Narwhal.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame
 		return base, if left < 0.4 then "offer" else nil, 0.3
 	end
 	base = one.goal
-	local y, u = Sea.rise(one, t, tools, OUT, 9, 2.6, 1.3)
+	local y, u = Sea.rise(one, t, tools, OUT, 9, 2.6, 1.3, 9.6)
 	local tip = if u > 0 then keys({ { 0, 0.9 }, { 0.26, 0.55 }, { 0.42, -0.22 }, { 0.52, -0.1 }, { 0.75, 0 } }, u) else 0.9 -- вылетел рогом вверх, плюхнулся брюхом
 	if u > 0.5 and not one.hits.flop then
 		one.hits.flop = true

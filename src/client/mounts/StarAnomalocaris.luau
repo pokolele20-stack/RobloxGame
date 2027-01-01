@@ -347,7 +347,7 @@ function Shrimp.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame,
 		return base, if left < 0.5 then "offer" else nil, 0.25
 	end
 	base = one.goal
-	local y, u = Sea.rise(one, t, tools, OUT, 11, 2.2, 1.2)
+	local y, u = Sea.rise(one, t, tools, OUT, 11, 2.2, 1.2, 2.3)
 	local tip = if u > 0 then keys({ { 0, 0.6 }, { 0.24, 0.25 }, { 0.44, -0.12 }, { 0.56, 0 }, { 0.8, 0 } }, u) else 0.6
 	if u > 0.5 and not one.hits.flop then
 		one.hits.flop = true

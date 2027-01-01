@@ -4510,7 +4510,7 @@ local function mount_()
 		for _, far in { 32, 12 } do
 			cam.CameraType = Enum.CameraType.Custom
 			cam.CFrame = CFrame.lookAt(focus + Vector3.new(0, 0.4, 0.9).Unit * far, focus)
-			Mount.eye(1 / 60) Mount.pose(1 / 60)
+			Mount.eye(1 / 60) Mount.update(1 / 60)
 			check("верхом: камера остаётся на " .. far, math.abs(l.dist - far) < 0.5, l.dist)
 		end
 		cam.CFrame = was
@@ -4546,7 +4546,7 @@ local function mount_()
 	task.wait(1.2)
 	open("pets")
 	pick(function(id) return id == uid end)
-	tap("верхом из окна", win(L.t("mount_on")), function() return on() and not C.gui.Windows.Enabled end, 4)
+	tap("верхом из окна", win(L.t("mount_on")), function() return on() and C.mod("Hud").window == nil end, 4)
 	check("верхом из окна: прибежал из сугроба", till(function() local one = Mount.all[player] return one ~= nil and one.hits.dig == true end, 2))
 	ride("верхом из окна")
 	local other = pet("ember_tarsier")

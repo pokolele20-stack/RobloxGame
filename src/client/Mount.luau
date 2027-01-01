@@ -135,7 +135,10 @@ Mount.lookOf = lookOf
 -- Зверь: тот же, что во дворе, в росте для езды.
 local function beast(m: Marks.Mark): Kit.Body
 	local look = lookOf(m.s)
-	local rig = Party.petRig(m.s, m.m, Rig.core(m.s).Y, nil, m.g)
+	local rig, ribbon = Party.petRig(m.s, m.m, Rig.core(m.s).Y, nil, m.g)
+	if ribbon then -- лента за спиной на бегу висела бы клином позади всадника
+		ribbon:Destroy()
+	end
 	Rig.resize(rig, look.height / rig.height)
 	local body = Kit.new(rig, look)
 	body.onFoot = function(name: string, at: Vector3, yaw: number, power: number)

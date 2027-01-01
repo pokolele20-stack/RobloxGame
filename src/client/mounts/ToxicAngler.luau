@@ -279,7 +279,7 @@ function Angler.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame,
 		return base, if left < 0.5 then "offer" else nil, 0.28
 	end
 	base = one.goal
-	local y, u = Sea.rise(one, t, tools, OUT, 9, 2.4, 1.3)
+	local y, u = Sea.rise(one, t, tools, OUT, 9, 2.4, 1.3, 5)
 	local tip = if u > 0 then keys({ { 0, 0.8 }, { 0.24, 0.4 }, { 0.42, -0.12 }, { 0.56, 0 }, { 0.8, 0 } }, u) else 0.8
 	if u > 0.5 and not one.hits.flop then
 		one.hits.flop = true

@@ -489,7 +489,7 @@ function Nautilus.arrive(one: any, base: CFrame, dt: number, tools: any): (CFram
 		tools.blast(at)
 		tools.hear(at, "geyser", 1.2, 0.5)
 	end
-	local y, turn = -10, 0
+	local y, turn = -10 + Sea.hidden(t, OUT, 3.9), 0
 	if u > 0 then
 		y = if u < 0.2 then -10 + 12.6 * (1 - (1 - u / 0.2) ^ 2) else 2.6 * exp(-3.4 * (u - 0.2)) * cos(10.5 * (u - 0.2)) * (1 - w) -- вылетел, плюхнулся, закачался
 		turn = -2.4 * side * (1 - ease(u / 0.75))
