@@ -449,15 +449,11 @@ function Cera.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame, s
 	-- Борозда: перед воротником вспухает снег, за ним сыплется.
 	one.furrow = (one.furrow or 0) + dt
 	local wake = ease(t / 0.3) * (1 - ease(up / 0.25))
-	local m = one.mound
-	if not m and up <= 0 then
-		m = Make.part(V3(1, 1, 1), CF(0, -500, 0), Color3.new(1, 1, 1), Rig.root, nil, Enum.PartType.Ball)
-		m.CastShadow = false
-		one.mound = m
-	end
-	if m then -- горб снега, который он толкает перед собой
-		m.Size = V3(8.4 + 0.5 * sin(t * 23), 2.9 * wake + 0.1, 11)
-		m.CFrame = g * CF(0.9 * sin(t * 5.2) * (1 - u), -0.35 + 0.12 * sin(t * 31), far - 3.4)
+	if up < 0.35 then -- горб снега, который он толкает перед собой; вынырнул, и горб осел
+		local left = 1 - ease(up / 0.35)
+		tools.lump(one, "mound", V3(8.4 + 0.5 * sin(t * 23), (2.9 * wake + 0.1) * left + 0.05, 11), g * CF(0.9 * sin(t * 5.2) * (1 - u), -0.35 + 0.12 * sin(t * 31) - 0.3 * (1 - left), far - 3.4))
+	else
+		tools.bare(one, "mound")
 	end
 	if up <= 0 and one.furrow > 0.055 then
 		one.furrow = 0
