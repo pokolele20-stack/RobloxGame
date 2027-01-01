@@ -20,6 +20,7 @@ Mounts.KIND = { -- вид и его файл в src/client/mounts
 	toxic_hydra = "ToxicHydra",
 	star_anomalocaris = "StarAnomalocaris",
 	astral_leviathan = "AstralLeviathan",
+	shatter_bull = "ShatterBull",
 } :: { [string]: string }
 Mounts.DOWN = 1.4 -- дольше этого не слезает никто: сервер ждёт, прежде чем пустить на место лагеря
 Mounts.REACH = 18 -- с такого расстояния садятся на зверя, который гуляет сам
