@@ -636,7 +636,9 @@ else
 		local function answer() if kind and not answered and s.foe and s.foe.t > Foe.HIT - Foe.SWING + 0.42 + 2 * lag then answered = true on["Pair.Help"](kind) end end
 		begin(true) hold = 75 at = math.max(at, s.d + 500) s.foeId, s.foeAt, s.foeSet = 2, at, false
 		wait_()
-		if driver then go(7, true, answer) return tapeOut() end
+		-- grab<t>: на такой секунде замаха (сотые доли) хранитель ловит сани.
+		local grab = tonumber(string.match("--ARG", "grab(%d+)"))
+		if driver then go(7, true, function() answer() if grab and s.foe and s.foe.t >= grab / 100 and not s.caught and s.revives == 0 then hold = nil s.ghost, s.held, s.lead = 0, 0, -1 end end) return tapeOut() end
 		go(9, false, answer)
 		tape = wire wire = {} RunView.leave() clock = 0
 		begin(false) hold = 75 s.foeId, s.foeAt, s.foeSet = 2, at, false

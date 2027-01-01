@@ -422,7 +422,7 @@ function Beast.climb(one: any, t: number, tools: any): (Stance.Spec, any)
 		rf = { { 0, v(G + V3(-0.02, 0, 0.45)) }, { 0.2, v(G + V3(-0.02, 0, 0.45)) }, { 0.36, v(G:Lerp(on, 0.4) + V3(-0.4, 1.1, 0.8)) }, { 0.54, v(V3(-1.9 * g, max(on.Y, top) - 0.2, 0.9)) }, { 0.7, v(V3(-0.1, top + 0.7, seat.Z + 2)) }, { 0.86, v(V3(1.9, max(seat.Y + 1.2, top - 0.1), seat.Z + 1)) }, { SAT, ride.rf } },
 		lt = { { 0, V3(yaw + 0.1, 0, 0) }, { STEP, V3(yaw + 0.3, 0.1, 0) }, { 0.8, V3(0.2, 0.1, 0) }, { SAT, ride.lt } },
 		rt = { { 0, V3(0.1 - yaw, 0, 0) }, { STEP, V3(0.1 - yaw, 0.4, 0) }, { 0.7, V3(0.6, 0.5, 0) }, { SAT, ride.rt } },
-		lh = { { 0, V3(0.3, -1.6, 0) }, { 0.12, V3(0.4, -0.9, -0.6) }, { 0.3, V3(0.5, 0.2, -1.2) }, { SAT, ride.lh } },
+		lh = { { 0, V3(0.3, -1.6, 0) }, { 0.12, V3(0.4, -0.9, -0.6) }, { 0.3, V3(0.75, 0.8, -1) }, { SAT, ride.lh } },
 		rh = { { 0, V3(0.3, -1.6, 0) }, { 0.12, V3(0.5, -1.2, 0.5) }, { 0.3, V3(0.7, 0.3, -1) }, { STEP, V3(0.5, 0, -1.2) }, { 0.78, V3(0.9, 0.4, -0.7) }, { SAT, ride.rh } },
 	}
 	local s = if t < SAT then Stance.play(S, t, ride) else ride
@@ -444,10 +444,10 @@ function Beast.climb(one: any, t: number, tools: any): (Stance.Spec, any)
 	if one.side > 0 then
 		near, far = V3(-near.X, near.Y, near.Z), V3(-far.X, far.Y, far.Z)
 	end
-	local lump = spot(one, "Hump", V3(-0.62, 4.3, -0.75))
+	local lump = spot(one, "Hump", V3(-0.8, 4.65, -0.6))
 	local to = ease((t - 0.74) / 0.2)
-	o.lh = { at = near, n = V3(-0.3, 0.6, 0.5), w = ease((t - 0.24) / 0.14) }
-	o.rh = { at = lump:Lerp(far, to) + V3(0, 0.5 * sin(pi * to), 0), n = V3(0.2, 0.9, 0.2), w = ease((t - 0.3) / 0.14) }
+	o.lh = { at = near, n = V3(-0.6, 0.7, 0.3), w = ease((t - 0.27) / 0.14) }
+	o.rh = { at = lump:Lerp(far, to) + V3(0, 0.5 * sin(pi * to), 0), n = V3(-0.5, 0.85, 0.1), w = ease((t - 0.3) / 0.14) }
 	return s, o
 end
 
@@ -514,7 +514,7 @@ function Beast.slide(one: any, t: number): (Stance.Spec, any)
 	if one.side > 0 then
 		near, far = V3(-near.X, near.Y, near.Z), V3(-far.X, far.Y, far.Z)
 	end
-	local lump = spot(one, "Hump", V3(-0.62, 4.3, -0.75))
+	local lump = spot(one, "Hump", V3(-0.8, 4.65, -0.6))
 	local to = ease((t - 0.02) / 0.2)
 	local go = 1 - ease((t - 0.42) / 0.12)
 	o.lh = { at = near, n = V3(-0.3, 0.6, 0.5), w = go }

@@ -57,6 +57,11 @@ local function rest(p)
 	end
 	return r
 end
+-- Перелив картинки слева направо: цвета и прозрачность краёв (сияние в небе).
+local function fade(o)
+	local g = o:FindFirstChildWhichIsA("UIGradient")
+	return g and { g.Color.Keypoints[1].Value:ToHex(), g.Color.Keypoints[2].Value:ToHex(), g.Transparency.Keypoints[1].Value, g.Transparency.Keypoints[2].Value }
+end
 -- Лучи, картинки, пятна, частицы и лампы: одной строкой в список. Возвращает правду, если вещь из таких.
 local function dumpArt(p, list)
 	if p:IsA("Beam") and p.Enabled and (p.CurveSize0 ~= 0 or p.CurveSize1 ~= 0) then -- гнутая лента с картинкой: точки обоих краёв и прозрачность в каждой
@@ -92,7 +97,7 @@ local function dumpArt(p, list)
 			local bare = o:IsA("Frame")
 			if o:IsA("ImageLabel") and o.ImageTransparency < 1 or bare then
 				table.insert(list, { "img", c, { s.X, s.Y }, (if bare then o.BackgroundColor3 else o.ImageColor3):ToHex(), if bare then 0 else r3(o.ImageTransparency), if bare then "" else o.Image,
-					{ o.Position.X.Scale, o.Position.Y.Scale, o.Size.X.Scale, o.Size.Y.Scale }, if bare or o.ImageRectSize.X == 0 then 0 else { o.ImageRectOffset.X, o.ImageRectOffset.Y, o.ImageRectSize.X, o.ImageRectSize.Y } })
+					{ o.Position.X.Scale, o.Position.Y.Scale, o.Size.X.Scale, o.Size.Y.Scale }, if bare or o.ImageRectSize.X == 0 then 0 else { o.ImageRectOffset.X, o.ImageRectOffset.Y, o.ImageRectSize.X, o.ImageRectSize.Y }, fade(o) })
 			end
 		end
 		return true

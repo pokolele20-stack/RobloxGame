@@ -349,7 +349,15 @@ function Kraken.plant(b: any, full: CFrame)
 		if not a then
 			continue
 		end
-		local goal = flat * (dome * (mirror(o["h" .. x], side) * s - b.homes.Mantle))
+		local lay: Vector3 = o["h" .. x]
+		-- Подходит к игроку: рука с его стороны поднята над головой, опускается уже на посадке.
+		local guest = b.own.guest :: Vector3?
+		local shy = b.shy or { L = 0, R = 0 }
+		b.shy = shy
+		local near = if guest and guest.X * side > -s then ease((20 - ((guest * FLAT) / s - V3(6 * side, 0, 0)).Magnitude) / 8) else 0
+		shy[x] += (near - shy[x]) * (1 - exp(-dt * (if near > shy[x] then 9 else 5)))
+		lay = lay:Lerp(V3(6.4, 15, 4.5), shy[x])
+		local goal = flat * (dome * (mirror(lay, side) * s - b.homes.Mantle))
 		local look = (flat * dome).Rotation * mirror(o["c" .. x], side)
 		local rib = V3(-side, 0.1, 0.2)
 		local grab = b.own["grab" .. x] :: any -- держит седока или корону: точка в осях земли
@@ -593,9 +601,10 @@ function Kraken.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame,
 	own.hat = hill(t, one.gap - 0.75, one.gap - 0.45, one.gap - 0.2, one.gap)
 	-- Щупальце тянется игроку под колени уже на подходе.
 	local feet: CFrame = base:ToObjectSpace(one.spot)
+	local big = clamp(one.doll.k - 1, 0, 0.5) -- рослого обносит шире
 	local reach = ease(1 - left / 0.55) -- сперва перед мордой и поверху, потом вниз: не сквозь подходящего
 	own.fling = 1 - reach
-	pan(b, side, V3(-abs(feet.X) - 1 + 2 * sin(pi * reach), 3.2 + 5 * (1 - ease(1 - left / 0.3)), feet.Z - 3.4 - 1.5 * sin(pi * reach)), -pi / 2, 0.9 * reach)
+	pan(b, side, V3(-abs(feet.X) - 1 + (2 + 3 * big) * sin(pi * reach), 3.2 + 5 * (1 - ease(1 - left / 0.3)), feet.Z - 3.4 - (1.5 + 5 * big) * sin(pi * reach)), -pi / 2, 0.9 * reach)
 	if not one.hits.dig then
 		return base, if left < 0.45 then "offer" else nil, 0.3
 	end

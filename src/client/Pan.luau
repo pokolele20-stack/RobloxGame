@@ -253,7 +253,7 @@ local ACTS: { [string]: Act } = {
 ---------------------------------------------------------------------------
 type Scene = {
 	id: number, guest: boolean, a: number, q: number, w: number?, p: number, qc: number, kind: string, done: boolean, -- a: с начала замаха хранителя, p: в какой миг нажал, qc: когда касание
-	did: { [string]: boolean }, from: Start?, last: { number }, before: { number }, dt: number, freeze: number, rock: any, dropped: boolean, struck: boolean, look: number?, over: Vector3?, prey: Vector3?, x: number?,
+	did: { [string]: boolean }, from: Start?, last: { number }, before: { number }, dt: number, freeze: number, rock: any, dropped: boolean, struck: boolean, look: number?, over: Vector3?, prey: Vector3?, x: number?, caught: boolean?,
 }
 local now: Scene? = nil
 local kit: { pan: Model, parts: { { part: BasePart, rest: CFrame } }, deck: Deck, dents: { { model: Model, at: CFrame, t: number } } }? = nil
@@ -385,8 +385,12 @@ function Pan.tick(dt: number, s: Sim.State, guest: boolean)
 	if not c then
 		return
 	end
-	if s.caught then -- поймали посреди броска: дальше своя сцена
-		c.done = true
+	if s.caught then -- поймали посреди броска: дальше своя сцена, замах с хранителя снимается
+		if not c.caught and Guard.rig then
+			local anim = Guard.rig.anim :: any
+			anim.clasp, anim.extra, anim.busy = nil, nil, nil
+		end
+		c.done, c.caught = true, true
 		Guard.near = nil
 		PanRock.clear()
 		return
@@ -774,13 +778,13 @@ function Pan.rest(party: any)
 	end
 end
 function Pan.after()
-	if now then
+	if now and not now.caught then
 		PanRock.inHand(now)
 	end
 end
 function Pan.guard(rig: Rig.Rig, o: any, foot: any)
 	local c = now
-	if c and rig == Guard.rig then
+	if c and not c.caught and rig == Guard.rig then
 		PanRock.guard(c, rig, o, foot)
 	end
 end
