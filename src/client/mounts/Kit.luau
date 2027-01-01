@@ -592,7 +592,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 		elseif going and pick then
 			local off = pick.off[l.name]
 			local shift = near((off - l.off) * TAU) / TAU * (1 - exp(-dt * 9))
-			if look.stride and l.mode == "step" then -- походка сменилась, пока лапа в воздухе: она дойдёт, а не повиснет
+			if look.stride then -- походка сменилась: лапа в воздухе дойдёт, а не повиснет, стоящая оттолкнётся в срок, а не останется позади
 				shift = clamp(shift, -rate * dt, rate * dt * 0.5)
 			end
 			l.off += shift
@@ -802,7 +802,9 @@ function Kit.place(b: Body, base: CFrame)
 				l.rise, l.tilt0, l.q = l.ankle - at, l.roll - roll, l.u
 			end
 			local left = 1 - ease((l.u - l.q) / max(0.01, min(0.3, 1 - l.q)))
-			ankle, l.roll = at + (l.rise :: Vector3) * left, roll + l.tilt0 * left
+			local flat = max(0, -l.tilt0 - 0.5) -- лежала на снегу плашмя (походка сменилась посреди опоры): пятка поднимается дольше, а не рывком
+			local left2 = if flat > 0 then 1 - ease((l.u - l.q) / max(0.01, min(0.3 + 0.35 * flat, 1 - l.q))) else left
+			ankle, l.roll = at + (l.rise :: Vector3) * left, roll + l.tilt0 * left2
 			rot = face * A(-l.roll, 0, 0)
 			if not l.b[3] then
 				l.roll = lean(ankle)
@@ -967,7 +969,7 @@ function Kit.place(b: Body, base: CFrame)
 		if l.sole and look.stride and most > 0 then -- и сама стопа в мире поворачивается не рывком
 			local _, turn = ((l.sole :: CFrame):Inverse() * rot.Rotation):ToAxisAngle()
 			if abs(turn) > 1.1 * most then
-				rot = (l.sole :: CFrame):Lerp(rot.Rotation, 1.1 * most / abs(turn))
+				rot = (l.sole :: CFrame):Lerp(rot.Rotation, 1.1 * most / abs(turn)):Orthonormalize()
 			end
 		end
 		local r3 = (up.Rotation * r1 * r2):Inverse() * rot

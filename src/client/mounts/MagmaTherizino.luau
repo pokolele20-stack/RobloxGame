@@ -13,7 +13,7 @@ local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
 local Thera: any = {
-	height = 10, run = 34.5, nose = 3.6, zoom = 17, bounce = 16, start = 0.59, turn = 0.95, spring = 1.1, room = 7, bye = true, fidget = true, print = 1, track = "claw", settle = 0.22, tread = 0.22, toe = 0.65, touch = 0.05,
+	loft = 0.14, height = 10, run = 36, nose = 3.6, zoom = 17, bounce = 16, start = 0.59, turn = 0.95, spring = 1.1, room = 7, bye = true, fidget = true, print = 1, track = "claw", settle = 0.22, tread = 0.22, toe = 0.65, touch = 0.05,
 	hinge = V3(0, 3.1, 0.6), rake = 0.2, seat = V3(0, 5.2, 0.48), grip = { V3(0.5, 6.1, -0.7), V3(0.5, 6.05, -0.6) }, reins = true, upright = true, strut = 0.3, near = 0.86, fold = 0.5, wide = 2.9, hang = V3(1.25, -1.0, -0.85), bow = 0.1, stoop = -0.14, close = 0.8,
 	pad = { { -0.3, 5.43, -0.20, 1.00 }, { 0, 5.48, -0.20, 1.00 }, { 0.3, 5.43, -0.20, 1.00 }, { -0.3, 5.37, 0.05, 1.00 }, { 0, 5.42, 0.05, 1.00 }, { 0.3, 5.37, 0.05, 1.00 }, { -0.3, 5.27, 0.30, 1.00 }, { 0, 5.32, 0.30, 1.00 }, { 0.3, 5.27, 0.30, 1.00 }, { -0.3, 4.59, 0.55, 1.00 }, { 0, 5.21, 0.55, 1.00 }, { 0.3, 4.59, 0.55, 1.00 }, { -0.3, 4.41, 0.80, 1.00 }, { 0.3, 4.41, 0.80, 1.00 }, { -0.3, 4.10, 1.05, 1.00 }, { 0.3, 4.10, 1.05, 1.00 } },
 	push = 1.3,
@@ -119,7 +119,7 @@ function Thera.finish(o: any, b: any, dt: number)
 		local want = basis(claw :: Vector3, palm :: Vector3) * B3
 		local now: CFrame = b.arm[n + 2] or want
 		local _, turn = (now:Inverse() * want):ToAxisAngle()
-		now = Kit.turn(now, want, min(1 - exp(-dt / 0.03), 11.5 * dt / max(math.abs(turn), 1e-3)))
+		now = now:Lerp(want, min(1 - exp(-dt / 0.03), 11.5 * dt / max(math.abs(turn), 1e-3)))
 		b.arm[n + 2] = now
 		local r3 = now
 		for i, r in { r1, r1:Inverse() * r2, r2:Inverse() * r3 } do
@@ -199,12 +199,12 @@ end
 -- Бег: корпус ложится, хвост балансиром, а ладони по-прежнему впереди и почти не трясутся.
 function P.haste(o: Kit.Pose, p: number, i: Kit.Info)
 	local on = clamp((i.speed - 9) / 18, 0, 1)
-	o.y = 0.2 + 0.13 * wave(p, 0.44, 2)
+	o.y = 0.25 + 0.13 * wave(p, 0.44, 2)
 	o.pitch, o.roll = -0.16 - 0.10 * on + 0.035 * wave(p, 0.1, 2), 0.05 * wave(p, 0.24)
 	o.x, o.yaw = -0.13 * wave(p, 0.24), 0.07 * wave(p, 0.02)
 	o.neck, o.nose = -0.38 * on - 0.06 * wave(p, 0.28, 2), 0.28 * on + 0.05 * wave(p, 0.4, 2)
 	o.look, o.tilt = -0.05 * wave(p, 0.04), -0.05 * wave(p, 0.26)
-	o.L, o.R = V3(-0.05, 0, 0.1), V3(-0.05, 0, 0.1)
+	o.L, o.R = V3(-0.05, 0, 0.3), V3(-0.05, 0, 0.3)
 	o.jaw = 0.06 + 0.05 * wave(p, 0.5, 2)
 	local dash = clamp(i.accel / 36, 0, 1)
 	o.Crest = V3(-0.25 * on + 0.16 * wave(p, 0.6, 2), 0, 0.1 * wave(p, 0.5))
@@ -420,8 +420,8 @@ function Thera.slide(one: any, t: number): (Stance.Spec, any)
 	local ring = V3(pole.X, 0, pole.Z) + V3(cos(phi), 0, sin(phi)) * r
 	local hang = ring + V3(0, y0 + (floor - y0) * fall, 0)
 	local hip = sit:Lerp(hang, ease(u)) + V3(0, 1.25 * k * sin(pi * u), 0)
-	local sag = max(0, t - CATCH) / 0.06 -- высокому до снега ехать почти некуда: повис на руках и просел, а не встал как вкопанный
-	hip -= V3(0, 0.3 * k * sag * exp(1 - sag) * clamp(1.4 - (y0 - floor), 0.5, 1) * max(1, b.look.k or 1) ^ 2, 0)
+	local held = max(0, t - CATCH) -- повис: тело просело под своим весом, а не замерло
+	hip += V3(0, -1.25 * k * pi / (CATCH - 0.06) * held * exp(-held / 0.035), 0)
 	local late = max(0, t - FEET)
 	local squat = hill(t, FEET - 0.03, FEET + 0.07, FEET + 0.09, FEET + 0.3)
 	local away = ease((t - FEET - 0.04) / 0.28)

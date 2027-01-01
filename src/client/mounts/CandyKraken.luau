@@ -56,9 +56,14 @@ local function frame(dir: Vector3, up: Vector3): CFrame -- звено вдоль
 	return CFrame.fromMatrix(Vector3.zero, x, x:Cross(dir).Unit)
 end
 -- Где локоть и конец второго звена: тянется к to, дуга к pole.
-local function bow(a: Arm, to: Vector3, pole: Vector3): (Vector3, Vector3, Vector3)
+local function bow(a: Arm, to: Vector3, pole: Vector3, slack: number?): (Vector3, Vector3, Vector3)
 	local d = to - a.j
-	local far = clamp(d.Magnitude, abs(a.l1 - a.l2) + 0.25 * a.l1, (a.l1 + a.l2) * 0.965)
+	local most = (a.l1 + a.l2) * 0.965
+	local far = clamp(d.Magnitude, abs(a.l1 - a.l2) + 0.25 * a.l1, most)
+	local bend = 0.3 * most * (slack or 0)
+	if bend > 0.01 and d.Magnitude > most - bend then -- у предела длины локоть сгибается плавно: вытянутое в струну щупальце, возвращаясь, выщёлкивало бы локоть за кадр
+		far = most - bend * exp(-(d.Magnitude - most + bend) / bend)
+	end
 	local dir = d.Unit
 	local perp = pole - dir * pole:Dot(dir)
 	perp = if perp.Magnitude > 1e-3 then perp.Unit else dir:Cross(V3(0, 0, 1)).Unit
@@ -380,7 +385,7 @@ function Kraken.plant(b: any, full: CFrame)
 		end
 		local wob = V3(0, 0.25 * s * sin(b.t * 1.7 + side), 0.25 * s * sin(b.t * 1.1 + 2 * side)) * (1 - w)
 		a.pole, pull.pv = chase(a.pole, pull.pv, b.o["p" .. x] or V3(0.8, -0.7, 0.1), if w > 0.6 then 30 else min(pull.w, 14 + 30 * (b.racing or 0)), dt)
-		local k, e, perp = bow(a, above(b, full, a.loc + wob, if w > 0.6 or (b.own.rise or 9) < 0.75 then -99 else 1.1 * s), mirror(a.pole, side))
+		local k, e, perp = bow(a, above(b, full, a.loc + wob, if w > 0.6 or (b.own.rise or 9) < 0.75 then -99 else 1.1 * s), mirror(a.pole, side), b.own.slack)
 		local w1 = frame((k - a.j).Unit, -perp) * a.f1
 		local w2 = frame((e - k).Unit, -perp) * a.f2
 		nodes[a.i[1]].rot, nodes[a.i[2]].rot = w1, w1:Inverse() * w2
@@ -724,7 +729,7 @@ Kraken.leave = { long = 1.2, off = 0.3, feet = LAND, pose = function(one: any, t
 	own.cr = 1 - ease((t - 0.62) / 0.35)
 	own.shove = hill(t, 0.5, 0.62, 0.9, 1.1)
 	own.hat = 0
-	own.fling = 1 - hill(t, 0.36, 0.66, 0.92, 1.18)
+	own.fling = 1 - hill(t, 0.36, 0.66, 0.84, 1.34)
 	return "offer", 0.2
 end }
 function Kraken.spot(one: any): CFrame
@@ -733,7 +738,7 @@ end
 -- Щупальце подставляет завиток сбоку; седок перескакивает на него, съезжает дугой вниз, у снега завиток пружинит, и седок спрыгивает.
 local function away(seat: Vector3, t: number, k: number): Vector3 -- куда завиток уходит из-под седока
 	local w = ease((t - 0.84) / 0.36)
-	return seat + V3(4.5 * ease((t - 0.94) / 0.5), 0.35 * hill(t, DROP, 0.8, 0.82, 0.9) + 1.6 * w * w * k, -4.6 * w * (1 + k) / 2)
+	return seat + V3(4.5 * ease((t - 0.94) / 0.7), 0.35 * hill(t, DROP, 0.8, 0.82, 0.9) + 1.6 * w * w * k, -4.6 * w * (1 + k) / 2)
 end
 local function loose(t: number): number
 	return 1 - ease((t - 1.02) / 1)
@@ -781,6 +786,7 @@ function Kraken.slide(one: any, t: number): (Stance.Spec, any)
 		seat = away(under(one, V3(X - 1.1, low + 0.1, Z)), t, k)
 	end
 	pan(b, one.side, seat, turn, ease(t / 0.24) * loose(t))
+	b.own.slack = ease((t - LAND) / 0.2)
 	-- Отпускает уже на прощании: оно продолжает то же движение с того же места, даже если сход оборвали ручкой.
 	b.own.tail = { seat = under(one, V3(X - 1.1, low + 0.1, Z)), t = t, k = k, turn = turn }
 	s = Stance.mix(ride, s, ease((t - 0.05) / 0.12))
@@ -821,6 +827,7 @@ function Kraken.depart(q: any, dt: number, tools: any): (CFrame, string?, number
 	local b, t = q.body, q.t
 	local side = if b.own.side then b.own.side else -1
 	b.own.off, b.own.floor = t, q.at.Y
+	b.own.slack = max(b.own.slack or 0, ease(t / 0.2))
 	local tail = (b.own :: any).tail
 	if tail and tail.t + t < 2.02 then
 		pan(b, side, away(tail.seat, tail.t + t, tail.k), tail.turn, loose(tail.t + t))

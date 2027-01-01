@@ -44,7 +44,7 @@ function Saddle.sit(one: any): Stance.Spec
 	local pitch = (one.look.stoop or 0.05) + (0.42 * ease(fast) + 0.3 * rush) * (one.look.bow or 1) -- пригибается к холке, на разгоне почти ложится на шею
 	local lean, drag = one.lean, one.drag
 	-- В прыжке привстаёт на толчке, наверху висит над седлом, на земле садится глубоко.
-	local toss = if air then 0.16 * hill(one.leap, 0, 0.12, 0.2, 0.4) + 0.26 * hill(one.leap, 0.24, 0.46, 0.72, 1) else 0.1 * hill(one.landed, 0.1, 0.2, 0.2, 0.36)
+	local toss = if air then 0.16 * hill(one.leap, 0, 0.12, 0.2, 0.4) * ease(one.air / 0.1) + 0.26 * hill(one.leap, 0.24, 0.46, 0.72, 1) else 0.1 * hill(one.landed, 0.1, 0.2, 0.2, 0.36)
 	local beat = if air then 0 else ease(fast) * one.force -- удар шага; force: каждый шаг немного другой
 	local hang = one.look.hang
 	local tuck = 0.28 * ease(fast) + 0.35 * one.tuck + 0.12 * rush
