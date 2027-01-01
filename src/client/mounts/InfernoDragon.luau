@@ -5,6 +5,7 @@
 -- Числа в мерках модели (assets/models/inferno_dragon.json), что значит каждое, сказано в Kit.
 local Fx = require(script.Parent.Parent.Fx)
 local Kit = require(script.Parent.Kit)
+local Wings = require(script.Parent.Wings)
 local Make = require(script.Parent.Parent.Make)
 local Rig = require(script.Parent.Parent.Rig)
 local Saddle = require(script.Parent.Saddle)
@@ -15,8 +16,9 @@ local sin, cos, pi, max, min, abs, clamp, exp, rad = math.sin, math.cos, math.pi
 local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
+local AIR = 0.25 -- доля круга, что стоит одна лапа: остальное время обе в воздухе
 local Dragon: any = {
-	height = 12, run = 36, nose = 13.5, zoom = 21, bounce = 14, start = 0, turn = 0.8, spring = 1.15, room = 13, off = 9.6, bye = true, fidget = true, print = 1.1, settle = 0.26, tread = 0.26, toe = 1.1, touch = 0.05,
+	height = 12, run = 36, nose = 13.5, zoom = 21, bounce = 14, start = 0, turn = 0.8, spring = 1.15, room = 13, off = 9.6, bye = true, fidget = true, print = 1.1, settle = 0.26, tread = 0.26, quick = 0.19, toe = 1.1, touch = 0.05,
 	glide = { fall = 12, flap = 36, over = 14 }, -- как быстро спускается, как сильно толкает второй взмах, выше чего от места толчка не поднимется
 	hinge = V3(0, 6.5, 1.8), rake = 0.64, seat = V3(0, 11.6, 1.32), grip = { V3(0.8, 12.4, 0.05), V3(0.8, 12.32, 0.22) }, upright = true, strut = 0.2, thick = { 1.3, 1.1, 1 }, wide = 3, hang = V3(1.75, -1.1, -0.75), bow = 0.35,
 	pad = { { 0.45, 11.25, 1, 1 }, { -0.45, 11.25, 1, 1 }, { 0.45, 10.7, 1.35, 1 }, { -0.45, 10.7, 1.35, 1 }, { 0.45, 12.39, 0.00, 1 }, { 0.75, 12.33, 0.00, 1 }, { -0.45, 12.39, 0.00, 1 }, { -0.75, 12.33, 0.00, 1 }, { 0.45, 12.30, 0.30, 1 }, { 0.75, 12.32, 0.30, 1 }, { -0.45, 12.30, 0.30, 1 }, { -0.75, 12.32, 0.30, 1 }, { 0.45, 11.65, 0.60, 1 }, { 0.75, 11.66, 0.60, 1 }, { -0.45, 11.65, 0.60, 1 }, { -0.75, 11.66, 0.60, 1 }, { 0.45, 10.57, 0.90, 1 }, { 0.75, 10.51, 0.90, 1 }, { -0.45, 10.57, 0.90, 1 }, { -0.75, 10.51, 0.90, 1 }, { 0.45, 10.10, 1.20, 1 }, { 0.75, 9.96, 1.20, 1 }, { -0.45, 10.10, 1.20, 1 }, { -0.75, 9.96, 1.20, 1 }, { 0.45, 9.78, 1.50, 1 }, { 0.75, 9.61, 1.50, 1 }, { -0.45, 9.78, 1.50, 1 }, { -0.75, 9.61, 1.50, 1 }, { 0.45, 9.33, 1.80, 1 }, { 0.75, 9.17, 1.80, 1 }, { -0.45, 9.33, 1.80, 1 }, { -0.75, 9.17, 1.80, 1 }, { 0.45, 8.70, 2.10, 1 }, { 0.75, 8.42, 2.10, 1 }, { -0.45, 8.70, 2.10, 1 }, { -0.75, 8.42, 2.10, 1 } },
@@ -24,7 +26,10 @@ local Dragon: any = {
 	legs = { LegBL = { tip = 6.05, heel = 1.25 }, LegBR = { tip = 6.05, heel = 1.25 } },
 	gaits = {
 		{ name = "walk", gait = { from = 0, rate = function(v) return 0.35 + 0.045 * v end, duty = 0.62, high = { B = 1.6 }, curl = { B = 0.7 }, off = { LegBL = 0, LegBR = 0.5 }, hit = 0.5 } },
-		{ name = "stride", gait = { from = 12, rate = function(v) return 0.9 + 0.0163 * v end, duty = 0.38, high = { B = 1.1 }, curl = { B = 0.7 }, off = { LegBL = 0, LegBR = 0.5 }, hit = 0.9 } },
+		{ name = "stride", gait = { from = 12, rate = function(v) return 1 + 0.0165 * v end, duty = AIR, high = { B = 1.1 }, curl = { B = 0.7 }, off = { LegBL = 0, LegBR = 0.5 }, hit = 0.9 } },
+	},
+	stride = {
+		stride = { B = { roll0 = 0.01, flat = 0.3, from = 0.45, sl = 0.1, ext = 0.975, swing = { { -0.1, V3(0.15, -4.6, 3.6) }, { 0, V3(0.25, -4.2, 4) }, { 0.14, V3(0.42, -3, 3.3) }, { 0.34, V3(0.46, -2.6, 1.6) }, { 0.48, V3(0.35, -2.8, 0.3) }, { 0.6, V3(0.08, -3.1, -1.1) }, { 0.78, V3(-0.1, -3.9, -2.5) }, { 0.92, V3(-0.02, -4.6, -2.6) }, { 1, V3(0.01, -5, -2.1) }, { 1.1, V3(0.01, -5.1, -1) } } } },
 	},
 	lay = { { "Tail", "Tail2", 0.7 }, { "Tail2", "Tail3", 0.7 }, { "Tail3", "Tail4", 0.7 }, { "Tail4" } }, -- хвост ложится на снег, а не уходит в него
 	soft = { Tail = { 1.2, 0.45, 0.2 }, Tail2 = { 1.4, 0.4, 0.3 }, Tail3 = { 1.7, 0.35, 0.4 }, Tail4 = { 2, 0.32, 0.45 } },
@@ -51,6 +56,17 @@ local function mix(a: Wing, b: Wing, u: number): Wing
 end
 local function beat(v: number): Wing -- 1 вверху, 0 ровно, -1 внизу
 	return if v > 0 then mix(MID, UP, v) else mix(MID, DOWN, -v)
+end
+-- Взмах на разбеге, как Wings.row: плечо ведёт, дальше всё позже, вверх крыло идёт сложенным.
+local LATE = { 0, 0.05, 0.09, 0.11 }
+local function row(p: number, size: number, open: number, shut: number): Wing
+	local out = {}
+	for i = 1, 4 do
+		local q = (p - LATE[i]) % 1
+		local fall = if q < 0.4 then sin(pi * q / 0.4) else -sin(pi * (q - 0.4) / 0.6)
+		out[i] = LOW[i]:Lerp(beat(size * Wings.stroke(q))[i], shut + (open - shut) * (0.5 + 0.5 * fall))
+	end
+	return out
 end
 local PART = { "Arm", "Fore", "Lead", "Low" }
 local function wing(o: Kit.Pose, side: number, w: Wing)
@@ -207,21 +223,17 @@ function P.walk(o: Kit.Pose, p: number, i: Kit.Info)
 end
 -- Бег: спина ложится, ноги мечут длинные шаги, крылья полуоткрыты и подгребают вниз на каждом толчке.
 function P.stride(o: Kit.Pose, p: number, i: Kit.Info)
-	local on = clamp((i.speed - 10) / 22, 0, 1)
-	o.y = 0 + 0.42 * wave(p, 0.45, 2)
-	o.z = -0.15 * wave(p, 0.3, 2)
-	o.pitch, o.roll = -0.6 - 0.1 * on + 0.045 * wave(p, 0.34, 2), 0.05 * wave(p, 0.2)
-	o.x, o.yaw = -0.28 * wave(p, 0.2), 0.05 * wave(p, 0.02)
-	o.neck, o.nose = 0.1 - 0.07 * wave(p, 0.36, 2), -0.14 + 0.03 * wave(p, 0.44, 2)
-	o.tilt = -0.04 * wave(p, 0.24)
-	o.BL, o.BR = V3(-0.7, 0, 1.7), V3(-0.7, 0, 1.7)
+	-- Разбег перед взлётом: широкий взмах на каждый второй толчок, тело отрывается от снега и приходит на одну лапу.
+	local on, dash = clamp((i.speed - 10) / 22, 0, 1), clamp(i.accel / 38, 0, 1)
+	local hop = Wings.bound(p, AIR, 0.72, 0.6) * (0.35 + 0.65 * on)
+	o.y, o.fall = 0.1 + 0.95 * on + hop, max(0, hop)
+	o.pitch, o.roll = -0.55 - 0.1 * on + 0.045 * wave(p, 0.16) + 0.03 * wave(p, 0.3, 2), 0.05 * wave(p, 0.15)
+	o.x, o.yaw = -0.24 * wave(p, 0.12), 0.05 * wave(p, 0.02)
+	o.neck, o.nose = 0.1 - 0.07 * wave(p, 0.32, 2), -0.14 + 0.04 * wave(p, 0.4, 2)
+	o.tilt = -0.04 * wave(p, 0.14)
+	o.BL, o.BR = V3(-0.7, 0, 0.3), V3(-0.7, 0, 0.3)
 	o.jaw = 0.1 + 0.05 * wave(p, 0.4, 2)
-	-- Крылья прижаты, чтобы не закрывать дорогу, и гребут вдоль спины на каждый толчок; на разгоне расправляются.
-	local dash, hit, row = clamp(i.accel / 38, 0, 1), jolt(p), wave(p, 0.075, 2) -- row: идут вниз, пока нога толкает тело вверх
-	local w = mix(LOW, beat(0.15 + 0.6 * hit), 0.05 + 0.06 * on + 0.34 * dash + 0.11 * hit + 0.1 * row)
-	local flick = V3(0, 0.16 * hit + 0.1 * row, 0) -- кисть подбрасывает
-	w[3], w[2] = w[3] + flick, w[2] + V3(-0.4, 1, 0) * (hit + 0.9 * row)
-	wings(o, w)
+	wings(o, row(p + 0.04, 0.95, 0.6 + 0.2 * dash, 0.28 + 0.2 * dash))
 	-- Хвост ведёт волну от корня к вееру и бьёт в такт ногам.
 	tail(o, 0.1 + 0.1 * wave(p, 0.5, 2), 0.9, 0.27, TAU * p)
 end
@@ -240,7 +252,7 @@ function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	local v = keys(STROKE, f) + 0.07 * sin(i.t * 3.1) * ease(f - 0.6)
 	v = v * (1 - near) + near * (0.55 + 0.45 * sin(i.t * 13))
 	o.pitch = -0.84 + 0.2 * rise + 0.34 * near
-	o.y = (keys(HEAVE, min(f, 1.1)) :: number) * (1 - near)
+	o.y = ((keys(HEAVE, min(f, 1.1)) :: number) + 1.1 * clamp((i.speed - 10) / 22, 0, 1) * (1 - ease(f / 0.5))) * (1 - near) -- на бегу тело уже шло вверх
 	o.roll = 0.03 * sway
 	wings(o, mix(LOW, beat(v), 0.45 + 0.55 * ease(f / 0.1)))
 	o.neck, o.nose = 0.1 + 0.12 * near - 0.12 * rise, -0.14 + 0.12 * rise - 0.18 * near

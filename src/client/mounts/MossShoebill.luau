@@ -17,6 +17,7 @@ local mix, put, both = Wings.mix, Wings.put, Wings.both
 local TAU = pi * 2
 
 local LEAF = { 1.5, 0.3, 0.4 }
+local AIR = 0.17 -- доля круга, что стоит одна лапа: остальное время обе в воздухе
 local Shoebill: any = {
 	height = 9.7, run = 34, nose = 4.5, zoom = 16, bounce = 16, start = 0.61, turn = 0.95, spring = 1.05, room = 7, bye = true, fidget = true, print = 1, track = "claw", settle = 0.24, tread = 0.24, toe = 0.6, touch = 0.05,
 	glide = { fall = 13, flap = 46, over = 11 },
@@ -26,7 +27,7 @@ local Shoebill: any = {
 	legs = { LegL = { tip = 2.07, heel = 0.79 }, LegR = { tip = 2.07, heel = 0.79 } },
 	gaits = {
 		{ name = "stalk", gait = { from = 0, rate = function(v) return 0.62 + 0.08 * v end, duty = 0.62, high = { B = 0.7 }, curl = { B = 0.9 }, off = { LegL = 0, LegR = 0.5 }, hit = 0.35 } },
-		{ name = "dash", gait = { from = 10, rate = function(v) return 1.5 + 0.033 * v end, duty = 0.24, high = { B = 0.5 }, curl = { B = 0.9 }, off = { LegL = 0, LegR = 0.5 }, hit = 0.75 } },
+		{ name = "dash", gait = { from = 10, rate = function(v) return 1.55 + 0.03 * v end, duty = AIR, high = { B = 0.5 }, curl = { B = 0.9 }, off = { LegL = 0, LegR = 0.5 }, hit = 0.75 } },
 	},
 	-- Как ходит тяжёлая цапля: лапа касается под телом, тело проезжает, толкают пальцы; щиколотка идёт вперёд первой, пальцы волочатся за ней и раскрываются перед самой землёй.
 	stride = {
@@ -103,8 +104,9 @@ end
 -- Бег: корпус стрелой, клюв вперёд, крылья летят фалдами, лапы машут широко и толкаются до конца.
 function P.dash(o: Kit.Pose, p: number, i: Kit.Info)
 	local on = clamp((i.speed - 9) / 18, 0, 1)
-	o.y = 0.1 + 0.13 * wave(p, 0.44, 2)
-	o.pitch, o.roll = -0.56 - 0.1 * on + 0.035 * wave(p, 0.1, 2), 0.05 * wave(p, 0.24)
+	local hop = Wings.bound(p, AIR, 0.44, 0.32) * (0.35 + 0.65 * on)
+	o.y, o.fall = 0.08 + hop, max(0, hop)
+	o.pitch, o.roll = -0.56 - 0.1 * on + 0.04 * wave(p, 0.16) + 0.03 * wave(p, 0.3, 2), 0.05 * wave(p, 0.15)
 	o.x, o.yaw = -0.14 * wave(p, 0.24), 0.07 * wave(p, 0.02)
 	o.neck, o.nose = 0.02 - 0.05 * wave(p, 0.28, 2), 0.02 + 0.05 * wave(p, 0.4, 2)
 	o.look, o.tilt = -0.06 * wave(p, 0.04), -0.05 * wave(p, 0.26)
@@ -113,10 +115,10 @@ function P.dash(o: Kit.Pose, p: number, i: Kit.Info)
 	local dash = clamp(i.accel / 36, 0, 1)
 	o.Crest = V3(-0.35 * on + 0.14 * wave(p, 0.6, 2), 0, 0.08 * wave(p, 0.5))
 	o.Tail = V3(-0.1 + 0.14 * wave(p, 0.5, 2), 0.16 * wave(p, 0.5), 0)
-	for side = -1, 1, 2 do
-		local flutter = 0.12 + 0.05 * wave(p, 0.55 + 0.08 * side, 2) + 0.03 * sin(i.t * 23 + side)
-		put(o, side, mix(RUN, beat(0.2 + 0.7 * wave(p, 0.3, 2)), (flutter * on + 0.34 * dash)))
-	end
+	-- Тяжёлая птица разбегается на взлёт: широкий взмах на каждый второй толчок.
+	local w = Wings.row(RUN, HIGH, FLAT, DOWN, p + 0.04, 0.9, 0.6 + 0.2 * dash, 0.28 + 0.2 * dash)
+	put(o, -1, w)
+	put(o, 1, w)
 end
 local TRAIL = { { 0, V3(0, -0.4, 0.9) }, { 0.14, V3(0, -0.4, 1.6) }, { 0.36, V3(0, 0.5, 1.9) }, { 0.7, V3(0, 0.9, 1.5) }, { 1.5, V3(0, 0.8, 1.7) } }
 local HEAVE = { { 0, -0.35 }, { 0.1, -0.15 }, { 0.28, 0.32 }, { 0.5, 0.08 }, { 0.78, -0.12 }, { 1.1, 0 } }
