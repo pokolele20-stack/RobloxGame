@@ -5,9 +5,19 @@ kind, src, out = sys.argv[1:4]
 skin = json.load(open('/home/user/robloxgame/out/models/%s.skin.json' % kind)); M = skin['meshes']['Skin']
 P = np.array(M['p']).reshape(-1, 3); B = np.array(M['b']).reshape(-1, 4); W = np.array(M['w']).reshape(-1, 4); W = W / W.sum(1)[:, None]
 names = list(skin['bones']); home = np.array([skin['bones'][n] for n in names])
-F = [json.loads(l) for l in open(src)]; F = [(i + 1, f) for i, f in enumerate(F) if f.get('m') and f.get('bones')]
+if src.endswith('.json'): # прогон tools/local/ride.sh: вместо номеров кадров имя состояния (walk: «шаг», бег, прыжок…) и, если надо, от:до:через
+    F = []; S = 1
+    for i, f in enumerate(json.load(open(src))['frames']):
+        S = f.get('s') or S
+        if 'rig' in f and 'at' in f: F.append((i, {'bones': f['rig'], 'mark': f['mark'], 'm': {'s': S, 'at': f['at'][:3], 'floor': 0, 'state': f['mark'] + ' ' + f['state'], 'ph': f['ph'], 'legs': {}}}))
+    F = [x for x in F if x[1]['mark'] == sys.argv[4]]
+    if len(sys.argv) > 5: a, b, c = map(int, sys.argv[5].split(':')); F = F[a:b:c]
+    else: one = sum(((F[i][1]['m']['ph'] - F[i - 1][1]['m']['ph']) % 1) for i in range(len(F) - 9, len(F))) / 9; F = F[-int(1 / one + 1.5):]
+    F = F[::2] if len(F) > 40 else F; sys.argv = sys.argv[:4] + ['local']
+else: F = [json.loads(l) for l in open(src)]; F = [(i + 1, f) for i, f in enumerate(F) if f.get('m') and f.get('bones')]
 legs = [n[:-1] for n in names if n.startswith('Leg') and n.endswith('1')]
-if len(sys.argv) > 5: a, b = map(int, sys.argv[4:6]); F = [x for x in F if a <= x[0] <= b]
+if sys.argv[-1] == 'local': pass
+elif len(sys.argv) > 5: a, b = map(int, sys.argv[4:6]); F = [x for x in F if a <= x[0] <= b]
 else:
     k = next(l for l in legs if l.endswith('BL')); on = [x[1]['m']['legs'][k][0] == 'on' for x in F]
     down = [i for i in range(len(F) // 3, len(F)) if on[i] and not on[i - 1]] or [len(F) // 2]; F = F[down[0]:(down + [len(F) - 1])[1] + 1]

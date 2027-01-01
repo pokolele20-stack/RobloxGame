@@ -66,9 +66,9 @@ class Leg:
         f += 150 * max(0, np.where(z.side > 0, up, up).max() - .1) + 60 * max(0, e[sw][len(e[sw]) // 3: 3 * len(e[sw]) // 4].min() - .78)
         f += 60 * max(0, .74 - e[0]) + 200 * max(0, r.max() - 2.3) + 200 * max(0, -r.min() - .5) + 120 / L * max(0, (toe[sw][:, 1].max() - .42 * L)) + 40 * abs(min(0, toe[0, 0] - h[0, 0] - .05 * L)) / L
         if not z.three: # столб: толстая нога стоит почти прямой, касается впереди, стопа отрывается невысоко
-            edge = a[sw][:, 1] - z.ay * np.cos(r[sw]) - np.maximum(z.tip * np.sin(r[sw]), -z.heel * np.sin(r[sw])); f += 400 / L * max(0, .01 * L - edge[2:-2].min()) + 250 * max(0, r.max() - (.95 if hind else 1.15)) + 250 * max(0, .25 - (toe[0, 0] - z.tip - h[0, 0]) / z.full) + 200 * max(0, -r.min() - .5)
+            edge = a[sw][:, 1] - z.ay * np.cos(r[sw]) - np.maximum(z.tip * np.sin(r[sw]), -z.heel * np.sin(r[sw])); f += 400 / L * max(0, .01 * L - edge[2:-2].min()) + 250 * max(0, r.max() - (.95 if hind else 1.15)) + 250 * max(0, .22 - (toe[0, 0] - z.tip - h[0, 0]) / z.full) + 200 * max(0, -r.min() - .5)
             f += 200 * max(0, up.max() + .45)
-            mid = e[on][int(on.sum() * .25): int(on.sum() * .8)]; f += 400 * max(0, .93 - mid.min()) + 100 * max(0, .82 - e[on].min())
+            mid = e[on][int(on.sum() * .25): int(on.sum() * .8)]; f += 500 * max(0, .965 - mid.min()) + 300 * max(0, .95 - e[on][:-2].min()) + 200 * max(0, r[0] - 0) + 200 * max(0, r[0] - .03) + 100 * max(0, .82 - e[on].min())
         if sw.sum() > 8: # вынос: лапа не чиркает, кисть передней подогнута назад, пока не прошла под плечом
             m = np.where(sw)[0]; i, j = m[int(len(m) * .3)], m[int(len(m) * .5)]
             f += 300 / L * max(0, (.04 + .1 * min(1, fast)) * L - toe[i:j + 1, 1].min()) + (0 if hind else 40 * max(0, 1.5 - r[i]) + 30 * max(0, 1.1 - r[j]) + 60 * max(0, e[j] - .74))
