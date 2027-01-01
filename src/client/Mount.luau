@@ -496,6 +496,9 @@ local function rider(one: One, dt: number)
 		Kit.move(b, dt, base, want, swift)
 		if left <= 0 then
 			heap(one, p, 9)
+			if one.look.call then -- и в этот кадр зверь держит лапы там, где их ставит зов
+				(one.look.call :: any)(one, one.gap, 0, base.Position)
+			end
 			one.phase, one.t = "up", 0
 			one.at = one.goal
 			Saddle.shift(doll, one.goal:ToObjectSpace(floor))
