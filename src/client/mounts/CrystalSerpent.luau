@@ -58,10 +58,10 @@ local function slerp(a: Vector3, b: Vector3, u: number): Vector3
 	return CFrame.fromAxisAngle(axis.Unit, math.acos(clamp(a:Dot(b), -1, 1)) * u) * a
 end
 type Foot = { r: { CFrame }, p: Vector3, from: Vector3, yaw: number, yaw0: number, u: number }
-type Snake = { back: { [string]: CFrame }, dir: { [string]: Vector3 }, long: { number }, far: { number }, all: number, p: { Vector3 }, d: { Vector3 }, u: { Vector3 }, out: { Vector3 }, roll: { number }, ring: number, at: Vector3?, stand: number, foot: { Foot }, r: { CFrame }, seen: number, wave: number, fall: number, hit: number, high: number, spray: number, side: number }
+type Snake = { back: { [string]: CFrame }, dir: { [string]: Vector3 }, long: { number }, far: { number }, all: number, p: { Vector3 }, d: { Vector3 }, u: { Vector3 }, out: { Vector3 }, roll: { number }, ring: number, at: Vector3?, stand: number, foot: { Foot }, r: { CFrame }, seen: number, wave: number, fall: number, hit: number, high: number, spray: number, side: number, shy: number, from: number? }
 local function build(b: any): Snake
 	local H = b.homes
-	local e: Snake = { back = {}, dir = {}, long = {}, far = {}, all = 0, p = {}, d = {}, u = {}, out = {}, roll = {}, ring = 1, at = nil, stand = 0, foot = {}, r = {}, seen = b.phase, wave = b.phase, fall = 0, hit = 0, high = 0, spray = 0, side = 1 }
+	local e: Snake = { back = {}, dir = {}, long = {}, far = {}, all = 0, p = {}, d = {}, u = {}, out = {}, roll = {}, ring = 1, at = nil, stand = 0, foot = {}, r = {}, seen = b.phase, wave = b.phase, fall = 0, hit = 0, high = 0, spray = 0, side = 1, shy = 0, from = nil }
 	for i, n in SPINE do
 		local d = if i == 9 then TIP * b.s else H[SPINE[i + 1]] - H[n]
 		e.dir[n], e.long[i], e.far[i], e.roll[i] = d.Unit, d.Magnitude, e.all, 0
@@ -91,7 +91,7 @@ local function throne(o: any)
 		o[k] = v
 	end
 end
-local LAZY = { { 0.05, -0.12 }, { 0.5, -0.42 }, { 1.15, -0.2 }, { 1.0, 0 }, { -0.1, 0.3 }, { -1.1, 0.5 }, { -1.35, 0.08 }, { -0.65, -0.05 }, { 0.25, 0.6 } }
+local LAZY = { { 0.05, -0.12 }, { 0.5, -0.42 }, { 1.15, -0.2 }, { 1.0, 0 }, { -0.1, 0.2 }, { -1.1, 0.3 }, { -1.35, -0.12 }, { -0.65, -0.16 }, { 0.25, 0.1 } }
 local FLOAT = { { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0.08 }, { 0, 0.16 } }
 local WIDE = { 0.1, 0.24, 0.42, 0.55, 0.64, 0.7, 0.74, 0.8, 0.9 } -- волна растёт к хвосту: под седлом спина почти ровная
 local HIGH = { 0.06, 0.1, 0.18, 0.26, 0.3, 0.3, 0.3, 0.34, 0.4 }
@@ -132,9 +132,28 @@ function Dragon.finish(o: any, b: any, dt: number)
 		return A(0, yaw, 0) * A(a, 0, 0) * A(0, 0, roll)
 	end
 	local look = o.ly + clamp(turn * 0.13, -0.5, 0.5)
+	-- Подплывает к игроку: шею поднял и отвёл в другую сторону, морда проходит мимо него, а не сквозь.
+	local guest: Vector3? = own.guest
+	local shy = if guest then ease((19 - guest.Magnitude) / 6) * ease((1.2 - guest.Z) / 3) else 0
+	e.shy = (e.shy or 0) + (shy - (e.shy or 0)) * (1 - exp(-dt * 12))
+	if guest and shy < 0.05 then
+		e.from = if guest.X > 0 then 1 else -1
+	end
+	local dodge: number = e.shy
+	look += 1.05 * dodge * (e.from or own.side or -1)
+	-- Волна начинается с головы: шея изгибается раньше спины, вбок и вверх, а морда почти держит путь.
+	local lead0 = (o.wv or 0) * (1 - arc)
+	local function wag(ahead: number, side: number, high: number): (number, number)
+		local x = TAU * ((own.wave or 0) + ahead / WAVE)
+		return lead0 * side * sin(x), lead0 * high * cos(x)
+	end
+	local y1, p1 = wag(1.2, 0.08, 0.05)
+	local y2, p2 = wag(3, 0.24, 0.17)
+	local y3, p3 = wag(5.2, 0.32, 0.22)
+	local y4, p4 = wag(8, 0.18, 0.12)
 	local ways: { [string]: CFrame } = {
-		Chest = up(o.cp, 0.12 * look, bank, 1.2 * s), Neck = up(o.np, 0.35 * look, bank * 0.9, 3 * s),
-		Neck2 = up(o.mp, 0.7 * look, bank * 0.6 + 0.4 * o.lt, 5.2 * s), Head = up(o.hp, look, bank * 0.3 + o.lt, 8 * s),
+		Chest = up(o.cp + p1, 0.12 * look + y1, bank, 1.2 * s), Neck = up(o.np + p2 + 0.35 * dodge, 0.35 * look + y2, bank * 0.9, 3 * s),
+		Neck2 = up(o.mp + p3 + 0.55 * dodge, 0.7 * look + y3, bank * 0.6 + 0.4 * o.lt, 5.2 * s), Head = up(o.hp + p4 - 0.1 * dodge, look + y4, bank * 0.3 + o.lt, 8 * s),
 	}
 	local function head(n: string): CFrame
 		local w = ways[n]
@@ -146,7 +165,7 @@ function Dragon.finish(o: any, b: any, dt: number)
 	if W > 0 then
 		rot.Body = rot.Body:Lerp(CFrame.identity, W)
 	end
-	local at = V3(o.bx, o.h, o.bz) * s
+	local at = V3(o.bx - 1.3 * dodge * (e.from or own.side or -1), o.h, o.bz) * s
 	if arc > 0 then
 		at = at:Lerp(V3(0, (own.deck or o.h) * s + R * (1 - cos(alpha)), o.bz * s - R * sin(alpha)), arc)
 	end
@@ -173,6 +192,11 @@ function Dragon.finish(o: any, b: any, dt: number)
 			e.d[i], e.u[i] = e.d[i] or base:VectorToWorldSpace(e.dir[n]), base:VectorToWorldSpace(BACK[i].Unit)
 		end
 	end
+	-- Прыгнул: спина под седоком поднимается вместе с грудью, вытягивается один хвост.
+	local rise = (J.Y - (e.at or J).Y) * (1 - arc)
+	for i, k in { 1, 0.85, 0.5, 0.2 } do
+		e.p[i] += V3(0, rise * k, 0)
+	end
 	e.at = J
 	local floor = if own.under then -1e9 else base.Y - (info.up or 0)
 	if J.Y < floor + 0.3 * s then -- вылезает из сугроба
@@ -187,7 +211,7 @@ function Dragon.finish(o: any, b: any, dt: number)
 	-- Волна бежит без разрывов: после прыжка Kit начинает шаг заново, а тело плывёт дальше.
 	local gone = (b.phase - e.seen) % 1
 	e.seen = b.phase
-	e.wave = (e.wave + (if up > 0.05 then 1.5 * dt elseif gone < 0.2 then gone else 0)) % 1 -- в воздухе шагов нет, а тело плывёт
+	e.wave = (e.wave + (if up > 0.05 then 1.5 * dt elseif gone < 0.2 then min(gone, 3 * dt) else 0)) % 1 -- в воздухе шагов нет, а тело плывёт
 	own.wave = e.wave
 	for i, n in SPINE do
 		local L = e.long[i]
@@ -195,7 +219,7 @@ function Dragon.finish(o: any, b: any, dt: number)
 		d = if d.Magnitude > 1e-3 then d.Unit else e.d[i]
 		local t: Vector3 = o["t" .. i] or Vector3.zero
 		local goal = base:VectorToWorldSpace(V3(sin(t.X) * cos(t.Y), sin(t.Y), cos(t.X) * cos(t.Y)))
-		d = slerp(d, goal, 1 - exp(-if i <= 2 then max(stiff, 14 * dt * (1 - W)) elseif i == 3 then max(stiff, 6 * dt * (1 - W)) else stiff)) -- под седоком спина держит себя, дальше тянется следом
+		d = slerp(d, goal, 1 - exp(-if i <= 2 then max(stiff, 14 * dt * (1 - W)) elseif i == 3 then max(stiff, 6 * dt * (1 - W)) else stiff * (1 + (o.whip or 0) * (i - 3) * max(0, 0.7 - d:Dot(goal))))) -- под седоком спина держит себя, дальше тянется следом
 		-- Спина не ломается: между соседними костями не больше, чем гнётся змея.
 		local most = (if i == 1 then 1.15 else 1.0) + 2.2 * W
 		local bend = math.acos(clamp(was:Dot(d), -1, 1))
@@ -383,6 +407,13 @@ end
 ---------------------------------------------------------------------------
 -- Лежит, плывёт, прыгает
 ---------------------------------------------------------------------------
+-- Хвост калачиком с дальней от игрока стороны: перед камерой ему не место.
+local COIL = { 0.55, 1.1, 1.65, 2.15, 2.5, 2.75, 2.9 }
+local function coil(o: Kit.Pose, side: number, w: number)
+	for n = 3, 9 do
+		o["t" .. n] = (o["t" .. n] :: Vector3):Lerp(V3(-side * COIL[n - 2], if n == 9 then 0.25 else 0, 0), w)
+	end
+end
 function P.idle(o: Kit.Pose, _: number, i: Kit.Info)
 	throne(o)
 	local t = i.t
@@ -395,11 +426,12 @@ function P.idle(o: Kit.Pose, _: number, i: Kit.Info)
 	o.fold = 0.3 * max(0, sin(t * 0.9)) ^ 6
 	o.paw = 0.25 * (1 + breath)
 	lay(o, LAZY)
+	coil(o, i.own.side or -1, 0.9) -- и стоит тоже калачиком: вытянутый хвост уходил прямо в камеру
 	for n = 3, 9 do -- по кольцам медленно перекатывается волна, кончик хвоста живёт сам
 		o["t" .. n] += V3(0.05 * sin(t * 1.1 - 0.7 * n), if n > 6 then 0.06 * sin(t * 1.5 - 0.6 * n) else 0, 0)
 	end
 	o.t8 += V3(0.2 * sin(t * 1.25), 0, 0)
-	o.t9 += V3(0.45 * sin(t * 1.25 - 0.9), 0.18 * sin(t * 2.5), 0)
+	o.t9 += V3(0.45 * sin(t * 1.25 - 0.9), 0.1 * sin(t * 2.5), 0)
 end
 function P.swim(o: Kit.Pose, p: number, i: Kit.Info)
 	throne(o)
@@ -407,14 +439,17 @@ function P.swim(o: Kit.Pose, p: number, i: Kit.Info)
 	local v = clamp(i.speed / Dragon.run, 0, 1)
 	local dash = clamp(i.accel / 30, 0, 1)
 	o.h = 4.9 - 0.35 * v + 0.3 * cos(TAU * p) * (0.4 + 0.6 * v)
-	o.bx = 0.12 * sin(TAU * p)
+	o.wv = 0.55 + 0.45 * v
+	o.bx = 0.22 * sin(TAU * (p - 0.1)) -- плечи и седок качаются следом за шеей
+	o.bank = 0.09 * sin(TAU * (p + 0.04)) * (0.5 + 0.5 * v)
 	o.cp = 0.62 - 0.34 * v + 0.05 * cos(TAU * (p + 0.12)) + 0.1 * dash
-	o.np = 0.85 - 0.38 * v + 0.07 * cos(TAU * (p + 0.2))
-	o.mp = 0.05 + 0.04 * cos(TAU * (p + 0.28))
-	o.hp = -0.12 - 0.05 * v - 0.05 * cos(TAU * (p + 0.12)) -- морда держит горизонт
-	o.ly, o.lt = -0.07 * sin(TAU * (p + 0.1)), 0.04 * sin(TAU * (p + 0.15))
+	o.np = 0.85 - 0.38 * v
+	o.mp = 0.05
+	o.hp = -0.12 - 0.05 * v
+	o.ly, o.lt = 0, 0.08 * sin(TAU * (p + 0.25))
 	o.wa, o.wb = 0.55 + 0.45 * v, 0.5 + 0.5 * v
 	o.hold = 2.2
+	o.whip = 1.6 -- калачик раскрывается с кончика: хвост уходит вбок и назад, мимо камеры
 	o.fold = 0.5 * v
 	o.paw = 0.5 + 0.4 * sin(TAU * p)
 	o.jaw = 0.05 + 0.12 * dash
@@ -473,6 +508,7 @@ function P.offer(o: Kit.Pose, p: number, i: Kit.Info)
 	o.t2 = V3(0.5 - 0.5 * low + side * 0.05 * low, -0.42 + 0.42 * low - 0.35 * lift, 0)
 	o.t3 += V3(0, 0.2 * low - 0.1 * lift, 0)
 	o.t9 += V3(0, 0.35 * lift, 0)
+	coil(o, side, own.coil or 0)
 	o.fold = 0.5 * low
 end
 Dragon.board = { long = 1.45, root = 0.3, free = 1.1, sat = SAT, weight = 8, pose = function(one: any, t: number): (string?, number)
@@ -482,6 +518,7 @@ Dragon.board = { long = 1.45, root = 0.3, free = 1.1, sat = SAT, weight = 8, pos
 	own.up = hill(t, BOTH + 0.04, TOSS, TOSS + 0.02, SAT + 0.04)
 	own.sink = hill(t, SAT - 0.02, SAT + 0.1, SAT + 0.12, SAT + 0.3)
 	own.glance = hill(t, 0.02, 0.28, TOSS - 0.1, SAT)
+	own.coil = ease(t / 0.3)
 	return "offer", 0.12
 end }
 function Dragon.climb(one: any, t: number, tools: any): (Stance.Spec, any)
@@ -497,9 +534,12 @@ function Dragon.climb(one: any, t: number, tools: any): (Stance.Spec, any)
 		one.deck = mid
 	end
 	local sit = sitting.hip * k + V3(0, st, 0)
-	local crouch = 0.3 * hill(t, STEP, BOTH, BOTH + 0.06, TOSS) + 0.22 * hill(t, TOSS - 0.14, TOSS - 0.04, TOSS - 0.02, TOSS + 0.08)
+	local ride = hill(t, BOTH - 0.1, BOTH + 0.06, TOSS - 0.06, TOSS + 0.06) -- спина под ногами поехала вверх: таз отстал, колени приняли, руки ловят равновесие
+	local tip, late = ride * sin((t - BOTH + 0.06) * 14.5), ride * sin((t - BOTH) * 14.5)
+	local crouch = 0.3 * hill(t, STEP, BOTH, BOTH + 0.06, TOSS) + 0.3 * hill(t, BOTH + 0.02, BOTH + 0.14, BOTH + 0.18, TOSS + 0.02) + 0.22 * hill(t, TOSS - 0.14, TOSS - 0.04, TOSS - 0.02, TOSS + 0.08)
 	local go = ease((t - 0.1) / (STEP - 0.08))
 	local hip = (start + V3(0.95 * go, st - 0.25 * hill(t, 0.16, 0.3, 0.32, 0.46), 0)):Lerp(mid + V3(-0.08, st - crouch * k, 0.06), ease((t - STEP + 0.06) / 0.24))
+	hip += V3(-0.3 * tip, 0, 0.12 * late) * min(k, 1)
 	local v = clamp((t - TOSS) / (SAT - TOSS), 0, 1)
 	if v > 0 then -- волна ушла вниз, он ещё летит
 		local off: Vector3 = one.deck + V3(-0.08, st - 0.1 * k, 0.06)
@@ -510,8 +550,8 @@ function Dragon.climb(one: any, t: number, tools: any): (Stance.Spec, any)
 	local surf = hill(t, BOTH - 0.06, BOTH + 0.1, TOSS - 0.08, TOSS + 0.1)
 	local thump = hill(t, SAT - 0.02, SAT + 0.08, SAT + 0.1, SAT + 0.28)
 	s.hip = (hip - V3(0, st, 0)) / k
-	s.lean = V3(0.34 * hill(t, 0.14, 0.3, STEP, BOTH + 0.04) + 0.12 * surf, yaw, 0.1 * surf * sin(t * 11)):Lerp(sitting.lean, settle)
-	s.back = V3(0.16 * hill(t, 0.1, 0.28, STEP, BOTH) + 0.14 * surf - 0.1 * hill(v, 0.1, 0.4, 0.5, 0.9), 0, -0.12 * surf * sin(t * 11 - 0.7)):Lerp(sitting.back, settle) + V3(0.2 * thump, 0, 0)
+	s.lean = V3(0.34 * hill(t, 0.14, 0.3, STEP, BOTH + 0.04) + 0.12 * surf + 0.3 * tip, yaw, 0.16 * late):Lerp(sitting.lean, settle)
+	s.back = V3(0.16 * hill(t, 0.1, 0.28, STEP, BOTH) + 0.14 * surf - 0.1 * hill(v, 0.1, 0.4, 0.5, 0.9) - 0.36 * late, 0.16 * tip, -0.2 * late):Lerp(sitting.back, settle) + V3(0.2 * thump, 0, 0)
 	s.look = V3(yaw + 0.5 * surf, -0.4 * hill(t, 0.08, 0.22, STEP, BOTH) + 0.08 * surf, 0):Lerp(sitting.look, settle)
 	for side = -1, 1, 2 do
 		local any: any = s
@@ -532,8 +572,8 @@ function Dragon.climb(one: any, t: number, tools: any): (Stance.Spec, any)
 	end
 	-- Ближняя рука на гриве, пока лезет; на волне держит равновесие, как на доске.
 	local free = V3(0.4, -1.3, -0.35)
-	local wing = V3(1.25, 0.15 + 0.35 * sin(t * 11), -0.25)
-	local wing2 = V3(1.25, 0.15 - 0.35 * sin(t * 11), -0.25)
+	local wing = V3(1.15, 0.45 + 0.75 * tip, -0.2 + 0.7 * late)
+	local wing2 = V3(1.15, 0.45 - 0.75 * tip, -0.2 + 0.7 * tip)
 	local open = hill(t, BOTH - 0.04, BOTH + 0.12, SAT - 0.16, SAT + 0.06)
 	s.lh, s.rh = free:Lerp(wing, open), free:Lerp(wing2, max(open, hill(t, 0.12, 0.3, BOTH, TOSS)))
 	local g = Dragon.rest(b, one.side)
@@ -572,7 +612,7 @@ function P.chute(o: Kit.Pose, p: number, i: Kit.Info)
 	for n = 1, 9 do
 		o["t" .. n] = (was[n] :: Vector3):Lerp(o["t" .. n], w * (if n > 1 then 1 - (own.pull or 0) else 1)) -- pull: седок слетел, горка отъезжает назад, от него
 	end
-	o.hold = 4 + 26 * hill(own.off or 0, 0, 0.1, 0.7, 1.15)
+	o.hold = 4 + 16 * hill(own.off or 0, 0, 0.1, 0.7, 1.15)
 	o.h += 0.25 * w + 0.3 * (own.kick or 0)
 	o.ly = o.ly * (1 - w) - side * 1.35 * (own.glance or 0)
 	o.lt = o.lt * (1 - w) + side * 0.22 * (own.glance or 0)
@@ -737,15 +777,15 @@ end
 ---------------------------------------------------------------------------
 -- Трюк: догнал свой хвост
 ---------------------------------------------------------------------------
-local LONG = 4.9
-local FLICK, GO, SNAP, LET, FLAT = 0.78, 1.02, 2.72, 3.34, 3.95 -- хвост ускользнул, прыгнул, поймал, отпустил, тело легло
+local LONG = 4.8
+local FLICK, GO, SNAP, LET, FLAT = 0.64, 0.86, 2.36, 3.96, 4.38 -- хвост ускользнул, прыгнул, поймал, отпустил, тело легло
 local TURNS = 2 * TAU
 local TEASE = { { 0.3, -0.1 }, { 0.85, -0.25 }, { 1.5, -0.1 }, { 2.05, 0.05 }, { 2.6, 0.1 }, { 3.0, 0.2 }, { 3.1, 0.2 }, { 2.9, 0.1 }, { 2.5, 0.6 } }
 Dragon.trick = { long = LONG, sound = 0.02, event = "call" }
-local function swirl(t: number): number -- угол груди на петле: разогнался, в конце чуть догоняет
-	local u = clamp((t - GO) / (SNAP - GO), 0, 1)
-	local last = max(0, u - 0.9) -- перед укусом притормозил: седока не бросает вперёд
-	return TURNS * (if u < 0.18 then u * u / 0.36 else 0.09 + (u - 0.18) - last * last / 0.2) / 0.86
+-- Угол груди на петле: разогнался, к укусу притормозил, а с хвостом в пасти катится колесом ещё круг и плавно встаёт.
+local ROLL = { { GO, 0, 0 }, { GO + 0.26, 0.58, 4.4 }, { SNAP - 0.26, TAU - 1.0, 4.4 }, { SNAP, TAU, 2.9 }, { SNAP + 0.26, TAU + 0.98, 4.4 }, { LET - 0.32, 2 * TAU - 0.75, 4.4 }, { LET + 0.02, 2 * TAU, 0 } }
+local function swirl(t: number): number
+	return if t <= GO then 0 elseif t >= LET + 0.02 then TURNS else Kit.herm(ROLL, t)
 end
 function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local own = i.own
@@ -775,14 +815,14 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	o.fold = 0.5 * bait + 0.8 * hill(t, GO, GO + 0.15, SNAP, SNAP + 0.1) - 0.6 * hill(t, SNAP, SNAP + 0.06, LET, LET + 0.2)
 	o.jaw = 0.05 + 0.45 * hill(t, GO + 0.1, GO + 0.3, SNAP - 0.06, SNAP + 0.01) + 0.18 * hill(t, SNAP, SNAP + 0.05, LET, LET + 0.03) + 0.6 * hill(t, LET - 0.02, LET + 0.05, LET + 0.25, LET + 0.5)
 	-- Петля. Хвост всё время чуть впереди носа; в миг SNAP круг сжался, и пасть закрылась на нём.
-	own.arc = hill(t, GO - 0.03, GO + 0.1, FLAT - 0.05, FLAT + 0.3)
+	own.arc = hill(t, GO - 0.03, GO + 0.1, FLAT - 0.05, FLAT + 0.22)
 	own.deck = 4.6
-	local shiver = 0.05 * sin(t * 55) * exp(-max(0, t - SNAP) * 5) * hill(t, SNAP, SNAP + 0.02, LET, LET + 0.05)
+	local shiver = 0.03 * sin(t * 55) * exp(-max(0, t - SNAP) * 7) * hill(t, SNAP, SNAP + 0.02, LET, LET + 0.05)
 	own.radius = 9.7 - 0.72 * ease((t - SNAP + 0.3) / 0.3) + 0.3 * hill(t, LET - 0.16, LET - 0.05, LET - 0.04, LET)
-	own.alpha = if t < SNAP then swirl(t) else TURNS + shiver + 0.09 * sin((t - SNAP) * 5) * hill(t, SNAP, SNAP + 0.1, LET, LET + 0.2)
-	own.open = if t > SNAP then 1 - keys({ { LET, 0 }, { LET + 0.2, 0.55 }, { LET + 0.42, 1.06 }, { FLAT, 0.98 }, { FLAT + 0.1, 1 } }, t) else nil
+	own.alpha = swirl(t) + shiver
+	own.open = if t > SNAP then 1 - keys({ { LET, 0 }, { LET + 0.18, 0.55 }, { LET + 0.38, 1.06 }, { FLAT, 0.98 }, { FLAT + 0.1, 1 } }, t) else nil
 	own.soar = 6.2 * hill(t, GO - 0.1, GO + 0.3, SNAP - 0.1, LET)
-	if t >= FLAT + 0.3 then
+	if t >= FLAT + 0.22 then
 		own.alpha, own.arc, own.open = 0, 0, nil
 	elseif t > SNAP then
 		own.alpha -= TURNS -- полных оборотов не видно
@@ -806,7 +846,7 @@ function Dragon.stunt(one: any, u: number, s: Stance.Spec, hands: any, dt: numbe
 	local fly = hill(t, GO + 0.35, GO + 0.6, SNAP - 0.25, SNAP)
 	local wow = hill(t, SNAP + 0.04, SNAP + 0.16, LET - 0.1, LET + 0.06)
 	local jolt = hill(t, LET - 0.02, LET + 0.06, LET + 0.1, LET + 0.34)
-	local pat = hill(t, FLAT + 0.05, FLAT + 0.25, LONG - 0.4, LONG - 0.12)
+	local pat = hill(t, FLAT, FLAT + 0.14, LONG - 0.24, LONG - 0.02)
 	local w: number = own.arc or 0
 	if w <= 0 then
 		own.rise = if one.lay then one.lay.now else 0
@@ -865,7 +905,7 @@ function Dragon.stunt(one: any, u: number, s: Stance.Spec, hands: any, dt: numbe
 		tools.hear(base.Position, "jump", 0.7, 0.9)
 	end)
 	for j = 1, 3 do -- каждые пол-оборота искры с гривы
-		on(GO + 0.42 * j, function()
+		on(GO + 0.3 * j, function()
 			Fx.burst(mouth(), 9, GLINT)
 			tools.hear(base.Position, "whoosh", 0.9 + 0.12 * j, 0.45)
 		end)

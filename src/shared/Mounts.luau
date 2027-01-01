@@ -23,6 +23,7 @@ Mounts.KIND = { -- вид и его файл в src/client/mounts
 	star_anomalocaris = "StarAnomalocaris",
 	astral_leviathan = "AstralLeviathan",
 	shatter_bull = "ShatterBull",
+	lava_babirusa = "LavaBabirusa",
 	phoenix = "EmberPhoenix",
 	moss_shoebill = "MossShoebill",
 	dune_secretary = "DuneSecretary",

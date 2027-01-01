@@ -736,7 +736,7 @@ do
 	for _, how in { "запрет", "смерть", "отмена" } do
 		start()
 		local most = 0
-		for _ = 1, math.max(30, (hid or 0) + 15) do look3() most = math.max(most, pale()) end
+		for _ = 1, math.max(30, (hid or 0) + 15) do look3() most = math.max(most, pale()) end -- зверь теперь подходит боком и закрывает позже
 		if how == "запрет" then me.attrs.Mount = nil elseif how == "смерть" then hum.Health = 0 me.attrs.Mount = nil else Mount.quit() end
 		for _ = 1, 4 * HZ do look3() end
 		check("  обрыв на просвечивании: " .. how, (most > 0.2 or not hid) and pale() == 0 and Mount.veil.now == 0, string.format("было %.2f, стало %.2f", most, pale()))

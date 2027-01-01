@@ -1,9 +1,10 @@
-"""pierce.py <вид> [метки через запятую|all] [head: только голова и туловище] : какие кости зверя проходят сквозь игрока, на какую глубину и в каких кадрах. Сидящий в седле касается бёдрами, поэтому смотреть посадку, сход, прощание."""
+"""pierce.py <вид> [метки через запятую|all] [head: только голова и туловище] : какие кости зверя проходят сквозь игрока, на какую глубину и в каких кадрах. Сидящий в седле касается бёдрами, поэтому смотреть приход, посадку, сход, прощание.
+Запускать после прогона: W=sit,down bash tools/local/ride.sh <вид> && python3 tools/local/pierce.py <вид>. Без меток берёт всё от прихода до прощания. Плохо: голова, торс, ноги и туловище зверя глубже 0,2 дольше пары кадров; шерсть и грива у рук и бёдер это касание."""
 import sys,json,numpy as np
 sys.path.insert(0,'tools/local'); import pv
 from view import cf
 D=json.load(open(f'out/local/{sys.argv[1]}.json')); F=D['frames']; bones,names,par,ms,pal=pv.load(D['kind'])
-want=sys.argv[2].split(',') if len(sys.argv)>2 else ['посадка','сел','сход','ушёл']
+want=sys.argv[2].split(',') if len(sys.argv)>2 else ['приход','посадка','сел','сход','ушёл']
 if want==['all']: want=list(dict.fromkeys(f['mark'] for f in F))
 HEAD=len(sys.argv)>3
 L=[]
