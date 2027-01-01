@@ -51,7 +51,7 @@ export type One = {
 }
 local all: { [Player]: One } = {}
 Mount.all = all
-type Stray = { player: Player, text: string, body: Kit.Body, at: CFrame, t: number, v: number, turn: number } -- turn: на сколько ещё повернуть, чтобы уйти на свободное место
+type Stray = { player: Player, text: string, body: Kit.Body, at: CFrame, t: number, v: number, turn: number, side: number, fresh: boolean } -- turn: на сколько ещё повернуть, чтобы уйти на свободное место
 local strays: { Stray } = {} -- звери, с которых слезли: уходят сами
 local dead: { [Player]: string } = {} -- эту запись уже закончили, сервер её ещё не стёр
 
@@ -173,6 +173,17 @@ end
 ---------------------------------------------------------------------------
 -- Начало и конец
 ---------------------------------------------------------------------------
+-- Взгляд на сошедшего: морда плавно поворачивается к нему ещё на сходе и держится в начале прощания. Kit кладёт его поверх любой позы.
+local function watch(b: Kit.Body, base: CFrame, at: Vector3, on: boolean, dt: number)
+	local own, to = b.own, base:PointToObjectSpace(at)
+	local yaw = math.atan2(-to.X, -to.Z)
+	on = on and abs(yaw) < 2.4
+	own.watched = (own.watched or 0) + ((if on then 1 else 0) - (own.watched or 0)) * (1 - math.exp(-dt * 7))
+	if on then
+		yaw = clamp(yaw, -0.75, 0.75)
+		own.watch = (own.watch or yaw) + (yaw - (own.watch or yaw)) * (1 - math.exp(-dt * 9))
+	end
+end
 local held: { hum: Humanoid, jump: number, high: number }? = nil
 -- Взгляд игрока: выше и дальше, пока он верхом. Разгоняется и встаёт плавно, за всю посадку; на сходе спускается к игроку, а отъезд держит, пока зверь не уйдёт.
 type Lens = { hum: Humanoid, root: BasePart, look: any, s: number, min: number, max: number, from: number, high: number, hv: number, far: number, fv: number, dist: number, soar: number, slip: Vector3, sv: Vector3 }
@@ -447,6 +458,25 @@ local function heap(one: One, at: Vector3, t: number)
 end
 
 local OFF = 1.2 -- за сколько секунд от схода управление у игрока
+-- Отходит от зверя: сильнее оттолкнулся и приземлился дальше, потом два шага. Сдвиг таза и ступней прочь от зверя, studs. aside: на сколько всего; у стены меньше.
+local function aside(one: One): number
+	local look = one.look
+	local all = look.leave.aside or 0
+	return if one.free then clamp(one.free - look.wide - 1.9, 0, all) else all
+end
+local function retreat(one: One, s: Stance.Spec, t: number)
+	local all, leave = aside(one), one.look.leave
+	if all <= 0 then
+		return
+	end
+	local k = one.doll.k
+	local jump = all * 0.4 * ease((t - leave.feet + 0.34) / 0.34)
+	local u = clamp((t - leave.feet - 0.05) / (min(leave.long, OFF) - 0.03 - leave.feet - 0.05), 0, 1)
+	local go, r, l = all * 0.6, ease(u / 0.55), ease((u - 0.45) / 0.55)
+	s.hip -= V3(jump + go * ease(u), 0.16 * hill(u, 0, 0.35, 0.65, 1), 0) / k
+	s.rf += V3(-jump - go * r, 0.35 * sin(pi * r), 0) / k
+	s.lf += V3(jump + go * l, 0.35 * sin(pi * l), 0) / k
+end
 local function pushed(one: One): boolean -- игрок толкает ручку
 	return one.player == Env.player and Mount.input().Magnitude > 0.1
 end
@@ -518,7 +548,9 @@ local function rider(one: One, dt: number)
 		b.own.glance = 0.5 * one.side
 		Kit.move(b, dt, base, want, swift, 0, if dig then nil else 0)
 		if left <= 0 then
-			heap(one, p, 9)
+			if not one.look.mound then -- иначе бугор уже под игроком, дальше его ведёт посадка
+				heap(one, p, 9)
+			end
 			left = 0
 		end
 		if not one.hits.whistle and one.t > 0.27 then
@@ -707,9 +739,13 @@ local function rider(one: One, dt: number)
 		one.at = one.goal
 		local leave = one.look.leave
 		local want, long = leave.pose(one, t)
+		if not one.look.depart or one.look.watch then
+			watch(b, one.goal, one.root.Position, t > leave.off, dt)
+		end
 		Kit.move(b, dt, one.goal, want, long, 0, 0)
 		Saddle.feel(one, dt)
 		spec, o = one.look.slide(one, t)
+		retreat(one, spec, t)
 		if one.side > 0 then
 			spec, o.lh, o.rh = Stance.flip(spec), mirror(o.rh), mirror(o.lh)
 		end
@@ -815,8 +851,14 @@ local function way(one: One): number
 	end
 	return turn
 end
+local STAY = 0.5 -- столько прощается на месте
+local function toward(s: Stray): Vector3 -- где сейчас сошедший
+	local char = s.player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	return if root then (root :: BasePart).Position else s.at * V3(0, 0, -9)
+end
 local function finish(one: One) -- игрок на земле: дальше зверь сам
-	local s: Stray = { player = one.player, text = one.text or "", body = one.body, at = one.goal, t = 0, v = 0, turn = way(one) }
+	local s: Stray = { player = one.player, text = one.text or "", body = one.body, at = one.goal, t = 0, v = 0, turn = way(one), side = one.side, fresh = true }
 	table.insert(strays, s)
 	part(one, true)
 	if one.doll.spec and one.root.Parent then
@@ -947,10 +989,17 @@ function Mount.pose(dt: number)
 	end
 	for i = #strays, 1, -1 do
 		local s = strays[i]
+		if s.fresh then -- в этом кадре его уже двигал сход: второй раз было бы рывком
+			s.fresh = false
+			continue
+		end
 		local b, look = s.body, s.body.look
 		s.t += dt
 		if look.depart then -- уходит по-своему
 			local own: any = s
+			if look.watch then -- до скольких секунд прощания смотрит на игрока
+				watch(b, s.at, toward(s), s.t < look.watch, dt)
+			end
 			local base, want, swift, gone = (look.depart :: any)(own, dt, TOOLS)
 			b.ground = nil
 			Kit.move(b, dt, base, want, swift)
@@ -961,7 +1010,8 @@ function Mount.pose(dt: number)
 			end
 			continue
 		end
-		local go = s.t - 0.35
+		local go = s.t - STAY
+		watch(b, s.at, toward(s), go < 0.2, dt)
 		if go > 0 then
 			s.v = min(look.run * (if abs(s.turn) > 0.8 then 0.2 else 0.72), s.v + 30 * dt)
 			local curve = clamp(s.turn * 6, -4.5, 4.5) * min(1, go / 0.2) * dt
@@ -1071,7 +1121,7 @@ local function drive(dt: number)
 		return
 	elseif one.phase == "down" then
 		local seat = look.seat * one.body.s
-		local spot = one.goal * (if look.spot then (look.spot :: any)(one) else CF(one.side * (look.wide + 1.15), 0, seat.Z) * A(0, one.side * pi / 2, 0))
+		local spot = one.goal * CF(one.side * aside(one), 0, 0) * (if look.spot then (look.spot :: any)(one) else CF(one.side * (look.wide + 1.15), 0, seat.Z) * A(0, one.side * pi / 2, 0))
 		if one.t > look.leave.off and not one.hits.off then
 			one.hits.off = true
 			local was = root.Position
@@ -1190,7 +1240,7 @@ local function drive(dt: number)
 		dead[one.player] = one.text or ""
 		one.side = -1
 		local spot = one.at * CF(0, 2, 0)
-		local far = look.off or look.wide + 2.6
+		local far = (look.off or look.wide + 2.6) + (look.leave.aside or 0)
 		local gap = blocked(spot.Position, -spot.RightVector * far)
 		if gap then
 			local other = blocked(spot.Position, spot.RightVector * far)
