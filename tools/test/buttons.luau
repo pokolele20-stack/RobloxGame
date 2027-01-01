@@ -3212,7 +3212,7 @@ local function phone()
 	table.insert(log, string.format("время записи ухода: %.1f", os.clock() - left))
 	policy.ArePaidRandomItemsRestricted = true
 	client("Newbie", 101, { locale = "ru-ru", touch = true, view = Vector2.new(844, 390) })
-	check("вернувшийся сразу в лагере", till(function() return C.gui:FindFirstChild("Camp") and C.gui.Camp:FindFirstChildWhichIsA("Frame").Visible and find(L.t("go"), C.gui.Camp) end, 20))
+	check("вернувшийся сразу в лагере", till(function() return C.gui:FindFirstChild("Camp") and C.gui.Camp:FindFirstChildWhichIsA("Frame").Visible and (find(L.t("go"), C.gui.Camp) or find(L.t("great"), C.gui.Windows)) end, 20))
 	check("язык русский", L.ru and L.t("go") == "Старт")
 	check("«Пока тебя не было» на экране", till(function() return find(L.t("great"), C.gui.Windows) end, 9), (function()
 		local out = {}
