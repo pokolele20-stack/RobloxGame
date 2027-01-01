@@ -20,8 +20,8 @@ local SPRAY: Make.Burst = { color = Color3.fromHex("8FC9EA"), color2 = Color3.fr
 local CLOD: Make.Burst = { color = Color3.fromHex("8CC6E8"), color2 = Color3.fromHex("CDE9F8"), size = 0.5, life = 0.65, speed = 22, smoke = true, glow = 0, spread = 24, gravity = 70 }
 
 local Horse: any = {
-	height = 10.6, run = 38, soak = 0.5, nose = 4, zoom = 20, bounce = 12, bow = 0.55, turn = 1.05, room = 9, spring = 1.15, loft = 0.16, settle = 0.2, off = 6.4, print = 0, fidget = true, bye = true, close = 0.8, touch = 0.9,
-	seat = V3(0, 3.95, 0.8), grip = { V3(0.45, 6.1, -0.35), V3(0.42, 5.9, -0.2) }, reins = true, wide = 2.2, hang = V3(1.25, -1.7, -0.75), legs = {},
+	height = 10.6, run = 38, soak = 0.5, nose = 4, zoom = 20, bounce = 12, bow = 0.2, stoop = -0.07, turn = 1.05, room = 9, spring = 1.15, loft = 0.16, settle = 0.2, off = 6.4, print = 0, fidget = true, bye = true, close = 0.8, touch = 0.9,
+	seat = V3(0, 3.6, 1.05), grip = { V3(0.5, 6.35, -0.3), V3(0.48, 6.15, -0.15) }, reins = true, wide = 2.2, hang = V3(1.95, -1.55, -0.85), legs = {},
 	pad = { { 0, 4.41, 0.2, 0.3 }, { 0.3, 4.2, 0.3, 0.2 }, { -0.3, 4.2, 0.3, 0.2 }, { 0, 4.22, 0.5, 0 }, { 0.35, 4.14, 0.5, 0 }, { -0.35, 4.14, 0.5, 0 }, { 0, 3.88, 0.8, 0 }, { 0.35, 3.78, 0.8, 0 }, { -0.35, 3.78, 0.8, 0 }, { 0, 3.45, 1.1, 0 }, { 0.3, 3.3, 1.1, 0 }, { -0.3, 3.3, 1.1, 0 } },
 	gaits = { -- шаг это один толчок хвоста
 		{ name = "hop", gait = { from = 0, rate = function(v) return 1.25 + 0.05 * v end, duty = 0.5, high = {}, curl = {}, hit = 0, off = {} } },
@@ -37,7 +37,7 @@ local P = Horse.poses
 ---------------------------------------------------------------------------
 -- t1..t5: пять суставов, плюс вниз и под себя. hold: завиток стоит на снегу (t1 тогда считается сам). ty: весь хвост влево, tf: веер вбок.
 -- hL hR: где копыто от плеча (щиколотка), hc: наклон копыта, run: копыта ставит шаг. wu wb: крылья вверх и назад, wf: концы крыльев, mn: грива вперёд, n2: вторая половина шеи.
-local DEFAULT: { [string]: any } = { t1 = 0, t2 = 0, t3 = 0, t4 = 0, t5 = 0, hold = 0, ty = 0, tf = 0, hL = V3(0, -1.45, -1.5), hR = V3(0, -1.3, -1.35), hc = 0.1, run = 0, wu = 0, wb = 0, wf = 0, wr = 0, ul = 0, ur = 0, bl = 0, br = 0, mn = -0.6, n2 = 0 }
+local DEFAULT: { [string]: any } = { t1 = 0, t2 = 0, t3 = 0, t4 = 0, t5 = 0, hold = 0, tall = 0, up = 0, ty = 0, tf = 0, hL = V3(0, -1.45, -1.5), hR = V3(0, -1.3, -1.35), hc = 0.1, run = 0, wu = 0, wb = 0, wf = 0, wr = 0, ul = 0, ur = 0, bl = 0, br = 0, mn = -0.85, n2 = 0 }
 local J = { { 3.04, 0.42 }, { 0.74, 2.57 }, { 1.91, 4.81 }, { 2.68, 3 }, { 1.28, 4.39 } } -- суставы хвоста сбоку: высота, назад
 local RIM = { -- чем каждое звено может лечь на снег
 	{ { 2.39, -0.25 }, { 0.78, 1.09 }, { 0.14, 2.29 } },
@@ -107,6 +107,19 @@ function Horse.finish(o: any, b: any, dt: number)
 	o.Mane = V3(o.mn, 0.06 * sin(b.t * 2.1) + clamp(b.spin[3] * 0.05, -0.2, 0.2), 0)
 	local back = o.ear or 0
 	o.EarL, o.EarR = V3(back + 0.1 * sin(b.t * 1.9), 0, 0.15 * back), V3(back + 0.1 * sin(b.t * 1.9 + 1), 0, -0.15 * back)
+	if o.tall > 0 then -- стоит на хвосте: тело поднято ровно настолько, чтобы изгиб хвоста упирался в снег там же, где лежал завиток
+		local q, p = {}, o.pitch or 0
+		for n, l in tail do
+			q[n] = l.x.X
+		end
+		local c, sn = cos(p), sin(p)
+		local up = 3.95 - 0.91 * c - 0.88 * sn
+		local deep, back = low(q, q[1], up, p)
+		local root = -0.46 - 0.91 * sn + 0.88 * c
+		local y = -deep + o.up
+		o.y = max(y, o.y + (y - o.y) * o.tall)
+		o.z += (2.2 - root - back - o.z) * o.tall
+	end
 	b.ndt = (b.ndt or 0) + dt
 end
 
@@ -136,11 +149,16 @@ local function hoof(b: any, side: number, o: any, dt: number)
 	end
 	local base: CFrame = b.base or CFrame.identity
 	local goal, turn = top + o["h" .. x] * s, o.hc
+	goal = V3(goal.X, max(goal.Y, HEEL * 0.96 * s), goal.Z)
 	local rate = 24
-	local run = o.run
-	if run > 0.5 then
+	local run = o.run > 0.5
+	if run ~= l.run then -- сменил походку: новое движение набирает силу четверть секунды
+		l.run, l.mix = run, 0
+	end
+	l.mix = min(1, l.mix + dt * 4)
+	if run then
 		local p = (b.phase - FIRST - (if side < 0 then 0 else LAG)) % 1
-		if p < DUTY then
+		if p < DUTY and (l.on or l.mix > 0.9) then
 			if not l.on then -- поставил: дальше копыто стоит на месте
 				l.on = true
 				local z = -(1.5 * s)
@@ -158,7 +176,7 @@ local function hoof(b: any, side: number, o: any, dt: number)
 			if l.on then
 				l.on = false
 			end
-			local u = (p - DUTY) / (1 - DUTY)
+			local u = max(0, (p - DUTY) / (1 - DUTY))
 			goal = top + keys(SWING, u) * s
 			goal = V3(goal.X, max(goal.Y, 0.9 * s), goal.Z)
 			turn = -keys(HOOF, u)
@@ -168,7 +186,7 @@ local function hoof(b: any, side: number, o: any, dt: number)
 		l.on = false
 	end
 	-- Догоняет в осях тела: рывка при смене походки нет.
-	local k = 1 - exp(-dt * rate)
+	local k = 1 - exp(-dt * rate * (0.15 + 0.85 * ease(l.mix)))
 	l.at += (goal - l.at) * k
 	l.turn += (turn - l.turn) * k
 	local d = chest:PointToObjectSpace(l.at) - (b.homes[name .. "1"] - b.homes.Chest)
@@ -212,15 +230,20 @@ function Horse.plant(b: any, _: CFrame?)
 	local a1 = q[1]
 	local flat = stand(q, up, tilt)
 	a1 += (flat - a1) * o.hold
-	if low(q, a1, up, tilt) < 0 then
+	if o.tall == 0 and low(q, a1, up, tilt) < 0 then
 		a1 = flat
 	end
 	local l = b.tail[1]
 	nodes[l.i].rot = A(0, l.x.Y, 0) * A(a1, 0, l.x.Z)
+	l.x = V3(l.x.X + (a1 - l.x.X) * o.hold, l.x.Y, l.x.Z) -- пружина помнит, где завиток лежит: отрывается без рывка
 	if dt > 0 then
 		hoof(b, -1, o, dt)
 		hoof(b, 1, o, dt)
 	end
+	if not b.hoofs then
+		b.hoofs = { b.index.LegFL1, b.index.LegFL2, b.index.LegFL3, b.index.LegFR1, b.index.LegFR2, b.index.LegFR3 }
+	end
+	Sea.calm(b, b.hoofs, 23)
 	-- Снег из-под завитка: коснулся и вытолкнул.
 	local p, was = b.phase, b.was0 or 0
 	b.was0 = p
@@ -261,7 +284,7 @@ local function rest(o: any, i: Kit.Info)
 	o.hL = V3(0, -1.75 + 0.3 * paw * sin(t * 6.5) + 0.05 * air, -1.25 - 0.3 * paw * cos(t * 6.5))
 	o.hR = V3(0, -1.65 - 0.3 * paw * sin(t * 6.5) + 0.05 * air, -1.15 + 0.3 * paw * cos(t * 6.5))
 	o.hc = -0.35
-	o.wu, o.wb, o.wf = 0.06 * sin(t * 1.8 - 1), 0.35, 0
+	o.wu, o.wb, o.wf = -0.28 + 0.06 * sin(t * 1.8 - 1), 0.3, 0
 	o.jaw = 0.04 + 0.04 * air
 end
 function P.idle(o: any, _: number, i: Kit.Info)
@@ -292,12 +315,12 @@ function P.hop(o: any, p: number, i: Kit.Info)
 	local q = p * TAU
 	o.hL = V3(0, -1.6 + 0.4 * sin(q), -1.35 - 0.45 * cos(q))
 	o.hR = V3(0, -1.6 - 0.4 * sin(q), -1.35 + 0.45 * cos(q))
-	o.wu, o.wb = 0.16 * on * wave(p, 0.05), 0.4
+	o.wu, o.wb = -0.25 + 0.16 * on * wave(p, 0.05), 0.35
 end
 local GY = { { -0.17, 0.22 }, { 0, -0.1 }, { 0.09, -0.42 }, { 0.25, 0 }, { 0.38, 0.28 }, { 0.5, 0.02 }, { 0.6, -0.34 }, { 0.72, 0.02 }, { 0.83, 0.22 }, { 1, -0.1 }, { 1.09, -0.42 } }
 local GP = { { -0.17, -0.34 }, { 0, -0.24 }, { 0.12, -0.14 }, { 0.27, -0.03 }, { 0.4, -0.1 }, { 0.52, -0.32 }, { 0.64, -0.46 }, { 0.83, -0.34 }, { 1, -0.24 }, { 1.12, -0.14 } }
-local T1 = { { -0.15, 0.95 }, { 0, 0.85 }, { 0.25, -0.2 }, { 0.4, -0.35 }, { 0.6, 0.1 }, { 0.8, 0.9 }, { 1, 0.85 }, { 1.25, -0.2 } } -- в полёте: вытянут назад, потом подобран под живот
-local T2 = { { -0.15, 0.5 }, { 0, 0.55 }, { 0.12, 0.1 }, { 0.25, -0.75 }, { 0.4, -0.7 }, { 0.6, 0 }, { 0.8, 0.45 }, { 1, 0.55 }, { 1.12, 0.1 } }
+local T1 = { { -0.15, 0.95 }, { 0, 0.85 }, { 0.25, -0.1 }, { 0.4, -0.15 }, { 0.6, 0.15 }, { 0.8, 0.9 }, { 1, 0.85 }, { 1.25, -0.2 } } -- в полёте: вытянут назад, потом подобран под живот
+local T2 = { { -0.15, 0.5 }, { 0, 0.55 }, { 0.12, 0.1 }, { 0.25, -0.2 }, { 0.4, -0.2 }, { 0.6, 0 }, { 0.8, 0.45 }, { 1, 0.55 }, { 1.12, 0.1 } }
 function P.gallop(o: any, p: number, i: Kit.Info)
 	local on = 0.75 + 0.25 * clamp((i.speed - 18) / 18, 0, 1)
 	o.y = -0.3 + on * keys(GY, p)
@@ -305,17 +328,17 @@ function P.gallop(o: any, p: number, i: Kit.Info)
 	o.z = -0.2 * on * wave(p, 0.27)
 	o.arch = 0.06 * on * wave(p, 0.85)
 	-- Шея кивает навстречу: голова остаётся ровной и тянется вперёд на толчке.
-	o.neck = -0.3 - 0.1 * on * wave(p, 0.3)
+	o.neck = -0.36 - 0.1 * on * wave(p, 0.3)
 	o.n2 = -0.08 - 0.06 * on * wave(p, 0.36)
-	o.nose = 0.2 + 0.05 * on * wave(p, 0.45)
+	o.nose = 0.25 + 0.05 * on * wave(p, 0.45)
 	o.hold = 1 - hill(p, 0.24, 0.32, 0.9, 0.99)
 	o.t1, o.t2 = keys(T1, p), on * keys(T2, p)
-	o.t3 = on * (0.1 * wave(p, 0.1) - 0.3 * hill(p, 0.16, 0.27, 0.36, 0.62)) -- распрямился, потом снова свился
-	o.t4 = on * (0.12 * wave(p, 0.14) - 0.25 * hill(p, 0.18, 0.3, 0.4, 0.66))
+	o.t3 = on * (0.75 * hill(p, 0.1, 0.27, 0.36, 0.66) - 0.14 * hill(p, 0.9, 1.02, 1.05, 1.16) - 0.14 * hill(p, -0.1, 0.02, 0.05, 0.16)) -- сжался, распрямился, снова свился
+	o.t4 = on * (0.9 * hill(p, 0.13, 0.3, 0.4, 0.7) - 0.16 * hill(p, 0.92, 1.04, 1.07, 1.2) - 0.16 * hill(p, -0.08, 0.04, 0.07, 0.2))
 	o.t5 = on * (0.35 * wave(p, 0.55) + 0.1)
 	o.run = 1
-	o.wu = on * (0.42 * wave(p, 0.9) + 0.06) -- вниз вместе с толчком хвоста
-	o.wb, o.wf, o.wr = 0.55, 0.12 * on * wave(p, 0.02), 0
+	o.wu = on * (0.4 * wave(p, 0.9) - 0.16) -- вниз вместе с толчком хвоста
+	o.wb, o.wf, o.wr = 0.45, 0.12 * on * wave(p, 0.02), 0
 	o.ear = 0.35
 	o.jaw = 0.05 + 0.1 * hill(p, 0.1, 0.25, 0.4, 0.7)
 end
@@ -338,16 +361,13 @@ function P.land(o: any, _: number, i: Kit.Info)
 	o.y, o.pitch, o.wu = -0.55, -0.22, 0.25
 end
 P.lie = P.land
-function P.trick(o: any, _: number, i: Kit.Info)
-	rest(o, i)
-end
 
 ---------------------------------------------------------------------------
 -- Приход и посадка: кланяется, приподняв крыло; игрок берётся за гриву и вскакивает, как вольтижёр; завиток пружинит под новым весом
 ---------------------------------------------------------------------------
-local X, Z, FACE = -3, 1.7, -1.05 -- где стоит игрок: слева, у крупа, лицом к седлу
+local X, Z, FACE, COME = -3, 1.7, -1.05, -1.9 -- где стоит игрок: слева, у крупа, лицом к седлу. COME: куда смотрел, пока конь проходил мимо него слева; доворачивает уже у бока
 function Horse.berth(one: any): CFrame
-	return (CF(-X * one.side, 0, Z) * A(0, -one.side * FACE, 0)):Inverse()
+	return (CF(-X * one.side, 0, Z) * A(0, -one.side * COME, 0)):Inverse()
 end
 local KEYS = { "y", "pitch", "roll", "neck", "n2", "nose", "look", "tilt", "yaw", "jaw", "wu", "wb", "wf", "ul", "ur", "bl", "br", "hL", "hR", "hc", "hold", "t1", "t2", "t3", "t4", "t5", "ty", "ear", "mn", "x", "z", "swell" }
 function P.offer(o: any, _: number, i: Kit.Info)
@@ -415,7 +435,7 @@ Horse.board = { long = 1.5, root = 0.34, free = 0.95, sat = SAT, weight = 4.5, p
 	w.neck -= 0.12 * ring
 	w.roll += side * 0.08 * hill(t, 0.1, DIP, JUMP, 0.6) -- повис на гриве: его тянет вбок
 	w.t2, w.t3 = -0.25 * ring, -0.12 * ring
-	w.wu = 0.3 * hill(t, SAT - 0.02, SAT + 0.1, SAT + 0.16, SAT + 0.45)
+	w.wu = -0.28 + 0.3 * hill(t, SAT - 0.02, SAT + 0.1, SAT + 0.16, SAT + 0.45)
 	w.nose = (w.nose or 0) + 0.18 * hill(t, SAT, SAT + 0.1, SAT + 0.2, SAT + 0.5)
 	w.hold = 1
 	one.body.own.put = w
@@ -446,21 +466,20 @@ function Horse.climb(one: any, t: number): (Stance.Spec, any)
 		hip = A1 * (2 * u3 - 3 * u2 + 1) + v * long * (u3 - 2 * u2 + u) + H * (3 * u2 - 2 * u3) + V3(1, -9, 0) * long * (u3 - u2)
 	end
 	s.hip = hip / k
-	local turn = FACE * (1 - ease((t - 0.36) / 0.34))
+	local turn = (FACE + (COME - FACE) * (1 - ease((t + 0.02) / 0.26))) * (1 - ease((t - 0.36) / 0.34))
 	local air = hill(t, JUMP - 0.04, 0.56, 0.7, SAT)
 	s.lean = V3(0.16 * hill(t, 0.1, DIP, JUMP, 0.5) + 0.62 * air, turn, 0.18 * air)
 	s.back = V3(0.25 * hill(t, 0.1, DIP, 0.34, 0.46) + 0.1 * air, 0, 0)
 	s.look = V3(0.25 * hill(t, 0, 0.12, 0.5, 0.7), 0.25 * air, 0)
 	-- Ноги: шагнул, присел, оттолкнулся; левая поджата, правая по дуге над крупом.
-	local spin = A(0, FACE, 0)
-	local function floor(x: number, from: Vector3): Vector3
-		return from + spin * V3(0.5 * k * x, 0, 0)
+	local function floor(x: number, from: Vector3, yaw: number): Vector3
+		return from + A(0, yaw, 0) * V3(0.5 * k * x, 0, 0)
 	end
-	local rf = Sea.step(t, floor(1, A0), floor(1, A1) + V3(0.1, 0, 0), 0, 0.14, 0.3)
-	local lf = Sea.step(t, floor(-1, A0), floor(-1, A1), 0.09, 0.24, 0.3)
+	local rf = Sea.step(t, floor(1, A0, COME), floor(1, A1, FACE) + V3(0.1, 0, 0), 0, 0.15, 0.3)
+	local lf = Sea.step(t, floor(-1, A0, COME), floor(-1, A1, FACE), 0.1, 0.25, 0.3)
 	local off = ease((t - JUMP + 0.02) / 0.09)
-	local hang = V3(ride.rf.X, ride.rf.Y, ride.rf.Z) * k
-	local hangl = V3(-ride.lf.X, ride.lf.Y, ride.lf.Z) * k
+	local r0: Vector3, l0: Vector3 = (ride :: any).rf, (ride :: any).lf
+	local hang, hangl = r0 * k, V3(-l0.X, l0.Y, l0.Z) * k
 	local over = keys({ { JUMP - 0.06, hip + V3(-0.3, 0.2, 0.9) }, { 0.52, hip + V3(0.1, 1.2, 2.1) }, { 0.66, hip + V3(1.5, 1.95, 1.55) }, { 0.78, hip + V3(1.9, 1.3, 0.2) }, { SAT, hang } }, t)
 	local tuck = keys({ { JUMP - 0.06, hip + V3(-0.35, 0.05, 0.5) }, { 0.54, hip + V3(-0.35, 0.5, 0.75) }, { 0.7, hip + V3(-0.75, 0.5, 0.3) }, { SAT, hangl } }, t)
 	rf, lf = rf:Lerp(over, off), lf:Lerp(tuck, off)
@@ -526,10 +545,10 @@ function Horse.slide(one: any, t: number): (Stance.Spec, any)
 		hip = P0
 	else
 		local u = clamp((t - OFF) / (LAND - OFF), 0, 1)
-		hip = P0:Lerp(V3(-5.1, -0.15, 1.7), u) + V3(0, 4 * 0.85 * u * (1 - u), 0)
+		hip = P0:Lerp(V3(-5.1, -0.15, 1.7), u) + V3(0, 4 * 0.8 * u * (1 - u), 0)
 		if t > LAND then
 			local v = ease((t - LAND) / 0.34)
-			hip = V3(-5.1, -0.15, 1.7):Lerp(V3(GO.X, 0, GO.Z), v) - V3(0, 0.95 * k * hill(t, LAND, LAND + 0.1, LAND + 0.12, LAND + 0.34), 0)
+			hip = V3(-5.1, -0.15, 1.7):Lerp(V3(GO.X, 0, GO.Z), v) - V3(0, 23 * k * (t - LAND) * exp(-11 * (t - LAND)) * (1 - ease((t - LAND - 0.2) / 0.2)), 0) -- ноги гасят скорость падения
 		end
 	end
 	local turn = keys({ { 0, 0 }, { 0.16, 0 }, { OFF, 0.25 }, { LAND, 0.75 }, { 0.95, TURN } }, t)
@@ -539,8 +558,8 @@ function Horse.slide(one: any, t: number): (Stance.Spec, any)
 	s.lean = V3(0.5 * lift + 0.22 * hill(t, LAND - 0.02, LAND + 0.1, LAND + 0.12, LAND + 0.32), turn, 0.12 * lift)
 	s.back = V3(0.15 * lift + 0.25 * hill(t, LAND - 0.02, LAND + 0.1, LAND + 0.12, LAND + 0.32), 0, 0)
 	s.look = V3(0.2 * hill(t, 0.3, 0.45, 0.6, 0.75), -0.25 * hill(t, 0.34, 0.46, 0.6, 0.76), 0)
-	local hangl = V3(-ride.lf.X, ride.lf.Y, ride.lf.Z) * k
-	local hang = ride.rf * k
+	local r0: Vector3, l0: Vector3 = (ride :: any).rf, (ride :: any).lf
+	local hang, hangl = r0 * k, V3(-l0.X, l0.Y, l0.Z) * k
 	local over = keys({ { 0, hang }, { 0.12, hip + V3(1.7, 1.3, 0.9) }, { 0.22, hip + V3(0.9, 1.9, 1.9) }, { 0.32, hip + V3(0, 1.0, 1.7) }, { 0.46, hip + V3(0.3, 0.35, 0.6) }, { LAND, hip + V3(0.45, 0.2, -0.1) } }, t)
 	local left = keys({ { 0, hangl }, { 0.2, hip + V3(-0.3, 0.3, 0.1) }, { 0.34, hip + V3(-0.4, 0.05, 0.1) }, { 0.5, hip + V3(-0.5, 0.55, 0.2) }, { LAND, hip + V3(-0.5, 0.2, -0.3) } }, t)
 	local spin = A(0, 0.75, 0)
@@ -590,8 +609,113 @@ end
 ---------------------------------------------------------------------------
 -- Трюк
 ---------------------------------------------------------------------------
-Horse.trick = { long = 4.7, sound = 0.3, event = "big" }
+-- Сжал завиток до отказа, выстрелил и встал на нём во весь рост. Держит равновесие на хвосте, боксирует копытами, дважды подпрыгивает на пружине и бьёт копытами в снег.
+local LONG, SHOT, HOP1, HOP2, FALL, SLAM = 4.7, 0.4, 1.35, 1.9, 2.62, 2.96
+Horse.trick = { long = LONG, sound = 0.3, event = "big" }
+local function jumpy(t: number, at: number, long: number): number -- подскок: парабола
+	local u = (t - at) / long
+	return if u > 0 and u < 1 then 4 * u * (1 - u) else 0
+end
+function P.trick(o: any, _: number, i: Kit.Info)
+	rest(o, i)
+	local t = (i.own.trick or 0) * LONG
+	local squat = hill(t, 0, 0.24, 0.3, SHOT + 0.06)
+	local tall = ease((t - SHOT) / 0.36) * (1 - ease((t - FALL) / (SLAM - FALL)))
+	local over = exp(-6 * max(0, t - SHOT - 0.2)) * sin(17 * max(0, t - SHOT - 0.2)) * tall -- качнулся за точку равновесия и вернулся
+	local up = jumpy(t, SHOT + 0.06, 0.34) * 1.1 + jumpy(t, HOP1, 0.36) * 0.9 + jumpy(t, HOP2, 0.44) * 1.6
+	local press = hill(t, HOP1 - 0.2, HOP1 - 0.06, HOP1 - 0.05, HOP1 + 0.06) + hill(t, HOP1 + 0.36, HOP2 - 0.1, HOP2 - 0.08, HOP2 + 0.06) + 0.9 * hill(t, HOP2 + 0.43, HOP2 + 0.52, HOP2 + 0.54, FALL + 0.05)
+	local sway = sin((t - SHOT) * 4.2) * tall * (1 - 0.5 * press)
+	local slam = hill(t, FALL, SLAM, SLAM + 0.1, SLAM + 0.5)
+	local u = max(0, t - SLAM)
+	local ring = exp(-4.5 * u) * sin(14 * u) * (if u > 0 then 1 else 0)
+	o.y += -0.6 * squat - 0.35 * slam - 0.45 * ring
+	o.tall, o.up = tall, up
+	o.pitch += -0.16 * squat + 1.0 * tall + 0.22 * over + 0.06 * sway + 0.12 * hill(t, FALL - 0.16, FALL, FALL + 0.02, FALL + 0.16) - 0.2 * slam + 0.1 * ring
+	o.z = -0.5 * slam
+	o.roll += 0.09 * sin((t - SHOT) * 3.1) * tall
+	o.neck += 0.15 * squat - 0.3 * tall - 0.1 * over + 0.16 * press - 0.14 * slam - 0.16 * ring
+	o.n2 -= 0.15 * tall
+	o.nose += 0.1 * squat - 0.2 * tall + 0.2 * slam
+	o.jaw += 0.3 * hill(t, SHOT, SHOT + 0.12, 1.1, 1.3) + 0.2 * hill(t, SLAM, SLAM + 0.1, SLAM + 0.3, SLAM + 0.6)
+	o.look = o.look * (1 - tall) + 0.25 * tall * sin((t - SHOT) * 2.6)
+	o.ear = 0.35 * squat + 0.3 * slam
+	local off = hill(t, SHOT + 0.04, SHOT + 0.1, SHOT + 0.32, SHOT + 0.4) + hill(t, HOP1, HOP1 + 0.04, HOP1 + 0.32, HOP1 + 0.36) + hill(t, HOP2, HOP2 + 0.04, HOP2 + 0.4, HOP2 + 0.44)
+	o.hold = 1 - hill(t, SHOT, SHOT + 0.08, SLAM - 0.1, SLAM + 0.1)
+	o.t1 = 0.6 * tall - 0.25 * press * tall
+	o.t2 += -0.1 * squat + tall * (0.2 - 0.2 * press)
+	o.t3 += -0.16 * squat + tall * (0.75 - 0.4 * press + 0.2 * off)
+	o.t4 += -0.16 * squat + tall * (0.7 - 0.35 * press + 0.2 * off)
+	o.t5 += 0.3 * tall + 0.25 * sway
+	o.ty = 0.12 * sway
+	local box = tall * hill(t, SHOT + 0.2, SHOT + 0.45, FALL - 0.2, FALL)
+	local q = t * 13
+	local down = ease((t - FALL - 0.04) / (SLAM - FALL - 0.04)) * (1 - ease((t - SLAM - 0.35) / 0.4))
+	local function paw(side: number): Vector3
+		local w = sin(q + (if side < 0 then 0 else pi))
+		local p = V3(0, -1.5, -1.5):Lerp(V3(0, -0.6 + 0.55 * w, -2.1 - 0.35 * cos(q + (if side < 0 then 0 else pi))), box)
+		p = p:Lerp(V3(0, -0.5, -1.1), squat):Lerp(V3(0, 0.5, -2.4), hill(t, SHOT, SHOT + 0.15, SHOT + 0.25, SHOT + 0.5))
+		return p:Lerp(V3(0, -2.65, -1.5), down)
+	end
+	local calm = 1 - ease((t - SLAM - 0.3) / 0.5)
+	o.hL, o.hR = o.hL:Lerp(paw(-1), calm), o.hR:Lerp(paw(1), calm)
+	o.hc = -0.35 + 0.5 * box * calm
+	local beat = hill(t, HOP1 - 0.03, HOP1 + 0.08, HOP1 + 0.12, HOP1 + 0.3) + hill(t, HOP2 - 0.03, HOP2 + 0.08, HOP2 + 0.14, HOP2 + 0.36)
+	o.wu += 0.5 * squat - 0.3 * hill(t, SHOT, SHOT + 0.1, SHOT + 0.14, SHOT + 0.34) + tall * 0.18 + 0.3 * press - 0.5 * beat + 0.3 * hill(t, FALL, FALL + 0.2, SLAM - 0.04, SLAM + 0.1) - 0.25 * hill(t, SLAM - 0.03, SLAM + 0.08, SLAM + 0.2, SLAM + 0.6)
+	o.wb += 0.3 * squat - 1.05 * tall -- распахнуты, как на гербе
+	o.wf = 0.15 * tall
+	o.swell += 0.12 * tall
+	local shake = hill(t, 3.45, 3.6, 4.05, 4.3)
+	o.tilt += 0.28 * shake * sin(t * 22)
+	o.mn = -0.85 + 0.1 * tall
+end
 function Horse.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number, tools: any)
-	local _ = { one, u, s, hands, tools }
+	local b, t, hits = one.body, u * LONG, one.hits
+	local base: CFrame = one.at
+	if t < 0.2 then
+		hits.shot, hits.hop1, hits.hop2, hits.slam = false, false, false, false
+	end
+	local root = Kit.bone(b, "Body") * (b.homes.Tail - b.homes.Body)
+	local function spray(power: number, n: number)
+		for k = 1, 6 do
+			Fx.burst(base * CF(0, 0.2, root.Z + 1.6) * A(0, k * pi / 3, 0) * A(0.7, 0, 0) * CF(0, 0, -0.8), n, if power > 0.7 then SPRAY else CLOD)
+		end
+		tools.hear(base.Position, "boing", 1.25 - 0.3 * power, 0.3 + 0.2 * power)
+		tools.hear(base.Position, "snow_kick", 0.9, 0.3)
+	end
+	if t > SHOT and not hits.shot then
+		hits.shot = true
+		spray(1, 5)
+		tools.hear(base.Position, "whoosh", 1.1, 0.4)
+	elseif t > HOP1 and not hits.hop1 then
+		hits.hop1 = true
+		spray(0.5, 3)
+	elseif t > HOP2 and not hits.hop2 then
+		hits.hop2 = true
+		spray(0.8, 4)
+	elseif t > SLAM and not hits.slam then
+		hits.slam = true
+		Kit.hit(b, 6 * b.s)
+		for k = 0, 9 do -- снег расходится кольцом от копыт
+			Fx.burst(base * CF(0, 0.2, -3.4 * b.s) * A(0, k * pi / 5, 0) * A(0.45, 0, 0) * CF(0, 0, -1), 6, SPRAY)
+		end
+		tools.puff((base * CF(0, 0.3, -3.6 * b.s)).Position, 1.3)
+		tools.hear(base.Position, "snow_hit", 0.8, 0.8)
+		tools.hear(base.Position, "land", 0.75, 0.6)
+	end
+	-- Седок: вжался, откинулся на рывке и вцепился; освоился, машет свободной рукой, как на родео; клюнул на ударе; кулак вверх.
+	local brace = hill(t, 0.05, 0.25, SHOT, SHOT + 0.12)
+	local yank = hill(t, SHOT, SHOT + 0.12, SHOT + 0.2, SHOT + 0.6)
+	local cling = hill(t, SHOT + 0.1, SHOT + 0.35, FALL, SLAM)
+	local rodeo = hill(t, 1.0, 1.3, 2.3, 2.6)
+	local bump = hill(t, HOP1 + 0.3, HOP1 + 0.38, HOP1 + 0.4, HOP1 + 0.55) + hill(t, HOP2 + 0.38, HOP2 + 0.46, HOP2 + 0.48, HOP2 + 0.65)
+	local nod = hill(t, SLAM - 0.02, SLAM + 0.08, SLAM + 0.12, SLAM + 0.5)
+	local joy = hill(t, 3.4, 3.65, 4.25, 4.6)
+	local pump = abs(sin((t - 3.4) * 9))
+	s.lean += V3(-0.2 * cling, 0, 0)
+	s.back += V3(0.3 * brace - 0.1 * yank + 0.02 * cling + 0.15 * bump + 0.35 * nod - 0.12 * joy, 0.12 * rodeo * sin(t * 6), 0.1 * rodeo * sin(t * 5))
+	s.look += V3(0.35 * rodeo * sin(t * 2.4), 0.12 * yank + 0.1 * cling + 0.2 * brace - 0.3 * nod + 0.2 * joy, 0)
+	s.hip += V3(0, 0.08 * joy * pump, 0)
+	hands.rh = { free = max(rodeo, joy) }
+	s.rh = s.rh:Lerp(V3(1.15 + 0.15 * sin(t * 9), 1.15, 0.35 + 0.3 * cos(t * 9)), rodeo):Lerp(V3(0.55, 1.45 + 0.35 * pump, -0.1), joy)
 end
 return Horse

@@ -26,7 +26,7 @@ local Kraken: any = {
 	-- off: доля шага, на которой щупальце встаёт. На шаге задние толкают чаще остальных, поровну не делится ничего.
 	gaits = {
 		{ name = "walk", gait = { from = 0, rate = function(v) return 0.36 + 0.05 * v end, duty = 0.66, high = {}, curl = {}, hit = 0.3, off = { AL = 0, DR = 0.14, CL = 0.36, AR = 0.52, DL = 0.65, CR = 0.86 } } },
-		{ name = "gallop", gait = { from = 15, rate = function(v) return 0.9 + 0.019 * v end, duty = 0.38, high = {}, curl = {}, hit = 0.55, off = { AL = 0, AR = 0.035, CL = 0.12, CR = 0.1, DL = 0.225, DR = 0.25 } } },
+		{ name = "gallop", gait = { from = 15, rate = function(v) return 0.62 + 0.0155 * v end, duty = 0.28, high = {}, curl = {}, hit = 0.55, off = { AL = 0, AR = 0.03, CL = 0.09, CR = 0.075, DL = 0.165, DR = 0.185 } } },
 	},
 	soft = {
 		Mantle = { 1.7, 0.42, 0.1 }, FinL1 = { 2.2, 0.35, 0.3 }, FinR1 = { 2.1, 0.35, 0.3 },
@@ -41,14 +41,15 @@ local P = Kraken.poses
 ---------------------------------------------------------------------------
 -- home: где стоит, когда тело прямо над ним; lead: вбок от этой точки выгибается дуга; trail, sweep: пучком сзади и раскрытый зонтом.
 local ARM: { [string]: any } = {
-	A = { home = V3(3.5, 0.95, -5.0), out = V3(0.55, 0, -0.83), pole = V3(0.7, 0.85, 0.35), trail = V3(3.3, 2.5, 2.6), sweep = V3(5.6, 3.6, -3.6), duty = 0.29 },
-	C = { home = V3(6.1, 0.95, 0.7), out = V3(1, 0, 0.1), pole = V3(0.6, 0.85, 0.45), trail = V3(3.3, 2.1, 7.2), sweep = V3(8, 3.4, -0.4), duty = 0.39 },
-	D = { home = V3(3.6, 0.95, 5.0), out = V3(0.5, 0, 0.86), pole = V3(0.7, 0.85, -0.3), trail = V3(1.6, 2.5, 10), sweep = V3(5, 3.2, 4), duty = 0.38 },
+	A = { home = V3(3.5, 0.95, -5.0), out = V3(0.55, 0, -0.83), pole = V3(0.7, 0.85, 0.35), trail = V3(3.3, 2.5, 2.6), sweep = V3(5.6, 3.6, -3.6), duty = 0.21 },
+	C = { home = V3(6.1, 0.95, 0.7), out = V3(1, 0, 0.1), pole = V3(0.6, 0.85, 0.45), trail = V3(3.3, 2.1, 7.2), sweep = V3(8, 3.4, -0.4), duty = 0.285 },
+	D = { home = V3(3.6, 0.95, 5.0), out = V3(0.5, 0, 0.86), pole = V3(0.7, 0.85, -0.3), trail = V3(1.6, 2.5, 10), sweep = V3(5, 3.2, 4), duty = 0.28 },
 }
 type Arm = {
 	name: string, kind: string, side: number, i: { number }, j: Vector3, v1: Vector3, v2: Vector3, l1: number, l2: number, f1: CFrame, f2: CFrame, face: number,
 	mode: string, p: Vector3, from: Vector3, to: Vector3, u: number, dur: number, lift: number, off: number, off0: number, loc: Vector3, hold: CFrame, tip: CFrame?, late: number, pole: Vector3, race: boolean, hung: number, lost: boolean, -- hung: сколько секунд на снегу; lost: не дотягивается, отрывается
 }
+local GLIDE = V3(-0.35, 0.25, 0.5) -- скользит: пучок вытягивается ещё
 local function frame(dir: Vector3, up: Vector3): CFrame -- звено вдоль dir, спинкой к up
 	local x = dir:Cross(up)
 	x = if x.Magnitude > 1e-3 then x.Unit else dir:Cross(V3(0.3, 0.2, 0.9)).Unit
@@ -270,7 +271,7 @@ function Kraken.plant(b: any, full: CFrame)
 				if a.race then -- гребок кончился: пучком вдоль боков, потом раскрылся
 					local w = full:PointToObjectSpace(a.from + grip)
 					local z = full:PointToObjectSpace(a.to + grip)
-					local q = keys({ { 0, w }, { 0.34, mirror(set.trail, a.side) * s }, { 0.7, mirror(set.sweep, a.side) * s }, { 1, z } }, a.u)
+					local q = keys({ { 0, w }, { 0.25, mirror(set.trail, a.side) * s }, { 0.46, mirror(set.trail + GLIDE, a.side) * s }, { 0.77, mirror(set.sweep, a.side) * s }, { 1, z } }, a.u)
 					p = p:Lerp(full * q - grip, b.racing)
 				end
 			end
@@ -400,11 +401,16 @@ function P.walk(o: any, p: number, i: Kit.Info)
 	o.rip = 0.15
 end
 -- Бег: раскрылся зонтом, ударил, рванул себя вперёд, задние дожали, вытянулся стрелой.
+-- Гребок занимает первые 0,45 шага, дальше скользит: тяжёлое тело разгоняется резко, а летит долго.
+local STROKE = { { -0.55, -0.38 }, { 0, 0 }, { 0.45, 0.62 }, { 1, 1 }, { 1.45, 1.62 } }
+local SURGE = { { -0.25, 0.42 }, { 0, 0.85 }, { 0.12, 0.95 }, { 0.42, -0.95 }, { 0.6, -0.75 }, { 0.75, 0.42 - 0.25 }, { 1, 0.85 } }
 function P.gallop(o: any, p: number, i: Kit.Info)
 	local on = 0.75 + 0.25 * clamp((i.speed - 20) / 16, 0, 1)
-	o.y = 0.35 + on * (0.8 * wave(p, 0.8) + 0.14 * wave(p, 0.8, 2))
-	o.z = -0.55 * on * wave(p, 0.74)
-	o.pitch = -0.1 + on * 0.19 * wave(p, 0.6)
+	local surge = keys(SURGE, p)
+	p = keys(STROKE, p)
+	o.y = 0.35 + on * (1.0 * wave(p, 0.8) + 0.14 * wave(p, 0.8, 2))
+	o.z = on * surge
+	o.pitch = -0.1 + on * 0.21 * wave(p, 0.6)
 	o.roll = 0.015 * wave(p, 0.1)
 	o.nose = 0.05 * wave(p, 0.7)
 	o.Mantle = V3(-0.04 - 0.13 * on * wave(p, 0.66), 0, 0)
@@ -688,8 +694,8 @@ function Kraken.slide(one: any, t: number): (Stance.Spec, any)
 	local st = one.doll.d.stand
 	local low = max(-0.95 * k, 0.75 - under(one, Vector3.zero).Y)
 	local path = {
-		{ 0, H }, { 0.08, H + V3(0, -0.18, 0) }, { 0.2, V3(-1.5, H.Y + 0.95, H.Z - 0.1) }, { 0.3, V3(-2.7, H.Y + 0.35, H.Z - 0.3) }, { 0.5, V3(X - 1.3, 0.62 * H.Y, Z + 0.6) },
-		{ DROP, V3(X - 1.1, low + 0.1, Z) }, { 0.8, V3(X - 0.65, 0.3, Z) }, { LAND, V3(X, 0, Z) },
+		{ 0, H }, { 0.08, H + V3(0, -0.18, 0) }, { 0.2, V3(-1.5, H.Y + 0.95, H.Z - 0.1) }, { 0.29, V3(-2.6, H.Y + 0.35, H.Z - 0.3) }, { 0.51, V3(X - 1.1, 0.6 * H.Y, Z + 0.5) },
+		{ DROP, V3(X - 1, low + 0.1, Z), hold = true }, { LAND, V3(X, 0, Z), hold = true },
 	}
 	local hip: Vector3 = keys(path, t)
 	local turn = -pi / 2 * ease((t - 0.3) / 0.38)
