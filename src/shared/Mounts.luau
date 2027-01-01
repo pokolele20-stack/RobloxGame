@@ -28,7 +28,11 @@ Mounts.KIND = { -- вид и его файл в src/client/mounts
 	shatter_bull = "ShatterBull",
 	lava_babirusa = "LavaBabirusa",
 	phoenix = "EmberPhoenix",
+	moss_shoebill = "MossShoebill",
+	nebula_quetzal = "NebulaQuetzal",
+	prism_mantis = "PrismMantis",
 	dune_secretary = "DuneSecretary",
+	crystal_dragon = "CrystalSerpent",
 	magma_therizino = "MagmaTherizino",
 } :: { [string]: string }
 Mounts.DOWN = 1.4 -- дольше этого не слезает никто: сервер ждёт, прежде чем пустить на место лагеря
