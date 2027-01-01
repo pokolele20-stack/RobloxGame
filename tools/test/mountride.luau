@@ -448,9 +448,10 @@ do
 	for k, v in seen do if string.sub(k, 1, 1) == "@" then table.insert(log, "     " .. k .. " " .. v) end end
 	check("ноги живые во всех состояниях", next(bad) == nil)
 	local least, count2 = 9, 0
-	for _, q in backs do if q[1] == "бег" then least = math.min(least, q[2]) count2 += 1 end end
+	local each = {}
+	for _, q in backs do if q[1] == "бег" then least = math.min(least, q[2]) count2 += 1 table.insert(each, string.format("%.2f", q[2])) end end
 	local need = if not look.legs.LegFL then 0.5 elseif pole then 0.28 else 0.4 -- нога-столб шагает коротко, как у слона
-	check("на отрыве стопа позади таза", look.legs.LegBL == nil or look.upright or count2 > 0 and least >= need, string.format("%.2f длины ноги, отрывов %d", least, count2))
+	check("на отрыве стопа позади таза", look.legs.LegBL == nil or look.upright or count2 > 0 and least >= need, string.format("%.2f длины ноги, отрывов %d: %s", least, count2, table.concat(each, " ")))
 	stick = Vector3.zero clean("  слез")
 	HZ = 30
 end
@@ -667,6 +668,54 @@ do
 	check("сход и прощание: голова без щелчка", head[1] <= 14, say(head))
 	check("сход и прощание: остальные кости без щелчка", all2[1] <= 32, say(all2))
 	clean("  простился и ушёл")
+	HZ = was
+end
+-- 11. Зверь стоял между камерой и игроком: просвечивает, игрок виден, потом возвращается целиком. Обрывы на полупрозрачном: запрет, смерть, своя отмена.
+do
+	local was, eye = HZ, 0
+	HZ = 60
+	local rig
+	local function pale() -- самая прозрачная деталь зверя
+		local k = 0
+		if rig and rig.model.Parent then for _, o in rig.model:GetDescendants() do if o:IsA("BasePart") or o:IsA("ParticleEmitter") or o:IsA("Trail") then k = math.max(k, (o :: any).LocalTransparencyModifier) end end end
+		return k
+	end
+	local function look3()
+		step()
+		if not r.Parent then return end
+		local lens = Mount.lens()
+		cam.CFrame = CF(r.Position + V3(0, 1.5, 0)) * CFrame.Angles(0, eye, 0) * CFrame.Angles(-0.3, 0, 0) * CF(0, 0, if lens then lens.dist else 12.5)
+		Mount.eye(1 / HZ)
+		local one = Mount.all[me]
+		if one then rig = one.body.rig end
+	end
+	local source = Mount.source
+	Mount.source = function() return CF(r.Position - V3(0, high, 0)) * CFrame.Angles(0, eye, 0) * CF(0.5, 0, 7) * CFrame.Angles(0, 0.4, 0) end
+	local function start() born() stick = Vector3.zero rig = nil eye = select(2, r.CFrame:ToEulerAnglesYXZ()) on() end
+	start()
+	local clear, after, hid = nil, 0, nil
+	for n = 1, math.ceil((look.board.long + 4) * HZ) do
+		look3()
+		if Mount.veil.hold > 0 and not hid then hid = n end
+		if rig and not clear and pale() > 0.6 then clear = n end
+		local one = Mount.all[me]
+		if one and one.phase == "ride" and one.t > 0.4 then after = math.max(after, pale()) end
+	end
+	check("зверь перед камерой просвечивает", hid == nil or clear ~= nil and clear - hid <= 12, if hid then string.format("через %.2f с после того, как закрыл", if clear then (clear - hid) / HZ else -1) else "низкий, игрока не закрывает")
+	check("  в седле снова целый", after == 0 and pale() == 0, string.format("%.2f", after))
+	me.attrs.Mount = nil
+	for _ = 1, 5 * HZ do look3() end
+	check("  после схода целый", pale() == 0 and Mount.veil.now == 0, string.format("%.2f", pale()))
+	for _, how in { "запрет", "смерть", "отмена" } do
+		start()
+		local most = 0
+		for _ = 1, 30 do look3() most = math.max(most, pale()) end
+		if how == "запрет" then me.attrs.Mount = nil elseif how == "смерть" then hum.Health = 0 me.attrs.Mount = nil else Mount.quit() end
+		for _ = 1, 4 * HZ do look3() end
+		check("  обрыв на просвечивании: " .. how, (most > 0.2 or not hid) and pale() == 0 and Mount.veil.now == 0, string.format("было %.2f, стало %.2f", most, pale()))
+		clean("    и всё убрано")
+	end
+	Mount.source = source
 	HZ = was
 end
 check("ни одного сломанного числа", worst.bad == 0, worst.bad)

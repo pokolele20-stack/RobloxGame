@@ -161,8 +161,55 @@ local function beast(m: Marks.Mark): Kit.Body
 	end
 	return body
 end
+-- Зверь, который встал между камерой и игроком, просвечивает: только на приходе, посадке и сходе. Гаснет и возвращается за 0,15 с, сияние ступени прячется само (Aura).
+-- Прозрачнее половины нарочно: шерсть и шипы лежат в несколько слоёв, и каждый закрывает заново.
+local CLEAR, VEIL = 0.85, 0.15
+local veil: { rig: any, now: number, hold: number } = { rig = nil, now = 0, hold = 0 }
+Mount.veil = veil
+local function tint(k: number)
+	for _, o in veil.rig.model:GetDescendants() do
+		if o:IsA("BasePart") or o:IsA("ParticleEmitter") or o:IsA("Trail") then
+			(o :: any).LocalTransparencyModifier = k
+		end
+	end
+	veil.now = k
+end
 local function drop(body: Kit.Body)
+	if veil.rig == body.rig then
+		veil.rig, veil.now = nil, 0
+	end
 	body.rig:destroy()
+end
+-- Идёт ли луч от from к to сквозь тело: короб от снега до седла, без хвоста и лап. Из середины тела тоже идёт.
+local function covers(b: Kit.Body, from: Vector3, to: Vector3): boolean
+	local look = b.look
+	local half = V3(0.9 * look.wide, 0.45 * look.seat.Y * b.s, 0.6 * look.nose * b.s)
+	local at = (b.base :: CFrame) * CF(0, half.Y, 0)
+	local a, way = at:PointToObjectSpace(from), at:VectorToObjectSpace(to - from)
+	local one, two = (-half - a) / way, (half - a) / way
+	local low, high = one:Min(two), one:Max(two)
+	return max(low.X, low.Y, low.Z, 0) <= min(high.X, high.Y, high.Z, 1)
+end
+local function unveil(one: any, eye: Vector3, dt: number)
+	local b: Kit.Body? = if one and one.phase ~= "ride" then one.body else nil
+	if b and b.base and b.rig ~= veil.rig then
+		if veil.rig then
+			tint(0)
+		end
+		veil.rig = b.rig
+	end
+	if not veil.rig then
+		return
+	end
+	local man = if one then one.player.Character else nil
+	local chest = man and (man:FindFirstChild("UpperTorso") or man:FindFirstChild("Torso"))
+	veil.hold = if b and b.base and chest and covers(b, eye, (chest :: BasePart).Position) then 0.2 else veil.hold - dt -- луч скользит по краю: не мигает
+	local now = clamp(veil.now + (if veil.hold > 0 then dt else -dt) * CLEAR / VEIL, 0, CLEAR)
+	if now > 0 or veil.now > 0 then
+		tint(now)
+	elseif not b then
+		veil.rig = nil
+	end
 end
 
 local function floorOf(one: One): CFrame -- земля под корнем
@@ -1278,8 +1325,7 @@ end
 -- Камера не заходит в стены, дома и горы: ищет место выше, а если и там тесно, подъезжает. Сама возвращается плавно.
 local SIDE, LOWER = 0.72, 0.17 -- на трюке: вбок на 41 градус и ниже на 10
 local TURN = 0.5 -- за сколько до посадки камера пошла вбок; раньше нельзя: прошла бы сквозь идущего зверя
-function Mount.eye(dt: number)
-	local one, cam = mine(), Env.camera()
+local function turnEye(dt: number, one: One?, cam: Camera)
 	local l = lens
 	local come = one and one.phase == "come" and one.hits.dock
 	if not come and (not l or one and one.phase == "come") or Env.film or not Env.test and cam.CameraType ~= Enum.CameraType.Custom then
@@ -1369,6 +1415,12 @@ function Mount.eye(dt: number)
 		local d = CFrame.fromAxisAngle(right, -view.up):VectorToWorldSpace(dir)
 		cam.CFrame = CFrame.lookAt(focus + d * far * view.k, focus)
 	end
+end
+
+function Mount.eye(dt: number)
+	local one, cam = mine(), Env.camera()
+	turnEye(dt, one, cam)
+	unveil(if Env.film then nil else one, cam.CFrame.Position, dt)
 end
 
 Mount.base = function(): CFrame? -- где камера игрока, пока её не сдвинул Mount.eye
