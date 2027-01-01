@@ -1541,8 +1541,12 @@ local function jogging(y: Item, inCamp: boolean, dt: number, every: (Vector3, nu
 			local long = jog.on - pet.c - jog.cut - max(0.2, 1.7 - call.t)
 			local size = pet.rig.height
 			while long > 0.1 and not call.cut and every(pet.at.Position, size, math.huge) == 0 do
-				local p = (pet.extra :: any)(pet.c + long).at.Position - (pet.belt :: any)(pet.c + long)
-				if every((y.base * CF(0, Rules.FLOOR, 0) * CF(p)).Position, size, math.huge) == 0 then
+				local p = y.base * CF(0, Rules.FLOOR, 0) * ((pet.extra :: any)(pet.c + long).at - (pet.belt :: any)(pet.c + long))
+				local hid = true -- нос, середина и хвост за краем кадра: ближе к нему поставить можно, на виду появиться нельзя
+				for _, d in { -pet.track.body.nose, -pet.track.body.nose / 2, 0, pet.track.body.back } do
+					hid = hid and every((p * CF(0, size * 0.45, d)).Position, pet.track.body.w * 0.7 + 1, math.huge) == 0
+				end
+				if hid then
 					jog.cut += long
 					call.cut = true
 					table.clear(pet.act.legs)
