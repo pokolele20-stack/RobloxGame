@@ -1550,7 +1550,7 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 			end
 		end
 	end
-	Tube.step(dt, s, party, phase, Hop.on(), if film and film.t > film.kick and film.pal then film.pal.Position elseif film and film.t > film.land and Guard.rig then Guard.rig:node("Head").Position elseif pal then pal.root.Position else nil)
+	Tube.step(dt * Egg.slow(), s, party, phase, Hop.on(), if film and film.t > film.kick and film.pal then film.pal.Position elseif film and film.t > film.land and Guard.rig then Guard.rig:node("Head").Position elseif pal then pal.root.Position else nil)
 	if phase == "start" then
 		Hit.limbs(film)
 	elseif Guard.prey and not Hop.on() then

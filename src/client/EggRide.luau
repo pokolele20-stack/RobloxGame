@@ -434,7 +434,9 @@ function M.slow(): number
 end
 local function pace(m: Me, dt: number)
 	local to = 1
-	if m.mode == "grab" then
+	if m.tow and m.who ~= 3 then
+		-- время замедляется только тому, кто ловит
+	elseif m.mode == "grab" then
 		to = if m.t < 0.2 then 0.5 else 1
 	elseif m.mode == "hatch" then
 		local at = m.pop or Born.POP
@@ -452,7 +454,7 @@ end
 -- Дорога у сиденья друга: выровнена, без качки саней. Лицом назад, как друг.
 local function roadAt(s: any, party: any, m: Me): CFrame
 	if m.tow then
-		return Tow.road(m.tow)
+		return Tow.road(m.tow, 1 - m.arc) -- подбросило вместе с ним, в большой дуге летит уже само
 	end
 	local hind = bench(party)
 	local d = s.d - hind.Z
@@ -1728,6 +1730,9 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 	m.face = { [12] = pose[12], [13] = pose[13], [14] = pose[14] }
 	m.pose, m.put = goal, put
 	pose = Kit.live(c, pose :: any) :: any
+	if tow and not d.knees and not (tow.how == 4 and (m.mode == "air" or m.mode == "catch")) then
+		pose[1], pose[2] = min(pose[1], 1.62), min(pose[2], 1.58) -- прямые ноги лежат на бортике, а не упираются в яйцо
+	end
 	Film.put(d, pose :: any, nil, body)
 	if m.mode == "lost" and m.t < 0.5 and m.free and m.shell and not Fate.busy() then
 		-- Упущенное яйцо отскакивает от тела, а не проходит сквозь него.
@@ -1766,6 +1771,11 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 		Tow.stand(m, root)
 	else
 		stand(m, root)
+	end
+	if tow and (m.mode == "air" and m.arc <= 0 or m.mode == "lost") then
+		for _, x in c.mark.holds do
+			x.o.free = true -- за улетающим яйцом тянутся руки, а не он весь
+		end
 	end
 	if not d.knees and abs(put[1]) < 0.8 then
 		-- Рука R6 не гнётся: иначе каждая точка ближе её длины отжимала бы тело в спинку саней.
@@ -2477,7 +2487,7 @@ function M.view(dt: number, s: any, party: any, at: CFrame, fov: number): (CFram
 		end
 		local want = V3(m.eye.X + (round_ - m.eye.X + pi) % (2 * pi) - pi, V2(eye.X, eye.Z).Magnitude, eye.Y)
 		-- Трогается и останавливается плавно, как оператор.
-		local w = if m.mode == "air" then 8.5 elseif m.mode == "hold" then 4.6 else 6.5
+		local w = if tow and m.mode == "lost" then 3.4 elseif m.mode == "air" then 8.5 elseif m.mode == "hold" then 4.6 else 6.5
 		local n = max(1, math.ceil(dt * 120))
 		local h = dt / n
 		for _ = 1, n do

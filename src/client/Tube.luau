@@ -268,7 +268,9 @@ local function tow(w: Tow, gap: number, v: number, sv: number, goal: number): nu
 end
 -- Сила вбок: к своей полосе, а когда прижата к саням, то сбоку от них.
 local function steer(w: Tow, x: number, vx: number, sx: number): number
-	local free = clamp(if w.lane and not (Tube.egg and Tube.egg.pin) then w.lane * Balance.LANE else sx, sx - Rules.ROPE, sx + Rules.ROPE)
+	local egg = Tube.egg
+	-- С яйцом держится левее саней: там его видит второй, а не смотрит на него сквозь себя.
+	local free = clamp(if egg and egg.busy and (egg.pin or not w.lane) then sx + Rules.EGG elseif w.lane then w.lane * Balance.LANE else sx, sx - Rules.ROPE, sx + Rules.ROPE)
 	local to = clamp(free + (sx + w.side * (if w.tight then 9 else Rules.SIDE - 3.5 * w.close) - free) * w.near, -EDGE, EDGE)
 	return (to - x) * 30 - vx * 5.6
 end
@@ -452,9 +454,9 @@ function Tube.step(dt: number, s: Sim.State, party: any, phase: string, busy: bo
 	local hill = if s.race then nil else Hills.at(s.d)
 	local fly = hill ~= nil and s.d > hill.a + 0.35 * (hill.crest - hill.a) and s.d < hill.foot + 10
 	local tripped = Trip.tube() ~= nil
-	local hide = w.go and not tripped and (not ride or busy or fly or Guard.lead < (if w.near > 0.5 then 70 else 58))
 	local egg = Tube.egg
-	if egg and egg.pin == false and not egg.busy and hide and w.side ~= egg.side then
+	local hide = w.go and not tripped and (not ride or busy or fly or Guard.lead < (if w.near > 0.5 then 70 else 58) - (if egg and egg.busy then 14 else 0)) -- с яйцом прижимается позже: за санями его видно всем
+	if egg and not egg.busy and hide and w.side ~= egg.side then
 		hide = w.near < 0.1 -- яйцо прикатится с другого бока: сперва отходит назад, потом прижимается с этой стороны
 	end
 	if hide and w.near < 0.1 then
