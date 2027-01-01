@@ -87,9 +87,10 @@ local function net(dt)
 	while mail[2] and mail[2][1] <= now do table.remove(mail, 1) end
 	if mail[2] and mail[1][1] <= now then r.CFrame = mail[1][2]:Lerp(mail[2][2], (now - mail[1][1]) / (mail[2][1] - mail[1][1])) end
 end
-local VIEW = { side = { V3(19, 5, 0), V3(0, 4.3, 0), 42 }, left = { V3(-19, 5, 0), V3(0, 4.3, 0), 42 }, near = { V3(11, 7, 1), V3(0, 6, 0.5), 45 }, front = { V3(2.5, 6, -19), V3(0, 4.6, 0), 42 }, back = { V3(3, 10, 17), V3(0, 5, 0), 45 }, top = { V3(1, 26, 9), V3(0, 3, 0), 40 }, face = { V3(-6, 7.5, -17), V3(0, 4.6, 0), 42 }, quarter = { V3(-13, 7, -13), V3(0, 4.4, 0), 42 } }
+local VIEW = { open = { V3(-13, 5, -13), V3(-1, 4, 0), 42 }, side = { V3(19, 5, 0), V3(0, 4.3, 0), 42 }, left = { V3(-19, 5, 0), V3(0, 4.3, 0), 42 }, near = { V3(11, 7, 1), V3(0, 6, 0.5), 45 }, front = { V3(2.5, 6, -19), V3(0, 4.6, 0), 42 }, back = { V3(3, 10, 17), V3(0, 5, 0), 45 }, top = { V3(1, 26, 9), V3(0, 3, 0), 40 }, face = { V3(-6, 7.5, -17), V3(0, 4.6, 0), 42 }, quarter = { V3(-13, 7, -13), V3(0, 4.4, 0), 42 } }
 local see, eye, turn, last = nil, nil, nil, nil
-local big = if string.find(arg, "_kraken") then 1.45 elseif string.find(arg, "_mammoth") then 1.6 elseif string.find(arg, "_hare") then 1.6 elseif string.find(arg, "_hoop") then 1.5 else 1
+local big = if string.find(arg, "_kraken") then 1.5 elseif string.find(arg, "_mammoth") then 1.6 elseif string.find(arg, "_hare") then 1.6 elseif string.find(arg, "_hoop") then 1.5 else 1
+local rise = if string.find(arg, "_kraken") then 2.2 else 0 -- высоким камера целит выше
 local function lens(dt)
 	local one = Mount.all[me]
 	if view == "film" then
@@ -110,7 +111,7 @@ local function lens(dt)
 	local p = V3(at.X, ICE, at.Z)
 	see = if see then see:Lerp(p, 1 - math.exp(-dt * 30)) else p
 	local spin = CFrame.new(see) * CFrame.Angles(0, turn, 0)
-	cam.CFrame, cam.FieldOfView = CFrame.lookAt(spin * (v[1] * (if string.find(arg, "_far") then 1.8 else big)), spin * (v[2] * (if string.find(arg, "_far") then 1.35 else big))), v[3]
+	cam.CFrame, cam.FieldOfView = CFrame.lookAt(spin * (v[1] * (if string.find(arg, "_far") then 1.8 else big)), spin * (v[2] * (if string.find(arg, "_far") then 1.35 else big) + V3(0, rise, 0))), v[3]
 end
 local function step(dt)
 	now += dt tapeClock += dt
@@ -149,7 +150,7 @@ _G.Mark = function(f)
 	for _, l in b.armList or {} do -- щупальца: сустав, которым стоит на снегу
 		if l.kind ~= "B" then
 			local tip = b.rig.nodes[l.i[3]].world.Position - V3(0, 0.95 * b.s, 0)
-			list[l.name] = { if l.mode == "step" then "step" elseif l.mode == "on" then "on" else "free", 0, 0, 0, 0, math.floor(tip.X * 1000) / 1000, math.floor(tip.Y * 1000) / 1000, math.floor(tip.Z * 1000) / 1000 }
+			list[l.name] = { if l.mode == "step" then "step" elseif l.mode == "on" and not l.lost then "on" else "free", 0, 0, 0, 0, math.floor(tip.X * 1000) / 1000, math.floor(tip.Y * 1000) / 1000, math.floor(tip.Z * 1000) / 1000 }
 		end
 	end
 	local seat = one.at * require(Client.mounts.Kit).seat(b)
