@@ -292,11 +292,11 @@ local function prop(one: One, key: string, size: Vector3, at: CFrame, color: Col
 	p.Size, p.CFrame = size, at
 	return p
 end
--- Гранёный ком, как снежок двора. color: другой цвет вместо снега.
-local function lump(one: One, key: string, size: Vector3, at: CFrame, color: Color3?): BasePart
+-- Вещь из лепных моделей: цветок, ком. size в студах; color: другой цвет вместо своей раскраски.
+local function thing(one: One, key: string, id: string, size: Vector3, at: CFrame, color: Color3?): BasePart
 	local p = one.props[key]
 	if not p then
-		p = Rig.static("snowball", 1, at, nil, Rig.root):FindFirstChildWhichIsA("BasePart", true) :: BasePart
+		p = Rig.static(id, nil, at, nil, Rig.root):FindFirstChildWhichIsA("BasePart", true) :: BasePart
 		if color then
 			(p :: any).TextureID = ""
 			p.Color = color
@@ -306,15 +306,18 @@ local function lump(one: One, key: string, size: Vector3, at: CFrame, color: Col
 	p.Size, p.CFrame = size, at
 	return p
 end
+local function lump(one: One, key: string, size: Vector3, at: CFrame, color: Color3?): BasePart -- гранёный ком, как снежок двора
+	return thing(one, key, "snowball", size, at, color)
+end
 local function strip(one: One, key: string?)
 	for k, p in one.props do
 		if not key or k == key then
-			(if p.Parent and p.Parent.Name == "snowball" then p.Parent else p):Destroy()
+			(if p.Parent and p.Parent:IsA("Model") then p.Parent else p):Destroy()
 			one.props[k] = nil
 		end
 	end
 end
-TOOLS.prop, TOOLS.lump, TOOLS.bare = prop, lump, strip
+TOOLS.prop, TOOLS.thing, TOOLS.lump, TOOLS.bare = prop, thing, lump, strip
 
 -- Всё сразу: заезд уже начинается, персонаж погиб или ушёл далеко.
 local function part(one: One, keep: boolean?)
