@@ -285,10 +285,11 @@ function Narwhal.climb(one: any, t: number): (Stance.Spec, any)
 	local deck = (l + r) / 2
 	local s = Stance.of({})
 	local hip: Vector3
-	local coil = hill(t, 0.38, COIL, FLING + 0.02, LET - 0.02)
+	local coil = hill(t, 0.38, COIL, FLING + 0.06, LET - 0.02)
 	if t < LET then
 		local walk = ease((t - 0.02) / (ON - 0.02))
 		hip = V3(X, 0, Z):Lerp(deck, walk) - V3(0, 0.12 * sin(pi * walk) + 0.62 * k * coil, 0)
+		hip = Sea.soft(one, "deck", t, hip, if t < ON then 90 else 26) -- лопасть дёрнула, колени смягчили
 		local was: Vector3, h = one.fly or hip, t - (one.flyT or t)
 		if h > 0.001 then
 			one.flyV = ((one.flyV or Vector3.zero) :: Vector3):Lerp((hip - was) / h, min(1, h * 24))
@@ -300,7 +301,7 @@ function Narwhal.climb(one: any, t: number): (Stance.Spec, any)
 		local from = (one.fly or hip) :: Vector3
 		-- Улетает с той скоростью, что дала лопасть, и падает в седло сверху.
 		local long, v = SAT - off, (one.flyV or Vector3.zero) :: Vector3
-		v = V3(clamp(v.X, -6, 14), clamp(v.Y, 14, 20), clamp(v.Z, -26, -12))
+		v = V3(clamp(v.X, -6, 16), clamp(v.Y, 10, 24), clamp(v.Z, -26, 4))
 		local u2, u3 = u * u, u * u * u
 		hip = from * (2 * u3 - 3 * u2 + 1) + v * long * (u3 - 2 * u2 + u) + H * (3 * u2 - 2 * u3) + V3(0, -15, -12) * long * (u3 - u2)
 	end
@@ -353,7 +354,7 @@ Narwhal.leave = { long = 1.16, off = OFF, feet = LAND, pose = function(one: any,
 	local w: any = { roll = -side * (0.13 * down - 0.1 * hill(t, 0.6, 0.76, 0.8, 1.1)), y = -0.14, fd = 0.2, fs = 0.1 + 0.25 * down, look = -side * 0.8 * ease((t - 0.2) / 0.35), nose = -0.05 * down, yaw = 0 }
 	w[if side < 0 then "ll" else "lr"] = ease(t / 0.2) * (1 - ease((t - 0.84) / 0.3)) + 0.06 * load
 	w[if side < 0 then "fr" else "fl"] = -0.3 * down
-	local back = ease((t - LAND) / 0.24) -- отвёл назад, чтобы не задеть, потом поднял
+	local back = ease((t - LAND + 0.05) / 0.22) -- отвёл назад, чтобы не задеть, потом поднял
 	w.fs += 0.75 * back
 	w.fold = 0.4 * back
 	one.body.own.put = w
@@ -375,14 +376,14 @@ function Narwhal.slide(one: any, t: number): (Stance.Spec, any)
 	H = one.fly or H
 	local sit = one.doll.d.stand - one.low -- корень сидящего ниже места на столько
 	local path = { -- где лежит таз
-		{ 0, H }, { 0.13, H + V3(-0.15, 0.22, 0) }, { OFF, V3(-1.6, 3.75 - sit, -0.3) }, { 0.44, V3(-3.2, 2.2 - sit, 0) }, { 0.56, V3(-5, 1.35 - sit, 0.5) }, { LAND, V3(-6.5, 1.9 - sit, 0.8) }, { 0.8, V3(-7.6, -0.3 * k, 1.1) }, { 1.0, V3(GO.X, 0, GO.Z) },
+		{ 0, H }, { 0.14, H + V3(-0.3, 0.45, 0) }, { OFF, V3(-2.5, 5.2 - sit, -0.3) }, { 0.42, V3(-4.05, 3.4 - sit, 0) }, { 0.54, V3(-5.6, 1.9 - sit, 0.4) }, { LAND, V3(-6.9, 1.9 - sit, 0.8) }, { 0.8, V3(-7.6, -0.3 * k, 1.1) }, { 1.0, V3(GO.X, 0, GO.Z) },
 	}
 	local hip: Vector3 = keys(path, t)
 	local turn = keys({ { 0, 0 }, { 0.1, 0.1 }, { OFF, 1.5 }, { 0.6, 1.5 }, { 0.95, TURN } }, t)
 	local s = Stance.of({})
 	s.hip = hip / k
 	local back, up = hill(t, 0.12, 0.32, 0.46, 0.64), ease((t - 0.52) / 0.26)
-	s.lean = V3(-0.5 * back + 0.14 * hill(t, 0.6, 0.72, 0.78, 1), turn, 0)
+	s.lean = V3(-0.3 * back + 0.14 * hill(t, 0.6, 0.72, 0.78, 1), turn, 0)
 	s.back = V3(0.12 * back + 0.25 * hill(t, LAND - 0.04, LAND + 0.08, LAND + 0.12, 1), 0, 0)
 	s.look = V3(turn, 0.15 * back - 0.3 * hill(t, 0.2, 0.36, 0.6, 0.8), 0)
 	local spin = A(0, turn, 0)
@@ -461,13 +462,13 @@ function P.trick(o: any, _: number, i: Kit.Info)
 	local proud = hill(t, 2.5, 2.9, SPOUT - 0.2, SPOUT - 0.02)
 	local gulp, blow = hill(t, SPOUT - 0.3, SPOUT - 0.08, SPOUT - 0.02, SPOUT + 0.1), hill(t, SPOUT - 0.04, SPOUT + 0.1, SPOUT + 0.5, SPOUT + 0.9)
 	o.t1 = 0.22 + 0.9 * scoop - 0.75 * flick + 0.35 * aim - 0.1 * snap
-	o.t2 = 0.28 + 0.35 * scoop - 0.35 * flick + 0.1 * aim - 0.15 * snap + 0.25 * blow
+	o.t2 = 0.28 + 0.3 * scoop - 0.3 * flick + 0.1 * aim - 0.15 * snap + 0.25 * blow
 	o.t3 = 0.3 + 0.2 * scoop - 0.1 * flick + 0.3 * aim + 0.2 * snap
 	o.ty = 0
-	o.pitch = 0.1 * scoop - 0.14 * flick + 0.36 * aim + 0.3 * show + 0.1 * wind - 0.16 * snap + 0.07 * proud - 0.1 * gulp + 0.08 * blow
+	o.pitch = 0.1 * scoop - 0.14 * flick + 0.36 * aim + 0.3 * show + 0.06 * wind - 0.07 * snap + 0.07 * proud - 0.1 * gulp + 0.08 * blow
 	o.nose = -0.1 * scoop + 0.16 * aim + 0.24 * stab + 0.1 * show + 0.22 * wind - 0.42 * snap + 0.14 * proud - 0.14 * gulp + 0.1 * blow
-	o.z = 0.5 * aim - 1.1 * stab - 0.5 * show + 0.2 * wind - 0.3 * snap
-	o.y = -0.14 - 0.12 * scoop + 0.45 * stab + 0.15 * show - 0.2 * snap
+	o.z = 0.5 * aim - 1.1 * stab - 0.5 * show + 0.1 * wind - 0.14 * snap
+	o.y = -0.14 - 0.12 * scoop + 0.45 * stab + 0.15 * show - 0.1 * snap
 	o.tilt = 0.12 * show * sin((t - HIT) * 9) + 0.1 * proud
 	o.look = 0.25 * show * sin((t - HIT) * 7) * 0.4 + 0.3 * proud * sin((t - 2.5) * 4)
 	o.fd = 0.3 - 0.45 * stab + 0.35 * aim + 0.3 * blow

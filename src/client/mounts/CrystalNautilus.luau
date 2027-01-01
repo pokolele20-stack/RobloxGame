@@ -28,7 +28,7 @@ local SNOW: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex(
 local Nautilus: any = {
 	height = 9, run = 36, soak = 0.45, nose = 5.6, zoom = 22, bounce = 9, bow = 1, turn = 1.05, room = 11, spring = 1.1, loft = 0.2, settle = 0.3, off = 7.6, print = 0, fidget = true, bye = true, close = 0.78,
 	seat = V3(0, 3.1, 1), grip = { V3(0.4, 4, -0.7) }, wide = 2.1, hang = V3(1, -2, 0), legs = {},
-	glide = { fall = 13, flap = 36, over = 13 },
+	glide = { fall = 13, flap = 47, over = 13 },
 	gaits = { -- шаг это один толчок струёй
 		{ name = "walk", gait = { from = 0, rate = function(v) return 0.55 + 0.045 * v end, duty = 0.5, high = {}, curl = {}, hit = 0, off = {} } },
 		{ name = "gallop", gait = { from = 14, rate = function(v) return 1.05 + 0.014 * v end, duty = 0.5, high = {}, curl = {}, hit = 0, off = {} } },
