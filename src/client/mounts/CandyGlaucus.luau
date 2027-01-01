@@ -661,6 +661,11 @@ function P.trick(o: any, _: number, i: Kit.Info)
 	o.D = V3(0.2, 0.3 * push + belly * (wag - 0.45 * jelly(t, 0.07)), 0)
 	o.d = V3(0.1, -0.45 * belly * jelly(t, 0.13), 0)
 	o.t1, o.t2, o.t3, o.t4 = 0.03 - 0.1 * belly * jelly(t, 0.05), 0.97 - 0.1 * belly - 0.16 * belly * jelly(t, 0.1), 0.92 - 0.2 * belly * jelly(t, 0.16), -0.66 + 0.1 * belly * sin(t * 4 - 0.8) - 0.26 * belly * jelly(t, 0.22)
+	-- Переворачивается обратно с прыжка: хвост вытянут вдоль снега и на спине, и на пузе, иначе махнул бы перед самой камерой.
+	local taut = math.cos(angle(t + 0.06)) * hill(t, BACK1 - 0.08, BACK1 + 0.1, DROP - 0.1, DROP + 0.3)
+	o.t1, o.t2, o.t3, o.t4 = o.t1 + 0.3 * taut, o.t2 + 0.2 * taut, o.t3 + 0.2 * taut, o.t4 + 0.5 * taut
+	local flank = sin(angle(t + 0.1)) ^ 2 * hill(t, BACK1 - 0.1, BACK1, BACK2, BACK2 + 0.05)
+	o.t2, o.t3, o.t4 = o.t2 - 0.5 * flank, o.t3 - 0.5 * flank, o.t4 - 0.5 * flank
 	o.ty = 0.2 * belly * sin(t * 4)
 	o.curl *= math.cos(angle(t)) ^ 2 -- на боку калачик встал бы столбом перед камерой: на повороте хвост вытянут
 end
