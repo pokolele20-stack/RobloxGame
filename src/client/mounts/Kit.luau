@@ -90,6 +90,12 @@ local function angle(v: Vector3): number
 	return atan2(v.Z, v.Y)
 end
 
+-- Поворот копится от кадра к кадру: оси выравниваются, иначе ошибка растёт; у полного разворота оси нет (NaN), тогда сразу новое место.
+function Kit.turn(was: CFrame, now: CFrame, w: number): CFrame
+	local r = was:Lerp(now, w):Orthonormalize()
+	return if r.LookVector.X ~= r.LookVector.X then now else r
+end
+
 -- Зверь стоял во дворе: его поза за MELT секунд перетекает в позу под седлом, иначе в первый кадр он щёлкает.
 local MELT = 0.34
 function Kit.morph(b: any, from: any, time: number?)
@@ -110,7 +116,7 @@ local function melt(b: any, full: any): CFrame
 	for _, node in b.rig.nodes do
 		local was = m.rots[node.name]
 		if was then
-			node.rot = was:Lerp(node.rot, w)
+			node.rot = Kit.turn(was, node.rot, w)
 		end
 	end
 	return if m.at then m.at:Lerp(full, w) else full
@@ -901,7 +907,7 @@ function Kit.place(b: Body, base: CFrame)
 		local most = 25.5 * b.dt
 		local function calm(was: CFrame, now: CFrame): any
 			local _, turn = (was.Rotation:Inverse() * now):ToAxisAngle()
-			return if abs(turn) > most then was.Rotation:Lerp(now, most / abs(turn)) else now
+			return if abs(turn) > most then Kit.turn(was.Rotation, now, most / abs(turn)) else now
 		end
 		local w1, w2 = nodes[l.b[1]].rot :: CFrame, nodes[l.b[2]].rot :: CFrame
 		local held = l.was and most > 0

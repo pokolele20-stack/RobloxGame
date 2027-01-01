@@ -119,7 +119,7 @@ function Thera.finish(o: any, b: any, dt: number)
 		local want = basis(claw :: Vector3, palm :: Vector3) * B3
 		local now: CFrame = b.arm[n + 2] or want
 		local _, turn = (now:Inverse() * want):ToAxisAngle()
-		now = now:Lerp(want, min(1 - exp(-dt / 0.03), 11.5 * dt / max(math.abs(turn), 1e-3)))
+		now = Kit.turn(now, want, min(1 - exp(-dt / 0.03), 11.5 * dt / max(math.abs(turn), 1e-3)))
 		b.arm[n + 2] = now
 		local r3 = now
 		for i, r in { r1, r1:Inverse() * r2, r2:Inverse() * r3 } do

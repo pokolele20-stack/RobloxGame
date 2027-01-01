@@ -279,7 +279,7 @@ function Dragon.finish(o: any, b: any, dt: number)
 		if old then
 			local _, a = (old:Inverse() * now):ToAxisAngle()
 			if abs(a) > 20 * dt then
-				now = old:Lerp(now, 20 * dt / abs(a))
+				now = Kit.turn(old, now, 20 * dt / abs(a))
 				rot[n] = last * now
 			end
 		end
@@ -340,7 +340,7 @@ function Dragon.finish(o: any, b: any, dt: number)
 			for m, r in now do
 				local _, a = (old[m]:Inverse() * r):ToAxisAngle()
 				if abs(a) > 10.5 * dt then
-					now[m] = old[m]:Lerp(r, 10.5 * dt / abs(a))
+					now[m] = Kit.turn(old[m], r, 10.5 * dt / abs(a))
 				end
 			end
 		end

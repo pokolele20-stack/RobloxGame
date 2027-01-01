@@ -92,7 +92,7 @@ function Quetzal.finish(o: any, b: any, dt: number)
 end
 local function toward(was: CFrame, now: CFrame, most: number): CFrame
 	local _, turn = (was:Inverse() * now):ToAxisAngle()
-	return if math.abs(turn) > most then was:Lerp(now, most / math.abs(turn)) else now
+	return if math.abs(turn) > most then Kit.turn(was, now, most / math.abs(turn)) else now
 end
 -- Кость смотрит в эту сторону: шея на поклоне. w: насколько.
 local NECK, NAPE = { V3(0, 1.734, -0.497), V3(0, 2.04, -0.421), V3(0, 0, -1) }, { V3(0, 0.27, 0.96), V3(0, 0.2, 0.98), V3(0, 1, 0) }
