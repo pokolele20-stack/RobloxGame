@@ -1404,6 +1404,7 @@ type Tuck = { x: number, v: number, goal: number, chains: { { number } } } -- x:
 export type Pet = {
 	role: string, kind: string, s: string, m: string, g: string, part: Part, rig: Rig.Rig, act: Acting.State, track: Walk.Track, c: number, at: CFrame, busy: boolean, -- kind: чей день, c: секунда двора, до которой он дожил
 	extra: ((number) -> Acting.Place?)?, land: ((x: number, z: number) -> number)?, ride: any, due: Walk.Track?, -- дорога во двор и из него, на дорожку и обратно (YardDoor). land: где там какая земля, ride: весь этот бег, due: его место уже известно, а постромки ещё держат
+	belt: ((number) -> Vector3)?, jog: any, see: Vector3?, -- бежит на общей дорожке (YardDoor.jog): насколько полотно уехало под ним к секунде c, подробности бега и лакомство, на которое смотрит
 	size: number, parked: boolean?, gone: boolean?, shift: number?, look: number?, show: { any }?, since: number?, till: number?, -- size: во сколько раз крупнее мерок двора построен. parked: стоит в упряжке у двора, gone: убегает в заезд (оба живут по своим часам: shift). look: как крепко смотрит на хозяина, show: что делает в пути, off от since. till: когда добежит
 	folds: { [string]: Vector3 }?, off: Vector3, turn: number, last: Vector3?, runs: boolean, age: number, doing: Doing?, done: number?, drop: Drop?, floor: ((x: number, z: number) -> number)?, rise: number, pull: number, air: boolean, -- done: начало дела, которое уже не играть. drop: спрыгивает с вещи, floor: пока опора под ним она. rise: скорость вверх. off, turn: насколько он ещё не догнал исправленный план
 	rest: { t: number, raw: { [string]: Vector3 }?, aims: { any }, grip: { [string]: { any } }?, close: number }?, go: Vector3, -- rest: что осталось от оборванной сцены, гаснет за REST секунд. go: скорость тела
@@ -1533,7 +1534,7 @@ function Life.wrap(yard: Yard, rig: Rig.Rig, track: Walk.Track): Pet
 	}
 	local print = if track.role ~= "visit" then kind elseif rig.gait == "biped" or rig.gait == "bird" then "guard" elseif rig.gait == "hop" then "imp" else "chief" -- чей след
 	act.onFoot = function(name: string, p: Vector3)
-		if pet.warm or p.Z < 0 then -- на дороге следы не дворовые
+		if pet.warm or p.Z < 0 or p.Z > Rules.TO then -- на дороге и на настиле следы не дворовые
 			return
 		end
 		if yard.foot and not (name == "LegFL" or name == "LegFR") then -- задняя ступает в след передней
@@ -2309,6 +2310,9 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 	elseif not hold then
 		pet.c += dt * clamp(clock.rate + gap * (if clock.stop then 4 else 0.6), 0, clock.rate + 0.5)
 	end
+	if pet.belt then -- стоит на полотне, а оно едет: земля под лапами сдвигается вместе с ним
+		act.base = yard.base * CF(0, Rules.FLOOR, 0) * CF(-pet.belt(pet.c))
+	end
 	-- Догоняет исправленный план не быстрее шага.
 	local off = pet.off.Magnitude
 	if off > 0 and not hold then
@@ -2568,6 +2572,8 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 	local goal, k = nil :: Vector3?, 0
 	if hold and not hold.out then
 		goal, k = eye, 0.95
+	elseif pet.see and not hold then
+		goal, k = pet.see, 0.8
 	elseif pet.look and not hold then
 		goal, k = eye, pet.look
 	elseif not hold and doing then
@@ -2677,11 +2683,26 @@ function Life.glide(pet: Pet, clock: Rules.Clock)
 		return
 	end
 	local from, to = where(pet, pet.c).at, where(pet, pet.c + pet.owed * clock.rate).at
+	if pet.belt then
+		to = CF(pet.belt(pet.c) - pet.belt(pet.c + pet.owed * clock.rate)) * to
+	end
 	if (to.Position - from.Position).Magnitude > 0.004 then
 		local base = pet.act.base
 		table.insert(Rig.moveParts, rig.skin)
 		table.insert(Rig.moveFrames, base * to * from:Inverse() * base:Inverse() * rig.root * rig.rest)
 	end
+end
+
+-- Полотно встало: дальше зверь снова живёт в осях двора.
+function Life.rebase(pet: Pet, base: CFrame)
+	local act = pet.act
+	local to = base * CF(0, Rules.FLOOR, 0)
+	local by = to:PointToObjectSpace(act.base.Position)
+	Acting.shift(act, by)
+	if pet.last then
+		pet.last += by
+	end
+	act.base = to
 end
 
 -- Зверя забирает сцена поглаживания и возвращает.

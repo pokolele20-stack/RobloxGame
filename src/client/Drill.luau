@@ -16,6 +16,8 @@ local Sound = require(script.Parent.Sound)
 local L = require(script.Parent.L10n)
 local DrillScene = require(script.Parent.DrillScene)
 local DrillHud = require(script.Parent.DrillHud)
+local Yard = require(script.Parent.Yard)
+local YardMill = require(script.Parent.YardMill)
 
 local Drill = { beat = function(): number -- следующий кадр. Съёмка подставляет своё время
 	return task.wait()
@@ -338,6 +340,88 @@ function Drill.touch(at: Vector2)
 	end
 end
 
+-- Зверь прибегает из двора на дорожку, хозяин подходит к пульту. Вернёт ответ сервера. Тяга начнётся не позже чем через LAST секунд.
+local GLIDE, READY, LAST, FAR = 0.5, 0.45, 2.45, 55 -- GLIDE: наезд камеры, READY: столько бежит на полотне на глазах, FAR: дальше камера не летит, а переключается в темноте
+local function call(uid: string, root: BasePart, hum: Humanoid): any
+	local unit = YardMill.get(Env.player)
+	local pet = State.data.pets[uid]
+	local going = unit and pet and Yard.train(uid)
+	if not unit or not going then
+		return Hud.ask("Drill.Start", uid)
+	end
+	local info: any, answered = nil, false
+	task.spawn(function()
+		info = Hud.ask("Drill.Start", uid)
+		answered = true
+	end)
+	local cam = Env.camera()
+	local shot, fov = YardMill.shot(unit, pet.s, PetData.bulk(pet.s, PetData.level(pet.x)), Env.view())
+	local from, was, kind = cam.CFrame, cam.FieldOfView, cam.CameraType
+	local coach = YardMill.coach(unit)
+	local near = (root.Position - unit.at.Position).Magnitude < FAR
+	local alone = Yard.runner() -- на дорожке разминается другой: сменятся в темноте
+	cam.CameraType = Enum.CameraType.Scriptable
+	local t, dark = 0, false
+	local function cut()
+		dark = true
+		Hud.fade(function()
+			Yard.clear()
+			if near then
+				root.CFrame = CFrame.lookAt(coach, Vector3.new(unit.at.X, coach.Y, unit.at.Z))
+			end
+			from, t = shot, math.max(t, GLIDE)
+		end)
+	end
+	if not near or alone then
+		task.spawn(cut)
+	end
+	while t < LAST do
+		local dt = math.min(Drill.beat(), 0.1)
+		t += dt
+		if answered and not info or hum.Health <= 0 or not root.Parent then
+			break
+		end
+		if not dark or from == shot then
+			local u = math.clamp(t / GLIDE, 0, 1)
+			u = u * u * (3 - 2 * u)
+			cam.CFrame, cam.FieldOfView = from:Lerp(shot, u), was + (fov - was) * u
+		end
+		if near and not dark then -- отходит к пульту
+			local way = (coach - root.Position) * Vector3.new(1, 0, 1)
+			if way.Magnitude > 1.5 then
+				hum:MoveTo(coach)
+			else
+				root.Anchored = true
+				root.CFrame = CFrame.lookAt(root.Position, Vector3.new(unit.at.X, root.Position.Y, unit.at.Z))
+			end
+		end
+		if info and Yard.warm() > READY then
+			break
+		end
+	end
+	while not answered do
+		Drill.beat()
+	end
+	if info then -- после тренировки камера вернётся сюда: хозяин у пульта видит, как зверь спрыгивает
+		Hud.fade(function()
+			hum:MoveTo(root.Position)
+			if near then
+				root.CFrame = CFrame.lookAt(coach, Vector3.new(unit.at.X, coach.Y, unit.at.Z))
+				local back = (coach - unit.at.Position) * Vector3.new(1, 0, 1)
+				local head = coach + Vector3.new(0, 1.5, 0)
+				from = CFrame.lookAt(head + back.Unit * 11 + Vector3.new(0, 5, 0), head - back.Unit * 4)
+			end
+			cam.CFrame = from
+		end)
+		cam.CameraType, cam.FieldOfView = kind, was
+	else
+		Yard.trained(nil)
+		root.Anchored = false
+		cam.CameraType, cam.FieldOfView, cam.CFrame = kind, was, from
+	end
+	return info
+end
+
 -- Тренировать зверя uid. Возвращается, когда игрок снова в лагере.
 function Drill.start(uid: string)
 	local char = Env.player.Character
@@ -347,14 +431,8 @@ function Drill.start(uid: string)
 		return
 	end
 	Hud.training = true
-	local info = Hud.ask("Drill.Start", uid)
-	if not info then
-		Hud.training = false
-		return
-	end
 	-- Остальной интерфейс прячется вместе с кнопками Roblox для ходьбы, персонаж не уходит, пока игрок жмёт A и D.
 	local was = Hud.quiet(true)
-	root.Anchored = true
 	local hidden: { ScreenGui } = {}
 	for _, gui in Env.gui:GetChildren() do
 		if gui:IsA("ScreenGui") and gui.Enabled and gui.Name ~= "Drill" and gui.Name ~= "Cover" then
@@ -362,6 +440,25 @@ function Drill.start(uid: string)
 			table.insert(hidden, gui)
 		end
 	end
+	local function back()
+		root.Anchored = false -- не прежнее значение: игрока могло держать место лагеря, а оно уже кончилось
+		for _, gui in hidden do
+			gui.Enabled = true
+		end
+		Hud.quiet(was)
+		Hud.training = false
+	end
+	Hud.coming = true -- лагерь ещё живёт: зверь бежит на дорожку
+	local fine, info = pcall(call, uid, root, hum)
+	Hud.coming = false
+	if not fine or not info then
+		back()
+		if not fine then
+			error(info, 0)
+		end
+		return
+	end
+	root.Anchored = true
 	local keys = UserInputService.InputBegan:Connect(function(input: InputObject)
 		if now and not UserInputService:GetFocusedTextBox() then
 			key(now, input.KeyCode)
@@ -420,6 +517,7 @@ function Drill.start(uid: string)
 		end)
 	end
 	Hud.fade(function()
+		local last: string? = now and now.info.uid
 		if now then
 			local scene, hud = now.scene, now.hud
 			now = nil
@@ -428,12 +526,8 @@ function Drill.start(uid: string)
 		end
 		keys:Disconnect()
 		bought:Disconnect()
-		root.Anchored = false -- не прежнее значение: игрока могло держать место лагеря, а оно уже кончилось
-		for _, gui in hidden do
-			gui.Enabled = true
-		end
-		Hud.quiet(was)
-		Hud.training = false
+		Yard.trained(last) -- стоит на дорожке, где его оставили: спрыгнет и побежит домой уже на глазах
+		back()
 	end)
 end
 

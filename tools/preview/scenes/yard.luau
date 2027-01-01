@@ -72,6 +72,13 @@ if road then
 	me.attrs.Home, me.attrs.Team, me.attrs.Sled, _G.Crew = table.concat(home, ","), table.concat(list, ","), "sled_husky", crew
 end
 me.UserId = 1
+local mill = view == "mill" -- mill_call_gWKJ: первый из них зовут на общую дорожку, вид игры. mill_self: бежит размяться сам, mill_off: сходит после тренировки. _side: камера сбоку от зверя, _m20: уровень
+if mill then
+	local i = 0
+	me.attrs.Home = string.gsub(me.attrs.Home, "([%w_]+:normal:%d+),", function(c) i += 1 return `{c}::{Rules.name("u" .. i)},` end)
+	me.attrs.Tread = 7
+	_G.Lead = Rules.name("u1")
+end
 local function thick() local r, list = Random.new(seed), {} for _ = 1, 400 do if #list < 40 then local t = { id = Decor.order[r:NextInteger(1, #Decor.order)], cx = r:NextInteger(0, 17), cz = r:NextInteger(0, 27), r = r:NextInteger(0, 3) } if Decor.free(list, t) then table.insert(list, t) end end end return Decor.pack(list) end
 me.attrs.Decor = if field == 0 then "" elseif field == 4 then thick() else Decor.pack(Decor.START[field])
 World.init() Hud.init() Windows.init() Camp.build() Things.init() Yard.init()
@@ -105,6 +112,21 @@ local function lens()
 		else
 			local at = real:GetPivot()
 			cam.CFrame, cam.FieldOfView = CFrame.lookAt(at * V3(0, 7, 15), at * V3(0, 1, -12)), 70
+		end
+		return
+	end
+	if mill and _G.Shot then
+		local pet = Yard.all[me].run or Yard.all[me].by[_G.Lead]
+		cam.CameraType = Enum.CameraType.Scriptable
+		if string.find(arg, "_side") and pet and pet.c > -1e8 then
+			local p, h = base:PointToObjectSpace(pet.at.Position), math.max(pet.rig.height, pet.rig.size.Z * 0.9)
+			_G.Eye = if _G.Eye then _G.Eye:Lerp(p, 0.3) else p
+			local r = base:VectorToObjectSpace(pet.at.RightVector) * (if string.find(arg, "_left") then -1 else 1)
+			_G.Side = if _G.Side then _G.Side:Lerp(r, 0.1) else r
+			local o = _G.Eye + V3(0, 0.45 * pet.rig.height, 0)
+			cam.CFrame, cam.FieldOfView = base * CFrame.lookAt(o + (_G.Side :: Vector3).Unit * 2.1 * h + V3(0, 0.35 * h, 0), o), 45
+		else
+			cam.CFrame, cam.FieldOfView = _G.Shot, _G.Fov
 		end
 		return
 	end
@@ -143,8 +165,8 @@ local function step(dt)
 end
 lens()
 do -- дальнего в кадре не видно, а запись перебирает всё на каждом кадре
-	local mid = (base * CFrame.new(0, 0, if road then 0 else 40)).Position
-	Camp.update(1 / 30, true)
+	local mid = (base * CFrame.new(0, 0, if road then 0 elseif mill then 112 else 40)).Position
+	Camp.update(1 / 30, true) Rig.flush()
 	for _, p in Rig.root:GetDescendants() do
 		if p:IsA("BasePart") and p.Anchored and ((p.Position - mid) * V3(1, 0, 1)).Magnitude - math.max(p.Size.X, p.Size.Z) / 2 > 75 and not p:FindFirstAncestor("Yards") and not (p:FindFirstAncestorWhichIsA("Model") and p:FindFirstAncestorWhichIsA("Model"):GetAttribute("Skin")) then p:Destroy() end
 	end
@@ -165,7 +187,30 @@ _G.Mark = function(f)
 	f.p.man = parts
 end
 local STEP = 1 / hz
-if road then
+if mill then
+	local Mill = mod("YardMill")
+	local unit = Mill.get(me)
+	local s = string.match(me.attrs.Home, "^([%w_]+)")
+	_G.Shot, _G.Fov = Mill.shot(unit, s, require(Shared.PetData).bulk(s, tonumber(string.match(arg, "_m(%d+)")) or 10), env.view)
+	print("дорожка", s, unit.deck.k, unit.deck.x, unit.deck.z)
+	local function film(sec) for _ = 1, sec * hz do step(STEP) snap() end end
+	local function say(what) local pet = Yard.all[me].run print(what, now - 1000, if pet then string.format("до полотна %.2f", pet.jog.on - pet.c - pet.jog.cut) else "никого") end
+	real:PivotTo(CFrame.lookAt(Mill.coach(unit), unit.at.Position * V3(1, 0, 1) + V3(0, Mill.coach(unit).Y, 0)))
+	if one == "off" then
+		Yard.trained("u1")
+		me.attrs.Jog = _G.Lead
+		for _ = 1, 6 do step(1 / 30) end
+		film(0.5)
+		me.attrs.Jog = nil say("отпущен")
+		film(tonumber(string.match(arg, "_l(%d+)")) or 6)
+	else
+		if one == "call" then Yard.train("u1") end
+		me.attrs.Jog = _G.Lead
+		step(STEP) snap() say("зовут")
+		for _ = 1, 4 do film((tonumber(string.match(arg, "_l(%d+)")) or 4) / 4) say("бежит") end
+	end
+	return tapeOut()
+elseif road then
 	local WalkS, y = require(Shared.Walk), plans[me]
 	local sec = tonumber(string.match(arg, "_l(%d+)") or "") or 7
 	-- _num: без записи, одни числа: ближе всего двое подошли друг к другу, как высоко взлетал, сколько стопа ушла в землю

@@ -1320,7 +1320,7 @@ local function nest(S: State, a: Pet, x: number, z: number, from: number, yaw0: 
 		end
 		if D[k] >= need then
 			local cx, cz = spot(k)
-			if cz > 94 or not a.guest and pad(b, cx, cz) then
+			if cz > LONG - 4 or not a.guest and pad(b, cx, cz) then
 				continue
 			end
 			local d = (cx - x) ^ 2 + (cz - z) ^ 2 + (if D[k] >= b.R + GAP then 0 else 60) -- просторное место лучше
@@ -1478,7 +1478,7 @@ local function leapTo(S: State, a: Pet, x0: number, z0: number, yaw: number, x: 
 				break
 			end
 		end
-		if ok and (z > 95 or fits(S.F, b, x, z, yaw + by, 0.03)) then
+		if ok and (z > LONG - 3 or fits(S.F, b, x, z, yaw + by, 0.03)) then
 			-- Тяжесть одна на всех: высокий прыжок дольше.
 			return { how = "leap", list = { { 0, x0, z0, yaw, 0 }, { clamp(max(0.42 + d / 30, 2 * sqrt(2 * up / 85), if soar then d / 22 else 0), 0.45, 4), x, z, yaw + by, 0 } }, up = up, soar = soar, now = nil }
 		end
@@ -2085,7 +2085,7 @@ local function gather(S: State)
 	for _ = 1, 30 do
 		local k = r(N)
 		local _, z = spot(k)
-		if F.D[k] > most and z > 12 and z < 76 then
+		if F.D[k] > most and z > 12 and z < FRONT + 14 then
 			best, most = k, F.D[k]
 		end
 	end
@@ -2485,7 +2485,7 @@ local function decide(S: State, a: Pet): boolean
 				local most, n = if a.fail > 4 then 0 else D[from] + 1, 0
 				for i = 1, 40 do
 					x, z, w = x + sin(w) * way * 0.5, z + cos(w) * way * 0.5, w + bend * 0.5
-					if z > 94 or not home and pad(b, x, z) or not fits(F, b, x, z, w) then
+					if z > LONG - 4 or not home and pad(b, x, z) or not fits(F, b, x, z, w) then
 						break
 					end
 					table.insert(pts, { x, z, w })
@@ -2535,7 +2535,7 @@ local function decide(S: State, a: Pet): boolean
 			continue
 		end
 		local yaw = if hard then r(16) * pi / 8 else atan2(a.qx - x, a.qz - z)
-		if z > 94 or not home and pad(b, x, z) or not fits(F, b, x, z, yaw) or not roomy(F, Reach.of(a.s, "stand", a.k), x, z, yaw, nil, 0, if hard then -0.2 elseif left > 4 then -0.8 else 0) then -- там он ещё и отдохнёт: место с запасом
+		if z > LONG - 4 or not home and pad(b, x, z) or not fits(F, b, x, z, yaw) or not roomy(F, Reach.of(a.s, "stand", a.k), x, z, yaw, nil, 0, if hard then -0.2 elseif left > 4 then -0.8 else 0) then -- там он ещё и отдохнёт: место с запасом
 			continue
 		end
 		local old = false
@@ -2623,12 +2623,12 @@ function Walk.step(S: State, till: number): boolean
 	if home and (S.t > home.till or home.seen >= 2) and (cell(a.qx, a.qz) == cell(0, Walk.PAD) or a.fail >= 8) then
 		-- Встал на площадке: дальше прыжок на дорожку ставит экран. Не дошёл: уходит через ограду сам.
 		local _, z = last(a)
-		if z < 80 then
+		if z < LONG - 18 then
 			if leave(S, a, 24) then
 				return true
 			end
 		else
-			table.insert(a.acts, { act = "gone", a = tick(S.t + 0.2), b = tick(S.t + 60), cx = -1, cz = -1, x = 0, z = 110, since = S.t })
+			table.insert(a.acts, { act = "gone", a = tick(S.t + 0.2), b = tick(S.t + 60), cx = -1, cz = -1, x = 0, z = LONG + 12, since = S.t })
 			a.away, a.next = true, math.huge
 			return true
 		end
@@ -2827,7 +2827,7 @@ function Walk.edit(S: State, list: { Decor.Thing }, now: number, clock: (() -> n
 			end
 		end
 		local x, z, w, y = Walk.place(a, at)
-		if #boxes > 0 and y == 0 and z < 95 and (Walk.here(a, at) or a.guest and a.from > at) and not fits(only, a.body, x, z, w, 0) then
+		if #boxes > 0 and y == 0 and z < LONG - 3 and (Walk.here(a, at) or a.guest and a.from > at) and not fits(only, a.body, x, z, w, 0) then
 			stuck[a], a.loose = true, true
 		end
 		for _, act in a.acts do
@@ -3108,6 +3108,15 @@ function Walk.beckon(S: State, role: string, x: number, z: number, yaw: number, 
 	S.t, S.eager, S.host = at, nil, nil
 	return went
 end
+-- Ничем не занят и ещё пару секунд не будет: можно увести, дело не оборвётся.
+function Walk.idle(a: Pet, now: number): boolean
+	for _, act in a.acts do
+		if act.a < now + 3 and act.b > now - 0.5 and (act.cx >= 0 or act.act == "wait") then
+			return false
+		end
+	end
+	return true
+end
 -- Дождался ласки: сидеть больше незачем, идёт играть.
 -- Кого хозяин позвал: бежит или сидит. Вернёт, где хозяин стоял и до какой секунды зверь ждёт.
 function Walk.waits(a: Pet, at: number): Act?
@@ -3193,7 +3202,7 @@ function Walk.free(tracks: { Track }, t: Decor.Thing, now: number): number
 		for s = 0, 3.6, 0.05 do
 			if Walk.here(k, now + s) then
 				local x, z, w, y = Walk.place(k, now + s)
-				if y < (Decor.items[t.id].tall or Decor.items[t.id].h) + 0.4 and z < 95 and not fits(only, k.body, x, z, w, 0.12) then
+				if y < (Decor.items[t.id].tall or Decor.items[t.id].h) + 0.4 and z < LONG - 3 and not fits(only, k.body, x, z, w, 0.12) then
 					free = max(free, now + s + 0.15)
 				end
 			end

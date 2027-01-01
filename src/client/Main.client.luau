@@ -318,6 +318,13 @@ AdminPanel.film = function()
 		Hud.show(true)
 	end)
 end
+Hud.choose = function(uid: string) -- у дорожки: кого тренировать, выбирают в окне питомцев
+	if Snow.frozen() or starting or Hud.training or RunView.active or Intro.active or World.indoors then
+		return
+	end
+	Hud.closeResult()
+	Windows.pick(uid)
+end
 Hud.train_ = function(uid: string)
 	if Snow.frozen() or starting or Hud.training or RunView.active or Intro.active or World.indoors then
 		return
@@ -414,7 +421,8 @@ RunService.RenderStepped:Connect(function(real: number)
 			cam.FieldOfView = 70
 		end
 	end
-	safe(Camp.update, dt, not RunView.active and not Hud.training)
+	local away = RunView.active or Hud.training and not Hud.coming
+	safe(Camp.update, dt, not away)
 	safe(Yard.tick, dt)
 	safe(YardDecor.update, dt, not RunView.active)
 	safe(Build.update, dt)
@@ -422,7 +430,7 @@ RunService.RenderStepped:Connect(function(real: number)
 	safe(Place.update, dt)
 	safe(Mount.update, dt)
 	safe(Bluff.tick, dt)
-	safe(Bodies.step, dt, not RunView.active and not Hud.training and not Yard.busy())
+	safe(Bodies.step, dt, not away and not Yard.busy())
 	if not RunView.active and not Intro.active and not Hud.training then
 		safe(Hud.campUpdate, dt)
 		safe(Windows.update)

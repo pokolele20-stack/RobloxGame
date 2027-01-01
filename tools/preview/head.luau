@@ -286,6 +286,13 @@ local function walkPlan(Yard, clock, seed)
 			for _, one in Rules.home(a.Home) do if not Walk.add(y.S, one) then print("не поместился", one.s) end end
 		end
 		y.at = now
+		if y.jog ~= a.Jog then -- на общей дорожке его во дворе нет, с неё он приходит своей дверью
+			for _, one in Rules.home(a.Home) do
+				if one.role == a.Jog then for i, p in y.S.pets do if p.role == one.role then table.remove(y.S.pets, i) break end end
+				elseif one.role == y.jog then Walk.add(y.S, one, nil, { x = 0, z = Rules.TO - 35, n = Walk.DOOR.deck, wait = 1.4, reach = function(b, x, z) return 1.4 + require(Shared.Kerb).need(Walk.DOOR.deck, b, x, z) end }, now) end
+			end
+			y.jog, y.fresh = a.Jog, true
+		end
 		if y.L ~= a.Decor or y.crate ~= a.Crate then y.L, y.crate = a.Decor, a.Crate y.fresh = true Walk.edit(y.S, Decor.unpack(a.Decor), now, nil, Rules.crate(a.Crate)) end
 		if y.out ~= a.Out then y.out = a.Out local s, m, n, k = string.match(a.Out or "", "([%w_]+):(%w+):(%d+):([%d%.]+)") if s then y.fresh = true print("гость", Walk.guest(y.S, { s = s, m = m }, tonumber(n), tonumber(k), now)) end end
 		local least = math.huge for _, p in y.S.pets do least = math.min(least, p.next) end

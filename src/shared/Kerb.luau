@@ -12,20 +12,52 @@ Kerb.NEAR, Kerb.FAR = -8, -11 -- бордюр
 Kerb.LINE = -25 -- где стоит упряжка
 Kerb.G = 196.2 -- тяжесть та же, что у прыжка верхом
 local DECK, AISLE = 0.35, 0.05 -- помост под гнёздами и проход к настилу
+Kerb.DEEP = Yard.TO -- за этой чертой настил
 local SIDE, NEST = 31, 2.9 -- край двора и полгнезда
 -- Кто перемахивает бордюр. Остальные переступают его на ходу, как и под седлом: они тяжёлые, коротконогие или ходят, а не скачут. Парящие проплывают над ним.
 -- Список сверен с src/client/mounts: у мамонта прыжок 0,35 роста и только по команде, цератопс и кобра не прыгают совсем.
 Kerb.LEAP = { storm_wolf = true, frost_jerboa = true, snow_markhor = true, spirit_stag = true, sun_lion = true, night_panther = true, celestial_qilin = true, ember_tarsier = true } :: { [string]: boolean }
 
+-- Общая дорожка на настиле, боком к двору: зверь бежит к старту трассы. Числа модели (tools/sculpt/kit_mill.py) при k = 1: полотно на высоте TALL
+-- от LAST до FIRST вдоль бега, сзади заход до FOOT, борта с WIDE.
+export type Mill = { x: number, z: number, dir: number, k: number }
+local TALL, LAST, FOOT, WIDE = 2.2, -8.5, -12.7, 4
+-- Во сколько раз крупнее модели: по самому большому зверю игрока. Он на ней и бежит, и разворачивается, хвостом и мордой арку не задевая.
+function Kerb.fit(list: { any }): number
+	local k = 1.1
+	for _, one in list do
+		local b = Walk.body(one.s, one.k)
+		k = max(k, b.w / 3.8, (b.nose + 0.9 * b.back) / 12.4, (b.tail + 0.9 * b.back) / 13.6)
+	end
+	return min(1.9, math.ceil(k * 20 - 0.01) / 20)
+end
+function Kerb.mill(side: number, k: number): Mill
+	return { x = side * 8, z = Yard.TO + 18.5, dir = side, k = k }
+end
+-- Где на полотне бежит этот зверь: на столько вперёд от середины.
+function Kerb.stand(m: Mill, b: Walk.Body): number
+	return max(0.9 * b.back - 7.4 * m.k, min(5 * m.k - b.nose, 6.2 * m.k - b.tail, 0.8 * m.k))
+end
+-- Высота над настилом: заход и полотно.
+local function deck(m: Mill?, x: number, z: number): number
+	if m and abs(z - m.z) < WIDE * m.k then
+		local u = (x - m.x) * m.dir / m.k
+		if u > FOOT and u < 7.6 then
+			return DECK + TALL * m.k * min(1, (u - FOOT) / (LAST - FOOT))
+		end
+	end
+	return DECK
+end
+
 -- Гнёзда стоят со стороны прохода. Здесь s: x, отсчитанный в их сторону. Где кончается их помост.
 local function edge(slots: number): number
 	return 38 - 10.5 * slots - 5.25
 end
-function Kerb.land(side: number, slots: number, F: Walk.Field?): (number, number) -> number -- F: и верх невысоких вещей, кто через них лезет
+function Kerb.land(side: number, slots: number, F: Walk.Field?, mill: Mill?): (number, number) -> number -- F: и верх невысоких вещей, кто через них лезет
 	local e = edge(slots)
 	return function(x: number, z: number): number
-		if z >= Yard.TO and abs(x) < SIDE then
-			return DECK
+		if z >= Yard.TO then
+			return deck(mill, x, z)
 		elseif z >= 0 and abs(x) < SIDE + 0.5 then
 			if F then
 				local top = 0
@@ -293,6 +325,29 @@ function Kerb.at(t: Trail, s: number): (number, number, number)
 	local one, two = turn(lo), turn(hi)
 	return t.x[lo] + (t.x[hi] - t.x[lo]) * u, t.z[lo] + (t.z[hi] - t.z[lo]) * u, one + Walk.wrap(two - one) * u
 end
+-- Из калитки на дорожку: за её хвостом разворот, дальше по заходу прямо на полотно. Возвращает точки после калитки и насколько срезать угол.
+function Kerb.climb(m: Mill, b: Walk.Body): ({ Point }, number)
+	local soft = clamp(b.R * 0.9, 5, 11)
+	local foot = m.x + m.dir * FOOT * m.k
+	local far = foot - m.dir * (1.5 + soft * 0.75)
+	local gate = -m.dir * clamp(7.6 - b.w, 1, 5)
+	return { { gate, Yard.TO - 2 }, { gate, Yard.TO + 2.5 }, { (gate + far * 2) / 3, (Yard.TO + 2.5 + m.z) / 2 }, { far, m.z }, { foot, m.z }, { m.x + m.dir * Kerb.stand(m, b), m.z } }, soft
+end
+-- Лёгкий запрыгивает на полотно поверх захода и так же спрыгивает. s: где на кривой прыжок, считается по месту.
+function Kerb.vault(t: Trail, m: Mill, b: Walk.Body, v: number)
+	local one, two = nil :: number?, 0
+	for i, x in t.x do
+		local u = (x - m.x) * m.dir
+		if abs(t.z[i] - m.z) < 1 and u > FOOT * m.k - 1.5 and u < LAST * m.k + 1.2 then
+			one = one or t.s[i]
+			two = t.s[i]
+		end
+	end
+	if one and two > one + 2 then
+		local long = two - one
+		table.insert(t.hops, { one, two, clamp(Kerb.G * (long / v) ^ 2 / 8, clamp(0.25 * b.tall, 1.4, 2.6), 4.5) })
+	end
+end
 -- Где на кривой бордюр. Кто прыгает, отрывается до него, летит столько, сколько велит тяжесть, и садится за ним.
 function Kerb.hop(t: Trail, b: Walk.Body, v: number)
 	local first, last = nil :: number?, 0
@@ -436,6 +491,10 @@ function Kerb.order(list: { { role: string, body: Walk.Body } }): { string }
 	end
 	return out
 end
+Kerb.HALT = 1.1 -- полотно останавливается
+function Kerb.whirl(b: Walk.Body): number -- разворот на полотне
+	return clamp(b.whirl * 2, 2.6, 6)
+end
 Kerb.FIRST, Kerb.NEXT = 0.55, 0.35 -- отпустили: через столько срывается первый и ещё через столько каждый следующий
 -- Где селить n-го из many: первые уходят вглубь, последние остаются у входа, и никто никому не поперёк.
 -- Крупный встаёт ближе к ограде, чтобы середина двора оставалась свободной.
@@ -453,7 +512,7 @@ function Kerb.need(door: number, b: Walk.Body, x: number, z: number, n: number?)
 	if n then
 		return Kerb.FIRST + Kerb.NEXT * (n - 1) + (34 + 1.15 * (z - Kerb.LINE) + abs(x) * 0.3) / v + 0.7 + min(1.8, (n - 1) * 0.6) -- задним приходится пропускать передних
 	elseif door == Walk.DOOR.deck then
-		return (116 + b.back - z + abs(x) * 0.5) / v + 0.9
+		return (Yard.TO + 48 + b.R * 2 - z + abs(x) * 0.5) / v + Kerb.HALT + math.pi / Kerb.whirl(b) + 0.9 -- с дорожки: полотно встало, развернулся, сбежал
 	elseif door == Walk.DOOR.nest then
 		return (18 + z + abs(x) * 0.5) / v + 0.9
 	end

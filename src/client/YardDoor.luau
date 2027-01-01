@@ -20,15 +20,18 @@ local function slots(y: any): number
 end
 export type Ride = { place: (number) -> Acting.Place, from: number, till: number, land: (number, number) -> number } -- from: тронулся, till: добежал
 -- Бег по кривой с секунды t0. yaw: куда смотрел, пока стоял. last: куда повернётся, когда встанет (нет: бежит не останавливаясь).
-local function ride(y: any, pet: Life.Pet, points: { Kerb.Point }, v: number, t0: number, yaw: number, last: number?, high: number?): Ride
+local function ride(y: any, pet: Life.Pet, points: { Kerb.Point }, v: number, t0: number, yaw: number, last: number?, high: number?, soft: number?): Ride
 	local body, side, many = pet.track.body, Plots.side(y.plot), slots(y)
 	local F = Life.field(y)
 	local leaps = Kerb.LEAP[pet.s] == true
-	local trail = Kerb.trail(points, BEND)
-	local land = Kerb.land(side, many, if leaps then nil else F)
+	local trail = Kerb.trail(points, soft or BEND)
+	local land = Kerb.land(side, many, if leaps then nil else F, y.deck)
 	if leaps then
 		Kerb.over(trail, Kerb.ground(side, many, F), F, body, v)
 		Kerb.hop(trail, body, v)
+		if y.deck then
+			Kerb.vault(trail, y.deck, body, v)
+		end
 	end
 	local rise = Kerb.rise(trail, body, land)
 	local pace, long = Kerb.pace(trail.long, v, GO, if last then STOP else 0)
@@ -95,7 +98,7 @@ local function seen(y: any, pet: Life.Pet): ({ Seen }, number)
 		if r and o ~= pet and not o.gone then
 			till = math.max(till, r.till)
 		end
-		if o == pet or o.c < -1e8 or o.gone and not r then
+		if o == pet or o.c < -1e8 or o.jog or o.gone and not r then
 			continue
 		end
 		local spot: any = if o.parked and y.stall then y.stall.at(o.role) else nil
@@ -190,17 +193,21 @@ end
 -- Откуда он прибежит и какой дорогой. Число: на сколько правее или левее выйти к проёму.
 function Door.way(y: any, track: Walk.Track, spot: any?): (number) -> { Kerb.Point }
 	local body, side, many, F = track.body, Plots.side(y.plot), slots(y), Life.field(y)
-	local deck = track.n == Walk.DOOR.deck
-	local out = Kerb.search(side, many, F, body, track.x, track.z, deck and not spot)
+	local mill: Kerb.Mill? = if spot and spot.mill then y.deck else nil
+	local out = Kerb.search(side, many, F, body, track.x, track.z, mill ~= nil)
 	return function(lane: number): { Kerb.Point }
-		if spot then
+		if mill and spot then -- с дорожки: задом наперёд та же дорога, какой вбегал
+			local climb = Kerb.climb(mill, body)
+			local way = back(out(climb[1][1] + lane * 0.2))
+			for i = 3, #climb - 1 do
+				table.insert(way, 1, climb[i])
+			end
+			table.insert(way, 1, { spot.x, spot.z })
+			return way
+		elseif spot then
 			local way = back(out(spot.x + side * 5 + lane))
 			table.insert(way, 1, { spot.x + side * 2.5, spot.z + (way[1][2] - spot.z) * 0.08 })
 			table.insert(way, 1, { spot.x, spot.z })
-			return way
-		elseif deck then
-			local way = back(out(math.clamp(track.x + lane, -3, 3)))
-			table.insert(way, 1, { way[1][1], 108 + body.back })
 			return way
 		elseif track.n == Walk.DOOR.nest then
 			local x = -side * (38 - 10.5 * (if many > 4 then 1.5 else many) - (if many > 4 then 0 else 6 + body.w))
@@ -223,16 +230,20 @@ end
 -- Вернёт, на какой секунде он добежит.
 function Door.enter(y: any, pet: Life.Pet, track: Walk.Track, spot: any?, start: number?): number
 	local n, from = track.n, track.from
-	if n == 0 then
+	if n == 0 and not (spot and spot.mill) then
 		return from
 	end
 	local way = Door.way(y, track, spot)
-	local v = Kerb.run(track.body)
+	local v, soft = Kerb.run(track.body), nil :: number?
+	if spot and spot.mill then
+		local _, wide = Kerb.climb(y.deck, track.body)
+		soft = wide
+	end
 	local go = choose(y, pet, function(lane: number, slow: number): Ride
 		local points = way(lane)
 		local yaw = if spot then spot.yaw else math.atan2(points[1][1] - points[2][1], points[1][2] - points[2][2])
 		if start then
-			return ride(y, pet, points, v * slow, start, yaw, track.w)
+			return ride(y, pet, points, v * slow, start, yaw, track.w, nil, soft)
 		end
 		local one = ride(y, pet, points, v, 0, yaw, track.w)
 		return ride(y, pet, points, v, from - one.till, yaw, track.w)
@@ -294,6 +305,134 @@ function Door.leave(y: any, pet: Life.Pet, wait: number, now: number)
 	pet.gone, pet.parked, pet.till, pet.show, pet.look = true, nil, go.till, nil, nil
 	pet.shift = pet.shift or since - now
 	pet.hold, pet.off, pet.turn = nil, Vector3.zero, 0
+end
+-- Зовут на дорожку: бежит через заднюю калитку, за хвостом дорожки разворачивается и взбегает на полотно. Полотно
+-- трогается под ним, и дальше он бежит на месте. hurry: хозяин ждёт у дорожки, мчит во весь дух и никого не пропускает.
+-- pet.jog: on: с какой секунды стоит на полотне, belt: сколько полотно под ним прошло, cut: перенести вперёд по дороге (кадр его не видит).
+Door.PACE = function(body: Walk.Body): number -- с такой скоростью бежит на полотне
+	return math.clamp(body.run * 1.1, 11, 20)
+end
+-- clock: который час во дворе.
+function Door.jog(y: any, pet: Life.Pet, now: number, clock: number, hurry: boolean, there: boolean?)
+	local mill: Kerb.Mill, body = y.deck, pet.track.body
+	local at = pet.act.base:ToObjectSpace(pet.at)
+	local x, z, yaw = at.X, at.Z, math.atan2(-at.LookVector.X, -at.LookVector.Z)
+	local face = -mill.dir * math.pi / 2
+	local home = CFrame.new(mill.x + mill.dir * Kerb.stand(mill, body), Kerb.land(1, 3, nil, mill)(mill.x, mill.z), mill.z) * CFrame.Angles(0, face, 0)
+	local pace = Door.PACE(body)
+	local c = if pet.c > -1e8 then pet.c else clock
+	local go: Ride? = nil
+	local speed = pace
+	if not there then
+		local climb, soft = Kerb.climb(mill, body)
+		local high = if z > 0 and z < Kerb.DEEP then at.Y else 0
+		local t = c + (if hurry then 0.05 else 0.4) + (if high > 0.3 then 0.45 else 0)
+		speed = math.clamp(body.run * (if hurry then 1.6 else 1.2), if hurry then 20 else 13, if hurry then 27 else 20)
+		local out = if z < Kerb.DEEP then Kerb.search(Plots.side(y.plot), slots(y), Life.field(y), body, x, z, true) else nil
+		local function make(shift: number, slow: number): Ride
+			local way: { Kerb.Point } = if out then out(climb[1][1] + shift * 0.2) else { { x, z } }
+			for i, p in climb do
+				if i > (if out then 1 else 2) then
+					table.insert(way, p)
+				end
+			end
+			local d = math.min(#way, 4)
+			local to = math.atan2(x - way[d][1], z - way[d][2])
+			local turn = Walk.wrap(to - yaw)
+			local spin = if math.abs(turn) > 0.7 then math.abs(turn) / math.clamp(body.whirl * 2, 3.5, 9) else 0
+			local one = ride(y, pet, way, speed * slow, t + spin, to, face, high, soft)
+			if spin > 0 then
+				local place = one.place
+				one.place = function(s: number): Acting.Place
+					local p = place(s)
+					if s < t + spin then
+						local u = math.clamp((s - t) / spin, 0, 1)
+						p.at = CFrame.new(p.at.Position) * CFrame.Angles(0, yaw + turn * u * u * (3 - 2 * u), 0)
+					end
+					return p
+				end
+			end
+			return one
+		end
+		go = if hurry then make(0, 1) else choose(y, pet, make)
+	end
+	local rest = go and go.till or c - 9
+	local first = rest - math.min(0.7, 7 * mill.k / speed) -- полотно трогается, когда он на нём уже весь
+	local jog = { on = rest, cut = 0, from = if go then go.from else c - 9, halt = nil :: number?, home = home, pace = pace, mill = mill, speed = 0 }
+	local function run(s: number): number -- сколько прошло полотно
+		local long = rest - first + 0.35
+		local u = math.clamp((s - first) / long, 0, 1)
+		return pace * (long * (u ^ 3 - u ^ 4 / 2) + math.max(0, s - first - long))
+	end
+	jog.belt = function(s: number): number
+		local stop = jog.halt
+		if stop and s > stop then
+			local u = math.clamp((s - stop) / Kerb.HALT, 0, 1)
+			return run(stop) + pace * Kerb.HALT * (u - u ^ 3 + u ^ 4 / 2)
+		end
+		return run(s)
+	end
+	local land = Kerb.land(Plots.side(y.plot), slots(y), if Kerb.LEAP[pet.s] then nil else Life.field(y), mill)
+	pet.belt = function(s: number): Vector3
+		return Vector3.new(mill.dir * jog.belt(s + jog.cut), 0, 0)
+	end
+	pet.land = function(px: number, pz: number): number
+		return land(px - (pet.belt :: any)(pet.c).X, pz)
+	end
+	pet.extra = function(s: number): Acting.Place
+		s += jog.cut
+		local slip = mill.dir * jog.belt(s)
+		if go and s < rest then
+			local p = go.place(s)
+			p.at = CFrame.new(slip, 0, 0) * p.at
+			p.mood = if s > go.from + 0.1 then "run" else p.mood
+			return p
+		end
+		-- На полотне не стоит как вкопанный: то нагонит, то отстанет.
+		local u = (s - rest) * 1.1
+		local sway = 0.22 * mill.k * math.sin(u) * math.min(1, math.max(0, s - rest)) * (if jog.halt then math.clamp(1 - (s - jog.halt) / Kerb.HALT, 0, 1) else 1)
+		return { at = CFrame.new(slip + mill.dir * sway, 0, 0) * home, mood = if jog.halt and s > jog.halt + Kerb.HALT * 0.8 then "idle" else "run", speed = pace, tau = nil, up = 0, drag = false }
+	end
+	pet.jog, pet.ride, pet.gone, pet.show, pet.look, pet.parked = jog, nil, nil, nil, nil, nil
+	pet.shift = pet.shift or c - now
+	pet.hold, pet.off, pet.turn, pet.c = nil, Vector3.zero, 0, c
+	return jog
+end
+-- Полотно останавливается. Вернёт, на какой секунде его стоит отпускать.
+function Door.halt(pet: Life.Pet): number
+	local jog: any = pet.jog
+	if not jog.halt then
+		jog.halt = math.max(pet.c + jog.cut, jog.on + 0.6)
+	end
+	return jog.halt + Kerb.HALT - jog.cut
+end
+-- Полотно встало: разворачивается на нём мордой к калитке, сбегает и бежит на своё место в плане.
+function Door.off(y: any, pet: Life.Pet, track: Walk.Track, clock: number)
+	local jog: any, body = pet.jog, track.body
+	local home: CFrame = jog.home
+	Life.rebase(pet, y.base)
+	local yaw = math.atan2(-home.LookVector.X, -home.LookVector.Z)
+	local side = if jog.mill.dir > 0 then 1 else -1 -- мордой через сторону двора
+	local long = math.pi / Kerb.whirl(body)
+	pet.jog, pet.belt, pet.shift, pet.track, pet.c = nil, nil, nil, track, clock
+	pet.extra, pet.land = nil, nil
+	-- В плане он мог прийти давно и уйти дальше: бежит туда, где тот будет, когда он добежит.
+	local till = clock + long + Kerb.need(Walk.DOOR.deck, body, track.x, track.z) - Kerb.HALT
+	if track.from < till - 1 then
+		local x, z, w = Walk.place(track, till)
+		track = table.clone(track)
+		track.x, track.z, track.w = x, z, w
+	end
+	Door.enter(y, pet, track, { x = home.X, z = home.Z, yaw = yaw + side * math.pi, mill = true }, clock + long)
+	local place = pet.extra :: any
+	pet.extra = function(c: number): Acting.Place?
+		local p = place(c)
+		if p and c < clock + long then
+			local u = math.clamp((c - clock) / long, 0, 1)
+			p.at = CFrame.new(p.at.Position) * CFrame.Angles(0, yaw + side * math.pi * u * u * (3 - 2 * u), 0)
+		end
+		return p
+	end
 end
 -- Заезд не начался или план пришёл поздно: возвращается на своё место в плане. Вышел за проём: тем же проёмом и назад.
 function Door.back(y: any, pet: Life.Pet, clock: number)

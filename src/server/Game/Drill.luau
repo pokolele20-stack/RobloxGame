@@ -28,6 +28,7 @@ local closed: { [Player]: any } = {} -- итог последней тренир
 local random = Random.new()
 local ENOUGH = 20 -- метров, чтобы тренировка пошла в дела: один рывок и «стоп» это ещё не тренировка
 local GRACE = 120 -- окно покупки останавливает время у клиента: столько ждём сверх срока
+local RUN = 3 -- пока зверь вбегает на дорожку, тяга ещё не началась
 local IDLE = 5 -- секунд без рывков: дальше «Скорость» копится как у стоящего
 
 -- true, если зверь подрос.
@@ -112,7 +113,7 @@ end
 -- Идёт ли тяга прямо сейчас: в это время «Скорость» копится по Balance.DRILL_TRAIN.
 function Drill.isPulling(player: Player): boolean
 	local work, now = active[player], os.clock()
-	return work ~= nil and now - work.started < Rules.TIME and now - work.last < IDLE and not Runs.isRunning(player)
+	return work ~= nil and now - work.started < Rules.TIME + RUN and now - work.last < IDLE and not Runs.isRunning(player)
 end
 
 -- Игрок на тренировке: место персонажа держит его клиент.
@@ -161,7 +162,7 @@ function Drill.Init()
 			finish(player) -- прошлая оборвалась на полпути: её метры не пропадают
 			closed[player] = nil
 			local seed, now = random:NextInteger(1, 1e6), os.clock()
-			active[player] = { uid = uid, boards = Rules.boards(seed), started = now, runs = data.Runs, rest = pet.t, last = now, pulls = 0, seen = 0, streak = 0, meters = 0 }
+			active[player] = { uid = uid, boards = Rules.boards(seed), started = now, runs = data.Runs, rest = pet.t, last = now + RUN, pulls = 0, seen = 0, streak = 0, meters = 0 }
 			pet.t = P.window()
 			data.Help = uid
 			Paths.out(player, "drill", uid) -- пока тренируется, во дворе его нет

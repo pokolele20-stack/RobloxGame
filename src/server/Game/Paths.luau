@@ -11,6 +11,7 @@ local Balance = require(Shared.Balance)
 local PetData = require(Shared.PetData)
 local Rules = require(Shared.Yard)
 local Trek = require(Shared.Trek)
+local Plots = require(Shared.Plots)
 local Walk = require(Shared.Walk)
 local Kerb = require(Shared.Kerb)
 local P = require(script.Parent.Profile)
@@ -31,7 +32,8 @@ local QUIET = 2 -- стройка затихла: кто-то бежит к но
 type Yard = {
 	S: Walk.State, L: string, home: string, box: StringValue, goal: number?, hurry: boolean, job: thread?,
 	new: string?, newAt: number, edited: number, due: number, wrote: number, -- wrote: сколько длится сама запись плана. due: с какой секунды план уже другой, а экраны этого ещё не знают
-	 retry: number, crate: Vector3?, gone: string, -- gone: кого сейчас нет дома, списком
+	jogAt: number, jogTill: number, -- когда кому-то размяться на дорожке и до каких пор он там
+	retry: number, crate: Vector3?, gone: string, -- gone: кого сейчас нет дома, списком
 	seen: { [string]: boolean }?, back: { [string]: string }, tired: { [string]: number }, left: { [string]: number }, swapAt: number, -- seen: кто здесь уже жил, back: откуда вернётся, tired: до какой секунды отдыхает тот, кому не нашлось места
 	call: { role: string, x: number, z: number, yaw: number, done: boolean?, try: number, at: number }?, heard: string?, line: { string }, -- line: кто за кем стоял в упряжке у двора
 }
@@ -75,14 +77,60 @@ local function lives(S: Walk.State, role: string, now: number): Walk.Pet?
 end
 -- Кого сейчас нет дома: под седлом, на тренировке. Упряжка вся уходит в заезд. why: своё у каждого дела.
 local outs: { [Player]: { [string]: string } } = {}
+local parks: { [Player]: number } = {} -- до которой секунды чья упряжка стоит у двора
 function Paths.out(player: Player, why: string, uid: string?)
 	local list = outs[player] or {}
 	outs[player] = list
 	list[why] = uid :: any
+	if why == "drill" or why == "jog" then -- экраны ведут его на общую дорожку, с неё он потом и придёт
+		local who = list.drill or list.jog
+		local y = yards[player]
+		if y and uid then
+			y.back[Rules.name(uid)] = "deck"
+		end
+		player:SetAttribute("Jog", if who then Rules.name(who) else nil)
+	end
+end
+-- Сам разминается: раз в минуту-две тот, кто ничем не занят, бежит на дорожку. Не при хозяине у неё, чтобы тренировка не ждала,
+-- и не когда зверей в обрез: двор не пустеет.
+local WARM, LONG, FEW, NEAR = { 70, 130 }, { 19, 29 }, 3, 42 -- LONG: вместе с дорогой туда
+local function warm(player: Player, y: Yard, now: number)
+	local list = outs[player]
+	local busy = player:GetAttribute("Running") == true or parks[player] ~= nil or list ~= nil and (list.drill ~= nil)
+	local char = player.Character
+	local root = char and char.PrimaryPart
+	local plot = (player:GetAttribute("Plot") :: number?) or 1
+	local near = root ~= nil and (root.Position - (Plots.yard(plot) * CFrame.new(Plots.side(plot) * 8, 0, Rules.TO + 18)).Position).Magnitude < NEAR
+	if list and list.jog then
+		if busy or near and now > y.jogAt + 6 or now > y.jogTill then
+			Paths.out(player, "jog", nil)
+			y.jogAt = now + math.random(WARM[1], WARM[2])
+		end
+	elseif now > y.jogAt then
+		y.jogAt = now + 7
+		local free: { string } = {}
+		if not busy and not near and not y.call and not y.job then
+			for _, a in y.S.pets do
+				if not a.guest and not a.away and a.from < now and Walk.idle(a, now) then
+					table.insert(free, a.role)
+				end
+			end
+		end
+		local data = P.get(player)
+		if data and #y.S.pets >= FEW and #free > 0 then
+			local role = free[math.random(#free)]
+			for uid in data.Pets do
+				if Rules.name(uid) == role then
+					y.jogAt, y.jogTill = now, now + math.random(LONG[1], LONG[2])
+					Paths.out(player, "jog", uid)
+					break
+				end
+			end
+		end
+	end
 end
 -- Вернулись с заезда: упряжка стоит у двора в постромках, пока хозяин смотрит итог (клиент: YardSled). Домой по его слову, а промолчал, так через PARK секунд.
 local PARK = 20
-local parks: { [Player]: number } = {}
 function Paths.park(player: Player)
 	local data = P.get(player)
 	local live: { [string]: Walk.Body }, list: { string } = {}, {}
@@ -125,7 +173,7 @@ end
 local function gone(player: Player): { [string]: string } -- и откуда вернётся: с тренировки через настил, остальные с дороги
 	local out: { [string]: string } = {}
 	for why, uid in outs[player] or {} do
-		out[Rules.name(uid)] = if why == "drill" then "deck" else "road"
+		out[Rules.name(uid)] = if why == "drill" or why == "jog" then "deck" else "road"
 	end
 	if parks[player] and (Paths.now() > parks[player] or player:GetAttribute("Running") == true) then
 		Paths.free(player)
@@ -149,11 +197,11 @@ local function key(list: { [string]: any }): string
 	table.sort(out)
 	return table.concat(out, ",")
 end
--- Откуда зверь приходит: с дороги, с настила (дождался места) или от гнёзд (только появился).
+-- Откуда зверь приходит: с дороги, с общей дорожки на настиле или от гнёзд (только появился).
 local DOORS: { [string]: Walk.Door } = {
 	road = { x = 6, z = 20, n = Walk.DOOR.road, wait = 3.2 },
 	sled = { x = 6, z = 20, n = Walk.DOOR.road, wait = 2.9 }, -- из упряжки: отпустят, отряхнётся, добежит
-	deck = { x = 0, z = 78, n = Walk.DOOR.deck, wait = 1.6 },
+	deck = { x = 0, z = Rules.TO - 35, n = Walk.DOOR.deck, wait = 1.4 },
 	nest = { x = -10, z = 10, n = Walk.DOOR.nest, wait = 1.8 },
 }
 local REST = 45 -- столько отдыхает тот, кому стало тесно
@@ -232,7 +280,7 @@ local function settle(player: Player, y: Yard, now: number, fill: boolean?)
 	Walk.queue(S, come)
 	local late = 0
 	for _, one in come do
-		local door = if first or fill == nil then nil elseif y.back[one.role] then DOORS[y.back[one.role]] elseif seen[one.role] then DOORS.deck else DOORS.nest
+		local door = if first or fill == nil then nil elseif y.back[one.role] then DOORS[y.back[one.role]] elseif seen[one.role] then DOORS.road else DOORS.nest
 		if door then
 			door = table.clone(door)
 			local turn = if y.back[one.role] == "sled" then table.find(y.line, one.role) else nil
@@ -516,6 +564,7 @@ function Paths.step()
 			local player = list[(first + i) % #list + 1]
 			local y = yards[player]
 			if pass == 1 and not y.job then
+				warm(player, y, clock(player))
 				look(player, y)
 			end
 			local job = y.job
@@ -546,6 +595,7 @@ function Paths.join(player: Player)
 	local L, now, crate = (player:GetAttribute("Decor") :: string?) or "", clock(player), Rules.crate(player:GetAttribute("Crate"))
 	yards[player] = {
 		S = Walk.new(Decor.unpack(L), math.random(1, 1e6), now, crate), L = L, crate = crate, gone = "", home = "", box = box, goal = nil :: number?, hurry = false, job = nil :: thread?,
+		jogAt = now + math.random(40, 90), jogTill = 0,
 		new = nil :: string?, newAt = 0, edited = 0, due = math.huge, wrote = 0, retry = 0,
 		seen = nil :: { [string]: boolean }?, back = {}, tired = {}, left = {}, swapAt = now + SWAP, call = nil :: any, heard = nil :: string?, line = {} :: { string },
 	}
