@@ -25,7 +25,7 @@ local Beast: any = {
 	},
 	stride = {
 		walk = { F = { roll0 = 0, flat = 0.2, from = 0.55, sl = 0.3, ext = 0.97, swing = { { 0, V3(0.5, -3, 1.2) }, { 0.3, V3(0.45, -2.6, 0.8) }, { 0.65, V3(0.1, -2.5, -0.7) }, { 1, V3(0, -3.1, -1.4) } } } },
-		run = { F = { roll0 = 0, flat = 0.2, from = 0.45, sl = 0.3, ext = 0.97, swing = { { 0, V3(0.5, -2.3, 2.1) }, { 0.22, V3(0.7, -1.75, 2.65) }, { 0.5, V3(0.55, -1.36, 1.85) }, { 0.78, V3(0.1, -1.4, -1.1) }, { 1, V3(0, -2.4, -2.2) } } } },
+		run = { F = { roll0 = 0, flat = 0.2, from = 0.45, sl = 0.3, ext = 0.97, swing = { { 0, V3(0.5, -2.3, 2.1) }, { 0.22, V3(0.7, -1.9, 2.6) }, { 0.5, V3(0.55, -1.46, 1.85) }, { 0.78, V3(0.1, -1.4, -1.1) }, { 1, V3(0, -2.4, -2.2) } } } },
 	},
 	soft = { Tail = { 4, 0.4, 0.2 }, LegBL2 = { 3.5, 0.45, 0.25 }, LegBR2 = { 3.5, 0.45, 0.25 }, Cap = { 5, 0.35, 0.12 } },
 	poses = {},
@@ -462,9 +462,8 @@ function P.ramp(o: Kit.Pose, _: number, i: Kit.Info)
 	o.chest += -0.06 * tip
 	o.jaw += 0.3 * tip
 	local key = if side < 0 then "FR" else "FL" -- дальний ласт отрывается и машет
-	if tip > 0.03 then
-		fin(o, key, V3(0.9 * tip, (1.4 + 0.5 * sin(t * 24)) * tip, 0), 0.2 * tip)
-	end
+	fin(o, key, V3(0.9 * tip, (1.4 + 0.4 * sin(t * 18)) * tip, 0), 0.2 * tip, if t < 1.02 then 1 else 0)
+	fin(o, if side < 0 then "FL" else "FR", V3(0, 0, 0), 0, if t < 0.3 then 1 else 0) -- поднятый в жесте ласт опускается сам, а не одним кадром
 	rear(o, 0.3 * tip, side * 0.3 * tip, 0.3 + 0.5 * tip)
 end
 Beast.leave = { long = 1.13, off = 0.4, feet = 0.74, pose = function(one: any, t: number): (string?, number)
