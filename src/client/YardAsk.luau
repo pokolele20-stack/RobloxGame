@@ -14,7 +14,8 @@ local max, min, abs = math.max, math.min, math.abs
 local HIGH, PX = 52, 26
 local BIG = 1.35 -- под палец крупнее
 -- Сколько занято кнопками по краям, в точках экрана 720.
-local LEFT, RIGHT, TOP, BOTTOM = 232, 392, 236, 162
+local LEFT, RIGHT, TOP = 232, 392, 236
+Ask.low = 162 -- снизу. Обучение поднимает, пока там лежит его карточка
 local layer: Frame, box: Frame, main: Frame, chip: Ui.Button, icon: ImageLabel, cap: ImageLabel, key: TextLabel, pop: UIScale
 local press: (() -> ())? = nil
 export type More = { id: string, pic: string, act: () -> (), say: string? } -- say: подпись, без неё одна наклейка
@@ -158,7 +159,7 @@ function Ask.show(species: string, pet: CFrame, high: number, long: number, me: 
 	local face = V2(nose.X, (a.Y + b.Y * 2) / 3)
 	local best, cost, pick = V2(), math.huge, side
 	for i, want in { V2(a.X, low + 7 + tall / 2), V2(to + half.X + 14, a.Y - 20), V2(from - half.X - 14, a.Y - 20), V2(body.X + bulk.X + half.X + 14, body.Y), V2(body.X - bulk.X - half.X - 14, body.Y) } do
-		local p = V2(math.clamp(want.X, LEFT + half.X, max(LEFT + half.X, floor.X - RIGHT - half.X)), math.clamp(want.Y, TOP + half.Y, floor.Y - BOTTOM - half.Y))
+		local p = V2(math.clamp(want.X, LEFT + half.X, max(LEFT + half.X, floor.X - RIGHT - half.X)), math.clamp(want.Y, TOP + half.Y, max(TOP + half.Y, floor.Y - Ask.low - half.Y)))
 		local c = over(half, p, body, bulk) * 0.06 + over(half, p, face, V2(1, 1) * (a.Y - b.Y) * 0.22) * 0.05 + (p - want).Magnitude + (if i > 3 then 30 else 0) - (if i == side then 60 else 0)
 		if c < cost then
 			best, cost, pick = p, c, i
