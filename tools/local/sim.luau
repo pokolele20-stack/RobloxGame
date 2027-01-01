@@ -179,7 +179,7 @@ local hz = if opt.hz30 then 30 else 60
 local stick, hop, vy = V3.zero, 0, 0
 Mount.input = function() return stick end
 Mount.move = function(one, vx, vz, yaw) local p = root.Position root.CFrame = CFrame.new(p.X + vx / hz, p.Y, p.Z + vz / hz) * CFrame.Angles(0, yaw, 0) end
-Mount.source = function() if opt.dig then return nil end return CFrame.new(root.Position) * CFrame.Angles(0, if opt.back then 2.6 else 0.5, 0) * CFrame.new(-4.5, 0, -8) * CFrame.Angles(0, 2.3, 0) end
+Mount.source = function() if opt.dig then return nil end if opt.tail then return CFrame.new(root.Position) * CFrame.new(-1, 0, -11) * CFrame.Angles(0, 0.2, 0) end return CFrame.new(root.Position) * CFrame.Angles(0, if opt.back then 2.6 else 0.5, 0) * CFrame.new(-4.5, 0, -8) * CFrame.Angles(0, 2.3, 0) end
 Mount.now = function() return now end
 local cam = world.CurrentCamera
 local eye = -0.35
