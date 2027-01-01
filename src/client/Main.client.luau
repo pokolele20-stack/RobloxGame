@@ -58,6 +58,7 @@ local PostView = require(script.Parent.PostView)
 local PostNote = require(script.Parent.PostNote)
 local Place = require(script.Parent.Place)
 local Mount = require(script.Parent.Mount)
+local News = require(script.Parent.News)
 local Lake = require(script.Parent.Lake)
 local L = require(script.Parent.L10n)
 
@@ -96,6 +97,7 @@ Windows.init()
 Guide.init()
 Offer.init()
 Duo.init()
+News.init()
 Duel.init()
 Together.init()
 Snow.init()
@@ -454,6 +456,12 @@ RunService.RenderStepped:Connect(function(real: number)
 			calm, spoke = 0, State.data.runs
 		end
 		-- Окна не идут очередью: после «Вдвоём» или события следующее само выйдет только после заезда.
+		if calm >= 1 and not Hud.learning and not Guide.hushed() and spoke ~= State.data.runs then
+			local out, wait = News.tick()
+			if out or wait then -- что нового: играл до обновления. Пока ролик качается, остальные окна ждут
+				calm, spoke, hush = 0, if out then State.data.runs else spoke, if out then os.clock() + 60 else hush
+			end
+		end
 		if calm >= 1 and not Hud.learning and spoke ~= State.data.runs and PostNote.tick() then
 			calm, spoke, hush = 0, State.data.runs, os.clock() + 60
 		end
@@ -464,6 +472,7 @@ RunService.RenderStepped:Connect(function(real: number)
 	Offer.update(dt)
 	safe(PostNote.update, dt)
 	Duo.update(dt)
+	safe(News.update, dt)
 	safe(Guide.update, dt)
 end)
 

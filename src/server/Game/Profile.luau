@@ -72,7 +72,7 @@ local pals: { [Player]: { [Player]: boolean } } = {} -- кто из присут
 local again: { [Player]: number } = {} -- когда игрок в последний раз просил показать подсказки снова
 local SETTINGS = { "music", "sound", "ru", "en", "t_aim", "t_mark", "t_tow", "t_egg", "t_swap", "t_pan", "t_fork", "t_turn", "t_pull", "l_steer", "l_jump", "l_mush", "l_roller", "l_swing", "l_pulse", "l_drop", "l_mud", "l_bounce", "l_ramp", "l_egg", "l_power", "l_wild", "l_giant", "l_duck", "l_ball", "l_thin", "l_slab", "l_fall", "l_crack", "l_pit", "l_column", "l_jelly", "l_wheel", "l_flame", "l_cap", "l_vine", "l_portal", "l_float", "l_drill",
 	"g_done", "g_team", "g_sled", "g_trail", "g_fuse", "g_rebirth", "g_world", "g_trade", "g_potion",
-	"f_menu", "f_step", "f_who", "f_tip", "duel_off", "duel_hint", "tight_hint", "build_done", "snow_off", "duo", "g_ask" } -- g_ask: согласился пройти обучение, f_: панель лагеря свёрнута, duel_hint: подсказка про гонку показана, tight_hint: стройка уже сказала, что питомцам тесно, build_done: первую вещь во двор поставил или обучение стройке пропустил, duo: окно «Вдвоём» показано, snow_off: снежки в него не летят
+	"f_menu", "f_step", "f_who", "f_tip", "duel_off", "duel_hint", "tight_hint", "build_done", "snow_off", "duo", "n_ride", "g_ask" } -- g_ask: согласился пройти обучение, f_: панель лагеря свёрнута, duel_hint: подсказка про гонку показана, tight_hint: стройка уже сказала, что питомцам тесно, build_done: первую вещь во двор поставил или обучение стройке пропустил, duo: окно «Вдвоём» показано, snow_off: снежки в него не летят
 
 function P.default(): Data
 	-- Первый зверь выдаётся в P.starter: всё, что лежит здесь, дописывается в каждое сохранение при каждом входе.
