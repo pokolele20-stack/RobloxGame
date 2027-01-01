@@ -25,7 +25,7 @@ export type Look = {
 }
 type Leg = {
 	name: string, key: string, front: boolean, side: number, b: { number }, h: Vector3, k: Vector3, a: Vector3, up: Vector3, v1: Vector3, v2: Vector3, bend: number, gap: number, l1: number, l2: number, full: number, tip: number, heel: number,
-	off: number, drop: boolean?, mode: string, p: Vector3, yaw: number, from: Vector3, fromYaw: number, to: Vector3, toYaw: number, u: number, dur: number, lift: number, high0: number, roll: number, roll0: number, curl: number, ankle: Vector3, was: CFrame?, hip: Vector3?, clear: number, blend: number, rel: CFrame, wait: number, lost: boolean, tear: boolean?, soil: number, off0: number, way: any, q: number, left: Vector3, rise: Vector3?, tilt0: number, air: boolean?, fresh: number?, lie: number, -- soil: высота земли под лапой, даже если сама лапа до неё не достала; lost: не дотягивается, off0: доля шага, на которой оторвалась
+	off: number, drop: boolean?, mode: string, p: Vector3, yaw: number, from: Vector3, fromYaw: number, to: Vector3, toYaw: number, u: number, dur: number, lift: number, high0: number, roll: number, roll0: number, curl: number, ankle: Vector3, was: CFrame?, hip: Vector3?, clear: number, blend: number, rel: CFrame, wait: number, lost: boolean, tear: boolean?, soil: number, off0: number, way: any, q: number, left: Vector3, rise: Vector3?, tilt0: number, air: boolean?, fresh: number?, stuck: number?, lie: number, -- soil: высота земли под лапой, даже если сама лапа до неё не достала; lost: не дотягивается, off0: доля шага, на которой оторвалась
 }
 type Soft = { i: number, dir: Vector3, w: number, z: number, g: number, x: Vector3, v: Vector3, name: string }
 export type Body = {
@@ -541,7 +541,9 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			if l.mode == "on" then
 				l.q = if u > 0.5 + 0.5 * b.duty then 0 else clamp(u / b.duty, 0, 1) -- коснулась чуть раньше срока: это начало опоры, а не конец
 			end
-			if l.mode == "on" and (u > b.duty and u < 0.96 or l.lost and u > 0.08 or torn) then -- оторванная на бегу идёт дальше, а не висит
+			local stuck: number = if l.mode == "on" and u >= 0.96 then (l.stuck or 0) + dt else 0
+			l.stuck = stuck -- походка сменилась, и своя доля всё не наступает: не ждёт позади, а переступает
+			if l.mode == "on" and (u > b.duty and u < 0.96 or l.lost and u > 0.08 or torn or stuck > 0.05) then -- оторванная на бегу идёт дальше, а не висит
 				l.off0 = min(u, b.duty)
 				step(l, l.p, l.yaw, 1, pick.high[if l.front then "F" else "B"] * s)
 				if look.strut and look.upright then -- шаг из-под себя ниже, чем шаг с вынесенной назад ногой: иначе колено уходит к груди
