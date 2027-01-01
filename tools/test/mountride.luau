@@ -316,9 +316,9 @@ do
 	end
 	walls:ClearAllChildren()
 	-- дом с углом: проход шире корня, уже зверя
-	born() sit() wall(V3(20, 20, 20), CF(-14, 10, -30)) wall(V3(20, 20, 20), CF(14, 10, -30))
+	born() sit() local z0 = math.max(0, AT.Z - r.Position.Z - 7) wall(V3(20, 20, 20), CF(-14, 10, -30 - z0)) wall(V3(20, 20, 20), CF(14, 10, -30 - z0)) -- король ссаживает игрока на 20 studs вперёд
 	stick = V3(0, 0, -1) local far = 0
-	run(3, function(one) far = math.max(far, AT.Z - one.root.Position.Z) end)
+	run(3, function(one) far = math.max(far, AT.Z - z0 - one.root.Position.Z) end)
 	check("в щель уже себя не лезет", look.wide <= 3.4 or far < 24, string.format("прошёл %.1f", far))
 	me.attrs.Mount = nil stick = Vector3.zero clean("  слез в щели")
 	walls:ClearAllChildren()
