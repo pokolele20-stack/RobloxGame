@@ -479,7 +479,7 @@ function P.ramp(o: Kit.Pose, _: number, i: Kit.Info)
 end
 Beast.leave = { long = 1.13, off = 0.4, feet = 0.74, pose = function(one: any, t: number): (string?, number)
 	one.body.own.ramp, one.body.own.side = t, one.side
-	return "ramp", 0.2
+	return "ramp", 0.28
 end }
 local AWAY, SIDE = 4.5, 0.6
 local function wide(one: any): number -- у малыша бок уже, а ноги игрока те же
@@ -531,7 +531,7 @@ function P.bye(o: Kit.Pose, _: number, i: Kit.Info)
 	local t = i.own.bid or 0
 	local side = i.own.side or -1
 	breathe(o, i.t)
-	local up, nod = hill(t, 0.05, 0.3, 0.95, 1.2), hill(t, 0.72, 0.84, 0.88, 1.05)
+	local up, nod = hill(t, 0.03, 0.42, 0.95, 1.2), hill(t, 0.72, 0.84, 0.88, 1.05)
 	o.pitch = 0.07 * up
 	o.chest += 0.16 * up - 0.06 * nod
 	o.neck, o.nose = 0.1 * up - 0.14 * nod, 0.1 * up - 0.18 * nod
