@@ -117,6 +117,7 @@ Place.init()
 table.insert(Camp.places, Place.quit)
 Mount.init() -- после мест: поза в седле ложится поверх
 table.insert(Camp.places, Mount.quit)
+Build.stays = Mount.quit
 PairView.init()
 Hatch.leave, Duel.leave = function(ride: boolean?)
 	Camp.leave(if ride then Mount.quit else nil)

@@ -21,7 +21,7 @@ Mounts.delay = function(t, f) table.insert(late, { at = clock + t, f = f }) end
 local people = {}
 local function person(id)
 	local me = { UserId = id, Name = "P" .. id, DisplayName = "P" .. id, Parent = true, Character = {}, attrs = {}, SetAttribute = function(s, k, v) s.attrs[k] = v end, GetAttribute = function(s, k) return s.attrs[k] end }
-	people[me] = { at = require(RS.Shared.Lake).AT + Vector3.new(0, 3, 0), data = { Intro = true, Settings = {}, Pets = { wolf = { s = "storm_wolf", m = "normal", x = 0 }, gold = { s = "storm_wolf", m = "gold", x = 0 }, tiny = { s = "ember_tarsier", m = "normal", x = 0 } }, Trek = {}, Did = {} } }
+	people[me] = { at = require(RS.Shared.Lake).AT + Vector3.new(0, 3, 0), data = { Intro = true, Settings = {}, Pets = { wolf = { s = "storm_wolf", m = "normal", x = 0 }, gold = { s = "storm_wolf", m = "gold", x = 0 }, tiny = { s = "void_tarasque", m = "normal", x = 0 } }, Trek = {}, Did = {} } }
 	return me
 end
 P.get = function(p) return people[p] and people[p].data end
@@ -95,6 +95,7 @@ do
 	local p = person(51) on(p, "wolf") check("зверя во дворе нет, позвали из окна: пускает", p.attrs.Mount ~= nil)
 end
 -- Чужое и мусор.
+Marks.KIND.void_tarasque = nil -- закрыт только здесь
 for name, uid in { ["нет такого зверя"] = "none", ["этот вид не под седло"] = "tiny" } do
 	local p = person(60 + #name) on(p, uid) check(name, p.attrs.Mount == nil)
 end

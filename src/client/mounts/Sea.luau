@@ -49,6 +49,27 @@ function Sea.bend(b: any, l: Link, goal: Vector3, dt: number)
 	b.rig.nodes[l.i].rot = A(0, l.x.Y, 0) * A(l.x.X, 0, l.x.Z)
 end
 -- Кость не перескакивает: за секунду поворачивается не больше чем на rate радиан. Щупальце, которому резко сменили место, доходит до него дугой.
+-- Прыжок игрока в трюке: настоящая тяжесть, та же, что у прыжка зверя. Присел, вытолкнулся ровным усилием, полетел по дуге, погасил удар ногами.
+Sea.PUSH = 0.055 -- столько секунд длится толчок и столько же гасится удар
+function Sea.arc(from: Vector3, to: Vector3, p: number, long: number): (Vector3, number) -- где он через p секунд полёта длиной long, и какая доля полёта прошла
+	p = clamp(p, 0, long)
+	return from:Lerp(to, p / long) + V3(0, workspace.Gravity / 2 * p * (long - p), 0), p / long
+end
+function Sea.kick(from: number, to: number, long: number): number -- скорость отрыва вверх; с обратным знаком drop скорость удара
+	return (to - from) / long + workspace.Gravity * long / 2
+end
+function Sea.squat(p: number, q: number, hit: number, go: number): number -- насколько присел: p секунд как приземлился, q осталось до отрыва, hit и go скорости
+	p, q = max(0, p), max(0, q)
+	local deep = max(hit, go) * Sea.PUSH / 2
+	local a, c = if hit > 0 then 2 * deep / hit else 0, if go > 0 then 2 * deep / go else 0
+	if q < c then
+		return deep * (1 - ((c - q) / c) ^ 2)
+	elseif p < a then
+		return deep * (1 - ((a - p) / a) ^ 2)
+	end
+	local span = max(0, p + q - a - c)
+	return deep - min(span * 2, 0.5) * deep * sin(pi * clamp((p - a) / max(1e-3, span), 0, 1)) ^ 2
+end
 function Sea.calm(b: any, list: { number }, rate: number)
 	local m: any = b.calm_
 	if not m then
@@ -69,13 +90,17 @@ function Sea.calm(b: any, list: { number }, rate: number)
 		m.now[i] = node.rot.Rotation
 	end
 end
+function Sea.small(one: any): number -- во сколько раз зверь этого уровня отличается от мерок файла вида
+	return one.look.k or 1
+end
 -- Пока сугроб растёт, зверь целиком под снегом и поднимается всё быстрее: hide, на сколько он в начале глубже, чем в миг вылета.
 function Sea.hidden(t: number, out: number, hide: number): number
 	return -hide * (1 - clamp(t / out, 0, 1) ^ 2.5)
 end
--- Из-под снега: бугор дрожит, потом зверь вылетает, плюхается и закачивается. Отдаёт высоту и сколько секунд он уже снаружи.
+-- Из-под снега: бугор дрожит, потом зверь вылетает, плюхается и закачивается. Отдаёт высоту и сколько секунд он уже снаружи. Глубина, подлёт и бугор малышу меньше.
 function Sea.rise(one: any, t: number, tools: any, out: number, deep: number, over: number, size: number, hide: number): (number, number)
-	local at = one.goal.Position
+	local at, k = one.goal.Position, Sea.small(one)
+	deep, over, hide, size = deep * k, over * k, hide * k, size * k
 	tools.mound(one, at, if t < out then ease(t / out) else 1 - ease((t - out) / 0.3), if t < out then ease(t / out) * sin(t * 46) else 0, size)
 	local u = t - out
 	if u <= 0 then
@@ -127,57 +152,97 @@ function Sea.hear(at: Vector3, name: string, pitch: number, loud: number)
 	end
 end
 -- Щупальце или плавник не уходит в снег: кость, чья нижняя точка ушла, поднимается вокруг своего сустава. list: { кость, следующая или nil, её толщина }, от корня к концу.
+
+type Low = { at: { Vector3 }, far: Vector3, reach: number, child: Vector3? }
+local function lowOf(b: any, part: { any }): Low | false -- нижние точки кости в её осях, с ростом зверя; считаются один раз
+	local name: string = part[1]
+	local low = b.rig.ground.low[name]
+	if not low then
+		return false
+	end
+	local at, far, reach = {}, Vector3.zero, 0
+	for _, q in low do
+		local v = V3(q[1], q[2], q[3]) * b.s
+		table.insert(at, v)
+		if v.Magnitude > reach then
+			far, reach = v, v.Magnitude
+		end
+	end
+	local child: Vector3? = if part[2] then b.homes[part[2]] - b.homes[name] else nil
+	return { at = at, far = far, reach = max(reach, if child then child.Magnitude else 0), child = child }
+end
 function Sea.lie(b: any, list: { { any } }, drop: number?) -- drop: как быстро опускается обратно, рад/с; own.dig: кость, что вспахивает снег краем, её держит только сустав следующей
-	local s, ground = b.s, b.rig.ground
-	if not ground then
+	if not b.rig.ground then
 		return
+	end
+	local s, own, UP = b.s, b.own, V3(0, 1, 0)
+	local all: { [string]: Low | false } = b.low_ or {}
+	b.low_ = all
+	local done: { [any]: CFrame } = {} -- где уже посчитанные кости: список идёт от корня к концу
+	local function where(node: any): CFrame
+		local up = if node.parent then b.rig.nodes[node.parent] else nil
+		local root: CFrame = b.body
+		if up then
+			root = done[up] or where(up)
+			done[up] = root
+		end
+		return root * (CF(if up then node.home - up.home else node.home) * node.rot)
 	end
 	for _, part in list do
 		local name: string = part[1]
-		local low = ground.low[name]
-		if not low then
+		local p = all[name]
+		if p == nil then
+			p = lowOf(b, part)
+			all[name] = p
+		end
+		if not p then
 			continue
 		end
-		local bone = Kit.bone(b, name)
-		local way: Vector3? = nil -- куда кость тянется по земле
+		local node = b.rig.nodes[b.index[name]]
+		local bone = where(node)
+		done[node] = bone
+		local y = bone.Y
+		local lay = "lie" .. name
+		local was: number = own[lay] or 0
+		local deep = if own.dig == name then -8.92 else 0.08
+		if was <= 0 and y - p.reach >= max(deep, if p.child then part[3] * s else deep) then
+			continue
+		end
+		local turn = bone.Rotation
+		local child = if p.child then turn * p.child else nil
+		local flat = (child or turn * p.far) * V3(1, 0, 1)
 		local lift = 0
-		local function raise(to: Vector3, over: number)
-			local d: Vector3 = way or Vector3.zero
-			local out = to.X * d.X + to.Z * d.Z
-			local far = sqrt(out * out + to.Y * to.Y)
-			if bone.Y + to.Y < over and out > 0.2 * far then
-				lift = max(lift, (math.asin(clamp((over - bone.Y) / far, -1, 0.95)) - math.atan2(to.Y, out)) * clamp((out / far - 0.2) / 0.5, 0, 1)) -- крутую кость подъём не спасёт: без щелчка
-			end
-		end
-		local far: Vector3 = Vector3.zero
-		for _, q in low do
-			local to = bone.Rotation * V3(q[1], q[2], q[3])
-			if to.Magnitude > far.Magnitude then
-				far = to
-			end
-		end
-		local child = if part[2] then bone.Rotation * (b.homes[part[2]] - b.homes[name]) else nil
-		local flat: Vector3 = (child or far) * V3(1, 0, 1)
+		local way: Vector3? = nil -- куда кость тянется по земле
 		if flat.Magnitude > 0.05 then
-			way = flat.Unit
-			for _, q in low do
-				local to = bone.Rotation * V3(q[1], q[2], q[3]) * s
-				raise(to, 0.08 - (if b.own.dig == name then 9 else 0))
+			local d = flat.Unit
+			way = d
+			local function raise(to: Vector3, over: number)
+				local out = to.X * d.X + to.Z * d.Z
+				local far = sqrt(out * out + to.Y * to.Y)
+				if out > 0.2 * far then
+					lift = max(lift, (math.asin(clamp((over - y) / far, -1, 0.95)) - math.atan2(to.Y, out)) * clamp((out / far - 0.2) / 0.5, 0, 1)) -- крутую кость подъём не спасёт: без щелчка
+				end
 			end
-			if child then
+			for _, q in p.at do
+				local to = turn * q
+				if y + to.Y < deep then
+					raise(to, deep)
+				end
+			end
+			if child and y + child.Y < part[3] * s then
 				raise(child, part[3] * s)
 			end
 		end
-		local was: number = b.own["lie" .. name] or 0
 		lift = clamp(min(lift, 1), was - (drop or 5) * b.dt, was + 8 * b.dt)
-		b.own["lie" .. name] = lift
+		own[lay] = lift
 		if lift > 0 and way then
-			b.own["way" .. name] = way
+			own["way" .. name] = way
 		end
-		local turn: Vector3? = b.own["way" .. name]
-		if lift > 0.001 and turn then
-			local node = b.rig.nodes[b.index[name]]
-			node.rot *= CFrame.fromAxisAngle(bone:VectorToObjectSpace(turn:Cross(V3(0, 1, 0))), lift)
+		local to: Vector3? = own["way" .. name]
+		if lift > 0.001 and to then
+			local turned = CFrame.fromAxisAngle(bone:VectorToObjectSpace(to:Cross(UP)), lift)
+			node.rot *= turned
+			done[node] = bone * turned
 		end
 	end
 end

@@ -20,7 +20,7 @@ class Leg:
     def __init__(z, kind, gait, leg):
         d = json.load(open('out/gait_%s.json' % kind)); g = [q for q in d['gaits'] if q['name'] == gait][-1]; name = [n for n in g['names'] if side(n) == leg][0]; i = g['names'].index(name); z.g = g; z.name = name
         q = d['legs'][name]; z.l1 = np.hypot(*q['v1']); z.l2 = np.hypot(*q['v2']); z.full = z.l1 + z.l2; z.ay = q['a'][0]; z.tip = q['tip']; z.side = -1 if q['front'] else 1; z.az = q['a'][1]
-        z.long = g['long']; z.v = g['v']; z.D = g['duty']; z.L = z.full + z.tip; z.three = q['a'][0] > .5; z.heel = q.get('heel', .85 * q['tip']); z.claw = max(z.tip, CLAW if z.side > 0 else 0); z.hang = atan2(q['v2'][0], -q['v2'][1])
+        z.long = g['long']; z.v = g['v']; z.D = g['duty']; z.L = z.full + z.tip; z.three = q.get('three', q['a'][0] > .5); z.heel = q.get('heel', .85 * q['tip']); z.claw = max(z.tip, CLAW if z.side > 0 else 0); z.hang = atan2(q['v2'][0], -q['v2'][1])
         r = np.array(g['rows']); p = (r[:, 0] - g['off'][name]) % 1; o = np.argsort(p); p = p[o]; h = np.stack([-r[o, 2 + 2 * i], r[o, 1 + 2 * i]], 1)
         f = 2 * pi * p[:, None] * np.arange(1, 7); M = np.concatenate([np.ones((len(p), 1)), np.cos(f), np.sin(f)], 1); z.fit = np.linalg.lstsq(M, h, rcond=None)[0]
         rest = np.array([-q['v1'][1], q['v1'][0]]); z.calm = atan2(rest[1], rest[0])

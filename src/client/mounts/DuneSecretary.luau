@@ -121,8 +121,8 @@ end
 -- Бег: шея вперёд, локти врозь, ленты хвоста стелются, ноги меряют снег саженями.
 function P.race(o: Kit.Pose, p: number, i: Kit.Info)
 	local on = clamp((i.speed - 10) / 20, 0, 1)
-	local hop = Wings.bound(p, AIR, 0.2, 0.2) * (0.35 + 0.65 * on)
-	o.y, o.fall = -0.12 - 0.08 * min(1, math.abs(i.turn) / 2) + hop, max(0, hop)
+	local hop = Wings.bound(p, AIR, 0.13, 0.13) * (0.35 + 0.65 * on)
+	o.y, o.fall = -0.01 + hop, max(0, hop)
 	o.pitch, o.roll = -0.3 - 0.12 * on + 0.035 * wave(p, 0.1, 2), 0.045 * wave(p, 0.24)
 	o.x, o.yaw = -0.1 * wave(p, 0.24), 0.06 * wave(p, 0.02)
 	o.neck, o.nose = -0.12 - 0.14 * on - 0.06 * wave(p, 0.28, 2), 0.24 + 0.1 * on + 0.06 * wave(p, 0.4, 2)

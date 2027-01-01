@@ -62,7 +62,7 @@ for _, x in arg do local n = string.match(x, "^take(%d)$") if n then mod("Halt")
 other.HumanoidRootPart.CFrame = CFrame.new(0, -400, 0)
 if has("ru") then mod("L10n").ru = true end
 if has("phone") then env.view = Vector2.new(844, 390) end
-Hud.init() Windows.init() PairView.init() Camp.build() mod("DuelHud").init()
+Hud.init() Windows.init() PairView.init() Camp.build() Camp.far(false) mod("DuelHud").init()
 local pets, t = team(if has("big") then { "candy_baku:normal:200", "crystal_dragon:normal:200", "storm_wolf:normal:200" } else { "storm_wolf:normal:200", "snow_markhor:normal:120" })
 local Zones = require(game.ReplicatedStorage.Shared.Zones)
 State.set(state({ speed = math.max(9000, 2 * Zones.list[zone].need), pets = pets, team = t, runs = 9, sled = sled, sleds = { sled_start = true, [sled] = true }, best = 90000, settings = SEEN }))
@@ -166,7 +166,7 @@ local function guest()
 		seen.fell = seen.fell or clock
 		if clock - seen.fell > 2.4 and not seen.bo then seen.bo = clock task.wait(2.2) RunView.revive() end -- каюр позвал Бо
 	end
-	if seen.egg_out and not seen.press and what ~= "miss" and clock - seen.egg_out > 1.2 then seen.press = clock PairView.throw(true) end
+	if seen.egg_out and not seen.press and what ~= "miss" and clock - seen.egg_out > 1.2 then seen.press = clock PairView.throw() end
 	if seen.egg_hatch and not seen.pet and clock - seen.egg_hatch > 0.2 then seen.pet = clock on["Pair.Pet"]({ s = ({ "snow_markhor", "moss_shoebill", "crystal_nautilus", "sand_moloch", "candy_hippocampus", "lava_babirusa", "shroom_armadillo", "moon_moth" })[zone], m = "normal", new = true }) end
 end
 cut("go")

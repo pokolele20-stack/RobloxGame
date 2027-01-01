@@ -72,7 +72,8 @@ local cam = WS.CurrentCamera
 local KIND = "storm_wolf" -- слово в имени сцены: часть имени вида (_phoenix, _shoebill) или короткое из списка
 for word, kind in { dome = "prism_ceratops", fire = "inferno_dragon", hoop = "hoop_cobra", mammoth = "frost_mammoth", hare = "frost_jerboa" } do if string.find(arg, "_" .. word) then KIND = kind end end
 for kind in require(Shared.Mounts).KIND do for _, word in string.split(kind, "_") do if string.find(arg .. "_", "_" .. word .. "_", 1, true) then KIND = kind end end end
-local SEA: { [string]: { any } } = { kraken = { "candy_kraken", 1.5, 2.2 }, nautilus = { "crystal_nautilus", 1.3, 1.2 }, narwhal = { "frost_narwhal", 1.3, 0.5 }, hippocampus = { "candy_hippocampus", 1.3, 1 }, glaucus = { "candy_glaucus", 1.2, 0 }, angler = { "toxic_angler", 1.3, 1 }, hydra = { "toxic_hydra", 1.6, 2 }, anomalocaris = { "star_anomalocaris", 1.3, 0.5 }, leviathan = { "astral_leviathan", 1.6, 1.5 } } -- вид, во сколько раз дальше камера, насколько выше целит
+for kind in require(Shared.Mounts).KIND do if string.find(arg, kind, 1, true) then KIND = kind end end -- имя целиком важнее одного слова: crystal есть у трёх зверей
+local SEA: { [string]: { any } } = { kraken = { "candy_kraken", 1.5, 2.2 }, nautilus = { "crystal_nautilus", 1.3, 1.2 }, narwhal = { "frost_narwhal", 1.3, 0.5 }, hippocampus = { "candy_hippocampus", 1.3, 1 }, glaucus = { "candy_glaucus", 1.2, 0 }, angler = { "toxic_angler", 1.3, 1 }, hydra = { "toxic_hydra", 1.6, 2 }, anomalocaris = { "star_anomalocaris", 1.3, 0.5 }, leviathan = { "astral_leviathan", 1.6, 1.5 }, moth = { "moon_moth", 1.4, 1 } } -- вид, во сколько раз дальше камера, насколько выше целит
 local sea = nil
 for word, v in SEA do if string.find(arg, "_" .. word) then sea = v end end
 local guest = string.find(arg, "_guest") ~= nil
@@ -99,7 +100,7 @@ local VIEW = { wide = { V3(-20, 9, -20), V3(0, 7, -2), 42 }, long = { V3(-30, 8,
 local see, eye, turn, last = nil, nil, nil, nil
 local big = if sea then sea[2] elseif string.find(arg, "_mammoth") then 1.6 elseif string.find(arg, "_hare") then 1.6 elseif string.find(arg, "_hoop") then 1.5 else 1
 local rise = if sea then sea[3] else 0 -- высоким камера целит выше
-if sea and what == "jump" then big *= if big > 1.4 then 1.1 else 1.3 rise += 2.6 elseif what == "run" and string.find(arg, "_hydra") then big = 1.25 end -- прыжок целиком в кадре
+if sea and what == "jump" then big *= if string.find(arg, "_glaucus") then 1.85 elseif big > 1.4 then 1.1 else 1.3 rise += 2.6 elseif what == "run" and string.find(arg, "_hydra") then big = 1.25 end -- прыжок целиком в кадре
 local view0 = nil -- камера игрока до правок Mount.eye
 local function lens(dt)
 	local one = Mount.all[me]
@@ -169,7 +170,7 @@ _G.Mark = function(f)
 	local function put(p) return { r3(p.X * 10) / 10, math.floor(p.Y * 1000) / 1000, math.floor(p.Z * 1000) / 1000 } end
 	for _, l in b.legs do
 		local edge = if l.roll >= 0 then -l.tip else l.heel
-		local tip = b.rig.nodes[l.b[3] or l.b[2]].world * (if l.b[3] then V3(0, -l.a.Y, edge) else l.v2 - V3(0, l.a.Y, 0)) -- по настоящей кости, а не по расчёту
+		local tip = b.rig.nodes[l.b[3] or l.b[2]].world * (if l.palm then l.palm:Inverse() else CFrame.identity) * (if l.b[3] then V3(0, -l.a.Y, edge) else l.v2 - V3(0, l.a.Y, 0)) -- по настоящей кости, а не по расчёту
 		list[l.name] = { if l.tear then "off" else l.mode, 0, 0, 0, math.floor(l.roll * 100) / 100, math.floor(tip.X * 1000) / 1000, math.floor(tip.Y * 1000) / 1000, math.floor(tip.Z * 1000) / 1000 }
 	end
 	for _, l in b.armList or {} do -- щупальца: сустав, которым стоит на снегу

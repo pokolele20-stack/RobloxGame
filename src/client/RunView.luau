@@ -1235,7 +1235,7 @@ local function camera(dt: number, s: Sim.State)
 	look.y += 4.5 * bend
 	wantFov += 5 * bend
 	if PairView.tail then
-		wantFov = Trip.view(dt, s, phase == "ride" and not Hills.over(s.d - 40, s.d + 60), pos, look, wantFov)
+		wantFov = Trip.view(dt, s, phase == "ride" and not Hills.over(s.d - 40, s.d + 60), pos, look, wantFov, if staged > 0 then muzzle else nil)
 	else
 		wantFov = Trip.lift(dt, s, pos, look, wantFov)
 	end

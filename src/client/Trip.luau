@@ -36,6 +36,9 @@ local now: Scene? = nil
 local lens: { { part: BasePart, x: number, y: number, r: number, turn: CFrame } } = {} -- снег на стекле третьего
 local wet = 9
 local aside, watch, swing, seen = 1, { x = 0, v = 0 }, { x = 0, v = 0 }, false -- камера третьего: с какого бока, насколько перешла
+local calm = 0 -- после прыжка друга хранитель отлетает: камера не разворачивается к нему сразу
+local held = { d = 0, x = 0, y = 0 } -- где была морда в прошлый миг
+local leap, face = { x = 0, v = 0 }, false -- друг прыгнул на хранителя: камера третьего спереди (face) или осталась за санями
 
 function Trip.can(): boolean
 	local rig = Guard.rig
@@ -250,8 +253,13 @@ function Trip.begin(w: Snare.Snare, mine: boolean)
 	Sound.voice(rig.id, "effort", nil, 1.1)
 end
 -- Камера третьего, пока хранитель рядом: спереди сбоку и ниже, видно ватрушку, сани и лапы хранителя. В подсечке уходит туда, куда вылетит ватрушка: верёвка и пойманная лапа к ней ближе всего.
-function Trip.view(dt: number, s: Sim.State, ride: boolean, pos: any, look: any, fov: number): number
-	seen = ride and s.y < 20 and (now ~= nil or Guard.rig ~= nil and Guard.lead < (if seen then 70 else 58))
+-- muzzle: морда хранителя, пока на нём друг.
+function Trip.view(dt: number, s: Sim.State, ride: boolean, pos: any, look: any, fov: number, muzzle: Vector3?): number
+	calm = if muzzle then 2.5 else calm - dt
+	if not muzzle then
+		face = watch.x > 0.5
+	end
+	seen = ride and s.y < 20 and (if muzzle then face else now ~= nil or Guard.rig ~= nil and (seen or calm <= 0) and Guard.lead < (if seen then 70 else 58))
 	if seen and watch.x < 0.05 then
 		aside = Guard.side
 	end
@@ -268,12 +276,29 @@ function Trip.view(dt: number, s: Sim.State, ride: boolean, pos: any, look: any,
 	look.d += (-20 + 2 * q - look.d) * k
 	look.x += (0.7 * s.x - 2 * aside - look.x) * k
 	look.y += (6 + q - look.y) * k
+	-- Переезжает вперёд и назад дугой сбоку: над санями объектив упирался бы в снег.
+	local arc = 4 * k * (1 - k)
+	pos.x += (clamp(s.x + 30 * aside, -31, 31) - pos.x) * arc
+	look.x += (s.x - look.x) * arc
 	-- Поднял голову из снега: объектив подъезжает к его морде, ватрушка остаётся сбоку.
 	local n = now
+	-- Друг на хранителе: камера над упряжкой, смотрит назад. В кадре ватрушка, сани и морда с другом, упряжка остаётся под объективом.
+	local j = Skid.chase(leap, if muzzle then 1 else 0, 6, dt)
+	if muzzle then
+		held = { d = Path.near(muzzle) - s.d, x = muzzle.X, y = muzzle.Y }
+	end
+	if j > 0.002 then
+		pos.d += (24 - pos.d) * j
+		pos.x += (s.x - pos.x) * j
+		pos.y += (27 - pos.y) * j
+		look.d += (0.3 * held.d - 5 - look.d) * j
+		look.x += (0.38 * held.x + 0.62 * s.x - look.x) * j
+		look.y += (0.2 * held.y - look.y) * j
+	end
 	local mad = if n and n.s.hit then gate(n.s.t - HIT, FACE + 0.15, 1.2, 0.45, 0.35) * k else 0
 	look.x += 0.3 * (Guard.x - look.x) * mad
 	look.d -= 12 * mad
-	return fov + (71 - 14 * mad - fov) * k
+	return fov + (71 - 14 * mad + 6 * j - fov) * k
 end
 -- Камера каюра: хранитель прыгает там, где она висит. Она поднимается вперёд, над сани, и дорога открыта всё время.
 function Trip.lift(dt: number, s: Sim.State, pos: any, look: any, fov: number): number
@@ -293,7 +318,7 @@ end
 -- Каждый кадр после камеры: снег на его морде и на стекле.
 function Trip.tick(dt: number)
 	local n = now
-	if n and (Guard.act ~= n.own or Guard.rig ~= n.rig) then
+	if n and (Guard.act ~= n.own or Guard.rig ~= n.rig or Guard.halt) then
 		up() -- началась другая сцена
 		n = nil
 	end

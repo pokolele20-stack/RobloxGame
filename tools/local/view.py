@@ -48,12 +48,14 @@ def main(src,view,sel,out,cols=6,w=330,zoom=1.0,mark=None):
                 P,c=KIT[sh]; R,t=cf(a); polys.append(((P*np.array(size))@R.T+t).reshape(-1,3,3)); cols_.append(c)
             elif max(size)<30: box(a,size,tuple(255*np.array(col)),sh)
         T=np.concatenate(polys); C=np.concatenate(cols_)
+        if view!='feet' and not os.environ.get('KEEPLOW'): # что под снегом, того не видно; KEEPLOW=1 показать
+            up=T[...,1].mean(1)>0; nr=int(up[:nr].sum()); T=T[up]; C=C[up]
         at=f.get('at') or S0.get('at') or f['man']['Head'][0]; S0['at']=at; R0,t0=cf(at); yaw=np.arctan2(-R0[0,2]*-1,R0[2,2]); Y=np.array([[np.cos(yaw),0,np.sin(yaw)],[0,1,0],[-np.sin(yaw),0,np.cos(yaw)]])
         H=16/zoom
         if view in('film','phone'):
             Rc,tc=cf(f['cam']); fov=70; asp=844/390 if view=='phone' else 16/9
         else:
-            d={'side':(1,0.12,0),'left':(-1,0.12,0),'front':(0,.1,-1),'back':(0,.1,1),'top':(0,1,.01),'34':(-1,.5,-1),'43':(1,.5,1),'34b':(-1,.45,1),'feet':(-.8,.22,-1)}[view]; d=np.array(d,float); d/=np.linalg.norm(d)
+            d={'side':(1,0.12,0),'left':(-1,0.12,0),'front':(0,.1,-1),'back':(0,.1,1),'top':(0,1,.01),'34':(-1,.5,-1),'43':(1,.5,1),'34b':(-1,.45,1),'34r':(1,.45,1),'feet':(-.8,.22,-1)}[view]; d=np.array(d,float); d/=np.linalg.norm(d)
             t1=np.array([t0[0],float(__import__('os').environ.get('FOLLOW',0))*max(0,f['man']['Head'][0][1]-9),t0[2]])
             if view=='feet': # сход: игрок в середине кадра, его ступни и снег под ними видны целиком
                 tor=f['man'].get('UpperTorso') or f['man']['Torso']; t1=(t1+np.array([tor[0][0],0,tor[0][2]]))/2-np.array([0,H*.05,0])

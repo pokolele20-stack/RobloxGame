@@ -1,5 +1,6 @@
 -- Хранитель догнал и останавливает сани: SCENE=halt strip.sh halt_<мир>_<сани>_v<скорость>[_x-18|_x18][_two][_far<секунд>]. Кадры от поимки, камерой игры; вид сбоку и числа из той же записи (haltnum.py).
 -- two: сани на двоих, смотрит каюр. Глазами друга: SCENE=pair strip.sh catch_1_start. _tall, _low, _old: тело. _f24, _f60: шагов в секунду. _hill: сразу за горкой.
+-- event: ивент йети, хранитель крупнее.
 -- wheel: поимка сразу за каруселью. bo, dive: через 2,4 с после поимки приходит Бо или прыгает друг.
 local arg = string.split("--ARG", "_")
 local has = function(x) return table.find(arg, x) ~= nil end
@@ -75,6 +76,7 @@ end end
 Controls.read = function() return { steer = 0, jump = false, nitro = false } end
 local n = 0
 local function step(rec) clock += 1 / FPS local ok, why = xpcall(frame, function(e) return tostring(e) .. "\n" .. debug.traceback() end, 1 / FPS, false) if not ok then error(why, 0) end mod("SnowMan").update(1 / FPS) if rec then snap() end n += 1 if n % 12 == 0 then task.wait() end end
+if has("event") then WS:SetAttribute("YetiEvent", WS:GetServerTimeNow() + 9999) end -- йети проснулся: хранители на четверть больше
 mine.Head.Transparency = 0
 RunView.begin(false, num("seed") or 5, State.data.stats, nil, nil, zone, nil, nil, nil, if has("two") then { drive = true, id = 22, name = "Olaf", team = me.attrs.Team, sled = sled } else nil)
 mine.Head.Transparency = 1
@@ -83,7 +85,7 @@ local v, x = num("v") or 100, num("x") or 0
 local goal = num("d") or (Zones.list[zone].start + 560)
 if has("hill") then
 	local Hills = require(Shared.Hills)
-	for _, h in Hills.list do if h.foot > Zones.list[zone].start + 200 then goal = h.foot + 32 break end end
+	for _, h in Hills.list do if h.foot > Zones.list[zone].start + 200 then goal = h.foot + (num("foot") or 32) break end end
 end
 if has("wheel") then -- карусель прямо перед поимкой: её снесёт хранитель
 	local Track, Sim, found = require(Shared.Track), require(Shared.Sim), nil

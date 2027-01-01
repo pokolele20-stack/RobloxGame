@@ -4062,6 +4062,8 @@ local function yard()
 			root.CFrame = Plots.yard(plot) * CFrame.new(x + 6, 3, z)
 			if not YardC.busy() then WS.CurrentCamera.CFrame = CFrame.lookAt((Plots.yard(plot) * CFrame.new(x + 16, 9, z + 6)).Position, (Plots.yard(plot) * CFrame.new(x, 3, z)).Position) end
 			local o = C.gui:FindFirstChild("YardAsk") and C.gui.YardAsk:FindFirstChild("PetHim", true)
+			local small = o and C.gui.YardAsk:FindFirstChild("pet", true) -- верхом можно на любом: большая зовёт в седло, гладит маленькая
+			if small and small.Visible then o = small end
 			for _, b in if o then { o, table.unpack(o:GetDescendants()) } else {} do
 				if C.made[b] and C.gui.YardAsk:FindFirstChildWhichIsA("Frame").Visible then
 					since = since or os.clock()
@@ -4552,7 +4554,8 @@ local function mount_()
 	tap("верхом из окна", win(L.t("mount_on")), function() return on() and C.mod("Hud").window == nil end, 4)
 	check("верхом из окна: прибежал из сугроба", till(function() local one = Mount.all[player] return one ~= nil and one.hits.dig == true end, 2))
 	ride("верхом из окна")
-	local other = pet("ember_tarsier")
+	local other, file = pet("void_tarasque"), Marks.KIND.void_tarasque -- закрыт только на время этой проверки
+	for _, load in { server.require, C.require } do load(RS.Shared.Mounts).KIND.void_tarasque = nil end
 	sync()
 	open("pets")
 	pick(function(id) return id == other end)
@@ -4562,6 +4565,7 @@ local function mount_()
 	tap("верхом из окна: слезть", till(small, 6), function() return not on() end, 4)
 	check("верхом из окна: на земле", till(function() return Mount.all[player] == nil end, 5), phase())
 	data.Pets[other] = nil
+	for _, load in { server.require, C.require } do load(RS.Shared.Mounts).KIND.void_tarasque = file end
 	sync()
 	-- Озеро: сперва слезает.
 	local function mounted(name)
@@ -4576,13 +4580,28 @@ local function mount_()
 	net("Lake.Hand")
 	check("озеро верхом: слез", till(function() return not on() end, 3))
 	till(function() return Mount.all[player] == nil end, 5)
-	-- Стройка: зверь пропадает сразу.
+	-- Стройка: зверь стоит под игроком и ждёт (замечание 01.01.2027).
 	mounted("стройка верхом")
+	local spot = root.Position
 	C.mod("Build").open()
-	check("стройка верхом: без зверя", till(function() return Mount.all[player] == nil and not on() end, 3), phase())
-	check("стройка верхом: управление вернулось", hum.CameraOffset.Magnitude < 0.1)
+	Mount.input = function() return yard.LookVector end
+	task.wait(2)
+	check("стройка верхом: зверь под игроком", on() and phase() == "ride", phase())
+	check("стройка верхом: стоит на месте", ((root.Position - spot) * Vector3.new(1, 0, 1)).Magnitude < 1, (root.Position - spot).Magnitude)
+	check("стройка верхом: «Слезть» не мешает", small() == nil)
+	Mount.input = function() return Vector3.zero end
 	C.mod("Build").close()
 	till(function() return C.mod("Hud").free() end, 4)
+	check("стройка верхом: закрыл, сидит дальше", on() and phase() == "ride", phase())
+	check("стройка верхом: «Слезть» вернулась", till(small, 6) ~= nil)
+	-- В окне у своего зверя «Слезть»: слез, и второй не прибегает.
+	open("pets")
+	pick(function(id) return id == uid end)
+	check("верхом из окна: у своего «Слезть»", win(L.t("mount_on")) == nil)
+	tap("верхом из окна: слез", win(L.t("mount_off")), function() return not on() end, 5)
+	C.mod("Windows").close()
+	local again = till(function() return on() end, 5)
+	check("верхом из окна: второй не прибежал", not again and Mount.all[player] == nil)
 	-- Зверя продали под седлом.
 	mounted("продан под седлом")
 	local kept = data.Pets[uid]

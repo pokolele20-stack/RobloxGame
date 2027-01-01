@@ -76,7 +76,7 @@ local FLING = V3(1.15, 1, 0.45) -- держаться не за что: втор
 local MAIN = 1.35 -- большая дуга, секунд
 
 type Key = { any } -- время, место
-type Me = { chase: { t: number, at: Vector3, v: Vector3 }?,
+type Me = {
 	-- mode: wait ждёт, roll катится, grab подхватил, hold везёт, air летит, catch поймал, lost упустил, tail друг уже сидит, а хранитель ещё занят, fell хранитель прыгнул на сани, друг выронил яйцо, hatch вылупляется, over всё.
 	spec: Rules.Spec, drive: boolean, shell: Shell.Shell?, mode: string, t: number, k: number, clock: number, side: number, half: number, rise: number, pal: { number }, own: number, -- k: ход времени, half: половина ширины саней, rise: высота сиденья
 	at: Vector3, turn: CFrame, press: number, from: Vector3, spun: CFrame, seat: CFrame?, was: CFrame?, deck: CFrame?, gone: number?, cling: boolean?, rel: Vector3?, relV: Vector3?, c: any, body: { number }, vel: { number }, wide: number, did: { [string]: boolean },
@@ -319,8 +319,8 @@ function M.watch(): boolean
 	if not m or m.mode ~= "lost" and m.mode ~= "tail" or m.t < 0.1 then
 		return false
 	end
-	local at, _, t, _, long = Fate.focus()
-	return if at then t < long else m.shell ~= nil and m.t < 4
+	local left = Fate.left()
+	return if left then left > 0 else m.shell ~= nil and m.t < 4
 end
 -- Поймали с яйцом в руках: до рывка он ещё держит его, и ведёт его по-прежнему эта сцена.
 -- Лицо друга в этот миг (Face) и куда он смотрит: вбок и вверх.
@@ -2224,7 +2224,8 @@ function M.step(dt: number, s: any, party: any, free: boolean)
 				return
 			end
 			Shell.put(sh, CFrame.new(m.at) * m.turn, m.free.press)
-		elseif Fate.step(dt) then
+		elseif Guard.halt or Fate.step(dt) then -- поймал посреди сцены с яйцом: позу ведёт поимка
+			Fate.clear()
 			Shell.destroy(sh)
 			m.shell = nil
 			return
@@ -2261,7 +2262,8 @@ local function shot(m: Me, egg: Vector3, home: CFrame): (Vector3?, Vector3, numb
 	local crest = m.crest
 	-- На широких и высоких санях друг висит дальше и ниже: камера у снега отходит на столько же, иначе яйцо за краем кадра.
 	local hang = if m.berth then m.berth.grab[4] else Vector3.zero
-	local eye0, look0 = V3(cs * (12 - hang.X), -1.2, 1.2), V3(cs * (2.6 - hang.X), -2.1 + 0.6 * hang.Y, -0.4)
+	local eye0, look0 = V3(cs * (10.6 - hang.X), -0.4, 5.4), V3(cs * (1.9 - hang.X), -1.8 + 0.6 * hang.Y, -1.4)
+	local eye1, look1 = V3(cs * 5.6, 3.1, 6.2), V3(-cs * 1.2, 1.3, -1.5)
 	if m.mode == "roll" and m.t > 0.25 then
 		local r = Rules.ROLL - m.t
 		-- Сперва вдоль борта, по которому прикатится яйцо: друг у края тычет в него рукой, упряжка не заслоняет. К хвату уходит вбок и вниз, к самому снегу: видны и рука, и яйцо, и полозья.
@@ -2270,61 +2272,29 @@ local function shot(m: Me, egg: Vector3, home: CFrame): (Vector3?, Vector3, numb
 		local ahead = (egg + V3(-cs * 0.17 * (egg - far).Magnitude, 0.6, 0)):Lerp(V3(cs * 1.5, 1.2, -4), 1 - ease((m.t - 0.45) / 0.9)) -- сперва друг, потом яйцо
 		k *= m.low -- каюр увёл сани: снизу смотреть не на что, друг стоит
 		return far:Lerp(eye0, k), ahead:Lerp(look0, k), 50 + 2 * k
-	elseif m.mode == "grab" and m.t < 1.8 then
-		local k = ease((m.t - 0.36) / 0.8)
-		return eye0:Lerp(V3(cs * 7.4, 3.1, 1.5), k), look0:Lerp(V3(-cs * 0.8, 1.1, -0.8), k), 52 + 7 * k
-	elseif m.mode == "grab" or m.mode == "hold" and m.t < 1.9 or m.mode == "catch" and m.t > WAYS[m.how].long - 0.35 then
-		-- Обратный взгляд с носа саней: друг с яйцом спереди, за ним во весь рост хранитель, которому оно не досталось. В эти две секунды яйцо не выскальзывает.
-		local eye = V3(cs * (5.2 + 0.5 * crest), 2.9 + crest, -10)
-		local at, tall = Fate.watch()
-		if not at then
-			return eye, V3(-cs * 1.4, 4.6, 14), 56
-		end
-		-- Хранитель занимает три четверти высоты, взгляд сдвинут к другу: он в углу спереди, через его плечо и смотрим.
-		local to = home:PointToObjectSpace(at)
-		local far = (to - eye).Magnitude
-		local look = (to - eye).Unit * 20 + V3(-cs * 4.2, 0.3 - 0.35 * crest, 0)
-		-- Сверху хранитель целиком, снизу друг хотя бы по пояс: из-за высокой спинки взгляд шёл бы над ним.
-		local mid, open = math.atan(look.Y / V2(look.X, look.Z).Magnitude), math.atan(tall / (0.68 - 0.03 * crest) / 2 / far)
-		local top = mid + open
-		local low = min(mid - open, math.atan((0.5 - 0.45 * crest - eye.Y) / V2(eye.X, eye.Z).Magnitude))
-		return eye, eye + V3(look.X, V2(look.X, look.Z).Magnitude * math.tan((top + low) / 2), look.Z), clamp(math.deg(top - low), 34, 64)
+	elseif m.mode == "grab" then
+		local k = ease((m.t - 0.36) / 1.1)
+		return eye0:Lerp(eye1, k), look0:Lerp(look1, k), 52 + 8 * k
 	elseif m.mode == "hold" then
 		-- Лицо друга, яйцо, за ними каюр, упряжка и дорога: друг заранее видит, где сани дёрнет.
-		return V3(cs * 5.6, 3.1, 6.2), V3(-cs * 1.2, 1.3, -1.5), 60
+		return eye1, look1, 60
 	elseif m.mode == "air" or m.mode == "catch" then
-		local u = if m.mode == "catch" then 1 else m.arc
+		-- С той же стороны, что и в руках: камера только отходит, чтобы яйцо влезло, и подходит к хвату. Разворот назад на каждом толчке укачивал.
 		local p = spotOf(m, -m.way)
 		local spot = V3(-p.X, p.Y, -p.Z) -- от друга к дороге
-		local k = if m.mode == "catch" then 1 else ease((u - 0.62) / 0.36)
-		-- Смотрит от носа саней назад: друг задрал голову, над ним яйцо, за ним тянется хранитель. К хвату подходит ближе.
-		local eye = if m.how == 4 then V3(m.way * 7.5, 2, -7) elseif m.how == 3 then V3(cs * 8, 1.6, -5) else V3(cs * 6, 1.6, -8)
-		eye = V3(eye.X + math.sign(eye.X) * crest, eye.Y + 0.5 * crest, eye.Z)
-		local far = V3(cs * (7 + 2.2 * crest), 1.6 + 0.8 * crest, -12.5 + 2.2 * crest)
+		local k = if m.mode == "air" then ease((m.arc - 0.62) / 0.36) else 1
+		local over = if m.how == 4 and m.way ~= cs then 1 else 0 -- свесился за дальний борт: смотрим почти прямо сзади, иначе спинка его закроет
+		local far = V3(cs * (6.4 - 4 * over + crest), 2.4 + 0.8 * crest + 0.8 * over, 10.2)
+		local near = V3(cs * (5.8 - 4 * over + crest), 2 + 0.5 * crest + 0.8 * over, 7.6)
 		local wide = V2(far.X, far.Z).Magnitude
-		local high = math.atan(((if u < 0.5 then (3 + p.Y) / 2 + G * MAIN * MAIN / 8 else max(egg.Y, 3)) + 1.8 - far.Y) / min(wide, V2(egg.X - far.X, egg.Z - far.Z).Magnitude))
+		local high = math.atan(((if m.mode == "air" and m.arc < 0.5 then (3 + p.Y) / 2 + G * MAIN * MAIN / 8 else max(egg.Y, 3)) + 1.8 - far.Y) / wide)
 		local low = math.atan((-2.2 - far.Y) / wide)
 		local open = clamp(math.deg(high - low) + 5, 48, 78)
-		-- Взгляд между другом и хранителем.
-		if m.mode == "catch" then -- обходит сбоку: видно, как гнутся ноги
-			eye = eye:Lerp(if m.how == 4 then V3(m.way * 10.5, 0.4, -1.5) elseif m.how == 3 then V3(cs * 8.6, 1.2, 2) else V3(cs * 9, 1.2, -0.5), ease(m.t / 0.45))
-		end
-		return far:Lerp(eye, k), V3(egg.X * 0.4 + cs * 1.6, far.Y + wide * math.tan((high + low) / 2), 1):Lerp(spot * 0.5 + V3(cs * 0.6, 0.6, 0), k), open + (56 - open) * k
-	elseif M.watch() then
-		-- Сперва друг и яйцо, которое от него отскочило, потом камера летит с яйцом перед хранителем, у него останавливается: видно и морду, и что он с яйцом делает.
-		local at, tall, _, from = Fate.focus()
-		if at then
-			local eye, to = home:PointToObjectSpace(from), home:PointToObjectSpace(at)
-			return eye, to, clamp(2 * math.deg(math.atan(tall / 2 / (to - eye).Magnitude)), 20, 62)
-		end
-		local k = ease((m.t - 0.06) / 0.5)
-		-- Пружина камеры отстаёт от бегущего яйца на своё время, поэтому цель берётся с опережением: яйцо всё время в шести studs, крупно.
-		local was = m.chase
-		local gone = if was then m.clock - was.t else 0
-		local v = if was and gone > 0 then was.v:Lerp((egg - was.at) / gone, 1 - math.exp(-gone * 14)) elseif was then was.v else Vector3.zero
-		m.chase = { t = m.clock, at = egg, v = v }
-		local run = V3(egg.X * 0.85 + cs * 2.6 + v.X * 0.15, max(egg.Y + 1.8 + v.Y * 0.08, 2.4 - m.rise), egg.Z - 7 + v.Z * 0.15)
-		return V3(cs * 5.6, 3.6, -6.5):Lerp(run, k), V3(0, 1, 5):Lerp(egg + V3(v.X * 0.13, 0.7 + v.Y * 0.13, v.Z * 0.13), ease(m.t / 0.25)), 60 - 6 * k
+		local eye, look = far:Lerp(near, k), V3(egg.X * 0.4, far.Y + wide * math.tan((high + low) / 2), 0):Lerp(spot * 0.5 + V3(0, 0.6, 0), k)
+		-- Поймал: к концу движения камера уже стоит там, где ждёт следующего толчка.
+		local back = if m.mode == "catch" then ease((m.t - 0.5) / 0.6) else 0
+		return eye:Lerp(eye1, back), look:Lerp(look1, back), (open + (56 - open) * k) * (1 - back) + 60 * back
+	-- Не поймал: камера возвращается за плечо друга, и ответ хранителя виден оттуда, откуда друг кидает снежки.
 	elseif m.mode == "hatch" and m.t > 0.1 and m.t < Rules.FILM - 0.5 then
 		local eye, look, open = Born.shot(if m.kind == "heavy" and m.spec.zone == 1 then "snow" else m.kind, m.t, m.pop, cs)
 		return eye + V3(0.25 * cs * crest, 0.35 * crest, 0), look, open
@@ -2360,7 +2330,7 @@ function M.view(dt: number, s: any, party: any, at: CFrame, fov: number): (CFram
 		end
 		local want = V3(m.eye.X + (round_ - m.eye.X + pi) % (2 * pi) - pi, V2(eye.X, eye.Z).Magnitude, eye.Y)
 		-- Трогается и останавливается плавно, как оператор.
-		local w = if m.mode == "air" then 8.5 elseif (m.mode == "lost" or m.mode == "tail") and not Fate.busy() then 13 elseif m.mode == "grab" and m.t > 1.8 or m.mode == "hold" then 4.6 else 6.5
+		local w = if m.mode == "air" then 8.5 elseif m.mode == "hold" then 4.6 else 6.5
 		local n = max(1, math.ceil(dt * 120))
 		local h = dt / n
 		for _ = 1, n do
@@ -2372,7 +2342,7 @@ function M.view(dt: number, s: any, party: any, at: CFrame, fov: number): (CFram
 			m.fov += m.fovV * h
 		end
 	end
-	m.cam = clamp(m.cam + (if eye then dt / 0.9 else -dt / 0.8), 0, 1)
+	m.cam = clamp(m.cam + (if eye then dt / 1.4 else -dt / 1.5), 0, 1)
 	if m.cam <= 0 then
 		return at, fov
 	end
@@ -2384,8 +2354,8 @@ function M.view(dt: number, s: any, party: any, at: CFrame, fov: number): (CFram
 	local wa, wb = math.atan2(a.X, a.Z), math.atan2(b.X, b.Z)
 	local arc = (wb - wa + pi) % (2 * pi) - pi
 	if abs(arc) > 2 then
-		-- Почти полкруга: всегда с той стороны, где яйцо.
-		local mid = m.side * pi / 2
+		-- Почти полкруга: всегда с той стороны, где яйцо. Упущенное летит назад вдоль борта way: камера обходит другим, иначе оно влетает в объектив.
+		local mid = (if m.mode == "lost" or m.mode == "tail" then -m.way else m.side) * pi / 2
 		arc = (mid - wa + pi) % (2 * pi) - pi + (wb - mid + pi) % (2 * pi) - pi
 	end
 	local turn = wa + arc * w

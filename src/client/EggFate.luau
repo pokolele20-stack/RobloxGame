@@ -231,13 +231,12 @@ end
 
 -- Кадр сцены по секундам: где камера в осях хранителя (вбок к той стороне, где яйцо, вверх, к саням), сколько studs в высоту помещается и что в середине.
 -- Всё в долях роста, 1 это 30 studs. mid: 0 морда, 1 яйцо или то, что от него осталось. Лицо одно в кадре не дольше 0,7 с.
-type Kind = { time: number, near: number, big: number?, shots: { { any } }, pose: (Now, any, any) -> (), step: (Now, number) -> () }
+type Kind = { time: number, near: number, big: number?, pose: (Now, any, any) -> (), step: (Now, number) -> () }
 local KIND: { [string]: Kind } = {}
 
 -- Йети: подхватил лапой, оглядел, обжёгся, перекинул из лапы в лапу и укачивает на животе, как младенца. Яйцо торчит из шерсти до конца.
 KIND.yeti_king = {
 	time = 3.3, near = 17,
-	shots = { { 0, V3(9, 10, -52), 27, 0.6 }, { 0.6, V3(9, 17, -50), 25, 0.6 }, { 1.2, V3(6, 18, -50), 27, 0.6 }, { 2.1, V3(5, 18, -48), 24, 0.65 }, { 3.2, V3(4, 17, -51), 27, 0.55 } },
 	pose = function(f: Now, o: any, foot: any)
 		local t, d = f.t, f.dir
 		local low = gate(t, 0, 0.4, 0.25, 0.3)
@@ -330,7 +329,6 @@ KIND.yeti_king = {
 -- Леший: кладёт в крону, как в гнездо. Едет дальше с яйцом на голове.
 KIND.forest_leshy = {
 	time = 4.6, near = 17,
-	shots = { { 0, V3(9, 13, -50), 27, 0.6 }, { 0.75, V3(9, 22, -48), 26, 0.6 }, { 1.4, V3(7, 30, -46), 24, 0.7 }, { 3, V3(6, 30, -48), 27, 0.6 } },
 	pose = function(f: Now, o: any, foot: any)
 		local t = f.t
 		local low = gate(t, 0, 0.4, 0.25, 0.3)
@@ -362,7 +360,6 @@ KIND.forest_leshy = {
 -- Диметродон: проглотил целиком и обжёгся. Часто дышит паром.
 KIND.crystal_dimetrodon = {
 	time = 2.4, near = 15,
-	shots = { { 0, V3(20, 13, -52), 24, 0.6 }, { 0.5, V3(26, 15, -46), 25, 0.4 }, { 1.2, V3(30, 15, -40), 30, 0.55 }, { 2.3, V3(26, 14, -46), 34, 0.4 } },
 	pose = function(f: Now, o: any, foot: any)
 		local t = f.t
 		snap(o, t, 0.42, 1)
@@ -402,7 +399,6 @@ KIND.crystal_dimetrodon = {
 KIND.dune_ammit = {
 	big = 1.5,
 	time = 1.7, near = 15,
-	shots = { { 0, V3(14, 13, -50), 24, 0.6 }, { 0.5, V3(16, 16, -47), 22, 0.5 }, { 1, V3(15, 16, -49), 29, 0.3 }, { 2, V3(11, 15, -52), 36, 0.2 } },
 	pose = function(f: Now, o: any, foot: any)
 		local t = f.t
 		snap(o, t, 0.42, 1)
@@ -438,7 +434,6 @@ KIND.dune_ammit = {
 local BAT = 1.12
 KIND.candy_kraken = {
 	time = 2.6, near = 18,
-	shots = { { 0, V3(10, 11, -52), 30, 0.65 }, { 0.5, V3(9, 15, -54), 33, 0.55 }, { 1.1, V3(4, 12, -55), 34, 0.5 }, { 1.62, V3(-2, 9, -56), 50, 0.4 }, { 1.98, V3(-3, 9, -56), 50, 0.38 }, { 2.6, V3(1, 11, -54), 38, 0.04 } },
 	pose = function(f: Now, o: any, foot: any)
 		local t, d = f.t, f.dir
 		local wind, hit = gate(t, 0.62, BAT - 0.1, 0.3, 0.1), kick(t, BAT - 0.03, 3.2)
@@ -522,7 +517,6 @@ KIND.candy_kraken = {
 -- Дракон: подбросил носом, поймал и довольно пыхнул огнём.
 KIND.inferno_dragon = {
 	time = 2.9, near = 17,
-	shots = { { 0, V3(12, 24, -46), 25, 0.75 }, { 0.42, V3(13, 27, -42), 25, 0.75 }, { 1.05, V3(12, 28, -38), 17, 0.5 }, { 1.7, V3(11, 27, -39), 19, 0.45 }, { 2.9, V3(8, 25, -44), 27, 0.3 } },
 	pose = function(f: Now, o: any, foot: any)
 		local t = f.t
 		local dip = gate(t, 0, 0.3, 0.2, 0.1)
@@ -584,7 +578,6 @@ local PULL, YANK, BONK, FALL = 0.82, 1.5, 2.2, 2.62
 KIND.toxic_hydra = {
 	big = 1.3,
 	time = 3.4, near = 17,
-	shots = { { 0, V3(7, 13, -50), 24, 0.6 }, { 0.8, V3(3, 14, -46), 19, 0.65 }, { 1.45, V3(2, 14, -46), 20, 0.65 }, { 1.85, V3(3, 13, -48), 28, 0.5 }, { 2.25, V3(4, 10, -48), 25, 0.6 }, { 2.65, V3(5, 8, -46), 23, 0.75 }, { 3.4, V3(5, 9, -49), 30, 0.5 } },
 	pose = function(f: Now, o: any, foot: any)
 		local t, d = f.t, f.dir
 		local first, second = if d > 0 then "BR" else "BL", if d > 0 then "BL" else "BR"
@@ -699,7 +692,6 @@ KIND.toxic_hydra = {
 KIND.void_tarasque = {
 	big = 1.3,
 	time = 2.4, near = 13,
-	shots = { { 0, V3(12, 6, -50), 22, 0.9 }, { 0.42, V3(13, 6.5, -49), 28, 0.7 }, { 0.8, V3(14, 9, -50), 33, 0.45 }, { 1.4, V3(13, 10, -51), 34, 0.42 }, { 2.3, V3(9, 11, -54), 36, 0.4 } },
 	pose = function(f: Now, o: any, foot: any)
 		local t, d = f.t, f.dir
 		local up, down, shake = gate(t, 0, 0.32, 0.24, 0.08), kick(t, 0.42, 5), gate(t, 0.86, 2.1, 0.16, 0.3)
@@ -774,31 +766,10 @@ KIND.void_tarasque = {
 function Fate.busy(): boolean
 	return now ~= nil
 end
--- Кадр, пока он отвечает: куда смотреть, сколько studs в высоту, сколько секунд идёт сцена, откуда смотреть и сколько её смотрят.
-function Fate.focus(): (Vector3?, number, number, Vector3, number)
+-- Сколько секунд он ещё занят яйцом на виду у друга.
+function Fate.left(): number?
 	local f = now
-	if not f then
-		return nil, 0, 0, Vector3.zero, 0
-	end
-	local keys, t = f.way.shots, f.t
-	local i = 1
-	while i < #keys - 1 and t > keys[i + 1][1] do
-		i += 1
-	end
-	local a, b = keys[i], keys[i + 1]
-	local u = ease((t - a[1]) / (b[1] - a[1]))
-	local eye: Vector3, tall, mid = a[2]:Lerp(b[2], u), a[3] + (b[3] - a[3]) * u, a[4] + (b[4] - a[4]) * u
-	local K = f.K
-	local at = (Kit.nose(f.rig).Position - V3(0, 1.5 * K, 0)):Lerp(f.at, mid)
-	return at, tall * K, t, Path.frame(Guard.d, Guard.x) * V3(eye.X * f.dir * K, eye.Y * K, eye.Z * K), min(f.way.time, 3.4)
-end
--- Хранитель, который бежит следом: середина и рост. Для кадра, где он видит, что яйцо увели.
-function Fate.watch(): (Vector3?, number)
-	local rig = Guard.rig
-	if not rig or not rig.root then
-		return nil, 0
-	end
-	return rig.root.Position + V3(0, rig.height * 0.5, 0), rig.height
+	return if f then min(f.way.time, 3.4) - f.t else nil
 end
 -- За сколько до середины хранителя он начинает: за миг хвата яйцо как раз доезжает до него.
 function Fate.reach(rig: Rig.Rig): number

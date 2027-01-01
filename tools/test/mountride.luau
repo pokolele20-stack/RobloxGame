@@ -292,9 +292,11 @@ do
 	born() sit()
 	wall(V3(400, 30, 4), CF(0, 15, -40)) -- шире, чем успеет обежать
 	local deep, back, was, s = -9, 0, 0, nil
+	local x0 = r.Position.X -- зверь мог лечь сбоку от игрока: едет оттуда
 	stick = V3(0, 0, -1)
 	run(4, function(one) s = one.body.s deep = math.max(deep, look.nose * s - (38 - (AT.Z - one.root.Position.Z))) end)
 	check("морда в стену не входит", deep < 0.7, string.format("%.2f", deep))
+	check("  и вдоль неё не едет: игрок жмёт прямо", math.abs(r.Position.X - x0) < 3, string.format("%.1f", r.Position.X - x0))
 	-- крутой поворот вдоль стены и обратно
 	local jump, last = 0, r.Position
 	for _, way in { V3(1, 0, 0), V3(-1, 0, 0), V3(0.7, 0, -0.7), V3(-0.7, 0, -0.7), V3(0, 0, 1), V3(0, 0, -1) } do
@@ -303,6 +305,15 @@ do
 	end
 	check("крутой поворот у стены: корень не в стене и без скачка", back < 1.2 and jump < look.run * 1.25 / HZ + 0.15, string.format("%.2f, шаг %.2f", back, jump))
 	me.attrs.Mount = nil clean("  слез у стены")
+	-- Столб точно на пути и чуть сбоку: игрок жмёт только вперёд, зверь обходит его сам (выезд трицератопса из двора, 01.01.2027).
+	for _, off in { 0, 1.5, -2.5 } do
+		walls:ClearAllChildren() wall(V3(2, 30, 2), CF(off, 15, -45))
+		born() sit() stick = V3(0, 0, -1)
+		local took = nil
+		run(6, function() if not took and AT.Z - r.Position.Z > 60 + look.nose then took = true end end)
+		check(string.format("столб на %.1f обходит сам", off), took, string.format("проехал %.1f", AT.Z - r.Position.Z))
+		me.attrs.Mount = nil run(6)
+	end
 	walls:ClearAllChildren()
 	-- дом с углом: проход шире корня, уже зверя
 	born() sit() wall(V3(20, 20, 20), CF(-14, 10, -30)) wall(V3(20, 20, 20), CF(14, 10, -30))
@@ -428,7 +439,7 @@ do
 			if one.at.UpVector.Y > 0.9 and not l.front then note("пятка ниже таза, доля ноги", (hip.Y - foot.Y) / l.full, 0.02, false) end
 			if l.mode == "on" and (foot - l.ankle).Magnitude > 0.12 * b.s then far[l.name] = (far[l.name] or 0) + 1 else far[l.name] = 0 end
 			if b.base and b.near and one.at.UpVector.Y > 0.9 and not (b.o and b.o.dug) then -- подошва не под снегом; dug: зверь сам вылетает из снега
-				local m = (n3 or n2).world
+				local m = (n3 or n2).world * (if l.palm then l.palm:Inverse() else CFrame.identity) -- palm: кисть руки уложена на снег
 				local low = math.min((m * (if n3 then V3(0, -l.a.Y, -l.tip) else l.v2 - V3(0, l.a.Y, 0))).Y, (m * (if n3 then V3(0, -l.a.Y, l.heel) else l.v2 - V3(0, l.a.Y, 0))).Y)
 				note("подошва под снегом, studs", one.at.Y - b.info.up - low, 0.4 * b.s, true)
 				if mark ~= "" and one.at.Y - b.info.up - low > 0.4 * b.s then seen["@" .. mark .. " " .. l.name] = string.format("%s u%.2f q%.2f roll%.2f way%s t%.2f st %s", l.mode, l.u, l.q, l.roll, tostring(l.way ~= nil), one.t, b.state) end
@@ -449,7 +460,7 @@ do
 			local up = (if look.upright then one.at else one.at * b.body).Rotation:Inverse() * (knee - hip) -- на двух ногах корпус сам наклонён, поэтому от земли
 			local calm = l.v1
 			local high, free = math.deg(math.asin(math.clamp(math.min(up.Y, (knee - hip).Y) / up.Magnitude, -1, 1))), math.deg(math.asin(math.clamp(calm.Y / calm.Magnitude, -1, 1)))
-			note("бедро над горизонталью, градусы", high, math.max(if look.upright then 25 else 20, free + 20) + (if hip.Y - one.at.Y < 0.75 * l.h.Y or b.info.speed < 1 and not look.upright then 30 else 0), true) -- лёг: колено у рёбер
+			if not l.ball then note("бедро над горизонталью, градусы", high, math.max(if look.upright then 25 else 20, free + 20) + (if hip.Y - one.at.Y < 0.75 * l.h.Y or b.info.speed < 1 and not look.upright then 30 else 0), true) end -- лёг: колено у рёбер
 			if modes[l.name] == "on" and l.mode ~= "on" and not l.front and b.info.speed > 0.85 * look.run and (mark == "бег" or mark == "прыжок с бега") then
 				table.insert(backs, { mark, (CFrame.lookAlong(Vector3.zero, one.at.LookVector):Inverse() * (back[l.name] - hip)).Z / (l.full + l.tip) })
 			end
@@ -545,7 +556,8 @@ if KIND == "hoop_cobra" then
 		me.attrs.Mount = nil clean("  слез")
 	end
 	HZ = 30
-	for _, w in { 0.15, 0.5, 0.85 } do for _, out in { false, true } do -- прыжок и продажа посреди перехода, в обе стороны
+	-- Прыжок и продажа посреди перехода, в обе стороны. 14: верх колеса кобры 10 уровня (рост 11,7), у взрослой колесо выше на столько же, на сколько больше она сама.
+	for _, w in { 0.15, 0.5, 0.85 } do for _, out in { false, true } do
 		for _, act in { "прыгнул", "продан" } do
 			born() sit() stick = V3(0, 0, -1)
 			if out then run(1.5) stick = Vector3.zero end
@@ -557,7 +569,7 @@ if KIND == "hoop_cobra" then
 				local under, over = 9, 0
 				run(2, function(one) under = math.min(under, man(one) - ICE) over = math.max(over, man(one) - ICE - hop) end)
 				local one = Mount.all[me]
-				check(name, got ~= nil and one and one.phase == "ride" and one.body.own.w == (if out then 0 else 1) and under > 3 and over < 14, string.format("таз над снегом от %.1f, над змеёй до %.1f", under, over))
+				check(name, got ~= nil and one and one.phase == "ride" and one.body.own.w == (if out then 0 else 1) and under > 3 and over < 14 * math.max(1, look.height / 11.7), string.format("таз над снегом от %.1f, над змеёй до %.1f", under, over))
 				me.attrs.Mount = nil stick = Vector3.zero run(8)
 			else me.attrs.Mount = nil stick = Vector3.zero clean(name) end
 		end
@@ -740,11 +752,17 @@ do
 	check("  после схода целый", pale() == 0 and Mount.veil.now == 0, string.format("%.2f", pale()))
 	for _, how in { "запрет", "смерть", "отмена" } do
 		start()
-		local most = 0
-		for _ = 1, math.max(30, (hid or 0) + 15) do look3() most = math.max(most, pale()) end -- зверь теперь подходит боком и закрывает позже
+		-- Обрывается там, где зверь просветлел в этом заходе: сторону и миг он каждый раз выбирает сам, а может и не закрыть.
+		local most, held, when = 0, nil, 0
+		for n = 1, math.ceil((look.board.long + 4) * HZ) do
+			look3()
+			most, when = math.max(most, pale()), n
+			if Mount.veil.hold > 0 and not held then held = n end
+			if most > 0.2 or held and n > held + 12 then break end
+		end
 		if how == "запрет" then me.attrs.Mount = nil elseif how == "смерть" then hum.Health = 0 me.attrs.Mount = nil else Mount.quit() end
 		for _ = 1, 4 * HZ do look3() end
-		check("  обрыв на просвечивании: " .. how, (most > 0.2 or not hid) and pale() == 0 and Mount.veil.now == 0, string.format("было %.2f, стало %.2f", most, pale()))
+		check("  обрыв на просвечивании: " .. how, (most > 0.2 or not held) and pale() == 0 and Mount.veil.now == 0, string.format("было %.2f, стало %.2f, закрыл на кадре %s (в первом заходе %s), обрыв на %d", most, pale(), tostring(held), tostring(hid), when))
 		clean("    и всё убрано")
 	end
 	Mount.source = source

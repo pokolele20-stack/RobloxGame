@@ -458,6 +458,9 @@ end
 function Swap.pose(rig: Rig.Rig, o: any, foot: any)
 	if not Chase.on() or rig ~= Guard.rig then
 		return
+	elseif Guard.halt then -- поймал посреди сцены: позу ведёт поимка
+		Chase.stop()
+		return
 	end
 	rig.anim.extra = {}
 	local n = now
