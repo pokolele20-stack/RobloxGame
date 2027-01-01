@@ -1363,9 +1363,18 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		pose[x.name] = V3(wind + o.tail / (1 + x.depth) + tw * (0.7 + 0.4 * x.depth) * sin(tr - lag), tw * (0.8 + 0.5 * x.depth) * sin(t * (if fast then 4.6 else 1.1) - lag + seed), 0)
 	end
 	-- Змеиное тело: ползущий виляет вбок, летящий идёт волной; к хвосту размах растёт.
-	local flow = if fast then run * TAU else t * 1.7
+	local flow, swing = if fast then run * TAU else t * 1.7, if fast then 0.2 else 0.09
+	if gaitName == "slither" and act and act.soft and #kind.Spine > 2 then
+		-- Двор: волна идёт назад ровно с той скоростью, с какой змея едет вперёд, поэтому тело не скользит боком по снегу.
+		local first, last = rig.nodes[kind.Spine[1].i] :: any, rig.nodes[kind.Spine[#kind.Spine].i] :: any
+		local link = max(0.05 * h, (first.home - last.home).Magnitude / (#kind.Spine - 1))
+		local pace = min(speed, 1.6 * h)
+		a.glide = (a.glide or 0) + (min(1, pace / (0.6 * h)) - (a.glide or 0)) * (1 - exp(-dt * 6))
+		a.flow = ((a.flow or t * 1.7) + dt * max(1.7 * (1 - a.glide), 0.85 * pace / link)) % (200 * pi)
+		flow, swing = a.flow, 0.09 + 0.13 * a.glide
+	end
 	for _, x in kind.Spine do
-		local size = (if fast then 0.2 else 0.09) * (0.65 + 0.12 * x.depth)
+		local size = swing * (0.65 + 0.12 * x.depth)
 		if gaitName == "slither" then
 			pose[x.name] = V3(0, 1.5 * size * sin(flow - x.depth * 0.85), 0)
 		else
@@ -2166,6 +2175,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				end
 				need = if pass > 1 then 0 elseif g.bend then g.fix * relax * g.far elseif leg then leg.up * relax else (a.raise or 0) * relax
 			end
+			local rough = low >= need -- высота взята с запасом, по размаху кости, а не по точкам
 			if low < need then -- высоко поднятую кость по точкам не считаю
 				low = 1e9
 				if mixed then
@@ -2233,6 +2243,8 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			elseif soft and g.face and led then
 				g.raw = nil -- голову ведёт касание: без упреждения
 				dip = max(dip, (-low - 0.03 * h) / g.reach)
+			elseif soft and g.face and rough then
+				g.raw, g.ahead = nil, 0 -- до снега далеко: по запасу упреждать нельзя, рога и воротник кивали сами собой
 			elseif soft and g.face then
 				if pass == 1 and dt > 0 then -- голова ещё опускается: поднимаю заранее, пока до снега десятая секунды
 					local raw = low - nod * max(0.25 * g.reach, -bone:VectorToWorldSpace(tip).Z)
