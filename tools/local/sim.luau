@@ -332,7 +332,7 @@ local function off(hold)
 	if hold then stick = V3.new(0.3, 0, -1).Unit end
 	while Mount.all[me] and g < 200 do g += 1 step("сход", true) part("сход", false) end
 	local name = if hold then "ушёл сразу" else "ушёл"
-	for i = 1, math.floor(1.8 * hz) do step(name, true) part(name, i < 0.06 * hz) end
+	for i = 1, math.floor((tonumber(process.env.GONE) or 1.8) * hz) do step(name, true) part(name, i < 0.06 * hz) end
 end
 local function sit(rec) run(0.3, "ждёт", false) me.attrs.Mount = Marks.write(KIND .. ":normal:40", now) run(0.1, "зов", rec) local guard = 0 while (not Mount.all[me] or Mount.all[me].phase ~= "ride") and guard < 400 do guard += 1 step(Mount.all[me] and (if Mount.all[me].phase == "come" then "приход" else "посадка") or "?", rec) end end
 local function jump() if hop == 0 then vy = 50 * (Mount.all[me] and Mount.all[me].look.spring or 1) hop = 0.001 end end

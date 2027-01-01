@@ -58,10 +58,10 @@ local function slerp(a: Vector3, b: Vector3, u: number): Vector3
 	return CFrame.fromAxisAngle(axis.Unit, math.acos(clamp(a:Dot(b), -1, 1)) * u) * a
 end
 type Foot = { r: { CFrame }, p: Vector3, from: Vector3, yaw: number, yaw0: number, u: number }
-type Snake = { back: { [string]: CFrame }, dir: { [string]: Vector3 }, long: { number }, far: { number }, all: number, p: { Vector3 }, d: { Vector3 }, u: { Vector3 }, out: { Vector3 }, roll: { number }, ring: number, at: Vector3?, stand: number, foot: { Foot }, r: { CFrame }, seen: number, wave: number, fall: number, hit: number, high: number, spray: number, side: number }
+type Snake = { back: { [string]: CFrame }, dir: { [string]: Vector3 }, long: { number }, far: { number }, all: number, p: { Vector3 }, d: { Vector3 }, u: { Vector3 }, out: { Vector3 }, roll: { number }, ring: number, at: Vector3?, stand: number, foot: { Foot }, r: { CFrame }, seen: number, wave: number, fall: number, hit: number, high: number, spray: number, side: number, shy: number, from: number? }
 local function build(b: any): Snake
 	local H = b.homes
-	local e: Snake = { back = {}, dir = {}, long = {}, far = {}, all = 0, p = {}, d = {}, u = {}, out = {}, roll = {}, ring = 1, at = nil, stand = 0, foot = {}, r = {}, seen = b.phase, wave = b.phase, fall = 0, hit = 0, high = 0, spray = 0, side = 1 }
+	local e: Snake = { back = {}, dir = {}, long = {}, far = {}, all = 0, p = {}, d = {}, u = {}, out = {}, roll = {}, ring = 1, at = nil, stand = 0, foot = {}, r = {}, seen = b.phase, wave = b.phase, fall = 0, hit = 0, high = 0, spray = 0, side = 1, shy = 0, from = nil }
 	for i, n in SPINE do
 		local d = if i == 9 then TIP * b.s else H[SPINE[i + 1]] - H[n]
 		e.dir[n], e.long[i], e.far[i], e.roll[i] = d.Unit, d.Magnitude, e.all, 0
