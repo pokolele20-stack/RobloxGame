@@ -24,7 +24,7 @@ Novice.again = false
 -- n: какой это шаг из шести. sign: кнопка на экране лагеря, side: с какой стороны от неё стрелка.
 export type Step = { id: string, n: number, pic: string, sign: string?, side: number?, done: (any) -> boolean }
 local function riding(): boolean -- сам Mount сюда нельзя: он зовёт лагерь, а лагерь этот файл
-	return Mounts.away[Env.player] ~= nil
+	return Env.player:GetAttribute("Mount") ~= nil
 end
 local function more(data: any, key: string): boolean
 	return ((data.did and data.did[key]) or 0) > (Novice.was.did[key] or 0)
@@ -45,7 +45,7 @@ Novice.STEPS = {
 	{ id = "g_ride", n = 2, pic = "sled_start", sign = "go", done = function(data)
 		return data.runs > Novice.was.runs + 1
 	end },
-	{ id = "g_pet", n = 3, pic = "", done = function(data)
+	{ id = "g_pet", n = 3, pic = "snow_mitt", done = function(data)
 		return more(data, "pet") or more(data, "ride")
 	end },
 	{ id = "g_mount", n = 3, pic = "ride", done = function(data)
@@ -180,13 +180,6 @@ end
 function Novice.text(id: string): string
 	return if (id == "g_mount" or id == "g_build") and not Novice.crated() then id .. "2" else id
 end
--- Картинка справа: на третьем шаге тот самый зверь.
-function Novice.pic(step: Step, data: any): string
-	local uid = if step.id == "g_pet" then Novice.buddy(data) else nil
-	local pet = uid and data.pets[uid]
-	return if pet then `{pet.s}.{pet.m}` else step.pic
-end
-
 -- Что выгоднее купить сейчас: на это показывает стрелка в «Прокачке».
 function Novice.deal(data: any): any
 	return Advice.pick(data, { "tread", "runners", "sled", "magnet", "nitro" })

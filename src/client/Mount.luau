@@ -1238,7 +1238,8 @@ local function invite(dt: number)
 			end
 		end
 	end
-	if others or not root or not (best or idle > 0.6 and Hud.free()) then
+	local taught = Hud.learning and Hud.step == 3 -- новичка ведёт обучение: у ящика он слезет сам, «Слезть» только сбила бы
+	if others or not root or not (best or idle > 0.6 and Hud.free() and not taught) then
 		if showing and not others then
 			Ask.hide()
 		end

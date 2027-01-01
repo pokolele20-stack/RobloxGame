@@ -1,0 +1,178 @@
+-- Путь новичка по шести шагам на телефоне, настоящий клиент, сервер понарошку. novice:<ru|en>:<часть>[:pc]
+-- Части: start (яйцо, заезд, итог), pet (погладить, верхом к ящику), build (стройка), up (прокачка), end (тренировка, окно), card (переход карточки, каждый второй кадр).
+local arg = string.split("--ARG", ":")
+local ru, part, pc = arg[1] == "ru", arg[2] or "start", arg[3] == "pc"
+env.view = if pc then Vector2.new(1280, 720) else Vector2.new(844, 390)
+mod("L10n").locale = if ru then "ru-ru" else "en-us" mod("L10n").pick({})
+if not pc then mod("Controls").device = function() return "touch" end end
+local Plots, Decor, Yard, Build, Things, Mount, Marks, Rules, Guide, Cargo, Duo = require(Shared.Plots), require(Shared.Decor), mod("Yard"), mod("Build"), mod("YardDecor"), mod("Mount"), require(Shared.Mounts), require(Shared.Yard), mod("Guide"), mod("Cargo"), mod("Duo")
+local V3, CF = Vector3.new, CFrame.new
+local now = 1000
+Yard.now = function() return now end Mount.now = Yard.now mod("Lake").now = Yard.now
+local all = walkPlan(Yard, Yard.now)
+local AT = { start = 0, card = 0, pet = 2, build = 3, up = 4, ["end"] = 5 }
+local from = AT[part]
+local pets, t = team({ "snow_markhor:normal:3", "frost_jerboa:normal:40" })
+table.remove(t, 2)
+if from == 0 then pets.u1 = nil t = {} end
+local data = state({ speed = 90, coins = 140, pets = pets, team = t, runs = if from == 0 then 1 else 2, hatched = if from == 0 then 0 else 1, best = 700, settings = {}, nests = if from == 0 then { { egg = "egg_snow", at = os.time() - 5 } } else {} })
+data.did = {}
+local DID = { { "pet", "ride" }, { "put" }, { "up" }, { "drill" } }
+for i = 1, from - 2 do for _, k in DID[i] do data.did[k] = 1 end end
+if from >= 2 then data.did.crate = 1 end
+State.set(data)
+me.FindFirstChild = function() end
+me.UserId, me.Parent = 1, true
+me.attrs.Plot, me.attrs.Home, me.attrs.Running = 1, "frost_jerboa:normal:1", false
+me.attrs.Decor, me.attrs.Box, me.attrs.Crate = Decor.pack(Decor.START[1]), if from == 2 or from == 3 then 1 else 0, if from == 2 or from == 3 then true else nil
+local function push() local a = me.attrs a.Coins, a.Speed = data.coins, data.speed State.set(data) end
+local function did(key) data.did[key] = (data.did[key] or 0) + 1 push() end
+-- Сервер понарошку.
+local have, list, rev = {}, Decor.unpack(me.attrs.Decor), 0
+for _, q in list do have[q.id] = (have[q.id] or 0) + 1 end
+answers.Setting = function(key, on) data.settings[key] = on return { ok = true } end
+answers["Yard.Edit"] = function(q)
+	if q.rev == rev then
+		if q.op == "buy" or q.op == "put" then
+			if q.op == "buy" then have[q.id] = (have[q.id] or 0) + 1 me.attrs.Box -= 1 end
+			table.insert(list, { id = q.id, cx = q.cx, cz = q.cz, r = q.r })
+			me.attrs.Crate = nil
+			data.did.put = 1 push()
+		elseif q.op == "move" then list[q.i] = { id = list[q.i].id, cx = q.cx, cz = q.cz, r = q.r } end
+		rev += 1
+	end
+	me.attrs.Decor = Decor.pack(list)
+	return { ok = true, data = { rev = rev, L = Decor.pack(list), own = table.clone(have), box = me.attrs.Box } }
+end
+answers["Tread.Buy"] = function() data.coins -= 500 data.tread += 1 data.rate *= 1.5 did("up") return { ok = true, data = {} } end
+answers["Up.Buy"] = function(id) data.coins -= 60 data.up[id] = (data.up[id] or 0) + 1 data.stats = Balance.runStats(data.speed, data.up, Balance.bestSled(data.sleds)) did("up") return { ok = true, data = {} } end
+local got
+Net.Send = function(name, ...)
+	if name == "First.Pet" then did("pet") elseif name == "Yard.Pet" then got = { ... }
+	elseif name == "Mount.On" then me.attrs.Mount = Marks.write(Marks.key("frost_jerboa", "normal", 2, nil), now) did("ride")
+	elseif name == "Mount.Off" then me.attrs.Mount = nil end
+end
+-- Тело игрока
+local look = Instance.new("HumanoidDescription")
+for p, hex in { Head = "F5CD30", LeftArm = "F5CD30", RightArm = "F5CD30", Torso = "1D74D8", LeftLeg = "8FC63D", RightLeg = "8FC63D" } do look[p .. "Color"] = Color3.fromHex(hex) end
+local mine = game:GetService("Players"):CreateHumanoidModelFromDescription(look, Enum.HumanoidRigType.R15)
+local joints = {}
+for _, o in mine:GetDescendants() do if o:IsA("AnimationConstraint") then
+	local m = Instance.new("Motor6D") m.Name, m.C0, m.C1, m.Part0, m.Part1 = o.Name, o.Attachment0.CFrame, o.Attachment1.CFrame, o.Attachment0.Parent, o.Attachment1.Parent m.Parent = o.Parent o:Destroy()
+end end
+for _, o in mine:GetDescendants() do if o:IsA("Motor6D") then joints[o] = o.C0 elseif o:IsA("BasePart") then o.Anchored = o.Name == "HumanoidRootPart" end end
+local r, hum = mine.HumanoidRootPart, mine:FindFirstChildOfClass("Humanoid")
+r.Transparency, mine.Name, mine.Parent = 1, "Me", WS
+for _, p in body do p.Transparency = 1 end
+char.Parent = nil me.Character = mine root = r
+local high = hum.HipHeight + r.Size.Y / 2
+local stick = Vector3.zero
+Mount.input = function() return stick end
+Mount.move = function(_, vx, vz, yaw) r.CFrame = CF(r.Position + V3(vx, 0, vz) / 30) * CFrame.Angles(0, yaw, 0) end
+local acts = {} do local real = Ui.button Ui.button = function(p, text, pos, size, color, act, o) local b = real(p, text, pos, size, color, act, o) table.insert(acts, { b, act }) return b end end
+Hud.init() Windows.init() Camp.build() Guide.init() Duo.init() Things.init() Yard.init() Build.init() Mount.init()
+World.zone(1)
+local cam, base = WS.CurrentCamera, Plots.yard(1)
+cam.CameraType, cam.FieldOfView = Enum.CameraType.Custom, 70
+local back, film, frames = V3(0, 0, 1), false, 0
+local plain = shot
+local function stand(at, to) r.CFrame = CFrame.lookAt(V3(at.X, 0.5 + high, at.Z), V3(to.X, 0.5 + high, to.Z)) end
+local function one()
+	now += 1 / 30
+	Mount.drive(1 / 30)
+	for m in joints do m.Transform = CFrame.identity end
+	Mount.pose(1 / 30)
+	frame(1 / 30, true) Yard.tick(1 / 30) Things.update(1 / 30, true) Build.update(1 / 30) Mount.update(1 / 30) mod("Fx").update(1 / 30) Rig.flush()
+	Windows.update() Guide.update(1 / 30)
+	for m, c0 in joints do m.C0 = c0 * m.Transform end
+	if cam.CameraType == Enum.CameraType.Custom then
+		local see = r.Position + V3(0, 1.5, 0) + hum.CameraOffset
+		cam.CFrame = CFrame.lookAt(see + back.Unit * 13 + V3(0, 5, 0), see)
+		cam.Focus = CF(see)
+	end
+	frames += 1
+end
+local function go(sec) for _ = 1, math.floor(sec * 30 + 0.5) do one() if frames % 8 == 0 then task.wait() end end end
+local no = 0
+local function pic(name, what) no += 1 drawSigns() plain(string.format("nov_%s_%s%02d_%s", arg[1], part, no, name), what) end
+local function named(name, near) for i = #acts, 1, -1 do local f = acts[i][1].frame if f.Name == name and f:IsDescendantOf(near or gui) then return f, acts[i][2] end end error("нет кнопки " .. name) end
+local function labeled(text) for i = #acts, 1, -1 do local b = acts[i][1] if b.frame:IsDescendantOf(gui) and b.label.Text == text then return b.frame, acts[i][2] end end error("нет кнопки " .. text) end
+local L = mod("L10n")
+local gate = (base * CF(4, 0, 6)).Position
+local deep = (base * CF(0, 0, 50)).Position
+back = base:VectorToWorldSpace(V3(0.25, 0, -1))
+
+if part == "card" then -- печать и смена шага
+	stand(State.campSpawn().Position, Plots.nest(1, 1).Position)
+	back = (r.Position - Plots.nest(1, 1).Position) * V3(1, 0, 1)
+	go(2)
+	data.hatched, data.nests = 1, {} push()
+	for i = 1, 26 do one() one() pic("s", "gui") end
+	return zipped()
+elseif part == "start" then
+	stand(State.campSpawn().Position, Plots.nest(1, 1).Position)
+	back = (r.Position - Plots.nest(1, 1).Position) * V3(1, 0, 1)
+	go(2.5) pic("egg")
+	data.hatched, data.nests = 1, {} data.pets.u1 = { s = "snow_markhor", m = "normal", x = 0 } data.team = { "u1" } push()
+	go(0.5) pic("done") go(2) pic("ride")
+	data.runs = 2 data.did.crate = 1 me.attrs.Crate, me.attrs.Box = true, 1 push()
+	Hud.result({ coins = 86, eggs = { "egg_snow" }, distance = 1240, best = true, wild = {}, lost = 0, box = true }, { d = 1240, zone = 1 }) go(0.5) pic("result")
+	select(2, labeled(L.t("camp")))() go(0.9) pic("back")
+elseif part == "pet" then
+	stand(gate, deep)
+	go(3)
+	local pet = Yard.all[me].by.imp
+	local function near() local at = pet.at.Position stand(at + back.Unit * 6, at) end
+	for _ = 1, 40 do near() one() end
+	pic("call")
+	got = nil Yard.pet(me, pet.role)
+	local y = Yard.all[me]
+	if got then me.attrs.Yard = y.stop.mark end
+	for i = 1, 30 * 14 do
+		one()
+		if i % 45 == 40 and no < 5 then pic("stroke") end
+		if not Yard.busy() then break end
+	end
+	local held = Rules.clock(me.attrs.Yard, now).stop
+	if held then me.attrs.Yard = Rules.go(held, now) y.stop = nil end
+	cam.CameraType, cam.FieldOfView = Enum.CameraType.Custom, 70
+	go(0.5) pic("petted")
+	for _ = 1, 24 do near() one() end pic("stamp")
+	for _ = 1, 50 do near() one() end pic("mount")
+	Hud.ride_(Yard.uid(pet)) go(1.2) pic("hop") go(2.6) pic("seat")
+	local goal = Cargo.spot(1).Position
+	for i = 1, 30 * 12 do
+		local way = (goal - r.Position) * V3(1, 0, 1)
+		if me.attrs.Mount == nil or way.Magnitude < 4 then break end
+		stick = if Mount.all[me] and Mount.all[me].phase == "ride" and way.Magnitude > 9 then way.Unit else Vector3.zero
+		back = back:Lerp(-way.Unit, 0.06)
+		one()
+		if i % 30 == 15 and way.Magnitude > 9 then pic("run") end
+	end
+	stick = Vector3.zero go(0.6) pic("off") go(2) pic("next") go(1.2) pic("build")
+elseif part == "build" then
+	stand(Cargo.spot(1).Position + back.Unit * 9, Cargo.spot(1).Position)
+	go(3) pic("open")
+	Hud.build_() go(3.6) pic("take")
+	local function finger(name) local f = named(name) return f.AbsolutePosition + f.AbsoluteSize / 2 end
+	local ids = {} for i, a in acts do if a[1].frame.Name == "box" then ids.box = true end end
+	local from = finger("box") - gui.Build.AbsolutePosition
+	local to = Vector2.new(env.view.X * 0.62, env.view.Y * 0.62)
+	Build.press("f", from, true, false) go(0.15)
+	for i = 1, 18 do Build.drag("f", from:Lerp(to, i / 18)) one() end
+	pic("drag") Build.release("f") go(0.9) pic("put") go(0.7) pic("crate") go(1)
+	select(2, named("check"))() go(1.2) pic("exit")
+	select(2, named("cross"))() go(1.3) pic("after") go(1.6) pic("stamp") go(1.5) pic("word") go(4) pic("next")
+elseif part == "up" then
+	stand(gate, deep)
+	go(2.5) pic("menu")
+	Windows.open("upgrades") go(0.5) pic("window")
+	local lead = Hud.leadButton
+	for i = #acts, 1, -1 do if acts[i][1].frame == lead then acts[i][2]() break end end
+	go(0.8) pic("bought") go(1.2) pic("why") go(2) pic("gone") go(1.2) pic("train")
+elseif part == "end" then
+	stand(gate, deep)
+	go(2.5) pic("train")
+	did("drill") go(0.7) pic("stamp") go(0.6) pic("moments")
+end
+return zipped()

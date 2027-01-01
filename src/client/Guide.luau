@@ -20,6 +20,7 @@ local Yard = require(script.Parent.Yard) :: any
 
 local Guide = {}
 local C, V2, V3 = Ui.C, Vector2.new, Vector3.new
+local DONE = Color3.fromHex("A6E84F") -- карточка на печати «сделано»: чернильные слова на ней читаются
 local LEFT = Enum.TextXAlignment.Left
 local sin, abs, exp, max, min, clamp = math.sin, math.abs, math.exp, math.max, math.min, math.clamp
 
@@ -206,7 +207,7 @@ local function pose()
 		stamp.Visible = true
 		stampSize.Scale = if u < 1 then 2.6 - 1.75 * u * u else 1 - 0.15 * exp(-9 * (clock - 0.16)) * math.cos((clock - 0.16) * 24)
 		stamp.Rotation = -8 + 16 * (1 - min(1, u))
-		Ui.paint(f, C.yellow:Lerp(C.leaf, ease((clock - 0.13) / 0.12)))
+		Ui.paint(f, C.yellow:Lerp(DONE, ease((clock - 0.13) / 0.12)))
 	end
 end
 
@@ -260,7 +261,7 @@ function Guide.show(id: string?, at: Vector3?, dt: number, fix: boolean?): boole
 	if not f then
 		return true -- сцена проверки строит лагерь без обучения
 	end
-	local free = Hud.free() and not World.indoors
+	local free = Hud.free() and not World.indoors and not Yard.busy()
 	local now = page
 	local visible = now ~= nil and (free or now.over == true and Hud.window == "upgrades")
 	if visible and not seenCard and now then
@@ -335,7 +336,7 @@ function Guide.show(id: string?, at: Vector3?, dt: number, fix: boolean?): boole
 		pose()
 	end
 	-- Картинка и слова зависят от зверя и ящика, а они могут появиться позже самого шага.
-	if now and now.step then
+	if now and now.step and not done then -- сделанное остаётся на карточке теми же словами
 		if age > 1 then
 			for i, one in Novice.STEPS do
 				reached = if one.id == now.id then max(reached, i) else reached
@@ -354,7 +355,7 @@ function Guide.show(id: string?, at: Vector3?, dt: number, fix: boolean?): boole
 			button, side = Hud.leadButton, -1
 		elseif free and now.id == "g_pet" then
 			button, side = onPet("PetHim"), -1
-		elseif free and now.id == "g_mount" then
+		elseif free and now.id == "g_mount" and Env.player:GetAttribute("Mount") == nil then
 			button, side = onPet("ride"), 1
 		elseif free and now.sign then
 			button, side = Hud.sign(now.sign), now.side or 1
@@ -385,7 +386,7 @@ function Guide.show(id: string?, at: Vector3?, dt: number, fix: boolean?): boole
 			cam.CFrame = view.from:Lerp(view.to, ease(min(view.t, LOOK - view.t) / 0.85))
 		end
 	end
-	return if id then now ~= nil and now.id == id and ready else #queue == 0 and now == nil
+	return if id then now ~= nil and now.id == id and ready and free else #queue == 0 and now == nil
 end
 
 ---------------------------------------------------------------------------

@@ -60,7 +60,7 @@ local function bar(p: BasePart, a: Vector3, b: Vector3, thick: number)
 	table.insert(Rig.moveFrames, CFrame.lookAt((a + b) / 2, b, if abs((b - a).Unit.Y) > 0.9 then Vector3.xAxis else Vector3.yAxis))
 end
 -- Ремень перелетает через ящик с борта на борт. u: 0 ещё нет, 1 затянут. sag: дно ящика качнулось, концы держатся за сани.
-local function strap(c: Crate, at: CFrame, u: number, deck: CFrame)
+local function strap(c: Crate, at: CFrame, u: number, deck: CFrame, low: number)
 	if u <= 0 and not c.strap[1] then
 		return
 	end
@@ -70,10 +70,10 @@ local function strap(c: Crate, at: CFrame, u: number, deck: CFrame)
 	end
 	local w, h = c.wide / 2 + 0.1, c.tall + 0.08
 	local over = 1.5 * sin(pi * clamp(u, 0, 1)) -- пока летит, петля выше ящика
-	local long = 2 * h + 2 * w
+	local long = 2 * (h - low) + 2 * w
 	for k = 0, 1 do
 		local z = (k * 2 - 1) * c.wide * 0.27
-		local points = { deck * V3(-w - 0.15, 0.05, z), at * V3(-w, h + over * 0.4, z), at * V3(w, h + over, z), deck * V3(w + 0.15, 0.05, z) }
+		local points = { deck * V3(-w, low, z), at * V3(-w, h + over * 0.4, z), at * V3(w, h + over, z), deck * V3(w, low, z) }
 		local left = long * ease(u * 1.25 - 0.25 * k)
 		for i = 1, 3 do
 			local a, b = points[i], points[i + 1]
@@ -88,8 +88,8 @@ end
 ---------------------------------------------------------------------------
 -- В заезде. t: секунды до удара о корму (минус) и после
 ---------------------------------------------------------------------------
-local TALL = 3.1
-local FROM, SEES, BLOWS, DROP = -4.3, -2.2, -1.5, -0.86 -- шар показался, заметил сани, надул щёки, верёвка отпущена
+local TALL = 2.9
+local FROM, SEES, BLOWS, DROP = -4.4, -2.3, -1.6, -0.95 -- шар показался, заметил сани, надул щёки, верёвка отпущена
 type Fall = { t: number, head: any, box: Crate, rope: Part, side: number, pen: Vector3, penV: Vector3, was: Vector3?, off: CFrame?, done: { [string]: boolean }, roll: number, rollV: number, lift: number, liftV: number, lean: number }
 local fall: Fall? = nil
 local folder: Folder? = nil
@@ -125,14 +125,14 @@ function Cargo.start(side: number)
 	head.pose(0)
 	local rope = Make.part(V3(0.3, 0.3, 1), FAR, ROPE, f)
 	rope.CastShadow = false
-	fall = { t = FROM, head = head, box = crate(TALL * 1.25, f), rope = rope, side = side, pen = V3(), penV = V3(), was = nil, off = nil, done = {}, roll = 0, rollV = 0, lift = 0, liftV = 0, lean = 0 }
+	fall = { t = FROM, head = head, box = crate(TALL, f), rope = rope, side = side, pen = V3(), penV = V3(), was = nil, off = nil, done = {}, roll = 0, rollV = 0, lift = 0, liftV = 0, lean = 0 }
 	Sound.play("balloon.hum", nil, 0.9)
 end
 -- Место шара перед санями: вперёд, вбок, высота корзины над дорогой.
 local function flies(t: number): (number, number, number)
 	local near = ease((t - FROM) / 2.6)
 	local up = max(0, t - DROP)
-	return 215 - 128 * near - 14 * clamp((t + 1.7) / 1, 0, 1) + 46 * up * up + 20 * up, 54 * (1 - near) ^ 1.6 + 8 * up * up, 40 - 21 * ease((t - FROM) / 2.9) + 1.1 * sin(t * 2.1) + 9 * up + 34 * up * up
+	return 225 - 116 * near - 6 * clamp((t + 1.7) / 1, 0, 1) + 52 * up * up + 20 * up, 54 * (1 - near) ^ 1.6 + 8 * up * up, 36 - 23 * ease((t - FROM) / 2.9) + 0.9 * sin(t * 2.1) + 3 * up + 22 * up * up
 end
 local function once(o: Fall, name: string, at: number): boolean
 	if o.t >= at and not o.done[name] then
@@ -152,7 +152,7 @@ function Cargo.update(dt: number, s: any, party: any)
 	local t = o.t + dt
 	o.t = t
 	local ride = party.frame :: CFrame
-	local deck = ride * CF(0, party.hind.Y - 0.55, party.hind.Z + 0.35) -- место на корме
+	local deck = ride * CF(0, party.hind.Y - 2.95, party.hind.Z - 0.9) -- место на корме: ящик садится на подушку и накрывает собой спинку
 	local box, head = o.box, o.head
 	if head then
 		local d, x, y = flies(t)
@@ -222,7 +222,10 @@ function Cargo.update(dt: number, s: any, party: any)
 		-- Летит дугой к корме и делает оборот назад. Место считается от саней: они доезжают ровно под него.
 		local u = (t - DROP) / -DROP
 		local from, to = Path.frame(s.d, 0, 0) * (o.off :: CFrame), deck
-		local at = from.Position:Lerp(to.Position, u * (0.8 + 0.2 * u)) + V3(0, 4 * 7 * u * (1 - u), 0)
+		local near = 1 - (1 - min(1, u / 0.84)) ^ 1.7 -- над кормой оказывается раньше, чем упадёт: мимо головы каюра проходит сверху
+		local flat = from.Position:Lerp(to.Position, near)
+		local top = to.Y + 7.4
+		local at = V3(flat.X, if u < 0.72 then from.Y + (top - from.Y) * (1 - (1 - u / 0.72) ^ 2) else top - (top - to.Y) * ((u - 0.72) / 0.28) ^ 2, flat.Z)
 		local tip = CF(0, box.tall / 2, 0)
 		local turn = from.Rotation:Lerp(ride.Rotation, ease(u))
 		put(box, CF(at) * turn * tip * A(-2 * pi * u ^ 0.9, 0, 0.35 * sin(pi * u)) * tip:Inverse(), -0.12 * sin(pi * u))
@@ -269,7 +272,7 @@ function Cargo.update(dt: number, s: any, party: any)
 	local at = deck * CF(0, rise, 0) * A(0, 0.14 * exp(-3 * t) - 0.05, 0) * foot * A(osc(t, 0.12, 11, 6), 0, rock + lean) * foot:Inverse()
 	local flat = 0.3 * exp(-13 * t) * cos(24 * t) + 0.12 * exp(-14 * max(0, t - 0.36)) * (if t > 0.36 then 1 else 0) + 0.07 * exp(-10 * abs(t - 0.98))
 	put(box, at, clamp(flat, -0.12, 0.32))
-	strap(box, at, clamp((t - 0.7) / 0.26, 0, 1), deck)
+	strap(box, at, clamp((t - 0.7) / 0.26, 0, 1), deck, -0.3)
 	if party.load then
 		party.load = if t < 2.8 then t else nil
 	end
@@ -422,7 +425,7 @@ function Cargo.camp(dt: number)
 			local at = o.deck * CF(0, up, 0) * foot * A(0, 0, tip) * foot:Inverse()
 			local flat = sit + 0.16 * exp(-13 * max(0, j - 0.52)) * (if j > 0.52 then cos(22 * (j - 0.52)) else 0)
 			put(o.box, at, flat)
-			strap(o.box, at, 1, o.deck)
+			strap(o.box, at, 1, o.deck, 0.03)
 			if j - dt < 0.52 and j >= 0.52 then
 				Sound.play("land", 1.4, 0.45)
 				Fx.burst(o.deck, 6, { color = WHITE, color2 = SHADE, size = 1.2, life = 0.4, speed = 9, smoke = true, gravity = 14 })

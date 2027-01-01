@@ -1814,8 +1814,7 @@ function Hud.result(result: any, s: any)
 	goal.Name = "Why"
 	if Hud.learning then -- советы подождут: новичку только главное
 		goal.Visible = result.box == true
-		Ui.sticker(goal, "crate_1", UDim2.fromOffset(64, 30), UDim2.fromOffset(124, 124)).Rotation = -6
-		Ui.text(goal, L.t("crate_home"), UDim2.fromOffset(134, 0), UDim2.new(1, -150, 1, -7), Ui.fitpx(L.t("crate_home"), 470, 34, true), { align = LEFT })
+		Ui.text(goal, L.t("crate_home"), UDim2.fromOffset(16, 0), UDim2.new(1, -32, 1, -7), Ui.fitpx(L.t("crate_home"), 580, 36, true))
 	elseif data then
 		why(goal, data, s, result)
 		Ui.text(f, text, UDim2.new(0, 28, 0, 378), UDim2.new(1, -56, 0, 28), Ui.fitpx(text, 600, 21, true))
