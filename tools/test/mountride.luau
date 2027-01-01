@@ -76,10 +76,15 @@ local function step(keep)
 	end
 end
 local function run(sec, keep) for _ = 1, math.ceil(sec * HZ) do step(keep) end end
+local names = {} -- что насчитал в последний раз: видно в строке проверки
 local function count() -- звери, сугробы, попона и светящиеся полоски. Отпечатки лап живут в общем запасе, сияние неба принадлежит миру: не считаются
 	local n = 0
+	table.clear(names)
 	for _, o in Rig.root:GetChildren() do
-		if o:IsA("Model") and not string.find(o.Name, "^print_") or o.Name == "cloth" or o:IsA("Part") and o.Position.Y > -300 and o.Size.X < 100 and (o.Shape == Enum.PartType.Ball or o.Material == Enum.Material.Neon) then n += 1 end
+		if o:IsA("Model") and not string.find(o.Name, "^print_") or o.Name == "cloth" or o:IsA("Part") and o.Position.Y > -300 and o.Size.X < 100 and (o.Shape == Enum.PartType.Ball or o.Material == Enum.Material.Neon) then
+			n += 1
+			names[o.Name] = (names[o.Name] or 0) + 1
+		end
 	end
 	return n
 end
@@ -90,9 +95,11 @@ local function clean(name) -- всё убрано: зверя нет, лишни
 	run(8)
 	local one = Mount.all[me]
 	local rest = count()
+	local what = ""
+	for name2, many in names do what ..= name2 .. " " .. many .. " " end
 	local still = 0
 	for _, m in if me.Character then me.Character:GetDescendants() else {} do if m:IsA("Motor6D") then local x, y, z = m.Transform:ToOrientation() still = math.max(still, math.abs(x) + math.abs(y) + math.abs(z)) end end
-	check(name, one == nil and rest <= empty and hum.JumpPower == 50 and math.abs(hum.JumpHeight - 7.2) < 0.01 and hum.AutoRotate, string.format("зверь %s, деталей лишних %d, прыжок %.0f", tostring(one and one.phase), rest - empty, hum.JumpPower))
+	check(name, one == nil and rest <= empty and hum.JumpPower == 50 and math.abs(hum.JumpHeight - 7.2) < 0.01 and hum.AutoRotate, string.format("зверь %s, деталей лишних %d, прыжок %.0f%s", tostring(one and one.phase), rest - empty, hum.JumpPower, if rest > empty then ", " .. what else ""))
 	stick = Vector3.zero
 end
 -- Настоящий лагерь: mountride.sh <вид>:camp. Верхом на полном ходу во всё, что больше человека, с двух сторон, и поворот у стены.
@@ -307,7 +314,11 @@ do
 	check("чужой вышел: не падает", ok, why)
 	me.attrs.Mount = nil
 	-- чужого без кода выхода убирает проверка player.Parent, в облаке она молчит
-	if Mount.all[friend] then Mount.all[friend].body.rig:destroy() Mount.all[friend] = nil end
+	local left = Mount.all[friend]
+	if left then
+		for _, p2 in left.props do (if p2.Parent and p2.Parent ~= Rig.root then p2.Parent else p2):Destroy() end -- игра снимает их сама вместе со зверем
+		left.body.rig:destroy() Mount.all[friend] = nil
+	end
 	clean("  свой слез")
 end
 -- 6. Кадры: голова не дёргается, числа целы.
@@ -437,9 +448,10 @@ do
 	for k, v in seen do if string.sub(k, 1, 1) == "@" then table.insert(log, "     " .. k .. " " .. v) end end
 	check("ноги живые во всех состояниях", next(bad) == nil)
 	local least, count2 = 9, 0
-	for _, q in backs do if q[1] == "бег" then least = math.min(least, q[2]) count2 += 1 end end
+	local each = {}
+	for _, q in backs do if q[1] == "бег" then least = math.min(least, q[2]) count2 += 1 table.insert(each, string.format("%.2f", q[2])) end end
 	local need = if not look.legs.LegFL then 0.5 elseif pole then 0.28 else 0.4 -- нога-столб шагает коротко, как у слона
-	check("на отрыве стопа позади таза", look.legs.LegBL == nil or look.upright or count2 > 0 and least >= need, string.format("%.2f длины ноги, отрывов %d", least, count2))
+	check("на отрыве стопа позади таза", look.legs.LegBL == nil or look.upright or count2 > 0 and least >= need, string.format("%.2f длины ноги, отрывов %d: %s", least, count2, table.concat(each, " ")))
 	stick = Vector3.zero clean("  слез")
 	HZ = 30
 end

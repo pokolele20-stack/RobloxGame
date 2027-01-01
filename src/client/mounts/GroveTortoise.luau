@@ -156,7 +156,7 @@ function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	local front, rear = V3(0.5, 0.25, -0.55 + 1.3 * u * u) * reach + V3(0.35, 1.7, 0.5) * hide, V3(0.5, 0.25 * u, 0.85 - 2 * u) * reach + V3(0.35, 1.7, -0.3) * hide
 	o.FL, o.FR, o.BL, o.BR = front, front, rear, rear
 	o.pitch = keys({ { 0, -0.03 }, { 0.3, 0.06 }, { 0.6, 0.03 }, { 1, -0.05 } }, u)
-	o.y = -0.2
+	o.y = 0.1 - 0.3 * ease(u / 0.4) -- толчок бега несёт корпус дальше вверх, без осечки
 	neck(o, 0.5 - 0.9 * hide, 0.4)
 	o.Crown = V3(0.17 - 0.1 * u, 0, 0)
 end

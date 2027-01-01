@@ -389,7 +389,7 @@ function Beast.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number,
 			local a, r = k * TAU / RINGS, 0.55 + 0.85 * ((k * 0.37) % 1)
 			local far = 2.5 + 7.5 * (1 - (1 - w) ^ 2)
 			local high = 2.6 * r * sin(pi * min(1, w * 1.15) ^ 0.7)
-			tools.prop(one, key, V3(far * TAU / RINGS * (1.6 + 0.5 * r), max(0.1, high), 2.2 + 1.6 * w), base * CF(0, 0, -4.4) * A(0, a, 0) * CF(0, -0.06 * high, -far - 0.5 * r) * A(0.35, 0.25 * (r - 1), 0), SNOW:Lerp(SHADE, 0.1 + 0.3 * ((k * 0.61) % 1)))
+			tools.lump(one, key, V3(far * TAU / RINGS * (1.6 + 0.5 * r), max(0.1, high), 2.2 + 1.6 * w), base * CF(0, 0, -4.4) * A(0, a, 0) * CF(0, -0.06 * high, -far - 0.5 * r) * A(0.35, 0.25 * (r - 1), 0), SNOW:Lerp(SHADE, 0.1 + 0.3 * ((k * 0.61) % 1)))
 		else
 			tools.bare(one, key)
 		end
