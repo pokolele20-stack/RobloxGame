@@ -67,7 +67,7 @@ Mount.input = function() return stick end
 Net.Send = function(name) if name == "Mount.Off" then me.attrs.Mount = nil end end
 local cam = WS.CurrentCamera
 -- Чужой: его ведёт не этот экран. Корень приходит двадцать раз в секунду с опозданием 0,15 с и между письмами плавно догоняет, как по сети.
-local KIND = if string.find(arg, "_dome") then "prism_ceratops" elseif string.find(arg, "_fire") then "inferno_dragon" elseif string.find(arg, "_hoop") then "hoop_cobra" elseif string.find(arg, "_mammoth") then "frost_mammoth" elseif string.find(arg, "_hare") then "frost_jerboa" else "storm_wolf"
+local KIND = if string.find(arg, "_kraken") then "candy_kraken" elseif string.find(arg, "_dome") then "prism_ceratops" elseif string.find(arg, "_fire") then "inferno_dragon" elseif string.find(arg, "_hoop") then "hoop_cobra" elseif string.find(arg, "_mammoth") then "frost_mammoth" elseif string.find(arg, "_hare") then "frost_jerboa" else "storm_wolf"
 local guest = string.find(arg, "_guest") ~= nil
 local mail, truth, sentAt = {}, nil, 0
 if guest then
@@ -89,7 +89,7 @@ local function net(dt)
 end
 local VIEW = { side = { V3(19, 5, 0), V3(0, 4.3, 0), 42 }, left = { V3(-19, 5, 0), V3(0, 4.3, 0), 42 }, near = { V3(11, 7, 1), V3(0, 6, 0.5), 45 }, front = { V3(2.5, 6, -19), V3(0, 4.6, 0), 42 }, back = { V3(3, 10, 17), V3(0, 5, 0), 45 }, top = { V3(1, 26, 9), V3(0, 3, 0), 40 }, face = { V3(-6, 7.5, -17), V3(0, 4.6, 0), 42 }, quarter = { V3(-13, 7, -13), V3(0, 4.4, 0), 42 } }
 local see, eye, turn, last = nil, nil, nil, nil
-local big = if string.find(arg, "_mammoth") then 1.6 elseif string.find(arg, "_hare") then 1.6 elseif string.find(arg, "_hoop") then 1.5 else 1
+local big = if string.find(arg, "_kraken") then 1.45 elseif string.find(arg, "_mammoth") then 1.6 elseif string.find(arg, "_hare") then 1.6 elseif string.find(arg, "_hoop") then 1.5 else 1
 local function lens(dt)
 	local one = Mount.all[me]
 	if view == "film" then
@@ -145,6 +145,12 @@ _G.Mark = function(f)
 		local edge = if l.roll >= 0 then -l.tip else l.heel
 		local tip = b.rig.nodes[l.b[3] or l.b[2]].world * (if l.b[3] then V3(0, -l.a.Y, edge) else l.v2 - V3(0, l.a.Y, 0)) -- по настоящей кости, а не по расчёту
 		list[l.name] = { if l.tear then "off" else l.mode, 0, 0, 0, math.floor(l.roll * 100) / 100, math.floor(tip.X * 1000) / 1000, math.floor(tip.Y * 1000) / 1000, math.floor(tip.Z * 1000) / 1000 }
+	end
+	for _, l in b.armList or {} do -- щупальца: сустав, которым стоит на снегу
+		if l.kind ~= "B" then
+			local tip = b.rig.nodes[l.i[3]].world.Position - V3(0, 0.95 * b.s, 0)
+			list[l.name] = { if l.mode == "step" then "step" elseif l.mode == "on" then "on" else "free", 0, 0, 0, 0, math.floor(tip.X * 1000) / 1000, math.floor(tip.Y * 1000) / 1000, math.floor(tip.Z * 1000) / 1000 }
+		end
 	end
 	local seat = one.at * require(Client.mounts.Kit).seat(b)
 	local g1, g2 = one.at * require(Client.mounts.Kit).grip(b, -1), one.at * require(Client.mounts.Kit).grip(b, 1)
