@@ -37,7 +37,7 @@ local function near(c: Carry, p: Vector3): Vector3
 end
 local function clasp(rig: Rig.Rig, key: any, at: CFrame, k: number, fist: number)
 	rig.anim.clasp = rig.anim.clasp or {}
-	rig.anim.clasp[key] = if k > 0.001 then { at = at, free = true, k = k, fist = fist } else nil
+	rig.anim.clasp[key] = if k > 0.001 then { at = at, free = true, k = k, fist = fist, calm = true } else nil
 end
 -- Ладонь на глыбе: n куда от ладони глыба, r сколько до неё. Пальцы продолжают руку.
 local function palm(c: Carry, side: number, n: Vector3, r: number, fist: number)
