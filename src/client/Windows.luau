@@ -33,6 +33,7 @@ local Advice = require(script.Parent.Advice)
 local Goods = require(script.Parent.Goods)
 local Packs = require(Shared:WaitForChild("Packs"))
 local Mounts = require(Shared:WaitForChild("Mounts"))
+local Homes = require(Shared:WaitForChild("Yard"))
 local Market = require(script.Parent.Market)
 
 local Windows = {}
@@ -436,7 +437,8 @@ local function details(b: Frame, data: any)
 		end
 	end
 	local tame = Mounts.KIND[pet.s] ~= nil
-	Ui.button(side, L.t("mount_on"), UDim2.new(1, -14, 0, goY), UDim2.new(0.42, -17, 0, goH), if tame then C.violet else C.off, function()
+	local under = Mounts.read(Env.player:GetAttribute("Mount") :: string?)
+	Ui.button(side, L.t(if under and under.role == Homes.name(uid) then "mount_off" else "mount_on"), UDim2.new(1, -14, 0, goY), UDim2.new(0.42, -17, 0, goH), if tame then C.violet else C.off, function()
 		if not tame then
 			Hud.toast(L.t("mount_soon"))
 		elseif Hud.ride then

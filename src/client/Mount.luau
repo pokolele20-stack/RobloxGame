@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Marks = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Mounts"))
 local PetData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PetData"))
 local Plots = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Plots"))
+local Homes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Yard"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Ask = require(script.Parent.YardAsk)
 local Double = require(script.Parent.Double)
@@ -44,11 +45,12 @@ local CRUMB: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex
 local CLOUD: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("CFE4F7"), size = 3.4, life = 0.85, speed = 17, smoke = true, spread = 60, gravity = 16 }
 local CHUNK: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("BBD6F0"), size = 0.95, life = 0.9, speed = 34, spread = 42, gravity = 75 }
 
+type Ease = { p: Vector3, v: Vector3, yaw: number, w: number }
 export type One = {
 	player: Player, char: Model, root: BasePart, hum: Humanoid, doll: Stance.Doll, joints: { any }, text: string?, mark: Marks.Mark?, look: any, body: Kit.Body, phase: string, t: number, w: number,
 	at: CFrame, from: CFrame, start: CFrame, goal: CFrame, shown: CFrame, side: number, up: number, vy: number, wasY: number, air: number, leap: number, landed: number, v0: number,
 	lean: Vector3, leanV: Vector3, gaze: number, calm: number, trick: number?, tired: number, gesture: { name: string, t: number, side: number }?, next: number, seed: number, foot0: { Vector3 }, skip: number, hits: { [string]: boolean }, gap: number, late: number, owed: number, seen: boolean, own: boolean, low: number, deep: number, crouch: number, tuck: number, drag: Vector3, dragV: Vector3, rush: number, tip: number, rear: number, force: number, odd: number, phase0: number, spot: CFrame, legs: { boolean }, step: number, mound: BasePart?, kept: { CFrame }, want: number, hands: { number }, rest: any, props: { [string]: BasePart }, -- hands: насколько рука держится, для замера
-	lift: number?, flaps: number?, sink: number?, free: number?, -- откуда прыгнул, взмахи в воздухе, скорость спуска; сколько свободно там, куда слезает
+	ease: Ease?, lift: number?, flaps: number?, sink: number?, free: number?, -- откуда прыгнул, взмахи в воздухе, скорость спуска; сколько свободно там, куда слезает
 }
 local all: { [Player]: One } = {}
 Mount.all = all
@@ -259,11 +261,16 @@ local function hold(one: One, still: boolean) -- still: стоит, пока с�
 	local k = if still then 0 else one.look.spring or 1 -- во сколько раз сильнее толчок, чем у игрока
 	one.hum.JumpPower, one.hum.JumpHeight = h.jump * k, h.high * k * k
 end
+local function snowed(): boolean
+	return ((Env.player:GetAttribute("Snowman") :: number?) or 0) > Mount.now()
+end
 local function release()
 	local h = held
 	held = nil
 	if h then
-		if h.hum.Parent then
+		if h.hum.Parent and snowed() then -- слепили снеговика: стоит, ход ему вернёт Snow, когда растает
+			h.hum.WalkSpeed, h.hum.JumpPower, h.hum.JumpHeight, h.hum.AutoRotate = 0, 0, 0, false
+		elseif h.hum.Parent then
 			h.hum.JumpPower, h.hum.JumpHeight = h.jump, h.high
 			if h.hum.WalkSpeed > 0 then
 				h.hum.WalkSpeed, h.hum.AutoRotate = WALK, true
@@ -293,6 +300,7 @@ local function pelvis(d: Double.Double): (number, number) -- и половина
 	local rest = j.base * (if live then m.Attachment1.CFrame else m.C1):Inverse()
 	return part.Size.Y / 2 - rest.Y, min(0.4, part.Size.Z / 2 * 0.8)
 end
+local berth: (one: One, spot: CFrame) -> CFrame
 local function meet(player: Player, char: Model, text: string, m: Marks.Mark): One?
 	local d = Double.of(char)
 	local hum = char:FindFirstChildOfClass("Humanoid")
@@ -319,7 +327,13 @@ local function meet(player: Player, char: Model, text: string, m: Marks.Mark): O
 		local from = if Mount.source then Mount.source(player, m) else nil
 		if from and ((from.Position - floor.Position) * FLAT).Magnitude < 45 then
 			one.start = CF(from.X, floor.Y, from.Z) * from.Rotation
-			one.gap = clamp((one.start.Position - floor.Position).Magnitude / 17, 1.15, 1.7)
+			local way = (one.start.Position - floor.Position) * FLAT
+			local goal = berth(one, CF(floor.Position) * A(0, math.atan2(-way.X, -way.Z), 0)) -- игрок повернётся к нему лицом
+			local turn = math.acos(clamp(goal.LookVector:Dot(one.start.LookVector), -1, 1))
+			if way.Magnitude > 10 then -- издалека сперва поворачивается мордой к игроку
+				turn = max(turn, math.acos(clamp(-way.Unit:Dot(one.start.LookVector), -1, 1)))
+			end
+			one.gap = clamp(way.Magnitude / 17, 1.15, 1.7) + 0.6 * clamp(turn / (pi / 2) - 1, 0, 1) -- стоял хвостом вперёд: обходит, а не крутится на месте
 			local y = Yard.all[player]
 			local pet = y and y.by[m.role]
 			if pet and pet.rig then
@@ -426,7 +440,7 @@ function Mount.press(uid: string?)
 	local one = mine()
 	if one then
 		if one.phase == "ride" then
-			stop, after = true, uid
+			stop, after = true, if uid and one.mark and one.mark.role == Homes.name(uid) then nil else uid -- тот же самый: просто слезает
 		end
 	elseif uid and os.clock() - asked > 1 then
 		asked = os.clock()
@@ -500,7 +514,7 @@ local function groundOf(one: One): ((Vector3) -> number)?
 end
 
 -- Куда зверю встать, чтобы игрок оказался у его бока: игрок смотрит на зверя.
-local function berth(one: One, spot: CFrame): CFrame
+function berth(one: One, spot: CFrame): CFrame
 	if one.look.berth then
 		return spot * (one.look.berth :: any)(one)
 	end
@@ -560,11 +574,36 @@ end
 local function pushed(one: One): boolean -- игрок толкает ручку
 	return one.player == Env.player and Mount.input().Magnitude > 0.1
 end
+-- Чужой едет по сети: его место приходит толчками. Зверь и седок идут за ним ровно, с той же скоростью.
+local function calmed(one: One, floor: CFrame, dt: number): CFrame
+	local _, yaw = floor:ToEulerAnglesYXZ()
+	local e = one.ease
+	if not e or ((floor.Position - e.p) * FLAT).Magnitude > 7 then
+		e = { p = floor.Position, v = one.body.vel, yaw = yaw, w = 0 }
+		one.ease = e
+	end
+	local s = e :: Ease
+	local k = 1 - exp(-dt * 9) -- место догоняет за 0,1 с, скорость медленнее: она и держит ход ровным
+	s.p += s.v * dt
+	local miss = (floor.Position - s.p) * FLAT
+	s.p += miss * k
+	s.v += miss * (k * k / (4 * max(dt, 1e-3)))
+	s.yaw += s.w * dt
+	local off = near(yaw - s.yaw)
+	s.yaw += off * k
+	s.w += off * (k * k / (4 * max(dt, 1e-3)))
+	return CF(s.p.X, floor.Y, s.p.Z) * A(0, s.yaw, 0)
+end
 local function rider(one: One, dt: number)
 	local root, doll, b = one.root, one.doll, one.body
 	local from = root.CFrame + (if root.Anchored then Vector3.zero else root.AssemblyLinearVelocity * dt)
 	local _, yaw = from:ToEulerAnglesYXZ()
 	local floor = CF(from.Position - V3(0, doll.d.stand, 0)) * A(0, yaw, 0)
+	if one.player ~= Env.player and one.phase == "ride" then
+		floor = calmed(one, floor, dt)
+	else
+		one.ease = nil
+	end
 	one.from = from
 	one.t += dt
 	local spec: Stance.Spec, o: any, name: string = nil :: any, {}, ""
@@ -958,11 +997,6 @@ local function finish(one: One) -- игрок на земле: дальше зв
 		local plain = not one.look.bye or one.player == Env.player and after ~= nil
 		byes[one.player] = { one = one, s = s, t = 0, over = plain, plain = plain }
 	end
-	if one.player == Env.player and after then
-		local uid = after
-		after = nil
-		Mount.press(uid)
-	end
 end
 local function begin(one: One) -- слезает: зверь остаётся, где встал
 	one.phase, one.t, one.goal, one.gesture, one.trick = "down", 0, one.at, nil, nil
@@ -1153,7 +1187,10 @@ local function drive(dt: number)
 			end
 		end
 	end
-	if not one or one.hum.Health <= 0 then
+	if not one or one.hum.Health <= 0 or snowed() then -- снеговик стоит на месте, пока зверь не убежал
+		if one and one.hum.Health > 0 then
+			one.hum.WalkSpeed = 0
+		end
 		ride.on = false
 		return
 	end
@@ -1239,7 +1276,7 @@ local function drive(dt: number)
 		hold(one, false)
 	end
 	local free = one.air <= 0
-	local want = if stop or World.indoors then Vector3.zero else Mount.input() -- открывается яйцо: зверь стоит под игроком и ждёт
+	local want = if stop or World.indoors or Env.build then Vector3.zero else Mount.input() -- открывается яйцо или идёт стройка: зверь стоит под игроком и ждёт
 	local push = min(1, want.Magnitude)
 	local top = look.run * (if push > 0.85 then 1 else push / 0.85)
 	local miss = 0
@@ -1357,7 +1394,7 @@ function Mount.shift(yaw: number) -- переставили: едет занов
 end
 
 -- Камера не заходит в стены, дома и горы: ищет место выше, а если и там тесно, подъезжает. Сама возвращается плавно.
-local SIDE, LOWER = 0.72, 0.17 -- на трюке: вбок на 41 градус и ниже на 10
+local SIDE, LOWER = 0.72, 0.17 -- на трюке: вбок на 41 градус и ниже на 10; swing вида: на сколько вбок у него
 local TURN = 0.5 -- за сколько до посадки камера пошла вбок; раньше нельзя: прошла бы сквозь идущего зверя
 local function turnEye(dt: number, one: One?, cam: Camera)
 	local l = lens
@@ -1389,10 +1426,8 @@ local function turnEye(dt: number, one: One?, cam: Camera)
 		view.own = true
 	end
 	if one and board and not view.own then -- пока зверь подходит и игрок садится, взгляд заходит за круп с той стороны, где игрок: видно его, ногу через спину и голову зверя; к концу встаёт за спину. Игрок повернул обзор сам: не лезет
-		local long: number = one.look.board.long
 		local now = ease(board)
-		local aside = if come then 1 else 1 - ease((one.t - 0.5 * long) / (0.5 * long))
-		local miss = near(math.atan2(-one.goal.LookVector.X, -one.goal.LookVector.Z) + one.side * (one.look.board.view or 0.65) * aside - math.atan2(dir.X, dir.Z))
+		local miss = near(math.atan2(-one.goal.LookVector.X, -one.goal.LookVector.Z) + one.side * (one.look.board.view or 0.65) - math.atan2(dir.X, dir.Z))
 		if view.turn == 0 and abs(miss) > 2.9 then -- смотрит в морду: оба пути равны, идёт туда, где просторнее
 			miss = near(miss + 0.3 * one.side) - 0.3 * one.side
 		end
@@ -1407,19 +1442,26 @@ local function turnEye(dt: number, one: One?, cam: Camera)
 		return
 	end
 	if one and u and u < 0.05 and view.side < 0.02 then -- с какой стороны просторнее, с той и смотрит
+		local most: number = (look :: any).swing or SIDE
+		local _, yaw = one.at:ToEulerAnglesYXZ()
+		local off = near(math.atan2(dir.X, dir.Z) - yaw) -- откуда уже смотрит: 0 сзади, плюс справа
+		local function turn(x: number): number -- сколько ещё зайти вбок; кто и так смотрит сбоку, остаётся там
+			return x * clamp(max(most, 0.72) + 0.2 - x * off, 0, most)
+		end
 		local function room(x: number): number
-			local hit = Workspace:Spherecast(focus, 1.2, A(0, x * SIDE, 0):VectorToWorldSpace(dir) * far, params)
+			local hit = Workspace:Spherecast(focus, 1.2, A(0, turn(x), 0):VectorToWorldSpace(dir) * far, params)
 			return if hit then hit.Distance else far
 		end
-		local side = look.way or 1 -- вид сам говорит, с какого бока его лучше видно
-		view.way = if room(side) >= room(-side) then side else -side
-		one.body.own.view = view.way -- с какого бока смотрит игрок: 1 справа
+		local side = if abs(off) > 0.25 then math.sign(off) else look.way or 1 -- вид сам говорит, с какого бока его лучше видно
+		local way = if room(side) >= room(-side) then side else -side
+		view.way = turn(way)
+		one.body.own.view = way -- с какого бока смотрит игрок: 1 справа
 	end
 	local to = if u and not view.own then hill(u, 0, 0.02, 0.86, 0.88) else 0
 	view.side += (to - view.side) * (1 - exp(-dt * (if view.own then 7 else 4)))
 	far *= 1 - (1 - (look.close or 1)) * view.side -- на трюке ближе: на телефоне зверь мелкий
 	if view.side > 0.003 then
-		local turned = A(0, view.way * SIDE * view.side, 0)
+		local turned = A(0, view.way * view.side, 0)
 		right = turned:VectorToWorldSpace(right)
 		dir = CFrame.fromAxisAngle(right, LOWER * view.side):VectorToWorldSpace(turned:VectorToWorldSpace(dir))
 	end
@@ -1489,7 +1531,7 @@ function Mount.fall(vy: number, dt: number): number?
 end
 local twice = 0
 function Mount.jump()
-	local one = if World.indoors then nil else mine()
+	local one = if World.indoors or Env.build then nil else mine()
 	if one and one.phase == "ride" and one.look.glide and one.air > 0.22 and (one.flaps or 1) == 0 then
 		one.flaps = 1 -- ещё взмах, один на прыжок: исполнит Mount.fall
 	elseif one and one.phase == "ride" and one.air > 0.12 and one.air - twice > 0 then
@@ -1595,6 +1637,17 @@ function Mount.update(dt: number)
 	end
 	for player, one in all do
 		hide(player, one.text or "")
+	end
+	local uid = after
+	if uid and not mine() then -- пересаживается: второго зовёт, когда первый уже ушёл
+		local there = false
+		for _, s in strays do
+			there = there or s.player == Env.player
+		end
+		if not there and os.clock() - asked > 1 then
+			after = nil
+			Mount.press(uid)
+		end
 	end
 	invite(dt)
 	Env.safe(gaze, dt)
