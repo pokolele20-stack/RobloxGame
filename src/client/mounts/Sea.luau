@@ -148,57 +148,83 @@ function Sea.hear(at: Vector3, name: string, pitch: number, loud: number)
 	end
 end
 -- Щупальце или плавник не уходит в снег: кость, чья нижняя точка ушла, поднимается вокруг своего сустава. list: { кость, следующая или nil, её толщина }, от корня к концу.
+
+type Low = { at: { Vector3 }, far: Vector3, reach: number, child: Vector3? }
+local function lowOf(b: any, part: { any }): Low | false -- нижние точки кости в её осях, с ростом зверя; считаются один раз
+	local name: string = part[1]
+	local low = b.rig.ground.low[name]
+	if not low then
+		return false
+	end
+	local at, far, reach = {}, Vector3.zero, 0
+	for _, q in low do
+		local v = V3(q[1], q[2], q[3]) * b.s
+		table.insert(at, v)
+		if v.Magnitude > reach then
+			far, reach = v, v.Magnitude
+		end
+	end
+	local child: Vector3? = if part[2] then b.homes[part[2]] - b.homes[name] else nil
+	return { at = at, far = far, reach = max(reach, if child then child.Magnitude else 0), child = child }
+end
 function Sea.lie(b: any, list: { { any } }, drop: number?) -- drop: как быстро опускается обратно, рад/с; own.dig: кость, что вспахивает снег краем, её держит только сустав следующей
-	local s, ground = b.s, b.rig.ground
-	if not ground then
+	if not b.rig.ground then
 		return
 	end
+	local s, own, UP = b.s, b.own, V3(0, 1, 0)
+	local all: { [string]: Low | false } = b.low_ or {}
+	b.low_ = all
 	for _, part in list do
 		local name: string = part[1]
-		local low = ground.low[name]
-		if not low then
+		local p = all[name]
+		if p == nil then
+			p = lowOf(b, part)
+			all[name] = p
+		end
+		if not p then
 			continue
 		end
 		local bone = Kit.bone(b, name)
-		local way: Vector3? = nil -- куда кость тянется по земле
+		local y = bone.Y
+		local lay = "lie" .. name
+		local was: number = own[lay] or 0
+		local deep = if own.dig == name then -8.92 else 0.08
+		if was <= 0 and y - p.reach >= max(deep, if p.child then part[3] * s else deep) then
+			continue
+		end
+		local turn = bone.Rotation
+		local child = if p.child then turn * p.child else nil
+		local flat = (child or turn * p.far) * V3(1, 0, 1)
 		local lift = 0
-		local function raise(to: Vector3, over: number)
-			local d: Vector3 = way or Vector3.zero
-			local out = to.X * d.X + to.Z * d.Z
-			local far = sqrt(out * out + to.Y * to.Y)
-			if bone.Y + to.Y < over and out > 0.2 * far then
-				lift = max(lift, (math.asin(clamp((over - bone.Y) / far, -1, 0.95)) - math.atan2(to.Y, out)) * clamp((out / far - 0.2) / 0.5, 0, 1)) -- крутую кость подъём не спасёт: без щелчка
-			end
-		end
-		local far: Vector3 = Vector3.zero
-		for _, q in low do
-			local to = bone.Rotation * V3(q[1], q[2], q[3])
-			if to.Magnitude > far.Magnitude then
-				far = to
-			end
-		end
-		local child = if part[2] then bone.Rotation * (b.homes[part[2]] - b.homes[name]) else nil
-		local flat: Vector3 = (child or far) * V3(1, 0, 1)
+		local way: Vector3? = nil -- куда кость тянется по земле
 		if flat.Magnitude > 0.05 then
-			way = flat.Unit
-			for _, q in low do
-				local to = bone.Rotation * V3(q[1], q[2], q[3]) * s
-				raise(to, 0.08 - (if b.own.dig == name then 9 else 0))
+			local d = flat.Unit
+			way = d
+			local function raise(to: Vector3, over: number)
+				local out = to.X * d.X + to.Z * d.Z
+				local far = sqrt(out * out + to.Y * to.Y)
+				if out > 0.2 * far then
+					lift = max(lift, (math.asin(clamp((over - y) / far, -1, 0.95)) - math.atan2(to.Y, out)) * clamp((out / far - 0.2) / 0.5, 0, 1)) -- крутую кость подъём не спасёт: без щелчка
+				end
 			end
-			if child then
+			for _, q in p.at do
+				local to = turn * q
+				if y + to.Y < deep then
+					raise(to, deep)
+				end
+			end
+			if child and y + child.Y < part[3] * s then
 				raise(child, part[3] * s)
 			end
 		end
-		local was: number = b.own["lie" .. name] or 0
 		lift = clamp(min(lift, 1), was - (drop or 5) * b.dt, was + 8 * b.dt)
-		b.own["lie" .. name] = lift
+		own[lay] = lift
 		if lift > 0 and way then
-			b.own["way" .. name] = way
+			own["way" .. name] = way
 		end
-		local turn: Vector3? = b.own["way" .. name]
-		if lift > 0.001 and turn then
-			local node = b.rig.nodes[b.index[name]]
-			node.rot *= CFrame.fromAxisAngle(bone:VectorToObjectSpace(turn:Cross(V3(0, 1, 0))), lift)
+		local to: Vector3? = own["way" .. name]
+		if lift > 0.001 and to then
+			b.rig.nodes[b.index[name]].rot *= CFrame.fromAxisAngle(bone:VectorToObjectSpace(to:Cross(UP)), lift)
 		end
 	end
 end
