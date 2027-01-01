@@ -13,6 +13,7 @@ local Walk = require(Shared:WaitForChild("Walk"))
 local Acting = require(script.Parent.Acting)
 local Tops = require(script.Parent.Tops)
 local Kit = require(script.Parent.play.Kit)
+local Dish = require(script.Parent.play.Dish)
 
 local Play = {}
 
@@ -72,7 +73,7 @@ Play.SCENES = SCENES
 local told: { [string]: boolean } = {}
 local function tell(info: Info, what: any)
 	local pet: any = info.pet
-	local key = `Play {(info.thing :: any).id} {pet.s} {if pet.track and pet.track.k > 1.4 then "grown" else "small"}`
+	local key = `Play {if info.thing then info.thing.id else "dish"} {pet.s} {if pet.track and pet.track.k > 1.4 then "grown" else "small"}`
 	if not told[key] then
 		told[key] = true
 		warn(`{key}: {what}`)
@@ -111,6 +112,15 @@ end
 -- 1 полная сцена, 2 тесная, 3 простая: сколько каких вышло, для tools/lab.
 Play.count = { 0, 0, 0 }
 Play.KNOWN = { chief = 671, guard = 671, imp = 669 } -- с этим зерном tools/lab мерил ход сцен для плана
+-- Миска у входа: сцена одна на всех. nil: не дотянуться, тогда простая.
+function Play.dish(info: Info): Scene?
+	local ok, scene = pcall(Dish :: any, info)
+	if not ok then
+		tell(info, scene)
+		return nil
+	end
+	return scene
+end
 function Play.act(info: Info): Scene?
 	local build = if info.thing and (info.pet :: any).s ~= "hoop_cobra" then SCENES[info.thing.id] else nil -- кобре своих игр у вещей пока нет: подползает и рассматривает
 	if not build or info.long < 3.4 then -- за три секунды сцену не сыграть

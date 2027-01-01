@@ -266,7 +266,7 @@ Kit.K = K
 
 -- lead: сколько секунд он ещё присматривается до начала. Сцена короче своего времени стоит в конце дела, а не застывает после него (Play.act).
 function Kit.new(info: any, lead: number?): K
-	local pet, thing = info.pet, info.thing :: Decor.Thing
+	local pet, thing = info.pet, info.thing :: any
 	local rig = pet.rig
 	local b = rig.anim.b or require(script.Parent.Parent.Beast).ready(rig)
 	local legs = {}
@@ -277,10 +277,10 @@ function Kit.new(info: any, lead: number?): K
 			f.front, f.back, f.wide, f.toe = min(f.front, l.a.Z - l.toe * 0.5), max(f.back, l.a.Z + l.heel * 0.5), max(f.wide, abs(l.a.X)), min(f.toe, l.a.Z - l.toe)
 		end
 	end
-	local own = Decor.at(thing)
+	local own = if thing then Decor.at(thing) else info.dish -- миска у входа не вещь двора: место даёт Dish
 	local self: any = setmetatable({
 		info = info, s = pet.s, kind = Kit.KIND[pet.s] or "paw", temper = Kit.TEMPER[pet.s] or "brave", big = pet.track.k > 1.4, h = rig.height, body = table.clone(info.body), long = info.long - (lead or 0), lead = lead or 0, full = info.long, seed = info.seed, rig = rig,
-		fan = info.fan, air = info.body.leg == 0, two = b.jump == "hop", thing = info.spot:Inverse() * CF(own.X, 0, own.Z) * own.Rotation, item = Decor.items[thing.id], dir = if info.seed % 2 == 0 then 1 else -1, legs = legs,
+		fan = info.fan, air = info.body.leg == 0, two = b.jump == "hop", thing = info.spot:Inverse() * CF(own.X, 0, own.Z) * own.Rotation, item = if thing then Decor.items[thing.id] else nil, dir = if info.seed % 2 == 0 then 1 else -1, legs = legs,
 		len = if legs[1] then legs[1].len else rig.height * 0.35, foot = f :: any, stops = { { 0, 0, 0, y = 0, yaw = 0 } }, hills = {}, moves = {}, looks = {}, cuelist = {}, touches = {}, paws = {}, toys = {}, closes = {}, lies = {}, hops = {}, raws = {}, curves = {}, climbs = {}, snows = {},
 	}, K)
 	self.into = (CF(own.X, 0, own.Z) * own.Rotation):Inverse() -- из осей двора в оси вещи
@@ -325,7 +325,7 @@ end
 function K:top(x: number, z: number): number
 	Kit.breathe()
 	local p = self.info.spot * V3(x, 0, z)
-	return Tops.yard(self.info.thing, p.X, p.Z)
+	return if self.info.thing then Tops.yard(self.info.thing, p.X, p.Z) else 0
 end
 function K:has(point: string): boolean
 	return (Points[self.s] or {})[point] ~= nil

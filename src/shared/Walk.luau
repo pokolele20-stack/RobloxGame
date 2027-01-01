@@ -72,9 +72,9 @@ local SIZE: { [string]: { number } } = {
 	astral_leviathan = { 5.33, 10.6, 10.6, 6.17, 11.1, 0 },
 	star_anomalocaris = { 8.37, 5.48, 5.48, 2.04, 7.26, 0 },
 	walrus_pup = { 7.9, 7.1, 8.5, 4.6, 9.69, 3.2 },
-	prism_ceratops = { 7.2, 4.3, 8.1, 3.2, 11.32, 3.7 },
+	prism_ceratops = { 7.2, 4.3, 8.1, 4.6, 11.32, 3.7 },
 	hoop_cobra = { 4.9, 5.6, 11.6, 4.3, 11.32, 0 },
-	shatter_bull = { 5.7, 4.6, 7.6, 2.9, 11.32, 4.3 },
+	shatter_bull = { 5.7, 4.6, 7.6, 4.3, 11.32, 4.3 },
 }
 Walk.SIZE = SIZE
 -- Морда у вещи: насколько вперёд от точки зверя выходит твёрдое (нос, клюв, бивни), когда он стоит и смотрит. Без усов, хобота, ушей и рогов.
@@ -89,7 +89,7 @@ local NOSE: { [string]: number } = {
 	crystal_dimetrodon = 8.7, void_tarasque = 14.4, magma_therizino = 4.5, dune_secretary = 3.0, shroom_armadillo = 6.5, phoenix = 4.9,
 	nebula_quetzal = 6.3, inferno_dragon = 5.2, toxic_hydra = 6.9, toxic_angler = 5.4, moon_moth = 3.1, crystal_nautilus = 4.0,
 	prism_mantis = 7.1, candy_glaucus = 5.9, candy_hippocampus = 4.3, candy_kraken = 4.2, crystal_dragon = 10.6, astral_leviathan = 11.2,
-	star_anomalocaris = 8.6, walrus_pup = 8.9, prism_ceratops = 7.4, hoop_cobra = 6.6, shatter_bull = 6.6,
+	star_anomalocaris = 8.6, walrus_pup = 8.9, prism_ceratops = 11.4, hoop_cobra = 7.8, shatter_bull = 9.6,
 }
 Walk.NOSE = NOSE
 -- На сколько дальше встать, когда подходит под 45 градусов: полширины головы, бивней, лап.

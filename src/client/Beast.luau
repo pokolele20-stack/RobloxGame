@@ -1360,6 +1360,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	for _, x in kind.Tail do
 		local lag = x.depth * 1.05 + x.side * 0.5 + (x.i % 3) * 0.35
 		local wind = if fast or mood == "air" then clamp(math.atan2(x.dir.Y, max(0.05, x.dir.Z)), -0.6, 1.4) * (if x.depth == 0 then 0.72 else 0.38) else 0
+		if wind ~= 0 and act and rig.id == "shatter_bull" then -- нижние перья кисти у быка висят у самых бёдер: их ветер поднимает, а не прижимает
+			wind = if string.sub(x.name, 1, 5) == "TailC" then -0.45 elseif x.depth == 0 then 0.55 * wind else wind
+		end
 		pose[x.name] = V3(wind + o.tail / (1 + x.depth) + tw * (0.7 + 0.4 * x.depth) * sin(tr - lag), tw * (0.8 + 0.5 * x.depth) * sin(t * (if fast then 4.6 else 1.1) - lag + seed), 0)
 	end
 	-- Змеиное тело: ползущий виляет вбок, летящий идёт волной; к хвосту размах растёт.
