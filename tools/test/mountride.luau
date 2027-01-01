@@ -123,10 +123,10 @@ if BODY == "camp" then
 	local long, tall = look.nose * one.body.s, look.height * 0.8
 	local probe = Instance.new("Part") probe.Anchored = true probe.CanCollide = false probe.CanQuery = false probe.Transparency = 1 probe.Parent = WS
 	local function within(at, size) probe.Size = size probe.CFrame = at return WS:GetPartsInPart(probe, wide) end -- по самой форме, а не по коробке вокруг неё: у стволов углы пустые
-	local function home(at) local q = require(Shared.Plots).yard(me.attrs.Plot or 1):PointToObjectSpace(at.Position) return math.abs(q.X) < 34 and q.Z > -14 and q.Z < 100 end -- в своём дворе краями задевать можно (Mount.drive)
-	local function hits(at, cut) -- что внутри короба зверя, ужатого на cut
+	local function home(at) local q = require(Shared.Plots).yard(me.attrs.Plot or 1):PointToObjectSpace(at.Position) return math.abs(q.X) < 48 and q.Z > -14 and q.Z < require(Shared.Plots).LONG + 2 end -- в своём дворе краями задевать можно (Mount.drive)
+	local function hits(at, cut) -- что внутри короба зверя, ужатого на cut. Дорожка не преграда: на неё заходят по скату
 		local out = {}
-		for _, o in within(at * CF(0, 1.9 + (tall - 1.9) / 2, -(long - cut) / 2), V3(math.max(0.4, ((if home(at) then math.min(look.wide, 2.3) else look.wide) - cut) * 2), tall - 1.9, long - cut)) do if o.CanCollide and o.Position.Y + o.ExtentsSize.Y / 2 > 3 then table.insert(out, o) end end
+		for _, o in within(at * CF(0, 1.9 + (tall - 1.9) / 2, -(long - cut) / 2), V3(math.max(0.4, ((if home(at) then math.min(look.wide, 2.3) else look.wide) - cut) * 2), tall - 1.9, long - cut)) do if o.CanCollide and (o.Parent :: any).Name ~= "Mill" and o.Position.Y + o.ExtentsSize.Y / 2 > 3 then table.insert(out, o) end end
 		return out
 	end
 	-- что видно, а преграды нет
@@ -169,7 +169,7 @@ if BODY == "camp" then
 				stick = CFrame.Angles(0, if n % 2 == 0 then 1.6 else -1.6, 0) * dir
 				run(0.7, function() look2(2) eye() end)
 				stick = Vector3.zero run(0.1)
-				if inside >= 0.6 or turned >= 1.1 then through += 1 if #names < 14 then table.insert(names, string.format("%.0f,%.0f %.0fx%.0fx%.0f путь %d: прямо %.1f, в повороте %.1f", aim.X, aim.Z, size.X, size.Y, size.Z, n, inside, turned)) end end
+				if inside >= 0.6 or turned >= 1.1 then through += 1 if #names < 14 then table.insert(names, string.format("%s %.0f,%.0f %.0fx%.0fx%.0f путь %d: прямо %.1f, в повороте %.1f", o.Name .. "/" .. (o.Parent :: any).Name, aim.X, aim.Z, size.X, size.Y, size.Z, n, inside, turned)) end end
 				deep, spun = math.max(deep, inside), math.max(spun, turned)
 			end
 		end

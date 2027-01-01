@@ -165,7 +165,7 @@ end
 stand(true) rounds = {}
 local was = WS.CurrentCamera.CameraType
 play(ids[2], {})
-check("отказ: игры нет, камера своя", rounds[1] == nil and WS.CurrentCamera.CameraType == was and not Hud.training and not Hud.coming)
+check("отказ: игры нет, камера своя", rounds[1] == nil and WS.CurrentCamera.CameraType == was and not Hud.training and not Hud.coming, `кругов {#rounds}, камера {WS.CurrentCamera.CameraType}/{was}, {Hud.training} {Hud.coming}, окно {WS:GetAttribute("Window")}`)
 root.Anchored = true
 wait(11)
 check("отказ: зверь не застрял на дорожке", not Yard.jogs(me) and me.attrs.Jog == nil, me.attrs.Jog)

@@ -901,6 +901,7 @@ local function covered(label)
 end
 -- Надпись есть и игрок её видит. В окнах список прокручивается, там хватает того, что она есть.
 local function shows(text, screen)
+	if not C.gui:FindFirstChild(screen) then return nil end
 	for _, t in C.gui[screen]:GetDescendants() do
 		if (t:IsA("TextLabel") or t:IsA("TextButton")) and t.Text == text then
 			local why = screen ~= "Windows" and covered(t)
@@ -1952,7 +1953,8 @@ local function drill()
 	local prompt = till(invited, 3)
 	if check("зверь на дорожке зовёт тренироваться", prompt) then
 		fire(prompt, "Triggered", player)
-		check("тренировка от зверя началась", till(function() return Hud.training and C.gui:FindFirstChild("Drill") end, 3))
+		-- Из двух хозяин выбирает в окне питомцев: оно открыто на первом.
+		tap("дорожка: выбор в окне, тренировать", till(function() return C.gui.Windows.Enabled and find(L.t("train"), C.gui.Windows) end, 4), function() return Hud.training and C.gui:FindFirstChild("Drill") end, 8)
 		-- Первое нажатие пропускает вступление, остальные это рывки: кто ни разу не потянул, тот не устал.
 		local function tug()
 			for _ = 1, 5 do
