@@ -22,12 +22,12 @@ local SPOUT: Make.Burst = { color = Color3.fromHex("9FE8FF"), color2 = Color3.fr
 local RAIN: Make.Burst = { color = Color3.fromHex("C79BFF"), color2 = Color3.fromHex("FFFFFF"), size = 0.8, life = 0.9, speed = 14, glow = 1, spread = 180, gravity = 30, drag = 1 }
 
 local FACE = -1.16 -- планета повёрнута осколком вперёд: за него седок держится
-local TOP, BACK = 2.3, 0.5 -- макушка планеты, где сидят: выше и позади центра
+local TOP, BACK = 2.74, 0.5 -- макушка планеты, где сидят: выше и позади центра
 local LIFT = V3(0, 1.5, 0.8) -- висит над кораллами спины
 local LOW = -3.5 -- живот в ладони от снега
 local Whale: any = {
 	height = 11, run = 36, soak = 0.5, nose = 8.5, zoom = 23, bounce = 9, bow = 0.5, stoop = 0.02, turn = 1.0, room = 13, spring = 1.15, loft = 0.14, settle = 0.24, off = 10, print = 0, fidget = true, bye = true, close = 0.8, touch = 0.5,
-	seat = V3(0, 18 + LOW, 3.3), on = "Planet", grip = { V3(0.9, 17, 0) }, wide = 3.2, hang = V3(1.5, -1.7, -0.5), legs = {},
+	seat = V3(0, 18.4 + LOW, 3.3), on = "Planet", grip = { V3(0.9, 17, 0) }, wide = 3.2, hang = V3(1.5, -1.7, -0.5), legs = {},
 	gaits = { -- шаг это один мах хвоста вверх и вниз
 		{ name = "walk", gait = { from = 0, rate = function(v) return 0.45 + 0.035 * v end, duty = 0.5, high = {}, curl = {}, hit = 0, off = {} } },
 		{ name = "gallop", gait = { from = 14, rate = function(v) return 0.78 + 0.014 * v end, duty = 0.5, high = {}, curl = {}, hit = 0, off = {} } },
@@ -97,7 +97,7 @@ function Whale.plant(b: any, full: CFrame?)
 	local e = orb(b)
 	local seat = Kit.bone(b, "Body") * CF(homes.Planet - homes.Body)
 	nodes[index.Planet].rot = seat:Inverse() * (e.q * A(0, FACE, 0))
-	local nd = A(0, -FACE, 0) * (N1 + V3(0.34 * (b.own.edge or 0), 0, 0.24 * abs(b.own.edge or 0))).Unit -- edge: край кольца опущен к ногам игрока, через него он переступает
+	local nd = A(0, -FACE, 0) * (N1 + V3(0.34 * (b.own.edge or 0), 0, 0.24 * min(1, abs(b.own.edge or 0)))).Unit -- edge: край кольца опущен к ногам игрока, через него он переступает
 	local hop = b.own.ring or 0
 	nodes[index.Ring].rot = CF(0, (-0.75 + hop) * s, 0) * arc(N0, nd) * CFrame.fromAxisAngle(N0, b.t * 0.7)
 	if full and b.state ~= "trick" then
@@ -197,7 +197,7 @@ end
 P.away = P.offer
 
 ---------------------------------------------------------------------------
--- Седок: верхом на планете, руки на осколке впереди, пятки на кольце
+-- Седок: верхом на планете, руки на осколке впереди, ноги по бокам шара
 ---------------------------------------------------------------------------
 function Whale.rest(b: any, side: number): Vector3
 	return orb(b).q * (V3(0.62 * side, 2.55, -1.15) * b.s)
@@ -222,11 +222,11 @@ local function ride(one: any): any
 	local s: any = Saddle.sit(one)
 	local q = orb(b).q
 	b.own.yaw = yaw
-	-- Ступни на кольце: оно качается вместе с планетой.
+	-- Ноги обнимают шар: бёдра лежат на нём, голени по бокам снаружи.
 	local reach = min(1, 0.55 + 0.45 * k)
 	local hang = b.own.swing or 0
 	for _, side in { -1, 1 } do
-		local f = q * (V3((1.3 + 0.8 * reach) * side, -0.1 + (1 - reach) * 1.5, -1.1 * reach + 0.3 * hang)) / k
+		local f = q * (V3((2.9 - 0.8 * (1 - reach)) * side, 0.3 + (1 - reach) * 1.2, -reach + 0.3 * hang)) / k
 		if side < 0 then
 			s.lf = V3(-f.X, f.Y, f.Z)
 		else
@@ -239,6 +239,7 @@ local function ride(one: any): any
 end
 function Whale.sit(one: any, _: any, _: number): Stance.Spec
 	local own = one.body.own
+	own.duck = nil
 	own.way, own.yaw, own.tilt, own.ring, own.edge = nil, nil, nil, 0, 0
 	return ride(one)
 end
@@ -258,17 +259,18 @@ local function put(side: number, w: number, t: number): any -- повернул 
 	local o: any = { y = LOW - 0.5 * w, pitch = 0, roll = side * 0.07 * w, look = -side * 0.8 * w, tilt = side * 0.1 * w, nose = -0.04 * w, jaw = 0.05 + 0.06 * w }
 	local m = -side
 	-- Ждёт живым: бока ходят, поднятое крыло покачивается, хвост водит по снегу.
-	local breath, late = sin(t * 2.4), sin(t * 2.4 - 1)
+	local breath, late, lift = sin(t * 2.4), sin(t * 2.4 - 1), sin(t * 3.6) -- крыло веет, как у ската: корень ведёт, кончик догоняет
 	o.y += 0.14 * breath * w
 	o.pitch += 0.018 * late * w
 	o.jaw += 0.07 * max(0, late) * w
 	o.nose += 0.04 * late * w
 	o.swell = 0.16 * breath * w
 	o.Tail, o.Tail2, o.Tail3 = V3(0.05 * breath, 0.1 * sin(t * 1.9), 0), V3(0.1 + 0.07 * late, 0.14 * sin(t * 1.9 - 0.7), 0), V3(0.16 + 0.1 * sin(t * 2.4 - 1.8), 0.18 * sin(t * 1.9 - 1.4), 0)
-	o["FinA" .. x .. "1"] = V3(0, -0.3 * m, (-0.5 + 0.06 * breath) * m) * w + V3(0, 0.12 * m, 0.22 * m) * (1 - w)
-	o["FinA" .. x .. "2"] = V3(0, 0.1 * m, (-0.35 + 0.14 * late) * m) * w
+	o["FinA" .. x .. "1"] = V3(0, -0.3 * m, (-0.58 + 0.14 * lift) * m) * w + V3(0, 0.12 * m, 0.22 * m) * (1 - w)
+	o["FinA" .. x .. "2"] = V3(0, 0.1 * m, (-0.4 + 0.3 * sin(t * 3.6 - 1.1)) * m) * w
 	o["FinB" .. x .. "1"] = V3(0, (0.25 - 1.3 * w) * m, (-0.42 - 0.1 * w) * m)
 	o["FinB" .. x .. "2"] = V3(0, (0.1 - 0.35 * w) * m, -0.2 * m)
+	o["FinC" .. x .. "1"] = V3(0, 0.5 * m, -0.25 * m) * w
 	return o
 end
 local function side3(p: Vector3, side: number): Vector3
@@ -286,6 +288,23 @@ local function splash(base: CFrame, power: number, tools: any)
 	tools.hear(base.Position, "splat", 0.75, 0.45 * power)
 end
 local SPOT = V3(X + 3.1, REST, Z + 0.1) -- планета рядом с игроком
+-- Игрок идёт к планете вдоль бока: ближние плавники расступаются перед ним сразу, ещё пока кит подплывает.
+function Whale.finish(o: any, b: any, _: number)
+	local duck: number = b.own.duck or 0
+	if duck > 0 then
+		local side: number = b.own.duckside
+		local x, clear = if side < 0 then "L" else "R", put(side, 1, b.t)
+		for _, n in { "FinA", "FinB", "FinC" } do
+			for _, j in { "1", "2" } do
+				local name = n .. x .. j
+				local to: Vector3? = clear[name]
+				if to then
+					o[name] = ((o[name] or ZERO) :: Vector3):Lerp(to, duck)
+				end
+			end
+		end
+	end
+end
 function Whale.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame, string?, number)
 	local b, t = one.body, one.t
 	local left = one.gap - t
@@ -294,10 +313,11 @@ function Whale.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame, 
 	local come = ease(1 - left / 0.62)
 	-- Поднимается со спины, выходит вбок за крыло и опускается к руке.
 	local home: Vector3 = b.body * (b.homes.Planet + LIFT * b.s)
-	local way = keys({ { 0, V3(0, home.Y, home.Z) }, { 0.35, V3(-3, home.Y + 0.6, home.Z + 2) }, { 0.7, V3(-7.2, home.Y * 0.62, Z + 1.8) }, { 1, SPOT } }, come)
+	local way = keys({ { 0, V3(0, home.Y, home.Z) }, { 0.35, V3(-2.6, home.Y + 0.6, home.Z + 1) }, { 0.66, V3(-4.7, home.Y * 0.62, Z + 0.3) }, { 0.88, V3(-4.75, 3.3, Z + 0.1) }, { 1, SPOT } }, come)
 	b.own.way = { at = side3(way, one.side), w = ease(1 - left / 0.56) }
-	b.own.edge = one.side * ease(1 - left / 0.3)
+	b.own.edge = one.side * (4.2 * ease((0.5 - left) / 0.2) - 3.2 * ease((0.16 - left) / 0.16)) -- кольцо опускается ребром, мимо игрока, и только у самого снега ложится к его ногам
 	if not one.hits.dig then
+		b.own.duck, b.own.duckside = ease(t / 0.2), one.side
 		base = Sea.skirt(one, base, RING)
 		return base, if left < 0.5 then "offer" else nil, 0.25
 	end
@@ -367,7 +387,7 @@ function Whale.climb(one: any, t: number): (Stance.Spec, any)
 	local b, k, side = one.body, one.doll.k, one.side
 	local own = b.own
 	local at, w = lift(b, k, t)
-	own.way = { at = side3(at, side), w = w }
+	own.way, own.duck = { at = side3(at, side), w = w }, nil
 	own.ring = 1.1 * hill(t, HOP, HOP + 0.18, HOP + 0.2, 0.95) -- кольцо подхватывает ступни
 	own.edge = side * (1 - ease((t - HOP + 0.06) / 0.2))
 	local sway = hill(t, UP0, 0.9, 1.0, 1.3)
@@ -534,7 +554,7 @@ function Whale.depart(q: any, dt: number, tools: any): (CFrame, string?, number,
 	o.y = LOW * (1 - go) + (LOW + 0.9) * go - 0.25 * nod
 	-- Ближние крыло и плавник не возвращает, пока игрок отходит: он может уйти сразу и вдоль бока.
 	local near1 = put(side, 1, b.t)
-	for n, from in { FinA = 0.55, FinB = SKY + 0.1 } :: { [string]: number } do -- плавник расправляет уже в воздухе
+	for n, from in { FinA = SKY, FinB = SKY + 0.1 } :: { [string]: number } do -- плавник расправляет уже в воздухе
 		local keep = 1 - ease((t - from) / 0.5)
 		for _, j in { "1", "2" } do
 			local name = n .. (if side < 0 then "L" else "R") .. j
