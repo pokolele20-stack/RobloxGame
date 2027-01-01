@@ -641,6 +641,9 @@ function Kit.place(b: Body, base: CFrame)
 				ankle, rot = sole(l, p, l.yaw, l.roll)
 			end
 			ankle, rot = settle(l, p, hip, ankle, rot, b.dt)
+			if look.strut and l.mode == "step" then -- длинные пальцы на повороте не чертят под снегом
+				ankle = above(l, ankle, rot, min(l.p.Y, l.to.Y) + 0.55 * s * l.q * Kit.hill(l.u, 0.12, 0.34, 0.56, 0.84)) -- на бегу с запасом: стопа доворачивается не сразу
+			end
 		end
 		local goal = up:PointToObjectSpace(ankle) - hip0
 		local glide = if l.front then clamp(goal.Z * 0.16, -0.3 * s, 0.3 * s) else 0 -- лопатка едет за лапой
@@ -651,13 +654,10 @@ function Kit.place(b: Body, base: CFrame)
 			ankle = got
 			l.tear = true
 		end
-		local r1, r2 = CFrame.identity, CFrame.identity
-		if look.upright then -- корпус лежит, а ноги под ним стоят: углы бедра считаются от отвеса, иначе вынесенная вперёд нога оказалась бы выше бедра
-			local level = A(-asin(clamp(base:VectorToObjectSpace(up.LookVector).Y, -1, 1)), 0, 0)
-			r1, r2 = reach(l, level:Inverse() * goal)
-			r1 = level * r1
-		else
-			r1, r2 = reach(l, goal)
+		local level = if look.upright then A(-asin(clamp(base:VectorToObjectSpace(up.LookVector).Y, -1, 1)), 0, 0) else CFrame.identity -- корпус лежит, а ноги под ним стоят: углы бедра считаются от отвеса, иначе вынесенная вперёд нога оказалась бы выше бедра
+		local function bend(to: Vector3): (any, any)
+			local r1, r2 = reach(l, level:Inverse() * to)
+			return level * r1, r2
 		end
 		-- Сустав не быстрее мышцы: рывок, которого не было в шаге, растягивается на несколько кадров.
 		local most = 25.5 * b.dt
@@ -665,12 +665,62 @@ function Kit.place(b: Body, base: CFrame)
 			local _, turn = (was.Rotation:Inverse() * now):ToAxisAngle()
 			return if abs(turn) > most then was.Rotation:Lerp(now, most / abs(turn)) else now
 		end
-		if l.was and most > 0 then
-			r1, r2 = calm(nodes[l.b[1]].rot, r1) :: CFrame, calm(nodes[l.b[2]].rot, r2) :: CFrame
+		local w1, w2 = nodes[l.b[1]].rot :: CFrame, nodes[l.b[2]].rot :: CFrame
+		local held = l.was and most > 0
+		local function limb(to: Vector3): (any, any)
+			local r1, r2 = bend(to)
+			if held and look.strut then -- не успевает: стопа проходит к цели столько, сколько может, по прямой, а не провисает под снег
+				local function fast(a: CFrame, c: CFrame): boolean
+					local _, t1 = (w1.Rotation:Inverse() * a.Rotation):ToAxisAngle()
+					local _, t2 = (w2.Rotation:Inverse() * c.Rotation):ToAxisAngle()
+					return max(abs(t1), abs(t2)) > most
+				end
+				if fast(r1, r2) then
+					local old: Vector3 = (w1.Rotation :: any) * (l.v1 + (w2.Rotation :: any) * l.v2)
+					local a0, a1 = 0, 1
+					for _ = 1, 6 do
+						local mid = (a0 + a1) / 2
+						if fast(bend(old:Lerp(to, mid))) then
+							a1 = mid
+						else
+							a0 = mid
+						end
+					end
+					r1, r2 = bend(old:Lerp(to, a0))
+				end
+			end
+			if held then
+				r1, r2 = calm(w1, r1), calm(w2, r2)
+			end
+			return r1, r2
 		end
+		local r1, r2 = limb(goal)
 		local r3 = (up.Rotation * r1 * r2):Inverse() * rot
-		if l.was and most > 0 and l.b[3] then
-			r3 = calm(nodes[l.b[3]].rot, r3)
+		if held and l.b[3] then
+			r3 = calm(nodes[l.b[3]].rot :: CFrame, r3)
+		end
+		if look.strut and b.near then -- стопа не успела довернуться, и пальцы ушли под снег: нога поджимается ровно на столько
+			local root = hip0 + V3(0, 0, glide)
+			local foot: Vector3 = up * (root + (r1 :: any) * (l.v1 + (r2 :: any) * l.v2))
+			local face = up.Rotation * (r1 :: any) * (r2 :: any) * (r3 :: any).Rotation
+			local sunk = above(l, foot, face, base.Y - b.info.up).Y - foot.Y
+			if sunk > 0.02 then
+				r1, r2 = limb(up:PointToObjectSpace(foot + V3(0, sunk, 0)) - root)
+				r3 = (up.Rotation * r1 * r2):Inverse() * face
+				if held and l.b[3] then
+					r3 = calm(nodes[l.b[3]].rot :: CFrame, r3)
+				end
+			end
+		end
+		if look.strut and l.mode == "on" and l.was and (b.state == "air" or l.q > 0.7 and b.info.speed > 4 * s) then -- тело ушло вверх быстрее, чем нога разгибается: лапа отрывается, а не тянется за снегом
+			local foot: Vector3 = up * (hip0 + V3(0, 0, glide) + (r1 :: any) * (l.v1 + (r2 :: any) * l.v2))
+			if b.state ~= "air" and (foot - ankle).Magnitude > 0.1 * s then -- конец опоры на бегу: следующий кадр уже шаг
+				l.p += foot - ankle
+				ankle, l.tear = foot, true
+			elseif (foot - ankle).Magnitude > 0.1 * s then
+				local now: CFrame = CF(foot) * (up.Rotation * (r1 :: any) * (r2 :: any) * r3.Rotation)
+				ankle, rot, l.mode, l.rel, l.blend = foot, now.Rotation, "free", full:Inverse() * now, 1
+			end
 		end
 		nodes[l.b[1]].rot, nodes[l.b[2]].rot = CF(0, 0, glide) * r1, r2
 		if l.b[3] then
@@ -682,6 +732,22 @@ function Kit.place(b: Body, base: CFrame)
 		(look.plant :: any)(b, full)
 	end
 	b.rig:place(full)
+end
+
+-- Путь стоявшего рядом зверя к месту посадки, u от 0 до 1: дугой, по ходу, в конце поворот на место. Для видов со своим arrive, которым надо дойти раньше, чем кончится one.gap.
+function Kit.way(one: any, u: number): CFrame
+	local e, v = ease(u), 1 - ease(u)
+	local p: Vector3, q: Vector3 = one.start.Position, one.goal.Position
+	local far = (q - p).Magnitude
+	local a, c = p + one.start.LookVector * far * 0.35, q - one.goal.LookVector * far * 0.45
+	local at = p * v ^ 3 + a * (3 * v * v * e) + c * (3 * v * e * e) + q * e ^ 3
+	local way = (a - p) * (v * v) + (c - a) * (2 * v * e) + (q - c) * (e * e)
+	local _, y0 = one.start:ToEulerAnglesYXZ()
+	local _, y1 = one.goal:ToEulerAnglesYXZ()
+	local face = if way.Magnitude > 0.5 then atan2(-way.X, -way.Z) else y1
+	face = y0 + near(face - y0) * ease(u / 0.25)
+	face += near(y1 - face) * ease((u - 0.6) / 0.4)
+	return CF(at) * A(0, face, 0)
 end
 
 -- Седло и загривок относительно земли под зверем.
