@@ -738,7 +738,7 @@ Kraken.leave = { long = 1.2, off = 0.3, feet = LAND, pose = function(one: any, t
 	own.cr = 1 - ease((t - 0.62) / 0.35)
 	own.shove = hill(t, 0.5, 0.62, 0.9, 1.1)
 	own.hat = 0
-	own.fling = 1 - hill(t, 0.36, 0.66, 0.92, 1.18)
+	own.fling = 1 - hill(t, 0.36, 0.66, 0.84, 1.34)
 	return "offer", 0.2
 end }
 function Kraken.spot(one: any): CFrame
@@ -747,7 +747,7 @@ end
 -- Щупальце подставляет завиток сбоку; седок перескакивает на него, съезжает дугой вниз, у снега завиток пружинит, и седок спрыгивает.
 local function away(seat: Vector3, t: number, k: number): Vector3 -- куда завиток уходит из-под седока
 	local w = ease((t - 0.84) / 0.36)
-	return seat + V3(4.5 * ease((t - 0.94) / 0.5), 0.35 * hill(t, DROP, 0.8, 0.82, 0.9) + 1.6 * w * w * k, -4.6 * w * (1 + k) / 2)
+	return seat + V3(4.5 * ease((t - 0.94) / 0.7), 0.35 * hill(t, DROP, 0.8, 0.82, 0.9) + 1.6 * w * w * k, -4.6 * w * (1 + k) / 2)
 end
 local function loose(t: number): number
 	return 1 - ease((t - 1.02) / 1)
