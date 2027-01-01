@@ -14,7 +14,7 @@ local TAU = pi * 2
 
 local Beast: any = {
 	firm = true, toe = 0.2, peel = 0.15, settle = 0.16, near = 0.92, height = 5.9, loft = 0.2, run = 30, nose = 4.8, zoom = 19, bounce = 14, start = 0.5, wide = 2, turn = 1, track = "claw", room = 7, spring = 1, soak = 0.5, touch = 0.43, close = 0.85, bye = true, bow = 0.55, stoop = 0.02,
-	hinge = V3(0, 2.4, 0.9), on = "Body", seat = V3(0.12, 5.93, 1.05), hang = V3(1.65, -1.45, -0.55), grip = { V3(0.5, 5.6, 0.42) },
+	hinge = V3(0, 2.4, 0.9), on = "Body", seat = V3(0.12, 5.93, 1.05), hang = V3(0.8, -0.75, -1.5), grip = { V3(0.9, 5.5, 0.85) },
 	pad = { { 0.1, 5.9, 0.8, 0 }, { -0.3, 5.75, 1, 0 }, { 0.6, 5.85, 1, 0 }, { 0.1, 5.95, 1.15, 0 }, { 0.28, 5.97, 1.26, 0 }, { -0.25, 5.75, 1.4, 0 }, { 0.6, 5.75, 1.45, 0 } },
 	legs = { LegFL = { tip = 1.3, heel = 0.3 }, LegFR = { tip = 1.3, heel = 0.3 }, LegBL = { tip = 1.3, heel = 0.3 }, LegBR = { tip = 1.3, heel = 0.3 } },
 	gaits = {
@@ -51,7 +51,7 @@ end
 -- Стоит: нос работает без остановки, уши ловят звуки.
 local function breathe(o: Kit.Pose, t: number)
 	local air = sin(t * 2.3)
-	o.y, o.swell, o.pitch = 0.03 + 0.02 * air, 0.05 * air, 0.006 * air
+	o.y, o.swell, o.pitch = 0.07 + 0.02 * air, 0.05 * air, 0.006 * air
 	o.x, o.roll = 0.05 * sin(t * 0.7), -0.015 * sin(t * 0.7)
 	o.nose, o.look, o.tilt = -0.02 + 0.03 * sin(t * 9) * (0.5 + 0.5 * sin(t * 0.9)) + 0.05 * sin(t * 0.8), 0.24 * sin(t * 0.5) + 0.06 * sin(t * 1.3 + 1), 0.05 * sin(t * 0.7 + 2)
 	o.jaw = 0.03 + 0.03 * air
@@ -62,7 +62,7 @@ function P.idle(o: Kit.Pose, _: number, i: Kit.Info)
 	breathe(o, i.t)
 end
 function P.walk(o: Kit.Pose, p: number, i: Kit.Info) -- вразвалку, нюхает дорогу
-	o.y = 0.06 + 0.05 * wave(p, 0.12, 2)
+	o.y = 0.1 + 0.05 * wave(p, 0.12, 2)
 	o.x, o.roll = -0.1 * wave(p, 0.05), 0.07 * wave(p, 0.05)
 	o.pitch, o.bend, o.twist = 0.015 * wave(p, 0.2, 2), 0.08 * wave(p, 0.3), 0.04 * wave(p, 0.28)
 	o.nose, o.look = -0.12 + 0.05 * wave(p, 0.32, 2), -0.1 * wave(p, 0.3)
@@ -90,7 +90,7 @@ function P.bound(o: Kit.Pose, p: number, i: Kit.Info) -- панцирь не г�
 	tail(o, -0.2 + 0.22 * wave(p, 0.6), 0, 0.08, TAU * p)
 	ears(o, 0.45 + 0.14 * wave(p, 0.55), 0)
 	local _ = i
-	o.BL, o.BR, o.FL, o.FR = V3(0, 0, 1.28), V3(0, 0, 1.28), V3(0, 0, 1.7), V3(0, 0, 1.7)
+	o.BL, o.BR, o.FL, o.FR = V3(0, 0, 1.4), V3(0, 0, 1.4), V3(0, 0, 1.7), V3(0, 0, 1.7)
 end
 local function legs(o: Kit.Pose, front: Vector3, back: Vector3, c: number, d: number)
 	o.fFL, o.fFR, o.fBL, o.fBR = 1, 1, 1, 1
