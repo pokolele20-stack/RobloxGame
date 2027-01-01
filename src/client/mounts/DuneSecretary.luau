@@ -284,8 +284,8 @@ function P.vault(o: Kit.Pose, p: number, i: Kit.Info)
 	o.y += -0.45 * low + 0.16 * kick - 0.12 * snap
 	o.pitch += 0.05 * low - 0.05 * kick
 	o.neck += -0.14 * low + 0.1 * kick + 0.08 * snap
-	o.look -= side * (0.85 * own.watch)
-	o.nose += -0.15 * own.watch
+	o.look -= side * (0.85 * own.glance)
+	o.nose += -0.15 * own.glance
 	fan(o, 0.1 + 0.2 * low - 0.2 * snap, 0.3 + 0.9 * snap)
 	both(o, spread(FLAT, 0.03 + 0.2 * kick))
 	put(o, -side, spread(FLAT, 0.03 + 0.3 * kick))
@@ -299,7 +299,7 @@ Bird.leave = { long = 1.19, off = PUSH + 0.04, feet = FEET, pose = function(one:
 	own.low = hill(t, 0, 0.13, 0.15, PUSH + 0.1)
 	own.quiet = ease(t / 0.24) -- смотрит на гостя до конца, а не дёргает головой вслед своим мыслям
 	own.kick = hill(t, PUSH - 0.04, PUSH + 0.1, PUSH + 0.14, FEET - 0.1)
-	own.watch = ease((t - 0.26) / 0.28)
+	own.glance = ease((t - 0.26) / 0.28)
 	own.knee = hill(t, FEET + 0.07, FEET + 0.19, FEET + 0.2, FEET + 0.27) -- раньше нельзя: если игрок сразу ушёл, лапа обрывалась бы на взмахе
 	own.held = t > FEET + 0.07 and t < FEET + 0.27
 	own.snap = hill(t, FEET + 0.22, FEET + 0.27, FEET + 0.34, FEET + 0.5)

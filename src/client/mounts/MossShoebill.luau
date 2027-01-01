@@ -290,7 +290,7 @@ function P.tray(o: Kit.Pose, p: number, i: Kit.Info)
 	o.y += (0.1 - 0.85 * down) * k
 	o.pitch += (0.3 - 0.85 * down) * k
 	o.yaw = -0.45 * side * k
-	local see = (own.watch or 0) * (1 - free) -- голова поворачивается дольше, чем садится тело
+	local see = (own.glance or 0) * (1 - free) -- голова поворачивается дольше, чем садится тело
 	o.look = o.look * (1 - see) - side * 1.25 * see
 	o.neck = o.neck * (1 - k) + (0.25 - 0.75 * down) * k
 	o.nose = o.nose * (1 - k) + (0.42 + 0.25 * down - 0.75 * (own.tip or 0)) * k
@@ -303,7 +303,7 @@ Shoebill.leave = { long = 1.2, off = 0.36, feet = FEET, pose = function(one: any
 	local own = one.body.own
 	own.side = one.side
 	own.ease = ease(t / 0.26)
-	own.watch = ease(t / 0.42)
+	own.glance = ease(t / 0.42)
 	own.down = ease((t - 0.34) / (OFFT - 0.34))
 	own.tip = ease((t - OFFT + 0.12) / 0.16)
 	own.free = ease((t - FEET - 0.04) / 0.3)
