@@ -2041,6 +2041,8 @@ local function begin(yard: Yard, pet: Pet, act: Walk.Act, late: boolean, new: bo
 			;(own :: Ahead).job.rush = true
 			job, scene = (own :: Ahead).job, LOOK
 		end
+	elseif act.act == "bowl" then
+		scene = Play.dish(info)
 	end
 	if pet.ahead and not job then
 		Play.drop(pet.ahead.job)
