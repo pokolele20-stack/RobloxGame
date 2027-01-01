@@ -174,6 +174,16 @@ function Sea.lie(b: any, list: { { any } }, drop: number?) -- drop: как бы�
 	local s, own, UP = b.s, b.own, V3(0, 1, 0)
 	local all: { [string]: Low | false } = b.low_ or {}
 	b.low_ = all
+	local done: { [any]: CFrame } = {} -- где уже посчитанные кости: список идёт от корня к концу
+	local function where(node: any): CFrame
+		local up = if node.parent then b.rig.nodes[node.parent] else nil
+		local root: CFrame = b.body
+		if up then
+			root = done[up] or where(up)
+			done[up] = root
+		end
+		return root * (CF(if up then node.home - up.home else node.home) * node.rot)
+	end
 	for _, part in list do
 		local name: string = part[1]
 		local p = all[name]
@@ -184,7 +194,9 @@ function Sea.lie(b: any, list: { { any } }, drop: number?) -- drop: как бы�
 		if not p then
 			continue
 		end
-		local bone = Kit.bone(b, name)
+		local node = b.rig.nodes[b.index[name]]
+		local bone = where(node)
+		done[node] = bone
 		local y = bone.Y
 		local lay = "lie" .. name
 		local was: number = own[lay] or 0
@@ -224,7 +236,9 @@ function Sea.lie(b: any, list: { { any } }, drop: number?) -- drop: как бы�
 		end
 		local to: Vector3? = own["way" .. name]
 		if lift > 0.001 and to then
-			b.rig.nodes[b.index[name]].rot *= CFrame.fromAxisAngle(bone:VectorToObjectSpace(to:Cross(UP)), lift)
+			local turned = CFrame.fromAxisAngle(bone:VectorToObjectSpace(to:Cross(UP)), lift)
+			node.rot *= turned
+			done[node] = bone * turned
 		end
 	end
 end
