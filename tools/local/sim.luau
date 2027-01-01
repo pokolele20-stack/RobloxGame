@@ -3,7 +3,7 @@ local fs, process, serde = require("@lune/fs"), require("@lune/process"), requir
 local luau, rbx = require("@lune/luau"), require("@lune/roblox")
 local args = process.args
 local KIND, WHAT, OUT = args[1], args[2], args[3]
-local opt = {} for i = 4, #args do opt[args[i]] = true end
+local opt: any = {} for i = 4, #args do local name, v = string.match(args[i], "^(%w+)=(.+)$") opt[name or args[i]] = v or true end
 local ROOT, HERE = "src/", "tools/local/"
 local M3 = require("./math3")
 local V3, CFrame, Color3, Enum = M3.Vector3, M3.CFrame, rbx.Color3, rbx.Enum
@@ -46,7 +46,7 @@ function I:IsA(c) return self.ClassName == c or c == "Instance" or c == "BasePar
 function I:FindFirstChild(n, deep) for _, c in self.kids do if c.Name == n then return c end if deep then local d = c:FindFirstChild(n, true) if d then return d end end end return nil end
 function I:WaitForChild(n) return self:FindFirstChild(n) end
 function I:FindFirstChildOfClass(n) for _, c in self.kids do if c.ClassName == n then return c end end return nil end
-I.FindFirstChildWhichIsA = I.FindFirstChildOfClass
+function I:FindFirstChildWhichIsA(n) for _, c in self.kids do if c:IsA(n) then return c end end return nil end
 function I:GetChildren() return table.clone(self.kids) end
 function I:GetDescendants() local out = {} local function go(o) for _, c in o.kids do table.insert(out, c) go(c) end end go(self) return out end
 function I:GetAttribute(n) return self.attrs[n] end
@@ -151,6 +151,7 @@ local bursts = {}
 local props = make("Folder")
 FAKE.Env = { view = function() return if opt.phone then rbx.Vector2.new(844, 390) else rbx.Vector2.new(1280, 720) end, safe = function(f, ...) f(...) end, player = me, test = true, film = nil, camera = function() return world.CurrentCamera end, players = function() return { me } end }
 FAKE.Rig = Rig Rig.root = props Rig.destroy = function(r) r:destroy() end
+function Rig.static(id, _, at, _, parent) local m = make("Model", parent or props) m.Name = id local p = make("Part", m) p.Color, p.Shape, p.CFrame = Color3.new(1, 1, 1), id, at return m end
 FAKE.Party = { petRig = petRig }
 FAKE.Fx = setmetatable({ burst = function(at, n, o) table.insert(bursts, { at.X, at.Y, at.Z, n, o.size or 1, o.smoke and 1 or 0, o.color and { o.color.R, o.color.G, o.color.B } or { 1, 1, 1 } }) end, shake = function() end }, { __index = function() return function() return stub end end })
 FAKE.Make = setmetatable({ part = function(size, at, color, parent, material, shape) local p = make("Part") p.Size, p.CFrame, p.Color, p.Material, p.Shape = size, at, color, material, shape p.Parent = parent or props return p end, soft = function() return { Enabled = true } end }, { __index = function() return function() return stub end end })
@@ -171,7 +172,8 @@ local hz = if opt.hz30 then 30 else 60
 local stick, hop, vy = V3.zero, 0, 0
 Mount.input = function() return stick end
 Mount.move = function(one, vx, vz, yaw) local p = root.Position root.CFrame = CFrame.new(p.X + vx / hz, p.Y, p.Z + vz / hz) * CFrame.Angles(0, yaw, 0) end
-Mount.source = function() if opt.dig then return nil end return CFrame.new(root.Position) * CFrame.Angles(0, if opt.back then 2.6 else 0.5, 0) * CFrame.new(-4.5, 0, -8) * CFrame.Angles(0, 2.3, 0) end
+local near0 = if opt.from then string.split(opt.from, ":") else { "-4.5", "-8", "2.3" } -- from=x:z:поворот, где стоял зверь
+Mount.source = function() if opt.dig then return nil end return CFrame.new(root.Position) * CFrame.Angles(0, if opt.back then 2.6 elseif opt.from then 0 else 0.5, 0) * CFrame.new(tonumber(near0[1]) or 0, 0, tonumber(near0[2]) or 0) * CFrame.Angles(0, tonumber(near0[3]) or 0, 0) end
 Mount.now = function() return now end
 local cam = world.CurrentCamera
 local eye = -0.35
@@ -187,6 +189,12 @@ local function legs(one, mark)
 	for _, l in b.legs do
 		local n1, n2, n3 = b.rig.nodes[l.b[1]], b.rig.nodes[l.b[2]], l.b[3] and b.rig.nodes[l.b[3]]
 		local hip, foot = n1.world.Position, n2.world * l.v2
+		if not b.look.upright then
+			local knee, calm = n2.world.Position - hip, l.v1
+			local up = (one.at * b.body).Rotation:Inverse() * knee
+			local function rise(v, len) return math.deg(math.asin(math.clamp(v / len, -1, 1))) end
+			note(mark .. ": бедро над горизонталью " .. l.name, rise(math.min(up.Y, knee.Y), up.Magnitude), math.max(20, rise(calm.Y, calm.Magnitude) + 20) + (if hip.Y - one.at.Y < 0.75 * l.h.Y or b.info.speed < 1 then 30 else 0), true)
+		end
 		if one.at.UpVector.Y > 0.9 and not l.front then note(mark .. ": пятка ниже таза", (hip.Y - foot.Y) / l.full, 0.02, false) end
 		if one.at.UpVector.Y > 0.9 then
 			local m = (n3 or n2).world
@@ -213,7 +221,7 @@ local function snap(one, mark)
 	end
 	solve()
 	f.man = {} for n, p in parts do if n ~= "HumanoidRootPart" then f.man[n] = { comps(p.CFrame), { p.Size.X, p.Size.Y, p.Size.Z } } end end
-	f.props = {} for _, p in props.kids do if p.Transparency < 0.98 and p.CFrame.Y > -50 and p.Size.Magnitude > 0.1 then table.insert(f.props, { comps(p.CFrame), { p.Size.X, p.Size.Y, p.Size.Z }, { p.Color.R, p.Color.G, p.Color.B }, r3(p.Transparency), tostring(p.Shape or "") }) end end
+	f.props = {} for _, p in props:GetDescendants() do if p.ClassName == "Part" and p.Transparency < 0.98 and p.CFrame.Y > -50 and p.Size.Magnitude > 0.1 then table.insert(f.props, { comps(p.CFrame), { p.Size.X, p.Size.Y, p.Size.Z }, { p.Color.R, p.Color.G, p.Color.B }, r3(p.Transparency), tostring(p.Shape or "") }) end end
 	f.cam = comps(cam.CFrame)
 	if one and one.body.base and one.body.rig.stood then
 		local b = one.body
