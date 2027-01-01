@@ -656,6 +656,9 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			end
 			if l.u >= 1 then
 				l.p, l.yaw, l.mode, l.roll, l.wait, l.soil, l.q = l.to, l.toYaw, "on", 0, 0, l.to.Y, 0
+				if #b.legs == 2 and ways and l.way then -- встала: опора и следующий вынос уже по нынешней походке. Без этого на бегу оставалась нога от шага
+					l.way = ways[if l.front then "F" else "B"]
+				end
 				local power = if going and pick then pick.hit else 0.25
 				Kit.hit(b, power * 2.2 * s)
 				if b.onFoot then

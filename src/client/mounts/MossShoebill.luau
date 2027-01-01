@@ -17,7 +17,7 @@ local mix, put, both = Wings.mix, Wings.put, Wings.both
 local TAU = pi * 2
 
 local LEAF = { 1.5, 0.3, 0.4 }
-local AIR = 0.17 -- доля круга, что стоит одна лапа: остальное время обе в воздухе
+local AIR = 0.175 -- доля круга, что стоит одна лапа: остальное время обе в воздухе
 local Shoebill: any = {
 	height = 9.7, run = 34, nose = 4.5, zoom = 16, bounce = 16, start = 0.61, turn = 0.95, spring = 1.05, room = 7, bye = true, fidget = true, print = 1, track = "claw", settle = 0.24, tread = 0.24, toe = 0.6, touch = 0.05,
 	glide = { fall = 13, flap = 46, over = 11 },
@@ -27,12 +27,12 @@ local Shoebill: any = {
 	legs = { LegL = { tip = 2.07, heel = 0.79 }, LegR = { tip = 2.07, heel = 0.79 } },
 	gaits = {
 		{ name = "stalk", gait = { from = 0, rate = function(v) return 0.62 + 0.08 * v end, duty = 0.62, high = { B = 0.7 }, curl = { B = 0.9 }, off = { LegL = 0, LegR = 0.5 }, hit = 0.35 } },
-		{ name = "dash", gait = { from = 10, rate = function(v) return 1.55 + 0.03 * v end, duty = AIR, high = { B = 0.5 }, curl = { B = 0.9 }, off = { LegL = 0, LegR = 0.5 }, hit = 0.75 } },
+		{ name = "dash", gait = { from = 10, rate = function(v) return 1.3 + 0.037 * v end, duty = AIR, high = { B = 0.5 }, curl = { B = 0.9 }, off = { LegL = 0, LegR = 0.5 }, hit = 0.75 } },
 	},
-	-- Как ходит тяжёлая цапля: лапа касается под телом, тело проезжает, толкают пальцы; щиколотка идёт вперёд первой, пальцы волочатся за ней и раскрываются перед самой землёй.
+	-- Как ходит тяжёлая цапля: лапа касается впереди таза, тело проезжает, толкают пальцы; щиколотка идёт вперёд первой, пальцы волочатся за ней и раскрываются перед самой землёй.
 	stride = {
-		stalk = { B = { roll0 = 0.01, flat = 0.3, from = 0.45, sl = 0.1, ext = 0.97, swing = { { -0.1, V3(0.6, -1.75, 0.85) }, { 0, V3(0.8, -1.65, 0.90) }, { 0.2, V3(1.25, -1.20, 0.85) }, { 0.38, V3(1.15, -0.95, 0.50) }, { 0.52, V3(0.55, -0.88, 0.10) }, { 0.64, V3(0, -1.05, -0.35) }, { 0.82, V3(-0.1, -1.45, -0.72) }, { 1, V3(0.01, -1.78, -0.55) }, { 1.1, V3(0.01, -1.90, -0.25) } } } },
-		dash = { B = { roll0 = 0.01, flat = 0.3, from = 0.45, sl = 0.1, ext = 0.975, swing = { { -0.1, V3(0.8, -1.50, 1.30) }, { 0, V3(1, -1.30, 1.55) }, { 0.16, V3(1.35, -1.05, 1.15) }, { 0.34, V3(1.2, -0.92, 0.55) }, { 0.48, V3(0.6, -0.86, 0.12) }, { 0.6, V3(0.05, -1.00, -0.32) }, { 0.78, V3(-0.1, -1.35, -0.85) }, { 0.92, V3(-0.02, -1.62, -0.90) }, { 1, V3(0.01, -1.78, -0.70) }, { 1.1, V3(0.01, -1.85, -0.30) } } } },
+		stalk = { B = { roll0 = -0.08, flat = 0.3, from = 0.45, sl = 0.1, ext = 0.97, swing = { { -0.1, V3(0.6, -1.75, 0.85) }, { 0, V3(0.8, -1.65, 0.90) }, { 0.2, V3(1.25, -1.20, 0.85) }, { 0.38, V3(1.15, -0.95, 0.50) }, { 0.56, V3(0.6, -0.9, -0.05) }, { 0.7, V3(0.1, -1.05, -0.5) }, { 0.86, V3(-0.1, -1.4, -0.88) }, { 1, V3(-0.08, -1.65, -0.85) }, { 1.1, V3(-0.08, -1.75, -0.7) } } } },
+		dash = { B = { roll0 = 0.01, flat = 0.2, from = 0.3, sl = 0, ext = 0.86, swing = { { -0.1, V3(0.8, -1.50, 1.30) }, { 0, V3(1, -1.30, 1.55) }, { 0.16, V3(1.35, -1.05, 1.15) }, { 0.34, V3(1.2, -0.98, 0.55) }, { 0.49, V3(0.66, -0.96, 0.08) }, { 0.63, V3(0.1, -1.08, -0.38) }, { 0.8, V3(-0.1, -1.33, -0.88) }, { 0.93, V3(-0.03, -1.6, -0.98) }, { 1, V3(0.01, -1.75, -0.82) }, { 1.1, V3(0.01, -1.85, -0.5) } } } },
 	},
 	soft = { Crest = LEAF, Tail = { 2.2, 0.45, 0.25 } },
 	poses = {},
@@ -105,12 +105,12 @@ end
 function P.dash(o: Kit.Pose, p: number, i: Kit.Info)
 	local on = clamp((i.speed - 9) / 18, 0, 1)
 	local hop = Wings.bound(p, AIR, 0.36, 0.28) * (0.35 + 0.65 * on)
-	o.y, o.fall = 0.08 + hop, max(0, hop)
+	o.y, o.fall = 0.08 + 0.12 * min(1, math.abs(i.turn) / 2) + hop, max(0, hop)
 	o.pitch, o.roll = -0.56 - 0.1 * on + 0.04 * wave(p, 0.16) + 0.03 * wave(p, 0.3, 2), 0.05 * wave(p, 0.15)
 	o.x, o.yaw = -0.14 * wave(p, 0.24), 0.07 * wave(p, 0.02)
 	o.neck, o.nose = 0.02 - 0.05 * wave(p, 0.28, 2), 0.02 + 0.05 * wave(p, 0.4, 2)
 	o.look, o.tilt = -0.06 * wave(p, 0.04), -0.05 * wave(p, 0.26)
-	o.L, o.R = V3(-0.1, 0, 0.1), V3(-0.1, 0, 0.1)
+	o.L, o.R = V3(-0.1, 0, -0.04), V3(-0.1, 0, -0.04)
 	o.jaw = 0.05 + 0.04 * wave(p, 0.5, 2)
 	local dash = clamp(i.accel / 36, 0, 1)
 	o.Crest = V3(-0.35 * on + 0.14 * wave(p, 0.6, 2), 0, 0.08 * wave(p, 0.5))
@@ -342,6 +342,10 @@ function Shoebill.slide(one: any, t: number): (Stance.Spec, any)
 		local late = max(0, t - FEET)
 		hip = from:Lerp(to, slip * (0.55 + 0.45 * slip)) + (to - from) * (1.45 / (FEET - OFFT + 0.06)) * late * exp(-late / 0.04) -- ноги гасят падение, а не встают колом
 	end
+	if not one.doll.d.knees and slip > 0 then -- прямые ноги не пружинят: последнюю пядь гасит сам
+		local low = st - 0.02 - hip.Y
+		hip += V3(0, (low + math.sqrt(low * low + 0.3)) / 2 * ease(slip * 4), 0)
+	end
 	local touch: Vector3 = one.slipTo or V3(X + 1, 0, 0)
 	if t < 0.05 then
 		one.slipTo = nil
@@ -400,9 +404,9 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local peer = hill(t, 0.02, 0.16, AIM - 0.06, AIM + 0.08) -- одним глазом, другим глазом
 	local aim = hill(t, AIM - 0.1, AIM + 0.2, HIT - 0.1, HIT)
 	local cock = hill(t, HIT - 0.16, HIT - 0.04, HIT - 0.03, HIT + 0.04) -- отвёл голову
-	local hit = hill(t, HIT - 0.13, HIT + 0.08, PULL - 0.18, PULL + 0.16)
+	local hit = hill(t, HIT - 0.25, HIT + 0.08, PULL - 0.18, PULL + 0.16)
 	local dig = hill(t, HIT + 0.14, HIT + 0.24, PULL - 0.18, PULL - 0.06)
-	local yank = hill(t, PULL - 0.08, PULL + 0.08, PULL + 0.2, PULL + 0.5)
+	local yank = hill(t, PULL - 0.1, PULL + 0.1, PULL + 0.2, PULL + 0.5)
 	local watch = hill(t, PULL + 0.2, PULL + 0.36, CATCH - 0.05, CATCH + 0.15)
 	local clap = hill(t, CATCH + 0.06, CATCH + 0.2, GIVE - 0.32, GIVE - 0.14) -- трещит клювом
 	local beg = hill(t, GIVE - 0.2, GIVE, GULP - 0.05, GULP + 0.05)
