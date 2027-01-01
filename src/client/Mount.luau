@@ -584,7 +584,18 @@ local function calmed(one: One, floor: CFrame, dt: number): CFrame
 	end
 	local s = e :: Ease
 	local k = 1 - exp(-dt * 9) -- место догоняет за 0,1 с, скорость медленнее: она и держит ход ровным
-	s.p += s.v * dt
+	local high = floor.Y
+	if one.air > 0 then -- высота в прыжке: сама летит по дуге, пакеты её только поправляют; на земле её держит снег
+		local h = 1 - exp(-dt * 24)
+		s.v += V3(0, if one.look.glide then 0 else -Workspace.Gravity * dt, 0)
+		high = s.p.Y + s.v.Y * dt
+		local off = floor.Y - high
+		high += off * h
+		s.v += V3(0, off * h * h / (4 * max(dt, 1e-3)), 0)
+	else
+		s.v = V3(s.v.X, max(0, one.vy), s.v.Z)
+	end
+	s.p = V3(s.p.X + s.v.X * dt, high, s.p.Z + s.v.Z * dt)
 	local miss = (floor.Position - s.p) * FLAT
 	s.p += miss * k
 	s.v += miss * (k * k / (4 * max(dt, 1e-3)))
@@ -592,7 +603,7 @@ local function calmed(one: One, floor: CFrame, dt: number): CFrame
 	local off = near(yaw - s.yaw)
 	s.yaw += off * k
 	s.w += off * (k * k / (4 * max(dt, 1e-3)))
-	return CF(s.p.X, floor.Y, s.p.Z) * A(0, s.yaw, 0)
+	return CF(s.p) * A(0, s.yaw, 0)
 end
 local function rider(one: One, dt: number)
 	local root, doll, b = one.root, one.doll, one.body
