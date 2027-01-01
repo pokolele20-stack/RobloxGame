@@ -72,6 +72,7 @@ local cam = WS.CurrentCamera
 local KIND = "storm_wolf" -- слово в имени сцены: часть имени вида (_phoenix, _shoebill) или короткое из списка
 for word, kind in { dome = "prism_ceratops", fire = "inferno_dragon", hoop = "hoop_cobra", mammoth = "frost_mammoth", hare = "frost_jerboa" } do if string.find(arg, "_" .. word) then KIND = kind end end
 for kind in require(Shared.Mounts).KIND do for _, word in string.split(kind, "_") do if string.find(arg .. "_", "_" .. word .. "_", 1, true) then KIND = kind end end end
+for kind in require(Shared.Mounts).KIND do if string.find(arg, kind, 1, true) then KIND = kind end end -- имя целиком важнее одного слова: crystal есть у трёх зверей
 local SEA: { [string]: { any } } = { kraken = { "candy_kraken", 1.5, 2.2 }, nautilus = { "crystal_nautilus", 1.3, 1.2 }, narwhal = { "frost_narwhal", 1.3, 0.5 }, hippocampus = { "candy_hippocampus", 1.3, 1 }, glaucus = { "candy_glaucus", 1.2, 0 }, angler = { "toxic_angler", 1.3, 1 }, hydra = { "toxic_hydra", 1.6, 2 }, anomalocaris = { "star_anomalocaris", 1.3, 0.5 }, leviathan = { "astral_leviathan", 1.6, 1.5 } } -- вид, во сколько раз дальше камера, насколько выше целит
 local sea = nil
 for word, v in SEA do if string.find(arg, "_" .. word) then sea = v end end
