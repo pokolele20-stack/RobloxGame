@@ -4,7 +4,12 @@
 import json, sys, random, time, numpy as np
 from math import pi, atan2
 from multiprocessing import Pool
-N = 120; import os; BACK = [float(x) for x in os.environ.get("BACK", ".5,.35").split(",")] # насколько позади таза и плеча отрыв, доля ноги
+import os; BEND = float(os.environ.get("BEND", 0)) # лапа без кости стопы, но не столб (черепаха, морж): насколько прямая в опоре, голень считается с коленом, как в Kit
+CLAW = float(os.environ.get("CLAW", 0)) # докуда у задней когти, если они дальше края, через который катится стопа: на выносе не чертят под снегом
+AHEAD = float(os.environ.get("AHEAD", 0)) # двуногим: насколько щиколотка впереди таза в миг касания, доля ноги
+ROLL = float(os.environ.get("ROLL", .45)) # насколько поднята пятка в миг касания: тяжёлый встаёт на всю стопу
+side = lambda n: 'F' if n[3] == 'F' else 'B' # у двуногого короля ноги LegL и LegR
+N = 120; BACK = [float(x) for x in os.environ.get("BACK", ".5,.35").split(",")] # насколько позади таза и плеча отрыв, доля ноги
 def ease(u): u = np.clip(u, 0, 1); return u * u * (3 - 2 * u)
 def herm1(a, sa, b, sb, v): return a * (2 * v**3 - 3 * v * v + 1) + sa * (v**3 - 2 * v * v + v) + b * (3 * v * v - 2 * v**3) + sb * (v**3 - v * v)
 def keys(T, V, u): # как Kit.keys: наклон по соседям, крайние отрезки не нужны
@@ -13,9 +18,9 @@ def keys(T, V, u): # как Kit.keys: наклон по соседям, край
     return herm1(V[i], s[i] * lo, V[i + 1], s[i + 1] * lo, v)
 class Leg:
     def __init__(z, kind, gait, leg):
-        d = json.load(open('out/gait_%s.json' % kind)); g = [q for q in d['gaits'] if q['name'] == gait][-1]; name = [n for n in g['names'] if n[3] == leg][0]; i = g['names'].index(name); z.g = g; z.name = name
+        d = json.load(open('out/gait_%s.json' % kind)); g = [q for q in d['gaits'] if q['name'] == gait][-1]; name = [n for n in g['names'] if side(n) == leg][0]; i = g['names'].index(name); z.g = g; z.name = name
         q = d['legs'][name]; z.l1 = np.hypot(*q['v1']); z.l2 = np.hypot(*q['v2']); z.full = z.l1 + z.l2; z.ay = q['a'][0]; z.tip = q['tip']; z.side = -1 if q['front'] else 1; z.az = q['a'][1]
-        z.long = g['long']; z.v = g['v']; z.D = g['duty']; z.L = z.full + z.tip; z.three = q['a'][0] > .5; z.heel = q.get('heel', .85 * q['tip']); z.hang = atan2(q['v2'][0], -q['v2'][1])
+        z.long = g['long']; z.v = g['v']; z.D = g['duty']; z.L = z.full + z.tip; z.three = q['a'][0] > .5; z.heel = q.get('heel', .85 * q['tip']); z.claw = max(z.tip, CLAW if z.side > 0 else 0); z.hang = atan2(q['v2'][0], -q['v2'][1])
         r = np.array(g['rows']); p = (r[:, 0] - g['off'][name]) % 1; o = np.argsort(p); p = p[o]; h = np.stack([-r[o, 2 + 2 * i], r[o, 1 + 2 * i]], 1)
         f = 2 * pi * p[:, None] * np.arange(1, 7); M = np.concatenate([np.ones((len(p), 1)), np.cos(f), np.sin(f)], 1); z.fit = np.linalg.lstsq(M, h, rcond=None)[0]
         rest = np.array([-q['v1'][1], q['v1'][0]]); z.calm = atan2(rest[1], rest[0])
@@ -61,20 +66,21 @@ class Leg:
         end = np.where(on)[0][-1]; hind = z.side > 0; sw = ~on; fast = z.v * z.long * z.D / z.L; L = z.L
         up = np.sin(th) # бедро: 0 горизонтально
         f = max(R.max(), 12) + .4 * R.max(1).mean() + .3 * np.sqrt((R**2).mean()) + 12 * np.abs(np.diff(R, axis=1)).mean()
-        f += 250 * max(0, back * (1 if z.three else .84) - (h[end, 0] - toe[end, 0] + (0 if z.three else z.tip)) / (L if z.three else z.full)) + 200 * max(0, (.92 if fast > .45 else .86) - e[end]) + 400 * max(0, e.max() - .985)
+        f += (2500 if BEND else 250) * max(0, back * (1 if z.three or BEND else .84) - (h[end, 0] - toe[end, 0] + (0 if z.three or BEND else z.tip)) / (L if z.three or BEND else z.full)) + 200 * max(0, (.92 if fast > .45 else .86) - e[end]) + (1500 if BEND else 400) * max(0, e.max() - .985)
         f += 120 / z.full * max(0, .22 * z.full - (h[:, 1] - a[:, 1]).min()) + 400 / L * max(0, .012 * L - toe[sw][2:-2, 1].min() if sw.sum() > 6 else 0) + 120 * max(0, .5 - e.min())
         f += 150 * max(0, np.where(z.side > 0, up, up).max() - .1) + 60 * max(0, e[sw][len(e[sw]) // 3: 3 * len(e[sw]) // 4].min() - .78)
         f += 60 * max(0, .74 - e[0]) + 200 * max(0, r.max() - 2.3) + 200 * max(0, -r.min() - .5) + 120 / L * max(0, (toe[sw][:, 1].max() - .42 * L)) + 40 * abs(min(0, toe[0, 0] - h[0, 0] - .05 * L)) / L
+        f += 400 * max(0, AHEAD - (a[0, 0] - h[0, 0]) / z.full)
         if not z.three: # столб: толстая нога стоит почти прямой, касается впереди, стопа отрывается невысоко
-            edge = a[sw][:, 1] - z.ay * np.cos(r[sw]) - np.maximum(z.tip * np.sin(r[sw]), -z.heel * np.sin(r[sw])); f += 400 / L * max(0, .01 * L - edge[2:-2].min()) + 250 * max(0, r.max() - (.95 if hind else 1.15)) + 250 * max(0, .22 - (toe[0, 0] - z.tip - h[0, 0]) / z.full) + 200 * max(0, -r.min() - .5)
-            f += 200 * max(0, up.max() + .45)
-            mid = e[on][int(on.sum() * .25): int(on.sum() * .8)]; f += 500 * max(0, .965 - mid.min()) + 300 * max(0, .95 - e[on][:-2].min()) + 200 * max(0, r[0] - 0) + 200 * max(0, r[0] - .03) + 100 * max(0, .82 - e[on].min())
+            edge = a[sw][:, 1] - z.ay * np.cos(r[sw]) - np.maximum(z.claw * np.sin(r[sw]), -z.heel * np.sin(r[sw])); f += 400 / L * max(0, .01 * L - edge[2:-2].min()) + 250 * max(0, r.max() - (.95 if hind else 1.15)) + 250 * max(0, .22 - (toe[0, 0] - z.tip - h[0, 0]) / z.full) + 200 * max(0, -r.min() - .5)
+            f += 200 * max(0, up.max() + .45) + (700 * max(0, r[on].max() - (.42 if hind else .7)) if BEND else 0) # стопа без сустава: круто встала, значит пальцы ушли под снег
+            mid = e[on][int(on.sum() * .25): int(on.sum() * .8)]; f += 500 * max(0, (BEND or .965) - mid.min()) + 300 * max(0, (BEND and BEND - .04 or .95) - e[on][:-2].min()) + 200 * max(0, r[0] - 0) + 200 * max(0, r[0] - .03) + 100 * max(0, .82 - e[on].min())
         if sw.sum() > 8: # вынос: лапа не чиркает, кисть передней подогнута назад, пока не прошла под плечом
             m = np.where(sw)[0]; i, j = m[int(len(m) * .3)], m[int(len(m) * .5)]
             f += 300 / L * max(0, (.04 + .1 * min(1, fast)) * L - toe[i:j + 1, 1].min()) + (0 if hind else 40 * max(0, 1.5 - r[i]) + 30 * max(0, 1.1 - r[j]) + 60 * max(0, e[j] - .74))
         return f
 def start(z, back):
-    c = dict(off=-.2 * z.L + z.hip(np.array([z.D / 2]))[0, 0], roll0=.1, flat=.4, ext=.94, sl=.2, **{'from': .3}); return z.seed(c)
+    c = dict(off=-.2 * z.L + z.hip(np.array([z.D / 2]))[0, 0], roll0=min(.1, ROLL), flat=.4, ext=.94, sl=.2, **{'from': .3}); return z.seed(c)
 def seed(z, c):
     c['swing'] = [[.18, [1.2, -.55 * z.full, .0]], [.42, [1.2, -.55 * z.full, 0]], [.66, [.7, -.65 * z.full, 0]], [.85, [.2, -.75 * z.full, 0]]]; H = z.cyc(c); p, on, h, a, r, toe = H; A1 = (a - h)[np.where(on)[0][-1]]; A0 = (a - h)[0]
     for q in c['swing']: u = ease(q[0]); q[1] = [q[1][0], float(A1[0] + (A0[0] - A1[0]) * u), q[1][1]]
@@ -89,7 +95,7 @@ def mut(c, k, L):
             if i == 3: q[0] = g(q[0], .03, (c['swing'][j - 1][0] if j else 0) + .09, (c['swing'][j + 1][0] if j < 3 else 1) - .09)
             else: q[1][i] = g(q[1][i], .12 if i == 0 else .035 * L, -99, 99)
         else:
-            s, lo, hi = {'off': (.03 * L, -99, 99), 'roll0': (.05, .02, .45), 'flat': (.05, .25, .6), 'ext': (.02, .8, .975), 'sl': (.15, -.6, 1.5), 'from': (.05, .15, .65)}[w]; c[w] = g(c[w], s, lo, hi)
+            s, lo, hi = {'off': (.03 * L, -99, 99), 'roll0': (.05, .02, ROLL), 'flat': (.05, .25, .6), 'ext': (.02, .8, .975), 'sl': (.15, -.6, 1.5), 'from': (.05, .15, .65)}[w]; c[w] = g(c[w], s, lo, hi)
     return c
 def job(a):
     kind, gait, leg, back, sec, duty, s = a; random.seed(s); z = Leg(kind, gait, leg); z.D = duty or z.D; c = start(z, back); f = z.cost(c, back); t = time.time(); n = 0
@@ -108,7 +114,7 @@ def line(z, c): return '{ roll0 = %.3g, flat = %.3g, from = %.3g, sl = %.3g, ext
 if __name__ == '__main__': # gait.py <вид> <секунд на ногу> [походка ...]
     from PIL import Image
     kind, sec = sys.argv[1], float(sys.argv[2]); d = json.load(open('out/gait_%s.json' % kind)); names = list(dict.fromkeys(g['name'] for g in d['gaits'])); names = sys.argv[3:] or names
-    feet = [x for x in 'BF' if any(n[3] == x for n in d['legs'])]; todo = [(g, l) for g in names for l in feet]; ims = []; table = {}
+    feet = [x for x in 'BF' if any(side(n) == x for n in d['legs'])]; todo = [(g, l) for g in names for l in feet]; ims = []; table = {}
     with Pool(4) as q: got = q.map(job, [(kind, g, l, BACK[0] if l == "B" else BACK[1], sec, None, s) for g, l in todo for s in (1, 2)], chunksize=1)
     for n, (g, l) in enumerate(todo):
         f, c, _ = min(got[2 * n: 2 * n + 2], key=lambda x: x[0]); z = Leg(kind, g, l); p, on, h, a, r, toe, th, e, R = z.rates(c); end = np.where(on)[0][-1]; z.cyc(c); path = 'out/gait_%s_%s_%s' % (kind, g, l)

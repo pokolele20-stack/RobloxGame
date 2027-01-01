@@ -166,7 +166,7 @@ end
 
 -- Трюк: топнул, скала выросла под ним, собрал все четыре копыта на верхушке, поймал равновесие, постоял хозяином, топнул ещё раз, скала рассыпалась. own.trick от 0 до 1.
 local LONG = 4.9
-local STAMP, UP, TOP, CRACK, OFF, HIT = { 0.24, 0.5 }, 0.72, 1.14, 3.1, 3.3, 3.82
+local STAMP, UP, TOP, CRACK, OFF, HIT = { 0.24, 0.5 }, 0.72, 1.16, 3.1, 3.3, 3.84
 local HIGH = 2.3 -- верхушка скалы
 local SPOT = { LegFL = V3(-0.42, 0, -0.42), LegFR = V3(0.42, 0, -0.3), LegBL = V3(-0.42, 0, 0.62), LegBR = V3(0.42, 0, 0.78) } :: { [string]: Vector3 } -- где на ней копыта
 local function tower(t: number): number -- высота скалы
@@ -178,12 +178,12 @@ local function body(t: number): number -- на сколько поднят зв�
 	elseif t < TOP then
 		local u = (t - UP) / (TOP - UP)
 		u = u * u * 1.16 / (u + 0.16) -- сначала поддаются ноги, потом поехало тело
-		return HIGH * u + 1.5 * u * (1 - u)
+		return HIGH * u + 1 * u * (1 - u)
 	elseif t < OFF then
 		return HIGH
 	elseif t < HIT then
 		local u = (t - OFF) / (HIT - OFF)
-		return HIGH * (1 - u) + 4.3 * u * (1 - u)
+		return HIGH * (1 - u) + 3.2 * u * (1 - u)
 	end
 	return 0
 end
@@ -195,7 +195,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local wob = hill(t, TOP, TOP + 0.08, 1.35, 1.85)
 	local king = hill(t, 1.7, 2.1, 2.95, 3.1)
 	local calm = 1 - max(on, hill(t, 0.05, 0.2, 4.6, 4.85))
-	local down, land = hill(t, OFF + 0.08, OFF + 0.34, HIT + 0.02, HIT + 0.3), hill(t, HIT - 0.01, HIT + 0.12, HIT + 0.14, HIT + 0.48)
+	local down, land = hill(t, OFF + 0.08, OFF + 0.34, HIT + 0.02, HIT + 0.3), hill(t, HIT - 0.01, HIT + 0.17, HIT + 0.18, HIT + 0.5)
 	local stamp = 0
 	for _, at in STAMP do
 		stamp = max(stamp, hill(t, at - 0.17, at - 0.06, at - 0.05, at))
@@ -204,7 +204,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local q = t * 9.5
 	i.own.soar = 0.9 * body(t) / HIGH * HIGH * 0.8
 	o.x = o.x * calm + wob * 0.14 * sin(q)
-	o.y += body(t) - 0.5 * press - 0.16 * on + 0.1 * king - 0.55 * land - 0.1 * again
+	o.y += body(t) - 0.5 * press - 0.16 * on + 0.1 * king - 0.68 * land - 0.1 * again
 	o.z = wob * 0.1 * cos(q * 0.8)
 	o.roll = o.roll * calm + wob * 0.13 * sin(q + 0.6)
 	o.pitch += 0.05 * press + wob * 0.06 * cos(q * 0.8) + 0.05 * king + 0.16 * cos(min(1, max(0, (t - OFF) / (HIT - OFF))) * pi) * hill(t, OFF - 0.02, OFF + 0.14, HIT - 0.06, HIT + 0.16) - 0.07 * land
@@ -323,7 +323,7 @@ function Beast.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number,
 	rock(one, t)
 	local wob = hill(t, TOP - 0.05, TOP + 0.1, 1.45, 1.85)
 	local look, cheer = hill(t, 1.85, 2.1, 2.45, 2.65), hill(t, 2.55, 2.72, 2.95, 3.08)
-	local fall, hit = hill(t, OFF + 0.05, OFF + 0.25, HIT - 0.05, HIT + 0.04), hill(t, HIT, HIT + 0.08, HIT + 0.14, HIT + 0.5)
+	local fall, hit = hill(t, OFF + 0.05, OFF + 0.25, HIT - 0.08, HIT + 0.16), hill(t, HIT, HIT + 0.14, HIT + 0.18, HIT + 0.5)
 	local squash = hill(t, UP - 0.02, UP + 0.1, UP + 0.16, TOP + 0.02)
 	local q = t * 9.5
 	-- Прижало на подъёме; ловит равновесие руками против крена; козырьком смотрит с вершины; кулак вверх; на спуске привстал.
@@ -381,7 +381,7 @@ function Beast.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number,
 		tools.hear(base.Position, "snow_out", 1.1, 0.8)
 	end)
 	on(HIT, function()
-		Kit.hit(b, 9 * b.s)
+		Kit.hit(b, 6 * b.s)
 		tools.puff((base * CF(0, 0.2, -1.5 * b.s)).Position, 1.2)
 		tools.puff((base * CF(0, 0.2, 1.8 * b.s)).Position, 0.8)
 		tools.hear(base.Position, "land", 0.9, 0.9)

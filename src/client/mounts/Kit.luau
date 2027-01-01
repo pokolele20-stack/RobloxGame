@@ -18,13 +18,14 @@ export type Look = {
 	legs: { [string]: { tip: number, heel: number, y: number?, z: number? } }, -- края подошвы от щиколотки, вперёд и назад
 	gaits: { { name: string, gait: Gait } }, poses: { [string]: (Pose, number, Info) -> () },
 	soft: { [string]: { number } }, -- мягкие кости: частота, затухание, сила инерции
+	fold: number?, -- двуногий на бегу: ближе этой доли длины ноги щиколотка к бедру не подходит (иначе у короткого бедра колено у груди)
 	reins: boolean?, pad: { { number } }?, thigh: { { any } }?, -- pad: верх спины под седоком (tools/preview/mountpad.py)
 	 -- держатся за шею, а не за холку
 	[string]: any,
 }
 type Leg = {
 	name: string, key: string, front: boolean, side: number, b: { number }, h: Vector3, k: Vector3, a: Vector3, up: Vector3, v1: Vector3, v2: Vector3, bend: number, gap: number, l1: number, l2: number, full: number, tip: number, heel: number,
-	off: number, mode: string, p: Vector3, yaw: number, from: Vector3, fromYaw: number, to: Vector3, toYaw: number, u: number, dur: number, lift: number, high0: number, roll: number, roll0: number, curl: number, ankle: Vector3, was: CFrame?, hip: Vector3?, clear: number, blend: number, rel: CFrame, wait: number, lost: boolean, tear: boolean?, soil: number, off0: number, way: any, q: number, left: Vector3, rise: Vector3?, tilt0: number, air: boolean?, lie: number, -- soil: высота земли под лапой, даже если сама лапа до неё не достала; lost: не дотягивается, off0: доля шага, на которой оторвалась
+	off: number, drop: boolean?, idle: boolean?, late: number, mode: string, p: Vector3, yaw: number, from: Vector3, fromYaw: number, to: Vector3, toYaw: number, u: number, dur: number, lift: number, high0: number, roll: number, roll0: number, curl: number, ankle: Vector3, was: CFrame?, sole: CFrame?, hip: Vector3?, clear: number, blend: number, rel: CFrame, wait: number, lost: boolean, tear: boolean?, soil: number, heel0: number?, off0: number, way: any, q: number, left: Vector3, rise: Vector3?, tilt0: number, air: boolean?, fresh: number?, stuck: number?, lie: number, -- soil: высота земли под лапой, даже если сама лапа до неё не достала; lost: не дотягивается, off0: доля шага, на которой оторвалась,
 }
 type Soft = { i: number, dir: Vector3, w: number, z: number, g: number, x: Vector3, v: Vector3, name: string }
 export type Body = {
@@ -105,7 +106,7 @@ function Kit.new(rig: any, look: Look): Body
 		table.insert(legs, {
 			name = name, key = string.sub(name, 4), front = front, side = if h.X < 0 then -1 else 1, b = { index[name .. "1"], index[name .. "2"], index[name .. "3"] },
 			h = h, k = k, a = a, up = homes[if front then "Chest" else "Body"], v1 = v1, v2 = v2, bend = math.sign(gap), gap = gap, l1 = V3(0, v1.Y, v1.Z).Magnitude, l2 = V3(0, v2.Y, v2.Z).Magnitude, full = 0, tip = foot.tip * s, heel = foot.heel * s,
-			off = 0, mode = "", p = Vector3.zero, yaw = 0, from = Vector3.zero, fromYaw = 0, to = Vector3.zero, toYaw = 0, u = 1, dur = 0.2, lift = 0, high0 = 0, roll = 0, roll0 = 0, curl = 0, ankle = Vector3.zero, was = nil, hip = nil :: Vector3?, clear = 0, blend = 0, rel = CFrame.identity, wait = 0, lost = false, soil = 0, off0 = 0.5, way = nil, q = 0, left = Vector3.zero, rise = nil, tilt0 = 0, air = false, lie = 0,
+			off = 0, mode = "", p = Vector3.zero, yaw = 0, from = Vector3.zero, fromYaw = 0, to = Vector3.zero, toYaw = 0, u = 1, dur = 0.2, lift = 0, high0 = 0, roll = 0, roll0 = 0, curl = 0, ankle = Vector3.zero, was = nil, hip = nil :: Vector3?, clear = 0, blend = 0, rel = CFrame.identity, wait = 0, lost = false, soil = 0, off0 = 0.5, way = nil, q = 0, left = Vector3.zero, rise = nil, tilt0 = 0, late = 0, air = false, lie = 0,
 		})
 		local l = legs[#legs]
 		l.full = sqrt((l.l1 + l.l2) ^ 2 + (v1.X + v2.X) ^ 2)
@@ -210,22 +211,29 @@ end
 
 -- Живой шаг: look.stride[походка][F или B] описывает, что делает нога, числа снимает tools/preview/gait.py. В опоре { roll0, flat, from, sl, ext }: коснулась с пяткой на roll0,
 -- к доле flat легла, с доли from толкает: пятка идёт вверх ровно настолько, чтобы нога распрямилась до ext своей длины. В выносе swing = { { доля, V3(0, y, z) щиколотки от бедра, поворот } }.
+local function straight(l: Leg, yaw: number, hip: Vector3): number -- дальше пятку не поднять: стопа уже на одной линии с ногой
+	local toe = l.p + A(0, yaw, 0) * V3(0, 0, -l.tip)
+	local line = A(0, yaw, 0):Inverse() * (hip - toe)
+	return max(0, pi - atan2(l.a.Y, l.tip) - atan2(line.Y, -line.Z))
+end
 local function shove(l: Leg, w: any, hip: Vector3, yaw: number, q: number): number
-	local flat = w.roll0 * (1 - ease(q / w.flat))
+	local flat = (l.heel0 or w.roll0) * (1 - ease(q / w.flat))
 	local function long(roll: number): number
 		return ((sole(l, l.p, yaw, roll)) - hip).Magnitude / l.full
 	end
 	local at = long(flat)
 	if q < w.from or l.tilt0 == 0 then -- 0: стояла, шаг застал её посреди опоры
+		l.late = max(q, w.from)
 		l.tilt0 = min(at, 0.985) -- уже не достаёт: пятка поднимается сразу, а не ждёт толчка
 	end
-	local want = if q < w.from then 0.985 else Kit.herm({ { 0, l.tilt0, w.sl }, { 1, w.ext, 0 } }, (q - w.from) / (1 - w.from))
+	local want = if q < w.from then 0.985 else Kit.herm({ { 0, l.tilt0, w.sl * (1 - l.late) / (1 - w.from) }, { 1, w.ext, 0 } }, (q - l.late) / max(0.01, 1 - l.late))
 	if at <= want then
 		return flat
 	end
-	local toe = l.p + A(0, yaw, 0) * V3(0, 0, -l.tip)
-	local line = A(0, yaw, 0):Inverse() * (hip - toe)
-	local a0, a1 = flat, max(flat, pi - atan2(l.a.Y, l.tip) - atan2(line.Y, -line.Z)) -- дальше стопа уже на одной линии с ногой
+	local a0, a1 = flat, max(flat, straight(l, yaw, hip))
+	if long(a1) >= at then -- лапа ещё впереди таза: пятка вверх её только отдалила бы
+		return flat
+	end
 	for _ = 1, 9 do
 		local mid = (a0 + a1) / 2
 		if long(mid) > want then
@@ -239,7 +247,7 @@ end
 
 local function step(l: Leg, to: Vector3, yaw: number, dur: number, lift: number)
 	l.from, l.fromYaw, l.to, l.toYaw, l.u, l.dur, l.lift, l.roll0 = l.p, l.yaw, to, yaw, 0, dur, lift, l.roll
-	l.clear = 0
+	l.clear, l.drop, l.idle = 0, false, false
 	l.rise = nil -- вынос начинается оттуда, где лапа сейчас, а не с прошлого раза
 	if l.mode == "free" then -- из воздуха: лапа идёт к земле оттуда, где была
 		l.high0 = max(0, l.ankle.Y - to.Y - l.a.Y)
@@ -298,6 +306,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 	local going = pick ~= nil and want == nil
 	if going and b.gait == "" then -- с места: первой идёт та, что отстала
 		b.phase = look.start or 0
+		b.own.warm = if #b.legs == 2 then 0.2 else 0 -- четвероногим рано: у волка и мамонта лапа от этого не доставала
 		if look.stride then
 			for _, l in b.legs do
 				l.off = (pick :: Gait).off[l.name]
@@ -305,6 +314,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 		end
 	end
 	b.gait = if pick then high else ""
+	b.own.warm = max(0, (b.own.warm or 0) - dt) -- двуногий только что стоял: пятка поднимается за несколько кадров, а не за один
 	b.state = want or (if pick then high else "idle")
 	local rate = 0
 	if pick then
@@ -459,7 +469,8 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 				p = V3(p.X, y, p.Z)
 			end
 		end
-		return p, yaw + twirl(t)
+		local rel, more = near(yaw - (if l.mode == "step" then l.fromYaw else l.yaw)), twirl(t)
+		return p, yaw + clamp(more, min(0, -3 - rel), max(0, 3 - rel)) -- на быстром развороте забегает вперёд не дальше полуоборота: иначе стопа шла бы вокруг с другой стороны
 	end
 	local late, pair = nil :: Leg?, 0.3 * s
 	local push: number = ((look.push :: any) or 0) * s
@@ -472,7 +483,8 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 	local ways = if going and pick and look.stride then (look.stride :: any)[high] else nil
 	for _, l in b.legs do
 		local w = if ways then ways[if l.front then "F" else "B"] else nil
-		if l.way and not w and l.mode == "step" and l.was then -- живой шаг оборвался в воздухе: дальше обычный, оттуда, где лапа сейчас
+		local leapt = look.strut and want == "air" and l.mode == "step" and l.dur >= 1 and not going -- прыгнул посреди шага: лапа уходит в позу полёта сразу, а не ставится на снег, которого уже нет
+		if l.way and not w and l.mode == "step" and l.was and not leapt then -- живой шаг оборвался в воздухе: дальше обычный, оттуда, где лапа сейчас
 			local down = (sole(l, Vector3.zero, l.yaw, l.roll))
 			local at = l.ankle - down
 			l.p = V3(at.X, l.to.Y, at.Z)
@@ -487,7 +499,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 		end
 		if not (w and l.way and l.mode == "on") then -- походка сменилась, пока лапа стоит: шаг дотолкнёт по-старому
 			if l.way ~= w and l.mode == "on" then
-				l.tilt0 = 0
+				l.tilt0, l.heel0 = 0, l.roll -- стояла: опора идёт от того, как стопа лежит, а не от касания
 			end
 			l.way = w
 		end
@@ -510,8 +522,12 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			if l.mode == "free" and l.was and (b.phase - pick.off[l.name]) % 1 < pick.duty then
 				local roll = if l.b[3] then 0 else -asin(clamp(b.rig.nodes[l.b[2]].world.LookVector.Y, -1, 1)) -- столб касается краем, как наклонён
 				local at = l.ankle - (sole(l, Vector3.zero, l.yaw, roll))
-				l.p, l.mode, l.roll, l.wait, l.soil, l.off = V3(at.X, base.Y - info.up, at.Z), "on", roll, 0, base.Y - info.up, pick.off[l.name]
+				l.p, l.mode, l.roll, l.wait, l.soil, l.off, l.tilt0 = V3(at.X, base.Y - info.up, at.Z), "on", roll, 0, base.Y - info.up, pick.off[l.name], 0 -- 0: толкает от той длины, с какой приземлилась
+				l.fresh = 0.12
 			end
+		end
+		if leapt or look.strut and want == "air" and l.mode == "free" then -- и остаётся в ней, пока поза полёта набирает силу
+			free = 1
 		end
 		if free > 0.5 then -- держит тело: прыжок, поднятая лапа
 			local hold = l.mode == "on" and want == "air" and not l.front and info.up < push and info.vy > 0
@@ -532,41 +548,49 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			if l.mode == "on" then
 				l.q = if u > 0.5 + 0.5 * b.duty then 0 else clamp(u / b.duty, 0, 1) -- коснулась чуть раньше срока: это начало опоры, а не конец
 			end
-			if l.mode == "on" and (u > b.duty and u < 0.96 or l.lost and u > 0.08 or torn) then -- оторванная на бегу идёт дальше, а не висит
+			local stuck: number = if l.mode == "on" and u >= 0.96 then (l.stuck or 0) + dt else 0
+			l.stuck = stuck -- походка сменилась, и своя доля всё не наступает: не ждёт позади, а переступает
+			if l.mode == "on" and (u > b.duty and u < 0.96 or l.lost and u > 0.08 or torn or stuck > 0.05) then -- оторванная на бегу идёт дальше, а не висит
 				l.off0 = min(u, b.duty)
-				step(l, l.p, l.yaw, 1, pick.high[if l.front then "F" else "B"] * s)
+				step(l, l.p, l.yaw, if stuck > 0.05 then 0.9 else 1, pick.high[if l.front then "F" else "B"] * s)
 				if look.strut and look.upright then -- шаг из-под себя ниже, чем шаг с вынесенной назад ногой: иначе колено уходит к груди
 					l.lift *= 0.35 + 0.65 * clamp((base:PointToObjectSpace(l.p).Z - l.a.Z) / (0.45 * l.full), 0, 1)
 				end
 			elseif l.mode == "free" then
 				step(l, l.p, l.yaw, 1, 0.2 * s)
 				l.off0 = b.duty
+				l.idle = look.stride ~= nil and speed < 8 -- стоял с поднятой лапой и пошёл: несёт её спокойно
+				l.drop = look.strut ~= nil and u < b.duty -- по шагу ей стоять: доносит до снега, а не повисает у груди, дожидаясь своей доли
 			end
 			if l.mode == "step" then
 				local v = (u - l.off0) / (1 - l.off0)
-				if u < l.off0 or v < l.u - 0.3 then -- её доля уже началась заново: донести
+				if l.drop or u < l.off0 or v < l.u - 0.3 or #b.legs == 2 and u <= b.duty and l.u >= 0.5 then -- её доля уже началась заново или ей пора стоять: донести
 					v = 1
 				end
 				local left = max(0, 1 - v) * (1 - l.off0) / rate
-				l.to, l.toYaw = spot(l, if look.stride then min(0.45, left + 0.5 * b.duty / rate) else left + 0.5 * b.duty / rate) -- встаёт, поворачиваясь: дальше полусекунды не загадывает
-				if look.strut and l.hip then -- касание не дальше, чем достаёт нога: иначе лапа стоит, отрывается и снова тянется, дрожа в воздухе
-					local at = later(left)
-					local rel, hy = at:PointToObjectSpace(l.to), l.hip.Y - l.a.Y - (l.to.Y - base.Y)
-					local far = l.hip.Z - sqrt(max(0.01, (0.94 * l.full) ^ 2 - hy * hy - (rel.X - l.hip.X) ^ 2))
-					if rel.Z < far then
-						l.to = at * V3(rel.X, rel.Y, far)
+				local slow = (look.upright or look.strut or look.stride) and l.dur < 1 -- шаг начат стоя: на двух ногах лапа доносится, а не перескакивает за два кадра
+				if not (slow and l.u > 0.7) then -- уже опускается: ставится туда, куда шла, а не дальше по новому ходу
+					l.to, l.toYaw = spot(l, if look.stride then min(0.45, left + 0.5 * b.duty / rate) else left + 0.5 * b.duty / rate) -- встаёт, поворачиваясь: дальше полусекунды не загадывает
+					local near2 = look.near or look.strut and 0.94
+					if near2 and l.hip then -- касание не дальше, чем достаёт нога: иначе лапа стоит, отрывается и снова тянется, дрожа в воздухе
+						local at = later(left)
+						local rel, hy = at:PointToObjectSpace(l.to), l.hip.Y - (if look.strut then get("fall") * s else 0) - l.a.Y - (l.to.Y - base.Y)
+						local far = l.hip.Z - sqrt(max(0.01, (near2 * l.full) ^ 2 - hy * hy - (rel.X - l.hip.X) ^ 2))
+						if rel.Z < far then
+							l.to = at * V3(rel.X, rel.Y, far)
+						end
 					end
 				end
 				l.left = b.vel * left
 				local was = l.u
-				local slow = (look.upright or look.strut or look.stride) and l.dur < 1 -- шаг начат стоя: на двух ногах лапа доносится, а не перескакивает за два кадра
-				l.u = clamp(max(v, was), 0, if slow then was + dt / 0.22 elseif l.high0 > 0 or v >= 1 then was + dt / 0.09 else 1) -- сел с прыжка: лапа доходит, а не перескакивает
+				l.u = clamp(max(v, was), 0, if slow or l.idle then was + dt / 0.22 elseif l.high0 > 0 or v >= 1 then was + dt / 0.09 else 1) -- сел с прыжка: лапа доходит, а не перескакивает
 				l.curl = pick.curl[if l.front then "F" else "B"] * (if slow then 0.45 else 1)
 			end
 		else
 			local p, face = spot(l, 0)
 			if l.mode == "free" then
 				step(l, p, face, if want == "land" then (if l.front then 0.05 else 0.1) else 0.16, 0)
+				l.q = 0 -- опускается из воздуха, а не толкнулась: поднимать её над снегом не надо
 				l.curl = 0
 			elseif l.mode == "step" then
 				if l.dur >= 1 then -- шаг начат в беге: доносит
@@ -595,13 +619,13 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			end
 		end
 		if not busy then
-			local brisk = if want then look.tread or 0.24 else clamp(1.1 / max(1, abs(b.turn)), 0.13, 0.24)
+			local brisk = if want then look.tread or 0.24 else clamp(1.1 / max(1, abs(b.turn)), look.quick or 0.13, 0.24)
 			for _, l in { late, mate or late } :: { Leg } do
 				if l.mode == "on" then
 					local p, face = spot(l, brisk)
 					if (p - l.p).Magnitude > 0.05 * s or abs(near(face - l.yaw)) > 0.05 then
 						step(l, p, face, brisk, (look.toe or 0.45) * s)
-						l.curl = 0.5
+						l.curl = look.peel or (if look.upright and look.strut then 0.32 else 0.5) -- у длинной стопы меньше: пятка поднимает колено выше бедра
 					end
 				end
 			end
@@ -642,6 +666,10 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			end
 			if l.u >= 1 then
 				l.p, l.yaw, l.mode, l.roll, l.wait, l.soil, l.q = l.to, l.toYaw, "on", 0, 0, l.to.Y, 0
+				l.heel0 = nil
+				if #b.legs == 2 and ways and l.way then -- встала: опора и следующий вынос уже по нынешней походке. Без этого на бегу оставалась нога от шага
+					l.way = ways[if l.front then "F" else "B"]
+				end
 				local power = if going and pick then pick.hit else 0.25
 				Kit.hit(b, power * 2.2 * s)
 				if b.onFoot then
@@ -700,7 +728,7 @@ function Kit.place(b: Body, base: CFrame)
 			local down, _ = sole(l, l.to - l.left, l.toYaw, w.roll0)
 			local near2 = ease((l.u - 0.6) / 0.4)
 			local off = (o[l.key] or Vector3.zero) :: Vector3
-			local at = (hip + face * V3(l.a.X - l.h.X + off.X * l.side * s, q.Y * s, q.Z * s)):Lerp(down, near2)
+			local at = (hip + face * V3(l.a.X - l.h.X + off.X * l.side * s, q.Y * s, q.Z * s)):Lerp(down + V3(0, (o.fall or 0) * s, 0), near2) -- fall: тело ещё летит вниз, и лапа идёт к снегу вместе с ним, а не тянется прямой
 			local roll = q.X + (w.roll0 - q.X) * near2
 			if not l.rise then -- начинает оттуда, где лапа сейчас
 				l.rise, l.tilt0, l.q = l.ankle - at, l.roll - roll, l.u
@@ -715,7 +743,14 @@ function Kit.place(b: Body, base: CFrame)
 			ankle = above(l, ankle, rot, l.to.Y)
 		elseif (l.way or not l.b[3] and look.stride) and l.mode == "on" then
 			if l.b[3] then
+				local rolled = l.roll
 				l.roll = shove(l, l.way, hip, l.yaw, l.q)
+				local fresh: number = max(0, (l.fresh or 0) - b.dt)
+				l.fresh = fresh
+				if (b.own.warm or 0) > 0 or fresh > 0 then -- только что приземлилась посреди опоры: пятка поднимается, а не перескакивает
+					local quick = 9 * b.dt * (1 - 0.9 * fresh / 0.12)
+					l.roll = rolled + clamp(l.roll - rolled, -quick, quick)
+				end
 				ankle, rot = sole(l, l.p, l.yaw, l.roll)
 			else
 				ankle, l.roll = stump(l, l.p, l.yaw, lean)
@@ -731,15 +766,17 @@ function Kit.place(b: Body, base: CFrame)
 			end
 			local p, rolled = l.p + V3(0, high, 0), l.roll
 			if look.strut and l.mode == "on" then -- толчок: пятка уходит вверх, лапа катится через пальцы
-				l.roll = if b.gait ~= "" and b.state == b.gait then look.strut * ease(((b.phase - l.off) % 1 / b.duty - 0.45) / 0.55) else 0
+				l.roll = if b.gait ~= "" and b.state == b.gait then look.strut * ease((l.q - 0.45) / 0.55) else 0
+			elseif l.mode == "on" then -- пятка после толчка опускается, а не падает
+				l.roll = if look.stride then max(0, l.roll - b.dt * 7) else 0
 			end
 			ankle, rot = sole(l, p, l.yaw, l.roll)
-			local top = hip.Y - 0.36 * l.full
+			local top = hip.Y - (look.fold or 0.36) * l.full
 			if look.strut and look.upright and l.mode == "step" and ankle.Y > top then -- пятка не поднимается выше таза: стопа ложится, потом вся идёт ниже
 				local a0, a1 = min(0, l.roll), l.roll
 				for _ = 1, 6 do
 					local mid = (a0 + a1) / 2
-					if sole(l, p, l.yaw, mid).Y > top then
+					if sole(l, p, l.yaw, mid).Y > (if look.fold then top + 0.35 * max(0, p.Y - base.Y) else top) then -- fold: пальцы висят, пока есть куда
 						a1 = mid
 					else
 						a0 = mid
@@ -751,7 +788,10 @@ function Kit.place(b: Body, base: CFrame)
 			-- Не достаёт: пятка поднимается, носок стоит.
 			local most = l.full * (if look.strut and l.q > 0.3 and b.state == b.gait then 0.95 else 0.985) -- у самой прямой ноги колено щёлкает: последний запас добирает пятка
 			if l.mode == "on" and (ankle - hip).Magnitude > most then
-				local a0, a1 = if look.strut then l.roll else 0, if look.upright then 0.75 elseif look.stride then 1.35 else 1.15
+				local a0, a1 = l.roll, if look.upright then 0.75 elseif look.stride then 1.35 else 1.15
+				if not look.strut then
+					a1 = max(a0, min(a1, straight(l, l.yaw, hip)))
+				end
 				if look.strut and b.state == b.gait then -- пятка поднимается не быстрее мышцы: не успела, значит лапа уже отрывается
 					a1 = max(a0, min(a1, rolled + 16 * b.dt))
 				end
@@ -765,10 +805,9 @@ function Kit.place(b: Body, base: CFrame)
 					end
 				end
 				ankle, rot = sole(l, p, l.yaw, a1)
-				l.roll, l.lost = a1, a1 > (if look.upright then 0.7 elseif look.stride then 1.3 else 1.1) or look.strut and a1 >= top2 - 0.01
+				l.roll, l.lost = a1, if look.strut then a1 > (if look.upright then 0.7 elseif look.stride then 1.3 else 1.1) or a1 >= top2 - 0.01 else (ankle - hip).Magnitude > l.full
 			elseif l.mode == "on" then
-				l.roll, l.lost = if look.strut then l.roll elseif look.stride then max(0, l.roll - b.dt * 7) else 0, false -- пятка после толчка опускается, а не падает
-				ankle, rot = sole(l, p, l.yaw, l.roll)
+				l.lost = false
 			end
 			ankle, rot = settle(l, p, hip, ankle, rot, b.dt)
 			if look.strut and l.mode == "step" then -- длинные пальцы на повороте не чертят под снегом
@@ -825,6 +864,33 @@ function Kit.place(b: Body, base: CFrame)
 			return r1, r2
 		end
 		local r1, r2 = limb(goal)
+		if held and l.way and l.b[3] and l.mode == "on" and l.q > 0.3 then -- колено не успевает распрямиться за телом: остаток добирает пятка, носок стоит
+			local function miss(c1: any, c2: any, at: Vector3): number
+				return (up * (hip0 + V3(0, 0, glide) + c1 * (l.v1 + c2 * l.v2)) - at).Magnitude
+			end
+			if miss(r1, r2, ankle) > 0.03 * s then
+				local a0, a1 = l.roll, max(l.roll, min(straight(l, l.yaw, hip), l.roll + 0.4))
+				for n = 1, 5 do
+					local mid = if n == 1 then a1 else (a0 + a1) / 2
+					local at, face = sole(l, l.p, l.yaw, mid)
+					local c1, c2 = limb(up:PointToObjectSpace(at) - hip0 - V3(0, 0, glide))
+					if miss(c1, c2, at) > 0.03 * s then
+						if n == 1 then -- и пятка не спасает: лапа отрывается
+							break
+						end
+						a0 = mid
+					else
+						a1, r1, r2, ankle, rot, l.roll = mid, c1, c2, at, face, mid
+					end
+				end
+			end
+		end
+		if l.sole and look.stride and most > 0 then -- и сама стопа в мире поворачивается не рывком
+			local _, turn = ((l.sole :: CFrame):Inverse() * rot.Rotation):ToAxisAngle()
+			if abs(turn) > 1.1 * most then
+				rot = (l.sole :: CFrame):Lerp(rot.Rotation, 1.1 * most / abs(turn))
+			end
+		end
 		local r3 = (up.Rotation * r1 * r2):Inverse() * rot
 		if held and l.b[3] then
 			r3 = calm(nodes[l.b[3]].rot :: CFrame, r3)
@@ -852,11 +918,22 @@ function Kit.place(b: Body, base: CFrame)
 				ankle, rot, l.mode, l.rel, l.blend = foot, now.Rotation, "free", full:Inverse() * now, 1
 			end
 		end
+		if l.mode == "on" and not (look.strut and look.upright) and l.was and b.state ~= "air" then
+			local foot: Vector3 = up * (hip0 + V3(0, 0, glide) + (r1 :: any) * (l.v1 + (r2 :: any) * l.v2))
+			if (foot - ankle).Magnitude > 0.1 * s then -- суставы не довели до следа
+				l.p += V3(foot.X - ankle.X, 0, foot.Z - ankle.Z)
+				ankle = foot
+				if l.q > 0.5 or l.lost then -- конец опоры: нога кончилась, носок отрывается сейчас, а не тянется к следу; следующий кадр уже шаг
+					l.tear = true
+				end
+			end
+		end
 		nodes[l.b[1]].rot, nodes[l.b[2]].rot = CF(0, 0, glide) * r1, r2
 		if l.b[3] then
 			nodes[l.b[3]].rot = r3
 		end
 		l.ankle, l.was = ankle, CF(ankle) * rot
+		l.sole = (up.Rotation * (r1 :: any) * (r2 :: any) * (r3 :: any)).Rotation
 	end
 	if look.thick then -- хвост лежит на снегу, а не уходит в него: сустав, что ниже своей толщины, поднимает кость перед ним
 		for i, name in TAILS do
@@ -909,41 +986,74 @@ function Kit.place(b: Body, base: CFrame)
 	end
 end
 
--- Путь стоявшего рядом зверя к месту посадки, u от 0 до 1. Стоит к нему спиной: сперва поворачивается на месте, потом идёт, у места доворачивает. Поворот не быстрее TURN.
-local TURN = 7
+-- Путь стоявшего рядом зверя к месту посадки, u от 0 до 1. Издалека сперва идёт лицом вперёд, у игрока доворачивает и подходит к нему боком.
+-- Как доворачивать, выбирает один раз: в какую сторону, раньше или позже шага, с обходом или без, лишь бы не провести морду и бок сквозь игрока.
+local NEAR = 10 -- ближе уже доворачивает
+type Way = { p: Vector3, y: number, q: Vector3, turn: number, late: number, out: number, flank: Vector3, walk: number }
+local function sidle(w: Way, q: Vector3, u: number): (Vector3, number)
+	local go, turn = ease((u - 0.3 + 0.3 * w.late) / (0.7 - 0.15 * w.late)), ease((u - 0.3 * w.late) / 0.7)
+	return w.p:Lerp(q, go) + w.flank * (w.out * sin(pi * go)), w.y + w.turn * turn
+end
+local function plan(one: any, p: Vector3, y0: number, q: Vector3, y1: number): Way
+	local front = one.look.nose * one.body.s
+	local b: Vector3 = one.spot.Position
+	local a: Vector3 = (one.spot * CF(0, 0, 1.9)).Position -- откуда игрок шагнёт
+	local flank = one.goal.RightVector * -one.side -- прочь от игрока
+	local function gap(at: Vector3, yaw: number, u: number, rear: number): number -- от хребта до игрока
+		local man = a:Lerp(b, ease((u - 0.45) / 0.55)) - at
+		local z = man.X * sin(yaw) + man.Z * cos(yaw)
+		return V3(man.X * cos(yaw) - man.Z * sin(yaw), 0, z - clamp(z, -front, rear)).Magnitude
+	end
+	local body, tail = front * 0.65, front * 1.3
+	local wide = min(one.look.wide + 0.9, gap(p, y0, 0, body), gap(q, y1, 1, body)) -- 0.9: полплеча игрока; ближе, чем стоит сам, не требует
+	local best: Way, least = nil :: any, 1e9
+	for _, side in { 0, 1 } do
+		local turn = near(y1 - y0)
+		if side == 1 then
+			turn -= TAU * (if turn > 0 then 1 else -1)
+		end
+		for late = 0, 1, 0.5 do
+			for out = 0, 6, 1.5 do
+				local w: Way = { p = p, y = y0, q = q, turn = turn, late = late, out = out, flank = flank, walk = 0 }
+				local cost = 1.5 * abs(turn) + 0.5 * out + 0.2 * late
+				for i = 1, 14 do
+					local at, yaw = sidle(w, q, i / 14)
+					cost += 5 * max(0, wide - gap(at, yaw, i / 14, body)) + max(0, wide - gap(at, yaw, i / 14, tail)) -- хвост мягкий, задеть им не так страшно
+				end
+				if cost < least then
+					best, least = w, cost
+				end
+			end
+		end
+	end
+	return best
+end
 function Kit.way(one: any, u: number): CFrame
 	local p: Vector3, q: Vector3 = one.start.Position, one.goal.Position
 	local gap = (q - p) * V3(1, 0, 1)
 	local far = gap.Magnitude
 	local _, y0 = one.start:ToEulerAnglesYXZ()
 	local _, y1 = one.goal:ToEulerAnglesYXZ()
-	if far < 0.05 then
-		return CF(p:Lerp(q, ease(u))) * A(0, y0 + near(y1 - y0) * ease(u), 0)
-	end
-	local flat = gap / far
-	local w = one.way
+	local w: Way = one.way
 	if not w then
-		local d = atan2(-flat.X, -flat.Z)
-		w = { d = d, first = near(d - y0), last = near(y1 - d) }
-		if far < 3 then -- пара шагов: боком или задом, без разворота туда и обратно
-			w.near = near(y1 - y0)
+		if far > NEAR then
+			local flat = gap / far
+			local d = y0 + near(atan2(-flat.X, -flat.Z) - y0)
+			w = plan(one, q - flat * 0.7 * NEAR, d, q, y1)
+			w.walk = 1 - 0.7 * NEAR / far * 0.8
+			w.walk = clamp(w.walk, 0.4, 0.55)
+		else
+			w = plan(one, p, y0, q, y1)
 		end
 		one.way = w
 	end
-	local k1, k2 = clamp(abs(w.first) / TURN / one.gap, 0.16, 0.46), clamp(abs(w.last) / TURN / one.gap, 0.16, 0.46)
-	local e = ease((u - 0.55 * k1) / (1 - 0.55 * k1 - 0.55 * k2))
-	local v = 1 - e
-	local a = p + one.start.LookVector * far * 0.35 * max(0, one.start.LookVector:Dot(flat))
-	local c = q - one.goal.LookVector * far * 0.45 * max(0, one.goal.LookVector:Dot(flat))
-	local at = p * v ^ 3 + a * (3 * v * v * e) + c * (3 * v * e * e) + q * e ^ 3
-	if w.near then
-		return CF(at) * A(0, y0 + w.near * ease(u), 0)
+	if u < w.walk then
+		local k = u / w.walk
+		local e = ease(k) * 0.4 + 0.6 * k
+		return CF(p:Lerp(w.p, e)) * A(0, y0 + (w.y - y0) * ease(k / 0.5), 0)
 	end
-	local way = (a - p) * (v * v) + (c - a) * (2 * v * e) + (q - c) * (e * e) + flat * 0.02
-	local d = atan2(-way.X, -way.Z)
-	local face = y0 + (w.first + near(d - w.d)) * ease(u / k1)
-	face += (w.last + near(y1 - face - w.last)) * ease((u - 1 + k2) / k2)
-	return CF(at) * A(0, face, 0)
+	local at, yaw = sidle(w, q, (u - w.walk) / (1 - w.walk))
+	return CF(at) * A(0, yaw, 0)
 end
 
 -- Седло и загривок относительно земли под зверем.
