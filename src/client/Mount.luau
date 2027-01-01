@@ -52,7 +52,7 @@ export type One = {
 	at: CFrame, from: CFrame, start: CFrame, goal: CFrame, shown: CFrame, side: number, up: number, vy: number, wasY: number, air: number, leap: number, landed: number, v0: number,
 	lean: Vector3, leanV: Vector3, gaze: number, calm: number, trick: number?, tired: number, gesture: { name: string, t: number, side: number }?, next: number, seed: number, foot0: { Vector3 }, skip: number, hits: { [string]: boolean }, gap: number, late: number, owed: number, seen: boolean, own: boolean, low: number, deep: number, crouch: number, tuck: number, drag: Vector3, dragV: Vector3, rush: number, tip: number, rear: number, force: number, odd: number, phase0: number, spot: CFrame, legs: { boolean }, step: number, mound: BasePart?, kept: { CFrame }, want: number, hands: { number }, rest: any, props: { [string]: BasePart }, -- hands: насколько рука держится, для замера
 	heave: any?, coat: any?, -- сугроб прихода и комья на спине (mounts/Heave)
-	ease: Ease?, lift: number?, flaps: number?, sink: number?, free: number?, -- откуда прыгнул, взмахи в воздухе, скорость спуска; сколько свободно там, куда слезает
+	ease: Ease?, lift: number?, flaps: number?, sink: number?, dip: number?, wind: number?, free: number?, -- откуда прыгнул, взмахи в воздухе, скорость спуска; сколько свободно там, куда слезает
 }
 local all: { [Player]: One } = {}
 Mount.all = all
@@ -458,7 +458,13 @@ end
 -- Каждый кадр до физики: где тело будет, поза зверя и всадника
 ---------------------------------------------------------------------------
 local function flap(one: One, strong: boolean) -- взмах: поза считает от него, снег отвечает
-	one.body.own.flap = if strong then 0 else 0.45
+	local own = one.body.own
+	if strong and one.air > 0.2 then -- уже в воздухе: сперва поднимает крылья, поза отматывается к началу взмаха, а не прыгает
+		own.flap = min(own.flap, 1.1)
+		one.wind = own.flap / 0.24
+	else
+		own.flap, one.wind = if strong then 0 else 0.45, nil
+	end
 	if strong and one.look.flap then
 		(one.look.flap :: any)(one, TOOLS)
 	end
@@ -469,12 +475,11 @@ local function flying(one: One, dt: number, base: CFrame): CFrame -- высот�
 	local up = if floor then y - floor else 0
 	local vy = if dt > 0 then (one.root.Position.Y - one.wasY) / dt else 0
 	one.wasY = one.root.Position.Y
-	local was = one.vy
 	one.vy += (vy - one.vy) * (1 - exp(-dt * 30))
 	if one.air <= 0 then
 		if up > 0.3 and vy > 10 or up > 1.6 then
 			one.air, one.leap, one.v0 = dt, 0, max(vy, 1)
-			one.lift, one.flaps = y - up, 0 -- пол, с которого он прыгнул
+			one.lift, one.flaps, one.dip = y - up, 0, 99 -- пол, с которого он прыгнул
 			if one.look.glide then
 				flap(one, vy > 10)
 			end
@@ -501,8 +506,14 @@ local function flying(one: One, dt: number, base: CFrame): CFrame -- высот�
 		local left = max(0, one.vy + sqrt(max(0, one.vy * one.vy + 2 * g * max(0, up)))) / g
 		if one.look.glide then -- на крыльях падает ровно
 			left = max(0, one.vy) / g + (max(0, up) + max(0, one.vy) ^ 2 / (2 * g)) / one.look.glide.fall
-			one.body.own.flap += dt
-			if one.air > 0.2 and vy > was + 12 then
+			local own = one.body.own
+			own.flap = if one.wind then max(0, own.flap - one.wind * dt) else own.flap + dt
+			if own.flap <= 0 then
+				one.wind = nil
+			end
+			one.dip = min(one.dip or 99, one.vy)
+			if one.player ~= Env.player and one.flaps == 0 and one.dip < 4 and one.vy > max(one.dip + 12, 6) then -- чужой взмах: спускался и полетел вверх; заминка пакета так высоко не толкнёт
+				one.flaps = 2
 				flap(one, true)
 			end
 		end
@@ -1546,6 +1557,7 @@ function Mount.fall(vy: number, dt: number): number?
 	if one.flaps == 1 then
 		one.flaps = 2
 		vy = w.flap
+		flap(one, true)
 	end
 	vy = min(vy, sqrt(2 * Workspace.Gravity * max(0, w.over - up)))
 	if vy < 0 then
