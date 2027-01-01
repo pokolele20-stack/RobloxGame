@@ -200,7 +200,7 @@ end
 function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local t = script((i.own.trick or 0) * LONG)
 	rest(o, p, i)
-	local sit = hill(t, 0.05, 0.8, 4.75, 5.3)
+	local sit, tuck = hill(t, 0.55, 1.3, 4.75, 5.25), hill(t, 0, 0.05, 5, 5.05) -- tuck: сначала подставляет задние под себя, потом садится; обратно шагают, когда круп уже поднялся
 	i.own.soar = -1.7 * sit -- сидит низко: камера опускается вместе с ним
 	local first, gulp, second = voices(t)
 	local draw = hill(t, 0.7, 1.28, 1.34, 1.6) + 1.15 * gulp
@@ -219,7 +219,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	o.y = o.y * calm - 1.68 * sit - 0.12 * draw + 0.06 * first + 0.2 * second + 0.045 * roll(0)
 	o.z = 0.2 * sit
 	o.pitch = o.pitch * calm + 0.7 * sit - 0.07 * draw + 0.02 * first + 0.07 * second
-	o.BL, o.BR = V3(0.5, 0, -1.5) * sit, V3(0.5, 0, -1.35) * sit
+	o.BL, o.BR = V3(0.5, 0, -1.5) * tuck, V3(0.5, 0, -1.35) * tuck
 	local lift = hill(t, 3.3, 3.55, 3.85, 4.15) -- передняя лапа поджата на верхней ноте
 	o.FL, o.FR = V3(0.05, 0, 0.3) * sit, V3(0.05, 0, 0.12) * sit + V3(0, 0.75, -0.35) * lift
 	if lift > 0.02 then
@@ -267,7 +267,7 @@ local WHITE = Color3.fromHex("F2FFFF")
 function Wolf.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number, tools: any)
 	local t, b = script(u * LONG), one.body
 	local base: CFrame = one.at
-	local rock = hill(t, 0.05, 0.5, 0.7, 1.1)
+	local rock = hill(t, 0.5, 0.95, 1.1, 1.5)
 	local first, gulp, second = voices(t - 0.1)
 	local draw = hill(t, 0.85, 1.3, 1.38, 1.6) + 1.2 * gulp
 	local cry = max(first, second)
