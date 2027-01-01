@@ -160,15 +160,15 @@ function Hydra.plant(b: any, _: CFrame?)
 		local r1: CFrame = arc(v1.Unit, k.Unit)
 		local r2: CFrame = arc(v2.Unit, r1:Inverse() * (dir * far - k).Unit)
 		-- Почти прямая или сложенная шея перекидывает локоть за кадр: не даём ей повернуться быстрее живой.
-		if e.r1 and dt > 0 then
-			r1, r2 = tame(e.r1 :: CFrame, r1, fast * dt), tame(e.r2 :: CFrame, r2, fast * dt)
-		end
-		e.r1, e.r2 = r1, r2
-		nodes[b.index[n1]].rot, nodes[b.index[n2]].rot = r1, r2
+		local live = e.r1 ~= nil and dt > 0
+		local w1: CFrame = if live then tame(e.r1, r1, fast * dt) else r1
+		local w2: CFrame = if live then tame(e.r2, r2, fast * dt) else r2
+		e.r1, e.r2 = w1, w2
+		nodes[b.index[n1]].rot, nodes[b.index[n2]].rot = w1, w2
 		local r = e.r
 		local nose = A(0, -q.side * 0.47, 0) -- боковые морды смотрят чуть наружу: кивают вдоль своего носа
 		local want: CFrame = flat.Rotation * A(0, if q.side == 0 then r.Y else -q.side * r.Y, 0) * nose * A(r.X, 0, if q.side == 0 then r.Z else -q.side * r.Z) * nose:Inverse()
-		nodes[b.index[hd]].rot = (chest.Rotation * r1 * r2):Inverse() * want
+		nodes[b.index[hd]].rot = (chest.Rotation * w1 * w2):Inverse() * want
 		nodes[b.index["Jaw" .. q.bone]].rot = A(-o["j" .. q.key], 0, 0)
 	end
 end
