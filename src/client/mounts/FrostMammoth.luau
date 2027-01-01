@@ -13,7 +13,7 @@ local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
 local Beast: any = {
-	height = 12.2, run = 32, soak = 0.65, nose = 10.2, zoom = 25, bounce = 10, start = 0.7, bow = 0.45, hop = 0.35, spring = 0.63, room = 24, rear = 1.15, turn = 0.72, touch = 0.2, print = 1.05, fidget = true, close = 0.74, bye = true,
+	height = 12.2, loft = 0.1, run = 32, soak = 0.65, nose = 10.2, zoom = 25, bounce = 10, start = 0.7, bow = 0.45, hop = 0.35, spring = 0.63, room = 24, rear = 1.15, turn = 0.72, touch = 0.2, print = 1.05, fidget = true, close = 0.74, bye = true,
 	from = CF(17, 0, -15) * A(0, pi / 2, 0),
 	seat = V3(0, 9.95, 0.95), grip = { V3(0.92, 10.68, 0) }, wide = 2.7, hang = V3(1.95, -1.05, -0.05),
 	pad = { { -0.3, 10.02, 0.6, 1 }, { 0.3, 10.02, 0.6, 1 }, { -0.3, 9.8, 0.72, 1 }, { 0, 9.65, 0.72, 1 }, { 0.3, 9.8, 0.72, 1 }, { 0, 9.75, 0.95, 0 }, { 0, 9.95, 1.12, 0 }, { 0.3, 9.8, 1.12, 0 }, { -0.3, 9.9, 1.28, 0 }, { 0, 10.17, 1.28, 0 }, { 0.3, 9.95, 1.28, 0 } },
@@ -21,7 +21,7 @@ local Beast: any = {
 	gaits = { -- иноходь: ноги одной стороны идут почти вместе
 		{ name = "walk", gait = { from = 0, rate = function(v) return 0.5 + 0.1 * v end, duty = 0.62, high = { F = 0.75, B = 0.6 }, curl = { F = 0.3, B = 0.3 }, off = { LegBL = 0, LegFL = 0.14, LegBR = 0.5, LegFR = 0.64 }, hit = 0.25 } },
 		{ name = "amble", gait = { from = 9, rate = function(v) return 0.85 + 0.055 * v end, duty = 0.42, high = { F = 0.95, B = 0.75 }, curl = { F = 0.4, B = 0.35 }, off = { LegBL = 0, LegFL = 0.12, LegBR = 0.5, LegFR = 0.62 }, hit = 0.3 } },
-		{ name = "charge", gait = { from = 20, rate = function(v) return 1.3 + 0.039 * v end, duty = 0.34, high = { F = 1.25, B = 0.95 }, curl = { F = 0.5, B = 0.45 }, off = { LegBL = 0, LegFL = 0.16, LegBR = 0.5, LegFR = 0.66 }, hit = 0.35 } },
+		{ name = "charge", gait = { from = 20, rate = function(v) return 1.3 + 0.039 * v end, duty = 0.36, high = { F = 1.25, B = 0.95 }, curl = { F = 0.5, B = 0.45 }, off = { LegBL = 0, LegFL = 0.16, LegBR = 0.5, LegFR = 0.66 }, hit = 0.35 } },
 	},
 	-- Шаг по слону: нога стоит столбом, тело проезжает над ней, пятка отрывается последней, кисть на выносе подогнута назад. Числа сняты tools/preview/gait.py.
 	stride = {
@@ -134,6 +134,7 @@ end
 function P.charge(o: Kit.Pose, p: number, i: Kit.Info)
 	P.amble(o, p, i)
 	vault(o, p, 0.17, 0.33, -0.16, 0.13)
+	o.z = -0.2 -- таз впереди опоры: толкает назад, а не поднимает
 	o.BL, o.BR, o.FL, o.FR = V3(0.45, 0, 1.17), V3(0.45, 0, 1.17), V3(0.45, 0, 1.83), V3(0.45, 0, 1.83)
 end
 
