@@ -17,7 +17,7 @@ local TAU = pi * 2
 local AIR = 0.22 -- доля круга, что стоит одна лапа: остальное время обе в воздухе
 local PLUME, FAN = { 2.4, 0.35, 0.3 }, { 3.1, 0.32, 0.3 }
 local Bird: any = {
-	height = 10.4, run = 40, nose = 3, zoom = 17, bounce = 18, start = 0.59, turn = 0.95, spring = 1.28, room = 6, bye = true, fidget = true, print = 0.9, track = "claw", settle = 0.2, tread = 0.2, toe = 0.7, touch = 0.05,
+	height = 10.4, run = 38.5, nose = 3, zoom = 17, bounce = 18, start = 0.59, turn = 0.95, spring = 1.28, room = 6, bye = true, fidget = true, print = 0.9, track = "claw", settle = 0.2, tread = 0.2, toe = 0.7, touch = 0.05,
 	hinge = V3(0, 3.7, 0.3), rake = 0.45, seat = V3(0, 4.5, 0.62), grip = { V3(0.42, 5.3, -0.3), V3(0.42, 5.25, -0.25) }, reins = true, upright = true, strut = 0.3, fold = 0.5, wide = 1.7, hang = V3(1.15, -1.0, -0.75), bow = 0.5, close = 0.8,
 	pad = { { -0.3, 4.79, 0.00, 1.00 }, { 0, 4.85, 0.00, 1.00 }, { 0.3, 4.79, 0.00, 1.00 }, { -0.3, 4.57, 0.30, 1.00 }, { 0, 4.66, 0.30, 1.00 }, { 0.3, 4.57, 0.30, 1.00 }, { -0.3, 4.44, 0.60, 1.00 }, { 0, 4.51, 0.60, 0.00 }, { 0.3, 4.44, 0.60, 1.00 }, { -0.3, 4.37, 0.90, 0.00 }, { 0, 4.45, 0.90, 0.00 }, { 0.3, 4.37, 0.90, 0.00 }, { -0.3, 4.32, 1.20, 0.00 }, { 0, 4.27, 1.20, 0.00 }, { 0.3, 4.32, 1.20, 0.00 } },
 	push = 1.3,
@@ -122,7 +122,7 @@ end
 function P.race(o: Kit.Pose, p: number, i: Kit.Info)
 	local on = clamp((i.speed - 10) / 20, 0, 1)
 	local hop = Wings.bound(p, AIR, 0.2, 0.2) * (0.35 + 0.65 * on)
-	o.y, o.fall = -0.12 - 0.08 * min(1, math.abs(i.turn) / 2) + hop, max(0, hop)
+	o.y, o.fall = -0.05 - 0.02 * min(1, math.abs(i.turn) / 2) + hop, max(0, hop)
 	o.pitch, o.roll = -0.3 - 0.12 * on + 0.035 * wave(p, 0.1, 2), 0.045 * wave(p, 0.24)
 	o.x, o.yaw = -0.1 * wave(p, 0.24), 0.06 * wave(p, 0.02)
 	o.neck, o.nose = -0.12 - 0.14 * on - 0.06 * wave(p, 0.28, 2), 0.24 + 0.1 * on + 0.06 * wave(p, 0.4, 2)
@@ -416,7 +416,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local calm = 1 - hill(t, 0, 0.14, LONG - 0.5, LONG - 0.1)
 	local spy = hill(t, 0.02, 0.16, 0.4, 0.56) -- одним глазом в снег, другим
 	local drum = hill(t, 0.46, 0.6, 1.5, 1.66)
-	local coil = hill(t, 1.5, JUMP - 0.08, JUMP - 0.04, JUMP + 0.16)
+	local coil = hill(t, 1.5, JUMP - 0.1, JUMP - 0.07, JUMP + 0.17)
 	local fly = if t > JUMP and t < SLAM then keys(FLY, t - JUMP) else 0
 	local air = hill(t, JUMP - 0.02, JUMP + 0.1, SLAM - 0.06, SLAM + 0.02)
 	local sink = hill(t, SLAM - 0.02, SLAM + 0.08, SLAM + 0.12, SLAM + 0.46)

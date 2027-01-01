@@ -724,7 +724,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			end
 			if l.u >= 1 then
 				l.p, l.yaw, l.mode, l.roll, l.wait, l.soil, l.q = l.to, l.toYaw, "on", 0, 0, l.to.Y, 0
-				l.fell = true
+				l.fell = l.way ~= nil -- шагом встала: при разгоне её не переставлять
 				l.heel0 = nil
 				local w = if ways and l.way then ways[if l.front then "F" else "B"] else nil
 				if w and l.way ~= w then -- встала: опора и следующий вынос уже по нынешней походке, иначе на бегу остаётся нога от шага
