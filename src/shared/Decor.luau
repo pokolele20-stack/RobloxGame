@@ -3,7 +3,7 @@
 -- Система двора как в Shared/Yard: x от -31,5 до 31,5, z от 0 у дороги до 98. Клетка 3,5 stud, поворот четвертями, дробных мест нет.
 local Decor = {}
 
-Decor.CELL, Decor.W, Decor.L = 3.5, 18, 28
+Decor.CELL, Decor.W, Decor.L = 3.5, 18, 38
 Decor.MAX, Decor.MANY = 80, 12 -- всего вещей и одинаковых
 local FLOOR = 0.45 -- верх снега, как Yard.FLOOR
 
@@ -87,7 +87,7 @@ function Decor.snap(id: string, r: number, x: number, z: number): Thing
 end
 
 -- Вход с дороги и площадка гостя свободны всегда: x, z, ширина, глубина в клетках.
-Decor.KEEP = { { 7, 0, 4, 2 }, { 6, 24, 6, 4 } }
+Decor.KEEP = { { 7, 0, 4, 2 }, { 6, Decor.L - 4, 6, 4 } }
 local function touch(ax: number, az: number, aw: number, ad: number, bx: number, bz: number, bw: number, bd: number): boolean
 	return ax < bx + bw and bx < ax + aw and az < bz + bd and bz < az + ad
 end

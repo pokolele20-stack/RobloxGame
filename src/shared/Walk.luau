@@ -11,14 +11,15 @@ local Walk = {}
 
 local abs, min, max, sqrt, floor, ceil, sin, cos, atan2, pi, clamp = math.abs, math.min, math.max, math.sqrt, math.floor, math.ceil, math.sin, math.cos, math.atan2, math.pi, math.clamp
 local TAU = 2 * pi
-local STEP, W, H = 1.75, 37, 57 -- точки сетки по полклетки: середина любого прохода попадает на точку
+local LONG = Yard.TO -- глубина двора
+local STEP, W, H = 1.75, 37, floor(LONG / 1.75 + 0.5) + 1 -- точки сетки по полклетки: середина любого прохода попадает на точку
 local N = W * H
 local CAP = 14 -- дальше расстояние до вещей не считается
 local REACH = 18 -- длиннее этого тел не бывает
 local GAP, ROOM = 0.15, 0.4 -- запас до вещи и до соседа
 local DT, TICK = 0.15, 0.05 -- шаг точек пути и шаг времени в записи
-Walk.SIDE, Walk.FROM, Walk.TO, Walk.GATE = 29.2, 2, 95.6, 8 -- до забора; GATE: половина калитки
-Walk.PAD = 89 -- где стоит гость из упряжки: z площадки у калитки
+Walk.SIDE, Walk.FROM, Walk.TO, Walk.GATE = 29.2, 2, LONG - 2.4, 8 -- до забора; GATE: половина калитки
+Walk.PAD = LONG - 9 -- где стоит гость из упряжки: z площадки у калитки
 
 export type Box = { x: number, z: number, hx: number, hz: number, h: number, t: Decor.Thing?, i: number }
 export type Body = { front: number, nose: number, cheek: number, back: number, tail: number, w: number, tall: number, leg: number, R: number, mass: number, discs: { { number } }, speed: number, run: number, spin: number, whirl: number, acc: number, sink: number, set: number }
@@ -176,7 +177,7 @@ function Walk.body(s: string, k: number?): Body
 end
 
 export type Field = { D: { number }, bucket: { { Box } }, boxes: { Box }, known: { [string]: any } } -- known: откуда и кому подойти к вещи
-local B, BW, BH = 7, 9, 14
+local B, BW, BH = 7, 9, ceil(LONG / 7)
 local function far(o: Box, x: number, z: number): number -- расстояние до края вещи, внутри отрицательное
 	local a, b = abs(x - o.x) - o.hx, abs(z - o.z) - o.hz
 	if a > 0 then
@@ -413,7 +414,7 @@ local function put(v: number, n: number): string
 	end
 	return out
 end
-local X0, XS, Z0, ZS, WS = -37.5, 75 / 4096, -5, 120 / 4096, TAU / 4096
+local X0, XS, Z0, ZS, WS = -37.5, 75 / 4096, -5, (LONG + 22) / 4096, TAU / 4096
 local function qx(x: number): number
 	return clamp(floor((x - X0) / XS + 0.5), 0, 4095) * XS + X0
 end
@@ -1082,7 +1083,7 @@ local function inside(a: Pet, legs: { Leg }): boolean
 		for i = 1, n do
 			local x, z, w = along(l, l.a + (l.b - l.a) * i / n)
 			local can = if (x - x0) ^ 2 + (z - z0) ^ 2 < 100 then most else RIM
-			if beyond(shape, x, z, w) > (if z > 80 and abs(x) < 12 then max(can, RIM + 0.8) else can) + 0.05 then -- у площадки гостю надо развернуться
+			if beyond(shape, x, z, w) > (if z > LONG - 18 and abs(x) < 12 then max(can, RIM + 0.8) else can) + 0.05 then -- у площадки гостю надо развернуться
 				return false
 			end
 		end
@@ -1097,6 +1098,21 @@ local function staged(o: Pet): any
 	return if his and his.trip and (his.fan or his.whole and not LAX[o.s]) then his else nil
 end
 -- Задевают ли отрезки кого-то из соседей; после них зверь стоит. at: без отрезков стоит здесь с этой секунды.
+-- Самый быстрый шаг отрезка, studs в секунду: между точками сплайн не быстрее.
+local tops: { [Leg]: number } = setmetatable({}, { __mode = "k" }) :: any
+local function fast(l: Leg): number
+	local top = tops[l]
+	if not top then
+		local x, z = l.x, l.z
+		top = 0
+		for i = 2, #x do
+			top = max(top, (x[i] - x[i - 1]) ^ 2 + (z[i] - z[i - 1]) ^ 2)
+		end
+		top = sqrt(top) / DT + 0.5
+		tops[l] = top
+	end
+	return top
+end
 local function meets(S: State, a: Pet, legs: { Leg }, hop: boolean?, at: { number }?): boolean
 	local b = a.body
 	local first = if at then at[4] else legs[1].a
@@ -1142,12 +1158,17 @@ local function meets(S: State, a: Pet, legs: { Leg }, hop: boolean?, at: { numbe
 		if wide and clash(guise(tmp, tl), tx, tz, tw, guise(o, ul), ux, uz, uw) then
 			free = legs[#legs] and legs[#legs].b or 0
 		end
-		local quick = 36 -- два бегуна сближаются не быстрее, прыгуны быстрее
+		local quick = 0 -- быстрее этого они не сближаются: по самому быстрому отрезку каждого, прыгуны до 60
 		for _, list in { legs, o.legs } do
+			local top = 0
 			for _, l in list do
-				quick = if l.how == "leap" and l.b > first then 60 else quick
+				if l.b > first then
+					top = max(top, if l.how == "leap" then 60 else fast(l))
+				end
 			end
+			quick = min(60, quick + top)
 		end
+		quick = max(quick, 4)
 		while true do
 			local x, z, w, y, fly, l1 = Walk.place(tmp, t)
 			local x2, z2, w2, y2, fly2, l2 = Walk.place(o, t)
@@ -1188,8 +1209,15 @@ local function hits(F: Field, b: Body, l: Leg, from: number?): boolean
 		return false
 	end
 	local many = floor((l.b - l.a) / DT + 0.5)
+	local clear = 0 -- столько studs пути впереди вещей заведомо нет: до ближайшей дальше, чем весь зверь
 	for i = 0, many - 1 do
 		if from and l.a + (i + 1) * DT < from then
+			continue
+		end
+		local a, b1, c1, d1 = l.x[max(i, 1)], l.z[max(i, 1)], l.x[i + 1], l.z[i + 1]
+		local e, f, g, h = l.x[i + 2], l.z[i + 2], l.x[min(i + 3, many + 1)], l.z[min(i + 3, many + 1)]
+		clear -= max(abs(c1 - a) + abs(d1 - b1), abs(e - c1) + abs(f - d1), abs(g - e) + abs(h - f)) -- точки сплайна лежат между соседними узлами
+		if clear > 0 then
 			continue
 		end
 		local move = abs(l.x[i + 2] - l.x[i + 1]) + abs(l.z[i + 2] - l.z[i + 1]) + abs(l.w[i + 2] - l.w[i + 1]) * b.R
@@ -1199,13 +1227,18 @@ local function hits(F: Field, b: Body, l: Leg, from: number?): boolean
 			if not fits(F, b, x, z, w, 0.03) then
 				return true
 			end
+			if j == n then
+				local k = cell(x, z)
+				local cx, cz = spot(k)
+				clear = F.D[k] - sqrt((x - cx) ^ 2 + (z - cz) ^ 2) - b.R - 0.03
+			end
 		end
 	end
 	return false
 end
 
 local function pad(b: Body, x: number, z: number): boolean -- его круг задел бы место гостя или вход с дороги
-	return abs(x) < Walk.GATE + b.R and z > 84 - b.R or abs(x) < 5 + b.R * 0.5 and z < 4 + b.R * 0.5
+	return abs(x) < Walk.GATE + b.R and z > LONG - 14 - b.R or abs(x) < 5 + b.R * 0.5 and z < 4 + b.R * 0.5
 end
 -- Подход к вещи: S у самой вещи, лицом к ней, k на той же прямой дальше, откуда до S идут прямо.
 local function approach(F: Field, b: Body, o: Box, a: number, need: number, act: string, extra: number, slide: number?): Goal?
@@ -1419,7 +1452,7 @@ local function leapTo(S: State, a: Pet, x0: number, z0: number, yaw: number, x: 
 			local gap = 0.03 + (if u % 1 == 0 then 0 else max(abs(by) * b.R * (spin1 - spin) + d * (w1 - w), abs(by) * b.R * (spin - spin0) + d * (w - w0)))
 			local px, pz = x0 + (x - x0) * w, z0 + (z - z0) * w
 			local list = near(S.F, px, pz)
-			for j = 1, #list + (if pz + b.R > 95.6 then 2 else 0) do
+			for j = 1, #list + (if pz + b.R > Walk.TO then 2 else 0) do
 				local o = list[j] or Walk.FENCE[j - #list]
 				if skip and skip[o] or far(o, px, pz) >= b.R + gap then
 					continue
@@ -1487,7 +1520,7 @@ local function exit(F: Field, a: { s: string, k: number, body: Body }, x0: numbe
 		for side = 1, 2 do
 			local d = if side == 1 then -far else far -- вперёд у него минус
 			local x, z = x0 + sin(w) * d, z0 + cos(w) * d
-			open[side] = open[side] and z < 94 and fits(F, a.body, x, z, w, 0.08)
+			open[side] = open[side] and z < LONG - 4 and fits(F, a.body, x, z, w, 0.08)
 			local out = if open[side] then round(x, z) else math.huge
 			if out < best - 0.5 then
 				best, bx, bz = out, x, z
@@ -1831,7 +1864,7 @@ function Walk.add(S: State, one: { role: string, s: string, m: string, g: string
 		end
 	end
 	for try = 1, if near[1] and not k then 12 else 0 do
-		local x0, z0 = r(40) - 20, r(56) + 16
+		local x0, z0 = r(40) - 20, r(LONG - 42) + 16
 		k, yaw = nest(S, a, x0, z0, 0, r() * 6, S.t)
 		if k and near[k] < math.huge and (S.F.D[k] >= a.body.R + GAP or try > 8) then -- сперва там, где и повернётся
 			break
@@ -1839,7 +1872,7 @@ function Walk.add(S: State, one: { role: string, s: string, m: string, g: string
 		k = nil
 	end
 	if not k then
-		k, yaw = nest(S, a, if at then at[1] else r(40) - 20, if at then at[2] else r(56) + 16, 0, if at then at[3] else r() * 6, S.t)
+		k, yaw = nest(S, a, if at then at[1] else r(40) - 20, if at then at[2] else r(LONG - 42) + 16, 0, if at then at[3] else r() * 6, S.t)
 	end
 	if not k then
 		S.crowded[a.role] = true
@@ -2017,7 +2050,7 @@ local function choices(S: State, a: Pet, need: number, cost: { number }, F: Fiel
 			local k = r(N)
 			if cost[k] < math.huge and F.D[k] >= (if pass == 1 then b.R + GAP else need) then
 				local x, z = spot(k)
-				if (x - a.qx) ^ 2 + (z - a.qz) ^ 2 > 36 and z < 94 and not pad(b, x, z) and (try > 70 or open(x, z)) then
+				if (x - a.qx) ^ 2 + (z - a.qz) ^ 2 > 36 and z < LONG - 4 and not pad(b, x, z) and (try > 70 or open(x, z)) then
 					table.insert(goals, { k = k, sx = x, sz = z, yaw = nil, t = nil, lx = x * 0.4, lz = z - 14, act = "look" })
 				end
 			end
@@ -2523,7 +2556,7 @@ local function leave(S: State, a: Pet, most: number, hurry: boolean?, skip: { [B
 			w0 += d
 		end
 	end
-	local leap = leapTo(S, a, x0, z0, w0, clamp(x0 * 0.2, -4, 4), 98 + a.body.R + 1, most, pi, skip)
+	local leap = leapTo(S, a, x0, z0, w0, clamp(x0 * 0.2, -4, 4), LONG + a.body.R + 1, most, pi, skip)
 	if not leap then
 		return false
 	end
@@ -2765,7 +2798,7 @@ function Walk.edit(S: State, list: { Decor.Thing }, now: number, clock: (() -> n
 	for _, a in S.pets do
 		for i, l in if #boxes > 0 then a.legs else {} do -- убрали: считать нечего, и план уходит на экраны сразу
 			Walk.rest()
-			if l.b > at and l.z[#l.z] < 98 and hits(only, a.body, l, at) then
+			if l.b > at and l.z[#l.z] < LONG and hits(only, a.body, l, at) then
 				a.loose = true
 				if (l.since or 0) > at - 1e-3 then
 					cut = min(cut, l.since :: number)
@@ -2935,7 +2968,7 @@ local function halt(S: State, a: Pet, at: number): (() -> ())?
 	local first = max(1, ceil((at - l.a) / DT - 1e-4))
 	for n = first, many - slow // 2 - 2 do
 		local x, z = along(l, l.a + (n + slow / 2) * DT)
-		if z < Walk.FROM or z > 90 or S.F.D[cell(x, z)] < a.body.R + GAP then
+		if z < Walk.FROM or z > LONG - 8 or S.F.D[cell(x, z)] < a.body.R + GAP then
 			continue
 		end
 		local was = table.clone(l)
@@ -3005,7 +3038,7 @@ function Walk.beckon(S: State, role: string, x: number, z: number, yaw: number, 
 	end
 	S.meetAt = max(S.meetAt, at + 20)
 	S.t, S.eager = a.next, a
-	S.host = { a = a, x = clamp(x, -Walk.SIDE, Walk.SIDE), z = clamp(z, Walk.FROM + 2, 82), yaw = yaw, long = long, front = front }
+	S.host = { a = a, x = clamp(x, -Walk.SIDE, Walk.SIDE), z = clamp(z, Walk.FROM + 2, LONG - 16), yaw = yaw, long = long, front = front }
 	local legs, acts = #a.legs, #a.acts
 	local went = decide(S, a)
 	if not went then -- тесно: согласен пройти впритирку
