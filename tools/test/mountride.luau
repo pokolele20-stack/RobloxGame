@@ -1,6 +1,7 @@
 -- Как ломают езду верхом: настоящий Mount, тело игрока и стены. Запуск: bash tools/test/mountride.sh prism_ceratops [r6|tall|small]
 -- Уходит посреди посадки, гибнет, зверя продают на бегу, стена у носа и сбоку, чужой всадник рядом, 10, 30 и 60 кадров в секунду. После каждого случая лишних деталей в мире нет и прыжок прежний.
 local KIND, BODY = string.match("--ARG", "^([%w_]+):?(%w*)")
+local LEVEL = tonumber(string.match(BODY, "^l(%d+)")) or 10 -- вид:l20, зверь двадцатого уровня
 local V3, CF = Vector3.new, CFrame.new
 local log, fails = {}, 0
 local function check(name, cond, extra)
@@ -8,7 +9,7 @@ local function check(name, cond, extra)
 	table.insert(log, (if cond then "ok   " else "FAIL ") .. name .. (if extra ~= nil then " — " .. tostring(extra) else ""))
 end
 local Mount, Marks, Rig = mod("Mount"), require(Shared.Mounts), mod("Rig")
-local look = require(Client.mounts[Marks.KIND[KIND]])
+local look = Mount.lookOf(KIND, LEVEL)
 local now, HZ = 1000, 30
 Mount.now = function() return now end
 mod("Lake").now = Mount.now
@@ -88,7 +89,7 @@ local function count() -- звери, сугробы, попона и светя
 	end
 	return n
 end
-local function on() me.attrs.Mount = Marks.write(KIND .. ":normal:40", now) end
+local function on() me.attrs.Mount = Marks.write(`{KIND}:normal:{LEVEL}`, now) end
 local function sit() stick = Vector3.zero on() run(look.board.long + 3.4) end -- ручка отпущена: иначе посадку оборвёт и зверь уедет раньше проверки
 local empty = count()
 local function clean(name) -- всё убрано: зверя нет, лишних деталей нет, прыжок прежний, игрок на земле

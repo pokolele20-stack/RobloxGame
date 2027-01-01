@@ -2,6 +2,7 @@
 -- Верхом на питомце: на ком можно ездить и как записано у игрока ("Mount"). Пишет сервер (Game/Mounts), рисует клиент (Client/Mount).
 local Mounts = {}
 Mounts.KIND = { -- вид и его файл в src/client/mounts
+	prism_ceratops = "PrismCeratops",
 	storm_wolf = "StormWolf",
 	frost_mammoth = "FrostMammoth",
 	frost_jerboa = "FrostJerboa",
