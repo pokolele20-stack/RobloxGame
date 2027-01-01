@@ -183,7 +183,7 @@ function Quetzal.plant(b: any, _: CFrame)
 			a.mode = "free"
 		elseif a.mode == "free" then
 			a.loc = a.claw or home
-			lift(0.2)
+			lift(0.3)
 		end
 		local full = (UPPER.Magnitude + LOWER.Magnitude) * s * 0.995
 		local long = if (own.rate or 0) > 0.1 then (gait and gait.duty or 0.5) / own.rate else 0
@@ -223,7 +223,7 @@ function Quetzal.plant(b: any, _: CFrame)
 			end
 			local to = flip(base:PointToObjectSpace(a.to))
 			local e = ease(a.u / 0.94)
-			local high = (if gait then gait.lift else 0.55) * s * sin(pi * a.u ^ 0.8)
+			local high = (if gait then gait.lift else 0.55) * s * sin(pi * a.u ^ 0.8) ^ (if gait then 1 else 1.6) -- стоя кисть опускается мягко, а не втыкается
 			a.loc = (a.from :: Vector3):Lerp(to, e) + V3(-0.12 * s * sin(pi * a.u), high, 0)
 			local d: Vector3 = a.loc - S
 			local flat = (d * FLAT).Magnitude
