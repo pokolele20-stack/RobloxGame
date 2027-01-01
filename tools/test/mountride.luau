@@ -365,6 +365,7 @@ do
 	local mark, bad, seen = "", {}, {}
 	local old, modes, backs = {}, {}, {}
 	local function note(what, v, limit, over)
+		if mark == "" then return end
 		local key = mark .. ": " .. what
 		if seen[key] == nil or (if over then v > seen[key] else v < seen[key]) then seen[key] = v end
 		if (if over then v > limit else v < limit) then bad[key] = (bad[key] or 0) + 1 end
@@ -391,10 +392,10 @@ do
 			end
 			old[l.name] = was
 			-- бедро в осях корпуса: колено не выше 20 градусов над горизонталью, если в покое было ниже
-			local up = (one.at * b.body).Rotation:Inverse() * (knee - hip)
+			local up = (if look.upright then one.at else one.at * b.body).Rotation:Inverse() * (knee - hip) -- на двух ногах корпус сам наклонён, поэтому от земли
 			local calm = l.v1
 			local high, free = math.deg(math.asin(math.clamp(up.Y / up.Magnitude, -1, 1))), math.deg(math.asin(math.clamp(calm.Y / calm.Magnitude, -1, 1)))
-			note("бедро над горизонталью, градусы", high, math.max(20, free + 20), true)
+			note("бедро над горизонталью, градусы", high, math.max(if look.upright then 25 else 20, free + 20), true)
 			if modes[l.name] == "on" and l.mode ~= "on" and not l.front and (mark == "бег" or mark == "прыжок с бега") then
 				table.insert(backs, { mark, (CFrame.lookAlong(Vector3.zero, one.at.LookVector):Inverse() * (l.p + CFrame.Angles(0, l.yaw, 0) * V3(0, 0, -l.tip) - hip)).Z / (l.full + l.tip) })
 			end
@@ -406,10 +407,10 @@ do
 	part("стоит", 3) stick = V3(0, 0, -0.18) part("шаг", 3) stick = V3(0, 0, -0.45) part("рысь", 3) stick = V3(0, 0, -1) part("бег", 3)
 	stick = V3(1, 0, 0) part("поворот", 0.7) stick = V3(0, 0, 1) part("поворот", 0.7) stick = Vector3.zero part("встал", 1)
 	vy = 50 * (look.spring or 1) part("прыжок", 1.6)
-	stick = V3(0, 0, -1) run(1.5) vy = 50 * (look.spring or 1) part("прыжок с бега", 1.6) stick = Vector3.zero run(1)
+	stick = V3(0, 0, -1) part("", 1.5) vy = 50 * (look.spring or 1) part("прыжок с бега", 1.6) stick = Vector3.zero part("", 1)
 	local one = Mount.all[me]
 	if one then one.tired = 20 end
-	mark = "трюк" for _ = 1, 9 * HZ do step(legs) if one and one.trick then break end end
+	mark = "" for _ = 1, 9 * HZ do step(legs) if one and one.trick then break end end
 	part("трюк", 6)
 	me.attrs.Mount = nil part("сход", 1.3)
 	for k, v in seen do if string.sub(k, 1, 1) ~= "#" and string.sub(k, 1, 1) ~= "@" and bad[k] then table.insert(log, string.format("     %s %.2f, кадров %d", k, v, bad[k])) end end

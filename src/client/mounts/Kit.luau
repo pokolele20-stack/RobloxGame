@@ -454,6 +454,9 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			if l.mode == "on" and (u > b.duty and u < 0.96 or l.lost and u > 0.08 or torn) then -- оторванная на бегу идёт дальше, а не висит
 				l.off0 = min(u, b.duty)
 				step(l, l.p, l.yaw, 1, pick.high[if l.front then "F" else "B"] * s)
+				if look.strut and look.upright then -- шаг из-под себя ниже, чем шаг с вынесенной назад ногой: иначе колено уходит к груди
+					l.lift *= 0.35 + 0.65 * clamp((base:PointToObjectSpace(l.p).Z - l.a.Z) / (0.45 * l.full), 0, 1)
+				end
 			elseif l.mode == "free" then
 				step(l, l.p, l.yaw, 1, 0.2 * s)
 				l.off0 = b.duty
@@ -465,16 +468,16 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 				if look.strut and l.hip then -- касание не дальше, чем достаёт нога: иначе лапа стоит, отрывается и снова тянется, дрожа в воздухе
 					local at = later(left)
 					local rel, hy = at:PointToObjectSpace(l.to), l.hip.Y - l.a.Y - (l.to.Y - base.Y)
-					local far = l.hip.Z - sqrt(max(0.01, (0.965 * l.full) ^ 2 - hy * hy - (rel.X - l.hip.X) ^ 2))
+					local far = l.hip.Z - sqrt(max(0.01, (0.94 * l.full) ^ 2 - hy * hy - (rel.X - l.hip.X) ^ 2))
 					if rel.Z < far then
 						l.to = at * V3(rel.X, rel.Y, far)
 					end
 				end
 				l.left = b.vel * left
 				local was = l.u
-				local slow = look.upright and l.dur < 1 -- шаг начат стоя: на двух ногах лапа доносится, а не перескакивает за два кадра
+				local slow = (look.upright or look.strut) and l.dur < 1 -- шаг начат стоя: на двух ногах лапа доносится, а не перескакивает за два кадра
 				l.u = clamp(max(v, was), 0, if slow then was + dt / 0.22 elseif l.high0 > 0 or v >= 1 then was + dt / 0.09 else 1) -- сел с прыжка: лапа доходит, а не перескакивает
-				l.curl = pick.curl[if l.front then "F" else "B"]
+				l.curl = pick.curl[if l.front then "F" else "B"] * (if slow then 0.45 else 1)
 			end
 		else
 			local p, face = spot(l, 0)
@@ -622,12 +625,12 @@ function Kit.place(b: Body, base: CFrame)
 			if l.mode == "step" then
 				high = l.lift * sin(pi * l.u ^ 0.85) + l.high0 * (1 - ease(l.u))
 			end
-			local p = l.p + V3(0, high, 0)
+			local p, rolled = l.p + V3(0, high, 0), l.roll
 			if look.strut and l.mode == "on" then -- толчок: пятка уходит вверх, лапа катится через пальцы
-				l.roll = if b.gait ~= "" and b.state == b.gait then look.strut * ease(((b.phase - l.off) % 1 / b.duty - 0.55) / 0.45) else 0
+				l.roll = if b.gait ~= "" and b.state == b.gait then look.strut * ease(((b.phase - l.off) % 1 / b.duty - 0.45) / 0.55) else 0
 			end
 			ankle, rot = sole(l, p, l.yaw, l.roll)
-			local top = hip.Y - 0.24 * l.full
+			local top = hip.Y - 0.36 * l.full
 			if look.strut and look.upright and l.mode == "step" and ankle.Y > top then -- пятка не поднимается выше таза: стопа ложится, потом вся идёт ниже
 				local a0, a1 = min(0, l.roll), l.roll
 				for _ = 1, 6 do
@@ -642,9 +645,13 @@ function Kit.place(b: Body, base: CFrame)
 				ankle = V3(ankle.X, min(ankle.Y, max(top, l.a.Y + base.Y)), ankle.Z)
 			end
 			-- Не достаёт: пятка поднимается, носок стоит.
-			local most = l.full * 0.985
+			local most = l.full * (if look.strut and l.q > 0.3 and b.state == b.gait then 0.95 else 0.985) -- у самой прямой ноги колено щёлкает: последний запас добирает пятка
 			if l.mode == "on" and (ankle - hip).Magnitude > most then
 				local a0, a1 = if look.strut then l.roll else 0, if look.upright then 0.75 elseif look.stride then 1.75 else 1.15
+				if look.strut and b.state == b.gait then -- пятка поднимается не быстрее мышцы: не успела, значит лапа уже отрывается
+					a1 = max(a0, min(a1, rolled + 16 * b.dt))
+				end
+				local top2 = a1
 				for _ = 1, 7 do
 					local mid = (a0 + a1) / 2
 					if (sole(l, p, l.yaw, mid) - hip).Magnitude > most then
@@ -654,7 +661,7 @@ function Kit.place(b: Body, base: CFrame)
 					end
 				end
 				ankle, rot = sole(l, p, l.yaw, a1)
-				l.roll, l.lost = a1, a1 > (if look.upright then 0.7 elseif look.stride then 1.7 else 1.1)
+				l.roll, l.lost = a1, a1 > (if look.upright then 0.7 elseif look.stride then 1.7 else 1.1) or look.strut and a1 >= top2 - 0.01
 			elseif l.mode == "on" then
 				l.roll, l.lost = if look.strut then l.roll elseif look.stride then max(0, l.roll - b.dt * 7) else 0, false -- пятка после толчка опускается, а не падает
 				ankle, rot = sole(l, p, l.yaw, l.roll)
@@ -669,7 +676,7 @@ function Kit.place(b: Body, base: CFrame)
 			ankle = got
 			l.tear = true
 		end
-		local r1: CFrame, r2: CFrame
+		local r1, r2 = CFrame.identity, CFrame.identity
 		if look.upright then -- корпус лежит, а ноги под ним стоят: углы бедра считаются от отвеса, иначе вынесенная вперёд нога оказалась бы выше бедра
 			local level = A(-asin(clamp(base:VectorToObjectSpace(up.LookVector).Y, -1, 1)), 0, 0)
 			r1, r2 = reach(l, level:Inverse() * goal)
@@ -678,20 +685,24 @@ function Kit.place(b: Body, base: CFrame)
 			r1, r2 = reach(l, goal)
 		end
 		-- Сустав не быстрее мышцы: рывок, которого не было в шаге, растягивается на несколько кадров.
-		local most = 21 * b.dt
-		local function calm(was: CFrame?, now: CFrame): CFrame
-			if not was or most <= 0 then
-				return if was then was.Rotation else now
-			end
+		local most = 25.5 * b.dt
+		local function calm(was: CFrame, now: CFrame): any
 			local _, turn = (was.Rotation:Inverse() * now):ToAxisAngle()
 			return if abs(turn) > most then was.Rotation:Lerp(now, most / abs(turn)) else now
 		end
-		if l.was then
-			r1, r2 = calm(nodes[l.b[1]].rot, r1), calm(nodes[l.b[2]].rot, r2)
+		if l.was and most > 0 then
+			r1, r2 = calm(nodes[l.b[1]].rot :: CFrame, r1), calm(nodes[l.b[2]].rot :: CFrame, r2)
 		end
 		local r3 = (up.Rotation * r1 * r2):Inverse() * rot
-		if l.was and l.b[3] then
-			r3 = calm(nodes[l.b[3]].rot, r3)
+		if l.was and most > 0 and l.b[3] then
+			r3 = calm(nodes[l.b[3]].rot :: CFrame, r3)
+		end
+		if look.strut and l.mode == "on" and b.state == "air" and l.was then -- тело ушло вверх быстрее, чем нога разгибается: лапа отрывается, а не тянется за снегом
+			local foot: Vector3 = up * (hip0 + V3(0, 0, glide) + (r1 :: any) * (l.v1 + (r2 :: any) * l.v2))
+			if (foot - ankle).Magnitude > 0.1 * s then
+				local now: CFrame = CF(foot) * (up.Rotation * (r1 :: any) * (r2 :: any) * r3.Rotation)
+				ankle, rot, l.mode, l.rel, l.blend = foot, now.Rotation, "free", full:Inverse() * now, 1
+			end
 		end
 		nodes[l.b[1]].rot, nodes[l.b[2]].rot = CF(0, 0, glide) * r1, r2
 		if l.b[3] then
