@@ -71,7 +71,7 @@ local base = Plots.yard(1)
 real:PivotTo(base * CFrame.new(if view == "chase" then -12 else 3, 3.4, 6) * CFrame.Angles(0, math.pi, 0))
 real.HumanoidRootPart.Anchored = true
 local cam = WS.CurrentCamera
-local VIEW = { far = { V3(6, 15, -42), V3(-2, 5, 52), 60 }, eye = { V3(1.5, 6.5, 1), V3(-3, 5.2, 54), 74 }, over = { V3(30, 27, 12), V3(-7, 0, 59), 72 }, stop = { V3(1, 10, -2), V3(1, 3.5, 36), 60 }, wide = { V3(8, 17, 11), V3(-3, 2.5, 52), 72 }, fire = { V3(-6, 8, 15), V3(12, 5, 44), 55 }, hill = { V3(-2, 7, 44), V3(18, 9, 80), 58 }, jump = { V3(-24, 13, 36), V3(4, 6, -16), 68 }, trip = { V3(-6, 9, 19), V3(18, 4, 54), 64 }, side = { V3(33, 11, 18), V3(-6, 4, 44), 60 }, top = { V3(0, 95, 53), V3(0, 0, 54), 50 }, gate = { V3(3, 9.5, -6), V3(0, 6, 36), 70 } }
+local VIEW = { far = { V3(6, 15, -42), V3(-2, 5, 52), 60 }, eye = { V3(1.5, 6.5, 1), V3(-3, 5.2, 54), 74 }, over = { V3(30, 27, 12), V3(-7, 0, 59), 72 }, air = { V3(4, 30, -16), V3(-2, 0, 46), 66 }, stop = { V3(1, 10, -2), V3(1, 3.5, 36), 60 }, wide = { V3(8, 17, 11), V3(-3, 2.5, 52), 72 }, fire = { V3(-6, 8, 15), V3(12, 5, 44), 55 }, hill = { V3(-2, 7, 44), V3(18, 9, 80), 58 }, jump = { V3(-24, 13, 36), V3(4, 6, -16), 68 }, trip = { V3(-6, 9, 19), V3(18, 4, 54), 64 }, side = { V3(33, 11, 18), V3(-6, 4, 44), 60 }, top = { V3(0, 95, 53), V3(0, 0, 54), 50 }, gate = { V3(3, 9.5, -6), V3(0, 6, 36), 70 } }
 local ready = false
 local function lens()
 	if view == "pet" and ready then return end
