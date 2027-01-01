@@ -37,6 +37,7 @@ local P = Angler.poses
 ---------------------------------------------------------------------------
 -- q1 q2 q3: хвост вправо (таз, стебель, плавник), u1 u2: хвост вниз. r1 r2: удочка назад (корень, верх), ry: фонарь влево. fs fd ft: грудные плавники назад, вниз, ребром; fl fr: добавка вниз каждому. gape: пасть открыта челюстью.
 local DEFAULT: { [string]: number } = { q1 = 0, q2 = 0, q3 = 0, u1 = 0, u2 = 0, r1 = 0.15, r2 = 0, ry = 0, fs = 0, fd = 0, ft = 0, fl = 0, fr = 0, gape = 0 }
+local SWAY = 0.42 -- на столько удочка отклонена вбок в езде, рад
 function Angler.finish(o: any, b: any, dt: number)
 	for k, v in DEFAULT do
 		o[k] = o[k] or v
@@ -54,8 +55,17 @@ function Angler.finish(o: any, b: any, dt: number)
 	local rod = b.rod or Sea.chain(b, { { "Rod1", 2.9, 0.4 }, { "Rod2", 2.1, 0.3 } })
 	b.rod = rod
 	local push = clamp((b.info.accel :: number) * 0.004, -0.25, 0.25) - clamp(b.bobV * 0.012, -0.3, 0.3)
-	Sea.bend(b, rod[1], V3(o.r1 + 0.6 * push, 0.35 * o.ry - 0.3 * wag, 0), dt)
-	Sea.bend(b, rod[2], V3(o.r2 + push, 0.65 * o.ry - 0.5 * wag, -0.5 * wag), dt)
+	-- В езде удочка отведена вбок: голова седока и середина дороги открыты. Сторона меняется только в крутом повороте, наружу от него.
+	local part = b.part or { side = 1, x = 0, v = 0 }
+	b.part = part
+	if abs(b.turn) > 1.2 and b.turn * part.side < 0 then
+		part.side = -part.side
+	end
+	local want = if b.state == "offer" or b.state == "trick" or not b.base then 0 else part.side
+	part.v += ((want - part.x) * 30 - part.v * 10.5) * dt
+	part.x += part.v * dt
+	Sea.bend(b, rod[1], V3(o.r1 + 0.6 * push, 0.35 * o.ry - 0.3 * wag - 0.3 * part.x, -SWAY * part.x), dt)
+	Sea.bend(b, rod[2], V3(o.r2 + push, 0.65 * o.ry - 0.5 * wag - 0.35 * part.x, -0.5 * wag), dt)
 	local bank = clamp(b.spin[2] * 0.12, -0.42, 0.42)
 	for _, side in { -1, 1 } do
 		local x = if side < 0 then "L" else "R"
@@ -279,19 +289,20 @@ function Angler.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame,
 	return base * CF(0, y, 0) * A(tip, 0, 0), if u > 0.48 then "offer" else "air", if u > 0.48 then 0.24 else 0.05
 end
 
-local ON, DIP, FLING, LET, SAT = 0.42, 0.52, 0.55, 0.75, 1.28 -- обеими ногами на подбородке; морда просела; пошла вверх; отпустил клыки; сел
-Angler.board = { long = 1.72, root = 0.4, free = 1.24, sat = SAT, weight = 4, pose = function(one: any, t: number): (string?, number)
+local ON, DIP, FLING, LET, SAT = 0.38, 0.45, 0.46, 0.66, 1.19 -- обеими ногами на подбородке; морда просела; пошла вверх; отпустил клыки; сел
+Angler.board = { long = 1.63, root = 0.4, free = 1.15, sat = SAT, weight = 4, pose = function(one: any, t: number): (string?, number)
 	local side = one.side
 	local w = invite(side, 1, one.body.t)
 	local back = ease((t - LET + 0.04) / 0.42) -- развернулся под ним
-	local dip, toss = hill(t, 0.3, DIP, FLING, LET), hill(t, FLING - 0.04, LET + 0.07, LET + 0.13, 1.2)
+	local dip, toss = hill(t, 0.27, DIP, FLING, LET), hill(t, FLING - 0.04, LET + 0.07, LET + 0.13, 1.11)
 	local give = hill(t, SAT - 0.02, SAT + 0.1, SAT + 0.13, SAT + 0.4)
 	w.yaw *= 1 - back
 	w.tilt *= 1 - back
 	w.pitch = -0.03 - 0.05 * dip + 0.2 * toss - 0.03 * give
 	w.nose = 0.19 - 0.1 * dip + 0.32 * toss - 0.16 * back - 0.1 * give
-	w.gape = 0.12 + 0.05 * dip - 0.42 * hill(t, FLING, LET, LET + 0.05, 0.98) + 0.2 * give - 0.08 * back
-	w.y = -0.6 - 0.06 * dip + 0.2 * toss + 0.1 * back
+	w.gape = 0.12 + 0.05 * dip - 0.42 * hill(t, FLING, LET, LET + 0.05, 0.89) + 0.2 * give - 0.08 * back
+	local brace = hill(t, 0.04, 0.25, 0.28, DIP) -- напрягся под первой ногой, под второй просел до снега и тут же толкнул
+	w.y = -0.6 + 0.34 * brace - 0.06 * dip + 0.2 * toss + 0.1 * back
 	-- Удочка отлетает назад, чтобы не мешать, и возвращается, когда он сел: фонарь качнулся над ним.
 	local away = ease(t / 0.3) * (1 - ease((t - SAT - 0.05) / 0.42))
 	w.r1 = w.r1 * (1 - back) + 0.34 * back
@@ -300,7 +311,7 @@ Angler.board = { long = 1.72, root = 0.4, free = 1.24, sat = SAT, weight = 4, po
 	w.ry = 0
 	w.fd = 0.4 + 0.35 * toss
 	w.u1, w.u2 = 0.2 * toss, 0.3 * toss -- хвост упирается
-	w.q1, w.q2, w.q3 = side * 0.3 * hill(t, LET, 0.9, 1, 1.4), side * 0.4 * hill(t, LET + 0.05, 1, 1.1, 1.5), side * 0.5 * hill(t, LET + 0.1, 1.1, 1.2, 1.6)
+	w.q1, w.q2, w.q3 = side * 0.3 * hill(t, LET, 0.81, 0.91, 1.31), side * 0.4 * hill(t, LET + 0.05, 0.91, 1.01, 1.41), side * 0.5 * hill(t, LET + 0.1, 1.01, 1.11, 1.51)
 	one.body.own.put = w
 	return "offer", 0.08
 end }
@@ -321,7 +332,7 @@ function Angler.climb(one: any, t: number): (Stance.Spec, any)
 	local across = V3(-cos(AT), 0, sin(AT)) -- вправо от игрока
 	local ledge = chin(b, side, V3(0, 2, -3.4))
 	local hip: Vector3
-	local dip = hill(t, 0.34, DIP, FLING + 0.04, LET - 0.02)
+	local dip = hill(t, 0.3, DIP + 0.02, FLING + 0.03, LET - 0.02)
 	if t < LET then
 		local up = ease((t - 0.04) / (ON - 0.04))
 		local deck = ledge + out * (0.5 + 0.4 * k + 0.2 * dip * k) + V3(0, -0.5 * k, 0)
@@ -348,11 +359,11 @@ function Angler.climb(one: any, t: number): (Stance.Spec, any)
 	local bent = hill(t, 0.1, ON, FLING + 0.02, LET)
 	s.lean = V3((0.5 - 0.12 * dip) * bent + 0.15 * hill(t, 0, 0.1, 0.2, 0.3) + 0.35 * air, turn, 0.12 * air)
 	s.back = V3(0.35 * bent + 0.25 * dip + 0.3 * air, 0, 0)
-	s.look = V3(0, -0.45 * bent + 0.5 * hill(t, FLING, LET, LET + 0.05, 0.95) - 0.25 * hill(t, 1, 1.1, 1.18, 1.3), 0)
+	s.look = V3(0, -0.45 * bent + 0.5 * hill(t, FLING, LET, LET + 0.05, 0.86) - 0.25 * hill(t, 0.91, 1.01, 1.09, 1.21), 0)
 	-- Ноги: правая на подбородок, левая за ней; на взлёте тянутся, в воздухе поджаты.
 	local aside = across * 0.5 * k
-	local rf = Sea.step(t, P0 + aside, ledge + across * 0.42 * k, 0.02, 0.24, 0.6)
-	local lf = Sea.step(t, P0 - aside, ledge - across * 0.42 * k, 0.2, ON - 0.01, 0.6)
+	local rf = Sea.step(t, P0 + aside, ledge + across * 0.42 * k, 0.02, 0.22, 0.6)
+	local lf = Sea.step(t, P0 - aside, ledge - across * 0.42 * k, 0.17, ON - 0.01, 0.6)
 	local pel = hip + V3(0, stand, 0)
 	local spin = A(0, turn, 0) * A(-0.5 * air, 0, 0)
 	local off = ease((t - LET + 0.02) / 0.1)
@@ -366,10 +377,10 @@ function Angler.climb(one: any, t: number): (Stance.Spec, any)
 	rf = rf:Lerp(hang(1, r0), off)
 	lf = lf:Lerp(hang(-1, l0), off)
 	s.lf, s.rf = V3(-lf.X, max(0, lf.Y), lf.Z) / k, V3(rf.X, max(0, rf.Y), rf.Z) / k
-	local toe = 0.6 * hill(t, LET - 0.06, LET + 0.06, 1, 1.18)
+	local toe = 0.6 * hill(t, LET - 0.06, LET + 0.06, 0.91, 1.09)
 	s.lt, s.rt = V3(turn, toe + 0.35 * hill(t, 0.18, 0.24, 0.3, 0.4), 0), V3(-turn, toe + 0.35 * hill(t, 0, 0.06, 0.12, 0.22), 0)
 	-- Руки: к клыкам, рывок вверх, потом к шипам на лбу.
-	local reach, fling = hill(t, 0, 0.14, LET - 0.04, LET + 0.06), hill(t, LET - 0.04, LET + 0.1, 0.98, 1.16)
+	local reach, fling = hill(t, 0, 0.14, LET - 0.04, LET + 0.06), hill(t, LET - 0.04, LET + 0.1, 0.89, 1.07)
 	for _, x in { "lh", "rh" } do
 		(s :: any)[x] = V3(0.35, -1.75, -0.1):Lerp(V3(0.5, -0.6, -1.4), reach):Lerp(V3(1.1, 1.25, -0.3), fling)
 	end
