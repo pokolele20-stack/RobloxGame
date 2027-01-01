@@ -210,9 +210,10 @@ local function unveil(one: any, eye: Vector3, dt: number)
 		if veil.rig then
 			tint(0)
 		end
-		veil.rig, veil.body = b.rig, b
+		veil.rig, veil.body, veil.hold = b.rig, b, 0
 	end
 	if not veil.rig then
+		veil.hold = 0 -- остаток прежнего зверя не гасит следующего
 		return
 	end
 	local man = if one then one.player.Character else nil
