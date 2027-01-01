@@ -138,7 +138,11 @@ function Glaucus.tip(b: any, kind: string, side: number, n: number): Vector3
 	return Kit.bone(b, name) * (V3(p.X * side, p.Y, p.Z) * b.s - b.homes[name])
 end
 -- Кончики ложатся на снег, а не уходят под него.
-function Glaucus.plant(b: any, _: CFrame?)
+local LIE = { { "Tail", "Tail2", 0.9 }, { "Tail2", "Tail3", 0.7 }, { "Tail3", "Tail4", 0.5 }, { "Tail4" } }
+for _, name in { "FinAL", "FinAR", "FinCL", "FinCR", "FinDL", "FinDR" } do
+	table.insert(LIE, { name .. "2" })
+end
+function Glaucus.plant(b: any, full: CFrame?)
 	if not b.limbs then
 		return
 	end
@@ -154,6 +158,9 @@ function Glaucus.plant(b: any, _: CFrame?)
 				node.rot = A(0, 0, side * up * min(0.9, (0.08 - low) / (REACH[kind] * b.s))) * node.rot
 			end
 		end
+	end
+	if full then
+		Sea.lie(b, LIE)
 	end
 end
 

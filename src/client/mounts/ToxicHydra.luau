@@ -304,7 +304,7 @@ end
 -- Приход и посадка: любопытная голова кладёт подбородок на снег, игрок встаёт ей на лоб, берётся за рога, она поднимает его к спине, и он перемахивает через рога на гриб
 ---------------------------------------------------------------------------
 local FACE, LOW = 0.85, -1.3 -- куда смотрит голова на снегу; как низко присело тело
-local DOWN = V3(-4.2, 1.95, -3.2)
+local DOWN = V3(-4.2, 2.35, -3.2)
 local function off(far: number, turn: number, at: Vector3): Vector3 -- место перед мордой: far studs от её носа
 	return V3(at.X, 0, at.Z) * S + V3(-sin(turn), 0, -cos(turn)) * (3.2 * S + far)
 end
@@ -370,7 +370,7 @@ Hydra.board = { long = 1.8, root = 0.42, free = 1.38, sat = SAT, weight = 5, pos
 	w.y = LOW + 0.95 * up - 0.1 * dip - 0.12 * give
 	w.roll = -side * (0.05 + 0.04 * dip + 0.07 * hill(t, LIFT, LIFT + 0.2, LET - 0.06, LET + 0.2)) -- груз на длинной шее тянет тело набок
 	w.pitch = -0.02 + 0.03 * up
-	local at = DOWN:Lerp(UP, up) + V3(-1.5, 0, -0.7) * sin(pi * up) + V3(0, -0.5 * dip + 1.5 * toss, 0)
+	local at = DOWN:Lerp(UP, up) + V3(-1.5, 0, -0.7) * sin(pi * up) + V3(0, -0.36 * dip + 1.5 * toss, 0)
 	at = at:Lerp(V3(-5.2, 9.9, -1.6), back)
 	w["h" .. n] = to(at, w.y)
 	w["t" .. n] = V3(-0.12 + 0.1 * up - 0.2 * toss * (1 - back), FACE - NOSE + 0.82 * up + 0.45 * back, 0.1 * back)
@@ -467,7 +467,7 @@ end
 -- Сход: шея ложится мостками, игрок сбегает по ней в три шага, и голова поддаёт ему на прощание
 ---------------------------------------------------------------------------
 local ASIDE = 0.75
-local RAMP = V3(-4.5, 2, -3.9)
+local RAMP = V3(-4.5, 2.3, -3.9)
 local LAND = 0.84
 local JUMP = 0.58
 local GO, FLOOR = off(2.9, ASIDE, RAMP), off(1.3, ASIDE, RAMP)

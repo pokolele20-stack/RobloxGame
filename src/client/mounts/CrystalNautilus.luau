@@ -358,7 +358,7 @@ function P.offer(o: any, _: number, i: Kit.Info)
 	local own = i.own
 	local side = own.side or -1
 	local low = own.low or 0
-	o.y += (-0.66 - HOVER) * low - 0.32 * (own.dip or 0)
+	o.y += (-0.5 - HOVER) * low - 0.32 * (own.dip or 0) * (1 - 0.8 * clamp(low, 0, 1)) -- лежит на снегу: дальше проседать некуда
 	o.roll = o.roll * (1 - 0.5 * low) - side * (own.list or 0)
 	o.pitch = o.pitch * (1 - 0.5 * low) + (own.heel or 0)
 	o.look = o.look * (1 - abs(own.face or 0)) + side * (own.face or 0)
@@ -504,7 +504,7 @@ end
 
 local STEP = V3(0, -0.3, 1) -- подставленное щупальце выгибается назад и вниз, а не под колено
 local SIT = 0.62 -- вес встал на капюшон
-Nautilus.board = { long = 1.45, root = 0.3, free = 1.0, sat = SIT, weight = 3.2, pose = function(one: any, t: number): (string?, number)
+Nautilus.board = { long = 1.45, root = 0.3, free = 1.0, sat = SIT, weight = 1.1, pose = function(one: any, t: number): (string?, number)
 	local own = one.body.own
 	own.side = one.side
 	local u = max(0, t - 0.92)

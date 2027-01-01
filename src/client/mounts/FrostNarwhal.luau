@@ -102,8 +102,12 @@ function Narwhal.finish(o: any, b: any, dt: number)
 		end
 	end
 end
+local LIE = { { "FinL1", "FinL2", 0.3 }, { "FinL2" }, { "FinR1", "FinR2", 0.3 }, { "FinR2" }, { "FinBL1" }, { "FinBR1" } }
 -- Лопасть ложится на снег, а не уходит под него; под игроком она ещё и ровная (own.put.flat). Сколько раз ни позови, итог один.
-function Narwhal.plant(b: any, _: CFrame?)
+function Narwhal.plant(b: any, full: CFrame?)
+	if full then
+		Sea.lie(b, LIE, 14)
+	end
 	local put = b.own.put
 	local even = if put then put.flat or 0 else 0
 	if not b.raw3 then
@@ -357,6 +361,7 @@ Narwhal.leave = { long = 1.16, off = OFF, feet = LAND, pose = function(one: any,
 	w.fs += 0.75 * back
 	w.fold = 0.4 * back
 	one.body.own.put, one.body.own.part = w, side
+	one.body.own.dig = if t < LAND + 0.2 then (if side < 0 then "FinL1" else "FinR1") else nil -- горка упёрлась краем в снег
 	return "offer", 0.12
 end }
 function Narwhal.spot(one: any): CFrame

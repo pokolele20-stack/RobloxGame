@@ -122,6 +122,61 @@ function Sea.hear(at: Vector3, name: string, pitch: number, loud: number)
 		Sound.play(name, pitch, loud * (1 - far / 80))
 	end
 end
+-- Щупальце или плавник не уходит в снег: кость, чья нижняя точка ушла, поднимается вокруг своего сустава. list: { кость, следующая или nil, её толщина }, от корня к концу.
+function Sea.lie(b: any, list: { { any } }, drop: number?) -- drop: как быстро опускается обратно, рад/с; own.dig: кость, что вспахивает снег краем, её держит только сустав следующей
+	local s, ground = b.s, b.rig.ground
+	if not ground then
+		return
+	end
+	for _, part in list do
+		local name: string = part[1]
+		local low = ground.low[name]
+		if not low then
+			continue
+		end
+		local bone = Kit.bone(b, name)
+		local way: Vector3? = nil -- куда кость тянется по земле
+		local lift = 0
+		local function raise(to: Vector3, over: number)
+			local d: Vector3 = way or Vector3.zero
+			local out = to.X * d.X + to.Z * d.Z
+			local far = sqrt(out * out + to.Y * to.Y)
+			if bone.Y + to.Y < over and out > 0.2 * far then
+				lift = max(lift, math.asin(clamp((over - bone.Y) / far, -1, 0.95)) - math.atan2(to.Y, out))
+			end
+		end
+		local far: Vector3 = Vector3.zero
+		for _, q in low do
+			local to = bone.Rotation * V3(q[1], q[2], q[3])
+			if to.Magnitude > far.Magnitude then
+				far = to
+			end
+		end
+		local child = if part[2] then bone.Rotation * (b.homes[part[2]] - b.homes[name]) else nil
+		local flat: Vector3 = (child or far) * V3(1, 0, 1)
+		if flat.Magnitude > 0.05 then
+			way = flat.Unit
+			for _, q in low do
+				local to = bone.Rotation * V3(q[1], q[2], q[3]) * s
+				raise(to, 0.08 - (if b.own.dig == name then 9 else 0))
+			end
+			if child then
+				raise(child, part[3] * s)
+			end
+		end
+		local was: number = b.own["lie" .. name] or 0
+		lift = clamp(min(lift, 1), was - (drop or 5) * b.dt, was + 8 * b.dt)
+		b.own["lie" .. name] = lift
+		if lift > 0 and way then
+			b.own["way" .. name] = way
+		end
+		local turn: Vector3? = b.own["way" .. name]
+		if lift > 0.001 and turn then
+			local node = b.rig.nodes[b.index[name]]
+			node.rot *= CFrame.fromAxisAngle(bone:VectorToObjectSpace(turn:Cross(V3(0, 1, 0))), lift)
+		end
+	end
+end
 -- Стоял рядом и идёт к месту посадки: широкий зверь обходит игрока, а не проходит сквозь него. ring: круги тела { z, радиус } в studs. Дуга подбирается один раз, в первом кадре.
 function Sea.skirt(one: any, base: CFrame, ring: { { number } }): CFrame
 	local q = one.skirt
