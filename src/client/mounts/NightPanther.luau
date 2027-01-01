@@ -265,7 +265,8 @@ function Beast.finish(o: any, b: Kit.Body, dt: number)
 			local near = (if n == 1 then -1 else 1) ~= away
 			for k, turn in (if near then NEAR else FAR) do
 				local key = "Tail" .. side .. k
-				o[key] = (o[key] or V3()) + V3(0, turn * away, 0) * own.off
+				local more = if near then 0.25 elseif k == 1 then 0.45 else 0.1 -- тянется, хвосты вверх: ближний заслонил бы игрока от камеры
+				o[key] = (o[key] or V3()) + V3(0, (turn + more * (own.stretch or 0)) * away, 0) * own.off
 			end
 		end
 	end
