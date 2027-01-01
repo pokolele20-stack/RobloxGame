@@ -15,19 +15,19 @@ local TAU = pi * 2
 
 local LOW = 0 -- корпус ниже, чем в модели: у коротких лап должен быть запас на толчок
 local Beast: any = {
-	height = 6.6, run = 28, nose = 7.2, zoom = 21, bounce = 12, start = 0.75, wide = 3.7, turn = 0.85, print = 0.9, room = 11, spring = 0.8, soak = 0.7, close = 0.78, bye = true, fidget = true, bow = 0.35, hop = 0.5, off = 8,
+	height = 6.6, strut = true, loft = 0.2, run = 28, nose = 7.2, zoom = 21, bounce = 12, start = 0.35, wide = 3.7, turn = 0.85, print = 0.9, room = 11, spring = 0.8, soak = 0.7, close = 0.78, bye = true, fidget = true, bow = 0.35, hop = 0.5, off = 8,
 	on = "Crown", seat = V3(0, 11.45, 0.35), hang = V3(0.95, -0.8, -1.75), grip = { V3(2, 10.9, -0.35), V3(1.75, 11.1, -0.35) },
 	pad = { { -0.3, 11.5, -0.9, 0 }, { 0.3, 11.5, -0.9, 0 }, { -0.3, 11.55, -0.3, 0 }, { 0.3, 11.55, -0.3, 0 }, { -0.3, 11.6, 0.3, 0 }, { 0.3, 11.6, 0.3, 0 }, { -0.3, 11.48, 0.9, 0 }, { 0.3, 11.48, 0.9, 0 }, { 0, 11.35, 1.4, 0 } },
 	legs = { LegFL = { tip = 1.15, heel = 1.3, y = 0.25, z = -3.2 }, LegFR = { tip = 1.15, heel = 1.3, y = 0.25, z = -3.2 }, LegBL = { tip = 2, heel = 0.4, y = 0.25, z = 3.6 }, LegBR = { tip = 2, heel = 0.4, y = 0.25, z = 3.6 } }, -- щиколотка там, где локоть гнётся назад, а колено вперёд
 	gaits = {
 		{ name = "walk", gait = { from = 0, rate = function(v) return 0.4 + 0.24 * v end, duty = 0.72, high = { F = 0.55, B = 0.45 }, curl = { F = 0.35, B = 0.35 }, off = { LegBL = 0, LegFR = 0.42, LegBR = 0.5, LegFL = 0.92 }, hit = 0.25 } },
-		{ name = "trot", gait = { from = 7, rate = function(v) return 1.25 + 0.066 * v end, duty = 0.42, high = { F = 0.75, B = 0.65 }, curl = { F = 0.5, B = 0.45 }, off = { LegBL = 0, LegFR = 0.03, LegBR = 0.5, LegFL = 0.53 }, hit = 0.45 } },
-		{ name = "dash", gait = { from = 19, rate = function(v) return 1.3 + 0.068 * v end, duty = 0.33, high = { F = 0.95, B = 0.85 }, curl = { F = 0.6, B = 0.55 }, off = { LegBL = 0, LegFR = 0.04, LegBR = 0.5, LegFL = 0.54 }, hit = 0.6 } },
+		{ name = "trot", gait = { from = 7, rate = function(v) return 1.15 + 0.06 * v end, duty = 0.42, high = { F = 0.75, B = 0.65 }, curl = { F = 0.5, B = 0.45 }, off = { LegBL = 0, LegFR = 0.03, LegBR = 0.5, LegFL = 0.53 }, hit = 0.45 } },
+		{ name = "dash", gait = { from = 19, rate = function(v) return 1.15 + 0.06 * v end, duty = 0.33, high = { F = 0.95, B = 0.85 }, curl = { F = 0.6, B = 0.55 }, off = { LegBL = 0, LegFR = 0.04, LegBR = 0.5, LegFL = 0.54 }, hit = 0.6 } },
 	},
 	stride = {
-		walk = { B = { roll0 = 0.114, flat = 0.523, from = 0.15, sl = 0.0911, ext = 0.975, swing = { { -0.1, V3(0.875, -1.38, 2.8) }, { 0, V3(0.894, -1.63, 2.74) }, { 0.106, V3(0.984, -1.33, 2.82) }, { 0.374, V3(1.3, -0.834, 2.81) }, { 0.739, V3(0.661, -1.95, 2.53) }, { 0.91, V3(0.334, -2.04, 2.64) }, { 1, V3(0.114, -2.93, 1.34) }, { 1.1, V3(0.333, -1.94, 2.82) } } }, F = { roll0 = 0.137, flat = 0.591, from = 0.159, sl = -0.472, ext = 0.941, swing = { { -0.1, V3(1.27, -1.68, 2.68) }, { 0, V3(0.821, -2.34, 2.02) }, { 0.149, V3(1.38, -1.61, 2.78) }, { 0.459, V3(1.34, -1.73, 2.12) }, { 0.583, V3(0.241, -2.23, 1.18) }, { 0.91, V3(0.0107, -2.8, 0.753) }, { 1, V3(0.137, -3.1, -0.00623) }, { 1.1, V3(0.00988, -2.82, 0.91) } } } },
-		trot = { B = { roll0 = 0.02, flat = 0.387, from = 0.201, sl = 0.136, ext = 0.975, swing = { { -0.1, V3(0.806, -1.32, 2.62) }, { 0, V3(0.968, -1.64, 2.73) }, { 0.138, V3(1.16, -0.93, 2.92) }, { 0.485, V3(1.45, -0.767, 2.5) }, { 0.778, V3(0.713, -1.87, 2.63) }, { 0.91, V3(0.0126, -2.18, 2.18) }, { 1, V3(0.02, -2.98, 1.01) }, { 1.1, V3(0.0116, -1.86, 2.96) } } }, F = { roll0 = 0.02, flat = 0.44, from = 0.155, sl = -0.354, ext = 0.943, swing = { { -0.1, V3(0.913, -1.44, 2.26) }, { 0, V3(0.779, -2.44, 1.9) }, { 0.256, V3(1.49, -0.902, 3.08) }, { 0.488, V3(1.13, -1.17, 2.6) }, { 0.666, V3(0.28, -2.17, 1.43) }, { 0.91, V3(-0.328, -2.66, 0.771) }, { 1, V3(0.02, -3.1, -0.318) }, { 1.1, V3(-0.329, -2.61, 1.53) } } } },
-		dash = { B = { roll0 = 0.0554, flat = 0.502, from = 0.189, sl = 0.119, ext = 0.975, swing = { { -0.1, V3(0.236, -1, 2.66) }, { 0, V3(1.04, -1.55, 2.78) }, { 0.252, V3(1.26, -0.812, 2.82) }, { 0.524, V3(1.64, -0.763, 2.42) }, { 0.734, V3(0.967, -1.66, 2.51) }, { 0.91, V3(0.827, -1.61, 2.78) }, { 1, V3(0.0554, -2.91, 1.1) }, { 1.1, V3(0.825, -1.11, 3.94) } } }, F = { roll0 = 0.02, flat = 0.513, from = 0.23, sl = -0.344, ext = 0.945, swing = { { -0.1, V3(0.356, -1.43, 2.51) }, { 0, V3(0.879, -2.33, 2.05) }, { 0.166, V3(1.37, -1.11, 2.96) }, { 0.467, V3(1.42, -0.869, 2.92) }, { 0.734, V3(0.342, -2.19, 1.81) }, { 0.91, V3(-0.208, -2.31, 1.6) }, { 1, V3(0.02, -2.96, -0.15) }, { 1.1, V3(-0.209, -2.14, 2.74) } } } },
+		walk = { B = { roll0 = 0.15, flat = 0.313, from = 0.151, sl = 0.116, ext = 0.975, swing = { { -0.1, V3(0.936, -1.25, 2.79) }, { 0, V3(0.857, -1.67, 2.71) }, { 0.165, V3(1.08, -1.19, 2.83) }, { 0.488, V3(0.877, -1.34, 2.39) }, { 0.578, V3(0.823, -1.81, 2.22) }, { 0.91, V3(0.0783, -2.5, 1.84) }, { 1, V3(0.15, -2.86, 1.24) }, { 1.1, V3(0.075, -2.41, 2.02) } } }, F = { roll0 = 0.129, flat = 0.455, from = 0.15, sl = -0.423, ext = 0.932, swing = { { -0.1, V3(1.34, -1.57, 2.55) }, { 0, V3(0.769, -2.37, 1.93) }, { 0.245, V3(1.49, -1.47, 2.68) }, { 0.493, V3(1.1, -1.83, 1.9) }, { 0.592, V3(0.258, -2.26, 1.1) }, { 0.91, V3(-0.0292, -2.86, 1.03) }, { 1, V3(0.129, -3.12, -0.142) }, { 1.1, V3(-0.0305, -2.88, 1.18) } } } },
+		trot = { B = { roll0 = 0.0314, flat = 0.568, from = 0.15, sl = 0.0537, ext = 0.975, swing = { { -0.1, V3(0.121, -1.59, 2.47) }, { 0, V3(1.12, -1.53, 2.8) }, { 0.292, V3(0.853, -1.02, 2.76) }, { 0.477, V3(0.846, -1.04, 2.34) }, { 0.631, V3(0.709, -1.94, 2.04) }, { 0.91, V3(0.526, -2.12, 2.37) }, { 1, V3(0.0314, -2.96, 1.09) }, { 1.1, V3(0.525, -1.8, 3.22) } } }, F = { roll0 = 0.02, flat = 0.494, from = 0.189, sl = -0.334, ext = 0.949, swing = { { -0.1, V3(0.683, -1.58, 2.06) }, { 0, V3(0.839, -2.41, 1.97) }, { 0.327, V3(1.51, -0.905, 3.03) }, { 0.594, V3(0.763, -1.52, 2.19) }, { 0.721, V3(0.263, -2.16, 1.64) }, { 0.91, V3(-0.155, -2.66, 1.59) }, { 1, V3(0.02, -3.11, -0.454) }, { 1.1, V3(-0.156, -2.61, 2.42) } } } },
+		dash = { B = { roll0 = 0.0609, flat = 0.431, from = 0.15, sl = 0.0898, ext = 0.973, swing = { { -0.1, V3(0.255, -1.15, 2.85) }, { 0, V3(1.21, -1.46, 2.82) }, { 0.141, V3(1.09, -1.18, 2.8) }, { 0.457, V3(0.59, -1.27, 2.23) }, { 0.729, V3(0.665, -2.12, 1.81) }, { 0.91, V3(0.54, -1.75, 2.09) }, { 1, V3(0.0609, -2.92, 1.08) }, { 1.1, V3(0.537, -1.26, 3.39) } } }, F = { roll0 = 0.02, flat = 0.25, from = 0.396, sl = -0.151, ext = 0.945, swing = { { -0.1, V3(-0.211, -1.82, 2.2) }, { 0, V3(0.887, -2.33, 2.05) }, { 0.192, V3(1.03, -1.4, 2.78) }, { 0.512, V3(2.12, -1.3, 2.39) }, { 0.602, V3(0.215, -1.85, 1.78) }, { 0.877, V3(0.135, -2.91, 1.62) }, { 1, V3(0.02, -2.97, -0.523) }, { 1.1, V3(0.131, -2.72, 3.13) } } } },
 	},
 	soft = { Crown = { 1.25, 0.3, 0.16 }, Tail = { 2.2, 0.3, 0.4 }, Jaw = { 4, 0.6, 0.08 } },
 	poses = {},
@@ -60,9 +60,16 @@ end
 local function neck(o: Kit.Pose, out: number, up: number) -- out: вытянула шею вперёд, up: подняла голову
 	o.neck, o.Neck2, o.nose = (o.neck or 0) - 0.35 * out + 0.3 * up, V3(-0.45 * out + 0.25 * up, 0, 0), (o.nose or 0) + 0.45 * out + 0.05 * up
 end
+-- Стопа сидит прямо на голени. Чтобы она лежала, голень стоит как в покое, а приседает бедро: передние лапы уходят назад, задние вперёд, под тело. low: насколько корпус ниже.
+local function plant(o: Kit.Pose, low: number)
+	local high = (1.58 - low) ^ 2 -- квадрат высоты бедра над коленом; дальше длины бедра в квадрате
+	o.FL, o.BL = V3(0, 0, math.sqrt(max(0, 2.673 - high)) - 0.42), V3(0, 0, -math.sqrt(max(0, 2.534 - high)) - 0.19)
+	o.FR, o.BR = o.FL, o.BL
+end
 local function breathe(o: Kit.Pose, t: number)
 	local air = sin(t * 1.3)
-	o.y = -0.18 + 0.04 * air
+	o.y = -0.14 + 0.03 * air
+	plant(o, 0.14)
 	o.x, o.roll = 0.16 * sin(t * 0.55), -0.02 * sin(t * 0.55)
 	o.look, o.tilt = 0.3 * sin(t * 0.43) + 0.12 * sin(t * 1.07), 0.05 * sin(t * 0.55 - 0.6)
 	o.nose = 0.03 * sin(t * 1.3 - 0.7)
@@ -103,7 +110,7 @@ function P.walk(o: Kit.Pose, p: number)
 	o.Crown = V3(0.03 * wave(p, 0.3, 2), 0, 0.09 * wave(p, 0.42))
 	o.Tail = V3(0, 0.35 * wave(p, 0.3), 0)
 	o.Jaw = Vector3.zero
-	o.BL, o.BR, o.FL, o.FR = V3(0, 0, 1.6), V3(0, 0, 1.6), V3(0, 0, 2.37), V3(0, 0, 2.37)
+	o.BL, o.BR, o.FL, o.FR = V3(0, 0, 1.52), V3(0, 0, 1.52), V3(0, 0, 2.23), V3(0, 0, 2.23)
 end
 -- Рысь: пара лап по диагонали, тело подскакивает дважды за круг, дуб пружинит вниз на каждый удар.
 function P.trot(o: Kit.Pose, p: number)
@@ -116,7 +123,7 @@ function P.trot(o: Kit.Pose, p: number)
 	o.Crown = V3(0.1 + 0.1 * wave(p, 0.34, 2), 0.05 * wave(p, 0.3), 0.15 * wave(p, 0.36))
 	o.Tail = V3(-0.2, 0.4 * wave(p, 0.3), 0)
 	o.Jaw = Vector3.zero
-	o.BL, o.BR, o.FL, o.FR = V3(0, 0, 1.5), V3(0, 0, 1.5), V3(0, 0, 2.11), V3(0, 0, 2.11)
+	o.BL, o.BR, o.FL, o.FR = V3(0, 0, 1.71), V3(0, 0, 1.71), V3(0, 0, 2.1), V3(0, 0, 2.1)
 end
 function P.dash(o: Kit.Pose, p: number)
 	P.trot(o, p)
@@ -126,14 +133,14 @@ function P.dash(o: Kit.Pose, p: number)
 	neck(o, 0.25, 0.1)
 	o.Crown += V3(0.08 + 0.04 * wave(p, 0.36, 2), 0, 0.05 * wave(p, 0.38))
 	o.Jaw = V3(-0.14 - 0.06 * wave(p, 0.3, 2), 0, 0) -- старается, рот приоткрыт
-	o.BL, o.BR, o.FL, o.FR = V3(0, 0, 1.64), V3(0, 0, 1.64), V3(0, 0, 2.31), V3(0, 0, 2.31)
+	o.BL, o.BR, o.FL, o.FR = V3(0, 0, 1.81), V3(0, 0, 1.81), V3(0, 0, 2.12), V3(0, 0, 2.12)
 end
 
 -- Лапы втянуты под панцирь: w насколько.
 local function tuck(o: Kit.Pose, w: number, front: number?)
 	local f = front or w
 	o.fFL, o.fFR, o.fBL, o.fBR = if f > 0.02 then 1 else 0, if f > 0.02 then 1 else 0, if w > 0.02 then 1 else 0, if w > 0.02 then 1 else 0
-	local a, c = V3(0.35, 2.2, 0.35) * f, V3(0.35, 2.2, -0.35) * w
+	local a, c = V3(0.25, 2.55, 0.9) * f, V3(0.25, 2.55, -0.9) * w
 	o.FL, o.FR, o.BL, o.BR = a, a, c, c
 end
 -- Прыжок: оттолкнулась всеми, в воздухе втянула лапы, к земле снова выставила.
@@ -146,10 +153,10 @@ function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	local reach = 1 - hide
 	local front, rear = V3(0.5, 0.15, -0.55) * reach + V3(0.35, 1.7, 0.5) * hide, V3(0.5, 0.05, 0.85 - 1.1 * u) * reach + V3(0.35, 1.7, -0.3) * hide
 	o.FL, o.FR, o.BL, o.BR = front, front, rear, rear
-	o.pitch = keys({ { 0, 0.1 }, { 0.45, 0.04 }, { 1, -0.06 } }, u)
+	o.pitch = keys({ { 0, -0.03 }, { 0.3, 0.06 }, { 0.6, 0.03 }, { 1, -0.05 } }, u)
 	o.y = -0.2
 	neck(o, 0.5 - 0.9 * hide, 0.4)
-	o.Crown = V3(0.05, 0, 0)
+	o.Crown = V3(0.17 - 0.1 * u, 0, 0)
 end
 function P.land(o: Kit.Pose, _: number, i: Kit.Info)
 	breathe(o, i.t)
@@ -190,7 +197,7 @@ function P.trick(o: Kit.Pose, _: number, i: Kit.Info)
 	o.y = o.y * (1 - down) + 0.28 * hill(t, 0.2, 0.38, 0.4, 0.5) + FLAT * down + 0.22 * hill(t, DROP + 0.02, DROP + 0.09, DROP + 0.1, DROP + 0.2)
 	o.y -= 0.35 * hill(t, RISE + 0.3, RISE + 0.4, RISE + 0.44, RISE + 0.7) -- встала и осела
 	o.look -= 0.75 * way * plot
-	neck(o, 0.35 * plot - 1.25 * hide - 0.25 * (down - hide), 0.75 * plot + 0.3 * (down - hide) * down)
+	neck(o, 0.35 * plot - 1.7 * hide - 0.25 * (down - hide), 0.75 * plot + 0.3 * (down - hide) * down)
 	tuck(o, 0)
 	if down > 0.02 then
 		tuck(o, 1)
@@ -205,7 +212,7 @@ function P.trick(o: Kit.Pose, _: number, i: Kit.Info)
 		local function set(key: string, side: number, front: number)
 			local base = V3(0.75, 1.72 + lift * (1 - brake), 0.15 * front)
 			local sweep = V3(0, 0, 1.15 * paddle * -side * way * (1 - brake)) + V3(0.35, -0.02, 0.7 * side * way) * brake
-			o[key] = (V3(0.3, 2.1, 0.3 * front)):Lerp(base + sweep, open)
+			o[key] = V3(0.25, 2.55, 0.9 * front):Lerp(base + sweep, open)
 		end
 		set("FL", -1, 1) set("FR", 1, 1) set("BL", -1, -1) set("BR", 1, -1)
 		if t > RISE then -- поставила лапы под себя
@@ -348,11 +355,12 @@ end
 local function bow(t: number): number
 	return keys({ { 0, 1 }, { 0.26, 1.13 }, { 0.44, 1.02 }, { 0.84, -0.12 }, { 1, -0.34 }, { 1.3, 0.14 }, { 1.56, -0.05 }, { 1.8, 0 } }, t)
 end
-local function lean(o: Kit.Pose, side: number, w: number, low: number)
+local function lean(o: Kit.Pose, side: number, w: number, low: number, deep: number)
 	o.roll = -side * 0.3 * max(w, 0.4 * w)
 	o.x = side * 0.3 * w
 	o.Crown = V3(0, 0, -side * 0.72 * w)
-	o.y = -0.18 - low
+	o.y = -0.14 - low
+	plant(o, if w > 0.5 then 0.14 + deep else 0.14)
 	o.look, o.tilt = -side * 0.75 * max(0, w), -side * 0.15 * w
 end
 function P.board(o: Kit.Pose, _: number, i: Kit.Info)
@@ -360,7 +368,7 @@ function P.board(o: Kit.Pose, _: number, i: Kit.Info)
 	local side = i.own.side or -1
 	breathe(o, i.t)
 	local w = bow(t)
-	lean(o, side, w, 0.95 * max(0, w) + 0.3 * hill(t, 1.24, 1.36, 1.4, 1.75) - 0.3 * hill(t, 0.5, 0.78, 0.82, 1.1))
+	lean(o, side, w, 0.7 * max(0, w) + 0.3 * hill(t, 1.24, 1.36, 1.4, 1.75) - 0.3 * hill(t, 0.5, 0.78, 0.82, 1.1), 0.7)
 	o.look = -side * keys({ { 0, 0.75 }, { 0.45, 0.85 }, { 0.9, 0.5 }, { 1.3, 0 } }, t)
 	neck(o, 0.2, 0.5 * hill(t, 0.3, 0.8, 1.1, 1.5))
 	o.Jaw = V3(-0.2 * hill(t, 0.45, 0.7, 0.9, 1.2), 0, 0)
@@ -498,7 +506,7 @@ function P.ramp(o: Kit.Pose, _: number, i: Kit.Info)
 	local side = i.own.side or -1
 	breathe(o, i.t)
 	local w = tip(t)
-	lean(o, side, w, 0.9 * max(0, w))
+	lean(o, side, w, 0.7 * max(0, w), 0.7)
 	o.look = -side * keys({ { 0, 0 }, { 0.4, 0.8 }, { 1, 0.9 }, { 1.3, 0.8 } }, t)
 	neck(o, 0.1, 0.3)
 end
@@ -526,7 +534,7 @@ function Beast.slide(one: any, t: number): (Stance.Spec, any)
 		return V3(p.X, p.Y + low - stand, p.Z) / k
 	end
 	local yaw, X, Z = pi / 2, -min(OUT, (one.free or 99) - 1), MID
-	local a, c, d = on(1.3, 11.3, 0.5), on(2.8, 10.45, 0.6), on(4, 9.1, 0.6)
+	local a, c, d = on(1.3, 11.5, 0.5), on(3.2, 10.9, 0.6), on(4.8, 9.6, 0.6)
 	local y = ride.hip.Y * k
 	local S: any = {
 		hip = { { 0, ride.hip }, { 0.12, ride.hip + V3(0, 0.12, 0) }, { 0.3, lay(a) }, { 0.44, lay(c) }, { 0.58, lay(d) }, { 0.7, v(V3((d.X + X) / 2, d.Y * 0.62 - 1.6, Z)) }, { 0.84, v(V3(X + 0.3, 0.05, Z)) }, { 0.91, v(V3(X, -0.55, Z)) }, { 1, v(V3(X, -0.78, Z)) }, { 1.3, v(V3(X, 0, Z)) } },

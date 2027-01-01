@@ -15,13 +15,13 @@ local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
 local Beast: any = {
-	height = 8.7, run = 32, nose = 8.5, zoom = 20, bounce = 9, start = 0.55, wide = 3.4, upright = true, touch = 0.1, turn = 0.8, print = 1.1, room = 9, spring = 1.05, soak = 0.8, close = 0.8, bye = true, fidget = true, bow = 0.5, off = 10.4,
+	strut = true, loft = 0.16, height = 8.7, run = 32, nose = 8.5, zoom = 20, bounce = 9, start = 0.55, wide = 3.4, upright = true, touch = 0.1, turn = 0.8, print = 1.1, room = 9, spring = 1.05, soak = 0.8, close = 0.8, bye = true, fidget = true, bow = 0.5, off = 10.4,
 	hinge = V3(0, 6.4, 4.5), on = "Neck", seat = V3(0, 15.35, -3.15), hang = V3(1.35, -0.75, -1), grip = { V3(1.15, 17.5, -4.3), V3(1.05, 16.9, -4.3) },
 	pad = { { -0.73, 14.34, -4.47, 1 }, { 0, 14.58, -4.59, 1 }, { 0.73, 14.51, -4.55, 1 }, { -0.73, 14.78, -3.93, 1 }, { 0, 14.92, -3.96, 1 }, { 0.73, 14.85, -3.92, 1 }, { -0.73, 15.06, -3.26, 1 }, { 0, 15.23, -3.34, 1 }, { 0.73, 15.06, -3.26, 1 }, { -0.73, 15.48, -2.65, 1 }, { 0, 15.7, -2.77, 1 }, { 0.73, 15.48, -2.65, 1 }, { -0.73, 15.75, -1.97, 1 }, { 0, 15.98, -2.09, 1 }, { 0.73, 15.75, -1.97, 1 } },
 	legs = { LegL = { tip = 3.5, heel = 0.7 }, LegR = { tip = 3.5, heel = 0.7 } },
 	gaits = {
 		{ name = "walk", gait = { from = 0, rate = function(v) return 0.27 + 0.047 * v end, duty = 0.6, high = { F = 0, B = 0.9 }, curl = { F = 0, B = 0.55 }, off = { LegL = 0, LegR = 0.5 }, hit = 0.7 } },
-		{ name = "run", gait = { from = 16, rate = function(v) return 0.75 + 0.0128 * v end, duty = 0.27, high = { F = 0, B = 1.1 }, curl = { F = 0, B = 0.95 }, off = { LegL = 0, LegR = 0.5 }, hit = 1.2 } },
+		{ name = "run", gait = { from = 16, rate = function(v) return 0.75 + 0.0128 * v end, duty = 0.275, high = { F = 0, B = 1.1 }, curl = { F = 0, B = 0.95 }, off = { LegL = 0, LegR = 0.5 }, hit = 1.2 } },
 	},
 	soft = { CapeL = { 1.7, 0.35, 0.3 }, CapeR = { 1.6, 0.35, 0.3 }, Beard = { 2.1, 0.35, 0.3 }, ArmL1 = { 3.6, 0.7, 0.1 }, ArmR1 = { 3.6, 0.7, 0.1 }, ArmL2 = { 3.2, 0.6, 0.15 }, ArmR2 = { 3.2, 0.6, 0.15 } },
 	poses = {},

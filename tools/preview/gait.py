@@ -5,7 +5,7 @@ import json, os, sys, random, time, numpy as np
 from math import pi, atan2
 from multiprocessing import Pool
 N = 120
-MID, AHEAD, FOOT = float(os.environ.get('MID', .95)), float(os.environ.get('AHEAD', .2)), float(os.environ.get('FOOT', 0)) # FOOT=1: стопа сидит прямо на голени и в опоре должна лежать; столб: насколько прямая нога в середине опоры и насколько впереди таза касается (доли ноги); низкой черепахе MID=.86 AHEAD=.34
+MID, AHEAD, FOOT = float(os.environ.get('MID', .95)), float(os.environ.get('AHEAD', .2)), float(os.environ.get('FOOT', 0)) # BACK: толчок задней позади таза; FOOT=1: стопа сидит прямо на голени и в опоре должна лежать; столб: насколько прямая нога в середине опоры и насколько впереди таза касается (доли ноги); низкой черепахе MID=.86 AHEAD=.34
 def ease(u): u = np.clip(u, 0, 1); return u * u * (3 - 2 * u)
 def herm1(a, sa, b, sb, v): return a * (2 * v**3 - 3 * v * v + 1) + sa * (v**3 - 2 * v * v + v) + b * (3 * v * v - 2 * v**3) + sb * (v**3 - v * v)
 def keys(T, V, u): # как Kit.keys: наклон по соседям, крайние отрезки не нужны
@@ -57,7 +57,7 @@ class Leg:
         f += 150 * max(0, np.where(z.side > 0, up, up).max() - .1) + 60 * max(0, e[sw][len(e[sw]) // 3: 3 * len(e[sw]) // 4].min() - .78)
         f += 60 * max(0, .74 - e[0]) + 200 * max(0, r.max() - 2.3) + 200 * max(0, -r.min() - .5) + 120 / L * max(0, (toe[sw][:, 1].max() - .42 * L)) + 40 * abs(min(0, toe[0, 0] - h[0, 0] - .05 * L)) / L
         if not z.three: # столб: толстая нога стоит почти прямой, касается впереди, стопа отрывается невысоко
-            mid = e[on][int(on.sum() * .25): int(on.sum() * .8)]; f += 400 * max(0, MID - mid.min()) + 100 * max(0, MID - .05 - e[on].min()) + 150 * max(0, AHEAD - (toe[0, 0] - h[0, 0]) / L) + 60 * max(0, r[on].max() - .85) + 60 * max(0, -r.min() - .1)
+            mid = e[on][int(on.sum() * .25): int(on.sum() * .8)]; f += 400 * max(0, MID - mid.min()) + 100 * max(0, MID - .05 - e[on].min()) + 150 * max(0, (AHEAD if z.side < 0 else AHEAD * .6) - (toe[0, 0] - h[0, 0]) / L) + 60 * max(0, r[on].max() - .85) + 60 * max(0, -r.min() - .1)
             if FOOT: # насколько стопа, повёрнутая голенью, не совпадает с нужным перекатом
                 k = z.ik(h, a)[0]; d = a - k; m = np.abs((np.arctan2(d[:, 1], d[:, 0]) - z.calm2 + r + pi) % (2 * pi) - pi); f += FOOT * (60 * m[on].mean() + 80 * max(0, m[on].max() - .3) + 15 * m[sw].mean())
         if sw.sum() > 8: # вынос: лапа не чиркает, кисть передней подогнута назад, пока не прошла под плечом
@@ -100,7 +100,7 @@ if __name__ == '__main__': # gait.py <вид> <секунд на ногу> [по
     from PIL import Image
     kind, sec = sys.argv[1], float(sys.argv[2]); d = json.load(open('out/gait_%s.json' % kind)); names = list(dict.fromkeys(g['name'] for g in d['gaits'])); names = sys.argv[3:] or names
     feet = [x for x in 'BF' if any(n[3] == x for n in d['legs'])]; todo = [(g, l) for g in names for l in feet]; ims = []; table = {}
-    with Pool(4) as q: got = q.map(job, [(kind, g, l, .5 if l == 'B' else .35, sec, None, s) for g, l in todo for s in (1, 2)], chunksize=1)
+    with Pool(4) as q: got = q.map(job, [(kind, g, l, float(os.environ.get('BACK', .5)) if l == 'B' else .35, sec, None, s) for g, l in todo for s in (1, 2)], chunksize=1)
     for n, (g, l) in enumerate(todo):
         f, c, _ = min(got[2 * n: 2 * n + 2], key=lambda x: x[0]); z = Leg(kind, g, l); p, on, h, a, r, toe, th, e, R = z.rates(c); end = np.where(on)[0][-1]; k = z.ik(h, a)[0]; m = np.degrees((np.arctan2(*(a - k).T[::-1]) - z.calm2 + r + pi) % (2 * pi) - pi)[on]; print('# стопа на голени мимо земли, градусы: %.0f..%.0f' % (m.min(), m.max())) if FOOT else None; z.cyc(c); path = 'out/gait_%s_%s_%s' % (kind, g, l)
         print('# %s %s цена %.1f, сустав за кадр %s, отрыв: длина %.2f, позади %.2f; касание: длина %.2f, впереди %.2f; пятка ниже таза %.2f; duty %.3g; o.%s*.Z = %.3g' % (g, l, f, R.max(1).round(0), e[end], (h[end, 0] - toe[end, 0]) / z.L, e[0], (toe[0, 0] - h[0, 0]) / z.L, (h[:, 1] - a[:, 1]).min() / z.full, z.D, l, -z.az + z.tip - c['off']))
