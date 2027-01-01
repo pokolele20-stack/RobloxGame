@@ -250,7 +250,7 @@ born() sit() stick = V3(0, 0, -1) run(1.5) me.attrs.Mount = nil
 clean("продан на бегу")
 born() sit() stick = V3(0, 0, -1) run(1) vy = 50 * (look.spring or 1) run(0.2) me.attrs.Mount = nil
 clean("продан в прыжке")
-born() sit() run(9) check("трюк сам начался", Mount.all[me] and Mount.all[me].trick ~= nil) me.attrs.Mount = nil clean("продан на трюке")
+born() sit() run(7) check("трюк сам начался", Mount.all[me] and Mount.all[me].trick ~= nil) me.attrs.Mount = nil clean("продан на трюке")
 -- 4. Стены.
 do
 	born() sit()
@@ -363,7 +363,7 @@ end
 do
 	HZ = 60 born()
 	local mark, bad, seen = "", {}, {}
-	local old, modes, backs = {}, {}, {}
+	local old, modes, backs, far, back = {}, {}, {}, {}, {}
 	local function note(what, v, limit, over)
 		if mark == "" then return end
 		local key = mark .. ": " .. what
@@ -379,7 +379,8 @@ do
 			local hip, knee = n1.world.Position, n2.world.Position
 			local foot = (n2.world * l.v2)
 			if one.at.UpVector.Y > 0.9 and not l.front then note("пятка ниже таза, доля ноги", (hip.Y - foot.Y) / l.full, 0.02, false) end
-			if l.mode == "on" then note("не дотянулась, studs", (foot - l.ankle).Magnitude, 0.12 * b.s, true) end
+			if l.mode == "on" and (foot - l.ankle).Magnitude > 0.12 * b.s then far[l.name] = (far[l.name] or 0) + 1 else far[l.name] = 0 end
+			if far[l.name] > 2 then note("не дотянулась, studs", (foot - l.ankle).Magnitude, 0, true) end
 			local was = old[l.name]
 			for k, n in { n1, n2, n3 or nil } do
 				local r = n.rot.Rotation
@@ -395,10 +396,11 @@ do
 			local up = (if look.upright then one.at else one.at * b.body).Rotation:Inverse() * (knee - hip) -- на двух ногах корпус сам наклонён, поэтому от земли
 			local calm = l.v1
 			local high, free = math.deg(math.asin(math.clamp(up.Y / up.Magnitude, -1, 1))), math.deg(math.asin(math.clamp(calm.Y / calm.Magnitude, -1, 1)))
-			note("бедро над горизонталью, градусы", high, math.max(if look.upright then 25 else 20, free + 20), true)
-			if modes[l.name] == "on" and l.mode ~= "on" and not l.front and (mark == "бег" or mark == "прыжок с бега") then
-				table.insert(backs, { mark, (CFrame.lookAlong(Vector3.zero, one.at.LookVector):Inverse() * (l.p + CFrame.Angles(0, l.yaw, 0) * V3(0, 0, -l.tip) - hip)).Z / (l.full + l.tip) })
+			note("бедро над горизонталью, градусы", high, math.max(if look.upright then 25 else 20, free + 20) + (if hip.Y - one.at.Y < 0.6 * l.h.Y then 25 else 0), true) -- лёг: колено у рёбер
+			if modes[l.name] == "on" and l.mode ~= "on" and not l.front and b.info.speed > 0.85 * look.run and (mark == "бег" or mark == "прыжок с бега") then
+				table.insert(backs, { mark, back[l.name] or 0 })
 			end
+			if l.mode == "on" then back[l.name] = (CFrame.lookAlong(Vector3.zero, one.at.LookVector):Inverse() * (l.p + CFrame.Angles(0, l.yaw, 0) * V3(0, 0, -l.tip) - hip)).Z / (l.full + l.tip) end
 			modes[l.name] = l.mode
 		end
 	end

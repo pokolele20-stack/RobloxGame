@@ -138,11 +138,29 @@ function Kit.hit(b: Body, power: number)
 end
 
 -- Щиколотка и поворот лапы, когда её край стоит в точке p. roll больше нуля: пятка вверх, катится через носок.
-local function sole(l: Leg, p: Vector3, yaw: number, roll: number): (Vector3, CFrame)
-	local edge = if roll >= 0 then -l.tip else l.heel
+local function sole(l: Leg, p: Vector3, yaw: number, roll: number, lie: boolean?): (Vector3, CFrame)
+	local edge = if roll >= 0 or lie then -l.tip else l.heel
 	local turn = A(0, yaw, 0)
 	local rot = turn * A(-roll, 0, 0)
 	return p + turn * V3(0, 0, edge) + rot * V3(0, l.a.Y, -edge), rot
+end
+
+-- Присел или сел: таз ниже пятки не бывает, стопа ложится на снег, носок стоит.
+local function settle(l: Leg, p: Vector3, hip: Vector3, ankle: Vector3, rot: CFrame): (Vector3, CFrame)
+	local want = hip.Y - 0.1 * l.full
+	if l.front or not l.b[3] or ankle.Y <= want then
+		return ankle, rot
+	end
+	local a0, a1 = -0.9, l.roll
+	for _ = 1, 8 do
+		local mid = (a0 + a1) / 2
+		if (sole(l, p, l.yaw, mid, true)).Y > want then
+			a1 = mid
+		else
+			a0 = mid
+		end
+	end
+	return sole(l, p, l.yaw, a0, true)
 end
 
 -- Нога до щиколотки: углы бедра и колена. glide: лопатка едет за лапой.
@@ -618,6 +636,7 @@ function Kit.place(b: Body, base: CFrame)
 		elseif l.way and l.mode == "on" then
 			l.roll = shove(l, l.way, hip, l.yaw, l.q)
 			ankle, rot = sole(l, l.p, l.yaw, l.roll)
+			ankle, rot = settle(l, l.p, hip, ankle, rot)
 			l.lost = (ankle - hip).Magnitude > l.full
 			l.rise = nil
 		else
@@ -666,6 +685,7 @@ function Kit.place(b: Body, base: CFrame)
 				l.roll, l.lost = if look.strut then l.roll elseif look.stride then max(0, l.roll - b.dt * 7) else 0, false -- пятка после толчка опускается, а не падает
 				ankle, rot = sole(l, p, l.yaw, l.roll)
 			end
+			ankle, rot = settle(l, p, hip, ankle, rot)
 		end
 		local goal = up:PointToObjectSpace(ankle) - hip0
 		local glide = if l.front then clamp(goal.Z * 0.16, -0.3 * s, 0.3 * s) else 0 -- лопатка едет за лапой

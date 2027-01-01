@@ -109,7 +109,7 @@ function P.idle(o: Kit.Pose, p: number, i: Kit.Info)
 		if itch > 0.5 then
 			o.fBR = 1
 		end
-		o.BR, o.cBR = V3(0.25, 0.75 + 0.12 * sin(t * 40), -0.15) * itch, 0.5 * itch
+		o.BR, o.cBR = V3(0.28, 0.42 + 0.1 * sin(t * 40), -0.05) * itch, 0.5 * itch
 	end
 	if h > 0 and h < 1 then
 		o.y += keys({ { 0, 0 }, { 0.25, -0.22 }, { 0.55, 0.5 }, { 0.85, -0.16 }, { 1, 0 } }, h)
