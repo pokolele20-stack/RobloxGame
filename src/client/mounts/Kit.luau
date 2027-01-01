@@ -961,7 +961,7 @@ function Kit.place(b: Body, base: CFrame)
 			end
 		end
 	end
-	for _, part in look.lay or {} :: any do -- то же по крайним точкам меха: { кость, следующая, её толщина, -1 если тянется вперёд (хобот) }. Ушедшая в снег поднимается ровно до него и ложится
+	for _, part in (if base.UpVector.Y < 0.7 then {} else look.lay or {}) :: any do -- на боку и в перевороте хвост не ложится; то же по крайним точкам меха: { кость, следующая, её толщина, -1 если тянется вперёд (хобот) }. Ушедшая в снег поднимается ровно до него и ложится
 		local name: string, child: string?, way: number = part[1], part[2], part[4] or 1
 		local low = b.rig.ground and b.rig.ground.low[name]
 		if low then
