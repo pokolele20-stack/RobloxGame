@@ -482,7 +482,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 	end
 	local ways = if going and pick and look.stride then (look.stride :: any)[high] else nil
 	for _, l in b.legs do
-		local w = if ways then ways[if l.front then "F" else "B"] else nil
+		local w = if ways and not (l.idle and l.mode == "step") then ways[if l.front then "F" else "B"] else nil -- idle: стоял с поднятой лапой и пошёл, ставит её перед собой, а не заводит назад к началу шага
 		local leapt = look.strut and want == "air" and l.mode == "step" and l.dur >= 1 and not going -- прыгнул посреди шага: лапа уходит в позу полёта сразу, а не ставится на снег, которого уже нет
 		if l.way and not w and l.mode == "step" and l.was and not leapt then -- живой шаг оборвался в воздухе: дальше обычный, оттуда, где лапа сейчас
 			local down = (sole(l, Vector3.zero, l.yaw, l.roll))
@@ -560,6 +560,10 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 				step(l, l.p, l.yaw, 1, 0.2 * s)
 				l.off0 = b.duty
 				l.idle = look.stride ~= nil and speed < 8 -- стоял с поднятой лапой и пошёл: несёт её спокойно
+				if l.idle and l.was then
+					local at = l.ankle - (sole(l, Vector3.zero, l.yaw, l.roll))
+					l.from, l.p, l.high0, l.way = V3(at.X, base.Y, at.Z), V3(at.X, base.Y, at.Z), max(0, at.Y - base.Y), nil
+				end
 				l.drop = look.strut ~= nil and u < b.duty -- по шагу ей стоять: доносит до снега, а не повисает у груди, дожидаясь своей доли
 			end
 			if l.mode == "step" then
@@ -583,7 +587,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 				end
 				l.left = b.vel * left
 				local was = l.u
-				l.u = clamp(max(v, was), 0, if slow or l.idle then was + dt / 0.22 elseif l.high0 > 0 or v >= 1 then was + dt / 0.09 else 1) -- сел с прыжка: лапа доходит, а не перескакивает
+				l.u = clamp(max(v, was), 0, if slow or l.idle then was + dt / (if l.idle then 0.3 else 0.22) elseif l.high0 > 0 or v >= 1 then was + dt / 0.09 else 1) -- сел с прыжка: лапа доходит, а не перескакивает
 				l.curl = pick.curl[if l.front then "F" else "B"] * (if slow then 0.45 else 1)
 			end
 		else
