@@ -358,7 +358,7 @@ end
 ---------------------------------------------------------------------------
 local LONG = 4.6
 local UP, SLAM = 0.62, 2.02 -- уже на дыбах, удар передними
-local REAR = { { 0, 0 }, { 0.12, -0.05 }, { UP, 0.84 }, { 0.76, 0.95 }, { 1.1, 0.8 }, { 1.36, 0.98 }, { 1.48, 0.95 }, { SLAM, -0.13 }, { SLAM + 0.28, 0.03 }, { SLAM + 0.64, 0 } }
+local REAR = { { 0, 0 }, { 0.12, -0.05 }, { UP, 0.84 }, { 0.76, 0.95 }, { 1.1, 0.8 }, { 1.34, 0.97 }, { 1.44, 0.93 }, { SLAM, -0.13 }, { SLAM + 0.28, 0.03 }, { SLAM + 0.64, 0 } }
 function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local own = i.own
 	local t = (own.trick or 0) * LONG
@@ -579,16 +579,19 @@ skid = function(b: any, e: any, dt: number)
 	end
 end
 
--- Купол света: по снегу от ног расходится кольцо цветами лучей, за ним второе, а над ними раскрываются дуги. Макушка открыта: седока видно всё время. age: секунд после удара.
-local WEDGE, TIERS = 14, { { 0, 24 }, { 26, 46 } }
+-- Волна от удара: по снегу от ног бежит полоса холодного света, за ней второй круг, и вал снега встаёт и осыпается.
+local WEDGE, COLD = 14, Color3.fromHex("A9E4FF")
 local BLOOM = 1.2
 local function dome(one: any, at: CFrame, age: number, tools: any)
 	local props = one.props
-	local all = WEDGE * (2 + #TIERS)
+	local all = WEDGE * 2
 	if age >= BLOOM then
 		if props.dome1 then
 			for n = 1, all do
 				tools.bare(one, `dome{n}`)
+			end
+			for w = 1, WEDGE do
+				tools.bare(one, `crest{w}`)
 			end
 		end
 		return
@@ -614,21 +617,17 @@ local function dome(one: any, at: CFrame, age: number, tools: any)
 	local arc = 2 * math.tan(pi / WEDGE) * 1.02
 	for w = 0, WEDGE - 1 do
 		local a = (w + 0.5) / WEDGE * TAU
-		local k = min(w, WEDGE - 1 - w) -- спереди красный, сзади фиолетовый, как на воротнике
-		local hue = Color3.fromHex(HUES[clamp(k, 0, 6) + 1]):Lerp(Color3.new(1, 1, 1), 0.18)
 		local out = V3(-sin(a), 0, -cos(a))
 		local face = CFrame.lookAt(Vector3.zero, out)
 		local deep = 1 + 2.6 * (1 - u)
-		piece(V3(arc * R, 0.16, deep), at * CF(out * (R - deep / 2) + V3(0, 0.12, 0)) * face, hue, 0.05 + 0.95 * clear)
-		piece(V3(arc * R2, 0.16, 0.6 * deep), at * CF(out * (R2 - 0.8) * 0.72 + V3(0, 0.1, 0)) * face, hue, max(0.35 + 0.65 * clear, 1 - ease((age - 0.16) / 0.1)))
-		for j, band in TIERS do
-			local late = clamp(u * 1.7 - 0.14 * (j - 1), 0, 1) -- дуга растёт от снега вверх
-			local function on(e: number): Vector3
-				return out * (R * cos(e)) + V3(0, R * 0.55 * sin(e), 0)
-			end
-			local p1, p2 = on(math.rad(band[1])), on(math.rad(band[2]))
-			local thin = (0.25 + 0.022 * R) * (if j == 1 then 1 else 0.6)
-			piece(V3(thin, 0.18, (p2 - p1).Magnitude * ease(late * 2.2)), at * CFrame.lookAt((p1 + p2) / 2, p2, out), hue, max(0.15 * j + (1 - 0.15 * j) * ease((u - 0.2) / 0.65), 1 - ease(late * 3)))
+		piece(V3(arc * R, 0.16, deep), at * CF(out * (R - deep / 2) + V3(0, 0.12, 0)) * face, COLD, 0.05 + 0.95 * clear)
+		piece(V3(arc * (R2 - 0.8) * 0.72, 0.16, 0.6 * deep), at * CF(out * (R2 - 0.8) * 0.72 + V3(0, 0.1, 0)) * face, COLD, max(0.35 + 0.65 * clear, 1 - ease((age - 0.16) / 0.1)))
+		local up = hill(u, 0.01, 0.16, 0.3, 0.95) * (0.85 + 0.25 * sin(w * 2.7)) -- вал: встал, прошёл и лёг
+		local tall = 4.2 * up
+		if up > 0.03 then
+			tools.lump(one, `crest{w + 1}`, V3(arc * R * 1.12 + 0.8, tall, 1.8 + 2.2 * up), at * CF(out * (R - 2) + V3(0, 0.28 * tall, 0)) * face * A(-0.35, 0, 0.3 * sin(w * 4.1)))
+		else
+			tools.bare(one, `crest{w + 1}`)
 		end
 	end
 end
@@ -656,7 +655,7 @@ function Cera.stunt(one: any, u: number, s: Stance.Spec, hands: any, dt: number,
 	local squat = hill(t, LANDS - 0.02, LANDS + 0.1, LANDS + 0.14, LANDS + 0.5)
 	local proud = hill(t, LANDS + 0.4, LANDS + 0.75, 3.85, 4.3)
 	local fist = hill(t, LANDS + 0.5, LANDS + 0.72, 3.75, 4.1)
-	local air = 0.84 * float + 0.85 * pop
+	local air = 0.78 * float + 0.85 * pop
 	s.hip += V3(0, (air - 0.12 * squat) / k, 0)
 	s.lean += V3(-0.1 * float + 0.12 * pop + 0.08 * squat, 0, 0)
 	s.back += V3(0.18 * pop + 0.3 * squat - 0.14 * proud, -0.16 * fist, 0.05 * proud * sin(t * 6.3))
