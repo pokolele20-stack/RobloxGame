@@ -281,6 +281,13 @@ function Glaucus.sit(one: any, _: any, _: number): Stance.Spec
 	local s = Saddle.sit(one)
 	s.lt += V3(0, 0, KNEE) -- колени вверх: ступни на плечах зверя, бёдра над спиной и средними веерами
 	s.rt += V3(0, 0, KNEE)
+	local high = 0.7 * max(0, one.doll.k - 1) -- рослому ступни выше, иначе лягут на веер
+	s.lf += V3(0, high, 0)
+	s.rf += V3(0, high, 0)
+	if not one.doll.d.knees then -- у R6 нога палкой: лежит на плече выше, мимо среднего веера
+		s.lf += V3(0.1, 0.55, -0.25)
+		s.rf += V3(0.1, 0.55, -0.25)
+	end
 	return s
 end
 

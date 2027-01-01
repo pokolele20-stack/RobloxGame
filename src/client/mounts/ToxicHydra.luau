@@ -94,7 +94,7 @@ end
 local FAST = 8 -- рад/с
 local function tame(was: CFrame, now: CFrame, most: number): CFrame
 	local _, turn = (was:Inverse() * now):ToAxisAngle()
-	return if abs(turn) > most then was:Lerp(now, most / abs(turn)) else now
+	return if abs(turn) > max(most, 1e-5) then was:Lerp(now, most / abs(turn)) else now
 end
 function Hydra.plant(b: any, _: CFrame?)
 	local o = b.o
@@ -164,7 +164,7 @@ function Hydra.plant(b: any, _: CFrame?)
 		local r1: CFrame = arc(v1.Unit, k.Unit)
 		local r2: CFrame = arc(v2.Unit, r1:Inverse() * (dir * far - k).Unit)
 		-- Почти прямая или сложенная шея перекидывает локоть за кадр: не даём ей повернуться быстрее живой.
-		local live = e.r1 ~= nil and dt > 0
+		local live = e.r1 ~= nil -- второй раз за кадр dt ноль: шея уже на месте
 		local w1: CFrame = if live then tame(e.r1, r1, fast * dt) else r1
 		local w2: CFrame = if live then tame(e.r2, r2, fast * dt) else r2
 		e.r1, e.r2 = w1, w2
