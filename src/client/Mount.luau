@@ -126,22 +126,26 @@ end
 
 local TOOLS: any = { puff = puff, hear = hear }
 local looks: { [string]: any } = {}
-local function lookOf(s: string): any
+local STUDS = { "height", "wide", "zoom", "room", "off" } -- мерки вида в studs: растут вместе со зверем, остальное в единицах модели
+-- level: зверь этого уровня, того же роста, что и во дворе. Без уровня: как он записан в файле вида.
+local function lookOf(s: string, level: number?): any
 	looks[s] = looks[s] or (require :: any)((script.Parent :: any).mounts[Marks.KIND[s]])
-	return looks[s]
+	local tuned = looks[s]
+	if not level then
+		return tuned
+	end
+	local k = Party.saddle(s, level, tuned.height)
+	local look: any = { k = k, run = tuned.run * min(1, k) ^ 0.5 } -- ноги короче: малыш бежит медленнее тем же шагом
+	for _, key in STUDS do
+		look[key] = tuned[key] and tuned[key] * k
+	end
+	return setmetatable(look, { __index = tuned })
 end
 Mount.lookOf = lookOf
 
 -- Зверь: тот же, что во дворе, и того же роста.
-local STUDS = { "height", "wide", "zoom", "room", "off" } -- мерки вида в studs: растут вместе со зверем, остальное в единицах модели
 local function beast(m: Marks.Mark): Kit.Body
-	local tuned: any = lookOf(m.s)
-	local k = Party.saddle(m.s, m.level, tuned.height)
-	local look: any = setmetatable({ k = k }, { __index = tuned })
-	for _, key in STUDS do
-		look[key] = tuned[key] and tuned[key] * k
-	end
-	look.run = tuned.run * min(1, k) ^ 0.5 -- ноги короче: малыш бежит медленнее тем же шагом
+	local look: any = lookOf(m.s, m.level)
 	local rig, ribbon = Party.petRig(m.s, m.m, Rig.core(m.s).Y, nil, m.g)
 	if ribbon then -- лента за спиной на бегу висела бы клином позади всадника
 		ribbon:Destroy()

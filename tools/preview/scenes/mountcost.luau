@@ -28,7 +28,7 @@ friend.UserId, friend.Parent = 77, true
 table.insert(env.players, friend)
 local function measure(name, home, ride)
 	me.attrs.Home = home
-	friend.attrs.Mount = ride and Marks.write(SORT .. ":normal:40", now - 9) or nil
+	friend.attrs.Mount = ride and Marks.write(SORT .. ":normal:10", now - 9) or nil
 	local list, rider, sum, rsum = {}, 0, 0, 0
 	local a0 = 0
 	for i = 1, 60 * 14 do
@@ -63,7 +63,7 @@ local far = measure("всадник в 170", nil, ring(170)) - none
 -- Трюк рядом с камерой: зверь стоит и повторяет его без передышки. Сколько стоит лишнего и сколько у него деталей.
 do
 	local at = cam.CFrame * CFrame.new(0, 0, -35)
-	friend.attrs.Mount = Marks.write(SORT .. ":normal:40", now - 9)
+	friend.attrs.Mount = Marks.write(SORT .. ":normal:10", now - 9)
 	local sum, n, most = {}, 0, 0
 	for i = 1, 60 * 16 do
 		now += D
@@ -91,7 +91,7 @@ print(string.format("ИТОГ зверь двора %.3f мс, всадник р
 local body = him:Clone()
 body.Parent, me.Character = WS, body
 local root = body.HumanoidRootPart
-me.attrs.Mount = Marks.write(SORT .. ":normal:40", now - 9)
+me.attrs.Mount = Marks.write(SORT .. ":normal:10", now - 9)
 root.CFrame = base * CFrame.new(4, 3, 10)
 for _ = 1, 60 * 4 do now += D Mount.drive(D) Mount.pose(D) Mount.update(D) end
 local mover = Mount.all[me]
