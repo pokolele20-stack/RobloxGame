@@ -507,7 +507,7 @@ end
 
 -- Держится за рога, приседает вместе с кивком, рывок выносит его дугой над воротником, в воздухе разворот, сел за шеей.
 local THROW, FREE, SAT = 0.44, 0.8, 1.5
-Cera.board = { long = 2.1, root = 0.52, free = 1.44, sat = SAT, weight = 11, pose = function(one: any, t: number): (string?, number)
+Cera.board = { view = 2.1, long = 2.1, root = 0.52, free = 1.44, sat = SAT, weight = 11, pose = function(one: any, t: number): (string?, number)
 	local own = one.body.own
 	own.nod = hill(t, 0.12, 0.32, THROW, THROW + 0.34)
 	own.sat = if t < 2 then max(0, t - SAT) else 0
