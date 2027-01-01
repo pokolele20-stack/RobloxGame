@@ -216,6 +216,7 @@ local function snap(one, mark)
 	f.man = {} for n, p in parts do if n ~= "HumanoidRootPart" then f.man[n] = { comps(p.CFrame), { p.Size.X, p.Size.Y, p.Size.Z } } end end
 	f.props = {} for _, p in props:GetDescendants() do if p:IsA("BasePart") and p.Color and p.Transparency < 0.98 and p.CFrame.Y > -50 and p.Size.Magnitude > 0.1 then table.insert(f.props, { comps(p.CFrame), { p.Size.X, p.Size.Y, p.Size.Z }, { p.Color.R, p.Color.G, p.Color.B }, r3(p.Transparency), tostring(p.Shape or "") }) end end
 	f.cam = comps(cam.CFrame)
+	f.veil = if Mount.veil and rig and Mount.veil.rig == rig then r3(Mount.veil.now) else 0
 	if one and one.body.base and one.body.rig.stood then
 		local b = one.body
 		f.at = comps(one.at) f.hands = one.hands f.air = one.air f.trick = one.trick
