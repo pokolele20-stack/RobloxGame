@@ -117,7 +117,7 @@ function R:node(name) return self.nodes[self.index[name]].world end
 function R:part() return nil end
 function R:set() end
 function Rig.resize(self, k) self.scale *= k self.height *= k self.size *= k self.full *= k for _, n in self.nodes do n.home *= k n.offset = CFrame.new(n.offset.Position * k) end end
-function Rig.static(id, _, at, _, parent) local m = make("Model") m.Name = id local p = make("Part", m) p.Name = "Part" p.CFrame = at m.Parent = parent return m end
+function Rig.static(id, _, at, _, parent) local m = make("Model") m.Name = id local p = make("Part", m) p.Name = "Part" p.CFrame = at p.Color = Color3.new(0.95, 0.98, 1) m.Parent = parent return m end
 local function petRig()
 	local self = setmetatable({ id = KIND, model = make("Model"), nodes = {}, index = {}, scale = 1, height = CORE.Y, size = CORE, full = V3.new(spec.size[1], spec.size[2], spec.size[3]), ground = load("shared/Ground")[KIND], tint = {}, skin = nil }, R)
 	self.model.Name = KIND self.model.PrimaryPart = make("Part") self.skin = self.model.PrimaryPart
@@ -214,7 +214,7 @@ local function snap(one, mark)
 	end
 	solve()
 	f.man = {} for n, p in parts do if n ~= "HumanoidRootPart" then f.man[n] = { comps(p.CFrame), { p.Size.X, p.Size.Y, p.Size.Z } } end end
-	f.props = {} for _, p in props.kids do if p.Transparency < 0.98 and p.CFrame.Y > -50 and p.Size.Magnitude > 0.1 then table.insert(f.props, { comps(p.CFrame), { p.Size.X, p.Size.Y, p.Size.Z }, { p.Color.R, p.Color.G, p.Color.B }, r3(p.Transparency), tostring(p.Shape or "") }) end end
+	f.props = {} for _, q in props.kids do local p = if q.ClassName == "Model" then q.kids[1] else q if p.Transparency < 0.98 and p.CFrame.Y > -50 and p.Size.Magnitude > 0.1 then table.insert(f.props, { comps(p.CFrame), { p.Size.X, p.Size.Y, p.Size.Z }, { p.Color.R, p.Color.G, p.Color.B }, r3(p.Transparency), tostring(p.Shape or "") }) end end
 	f.cam = comps(cam.CFrame)
 	if one and one.body.base and one.body.rig.stood then
 		local b = one.body
