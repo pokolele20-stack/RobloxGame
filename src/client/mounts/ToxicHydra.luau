@@ -22,7 +22,7 @@ local SPORE: Make.Burst = { color = Color3.fromHex("8CE86A"), color2 = Color3.fr
 
 local CAP = V3(0, 10.35, 1.5) -- верх шляпки: седло
 local Hydra: any = {
-	height = 10.4, run = 33, soak = 0.5, nose = 8, zoom = 20, bounce = 13, bow = 0.45, stoop = 0.03, turn = 0.85, room = 17, spring = 0.95, loft = 0.15, settle = 0.24, off = 7, print = 1.1, tread = 0.26, toe = 0.15, peel = 0.16, fidget = true, bye = true, close = 0.9, touch = 0.9, back = true,
+	height = 11.5, run = 33, soak = 0.5, nose = 8, zoom = 20, bounce = 13, bow = 0.45, stoop = 0.03, turn = 0.85, room = 17, spring = 0.95, loft = 0.15, settle = 0.24, off = 7, print = 1.1, tread = 0.26, toe = 0.15, peel = 0.16, fidget = true, bye = true, close = 0.9, touch = 0.9, back = true,
 	hinge = V3(0, 6.5, 1.2), seat = CAP, wide = 3.2, hang = V3(1.42, -1.35, -0.3), push = 2.2,
 	pad = { { 0, 10.2, 0.8, 0 }, { 0, 10.38, 1.2, 0 }, { 0, 10.4, 1.6, 0 }, { 0, 10.33, 2, 0 }, { 0, 10.1, 2.4, 0 }, { 0.4, 10.32, 1.2, 0 }, { -0.4, 10.32, 1.2, 0 }, { 0.4, 10.3, 1.7, 0 }, { -0.4, 10.3, 1.7, 0 } },
 	legs = { LegFL = { tip = 2, heel = 0.74 }, LegFR = { tip = 2, heel = 0.74 }, LegBL = { tip = 3, heel = 0.04 }, LegBR = { tip = 3, heel = 0.04 } },
@@ -60,6 +60,7 @@ for k in DEFAULT do
 	table.insert(KEYS, k)
 end
 function Hydra.finish(o: any, b: any, dt: number)
+	o.dug = if b.own.rising then 1 else nil -- вылетает из сугроба: лапы ещё в снегу
 	for k, v in DEFAULT do
 		if o[k] == nil then
 			o[k] = v
@@ -382,6 +383,7 @@ function Hydra.arrive(one: any, base: CFrame, _: number, tools: any): (CFrame, s
 			one.hits.out = true
 			tools.blast(p)
 		end
+		b.own.rising = j < 0.4
 		if j < 1 then
 			b.own.leap = clamp(0.12 + 0.88 * j, 0, 1)
 			return base * CF(0, -1.35 * Hydra.height * (1 - ease((j + 0.1) / 0.42)) + 3 * max(0, sin(pi * clamp((j - 0.1) / 0.9, 0, 1))), 0), "air", 0.05

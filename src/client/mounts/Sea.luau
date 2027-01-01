@@ -90,13 +90,17 @@ function Sea.calm(b: any, list: { number }, rate: number)
 		m.now[i] = node.rot.Rotation
 	end
 end
+-- Пока сугроб растёт, зверь целиком под снегом и поднимается всё быстрее: hide, на сколько он в начале глубже, чем в миг вылета.
+function Sea.hidden(t: number, out: number, hide: number): number
+	return -hide * (1 - clamp(t / out, 0, 1) ^ 2.5)
+end
 -- Из-под снега: бугор дрожит, потом зверь вылетает, плюхается и закачивается. Отдаёт высоту и сколько секунд он уже снаружи.
-function Sea.rise(one: any, t: number, tools: any, out: number, deep: number, over: number, size: number): (number, number)
+function Sea.rise(one: any, t: number, tools: any, out: number, deep: number, over: number, size: number, hide: number): (number, number)
 	local at = one.goal.Position
 	tools.mound(one, at, if t < out then ease(t / out) else 1 - ease((t - out) / 0.3), if t < out then ease(t / out) * sin(t * 46) else 0, size)
 	local u = t - out
 	if u <= 0 then
-		return -deep, u
+		return -deep + Sea.hidden(t, out, hide), u
 	end
 	if not one.hits.out then
 		one.hits.out = true
