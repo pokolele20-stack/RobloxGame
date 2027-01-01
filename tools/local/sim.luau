@@ -261,7 +261,7 @@ local function snap(one, mark)
 		-- Сколько таз проходит за кадр. В трюке с честным прыжком предел по тяжести: с высоты high (мерки модели) при G = 36 мерок/с² скорость у земли √(2·36·high), ещё десятая сверху на седока, его подбрасывает отдельно.
 		local high = one.look.trick.high
 		local most = if one.phase ~= "ride" then 0.75 elseif one.body and one.body.state == "trick" and high then 1.1 * math.sqrt(72 * high) * one.body.s / 60 else 0.35
-		if hipWas then note(mark .. ": таз за кадр", (p - hipWas).Magnitude, most, true) local v = p - hipWas if hipV then note(mark .. ": рывок таза", (v - hipV).Magnitude, 0.22, true) end hipV = v else hipV = nil end hipWas = p
+		if hipWas then note(mark .. ": таз за кадр", (p - hipWas).Magnitude, most, true) local v = p - hipWas if opt.hip and mark == opt.hip then print(string.format("HIP t%.3f phase %s %.3f  v %.2f %.2f %.2f  dv %.2f", T, one and one.phase or "", one and one.t or 0, v.X, v.Y, v.Z, hipV and (v - hipV).Magnitude or 0)) end if hipV then note(mark .. ": рывок таза", (v - hipV).Magnitude, 0.22, true) end hipV = v else hipV = nil end hipWas = p
 		local _ = head end
 	if f.at then -- кости ног для bones.py: бедро, колено, щиколотка, пятка, пальцы
 		f.legs = {}
