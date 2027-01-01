@@ -456,16 +456,14 @@ local function survey(t: Thing, i: number?, from: number?)
 	end
 	s.about = about
 	s.survey = coroutine.create(function()
-		local boxes = Walk.boxes(now)
-		Kit.breathe()
-		local F = Walk.field(boxes)
+		local F = Walk.land(now, Decor.shut)
 		local own = berth(F, t)
 		local pads, shut = { own or tight(t) }, {}
 		if i then
 			local at, was: any = Decor.at(t).Position, nil
 			for _, o in others do
 				if (Decor.at(o).Position - at).Magnitude < CLOSE and not berth(F, o) then
-					was = was or Walk.field(Walk.boxes(others))
+					was = was or Walk.land(others, Decor.shut)
 					if berth(was, o) then -- без новой вещи место было
 						table.insert(pads, tight(o))
 						table.insert(shut, o)
@@ -1323,7 +1321,7 @@ local function prepare(l: any): boolean
 	end
 	l.empty = l.id == nil
 	if l.empty and #list == 0 then
-		s.lesson = nil
+		s.lesson, Hud.taught = nil, true -- учиться не на чем: шаг обучения дальше не держит
 		Hud.toast(L.t("build_box"))
 		return false
 	end
@@ -1340,6 +1338,7 @@ local function say(l: any, text: string)
 		local wide = math.min(130, Ui.wide(word, 17) + 34)
 		l.skip = Ui.button(layer, word, UDim2.fromOffset((s.view.X - 10) * s.k, (s.view.Y - 10) * s.k), UDim2.fromOffset(wide * s.k, 42 * s.k), C.slate, function()
 			learned()
+			Hud.taught = true
 			quiet()
 			mark({})
 			pick(s.pick)
@@ -1559,9 +1558,10 @@ function Build.open()
 	grid(0)
 	s.ids = sorted()
 	local data = State.data
-	s.lesson = if data and data.settings and not data.settings.build_done and fresh() then { t = 0 } else nil
-	layer.Visible = true
+	s.lesson = if Hud.teach then { t = 0, again = not fresh() } elseif data and data.settings and not data.settings.build_done and fresh() then { t = 0 } else nil -- teach: шаг обучения игре
+	layer.Visible, Env.build = true, true
 	layout()
+	Hud.hush()
 	Hud.show(false)
 	steer(false)
 	Sound.play("snow_throw", 0.8, 0.5)
@@ -1609,7 +1609,7 @@ local function restore()
 	end
 	s = nil
 	was.folder:Destroy()
-	layer.Visible = false
+	layer.Visible, Env.build = false, false
 	layer:ClearAllChildren()
 	GuiService.SelectedObject = nil
 	steer(true)
@@ -1635,6 +1635,7 @@ function Build.close()
 	if not s then
 		return
 	end
+	Hud.taught = Hud.taught or s.news ~= nil
 	local news, base, from, zoomed, look, taught = s.news, s.base, s.cam, s.zoomed, s.from.LookVector, s.lesson ~= nil
 	restore()
 	out = { t = 0, from = from, zoom = zoomed, look = look, at = if news then (base * Decor.at(news)).Position + V3(0, Decor.items[news.id].h * 0.35, 0) else nil }
@@ -1664,6 +1665,7 @@ local function descend(dt: number)
 end
 
 function Build.update(dt: number)
+	Decor.shut = Yards.crate(Env.player:GetAttribute("Crate"))
 	if led and not s and #queue == 0 and (Env.player:GetAttribute("Decor") == Decor.pack(list) or os.clock() > ledTill) then
 		led = false
 		YardDecor.mine(nil)

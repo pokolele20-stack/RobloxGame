@@ -256,7 +256,7 @@ local function drawSigns()
 			local cx, cy, f, ahead = to(g.Parent.Position + g.StudsOffsetWorldSpace)
 			if not ahead or f < 3 then continue end
 			w, h = g.Size.X.Scale * f, g.Size.Y.Scale * f x, y = cx - w / 2, cy - h / 2
-		elseif g:IsA("SurfaceGui") and g.Name ~= "Art" and (cam.CFrame.Position - g.Parent.Position):Dot(g.Parent.CFrame.LookVector) > 0 then
+		elseif g:IsA("SurfaceGui") and g.Enabled and g.Name ~= "Art" and (cam.CFrame.Position - g.Parent.Position):Dot(g.Parent.CFrame.LookVector) > 0 then
 			local s = g.Parent.Size
 			-- Ширина, высота и наклон по серединам краёв: щит может качаться.
 			local ax, ay, f, ahead = to((g.Parent.CFrame * CFrame.new(s.X / 2, 0, 0)).Position) local bx, by, _, ahead2 = to((g.Parent.CFrame * CFrame.new(-s.X / 2, 0, 0)).Position)
@@ -282,11 +282,11 @@ local function walkPlan(Yard, clock, seed)
 		if not a.Home then return nil end
 		local y = all[who]
 		if not y or y.home ~= a.Home or now < y.at - 1 then
-			y = { S = Walk.new(Decor.unpack(a.Decor), seed or 7, now), home = a.Home, L = a.Decor, at = now, fresh = true } all[who] = y
+			y = { S = Walk.new(Decor.unpack(a.Decor), seed or 7, now, Rules.crate(a.Crate)), home = a.Home, L = a.Decor, crate = a.Crate, at = now, fresh = true } all[who] = y
 			for _, one in Rules.home(a.Home) do if not Walk.add(y.S, one) then print("не поместился", one.s) end end
 		end
 		y.at = now
-		if y.L ~= a.Decor then y.L = a.Decor y.fresh = true Walk.edit(y.S, Decor.unpack(a.Decor), now) end
+		if y.L ~= a.Decor or y.crate ~= a.Crate then y.L, y.crate = a.Decor, a.Crate y.fresh = true Walk.edit(y.S, Decor.unpack(a.Decor), now, nil, Rules.crate(a.Crate)) end
 		if y.out ~= a.Out then y.out = a.Out local s, m, n, k = string.match(a.Out or "", "([%w_]+):(%w+):(%d+):([%d%.]+)") if s then y.fresh = true print("гость", Walk.guest(y.S, { s = s, m = m }, tonumber(n), tonumber(k), now)) end end
 		local least = math.huge for _, p in y.S.pets do least = math.min(least, p.next) end
 		if y.fresh or least < now + 20 then while Walk.step(y.S, now + 45) do end Walk.trim(y.S, now) y.text = Walk.write(y.S.pets, now) y.fresh = false end

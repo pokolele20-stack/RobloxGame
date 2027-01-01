@@ -10,6 +10,7 @@ local Net = require(RS.LihFolk.Net)
 local calls = {}
 Net.Listen = function(name, spec) if calls[name] then error("имя " .. name .. " занято") end calls[name] = spec end
 local P, Runs, Duels, Drill = require(G.Profile), require(G.Runs), require(G.Duels), require(G.Drill)
+P.changed = function() end
 local Marks = require(RS.Shared.Mounts)
 local Places, Mounts, Lake = require(G.Places), require(G.Mounts), require(G.Lake)
 local clock = 1000
@@ -20,7 +21,7 @@ Mounts.delay = function(t, f) table.insert(late, { at = clock + t, f = f }) end
 local people = {}
 local function person(id)
 	local me = { UserId = id, Name = "P" .. id, DisplayName = "P" .. id, Parent = true, Character = {}, attrs = {}, SetAttribute = function(s, k, v) s.attrs[k] = v end, GetAttribute = function(s, k) return s.attrs[k] end }
-	people[me] = { at = require(RS.Shared.Lake).AT + Vector3.new(0, 3, 0), data = { Intro = true, Settings = {}, Pets = { wolf = { s = "storm_wolf", m = "normal", x = 0 }, gold = { s = "storm_wolf", m = "gold", x = 0 }, tiny = { s = "ember_tarsier", m = "normal", x = 0 } }, Trek = {} } }
+	people[me] = { at = require(RS.Shared.Lake).AT + Vector3.new(0, 3, 0), data = { Intro = true, Settings = {}, Pets = { wolf = { s = "storm_wolf", m = "normal", x = 0 }, gold = { s = "storm_wolf", m = "gold", x = 0 }, tiny = { s = "ember_tarsier", m = "normal", x = 0 } }, Trek = {}, Did = {} } }
 	return me
 end
 P.get = function(p) return people[p] and people[p].data end
@@ -29,6 +30,9 @@ Duels.busy = function(p) return people[p].duel or false end
 Drill.busy = function(p) return people[p].drill or false end
 Places.place = function(p) return people[p].at end
 Lake.place = function(p) return people[p].at end
+local close = true
+local real = Mounts.near
+Mounts.near = function() return close end -- во дворе тут никого: подошёл ли, проверяет своя строка ниже
 Mounts.Init()
 Places.Init()
 Lake.Init()
@@ -76,6 +80,11 @@ both("нет персонажа", function(p) people[p].at = nil end, function(p
 do
 	local p = person(50) on(p, "wolf") p.Character = {} Mounts.tick()
 	check("погиб и ожил: пешком", p.attrs.Mount == nil)
+end
+do
+	local p = person(51) close = false on(p, "wolf") check("не подошёл к зверю: не пускает", p.attrs.Mount == nil)
+	close = true clock += 2 on(p, "wolf") check("подошёл: пускает", p.attrs.Mount ~= nil)
+	p.Character = { FindFirstChild = function() return nil end } check("без тела рядом его нет", not real(p, "wolf"))
 end
 -- Чужое и мусор.
 for name, uid in { ["нет такого зверя"] = "none", ["этот вид не под седло"] = "tiny" } do

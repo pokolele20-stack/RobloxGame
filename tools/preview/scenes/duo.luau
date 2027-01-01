@@ -1,9 +1,9 @@
--- Окно «Вдвоём» после заезда: duo, duo:ru, duo:phone, duo:<секунда от выхода>, duo:film:<0..2> по 50 кадров. Сцены раскадровкой: duofilm.
+-- Окно «Вдвоём» после заезда: duo:<секунда>[:<секунда>…][:ru][:phone][:pad], каждая секунда отдельной картинкой. Моменты раскадровкой: duofilm.
 local arg = string.split("--ARG", ":")
 local ru, small = table.find(arg, "ru") ~= nil, table.find(arg, "phone") ~= nil
 mod("L10n").ru = ru
 if small then env.view = Vector2.new(844, 390) elseif table.find(arg, "pad") then env.view = Vector2.new(1024, 768) end
-local at = 0.3 for _, a in arg do at = tonumber(a) or at end
+local list = {} for _, a in arg do if tonumber(a) then table.insert(list, tonumber(a)) end end
 mod("Yard").plan = function() return nil end -- у подставных игроков двора нет
 Hud.init() Windows.init() Camp.build()
 local Duo = mod("Duo")
@@ -17,9 +17,11 @@ root.CFrame = State.campSpawn()
 for _ = 1, 30 do frame(1 / 30, true) end
 WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 16, 178), Vector3.new(-66, 5, 138))
 data({ runs = 1 }) assert(Hud.duo(), "после первого должно выйти")
-if table.find(arg, "film") then local from = math.floor(at) * 50 Duo.step(from / 15) for i = from, from + 49 do if i > from then Duo.step(1 / 15) end shot(string.format("duofilm_%03d", i), "gui") end return done() end -- всё окно в движении
-Duo.step(at)
-shot("duo" .. (if ru then "_ru" else "") .. (if small then "_phone" else "") .. string.format("_%02d", at * 10))
+local World, now = mod("World"), 0
+for _, at in list do
+	while now < at do Duo.step(1 / 30) World.update(1 / 30) now += 1 / 30 end
+	shot("duo" .. (if ru then "_ru" else "") .. (if small then "_phone" elseif table.find(arg, "pad") then "_pad" else "") .. string.format("_%02d", at * 10))
+end
 Duo.close()
 assert(not Hud.duo(), "второй раз не выходит")
 return done()

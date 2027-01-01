@@ -14,6 +14,7 @@ local LF = ServerScriptService:WaitForChild("LihFolk")
 local PlayerData = require(LF.PlayerData)
 local Inventory = require(LF.Inventory)
 local P = require(script.Parent.Profile)
+local Paths = require(script.Parent.Paths)
 local Runs = require(script.Parent.Runs)
 local Quests = require(script.Parent.DailyQuests)
 
@@ -45,6 +46,7 @@ end
 local function finish(player: Player): any
 	local work, data = active[player], P.get(player)
 	active[player] = nil
+	Paths.out(player, "drill", nil)
 	local pet = work and data and data.Pets[work.uid]
 	if not work or not data or not pet then
 		return nil
@@ -162,6 +164,7 @@ function Drill.Init()
 			active[player] = { uid = uid, boards = Rules.boards(seed), started = now, runs = data.Runs, rest = pet.t, last = now, pulls = 0, seen = 0, streak = 0, meters = 0 }
 			pet.t = P.window()
 			data.Help = uid
+			Paths.out(player, "drill", uid) -- пока тренируется, во дворе его нет
 			P.Away:Fire(player)
 			P.changed(player)
 			return Net.ok({ uid = uid, seed = seed, s = pet.s, m = pet.m, g = pet.g, x = pet.x, best = pet.b or 0 })
