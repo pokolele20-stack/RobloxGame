@@ -62,6 +62,13 @@ WS.CurrentCamera.FieldOfView = 70
 shot("camp")
 WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 34, 170), Vector3.new(0, 4, 20))
 shot("camp2", "3d")
+do -- весь двор с настилом: сверху и глазами игрока у калитки
+	local yard = require(Shared.Plots).yard(1)
+	WS.CurrentCamera.CFrame = CFrame.lookAt((yard * CFrame.new(34, 74, -30)).Position, (yard * CFrame.new(0, 0, 92)).Position)
+	shot("base", "3d")
+	WS.CurrentCamera.CFrame = CFrame.lookAt((yard * CFrame.new(4, 9, 112)).Position, (yard * CFrame.new(0, 3, 158)).Position)
+	shot("deck", "3d")
+end
 WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(6, 16, 186), Vector3.new(0, 10, 262))
 shot("plaza", "3d")
 WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(-10, 12, -70), Vector3.new(-6, 12, -170))
@@ -72,9 +79,7 @@ for i, at in { { Vector3.new(-40, 60, 170), Vector3.new(-50, 0, 90) }, { Vector3
 	{ Vector3.new(0, 60, 180), Vector3.new(0, 0, 262) }, { Vector3.new(20, 30, -150), Vector3.new(20, 0, -230) } } do
 	look(at[1], at[2]) shot("edge" .. i, "3d")
 end
-for _, w in { "pets", "nests", "garage", "trade", "tracks", "upgrades", "shop", "quests", "gifts", "index", "rebirth", "settings" } do Windows.open(w) shot("w_" .. w, "gui") Windows.close() end
-answers["Daily.Status"] = { canClaim = true, rewardIndex = 3, nextStreak = 3 }
-Windows.loadDaily() Windows.open("daily") shot("w_daily", "gui") Windows.close()
+for _, w in { "pets", "nests", "garage", "trade", "tracks", "upgrades", "shop", "m_today", "index", "rebirth", "settings" } do Windows.open(w) shot("w_" .. w, "gui") Windows.close() end
 Hud.result({ coins = 12840, eggs = { "egg_candy", "egg_desert" }, lost = 3, distance = 5230, best = true, wild = { { s = "dune_secretary", m = "normal" } } }, { d = 5230 })
 shot("w_result", "gui")
 return done()
