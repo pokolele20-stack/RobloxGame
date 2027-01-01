@@ -1174,7 +1174,7 @@ end
 ---------------------------------------------------------------------------
 -- Управление своим
 ---------------------------------------------------------------------------
-local ride = { v = 0, w = 0, yaw = 0, shy = 0, on = false }
+local ride = { v = 0, w = 0, yaw = 0, shy = 0, pass = 0, on = false }
 local view: { cam: CFrame?, k: number, up: number, side: number, way: number, last: Vector3?, own: boolean, turn: number } = { turn = 0, cam = nil, k = 1, up = 0, side = 0, way = 1, last = nil, own = false }
 local function drive(dt: number)
 	if view.cam then -- обзор считает камеру от прошлого кадра: ему возвращается его собственная
@@ -1285,7 +1285,7 @@ local function drive(dt: number)
 		return
 	end
 	if not ride.on then
-		ride.on, ride.v, ride.w, ride.shy, ride.yaw = true, 0, 0, 0, yaw
+		ride.on, ride.v, ride.w, ride.shy, ride.pass, ride.yaw = true, 0, 0, 0, 0, yaw
 		hold(one, false)
 	end
 	local free = one.air <= 0
@@ -1295,6 +1295,9 @@ local function drive(dt: number)
 	local miss = 0
 	if push > 0.1 then
 		miss = near(math.atan2(-want.X, -want.Z) - ride.yaw)
+		if abs(miss) < 1.2 then -- уперся носом в столб или угол, а игрок жмёт туда же: сам обходит
+			miss += ride.pass
+		end
 		top *= clamp(1.25 - abs(miss) * 0.55, 0.12, 1)
 		if ride.v < 4 and abs(miss) > 0.9 then -- с места сначала поворачивается
 			top = 1.5
@@ -1327,7 +1330,9 @@ local function drive(dt: number)
 	local plot = Env.player:GetAttribute("Plot") :: number?
 	local spot = if plot then Plots.yard(plot):PointToObjectSpace(root.Position) else nil
 	if spot and abs(spot.X) < 34 and spot.Z > -14 and spot.Z < 100 then -- в своём дворе между вещами тесно: края широких задевают, иначе не проехать
-		half = min(half, 2.3)
+		-- Морда уже за боковым краем двора: там щиты и столбы, ширина растёт вместе с тем, сколько зверя вышло.
+		local nose = abs(Plots.yard(plot :: number):PointToObjectSpace((at * CF(0, 0, -long)).Position).X)
+		half = min(half, 2.3 + max(0, half - 2.3) * clamp((nose - 34) / (0.8 * long), 0, 1))
 	end
 	local low, high = 1.7 - one.doll.d.stand, 0.8 * look.height - one.doll.d.stand
 	if not free and look.glide then -- летит: упирается во всё, что выше пяти от места толчка, и на крышу с забора не попадёт
@@ -1340,6 +1345,7 @@ local function drive(dt: number)
 		ahead = less(ahead, blocked((at * CF(x * half, 0.3, 0)).Position, at.LookVector * reach))
 	end
 	local side, shy, tight, pinch = 0, 0, 0, 0
+	local tight0 = ahead ~= nil and ahead - long < 1.5 -- морда у стены и бок у стены: ждать нечего, пятится раньше
 	for _, x in { -1, 1 } do
 		local span = V3(0.4, tall, long * 1.1)
 		local from = at * CF(0, mid.Y, -long * 0.47)
@@ -1354,7 +1360,7 @@ local function drive(dt: number)
 			if ride.w * x < 0 then -- мордой в стену не машет
 				local most = max(0, (gap - 0.1) * 9 / long)
 				ride.w = clamp(ride.w, -most, most)
-				if gap < 0.3 and abs(miss) > 0.6 then -- длинному не развернуться: сдаёт назад и доворачивает
+				if gap < (if tight0 then 1.2 else 0.3) and abs(miss) > 0.6 then -- длинному не развернуться: сдаёт назад и доворачивает
 					ride.v = min(ride.v, max(-6, ride.v - 60 * dt))
 				end
 			end
@@ -1375,6 +1381,21 @@ local function drive(dt: number)
 		local l = blocked((at * CF(0, 0.3, 0)).Position, (at * A(0, 0.7, 0)).LookVector * (long + 6)) or 99
 		local r = blocked((at * CF(0, 0.3, 0)).Position, (at * A(0, -0.7, 0)).LookVector * (long + 6)) or 99
 		shy = if abs(l - r) < 0.5 then (if ride.shy < 0 then -1 else 1) elseif l > r then 1 else -1
+	end
+	-- Обходит только то, у чего рядом пусто: перед стеной луч вбок тоже упирается, и зверь просто стоит.
+	local pass = 0
+	if tight > 0.2 and push > 0.1 then
+		local skew = (long + 5) / 0.765 -- косой луч достаёт до той же стены, что и прямой
+		local way = if ride.pass ~= 0 then math.sign(ride.pass) else math.sign(shy)
+		if way ~= 0 and not blocked((at * CF(-way * 0.8 * half, 0.3, 0)).Position, (at * A(0, 0.7 * way, 0)).LookVector * skew) then
+			pass = way
+		elseif way ~= 0 and not blocked((at * CF(way * 0.8 * half, 0.3, 0)).Position, (at * A(0, -0.7 * way, 0)).LookVector * skew) then
+			pass = -way
+		end
+	end
+	ride.pass += (0.9 * pass - ride.pass) * (1 - exp(-dt * (if pass ~= 0 then 8 else 3)))
+	if abs(ride.pass) < 0.02 then
+		ride.pass = 0
 	end
 	ride.shy += (clamp(shy, -1, 1) * max(tight, 0.35 * abs(shy)) - ride.shy) * (1 - exp(-dt * 7))
 	one.body.own.shy = ride.shy
@@ -1403,7 +1424,7 @@ local function drive(dt: number)
 end
 Mount.drive = drive
 function Mount.shift(yaw: number) -- переставили: едет заново отсюда
-	ride.v, ride.w, ride.shy, ride.yaw = 0, 0, 0, yaw
+	ride.v, ride.w, ride.shy, ride.pass, ride.yaw = 0, 0, 0, 0, yaw
 end
 
 -- Камера не заходит в стены, дома и горы: ищет место выше, а если и там тесно, подъезжает. Сама возвращается плавно.
