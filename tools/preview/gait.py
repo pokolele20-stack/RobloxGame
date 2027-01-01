@@ -4,8 +4,8 @@
 import json, sys, random, time, numpy as np
 from math import pi, atan2
 from multiprocessing import Pool
-N = 120; import os; SHIN = os.environ.get("SHIN"); MID, AHEAD = [float(x) for x in (SHIN or ".88,.28").split(",")]; BACK = [float(x) for x in os.environ.get("BACK", ".5,.35").split(",")] # насколько позади таза и плеча отрыв, доля ноги
-# SHIN=.88,.28: look.shin, гнутая нога без кости стопы: насколько прямая в середине опоры и насколько впереди касается
+import os; BEND = float(os.environ.get("BEND", 0)) # лапа без кости стопы, но не столб (черепаха, морж): насколько прямая в опоре, голень считается с коленом, как в Kit
+N = 120; BACK = [float(x) for x in os.environ.get("BACK", ".5,.35").split(",")] # насколько позади таза и плеча отрыв, доля ноги
 def ease(u): u = np.clip(u, 0, 1); return u * u * (3 - 2 * u)
 def herm1(a, sa, b, sb, v): return a * (2 * v**3 - 3 * v * v + 1) + sa * (v**3 - 2 * v * v + v) + b * (3 * v * v - 2 * v**3) + sb * (v**3 - v * v)
 def keys(T, V, u): # как Kit.keys: наклон по соседям, крайние отрезки не нужны
@@ -25,6 +25,9 @@ class Leg:
     def lean(z, a, h): d = z.ik(h, a); return z.hang - np.arctan2(*(d[1] - d[0]).T[::-1]) # наклон голени-столба: плюс, когда пятка вверху
     def stump(z, mid, h): # как Kit.stump: стопы отдельно нет, подошва перекатывается вместе со всей ногой
         r = np.zeros(len(h))
+        if BEND:
+            for _ in range(6): e = np.where(r >= 0, z.tip, -z.heel); c, s = np.cos(r), np.sin(r); at = mid + np.stack([e * (1 - c) + z.ay * s, e * s + z.ay * c], 1); r = np.clip((r + z.lean(at, h)) / 2, -.6, 1)
+            return r, at
         for _ in range(3):
             e = np.where(r >= 0, z.tip, -z.heel) * .85; c, s = np.cos(r), np.sin(r); at = mid + np.stack([e * (1 - c) + z.ay * s, e * s + z.ay * c], 1); d = h - at; r = np.clip(np.arctan2(d[:, 0], d[:, 1]), -.5, .9)
         return r, at
@@ -37,11 +40,11 @@ class Leg:
         for _ in range(10): m = (a0 + a1) / 2; far = d(m) > want; a0 = np.where(far, m, a0); a1 = np.where(far, a1, m)
         r = np.where(need, a1, flat); return toe, r, h
     def foot(z, c, q):
-        if z.three or SHIN: t, r, h = z.stance(c, q); return t, r, h, z.ankle(t, r)
+        if z.three: t, r, h = z.stance(c, q); return t, r, h, z.ankle(t, r)
         mid = np.stack([c['off'] - z.tip + z.v * z.long * z.D * (.5 - q), 0 * q], 1); h = z.hip(q * z.D); r, a = z.stump(mid, h); return mid + [z.tip, 0], r, h, a
     def cyc(z, c, n=N):
         p = np.arange(n) / n; D = z.D; on = p < D; e = .01; qs = np.array([0, e, 1 - e, 1.])
-        t, r, h, A0 = z.foot(c, qs); K = np.concatenate([r[:, None], A0 - h], 1); c['roll0'] = c['roll0'] if z.three or SHIN else float(r[0]); A0 = A0[0]; k = (1 - D) / D / e
+        t, r, h, A0 = z.foot(c, qs); K = np.concatenate([r[:, None], A0 - h], 1); c['roll0'] = c['roll0'] if z.three else float(r[0]); A0 = A0[0]; k = (1 - D) / D / e
         V0, V1 = (K[1] - K[0]) * k, (K[3] - K[2]) * k; T = np.array([q[0] for q in c['swing']]); S = np.array([q[1] for q in c['swing']])
         T = np.concatenate([[-.1, 0], T, [1, 1.1]]); S = np.concatenate([[S[0] - V1 * (T[2] + .1), K[3]], S, [K[0], S[-1] + V0 * (1.1 - T[-3])]]); z.T, z.S = T, S
         toe, rr, hh, an = z.foot(c, p[on] / D)
@@ -62,17 +65,14 @@ class Leg:
         end = np.where(on)[0][-1]; hind = z.side > 0; sw = ~on; fast = z.v * z.long * z.D / z.L; L = z.L
         up = np.sin(th) # бедро: 0 горизонтально
         f = max(R.max(), 12) + .4 * R.max(1).mean() + .3 * np.sqrt((R**2).mean()) + 12 * np.abs(np.diff(R, axis=1)).mean()
-        f += 250 * max(0, back * (1 if z.three or SHIN else .84) - (h[end, 0] - toe[end, 0] + (0 if z.three or SHIN else z.tip)) / (L if z.three or SHIN else z.full)) + 200 * max(0, (.92 if fast > .45 else .86) - e[end]) + 400 * max(0, e.max() - .985)
+        f += (2500 if BEND else 250) * max(0, back * (1 if z.three or BEND else .84) - (h[end, 0] - toe[end, 0] + (0 if z.three or BEND else z.tip)) / (L if z.three or BEND else z.full)) + 200 * max(0, (.92 if fast > .45 else .86) - e[end]) + (1500 if BEND else 400) * max(0, e.max() - .985)
         f += 120 / z.full * max(0, .22 * z.full - (h[:, 1] - a[:, 1]).min()) + 400 / L * max(0, .012 * L - toe[sw][2:-2, 1].min() if sw.sum() > 6 else 0) + 120 * max(0, .5 - e.min())
         f += 150 * max(0, np.where(z.side > 0, up, up).max() - .1) + 60 * max(0, e[sw][len(e[sw]) // 3: 3 * len(e[sw]) // 4].min() - .78)
         f += 60 * max(0, .74 - e[0]) + 200 * max(0, r.max() - 2.3) + 200 * max(0, -r.min() - .5) + 120 / L * max(0, (toe[sw][:, 1].max() - .42 * L)) + 40 * abs(min(0, toe[0, 0] - h[0, 0] - .05 * L)) / L
-        if not z.three and SHIN: # стопа сидит на голени: в опоре лежит, на толчке пальцы не уходят под снег
-            mid = e[on][int(on.sum() * .25): int(on.sum() * .8)]; f += 400 * max(0, MID - mid.min()) + 100 * max(0, MID - .05 - e[on].min()) + 150 * max(0, (AHEAD if z.side < 0 else AHEAD * .9) - (toe[0, 0] - h[0, 0]) / L) + 60 * max(0, r[on].max() - .85) + 60 * max(0, -r.min() - .1)
-            q = z.lean(a, h); m = np.abs(q - r); low = np.maximum(0, np.sin(q) * z.tip + np.cos(q) * z.ay - a[:, 1]); f += 180 * m[on].mean() + 240 * max(0, m[on].max() - .3) + 500 / L * (max(0, low.max() - .12) + low.mean())
-        elif not z.three: # столб: толстая нога стоит почти прямой, касается впереди, стопа отрывается невысоко
+        if not z.three: # столб: толстая нога стоит почти прямой, касается впереди, стопа отрывается невысоко
             edge = a[sw][:, 1] - z.ay * np.cos(r[sw]) - np.maximum(z.tip * np.sin(r[sw]), -z.heel * np.sin(r[sw])); f += 400 / L * max(0, .01 * L - edge[2:-2].min()) + 250 * max(0, r.max() - (.95 if hind else 1.15)) + 250 * max(0, .22 - (toe[0, 0] - z.tip - h[0, 0]) / z.full) + 200 * max(0, -r.min() - .5)
             f += 200 * max(0, up.max() + .45)
-            mid = e[on][int(on.sum() * .25): int(on.sum() * .8)]; f += 500 * max(0, .965 - mid.min()) + 300 * max(0, .95 - e[on][:-2].min()) + 200 * max(0, r[0] - 0) + 200 * max(0, r[0] - .03) + 100 * max(0, .82 - e[on].min())
+            mid = e[on][int(on.sum() * .25): int(on.sum() * .8)]; f += 500 * max(0, (BEND or .965) - mid.min()) + 300 * max(0, (BEND and BEND - .04 or .95) - e[on][:-2].min()) + 200 * max(0, r[0] - 0) + 200 * max(0, r[0] - .03) + 100 * max(0, .82 - e[on].min())
         if sw.sum() > 8: # вынос: лапа не чиркает, кисть передней подогнута назад, пока не прошла под плечом
             m = np.where(sw)[0]; i, j = m[int(len(m) * .3)], m[int(len(m) * .5)]
             f += 300 / L * max(0, (.04 + .1 * min(1, fast)) * L - toe[i:j + 1, 1].min()) + (0 if hind else 40 * max(0, 1.5 - r[i]) + 30 * max(0, 1.1 - r[j]) + 60 * max(0, e[j] - .74))

@@ -20,8 +20,8 @@ local Beast: any = {
 	pad = { { -0.73, 14.34, -4.47, 1 }, { 0, 14.58, -4.59, 1 }, { 0.73, 14.51, -4.55, 1 }, { -0.73, 14.78, -3.93, 1 }, { 0, 14.92, -3.96, 1 }, { 0.73, 14.85, -3.92, 1 }, { -0.73, 15.06, -3.26, 1 }, { 0, 15.23, -3.34, 1 }, { 0.73, 15.06, -3.26, 1 }, { -0.73, 15.48, -2.65, 1 }, { 0, 15.7, -2.77, 1 }, { 0.73, 15.48, -2.65, 1 }, { -0.73, 15.75, -1.97, 1 }, { 0, 15.98, -2.09, 1 }, { 0.73, 15.75, -1.97, 1 } },
 	legs = { LegL = { tip = 3.5, heel = 0.7 }, LegR = { tip = 3.5, heel = 0.7 } },
 	gaits = {
-		{ name = "walk", gait = { from = 0, rate = function(v) return 0.27 + 0.047 * v end, duty = 0.6, high = { F = 0, B = 0.9 }, curl = { F = 0, B = 0.55 }, off = { LegL = 0, LegR = 0.5 }, hit = 0.7 } },
-		{ name = "run", gait = { from = 16, rate = function(v) return 0.75 + 0.0128 * v end, duty = 0.275, high = { F = 0, B = 1.1 }, curl = { F = 0, B = 0.95 }, off = { LegL = 0, LegR = 0.5 }, hit = 1.2 } },
+		{ name = "walk", gait = { from = 0, rate = function(v) return 0.27 + 0.047 * v end, duty = 0.6, high = { F = 0, B = 0.6 }, curl = { F = 0, B = 0.5 }, off = { LegL = 0, LegR = 0.5 }, hit = 0.7 } },
+		{ name = "run", gait = { from = 16, rate = function(v) return 0.75 + 0.0128 * v end, duty = 0.275, high = { F = 0, B = 0.85 }, curl = { F = 0, B = 0.7 }, off = { LegL = 0, LegR = 0.5 }, hit = 1.2 } },
 	},
 	soft = { CapeL = { 1.7, 0.35, 0.3 }, CapeR = { 1.6, 0.35, 0.3 }, Beard = { 2.1, 0.35, 0.3 }, ArmL1 = { 3.6, 0.7, 0.1 }, ArmR1 = { 3.6, 0.7, 0.1 }, ArmL2 = { 3.2, 0.6, 0.15 }, ArmR2 = { 3.2, 0.6, 0.15 } },
 	poses = {},
@@ -607,14 +607,23 @@ local function chute(b: any, side: string, u: number): Vector3
 	local p = if u < 0.5 then p1:Lerp(p2, u * 2) else p2:Lerp(p3, u * 2 - 1)
 	return p + V3(0.25 * (if side == "L" then -1 else 1), 1.25 - 0.35 * u, -0.75)
 end
+-- Кулаки на снегу: рука-горка отходит от игрока к бедру, вторая отпускает. Начинает сход, доводит прощание: ручкой сход обрывают раньше.
+local function prop(b: any, side: string, t: number)
+	local on, free = ease(t / 0.26), ease((t - 0.72) / 0.42)
+	fist(b, side, 5.4 - 2.2 * free, -2.6 + 0.8 * free, on * (1 - ease((t - 0.95) / 0.3)), 1.3 * sin(pi * free))
+	fist(b, if side == "L" then "R" else "L", 3.2, -2.9, on * (1 - ease((t - 0.9) / 0.35)))
+	b.own.prop, b.own.arm = t, side
+end
+function Beast.plant(b: any)
+	if b.own.bid and (b.own.prop or 9) < 1.3 then
+		prop(b, b.own.arm, b.own.prop + b.dt * QUICK)
+	end
+end
 function Beast.slide(one: any, t: number): (Stance.Spec, any)
 	t *= QUICK
 	local b, k = one.body, one.doll.k
 	local side = if one.side < 0 then "L" else "R"
-	local on = ease(t / 0.26)
-	local free = ease((t - 0.72) / 0.42) -- игрок спрыгнул: кулак идёт от него, к своему бедру
-	fist(b, side, 5.4 - 2.2 * free, -2.6 + 0.8 * free, on * (1 - ease((t - 0.95) / 0.3)), 1.3 * sin(pi * free))
-	fist(b, if side == "L" then "R" else "L", 3.2, -2.9, on * (1 - ease((t - 0.9) / 0.35)))
+	prop(b, side, t) -- игрок спрыгнул: кулак идёт от него, к своему бедру
 	local ride = Saddle.sit(one)
 	local function at(u: number): Vector3 -- всё считается для левого бока
 		local p = chute(b, side, u)
