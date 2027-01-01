@@ -2182,7 +2182,7 @@ local function today()
 		local prize = def.reward
 		local id = server.require(RS.Shared.Eggs).fit(prize.item, server.require(RS.Shared.Zones).indexAt(data.Best)) -- яйцо не дальше следующего мира
 		local n = owned(id)
-		tap("забрать за дело " .. q.id, onCard(L.name(def), L.t("claim")), function() return q.claimed or data.Quests.List[i].claimed end)
+		tap("забрать за дело " .. q.id, till(function() return onCard(L.name(def), L.t("claim")) end), function() return q.claimed or data.Quests.List[i].claimed end)
 		check("за дело " .. q.id .. " выдано " .. id, owned(id) == n + prize.count, `{n} -> {owned(id)}`)
 		sync()
 		check("второй раз за дело не забрать", till(function() return not onCard(L.name(def), L.t("claim")) end))
@@ -4289,7 +4289,7 @@ local function build_()
 	check("стройка: геймпад назад", till(function() return data.Yard.L == start and same() end), data.Yard.L)
 	key(Enum.KeyCode.ButtonB)
 	check("стройка: геймпад закрыл", till(free, 3))
-	-- Площадка для зверя: зелёная, где встанет, оранжевая, где тесно всем; без жильцов её нет.
+	-- Оранжевое вокруг вещи, где тесно всем жильцам; где просторно или жильцов нет, его нет.
 	do
 		local Walk, was = server.require(RS.Shared.Walk), player:GetAttribute("Home")
 		local who = { "astral_leviathan" }
@@ -4335,7 +4335,8 @@ local function build_()
 			return nil
 		end
 		check("стройка: есть просторное место", move(wide) ~= nil, tostring(#wide))
-		check("стройка: зелёная площадка", till(function() return pads("35d15e") == 1 end, 3), `{pads()} {data.Yard.L} {player:GetAttribute("Home")}`)
+		task.wait(1.5)
+		check("стройка: просторно, лишнего на полу нет", pads() == 0, `{pads()} {data.Yard.L} {player:GetAttribute("Home")}`)
 		check("стройка: есть тесное место", move(tight) ~= nil, tostring(#tight))
 		check("стройка: оранжевая площадка", till(function() return pads("ff9a1f") >= 1 and pads("35d15e") == 0 end, 3), `{pads()} {data.Yard.L}`)
 		check("стройка: тесная вещь качается", till(function() return Things.item(k).tight == true and Things.item(k).rock > 0.5 end, 2))

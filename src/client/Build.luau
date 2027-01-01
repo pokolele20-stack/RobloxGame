@@ -372,23 +372,23 @@ local function mark(marks: { { t: Thing, color: Color3 } })
 end
 
 ---------------------------------------------------------------------------
--- Площадка: где у вещи встанет зверь. Зелёная: место есть хотя бы одному жильцу двора, оранжевая вокруг вещи: тесно всем
+-- Тесно ли у вещи зверям. Есть место хотя бы одному жильцу двора: ничего лишнего не рисуем. Тесно всем: вокруг вещи оранжевое
 ---------------------------------------------------------------------------
 local SLICE = 0.00028 -- секунд счёта за кадр: последний кусочек перебирает ещё до 0,2 мс
 local CLOSE = 9 * CELL -- дальше этого новая вещь чужой подход не закроет: самый длинный жилец короче
-type Pad = { color: Color3, x: number, z: number, yaw: number, w: number, d: number }
+type Pad = { x: number, z: number, w: number, d: number }
 
 local function lay(pads: { Pad })
 	s.laid = pads
 	for i, q in pads do
 		local p = s.pads[i]
 		if not p then
-			p = Make.part(V3(1, 0.04, 1), CFrame.identity, GREEN, s.folder)
+			p = Make.part(V3(1, 0.04, 1), CFrame.identity, ORANGE, s.folder)
 			p.Name, p.CastShadow = "Pad", false
 			s.pads[i] = p
 		end
-		p.Size, p.Color, p.Transparency = V3(q.w, 0.04, q.d), q.color, 0.35
-		p.CFrame = s.base * CF(q.x, FLOOR + 0.09 - 0.012 * i, q.z) * CFrame.Angles(0, q.yaw, 0)
+		p.Size, p.Transparency = V3(q.w, 0.04, q.d), 0.35
+		p.CFrame = s.base * CF(q.x, FLOOR + 0.09 - 0.012 * i, q.z)
 	end
 	for i = #pads + 1, #s.pads do
 		s.pads[i].Transparency = 1
@@ -411,23 +411,19 @@ local function blank()
 	lay({})
 	rock({})
 end
--- Место у вещи t для первого из жильцов, кому его хватает.
-local function berth(F: any, t: Thing): Pad?
+-- Встанет ли у вещи t хоть один жилец.
+local function berth(F: any, t: Thing): boolean
 	for _, one in s.home do
-		local n, at = Walk.able(F, one.s, 1, t)
-		if n > 0 and at then
-			local size = Walk.SIZE[one.s]
-			local front, back = size[1], size[2]
-			local mid = (back - front) / 2 -- корпус вокруг точки зверя не посередине
-			return { color = GREEN, x = at.x + math.sin(at.yaw) * mid, z = at.z + math.cos(at.yaw) * mid, yaw = at.yaw, w = size[4] * 2, d = front + back }
+		if (Walk.able(F, one.s, 1, t)) > 0 then
+			return true
 		end
 	end
-	return nil
+	return false
 end
 local function tight(t: Thing): Pad
 	local w, d = Decor.size(t.id, t.r)
 	local at = Decor.at(t).Position
-	return { color = ORANGE, x = at.X, z = at.Z, yaw = 0, w = (w + 1.6) * CELL, d = (d + 1.6) * CELL }
+	return { x = at.X, z = at.Z, w = (w + 1.6) * CELL, d = (d + 1.6) * CELL }
 end
 -- Подсказка словами одна за всю игру.
 local function hint()
@@ -459,7 +455,7 @@ local function survey(t: Thing, i: number?, from: number?)
 	s.survey = coroutine.create(function()
 		local F = Walk.land(now, Decor.shut)
 		local own = berth(F, t)
-		local pads, shut = { own or tight(t) }, {}
+		local pads, shut = if own then {} else { tight(t) }, {}
 		if i then
 			local at, was: any = Decor.at(t).Position, nil
 			for _, o in others do
@@ -474,7 +470,7 @@ local function survey(t: Thing, i: number?, from: number?)
 		end
 		Kit.breathe()
 		lay(pads)
-		s.shut = own == nil -- клетки под самой вещью того же цвета, что и площадка
+		s.shut = not own -- клетки под самой вещью того же цвета, что и площадка
 		for _, p in s.cells do
 			if p.Color ~= RED then
 				p.Color = if own then GREEN else ORANGE
@@ -697,12 +693,7 @@ function pick(i: number?)
 end
 -- Готово с вещью. Оранжевые площадки остаются до следующего дела: под кнопками их было не видно.
 local function leave()
-	local left, items = {}, s.rocking
-	for _, q in if s.pick then s.laid else {} do
-		if q.color == ORANGE then
-			table.insert(left, q)
-		end
-	end
+	local left, items = if s.pick then s.laid else {}, s.rocking
 	pick(nil)
 	if #left > 0 then
 		lay(left)
@@ -971,14 +962,7 @@ local function carry()
 	end
 	local ok = Decor.free(list, want, h.i)
 	h.want, h.t = want, if ok then want else Decor.near(list, want, h.i)
-	local marks = {}
-	if h.t then
-		table.insert(marks, { t = h.t, color = GREEN })
-	end
-	if not ok then
-		table.insert(marks, 1, { t = want, color = RED })
-	end
-	mark(marks)
+	mark({ if h.t then { t = h.t, color = GREEN } else { t = want, color = RED } }) -- след один: где вещь ляжет. Красный, когда двор полон
 	if h.t then
 		survey(h.t, nil, h.i)
 	else

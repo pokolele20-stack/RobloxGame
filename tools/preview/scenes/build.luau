@@ -40,7 +40,7 @@ Yards.now = function() return t0 end
 Yards.init()
 root.CFrame = CFrame.lookAt((base * CFrame.new(4, 3.4, 20)).Position, (base * CFrame.new(0, 3.4, 60)).Position)
 WS.CurrentCamera.FieldOfView = 70
-local function step(n) for _ = 1, n do t0 += 1 / 30 frame(1 / 30, true) Yards.tick(1 / 30) Things.update(1 / 30, true) Build.update(1 / 30) task.wait() end end
+local function step(n) for _ = 1, n do t0 += 1 / 30 frame(1 / 30, true) Yards.tick(1 / 30) Build.update(1 / 30) Things.update(1 / 30, true) task.wait() end end
 WS.CurrentCamera.CFrame = CFrame.lookAt((base * CFrame.new(4, 11, 6)).Position, (base * CFrame.new(0, 3, 45)).Position)
 WS.CurrentCamera.Focus = root.CFrame
 -- Новичок: жильцов нет, к вещи прибегает зверь из упряжки. План считает настоящий Walk, а решения Paths повторены здесь.

@@ -427,8 +427,8 @@ RunService.RenderStepped:Connect(function(real: number)
 	local away = RunView.active or Hud.training and not Hud.coming
 	safe(Camp.update, dt, not away)
 	safe(Yard.tick, dt)
+	safe(Build.update, dt) -- раньше вещей: иначе вещь в руке отстаёт от своего следа на кадр
 	safe(YardDecor.update, dt, not RunView.active)
-	safe(Build.update, dt)
 	safe(Lake.update, dt)
 	safe(Place.update, dt)
 	safe(Mount.update, dt)
@@ -452,16 +452,16 @@ RunService.RenderStepped:Connect(function(real: number)
 		if Hud.step >= 4 or not Hud.learning and (Guide.active() or calm == 1) then
 			Duo.load()
 		end
-		if calm >= 1 and not Hud.learning and not Guide.hushed() and Hud.duo() then
-			calm, spoke = 0, State.data.runs
-		end
-		-- Окна не идут очередью: после «Вдвоём» или события следующее само выйдет только после заезда.
 		if calm >= 1 and not Hud.learning and not Guide.hushed() and spoke ~= State.data.runs then
 			local out, wait = News.tick()
-			if out or wait then -- что нового: играл до обновления. Пока ролик качается, остальные окна ждут
+			if out or wait then -- что нового: зашёл снова и ещё не ездил верхом. Пока ролик качается, остальные окна ждут
 				calm, spoke, hush = 0, if out then State.data.runs else spoke, if out then os.clock() + 60 else hush
 			end
 		end
+		if calm >= 1 and not Hud.learning and not Guide.hushed() and spoke ~= State.data.runs and Hud.duo() then
+			calm, spoke = 0, State.data.runs
+		end
+		-- Окна не идут очередью: после «Вдвоём» или события следующее само выйдет только после заезда.
 		if calm >= 1 and not Hud.learning and spoke ~= State.data.runs and PostNote.tick() then
 			calm, spoke, hush = 0, State.data.runs, os.clock() + 60
 		end

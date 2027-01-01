@@ -22,7 +22,7 @@ local LINE, ROAD = Kerb.LINE, Rules.FLOOR + Kerb.ROAD -- где на дорог�
 local ROLL, TIME = 30, 1.9 -- столько сани докатываются и за сколько секунд
 local FAST, GAIN = 28, 13 -- уезжают вместе с санями: до какой скорости и как быстро её набирают
 local BEND, OVER = 8, 40 -- на ходу забирают к середине дороги: на столько и на таком пути
-local EMPTY, GROW = 2.6, 1.1 -- постромки пустые: через столько сани заносит снегом и за сколько секунд
+local EMPTY, GROW, SINK = 2.6, 1.1, 0.9 -- постромки пустые: через столько сани заносит снегом и за сколько секунд
 local DROP = 55 -- верёвка падает
 local SHAKE = Kerb.FIRST - 0.05 -- отряхивается
 Sled.TIME, Sled.SHAKE = TIME, SHAKE
@@ -167,12 +167,12 @@ function Sled.go(s: Stall, c: number)
 		end
 	end
 end
--- Пустые сани заносит снегом: сугроб вырос, лопнул, и дорога чистая.
+-- Пустые сани заносит снегом: сугроб вырос, накрыл их, осел вместе с ними, и дорога чистая.
 local function drift(s: Stall, at: CFrame, dt: number)
 	local size = s.rig.size
 	local one = s.drift
 	if not one then
-		one = { props = {} }
+		one = { props = {}, sunk = 0 }
 		s.drift = one
 		s.block.CanCollide = false
 		Heave.start(one, at, V3(size.X * 1.3, size.Y, size.Z * 1.08), GROW, 0.3)
@@ -203,9 +203,15 @@ local function drift(s: Stall, at: CFrame, dt: number)
 			end
 		end,
 	}
-	Heave.step(one, dt, tools)
 	local h = one.heave
-	local u = if h then math.min(1, h.t / h.grow) else 1
+	local left = math.max(0, GROW * 0.999 - h.t)
+	if left < dt then
+		one.sunk += dt - left
+	end
+	local k = math.min(1, one.sunk / SINK)
+	h.at = at * CF(0, -size.Y * 1.75 * k * k * (3 - 2 * k), 0)
+	Heave.step(one, math.min(dt, left), tools)
+	local u = if one.sunk > 0 then 1 else h.t / h.grow
 	for _, p in s.lines do
 		p.Transparency = math.max(p.Transparency, u)
 	end
@@ -218,7 +224,7 @@ local function drift(s: Stall, at: CFrame, dt: number)
 	if u >= 1 then
 		s.rig:place(CF(0, -500, 0))
 	end
-	s.done = h == nil
+	s.done = k >= 1
 end
 -- Отпускай: с головы упряжки, одного за другим.
 function Sled.free(s: Stall, c: number)
