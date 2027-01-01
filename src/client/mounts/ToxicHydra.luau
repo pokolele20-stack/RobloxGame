@@ -259,7 +259,7 @@ function P.charge(o: any, p: number, i: Kit.Info)
 	o.hold = 0.65
 end
 local TUCK = { { 0, V3(0, 0.5, 0.8) }, { 0.2, V3(0, 1.5, 0.9) }, { 0.5, V3(0, 1.4, -0.2) }, { 0.78, V3(0, 0.35, -1.0) }, { 1, V3(0, 0, -0.7) } }
-local KICK = { { 0, V3(0, 0, 0.9) }, { 0.16, V3(0, 0.3, 1.5) }, { 0.42, V3(0, 1.4, 0.3) }, { 0.7, V3(0, 1.5, -0.7) }, { 0.9, V3(0, 1.1, -0.6) }, { 1, V3(0, 0, -0.4) } }
+local KICK = { { 0, V3(0, 0, 0.9) }, { 0.16, V3(0, 0.3, 1.5) }, { 0.42, V3(0, 1.4, 0.3) }, { 0.7, V3(0, 1.5, -0.7) }, { 0.85, V3(0, 0.1, -0.3) }, { 1, V3(0, 0, -0.4) } }
 function P.air(o: any, _: number, i: Kit.Info)
 	local u = i.own.leap or 0.5
 	o.fFL, o.fFR, o.fBL, o.fBR = 1, 1, 1, 1
@@ -720,9 +720,17 @@ function Hydra.stunt(one: any, u: number, s: any, hands: any, _: number, tools: 
 		local give = hill(t, END - 0.02, END + 0.1, END + 0.14, END + 0.4)
 		s.back += V3(0.34 * give, 0, 0)
 		if t > END then
+			local sit = (t - END) / 0.055
+			s.hip -= V3(0, 0.24 * sit * exp(1 - sit), 0) -- плюхнулся: шляпка гриба прогнулась
+		end
+		if t > END then
 			hands.lh, hands.rh = { free = 1 - ease((t - END) / 0.16) }, { free = 1 - ease((t - END) / 0.16) }
 		end
 		return
+	end
+	local function sag(from: number): number -- принял вес: просел сразу, с той скоростью, с какой прилетел
+		local p = max(0, t - from) / 0.06
+		return 0.3 * p * exp(1 - p)
 	end
 	-- Где стоит на голове: таз и две ступни.
 	local function head(side: number, when: number, out: number): (Vector3, Vector3, Vector3)
@@ -730,12 +738,12 @@ function Hydra.stunt(one: any, u: number, s: any, hands: any, _: number, tools: 
 		if r.Z > l.Z then -- смотрит вправо: правая ступня сзади
 			r, l = l, r
 		end
-		local low = 1.15 * hill(t, when - 0.01, when + 0.13, when + 0.16, when + 0.34) + 0.5 * hill(t, out - 0.22, out - 0.12, out - 0.1, out) + 0.25
+		local low = 1.15 * hill(t, when - 0.01, when + 0.13, when + 0.16, when + 0.34) + 0.5 * hill(t, out - 0.22, out - 0.12, out - 0.1, out) + 0.25 + sag(when)
 		return (r + l) / 2 - V3(0, low * k, 0), l, r
 	end
 	local nose = tip(b, V3(0, 0.05, -3.95))
 	local function ball(): Vector3
-		local low = 0.9 * hill(t, N1 - 0.01, N1 + 0.13, N1 + 0.16, N1 + 0.36) + 0.6 * hill(t, N2 - 0.22, N2 - 0.12, N2 - 0.1, N2) + 0.12
+		local low = 0.9 * hill(t, N1 - 0.01, N1 + 0.13, N1 + 0.16, N1 + 0.36) + 0.6 * hill(t, N2 - 0.22, N2 - 0.12, N2 - 0.1, N2) + 0.12 + sag(N1)
 		return nose - V3(0, low * k, 0)
 	end
 	local hip: Vector3, lf: Vector3, rf: Vector3 = ZERO, ZERO, ZERO
@@ -744,7 +752,8 @@ function Hydra.stunt(one: any, u: number, s: any, hands: any, _: number, tools: 
 	local RIGHT = -1.35
 	local function flight(a: number, c: number, goal: Vector3, high: number): number
 		a = min(a, one.flyT or a) -- с последнего кадра на голове: без остановки в воздухе
-		local e = clamp((t - a) / (c - a), 0, 1)
+		local p, v = max(0, t - a), if a <= A0 then 0.3 else 0.75 -- толчок: разгоняется 0,08 с, а не срывается за кадр
+		local e = clamp((if p < 0.08 then v * p + (1 - v) * p * p / 0.16 else p - 0.04 * (1 - v)) / (c - a - 0.04 * (1 - v)), 0, 1)
 		hip = (one.fly :: Vector3):Lerp(goal, e) + V3(0, high * 4 * e * (1 - e), 0)
 		return e
 	end
@@ -782,7 +791,7 @@ function Hydra.stunt(one: any, u: number, s: any, hands: any, _: number, tools: 
 		lf = nose
 		rf = (nose + right * 0.25 * k):Lerp(nose + right * 1.75 * k + V3(0, 0.95 * k, 0), kick) -- на одной ноге
 	else
-		local e = flight(N2, END, s.hip * k, 3.1)
+		local e = flight(N2, END, s.hip * k, 2.3)
 		pitch = TAU * ease((e - 0.04) / 0.8)
 		tuck = hill(e, 0.05, 0.28, 0.6, 0.88)
 		yaw = -pi - pi * ease((e - 0.35) / 0.55)
@@ -836,9 +845,7 @@ function Hydra.stunt(one: any, u: number, s: any, hands: any, _: number, tools: 
 	local arms = V3(1.45, 0.25, -0.2):Lerp(V3(0.5, -0.9, -1), tuck):Lerp(V3(1.2, 1.25, 0), max(star, proud))
 	st.lh, st.rh = arms + V3(0, sway * (1 - tuck), 0), arms - V3(0, sway * (1 - tuck), 0)
 	local m = Stance.mix(table.clone(s), st, ease((t - A0) / 0.14) * (1 - ease((t - END + 0.08) / 0.08)))
-	if t > N2 then
-		m.hip = st.hip -- полёт и так кончается в седле: к концу его не подгоняет
-	end
+	m.hip = st.hip -- полёт начинается с седла и кончается в нём: подгонять нечего
 	for key, v in m :: any do
 		s[key] = v
 	end

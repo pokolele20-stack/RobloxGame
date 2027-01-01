@@ -58,7 +58,7 @@ end
 -- Где локоть и конец второго звена: тянется к to, дуга к pole.
 local function bow(a: Arm, to: Vector3, pole: Vector3): (Vector3, Vector3, Vector3)
 	local d = to - a.j
-	local far = clamp(d.Magnitude, abs(a.l1 - a.l2) + 0.25 * a.l1, (a.l1 + a.l2) * 0.992)
+	local far = clamp(d.Magnitude, abs(a.l1 - a.l2) + 0.25 * a.l1, (a.l1 + a.l2) * 0.965)
 	local dir = d.Unit
 	local perp = pole - dir * pole:Dot(dir)
 	perp = if perp.Magnitude > 1e-3 then perp.Unit else dir:Cross(V3(0, 0, 1)).Unit
@@ -243,6 +243,10 @@ local function chase(x: Vector3, v: Vector3, goal: Vector3, w: number, dt: numbe
 	local c = v + d * w
 	return goal + (d + c * dt) * e, (v - c * w * dt) * e
 end
+local function tame(was: CFrame, now: CFrame, most: number): CFrame
+	local _, turn = (was:Inverse() * now):ToAxisAngle()
+	return if abs(turn) > most then was:Lerp(now, most / abs(turn)) else now
+end
 local function curl(b: any, a: Arm, full: CFrame, bone2: CFrame, goal: CFrame, fast: number): CFrame -- завиток догоняет, поэтому на махе отстаёт, как плеть
 	local tip = a.tip or goal
 	tip = tip:Lerp(goal, 1 - exp(-(b.tdt or 0) * fast))
@@ -308,6 +312,10 @@ function Kraken.plant(b: any, full: CFrame)
 		end
 		local w1 = frame((k - a.j).Unit, perp) * a.f1
 		local w2 = frame((e - k).Unit, perp) * a.f2
+		if a.mode ~= "on" and a.w1 then -- на махе звено не поворачивается быстрее живого
+			w1, w2 = tame(a.w1, w1, 16 * dt), tame(a.w2, w2, 16 * dt)
+		end
+		a.w1, a.w2 = w1, w2
 		nodes[a.i[1]].rot, nodes[a.i[2]].rot = w1, w1:Inverse() * w2
 		-- Завиток: на снегу лежит, как лёг; на махе волочится за щупальцем.
 		local goal, fast
