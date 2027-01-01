@@ -12,6 +12,7 @@ Mounts.KIND = { -- вид и его файл в src/client/mounts
 	grove_tortoise = "GroveTortoise",
 	snow_markhor = "SnowMarkhor",
 	spirit_stag = "SpiritStag",
+	sun_lion = "SunLion",
 	candy_kraken = "CandyKraken",
 	crystal_nautilus = "CrystalNautilus",
 	frost_narwhal = "FrostNarwhal",
