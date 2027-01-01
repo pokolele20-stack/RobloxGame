@@ -1467,7 +1467,7 @@ local function stable(y: Item, inCamp: boolean, dt: number, every: (Vector3, num
 		local pet = spot.pet
 		local track = pet and pet.parked and y.by[spot.role] == pet and pet.due
 		if pet and track and spot.free and clock >= spot.free - 0.05 then
-			pet.parked, pet.shift, pet.due, pet.track, pet.c = nil, nil, nil, track, clock
+			pet.parked, pet.shift, pet.due, pet.track, pet.c, pet.owed = nil, nil, nil, track, clock, 0
 			if track.n == Walk.DOOR.road then
 				Door.enter(y, pet, track, spot, max(clock, spot.free + Stall.SHAKE))
 			else -- живёт здесь давно: добегает до своего места

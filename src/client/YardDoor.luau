@@ -304,7 +304,7 @@ function Door.leave(y: any, pet: Life.Pet, wait: number, now: number)
 	pet.extra = go.place
 	pet.gone, pet.parked, pet.till, pet.show, pet.look = true, nil, go.till, nil, nil
 	pet.shift = pet.shift or since - now
-	pet.hold, pet.off, pet.turn = nil, Vector3.zero, 0
+	pet.hold, pet.off, pet.turn, pet.owed = nil, Vector3.zero, 0, 0
 end
 -- Зовут на дорожку: бежит через заднюю калитку, за хвостом дорожки разворачивается и взбегает на полотно. Полотно
 -- трогается под ним, и дальше он бежит на месте. hurry: хозяин ждёт у дорожки, мчит во весь дух и никого не пропускает.
@@ -394,8 +394,8 @@ function Door.jog(y: any, pet: Life.Pet, now: number, clock: number, hurry: bool
 		return { at = CFrame.new(slip + mill.dir * sway, 0, 0) * home, mood = if jog.halt and s > jog.halt + Kerb.HALT * 0.8 then "idle" else "run", speed = pace, tau = nil, up = 0, drag = false }
 	end
 	pet.jog, pet.ride, pet.gone, pet.show, pet.look, pet.parked = jog, nil, nil, nil, nil, nil
-	pet.shift = pet.shift or c - now
-	pet.hold, pet.off, pet.turn, pet.c = nil, Vector3.zero, 0, c
+	pet.shift = c - now
+	pet.hold, pet.off, pet.turn, pet.c, pet.owed = nil, Vector3.zero, 0, c, 0 -- долг кадров за спиной у камеры списан: иначе часы уйдут вперёд пути
 	return jog
 end
 -- Полотно останавливается. Вернёт, на какой секунде его стоит отпускать.
@@ -414,7 +414,7 @@ function Door.off(y: any, pet: Life.Pet, track: Walk.Track, clock: number)
 	local yaw = math.atan2(-home.LookVector.X, -home.LookVector.Z)
 	local side = if jog.mill.dir > 0 then 1 else -1 -- мордой через сторону двора
 	local long = math.pi / Kerb.whirl(body)
-	pet.jog, pet.belt, pet.shift, pet.track, pet.c = nil, nil, nil, track, clock
+	pet.jog, pet.belt, pet.shift, pet.track, pet.c, pet.owed = nil, nil, nil, track, clock, 0
 	pet.extra, pet.land = nil, nil
 	-- В плане он мог прийти давно и уйти дальше: бежит туда, где тот будет, когда он добежит.
 	local till = clock + long + Kerb.need(Walk.DOOR.deck, body, track.x, track.z) - Kerb.HALT
@@ -455,7 +455,7 @@ function Door.back(y: any, pet: Life.Pet, clock: number)
 	local to = if #way > 2 then math.atan2(at.X - way[3][1], at.Z - way[3][2]) else math.atan2(at.X - x, at.Z - z)
 	local turn = Walk.wrap(to - yaw)
 	local long = if far > 2 and math.abs(turn) > 0.5 then math.abs(turn) / math.clamp(body.whirl * 2, 3, 8) else 0
-	pet.c, pet.gone, pet.shift, pet.till = clock, nil, nil, nil
+	pet.c, pet.gone, pet.shift, pet.till, pet.owed = clock, nil, nil, nil, 0
 	local go = ride(y, pet, way, if far > 9 then Kerb.run(body) else body.speed, clock + 0.15 + long, if far > 2 then to else yaw, w)
 	local place = go.place
 	go.place = function(c: number): Acting.Place
