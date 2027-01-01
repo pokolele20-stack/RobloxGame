@@ -496,13 +496,7 @@ local function rider(one: One, dt: number)
 		Kit.move(b, dt, base, want, swift)
 		if left <= 0 then
 			heap(one, p, 9)
-			if one.look.call then -- и в этот кадр зверь держит лапы там, где их ставит зов
-				(one.look.call :: any)(one, one.gap, 0, base.Position)
-			end
-			one.phase, one.t = "up", 0
-			one.at = one.goal
-			Saddle.shift(doll, one.goal:ToObjectSpace(floor))
-			return
+			left = 0
 		end
 		if not one.hits.whistle and one.t > 0.27 then
 			one.hits.whistle = true
@@ -667,7 +661,7 @@ local function rider(one: One, dt: number)
 			local at = Kit.grip(b, side)
 			local n = V3(0.45 * side, 0.85, 0.1)
 			if h and h.p then
-				return { at = at:Lerp(h.p, h.on or 1), n = n, w = 1 }
+				return { at = at:Lerp(h.p, h.on or 1), n = if h.n then n:Lerp(h.n, h.on or 1) else n, w = 1 }
 			end
 			return { at = at, n = n, w = if h and h.free then 1 - h.free else 1 }
 		end
@@ -730,6 +724,11 @@ local function rider(one: One, dt: number)
 		for i, m in one.joints do
 			m.Transform = before[i]:Lerp(m.Transform, if one.legs[i] then w * step else w)
 		end
+	end
+	if one.phase == "come" and one.t >= one.gap then -- поза зова этого кадра уже стоит: посадка начнётся с неё
+		one.phase, one.t = "up", 0
+		one.at = one.goal
+		Saddle.shift(doll, one.goal:ToObjectSpace(floor))
 	end
 	one.shown = one.at
 end
