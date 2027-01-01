@@ -10,6 +10,7 @@ local Net = require(RS.LihFolk.Net)
 local calls = {}
 Net.Listen = function(name, spec) if calls[name] then error("имя " .. name .. " занято") end calls[name] = spec end
 local P, Runs, Duels, Drill = require(G.Profile), require(G.Runs), require(G.Duels), require(G.Drill)
+require(SSS.LihFolk.PlayerData).MarkDirty = function() end
 local Marks = require(RS.Shared.Mounts)
 local Places, Mounts, Lake = require(G.Places), require(G.Mounts), require(G.Lake)
 local clock = 1000
@@ -20,7 +21,7 @@ Mounts.delay = function(t, f) table.insert(late, { at = clock + t, f = f }) end
 local people = {}
 local function person(id)
 	local me = { UserId = id, Name = "P" .. id, DisplayName = "P" .. id, Parent = true, Character = {}, attrs = {}, SetAttribute = function(s, k, v) s.attrs[k] = v end, GetAttribute = function(s, k) return s.attrs[k] end }
-	people[me] = { at = require(RS.Shared.Lake).AT + Vector3.new(0, 3, 0), data = { Intro = true, Settings = {}, Pets = { wolf = { s = "storm_wolf", m = "normal", x = 0 }, gold = { s = "storm_wolf", m = "gold", x = 0 }, tiny = { s = "ember_tarsier", m = "normal", x = 0 } }, Trek = {} } }
+	people[me] = { at = require(RS.Shared.Lake).AT + Vector3.new(0, 3, 0), data = { Intro = true, Settings = {}, Pets = { wolf = { s = "storm_wolf", m = "normal", x = 0 }, gold = { s = "storm_wolf", m = "gold", x = 0 }, tiny = { s = "ember_tarsier", m = "normal", x = 0 } }, Trek = {}, Did = {} } }
 	return me
 end
 P.get = function(p) return people[p] and people[p].data end

@@ -3968,10 +3968,10 @@ local function yard()
 	local YardC, plot, root = C.mod("Yard"), player:GetAttribute("Plot"), player.Character.HumanoidRootPart
 	local species = nil
 	for s in Rules.ROLE do species = if species == nil or s < species then s else species end
-	pet(species)
+	data.Pets, data.Team = {}, {} -- один во дворе: рядом с ездовым большая кнопка звала бы верхом
+	local role = Rules.name(pet(species))
 	data.Settings.g_done = true
 	sync()
-	local role = Rules.ROLE[species]
 	check("двор: зверь поселился", till(function() return string.find(player:GetAttribute("Home") or "", species, 1, true) end), player:GetAttribute("Home"))
 	local Walk = server.require(RS.Shared.Walk)
 	local function clock() return Rules.clock(player:GetAttribute("Yard"), WS:GetServerTimeNow()) end
@@ -4012,33 +4012,31 @@ local function yard()
 	check("двор: ушёл посреди сцены", till(function() return not YardC.busy() end, 2))
 	check("двор: зверь отпущен", till(function() return not held() end, 5), player:GetAttribute("Yard"))
 	player.Character:FindFirstChildOfClass("Humanoid").Jump = false
-	-- Угощение и мяч: две маленькие кнопки у волка. У левиафана их не было.
-	local layer = C.gui.YardAsk
-	local function small(id) -- кнопка под рукой: слой виден, сама она видна и держится
-		return till(function()
-			near()
-			local o = layer:FindFirstChild(id, true)
-			if not o or not o.Visible or not layer:FindFirstChildWhichIsA("Frame").Visible then return nil end
-			for _, b in { o, table.unpack(o:GetDescendants()) } do if C.made[b] then return b end end
-			return nil
-		end, 30)
+	-- Угощение и мяч: миска и мяч у входа, зверь прибегает на кнопку сам.
+	local function at_(spot, word) -- подошёл к вещи, большая кнопка говорит word
+		root.CFrame = Plots.yard(plot) * CFrame.new(spot.X, 3, spot.Z - 2)
+		local layer = C.gui:FindFirstChild("YardAsk")
+		local o = layer and layer:FindFirstChild("PetHim", true)
+		if not YardC.busy() then WS.CurrentCamera.CFrame = CFrame.lookAt((Plots.yard(plot) * CFrame.new(spot.X, 9, spot.Z - 14)).Position, (Plots.yard(plot) * CFrame.new(spot.X, 3, spot.Z)).Position) end
+		if not o or not o.Visible or not layer:FindFirstChildWhichIsA("Frame").Visible or not shows(L.t(word), "YardAsk") then return nil end
+		for _, b in { o, table.unpack(o:GetDescendants()) } do if C.made[b] then return b end end
+		return nil
 	end
-	check("двор: у кого сцен нет, кнопок нет", not layer:FindFirstChild("treat", true).Visible and not layer:FindFirstChild("ball", true).Visible)
+	check("двор: кто не ест и не играет, у миски не зовётся", not till(function() return at_(Rules.BOWL, "yard_treat") end, 2))
 	for id, one in data.Pets do if one.s == species then data.Pets[id] = nil end end
 	for i, id in data.Team do if not data.Pets[id] then data.Team[i] = nil end end
 	species = "storm_wolf"
-	role = Rules.ROLE[species]
-	pet(species)
+	role = Rules.name(pet(species))
 	sync()
 	check("двор: волк поселился", till(function() return string.find(player:GetAttribute("Home") or "", species, 1, true) and YardC.all[player].by[role] and YardC.all[player].by[role].s == species end, 12), player:GetAttribute("Home"))
 	data.Met[species] = nil
-	tap("двор: угостить", small("treat"), held)
-	check("двор: пока угощает, кнопок нет", YardC.busy() and till(function() return not layer:FindFirstChildWhichIsA("Frame").Visible end))
+	tap("двор: угостить", till(function() return at_(Rules.BOWL, "yard_treat") end, 20), held, 20)
+	check("двор: пока угощает, кнопок нет", YardC.busy() and till(function() return not C.gui.YardAsk:FindFirstChildWhichIsA("Frame").Visible end))
 	local fed = os.clock()
 	check("двор: угощение досмотрено", till(function() return not YardC.busy() end, 16) and os.clock() - fed > 5 and find(L.t("go"), C.gui.Camp) ~= nil, screenNow())
 	check("двор: угощение знакомства не даёт", not data.Met[species])
 	check("двор: волк пошёл дальше", till(function() return not held() end, 7), player:GetAttribute("Yard"))
-	tap("двор: бросить мяч", till(function() return small("ball") end, 6), held)
+	tap("двор: бросить мяч", till(function() return at_(Rules.TOY, "yard_toss") end, 20), held, 20)
 	task.wait(4.5)
 	player.Character:FindFirstChildOfClass("Humanoid").Jump = true
 	check("двор: ушёл посреди броска", till(function() return not YardC.busy() end, 2))
@@ -5391,7 +5389,7 @@ local function tally()
 	end
 end
 ---------------------------------------------------------------------------
-local ok, err = pcall(function()
+local ok, err = xpcall(function()
 	client("Newbie", 101, {})
 	if HALF == 12 then
 		guest()
@@ -5466,10 +5464,12 @@ local ok, err = pcall(function()
 		pets()
 		offer()
 	else
+		data.Settings.g_done = true -- в обучении дорога с итогового листа одна
+		sync()
 		runs()
 	end
 	tally()
-end)
+end, function(e) return `{e} @ {string.gsub(debug.traceback(), "%s+", " ")}` end)
 check("сценарий дошёл до конца", ok, err)
 
 -- Нажатые кнопки складывает buttons.sh: половина знает только о своих.
