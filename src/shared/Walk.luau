@@ -131,8 +131,13 @@ end
 ---------------------------------------------------------------------------
 -- Тело и двор
 ---------------------------------------------------------------------------
+-- k: во сколько раз он крупнее десятого уровня. Великан считается уже себя: боком заденет вещь, зато во дворе уживаются 4–6 зверей, а не двое.
+local TIGHT = 1.1
 function Walk.body(s: string, k: number?): Body
 	local d, u = SIZE[s] or SIZE.storm_wolf, k or 1
+	if u > TIGHT then
+		u = TIGHT + 0.4 * (u - TIGHT)
+	end
 	local front, back, tail, wide, tall, leg = d[1] * u, d[2] * u, d[3] * u, d[4] * u, d[5] * u, d[6] * u
 	local discs: { { number } } = {}
 	local a, c = wide - front, back - wide -- вдоль оси, вперёд отрицательное

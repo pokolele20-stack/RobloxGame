@@ -70,6 +70,15 @@ function Party.reach(pet: Member, base: number, share: number): number
 	return (base + (PetData.pets[pet.s].size - 6) * share) * PetData.grown(pet.level)
 end
 
+-- Рост во дворе на десятом уровне: на него сняты мерки тел (Walk.SIZE), остальные уровни множит PetData.bulk.
+function Party.home(s: string): number
+	return Party.reach({ s = s, m = "normal", level = 10 }, 6, 0.55)
+end
+-- Во сколько раз зверь крупнее роста tuned, на котором ставилась езда. Под седлом он такой же, как во дворе; только малыш, на котором седоку тесно, подрастает до 0,71.
+function Party.saddle(s: string, level: number, tuned: number): number
+	return math.max(0.71, Rig.heightFor(s, Party.home(s)) * PetData.bulk(s, level) / tuned)
+end
+
 local GLOW = { "C9D3E6", "7FC9FF", "D08CFF", "FFD93D", "FF6BC1" }
 function Party.petRig(species: string, mutation: string, reach: number, wide: number?, tier: string?): (Rig.Rig, Trail?)
 	local rig = Rig.new(species, Rig.heightFor(species, reach, wide), nil, mutation, species)
