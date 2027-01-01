@@ -14,6 +14,7 @@ Mounts.KIND = { -- вид и его файл в src/client/mounts
 	walrus_pup = "WalrusPup", crystal_dimetrodon = "CrystalDimetrodon",
 	sand_moloch = "SandMoloch",
 	dune_ammit = "DuneAmmit",
+	shroom_armadillo = "ShroomArmadillo",
 	snow_markhor = "SnowMarkhor",
 	spirit_stag = "SpiritStag",
 	sun_lion = "SunLion",
