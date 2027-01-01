@@ -230,6 +230,27 @@ do
 	check("сход отдаёт управление за 1,2 с", look.leave.long <= 1.2 and gone < 1.5, string.format("%.2f", gone))
 	clean("  сел, проехал, слез")
 end
+-- Зверь стоял рядом и подходит боком: шея и морда не идут сквозь голову игрока, с какой бы стороны он ни стоял.
+do
+	local least, said = 99, ""
+	for _, f in { { 0, -5, 0 }, { 0, -6, math.pi }, { -5, 0, 0 }, { 5, 0, 0 }, { 4, -4, 1.57 }, { -4, -4, -1.57 }, { -6, -6, 2.6 }, { 8, -14, 1 } } do
+		Mount.source = function() return CF(r.Position) * CFrame.Angles(0, select(2, r.CFrame:ToEulerAnglesYXZ()), 0) * CF(f[1], 0, f[2]) * CFrame.Angles(0, f[3], 0) end
+		on()
+		run(4, function(one)
+			if one.phase ~= "come" then return end
+			local head = r.Position + V3(0, 1.5, 0) -- сама деталь Head здесь за корнем не ходит
+			local p, q = one.body.rig:node("Chest").Position, one.body.rig:node("Head").Position
+			local way = q - p
+			local far = (p + way * math.clamp((head - p):Dot(way) / math.max(way:Dot(way), 0.01), 0, 1) - head).Magnitude
+			if far < least then least, said = far, string.format("из %.0f %.0f, %.2f с", f[1], f[2], one.t) end
+		end)
+		me.attrs.Mount = nil
+		run(3)
+	end
+	Mount.source = nil
+	check("подходит к игроку, не проходя сквозь него", least > 0.75 and least < 20, string.format("от хребта до головы %.2f, %s", least, said))
+	clean("  подошёл с восьми сторон")
+end
 -- 1. Уходит посреди посадки: сервер снял с седла.
 task.wait()
 for _, t in { 0.1, 0.5, 1.1, 1.7, 2.1, 2.5, 2.9, 3.3, 3.8 } do

@@ -909,41 +909,74 @@ function Kit.place(b: Body, base: CFrame)
 	end
 end
 
--- Путь стоявшего рядом зверя к месту посадки, u от 0 до 1. Стоит к нему спиной: сперва поворачивается на месте, потом идёт, у места доворачивает. Поворот не быстрее TURN.
-local TURN = 7
+-- Путь стоявшего рядом зверя к месту посадки, u от 0 до 1. Издалека сперва идёт лицом вперёд, у игрока доворачивает и подходит к нему боком.
+-- Как доворачивать, выбирает один раз: в какую сторону, раньше или позже шага, с обходом или без, лишь бы не провести морду и бок сквозь игрока.
+local NEAR = 10 -- ближе уже доворачивает
+type Way = { p: Vector3, y: number, q: Vector3, turn: number, late: number, out: number, flank: Vector3, walk: number }
+local function sidle(w: Way, q: Vector3, u: number): (Vector3, number)
+	local go, turn = ease((u - 0.3 + 0.3 * w.late) / (0.7 - 0.15 * w.late)), ease((u - 0.3 * w.late) / 0.7)
+	return w.p:Lerp(q, go) + w.flank * (w.out * sin(pi * go)), w.y + w.turn * turn
+end
+local function plan(one: any, p: Vector3, y0: number, q: Vector3, y1: number): Way
+	local front = one.look.nose * one.body.s
+	local b: Vector3 = one.spot.Position
+	local a: Vector3 = (one.spot * CF(0, 0, 1.9)).Position -- откуда игрок шагнёт
+	local flank = one.goal.RightVector * -one.side -- прочь от игрока
+	local function gap(at: Vector3, yaw: number, u: number, rear: number): number -- от хребта до игрока
+		local man = a:Lerp(b, ease((u - 0.45) / 0.55)) - at
+		local z = man.X * sin(yaw) + man.Z * cos(yaw)
+		return V3(man.X * cos(yaw) - man.Z * sin(yaw), 0, z - clamp(z, -front, rear)).Magnitude
+	end
+	local body, tail = front * 0.65, front * 1.3
+	local wide = min(one.look.wide + 0.9, gap(p, y0, 0, body), gap(q, y1, 1, body)) -- 0.9: полплеча игрока; ближе, чем стоит сам, не требует
+	local best: Way, least = nil :: any, 1e9
+	for _, side in { 0, 1 } do
+		local turn = near(y1 - y0)
+		if side == 1 then
+			turn -= TAU * (if turn > 0 then 1 else -1)
+		end
+		for late = 0, 1, 0.5 do
+			for out = 0, 6, 1.5 do
+				local w: Way = { p = p, y = y0, q = q, turn = turn, late = late, out = out, flank = flank, walk = 0 }
+				local cost = 1.5 * abs(turn) + 0.5 * out + 0.2 * late
+				for i = 1, 14 do
+					local at, yaw = sidle(w, q, i / 14)
+					cost += 5 * max(0, wide - gap(at, yaw, i / 14, body)) + max(0, wide - gap(at, yaw, i / 14, tail)) -- хвост мягкий, задеть им не так страшно
+				end
+				if cost < least then
+					best, least = w, cost
+				end
+			end
+		end
+	end
+	return best
+end
 function Kit.way(one: any, u: number): CFrame
 	local p: Vector3, q: Vector3 = one.start.Position, one.goal.Position
 	local gap = (q - p) * V3(1, 0, 1)
 	local far = gap.Magnitude
 	local _, y0 = one.start:ToEulerAnglesYXZ()
 	local _, y1 = one.goal:ToEulerAnglesYXZ()
-	if far < 0.05 then
-		return CF(p:Lerp(q, ease(u))) * A(0, y0 + near(y1 - y0) * ease(u), 0)
-	end
-	local flat = gap / far
-	local w = one.way
+	local w: Way = one.way
 	if not w then
-		local d = atan2(-flat.X, -flat.Z)
-		w = { d = d, first = near(d - y0), last = near(y1 - d) }
-		if far < 3 then -- пара шагов: боком или задом, без разворота туда и обратно
-			w.near = near(y1 - y0)
+		if far > NEAR then
+			local flat = gap / far
+			local d = y0 + near(atan2(-flat.X, -flat.Z) - y0)
+			w = plan(one, q - flat * 0.7 * NEAR, d, q, y1)
+			w.walk = 1 - 0.7 * NEAR / far * 0.8
+			w.walk = clamp(w.walk, 0.4, 0.55)
+		else
+			w = plan(one, p, y0, q, y1)
 		end
 		one.way = w
 	end
-	local k1, k2 = clamp(abs(w.first) / TURN / one.gap, 0.16, 0.46), clamp(abs(w.last) / TURN / one.gap, 0.16, 0.46)
-	local e = ease((u - 0.55 * k1) / (1 - 0.55 * k1 - 0.55 * k2))
-	local v = 1 - e
-	local a = p + one.start.LookVector * far * 0.35 * max(0, one.start.LookVector:Dot(flat))
-	local c = q - one.goal.LookVector * far * 0.45 * max(0, one.goal.LookVector:Dot(flat))
-	local at = p * v ^ 3 + a * (3 * v * v * e) + c * (3 * v * e * e) + q * e ^ 3
-	if w.near then
-		return CF(at) * A(0, y0 + w.near * ease(u), 0)
+	if u < w.walk then
+		local k = u / w.walk
+		local e = ease(k) * 0.4 + 0.6 * k
+		return CF(p:Lerp(w.p, e)) * A(0, y0 + (w.y - y0) * ease(k / 0.5), 0)
 	end
-	local way = (a - p) * (v * v) + (c - a) * (2 * v * e) + (q - c) * (e * e) + flat * 0.02
-	local d = atan2(-way.X, -way.Z)
-	local face = y0 + (w.first + near(d - w.d)) * ease(u / k1)
-	face += (w.last + near(y1 - face - w.last)) * ease((u - 1 + k2) / k2)
-	return CF(at) * A(0, face, 0)
+	local at, yaw = sidle(w, q, (u - w.walk) / (1 - w.walk))
+	return CF(at) * A(0, yaw, 0)
 end
 
 -- Седло и загривок относительно земли под зверем.

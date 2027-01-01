@@ -154,7 +154,7 @@ local GESTURE: { [string]: { long: number, run: (any, Stance.Spec, number, numbe
 	slap = { long = 1.5, run = function(one, s, u, side, o) -- три хлопка по шее, наклонившись вбок: видно издали
 		local on = hill(u, 0, 0.16, 0.8, 1)
 		local up = abs(sin(clamp((u - 0.12) / 0.7, 0, 1) * pi * 3))
-		s.back += V3(0.42, -0.3 * side, 0.3 * side) * on
+		s.back += V3(0.42, -0.3 * side, 0.3 * side) * on * math.min(1, one.doll.k ^ -3) -- высокому не надо ложиться на шею, рука длиннее
 		s.lean += V3(0, 0, 0.12 * side) * on
 		s.look += V3(-0.5 * side, -0.35 + 0.1 * up, 0.12 * side) * on
 		o[if side > 0 then "rh" else "lh"] = { p = Kit.grip(one.body, side) + V3(0.75 * side, -0.1 + 0.75 * up, -0.35), on = on }
