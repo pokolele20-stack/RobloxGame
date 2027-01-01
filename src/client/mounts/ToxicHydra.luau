@@ -119,7 +119,7 @@ function Hydra.plant(b: any, _: CFrame?)
 	local level = CF(mid) * A(0, face, 0)
 	local flat = chest:Lerp(level, 0.6) -- место головы считается почти от горизонта, а не от наклона груди
 	local turn = b.spin
-	local fast = if b.state == "trick" then 2 * FAST else FAST -- в трюке шея бросает седока
+	local fast = if b.state == "trick" then 2 * FAST elseif b.state == "offer" then 0.72 * FAST else FAST -- в трюке шея бросает седока
 	for _, q in HEADS do
 		local n1, n2, hd = "Neck" .. q.bone, "Neck" .. q.bone .. "2", "Head" .. q.bone
 		local off: Vector3, tip: Vector3, pole: Vector3 = o["h" .. q.key], o["t" .. q.key], o["e" .. q.key]
@@ -629,7 +629,7 @@ function Hydra.depart(q: any, dt: number, tools: any): (CFrame, string?, number,
 	w["t" .. f] = V3(-0.1 + 0.25 * huff, -0.6 + 1.5 * huff, 0)
 	w["j" .. f] = 0.3 * hill(t, 0.46, 0.56, 0.6, 0.72)
 	b.own.put = w
-	local at, sunk, gone = Sea.leave(q, dt, 1.15, 23, 2.15, 0.6)
+	local at, sunk, gone = Sea.leave(q, dt, 1.15, 23, 2.15, 0.6, 1.9)
 	b.own.leap = 0.35 + 0.65 * sunk
 	if sunk > 0.2 and not q.dug then
 		q.dug = true
@@ -638,7 +638,7 @@ function Hydra.depart(q: any, dt: number, tools: any): (CFrame, string?, number,
 		tools.hear(q.at.Position, "land", 0.7, 0.6)
 	end
 	local y = 2 * sin(pi * min(1, sunk * 1.5)) - 15 * ease((sunk - 0.2) / 0.8)
-	return at * CF(0, y, 0) * A(-0.7 * ease((sunk - 0.15) / 0.5), 0, 0), if sunk > 0 then "air" elseif t < 1.1 then "offer" else nil, if sunk > 0 then 0.12 else 0.3, gone
+	return at * CF(0, y, 0) * A(-0.7 * ease((sunk - 0.15) / 0.5), 0, 0), if sunk > 0 then "air" elseif t < 1.1 then "offer" else nil, if sunk > 0 then 0.12 else 0.45, gone
 end
 
 ---------------------------------------------------------------------------
