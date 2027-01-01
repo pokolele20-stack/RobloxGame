@@ -5,7 +5,7 @@ import json, os, sys, random, time, numpy as np
 from math import pi, atan2
 from multiprocessing import Pool
 N = 120
-MID, AHEAD = float(os.environ.get('MID', .95)), float(os.environ.get('AHEAD', .2)) # столб: насколько прямая нога в середине опоры и насколько впереди таза касается (доли ноги); низкой черепахе MID=.86 AHEAD=.34
+MID, AHEAD, FOOT = float(os.environ.get('MID', .95)), float(os.environ.get('AHEAD', .2)), float(os.environ.get('FOOT', 0)) # FOOT=1: стопа сидит прямо на голени и в опоре должна лежать; столб: насколько прямая нога в середине опоры и насколько впереди таза касается (доли ноги); низкой черепахе MID=.86 AHEAD=.34
 def ease(u): u = np.clip(u, 0, 1); return u * u * (3 - 2 * u)
 def herm1(a, sa, b, sb, v): return a * (2 * v**3 - 3 * v * v + 1) + sa * (v**3 - 2 * v * v + v) + b * (3 * v * v - 2 * v**3) + sb * (v**3 - v * v)
 def keys(T, V, u): # как Kit.keys: наклон по соседям, крайние отрезки не нужны
@@ -19,7 +19,7 @@ class Leg:
         z.long = g['long']; z.v = g['v']; z.D = g['duty']; z.L = z.full + z.tip; z.three = q['a'][0] > .5
         r = np.array(g['rows']); p = (r[:, 0] - g['off'][name]) % 1; o = np.argsort(p); p = p[o]; h = np.stack([-r[o, 2 + 2 * i], r[o, 1 + 2 * i]], 1)
         f = 2 * pi * p[:, None] * np.arange(1, 7); M = np.concatenate([np.ones((len(p), 1)), np.cos(f), np.sin(f)], 1); z.fit = np.linalg.lstsq(M, h, rcond=None)[0]
-        rest = np.array([-q['v1'][1], q['v1'][0]]); z.calm = atan2(rest[1], rest[0])
+        rest = np.array([-q['v1'][1], q['v1'][0]]); z.calm = atan2(rest[1], rest[0]); z.calm2 = atan2(q['v2'][0], -q['v2'][1])
     def hip(z, p): f = 2 * pi * np.asarray(p)[:, None] * np.arange(1, 7); return np.concatenate([np.ones((len(f), 1)), np.cos(f), np.sin(f)], 1) @ z.fit
     def ankle(z, toe, r): c, s = np.cos(r), np.sin(r); return toe + np.stack([-c * z.tip + s * z.ay, s * z.tip + c * z.ay], 1)
     def stance(z, c, q):
@@ -58,6 +58,8 @@ class Leg:
         f += 60 * max(0, .74 - e[0]) + 200 * max(0, r.max() - 2.3) + 200 * max(0, -r.min() - .5) + 120 / L * max(0, (toe[sw][:, 1].max() - .42 * L)) + 40 * abs(min(0, toe[0, 0] - h[0, 0] - .05 * L)) / L
         if not z.three: # столб: толстая нога стоит почти прямой, касается впереди, стопа отрывается невысоко
             mid = e[on][int(on.sum() * .25): int(on.sum() * .8)]; f += 400 * max(0, MID - mid.min()) + 100 * max(0, MID - .05 - e[on].min()) + 150 * max(0, AHEAD - (toe[0, 0] - h[0, 0]) / L) + 60 * max(0, r[on].max() - .85) + 60 * max(0, -r.min() - .1)
+            if FOOT: # насколько стопа, повёрнутая голенью, не совпадает с нужным перекатом
+                k = z.ik(h, a)[0]; d = a - k; m = np.abs((np.arctan2(d[:, 1], d[:, 0]) - z.calm2 + r + pi) % (2 * pi) - pi); f += FOOT * (60 * m[on].mean() + 80 * max(0, m[on].max() - .3) + 15 * m[sw].mean())
         if sw.sum() > 8: # вынос: лапа не чиркает, кисть передней подогнута назад, пока не прошла под плечом
             m = np.where(sw)[0]; i, j = m[int(len(m) * .3)], m[int(len(m) * .5)]
             f += 300 / L * max(0, (.04 + .1 * min(1, fast)) * L - toe[i:j + 1, 1].min()) + (0 if hind else 40 * max(0, 1.5 - r[i]) + 30 * max(0, 1.1 - r[j]) + 60 * max(0, e[j] - .74))
@@ -100,7 +102,7 @@ if __name__ == '__main__': # gait.py <вид> <секунд на ногу> [по
     feet = [x for x in 'BF' if any(n[3] == x for n in d['legs'])]; todo = [(g, l) for g in names for l in feet]; ims = []; table = {}
     with Pool(4) as q: got = q.map(job, [(kind, g, l, .5 if l == 'B' else .35, sec, None, s) for g, l in todo for s in (1, 2)], chunksize=1)
     for n, (g, l) in enumerate(todo):
-        f, c, _ = min(got[2 * n: 2 * n + 2], key=lambda x: x[0]); z = Leg(kind, g, l); p, on, h, a, r, toe, th, e, R = z.rates(c); end = np.where(on)[0][-1]; z.cyc(c); path = 'out/gait_%s_%s_%s' % (kind, g, l)
+        f, c, _ = min(got[2 * n: 2 * n + 2], key=lambda x: x[0]); z = Leg(kind, g, l); p, on, h, a, r, toe, th, e, R = z.rates(c); end = np.where(on)[0][-1]; k = z.ik(h, a)[0]; m = np.degrees((np.arctan2(*(a - k).T[::-1]) - z.calm2 + r + pi) % (2 * pi) - pi)[on]; print('# стопа на голени мимо земли, градусы: %.0f..%.0f' % (m.min(), m.max())) if FOOT else None; z.cyc(c); path = 'out/gait_%s_%s_%s' % (kind, g, l)
         print('# %s %s цена %.1f, сустав за кадр %s, отрыв: длина %.2f, позади %.2f; касание: длина %.2f, впереди %.2f; пятка ниже таза %.2f; duty %.3g; o.%s*.Z = %.3g' % (g, l, f, R.max(1).round(0), e[end], (h[end, 0] - toe[end, 0]) / z.L, e[0], (toe[0, 0] - h[0, 0]) / z.L, (h[:, 1] - a[:, 1]).min() / z.full, z.D, l, -z.az + z.tip - c['off']))
         table.setdefault(g, []).append('%s = %s' % (l, line(z, c))); json.dump(c, open(path + '.json', 'w')); draw(z, c, path + '.png'); ims.append(Image.open(path + '.png'))
     print('\n'.join('\t\t%s = { %s },' % (g, ', '.join(t)) for g, t in table.items()))
