@@ -1,4 +1,4 @@
--- Верхом: настоящий код Mount на ровном снегу. SCENE=mount strip.sh <дело>_<вид>: sit, ride, turn, jump, trick, idle, down, all; виды film (камера игры), side, left, front, back, top, near.
+-- Верхом: настоящий код Mount на ровном снегу. SCENE=mount strip.sh <дело>_<вид>: sit, rush, ride, turn, jump, trick, idle, down, all; виды film (камера игры), side, left, front, back, top, near.
 -- Зверь: _dome трицератопс, _fire дракон, _hoop кобра, без пометки волк. _far дальше камера.
 -- _r6, _tall (0.8), _hz24, _hz60, _phone, _camp (в лагере), _guest: верхом чужой, корень приходит по сети рывками и с опозданием.
 local arg = "--ARG"
@@ -6,7 +6,7 @@ local what, view = string.match(arg, "^(%w+)_(%a+)")
 local hz = tonumber(string.match(arg, "hz(%d+)") or "") or 30
 local Mount, Walk, Gait = mod("Mount"), mod("Walk"), mod("Gait")
 local V3 = Vector3.new
-_G.Near = 150
+_G.Near, _G.Warm = 150, true
 env.view = if string.find(arg, "phone") then Vector2.new(844, 390) else Vector2.new(1500, 700)
 local now = 1000
 Mount.now = function() return now end
@@ -68,8 +68,11 @@ Mount.input = function() return stick end
 Net.Send = function(name) if name == "Mount.Off" then me.attrs.Mount = nil end end
 local cam = WS.CurrentCamera
 -- Чужой: его ведёт не этот экран. Корень приходит двадцать раз в секунду с опозданием 0,15 с и между письмами плавно догоняет, как по сети.
-local KIND = if string.find(arg, "_dome") then "prism_ceratops" elseif string.find(arg, "_fire") then "inferno_dragon" elseif string.find(arg, "_hoop") then "hoop_cobra" elseif string.find(arg, "_mammoth") then "frost_mammoth" elseif string.find(arg, "_hare") then "frost_jerboa" else "storm_wolf"
+local KIND = "storm_wolf" -- слово в имени сцены: часть имени вида (_phoenix, _shoebill) или короткое из списка
+for word, kind in { dome = "prism_ceratops", fire = "inferno_dragon", hoop = "hoop_cobra", mammoth = "frost_mammoth", hare = "frost_jerboa" } do if string.find(arg, "_" .. word) then KIND = kind end end
+for kind in require(Shared.Mounts).KIND do for _, word in string.split(kind, "_") do if string.find(arg .. "_", "_" .. word .. "_", 1, true) then KIND = kind end end end
 local guest = string.find(arg, "_guest") ~= nil
+if string.find(arg, "_beside") then Mount.source = function() local at = me.Character.HumanoidRootPart.Position return CFrame.new(at) * CFrame.Angles(0, 0.5, 0) * CFrame.new(-4.5, 0, -8) * CFrame.Angles(0, 2.3, 0) end end -- зверь уже стоит рядом, как во дворе
 local mail, truth, sentAt = {}, nil, 0
 if guest then
 	local ghost = person("Зритель", { Plot = 2 }, nil) ghost.UserId, ghost.Parent = 99, true
@@ -139,14 +142,20 @@ local function step(dt)
 	if view == "film" then Mount.eye(dt) view0 = Mount.base() or cam.CFrame end
 end
 -- Замеры: место костей, лап, седла и рук.
+local gone -- зверь, с которого слезли: его кости пишутся, пока не уйдёт
 _G.Mark = function(f)
 	local top = real:FindFirstChild("Head")
 	f.who = if top then { top.Position.X, top.Position.Y, top.Position.Z } else nil -- камеру меряет camnum.py
 	local glass = Mount.lens()
 	f.dist = if glass then glass.dist else 12.5
 	local one = Mount.all[me]
+	if not one and gone then
+		f.bones = {}
+		for _, n in gone.rig.nodes do f.bones[n.name] = { n.world:GetComponents() } end
+	end
 	if not one or not one.body.base then return end
 	local b = one.body
+	gone = b
 	local list = {}
 	local function put(p) return { r3(p.X * 10) / 10, math.floor(p.Y * 1000) / 1000, math.floor(p.Z * 1000) / 1000 } end
 	for _, l in b.legs do
@@ -176,10 +185,13 @@ end
 local function sit(record)
 	run(0.3, false)
 	me.attrs.Mount = require(Shared.Mounts).write(KIND .. ":normal:40", now)
-	run(if KIND == "inferno_dragon" then 4.8 else 3.9, record) -- дракон дольше летит
+	run(if require(Client.mounts[require(Shared.Mounts).KIND[KIND]]).glide then 4.8 else 3.9, record) -- дракон дольше летит
 end
 local function jump() if hop == 0 then vy = 50 * (Mount.all[me] and Mount.all[me].look.spring or 1) end end
 if what == "sit" then sit(true)
+elseif what == "rush" then -- ручка вперёд с самого нажатия: обрыв хвоста посадки и схода, без рывка
+	stick = V3(0, 0, -1) run(0.3, false) me.attrs.Mount = require(Shared.Mounts).write(KIND .. ":normal:40", now) local told = false
+	run(8, true, function(t) if t > 5.5 and not told then told = true me.attrs.Mount = nil end end)
 elseif what == "push" then stick = V3(0, 0, -1) sit(true) run(0.7, true) -- жмёт вперёд с самого начала: хвост посадки обрывается
 elseif what == "idle" then sit(false) for i = 1, 14 do run(1, true) local one = Mount.all[me] if one then one.tired = 4 end end
 elseif what == "ride" then
