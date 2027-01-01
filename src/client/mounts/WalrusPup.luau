@@ -199,7 +199,8 @@ function P.trick(o: Kit.Pose, _: number, i: Kit.Info)
 	end
 	local oar, wing = hill(t, 0.5, 0.66, 1.3, 1.5), hill(t, 1.25, 1.55, 2.35, 2.7)
 	local beat = 0.5 + 0.5 * cos((t - TOSS - 0.16) * TAU / 0.18)
-	for key, side in { FL = -1, FR = 1 } do
+	for n, key in { "FL", "FR" } do
+		local side = n * 2 - 3
 		local at = V3(0.5, 0.12 + 0.4 * max(0, -row * side * way), -1.5 * row * side * way) * oar
 		at = at:Lerp(V3(1.5, 2.9 + 0.35 * sin(t * 12 + side), 0.3), wing):Lerp(V3(-1.9 - 1.05 * beat, 3, -2.1), clap)
 		local curl = 0.3 * wing + 1.2 * clap
