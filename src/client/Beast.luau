@@ -2404,7 +2404,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			act.duck = clamp((act.duck or 0) * exp(-dt * 3) + min(deep * 0.6, 1.2 * h * dt), 0, 0.3 * h) -- не разом: голова отскакивала за кадр
 		end
 	end
-	local joints: { [string]: boolean }? = if haul or act or hunt or not fast then nil else b.joints
+	local joints: { [string]: boolean }? = if haul or act or hunt or not fast and (a.since or 0) > 0.4 then nil else b.joints -- и ещё мгновение после остановки
 	local soften = 1 - exp(-dt * (if tau then 95 else 38)) -- в приседе корпус падает быстро: отставшая нога уходила бы под дорогу
 	-- Хранитель сменил движение (сел с прыжка, встал, побежал): поза целиком доходит за четверть секунды, иначе руки и лапы щёлкают.
 	local melt = 1
@@ -2466,7 +2466,10 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				end
 			elseif joints and joints[node.name] then
 				-- Суставы ног не щёлкают: резкий поворот за один кадр растягивается на два-три.
-				node.rot = node.rot:Lerp(CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z), soften)
+				-- Быстрее тридцати радиан в секунду живой сустав не ходит: толчок и посадка проворачивали его на сто градусов за кадр.
+				local want = CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z)
+				local _, angle = (node.rot:Inverse() * want):ToAxisAngle()
+				node.rot = node.rot:Lerp(want, min(soften, 30 * dt / max(0.001, abs(angle))))
 			elseif melt < 0.98 then
 				node.rot = node.rot:Lerp(CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z), melt)
 			else
