@@ -224,6 +224,8 @@ local function legs(one, mark)
 			note(mark .. ": бедро над горизонталью", high, math.max(if b.look.upright then 25 else 20, free + 20) + (if hip.Y - one.at.Y < 0.75 * l.h.Y or b.info.speed < 1 and not b.look.upright then 30 else 0), true)
 		end
 		if l.mode == "on" and vy <= 0 then note(mark .. ": не дотянулась " .. l.name, (foot - l.ankle).Magnitude, 0.12 * b.s, true) end
+		l.miss = if l.mode == "on" and (foot - l.ankle).Magnitude > 0.12 * b.s then (l.miss or 0) + 1 else 0 -- то же, что в облаке: три кадра подряд, и на толчке тоже
+		if l.miss > 2 then note(mark .. ": висит на опоре " .. l.name, (foot - l.ankle).Magnitude, 0, true) end
 	end
 	for _, n in b.rig.nodes do
 		local was = worst.rot and worst.rot[n.name]

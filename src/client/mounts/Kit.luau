@@ -945,7 +945,7 @@ function Kit.place(b: Body, base: CFrame)
 				end
 			end
 		end
-		if look.strut and l.mode == "on" and l.was and (b.state == "air" or l.q > 0.7 and b.info.speed > 4 * s) then -- тело ушло вверх быстрее, чем нога разгибается: лапа отрывается, а не тянется за снегом
+		if (look.strut or look.firm) and l.mode == "on" and l.was and (b.state == "air" or look.strut and l.q > 0.7 and b.info.speed > 4 * s) then -- тело ушло вверх быстрее, чем нога разгибается: лапа отрывается, а не тянется за снегом
 			local foot: Vector3 = up * (hip0 + V3(0, 0, glide) + (r1 :: any) * (l.v1 + (r2 :: any) * l.v2))
 			if b.state ~= "air" and (foot - ankle).Magnitude > 0.1 * s then -- конец опоры на бегу: следующий кадр уже шаг
 				l.p += foot - ankle
