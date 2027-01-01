@@ -217,7 +217,7 @@ local function shove(l: Leg, w: any, hip: Vector3, yaw: number, q: number): numb
 		return ((sole(l, l.p, yaw, roll)) - hip).Magnitude / l.full
 	end
 	local at = long(flat)
-	if q < w.from then
+	if q < w.from or l.tilt0 == 0 then -- 0: стояла, шаг застал её посреди опоры
 		l.tilt0 = at
 	end
 	local want = if q < w.from then 0.985 else Kit.herm({ { 0, l.tilt0, w.sl }, { 1, w.ext, 0 } }, (q - w.from) / (1 - w.from))
@@ -298,6 +298,11 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 	local going = pick ~= nil and want == nil
 	if going and b.gait == "" then -- с места: первой идёт та, что отстала
 		b.phase = look.start or 0
+		if look.stride then
+			for _, l in b.legs do
+				l.off = (pick :: Gait).off[l.name]
+			end
+		end
 	end
 	b.gait = if pick then high else ""
 	b.state = want or (if pick then high else "idle")
@@ -306,6 +311,9 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 		rate = pick.rate(speed / s ^ 0.5) / s ^ 0.5
 		if look.upright then -- на двух ногах крутой поворот только частыми шагами: иначе ноги перекрещивались
 			rate = max(rate, 0.42 * abs(b.turn))
+		end
+		if look.stride then -- доворачивает почти на месте: переступает чаще, а не выкручивает стоящие ноги
+			rate = max(rate, 0.5 * abs(b.turn) / s ^ 0.5)
 		end
 		b.duty += (pick.duty - b.duty) * (1 - exp(-dt * 8))
 	end
@@ -472,6 +480,9 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			l.rise = nil
 		end
 		if not (w and l.way and l.mode == "on") then -- походка сменилась, пока лапа стоит: шаг дотолкнёт по-старому
+			if l.way ~= w and l.mode == "on" then
+				l.tilt0 = 0
+			end
 			l.way = w
 		end
 		if l.mode == "" then
@@ -488,6 +499,13 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			end
 		end
 		local free = get("f" .. l.key)
+		if look.stride and going and pick and info.up < 0.1 then -- приземлился на бегу: лапа, которой по шагу пора стоять, встаёт там, где коснулась, а не догоняет лишним шагом
+			free = 0
+			if l.mode == "free" and l.was and (b.phase - pick.off[l.name]) % 1 < pick.duty then
+				local at = l.ankle - (sole(l, Vector3.zero, l.yaw, 0))
+				l.p, l.mode, l.roll, l.wait, l.soil, l.off = V3(at.X, base.Y - info.up, at.Z), "on", 0, 0, base.Y - info.up, pick.off[l.name]
+			end
+		end
 		if free > 0.5 then -- держит тело: прыжок, поднятая лапа
 			local hold = l.mode == "on" and want == "air" and not l.front and info.up < push and info.vy > 0
 			if l.mode ~= "free" and not hold then
@@ -498,7 +516,11 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			end
 		elseif going and pick then
 			local off = pick.off[l.name]
-			l.off += near((off - l.off) * TAU) / TAU * (1 - exp(-dt * 9))
+			local shift = near((off - l.off) * TAU) / TAU * (1 - exp(-dt * 9))
+			if look.stride and l.mode == "step" then -- походка сменилась, пока лапа в воздухе: она дойдёт, а не повиснет
+				shift = clamp(shift, -rate * dt, rate * dt * 0.5)
+			end
+			l.off += shift
 			local u = (b.phase - l.off) % 1
 			if l.mode == "on" then
 				l.q = clamp(u / b.duty, 0, 1)
@@ -516,7 +538,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			if l.mode == "step" then
 				local v = if u >= l.off0 and (u > b.duty or l.u < 0.5) then (u - l.off0) / (1 - l.off0) else 1
 				local left = max(0, 1 - v) * (1 - l.off0) / rate
-				l.to, l.toYaw = spot(l, left + 0.5 * b.duty / rate)
+				l.to, l.toYaw = spot(l, if look.stride then min(0.45, left + 0.5 * b.duty / rate) else left + 0.5 * b.duty / rate) -- встаёт, поворачиваясь: дальше полусекунды не загадывает
 				if look.strut and l.hip then -- касание не дальше, чем достаёт нога: иначе лапа стоит, отрывается и снова тянется, дрожа в воздухе
 					local at = later(left)
 					local rel, hy = at:PointToObjectSpace(l.to), l.hip.Y - l.a.Y - (l.to.Y - base.Y)
@@ -527,7 +549,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 				end
 				l.left = b.vel * left
 				local was = l.u
-				local slow = (look.upright or look.strut) and l.dur < 1 -- шаг начат стоя: на двух ногах лапа доносится, а не перескакивает за два кадра
+				local slow = (look.upright or look.strut or look.stride) and l.dur < 1 -- шаг начат стоя: на двух ногах лапа доносится, а не перескакивает за два кадра
 				l.u = clamp(max(v, was), 0, if slow then was + dt / 0.22 elseif l.high0 > 0 or v >= 1 then was + dt / 0.09 else 1) -- сел с прыжка: лапа доходит, а не перескакивает
 				l.curl = pick.curl[if l.front then "F" else "B"] * (if slow then 0.45 else 1)
 			end
