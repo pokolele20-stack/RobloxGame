@@ -1,3 +1,4 @@
+import os
 """view.py out.json вид кадры(через запятую или a:b:шаг) лист.jpg [cols] [ширина] [масштаб]. Виды: side left front back top 34 feet film phone"""
 import sys,json,numpy as np
 sys.path.insert(0,'tools/local'); import pv
@@ -8,9 +9,10 @@ import glob
 FONT=ImageFont.truetype((glob.glob('/usr/share/fonts/**/DejaVuSans.ttf',recursive=True)+glob.glob('/usr/share/fonts/**/*.ttf',recursive=True))[0],10)
 def cf(a): a=np.array(a); return a[3:].reshape(3,3),a[:3]
 def main(src,view,sel,out,cols=6,w=330,zoom=1.0,mark=None):
-    D=json.load(open(src)); F=D['frames']; k=D['kind']; bones,names,par,ms,pal=pv.load(k)
+    D=json.load(open(src)); F=D['frames']; k=D['kind']; S0['s']=next((f['s'] for f in F if f.get('s')),1); bones,names,par,ms,pal=pv.load(k)
     if ':' in sel: a,b,c=(sel.split(':')+['1'])[:3]; sel=list(range(int(a or 0),min(int(b or len(F)),len(F)),int(c)))
     else: sel=[int(x) for x in sel.split(',')]
+    S0['s']=next((f['s'] for f in F if f.get('s')),1)
     idx=[]
     for key,P,c,b,wt in ms:
         wt=wt/wt.sum(1)[:,None]; idx.append([(nm,np.where(b==i,wt,0).sum(1)) for i,nm in enumerate(names)])
@@ -32,12 +34,12 @@ def main(src,view,sel,out,cols=6,w=330,zoom=1.0,mark=None):
                 polys.append(T); cols_.append(np.concatenate([PAL[ci.astype(int)],np.full((len(T),1),1. if key.startswith('Glow') else 0)],1))
         nr=sum(len(t) for t in polys); al=f.get('veil') or 0 # просвечивает: слои складываются, изнанка не видна, как в игре
         def box(a,size,col,shape=''):
-            R,t=cf(a); v=pv.box(t,size,R,col)
+            R,t=cf(a); v=pv.box(t,size,R,col,shape=='Wedge')
             for quad,_ in v: polys.append(np.array([[quad[0],quad[1],quad[2]],[quad[0],quad[2],quad[3]]])); cols_.append(np.array([[*col,0]]*2,float))
         man={'Head':(245,205,60),'LeftHand':(245,205,60),'RightHand':(200,150,20),'LeftFoot':(40,40,50),'RightFoot':(90,40,40),'Left Leg':(40,120,40),'Right Leg':(90,160,60)}
         for nm,(a,size) in f['man'].items(): box(a,size,man.get(nm,(30,90,200) if 'Torso' in nm else ((230,180,40) if 'Arm' in nm else ((60,60,80) if 'Left' in nm else (110,60,60)))))
         for a,size,col,tr,sh in f['props']: 
-            if max(size)<30: box(a,size,tuple(255*np.array(col)))
+            if max(size)<30: box(a,size,tuple(255*np.array(col)),sh)
         T=np.concatenate(polys); C=np.concatenate(cols_)
         at=f.get('at') or S0.get('at') or f['man']['Head'][0]; S0['at']=at; R0,t0=cf(at); yaw=np.arctan2(-R0[0,2]*-1,R0[2,2]); Y=np.array([[np.cos(yaw),0,np.sin(yaw)],[0,1,0],[-np.sin(yaw),0,np.cos(yaw)]])
         H=16/zoom
@@ -45,7 +47,7 @@ def main(src,view,sel,out,cols=6,w=330,zoom=1.0,mark=None):
             Rc,tc=cf(f['cam']); fov=70; asp=844/390 if view=='phone' else 16/9
         else:
             d={'side':(1,0.12,0),'left':(-1,0.12,0),'front':(0,.1,-1),'back':(0,.1,1),'top':(0,1,.01),'34':(-1,.5,-1),'43':(1,.5,1),'34b':(-1,.45,1),'feet':(-.8,.22,-1)}[view]; d=np.array(d,float); d/=np.linalg.norm(d)
-            t1=np.array([t0[0],0,t0[2]]) if view!='w' else t0
+            t1=np.array([t0[0],float(__import__('os').environ.get('FOLLOW',0))*max(0,f['man']['Head'][0][1]-9),t0[2]])
             if view=='feet': # сход: игрок в середине кадра, его ступни и снег под ними видны целиком
                 tor=f['man'].get('UpperTorso') or f['man']['Torso']; t1=(t1+np.array([tor[0][0],0,tor[0][2]]))/2-np.array([0,H*.05,0])
             mid=t1+np.array([0,H*.42,0]); z=Y@d; x=np.cross((0,1,0),z); x/=np.linalg.norm(x); y=np.cross(z,x); Rc=np.stack([x,y,z],1); fov=22; tc=mid+z*(H/2/np.tan(np.radians(fov/2))); asp=1
@@ -79,7 +81,7 @@ def main(src,view,sel,out,cols=6,w=330,zoom=1.0,mark=None):
             if z[0]<-.5: r=max(2,b[4]*fl/-z[0]*.5*min(3,b[3]**.4)); dr.ellipse([q[0][0]-r,q[0][1]-r,q[0][0]+r,q[0][1]+r],outline=tuple(int(255*x*.9) for x in b[6]))
         for n_ in (mark or '').split(','):
             if n_ and 'rig' in f: q,z=proj(np.array([f['rig'][n_][:3]])); x,y=q[0]; dr.ellipse([x-3,y-3,x+3,y+3],fill=(255,0,200)); dr.text((x+4,y-5),n_,fill=(0,0,0))
-        dr.rectangle([0,0,w,11],fill=(0,0,0)); dr.text((2,0),f"{n} {f['t']:.2f} {f['mark']} {f.get('state','')}",fill=(255,255,255),font=FONT); ims.append(im)
+        dr.rectangle([0,0,w,11],fill=(0,0,0)); dr.text((2,0),f"{n} {f['t']:.2f} {f['mark']} {f.get('state','')}"+("   КРЫЛО ВНИЗ, ТЕЛО ВВЕРХ" if str(n) in os.environ.get('DOWN','').split(',') else ''),fill=(255,255,255),font=FONT); ims.append(im)
     wd,hd=ims[0].size; S=Image.new('RGB',(wd*cols,hd*((len(ims)+cols-1)//cols)))
     for i,im in enumerate(ims): S.paste(im,(wd*(i%cols),hd*(i//cols)))
     S.save(out,quality=88); print(out,S.size)

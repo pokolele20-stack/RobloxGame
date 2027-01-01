@@ -71,6 +71,9 @@ local cam = WS.CurrentCamera
 local KIND = "storm_wolf" -- слово в имени сцены: часть имени вида (_phoenix, _shoebill) или короткое из списка
 for word, kind in { dome = "prism_ceratops", fire = "inferno_dragon", hoop = "hoop_cobra", mammoth = "frost_mammoth", hare = "frost_jerboa" } do if string.find(arg, "_" .. word) then KIND = kind end end
 for kind in require(Shared.Mounts).KIND do for _, word in string.split(kind, "_") do if string.find(arg .. "_", "_" .. word .. "_", 1, true) then KIND = kind end end end
+local SEA: { [string]: { any } } = { kraken = { "candy_kraken", 1.5, 2.2 }, nautilus = { "crystal_nautilus", 1.3, 1.2 }, narwhal = { "frost_narwhal", 1.3, 0.5 }, hippocampus = { "candy_hippocampus", 1.3, 1 }, glaucus = { "candy_glaucus", 1.2, 0 }, angler = { "toxic_angler", 1.3, 1 }, hydra = { "toxic_hydra", 1.6, 2 }, anomalocaris = { "star_anomalocaris", 1.3, 0.5 }, leviathan = { "astral_leviathan", 1.6, 1.5 } } -- вид, во сколько раз дальше камера, насколько выше целит
+local sea = nil
+for word, v in SEA do if string.find(arg, "_" .. word) then sea = v end end
 local guest = string.find(arg, "_guest") ~= nil
 if string.find(arg, "_beside") then Mount.source = function() local at = me.Character.HumanoidRootPart.Position return CFrame.new(at) * CFrame.Angles(0, 0.5, 0) * CFrame.new(-4.5, 0, -8) * CFrame.Angles(0, 2.3, 0) end end -- зверь уже стоит рядом, как во дворе
 local mail, truth, sentAt = {}, nil, 0
@@ -91,10 +94,11 @@ local function net(dt)
 	while mail[2] and mail[2][1] <= now do table.remove(mail, 1) end
 	if mail[2] and mail[1][1] <= now then r.CFrame = mail[1][2]:Lerp(mail[2][2], (now - mail[1][1]) / (mail[2][1] - mail[1][1])) end
 end
-local VIEW = { wide = { V3(-20, 9, -20), V3(0, 7, -2), 42 }, long = { V3(-30, 8, 4), V3(0, 4, 4), 42 }, feet = { V3(-24, 4, 0.5), V3(0, 2.9, 0.5), 42 }, side = { V3(19, 5, 0), V3(0, 4.3, 0), 42 }, left = { V3(-19, 5, 0), V3(0, 4.3, 0), 42 }, legs = { V3(15, 3, 0.5), V3(0, 2.7, 0.5), 34 }, near = { V3(11, 7, 1), V3(0, 6, 0.5), 45 }, front = { V3(2.5, 6, -19), V3(0, 4.6, 0), 42 }, back = { V3(3, 10, 17), V3(0, 5, 0), 45 }, top = { V3(1, 26, 9), V3(0, 3, 0), 40 }, face = { V3(-6, 7.5, -17), V3(0, 4.6, 0), 42 }, quarter = { V3(-13, 7, -13), V3(0, 4.4, 0), 42 } }
+local VIEW = { wide = { V3(-20, 9, -20), V3(0, 7, -2), 42 }, long = { V3(-30, 8, 4), V3(0, 4, 4), 42 }, feet = { V3(-24, 4, 0.5), V3(0, 2.9, 0.5), 42 }, close = { V3(14.5, 5, 0), V3(0, 4.6, 0), 42 }, open = { V3(-13, 5, -13), V3(-1, 4, 0), 42 }, side = { V3(19, 5, 0), V3(0, 4.3, 0), 42 }, left = { V3(-19, 5, 0), V3(0, 4.3, 0), 42 }, legs = { V3(15, 3, 0.5), V3(0, 2.7, 0.5), 34 }, near = { V3(11, 7, 1), V3(0, 6, 0.5), 45 }, front = { V3(2.5, 6, -19), V3(0, 4.6, 0), 42 }, back = { V3(3, 10, 17), V3(0, 5, 0), 45 }, top = { V3(1, 26, 9), V3(0, 3, 0), 40 }, face = { V3(-6, 7.5, -17), V3(0, 4.6, 0), 42 }, quarter = { V3(-13, 7, -13), V3(0, 4.4, 0), 42 } }
 local see, eye, turn, last = nil, nil, nil, nil
+local big = if sea then sea[2] elseif string.find(arg, "_mammoth") then 1.6 elseif string.find(arg, "_hare") then 1.6 elseif string.find(arg, "_hoop") then 1.5 else 1
+local rise = if sea then sea[3] else 0 -- высоким камера целит выше
 local view0 = nil -- камера игрока до правок Mount.eye
-local big = if string.find(arg, "_mammoth") then 1.6 elseif string.find(arg, "_hare") then 1.6 elseif string.find(arg, "_hoop") then 1.5 elseif string.find(arg, "_king") or string.find(arg, "_grove") then 1.25 else 1
 local function lens(dt)
 	local one = Mount.all[me]
 	if view == "film" then
@@ -117,7 +121,7 @@ local function lens(dt)
 	local p = V3(at.X, ICE, at.Z)
 	see = if see then see:Lerp(p, 1 - math.exp(-dt * 30)) else p
 	local spin = CFrame.new(see) * CFrame.Angles(0, turn, 0)
-	cam.CFrame, cam.FieldOfView = CFrame.lookAt(spin * (v[1] * (if string.find(arg, "_far") then 1.8 else big)), spin * (v[2] * (if string.find(arg, "_far") then 1.35 else big))), v[3]
+	cam.CFrame, cam.FieldOfView = CFrame.lookAt(spin * (v[1] * (if string.find(arg, "_far") then 1.8 else big)), spin * (v[2] * (if string.find(arg, "_far") then 1.35 else big) + V3(0, rise, 0))), v[3]
 end
 local function step(dt)
 	now += dt tapeClock += dt
@@ -163,6 +167,12 @@ _G.Mark = function(f)
 		local tip = b.rig.nodes[l.b[3] or l.b[2]].world * (if l.b[3] then V3(0, -l.a.Y, edge) else l.v2 - V3(0, l.a.Y, 0)) -- по настоящей кости, а не по расчёту
 		list[l.name] = { if l.tear then "off" else l.mode, 0, 0, 0, math.floor(l.roll * 100) / 100, math.floor(tip.X * 1000) / 1000, math.floor(tip.Y * 1000) / 1000, math.floor(tip.Z * 1000) / 1000 }
 	end
+	for _, l in b.armList or {} do -- щупальца: сустав, которым стоит на снегу
+		if l.kind ~= "B" then
+			local tip = b.rig.nodes[l.i[3]].world.Position - V3(0, 0.95 * b.s, 0)
+			list[l.name] = { if l.mode == "step" then "step" elseif l.mode == "on" and not l.lost then "on" else "free", 0, 0, 0, 0, math.floor(tip.X * 1000) / 1000, math.floor(tip.Y * 1000) / 1000, math.floor(tip.Z * 1000) / 1000 }
+		end
+	end
 	local seat = one.at * require(Client.mounts.Kit).seat(b)
 	local g1, g2 = one.at * require(Client.mounts.Kit).grip(b, -1), one.at * require(Client.mounts.Kit).grip(b, 1)
 	local hands = one.hands or { 0, 0 }
@@ -197,7 +207,7 @@ elseif what == "idle" then sit(false) for i = 1, 14 do run(1, true) local one = 
 elseif what == "ride" then
 	sit(false)
 	run(6.4, true, function(t) stick = if t < 0.2 then Vector3.zero elseif t < 1.7 then V3(0, 0, -0.17) elseif t < 3 then V3(0, 0, -0.36) elseif t < 5 then V3(0, 0, -1) else Vector3.zero end)
-elseif what == "run" then sit(false) stick = V3(0, 0, -1) run(1.5, false) run(1.2, true)
+elseif what == "run" then sit(false) stick = V3(0, 0, -1) run(1.5, false) run(1.95, true)
 elseif what == "walk" then sit(false) stick = V3(0, 0, -0.17) run(1.5, false) run(1.6, true)
 elseif what == "trot" then sit(false) stick = V3(0, 0, -0.36) run(1.5, false) run(1.2, true)
 elseif what == "turn" then
