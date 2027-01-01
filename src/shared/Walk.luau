@@ -2056,6 +2056,7 @@ local function decide(S: State, a: Pet): boolean
 		d = if d > 0 then d - TAU else d + TAU
 		return if d >= lo and d <= hi then d else nil
 	end
+	local patience = 4 -- сколько секунд ждёт, пока сосед освободит дорогу
 	local tries, goals, crowd = 0, {} :: { Goal }, 0 -- crowd: сколько дорог закрыли соседи, а не вещи
 	local function go(g: Goal, soon: boolean?, around: boolean?): boolean -- around: первый поворот длинным путём, хвостом во двор
 		Walk.rest()
@@ -2123,7 +2124,7 @@ local function decide(S: State, a: Pet): boolean
 			end
 			local late = 0
 			while legs and meets(S, a, legs) do -- дорогу занял сосед: к вещи пропустит его и пойдёт, просто гулять пойдёт в другое место
-				if late > 4 or not g.yaw then
+				if late > patience or not g.yaw then
 					crowd += 1
 					return false
 				end
@@ -2186,11 +2187,17 @@ local function decide(S: State, a: Pet): boolean
 					end
 				end
 			end
-			for _, g in goals do
-				if tries < 20 + 16 * side and go(g, true) then
-					doing(S, a, "wait", host.long, host.x, host.z)
-					a.facing = host.yaw
-					return true
+			for wait = 0, 1 do -- сначала место, куда можно бежать сразу
+				tries, patience = 0, if wait == 0 then 1 else 4
+				for _, g in goals do
+					if tries < 20 and go(g, true) then
+						doing(S, a, "wait", host.long, host.x, host.z)
+						a.facing = host.yaw
+						return true
+					end
+				end
+				if crowd == 0 then
+					break
 				end
 			end
 		end
@@ -2993,6 +3000,30 @@ function Walk.beckon(S: State, role: string, x: number, z: number, yaw: number, 
 		went = decide(S, a)
 		a.fail = if went then a.fail else 0
 	end
+	local hopped = false
+	if not went and not front then -- зажат у вещи, повернуться негде: выпрыгивает на свободное место и бежит оттуда
+		local px, pz, pw = last(a)
+		local least = 2.5
+		for _ = 1, 10 do
+			local k, face, d = nest(S, a, px, pz, least, pw, a.next)
+			if not k then
+				break
+			end
+			local nx, nz = spot(k)
+			local leap = leapTo(S, a, px, pz, pw, nx, nz, 16, face, {})
+			local out = if leap then build(S, a, { leap }, a.next) else nil
+			if out and not meets(S, a, out, true) then
+				commit(a, out, nx, nz, a.next)
+				hopped, S.t = true, a.next
+				went = decide(S, a)
+				if not went then
+					doing(S, a, "look", 1.5, x, z)
+				end
+				break
+			end
+			least = d + 0.5
+		end
+	end
 	for i = legs + 1, #a.legs do
 		a.legs[i].since = at
 	end
@@ -3000,7 +3031,7 @@ function Walk.beckon(S: State, role: string, x: number, z: number, yaw: number, 
 		a.acts[i].since = at
 	end
 	a.loose = nil
-	if not went then
+	if not went and not hopped then
 		a.next = next
 		if undo then
 			undo()
