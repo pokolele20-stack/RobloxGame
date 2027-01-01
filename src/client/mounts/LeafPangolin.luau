@@ -15,7 +15,7 @@ local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
 local Beast: any = {
-	height = 7, loft = 0.16, run = 30, nose = 2.6, zoom = 21, bounce = 13, start = 0.05, wide = 1.7, print = 0.55, room = 9, spring = 1.1, soak = 0.6, touch = 0.05, close = 0.82, bye = true, fidget = true, bow = 0.45, stoop = 0.1, off = 9, upright = true, near = 0.8,
+	height = 7, toe = 0.25, peel = 0.3, loft = 0.16, run = 30, nose = 2.6, zoom = 21, bounce = 13, start = 0.05, wide = 1.7, print = 0.55, room = 9, spring = 1.1, soak = 0.6, touch = 0.05, close = 0.82, bye = true, fidget = true, bow = 0.45, stoop = 0.1, off = 9, upright = true, near = 0.8,
 	hinge = V3(0, 1.8, 0.41), on = "Body", seat = V3(0, 2.72, 0.68), hang = V3(1.75, -1.75, -0.55), grip = { V3(0.5, 2.95, -0.05), V3(0.48, 2.9, 0.1) },
 	pad = { { -0.3, 2.93, 0, 1 }, { 0, 3.03, 0, 1 }, { 0.3, 2.93, 0, 1 }, { -0.3, 2.68, 0.3, 0 }, { 0, 2.83, 0.3, 0 }, { 0.3, 2.68, 0.3, 0 }, { -0.3, 2.65, 0.6, 0 }, { 0, 2.75, 0.6, 0 }, { 0.3, 2.65, 0.6, 0 }, { -0.3, 2.48, 0.9, 0 }, { 0, 2.68, 0.9, 0 }, { 0.3, 2.48, 0.9, 0 }, { -0.3, 2.01, 1.2, 0 }, { 0, 2.2, 1.2, 0 }, { 0.3, 2.01, 1.2, 0 } },
 	legs = { LegBL = { tip = 1.48, heel = 0.14 }, LegBR = { tip = 1.48, heel = 0.14 } },
@@ -148,6 +148,8 @@ function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	local split = 0.22 * hill(u, 0.15, 0.4, 0.55, 0.85)
 	dangle(o, "BL", low - split, back - split, roll)
 	dangle(o, "BR", low + 0.5 * split, back + 1.2 * split, roll + split - 0.1 * ease((u - 0.7) / 0.3))
+	o.fBL = keys({ { 0.08, 6 }, { 0.2, 1 } }, u) -- поза набирается плавно, а стопа отпускает снег сразу
+	o.fBR = o.fBL
 	paws(o, 0.5 * hill(u, 0, 0.3, 0.7, 1), 0.6 * sin(u * 9))
 	local open = hill(u, 0.25, 0.55, 0.9, 1.15)
 	tail(o, V3(0.05 - 0.5 * open, 0, 0), V3(0.25 - 0.25 * open, 0, 0), V3(1.6 - 0.75 * open, 0, 0))
