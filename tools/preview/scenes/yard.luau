@@ -81,11 +81,16 @@ if mill then
 end
 local function thick() local r, list = Random.new(seed), {} for _ = 1, 400 do if #list < 40 then local t = { id = Decor.order[r:NextInteger(1, #Decor.order)], cx = r:NextInteger(0, 17), cz = r:NextInteger(0, 27), r = r:NextInteger(0, 3) } if Decor.free(list, t) then table.insert(list, t) end end end return Decor.pack(list) end
 me.attrs.Decor = if field == 0 then "" elseif field == 4 then thick() else Decor.pack(Decor.START[field])
+local hero = me -- _next: всё то же у соседа на участке 2, мы смотрим
+if mill and string.find(arg, "_next") then
+	hero = person("Mia", { Plot = 2, Team = "", Home = me.attrs.Home, Decor = me.attrs.Decor, Tread = 7, Rebirths = REB, Best = BEST })
+	table.insert(env.players, hero)
+end
 World.init() Hud.init() Windows.init() Camp.build() Things.init() Yard.init()
 World.zone(1)
 char:Destroy()
 real.Name = "Me" real.Parent = WS me.Character = real
-local base = Plots.yard(1)
+local base = Plots.yard(if hero == me then 1 else 2)
 real:PivotTo(base * CFrame.new(if view == "chase" then -12 else 3, 3.4, 6) * CFrame.Angles(0, math.pi, 0))
 real.HumanoidRootPart.Anchored = true
 local cam = WS.CurrentCamera
@@ -116,7 +121,7 @@ local function lens()
 		return
 	end
 	if mill and _G.Shot then
-		local pet = Yard.all[me].run or Yard.all[me].by[_G.Lead]
+		local pet = Yard.all[hero].run or Yard.all[hero].by[_G.Lead]
 		cam.CameraType = Enum.CameraType.Scriptable
 		if string.find(arg, "_side") and pet and pet.c > -1e8 then
 			local p, h = base:PointToObjectSpace(pet.at.Position), math.max(pet.rig.height, pet.rig.size.Z * 0.9)
@@ -174,7 +179,7 @@ end
 for _ = 1, 36 do step(1 / 30) end -- достроился
 ready = true
 _G.Mark = function(f)
-	local y = Yard.all[me]
+	local y = Yard.all[hero]
 	f.p = { t = now, pets = {} }
 	for _, pet in y.pets do
 		local k = {} for _, n in pet.rig.nodes do local w = { n.world:GetComponents() } for i = 1, 12 do w[i] = math.floor(w[i] * 1e4 + 0.5) / 1e4 end k[n.name] = w end
@@ -189,26 +194,26 @@ end
 local STEP = 1 / hz
 if mill then
 	local Mill = mod("YardMill")
-	local unit = Mill.get(me)
-	local s = string.match(me.attrs.Home, "^([%w_]+)")
+	local unit = Mill.get(hero)
+	local s = string.match(hero.attrs.Home, "^([%w_]+)")
 	_G.Shot, _G.Fov = Mill.shot(unit, s, require(Shared.PetData).bulk(s, tonumber(string.match(arg, "_m(%d+)")) or 10), env.view)
 	print("дорожка", s, unit.deck.k, unit.deck.x, unit.deck.z)
 	local function film(sec) for _ = 1, sec * hz do step(STEP) snap() end end
-	local function say(what) local pet = Yard.all[me].run print(what, now - 1000, if pet then string.format("до полотна %.2f", pet.jog.on - pet.c - pet.jog.cut) else "никого") end
+	local function say(what) local pet = Yard.all[hero].run print(what, now - 1000, if pet then string.format("до полотна %.2f", pet.jog.on - pet.c - pet.jog.cut) else "никого") end
 	real:PivotTo(CFrame.lookAt(Mill.coach(unit), unit.at.Position * V3(1, 0, 1) + V3(0, Mill.coach(unit).Y, 0)))
 	if one == "off" then
 		Yard.trained("u1")
-		me.attrs.Jog = _G.Lead
+		hero.attrs.Jog = _G.Lead
 		for _ = 1, 6 do step(1 / 30) end
 		film(0.5)
-		me.attrs.Jog = nil say("отпущен")
+		hero.attrs.Jog = nil say("отпущен")
 		film(tonumber(string.match(arg, "_l(%d+)")) or 6)
 	else
 		if one == "call" then Yard.train("u1") end
-		me.attrs.Jog = _G.Lead
+		hero.attrs.Jog = _G.Lead
 		step(STEP) say("зовут")
 		for _ = 1, 20 * hz do -- сам он идёт пешком: съёмка с подхода к дорожке
-			local pet = Yard.all[me].run
+			local pet = Yard.all[hero].run
 			if one == "call" or pet and pet.jog.on - pet.c - pet.jog.cut < 2.6 then break end
 			step(STEP)
 		end
