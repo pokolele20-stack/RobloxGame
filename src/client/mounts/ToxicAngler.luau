@@ -37,7 +37,7 @@ local P = Angler.poses
 ---------------------------------------------------------------------------
 -- q1 q2 q3: хвост вправо (таз, стебель, плавник), u1 u2: хвост вниз. r1 r2: удочка назад (корень, верх), ry: фонарь влево. fs fd ft: грудные плавники назад, вниз, ребром; fl fr: добавка вниз каждому. gape: пасть открыта челюстью.
 local DEFAULT: { [string]: number } = { q1 = 0, q2 = 0, q3 = 0, u1 = 0, u2 = 0, r1 = 0.15, r2 = 0, ry = 0, fs = 0, fd = 0, ft = 0, fl = 0, fr = 0, gape = 0 }
-local SWAY = 0.42 -- на столько удочка отклонена вбок в езде, рад
+local SWAY, AHEAD = 0.42, 0.34 -- на столько удочка отклонена в езде вбок и вперёд, рад: между лицом седока и фонарём просвет
 function Angler.finish(o: any, b: any, dt: number)
 	for k, v in DEFAULT do
 		o[k] = o[k] or v
@@ -56,7 +56,7 @@ function Angler.finish(o: any, b: any, dt: number)
 	b.rod = rod
 	local push = clamp((b.info.accel :: number) * 0.004, -0.25, 0.25) - clamp(b.bobV * 0.012, -0.3, 0.3)
 	-- В езде удочка отведена вбок: голова седока и середина дороги открыты. Сторона меняется только в крутом повороте, наружу от него.
-	local part = b.part or { side = 1, x = 0, v = 0 }
+	local part = b.part or { side = 1, x = 0, v = 0, on = 0 }
 	b.part = part
 	if abs(b.turn) > 1.2 and b.turn * part.side < 0 then
 		part.side = -part.side
@@ -64,8 +64,11 @@ function Angler.finish(o: any, b: any, dt: number)
 	local want = if b.state == "offer" or b.state == "trick" or not b.base then 0 else part.side
 	part.v += ((want - part.x) * 30 - part.v * 10.5) * dt
 	part.x += part.v * dt
-	Sea.bend(b, rod[1], V3(o.r1 + 0.6 * push, 0.35 * o.ry - 0.3 * wag - 0.3 * part.x, -SWAY * part.x), dt)
-	Sea.bend(b, rod[2], V3(o.r2 + push, 0.65 * o.ry - 0.5 * wag - 0.35 * part.x, -0.5 * wag), dt)
+	part.on += ((if want == 0 then 0 else 1) - part.on) * (1 - exp(-dt * 7))
+	push = push * (1 - 0.85 * part.on)
+	local lean = (AHEAD + 0.34 * clamp(1.6 - b.s, 0, 0.4)) * part.on -- малышу седок велик: фонарь ещё дальше
+	Sea.bend(b, rod[1], V3(o.r1 + 0.6 * push - lean, 0.35 * o.ry - 0.15 * wag - 0.18 * part.x, -SWAY * part.x), dt)
+	Sea.bend(b, rod[2], V3(o.r2 + push, 0.65 * o.ry - 0.2 * wag - 0.2 * part.x, -0.5 * wag), dt)
 	local bank = clamp(b.spin[2] * 0.12, -0.42, 0.42)
 	for _, side in { -1, 1 } do
 		local x = if side < 0 then "L" else "R"
@@ -556,6 +559,7 @@ function P.trick(o: any, _: number, i: Kit.Info)
 	o.r1 = 0.34 + 0.81 * take - 0.42 * out + 0.64 * whip + 0.07 * out * sin((t - UP) * 5) - 0.35 * open * out
 	o.r2 = -0.85 * take + 0.5 * out + 0.06 * out * sin((t - UP) * 5 - 0.8) + 0.1 * whip
 	o.ry = 0.12 * out * sin((t - UP) * 3.2) - 1.1 * hill(t, FREE - 0.06, FREE + 0.16, BACK - 0.14, BACK + 0.4) -- отпустил, фонарь отскочил вбок
+	o.ry += 0.6 * hill(t, 0.1, 0.36, 0.82, 1.3) -- берётся сбоку: лицо не за фонарём
 	o.gape = 0.02 + 0.48 * open - 0.12 * lunge + 0.12 * give + 0.1 * munch * sin(t * 15)
 	o.nose = 0.04 + 0.1 * out + 0.3 * open - 0.12 * lunge + 0.1 * hill(t, FREE, FREE + 0.15, BACK - 0.1, BACK)
 	o.pitch = 0.02 - 0.05 * open + 0.16 * lunge + 0.12 * whip - 0.03 * give
