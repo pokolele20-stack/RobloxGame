@@ -548,9 +548,13 @@ function Horse.slide(one: any, t: number): (Stance.Spec, any)
 	else
 		local u = clamp((t - OFF) / (LAND - OFF), 0, 1)
 		hip = P0:Lerp(V3(-5.1, -0.15, 1.7), u) + V3(0, 4 * 0.8 * u * (1 - u), 0)
+		if not one.doll.d.knees then -- у R6 нога палкой: скорость гасит заранее, коленом не сможет
+			local u2, u3 = u * u, u * u * u
+			hip = V3(hip.X, P0.Y * (2 * u3 - 3 * u2 + 1) + (3.05 - P0.Y) * (u3 - 2 * u2 + u) - 1.6 * (u3 - u2), hip.Z)
+		end
 		if t > LAND then
 			local v = ease((t - LAND) / 0.34)
-			hip = V3(-5.1, -0.15, 1.7):Lerp(V3(GO.X, 0, GO.Z), v) - V3(0, 23 * k * (t - LAND) * exp(-11 * (t - LAND)) * (1 - ease((t - LAND - 0.2) / 0.2)), 0) -- ноги гасят скорость падения
+			hip = V3(-5.1, -0.15, 1.7):Lerp(V3(GO.X, 0, GO.Z), v) - V3(0, (if one.doll.d.knees then 23 else 0) * k * (t - LAND) * exp(-11 * (t - LAND)) * (1 - ease((t - LAND - 0.2) / 0.2)), 0) -- ноги гасят скорость падения
 		end
 	end
 	local turn = keys({ { 0, 0 }, { 0.16, 0 }, { OFF, 0.25 }, { LAND, 0.75 }, { 0.95, TURN } }, t)
