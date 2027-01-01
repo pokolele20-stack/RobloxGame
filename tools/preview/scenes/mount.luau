@@ -57,6 +57,7 @@ if what == "tour" then AT = V3(0, 0, -34) end
 r.CFrame = CFrame.new(AT.X, ICE + high, AT.Z) * CFrame.Angles(0, if what == "tour" then math.pi else 0, 0)
 -- Физики нет: ходит и прыгает сцена.
 local hop, vy = 0, 0
+local aloft = false
 local gait, pace = if real:FindFirstChild("LeftFoot") then Walk.measure(real) else nil, Vector3.zero
 Mount.move = function(one, vx, vz, yaw)
 	local p = one.root.Position
@@ -136,7 +137,10 @@ local function step(dt)
 	local on = Mount.all[me]
 	if gait and (not on or on.phase == "come") then -- пока не в седле, ноги ведёт походка, как в игре
 		if not on then pace = Vector3.zero end
+		if aloft then gait.g, aloft = Gait.new(gait.body, gait.g.clock), false end -- после седла походка с чистого листа, как в Walk: иначе стопа тянется к следу до посадки
 		for _ = 1, 2 do Walk.put(gait.parts, Gait.step(gait.g, dt / 2, r.CFrame + pace * dt, pace, ICE, nil), 1) end
+	elseif on then
+		aloft = true
 	end
 	Mount.pose(dt)
 	World.update(dt)
