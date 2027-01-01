@@ -481,11 +481,11 @@ function P.trick(o: any, _: number, i: Kit.Info)
 	o.jaw = 0.06 + 0.3 * hill(t, HIT, HIT + 0.1, 1.95, 2.1) + 0.25 * proud
 	o.swell = 0.25 * gulp
 end
-local ICE, DEEP, PALE = Color3.fromHex("DDF2FC"), Color3.fromHex("5FB2E2"), Color3.new(1, 1, 1)
-local function lump(one: any, tools: any, at: CFrame, r: number) -- снежный ком: большой шар и налипшее
-	tools.prop(one, "ball", V3(2, 2, 2) * r, at, ICE)
+local DEEP = Color3.fromHex("5FB2E2")
+local function lump(one: any, tools: any, at: CFrame, r: number) -- снежный ком: большой гранёный и налипшее
+	tools.lump(one, "ball", V3(2, 2, 2) * r, at)
 	for n, q in { { 0.72, 0.35, 0.3, 0.62 }, { -0.6, 0.55, -0.2, 0.58 }, { 0.1, -0.66, 0.5, 0.66 }, { -0.35, -0.3, -0.75, 0.6 }, { 0.35, 0.5, -0.65, 0.5 } } do
-		tools.prop(one, "bit" .. n, V3(2, 2, 2) * r * q[4], at * CF(V3(q[1], q[2], q[3]) * r), if n % 2 == 0 then DEEP else PALE)
+		tools.lump(one, "bit" .. n, V3(2, 2, 2) * r * q[4], at * CF(V3(q[1], q[2], q[3]) * r) * A(n * 1.3, n * 2.1, 0), if n % 2 == 0 then DEEP else nil)
 	end
 end
 function Narwhal.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number, tools: any)

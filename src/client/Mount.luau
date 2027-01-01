@@ -152,7 +152,7 @@ local function beast(m: Marks.Mark): Kit.Body
 			(look.footfall :: any)(body, name, at, power, TOOLS)
 		end
 		if look.print ~= 0 then
-			Land.foot(CF(at) * A(0, yaw, 0) * CF(0, 0, -0.5), "mount", look.height * (look.print or 1))
+			Land.foot(CF(at) * A(0, yaw, 0) * CF(0, 0, -0.5), look.track or "paw", look.height * (look.print or 1))
 		end
 		if fast > 0.45 and (string.sub(name, 4, 4) == "B" or power > 0.65) then
 			puff(at + V3(0, 0.2, 0), 0.25 + 0.5 * fast * power)
@@ -292,15 +292,29 @@ local function prop(one: One, key: string, size: Vector3, at: CFrame, color: Col
 	p.Size, p.CFrame = size, at
 	return p
 end
+-- Гранёный ком, как снежок двора. color: другой цвет вместо снега.
+local function lump(one: One, key: string, size: Vector3, at: CFrame, color: Color3?): BasePart
+	local p = one.props[key]
+	if not p then
+		p = Rig.static("snowball", 1, at, nil, Rig.root):FindFirstChildWhichIsA("BasePart", true) :: BasePart
+		if color then
+			(p :: any).TextureID = ""
+			p.Color = color
+		end
+		one.props[key] = p
+	end
+	p.Size, p.CFrame = size, at
+	return p
+end
 local function strip(one: One, key: string?)
 	for k, p in one.props do
 		if not key or k == key then
-			p:Destroy()
+			(if p.Parent and p.Parent.Name == "snowball" then p.Parent else p):Destroy()
 			one.props[k] = nil
 		end
 	end
 end
-TOOLS.prop, TOOLS.bare = prop, strip
+TOOLS.prop, TOOLS.lump, TOOLS.bare = prop, lump, strip
 
 -- Всё сразу: заезд уже начинается, персонаж погиб или ушёл далеко.
 local function part(one: One, keep: boolean?)

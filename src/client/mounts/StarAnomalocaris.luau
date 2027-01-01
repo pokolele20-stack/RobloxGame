@@ -296,6 +296,7 @@ function Shrimp.sit(one: any, _: any, _: number): Stance.Spec
 	b.body, b.own.spin = level(b), 0 -- садится на ровную спину; петлю поза проходит потом вместе с телом (stunt)
 	local s = Saddle.sit(one)
 	b.body, b.own.spin = body, spin
+	s.back, s.lean = V3(s.back.X, s.back.Y, s.back.Z * 0.35), V3(s.lean.X, s.lean.Y, s.lean.Z * 0.5) -- в повороте голова остаётся между шипами
 	return s
 end
 
@@ -358,7 +359,7 @@ end
 
 local SE, SD, SC, SB, OFF1, SAT = 0.26, 0.44, 0.61, 0.79, 0.95, 1.3 -- ступил на E, D, C, B; оттолкнулся; сел
 local TREAD = { E = 1.95, D = 1.9, C = 1.75, B = 1.3 } -- где на лопасти стоит нога, от сустава
-local STEPS = { { "E", SE, SD + 0.02 }, { "D", SD, SC + 0.02 }, { "C", SC, SB + 0.02 }, { "B", SB, OFF1 } }
+local STEPS: { { any } } = { { "E", SE, SD + 0.02 }, { "D", SD, SC + 0.02 }, { "C", SC, SB + 0.02 }, { "B", SB, OFF1 } }
 local function tread(b: any, side: number, name: string): Vector3 -- место ступни на лопасти сейчас, в осях левой стороны
 	local key = "Fin" .. name .. (if side < 0 then "L" else "R")
 	local n = table.find(ROWS, name) :: number

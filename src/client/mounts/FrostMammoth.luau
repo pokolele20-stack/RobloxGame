@@ -274,7 +274,7 @@ local HIGH: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex(
 local BITS: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("BBD6F0"), size = 1, life = 1.6, speed = 33, spread = 18, gravity = 48 }
 local FALL: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("D5E8F8"), size = 1.1, life = 0.45, speed = 12, spread = 26, gravity = 40 }
 local SPLASH: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("DDF1FF"), size = 2.2, life = 0.6, speed = 8, smoke = true, spread = 80, gravity = 14 }
-local WHITE, SKIN = Color3.fromHex("F6FBFF"), Color3.fromHex("3A4C7A") -- цвет хобота
+local SKIN = Color3.fromHex("3A4C7A") -- цвет хобота
 -- Середина хобота от кончика к голове: { кость, место в мерках модели, толщина }.
 local LINE = { { "Trunk4", V3(0, 3.2, -9.2), 0.8 }, { "Trunk4", V3(0, 2.05, -8.4), 0.95 }, { "Trunk3", V3(0, 1.95, -7.2), 1.2 }, { "Trunk2", V3(0, 3.9, -6.7), 1.5 }, { "Trunk1", V3(0, 6, -6.4), 1.85 }, { "Trunk1", V3(0, 7.4, -5.6), 1.9 } } :: { any }
 local OFF: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("D5E8F8"), size = 0.45, life = 0.7, speed = 13, spread = 90, gravity = 40 }
@@ -307,9 +307,9 @@ function Beast.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number,
 				return Kit.bone(b, l[1]) * ((l[2] - b.homes[l[1]] / b.s) * b.s)
 			end
 			local at = spot(j):Lerp(spot(j + 1), a - (j - 1))
-			local size = (LINE[j][3] + (LINE[j + 1][3] - LINE[j][3]) * (a - (j - 1))) * b.s * (1 + 0.16 * hill(w, 0, 0.12, 0.8, 1))
+			local size = (LINE[j][3] + (LINE[j + 1][3] - LINE[j][3]) * (a - (j - 1))) * b.s * (1 + 0.08 * hill(w, 0, 0.12, 0.8, 1))
 			local along = CF(at) * CFrame.fromMatrix(Vector3.zero, Vector3.xAxis, (spot(j + 1) - spot(j)).Unit) -- вытянуто вдоль хобота
-			tools.prop(one, key, V3(size, size * 1.9, size), base * along, (b.rig.tint[1] or { Color = SKIN }).Color)
+			tools.lump(one, key, V3(size, size * 1.9, size), base * along, (b.rig.tint[1] or { Color = SKIN }).Color)
 		else
 			tools.bare(one, key)
 		end
@@ -389,7 +389,7 @@ function Beast.wear(one: any, u: number, tools: any)
 	local function lump(key: string, from: number, off: number, size: Vector3, at: CFrame)
 		local w = ease((t - from) / 0.45) * (1 - ease((t - off) / 0.16))
 		if w > 0.02 then
-			tools.prop(one, key, size * (0.3 + 0.7 * w), at * CF(0, -0.4 * (1 - w) * size.Y, 0), WHITE)
+			tools.lump(one, key, size * (0.3 + 0.7 * w), at * CF(0, -0.4 * (1 - w) * size.Y, 0))
 		else
 			tools.bare(one, key)
 		end
@@ -415,7 +415,7 @@ function Beast.wear(one: any, u: number, tools: any)
 			local to = b.body * (V3((0.6 + 3.4 * r) * sin(a), 10.6 - 1.6 * r, 1.2 + (0.4 + 2.4 * r) * cos(a)) * b.s)
 			local at = mouth:Lerp(to, w) + V3(0, (4.5 + 5 * r) * 4 * w * (1 - w), 0)
 			local size = (0.75 + 0.75 * r) * math.min(1, 0.4 + 3 * w)
-			tools.prop(one, key, V3(size, size, size), base * CF(at) * A(a + w * 7, a, 0), WHITE)
+			tools.lump(one, key, V3(size, size, size), base * CF(at) * A(a + w * 7, a, 0))
 		else
 			tools.bare(one, key)
 		end

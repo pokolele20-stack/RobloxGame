@@ -94,3 +94,12 @@ def print_claw(m):
     [m.beam((0, 0, .02), (math.sin(a) * l, -math.cos(a) * l, .02), .16, .05, 'Snow3', bevel=0) for a, l in ((0, 1.0), (.65, .9), (-.65, .9), (math.pi, .5))]
 
 K.done()
+
+# След копыта отдельным маленьким набором: краски двора те же, а сам двор пересобирать ради него не надо.
+T = Kit('track', K.colors); T.look = K.id
+@T.prop
+def print_hoof(m):
+    """След копыта: две половины носком вперёд, между ними щель. Плоский, как лапа."""
+    H = ((.07, -.1), (.16, -.72), (.3, -.7), (.48, -.3), (.55, .12), (.46, .48), (.26, .6), (.1, .42))
+    n = len(H); m.faces([(x, y, z) for z in (0, .05) for x, y in H], [tuple(range(n)), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], 'Snow3', mirror=True)
+T.done()
