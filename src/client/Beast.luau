@@ -562,14 +562,24 @@ local function earth(x: number, y: number): number
 	return (if min(p, q) < 29.2 and max(p, q) > 29.2 then 1.4 else max(verge(p), verge(q))) + SUNK
 end
 
+local HUSH = 16 -- радиан в секунду
 -- Рука, которой хранитель берёт: кисть приходит в точку мира, пальцы сжимаются. Кто бежит на кулаках, отрывает её от дороги.
-local function grab(clasp: any, l: any, at: CFrame, shift: CFrame)
+local function grab(clasp: any, l: any, at: CFrame, shift: CFrame, hush: { [string]: boolean? })
 	local pose = POSE
 	local want = (at * shift):ToObjectSpace(clasp.at)
-	local r1, r2, shank = Hunt.solve(nil, l, world(l.parent), if l.parent then NODES[l.parent].home else ZERO, want.Position, clasp.free, clasp.firm)
-	local r3 = Hunt.ankle(shank, want.Rotation)
+	-- calm: хват помнит прошлый кадр, поэтому локоть и кисть не перекидываются через сустав и не щёлкают.
+	local held = if clasp.calm then l.held else nil
+	if clasp.calm and (not held or clasp.k < 0.05) then -- рука только берётся: путь выбирается заново
+		held = {}
+	end
+	l.held = held
+	local r1, r2, shank = Hunt.solve(nil, l, world(l.parent), if l.parent then NODES[l.parent].home else ZERO, want.Position, clasp.free, clasp.firm, held)
+	local r3 = Hunt.ankle(shank, want.Rotation, held)
 	for i, r in { r1, r2, r3 } do
-		pose[l.bones[i]] = Hunt.blend(pose[l.bones[i]] or ZERO, r, clasp.k)
+		pose[l.bones[i]] = Hunt.blend(pose[l.bones[i]] or ZERO, r, clasp.k, held, i)
+		if held then
+			hush[l.bones[i]] = true
+		end
 	end
 	local s = string.sub(l.name, 4, 4)
 	for name, r in Hunt.GRIP do
@@ -1510,7 +1520,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		pose[s.name] = s.x
 	end
 	if hunt then
-		Hunt.after(hunt, pose, kind, a, body, chest, twist, rig.nodes)
+		Hunt.after(hunt, dt, pose, kind, a, body, chest, twist, rig.nodes)
 		if a.fall and tau and tau > 0 and tau < 1 then
 			-- Летит грудью вперёд: крылья разворачиваются к добыче парашютом, а не уходят за спину.
 			local k = ease(tau / 0.22) * (1 - ease((tau - 0.75) / 0.25))
@@ -1706,6 +1716,11 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			bow[i] = pose[x.name] or ZERO
 		end
 	end
+	local hush: { [string]: boolean? } = a.hush or {} -- суставы хвата: быстрее HUSH не проворачиваются, пока рука не отпустит и не догонит бег
+	a.hush = hush
+	for name in hush do
+		hush[name] = false
+	end
 	for pass = 1, 3 do
 		cast.mark += 1
 		local dip, back = 0, 0
@@ -1747,9 +1762,12 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				continue
 			end
 			local clasp = if hunt and a.clasp then a.clasp[if l.arm then l.side else l.name] else nil -- у руки ключ сторона, у лапы её имя: ею в сцене бьют
+			if not clasp then
+				(l :: any).held = nil
+			end
 			if l.arm and gaitName ~= "ape" or a.shape then
 				if clasp then
-					grab(clasp, l, at, shift)
+					grab(clasp, l, at, shift, hush)
 				end
 				continue
 			end
@@ -1872,7 +1890,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 					tilt = turn:Inverse() * shift.Rotation * shank * CFrame.fromEulerAnglesYXZ(got.X, got.Y, got.Z)
 				end
 				if clasp then
-					grab(clasp, l, at, shift)
+					grab(clasp, l, at, shift, hush)
 				end
 				if a.limbs then -- лапы в воздухе ведёт сцена: a.extra поворачивает их поверх стойки (SwapGuard)
 					for _, name in l.bones do
@@ -2448,6 +2466,17 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				local _, angle = (was:Inverse() * want):ToAxisAngle()
 				node.slew = if angle > a.slew * dt then was:Lerp(want, a.slew * dt / angle) else want
 				node.rot = node.slew
+			elseif hush[node.name] ~= nil then
+				local want = CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z)
+				local _, angle = (node.rot:Inverse() * want):ToAxisAngle()
+				if angle > HUSH * dt then
+					node.rot = node.rot:Lerp(want, HUSH * dt / angle)
+				else
+					Rig.bend(node, r)
+					if not hush[node.name] then
+						hush[node.name] = nil
+					end
+				end
 			elseif trails and trails[node] then -- в сцене хвост и тяжёлые крылья отстают, но не щёлкают
 				local most = trails[node] * dt -- у крыла три сустава подряд: кончик идёт втрое быстрее
 				local was, put = rawget(node, "trail"), rawget(node, "trailPut")

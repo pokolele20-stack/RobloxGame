@@ -76,6 +76,7 @@ function Mounts.on(player: Player, uid: string)
 			Paths.out(player, "ride", uid)
 		end
 	end)
+	P.did(player, "ride")
 end
 function Mounts.tick()
 	for player, r in table.clone(rides) do

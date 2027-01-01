@@ -17,7 +17,9 @@ local LuckyEgg = require(script.Parent.LuckyEgg)
 local Make = require(script.Parent.Make)
 local Party = require(script.Parent.Party)
 local Land = require(script.Parent.CampLand)
+local Cargo = require(script.Parent.Cargo)
 local Guide = require(script.Parent.Guide)
+local Novice = require(script.Parent.Novice)
 local Path = require(script.Parent.Path)
 local Yard = require(script.Parent.Yard)
 local Turn = require(script.Parent.Turn)
@@ -45,7 +47,7 @@ local folder = Instance.new("Folder")
 folder.Name = "Camp"
 
 type Runner = { mill: Rig.Rig, base: CFrame, block: Part, row: number, faint: number, wide: number, owed: number, prompt: ProximityPrompt?, click: ClickDetector? } -- дорожка питомца этого места в упряжке. Стоит пустая: сам он живёт во дворе
-type Nest = { rig: Rig.Rig, at: CFrame, ready: number, label: TextLabel, left: number?, prompt: ProximityPrompt?, click: ClickDetector? }
+type Nest = { rig: Rig.Rig, at: CFrame, ready: number, label: TextLabel, sign: BillboardGui, left: number?, prompt: ProximityPrompt?, click: ClickDetector? }
 type Plot = { -- base: середина настила
 	key: string, team: string, built: number, members: { Party.Member }, folder: Folder, pets: { Runner },
 	eggs: string, nests: { Nest }, party: any, raced: number, number: number, base: CFrame,
@@ -651,11 +653,11 @@ local function fillNests(player: Player, plot: Plot)
 		local row = list[i]
 		if row and Eggs.eggs[row.egg] then
 			post(2.2, 9, at, f) -- яйцо: в гнездо не запрыгнуть
-			local _, label = billboard(Make.anchor(at * CFrame.new(0, 9.4, 0), f), UDim2.fromScale(7.4, 2.2), Vector3.zero)
+			local sign, label = billboard(Make.anchor(at * CFrame.new(0, 9.4, 0), f), UDim2.fromScale(7.4, 2.2), Vector3.zero)
 			if player == Env.player then
 				Hatch.warm(row.egg)
 			end
-			local nest: Nest = { rig = Rig.new(row.egg), at = at * CFrame.new(0, 1.2, 0), ready = row.at, label = label }
+			local nest: Nest = { rig = Rig.new(row.egg), at = at * CFrame.new(0, 1.2, 0), ready = row.at, label = label, sign = sign }
 			if player == Env.player then
 				local touch = Make.anchor(at * CFrame.new(0, 4.5, 0), f)
 				touch.Size, touch.CanQuery = Vector3.new(8, 9, 8), true
@@ -694,6 +696,7 @@ end
 -- Вплотную табличка закрыла бы экран, издалека она крупнее.
 local function sizes()
 	local eye = Env.camera().CFrame.Position
+	local film = Env.stage or Yard.busy() or Env.camera().CameraType == Enum.CameraType.Scriptable -- сцена или стройка: имена над лагерем лезли бы в кадр
 	for i = #names, 1, -1 do
 		local n = names[i]
 		if not n.gui.Parent then
@@ -701,7 +704,7 @@ local function sizes()
 			continue
 		end
 		local d = (n.at - eye).Magnitude
-		n.gui.Enabled = d > 14 and d < n.far and not Env.stage
+		n.gui.Enabled = d > 14 and d < n.far and not film
 		if n.gui.Enabled then
 			local k = math.clamp(d / 90, 1, 2)
 			n.gui.Size = UDim2.fromScale(20 * k, 6.4 * k)
@@ -1081,21 +1084,23 @@ local function spotOf(plot: Plot, step: string, now: number): Vector3?
 	end
 	return nil
 end
-local PLACES = { g_nest = true, g_drill = true } -- остальные шаги это кнопки на экране
+local PLACES = { g_nest = true, g_drill = true } -- их место знает площадка, остальные Novice
 
 -- Шаг обучения и его место. После обучения остаётся одна подсказка: новичку о готовом яйце.
-local function goal(plot: Plot, now: number): (string?, Vector3?)
+local function goal(plot: Plot, now: number): (string?, Vector3?, boolean)
 	local data = State.data
 	if not data then
-		return nil, nil
+		return nil, nil, false
 	end
 	local step = Guide.now(data, function(id: string): boolean
 		return not PLACES[id] or spotOf(plot, id, now) ~= nil
 	end)
-	if not step and data.hatched < 3 then
-		return nil, spotOf(plot, "g_nest", now)
+	if not step then
+		return nil, if data.hatched < 3 then spotOf(plot, "g_nest", now) else nil, false
+	elseif PLACES[step] then
+		return step, spotOf(plot, step, now), true
 	end
-	return step, if step then spotOf(plot, step, now) else nil
+	return step, Novice.place(step, data)
 end
 
 -- Дорога, которую просит показать не обучение, а событие лагеря (морж-почтальон). Новичку свои стрелки важнее.
@@ -1124,11 +1129,14 @@ local function guide(plot: Plot, root: BasePart, now: number, t: number, dt: num
 	if #arrow == 0 then
 		buildGuide()
 	end
-	local step, to = goal(plot, now)
-	Hud.hint = if not step and to then "hint_nest" else ""
-	Guide.show(step, to, dt)
+	local step, to, fix = goal(plot, now)
+	local ready = Guide.show(step, to, dt, fix)
+	if step and not ready then
+		to = nil -- карточка ещё закрывает прошлый шаг
+	end
+	Hud.hint = if not step and to and ready then "hint_nest" else ""
 	Camp.leading = false
-	if not step and not to and Camp.lead then
+	if not step and not to and Camp.lead and not Hud.learning then
 		local spot, hint = Camp.lead(root.Position)
 		if spot then
 			to, Camp.leading, Hud.hint = spot, true, hint or ""
@@ -1187,6 +1195,11 @@ function Camp.update(dt: number, inCamp: boolean)
 	local seen: { [Player]: boolean } = {}
 	local busy = false -- за кадр строится один зверь на весь лагерь
 	frames += 1
+	if inCamp then
+		Cargo.camp(dt)
+	else
+		Cargo.away()
+	end
 	Turn.frame()
 	if frames % 6 == 0 then
 		sizes()
@@ -1250,6 +1263,7 @@ function Camp.update(dt: number, inCamp: boolean)
 					if n.prompt and n.click then
 						n.prompt.Enabled, n.click.MaxActivationDistance = ready and not opening, if ready then 90 else 0
 					end
+					n.sign.Enabled = not Env.build -- в стройке камера сверху: надпись вылезала бы из-под полки
 					local left = if ready then 0 else math.ceil(n.ready - now)
 					if left ~= n.left then
 						n.left = left

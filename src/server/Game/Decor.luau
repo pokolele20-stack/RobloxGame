@@ -150,7 +150,11 @@ function Decor.Init()
 				return Net.fail(why, state())
 			end
 			revs[player] = q.rev + 1
-			P.changed(player)
+			if q.op == "put" or q.op == "buy" and q.cx then
+				P.did(player, "put")
+			else
+				P.changed(player)
+			end
 			return Net.ok(state())
 		end,
 	})

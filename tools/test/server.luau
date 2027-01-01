@@ -483,8 +483,8 @@ do -- «Путь каюра»: сделанное до цели засчитан
 	check("альбом полон без купленных", P.species(data) == PetData.FREE and PetData.FREE == #PetData.order - 6, P.species(data))
 	data.Journey, data.Did, data.Index, data.Album = kept, did, index, album
 	local Stats, road = require(G.Stats), data.Road
-	check("путь новичка в аналитике идёт по делам", road >= 10, road)
-	data.Road = 0 Stats.look(player, data) check("игравший раньше новичком не считается", data.Road == #Stats.ROAD, data.Road)
+	check("путь новичка в аналитике идёт по делам", road >= 50, road) -- номера с 41: docs/first.md
+	data.Road = 0 Stats.look(player, data) check("игравший раньше новичком не считается", data.Road == 40 + #Stats.ROAD, data.Road)
 	data.Road = road
 	local need = {} for i = 0, 40 do table.insert(need, Balance.rebirthNeed(i)) end
 	local up = need[41] < Balance.MAX_STAT for i = 2, 16 do up = up and need[i] > need[i - 1] end

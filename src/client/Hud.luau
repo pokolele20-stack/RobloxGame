@@ -33,6 +33,7 @@ local Hud = {
 	offer = nil :: ((string) -> ())?, -- показать, что в наборе, ставит Offer
 	person = nil :: ((Player) -> ())?, -- нажали на игрока в списке, ставит Main
 	invite = nil :: (() -> ())?, -- позвать друга в игру, ставит Duel
+	unride = nil :: (() -> ())?, -- слезть с питомца, ставит Mount
 	train_ = nil :: ((string) -> ())?, -- тренировать зверя, ставит Main
 	training = false, -- идёт тренировка зверя: заезд, окна и круги лагеря ждут
 	snow_ = nil :: (() -> ())?, -- кнопка снежка, ставит Snow
@@ -301,9 +302,10 @@ end
 -- Числа на карточке меняются на месте: пересозданная под пальцем карточка теряла нажатие.
 local tipKey, tipNumbers = "", ""
 local tipLive: ((tip: any, coins: number) -> ())? = nil
+local guided = false -- на экране карточка ведущего: синяя цель, рекорд и совет над «Стартом» спорили бы с ней
 local function showTip(data: any)
 	-- Во время обучения советует ведущий.
-	local tip = if data.settings.g_done or data.rebirths > 0 then Advice.pick(data) else nil
+	local tip = if not guided and not Hud.learning and (data.settings.g_done or data.rebirths > 0) then Advice.pick(data) else nil
 	local small = folded("f_tip")
 	local key = if tip then `{tip.id}{tip.name}{tip.pic}{tip.cost}{tip.can}{small}` else ""
 	local numbers = if tip then `{tip.now}{tip.next}{L.num(data.coins)}` else ""
@@ -319,7 +321,7 @@ local function showTip(data: any)
 		refs.tip:Destroy()
 		refs.tip = nil
 	end
-	refs.best.Visible = tip == nil
+	refs.best.Visible = tip == nil and not guided
 	refs.hintBoard.Position = UDim2.new(0.5, 0, 1, if not tip then -134 elseif small then -186 else -206)
 	if not tip then
 		return
@@ -389,6 +391,12 @@ end
 -- Кнопка «Позвать друга»: на листе итога. В лагере она квадратная. Кого звать, знает Together. Друг на сервере один: на кнопке его лицо и имя.
 Hud.mate = nil :: (() -> (string?, Player?))? -- one: зовём этого друга, many: выбор, out: приглашение Roblox, nil: звать некого и нельзя
 Hud.friend_ = nil :: (() -> ())?
+Hud.learning = false -- идёт обучение новичка (Guide): подарки, точки на кнопках и чужие предложения молчат
+Hud.step = 0 -- какой из шести шагов
+Hud.teach, Hud.taught = false, false -- стройка учит сама (Build); поставил вещь или урок пропустил
+Hud.lead = nil :: string? -- на какую строку «Прокачки» показывает стрелка
+Hud.leadButton = nil :: GuiObject?
+Hud.bought = nil :: string? -- что купили в «Прокачке» последним
 Hud.build_ = nil :: (() -> ())? -- стройка во дворе (Build)
 local function friendButton(parent: Instance, kind: string, who: Player?, pos: UDim2, size: Vector2, anchor: Vector2, px: number): Ui.Button
 	local b = Ui.button(parent, "", pos, UDim2.fromOffset(size.X, size.Y), C.blue, function()
@@ -421,7 +429,13 @@ function Hud.friends()
 		kind = nil -- идёт обучение: лишняя кнопка сбивает
 	end
 	-- Друга звать некуда: «Строить» встаёт вплотную к «Старту».
-	refs.build.frame.Visible = data ~= nil and (data.settings.g_done == true or data.rebirths > 0)
+	local there = data ~= nil and (data.settings.g_done == true or data.rebirths > 0 or Hud.step >= 4)
+	if there and not refs.build.frame.Visible and Hud.step == 4 and not Env.test then -- появилась на своём шаге
+		local size = refs.button_build:FindFirstChildOfClass("UIScale") :: UIScale
+		size.Scale = 0.3
+		Ui.tween(size, 0.45, { Scale = 1 })
+	end
+	refs.build.frame.Visible = there
 	refs.build.frame.Position = UDim2.new(0.5, if kind then -ROW - STEP else -ROW, 1, 0)
 	local key = `{kind}:{if who then who.UserId else 0}`
 	if key == friendKey then
@@ -512,6 +526,7 @@ local function buildCamp()
 		end
 	end, V2(1, 1))
 	refs.build.frame.Name, refs.build.frame.Visible = "Build", false
+	refs.button_build = refs.build.frame
 	refs.best = Ui.text(bottom, "", UDim2.new(0.5, 0, 1, -102), UDim2.fromOffset(420, 28), 22, { anchor = V2(0.5, 1), over = true })
 	-- Что делать новичку.
 	refs.hintBoard = Ui.panel(bottom, UDim2.new(0.5, 0, 1, -134), UDim2.fromOffset(0, 54), C.yellow, V2(0.5, 1))
@@ -699,10 +714,13 @@ function Hud.sign(id: string): GuiObject?
 end
 
 -- Пока открыто окно, на экране остаются только указатель и деньги.
-local guided = false -- идёт шаг обучения: синяя цель и рекорд спорили бы с ним
 function Hud.guide(on: boolean)
+	local new = guided ~= on
 	guided = on
 	Hud.quiet(quiet)
+	if new and State.data then
+		showTip(State.data)
+	end
 end
 -- «Старт»: миров открыто несколько, сначала выбрать, в какой. Один: сразу в путь. Шаг обучения о мирах показывает их и при одном.
 function Hud.race()
@@ -717,6 +735,9 @@ end
 function Hud.quiet(on: boolean): boolean
 	local was = quiet
 	quiet = on
+	if on and not was then
+		Hud.hush()
+	end
 	for _, key in { "bottom", "sky", "event", "boosts", "rate" } do
 		refs[key].Visible = not on
 	end
@@ -730,10 +751,11 @@ function Hud.quiet(on: boolean): boolean
 	refs.potions.frame.Visible = refs.who.frame.Visible and not guided
 	refs.starter.frame.Visible = refs.potions.frame.Visible and refs.starter.frame:GetAttribute("On") == true
 	local data = State.data
-	local menu = data ~= nil and data.settings.g_done == true and folded("f_menu")
+	local free = data ~= nil and data.settings.g_done == true and not Hud.learning -- обучение показывает на кнопки слева: свёрнутыми они не бывают
+	local menu = free and folded("f_menu")
 	refs.post.Visible = not menu and not (on and Ui.phone()) -- на телефоне кнопки и числа слева торчали бы из-под окна
 	refs.purse.Visible = not (on and Ui.phone() and Hud.window ~= nil)
-	refs.menu.frame.Visible = not on and data ~= nil and data.settings.g_done == true
+	refs.menu.frame.Visible = not on and free
 	refs.menu.frame.Position = UDim2.fromOffset(if menu then 16 else 238, 132)
 	refs.menuArrow.Rotation = if menu then 0 else 180
 	return was
@@ -789,13 +811,24 @@ local function showMarks()
 		end
 		local mark = refs["sign" .. i]
 		all += n
-		mark.Visible = n > 0;
+		mark.Visible = n > 0 and not Hud.learning;
 		(mark:FindFirstChildOfClass("TextLabel") :: TextLabel).Text = tostring(n)
 	end
-	refs.menuMark.Visible = all > 0 and not refs.post.Visible;
+	refs.menuMark.Visible = all > 0 and not Hud.learning and not refs.post.Visible;
 	(refs.menuMark:FindFirstChildOfClass("TextLabel") :: TextLabel).Text = tostring(all)
 end
 
+function Hud.learn(on: boolean)
+	if Hud.learning ~= on then
+		Hud.learning = on
+		showMarks()
+		Hud.friends()
+		Hud.quiet(quiet)
+		if State.data then
+			showTip(State.data)
+		end
+	end
+end
 function Hud.dot(name: string, on: boolean)
 	if Hud.marks[name] ~= on then
 		Hud.marks[name] = on
@@ -1031,7 +1064,7 @@ function Hud.campUpdate(dt: number)
 	local event = (Workspace:GetAttribute("YetiEvent") :: number?) or 0
 	local on = event > now
 	local period = (Workspace:GetAttribute("YetiPeriod") :: number?) or 1200
-	refs.event.Text = if on then `{L.t("event_on")}. {L.time(event - now)}` elseif novice or period - now % period > 180 then "" else L.t("event_in", L.time(period - now % period))
+	refs.event.Text = if Hud.learning then "" elseif on then `{L.t("event_on")}. {L.time(event - now)}` elseif novice or period - now % period > 180 then "" else L.t("event_in", L.time(period - now % period))
 	refs.event.TextSize = if on then 26 else 19
 	showWho()
 end
@@ -1373,12 +1406,13 @@ local prize: ImageLabel? = nil -- карточка награды, пока ви
 -- news: новость не сбивает ответ на нажатие, а ждёт, пока он уйдёт. Из нескольких остаётся последняя.
 local toast: ImageLabel? = nil
 local later: { any }? = nil
+local roof = 0 -- докуда верх экрана занят карточкой обучения
 local function spot(f: ImageLabel): UDim2
 	if Hud.window or over:FindFirstChildWhichIsA("ImageLabel") then
 		return UDim2.new(0.5, if Hud.window and not Ui.phone() then 88 else 0, 0.5, 300)
 	end
 	local y = taken()
-	y += if ride.Visible then 0 elseif prize and prize.Parent then 100 else 4
+	y = math.max(y + (if ride.Visible then 0 elseif prize and prize.Parent then 100 else 4), roof)
 	f:SetAttribute("Low", y + 50)
 	return UDim2.new(0.5, 0, 0, y)
 end
@@ -1396,7 +1430,7 @@ function Hud.toast(text: string, news: boolean?, color: Color3?, raw: boolean?)
 	f.Position = spot(f)
 	Ui.text(f, text, UDim2.new(), UDim2.new(1, 0, 1, -5), 24, { raw = raw })
 	Ui.tween(Ui.scale(f, if Env.test then 1 else 0.7), 0.18, { Scale = 1 })
-	task.delay(3, function()
+	Env.later(3, function()
 		if toast == f then
 			f:Destroy()
 			toast = nil
@@ -1409,10 +1443,30 @@ function Hud.toast(text: string, news: boolean?, color: Color3?, raw: boolean?)
 	end)
 end
 
+-- Открылось окно, стройка или тренировка: сообщение из лагеря легло бы на заголовок и пропадает сразу. Новость, что ждёт за ним, выйдет в свой срок, уже на свободном месте.
+function Hud.hush()
+	if toast then
+		toast.Visible = false
+		toast:SetAttribute("Low", nil)
+	end
+end
+-- Карточка обучения встала наверх или ушла оттуда: сообщение стоит под ней.
+function Hud.roof(y: number)
+	if roof ~= y then
+		roof = y
+		if toast and not Hud.window then
+			Ui.tween(toast, 0.2, { Position = spot(toast) })
+		end
+	end
+end
+
 -- Награда на карточке: картинка предмета, за что, что получено. Идут по очереди, и чем дальше очередь, тем короче висит каждая.
 local prizes: { { string } } = {}
 local prizing = false
 function Hud.prize(title: string, item: string, text: string)
+	if Hud.learning then
+		return -- новичок занят шагом: награда начислена, доска его не перебивает
+	end
 	table.insert(prizes, { title, item, text })
 	if prizing then
 		return
@@ -1788,7 +1842,10 @@ function Hud.result(result: any, s: any)
 	end
 	local goal = Ui.panel(f, UDim2.fromOffset(28, 294), UDim2.new(1, -56, 0, 84), C.blue)
 	goal.Name = "Why"
-	if data then
+	if Hud.learning then -- советы подождут: новичку только главное
+		goal.Visible = result.box == true
+		Ui.text(goal, L.t("crate_home"), UDim2.fromOffset(16, 0), UDim2.new(1, -32, 1, -7), Ui.fitpx(L.t("crate_home"), 580, 36, true))
+	elseif data then
 		why(goal, data, s, result)
 		Ui.text(f, text, UDim2.new(0, 28, 0, 378), UDim2.new(1, -56, 0, 28), Ui.fitpx(text, 600, 21, true))
 	end
@@ -1813,31 +1870,35 @@ function Hud.result(result: any, s: any)
 			link:Disconnect()
 		end)
 	end
-	-- Внизу три дела: в лагерь, с другом, ещё раз.
-	local kind: string?, who: Player? = nil, nil
-	if Hud.mate and data and (data.settings.g_done == true or data.rebirths > 0) then
-		kind, who = Hud.mate()
-	end
-	Ui.button(f, L.t("camp"), UDim2.new(0, 30, 1, -36), UDim2.fromOffset(if kind then 142 else 190, 76), C.slate, function()
-		Hud.closeResult()
-		Hud.duo()
-	end, { anchor = V2(0, 1), px = if kind then 24 else 28 })
-	if kind then
-		friendButton(f, kind, who, UDim2.new(0, 180, 1, -36), V2(210, 76), V2(0, 1), if kind == "one" then 25 else 29)
-	end
-	Ui.button(f, L.t("again"), UDim2.new(1, -30, 1, -34), UDim2.fromOffset(if kind then 268 else 430, 88), C.green, function()
-		Hud.closeResult()
-		-- Ещё раз туда же, если этот мир всё ещё открыт.
-		local world = if Hud.world and Hud.world <= Zones.from(State.data.speed, State.data.best) then Hud.world else nil
-		local function go()
-			if Hud.run_ then
-				Hud.run_(world)
+	if Hud.learning then -- дальше ведёт обучение: дорога с листа одна
+		Ui.button(f, L.t("camp"), UDim2.new(0.5, 0, 1, -34), UDim2.fromOffset(430, 88), C.green, Hud.closeResult, { anchor = V2(0.5, 1), px = 42 })
+	else
+		-- Внизу три дела: в лагерь, с другом, ещё раз.
+		local kind: string?, who: Player? = nil, nil
+		if Hud.mate and data and (data.settings.g_done == true or data.rebirths > 0) then
+			kind, who = Hud.mate()
+		end
+		Ui.button(f, L.t("camp"), UDim2.new(0, 30, 1, -36), UDim2.fromOffset(if kind then 142 else 190, 76), C.slate, function()
+			Hud.closeResult()
+			Hud.duo()
+		end, { anchor = V2(0, 1), px = if kind then 24 else 28 })
+		if kind then
+			friendButton(f, kind, who, UDim2.new(0, 180, 1, -36), V2(210, 76), V2(0, 1), if kind == "one" then 25 else 29)
+		end
+		Ui.button(f, L.t("again"), UDim2.new(1, -30, 1, -34), UDim2.fromOffset(if kind then 268 else 430, 88), C.green, function()
+			Hud.closeResult()
+			-- Ещё раз туда же, если этот мир всё ещё открыт.
+			local world = if Hud.world and Hud.world <= Zones.from(State.data.speed, State.data.best) then Hud.world else nil
+			local function go()
+				if Hud.run_ then
+					Hud.run_(world)
+				end
 			end
-		end
-		if not Hud.duo(go) then
-			go()
-		end
-	end, { anchor = V2(1, 1), px = if kind then 36 else 42 })
+			if not Hud.duo(go) then
+				go()
+			end
+		end, { anchor = V2(1, 1), px = if kind then 36 else 42 })
+	end
 	if Env.test then
 		return
 	end

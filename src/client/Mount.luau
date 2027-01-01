@@ -1461,7 +1461,8 @@ local function invite(dt: number)
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local others = Ask.shows ~= shows
 	idle = if one and one.phase == "ride" and one.body.info.speed < 1 and one.air <= 0 and not stop then idle + dt else 0
-	if others or not root or not one or idle < 0.6 or not Hud.free() then
+	local taught = Hud.learning and Hud.step == 3 -- новичка ведёт обучение: у ящика он слезет сам, «Слезть» только сбила бы
+	if others or not root or not one or idle < 0.6 or taught or not Hud.free() then
 		if showing and not others then
 			Ask.hide()
 		end
@@ -1554,6 +1555,11 @@ function Mount.update(dt: number)
 end
 
 function Mount.init()
+	Hud.unride = function() -- слезть: обучение ссаживает у ящика
+		if mine() then
+			Mount.press()
+		end
+	end
 	Yard.ride = function(uid: string)
 		Mount.press(uid)
 	end
