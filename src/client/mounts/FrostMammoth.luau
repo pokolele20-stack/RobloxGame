@@ -19,9 +19,9 @@ local Beast: any = {
 	pad = { { -0.3, 10.02, 0.6, 1 }, { 0.3, 10.02, 0.6, 1 }, { -0.3, 9.8, 0.72, 1 }, { 0, 9.65, 0.72, 1 }, { 0.3, 9.8, 0.72, 1 }, { 0, 9.75, 0.95, 0 }, { 0, 9.95, 1.12, 0 }, { 0.3, 9.8, 1.12, 0 }, { -0.3, 9.9, 1.28, 0 }, { 0, 10.17, 1.28, 0 }, { 0.3, 9.95, 1.28, 0 } },
 	legs = { LegFL = { tip = 1.25, heel = 0.85, y = 0.15, z = -2.3 }, LegFR = { tip = 1.25, heel = 0.85, y = 0.15, z = -2.3 }, LegBL = { tip = 1, heel = 0.85, y = 0.15, z = 2.75 }, LegBR = { tip = 1, heel = 0.85, y = 0.15, z = 2.75 } },
 	gaits = { -- иноходь: ноги одной стороны идут почти вместе
-		{ name = "walk", gait = { from = 0, rate = function(v) return 0.55 + 0.11 * v end, duty = 0.62, high = { F = 0.75, B = 0.6 }, curl = { F = 0.3, B = 0.3 }, off = { LegBL = 0, LegFL = 0.14, LegBR = 0.5, LegFR = 0.64 }, hit = 0.25 } },
-		{ name = "amble", gait = { from = 9, rate = function(v) return 0.95 + 0.06 * v end, duty = 0.42, high = { F = 0.95, B = 0.75 }, curl = { F = 0.4, B = 0.35 }, off = { LegBL = 0, LegFL = 0.12, LegBR = 0.5, LegFR = 0.62 }, hit = 0.3 } },
-		{ name = "charge", gait = { from = 20, rate = function(v) return 1.35 + 0.042 * v end, duty = 0.34, high = { F = 1.25, B = 0.95 }, curl = { F = 0.5, B = 0.45 }, off = { LegBL = 0, LegFL = 0.16, LegBR = 0.5, LegFR = 0.66 }, hit = 0.35 } },
+		{ name = "walk", gait = { from = 0, rate = function(v) return 0.5 + 0.1 * v end, duty = 0.62, high = { F = 0.75, B = 0.6 }, curl = { F = 0.3, B = 0.3 }, off = { LegBL = 0, LegFL = 0.14, LegBR = 0.5, LegFR = 0.64 }, hit = 0.25 } },
+		{ name = "amble", gait = { from = 9, rate = function(v) return 0.85 + 0.055 * v end, duty = 0.42, high = { F = 0.95, B = 0.75 }, curl = { F = 0.4, B = 0.35 }, off = { LegBL = 0, LegFL = 0.12, LegBR = 0.5, LegFR = 0.62 }, hit = 0.3 } },
+		{ name = "charge", gait = { from = 20, rate = function(v) return 1.3 + 0.039 * v end, duty = 0.34, high = { F = 1.25, B = 0.95 }, curl = { F = 0.5, B = 0.45 }, off = { LegBL = 0, LegFL = 0.16, LegBR = 0.5, LegFR = 0.66 }, hit = 0.35 } },
 	},
 	-- Шаг по слону: нога стоит столбом, тело проезжает над ней, пятка отрывается последней, кисть на выносе подогнута назад. Числа сняты tools/preview/gait.py.
 	stride = {
@@ -91,11 +91,17 @@ local function thump(p: number, at: number): number
 	local u = (p * 2 - at * 2) % 1
 	return if u < 0.46 then ease(u / 0.46) else 1 - ease((u - 0.46) / 0.54)
 end
+-- Тело проезжает над стоящей ногой, как над столбом: выше всего, когда она отвесна. Таз поднимается над задней, плечи над передней, каждые в свой срок. rear и fore: середина опоры.
+local function vault(o: Kit.Pose, p: number, rear: number, fore: number, base: number, amp: number)
+	local hips, chest = amp * cos(2 * TAU * (p - rear)), amp * cos(2 * TAU * (p - fore))
+	o.pitch = (chest - hips) / 5
+	o.y = base + hips + 0.64 * (chest - hips)
+end
 function P.walk(o: Kit.Pose, p: number, i: Kit.Info)
-	local hit, late = thump(p, 0.02), thump(p, 0.12)
-	o.y = -0.08 - 0.14 * hit
+	local late = thump(p, 0.12)
+	vault(o, p, 0.31, 0.45, -0.22, 0.11)
 	o.x, o.roll = -0.36 * wave(p, 0.3), 0.05 * wave(p, 0.3) -- тело валится на ту сторону, что стоит
-	o.pitch, o.arch = 0.03 * wave(p, 0.2, 2), 0.03 * wave(p, 0.4, 2)
+	o.arch = 0.02 * wave(p, 0.4, 2)
 	o.bend, o.twist = 0.07 * wave(p, 0.05), 0.05 * wave(p, 0.42)
 	o.BL, o.BR, o.FL, o.FR = V3(0.45, 0, 2.03), V3(0.45, 0, 2.03), V3(0.45, 0, 2.11), V3(0.45, 0, 2.11)
 	o.neck, o.nose = 0.05 - 0.15 * late, -0.03 - 0.08 * thump(p, 0.2)
@@ -107,10 +113,10 @@ function P.walk(o: Kit.Pose, p: number, i: Kit.Info)
 end
 -- Разогнался: на каждый удар туша оседает и валится вбок, голова кивает следом, хобот поджат и догоняет, уши парусом.
 function P.amble(o: Kit.Pose, p: number, i: Kit.Info)
-	local hit, late = thump(p, 0.01), thump(p, 0.12)
-	o.y = -0.1 - 0.3 * hit -- ноги столбами: туша оседает, но на прямых ногах, вес видно по крену, голове и ушам
+	local late = thump(p, 0.12)
+	vault(o, p, 0.21, 0.33, -0.28, 0.13) -- ноги столбами: вес видно по крену, голове и ушам
 	o.x, o.roll = -0.5 * wave(p, 0.26), 0.09 * wave(p, 0.26)
-	o.pitch, o.arch = -0.03 + 0.06 * wave(p, 0.3, 2), 0.03 + 0.065 * wave(p, 0.55, 2) -- круп ныряет, грудь догоняет: волна по шерсти
+	o.arch = 0.02 + 0.03 * wave(p, 0.55, 2) -- круп ныряет, грудь догоняет: волна по шерсти
 	o.bend, o.z = 0.09 * wave(p, 0.05), -0.18 * wave(p, 0.4, 2)
 	o.twist = 0.13 * wave(p, 0.42)
 	o.BL, o.BR, o.FL, o.FR = V3(0.45, 0, 2.06), V3(0.45, 0, 2.06), V3(0.45, 0, 2.83), V3(0.45, 0, 2.83)
@@ -125,6 +131,7 @@ end
 
 function P.charge(o: Kit.Pose, p: number, i: Kit.Info)
 	P.amble(o, p, i)
+	vault(o, p, 0.17, 0.33, -0.32, 0.14)
 	o.BL, o.BR, o.FL, o.FR = V3(0.45, 0, 2.21), V3(0.45, 0, 2.21), V3(0.45, 0, 2.8), V3(0.45, 0, 2.8)
 end
 

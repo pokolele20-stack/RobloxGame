@@ -196,6 +196,18 @@ local function reach(l: Leg, goal: Vector3): (CFrame, CFrame)
 	return A(0, 0, out) * A(swing, 0, 0), low
 end
 
+-- Нога-столб, стопы отдельно нет: подошва перекатывается через свой край вместе со всей ногой, от бедра до земли. Так нога остаётся прямой, а край чуть уходит в снег.
+local function stump(l: Leg, p: Vector3, yaw: number, hip: Vector3): (Vector3, number)
+	local turn, roll, at = A(0, yaw, 0), 0, p
+	for _ = 1, 3 do
+		local edge = 0.85 * if roll >= 0 then -l.tip else l.heel
+		at = p + turn * (V3(0, 0, edge) + A(-roll, 0, 0) * V3(0, l.a.Y, -edge))
+		local d = turn:Inverse() * (at - hip)
+		roll = clamp(atan2(d.Z, -d.Y), -0.5, 0.9)
+	end
+	return at, roll
+end
+
 -- Живой шаг: look.stride[походка][F или B] описывает, что делает нога, числа снимает tools/preview/gait.py. В опоре { roll0, flat, from, sl, ext }: коснулась с пяткой на roll0,
 -- к доле flat легла, с доли from толкает: пятка идёт вверх ровно настолько, чтобы нога распрямилась до ext своей длины. В выносе swing = { { доля, V3(0, y, z) щиколотки от бедра, поворот } }.
 local function shove(l: Leg, w: any, hip: Vector3, yaw: number, q: number): number
@@ -578,6 +590,12 @@ function Kit.place(b: Body, base: CFrame)
 		local hip0 = l.h - l.up
 		local hip = up * hip0
 		local ankle: Vector3, rot: CFrame
+		local function lean(at: Vector3): number
+			local goal = up:PointToObjectSpace(at) - hip0
+			local glide = if l.front then clamp(goal.Z * 0.16, -0.3 * s, 0.3 * s) else 0
+			local r1, r2 = reach(l, goal - V3(0, 0, glide))
+			return -asin(clamp((up.Rotation * r1 * r2).LookVector.Y, -1, 1))
+		end
 		if l.mode == "free" then
 			local off = (o[l.key] or Vector3.zero) :: Vector3
 			local curl: number = o["c" .. l.key] or 0
@@ -603,10 +621,19 @@ function Kit.place(b: Body, base: CFrame)
 			local left = 1 - ease((l.u - l.q) / max(0.01, min(0.3, 1 - l.q)))
 			ankle, l.roll = at + (l.rise :: Vector3) * left, roll + l.tilt0 * left
 			rot = face * A(-l.roll, 0, 0)
+			if not l.b[3] then
+				l.roll = lean(ankle)
+				rot = face * A(-l.roll, 0, 0)
+			end
 			ankle = above(l, ankle, rot, l.to.Y)
 		elseif l.way and l.mode == "on" then
-			l.roll = shove(l, l.way, hip, l.yaw, l.q)
-			ankle, rot = sole(l, l.p, l.yaw, l.roll)
+			if l.b[3] then
+				l.roll = shove(l, l.way, hip, l.yaw, l.q)
+				ankle, rot = sole(l, l.p, l.yaw, l.roll)
+			else
+				ankle, l.roll = stump(l, l.p, l.yaw, hip)
+				rot = A(0, l.yaw, 0) * A(-l.roll, 0, 0)
+			end
 			ankle, rot = settle(l, l.p, hip, ankle, rot, b.dt)
 			l.lost = (ankle - hip).Magnitude > l.full
 			l.rise = nil
