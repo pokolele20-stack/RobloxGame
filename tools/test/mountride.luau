@@ -556,7 +556,8 @@ if KIND == "hoop_cobra" then
 		me.attrs.Mount = nil clean("  слез")
 	end
 	HZ = 30
-	for _, w in { 0.15, 0.5, 0.85 } do for _, out in { false, true } do -- прыжок и продажа посреди перехода, в обе стороны
+	-- Прыжок и продажа посреди перехода, в обе стороны. 14: верх колеса кобры 10 уровня (рост 11,7), у взрослой колесо выше на столько же, на сколько больше она сама.
+	for _, w in { 0.15, 0.5, 0.85 } do for _, out in { false, true } do
 		for _, act in { "прыгнул", "продан" } do
 			born() sit() stick = V3(0, 0, -1)
 			if out then run(1.5) stick = Vector3.zero end
@@ -568,7 +569,7 @@ if KIND == "hoop_cobra" then
 				local under, over = 9, 0
 				run(2, function(one) under = math.min(under, man(one) - ICE) over = math.max(over, man(one) - ICE - hop) end)
 				local one = Mount.all[me]
-				check(name, got ~= nil and one and one.phase == "ride" and one.body.own.w == (if out then 0 else 1) and under > 3 and over < 14, string.format("таз над снегом от %.1f, над змеёй до %.1f", under, over))
+				check(name, got ~= nil and one and one.phase == "ride" and one.body.own.w == (if out then 0 else 1) and under > 3 and over < 14 * math.max(1, look.height / 11.7), string.format("таз над снегом от %.1f, над змеёй до %.1f", under, over))
 				me.attrs.Mount = nil stick = Vector3.zero run(8)
 			else me.attrs.Mount = nil stick = Vector3.zero clean(name) end
 		end
