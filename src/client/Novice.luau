@@ -178,7 +178,7 @@ function Novice.place(id: string, data: any): (Vector3?, boolean)
 end
 -- Какими словами: зависит от того, есть ли ящик.
 function Novice.text(id: string): string
-	return if (id == "g_mount" or id == "g_build") and not Novice.crated() then id .. "2" else id
+	return if id == "g_mount" and not Novice.crated() then "g_mount2" else id
 end
 -- Что выгоднее купить сейчас: на это показывает стрелка в «Прокачке».
 function Novice.deal(data: any): any
@@ -225,7 +225,7 @@ function Novice.update(id: string?, free: boolean, dt: number)
 		-- Доехал до ящика: зверь останавливается сам, игрок слезает.
 		local root = Env.player.Character and Env.player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local plot = Env.player:GetAttribute("Plot") :: number?
-		if root and plot and Novice.crated() and not parked and ((root.Position - Cargo.spot(plot).Position) * V3(1, 0, 1)).Magnitude < 13 then
+		if root and plot and Novice.crated() and not parked and ((root.Position - Cargo.spot(plot).Position) * V3(1, 0, 1)).Magnitude < 17 then
 			parked = true
 			Hud.ride_()
 		end

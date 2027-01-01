@@ -8,7 +8,7 @@ if not pc then mod("Controls").device = function() return "touch" end end
 local Plots, Decor, Yard, Build, Things, Mount, Marks, Rules, Guide, Cargo, Duo = require(Shared.Plots), require(Shared.Decor), mod("Yard"), mod("Build"), mod("YardDecor"), mod("Mount"), require(Shared.Mounts), require(Shared.Yard), mod("Guide"), mod("Cargo"), mod("Duo")
 local V3, CF = Vector3.new, CFrame.new
 local now = 1000
-Yard.now = function() return now end Mount.now = Yard.now mod("Lake").now = Yard.now
+Yard.now = function() return now end Mount.now = Yard.now Windows.now = Yard.now mod("Lake").now = Yard.now
 local all = walkPlan(Yard, Yard.now)
 local AT = { start = 0, card = 0, pet = 2, build = 3, up = 4, ["end"] = 5 }
 local from = AT[part]
@@ -144,10 +144,10 @@ elseif part == "pet" then
 	for i = 1, 30 * 12 do
 		local way = (goal - r.Position) * V3(1, 0, 1)
 		if me.attrs.Mount == nil or way.Magnitude < 4 then break end
-		stick = if Mount.all[me] and Mount.all[me].phase == "ride" and way.Magnitude > 9 then way.Unit else Vector3.zero
+		stick = if Mount.all[me] and Mount.all[me].phase == "ride" and way.Magnitude > 16 then way.Unit else Vector3.zero
 		back = back:Lerp(-way.Unit, 0.06)
 		one()
-		if i % 30 == 15 and way.Magnitude > 9 then pic("run") end
+		if i % 30 == 15 and way.Magnitude > 16 then pic("run") end
 	end
 	stick = Vector3.zero go(0.6) pic("off") go(2) pic("next") go(1.2) pic("build")
 elseif part == "build" then
@@ -169,7 +169,7 @@ elseif part == "up" then
 	Windows.open("upgrades") go(0.5) pic("window")
 	local lead = Hud.leadButton
 	for i = #acts, 1, -1 do if acts[i][1].frame == lead then acts[i][2]() break end end
-	go(0.8) pic("bought") go(1.2) pic("why") go(2) pic("gone") go(1.2) pic("train")
+	for i = 1, 12 do one() one() one() pic("bought") end go(0.5) pic("why") go(2) pic("gone") go(1.2) pic("train")
 elseif part == "end" then
 	stand(gate, deep)
 	go(2.5) pic("train")

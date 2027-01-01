@@ -281,7 +281,7 @@ end
 ---------------------------------------------------------------------------
 -- Во дворе: санки с ящиком стоят у каждого, кто ещё не открыл его (атрибут Crate)
 ---------------------------------------------------------------------------
-type Stand = { folder: Folder, box: Crate, base: CFrame, deck: CFrame, t: number, near: number, jump: number, burst: number?, sled: { { part: BasePart, rest: CFrame, size: Vector3 } }, laid: boolean, planks: { any }? }
+type Stand = { folder: Folder, box: Crate, base: CFrame, deck: CFrame, t: number, near: number, jump: number, burst: number?, sled: { { part: BasePart, rest: CFrame, size: Vector3 } }, laid: boolean, planks: { any }?, solid: BasePart }
 local stands: { [Player]: Stand } = {}
 -- Где стоят санки, в осях двора.
 Cargo.SPOT = ((Land :: any).CRATE :: CFrame?) or CF(-12, 0, 66) * A(0, 0.5, 0)
@@ -302,7 +302,10 @@ local function build(player: Player, plot: number)
 			p.CFrame = base * p.CFrame
 		end
 	end
-	stands[player] = { folder = f, box = crate(BIG, f), base = base, deck = base * CF(0, SEAT, 0.6), t = 0, near = 0, jump = 9, burst = nil, sled = sled, laid = false }
+	-- Сквозь санки не проходят ни игрок, ни зверь под ним.
+	local solid = Make.part(V3(6.4, 7, 13.6), base * CF(0, 3.5, 0), WHITE, f)
+	solid.Transparency, solid.CanCollide, solid.CanQuery, solid.CastShadow = 1, true, true, false
+	stands[player] = { folder = f, box = crate(BIG, f), base = base, deck = base * CF(0, SEAT, 0.6), t = 0, near = 0, jump = 9, burst = nil, sled = sled, laid = false, solid = solid }
 end
 local function drop(player: Player)
 	local o = stands[player]
@@ -323,6 +326,7 @@ local function opens(o: Stand, dt: number)
 		return
 	end
 	if o.box.part.Parent then
+		o.solid.CanCollide, o.solid.CanQuery = false, false
 		Sound.play("smash", 0.9, 0.9)
 		Sound.play("sparkle", 1.1, 0.8)
 		local mid = at * CF(0, o.box.tall / 2, 0)

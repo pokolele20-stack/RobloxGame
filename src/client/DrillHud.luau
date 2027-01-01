@@ -613,9 +613,10 @@ function H.result(e: any, r: any)
 	if r.flag then
 		Ui.text(card, "+1 " .. L.t("treat"), UDim2.fromOffset(134, 46), UDim2.new(1, -150, 0, 42), 36, { align = LEFT, color = C.yellow })
 	end
-	Ui.button(f, L.t("camp"), UDim2.new(0, 28, 1, -36), UDim2.fromOffset(180, 74), C.slate, function()
+	local solo = Hud.learning -- в обучении одна дорога: обратно в лагерь
+	Ui.button(f, L.t("camp"), if solo then UDim2.new(0.5, 0, 1, -34) else UDim2.new(0, 28, 1, -36), if solo then UDim2.fromOffset(404, 88) else UDim2.fromOffset(180, 74), if solo then C.green else C.slate, function()
 		e.choice = "camp"
-	end, { anchor = V2(0, 1), px = 27 })
+	end, { anchor = V2(if solo then 0.5 else 0, 1), px = if solo then 36 else 27 })
 	e.foot = Ui.box(f, UDim2.new(1, -28, 1, -34), UDim2.fromOffset(404, 88), V2(1, 1))
 	e:rest()
 	local t = 0
@@ -632,6 +633,9 @@ end
 
 -- Кто следующий: первый отдохнувший зверь упряжки. Если таких нет, сколько ждать.
 function H.rest(e: any)
+	if Hud.learning then
+		return
+	end
 	local data = State.data
 	local window = (Workspace:GetAttribute("Window") :: number?) or 0
 	local uid: string?, young = nil, false

@@ -432,7 +432,7 @@ RunService.RenderStepped:Connect(function(real: number)
 		if calm >= 1 and not Hud.learning and spoke ~= State.data.runs and PostNote.tick() then
 			calm, spoke, hush = 0, State.data.runs, os.clock() + 60
 		end
-		if calm >= 3 and not Hud.learning and os.clock() > hush and (Guide.tick() or Duel.tick() or spoke ~= State.data.runs and Offer.tick()) then
+		if calm >= 3 and not Hud.learning and not Guide.hushed() and os.clock() > hush and (Guide.tick() or Duel.tick() or spoke ~= State.data.runs and Offer.tick()) then
 			calm, spoke = 0, State.data.runs
 		end
 	end

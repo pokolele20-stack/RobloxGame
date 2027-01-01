@@ -1220,47 +1220,66 @@ local function guide()
 		return check("обучение: шаг " .. id, till(function() return shows(L.t(id), "Guide") end, 4), screenNow())
 	end
 	local runs, best = data.Runs, data.Best
-	data.Settings.duo, data.Settings.g_ask = nil, nil
+	data.Settings.duo = nil
 	sync()
 	step("g_nest")
-	check("до первого яйца вопроса нет", title() == nil, title())
+	check("обучение: предложений и точек нет", not C.gui.Offer:FindFirstChild("Offer", true) and Hud.learning == true)
 	data.Hatched += 1
 	sync()
-	tap("вопрос об обучении: пройти", till(function() return title() == L.t("guide") and find(L.t("ask_show"), C.gui.Windows) end, 6), function() return title() == nil and data.Settings.g_ask == true end)
 	step("g_ride")
-	check("обучение: стрелка у кнопки «Старт»", till(function() return C.gui.Camp:FindFirstChild("Pointer", true).Parent == Hud.sign("go") end, 2))
-	data.Runs += 1
-	sync()
-	step("g_drill")
-	for _, p in data.Pets do
-		p.t = 1
+	local function aimed(sign)
+		return till(function()
+			local p = C.gui:FindFirstChild("Pointer", true)
+			return p and p.Parent == Hud.sign(sign) and p.Visible
+		end, 3)
 	end
+	check("обучение: стрелка у кнопки «Старт»", aimed("go"))
+	-- Второй заезд позади, первый ящик во дворе.
+	data.Runs = math.max(2, data.Runs + 1)
+	data.Did.crate, data.Yard.Box, data.Yard.Gift = 1, 1, true
 	sync()
-	step("g_team")
-	check("обучение: стрелка у кнопки", till(function() return C.gui.Camp:FindFirstChild("Pointer", true) and C.gui.Camp:FindFirstChild("Pointer", true).Visible end, 2))
-	open("pets")
-	press(cross())
-	step("g_sled")
+	check("обучение: ящик во дворе", player:GetAttribute("Crate") == true)
+	check("обучение: третий шаг, питомец", till(function() return shows(L.t("g_pet"), "Guide") or shows(L.t("g_build"), "Guide") end, 20), screenNow())
+	local petted = shows(L.t("g_pet"), "Guide") ~= nil
+	data.Did.pet = 1
+	sync()
+	if petted then
+		check("обучение: дальше верхом или сразу стройка", till(function() return shows(L.t("g_mount"), "Guide") or shows(L.t("g_build"), "Guide") end, 20), screenNow())
+	end
+	data.Did.ride = 1
+	sync()
+	check("обучение: шаг g_build", till(function() return shows(L.t("g_build"), "Guide") end, 20), screenNow())
+	check("обучение: стрелка у «Строить»", aimed("build"))
 	-- Зверя продали посреди обучения: счётчик не идёт назад.
 	task.wait(1.5)
 	data.Hatched -= 1
 	sync()
 	task.wait(1)
-	check("обучение: шаг назад не ходит", shows(L.t("g_sled"), "Guide"), screenNow())
+	check("обучение: шаг назад не ходит", shows(L.t("g_build"), "Guide"), screenNow())
 	data.Hatched += 1
+	data.Did.put, data.Yard.Box = 1, 0
 	sync()
-	open("upgrades")
-	press(cross())
-	step("g_trail")
-	tap("обучение: кнопка со стрелкой открывает миры", Hud.sign("go"), function() return title() == L.t("tracks") end)
-	press(cross())
-	step("g_again")
-	check("обучение: открытые окна помнит сервер", till(function() return data.Settings.g_team and data.Settings.g_sled and data.Settings.g_trail end, 3), Http:JSONEncode(data.Settings))
-	data.Runs += 1
+	check("обучение: откуда берутся ящики", till(function() return shows(L.t("g_crates"), "Guide") end, 6), screenNow())
+	check("обучение: первый ящик со двора ушёл", player:GetAttribute("Crate") == false)
+	check("обучение: шаг g_up", till(function() return shows(L.t("g_up"), "Guide") end, 10), screenNow())
+	check("обучение: стрелка у «Прокачки»", aimed("m_up"))
+	Currency.Set(player, "Coins", 0, "test")
+	data.Did.aid = nil
+	remotes:FindFirstChild("First.Aid").OnServerEvent:Fire(player)
+	check("обучение: на первую покупку хватает", till(function() return money() >= 60 end, 3), money())
+	tap("обучение: открыть прокачку стрелкой", Hud.sign("m_up"), function() return title() == L.t("upgrades") end)
+	check("обучение: стрелка у самой покупки", till(function()
+		local p = C.gui.Windows:FindFirstChild("Pointer", true)
+		return Hud.leadButton and p and p.Parent == Hud.leadButton
+	end, 3))
+	tap("обучение: купить", Hud.leadButton, function() return (data.Did.up or 0) > 0 end, 4)
+	check("обучение: окно закрылось само", till(function() return title() == nil end, 8), title())
+	check("обучение: шаг g_drill", till(function() return shows(L.t("g_drill"), "Guide") end, 6), screenNow())
+	data.Did.drill = (data.Did.drill or 0) + 1
 	sync()
-	check("обучение закончилось само", till(function() return data.Settings.g_done and not Guide.active() end, 3))
+	check("обучение закончилось само", till(function() return data.Settings.g_done and not Guide.active() end, 4))
 	films("обучение пройдено")
-	data.Hatched = 0
+	data.Hatched, data.Up.runners, data.Did = 0, nil, {}
 	for _, p in data.Pets do
 		p.t = nil
 	end
@@ -2195,10 +2214,13 @@ local function settings()
 	tap("как играть", onCard(L.t("how"), L.t("how_open")), function() return title() == L.t("guide") end)
 	data.Settings.g_done = true
 	sync()
-	tap("обучение снова", win(L.t("how_again")), function() return title() == nil and not data.Settings.g_done and C.mod("Guide").active() end, 6)
+	tap("обучение снова", win(L.t("how_again")), function() return title() == nil and C.mod("Guide").active() end, 8)
 	tap("обучение пропустить", till(function() return find(L.t("skip"), C.gui.Guide) end), function() return data.Settings.g_done == true and not C.mod("Guide").active() end)
 	till(function() return C.gui.Guide:FindFirstChild("News", true) end, 2)
 	C.mod("Guide").closeNews() -- карточка о новом мире выходит по часам и держит окно «Вдвоём»
+	check("обучение пропущено: окна «Вдвоём» сразу нет", not till(function() return C.gui.Duo:FindFirstChild("Duo", true) end, 2), screenNow())
+	data.Runs += 1
+	sync()
 	films("обучение пропущено")
 	open("settings")
 	local function code(text)
@@ -2826,7 +2848,7 @@ local function dome_()
 	-- Другой игрок заплатил и вышел раньше, чем чек дошёл.
 	leave()
 	client("Second", 104, {})
-	data.Settings.duo, data.Settings.g_ask = true, true
+	data.Settings.duo = true
 	check("купол: у другого игрока зверя нет", mine() == 0)
 	local late = { PlayerId = 104, ProductId = Products.products.DomePack.id, PurchaseId = Http:GenerateGUID(false), CurrencySpent = 1, PlaceIdWherePurchased = 1 }
 	leave()
@@ -4867,8 +4889,10 @@ local function guest()
 	check("гость: после заезда ведут к яйцу", till(function() return not RunView.active and Hud.home() and shows(L.t("g_nest"), "Guide") end, 12), screenNow())
 	data.Hatched += 1
 	sync()
-	check("гость: после яйца вопрос об обучении", till(function() return title() == L.t("guide") end, 6), screenNow())
-	tap("гость: отказался", till(function() return find(L.t("ask_self"), C.gui.Windows) end), function() return title() == nil and data.Settings.g_done == true and not C.mod("Guide").active() end)
+	tap("гость: пропустил обучение", till(function() return find(L.t("skip"), C.gui.Guide) end, 6), function() return data.Settings.g_done == true and not C.mod("Guide").active() end)
+	check("гость: окна «Вдвоём» сразу нет", not till(function() return C.gui.Duo:FindFirstChild("Duo", true) end, 3), screenNow())
+	data.Runs += 1
+	sync()
 	films("гость")
 end
 
@@ -5167,7 +5191,7 @@ local ok, err = pcall(function()
 	if HALF == 12 then
 		guest()
 	else
-		data.Settings.duo, data.Settings.g_ask = true, true -- вопрос про обучение и окно «Вдвоём» проверяют guide и guest, остальным они не мешают
+		data.Settings.duo = true -- окно «Вдвоём» проверяют guide и guest, остальным оно не мешает
 		first()
 	end
 	if HALF == 3 then

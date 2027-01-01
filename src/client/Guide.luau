@@ -163,12 +163,23 @@ local function after(id: string): Page?
 	end
 	return nil
 end
+-- Слова крупно и в одну строку, карточка по их длине: пустого места справа нет. Не влезли, тогда в две.
+local PX, LONG = 42, 540
+local function dress(f: ImageLabel, p: Page)
+	local px = Ui.fitpx(p.text, LONG, PX, true)
+	local one = px >= 32
+	px = if one then px else 32
+	local wide = if one then math.ceil(Ui.wide(p.text, px) * 1.04) + 8 else LONG
+	text.TextSize, text.TextWrapped = px, not one
+	text.Size = UDim2.fromOffset(wide, 88)
+	f.Size = UDim2.fromOffset(max(470, 122 + wide + 138), 108)
+end
 local function put(p: Page)
 	local f = card :: ImageLabel
 	page, mode, clock, age, life, seenCard = p, "in", 0, 0, 0, false
 	fresh = p.step
 	text.Text = p.text
-	text.TextSize = if Ui.wide(p.text, 27) > 390 * 1.9 then 23 else 27
+	dress(f, p)
 	tag.Visible, skip.Visible = p.n ~= nil, p.step
 	if p.n then
 		count.Text = L.t("of", p.n, Novice.LAST)
@@ -185,6 +196,7 @@ end
 local function pose()
 	local f = card :: ImageLabel
 	local y, turn, k = 0, 0, 1
+	local top = page ~= nil and page.over == true -- над окном: строки под ней не закрыты, выезжает сверху и уходит вверх
 	if mode == "in" then
 		local u = clock / 0.46
 		y = 190 * (1 - spring(u, 1.5))
@@ -197,7 +209,11 @@ local function pose()
 		k = 1 + 0.07 * exp(-7 * max(0, clock - 0.13)) * sin(max(0, clock - 0.13) * 26) -- печать ударила, карточка вздрогнула
 		turn = -1.6 * exp(-7 * max(0, clock - 0.13)) * sin(max(0, clock - 0.13) * 21)
 	end
-	f.Position = UDim2.new(0.5, 0, 1, -122 + y)
+	if top then
+		f.Position, k = UDim2.new(0.5, 0, 0, 118 - y), k * 0.8
+	else
+		f.Position = UDim2.new(0.5, 0, 1, -122 + y)
+	end
 	f.Rotation, size.Scale = turn, k
 	local nod = if mode == "stamp" then 9 * exp(-4 * clock) * sin(clock * 15) elseif mode == "in" then -10 * exp(-3.5 * clock) * sin(clock * 12) else 0
 	host.Rotation = -6 + nod + 1.2 * sin(life * 2.1)
@@ -493,6 +509,9 @@ function Guide.update(dt: number)
 	if box and (Hud.window or not Hud.home()) then
 		Guide.closeNews()
 	end
+	-- Внизу карточка лежит под кнопками лагеря (1): уходя, она ныряет за «Старт». Над окном и с новостью лист выше окон (4).
+	local screen = layer.Parent :: ScreenGui
+	screen.DisplayOrder = if box or page and page.over then 5 else 0
 end
 
 -- Упряжка: пустое место при свободном звере или свободный сильнее того, кто в ней.
@@ -565,7 +584,7 @@ local function manual(b: Frame)
 end
 
 function Guide.init()
-	layer = Ui.screen("Guide", 5) -- выше окон (4): ответ на покупку выходит поверх «Прокачки»
+	layer = Ui.screen("Guide", 5) -- выше окон (4); карточка внизу сама уходит под кнопки лагеря (pose)
 	known, start = State.data.world, Zones.from(State.data.speed, State.data.best)
 	-- Ведущий держит карточку снизу, вплотную к кнопке заезда.
 	local f = Ui.panel(layer, UDim2.new(0.5, 0, 1, -122), UDim2.fromOffset(640, 108), C.yellow, V2(0.5, 1))

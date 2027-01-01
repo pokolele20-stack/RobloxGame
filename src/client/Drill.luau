@@ -185,7 +185,7 @@ local function schedule(d: any)
 			d.hud:hint("sign")
 		end
 	end
-	local help = Rules.HELP[d.nextHelp]
+	local help = if Hud.learning then nil else Rules.HELP[d.nextHelp] -- новичку за Robux ничего не предлагаем
 	if help and d.t >= help.at then
 		d.nextHelp += 1
 		-- На первой тренировке учатся тянуть, а почти взрослому зверю помощь пропала бы впустую.

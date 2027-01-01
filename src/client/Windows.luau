@@ -1018,6 +1018,34 @@ local function steps(data: any, id: string): (number, number)
 	end
 	return data.up[id] or 0, Balance.upgrades[id].max
 end
+Windows.now = os.clock -- проверки подставляют своё время
+local grown: { [string]: number } = {} -- когда строка выросла: окно за это время могло перестроиться, отклик продолжается
+-- Куплено: сани (или что там на строке) приседают, рвутся вперёд носом вверх и откатываются на место, строка вздрагивает, новое число вырастает.
+local function rejoice(f: GuiObject, pic: GuiObject, value: TextLabel, since: number)
+	local rest, size = pic.Position, Ui.scale(pic)
+	local big, was = Ui.scale(value), value.TextColor3
+	f.ZIndex, pic.ZIndex, value.ZIndex = 3, 4, 4
+	table.insert(timers, function()
+		local t = Windows.now() - since
+		if t > 1.5 then
+			pic.Position, pic.Rotation, size.Scale, f.Rotation, big.Scale, value.TextColor3 = rest, -4, 1, 0, 1, was
+			return
+		end
+		local crouch = math.sin(math.clamp(t / 0.16, 0, 1) * math.pi)
+		local u = math.max(0, t - 0.13)
+		local rush = if u < 0.16 then 1 - (1 - u / 0.16) ^ 3 else math.exp(-5 * (u - 0.16)) * math.cos((u - 0.16) * 13)
+		if t < 0.13 then
+			rush = 0
+		end
+		pic.Position = rest + UDim2.fromOffset(-9 * crouch + 30 * rush, 5 * crouch - 7 * math.abs(rush))
+		pic.Rotation = -4 + 5 * crouch - 15 * rush
+		size.Scale = 1 - 0.1 * crouch + 0.32 * math.max(0, rush)
+		f.Rotation = if u > 0 then 1.1 * math.exp(-5.5 * u) * math.sin(u * 30) else 0
+		local k = math.clamp(u / 0.12, 0, 1)
+		big.Scale = 1 + 0.45 * k * math.exp(-3.6 * math.max(0, u - 0.12)) * (1 + 0.25 * math.sin(u * 20))
+		value.TextColor3 = was:Lerp(C.yellow, k * (1 - math.clamp((t - 0.9) / 0.5, 0, 1)))
+	end)
+end
 local filled: { [string]: number } = {} -- сколько было закрашено в прошлый раз: новый блок впрыгивает
 function builders.upgrades(b: Frame, data: any)
 	-- Все пять строк видны сразу. На телефоне строка ниже, поэтому имя и числа стоят слева от блоков, а не над ними.
@@ -1063,13 +1091,11 @@ function builders.upgrades(b: Frame, data: any)
 				Ui.tween(block, 0.45, { BackgroundColor3 = C.yellow })
 			end
 		end
-		if have == (filled[id] or have) + 1 and not Env.test then -- куплено: картинка подпрыгивает, новое число вырастает
-			pic.Size, pic.Rotation, pic.ZIndex = UDim2.fromOffset(high * 1.9, high * 1.9), 12, 4
-			Ui.tween(pic, 0.9, { Size = UDim2.fromOffset(high * 1.18, high * 1.18), Rotation = -4 }, Enum.EasingStyle.Elastic)
-			value.TextColor3, value.ZIndex = C.yellow, 4
-			local s = Ui.scale(value, 1.7)
-			Ui.tween(s, 0.55, { Scale = 1 })
-			Ui.tween(value, 0.9, { TextColor3 = Ui.WHITE }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		if have == (filled[id] or have) + 1 then
+			grown[id] = Windows.now()
+		end
+		if Windows.now() - (grown[id] or -9) < 1.5 then
+			rejoice(f, pic, value, grown[id])
 		end
 		filled[id] = have
 		if stat.max then
