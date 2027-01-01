@@ -447,7 +447,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 			paw(o, key, V3(0, 1.8 * fly + keys({ { 0, 0 }, { 0.2, -0.3 }, { 0.5, 0.15 }, { 0.8, -0.1 }, { 1, 0 } }, u), keys({ { 0, 0.05 }, { 0.2, 0.3 }, { 0.55, 0 }, { 1, -0.15 } }, u) + 0.06 * side), keys({ { 0, 0.2 }, { 0.2, 0.9 }, { 0.5, 0.5 }, { 0.85, -0.1 }, { 1, 0 } }, u))
 		elseif up[key] > 0.02 then
 			local h: number = up[key]
-			paw(o, key, V3(0.05, 0.74 * h, -0.02 * h), 0.55 * h)
+			paw(o, key, V3(0.05, 0.6 * h, 0.02 * h), 0.5 * h)
 		end
 	end
 end

@@ -282,7 +282,7 @@ local function part(mark, judge)
 			note(mark .. ": поворот " .. n.name, a, if head then 14 else 32, true)
 			local key = if head then "голова" else "остальные"
 			if a > (most[key] or { 0 })[1] then most[key] = { a, n.name, mark } end
-			if opt.debug and a > 30 then local b = bodies[rig] for _, l in (b and b.legs or {}) do print("  ", r3(T), n.name, math.floor(a), l.name, l.mode, "u", l.u, "q", l.q, "off0", l.off0, "duty", b.duty, "ph", b.phase, "wait", l.wait, "gait", b.gait, "lie", l.lie, "roll", l.roll, "way", l.way ~= nil, "rise", l.rise) end end
+			if opt.debug and a > 30 then local b = bodies[rig] for _, l in (b and b.legs or {}) do print("  ", r3(T), n.name, math.floor(a), l.name, l.mode, "u", l.u, "dur", l.dur, "st", b.state, "v", b.info.speed, "f", b.o and b.o["f" .. l.key], "q", l.q, "off0", l.off0, "duty", b.duty, "ph", b.phase, "wait", l.wait, "gait", b.gait, "lie", l.lie, "roll", l.roll, "way", l.way ~= nil, "rise", l.rise) end end
 		end
 		faced[n] = n.world.Rotation
 		spot[n], pace[n] = p, v
