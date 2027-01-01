@@ -259,7 +259,7 @@ local function put(side: number, w: number, t: number): any -- повернул 
 	local m = -side
 	o["FinA" .. x .. "1"] = V3(0, -0.3 * m, -0.5 * m) * w + V3(0, 0.12 * m, 0.22 * m) * (1 - w)
 	o["FinA" .. x .. "2"] = V3(0, 0.1 * m, (-0.35 + 0.05 * sin(t * 2)) * m) * w
-	o["FinB" .. x .. "1"] = V3(0, (0.25 - 0.95 * w) * m, (-0.42 - 0.1 * w) * m)
+	o["FinB" .. x .. "1"] = V3(0, (0.25 - 1.3 * w) * m, (-0.42 - 0.1 * w) * m)
 	o["FinB" .. x .. "2"] = V3(0, (0.1 - 0.35 * w) * m, -0.2 * m)
 	return o
 end
@@ -286,7 +286,7 @@ function Whale.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame, 
 	local come = ease(1 - left / 0.62)
 	-- Поднимается со спины, выходит вбок за крыло и опускается к руке.
 	local home: Vector3 = b.body * (b.homes.Planet + LIFT * b.s)
-	local way = keys({ { 0, V3(0, home.Y, home.Z) }, { 0.35, V3(-3, home.Y + 0.6, home.Z + 2) }, { 0.7, V3(-5.9, home.Y * 0.55, Z + 1.6) }, { 1, SPOT } }, come)
+	local way = keys({ { 0, V3(0, home.Y, home.Z) }, { 0.35, V3(-3, home.Y + 0.6, home.Z + 2) }, { 0.7, V3(-7.2, home.Y * 0.62, Z + 1.8) }, { 1, SPOT } }, come)
 	b.own.way = { at = side3(way, one.side), w = ease(1 - left / 0.56) }
 	b.own.edge = one.side * ease(1 - left / 0.3)
 	if not one.hits.dig then
@@ -460,7 +460,9 @@ function Whale.slide(one: any, t: number): (Stance.Spec, any)
 		one.fly = { h = r.hip * k, l = V3(-r.lf.X, r.lf.Y, r.lf.Z) * k, r = r.rf * k }
 	end
 	local f = one.fly or { h = r.hip * k, l = V3(-r.lf.X, r.lf.Y, r.lf.Z) * k, r = r.rf * k }
-	local u = clamp((t - OFF) / (LAND - OFF), 0, 1)
+	-- Толчок ногами: таз разгоняется 0,08 с, а не срывается за кадр.
+	local push = max(0, t - OFF + 0.05)
+	local u = clamp((if push < 0.08 then push * push / 0.16 else push - 0.04) / (LAND - OFF + 0.01), 0, 1)
 	local G = V3(GO.X, 0, GO.Z)
 	-- Ступни встали впереди таза: он доезжает до них и сразу уходит в просадку, без остановки в воздухе.
 	local late = t - LAND
@@ -603,7 +605,7 @@ function Whale.stunt(one: any, u: number, s: any, hands: any, _: number, tools: 
 	local fly = ease((t - T0 + 0.06) / 0.1) * (1 - ease((t - T1) / 0.16))
 	-- Орбита наклонена: спереди проходит ниже морды седока не закрывая, сзади выше хвоста. Начинается и кончается над спиной.
 	local open = ease((t - T0) / 0.42) * (1 - ease((t - T1 + 0.42) / 0.42))
-	local path = V3(-R.X * sin(a), -2.6 * (1 - cos(a)) / 2 + 1.2 * sin(pi * clamp((t - T0) / 0.4, 0, 1)), (if cos(a) < 0 then R.Y else R.Z) * cos(a))
+	local path = V3(-R.X * sin(a), -2.6 * (1 - cos(a)) / 2 + 1.2 * sin(pi * clamp((t - T0) / 0.4, 0, 1)), R.Z * cos(a) - (R.Y - R.Z) * min(0, cos(a)) ^ 2)
 	local at = home + V3(path.X, path.Y, path.Z) * open - V3(0, 0.25, 0) * wind
 	own.way = if fly > 0 or wind > 0 then { at = at, w = max(fly, 0.4 * wind) } else nil
 	local yaw = near(-max(0, a - pi / 2) * (1 - ease((a - 1.5 * pi) / (pi / 2))) - 2 * pi * ease((a - 1.5 * pi) / (pi / 2)))
