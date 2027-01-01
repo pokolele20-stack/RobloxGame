@@ -172,7 +172,7 @@ end
 -- Зверь, который встал между камерой и игроком, просвечивает: только на приходе, посадке и сходе. Гаснет и возвращается за 0,15 с, сияние ступени прячется само (Aura).
 -- Прозрачнее половины нарочно: шерсть и шипы лежат в несколько слоёв, и каждый закрывает заново.
 local CLEAR, VEIL = 0.85, 0.15
-local veil: { rig: any, now: number, hold: number } = { rig = nil, now = 0, hold = 0 }
+local veil: { rig: any, body: any, now: number, hold: number } = { rig = nil, body = nil, now = 0, hold = 0 }
 Mount.veil = veil
 local function tint(k: number)
 	for _, o in veil.rig.model:GetDescendants() do
@@ -180,11 +180,14 @@ local function tint(k: number)
 			(o :: any).LocalTransparencyModifier = k
 		end
 	end
+	for _, o in (veil.body and veil.body.worn) or {} do -- седло и рукояти гаснут вместе со зверем
+		o.LocalTransparencyModifier = k
+	end
 	veil.now = k
 end
 local function drop(body: Kit.Body)
 	if veil.rig == body.rig then
-		veil.rig, veil.now = nil, 0
+		veil.rig, veil.body, veil.now = nil, nil, 0
 	end
 	body.rig:destroy()
 end
@@ -205,7 +208,7 @@ local function unveil(one: any, eye: Vector3, dt: number)
 		if veil.rig then
 			tint(0)
 		end
-		veil.rig = b.rig
+		veil.rig, veil.body = b.rig, b
 	end
 	if not veil.rig then
 		return
@@ -217,7 +220,7 @@ local function unveil(one: any, eye: Vector3, dt: number)
 	if now > 0 or veil.now > 0 then
 		tint(now)
 	elseif not b then
-		veil.rig = nil
+		veil.rig, veil.body = nil, nil
 	end
 end
 
