@@ -345,15 +345,15 @@ end
 
 -- ---------- вечный ----------
 
--- Корона из семи призм парит над головой, с плеч течёт радуга из семи полос. Призмы стоят порознь, раз в несколько секунд по ним пробегает оборот.
+-- Корона из семи призм парит над головой. Призмы стоят порознь, раз в несколько секунд по ним пробегает оборот.
 local function crown(a: Aura)
 	local line = Crest[a.rig.id]
-	local P = {}
 	dust(a, 1, { tex = "star", colors = { "FFFFFF", "FFB0E0", "A0F0FF" }, size = 0.1, rate = 8, life = 1.4, speed = 0.05, up = 0.05, glow = 0.9 })
-	dust(a, 2, { tex = "shard", colors = { "FF8CC8", "FFE06B", "6BE8FF" }, size = 0.06, rate = 9, life = 1.5, speed = 0.08, up = -0.05, glow = 0.6, spin = 120 })
+	for i = 1, 12 do -- радуга со спины есть в модели, владелец велел её убрать (01.01.2027)
+		put(a, 1, "N" .. i, AWAY)
+	end
 	a.step = function()
 		local t, go, x = a.t, a.go, a.x
-		x.run += a.dt * 5 * go -- на бегу волна быстрее; копится, чтобы на разгоне не перескакивала
 		local head = spot(a, line.head)
 		x.head = if x.head then x.head:Lerp(head, 1 - exp(-a.dt * (1.2 + 5 * go))) else head
 		local top = V3(x.head.X, a.head + 1.4, x.head.Z + 0.4 + 0.5 * go) -- высота от сглаженного темени: на вдохи и кивки корона не отвечает
@@ -365,28 +365,9 @@ local function crown(a: Aura)
 			local p = top + V3(tip.X * 2.1, 0.2 * sin(t * 1.6 + i * 0.95) + 0.35 * sin(chime * pi) + 0.32 * abs(q), tip.Z * 2.1 + 0.6 + 0.5 * go * abs(q))
 			put(a, 1, "K" .. i, grow(p, UP + tip * 0.3 + V3(0, 0, 0.35 * go)) * ANG(0, i + chime * pi * 2, 0))
 		end
-		-- Радуга: круглой дугой со спины на землю, конец отгибается по снегу; на бегу летит следом волной, дальше своего места в упряжке не тянется.
-		-- По длине она закручена, и завиток бежит к концу: плоская лента сбоку была видна ребром, как доска.
-		local root = spot(a, line[4]) + V3(0, 0.1, 0)
-		local wide = a.l + 5.5
-		local wave = t * 1.7 + x.run
-		for i = 0, 11 do
-			local u = i / 11
-			local free = min(1, u * 2)
-			local tip = ease((u - 0.72) / 0.28)
-			local arc = V3(1.1 * free * sin(u * 4 - wave), root.Y * (1 - u) + 0.6 * u + 6 * sin(u * pi) + 0.9 * tip, root.Z + wide * (1 - cos(u * pi)) / 2 + 2.6 * tip)
-			local fly = root + V3(0.9 * free * sin(u * 5 - wave) - a.turn * 2.5 * u * u, 3.2 * sin(min(1, u * 1.25) * pi * 0.6) + 1.1 * free * sin(u * 7 - wave), 9.5 * u)
-			P[i] = arc:Lerp(fly, go)
-		end
-		for i = 0, 11 do
-			local u = i / 11
-			local along = P[min(11, i + 1)] - P[max(0, i - 1)]
-			put(a, 1, "N" .. (i + 1), trail(P[i], along, UP) * ANG(0, 0, min(1, u * 1.8) * (0.6 + 0.75 * sin(u * 5.5 - wave))))
-		end
 		dot(a, 1, top + V3(0, 1, 0))
-		dot(a, 2, P[8])
 	end
-	a.x = { run = 0 }
+	a.x = {}
 end
 
 -- ---------- удачливый ----------
