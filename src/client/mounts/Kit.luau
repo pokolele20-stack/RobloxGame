@@ -538,6 +538,10 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			l.p = V3(at.X, l.to.Y, at.Z)
 			step(l, l.to, l.toYaw, 0.2, 0)
 			l.high0 = max(0, at.Y - l.to.Y)
+			l.q = 0 -- доносит к себе: запас высоты от бега ей не нужен, иначе колено уходит к груди
+			if look.upright then
+				l.curl = min(l.curl, 0.32)
+			end
 		end
 		if w and l.way and l.way ~= w and l.mode == "step" then -- походка сменилась, пока лапа в воздухе: доносит по той дуге, с которой оторвалась
 			w = l.way

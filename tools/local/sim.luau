@@ -381,6 +381,7 @@ for _, w in string.split(WHAT, ",") do
 	elseif w == "start" then stick = V3.zero run(1, "", false) stick = F run(1, "разгон", true)
 	elseif w == "run" then stick = F run(1.5, "бег", false) run(2.2, "бег", true)
 	elseif w == "stop" then stick = F run(1, "", false) stick = V3.zero run(1, "встал", true)
+	elseif w == "back" then stick = F run(2, "бег", true) stick = V3.new(1, 0, 0) run(0.7, "поворот", true) stick = -F run(0.7, "поворот", true) stick = V3.zero run(1, "встал", true) -- как в mountride: поперёк, назад, стоп
 	elseif w == "turn" then stick = F run(0.6, "", false) run(2.2, "поворот", true, function(t) stick = V3.new(math.sin(t * 2.4), 0, -math.cos(t * 2.4)) end)
 	elseif w == "jump" then stick = V3.zero run(if Mount.all[me] and Mount.all[me].body.snake then 1.8 else 0.8, "", false) jump() run(1.6, "прыжок", true)
 	elseif w == "leap" then stick = F run((tonumber(process.env.RUN) or 1.2) - 3 / 60, "", false) run(3 / 60, "прыжок с бега", true) jump() run(1.6, "прыжок с бега", true)
