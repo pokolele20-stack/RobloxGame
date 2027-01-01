@@ -105,7 +105,7 @@ local function lens(dt)
 		if one and view0 then local look = (view0 :: CFrame).LookVector eye = math.atan2(-look.X, -look.Z) end
 		if one and one.phase == "ride" and stick.Magnitude > 0 then eye += math.clamp((yaw - eye + math.pi) % (2 * math.pi) - math.pi, -2.2 * dt, 2.2 * dt) end
 		local l = Mount.lens()
-		cam.CFrame = CFrame.new(r.Position + V3(0, 1.5, 0) + hum.CameraOffset) * CFrame.Angles(0, eye, 0) * CFrame.Angles(-0.3, 0, 0) * CFrame.new(0, 0, if l then l.dist else 12.5)
+		cam.CFrame = CFrame.new(r.Position + V3(0, 1.5, 0) + r.CFrame:VectorToWorldSpace(hum.CameraOffset)) * CFrame.Angles(0, eye, 0) * CFrame.Angles(-0.3, 0, 0) * CFrame.new(0, 0, if l then l.dist else 12.5)
 		cam.FieldOfView = 70
 		return
 	end
@@ -144,6 +144,10 @@ local function step(dt)
 end
 -- Замеры: место костей, лап, седла и рук.
 _G.Mark = function(f)
+	local top = real:FindFirstChild("Head")
+	f.who = if top then { top.Position.X, top.Position.Y, top.Position.Z } else nil -- камеру меряет camnum.py
+	local glass = Mount.lens()
+	f.dist = if glass then glass.dist else 12.5
 	local one = Mount.all[me]
 	if not one or not one.body.base then return end
 	local b = one.body

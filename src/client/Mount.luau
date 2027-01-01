@@ -175,7 +175,7 @@ end
 ---------------------------------------------------------------------------
 local held: { hum: Humanoid, jump: number, high: number }? = nil
 -- Взгляд игрока: выше и дальше, пока он верхом. Разгоняется и встаёт плавно, за всю посадку; на сходе спускается к игроку, а отъезд держит, пока зверь не уйдёт.
-type Lens = { hum: Humanoid, root: BasePart, look: any, s: number, min: number, max: number, from: number, high: number, hv: number, far: number, fv: number, dist: number, soar: number }
+type Lens = { hum: Humanoid, root: BasePart, look: any, s: number, min: number, max: number, from: number, high: number, hv: number, far: number, fv: number, dist: number, soar: number, slip: Vector3, sv: Vector3 }
 local lens: Lens? = nil
 Mount.lens = function(): Lens?
 	return lens
@@ -514,13 +514,7 @@ local function rider(one: One, dt: number)
 		Kit.move(b, dt, base, want, swift)
 		if left <= 0 then
 			heap(one, p, 9)
-			if one.look.call then -- и в этот кадр зверь держит лапы там, где их ставит зов
-				(one.look.call :: any)(one, one.gap, 0, base.Position)
-			end
-			one.phase, one.t = "up", 0
-			one.at = one.goal
-			Saddle.shift(doll, one.goal:ToObjectSpace(floor))
-			return
+			left = 0
 		end
 		if not one.hits.whistle and one.t > 0.27 then
 			one.hits.whistle = true
@@ -685,7 +679,7 @@ local function rider(one: One, dt: number)
 			local at = Kit.grip(b, side)
 			local n = V3(0.45 * side, 0.85, 0.1)
 			if h and h.p then
-				return { at = at:Lerp(h.p, h.on or 1), n = n, w = 1 }
+				return { at = at:Lerp(h.p, h.on or 1), n = if h.n then n:Lerp(h.n, h.on or 1) else n, w = 1 }
 			end
 			return { at = at, n = n, w = if h and h.free then 1 - h.free else 1 }
 		end
@@ -748,6 +742,11 @@ local function rider(one: One, dt: number)
 		for i, m in one.joints do
 			m.Transform = before[i]:Lerp(m.Transform, if one.legs[i] then w * step else w)
 		end
+	end
+	if one.phase == "come" and one.t >= one.gap then -- поза зова этого кадра уже стоит: посадка начнётся с неё
+		one.phase, one.t = "up", 0
+		one.at = one.goal
+		Saddle.shift(doll, one.goal:ToObjectSpace(floor))
 	end
 	one.shown = one.at
 end
@@ -857,29 +856,36 @@ local function spring(x: number, v: number, to: number, w: number, dt: number): 
 	local c = (v + w * e) * dt
 	return to + (e + c) * gone, (v - w * c) * gone
 end
+-- slip: корень переставили на место схода, а камера доезжает туда сама. Сдвиг Roblox считает в осях корня.
+local function aim(l: any)
+	l.hum.CameraOffset = V3(0, l.high + l.soar, 0) + l.root.CFrame:VectorToObjectSpace(l.slip)
+end
 local function gaze(dt: number)
 	local one = mine()
-	if one and one.phase == "come" or Env.film then
+	if one and one.phase == "come" and one.t < one.gap - (one.look.early or 0.8) or Env.film then -- отходит заранее: зверь уже рядом, когда встаёт
 		one = nil
 	end
 	local l = lens
 	if one and (not l or l.hum ~= one.hum) then
 		local p = Env.player
 		local out = (Env.camera().CFrame.Position - one.root.Position - V3(0, 1.5, 0)).Magnitude
-		l = { hum = one.hum, root = one.root, look = one.look, s = one.body.s, min = if l then l.min else p.CameraMinZoomDistance, max = if l then l.max else p.CameraMaxZoomDistance, from = clamp(out, 4, 60), high = 0, hv = 0, far = 0, fv = 0, dist = out, soar = 0 }
+		l = { hum = one.hum, root = one.root, look = one.look, s = one.body.s, min = if l then l.min else p.CameraMinZoomDistance, max = if l then l.max else p.CameraMaxZoomDistance, from = clamp(out, 4, 60), high = 0, hv = 0, far = 0, fv = 0, dist = out, soar = 0, slip = Vector3.zero, sv = Vector3.zero }
 		lens = l
 	end
 	if not l then
 		return
 	end
 	local small = Env.view().Y < 500 -- телефон: хвост и круп закрывали бы дорогу, поэтому выше
-	local high, far, soar, quick = 0, 0, 0, 3.4
+	local high, far, soar, quick, rise = 0, 0, 0, 3.4, 5
 	if one then
 		l.look, l.s = one.look, one.body.s
 		if one.phase ~= "down" then
+			quick = 4.7 / ((one.look.early or 0.8) + one.look.board.long) -- отъезд растянут на всю посадку
+			rise = 5 / one.look.board.long
+		end
+		if one.phase == "up" or one.phase == "ride" then -- поднимается вместе с игроком, а не раньше
 			high = (if one.look.tall then (one.look.tall :: any)(one) else one.look.seat.Y * one.body.s) - 0.7 + (if small then 1 else 0)
 			soar = if one.trick then one.body.own.soar or 0 else 0 -- soar: зверь в трюке взлетел сам, камера провожает
-			quick = if one.phase == "up" then 4.2 / (one.look.board.long :: number) else 4
 		end
 		far = 1
 	else
@@ -889,7 +895,7 @@ local function gaze(dt: number)
 			end
 		end
 	end
-	l.high, l.hv = spring(l.high, l.hv, high, if one and one.phase == "down" then 5 else quick, dt)
+	l.high, l.hv = spring(l.high, l.hv, high, rise, dt)
 	l.far, l.fv = spring(l.far, l.fv, far, if one then quick else 2.6, dt)
 	l.soar += (soar - l.soar) * (1 - exp(-dt * 3.2))
 	if not one and (not l.hum.Parent or l.far < 0.01 and l.high < 0.02) then
@@ -898,7 +904,9 @@ local function gaze(dt: number)
 	end
 	local ride = max(l.from, (l.look.zoom or 17) + (if small then 2.5 else 0.5))
 	l.dist = l.from + (ride - l.from) * l.far
-	l.hum.CameraOffset = V3(0, l.high + l.soar, 0)
+	local gone = (l.sv + l.slip * 6.5) * dt
+	l.slip, l.sv = (l.slip + gone) * exp(-6.5 * dt), (l.sv - gone * 6.5) * exp(-6.5 * dt)
+	aim(l)
 	if not Env.test then -- дальше игрок отъезжает сам; уходя, камера возвращается туда, где была
 		Env.player.CameraMinZoomDistance = min(l.dist, l.max)
 		Env.player.CameraMaxZoomDistance = if one then l.max else max(l.min, min(l.max, l.dist + 0.05))
@@ -1061,7 +1069,12 @@ local function drive(dt: number)
 		local spot = one.goal * (if look.spot then (look.spot :: any)(one) else CF(one.side * (look.wide + 1.15), 0, seat.Z) * A(0, one.side * pi / 2, 0))
 		if one.t > look.leave.off and not one.hits.off then
 			one.hits.off = true
+			local was = root.Position
 			root.CFrame = spot + V3(0, one.doll.d.stand, 0)
+			if lens then
+				lens.slip += (was - root.Position) * FLAT
+				aim(lens)
+			end
 		end
 		if one.hits.off then
 			local _, y = spot:ToEulerAnglesYXZ()
