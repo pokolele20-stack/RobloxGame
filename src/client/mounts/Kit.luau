@@ -564,6 +564,15 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			if l.mode == "on" then
 				l.q = if u > 0.5 + 0.5 * b.duty then 0 else clamp(u / b.duty, 0, 1) -- коснулась чуть раньше срока: это начало опоры, а не конец
 			end
+			if look.firm then -- походка сменилась посреди опоры: стопа дотолкивает, а не возвращается к её началу
+				local leg: any = l
+				if l.mode == "on" then
+					l.q = max(l.q, leg.keep or 0)
+					leg.keep = l.q
+				else
+					leg.keep = nil
+				end
+			end
 			local stuck: number = if l.mode == "on" and u >= 0.96 then (l.stuck or 0) + dt else 0
 			l.stuck = stuck -- походка сменилась, и своя доля всё не наступает: не ждёт позади, а переступает
 			if l.mode == "on" and (u > b.duty and u < 0.96 or l.lost and u > 0.08 or torn or stuck > 0.05) then -- оторванная на бегу идёт дальше, а не висит
