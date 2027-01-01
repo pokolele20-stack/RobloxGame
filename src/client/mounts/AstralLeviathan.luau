@@ -534,7 +534,7 @@ function Whale.depart(q: any, dt: number, tools: any): (CFrame, string?, number,
 	o.y = LOW * (1 - go) + (LOW + 0.9) * go - 0.25 * nod
 	-- Ближние крыло и плавник не возвращает, пока игрок отходит: он может уйти сразу и вдоль бока.
 	local near1 = put(side, 1, b.t)
-	for n, from in { FinA = 0.55, FinB = SKY + 0.1 } do -- плавник расправляет уже в воздухе
+	for n, from in { FinA = 0.55, FinB = SKY + 0.1 } :: { [string]: number } do -- плавник расправляет уже в воздухе
 		local keep = 1 - ease((t - from) / 0.5)
 		for _, j in { "1", "2" } do
 			local name = n .. (if side < 0 then "L" else "R") .. j
