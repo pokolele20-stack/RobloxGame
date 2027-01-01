@@ -22,7 +22,7 @@ local DROPS: Make.Burst = { color = Color3.fromHex("7FE0F5"), color2 = Color3.fr
 local SNOW: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("DDF1FF"), size = 1, life = 0.5, speed = 11, smoke = true, spread = 42, gravity = 20 }
 
 local Nautilus: any = {
-	height = 9, run = 36, soak = 0.45, nose = 5.6, zoom = 19, bounce = 9, bow = 1, turn = 1.05, room = 11, spring = 1, loft = 0.1, settle = 0.3, off = 6.4, print = 0, fidget = true, bye = true, close = 0.78,
+	height = 9, run = 36, soak = 0.45, nose = 5.6, zoom = 22, bounce = 9, bow = 1, turn = 1.05, room = 11, spring = 1, loft = 0.1, settle = 0.3, off = 6.4, print = 0, fidget = true, bye = true, close = 0.78,
 	seat = V3(0, 3.1, 1), grip = { V3(0.4, 4, -0.7) }, wide = 2.1, hang = V3(1, -2, 0), legs = {},
 	glide = { fall = 13, flap = 34, over = 13 },
 	gaits = { -- шаг это один толчок струёй
@@ -83,56 +83,66 @@ local function hear(at: Vector3, name: string, pitch: number, loud: number)
 		Sound.play(name, pitch, loud * (1 - far / 80))
 	end
 end
--- Струя из воронки: комья воды летят вдоль неё и тают, за ними брызги; снег, по которому она прошла, вспухает.
-local WET, GOBS = { Color3.fromHex("46BDEB"), Color3.fromHex("8FE8F8"), Color3.fromHex("D5FAFF") }, 9
+-- Струя из воронки: вытянутые капли летят одна за другой и сливаются в струю, на конце рвутся; снег, по которому она прошла, вспухает.
+local WET, GOBS, EACH, LIFE = { Color3.fromHex("46BDEB"), Color3.fromHex("8FE8F8"), Color3.fromHex("6FD3F2") }, 14, 1 / 50, 0.27
 type Gob = { part: BasePart, p: Vector3, v: Vector3, t: number, size: number }
 local function spray(b: any, k: number, dt: number)
 	local base = b.base :: CFrame
 	local h: CFrame = base * head(b)
 	local at, way = h * (FUNNEL * b.s - b.homes.Head), h:VectorToWorldSpace(SPOUT)
-	if (Env.camera().CFrame.Position - at).Magnitude > 110 then
+	if (Env.camera().CFrame.Position - at).Magnitude > 90 then
 		return
 	end
 	if not b.gobs then
 		b.gobs, b.gobAt = {}, 0
+		local water = Instance.new("Model")
+		water.Name, water.Parent = "Water", b.rig.model
 		for n = 1, GOBS do
-			local part = Make.part(V3(0.1, 0.1, 0.1), CF(at), WET[n % 3 + 1], b.rig.model, Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+			local part = Make.part(V3(0.1, 0.1, 0.1), CF(at), WET[n % 3 + 1], water, Enum.Material.SmoothPlastic)
+			local round = Instance.new("SpecialMesh")
+			round.MeshType, round.Parent = Enum.MeshType.Sphere, part
 			part.CastShadow, part.Transparency = false, 1
 			table.insert(b.gobs, { part = part, p = at, v = way, t = 9, size = 1 })
 		end
 	end
-	for n = 1, 2 do
+	local fly = b.vel * 0.45 + way * (24 + 8 * k)
+	local owe = (b.gobOwe or 0) + dt
+	while owe > EACH do
+		owe -= EACH
 		b.gobAt = b.gobAt % GOBS + 1
 		local g: Gob = b.gobs[b.gobAt]
-		local a = b.t * 37 + n * 2.4
-		g.p, g.t, g.size = at + way * (n * 0.5), 0, (0.75 + 0.35 * abs(sin(a))) * (0.6 + 0.4 * k)
-		g.v = b.vel * 0.35 + way * (25 + 9 * k) + V3(sin(a), cos(a * 1.3), cos(a)) * 1.7
+		local a = b.gobAt * 2.4 + b.t
+		g.v = fly + V3(sin(a), cos(a * 1.3), cos(a)) * 0.9
+		g.p, g.t, g.size = at + (fly - b.vel) * owe, 0, (0.95 + 0.14 * sin(a * 3)) * (0.6 + 0.4 * k) -- родилась owe назад: капли идут ровно при любой частоте кадров
 	end
-	Fx.burst(CFrame.lookAlong(at, way) * A(-pi / 2, 0, 0), math.ceil(4 * k), DROPS)
-	if at.Y - base.Y < 3.4 then
-		Fx.burst(CFrame.lookAlong(V3(at.X, base.Y + 0.2, at.Z) + way * V3(3, 0, 3), way * V3(1, 0, 1) + V3(0, 0.75, 0)) * A(-pi / 2, 0, 0), math.ceil(3 * k), SNOW)
+	b.gobOwe = owe
+	if b.t >= (b.mistAt or 0) then
+		b.mistAt = b.t + 0.05
+		Fx.burst(CFrame.lookAlong(at, way) * A(-pi / 2, 0, 0), math.ceil(3 * k), DROPS)
+		if at.Y - base.Y < 3.4 then
+			Fx.burst(CFrame.lookAlong(V3(at.X, base.Y + 0.2, at.Z) + way * V3(3, 0, 3), way * V3(1, 0, 1) + V3(0, 0.75, 0)) * A(-pi / 2, 0, 0), math.ceil(3 * k), SNOW)
+		end
 	end
-	local _ = dt
 end
 local function gobs(b: any, dt: number)
 	local floor = (b.base :: CFrame).Y
 	for _, g in b.gobs or {} :: { Gob } do
 		if g.t < 9 then
 			g.t += dt
-			local u = g.t / 0.36
-			g.v = g.v * exp(-dt * 2.6) - V3(0, 30 * dt, 0)
+			local u = g.t / LIFE
+			g.v -= V3(0, 26 * dt, 0)
 			g.p += g.v * dt
 			if u >= 1 or g.p.Y < floor then
 				g.t, g.part.Transparency = 9, 1
 				continue
 			end
-			local d = g.size * (0.55 + 0.9 * u) * (1 - u * u)
-			g.part.Size, g.part.CFrame, g.part.Transparency = V3(d, d, d), CF(g.p), 0.12 + 0.3 * u
+			local d = g.size * (0.6 + 0.8 * u) * (1 - u ^ 3)
+			g.part.Size, g.part.CFrame, g.part.Transparency = V3(d, d, max(d, 2.9 * (1 - 0.55 * u))), CFrame.lookAlong(g.p, (g.v - b.vel).Unit), 0.08 + 0.3 * u
 		end
 	end
 end
 local function jet(b: any, power: number)
-	b.jet, b.jetAt, b.jetK = 0, 0, power
+	b.jet, b.jetK = 0, power
 	hear((b.base :: CFrame).Position, "steam", 1.25 - 0.25 * power + 0.08 * sin(b.t * 31), 0.1 + 0.22 * power)
 end
 
@@ -172,10 +182,7 @@ function Nautilus.finish(o: any, b: any, dt: number)
 	b.went, b.was0 = going, b.phase
 	if b.jet then
 		b.jet += dt
-		if b.jet >= b.jetAt and b.base then
-			b.jetAt += 0.045
-			b.spurt = true
-		end
+		b.spurt = b.base ~= nil
 		if b.jet > 0.19 then
 			b.jet = nil
 		end
@@ -265,7 +272,7 @@ end
 local function pulse(o: any, p: number, on: number)
 	local draw = ease(p / 0.17) * (1 - ease((p - 0.24) / 0.6)) -- рывком внутрь, медленно наружу
 	o.ret = 0.42 * on * draw
-	o.z = -on * 0.42 * (sin(TAU * (p - 0.3)) + 0.17 * sin(2 * TAU * (p - 0.3))) -- быстрее всего в конце толчка, дальше вода тормозит
+	o.z = -on * 0.62 * (sin(TAU * (p - 0.3)) + 0.17 * sin(2 * TAU * (p - 0.3))) -- быстрее всего в конце толчка, дальше вода тормозит
 	o.pitch = -0.1 - 0.16 * on + on * (0.11 * wave(p, 0.24) + 0.03 * wave(p, 0.2, 2)) -- струя ниже середины: нос вверх, потом качнуло обратно
 	o.y = HOVER + 0.08 + on * 0.1 * wave(p, 0.32)
 	o.bun = 0.45 + 0.55 * hill(p, 0.0, 0.13, 0.36, 0.92)
@@ -317,7 +324,8 @@ end
 ---------------------------------------------------------------------------
 -- Седок: стоит на капюшоне боком к волне, левая нога впереди
 ---------------------------------------------------------------------------
-local LEFT, RIGHT = V3(0.36, 2.62, -1.12), V3(-0.36, 2.33, -1.66)
+local LEFT, RIGHT = V3(0.36, 2.67, -1.12), V3(-0.36, 2.35, -1.66)
+local SOLE = { { V3(0.36, 2.56, -1.35), V3(0.36, 2.69, -0.85) }, { V3(-0.36, 2.2, -1.9), V3(-0.36, 2.43, -1.45) } } -- пятка и носок: ступня лежит по капюшону, как бы он ни наклонился
 local HORN = V3(0.44, 4.0, -0.67)
 function Nautilus.rest(b: any, side: number): Vector3
 	return Kit.bone(b, "Crest") * (V3(-HORN.X * side, HORN.Y, HORN.Z) * b.s - b.homes.Crest)
@@ -327,6 +335,10 @@ function Nautilus.chair(b: any): CFrame -- платформа под ногам�
 end
 function Nautilus.tall(one: any): number
 	return (3.15 + 0.3) * one.body.s + 2.2
+end
+local function toes(b: any, n: number): number -- носок вниз
+	local f = onHood(b, SOLE[n][2]) - onHood(b, SOLE[n][1])
+	return -math.atan2(f.Y, V3(f.X, 0, f.Z).Magnitude)
 end
 local function stand(one: any): Stance.Spec
 	local b, k = one.body, one.doll.k
@@ -343,14 +355,14 @@ local function stand(one: any): Stance.Spec
 	if stiff then
 		bend = 0.12 * k
 	end
-	local hip = (l + r) / 2 + face * V3(0.35 * one.lean.Z, 0, 0.1 + 0.16 * fast + 0.16 * shock + 0.3 * one.rush) + V3(0, toss - bend, 0)
+	local hip = (l + r) / 2 + face * V3(0.35 * one.lean.Z, 0, -0.05 + 0.04 * fast + 0.16 * shock + 0.3 * one.rush) + V3(0, toss - bend, 0)
 	local _, _, rz = Kit.seat(b):ToEulerAnglesYXZ()
 	local s: Stance.Spec = {
 		hip = hip / k,
-		lean = V3(0.1 + 0.12 * fast - 0.08 * shock + one.lean.X * 0.5 + 0.2 * one.rush, spin, one.lean.Z * 1.1 - rz * 0.35),
-		back = V3(0.1 + 0.12 * fast - 0.1 * fast * wave(p, 0.22) + one.drag.X * 0.8 + 0.6 * one.crouch, one.drag.Y, one.drag.Z * 0.7),
+		lean = V3(0.02 + 0.06 * fast - 0.08 * shock + one.lean.X * 0.5 + 0.2 * one.rush, spin, one.lean.Z * 1.1 - rz * 0.35),
+		back = V3(0.03 + 0.07 * fast - 0.1 * fast * wave(p, 0.22) + one.drag.X * 0.8 + 0.6 * one.crouch, one.drag.Y, one.drag.Z * 0.7),
 		look = V3(one.gaze + spin, 0.05 + 0.12 * fast + 0.2 * one.rush, -one.drag.Z * 0.5),
-		lh = V3(0.45, -1.2, -0.9), rh = V3(0.45, -1.2, -0.9), lf = Vector3.zero, rf = Vector3.zero, lt = V3(spin + 0.15, 0, 0), rt = V3(-spin + 0.45, 0, 0), tilt = Vector3.zero,
+		lh = V3(0.45, -1.2, -0.9), rh = V3(0.45, -1.2, -0.9), lf = Vector3.zero, rf = Vector3.zero, lt = V3(spin + 0.15, toes(b, 1), 0), rt = V3(-spin + 0.45, toes(b, 2), 0), tilt = Vector3.zero,
 	}
 	local up = V3(0, toss * 0.7, 0)
 	s.lf, s.rf = V3(-(l + up).X, (l + up).Y, (l + up).Z) / k, (r + up) / k
