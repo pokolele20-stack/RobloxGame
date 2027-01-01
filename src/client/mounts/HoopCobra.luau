@@ -200,7 +200,7 @@ function Hoop.finish(o: any, b: any, dt: number)
 	local want = own.fresh or own.hold or o.wheel > 0.5
 	e.calm = if want then 0 else e.calm + dt
 	-- Катилась и встала: раскрывается не сразу, иначе от дрожащей ручки мигала бы между витком и колесом.
-	e.goal = if want or e.goal == 1 and not own.perch and b.state == "idle" and e.calm < 0.35 then 1 else 0
+	e.goal = if want or e.goal == 1 and not own.perch and (b.state == "idle" or b.state == "roll") and e.calm < 0.35 then 1 else 0
 	if not b.snake then
 		b.snake, e.w = e, if b.own.morph then 0 else e.goal -- из двора: лежала змейкой, сворачивается на ходу
 	end
