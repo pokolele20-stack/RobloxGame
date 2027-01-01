@@ -36,10 +36,11 @@ local P = Glaucus.poses
 ---------------------------------------------------------------------------
 -- A C D: плечо пары (назад, вниз, ребром), a c d: кисть. AL AR и так далее: добавка одному боку. t1..t4: суставы хвоста вниз, ty: весь хвост влево. turned: крен переворота.
 local PAIRS = { "A", "C", "D" }
-local DEFAULT: { [string]: any } = { A = V3(-0.1, 0, 0), C = V3(0.1, 0, 0), D = V3(0.2, 0, 0), a = V3(0.1, 0, 0), c = V3(0.1, 0, 0), d = V3(0.1, 0, 0), t1 = 0, t2 = 0.8, t3 = 0.9, t4 = -0.5, ty = 0, rein = 0, perk = 0, turned = 0 }
+local DEFAULT: { [string]: any } = { A = V3(-0.1, 0, 0), C = V3(0.1, 0, 0), D = V3(0.2, 0, 0), a = V3(0.1, 0, 0), c = V3(0.1, 0, 0), d = V3(0.1, 0, 0), t1 = 0, t2 = 0.8, t3 = 0.9, t4 = -0.5, ty = 0, curl = 0, rein = 0, perk = 0, turned = 0 }
 local TIPS: { [string]: { Vector3 } } = { A = { V3(1.35, 0.62, -1.05), V3(2.5, 0.65, -0.95), V3(2.64, 1.35, -0.7) }, C = { V3(1.7, 0.24, 0.12), V3(1.95, 0.95, 0.5), V3(1.6, 0.6, 1.15) }, D = { V3(1.1, 0.52, 1.3), V3(1.2, 0.8, 1.75) } }
 local UPTO = { A = -0.3, C = -0.3, D = -0.5 }
 local REACH = { A = 2.1, C = 1.4, D = 0.9 }
+local CURL = { 0.3, 0.95, 1.75, 2.65 }
 function Glaucus.finish(o: any, b: any, dt: number)
 	for k, v in DEFAULT do
 		if o[k] == nil then
@@ -62,8 +63,15 @@ function Glaucus.finish(o: any, b: any, dt: number)
 	local tail = b.tail or Sea.chain(b, { { "Tail", 4.4, 0.6 }, { "Tail2", 3.6, 0.55 }, { "Tail3", 3, 0.5 }, { "Tail4", 2.4, 0.42 } })
 	b.tail = tail
 	local wag = clamp(b.spin[4] * 0.1, -0.3, 0.3)
+	-- Свёрнут он по земле: каждая кость поворачивает вокруг отвеса, а не вокруг соседки, иначе калачик встал бы дыбом.
+	local curve = own.curve or 1
+	local past, pitch = CFrame.identity, 0
 	for n, l in tail do
-		Sea.bend(b, l, V3(o["t" .. n], (o.ty - wag) * 0.3, 0), dt)
+		pitch += o["t" .. n]
+		local now = A(0, (o.ty - wag) * 0.3 * n + curve * o.curl * CURL[n], 0) * A(pitch, 0, 0)
+		local x, y, z = (past:Inverse() * now):ToEulerAnglesYXZ()
+		Sea.bend(b, l, V3(x, y, z), dt)
+		past = now
 	end
 	local bank = clamp(b.spin[2] * 0.12, -0.4, 0.4)
 	b.limbs = b.limbs or {}
@@ -178,9 +186,10 @@ local function rest(o: any, i: Kit.Info)
 	o.A, o.a = V3(-0.35 + 0.08 * sin(t * 1.4), 0.45 + 0.06 * air, -0.35), V3(0.1 * sin(t * 1.4 - 0.7), 0.3, -0.25 + 0.1 * sin(t * 1.4))
 	o.C, o.c = V3(0.1 + 0.08 * sin(t * 1.4 - 0.9), 0.05 * air, 0), V3(0.1 * sin(t * 1.4 - 1.6), 0, 0)
 	o.D, o.d = V3(0.2 + 0.1 * sin(t * 1.4 - 1.8), 0, 0), V3(0.12 * sin(t * 1.4 - 2.5), 0, 0)
-	o.t1, o.t2 = 0.04 + 0.03 * sin(t * 1.2), 0.8 + 0.06 * sin(t * 1.2 - 0.7)
-	o.t3, o.t4 = 1.0 + 0.1 * sin(t * 1.2 - 1.4), -0.5 + 0.16 * sin(t * 1.2 - 2.1)
-	o.ty = 0.35 * sin(t * 0.7)
+	o.t1, o.t2 = 0.04, 0.97 + 0.02 * sin(t * 1.2 - 0.7)
+	o.t3, o.t4 = 0.92 + 0.02 * sin(t * 1.2 - 1.4), -0.66 + 0.06 * sin(t * 1.2 - 2.1)
+	o.ty = 0.16 * sin(t * 0.7)
+	o.curl = 1 + 0.06 * sin(t * 0.9) -- стоит: хвост свёрнут калачиком сбоку, как у спящей кошки. Вытянутый он длиной 27 studs и закрыл бы камеру
 end
 function P.idle(o: any, _: number, i: Kit.Info)
 	rest(o, i)
@@ -249,7 +258,7 @@ function P.land(o: any, _: number, i: Kit.Info)
 	o.A, o.C, o.D = V3(-0.3, 0.25, 0), V3(0.1, 0.1, 0), V3(0.2, 0.1, 0)
 end
 P.lie = P.land
-local KEYS = { "y", "x", "z", "pitch", "roll", "yaw", "look", "nose", "tilt", "jaw", "swell", "arch", "bend", "t1", "t2", "t3", "t4", "ty", "perk", "A", "C", "D", "a", "c", "d", "AL", "AR", "CL", "CR", "DL", "DR", "aL", "aR", "cL", "cR", "dL", "dR" }
+local KEYS = { "y", "x", "z", "pitch", "roll", "yaw", "look", "nose", "tilt", "jaw", "swell", "arch", "bend", "t1", "t2", "t3", "t4", "ty", "curl", "perk", "A", "C", "D", "a", "c", "d", "AL", "AR", "CL", "CR", "DL", "DR", "aL", "aR", "cL", "cR", "dL", "dR" }
 function P.offer(o: any, _: number, i: Kit.Info)
 	rest(o, i)
 	Sea.offer(o, i.own, KEYS)
@@ -301,6 +310,7 @@ function Glaucus.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame
 	local b, t = one.body, one.t
 	local left = one.gap - t
 	b.own.rein = 0
+	b.own.curve = -one.side
 	b.own.put = open(one.side, ease(1 - left / 0.45))
 	if not one.hits.dig then
 		base = Sea.skirt(one, base, RING)
@@ -336,7 +346,7 @@ Glaucus.board = { long = 1.66, root = 0.36, free = 1.28, sat = SAT, weight = 4, 
 	w.roll += side * 0.1 * hill(t, FLOP, DEEP, DEEP + 0.04, LET + 0.1)
 	w.swell = -0.1 * sink + 0.16 * ring(t, LET - 0.02, 16, 4.5) - 0.12 * ring(t, SAT, 15, 4)
 	w.arch = 0.16 * sink - 0.12 * ring(t, LET, 16, 5) + 0.06 * ring(t, SAT, 15, 4.5) -- прогнулся посередине: нос и хвост вверх
-	w.t2, w.t4 = 0.8 - 0.25 * sink + 0.2 * ring(t, LET, 13, 4), -0.5 - 0.3 * sink
+	w.t2, w.t4 = 0.97 - 0.14 * sink + 0.04 * ring(t, LET, 13, 4), -0.66 - 0.1 * sink
 	w.nose = 0.1 * sink + 0.15 * hill(t, SAT - 0.04, SAT + 0.06, SAT + 0.16, SAT + 0.4)
 	w.jaw = 0.1 + 0.35 * sink + 0.2 * hill(t, LET, LET + 0.1, SAT, SAT + 0.2)
 	w.A = V3(-0.15, 0.2 - 0.5 * sink + 0.3 * ring(t, LET, 14, 4), 0)
@@ -448,7 +458,7 @@ Glaucus.leave = { long = 1.16, off = OFF, feet = LAND, pose = function(one: any,
 	w.y += -0.16 * load + 0.24 * ring(t, 0.28, 12, 4)
 	w.swell = -0.12 * load + 0.16 * ring(t, 0.28, 13, 4)
 	w.roll = -side * (0.16 * load - 0.16 * hill(t, 0.27, OFF + 0.04, OFF + 0.1, 0.8)) -- поддал боком
-	w.t2 = 0.66 - 0.3 * hill(t, 0.27, 0.42, 0.5, 0.9)
+	w.t2 = 0.97 - 0.12 * hill(t, 0.27, 0.42, 0.5, 0.9)
 	w.jaw = 0.1 + 0.25 * hill(t, 0.3, 0.45, 0.9, 1.1)
 	one.body.own.put, one.body.own.part = w, side
 	one.body.own.rein = 1 - ease((t - 0.2) / 0.2)
@@ -616,8 +626,9 @@ function P.trick(o: any, _: number, i: Kit.Info)
 	o.C = V3(0.1, 0.4 * push - 0.2 * belly + 0.25 * belly * sin(t * 8 - 0.8), 0)
 	o.D = V3(0.2, 0.3 * push + 0.25 * belly * sin(t * 8 - 1.6), 0)
 	local roll = 1 - belly
-	o.t1, o.t2, o.t3, o.t4 = 0.02, 0.8 + 0.1 * roll, 0.95 + 0.15 * roll + 0.12 * belly * sin(t * 4), -0.6 + 0.2 * belly * sin(t * 4 - 0.8)
-	o.ty = 0.3 * belly * sin(t * 4)
+	o.t1, o.t2, o.t3, o.t4 = 0.03, 0.97 - 0.1 * belly, 0.92 + 0.12 * belly * sin(t * 4), -0.66 + 0.2 * belly * sin(t * 4 - 0.8)
+	o.ty = 0.2 * belly * sin(t * 4)
+	o.curl *= math.cos(angle(t)) ^ 2 -- на боку калачик встал бы столбом перед камерой: на повороте хвост вытянут
 end
 function Glaucus.stunt(one: any, u: number, s: any, hands: any, _: number, tools: any)
 	local b, k, t, hits = one.body, one.doll.k, u * LONG, one.hits

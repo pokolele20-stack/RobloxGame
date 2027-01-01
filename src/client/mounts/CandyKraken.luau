@@ -760,9 +760,9 @@ function Kraken.slide(one: any, t: number): (Stance.Spec, any)
 		seat = under(one, keys(path, 0.3) :: Vector3) + V3(-2.4 * (1 - ease(t / 0.2)), 0.2 - 0.2 * ease((t - 0.2) / 0.1), 0)
 	elseif t > DROP then
 		local w = ease((t - 0.84) / 0.22)
-		seat = under(one, V3(X - 1.1, low + 0.1, Z)) + V3(4.5 * ease((t - 0.94) / 0.24), 0.35 * hill(t, DROP, 0.8, 0.82, 0.9) + 1.6 * w * w * k, -4.6 * w * k)
+		seat = under(one, V3(X - 1.1, low + 0.1, Z)) + V3(4.5 * ease((t - 0.94) / 0.24), 0.35 * hill(t, DROP, 0.8, 0.82, 0.9) + 1.6 * w * w * k, -4.6 * w * (1 + k) / 2)
 	end
-	pan(b, one.side, seat, turn, ease(t / 0.24) * (1 - ease((t - 0.94) / 0.24)))
+	pan(b, one.side, seat, turn, ease(t / 0.24) * (1 - ease((t - 0.94) / 0.7))) -- отпускает уже на прощании, без щелчка
 	s = Stance.mix(ride, s, ease((t - 0.05) / 0.12))
 	local o: any = { step = true }
 	local take, horn = hill(t, 0.18, 0.28, 0.7, 0.78), 1 - ease((t - 0.06) / 0.09)
@@ -801,7 +801,14 @@ function Kraken.depart(q: any, dt: number, tools: any): (CFrame, string?, number
 	local b, t = q.body, q.t
 	local side = if b.own.side then b.own.side else -1
 	b.own.off, b.own.floor = t, q.at.Y
-	hold(b, side, nil, 0, nil)
+	local x, own = (if side < 0 then "L" else "R"), b.own :: any
+	q.pan = q.pan or { at = own["grab" .. x], w = own["hold" .. x] or 0, turn = own["turn" .. x], edge = own["edge" .. x] }
+	local free = max(0, 1 - t / 0.5) ^ 2
+	if q.pan.at and free > 0 then
+		hold(b, side, q.pan.at, q.pan.w * free, q.pan.turn, q.pan.edge)
+	else
+		hold(b, side, nil, 0, nil)
+	end
 	local go = ease((t - 0.8) / 0.85)
 	local last = ease((t - 1.75) / 0.35)
 	if t > 0.85 and not q.dug then
