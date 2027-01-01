@@ -15,7 +15,7 @@ local TAU = pi * 2
 
 local LIFT = -0.1 -- на ходу корпус чуть ниже, чем стоя: у коротких лап есть запас вытянуться на толчке
 local Beast: any = {
-	height = 8.4, loft = 0.24, run = 28, nose = 7.2, zoom = 24, bounce = 12, start = 0.35, wide = 3.7, turn = 0.85, print = 0.9, room = 11, spring = 0.8, soak = 0.7, close = 0.78, bye = true, fidget = true, bow = 0.35, hop = 0.5, off = 8,
+	height = 8.4, loft = 0.24, run = 28, nose = 7.2, zoom = 24, bounce = 12, start = 0.35, wide = 3.7, turn = 0.85, print = 0.9, room = 11, spring = 0.8, soak = 0.7, close = 1.12, bye = true, fidget = true, bow = 0.35, hop = 0.5, off = 8,
 	on = "Crown", seat = V3(0, 11.45, 0.35), hang = V3(1.1, 0.24, -2.5), grip = { V3(2, 10.9, -0.35), V3(1.75, 11.1, -0.35) },
 	pad = { { -0.3, 11.5, -0.9, 0 }, { 0.3, 11.5, -0.9, 0 }, { -0.3, 11.55, -0.3, 0 }, { 0.3, 11.55, -0.3, 0 }, { -0.3, 11.6, 0.3, 0 }, { 0.3, 11.6, 0.3, 0 }, { -0.3, 11.48, 0.9, 0 }, { 0.3, 11.48, 0.9, 0 }, { 0, 11.35, 1.4, 0 } },
 	legs = { LegFL = { tip = 1.15, heel = 1.3, y = 0.25, z = -3.2 }, LegFR = { tip = 1.15, heel = 1.3, y = 0.25, z = -3.2 }, LegBL = { tip = 1, heel = 0.3, y = 0.25, z = 3.6 }, LegBR = { tip = 1, heel = 0.3, y = 0.25, z = 3.6 } }, -- щиколотка там, где локоть гнётся назад, а колено вперёд
