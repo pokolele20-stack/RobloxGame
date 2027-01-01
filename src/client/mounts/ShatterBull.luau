@@ -236,10 +236,10 @@ local STEP: { [string]: CFrame } = {
 	FloatBL = flat(V3(-1.15, -0.25, 0.72), V3(-0.78, 0.12, 0.61).Unit, V3(0.08, 0.99, -0.1)),
 	FloatAL = flat(V3(-0.92, 0.99, -0.28), V3(-0.64, 0.27, 0.72).Unit, V3(0.19, 0.96, -0.19)),
 }
--- Ступени слева от быка, studs: где середина, насколько повёрнута, верх пластины над серединой.
-local DECK: { [string]: { at: Vector3, yaw: number, top: number } } = {
-	FloatBL = { at = V3(-3.95, 1.5, 3.1), yaw = 0.35, top = 0.24 },
-	FloatAL = { at = V3(-3.05, 3.35, 2.35), yaw = 0.15, top = 0.33 },
+-- Ступени слева от быка, studs: где середина, насколько повёрнута, верх пластины над серединой. way: в какую сторону дугой летит на место: задняя между быком и игроком, иначе шла сквозь него.
+local DECK: { [string]: { at: Vector3, yaw: number, top: number, way: number } } = {
+	FloatBL = { at = V3(-3.95, 1.5, 3.1), yaw = 0.35, top = 0.24, way = 1.3 },
+	FloatAL = { at = V3(-2.9, 3.35, 2.3), yaw = 0.15, top = 0.33, way = -0.9 },
 }
 function Bull.plant(b: any, _: CFrame)
 	local s, dt, own, nodes = b.s, b.dt, b.own, b.rig.nodes
@@ -296,10 +296,10 @@ function Bull.plant(b: any, _: CFrame)
 			local to = if deck then own["deck" .. q.name] or 0 else 0
 			if deck and to > 0 then
 				local dip = own["dip" .. q.name] or 0
-				local lying = CF(deck.at - V3(0, deck.top + dip, 0)) * A(0, deck.yaw, 0) * A(0, 0, 0.25 * dip)
+				local lying = CF(deck.at + (own["hide" .. q.name] or 0) * V3(0.9, -0.5, 0) - V3(0, deck.top + dip, 0)) * A(0, deck.yaw, 0) * A(0, 0, 0.25 * dip)
 				local m = STEP[q.name] :: CFrame
 				local target = lying * (CF(m.Position * s) * m.Rotation):Inverse()
-				hover = hover:Lerp(target, ease(to)) + V3(-0.9 * sin(pi * ease(to)), 0, 0)
+				hover = hover:Lerp(target, ease(to)) + V3(deck.way * sin(pi * ease(to)), 0, 0)
 			end
 			node.rot = (upper[q.up] * CF(hole)):Inverse() * hover
 		else
@@ -572,6 +572,7 @@ function Bull.call(one: any, t: number, left: number, at: Vector3): (Stance.Spec
 	local own = one.body.own
 	own.deckFloatBL, own.deckFloatAL = 1 - clamp((left + 0.02) / 0.42, 0, 1), 1 - clamp((left + 0.12) / 0.42, 0, 1)
 	own.dipFloatBL, own.dipFloatAL, own.heave, own.duck, own.bow = 0, 0, 0, 1, 1
+	own.hideFloatAL = 1
 	local s, how = Saddle.call(one, t, left, at)
 	local see = ease(1 - left / 0.5)
 	s.look += V3(0, -0.3 * see, 0) -- черепок лёг под ноги: смотрит на него
@@ -590,6 +591,7 @@ Bull.board = { long = 1.85, view = 1, root = 0.52, free = 1, sat = SAT, weight =
 	own.bow = 1 - ease((t - 0.7) / 0.35) -- голова опущена: рога не заслоняют игрока, потом вскидывает
 	own.deckFloatBL, own.deckFloatAL = 1 - clamp((t - 0.52) / 0.4, 0, 1), max(own.deckFloatAL or 0, clamp(t / 0.1, 0, 1)) * (1 - clamp((t - 0.82) / 0.4, 0, 1))
 	own.dipFloatBL, own.dipFloatAL = springy(t - FIRST), springy(t - SECOND) + 0.2 * hill(t, 0.56, 0.66, 0.68, 0.8)
+	own.hideFloatAL = 1 - ease((t - 0.3) / 0.12) -- вторая ступень ждёт у самого бока и выезжает под ногу, когда игрок уже поднялся: иначе он шёл сквозь неё
 	own.heave, own.duck = 0, 1
 	if t > FIRST and not one.hits.tok then
 		one.hits.tok = true
