@@ -21,7 +21,7 @@ local Beast: any = {
 	legs = { LegL = { tip = 3.5, heel = 0.7 }, LegR = { tip = 3.5, heel = 0.7 } },
 	gaits = {
 		{ name = "walk", gait = { from = 0, rate = function(v) return 0.27 + 0.047 * v end, duty = 0.6, high = { F = 0, B = 0.6 }, curl = { F = 0, B = 0.5 }, off = { LegL = 0, LegR = 0.5 }, hit = 0.7 } },
-		{ name = "run", gait = { from = 16, rate = function(v) return 0.75 + 0.0128 * v end, duty = 0.275, high = { F = 0, B = 0.85 }, curl = { F = 0, B = 0.7 }, off = { LegL = 0, LegR = 0.5 }, hit = 1.2 } },
+		{ name = "run", gait = { from = 16, rate = function(v) return 0.75 + 0.0128 * v end, duty = 0.275, high = { F = 0, B = 0.78 }, curl = { F = 0, B = 0.7 }, off = { LegL = 0, LegR = 0.5 }, hit = 1.2 } },
 	},
 	soft = { CapeL = { 1.7, 0.35, 0.3 }, CapeR = { 1.6, 0.35, 0.3 }, Beard = { 2.1, 0.35, 0.3 }, ArmL1 = { 3.6, 0.7, 0.1 }, ArmR1 = { 3.6, 0.7, 0.1 }, ArmL2 = { 3.2, 0.6, 0.15 }, ArmR2 = { 3.2, 0.6, 0.15 } },
 	poses = {},
@@ -65,7 +65,7 @@ local function palmTo(dir: Vector3, palm: Vector3): CFrame
 	return CFrame.fromMatrix(Vector3.zero, y:Cross(z), y, z)
 end
 -- Запястье встаёт в at (оси земли под королём), плечо и локоть считаются от него. Зовётся после позы, поверх неё: pole куда смотрит локоть, w насколько держит.
-local function put(b: any, side: string, at: Vector3, want: CFrame?, pole: Vector3, w: number)
+local function put(b: any, side: string, at: Vector3, want: CFrame?, pole: Vector3, w: number, glide: boolean?)
 	if w <= 0 then
 		return
 	end
@@ -73,30 +73,43 @@ local function put(b: any, side: string, at: Vector3, want: CFrame?, pole: Vecto
 	local n1, n2, n3 = "Arm" .. side .. "1", "Arm" .. side .. "2", "Arm" .. side .. "3"
 	local root = b.chest * CF(homes[n1] - homes.Chest)
 	local u1, u2 = homes[n2] - homes[n1], homes[n3] - homes[n2]
-	local to = root:PointToObjectSpace(at)
+	local to, out = root:PointToObjectSpace(at), root:VectorToObjectSpace(pole)
 	-- Локоть складывается вокруг своей оси, угол задаёт расстояние от плеча до запястья.
 	local a, c = V3(0, u1.Y, u1.Z), V3(0, u2.Y, u2.Z)
-	local far = clamp(to.Magnitude, 2.6 * b.s, (u1.Magnitude + u2.Magnitude) * 0.985)
+	local full = u1.Magnitude + u2.Magnitude
+	local far = clamp(to.Magnitude, 2.6 * b.s, full * 0.985)
+	if glide and to.Magnitude > full * 0.84 then -- к прямой руке подходим плавно, иначе локоть щёлкает
+		far = full * (0.84 + 0.1 * (1 - math.exp((0.84 - to.Magnitude / full) / 0.1)))
+	end
 	local k = clamp((far * far - u1.Magnitude ^ 2 - u2.Magnitude ^ 2 - 2 * u1.X * u2.X) / (2 * a.Magnitude * c.Magnitude), -1, 1)
 	local low = A(Kit.near(math.acos(k) + math.atan2(a.Z, a.Y) - math.atan2(c.Z, c.Y)), 0, 0)
+	if w < 1 and glide then -- не весь вес: ведём сгиб локтя и сторону кисти, плечо вокруг себя не крутится
+		local q1, q2 = nodes[index[n1]].rot, nodes[index[n2]].rot
+		local hand, elbow = q1 * (u1 + q2 * u2), q1 * u1
+		to, out = hand:Lerp(to, w), (elbow - hand * (elbow:Dot(hand) / hand:Dot(hand))).Unit:Lerp(out.Unit, w)
+		low = q2:Lerp(low, w)
+	end
 	local v = u1 + low * u2
 	local function frame(dir: Vector3, out: Vector3): CFrame
 		local y = dir.Unit
 		local x = y:Cross(out).Unit
 		return CFrame.fromMatrix(Vector3.zero, x, y, x:Cross(y))
 	end
-	local r1 = frame(to, root:VectorToObjectSpace(pole)) * frame(v, u1 - v * (u1:Dot(v) / v:Dot(v))):Inverse()
+	local r1 = frame(to, out) * frame(v, u1 - v * (u1:Dot(v) / v:Dot(v))):Inverse()
 	local r3 = if want then (root.Rotation * r1 * low):Inverse() * want else nodes[index[n3]].rot
 	if w < 1 then
-		r1, low, r3 = nodes[index[n1]].rot:Lerp(r1, w), nodes[index[n2]].rot:Lerp(low, w), nodes[index[n3]].rot:Lerp(r3, w)
+		if not glide then
+			r1, low = nodes[index[n1]].rot:Lerp(r1, w), nodes[index[n2]].rot:Lerp(low, w)
+		end
+		r3 = nodes[index[n3]].rot:Lerp(r3, w)
 	end
 	nodes[index[n1]].rot, nodes[index[n2]].rot, nodes[index[n3]].rot = r1, low, r3
 end
 Beast.put, Beast.palmTo = put, palmTo
 local FIST = 1.37 -- от запястья до снега, когда кулак стоит, studs
-local function fist(b: any, side: string, x: number, z: number, w: number, up: number?) -- кулак стоит на снегу
+local function fist(b: any, side: string, x: number, z: number, w: number, up: number?, glide: boolean?) -- кулак стоит на снегу
 	local k = if side == "L" then -1 else 1
-	put(b, side, V3(x * k, FIST + (up or 0), z), A(0, -0.15 * k, 0), V3(k, 0.1, 0.5), w)
+	put(b, side, V3(x * k, FIST + (up or 0), z), A(0, -0.15 * k, 0), V3(k, 0.1, 0.5), w, glide)
 end
 -- Точка ладони, где стоит игрок, и её нормаль. Место кисти даёт Kit.bone.
 local PALM = V3(0.1, -1.75, -1.2)
@@ -610,8 +623,8 @@ end
 -- Кулаки на снегу: рука-горка отходит от игрока к бедру, вторая отпускает. Начинает сход, доводит прощание: ручкой сход обрывают раньше.
 local function prop(b: any, side: string, t: number)
 	local on, free = ease(t / 0.26), ease((t - 0.72) / 0.42)
-	fist(b, side, 5.4 - 2.2 * free, -2.6 + 0.8 * free, on * (1 - ease((t - 0.95) / 0.3)), 1.3 * sin(pi * free))
-	fist(b, if side == "L" then "R" else "L", 3.2, -2.9, on * (1 - ease((t - 0.9) / 0.35)))
+	fist(b, side, 5.4 - 2.2 * free, -2.6 + 0.8 * free, on * (1 - ease((t - 0.95) / 0.3)), 1.3 * sin(pi * free), true)
+	fist(b, if side == "L" then "R" else "L", 3.2, -2.9, on * (1 - ease((t - 0.9) / 0.35)), 0, true)
 	b.own.prop, b.own.arm = t, side
 end
 function Beast.plant(b: any)

@@ -141,7 +141,8 @@ local FOLD = V3(0.3, 1.8, -1.6)
 local function tuck(o: Kit.Pose, w: number, front: number?)
 	local f = front or w
 	o.fFL, o.fFR, o.fBL, o.fBR = if f > 0.02 then 1 else 0, if f > 0.02 then 1 else 0, if w > 0.02 then 1 else 0, if w > 0.02 then 1 else 0
-	local a, c = (o.FL or Vector3.zero):Lerp(V3(0.3, 2.1, 1.3), f), (o.BL or Vector3.zero):Lerp(FOLD, w)
+	local at, back = o.FL :: Vector3, o.BL :: Vector3
+	local a, c = at:Lerp(V3(0.3, 2.1, 1.3), f), back:Lerp(FOLD, w)
 	o.FL, o.FR, o.BL, o.BR = a, a, c, c
 end
 -- Прыжок: оттолкнулась всеми, в воздухе втянула лапы, к земле снова выставила.
