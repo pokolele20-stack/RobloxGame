@@ -5485,9 +5485,14 @@ local function path_(cases)
 		return
 	end
 	-- Зайчика продали, осталась та, на ком не ездят: шаг кончается поглаживанием.
+	local kinds = {} -- ездят на всех: один закрыт на время проверки
+	for i, load in { server.require, C.require } do kinds[i] = load(RS.Shared.Mounts).KIND end
+	local file = kinds[1].leaf_pangolin
+	for _, k in kinds do k.leaf_pangolin = nil end
 	reset({ "leaf_pangolin" })
 	petted("без езды")
 	step("без езды: сразу стройка", "g_build")
+	for _, k in kinds do k.leaf_pangolin = file end
 	-- Пропуск верхом: езда не обрывается, слезает сам.
 	reset({ "frost_jerboa" }) again("пропуск верхом")
 	petted("пропуск верхом")
