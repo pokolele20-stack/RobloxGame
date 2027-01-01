@@ -643,6 +643,8 @@ function Whale.stunt(one: any, u: number, s: any, hands: any, _: number, tools: 
 	-- Орбита наклонена: спереди проходит ниже морды седока не закрывая, сзади выше хвоста. Начинается и кончается над спиной.
 	local open = ease((t - T0) / 0.42) * (1 - ease((t - T1 + 0.42) / 0.42))
 	local path = V3(-R.X * sin(a), -2.6 * (1 - cos(a)) / 2 + 1.2 * sin(pi * clamp((t - T0) / 0.4, 0, 1)), R.Z * cos(a) - (R.Y - R.Z) * min(0, cos(a)) ^ 2)
+	local size = Sea.small(one) -- у малыша камера ближе: орбита уже, а сзади ещё короче, чтобы седок не прошёл сквозь камеру
+	path = V3(path.X, path.Y, path.Z * (1 - 0.9 * (1 - size) * max(0, cos(a)))) * min(1, size)
 	local at = home + V3(path.X, path.Y, path.Z) * open - V3(0, 0.25, 0) * wind
 	own.way = if fly > 0 or wind > 0 then { at = at, w = max(fly, 0.4 * wind) } else nil
 	local yaw = near(-max(0, a - pi / 2) * (1 - ease((a - 1.5 * pi) / (pi / 2))) - 2 * pi * ease((a - 1.5 * pi) / (pi / 2)))
