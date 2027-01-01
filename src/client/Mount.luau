@@ -740,7 +740,7 @@ local function rider(one: One, dt: number)
 		local leave = one.look.leave
 		local want, long = leave.pose(one, t)
 		if not one.look.depart or one.look.watch then
-			watch(b, one.goal, one.root.Position, t > leave.off, dt)
+			watch(b, one.goal, one.root.Position, t > (leave.watch or leave.off), dt) -- leave.watch: седок ещё стоит на самой голове, поворачивать её рано
 		end
 		Kit.move(b, dt, one.goal, want, long, 0, 0)
 		Saddle.feel(one, dt)
