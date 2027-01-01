@@ -21,13 +21,14 @@ type Key = { any }
 export type Spot = { at: number, x: number, high: number, turn: number, tube: CFrame, d: any }
 -- body и vel: место тела (вбок, вверх, назад, поворот, крен, наклон вперёд) на пружинах. how: каким способом ловит. face: куда был повёрнут, когда яйцо взлетело.
 -- Остальное читает Tube. side: с какой стороны яйцо, aside: повернуть ватрушку, tip: наклонить, pin: сам полос не меняет.
-export type State = { spot: Spot, body: { number }, vel: { number }, from: { number }, rel: CFrame, how: number, face: number, side: number, aside: number, tip: number, pin: boolean, busy: boolean }
+export type State = { spot: Spot, body: { number }, vel: { number }, from: { number }, rel: CFrame, how: number, face: number, high: number, side: number, aside: number, tip: number, pin: boolean, busy: boolean }
 
--- Место, от которого всё считается: 2,7 над низом ватрушки. Сам он сидит на LOWER ниже: колени лежат на бортике, и яйцо на них приходится туда же, куда другу в санях.
-local LOWER = 0.4
-Tow.RISE = 3 -- это место над дорогой
+-- Место, от которого всё считается: 2,8 над низом ватрушки. Сам он сидит на LOWER ниже: колени лежат на бортике, и яйцо на них приходится туда же, куда другу в санях.
+local LOWER = 0.5
+Tow.RISE = 3.1 -- это место над дорогой
 Tow.OUT = 3.4 -- на столько от середины ватрушки прикатывается яйцо
-local LAP = V3(0, 0.5, -1.62)
+local LAP = V3(0, 0.5, -1.87)
+Tow.AWAY = V3(0, 0, -0.25) -- он ниже друга, и лицо ближе к яйцу: оно лежит дальше на коленях
 local START = 2.5 -- за сколько до хвата он поворачивается к яйцу
 local ZERO = { 0, 0, 0, 0, 0, 0 }
 local hold: any = nil -- ладони: palm и toward из EggRide
@@ -35,7 +36,7 @@ function Tow.use(kit: any)
 	hold = kit
 end
 function Tow.new(side: number): State
-	return { spot = { at = 0, x = 0, high = 0, turn = 0, tube = CFrame.identity, d = nil }, body = { 0, -LOWER, 0, 0, 0, 0 }, vel = table.clone(ZERO), from = ZERO, rel = CFrame.identity, how = 1, face = 0, side = side, aside = 0, tip = 0, pin = false, busy = false }
+	return { spot = { at = 0, x = 0, high = 0, turn = 0, tube = CFrame.identity, d = nil }, body = { 0, -LOWER, 0, 0, 0, 0 }, vel = table.clone(ZERO), from = ZERO, rel = CFrame.identity, how = 1, face = 0, high = 0, side = side, aside = 0, tip = 0, pin = false, busy = false }
 end
 
 ---------------------------------------------------------------------------
@@ -50,8 +51,8 @@ local CLIMB = pose(1.45, 1.15, 2.1, 1.8, 1.5, 1.2, 0.5, 0.6, 0.5, 0.3, 0.25)
 local HANG = pose(-0.62, -0.42, 0.5, 0.95, 1.95, 2.1, 0.3, 0.45, 0.3, 0.1, 0.4)
 local COCK = pose(-0.4, -0.65, 0.75, 0.4, 2.5, 2.3, 0.7, 0.9, 0.7, -0.15, 0.5)
 local DRAGGED = pose(-0.75, -0.35, 0.3, 1.05, 1.9, 1.9, 0.2, 0.2, 0.2, 0.35, 0.2, -0.3)
-local HEAVE = pose(1.3, 1, 1.5, 1.3, 1.15, 1.15, 0.8, 0.8, 0.2, -0.15, 0.15)
-local FLOP = pose(1.8, 1.45, 0.3, 0.75, 1.15, 1.15, 1.1, 1.1, 0.25, 0.15, 0.1)
+local HEAVE = pose(1.6, 1.4, 1.9, 1.7, 1.15, 1.15, 0.8, 0.8, 0.2, -0.15, 0.15)
+local FLOP = pose(1.5, 1.42, 0.3, 0.5, 1.15, 1.15, 1.1, 1.1, 0.25, 0.15, 0.1)
 local HUG = pose(2.15, 2.08, 0.75, 0.6, 1, 1, 1.4, 1.4, 0.15, 0.2, 0.1)
 local GAPE = pose(2.13, 2.03, 0.65, 0.5, 2.1, 1.85, 0.6, 0.85, 0.6, -0.1, 0.4)
 local CROUCH = pose(2.15, 2.05, 1, 0.9, 0.35, 0.1, 1.3, 1, 0.45, 0.35, 0.45)
@@ -92,10 +93,10 @@ end
 -- Ниже всё от того, как он сидит. Свесился через бортик животом: руки у самой дороги, ноги держат равновесие с другой стороны.
 local LOW = { 0, -0.24, -1.68, 0, 0, 1.24 }
 -- Хват и всё, что после него. Яйцо ещё катится и тащит его за собой, потом он рвёт его к себе, падает с ним на спину и садится.
-local LIFT: { Key } = { { 0, LOW }, { 0.1, { 0.22, -0.3, -1.84, -0.16, 0.1, 1.36 } }, { 0.24, { 0.45, -0.28, -1.88, -0.3, 0.2, 1.38 } }, { 0.4, { 0.3, 0.12, -1.25, -0.16, 0.08, 0.92 } }, { 0.54, { 0.06, 0.35, -0.45, 0, 0, 0.18 } }, { 0.7, { -0.06, 0.08, 0.15, 0.04, -0.06, -0.5 } }, { 0.84, { -0.04, -0.03, 0.25, 0.05, -0.08, -0.7 } }, { 1, { 0.03, 0.02, 0.2, 0, 0.04, -0.55 } }, { 1.24, { 0, 0.06, 0.04, 0, 0, 0.08 } }, { 1.42, ZERO } }
+local LIFT: { Key } = { { 0, LOW }, { 0.1, { 0.22, -0.3, -1.84, -0.16, 0.1, 1.36 } }, { 0.24, { 0.45, -0.28, -1.88, -0.3, 0.2, 1.38 } }, { 0.4, { 0.3, 0.25, -1.25, -0.16, 0.08, 0.92 } }, { 0.54, { 0.06, 0.95, -0.45, 0, 0, 0.18 } }, { 0.7, { -0.06, 0.3, 0.15, 0.04, -0.06, -0.5 } }, { 0.84, { -0.04, -0.03, 0.25, 0.05, -0.08, -0.7 } }, { 1, { 0.03, 0.02, 0.2, 0, 0.04, -0.55 } }, { 1.24, { 0, 0.06, 0.04, 0, 0, 0.08 } }, { 1.42, ZERO } }
 local LIFTING: { Key } = { { 0, HANG }, { 0.1, DRAGGED }, { 0.26, DRAGGED }, { 0.44, HEAVE }, { 0.56, HEAVE }, { 0.72, FLOP }, { 0.92, FLOP }, { 1.24, HUG } }
 -- Яйцо: пока на дороге, от его места, у груди от тела.
-local GROUND: { Key } = { { 0.1, V3(0.5, -1.78, -3.65) }, { 0.24, V3(0.85, -1.5, -3.75) }, { 0.38, V3(0.5, -0.15, -3.85) }, { 0.5, V3(0.15, 1, -2.95) } }
+local GROUND: { Key } = { { 0.1, V3(0.5, -1.78, -3.65) }, { 0.24, V3(0.85, -1.5, -3.65) }, { 0.32, V3(0.7, -1.25, -3.75) }, { 0.42, V3(0.4, -0.15, -3.65) }, { 0.53, V3(0.15, 1, -2.95) } }
 local CHEST = V3(0, 0.55, -1.36)
 
 -- Как ловит. air: место тела по доле дуги, catch: после касания, и позы к ним. spot: куда падает яйцо, path: где оно потом, lock: с какой и по какую секунду лежит на груди и едет с телом.
@@ -105,9 +106,9 @@ local WAYS: { Way } = {
 		air = { { 0, ZERO }, { 0.3, { 0, -0.05, 0.25, 0, 0, -0.3 } }, { 0.42, { 0, 0.05, 0.15, 0, 0, -0.1 } }, { 0.6, { 0, 0.7, -0.45, 0, 0, 0.5 } }, { 0.78, { 0, 0.4, -1.3, 0, 0, 1.05 } }, { 0.94, LOW } },
 		rise = { { 0.1, GAPE }, { 0.34, CROUCH }, { 0.55, CLIMB }, { 0.78, HANG }, { 1, HANG } },
 		catch = LIFT, pose = LIFTING,
-		spot = V3(0, -0.75, -4.7),
-		path = { { 0.08, V3(0.1, -1.3, -4.45) }, { 0.24, V3(0.6, -1.45, -4) }, { 0.38, V3(0.4, -0.15, -3.85) }, { 0.5, V3(0.12, 1, -2.95) } },
-		lock = { 0.5, 1.12 }, long = 1.5, dip = 5,
+		spot = V3(0, -0.75, -4.85),
+		path = { { 0.08, V3(0.1, -1.3, -4.45) }, { 0.24, V3(0.4, -1.4, -3.8) }, { 0.32, V3(0.35, -1.2, -3.75) }, { 0.42, V3(0.35, -0.15, -3.65) }, { 0.53, V3(0.12, 1, -2.95) } },
+		lock = { 0.6, 1.12 }, long = 1.5, dip = 5,
 	},
 	{ -- Навзничь: яйцо улетает ему за спину. Ложится через бортик, ловит за головой и переносит над собой на колени.
 		air = { { 0, ZERO }, { 0.3, { 0, -0.04, -0.2, 0, 0, 0.3 } }, { 0.46, { 0, 0.15, 0.1, 0, 0, -0.1 } }, { 0.66, { 0, 0.05, 0.7, 0, 0, -0.95 } }, { 0.88, { 0, -0.08, 1.05, 0, 0, -1.3 } } },
@@ -147,7 +148,8 @@ function Tow.way(t: State): Way
 	return WAYS[t.how]
 end
 function Tow.spotOf(t: State, side: number): Vector3
-	return at(side, WAYS[t.how].spot)
+	local head = if t.how == 2 and not t.spot.d.knees then V3(0, 0.42, -0.18) else Vector3.zero -- прямые руки R6 достают не так далеко
+	return at(side, WAYS[t.how].spot + head)
 end
 
 ---------------------------------------------------------------------------
@@ -156,7 +158,10 @@ end
 -- Его место, как если бы дорога под ним была ровной. up: какая доля нынешней высоты ещё несёт яйцо.
 function Tow.road(t: State, up: number): CFrame
 	local p = t.spot
-	return Path.frame(p.at, p.x, 0) * CFrame.new(0, Tow.RISE + up * t.spot.high, 0) * A(0, t.face, 0) * CFrame.new(0, 0, 0.3)
+	if up >= 1 then
+		t.high = p.high -- дальше её подскоки яйца не касаются
+	end
+	return Path.frame(p.at, p.x, 0) * CFrame.new(0, Tow.RISE + up * t.high, 0) * A(0, t.face, 0) * CFrame.new(0, 0, 0.3)
 end
 -- Яйцо обкатывает упряжку и сани, потом сворачивает к ватрушке.
 function Tow.rolling(m: any, s: any, near: boolean): (number, number)
@@ -244,7 +249,7 @@ function Tow.path(m: any): Vector3
 	for _, k in if way then way.path else GROUND do
 		table.insert(keys, { k[1], at(side, k[2]) })
 	end
-	local lock: { number }? = if way then way.lock else { 0.5, 1.12 }
+	local lock: { number }? = if way then way.lock else { 0.6, 1.12 }
 	if lock then
 		local a, b = lock[1], lock[2]
 		return track(keys, q):Lerp(t.rel * CHEST, ease((q - a + 0.14) / 0.2)):Lerp(LAP, ease((q - b) / 0.24))
@@ -302,9 +307,10 @@ function Tow.act(m: any, root: CFrame): ({ number }, ((CFrame, Vector3, Vector3)
 		local goal = table.clone(steps(LIFTING, q))
 		-- Завалился с яйцом на грудь: ноги дрыгаются.
 		local kick = gate(q, 0.66, 1.05, 0.1, 0.16)
-		goal[1] += 0.3 * sin(q * 17) * kick
-		goal[2] -= 0.3 * sin(q * 17 - 0.5) * kick
-		goal[3] += 0.3 * sin(q * 17 - 0.9) * kick
+		goal[1] += 0.13 * sin(q * 17) * kick
+		goal[2] -= 0.13 * sin(q * 17 - 0.5) * kick
+		goal[3] += 0.45 * sin(q * 17 - 0.9) * kick
+		goal[4] -= 0.45 * sin(q * 17 - 1.4) * kick
 		return turned(side, goal), function(body: CFrame, l: Vector3, rh: Vector3)
 			for _, limb in { "LH", "RH" } do
 				local back = limb == rear
@@ -440,7 +446,8 @@ function Tow.shot(m: any, egg: Vector3, lead: number, g: number, main: number): 
 		if m.t < 0.3 then
 			return base, look, 58
 		end
-		return eye(cs, 2.35, 14, 6), V3(0, 2.5, 11), 62
+		local off = clamp(math.atan2(egg.X, max(egg.Z, 0) + 9), -0.75, 0.75)
+		return eye(cs, 2.4 + cs * off, 14, 6), V3(11 * sin(off), 2.5, 11 * cos(off)), 64
 	elseif m.mode == "hatch" and m.t > 0.1 and m.t < Rules.FILM - 0.5 then
 		-- Сцена снята от друга, который сидит лицом назад: поворачиваю её туда, куда лицом третий.
 		local from, to, open = Born.shot(m.kind, m.t, m.pop, -cs)

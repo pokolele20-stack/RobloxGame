@@ -1084,7 +1084,7 @@ local function cling(m: Me, d: any, body: CFrame)
 		drag = if m.drag then m.drag:Lerp(drag, 1 - exp(-m.c.dt * 20)) else drag
 		m.drag = drag
 		local p = seat:PointToObjectSpace(goal + seat:VectorToWorldSpace(drag))
-		m.at = seat * V3(p.X, p.Y, max(p.Z, -POLE))
+		m.at = seat * V3(p.X, p.Y, max(p.Z, if m.tow then -2.2 else -POLE))
 	else
 		m.drag = nil
 	end
@@ -1997,6 +1997,9 @@ local function carry(m: Me, dt: number, s: any, party: any, root: CFrame)
 		return
 	end
 	p += V3(0, upright(m), 0)
+	if tow and (m.mode == "hold" or m.mode == "hatch") then
+		p += Tow.AWAY
+	end
 	local gap = 1 - ease(t / soft)
 	if gap > 0 and m.mode ~= "grab" and not (tow and m.mode == "catch") then
 		p = p:Lerp(m.from, gap)
