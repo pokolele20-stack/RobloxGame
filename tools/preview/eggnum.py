@@ -64,7 +64,7 @@ def load(name):
         if len(body) < 15: continue
         seat = np.array(q['seat'][:3]); near = lambda i: np.linalg.norm(at[i][0] - seat) < 14
         shell = [i for i in at if kind[i].startswith('m:hot_shell') and '/V' not in kind[i] and '/Core' not in kind[i]]
-        sled = [i for i in at if kind[i].startswith('m:sled_') and 'Flag' not in kind[i] and 'Flame' not in kind[i] and near(i)]  # флаг тряпочный, огонь не твёрдый
+        sled = [i for i in at if kind[i].startswith('m:hill_tube2' if q.get('tow') else 'm:sled_') and 'Flag' not in kind[i] and 'Flame' not in kind[i] and near(i)]  # флаг тряпочный, огонь не твёрдый
         def deep(P):  # на сколько точки поверхности ушли в части тела, и ближайший зазор
             out = {}
             for b, (p, R, h) in body.items():

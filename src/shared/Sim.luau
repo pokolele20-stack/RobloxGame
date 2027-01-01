@@ -767,13 +767,13 @@ function S.help(s: State, kind: number, events: { Event })
 			Egg3.hand(s, kind, events)
 		else
 			if kind == Foe.ALONE then
-				Egg3.hand(s, Egg3.DROP, events) -- держать яйцо тоже некому
+				Egg3.alone(s, events)
 			end
 			Foe.answer(s, kind)
 		end
 		return
 	elseif kind == 4 then
-		Egg3.hand(s, Egg3.DROP, events)
+		Egg3.alone(s, events)
 		Foe.answer(s, Foe.ALONE)
 		s.aid += S.AID[4]
 		table.insert(events, { kind = "leap" })

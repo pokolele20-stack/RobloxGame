@@ -132,7 +132,7 @@ end
 local sheet: Frame, safe: Frame = nil :: any, nil :: any
 local ring: Frame, inner: Frame, dot: Frame, mark: UIStroke
 local throwing: Ui.Button, off: Ui.Button
-local lasso: Ui.Button, charge: Frame -- подсечка: кнопка третьего и сколько на неё накоплено
+local lasso: Ui.Button, charge: Frame, gauge: GuiObject, rope: GuiObject -- подсечка: кнопка третьего и сколько на неё накоплено
 local mitt: ImageLabel, bat: ImageLabel, shown = nil :: any, nil :: any, "snow_mitt" -- что нарисовано на кнопке броска
 local waiting: TextLabel? = nil
 local leap: Ui.Button? = nil -- кнопка «прыгнуть»
@@ -181,10 +181,9 @@ local function build()
 	lasso = Ui.button(sheet, "", UDim2.new(1, -30, 1, -30), UDim2.fromOffset(168, 168), C.orange, PairView.trip, { anchor = V2(1, 1), press = true })
 	lasso.frame.Name = "Trip"
 	lasso.frame.Visible = false -- пассажиру она закрывала бы бросок: показывает её только третий (third)
-	Ui.sticker(lasso.frame, "Lasso", UDim2.fromScale(0.5, 0.46), UDim2.fromOffset(138, 138))
-	local back
-	back, charge = Ui.bar(lasso.frame, UDim2.new(0.5, 0, 1, -26), UDim2.fromOffset(120, 18), C.yellow, V2(0.5, 1))
-	back.ZIndex = 5
+	rope = Ui.sticker(lasso.frame, "Lasso", UDim2.fromScale(0.5, 0.46), UDim2.fromOffset(138, 138))
+	gauge, charge = Ui.bar(lasso.frame, UDim2.new(0.5, 0, 1, -26), UDim2.fromOffset(120, 18), C.yellow, V2(0.5, 1))
+	gauge.ZIndex = 5
 	off = Ui.sure(safe, L.t("pair_off"), L.t("jump_sure"), UDim2.new(0, 22, 1, -26), UDim2.fromOffset(150, 58), function()
 		if PairView.quit then
 			PairView.quit()
@@ -1181,7 +1180,7 @@ function PairView.begin(new: Info, s: Sim.State, party: any)
 	end
 	yaw, join, fresh, hot = 0, nil, true, false
 	if new.egg then
-		Egg.begin(new.egg, drive, s, party)
+		Egg.begin(new.egg, drive, s, party, if tail then 3 elseif new.drive then 1 else 2)
 	end
 	sheet.Visible = not drive
 	ring.Visible, throwing.frame.Visible, off.frame.Visible, lasso.frame.Visible = false, false, false, false
@@ -1402,7 +1401,9 @@ end
 local cooled = 0
 function PairView.trip()
 	local s = ride
-	if not s or not PairView.tail or not lasso.frame.Visible or Tube.charge < Tow.NEED or clock < cooled or Guard.lead > Tow.SEEN or not Tow.open(s) or not Tube.trip(Tow.catches(s.lead)) then
+	if PairView.tail and Egg.press() then
+		return -- пока он везёт яйцо, кнопка про него
+	elseif not s or not PairView.tail or not lasso.frame.Visible or Tube.charge < Tow.NEED or clock < cooled or Guard.lead > Tow.SEEN or not Tow.open(s) or not Tube.trip(Tow.catches(s.lead)) then
 		return
 	end
 	cooled = clock + Tow.COOL
@@ -1422,27 +1423,41 @@ function PairView.tripping(hit: boolean, left: number?)
 end
 -- Экран третьего: сколько монет осталось до рывка, кнопка подсечки и кнопка «сойти».
 local shape = { x = 0, v = 0 }
+local yolk: GuiObject?, hatching: string? = nil, nil
 function third(dt: number, phase: string)
 	local free = phase == "ride" and film == nil and not Dive.on() and not Hop.on()
 	sheet.Visible = free or waiting ~= nil
 	off.frame.Visible = free
 	hope(if free then Tow.PUSH - Tube.count % Tow.PUSH else -1, "tow_need")
-	if free and Tube.count < 3 then
+	local egg = free and Egg.mine()
+	if egg then
+		-- подсказка сейчас про яйцо
+	elseif free and Tube.count < 3 then
 		Teach.tip("tow", { act = "steer" })
 	elseif free then
 		Teach.done("tow")
 	end
 	local s = ride
-	local armed = free and s ~= nil and Trip.can() and clock > cooled and Tube.charge >= Tow.NEED and Guard.lead < Tow.SEEN and Tow.open(s)
-	lasso.frame.Visible = free and (Tube.charge > 0 or armed)
+	local armed = free and not egg and s ~= nil and Trip.can() and clock > cooled and Tube.charge >= Tow.NEED and Guard.lead < Tow.SEEN and Tow.open(s)
+	lasso.frame.Visible = free and (Tube.charge > 0 or armed or egg)
+	gauge.Visible, rope.Visible = not egg, not egg
+	local zone = if egg then Egg.zone() else nil
+	if zone ~= hatching then -- кнопка та же, а на ней яйцо
+		hatching = zone
+		if yolk then
+			yolk:Destroy()
+		end
+		yolk = if zone then Ui.sticker(lasso.frame, zone, UDim2.fromScale(0.5, 0.46), UDim2.fromOffset(150, 150)) else nil
+	end
 	charge.Size = UDim2.fromScale(math.min(1, Tube.charge / Tow.NEED), 1)
-	lasso.scale.Scale = (0.5 + 0.5 * Skid.chase(shape, if armed then 1 else 0, 14, dt)) * (if armed then 1 + 0.05 * sin(clock * 9) else 1)
+	lasso.scale.Scale = (0.5 + 0.5 * Skid.chase(shape, if armed or egg then 1 else 0, 14, dt)) * (if armed then 1 + 0.05 * sin(clock * 9) else 1) + 0.14 * Egg.hot()
 	if armed then
 		Teach.tip("trip", { act = "throw", pic = "Lasso" })
 	end
 end
 -- Каждый кадр, когда сани и хранитель уже стоят на своих местах. calm: других сцен нет, местами меняться можно.
 local shaken = 0
+local carried = false -- третий занят яйцом, и лицо у него своё
 -- Лица обоих: каждая сцена сама знает, что сейчас чувствует её герой, вне сцен решает расстояние до хранителя.
 local function moods(dt: number, phase: string)
 	local grabbed = phase == "caught" or phase == "waiting"
@@ -1464,6 +1479,14 @@ local function moods(dt: number, phase: string)
 			mood = if Swap.flying() then "cheer" elseif Swap.on() then "effort" elseif talk then (if talk < 0.3 then "worry" elseif talk < 0.95 then "shock" else "firm") elseif grabbed or Giants.near(1.1) then "scared" elseif near or shaken > 0 then "worry" else "grin"
 		end
 		Face.set(pal, mood :: string, x, y)
+	end
+	local man = Tube.rider()
+	if man then
+		local mood, x, y = Egg.mood(true)
+		if mood or carried then
+			Face.set(man, mood or "grin", x, y)
+		end
+		carried = mood ~= nil
 	end
 	local front = if mate then mate.d elseif PairView.drive then PairView.driver else nil -- за вожжами друг или я сам
 	if front then
@@ -1529,13 +1552,14 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 			end
 		end
 	end
-	Tube.step(dt, s, party, phase, Hop.on(), if film and film.t > film.kick and film.pal then film.pal.Position elseif film and film.t > film.land and Guard.rig then Guard.rig:node("Head").Position elseif pal then pal.root.Position else nil)
+	Tube.step(dt * Egg.slow(), s, party, phase, Hop.on(), if film and film.t > film.kick and film.pal then film.pal.Position elseif film and film.t > film.land and Guard.rig then Guard.rig:node("Head").Position elseif pal then pal.root.Position else nil)
 	if phase == "start" then
 		Hit.limbs(film)
 	elseif Guard.prey and not Hop.on() then
 		Hit.over()
 	end
 	Egg.step(dt, s, party, phase == "ride" and not Hop.on())
+	Egg.third(dt, s, party, phase == "ride")
 	local front, back = Swap.update(dt, s, party)
 	if front then
 		PairView.settle(front, back)
@@ -1686,6 +1710,9 @@ function PairView.init()
 		if Tube.on() then
 			if PairView.began() and info and info.tow then
 				Hud.toast(L.t("pair_left", info.tow.name), nil, nil, true)
+			end
+			if ride then
+				Egg.alone(ride, PairView.began())
 			end
 			Tube.finish(PairView.began())
 			TrackView.tow = false

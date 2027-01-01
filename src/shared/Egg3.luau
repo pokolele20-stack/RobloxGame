@@ -6,11 +6,11 @@ local Hills = require(script.Parent.Hills)
 local Track = require(script.Parent.Track)
 local Zones = require(script.Parent.Zones)
 
--- lane и side: у какой полосы и с какой её стороны катится, at: где появляется, goal: докуда везти, gate: это ворота мира. pet решает и помнит только сервер.
-export type Spec = { zone: number, lane: number, side: number, at: number, goal: number, gate: boolean }
+-- lane и side: у какой полосы и с какой её стороны катится, at: где появляется, goal: докуда везти, gate: это ворота мира. tow: везёт третий на ватрушке, а не друг в санях. pet решает и помнит только сервер.
+export type Spec = { zone: number, lane: number, side: number, at: number, goal: number, gate: boolean, tow: boolean? }
 -- mode: roll катится навстречу, hold в руках, air подлетело, hatch вылупляется. gap: сколько до яйца, shake: насколько выскользнуло,
--- safe: сколько ещё не выскользнет, outs: который раз подлетело, way: в какую сторону. late: ворота уже близко, а сани ещё в прыжке.
-export type Egg = { spec: Spec, mode: string, t: number, gap: number, shake: number, safe: number, outs: number, way: number }
+-- safe: сколько ещё не выскользнет, outs: который раз подлетело, way: в какую сторону, up: подбросило прыжком или ударом, а не поворотом. late: ворота уже близко, а сани ещё в прыжке.
+export type Egg = { spec: Spec, mode: string, t: number, gap: number, shake: number, safe: number, outs: number, way: number, up: boolean? }
 
 local M = {}
 M.SIDE = 5.7 -- на сколько яйцо в стороне от середины полосы: сани проходят впритык
@@ -114,6 +114,13 @@ local function out(s: any, egg: Egg, events: { any }, way: number)
 	egg.way = way
 	table.insert(events, { kind = "egg_out", value = way })
 end
+-- Друга в санях больше нет: держать яйцо некому. Если его везёт третий, ничего не меняется.
+function M.alone(s: any, events: { any })
+	local spec: Spec? = s.egg3at or s.egg3 and s.egg3.spec
+	if not (spec and spec.tow) then
+		M.hand(s, M.DROP, events)
+	end
+end
 local function gone(s: any, events: { any }, kind: string)
 	s.egg3 = nil
 	table.insert(events, { kind = kind })
@@ -184,6 +191,7 @@ function M.step(s: any, dt: number, events: { any }, clear: Clear)
 				local hard = if e.kind == "lane" then M.LANE elseif e.kind == "land" or e.kind == "crash" or e.kind == "giant_hit" or e.kind == "giant_lift" then M.HARD else 0
 				egg.shake += hard
 				if hard > 0 and egg.shake >= 1 then
+					egg.up = e.kind ~= "lane"
 					out(s, egg, events, if e.kind == "lane" then -e.value else if egg.outs % 2 == 0 then 1 else -1)
 					return
 				end

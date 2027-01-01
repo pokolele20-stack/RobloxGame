@@ -104,6 +104,7 @@ local TEXT: { [string]: { string } } = {
 	egg_grab = { "Hot egg ahead", "Впереди горячее яйцо" },
 	egg_tap = { "Catch it if it slips", "Выскользнет, лови" },
 	egg_both = { "You both got %s", "У вас обоих новый питомец: %s" },
+	egg_all = { "You all got %s", "У всех вас новый питомец: %s" },
 	pair_leap = { "%s jumped on the guardian", "%s прыгает на хранителя" },
 	pair_left = { "%s hopped off", "%s больше не в санях" },
 	pair_done = { "You rode with %s", "Ты ехал с %s" },

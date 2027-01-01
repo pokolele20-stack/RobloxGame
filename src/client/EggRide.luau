@@ -30,6 +30,8 @@ local Shell = require(script.Parent.EggShell)
 local Sound = require(script.Parent.Sound)
 local Swerve = require(script.Parent.EggSwerve)
 local Teach = require(script.Parent.Teach)
+local Tow = require(script.Parent.EggTow)
+local Tube = require(script.Parent.Tube)
 local Ui = require(script.Parent.Ui)
 
 local M = {}
@@ -84,6 +86,7 @@ type Me = {
 	way: number, how: number, x0: number, hops: { number }, arc: number, pressed: boolean, sure: boolean, deaf: number, free: any, -- в воздухе и на дороге
 	pet: { k: number }, rig: Rig.Rig?, pop: number?, petRel: CFrame, kind: string, twist: number, mate: any, crew: any, held: any, skull: Vector3, bang: number, dust: number, grab: number, -- kind: как садится, crew: руки каюра, held: что он в них держит
 	eye: Vector3, look: Vector3, fov: number, eyeV: Vector3, lookV: Vector3, fovV: number, cam: number, nest: { number }, sunk: number, berth: Swerve.Swerve?, crest: number, off: Vector3, legs: number, tall: number, drawn: Vector3, relief: boolean, reach: number, floor: Vector3, push: number, pushV: number, calm: number, pose: { number }?, put: { number }?, face: { [number]: number }?, low: number, past: { { any } }, leg: any, slack: { [string]: number }, drag: Vector3?,
+	tow: Tow.State?, who: number, hush: boolean, -- tow: яйцо у третьего на ватрушке. who: чей это экран, 1 каюр, 2 друг, 3 третий. hush: идёт чужая сцена
 }
 local me: Me? = nil
 local gift: any = nil -- кого прислал сервер
@@ -129,6 +132,23 @@ local function set(m: Me, mode: string)
 	m.mode, m.t = mode, 0
 	m.from, m.spun = m.at, m.turn
 	table.clear(m.did)
+	if m.tow then
+		Tow.leave(m.tow)
+	end
+end
+-- Вес пришёлся на того, кто держит яйцо: проседают сани под другом или ватрушка под третьим.
+local function thud(m: Me, party: any, v: number)
+	if m.tow then
+		Tube.thud(v)
+	else
+		party.dipV -= v
+	end
+end
+-- Чужие камеры от яйца у третьего не вздрагивают.
+local function jolt(m: Me, k: number)
+	if not m.tow or m.who == 3 then
+		Fx.shake(k)
+	end
 end
 
 -- Позы. Сидит лицом назад, колени впереди.
@@ -265,6 +285,9 @@ local function stood(m: Me): (number, number)
 end
 -- Куда падает яйцо. R6 отбивает его ногой сидя, поэтому ниже.
 local function spotOf(m: Me, s: number): Vector3
+	if m.tow then
+		return Tow.spotOf(m.tow, m.side)
+	end
 	local up, tall = stood(m)
 	return WAYS[m.how].spot(s, m.half, up, tall) - V3(0, if m.how == 3 and m.c.pal and not m.c.pal.knees then 0.6 else 0, 0)
 		+ (if m.how == 4 and m.berth then over(s, m.berth.reach[3]) else Vector3.zero)
@@ -303,15 +326,27 @@ end
 function M.spy(): any
 	return me
 end
--- Руки заняты: кидать нечем.
-function M.busy(): boolean
+-- Яйцо везёт третий.
+function M.towed(): boolean
+	return me ~= nil and me.tow ~= nil
+end
+local function busy(): boolean
 	local m = me
 	return m ~= nil and m.mode ~= "wait" and m.mode ~= "over" and m.mode ~= "fell" and not (m.mode == "roll" and m.t < 0.3) and (m.mode ~= "tail" or M.watch())
+end
+-- Руки друга заняты: кидать нечем.
+function M.busy(): boolean
+	return busy() and not M.towed()
+end
+-- Кнопка третьего сейчас про яйцо: ловит, а подсечка ждёт.
+function M.mine(): boolean
+	local m = me
+	return m ~= nil and m.tow ~= nil and m.who == 3 and (m.mode == "grab" or m.mode == "hold" or m.mode == "air" or m.mode == "catch")
 end
 -- Насколько кочка вправе подбросить друга над санями: пока он стоит ногами на задке или держится за спинку, ни на сколько.
 function M.loose(): number
 	local m = me
-	return if m and (m.mode == "roll" and m.t > 0.3 or m.mode == "grab" or m.mode == "air" or m.mode == "catch" or m.mode == "hatch") then 0.05 else 1.3
+	return if m and not m.tow and (m.mode == "roll" and m.t > 0.3 or m.mode == "grab" or m.mode == "air" or m.mode == "catch" or m.mode == "hatch") then 0.05 else 1.3
 end
 -- Яйцо упущено, и видно, что с ним будет.
 function M.watch(): boolean
@@ -324,9 +359,9 @@ function M.watch(): boolean
 end
 -- Поймали с яйцом в руках: до рывка он ещё держит его, и ведёт его по-прежнему эта сцена.
 -- Лицо друга в этот миг (Face) и куда он смотрит: вбок и вверх.
-function M.mood(): (string?, number, number)
+function M.mood(third: boolean?): (string?, number, number)
 	local m = me
-	if not m then
+	if not m or (m.tow ~= nil) ~= (third == true) then
 		return nil, 0, 0
 	elseif m.mode == "roll" then
 		return "firm", 0, -0.5
@@ -350,13 +385,15 @@ function M.mood(): (string?, number, number)
 	return nil, 0, 0
 end
 function M.clings(): boolean
-	return me ~= nil and me.cling == true
+	return me ~= nil and me.cling == true and not me.tow
 end
 -- Каюр оборачивается: 0 смотрит на дорогу, 1 на друга. И в какую сторону.
 function M.glance(): (number, number)
 	local m = me
 	if not m then
 		return 0, 1
+	elseif m.tow and m.mode ~= "hatch" then
+		return 0, 1 -- третий далеко позади: каюр смотрит на дорогу
 	elseif m.mode == "hatch" then
 		return gate(m.t, 0.3, Rules.FILM - 0.75, 0.45, 0.5), m.side
 	elseif m.mode == "roll" then
@@ -397,7 +434,9 @@ function M.slow(): number
 end
 local function pace(m: Me, dt: number)
 	local to = 1
-	if m.mode == "grab" then
+	if m.tow and m.who ~= 3 then
+		-- время замедляется только тому, кто ловит
+	elseif m.mode == "grab" then
 		to = if m.t < 0.2 then 0.5 else 1
 	elseif m.mode == "hatch" then
 		local at = m.pop or Born.POP
@@ -414,6 +453,9 @@ local function bench(party: any): Vector3
 end
 -- Дорога у сиденья друга: выровнена, без качки саней. Лицом назад, как друг.
 local function roadAt(s: any, party: any, m: Me): CFrame
+	if m.tow then
+		return Tow.road(m.tow, 1 - m.arc) -- подбросило вместе с ним, в большой дуге летит уже само
+	end
 	local hind = bench(party)
 	local d = s.d - hind.Z
 	return Path.frame(d, s.x + hind.X, 0) * CFrame.new(0, m.rise, 0) * A(0, pi, 0)
@@ -526,6 +568,11 @@ local function near(m: Me, s: any): boolean
 end
 local function rolling(m: Me, s: any, party: any): (Vector3, CFrame)
 	local t = m.t
+	if m.tow then
+		local d, x = Tow.rolling(m, s, near(m, s))
+		local road = Path.frame(d, x, R + abs(sin(min(t, 1.38) / 0.46 * pi)) * 5 * exp(-t * 2))
+		return road.Position, road.Rotation * A(-t * 13, 0, 0) * A(0, 0, pi / 2)
+	end
 	local r = Rules.ROLL - t
 	local d = s.d - bench(party).Z + Rules.gap(t)
 	local lane = m.spec.lane * Balance.LANE
@@ -616,6 +663,11 @@ end
 local function aim(m: Me, party: any, up: number): Vector3
 	local p = under_(party):PointToObjectSpace(m.at)
 	local way = if Guard.side < 0 then -1 else 1
+	if m.tow then -- с ватрушки: рядом с ней, в сторону от саней
+		local off = m.side * max(m.half + R + 3.1, m.side * p.X + 4)
+		local long = (up + math.sqrt(up * up + 124 * max(p.Y - R, 0))) / 62
+		return V3((off - p.X) / long, up, 0.8)
+	end
 	local long = (up + math.sqrt(up * up + 124 * max(p.Y - R, 0))) / 62
 	return V3(((m.half + R + 3.1) * way - p.X) / long, up, (clamp(p.Z, 1, 4.5) - p.Z) / long + 0.8)
 end
@@ -623,6 +675,7 @@ local function fall(m: Me, party: any, v: Vector3)
 	local road = under_(party)
 	set(m, "fell")
 	m.cling = false
+	Tube.egg = nil
 	m.free = { p = road:PointToObjectSpace(m.at), v = v, rot = road.Rotation:Inverse() * m.turn, press = 0.2, home = road, hits = 0, rock = 0, rockV = 0 }
 end
 -- Лапа хранителя, его хвост или борода на пути: яйцо соскальзывает с них и откатывается, а не проходит насквозь. Место каждой берётся по точкам её подошвы.
@@ -1031,7 +1084,7 @@ local function cling(m: Me, d: any, body: CFrame)
 		drag = if m.drag then m.drag:Lerp(drag, 1 - exp(-m.c.dt * 20)) else drag
 		m.drag = drag
 		local p = seat:PointToObjectSpace(goal + seat:VectorToWorldSpace(drag))
-		m.at = seat * V3(p.X, p.Y, max(p.Z, -POLE))
+		m.at = seat * V3(p.X, p.Y, max(p.Z, if m.tow then -2.2 else -POLE))
 	else
 		m.drag = nil
 	end
@@ -1115,8 +1168,9 @@ end
 -- Ставит и друга, и яйцо. now: поза, в которой он сидел бы сам, root: его место. Ничего не вернул: ведёт обычный код.
 function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFrame): boolean
 	local m = me
+	local tow = m and m.tow
 	root = nested(m, root)
-	if not m or m.mode == "wait" or m.mode == "over" or m.mode == "fell" or m.mode == "roll" and m.t < 0.3 then
+	if not m or m.mode == "wait" or m.mode == "over" or m.mode == "fell" or m.mode == "roll" and m.t < 0.3 or tow and (d ~= tow.spot.d or not Tow.ready(m)) then
 		return false
 	end
 	dt *= m.k
@@ -1131,14 +1185,14 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 				arm += (d.model:FindFirstChild(name) :: BasePart).Size.Y
 			end
 			m.legs, m.tall = man.HipHeight + d.root.Size.Y / 2 - 0.24, 0.9 * (chest.Size.Y - 1.7 + arm - 2.68)
-		elseif not d.knees then
+		elseif not d.knees and not tow then
 			m.half += 0.35 -- R6 висит дальше от борта, и яйцо к нему падает дальше
 		end
 		m.skull = (d.model:FindFirstChild("Head") :: BasePart).Size / 2
 		c.mark.pose1, c.mark.pose2 = table.clone(now), table.create(16, 0)
 	end
 	local egg = m.at
-	local side = -m.side -- сторона яйца для друга
+	local side = if tow then m.side else -m.side -- сторона яйца для друга. Третий сидит боком: с этой стороны от него камера
 	-- Короткое предплечье на спинке ложится круче: кисть чуть выше, чтобы оно не вошло в доску.
 	local fore = d.model:FindFirstChild("RightLowerArm") :: BasePart?
 	local rise = V3(0, if fore then 0.11 + clamp((1.12 - fore.Size.Y) * 0.8, 0, 0.2) else 0, 0)
@@ -1153,7 +1207,12 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 	end
 	local look: Vector3?, eyes = egg, 1
 	local waist: number? = nil -- поясом правит поза, голова смотрит через это плечо
-	if m.mode == "roll" then
+	if tow and Tow.owns(m) then
+		goal, hands, eyes = Tow.act(m, root)
+		if m.mode == "lost" and m.t > 2.6 then
+			m.mode = if m.shell then "tail" else "over"
+		end
+	elseif m.mode == "roll" then
 		local r = Rules.ROLL - m.t
 		local lead, rear = if side > 0 then "RH" else "LH", if side > 0 then "LH" else "RH" -- ведущая рука со стороны яйца
 		local h = m.reach
@@ -1542,7 +1601,11 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 			eyes = Born.eyes(m.kind, q)
 		end
 	end
-	if not d.knees and (m.mode == "roll" or m.mode == "grab" and m.t < 0.6) then
+	local calm = if tow then table.clone(put) else put -- поправки ниже про сани, на ватрушке они ни к чему
+	if tow and not Tow.owns(m) then
+		goal = Tow.legs(goal, m.clock)
+	end
+	if not d.knees and (m.mode == "roll" or m.mode == "grab" and m.t < 0.6) and not tow then
 		local k = ease(m.reach / 0.4) * (if m.mode == "grab" then 1 - ease((m.t - 0.3) / 0.3) else 1)
 		put[1] += 0.35 * side * ease(m.reach / 0.4) -- тело R6 не гнётся в поясе: висит дальше от борта
 		-- Корпус нырнул к дороге и качается, свободная нога машет противовесом чуть позже него.
@@ -1577,7 +1640,7 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 		put[2] += over_
 		put[3] -= 0.7 * over_
 	end
-	if not d.knees and m.mode ~= "roll" then
+	if not d.knees and m.mode ~= "roll" and not tow then
 		-- Прямые ноги R6 сидя лежат на задке. Встаёт рывком: пятки скользят по краю, корпус наклонён вперёд, от спинки.
 		local on = 1 - clamp(abs(put[1]) / 0.8, 0, 1)
 		local rise_ = clamp((put[2] - 0.2) / max(0.5, stood(m) - 0.2), 0, 1)
@@ -1597,7 +1660,9 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 		put[2] += m.off.Y
 		put[3] += m.off.Z
 	end
-	do
+	if tow then
+		put = calm
+	else
 		-- Поправки этих саней: колено над краем, рука мимо спинки.
 		local near = if m.how == 4 and (m.mode == "air" or m.mode == "catch") then -m.way else side
 		local alone = if m.mode == "grab" then nil else m.mode .. (if m.how == 4 then "4" else "3") -- только ловля за бортом или только три остальные
@@ -1625,7 +1690,7 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 	m.c.mark.fast, m.c.mark.turns, m.c.mark.glide = 10.3, 10, 16
 	local shell = if m.mode == "roll" or m.mode == "lost" or m.pop then nil else m.shell
 	-- Локтям мешают скорлупа и, пока он висит за бортом, сами сани. outer: с какой стороны висит.
-	local outer = if m.mode == "roll" or m.mode == "grab" and m.t < 0.35 then side elseif m.how == 4 and (m.mode == "air" and m.arc > 0.5 or m.mode == "catch" and m.t < 0.65) then -m.way else 0
+	local outer = if tow then 0 elseif m.mode == "roll" or m.mode == "grab" and m.t < 0.35 then side elseif m.how == 4 and (m.mode == "air" and m.arc > 0.5 or m.mode == "catch" and m.t < 0.65) then -m.way else 0
 	c.mark.clear = if shell or outer ~= 0
 		then function(p: Vector3): number
 			local free = 9
@@ -1645,15 +1710,17 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 			return free
 		end
 		else nil
-	local body = root * CFrame.new(m.drawn) * shift(m, dt, put)
+	local body = root * CFrame.new(m.drawn) * (if tow then tow.rel else CFrame.identity) * shift(m, dt, put)
 	local pose = chain(m, goal)
 	-- Поднимает: голову ведёт поза, взгляд на яйцо воткнул бы в него лицо.
-	local up = if m.mode == "grab" then m.t elseif m.mode == "catch" and m.how == 4 then m.t - AFTER else 0
+	local up = if tow then 0 elseif m.mode == "grab" then m.t elseif m.mode == "catch" and m.how == 4 then m.t - AFTER else 0
 	eyes *= 1 - ease((up - 0.4) / 0.26) * (1 - ease((up - 1.28) / 0.26))
 	if look and eyes > 0 then
 		gaze(pose, body, look, eyes, waist)
 	end
-	if m.mode == "catch" and m.how == 2 or m.mode == "air" and m.how == 2 and m.arc > 0.55 then
+	if tow then
+		-- голову ведёт взгляд
+	elseif m.mode == "catch" and m.how == 2 or m.mode == "air" and m.how == 2 and m.arc > 0.55 then
 		pose[13], pose[14] = 1.05 * m.way, 0.25 * m.way -- смотрит через плечо
 	end
 	-- Голова не мечется, когда меняется, за чем она следит.
@@ -1663,6 +1730,9 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 	m.face = { [12] = pose[12], [13] = pose[13], [14] = pose[14] }
 	m.pose, m.put = goal, put
 	pose = Kit.live(c, pose :: any) :: any
+	if tow and not d.knees and not (tow.how == 4 and (m.mode == "air" or m.mode == "catch")) then
+		pose[1], pose[2] = min(pose[1], 1.62), min(pose[2], 1.58) -- прямые ноги лежат на бортике, а не упираются в яйцо
+	end
 	Film.put(d, pose :: any, nil, body)
 	if m.mode == "lost" and m.t < 0.5 and m.free and m.shell and not Fate.busy() then
 		-- Упущенное яйцо отскакивает от тела, а не проходит сквозь него.
@@ -1697,7 +1767,16 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 		act(body, l, r)
 		m.mouth = head * CFrame.new(0, -0.25, -0.62)
 	end
-	stand(m, root)
+	if tow then
+		Tow.stand(m, root)
+	else
+		stand(m, root)
+	end
+	if tow and (m.mode == "air" and m.arc <= 0 or m.mode == "lost") then
+		for _, x in c.mark.holds do
+			x.o.free = true -- за улетающим яйцом тянутся руки, а не он весь
+		end
+	end
 	if not d.knees and abs(put[1]) < 0.8 then
 		-- Рука R6 не гнётся: иначе каждая точка ближе её длины отжимала бы тело в спинку саней.
 		for limb, x in c.mark.holds do
@@ -1735,25 +1814,31 @@ local function carry(m: Me, dt: number, s: any, party: any, root: CFrame)
 		local was = m.was or root -- яйцо стоит там, где его оставил прошлый кадр, и сиденье берётся оттуда же
 		m.from, m.spun = was:PointToObjectSpace(m.at), was.Rotation:Inverse() * m.turn
 	end
-	local t, side = m.t, -m.side
+	local tow = m.tow
+	local t, side = m.t, if tow then m.side else -m.side
 	local p, rot, press = LAP, CFrame.identity, 0
 	local soft = 0.22 -- за сколько догоняет новый путь
 	if m.mode == "grab" then
 		local a = m.from
-		p = track(onto({ { 0, a }, { 0.26, over(side, V3(-3.25, -5.05, -0.4)) }, { 0.45, over(side, V3(-3.3, -4.6, -1)) } }, RISING, 0, side), t) + berth(m, side) * ease(t / 0.26)
+		p = if tow then Tow.path(m) else track(onto({ { 0, a }, { 0.26, over(side, V3(-3.25, -5.05, -0.4)) }, { 0.45, over(side, V3(-3.3, -4.6, -1)) } }, RISING, 0, side), t) + berth(m, side) * ease(t / 0.26)
 		-- Пока ладонь только упёрлась, оно ещё катится по дороге и отстаёт от саней.
-		if t < 0.26 then
+		if t < 0.26 and not tow then
 			local road = roadAt(s, party, m)
 			local f = m.floor
 			p = root:PointToObjectSpace(road * V3(f.X, R - m.rise, f.Z - 6.8 * t * (1 - 2.6 * t))):Lerp(p, ease((t - 0.08) / 0.18))
 		end
 		rot = m.spun:Lerp(CFrame.identity, ease(t / 0.6)) * A(0.35 * gate(t, 0.02, 0.3, 0.12), 0, 0)
-		press = 0.2 * kick(t, 0, 12) + 0.25 * kick(t, 1.67, 11)
-		if once(m, "sit", t > 1.67) then
+		local down = if tow then 0.7 else 1.67 -- упал с ним на место
+		press = 0.2 * kick(t, 0, 12) + 0.25 * kick(t, down, 11)
+		if tow and once(m, "flop", t > 0.72) then
+			thud(m, party, 5)
+			jolt(m, 0.7)
+		end
+		if once(m, "sit", t > down) then
 			Sound.play("land", 1.2, 0.6)
 			smoke(m.at, 6, 0.9)
 		end
-		if once(m, "hot", t > 1.75) then
+		if once(m, "hot", t > down + 0.08) then
 			Sound.play("steam", 1.5, 0.5)
 		end
 	elseif m.mode == "hold" then
@@ -1797,7 +1882,12 @@ local function carry(m: Me, dt: number, s: any, party: any, root: CFrame)
 			q += V3(0, 0.4 * abs(sin((t - flight(m)) * 8.5)), 0) -- у каюра ответ друга ещё в пути: яйцо пляшет на пальцах
 		end
 		-- Сани уходят из-под него вбок и вперёд, к концу дуги оно их догоняет.
-		m.at = road * (q + V3(-clamp(m.x0 - s.x, -6, 6) * (if u > 0 then 1 - ease(u) else 0), 0, -4.4 * u * (1 - u)))
+		if tow then
+			local off = V3(clamp(m.x0 - tow.spot.x, -6, 6) * (if u > 0 then 1 - ease(u) else 0), 0, 4.4 * u * (1 - u))
+			m.at = (road * q + Path.frame(tow.spot.at, 0):VectorToWorldSpace(off)):Lerp(root * q, ease((u - 0.65) / 0.35))
+		else
+			m.at = road * (q + V3(-clamp(m.x0 - s.x, -6, 6) * (if u > 0 then 1 - ease(u) else 0), 0, -4.4 * u * (1 - u)))
+		end
 		m.turn = road.Rotation:Lerp(root.Rotation, w) * r
 		press = -0.12 * (1 - w)
 		Shell.put(sh, CFrame.new(m.at) * m.turn, press)
@@ -1806,10 +1896,13 @@ local function carry(m: Me, dt: number, s: any, party: any, root: CFrame)
 		local w = -m.way
 		local way = WAYS[m.how]
 		local out = if m.how == 4 and m.berth then berth(m, w) else Vector3.zero
-		p = track(way.path(w, spotOf(m, w) - (if m.how == 4 and m.berth then over(w, m.berth.reach[3]) else Vector3.zero)), t) + out
+		p = if tow then Tow.path(m) else track(way.path(w, spotOf(m, w) - (if m.how == 4 and m.berth then over(w, m.berth.reach[3]) else Vector3.zero)), t) + out
 		local wob = exp(-t * 3) * sin(t * 24)
 		rot = A(0.16 * wob, 0, 0.2 * wob * w)
 		press = 0.3 * kick(t, 0, 13) + (if m.how == 3 then 0.25 * kick(t, 0.43, 13) elseif m.how == 4 then 0.14 * kick(t, 0.36, 13) else 0)
+		if tow and once(m, "flop", t > (if tow.how == 1 then 0.72 elseif tow.how == 2 then 0.7 else 0.3)) then
+			thud(m, party, Tow.way(tow).dip * 0.8) -- свалился обратно на место
+		end
 		soft = 0.08
 	elseif m.mode == "hatch" then
 		local pop = m.pop
@@ -1828,7 +1921,9 @@ local function carry(m: Me, dt: number, s: any, party: any, root: CFrame)
 				Sound.play("crack", 0.9 + 0.08 * bang, 0.5 + 0.09 * bang)
 				Sound.play("snow_hit", 1.5, 0.12 * bang)
 				spray(m.at, Path.frame(s.d, 0).LookVector, s.v, 3 + bang, { color = WARM, color2 = HOT, size = 0.32, life = 0.55, speed = 10 + bang, glow = 1, gravity = 45, tex = Art.ember })
-				party.dipV -= 0.25 * bang
+				if not tow then
+					party.dipV -= 0.25 * bang
+				end
 			end
 			if once(m, "burn", t > Born.HOT) then
 				Sound.play("steam", 1.5, 0.7)
@@ -1845,16 +1940,19 @@ local function carry(m: Me, dt: number, s: any, party: any, root: CFrame)
 				local a, b = Color3.fromHex(own.a), Color3.fromHex(own.b)
 				spray(m.at, road.LookVector, s.v, 14, { color = a, color2 = b, size = 0.5, life = 0.9, speed = 19, glow = 0.3, gravity = own.down, tex = (Art :: any)[own.tex] })
 				party.yay = 0
-				party.dipV -= 3
-				Fx.shake(1.1)
+				thud(m, party, 3)
+				jolt(m, 1.1)
 				Sound.play("hatch", 1.05)
 				if gift then
 					m.pet = { k = 1 }
 					m.kind = Born.kind(gift.s)
+					if tow and m.kind == "slip" then
+						m.kind = "face" -- до каюра с ватрушки не долететь
+					end
 					m.twist = Born.twist(gift.s)
 					m.rig = Party.petRig(gift.s, gift.m, Born.SIZE[m.kind])
 					local pet = PetData.pets[gift.s]
-					Hud.pop(L.t("egg_both", L.name(pet)), gift.s .. "." .. gift.m)
+					Hud.pop(L.t(if tow then "egg_all" else "egg_both", L.name(pet)), gift.s .. "." .. gift.m)
 					gift.shown = true
 				end
 				return
@@ -1864,12 +1962,12 @@ local function carry(m: Me, dt: number, s: any, party: any, root: CFrame)
 			-- Приземлился: у каждого свой вес.
 			if m.rig and once(m, "land", q > Born.LAND[m.kind]) then
 				if m.kind == "heavy" then
-					party.dipV -= 7
-					Fx.shake(1.6)
+					thud(m, party, 7)
+					jolt(m, 1.6)
 					Sound.play("land", 0.9, 1)
 					smoke(root * m.petRel.Position, 12, 1.3)
 				else
-					party.dipV -= 1.6
+					thud(m, party, 1.6)
 					Sound.play("snow_hit", 1.3, 0.6)
 				end
 			end
@@ -1899,8 +1997,11 @@ local function carry(m: Me, dt: number, s: any, party: any, root: CFrame)
 		return
 	end
 	p += V3(0, upright(m), 0)
+	if tow and (m.mode == "hold" or m.mode == "hatch") then
+		p += Tow.AWAY
+	end
 	local gap = 1 - ease(t / soft)
-	if gap > 0 and m.mode ~= "grab" then
+	if gap > 0 and m.mode ~= "grab" and not (tow and m.mode == "catch") then
 		p = p:Lerp(m.from, gap)
 		rot = rot:Lerp(m.spun, gap)
 	end
@@ -1917,22 +2018,29 @@ local function launch(m: Me, s: any, way: number)
 	m.did.start = true -- место уже пересчитано ниже, от сиденья
 	m.way, m.x0, m.arc, m.leg = way, s.x, 0, nil
 	m.how = if egg then Rules.how(egg) else 1
+	if m.tow then
+		m.how = 1 -- чем ловит друг, здесь ни при чём
+		Tow.pick(m.tow, m.side, way, egg)
+		m.tow.face, m.x0 = m.tow.spot.turn, m.tow.spot.x
+	end
 	m.hops = if m.drive then { 0.4, 0.55 } else { 0.4 } -- у каюра друг дольше жонглирует: пока летит дуга, его ответ успевает дойти
 	m.pressed, m.sure, m.deaf = false, false, 0
 	if m.seat then
 		m.from = m.seat:PointToObjectSpace(m.at)
 	end
 	Sound.play("oops", 1, 0.8)
-	Fx.shake(0.7)
+	jolt(m, 0.7)
 end
 local function got(m: Me, party: any)
 	set(m, "catch")
-	party.dipV -= 4.4
-	party.tiltV -= 0.9 * m.way
+	thud(m, party, 4.4)
+	if not m.tow then
+		party.tiltV -= 0.9 * m.way
+	end
 	Sound.play("snow_hit", 1.1, 0.8)
 	Sound.play("tame", 1.25, 0.7)
 	Fx.burst(CFrame.new(m.at), 12, { color = WARM, color2 = WHITE, size = 0.9, life = 0.45, speed = 20, glow = 1, tex = Art.star })
-	Fx.shake(0.9)
+	jolt(m, 0.9)
 end
 local function miss(m: Me, s: any)
 	Sound.play("oops", 0.8, 0.8)
@@ -1949,7 +2057,7 @@ function M.event(kind: string, value: any, s: any, party: any)
 		gift = nil
 		m.shell = Shell.new(Eggs.forZone(m.spec.zone))
 		m.at, m.turn = Path.frame(s.d + Rules.FAR, m.side * 34, R).Position, CFrame.identity
-		m.rise = (party.frame * bench(party)).Y - Path.frame(s.d - bench(party).Z, 0).Position.Y - s.y
+		m.rise = if m.tow then Tow.RISE else (party.frame * bench(party)).Y - Path.frame(s.d - bench(party).Z, 0).Position.Y - s.y
 		set(m, "roll")
 		Sound.play("wild", 1.2, 0.6)
 	elseif not m.shell then
@@ -1957,11 +2065,15 @@ function M.event(kind: string, value: any, s: any, party: any)
 	elseif kind == "egg_got" then
 		set(m, "grab")
 		m.grab = s.d
-		party.dipV -= 4
+		if m.tow then
+			Tube.thud(4, 0.12) -- яйцо тащит ватрушку назад, верёвка натягивается
+		else
+			party.dipV -= 4
+		end
 		Sound.play("snow_hit", 0.85, 0.9)
 		Sound.play("steam", 1.2, 0.5)
 		smoke(m.at, 12, 1.2)
-		Fx.shake(1)
+		jolt(m, 1)
 	elseif kind == "egg_by" then
 		Sound.play("near", 0.7, 0.6)
 		spill(m, s, Vector3.zero)
@@ -2005,7 +2117,7 @@ end
 -- Друг нажал. Говорит, ушло ли нажатие яйцу: снежок тогда не летит.
 function M.press(): boolean
 	local m = me
-	if not m or not M.busy() then
+	if not m or not busy() or m.tow and not M.mine() then
 		return false
 	end
 	if m.mode == "air" and not m.pressed and m.deaf <= 0 then
@@ -2054,13 +2166,13 @@ local function words(m: Me, s: any)
 			(far :: TextLabel).Text = text
 		end
 	end
-	local key = if m.mode == "roll" then (if m.drive then "egg_near" else "egg_grab") elseif not m.drive and (m.mode == "hold" and m.t < 3 or m.mode == "air") then "egg_tap" else nil
+	local key = if m.tow and m.who == 2 then nil elseif m.mode == "roll" then (if m.drive then "egg_near" else "egg_grab") elseif not m.drive and (m.mode == "hold" and m.t < 3 or m.mode == "air") then "egg_tap" else nil
 	if key then
 		Teach.tip("egg", { act = if key == "egg_near" then "steer" elseif key == "egg_tap" then "throw" else "none", text = L.t(key), pic = if key == "egg_tap" then M.zone() else nil })
 	end
 	-- Кольцо сходится к яйцу: сошлось, значит сейчас упадёт. Пожелтело: пора.
 	local r = ring :: Frame
-	local on = m.mode == "air" and not m.drive and m.arc > 0 and not m.pressed
+	local on = m.mode == "air" and not m.drive and (not m.tow or M.mine()) and m.arc > 0 and not m.pressed
 	r.Visible = on
 	if on then
 		local cam, view = Env.camera(), Env.view()
@@ -2093,6 +2205,13 @@ function M.step(dt: number, s: any, party: any, free: boolean)
 	if not m then
 		return
 	end
+	local tow = m.tow
+	if tow then
+		local _, spot = Tube.rider()
+		tow.spot = spot or tow.spot
+		Tube.egg = if m.shell then tow else nil
+	end
+	m.hush = not free
 	pace(m, dt)
 	dt *= m.k
 	m.clock += dt
@@ -2133,9 +2252,9 @@ function M.step(dt: number, s: any, party: any, free: boolean)
 		m.floor = roadAt(s, party, m):PointToObjectSpace(m.at)
 		-- Спускается за борт, пока каюр держит нужную полосу. Увёл сани: друг лезет обратно и снова машет.
 		local r = Rules.ROLL - m.t
-		local want = if not near(m, s) or s.y > 2.5 or m.t < 1.7 then 0 elseif r > 1.25 then 0.5 else 1
+		local want = if not near(m, s) or s.y > 2.5 or m.t < 1.7 then 0 elseif tow then (if r < 1.8 then 1 else 0) elseif r > 1.25 then 0.5 else 1
 		m.low += clamp((if r > 1.7 or m.reach > 0.4 then 1 else 0) - m.low, -2.5 * dt, 2.5 * dt)
-		m.reach += clamp(want - m.reach, -2 * dt, (if want == 1 then 0.75 else 0.7) * dt)
+		m.reach += clamp(want - m.reach, -2 * dt, (if want == 1 then 0.75 else 0.7) * (if tow then 1.25 else 1) * dt)
 		-- Вдали крупнее: иначе за упряжкой его не разглядеть. У саней уже своего роста.
 		Shell.put(sh, CFrame.new(m.at) * m.turn, 0, 1 + 2.4 * ease((Rules.gap(m.t) - 12) / 120))
 		Shell.beam(sh, min(ease(m.t / 0.3), ease((r - 0.5) / 0.5)))
@@ -2171,10 +2290,10 @@ function M.step(dt: number, s: any, party: any, free: boolean)
 				sparks(m.at, 6, 0.4, 9)
 			end
 		end
-	elseif m.mode == "grab" and m.t >= 2.24 then
+	elseif m.mode == "grab" and m.t >= (if tow then 1.42 else 2.24) then
 		set(m, "hold")
 		m.ct, m.tight, m.hop, m.relief = -0.2, 0, -1, false -- сперва ладони возвращаются на скорлупу
-	elseif m.mode == "catch" and m.t >= WAYS[m.how].long then
+	elseif m.mode == "catch" and m.t >= (if tow then Tow.way(tow).long else WAYS[m.how].long) then
 		set(m, "hold")
 		m.ct, m.tight, m.hop, m.relief = -0.2, 1, -1, true
 	elseif m.mode == "air" then
@@ -2232,8 +2351,8 @@ function M.step(dt: number, s: any, party: any, free: boolean)
 		end
 	end
 	-- Друг висит за бортом: сани кренятся под ним, а когда он вынырнул, качаются обратно.
-	party.weigh = m.side * (if m.mode == "roll" then 0.13 * ease(m.reach) elseif m.mode == "grab" then 0.13 + 0.05 * gate(m.t, 0, 0.5, 0.12, 0.1) - 0.13 * ease((m.t - 0.55) / 0.12) else 0)
-	if m.how == 4 and (m.mode == "air" or m.mode == "catch") then
+	party.weigh = if tow then 0 else m.side * (if m.mode == "roll" then 0.13 * ease(m.reach) elseif m.mode == "grab" then 0.13 + 0.05 * gate(m.t, 0, 0.5, 0.12, 0.1) - 0.13 * ease((m.t - 0.55) / 0.12) else 0)
+	if m.how == 4 and (m.mode == "air" or m.mode == "catch") and not tow then
 		party.weigh = m.way * (if m.mode == "air" then 0.12 * ease((m.arc - 0.5) / 0.35) else 0.12 + 0.05 * gate(m.t, 0, 0.55, 0.1, 0.1) - 0.12 * ease((m.t - 0.68) / 0.12))
 	end
 	Shell.step(sh, dt, heat)
@@ -2241,7 +2360,7 @@ end
 -- Место сиденья известно только в позе друга: яйцо в руках встаёт здесь, раньше ладоней.
 function M.sit(dt: number, s: any, party: any, root: CFrame)
 	local m = me
-	if m then
+	if m and not m.tow then
 		local leave = m.mode == "lost" and m.t > 2.3 or m.mode == "tail" or m.mode == "over" or m.mode == "fell" or m.mode == "hatch" and m.t > Rules.FILM - 0.6
 		m.sunk = clamp(m.sunk + (if m.mode == "wait" or leave or m.mode == "roll" and m.t < 0.3 then -1 else 1) * dt * m.k * (if m.mode == "roll" then 6 else 2.5), 0, 1) -- пока сидит сам, гнездо его не поднимает: иначе в миг перехода он подскочит
 		party.tuck = ease(m.sunk)
@@ -2251,6 +2370,35 @@ function M.sit(dt: number, s: any, party: any, root: CFrame)
 		m.deck = nested(m, party:hindFrame() * CFrame.Angles(0, pi, 0)) -- то же место, но без покачивания друга
 		carry(m, dt * m.k, s, party, root)
 	end
+end
+-- Третий на ватрушке, раз за кадр: его место, яйцо и он сам. ride: заезд идёт, сцен поимки нет.
+function M.third(dt: number, s: any, party: any, ride: boolean)
+	local m = me
+	local d = Tube.rider()
+	local tow = m and m.tow
+	local held = false
+	if m and tow and d and d == tow.spot.d then
+		local root = Tow.seat(m, dt * m.k)
+		m.was, m.seat, m.deck = m.seat, root, root
+		carry(m, dt * m.k, s, party, root)
+		held = (ride or m.cling == true) and M.pal(d, dt, s, party, Tow.REST :: any, root)
+		if not ride and not held then
+			Tube.egg = nil
+		end
+	end
+	Tube.settle(dt, held)
+end
+-- Третий сошёл. Ещё не тронулись: яйцо повезёт друг, как вдвоём. На ходу оно падает и достаётся хранителю.
+function M.alone(s: any, on: boolean)
+	local m = me
+	if not m or not m.tow then
+		return
+	elseif m.mode == "wait" and not on then
+		m.tow, m.spec.tow, m.drive = nil, nil, m.who == 1
+	elseif m.shell and m.mode ~= "lost" and m.mode ~= "tail" and m.mode ~= "fell" then
+		spill(m, s, V3(m.side * 6, 8, 0))
+	end
+	Tube.egg = nil
 end
 
 ---------------------------------------------------------------------------
@@ -2307,9 +2455,25 @@ function M.view(dt: number, s: any, party: any, at: CFrame, fov: number): (CFram
 	if not m or m.mode == "wait" or m.mode == "fell" then
 		return at, fov
 	end
-	m.calm += (s.x - m.calm) * (if m.cam <= 0 then 1 else 1 - exp(-dt * 28))
-	local home = Path.frame(s.d - bench(party).Z, m.calm + party.hind.X, m.rise + 0.7 * s.y)
-	local eye, look, angle = shot(m, home:PointToObjectSpace(m.at), home)
+	local tow = m.tow
+	if tow and m.who ~= 3 then
+		return at, fov -- каюра и друга яйцо третьего не отвлекает
+	end
+	m.calm += ((if tow then tow.spot.x else s.x) - m.calm) * (if m.cam <= 0 then 1 else 1 - exp(-dt * 28))
+	local home = if tow then Path.frame(tow.spot.at, m.calm, Tow.RISE + 0.7 * tow.spot.high) else Path.frame(s.d - bench(party).Z, m.calm + party.hind.X, m.rise + 0.7 * s.y)
+	local eye: Vector3?, look, angle
+	if tow then
+		local egg = home:PointToObjectSpace(m.at)
+		if m.mode == "lost" and egg.Z > Guard.lead then
+			egg = home:PointToObjectSpace((Path.frame(Guard.d, Guard.x) * CFrame.new(0, 6, 0)).Position) -- оно уже у хранителя
+		end
+		eye, look, angle = Tow.shot(m, egg, Guard.lead, G, MAIN)
+		if m.hush and m.mode ~= "air" and m.mode ~= "catch" then
+			eye = nil -- друг прыгает на хранителя: это видно обычной камерой
+		end
+	else
+		eye, look, angle = shot(m, home:PointToObjectSpace(m.at), home)
+	end
 	if m.drive and m.mode ~= "hatch" then
 		eye = nil -- каюр в пути видит дорогу
 		-- Но на хвате и на ловле камера подъезжает к саням. Дорога и сани остаются почти там же, где были, только крупнее.
@@ -2330,7 +2494,7 @@ function M.view(dt: number, s: any, party: any, at: CFrame, fov: number): (CFram
 		end
 		local want = V3(m.eye.X + (round_ - m.eye.X + pi) % (2 * pi) - pi, V2(eye.X, eye.Z).Magnitude, eye.Y)
 		-- Трогается и останавливается плавно, как оператор.
-		local w = if m.mode == "air" then 8.5 elseif m.mode == "hold" then 4.6 else 6.5
+		local w = if tow and m.mode == "lost" then 3 elseif m.mode == "air" then 8.5 elseif m.mode == "hold" then 4.6 else 6.5
 		local n = max(1, math.ceil(dt * 120))
 		local h = dt / n
 		for _ = 1, n do
@@ -2375,20 +2539,25 @@ end
 ---------------------------------------------------------------------------
 -- Начало и конец
 ---------------------------------------------------------------------------
-function M.begin(spec: Rules.Spec, drive: boolean, s: any, party: any)
+-- who: чей это экран, 1 каюр, 2 друг, 3 третий.
+function M.begin(spec: Rules.Spec, drive: boolean, s: any, party: any, who: number)
 	M.finish()
+	if spec.tow then
+		drive = who ~= 3 -- ответ третьего и каюр, и друг узнают с опозданием
+	end
 	local wide = 0
 	for _, p in party.pets do
 		wide = max(wide, abs(p.x) + p.rig.size.X / 2)
 	end
 	local nest = SEAT[party.sled.id] or SEAT.sled_start
 	me = {
+		tow = if spec.tow then Tow.new(spec.side) else nil, who = who, hush = false,
 		spec = spec, drive = drive, shell = nil, mode = "wait", t = 0, k = 1, clock = 0, side = spec.side, half = nest[5] + 0.35, rise = bench(party).Y, pal = party.fit.pal, own = 1,
 		at = Vector3.zero, turn = CFrame.identity, press = 0, from = Vector3.zero, spun = CFrame.identity, seat = nil, was = nil, deck = nil, c = { t = 0, dt = 0, mark = {}, stiff = true }, body = { 0, 0, 0, 0, 0 }, vel = { 0, 0, 0, 0, 0 }, wide = min(wide + R + 0.4, 8.2), did = {},
 		ct = 0, tight = 0, shaken = 0, slid = 1, hop = -1, mouth = nil,
 		way = 1, how = 1, x0 = 0, hops = {}, arc = 0, pressed = false, sure = false, deaf = 0, free = nil,
 		pet = { k = 1 }, rig = nil, pop = nil, petRel = CFrame.new(0, 1, -2), kind = "heavy", twist = 0, mate = nil, crew = { t = 0, dt = 0, mark = {}, stiff = true }, held = nil, skull = V3(0.6, 0.6, 0.6), bang = 0, dust = 0, grab = s.d,
-		eye = Vector3.zero, look = Vector3.zero, fov = 60, eyeV = Vector3.zero, lookV = Vector3.zero, fovV = 0, cam = 0, nest = nest, sunk = 0, berth = BERTH[party.sled.id], crest = CREST[party.sled.id] or 0, off = Vector3.zero, legs = 2.95, tall = 0, drawn = Vector3.zero, relief = false, reach = 0, floor = Vector3.zero, push = 0, pushV = 0, calm = s.x, pose = nil, put = nil, face = nil, low = 1, past = {}, leg = nil, slack = { LH = 0, RH = 0 },
+		eye = Vector3.zero, look = Vector3.zero, fov = 60, eyeV = Vector3.zero, lookV = Vector3.zero, fovV = 0, cam = 0, nest = nest, sunk = 0, berth = if spec.tow then nil else BERTH[party.sled.id], crest = CREST[party.sled.id] or 0, off = Vector3.zero, legs = 2.95, tall = 0, drawn = Vector3.zero, relief = false, reach = 0, floor = Vector3.zero, push = 0, pushV = 0, calm = s.x, pose = nil, put = nil, face = nil, low = 1, past = {}, leg = nil, slack = { LH = 0, RH = 0 },
 	}
 	Rules.begin(s, spec, Sim.clear)
 end
@@ -2397,7 +2566,7 @@ function M.finish()
 	if not m then
 		return
 	end
-	me = nil
+	me, Tube.egg = nil, nil
 	Fate.clear()
 	if m.shell then
 		Shell.destroy(m.shell)
@@ -2417,11 +2586,12 @@ function M.init()
 			task.delay(3, function()
 				-- Сцены на экране не было, а питомец в сумке есть: хотя бы строка.
 				if gift == pet and not pet.shown and (not me or me.mode ~= "hatch") then
-					Hud.pop(L.t("egg_both", L.name(PetData.pets[pet.s])), pet.s .. "." .. pet.m)
+					Hud.pop(L.t(if M.towed() then "egg_all" else "egg_both", L.name(PetData.pets[pet.s])), pet.s .. "." .. pet.m)
 				end
 			end)
 		end
 	end)
 end
 
+Tow.use({ palm = palm, toward = toward })
 return M
