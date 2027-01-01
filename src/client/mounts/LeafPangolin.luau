@@ -437,9 +437,9 @@ function P.ramp(o: Kit.Pose, _: number, i: Kit.Info)
 	breathe(o, i.t)
 	pose(o, side, RAMP, t)
 	local load, low = hill(t, 0.34, 0.46, 0.5, 0.75), hill(t, 0.4, 0.62, 0.74, 1.1)
-	o.look = -side * keys({ { 0, 0 }, { 0.14, -0.4 }, { 0.3, -0.35 }, { 0.58, 0.85 }, { 1.28, 0.95 } }, t) -- отводит голову, пока над загривком идёт нога
+	o.look = -side * keys({ { 0, 0 }, { 0.19, -0.4 }, { 0.32, -0.35 }, { 0.58, 0.85 }, { 1.28, 0.95 } }, t) -- отводит голову, пока над загривком идёт нога
 	o.tilt = -side * 0.14 * ease((t - 0.3) / 0.3)
-	o.neck = -0.2 * hill(t, 0, 0.12, 0.3, 0.5)
+	o.neck = -0.2 * hill(t, 0, 0.17, 0.32, 0.52)
 	o.y -= 0.1 * load + 0.2 * low
 	o.roll = -side * 0.06 * low
 	o.x = -side * 0.08 * load
