@@ -22,14 +22,23 @@ Stats.ROAD = {
 	{ "First own race", function(data)
 		return data.Runs >= 2
 	end },
-	{ "Second egg opened", function(data)
-		return data.Hatched >= 2
+	{ "Petted a pet", function(data)
+		return (data.Did.pet or 0) >= 1
+	end },
+	{ "Rode a pet", function(data)
+		return (data.Did.ride or 0) >= 1
+	end },
+	{ "Built in the yard", function(data)
+		return (data.Did.put or 0) >= 1
+	end },
+	{ "Bought an upgrade", function(data)
+		return data.Tread >= 2 or next(data.Up) ~= nil or data.Sled ~= "sled_start"
 	end },
 	{ "Pet trained", function(data)
 		return (data.Did.drill or 0) >= 1
 	end },
-	{ "Bought an upgrade", function(data)
-		return data.Tread >= 2 or next(data.Up) ~= nil or data.Sled ~= "sled_start"
+	{ "Second egg opened", function(data)
+		return data.Hatched >= 2
 	end },
 	{ "Third race", function(data)
 		return data.Runs >= 4
@@ -59,15 +68,24 @@ local function log(method: string, player: Player, ...: any)
 	pcall((AnalyticsService :: any)[method], AnalyticsService, player, ...)
 end
 
+-- В сохранении лежит номер шага плюс NEW. Меньше NEW: путь до обучения в шесть шагов, номера в нём были другие.
+local NEW = 40
+local OLD = { 1, 2, 3, 4, 10, 10, 10, 11 } -- старый номер → новый, дальше все сдвинуты на три
 function Stats.look(player: Player, data: P.Data)
+	local last = #Stats.ROAD
 	-- Кто играл до появления отметок, новичком не считается.
 	if data.Road == 0 and data.Runs > 0 then
-		data.Road = #Stats.ROAD
+		data.Road = NEW + last
+	elseif data.Road < NEW then
+		data.Road = NEW + (if data.Road == 0 then 0 else OLD[data.Road] or math.min(last, data.Road + 3))
 	end
-	for i = data.Road + 1, #Stats.ROAD do
+	local novice = P.novice(data)
+	for i = data.Road - NEW + 1, last do
 		if Stats.ROAD[i][2](data) then
-			data.Road = i
+			data.Road = NEW + i
 			log("LogOnboardingFunnelStepEvent", player, i, Stats.ROAD[i][1])
+		elseif novice and i <= 9 then
+			break -- обучение идёт по порядку: сделанное раньше срока ждёт своего шага, иначе пропущенные пропали бы из воронки
 		end
 	end
 end

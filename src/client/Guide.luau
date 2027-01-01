@@ -1,7 +1,7 @@
 --!strict
--- Обучение самой игре: в лагере зверь ведёт по шагам «где, что нажать, зачем». Шаг закрывается делом, а не чтением.
--- Пройденное помнит сервер: дела видны по самим данным, открытые окна и конец обучения лежат в настройках.
--- Куда показывать в лагере, знает CampView: он спрашивает шаг, ставит стрелку и отдаёт место сюда, для камеры и карточки.
+-- Обучение самой игре: карточка снизу ведёт по шести шагам «что сделать», стрелка показывает где. Шаг закрывается делом, а не чтением.
+-- Какие это шаги и чем закрываются, знает Novice. Здесь карточка, её переходы, стрелка на кнопке и камера, которая коротко показывает место.
+-- Место в лагере даёт CampView: он спрашивает шаг, отдаёт место сюда и ставит большую стрелку, когда Guide.show это разрешил.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Balance"))
@@ -10,55 +10,45 @@ local Zones = require(Shared:WaitForChild("Zones"))
 local Env = require(script.Parent.Env)
 local Ui = require(script.Parent.Ui)
 local L = require(script.Parent.L10n)
+local Novice = require(script.Parent.Novice)
 local State = require(script.Parent.State)
 local Hud = require(script.Parent.Hud)
 local Windows = require(script.Parent.Windows)
 local Sound = require(script.Parent.Sound)
 local World = require(script.Parent.World)
+local Yard = require(script.Parent.Yard) :: any
 
 local Guide = {}
-local C, V2 = Ui.C, Vector2.new
+local C, V2, V3 = Ui.C, Vector2.new, Vector3.new
 local LEFT = Enum.TextXAlignment.Left
+local sin, abs, exp, max, min, clamp = math.sin, math.abs, math.exp, math.max, math.min, math.clamp
 
--- window: шаг закрывается, когда игрок открыл это окно; sign: какая кнопка меню туда ведёт.
-type Step = { id: string, pic: string, window: string?, sign: string?, done: ((any, any) -> boolean)? }
--- Окно трассы, в которое тренировали последнего зверя.
-local function drilled(data: any): number
-	local n = 0
-	for _, pet in data.pets do
-		n = math.max(n, pet.t or 0)
-	end
-	return n
+local function ease(u: number): number
+	u = clamp(u, 0, 1)
+	return u * u * (3 - 2 * u)
 end
--- Второй аргумент: что было, когда обучение запустили заново. В первый раз это нули.
-local STEPS: { Step } = {
-	{ id = "g_nest", pic = "nest", done = function(data, was)
-		return data.hatched > was.hatched
-	end },
-	{ id = "g_ride", pic = "sled_start", sign = "go", done = function(data, was)
-		return data.runs > was.runs + 1
-	end },
-	{ id = "g_drill", pic = "treat", done = function(data, was)
-		return drilled(data) > was.drills
-	end },
-	{ id = "g_team", pic = "storm_wolf.normal", window = "pets", sign = "m_pets" },
-	{ id = "g_sled", pic = "sled_husky", window = "upgrades", sign = "m_up" },
-	{ id = "g_trail", pic = "sign", window = "tracks", sign = "go" },
-	{ id = "g_again", pic = "flag_gold", sign = "go", done = function(data, was)
-		return data.runs > was.runs + 2
-	end },
-}
-local ZERO = { hatched = 0, runs = 0, drills = 0 }
-local was: any = ZERO
+local function spring(u: number, over: number): number -- от 0 к 1 с перелётом
+	u = clamp(u, 0, 1) - 1
+	return 1 + (over + 1) * u ^ 3 + over * u ^ 2
+end
 
-local layer: Frame, card: ImageLabel?, text: TextLabel, count: TextLabel, pic: ImageLabel, pointer: ImageLabel
-local shown: string? = nil
-local clock = 0
+-- Что лежит на карточке. Шаг или одна фраза: фраза висит long секунд и уходит сама.
+type Page = { id: string, text: string, pic: string, n: number?, step: boolean, long: number?, sign: string?, side: number?, over: boolean?, good: boolean? }
+local layer: Frame, card: ImageLabel?, text: TextLabel, count: TextLabel, tag: ImageLabel, pic: ImageLabel, host: ImageLabel, skip: GuiObject, stamp: ImageLabel, size: UIScale, stampSize: UIScale
+local page: Page? = nil
+local queue: { Page } = {} -- фразы, которые ждут своей очереди
+local mode, clock = "in", 0 -- in: выезжает, hold: стоит, stamp: печать «сделано», out: уходит
+local age = 0 -- сколько секунд страница на экране
+local life = 0
+local seenCard = false
+local pointer: Frame?, aimed: GuiObject?, aimT = nil, nil, 0
 local look: { t: number, from: CFrame, to: CFrame }? = nil -- камера показывает место
-local LOOK = 2.6
+local LOOK = 2.8
 local fresh = false -- место нового шага ещё не показано: ждём, пока экран освободится
-local seen = 0 -- сколько секунд карточка шага на экране
 local reached = 1 -- до какого шага дошли: назад счётчик не ходит
+local ending = false -- последний шаг сделан: карточка уйдёт, и сразу выйдет окно с моментами
+local hush = -1 -- на каком счёте заездов нажали «Пропустить»: окно с моментами выйдет только после следующего
+local blind: { [string]: number } = {} -- с какой секунды у шага нет места в лагере
 local sent: { [string]: boolean } = {} -- отметки, которые уже ушли на сервер, а ответ ещё в пути
 
 local function mark(key: string)
@@ -70,42 +60,46 @@ end
 local function has(data: any, key: string): boolean
 	return data.settings[key] == true or sent[key] == true
 end
-
--- Новичок в лагере первый раз: сначала открывает яйцо, потом говорим, хочет ли он обучение.
-local asking = false
-local function fresher(data: any): boolean
-	return not has(data, "g_ask") and data.runs <= 1 and (data.hatched > 0 or #data.nests == 0)
+local function learner(data: any): boolean
+	return Novice.again or not has(data, "g_done") and data.rebirths == 0
 end
 
 -- Шаг, который сейчас идёт. can: можно ли его сделать прямо сейчас (все звери устали, яиц нет: шаг пропускается).
 function Guide.now(data: any, can: (string) -> boolean): string?
-	-- Кто уже начинал заново, игру знает: ему обучение только по кнопке.
-	if has(data, "g_done") then
-		return nil
-	elseif was == ZERO and data.rebirths > 0 then
-		mark("g_done") -- без отметки у него навсегда пропадали снежки и кнопка меню
+	if not learner(data) then
+		if data.rebirths > 0 and not has(data, "g_done") then
+			mark("g_done") -- кто начинал заново, игру знает; без отметки у него пропали бы снежки и кнопка меню
+		end
 		return nil
 	end
-	if fresher(data) then
-		return nil -- сначала сам решает, проходить ли
-	elseif not has(data, "g_ask") and data.runs <= 1 then
-		return if can("g_nest") then "g_nest" else nil -- до вопроса ведём только к первому яйцу
-	end
-	for i, step in STEPS do
-		local done = i < reached or if step.done then step.done(data, was) else has(data, step.id)
-		if not done and can(step.id) then
+	for i, step in Novice.STEPS do
+		if i < reached or step.done(data) or not Novice.can(step.id, data) then
+			continue
+		elseif can(step.id) then
+			blind[step.id] = nil
+			return step.id
+		end
+		-- Место пропало: может, лагерь ещё строится. Через три секунды шаг пропускается.
+		blind[step.id] = blind[step.id] or os.clock()
+		if os.clock() - blind[step.id] < 3 then
 			return step.id
 		end
 	end
+	ending = page ~= nil
+	Novice.again = false
 	mark("g_done")
 	return nil
 end
 
 function Guide.active(): boolean
-	return shown ~= nil
+	return page ~= nil or #queue > 0
 end
 function Guide.on(id: string): boolean
-	return shown == id
+	return page ~= nil and page.id == id
+end
+-- Окно «Вдвоём» ждёт: пропустивший увидит его после заезда.
+function Guide.hushed(): boolean
+	return State.data ~= nil and State.data.runs == hush
 end
 
 local function stopLook()
@@ -115,122 +109,283 @@ local function stopLook()
 	end
 end
 
+local function drop()
+	page, ending = nil, false
+	table.clear(queue)
+	stopLook()
+	Hud.guide(false)
+	if card then
+		card.Visible = false
+	end
+end
 function Guide.skip()
+	Novice.again = false
 	mark("g_done")
-	Guide.show(nil, nil, 0)
-end
-
--- Раз в секунду, когда новичок свободен в лагере. true: окно с вопросом вышло.
-function Guide.ask(): boolean
-	local data = State.data
-	if not data or has(data, "g_done") or data.rebirths > 0 or not fresher(data) then
-		return false
+	hush = if State.data then State.data.runs else -1
+	table.clear(queue)
+	ending = false
+	if page then
+		mode, clock = "out", 0
+		page = table.clone(page)
+		page.id, page.step = "", false
 	end
-	asking = true
-	Windows.open("guide")
-	return true
 end
 
--- Ещё раз с начала: сделанное раньше не считается.
+-- Ещё раз с начала: сделанное раньше не считается. На сервере обучение остаётся пройденным: вышел посреди повтора, второй раз он не начнётся.
 function Guide.again()
-	mark("g_ask")
-	if asking then
-		asking = false
-		Windows.close()
-		return
-	end
 	local data = State.data
 	Windows.close()
-	was = { hatched = data.hatched, runs = data.runs - 1, drills = drilled(data) }
-	reached = 1
-	for _, key in { "g_done", "g_team", "g_sled", "g_trail", "duo" } do -- duo: окно «Вдвоём» выйдет и после повтора
-		sent[key] = nil
-		if data.settings[key] then
-			data.settings[key] = false
-			task.spawn(Hud.ask, "Setting", key, false)
-			task.wait(0.4)
-		end
+	drop()
+	Novice.restart(data)
+	reached, hush = 1, -1
+	sent.duo = nil
+	if data.settings.duo then -- окно с моментами выйдет и после повтора
+		data.settings.duo = false
+		task.spawn(Hud.ask, "Setting", "duo", false)
 	end
 end
 
-local function stepOf(id: string): (Step, number)
-	for i, step in STEPS do
-		if step.id == id then
-			return step, i
-		end
+---------------------------------------------------------------------------
+-- Карточка
+---------------------------------------------------------------------------
+local function stepPage(id: string): Page
+	local step = Novice.of(id)
+	return { id = id, text = L.t(Novice.text(id)), pic = step.pic, n = step.n, step = true, sign = step.sign, side = step.side }
+end
+-- Фразы после дела: откуда берутся ящики и что дала покупка.
+local function after(id: string): Page?
+	if id == "g_build" then
+		return { id = "g_crates", text = L.t("g_crates"), pic = "crate_1", n = 4, step = false, long = 4.2 }
+	elseif id == "g_up" and Hud.bought then
+		local what = Hud.bought :: string
+		return { id = "g_bought", text = L.t("bought_" .. what), pic = if what == "magnet" then "Magnet" elseif what == "nitro" then "s_nitro" elseif what == "tread" then "mill_2" else State.data.sled, n = 5, step = false, long = 2.9, over = true, good = true }
 	end
-	error(id)
+	return nil
+end
+local function put(p: Page)
+	local f = card :: ImageLabel
+	page, mode, clock, age, life, seenCard = p, "in", 0, 0, 0, false
+	fresh = p.step
+	text.Text = p.text
+	text.TextSize = if Ui.wide(p.text, 27) > 390 * 1.9 then 23 else 27
+	tag.Visible, skip.Visible = p.n ~= nil, p.step
+	if p.n then
+		count.Text = L.t("of", p.n, Novice.LAST)
+	end
+	pic:Destroy()
+	pic = Ui.sticker(f, p.pic, UDim2.new(1, -62, 0, 44), UDim2.fromOffset(138, 138))
+	pic.Rotation = 6
+	stamp.Visible = false
+	Ui.paint(f, C.yellow)
+	Hud.guide(true)
 end
 
--- Раз в кадр из лагеря: какой шаг и где он. nil: карточка прячется.
-function Guide.show(id: string?, at: Vector3?, dt: number)
-	if not card then
-		return -- сцена проверки строит лагерь без обучения
+-- Где стоит карточка в эту секунду: выезд снизу с перелётом, печать, уход вниз.
+local function pose()
+	local f = card :: ImageLabel
+	local y, turn, k = 0, 0, 1
+	if mode == "in" then
+		local u = clock / 0.46
+		y = 190 * (1 - spring(u, 1.5))
+		turn = -3.2 * exp(-4 * u) * sin(u * 7 + 1.4)
+		k = 1 + 0.05 * exp(-5 * u) * sin(u * 9)
+	elseif mode == "out" then
+		local u = clock / 0.24
+		y, turn = -14 * sin(min(1, u * 2.2) * math.pi) + 210 * u * u * u, 3 * u * u
+	elseif mode == "stamp" then
+		k = 1 + 0.07 * exp(-7 * max(0, clock - 0.13)) * sin(max(0, clock - 0.13) * 26) -- печать ударила, карточка вздрогнула
+		turn = -1.6 * exp(-7 * max(0, clock - 0.13)) * sin(max(0, clock - 0.13) * 21)
 	end
-	clock += dt
-	if id ~= shown then
-		stopLook()
-		shown, fresh, seen = id, id ~= nil, 0
-		Hud.guide(id ~= nil)
-		if id then
-			local step, i = stepOf(id)
-			text.Text, count.Text = L.t(id), L.t("of", i, #STEPS)
-			text.TextSize = if Ui.wide(text.Text, 27) > 390 * 1.9 then 23 else 27
-			pic:Destroy()
-			pic = Ui.sticker(card, step.pic, UDim2.new(1, -62, 0, 44), UDim2.fromOffset(138, 138))
-			pic.Rotation = 6
-			if i > 1 then
-				Sound.play("level")
-			end
-			if not Env.test then
-				local s = card:FindFirstChildOfClass("UIScale") or Ui.scale(card)
-				s.Scale = 0.7
-				Ui.tween(s, 0.3, { Scale = 1 })
-			end
+	f.Position = UDim2.new(0.5, 0, 1, -122 + y)
+	f.Rotation, size.Scale = turn, k
+	local nod = if mode == "stamp" then 9 * exp(-4 * clock) * sin(clock * 15) elseif mode == "in" then -10 * exp(-3.5 * clock) * sin(clock * 12) else 0
+	host.Rotation = -6 + nod + 1.2 * sin(life * 2.1)
+	pic.Rotation = 6 + 2.2 * sin(life * 1.7 + 1)
+	if mode == "stamp" then
+		local u = clock / 0.16 -- падает крупной и впечатывается
+		stamp.Visible = true
+		stampSize.Scale = if u < 1 then 2.6 - 1.75 * u * u else 1 - 0.15 * exp(-9 * (clock - 0.16)) * math.cos((clock - 0.16) * 24)
+		stamp.Rotation = -8 + 16 * (1 - min(1, u))
+		Ui.paint(f, C.yellow:Lerp(C.leaf, ease((clock - 0.13) / 0.12)))
+	end
+end
+
+-- Стрелка с чернильным кантом у кнопки. Тычет: медленно отходит, быстро бьёт, отскакивает.
+local function arrow(): Frame
+	local f = Ui.box(nil, UDim2.new(), UDim2.fromOffset(84, 84), V2(0.5, 0.5))
+	f.Name, f.ZIndex = "Pointer", 20
+	for i = 0, 8 do
+		local a = i * math.pi / 4
+		local o = if i == 8 then V2() else V2(math.cos(a), sin(a)) * 4
+		Ui.pic(f, "arrow", UDim2.new(0.5, o.X, 0.5, o.Y), UDim2.fromScale(1, 1), if i == 8 then C.yellow else Ui.INK, V2(0.5, 0.5)).ZIndex = if i == 8 then 2 else 1
+	end
+	Ui.scale(f, 0)
+	return f
+end
+local function point(at: GuiObject?, side: number, dt: number)
+	if at ~= aimed or at and (not pointer or not pointer.Parent) then
+		if pointer then
+			pointer:Destroy()
 		end
+		pointer, aimed, aimT = nil, at, 0
+		if at then
+			local f = arrow()
+			f.Parent = at
+			pointer = f
+		end
+	end
+	local f = pointer
+	if not f then
+		return
+	end
+	aimT += dt
+	local u = aimT % 0.95 / 0.95
+	local back = if u < 0.5 then ease(u / 0.5) elseif u < 0.64 then 1 - ((u - 0.5) / 0.14) ^ 2 else 0.22 * sin((u - 0.64) / 0.36 * math.pi)
+	local far = 46 + 24 * back
+	f.Position = UDim2.new(if side < 0 then 0 else 1, side * far, 0.5, -3)
+	f.Rotation = if side < 0 then 0 else 180;
+	(f:FindFirstChildOfClass("UIScale") :: UIScale).Scale = spring(aimT / 0.34, 2.4) * (1 + 0.08 * (1 - back))
+end
+-- Кнопка над зверем: «Погладить» или «Верхом».
+local function onPet(name: string): GuiObject?
+	local screen = Env.gui:FindFirstChild("YardAsk")
+	local sheet = screen and screen:FindFirstChildOfClass("Frame")
+	local b = if sheet and sheet.Visible then sheet:FindFirstChild(name, true) else nil
+	return if b and b:IsA("GuiObject") and b.Visible then b else nil
+end
+
+-- Раз в кадр из лагеря: какой шаг и где он. fix: место не двигается, его можно показать камерой. Вернёт, ставить ли большую стрелку над местом.
+function Guide.show(id: string?, at: Vector3?, dt: number, fix: boolean?): boolean
+	local f = card
+	if not f then
+		return true -- сцена проверки строит лагерь без обучения
 	end
 	local free = Hud.free() and not World.indoors
-	card.Visible = shown ~= nil and free
-	local step = if shown then stepOf(shown) else nil
-	-- Нужная кнопка: стрелка сбоку от неё.
-	local sign = if step and step.sign and free then Hud.sign(step.sign) else nil
-	pointer.Visible = sign ~= nil
-	Hud.aim = if sign and step then step.window else nil
-	if sign then
-		pointer.Parent, pointer.Position = sign, UDim2.new(1, 12 + math.abs(math.sin(clock * 4)) * 18, 0.5, 0)
-	end
-	if step and step.window and Hud.window == step.window then
-		mark(step.id)
-	end
-	local body = Env.player.Character and Env.player.Character:FindFirstChildOfClass("Humanoid")
-	local walking = body ~= nil and body.MoveDirection.Magnitude > 0.1
-	if shown and free then
-		seen += dt
-		if seen > 1 then
-			reached = math.max(reached, select(2, stepOf(shown)) :: number)
+	local now = page
+	local visible = now ~= nil and (free or now.over == true and Hud.window == "upgrades")
+	if visible and not seenCard and now then
+		mode, clock, seenCard = "in", 0, true -- вернулась на экран: выезжает заново
+		Sound.play(if now.good then "level" else "snow_throw", if now.good then 1 else 1.5, if now.good then 0.8 else 0.35)
+	elseif not visible and seenCard then
+		seenCard = false
+		if mode == "out" then
+			clock = 9
 		end
-		-- Коротко показать, где это. Кто уже идёт сам, тому не мешаем.
-		if fresh and seen > 0.4 then
-			fresh = false
-			if at and not walking and not Env.test then
-				local eye = at + Vector3.new(if at.X < 0 then 34 else -34, 16, 26)
-				look = { t = 0, from = Env.camera().CFrame, to = CFrame.lookAt(eye, at - Vector3.new(0, 5, 0)) }
+	end
+	f.Visible = visible
+	clock += dt
+	life += dt
+	local step = if now and now.step then Novice.of(now.id) else nil
+	local done = step ~= nil and step.done(State.data)
+	if now and (visible or mode == "out" or not now.step) then
+		age += if visible then dt else 0
+		if mode == "in" and clock >= 0.46 and visible then
+			mode, clock = if now.good then "stamp" else "hold", 0
+			if now.good then
+				Sound.play("land", 1.5, 0.6)
+			end
+		elseif mode == "stamp" and not now.good and clock >= 0.92 or mode == "hold" and now.step and not done and id ~= now.id or mode ~= "out" and not now.step and (age > (now.long or 0) or now.id == "") then
+			mode, clock = "out", 0
+			if now.good and Hud.window == "upgrades" then
+				Windows.close()
+			end
+		elseif mode == "hold" and done then
+			mode, clock = "stamp", 0
+			Sound.play("level")
+			local word = after(now.id)
+			if word then
+				table.insert(queue, word)
+			end
+		elseif mode == "out" and clock >= 0.24 then
+			page = nil
+			now = nil
+		end
+	elseif now and now.id == "g_up" and done and Hud.window == "upgrades" then
+		-- Купил в открытом окне: карточка выходит поверх окна сразу с ответом, что это дало.
+		now = nil
+		page = nil
+		local word = after("g_up")
+		if word then
+			table.insert(queue, word)
+		end
+	end
+	if not now then
+		local first = queue[1]
+		if first and (free or first.over) then
+			put(table.remove(queue, 1) :: Page)
+		elseif id and not first then
+			put(stepPage(id))
+		elseif ending then
+			ending = false
+			f.Visible = false
+			Hud.guide(false)
+			if free then
+				Hud.duo() -- сразу после шестого шага, между ними ничего
+			end
+		elseif f.Visible or #queue == 0 then
+			f.Visible = false
+			Hud.guide(false)
+		end
+		now = page
+		if now then
+			f.Visible = false -- первый кадр новой страницы покажет следующий проход, уже из-под края
+		end
+	end
+	if now and f.Visible then
+		pose()
+	end
+	-- Картинка и слова зависят от зверя и ящика, а они могут появиться позже самого шага.
+	if now and now.step then
+		if age > 1 then
+			for i, one in Novice.STEPS do
+				reached = if one.id == now.id then max(reached, i) else reached
 			end
 		end
-	end
-	local now = look
-	if now then
-		now.t += dt
-		-- Пошёл сам или открыл окно: камеру не держим.
-		if not free or now.t > LOOK or now.t > 0.5 and walking then
-			stopLook()
-		else
-			local k = math.min(1, now.t / 0.7, (LOOK - now.t) / 0.7)
-			local cam = Env.camera()
-			cam.CameraType = Enum.CameraType.Scriptable
-			cam.CFrame = now.from:Lerp(now.to, k * k * (3 - 2 * k))
+		local words = L.t(Novice.text(now.id))
+		if text.Text ~= words then
+			text.Text = words
 		end
 	end
+	local ready = now ~= nil and (mode == "hold" or mode == "in" and clock > 0.3) and not done
+	-- Нужная кнопка.
+	local button: GuiObject?, side = nil, 1
+	if now and ready then
+		if now.id == "g_up" and Hud.window == "upgrades" then
+			button, side = Hud.leadButton, -1
+		elseif free and now.id == "g_pet" then
+			button, side = onPet("PetHim"), -1
+		elseif free and now.id == "g_mount" then
+			button, side = onPet("ride"), 1
+		elseif free and now.sign then
+			button, side = Hud.sign(now.sign), now.side or 1
+		end
+	end
+	point(if button and button.Visible then button else nil, side, dt)
+	Hud.aim = if now and ready and now.id == "g_up" then "upgrades" else nil
+	local body = Env.player.Character and Env.player.Character:FindFirstChildOfClass("Humanoid")
+	local walking = body ~= nil and body.MoveDirection.Magnitude > 0.1
+	-- Коротко показать, где это. Кто уже идёт сам, тому не мешаем.
+	if fresh and free and ready and age > 0.5 then
+		fresh = false
+		local root = body and body.RootPart
+		if at and fix and root and (root.Position - at).Magnitude > 26 and not walking and not Env.test then
+			local eye = at + V3(if at.X < 0 then 34 else -34, 16, 26)
+			look = { t = 0, from = Env.camera().CFrame, to = CFrame.lookAt(eye, at - V3(0, 5, 0)) }
+		end
+	end
+	local view = look
+	if view then
+		view.t += dt
+		-- Пошёл сам или открыл окно: камеру не держим.
+		if not free or view.t > LOOK or view.t > 0.5 and walking then
+			stopLook()
+		else
+			local cam = Env.camera()
+			cam.CameraType = Enum.CameraType.Scriptable
+			cam.CFrame = view.from:Lerp(view.to, ease(min(view.t, LOOK - view.t) / 0.85))
+		end
+	end
+	return if id then now ~= nil and now.id == id and ready else #queue == 0 and now == nil
 end
 
 ---------------------------------------------------------------------------
@@ -314,23 +469,55 @@ function Guide.news(id: string)
 	end
 end
 
--- Поверх карточки открыли окно или уехали: она уходит.
-function Guide.update()
-	-- Закрыл вопрос крестом: это тоже отказ.
-	if asking and Hud.window ~= "guide" then
-		asking = false
-		Guide.skip()
+-- Каждый кадр, и в заезде тоже. Поверх карточки нового открыли окно или уехали: она уходит.
+local stage = 0
+function Guide.update(dt: number)
+	local data = State.data
+	if data then
+		local now = page
+		local on = learner(data) or now ~= nil and now.n ~= nil
+		Hud.learn(on)
+		Yard.brief = on -- первое поглаживание короткой сценой
+		stage = if not on then 0 elseif now and now.n then max(stage, now.n) else stage
+		if Hud.step ~= stage then
+			Hud.step = stage
+			Hud.friends()
+		end
+		Novice.update(if now and now.step then now.id else nil, Hud.free() and not World.indoors, dt)
+		-- Подсказка об упряжке: послушался, строка уходит.
+		if now and now.id == "g_team" and Hud.window == "pets" then
+			now.long = 0
+		end
 	end
 	if box and (Hud.window or not Hud.home()) then
 		Guide.closeNews()
 	end
 end
 
+-- Упряжка: пустое место при свободном звере или свободный сильнее того, кто в ней.
+local function team(data: any): string?
+	local spare, weak = 0, math.huge
+	for uid, pet in data.pets do
+		local power = PetData.power(pet.s, pet.m, pet.x, pet.g)
+		if table.find(data.team, uid) then
+			weak = min(weak, power)
+		else
+			spare = max(spare, power)
+		end
+	end
+	return if spare == 0 then nil elseif #data.team < data.slots then "tip_room" elseif spare > weak then "tip_team" else nil
+end
+
 -- Раз в секунду, когда игрок свободен в лагере. true: карточка вышла.
 function Guide.tick(): boolean
 	local data = State.data
-	if shown or not data or not has(data, "g_done") and data.rebirths == 0 then
+	if page or not data or learner(data) then
 		return false
+	end
+	if not has(data, "g_team") and team(data) then
+		mark("g_team")
+		table.insert(queue, { id = "g_team", text = L.t(team(data) :: string), pic = "storm_wolf.normal", step = false, long = 12, sign = "m_pets" })
+		return true
 	end
 	for _, news in NEWS do
 		-- Перерождение предлагаем каждый раз, когда оно готово: без напоминания о нём забывают.
@@ -364,24 +551,7 @@ local CARDS: { { any } } = {
 	{ "how_egg", "egg_snow", C.blue }, { "how_pull", "frost_mammoth.normal", C.violet }, { "how_speed", "mill_2", C.orange }, { "how_drill", "sun_lion.normal", C.red },
 	{ "how_sled", "sled_husky", C.leaf }, { "how_far", "yeti_king.normal", C.slate }, { "how_fuse", "crystal_dragon.gold", C.pink }, { "how_over", "tuft", C.gold },
 }
--- Вопрос новичку: две картинки, читать нечего.
-local function question(b: Frame)
-	for i, row in { { "ask_show", "frost_jerboa.normal", C.green, Guide.again }, { "ask_self", "sled_start", C.blue, Windows.close } } do
-		local f = Ui.panel(b, UDim2.new((i - 1) / 2, 6, 0, 0), UDim2.new(0.5, -12, 1, 0), row[3] :: Color3)
-		Ui.rays(f, UDim2.fromScale(0.5, 0.4), 0.2)
-		Ui.sticker(f, row[2] :: string, UDim2.fromScale(0.5, 0.36), UDim2.fromOffset(230, 230))
-		if i == 1 then
-			local arrow = Ui.pic(f, "arrow", UDim2.new(0.5, 104, 0.36, 0), UDim2.fromOffset(84, 84), C.yellow, V2(0, 0.5))
-			arrow.Rotation = 180
-		end
-		Ui.button(f, L.t(row[1] :: string), UDim2.new(0.5, 0, 1, -18), UDim2.new(1, -48, 0, 84), if i == 1 then C.yellow else C.slate, row[4] :: any, { anchor = V2(0.5, 1), px = 36 })
-	end
-end
 local function manual(b: Frame)
-	if asking then
-		question(b)
-		return
-	end
 	local small = Ui.phone() -- карточка ниже, картинка меньше, чтобы не лезла под слова
 	for i, row in CARDS do
 		local x, y = (i - 1) % 4, (i - 1) // 4
@@ -394,21 +564,25 @@ local function manual(b: Frame)
 end
 
 function Guide.init()
-	layer = Ui.screen("Guide", 3)
+	layer = Ui.screen("Guide", 5) -- выше окон (4): ответ на покупку выходит поверх «Прокачки»
 	known, start = State.data.world, Zones.from(State.data.speed, State.data.best)
 	-- Ведущий держит карточку снизу, вплотную к кнопке заезда.
-	card = Ui.panel(layer, UDim2.new(0.5, 0, 1, -122), UDim2.fromOffset(640, 108), C.yellow, V2(0.5, 1))
-	card.Name, card.Visible = "GuideCard", false
-	Ui.sticker(card, "frost_jerboa.normal", UDim2.fromOffset(52, 34), UDim2.fromOffset(160, 160)).Rotation = -6
-	text = Ui.text(card, "", UDim2.fromOffset(122, 8), UDim2.fromOffset(350, 84), 27, { align = LEFT, color = Ui.INK, wrap = true })
-	pic = Ui.sticker(card, "nest", UDim2.new(1, -62, 0, 44), UDim2.fromOffset(138, 138))
-	local tag = Ui.panel(card, UDim2.fromOffset(126, -16), UDim2.fromOffset(84, 34), C.ink, nil, "chip")
+	local f = Ui.panel(layer, UDim2.new(0.5, 0, 1, -122), UDim2.fromOffset(640, 108), C.yellow, V2(0.5, 1))
+	card = f
+	f.Name, f.Visible = "GuideCard", false
+	size = Ui.scale(f)
+	host = Ui.sticker(f, "frost_jerboa.normal", UDim2.fromOffset(52, 34), UDim2.fromOffset(160, 160))
+	text = Ui.text(f, "", UDim2.fromOffset(122, 8), UDim2.fromOffset(350, 84), 27, { align = LEFT, color = Ui.INK, wrap = true })
+	pic = Ui.sticker(f, "nest", UDim2.new(1, -62, 0, 44), UDim2.fromOffset(138, 138))
+	tag = Ui.panel(f, UDim2.fromOffset(126, -16), UDim2.fromOffset(84, 34), C.ink, nil, "chip")
 	tag.Rotation = -3
 	count = Ui.text(tag, "", UDim2.new(), UDim2.new(1, 0, 1, -5), 19)
-	local skip = Ui.button(card, L.t("skip"), UDim2.new(1, -128, 0, -18), UDim2.fromOffset(130, 42), C.slate, Guide.skip, { anchor = V2(1, 0), px = 19 })
-	skip.frame.Name = "Skip"
-	pointer = Ui.pic(layer, "arrow", UDim2.new(), UDim2.fromOffset(84, 84), C.yellow, V2(0, 0.5))
-	pointer.Name, pointer.Rotation, pointer.Visible = "Pointer", 180, false
+	skip = Ui.button(f, L.t("skip"), UDim2.new(1, -128, 0, -18), UDim2.fromOffset(130, 42), C.slate, Guide.skip, { anchor = V2(1, 0), px = 19 }).frame
+	skip.Name = "Skip"
+	stamp = Ui.panel(f, UDim2.new(1, -62, 0, 46), UDim2.fromOffset(92, 94), C.green, V2(0.5, 0.5), "octo")
+	stamp.Name, stamp.ZIndex, stamp.Visible = "Stamp", 6, false
+	Ui.pic(stamp, "check", UDim2.new(0.5, 0, 0.5, -4), UDim2.fromOffset(58, 58), nil, V2(0.5, 0.5))
+	stampSize = Ui.scale(stamp)
 	Windows.add("guide", "frost_jerboa.normal", C.green, C.cyan, manual)
 end
 

@@ -180,7 +180,7 @@ local function begin(r: any, launch: any)
 				Windows.close()
 				Hud.closeResult()
 				Camp.far(false)
-				RunView.begin(false, r.data.seed, r.data.stats, r.data.done, nil, r.data.home, r.data.open, r.data.calm, r.data.marks, nil, r.data.learn)
+				RunView.begin(false, r.data.seed, r.data.stats, r.data.done, nil, r.data.home, r.data.open, r.data.calm, r.data.marks, nil, r.data.learn, r.data.crate)
 			end)
 		else
 			Camp.far(false)
@@ -422,24 +422,24 @@ RunService.RenderStepped:Connect(function(real: number)
 		-- Свободен в лагере третью секунду подряд: новое объяснение или предложение, но не то и другое разом.
 		calm = if Hud.free() and not DuelHud.open() and not Guide.active() and not Hud.training and not Intro.active and not RunView.active and not World.indoors and not Camp.leading then calm + 1 else 0
 		-- Обучение пройдено или пропущено: сразу окно «Вдвоём». Ролики качаются, пока оно идёт.
-		if Guide.active() or Hud.window == "guide" or calm == 1 then
+		if Hud.step >= 4 or not Hud.learning and (Guide.active() or calm == 1) then
 			Duo.load()
 		end
-		if calm >= 1 and (Guide.ask() or Hud.duo()) then
+		if calm >= 1 and not Hud.learning and not Guide.hushed() and Hud.duo() then
 			calm, spoke = 0, State.data.runs
 		end
 		-- Окна не идут очередью: после «Вдвоём» или события следующее само выйдет только после заезда.
-		if calm >= 1 and spoke ~= State.data.runs and PostNote.tick() then
+		if calm >= 1 and not Hud.learning and spoke ~= State.data.runs and PostNote.tick() then
 			calm, spoke, hush = 0, State.data.runs, os.clock() + 60
 		end
-		if calm >= 3 and os.clock() > hush and (Guide.tick() or Duel.tick() or spoke ~= State.data.runs and Offer.tick()) then
+		if calm >= 3 and not Hud.learning and os.clock() > hush and (Guide.tick() or Duel.tick() or spoke ~= State.data.runs and Offer.tick()) then
 			calm, spoke = 0, State.data.runs
 		end
 	end
 	Offer.update(dt)
 	safe(PostNote.update, dt)
 	Duo.update(dt)
-	Guide.update()
+	safe(Guide.update, dt)
 end)
 
 State.changed:Connect(function(data: any)

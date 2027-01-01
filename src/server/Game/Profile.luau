@@ -44,7 +44,7 @@ export type Data = {
 	Post: { F: { [string]: { n: number, t: number } }, No: number, Got: number, Day: number }, -- событие моржа: поездки с друзьями, номер яйца (-1 кончились), 1 сияющее взято, 2 яйцо йети, день, когда показали дорогу (Post)
 	Wins: number, Duels: { [string]: { number } }, -- кубки гонки вдвоём и когда за какого соперника платили
 	Learned: { [string]: number }, -- уроки препятствий: сколько раз показаны (Lesson)
-	Did: { [string]: number }, -- сколько раз делал то, что «Путь каюра» просит сделать хоть раз (Journey.EVER)
+	Did: { [string]: number }, -- сколько раз делал: цели «Пути каюра» (Journey.EVER) и шаги обучения (pet, ride, put, up, crate, aid: docs/first.md)
 	Road: number, -- докуда дошёл путь новичка в аналитике (Stats)
 	Met: { [string]: boolean }, -- кого из зверей уже гладил: полная сцена бывает один раз (Yard)
 	Help: string?, -- кого тренировали последним: ему достанется помощь, оплата которой дошла после перезахода
@@ -94,6 +94,19 @@ function P.get(player: Player): (Data?, any)
 		return nil, nil
 	end
 	return profile.Data.Game :: Data, profile
+end
+
+-- Дело сделано: по этому счёту закрываются шаги обучения (Guide) и идёт воронка (Stats).
+function P.did(player: Player, key: string)
+	local data = P.get(player)
+	if data then
+		data.Did[key] = math.min(1e6, (data.Did[key] or 0) + 1)
+		P.changed(player)
+	end
+end
+-- Проходит ли игрок обучение: не закончил, не пропустил и не начинал игру заново.
+function P.novice(data: Data): boolean
+	return data.Settings.g_done ~= true and data.Rebirths == 0
 end
 
 function P.today(): number
@@ -376,6 +389,7 @@ function P.publish(player: Player, data: Data)
 	player:SetAttribute("Curios", Trek.writeCurios(data.Trek))
 	player:SetAttribute("Decor", data.Yard.L)
 	player:SetAttribute("Box", data.Yard.Box)
+	player:SetAttribute("Crate", data.Did.crate ~= nil and data.Did.put == nil and data.Yard.Box > 0) -- первый ящик стоит во дворе на санях, пока его не открыли стройкой
 	player:SetAttribute("Sled", P.sled(player, data))
 	player:SetAttribute("Flair", P.flair(data))
 	player:SetAttribute("Rebirths", data.Rebirths)
@@ -400,7 +414,7 @@ function P.view(player: Player, data: Data): any
 		sleds = data.Sleds, sled = P.sled(player, data), pity = data.Pity, journey = data.Journey, species = P.species(data),
 		wild = if data.Wild.Window >= P.window() then data.Wild.Got else {}, sold = if data.Trade.Window >= P.window() then data.Trade.Sold else {},
 		friends = around(player), pals = P.near(player), settings = data.Settings, gifts = data.Gifts.Got,
-		offered = data.Offered == P.today(), wins = data.Wins, met = data.Met, trek = data.Trek, post = if P.post then P.post(data) else nil, purchases = if profile then profile.Data.Purchases else {},
+		offered = data.Offered == P.today(), wins = data.Wins, met = data.Met, did = data.Did, trek = data.Trek, post = if P.post then P.post(data) else nil, purchases = if profile then profile.Data.Purchases else {},
 	}
 end
 

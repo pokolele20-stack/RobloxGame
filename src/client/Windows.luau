@@ -1037,12 +1037,14 @@ function builders.upgrades(b: Frame, data: any)
 		local have, all = steps(data, id)
 		local f = card(b, UDim2.fromOffset(0, (i - 1) * (high + gap)), UDim2.fromOffset(W, high), step[2], UDim2.fromOffset(52, 40))
 		f.Name = "Stat_" .. id
-		Ui.sticker(f, stat.pic, UDim2.fromOffset(56, high / 2 - 6), UDim2.fromOffset(high * 1.18, high * 1.18)).Rotation = -4
+		local pic = Ui.sticker(f, stat.pic, UDim2.fromOffset(56, high / 2 - 6), UDim2.fromOffset(high * 1.18, high * 1.18))
+		pic.Rotation = -4
+		local value: TextLabel
 		Ui.text(f, stat.name, UDim2.fromOffset(left, if big then 3 else 6), UDim2.fromOffset(first, px * 1.3), Ui.fitpx(stat.name, first, px, true), { align = LEFT })
 		if big then
-			Ui.change(f, stat.now, stat.next, left, 30, first, px - 2)
+			value = Ui.change(f, stat.now, stat.next, left, 30, first, px - 2)
 		else
-			Ui.change(f, stat.now, stat.next, left + room * 0.61, 6, room * 0.39, px - 1)
+			value = Ui.change(f, stat.now, stat.next, left + room * 0.61, 6, room * 0.39, px - 1)
 		end
 		local space = if all > 12 then 5 else 7
 		local w = (room - (all - 1) * space) / all
@@ -1061,6 +1063,14 @@ function builders.upgrades(b: Frame, data: any)
 				Ui.tween(block, 0.45, { BackgroundColor3 = C.yellow })
 			end
 		end
+		if have == (filled[id] or have) + 1 and not Env.test then -- куплено: картинка подпрыгивает, новое число вырастает
+			pic.Size, pic.Rotation, pic.ZIndex = UDim2.fromOffset(high * 1.9, high * 1.9), 12, 4
+			Ui.tween(pic, 0.9, { Size = UDim2.fromOffset(high * 1.18, high * 1.18), Rotation = -4 }, Enum.EasingStyle.Elastic)
+			value.TextColor3, value.ZIndex = C.yellow, 4
+			local s = Ui.scale(value, 1.7)
+			Ui.tween(s, 0.55, { Scale = 1 })
+			Ui.tween(value, 0.9, { TextColor3 = Ui.WHITE }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		end
 		filled[id] = have
 		if stat.max then
 			tile(f, L.t("max"), pos, size, 22)
@@ -1071,13 +1081,17 @@ function builders.upgrades(b: Frame, data: any)
 				Windows.open(stat.window)
 			elseif ask(table.unpack(stat.ask :: { any })) then
 				Sound.play("buy")
+				Hud.bought = id
 				if id == "sled" then
 					Hud.prize(L.t("sled_new"), stat.pic, stat.name)
 				end
 			end
 		end
 		if stat.cost then
-			pay(f, stat.cost, data.coins, pos, size, px + 1, act)
+			local b = pay(f, stat.cost, data.coins, pos, size, px + 1, act)
+			if Hud.lead == id then
+				Hud.leadButton = b.frame
+			end
 		else
 			Ui.button(f, stat.verb :: string, pos, size, C.blue, act, { anchor = V2(0.5, 1), px = Ui.fitpx(stat.verb :: string, size.X.Offset - 24, px, true) })
 		end
@@ -1876,6 +1890,7 @@ end
 function Windows.close()
 	current, Hud.window = nil, nil
 	table.clear(timers)
+	Hud.leadButton = nil
 	if frame then
 		frame:Destroy()
 		frame, body, kept, panel, tired = nil, nil, nil, nil, nil

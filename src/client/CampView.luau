@@ -18,7 +18,9 @@ local LuckyEgg = require(script.Parent.LuckyEgg)
 local Make = require(script.Parent.Make)
 local Party = require(script.Parent.Party)
 local Land = require(script.Parent.CampLand)
+local Cargo = require(script.Parent.Cargo)
 local Guide = require(script.Parent.Guide)
+local Novice = require(script.Parent.Novice)
 local Path = require(script.Parent.Path)
 local Yard = require(script.Parent.Yard)
 local Turn = require(script.Parent.Turn)
@@ -1136,21 +1138,23 @@ local function spotOf(plot: Plot, step: string, now: number): Vector3?
 	end
 	return nil
 end
-local PLACES = { g_nest = true, g_drill = true } -- остальные шаги это кнопки на экране
+local PLACES = { g_nest = true, g_drill = true } -- их место знает площадка, остальные Novice
 
 -- Шаг обучения и его место. После обучения остаётся одна подсказка: новичку о готовом яйце.
-local function goal(plot: Plot, now: number): (string?, Vector3?)
+local function goal(plot: Plot, now: number): (string?, Vector3?, boolean)
 	local data = State.data
 	if not data then
-		return nil, nil
+		return nil, nil, false
 	end
 	local step = Guide.now(data, function(id: string): boolean
 		return not PLACES[id] or spotOf(plot, id, now) ~= nil
 	end)
-	if not step and data.hatched < 3 then
-		return nil, spotOf(plot, "g_nest", now)
+	if not step then
+		return nil, if data.hatched < 3 then spotOf(plot, "g_nest", now) else nil, false
+	elseif PLACES[step] then
+		return step, spotOf(plot, step, now), true
 	end
-	return step, if step then spotOf(plot, step, now) else nil
+	return step, Novice.place(step, data)
 end
 
 -- Дорога, которую просит показать не обучение, а событие лагеря (морж-почтальон). Новичку свои стрелки важнее.
@@ -1179,11 +1183,14 @@ local function guide(plot: Plot, root: BasePart, now: number, t: number, dt: num
 	if #arrow == 0 then
 		buildGuide()
 	end
-	local step, to = goal(plot, now)
-	Hud.hint = if not step and to then "hint_nest" else ""
-	Guide.show(step, to, dt)
+	local step, to, fix = goal(plot, now)
+	local ready = Guide.show(step, to, dt, fix)
+	if step and not ready then
+		to = nil -- карточка ещё закрывает прошлый шаг
+	end
+	Hud.hint = if not step and to and ready then "hint_nest" else ""
 	Camp.leading = false
-	if not step and not to and Camp.lead then
+	if not step and not to and Camp.lead and not Hud.learning then
 		local spot, hint = Camp.lead(root.Position)
 		if spot then
 			to, Camp.leading, Hud.hint = spot, true, hint or ""
@@ -1242,6 +1249,11 @@ function Camp.update(dt: number, inCamp: boolean)
 	local seen: { [Player]: boolean } = {}
 	local busy = false -- за кадр строится один зверь на весь лагерь
 	frames += 1
+	if inCamp then
+		Cargo.camp(dt)
+	else
+		Cargo.away()
+	end
 	Turn.frame()
 	if frames % 6 == 0 then
 		sizes()

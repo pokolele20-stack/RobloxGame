@@ -49,6 +49,7 @@ function Mounts.on(player: Player, uid: string)
 	end
 	rides[player] = { uid = uid, key = key, at = now, char = player.Character }
 	player:SetAttribute("Mount", Marks.write(key, now))
+	P.did(player, "ride")
 end
 function Mounts.tick()
 	for player, r in table.clone(rides) do
