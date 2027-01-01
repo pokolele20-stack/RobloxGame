@@ -1917,9 +1917,23 @@ local function spoils(S: State, a: Pet, x: number, z: number, w: number, t: Deco
 	end
 	return false
 end
+-- Игрок у входа всегда видит хотя бы троих: пока впереди меньше, остальные выбирают дела в ближней половине.
+local FRONT = 62
+Walk.FRONT = FRONT
+local function bare(S: State, a: Pet): boolean
+	local n = 0
+	for _, o in S.pets do
+		if o ~= a and not o.away and not o.guest then
+			local _, z = last(o)
+			n += if z < FRONT then 1 else 0
+		end
+	end
+	return n < (if #S.pets > 5 then 4 else 3)
+end
 local function choices(S: State, a: Pet, need: number, cost: { number }, F: Field): { Goal } -- cost: докуда можно дойти
 	local b, r = a.body, S.r
 	local fresh = if S.eager == a then S.fresh else nil
+	local ahead = not fresh and bare(S, a)
 	local goals: { Goal }, later: { Goal } = {}, {}
 	-- Вещи: любимая впятеро чаще, последних не повторяет: помнит половину тех, до кого дойдёт, от трёх до шести, новая раньше всех.
 	local pool: { { any } }, whole = {}, 0
@@ -1936,7 +1950,7 @@ local function choices(S: State, a: Pet, need: number, cost: { number }, F: Fiel
 		local seen = table.find(a.last, `{t.cx},{t.cz}`)
 		local fan = Decor.items[t.id].fan == a.s
 		if if fresh then t == fresh else not seen or fan and seen > 1 then
-			local w = (if fan then 5 else 1) / (3 + way(o.x, o.z)) ^ 2
+			local w = (if fan then 5 else 1) / (3 + way(o.x, o.z)) ^ 2 * (if ahead and o.z > FRONT then 0.03 else 1)
 			whole += w
 			table.insert(pool, { o, w })
 		end
@@ -2055,7 +2069,7 @@ local function choices(S: State, a: Pet, need: number, cost: { number }, F: Fiel
 			local k = r(N)
 			if cost[k] < math.huge and F.D[k] >= (if pass == 1 then b.R + GAP else need) then
 				local x, z = spot(k)
-				if (x - a.qx) ^ 2 + (z - a.qz) ^ 2 > 36 and z < LONG - 4 and not pad(b, x, z) and (try > 70 or open(x, z)) then
+				if (x - a.qx) ^ 2 + (z - a.qz) ^ 2 > 36 and z < (if ahead and try <= 75 then FRONT else LONG - 4) and not pad(b, x, z) and (try > 60 or open(x, z)) then
 					table.insert(goals, { k = k, sx = x, sz = z, yaw = nil, t = nil, lx = x * 0.4, lz = z - 14, act = "look" })
 				end
 			end
