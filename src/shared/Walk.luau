@@ -74,7 +74,7 @@ local SIZE: { [string]: { number } } = {
 	star_anomalocaris = { 8.37, 5.48, 5.48, 2.04, 7.26, 0 },
 	walrus_pup = { 7.9, 7.1, 8.5, 4.6, 9.69, 3.2 },
 	prism_ceratops = { 7.2, 4.3, 8.1, 4.6, 11.32, 3.7 },
-	hoop_cobra = { 4.9, 5.6, 11.6, 4.3, 11.32, 0 },
+	hoop_cobra = { 4.9, 5.6, 13.6, 4.3, 11.32, 0 },
 	shatter_bull = { 5.7, 4.6, 7.6, 4.3, 11.32, 4.3 },
 }
 Walk.SIZE = SIZE
