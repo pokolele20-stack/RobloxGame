@@ -317,7 +317,7 @@ local function look(player: Player, y: Yard)
 		local call = y.call :: any
 		y.call = nil
 		first = function()
-			if Walk.beckon(y.S, call.role, call.x, call.z, call.yaw, Rules.WAIT, clock(player)) then
+			if Walk.beckon(y.S, call.role, call.x, call.z, call.yaw, Rules.WAIT, clock(player), call.try < 2) then
 				call.done = true
 			elseif call.try < 3 then -- дорогу занял сосед: сейчас отойдёт
 				call.try, call.at = call.try + 1, real + 0.7
@@ -409,8 +409,8 @@ local function look(player: Player, y: Yard)
 				for _, one in called do
 					local a: Walk.Pet, left = one[1], one[4] - clock(player)
 					if a.loose and table.find(y.S.pets, a) and left > 3 and not Walk.waits(a, one[4] - 2) then
-						if not Walk.beckon(y.S, a.role, one[2], one[3], 0, left, clock(player)) and not y.call then -- дорогу занял сосед: ещё раз через миг
-							y.call = { role = a.role, x = one[2], z = one[3], yaw = 0, try = 0, at = Paths.now() + 0.7 }
+						if not Walk.beckon(y.S, a.role, one[2], one[3], a.facing or 0, left, clock(player)) and not y.call then -- дорогу занял сосед: ещё раз через миг
+							y.call = { role = a.role, x = one[2], z = one[3], yaw = a.facing or 0, try = 0, at = Paths.now() + 0.7 }
 						end
 					end
 				end

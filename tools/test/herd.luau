@@ -64,13 +64,14 @@ local function sits(role) for _, k in tracks(me) do if k.role == role then for _
 for i, at in { { 0, 40 }, { -20, 30 }, { 25, 70 }, { 0, 1 }, { 5, 82 } } do
 	since = T
 	local ok = call(names[i % 2 + 1], at[1], at[2])
+	if not ok then ok = call(names[i % 2 + 1], at[1], at[2]) end -- отказал: экран спросит снова
 	local a, k = sits(names[i % 2 + 1])
 	local x, z, w = 0, 0, 0
 	if a then x, z, w = Walk.place(k, a.a + 0.1) end
 	local far = math.sqrt((x - at[1]) ^ 2 + (z - at[2]) ^ 2)
 	local face = math.abs(Walk.wrap(math.atan2(at[1] - x, at[2] - z) - w))
 	face = math.min(face, math.abs(Walk.wrap(math.atan2(x - at[1], z - at[2]) - w)))
-	check(`зов {i}: бежит, садится рядом лицом`, ok and a ~= nil and far < 17 and face < 0.5 and a.a - since < 5 + math.sqrt((k.x - at[1]) ^ 2 + (k.z - at[2]) ^ 2) / 8 + 3, if a then string.format("за %.1f с, до него %.1f, поворот %.2f", a.a - since, far, face) else ok)
+	check(`зов {i}: бежит, садится рядом лицом`, ok and a ~= nil and far < 17 and face < 0.5 and a.a - since < 8 + math.sqrt((k.x - at[1]) ^ 2 + (k.z - at[2]) ^ 2) / 8 + 3, if a then string.format("за %.1f с, до него %.1f, поворот %.2f", a.a - since, far, face) else ok)
 	if k and (not a or a.a - since > 5) then for _, l in k.legs do print("     ", l.how, string.format("%.1f..%.1f", l.a - since, l.b - since), (function() local t = "" for i = 1, #l.x, 5 do t ..= string.format("%.0f,%.0f ", l.x[i], l.z[i]) end return t end)()) end end
 	if a then
 		if T < a.a + 1 then run(a.a + 1 - T) end
@@ -125,6 +126,24 @@ for _, moment in { "run", "wait" } do
 	calm(`новый жилец, {when}`, base, function(p) p.at.Home = set(1, 5, 2) end, moment)
 	calm(`второй ушёл под седло, {when}`, base, function(p) Paths.out(p, "ride", "uid-2") end, moment)
 end
+-- Садится перед глазами, а не за спиной у камеры: шестнадцать мест и взглядов, зверь прибегает откуда придётся.
+local front, came = 0, 0
+for i = 1, 16 do
+	local x, z, yaw = -14 + (i * 7) % 28, 20 + (i * 11) % 50, i * 2.4
+	local role = names[i % 2 + 1]
+	local got
+	local co = coroutine.create(function() got = Paths.beckon(me, role, x, z, yaw) end)
+	coroutine.resume(co)
+	for _ = 1, 270 do T += 1 / 60 Paths.step() if coroutine.status(co) ~= "dead" then coroutine.resume(co) end end
+	local a, k = sits(role)
+	if got and a then
+		came += 1
+		local px, pz = Walk.place(k, a.a + 0.1)
+		if math.abs(Walk.wrap(math.atan2(px - x, pz - z) - yaw)) < 1.1 then front += 1 else print("     сбоку", i, x, z) end
+	end
+	run(math.max(1, if a then a.a + 1 - T else 1)) Paths.heard(me, role) run(6)
+end
+check("на зов садится перед глазами", came >= 13 and front >= came - 1, `{front} из {came}`)
 set(1, 2, 2)
 -- Место под ящик.
 me.at.Crate = true run(12)

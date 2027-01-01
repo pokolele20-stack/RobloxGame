@@ -76,6 +76,7 @@ local SIZE: { [string]: { number } } = {
 Walk.SIZE = SIZE
 -- Морда у вещи: насколько вперёд от точки зверя выходит твёрдое (нос, клюв, бивни), когда он стоит и смотрит. Без усов, хобота, ушей и рогов.
 -- Меряет сцена yardnose у 37 видов, мелких и выросших, у вещей до и после дела.
+local SLOW: { [string]: boolean } = { grove_tortoise = true, void_tarasque = true, toxic_hydra = true, frost_mammoth = true } -- тяжёлые не скачут, а быстро идут
 local NOSE: { [string]: number } = {
 	storm_wolf = 6.7, moss_shoebill = 3.5, frost_jerboa = 2.9, snow_markhor = 5.6, frost_narwhal = 12.6, frost_mammoth = 11.5,
 	leaf_pangolin = 4.7, grove_tortoise = 8.8, spirit_stag = 6.1, lava_babirusa = 7.5, candy_baku = 8.7, sun_lion = 7.1,
@@ -162,7 +163,7 @@ function Walk.body(s: string, k: number?): Body
 	-- Шаг не длиннее двух ног в секунду, на месте крупный поворачивается медленнее: иначе лапы не успевают переступать.
 	return {
 		front = front, nose = nose, cheek = (CHEEK[s] or 0) * u, back = back, tail = tail, w = wide, tall = tall, leg = leg, R = R, mass = mass, discs = discs,
-		speed = if leg > 0 then clamp(leg * 1.9, 5, 9) else clamp(tall, 6, 9), run = if leg > 0 then clamp(min(tall * 2.2, leg * 4.4), 10, 17) else clamp(tall * 2.2, 13, 17),
+		speed = if leg > 0 then clamp(leg * 1.9, 5, 9) else clamp(tall, 6, 9), run = if SLOW[s] then clamp(leg * 2.9, 8, 13) elseif leg > 0 then clamp(min(tall * 2.2, leg * 4.4), 10, 17) else clamp(tall * 2.2, 13, 17),
 		spin = clamp(16 / mass, 1.6, 3.4), whirl = clamp((if leg > 0 then 11 else 16) / mass, 1.1, 2.6), acc = clamp(46 / mass, 5, 13),
 		sink = 0.2 + 0.02 * tall, set = 0.25 + 0.02 * tall,
 	}
@@ -885,7 +886,7 @@ end
 ---------------------------------------------------------------------------
 export type Pet = Track & {
 	next: number, last: { string }, fail: number, stuck: number?, trail: { Point }?, qx: number, qz: number, -- q: куда от вещи пятиться
-	guest: { till: number, seen: number }?, away: boolean?, swap: boolean?, loose: boolean?, ate: number?, far: number?, rim: number?, chance: number, -- chance: доля пробежек среди прогулок
+	guest: { till: number, seen: number }?, away: boolean?, swap: boolean?, loose: boolean?, facing: number?, ate: number?, far: number?, rim: number?, chance: number, -- chance: доля пробежек среди прогулок
 	camp: { number }?, been: { Point }, -- откуда прыгал в последние разы: туда же не возвращается
 }
 export type State = { lag: number?, due: number?,
@@ -893,7 +894,7 @@ export type State = { lag: number?, due: number?,
 	meetAt: number, meet: { x: number, z: number, till: number, slots: { [Pet]: boolean } }?,
 	went: { [string]: number }, born: number, -- вещь -> когда к ней в последний раз шли
 	show: Decor.Thing?, -- новая вещь, к которой жильцов не нашлось: гость идёт к ней первой
-	host: { a: Pet, x: number, z: number, yaw: number, long: number }?, -- кого позвал хозяин и где он стоит
+	host: { a: Pet, x: number, z: number, yaw: number, long: number, front: boolean? }?, -- кого позвал хозяин и где он стоит
 	fed: number?, -- когда кто-то ел из миски
 	crate: Vector3?, -- в круге ящик на санях: ни ходить, ни строить
 	fresh: Decor.Thing?, eager: Pet?, stat: { [string]: number }, crowded: { [string]: boolean },
@@ -2171,18 +2172,26 @@ local function decide(S: State, a: Pet): boolean
 		table.sort(order, function(p, q)
 			return cost(p) < cost(q)
 		end)
-		for far = 0, 3 do -- вплотную тесно: сядет чуть дальше
-			for _, w in order do
-				local g = approach(F, b, center, w, rhos[3], "wait", 3.4 + 2.5 * far)
-				if g then
-					table.insert(goals, g)
+		-- Садится у хозяина перед глазами, даже если надо его обежать: сзади он встал бы между игроком и камерой. Сзади и сбоку, лишь когда спереди нет места.
+		for side = 0, 1 do
+			if side == 1 and host.front and crowd > 0 then
+				return false
+			end
+			table.clear(goals)
+			for far = 0, 3 do -- вплотную тесно: сядет чуть дальше
+				for _, w in order do
+					local g = if (abs(wrap(w - host.yaw)) > 0.9) == (side == 1) then approach(F, b, center, w, rhos[3], "wait", 3.4 + 2.5 * far) else nil
+					if g then
+						table.insert(goals, g)
+					end
 				end
 			end
-		end
-		for _, g in goals do
-			if tries < 20 and go(g, true) then
-				doing(S, a, "wait", host.long, host.x, host.z)
-				return true
+			for _, g in goals do
+				if tries < 20 + 16 * side and go(g, true) then
+					doing(S, a, "wait", host.long, host.x, host.z)
+					a.facing = host.yaw
+					return true
+				end
 			end
 		end
 		return false
@@ -2943,7 +2952,7 @@ local function halt(S: State, a: Pet, at: number): (() -> ())?
 	return nil
 end
 -- Хозяин зовёт: бросает своё, бежит к нему и сидит перед ним long секунд. x, z, yaw: где хозяин и куда смотрит. true: побежал.
-function Walk.beckon(S: State, role: string, x: number, z: number, yaw: number, long: number, now: number): boolean
+function Walk.beckon(S: State, role: string, x: number, z: number, yaw: number, long: number, now: number, front: boolean?): boolean -- front: только перед глазами, а если дорогу туда занял сосед, лучше спросить ещё раз
 	local at = tick(now + LEAD + (S.lag or 0))
 	local a: Pet? = nil
 	for _, o in S.pets do
@@ -2976,7 +2985,7 @@ function Walk.beckon(S: State, role: string, x: number, z: number, yaw: number, 
 	end
 	S.meetAt = max(S.meetAt, at + 20)
 	S.t, S.eager = a.next, a
-	S.host = { a = a, x = clamp(x, -Walk.SIDE, Walk.SIDE), z = clamp(z, Walk.FROM + 2, 82), yaw = yaw, long = long }
+	S.host = { a = a, x = clamp(x, -Walk.SIDE, Walk.SIDE), z = clamp(z, Walk.FROM + 2, 82), yaw = yaw, long = long, front = front }
 	local legs, acts = #a.legs, #a.acts
 	local went = decide(S, a)
 	if not went then -- тесно: согласен пройти впритирку
