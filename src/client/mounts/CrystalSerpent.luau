@@ -132,6 +132,15 @@ function Dragon.finish(o: any, b: any, dt: number)
 		return A(0, yaw, 0) * A(a, 0, 0) * A(0, 0, roll)
 	end
 	local look = o.ly + clamp(turn * 0.13, -0.5, 0.5)
+	-- Подплывает к игроку: шею поднял и отвёл в другую сторону, морда проходит мимо него, а не сквозь.
+	local guest: Vector3? = own.guest
+	local shy = if guest then ease((19 - guest.Magnitude) / 6) * ease((1.2 - guest.Z) / 3) else 0
+	e.shy = (e.shy or 0) + (shy - (e.shy or 0)) * (1 - exp(-dt * 12))
+	if guest and shy < 0.05 then
+		e.from = if guest.X > 0 then 1 else -1
+	end
+	local dodge: number = e.shy
+	look += 1.05 * dodge * (e.from or own.side or -1)
 	-- Волна начинается с головы: шея изгибается раньше спины, вбок и вверх, а морда почти держит путь.
 	local lead0 = (o.wv or 0) * (1 - arc)
 	local function wag(ahead: number, side: number, high: number): (number, number)
@@ -143,8 +152,8 @@ function Dragon.finish(o: any, b: any, dt: number)
 	local y3, p3 = wag(5.2, 0.32, 0.22)
 	local y4, p4 = wag(8, 0.18, 0.12)
 	local ways: { [string]: CFrame } = {
-		Chest = up(o.cp + p1, 0.12 * look + y1, bank, 1.2 * s), Neck = up(o.np + p2, 0.35 * look + y2, bank * 0.9, 3 * s),
-		Neck2 = up(o.mp + p3, 0.7 * look + y3, bank * 0.6 + 0.4 * o.lt, 5.2 * s), Head = up(o.hp + p4, look + y4, bank * 0.3 + o.lt, 8 * s),
+		Chest = up(o.cp + p1, 0.12 * look + y1, bank, 1.2 * s), Neck = up(o.np + p2 + 0.35 * dodge, 0.35 * look + y2, bank * 0.9, 3 * s),
+		Neck2 = up(o.mp + p3 + 0.55 * dodge, 0.7 * look + y3, bank * 0.6 + 0.4 * o.lt, 5.2 * s), Head = up(o.hp + p4 - 0.1 * dodge, look + y4, bank * 0.3 + o.lt, 8 * s),
 	}
 	local function head(n: string): CFrame
 		local w = ways[n]
@@ -156,7 +165,7 @@ function Dragon.finish(o: any, b: any, dt: number)
 	if W > 0 then
 		rot.Body = rot.Body:Lerp(CFrame.identity, W)
 	end
-	local at = V3(o.bx, o.h, o.bz) * s
+	local at = V3(o.bx - 1.3 * dodge * (e.from or own.side or -1), o.h, o.bz) * s
 	if arc > 0 then
 		at = at:Lerp(V3(0, (own.deck or o.h) * s + R * (1 - cos(alpha)), o.bz * s - R * sin(alpha)), arc)
 	end
@@ -197,7 +206,7 @@ function Dragon.finish(o: any, b: any, dt: number)
 	-- Волна бежит без разрывов: после прыжка Kit начинает шаг заново, а тело плывёт дальше.
 	local gone = (b.phase - e.seen) % 1
 	e.seen = b.phase
-	e.wave = (e.wave + (if up > 0.05 then 1.5 * dt elseif gone < 0.2 then gone else 0)) % 1 -- в воздухе шагов нет, а тело плывёт
+	e.wave = (e.wave + (if up > 0.05 then 1.5 * dt elseif gone < 0.2 then min(gone, 3 * dt) else 0)) % 1 -- в воздухе шагов нет, а тело плывёт
 	own.wave = e.wave
 	for i, n in SPINE do
 		local L = e.long[i]
