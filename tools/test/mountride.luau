@@ -125,7 +125,7 @@ if BODY == "camp" then
 	for _, m in WS:GetDescendants() do
 		if m:IsA("Model") and m ~= me.Character then
 			local at, size = m:GetBoundingBox()
-			if m.Name ~= "bo_finch" and size.Y > 6 and size.Y < 120 and at.Y - size.Y / 2 < 3 and mod("CampLand").clear(at.X, at.Z, -40) and #WS:GetPartBoundsInBox(at, size * V3(0.8, 1, 0.8), wide) == 0 then
+			if m.Name ~= "bo_finch" and not mod("Mounts").KIND[m.Name] and size.Y > 6 and size.Y < 120 and at.Y - size.Y / 2 < 3 and mod("CampLand").clear(at.X, at.Z, -40) and #WS:GetPartBoundsInBox(at, size * V3(0.8, 1, 0.8), wide) == 0 then
 				local key = m.Name if not seen[key] then seen[key] = true table.insert(open, string.format("%s %.0f,%.0f (%.0fx%.0fx%.0f)", key, at.X, at.Z, size.X, size.Y, size.Z)) end
 			end
 		end
