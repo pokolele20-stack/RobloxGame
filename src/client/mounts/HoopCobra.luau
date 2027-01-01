@@ -936,9 +936,10 @@ function Hoop.slide(one: any, t: number): (Stance.Spec, any)
 	local flip = TAU * ease((u - 0.04) / 0.88)
 	local turn = yaw * ease(u / 0.7)
 	s.hip = p / k - V3(0, 0.8 * dip, 0)
-	s.lean = V3(ride.lean.X * (1 - ease(u / 0.3)) - flip + 0.3 * dip, turn, 0)
-	s.back = V3(0.55 * tuck + 0.3 * dip - 0.12 * ease((t - LAND - 0.12) / 0.2), 0, 0)
-	s.look = V3(turn, 0.1 - 0.3 * tuck, 0)
+	local rest = 1 - ease(u / 0.3) -- поза, в которой сидел, тает в полёте, а не пропадает на толчке
+	s.lean = (ride.lean + V3(0.1, 0, 0)) * rest + V3(0.3 * dip - flip, turn, 0)
+	s.back = (ride.back + V3(0.18, 0, 0)) * rest + V3(0.55 * tuck + 0.3 * dip - 0.12 * ease((t - LAND - 0.12) / 0.2), 0, 0)
+	s.look = ride.look * rest + V3(turn, 0.1 - 0.3 * tuck, 0)
 	-- Стопы от таза, в осях, которыми он повёрнут.
 	local spin = A(0, turn, 0) * A(flip, 0, 0)
 	local st = one.doll.d.stand

@@ -218,6 +218,7 @@ local function legs(one, mark)
 		worst.rot = worst.rot or {} worst.rot[n.name] = r
 	end
 end
+local chestWas, chestT = nil, 0
 local hipWas, hipV, handWas = nil, nil, {}
 local function snap(one, mark)
 	local f = { t = r3(T), phase = if one then one.phase else "", mark = mark, b = bursts, snd = sounds } bursts, sounds = {}, {}
@@ -241,6 +242,11 @@ local function snap(one, mark)
 	if torso and one and one.phase ~= "come" then local p = one.at:PointToObjectSpace(torso.Position) local head = one.at:PointToObjectSpace(parts.Head.Position)
 		if hipWas then note(mark .. ": таз за кадр", (p - hipWas).Magnitude, if one.phase == "ride" then 0.35 else 0.75, true) local v = p - hipWas if hipV then note(mark .. ": рывок таза", (v - hipV).Magnitude, 0.22, true) end hipV = v else hipV = nil end hipWas = p
 		local _ = head end
+	local chest = parts.UpperTorso or parts.Torso -- туловище игрока, и на сходе, и после него: не разворачивается рывком
+	if chest and mark ~= "" and mark ~= "трюк" then
+		if chestWas and T - chestT < 1.5 / hz then local _, a = (chestWas:Inverse() * chest.CFrame.Rotation):ToAxisAngle() note(mark .. ": туловище игрока за кадр", math.deg(math.abs(a)) * hz / 60, 24, true) end
+		chestWas, chestT = chest.CFrame.Rotation, T
+	else chestWas = nil end
 	table.insert(frames, f)
 end
 local function step(mark, rec)

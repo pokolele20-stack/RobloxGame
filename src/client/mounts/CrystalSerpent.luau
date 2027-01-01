@@ -16,6 +16,7 @@ local UPWARD = V3(0, 1, 0)
 local WAVE = 36 -- длина волны вдоль тела
 local Dragon: any = {
 	height = 9.1, run = 42, nose = 9, zoom = 19, close = 1, bounce = 13, turn = 0.9, room = 9, bye = true, print = 0, settle = 0.25, fidget = true, loft = 0.12,
+	glide = { fall = 12, flap = 38, over = 12 }, -- плывёт и по воздуху: опускается тихо, второе нажатие это ещё один гребок всем телом
 	hinge = Vector3.zero, on = "Spine2", seat = V3(0, 6.4, 0.9), grip = { V3(0.55, 0, 0) }, wide = 2, hang = V3(1.25, -1.15, -0.55), bow = 0.8,
 	pad = { { -0.99, 4.40, 0.22 }, { -1.29, 3.88, 0.18 }, { -1.71, 3.50, -0.16 }, { -1.36, 4.59, 0.50 }, { -1.65, 4.05, 0.48 }, { -2.04, 3.64, 0.21 }, { -1.75, 4.79, 0.75 }, { -1.99, 4.19, 0.84 }, { -2.33, 3.72, 0.69 }, { -2.10, 4.95, 1.07 }, { -2.32, 4.33, 1.21 }, { -2.66, 3.85, 1.08 } },
 	legs = {},
@@ -185,7 +186,7 @@ function Dragon.finish(o: any, b: any, dt: number)
 	-- Волна бежит без разрывов: после прыжка Kit начинает шаг заново, а тело плывёт дальше.
 	local gone = (b.phase - e.seen) % 1
 	e.seen = b.phase
-	e.wave = (e.wave + (if gone < 0.2 then gone else 0)) % 1
+	e.wave = (e.wave + (if up > 0.05 then 1.5 * dt elseif gone < 0.2 then gone else 0)) % 1 -- в воздухе шагов нет, а тело плывёт
 	own.wave = e.wave
 	for i, n in SPINE do
 		local L = e.long[i]
@@ -429,6 +430,13 @@ function P.air(o: Kit.Pose, p: number, i: Kit.Info)
 	o.hp += 0.55 * rise - 0.1 * hill(u, 0.55, 0.8, 0.9, 1.1)
 	o.hold = 1.4
 	o.paw = 0.5 + 0.9 * hill(u, 0.1, 0.35, 0.6, 1)
+	-- Гребок: тело сжалось волной и толкнулось, лапы прижаты, грива легла.
+	local push = hill(i.own.flap or 9, 0, 0.13, 0.2, 0.55)
+	o.wa += 0.5 * push
+	o.wb += 0.55 * push
+	o.np += 0.14 * push
+	o.hp -= 0.1 * push
+	o.paw -= 0.4 * push
 	o.jaw = 0.05 + 0.35 * hill(u, 0.02, 0.12, 0.3, 0.5)
 	o.fold = 0.4 - 0.7 * hill(u, 0.5, 0.75, 1, 1.3)
 end
@@ -587,7 +595,7 @@ local function aside(one: any): number
 	return clamp((one.free or 99) - 1, 4.6, SPOT.X)
 end
 function Dragon.spot(one: any): CFrame
-	return CF(aside(one) * one.side, 0, SPOT.Z) * A(0, one.side * pi / 2, 0)
+	return CF(aside(one) * one.side, 0, SPOT.Z) * A(0, -one.side * pi / 2, 0)
 end
 function Dragon.slide(one: any, t: number, tools: any): (Stance.Spec, any)
 	local b, k, st = one.body, one.doll.k, one.doll.d.stand
@@ -908,6 +916,13 @@ end
 function Dragon.footfall(b: any, _: string, at: Vector3, power: number, tools: any)
 	Fx.burst(CF(at) * A(0, b.yaw, 0) * A(0.9, 0, 0), math.ceil(3 + 4 * power), SPRAY)
 	tools.hear(at, "snow_kick", 0.85, 0.06 + 0.1 * power)
+end
+function Dragon.flap(one: any, tools: any)
+	ring(CF(one.at.X, one.at.Y - one.up, one.at.Z), 1.8, 9, math.ceil(3 * clamp(1.2 - one.up / 12, 0.25, 1)), SPRAY)
+	for j = 2, 6, 2 do
+		Fx.burst(CF(one.body.snake.p[j]), 4, GLINT)
+	end
+	tools.hear(one.at.Position, "whoosh", 0.8, 0.5)
 end
 function Dragon.thud(one: any, power: number, tools: any)
 	ring(one.at, 1.4, 8, math.ceil(3 * power), CLOD)

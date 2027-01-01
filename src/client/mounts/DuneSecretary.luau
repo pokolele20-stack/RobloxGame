@@ -307,7 +307,7 @@ Bird.leave = { long = 1.19, off = PUSH + 0.04, feet = FEET, pose = function(one:
 end }
 local SPOT = 5.8
 function Bird.spot(one: any): CFrame
-	return CF(min(SPOT, (one.free or 99) - 1) * one.side, 0, Bird.seat.Z * one.body.s) * A(0, one.side * pi / 2, 0)
+	return CF(min(SPOT, (one.free or 99) - 1) * one.side, 0, Bird.seat.Z * one.body.s) * A(0, -one.side * pi / 2, 0)
 end
 function Bird.slide(one: any, t: number, tools: any): (Stance.Spec, any)
 	local b, k, st = one.body, one.doll.k, one.doll.d.stand

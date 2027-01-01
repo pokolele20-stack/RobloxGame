@@ -205,7 +205,7 @@ function Shoebill.climb(one: any, t: number, tools: any): (Stance.Spec, any)
 	local start = V3(-(Shoebill.wide + 1.05), 0, z0)
 	local sit = ride.hip * k + V3(0, st, 0)
 	-- Повернулся спиной, подставил воротник и ждёт.
-	local about = ease((t - 0.02) / 0.3)
+	local about = ease(t / 0.4)
 	local face = -pi / 2 + pi * about
 	local nib = bill(b, one.side, NIB)
 	local out = V3(-sin(face), 0, -cos(face))
@@ -241,7 +241,7 @@ function Shoebill.climb(one: any, t: number, tools: any): (Stance.Spec, any)
 		local to = (ride :: any)[key]
 		local goal = V3(to.X * side, to.Y, to.Z) * k
 		-- Поворот на месте: сначала одна нога, потом другая.
-		local a = clamp((t - (if side < 0 then 0.02 else 0.13)) / 0.18, 0, 1)
+		local a = clamp((t - (if side < 0 then 0.03 else 0.18)) / 0.19, 0, 1)
 		local w = -pi / 2 + pi * ease(a)
 		local home = start + V3(cos(w), 0, -sin(w)) * 0.42 * side * k + V3(0, 0.3 * sin(pi * a), 0)
 		-- Висит и бежит по воздуху.
@@ -311,7 +311,7 @@ Shoebill.leave = { long = 1.2, off = 0.36, watch = OFFT, feet = FEET, pose = fun
 end }
 local SPOT = 6.2
 function Shoebill.spot(one: any): CFrame
-	return CF(min(SPOT, (one.free or 99) - 1) * one.side, 0, 0) * A(0, one.side * pi / 2, 0)
+	return CF(min(SPOT, (one.free or 99) - 1) * one.side, 0, 0) * A(0, -one.side * pi / 2, 0)
 end
 function Shoebill.slide(one: any, t: number): (Stance.Spec, any)
 	local b, k, st = one.body, one.doll.k, one.doll.d.stand

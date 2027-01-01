@@ -303,7 +303,7 @@ function P.lower(o: Kit.Pose, p: number, i: Kit.Info)
 end
 local SPOT = 6.4
 function Phoenix.spot(one: any): CFrame
-	return CF(min(SPOT, (one.free or 99) - 1) * one.side, 0, Phoenix.seat.Z * one.body.s) * A(0, one.side * pi / 2, 0)
+	return CF(min(SPOT, (one.free or 99) - 1) * one.side, 0, Phoenix.seat.Z * one.body.s) * A(0, -one.side * pi / 2, 0)
 end
 function Phoenix.slide(one: any, t: number): (Stance.Spec, any)
 	local b, k, st = one.body, one.doll.k, one.doll.d.stand
