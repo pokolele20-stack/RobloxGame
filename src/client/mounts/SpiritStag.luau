@@ -4,6 +4,7 @@
 -- Как ходят олени на самом деле: шаг высокий, в четыре такта, голова кивает; рысь парит: ноги накрест и долгая пауза в воздухе; галоп лёгкий, задние заходят за передние, через ограду переносит себя с подобранными ногами.
 -- Рога тяжёлые: шея отдаёт под ними, когда тело дёрнулось вверх, и догоняет его потом (finish).
 -- Числа в мерках и радианах модели (assets/models/spirit_stag.json), что значит каждое, сказано в Kit.
+local Art = require(script.Parent.Parent.Art)
 local Fx = require(script.Parent.Parent.Fx)
 local Kit = require(script.Parent.Kit)
 local Make = require(script.Parent.Parent.Make)
@@ -289,8 +290,8 @@ local GREEN: { { any } } = {
 }
 local BUD = Color3.fromHex("C4FF57")
 local PETAL: Make.Burst = { color = Color3.fromHex("B8A0FF"), color2 = Color3.fromHex("7A5AF0"), size = 0.5, life = 0.9, speed = 9, spread = 60, gravity = 14 }
-local LEAF: Make.Burst = { color = Color3.fromHex("BCE64A"), color2 = Color3.fromHex("46A84A"), size = 0.5, life = 0.8, speed = 8, spread = 70, gravity = 18 }
-local FALL: Make.Burst = { color = Color3.fromHex("BCE64A"), color2 = Color3.fromHex("46A84A"), size = 0.5, life = 0.75, speed = 13, spread = 35, gravity = 26 }
+local LEAF: Make.Burst = { color = Color3.fromHex("BCE64A"), color2 = Color3.fromHex("46A84A"), size = 0.85, life = 0.9, speed = 8, spread = 70, gravity = 12, tex = Art.leaf }
+local FALL: Make.Burst = { color = Color3.fromHex("BCE64A"), color2 = Color3.fromHex("46A84A"), size = 0.85, life = 0.9, speed = 13, spread = 35, gravity = 22, tex = Art.leaf }
 local SPARK: Make.Burst = { color = Color3.fromHex("F4FFC9"), color2 = BUD, size = 0.45, life = 0.5, speed = 7, spread = 80, gravity = 0 }
 local TINE = { V3(-4.6, 14.6, -2.2), V3(4.9, 14.2, -2.2), V3(-3, 13.3, -2.9), V3(3.1, 13.4, -2.9), V3(-5.6, 15.4, -2), V3(5.7, 15.2, -2), V3(-2, 12, -3.4) } -- откуда с рогов взлетают огоньки
 local PALM = V3(0.95, 2.55, -1.3) -- раскрытая ладонь седока от седла, studs
@@ -314,7 +315,7 @@ local function spring(one: any, t: number, tools: any)
 			tools.bare(one, key)
 		end
 	end
-	-- Огоньки: кружат вверх вокруг рогов; первый летит седоку на ладонь.
+	-- Светлые листки: кружат вверх вокруг рогов; первый летит седоку на ладонь.
 	local head, seat = Kit.bone(one.body, "Head"), Kit.seat(one.body)
 	for n, tine in TINE do
 		local key = "bud" .. n
@@ -338,7 +339,7 @@ local function spring(one: any, t: number, tools: any)
 			local a = n * 2.3 + 5 * u
 			at, size = from + V3(1.1 * sin(a) * u, 4.2 * u - 0.8 * u * u, 1.1 * cos(a) * u), 0.8 * hill(u, 0, 0.15, 0.55, 1)
 		end
-		tools.lump(one, key, V3(size, size, size), base * CF(at) * A(t * 3, t * 2 + n, 0), BUD)
+		tools.lump(one, key, V3(0.6 * size, 1.3 * size, 0.28 * size), base * CF(at) * A(t * 3, t * 2 + n, 0), BUD)
 	end
 end
 function Beast.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number, tools: any)
