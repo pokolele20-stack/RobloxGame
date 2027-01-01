@@ -7,7 +7,7 @@ local opt = {} for i = 4, #args do opt[args[i]] = true end
 local ROOT, HERE = "src/", "tools/local/"
 local M3 = require("./math3")
 local V3, CFrame, Color3, Enum = M3.Vector3, M3.CFrame, rbx.Color3, rbx.Enum
-math.randomseed(7)
+math.randomseed(tonumber(process.env.SEED) or 7)
 -- Поддельные объекты -----------------------------------------------------
 local stub: any
 local stubMT = {}
@@ -38,7 +38,7 @@ I.__newindex = function(t, k, v)
 	rawset(t, k, v)
 end
 local function make(class, parent)
-	local t = setmetatable({ kids = {}, ClassName = class, Name = class, attrs = {}, Transparency = 0, CFrame = CFrame.identity, Size = V3.one }, I)
+	local t = setmetatable({ kids = {}, ClassName = class, Name = class, attrs = {}, Transparency = 0, CFrame = CFrame.identity, Size = V3.one, Color = Color3.new(1, 1, 1) }, I)
 	if parent then t.Parent = parent end
 	return t
 end
@@ -46,7 +46,7 @@ function I:IsA(c) return self.ClassName == c or c == "Instance" or c == "BasePar
 function I:FindFirstChild(n, deep) for _, c in self.kids do if c.Name == n then return c end if deep then local d = c:FindFirstChild(n, true) if d then return d end end end return nil end
 function I:WaitForChild(n) return self:FindFirstChild(n) end
 function I:FindFirstChildOfClass(n) for _, c in self.kids do if c.ClassName == n then return c end end return nil end
-function I:FindFirstChildWhichIsA(n, deep) for _, c in self.kids do if c:IsA(n) then return c end if deep then local d = c:FindFirstChildWhichIsA(n, true) if d then return d end end end return nil end
+function I:FindFirstChildWhichIsA(c, deep) for _, d in (if deep then self:GetDescendants() else self.kids) do if d:IsA(c) then return d end end return nil end
 function I:GetChildren() return table.clone(self.kids) end
 function I:GetDescendants() local out = {} local function go(o) for _, c in o.kids do table.insert(out, c) go(c) end end go(self) return out end
 function I:GetAttribute(n) return self.attrs[n] end
@@ -108,7 +108,7 @@ local data = serde.decode("json", fs.readFile("out/local/" .. KIND .. ".bones.js
 local spec = serde.decode("json", fs.readFile("assets/models/" .. KIND .. ".json"))
 local CORE = V3.new(spec.core[1], spec.core[2], spec.core[3])
 local rigs = {}
-local Rig = { root = make("Folder"), exists = function() return true end, core = function() return CORE end, heightFor = function() return 10 end, tall = function() return CORE.Y end, known = function() return true end, warm = function() end, flush = function() end }
+local Rig = { moveParts = {}, moveFrames = {}, root = make("Folder"), exists = function() return true end, core = function() return CORE end, heightFor = function() return 10 end, tall = function() return CORE.Y end, known = function() return true end, warm = function() end, flush = function() end }
 local R = {} R.__index = R
 function R:place(root) self.root, self.stood = root, root for _, n in self.nodes do n.world = nil end end
 function R:flush() end
@@ -117,6 +117,7 @@ function R:node(name) return self.nodes[self.index[name]].world end
 function R:part() return nil end
 function R:set() end
 function Rig.resize(self, k) self.scale *= k self.height *= k self.size *= k self.full *= k for _, n in self.nodes do n.home *= k n.offset = CFrame.new(n.offset.Position * k) end end
+function Rig.static(id, _, at, _, parent) local m = make("Model") m.Name = id local p = make("Part", m) p.Name = "Part" p.CFrame = at p.Color = Color3.new(0.95, 0.98, 1) m.Parent = parent return m end
 local function petRig()
 	local self = setmetatable({ id = KIND, model = make("Model"), nodes = {}, index = {}, scale = 1, height = CORE.Y, size = CORE, full = V3.new(spec.size[1], spec.size[2], spec.size[3]), ground = load("shared/Ground")[KIND], tint = {}, skin = nil }, R)
 	self.model.Name = KIND self.model.PrimaryPart = make("Part") self.skin = self.model.PrimaryPart
@@ -158,11 +159,7 @@ Rig.new = function(id, _)
 	local p = make("Part", props) p.Size, p.Color, p.Transparency, p.CFrame = V3.new(q[1], q[2], q[3]), Color3.fromHex(q[4]), 0, CFrame.new(0, -500, 0)
 	return { id = id, place = function(_, at) p.CFrame = at end, set = function() end, destroy = function() p:Destroy() end, resize = function(_, k) p.Size *= k end, model = p }
 end
-Rig.static = function(id, _, at, _, parent) -- гранёный ком и прочие неподвижные вещи: модель с одной деталью
-	local m = make("Model", parent or props) m.Name = id
-	local p = make("MeshPart", m) p.CFrame, p.Color = at, Color3.new(1, 1, 1)
-	return m
-end
+Rig.static = function(_, size, at, _, parent) local m = make("Model", parent) local p = make("MeshPart", m) p.Size, p.CFrame, p.Color = V3.new(size, size, size), at, Color3.new(1, 1, 1) return m end
 Rig.place, Rig.set = function(r, at) r:place(at) end, function() end
 FAKE.Party = { petRig = petRig }
 FAKE.Fx = setmetatable({ burst = function(at, n, o) table.insert(bursts, { at.X, at.Y, at.Z, n, o.size or 1, o.smoke and 1 or 0, o.color and { o.color.R, o.color.G, o.color.B } or { 1, 1, 1 } }) end, shake = function() end }, { __index = function() return function() return stub end end })
@@ -184,7 +181,7 @@ local hz = if opt.hz30 then 30 else 60
 local stick, hop, vy = V3.zero, 0, 0
 Mount.input = function() return stick end
 Mount.move = function(one, vx, vz, yaw) local p = root.Position root.CFrame = CFrame.new(p.X + vx / hz, p.Y, p.Z + vz / hz) * CFrame.Angles(0, yaw, 0) end
-Mount.source = function() if opt.dig then return nil end return CFrame.new(root.Position) * CFrame.Angles(0, if opt.back then 2.6 else 0.5, 0) * CFrame.new(-4.5, 0, -8) * CFrame.Angles(0, 2.3, 0) end
+Mount.source = function() if opt.dig then return nil end if opt.tail then return CFrame.new(root.Position) * CFrame.new(-1, 0, -11) * CFrame.Angles(0, 0.2, 0) end return CFrame.new(root.Position) * CFrame.Angles(0, if opt.back then 2.6 else 0.5, 0) * CFrame.new(-4.5, 0, -8) * CFrame.Angles(0, 2.3, 0) end
 Mount.now = function() return now end
 local cam = world.CurrentCamera
 local eye = -0.35
@@ -224,29 +221,48 @@ local function legs(one, mark)
 		worst.rot = worst.rot or {} worst.rot[n.name] = r
 	end
 end
+local chestWas, chestT = nil, 0
 local hipWas, hipV, handWas = nil, nil, {}
+local bodies: any = {}
 local function snap(one, mark)
 	local f = { t = r3(T), phase = if one then one.phase else "", mark = mark, b = bursts, snd = sounds } bursts, sounds = {}, {}
 	local rig = (if one then one.body.rig else rigs[#rigs])
+	if opt.debug and not one then local b = bodies[rig] if b then print("уход", r3(T), b.state, "look", r3(b.o.look or 0), "glance", b.own.glance and r3(b.own.glance), "watch", b.own.watch and r3(b.own.watch), b.own.watched and r3(b.own.watched), "side", b.own.side, "spin", r3(b.spin[1]), "w", b.w) end end
 	if rig and rig.stood then
 		f.rig = {} for _, n in rig.nodes do f.rig[n.name] = comps(n.world) end
 	end
 	solve()
 	f.man = {} for n, p in parts do if n ~= "HumanoidRootPart" then f.man[n] = { comps(p.CFrame), { p.Size.X, p.Size.Y, p.Size.Z } } end end
-	f.props = {} for _, q in props.kids do local p = if q.ClassName == "Model" then q.kids[1] else q if p and p.Color and p.Transparency < 0.98 and p.CFrame.Y > -50 and p.Size.Magnitude > 0.1 then table.insert(f.props, { comps(p.CFrame), { p.Size.X, p.Size.Y, p.Size.Z }, { p.Color.R, p.Color.G, p.Color.B }, r3(p.Transparency), if p.ClassName == "WedgePart" then "Wedge" else tostring(p.Shape or "") }) end end
+	f.props = {} for _, p in props:GetDescendants() do if p:IsA("BasePart") and p.Color and p.Transparency < 0.98 and p.CFrame.Y > -50 and p.Size.Magnitude > 0.1 then table.insert(f.props, { comps(p.CFrame), { p.Size.X, p.Size.Y, p.Size.Z }, { p.Color.R, p.Color.G, p.Color.B }, r3(p.Transparency), if p.ClassName == "WedgePart" then "Wedge" else tostring(p.Shape or "") }) end end
 	f.cam = comps(cam.CFrame)
+	f.veil = if Mount.veil and rig and Mount.veil.rig == rig then r3(Mount.veil.now) else 0
 	if one and one.body.base and one.body.rig.stood then
 		local b = one.body
 		f.at = comps(one.at) f.hands = one.hands f.air = one.air f.trick = one.trick
 		f.seat = comps(one.at * Kit.seat(b)) local g1, g2 = one.at * Kit.grip(b, -1), one.at * Kit.grip(b, 1) f.grip = { { g1.X, g1.Y, g1.Z }, { g2.X, g2.Y, g2.Z } }
 		f.ph = r3(b.phase) f.dbg = { r3(b.bob / b.s), r3(b.o.y or 0), r3(b.o.pitch or 0), r3(b.info.up / b.s) } f.state = b.state f.speed = r3(b.info.speed) f.s = b.s f.hip = one.doll.spec and { one.doll.spec.hip.X, one.doll.spec.hip.Y, one.doll.spec.hip.Z }
 		legs(one, mark)
+		f.feet = {} for _, l in b.legs do f.feet[l.name] = { l.mode, r3(l.u or 0), r3(l.q or 0), r3(l.roll), r3(one.at:PointToObjectSpace(l.p).Z), r3(one.at:PointToObjectSpace(l.ankle).Z), r3(l.ankle.Y), r3(l.lie or 0), l.way ~= nil, l.tear or false, l.lost or false } end
 	end
 	local torso = parts.LowerTorso or parts.Torso
 	if torso and one and one.phase == "come" then hipWas, hipV = nil, nil end
 	if torso and one and one.phase ~= "come" then local p = one.at:PointToObjectSpace(torso.Position) local head = one.at:PointToObjectSpace(parts.Head.Position)
 		if hipWas then note(mark .. ": таз за кадр", (p - hipWas).Magnitude, if one.phase == "ride" then 0.35 else 0.75, true) local v = p - hipWas if hipV then note(mark .. ": рывок таза", (v - hipV).Magnitude, 0.22, true) end hipV = v else hipV = nil end hipWas = p
 		local _ = head end
+	if f.at then -- кости ног для bones.py: бедро, колено, щиколотка, пятка, пальцы
+		f.legs = {}
+		for _, l in one.body.legs do
+			local function at(i, v) local p = rig.nodes[l.b[i]].world * v return { r3(p.X), r3(p.Y), r3(p.Z) } end
+			local low, V0 = if l.b[3] then 3 else 2, V3.new(0, 0, 0)
+			local a = if l.b[3] then V0 else l.v2
+			f.legs[l.name] = { way = l.way ~= nil, roll = r3(l.roll), q = r3(l.q), tilt0 = r3(l.tilt0), p = { r3(one.at:PointToObjectSpace(l.p).Y), r3(one.at:PointToObjectSpace(l.p).Z) }, mode = l.mode, j = { at(1, V0), at(2, V0), at(low, a), at(low, a + V3.new(0, -l.a.Y, l.heel)), at(low, a + V3.new(0, -l.a.Y, -l.tip)) } }
+		end
+	end
+	local chest = parts.UpperTorso or parts.Torso -- туловище игрока, и на сходе, и после него: не разворачивается рывком
+	if chest and mark ~= "" and mark ~= "трюк" then
+		if chestWas and T - chestT < 1.5 / hz then local _, a = (chestWas:Inverse() * chest.CFrame.Rotation):ToAxisAngle() note(mark .. ": туловище игрока за кадр", math.deg(math.abs(a)) * hz / 60, 24, true) end
+		chestWas, chestT = chest.CFrame.Rotation, T
+	else chestWas = nil end
 	table.insert(frames, f)
 end
 local function step(mark, rec)
@@ -274,7 +290,6 @@ local function step(mark, rec)
 end
 local function run(sec, mark, rec, act) for i = 1, math.floor(sec * hz + 0.5) do if act then act(i / hz) end step(mark, rec) end end
 -- Стык схода и прощания: кости не прыгают.
-local bodies: any = {}
 do local was = Kit.new Kit.new = function(rig, look) local b = was(rig, look) bodies[rig] = b return b end end
 local spot, pace, faced, most = {}, {}, {}, {}
 local function part(mark, judge)
@@ -291,7 +306,7 @@ local function part(mark, judge)
 			note(mark .. ": поворот " .. n.name, a, if head then 14 else 32, true)
 			local key = if head then "голова" else "остальные"
 			if a > (most[key] or { 0 })[1] then most[key] = { a, n.name, mark } end
-			if opt.debug and a > 30 then local b = bodies[rig] for _, l in (b and b.legs or {}) do print("  ", r3(T), n.name, math.floor(a), l.name, l.mode, "u", l.u, "q", l.q, "off0", l.off0, "duty", b.duty, "ph", b.phase, "wait", l.wait, "gait", b.gait, "lie", l.lie, "roll", l.roll, "way", l.way ~= nil, "rise", l.rise) end end
+			if opt.debug and a > 30 then local b = bodies[rig] for _, l in (b and b.legs or {}) do print("  ", r3(T), n.name, math.floor(a), l.name, l.mode, "u", l.u, "dur", l.dur, "st", b.state, "v", b.info.speed, "f", b.o and b.o["f" .. l.key], "q", l.q, "off0", l.off0, "duty", b.duty, "ph", b.phase, "wait", l.wait, "gait", b.gait, "lie", l.lie, "roll", l.roll, "way", l.way ~= nil, "rise", l.rise) end end
 		end
 		faced[n] = n.world.Rotation
 		spot[n], pace[n] = p, v
@@ -340,6 +355,7 @@ for _, w in string.split(WHAT, ",") do
 		end
 		fs.writeFile("out/gait_" .. KIND .. ".json", serde.encode("json", out))
 	elseif w == "idle" then stick = V3.zero run(2, "стоит", true)
+	elseif w == "creep" then stick = F * 0.18 run(3, "тронулся", true)
 	elseif w == "walk" then stick = F * 0.17 run(1, "шаг", false) run(1.2, "шаг", true)
 	elseif w == "trot" then stick = F * 0.36 run(1, "рысь", false) run(1, "рысь", true)
 	elseif w == "start" then stick = V3.zero run(1, "", false) stick = F run(1, "разгон", true)
@@ -347,10 +363,10 @@ for _, w in string.split(WHAT, ",") do
 	elseif w == "stop" then stick = F run(1, "", false) stick = V3.zero run(1, "встал", true)
 	elseif w == "turn" then stick = F run(0.6, "", false) run(2.2, "поворот", true, function(t) stick = V3.new(math.sin(t * 2.4), 0, -math.cos(t * 2.4)) end)
 	elseif w == "jump" then stick = V3.zero run(0.8, "", false) jump() run(1.6, "прыжок", true)
-	elseif w == "leap" then stick = F run(1.2, "", false) jump() run(1.6, "прыжок с бега", true)
+	elseif w == "leap" then stick = F run(1.2 - 3 / 60, "", false) run(3 / 60, "прыжок с бега", true) jump() run(1.6, "прыжок с бега", true)
 	elseif w == "fly" then stick = F run(1, "", false) jump() run(0.5, "полёт", true) Mount.jump() run(2.4, "полёт", true)
 	elseif w == "trick" then stick = V3.zero run(1, "", false) local one = Mount.all[me] one.calm, one.tired, one.hits.twice = 1, 9, true run(one.look.trick.long + 0.6, "трюк", true)
-	elseif w == "down" then off(false)
+	elseif w == "down" then off((process.env.HOLD or "") ~= "")
 	elseif w == "cut" then off(true)
 	end
 end
@@ -358,7 +374,7 @@ fs.writeFile(OUT, serde.encode("json", { kind = KIND, hz = hz, frames = frames }
 -- Крупная вещь (бугор, сугроб) пропала ровно на кадр: мигает.
 local function big(f, at) for _, p in f.props do if math.max(p[2][1], p[2][2], p[2][3]) > 2.5 and (V3.new(p[1][1], p[1][2], p[1][3]) - at).Magnitude < 2 then return true end end return false end
 for n = 2, #frames - 1 do local a, f, c = frames[n - 1], frames[n], frames[n + 1]
-	if c.t - a.t < 2.5 / hz then for _, p in a.props do local at = V3.new(p[1][1], p[1][2], p[1][3]) if math.max(p[2][1], p[2][2], p[2][3]) > 2.5 and not big(f, at) and big(c, at) then T = f.t note(f.mark .. ": вещь мигнула", 1, 0, true) end end end end
+	if c.t - a.t < 2.5 / hz then for _, p in a.props do local at = V3.new(p[1][1], p[1][2], p[1][3]) if math.max(p[2][1], p[2][2], p[2][3]) > 2.5 and p[2][1] * p[2][2] * p[2][3] > 3 and not big(f, at) and big(c, at) then T = f.t note(f.mark .. ": вещь мигнула", 1, 0, true) end end end end
 worst.rot = nil
 local keys = {} for k in worst do table.insert(keys, k) end table.sort(keys)
 for _, k in keys do local w = worst[k] if w[3] > 0 or opt.all then print(string.format("%s %s %.2f (предел %.2f) кадров %d, t%.2f", if w[3] > 0 then "ПЛОХО" else "ок", k, w[1], w[4], w[3], w[2])) end end

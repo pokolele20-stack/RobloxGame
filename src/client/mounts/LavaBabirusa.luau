@@ -367,7 +367,7 @@ local function geyser(one: any, t: number, tools: any)
 		local far = (0.2 + 0.12 * (n % 3)) * s + out * (2.1 + 0.5 * (n % 3)) * s
 		local y = top * (1 - (1 - rise) ^ 1.6) + (2.6 * out - 1.25 * out * out * (2 + top / s)) * s * 0.9
 		local grow = min(u / 0.08, 1) * (1 - ease((out - 0.55) / 0.45))
-		local size = V3(0.85, 1.5 - 0.7 * out, 0.85) * (0.75 + 0.14 * (n % 3)) * s * max(0.02, grow)
+		local size = V3(0.85, 1.38 - 0.6 * out, 0.85) * (0.75 + 0.14 * (n % 3)) * s * max(0.02, grow)
 		tools.lump(one, key, size, at * CF(sin(way) * far, max(0.2, y), cos(way) * far) * A(0, way, 0) * A(out * 5, way + u * 4, 0), HOT[1 + n % 3])
 	end
 end
