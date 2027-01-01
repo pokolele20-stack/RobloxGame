@@ -2224,7 +2224,8 @@ function M.step(dt: number, s: any, party: any, free: boolean)
 				return
 			end
 			Shell.put(sh, CFrame.new(m.at) * m.turn, m.free.press)
-		elseif Fate.step(dt) then
+		elseif Guard.halt or Fate.step(dt) then -- поймал посреди сцены с яйцом: позу ведёт поимка
+			Fate.clear()
 			Shell.destroy(sh)
 			m.shell = nil
 			return
