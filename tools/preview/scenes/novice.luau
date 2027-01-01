@@ -7,6 +7,7 @@ mod("L10n").locale = if ru then "ru-ru" else "en-us" mod("L10n").pick({})
 if not pc then mod("Controls").device = function() return "touch" end end
 local Plots, Decor, Yard, Build, Things, Mount, Marks, Rules, Guide, Cargo, Duo = require(Shared.Plots), require(Shared.Decor), mod("Yard"), mod("Build"), mod("YardDecor"), mod("Mount"), require(Shared.Mounts), require(Shared.Yard), mod("Guide"), mod("Cargo"), mod("Duo")
 local V3, CF = Vector3.new, CFrame.new
+local HIM, WalkS = Rules.name("u2"), require(Shared.Walk)
 local now = 1000
 Yard.now = function() return now end Mount.now = Yard.now Windows.now = Yard.now mod("Lake").now = Yard.now
 local all = walkPlan(Yard, Yard.now)
@@ -23,7 +24,7 @@ if from >= 2 then data.did.crate = 1 end
 State.set(data)
 me.FindFirstChild = function() end
 me.UserId, me.Parent = 1, true
-me.attrs.Plot, me.attrs.Home, me.attrs.Running = 1, "frost_jerboa:normal:1", false
+me.attrs.Plot, me.attrs.Home, me.attrs.Running = 1, if from == 0 then nil else "frost_jerboa:normal:1::" .. HIM .. ",snow_markhor:normal:1::" .. Rules.name("u1"), false
 me.attrs.Decor, me.attrs.Box, me.attrs.Crate = Decor.pack(Decor.START[1]), if from == 2 or from == 3 then 1 else 0, if from == 2 or from == 3 then true else nil
 local function push() local a = me.attrs a.Coins, a.Speed = data.coins, data.speed State.set(data) end
 local function did(key) data.did[key] = (data.did[key] or 0) + 1 push() end
@@ -31,6 +32,15 @@ local function did(key) data.did[key] = (data.did[key] or 0) + 1 push() end
 local have, list, rev = {}, Decor.unpack(me.attrs.Decor), 0
 for _, q in list do have[q.id] = (have[q.id] or 0) + 1 end
 answers.Setting = function(key, on) data.settings[key] = on return { ok = true } end
+local field, r = Plots.yard(1), nil
+local function tick_() return Rules.clock(me.attrs.Yard, now).t end
+answers["Yard.Beckon"] = function(uid)
+	local y, p, l = all[me], field:PointToObjectSpace(r.Position), field:VectorToObjectSpace(r.CFrame.LookVector)
+	local went = y ~= nil and WalkS.beckon(y.S, Rules.name(uid), p.X, p.Z, math.atan2(l.X, l.Z), Rules.WAIT, tick_())
+	if went then y.fresh = true end
+	print(string.format("зов %s в %.1f", tostring(went), now))
+	return { ok = true, data = went }
+end
 answers["Yard.Edit"] = function(q)
 	if q.rev == rev then
 		if q.op == "buy" or q.op == "put" then
@@ -48,8 +58,8 @@ answers["Tread.Buy"] = function() data.coins -= 500 data.tread += 1 data.rate *=
 answers["Up.Buy"] = function(id) data.coins -= 60 data.up[id] = (data.up[id] or 0) + 1 data.stats = Balance.runStats(data.speed, data.up, Balance.bestSled(data.sleds)) did("up") return { ok = true, data = {} } end
 local got
 Net.Send = function(name, ...)
-	if name == "First.Pet" then did("pet") elseif name == "Yard.Pet" then got = { ... }
-	elseif name == "Mount.On" then me.attrs.Mount = Marks.write(Marks.key("frost_jerboa", "normal", 2, nil), now) did("ride")
+	if name == "First.Pet" then did("pet") elseif name == "Yard.Pet" then got = { ... } WalkS.heard(all[me].S, got[2], tick_()) all[me].fresh = true
+	elseif name == "Mount.On" then me.attrs.Mount = Marks.write(Marks.key("frost_jerboa", "normal", 2, nil), now, HIM) did("ride")
 	elseif name == "Mount.Off" then me.attrs.Mount = nil end
 end
 -- Тело игрока
@@ -61,7 +71,7 @@ for _, o in mine:GetDescendants() do if o:IsA("AnimationConstraint") then
 	local m = Instance.new("Motor6D") m.Name, m.C0, m.C1, m.Part0, m.Part1 = o.Name, o.Attachment0.CFrame, o.Attachment1.CFrame, o.Attachment0.Parent, o.Attachment1.Parent m.Parent = o.Parent o:Destroy()
 end end
 for _, o in mine:GetDescendants() do if o:IsA("Motor6D") then joints[o] = o.C0 elseif o:IsA("BasePart") then o.Anchored = o.Name == "HumanoidRootPart" end end
-local r, hum = mine.HumanoidRootPart, mine:FindFirstChildOfClass("Humanoid")
+local hum r,  hum = mine.HumanoidRootPart, mine:FindFirstChildOfClass("Humanoid")
 r.Transparency, mine.Name, mine.Parent = 1, "Me", WS
 for _, p in body do p.Transparency = 1 end
 char.Parent = nil me.Character = mine root = r
@@ -121,10 +131,11 @@ elseif part == "start" then
 elseif part == "pet" then
 	stand(gate, deep)
 	go(3)
-	local pet = Yard.all[me].by.imp
+	local pet = Yard.all[me].by[HIM]
 	local function near() local at = pet.at.Position stand(at + back.Unit * 6, at) end
-	for _ = 1, 40 do near() one() end
-	pic("call")
+	local function waits() local a = WalkS.doing(pet.track, pet.c) return a and a.act == "wait" end
+	for i = 1, 30 * 14 do one() if i % 45 == 20 and not waits() then pic("come") end if waits() and i > 60 then break end end
+	go(0.6) print("сидит", waits()) pic("call")
 	got = nil Yard.pet(me, pet.role)
 	local y = Yard.all[me]
 	if got then me.attrs.Yard = y.stop.mark end
@@ -137,9 +148,9 @@ elseif part == "pet" then
 	if held then me.attrs.Yard = Rules.go(held, now) y.stop = nil end
 	cam.CameraType, cam.FieldOfView = Enum.CameraType.Custom, 70
 	go(0.5) pic("petted")
-	for _ = 1, 24 do near() one() end pic("stamp")
-	for _ = 1, 50 do near() one() end pic("mount")
-	Hud.ride_(Yard.uid(pet)) go(1.2) pic("hop") go(2.6) pic("seat")
+	go(0.8) pic("stamp") go(1.7) pic("mount")
+	for i = 1, 300 do if waits() then break end one() end go(0.5) pic("ready")
+	print("сидит", waits()) Yard.ride("u2") go(1.2) pic("hop") go(2.6) pic("seat")
 	local goal = Cargo.spot(1).Position
 	for i = 1, 30 * 12 do
 		local way = (goal - r.Position) * V3(1, 0, 1)
