@@ -108,7 +108,7 @@ end
 -- Галоп: собрался, задние под грудь; толчок, спина стрелой, грива ложится назад.
 function P.gallop(o: Kit.Pose, p: number, i: Kit.Info)
 	local on = 0.8 + 0.2 * clamp((i.speed - 20) / 20, 0, 1)
-	o.y = -0.37 + on * (0.14 * wave(p, 0.93) + 0.27 * wave(p, 0.92, 2))
+	o.y = -0.37 + on * (0.14 * wave(p, 0.93) + 0.235 * wave(p, 0.92, 2))
 	o.z = -0.14 * wave(p, 0.35)
 	o.pitch = -0.05 + on * 0.13 * wave(p, 0.3)
 	o.arch = on * 0.38 * wave(p, 0.91)
