@@ -469,9 +469,10 @@ do
 	for k, v in seen do if string.sub(k, 1, 1) == "@" then table.insert(log, "     " .. k .. " " .. v) end end
 	check("ноги живые во всех состояниях", next(bad) == nil)
 	local least, count2 = 9, 0
-	for _, q in backs do if q[1] == "бег" then least = math.min(least, q[2]) count2 += 1 end end
+	local each = {}
+	for _, q in backs do if q[1] == "бег" then least = math.min(least, q[2]) count2 += 1 table.insert(each, string.format("%.2f", q[2])) end end
 	local need = if not look.legs.LegFL then 0.5 elseif pole then 0.28 else 0.4 -- нога-столб шагает коротко, как у слона
-	check("на отрыве стопа позади таза", look.legs.LegBL == nil or look.upright or count2 > 0 and least >= need, string.format("%.2f длины ноги, отрывов %d", least, count2))
+	check("на отрыве стопа позади таза", look.legs.LegBL == nil or look.upright or count2 > 0 and least >= need, string.format("%.2f длины ноги, отрывов %d: %s", least, count2, table.concat(each, " ")))
 	stick = Vector3.zero clean("  слез")
 	HZ = 30
 end
@@ -512,15 +513,16 @@ if look.glide then
 	run(3.4, function(one) far = AT.Z - one.root.Position.Z if not up and far > 60 - 17 - look.nose * one.body.s then up = true vy = 50 * look.spring end end)
 	check("через забор в 3,4 перелетает", far > 64, string.format("%.1f", far))
 	walls:ClearAllChildren() me.attrs.Mount = nil clean("  слез за забором")
-	-- Трюк с огнём: сняли посреди пламени, лужа и уголь убраны.
+	-- Трюк: сняли посреди него, всё, что он выпустил, убрано. У дракона это пламя: лужа и уголь.
 	born() sit() run(9.6) local lit = Mount.all[me] and Mount.all[me].body.own.burn ~= nil me.attrs.Mount = nil
-	check("огонь пошёл", lit) clean("  слез посреди огня")
+	if KIND == "inferno_dragon" then check("огонь пошёл", lit) end
+	clean("  слез посреди трюка")
 	born() sit() run(9.6) me.attrs.Mount = nil me.Character:Destroy() me.Character = nil step() step()
-	born() clean("  погиб посреди огня")
+	born() clean("  погиб посреди трюка")
 end
 -- 8. Змея: виток и колесо переходят друг в друга, ног нет.
 task.wait()
-if look.tall then
+if KIND == "hoop_cobra" then
 	local function low(one) local y = 99 for _, node in one.body.rig.nodes do if node.world and not string.find(node.name, "^[HV][oe][oi][dl]") then y = math.min(y, node.world.Y) end end return y - ICE end
 	local function man(one) return one.root.Position.Y - high + one.doll.spec.hip.Y * one.doll.k end
 	for _, hz in { 10, 30, 60 } do -- трогается и встаёт без передышки
@@ -665,10 +667,14 @@ do
 	local rig = one.body.rig
 	me.attrs.Mount = nil
 	local last, head, all2 = {}, { 0, 0, "" }, { 0, 0, "" }
-	local off, n = nil, 0
+	local off, n, twist = nil, 0, 999
 	while n < 140 do
 		step() n += 1
 		if not Mount.all[me] and not off then off = n end
+		if not off and one.doll.spec then -- куда нарисован седок и куда смотрит его корень: в конце схода это одно и то же, иначе он перевернётся за несколько кадров
+			local _, a = (one.goal.Rotation * CFrame.Angles(0, one.doll.spec.lean.Y * (if one.side < 0 then 1 else -1), 0)):ToObjectSpace(one.root.CFrame.Rotation):ToEulerAnglesYXZ()
+			twist = math.deg(math.abs(a))
+		end
 		if off and n > off + 50 then break end
 		for _, node in rig.nodes do
 			local w = node.world
@@ -687,7 +693,56 @@ do
 	local function say(q) return string.format("%.0f° за кадр, %s, кадр %d от начала схода (прощание с кадра %s)", q[1], q[3], q[2], tostring(off)) end
 	check("сход и прощание: голова без щелчка", head[1] <= 14, say(head))
 	check("сход и прощание: остальные кости без щелчка", all2[1] <= 32, say(all2))
+	check("сошёл лицом туда, куда смотрит корень: не перевернётся рывком", twist <= 20, string.format("%.0f°", twist))
 	clean("  простился и ушёл")
+	HZ = was
+end
+-- 11. Зверь стоял между камерой и игроком: просвечивает, игрок виден, потом возвращается целиком. Обрывы на полупрозрачном: запрет, смерть, своя отмена.
+do
+	local was, eye = HZ, 0
+	HZ = 60
+	local rig
+	local function pale() -- самая прозрачная деталь зверя
+		local k = 0
+		if rig and rig.model.Parent then for _, o in rig.model:GetDescendants() do if o:IsA("BasePart") or o:IsA("ParticleEmitter") or o:IsA("Trail") then k = math.max(k, (o :: any).LocalTransparencyModifier) end end end
+		return k
+	end
+	local function look3()
+		step()
+		if not r.Parent then return end
+		local lens = Mount.lens()
+		cam.CFrame = CF(r.Position + V3(0, 1.5, 0)) * CFrame.Angles(0, eye, 0) * CFrame.Angles(-0.3, 0, 0) * CF(0, 0, if lens then lens.dist else 12.5)
+		Mount.eye(1 / HZ)
+		local one = Mount.all[me]
+		if one then rig = one.body.rig end
+	end
+	local source = Mount.source
+	Mount.source = function() return CF(r.Position - V3(0, high, 0)) * CFrame.Angles(0, eye, 0) * CF(0.5, 0, 7) * CFrame.Angles(0, 0.4, 0) end
+	local function start() born() stick = Vector3.zero rig = nil eye = select(2, r.CFrame:ToEulerAnglesYXZ()) on() end
+	start()
+	local clear, after, hid = nil, 0, nil
+	for n = 1, math.ceil((look.board.long + 4) * HZ) do
+		look3()
+		if Mount.veil.hold > 0 and not hid then hid = n end
+		if rig and not clear and pale() > 0.6 then clear = n end
+		local one = Mount.all[me]
+		if one and one.phase == "ride" and one.t > 0.4 then after = math.max(after, pale()) end
+	end
+	check("зверь перед камерой просвечивает", hid == nil or clear ~= nil and clear - hid <= 12, if hid then string.format("через %.2f с после того, как закрыл", if clear then (clear - hid) / HZ else -1) else "низкий, игрока не закрывает")
+	check("  в седле снова целый", after == 0 and pale() == 0, string.format("%.2f", after))
+	me.attrs.Mount = nil
+	for _ = 1, 5 * HZ do look3() end
+	check("  после схода целый", pale() == 0 and Mount.veil.now == 0, string.format("%.2f", pale()))
+	for _, how in { "запрет", "смерть", "отмена" } do
+		start()
+		local most = 0
+		for _ = 1, 30 do look3() most = math.max(most, pale()) end
+		if how == "запрет" then me.attrs.Mount = nil elseif how == "смерть" then hum.Health = 0 me.attrs.Mount = nil else Mount.quit() end
+		for _ = 1, 4 * HZ do look3() end
+		check("  обрыв на просвечивании: " .. how, (most > 0.2 or not hid) and pale() == 0 and Mount.veil.now == 0, string.format("было %.2f, стало %.2f", most, pale()))
+		clean("    и всё убрано")
+	end
+	Mount.source = source
 	HZ = was
 end
 check("ни одного сломанного числа", worst.bad == 0, worst.bad)
