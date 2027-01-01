@@ -372,7 +372,7 @@ local function flying(one: One, dt: number, base: CFrame): CFrame -- высот�
 				hear(base.Position, "jump", 0.8, 0.5)
 			end
 		end
-	elseif up < 0.35 and vy < 4 then
+	elseif up < (if one.look.glide and vy < -1 then 0.1 else 0.35) and vy < 4 then -- на крыльях спускается тихо: до снега доходит сам, а не проваливается на последней пяди
 		one.air, one.landed = 0, 0
 		one.body.phase = one.look.touch or 0.43
 		Kit.hit(one.body, clamp(-one.vy, 0, 90) * 0.2 * (one.look.soak or 1) * one.body.s) -- soak: сколько удара гасят ноги
