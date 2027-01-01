@@ -207,11 +207,16 @@ function Hoop.finish(o: any, b: any, dt: number)
 	own.rolling = e.goal
 	own.peek = (own.peek or 0) + ((own.peeks or 0) - (own.peek or 0)) * (1 - exp(-dt * 9)) -- чесание оборвалось: голова отворачивается, а не щёлкает
 	local was = e.w
-	e.w = clamp(e.w + clamp(e.goal - e.w, -dt / (if own.perch == 1 then 0.8 else 0.49), dt / (if own.nod then 0.8 else 0.5)), 0, 1) -- прощается: сворачивается спокойнее, шея не щёлкает
+	-- Передумала на полпути: меняет ход плавно, иначе седока дёргало. Прощается: сворачивается спокойнее, шея не щёлкает.
+	local pace = if e.goal > 0 then 1 / (if own.nod then 0.8 else 0.5) else -1 / (if own.perch == 1 then 0.8 else 0.56)
+	local rate: number = if e.w <= 0 or e.w >= 1 then pace else own.rate or pace
+	own.rate = rate + clamp(pace - rate, -28 * dt, 28 * dt)
+	e.w = clamp(e.w + own.rate * dt, 0, 1)
 	if was == 0 and e.w > 0 then
 		e.ph, e.spin = PARK, 0
 	end
 	own.w = e.w
+	own.whole = if e.w < 1 then 0 else (own.whole or 1) + dt -- сколько уже целое колесо
 	local W = ease(e.w)
 	local step = b.info.dir * dt / (OUT * s)
 	if own.left and own.fresh then -- подкатывает: останавливается нужным боком
@@ -269,6 +274,10 @@ function Hoop.finish(o: any, b: any, dt: number)
 		o[n] = euler(own_)
 	end
 	local calm = 1 - W
+	-- Прыжок застал её с повёрнутой головой: шея возвращается, а не щёлкает.
+	local seen: number = own.seen or o.hy
+	own.seen = seen + clamp(o.hy - seen, -7 * dt, 7 * dt)
+	o.hy = own.seen
 	local function side(n: string, a: number): CFrame? -- изгиб вбок вокруг спины этой кости
 		a *= calm
 		return if abs(a) > 1e-3 then CFrame.fromAxisAngle(e.axis[n], a) else nil
@@ -286,7 +295,7 @@ function Hoop.finish(o: any, b: any, dt: number)
 		for n, p in spot do
 			low = min(low, p.Y - (if n == "Spine10" or n == "Head" then 1.2 else 2.4) * s)
 		end
-		at += V3(0, max(0, -low - (b.info.up or 0)), 0) -- в прыжке виток растянут до земли под ней
+		at += V3(0, max(0, -low - (b.info.up or 0)) * ease(min(e.w, 1 - e.w) / 0.14), 0) -- в прыжке виток растянут до земли под ней
 	end
 	-- Лепестки: чашей под седоком или спицами.
 	local flap = o.rip
@@ -397,7 +406,8 @@ function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	local u = i.own.leap or 0.5
 	if i.own.rolling ~= 0 or i.own.fresh then
 		o.wheel = 1
-		o.sq = keys({ { 0, 0.02 }, { 0.12, 0.17 }, { 0.42, -0.06 }, { 0.7, -0.03 }, { 1, 0 } }, u)
+		local sq: number = keys({ { 0, 0.02 }, { 0.12, 0.17 }, { 0.42, -0.06 }, { 0.7, -0.03 }, { 1, 0 } }, u)
+		o.sq = sq * (if sq > 0 then 0.3 + 0.7 * ease((i.own.whole or 1) / 0.45) else 1) -- прыгнула, едва свернувшись: тянется меньше, иначе седока подбрасывает дважды
 		return
 	end
 	local high = min((i.up or 0) / 0.45, 11)
@@ -853,7 +863,7 @@ local function stand(one: any, dt: number): Stance.Spec
 	local mid = (top(0.5) + top(0) + top(-0.5)) / 3
 	one.deck = if one.deck and (b.own.w or 0) > 0.02 then one.deck + (mid - one.deck) * (1 - exp(-dt * 16)) else mid
 	local bounce = 0.09 * go * abs(sin(one.run * TAU)) * (1 - air)
-	local hop = 1.25 * air
+	local hop = (0.7 + 0.55 * ease((b.own.whole or 1) / 0.6)) * air
 	local wob = 0.5 + 0.5 * sin(t * 1.1)
 	local tip = (0.09 * sin(t * 2.7) + 0.05 * sin(t * 4.3 + 1)) * (0.5 + 0.5 * wob) -- ловит равновесие
 	local roll = b.snake.roll
@@ -913,7 +923,7 @@ function Hoop.sit(one: any, hands: any?, dt: number?): Stance.Spec
 	-- Перелёт: виток подбросил, под ним сложилось колесо; обратно спрыгивает в раскрытый капюшон.
 	local fold = one.body.snake.goal > 0
 	local fly = sin(pi * w)
-	s.hip += V3(0, (if fold then 0.9 / one.doll.k ^ 2 else 0.8) * fly * ease(w / 0.15), 0)
+	s.hip += V3(0, (if fold then 0.72 / one.doll.k ^ 2 else 0.8) * fly * ease(w / 0.15), 0)
 	s.lh, s.rh = s.lh:Lerp(V3(1.1, 1.3, -0.2), 0.8 * fly), s.rh:Lerp(V3(1.1, 1.3, -0.2), 0.8 * fly)
 	s.lf += V3(0.15, 0.9, 0) * fly
 	s.rf += V3(0.15, 0.7, 0.3) * fly
