@@ -275,7 +275,7 @@ function P.board(o: Kit.Pose, _: number, i: Kit.Info)
 	o.neck = 0.12 * carry - 0.15 * sag
 	paws(o, 0.35 * heave + 0.25 * carry, 0.9 * hill(t, 0, 0.1, 0.3, LIFT) * sin(t * 17))
 end
-Beast.board = { long = 1.9, root = 0.55, free = 1.55, sat = SAT, weight = 4, pose = function(one: any, t: number): (string?, number)
+Beast.board = { view = 1.4, long = 1.9, root = 0.55, free = 1.55, sat = SAT, weight = 4, pose = function(one: any, t: number): (string?, number)
 	one.body.own.board, one.body.own.side = t, one.side
 	return if t < 1.85 then "board" else nil, if t < 1.85 then LAID else 0.3
 end }
@@ -476,7 +476,7 @@ end
 ---------------------------------------------------------------------------
 local LONG = 4.8
 local SWEEP = { 0.5, 0.88, 1.26 } -- взмахи
-local LEAP, HIT, POP, BACK, HOME = 2.12, 2.56, 2.98, 3.86, 4.24 -- прыгнул, в куче, вынырнул, отскок, встал
+local LEAP, HIT, POP, BACK, HOME = 2.05, 2.56, 2.98, 3.86, 4.24 -- прыгнул, в куче, вынырнул, отскок, встал
 local FAR = -2.3 -- куда улетает тело, мерки модели
 function P.trick(o: Kit.Pose, _: number, i: Kit.Info)
 	local t, way = (i.own.trick or 0) * LONG, -(i.own.view or 1)
@@ -495,7 +495,7 @@ function P.trick(o: Kit.Pose, _: number, i: Kit.Info)
 	o.y += -0.1 * sweep - 0.3 * aim - 0.62 * deep + 0.2 * (deep - dive) * deep - 0.3 * hill(t, HOME - 0.02, HOME + 0.07, HOME + 0.1, HOME + 0.34) - 0.2 * hill(t, BACK - 0.22, BACK - 0.08, BACK - 0.05, BACK + 0.04)
 	o.y += 0.86 * sin(pi * clamp((t - LEAP) / (HIT - LEAP), 0, 1)) + 0.55 * sin(pi * clamp((t - BACK) / (HOME - BACK), 0, 1))
 	o.z = FAR * (clamp((t - LEAP) / (HIT - LEAP), 0, 1) - ease((t - BACK) / (HOME - BACK)))
-	o.pitch += -0.16 * aim - 0.1 * sweep - 0.1 * deep + keys({ { LEAP - 0.04, 0 }, { LEAP + 0.1, 0.34 }, { HIT - 0.12, -0.5 }, { HIT + 0.04, -0.34 }, { POP, 0 } }, t) + 0.14 * hop
+	o.pitch += -0.16 * aim - 0.1 * sweep - 0.1 * deep + keys({ { LEAP - 0.08, 0 }, { LEAP + 0.15, 0.3 }, { HIT - 0.12, -0.5 }, { HIT + 0.04, -0.34 }, { POP, 0 } }, t) + 0.14 * hop
 	o.bend, o.twist = 0.16 * wag + 0.1 * butt, 0.07 * shake * sin(t * 29 - 0.6)
 	o.x += 0.1 * butt - 0.08 * wag
 	o.roll += -0.05 * butt + 0.07 * shake * sin(t * 29)
