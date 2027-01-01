@@ -262,7 +262,7 @@ if what == "foe" then
 				end
 			end end
 		end
-		f.foe = { gap = r3(gap), arm = mod("DiveKit").arm(pal, "LH"), tear = r3(tear), gear = gear, stand = pal.stand, face = cf(base:ToObjectSpace(CFrame.new(face))), over = o.c.over and { r3(o.c.over.Y), r3(o.c.over.Z) }, q = o.c.q, w = o.c.w, a = o.c.a, kind = o.c.kind, pan = cf(base:ToObjectSpace(o.pan)), pal = list(pal), mate = mate and list(mate.d), held = held, rock = { cf(base:ToObjectSpace(CFrame.new(o.rock[1]))), o.rock[2], o.rock[3] }, guard = rig and cf(base:ToObjectSpace(Path3.frame(Guard.d, Guard.x))), hand = rig and rig:has("ArmL3") and cf(base:ToObjectSpace(rig:node("ArmL3"))), base = cf(base), clock = clock }
+		f.foe = { gap = r3(gap), arm = mod("DiveKit").arm(pal, "LH"), tear = r3(tear), gear = gear, stand = pal.stand, face = cf(base:ToObjectSpace(CFrame.new(face))), over = o.c.over and { r3(o.c.over.Y), r3(o.c.over.Z) }, q = o.c.q, w = o.c.w, a = o.c.a, kind = o.c.kind, pan = cf(base:ToObjectSpace(o.pan)), pal = list(pal), mate = mate and list(mate.d), held = held, rock = { cf(base:ToObjectSpace(CFrame.new(o.rock[1]) * o.rock[4])), o.rock[2], o.rock[3] }, guard = rig and cf(base:ToObjectSpace(Path3.frame(Guard.d, Guard.x))), hand = rig and rig:has("ArmL3") and cf(base:ToObjectSpace(rig:node("ArmL3"))), base = cf(base), clock = clock }
 	end
 end
 cut("go")
