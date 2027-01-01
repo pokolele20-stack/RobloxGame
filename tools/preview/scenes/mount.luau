@@ -92,14 +92,17 @@ local VIEW = { open = { V3(-13, 5, -13), V3(-1, 4, 0), 42 }, side = { V3(19, 5, 
 local see, eye, turn, last = nil, nil, nil, nil
 local big = if string.find(arg, "_kraken") then 1.5 elseif string.find(arg, "_mammoth") then 1.6 elseif string.find(arg, "_hare") then 1.6 elseif string.find(arg, "_hoop") then 1.5 else 1
 local rise = if string.find(arg, "_kraken") then 2.2 else 0 -- высоким камера целит выше
+local view0 = nil -- камера игрока до правок Mount.eye
 local function lens(dt)
 	local one = Mount.all[me]
 	if view == "film" then
-		eye = eye or 0
+		-- Как в игре: сама камера стоит, куда игрок её поставил, идёт за поворотом только на ходу; остальное делает Mount.eye.
 		local _, yaw = r.CFrame:ToEulerAnglesYXZ()
-		if not one or one.phase == "down" then yaw = eye end -- на сходе камера в игре не поворачивается вслед за телом
-		eye += math.clamp((yaw - eye + math.pi) % (2 * math.pi) - math.pi, -2.2 * dt, 2.2 * dt)
-		cam.CFrame = CFrame.new(r.Position + V3(0, 1.5, 0) + hum.CameraOffset) * CFrame.Angles(0, eye, 0) * CFrame.Angles(-0.3, 0, 0) * CFrame.new(0, 0, 12.5 + ((if one then one.look.zoom or 17 else 17) + (if string.find(arg, "_phone") then 2.5 else 0.5) - 12.5) * math.min(1, hum.CameraOffset.Y / 3))
+		eye = eye or yaw
+		if one and view0 then local look = (view0 :: CFrame).LookVector eye = math.atan2(-look.X, -look.Z) end
+		if one and one.phase == "ride" and stick.Magnitude > 0 then eye += math.clamp((yaw - eye + math.pi) % (2 * math.pi) - math.pi, -2.2 * dt, 2.2 * dt) end
+		local l = Mount.lens()
+		cam.CFrame = CFrame.new(r.Position + V3(0, 1.5, 0) + hum.CameraOffset) * CFrame.Angles(0, eye, 0) * CFrame.Angles(-0.3, 0, 0) * CFrame.new(0, 0, if l then l.dist else 12.5)
 		cam.FieldOfView = 70
 		return
 	end
@@ -134,7 +137,7 @@ local function step(dt)
 	Mount.update(dt) FxRec.update(dt) mod("YardLand").step(dt) Rig.flush()
 	for _, b in bodies do for m, c0 in b.joints do m.C0 = c0 * m.Transform end end
 	lens(dt)
-	if view == "film" then Mount.eye(dt) end
+	if view == "film" then Mount.eye(dt) view0 = Mount.base() or cam.CFrame end
 end
 -- Замеры: место костей, лап, седла и рук.
 _G.Mark = function(f)
