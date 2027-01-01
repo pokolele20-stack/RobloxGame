@@ -17,7 +17,7 @@ local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
 local Beast: any = {
-	height = 11.3, run = 37, touch = 0.55, alight = 0.43, fidget = true, close = 0.72, bye = true, nose = 5.9, zoom = 19, bounce = 16, start = 0.7, spring = 1.35, loft = 0.16, bow = 0.5,
+	firm = true, height = 11.3, run = 37, touch = 0.55, alight = 0.43, fidget = true, close = 0.72, bye = true, nose = 5.9, zoom = 19, bounce = 16, start = 0.7, spring = 1.35, loft = 0.22, bow = 0.5,
 	seat = V3(0, 7.98, 1.6), reins = true, grip = { V3(0.5, 9.55, -0.75), V3(0.45, 9.3, -0.45) }, wide = 1.75, hang = V3(1.75, -1.65, -0.15),
 	pad = { { -0.3, 8.33, 1, 1 }, { 0, 8.4, 1, 1 }, { 0.3, 8.33, 1, 1 }, { -0.3, 8.23, 1.3, 1 }, { 0, 8.3, 1.3, 1 }, { 0.3, 8.23, 1.3, 1 }, { -0.3, 8.07, 1.6, 0 }, { 0, 8.11, 1.6, 0 }, { 0.3, 8.07, 1.6, 0 }, { -0.3, 8.02, 1.9, 0 }, { 0, 8.06, 1.9, 0 }, { 0.3, 8.02, 1.9, 0 }, { -0.3, 7.92, 2.2, 0 }, { 0, 7.94, 2.2, 0 }, { 0.3, 7.92, 2.2, 0 } },
 	push = 1.6, track = "hoof",
@@ -114,7 +114,7 @@ function P.trot(o: Kit.Pose, p: number, i: Kit.Info)
 end
 function P.gallop(o: Kit.Pose, p: number, i: Kit.Info)
 	local on = 0.8 + 0.2 * clamp((i.speed - 20) / 20, 0, 1)
-	o.y = -0.6 + on * (0.28 * wave(p, 0.93) + 0.34 * wave(p, 0.9, 2))
+	o.y = -0.6 + on * (0.26 * wave(p, 0.93) + 0.27 * wave(p, 0.9, 2))
 	o.z = -0.16 * wave(p, 0.35)
 	o.pitch = on * 0.13 * wave(p, 0.27)
 	o.arch = on * 0.2 * wave(p, 0.9)
@@ -285,8 +285,8 @@ end
 -- Весна: поляна, по такту танца цветы и папоротник { вещь, где X и Z в studs, рост }. Размеры вещей из tools/sculpt/kit_bloom.py.
 local SIZE = { star = V3(1.85, 2.57, 1.47), low = V3(1.12, 1.43, 1.25), fern = V3(2.69, 0.88, 3.42) }
 local GREEN: { { any } } = {
-	{ "star", -2.1, -2.3, 0.85 }, { "fern", 3.3, 1.9, 1 }, { "low", 2.3, -2.5, 1.15 }, { "fern", -3.4, 0.9, 0.9 }, { "star", -2.9, 2.9, 1.05 }, { "low", 3.6, -0.7, 1 },
-	{ "star", 2.8, 3.5, 0.9 }, { "low", -3.7, -1, 1.1 }, { "fern", -0.9, -4.1, 0.95 }, { "star", 3.4, -2.9, 1 }, { "low", -1.9, 4.2, 1 }, { "fern", 1.5, 4.4, 0.8 },
+	{ "star", -2.1, -2.3, 0.85 }, { "fern", 3.3, 1.9, 1 }, { "low", 2.3, -2.5, 1.15 }, { "fern", -3.4, 0.9, 0.9 }, { "star", -2.9, 2.9, 1.05 }, { "low", 3.7, 0.3, 1 },
+	{ "star", 2.8, 3.5, 0.9 }, { "low", -3.9, -0.1, 1.1 }, { "fern", -0.9, -4.1, 0.95 }, { "star", 3.4, -2.9, 1 }, { "low", -1.9, 4.2, 1 }, { "fern", 1.9, 5.7, 0.8 },
 }
 local BUD = Color3.fromHex("C4FF57")
 local PETAL: Make.Burst = { color = Color3.fromHex("B8A0FF"), color2 = Color3.fromHex("7A5AF0"), size = 0.5, life = 0.9, speed = 9, spread = 60, gravity = 14 }

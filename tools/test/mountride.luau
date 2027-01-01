@@ -292,9 +292,11 @@ do
 	born() sit()
 	wall(V3(400, 30, 4), CF(0, 15, -40)) -- шире, чем успеет обежать
 	local deep, back, was, s = -9, 0, 0, nil
+	local x0 = r.Position.X -- зверь мог лечь сбоку от игрока: едет оттуда
 	stick = V3(0, 0, -1)
 	run(4, function(one) s = one.body.s deep = math.max(deep, look.nose * s - (38 - (AT.Z - one.root.Position.Z))) end)
 	check("морда в стену не входит", deep < 0.7, string.format("%.2f", deep))
+	check("  и вдоль неё не едет: игрок жмёт прямо", math.abs(r.Position.X - x0) < 3, string.format("%.1f", r.Position.X - x0))
 	-- крутой поворот вдоль стены и обратно
 	local jump, last = 0, r.Position
 	for _, way in { V3(1, 0, 0), V3(-1, 0, 0), V3(0.7, 0, -0.7), V3(-0.7, 0, -0.7), V3(0, 0, 1), V3(0, 0, -1) } do
@@ -303,6 +305,15 @@ do
 	end
 	check("крутой поворот у стены: корень не в стене и без скачка", back < 1.2 and jump < look.run * 1.25 / HZ + 0.15, string.format("%.2f, шаг %.2f", back, jump))
 	me.attrs.Mount = nil clean("  слез у стены")
+	-- Столб точно на пути и чуть сбоку: игрок жмёт только вперёд, зверь обходит его сам (выезд трицератопса из двора, 01.01.2027).
+	for _, off in { 0, 1.5, -2.5 } do
+		walls:ClearAllChildren() wall(V3(2, 30, 2), CF(off, 15, -45))
+		born() sit() stick = V3(0, 0, -1)
+		local took = nil
+		run(6, function() if not took and AT.Z - r.Position.Z > 60 + look.nose then took = true end end)
+		check(string.format("столб на %.1f обходит сам", off), took, string.format("проехал %.1f", AT.Z - r.Position.Z))
+		me.attrs.Mount = nil run(6)
+	end
 	walls:ClearAllChildren()
 	-- дом с углом: проход шире корня, уже зверя
 	born() sit() wall(V3(20, 20, 20), CF(-14, 10, -30)) wall(V3(20, 20, 20), CF(14, 10, -30))
@@ -740,11 +751,17 @@ do
 	check("  после схода целый", pale() == 0 and Mount.veil.now == 0, string.format("%.2f", pale()))
 	for _, how in { "запрет", "смерть", "отмена" } do
 		start()
-		local most = 0
-		for _ = 1, math.max(30, (hid or 0) + 15) do look3() most = math.max(most, pale()) end -- зверь теперь подходит боком и закрывает позже
+		-- Обрывается там, где зверь просветлел в этом заходе: сторону и миг он каждый раз выбирает сам, а может и не закрыть.
+		local most, held, when = 0, nil, 0
+		for n = 1, math.ceil((look.board.long + 4) * HZ) do
+			look3()
+			most, when = math.max(most, pale()), n
+			if Mount.veil.hold > 0 and not held then held = n end
+			if most > 0.2 or held and n > held + 12 then break end
+		end
 		if how == "запрет" then me.attrs.Mount = nil elseif how == "смерть" then hum.Health = 0 me.attrs.Mount = nil else Mount.quit() end
 		for _ = 1, 4 * HZ do look3() end
-		check("  обрыв на просвечивании: " .. how, (most > 0.2 or not hid) and pale() == 0 and Mount.veil.now == 0, string.format("было %.2f, стало %.2f", most, pale()))
+		check("  обрыв на просвечивании: " .. how, (most > 0.2 or not held) and pale() == 0 and Mount.veil.now == 0, string.format("было %.2f, стало %.2f, закрыл на кадре %s (в первом заходе %s), обрыв на %d", most, pale(), tostring(held), tostring(hid), when))
 		clean("    и всё убрано")
 	end
 	Mount.source = source

@@ -24,7 +24,7 @@ local function tail(o: Kit.Pose, root: number, tip: number, fan: number, sway: n
 end
 
 local Wolf: any = {
-	height = 13, touch = 0.54, run = 40, fidget = true, close = 0.82, bye = true, nose = 4.6, zoom = 21, bounce = 17, loft = 0.15, start = 0.72,
+	firm = true, height = 13, touch = 0.54, run = 40, fidget = true, close = 0.82, bye = true, nose = 4.6, zoom = 21, bounce = 17, loft = 0.18, start = 0.72,
 	seat = V3(0, 5.74, 1.05), grip = { V3(0.55, 6.62, -1.02), V3(0.42, 6.53, -0.62) }, reins = true, wide = 2.8, hang = V3(2.4, -1.35, -0.1),
 	pad = { { 0, 6.81, -0.88, 1 }, { -0.3, 6.53, -0.58, 1 }, { 0, 6.65, -0.58, 1 }, { 0.3, 6.53, -0.58, 1 }, { -0.3, 6.39, -0.28, 1 }, { 0, 6.47, -0.28, 1 }, { 0.3, 6.39, -0.28, 1 }, { -0.3, 6.22, 0.02, 1 }, { 0, 6.22, 0.02, 1 }, { 0.3, 6.22, 0.02, 1 }, { -0.3, 6.01, 0.32, 1 }, { 0, 5.97, 0.32, 1 }, { 0.3, 6.01, 0.32, 1 }, { -0.3, 5.76, 0.62, 0.7 }, { 0, 5.71, 0.62, 0.7 }, { 0.3, 5.76, 0.62, 0.7 }, { -0.3, 5.72, 0.92, 0.29 }, { 0, 5.8, 0.92, 0.33 }, { 0.3, 5.72, 0.92, 0.27 }, { -0.3, 5.68, 1.22, 0.15 }, { 0, 5.75, 1.22, 0.18 }, { 0.3, 5.68, 1.22, 0.14 }, { 0, 5.71, 1.52, 0.06 }, { 0, 5.72, 1.82, 0.03 } },
 	thigh = { { "LegB", 0.73, 5.41, 1.89, 0.36 }, { "LegB", 1.02, 5.33, 2.09, 0.66 }, { "LegB", 0.82, 5.17, 1.6, 0.43 }, { "LegB", 1.22, 2.84, 1.22, 0.65, true }, { "LegB", 1.26, 2.64, 1.34, 0.63, true } },
@@ -124,12 +124,12 @@ end
 -- Галоп: собрался комом над землёй, задние вынесены вперёд; толчок, вытянулся стрелой, передние тянут.
 function P.gallop(o: Kit.Pose, p: number, i: Kit.Info)
 	local on = 0.8 + 0.2 * math.clamp((i.speed - 20) / 20, 0, 1)
-	o.y = -0.42 + on * (0.12 * wave(p, 0.93) + 0.26 * wave(p, 0.92, 2))
+	o.y = -0.5 + on * (0.12 * wave(p, 0.93) + 0.225 * wave(p, 0.92, 2))
 	o.z = -0.12 * wave(p, 0.35)
 	o.pitch = on * 0.13 * wave(p, 0.3)
 	o.arch = on * 0.46 * wave(p, 0.91)
 	o.roll = 0.03 * wave(p, 0.05)
-	o.BL, o.BR, o.FL, o.FR = V3(0, 0, 1.33), V3(0, 0, 1.33), V3(0, 0, 2.18), V3(0, 0, 2.18)
+	o.BL, o.BR, o.FL, o.FR = V3(0, 0, 1.75), V3(0, 0, 1.75), V3(0, 0, 2.18), V3(0, 0, 2.18)
 	o.neck = -0.4 + 0.13 * wave(p, 0.86)
 	o.nose, o.jaw = -0.06, 0.26 + 0.08 * wave(p, 0.1)
 	ears(o, 0.75, 0.12)
@@ -219,7 +219,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	o.arch = o.arch * calm + 0.1 * sit + 0.1 * draw - 0.13 * first - 0.2 * second + 0.045 * roll(0)
 	o.y = o.y * calm - 1.68 * sit - 0.12 * draw + 0.06 * first + 0.2 * second + 0.045 * roll(0)
 	o.z = 0.2 * sit
-	o.pitch = o.pitch * calm + 0.7 * sit - 0.07 * draw + 0.02 * first + 0.07 * second
+	o.pitch = o.pitch * calm + 0.66 * sit - 0.07 * draw + 0.02 * first + 0.07 * second
 	o.BL, o.BR = V3(0.5, 0, -1.5) * tuck, V3(0.5, 0, -1.35) * tuck
 	local lift = hill(t, 3.3, 3.55, 3.85, 4.15) -- передняя лапа поджата на верхней ноте
 	o.FL, o.FR = V3(0.05, 0, 0.3) * sit, V3(0.05, 0, 0.12) * sit + V3(0, 0.75, -0.35) * lift
