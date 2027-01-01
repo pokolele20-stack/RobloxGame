@@ -119,7 +119,7 @@ local function pet(player: Player, id: number, role: string, n: number, x: numbe
 	Push("Yard.Petted"):FireAll({ by = player.UserId, owner = id, role = role, n = n, s = who, x = x, z = z, yaw = yaw % (2 * math.pi) })
 end
 -- Хозяин зовёт своего зверя. Ответ: побежал ли.
-local function beckon(player: Player, uid: string): boolean
+local function beckon(player: Player, uid: string, eyes: number?): boolean -- eyes: куда смотрит камера, в углах двора. Влияет только на то, где зверь сядет
 	local at = Yard.place(player)
 	local data = P.get(player)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -132,7 +132,7 @@ local function beckon(player: Player, uid: string): boolean
 		return false -- далеко от своего двора
 	end
 	local look = if root then here:VectorToObjectSpace(root.CFrame.LookVector) else Vector3.new(0, 0, 1)
-	return Paths.beckon(player, Rules.name(uid), me.X, me.Z, math.atan2(look.X, look.Z))
+	return Paths.beckon(player, Rules.name(uid), me.X, me.Z, eyes or math.atan2(look.X, look.Z))
 end
 -- Гость пошёл дальше посреди сцены: зверь встаёт, и двор живёт снова.
 local function leave(player: Player)
@@ -168,8 +168,8 @@ function Yard.Init()
 	local num = T.number(-200, 200)
 	Net.Listen("Yard.Pet", { rate = { burst = 3, perSecond = 1 }, args = { T.integer(0, 2 ^ 53), T.string(12), T.integer(0, 9), num, num, num, T.number(-1e12, 1e12) }, handler = pet })
 	Net.Listen("Yard.Leave", { rate = { burst = 3, perSecond = 1 }, args = {}, handler = leave })
-	Net.Handle("Yard.Beckon", { rate = { burst = 4, perSecond = 1 }, args = { T.string(40) }, handler = function(player: Player, uid: string)
-		return Net.ok(beckon(player, uid))
+	Net.Handle("Yard.Beckon", { rate = { burst = 4, perSecond = 1 }, args = { T.string(40), T.optional(T.number(-4, 4)) }, handler = function(player: Player, uid: string, eyes: number?)
+		return Net.ok(beckon(player, uid, eyes))
 	end })
 	Push("Yard.Petted")
 	Push("Yard.Left")

@@ -1417,7 +1417,9 @@ function Yard.beckon(uid: string): boolean
 	if not Yard.spot(uid) then
 		return false
 	end
-	local got = Net.Request("Yard.Beckon", uid)
+	local y = yards[Env.player]
+	local look = y.base:VectorToObjectSpace(Env.camera().CFrame.LookVector) -- зверь садится перед камерой: после сцены игрок может стоять к ней спиной
+	local got = Net.Request("Yard.Beckon", uid, math.atan2(look.X, look.Z))
 	return got.ok == true and got.data == true
 end
 function Yard.tick(dt: number)
