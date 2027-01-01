@@ -90,9 +90,6 @@ local function angle(v: Vector3): number
 	return atan2(v.Z, v.Y)
 end
 
--- Кто сейчас под седлом: им передаётся дрожь земли.
-local herd: { [Body]: boolean } = setmetatable({}, { __mode = "k" }) :: any
-
 -- Зверь стоял во дворе: его поза за MELT секунд перетекает в позу под седлом, иначе в первый кадр он щёлкает.
 local MELT = 0.34
 function Kit.morph(b: any, from: any, time: number?)
