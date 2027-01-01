@@ -14,6 +14,7 @@ local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 local mix, put, both = Wings.mix, Wings.put, Wings.both
 local TAU = pi * 2
 
+local AIR = 0.22 -- доля круга, что стоит одна лапа: остальное время обе в воздухе
 local PLUME, FAN = { 2.4, 0.35, 0.3 }, { 3.1, 0.32, 0.3 }
 local Bird: any = {
 	height = 10.4, run = 40, nose = 3, zoom = 17, bounce = 18, start = 0.59, turn = 0.95, spring = 1.28, room = 6, bye = true, fidget = true, print = 0.9, track = "claw", settle = 0.2, tread = 0.2, toe = 0.7, touch = 0.05,
@@ -23,12 +24,13 @@ local Bird: any = {
 	legs = { LegL = { tip = 1.25, heel = 0.18 }, LegR = { tip = 1.25, heel = 0.18 } },
 	gaits = {
 		{ name = "strut", gait = { from = 0, rate = function(v) return 0.6 + 0.075 * v end, duty = 0.6, high = { B = 0.8 }, curl = { B = 1.0 }, off = { LegL = 0, LegR = 0.5 }, hit = 0.4 } },
-		{ name = "race", gait = { from = 11, rate = function(v) return 1.35 + 0.029 * v end, duty = 0.24, high = { B = 0.62 }, curl = { B = 1.1 }, off = { LegL = 0, LegR = 0.5 }, hit = 0.7 } },
+		{ name = "race", gait = { from = 11, rate = function(v) return 1.35 + 0.029 * v end, duty = AIR, high = { B = 0.62 }, curl = { B = 1.1 }, off = { LegL = 0, LegR = 0.5 }, hit = 0.7 } },
 	},
-	-- Как бежит длинноногая птица: лапа касается под телом, стоит, пока тело проезжает, и толкает пальцами; щиколотка идёт вперёд первой, плюсна с пальцами волочится за ней, потом выстреливает вперёд.
+	-- Как бежит длинноногая птица: лапа тянется вперёд и касается далеко перед тазом, колено принимает вес, тело проезжает над ней, пальцы выталкивают;
+	-- пока одна стоит, другая подтянула пятку и проходит под телом, вперёд её выносит уже полёт.
 	stride = {
-		strut = { B = { roll0 = 0.1, flat = 0.3, from = 0.45, sl = 0.1, ext = 0.97, swing = { { -0.1, V3(0.6, -1.5, 0.75) }, { 0, V3(0.8, -1.4, 0.75) }, { 0.22, V3(1.15, -1.05, 0.55) }, { 0.48, V3(1.1, -0.85, 0) }, { 0.7, V3(0.45, -0.95, -0.45) }, { 0.86, V3(-0.05, -1.25, -0.6) }, { 1, V3(0.1, -1.5, -0.45) }, { 1.1, V3(0.1, -1.6, -0.2) } } } },
-		race = { B = { roll0 = 0.1, flat = 0.3, from = 0.45, sl = 0.1, ext = 0.975, swing = { { -0.1, V3(0.8, -1.35, 0.95) }, { 0, V3(1.0, -1.25, 1.05) }, { 0.18, V3(1.4, -1.0, 0.8) }, { 0.42, V3(1.4, -0.85, 0.1) }, { 0.62, V3(0.85, -0.9, -0.42) }, { 0.8, V3(0.15, -1.1, -0.72) }, { 0.92, V3(-0.05, -1.35, -0.68) }, { 1, V3(0.1, -1.5, -0.5) }, { 1.1, V3(0.1, -1.55, -0.2) } } } },
+		strut = { B = { roll0 = -0.12, flat = 0.25, from = 0.5, sl = 0.1, ext = 0.965, swing = { { -0.1, V3(0.7, -1.3, 1.1) }, { 0, V3(0.9, -1.2, 1.0) }, { 0.2, V3(1.25, -1.0, 0.62) }, { 0.42, V3(1.2, -0.88, 0.05) }, { 0.62, V3(0.75, -0.9, -0.5) }, { 0.82, V3(0.1, -1.08, -0.95) }, { 1, V3(-0.12, -1.3, -0.98) }, { 1.1, V3(-0.12, -1.35, -0.9) } } } },
+		race = { B = { roll0 = -0.12, flat = 0.25, from = 0.45, sl = 0.1, ext = 0.975, swing = { { -0.1, V3(0.9, -1.25, 1.25) }, { 0, V3(1.1, -1.12, 1.25) }, { 0.16, V3(1.45, -0.95, 1.0) }, { 0.34, V3(1.5, -0.84, 0.45) }, { 0.5, V3(1.3, -0.78, -0.05) }, { 0.66, V3(0.8, -0.84, -0.55) }, { 0.82, V3(0.15, -1.0, -0.98) }, { 0.94, V3(-0.12, -1.16, -1.12) }, { 1, V3(-0.12, -1.22, -1.05) }, { 1.1, V3(-0.12, -1.3, -0.9) } } } },
 	},
 	soft = { Crest = FAN, CrestL = FAN, CrestR = FAN, Tail = { 2.6, 0.4, 0.25 }, TailAL = PLUME, TailAR = PLUME, TailAL2 = { 1.9, 0.35, 0.4 }, TailAR2 = { 1.9, 0.35, 0.4 } },
 	poses = {},
@@ -101,7 +103,7 @@ function P.idle(o: Kit.Pose, _: number, i: Kit.Info)
 end
 -- Шаг на параде: колено вверх, носок вниз, лапа щёлкает о снег. Голова стоит в воздухе и догоняет рывком.
 function P.strut(o: Kit.Pose, p: number, i: Kit.Info)
-	o.y = 0.05 + 0.09 * wave(p, 0.46, 2)
+	o.y = -0.14 + 0.09 * wave(p, 0.46, 2)
 	o.pitch, o.roll = -0.24 + 0.03 * wave(p, 0.1, 2), 0.04 * wave(p, 0.3)
 	o.x, o.yaw = -0.14 * wave(p, 0.3), 0.07 * wave(p, 0.05)
 	local nod = wave(p, 0.2, 2) + 0.3 * wave(p, 0.16, 4)
@@ -117,12 +119,13 @@ end
 -- Бег: шея вперёд, локти врозь, ленты хвоста стелются, ноги меряют снег саженями.
 function P.race(o: Kit.Pose, p: number, i: Kit.Info)
 	local on = clamp((i.speed - 10) / 20, 0, 1)
-	o.y = 0.08 + 0.13 * wave(p, 0.44, 2)
+	local hop = Wings.bound(p, AIR, 0.2, 0.2) * (0.35 + 0.65 * on)
+	o.y, o.fall = -0.12 - 0.08 * min(1, math.abs(i.turn) / 2) + hop, max(0, hop)
 	o.pitch, o.roll = -0.3 - 0.12 * on + 0.035 * wave(p, 0.1, 2), 0.045 * wave(p, 0.24)
 	o.x, o.yaw = -0.1 * wave(p, 0.24), 0.06 * wave(p, 0.02)
 	o.neck, o.nose = -0.12 - 0.14 * on - 0.06 * wave(p, 0.28, 2), 0.24 + 0.1 * on + 0.06 * wave(p, 0.4, 2)
 	o.look, o.tilt = -0.05 * wave(p, 0.04), -0.05 * wave(p, 0.26)
-	o.L, o.R = V3(-0.08, 0, 0.1), V3(-0.08, 0, 0.1)
+	o.L, o.R = V3(-0.08, 0, 0), V3(-0.08, 0, 0)
 	o.jaw = 0.05 + 0.04 * wave(p, 0.5, 2)
 	local dash = clamp(i.accel / 36, 0, 1)
 	fan(o, 0.3 + 0.25 * on + 0.1 * wave(p, 0.6, 2), 0.3 - 0.1 * wave(p, 0.6, 2))
@@ -342,6 +345,10 @@ function Bird.slide(one: any, t: number, tools: any): (Stance.Spec, any)
 	local squat = hill(t, FEET, FEET + 0.09, FEET + 0.1, FEET + 0.26)
 	local away = ease((t - FEET - 0.03) / 0.22)
 	hip = hip:Lerp(V3(X, st, z0), away) + V3(0, -0.3 * squat * k, 0)
+	if not one.doll.d.knees and x > 0.2 then -- прямые ноги не пружинят: последнюю пядь гасит сам
+		local low = st - 0.02 - hip.Y
+		hip += V3(0, (low + math.sqrt(low * low + 0.5)) / 2, 0)
+	end
 	local yaw: number = pi / 2 * ease((t - PUSH - 0.05) / 0.3)
 	local air = hill(t, PUSH, PUSH + 0.12, FEET - 0.16, FEET)
 	local knee = hill(t, FEET + 0.1, FEET + 0.19, FEET + 0.2, FEET + 0.27) -- топнул вместе с ней
