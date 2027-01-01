@@ -404,15 +404,15 @@ Hydra.board = { long = 1.68, root = 0.42, free = 1.26, sat = SAT, weight = 5, po
 	local side, clock = one.side, one.body.t
 	local n, f = letter(side), letter(-side)
 	local w = invite(side, clock)
-	local up = ease((t - LIFT) / 0.48)
-	local brace = hill(t, 0.06, 0.28, 0.31, LIFT) -- подставил лоб под ногу, просел под весом и тут же понёс вверх
-	local dip, toss = hill(t, 0.26, LIFT, LIFT + 0.02, LIFT + 0.2), hill(t, LET - 0.16, LET + 0.03, LET + 0.07, LET + 0.42)
+	local up = ease((t - 0.37) / 0.52) -- понёс вверх, пока вторая нога ещё встаёт: седок ни на миг не замирает
+	local brace = hill(t, 0.06, 0.26, 0.28, 0.4) -- подставил лоб под ногу, просел под весом и тут же понёс вверх
+	local dip, toss = hill(t, 0.27, 0.41, 0.43, 0.62), hill(t, LET - 0.16, LET + 0.03, LET + 0.07, LET + 0.42)
 	local back = ease((t - LET - 0.1) / 0.46)
 	local give = hill(t, SAT - 0.02, SAT + 0.11, SAT + 0.14, SAT + 0.4)
 	w.y = LOW + 0.95 * up - 0.1 * dip - 0.12 * give
 	w.roll = -side * (0.05 + 0.04 * dip + 0.07 * hill(t, LIFT, LIFT + 0.2, LET - 0.06, LET + 0.2)) -- груз на длинной шее тянет тело набок
 	w.pitch = -0.02 + 0.03 * up
-	local at = DOWN:Lerp(UP, up) + V3(-1.5, 0, -0.7) * sin(pi * up) + V3(0, 0.45 * brace - 0.36 * dip + 1.5 * toss, 0)
+	local at = DOWN:Lerp(UP, up) + V3(-1.5, 0, -0.7) * sin(pi * up) + V3(0, 0.45 * brace - 0.7 * dip + 1.5 * toss, 0)
 	at = at:Lerp(V3(-5.2, 9.9, -1.6), back)
 	w["h" .. n] = to(at, w.y)
 	w["t" .. n] = V3(-0.12 + 0.1 * up - 0.2 * toss * (1 - back), FACE - NOSE + 0.82 * up + 0.45 * back, 0.1 * back)
@@ -458,7 +458,7 @@ function Hydra.climb(one: any, t: number): (Stance.Spec, any)
 	else
 		local left = one.flyT or LET
 		local v: Vector3 = one.flyV or ZERO
-		v = V3(clamp(v.X, 6, 12), clamp(v.Y, 13, 21), clamp(v.Z, -2, 9))
+		v = V3(clamp(v.X, 6, 12), clamp(v.Y + 2.5, 13, 23), clamp(v.Z, -2, 9))
 		hip = herm(one.fly or hip, v, H, V3(5, -15, 1), SAT - left, clamp((t - left) / (SAT - left), 0, 1))
 	end
 	local s = Stance.of({})
@@ -474,7 +474,7 @@ function Hydra.climb(one: any, t: number): (Stance.Spec, any)
 	local gone, done = ease((t - LET + 0.01) / 0.1), ease((t - SAT + 0.16) / 0.16)
 	local r0: Vector3, l0: Vector3 = ride.rf * k, V3(-ride.lf.X, ride.lf.Y, ride.lf.Z) * k
 	local function part(x: number, goal: Vector3): Vector3 -- ноги врозь, через рога
-		local wide = ease((t - LET) / 0.14)
+		local wide = ease((t - LET + 0.06) / 0.14)
 		local p = V3((0.45 + 1.15 * wide) * x, -2.5 + 1.25 * wide, 0.5 - 0.75 * wide)
 		return (pel + spin * (p * stand / 3)):Lerp(goal, done)
 	end

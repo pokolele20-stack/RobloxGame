@@ -532,6 +532,14 @@ function Whale.depart(q: any, dt: number, tools: any): (CFrame, string?, number,
 	local o: any = {}
 	swim(o, ((t - SKY) * 1.5 + 0.5) % 1, go, go)
 	o.y = LOW * (1 - go) + (LOW + 0.9) * go - 0.25 * nod
+	-- Ближние крыло и плавник не возвращает, пока игрок отходит: он может уйти сразу и вдоль бока.
+	local near1, keep = put(side, 1, b.t), 1 - ease((t - 0.55) / 0.5)
+	for _, n in { "FinA", "FinB" } do
+		for _, j in { "1", "2" } do
+			local name = n .. (if side < 0 then "L" else "R") .. j
+			o[name] = ((o[name] or ZERO) :: Vector3):Lerp(near1[name], keep)
+		end
+	end
 	o.look = -side * 0.7 * (1 - go)
 	o.nose = -0.3 * nod + 0.14 * hill(t, 0.85, 1.0, 1.1, 1.3)
 	o.pitch = (o.pitch or 0) * go - 0.05 * nod
