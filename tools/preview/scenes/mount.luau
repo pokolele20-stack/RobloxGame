@@ -140,6 +140,10 @@ local function step(dt)
 end
 -- Замеры: место костей, лап, седла и рук.
 _G.Mark = function(f)
+	local top = real:FindFirstChild("Head")
+	f.who = if top then { top.Position.X, top.Position.Y, top.Position.Z } else nil -- камеру меряет camnum.py
+	local glass = Mount.lens()
+	f.dist = if glass then glass.dist else 12.5
 	local one = Mount.all[me]
 	if not one or not one.body.base then return end
 	local b = one.body
