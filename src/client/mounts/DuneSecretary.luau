@@ -73,7 +73,7 @@ local function peek(t: number, step: number, seed: number): number
 	local function at(i: number): number
 		return sin(i * 12.9 + seed) * 0.9
 	end
-	return at(n - 1) + (at(n) - at(n - 1)) * ease((t - n * step) / 0.12)
+	return at(n - 1) + (at(n) - at(n - 1)) * ease((t - n * step) / 0.15)
 end
 -- Лапа в осях земли: v это сдвиг щиколотки от места, где она стоит в покое, curl: плюсна свисает, пальцы отстают. x наружу.
 local FOOT = V3(0, -3.7, -0.3)
@@ -279,7 +279,7 @@ function P.vault(o: Kit.Pose, p: number, i: Kit.Info)
 	local side = own.side or -1
 	local low: number, kick: number, snap: number = own.low or 0, own.kick or 0, own.snap or 0
 	P.idle(o, p, i)
-	local calm = 1 - max(low, kick, snap)
+	local calm = 1 - (own.quiet or 0)
 	o.x, o.look, o.tilt, o.roll = o.x * calm, o.look * calm, o.tilt * calm, o.roll * calm - side * 0.05 * kick
 	o.y += -0.45 * low + 0.16 * kick - 0.12 * snap
 	o.pitch += 0.05 * low - 0.05 * kick
@@ -297,8 +297,9 @@ Bird.leave = { long = 1.19, off = PUSH + 0.04, feet = FEET, pose = function(one:
 	local own = one.body.own
 	own.side = one.side
 	own.low = hill(t, 0, 0.13, 0.15, PUSH + 0.1)
+	own.quiet = ease(t / 0.24) -- смотрит на гостя до конца, а не дёргает головой вслед своим мыслям
 	own.kick = hill(t, PUSH - 0.04, PUSH + 0.1, PUSH + 0.14, FEET - 0.1)
-	own.watch = ease((t - 0.3) / 0.2)
+	own.watch = ease((t - 0.26) / 0.28)
 	own.knee = hill(t, FEET + 0.07, FEET + 0.19, FEET + 0.2, FEET + 0.27) -- раньше нельзя: если игрок сразу ушёл, лапа обрывалась бы на взмахе
 	own.held = t > FEET + 0.07 and t < FEET + 0.27
 	own.snap = hill(t, FEET + 0.22, FEET + 0.27, FEET + 0.34, FEET + 0.5)

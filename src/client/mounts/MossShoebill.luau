@@ -19,7 +19,7 @@ local TAU = pi * 2
 local LEAF = { 1.5, 0.3, 0.4 }
 local Shoebill: any = {
 	height = 9.7, run = 34, nose = 4.5, zoom = 16, bounce = 16, start = 0.61, turn = 0.95, spring = 1.05, room = 7, bye = true, fidget = true, print = 1, settle = 0.24, tread = 0.24, toe = 0.6, touch = 0.05,
-	glide = { fall = 13, flap = 38, over = 11 },
+	glide = { fall = 13, flap = 46, over = 11 },
 	hinge = V3(0, 4.0, 0.6), rake = 0.5, seat = V3(0, 5.1, 1.35), grip = { V3(0.62, 6.25, 0.3), V3(0.62, 6.2, 0.35) }, reins = true, upright = true, strut = 0.3, fold = 0.55, wide = 2.1, hang = V3(1.2, -1.0, -0.8), bow = 0.5, close = 0.8,
 	pad = { { -0.3, 5.74, 0.70, 1.00 }, { 0, 5.66, 0.70, 1.00 }, { 0.3, 5.74, 0.70, 1.00 }, { -0.3, 5.45, 0.95, 1.00 }, { 0, 5.35, 0.95, 1.00 }, { 0.3, 5.45, 0.95, 1.00 }, { -0.3, 4.86, 1.20, 1.00 }, { 0, 5.05, 1.20, 1.00 }, { 0.3, 4.86, 1.20, 1.00 }, { -0.3, 4.52, 1.45, 0.00 }, { 0, 4.57, 1.45, 0.00 }, { 0.3, 4.52, 1.45, 0.00 }, { -0.3, 4.37, 1.70, 0.00 }, { 0, 4.37, 1.70, 0.00 }, { 0.3, 4.37, 1.70, 0.00 }, { -0.3, 3.81, 1.95, 0.00 }, { 0, 4.05, 1.95, 0.00 }, { 0.3, 3.81, 1.95, 0.00 } },
 	push = 1.3,
@@ -61,7 +61,7 @@ local function stare(t: number, step: number, seed: number): number
 	local function at(i: number): number
 		return sin(i * 12.9 + seed) * 0.9
 	end
-	return at(n - 1) + (at(n) - at(n - 1)) * ease((t - n * step) / 0.16)
+	return at(n - 1) + (at(n) - at(n - 1)) * ease((t - n * step) / 0.2)
 end
 local FOOT = V3(0, -3.7, -0.1)
 local function paw(o: Kit.Pose, key: string, pitch: number, v: Vector3, curl: number)
@@ -290,7 +290,8 @@ function P.tray(o: Kit.Pose, p: number, i: Kit.Info)
 	o.y += (0.1 - 0.85 * down) * k
 	o.pitch += (0.3 - 0.85 * down) * k
 	o.yaw = -0.45 * side * k
-	o.look = o.look * (1 - k) - side * 1.25 * k
+	local see = (own.watch or 0) * (1 - free) -- голова поворачивается дольше, чем садится тело
+	o.look = o.look * (1 - see) - side * 1.25 * see
 	o.neck = o.neck * (1 - k) + (0.25 - 0.75 * down) * k
 	o.nose = o.nose * (1 - k) + (0.42 + 0.25 * down - 0.75 * (own.tip or 0)) * k
 	o.tilt, o.jaw = o.tilt * (1 - k), 0.02
@@ -302,9 +303,10 @@ Shoebill.leave = { long = 1.2, off = 0.36, feet = FEET, pose = function(one: any
 	local own = one.body.own
 	own.side = one.side
 	own.ease = ease(t / 0.26)
+	own.watch = ease(t / 0.42)
 	own.down = ease((t - 0.34) / (OFFT - 0.34))
 	own.tip = ease((t - OFFT + 0.12) / 0.16)
-	own.free = ease((t - FEET - 0.06) / 0.24)
+	own.free = ease((t - FEET - 0.04) / 0.3)
 	return "tray", 0.12
 end }
 local SPOT = 6.2

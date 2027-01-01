@@ -206,7 +206,7 @@ function Hoop.finish(o: any, b: any, dt: number)
 	end
 	own.rolling = e.goal
 	local was = e.w
-	e.w = clamp(e.w + clamp(e.goal - e.w, -dt / 0.46, dt / 0.42), 0, 1)
+	e.w = clamp(e.w + clamp(e.goal - e.w, -dt / 0.46, dt / (if own.nod then 0.55 else 0.42)), 0, 1) -- прощается: сворачивается спокойнее, шея не щёлкает
 	if was == 0 and e.w > 0 then
 		e.ph = PARK
 	end

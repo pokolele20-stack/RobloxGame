@@ -265,7 +265,9 @@ local function step(mark, rec)
 end
 local function run(sec, mark, rec, act) for i = 1, math.floor(sec * hz + 0.5) do if act then act(i / hz) end step(mark, rec) end end
 -- Стык схода и прощания: кости не прыгают.
-local spot, pace = {}, {}
+local bodies: any = {}
+do local was = Kit.new Kit.new = function(rig, look) local b = was(rig, look) bodies[rig] = b return b end end
+local spot, pace, faced, most = {}, {}, {}, {}
 local function part(mark, judge)
 	local rig = rigs[#rigs]
 	if not rig or not rig.stood then return end
@@ -273,6 +275,16 @@ local function part(mark, judge)
 		local p = n.world.Position
 		local v = spot[n] and p - spot[n]
 		if judge and v and pace[n] then note(mark .. ": скачок " .. n.name, (v - pace[n]).Magnitude * hz / 60, 0.35, true) end
+		if faced[n] and hz >= 60 then -- поворот кости за кадр: те же пороги, что в mountride
+			local _, a = (faced[n]:Inverse() * n.world.Rotation):ToAxisAngle()
+			local head = string.find(n.name, "^Head") or string.find(n.name, "^Neck") or string.find(n.name, "^Jaw")
+			a = math.deg(math.abs(a))
+			note(mark .. ": поворот " .. n.name, a, if head then 14 else 32, true)
+			local key = if head then "голова" else "остальные"
+			if a > (most[key] or { 0 })[1] then most[key] = { a, n.name, mark } end
+			if opt.debug and a > 30 then local b = bodies[rig] for _, l in (b and b.legs or {}) do print("  ", r3(T), n.name, math.floor(a), l.name, l.mode, "u", l.u, "q", l.q, "off0", l.off0, "duty", b.duty, "ph", b.phase, "wait", l.wait, "gait", b.gait, "lie", l.lie, "roll", l.roll, "way", l.way ~= nil, "rise", l.rise) end end
+		end
+		faced[n] = n.world.Rotation
 		spot[n], pace[n] = p, v
 	end
 end
@@ -337,4 +349,5 @@ fs.writeFile(OUT, serde.encode("json", { kind = KIND, hz = hz, frames = frames }
 worst.rot = nil
 local keys = {} for k in worst do table.insert(keys, k) end table.sort(keys)
 for _, k in keys do local w = worst[k] if w[3] > 0 or opt.all then print(string.format("%s %s %.2f (предел %.2f) кадров %d, t%.2f", if w[3] > 0 then "ПЛОХО" else "ок", k, w[1], w[4], w[3], w[2])) end end
+for who, m in most do print(string.format("поворот на сходе, %s: %.1f %s, %s", who, m[1], m[2], m[3])) end
 print("кадров", #frames)

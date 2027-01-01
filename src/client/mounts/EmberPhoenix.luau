@@ -628,7 +628,7 @@ function Phoenix.depart(q: any, dt: number, tools: any): (CFrame, string?, numbe
 		Fx.burst(at, 20, DRIFT)
 		tools.hear(at.Position, "fire", 1.5, 0.6)
 	end
-	return q.at * A(0.25 * ease(go / 0.6), 0, 0.3 * ease((go - 0.3) / 0.6) * -q.side), "fly", if go < 0.2 then 0.1 else 0.3, gone
+	return q.at * A(0.25 * ease(go / 0.6), 0, 0.3 * ease((go - 0.3) / 0.6) * -q.side), "fly", 0.3, gone
 end
 
 local _ = abs, exp
