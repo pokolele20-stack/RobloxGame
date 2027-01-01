@@ -224,10 +224,11 @@ function Shoebill.climb(one: any, t: number, tools: any): (Stance.Spec, any)
 	local v = clamp((t - FLICK) / (SAT - FLICK), 0, 1)
 	if v > 0 then
 		if not one.tossAt then -- летит с той скоростью, с какой клюв его отпустил
-			one.tossAt, one.tossV = hip, one.swayV or Vector3.zero
+			one.tossAt, one.tossV, one.tossT = one.swayAt or hip, one.swayV or Vector3.zero, if one.swayAt then one.swayT else t -- с прошлого кадра: в этом клюв уже тормозит
 		end
+		v = clamp((t - one.tossT) / (SAT - one.tossT), 0, 1)
 		local from: Vector3, go: Vector3 = one.tossAt, one.tossV
-		local long = SAT - FLICK
+		local long = SAT - one.tossT
 		local h1 = v * v * (3 - 2 * v)
 		hip = from:Lerp(sit, h1) + go * long * v * (1 - v) * (1 - v) + V3(-0.7, 2.3, 0.7) * (16 * (v * (1 - v)) ^ 2) -- дугой мимо головы, а не сквозь неё
 	else
@@ -347,18 +348,18 @@ function Shoebill.slide(one: any, t: number): (Stance.Spec, any)
 		one.slipTo = one.slipTo or (nose + way * 0.9) * V3(1, 0, 1)
 		local to = one.slipTo + V3(0, st - 0.25, 0)
 		local late = max(0, t - FEET)
-		hip = from:Lerp(to, slip * (0.55 + 0.45 * slip)) + (way * 1.1 + V3(-way.Z, 0, way.X) * 0.8) * (16 * (slip * (1 - slip)) ^ 2) + (to - from) * (1.45 / (FEET - OFFT + 0.06)) * late * exp(-late / 0.06) -- ноги гасят падение, а не встают колом
+		hip = from:Lerp(to, slip * (0.55 + 0.45 * slip)) + (way * 1.1 + V3(-way.Z, 0, way.X) * 0.8) * (16 * (slip * (1 - slip)) ^ 2) + (to - from) * (1.45 / (FEET - OFFT + 0.06)) * late * exp(-late / 0.07) -- ноги гасят падение, а не встают колом
 	end
 	if not one.doll.d.knees and slip > 0 then -- прямые ноги не пружинят: последнюю пядь гасит сам
 		local low = st - 0.02 - hip.Y
-		hip += V3(0, (low + math.sqrt(low * low + 0.3)) / 2 * ease(slip * 4), 0)
+		hip += V3(0, (low + math.sqrt(low * low + 1.3)) / 2 * ease(slip * 4), 0)
 	end
 	local touch: Vector3 = one.slipTo or V3(X + 1, 0, 0)
 	if t < 0.05 then
 		one.slipTo = nil
 	end
-	local squat = hill(t, FEET - 0.04, FEET + 0.07, FEET + 0.1, FEET + 0.32)
-	local away = ease((t - FEET - 0.02) / 0.28)
+	local squat = hill(t, FEET - 0.05, FEET + 0.08, FEET + 0.1, FEET + 0.32)
+	local away = ease((t - FEET - 0.05) / 0.28)
 	hip = hip:Lerp(V3(X, st, 0), away) + V3(0, -0.45 * squat * k, 0)
 	local turned = ease((t - 0.08) / 0.3)
 	local yaw: number = toYaw * turned * (1 - away) + pi / 2 * away
