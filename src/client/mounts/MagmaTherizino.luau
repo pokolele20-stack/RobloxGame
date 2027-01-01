@@ -14,13 +14,13 @@ local TAU = pi * 2
 
 local Thera: any = {
 	height = 10, run = 36, nose = 3.6, zoom = 17, bounce = 16, start = 0.59, turn = 0.95, spring = 1.1, room = 7, bye = true, fidget = true, print = 1, track = "claw", settle = 0.22, tread = 0.22, toe = 0.65, touch = 0.05,
-	hinge = V3(0, 3.1, 0.6), rake = 0.2, seat = V3(0, 5.2, 0.48), grip = { V3(0.5, 6.1, -0.7), V3(0.5, 6.05, -0.6) }, reins = true, upright = true, strut = 0.3, fold = 0.5, wide = 2.9, hang = V3(1.25, -1.0, -0.85), bow = 0.1, stoop = -0.14, close = 0.8,
+	hinge = V3(0, 3.1, 0.6), rake = 0.2, seat = V3(0, 5.2, 0.48), grip = { V3(0.5, 6.1, -0.7), V3(0.5, 6.05, -0.6) }, reins = true, upright = true, strut = 0.3, near = 0.86, fold = 0.5, wide = 2.9, hang = V3(1.25, -1.0, -0.85), bow = 0.1, stoop = -0.14, close = 0.8,
 	pad = { { -0.3, 5.43, -0.20, 1.00 }, { 0, 5.48, -0.20, 1.00 }, { 0.3, 5.43, -0.20, 1.00 }, { -0.3, 5.37, 0.05, 1.00 }, { 0, 5.42, 0.05, 1.00 }, { 0.3, 5.37, 0.05, 1.00 }, { -0.3, 5.27, 0.30, 1.00 }, { 0, 5.32, 0.30, 1.00 }, { 0.3, 5.27, 0.30, 1.00 }, { -0.3, 4.59, 0.55, 1.00 }, { 0, 5.21, 0.55, 1.00 }, { 0.3, 4.59, 0.55, 1.00 }, { -0.3, 4.41, 0.80, 1.00 }, { 0.3, 4.41, 0.80, 1.00 }, { -0.3, 4.10, 1.05, 1.00 }, { 0.3, 4.10, 1.05, 1.00 } },
 	push = 1.3,
 	legs = { LegL = { tip = 1.62, heel = 0.09 }, LegR = { tip = 1.62, heel = 0.09 } },
 	gaits = {
 		{ name = "mince", gait = { from = 0, rate = function(v) return 0.6 + 0.075 * v end, duty = 0.6, high = { B = 0.7 }, curl = { B = 0.9 }, off = { LegL = 0, LegR = 0.5 }, hit = 0.45 } },
-		{ name = "haste", gait = { from = 10, rate = function(v) return 1.5 + 0.03 * v end, duty = 0.225, high = { B = 0.6 }, curl = { B = 1 }, off = { LegL = 0, LegR = 0.5 }, hit = 0.85 } },
+		{ name = "haste", gait = { from = 10, rate = function(v) return 1.5 + 0.03 * v end, duty = 0.21, high = { B = 0.6 }, curl = { B = 1 }, off = { LegL = 0, LegR = 0.5 }, hit = 0.85 } },
 	},
 	-- Как бегут двуногие ящеры: лапа касается под телом, тело проезжает над ней, толкают пальцы; колено идёт вперёд первым, плюсна отстаёт и раскрывается перед самой землёй.
 	stride = {
@@ -75,7 +75,7 @@ function Thera.finish(o: any, b: any, dt: number)
 	local function get(key: string): number
 		return o[key] or 0
 	end
-	o.neck, o.nose = get("neck") - 0.14, get("nose") + 0.14 -- шея вперёд: грива на затылке не должна лежать у седока на лице
+	o.neck, o.nose = get("neck") - 0.14 - clamp(-b.info.accel * 0.005, 0, 0.16), get("nose") + 0.14 + clamp(-b.info.accel * 0.005, 0, 0.16) -- шея вперёд: грива на затылке не должна лежать у седока на лице
 	-- Грудь там, где её сейчас поставит Kit.
 	local fast = clamp(b.info.speed / Thera.run, 0, 1)
 	local spin = clamp(b.spin[3] * 0.085 * fast, -0.24, 0.24)
@@ -119,7 +119,7 @@ function Thera.finish(o: any, b: any, dt: number)
 		local want = basis(claw :: Vector3, palm :: Vector3) * B3
 		local now: CFrame = b.arm[n + 2] or want
 		local _, turn = (now:Inverse() * want):ToAxisAngle()
-		now = now:Lerp(want, min(1 - exp(-dt / 0.03), 13 * dt / max(math.abs(turn), 1e-3)))
+		now = now:Lerp(want, min(1 - exp(-dt / 0.03), 11.5 * dt / max(math.abs(turn), 1e-3)))
 		b.arm[n + 2] = now
 		local r3 = now
 		for i, r in { r1, r1:Inverse() * r2, r2:Inverse() * r3 } do
