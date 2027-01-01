@@ -885,7 +885,7 @@ end
 ---------------------------------------------------------------------------
 export type Pet = Track & {
 	next: number, last: { string }, fail: number, stuck: number?, trail: { Point }?, qx: number, qz: number, -- q: куда от вещи пятиться
-	guest: { till: number, seen: number }?, away: boolean?, swap: boolean?, ate: number?, far: number?, rim: number?, chance: number, -- chance: доля пробежек среди прогулок
+	guest: { till: number, seen: number }?, away: boolean?, swap: boolean?, loose: boolean?, ate: number?, far: number?, rim: number?, chance: number, -- chance: доля пробежек среди прогулок
 	camp: { number }?, been: { Point }, -- откуда прыгал в последние разы: туда же не возвращается
 }
 export type State = { lag: number?, due: number?,
@@ -2612,6 +2612,16 @@ function Walk.trim(S: State, now: number)
 end
 
 -- Всё, что решили на секундах позже at, забыто: дальше решают заново. Решают по порядку, поэтому на забытое опиралось только забытое.
+-- Хозяин позвал: зверь бежит к нему или уже сидит и ждёт. Никакая перемена во дворе его не снимает, кроме вещи на его дороге (loose).
+local function kept(a: Pet, at: number): Act?
+	for i = #a.acts, 1, -1 do
+		local act = a.acts[i]
+		if act.act == "wait" and act.b > at then
+			return if a.loose then nil else act
+		end
+	end
+	return nil
+end
 local function forget(S: State, at: number)
 	S.t = at
 	S.meet, S.meetAt = nil, at + 3
@@ -2622,7 +2632,9 @@ local function forget(S: State, at: number)
 			end
 		end
 		local dropped = false
-		while #a.legs > 0 and (a.legs[#a.legs].since or 0) > at - 1e-3 do
+		local wait = kept(a, at)
+		local free = if wait then wait.b - 1e-3 else -math.huge -- решённое после зова забыть можно
+		while #a.legs > 0 and (a.legs[#a.legs].since or 0) > at - 1e-3 and a.legs[#a.legs].a >= free do
 			a.stuck = a.legs[#a.legs].stuck
 			a.legs[#a.legs] = nil
 			dropped = true
@@ -2630,7 +2642,7 @@ local function forget(S: State, at: number)
 		if a.away and not dropped then
 			continue
 		end
-		while #a.acts > 0 and (a.acts[#a.acts].since or 0) > at - 1e-3 do
+		while #a.acts > 0 and (a.acts[#a.acts].since or 0) > at - 1e-3 and a.acts[#a.acts].a >= free do
 			local act = a.acts[#a.acts]
 			local seen = act.cx >= 0 and table.find(a.last, `{act.cx},{act.cz}`)
 			if seen then
@@ -2725,6 +2737,7 @@ function Walk.edit(S: State, list: { Decor.Thing }, now: number, clock: (() -> n
 		for i, l in if #boxes > 0 then a.legs else {} do -- убрали: считать нечего, и план уходит на экраны сразу
 			Walk.rest()
 			if l.b > at and l.z[#l.z] < 98 and hits(only, a.body, l, at) then
+				a.loose = true
 				if (l.since or 0) > at - 1e-3 then
 					cut = min(cut, l.since :: number)
 				else
@@ -2734,7 +2747,7 @@ function Walk.edit(S: State, list: { Decor.Thing }, now: number, clock: (() -> n
 		end
 		local x, z, w, y = Walk.place(a, at)
 		if #boxes > 0 and y == 0 and z < 95 and (Walk.here(a, at) or a.guest and a.from > at) and not fits(only, a.body, x, z, w, 0) then
-			stuck[a] = true
+			stuck[a], a.loose = true, true
 		end
 		for _, act in a.acts do
 			if act.cx < 0 or act.b <= at or not lost[`{act.cx},{act.cz}`] then
@@ -2843,7 +2856,7 @@ function Walk.call(S: State, t: Decor.Thing, now: number): boolean
 	local tx, tz = (t.cx + w / 2) * 3.5 - 31.5, (t.cz + d / 2) * 3.5
 	local order: { { any } } = {}
 	for _, a in S.pets do
-		if not a.guest and not a.away then
+		if not a.guest and not a.away and not kept(a, at) then
 			local x, z = last(a)
 			table.insert(order, { max(0, finish(a) - at) + sqrt((x - tx) ^ 2 + (z - tz) ^ 2) / a.body.run, a })
 		end
@@ -2939,7 +2952,11 @@ function Walk.beckon(S: State, role: string, x: number, z: number, yaw: number, 
 	if not a or a.from > at then
 		return false
 	end
-	S.due = at
+	local wait = kept(a, at)
+	if wait and (wait.x - x) ^ 2 + (wait.z - z) ^ 2 < 144 and wait.b > at + 4 then -- уже бежит сюда или сидит здесь
+		return true
+	end
+	S.due, a.loose = at, true
 	forget(S, at)
 	local undo = halt(S, a, at)
 	local l, act = a.legs[#a.legs], a.acts[#a.acts]
@@ -2973,6 +2990,7 @@ function Walk.beckon(S: State, role: string, x: number, z: number, yaw: number, 
 	for i = acts + 1, #a.acts do
 		a.acts[i].since = at
 	end
+	a.loose = nil
 	if not went then
 		a.next = next
 		if undo then
@@ -2986,6 +3004,15 @@ function Walk.beckon(S: State, role: string, x: number, z: number, yaw: number, 
 	return went
 end
 -- Дождался ласки: сидеть больше незачем, идёт играть.
+-- Кого хозяин позвал: бежит или сидит. Вернёт, где хозяин стоял и до какой секунды зверь ждёт.
+function Walk.waits(a: Pet, at: number): Act?
+	for _, act in a.acts do
+		if act.act == "wait" and act.b > at then
+			return act
+		end
+	end
+	return nil
+end
 function Walk.heard(S: State, role: string, now: number): boolean
 	local at = tick(now + LEAD + (S.lag or 0))
 	for _, a in S.pets do

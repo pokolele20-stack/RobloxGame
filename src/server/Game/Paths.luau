@@ -398,7 +398,25 @@ local function look(player: Player, y: Yard)
 			for try = 1, 3 do
 				local since, back = clock(player), Walk.save(y.S)
 				y.S.due = nil
+				local called: { { any } } = {} -- кого ждёт хозяин: вещь легла на дорогу, значит добежит другой дорогой
+				for _, a in y.S.pets do
+					local act = Walk.waits(a, since)
+					if act then
+						table.insert(called, { a, act.x, act.z, act.b })
+					end
+				end
 				first()
+				for _, one in called do
+					local a: Walk.Pet, left = one[1], one[4] - clock(player)
+					if a.loose and table.find(y.S.pets, a) and left > 3 and not Walk.waits(a, one[4] - 2) then
+						if not Walk.beckon(y.S, a.role, one[2], one[3], 0, left, clock(player)) and not y.call then -- дорогу занял сосед: ещё раз через миг
+							y.call = { role = a.role, x = one[2], z = one[3], yaw = 0, try = 0, at = Paths.now() + 0.7 }
+						end
+					end
+				end
+				for _, a in y.S.pets do
+					a.loose = nil
+				end
 				local now = clock(player)
 				local due = y.S.due or math.huge
 				if now > due - 0.05 - y.wrote and try < 3 then -- план уже должен был смениться, а экраны не знают: всё назад и ещё раз, с запасом

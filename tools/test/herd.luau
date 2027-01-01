@@ -85,6 +85,47 @@ for i, at in { { 0, 40 }, { -20, 30 }, { 25, 70 }, { 0, 1 }, { 5, 82 } } do
 	run(3)
 end
 check("нет такого: не бежит", not call("p000", 0, 30))
+-- Пока зверь бежит на зов или ждёт, перемены во дворе его не снимают: вход с готовым ящиком, новая вещь, новый жилец, смена, второй зов.
+-- Ящик здесь встаёт в стороне от зверя: легший прямо под него зверя сгоняет, и экран зовёт его заново.
+local function calm(name, prepare, change, moment)
+	local keep = me
+	me = player({ Home = set(1, 2, 2) })
+	Paths.join(me)
+	prepare(me)
+	run(0.2)
+	local role = names[1]
+	local t = 0
+	while t < 12 and not (function() for _, k in tracks(me) do if k.role == role and k.from < T then return true end end return false end)() do run(0.25) t += 0.25 end
+	local ok = false
+	for _ = 1, 4 do ok = ok or call(role, -14, 60) end -- тесно: экран спросит снова, как и в игре
+	local a = sits(role)
+	if a and moment == "wait" and T < a.a + 0.5 then run(a.a + 0.5 - T) end
+	change(me)
+	local lost, gap = nil, 0 -- переложить дорогу в обход новой вещи можно, но сразу
+	for _ = 1, 8 * Yard.WAIT do
+		run(0.125)
+		local b = sits(role)
+		if a and T < a.a + Yard.WAIT - 1.5 and (not b or b.b < a.a + Yard.WAIT - 0.5) then gap += 0.125 if gap > 1.5 then lost = lost or T - a.a end else gap = 0 end
+	end
+	check(`зов держится: {name}`, ok and a ~= nil and lost == nil, lost and string.format("снят на %.2f с", lost))
+	Paths.leave(me)
+	me = keep
+end
+local START = Decor.pack(Decor.START[1])
+local function none() end
+calm("вход с готовым ящиком", function(p) p.at.Crate, p.at.Decor = true, START end, none)
+calm("расстановка пришла после входа", function(p) run(0.1) p.at.Crate, p.at.Decor = true, START end, none)
+calm("всё пришло порознь", function(p) p.at.Crate = true local h = p.at.Home p.at.Home = "" run(0.3) p.at.Decor = START run(0.3) p.at.Home = h end, none)
+for _, moment in { "run", "wait" } do
+	local function base(p) p.at.Decor = START end
+	local when = if moment == "wait" then "ждёт" else "бежит"
+	calm(`ящик появился, {when}`, base, function(p) p.at.Crate = true end, moment)
+	calm(`поставили вещь, {when}`, base, function(p) local l = Decor.unpack(START) for _, q in { { 0, 20 }, { -22, 40 }, { 22, 40 }, { 20, 60 } } do local t = Decor.snap("fire", 0, q[1], q[2]) if Decor.free(l, t) then table.insert(l, t) break end end p.at.Decor = Decor.pack(l) end, moment)
+	calm(`убрали вещь, {when}`, base, function(p) local l = Decor.unpack(START) table.remove(l, 1) p.at.Decor = Decor.pack(l) end, moment)
+	calm(`новый жилец, {when}`, base, function(p) p.at.Home = set(1, 5, 2) end, moment)
+	calm(`второй ушёл под седло, {when}`, base, function(p) Paths.out(p, "ride", "uid-2") end, moment)
+end
+set(1, 2, 2)
 -- Место под ящик.
 me.at.Crate = true run(12)
 local c, near = Yard.CRATE, 99
