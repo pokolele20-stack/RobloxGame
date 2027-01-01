@@ -1,5 +1,5 @@
 --!strict
--- Звёздный кит, космос. Проплывает брюхом над упряжкой, заслоняет небо, встаёт столбом, крутит пируэт и летит спиной вперёд рядом с санями.
+-- Звёздный кит, космос. Влетает сбоку впереди упряжки, встаёт столбом, крутит пируэт и летит спиной вперёд рядом с санями.
 -- Загибает хвост перед собой, набирает полное горло, замирает и шлёпает лопастью по половине дороги. Другая половина становится невесомой.
 -- Он висит в воздухе, поэтому держится рядом при любой скорости и останавливается у своего места только к самому удару.
 -- Позы написаны для правой стороны. Бьёт по левой половине: встаёт слева, всё зеркально.
@@ -74,15 +74,20 @@ local poses: { [string]: Pose } = {
 -- ---------- где он ----------
 local START = -4.9
 local HOVER, HIGH = 6.2, 36 -- середина тела от корня в единицах лепки и её высота, когда он сидит у дороги
--- Вдоль дороги: выплывает из-за спины, потом держится впереди саней. Когда сани подъезжают к месту удара, он уже не отступает.
+-- Вдоль дороги: влетает сбоку, впереди саней, и держится перед ними. Когда сани подъезжают к месту удара, он уже не отступает.
+-- Место берётся от самих саней: разогнались или споткнулись, он летит с ними и не замирает.
 local function along(g: G, t: number, v: number): number
-	local sled = g.spot.d + t * v
 	local keep = math.max(172, v * 0.6)
-	local u = math.clamp((t - START) / 2.3, 0, 1)
-	local a = sled - 210 + (210 + keep) * (1 - (1 - u) ^ 1.7)
+	local u = math.clamp((t - START) / 2.1, 0, 1)
+	local a = g.s.d + 96 + (keep - 96) * u * u * (3 - 2 * u)
 	local b = g.spot.d + g.look.d
 	local soft = math.max(24, v * 0.15)
 	return -soft * math.log(math.exp(math.clamp(-(a - b) / soft, -60, 60)) + 1) + b + (if a - b < -58 * soft then a - b + 60 * soft else 0)
+end
+-- Вбок: из-за края кадра со своей стороны, чуть заходит над дорогу. Второе число: куда при этом повёрнут нос, градусы к дороге.
+local function aside(t: number): (number, number)
+	local u = math.clamp((t - START) / 1.9, 0, 1)
+	return 9 + 300 * (1 - u) ^ 2.2, 62 * (1 - u) ^ 1.1
 end
 
 local AWAY: { Giants.Key } = { { at = 1.75, pose = "flip" }, { at = 2.4, pose = "swim" }, { at = 6, pose = "swim" } }
@@ -134,7 +139,11 @@ local look: Giants.Look = {
 	end,
 	frame = function(g: G, dt: number)
 		local d: any = g.data
-		local t, k, side = g.t, g.rig.scale, g.side
+		-- До удара часы идут от расстояния: сани разогнались, и время скачет. Здесь оно догоняет плавно.
+		local t = (d.time or g.t - dt) + dt
+		t = if g.t > -0.4 then g.t else t + (g.t - t) * (if g.t > -1 then 0.35 else 0.1)
+		d.time = t
+		local k, side = g.rig.scale, g.side
 		local s = g.s
 		local clock = (d.clock or 0) + dt
 		d.clock = clock
@@ -144,11 +153,12 @@ local look: Giants.Look = {
 		-- Полёт: над дорогой, вверх, в сторону, вниз на своё место.
 		local at = along(g, t, d.v) - g.spot.d - g.look.d
 		local out = smooth(t, -3.35, -2.0)
-		local x = 9 + (g.look.x - 9) * out
+		local x, nose = aside(t)
+		x += (g.look.x - 9) * out
 		x -= 13 * smooth(t, -0.2, 0) * (1 - smooth(t, 0.14, 0.42))
 		at += 70 * smooth(t, -3.3, -2.5) * (1 - smooth(t, -1.9, -1.1))
 		local y = 64 + 7 * math.sin(math.pi * math.clamp((t + 3.2) / 1.9, 0, 1)) ^ 2 + (HIGH - 64) * smooth(t, -2.25, -1.4)
-		local turn = -230 * smooth(t, -2.95, -1.55) + 360 -- пируэт длинной стороной
+		local turn = -230 * smooth(t, -2.95, -1.55) + 360 + nose -- пируэт длинной стороной
 		-- Замах уводит его назад, с ударом он подаётся вперёд.
 		at += 34 * smooth(t, -1.2, -0.5) * (1 - smooth(t, -0.2, 0))
 		-- Замах поднимает его, удар тянет вниз.
@@ -347,5 +357,5 @@ local look: Giants.Look = {
 		end },
 	},
 }
-look.kin = { along = along, room = room } -- второму удару: полёт рядом с санями и чистое место у дороги
+look.kin = { along = along, aside = aside, room = room } -- второму удару: полёт рядом с санями и чистое место у дороги
 return look
