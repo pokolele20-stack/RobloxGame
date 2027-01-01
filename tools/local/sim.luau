@@ -191,7 +191,7 @@ local function legs(one, mark)
 		if one.at.UpVector.Y > 0.9 then
 			local m = (n3 or n2).world
 			local low = math.min((m * (if n3 then V3.new(0, -l.a.Y, -l.tip) else l.v2 - V3.new(0, l.a.Y, 0))).Y, (m * (if n3 then V3.new(0, -l.a.Y, l.heel) else l.v2 - V3.new(0, l.a.Y, 0))).Y)
-			note(mark .. ": под снегом " .. l.name, one.at.Y - b.info.up - low, 0.4 * b.s, true)
+			if not (b.o and b.o.dug) then note(mark .. ": под снегом " .. l.name, one.at.Y - b.info.up - low, 0.4 * b.s, true) end -- dug: сам вылетает из снега
 			if l.mode == "on" and vy <= 0 and old[l.name] and old[l.name].mode == "on" and l.roll < 0.05 and old[l.name].roll < 0.05 then local p = m * V3.new(0, -l.a.Y, 0) if n3 then note(mark .. ": скользит " .. l.name, (p - old[l.name].p).Magnitude, 0.1, true) end end
 			old[l.name] = { p = m * V3.new(0, -l.a.Y, 0), mode = l.mode, roll = l.roll, r = old[l.name] and old[l.name].r }
 		end

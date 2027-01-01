@@ -4,7 +4,7 @@
 import json, sys, random, time, numpy as np
 from math import pi, atan2
 from multiprocessing import Pool
-N = 120
+N = 120; import os; BACK = [float(x) for x in os.environ.get("BACK", ".5,.35").split(",")] # насколько позади таза и плеча отрыв, доля ноги
 def ease(u): u = np.clip(u, 0, 1); return u * u * (3 - 2 * u)
 def herm1(a, sa, b, sb, v): return a * (2 * v**3 - 3 * v * v + 1) + sa * (v**3 - 2 * v * v + v) + b * (3 * v * v - 2 * v**3) + sb * (v**3 - v * v)
 def keys(T, V, u): # как Kit.keys: наклон по соседям, крайние отрезки не нужны
@@ -109,7 +109,7 @@ if __name__ == '__main__': # gait.py <вид> <секунд на ногу> [по
     from PIL import Image
     kind, sec = sys.argv[1], float(sys.argv[2]); d = json.load(open('out/gait_%s.json' % kind)); names = list(dict.fromkeys(g['name'] for g in d['gaits'])); names = sys.argv[3:] or names
     feet = [x for x in 'BF' if any(n[3] == x for n in d['legs'])]; todo = [(g, l) for g in names for l in feet]; ims = []; table = {}
-    with Pool(4) as q: got = q.map(job, [(kind, g, l, .5 if l == 'B' else .35, sec, None, s) for g, l in todo for s in (1, 2)], chunksize=1)
+    with Pool(4) as q: got = q.map(job, [(kind, g, l, BACK[0] if l == "B" else BACK[1], sec, None, s) for g, l in todo for s in (1, 2)], chunksize=1)
     for n, (g, l) in enumerate(todo):
         f, c, _ = min(got[2 * n: 2 * n + 2], key=lambda x: x[0]); z = Leg(kind, g, l); p, on, h, a, r, toe, th, e, R = z.rates(c); end = np.where(on)[0][-1]; z.cyc(c); path = 'out/gait_%s_%s_%s' % (kind, g, l)
         print('# %s %s цена %.1f, сустав за кадр %s, отрыв: длина %.2f, позади %.2f; касание: длина %.2f, впереди %.2f; пятка ниже таза %.2f; duty %.3g; o.%s*.Z = %.3g' % (g, l, f, R.max(1).round(0), e[end], (h[end, 0] - toe[end, 0]) / z.L, e[0], (toe[0, 0] - h[0, 0]) / z.L, (h[:, 1] - a[:, 1]).min() / z.full, z.D, l, -z.az + z.tip - c['off']))

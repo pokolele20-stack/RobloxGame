@@ -56,7 +56,7 @@ end
 local function rest(o: Kit.Pose, _: number, i: Kit.Info)
 	local t = i.t
 	o.x, o.roll = 0.05 * sin(t * 1.1), -0.02 * sin(t * 1.1)
-	o.y, o.arch, o.swell = -0.05 + 0.035 * sin(t * 5), 0.03 * sin(t * 5), 0.03 * sin(t * 5 + 0.6)
+	o.y, o.arch, o.swell = 0.12 + 0.035 * sin(t * 5), 0.03 * sin(t * 5), 0.03 * sin(t * 5 + 0.6)
 	-- Голова поворачивается рывками, как у грызуна; нос принюхивается очередями, челюсть ему вторит.
 	local sniff = max(0, sin(t * 1.7)) ^ 2 * sin(t * 27)
 	o.nose, o.look, o.tilt = 0.05 * sin(t * 1.3) + 0.04 * sniff, dart(t * 0.8, 0.6), dart(t * 0.8 + 0.5, 0.17)
@@ -77,7 +77,7 @@ function P.idle(o: Kit.Pose, p: number, i: Kit.Info)
 	local wash = hill(t, 3, 3.4, 4.8, 5.2)
 	local itch = hill(t, 6.3, 6.7, 7.8, 8.1)
 	local h = clamp((t - 9.3) / 0.75, 0, 1)
-	o.y += 0.3 * hark - 0.16 * wash - 0.28 * itch
+	o.y += 0.3 * hark - 0.06 * wash - 0.12 * itch
 	o.pitch = 0.2 * hark - 0.16 * wash
 	o.arch += 0.14 * wash - 0.06 * hark
 	o.neck = 0.05 * hark - 0.12 * wash
@@ -279,7 +279,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 		dangle(o, "BL", foot(1))
 		dangle(o, "BR", foot(-1))
 	end
-	local fly = if flying then 1 - big else 0
+	local fly = if flying then ease(up) * (1 - big) else 0
 	ears(o, 0, 0.05 + 0.5 * flat - 0.3 * oops + 0.35 * press + 0.5 * fly * cos(t * 9), 0.08 + 0.5 * flat)
 	paws(o, 0.3 * tall + 0.8 * fly + 0.9 * big, t * (3 + 9 * big))
 	if i.own.view == 1 then -- игрок смотрит справа, со стороны хвоста: на время трюка хвост уходит влево
@@ -593,7 +593,7 @@ function P.dive(o: Kit.Pose, p: number, i: Kit.Info)
 	local fly = hill(t, LEAP - 0.02, LEAP + 0.12, 9, 10)
 	local wag = hill(t, LEAP + IN - 0.1, LEAP + IN + 0.05, LEAP + GONE - 0.25, LEAP + GONE)
 	o.tilt = 0.16 * nod * sin(t * 13)
-	o.y = -0.5 * press
+	o.y = 0.1 - 0.5 * press
 	o.pitch, o.neck = -0.1 * press, -0.15 * press + 0.1 * fly
 	if t > LEAP then
 		o.fBL, o.fBR = 1, 1
