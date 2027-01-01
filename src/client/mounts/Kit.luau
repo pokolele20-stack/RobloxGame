@@ -716,7 +716,7 @@ function Kit.place(b: Body, base: CFrame)
 			-- Не достаёт: пятка поднимается, носок стоит.
 			local most = l.full * (if look.strut and l.q > 0.3 and b.state == b.gait then 0.95 else 0.985) -- у самой прямой ноги колено щёлкает: последний запас добирает пятка
 			if l.mode == "on" and (ankle - hip).Magnitude > most then
-				local a0, a1 = if look.strut then l.roll else 0, if look.upright then 0.75 elseif look.stride then 1.75 else 1.15
+				local a0, a1 = if look.strut then l.roll else 0, if look.upright then 0.75 elseif look.stride then 1.35 else 1.15
 				if look.strut and b.state == b.gait then -- пятка поднимается не быстрее мышцы: не успела, значит лапа уже отрывается
 					a1 = max(a0, min(a1, rolled + 16 * b.dt))
 				end
@@ -730,7 +730,7 @@ function Kit.place(b: Body, base: CFrame)
 					end
 				end
 				ankle, rot = sole(l, p, l.yaw, a1)
-				l.roll, l.lost = a1, a1 > (if look.upright then 0.7 elseif look.stride then 1.7 else 1.1) or look.strut and a1 >= top2 - 0.01
+				l.roll, l.lost = a1, a1 > (if look.upright then 0.7 elseif look.stride then 1.3 else 1.1) or look.strut and a1 >= top2 - 0.01
 			elseif l.mode == "on" then
 				l.roll, l.lost = if look.strut then l.roll elseif look.stride then max(0, l.roll - b.dt * 7) else 0, false -- пятка после толчка опускается, а не падает
 				ankle, rot = sole(l, p, l.yaw, l.roll)
@@ -764,7 +764,7 @@ function Kit.place(b: Body, base: CFrame)
 		local held = l.was and most > 0
 		local function limb(to: Vector3): (any, any)
 			local r1, r2 = bend(to)
-			if held and look.strut then -- не успевает: стопа проходит к цели столько, сколько может, по прямой, а не провисает под снег
+			if held and (look.strut or look.stride) then -- не успевает: стопа проходит к цели столько, сколько может, по прямой, а не провисает под снег
 				local function fast(a: CFrame, c: CFrame): boolean
 					local _, t1 = (w1.Rotation:Inverse() * a.Rotation):ToAxisAngle()
 					local _, t2 = (w2.Rotation:Inverse() * c.Rotation):ToAxisAngle()
@@ -794,7 +794,7 @@ function Kit.place(b: Body, base: CFrame)
 		if held and l.b[3] then
 			r3 = calm(nodes[l.b[3]].rot :: CFrame, r3)
 		end
-		if look.strut and b.near then -- стопа не успела довернуться, и пальцы ушли под снег: нога поджимается ровно на столько
+		if (look.strut or look.stride) and b.near and not o.dug and l.lie > -0.01 then -- стопа не успела довернуться, и пальцы ушли под снег: нога поджимается ровно на столько
 			local root = hip0 + V3(0, 0, glide)
 			local foot: Vector3 = up * (root + (r1 :: any) * (l.v1 + (r2 :: any) * l.v2))
 			local face = up.Rotation * (r1 :: any) * (r2 :: any) * (r3 :: any).Rotation
