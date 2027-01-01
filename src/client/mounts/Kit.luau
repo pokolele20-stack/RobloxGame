@@ -517,7 +517,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 				l.p, l.mode, l.roll, l.wait, l.soil, l.off = V3(at.X, base.Y - info.up, at.Z), "on", roll, 0, base.Y - info.up, pick.off[l.name]
 			end
 		end
-		if leapt then
+		if leapt or look.strut and want == "air" and l.mode == "free" then -- и остаётся в ней, пока поза полёта набирает силу
 			free = 1
 		end
 		if free > 0.5 then -- держит тело: прыжок, поднятая лапа

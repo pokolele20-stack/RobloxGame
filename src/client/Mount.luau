@@ -545,7 +545,9 @@ local function rider(one: One, dt: number)
 			base, want, swift = (one.look.arrive :: any)(one, base, dt, TOOLS)
 		end
 		one.at = base
-		b.own.glance = 0.5 * one.side
+		if not one.look.arrive then -- свой приход сам решает, куда смотрит зверь
+			b.own.glance = 0.5 * one.side
+		end
 		Kit.move(b, dt, base, want, swift, 0, if dig then nil else 0)
 		if left <= 0 then
 			if not one.look.mound then -- иначе бугор уже под игроком, дальше его ведёт посадка

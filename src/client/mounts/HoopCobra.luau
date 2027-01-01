@@ -61,7 +61,7 @@ local function frame(d: Vector3, up: Vector3): CFrame -- вбок, спина, �
 	local s = up:Cross(d).Unit
 	return CFrame.fromMatrix(Vector3.zero, s, d:Cross(s), d)
 end
-type Snake = { back: { [string]: CFrame }, axis: { [string]: Vector3 }, long: { [string]: number }, dir: { [string]: Vector3 }, nor: { [string]: Vector3 }, body: Vector3, spokes: { CFrame }, ph: number, w: number, goal: number, roll: number, seen: number, flick: number, ring: number, sq: number, calm: number }
+type Snake = { back: { [string]: CFrame }, axis: { [string]: Vector3 }, long: { [string]: number }, dir: { [string]: Vector3 }, nor: { [string]: Vector3 }, body: Vector3, spokes: { CFrame }, ph: number, spin: number, w: number, goal: number, roll: number, seen: number, flick: number, ring: number, sq: number, fall: number, hit: number, calm: number }
 local function build(b: any): Snake
 	local H = b.homes
 	local s = b.s
@@ -76,7 +76,7 @@ local function build(b: any): Snake
 		end
 		return H[NECK[(table.find(NECK, n) :: number) + 1]] - H[n]
 	end
-	local e: Snake = { back = {}, axis = {}, long = {}, dir = {}, nor = {}, body = Vector3.zero, spokes = {}, ph = PARK, w = 0, goal = 0, roll = 0, seen = 0, flick = 0, ring = 0, sq = 0, calm = 0 }
+	local e: Snake = { back = {}, axis = {}, long = {}, dir = {}, nor = {}, body = Vector3.zero, spokes = {}, ph = PARK, spin = 0, w = 0, goal = 0, roll = 0, seen = 0, flick = 0, ring = 0, sq = 0, fall = 0, hit = 1, calm = 0 }
 	for _, n in { "Body", unpack(NECK) } do
 		local up = if n == "Body" or n == "Neck3" then V3(0, 1, 1) elseif n == "Head" then V3(0, 1, 0) else V3(0, 0, 1)
 		local f = frame(to(n), up)
@@ -208,7 +208,7 @@ function Hoop.finish(o: any, b: any, dt: number)
 	local was = e.w
 	e.w = clamp(e.w + clamp(e.goal - e.w, -dt / 0.46, dt / (if own.nod then 0.6 else 0.42)), 0, 1) -- прощается: сворачивается спокойнее, шея не щёлкает
 	if was == 0 and e.w > 0 then
-		e.ph = PARK
+		e.ph, e.spin = PARK, 0
 	end
 	own.w = e.w
 	local W = ease(e.w)
@@ -217,13 +217,27 @@ function Hoop.finish(o: any, b: any, dt: number)
 		step = Kit.near(PARK - own.left / (OUT * s) - e.ph)
 		step = clamp(step, -9 * dt, 9 * dt)
 	elseif e.goal == 0 then
-		step = Kit.near(PARK - e.ph) * (1 - exp(-dt * 11))
+		-- Докатывается пружиной с той скорости, с какой катилась: с места не рвёт.
+		local off, damp = -Kit.near(PARK - e.ph), exp(-dt * 14)
+		local push = e.spin + 14 * off
+		step, e.spin = (off + push * dt) * damp - off, (e.spin - 14 * push * dt) * damp
 	else
 		step *= ease(e.w * 2)
+	end
+	if e.goal ~= 0 then
+		e.spin = step / max(dt, 1e-3)
 	end
 	e.ph = (e.ph + step) % TAU
 	e.sq += ((o.sq or 0) - e.sq) * (1 - exp(-dt * 25))
 	track(b, e, dt)
+
+	-- Сел с прыжка: виток дожимается, как пружина, а не встаёт.
+	if (b.info.up or 0) > 0.05 then
+		e.fall, e.hit = clamp(-(b.info.vy or 0), 0, 14), 0
+	elseif e.hit < 1 then
+		e.hit += dt
+		o.by -= e.fall / s * e.hit * exp(-e.hit / 0.1)
+	end
 
 	local coiled: { [string]: CFrame }, p1, round: { [string]: CFrame }, p2 = {}, Vector3.zero, {}, Vector3.zero
 	if W < 1 then
@@ -381,7 +395,7 @@ function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	end
 	local high = min((i.up or 0) / 0.32, 13)
 	o.lift, o.by = high, -high
-	o.rho = 5.4 - 0.16 * high
+	o.rho = 5.4 - 0.06 * high -- у витка радиус почти не меняется: кончик хвоста иначе раскручивался у земли на полоборота
 	o.n1, o.n2, o.n3, o.n4 = -8 + 8 * (1 - u), 0, 22, 80
 	o.n5, o.n6 = 10 + 30 * u, 100 - 40 * u
 	o.cup, o.cb = 9 + 22 * (1 - 2 * u), 31 + 8 * (1 - 2 * u)
@@ -412,8 +426,8 @@ end
 function P.flick(o: Kit.Pose, p: number, i: Kit.Info)
 	P.idle(o, p, i)
 	local t, side = i.own.off or 0, i.own.side or -1
-	local back, whip = hill(t, 0, 0.24, 0.26, 0.4), hill(t, 0.26, 0.42, 0.5, 0.95)
-	o.sway = -0.35 * side * back + 0.95 * side * whip
+	local back, whip = hill(t, 0, 0.22, 0.22, 0.42), hill(t, 0.22, 0.6, 0.62, 1.1) -- отпускает на самом ходу шеи, а не когда она уже встала
+	o.sway = 0.4 * side * back - 0.8 * side * whip
 	o.by = -1.2 * back
 	o.n1, o.n3, o.n4 = o.n1 - 8 * back, o.n3 - 10 * back + 14 * whip, o.n4 - 20 * back
 	o.cup += 18 * back - 30 * whip

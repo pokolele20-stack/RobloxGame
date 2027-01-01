@@ -44,6 +44,10 @@ local TIP = { V3(0, 10.36, 0.99), V3(3.31, 9.54, 0.79), V3(6.06, 7.75, 0.24), V3
 local HUES = { "FF3B55", "FF8A1F", "FFD21F", "4FD63A", "16C9B0", "2F8DFF", "8A3DFF" }
 local lights: any = nil
 function Cera.finish(o: any, b: any, dt: number)
+	local sat = b.own.sat or 0 -- седок упал в седло: спина проседает с его скоростью, а не останавливает его
+	if sat > 0 then
+		o.y = (o.y or 0) - 20 / b.s * sat * math.exp(-sat / 0.055)
+	end
 	local fold = 1.32 * (1 - (o.open or 1)) - 0.4 * (o.flare or 0)
 	local t = b.t
 	for _, q in RAY do
@@ -506,6 +510,7 @@ local THROW, FREE, SAT = 0.44, 0.8, 1.5
 Cera.board = { long = 2.1, root = 0.52, free = 1.44, sat = SAT, weight = 11, pose = function(one: any, t: number): (string?, number)
 	local own = one.body.own
 	own.nod = hill(t, 0.12, 0.32, THROW, THROW + 0.34)
+	own.sat = if t < 2 then max(0, t - SAT) else 0
 	own.toss = keys({ { 0, 0 }, { THROW, 0, hold = true }, { 0.6, 0.13 }, { FREE, 0.62 }, { 0.96, 1.02 }, { 1.14, 0.85 }, { 1.32, 0.5 } }, t)
 	return if t < 1.2 then "bow" else nil, if t < 1.2 then 0.2 else 0.5
 end }
@@ -555,7 +560,7 @@ function Cera.climb(one: any, t: number): (Stance.Spec, any)
 		local go = (sit - p) * V3(1, 0, 1)
 		hip = p + go * v + V3(0, vy * u - g * u * u / 2, clamp(v0.Z, -12, 12) * long * v * (1 - v) ^ 2)
 	else
-		hip = sit
+		hip = sit - V3(0, 8 * (t - SAT) * math.exp(-(t - SAT) / 0.045), 0)
 	end
 	local fly = hill(t, FREE - 0.08, FREE + 0.08, SAT - 0.16, SAT + 0.02)
 	local spin = ease((t - FREE - 0.1) / 0.5)
