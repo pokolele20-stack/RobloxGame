@@ -20,7 +20,7 @@ local CLOD: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex(
 
 local Kraken: any = {
 	height = 11.4, run = 36, soak = 0.7, nose = 8.6, zoom = 21, bounce = 12, start = 0.6, bow = 0.6, turn = 0.92, room = 13, spring = 1.05, loft = 0.12, settle = 0.2, off = 7, print = 0, fidget = true, bye = true, close = 0.74,
-	seat = V3(0, 13.55, 0.65), on = "Mantle", grip = { V3(1.3, 14, -1.8) }, wide = 3.3, hang = V3(1.95, -0.72, -0.55), legs = {},
+	seat = V3(0, 13.55, 0.65), on = "Mantle", grip = { V3(1.3, 14, -1.8) }, wide = 3.3, hang = V3(2.2, -0.6, 0), legs = {},
 	pad = { { 0, 13.3, 0, 0 }, { 0, 13.45, 0.5, 0 }, { 0, 13.55, 1, 0 }, { 0, 13.55, 1.5, 0 }, { 0, 13.5, 2, 0 }, { 0.5, 13.5, 1, 0 }, { -0.5, 13.5, 1, 0 }, { 0.5, 13.5, 1.6, 0 }, { -0.5, 13.5, 1.6, 0 } },
 	-- off: доля шага, на которой щупальце встаёт. На шаге задние толкают чаще остальных, поровну не делится ничего.
 	gaits = {
@@ -46,7 +46,7 @@ local ARM: { [string]: any } = {
 }
 type Arm = {
 	name: string, kind: string, side: number, i: { number }, j: Vector3, v1: Vector3, v2: Vector3, l1: number, l2: number, f1: CFrame, f2: CFrame, face: number,
-	mode: string, p: Vector3, from: Vector3, to: Vector3, u: number, dur: number, lift: number, off: number, off0: number, loc: Vector3, hold: CFrame, tip: CFrame?, late: number, race: boolean, hung: number, lost: boolean, -- hung: сколько секунд на снегу; lost: не дотягивается, отрывается
+	mode: string, p: Vector3, from: Vector3, to: Vector3, u: number, dur: number, lift: number, off: number, off0: number, loc: Vector3, hold: CFrame, tip: CFrame?, late: number, pole: Vector3, race: boolean, hung: number, lost: boolean, -- hung: сколько секунд на снегу; lost: не дотягивается, отрывается
 }
 local function frame(dir: Vector3, up: Vector3): CFrame -- звено вдоль dir, спинкой к up
 	local x = dir:Cross(up)
@@ -75,7 +75,7 @@ local function build(b: any): any
 			local arm: Arm = {
 				name = name, kind = kind, side = side, i = { b.index["Tent" .. name], b.index["Tent" .. name .. "2"], b.index["Tent" .. name .. "3"] }, j = j, v1 = v1, v2 = v2, l1 = v1.Magnitude, l2 = v2.Magnitude,
 				f1 = frame(v1.Unit, up):Inverse(), f2 = frame(v2.Unit, up):Inverse(), face = atan2(-v2.X, -v2.Z),
-				mode = "", p = Vector3.zero, from = Vector3.zero, to = Vector3.zero, u = 1, dur = 0.2, lift = 0, off = 0, off0 = 0.5, loc = if kind == "B" then e else at, hold = CFrame.identity, tip = nil, late = 0, race = false, hung = 0, lost = false,
+				mode = "", p = Vector3.zero, from = Vector3.zero, to = Vector3.zero, u = 1, dur = 0.2, lift = 0, off = 0, off0 = 0.5, loc = if kind == "B" then e else at, hold = CFrame.identity, tip = nil, late = 0, pole = V3(0.8, -0.7, 0.1), race = false, hung = 0, lost = false,
 			}
 			arms[name] = arm
 			table.insert(list, arm)
@@ -132,10 +132,14 @@ function Kraken.finish(o: any, b: any, dt: number)
 		end
 		return V3(p.X, y, p.Z)
 	end
-	local function spot(a: Arm, t: number): Vector3
-		local at = CF(base.Position + b.vel * t) * A(0, yaw + clamp(b.turn * t, -0.7, 0.7), 0)
+	-- Место опоры: дом щупальца через t секунд; встаёт оно через land, и дальше своей длины не дотянется.
+	local function spot(a: Arm, t: number, land: number): Vector3
 		local q = ARM[a.kind].home + (o["a" .. a.kind] :: Vector3) * V3(1, 0, 1)
-		return floor(at * (V3(q.X * a.side, 0, q.Z) * s))
+		local p = CF(base.Position + b.vel * t) * A(0, yaw + clamp(b.turn * t, -0.7, 0.7), 0) * (V3(q.X * a.side, 0, q.Z) * s)
+		local root = CF(base.Position + b.vel * land) * A(0, yaw + clamp(b.turn * land, -0.7, 0.7), 0) * (a.j * FLAT)
+		local d = (p - root) * FLAT
+		local far = sqrt(max(1, (0.94 * (a.l1 + a.l2)) ^ 2 - (a.j.Y + 0.5 * s) ^ 2))
+		return floor(root + d.Unit * min(d.Magnitude, far))
 	end
 	local function lift(a: Arm, to: Vector3, dur: number, high: number)
 		a.from, a.to, a.u, a.dur, a.lift, a.mode, a.lost = a.p, to, 0, dur, high, "step", false
@@ -147,7 +151,7 @@ function Kraken.finish(o: any, b: any, dt: number)
 			continue
 		end
 		if a.mode == "" or b.vel.Magnitude < 1 and (a.p - base.Position).Magnitude > 22 * s then
-			a.p, a.mode = spot(a, 0), "on"
+			a.p, a.mode = spot(a, 0, 0), "on"
 			a.hold = A(0, yaw, 0)
 		end
 		if a.mode == "step" then
@@ -172,20 +176,20 @@ function Kraken.finish(o: any, b: any, dt: number)
 			if a.mode == "step" then
 				local v = if u > a.off0 then (u - a.off0) / (1 - a.off0) elseif a.u > 0.5 then 1 else a.u
 				local left = max(0, 1 - v) * (1 - a.off0) / rate
-				a.to = spot(a, left + 0.5 * duty / rate)
+				a.to = spot(a, left + 0.5 * duty / rate, left)
 				a.u = clamp(max(v, a.u), a.u, a.u + dt / 0.08)
 			end
 		else
 			if a.mode == "free" then
-				lift(a, spot(a, 0), if b.state == "land" then 0.07 else 0.2, 0)
+				lift(a, spot(a, 0, 0), if b.state == "land" then 0.07 else 0.2, 0)
 			elseif a.mode == "step" then
 				if a.dur >= 1 then
 					a.dur = 0.24
 				end
-				a.to = spot(a, (1 - a.u) * a.dur)
+				a.to = spot(a, (1 - a.u) * a.dur, (1 - a.u) * a.dur)
 				a.u = min(1, a.u + dt / a.dur)
 			else
-				local miss = ((spot(a, 0) - a.p) * FLAT).Magnitude
+				local miss = ((spot(a, 0, 0) - a.p) * FLAT).Magnitude
 				a.late = if miss > 0.35 * s then a.late + dt else 0
 				miss += if a.lost then 9 else 0
 				if miss > (if b.still > 0.3 then 0.6 else 1.5) * s and miss > best then
@@ -195,7 +199,7 @@ function Kraken.finish(o: any, b: any, dt: number)
 		end
 	end
 	if worst and busy < 2 then
-		lift(worst, spot(worst, 0.2), clamp(1.3 / max(1, abs(b.turn)), 0.16, 0.3), 1.1 * s)
+		lift(worst, spot(worst, 0.2, 0.2), clamp(1.3 / max(1, abs(b.turn)), 0.16, 0.3), 1.1 * s)
 		worst.race = false
 	end
 	for _, a in arms do
@@ -226,14 +230,14 @@ end
 -- Кости: присоска стоит в мире, пока тело едет мимо.
 local function curl(b: any, a: Arm, full: CFrame, bone2: CFrame, goal: CFrame, fast: number): CFrame -- завиток догоняет, поэтому на махе отстаёт, как плеть
 	local tip = a.tip or goal
-	tip = tip:Lerp(goal, 1 - exp(-(b.adt or 0) * fast))
+	tip = tip:Lerp(goal, 1 - exp(-(b.tdt or 0) * fast))
 	a.tip = tip
 	return bone2:Inverse() * (full.Rotation:Inverse() * tip)
 end
 function Kraken.plant(b: any, full: CFrame)
 	local nodes, s, o = b.rig.nodes, b.s, b.o
 	local dt = b.adt or 0
-	b.adt = 0
+	b.adt, b.tdt = 0, dt
 	for _, a in b.armList or {} do
 		if a.kind == "B" then
 			continue
@@ -267,7 +271,7 @@ function Kraken.plant(b: any, full: CFrame)
 		end
 		local pole = mirror(set.pole, a.side)
 		local k, e, perp = bow(a, to, pole)
-		if (full * k).Y < (b.base :: CFrame).Y + 0.7 * s and a.mode ~= "free" and not b.own.rise then -- локоть ушёл под снег: дуга вверх
+		if (full * k).Y < (b.base :: CFrame).Y + 0.7 * s and a.mode ~= "free" and (b.own.rise or 9) > 0.75 then -- локоть ушёл под снег: дуга вверх
 			k, e, perp = bow(a, to, full:VectorToObjectSpace(V3(0, 1, 0)) + pole * 0.25)
 		end
 		if a.mode == "on" and (to - e).Magnitude > 0.06 * s then -- щупальце кончилось: присоска отрывается там, докуда дотянулось
@@ -283,10 +287,16 @@ function Kraken.plant(b: any, full: CFrame)
 			local tap = if a.kind == "A" then o.drum * max(0, sin(b.t * 15 - (if a.side < 0 then 0 else 1.3))) else 0
 			local peel = ease((a.hung - 0.08) / 0.25) * 0.25 * (b.racing or 0)
 			goal, fast = a.hold * A(0, a.face, 0) * A(0.5 * tap - peel, 0, 0) * A(0, -a.face, 0), 26
-			goal = goal:Lerp(full.Rotation * w2, 0.33) -- без излома на запястье
+			goal = goal:Lerp(full.Rotation * w2, min(0.33, 0.14 / max(0.1, abs(full:VectorToWorldSpace((e - k).Unit).Y)))) -- без излома на запястье, но и не в снег
 		else
 			local wag = o.rip * sin(b.t * 7 + a.side)
 			goal, fast = full.Rotation * w2 * A(0, a.face, 0) * A(-0.3 + wag, 0, 0) * A(0, -a.face, 0), 11
+			local low = ((full * e).Y - (b.base :: CFrame).Y) / s - set.home.Y -- у самого снега расстилается, а не втыкается
+			if low < 2.8 and (b.own.rise or 9) > 0.75 then
+				local out = full:VectorToWorldSpace(e - k)
+				goal = goal:Lerp(A(0, atan2(-out.X, -out.Z) - a.face, 0), ease(1 - low / 2.8))
+				fast += 34 * ease(1 - low / 2.8)
+			end
 		end
 		nodes[a.i[3]].rot = curl(b, a, full, w2, goal, fast)
 	end
@@ -301,6 +311,7 @@ function Kraken.plant(b: any, full: CFrame)
 		end
 		local goal = flat * (dome * (mirror(o["h" .. x], side) * s - b.homes.Mantle))
 		local look = (flat * dome).Rotation * mirror(o["c" .. x], side)
+		local rib = V3(-side, 0.1, 0.2)
 		local grab = b.own["grab" .. x] :: any -- держит седока или корону: точка в осях земли
 		local w = b.own["hold" .. x] or 0
 		if grab and w > 0 then
@@ -309,16 +320,20 @@ function Kraken.plant(b: any, full: CFrame)
 			if turn then
 				look = look:Lerp(flat.Rotation * turn, w)
 			end
+			local edge = b.own["edge" .. x] :: any
+			if edge then
+				rib = rib:Lerp(flat.Rotation * edge, w)
+			end
 		end
 		a.loc = a.loc:Lerp(goal, 1 - exp(-dt * (if w > 0.6 then 60 else 9)))
 		local wob = V3(0, 0.25 * s * sin(b.t * 1.7 + side), 0.25 * s * sin(b.t * 1.1 + 2 * side)) * (1 - w)
-		local bone = b.o["p" .. x] or V3(0.8, -0.7, 0.1)
-		local k, e, perp = bow(a, a.loc + wob, mirror(bone, side))
+		a.pole = a.pole:Lerp(b.o["p" .. x] or V3(0.8, -0.7, 0.1), 1 - exp(-dt * (if w > 0.6 then 22 else 7)))
+		local k, e, perp = bow(a, a.loc + wob, mirror(a.pole, side))
 		local w1 = frame((k - a.j).Unit, -perp) * a.f1
 		local w2 = frame((e - k).Unit, -perp) * a.f2
 		nodes[a.i[1]].rot, nodes[a.i[2]].rot = w1, w1:Inverse() * w2
-		local world = frame(full:VectorToWorldSpace(look.Unit), full:VectorToWorldSpace(V3(-side, 0.1, 0.2))) * frame(V3(0.1 * side, 1, 0).Unit, V3(-side, 0, 0.2)):Inverse()
-		nodes[a.i[3]].rot = curl(b, a, full, w2, world, 13)
+		local world = frame(full:VectorToWorldSpace(look.Unit), full:VectorToWorldSpace(rib)) * frame(V3(0.1 * side, 1, 0).Unit, V3(-side, 0, 0.2)):Inverse()
+		nodes[a.i[3]].rot = curl(b, a, full, w2, world, if w > 0.6 then 30 else 13)
 	end
 end
 
@@ -419,6 +434,11 @@ end
 P.lie = P.land
 
 local ELBOW = V3(0.55, 0.1, 0.85) -- локоть назад и наружу: не сквозь седока и не сквозь морду
+local SCOOP = V3(0.45, 1, -0.85) -- пока подхватывает: дуга сверху и от морды, конец подныривает игроку под колени сбоку
+local function crook(f: number): Vector3 -- f 1: локоть сзади, 0: спереди; между ними проходит поверху, а не через морду
+	local top = V3(0.35, 1.25, 0.15)
+	return if f > 0.5 then top:Lerp(ELBOW, 2 * f - 1) else SCOOP:Lerp(top, 2 * f)
+end
 -- Посадка: стоит низко, косится на игрока и подставляет щупальце. own.lean: сколько клонится к нему.
 function P.offer(o: any, _: number, i: Kit.Info)
 	rest(o, i)
@@ -432,7 +452,7 @@ function P.offer(o: any, _: number, i: Kit.Info)
 	local x, y = if side < 0 then "R" else "L", if side < 0 then "L" else "R"
 	o["h" .. x] = (o["h" .. x] :: Vector3):Lerp(V3(2.6, 14.6 + 1.6 * tip, 1.2 - 3.2 * o.cr), max(tip, own.shove or 0))
 	o["c" .. x] = V3(0.5, 0.8, -0.35):Lerp(V3(-0.7, 0.3, -0.5), max(tip, own.shove or 0))
-	o["p" .. y] = ELBOW
+	o["p" .. y] = crook(own.fling or 1)
 end
 
 ---------------------------------------------------------------------------
@@ -457,7 +477,7 @@ end
 ---------------------------------------------------------------------------
 -- Приход, посадка, сход, уход
 ---------------------------------------------------------------------------
-local BESIDE, AHEAD = 5.1, -2.1 -- где стоит игрок сбоку от кракена
+local BESIDE, AHEAD = 6, -2.1 -- где стоит игрок сбоку от кракена
 function Kraken.berth(one: any): CFrame
 	return A(0, -one.side * pi / 2, 0) * CF(-one.side * BESIDE, 0, -AHEAD)
 end
@@ -470,12 +490,22 @@ function Kraken.enter(one: any, _: CFrame)
 end
 -- Точка под тазом седока, на неё он садится. hip: сдвиг таза от стойки.
 local function under(one: any, hip: Vector3): Vector3
-	return hip + V3(0, one.doll.d.stand - one.low - 0.42, 0)
+	return hip + V3(0, one.doll.d.stand - one.low - 1.05, 0)
 end
-local function hold(b: any, side: number, at: Vector3?, w: number, turn: Vector3?)
+local function hold(b: any, side: number, at: Vector3?, w: number, turn: Vector3?, edge: Vector3?) -- turn: куда смотрит завиток, edge: ребро, от которого он закручен
 	local x = if side < 0 then "L" else "R"
 	local own: any = b.own
-	own["grab" .. x], own["hold" .. x], own["turn" .. x] = at, w, turn
+	own["grab" .. x], own["hold" .. x], own["turn" .. x], own["edge" .. x] = at, w, turn, edge
+end
+-- Завиток лежит блином: сиденье. Конец щупальца слева-спереди от седока, сам блин у него под бёдрами.
+local PAN = V3(-1.5, 0, -0.5)
+local function pan(b: any, side: number, seat: Vector3, turn: number, w: number)
+	local spin = A(0, turn, 0)
+	local at, look, edge = seat + spin * PAN, spin * V3(1, 0.06, 0), spin * V3(0, 0, -1)
+	if side > 0 then
+		at, look, edge = V3(-at.X, at.Y, at.Z), V3(-look.X, look.Y, look.Z), V3(-edge.X, edge.Y, edge.Z)
+	end
+	hold(b, side, at, w, look, edge)
 end
 -- Вызвали: из сугроба высовываются руки, щупальца хлопают по снегу и вытаскивают тело. Стоял рядом: подползает.
 function Kraken.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame, string?, number)
@@ -488,7 +518,9 @@ function Kraken.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame,
 	own.hat = hill(t, one.gap - 0.75, one.gap - 0.45, one.gap - 0.2, one.gap)
 	-- Щупальце тянется игроку под колени уже на подходе.
 	local feet: CFrame = base:ToObjectSpace(one.spot)
-	hold(b, side, V3(feet.X - 2.1 * side, 1.15, feet.Z), 0.85 * ease(1 - left / 0.5), V3(0.9 * side, 0.45, 0))
+	local reach = ease(1 - left / 0.55) -- сперва перед мордой и поверху, потом вниз: не сквозь подходящего
+	own.fling = 1 - reach
+	pan(b, side, V3(-abs(feet.X) - 1 + 2 * sin(pi * reach), 3.2 + 5 * (1 - ease(1 - left / 0.3)), feet.Z - 3.4 - 1.5 * sin(pi * reach)), -pi / 2, 0.9 * reach)
 	if not one.hits.dig then
 		return base, if left < 0.45 then "offer" else nil, 0.3
 	end
@@ -534,6 +566,7 @@ Kraken.board = { long = 1.95, root = 0.35, free = 1.34, sat = SIT, weight = 6, p
 	own.shove = hill(t, 0.3, 0.5, 0.85, 1.05)
 	own.cr = ease((t - 0.48) / 0.35)
 	own.hat = 0
+	own.fling = ease((t - 0.5) / 0.4)
 	return "offer", 0.2
 end }
 -- Куда рукой: за само щупальце перед собой.
@@ -541,7 +574,7 @@ local function rope(b: any, side: number, far: number): (Vector3, Vector3)
 	local a: Arm = b.arms[if side < 0 then "BL" else "BR"]
 	local flat = b.body:Inverse()
 	local to = (b.own["grab" .. (if side < 0 then "L" else "R")] :: any) or Vector3.zero
-	local k, e = bow(a, flat * to, mirror(ELBOW, side))
+	local k, e = bow(a, flat * to, mirror(a.pole, side))
 	k, e = b.body * k, b.body * e
 	return e + (k - e).Unit * far, (k - e).Unit
 end
@@ -552,13 +585,14 @@ function Kraken.climb(one: any, t: number): (Stance.Spec, any)
 	local H = ride.hip * k
 	local X, Z = -BESIDE, AHEAD
 	local yaw = -pi / 2
+	local low = max(-0.95 * k, 0.75 - under(one, Vector3.zero).Y) -- присел до завитка, а тот лежит на снегу
 	local path = {
-		{ 0, V3(X, 0, Z) }, { 0.14, V3(X, -0.12, Z) }, { 0.32, V3(X + 0.15, -0.95, Z + 0.05), hold = true }, { 0.46, V3(X + 0.05, -0.1, Z + 0.1) }, { 0.78, V3(X + 0.5, 0.78 * H.Y, Z + 1) },
-		{ 1.03, V3(-1.9, H.Y + 1.75, H.Z + 0.3) }, { 1.19, V3(-0.2, H.Y + 1, H.Z + 0.05) }, { SIT, H },
+		{ 0, V3(X, 0, Z) }, { 0.14, V3(X, -0.12, Z) }, { 0.34, V3(X - 1.1, low, Z), hold = true }, { 0.48, V3(X - 0.95, -0.1, Z + 0.1) }, { 0.78, V3(X + 0.5, 0.78 * H.Y, Z + 1) },
+		{ 1.03, V3(-1.9, H.Y + 1.75, H.Z + 0.3) }, { 1.16, V3(-0.6, H.Y + 1.55, H.Z + 0.1) }, { SIT, H },
 	}
 	local hip: Vector3 = keys(path, t)
 	local on = ease((t - 0.2) / 0.1) -- сидит на щупальце
-	local off = ease((t - 1.17) / 0.1)
+	local off = ease((t - 1.1) / 0.1)
 	local turn = yaw * (1 - ease((t - 0.55) / 0.55))
 	local air = on * (1 - off)
 	local swing = 0.28 * hill(t, 0.36, 0.5, 0.6, 0.8) - 0.22 * hill(t, 0.78, 0.98, 1.02, 1.2) -- рывок вверх и торможение
@@ -572,7 +606,7 @@ function Kraken.climb(one: any, t: number): (Stance.Spec, any)
 	local function foot(side: number): Vector3
 		local ground = V3(X, 0, Z) + A(0, yaw, 0) * V3(0.5 * k * side, 0, 0)
 		local kick = air * sin(t * 13 + side * 0.9)
-		local hang = hip + V3(0, st, 0) + spin * (V3(0.42 * side, -1.75, -0.95 + 0.45 * kick) * k * (st / 3 / k))
+		local hang = hip + V3(0, st, 0) + spin * (V3(0.42 * side, -1.75, -1.3 + 0.35 * kick) * k * (st / 3 / k))
 		local f = ground:Lerp(hang, ease((t - (if side < 0 then 0.3 else 0.34)) / 0.14))
 		return V3(f.X * side, max(0, f.Y), f.Z) / k
 	end
@@ -582,20 +616,17 @@ function Kraken.climb(one: any, t: number): (Stance.Spec, any)
 	local whee = hill(t, 0.62, 0.78, 1.0, 1.15)
 	s.lh = V3(0.4, -1.3, -0.8)
 	s.rh = V3(0.4, -1.3, -0.8):Lerp(V3(0.75, 1.55, -0.1 + 0.25 * sin(t * 15)), whee)
-	-- Щупальце: подныривает под колени, несёт, ссадив, уходит вбок.
-	local dip = V3(-one.side * 0, 0, 0)
-	local seat = under(one, hip) + dip
-	local come = V3(X + 2.1, 1.15, Z)
-	local at = come:Lerp(seat, ease((t - 0.08) / 0.2))
-	if t > 1.17 then -- вытянул из-под него вниз и в сторону
-		local w = (t - 1.17) / 0.3
-		at = under(one, keys(path, 1.17) :: Vector3) + V3(-3.4 * ease(w), -0.7 * sin(pi * min(1, w)), 0.6 * w)
+	-- Щупальце: заходит сбоку за колени, несёт, ссадив, вытягивается туда же, откуда пришло.
+	local seat = under(one, hip)
+	if t < 0.34 then
+		local set = under(one, V3(X - 1.1, low, Z))
+		local w = ease((t - 0.05) / 0.23)
+		seat = V3(X - 1, 3.2 - 1.2 * ease(t / 0.14), Z - 3.4):Lerp(V3(set.X - 0.15 * (1 - w), set.Y - 0.25 * hill(t, 0.1, 0.24, 0.26, 0.34), set.Z), w)
+	elseif t > 1.04 then -- подбросил и выдернулся, седок долетает сам
+		local w = (t - 1.04) / 0.2
+		seat = under(one, keys(path, 1.04) :: Vector3) + V3(-3.6 * ease(w), -0.5 * w, 0.3 * w)
 	end
-	if one.side > 0 then
-		at = V3(-at.X, at.Y, at.Z)
-	end
-	local back = A(0, turn, 0) * V3(0, 0.75, 0.65) -- завиток за спиной: спинка качелей
-	hold(b, one.side, at, 1 - ease((t - 1.22) / 0.25), V3(back.X * -one.side, back.Y, back.Z))
+	pan(b, one.side, seat, turn, 1 - ease((t - 1.2) / 0.25))
 	local o: any = { step = t < 0.36 }
 	local r1, dir = rope(b, one.side, 1.0)
 	local r2: Vector3 = (rope(b, one.side, 1.5))
@@ -603,7 +634,7 @@ function Kraken.climb(one: any, t: number): (Stance.Spec, any)
 		r1, r2 = V3(-r1.X, r1.Y, r1.Z), V3(-r2.X, r2.Y, r2.Z)
 	end
 	local _ = dir
-	local take = hill(t, 0.16, 0.3, 1.1, 1.18)
+	local take = hill(t, 0.16, 0.3, 1.0, 1.07)
 	local horn = ease((t - 1.24) / 0.16)
 	local function hand(side: number, p: Vector3, w: number): any
 		if horn > 0 then
@@ -620,82 +651,79 @@ function Kraken.climb(one: any, t: number): (Stance.Spec, any)
 	return s, o
 end
 
-local GRAB, LAND = 0.2, 0.86
-Kraken.leave = { long = 1.2, off = 0.45, feet = LAND, pose = function(one: any, t: number): (string?, number)
+local DROP, LAND = 0.74, 0.88 -- завиток донёс до снега; обе ноги на снегу
+Kraken.leave = { long = 1.2, off = 0.3, feet = LAND, pose = function(one: any, t: number): (string?, number)
 	local own = one.body.own
 	own.side = one.side
-	own.lean = 0.9 * ease((t - 0.1) / 0.6)
-	own.cr = 1 - ease((t - 0.75) / 0.35)
-	own.shove = hill(t, 0.6, 0.75, 1.0, 1.2)
+	own.lean = ease((t - 0.25) / 0.4)
+	own.cr = 1 - ease((t - 0.62) / 0.35)
+	own.shove = hill(t, 0.5, 0.62, 0.9, 1.1)
 	own.hat = 0
+	own.fling = 1 - hill(t, 0.36, 0.66, 0.92, 1.18)
 	return "offer", 0.2
 end }
-local SPOT = V3(5.2, 0, -1.5)
 function Kraken.spot(one: any): CFrame
-	return CF(SPOT.X * one.side, 0, SPOT.Z) * A(0, one.side * pi / 2, 0)
+	return CF(BESIDE * one.side, 0, AHEAD) * A(0, one.side * pi / 2, 0)
 end
--- Щупальце подставляет завиток, как крюк; седок хватается двумя руками, соскакивает и съезжает на нём маятником.
+-- Щупальце подставляет завиток сбоку; седок перескакивает на него, съезжает дугой вниз, у снега завиток пружинит, и седок спрыгивает.
 function Kraken.slide(one: any, t: number): (Stance.Spec, any)
 	local b, k = one.body, one.doll.k
 	local ride = Kraken.sit(one, nil)
-	if t < GRAB or not one.off0 then
-		one.off0 = ride.hip * k
-	end
+	local H = ride.hip * k
+	local X, Z = -BESIDE, AHEAD
 	local st = one.doll.d.stand
-	local from: Vector3 = one.off0
-	local to = V3(-SPOT.X, 0, SPOT.Z)
-	local yaw = -pi / 2
-	local over = st + 1.95 * k -- хват над головой
-	local u = clamp((t - GRAB) / (LAND - GRAB), 0, 1)
-	local hook: Vector3 = keys({ { 0, from + V3(-0.95 * k, st + 1.5 * k, -0.35) }, { 0.22, from + V3(-1.7, st + 1.95 * k, -0.4) }, { 0.6, V3(-4.7, from.Y * 0.55 + over, -0.6) }, { 1, to + V3(0.15, over - 0.1, 0) } }, u)
-	-- Маятник: ноги отстают, потом вылетают вперёд и под себя.
-	local fall = hill(u, 0.05, 0.3, 0.45, 0.8)
-	local fwd = hill(u, 0.55, 0.8, 0.85, 1)
-	local hip = hook - V3(0, over, 0) + V3(0.75 * fall - 0.35 * fwd, 0.1, 0)
-	hip = from:Lerp(hip, ease((t - GRAB) / 0.16))
-	if t > LAND then
-		hip = to
-	end
-	local dip = hill(t, LAND - 0.02, LAND + 0.09, LAND + 0.12, LAND + 0.34)
-	local turn = yaw * ease((u - 0.1) / 0.6)
-	local free = ease((t - GRAB + 0.04) / 0.16)
+	local low = max(-0.95 * k, 0.75 - under(one, Vector3.zero).Y)
+	local path = {
+		{ 0, H }, { 0.08, H + V3(0, -0.18, 0) }, { 0.2, V3(-1.5, H.Y + 0.95, H.Z - 0.1) }, { 0.3, V3(-2.7, H.Y + 0.35, H.Z - 0.3) }, { 0.5, V3(X - 1.3, 0.62 * H.Y, Z + 0.6) },
+		{ DROP, V3(X - 1.1, low + 0.1, Z) }, { 0.8, V3(X - 0.65, 0.3, Z) }, { LAND, V3(X, 0, Z) },
+	}
+	local hip: Vector3 = keys(path, t)
+	local turn = -pi / 2 * ease((t - 0.3) / 0.38)
+	local on = hill(t, 0.1, 0.24, DROP - 0.01, 0.84) -- ноги висят
+	local swing = 0.3 * hill(t, 0.32, 0.48, 0.55, DROP) - 0.25 * hill(t, 0.62, DROP, DROP + 0.02, LAND) -- откинулся на спуске, кивнул на остановке
+	local dip = hill(t, LAND - 0.02, LAND + 0.08, LAND + 0.1, LAND + 0.3)
 	local s = Stance.of({})
-	s.hip = hip / k - V3(0, 0.75 * dip, 0)
-	s.lean = V3(-0.3 * fall + 0.25 * fwd + 0.22 * dip, turn, -0.25 * fall * (1 - ease((u - 0.1) / 0.6)))
-	s.back = V3(-0.12 * fall + 0.2 * fwd + 0.25 * dip, 0, 0)
-	s.look = V3(turn, 0.25 * hill(u, 0, 0.1, 0.3, 0.6) - 0.4 * hill(u, 0.4, 0.6, 0.85, 1) + 0.12 * ease((t - LAND - 0.1) / 0.2), 0)
+	s.hip = hip / k - V3(0, 0.8 * dip, 0)
+	s.lean = V3(-0.1 * on + swing + 0.24 * dip, turn, 0.3 * hill(t, 0.08, 0.16, 0.22, 0.34))
+	s.back = V3(0.1 * on + 0.7 * swing + 0.25 * dip, 0, 0)
+	s.look = V3(turn * (1 - 0.5 * hill(t, 0.34, 0.45, 0.55, 0.7)), -0.3 * hill(t, 0.3, 0.45, 0.62, 0.8) + 0.16 * ease((t - LAND - 0.12) / 0.16), 0)
 	local spin = A(0, turn, 0)
 	local function foot(side: number): Vector3
-		local f = hip + V3(0, st, 0) + spin * (V3(0.36 * side, -2.45 + 0.75 * fwd + 0.1 * side * fall, 0.55 * fall - 0.75 * fwd + 0.18 * side * fall) * k * (st / 3 / k))
-		local down = to + A(0, yaw, 0) * V3(0.5 * k * side, 0, if side < 0 then 0.18 else -0.12)
-		f = f:Lerp(down, ease((u - 0.84) / 0.16))
+		local kick = on * sin(t * 15 + side * 0.9)
+		local hang = hip + V3(0, st, 0) + spin * (V3(0.42 * side, -1.75, -1.3 + 0.3 * kick) * k * (st / 3 / k))
+		local down = V3(X, 0, Z) + A(0, -pi / 2, 0) * V3(0.5 * k * side, 0, if side < 0 then 0.16 else -0.12)
+		local f = hang:Lerp(down, ease((t - (if side < 0 then 0.72 else 0.74)) / 0.13))
 		return V3(f.X * side, max(0, f.Y), f.Z) / k
 	end
 	s.lf, s.rf = foot(-1), foot(1)
-	local toe = 0.7 * hill(u, 0, 0.2, 0.7, 0.95)
+	local toe = 0.35 * on
 	s.lt, s.rt = V3(turn, toe, 0), V3(-turn, toe, 0)
-	s.lh, s.rh = V3(0.25, 1.9, -0.25), V3(0.25, 1.9, -0.25)
-	local done = ease((t - LAND) / 0.2)
-	s.lh, s.rh = s.lh:Lerp(V3(0.75, -1.0, -0.5), done), s.rh:Lerp(V3(0.75, -1.0, -0.5), done)
-	s = Stance.mix(ride, s, free)
+	-- Приземлился: руки вперёд для равновесия, потом вдоль тела.
+	local calm = ease((t - LAND - 0.1) / 0.2)
+	s.lh, s.rh = V3(0.75, -0.55, -1.05):Lerp(V3(0.7, -1.35, -0.1), calm), V3(0.8, -0.5, -0.95):Lerp(V3(0.7, -1.35, -0.1), calm)
+	-- Завиток: ждёт слева от купола, едет под седоком, у снега приседает и убирается туда же, откуда подходил.
+	local seat = under(one, hip)
+	if t < 0.3 then
+		seat = under(one, keys(path, 0.3) :: Vector3) + V3(-2.4 * (1 - ease(t / 0.2)), 0.2 - 0.2 * ease((t - 0.2) / 0.1), 0)
+	elseif t > DROP then
+		local w = ease((t - 0.84) / 0.22)
+		seat = under(one, V3(X - 1.1, low + 0.1, Z)) + V3(0.1 * w, 0.35 * hill(t, DROP, 0.8, 0.82, 0.9) + 2.2 * w * w, -3.4 * w)
+	end
+	pan(b, one.side, seat, turn, ease(t / 0.14) * (1 - ease((t - 0.98) / 0.22)))
+	s = Stance.mix(ride, s, ease((t - 0.05) / 0.12))
 	local o: any = { step = true }
-	-- Точка хвата на щупальце: завиток смотрит вверх, руки на его нижнем сгибе.
-	local at = hook
-	local w = ease(t / GRAB)
-	local rel = 1 - ease((t - LAND - 0.02) / 0.1)
-	if t > LAND then
-		at = hook + V3(0.9, 0.7, 0) * ease((t - LAND) / 0.35)
-	end
-	local g = at + V3(0, 0.1, 0)
+	local take, horn = hill(t, 0.18, 0.28, 0.7, 0.78), 1 - ease((t - 0.06) / 0.09)
+	local r1, r2 = (rope(b, one.side, 1.0)), (rope(b, one.side, 1.5)) :: any
 	if one.side > 0 then
-		g = V3(-g.X, g.Y, g.Z)
+		r1, r2 = V3(-r1.X, r1.Y, r1.Z), V3(-r2.X, r2.Y, r2.Z)
 	end
-	hold(b, one.side, g, w, V3(0.2 * one.side, 1, 0))
-	local reach = ease((t - 0.02) / (GRAB - 0.04)) * rel
-	if reach > 0 then
-		local r = spin * V3(0.17, 0, 0)
-		o.lh, o.rh = { at = hook - r + V3(0, -0.12, 0), n = V3(0, -1, 0), w = reach }, { at = hook + r + V3(0, 0.12, 0), n = V3(0, -1, 0), w = reach }
+	local function hand(side: number, p: Vector3): any
+		if horn > 0 then
+			return { at = Kraken.rest(b, side), n = V3(0.45 * side, 0.85, 0.1), w = horn }
+		end
+		return if take > 0 then { at = p + V3(0, 0.34, 0), n = V3(0, 1, 0), w = take } else nil
 	end
+	o.lh, o.rh = hand(-1, r1), hand(1, r2)
 	return s, o
 end
 
