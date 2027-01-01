@@ -250,7 +250,7 @@ born() sit() stick = V3(0, 0, -1) run(1.5) me.attrs.Mount = nil
 clean("продан на бегу")
 born() sit() stick = V3(0, 0, -1) run(1) vy = 50 * (look.spring or 1) run(0.2) me.attrs.Mount = nil
 clean("продан в прыжке")
-born() sit() run(9) check("трюк сам начался", Mount.all[me] and Mount.all[me].trick ~= nil) me.attrs.Mount = nil clean("продан на трюке")
+born() sit() run(7) check("трюк сам начался", Mount.all[me] and Mount.all[me].trick ~= nil) me.attrs.Mount = nil clean("продан на трюке")
 -- 4. Стены.
 do
 	born() sit()

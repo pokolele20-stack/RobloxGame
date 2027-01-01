@@ -66,8 +66,9 @@ local stick, sent = Vector3.zero, {}
 Mount.input = function() return stick end
 Net.Send = function(name) if name == "Mount.Off" then me.attrs.Mount = nil end end
 local cam = WS.CurrentCamera
+if string.find(arg, "_by") then Mount.source = function() return CFrame.new(r.Position.X + 9, ICE, r.Position.Z - 9) * CFrame.Angles(0, 2.2, 0) end end -- _by: зверь уже стоит рядом, как во дворе
 -- Чужой: его ведёт не этот экран. Корень приходит двадцать раз в секунду с опозданием 0,15 с и между письмами плавно догоняет, как по сети.
-local KIND = if string.find(arg, "_dome") then "prism_ceratops" elseif string.find(arg, "_fire") then "inferno_dragon" elseif string.find(arg, "_hoop") then "hoop_cobra" elseif string.find(arg, "_mammoth") then "frost_mammoth" elseif string.find(arg, "_hare") then "frost_jerboa" else "storm_wolf"
+local KIND = if string.find(arg, "_dome") then "prism_ceratops" elseif string.find(arg, "_fire") then "inferno_dragon" elseif string.find(arg, "_hoop") then "hoop_cobra" elseif string.find(arg, "_mammoth") then "frost_mammoth" elseif string.find(arg, "_hare") then "frost_jerboa" elseif string.find(arg, "_king") then "yeti_king" elseif string.find(arg, "_grove") then "grove_tortoise" else "storm_wolf"
 local guest = string.find(arg, "_guest") ~= nil
 local mail, truth, sentAt = {}, nil, 0
 if guest then
@@ -87,9 +88,9 @@ local function net(dt)
 	while mail[2] and mail[2][1] <= now do table.remove(mail, 1) end
 	if mail[2] and mail[1][1] <= now then r.CFrame = mail[1][2]:Lerp(mail[2][2], (now - mail[1][1]) / (mail[2][1] - mail[1][1])) end
 end
-local VIEW = { side = { V3(19, 5, 0), V3(0, 4.3, 0), 42 }, left = { V3(-19, 5, 0), V3(0, 4.3, 0), 42 }, near = { V3(11, 7, 1), V3(0, 6, 0.5), 45 }, front = { V3(2.5, 6, -19), V3(0, 4.6, 0), 42 }, back = { V3(3, 10, 17), V3(0, 5, 0), 45 }, top = { V3(1, 26, 9), V3(0, 3, 0), 40 }, face = { V3(-6, 7.5, -17), V3(0, 4.6, 0), 42 }, quarter = { V3(-13, 7, -13), V3(0, 4.4, 0), 42 } }
+local VIEW = { nape = { V3(-4, 13.5, 3.5), V3(0, 8.4, -1), 40 }, high = { V3(-15, 12, -12), V3(0, 7, 0), 45 }, side = { V3(19, 5, 0), V3(0, 4.3, 0), 42 }, left = { V3(-19, 5, 0), V3(0, 4.3, 0), 42 }, near = { V3(11, 7, 1), V3(0, 6, 0.5), 45 }, front = { V3(2.5, 6, -19), V3(0, 4.6, 0), 42 }, back = { V3(3, 10, 17), V3(0, 5, 0), 45 }, top = { V3(1, 26, 9), V3(0, 3, 0), 40 }, face = { V3(-6, 7.5, -17), V3(0, 4.6, 0), 42 }, quarter = { V3(-13, 7, -13), V3(0, 4.4, 0), 42 } }
 local see, eye, turn, last = nil, nil, nil, nil
-local big = if string.find(arg, "_mammoth") then 1.6 elseif string.find(arg, "_hare") then 1.6 elseif string.find(arg, "_hoop") then 1.5 else 1
+local big = if string.find(arg, "_mammoth") then 1.6 elseif string.find(arg, "_hare") then 1.6 elseif string.find(arg, "_hoop") then 1.5 elseif string.find(arg, "_king") then 1.25 else 1
 local function lens(dt)
 	local one = Mount.all[me]
 	if view == "film" then
