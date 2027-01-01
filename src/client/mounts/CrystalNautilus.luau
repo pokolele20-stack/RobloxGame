@@ -309,16 +309,20 @@ function P.idle(o: any, _: number, i: Kit.Info)
 	rest(o, i)
 end
 local NOD = { { -0.25, 0.03 }, { 0, -0.03 }, { 0.2, 0.24 }, { 0.47, -0.13 }, { 0.75, 0.04 }, { 1, -0.03 }, { 1.2, 0.24 } }
+local SURGE = { { -0.12, 0.72 }, { 0, 0.8 }, { 0.32, -0.74 }, { 0.47, -0.84 }, { 0.88, 0.72 }, { 1, 0.8 } }
+local SNAP = 0.95
 -- Толчок: on во сколько раз сильнее. 0 это миг, когда голова пошла в раковину.
 local function pulse(o: any, p: number, on: number)
 	local draw = ease(p / 0.17) * (1 - ease((p - 0.24) / 0.6)) -- рывком внутрь, медленно наружу
 	o.ret = 0.36 * on * draw
-	o.z = -on * 0.62 * (sin(TAU * (p - 0.3)) + 0.17 * sin(2 * TAU * (p - 0.3))) -- быстрее всего в конце толчка, дальше вода тормозит
+	o.z = on * keys(SURGE, p) -- струя ударила: рывок раковиной вперёд, дальше вода медленно съедает ход
 	-- Струя бьёт ниже середины: раковину задрало, потом маятник кивнул вперёд и успокоился.
 	o.pitch = -0.1 - 0.12 * on + on * keys(NOD, p)
 	o.y = HOVER + 0.08 + on * 0.1 * wave(p, 0.32)
-	o.bun = 0.45 + 0.55 * hill(p, 0.0, 0.13, 0.36, 0.92)
-	o.fan = -0.05 + on * 0.5 * hill(p, 0.42, 0.9, 0.96, 1.06) * (1 - 0) + on * 0.5 * (1 - ease(p / 0.07))
+	-- Щупальца: раскрылись зонтом, пока набирает воду; схлопнулись пучком вместе со струёй; скользит вытянутым.
+	local open = (1 - ease((p - SNAP + 1) / 0.14)) + ease((p - 0.46) / 0.36) * (1 - ease((p - SNAP) / 0.14))
+	o.bun = 1 - (0.35 + 0.4 * on) * open
+	o.fan = -0.05 + on * 0.95 * open
 	o.stir = 0.4
 end
 function P.walk(o: any, p: number, i: Kit.Info)
@@ -507,7 +511,7 @@ function Nautilus.climb(one: any, t: number): (Stance.Spec, any)
 	local turn = yaw * (1 - ease((t - 0.42) / 0.5))
 	local L1, R1 = V3(ride.lf.X * -k, ride.lf.Y * k, ride.lf.Z * k), ride.rf * k
 	local path = {
-		{ 0, V3(X, 0, Z) }, { 0.14, V3(X + 0.1, -0.3 * k, Z + 0.05) }, { 0.3, V3(X + 0.7, -0.05, Z + 0.1) }, { 0.48, V3(-2.95, 1.6, Z) }, { SIT, V3(-1.35, L1.Y + 0.05, 0.5 * (Z + H.Z)) }, { 0.8, V3(-0.4, H.Y - 0.12, H.Z) }, { 0.95, H },
+		{ 0, V3(X, 0, Z) }, { 0.14, V3(X + 0.1, -0.22 * k, Z + 0.05), hold = true }, { 0.3, V3(X + 0.7, 0, Z + 0.1) }, { 0.48, V3(-2.95, 1.6, Z) }, { SIT, V3(-1.35, L1.Y + 0.05, 0.5 * (Z + H.Z)) }, { 0.8, V3(-0.4, H.Y - 0.12, H.Z) }, { 0.95, H },
 	}
 	local hip: Vector3 = keys(path, t)
 	-- Щупальце-ступенька: лежит у ног, принимает ступню, поднимает и уходит из-под неё.
@@ -520,7 +524,7 @@ function Nautilus.climb(one: any, t: number): (Stance.Spec, any)
 		local u = clamp((t - a) / (c - a), 0, 1)
 		return from:Lerp(to, ease(u)) + V3(0, high * sin(pi * u), 0)
 	end
-	local lf = step_(floor * V3(-0.5 * k, 0, 0), L1, 0.34, SIT, 1.0)
+	local lf = step_(floor * V3(-0.5 * k, 0, 0), L1, 0.28, SIT, 1.0)
 	local rf = if t < 0.66 then step_(floor * V3(0.5 * k, 0, 0), tread, 0.1, 0.26, 0.35) else step_(tread, R1, 0.66, 0.88, 0.45)
 	local s = Stance.of({})
 	s.hip = hip / k
@@ -587,10 +591,11 @@ function Nautilus.slide(one: any, t: number): (Stance.Spec, any)
 	else
 		one.fly = nil
 	end
+	local knees = one.doll.d.knees -- у R6 нога палкой: гасит не коленом, а раньше
 	local turn = 0.5 * ease((t - 0.14) / 0.42)
 	local crouch = hill(t, 0, 0.15, 0.17, 0.28)
 	local path = {
-		{ 0, H }, { 0.15, H + V3(-0.25, -0.55 * k, 0.05) }, { JUMP, H + V3(-0.95, 0.35, 0) }, { 0.4, V3(GO.X * 0.52, H.Y + 0.85, (H.Z + GO.Z) / 2) }, { 0.54, V3(GO.X * 0.8, 0.62 * H.Y + 0.3, GO.Z) }, { LAND, V3(GO.X, 0.05, GO.Z) }, { LAND + 0.1, V3(GO.X, -0.85 * k, GO.Z) }, { LAND + 0.36, V3(GO.X, 0, GO.Z) },
+		{ 0, H }, { 0.15, H + V3(-0.25, -0.33 * k, 0.05), hold = true }, { JUMP, H + V3(-0.95, 0.35, 0) }, { 0.4, V3(GO.X * 0.52, H.Y + 0.85, (H.Z + GO.Z) / 2) }, { 0.54, V3(GO.X * 0.8, 0.62 * H.Y + 0.3, GO.Z) }, { LAND, V3(GO.X, 0.05, GO.Z), hold = not knees }, { LAND + 0.1, V3(GO.X, if knees then -0.85 * k else 0, GO.Z) }, { LAND + 0.36, V3(GO.X, 0, GO.Z) },
 	}
 	local hip: Vector3 = keys(path, t)
 	local fly = hill(t, 0.2, 0.3, 0.5, LAND)

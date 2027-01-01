@@ -47,13 +47,13 @@ local RIM = { -- чем каждое звено может лечь на сне�
 	{ { 2.83, 8.19 }, { 4.82, 8.18 }, { 6.37, 7.46 }, { 6.76, 5.15 } },
 }
 -- Нижняя точка хвоста, если первый сустав повернут на a1. up: высота корня хвоста над снегом, tilt: наклон тела. Отдаёт высоту и где она (назад).
-local function low(q: { number }, a1: number, up: number, tilt: number): (number, number)
+local function low(q: { number }, a1: number, up: number, tilt: number, last: number?): (number, number, number)
 	local y, z, sum = up, 0, tilt
-	local best, back = 99, 0
+	local best, back, mid = 99, 0, 0 -- mid: середина завитка
 	for n = 1, 5 do
 		sum += if n == 1 then a1 else q[n]
 		local c, s = cos(sum), sin(sum)
-		for _, p in RIM[n] do
+		for _, p in if n <= (last or 5) then RIM[n] else {} do
 			local py, pz = p[1] - J[n][1], p[2] - J[n][2]
 			local h = y + py * c - pz * s
 			if h < best then
@@ -63,9 +63,10 @@ local function low(q: { number }, a1: number, up: number, tilt: number): (number
 		if n < 5 then
 			local py, pz = J[n + 1][1] - J[n][1], J[n + 1][2] - J[n][2]
 			y, z = y + py * c - pz * s, z + py * s + pz * c
+			mid += if n > 1 then z / 3 else 0
 		end
 	end
-	return best, back
+	return best, back, mid
 end
 Horse.low = low
 local function stand(q: { number }, up: number, tilt: number): number -- первый сустав, при котором хвост лежит на снегу
@@ -114,11 +115,11 @@ function Horse.finish(o: any, b: any, dt: number)
 		end
 		local c, sn = cos(p), sin(p)
 		local up = 3.95 - 0.91 * c - 0.88 * sn
-		local deep, back = low(q, q[1], up, p)
+		local deep, _, back = low(q, q[1], up, p, 4)
 		local root = -0.46 - 0.91 * sn + 0.88 * c
 		local y = -deep + o.up
 		o.y = max(y, o.y + (y - o.y) * o.tall)
-		o.z += (2.2 - root - back - o.z) * o.tall
+		o.z += (3.9 - root - back - o.z) * o.tall
 	end
 	b.ndt = (b.ndt or 0) + dt
 end
@@ -447,7 +448,7 @@ function Horse.call(one: any, t: number, left: number, at: Vector3): (Stance.Spe
 end
 function Horse.climb(one: any, t: number): (Stance.Spec, any)
 	local b, k, side = one.body, one.doll.k, one.side
-	local ride = Saddle.sit(one)
+	local ride: any = Saddle.sit(one)
 	if side > 0 then
 		ride = Stance.flip(ride)
 	end
@@ -478,11 +479,12 @@ function Horse.climb(one: any, t: number): (Stance.Spec, any)
 	local rf = Sea.step(t, floor(1, A0, COME), floor(1, A1, FACE) + V3(0.1, 0, 0), 0, 0.15, 0.3)
 	local lf = Sea.step(t, floor(-1, A0, COME), floor(-1, A1, FACE), 0.1, 0.25, 0.3)
 	local off = ease((t - JUMP + 0.02) / 0.09)
-	local r0: Vector3, l0: Vector3 = (ride :: any).rf, (ride :: any).lf
+	local r0: Vector3, l0: Vector3 = ride.rf, ride.lf
 	local hang, hangl = r0 * k, V3(-l0.X, l0.Y, l0.Z) * k
 	local over = keys({ { JUMP - 0.06, hip + V3(-0.3, 0.2, 0.9) }, { 0.52, hip + V3(0.1, 1.2, 2.1) }, { 0.66, hip + V3(1.5, 1.95, 1.55) }, { 0.78, hip + V3(1.9, 1.3, 0.2) }, { SAT, hang } }, t)
 	local tuck = keys({ { JUMP - 0.06, hip + V3(-0.35, 0.05, 0.5) }, { 0.54, hip + V3(-0.35, 0.5, 0.75) }, { 0.7, hip + V3(-0.75, 0.5, 0.3) }, { SAT, hangl } }, t)
-	rf, lf = rf:Lerp(over, off), lf:Lerp(tuck, off)
+	rf = rf:Lerp(over, off)
+	lf = lf:Lerp(tuck, off)
 	s.lf, s.rf = V3(-lf.X, lf.Y, lf.Z) / k, rf / k
 	local toe = 0.55 * hill(t, JUMP - 0.05, JUMP + 0.05, 0.72, SAT)
 	s.lt, s.rt = V3(turn, toe, 0), V3(-turn, toe, 0)
@@ -529,7 +531,7 @@ function Horse.spot(one: any): CFrame
 end
 function Horse.slide(one: any, t: number): (Stance.Spec, any)
 	local b, k, side = one.body, one.doll.k, one.side
-	local ride = Saddle.sit(one)
+	local ride: any = Saddle.sit(one)
 	if side > 0 then
 		ride = Stance.flip(ride)
 	end
@@ -558,7 +560,7 @@ function Horse.slide(one: any, t: number): (Stance.Spec, any)
 	s.lean = V3(0.5 * lift + 0.22 * hill(t, LAND - 0.02, LAND + 0.1, LAND + 0.12, LAND + 0.32), turn, 0.12 * lift)
 	s.back = V3(0.15 * lift + 0.25 * hill(t, LAND - 0.02, LAND + 0.1, LAND + 0.12, LAND + 0.32), 0, 0)
 	s.look = V3(0.2 * hill(t, 0.3, 0.45, 0.6, 0.75), -0.25 * hill(t, 0.34, 0.46, 0.6, 0.76), 0)
-	local r0: Vector3, l0: Vector3 = (ride :: any).rf, (ride :: any).lf
+	local r0: Vector3, l0: Vector3 = ride.rf, ride.lf
 	local hang, hangl = r0 * k, V3(-l0.X, l0.Y, l0.Z) * k
 	local over = keys({ { 0, hang }, { 0.12, hip + V3(1.7, 1.3, 0.9) }, { 0.22, hip + V3(0.9, 1.9, 1.9) }, { 0.32, hip + V3(0, 1.0, 1.7) }, { 0.46, hip + V3(0.3, 0.35, 0.6) }, { LAND, hip + V3(0.45, 0.2, -0.1) } }, t)
 	local left = keys({ { 0, hangl }, { 0.2, hip + V3(-0.3, 0.3, 0.1) }, { 0.34, hip + V3(-0.4, 0.05, 0.1) }, { 0.5, hip + V3(-0.5, 0.55, 0.2) }, { LAND, hip + V3(-0.5, 0.2, -0.3) } }, t)
@@ -567,7 +569,8 @@ function Horse.slide(one: any, t: number): (Stance.Spec, any)
 	local endL, endR = V3(GO.X, 0, GO.Z) + A(0, TURN, 0) * V3(-0.5 * k, 0, 0), V3(GO.X, 0, GO.Z) + A(0, TURN, 0) * V3(0.5 * k, 0, 0)
 	local down = ease((t - LAND + 0.12) / 0.12)
 	local rf, lf = over:Lerp(landR, down), left:Lerp(landL, down)
-	lf, rf = Sea.step(t, lf, endL, LAND + 0.1, LAND + 0.27, 0.3), Sea.step(t, rf, endR, LAND + 0.22, LAND + 0.4, 0.3)
+	lf = Sea.step(t, lf, endL, LAND + 0.1, LAND + 0.27, 0.3)
+	rf = Sea.step(t, rf, endR, LAND + 0.22, LAND + 0.4, 0.3)
 	s.lf, s.rf = V3(-lf.X, max(0, lf.Y), lf.Z) / k, V3(rf.X, max(0, rf.Y), rf.Z) / k
 	local toe = 0.45 * hill(t, 0.06, 0.2, 0.5, LAND - 0.04)
 	s.lt, s.rt = V3(turn, toe, 0), V3(-turn, toe, 0)
@@ -610,19 +613,19 @@ end
 -- Трюк
 ---------------------------------------------------------------------------
 -- Сжал завиток до отказа, выстрелил и встал на нём во весь рост. Держит равновесие на хвосте, боксирует копытами, дважды подпрыгивает на пружине и бьёт копытами в снег.
-local LONG, SHOT, HOP1, HOP2, FALL, SLAM = 4.7, 0.4, 1.35, 1.9, 2.62, 2.96
+local LONG, SHOT, HOP1, HOP2, FALL, SLAM = 4.7, 0.36, 1.35, 1.9, 2.5, 3.0
 Horse.trick = { long = LONG, sound = 0.3, event = "big" }
 local function jumpy(t: number, at: number, long: number): number -- подскок: парабола
 	local u = (t - at) / long
-	return if u > 0 and u < 1 then 4 * u * (1 - u) else 0
+	return if u > 0 and u < 1 then 4 * u * (1 - u) * ease(u / 0.22) * ease((1 - u) / 0.15) else 0
 end
 function P.trick(o: any, _: number, i: Kit.Info)
 	rest(o, i)
 	local t = (i.own.trick or 0) * LONG
 	local squat = hill(t, 0, 0.24, 0.3, SHOT + 0.06)
-	local tall = ease((t - SHOT) / 0.36) * (1 - ease((t - FALL) / (SLAM - FALL)))
-	local over = exp(-6 * max(0, t - SHOT - 0.2)) * sin(17 * max(0, t - SHOT - 0.2)) * tall -- качнулся за точку равновесия и вернулся
-	local up = jumpy(t, SHOT + 0.06, 0.34) * 1.1 + jumpy(t, HOP1, 0.36) * 0.9 + jumpy(t, HOP2, 0.44) * 1.6
+	local tall = ease((t - SHOT) / 0.6) * (1 - ease((t - FALL) / (SLAM - FALL)))
+	local over = exp(-6 * max(0, t - SHOT - 0.4)) * sin(15 * max(0, t - SHOT - 0.4)) * tall -- качнулся за точку равновесия и вернулся
+	local up = jumpy(t, SHOT + 0.14, 0.34) * 0.5 + jumpy(t, HOP1, 0.36) * 0.9 + jumpy(t, HOP2, 0.44) * 1.6
 	local press = hill(t, HOP1 - 0.2, HOP1 - 0.06, HOP1 - 0.05, HOP1 + 0.06) + hill(t, HOP1 + 0.36, HOP2 - 0.1, HOP2 - 0.08, HOP2 + 0.06) + 0.9 * hill(t, HOP2 + 0.43, HOP2 + 0.52, HOP2 + 0.54, FALL + 0.05)
 	local sway = sin((t - SHOT) * 4.2) * tall * (1 - 0.5 * press)
 	local slam = hill(t, FALL, SLAM, SLAM + 0.1, SLAM + 0.5)
@@ -645,7 +648,7 @@ function P.trick(o: any, _: number, i: Kit.Info)
 	o.t2 += -0.1 * squat + tall * (0.2 - 0.2 * press)
 	o.t3 += -0.16 * squat + tall * (0.75 - 0.4 * press + 0.2 * off)
 	o.t4 += -0.16 * squat + tall * (0.7 - 0.35 * press + 0.2 * off)
-	o.t5 += 0.3 * tall + 0.25 * sway
+	o.t5 += (-1.5 + 0.35 * press - 0.35 * off) * tall + 0.2 * sway
 	o.ty = 0.12 * sway
 	local box = tall * hill(t, SHOT + 0.2, SHOT + 0.45, FALL - 0.2, FALL)
 	local q = t * 13
@@ -711,7 +714,7 @@ function Horse.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number,
 	local nod = hill(t, SLAM - 0.02, SLAM + 0.08, SLAM + 0.12, SLAM + 0.5)
 	local joy = hill(t, 3.4, 3.65, 4.25, 4.6)
 	local pump = abs(sin((t - 3.4) * 9))
-	s.lean += V3(-0.2 * cling, 0, 0)
+	s.lean += V3(-0.05 * cling, 0, 0)
 	s.back += V3(0.3 * brace - 0.1 * yank + 0.02 * cling + 0.15 * bump + 0.35 * nod - 0.12 * joy, 0.12 * rodeo * sin(t * 6), 0.1 * rodeo * sin(t * 5))
 	s.look += V3(0.35 * rodeo * sin(t * 2.4), 0.12 * yank + 0.1 * cling + 0.2 * brace - 0.3 * nod + 0.2 * joy, 0)
 	s.hip += V3(0, 0.08 * joy * pump, 0)

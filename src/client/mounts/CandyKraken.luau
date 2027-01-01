@@ -26,7 +26,7 @@ local Kraken: any = {
 	-- off: доля шага, на которой щупальце встаёт. На шаге задние толкают чаще остальных, поровну не делится ничего.
 	gaits = {
 		{ name = "walk", gait = { from = 0, rate = function(v) return 0.36 + 0.05 * v end, duty = 0.66, high = {}, curl = {}, hit = 0.3, off = { AL = 0, DR = 0.14, CL = 0.36, AR = 0.52, DL = 0.65, CR = 0.86 } } },
-		{ name = "gallop", gait = { from = 15, rate = function(v) return 0.62 + 0.0155 * v end, duty = 0.28, high = {}, curl = {}, hit = 0.55, off = { AL = 0, AR = 0.03, CL = 0.09, CR = 0.075, DL = 0.165, DR = 0.185 } } },
+		{ name = "gallop", gait = { from = 15, rate = function(v) return 0.56 + 0.014 * v end, duty = 0.28, high = {}, curl = {}, hit = 0.55, off = { AL = 0, AR = 0.03, CL = 0.09, CR = 0.075, DL = 0.165, DR = 0.185 } } },
 	},
 	soft = {
 		Mantle = { 1.7, 0.42, 0.1 }, FinL1 = { 2.2, 0.35, 0.3 }, FinR1 = { 2.1, 0.35, 0.3 },
