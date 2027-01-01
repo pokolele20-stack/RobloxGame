@@ -18,6 +18,7 @@ export type Look = {
 	legs: { [string]: { tip: number, heel: number, y: number?, z: number? } }, -- края подошвы от щиколотки, вперёд и назад
 	gaits: { { name: string, gait: Gait } }, poses: { [string]: (Pose, number, Info) -> () },
 	soft: { [string]: { number } }, -- мягкие кости: частота, затухание, сила инерции
+	fold: number?, -- двуногий на бегу: ближе этой доли длины ноги щиколотка к бедру не подходит (иначе у короткого бедра колено у груди)
 	reins: boolean?, pad: { { number } }?, thigh: { { any } }?, -- pad: верх спины под седоком (tools/preview/mountpad.py)
 	 -- держатся за шею, а не за холку
 	[string]: any,
@@ -672,12 +673,12 @@ function Kit.place(b: Body, base: CFrame)
 				l.roll = if b.gait ~= "" and b.state == b.gait then look.strut * ease(((b.phase - l.off) % 1 / b.duty - 0.45) / 0.55) else 0
 			end
 			ankle, rot = sole(l, p, l.yaw, l.roll)
-			local top = hip.Y - 0.36 * l.full
+			local top = hip.Y - (look.fold or 0.36) * l.full
 			if look.strut and look.upright and l.mode == "step" and ankle.Y > top then -- пятка не поднимается выше таза: стопа ложится, потом вся идёт ниже
 				local a0, a1 = min(0, l.roll), l.roll
 				for _ = 1, 6 do
 					local mid = (a0 + a1) / 2
-					if sole(l, p, l.yaw, mid).Y > top then
+					if sole(l, p, l.yaw, mid).Y > (if look.fold then top + 0.35 * max(0, p.Y - base.Y) else top) then -- fold: пальцы висят, пока есть куда
 						a1 = mid
 					else
 						a0 = mid
