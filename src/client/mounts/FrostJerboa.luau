@@ -491,7 +491,7 @@ end
 function Beast.call(one: any, t: number, left: number, at: Vector3): (Stance.Spec, any)
 	local s, how = Saddle.call(one, t, left + 0.5, at)
 	local near = ease((0.42 - left) / 0.3)
-	s.back += V3(0.18 * near, 0, 0)
+	s.back = V3(s.back.X + 0.18 * near, s.back.Y * (1 - near), s.back.Z * (1 - near)) -- бугор уже под ногами: стороны у него нет, туловище прямо
 	s.look = s.look:Lerp(V3(0, -0.55, 0), near)
 	s.lh, s.rh = s.lh:Lerp(V3(1.1, -0.9, -0.5), near), s.rh:Lerp(V3(1.1, -0.9, -0.5), near)
 	how.reach = 0
@@ -602,11 +602,12 @@ function Beast.slide(one: any, t: number): (Stance.Spec, any)
 	local ride = Saddle.sit(one)
 	local y, h = ride.hip.Y * k, Kit.seat(b).Y
 	local X = -(one.look.wide + 1.2)
+	local stiff = not one.doll.man.limbs.LF.b -- у R6 колена нет: садится на прямые ноги мягче, а не приседает
 	local function v(x: number, yy: number, zz: number): Vector3
 		return V3(x, yy, zz) / k
 	end
 	local S: any = {
-		hip = { { 0, ride.hip }, { 0.18, v(-0.15, y - 0.06, 0) }, { 0.36, v(-1.35, y + 0.75, 0) }, { 0.5, v(-2.45, y + 0.6, 0) }, { 0.64, v(X + 0.15, y * 0.55, 0) }, { 0.76, v(X, -0.1, 0) }, { 0.88, v(X, -0.95, 0) }, { 1.08, v(X, -0.12, 0) }, { 1.25, v(X, 0, 0) } },
+		hip = { { 0, ride.hip }, { 0.18, v(-0.15, y - 0.06, 0) }, { 0.36, v(-1.35, y + 0.75, 0) }, { 0.5, v(-2.45, y + 0.6, 0) }, { 0.64, v(X + 0.15, y * 0.55, 0) }, { 0.76, v(X, if stiff then 0.35 else -0.1, 0) }, { 0.88, v(X, if stiff then 0.06 else -0.95, 0) }, { 1.08, v(X, if stiff then 0 else -0.12, 0) }, { 1.25, v(X, 0, 0) } },
 		lean = { { 0, ride.lean }, { 0.18, V3(-0.2, 0.5, 0) }, { 0.38, V3(-0.15, 1.4, 0) }, { 0.6, V3(0, 1.57, 0) }, { 0.76, V3(0.08, 1.57, 0) }, { 0.9, V3(0.42, 1.57, 0) }, { 1.25, V3(0, 1.57, 0) } },
 		back = { { 0, ride.back }, { 0.18, V3(0.25, 0, 0) }, { 0.45, V3(-0.12, 0, 0) }, { 0.88, V3(0.35, 0, 0) }, { 1.25, Vector3.zero } },
 		look = { { 0, ride.look }, { 0.25, V3(0.9, -0.3, 0) }, { 0.6, V3(1.57, -0.4, 0) }, { 1.05, V3(1.57, -0.1, 0) }, { 1.25, V3(1.2, 0.1, 0) } },
