@@ -339,8 +339,8 @@ function Dragon.finish(o: any, b: any, dt: number)
 		if old[1] then
 			for m, r in now do
 				local _, a = (old[m]:Inverse() * r):ToAxisAngle()
-				if abs(a) > 10.5 * dt then
-					now[m] = Kit.turn(old[m], r, 10.5 * dt / abs(a))
+				if abs(a) > 8.5 * dt then
+					now[m] = Kit.turn(old[m], r, 8.5 * dt / abs(a))
 				end
 			end
 		end
