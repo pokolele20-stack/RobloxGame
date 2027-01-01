@@ -487,12 +487,13 @@ local function guard(_: number, s: any, _: number): any
 	end
 	local start = was :: any
 	if t < MISS + 0.14 then
+		start.t = t
 		local k = if close then ease(t / (MISS - 0.12)) else 0
 		local x = start.x + (s.x + foe.aside * side - start.x) * k
 		return { d = s.d - (start.gap + (foe.gap - on.party.seat.Z - start.gap) * k), x = if close then x else Guard.x }
 	end
 	if not start.d then
-		start.d, start.t, start.x2, start.v = Guard.d, t, Guard.x, s.v
+		start.d, start.x2, start.v = Guard.d, Guard.x, s.v -- отсчёт от прошлого кадра: иначе он на кадр застывал
 	end
 	-- Встаёт за ним на расстоянии морды.
 	local d, x = place(STOP)

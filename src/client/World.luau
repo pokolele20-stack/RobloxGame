@@ -4,6 +4,7 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Zones = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Zones"))
 
+local Art = require(script.Parent.Art)
 local Make = require(script.Parent.Make)
 local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
@@ -48,11 +49,58 @@ function World.init()
 		e.EmissionDirection = Enum.NormalId.Bottom
 		e.Enabled = false
 	end
-	-- Ленты сияния висят далеко над горами.
-	for i = 1, 9 do
-		local ribbon = Make.part(Vector3.new(150, 70, 0.4), CFrame.identity, Color3.fromHSV((0.36 + i * 0.05) % 1, 0.6, 1), Rig.root, Enum.Material.Neon)
-		ribbon.Transparency, ribbon.CastShadow = 1, false
-		ribbons[i] = ribbon
+end
+
+-- Занавес сияния: цепь плит далеко над горами, спереди и сзади. Плита сама не видна, на ней складки света: снизу зелёные, выше уходят в бирюзу и сирень.
+-- У соседних плит на общем крае один цвет и одна сила, поэтому стыков нет, а к концам цепи свет сходит на нет.
+local LINKS, LINK, HIGH = 14, 118, 330
+local function aurora()
+	for side = 1, 2 do
+		local hue, force = {}, {}
+		for j = 1, LINKS + 1 do
+			hue[j] = 0.4 + 0.07 * math.sin(j * 0.9 + side * 2)
+			force[j] = math.clamp(math.min(j - 1, LINKS + 1 - j) / 3, 0, 1) * (0.72 + 0.28 * math.sin(j * 1.7 + side))
+		end
+		for i = 1, LINKS do
+			local part = Make.part(Vector3.new(LINK, HIGH, 0.1), CFrame.identity, Color3.new(1, 1, 1), Rig.root)
+			part.Transparency, part.CastShadow = 1, false
+			local g = Instance.new("SurfaceGui")
+			g.Name, g.Face, g.LightInfluence, g.Brightness, g.MaxDistance = "Art", Enum.NormalId.Front, 0, 1.5, 4000
+			g.SizingMode, g.CanvasSize = Enum.SurfaceGuiSizingMode.FixedSize, Vector2.new(128, 256)
+			for layer, shift in { 0.34, 0 } do
+				local image = Instance.new("ImageLabel")
+				image.BackgroundTransparency, image.Image, image.ImageTransparency = 1, Art.aurora, if layer == 1 then 0.45 else 0
+				-- Сиреневый слой выше и на весь рост, зелёный ниже и ярче. Картинка по ширине склеивается: плите достаётся половина.
+				image.Position, image.Size = UDim2.fromScale(0, if layer == 1 then 0 else 0.38), UDim2.fromScale(1, if layer == 1 then 0.94 else 0.62)
+				image.ImageRectOffset, image.ImageRectSize = Vector2.new(((i + layer) % 2) * 128, 0), Vector2.new(128, 256)
+				local tint = Instance.new("UIGradient")
+				tint.Color = ColorSequence.new(Color3.fromHSV(hue[i] + shift, 0.62, 1), Color3.fromHSV(hue[i + 1] + shift, 0.62, 1))
+				tint.Transparency = NumberSequence.new(1 - force[i], 1 - force[i + 1])
+				tint.Parent = image
+				image.Parent = g
+			end
+			g.Parent = part
+			ribbons[(side - 1) * LINKS + i] = part
+		end
+	end
+end
+-- Каждая плита продолжает прежнюю, поворот бежит по цепи волной: занавес колышется и собирается в складки.
+local function wave(eye: Vector3)
+	local t = os.clock()
+	for side = 1, 2 do
+		local spots = { Vector3.zero }
+		local sum = Vector3.zero
+		for i = 1, LINKS do
+			local a = (i - (LINKS + 1) / 2) * LINK / 820 + 0.5 * math.sin(i * 0.62 - t * 0.21 + side) + 0.24 * math.sin(i * 1.37 + t * 0.33)
+			spots[i + 1] = spots[i] + Vector3.new(math.cos(a), 0, math.sin(a)) * LINK
+			sum += spots[i + 1]
+		end
+		local turn = CFrame.new(eye) * CFrame.Angles(0, (side - 1) * math.pi, 0) * CFrame.new(0, 130 + HIGH / 2, -820)
+		local mid = sum / LINKS
+		for i = 1, LINKS do
+			local a, b = spots[i] - mid, spots[i + 1] - mid
+			ribbons[(side - 1) * LINKS + i].CFrame = turn * CFrame.fromMatrix((a + b) / 2, (a - b).Unit, Vector3.yAxis)
+		end
 	end
 end
 
@@ -61,8 +109,12 @@ function World.weather(id: string)
 	weather = id
 	flakes.snow.Enabled = id == "blizzard"
 	flakes.gold.Enabled = id == "goldrain" or id == "parade"
+	local lit = id == "aurora" or id == "parade"
+	if lit and #ribbons == 0 then
+		aurora()
+	end
 	for _, part in ribbons do
-		part.Transparency = if id == "aurora" or id == "parade" then 0.55 else 1
+		(part :: any).Art.Enabled = lit
 	end
 end
 
@@ -102,13 +154,7 @@ function World.update(dt: number)
 	local at = if World.stage then Vector3.zero else Env.camera().CFrame.Position -- погода лагеря в сцену не летит
 	cloud.CFrame = CFrame.new(at + Vector3.new(0, 42, -30))
 	if weather == "aurora" or weather == "parade" then
-		local t = os.clock()
-		for i, ribbon in ribbons do
-			local a = (i - 5) * 0.3
-			local pos = Vector3.new(math.sin(a) * 900, 330 + math.sin(t * 0.4 + i) * 26, -math.cos(a) * 900)
-			ribbon.CFrame = CFrame.lookAt(at + pos, at + Vector3.new(0, pos.Y, 0)) * CFrame.Angles(0, math.sin(t * 0.5 + i * 0.9) * 0.4, math.sin(t * 0.3 + i) * 0.12)
-			ribbon.Color = Color3.fromHSV((0.36 + 0.12 * math.sin(t * 0.2 + i * 0.7)) % 1, 0.55, 1)
-		end
+		wave(at)
 	end
 	local look: Look = World.stage or World.now()
 	Lighting.ClockTime = look.clock

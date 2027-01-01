@@ -38,7 +38,9 @@ Mounts.KIND = { -- вид и его файл в src/client/mounts
 	dune_secretary = "DuneSecretary",
 	crystal_dragon = "CrystalSerpent",
 	magma_therizino = "MagmaTherizino",
+	moon_moth = "MoonMoth",
 	celestial_qilin = "CelestialQilin",
+	candy_baku = "CandyBaku",
 } :: { [string]: string }
 Mounts.DOWN = 1.4 -- дольше этого не слезает никто: сервер ждёт, прежде чем пустить на место лагеря
 -- Экран: чьего зверя сейчас нет во дворе, потому что он под седлом. role: его имя во дворе (Yard.name).
