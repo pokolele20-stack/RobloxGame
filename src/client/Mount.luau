@@ -862,7 +862,7 @@ local function aim(l: any)
 end
 local function gaze(dt: number)
 	local one = mine()
-	if one and one.phase == "come" or Env.film then
+	if one and one.phase == "come" and one.t < one.gap - (one.look.early or 0.8) or Env.film then -- отходит заранее: зверь уже рядом, когда встаёт
 		one = nil
 	end
 	local l = lens
@@ -876,13 +876,16 @@ local function gaze(dt: number)
 		return
 	end
 	local small = Env.view().Y < 500 -- телефон: хвост и круп закрывали бы дорогу, поэтому выше
-	local high, far, soar, quick = 0, 0, 0, 3.4
+	local high, far, soar, quick, rise = 0, 0, 0, 3.4, 5
 	if one then
 		l.look, l.s = one.look, one.body.s
 		if one.phase ~= "down" then
+			quick = 4.7 / ((one.look.early or 0.8) + one.look.board.long) -- отъезд растянут на всю посадку
+			rise = 5 / one.look.board.long
+		end
+		if one.phase == "up" or one.phase == "ride" then -- поднимается вместе с игроком, а не раньше
 			high = (if one.look.tall then (one.look.tall :: any)(one) else one.look.seat.Y * one.body.s) - 0.7 + (if small then 1 else 0)
 			soar = if one.trick then one.body.own.soar or 0 else 0 -- soar: зверь в трюке взлетел сам, камера провожает
-			quick = if one.phase == "up" then 4.2 / (one.look.board.long :: number) else 4
 		end
 		far = 1
 	else
@@ -892,7 +895,7 @@ local function gaze(dt: number)
 			end
 		end
 	end
-	l.high, l.hv = spring(l.high, l.hv, high, if one and one.phase == "down" then 5 else quick, dt)
+	l.high, l.hv = spring(l.high, l.hv, high, rise, dt)
 	l.far, l.fv = spring(l.far, l.fv, far, if one then quick else 2.6, dt)
 	l.soar += (soar - l.soar) * (1 - exp(-dt * 3.2))
 	if not one and (not l.hum.Parent or l.far < 0.01 and l.high < 0.02) then

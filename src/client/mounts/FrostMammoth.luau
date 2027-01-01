@@ -97,7 +97,7 @@ function P.walk(o: Kit.Pose, p: number, i: Kit.Info)
 	o.x, o.roll = -0.36 * wave(p, 0.3), 0.05 * wave(p, 0.3) -- тело валится на ту сторону, что стоит
 	o.pitch, o.arch = 0.03 * wave(p, 0.2, 2), 0.03 * wave(p, 0.4, 2)
 	o.bend, o.twist = 0.07 * wave(p, 0.05), 0.05 * wave(p, 0.42)
-	o.BL, o.BR, o.FL, o.FR = V3(0, 0, 2.03), V3(0, 0, 2.03), V3(0, 0, 2.11), V3(0, 0, 2.11)
+	o.BL, o.BR, o.FL, o.FR = V3(0.45, 0, 2.03), V3(0.45, 0, 2.03), V3(0.45, 0, 2.11), V3(0.45, 0, 2.11)
 	o.neck, o.nose = 0.05 - 0.15 * late, -0.03 - 0.08 * thump(p, 0.2)
 	o.look, o.tilt = -0.08 * wave(p, 0.35), -0.1 * wave(p, 0.45)
 	ears(o, 0.1 + 0.4 * thump(p, 0.2), 0)
@@ -113,7 +113,7 @@ function P.amble(o: Kit.Pose, p: number, i: Kit.Info)
 	o.pitch, o.arch = -0.03 + 0.06 * wave(p, 0.3, 2), 0.03 + 0.065 * wave(p, 0.55, 2) -- круп ныряет, грудь догоняет: волна по шерсти
 	o.bend, o.z = 0.09 * wave(p, 0.05), -0.18 * wave(p, 0.4, 2)
 	o.twist = 0.13 * wave(p, 0.42)
-	o.BL, o.BR, o.FL, o.FR = V3(0, 0, 2.06), V3(0, 0, 2.06), V3(0, 0, 2.83), V3(0, 0, 2.83)
+	o.BL, o.BR, o.FL, o.FR = V3(0.45, 0, 2.06), V3(0.45, 0, 2.06), V3(0.45, 0, 2.83), V3(0.45, 0, 2.83)
 	o.swell = 0.07 * thump(p, 0.2)
 	o.neck, o.nose = 0.16 - 0.34 * late, 0.08 - 0.22 * thump(p, 0.21)
 	o.look, o.tilt = -0.07 * wave(p, 0.3), -0.13 * wave(p, 0.4)
@@ -125,7 +125,7 @@ end
 
 function P.charge(o: Kit.Pose, p: number, i: Kit.Info)
 	P.amble(o, p, i)
-	o.BL, o.BR, o.FL, o.FR = V3(0, 0, 2.21), V3(0, 0, 2.21), V3(0, 0, 2.8), V3(0, 0, 2.8)
+	o.BL, o.BR, o.FL, o.FR = V3(0.45, 0, 2.21), V3(0.45, 0, 2.21), V3(0.45, 0, 2.8), V3(0.45, 0, 2.8)
 end
 
 -- Прыжок. На месте: садится на задние, встаёт на дыбы, бьёт передними (own.rear 0…1). На бегу: тяжёлый подскок, own.leap от толчка до земли.
