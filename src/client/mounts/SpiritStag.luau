@@ -17,7 +17,7 @@ local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
 local Beast: any = {
-	height = 11.3, run = 37, touch = 0.55, alight = 0.43, fidget = true, close = 0.72, bye = true, nose = 5.9, zoom = 19, bounce = 16, start = 0.7, spring = 1.35, loft = 0.16, bow = 0.5,
+	firm = true, height = 11.3, run = 37, touch = 0.55, alight = 0.43, fidget = true, close = 0.72, bye = true, nose = 5.9, zoom = 19, bounce = 16, start = 0.7, spring = 1.35, loft = 0.16, bow = 0.5,
 	seat = V3(0, 7.98, 1.6), reins = true, grip = { V3(0.5, 9.55, -0.75), V3(0.45, 9.3, -0.45) }, wide = 1.75, hang = V3(1.75, -1.65, -0.15),
 	pad = { { -0.3, 8.33, 1, 1 }, { 0, 8.4, 1, 1 }, { 0.3, 8.33, 1, 1 }, { -0.3, 8.23, 1.3, 1 }, { 0, 8.3, 1.3, 1 }, { 0.3, 8.23, 1.3, 1 }, { -0.3, 8.07, 1.6, 0 }, { 0, 8.11, 1.6, 0 }, { 0.3, 8.07, 1.6, 0 }, { -0.3, 8.02, 1.9, 0 }, { 0, 8.06, 1.9, 0 }, { 0.3, 8.02, 1.9, 0 }, { -0.3, 7.92, 2.2, 0 }, { 0, 7.94, 2.2, 0 }, { 0.3, 7.92, 2.2, 0 } },
 	push = 1.6, track = "hoof",
