@@ -303,7 +303,7 @@ local MANNER: { [string]: Manner } = {
 
 export type Hunter = {
 	manner: Manner, steps: { [string]: Step }, aside: { [string]: number }, twist: { [string]: number }, fold: { [string]: number },
-	tall: number, v: number, k: number, far: number, sag: number, firm: boolean?, lack: number, tight: number, crouch: number, -- sag: насколько корпус осел, чтобы стоящая лапа доставала до дороги (меньше нуля: приподнялся, чтобы она сложилась), lack и tight: сколько не хватает сейчас
+	tall: number, v: number, k: number, far: number, sag: number, firm: boolean?, lack: number, tight: number, crouch: number, beat: number, skew: number, -- sag: насколько корпус осел, чтобы стоящая лапа доставала до дороги (меньше нуля: приподнялся, чтобы она сложилась), lack и tight: сколько не хватает сейчас
 	 pos: Vector3?, was: boolean, limbs: { [string]: boolean }, bones: { [string]: boolean },
 }
 
@@ -342,7 +342,7 @@ function Hunt.new(rig: any, legs: { any }): Hunter?
 	if not manner then
 		return nil
 	end
-	local s: Hunter = { manner = manner, steps = {}, aside = {}, twist = {}, fold = {}, tall = rig.height, v = 0, k = 0, far = 0, sag = 0, lack = 0, tight = 0, crouch = 1e9, pos = nil, was = false, limbs = {}, bones = {} }
+	local s: Hunter = { manner = manner, steps = {}, aside = {}, twist = {}, fold = {}, tall = rig.height, v = 0, k = 0, far = 0, sag = 0, lack = 0, tight = 0, crouch = 1e9, beat = 0, skew = 0, pos = nil, was = false, limbs = {}, bones = {} }
 	local nodes = rig.nodes
 	for _, root in manner.limbs or {} do
 		for side = -1, 1, 2 do
@@ -525,12 +525,19 @@ function Hunt.rest(s: Hunter, dt: number)
 end
 
 -- После пружин: хвост, шеи и крылья в такт шагу, голова гасит качку тела.
-function Hunt.after(s: Hunter, pose: Bones, kind: any, a: any, body: Vector3, chest: Vector3, yaw: number, nodes: any)
+function Hunt.after(s: Hunter, dt: number, pose: Bones, kind: any, a: any, body: Vector3, chest: Vector3, yaw: number, nodes: any)
 	local k = s.k
+	-- На отрыве в прыжок Beast ставит фазу заново. Руки и крона не щёлкают следом, а догоняют её за полсекунды.
+	local leap = (a.phase - s.beat - pace(s, s.v) * dt + 0.5) % 1 - 0.5
+	s.skew *= exp(-dt * 6)
+	if abs(leap) > 0.12 then
+		s.skew = (s.skew - leap + 0.5) % 1 - 0.5
+	end
+	s.beat = a.phase
 	if k < 0.01 then
 		return
 	end
-	WAVE = a.phase * TAU
+	WAVE = (a.phase + s.skew) * TAU
 	local m = s.manner
 	if m.bones then
 		m.bones(pose, wave, k, clamp(s.v / 200, 0, 1), a)
@@ -582,7 +589,7 @@ local function euler(c: CFrame): Vector3
 end
 -- Возвращает повороты бедра и голени, то, как теперь стоит голень, и на сколько щиколотка осталась ниже, чем просили.
 -- free: это рука, её можно поднять над плечом.
-function Hunt.solve(s: Hunter?, l: any, base: CFrame, home: Vector3, aim: Vector3, free: boolean?, firm: boolean?): (Vector3, Vector3, CFrame, number)
+function Hunt.solve(s: Hunter?, l: any, base: CFrame, home: Vector3, aim: Vector3, free: boolean?, firm: boolean?, held: any): (Vector3, Vector3, CFrame, number)
 	local d = base:PointToObjectSpace(aim) + home - l.h
 	-- Щиколотка не проходит вплотную к бедру: рядом с ним нога крутилась бы волчком.
 	local low, asked = -d.Y - l.down1, d.Y
@@ -613,6 +620,17 @@ function Hunt.solve(s: Hunter?, l: any, base: CFrame, home: Vector3, aim: Vector
 	end
 	local pole = swing(l.way, way, l.pole)
 	pole = (pole - way * pole:Dot(way)).Unit
+	if held then
+		-- Рука над головой: там локоть по правилу покоя крутится волчком. Он едет за прошлым кадром и возвращается к правилу постепенно.
+		if held[5] then
+			local was = swing(held[5], way, held[6])
+			was = (was - way * was:Dot(way)).Unit
+			local off = math.atan2(way:Dot(was:Cross(pole)), was:Dot(pole))
+			local most = 0.06 + 0.3 * clamp((way:Dot(l.way) + 0.9) / 0.6, 0, 1)
+			pole = CFrame.fromAxisAngle(way, clamp(off, -most, most)):VectorToWorldSpace(was)
+		end
+		held[5], held[6] = way, pole
+	end
 	local c = clamp((one * one + dist * dist - two * two) / (2 * one * dist), -1, 1)
 	local knee = way * (one * c) + pole * (one * sqrt(1 - c * c))
 	local n = way:Cross(pole)
@@ -637,20 +655,47 @@ function Hunt.stand(l: any, turn: CFrame, tilt: CFrame): (number, Vector3)
 	local d = turn * (spot - tilt * spot)
 	return -best, V3(d.X, 0, d.Z)
 end
--- Стопа: want её поворот, shank голень. К пределу щиколотка подходит плавно и дальше 1,7 не выворачивается. Второе значение: встала ли, как просили.
-function Hunt.ankle(shank: CFrame, want: CFrame): (Vector3, boolean)
-	local r = shank:Inverse() * want
+-- Поворот: ось на угол. Около пол-оборота кратчайший путь перескакивает на другую сторону, поэтому берём тот, что ближе к прошлому кадру (was).
+local function spin(r: CFrame, was: Vector3?): Vector3
 	local axis, angle = r:ToAxisAngle()
-	local over = abs(angle) - 1.25
+	local v = axis * angle
+	if was and angle ~= 0 then
+		local other = axis * (angle - TAU * math.sign(angle))
+		if (other - was).Magnitude < (v - was).Magnitude and other.Magnitude < 4.2 then
+			return other
+		end
+	end
+	return v
+end
+local function turn(v: Vector3): CFrame
+	local angle = v.Magnitude
+	return if angle < 1e-5 then CFrame.identity else CFrame.fromAxisAngle(v / angle, angle)
+end
+-- Стопа: want её поворот, shank голень. К пределу щиколотка подходит плавно и дальше 1,7 не выворачивается. Второе значение: встала ли, как просили.
+-- held помнит повороты прошлого кадра у руки, которая держит: без него кисть у предела перекидывалась через сустав.
+function Hunt.ankle(shank: CFrame, want: CFrame, held: any): (Vector3, boolean)
+	local r = shank:Inverse() * want
+	local v = spin(r, held and held[4])
+	if held then
+		held[4] = v
+	end
+	local angle = v.Magnitude
+	local over = angle - 1.25
 	if over > 0 then
-		return euler(CFrame.fromAxisAngle(axis, (1.25 + 0.45 * (1 - exp(-over / 0.45))) * math.sign(angle))), false
+		return euler(turn(v / angle * (1.25 + 0.45 * (1 - exp(-over / 0.45))))), false
 	end
 	return euler(r), true
 end
 
--- Кость на пути от одной позы к другой. k: от 0 до 1.
-function Hunt.blend(from: Vector3, to: Vector3, k: number): Vector3
-	return euler(CFrame.fromEulerAnglesYXZ(from.X, from.Y, from.Z):Lerp(CFrame.fromEulerAnglesYXZ(to.X, to.Y, to.Z), k))
+-- Кость на пути от одной позы к другой. k: от 0 до 1, i: номер кости в held.
+function Hunt.blend(from: Vector3, to: Vector3, k: number, held: any, i: number?): Vector3
+	local a, b = CFrame.fromEulerAnglesYXZ(from.X, from.Y, from.Z), CFrame.fromEulerAnglesYXZ(to.X, to.Y, to.Z)
+	if not held or not i then
+		return euler(a:Lerp(b, k))
+	end
+	local v = spin(a:Inverse() * b, held[i])
+	held[i] = v
+	return euler(a * turn(v * k))
 end
 -- Как сжимаются пальцы, когда рука берёт: поворот на правой руке, на левой зеркально.
 Hunt.GRIP = { Fingers = V3(-0.55, 0, 0), Thumb = V3(-0.35, -0.35, 0) } :: { [string]: Vector3 }
