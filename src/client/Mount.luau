@@ -142,7 +142,7 @@ local function beast(m: Marks.Mark): Kit.Body
 			(look.footfall :: any)(body, name, at, power, TOOLS)
 		end
 		if look.print ~= 0 then
-			Land.foot(CF(at) * A(0, yaw, 0) * CF(0, 0, -0.5), "mount", look.height * (look.print or 1))
+			Land.foot(CF(at) * A(0, yaw, 0) * CF(0, 0, -0.5), look.track or "paw", look.height * (look.print or 1))
 		end
 		if fast > 0.45 and (string.sub(name, 4, 4) == "B" or power > 0.65) then
 			puff(at + V3(0, 0.2, 0), 0.25 + 0.5 * fast * power)
@@ -168,7 +168,8 @@ local function watch(b: Kit.Body, base: CFrame, at: Vector3, on: boolean, dt: nu
 	local own, to = b.own, base:PointToObjectSpace(at)
 	local yaw = math.atan2(-to.X, -to.Z)
 	on = on and abs(yaw) < 2.4
-	own.watched = (own.watched or 0) + ((if on then 1 else 0) - (own.watched or 0)) * (1 - math.exp(-dt * 7))
+	own.watching = (own.watching or 0) + ((if on then 1 else 0) - (own.watching or 0)) * (1 - math.exp(-dt * 11))
+	own.watched = (own.watched or 0) + (own.watching - (own.watched or 0)) * (1 - math.exp(-dt * 11)) -- два подряд: голова трогается плавно
 	if on then
 		yaw = clamp(yaw, -0.75, 0.75)
 		own.watch = (own.watch or yaw) + (yaw - (own.watch or yaw)) * (1 - math.exp(-dt * 9))
@@ -281,15 +282,29 @@ local function prop(one: One, key: string, size: Vector3, at: CFrame, color: Col
 	p.Size, p.CFrame = size, at
 	return p
 end
+-- Гранёный ком, как снежок двора. color: другой цвет вместо снега.
+local function lump(one: One, key: string, size: Vector3, at: CFrame, color: Color3?): BasePart
+	local p = one.props[key]
+	if not p then
+		p = Rig.static("snowball", 1, at, nil, Rig.root):FindFirstChildWhichIsA("BasePart", true) :: BasePart
+		if color then
+			(p :: any).TextureID = ""
+			p.Color = color
+		end
+		one.props[key] = p
+	end
+	p.Size, p.CFrame = size, at
+	return p
+end
 local function strip(one: One, key: string?)
 	for k, p in one.props do
 		if not key or k == key then
-			p:Destroy()
+			(if p.Parent and p.Parent.Name == "snowball" then p.Parent else p):Destroy()
 			one.props[k] = nil
 		end
 	end
 end
-TOOLS.prop, TOOLS.bare = prop, strip
+TOOLS.prop, TOOLS.lump, TOOLS.bare = prop, lump, strip
 
 -- Всё сразу: заезд уже начинается, персонаж погиб или ушёл далеко.
 local function part(one: One, keep: boolean?)
@@ -899,7 +914,7 @@ local function aim(l: any)
 end
 local function gaze(dt: number)
 	local one = mine()
-	if one and one.phase == "come" and one.t < one.gap - (one.look.early or 0.8) or Env.film then -- отходит заранее: зверь уже рядом, когда встаёт
+	if one and one.phase == "come" and one.t < one.gap - (one.look.early or 1.1) or Env.film then -- отходит заранее: зверь уже рядом, когда встаёт
 		one = nil
 	end
 	local l = lens
@@ -917,7 +932,7 @@ local function gaze(dt: number)
 	if one then
 		l.look, l.s = one.look, one.body.s
 		if one.phase ~= "down" then
-			quick = 4.7 / ((one.look.early or 0.8) + one.look.board.long) -- отъезд растянут на всю посадку
+			quick = 4.7 / ((one.look.early or 1.1) + 0.5 * one.look.board.long) -- отъезд растянут до середины посадки
 			rise = 5 / one.look.board.long
 		end
 		if one.phase == "up" or one.phase == "ride" then -- поднимается вместе с игроком, а не раньше
@@ -1249,15 +1264,17 @@ end
 
 -- Камера не заходит в стены, дома и горы: ищет место выше, а если и там тесно, подъезжает. Сама возвращается плавно.
 local SIDE, LOWER = 0.72, 0.17 -- на трюке: вбок на 41 градус и ниже на 10
+local TURN = 0.5 -- за сколько до посадки камера пошла вбок; раньше нельзя: прошла бы сквозь идущего зверя
 function Mount.eye(dt: number)
 	local one, cam = mine(), Env.camera()
 	local l = lens
-	if not l or one and one.phase == "come" or Env.film or not Env.test and cam.CameraType ~= Enum.CameraType.Custom then
+	local come = one and one.phase == "come" and one.hits.dock
+	if not come and (not l or one and one.phase == "come") or Env.film or not Env.test and cam.CameraType ~= Enum.CameraType.Custom then
 		view.k, view.up, view.side, view.last = 1, 0, 0, nil
 		return
 	end
-	local look = l.look
-	local focus = l.root.Position + V3(0, 1.5 + l.high + l.soar - 4 * (1 - (look.close or 1)) * view.side, 0)
+	local look = if l then l.look else (one :: One).look
+	local focus = (if l then l.root else (one :: One).root).Position + V3(0, 1.5 + (if l then l.high + l.soar else 0) - 4 * (1 - (look.close or 1)) * view.side, 0)
 	local out = cam.CFrame.Position - focus
 	local far = out.Magnitude
 	if far < 1 then
@@ -1268,25 +1285,34 @@ function Mount.eye(dt: number)
 	local right = cam.CFrame.RightVector
 	-- Трюк сзади не прочесть: камера сама отходит вбок и ниже, к концу возвращается. Игрок повернул обзор: уступает сразу и до конца трюка не лезет.
 	local u = one and one.phase == "ride" and one.trick or nil
-	local board = if one and one.phase == "up" then one.t / (one.look.board.long :: number) else nil
+	local board: number? = nil -- доля пути камеры на посадке
+	if one and (come or one.phase == "up") then
+		local t = (if come then one.t - one.gap else one.t) + TURN
+		board = if t > 0 then t / (TURN + 0.4 * one.look.board.long) else nil
+	end
 	if not u and not board then
 		view.own, view.turn = false, 0
 	elseif view.last and cam.CFrame.LookVector:Dot(view.last) < 0.99995 then
 		view.own = true
 	end
-	if one and board and not view.own then -- пока садится, взгляд заходит за спину кратчайшим путём; игрок повернул обзор сам: не лезет
+	if one and board and not view.own then -- пока зверь подходит и игрок садится, взгляд заходит за круп с той стороны, где игрок: видно его, ногу через спину и голову зверя; к концу встаёт за спину. Игрок повернул обзор сам: не лезет
+		local long: number = one.look.board.long
 		local now = ease(board)
-		local miss = near(math.atan2(-one.goal.LookVector.X, -one.goal.LookVector.Z) - math.atan2(dir.X, dir.Z))
+		local aside = if come then 1 else 1 - ease((one.t - 0.5 * long) / (0.5 * long))
+		local miss = near(math.atan2(-one.goal.LookVector.X, -one.goal.LookVector.Z) + one.side * (one.look.board.view or 0.65) * aside - math.atan2(dir.X, dir.Z))
 		if view.turn == 0 and abs(miss) > 2.9 then -- смотрит в морду: оба пути равны, идёт туда, где просторнее
 			miss = near(miss + 0.3 * one.side) - 0.3 * one.side
 		end
-		local k = if now >= 1 then 0 else clamp((now - view.turn) / (1 - view.turn), 0, 1)
+		local k = if now >= 1 then 1 - exp(-dt * 12) else clamp((now - view.turn) / (1 - view.turn), 0, 1)
 		view.turn = max(0.001, now)
 		local swing = A(0, miss * k, 0)
 		cam.CFrame = CF(focus) * swing * CF(-focus) * cam.CFrame
 		dir, right = swing * dir, swing * right
 	end
 	view.last = cam.CFrame.LookVector
+	if not l then
+		return
+	end
 	if one and u and u < 0.05 and view.side < 0.02 then -- с какой стороны просторнее, с той и смотрит
 		local function room(x: number): number
 			local hit = Workspace:Spherecast(focus, 1.2, A(0, x * SIDE, 0):VectorToWorldSpace(dir) * far, params)

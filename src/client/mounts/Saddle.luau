@@ -238,7 +238,7 @@ function Saddle.bye(one: any, t: number, to: Vector3): (Stance.Spec, any)
 	local wag, glad = hill(t, 0.2 + 0.55 * by, 0.5 + 0.5 * by, 2.1, 2.5), sin(t * 9.5)
 	s.look = V3(yaw * see, (0.12 + 0.1 * wag) * see, 0.07 * wag * sin(t * 4.7))
 	s.back = V3(0.1 * pat - 0.1 * wag, 0.3 * yaw * see, 0.05 * wag * glad)
-	s.rh = s.rh:Lerp(V3(0.5 - 0.5 * yaw, 0.15 + 0.16 * tap, -1.25 + 0.12 * tap), pat):Lerp(V3(0.62 + 0.4 * glad, 1.72 - 0.1 * abs(glad), -0.25), wag)
+	s.rh = s.rh:Lerp(V3(0.5 - 0.5 * yaw, 0.15 + 0.16 * tap, -1.25 + 0.12 * tap), pat):Lerp(V3(0.62 + 0.5 * glad, 1.6 - 0.22 * glad * glad, -0.8), wag) -- кисть перед головой и выше неё: взмах виден и сзади, и сбоку
 	s.lh = s.lh:Lerp(V3(0.35, -1.45, -0.35), 0.6 * see)
 	return s, {}
 end
