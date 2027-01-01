@@ -1,5 +1,5 @@
 --!strict
--- Звёздный кит, второй удар. Проплывает над упряжкой, уходит вперёд, делает мёртвую петлю и ложится у дороги калачиком,
+-- Звёздный кит, второй удар. Влетает сбоку впереди упряжки, делает мёртвую петлю и ложится у дороги калачиком,
 -- а стебель хвоста с размаху падает поперёк всей ширины. Вдох, и он выдувает перед хвостом пузырь невесомости:
 -- кто въехал в пузырь, того он переносит через хвост, остальные прыгают сами. Лежит он мордой к дороге и провожает сани огромным глазом.
 -- Тело идёт цепочкой: у каждой кости свой поворот, хвост повторяет петлю с опозданием, на дороге стебель вытягивается.
@@ -313,7 +313,8 @@ local look: Giants.Look = {
 		local log = d.at :: number
 		-- ---------- где середина тела ----------
 		local a = turned(t, 360)
-		local x = 9 + (REST.X - 9) * step(t, -3, -1.65)
+		local x, nose = kin.aside(t)
+		x += (REST.X - 9) * step(t, -3, -1.65)
 		local bend = if a < 180 then 26 else (HIGH + 52 - REST.Y) / 2 -- вниз дуга длиннее: заходит сразу к дороге
 		local y = (if a < 180 then HIGH else REST.Y) + bend * (1 - math.cos(a * RAD))
 		y += 14 * step(t, -2.3, -1.95) * (1 - step(t, -1.8, -1.4)) -- на выходе из петли морда не чертит по земле
@@ -338,7 +339,7 @@ local look: Giants.Look = {
 		-- ---------- повороты костей ----------
 		local swim = math.clamp(1 - step(t, -2.9, -2.2) + 0.45 * (1 - step(t, -1.9, -1.5)) + (if main then 0 else step(u, 0.3, 0.7)), 0, 1)
 		local beat = clock * (if main then 5.2 else 9)
-		local way = Path.frame(at).Rotation
+		local way = Path.frame(at).Rotation * CFrame.Angles(0, side * nose * RAD, 0) -- влетает сбоку
 		local function flying(late: number): CFrame
 			return CFrame.Angles(turned(t - late, if main and late > 0.1 then 284 else 360) * RAD, 0, 0)
 		end
