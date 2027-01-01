@@ -15,8 +15,8 @@ local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
 local Beast: any = {
-	height = 7, toe = 0.25, peel = 0.3, loft = 0.16, run = 30, nose = 2.6, zoom = 21, bounce = 13, start = 0.05, wide = 1.7, print = 0.55, room = 9, spring = 1.1, soak = 0.6, touch = 0.05, close = 0.82, bye = true, fidget = true, bow = 0.45, stoop = 0.1, off = 9, upright = true, near = 0.8,
-	hinge = V3(0, 1.8, 0.41), on = "Body", seat = V3(0, 2.72, 0.68), hang = V3(1.75, -1.75, -0.55), grip = { V3(0.5, 2.95, -0.05), V3(0.48, 2.9, 0.1) },
+	height = 7, toe = 0.25, peel = 0.3, loft = 0.16, run = 30, nose = 2.6, zoom = 21, bounce = 13, start = 0.05, wide = 1.7, print = 0.55, room = 9, spring = 1.1, soak = 0.6, touch = 0.05, close = 0.82, bye = true, fidget = true, bow = 0.3, stoop = 0.1, off = 9, upright = true, near = 0.8,
+	hinge = V3(0, 1.8, 0.41), on = "Body", seat = V3(0, 2.62, 1.1), hang = V3(2.05, -0.95, -0.2), grip = { V3(0.6, 2.85, 0.3), V3(0.58, 2.8, 0.4) },
 	pad = { { -0.3, 2.93, 0, 1 }, { 0, 3.03, 0, 1 }, { 0.3, 2.93, 0, 1 }, { -0.3, 2.68, 0.3, 0 }, { 0, 2.83, 0.3, 0 }, { 0.3, 2.68, 0.3, 0 }, { -0.3, 2.65, 0.6, 0 }, { 0, 2.75, 0.6, 0 }, { 0.3, 2.65, 0.6, 0 }, { -0.3, 2.48, 0.9, 0 }, { 0, 2.68, 0.9, 0 }, { 0.3, 2.48, 0.9, 0 }, { -0.3, 2.01, 1.2, 0 }, { 0, 2.2, 1.2, 0 }, { 0.3, 2.01, 1.2, 0 } },
 	legs = { LegBL = { tip = 1.48, heel = 0.14 }, LegBR = { tip = 1.48, heel = 0.14 } },
 	gaits = {
@@ -36,6 +36,15 @@ function Beast.rest(b: Kit.Body, side: number): Vector3 -- держится за
 	local list = b.look.grip
 	local g = list[1]:Lerp(list[2], b.own.short or 0)
 	return Kit.bone(b, "Chest") * (V3(g.X * side, g.Y, g.Z) * b.s - b.homes.Chest)
+end
+
+-- Спина широкая: сидит верхом, колени разведены и обнимают бока, голени лежат снаружи на чешуе.
+local HIGH_SEAT = 0.36 -- таз над чешуёй: под ним лежат бёдра
+function Beast.sit(one: any): Stance.Spec
+	local s = Saddle.sit(one)
+	s.hip += V3(0, HIGH_SEAT / one.doll.k, 0)
+	s.lt, s.rt = V3(1.2, s.lt.Y, -1.6), V3(1.2, s.rt.Y, -1.6) -- колено смотрит наружу и вверх
+	return s
 end
 
 ---------------------------------------------------------------------------
@@ -222,8 +231,9 @@ local function at(one: any, bone: string, p: Vector3): Vector3
 	local q = Kit.bone(b, bone) * (V3(-one.side * p.X, p.Y, p.Z) * b.s)
 	return V3(-one.side * q.X, q.Y, q.Z)
 end
+local RIDGE = { { 0, 0.37 }, { 0.4, 0.28 }, { 0.8, 0.25 }, { 1.2, 0.4 }, { 1.7, 0.5 }, { 2.2, 0.57 }, { 2.5, 0.55 }, { 2.8, 0.3 }, { 3.4, 0.27 } } -- высота листьев над осью веера под тазом и ногами, снято с сетки
 local function fan(one: any, x: number, y: number): Vector3 -- верх листьев веера: y от черенка к кончикам
-	return at(one, "Tail3", V3(x, y, -keys({ { 0, 0.2 }, { 1, 0.27 }, { 2, 0.34 }, { 3, 0.15 } }, y)))
+	return at(one, "Tail3", V3(x, y, -keys(RIDGE, y)))
 end
 local function ways(one: any): (Vector3, Vector3) -- куда смотрит веер и куда его лицо
 	local o = at(one, "Tail3", Vector3.zero)
@@ -243,7 +253,7 @@ end
 ---------------------------------------------------------------------------
 -- Посадка
 ---------------------------------------------------------------------------
-local AWAY, MID = 7.3, 1.5 -- где стоит игрок: сбоку от середины и вдоль тела, studs
+local AWAY, MID = 10.8, 1.5 -- где стоит игрок: за кончиками веера, сбоку от середины и вдоль тела, studs
 local LAID = 0.42 -- за сколько кладёт веер
 local LIFT, SLIDE, SAT = 0.5, 0.98, 1.38 -- понёс, горка, сел
 function Beast.berth(one: any): CFrame
@@ -350,29 +360,29 @@ end
 function Beast.climb(one: any, t: number, tools: any): (Stance.Spec, any)
 	local b, k, side = one.body, one.doll.k, one.side
 	Beast.plant(b)
-	local ride = Saddle.sit(one)
+	local ride = Beast.sit(one)
 	local stand, low = one.doll.d.stand, one.low
 	local d, n = ways(one)
 	local face = -pi / 2 + Kit.near(math.atan2(d.X, d.Z) + pi / 2) * ease((t - 0.1) / 0.3)
 	local tilt = math.asin(clamp(d.Y, -1, 1))
 	local slip = ease((t - SLIDE) / (1.3 - SLIDE)) ^ 1.3
-	local y = 2.25 - 1.95 * slip
+	local y = 2.05 - 1.75 * slip
 	-- Присел, подпрыгнул, поставил ноги на веер и сел на него; дальше едет вместе с ним.
-	local dip, sit = hill(t, 0, 0.1, 0.12, 0.24), ease((t - 0.12) / 0.34)
+	local dip, sit = hill(t, 0, 0.1, 0.12, 0.24), ease((t - 0.15) / 0.32)
 	local ground = V3(-AWAY, -0.5 * k * dip, MID)
-	local seat = fan(one, 0, y) + n * low - V3(0, stand, 0)
+	local seat = fan(one, 0, y) + n * (low + HIGH_SEAT) - V3(0, stand, 0)
 	local fly = hill(t, LIFT, LIFT + 0.18, SLIDE, 1.2)
 	local s = Stance.of({}) :: Stance.Spec
-	s.hip = (ground:Lerp(seat, sit) + V3(0, 0.55 * k * sin(pi * clamp((t - 0.1) / 0.32, 0, 1)), 0)) / k
+	s.hip = (ground:Lerp(seat, sit) + V3(0, 1.25 * k * sin(pi * clamp((t - 0.1) / 0.36, 0, 1) ^ 0.75) + 0.15 * hill(t, 1.1, 1.22, 1.28, 1.42), 0)) / k
 	local splash = hill(t, 0.4, 0.5, 0.52, 0.72)
 	s.lean = V3(0.35 * dip + 0.16 * sin(pi * sit) - 0.28 * sit * (1 - slip) + 0.45 * tilt * sit - 0.25 * slip, face, 0)
 	s.back = V3(0.3 * dip + 0.38 * sit * (1 - slip) + 0.22 * splash - 0.2 * slip, 0, 0)
 	s.look = V3(face, -0.35 * (1 - sit) + 0.25 * fly - 0.15 * splash, 0)
 	local function foot(x: number, late: number): Vector3
 		local from = V3(-AWAY, 0, MID) + A(0, -pi / 2, 0) * V3(0.5 * k * x, 0, 0.12 * x)
-		local u = ease((t - 0.08 - late) / 0.24)
-		local to = fan(one, 0.3 * x, max(-0.1, y - 1.5 * k / b.s)) + n * (0.25 * sin(clamp((t - SLIDE) * 9, 0, pi)) + 0.1)
-		return from:Lerp(to, u) + V3(0, 0.75 * sin(pi * u), 0)
+		local u = ease((t - 0.17 - late) / 0.27)
+		local to = fan(one, 0.32 * x, max(0, y - 1.55 * k / b.s)) + n * (0.3 + 0.25 * sin(clamp((t - SLIDE) * 9, 0, pi)))
+		return from:Lerp(to, u) + V3(0, 2.5 * sin(pi * clamp((t - 0.1 - late) / 0.42, 0, 1) ^ 0.66), 0) -- сначала вверх, потом над листьями
 	end
 	local rf, lf = foot(1, 0), foot(-1, 0.05)
 	s.rf, s.lf = rf / k, V3(-lf.X, lf.Y, lf.Z) / k
@@ -385,7 +395,6 @@ function Beast.climb(one: any, t: number, tools: any): (Stance.Spec, any)
 		local sag = hill(t, SAT, SAT + 0.1, SAT + 0.14, SAT + 0.42)
 		s.back += V3(0.42 * sag, 0, 0)
 		s.look += V3(0, -0.22 * sag, 0)
-		Saddle.rest(one, s, 0)
 	end
 	if t > LIFT + 0.05 and not one.hits.up then
 		one.hits.up = true
@@ -417,16 +426,17 @@ end
 -- Сход
 ---------------------------------------------------------------------------
 local QUICK = 1.28 / 1.14 -- запись на 1,28 с, управление отдаётся раньше 1,2
-local OUT, SIDE = 8.1, -0.9
+local OUT, SIDE = 9.9, -1.2
 local HIGH, LOW = { V3(-0.48, -0.85, 0), V3(0.3, -1.5, 0), V3(1.18, 0.05, 0) }, { V3(-0.54, -1.32, -0.22), V3(0.72, -0.86, 0.17), V3(0.96, 0.08, 0.17) }
-local RAMP = { { 0, REST[1], REST[2], REST[3], rest = true }, { 0.26, HIGH[1], HIGH[2], HIGH[3] }, { 0.42, HIGH[1], HIGH[2], HIGH[3] }, { 0.64, LOW[1], LOW[2], LOW[3] }, { 0.68, LOW[1], LOW[2], LOW[3] }, { 0.86, V3(-0.3, -0.75, 0), V3(0.72, 0, 0), V3(0.9, 0.1, 0) }, { 1.28, V3(-0.05, -0.45, 0), V3(0.45, -0.4, 0), V3(0.95, 0, 0) } }
+local RAMP = { { 0, REST[1], REST[2], REST[3], rest = true }, { 0.26, HIGH[1], HIGH[2], HIGH[3] }, { 0.42, HIGH[1], HIGH[2], HIGH[3] }, { 0.64, LOW[1], LOW[2], LOW[3] }, { 0.78, LOW[1], LOW[2], LOW[3] }, { 0.98, V3(-0.3, -0.75, 0), V3(0.72, 0, 0), V3(0.9, 0.1, 0) }, { 1.28, V3(-0.05, -0.45, 0), V3(0.45, -0.4, 0), V3(0.95, 0, 0) } }
 function P.ramp(o: Kit.Pose, _: number, i: Kit.Info)
 	local t, side = (i.own.ramp or 0) * QUICK, i.own.side or -1
 	breathe(o, i.t)
 	pose(o, side, RAMP, t)
 	local load, low = hill(t, 0.34, 0.46, 0.5, 0.75), hill(t, 0.4, 0.62, 0.74, 1.1)
-	o.look = -side * keys({ { 0, 0 }, { 0.35, 0.85 }, { 1.28, 0.95 } }, t)
-	o.tilt = -side * 0.14 * ease(t / 0.4)
+	o.look = -side * keys({ { 0, 0 }, { 0.14, -0.4 }, { 0.3, -0.35 }, { 0.58, 0.85 }, { 1.28, 0.95 } }, t) -- отводит голову, пока над загривком идёт нога
+	o.tilt = -side * 0.14 * ease((t - 0.3) / 0.3)
+	o.neck = -0.2 * hill(t, 0, 0.12, 0.3, 0.5)
 	o.y -= 0.1 * load + 0.2 * low
 	o.roll = -side * 0.06 * low
 	o.x = -side * 0.08 * load
@@ -443,10 +453,10 @@ function Beast.slide(one: any, t: number): (Stance.Spec, any)
 	t *= QUICK
 	local b, k = one.body, one.doll.k
 	Beast.plant(b)
-	local ride = Saddle.sit(one)
+	local ride = Beast.sit(one)
 	local stand, low = one.doll.d.stand, one.low
 	local yaw, X = pi / 2, -min(OUT, (one.free or 99) - 1)
-	local y = ride.hip.Y * k
+	local y, Z = ride.hip.Y * k, ride.hip.Z * k
 	local function v(p: Vector3): Vector3
 		return p / k
 	end
@@ -454,12 +464,12 @@ function Beast.slide(one: any, t: number): (Stance.Spec, any)
 	local c, l, r = fan(one, 0, 1.55), fan(one, -0.2, 1.1) , fan(one, -0.2, 2)
 	local bow = 0.95 * k
 	local S: any = {
-		hip = { { 0, ride.hip }, { 0.13, ride.hip + V3(-0.1, 0.1, 0) }, { 0.28, v(V3(-2.1, y + 0.45, 0.4)) }, { 0.42, v(c - V3(0, 0.45 * k, 0)) }, { 0.52, v(c - V3(0, bow, 0)) }, { 0.63, v(c - V3(0.3, 0.3 * k, 0)) }, { 0.76, v(V3(X + 0.5, 0.45, SIDE)) }, { 0.88, v(V3(X, -0.62, SIDE)) }, { 1, v(V3(X, -0.6, SIDE)) }, { 1.28, v(V3(X, 0, SIDE)) } },
+		hip = { { 0, ride.hip }, { 0.13, ride.hip + V3(-0.1, 0.3, 0) }, { 0.28, v(V3(-2.1, y + 0.6, Z)) }, { 0.42, v(c - V3(0, 0.45 * k, 0)) }, { 0.52, v(c - V3(0, bow, 0)) }, { 0.63, v(c - V3(0.5, 0.2 * k, 0)) }, { 0.76, v(V3(X + 0.9, 0.9, SIDE)) }, { 0.88, v(V3(X, -0.62, SIDE)) }, { 1, v(V3(X, -0.6, SIDE)) }, { 1.28, v(V3(X, 0, SIDE)) } },
 		lean = { { 0, ride.lean }, { 0.14, V3(0, 0.55, 0) }, { 0.28, V3(-0.1, yaw, 0) }, { 0.5, V3(0.3, yaw, 0) }, { 0.66, V3(0.14, yaw, 0) }, { 0.9, V3(0.3, yaw, 0) }, { 1.28, V3(0, yaw, 0) } },
 		back = { { 0, ride.back }, { 0.28, V3(0.1, 0, 0) }, { 0.52, V3(0.4, 0, 0) }, { 0.7, V3(0.1, 0, 0) }, { 0.94, V3(0.35, 0, 0) }, { 1.28, Vector3.zero } },
 		look = { { 0, ride.look }, { 0.14, V3(0.9, -0.35, 0) }, { 0.5, V3(yaw, -0.35, 0) }, { 0.95, V3(yaw, -0.2, 0) }, { 1.28, V3(yaw, 0.05, 0) } },
-		rf = { { 0, ride.rf }, { 0.12, v(V3(0.6, y + 2, -1.5)) }, { 0.26, v(V3(-2.9, y + 1.3, -0.9)) }, { 0.4, v(r) }, { 0.6, v(r) }, { 0.69, v(V3(X + 0.9, 2.1, SIDE - 0.5)) }, { 0.78, v(V3(X - 0.3, 0, SIDE - 0.46)), hold = true }, { 1.28, v(V3(X - 0.1, 0, SIDE - 0.45)) } },
-		lf = { { 0, ride.lf }, { 0.14, v(V3(2.3, y + 1.1, -0.1)) }, { 0.28, v(V3(3.2, y + 0.3, 0.3)) }, { 0.4, v(V3(-l.X, l.Y, l.Z)) }, { 0.66, v(V3(-l.X, l.Y, l.Z)) }, { 0.76, v(V3(-X - 1, 1.6, SIDE + 0.4)) }, { 0.86, v(V3(-X + 0.2, 0, SIDE + 0.46)), hold = true }, { 1.28, v(V3(-X, 0, SIDE + 0.45)) } },
+		rf = { { 0, ride.rf }, { 0.09, v(V3(1.6, y + 1.7, Z - 0.9)) }, { 0.17, v(V3(0, y + 2.4, Z - 1.4)) }, { 0.27, v(V3(-2.6, y + 1.6, Z - 1)) }, { 0.4, v(r) }, { 0.6, v(r) }, { 0.7, v(V3(X + 1.5, 2.8, SIDE - 0.5)) }, { 0.8, v(V3(X - 0.3, 0, SIDE - 0.46)), hold = true }, { 1.28, v(V3(X - 0.1, 0, SIDE - 0.45)) } },
+		lf = { { 0, ride.lf }, { 0.14, v(V3(2.5, y + 1, Z)) }, { 0.28, v(V3(3.3, y + 0.3, Z)) }, { 0.4, v(V3(-l.X, l.Y, l.Z)) }, { 0.66, v(V3(-l.X, l.Y, l.Z)) }, { 0.77, v(V3(-X - 1.3, 2.3, SIDE + 0.4)) }, { 0.87, v(V3(-X + 0.2, 0, SIDE + 0.46)), hold = true }, { 1.28, v(V3(-X, 0, SIDE + 0.45)) } },
 		lt = { { 0, ride.lt }, { 0.28, V3(yaw, 0.15, 0) }, { 1.28, V3(yaw, 0, 0) } },
 		rt = { { 0, ride.rt }, { 0.28, V3(-yaw, 0.15, 0) }, { 1.28, V3(-yaw, 0, 0) } },
 		lh = { { 0, ride.lh }, { 0.28, V3(1, 0.1, 0.1) }, { 0.5, V3(1.1, -0.15, -0.35) }, { 0.72, V3(1, 0.3, 0) }, { 0.95, V3(0.6, -1, -0.6) }, { 1.28, V3(0.3, -1.7, 0) } },
