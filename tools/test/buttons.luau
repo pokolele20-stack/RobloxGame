@@ -2502,7 +2502,7 @@ local function runs()
 	check("вдвоём: сцены собраны", till(C.mod("Duo").due, 20), screenNow())
 	tap("итог: в лагерь", find(L.t("camp"), C.gui.Over), function() return not sheet() and duo("Duo") end)
 	check("вдвоём: сразу не закрыть", duo("Close") and not shut(), screenNow())
-	local Env, Loading = C.mod("Env"), require(game.ReplicatedFirst.First.Loading)
+	local Env, Loading = C.mod("Env"), C.require(game.ReplicatedFirst.First.Loading)
 	local function gone() -- после окна: сцен нет, камера у игрока, свет лагеря
 		return not workspace:FindFirstChild("DuoFilm") and not Env.stage and C.mod("World").stage == nil and Env.camera().CameraType == Enum.CameraType.Custom and Env.camera().FieldOfView == 70
 	end

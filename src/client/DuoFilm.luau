@@ -16,7 +16,7 @@ local Film = {}
 Film.__index = Film
 local V3, CF = Vector3.new, CFrame.new
 local FPS = 30
-local HIDE = CF(0, -70, 0) -- под землёй сцены
+local HIDE = CF(0, -300, 0) -- под землёй сцены: гора высотой 166, на -70 её вершина торчала из дороги белым клином
 Film.NAMES = { "invite", "throw", "bat", "swap", "save" }
 Film.FILES = { invite = "DuoInvite", throw = "DuoThrow", bat = "DuoBat", swap = "DuoSwap", save = "DuoSave" } :: { [string]: string }
 

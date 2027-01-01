@@ -6,6 +6,8 @@ python3 -I tools/ui/duotape.py pack [throw]   собрать src/client/tapes/Du
 import base64, json, math, os, pathlib, re, struct, subprocess, sys
 import numpy as np
 START_Z, FPS = -190, 30
+KEEP = r'm:(fri|mate|sled|hill)_' # вещи друга и саней, сама горка
+NEAR = 12 # studs: что ближе к камере, в момент не берётся, кроме саней, людей и хранителя
 # scene, arg: сцена tools/preview/scenes и её слова. cut: кадры записи. rigs: чьи кости пишем, число это радиус от саней. still: без неё живёт поза одного кадра.
 # back: зверь стоит дальше на столько studs до такого-то кадра, к другому возвращается на место. haze: брызги крупнее не берём. hill: камера едет по горке вместе с санями. later=(с какого кадра, на сколько позже, когда трогаются; в записи они срываются с места за один кадр, здесь разгон 10 кадров): сани, упряжка и ездоки из другого куска записи.
 # cam: свои ключи камеры { кадр отрезка: глаз x y z, точка x y z, угол }, от точки stand, в осях саней (x вправо, y вверх, z назад); нет её, камера игры. hits: кадры удара о землю, там скачок законный.
@@ -15,7 +17,7 @@ SCENES = {
         cam={0: (5.5, 2.8, 10, -1, 5.8, 21, 56), 24: (5.8, 2.6, 9.2, -1, 6.5, 21, 56), 44: (9, 5, 5, -.5, 7.5, 15.5, 56), 56: (10, 6, 0, 0, 10.5, 12, 58), 66: (10.5, 7.5, -6, .5, 12, 9, 58), 76: (10.5, 8.5, -10, 1, 9, 8, 54), 90: (9.5, 9, -12, 1.5, 8.5, 9, 52), 104: (8.5, 10, -12.5, 2, 8, 10, 54), 136: (8, 11, -12.5, 2.5, 8, 12, 56)}),
     'throw': dict(scene='pair', arg='stun_1_husky_tidy_laneC', cut=(36, 156), world=1, sled='sled_husky',
         cam={0: (13.5, 11.5, -13, 0, 9.2, 14, 52), 62: (12.5, 11, -11.5, 0, 9.6, 17, 50), 104: (11, 10.5, -8.5, 0, 10.5, 24, 48), 120: (11.3, 10.7, -9, 0, 10.5, 23, 48)}),
-    'bat': dict(scene='pair', arg='foe_2_moss_face_tidy', cut=(14, 142), world=2, sled='sled_moss',
+    'bat': dict(scene='pair', arg='foe_2_moss_face_tidy', cut=(14, 142), world=2, sled='sled_moss', away=('giant_mole',), # крот вылезает у самой камеры
         cam={0: (8, 13, -10, 2.5, 10, 12, 60), 48: (9, 12.5, -9, 2, 11, 14, 60), 64: (12.5, 11, -4, 1.5, 11.5, 9, 56), 84: (13, 11.5, -5, 2, 13, 12, 58), 104: (13, 13, -8, 2.5, 14, 18, 60), 128: (9, 13.5, -11, 3, 11.5, 18, 60)}),
     'swap': dict(scene='pair', arg='swap_3_crystal_new_tidy', cut=(4, 136), world=3, sled='sled_crystal', drop='b5e2f17|^m:tr', tiny=.014, hill=True, # вожжи, 144 куска верёвки, и следы: на горке они висят в воздухе
         cam={0: (12, 9, -9, 1.5, 5, 10, 58), 24: (13, 7, -8, 1.5, 7, 9, 54), 48: (12.5, 5.5, -7, .6, 8.5, 5.5, 50), 80: (13, 5, -5, .6, 8.5, 4, 50), 96: (14.5, 7, 0, 0, 6.5, 4.5, 54), 112: (15, 9, 5, -1, 5, 5, 58), 132: (15.5, 10.5, 9, -3, 4, 5, 58)}),
@@ -150,7 +152,7 @@ def scene(name, o):
     rigs = []
     for id_ in dict.fromkeys(t[5] for f in G for t in f['tb']):
         rows = [next((x for x in f['tb'] if x[5] == id_), None) for f in G]; t = next(r for r in rows if r)
-        if t[0].startswith('arrive_'): continue
+        if t[0].startswith('arrive_') or t[0] in o.get('away', ()): continue
         runs = []; [runs[-1].append(i) if runs and runs[-1][-1] == i - 1 else runs.append([i]) for i, r in enumerate(rows) if r]; run = max(runs, key=len); i0, i1 = run[0], run[-1] # игра прячет зверя за краем кадра: вне своих кадров его нет и здесь
         if len(run) < 8: continue
         rows = [rows[min(i1, max(i0, i))] for i in range(n)]; root = np.array([r[3][:3] for r in rows], float); root[:, 2] -= START_Z - d[[a + min(i1, max(i0, i)) for i in range(n)]]
@@ -184,7 +186,8 @@ def scene(name, o):
     def seen(p, r, idx): # видна ли в кадре шаром, с запасом на тень
         v = p - lens[idx]; far = np.linalg.norm(v, axis=1); ang = np.arccos(np.clip((v * aim[idx]).sum(1) / np.maximum(far, 1e-6), -1, 1)); side = np.arcsin(np.clip((r + 7) / np.maximum(far, r + 7), 0, 1))
         return bool(((ang < cone[idx] + side) & (r / np.maximum(far, 1) > o.get('tiny', .0045))).any())
-    things, gone = [], dict(вне=0, миг=0); rigs = [r for r in rigs if seen((r['root'] + way)[r['i0']:r['i1'] + 1], 9 * r['k'], np.arange(r['i0'], r['i1'] + 1))] # упряжка за спиной камеры не нужна
+    things, gone = [], dict(вне=0, миг=0, близко=0); close = []; rigs = [r for r in rigs if seen((r['root'] + way)[r['i0']:r['i1'] + 1], 9 * r['k'], np.arange(r['i0'], r['i1'] + 1))] # упряжка за спиной камеры не нужна
+    def seen_at(p, r, i): v = p - lens[i]; far = np.linalg.norm(v); return math.acos(np.clip((v * aim[i]).sum() / max(far, 1e-6), -1, 1)) < cone[i] + math.asin(min(1, r / max(far, r)))
     rows = []
     for L in list_.values(): # след на снегу это одна деталь, которую игра кладёт то тут, то там: каждое место отдельно
         if not re.match(r'm:tr\d_', L[0][1][1]): rows.append(L); continue
@@ -206,6 +209,10 @@ def scene(name, o):
             at = 0 if np.abs(np.diff(world, axis=0)).sum() <= np.abs(np.diff(pos, axis=0)).sum() else 1; p = world if at == 0 else pos
             if np.linalg.norm(p - p[0], axis=1).max() < .5 and 'Flame' not in kind or re.search('/(Sway|Float|Glint|Look|Wing|Stack)', kind): p, q = p[:1], q[:1] # ветки у дороги качаются едва, в кадре не видно
             if not seen((world if at == 0 else pos + way[idx]), r, idx): gone['вне'] += 1; continue
+            m = np.array([rot(q, np.eye(3)[k][None].repeat(len(q), 0)) for k in range(3)]); c = world[:len(idx)]; v = lens[idx] - c; half = size / 2 # ближе NEAR к камере вещь закрывает сцену: клин во весь край кадра
+            out = np.stack([np.maximum(np.abs((v * m[k][:len(v)] if len(m[k]) == len(v) else v * m[k][:1]).sum(1)) - half[:, k], 0) for k in range(3)], 1); far = np.linalg.norm(out, axis=1)
+            tall = c[:, 1] + sum(np.abs(m[k][:len(v), 1] if len(m[k]) == len(v) else m[k][:1, 1]) * half[:, k] for k in range(3))
+            if not re.search(KEEP, kind) and any(seen_at(c[j], r, idx[j]) for j in np.where((far < NEAR) & (tall > 1))[0]): gone['близко'] += 1; close.append((kind, round(float(far.min()), 1), int(idx[far.argmin()]))); continue
         alpha = np.array([x[1][5] for x in L]); big = size.max(0)
         if re.match(r'm:tr\d_', kind) and at == 0: # ложится сразу целым, таять ему здесь некогда
             j = len(p) // 2 if len(p) > 1 else 0; p, q, big, size, alpha = p[j:j + 1], q[min(j, len(q) - 1):][:1], size[len(size) // 2], size[:1] * 0 + size[len(size) // 2], alpha[:1] * 0 + np.median(alpha)
@@ -216,7 +223,7 @@ def scene(name, o):
     for i, f in enumerate(G):
         for x in f['b']:
             p = np.array(x[:3], float); p[2] -= START_Z - d[a + i]; rest = x[3:14] + ([0, 1, 0] if x[9] >= 90 else [round(c, 1) for c in x[14:17]])
-            if np.linalg.norm(p - eye[i]) > 110 or i == 0 or rest[3] > o.get('haze', 99): continue
+            if not 7 < np.linalg.norm(p - eye[i]) < 110 or i == 0 or rest[3] > o.get('haze', 99): continue
             if rest not in sorts: sorts.append(rest)
             puffs.append((i, sorts.index(rest), p))
     # упаковка
@@ -256,6 +263,7 @@ def scene(name, o):
     loud = [(i, x) for i, f in enumerate(G) if i for x in f['a'] if x[0] in HEAR]; w.u16(len(loud))
     for i, x in loud: w.u8(i); w.s(x[0]); w.f(x[1], x[2])
     mark('брызги')
+    print("   вплотную к камере:", sorted(set(close)))
     print(f"== {name}: {N / FPS:.2f} с, {len(w.b) // 1024} КБ {size}, ключей {w.n}; звери {[r['kind'] for r in rigs]}, людей {len(men)}, мир {len(still)}, живое {len(live)} (якоря {sum(t['at'] > 1 for t in live)}), убрано {gone}, брызг {len(puffs)}; суставы разошлись на {max([j[2] for m in men for j in m['joints'].values()], default=0):.3f}")
     if os.environ.get('COUNT'): # чего в кадре больше: в самом заезде, с которого снято, или здесь
         kits, geo = (json.load(open(f'out/preview/{x}.json')) for x in ('kits', 'geo'))
