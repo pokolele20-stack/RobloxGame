@@ -237,6 +237,12 @@ function Kraken.finish(o: any, b: any, dt: number)
 end
 
 -- Кости: присоска стоит в мире, пока тело едет мимо.
+-- Тянется к цели без рывка: скорость не меняется скачком, даже когда цель прыгнула.
+local function chase(x: Vector3, v: Vector3, goal: Vector3, w: number, dt: number): (Vector3, Vector3)
+	local d, e = x - goal, exp(-w * dt)
+	local c = v + d * w
+	return goal + (d + c * dt) * e, (v - c * w * dt) * e
+end
 local function curl(b: any, a: Arm, full: CFrame, bone2: CFrame, goal: CFrame, fast: number): CFrame -- завиток догоняет, поэтому на махе отстаёт, как плеть
 	local tip = a.tip or goal
 	tip = tip:Lerp(goal, 1 - exp(-(b.tdt or 0) * fast))
@@ -334,9 +340,13 @@ function Kraken.plant(b: any, full: CFrame)
 				rib = rib:Lerp(flat.Rotation * edge, w)
 			end
 		end
-		a.loc = a.loc:Lerp(goal, 1 - exp(-dt * (if w > 0.6 then 60 else 9 + 31 * (b.racing or 0))))
+		local held: any = b.armPull or { L = { v = Vector3.zero, pv = Vector3.zero, w = 18 }, R = { v = Vector3.zero, pv = Vector3.zero, w = 18 } }
+		b.armPull = held
+		local pull = held[x]
+		pull.w = if w > 0.6 then 1 else min(18 + 62 * (b.racing or 0), pull.w + 34 * dt) -- отпустил седока: рука сперва идёт по инерции, потом поднимается
+		a.loc, pull.v = chase(a.loc, pull.v, goal, if w > 0.6 then 120 else pull.w, dt)
 		local wob = V3(0, 0.25 * s * sin(b.t * 1.7 + side), 0.25 * s * sin(b.t * 1.1 + 2 * side)) * (1 - w)
-		a.pole = a.pole:Lerp(b.o["p" .. x] or V3(0.8, -0.7, 0.1), 1 - exp(-dt * (if w > 0.6 then 22 else 7 + 15 * (b.racing or 0))))
+		a.pole, pull.pv = chase(a.pole, pull.pv, b.o["p" .. x] or V3(0.8, -0.7, 0.1), if w > 0.6 then 30 else min(pull.w, 14 + 30 * (b.racing or 0)), dt)
 		local k, e, perp = bow(a, a.loc + wob, mirror(a.pole, side))
 		local w1 = frame((k - a.j).Unit, -perp) * a.f1
 		local w2 = frame((e - k).Unit, -perp) * a.f2
@@ -758,6 +768,7 @@ function P.sink(o: any, _: number, i: Kit.Info)
 	local side = i.own.side or -1
 	local x, y = if side < 0 then "L" else "R", if side < 0 then "R" else "L"
 	o["h" .. x] = V3(3.2 + 1.7 * sin(t * 8.5), 17.6, 0.2)
+	o["p" .. x] = ELBOW:Lerp(V3(0.8, -0.7, 0.1), ease((t - 0.35) / 0.4))
 	o["c" .. x] = V3(0.8 * sin(t * 8.5 - 0.8), 1, 0)
 	o["h" .. y] = V3(7, 9.6, 1.2):Lerp(V3(2.4, 9.5, -4), w)
 	o.look, o.nose = -0.6 * side * (1 - w), 0.1 * w

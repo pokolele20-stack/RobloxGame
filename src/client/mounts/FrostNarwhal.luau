@@ -54,6 +54,9 @@ function Narwhal.finish(o: any, b: any, dt: number)
 	local tail = b.tail or Sea.chain(b, { { "Tail", 4.6, 0.62 }, { "Tail2", 4.2, 0.55 }, { "Tail3", 3.8, 0.5 } })
 	b.tail = tail
 	local wag = clamp(b.spin[4] * 0.1, -0.3, 0.3)
+	local by = b.own.by or 0 -- игрок идёт мимо хвоста: хвост отведён на другую сторону
+	o.ty -= 0.55 * by
+	o.t1 -= 0.35 * abs(by)
 	for n, l in tail do
 		Sea.bend(b, l, V3(o["t" .. n], o.ty * SHARE[n] - wag * 0.6, 0), dt)
 	end
@@ -217,14 +220,15 @@ end
 local LAID = { t1 = 1.1, t2 = 0.05, t3 = 0.2 }
 local function lay(one: any, w: number): any -- хвост лёг к ногам игрока, нарвал глядит на него через плечо
 	local side = one.side
-	return { t1 = 0.25 + (LAID.t1 - 0.25) * w, t2 = 0.3 + (LAID.t2 - 0.3) * w, t3 = 0.35 + (LAID.t3 - 0.35) * w, ty = side * SWAY * w, flat = w, yaw = side * 0.1 * w, pitch = 0.05 * w, roll = side * 0.05 * w, look = -side * 0.95 * w, nose = 0.06 * w, fd = 0.45 * w }
+	return { t1 = 0.25 - 0.9 * w * (1 - w) + (LAID.t1 - 0.25) * w ^ 4, t2 = 0.3 + (LAID.t2 - 0.3) * w, t3 = 0.35 + (LAID.t3 - 0.35) * w, ty = side * SWAY * w, flat = w, yaw = side * 0.1 * w, pitch = 0.05 * w, roll = side * 0.05 * w, look = -side * 0.95 * w, nose = 0.06 * w, fd = 0.45 * w }
 end
 function Narwhal.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame, string?, number)
 	local b, t = one.body, one.t
 	local left = one.gap - t
-	b.own.put = lay(one, ease(1 - left / 0.5))
+	b.own.put = lay(one, ease(1 - left / 0.44))
+	b.own.by = if one.hits.dig then 0 else one.side * hill(t, 0, 0.35, one.gap - 0.5, one.gap - 0.2)
 	if not one.hits.dig then
-		return base, if left < 0.5 then "offer" else nil, 0.3
+		return base, if left < 0.4 then "offer" else nil, 0.3
 	end
 	base = one.goal
 	local y, u = Sea.rise(one, t, tools, OUT, 9, 2.6, 1.3)
@@ -245,6 +249,7 @@ local ON, COIL, FLING, LET, SAT = 0.44, 0.55, 0.58, 0.8, 1.24 -- встал на
 Narwhal.board = { long = 1.7, root = 0.4, free = 1.18, sat = SAT, weight = 4.2, pose = function(one: any, t: number): (string?, number)
 	local w = lay(one, 1)
 	local side = one.side
+	one.body.own.by = nil
 	local coil, go = hill(t, 0.4, COIL, FLING - 0.02, FLING + 0.08), ease((t - FLING) / 0.3)
 	local calm = ease((t - 0.84) / 0.5)
 	w.pitch = 0.05 + 0.08 * coil - 0.1 * hill(t, FLING, LET, 0.8, 1.05) + 0.07 * hill(t, SAT, SAT + 0.1, SAT + 0.14, SAT + 0.4) -- зад присел под тяжестью, потом его подняло махом

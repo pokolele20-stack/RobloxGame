@@ -388,21 +388,29 @@ local function toes(b: any, n: number): number -- носок вниз
 	return -math.atan2(f.Y, V3(f.X, 0, f.Z).Magnitude)
 end
 local EDGE = { V3(0, 3.2, -0.94), V3(0, 3.8, -1.2), V3(0, 4.4, -1.02), V3(0, 5, -0.42), V3(0, 5.6, -0.42) } -- передний край гребня
-local function clear(one: any, s: Stance.Spec, spin: number) -- грудь не входит в кристаллы: таз и плечи отходят назад ровно на столько
+local function clear(one: any, s: Stance.Spec, spin: number, key: string) -- грудь не входит в кристаллы: таз и плечи отходят назад ровно на столько
 	local b, k = one.body, one.doll.k
 	local bone, home = Kit.bone(b, "Crest"), b.homes.Crest
 	local p = s.hip * k + V3(0, one.doll.d.stand, 0)
-	local deep, over = (0.55 + 0.4 * abs(sin(spin))) * k, 0
+	local turn = A(0, spin, 0)
+	local face = turn:Inverse()
+	p = face * p
+	local deep, over = 0.6 * k, 0
 	for _, q in EDGE do
-		local c = bone * (q * b.s - home)
+		local c = face * (bone * (q * b.s - home))
 		local h = (c.Y - p.Y) / k
 		if h > -0.5 and h < 3 then
 			over = max(over, c.Z + deep - p.Z + h * k * sin(s.lean.X) + max(0, h - 0.4) * k * sin(s.back.X))
 		end
 	end
-	over = math.log(1 + math.exp(9 * (over - 0.15))) / 9
-	s.hip += V3(0, 0, 0.7 * over / k)
-	s.lean -= V3(0.22 * over / k, 0, 0)
+	over = math.log(1 + math.exp(9 * over)) / 9
+	over = Sea.soft(one, key, b.t, V3(over, 0, 0), 48).X
+	local back = turn * V3(0, 0, over / k)
+	s.hip += back
+	s.lean -= V3(0.14 * min(over, 1.4) / k, 0, 0)
+	local slip = turn * V3(0, 0, 0.8 * max(0, over - 0.9) / k) -- голова ушла в раковину: край раковины сдвигает и ступни
+	s.lf += V3(-slip.X, 0, slip.Z)
+	s.rf += slip
 end
 local function stand(one: any): Stance.Spec
 	local b, k = one.body, one.doll.k
@@ -433,7 +441,7 @@ local function stand(one: any): Stance.Spec
 	}
 	local up = V3(0, toss * 0.7, 0)
 	s.lf, s.rf = V3(-(l + up).X, (l + up).Y, (l + up).Z) / k, (r + up) / k
-	clear(one, s, spin)
+	clear(one, s, spin, "room")
 	return s
 end
 function Nautilus.sit(one: any, _: any, _: number): Stance.Spec
@@ -466,7 +474,7 @@ function Nautilus.arrive(one: any, base: CFrame, dt: number, tools: any): (CFram
 	local w = ease(1 - left / 0.42)
 	own.pole = V3(0, -0.3, 1)
 	own.low, own.face, own.list, own.dip, own.nod, own.heel, own.gulp, own.glad = w, 0.85 * ease(1 - left / 0.6), 0.1 * w, 0, 0, 0, 0, 0
-	arm(b, side, "A", V3(side * 3.6, 0.75, Z + 0.1), ease(1 - left / 0.3))
+	arm(b, side, "A", V3(side * 2.1, 0.6, Z + 1.2), ease(1 - left / 0.5)) -- поджато: игрок ещё проходит мимо
 	arm(b, side, "D", V3(side * 2.3, 0.4, Z + 2.6), ease(1 - left / 0.5)) -- нижнее убрал назад, чтобы не под ногами
 	if not one.hits.dig then
 		return base, if left < 0.5 then "offer" else nil, 0.3
@@ -533,7 +541,7 @@ function Nautilus.climb(one: any, t: number): (Stance.Spec, any)
 	}
 	local hip: Vector3 = keys(path, t)
 	-- Щупальце-ступенька: лежит у ног, принимает ступню, поднимает и уходит из-под неё.
-	local tread: Vector3 = keys({ { 0.24, V3(-3.75, 0.95, Z + 0.2) }, { 0.34, V3(-3.7, 0.95, Z + 0.2) }, { 0.6, V3(-2.95, 2.25, Z + 0.25) }, { 0.7, V3(-2.9, 2.3, Z + 0.25) } }, t)
+	local tread: Vector3 = keys({ { 0, V3(-2.1, 0.9, Z + 1.2) }, { 0.18, V3(-3.7, 0.95, Z + 0.25) }, { 0.24, V3(-3.75, 0.95, Z + 0.2) }, { 0.34, V3(-3.7, 0.95, Z + 0.2) }, { 0.6, V3(-2.95, 2.25, Z + 0.25) }, { 0.7, V3(-2.9, 2.3, Z + 0.25) } }, t)
 	local leave_ = ease((t - 0.7) / 0.28)
 	arm(b, side, "A", flipX(tread + V3(0.15, -0.28 - 1.1 * leave_, 0.5 * leave_), side), 1 - ease((t - 0.76) / 0.3))
 	arm(b, side, "D", flipX(V3(-2.3, 0.4, Z + 2.6), side), 1 - ease((t - 0.7) / 0.3))
@@ -613,7 +621,7 @@ function Nautilus.slide(one: any, t: number): (Stance.Spec, any)
 	local turn = 0.5 * ease((t - 0.14) / 0.42)
 	local crouch = hill(t, 0, 0.15, 0.17, 0.28)
 	local path = {
-		{ 0, H }, { 0.15, H + V3(-0.25, -0.33 * k, 0.05), hold = true }, { JUMP, H + V3(-0.95, 0.35, 0) }, { 0.4, V3(GO.X * 0.52, H.Y + 0.85, (H.Z + GO.Z) / 2) }, { 0.54, V3(GO.X * 0.8, 0.62 * H.Y + 0.3, GO.Z) }, { LAND, V3(GO.X, 0.05, GO.Z), hold = not knees }, { LAND + 0.1, V3(GO.X, if knees then -0.85 * k else 0, GO.Z) }, { LAND + 0.36, V3(GO.X, 0, GO.Z) },
+		{ 0, H }, { 0.15, H + V3(-0.25, -0.33 * k, 0.35), hold = true }, { JUMP, H + V3(-0.95, 0.35, 0.25) }, { 0.4, V3(GO.X * 0.52, H.Y + 0.85, (H.Z + GO.Z) / 2) }, { 0.54, V3(GO.X * 0.8, 0.62 * H.Y + 0.3, GO.Z) }, { LAND, V3(GO.X, 0.05, GO.Z), hold = not knees }, { LAND + 0.1, V3(GO.X, if knees then -0.85 * k else 0, GO.Z) }, { LAND + 0.36, V3(GO.X, 0, GO.Z) },
 	}
 	local hip: Vector3 = keys(path, t)
 	local fly = hill(t, 0.2, 0.3, 0.5, LAND)
@@ -778,15 +786,15 @@ function Nautilus.stunt(one: any, u: number, s: Stance.Spec, hands: any, dt: num
 	local sway = 5.6 * w - 0.5 -- качает вслед за раковиной
 	local amp = daze * exp(-0.9 * w)
 	s.hip -= V3(0.35 * amp * sin(sway), 0.5 * tuck + 0.2 * look + 0.3 * daze + 0.35 * hill(t, GULP, GULP + 0.22, GUSH, GUSH + 0.14) - 0.1 * joy * abs(sin((t - GUSH) * 9)), 0)
-	s.lean += V3(0.18 * tuck - 0.1 * amp * cos(sway), 0, -0.34 * amp * sin(sway))
-	s.back += V3(0.3 * tuck + 0.16 * daze - 0.16 * joy, 0.3 * look, 0.34 * amp * sin(sway - 0.7))
+	s.lean += V3(-0.1 * tuck - 0.1 * amp * cos(sway), 0, -0.34 * amp * sin(sway))
+	s.back += V3(0.08 * tuck + 0.16 * daze - 0.16 * joy, 0.3 * look, 0.34 * amp * sin(sway - 0.7))
 	s.look += V3(0.55 * look + 0.5 * amp * sin(sway - 1.2), -0.25 * tuck - 0.14 * daze + 0.25 * joy, 0.45 * amp * sin(sway - 1))
 	-- Остановился: одной рукой держится, другой ловит равновесие; ударил фонтан, и он вскидывает кулак.
 	local free = max(daze, joy)
 	hands.rh = { free = free }
 	local pump = abs(sin((t - GUSH) * 9))
 	s.rh = s.rh:Lerp(V3(1.35, 0.25 + 0.55 * sin(sway), -0.35 * cos(sway)), daze):Lerp(V3(0.6, 1.5 + 0.35 * pump, -0.15), joy)
-	local _ = spin
+	clear(one, s, spin, "room2")
 end
 function Nautilus.flap(one: any, tools: any) -- струя вниз: зовёт Mount на толчке и на втором нажатии
 	jet(one.body, 1.5)
