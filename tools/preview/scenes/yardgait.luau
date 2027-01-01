@@ -23,7 +23,7 @@ local body = track.body
 local slow, fast = body.speed, math.max(body.run, 9)
 local high = math.max(4, body.tall * 0.35)
 -- Путь: стоит, идёт, бежит, прыгает, садится и стоит.
-local t0, w1, r1, l1 = 1, 4, 3, 0.8
+local t0, w1, r1, l1 = 1, 4.5, 4.5, 0.8
 local z1 = -slow * w1 local z2 = z1 - fast * r1 local z3 = z2 - math.max(fast * l1, body.R * 2)
 local stops = {
 	{ 0, 0, 0, yaw = 0 }, { t0, 0, 0, yaw = 0 }, { t0 + w1, 0, z1, yaw = 0 }, { t0 + w1 + r1, 0, z2, how = "run", yaw = 0 },
@@ -45,13 +45,14 @@ local nodes = {} for _, n in pet.rig.nodes do nodes[n.name] = n end
 local from = if mode == "run" then t0 + w1 + 1.4 elseif mode == "leap" then t0 + w1 + r1 - 0.3 else t0 + 1.6
 local till = if mode == "walk" then from + 1.3 elseif mode == "run" then from + 0.9 elseif mode == "leap" then from + l1 + 0.75 else t0 + w1 + r1 + l1 + 1
 -- Мерки по ногам за ровный шаг и ровный бег: где лапа касается и где отрывается относительно бедра (в длинах ноги, плюс вперёд), сколько стоит, насколько прямая на толчке, едет ли опора, поднимается ли пятка выше бедра.
-local stat = {}
+local stat, BYRUN = {}, nil
 local low = pet.rig.ground and pet.rig.ground.low or {}
 for f = 1, math.ceil(till * HZ) do
 	local t = f / HZ
 	for k = 1, 2 do
 		Life.step(yard, pet, 0.5 / HZ, { t = t - (2 - k) * 0.5 / HZ, rate = 1, held = false, flag = "", stop = nil }, nil, "watch")
 		local part = if t > t0 + 1.5 and t < t0 + w1 - 0.3 then "шаг" elseif t > t0 + w1 + 1 and t < t0 + w1 + r1 - 0.4 then "бег" else nil
+		BYRUN = pet.act.cycle or BYRUN
 		for _, l in if part then (pet.rig.anim.b and pet.rig.anim.b.legs or {}) else {} do
 			local hip, foot = nodes[l.bones[1]], nodes[if l.bones[3] ~= "" then l.bones[3] else l.bones[2]]
 			if not l.down or not hip or not foot then continue end
@@ -62,14 +63,17 @@ for f = 1, math.ceil(till * HZ) do
 			local tip = nil for i, q in low[foot.name] or {} do local w = foot.world * (V3(q[1], q[2], q[3]) * pet.rig.scale) if o.tips and o.tips[i] and w.Y < Rules.FLOOR + 0.06 then local d = ((w - o.tips[i]) * FLAT).Magnitude tip = math.min(tip or 1e9, d) end o.tips = o.tips or {} o.tips[i] = w end
 			h = (if h == math.huge then joint.Y else h) - Rules.FLOOR
 			local z = (hip.world.Position.Z - joint.Z) / l.len
-			if string.find(arg, "_why") and (l.name == "LegBL" or l.name == "LegFL") and t > 3 and t < 4 then local g = pet.act.legs[l.name] print(string.format("%.3f %s z %.2f h %.2f | %s u %.2f цель %.2f далеко %.2f прогиб %.2f круг %.2f", t + k / 60, l.name, z, h, if g.on then "стоит" else "-", g.u or 0, (hip.world.Position.Z - g.p.Z) / l.len, g.far / l.len, pet.act.sag or 0, pet.act.round or -1)) end
+			if string.find(arg, "_why") and k == 1 and (l.name == "LegBL" or l.name == "LegBR") and (t > 3 and t < 4 or t > 8 and t < 8.7) then local g = pet.act.legs[l.name] print(string.format("%.3f %s z %.2f h %.2f | %s u %.2f цель %.2f далеко %.2f прогиб %.2f круг %.2f | наклон %.2f таз %.2f щиколотка %.2f прямизна %.2f тело %.2f дип %.2f", t + k / 60, l.name, z, h, if g.on then "стоит" else "-", g.u or 0, (hip.world.Position.Z - g.p.Z) / l.len, g.far / l.len, pet.act.sag or 0, pet.rig.anim.phase or -1, l.lean or 0, hip.world.Position.Y - Rules.FLOOR, joint.Y - Rules.FLOOR, (joint - hip.world.Position).Magnitude / (l.l1 + l.l2), pet.rig.anim.b.body and pet.rig.anim.b.body.X or 0, pet.rig.anim.dip or 0)) end
+			local g = pet.act.legs[l.name]
 			local on = h < 0.02 * l.len + 0.05
+			local firm = if g and pet.act.cycle then g.on and o.firm0 else on -- едет ли именно та лапа, что должна стоять
+			o.firm0 = g and g.on
 			o.n += 1 o.on += if on then 1 else 0
 			o.high = math.max(o.high, h / l.len)
 			o.over = math.max(o.over, (joint.Y - hip.world.Position.Y) / l.len)
 			if on and not o.was and o.z then table.insert(o.touch, z) end
 			if not on and o.was then table.insert(o.off, o.z) table.insert(o.straight, o.reach) end
-			if on and o.was then o.slip = math.max(o.slip, math.min(tip or 1e9, math.abs(joint.Z - o.jz))) o.slips = (o.slips or 0) + (if math.min(tip or 1e9, math.abs(joint.Z - o.jz)) > 0.08 then 1 else 0) end
+			if firm and on and o.was then o.slip = math.max(o.slip, math.min(tip or 1e9, math.abs(joint.Z - o.jz))) o.slips = (o.slips or 0) + (if math.min(tip or 1e9, math.abs(joint.Z - o.jz)) > 0.08 then 1 else 0) end
 			o.was, o.z, o.jz, o.reach = on, z, joint.Z, (joint - hip.world.Position).Magnitude / math.max(0.01, l.l1 and l.l1 + l.l2 or l.len)
 		end
 	end
@@ -77,6 +81,7 @@ for f = 1, math.ceil(till * HZ) do
 	if t >= from and REC then snap() end
 end
 local function mid(list) local a = 0 for _, v in list do a += v end return if #list > 0 then a / #list else 0 / 0 end
+for _, l in pet.rig.anim.b.legs do local g, c = pet.act.legs[l.name], BYRUN if l.down and g and c then print(string.format("    %s len %.2f l1+l2 %.2f высота %.2f носок %.2f щиколотка %.2f high %.2f вперёд %.2f назад %.2f | S %.2f комната %.2f частота %.2f опора %.2f", l.name, l.len, l.l1 + l.l2, l.h.Y - l.a.Y, l.toe, l.a.Y, l.high, (g.ahead or 0) / l.len, (g.behind or 0) / l.len, c.S / l.len, l.room / l.len, c.rate, c.duty)) end end
 print(string.format("%s: рост %.1f шаг %.1f бег %.1f прыжок %.1f", s, pet.rig.height, slow, fast, high))
 local keys = {} for k in stat do table.insert(keys, k) end table.sort(keys)
 for _, k in keys do

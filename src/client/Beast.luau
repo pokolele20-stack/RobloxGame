@@ -8,6 +8,7 @@ local Jump = require(script.Parent.Jump)
 local Haul = require(script.Parent.Haul)
 local Act = require(script.Parent.Act)
 local Acting = require(script.Parent.Acting)
+local YardGait = require(script.Parent.YardGait)
 local Gaze = require(script.Parent.Gaze)
 local Hunt = require(script.Parent.Hunt)
 local Reach = require(script.Parent.Reach)
@@ -625,6 +626,16 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	-- Рёв и хватка на бегу: ноги бегут дальше, верх тела рычит и бьёт лапой. a.side: с какой стороны добыча.
 	local cry = mood == "roar" or mood == "grab"
 	local fast = mood == "run" or mood == "panic" or mood == "trip" or (cry and speed > 8)
+	local plan: any = nil -- двор: ноги и тело идут одним кругом шага (YardGait)
+	if a.act and a.act.soft and not a.act.face then
+		plan = Acting.gait(a.act, rig, b, fast, speed, dt)
+		if plan then
+			fast = fast or plan.body == "hop"
+			if fast then
+				gaitName, float = plan.body, false
+			end
+		end
+	end
 	a.since = if a.mood == mood then (a.since or 0) + dt else 0
 	local swipe, slam = b.swipe, b.slam
 	swipe.L, swipe.R = 0, 0 -- насколько вскинута рука: 1 над головой
@@ -683,6 +694,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	if hunt and fast then
 		rate = Hunt.rate(hunt, speed)
 	end
+	if plan then
+		rate = plan.rate
+	end
 	local before = a.phase
 	a.phase = (a.phase + dt * rate) % 1
 	-- Счёт шагов подряд: волны с дробной частотой берут его, иначе на каждом повторе цикла они прыгали бы. За 10 шагов сходятся все.
@@ -701,7 +715,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	local breath = sin(t * 2.1 / heavy ^ 0.5 + seed)
 	if fast then
 		local k = if mood == "panic" then 1.12 else 1
-		if gait and gaitName ~= "bird" and not hunt then
+		if gait and gaitName ~= "bird" and not hunt and not plan then
 			for _, l in legs do
 				if l.down then
 					local u = (p - l.off) % 1
@@ -816,6 +830,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 					f[1], f[2], f[3] = 0.4, 0.75 + 0.06 * sin(w), -1.1
 				end
 			end
+		end
+		if plan then
+			YardGait.sway(plan.body, w, o)
 		end
 		o.jaw += -0.16 - 0.1 * max(0, sin(w + 0.5))
 		o.ears += -0.32
@@ -1719,6 +1736,34 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			if act and act.soft and not hunt and l.down and l.bones[3] == "" then -- столбу без щиколотки наклонять нечего: подошву по её краю ставит сдвиг бедра ниже
 				lean = 0
 			end
+			local walks = if act and act.cycle and l.down and l.bones[3] ~= "" then act.legs[l.name] else nil
+			if walks and (walks.on or walks.u) then -- двор, ровный ход: наклон стопы задан кругом шага, а пятка поднимается ещё, пока ноге не хватает длины
+				lean = max(f.Z, -l.steep)
+				if walks.on then
+					local hip = shift * (world(l.parent) * (l.h - (if l.parent then nodes[l.parent].home else Vector3.zero)))
+					local x = l.a.X + ((act :: any).aside[l.name] or 0) - hip.X
+					local z, y = l.a.Z + f.Y * l.len - hip.Z, hip.Y - l.up - ((act :: any).under[l.name] or 0)
+					local full = (l.l1 + l.l2) * 0.965
+					full = full * full - max(0, x * x - (l.a.X - l.h.X) ^ 2)
+					local function far(r: number): boolean
+						local up, back = y - l.a.Y * cos(r) - l.toe * sin(r), z - l.a.Y * sin(r) - l.toe * (1 - cos(r))
+						return up * up + back * back > full
+					end
+					local low, high = -lean, max(-lean, min(1.05, l.steep))
+					if far(low) then
+						for _ = 1, 6 do
+							local r = (low + high) / 2
+							if far(r) then
+								low = r
+							else
+								high = r
+							end
+						end
+						lean = -high
+					end
+				end
+			end
+			(l :: any).lean = lean
 			-- Повёрнутая ступня катится через носок или пятку: щиколотка поднимается, носок не уходит в землю.
 			local toe, heel = l.toe, l.heel
 			local roll = if lean < 0 then -toe * (1 - cos(lean)) else heel * (1 - cos(lean))

@@ -1386,7 +1386,7 @@ end
 -- Любой зверь, которому дали путь во дворе.
 function Life.wrap(yard: Yard, rig: Rig.Rig, track: Walk.Track): Pet
 	local act = Acting.new(yard.base * CF(0, Rules.FLOOR, 0))
-	act.soft = true
+	act.soft, act.s = true, track.s
 	act.shut = shut(track.s)
 	local muzzle: { any } = {}
 	for bone, text in Brow[track.s] or {} do
