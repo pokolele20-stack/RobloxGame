@@ -36,7 +36,7 @@ function Door.enter(y: any, pet: Life.Pet, track: Walk.Track)
 	local side = Plots.side(y.plot)
 	local body = track.body
 	local soft = if body.leg == 0 then 9 else 0.08
-	local x0, z0, y0, high = 0, -11 - body.R * 0.5, ROAD, 11 + body.tall * 0.25
+	local x0, z0, y0, high = 0, -11 - body.R * 0.5, ROAD, 8 + body.tall * 0.25
 	local stops: { any } = {}
 	local function face(ax: number, az: number, bx: number, bz: number): number
 		return math.atan2(ax - bx, az - bz)
@@ -69,11 +69,10 @@ function Door.enter(y: any, pet: Life.Pet, track: Walk.Track)
 	table.insert(stops, { from + 9, x, z, yaw = track.w })
 	local way = smooth(Acting.path(stops), off, from, soft)
 	pet.extra = function(t: number): Acting.Place?
-		if t < from + SET then
-			return way(t)
+		if pet.c >= from + SET then -- спрашивают и про будущее: кончилось, только когда до конца дошёл сам зверь
+			pet.extra = nil
 		end
-		pet.extra = nil
-		return nil
+		return if t < from + SET then way(t) else nil
 	end
 end
 return Door

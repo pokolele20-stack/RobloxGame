@@ -153,7 +153,11 @@ elseif view == "come" then
 	for _ = 1, 20 do step(1 / 30) end
 	local at_ = if one == "deck" then { x = 3, z = 84, wait = 3, n = WalkS.DOOR.deck } elseif one == "nest" then { x = -8, z = 12, wait = 2.6, n = WalkS.DOOR.nest } else { x = 6, z = 12, wait = 3.4, n = WalkS.DOOR.road }
 	print("селится", WalkS.add(y.S, one_, nil, at_, now)) y.fresh = true
-	for _ = 1, hz * 6.5 do step(STEP) snap() end
+	for i = 1, hz * 6.5 do
+		step(STEP) snap()
+		local pet = Yard.all[me].pets[1]
+		if i % 15 == 0 then local k = Yard.all[me].tracks[1] print(i, pet and base:PointToObjectSpace(pet.at.Position), pet and pet.extra ~= nil, k and k.n, k and k.from - now, k and k.x) end
+	end
 	return tapeOut()
 end
 if view == "pet" then
