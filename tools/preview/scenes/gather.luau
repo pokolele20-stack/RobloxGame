@@ -7,6 +7,7 @@ Hud.init()
 local SET = {
 	a = { "storm_wolf:normal:900", "snow_markhor:normal:300", "sun_lion:normal:200", "frost_jerboa:normal:100", "leaf_pangolin:normal:60", "grove_tortoise:normal:40" },
 	b = { "frost_jerboa:normal:1", "snow_markhor:normal:1" },
+	d = { "frost_mammoth:normal:300", "astral_leviathan:normal:300", "candy_kraken:normal:300", "dune_secretary:normal:300", "grove_tortoise:normal:300" },
 	c = { "frost_mammoth:normal:900", "crystal_dragon:normal:800", "moss_shoebill:normal:400", "frost_narwhal:normal:300", "yeti_king:normal:200", "void_tarasque:normal:60" },
 }
 local pets, t = team(SET[string.match(arg, "_set(%a)") or "a"])

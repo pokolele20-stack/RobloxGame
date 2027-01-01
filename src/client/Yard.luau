@@ -51,7 +51,7 @@ type Scene = { cuddle: Cuddle.Scene, pet: Life.Pet, char: Model, parts: { any },
 type Item = {
 	base: CFrame, plot: number, player: any, folder: Folder, fresh: boolean, key: string, text: string?, tracks: { Walk.Track }, L: string?, list: { Decor.Thing }, F: Walk.Field?, pets: { Life.Pet }, by: { [string]: Life.Pet }, out: { [string]: Life.Pet }, stall: Stall.Stall?, mine: boolean, todo: { () -> () }, cue: (string, Life.Pet, number) -> (), foot: ((CFrame, string, number) -> ())?,
 	flags: { { part: BasePart, at: CFrame, seed: number } }, dig: ParticleEmitter?, digOff: number,
-	owed: number, scene: Scene?, glad: boolean, stop: { mark: string, was: string?, till: number }?, clock: Rules.Clock, turn: Vector3?, prompt: ProximityPrompt?, handle: Part?, near: string?, asks: string?, hello: boolean, guest: number?, calm: number, toy: number?, press: (() -> ())?, -- guest: кто из других сейчас гладит
+	owed: number, scene: Scene?, glad: boolean, stop: { mark: string, was: string?, till: number }?, clock: Rules.Clock, turn: Vector3?, prompt: ProximityPrompt?, handle: Part?, near: string?, asks: string?, hello: boolean, guest: number?, calm: number, toy: number?, press: (() -> ())?, rush: any, -- guest: кто из других сейчас гладит
 }
 local yards: { [any]: Item } = {}
 Yard.all = yards
@@ -189,6 +189,21 @@ local function depart(y: Item, pet: Life.Pet, wait: number)
 		y.by[pet.role] = nil :: any
 	end
 end
+-- Вся упряжка: дорога каждому ищется в своём кадре. Отказали раньше, чем сорвался последний: остальные никуда не бегут (y.rush).
+local function rush(y: Item, list: { Life.Pet })
+	local key = {}
+	y.rush = key
+	for i, pet in list do
+		task.delay((i - 1) * 0.045, function()
+			if y.rush == key and yards[y.player] == y and y.by[pet.role] == pet and not pet.busy and not pet.extra then
+				depart(y, pet, 0.05)
+			end
+			if i == #list and y.rush == key then
+				y.rush = nil
+			end
+		end)
+	end
+end
 local function part(y: Item, pet: Life.Pet) -- жилец ушёл из двора
 	Life.over(pet)
 	if y.out[pet.role] == pet then
@@ -273,7 +288,7 @@ local function settle(y: Item)
 			end)
 		end
 	end
-	local away, n = y.player:GetAttribute("Running") == true, 0 -- уехал: упряжка бежит к саням
+	local away, off = y.player:GetAttribute("Running") == true, {} :: { Life.Pet } -- уехал: упряжка бежит к саням
 	for i = #y.pets, 1, -1 do
 		local pet = y.pets[i]
 		local next = stay[pet] -- или на его место уже строят другого
@@ -282,12 +297,14 @@ local function settle(y: Item)
 		end
 		if not next and not pet.gone and not pet.parked then
 			if away and pet.c > -1e8 and not pet.busy and not pet.extra then
-				depart(y, pet, n * 0.07)
-				n += 1
+				table.insert(off, pet)
 			else
 				part(y, pet)
 			end
 		end
+	end
+	if #off > 0 and not y.rush then
+		rush(y, off)
 	end
 end
 
@@ -1352,6 +1369,7 @@ function Yard.dash(on: boolean)
 	if not y or y.scene then
 		return
 	elseif not on then
+		y.rush = nil
 		for role, pet in y.out do
 			y.out[role], y.by[role] = nil :: any, pet
 			Door.back(y, pet, Rules.clock(y.player:GetAttribute("Yard") :: string?, Yard.now()).t)
@@ -1369,13 +1387,7 @@ function Yard.dash(on: boolean)
 	table.sort(list, function(a: Life.Pet, b: Life.Pet): boolean
 		return (a.at.Position - eye).Magnitude < (b.at.Position - eye).Magnitude
 	end)
-	for i, pet in list do -- дорога каждому ищется в своём кадре
-		task.delay((i - 1) * 0.045, function()
-			if yards[Env.player] == y and y.by[pet.role] == pet and not pet.busy and not pet.extra then
-				depart(y, pet, 0.05)
-			end
-		end)
-	end
+	rush(y, list)
 end
 -- Упряжка только что вернулась и ещё стоит в постромках.
 function Yard.parked(): boolean

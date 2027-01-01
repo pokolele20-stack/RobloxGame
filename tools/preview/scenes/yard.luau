@@ -98,6 +98,8 @@ local function lens()
 			_G.Side = if _G.Side then _G.Side:Lerp(r, 0.07) else r
 			local o = _G.Eye + V3(0, 0.45 * pet.rig.height - 0.2 * p.Y, 0)
 			cam.CFrame, cam.FieldOfView = base * CFrame.lookAt(o + (_G.Side :: Vector3).Unit * 2 * h + V3(0, 0.25 * h, 0), o), 45
+		elseif string.find(arg, "_far") then
+			cam.CFrame, cam.FieldOfView = base * CFrame.lookAt(V3(-62, 9, 6), V3(0, 2, 2)), 50
 		elseif view == "dash" then
 			cam.CFrame, cam.FieldOfView = base * CFrame.lookAt(V3(14, 11, -24), V3(-2, 3, 30)), 70
 		else
@@ -193,6 +195,7 @@ if road then
 		for key, v in top do print("высота", key, string.format("%.2f", v)) end
 	end
 	if view == "back" then
+		if string.find(arg, "_far") then Yard.all[me].mine = false end
 		y.S.pets = {} y.fresh = true
 		for _ = 1, 6 do step(1 / 30) end
 		me.attrs.Parked = table.concat(_G.Crew, ",")
@@ -223,9 +226,9 @@ if road then
 		end
 		told()
 	else
-		Yard.dash(true)
-		local was = os.clock()
-		for i = 1, hz * sec do task.wait() step(STEP) gauge() if not num then snap() end end
+		-- _far: так это видит сосед, со своего двора. _no: сервер отказал через 0,5 с
+		if string.find(arg, "_far") then Yard.all[me].mine = false me.attrs.Running = true y.S.pets = {} y.fresh = true else Yard.dash(true) end
+		for i = 1, hz * sec do if string.find(arg, "_no") and i == hz // 2 then Yard.dash(false) end task.wait() step(STEP) gauge() if not num then snap() end end
 		told()
 		for _, pet in Yard.all[me].pets do print(pet.s, pet.gone, pet.till and pet.till - pet.c) end
 	end
