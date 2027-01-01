@@ -745,9 +745,6 @@ function Beast.footfall(b: Kit.Body, _: string, where: Vector3, _: number, tools
 	tools.puff(where + V3(0, 0.15, 0), 0.18 + 0.25 * fast)
 	if fast > 0.4 then
 		Fx.burst(CF(where + V3(0, 0.2, 0)) * (b.base :: CFrame).Rotation * A(0.6, 0, 0), 2 + math.floor(3 * fast), KICK)
-		if math.random() < 0.35 * fast then -- с хвоста слетает лист
-			Fx.burst((b.base :: CFrame) * Kit.bone(b, "Tail3"), 1, SHED)
-		end
 	end
 	tools.hear(where, "step", 1.05, 0.1 + 0.14 * fast)
 end
@@ -756,7 +753,6 @@ function Beast.thud(one: any, power: number, tools: any)
 	for k = 0, 5 do
 		Fx.burst(base * CF(0, 0.3, 0) * A(0, k * TAU / 6, 0) * CF(0, 0, -1.8) * A(-0.8, 0, 0), 2 + math.floor(3 * power), KICK)
 	end
-	Fx.burst(base * Kit.bone(one.body, "Tail3"), 3 + math.floor(4 * power), SHED)
 	tools.puff(base.Position + V3(0, 0.2, 0), 0.7 + 0.6 * power)
 end
 
