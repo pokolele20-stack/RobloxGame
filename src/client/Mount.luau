@@ -610,6 +610,7 @@ local function rider(one: One, dt: number)
 			base, want, swift = (one.look.arrive :: any)(one, base, dt, TOOLS)
 		end
 		one.at = base
+		b.own.guest = base:PointToObjectSpace(from.Position) -- где от зверя стоит игрок: вид уберёт с дороги голову, руку или крыло
 		if not one.look.arrive then -- свой приход сам решает, куда смотрит зверь
 			b.own.glance = 0.5 * one.side
 		end
@@ -854,6 +855,7 @@ local function rider(one: One, dt: number)
 	if one.phase == "come" and one.t >= one.gap then -- поза зова этого кадра уже стоит: посадка начнётся с неё
 		one.phase, one.t = "up", 0
 		one.at = one.goal
+		b.own.guest = nil
 		Saddle.shift(doll, one.goal:ToObjectSpace(floor))
 	end
 	one.shown = one.at
