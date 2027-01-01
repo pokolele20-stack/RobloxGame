@@ -179,7 +179,7 @@ end
 function P.air(o: any, _: number, i: Kit.Info)
 	local u = i.own.leap or 0.5
 	o.y = 0.1
-	o.pitch = keys({ { 0, 0.3 }, { 0.22, 0.42 }, { 0.55, 0.02 }, { 0.85, -0.34 }, { 1, -0.2 } }, u)
+	o.pitch = keys({ { 0, 0.3 }, { 0.22, 0.42 }, { 0.55, 0.02 }, { 0.85, -0.3 }, { 1, -0.3 } }, u)
 	o.arch = keys({ { 0, -0.12 }, { 0.3, -0.05 }, { 0.65, 0.16 }, { 1, 0.02 } }, u)
 	o.t1 = keys({ { 0, 0.75 }, { 0.25, 0.35 }, { 0.6, 0.3 }, { 1, 0 } }, u)
 	o.t2 = keys({ { 0, 0.7 }, { 0.3, 0.45 }, { 0.65, 0.4 }, { 1, 0.1 } }, u)
@@ -454,9 +454,9 @@ end
 function P.trick(o: any, _: number, i: Kit.Info)
 	rest(o, i)
 	local t = (i.own.trick or 0) * LONG
-	local scoop, flick = hill(t, 0, SCOOP, 0.4, 0.5), hill(t, 0.42, TOSS + 0.05, 0.8, 1.3)
+	local scoop, flick = hill(t, 0, SCOOP, 0.4, 0.5), hill(t, 0.36, TOSS + 0.08, 0.84, 1.3)
 	local aim = hill(t, 0.62, 1.15, HIT - 0.03, HIT + 0.1)
-	local stab = hill(t, HIT - 0.12, HIT, HIT + 0.06, HIT + 0.3)
+	local stab = hill(t, HIT - 0.15, HIT + 0.01, HIT + 0.06, HIT + 0.34)
 	local show = hill(t, HIT + 0.05, HIT + 0.25, 2.02, 2.14)
 	local wind, snap = hill(t, 2.0, 2.14, 2.16, 2.24), hill(t, 2.14, SNAP, 2.34, 2.9)
 	local proud = hill(t, 2.5, 2.9, SPOUT - 0.2, SPOUT - 0.02)
@@ -467,9 +467,9 @@ function P.trick(o: any, _: number, i: Kit.Info)
 	o.ty = 0
 	o.pitch = 0.1 * scoop - 0.14 * flick + 0.36 * aim + 0.3 * show + 0.06 * wind - 0.07 * snap + 0.07 * proud - 0.1 * gulp + 0.08 * blow
 	o.nose = -0.1 * scoop + 0.16 * aim + 0.24 * stab + 0.1 * show + 0.22 * wind - 0.42 * snap + 0.14 * proud - 0.14 * gulp + 0.1 * blow
-	o.z = 0.5 * aim - 1.1 * stab - 0.5 * show + 0.1 * wind - 0.14 * snap
+	o.z = 0.4 * aim - 0.9 * stab - 0.5 * show + 0.1 * wind - 0.14 * snap
 	o.y = -0.14 - 0.12 * scoop + 0.45 * stab + 0.15 * show - 0.1 * snap
-	o.tilt = 0.12 * show * sin((t - HIT) * 9) + 0.1 * proud
+	o.tilt = 0.09 * show * sin((t - HIT) * 8) + 0.1 * proud
 	o.look = 0.25 * show * sin((t - HIT) * 7) * 0.4 + 0.3 * proud * sin((t - 2.5) * 4)
 	o.fd = 0.3 - 0.45 * stab + 0.35 * aim + 0.3 * blow
 	o.fs = 0.15 + 0.2 * aim
