@@ -411,9 +411,9 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local peer = hill(t, 0.01, 0.1, AIM - 0.04, AIM + 0.1) -- одним глазом, другим глазом
 	local aim = hill(t, AIM - 0.1, AIM + 0.16, HIT - 0.1, HIT)
 	local cock = hill(t, HIT - 0.16, HIT - 0.04, HIT - 0.03, HIT + 0.04) -- отвёл голову
-	local hit = hill(t, HIT - 0.25, HIT + 0.08, PULL - 0.18, PULL + 0.16)
+	local hit = hill(t, HIT - 0.25, HIT + 0.08, PULL - 0.18, PULL + 0.2)
 	local dig = hill(t, HIT + 0.14, HIT + 0.24, PULL - 0.18, PULL - 0.06)
-	local yank = hill(t, PULL - 0.1, PULL + 0.1, PULL + 0.2, PULL + 0.5)
+	local yank = hill(t, PULL - 0.1, PULL + 0.13, PULL + 0.2, PULL + 0.5)
 	local watch = hill(t, PULL + 0.14, PULL + 0.28, CATCH - 0.02, CATCH + 0.14)
 	local arc = sin(pi * clamp((t - PULL - 0.14) / (CATCH - PULL - 0.1), 0, 1)) -- рыба летит вверх и вниз, клюв за ней
 	local clap = hill(t, CATCH + 0.02, CATCH + 0.16, GIVE - 0.28, GIVE - 0.12) -- тянется за рыбой и щёлкает клювом
