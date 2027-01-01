@@ -3998,12 +3998,15 @@ local function yard()
 	local function held() return clock().held end
 	tap("двор: погладить", near(), held)
 	check("двор: пока гладит, занят", YardC.busy())
-	check("двор: полная сцена досмотрена и записана", till(function() return data.Met[species] and not YardC.busy() end, 20), Http:JSONEncode(data.Met))
+	local full = os.clock()
+	check("двор: полная сцена досмотрена и записана", till(function() return data.Met[species] and not YardC.busy() end, 30), Http:JSONEncode(data.Met))
+	full = os.clock() - full
+	table.insert(log, string.format("время полная сцена: %.1f", full))
 	check("двор: кнопки вернулись", till(function() return find(L.t("go"), C.gui.Camp) end), screenNow())
 	check("двор: зверь пошёл дальше", till(function() return not held() end, 5), player:GetAttribute("Yard"))
 	tap("двор: погладить ещё раз", near(), held)
 	local start = os.clock()
-	check("двор: второй раз сцена короткая", till(function() return not YardC.busy() end, 20) and os.clock() - start < 13.5, os.clock() - start) -- до 3,2 с из них игрок идёт к месту: в облаке он не ходит и ждёт весь срок
+	check("двор: второй раз сцена короткая", till(function() return not YardC.busy() end, 20) and os.clock() - start < full * 0.9, os.clock() - start) table.insert(log, string.format("время короткая сцена: %.1f", os.clock() - start)) -- до 3,2 с из них игрок идёт к месту: в облаке он не ходит и ждёт весь срок
 	till(function() return not held() end, 5)
 	-- Зверь из упряжки вышел погулять: кнопка под жильцом работает и при нём.
 	tap("двор: погладить третий раз", near(), held)

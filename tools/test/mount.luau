@@ -10,7 +10,7 @@ local Net = require(RS.LihFolk.Net)
 local calls = {}
 Net.Listen = function(name, spec) if calls[name] then error("имя " .. name .. " занято") end calls[name] = spec end
 local P, Runs, Duels, Drill = require(G.Profile), require(G.Runs), require(G.Duels), require(G.Drill)
-require(SSS.LihFolk.PlayerData).MarkDirty = function() end
+P.changed = function() end
 local Marks = require(RS.Shared.Mounts)
 local Places, Mounts, Lake = require(G.Places), require(G.Mounts), require(G.Lake)
 local clock = 1000
