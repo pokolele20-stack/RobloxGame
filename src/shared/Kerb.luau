@@ -325,13 +325,13 @@ function Kerb.at(t: Trail, s: number): (number, number, number)
 	local one, two = turn(lo), turn(hi)
 	return t.x[lo] + (t.x[hi] - t.x[lo]) * u, t.z[lo] + (t.z[hi] - t.z[lo]) * u, one + Walk.wrap(two - one) * u
 end
--- Из калитки на дорожку: за её хвостом разворот, дальше по заходу прямо на полотно. Возвращает точки после калитки и насколько срезать угол.
+-- Из калитки на дорожку: за её хвостом широкая дуга, дальше по заходу прямо на полотно. Возвращает точки после калитки и насколько срезать угол.
 function Kerb.climb(m: Mill, b: Walk.Body): ({ Point }, number)
 	local soft = clamp(b.R * 0.9, 5, 11)
 	local foot = m.x + m.dir * FOOT * m.k
 	local far = foot - m.dir * (1.5 + soft * 0.75)
 	local gate = -m.dir * clamp(7.6 - b.w, 1, 5)
-	return { { gate, Yard.TO - 2 }, { gate, Yard.TO + 2.5 }, { (gate + far * 2) / 3, (Yard.TO + 2.5 + m.z) / 2 }, { far, m.z }, { foot, m.z }, { m.x + m.dir * Kerb.stand(m, b), m.z } }, soft
+	return { { gate, Yard.TO - 2 }, { gate, Yard.TO + 2.5 }, { far, m.z - clamp(soft * 0.95, 7, 9.5) }, { far, m.z }, { foot, m.z }, { m.x + m.dir * Kerb.stand(m, b), m.z } }, soft
 end
 -- Лёгкий запрыгивает на полотно поверх захода и так же спрыгивает. s: где на кривой прыжок, считается по месту.
 function Kerb.vault(t: Trail, m: Mill, b: Walk.Body, v: number)
@@ -455,6 +455,79 @@ function Kerb.pace(long: number, v: number, go: number, stop: number): ((number)
 		end
 		return long
 	end, all
+end
+-- Тот же ход, но в крутом повороте сбавляет: бежит по дуге не быстрее, чем успевает повернуться (spin, рад/с), и тормозит до неё, а не в ней.
+-- В прыжке скорость одна от толчка до касания.
+local BRAKE = 40
+function Kerb.turns(t: Trail, v: number, go: number, stop: number, spin: number): ((number) -> number, number)
+	local n = #t.s
+	if n < 8 or t.long < 1 then
+		return Kerb.pace(t.long, v, go, stop)
+	end
+	local top = table.create(n, v)
+	local tight = false
+	local function yaw(i: number): number
+		local a, b = max(1, i - 2), min(n, i + 2)
+		return atan2(-(t.x[b] - t.x[a]), -(t.z[b] - t.z[a]))
+	end
+	for i = 2, n - 1 do
+		local long = t.s[i + 1] - t.s[i - 1]
+		if long > 0.05 then
+			local most = spin * long / max(1e-3, abs(Walk.wrap(yaw(i + 1) - yaw(i - 1))))
+			if most < v then
+				top[i], tight = max(most, 0.35 * v), true
+			end
+		end
+	end
+	if not tight then
+		return Kerb.pace(t.long, v, go, stop)
+	end
+	for _, hop in t.hops do
+		local least = v
+		for i = 1, n do
+			least = if t.s[i] >= hop[1] - 0.5 and t.s[i] <= hop[2] + 0.5 then min(least, top[i]) else least
+		end
+		for i = 1, n do
+			top[i] = if t.s[i] >= hop[1] - 0.5 and t.s[i] <= hop[2] + 0.5 then least else top[i]
+		end
+	end
+	top[1] = 0
+	if stop > 0 then
+		top[n] = 0
+	end
+	for i = 2, n do
+		top[i] = min(top[i], sqrt(top[i - 1] ^ 2 + 2 * go * (t.s[i] - t.s[i - 1])))
+	end
+	for i = n - 1, 1, -1 do
+		top[i] = min(top[i], sqrt(top[i + 1] ^ 2 + 2 * (if t.s[i] > t.long - v * v / 2 / max(stop, 1) and stop > 0 then stop else BRAKE) * (t.s[i + 1] - t.s[i])))
+	end
+	local at = table.create(n, 0)
+	for i = 2, n do
+		at[i] = at[i - 1] + 2 * (t.s[i] - t.s[i - 1]) / max(top[i] + top[i - 1], 0.05)
+	end
+	local all = at[n]
+	return function(c: number): number
+		if c <= 0 then
+			return 0
+		elseif c >= all then
+			return if stop > 0 then t.long else t.long + (c - all) * top[n]
+		end
+		local lo, hi = 1, n
+		while hi - lo > 1 do
+			local mid = (lo + hi) // 2
+			if at[mid] <= c then
+				lo = mid
+			else
+				hi = mid
+			end
+		end
+		local u = c - at[lo]
+		local d = at[hi] - at[lo]
+		return t.s[lo] + top[lo] * u + (if d > 1e-6 then (top[hi] - top[lo]) * u * u / d / 2 else 0)
+	end, all
+end
+function Kerb.spin(b: Walk.Body): number -- поворот на бегу, рад/с
+	return clamp(b.whirl * 2, 2.8, 4.6)
 end
 function Kerb.run(b: Walk.Body): number -- домой и к саням бегут резвее, чем по двору
 	return clamp(b.run * 1.4, 12, 22)

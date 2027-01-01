@@ -89,4 +89,42 @@ for n = 1, 2 do
 	check(`зверей {n}: двор не пустеет`, o.times == 0, o.times)
 	Paths.leave(me)
 end
+-- Дорога с дорожки домой: сервер назначает место с запасом, поворот на бегу не круче, чем зверь умеет, и без рывков хода.
+do
+	local Decor = require("Decor")
+	local n, late, most, whirl, jerk, who = 0, 0, 0, 0, 0, ""
+	for level = 1, 3 do
+		local F = Walk.land(Decor.START[level])
+		for s in Walk.SIZE do
+			local b = Walk.body(s, 1)
+			for plot = 1, 2 do
+				local side = Plots.side(plot)
+				local mill = Kerb.mill(side, Kerb.fit({ { s = s, k = 1 } }))
+				local climb, soft = Kerb.climb(mill, b)
+				for _, to in { { 0, 98 }, { 16, 90 }, { -18, 70 } } do
+					local way = Kerb.out(side, 3, F, b, to[1], to[2], climb[1][1], true)
+					local list = { { mill.x + mill.dir * Kerb.stand(mill, b), mill.z } }
+					for i = #climb - 1, 3, -1 do table.insert(list, climb[i]) end
+					for i = #way, 1, -1 do table.insert(list, way[i]) end
+					local t = Kerb.trail(list, soft)
+					local pace, long = Kerb.turns(t, Kerb.run(b), 46, 30, Kerb.spin(b))
+					n += 1
+					local need = Kerb.need(Walk.DOOR.deck, b, to[1], to[2]) - Kerb.HALT - math.pi / Kerb.whirl(b)
+					if long > need then late += 1 if long - need > most then most = long - need who = s end end
+					local was, v0 = nil, nil
+					for c = 0, long, 1 / 30 do
+						local _, _, w = Kerb.at(t, pace(c))
+						local v = (pace(c + 0.01) - pace(c)) / 0.01
+						if was then whirl = math.max(whirl, math.abs(Walk.wrap(w - was)) * 30 / Kerb.spin(b)) end
+						if v0 and c < long - 0.05 then jerk = math.max(jerk, math.abs(v - v0) * 30) end
+						was, v0 = w, v
+					end
+				end
+			end
+		end
+	end
+	check("домой успевает к сроку сервера", late <= n * 0.03, string.format("опоздали %d из %d, худшее %.2f с, %s", late, n, most, who))
+	check("поворот на бегу в пределах зверя", whirl < 1.35, string.format("%.2f от предела", whirl))
+	check("разгон и торможение без рывков", jerk < 75, string.format("%.0f studs/с за секунду", jerk))
+end
 assert(fails == 0, "провалов " .. fails)

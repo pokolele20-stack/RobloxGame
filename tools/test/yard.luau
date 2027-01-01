@@ -243,7 +243,7 @@ do
 					if not leaps then heavy += 1 end
 					high = math.max(high, hop[3] / b.tall)
 				end
-				local _, long = Kerb.pace(trail.long, Kerb.run(b), 46, 30)
+				local _, long = Kerb.turns(trail, Kerb.run(b), 46, 30, Kerb.spin(b))
 				n += 1
 				if long + Kerb.FIRST > Kerb.need(Walk.DOOR.road, b, from[1], from[2], 1) + 0.6 then late += 1 end
 				local x, z = Kerb.at(trail, trail.long)

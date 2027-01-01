@@ -34,7 +34,7 @@ local function ride(y: any, pet: Life.Pet, points: { Kerb.Point }, v: number, t0
 		end
 	end
 	local rise = Kerb.rise(trail, body, land)
-	local pace, long = Kerb.pace(trail.long, v, GO, if last then STOP else 0)
+	local pace, long = Kerb.turns(trail, v, GO, if last then STOP else 0, Kerb.spin(body))
 	local function when(s: number): number -- на какой секунде пробежит столько
 		local a, b = 0, long + 9
 		for _ = 1, 24 do

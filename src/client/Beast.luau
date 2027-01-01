@@ -1291,7 +1291,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	hinge = settle("*axis", hinge)
 	local twist = settle("*yaw", V3(o.yaw, 0, 0)).X
 	local chest = settle("*chest", V3(o.chest, o.chestY, o.chestZ))
-	local lift = body.X + a.bob * (if (float and grip == 0) or gaitName == "hop" then 0.4 else 1)
+	local lift = body.X + a.bob * (if gaitName == "slither" and act and act.soft then 0.12 elseif (float and grip == 0) or gaitName == "hop" then 0.4 else 1) -- змее приседать нечем
 	if act and act.soft and h > 0 then -- не приседает глубже, чем складываются ноги: тело толкало бы стопы сквозь опору
 		local most = 1e9
 		for _, l in legs do
@@ -1384,16 +1384,41 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		end
 		a.flow = ((a.flow or seed) + dt * 0.7 * min(speed, 1.6 * h) / (0.57 * a.link)) % (200 * pi)
 		flow = a.flow
+		-- Каждое звено идёт по следу того, что впереди: в повороте тело ложится дугой за головой, а не метёт хвостом вбок.
+		-- На месте (разворот на полотне) оно подтягивается само.
+		local look = at.LookVector
+		local yaw = math.atan2(-look.X, -look.Z)
+		local trace: { number } = a.trace or {}
+		if not a.trace or not a.traceAt or (at.Position - a.traceAt).Magnitude > 1 + 60 * dt then
+			for i = 1, #list do
+				trace[i] = yaw
+			end
+			a.trace = trace
+		end
+		a.traceAt = at.Position
+		local ahead = yaw
+		for i = 1, #list do
+			local own = trace[i]
+			own += ((ahead - own + pi) % TAU - pi) * (1 - exp(-dt * (speed / (a.link :: number) + 3.5)))
+			local gap = (own - ahead + pi) % TAU - pi
+			own = ahead + clamp(gap, -0.5, 0.5)
+			trace[i], ahead = own, own
+		end
 	end
 	-- Насколько звено довернуть от покоя, чтобы волна шла вокруг прямой: хвост держится за головой и в забор не уходит.
 	local function heading(i: number): number
 		local d = i - 1
-		return if d < 0 then 0 else 1.4 * min(1, (d + 2) / 3) * sin(flow - d * 0.7) + 0.05 * sin(t * 1.3 - d * 0.6) - heads[i]
+		return if d < 0 then 0 else 1.4 * min(1, (d + 1) / 6) * sin(flow - d * 0.7) + 0.05 * sin(t * 1.3 - d * 0.6) - heads[i]
 	end
+	local wave: { [string]: number } = {}
 	for i, x in kind.Spine do
 		local size = swing * (0.65 + 0.12 * x.depth)
 		if crawls then
-			pose[x.name] = V3(0, heading(i) - heading(i - 1), 0)
+			-- Волна ложится поверх пружин: с ними хвост отставал от неё и хлестал.
+			local trace = a.trace :: any
+			local ahead = if i > 1 then trace[i - 1] else math.atan2(-at.LookVector.X, -at.LookVector.Z)
+			wave[x.name] = heading(i) - heading(i - 1) + (trace[i] - ahead + pi) % TAU - pi
+			pose[x.name] = ZERO
 		elseif gaitName == "slither" then
 			pose[x.name] = V3(0, 1.5 * size * sin(flow - x.depth * 0.85), 0)
 		else
@@ -1546,6 +1571,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	end
 	for _, s in b.soft do
 		pose[s.name] = s.x
+	end
+	for name, yaw in wave do
+		pose[name] += V3(0, yaw, 0)
 	end
 	if hunt then
 		Hunt.after(hunt, dt, pose, kind, a, body, chest, twist, rig.nodes)
@@ -2337,7 +2365,13 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	-- Хвост, задевший землю, отгибается за пару кадров: разом он дёргался на каждом шаге.
 	for _, g in b.low do
 		if g.bend then
-			g.show = (g.show or g.fix) + (g.fix - (g.show or g.fix)) * (1 - exp(-dt * 22))
+			if crawls and dt > 0 then -- змея: длинный хвост подняться рывком не может, набирает ход и замедляется
+				local w, step = 11, min(dt, 0.06)
+				g.pace = (g.pace or 0) + ((g.fix - (g.show or g.fix)) * w * w - 2 * w * (g.pace or 0)) * step
+				g.show = (g.show or g.fix) + (g.pace :: number) * step
+			else
+				g.show = (g.show or g.fix) + (g.fix - (g.show or g.fix)) * (1 - exp(-dt * 22))
+			end
 			pose[g.name] += g.bend * (g.show - g.fix)
 		end
 	end
