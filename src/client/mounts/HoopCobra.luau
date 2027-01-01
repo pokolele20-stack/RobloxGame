@@ -890,7 +890,8 @@ Hoop.leave = { long = 1.2, off = 0.5, feet = LAND, pose = function(one: any, t: 
 		own.perch = if (own.w or 0) > 0.5 then 1 else 0
 	end
 	own.hold = if own.perch == 1 and t < FLY + 0.03 then 1 else nil
-	own.nod = ease((t - 1.0) / 0.35)
+	own.bend = clamp((t - 1.0) / 0.35, 0, 1) -- поклон дальше ведёт depart с того же места
+	own.nod = ease(own.bend)
 	return if t < 0.8 then "flick" else "bow", if t < 0.8 then 0.1 else 0.4
 end }
 local SPOT = V3(7.8, 0, -0.4) -- два-три шага от змеи: капюшон и виток его не накрывают
@@ -962,16 +963,17 @@ end
 function Hoop.depart(q: any, dt: number, tools: any): (CFrame, string?, number, boolean)
 	local b = q.body
 	local go = q.t - 0.85
-	b.own.nod = 1 - ease((q.t - 0.45) / 0.3)
-	b.own.side = q.turn
+	b.own.bend = clamp((b.own.bend or 0) + dt * (if q.t < 0.5 then 2.9 else -3.4), 0, 1)
+	b.own.nod = ease(b.own.bend)
+	b.own.side = q.side
 	b.own.leap = 0.5
 	if go > 0 then
 		b.own.fresh = 1
 		if go > 0.25 then
 			q.v = min(28, q.v + 34 * dt)
 		end
-		local curve = q.turn * 1.1 * hill(go, 0.35, 0.6, 0.9, 1.3)
-		q.at = q.at * A(0, -curve * dt, 0) * CF(0, 0, -q.v * dt)
+		local curve = Kit.veer(q, dt, 4.2, go / 0.25) -- разворачивается ещё клубком, катится уже прочь
+		q.at = q.at * A(0, curve * dt, 0) * CF(0, 0, -q.v * dt)
 	end
 	local dive = clamp((go - 1.45) / 0.5, 0, 1)
 	if dive > 0.45 and not q.dug then

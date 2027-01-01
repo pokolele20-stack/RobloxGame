@@ -652,8 +652,8 @@ function Cera.depart(q: any, dt: number, tools: any): (CFrame, string?, number, 
 	local go = q.t - 0.45
 	if go > 0 and go < 1.7 then
 		q.v = min(24, q.v + 26 * dt)
-		local curve = q.turn * 1.25 * hill(go, 0.1, 0.4, 0.8, 1.2)
-		q.at = q.at * A(0, -curve * dt, 0) * CF(0, 0, -q.v * dt)
+		local curve = Kit.veer(q, dt, 2.6, go / 0.3)
+		q.at = q.at * A(0, curve * dt, 0) * CF(0, 0, -q.v * dt)
 	elseif go >= 1.7 then
 		q.at = q.at * CF(0, 0, -q.v * dt)
 	end

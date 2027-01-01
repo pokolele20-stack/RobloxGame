@@ -136,10 +136,16 @@ local function step(dt)
 	if view == "film" then Mount.eye(dt) end
 end
 -- Замеры: место костей, лап, седла и рук.
+local gone -- зверь, с которого слезли: его кости пишутся, пока не уйдёт
 _G.Mark = function(f)
 	local one = Mount.all[me]
+	if not one and gone then
+		f.bones = {}
+		for _, n in gone.rig.nodes do f.bones[n.name] = { n.world:GetComponents() } end
+	end
 	if not one or not one.body.base then return end
 	local b = one.body
+	gone = b
 	local list = {}
 	local function put(p) return { r3(p.X * 10) / 10, math.floor(p.Y * 1000) / 1000, math.floor(p.Z * 1000) / 1000 } end
 	for _, l in b.legs do

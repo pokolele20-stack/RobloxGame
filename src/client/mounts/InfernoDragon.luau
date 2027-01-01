@@ -104,6 +104,36 @@ function Dragon.finish(o: any, b: any, dt: number)
 		end
 	end
 	o.Neck2 = V3(0, 0.12 * clamp(side, -1, 1), 0)
+	-- Лапы в воздухе висят на пружине: тело рвануло вверх, они отстали и качнулись.
+	local vy: number = b.info.vy
+	local jerk = clamp(vy - (b.pawV or vy), -60, 60)
+	b.pawV = vy
+	b.paws = b.paws or {}
+	for i, key in { "BL", "BR" } do
+		local stiff = 17.5 - 2.5 * i
+		local goal = o[key]
+		if (o["f" .. key] or 0) > 0.5 and b.state == "air" and goal then
+			local q = b.paws[key]
+			if not q then
+				q = { x = goal, v = Vector3.zero, c = o["c" .. key], cv = 0 }
+				b.paws[key] = q
+			end
+			q.v += V3(0, -0.28 * jerk, 0.16 * jerk)
+			local n = max(1, math.ceil(dt / 0.008))
+			for _ = 1, n do
+				local h = dt / n
+				q.v += (stiff * stiff * (goal - q.x) - 2 * 0.55 * stiff * q.v) * h
+				q.x += q.v * h
+				q.cv += (stiff * stiff * ((o["c" .. key] or 0) - q.c) - 2 * 0.5 * stiff * q.cv) * h
+				q.c += q.cv * h
+			end
+			local loose = clamp(b.info.up / 1.2, 0, 1) -- у самого снега стоит точно
+			o[key] = goal:Lerp(q.x, loose)
+			o["c" .. key] += (q.c - o["c" .. key]) * loose
+		else
+			b.paws[key] = nil
+		end
+	end
 	blaze(b, dt)
 end
 
@@ -177,6 +207,9 @@ function P.stride(o: Kit.Pose, p: number, i: Kit.Info)
 end
 
 -- Прыжок: взмах, лёг на крылья, у земли привстал, тормозит крыльями и выносит ноги. own.flap: сколько секунд от взмаха.
+local TRAIL = { { 0, V3(0, -1.4, 2.2) }, { 0.15, V3(0, -1.0, 3.8) }, { 0.36, V3(0, 0.8, 4.1) }, { 0.64, V3(0, 2.1, 2.1) }, { 0.95, V3(0, 1.1, 3.1) }, { 1.5, V3(0, 1.6, 2.6) } } -- стопа от своего места: толчок, вытянута назад, подобрана
+local DROOP = { { 0, 0.7 }, { 0.15, 1.1 }, { 0.36, 1.3 }, { 0.64, 0.75 }, { 0.95, 1.05 }, { 1.5, 0.9 } }
+local HEAVE = { { 0, -0.5 }, { 0.1, -0.25 }, { 0.28, 0.45 }, { 0.5, 0.1 }, { 0.78, -0.15 }, { 1.1, 0 } } -- взмах вниз поднимает тело
 local STROKE = { { 0, 0.95 }, { 0.09, 0.7 }, { 0.2, -0.85 }, { 0.3, -1 }, { 0.52, 0.1 }, { 0.72, 0.32 }, { 1, 0.16 } }
 function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	local f = i.own.flap or 0.8
@@ -187,17 +220,23 @@ function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	local v = keys(STROKE, f) + 0.07 * sin(i.t * 3.1) * ease(f - 0.6)
 	v = v * (1 - near) + near * (0.55 + 0.45 * sin(i.t * 13))
 	o.pitch = -0.84 + 0.2 * rise + 0.34 * near
-	o.y = -0.5 * rise
+	o.y = (keys(HEAVE, min(f, 1.1)) :: number) * (1 - near)
 	o.roll = 0.03 * sway
 	wings(o, mix(LOW, beat(v), 0.45 + 0.55 * ease(f / 0.1)))
 	o.neck, o.nose = 0.1 + 0.12 * near - 0.12 * rise, -0.14 + 0.12 * rise - 0.18 * near
 	o.jaw = 0.08 + 0.22 * rise
-	-- Ноги: дотолкнули, сложились под хвост, перед снегом вынесены вперёд.
-	local tuck = ease((f - 0.1) / 0.3) * (1 - near)
+	-- Ноги живут отдельно от крыльев: после толчка тянутся назад, подбираются под хвост, на ровном крыле покачиваются; к снегу раскрываются вперёд. Отставание даёт пружина в finish.
+	local open = ease((6 - i.up) / 3) * fall
+	if i.up <= 0 and f > 0.3 then
+		open = 1
+	end
 	for _, key in { "BL", "BR" } do
-		local late = if key == "BL" then 0 else 0.25
-		local back = V3(0, 1.5 + 0.12 * sway, 3.0 - 0.5 * late) * tuck
-		paw(o, key, o.pitch :: number, back + V3(0, 0.25, -1.7 + 1.1 * late) * near + V3(0, 0, 1.6) * rise * (1 - tuck), 0.95 * tuck + 0.75 * rise * (1 - tuck) - 0.12 * near)
+		local late = if key == "BL" then 0 else 0.09
+		local u = max(0, f - late)
+		local hang: Vector3 = keys(TRAIL, min(u, 1.5)) + V3(0, 0.3 * sin(i.t * 3.1 + late * 9), 0.45 * sin(i.t * 2.3 + late * 12)) * ease((u - 0.7) / 0.4)
+		local mine = ease((open - late * 2.5) / (1 - late * 2.5))
+		local low = V3(0, 0.25 - min(1.3, 1.2 * max(0, i.up)), -1.5 + 8 * late - 0.8 * clamp(i.up / 2, 0, 1)) -- тянется к снегу, сколько до него осталось
+		paw(o, key, o.pitch :: number, hang:Lerp(low, mine), (keys(DROOP, min(u, 1.5)) :: number) * (1 - mine) - 0.35 * mine * clamp(i.up / 1.5, 0, 1))
 	end
 	tail(o, 0.3 * near - 0.22 * rise + 0.1, 0.9 + 0.25 * near, 0.07, i.t * 2)
 end
@@ -841,9 +880,9 @@ function Dragon.depart(q: any, dt: number, tools: any): (CFrame, string?, number
 	local b = q.body
 	local own = b.own
 	local go = q.t - 0.75
-	own.watch, own.cry, own.sag = -0.4 * q.turn * hill(go, 0.3, 0.6, 1, 1.4), hill(go, 0.5, 0.65, 1, 1.2), 0
+	own.watch, own.cry, own.sag = -0.4 * q.side * hill(go, 0.3, 0.6, 1, 1.4), hill(go, 0.5, 0.65, 1, 1.2), 0
 	if go < 0 then
-		own.side, own.glance = q.turn, -0.6 * q.turn
+		own.side, own.glance = q.side, -0.6 * q.side
 		return q.at, if q.t < 0.2 then "ramp" elseif q.t > 0.45 then "land" else nil, 0.24
 	end
 	for k, second in { 0, 0.5 } do
@@ -863,9 +902,9 @@ function Dragon.depart(q: any, dt: number, tools: any): (CFrame, string?, number
 	own.flare = 0.75 * (1 - ease(go / 0.7))
 	q.v = min(74, q.v + (18 + 14 * go) * dt)
 	q.rise = min(30, (q.rise or 15) + 9 * dt) * (if go < 0.12 then 0.8 else 1)
-	local curve = q.turn * 0.85 * hill(go, 0.25, 0.7, 1.2, 1.9) -- вираж в сторону от игрока
-	q.at = q.at * A(0, curve * dt, 0) * CF(-q.turn * 9 * dt * (1 - ease((go - 0.5) / 0.5)), 0, -q.v * dt) + V3(0, q.rise * dt, 0)
-	return q.at * A(0, 0, 0.55 * curve + 0.2 * q.turn * hill(go, 0, 0.15, 0.5, 0.9)), "fly", if go < 0.2 then 0.1 else 0.3, go > 4.6
+	local curve = Kit.veer(q, dt, 1.7, (go - 0.1) / 0.5) -- вираж в сторону от игрока
+	q.at = q.at * A(0, curve * dt, 0) * CF(-q.side * 9 * dt * (1 - ease((go - 0.5) / 0.5)), 0, -q.v * dt) + V3(0, q.rise * dt, 0)
+	return q.at * A(0, 0, 0.55 * curve + 0.2 * q.side * hill(go, 0, 0.15, 0.5, 0.9)), "fly", if go < 0.2 then 0.1 else 0.3, go > 4.6
 end
 
 return Dragon :: Kit.Look

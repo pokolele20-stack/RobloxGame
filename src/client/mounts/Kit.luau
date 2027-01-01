@@ -568,6 +568,13 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 end
 
 local TAILS = { "Tail", "Tail2", "Tail3", "Tail4", "Tail5" }
+-- Уходит туда, где свободно и не в камеру: q.turn это сколько ещё повернуть. rate: не быстрее, радиан в секунду.
+function Kit.veer(q: any, dt: number, rate: number, soft: number): number
+	local w = clamp(q.turn * 5, -rate, rate) * ease(soft)
+	q.turn -= w * dt
+	return w
+end
+
 -- Ставит зверя: base это земля под ним в этом кадре. gone: насколько ушёл под снег.
 function Kit.place(b: Body, base: CFrame)
 	local nodes, look = b.rig.nodes, b.look

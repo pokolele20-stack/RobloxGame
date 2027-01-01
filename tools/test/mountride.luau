@@ -517,14 +517,23 @@ do
 		if hold then stick = V3(0.3, 0, -1).Unit end
 		t = 0 local off
 		most, where = 0, "" table.clear(last) snap()
+		-- Зверя после схода ведёт уже не Mount, а depart: на стыке кости не прыгают.
+		local beast, spot, pace, hitch, bone = Mount.all[me].body, {}, {}, 0, ""
 		for _ = 1, 3 * HZ do
 			step() t += 1 / HZ
+			for _, n in beast.rig.nodes do
+				local p = n.world.Position
+				local v = if spot[n] then p - spot[n] else nil
+				if off and t < off + 0.06 and v and pace[n] and (v - pace[n]).Magnitude > hitch then hitch, bone = (v - pace[n]).Magnitude, n.name end
+				spot[n], pace[n] = p, v
+			end
 			local a, n = snap()
 			if off and t < off + 0.4 and a > most then most, where = a, n end
 			if not Mount.all[me] and not off then off = t end
 		end
 		check(string.format("от схода до управления, ручка %s", if hold then "зажата" else "отпущена"), off ~= nil and off <= 1.3, string.format("%.2f с", off or -1))
 		check("  поза на обрыве без щелчка", most < 1.3, string.format("%.2f рад за кадр, %s", most, where))
+		check("  зверь на прощании без скачка", hitch < 0.35, string.format("%.2f stud за кадр, %s", hitch, bone))
 		clean("  и всё убрано")
 	end
 end

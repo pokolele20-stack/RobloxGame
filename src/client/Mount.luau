@@ -51,7 +51,7 @@ export type One = {
 }
 local all: { [Player]: One } = {}
 Mount.all = all
-type Stray = { player: Player, text: string, body: Kit.Body, at: CFrame, t: number, v: number, turn: number } -- turn: на сколько ещё повернуть, чтобы уйти на свободное место
+type Stray = { player: Player, text: string, body: Kit.Body, at: CFrame, t: number, v: number, turn: number, side: number } -- turn: на сколько ещё повернуть, чтобы уйти на свободное место
 local strays: { Stray } = {} -- звери, с которых слезли: уходят сами
 local dead: { [Player]: string } = {} -- эту запись уже закончили, сервер её ещё не стёр
 
@@ -791,7 +791,7 @@ local function way(one: One): number
 	return turn
 end
 local function finish(one: One) -- игрок на земле: дальше зверь сам
-	local s: Stray = { player = one.player, text = one.text or "", body = one.body, at = one.goal, t = 0, v = 0, turn = way(one) }
+	local s: Stray = { player = one.player, text = one.text or "", body = one.body, at = one.goal, t = 0, v = 0, turn = way(one), side = one.side }
 	table.insert(strays, s)
 	part(one, true)
 	if one.doll.spec and one.root.Parent then
