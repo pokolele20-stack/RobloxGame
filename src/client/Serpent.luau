@@ -205,11 +205,26 @@ function Serpent.lay(s: State, rig: any, legs: { any }, pose: { [string]: Vector
 			tilt = -0.75 * (1 - ease(u / 0.3)) - (if hind then 0.35 else 0.9) * sin(pi * clamp(u / 0.75, 0, 1)) + 0.15 * sin(pi * clamp((u - 0.6) / 0.4, 0, 1))
 			f.toe, f.on = spot, false
 		end
-		local foot = stand * own * CFrame.Angles(tilt, 0, 0) * own:Inverse()
-		local ankle = spot - foot * toe
 		-- Два звена до щиколотки.
 		local a, b = two.home - one.home, three.home - two.home
 		local l1, l2 = a.Magnitude, b.Magnitude
+		local foot = stand * own * CFrame.Angles(tilt, 0, 0) * own:Inverse()
+		local ankle = spot - foot * toe
+		if hind then -- щиколотка держится ниже таза: дошла до него, и колено вывернется, а лапа ляжет на спину
+			local top = hip.Y - 0.5 * (l1 + l2)
+			if ankle.Y > top then -- сначала ниже выносит лапу, потом подбирает пальцы
+				spot -= V3(0, clamp(ankle.Y - top, 0, max(0, spot.Y - high - 0.7 * sin(pi * clamp((q - s.duty) / (1 - s.duty), 0, 1)))), 0)
+				ankle = spot - foot * toe
+				for _ = 1, 8 do
+					if ankle.Y <= top or tilt > 0.9 then
+						break
+					end
+					tilt += 0.15 * min(1, (ankle.Y - top) / 0.3)
+					foot = stand * own * CFrame.Angles(tilt, 0, 0) * own:Inverse()
+					ankle = spot - foot * toe
+				end
+			end
+		end
 		local line = a + b
 		local span = ankle - hip
 		local d = clamp(span.Magnitude, math.abs(l1 - l2) + 0.1, (l1 + l2) * 0.985)
