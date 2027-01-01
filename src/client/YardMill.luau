@@ -54,11 +54,6 @@ function Mill.build(player: any, plot: number, tread: number, k: number, parent:
 		p.Transparency, p.CanCollide, p.CastShadow = 1, true, false
 		return p
 	end
-	-- Рейки полотна едут на одну и начинают сначала: у барабанов под ними то и дело открывалась бы щель. В ней лежит такая же рейка.
-	for _, z in { -7.35, 7.5 } do
-		local p = Make.part(V3(7.7, 0.3, 1.7) * k, at * CF(0, 2.02 * k, z * k), SLAT[id], f)
-		p.CastShadow = false
-	end
 	-- На неё можно взойти: тело, заход клином, впереди пульт со столбами.
 	hard(V3(9.6, 2.2, 17.2), CF(0, 1.1, 0))
 	hard(V3(9.6, 9, 2), CF(0, 6.7, -7.4))
@@ -70,6 +65,11 @@ function Mill.build(player: any, plot: number, tread: number, k: number, parent:
 	f.Parent = parent
 	local rig = Rig.new(id, Rig.tall(id) * k)
 	rig:place(at)
+	-- Рейки полотна едут на одну и начинают сначала: у барабанов под ними то и дело открывалась бы щель. В ней лежит такая же рейка.
+	for _, z in { -7.35, 7.5 } do
+		local p = Make.part(V3(7.7, 0.3, 1.7) * k, at * CF(0, 2.02 * k, z * k), SLAT[id], rig.model)
+		p.CastShadow = false
+	end
 	local u: Unit = { plot = plot, deck = deck, id = id, rig = rig, at = at, folder = f, touch = touch, wide = 13 * k + 4, slid = 0, rod = nil, faint = 0, owed = 0, prompt = nil, click = nil }
 	of[player] = u
 	return u

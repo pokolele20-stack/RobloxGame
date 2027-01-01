@@ -206,7 +206,13 @@ if mill then
 	else
 		if one == "call" then Yard.train("u1") end
 		me.attrs.Jog = _G.Lead
-		step(STEP) snap() say("зовут")
+		step(STEP) say("зовут")
+		for _ = 1, 20 * hz do -- сам он идёт пешком: съёмка с подхода к дорожке
+			local pet = Yard.all[me].run
+			if one == "call" or pet and pet.jog.on - pet.c - pet.jog.cut < 2.6 then break end
+			step(STEP)
+		end
+		snap()
 		for _ = 1, 4 do film((tonumber(string.match(arg, "_l(%d+)")) or 4) / 4) say("бежит") end
 	end
 	return tapeOut()

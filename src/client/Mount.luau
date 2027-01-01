@@ -1276,7 +1276,7 @@ local function drive(dt: number)
 	local long, half = look.nose * one.body.s, look.wide + 0.6
 	local plot = Env.player:GetAttribute("Plot") :: number?
 	local spot = if plot then Plots.yard(plot):PointToObjectSpace(root.Position) else nil
-	if spot and abs(spot.X) < 34 and spot.Z > -14 and spot.Z < Plots.LONG + 2 then -- в своём дворе между вещами тесно: края широких задевают, иначе не проехать
+	if spot and abs(spot.X) < 48 and spot.Z > -14 and spot.Z < Plots.LONG + 2 then -- в своём дворе между вещами и в проходе под аркой тесно: края широких задевают, иначе не проехать
 		half = min(half, 2.3)
 	end
 	local low, high = 1.7 - one.doll.d.stand, 0.8 * look.height - one.doll.d.stand

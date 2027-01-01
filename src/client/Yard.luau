@@ -54,7 +54,7 @@ type Item = {
 	base: CFrame, plot: number, player: any, folder: Folder, fresh: boolean, key: string, text: string?, tracks: { Walk.Track }, L: string?, list: { Decor.Thing }, F: Walk.Field?, pets: { Life.Pet }, by: { [string]: Life.Pet }, out: { [string]: Life.Pet }, stall: Stall.Stall?, mine: boolean, todo: { () -> () }, cue: (string, Life.Pet, number) -> (), foot: ((CFrame, string, number) -> ())?,
 	flags: { { part: BasePart, at: CFrame, seed: number } }, dig: ParticleEmitter?, digOff: number,
 	owed: number, scene: Scene?, glad: boolean, stop: { mark: string, was: string?, till: number }?, clock: Rules.Clock, turn: Vector3?, prompt: ProximityPrompt?, handle: Part?, near: string?, asks: string?, hello: boolean, guest: number?, calm: number, toy: number?, press: (() -> ())?, rush: any, -- guest: кто из других сейчас гладит
-	deck: any, run: Life.Pet?, call: { role: string, t: number, cut: boolean }?, age: number, -- общая дорожка: где стоит, кто на ней или бежит к ней, кого позвал хозяин
+	deck: any, run: Life.Pet?, off: Life.Pet?, call: { role: string, t: number, cut: boolean }?, age: number, -- общая дорожка: где стоит, кто на ней или бежит к ней, кого позвал хозяин. off: только что сошёл
 }
 local yards: { [any]: Item } = {}
 Yard.all = yards
@@ -1560,7 +1560,7 @@ local function jogging(y: Item, inCamp: boolean, dt: number, every: (Vector3, nu
 				track = if t.role == pet.role then t else track
 			end
 			if track then
-				y.run, pet.due = nil, nil
+				y.run, pet.due, y.off = nil, nil, pet
 				Door.off(y, pet, track, max(now, pet.c))
 			elseif pet.c > stop + LATE_HOME and every(pet.at.Position, pet.rig.height, math.huge) == 0 then
 				part(y, pet)
@@ -1609,7 +1609,8 @@ end
 -- Бежит ли кто-то на его дорожке или к ней.
 function Yard.jogs(player: any): boolean
 	local y = yards[player]
-	return y ~= nil and y.run ~= nil
+	local off: Life.Pet? = y and y.off
+	return y ~= nil and (y.run ~= nil or off ~= nil and table.find(y.pets, off) ~= nil and y.base:PointToObjectSpace(off.at.Position).Z > Rules.TO)
 end
 -- Хозяин зовёт зверя на дорожку. nil: дорожки ещё нет.
 function Yard.train(uid: string): any
@@ -1724,7 +1725,7 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 		f.Name, f.Parent = "Yard_" .. player.Name, folder
 		y = {
 			base = base, plot = plot, player = player, folder = f, key = key, text = nil, tracks = {}, L = nil, list = {}, F = nil, pets = {}, by = {}, out = {}, stall = nil, mine = player == Env.player, todo = {}, cue = nil :: any, foot = nil, flags = {}, dig = nil, digOff = 0,
-			owed = 0, fresh = false, look = true, sleep = false, scene = nil, stop = nil, clock = nil :: any, glad = false, turn = nil, prompt = nil, handle = nil, near = nil, asks = nil :: string?, hello = false, guest = nil, calm = 0, age = 0, deck = nil, run = nil, call = nil, toy = nil :: number?, press = nil :: (() -> ())?,
+			owed = 0, fresh = false, look = true, sleep = false, scene = nil, stop = nil, clock = nil :: any, glad = false, turn = nil, prompt = nil, handle = nil, near = nil, asks = nil :: string?, hello = false, guest = nil, calm = 0, age = 0, deck = nil, run = nil, off = nil, call = nil, toy = nil :: number?, press = nil :: (() -> ())?,
 		}
 		y.cue = function(name: string, pet: Life.Pet, k: number)
 			cue(y, name, pet, k)
