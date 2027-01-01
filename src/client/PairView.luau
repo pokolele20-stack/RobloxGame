@@ -1429,14 +1429,16 @@ function third(dt: number, phase: string)
 	sheet.Visible = free or waiting ~= nil
 	off.frame.Visible = free
 	hope(if free then Tow.PUSH - Tube.count % Tow.PUSH else -1, "tow_need")
-	if free and Tube.count < 3 then
+	local egg = free and Egg.mine()
+	if egg then
+		-- подсказка сейчас про яйцо
+	elseif free and Tube.count < 3 then
 		Teach.tip("tow", { act = "steer" })
 	elseif free then
 		Teach.done("tow")
 	end
 	local s = ride
-	local armed = free and s ~= nil and Trip.can() and clock > cooled and Tube.charge >= Tow.NEED and Guard.lead < Tow.SEEN and Tow.open(s)
-	local egg = free and Egg.mine()
+	local armed = free and not egg and s ~= nil and Trip.can() and clock > cooled and Tube.charge >= Tow.NEED and Guard.lead < Tow.SEEN and Tow.open(s)
 	lasso.frame.Visible = free and (Tube.charge > 0 or armed or egg)
 	gauge.Visible, rope.Visible = not egg, not egg
 	local zone = if egg then Egg.zone() else nil

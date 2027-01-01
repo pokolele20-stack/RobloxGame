@@ -2172,7 +2172,7 @@ local function words(m: Me, s: any)
 	end
 	-- Кольцо сходится к яйцу: сошлось, значит сейчас упадёт. Пожелтело: пора.
 	local r = ring :: Frame
-	local on = m.mode == "air" and not m.drive and m.arc > 0 and not m.pressed
+	local on = m.mode == "air" and not m.drive and (not m.tow or M.mine()) and m.arc > 0 and not m.pressed
 	r.Visible = on
 	if on then
 		local cam, view = Env.camera(), Env.view()
