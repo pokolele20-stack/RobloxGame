@@ -40,7 +40,7 @@ function Gait.plan(s: string, natural: string, fast: boolean, speed: number, len
 	local kind = if hop then "hop" elseif fast then RUN[s] or natural elseif natural == "ape" then "ape" else "walk"
 	local order = ORDER[kind] or ORDER.walk
 	local seat = SEAT[s]
-	local duty = if not fast and not hop then 0.64 elseif kind == "walk" then 0.56 else DUTY[kind] or 0.5
+	local duty = if not fast and not hop then (if s == "dune_secretary" or s == "moss_shoebill" then 0.58 else 0.64) elseif kind == "walk" then 0.56 else DUTY[kind] or 0.5
 	local S = len * 0.8
 	if fast or hop then -- частота от скорости и роста, как у волка под седлом: крупный бежит реже (Фруд, по длине ноги)
 		local g, k = PACE[kind] or PACE.trot, (len / 5.4) ^ 0.5

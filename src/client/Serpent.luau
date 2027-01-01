@@ -196,7 +196,7 @@ function Serpent.lay(s: State, rig: any, legs: { any }, pose: { [string]: Vector
 			local left = if s.air then 0 else (1 - q) / s.rate
 			local goal = under + ahead * (s.speed * left + reach)
 			local from = f.from or under - ahead * reach
-			local glide = ease(u)
+			local glide = 0.35 * u + 0.65 * ease(u)
 			spot = from:Lerp(goal, glide)
 			if s.air then
 				spot = under + ahead * (if hind then -2.6 else 2.4)

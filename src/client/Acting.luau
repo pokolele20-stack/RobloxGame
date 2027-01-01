@@ -883,7 +883,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 				local q, full = later(left):PointToObjectSpace(goal), (l.l1 + l.l2) * 0.97
 				deep = max(deep, (l.h.Y - l.a.Y - max(0, full * full - (q.X - l.h.X) ^ 2 - (q.Z - l.h.Z) ^ 2) ^ 0.5) * ease((u - 0.5) / 0.5))
 			end
-			local q = flat:PointToObjectSpace(s.from:Lerp(goal, ease(u)))
+			local q = flat:PointToObjectSpace(s.from:Lerp(goal, if cycle then 0.35 * u + 0.65 * ease(u) else ease(u))) -- в ровном ходу лапа несётся почти ровно: без пика посередине суставы не рвёт
 			if ground then -- на ступень лапа поднимается сразу, со ступени опускается в конце
 				local low, high = over(s.from), over(goal)
 				a.under[l.name] = low + (high - low) * ease(if high > low then u / 0.55 else (u - 0.45) / 0.55)
@@ -893,17 +893,17 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			key[1], key[2], key[3] = s.lift * hop, s.back / l.len, if speed > 0.4 then -0.7 * sin(pi * min(1, u / 0.6)) * (if u < 0.6 then 1 else 0) + 0.22 * sin(pi * clamp((u - 0.55) / 0.45, 0, 1)) else -0.3 * hop
 			if cycle then -- оторвался носком, сложил ногу, пронёс под телом, раскрыл её к касанию
 				-- key[3] здесь наклон самой стопы: Beast берёт его как есть.
-				local most = if l.bones[3] == "" then 0 else min((if cycle.run then 1 else 0.85) * (1 - 0.62 * l.high), l.steep, asin(clamp((l.room - 0.1 * l.len) / max(0.01, l.toe), 0.1, 0.9)))
+				local most = if l.bones[3] == "" then 0 else min((if l.front then 0.55 elseif cycle.run then 0.9 else 0.7) * (1 - 0.62 * l.high), l.steep, asin(clamp((l.room - 0.1 * l.len) / max(0.01, l.toe), 0.1, 0.9)))
 				if cycle.body == "hop" then
 					most = min(0.75, l.steep)
 				end
 				local toe0 = s.toe0 or 0
-				local tilt = if u < 0.35 then toe0 + (-most - toe0) * ease(u / 0.35) else -most * (1 - ease((u - 0.35) / 0.6))
+				local tilt = if u < 0.35 then toe0 + (-most - toe0) * ease(u / 0.35) else -most * (1 - ease((u - 0.35) / 0.65))
 				key[3] = tilt
 				if cycle.body == "hop" then -- в полёте лапы висят под телом и чуть подобраны
 					key[1] = (max(0, (YardGait.hop(cycle, cycle.duty + (1 - cycle.duty) * u)) - cycle.tall) * 0.75 + 0.06 * l.len * sin(pi * u) + max(0, l.toe * sin(-tilt))) / l.len
 				else
-				key[1] = s.lift * (if l.bones[3] == "" then 1.5 * sin(pi * u ^ 0.7) else sin(pi * u ^ 0.85)) * (if l.front then 1.1 else 1 - 0.4 * l.high) + max(0, l.toe * sin(-tilt)) / l.len
+				key[1] = s.lift * (if l.bones[3] == "" then 1.5 * sin(pi * u ^ 0.7) else sin(pi * u ^ 0.85)) * (if l.front then (if cycle.run then 0.95 else 0.8) else 1 - 0.4 * l.high) + max(0, l.toe * sin(-tilt)) / l.len
 				end
 			end
 			a.aside[l.name] = q.X - l.a.X

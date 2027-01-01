@@ -51,6 +51,7 @@ local from = if mode == "go" then t0 - 0.1 elseif mode == "run" then t0 + w1 + 1
 local till = if mode == "go" then from + 1.3 elseif mode == "walk" then from + 1.3 elseif mode == "run" then from + 0.9 elseif mode == "leap" then from + l1 + (if s == "crystal_dragon" then 1.6 else 0.75) else t0 + w1 + r1 + l1 + 1
 -- Мерки по ногам за ровный шаг и ровный бег: где лапа касается и где отрывается относительно бедра (в длинах ноги, плюс вперёд), сколько стоит, насколько прямая на толчке, едет ли опора, поднимается ли пятка выше бедра.
 local stat, BYRUN = {}, nil
+local JERK = { was = {} }
 local low = pet.rig.ground and pet.rig.ground.low or {}
 for f = 1, math.ceil(till * HZ) do
 	local t = f / HZ
@@ -83,12 +84,34 @@ for f = 1, math.ceil(till * HZ) do
 			o.was, o.z, o.jz, o.reach = on, z, joint.Z, (joint - hip.world.Position).Magnitude / math.max(0.01, l.l1 and l.l1 + l.l2 or l.len)
 		end
 	end
+	-- Рывок: на сколько поворачивается сустав ноги за кадр при 30 в секунду.
+	do
+		local part = if t > t0 + 1.5 and t < t0 + w1 - 0.3 then "шаг" elseif t > t0 + w1 + 1 and t < t0 + w1 + r1 - 0.4 then "бег" else "переход"
+		for _, l in pet.rig.anim.b and pet.rig.anim.b.legs or {} do
+			for _, name in l.bones do
+				local n = nodes[name]
+				if n and l.down then
+					if JERK.was[name] then
+						local d = JERK.was[name]:Inverse() * n.rot
+						local angle = math.deg(math.acos(math.clamp((d.XVector.X + d.YVector.Y + d.ZVector.Z - 1) / 2, -1, 1)))
+						local g = pet.act.legs[l.name]
+						if string.find(arg, "_jerk") and angle > 24 and t > 3 then print(string.format("  рывок+ %.2f %s %s %.0f | %s u %.2f | углы %.2f %.2f %.2f", t, part, name, angle, if g and g.on then "стоит" else "-", g and g.u or 0, nodes[l.bones[1]].rot.LookVector.Y, n.rot.LookVector.Y, l.lean or 0)) end
+						if angle > 50 then JERK.many = (JERK.many or 0) + 1 end JERK.all = (JERK.all or 0) + 1
+						if angle > (JERK[part] or { 0 })[1] then JERK[part] = { angle, name, t } end
+					end
+					JERK.was[name] = n.rot
+				end
+			end
+		end
+	end
 	lens() Rig.flush()
 	if t >= from and REC then snap() end
 end
 local function mid(list) local a = 0 for _, v in list do a += v end return if #list > 0 then a / #list else 0 / 0 end
 for _, l in pet.rig.anim.b.legs do local g, c = pet.act.legs[l.name], BYRUN if l.down and g and c then print(string.format("    %s len %.2f l1+l2 %.2f высота %.2f носок %.2f щиколотка %.2f high %.2f вперёд %.2f назад %.2f | S %.2f комната %.2f частота %.2f опора %.2f", l.name, l.len, l.l1 + l.l2, l.h.Y - l.a.Y, l.toe, l.a.Y, l.high, (g.ahead or 0) / l.len, (g.behind or 0) / l.len, c.S / l.len, l.room / l.len, c.rate, c.duty)) end end
 print(string.format("%s: рост %.1f шаг %.1f бег %.1f прыжок %.1f", s, pet.rig.height, slow, fast, high))
+for _, part in { "шаг", "бег", "переход" } do local j = JERK[part] if j then print(string.format("  рывок %s %.0f° за кадр: %s в %.2f с", part, j[1], j[2], j[3])) end end
+print(string.format("  рывков больше 50°: %.1f на тысячу", (JERK.many or 0) / JERK.all * 1000))
 local keys = {} for k in stat do table.insert(keys, k) end table.sort(keys)
 for _, k in keys do
 	local o = stat[k]
