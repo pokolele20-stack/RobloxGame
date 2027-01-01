@@ -47,7 +47,7 @@ for name, who in { new = new, old = old } do
 		ok("новичок: фильм до входа, логово до входа, костёр во время фильма", where("sled_husky", a, b, c) == 1 and where("den", a, b, c) == 1 and where("campfire", a, b, c) == 2)
 		ok("новичок: второй мир раньше восьмого", table.find(c, "pine_a") < table.find(c, "space_a"))
 	else
-		ok("вернувшийся: свои звери, яйцо, дорожка до входа", where("phoenix", a) == 1 and where("candy_baku", a) == 1 and where("egg_crystal", a) == 1 and where("mill_3", a) == 1)
+		ok("вернувшийся: свои звери, яйцо, дорожка до входа", where("phoenix", a) == 1 and where("candy_baku", a) == 1 and where("egg_crystal", a) == 1 and where("run_3", a) == 1)
 		ok("вернувшийся: свой мир сразу за лагерем", where("desert_a", a, b, c) == 2 and where("dune_ammit", a, b, c) == 2 and where("sled_lava", a, b, c) == 2)
 		ok("вернувшийся: следующий мир раньше прежних", table.find(c, "candy_a") < table.find(c, "pine_a"))
 	end
