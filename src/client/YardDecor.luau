@@ -524,6 +524,16 @@ end
 function YardDecor.init()
 	root.Parent = Rig.root
 end
+-- Преграды вещей, через которые крупный зверь перешагивает: верхом они не держат (CampView).
+function YardDecor.low(each: (Instance) -> ())
+	for _, y in YardDecor.all do
+		for _, it in y.items do
+			if it.solid and Decor.items[it.t.id].h <= 9 then
+				each(it.solid)
+			end
+		end
+	end
+end
 function YardDecor.update(dt: number, camp: boolean)
 	local eye = Env.camera().CFrame.Position
 	local here: { [any]: boolean }, built = {}, false
