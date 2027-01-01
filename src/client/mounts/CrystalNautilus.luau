@@ -87,7 +87,7 @@ local function hear(at: Vector3, name: string, pitch: number, loud: number)
 	end
 end
 -- Струя из воронки: одна труба воды, у дула толстая, к концу сужается и рвётся на брызги; снег, по которому она прошла, вспухает.
-local WET, GOBS, EACH, LIFE, SHOT = Color3.fromHex("96E1FA"), 26, 1 / 50, 0.27, 0.19 -- LIFE: сколько летит капля, SHOT: сколько бьёт воронка
+local WET, GOBS, EACH, LIFE, SHOT = Color3.fromHex("96E1FA"), 32, 1 / 50, 0.27, 0.19 -- LIFE: сколько летит капля, SHOT: сколько бьёт воронка
 type Gob = { part: BasePart, p: Vector3, v: Vector3, t: number, shot: number, k: number, prev: Gob? }
 local function spray(b: any, k: number, dt: number)
 	local base = b.base :: CFrame
@@ -127,7 +127,7 @@ local function gobs(b: any, dt: number)
 	for _, g in b.gobs or {} :: { Gob } do
 		if g.t < 9 then
 			g.t += dt
-			g.v -= V3(0, 26 * dt, 0)
+			g.v -= V3(0, (if b.aim then 58 else 26) * dt, 0) -- фонтан загибается дугой
 			g.p += g.v * dt
 			if g.t >= b.wetFor or g.p.Y < floor then -- конец струи рассыпался
 				local wet = g.p.Y < floor + 0.5
@@ -721,7 +721,7 @@ function Nautilus.stunt(one: any, u: number, s: Stance.Spec, hands: any, dt: num
 	end
 	if t > GUSH and not hits.gush then
 		hits.gush = true
-		jet(b, 1.5, 2.2, V3(0, 1.5, -1).Unit)
+		jet(b, 1.5, 2.2, V3(0.95, 2.3, -0.5).Unit)
 		tools.hear(one.at.Position, "geyser", 1.3, 0.45)
 	end
 	-- Снег поднимается за ним спиралью.
