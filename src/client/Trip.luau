@@ -318,7 +318,7 @@ end
 -- Каждый кадр после камеры: снег на его морде и на стекле.
 function Trip.tick(dt: number)
 	local n = now
-	if n and (Guard.act ~= n.own or Guard.rig ~= n.rig) then
+	if n and (Guard.act ~= n.own or Guard.rig ~= n.rig or Guard.halt) then
 		up() -- началась другая сцена
 		n = nil
 	end
