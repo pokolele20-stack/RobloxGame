@@ -726,19 +726,40 @@ function Kit.place(b: Body, base: CFrame)
 	b.rig:place(full)
 end
 
--- Путь стоявшего рядом зверя к месту посадки, u от 0 до 1: дугой, по ходу, в конце поворот на место. Для видов со своим arrive, которым надо дойти раньше, чем кончится one.gap.
+-- Путь стоявшего рядом зверя к месту посадки, u от 0 до 1. Стоит к нему спиной: сперва поворачивается на месте, потом идёт, у места доворачивает. Поворот не быстрее TURN.
+local TURN = 7
 function Kit.way(one: any, u: number): CFrame
-	local e, v = ease(u), 1 - ease(u)
 	local p: Vector3, q: Vector3 = one.start.Position, one.goal.Position
-	local far = (q - p).Magnitude
-	local a, c = p + one.start.LookVector * far * 0.35, q - one.goal.LookVector * far * 0.45
-	local at = p * v ^ 3 + a * (3 * v * v * e) + c * (3 * v * e * e) + q * e ^ 3
-	local way = (a - p) * (v * v) + (c - a) * (2 * v * e) + (q - c) * (e * e)
+	local gap = (q - p) * V3(1, 0, 1)
+	local far = gap.Magnitude
 	local _, y0 = one.start:ToEulerAnglesYXZ()
 	local _, y1 = one.goal:ToEulerAnglesYXZ()
-	local face = if way.Magnitude > 0.5 then atan2(-way.X, -way.Z) else y1
-	face = y0 + near(face - y0) * ease(u / 0.25)
-	face += near(y1 - face) * ease((u - 0.6) / 0.4)
+	if far < 0.05 then
+		return CF(p:Lerp(q, ease(u))) * A(0, y0 + near(y1 - y0) * ease(u), 0)
+	end
+	local flat = gap / far
+	local w = one.way
+	if not w then
+		local d = atan2(-flat.X, -flat.Z)
+		w = { d = d, first = near(d - y0), last = near(y1 - d) }
+		if far < 3 then -- пара шагов: боком или задом, без разворота туда и обратно
+			w.near = near(y1 - y0)
+		end
+		one.way = w
+	end
+	local k1, k2 = clamp(abs(w.first) / TURN / one.gap, 0.16, 0.46), clamp(abs(w.last) / TURN / one.gap, 0.16, 0.46)
+	local e = ease((u - 0.55 * k1) / (1 - 0.55 * k1 - 0.55 * k2))
+	local v = 1 - e
+	local a = p + one.start.LookVector * far * 0.35 * max(0, one.start.LookVector:Dot(flat))
+	local c = q - one.goal.LookVector * far * 0.45 * max(0, one.goal.LookVector:Dot(flat))
+	local at = p * v ^ 3 + a * (3 * v * v * e) + c * (3 * v * e * e) + q * e ^ 3
+	if w.near then
+		return CF(at) * A(0, y0 + w.near * ease(u), 0)
+	end
+	local way = (a - p) * (v * v) + (c - a) * (2 * v * e) + (q - c) * (e * e) + flat * 0.02
+	local d = atan2(-way.X, -way.Z)
+	local face = y0 + (w.first + near(d - w.d)) * ease(u / k1)
+	face += (w.last + near(y1 - face - w.last)) * ease((u - 1 + k2) / k2)
 	return CF(at) * A(0, face, 0)
 end
 
