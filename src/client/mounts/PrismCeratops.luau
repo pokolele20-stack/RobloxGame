@@ -109,7 +109,8 @@ function Cera.finish(o: any, b: any, dt: number)
 		add("neck", -0.2 * nod * pow)
 		add("open", 0.5 * hill(l, 0.04, 0.2, 0.3, 0.8) * pow)
 		if was < 0.11 and l >= 0.11 and e.heavy then
-			e.heavy()
+			local heavy: any = e.heavy
+			heavy()
 		end
 	end
 	-- Встал после бега: воротник раскрывается веером, и по лучам бежит свет.
