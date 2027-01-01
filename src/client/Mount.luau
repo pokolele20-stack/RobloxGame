@@ -471,19 +471,24 @@ local function rider(one: One, dt: number)
 		one.goal = berth(one, one.spot)
 		local dig = one.hits.dig
 		local u = if dig then clamp((one.t - DIG) / (one.gap - DIG), 0, 1) else min(1, one.t / one.gap)
-		local e = if dig then 1 - (1 - u) ^ 1.8 else ease(u)
 		local p, q = one.start.Position, one.goal.Position
-		local far = (q - p).Magnitude
-		local a, c = p + one.start.LookVector * far * 0.35, q - one.goal.LookVector * far * 0.45
-		local v = 1 - e
-		local at = p * v ^ 3 + a * (3 * v * v * e) + c * (3 * v * e * e) + q * e ^ 3
-		local way = (a - p) * (v * v) + (c - a) * (2 * v * e) + (q - c) * (e * e)
-		local _, y0 = one.start:ToEulerAnglesYXZ()
-		local _, y1 = one.goal:ToEulerAnglesYXZ()
-		local face = if way.Magnitude > 0.5 then math.atan2(-way.X, -way.Z) else y1
-		face = y0 + near(face - y0) * ease(u / 0.25)
-		face += near(y1 - face) * ease((u - 0.6) / 0.4)
-		local base = CF(at) * A(0, face, 0)
+		local base: CFrame
+		if dig then
+			local e, v = 1 - (1 - u) ^ 1.8, (1 - u) ^ 1.8
+			local far = (q - p).Magnitude
+			local a, c = p + one.start.LookVector * far * 0.35, q - one.goal.LookVector * far * 0.45
+			local at = p * v ^ 3 + a * (3 * v * v * e) + c * (3 * v * e * e) + q * e ^ 3
+			local way = (a - p) * (v * v) + (c - a) * (2 * v * e) + (q - c) * (e * e)
+			local _, y0 = one.start:ToEulerAnglesYXZ()
+			local _, y1 = one.goal:ToEulerAnglesYXZ()
+			local face = if way.Magnitude > 0.5 then math.atan2(-way.X, -way.Z) else y1
+			face = y0 + near(face - y0) * ease(u / 0.25)
+			face += near(y1 - face) * ease((u - 0.6) / 0.4)
+			base = CF(at) * A(0, face, 0)
+		else -- стоял рядом
+			base = Kit.way(one, u)
+		end
+		local at = base.Position
 		local want: string? = nil
 		if dig and not one.look.arrive then
 			local j = (one.t - DIG) / LEAP
@@ -511,7 +516,7 @@ local function rider(one: One, dt: number)
 		end
 		one.at = base
 		b.own.glance = 0.5 * one.side
-		Kit.move(b, dt, base, want, swift)
+		Kit.move(b, dt, base, want, swift, 0, if dig then nil else 0)
 		if left <= 0 then
 			heap(one, p, 9)
 			left = 0
@@ -548,7 +553,7 @@ local function rider(one: One, dt: number)
 		end
 		one.at = base
 		local want, long = board.pose(one, t)
-		Kit.move(b, dt, base, want, long)
+		Kit.move(b, dt, base, want, long, 0, 0)
 		if t > board.sat and not one.hits.sat then
 			one.hits.sat = true
 			Kit.hit(b, board.weight * b.s)
@@ -702,7 +707,7 @@ local function rider(one: One, dt: number)
 		one.at = one.goal
 		local leave = one.look.leave
 		local want, long = leave.pose(one, t)
-		Kit.move(b, dt, one.goal, want, long)
+		Kit.move(b, dt, one.goal, want, long, 0, 0)
 		Saddle.feel(one, dt)
 		spec, o = one.look.slide(one, t)
 		if one.side > 0 then
