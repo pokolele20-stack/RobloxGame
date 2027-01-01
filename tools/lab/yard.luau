@@ -587,7 +587,7 @@ return function(lib: any)
 				local soft = SOFTS(m)
 				if st ~= "прыжок с дорожки" and st ~= "уходит" then
 					for side = -1, 1, 2 do
-						local d, b = lab.wall(slot, V3(if side < 0 then -60 else 29.2, -9, 14), V3(if side < 0 then -29.2 else 60, 6, 98), V3(side, 0, 0), soft)
+						local d, b = lab.wall(slot, V3(if side < 0 then -60 else 29.2, -9, 14), V3(if side < 0 then -29.2 else 60, 6, 133), V3(side, 0, 0), soft)
 						if d and d - 29.2 > 0.3 then hit("в заборе", pet, if side < 0 then "левый" else "правый", d - 29.2, 0.3, c, m.bones[b], "", st, "") end
 						local e, g = lab.wall(slot, V3(if side < 0 then -60 else 31.5, -9, -9), V3(if side < 0 then -31.5 else 60, 60, 120), V3(side, 0, 0), soft)
 						if e then hit("за двором", pet, if side < 0 then "слева" else "справа", e - 31.5, 0.3, c, m.bones[g], "", st, "") end

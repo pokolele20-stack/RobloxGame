@@ -89,7 +89,7 @@ local base = Plots.yard(1)
 real:PivotTo(base * CFrame.new(if view == "chase" then -12 else 3, 3.4, 6) * CFrame.Angles(0, math.pi, 0))
 real.HumanoidRootPart.Anchored = true
 local cam = WS.CurrentCamera
-local VIEW = { far = { V3(6, 15, -42), V3(-2, 5, 52), 60 }, eye = { V3(1.5, 6.5, 1), V3(-3, 5.2, 54), 74 }, over = { V3(30, 27, 12), V3(-7, 0, 59), 72 }, air = { V3(4, 30, -16), V3(-2, 0, 46), 66 }, stop = { V3(1, 10, -2), V3(1, 3.5, 36), 60 }, wide = { V3(8, 17, 11), V3(-3, 2.5, 52), 72 }, fire = { V3(-6, 8, 15), V3(12, 5, 44), 55 }, hill = { V3(-2, 7, 44), V3(18, 9, 80), 58 }, jump = { V3(-24, 13, 36), V3(4, 6, -16), 68 }, trip = { V3(-6, 9, 19), V3(18, 4, 54), 64 }, side = { V3(33, 11, 18), V3(-6, 4, 44), 60 }, top = { V3(0, 95, 53), V3(0, 0, 54), 50 }, gate = { V3(3, 9.5, -6), V3(0, 6, 36), 70 } }
+local VIEW = { roof = { V3(70, 78, 24), V3(0, 0, 82), 62 }, deep = { V3(3, 7, 30), V3(-2, 2.5, 90), 70 }, mat = { V3(-14, 9, 128), V3(4, 3, 158), 70 }, far = { V3(6, 15, -42), V3(-2, 5, 52), 60 }, eye = { V3(1.5, 6.5, 1), V3(-3, 5.2, 54), 74 }, over = { V3(30, 27, 12), V3(-7, 0, 59), 72 }, air = { V3(4, 30, -16), V3(-2, 0, 46), 66 }, stop = { V3(1, 10, -2), V3(1, 3.5, 36), 60 }, wide = { V3(8, 17, 11), V3(-3, 2.5, 52), 72 }, fire = { V3(-6, 8, 15), V3(12, 5, 44), 55 }, hill = { V3(-2, 7, 44), V3(18, 9, 80), 58 }, jump = { V3(-24, 13, 36), V3(4, 6, -16), 68 }, trip = { V3(-6, 9, 19), V3(18, 4, 54), 64 }, side = { V3(33, 11, 18), V3(-6, 4, 44), 60 }, top = { V3(0, 95, 53), V3(0, 0, 54), 50 }, gate = { V3(3, 9.5, -6), V3(0, 6, 36), 70 } }
 local ready = false
 local function lens()
 	if view == "pet" and ready then return end
@@ -141,7 +141,7 @@ local function lens()
 	if (view == "call" or view == "come") and Yard.all[me] then beast = Yard.all[me].pets[1] end -- call_go_gJ: зов, come_road_gJ: приход с дороги, с настила (deck), от гнёзд (nest)
 	if beast and view == "come" then -- камера ждёт у ограды сбоку
 		local x = (Yard.all[me].tracks[1] or beast.track).x
-		local z = if one == "deck" then 93 else 2
+		local z = if one == "deck" then 128 else 2
 		cam.CameraType = Enum.CameraType.Scriptable
 		local h = beast.rig.height
 		cam.CFrame, cam.FieldOfView = CFrame.lookAt((base * CFrame.new(x + 7 + 3.2 * h, 2 + 0.8 * h, z + (if one == "deck" then -6 else 4))).Position, (base * CFrame.new(x, 0.5 * h + 1.5, z + (if one == "deck" then -4 else 2))).Position), 60
@@ -304,7 +304,7 @@ elseif view == "come" then
 	local one_ = { role = pet.role, s = pet.s, m = pet.m }
 	y.S.pets = {} y.fresh = true
 	for _ = 1, 20 do step(1 / 30) end
-	local at_ = if one == "deck" then { x = 3, z = 84, wait = 3, n = WalkS.DOOR.deck } elseif one == "nest" then { x = -8, z = 12, wait = 2.6, n = WalkS.DOOR.nest } else { x = 6, z = 12, wait = 3.4, n = WalkS.DOOR.road }
+	local at_ = if one == "deck" then { x = 3, z = 119, wait = 3, n = WalkS.DOOR.deck } elseif one == "nest" then { x = -8, z = 12, wait = 2.6, n = WalkS.DOOR.nest } else { x = 6, z = 12, wait = 3.4, n = WalkS.DOOR.road }
 	print("селится", WalkS.add(y.S, one_, nil, at_, now)) y.fresh = true
 	for i = 1, hz * 6.5 do
 		step(STEP) snap()

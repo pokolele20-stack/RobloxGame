@@ -47,7 +47,7 @@ for d = only or 1, only or 4 do
 						local x, z, w = Walk.place(k, stop)
 						for _, c in k.body.discs do local q = r.Y + c[2] - (Vector3.new(p.X - x - c[1] * math.sin(w), 0, p.Z - z - c[1] * math.cos(w))).Magnitude if q > deep then deep, what = q, k.s end end
 					end end
-					local out = math.max(math.abs(p.X) + r.Y - 33, 1 + r.Y - p.Z, p.Z + r.Y - 98) if out > deep then deep, what = out, "забор" end
+					local out = math.max(math.abs(p.X) + r.Y - 33, 1 + r.Y - p.Z, p.Z + r.Y - 133) if out > deep then deep, what = out, "забор" end
 				end
 				worst = math.max(worst, deep)
 				if deep > 0.3 then bad += 1 table.insert(told, string.format("%s %d %s %.1f", s, n, what, deep)) end
