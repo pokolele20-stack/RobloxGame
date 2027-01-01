@@ -613,6 +613,9 @@ local function leave()
 	Players.PlayerRemoving:Fire(player)
 	player.Parent = nil
 	C.alive = false
+	for _, r in remotes.list do -- письма новому игроку ждут его экрана, а не уходят к вышедшему
+		r.client, r.queue = nil, {}
+	end
 	for _, o in WS:GetChildren() do
 		if not C.before[o] and not o:IsA("Terrain") and not o:IsA("Camera") then
 			o:Destroy()
@@ -5422,7 +5425,7 @@ local function path_(cases)
 		return
 	end
 	-- Зайчика продали, осталась та, на ком не ездят: шаг кончается поглаживанием.
-	reset({ "snow_markhor" })
+	reset({ "leaf_pangolin" })
 	petted("без езды")
 	step("без езды: сразу стройка", "g_build")
 	-- Пропуск верхом: езда не обрывается, слезает сам.
