@@ -7,6 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local Marks = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Mounts"))
 local PetData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PetData"))
+local Plots = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Plots"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Ask = require(script.Parent.YardAsk)
 local Double = require(script.Parent.Double)
@@ -1023,7 +1024,7 @@ function Mount.pose(dt: number)
 		if one.root.Parent then
 			one.owed += dt
 			local rare = rarity(one)
-			if one.owed > (rare - 0.5) / 60 then
+			if rare == 1 or one.owed > (rare - 0.5) / 60 then -- своего и ближних каждый кадр, сколько бы их ни было в секунде: на пропущенном игрок мигал бы стоя
 				local since = os.clock()
 				Env.safe(rider, one, min(one.owed, 0.2))
 				Turn.done(since)
@@ -1114,7 +1115,9 @@ local function drive(dt: number)
 			local _, yaw = root.CFrame:ToEulerAnglesYXZ()
 			local miss = near(math.atan2(-to.X, -to.Z) - yaw)
 			if left.t < 1.9 and abs(miss) > 0.25 then
+				local pace = left.one.hum.WalkSpeed
 				Mount.move(left.one, 0, 0, yaw + clamp(miss * (1 - exp(-dt * 8)), -6 * dt, 6 * dt))
+				left.one.hum.WalkSpeed = pace -- шаг уже отдан игроку: без этого он остался бы стоять
 			end
 		end
 	end
@@ -1239,6 +1242,11 @@ local function drive(dt: number)
 	-- Упор по зверю, а не по игроку: короб от колен до плеч во всю ширину. Морда в стену не входит, у стены он сбавляет ход и отворачивает голову.
 	local at = CF(root.Position) * A(0, ride.yaw, 0)
 	local long, half = look.nose * one.body.s, look.wide + 0.6
+	local plot = Env.player:GetAttribute("Plot") :: number?
+	local spot = if plot then Plots.yard(plot):PointToObjectSpace(root.Position) else nil
+	if spot and abs(spot.X) < 34 and spot.Z > -14 and spot.Z < 100 then -- в своём дворе между вещами тесно: края широких задевают, иначе не проехать
+		half = min(half, 2.3)
+	end
 	local low, high = 1.7 - one.doll.d.stand, 0.8 * look.height - one.doll.d.stand
 	if not free and look.glide then -- летит: упирается во всё, что выше пяти от места толчка, и на крышу с забора не попадёт
 		low = min(low, (one.lift or root.Position.Y) + 5 - root.Position.Y)
