@@ -515,10 +515,10 @@ function Whale.depart(q: any, dt: number, tools: any): (CFrame, string?, number,
 	if q.way then
 		local w = 1 - ease((t - 0.22) / 0.55) -- сперва вверх мимо крыла, потом на место
 		local up = ease(t / 0.5)
-		own.way = if w > 0 then { at = q.way.at + V3(0, 10.5 * up, 1.6 * up), w = q.way.w * w } else nil
+		own.way = if w > 0 then { at = q.way.at + V3(-side * 1.0 * ease(t / 0.25), 10.5 * up, 1.6 * up), w = q.way.w * w } else nil
 	end
 	own.tilt = nil
-	own.edge = (own.edge or 0) * exp(-dt * 7)
+	own.edge = (own.edge or 0) * exp(-dt * 4)
 	local nod = hill(t, 0.35, 0.58, 0.64, 0.9)
 	local go = ease((t - SKY) / 0.3)
 	local o: any = {}
