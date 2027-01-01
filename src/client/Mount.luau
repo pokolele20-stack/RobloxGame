@@ -904,7 +904,7 @@ local function rider(one: One, dt: number)
 		end
 		Kit.move(b, dt, one.goal, want, long, 0, 0)
 		Saddle.feel(one, dt)
-		spec, o = one.look.slide(one, t)
+		spec, o = one.look.slide(one, t, TOOLS)
 		retreat(one, spec, t)
 		if one.side > 0 then
 			spec, o.lh, o.rh = Stance.flip(spec), mirror(o.rh), mirror(o.lh)
