@@ -1,6 +1,6 @@
 -- Выезд верхом из своего двора на дорогу, поза на быстрых мониторах и шаг после схода. Настоящие Mount, Lake.move и лагерь. bash tools/test/mountout.sh [вид]
 -- Суставы перед каждым кадром сбрасываются, как это делает Roblox: пропущенный кадр виден сразу.
-local ONLY, LEVEL = string.match("--ARG", "^([%w_]*):?l?(%d*)") LEVEL = tonumber(LEVEL) or 10 -- вид:l20, зверь двадцатого уровня
+local ONLY, LEVEL = string.match("--ARG", "^([%w_,]*):?l?(%d*)") LEVEL = tonumber(LEVEL) or 10 -- вид:l20, зверь двадцатого уровня
 local V3, CF = Vector3.new, CFrame.new
 local log, fails = {}, 0
 local function check(name, cond, extra)

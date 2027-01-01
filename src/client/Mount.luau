@@ -52,7 +52,7 @@ export type One = {
 	at: CFrame, from: CFrame, start: CFrame, goal: CFrame, shown: CFrame, side: number, up: number, vy: number, wasY: number, air: number, leap: number, landed: number, v0: number,
 	lean: Vector3, leanV: Vector3, gaze: number, calm: number, trick: number?, tired: number, gesture: { name: string, t: number, side: number }?, next: number, seed: number, foot0: { Vector3 }, skip: number, hits: { [string]: boolean }, gap: number, late: number, owed: number, seen: boolean, own: boolean, low: number, deep: number, crouch: number, tuck: number, drag: Vector3, dragV: Vector3, rush: number, tip: number, rear: number, force: number, odd: number, phase0: number, spot: CFrame, legs: { boolean }, step: number, mound: BasePart?, kept: { CFrame }, want: number, hands: { number }, rest: any, props: { [string]: BasePart }, -- hands: насколько рука держится, для замера
 	heave: any?, coat: any?, -- сугроб прихода и комья на спине (mounts/Heave)
-	ease: Ease?, lift: number?, flaps: number?, sink: number?, free: number?, -- откуда прыгнул, взмахи в воздухе, скорость спуска; сколько свободно там, куда слезает
+	ease: Ease?, lift: number?, flaps: number?, sink: number?, dip: number?, wind: number?, free: number?, -- откуда прыгнул, взмахи в воздухе, скорость спуска; сколько свободно там, куда слезает
 }
 local all: { [Player]: One } = {}
 Mount.all = all
@@ -458,7 +458,13 @@ end
 -- Каждый кадр до физики: где тело будет, поза зверя и всадника
 ---------------------------------------------------------------------------
 local function flap(one: One, strong: boolean) -- взмах: поза считает от него, снег отвечает
-	one.body.own.flap = if strong then 0 else 0.45
+	local own = one.body.own
+	if strong and one.air > 0.2 then -- уже в воздухе: сперва поднимает крылья, поза отматывается к началу взмаха, а не прыгает
+		own.flap = min(own.flap, 1.1)
+		one.wind = own.flap / 0.24
+	else
+		own.flap, one.wind = if strong then 0 else 0.45, nil
+	end
 	if strong and one.look.flap then
 		(one.look.flap :: any)(one, TOOLS)
 	end
@@ -469,12 +475,11 @@ local function flying(one: One, dt: number, base: CFrame): CFrame -- высот�
 	local up = if floor then y - floor else 0
 	local vy = if dt > 0 then (one.root.Position.Y - one.wasY) / dt else 0
 	one.wasY = one.root.Position.Y
-	local was = one.vy
 	one.vy += (vy - one.vy) * (1 - exp(-dt * 30))
 	if one.air <= 0 then
 		if up > 0.3 and vy > 10 or up > 1.6 then
 			one.air, one.leap, one.v0 = dt, 0, max(vy, 1)
-			one.lift, one.flaps = y - up, 0 -- пол, с которого он прыгнул
+			one.lift, one.flaps, one.dip = y - up, 0, 99 -- пол, с которого он прыгнул
 			if one.look.glide then
 				flap(one, vy > 10)
 			end
@@ -501,8 +506,15 @@ local function flying(one: One, dt: number, base: CFrame): CFrame -- высот�
 		local left = max(0, one.vy + sqrt(max(0, one.vy * one.vy + 2 * g * max(0, up)))) / g
 		if one.look.glide then -- на крыльях падает ровно
 			left = max(0, one.vy) / g + (max(0, up) + max(0, one.vy) ^ 2 / (2 * g)) / one.look.glide.fall
-			one.body.own.flap += dt
-			if one.air > 0.2 and vy > was + 12 then
+			local own = one.body.own
+			own.flap = if one.wind then max(0, own.flap - one.wind * dt) else own.flap + dt
+			if own.flap <= 0 then
+				one.wind = nil
+			end
+			local dip = min(one.dip or 99, one.vy)
+			one.dip = dip
+			if one.player ~= Env.player and one.flaps == 0 and dip < 4 and one.vy > max(dip + 12, 6) then -- чужой взмах: спускался и полетел вверх; заминка пакета так высоко не толкнёт
+				one.flaps = 2
 				flap(one, true)
 			end
 		end
@@ -595,7 +607,18 @@ local function calmed(one: One, floor: CFrame, dt: number): CFrame
 	end
 	local s = e :: Ease
 	local k = 1 - exp(-dt * 9) -- место догоняет за 0,1 с, скорость медленнее: она и держит ход ровным
-	s.p += s.v * dt
+	local high = floor.Y
+	if one.air > 0 then -- высота в прыжке: сама летит по дуге, пакеты её только поправляют; на земле её держит снег
+		local h = 1 - exp(-dt * 24)
+		s.v += V3(0, if one.look.glide then 0 else -Workspace.Gravity * dt, 0)
+		high = s.p.Y + s.v.Y * dt
+		local off = floor.Y - high
+		high += off * h
+		s.v += V3(0, off * h * h / (4 * max(dt, 1e-3)), 0)
+	else
+		s.v = V3(s.v.X, max(0, one.vy), s.v.Z)
+	end
+	s.p = V3(s.p.X + s.v.X * dt, high, s.p.Z + s.v.Z * dt)
 	local miss = (floor.Position - s.p) * FLAT
 	s.p += miss * k
 	s.v += miss * (k * k / (4 * max(dt, 1e-3)))
@@ -603,7 +626,7 @@ local function calmed(one: One, floor: CFrame, dt: number): CFrame
 	local off = near(yaw - s.yaw)
 	s.yaw += off * k
 	s.w += off * (k * k / (4 * max(dt, 1e-3)))
-	return CF(s.p.X, floor.Y, s.p.Z) * A(0, s.yaw, 0)
+	return CF(s.p) * A(0, s.yaw, 0)
 end
 local function rider(one: One, dt: number)
 	local root, doll, b = one.root, one.doll, one.body
@@ -680,6 +703,9 @@ local function rider(one: One, dt: number)
 			b.own.glance = 0.5 * one.side
 		end
 		Kit.move(b, dt, base, want, swift, 0, if dig then nil else 0)
+		if dig and want == "air" and one.t < DIG + 0.32 * LEAP then -- ещё вылетает из сугроба: лапы в снегу и должны быть
+			b.o.dug = true
+		end
 		if left <= 0 then
 			if not one.look.mound then -- иначе бугор уже под игроком, дальше его ведёт посадка
 				heap(one, p, 9)
@@ -1174,7 +1200,7 @@ end
 ---------------------------------------------------------------------------
 -- Управление своим
 ---------------------------------------------------------------------------
-local ride = { v = 0, w = 0, yaw = 0, shy = 0, on = false }
+local ride = { v = 0, w = 0, yaw = 0, shy = 0, pass = 0, on = false }
 local view: { cam: CFrame?, k: number, up: number, side: number, way: number, last: Vector3?, own: boolean, turn: number } = { turn = 0, cam = nil, k = 1, up = 0, side = 0, way = 1, last = nil, own = false }
 local function drive(dt: number)
 	if view.cam then -- обзор считает камеру от прошлого кадра: ему возвращается его собственная
@@ -1285,7 +1311,7 @@ local function drive(dt: number)
 		return
 	end
 	if not ride.on then
-		ride.on, ride.v, ride.w, ride.shy, ride.yaw = true, 0, 0, 0, yaw
+		ride.on, ride.v, ride.w, ride.shy, ride.pass, ride.yaw = true, 0, 0, 0, 0, yaw
 		hold(one, false)
 	end
 	local free = one.air <= 0
@@ -1295,6 +1321,9 @@ local function drive(dt: number)
 	local miss = 0
 	if push > 0.1 then
 		miss = near(math.atan2(-want.X, -want.Z) - ride.yaw)
+		if abs(miss) < 1.2 then -- уперся носом в столб или угол, а игрок жмёт туда же: сам обходит
+			miss += ride.pass
+		end
 		top *= clamp(1.25 - abs(miss) * 0.55, 0.12, 1)
 		if ride.v < 4 and abs(miss) > 0.9 then -- с места сначала поворачивается
 			top = 1.5
@@ -1327,7 +1356,9 @@ local function drive(dt: number)
 	local plot = Env.player:GetAttribute("Plot") :: number?
 	local spot = if plot then Plots.yard(plot):PointToObjectSpace(root.Position) else nil
 	if spot and abs(spot.X) < 34 and spot.Z > -14 and spot.Z < 100 then -- в своём дворе между вещами тесно: края широких задевают, иначе не проехать
-		half = min(half, 2.3)
+		-- Морда уже за боковым краем двора: там щиты и столбы, ширина растёт вместе с тем, сколько зверя вышло.
+		local nose = abs(Plots.yard(plot :: number):PointToObjectSpace((at * CF(0, 0, -long)).Position).X)
+		half = min(half, 2.3 + max(0, half - 2.3) * clamp((nose - 34) / (0.8 * long), 0, 1))
 	end
 	local low, high = 1.7 - one.doll.d.stand, 0.8 * look.height - one.doll.d.stand
 	if not free and look.glide then -- летит: упирается во всё, что выше пяти от места толчка, и на крышу с забора не попадёт
@@ -1340,6 +1371,7 @@ local function drive(dt: number)
 		ahead = less(ahead, blocked((at * CF(x * half, 0.3, 0)).Position, at.LookVector * reach))
 	end
 	local side, shy, tight, pinch = 0, 0, 0, 0
+	local tight0 = ahead ~= nil and ahead - long < 1.5 -- морда у стены и бок у стены: ждать нечего, пятится раньше
 	for _, x in { -1, 1 } do
 		local span = V3(0.4, tall, long * 1.1)
 		local from = at * CF(0, mid.Y, -long * 0.47)
@@ -1354,7 +1386,7 @@ local function drive(dt: number)
 			if ride.w * x < 0 then -- мордой в стену не машет
 				local most = max(0, (gap - 0.1) * 9 / long)
 				ride.w = clamp(ride.w, -most, most)
-				if gap < 0.3 and abs(miss) > 0.6 then -- длинному не развернуться: сдаёт назад и доворачивает
+				if gap < (if tight0 then 1.2 else 0.3) and abs(miss) > 0.6 then -- длинному не развернуться: сдаёт назад и доворачивает
 					ride.v = min(ride.v, max(-6, ride.v - 60 * dt))
 				end
 			end
@@ -1375,6 +1407,21 @@ local function drive(dt: number)
 		local l = blocked((at * CF(0, 0.3, 0)).Position, (at * A(0, 0.7, 0)).LookVector * (long + 6)) or 99
 		local r = blocked((at * CF(0, 0.3, 0)).Position, (at * A(0, -0.7, 0)).LookVector * (long + 6)) or 99
 		shy = if abs(l - r) < 0.5 then (if ride.shy < 0 then -1 else 1) elseif l > r then 1 else -1
+	end
+	-- Обходит только то, у чего рядом пусто: перед стеной луч вбок тоже упирается, и зверь просто стоит.
+	local pass = 0
+	if tight > 0.2 and push > 0.1 then
+		local skew = (long + 5) / 0.765 -- косой луч достаёт до той же стены, что и прямой
+		local way = if ride.pass ~= 0 then math.sign(ride.pass) else math.sign(shy)
+		if way ~= 0 and not blocked((at * CF(-way * 0.8 * half, 0.3, 0)).Position, (at * A(0, 0.7 * way, 0)).LookVector * skew) then
+			pass = way
+		elseif way ~= 0 and not blocked((at * CF(way * 0.8 * half, 0.3, 0)).Position, (at * A(0, -0.7 * way, 0)).LookVector * skew) then
+			pass = -way
+		end
+	end
+	ride.pass += (0.9 * pass - ride.pass) * (1 - exp(-dt * (if pass ~= 0 then 8 else 3)))
+	if abs(ride.pass) < 0.02 then
+		ride.pass = 0
 	end
 	ride.shy += (clamp(shy, -1, 1) * max(tight, 0.35 * abs(shy)) - ride.shy) * (1 - exp(-dt * 7))
 	one.body.own.shy = ride.shy
@@ -1403,7 +1450,7 @@ local function drive(dt: number)
 end
 Mount.drive = drive
 function Mount.shift(yaw: number) -- переставили: едет заново отсюда
-	ride.v, ride.w, ride.shy, ride.yaw = 0, 0, 0, yaw
+	ride.v, ride.w, ride.shy, ride.pass, ride.yaw = 0, 0, 0, 0, yaw
 end
 
 -- Камера не заходит в стены, дома и горы: ищет место выше, а если и там тесно, подъезжает. Сама возвращается плавно.
@@ -1480,8 +1527,24 @@ local function turnEye(dt: number, one: One?, cam: Camera)
 	end
 	local function free(up: number): number
 		local d = CFrame.fromAxisAngle(right, -up):VectorToWorldSpace(dir)
-		local hit = Workspace:Spherecast(focus, 1.2, d * far, params)
-		return if hit and not (hit.Instance:IsA("Part") and (hit.Instance :: Part).Shape == Enum.PartType.Cylinder and hit.Instance.Size.Y < 5) then max(1.5, hit.Distance - 0.3) else far -- столбы и фонари не в счёт
+		local room, skip = far, false
+		for _ = 1, 4 do
+			local hit = Workspace:Spherecast(focus, 1.2, d * far, params)
+			if not hit then
+				break
+			end
+			local o = hit.Instance
+			if not (o:IsA("Part") and (o :: Part).Shape == Enum.PartType.Cylinder and o.Size.Y < 5) then
+				room = max(1.5, hit.Distance - 0.3)
+				break
+			end
+			skip = true
+			params:AddToFilter(o) -- столбы и фонари не в счёт, но то, что за ними, в счёт
+		end
+		if skip then
+			params.FilterDescendantsInstances = men()
+		end
+		return room
 	end
 	local need = min(far, look.nose * l.s + 4) -- ближе камера окажется в шерсти
 	local best, up = free(0), 0
@@ -1532,6 +1595,7 @@ function Mount.fall(vy: number, dt: number): number?
 	if one.flaps == 1 then
 		one.flaps = 2
 		vy = w.flap
+		flap(one, true)
 	end
 	vy = min(vy, sqrt(2 * Workspace.Gravity * max(0, w.over - up)))
 	if vy < 0 then
