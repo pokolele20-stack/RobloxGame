@@ -384,18 +384,19 @@ function Moth.climb(one: any, t: number): (Stance.Spec, any)
 	end
 	Moth.plant(b)
 	local H = ride.hip * k
-	local p1, p2 = flipX(tread(b, side, 1), side), flipX(tread(b, side, 2), side)
+	local p1: Vector3, p2: any = flipX(tread(b, side, 1), side), flipX(tread(b, side, 2), side)
 	if t < PUSH then
 		one.p2 = p2
 	else
 		p2 = one.p2 or p2 -- крыло уже уходит из-под ноги
 	end
+	local step2: Vector3 = p2
 	local from = V3(X * b.s, 0, Z * b.s)
-	local top = max(H.Y, p2.Y) + 0.75 + 0.35 * k
+	local top = max(H.Y, step2.Y) + 0.75 + 0.35 * k
 	local hip: Vector3 = Kit.herm({
-		{ 0, from, V3(1.5, 0, 0) }, { STEP1, from:Lerp(p1, 0.72) * V3(1, 0, 1) + V3(0, p1.Y * 0.55, 0), (p2 - from) * V3(2.1, 1.6, 2.1) },
-		{ STEP2, p1:Lerp(p2, 0.72) + V3(0, -0.06, 0), (p2 - p1) * V3(1.9, 1.2, 1.9) }, { PUSH, p2:Lerp(H, 0.22) * V3(1, 0, 1) + V3(0, p2.Y - 0.1 * k, 0), V3((H.X - p2.X) * 1.9, 3.2, (H.Z - p2.Z) * 1.6) },
-		{ 0.83, V3(p2.X * 0.28, top, H.Z * 0.9 + p2.Z * 0.1), V3(-p2.X * 1.7, 0, 0) }, { SAT, H, V3(0, -4.5, 0) }, { 2, H, Vector3.zero },
+		{ 0, from, V3(1.5, 0, 0) }, { STEP1, from:Lerp(p1, 0.72) * V3(1, 0, 1) + V3(0, p1.Y * 0.55, 0), (step2 - from) * V3(2.1, 1.6, 2.1) },
+		{ STEP2, p1:Lerp(step2, 0.72) + V3(0, -0.06, 0), (step2 - p1) * V3(1.9, 1.2, 1.9) }, { PUSH, step2:Lerp(H, 0.22) * V3(1, 0, 1) + V3(0, step2.Y - 0.1 * k, 0), V3((H.X - step2.X) * 1.9, 3.2, (H.Z - step2.Z) * 1.6) },
+		{ 0.83, V3(step2.X * 0.28, top, H.Z * 0.9 + step2.Z * 0.1), V3(-step2.X * 1.7, 0, 0) }, { SAT, H, V3(0, -4.5, 0) }, { 2, H, Vector3.zero },
 	}, min(t, SAT))
 	local s = Stance.of({})
 	s.hip = hip / k
@@ -408,7 +409,7 @@ function Moth.climb(one: any, t: number): (Stance.Spec, any)
 	-- Ноги: правая, левая, потом правая проходит позади над спиной на другую сторону.
 	local aside = V3(0, 0, 0.5 * k)
 	local rf = step_(t, from + aside, p1 + V3(0, 0, 0.12), 0.01, STEP1, 1.15)
-	local lf = step_(t, from - aside, p2 + V3(0, 0, -0.1), STEP1 - 0.06, STEP2, 0.7)
+	local lf = step_(t, from - aside, step2 + V3(0, 0, -0.1), STEP1 - 0.06, STEP2, 0.7)
 	local sr, sl = ride.rf * k, V3(-ride.lf.X, ride.lf.Y, ride.lf.Z) * k
 	local seat = Kit.seat(b).Position
 	local over: any = { { STEP2 + 0.04, p1 + V3(0, 0, 0.12) }, { PUSH, hip + V3(-1.3, 0.7, 1.15) * k }, { 0.8, V3(-0.2, seat.Y + 0.35, seat.Z + 1.9 * k) }, { 0.94, V3(sr.X + 0.35, seat.Y - 0.3, seat.Z + 0.9 * k) }, { SAT + 0.04, sr } }
@@ -417,7 +418,7 @@ function Moth.climb(one: any, t: number): (Stance.Spec, any)
 	end
 	local hang = hip + V3(-0.35 * k, 0.25 * k, 0.25 * k)
 	if t > PUSH + 0.02 then
-		lf = (keys({ { PUSH + 0.02, p2 + V3(0, 0, -0.1) }, { 0.8, hang }, { SAT + 0.02, sl } }, t) :: Vector3)
+		lf = (keys({ { PUSH + 0.02, step2 + V3(0, 0, -0.1) }, { 0.8, hang }, { SAT + 0.02, sl } }, t) :: Vector3)
 	end
 	s.lf, s.rf = V3(-lf.X, lf.Y, lf.Z) / k, rf / k
 	local toe = 0.6 * hill(t, PUSH - 0.02, PUSH + 0.06, 0.84, 1)
@@ -524,8 +525,8 @@ function Moth.slide(one: any, t: number): (Stance.Spec, any)
 		local flying = hip + way * V3(0.4 * k * x, 0, 0) + V3(0, 0.28 * k * hill(t, HOP, HOP + 0.1, HOP + 0.12, LAND), 0)
 		return foot:Lerp(flying, ease((t - HOP - 0.02) / 0.07)):Lerp(home, u)
 	end
-	lf, rf = land(-1, lf, 0), land(1, rf, 0.02)
-	s.lf, s.rf = V3(-lf.X, max(0, lf.Y), lf.Z) / k, V3(rf.X, max(0, rf.Y), rf.Z) / k
+	local fl: any, fr: any = land(-1, lf, 0), land(1, rf, 0.02)
+	s.lf, s.rf = V3(-fl.X, max(0, fl.Y), fl.Z) / k, V3(fr.X, max(0, fr.Y), fr.Z) / k
 	local toe = 0.55 * hill(t, HOP - 0.05, HOP + 0.05, LAND - 0.08, LAND)
 	s.lt, s.rt = V3(turn, toe, 0), V3(-turn, toe + 0.6 * swing, 0)
 	local up, calm = hill(t, HOP - 0.02, HOP + 0.1, LAND, LAND + 0.2), ease((t - LAND) / 0.3)
