@@ -139,6 +139,8 @@ local function finish(quick: boolean)
 		local cam = Env.camera()
 		cam.CameraType, cam.FieldOfView = Enum.CameraType.Custom, 70
 		Hud.show(true)
+	elseif not Hud.training then -- заезд поставит свою камеру сам, а если его не будет, она вернётся к игроку
+		Env.camera().CameraType = Enum.CameraType.Custom
 	end
 end
 function Note.open(): boolean

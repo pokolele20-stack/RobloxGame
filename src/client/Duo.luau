@@ -110,6 +110,8 @@ local function finish(quick: boolean)
 		local cam = Env.camera()
 		cam.CameraType, cam.FieldOfView = Enum.CameraType.Custom, 70
 		Hud.show(true)
+	elseif not Hud.training then -- заезд поставит свою камеру сам, а если его не будет, она вернётся к игроку
+		Env.camera().CameraType = Enum.CameraType.Custom
 	end
 	Duo.drop()
 end
@@ -357,7 +359,7 @@ end
 -- Пора ли: обучение пройдено, свои заезды уже были, окна ещё не видел.
 function Duo.due(): boolean
 	local data = State.data
-	return data ~= nil and (films[1] ~= nil and not loading or Env.test) and data.settings.duo ~= true and data.runs >= 1 and (data.settings.g_done == true or data.rebirths > 0)
+	return data ~= nil and Env.player:GetAttribute("Running") ~= true and (films[1] ~= nil and not loading or Env.test) and data.settings.duo ~= true and data.runs >= 1 and (data.settings.g_done == true or data.rebirths > 0)
 end
 
 function Duo.update(dt: number)

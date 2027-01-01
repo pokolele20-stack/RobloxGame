@@ -603,6 +603,7 @@ local function home()
 			root.CFrame = stand or State.landing()
 			root.AssemblyLinearVelocity = Vector3.zero
 			if stand then
+				State.at = stand
 				Env.camera().CFrame = CFrame.lookAt(stand * Vector3.new(0, 7, 15), stand * Vector3.new(0, 1, -12))
 			end
 		end
@@ -831,8 +832,9 @@ local function caught()
 end
 
 -- Каюр спрыгивает сам. Можно, пока дорога впереди ровная: сцена не ложится на горку, ворота, великана и чужие сцены.
--- lead: на столько секунд вперёд дорога должна оставаться такой же. Кнопка появляется, только если её успеют нажать дважды, иначе она пропадала из-под пальца перед горкой или великаном.
-local LEAD = 2
+-- lead: на столько секунд вперёд дорога должна оставаться такой же. Кнопка появляется, только если её успеют нажать, иначе она пропадала из-под пальца перед горкой или великаном.
+local LEAD = 1.2
+local PATIENT = 8 -- нажал в прыжке или перед горкой: спрыгнет на первом ровном месте, второй раз жать не надо
 local function canBail(s: Sim.State, lead: number): boolean
 	local far = s.d + (3 + lead) * s.v + 60
 	local next = Zones.list[s.zone + 1]
@@ -843,7 +845,7 @@ local function canBail(s: Sim.State, lead: number): boolean
 end
 local PARCEL = 230 -- раньше этого пути ящик не падает: сперва игрок осваивается с рулём
 Hud.bail_ = function()
-	bail = 1.5
+	bail = PATIENT
 end
 -- Лента кончилась, дальше сани докатываются на экране.
 local function hopOff(s: Sim.State)
@@ -1774,7 +1776,10 @@ function RunView.update(dt: number)
 	end
 	Teach.update(real, s, phase == "ride" and not glide and not s.caught, PairView.watching(), party.front)
 	offered = canBail(s, if offered then 0 else LEAD)
-	Hud.bail(offered)
+	if phase ~= "ride" then
+		bail = 0
+	end
+	Hud.bail(offered or bail > 0, bail > 0)
 	Trace.update(dt, party, s.zone, s.air)
 	frost(dt, s, phase == "ride" and not Guard.halt and PairView.still())
 	camera(dt, s)

@@ -1767,6 +1767,7 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 		if pet.gone then
 			if not inCamp or pet.c > (pet.till or 0) or pet.age > 1 and every(pet.at.Position, pet.rig.height * 2, math.huge) == 0 and (y.mine or pet.c > (pet.till or 0) - 4) then
 				part(y, pet)
+				y.text = nil -- в плане он дома: вернусь, и он на месте
 			end
 		elseif pet.c > -1e8 and not pet.busy and not pet.extra and not Walk.here(pet.track, clock.t) and clock.t >= pet.track.from then
 			part(y, pet)

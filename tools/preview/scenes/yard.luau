@@ -250,9 +250,18 @@ elseif road then
 		for key, v in near do if v[1] > -1 then print(string.format("просвет %s %.2f на %.2f у %d %d", key, -v[1], v[2] - 1000, v[3], v[4])) end end
 		for key, v in top do print("высота", key, string.format("%.2f", v)) end
 	end
+	if view == "back" and string.find(arg, "_road") then -- _road: чужой двор, мы рядом на дороге. Хозяин уехал и вернулся, звери всё это время дома, саней нет
+		Yard.all[me].mine = false me.attrs.Running = true y.fresh = true
+		real:PivotTo(CFrame.lookAt((base * CFrame.new(-6, 4.35, -32)).Position, (base * CFrame.new(-2, 4, 0)).Position))
+		for i = 1, hz * sec do
+			if i == hz * sec // 2 then me.attrs.Running = nil end
+			step(STEP) snap()
+			if i % hz == 0 then print(string.format("%.1f", now - 1000), "саней", Yard.all[me].stall ~= nil, "зверей", #Yard.all[me].pets) end
+		end
+		return tapeOut()
+	end
 	if view == "back" then
-		local road_ = string.find(arg, "_road") ~= nil -- _road: чужая упряжка, а мы стоим рядом на дороге
-		if string.find(arg, "_far") or road_ then Yard.all[me].mine = false end
+		if string.find(arg, "_far") then Yard.all[me].mine = false end
 		y.S.pets = {} y.fresh = true
 		for _ = 1, 6 do step(1 / 30) end
 		me.attrs.Parked = table.concat(_G.Crew, ",")
@@ -268,7 +277,7 @@ elseif road then
 		me.attrs.Parked = table.concat(names, ",")
 		for i = 1, hz * sec do
 			local s = Yard.all[me].stall
-			if s and s.age > 1.6 and not freed and not string.find(arg, "_again") then
+			if s and s.age > 1.6 and not freed then
 				freed = now me.attrs.Parked = nil
 			end
 			if freed and not planned and now > freed + 0.35 then
@@ -279,7 +288,6 @@ elseif road then
 				y.fresh = true
 				for _, a in y.S.pets do print(string.format("место %s %s x %.1f z %.1f w %.2f с %.2f дальше %.2f R %.1f", a.role, a.s, a.x, a.z, a.w, a.from - now, a.next - now, a.body.R)) end
 			end
-			if string.find(arg, "_again") and s and s.age > 2.3 and not _G.Went then _G.Went = true me.attrs.Running = true me.attrs.Parked = nil freed, planned = now, true end -- _again: хозяин снова уехал
 			step(STEP) gauge() if not num then snap() end
 			if i % hz == 0 then local q = Yard.all[me].stall print(string.format("%.1f", now - 1000), "сани", q and string.format("занос %s ушли %s", tostring(q.drift ~= nil), tostring(q.go ~= nil)), "зверей", #Yard.all[me].pets) end
 		end

@@ -200,7 +200,7 @@ do
 	me:SetAttribute("Home", "frost_jerboa:normal:10") run(3) local n = 0 for _, k in read() do n += if k.role ~= "visit" then 1 else 0 end check("жильцы ушли в упряжку", n == 1, n)
 	Paths.leave(me)
 end
--- Дорога двор, сани, двор: кто в упряжке, в плане не живёт; вернулись, стоят у двора (Parked), по слову хозяина или сами через 20 с идут домой.
+-- Дорога двор, сани, двор: в заезде звери живут дома (замечание 01.01.2027: убегали по дороге и пропадали). Сцена с санями выключена (Yard.sled), проверяется сама по себе: вернулись, стоят у двора (Parked), по слову хозяина или сами через 20 с идут домой.
 do
 	local me, T = Instance.new("Folder"), 6e8
 	Paths.now = function() return T end
@@ -214,7 +214,7 @@ do
 	local function here() local out = {} for _, k in Walk.read(me.Walk.Value) do if k.till == nil or k.till > T then out[k.role] = true end end return out end
 	local function parked() return me:GetAttribute("Parked") end
 	run(4) local h = here() check("дома трое", h[a] and h[b] and h[c], me.Walk.Value:len())
-	me:SetAttribute("Running", true) run(3) h = here() check("в заезде упряжки дома нет", not h[a] and not h[b] and h[c])
+	me:SetAttribute("Running", true) local since = {} for _, k in Walk.read(me.Walk.Value) do since[k.role] = k.from end run(30) h = here() check("в заезде все дома", h[a] and h[b] and h[c]) for _, k in Walk.read(me.Walk.Value) do check("и никуда не уходили", since[k.role] == k.from, k.role) end
 	me:SetAttribute("Running", false) Paths.park(me) check("вернулись: упряжка у двора", parked() and string.find(parked(), a) and string.find(parked(), b) and not string.find(parked(), c), parked())
 	run(2) h = here() check("пока стоит в постромках, в плане её нет", not h[a] and not h[b])
 	me:SetAttribute("Running", true) Paths.free(me) run(2) check("второй заезд подряд снимает отметку", parked() == nil, parked())

@@ -641,10 +641,10 @@ end
 -- Серия близких проездов.
 	refs.combo = Ui.text(safe, "", UDim2.new(1, -84, 0, 98), UDim2.fromOffset(240, 30), 26, { anchor = V2(1, 0), align = RIGHT, over = true, color = C.yellow })
 	refs.comboScale = Ui.scale(refs.combo)
-	-- Закончить заезд самому. Далеко от больших пальцев и с вопросом.
-	refs.bail = Ui.sure(safe, L.t("jump_off"), L.t("jump_sure"), UDim2.new(1, -22, 0, 136), UDim2.fromOffset(164, 60), function()
+	-- Закончить заезд самому: с первого нажатия, поэтому далеко от больших пальцев.
+	refs.bail = Ui.button(safe, L.t("jump_off"), UDim2.new(1, -22, 0, 136), UDim2.fromOffset(164, 60), C.slate, function()
 		Hud.bail_()
-	end, { anchor = V2(1, 0), px = 27 })
+	end, { anchor = V2(1, 0), px = 27, press = true })
 	refs.bail.frame.Name, refs.bail.frame.Visible = "Bail", false
 	-- Рывок и прыжок. Рывок наливается цветом снизу, пока копятся силы. На телефоне под правым большим пальцем вверх и вниз, рывок над ними, под левым стрелки.
 	local touch = mobile or Env.test and Ui.phone()
@@ -1131,8 +1131,13 @@ function Hud.riding(on: boolean, calm: boolean?)
 	hushed = calm == true
 end
 Hud.bail_ = nil :: any -- каюр решил спрыгнуть
-function Hud.bail(on: boolean)
+local leaving = false
+function Hud.bail(on: boolean, asked: boolean?) -- asked: нажата, прыжок ждёт ровной дороги
 	refs.bail.frame.Visible = on
+	if leaving ~= (asked == true) then
+		leaving = asked == true
+		refs.bail.set(if leaving then C.red else C.slate)
+	end
 end
 -- Сцену можно пропустить касанием: мелкая строка внизу, иначе об этом не узнать.
 function Hud.skip(on: boolean)

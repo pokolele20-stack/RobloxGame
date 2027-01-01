@@ -188,7 +188,7 @@ local function build()
 		if PairView.quit then
 			PairView.quit()
 		end
-	end, { anchor = V2(0, 1), px = 24 })
+	end, { anchor = V2(0, 1), px = 24, press = true })
 	off.frame.Name = "HopOff"
 end
 -- Кнопка друга: рукавица, а с горячим яйцом само яйцо.

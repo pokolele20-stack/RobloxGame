@@ -27,6 +27,8 @@ local Yard = {
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		return if root then root.Position else nil
 	end,
+	-- Сцена «упряжка вернулась к двору» (YardSled) выключена 02.01.2027: соседи принимали пустые сани и зверей на дороге за баг.
+	sled = false,
 }
 local HELLO = 6 -- столько двор встречает хозяина после заезда
 local hands: { [Player]: number } = {} -- до какого времени рука занята
@@ -162,7 +164,7 @@ local function watch(player: Player)
 		if player:GetAttribute("Running") == true then
 			own = player:GetAttribute("Rides") == nil
 			Paths.free(player)
-		elseif own and plotOf(player) > 0 then
+		elseif Yard.sled and own and plotOf(player) > 0 then
 			Paths.park(player)
 		end
 		if player:GetAttribute("Running") ~= true and plotOf(player) > 0 then

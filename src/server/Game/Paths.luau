@@ -75,7 +75,7 @@ local function lives(S: Walk.State, role: string, now: number): Walk.Pet?
 	end
 	return nil
 end
--- Кого сейчас нет дома: под седлом, на тренировке. Упряжка вся уходит в заезд. why: своё у каждого дела.
+-- Кого сейчас нет дома: под седлом, на тренировке. Упряжка на время заезда остаётся дома: соседи видели, как она убегает по дороге и пропадает. why: своё у каждого дела.
 local outs: { [Player]: { [string]: string } } = {}
 local parks: { [Player]: number } = {} -- до которой секунды чья упряжка стоит у двора
 function Paths.out(player: Player, why: string, uid: string?)
@@ -180,12 +180,6 @@ local function gone(player: Player): { [string]: string } -- и откуда в�
 	end
 	for role in string.gmatch(if parks[player] then (player:GetAttribute("Parked") :: string?) or "" else "", "%w+") do
 		out[role] = "sled"
-	end
-	if player:GetAttribute("Running") == true then
-		local data = P.get(player)
-		for _, uid in if data then data.Team else {} do
-			out[Rules.name(uid)] = "road"
-		end
 	end
 	return out
 end
@@ -555,7 +549,7 @@ function Paths.step()
 	local list, camp = {}, false
 	for player, y in yards do
 		table.insert(list, player)
-		camp = camp or player:GetAttribute("Running") ~= true or y.gone == "" or y.job ~= nil -- уехал последний: упряжка ещё должна выйти со двора
+		camp = camp or player:GetAttribute("Running") ~= true or y.job ~= nil
 	end
 	if not camp then
 		return -- в лагере никого: смотреть некому

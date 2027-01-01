@@ -407,6 +407,7 @@ end)
 local wasActive = false
 local slowTick = 0
 local calm = 0
+local lost = 0 -- сколько секунд камера не у игрока, хотя он свободен
 local spoke, hush = -1, 0 -- на каком счёте заездов само вышло большое окно и до какой секунды молчат остальные
 local safe = Env.safe -- ошибка в одном куске кадра не останавливает остальные
 RunService.RenderStepped:Connect(function(real: number)
@@ -422,6 +423,11 @@ RunService.RenderStepped:Connect(function(real: number)
 			local cam = Env.camera()
 			cam.CameraType = Enum.CameraType.Custom
 			cam.FieldOfView = 70
+			local char = player.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if hum then
+				cam.CameraSubject, hum.CameraOffset = hum, Vector3.zero
+			end
 		end
 	end
 	local away = RunView.active or Hud.training and not Hud.coming
@@ -447,7 +453,18 @@ RunService.RenderStepped:Connect(function(real: number)
 		Hud.dot("gifts", Windows.giftReady())
 		Ui.fit()
 		-- Свободен в лагере третью секунду подряд: новое объяснение или предложение, но не то и другое разом.
-		calm = if Hud.free() and not DuelHud.open() and not Guide.active() and not Hud.training and not Intro.active and not RunView.active and not World.indoors and not Camp.leading then calm + 1 else 0
+		calm = if Hud.free() and not DuelHud.open() and not Guide.active() and not Hud.training and not Intro.active and not RunView.active and not World.indoors and not Camp.leading and player:GetAttribute("Running") ~= true then calm + 1 else 0
+		-- Игрок свободен в лагере, а камера четвёртую секунду стоит чужая или далеко от него: её забыли отпустить.
+		local cam, body = Env.camera(), player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		local far = body ~= nil and player:GetAttribute("Mount") == nil and body.CameraOffset.Magnitude > 6
+		local free = Hud.free() and not RunView.active and not Intro.active and not Hud.training and not World.indoors and not Env.stage and not Yard.busy()
+		lost = if free and (far or cam.CameraType == Enum.CameraType.Scriptable) then lost + 1 else 0
+		if lost >= 4 then
+			lost, cam.CameraType, cam.FieldOfView = 0, Enum.CameraType.Custom, 70
+			if body then
+				cam.CameraSubject, body.CameraOffset = body, Vector3.zero
+			end
+		end
 		-- Обучение пройдено или пропущено: сразу окно «Вдвоём». Ролики качаются, пока оно идёт.
 		if Hud.step >= 4 or not Hud.learning and (Guide.active() or calm == 1) then
 			Duo.load()

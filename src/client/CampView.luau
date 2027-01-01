@@ -778,6 +778,7 @@ end
 
 -- Кто едет, у того над головой ничего нет, а пока еду я, ни у кого. Тело прячется, если сервер всё ещё держит его в лагере:
 -- пассажира и того, кто едет на ватрушке, рисуют чужие сани, а сам он висел бы у своего места в позе седока.
+-- Из лагеря едущих не видно совсем, ни саней, ни самих.
 local cloaks: { [Player]: { char: Model, body: boolean } } = {}
 local function cloak(player: Player)
 	local char, was = player.Character, cloaks[player]
@@ -792,7 +793,7 @@ local function cloak(player: Player)
 		return
 	end
 	local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local body = rides and (player:GetAttribute("Rides") ~= nil or root ~= nil and root.Position.Z > Path.START_Z + 40)
+	local body = rides and (Env.player:GetAttribute("Running") ~= true or player:GetAttribute("Rides") ~= nil or root ~= nil and root.Position.Z > Path.START_Z + 40)
 	if was and was.body and not body and not shy[player] then
 		Sway.hide(0, char)
 	end
@@ -844,6 +845,8 @@ local function other(player: Player, plot: Plot, dt: number, near: number?)
 		root = nil -- едет у друга на задке: рисуется вместе с его санями
 	elseif player.UserId == Env.player:GetAttribute("Rides") then
 		root = nil -- я сижу у него на задке: эти сани уже рисует заезд, вторые ехали бы рядом с опозданием
+	elseif not near then
+		root = nil -- я в лагере: чужие сани, уходящие от ворот вдаль, игроки приняли за баг (01.01.2027). Видно их только на трассе
 	end
 	if player:GetAttribute("Running") ~= true or far > SEEN + 100 and far < 1e5 then
 		lastX[player] = nil
@@ -1225,7 +1228,7 @@ function Camp.update(dt: number, inCamp: boolean)
 			local plot = sync(player)
 			if player ~= Env.player then
 				other(player, plot, dt, near)
-				if (frames + ((player:GetAttribute("Plot") :: number?) or 0)) % 8 == 0 then
+				if (frames + ((player:GetAttribute("Plot") :: number?) or 0)) % 8 == 0 or not cloaks[player] and player:GetAttribute("Running") == true then
 					cloak(player)
 				end
 			end

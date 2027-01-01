@@ -60,7 +60,12 @@ for _, at in { { 0, 0, 0 }, { -44, 0, 10 }, { 30, 0, 0 }, { -length, 0, 0 }, { 0
 end
 check("рядом с моими санями чужих нет, где бы сосед ни стоял", worst >= 60, worst)
 frames(1, false) his.CFrame = stand(1000, 0, 0) frames(6, false)
-check("из лагеря его видно", shown(spots()[1]))
+check("из лагеря саней не видно", not shown(spots()[1]), spots()[1])
+me.attrs.Running = false frames(16, false)
+check("и его самого тоже", his.LocalTransparencyModifier > 0.9 or his.Transparency > 0.9, his.LocalTransparencyModifier)
+me.attrs.Running = true frames(16, true) his.CFrame = stand(1500, 5, 0) frames(6, true)
+check("выехал сам: сосед снова на трассе", shown(spots()[1]), spots()[1])
+check("и тело его на месте", his.LocalTransparencyModifier < 0.1 and his.Transparency < 0.1, his.LocalTransparencyModifier)
 
 -- Далеко, но сбоку и в небе: сани не выходят за дорогу и не взлетают.
 his.CFrame = stand(1500, 90, 300) frames(6, true)

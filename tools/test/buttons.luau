@@ -586,6 +586,26 @@ local function join(name, id, o)
 		return (P.get(player))
 	end, 10)
 	check("данные игрока загружены", data ~= nil)
+	-- Игрок свободен в лагере, а камера чужая или сдвинута с него дольше пяти секунд: её кто-то забыл отпустить. Показ цели в обучении короче (Guide, LOOK).
+	task.spawn(function()
+		local mods: any, since, said = {}, os.clock(), false
+		for _, n in { "Hud", "RunView", "World", "Env", "Yard", "Guide" } do
+			mods[n] = C.mod(n)
+		end
+		while side.alive do
+			task.wait()
+			local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			local cam = WS.CurrentCamera
+			local ok, free = pcall(mods.Hud.free) -- до первого экрана интерфейса ещё нет
+			local own = cam.CameraType == Enum.CameraType.Custom and (not hum or player:GetAttribute("Mount") ~= nil or hum.CameraOffset.Magnitude < 4)
+			if C ~= side or own or not ok or not free or mods.RunView.active or mods.Hud.training or mods.World.indoors or mods.Env.stage or mods.Yard.busy() then
+				since = os.clock()
+			elseif os.clock() - since > 5 and not said then
+				said = true
+				check("свободен, а камера не у игрока", false, `{cam.CameraType}, сдвиг {hum and hum.CameraOffset}, камера {cam.CFrame.Position}`)
+			end
+		end
+	end)
 	local Sim = C.require(RS.Shared.Sim)
 	local new, step = Sim.new, Sim.step
 	Sim.new = function(...)
@@ -2339,7 +2359,7 @@ end
 local function sheet()
 	return C.gui.Over:FindFirstChildWhichIsA("TextLabel", true)
 end
--- Каюр спрыгивает сам: первое нажатие только спрашивает, второе сразу за ним не считается.
+-- Каюр спрыгивает сам: одного нажатия хватает, где бы сани ни были (замечание 01.01.2027: срабатывала не с первого раза).
 local function hopOff(name)
 	local Hop = C.mod("Hop")
 	local function bail()
@@ -2347,38 +2367,12 @@ local function hopOff(name)
 		return if o and o.Visible then o else nil
 	end
 	bend(function(s) s.ghost, s.d = 1e9, math.max(s.d, s.from + 200) end)
-	-- Дорога у каждого заезда своя: пока впереди великан, горка или ворота, игра прячет кнопку (RunView.canBail). Игрок дожидается её и жмёт снова.
-	local function ask()
-		for _ = 1, 4 do
-			local b = till(bail, 14)
-			if b and press(b) and till(function() return bail() and find(L.t("jump_sure"), C.gui.Ride) end, 0.5) then
-				return true
-			end
-			local s, giant = C.sim, server.require(RS.Shared.Track).giantsOf(C.sim.seed)[1]
-			note(`{name}: кнопка спряталась, сани на {math.floor(s.d)}, скорость {math.floor(s.v)}, первый великан на {giant and giant.d}`)
-		end
-		return false
-	end
-	check(name .. ": спрыгнуть, спросили", ask(), screenNow())
-	local b = bail()
-	local asked = b and C.last[b]
+	-- Дорога у каждого заезда своя: пока впереди великан, горка или ворота, кнопки нет (RunView.canBail). Игрок дождался бы её.
+	local b = till(bail, 30)
+	check(name .. ": кнопка есть", b, screenNow())
 	local at = os.clock()
-	press(b, true)
-	if asked and os.clock() - asked < 0.3 then
-		check(name .. ": двойной тычок не прыжок", not C.sim.quit and not Hop.on())
-	end
-	task.wait(0.4)
-	if C.sim.quit then -- облако запнулось, второй тычок пришёл позже 0,3 с: это уже честный прыжок, кнопки больше не будет
-		check(name .. ": спрыгнуть", till(function() return Hop.on() and not bail() end, 3), screenNow())
-	else
-		b = bail()
-		if not b or os.clock() - C.last[b] > 2 then
-			ask()
-			task.wait(0.4)
-		end
-		tap(name .. ": спрыгнуть", bail(), function() return C.sim.quit and Hop.on() and not bail() end, 3)
-		at = os.clock()
-	end
+	tap(name .. ": спрыгнуть с первого раза", b, function() return C.sim.quit and Hop.on() and not bail() end, 9)
+	at = os.clock()
 	check(name .. ": сцена, потом конец", till(function() return not Hop.busy() end, 6) and os.clock() - at > 2, os.clock() - at)
 end
 local function turns(name, code, side)
