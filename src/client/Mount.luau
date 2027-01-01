@@ -152,7 +152,7 @@ local function beast(m: Marks.Mark): Kit.Body
 			(look.footfall :: any)(body, name, at, power, TOOLS)
 		end
 		if look.print ~= 0 then
-			Land.foot(CF(at) * A(0, yaw, 0) * CF(0, 0, -0.5), "mount", look.height * (look.print or 1))
+			Land.foot(CF(at) * A(0, yaw, 0) * CF(0, 0, -0.5), look.track or "paw", look.height * (look.print or 1))
 		end
 		if fast > 0.45 and (string.sub(name, 4, 4) == "B" or power > 0.65) then
 			puff(at + V3(0, 0.2, 0), 0.25 + 0.5 * fast * power)
