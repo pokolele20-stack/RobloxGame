@@ -248,8 +248,11 @@ local function tame(was: CFrame, now: CFrame, most: number): CFrame
 	return if abs(turn) > most then was:Lerp(now, most / abs(turn)) else now
 end
 local function curl(b: any, a: Arm, full: CFrame, bone2: CFrame, goal: CFrame, fast: number): CFrame -- завиток догоняет, поэтому на махе отстаёт, как плеть
-	local tip = a.tip or goal
-	tip = tip:Lerp(goal, 1 - exp(-(b.tdt or 0) * fast))
+	local was: CFrame = a.tip or goal
+	local tip = was:Lerp(goal, 1 - exp(-(b.tdt or 0) * fast)):Orthonormalize() -- без выравнивания ошибка копится кадр за кадром
+	if tip.LookVector.X ~= tip.LookVector.X then -- полный разворот: оси нет, остаётся прежним
+		tip = if was.LookVector.X == was.LookVector.X then was else full.Rotation * bone2
+	end
 	a.tip = tip
 	return bone2:Inverse() * (full.Rotation:Inverse() * tip)
 end

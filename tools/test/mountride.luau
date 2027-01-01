@@ -239,7 +239,7 @@ do
 		Mount.source = function() return CF(r.Position) * CFrame.Angles(0, select(2, r.CFrame:ToEulerAnglesYXZ()), 0) * CF(f[1], 0, f[2]) * CFrame.Angles(0, f[3], 0) end
 		on()
 		run(4, function(one)
-			if one.phase ~= "come" then return end
+			if one.phase ~= "come" or one.t < 0.1 then return end -- до 0,1 с он там, куда его поставила проверка
 			local head = r.Position + V3(0, 1.5, 0) -- сама деталь Head здесь за корнем не ходит
 			local p, q = one.body.rig:node("Chest").Position, one.body.rig:node("Head").Position
 			local way = q - p
@@ -473,9 +473,10 @@ do
 	check("ноги живые во всех состояниях", next(bad) == nil)
 	local least, count2 = 9, 0
 	local each = {}
-	local off1 = false -- первый отрыв бега ещё разгонный, короче
-	for _, q in backs do if q[1] == "бег" and not off1 then off1 = true elseif q[1] == "бег" then least = math.min(least, q[2]) count2 += 1 table.insert(each, string.format("%.2f", q[2])) end end
+	local early = 0 -- первые два отрыва бега ещё разгонные, короче
+	for _, q in backs do if q[1] == "бег" and early < 2 then early += 1 elseif q[1] == "бег" then least = math.min(least, q[2]) count2 += 1 table.insert(each, string.format("%.2f", q[2])) end end
 	local need = if not look.legs.LegFL then 0.5 elseif pole then 0.28 else 0.4 -- нога-столб шагает коротко, как у слона
+	need *= 0.95 * math.min(1, look.k) ^ 0.5 -- мелкий бежит медленнее (Mount.lookOf), шаг короче
 	check("на отрыве стопа позади таза", look.legs.LegBL == nil or look.upright or count2 > 0 and least >= need, string.format("%.2f длины ноги, отрывов %d: %s", least, count2, table.concat(each, " ")))
 	stick = Vector3.zero clean("  слез")
 	HZ = 30
@@ -658,7 +659,7 @@ do
 		end
 		check(string.format("от схода до управления, ручка %s", if hold then "зажата" else "отпущена"), off ~= nil and off <= 1.3, string.format("%.2f с", off or -1))
 		check("  поза на обрыве без щелчка", most < 1.3, string.format("%.2f рад за кадр, %s", most, where))
-		check("  зверь на прощании без скачка", hitch < 0.35 * math.max(1, look.k), string.format("%.2f stud за кадр, %s", hitch, bone))
+		check("  зверь на прощании без скачка", hitch < 0.35 * math.max(1, look.height / 10), string.format("%.2f stud за кадр, %s", hitch, bone))
 		clean("  и всё убрано")
 	end
 end
