@@ -721,10 +721,10 @@ end
 -- Щупальце подставляет завиток сбоку; седок перескакивает на него, съезжает дугой вниз, у снега завиток пружинит, и седок спрыгивает.
 local function away(seat: Vector3, t: number, k: number): Vector3 -- куда завиток уходит из-под седока
 	local w = ease((t - 0.84) / 0.36)
-	return seat + V3(4.5 * ease((t - 0.94) / 0.4), 0.35 * hill(t, DROP, 0.8, 0.82, 0.9) + 1.6 * w * w * k, -4.6 * w * (1 + k) / 2)
+	return seat + V3(4.5 * ease((t - 0.94) / 0.5), 0.35 * hill(t, DROP, 0.8, 0.82, 0.9) + 1.6 * w * w * k, -4.6 * w * (1 + k) / 2)
 end
 local function loose(t: number): number
-	return 1 - ease((t - 0.94) / 0.9)
+	return 1 - ease((t - 1.02) / 1)
 end
 function Kraken.slide(one: any, t: number): (Stance.Spec, any)
 	local b, k = one.body, one.doll.k
@@ -810,7 +810,7 @@ function Kraken.depart(q: any, dt: number, tools: any): (CFrame, string?, number
 	local side = if b.own.side then b.own.side else -1
 	b.own.off, b.own.floor = t, q.at.Y
 	local tail = (b.own :: any).tail
-	if tail and tail.t + t < 1.84 then
+	if tail and tail.t + t < 2.02 then
 		pan(b, side, away(tail.seat, tail.t + t, tail.k), tail.turn, loose(tail.t + t))
 	else
 		hold(b, side, nil, 0, nil)

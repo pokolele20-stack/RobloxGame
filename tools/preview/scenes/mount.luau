@@ -98,6 +98,7 @@ local VIEW = { wide = { V3(-20, 9, -20), V3(0, 7, -2), 42 }, long = { V3(-30, 8,
 local see, eye, turn, last = nil, nil, nil, nil
 local big = if sea then sea[2] elseif string.find(arg, "_mammoth") then 1.6 elseif string.find(arg, "_hare") then 1.6 elseif string.find(arg, "_hoop") then 1.5 else 1
 local rise = if sea then sea[3] else 0 -- высоким камера целит выше
+if sea and what == "jump" then big *= 1.35 rise += 3 end -- прыжок целиком в кадре
 local view0 = nil -- камера игрока до правок Mount.eye
 local function lens(dt)
 	local one = Mount.all[me]
