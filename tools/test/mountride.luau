@@ -359,6 +359,69 @@ if look.brush then
 	check("кисть хвоста не закрывает седока", worst2 < 0.03 and seen > 300, string.format("кадров %d; %s", seen, table.concat(said, ", ")))
 	me.attrs.Mount = nil stick = Vector3.zero clean("  слез")
 end
+-- Живые ноги: каждый сустав каждого кадра при 60 к/с во всех состояниях. Пятка не выше таза, нога толкает позади таза и достаёт до своей стопы, сустав за кадр не больше 25 градусов, бедро не лезет в тело.
+do
+	HZ = 60 born()
+	local mark, bad, seen = "", {}, {}
+	local old, modes, backs = {}, {}, {}
+	local function note(what, v, limit, over)
+		local key = mark .. ": " .. what
+		if seen[key] == nil or (if over then v > seen[key] else v < seen[key]) then seen[key] = v end
+		if (if over then v > limit else v < limit) then bad[key] = (bad[key] or 0) + 1 end
+	end
+	local function legs(one)
+		local b = one.body
+		if one.phase == "come" and not b.base then return end
+		local nodes = b.rig.nodes
+		for _, l in b.legs do
+			local n1, n2, n3 = nodes[l.b[1]], nodes[l.b[2]], l.b[3] and nodes[l.b[3]]
+			local hip, knee = n1.world.Position, n2.world.Position
+			local foot = (n2.world * l.v2)
+			if one.at.UpVector.Y > 0.9 and not l.front then note("пятка ниже таза, доля ноги", (hip.Y - foot.Y) / l.full, 0.02, false) end
+			if l.mode == "on" then note("не дотянулась, studs", (foot - l.ankle).Magnitude, 0.12 * b.s, true) end
+			local was = old[l.name]
+			for k, n in { n1, n2, n3 or nil } do
+				local r = n.rot.Rotation
+				if was and was[k] then
+					local _, a = (was[k]:Inverse() * r):ToAxisAngle()
+					note("сустав за кадр, градусы", math.deg(math.abs(a)), 25, true)
+					if math.deg(math.abs(a)) > (seen["#" .. mark] or 25) then seen["#" .. mark] = math.deg(math.abs(a)) seen["@" .. mark] = string.format("%s%d %s u%.2f q%.2f ph%.2f t%.2f", l.name, k, l.mode, l.u, l.q, b.phase, one.t) end
+				end
+				was = was or {} was[k] = r
+			end
+			old[l.name] = was
+			-- бедро в осях корпуса: колено не выше 20 градусов над горизонталью, если в покое было ниже
+			local up = (one.at * b.body).Rotation:Inverse() * (knee - hip)
+			local calm = l.v1
+			local high, free = math.deg(math.asin(math.clamp(up.Y / up.Magnitude, -1, 1))), math.deg(math.asin(math.clamp(calm.Y / calm.Magnitude, -1, 1)))
+			note("бедро над горизонталью, градусы", high, math.max(20, free + 20), true)
+			if modes[l.name] == "on" and l.mode ~= "on" and not l.front and (mark == "бег" or mark == "прыжок с бега") then
+				table.insert(backs, { mark, (CFrame.lookAlong(Vector3.zero, one.at.LookVector):Inverse() * (l.p + CFrame.Angles(0, l.yaw, 0) * V3(0, 0, -l.tip) - hip)).Z / (l.full + l.tip) })
+			end
+			modes[l.name] = l.mode
+		end
+	end
+	local function part(name, sec) mark = name run(sec, legs) end
+	on() part("посадка", look.board.long + 3.4)
+	part("стоит", 3) stick = V3(0, 0, -0.18) part("шаг", 3) stick = V3(0, 0, -0.45) part("рысь", 3) stick = V3(0, 0, -1) part("бег", 3)
+	stick = V3(1, 0, 0) part("поворот", 0.7) stick = V3(0, 0, 1) part("поворот", 0.7) stick = Vector3.zero part("встал", 1)
+	vy = 50 * (look.spring or 1) part("прыжок", 1.6)
+	stick = V3(0, 0, -1) run(1.5) vy = 50 * (look.spring or 1) part("прыжок с бега", 1.6) stick = Vector3.zero run(1)
+	local one = Mount.all[me]
+	if one then one.tired = 20 end
+	mark = "трюк" for _ = 1, 9 * HZ do step(legs) if one and one.trick then break end end
+	part("трюк", 6)
+	me.attrs.Mount = nil part("сход", 1.3)
+	for k, v in seen do if string.sub(k, 1, 1) ~= "#" and string.sub(k, 1, 1) ~= "@" and bad[k] then table.insert(log, string.format("     %s %.2f, кадров %d", k, v, bad[k])) end end
+	for k, v in seen do if string.sub(k, 1, 1) == "@" then table.insert(log, "     " .. k .. " " .. v) end end
+	check("ноги живые во всех состояниях", next(bad) == nil)
+	local least, count2 = 9, 0
+	for _, q in backs do if q[1] == "бег" then least = math.min(least, q[2]) count2 += 1 end end
+	local need = if look.legs.LegFL then 0.2 else 0.5
+	check("на отрыве стопа позади таза", look.legs.LegBL == nil or look.upright or count2 > 0 and least >= need, string.format("%.2f длины ноги, отрывов %d", least, count2))
+	stick = Vector3.zero clean("  слез")
+	HZ = 30
+end
 -- 8. На крыльях: высота и спуск ограничены, выше дома не взлететь, через низкое можно.
 if look.glide then
 	for _, hz in { 10, 30, 60 } do

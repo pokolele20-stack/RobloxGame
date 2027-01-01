@@ -459,7 +459,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 				l.off0 = b.duty
 			end
 			if l.mode == "step" then
-				local v = if u > l.off0 and (u > b.duty or l.u < 0.5) then (u - l.off0) / (1 - l.off0) else 1
+				local v = if u >= l.off0 and (u > b.duty or l.u < 0.5) then (u - l.off0) / (1 - l.off0) else 1
 				local left = max(0, 1 - v) * (1 - l.off0) / rate
 				l.to, l.toYaw = spot(l, left + 0.5 * b.duty / rate)
 				if look.strut and l.hip then -- касание не дальше, чем достаёт нога: иначе лапа стоит, отрывается и снова тянется, дрожа в воздухе
@@ -473,7 +473,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 				l.left = b.vel * left
 				local was = l.u
 				local slow = look.upright and l.dur < 1 -- шаг начат стоя: на двух ногах лапа доносится, а не перескакивает за два кадра
-				l.u = clamp(max(v, was), 0, if slow then was + dt / 0.22 elseif l.high0 > 0 or v >= 1 then was + dt / 0.05 else 1) -- сел с прыжка: лапа доходит, а не перескакивает
+				l.u = clamp(max(v, was), 0, if slow then was + dt / 0.22 elseif l.high0 > 0 or v >= 1 then was + dt / 0.09 else 1) -- сел с прыжка: лапа доходит, а не перескакивает
 				l.curl = pick.curl[if l.front then "F" else "B"]
 			end
 		else
@@ -554,7 +554,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 				l.roll = l.roll0 * (1 - ease(l.u / 0.35)) + l.curl * (if look.upright and look.strut then Kit.hill(l.u, 0, 0.2, 0.28, 0.66) else Kit.hill(l.u, 0, 0.35, 0.45, 0.95)) -- на двух ногах стопа длинная: пятка поднята, пока нога сзади, а под телом проходит ровно
 			end
 			if l.u >= 1 then
-				l.p, l.yaw, l.mode, l.roll, l.wait, l.soil = l.to, l.toYaw, "on", 0, 0, l.to.Y
+				l.p, l.yaw, l.mode, l.roll, l.wait, l.soil, l.q = l.to, l.toYaw, "on", 0, 0, l.to.Y, 0
 				local power = if going and pick then pick.hit else 0.25
 				Kit.hit(b, power * 2.2 * s)
 				if b.onFoot then
@@ -677,7 +677,22 @@ function Kit.place(b: Body, base: CFrame)
 		else
 			r1, r2 = reach(l, goal)
 		end
+		-- Сустав не быстрее мышцы: рывок, которого не было в шаге, растягивается на несколько кадров.
+		local most = 21 * b.dt
+		local function calm(was: CFrame?, now: CFrame): CFrame
+			if not was or most <= 0 then
+				return if was then was.Rotation else now
+			end
+			local _, turn = (was.Rotation:Inverse() * now):ToAxisAngle()
+			return if abs(turn) > most then was.Rotation:Lerp(now, most / abs(turn)) else now
+		end
+		if l.was then
+			r1, r2 = calm(nodes[l.b[1]].rot, r1), calm(nodes[l.b[2]].rot, r2)
+		end
 		local r3 = (up.Rotation * r1 * r2):Inverse() * rot
+		if l.was and l.b[3] then
+			r3 = calm(nodes[l.b[3]].rot, r3)
+		end
 		nodes[l.b[1]].rot, nodes[l.b[2]].rot = CF(0, 0, glide) * r1, r2
 		if l.b[3] then
 			nodes[l.b[3]].rot = r3
