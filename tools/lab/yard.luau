@@ -599,7 +599,7 @@ return function(lib: any)
 				end
 			end
 			if film and os_bones then
-				for _, pet in pets do if pet.s == arg[6] then local row = {} for _, n in string.split(os_bones, ",") do local r = pet.at:ToObjectSpace(pet.rig:node(n)) local x, y, z = r.Rotation:ToEulerAnglesYXZ() table.insert(row, string.format("%s %.0f %.0f %.0f", n, math.deg(x), math.deg(y), math.deg(z))) end print(string.format("%.2f y%.2f ", c - START, pet.at.Position.Y) .. table.concat(row, " | ")) end end -- lab_bones
+				for _, pet in pets do if pet.s == arg[6] then local row = {} for _, n in string.split(os_bones, ",") do local r = pet.at:ToObjectSpace(pet.rig:node(n)) local x, y, z = r.Rotation:ToEulerAnglesYXZ() table.insert(row, string.format("%s %.0f %.0f %.0f", n, math.deg(x), math.deg(y), math.deg(z))) end local _, _, _, _, _, leg = Walk.place(pet.track, pet.c) print(string.format("%.2f %s %.1f %.1f ", c - START, if leg then leg.how else state(pet, pet.c), pet.at.Position.X, pet.at.Position.Z) .. table.concat(row, " | ")) end end -- lab_bones
 				taken += 1
 				if taken >= shots then return end
 				continue
