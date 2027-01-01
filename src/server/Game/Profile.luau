@@ -329,26 +329,31 @@ function P.starter(player: Player, data: Data)
 	end
 end
 
--- Кто живёт во дворе: сильнейшие из тех, кто не в упряжке и не в небе, по одному на каждую роль (Shared/Yard).
-function P.home(data: Data): string
-	local best: { [string]: any } = {}
+-- Кто живёт во дворе (Shared/Yard.home): сперва упряжка, потом сильнейшие из остальных, одинаковых не больше двух, пока есть другие.
+-- Вторым: чьё это имя во дворе.
+function P.home(data: Data): (string, { [string]: string })
+	local all: { { uid: string, pet: any, power: number } } = {}
 	local top, low = P.edge(data)
 	for uid, pet in data.Pets do
-		local role = Yard.ROLE[pet.s]
-		if role and not table.find(data.Team, uid) and not Trek.flying(data.Trek, uid) then
-			local power = Balance.pull(pet :: any, top, low)
-			if not best[role] or power > best[role].power or power == best[role].power and uid < best[role].uid then
-				best[role] = { power = power, uid = uid, pet = pet }
+		if Yard.ROLE[pet.s] and not Trek.flying(data.Trek, uid) then
+			table.insert(all, { uid = uid, pet = pet, power = Balance.pull(pet :: any, top, low) + (if table.find(data.Team, uid) then 1e30 else 0) })
+		end
+	end
+	table.sort(all, function(a: any, b: any)
+		return if a.power == b.power then a.uid < b.uid else a.power > b.power
+	end)
+	local out: { string }, names: { [string]: string }, same: { [string]: number }, taken: { [string]: boolean } = {}, {}, {}, {}
+	for pass = 1, 2 do
+		for _, one in all do
+			local pet = one.pet
+			if #out < Yard.ROSTER and not taken[one.uid] and (pass == 2 or (same[pet.s] or 0) < Yard.SAME) then
+				local name = Yard.name(one.uid)
+				taken[one.uid], names[name], same[pet.s] = true, one.uid, (same[pet.s] or 0) + 1
+				table.insert(out, `{pet.s}:{pet.m}:{PetData.level(pet.x)}:{pet.g or ""}:{name}`)
 			end
 		end
 	end
-	local out = {}
-	for _, one in best do
-		local pet = one.pet
-		table.insert(out, `{pet.s}:{pet.m}:{PetData.level(pet.x)}` .. (if pet.g then ":" .. pet.g else ""))
-	end
-	table.sort(out)
-	return table.concat(out, ",")
+	return table.concat(out, ","), names
 end
 
 -- Показ: атрибуты видят все игроки, полное состояние только владелец -----------
@@ -367,7 +372,7 @@ function P.publish(player: Player, data: Data)
 	for _, pet in P.team(player, data) do
 		table.insert(team, `{pet.s}:{pet.m}:{PetData.level(pet.x)}` .. (if pet.g then ":" .. pet.g else ""))
 	end
-	player:SetAttribute("Home", P.home(data))
+	player:SetAttribute("Home", (P.home(data)))
 	local nests = {}
 	for _, nest in data.Nests do
 		table.insert(nests, `{nest.egg}@{nest.at}`)

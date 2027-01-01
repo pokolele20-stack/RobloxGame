@@ -284,7 +284,7 @@ end
 type Stand = { folder: Folder, box: Crate, base: CFrame, deck: CFrame, t: number, near: number, jump: number, burst: number?, sled: { { part: BasePart, rest: CFrame, size: Vector3 } }, laid: boolean, planks: { any }?, solid: BasePart }
 local stands: { [Player]: Stand } = {}
 -- Где стоят санки, в осях двора.
-Cargo.SPOT = ((Land :: any).CRATE :: CFrame?) or CF(-12, 0, 66) * A(0, 0.5, 0)
+Cargo.SPOT = CF(Land.CRATE) * A(0, if Land.CRATE.X > 0 then -0.5 else 0.5, 0) -- круг под них закрыт для зверей и стройки (Shared/Yard)
 function Cargo.spot(plot: number): CFrame
 	return Plots.yard(plot) * Cargo.SPOT
 end

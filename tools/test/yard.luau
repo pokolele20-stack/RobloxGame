@@ -66,7 +66,10 @@ do -- отметка и часы
 	for t = 2000, 2004, 1 / 60 do local k = Rules.clock(m, t).t back = back or last and (k < last - 1e-9 or k - last > 1 / 60 + 1e-3) last = k end
 	check("и пускаются плавно", not back and last > 107, last)
 end
-check("в доме по одному на роль", #Rules.home("storm_wolf:normal:3,storm_wolf:gold:9,frost_jerboa:ice:1:rare,sun_lion:normal:2") == 2)
+do
+	local all = Rules.home("storm_wolf:normal:3::pa,storm_wolf:gold:9::pb,frost_jerboa:ice:1:rare:pc,sun_lion:normal:2::pd")
+	check("во дворе живёт весь набор, у каждого своё имя", #all == 4 and all[1].role == "pa" and all[2].role == "pb" and all[3].g == "rare" and all[4].s == "sun_lion")
+end
 -- Рука
 local a, b = person(1, 1), person(2, 4)
 local two = when("chief", 1003, true) + 0.05
@@ -105,7 +108,8 @@ check("ушёл сразу: остальным сказали, встреча н
 c = now() check("зверь ещё встаёт", c.held and c.flag == "")
 pass(Rules.RISE + 0.1) pass(Rules.BACK + 0.8) c = now() check("и двор живёт дальше", not c.held and math.abs(c.t - two) < 1, c.t - two) set(two)
 pet(b, 1, "chief", 2, x, z, 1, two) check("после ухода рука свободна", #sent == 4 and sent[4].n == 2)
-pass(4) gone(b) check("посмотрел больше половины: знакомы", people[b].data.Met.storm_wolf == true)
+pass(4) gone(b) check("короткая сцена встречи не засчитывает", not people[b].data.Met.storm_wolf)
+pass(30) set(two) pet(b, 1, "chief", 1, x, z, 1, two) pass(8) gone(b) check("посмотрел больше половины: знакомы", people[b].data.Met.storm_wolf == true)
 pass(30) c = now() check("старая остановка новую не держит", not c.held)
 -- Угощение (8) и мяч (9)
 do
@@ -144,7 +148,7 @@ do
 	Paths.now = function() return T end
 	me:SetAttribute("Decor", Decor.pack(Decor.START[2])) me:SetAttribute("Home", "sun_lion:normal:9,moss_shoebill:normal:10,frost_jerboa:normal:10") me:SetAttribute("Team", "storm_wolf:gold:40,snow_markhor:normal:20")
 	Paths.join(me)
-	local worst, busy, frames, seen, guest = 0, 0, 0, nil, false
+	local worst, busy, frames, seen = 0, 0, 0, nil
 	local function run(secs, f)
 		for _ = 1, secs * 60 do
 			T += 1 / 60 frames += 1
@@ -157,7 +161,7 @@ do
 	local function read() return Walk.read(me.Walk.Value) end
 	run(3) local list = read()
 	check("план готов за 3 с, трое дома", #list == 3 and list[1].legs[1] ~= nil, #list .. ", знаков " .. #me.Walk.Value)
-	run(100, function() for _, k in keep(me) do guest = guest or k.role == "visit" end end)
+	run(100)
 	-- Решено наперёд: конец последнего пути или дела, что позже. Долго лежит у костра: пути нет, а дело есть.
 	local far, whose for _ = 1, 3 do -- только что позвали гостя: план ещё удлиняется
 	far, whose = math.huge, "" for _, k in read() do
@@ -166,7 +170,7 @@ do
 		if till < far then far, whose = till, `{k.s} {k.role} путь {l and l.b - T} дело {a and a.act} {a and a.b - T}` end
 	end
 	if far > 15 then break end run(1) end
-	check("гость выходил", guest) check("план всегда впереди", far > 15, whose)
+	check("план всегда впереди", far > 15, whose)
 	print(string.format("спокойный двор: %.1f мс на 50 с, худший кадр %.1f мс", busy / 103 * 50 * 1000, worst * 1000)) worst = 0
 	-- Новая вещь: план пришёл сразу, к вещи подошли, и никто не прыгнул с места на место
 	local L = Decor.unpack(me:GetAttribute("Decor")) local before = read()

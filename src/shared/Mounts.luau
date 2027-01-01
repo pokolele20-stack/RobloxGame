@@ -4,18 +4,18 @@ local Mounts = {}
 Mounts.KIND = { storm_wolf = "StormWolf", frost_mammoth = "FrostMammoth", frost_jerboa = "FrostJerboa", prism_ceratops = "PrismCeratops", inferno_dragon = "InfernoDragon", hoop_cobra = "HoopCobra" } :: { [string]: string } -- вид и его файл в src/client/mounts
 Mounts.DOWN = 1.4 -- дольше этого не слезает никто: сервер ждёт, прежде чем пустить на место лагеря
 Mounts.REACH = 18 -- с такого расстояния садятся на зверя, который гуляет сам
--- Экран: чьего зверя сейчас нет ни во дворе, ни на дорожке, потому что он под седлом. mill: он из упряжки, во дворе искать не надо.
-Mounts.away = {} :: { [Player]: { key: string, s: string, m: string, g: string?, mill: boolean? } }
-export type Mark = { s: string, m: string, level: number, g: string?, key: string, at: number } -- key: как питомец записан в "Team" и "Home", at: с какой секунды сервера
+-- Экран: чьего зверя сейчас нет во дворе, потому что он под седлом. role: его имя во дворе (Yard.name).
+Mounts.away = {} :: { [Player]: { role: string } }
+export type Mark = { s: string, m: string, level: number, g: string?, key: string, at: number, role: string } -- key: как питомец записан в "Team" и "Home", at: с какой секунды сервера
 
 function Mounts.key(s: string, m: string, level: number, g: string?): string
 	return `{s}:{m}:{level}` .. (if g then ":" .. g else "")
 end
-function Mounts.write(key: string, at: number): string
-	return string.format("%s@%.2f", key, at)
+function Mounts.write(key: string, at: number, role: string?): string -- role: имя во дворе, по нему его там и прячут
+	return string.format("%s@%.2f@%s", key, at, role or "")
 end
 function Mounts.read(text: string?): Mark?
-	local key, at = string.match(text or "", "^(.+)@([%d%.]+)$")
+	local key, at, role = string.match(text or "", "^([^@]+)@([%d%.]+)@?(%w*)$")
 	if not key then
 		return nil
 	end
@@ -23,6 +23,6 @@ function Mounts.read(text: string?): Mark?
 	if not s or not Mounts.KIND[s] then
 		return nil
 	end
-	return { s = s :: string, m = m :: string, level = tonumber(level) or 1, g = if g ~= "" then g else nil, key = key :: string, at = tonumber(at) or 0 }
+	return { s = s :: string, m = m :: string, level = tonumber(level) or 1, g = if g ~= "" then g else nil, key = key :: string, at = tonumber(at) or 0, role = role or "" }
 end
 return Mounts

@@ -47,6 +47,17 @@ MOVE.yard_lie = { run = function(p: Pose, u: number, k: number, dir: number, leg
 	p.curl += 0.5 * chin * dir
 	p.tail -= 0.25 * down
 end }
+-- Сел: таз вниз на скакательные, плечи на месте, спина под углом, хвост лёг.
+MOVE.yard_sit = { run = function(p: Pose, u: number, k: number, _: number, leg: number)
+	local on = hill(u, 0, 0.03, 0.965, 1) * k
+	p.hinge += on
+	p.pitch += 0.3 * on
+	p.lift -= 0.05 * leg * on
+	p.neck -= 0.1 * on
+	p.head -= 0.14 * on
+	p.tail -= 0.3 * on
+	p.ears += 0.2 * on
+end }
 MOVE.yard_doze = { run = function(p: Pose, u: number, k: number, dir: number)
 	local on = hill(u, 0, 0.08, 0.93, 1) * k
 	local breath = sin(u * 26)
@@ -1284,14 +1295,14 @@ export type Pet = {
 	hold: { t: number, path: (number) -> Acting.Place, moves: { any }, out: number?, keep: boolean, long: number, mood: string }?,
 	gaze: Vector3?, owed: number, from: { [string]: CFrame }?, low: CFrame?, melt: number, soft: number, limb: { any }, bent: { CFrame }, lite: boolean?, warm: boolean?, -- warm: сцену проживает молча до первого показа, lite: вдали, рывка лапы не видно. from: прежняя поза, из неё перетекает за soft секунд
 }
-export type Yard = { base: CFrame, plot: number, player: any, pets: { Pet }, by: { [string]: Pet }, cue: (string, Pet, number) -> (), foot: ((CFrame, string, number) -> ())?, L: string?, list: { Decor.Thing }, F: Walk.Field?, tracks: { Walk.Track } }
+export type Yard = { base: CFrame, plot: number, player: any, pets: { Pet }, by: { [string]: Pet }, cue: (string, Pet, number) -> (), foot: ((CFrame, string, number) -> ())?, L: string?, list: { Decor.Thing }, F: Walk.Field?, crate: Vector3?, tracks: { Walk.Track } }
 
 -- Вещи двора: расстановка и где они твёрдые. Считается, когда понадобилось.
 function Life.field(yard: Yard): Walk.Field
-	local L = yard.player:GetAttribute("Decor") :: string?
-	if not yard.F or yard.L ~= L then
-		yard.L, yard.list = L, Decor.unpack(L)
-		yard.F = Walk.field(Walk.boxes(yard.list))
+	local L, crate = yard.player:GetAttribute("Decor") :: string?, Rules.crate(yard.player:GetAttribute("Crate"))
+	if not yard.F or yard.L ~= L or yard.crate ~= crate then
+		yard.L, yard.list, yard.crate = L, Decor.unpack(L), crate
+		yard.F = Walk.land(yard.list, crate)
 	end
 	return yard.F :: Walk.Field
 end
@@ -1305,7 +1316,7 @@ function Life.new(yard: Yard, track: Walk.Track): Pet
 	local pet = Life.wrap(yard, rig, track)
 	-- Двор тесный, бегут не во всю силу: волк перебирает чаще, мелкий дольше висит в прыжке.
 	local body: any = rig.anim.b or Beast.ready(rig)
-	local bound = BOUND[track.role]
+	local bound = BOUND[pet.kind]
 	if body.gait and bound then
 		body.gait = table.clone(body.gait)
 		for key, v in bound do
@@ -1634,6 +1645,20 @@ local function plain(pet: Pet, info: Play.Info): Play.Scene
 			table.insert(moves, { name = m[1], at = m[2] + 0.2 * (seed % 4), time = m[3], k = 0.8 * (m[4] or 1), dir = m[5] or dir })
 		end
 		return { moves = moves, look = { { 0, "thing", 0.9 } } }
+	elseif act == "bowl" then
+		return { moves = { { name = "yard_sniff", at = 0.1, time = 1.1, k = 0.8, dir = dir }, { name = "yard_eat", at = 1.1, time = long - 2.6, k = 1, dir = dir }, { name = "yard_wag", at = long - 2, time = 1.6, k = 0.7, dir = dir } }, look = { { 0, "thing", 0.9 }, { long - 1.4, "owner", 0.9 } } }
+	elseif act == "wait" then -- прибежал на зов: сидит, глядит на хозяина, раз в несколько секунд зовёт по-своему
+		local moves = { { name = "yard_sit", at = 0.25, time = long - 0.5, k = 1, dir = dir } }
+		local at = 1.6
+		while at < long - 3 do
+			for _, m in pet.part.hello do
+				if at + m[2] + m[3] < long - 1 and m[1] ~= "yard_listen" and m[1] ~= "crouch" then
+					table.insert(moves, { name = m[1], at = at + m[2], time = m[3], k = 0.7 * (m[4] or 1), dir = m[5] or dir })
+				end
+			end
+			at += 6.5
+		end
+		return { moves = moves, look = { { 0, "owner", 0.95 } } }
 	elseif long < 3.4 or not info.thing and act == "look" then -- просто осматривается; остальные дела и без вещи играет: лёг, чистится
 		local n = math.floor(info.from / 2) % 4 -- по часам: два осмотра подряд разные и у всех одинаковые
 		if n == 2 then -- в тесном углу нагнётся и заденет забор или вещь

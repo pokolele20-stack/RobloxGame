@@ -54,7 +54,7 @@ local function valid(q: any): boolean
 end
 
 -- Меняет двор или говорит, почему нельзя.
-local function apply(data: P.Data, q: Query): string?
+local function apply(data: P.Data, q: Query, crate: Vector3?): string? -- crate: здесь сани с ящиком
 	local yard = data.Yard
 	local own, list = yard.Own, Rules.unpack(yard.L)
 	local id = q.id
@@ -68,7 +68,7 @@ local function apply(data: P.Data, q: Query): string?
 			return "Full"
 		elseif Rules.count(list, id) >= Rules.many(id) then
 			return "Many"
-		elseif not Rules.free(list, spot) then
+		elseif not Rules.free(list, spot, nil, crate) then
 			return "NoPlace"
 		end
 		table.insert(list, spot)
@@ -86,7 +86,7 @@ local function apply(data: P.Data, q: Query): string?
 		end
 		yard.Box -= it.cost
 		own[id] = (own[id] or 0) + 1
-		local at = if spot and #list < Rules.MAX then Rules.near(list, spot) else nil
+		local at = if spot and #list < Rules.MAX then Rules.near(list, spot, nil, crate) else nil
 		if at then
 			table.insert(list, at)
 		end
@@ -97,6 +97,11 @@ local function apply(data: P.Data, q: Query): string?
 		end
 	elseif q.op == "load" then
 		list = Rules.owned(Rules.unpack(q.L), own)
+		for i = #list, 1, -1 do
+			if Rules.blocks(list[i], crate) then
+				table.remove(list, i)
+			end
+		end
 	else
 		local was = list[q.i or 0]
 		if not was then
@@ -107,7 +112,7 @@ local function apply(data: P.Data, q: Query): string?
 			return "NoPlace"
 		else
 			spot.id = was.id
-			if not Rules.free(list, spot, q.i) then
+			if not Rules.free(list, spot, q.i, crate) then
 				return "NoPlace"
 			end
 			list[q.i :: number] = spot
@@ -140,7 +145,7 @@ function Decor.Init()
 			elseif q.rev ~= (revs[player] or 0) then
 				return Net.ok(state())
 			end
-			local why = apply(data, q)
+			local why = apply(data, q, Land.crate(player:GetAttribute("Crate")))
 			if why then
 				return Net.fail(why, state())
 			end

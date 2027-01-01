@@ -12,8 +12,6 @@ local Env = require(script.Parent.Env)
 local Hud = require(script.Parent.Hud) :: any
 local State = require(script.Parent.State)
 local Yard = require(script.Parent.Yard) :: any
-local spotIn = Yard.spot :: ((string) -> (CFrame?, number?))? -- двор пока может их не уметь
-local beckon = Yard.beckon :: ((string) -> boolean)?
 
 local Novice = {}
 local V3 = Vector3.new
@@ -87,20 +85,8 @@ local buddy: string? = nil
 local lonely, called = 0, -99 -- сколько секунд ждём зверя; когда звали в последний раз
 -- Зверь игрока во дворе: где стоит и какой высоты.
 local function spot(uid: string): (Vector3?, number)
-	if spotIn then
-		local at, high = spotIn(uid)
-		return if at then at.Position else nil, high or 4
-	end
-	for _, y in Yard.all do
-		if y.player == Env.player then
-			for _, pet in y.pets do
-				if Yard.uid(pet) == uid then
-					return pet.at.Position, pet.rig.height
-				end
-			end
-		end
-	end
-	return nil, 0
+	local at, high = Yard.spot(uid)
+	return if at then at.Position else nil, high
 end
 local function ridden(data: any, uid: string): boolean
 	local pet = data.pets[uid]
@@ -126,14 +112,18 @@ function Novice.buddy(data: any): string?
 	end
 	return buddy
 end
-local function call(uid: string) -- зверь бросает игру и бежит к хозяину
-	if beckon and os.clock() - called > 26 and not Yard.busy() and not riding() then
-		if beckon(uid) then
-			called = os.clock()
-		else
-			called = os.clock() - 24 -- пока не может: спросим через две секунды
-		end
+local asked = false
+local function call(uid: string, n: number) -- зверь бросает игру, бежит к хозяину, садится и ждёт 25 секунд
+	local at, root = spot(uid), Env.player.Character and Env.player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	-- Погладил: зовёт снова, зверь рядом и садится сразу, теперь под седока.
+	if asked or not at or not root or os.clock() - called < n or Yard.busy() or riding() then
+		return
 	end
+	asked = true
+	task.spawn(function() -- ответа сервера ждёт до четырёх секунд
+		called = if Yard.beckon(uid) then os.clock() else os.clock() - n + 2 -- пока не может: спросим через две секунды
+		asked = false
+	end)
 end
 
 ---------------------------------------------------------------------------
@@ -205,6 +195,11 @@ function Novice.update(id: string?, free: boolean, dt: number)
 	if not data then
 		return
 	end
+	local seat = id == "g_mount" -- тот, кого позвали, ждёт уже не ласки, а седока
+	if seat and not Yard.saddle then
+		called = -99
+	end
+	Yard.saddle = seat
 	if id == "g_pet" or id == "g_mount" then
 		local uid = Novice.buddy(data)
 		if free and uid and not Yard.busy() and not riding() then
@@ -214,7 +209,7 @@ function Novice.update(id: string?, free: boolean, dt: number)
 				lonely += dt
 			end
 			if lonely == 0 or lonely > 1 then
-				call(uid)
+				call(uid, 25.5)
 			end
 		end
 	else
@@ -227,7 +222,7 @@ function Novice.update(id: string?, free: boolean, dt: number)
 		local plot = Env.player:GetAttribute("Plot") :: number?
 		if root and plot and Novice.crated() and not parked and ((root.Position - Cargo.spot(plot).Position) * V3(1, 0, 1)).Magnitude < 17 then
 			parked = true
-			Hud.ride_()
+			Hud.unride()
 		end
 	else
 		parked = false

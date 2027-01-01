@@ -44,7 +44,7 @@ Yard.now = function() return now end
 local Decor, Things = require(Shared.Decor), mod("YardDecor")
 local field = tonumber(string.match(arg, "_d(%d)") or "") or 2
 local seed = tonumber(string.match(arg, "_s(%d+)") or "") or 7
-walkPlan(Yard, function() return now end, seed)
+local plans = walkPlan(Yard, function() return now end, seed)
 local function at(clock) now = 1000 + clock end
 if view == "pet" then at(3) else at((tonumber(one) or 0) - 1.2) end
 local level = tonumber(string.match(arg, "_l(%d)") or "") or 2
@@ -83,6 +83,15 @@ local function lens()
 		v = { _G.Eye + V3(-15, 7, 13), _G.Eye + V3(0, 3.5, 0), 52 }
 	end
 	local beast = Yard.all[me] and Yard.all[me].by[view]
+	if (view == "call" or view == "come") and Yard.all[me] then beast = Yard.all[me].pets[1] end -- call_go_gJ: зов, come_road_gJ: приход с дороги, с настила (deck), от гнёзд (nest)
+	if beast and view == "come" then -- камера ждёт у ограды сбоку
+		local x = (Yard.all[me].tracks[1] or beast.track).x
+		local z = if one == "deck" then 93 else 2
+		cam.CameraType = Enum.CameraType.Scriptable
+		local h = beast.rig.height
+		cam.CFrame, cam.FieldOfView = CFrame.lookAt((base * CFrame.new(x + 7 + 3.2 * h, 2 + 0.8 * h, z + (if one == "deck" then -6 else 4))).Position, (base * CFrame.new(x, 0.5 * h + 1.5, z + (if one == "deck" then -4 else 2))).Position), 60
+		return
+	end
 	if beast then -- chief_10_20, guard_, imp_: камера сбоку, едет за зверем
 		local p, h = base:PointToObjectSpace(beast.at.Position), beast.rig.height
 		_G.Eye = if _G.Eye then _G.Eye:Lerp(p, 0.15) else p
@@ -123,6 +132,30 @@ _G.Mark = function(f)
 	f.p.man = parts
 end
 local STEP = 1 / hz
+if view == "call" then
+	local WalkS, y, pet = require(Shared.Walk), plans[me], Yard.all[me].pets[1]
+	local hand = V3(tonumber(string.match(arg, "_x(%-?%d+)") or "") or 3, 0, tonumber(string.match(arg, "_z(%d+)") or "") or 14)
+	local p = base:PointToObjectSpace(pet.at.Position)
+	real:PivotTo(CFrame.lookAt((base * CFrame.new(hand.X, 3.4, hand.Z)).Position, (base * CFrame.new(p.X, 3.4, p.Z)).Position))
+	local way = hand - V3(p.X, 0, p.Z)
+	local went = WalkS.beckon(y.S, pet.role, hand.X, hand.Z, math.atan2(-way.X, -way.Z) + math.pi, 25, now)
+	y.fresh = true
+	print("побежал", went, pet.s, p)
+	local sat, n = 0, 0
+	while sat < 7 and n < hz * 16 do n += 1 step(STEP) snap() local a = WalkS.doing(pet.track, pet.c) sat += if a and a.act == "wait" then STEP else 0 end
+	print("сидит", sat, n / hz)
+	return tapeOut()
+elseif view == "come" then
+	local WalkS, y = require(Shared.Walk), plans[me]
+	local pet = Yard.all[me].pets[1]
+	local one_ = { role = pet.role, s = pet.s, m = pet.m }
+	y.S.pets = {} y.fresh = true
+	for _ = 1, 20 do step(1 / 30) end
+	local at_ = if one == "deck" then { x = 3, z = 84, wait = 3, n = WalkS.DOOR.deck } elseif one == "nest" then { x = -8, z = 12, wait = 2.6, n = WalkS.DOOR.nest } else { x = 6, z = 12, wait = 3.4, n = WalkS.DOOR.road }
+	print("селится", WalkS.add(y.S, one_, nil, at_, now)) y.fresh = true
+	for _ = 1, hz * 6.5 do step(STEP) snap() end
+	return tapeOut()
+end
 if view == "pet" then
 	-- _c93: на какой десятой секунды дня нажали, зверь может быть на бегу.
 	local sec = tonumber(string.match(arg, "_c(%d+)") or "")

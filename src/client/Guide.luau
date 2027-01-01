@@ -370,9 +370,13 @@ function Guide.show(id: string?, at: Vector3?, dt: number, fix: boolean?): boole
 		if now.id == "g_up" and Hud.window == "upgrades" then
 			button, side = Hud.leadButton, -1
 		elseif free and now.id == "g_pet" then
-			button, side = onPet("PetHim"), -1
+			-- ждёт ласки: большая. Гуляет: большая «Верхом», рядом маленькая «Погладить»
+			button, side = onPet("pet"), 1
+			if not button then
+				button, side = onPet("PetHim"), -1
+			end
 		elseif free and now.id == "g_mount" and Env.player:GetAttribute("Mount") == nil then
-			button, side = onPet("ride"), 1
+			button, side = onPet("PetHim"), -1
 		elseif free and now.sign then
 			button, side = Hud.sign(now.sign), now.side or 1
 		end
