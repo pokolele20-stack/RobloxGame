@@ -2,7 +2,7 @@
 --   yard <двор 1..8> run [секунд]                          : кто в кого вошёл, застрял, скакнул, вышел за забор. Строки через |
 --   yard <двор> two [секунд]                               : два зрителя с разной частотой кадров и третий, что входит посреди сцен
 --   yard <двор> pat [секунд]                               : то же, что run, и хозяин гладит зверей посреди сцен, по строке на каждую ласку; film с pat последним словом снимает его
---   yard <двор> film <с> <шаг> <x> <z> <размах> <угол> [кадров] [высота] : лента
+--   yard <двор> film <с> <шаг> <x> <z> <размах> <угол> [кадров] [высота] : лента; вид вместо x: камера едет за зверем
 return function(lib: any)
 	local W, arg = lib.W, lib.arg
 	local V3, CF = Vector3.new, CFrame.new
@@ -26,6 +26,10 @@ return function(lib: any)
 		{ seed = 92, many = 20, how = 2, gap = 2, live = { "astral_leviathan", "void_tarasque", "toxic_angler" }, visit = { "inferno_dragon", "toxic_hydra" } },
 		{ seed = 93, many = 14, how = 3, gap = 3, live = { "celestial_qilin", "crystal_dimetrodon", "ember_tarsier" }, visit = { "candy_kraken", "night_panther", "nebula_quetzal" } },
 		{ seed = 94, many = 22, live = { "storm_wolf", "walrus_pup", "frost_jerboa" }, visit = { "sun_lion", "spirit_stag" } },
+		{ seed = 95, many = 18, live = { "shatter_bull", "prism_ceratops", "hoop_cobra" }, visit = { "sun_lion", "spirit_stag" } },
+		{ seed = 96, many = 0, live = { "shatter_bull" }, visit = {} },
+		{ seed = 97, many = 0, live = { "prism_ceratops" }, visit = {} },
+		{ seed = 98, many = 0, live = { "hoop_cobra" }, visit = {} },
 	}
 	local WAYS = { storm_wolf = "Wolf", moss_shoebill = "Bird", frost_jerboa = "Jerboa", snow_markhor = "Markhor", frost_narwhal = "Narwhal", frost_mammoth = "Mammoth", leaf_pangolin = "Pangolin", grove_tortoise = "Tortoise", spirit_stag = "Stag", lava_babirusa = "Babirusa", candy_baku = "Baku", sun_lion = "Lion", ember_tarsier = "Tarsier", night_panther = "Panther", dune_ammit = "Ammit", celestial_qilin = "Qilin", yeti_king = "Yeti", sand_moloch = "Moloch", crystal_dimetrodon = "Dimetrodon", void_tarasque = "Tarasque", magma_therizino = "Therizino", dune_secretary = "Secretary", shroom_armadillo = "Armadillo", phoenix = "Phoenix", nebula_quetzal = "Quetzal", inferno_dragon = "Inferno", toxic_hydra = "Hydra", toxic_angler = "Angler", moon_moth = "Moth", crystal_nautilus = "Nautilus", prism_mantis = "Mantis", candy_glaucus = "Glaucus", candy_hippocampus = "Seahorse", candy_kraken = "Kraken", crystal_dragon = "Dragon", astral_leviathan = "Leviathan", star_anomalocaris = "Star", walrus_pup = "Walrus" } -- как в Yard.luau
 	local ROLES = { "chief", "guard", "imp" }
@@ -109,7 +113,7 @@ return function(lib: any)
 					end
 				end
 			end
-			if #conf.visit > 0 and t > o.visitAt then
+			if false and #conf.visit > 0 and t > o.visitAt then -- гостей с дорожки больше нет
 				local s = conf.visit[o.turn % #conf.visit + 1]
 				local pet = Data.pets[s]
 				local k = math.min(pet.size * Data.grown(({ 40, 100, 10 })[o.turn % 3 + 1]), 24) / ((6 + (pet.size - 6) * 0.55) * Data.grown(10))
@@ -136,7 +140,7 @@ return function(lib: any)
 
 	-- Экран одного игрока: свой набор модулей, своя случайность.
 	local function viewer(w: any, seed: number, now: number)
-		local Life, Rig, Dec, Party, Play, Visit = w.mod("YardLife"), w.mod("Rig"), w.mod("YardDecor"), w.mod("Party"), w.mod("Play"), w.mod("YardVisit")
+		local Life, Rig, Dec, Party, Play, Visit = w.mod("YardLife"), w.mod("Rig"), w.mod("YardDecor"), w.mod("Party"), w.mod("Play"), nil :: any -- гостей с дорожки во дворе больше нет
 		local build = Play.act -- какая вышла сцена (1 полная, 2 тесная, 3 простая) и сколько мс её строили
 		Play.act = function(info)
 			local was, since = table.clone(Play.count), lab.cpu()
@@ -202,7 +206,7 @@ return function(lib: any)
 				local out = v.out
 				Visit.back(out) table.remove(y.pets, table.find(y.pets, out.pet)) y.by.visit, v.out = nil, nil
 				out.rig:destroy() table.clear(v.team)
-			elseif track and not v.out and Visit.due(track, t) then
+			elseif Visit and track and not v.out and Visit.due(track, t) then
 				local rig = Party.petRig(track.s, "normal", (6 + (PD.pets[track.s].size - 6) * 0.55) * PD.grown(10) * track.k)
 				w.mod("Beast").ready(rig) -- на дорожке он уже бегал: скелет размечен
 				local p = { rig = rig, at = CF((track.n % 3 - 1) * 10, 2.6, 116), row = track.n, out = nil } -- стоял на дорожке за калиткой
@@ -492,6 +496,7 @@ return function(lib: any)
 		local tally = {}
 		-- лента
 		local film = what == "film"
+		local os_bones = string.match(table.concat(arg, " "), "bones=(%S+)") -- углы костей вместо кадров: bones=Head,Neck
 		local t0, gap, fx, fz, span, deg, shots, up = lib.num(4, 10), lib.num(5, 0.2), lib.num(6, 0), lib.num(7, 50), lib.num(8, 24), lib.num(9, 30), lib.num(10, 8), lib.num(11, 0.55)
 		local TW, TH, COL, taken, tags = 420, 320, 4, 0, {}
 		if film then LONG = t0 + gap * shots + 0.1 lab.sheet(TW * COL, TH * math.ceil(shots / COL)) end
@@ -593,9 +598,16 @@ return function(lib: any)
 					if e then hit("за двором", pet, "дорога", e, 0.3, c, m.bones[g], "", st, "") end
 				end
 			end
+			if film and os_bones then
+				for _, pet in pets do if pet.s == arg[6] then local row = {} for _, n in string.split(os_bones, ",") do local r = pet.at:ToObjectSpace(pet.rig:node(n)) local x, y, z = r.Rotation:ToEulerAnglesYXZ() table.insert(row, string.format("%s %.0f %.0f %.0f", n, math.deg(x), math.deg(y), math.deg(z))) end local _, _, _, _, _, leg = Walk.place(pet.track, pet.c) print(string.format("%.2f %s %.1f %.1f ", c - START, if leg then leg.how else state(pet, pet.c), pet.at.Position.X, pet.at.Position.Z) .. table.concat(row, " | ")) end end -- lab_bones
+				taken += 1
+				if taken >= shots then return end
+				continue
+			end
 			if film then
 				local y = v.y
 				local mid = V3(fx, FLOOR + 3.5, fz)
+				for _, pet in pets do if pet.s == arg[6] then mid = V3(pet.at.Position.X, FLOOR + 0.42 * pet.rig.height, pet.at.Position.Z) end end -- вид вместо x: камера едет за ним
 				local w = math.rad(deg)
 				local cam = CFrame.lookAt(mid + V3(math.sin(w), up, math.cos(w)).Unit * span * 1.55, mid)
 				W.camera.CFrame = cam
@@ -608,7 +620,9 @@ return function(lib: any)
 				end
 				lib.trinkets(close)
 				lab.shoot(TW * (taken % COL), TH * (taken // COL), TW, TH, cam, 38, FLOOR, mid)
-				table.insert(tags, string.format("%.2f", c - START))
+				local note = ""
+				for _, pet in pets do if pet.s == arg[6] then local _, _, _, _, _, leg = Walk.place(pet.track, pet.c) note = string.format(" %s %.1f %.1f", if leg then leg.how else state(pet, pet.c), pet.at.Position.X, pet.at.Position.Z) end end
+				table.insert(tags, string.format("%.2f", c - START) .. note)
 				taken += 1
 				continue
 			end

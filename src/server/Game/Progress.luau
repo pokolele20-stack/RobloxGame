@@ -172,7 +172,7 @@ function Progress.Init()
 				return Net.fail("NotEnough")
 			end
 			data.Tread += 1
-			P.changed(player)
+			P.did(player, "up")
 			return Net.ok()
 		end,
 	})
@@ -193,7 +193,7 @@ function Progress.Init()
 			end
 			data.Up[id] = level + 1
 			Quests.report(player, "up", 1)
-			P.changed(player)
+			P.did(player, "up")
 			return Net.ok()
 		end,
 	})
@@ -222,7 +222,7 @@ function Progress.Init()
 			end
 			data.Sleds[id] = true
 			data.Sled = id
-			P.changed(player)
+			P.did(player, "up")
 			return Net.ok()
 		end,
 	})

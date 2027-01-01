@@ -141,7 +141,7 @@ local row = if table.find(arg, "laneL") then -1 elseif table.find(arg, "laneR") 
 local tidy = table.find(arg, "tidy") ~= nil -- дорога чистая: запись для окна «Вдвоём» (tools/ui/duotape.py). Дорога прямая, на горке остаётся только высота самой горки
 if tidy then
 	local Track = require(Shared.Track)
-	Path3.curve = function(d, plain) return 0, if what == "swap" then select(2, Track.curve(d, plain)) - select(2, Track.curve(d, true)) else 0 end
+	Path3.curve = function(d, plain) return 0, if what == "swap" then select(2, Track.curve(d, plain)) - select(2, Track.curve(d, true)) else 0, d end
 end
 local function step(rec)
 	local dt = 1 / FPS
@@ -262,7 +262,7 @@ if what == "foe" then
 				end
 			end end
 		end
-		f.foe = { gap = r3(gap), arm = mod("DiveKit").arm(pal, "LH"), tear = r3(tear), gear = gear, stand = pal.stand, face = cf(base:ToObjectSpace(CFrame.new(face))), over = o.c.over and { r3(o.c.over.Y), r3(o.c.over.Z) }, q = o.c.q, w = o.c.w, a = o.c.a, kind = o.c.kind, pan = cf(base:ToObjectSpace(o.pan)), pal = list(pal), mate = mate and list(mate.d), held = held, rock = { cf(base:ToObjectSpace(CFrame.new(o.rock[1]))), o.rock[2], o.rock[3] }, guard = rig and cf(base:ToObjectSpace(Path3.frame(Guard.d, Guard.x))), hand = rig and rig:has("ArmL3") and cf(base:ToObjectSpace(rig:node("ArmL3"))), base = cf(base), clock = clock }
+		f.foe = { gap = r3(gap), arm = mod("DiveKit").arm(pal, "LH"), tear = r3(tear), gear = gear, stand = pal.stand, face = cf(base:ToObjectSpace(CFrame.new(face))), over = o.c.over and { r3(o.c.over.Y), r3(o.c.over.Z) }, q = o.c.q, w = o.c.w, a = o.c.a, kind = o.c.kind, pan = cf(base:ToObjectSpace(o.pan)), pal = list(pal), mate = mate and list(mate.d), held = held, rock = { cf(base:ToObjectSpace(CFrame.new(o.rock[1]) * o.rock[4])), o.rock[2], o.rock[3] }, guard = rig and cf(base:ToObjectSpace(Path3.frame(Guard.d, Guard.x))), hand = rig and rig:has("ArmL3") and cf(base:ToObjectSpace(rig:node("ArmL3"))), base = cf(base), clock = clock }
 	end
 end
 cut("go")

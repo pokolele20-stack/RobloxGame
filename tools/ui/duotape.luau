@@ -1,6 +1,6 @@
 -- Запись сцен окна «Вдвоём»: к обычной записи ролика добавляет повороты костей и тела людей, чтобы игра проиграла их сама (src/client/DuoFilm.luau).
 -- Вставляется между tools/promo/trailer/rec.luau и сценой, запуск в tools/ui/duotape.py.
-_G.Near = 260
+_G.Near = 900
 mod("Yard").plan = function() return nil end -- у подставных игроков двора нет
 do
 	local old = _G.Mark

@@ -77,9 +77,9 @@ function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: an
 	elseif m.low then -- великан над санями: втянул голову, вожжи не бросил
 		p = { lean = 0.8, arm = 1.75, fold = 0.75, splay = 0.05, neck = -0.45, hip = 1.7, knee = 1.8 }
 		low = 0.35
-	elseif party.prize and party.prize > -0.34 and party.prize < 2.6 then
+	elseif (party.prize or party.load) and (party.prize or party.load) > -0.34 and (party.prize or party.load) < 2.6 then
 		-- Сундук (AskView), prize: секунды от удара в корму. Вжал голову, когда тот прошёл над ним; тряхнуло; оглянулся на золото и бьёт кулаком воздух.
-		local u: number = party.prize
+		local u: number = party.prize or party.load -- load: ящик новичка (Cargo)
 		if u < 0.02 then
 			p = { lean = 0.85, arm = 1.6, fold = 0.8, neck = -0.4, hip = 1.7, knee = 1.8 }
 			low = 0.3

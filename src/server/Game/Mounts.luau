@@ -4,12 +4,16 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Marks = require(ReplicatedStorage:WaitForChild("Shared").Mounts)
+local Land = require(ReplicatedStorage:WaitForChild("Shared").Yard)
+local Plots = require(ReplicatedStorage:WaitForChild("Shared").Plots)
+local Walk = require(ReplicatedStorage:WaitForChild("Shared").Walk)
 local PetData = require(ReplicatedStorage:WaitForChild("Shared").PetData)
 local Trek = require(ReplicatedStorage:WaitForChild("Shared").Trek)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local P = require(script.Parent.Profile)
 local Places = require(script.Parent.Places)
 local Lake = require(script.Parent.Lake)
+local Paths = require(script.Parent.Paths)
 
 local Mounts = {
 	delay = task.delay, -- проверки подставляют своё
@@ -29,6 +33,23 @@ local function keyOf(player: Player, uid: string): string?
 	end
 	return Marks.key(pet.s, pet.m, PetData.level(pet.x or 0), pet.g)
 end
+-- Садится только тот, кто подошёл: зверь гуляет во дворе, и до него рукой подать.
+function Mounts.near(player: Player, uid: string): boolean
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local plot = (player:GetAttribute("Plot") :: number?) or 0
+	if not root or plot == 0 then
+		return false
+	end
+	local name, t = Land.name(uid), Land.clock(player:GetAttribute("Yard") :: string?, Places.now()).t
+	local me = Plots.yard(plot):PointToObjectSpace(root.Position)
+	for _, one in Paths.tracks(player) do
+		if one.role == name and Walk.here(one, t) then
+			local x, z = Walk.place(one, t)
+			return (Vector3.new(me.X - x, 0, me.Z - z)).Magnitude < Marks.REACH + one.body.R + 6 -- 6: на столько экран может расходиться с планом
+		end
+	end
+	return false
+end
 -- Свободен ли для езды: всё, что в лагере занимает игрока, с ездой не вместе.
 local function free(player: Player): boolean
 	return Places.free(player, true) and Places.busy[player] == nil
@@ -36,6 +57,7 @@ end
 function Mounts.off(player: Player)
 	if rides[player] then
 		rides[player], last[player] = nil, Places.now()
+		Paths.out(player, "ride", nil)
 		if player.Parent then
 			player:SetAttribute("Mount", nil)
 		end
@@ -44,11 +66,17 @@ end
 function Mounts.on(player: Player, uid: string)
 	local now = Places.now()
 	local key = keyOf(player, uid)
-	if not key or rides[player] or now - (last[player] or -9) < COOL or not Places.place(player) or not free(player) then
+	if not key or rides[player] or now - (last[player] or -9) < COOL or not Places.place(player) or not free(player) or not Mounts.near(player, uid) then
 		return
 	end
 	rides[player] = { uid = uid, key = key, at = now, char = player.Character }
-	player:SetAttribute("Mount", Marks.write(key, now))
+	player:SetAttribute("Mount", Marks.write(key, now, Land.name(uid)))
+	Mounts.delay(1.2, function() -- место во дворе свободно, пока на нём едут. Не сразу: экран берёт оттуда, где зверь стоял
+		if rides[player] and rides[player].uid == uid then
+			Paths.out(player, "ride", uid)
+		end
+	end)
+	P.did(player, "ride")
 end
 function Mounts.tick()
 	for player, r in table.clone(rides) do
@@ -57,7 +85,7 @@ function Mounts.tick()
 			Mounts.off(player)
 		elseif key ~= r.key then -- подрос под седлом: зверь тот же
 			r.key = key
-			player:SetAttribute("Mount", Marks.write(key, r.at))
+			player:SetAttribute("Mount", Marks.write(key, r.at, Land.name(r.uid)))
 		end
 	end
 end

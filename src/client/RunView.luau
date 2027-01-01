@@ -69,11 +69,14 @@ local Trace = require(script.Parent.Trace)
 local Soil = require(script.Parent.Soil)
 local Frost = require(script.Parent.Frost)
 local AskView = require(script.Parent.AskView)
+local Cargo = require(script.Parent.Cargo)
 
 local RunView = { active = false }
 
 type Phase = "off" | "start" | "ride" | "caught" | "saved" | "waiting" | "gate" | "hop" | "fall" | "home" -- fall, home: конец первой погони (IntroFall, IntroHome); hop: каюр спрыгнул, сани едут без него
 local phase: Phase = "off"
+local parcel = false -- в этом заезде новичку упадёт первый ящик, и он ещё не падал
+local told = false
 local clock = 0
 local sim: Sim.State? = nil
 local party: any = nil
@@ -267,7 +270,7 @@ local function updateWild(dt: number, s: Sim.State)
 end
 
 -- crew: готовая упряжка из фильма. Её звери бегут дальше с того же шага, и на стыке не надо строить новых.
-function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, done: { number }?, crew: any, home: number?, open: number?, calm: boolean?, marks: { any }?, pair: PairView.Info?, learn: { [string]: number }?)
+function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, done: { number }?, crew: any, home: number?, open: number?, calm: boolean?, marks: { any }?, pair: PairView.Info?, learn: { [string]: number }?, crate: boolean?)
 	-- home: из какого мира едем, open: последний открытый, calm: великаны новичка не трогают. learn: чего игрок (или каюр, если это пассажир) ещё не знает.
 	-- pair: сани на двоих. У пассажира упряжка и дорога чужие.
 	local guest = pair ~= nil and not pair.drive
@@ -311,6 +314,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 		recordAt = 0 -- выехали дальше рекорда: на первой секунде хвалить не за что
 	end
 	tape, saved = Tape.new(), false
+	parcel, told = crate == true and pair == nil, false -- вдвоём корма занята другом: ящик покажет лист итога
 	held, clock, enterAt, tail, glide, gate = 0, 0, -1, 0, nil, nil
 	flight, bail, coast = false, 0, 0
 	handed, takeover, regain, ending, given = false, nil, false, false, nil
@@ -529,6 +533,7 @@ local function stop()
 	Trace.clear()
 	Frost.clear()
 	AskView.clear()
+	Cargo.clear()
 	if party then
 		party:destroy()
 		party = nil
@@ -822,6 +827,7 @@ local function canBail(s: Sim.State, lead: number): boolean
 		and not (next and next.start < far) and not (s.stop and s.stop < far) and not Hills.over(s.d, far) and not Track.forkOver(s.seed, s.d, far) and not Track.turnOver(s.seed, s.d, far) and not Giants.busy(2) and not Giants.shown()
 		and (lead == 0 or not Track.giantAt(Track.giantsOf(s.seed), s.d, s.d + (2 + lead) * s.v))
 end
+local PARCEL = 230 -- раньше этого пути ящик не падает: сперва игрок осваивается с рулём
 Hud.bail_ = function()
 	bail = 1.5
 end
@@ -1704,9 +1710,18 @@ function RunView.update(dt: number)
 		end
 	end
 	AskView.update(dt, s, party)
+	if parcel and s.d - s.from > PARCEL and not Lessons.busy() and canBail(s, if s.d - s.from > 2 * PARCEL then 1.4 else 2.4) then
+		parcel = false
+		Cargo.start(if s.x > 0 then -1 else 1)
+	end
+	Cargo.update(dt, s, party)
+	if Cargo.loaded() and not told and party.load and party.load > 0.5 then
+		told = true
+		Hud.pop(L.t("crate_got"), "crate_1")
+	end
 	Roadside.quiet = Hop.on() -- друг прыгает: кто уже стоит у дороги, просто стоит
 	Balk.step(real, s.d, party.frame.Position + Vector3.yAxis * 5)
-	Roadside.update(dt, s, phase == "start", Arrive.on or gate ~= nil or tail > 0 or s.egg3 ~= nil or s.foe ~= nil or s.giant ~= nil or s.wild ~= nil or s.swap ~= nil or s.lesson ~= nil or phase ~= "ride" or Hop.on(), record(), PairView.watching())
+	Roadside.update(dt, s, phase == "start", Arrive.on or gate ~= nil or tail > 0 or Cargo.on() or s.egg3 ~= nil or s.foe ~= nil or s.giant ~= nil or s.wild ~= nil or s.swap ~= nil or s.lesson ~= nil or phase ~= "ride" or Hop.on(), record(), PairView.watching())
 	PairView.step(if phase == "start" then dt else real, s, party, phase, if wild and not wild.out then wild else nil, tail <= 0 and not gate and not opening and not glide and not Arrive.on)
 	if Hop.update(real) then
 		if phase == "hop" then
