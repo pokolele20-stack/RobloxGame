@@ -17,7 +17,7 @@ local hill, keys, ease = Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
 local Hoop: any = {
-	height = 9.3, run = 31, nose = 12.6, zoom = 19, close = 0.76, bounce = 15, turn = 0.95, room = 13, bye = true, print = 0, settle = 0.2,
+	height = 9.3, run = 31, nose = 12.6, zoom = 19, close = 0.76, bounce = 15, turn = 0.95, room = 13, bye = true, print = 0, settle = 0.2, off = 8.8,
 	hinge = Vector3.zero, on = "Neck2",
 	seat = V3(0, 16.4, 0.5), grip = { V3(3, 16, 0) }, wide = 1.9, hang = V3(1.6, -1, 0),
 	pad = { { 0, 14.6, 1.05, 1 }, { 0, 15.2, 1.05, 1 }, { 0, 16, 0.45, 1 }, { 0, 17, 0.4, 1 }, { 0.6, 14.5, 0.5, 1 }, { -0.6, 14.5, 0.5, 1 }, { 0.6, 15.5, 0.5, 1 }, { -0.6, 15.5, 0.5, 1 }, { 0.6, 16.7, 0.35, 1 }, { -0.6, 16.7, 0.35, 1 } },
@@ -893,9 +893,12 @@ Hoop.leave = { long = 1.2, off = 0.5, feet = LAND, pose = function(one: any, t: 
 	own.nod = ease((t - 1.0) / 0.35)
 	return if t < 0.8 then "flick" else "bow", if t < 0.8 then 0.1 else 0.4
 end }
-local SPOT = V3(5.2, 0, -0.4)
+local SPOT = V3(7.8, 0, -0.4) -- два-три шага от змеи: капюшон и виток его не накрывают
+local function aside(one: any): number -- у стены ближе
+	return clamp((one.free or 99) - 1, 5.2, SPOT.X)
+end
 function Hoop.spot(one: any): CFrame
-	return CF(SPOT.X * one.side, 0, SPOT.Z) * A(0, one.side * pi / 2, 0)
+	return CF(aside(one) * one.side, 0, SPOT.Z) * A(0, one.side * pi / 2, 0)
 end
 -- Шея хлестнула, он летит вбок сальто назад и приземляется лицом к змее: руки вверх.
 function Hoop.slide(one: any, t: number): (Stance.Spec, any)
@@ -904,7 +907,7 @@ function Hoop.slide(one: any, t: number): (Stance.Spec, any)
 	local ride: Stance.Spec = if t < FLY or not one.perched then Hoop.sit(one, nil, t - (one.slid or t)) else one.perched
 	one.perched, one.slid = ride, t
 	local s = table.clone(ride)
-	local to = V3(-SPOT.X, 0, SPOT.Z)
+	local to = V3(-aside(one), 0, SPOT.Z)
 	local yaw = -pi / 2
 	if t < FLY or not one.off0 then
 		one.off0 = ride.hip * k
