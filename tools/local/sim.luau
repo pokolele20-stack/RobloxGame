@@ -151,6 +151,14 @@ local bursts = {}
 local props = make("Folder")
 FAKE.Env = { view = function() return if opt.phone then rbx.Vector2.new(844, 390) else rbx.Vector2.new(1280, 720) end, safe = function(f, ...) f(...) end, player = me, test = true, film = nil, camera = function() return world.CurrentCamera end, players = function() return { me } end }
 FAKE.Rig = Rig Rig.root = props Rig.destroy = function(r) r:destroy() end
+-- Вещь из игры (рыба и прочее): в прогоне коробка её размера.
+local BOXES = { lake_fish = { 1, 1.2, 2.8, "3F9FD8" } }
+Rig.new = function(id, _)
+	local q = BOXES[id] or { 1, 1, 1, "888888" }
+	local p = make("Part", props) p.Size, p.Color, p.Transparency, p.CFrame = V3.new(q[1], q[2], q[3]), Color3.fromHex(q[4]), 0, CFrame.new(0, -500, 0)
+	return { id = id, place = function(_, at) p.CFrame = at end, set = function() end, destroy = function() p:Destroy() end, resize = function(_, k) p.Size *= k end, model = p }
+end
+Rig.place, Rig.set = function(r, at) r:place(at) end, function() end
 FAKE.Party = { petRig = petRig }
 FAKE.Fx = setmetatable({ burst = function(at, n, o) table.insert(bursts, { at.X, at.Y, at.Z, n, o.size or 1, o.smoke and 1 or 0, o.color and { o.color.R, o.color.G, o.color.B } or { 1, 1, 1 } }) end, shake = function() end }, { __index = function() return function() return stub end end })
 FAKE.Make = setmetatable({ part = function(size, at, color, parent, material, shape) local p = make("Part") p.Size, p.CFrame, p.Color, p.Material, p.Shape = size, at, color, material, shape p.Parent = parent or props return p end, soft = function() return { Enabled = true } end }, { __index = function() return function() return stub end end })
@@ -193,6 +201,12 @@ local function legs(one, mark)
 			note(mark .. ": под снегом " .. l.name, one.at.Y - b.info.up - low, 0.4 * b.s, true)
 			if l.mode == "on" and old[l.name] and old[l.name].mode == "on" and l.roll < 0.05 and old[l.name].roll < 0.05 then local p = m * V3.new(0, -l.a.Y, 0) if n3 then note(mark .. ": скользит " .. l.name, (p - old[l.name].p).Magnitude, 0.1, true) end end
 			old[l.name] = { p = m * V3.new(0, -l.a.Y, 0), mode = l.mode, roll = l.roll, r = old[l.name] and old[l.name].r }
+		end
+		if one.at.UpVector.Y > 0.9 then
+			local knee = n2.world.Position
+			local up = (if b.look.upright then one.at else one.at * b.body).Rotation:Inverse() * (knee - hip)
+			local high, free = math.deg(math.asin(math.clamp(math.min(up.Y, (knee - hip).Y) / up.Magnitude, -1, 1))), math.deg(math.asin(math.clamp(l.v1.Y / l.v1.Magnitude, -1, 1)))
+			note(mark .. ": бедро над горизонталью", high, math.max(if b.look.upright then 25 else 20, free + 20) + (if hip.Y - one.at.Y < 0.75 * l.h.Y or b.info.speed < 1 and not b.look.upright then 30 else 0), true)
 		end
 		if l.mode == "on" then note(mark .. ": не дотянулась " .. l.name, (foot - l.ankle).Magnitude, 0.12 * b.s, true) end
 	end
@@ -249,6 +263,26 @@ local function step(mark, rec)
 	if rec then snap(one, mark) end
 end
 local function run(sec, mark, rec, act) for i = 1, math.floor(sec * hz + 0.5) do if act then act(i / hz) end step(mark, rec) end end
+-- Стык схода и прощания: кости не прыгают.
+local spot, pace = {}, {}
+local function part(mark, judge)
+	local rig = rigs[#rigs]
+	if not rig or not rig.stood then return end
+	for _, n in rig.nodes do
+		local p = n.world.Position
+		local v = spot[n] and p - spot[n]
+		if judge and v and pace[n] then note(mark .. ": скачок " .. n.name, (v - pace[n]).Magnitude * hz / 60, 0.35, true) end
+		spot[n], pace[n] = p, v
+	end
+end
+local function off(hold)
+	stick = V3.zero run(0.6, "", false) me.attrs.Mount = nil
+	local g = 0
+	if hold then stick = V3.new(0.3, 0, -1).Unit end
+	while Mount.all[me] and g < 200 do g += 1 step("сход", true) part("сход", false) end
+	local name = if hold then "ушёл сразу" else "ушёл"
+	for i = 1, math.floor(1.8 * hz) do step(name, true) part(name, i < 0.06 * hz) end
+end
 local function sit(rec) run(0.3, "ждёт", false) me.attrs.Mount = Marks.write(KIND .. ":normal:40", now) run(0.1, "зов", rec) local guard = 0 while (not Mount.all[me] or Mount.all[me].phase ~= "ride") and guard < 400 do guard += 1 step(Mount.all[me] and (if Mount.all[me].phase == "come" then "приход" else "посадка") or "?", rec) end end
 local function jump() if hop == 0 then vy = 50 * (Mount.all[me] and Mount.all[me].look.spring or 1) hop = 0.001 end end
 local F = V3.new(0, 0, -1)
@@ -267,7 +301,8 @@ for _, w in string.split(WHAT, ",") do
 	elseif w == "leap" then stick = F run(1.2, "", false) jump() run(1.6, "прыжок с бега", true)
 	elseif w == "fly" then stick = F run(1, "", false) jump() run(0.5, "полёт", true) Mount.jump() run(2.4, "полёт", true)
 	elseif w == "trick" then stick = V3.zero run(1, "", false) local one = Mount.all[me] one.calm, one.tired, one.hits.twice = 1, 9, true run(one.look.trick.long + 0.6, "трюк", true)
-	elseif w == "down" then stick = V3.zero run(0.6, "", false) me.attrs.Mount = nil local g = 0 run(0.05, "сход", true) while Mount.all[me] and g < 200 do g += 1 step("сход", true) end run(1.8, "ушёл", true)
+	elseif w == "down" then off(false)
+	elseif w == "cut" then off(true)
 	end
 end
 fs.writeFile(OUT, serde.encode("json", { kind = KIND, hz = hz, frames = frames }))

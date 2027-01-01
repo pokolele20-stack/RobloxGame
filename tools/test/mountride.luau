@@ -478,11 +478,12 @@ if look.glide then
 	run(3.4, function(one) far = AT.Z - one.root.Position.Z if not up and far > 60 - 17 - look.nose * one.body.s then up = true vy = 50 * look.spring end end)
 	check("через забор в 3,4 перелетает", far > 64, string.format("%.1f", far))
 	walls:ClearAllChildren() me.attrs.Mount = nil clean("  слез за забором")
-	-- Трюк с огнём: сняли посреди пламени, лужа и уголь убраны.
+	-- Трюк: сняли посреди него, всё, что он выпустил, убрано. У дракона это пламя: лужа и уголь.
 	born() sit() run(9.6) local lit = Mount.all[me] and Mount.all[me].body.own.burn ~= nil me.attrs.Mount = nil
-	check("огонь пошёл", lit) clean("  слез посреди огня")
+	if KIND == "inferno_dragon" then check("огонь пошёл", lit) end
+	clean("  слез посреди трюка")
 	born() sit() run(9.6) me.attrs.Mount = nil me.Character:Destroy() me.Character = nil step() step()
-	born() clean("  погиб посреди огня")
+	born() clean("  погиб посреди трюка")
 end
 -- 8. Змея: виток и колесо переходят друг в друга, ног нет.
 task.wait()

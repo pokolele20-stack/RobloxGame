@@ -1,3 +1,4 @@
+import os
 """view.py out.json вид кадры(через запятую или a:b:шаг) лист.jpg [cols] [ширина] [масштаб]. Виды: side left front back top 34 film phone"""
 import sys,json,numpy as np
 sys.path.insert(0,'tools/local'); import pv
@@ -73,7 +74,7 @@ def main(src,view,sel,out,cols=6,w=330,zoom=1.0,mark=None):
             if z[0]<-.5: r=max(2,b[4]*fl/-z[0]*.5*min(3,b[3]**.4)); dr.ellipse([q[0][0]-r,q[0][1]-r,q[0][0]+r,q[0][1]+r],outline=tuple(int(255*x*.9) for x in b[6]))
         for n_ in (mark or '').split(','):
             if n_ and 'rig' in f: q,z=proj(np.array([f['rig'][n_][:3]])); x,y=q[0]; dr.ellipse([x-3,y-3,x+3,y+3],fill=(255,0,200)); dr.text((x+4,y-5),n_,fill=(0,0,0))
-        dr.rectangle([0,0,w,11],fill=(0,0,0)); dr.text((2,0),f"{n} {f['t']:.2f} {f['mark']} {f.get('state','')}",fill=(255,255,255),font=FONT); ims.append(im)
+        dr.rectangle([0,0,w,11],fill=(0,0,0)); dr.text((2,0),f"{n} {f['t']:.2f} {f['mark']} {f.get('state','')}"+("   КРЫЛО ВНИЗ, ТЕЛО ВВЕРХ" if str(n) in os.environ.get('DOWN','').split(',') else ''),fill=(255,255,255),font=FONT); ims.append(im)
     wd,hd=ims[0].size; S=Image.new('RGB',(wd*cols,hd*((len(ims)+cols-1)//cols)))
     for i,im in enumerate(ims): S.paste(im,(wd*(i%cols),hd*(i//cols)))
     S.save(out,quality=88); print(out,S.size)
