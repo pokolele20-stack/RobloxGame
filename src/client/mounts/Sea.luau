@@ -96,6 +96,26 @@ function Sea.leave(q: any, dt: number, go: number, speed: number, dive: number, 
 	local w = clamp((t - dive) / long, 0, 1)
 	return q.at, w, w >= 1
 end
+-- Посадка, сход и прощание: числа позы лежат в own.put. Прощание начинается с той позы, в которой кончился сход (own.was), и за BYE секунд переходит в свою.
+local BYE = 0.34
+function Sea.offer(o: any, own: any, keys: { string })
+	local put, t = own.put, own.bye
+	local fresh = if t then ease(t / BYE) else 1
+	local was: any = if t and own.was then own.was else {}
+	for _, k in keys do
+		local v = if put and put[k] ~= nil then put[k] else o[k]
+		local old = was[k]
+		if t and old ~= nil and fresh < 1 then
+			v = if v == nil then old * (1 - fresh) elseif typeof(v) == "number" then old + (v - old) * fresh else (old :: Vector3):Lerp(v, fresh)
+		elseif not t then
+			was[k] = v
+		end
+		o[k] = v
+	end
+	if not t then
+		own.was = was
+	end
+end
 function Sea.hear(at: Vector3, name: string, pitch: number, loud: number)
 	local far = (Env.camera().CFrame.Position - at).Magnitude
 	if far < 80 then

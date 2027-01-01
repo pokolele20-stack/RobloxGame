@@ -231,14 +231,7 @@ P.lie = P.land
 local KEYS = { "y", "x", "z", "pitch", "roll", "yaw", "look", "nose", "tilt", "jaw", "swell", "arch", "bend", "t1", "t2", "t3", "t4", "ty", "perk", "A", "C", "D", "a", "c", "d", "AL", "AR", "CL", "CR", "DL", "DR", "aL", "aR", "cL", "cR", "dL", "dR" }
 function P.offer(o: any, _: number, i: Kit.Info)
 	rest(o, i)
-	local w = (i.own :: any).put
-	if w then
-		for _, k in KEYS do
-			if w[k] ~= nil then
-				o[k] = w[k]
-			end
-		end
-	end
+	Sea.offer(o, i.own, KEYS)
 end
 P.away = P.offer
 
@@ -424,7 +417,7 @@ Glaucus.leave = { long = 1.16, off = OFF, feet = LAND, pose = function(one: any,
 	w.roll = -side * (0.16 * load - 0.16 * hill(t, 0.27, OFF + 0.04, OFF + 0.1, 0.8)) -- поддал боком
 	w.t2 = 0.66 - 0.3 * hill(t, 0.27, 0.42, 0.5, 0.9)
 	w.jaw = 0.1 + 0.25 * hill(t, 0.3, 0.45, 0.9, 1.1)
-	one.body.own.put = w
+	one.body.own.put, one.body.own.part = w, side
 	one.body.own.rein = 1 - ease((t - 0.2) / 0.2)
 	return "offer", 0.12
 end }
@@ -494,7 +487,8 @@ end
 -- Машет передней рукой, как ладонью, потом загребает прочь и ныряет.
 function Glaucus.depart(q: any, dt: number, tools: any): (CFrame, string?, number, boolean)
 	local b, t = q.body, q.t
-	local side = if q.side0 then q.side0 else -1
+	local side: number = b.own.part or -1
+	b.own.bye = t
 	local x = if side < 0 then "L" else "R"
 	local up = hill(t, 0.04, 0.3, 1.0, 1.22)
 	local at, w, gone = Sea.leave(q, dt, 1.15, 24, 1.8, 0.75)
@@ -502,7 +496,7 @@ function Glaucus.depart(q: any, dt: number, tools: any): (CFrame, string?, numbe
 	local put: any = {}
 	swim(put, ((t - 1.15) * 1.35) % 1, go)
 	put.y = -0.12 * (1 - go) + 0.35 * go
-	put.look, put.tilt, put.nose = -side * -0.8 * (1 - go), side * 0.2 * up, 0.1 * up
+	put.look, put.tilt, put.nose = -side * 0.8 * (1 - go), side * 0.2 * up, 0.1 * up
 	put.roll = -side * 0.14 * up
 	put.jaw = 0.1 + 0.25 * up
 	put["A" .. x] = V3(-0.1, -0.85 + 0.16 * sin(t * 13), 0) * up

@@ -210,14 +210,7 @@ P.lie = P.land
 local KEYS = { "x", "y", "z", "pitch", "roll", "yaw", "look", "nose", "tilt", "gape", "q1", "q2", "q3", "u1", "u2", "r1", "r2", "ry", "fs", "fd", "ft", "fl", "fr" }
 function P.offer(o: any, _: number, i: Kit.Info)
 	rest(o, i)
-	local w = (i.own :: any).put
-	if w then
-		for _, k in KEYS do
-			if w[k] ~= nil then
-				o[k] = w[k]
-			end
-		end
-	end
+	Sea.offer(o, i.own, KEYS)
 end
 P.away = P.offer
 
@@ -419,7 +412,7 @@ Angler.leave = { long = 1.18, off = OFF, feet = LAND, pose = function(one: any, 
 	w.fd, w.fs = 0.4, -0.2
 	w.u1, w.u2 = -0.2 * bow, -0.25 * bow -- зад приподнял
 	w.q1, w.q2, w.q3 = side * 0.25 * hill(t, 0, 0.2, 0.3, 0.7), side * 0.3 * hill(t, 0.05, 0.28, 0.4, 0.8), side * 0.4 * hill(t, 0.1, 0.36, 0.5, 0.9)
-	one.body.own.put = w
+	one.body.own.put, one.body.own.part = w, side
 	return "offer", 0.1
 end }
 function Angler.spot(one: any): CFrame
@@ -501,7 +494,8 @@ end
 -- Прощается по-своему: помигал фонарём вправо-влево, клацнул два раза и нырнул.
 function Angler.depart(q: any, dt: number, tools: any): (CFrame, string?, number, boolean)
 	local b, t = q.body, q.t
-	local side = if q.side0 then q.side0 else -1
+	local side: number = b.own.part or -1
+	b.own.bye = t
 	local nod = hill(t, 0, 0.25, 1, 1.25)
 	local at, w, gone = Sea.leave(q, dt, 1.15, 25, 1.85, 0.75)
 	local go = ease((t - 1.15) / 0.25)

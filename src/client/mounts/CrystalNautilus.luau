@@ -643,12 +643,16 @@ function Nautilus.depart(q: any, dt: number, tools: any): (CFrame, string?, numb
 	local b, t = q.body, q.t
 	local own = b.own
 	local side = own.side or -1
-	own.gone, own.pole = t, nil
+	own.gone = t
+	own.bye = own.bye or { pole = own.pole or V3(0, 1, 0), A = own["atA" .. (if side < 0 then "R" else "L")] or V3(side * 1.5, 1.7, 5.6) }
+	local free = ease(t / 0.4) -- щупальца отходят оттуда, куда были подобраны на сходе
+	own.pole = if free < 1 then own.bye.pole:Lerp(V3(0, 1, 0), free) else nil
 	for _, kind in { "B", "C", "D" } do
-		arm(b, side, kind, nil, 0)
+		local at = own["at" .. kind .. (if side < 0 then "R" else "L")]
+		arm(b, side, kind, if free < 1 then at else nil, 1 - free)
 	end
 	local hi = hill(t, 0.05, 0.3, 0.85, 1.05)
-	arm(b, side, "A", V3(side * (3.1 + 0.9 * sin(t * 12)), 6.4, 3.4), hi)
+	arm(b, side, "A", (own.bye.A :: Vector3):Lerp(V3(side * (3.1 + 0.9 * sin(t * 12)), 6.4, 3.4), free), max(hi, 1 - free))
 	for n, at in { 1.06, 1.63 } do
 		if t > at and not q["j" .. n] then
 			q["j" .. n] = true

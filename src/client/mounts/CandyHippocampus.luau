@@ -279,8 +279,8 @@ local function rest(o: any, i: Kit.Info)
 	o.neck, o.n2, o.nose = -0.22 + 0.03 * sin(t * 0.9), -0.05, 0.12
 	o.look, o.tilt = 0.25 * sin(t * 0.53), 0.06 * sin(t * 0.7)
 	o.swell = 0.03 * air
-	o.hold, o.t2, o.t3, o.t4, o.t5 = 1, 0.05 * air, 0.04 * sin(t * 1.8 - 0.5), 0.05 * sin(t * 1.8 - 1), 0.1 * sin(t * 1.3)
-	o.tf = 0.12 * sin(t * 0.9)
+	o.hold, o.t2, o.t3, o.t4, o.t5 = 1, 0.05 * air, 0.04 * sin(t * 1.8 - 0.5), 0.05 * sin(t * 1.8 - 1), 1.15 + 0.1 * sin(t * 1.3) -- веер отложен назад, иначе из-за спины закрывал седоку ноги
+	o.tf = 0.45 + 0.1 * sin(t * 0.9)
 	local paw = hill(t % 3.4, 0.2, 0.5, 1.5, 1.9)
 	o.hL = V3(0, -1.75 + 0.3 * paw * sin(t * 6.5) + 0.05 * air, -1.25 - 0.3 * paw * cos(t * 6.5))
 	o.hR = V3(0, -1.65 - 0.3 * paw * sin(t * 6.5) + 0.05 * air, -1.15 + 0.3 * paw * cos(t * 6.5))
@@ -312,7 +312,8 @@ function P.hop(o: any, p: number, i: Kit.Info)
 	local z = keys({ { -0.3, 0.3 }, { 0, 0.34 }, { 0.42, -0.34 }, { 0.72, 0 }, { 1, 0.34 }, { 1.42, -0.34 } }, p)
 	o.t1 = 0.1 + 0.35 * z
 	o.t2, o.t3, o.t4 = 0.55 * on * z, 0.12 * on * wave(p, 0.16), 0.12 * on * wave(p, 0.2)
-	o.t5 = 0.25 * on * wave(p, 0.35)
+	o.t5 = 0.95 - 0.1 * on + 0.25 * on * wave(p, 0.35)
+	o.tf = 0.4
 	local q = p * TAU
 	o.hL = V3(0, -1.6 + 0.4 * sin(q), -1.35 - 0.45 * cos(q))
 	o.hR = V3(0, -1.6 - 0.4 * sin(q), -1.35 + 0.45 * cos(q))
@@ -373,14 +374,7 @@ end
 local KEYS = { "y", "pitch", "roll", "neck", "n2", "nose", "look", "tilt", "yaw", "jaw", "wu", "wb", "wf", "ul", "ur", "bl", "br", "hL", "hR", "hc", "hold", "t1", "t2", "t3", "t4", "t5", "ty", "ear", "mn", "x", "z", "swell" }
 function P.offer(o: any, _: number, i: Kit.Info)
 	rest(o, i)
-	local w = (i.own :: any).put
-	if w then
-		for _, k in KEYS do
-			if w[k] ~= nil then
-				o[k] = w[k]
-			end
-		end
-	end
+	Sea.offer(o, i.own, KEYS)
 end
 P.away = P.offer
 local function bowed(side: number, w: number): any -- поклон: одна нога вперёд, другая поджата, крыло со стороны игрока поднято
@@ -523,7 +517,7 @@ Horse.leave = { long = 1.12, off = OFF - 0.04, feet = LAND, pose = function(one:
 	w.look = -side * 0.9 * ease((t - 0.3) / 0.35)
 	w.hold = 1
 	local _ = near_
-	one.body.own.put = w
+	one.body.own.put, one.body.own.part = w, side
 	return "offer", 0.1
 end }
 function Horse.spot(one: any): CFrame
@@ -595,13 +589,14 @@ end
 -- Прощается: встал на дыбы, помахал копытами и крыльями, приземлился, в два скачка ушёл и нырнул.
 function Horse.depart(q: any, dt: number, tools: any): (CFrame, string?, number, boolean)
 	local b, t = q.body, q.t
-	local side = if q.side0 then q.side0 else -1
+	local side: number = b.own.part or -1
+	b.own.bye = t
 	local up = hill(t, 0.1, 0.4, 1.0, 1.25)
 	local at, w, gone = Sea.leave(q, dt, 1.3, 24, 1.85, 0.75)
 	local go = ease((t - 1.3) / 0.15)
 	local hop = abs(sin((t - 1.3) * 7)) * go
 	b.own.put = {
-		y = -0.25 + 0.5 * up - 0.3 * hill(t, 1.05, 1.22, 1.26, 1.36), pitch = -0.16 + 0.55 * up - 0.1 * go - 0.9 * ease((w - 0.15) / 0.4), neck = -0.22 + 0.1 * up, look = side * 0.7 * (1 - go), roll = 0,
+		y = -0.25 + 0.5 * up - 0.3 * hill(t, 1.05, 1.22, 1.26, 1.36), pitch = -0.16 + 0.55 * up - 0.1 * go - 0.9 * ease((w - 0.15) / 0.4), neck = -0.22 + 0.1 * up, look = -side * 0.7 * (1 - go), roll = 0,
 		hL = V3(0, -1.2 + 0.6 * up * sin(t * 15), -1.5 - 0.4 * up * cos(t * 15)), hR = V3(0, -1.2 - 0.6 * up * sin(t * 15), -1.5 + 0.4 * up * cos(t * 15)),
 		wu = 0.35 * up * sin(t * 13) - 0.4 * go * sin((t - 1.3) * 14), wb = 0.35 - 0.3 * up, hold = (1 - go) * (1 - w), t1 = 0.5 * sin((t - 1.3) * 14) * go, t2 = -0.3 * go, jaw = 0.25 * up, nose = 0.12 + 0.2 * up,
 	}

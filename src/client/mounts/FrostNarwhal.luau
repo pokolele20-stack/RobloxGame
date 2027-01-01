@@ -23,7 +23,7 @@ local FLAKE: Make.Burst = { color = Color3.fromHex("A5DBF5"), color2 = Color3.fr
 local BLOW: Make.Burst = { color = Color3.fromHex("8ED1F2"), color2 = Color3.fromHex("DDF3FC"), size = 0.9, life = 0.6, speed = 21, smoke = true, glow = 0, spread = 9, gravity = 44 }
 
 local Narwhal: any = {
-	height = 9, run = 38, soak = 0.55, nose = 11, zoom = 22, bounce = 11, bow = 0.5, turn = 0.9, room = 19, spring = 1.05, loft = 0.18, settle = 0.24, off = 7.2, print = 0, fidget = true, bye = true, close = 0.8, touch = 0.9,
+	height = 9, run = 38, soak = 0.55, nose = 11, zoom = 22, bounce = 11, bow = 0.5, turn = 0.9, room = 19, spring = 1.05, loft = 0.18, settle = 0.24, off = 7.2, print = 0, fidget = true, bye = true, close = 0.96, touch = 0.9,
 	seat = V3(0, 5.08, -0.35), grip = { V3(0.62, 4.98, -1.75), V3(0.62, 4.96, -1.5) }, reins = true, wide = 2.4, hang = V3(2.05, -1.35, -0.75), legs = {},
 	pad = { { 0, 5.32, -1.1, 1 }, { 0, 5.21, -0.6, 0.9 }, { 0, 5.28, -0.2, 0.7 }, { 0, 4.8, 0.3, 0.4 }, { 0, 5.3, 0.78, 0.2 }, { 0.5, 4.7, -0.8, 1 }, { -0.5, 4.7, -0.8, 1 }, { 0.5, 4.9, -0.3, 0.8 }, { -0.5, 4.9, -0.3, 0.8 }, { 0.5, 4.5, 0.3, 0.4 }, { -0.5, 4.5, 0.3, 0.4 } },
 	gaits = { -- шаг это один полный взмах хвоста
@@ -196,13 +196,7 @@ P.lie = P.land
 local KEYS = { "t1", "t2", "t3", "ty", "fs", "fd", "fl", "fr", "ft", "pitch", "roll", "y", "look", "nose", "yaw", "tw", "ll", "lr", "fold" }
 function P.offer(o: any, _: number, i: Kit.Info)
 	rest(o, i)
-	local w = (i.own :: any).put
-	for _, k in KEYS do
-		local v = w and w[k]
-		if v then
-			o[k] = v
-		end
-	end
+	Sea.offer(o, i.own, KEYS)
 end
 P.away = P.offer
 
@@ -357,7 +351,7 @@ Narwhal.leave = { long = 1.16, off = OFF, feet = LAND, pose = function(one: any,
 	local back = ease((t - LAND + 0.05) / 0.22) -- отвёл назад, чтобы не задеть, потом поднял
 	w.fs += 0.75 * back
 	w.fold = 0.4 * back
-	one.body.own.put = w
+	one.body.own.put, one.body.own.part = w, side
 	return "offer", 0.12
 end }
 function Narwhal.spot(one: any): CFrame
@@ -415,7 +409,8 @@ end
 -- Прощается лопастью: поднял хвост, помахал, толкнулся, нырнул, последним ушёл хвост.
 function Narwhal.depart(q: any, dt: number, tools: any): (CFrame, string?, number, boolean)
 	local b, t = q.body, q.t
-	local side = if q.side0 then q.side0 else -1
+	local side: number = b.own.part or -1
+	b.own.bye = t
 	local up = hill(t, 0.06, 0.34, 1.0, 1.25)
 	local at, w, gone = Sea.leave(q, dt, 1.15, 26, 1.75, 0.8)
 	local flap = sin(t * 11)
@@ -425,7 +420,7 @@ function Narwhal.depart(q: any, dt: number, tools: any): (CFrame, string?, numbe
 		t1 = 0.25 * (1 - up) - 0.35 * up + drive * (0.15 + 0.3 * sin(stroke)) * (1 - w) + 0.35 * ease(w * 1.6),
 		t2 = 0.3 - 0.35 * up + 0.22 * up * flap + drive * 0.34 * sin(stroke - 0.8) * (1 - w) - 0.2 * w,
 		t3 = 0.35 - 0.35 * up + 0.4 * up * sin(t * 11 - 0.9) + drive * 0.5 * sin(stroke - 1.6) * (1 - w),
-		ty = -0.25 * up * sin(t * 2.6), look = side * 0.8 * (1 - ease((t - 0.95) / 0.3)), nose = 0.06, fs = 0.95, fold = 0.4, fd = 0.2, y = -0.12, pitch = -0.06 * up,
+		ty = -0.25 * up * sin(t * 2.6), look = -side * 0.8 * (1 - ease((t - 0.95) / 0.3)), nose = 0.06, fs = 0.95, fold = 0.4, fd = 0.2, y = -0.12, pitch = -0.06 * up,
 	}
 	if w > 0.22 and not q.dug then
 		q.dug = true
