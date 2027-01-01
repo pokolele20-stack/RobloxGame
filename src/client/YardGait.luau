@@ -16,7 +16,7 @@ local ORDER: { [string]: Order } = {
 }
 -- Тяжёлые не скачут: мамонт идёт иноходью, черепаха и тараска быстро шагают, кабан, тапир и ящеры рысят. Остальные по своему строению.
 local RUN: { [string]: string } = {
-	frost_mammoth = "amble", grove_tortoise = "walk", void_tarasque = "walk", toxic_hydra = "walk", lava_babirusa = "trot", candy_baku = "trot", dune_ammit = "trot", yeti_king = "ape",
+	frost_mammoth = "amble", grove_tortoise = "walk", void_tarasque = "walk", toxic_hydra = "walk", lava_babirusa = "trot", candy_baku = "trot", dune_ammit = "trot", prism_ceratops = "trot", shatter_bull = "trot", yeti_king = "ape",
 	moss_shoebill = "bird", dune_secretary = "bird", inferno_dragon = "biped",
 }
 -- Как под седлом: рост там, частота шага и бега от скорости, доля опоры.
@@ -24,6 +24,8 @@ type Seat = { h: number, walk: { number }, run: { number } }
 local SEAT: { [string]: Seat } = {
 	storm_wolf = { h = 8.2, walk = { 0.72, 0.075, 0.6 }, run = { 1.75, 0.021, 0.27 } },
 	frost_mammoth = { h = 12.2, walk = { 0.55, 0.11, 0.62 }, run = { 0.95, 0.06, 0.42 } },
+	prism_ceratops = { h = 9.1, walk = { 0.34, 0.084, 0.64 }, run = { 0.8, 0.0235, 0.41 } }, -- быстрее рыси во дворе не бежит: галоп у них с 27 и 23 studs/с
+	shatter_bull = { h = 8.9, walk = { 0.42, 0.082, 0.64 }, run = { 1, 0.03, 0.43 } },
 }
 local PACE: { [string]: { number } } = { gallop = { 1.85, 0.021 }, trot = { 1.45, 0.055 }, biped = { 1.15, 0.05 }, bird = { 1.1, 0.035 }, walk = { 0.8, 0.075 }, amble = { 1.05, 0.06 }, ape = { 1, 0.05 }, hop = { 0.9, 0.03 } }
 local BODY: { [string]: string } = { amble = "walk" } -- чьим бегом качается тело

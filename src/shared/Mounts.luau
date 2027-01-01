@@ -5,7 +5,6 @@ Mounts.KIND = { -- вид и его файл в src/client/mounts
 	storm_wolf = "StormWolf",
 	frost_mammoth = "FrostMammoth",
 	frost_jerboa = "FrostJerboa",
-	prism_ceratops = "PrismCeratops",
 	inferno_dragon = "InfernoDragon",
 	hoop_cobra = "HoopCobra",
 	yeti_king = "YetiKing",
