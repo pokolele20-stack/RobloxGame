@@ -581,6 +581,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			local p, face = spot(l, 0)
 			if l.mode == "free" then
 				step(l, p, face, if want == "land" then (if l.front then 0.05 else 0.1) else 0.16, 0)
+				l.q = 0 -- опускается из воздуха, а не толкнулась: поднимать её над снегом не надо
 				l.curl = 0
 			elseif l.mode == "step" then
 				if l.dur >= 1 then -- шаг начат в беге: доносит
