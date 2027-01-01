@@ -289,7 +289,7 @@ function Imp.climb(one: any, t: number, tools: any): (Stance.Spec, any)
 		local h = SAT - (one.hipT or LET)
 		local v: Vector3, p: Vector3 = one.hipV or Vector3.zero, one.hipAt or hip
 		v = V3(clamp(v.X, -4, 8), clamp(v.Y, 14, 25), clamp(v.Z, -4, 10))
-		local spring = 0.75 * (1 - clamp((t - SAT) / 0.1, 0, 1)) ^ 2 -- последние полстада принимают согнутые ноги
+		local spring = 0.75 * (1 - clamp((t - SAT) / (0.07 + 0.06 * max(0, k - 1)), 0, 1)) ^ 2 -- последние полстада принимают согнутые ноги
 		hip = p + v * h * fly + (sit + V3(0, spring, 0) - p - v * h) * fly * fly -- летит с той скоростью, с какой отпустили, и попадает в седло
 	end
 	local yaw = face * (1 - ease((t - LET + 0.06) / 0.42))
