@@ -16,7 +16,7 @@ local TAU = pi * 2
 
 local PLUME, FAN = { 2.4, 0.35, 0.3 }, { 3.1, 0.32, 0.3 }
 local Bird: any = {
-	height = 10.4, run = 40, nose = 3, zoom = 17, bounce = 18, start = 0.9, turn = 0.95, spring = 1.28, room = 6, bye = true, fidget = true, print = 0.9, settle = 0.2, tread = 0.2, toe = 0.7, touch = 0.05,
+	height = 10.4, run = 40, nose = 3, zoom = 17, bounce = 18, start = 0.59, turn = 0.95, spring = 1.28, room = 6, bye = true, fidget = true, print = 0.9, settle = 0.2, tread = 0.2, toe = 0.7, touch = 0.05,
 	hinge = V3(0, 3.7, 0.3), rake = 0.45, seat = V3(0, 4.5, 0.62), grip = { V3(0.42, 5.3, -0.3), V3(0.42, 5.25, -0.25) }, reins = true, upright = true, strut = 0.3, fold = 0.5, wide = 1.7, hang = V3(1.15, -1.0, -0.75), bow = 0.5, close = 0.8,
 	pad = { { -0.3, 4.79, 0.00, 1.00 }, { 0, 4.85, 0.00, 1.00 }, { 0.3, 4.79, 0.00, 1.00 }, { -0.3, 4.57, 0.30, 1.00 }, { 0, 4.66, 0.30, 1.00 }, { 0.3, 4.57, 0.30, 1.00 }, { -0.3, 4.44, 0.60, 1.00 }, { 0, 4.51, 0.60, 0.00 }, { 0.3, 4.44, 0.60, 1.00 }, { -0.3, 4.37, 0.90, 0.00 }, { 0, 4.45, 0.90, 0.00 }, { 0.3, 4.37, 0.90, 0.00 }, { -0.3, 4.32, 1.20, 0.00 }, { 0, 4.27, 1.20, 0.00 }, { 0.3, 4.32, 1.20, 0.00 } },
 	push = 1.3,

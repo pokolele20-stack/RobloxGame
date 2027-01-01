@@ -18,8 +18,8 @@ local TAU = pi * 2
 
 local LEAF = { 1.5, 0.3, 0.4 }
 local Shoebill: any = {
-	height = 9.7, run = 34, nose = 4.5, zoom = 16, bounce = 16, start = 0.9, turn = 0.95, spring = 1.05, room = 7, bye = true, fidget = true, print = 1, settle = 0.24, tread = 0.24, toe = 0.6, touch = 0.05,
-	glide = { fall = 13, flap = 32, over = 11 },
+	height = 9.7, run = 34, nose = 4.5, zoom = 16, bounce = 16, start = 0.61, turn = 0.95, spring = 1.05, room = 7, bye = true, fidget = true, print = 1, settle = 0.24, tread = 0.24, toe = 0.6, touch = 0.05,
+	glide = { fall = 13, flap = 38, over = 11 },
 	hinge = V3(0, 4.0, 0.6), rake = 0.5, seat = V3(0, 5.1, 1.35), grip = { V3(0.62, 6.25, 0.3), V3(0.62, 6.2, 0.35) }, reins = true, upright = true, strut = 0.3, fold = 0.55, wide = 2.1, hang = V3(1.2, -1.0, -0.8), bow = 0.5, close = 0.8,
 	pad = { { -0.3, 5.74, 0.70, 1.00 }, { 0, 5.66, 0.70, 1.00 }, { 0.3, 5.74, 0.70, 1.00 }, { -0.3, 5.45, 0.95, 1.00 }, { 0, 5.35, 0.95, 1.00 }, { 0.3, 5.45, 0.95, 1.00 }, { -0.3, 4.86, 1.20, 1.00 }, { 0, 5.05, 1.20, 1.00 }, { 0.3, 4.86, 1.20, 1.00 }, { -0.3, 4.52, 1.45, 0.00 }, { 0, 4.57, 1.45, 0.00 }, { 0.3, 4.52, 1.45, 0.00 }, { -0.3, 4.37, 1.70, 0.00 }, { 0, 4.37, 1.70, 0.00 }, { 0.3, 4.37, 1.70, 0.00 }, { -0.3, 3.81, 1.95, 0.00 }, { 0, 4.05, 1.95, 0.00 }, { 0.3, 3.81, 1.95, 0.00 } },
 	push = 1.3,
@@ -27,6 +27,11 @@ local Shoebill: any = {
 	gaits = {
 		{ name = "stalk", gait = { from = 0, rate = function(v) return 0.62 + 0.08 * v end, duty = 0.62, high = { B = 0.7 }, curl = { B = 0.9 }, off = { LegL = 0, LegR = 0.5 }, hit = 0.35 } },
 		{ name = "dash", gait = { from = 10, rate = function(v) return 1.5 + 0.033 * v end, duty = 0.24, high = { B = 0.5 }, curl = { B = 0.9 }, off = { LegL = 0, LegR = 0.5 }, hit = 0.75 } },
+	},
+	-- Как ходит тяжёлая цапля: лапа касается под телом, тело проезжает, толкают пальцы; щиколотка идёт вперёд первой, пальцы волочатся за ней и раскрываются перед самой землёй.
+	stride = {
+		stalk = { B = { roll0 = 0.01, flat = 0.3, from = 0.45, sl = 0.1, ext = 0.97, swing = { { -0.1, V3(0.6, -1.75, 0.85) }, { 0, V3(0.8, -1.65, 0.90) }, { 0.2, V3(1.25, -1.20, 0.85) }, { 0.38, V3(1.15, -0.95, 0.50) }, { 0.52, V3(0.55, -0.88, 0.10) }, { 0.64, V3(0, -1.05, -0.35) }, { 0.82, V3(-0.1, -1.45, -0.72) }, { 1, V3(0.01, -1.78, -0.55) }, { 1.1, V3(0.01, -1.90, -0.25) } } } },
+		dash = { B = { roll0 = 0.01, flat = 0.3, from = 0.45, sl = 0.1, ext = 0.975, swing = { { -0.1, V3(0.8, -1.50, 1.30) }, { 0, V3(1, -1.30, 1.55) }, { 0.16, V3(1.35, -1.05, 1.15) }, { 0.34, V3(1.2, -0.92, 0.55) }, { 0.48, V3(0.6, -0.86, 0.12) }, { 0.6, V3(0.05, -1.00, -0.32) }, { 0.78, V3(-0.1, -1.35, -0.85) }, { 0.92, V3(-0.02, -1.62, -0.90) }, { 1, V3(0.01, -1.78, -0.70) }, { 1.1, V3(0.01, -1.85, -0.30) } } } },
 	},
 	soft = { Crest = LEAF, Tail = { 2.2, 0.45, 0.25 } },
 	poses = {},
@@ -125,7 +130,7 @@ function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	local v = keys(STROKE, min(f, 1)) + 0.05 * sin(i.t * 2.9) * ease(f - 0.6)
 	v = v * (1 - near) + near * (0.5 + 0.4 * sin(i.t * 12))
 	o.pitch = -0.86 + 0.26 * rise + 0.42 * near
-	o.y = (keys(HEAVE, min(f, 1.1)) :: number) * (1 - near)
+	o.y = (keys(HEAVE, min(f, 1.1)) :: number) * (1 - near) - 0.12 * near
 	o.roll = 0.035 * sin(i.t * 2.1)
 	both(o, mix(RUN, beat(v), 0.4 + 0.6 * ease(f / 0.1)))
 	o.neck, o.nose = 0.08 + 0.1 * near - 0.1 * rise, 0.02 + 0.1 * rise - 0.2 * near
@@ -135,11 +140,12 @@ function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	if i.up <= 0 and f > 0.3 then
 		open = 1
 	end
+	local dig = clamp(i.speed / Shoebill.run, 0, 1) * (1.3 * ease((0.95 - i.up) / 0.9) - 0.7) -- на бегу перед касанием лапы уже идут назад, навстречу снегу
 	for _, key in { "L", "R" } do
 		local late = if key == "L" then 0 else 0.08
 		local u = max(0, f - late)
 		local hang: Vector3 = keys(TRAIL, min(u, 1.5)) + V3(0, 0.1 * sin(i.t * 2.7 + late * 9), 0.15 * sin(i.t * 2.1 + late * 12)) * ease((u - 0.7) / 0.4)
-		local low = V3(0, 0.12 - min(0.7, 1.0 * max(0, i.up)), -0.5 + 4 * late)
+		local low = V3(0, 0.12 - min(0.7, 1.0 * max(0, i.up)), -0.15 + 3 * late + dig)
 		paw(o, key, o.pitch :: number, hang:Lerp(low, open), 1.0 * (1 - open) - 0.25 * open * clamp(i.up / 1.5, 0, 1))
 	end
 end
