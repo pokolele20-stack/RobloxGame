@@ -36,7 +36,7 @@ function Kerb.mill(side: number, k: number): Mill
 end
 -- Где на полотне бежит этот зверь: на столько вперёд от середины.
 function Kerb.stand(m: Mill, b: Walk.Body): number
-	return max(0.9 * b.back - 7.4 * m.k, min(5 * m.k - b.nose, 6.2 * m.k - b.tail, 0.8 * m.k))
+	return max(0.9 * b.back - 7.4 * m.k, min(3.7 * m.k - b.nose, 6.2 * m.k - b.tail, 0.3 * m.k)) -- перед мордой место лакомству
 end
 -- Высота над настилом: заход и полотно.
 local function deck(m: Mill?, x: number, z: number): number

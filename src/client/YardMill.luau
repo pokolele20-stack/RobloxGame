@@ -22,6 +22,7 @@ export type Unit = {
 	prompt: ProximityPrompt?, click: ClickDetector?,
 }
 local of: { [any]: Unit } = {}
+local SLAT = { run_1 = Color3.fromHex("B06A36"), run_2 = Color3.fromHex("434D72"), run_3 = Color3.fromHex("FFC53A"), run_4 = Color3.fromHex("3E3858") }
 
 -- Во сколько раз крупнее модели: по самому большому из живущих дома.
 function Mill.size(player: any): number
@@ -52,6 +53,11 @@ function Mill.build(player: any, plot: number, tread: number, k: number, parent:
 		local p = Make.part(size * k, at * (CF(place.Position * k) * place.Rotation), Color3.new(1, 1, 1), f)
 		p.Transparency, p.CanCollide, p.CastShadow = 1, true, false
 		return p
+	end
+	-- Рейки полотна едут на одну и начинают сначала: у барабанов под ними то и дело открывалась бы щель. В ней лежит такая же рейка.
+	for _, z in { -7.35, 7.5 } do
+		local p = Make.part(V3(7.7, 0.3, 1.7) * k, at * CF(0, 2.02 * k, z * k), SLAT[id], f)
+		p.CastShadow = false
 	end
 	-- На неё можно взойти: тело, заход клином, впереди пульт со столбами.
 	hard(V3(9.6, 2.2, 17.2), CF(0, 1.1, 0))
@@ -119,7 +125,7 @@ local function fish(u: Unit, pet: any, on: boolean, dt: number)
 		r.want = if r.want == Vector3.zero then V3(0, head.Y, nose.Z) else r.want:Lerp(V3(0, head.Y, nose.Z), min(1, dt * 1.5))
 	end
 	nose = if r.want == Vector3.zero then nose else r.want
-	nose = V3(0, nose.Y, max(nose.Z, -6.4 * k)) -- за пульт не улетает
+	nose = V3(0, nose.Y, max(nose.Z, -6 * k)) -- за пульт не улетает
 	local t = os.clock()
 	local up = 1 - (1 - r.show) ^ 3
 	local foot = V3(u.deck.dir * 4.25 * k, 2.3 * k, clamp(nose.Z + 3 * size, -5.4 * k, 6 * k))
@@ -184,7 +190,10 @@ function Mill.shot(u: Unit, s: string, size: number?, view: Vector2): (CFrame, n
 	local function at(x: number, y: number, z: number): Vector3
 		return V3(m.x + m.dir * x, y, m.z + z)
 	end
-	local eye = at(mid + far * 0.16, belt + 0.62 * body.tall + 1.2, -far)
+	-- Над калиткой висит гирлянда: отойти дальше неё нельзя, крупного снимает шире. Столб арки не закрывает ни морды, ни лакомства.
+	local deep = min(far, m.z - Rules.TO - 1.5)
+	fov = min(76, math.deg(math.atan(tan * far / deep)) * 2)
+	local eye = at(mid + far * 0.06, belt + 0.62 * body.tall + 1.2, -deep)
 	local see = at(mid, belt + 0.45 * body.tall, 0)
 	return u.at * A(0, m.dir * pi / 2, 0) * CF(-m.x, -HIGH, -m.z) * CFrame.lookAt(eye, see), fov
 end

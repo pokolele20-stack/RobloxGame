@@ -1536,9 +1536,9 @@ local function jogging(y: Item, inCamp: boolean, dt: number, every: (Vector3, nu
 		pet, y.run = nil, nil
 	end
 	if pet and pet.role == role then
-		if call and not call.cut and call.t > 0.5 then -- далеко: остаток дороги бежит с места, которого камера не видит
+		if call and not call.cut and call.t > 0.45 then -- далеко: остаток дороги бежит с места, которого камера не видит
 			local jog: any = pet.jog
-			local long = jog.on - pet.c - jog.cut - max(0.2, 2.1 - call.t)
+			local long = jog.on - pet.c - jog.cut - max(0.2, 1.7 - call.t)
 			local size = pet.rig.height
 			while long > 0.1 and not call.cut and every(pet.at.Position, size, math.huge) == 0 do
 				local p = (pet.extra :: any)(pet.c + long).at.Position - (pet.belt :: any)(pet.c + long)

@@ -55,7 +55,7 @@ local pets, t = team(if who then { `{string.gsub(who, "-", "_")}:normal:{string.
 State.set(state({ speed = 9e6, best = BEST, rebirths = REB, pets = pets, team = t, tread = 4, runs = 20, hatched = 20, settings = { mill = true } }))
 me.attrs.Best, me.attrs.Rebirths, me.attrs.Home = BEST, REB, "storm_wolf:normal:10,moss_shoebill:normal:10,frost_jerboa:normal:10"
 if string.find(arg, "_solo") then me.attrs.Home = "" end
-local others = string.match(arg, "_g([%u%d]%w*)") -- _gNM: во дворе живут другие, по букве на вид
+local others = string.match(arg, "_g(%w+)") -- _gNM: во дворе живут другие, по букве на вид
 if others then
 	local names = { t = "prism_ceratops", b = "shatter_bull", c = "hoop_cobra", N = "frost_narwhal", M = "frost_mammoth", K = "snow_markhor", P = "leaf_pangolin", T = "grove_tortoise", S = "spirit_stag", J = "frost_jerboa", W = "storm_wolf", B = "moss_shoebill", L = "sun_lion", D = "night_panther", Q = "celestial_qilin", A = "dune_ammit", U = "candy_baku", Y = "yeti_king", R = "lava_babirusa", E = "ember_tarsier", O = "sand_moloch", I = "crystal_dimetrodon", V = "void_tarasque", H = "magma_therizino", C = "dune_secretary", Z = "shroom_armadillo", X = "phoenix", G = "nebula_quetzal", F = "inferno_dragon", ["1"] = "toxic_hydra", ["2"] = "astral_leviathan", ["3"] = "prism_mantis", ["4"] = "star_anomalocaris", ["5"] = "crystal_nautilus", ["6"] = "candy_glaucus", ["7"] = "candy_hippocampus", ["8"] = "candy_kraken", ["9"] = "toxic_angler", ["0"] = "moon_moth", a = "crystal_dragon" }
 	me.attrs.Home = string.gsub(others, "%w", function(c) return names[c] .. `:normal:{string.match(arg, "_m(%d+)") or 10},` end) -- _m20: все двадцатого уровня

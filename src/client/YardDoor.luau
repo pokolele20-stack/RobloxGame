@@ -327,7 +327,7 @@ function Door.jog(y: any, pet: Life.Pet, now: number, clock: number, hurry: bool
 		local climb, soft = Kerb.climb(mill, body)
 		local high = if z > 0 and z < Kerb.DEEP then at.Y else 0
 		local t = c + (if hurry then 0.05 else 0.4) + (if high > 0.3 then 0.45 else 0)
-		speed = math.clamp(body.run * (if hurry then 1.6 else 1.2), if hurry then 20 else 13, if hurry then 27 else 20)
+		speed = math.clamp(body.run * (if hurry then 1.75 else 1.2), if hurry then 20 else 13, if hurry then 27 else 20)
 		local out = if z < Kerb.DEEP then Kerb.search(Plots.side(y.plot), slots(y), Life.field(y), body, x, z, true) else nil
 		local function make(shift: number, slow: number): Ride
 			local way: { Kerb.Point } = if out then out(climb[1][1] + shift * 0.2) else { { x, z } }
