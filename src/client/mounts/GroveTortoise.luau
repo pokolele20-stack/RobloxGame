@@ -149,13 +149,16 @@ function P.trot(o: Kit.Pose, p: number)
 	o.Jaw = Vector3.zero
 	o.BL, o.BR, o.FL, o.FR = V3(0, 0, -0.132), V3(0, 0, -0.132), V3(0, 0, 2.21), V3(0, 0, 2.21)
 end
-function P.dash(o: Kit.Pose, p: number)
+function P.dash(o: Kit.Pose, p: number) -- частят только лапы: панцирь плывёт ровно, иначе крону наверху мотало бы вместе с седоком
 	P.trot(o, p)
-	o.y = LIFT - 0.1 + 0.19 * wave(p, 0.175, 2)
-	o.pitch -= 0.03
-	o.roll *= 1.15
+	o.y = LIFT - 0.1 + 0.07 * wave(p, 0.175, 2)
+	o.x *= 0.35
+	o.roll *= 0.3
+	o.pitch = 0.012 * wave(p, 0.05, 2) - 0.05
+	o.bend *= 0.6
+	o.twist *= 0.5
 	neck(o, 0.25, 0.1)
-	o.Crown += V3(0.08 + 0.04 * wave(p, 0.36, 2), 0, 0.05 * wave(p, 0.38))
+	o.Crown = V3(0.16 + 0.025 * wave(p, 0.34, 2), 0, 0.03 * wave(p, 0.36))
 	o.Jaw = V3(-0.14 - 0.06 * wave(p, 0.3, 2), 0, 0) -- старается, рот приоткрыт
 	o.BL, o.BR, o.FL, o.FR = V3(0, 0, 0.4), V3(0, 0, 0.4), V3(0, 0, 2.09), V3(0, 0, 2.09)
 end
