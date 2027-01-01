@@ -179,7 +179,7 @@ end
 check("целое сохранение не меняется", #Save.check(pa.Data) == 0)
 
 -- Ящики: шар и дорога
-local e, de = join("Г", function(d) d.Speed = 3000 end)
+local e, de = join("Г", function(d) d.Speed = 3000 d.Settings.g_done = true end) -- не новичок: тому первый ящик дарит обучение (firstserver)
 local uid = P.addPet(de, "storm_wolf", "normal")
 de.Trek.Fly = { from = 1000, w = 1, quick = true, who = { uid } }
 Camp.now = function() return 1100 end Camp.roll = function() return 0.99 end
