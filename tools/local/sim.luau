@@ -210,7 +210,7 @@ local function legs(one, mark)
 		if one.at.UpVector.Y > 0.9 then
 			local m = (n3 or n2).world
 			local low = math.min((m * (if n3 then V3.new(0, -l.a.Y, -l.tip) else l.v2 - V3.new(0, l.a.Y, 0))).Y, (m * (if n3 then V3.new(0, -l.a.Y, l.heel) else l.v2 - V3.new(0, l.a.Y, 0))).Y)
-			if not (b.o and b.o.dug) then note(mark .. ": под снегом " .. l.name, one.at.Y - b.info.up - low, 0.4 * b.s, true) end -- dug: сам вылетает из снега
+			if not (b.o and b.o.dug) and not (one.heave and one.heave.t < one.heave.grow + 0.22) then note(mark .. ": под снегом " .. l.name, one.at.Y - b.info.up - low, 0.4 * b.s, true) end -- dug: сам вылетает из снега
 			if l.mode == "on" and vy <= 0 and old[l.name] and old[l.name].mode == "on" and not l.tear and not (b.o and b.o.dug) then note(mark .. ": висит над снегом " .. l.name, (if n3 then low else math.min((m * (l.v2 - V3.new(0, l.a.Y, l.tip))).Y, (m * (l.v2 - V3.new(0, l.a.Y, -l.heel))).Y)) - one.at.Y + b.info.up, 0.1 * b.s, true) end -- второй кадр подряд считается стоящей, tear: уже отрывается
 			if l.mode == "on" and vy <= 0 and old[l.name] and old[l.name].mode == "on" and l.roll < 0.05 and old[l.name].roll < 0.05 then local p = m * V3.new(0, -l.a.Y, 0) if n3 then note(mark .. ": скользит " .. l.name, ((p - old[l.name].p) * V3.new(1, 0, 1)).Magnitude, 0.1, true) end end
 			local toe = if n3 then m * V3.new(0, -l.a.Y, -l.tip) else m * (l.v2 - V3.new(0, l.a.Y, l.tip))

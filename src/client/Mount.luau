@@ -540,7 +540,7 @@ local function heap(one: One, at: Vector3, t: number)
 	elseif not one.hits.heap then
 		one.hits.heap = true
 		local k = one.look.height / 8.2
-		Heave.start(one, CF(at) * one.start.Rotation, V3(8.5, 4.6, 10.5) * k, DIG)
+		Heave.start(one, CF(at) * one.start.Rotation, V3(8.5 * k, 4.6 * k, clamp(2.1 * one.look.nose * one.body.s + 2, 10.5 * k, 13 * k)), DIG) -- длинная морда не торчит из склона
 	end
 end
 
@@ -618,7 +618,7 @@ local function rider(one: One, dt: number)
 			if j < 1 then
 				b.own.leap = clamp(0.12 + 0.88 * j, 0, 1)
 				want = "air"
-				base *= CF(0, -1.35 * one.look.height * (1 - ease((j + 0.1) / 0.42)) + 3 * (one.look.hop or 1) * max(0, sin(pi * clamp((j - 0.1) / 0.9, 0, 1))), 0)
+				base *= CF(0, -one.look.height * (1.35 * (1 - ease((j + 0.1) / 0.42)) + 0.9 * (1 - ease((j + 0.4) / 0.35))) + 3 * (one.look.hop or 1) * max(0, sin(pi * clamp((j - 0.1) / 0.9, 0, 1))), 0)
 			elseif not one.hits.down then
 				one.hits.down = true
 				b.phase = one.look.alight or one.look.touch or 0.43
