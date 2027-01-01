@@ -344,7 +344,11 @@ function Kraken.plant(b: any, full: CFrame)
 		b.armPull = held
 		local pull = held[x]
 		pull.w = if w > 0.6 then 1 else min(18 + 62 * (b.racing or 0), pull.w + 34 * dt) -- отпустил седока: рука сперва идёт по инерции, потом поднимается
+		local before = a.loc
 		a.loc, pull.v = chase(a.loc, pull.v, goal, if w > 0.6 then 120 else pull.w, dt)
+		if w > 0.6 and dt > 0 then
+			pull.v = (a.loc - before) / dt -- вела цель: дальше с той же скоростью
+		end
 		local wob = V3(0, 0.25 * s * sin(b.t * 1.7 + side), 0.25 * s * sin(b.t * 1.1 + 2 * side)) * (1 - w)
 		a.pole, pull.pv = chase(a.pole, pull.pv, b.o["p" .. x] or V3(0.8, -0.7, 0.1), if w > 0.6 then 30 else min(pull.w, 14 + 30 * (b.racing or 0)), dt)
 		local k, e, perp = bow(a, a.loc + wob, mirror(a.pole, side))

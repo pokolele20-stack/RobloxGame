@@ -38,6 +38,7 @@ local P = Glaucus.poses
 local PAIRS = { "A", "C", "D" }
 local DEFAULT: { [string]: any } = { A = V3(-0.1, 0, 0), C = V3(0.1, 0, 0), D = V3(0.2, 0, 0), a = V3(0.1, 0, 0), c = V3(0.1, 0, 0), d = V3(0.1, 0, 0), t1 = 0, t2 = 0.8, t3 = 0.9, t4 = -0.5, ty = 0, rein = 0, perk = 0, turned = 0 }
 local TIPS: { [string]: { Vector3 } } = { A = { V3(1.35, 0.62, -1.05), V3(2.5, 0.65, -0.95), V3(2.64, 1.35, -0.7) }, C = { V3(1.7, 0.24, 0.12), V3(1.95, 0.95, 0.5), V3(1.6, 0.6, 1.15) }, D = { V3(1.1, 0.52, 1.3), V3(1.2, 0.8, 1.75) } }
+local UPTO = { A = -0.3, C = -0.3, D = -0.5 }
 local REACH = { A = 2.1, C = 1.4, D = 0.9 }
 function Glaucus.finish(o: any, b: any, dt: number)
 	for k, v in DEFAULT do
@@ -57,7 +58,7 @@ function Glaucus.finish(o: any, b: any, dt: number)
 	o.roll = (o.roll or 0) + spin
 	o.twist, o.tilt = (o.twist or 0) + spin * 0.25, (o.tilt or 0) + spin * 0.6
 	o.y = (o.y or 0) + Glaucus.lift(spin)
-	local fold = sin(spin) ^ 2 -- на боку плавники прижаты, иначе упрутся в снег
+	local fold = max(sin(spin) ^ 2, 0.85 * (own.tuck or 0)) -- на боку плавники прижаты, иначе упрутся в снег
 	local tail = b.tail or Sea.chain(b, { { "Tail", 4.4, 0.6 }, { "Tail2", 3.6, 0.55 }, { "Tail3", 3, 0.5 }, { "Tail4", 2.4, 0.42 } })
 	b.tail = tail
 	local wag = clamp(b.spin[4] * 0.1, -0.3, 0.3)
@@ -78,8 +79,16 @@ function Glaucus.finish(o: any, b: any, dt: number)
 			local arm = o[kind] + (o[key] or Vector3.zero)
 			local hand = o[string.lower(kind)] + (o[string.lower(kind) .. x] or Vector3.zero)
 			arm += V3(-0.5 * side * bank, -side * bank, 0) -- внутренний плавник тормозит и вниз, наружный вверх
-			arm = arm:Lerp(V3(0.75, 0.1, 0), fold)
-			hand = hand:Lerp(V3(0.6, 0, 0), fold)
+			local front = kind == "A" and b.state == "trick" -- бревном: передние к морде, сзади по боку бежит игрок
+			arm = arm:Lerp(if front then V3(-0.85, 0.15, 0) else V3(0.75, 0.1, 0), fold)
+			hand = hand:Lerp(if front then V3(-0.55, 0.1, 0) else V3(0.6, 0, 0), fold)
+			if b.state ~= "trick" then
+				arm = V3(arm.X, max(arm.Y, UPTO[kind]), arm.Z) -- выше плавник прошёл бы сквозь седока
+			end
+			if side == own.over and (kind == "A" or kind == "C" and not own.aside) then -- игрок проходит под ним к спине
+				local up = own.raise or 0
+				arm, hand = arm:Lerp(V3(0.1, -1.25, 0), up), hand:Lerp(V3(0, -0.3, 0), up)
+			end
 			Sea.bend(b, q.arm, V3(arm.Z, -side * arm.X, -side * arm.Y), dt)
 			Sea.bend(b, q.hand, V3(hand.Z, -side * hand.X, -side * hand.Y), dt)
 		end
@@ -217,7 +226,7 @@ function P.air(o: any, _: number, i: Kit.Info)
 	o.arch = keys({ { 0, -0.1 }, { 0.4, 0.12 }, { 1, 0 } }, u)
 	o.swell = 0.14 * glide
 	local flap = 0.12 * sin(i.t * 15) * glide
-	o.A, o.a = V3(0.1 - 0.2 * glide, 0.85 * clap - 0.3 * glide + flap, 0), V3(0.3 * clap, 0.5 * clap - 0.25 * glide + flap, 0)
+	o.A, o.a = V3(0.1 - 0.42 * glide, 0.85 * clap + 0.1 * glide + flap, 0), V3(0.3 * clap - 0.2 * glide, 0.5 * clap + 0.1 * glide + flap, 0) -- вперёд и в стороны: над седоком пусто
 	o.C, o.c = V3(0.2 - 0.1 * glide, 0.7 * clap - 0.3 * glide + flap, 0), V3(0.3 * clap, 0.4 * clap - 0.2 * glide, 0)
 	o.D, o.d = V3(0.3, 0.6 * clap - 0.3 * glide, 0), V3(0.2, 0, 0)
 	o.t1, o.t2, o.t3, o.t4 = 0.25 - 0.3 * u, 1.0 - 0.3 * u, 1.2 - 0.5 * u, -0.3 - 0.5 * u
@@ -230,7 +239,7 @@ end
 function P.land(o: any, _: number, i: Kit.Info)
 	rest(o, i)
 	o.y, o.swell, o.pitch = -0.26, -0.08, -0.02
-	o.A, o.C, o.D = V3(-0.1, 0.1, 0), V3(0.1, 0.1, 0), V3(0.2, 0.1, 0)
+	o.A, o.C, o.D = V3(-0.3, 0.25, 0), V3(0.1, 0.1, 0), V3(0.2, 0.1, 0)
 end
 P.lie = P.land
 local KEYS = { "y", "x", "z", "pitch", "roll", "yaw", "look", "nose", "tilt", "jaw", "swell", "arch", "bend", "t1", "t2", "t3", "t4", "ty", "perk", "A", "C", "D", "a", "c", "d", "AL", "AR", "CL", "CR", "DL", "DR", "aL", "aR", "cL", "cR", "dL", "dR" }
@@ -249,7 +258,7 @@ function Glaucus.rest(b: any, side: number): Vector3
 	return Kit.bone(b, name) * (V3(KNOB.X * side, KNOB.Y, KNOB.Z) * b.s - b.homes[name])
 end
 function Glaucus.sit(one: any, _: any, _: number): Stance.Spec
-	one.body.own.rein, one.body.own.aside = 1, nil
+	one.body.own.rein, one.body.own.aside, one.body.own.tuck, one.body.own.over = 1, nil, nil, nil
 	return Saddle.sit(one)
 end
 
@@ -267,6 +276,7 @@ local function open(side: number, w: number): any -- руки со сторон�
 		["A" .. x] = V3(-0.95, 0.15, 0) * w, ["a" .. x] = V3(-0.35, 0.1, 0) * w, ["C" .. x] = V3(0.75, 0.05, 0) * w, ["c" .. x] = V3(0.4, 0, 0) * w, ["D" .. x] = V3(0.5, 0, 0) * w,
 	}
 end
+local RING = { { -9, 4.2 }, { -6, 4.6 }, { -3.5, 4.2 }, { -1, 4.4 }, { 3, 3.6 }, { 7, 3 }, { 11, 2 } } -- морда, передняя пара, середина, задняя, хвост
 local RISE, OUT = 1.5, 0.38
 function Glaucus.enter(one: any, _: CFrame)
 	if one.hits.dig then
@@ -286,6 +296,9 @@ function Glaucus.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame
 	b.own.rein = 0
 	b.own.put = open(one.side, ease(1 - left / 0.45))
 	if not one.hits.dig then
+		base = Sea.skirt(one, base, RING)
+		b.own.tuck = hill(t, 0, 0.25, one.gap - 0.75, one.gap - 0.3) -- обходит игрока: плавники прижаты
+		b.own.over, b.own.raise = one.side, hill(t, one.gap - 0.75, one.gap - 0.45, one.gap - 0.15, one.gap + 0.05)
 		return base, if left < 0.45 then "offer" else nil, 0.25
 	end
 	base = one.goal
@@ -299,6 +312,7 @@ function Glaucus.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame
 	local x = if one.side < 0 then "L" else "R"
 	b.own.put["C" .. x], b.own.put["c" .. x] = BACK, BACK2 -- игрок уже рядом
 	b.own.aside = x
+	b.own.over, b.own.raise = one.side, 1 - ease((u - 0.5) / 0.35) -- вынырнул рядом: ближний плавник поднят над игроком
 	return base * CF(0, y, 0) * A(tip, 0, 0), if u > 0.48 then "offer" else "air", if u > 0.48 then 0.22 else 0.05
 end
 
@@ -322,6 +336,8 @@ Glaucus.board = { long = 1.66, root = 0.36, free = 1.28, sat = SAT, weight = 4, 
 	w.C = V3(0.1, -0.4 * sink, 0)
 	one.body.own.put = w
 	one.body.own.rein = ease((t - 0.98) / 0.24)
+	one.body.own.tuck = nil
+	one.body.own.raise = (one.body.own.raise or 0) * (1 - ease(t / 0.12))
 	return "offer", 0.1
 end }
 function Glaucus.climb(one: any, t: number): (Stance.Spec, any)

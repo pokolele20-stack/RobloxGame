@@ -5,7 +5,7 @@ local Kit = require(script.Parent.Kit)
 local Sound = require(script.Parent.Parent.Sound)
 local Sea = {}
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
-local sin, pi, max, min, clamp, exp = math.sin, math.pi, math.max, math.min, math.clamp, math.exp
+local sin, pi, max, min, clamp, exp, sqrt = math.sin, math.pi, math.max, math.min, math.clamp, math.exp, math.sqrt
 local ease = Kit.ease
 
 function Sea.flip(v: Vector3, side: number): Vector3 -- место слева от зверя для того, кто садится справа
@@ -121,5 +121,49 @@ function Sea.hear(at: Vector3, name: string, pitch: number, loud: number)
 	if far < 80 then
 		Sound.play(name, pitch, loud * (1 - far / 80))
 	end
+end
+-- Стоял рядом и идёт к месту посадки: широкий зверь обходит игрока, а не проходит сквозь него. ring: круги тела { z, радиус } в studs. Дуга подбирается один раз, в первом кадре.
+function Sea.skirt(one: any, base: CFrame, ring: { { number } }): CFrame
+	local q = one.skirt
+	if not q then
+		local way = {}
+		for n = 0, 18 do
+			way[n + 1] = Kit.way(one, n / 18)
+		end
+		local p = one.root.Position
+		local best, most = nil, -1e9
+		local stop = one.spot.Position
+		local function free(dx: number, dz: number, early: number): number
+			local cost = 0
+			for n, c in way do
+				local u = (n - 1) / 18
+				local w = sin(pi * u ^ early)
+				local at = c + V3(dx * w, 0, dz * w)
+				local who = p:Lerp(stop, ease((u - 0.3) / 0.6))
+				for _, r in ring do
+					local d = at * V3(0, 0, r[1]) - who
+					local near = max(0, 1.5 - sqrt(d.X * d.X + d.Z * d.Z) + r[2]) -- чем глубже, тем хуже
+					cost += near * near
+				end
+			end
+			return cost
+		end
+		for _, far in { 0, 3, 5, 7, 9, 12 } do
+			for a = 0, if far == 0 then 0 else 11 do
+				for _, early in if far == 0 then { 1 } else { 0.6, 1 } do
+					local dx, dz = far * math.cos(a * pi / 6), far * sin(a * pi / 6)
+					local d = -free(dx, dz, early) - 0.4 * far
+					if d > most then
+						most, best = d, { V3(dx, 0, dz), early }
+					end
+				end
+			end
+		end
+		q = best :: any
+		one.skirt = q
+		one.gap = max(one.gap, min(1.7, 1.15 + 0.05 * q[1].Magnitude))
+	end
+	local u = clamp(one.t / one.gap, 0, 1)
+	return base + q[1] * sin(pi * u ^ q[2])
 end
 return Sea

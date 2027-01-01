@@ -400,6 +400,10 @@ function Horse.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame, 
 	end
 	base = one.goal
 	local y, u = Sea.rise(one, t, tools, OUT, 11, 2.4, 1.05)
+	local x = if one.side < 0 then "l" else "r"
+	local up = 1 - ease((u - 0.5) / 0.4)
+	b.own.near = x
+	b.own.put["u" .. x], b.own.put["b" .. x] = max(b.own.put["u" .. x], 1.1 * up), min(b.own.put["b" .. x], -0.75 * up)
 	if u > 0.5 and not one.hits.flop then
 		one.hits.flop = true
 		Kit.hit(b, 6 * b.s)
@@ -416,6 +420,10 @@ function P.pop(o: any, _: number, i: Kit.Info) -- вылетел свечкой:
 	o.y, o.pitch, o.neck = 0, 0.12, 0
 	o.hold, o.t1, o.t2, o.t3, o.t4 = 0, 0.2, -0.7, -0.3, -0.3
 	o.wu, o.wb = -0.45, 0.1
+	local x = i.own.near
+	if x then -- рядом стоит игрок: ближнее крыло сложено вверх
+		o["u" .. x], o["b" .. x] = 1.55, -0.75
+	end
 	o.hL, o.hR = V3(0, -0.8, -1.9), V3(0, -1.1, -1.6)
 end
 

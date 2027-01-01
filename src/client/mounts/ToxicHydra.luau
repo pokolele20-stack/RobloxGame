@@ -244,7 +244,7 @@ function P.air(o: any, _: number, i: Kit.Info)
 	o.pitch = keys({ { 0, 0.14 }, { 0.35, 0.08 }, { 0.75, -0.06 }, { 1, 0 } }, u)
 	o.y = keys({ { 0, -0.7 }, { 0.2, -0.3 }, { 0.6, 0 }, { 1, 0 } }, u)
 	-- Головы опаздывают каждая по-своему: на взлёте остались внизу, к земле ещё летят вверх.
-	local late = function(d: number): number return keys({ { 0, -2.6 }, { 0.3, -2.2 }, { 0.7, -0.6 }, { 1, -0.3 } }, u - d) end
+	local late = function(d: number): number return keys({ { 0, -2.1 }, { 0.3, -1.8 }, { 0.7, -0.6 }, { 1, -0.3 } }, u - d) end
 	o.hA, o.tA = V3(0, late(0), -2), V3(-0.25 + 0.3 * u, 0, 0)
 	o.hL, o.tL = V3(0.3, late(0.06) + 0.8, -0.8), V3(-0.3 + 0.5 * u, 0.1, 0.1)
 	o.hR, o.tR = V3(0.3, late(0.12) + 0.5, -0.8), V3(-0.35 + 0.5 * u, 0.15, 0.1)
@@ -357,9 +357,9 @@ function Hydra.arrive(one: any, base: CFrame, _: number, tools: any): (CFrame, s
 	return base, if left < 0.42 then "offer" else nil, 0.3
 end
 
-local ON, LIFT, LET, SAT = 0.6, 0.64, 1.14, 1.5 -- обеими ногами на лбу; шея пошла вверх; оттолкнулся от рогов; сел
+local ON, LIFT, LET, SAT = 0.54, 0.58, 1.08, 1.44 -- обеими ногами на лбу; шея пошла вверх; оттолкнулся от рогов; сел
 local UP = V3(-3.9, 9.7, -0.9)
-Hydra.board = { long = 1.86, root = 0.42, free = 1.44, sat = SAT, weight = 5, pose = function(one: any, t: number): (string?, number)
+Hydra.board = { long = 1.8, root = 0.42, free = 1.38, sat = SAT, weight = 5, pose = function(one: any, t: number): (string?, number)
 	local side, clock = one.side, one.body.t
 	local n, f = letter(side), letter(-side)
 	local w = invite(side, clock)
@@ -370,7 +370,7 @@ Hydra.board = { long = 1.86, root = 0.42, free = 1.44, sat = SAT, weight = 5, po
 	w.y = LOW + 0.95 * up - 0.1 * dip - 0.12 * give
 	w.roll = -side * (0.05 + 0.04 * dip + 0.07 * hill(t, LIFT, LIFT + 0.2, LET - 0.06, LET + 0.2)) -- груз на длинной шее тянет тело набок
 	w.pitch = -0.02 + 0.03 * up
-	local at = DOWN:Lerp(UP, up) + V3(-1.5, 0, -0.7) * sin(pi * up) + V3(0, -0.12 * dip + 1.5 * toss, 0)
+	local at = DOWN:Lerp(UP, up) + V3(-1.5, 0, -0.7) * sin(pi * up) + V3(0, -0.5 * dip + 1.5 * toss, 0)
 	at = at:Lerp(V3(-5.2, 9.9, -1.6), back)
 	w["h" .. n] = to(at, w.y)
 	w["t" .. n] = V3(-0.12 + 0.1 * up - 0.2 * toss * (1 - back), FACE - NOSE + 0.82 * up + 0.45 * back, 0.1 * back)
@@ -402,14 +402,14 @@ function Hydra.climb(one: any, t: number): (Stance.Spec, any)
 	local a, c = at(V3(-STAND.X, STAND.Y, STAND.Z)), at(STAND) -- правая и левая ступни на лбу
 	local snout = at(V3(-0.2, 0.42, -2.4))
 	local r1 = Sea.step(t, P0 + across * 0.5 * k, snout, 0.02, 0.25, 0.5)
-	local rf = Sea.step(t, r1, a, 0.42, ON, 0.45)
+	local rf = Sea.step(t, r1, a, 0.37, ON, 0.45)
 	local lf = Sea.step(t, P0 - across * 0.5 * k, c, 0.2, 0.46, 0.7)
 	local hip: Vector3
 	local dip = hill(t, 0.46, LIFT + 0.04, LIFT + 0.12, LET - 0.12)
 	local spring = ease((t - LET + 0.2) / 0.18) -- разгибается вместе с броском головы
 	if t < LET then
 		local up = ease((t - 0.1) / 0.48)
-		local deck = (a + c) / 2 + out * 0.42 * k * (1 - 0.6 * spring) + V3(0, (-0.85 - 0.4 * dip + 0.7 * spring) * k, 0)
+		local deck = (a + c) / 2 + out * 0.62 * k * (1 - 0.6 * spring) + V3(0, (-0.85 - 0.4 * dip + 0.7 * spring) * k, 0)
 		hip = P0:Lerp(deck, up) + V3(0, -0.3 * k * sin(pi * up), 0)
 		hip = Sea.soft(one, "deck", t, hip, if t < ON then 60 else 34)
 		speed(one, hip, t)
@@ -424,8 +424,8 @@ function Hydra.climb(one: any, t: number): (Stance.Spec, any)
 	local air = hill(t, LET - 0.02, LET + 0.12, SAT - 0.14, SAT)
 	local turn = yaw * (1 - ease((t - LET - 0.02) / 0.3)) -- доворачивается над седлом
 	local bent = hill(t, 0.12, 0.44, LET - 0.16, LET)
-	s.lean = V3(0.5 * bent + 0.5 * air + 0.14 * hill(t, 0, 0.1, 0.2, 0.34), turn, 0.1 * air)
-	s.back = V3(0.4 * bent + 0.22 * dip + 0.15 * air, 0, 0)
+	s.lean = V3(0.2 * bent + 0.5 * air + 0.14 * hill(t, 0, 0.1, 0.2, 0.34), turn, 0.1 * air)
+	s.back = V3(0.15 * bent + 0.2 * dip + 0.15 * air, 0, 0)
 	s.look = V3(0, -0.35 * bent + 0.5 * hill(t, LIFT, LIFT + 0.16, LET - 0.2, LET), 0)
 	local pel = hip + V3(0, stand, 0)
 	local spin = A(0, turn, 0) * A(-0.5 * air, 0, 0)
@@ -485,11 +485,12 @@ Hydra.leave = { long = 1.18, off = 0.34, feet = LAND, pose = function(one: any, 
 	w["h" .. n] = to(at, w.y)
 	w["t" .. n] = V3(-0.1 - 0.15 * down + 0.45 * toss + 0.2 * after, (ASIDE - NOSE) * down, 0.12 * after)
 	w["j" .. n] = 0.02 + 0.25 * after
-	w.hA = V3(-side * 0.8 * down, -1.3 - 0.5 * after, -1.5)
-	w.tA = V3(-0.15 - 0.2 * down, -side * 0.7 * down, 0)
+	local off_, by = ease(t / 0.18), ease((t - 0.42) / 0.3) -- он бежит мимо: отклонилась и прижала гребень, потом проводила взглядом
+	w.hA = V3(-side * (2.9 * off_ - 2.1 * by), -1.3 - 0.5 * after, -1.5 - 0.9 * off_ * (1 - by))
+	w.tA = V3(-0.15 - 0.55 * off_ + 0.35 * by, side * 0.6 * off_ - side * 1.3 * by, -side * 0.15 * off_ * (1 - by))
 	w["h" .. f] = V3(0.35, -1.6, -0.6)
 	w["t" .. f] = V3(-0.22, 0.45 - 1.2 * down, 0)
-	w.stiff = 1.1 + 1.3 * ease(t / 0.2)
+	w.stiff = 0.7 + 1.7 * ease(t / 0.3)
 	one.body.own.put, one.body.own.part = w, side
 	return "offer", 0.1
 end }
@@ -515,7 +516,7 @@ function Hydra.slide(one: any, t: number): (Stance.Spec, any)
 	local hip: Vector3
 	if t < JUMP then
 		hip = keys({ { 0, H }, { 0.1, H + V3(-0.1, 0.35 * k, -0.1) }, { 0.24, n1 + V3(0.2, -0.75 * k, 0.25) }, { 0.4, n2 + V3(0, -0.72 * k, 0) }, { 0.52, top + V3(0, -0.72 * k, 0) - face * 0.1 }, { JUMP + 0.04, top + V3(0, -0.3 * k, 0) + face * 0.5 } }, t)
-		hip = Sea.soft(one, "run", t, hip, 60)
+		hip = Sea.soft(one, "run", t, hip, 48)
 		speed(one, hip, t)
 	else
 		local left = one.flyT or JUMP
@@ -700,6 +701,7 @@ function Hydra.stunt(one: any, u: number, s: any, hands: any, _: number, tools: 
 	local tuck: number, star: number, held = 0, 0, false
 	local RIGHT = -1.35
 	local function flight(a: number, c: number, goal: Vector3, high: number): number
+		a = min(a, one.flyT or a) -- с последнего кадра на голове: без остановки в воздухе
 		local e = clamp((t - a) / (c - a), 0, 1)
 		hip = (one.fly :: Vector3):Lerp(goal, e) + V3(0, high * 4 * e * (1 - e), 0)
 		return e

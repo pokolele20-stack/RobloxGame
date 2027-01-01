@@ -217,7 +217,7 @@ P.away = P.offer
 ---------------------------------------------------------------------------
 -- Седок: на макушке, под дугой удочки, ноги упёр в лоб, держится за шипы
 ---------------------------------------------------------------------------
-local RIM = V3(0.55, 6.15, -4) -- край фонаря снизу
+local RIM = V3(0.55, 6.1, -4.8) -- край фонаря снизу
 local function lamp(b: any, side: number): Vector3
 	return Kit.bone(b, "Rod2") * (V3(RIM.X * side, RIM.Y, RIM.Z) * b.s - b.homes.Rod2)
 end
@@ -324,7 +324,7 @@ function Angler.climb(one: any, t: number): (Stance.Spec, any)
 	local dip = hill(t, 0.34, DIP, FLING + 0.04, LET - 0.02)
 	if t < LET then
 		local up = ease((t - 0.04) / (ON - 0.04))
-		local deck = ledge + out * 0.72 * k + V3(0, -0.5 * k, 0)
+		local deck = ledge + out * (0.5 + 0.4 * k + 0.2 * dip * k) + V3(0, -0.5 * k, 0)
 		hip = P0:Lerp(deck, up) + V3(0, -0.22 * k * sin(pi * up) - 0.55 * k * dip, 0) + out * 0.25 * k * sin(pi * up)
 		hip = Sea.soft(one, "deck", t, hip, if t < ON then 90 else 28)
 		local was: Vector3, h = one.fly or hip, t - (one.flyT or t)
@@ -346,7 +346,7 @@ function Angler.climb(one: any, t: number): (Stance.Spec, any)
 	local air = hill(t, LET - 0.02, LET + 0.14, SAT - 0.16, SAT)
 	local turn = face * (1 - ease((t - LET + 0.02) / 0.4)) -- разворот в воздухе
 	local bent = hill(t, 0.1, ON, FLING + 0.02, LET)
-	s.lean = V3(0.62 * bent + 0.15 * hill(t, 0, 0.1, 0.2, 0.3) + 0.35 * air, turn, 0.12 * air)
+	s.lean = V3((0.5 - 0.12 * dip) * bent + 0.15 * hill(t, 0, 0.1, 0.2, 0.3) + 0.35 * air, turn, 0.12 * air)
 	s.back = V3(0.35 * bent + 0.25 * dip + 0.3 * air, 0, 0)
 	s.look = V3(0, -0.45 * bent + 0.5 * hill(t, FLING, LET, LET + 0.05, 0.95) - 0.25 * hill(t, 1, 1.1, 1.18, 1.3), 0)
 	-- Ноги: правая на подбородок, левая за ней; на взлёте тянутся, в воздухе поджаты.
@@ -609,7 +609,7 @@ function Angler.stunt(one: any, u: number, s: any, hands: any, _: number, tools:
 	local grab = (lamp(b, -1) + lamp(b, 1)) / 2
 	-- Руки пружинят: рывок зверя доходит до таза мягче, чем до фонаря.
 	grab = Sea.soft(one, "grab", t, grab, 24 + 120 * ease((t - WHIP + 0.15) / 0.1))
-	local low = 3.05 * k
+	local low = 3.2 * k
 	local swing = keys(SWING, t)
 	local roll = 0.1 * sin((t - UP) * 3.2 - 0.9) * ease((t - UP) / 0.5) * (1 - ease((t - WHIP) / 0.15))
 	if not own.bob then
@@ -621,7 +621,7 @@ function Angler.stunt(one: any, u: number, s: any, hands: any, _: number, tools:
 	low += own.bob.long * fade
 	local cord = V3(sin(roll) * cos(swing), -cos(roll) * cos(swing), sin(swing)) * low
 	local st: any = Stance.of({})
-	local hip: Vector3 = grab + cord - V3(0, stand, 0)
+	local hip: Vector3 = grab + cord + A(-swing, 0, 0) * V3(0, 0, (-0.8 - 0.9 * max(0, swing + 0.15)) * k) - V3(0, stand, 0) -- голова и грудь перед краем фонаря, не среди его нитей
 	local tuck = hill(t, BITE1 - 0.16, BITE1 - 0.03, BITE1 + 0.12, BITE1 + 0.45) + hill(t, BITE2 - 0.16, BITE2 - 0.03, BITE2 + 0.1, BITE2 + 0.4)
 	local flipped = 0
 	if t < FREE then
