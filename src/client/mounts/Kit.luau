@@ -90,6 +90,32 @@ local function angle(v: Vector3): number
 	return atan2(v.Z, v.Y)
 end
 
+-- Зверь стоял во дворе: его поза за MELT секунд перетекает в позу под седлом, иначе в первый кадр он щёлкает.
+local MELT = 0.34
+function Kit.morph(b: any, from: any, time: number?)
+	local rots: { [string]: CFrame } = {}
+	for _, node in from.nodes do
+		rots[node.name] = node.rot
+	end
+	b.own.morph = { t = 0, long = time or MELT, rots = rots, at = from.root }
+end
+local function melt(b: any, full: any): CFrame
+	local m = b.own.morph
+	m.t += b.dt
+	local w = Kit.ease(m.t / m.long)
+	if w >= 1 then
+		b.own.morph = nil
+		return full
+	end
+	for _, node in b.rig.nodes do
+		local was = m.rots[node.name]
+		if was then
+			node.rot = was:Lerp(node.rot, w)
+		end
+	end
+	return if m.at then m.at:Lerp(full, w) else full
+end
+
 function Kit.new(rig: any, look: Look): Body
 	local s, homes, index = rig.scale, {}, {}
 	for i, node in rig.nodes do
@@ -989,6 +1015,9 @@ function Kit.place(b: Body, base: CFrame)
 	end
 	if look.plant then -- у кого вместо лап щупальца: держатся за снег там, где тело стоит в этом кадре
 		(look.plant :: any)(b, full)
+	end
+	if b.own.morph then
+		full = melt(b, full)
 	end
 	b.rig:place(full)
 	if look.dress then -- что на звере надето: ставится по спине этого же кадра

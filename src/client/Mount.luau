@@ -305,6 +305,11 @@ local function meet(player: Player, char: Model, text: string, m: Marks.Mark): O
 		if from and ((from.Position - floor.Position) * FLAT).Magnitude < 45 then
 			one.start = CF(from.X, floor.Y, from.Z) * from.Rotation
 			one.gap = clamp((one.start.Position - floor.Position).Magnitude / 17, 1.15, 1.7)
+			local y = Yard.all[player]
+			local pet = y and y.by[m.role]
+			if pet and pet.rig then
+				Kit.morph(one.body, pet.rig, if one.look.enter then 0.5 else nil)
+			end
 		else -- вызван из окна: справа впереди вспухает сугроб, и зверь выпрыгивает из него
 			one.start = floor * (body.look.from or CF(12.5, 0, -6.5) * A(0, pi / 2, 0))
 			one.hits.dig = true
