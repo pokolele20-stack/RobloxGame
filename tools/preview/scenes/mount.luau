@@ -101,7 +101,7 @@ local function lens(dt)
 		if one and view0 then local look = (view0 :: CFrame).LookVector eye = math.atan2(-look.X, -look.Z) end
 		if one and one.phase == "ride" and stick.Magnitude > 0 then eye += math.clamp((yaw - eye + math.pi) % (2 * math.pi) - math.pi, -2.2 * dt, 2.2 * dt) end
 		local l = Mount.lens()
-		cam.CFrame = CFrame.new(r.Position + V3(0, 1.5, 0) + hum.CameraOffset) * CFrame.Angles(0, eye, 0) * CFrame.Angles(-0.3, 0, 0) * CFrame.new(0, 0, if l then l.dist else 12.5)
+		cam.CFrame = CFrame.new(r.Position + V3(0, 1.5, 0) + r.CFrame:VectorToWorldSpace(hum.CameraOffset)) * CFrame.Angles(0, eye, 0) * CFrame.Angles(-0.3, 0, 0) * CFrame.new(0, 0, if l then l.dist else 12.5)
 		cam.FieldOfView = 70
 		return
 	end
