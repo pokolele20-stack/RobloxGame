@@ -22,7 +22,7 @@ local SPORE: Make.Burst = { color = Color3.fromHex("8CE86A"), color2 = Color3.fr
 
 local CAP = V3(0, 10.35, 1.5) -- верх шляпки: седло
 local Hydra: any = {
-	height = 10.4, run = 33, soak = 0.5, nose = 8, zoom = 20, bounce = 13, bow = 0.45, stoop = 0.03, turn = 0.85, room = 17, spring = 0.95, loft = 0.15, settle = 0.24, off = 7, print = 1.1, tread = 0.26, fidget = true, bye = true, close = 0.9, touch = 0.9, back = true,
+	height = 10.4, run = 33, soak = 0.5, nose = 8, zoom = 20, bounce = 13, bow = 0.45, stoop = 0.03, turn = 0.85, room = 17, spring = 0.95, loft = 0.15, settle = 0.24, off = 7, print = 1.1, tread = 0.26, toe = 0.15, peel = 0.16, fidget = true, bye = true, close = 0.9, touch = 0.9, back = true,
 	hinge = V3(0, 6.5, 1.2), seat = CAP, wide = 3.2, hang = V3(1.42, -1.35, -0.3), push = 2.2,
 	pad = { { 0, 10.2, 0.8, 0 }, { 0, 10.38, 1.2, 0 }, { 0, 10.4, 1.6, 0 }, { 0, 10.33, 2, 0 }, { 0, 10.1, 2.4, 0 }, { 0.4, 10.32, 1.2, 0 }, { -0.4, 10.32, 1.2, 0 }, { 0.4, 10.3, 1.7, 0 }, { -0.4, 10.3, 1.7, 0 } },
 	legs = { LegFL = { tip = 2, heel = 0.74 }, LegFR = { tip = 2, heel = 0.74 }, LegBL = { tip = 3, heel = 0.04 }, LegBR = { tip = 3, heel = 0.04 } },
@@ -91,6 +91,11 @@ local function arc(a: Vector3, c: Vector3): CFrame -- кратчайший по�
 	local m = x.Magnitude
 	return if m < 1e-5 then CFrame.identity else CFrame.fromAxisAngle(x / m, math.atan2(m, a:Dot(c)))
 end
+local FAST = 8 -- рад/с
+local function tame(was: CFrame, now: CFrame, most: number): CFrame
+	local _, turn = (was:Inverse() * now):ToAxisAngle()
+	return if abs(turn) > most then was:Lerp(now, most / abs(turn)) else now
+end
 function Hydra.plant(b: any, _: CFrame?)
 	local o = b.o
 	if not o or o.hA == nil then
@@ -114,6 +119,7 @@ function Hydra.plant(b: any, _: CFrame?)
 	local level = CF(mid) * A(0, face, 0)
 	local flat = chest:Lerp(level, 0.6) -- место головы считается почти от горизонта, а не от наклона груди
 	local turn = b.spin
+	local fast = if b.state == "trick" then 2 * FAST else FAST -- в трюке шея бросает седока
 	for _, q in HEADS do
 		local n1, n2, hd = "Neck" .. q.bone, "Neck" .. q.bone .. "2", "Head" .. q.bone
 		local off: Vector3, tip: Vector3, pole: Vector3 = o["h" .. q.key], o["t" .. q.key], o["e" .. q.key]
@@ -122,7 +128,7 @@ function Hydra.plant(b: any, _: CFrame?)
 		local look = clamp(turn[1] * 0.14, -0.45, 0.45) -- смотрят в поворот
 		tip += V3(0, if q.side == 0 then look else look * -q.side, 0)
 		off += V3(-1.1 * look, 0, 0)
-		local e = all[q.key]
+		local e: any = all[q.key]
 		if not e then
 			e = { p = off, pv = ZERO, r = tip, rv = ZERO }
 			all[q.key] = e
@@ -134,6 +140,10 @@ function Hydra.plant(b: any, _: CFrame?)
 			e.pv += ((off - e.p) * w * w - e.pv * 2 * q.z * w) * h
 			e.p += e.pv * h
 			e.rv += ((tip - e.r) * w * w * 1.5 - e.rv * 2.1 * q.z * w) * h
+			local r = e.rv.Magnitude
+			if r > 1.2 * fast then
+				e.rv *= 1.2 * fast / r
+			end
 			e.r += e.rv * h
 		end
 		local j1 = homes[n1] - origin
@@ -147,8 +157,13 @@ function Hydra.plant(b: any, _: CFrame?)
 		out = if out.Magnitude > 1e-3 then out.Unit else V3(0, 0, -1)
 		local along = (l1 * l1 - l2 * l2 + far * far) / (2 * far)
 		local k = dir * along + out * sqrt(max(0, l1 * l1 - along * along))
-		local r1 = arc(v1.Unit, k.Unit)
-		local r2 = arc(v2.Unit, r1:Inverse() * (dir * far - k).Unit)
+		local r1: CFrame = arc(v1.Unit, k.Unit)
+		local r2: CFrame = arc(v2.Unit, r1:Inverse() * (dir * far - k).Unit)
+		-- Почти прямая или сложенная шея перекидывает локоть за кадр: не даём ей повернуться быстрее живой.
+		if e.r1 and dt > 0 then
+			r1, r2 = tame(e.r1 :: CFrame, r1, fast * dt), tame(e.r2 :: CFrame, r2, fast * dt)
+		end
+		e.r1, e.r2 = r1, r2
 		nodes[b.index[n1]].rot, nodes[b.index[n2]].rot = r1, r2
 		local r = e.r
 		local nose = A(0, -q.side * 0.47, 0) -- боковые морды смотрят чуть наружу: кивают вдоль своего носа
@@ -232,7 +247,7 @@ function P.charge(o: any, p: number, i: Kit.Info)
 	o.hold = 0.65
 end
 local TUCK = { { 0, V3(0, 0.5, 0.8) }, { 0.2, V3(0, 1.5, 0.9) }, { 0.5, V3(0, 1.4, -0.2) }, { 0.78, V3(0, 0.35, -1.0) }, { 1, V3(0, 0, -0.7) } }
-local KICK = { { 0, V3(0, 0, 0.9) }, { 0.16, V3(0, 0.3, 1.5) }, { 0.42, V3(0, 1.3, 0.3) }, { 0.7, V3(0, 1.0, -0.8) }, { 1, V3(0, 0, -0.4) } }
+local KICK = { { 0, V3(0, 0, 0.9) }, { 0.16, V3(0, 0.3, 1.5) }, { 0.42, V3(0, 1.4, 0.3) }, { 0.7, V3(0, 1.5, -0.7) }, { 0.9, V3(0, 1.1, -0.6) }, { 1, V3(0, 0, -0.4) } }
 function P.air(o: any, _: number, i: Kit.Info)
 	local u = i.own.leap or 0.5
 	o.fFL, o.fFR, o.fBL, o.fBR = 1, 1, 1, 1
@@ -578,14 +593,14 @@ function Hydra.depart(q: any, dt: number, tools: any): (CFrame, string?, number,
 	local side: number = b.own.part or -1
 	b.own.bye = t
 	local n, f = letter(side), letter(-side)
-	local nod, kiss, huff = hill(t, 0.25, 0.5, 0.56, 0.85), hill(t, 0.05, 0.4, 0.6, 0.95), hill(t, 0.4, 0.55, 0.95, 1.2)
+	local nod, kiss, huff = hill(t, 0.25, 0.5, 0.56, 0.85), hill(t, 0.05, 0.4, 0.6, 0.95), hill(t, 0.32, 0.62, 0.9, 1.25)
 	local w: any = { y = -0.5, roll = 0, stiff = 1.6, hold = 0.3, hA = V3(-side * 0.5, -1.3 - 1.1 * nod, -1.5 - 0.6 * nod), tA = V3(-0.1 - 0.35 * nod, -side * 0.75, 0), jA = 0.05 }
 	w["h" .. n] = V3(0.3, -5 - 0.5 * kiss, -1.4 - 1 * kiss)
 	w["t" .. n] = V3(0.05 + 0.15 * kiss, 0.3, 0.3 * sin(t * 7) * kiss)
 	w["j" .. n] = 0.1 + 0.15 * kiss
 	w["h" .. f] = V3(0.5 + 0.6 * huff, -1.4 + 0.8 * huff, -0.5)
 	w["t" .. f] = V3(-0.1 + 0.25 * huff, -0.6 + 1.5 * huff, 0)
-	w["j" .. f] = 0.3 * hill(t, 0.42, 0.5, 0.52, 0.62)
+	w["j" .. f] = 0.3 * hill(t, 0.46, 0.56, 0.6, 0.72)
 	b.own.put = w
 	local at, sunk, gone = Sea.leave(q, dt, 1.15, 23, 2.15, 0.6)
 	b.own.leap = 0.35 + 0.65 * sunk

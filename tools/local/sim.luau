@@ -289,6 +289,7 @@ for _, w in string.split(WHAT, ",") do
 		end
 		fs.writeFile("out/gait_" .. KIND .. ".json", serde.encode("json", out))
 	elseif w == "idle" then stick = V3.zero run(2, "стоит", true)
+	elseif w == "creep" then stick = F * 0.18 run(3, "тронулся", true)
 	elseif w == "walk" then stick = F * 0.17 run(1, "шаг", false) run(1.2, "шаг", true)
 	elseif w == "trot" then stick = F * 0.36 run(1, "рысь", false) run(1, "рысь", true)
 	elseif w == "start" then stick = V3.zero run(1, "", false) stick = F run(1, "разгон", true)
@@ -299,7 +300,7 @@ for _, w in string.split(WHAT, ",") do
 	elseif w == "leap" then stick = F run(1.2, "", false) jump() run(1.6, "прыжок с бега", true)
 	elseif w == "fly" then stick = F run(1, "", false) jump() run(0.5, "полёт", true) Mount.jump() run(2.4, "полёт", true)
 	elseif w == "trick" then stick = V3.zero run(1, "", false) local one = Mount.all[me] one.calm, one.tired, one.hits.twice = 1, 9, true run(one.look.trick.long + 0.6, "трюк", true)
-	elseif w == "down" then stick = V3.zero run(tonumber(process.env.WAIT) or 0.6, "перед сходом", true) me.attrs.Mount = nil if process.env.HOLD then stick = V3.new(0.3, 0, -1).Unit end local g = 0 run(0.05, "сход", true) while Mount.all[me] and g < 200 do g += 1 step("сход", true) end run(1.8, "ушёл", true)
+	elseif w == "down" then stick = V3.zero run(tonumber(process.env.WAIT) or 0.6, "перед сходом", true) me.attrs.Mount = nil if process.env.HOLD and process.env.HOLD ~= "" then stick = V3.new(0.3, 0, -1).Unit end local g = 0 run(0.05, "сход", true) while Mount.all[me] and g < 200 do g += 1 step("сход", true) end run(1.8, "ушёл", true)
 	end
 end
 fs.writeFile(OUT, serde.encode("json", { kind = KIND, hz = hz, frames = frames }))

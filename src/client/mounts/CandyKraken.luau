@@ -719,6 +719,13 @@ function Kraken.spot(one: any): CFrame
 	return CF(FAR * one.side, 0, AHEAD) * A(0, one.side * pi / 2, 0)
 end
 -- Щупальце подставляет завиток сбоку; седок перескакивает на него, съезжает дугой вниз, у снега завиток пружинит, и седок спрыгивает.
+local function away(seat: Vector3, t: number, k: number): Vector3 -- куда завиток уходит из-под седока
+	local w = ease((t - 0.84) / 0.36)
+	return seat + V3(4.5 * ease((t - 0.94) / 0.4), 0.35 * hill(t, DROP, 0.8, 0.82, 0.9) + 1.6 * w * w * k, -4.6 * w * (1 + k) / 2)
+end
+local function loose(t: number): number
+	return 1 - ease((t - 0.94) / 0.9)
+end
 function Kraken.slide(one: any, t: number): (Stance.Spec, any)
 	local b, k = one.body, one.doll.k
 	local ride = Kraken.sit(one, nil)
@@ -759,10 +766,11 @@ function Kraken.slide(one: any, t: number): (Stance.Spec, any)
 	if t < 0.3 then
 		seat = under(one, keys(path, 0.3) :: Vector3) + V3(-2.4 * (1 - ease(t / 0.2)), 0.2 - 0.2 * ease((t - 0.2) / 0.1), 0)
 	elseif t > DROP then
-		local w = ease((t - 0.84) / 0.22)
-		seat = under(one, V3(X - 1.1, low + 0.1, Z)) + V3(4.5 * ease((t - 0.94) / 0.24), 0.35 * hill(t, DROP, 0.8, 0.82, 0.9) + 1.6 * w * w * k, -4.6 * w * (1 + k) / 2)
+		seat = away(under(one, V3(X - 1.1, low + 0.1, Z)), t, k)
 	end
-	pan(b, one.side, seat, turn, ease(t / 0.24) * (1 - ease((t - 0.94) / 0.7))) -- отпускает уже на прощании, без щелчка
+	pan(b, one.side, seat, turn, ease(t / 0.24) * loose(t))
+	-- Отпускает уже на прощании: оно продолжает то же движение с того же места, даже если сход оборвали ручкой.
+	b.own.tail = { seat = under(one, V3(X - 1.1, low + 0.1, Z)), t = t, k = k, turn = turn }
 	s = Stance.mix(ride, s, ease((t - 0.05) / 0.12))
 	local o: any = { step = true }
 	local take, horn = hill(t, 0.18, 0.28, 0.7, 0.78), 1 - ease((t - 0.06) / 0.09)
@@ -801,11 +809,9 @@ function Kraken.depart(q: any, dt: number, tools: any): (CFrame, string?, number
 	local b, t = q.body, q.t
 	local side = if b.own.side then b.own.side else -1
 	b.own.off, b.own.floor = t, q.at.Y
-	local x, own = (if side < 0 then "L" else "R"), b.own :: any
-	q.pan = q.pan or { at = own["grab" .. x], w = own["hold" .. x] or 0, turn = own["turn" .. x], edge = own["edge" .. x] }
-	local free = max(0, 1 - t / 0.5) ^ 2
-	if q.pan.at and free > 0 then
-		hold(b, side, q.pan.at, q.pan.w * free, q.pan.turn, q.pan.edge)
+	local tail = (b.own :: any).tail
+	if tail and tail.t + t < 1.84 then
+		pan(b, side, away(tail.seat, tail.t + t, tail.k), tail.turn, loose(tail.t + t))
 	else
 		hold(b, side, nil, 0, nil)
 	end
