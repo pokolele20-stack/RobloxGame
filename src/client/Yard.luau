@@ -247,15 +247,7 @@ local function settle(y: Item)
 		end
 		local spot = if pet and pet.parked then Stall.spot(y.stall, track.role) else nil
 		if pet and spot and pet.s == track.s and pet.m == track.m and pet.g == track.g then -- из упряжки домой
-			local now = Rules.clock(y.player:GetAttribute("Yard") :: string?, Yard.now()).t
-			pet.parked, pet.shift, pet.track, pet.c = nil, nil, track, now
-			if track.n == Walk.DOOR.road and track.from > now then
-				Door.enter(y, pet, track, spot)
-			else -- план пришёл поздно: добегает до своего места
-				spot.free = now
-				pet.show, pet.look = nil, nil
-				Door.back(pet, now)
-			end
+			pet.due = track -- побежит, когда до него дойдёт очередь (stable)
 			stay[pet] = true
 		elseif pet and pet.s == track.s and pet.m == track.m and pet.g == track.g then
 			Life.plan(pet, track)
@@ -1317,10 +1309,27 @@ local function stable(y: Item, inCamp: boolean, dt: number, every: (Vector3, num
 			pet.shift = clock - Yard.now()
 		end
 	end
-	Stall.step(y, s, dt, clock)
-	if y.mine and not sent and s.age > 1.6 and Hud.free() and roster ~= "" then -- итог закрыт: можно отпускать
+	Stall.step(y, s, dt, clock, not y.mine or roster == "" or Hud.free()) -- свои подъезжают, когда итог закрыт: раньше их за ним не видно
+	if y.mine and not sent and s.age > Stall.TIME - 0.5 and roster ~= "" then -- ответ сервера придёт, как раз когда сани встанут
 		sent = true
 		Net.Send("Yard.Free")
+	end
+	for _, spot in s.spots do -- дорога каждому ищется в своём кадре, когда его отпускают
+		local pet = spot.pet
+		local track = pet and pet.parked and y.by[spot.role] == pet and pet.due
+		if pet and track and spot.free and clock >= spot.free - 0.05 then
+			pet.parked, pet.shift, pet.due, pet.track, pet.c = nil, nil, nil, track, clock
+			if track.n == Walk.DOOR.road then
+				Door.enter(y, pet, track, spot, max(clock, spot.free + Stall.SHAKE))
+			else -- живёт здесь давно: добегает до своего места
+				Door.back(y, pet, clock)
+			end
+			break
+		end
+	end
+	if roster == "" and s.c and not s.freed then
+		s.freed = true
+		Stall.free(s, clock)
 	end
 	if roster == "" then
 		s.age = max(s.age, 100)
@@ -1345,7 +1354,7 @@ function Yard.dash(on: boolean)
 	elseif not on then
 		for role, pet in y.out do
 			y.out[role], y.by[role] = nil :: any, pet
-			Door.back(pet, Rules.clock(y.player:GetAttribute("Yard") :: string?, Yard.now()).t)
+			Door.back(y, pet, Rules.clock(y.player:GetAttribute("Yard") :: string?, Yard.now()).t)
 		end
 		return
 	end

@@ -12,6 +12,7 @@ local PetData = require(Shared.PetData)
 local Rules = require(Shared.Yard)
 local Trek = require(Shared.Trek)
 local Walk = require(Shared.Walk)
+local Kerb = require(Shared.Kerb)
 local P = require(script.Parent.Profile)
 Walk.trip = require(script.Parent.Trips)
 
@@ -80,13 +81,13 @@ function Paths.out(player: Player, why: string, uid: string?)
 	list[why] = uid :: any
 end
 -- Вернулись с заезда: упряжка стоит у двора в постромках, пока хозяин смотрит итог (клиент: YardSled). Домой по его слову, а промолчал, так через PARK секунд.
-local PARK = 14
+local PARK = 20
 local parks: { [Player]: number } = {}
 function Paths.park(player: Player)
 	local data = P.get(player)
-	local live: { [string]: number }, list: { string } = {}, {}
+	local live: { [string]: Walk.Body }, list: { string } = {}, {}
 	for _, one in Rules.home((player:GetAttribute("Home") :: string?) or "") do
-		live[one.role] = Walk.body(one.s).tall
+		live[one.role] = Walk.body(one.s)
 	end
 	for _, uid in if data then data.Team else {} do
 		local role = Rules.name(uid)
@@ -94,8 +95,8 @@ function Paths.park(player: Player)
 			table.insert(list, role)
 		end
 	end
-	table.sort(list, function(a, b) -- в этом порядке стоят от саней, в этом и отпускают: первый из пары с той стороны, где двор
-		return if live[a] ~= live[b] then live[a] > live[b] else a < b
+	table.sort(list, function(a, b) -- в этом порядке стоят от саней, отпускают с головы (Kerb.order)
+		return Kerb.before(live[a], live[b], a < b)
 	end)
 	if #list > 0 then
 		parks[player] = Paths.now() + PARK
@@ -107,10 +108,16 @@ function Paths.free(player: Player)
 		parks[player] = nil
 		local y = yards[player]
 		if y then
-			y.line = {}
-			for role in string.gmatch((player:GetAttribute("Parked") :: string?) or "", "%w+") do
-				table.insert(y.line, role)
+			local body: { [string]: Walk.Body }, list = {}, {}
+			for _, one in Rules.home((player:GetAttribute("Home") :: string?) or "") do
+				body[one.role] = Walk.body(one.s)
 			end
+			for role in string.gmatch((player:GetAttribute("Parked") :: string?) or "", "%w+") do
+				if body[role] then
+					table.insert(list, { role = role, body = body[role] })
+				end
+			end
+			y.line = Kerb.order(list)
 		end
 		player:SetAttribute("Parked", nil)
 	end
@@ -144,8 +151,8 @@ local function key(list: { [string]: any }): string
 end
 -- Откуда зверь приходит: с дороги, с настила (дождался места) или от гнёзд (только появился).
 local DOORS: { [string]: Walk.Door } = {
-	road = { x = 6, z = 12, n = Walk.DOOR.road, wait = 3.2 },
-	sled = { x = 6, z = 12, n = Walk.DOOR.road, wait = 2.9 }, -- из упряжки: отпустят, отряхнётся, добежит
+	road = { x = 6, z = 20, n = Walk.DOOR.road, wait = 3.2 },
+	sled = { x = 6, z = 20, n = Walk.DOOR.road, wait = 2.9 }, -- из упряжки: отпустят, отряхнётся, добежит
 	deck = { x = 0, z = 78, n = Walk.DOOR.deck, wait = 1.6 },
 	nest = { x = -10, z = 10, n = Walk.DOOR.nest, wait = 1.8 },
 }
@@ -224,7 +231,14 @@ local function settle(player: Player, y: Yard, now: number, fill: boolean?)
 		if door then
 			door = table.clone(door)
 			local turn = if y.back[one.role] == "sled" then table.find(y.line, one.role) else nil
-			door.wait += if turn then (turn - 1) * 0.5 else late
+			if turn then
+				door.x, door.z = Kerb.seat(turn, #y.line, Walk.body(one.s))
+				door.hold = Kerb.calm(#y.line)
+			end
+			local kind, wait = door.n, if turn then 0 else late
+			door.reach = function(b: Walk.Body, x: number, z: number): number
+				return wait + Kerb.need(kind, b, x, z, turn)
+			end
 			late += 0.45
 		end
 		if Walk.add(S, one, nil, door, now) then

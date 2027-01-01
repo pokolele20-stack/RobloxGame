@@ -1,9 +1,10 @@
 --!strict
--- Вернулись с заезда: сани докатываются до двора хозяина, упряжка стоит в постромках, пока он смотрит итог. Потом вожжи отпускают одного за другим:
--- верёвка падает в снег, зверь отряхивается и бежит домой (YardDoor.enter). Это те же звери, что живут во дворе, поэтому тела по дороге не меняются.
+-- Вернулись с заезда: сани подъезжают ко двору хозяина, когда он закрыл итог, и встают. Тут же вожжи отпускают одного за другим, с головы:
+-- верёвка падает в снег, зверь отряхивается и бежит домой (YardDoor.enter). Кто ждёт, тянется, фыркает, оглядывается. Это те же звери, что живут во дворе, поэтому тела по дороге не меняются.
 -- Кто стоит в упряжке, говорит сервер: атрибут "Parked" у хозяина, роли через запятую (Paths.park). Пустой: отпускай.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Kerb = require(Shared:WaitForChild("Kerb"))
 local Plots = require(Shared:WaitForChild("Plots"))
 local Rules = require(Shared:WaitForChild("Yard"))
 local Walk = require(Shared:WaitForChild("Walk"))
@@ -16,25 +17,29 @@ local Sound = require(script.Parent.Sound)
 
 local Sled = {}
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
-local LINE, ROAD = -25, Rules.FLOOR - 0.45 -- где на дороге стоит упряжка (z двора) и высота дороги
-local ROLL, TIME = 13, 1.1 -- столько сани докатываются и за сколько секунд
-local WIDE = 9 -- шире этого зверь стоит один
+local LINE, ROAD = Kerb.LINE, Rules.FLOOR + Kerb.ROAD -- где на дороге стоит упряжка (z двора) и высота дороги
+local ROLL, TIME = 30, 1.9 -- столько сани докатываются и за сколько секунд
 local DROP = 55 -- верёвка падает
+local SHAKE = Kerb.FIRST - 0.05 -- отряхивается
+Sled.TIME, Sled.SHAKE = TIME, SHAKE
 
-type Spot = { role: string, x: number, z: number, yaw: number, lane: number, row: number, pet: Life.Pet?, rope: Part, free: number?, e: Vector3, v: Vector3 } -- free: секунда двора, когда его отпустили. e: конец верёвки
+type Spot = { role: string, x: number, z: number, yaw: number, lane: number, row: number, pet: Life.Pet?, rope: Part, free: number?, e: Vector3, v: Vector3, loose: number, body: Walk.Body, puff: number } -- free: секунда двора, когда его отпустили. e: конец верёвки, loose: лежит ли она. puff: до какой секунды он уже пыхтел и ронял снег
 export type Stall = {
-	roster: string, dir: number, x: number, yaw: number, rig: any, tow: { number }, spots: { Spot }, lines: { Part }, block: Part, c: number?, age: number, over: number, rolled: boolean,
+	roster: string, dir: number, x: number, yaw: number, rig: any, tow: { number }, spots: { Spot }, lines: { Part }, block: Part, c: number?, age: number, over: number, rolled: boolean, freed: boolean?, at: (string) -> Spot?, rest: { [Part]: { Part } }, slack: { number },
 }
 
--- Куда уехала бы упряжка ещё: с хода сбавляет до нуля ровно на своём месте.
+-- Куда уехала бы упряжка ещё: с хода сбавляет до нуля ровно на своём месте. Пока хозяин читает итог (s.c пусто), ждёт поодаль.
 local function roll(s: Stall, c: number): (number, number)
-	local left = math.clamp(((s.c or c) :: number + TIME - c) / TIME, 0, 1)
+	if not s.c then
+		return -ROLL, 0
+	end
+	local left = math.clamp((s.c + TIME - c) / TIME, 0, 1)
 	return -ROLL * left * left, 2 * ROLL * left / TIME
 end
 -- Место игрока после заезда: на дороге за упряжкой, лицом к двору.
 function Sled.stand(plot: number): CFrame
 	local side = Plots.side(plot)
-	return Plots.yard(plot) * CFrame.lookAt(V3(-side * 6, 4, LINE - 12), V3(-side * 2, 4, 0))
+	return Plots.yard(plot) * CFrame.lookAt(V3(-side * 6, 4.35, LINE - 12), V3(-side * 2, 4, 0))
 end
 
 function Sled.new(y: any, roster: string): Stall?
@@ -46,7 +51,10 @@ function Sled.new(y: any, roster: string): Stall?
 	local kind = (y.player:GetAttribute("Sled") :: string?) or "sled_start"
 	local rig: any = Rig.new(kind, Rig.tall(kind) * Party.SLED)
 	local yaw = -dir * math.pi / 2
-	local s: Stall = { roster = roster, dir = dir, x = -dir * 24, yaw = yaw, rig = rig, tow = Party.TOW[kind] or { 1.6, 3 }, spots = {}, lines = {}, block = nil :: any, c = nil, age = 0, over = 0, rolled = false }
+	local s: Stall = { roster = roster, dir = dir, x = -dir * 24, yaw = yaw, rig = rig, tow = Party.TOW[kind] or { 1.6, 3 }, spots = {}, lines = {}, block = nil :: any, c = nil, age = 0, over = 0, rolled = false, rest = {}, slack = {}, at = nil :: any }
+	s.at = function(role: string): Spot?
+		return Sled.spot(s, role)
+	end
 	local red, rope = Color3.fromHex("D93A4C"), Color3.fromHex("FF4D5E")
 	local folder: Instance = y.folder
 	local function thread(thick: number, color: Color3): Part
@@ -61,21 +69,18 @@ function Sled.new(y: any, roster: string): Stall?
 			table.insert(list, { role = role, body = Walk.body(home[role].s) })
 		end
 	end
-	local ahead: number, row, i = rig.size.Z / 2 + 2.5, 0, 1
-	while list[i] do
-		local a: any, b: any = list[i], list[i + 1]
-		local pair = b ~= nil and a.body.w * 2 < WIDE and b.body.w * 2 < WIDE
-		row += 1
-		local front: number = math.max(a.body.nose, if pair then b.body.nose else 0) :: any
-		local back: number = math.max(a.body.tail, if pair then b.body.tail else 0) :: any
-		for k, one in if pair then { a, b } else { a } do
-			local lane = if pair then (if k == 1 then dir else -dir) * (one.body.w + 1.1) else 0
+	local ahead: number = rig.size.Z / 2 + 2.5
+	for row, pair in Kerb.rows(list) do
+		local a, b = pair[1], pair[2]
+		local front: number = math.max(a.body.nose, if b then b.body.nose else 0)
+		local back: number = math.max(a.body.tail, if b then b.body.tail else 0)
+		for k, one in pair do
+			local lane = if b then (if k == 1 then dir else -dir) * (one.body.w + 1.1) else 0
 			local at = ahead + back
-			table.insert(s.spots, { role = one.role, x = s.x + dir * at, z = LINE + dir * lane, yaw = yaw, lane = lane, row = row, pet = nil, rope = thread(0.28, rope), free = nil, e = Vector3.zero, v = Vector3.zero })
+			table.insert(s.spots, { role = one.role, x = s.x + dir * at, z = LINE + dir * lane, yaw = yaw, lane = lane, row = row, pet = nil, rope = thread(0.28, rope), free = nil, e = Vector3.zero, v = Vector3.zero, loose = 0, body = one.body, puff = -math.huge })
 		end
-		s.lines[row] = thread(0.36, red)
+		s.lines[row], s.slack[row] = thread(0.36, red), 0
 		ahead += back + front + 1
-		i += if pair then 2 else 1
 	end
 	if #s.spots == 0 then
 		rig:destroy()
@@ -94,16 +99,9 @@ function Sled.new(y: any, roster: string): Stall?
 			spot.pet, pet.parked = pet, true
 			pet.extra = function(c: number): any
 				local back, v = roll(s, c)
-				return { at = CF(spot.x + dir * back, -0.45, spot.z) * A(0, yaw, 0), mood = if v > 7 then "run" else "idle", speed = v, tau = nil, up = 0, drag = false }
+				return { at = CF(spot.x + dir * back, Kerb.ROAD, spot.z) * A(0, yaw, 0), mood = if v > 7 then "run" else "idle", speed = v, tau = nil, up = 0, drag = false }
 			end
 			pet.look = 0.75
-			-- В постромках не стоят столбом: кто отряхнётся, кто подаст голос, кто оглянется на хозяина.
-			pet.show = {}
-			local acts = { { "shake", 0.9, 1 }, { "yard_wag", 2.2, 1 }, { "tilt", 1.3, 1 }, { "howl", 1.7, 0.5 }, { "look", 1.4, 1 } }
-			for k = 0, 9 do
-				local act = acts[(n * 2 + k * 3) % #acts + 1]
-				table.insert(pet.show :: any, { name = act[1], off = TIME + 0.4 + (n * 0.37) % 1.1 + k * 2.7, time = act[2], k = act[3], dir = if (n + k) % 2 == 0 then 1 else -1 })
-			end
 			table.insert(y.pets, pet)
 			y.by[spot.role] = pet
 			y.fresh = true
@@ -117,6 +115,54 @@ function Sled.new(y: any, roster: string): Stall?
 	end
 	return s
 end
+-- Сани встали. В постромках не стоят столбом, у каждого своё: крупный фыркает и бьёт копытом, хищник тянется, птица чистит перо, мелкий вертит головой.
+local WAIT: { [string]: { { any } } } = {
+	big = { { "yard_snort", 0.9, 1.1 }, { "look", 1.1, 1 }, { "stomp", 1.1, 0.8 }, { "yard_wag", 1.4, 1 } },
+	paw = { { "yard_stretch", 1.5, 1.1 }, { "look", 1, 1 }, { "yard_snort", 0.8, 1 }, { "yard_wag", 1.4, 1 } },
+	bird = { { "yard_preen", 1.3, 1 }, { "look", 1, 1 }, { "yard_snort", 0.8, 0.9 }, { "tilt", 1, 1 } },
+	small = { { "look", 0.9, 1.1 }, { "yard_stretch", 1.2, 1 }, { "tilt", 0.9, 1.2 }, { "yard_snort", 0.7, 1.2 } },
+}
+local function pass(s: Stall)
+	local stop = (s.c :: number) + TIME
+	for n, spot in s.spots do
+		local pet = spot.pet
+		if pet and pet.parked then
+			local gait = pet.rig.gait
+			local kind = if gait == "bird" or gait == "biped" and pet.kind ~= "guard" then "bird" elseif spot.body.tall > 9 or spot.body.mass > 7 then "big" elseif spot.body.tall < 6.5 then "small" else "paw"
+			local acts, off = WAIT[kind], -0.12 + (n * 0.17) % 0.5
+			pet.since, pet.show = stop, {}
+			for k = 0, 11 do
+				local act = acts[(n + k) % #acts + 1]
+				table.insert(pet.show :: any, { name = act[1], off = off, time = act[2], k = act[3], dir = if (n + k) % 2 == 0 then 1 else -1 })
+				off += act[2] + 0.15 + (n * 0.31 + k * 0.23) % 0.6
+			end
+		end
+	end
+end
+-- Отпускай: с головы упряжки, одного за другим.
+function Sled.free(s: Stall, c: number)
+	local list = {}
+	for _, spot in s.spots do
+		table.insert(list, { role = spot.role, body = spot.body })
+	end
+	local from = math.max(c, (s.c or c) :: number + TIME + 0.2)
+	for n, role in Kerb.order(list) do
+		local spot = Sled.spot(s, role) :: Spot
+		local free: number = from + 0.05 + Kerb.NEXT * (n - 1)
+		spot.free = free
+		local pet = spot.pet
+		if pet and pet.parked then
+			local show = {}
+			for _, m in pet.show or {} do -- что начал, доделает, но новое уже не начнёт
+				if pet.since and pet.since + m.off < free - 0.3 then
+					table.insert(show, { name = m.name, off = pet.since + m.off - free, time = math.min(m.time, free - pet.since - m.off + 0.1), k = m.k, dir = m.dir })
+				end
+			end
+			table.insert(show, { name = "yard_rattle", off = 0, time = SHAKE + 0.2, k = 1, dir = if n % 2 == 0 then 1 else -1 })
+			pet.show, pet.since = show :: any, free
+		end
+	end
+end
 function Sled.spot(s: Stall?, role: string): Spot?
 	for _, spot in if s then s.spots else {} do
 		if spot.role == role then
@@ -127,11 +173,13 @@ function Sled.spot(s: Stall?, role: string): Spot?
 end
 
 -- Верёвки и сани. c: секунда двора.
-function Sled.step(y: any, s: Stall, dt: number, c: number)
-	if not s.c then
+-- go: хозяин закрыл итог, можно подъезжать.
+function Sled.step(y: any, s: Stall, dt: number, c: number, go: boolean)
+	if not s.c and go then
 		s.c = c
+		pass(s)
 	end
-	s.age += dt
+	s.age += if s.c then dt else 0
 	local back, v = roll(s, c)
 	local at = y.base * CF(s.x + s.dir * back, ROAD + 0.1, LINE) * A(0, s.yaw, 0) * A(-0.03 * math.sin(math.min(1, v / 12) * math.pi), 0, 0)
 	if v > 0 or not s.rolled then
@@ -140,7 +188,7 @@ function Sled.step(y: any, s: Stall, dt: number, c: number)
 			Fx.burst(at * CF(0, 0.3, s.rig.size.Z * 0.4), 2, { color = Color3.new(1, 1, 1), size = 1, life = 0.5, speed = 6, spread = 50, smoke = true, gravity = 8 })
 		end
 	end
-	s.rolled = v <= 0
+	s.rolled = s.c ~= nil and v <= 0
 	local from = (at * CF(0, s.tow[1], -s.rig.size.Z / 2 + s.tow[2])).Position
 	local floor = (y.base * CF(0, ROAD + 0.16, 0)).Y
 	local i, tied = 1, 0
@@ -168,21 +216,52 @@ function Sled.step(y: any, s: Stall, dt: number, c: number)
 			spot.e = p
 		end
 	end
+	-- Общая верёвка держится на самом дальнем из тех, кто ещё в постромках. Дальше него она оседает в снег.
+	local taut: { boolean }, far = {}, false
+	for k = #s.spots, 1, -1 do
+		local spot = s.spots[k]
+		local pet = spot.pet
+		local held = pet ~= nil and not (spot.free and c >= spot.free) and y.by[spot.role] == pet
+		far = far or held
+		taut[spot.row] = far
+		spot.loose = math.clamp(spot.loose + (if held then -1 else 1) * dt / 0.3, 0, 1)
+	end
 	for row, line in s.lines do
 		local a, b = s.spots[i], s.spots[i + 1]
 		local pair = b ~= nil and b.row == row
+		s.slack[row] = math.clamp(s.slack[row] + (if taut[row] then -1 else 1) * dt / 0.3, 0, 1)
+		local slack = s.slack[row] * s.slack[row] * (3 - 2 * s.slack[row])
 		local knot = a.e
 		if pair then
 			local mid = (a.e + b.e) / 2
 			knot = mid + (from - mid).Unit * math.min((from - mid).Magnitude * 0.6, (a.e - b.e).Magnitude * 0.55)
-			knot = V3(knot.X, math.max(knot.Y - 0.5 * math.abs(a.e.Y - b.e.Y), floor), knot.Z)
-			Party.tie(a.rope, knot, a.e, 0.26)
-			Party.tie(b.rope, knot, b.e, 0.26)
+			local low = math.min(a.loose, b.loose)
+			local hang = if taut[row + 1] then floor + 1.2 else floor -- вперёд ещё натянуто: узел висит на общей
+			knot = V3(knot.X, math.max(knot.Y + (hang - knot.Y) * low, floor), knot.Z)
+			Party.lay(s.rest, a.rope, knot, a.e, floor, a.loose, 0.26)
+			Party.lay(s.rest, b.rope, knot, b.e, floor, b.loose, 0.26)
 		end
 		a.rope.Transparency = if pair then 0 else 1
-		Party.tie(line, from, knot, 0.36)
+		Party.lay(s.rest, line, from, knot, floor, slack, 0.36)
 		from = knot
 		i += if pair then 2 else 1
+	end
+	-- Отряхивается: снег с шерсти летит в стороны. Фыркнул: пар из носа.
+	for _, spot in s.spots do
+		local pet = spot.pet
+		if pet and pet.show and pet.since and pet.c > -1e8 then
+			for _, m in pet.show do
+				local at = pet.since + m.off
+				if m.name == "yard_rattle" and c > at + 0.1 and c < at + 0.5 and c - spot.puff > 0.07 then
+					spot.puff = c
+					local mid = pet.rig:node("Body").Position
+					Fx.burst(CF(mid) * A(0, c * 9, 0), 5, { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("DFF1FF"), size = 0.34 + 0.03 * spot.body.tall, life = 0.6, speed = 9 + spot.body.tall, spread = 85, gravity = 34 })
+				elseif m.name == "yard_snort" and c > at + 0.4 * m.time and spot.puff < at + 0.4 * m.time and c < at + m.time then
+					spot.puff = c
+					y.cue("sneeze", pet, 1)
+				end
+			end
+		end
 	end
 	s.over = if tied == 0 then s.over + dt else 0
 end
@@ -194,6 +273,10 @@ function Sled.destroy(s: Stall)
 	end
 	for _, spot in s.spots do
 		spot.rope:Destroy()
+	end
+	for _, more in s.rest do
+		more[1]:Destroy()
+		more[2]:Destroy()
 	end
 end
 -- Где сани: видно ли их ещё, решает двор.

@@ -63,7 +63,7 @@ end
 local road = view == "back" or view == "dash" -- back_<eye|side>: упряжка вернулась и бежит домой, dash_: срывается из двора в заезд. _gWKJ: кто в упряжке, _n2: чей крупный план, _p2: план участка
 if road then
 	local letter = string.match(arg, "_g(%u%w*)") or "WKJLT"
-	local names = { N = "frost_narwhal", M = "frost_mammoth", K = "snow_markhor", P = "leaf_pangolin", T = "grove_tortoise", S = "spirit_stag", J = "frost_jerboa", W = "storm_wolf", B = "moss_shoebill", L = "sun_lion", D = "crystal_dragon", Y = "yeti_king", R = "dune_secretary", F = "phoenix", H = "toxic_hydra", V = "void_tarasque", C = "crystal_nautilus" }
+	local names = { N = "frost_narwhal", M = "frost_mammoth", K = "snow_markhor", P = "leaf_pangolin", T = "grove_tortoise", S = "spirit_stag", J = "frost_jerboa", W = "storm_wolf", B = "moss_shoebill", L = "sun_lion", D = "crystal_dragon", Y = "yeti_king", R = "dune_secretary", F = "phoenix", H = "toxic_hydra", V = "void_tarasque", C = "crystal_nautilus", A = "candy_kraken", E = "astral_leviathan", U = "hoop_cobra" }
 	local list, home, crew = {}, {}, {}
 	for c in string.gmatch(letter, ".") do list[#list + 1] = names[c] .. ":normal:20" end
 	pets, t = team(list)
@@ -166,26 +166,70 @@ local STEP = 1 / hz
 if road then
 	local WalkS, y = require(Shared.Walk), plans[me]
 	local sec = tonumber(string.match(arg, "_l(%d+)") or "") or 7
+	-- _num: без записи, одни числа: ближе всего двое подошли друг к другу, как высоко взлетал, сколько стопа ушла в землю
+	local KerbN, near, top, sunk = require(Shared.Kerb), {}, {}, {}
+	local num = string.find(arg, "_num") ~= nil
+	_G.DoorSay = true
+	local function gauge()
+		local list = {}
+		for _, pet in Yard.all[me].pets do
+			if pet.c > -1e8 then
+				local at = base:ToObjectSpace(pet.at)
+				table.insert(list, { pet, at.X, at.Z, math.atan2(-at.LookVector.X, -at.LookVector.Z), at.Y - Rules.FLOOR })
+				top[pet.s] = math.max(top[pet.s] or 0, at.Y - Rules.FLOOR)
+			end
+		end
+		for i, a in list do for j = i + 1, #list do
+			local b = list[j]
+			if a[1].ride or b[1].ride then
+				local deep = KerbN.clash(a[1].track.body, a[2], a[3], a[4], b[1].track.body, b[2], b[3], b[4])
+				local key = a[1].s < b[1].s and a[1].s .. "+" .. b[1].s or b[1].s .. "+" .. a[1].s
+				if deep > (near[key] or { -99 })[1] then near[key] = { deep, now, a[2] // 1, a[3] // 1 } end
+			end
+		end end
+	end
+	local function told()
+		for key, v in near do if v[1] > -1 then print(string.format("просвет %s %.2f на %.2f у %d %d", key, -v[1], v[2] - 1000, v[3], v[4])) end end
+		for key, v in top do print("высота", key, string.format("%.2f", v)) end
+	end
 	if view == "back" then
 		y.S.pets = {} y.fresh = true
 		for _ = 1, 6 do step(1 / 30) end
 		me.attrs.Parked = table.concat(_G.Crew, ",")
+		_G.Free = true
 		real:PivotTo(if one == "side" then base * CFrame.new(-60, 3, -40) else Yard.stand())
+		-- Сервер: ответил через 0,2 с после просьбы, план пришёл ещё через 0,35.
+		local KerbS, freed, planned = require(Shared.Kerb), nil, false
+		local body, crew = {}, {}
+		for _, one in Rules.home(me.attrs.Home) do body[one.role] = { role = one.role, body = WalkS.body(one.s), one = one } end
+		for _, role in _G.Crew do table.insert(crew, body[role]) end
+		table.sort(crew, function(a, b) return KerbS.before(a.body, b.body, a.role < b.role) end)
+		local names = {} for _, c in crew do table.insert(names, c.role) end
+		me.attrs.Parked = table.concat(names, ",")
 		for i = 1, hz * sec do
-			if i == math.floor(hz * 2.2) then
-				me.attrs.Parked = nil
-				for k, one in Rules.home(me.attrs.Home) do WalkS.add(y.S, one, nil, { x = 6, z = 12, n = WalkS.DOOR.road, wait = 2.9 + 0.5 * (k - 1) }, now) end
-				y.fresh = true
+			local s = Yard.all[me].stall
+			if s and s.age > 1.6 and not freed then
+				freed = now me.attrs.Parked = nil
 			end
-			step(STEP) snap()
+			if freed and not planned and now > freed + 0.35 then
+				planned = true
+				for n, role in KerbS.order(crew) do
+					print("дом", role, WalkS.add(y.S, body[role].one, nil, { x = (KerbS.seat(n, #crew, body[role].body)), z = select(2, KerbS.seat(n, #crew, body[role].body)), n = WalkS.DOOR.road, hold = KerbS.calm(#crew), wait = 0, reach = function(b, x, z) return KerbS.need(WalkS.DOOR.road, b, x, z, n) end }, now))
+				end
+				y.fresh = true
+				for _, a in y.S.pets do print(string.format("место %s %s x %.1f z %.1f w %.2f с %.2f дальше %.2f R %.1f", a.role, a.s, a.x, a.z, a.w, a.from - now, a.next - now, a.body.R)) end
+			end
+			step(STEP) gauge() if not num then snap() end
 		end
+		told()
 	else
 		Yard.dash(true)
 		local was = os.clock()
-		for i = 1, hz * sec do task.wait() step(STEP) snap() end
+		for i = 1, hz * sec do task.wait() step(STEP) gauge() if not num then snap() end end
+		told()
 		for _, pet in Yard.all[me].pets do print(pet.s, pet.gone, pet.till and pet.till - pet.c) end
 	end
-	return tapeOut()
+	return if num then "" else tapeOut()
 end
 if view == "call" then
 	local WalkS, y, pet = require(Shared.Walk), plans[me], Yard.all[me].pets[1]

@@ -262,6 +262,7 @@ end
 local function near(F: Field, x: number, z: number): { Box }
 	return F.bucket[clamp(z // B, 0, BH - 1) * BW + clamp((x + 31.5) // B, 0, BW - 1) + 1]
 end
+Walk.near = near
 local function exact(F: Field, x: number, z: number): number
 	local d = min(CAP, edge(x, z))
 	for _, o in near(F, x, z) do
@@ -665,75 +666,6 @@ local function trace(F: Field, flood: Flood, to: number, rho: number): { Point }
 		i = j
 	end
 	return list
-end
-
--- Дорога из двора к дороге: ломаная до места, откуда прыгать. Чем ближе к ограде подойдёт, тем короче прыжок,
--- но обходить ради этого полдвора не станет. Застроено наглухо: прыгает с места на место,
--- у такой точки третье число. nil: сойти некуда.
-function Walk.exit(F: Field, b: Body, x: number, z: number): { Point }?
-	local to, spare = Walk.FROM + b.R + 0.8, Walk.SIDE - b.R - 1
-	if z <= to + 1 then
-		return { { x, z } }
-	end
-	local aim = clamp(x, -spare, spare)
-	if clear(F, x, z, aim, to, b.R) then
-		return { { x, z }, { aim, to } }
-	end
-	local from, least = nil :: number?, 64
-	for k = 1, N do
-		if F.D[k] >= b.R then
-			local px, pz = spot(k)
-			local d = (px - x) ^ 2 + (pz - z) ^ 2
-			if d < least then
-				from, least = k, d
-			end
-		end
-	end
-	if not from then
-		return nil
-	end
-	local way: { Point } = { { x, z } }
-	local hop = least >= 1.5 -- стоит на вещи: сперва слезет
-	for _ = 1, 6 do
-		local flood = Walk.flood(F, from :: number, b.R)
-		local best, low = from :: number, math.huge
-		for k = 1, N do
-			local c = flood.cost[k]
-			if c < math.huge then
-				local px, pz = spot(k)
-				local score = c * STEP / PRICE[1] + max(0, pz - to) * 2.5 + abs(px - x) * 0.1
-				if score < low then
-					best, low = k, score
-				end
-			end
-		end
-		for i, p in trace(F, flood, best, b.R) do
-			if i == 1 then
-				p[3] = if hop then 1 else nil :: any
-			end
-			table.insert(way, p)
-		end
-		local ax, az = spot(best)
-		if az - to < 14 then
-			break
-		end
-		local next: number? = nil
-		low = math.huge
-		for k = 1, N do
-			if F.D[k] >= b.R + 0.3 and flood.cost[k] == math.huge then
-				local px, pz = spot(k)
-				local d = sqrt((px - ax) ^ 2 + (pz - az) ^ 2)
-				if d < 38 and pz < az - 4 and pz + d * 0.3 < low then
-					next, low = k, pz + d * 0.3
-				end
-			end
-		end
-		if not next then
-			break
-		end
-		from, hop = next, true
-	end
-	return way
 end
 
 -- Кусок пути до записи: { t, x, z, yaw, v }, время от нуля. now: прыгает сразу, без приседа.
@@ -1858,9 +1790,9 @@ function Walk.room(S: State, s: string): boolean
 end
 -- Поселить зверя. role: его имя во дворе, у каждого своё (Yard.home). Крупных селят первыми. false: места нет. at: где он стоял раньше.
 local CHANCE: { [string]: number } = { imp = 0.85, chief = 0.45, guard = 0.15 } -- доля пробежек среди прогулок
--- door: приходит сам: селится поближе к { x, z } и встаёт там через door.wait секунд, n говорит экранам, откуда он придёт (Walk.DOOR).
+-- door: приходит сам: селится поближе к { x, z } и встаёт там через door.wait секунд (reach: столько бежать до места, когда оно найдено, hold: раньше никуда не уходит, за ним ещё бегут), n говорит экранам, откуда он придёт (Walk.DOOR).
 Walk.DOOR = { road = 1, deck = 2, nest = 3 }
-export type Door = { x: number, z: number, wait: number, n: number }
+export type Door = { x: number, z: number, wait: number, n: number, reach: ((Body, number, number) -> number)?, hold: number? }
 function Walk.add(S: State, one: { role: string, s: string, m: string, g: string? }, at: { number }?, door: Door?, now: number?): boolean
 	for i = #S.pets, 1, -1 do -- на зверя один путь: пока прежний не ушёл, новый не селится
 		local o = S.pets[i]
@@ -1883,7 +1815,7 @@ function Walk.add(S: State, one: { role: string, s: string, m: string, g: string
 		a.n, a.from = door.n, tick(t + door.wait)
 		a.next = a.from + 0.8 + r()
 		for try = 0, 5 do
-			k, yaw = nest(S, a, door.x, door.z, try * 7, if door.z < 50 then pi else 0, t)
+			k, yaw = nest(S, a, door.x, door.z, try * 7, if door.n ~= Walk.DOOR.deck then pi else 0, t)
 			if not k or near[k] == nil or near[k] < math.huge or try == 5 then
 				break
 			end
@@ -1910,6 +1842,10 @@ function Walk.add(S: State, one: { role: string, s: string, m: string, g: string
 	end
 	local x, z = spot(k)
 	a.x, a.z, a.w = qx(x), qz(z), qw(yaw)
+	if door and door.reach and now then -- сколько ему сюда бежать, видно только теперь
+		a.from = tick(now + LEAD + (S.lag or 0) + door.reach(a.body, x, z))
+		a.next = max(a.from + 0.8, now + (door.hold or 0)) + r()
+	end
 	a.qx, a.qz = a.x, a.z
 	table.insert(S.pets, a)
 	return true

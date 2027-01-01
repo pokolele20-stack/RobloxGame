@@ -135,6 +135,37 @@ MOVE.yard_dig = { run = function(p: Pose, u: number, k: number, dir: number, leg
 	p.whip += 0.3 * sin(u * 30 - 0.8) * on * dir
 	p.ears -= 0.35 * on
 end }
+-- Отпустили из постромок: отряхнулся от носа до хвоста всем телом, шкура ходит волной, глаза зажмурены. Размашистее обычного, видно с дороги.
+MOVE.yard_rattle = { run = function(p: Pose, u: number, k: number, dir: number, leg: number, _, rate: number)
+	local head, body, tail = hill(u, 0, 0.1, 0.5, 0.7) * k, hill(u, 0.1, 0.24, 0.66, 0.86) * k, hill(u, 0.3, 0.45, 0.84, 1) * k
+	local w = u * rate * dir
+	p.lift -= 0.13 * leg * body
+	p.tilt += 0.85 * head * sin(w)
+	p.look += 0.42 * head * sin(w + 0.8)
+	p.neck -= 0.3 * head
+	p.chestY += 0.27 * body * sin(w - 0.7)
+	p.roll += 0.24 * body * sin(w - 1.3)
+	p.shift += 0.02 * body * sin(w - 1.3)
+	p.whip += 1.1 * tail * sin(w - 2.2)
+	p.curl += 0.6 * body * sin(w - 1.6)
+	p.ears += 0.5 * head * sin(w * 1.1)
+	p.beat += 0.3 * body * sin(w - 1)
+	p.shut += head
+end }
+-- Фыркнул: вдох, голова вверх, резкий кивок вниз и мотнул мордой.
+MOVE.yard_snort = { hit = 0.42, run = function(p: Pose, u: number, k: number, dir: number, leg: number)
+	local draw, go, toss = hill(u, 0, 0.24, 0.3, 0.42) * k, hill(u, 0.34, 0.46, 0.54, 0.74) * k, hill(u, 0.6, 0.7, 0.84, 1) * k
+	p.neck += 0.26 * draw - 0.34 * go + 0.1 * toss
+	p.head += 0.24 * draw - 0.34 * go
+	p.chest += 0.06 * draw
+	p.pitch += 0.03 * draw - 0.05 * go
+	p.lift -= 0.1 * leg * go
+	p.jaw -= 0.12 * draw + 0.22 * go
+	p.ears += 0.2 * draw - 0.6 * go
+	p.look += 0.34 * toss * sin(u * 40) * dir
+	p.tilt += 0.3 * toss * sin(u * 40 + 0.8) * dir
+	p.whip += 0.5 * (go - toss) * dir
+end }
 -- Столбиком: вытянулся, уши врозь, голова рывками.
 MOVE.yard_listen = { run = function(p: Pose, u: number, k: number, dir: number, leg: number)
 	local on = hill(u, 0, 0.07, 0.9, 1) * k
@@ -1288,7 +1319,7 @@ type Drop = { here: boolean?, on: Doing?, t: number, from: CFrame, fall: number,
 type Tuck = { x: number, v: number, goal: number, chains: { { number } } } -- x: насколько хвост поднят (меньше нуля) или поджат под себя, v: скорость, goal: куда ведут, chains: кости хвостов от корня
 export type Pet = {
 	role: string, kind: string, s: string, m: string, g: string, part: Part, rig: Rig.Rig, act: Acting.State, track: Walk.Track, c: number, at: CFrame, busy: boolean, -- kind: чей день, c: секунда двора, до которой он дожил
-	extra: ((number) -> Acting.Place?)?, -- прыжок с дорожки и обратно
+	extra: ((number) -> Acting.Place?)?, land: ((x: number, z: number) -> number)?, ride: any, due: Walk.Track?, -- дорога во двор и из него, на дорожку и обратно (YardDoor). land: где там какая земля, ride: весь этот бег, due: его место уже известно, а постромки ещё держат
 	parked: boolean?, gone: boolean?, shift: number?, look: number?, show: { any }?, since: number?, till: number?, -- parked: стоит в упряжке у двора, gone: убегает в заезд (оба живут по своим часам: shift). look: как крепко смотрит на хозяина, show: что делает в пути, off от since. till: когда добежит
 	folds: { [string]: Vector3 }?, off: Vector3, turn: number, last: Vector3?, runs: boolean, age: number, doing: Doing?, done: number?, drop: Drop?, floor: ((x: number, z: number) -> number)?, rise: number, pull: number, air: boolean, -- done: начало дела, которое уже не играть. drop: спрыгивает с вещи, floor: пока опора под ним она. rise: скорость вверх. off, turn: насколько он ещё не догнал исправленный план
 	rest: { t: number, raw: { [string]: Vector3 }?, aims: { any }, grip: { [string]: { any } }?, close: number }?, go: Vector3, -- rest: что осталось от оборванной сцены, гаснет за REST секунд. go: скорость тела
@@ -2483,7 +2514,7 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 			return ground(x, z, t)
 		end
 	elseif not pet.drop or pet.drop.t > pet.drop.sink + pet.drop.time * 0.6 then
-		pet.floor = nil
+		pet.floor = pet.land
 	end
 	act.ground, act.peak, act.zone = pet.floor, if ground then (scene :: any).peak else nil, if ground then (scene :: any).zone else nil
 	pet.runs = place.mood == "run" and speed > (if pet.runs then 5.5 else 7)

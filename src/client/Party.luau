@@ -98,7 +98,36 @@ local function tie(rope: Part, a: Vector3, b: Vector3, thick: number)
 	table.insert(Rig.moveFrames, CFrame.lookAt(a + gap / 2, b))
 end
 
-Party.tie, Party.SLED, Party.TOW = tie, SLED, TOW
+-- Постромка без зверя: от a стекает на снег и лежит до самого b, а натянут её, так выпрямляется. loose: 1 лежит, 0 натянута. rest: ещё два куска к rope, их заводит сама.
+local function lay(rest: { [Part]: { Part } }, rope: Part, a: Vector3, b: Vector3, floor: number, loose: number, thick: number)
+	local more = rest[rope]
+	if loose < 0.01 then
+		if more and more[1].Transparency < 1 then
+			more[1].Transparency, more[2].Transparency = 1, 1
+		end
+		return tie(rope, a, b, thick)
+	end
+	if not more then
+		more = {}
+		for i = 1, 2 do
+			more[i] = Make.part(Vector3.new(thick, thick, 1), rope.CFrame, rope.Color, rope.Parent :: Instance)
+			more[i].CastShadow = false
+		end
+		rest[rope] = more
+	end
+	more[1].Transparency, more[2].Transparency = 0, 0
+	local flat = (b - a) * Vector3.new(1, 0, 1)
+	local long = math.max(flat.Magnitude, 0.01)
+	local way = flat / long
+	local near, down = math.min(0.9, long * 0.2), math.min(2.6, long * 0.5)
+	local one = (a + (b - a) * (near / long)):Lerp(a + way * near + Vector3.yAxis * (floor - a.Y) * 0.55, loose)
+	local two = (a + (b - a) * (down / long)):Lerp(a + way * down + Vector3.yAxis * (floor - a.Y), loose)
+	tie(rope, a, one, thick)
+	tie(more[1], one, two, thick)
+	tie(more[2], two, b, thick)
+end
+
+Party.tie, Party.lay, Party.SLED, Party.TOW = tie, lay, SLED, TOW
 
 local MID: { [string]: Vector3 } = {}
 -- Середина груди внутри зверя. Без замера берётся середина тела.
@@ -123,7 +152,7 @@ Party.chest = chest
 -- flair: ключ набора (shared/Packs), из которого цветной след за полозьями.
 -- kit: упряжка гонки вдвоём, у обоих одна и та же. paint: цвет постромок и флажка, по нему видно, чьи сани, reach: рост зверей.
 function Party.new(team: { Member }, sled: string, kit: { paint: string, reach: number }?, flair: string?): Party
-	local self: any = setmetatable({ cord = {}, slide = 0, amp = 0.6, skid = Skid.sled(), turning = { x = 0, v = 0 }, pets = {}, lines = {}, arc = 0, soft = 1, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, weigh = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, climb = 0, drop = nil, yay = 99, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, tuck = 0, clock = 0, past = {}, spots = {}, jolt = nil, crushed = {}, smash = function(item: any) end }, Party)
+	local self: any = setmetatable({ cord = {}, rest = {}, slide = 0, amp = 0.6, skid = Skid.sled(), turning = { x = 0, v = 0 }, pets = {}, lines = {}, arc = 0, soft = 1, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, weigh = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, climb = 0, drop = nil, yay = 99, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, tuck = 0, clock = 0, past = {}, spots = {}, jolt = nil, crushed = {}, smash = function(item: any) end }, Party)
 	self.sled = Rig.new(sled, Rig.tall(sled) * SLED)
 	self.tow = TOW[sled] or { 1.6, 3 }
 	local flag = kit and self.sled.model:FindFirstChild("Flag__Skin")
@@ -172,7 +201,7 @@ function Party.new(team: { Member }, sled: string, kit: { paint: string, reach: 
 			local lane = if #row == 1 then 0 else (if k == 1 then -1 else 1) * (reach[3] * rig.size.Y + 0.4)
 			local rope = Make.part(Vector3.new(0.28, 0.28, 1), CFrame.identity, Color3.fromHex(if kit then kit.paint else "FF4D5E"), Rig.root)
 			rope.CastShadow = false
-			table.insert(self.pets, { rig = rig, ahead = 0, lane = lane, x = 0, side = 0, lean = 0, fore = 0, rope = rope, row = index, hop = Leap.new(), body = Leap.body(rig), trail = trails[rig], tail = reach[2] * rig.size.Y })
+			table.insert(self.pets, { rig = rig, ahead = 0, lane = lane, x = 0, side = 0, lean = 0, fore = 0, rope = rope, row = index, hop = Leap.new(), body = Leap.body(rig), trail = trails[rig], tail = reach[2] * rig.size.Y, wide = reach[3] * rig.size.Y })
 		end
 		self.lines[index] = Make.part(Vector3.new(0.36, 0.36, 1), CFrame.identity, Color3.fromHex(if kit then kit.paint else "D93A4C"), Rig.root)
 		self.lines[index].CastShadow = false
@@ -591,7 +620,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		p.lean += (lean - p.lean) * (1 - math.exp(-dt * 12))
 		p.side = side
 		p.fore = p.lane * math.sin(p.lean)
-		local ahead = d + p.ahead + p.fore + (p.push or 0) -- push: в сцене зверь подался вперёд или назад
+		local ahead = d + p.ahead + p.fore + Party.spare(self) + (p.push or 0) -- push: в сцене зверь подался вперёд или назад
 		p.gate = if s and s.zone == 8 then through(s, ahead, s.x) else 0
 		local px = math.clamp(p.x + p.gate + p.lane * math.cos(p.lean) + side, -32 - over, 32 + over)
 		local up = own
@@ -707,9 +736,12 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 					Sound.play("lane", 1.25 + 0.1 * p.row, 0.5)
 				end
 			end
-			local low = Path.frame(d + p.ahead + 1, px, 0.2).Position
+			local low = Path.frame(d + p.ahead + Party.spare(self) + 1, px, 0.2).Position
 			p.neck = low:Lerp(p.neck, u * u * (3 - 2 * u)) + Vector3.yAxis * 1.3 * math.sin(math.pi * u)
-			p.join = if self.call > join.at + 0.45 then nil else join
+			p.tied, p.low = u, low.Y
+			if self.call > join.at + 0.45 then
+				p.join, p.tied = nil, nil
+			end
 		end
 		if p.trail then
 			Fx.short(p.trail, p.tail + 1, v)
@@ -740,6 +772,14 @@ function Party.bind(self: any)
 	local i = 1
 	local cord: { Vector3 } = self.cord -- где сейчас верёвки, парами точек: по ним в глубоком пуху расступается снег (AskView)
 	table.clear(cord)
+	-- Пока упряжка собирается: общая верёвка натянута до самого дальнего из тех, кто уже встал, дальше лежит на снегу.
+	local rest: { [Part]: { Part } } = self.rest
+	local taut: { number }, ahead = {}, 0
+	for k = #self.pets, 1, -1 do
+		local p = self.pets[k]
+		ahead = math.max(ahead, p.tied or 1)
+		taut[p.row] = ahead
+	end
 	for row, line in self.lines do
 		local a, b = self.pets[i], self.pets[i + 1]
 		local pair = b ~= nil and b.row == row
@@ -747,8 +787,13 @@ function Party.bind(self: any)
 		if pair then
 			local mid = (a.neck + b.neck) / 2
 			knot = mid + (from - mid).Unit * math.min((from - mid).Magnitude * 0.6, (a.neck - b.neck).Magnitude * 0.55)
-			tie(a.rope, knot, a.neck, 0.26)
-			tie(b.rope, knot, b.neck, 0.26)
+			local held = math.max(a.tied or 1, b.tied or 1)
+			if held < 1 then
+				local floor: number = a.low or b.low
+				knot = Vector3.new(knot.X, floor + (from.Y - floor) * (taut[row + 1] or 0) * 0.9 + (knot.Y - floor - (from.Y - floor) * (taut[row + 1] or 0) * 0.9) * held, knot.Z)
+			end
+			lay(rest, a.rope, knot, a.neck, a.low or knot.Y, 1 - (a.tied or 1), 0.26)
+			lay(rest, b.rope, knot, b.neck, b.low or knot.Y, 1 - (b.tied or 1), 0.26)
 			table.insert(cord, knot)
 			table.insert(cord, a.neck)
 			table.insert(cord, knot)
@@ -764,7 +809,7 @@ function Party.bind(self: any)
 			tie(self.half, mid, knot, 0.36)
 			tie(line, from, mid, 0.36)
 		else
-			tie(line, from, knot, 0.36)
+			lay(rest, line, from, knot, a.low or knot.Y, math.max(1 - taut[row], if row == 1 then math.min(0.5, 0.09 * Party.spare(self)) else 0), 0.36)
 		end
 		table.insert(cord, from)
 		table.insert(cord, knot)
@@ -774,28 +819,50 @@ function Party.bind(self: any)
 end
 
 -- Старт из двора: упряжка вбегает в кадр из-за саней и на ходу встаёт в постромки, передние первыми. last: к этой секунде стоят все.
+-- Сани обегают с запасом: полоса зверя меряется вместе с хвостом и гривой (Stretch). Задним у самых саней свернуть негде,
+-- поэтому вся упряжка собирается чуть впереди на слабых постромках (spare), а когда встал последний, сани её догоняют и верёвка натягивается.
 local PACE, SOFT = 40, 0.15 -- скорость и насколько плавно тормозит
+local BY, TAKE = 0.7, 0.7 -- просвет между зверем и санями и за сколько секунд выбирается слабина
 function Party.gather(self: any, last: number)
 	self.call = 0
-	local rows = #self.lines
-	for i, p in self.pets do
+	local rows, need = #self.lines, 0
+	for _, p in self.pets do
 		local way = if p.lane ~= 0 then math.sign(p.lane) elseif p.row % 2 == 0 then -1 else 1
-		p.join = { at = last * (1 - 0.48 * (p.row - 1) / math.max(rows - 1, 1)) - (if p.lane > 0 then 0.09 else 0), out = way * (self.sled.size.X / 2 + p.body.half + 1.6), on = false }
+		local out = way * (math.max(self.sled.size.X / 2, 2.6) + p.wide + BY)
+		p.join = { at = last * (1 - 0.48 * (p.row - 1) / math.max(rows - 1, 1)) - (if p.lane > 0 then 0.09 else 0), out = out, on = false }
+		need = math.max(need, math.abs(out - p.lane) * 3 - (p.ahead - p.tail - self.sled.size.Z / 2)) -- на столько вбок нужно вот столько вперёд
 	end
+	self.loose = { far = math.clamp(need, 0, 13), at = last }
+end
+function Party.spare(self: any): number
+	local s = self.loose
+	if not s then
+		return 0
+	end
+	local u = math.clamp((self.call - s.at) / TAKE, 0, 1)
+	if u >= 1 then
+		self.loose = nil
+	end
+	return s.far * (1 - u * u * (3 - 2 * u))
 end
 function Party.arrive(self: any, p: any, at: CFrame, d: number, px: number): (CFrame, number?)
-	local left = p.join.at - self.call
+	local left, join = p.join.at - self.call, p.join
+	local soft = 1 - math.exp(-math.max(self.call - (join.was or 0), 0) * 14) -- поворачивает не рывком
+	join.was = self.call
 	if left <= 0 then
-		return at, nil
+		join.lean = (join.lean or 0) * (1 - soft)
+		return at * CFrame.Angles(0, -join.lean, 0), nil
 	end
 	local far = PACE * (left - SOFT * (1 - math.exp(-left / SOFT)))
-	local merge = math.max(11, p.ahead - self.sled.size.Z / 2) -- отсюда сворачивает к своему месту
+	local lead = Party.spare(self)
+	local merge = math.max(4, p.ahead + lead - p.tail - self.sled.size.Z / 2 - 0.4) -- хвост прошёл нос саней, отсюда сворачивает к своему месту
 	local function side(back: number): number
 		local u = math.clamp(back / merge, 0, 1)
 		return px + (p.join.out - px) * u * u * (3 - 2 * u)
 	end
 	local lean = math.atan((side(far) - side(far + 0.4)) / 0.4)
-	return Path.frame(d + p.ahead - far, side(far), 0) * CFrame.Angles(0, -lean, 0), PACE * (1 - math.exp(-left / SOFT))
+	join.lean = (join.lean or 0) + (lean - (join.lean or 0)) * soft
+	return Path.frame(d + p.ahead + lead - far, side(far), 0) * CFrame.Angles(0, -join.lean, 0), PACE * (1 - math.exp(-left / SOFT))
 end
 
 -- Сцена сама ведёт зверя: ставит его и помнит, где у него грудь.
@@ -834,6 +901,10 @@ function Party.destroy(self: any)
 	end
 	for _, line in self.lines do
 		line:Destroy()
+	end
+	for _, more in self.rest do
+		more[1]:Destroy()
+		more[2]:Destroy()
 	end
 	if self.dome then
 		self.dome:destroy()

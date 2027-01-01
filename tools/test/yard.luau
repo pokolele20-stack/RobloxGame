@@ -200,7 +200,7 @@ do
 	me:SetAttribute("Home", "frost_jerboa:normal:10") run(3) local n = 0 for _, k in read() do n += if k.role ~= "visit" then 1 else 0 end check("жильцы ушли в упряжку", n == 1, n)
 	Paths.leave(me)
 end
--- Дорога двор, сани, двор: кто в упряжке, в плане не живёт; вернулись, стоят у двора (Parked), по слову хозяина или сами через 14 с идут домой.
+-- Дорога двор, сани, двор: кто в упряжке, в плане не живёт; вернулись, стоят у двора (Parked), по слову хозяина или сами через 20 с идут домой.
 do
 	local me, T = Instance.new("Folder"), 6e8
 	Paths.now = function() return T end
@@ -219,10 +219,43 @@ do
 	run(2) h = here() check("пока стоит в постромках, в плане её нет", not h[a] and not h[b])
 	me:SetAttribute("Running", true) Paths.free(me) run(2) check("второй заезд подряд снимает отметку", parked() == nil, parked())
 	run(2) me:SetAttribute("Running", false) Paths.park(me) run(1) Paths.free(me) run(3) h = here() check("отпустили: идут домой", parked() == nil and h[a] and h[b], parked())
-	run(8) me:SetAttribute("Running", true) run(2) me:SetAttribute("Running", false) Paths.park(me) run(13) check("молчит: стоят до 14 с", parked() ~= nil) run(5) h = here() check("а потом сами домой", parked() == nil and h[a] and h[b], parked())
+	run(8) me:SetAttribute("Running", true) run(2) me:SetAttribute("Running", false) Paths.park(me) run(18) check("молчит: стоят до 20 с", parked() ~= nil) run(7) h = here() check("а потом сами домой", parked() == nil and h[a] and h[b], parked())
 	run(8) me:SetAttribute("Running", true) run(2) me:SetAttribute("Home", `{two},{three}`) me:SetAttribute("Running", false) Paths.park(me) check("проданный в упряжке не стоит", parked() == b, parked())
 	Paths.leave(me) Paths.free(me) check("вышел из игры: без ошибок", true)
 	me:SetAttribute("Parked", nil) people[me].data.Team = {} Paths.join(me) Paths.park(me) check("пустая упряжка: отметки нет", parked() == nil) Paths.leave(me)
+end
+-- Дорога из двора (Kerb): кто прыгает, дуга, времени у сервера хватает, никто не идёт сквозь крупные вещи.
+do
+	local Kerb, n, late, high, heavy, slow = require(RS.Shared.Kerb), 0, 0, 0, 0, 0
+	local order = Kerb.order({ { role = "a", body = Walk.body("storm_wolf") }, { role = "b", body = Walk.body("snow_markhor") }, { role = "c", body = Walk.body("frost_jerboa") } })
+	check("отпускают с головы упряжки", order[1] == "c", table.concat(order, " "))
+	for g = 1, 3 do
+		local F = Walk.land(Decor.START[g])
+		for s in Walk.SIZE do
+			local b, leaps = Walk.body(s), Kerb.LEAP[s] == true
+			for _, from in { { -16, 20 }, { 12, 34 }, { 0, 62 } } do
+				local trail = Kerb.trail(Kerb.out(-1, 3, F, b, from[1], from[2], 10), 5)
+				if leaps then
+					Kerb.over(trail, Kerb.ground(-1, 3, F), F, b, Kerb.run(b))
+					Kerb.hop(trail, b, Kerb.run(b))
+				end
+				for _, hop in trail.hops do
+					if not leaps then heavy += 1 end
+					high = math.max(high, hop[3] / b.tall)
+				end
+				local _, long = Kerb.pace(trail.long, Kerb.run(b), 46, 30)
+				n += 1
+				if long + Kerb.FIRST > Kerb.need(Walk.DOOR.road, b, from[1], from[2], 1) + 0.6 then late += 1 end
+				local x, z = Kerb.at(trail, trail.long)
+				if z > Kerb.FAR then slow += 1 end
+			end
+			task.wait()
+		end
+	end
+	check("каждый доходит до дороги", slow == 0, `{slow} из {n}`)
+	check("тяжёлые не прыгают", heavy == 0, heavy)
+	check("прыжок не выше 0,85 роста", high <= 0.85, high)
+	check("сервер даёт добежать", late <= n * 0.03, `{late} из {n}`)
 end
 check("ступень двора растёт", Rules.level(1, 0) == 1 and Rules.level(2, 0) == 1 and Rules.level(3, 0) == 2 and Rules.level(1, 1) == 2 and Rules.level(6, 0) == 3 and Rules.level(1, 3) == 3)
 print(table.concat(log, "\n")) print("провалов " .. fails)
