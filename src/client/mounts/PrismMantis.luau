@@ -1,11 +1,12 @@
 --!strict
 -- Рак-богомол. Тренер по боксу: подсаживает кулаком, на ходу держит стойку и косит глазами в разные стороны, прощается кулаком в кулак.
--- Главный миг: раунд с тенью. Апперкотом выбил из снега ледяную глыбу и двумя кулаками сразу разбил её в радужную пыль.
+-- Главный миг: раунд с тенью. Апперкотом выбил из снега ледяную глыбу и двумя кулаками сразу разбил её в снежную пыль.
 -- Как бегает на самом деле: шесть ног ходят тройками, две крайние с одной стороны и средняя с другой; на бегу между тройками короткий полёт. Средние ставятся шире, чтобы не задевать соседей.
 -- Ноги для Kit не лапы: у них нет стопы и они растут вбок. След, колени и кулаки считает plant. Числа в мерках модели (assets/models/prism_mantis.json), что значит каждое, сказано в Kit.
 local Fx = require(script.Parent.Parent.Fx)
 local Kit = require(script.Parent.Kit)
 local Make = require(script.Parent.Parent.Make)
+local Rig = require(script.Parent.Parent.Rig)
 local Saddle = require(script.Parent.Saddle)
 local Stance = require(script.Parent.Parent.Stance)
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
@@ -16,7 +17,7 @@ local FLAT = V3(1, 0, 1)
 
 local Mantis: any = {
 	height = 8, run = 32, nose = 5.2, zoom = 17, bounce = 21, turn = 1, spring = 1, room = 9, bye = true, fidget = true, print = 0.3, track = "claw", settle = 0.2, loft = 0.12, touch = 0.05,
-	hinge = V3(0, 2.2, 1.1), seat = V3(0, 3.3, 0.3), grip = { V3(0.5, 4.72, -1.75), V3(0.45, 4.6, -1.5) }, reins = true, wide = 2.4, hang = V3(1.3, -0.85, -0.4), close = 0.66,
+	hinge = V3(0, 2.2, 1.1), seat = V3(0, 3.3, 0.3), grip = { V3(0.55, 4.1, -1.15), V3(0.55, 4.1, -1.15) }, upright = true, strut = 0.25, bow = 0.25, stoop = 0.05, elbow = V3(0.5, -1, 0.3), wide = 2.4, hang = V3(1.3, -0.85, -0.4), close = 0.66,
 	pad = { { -0.3, 3.33, -0.70, 0.84 }, { 0, 3.61, -0.70, 0.67 }, { 0.3, 3.33, -0.70, 0.84 }, { -0.3, 3.14, -0.40, 0.11 }, { 0, 3.38, -0.40, 0.67 }, { 0.3, 3.14, -0.40, 0.11 }, { -0.3, 3.00, -0.10, 0.00 }, { 0, 3.4, -0.10, 0.00 }, { 0.3, 3.00, -0.10, 0.00 }, { -0.3, 3.02, 0.20, 0.00 }, { 0, 3.4, 0.20, 0.00 }, { 0.3, 3.02, 0.20, 0.00 }, { -0.3, 2.93, 0.50, 0.00 }, { 0, 3.4, 0.50, 0.00 }, { 0.3, 2.93, 0.50, 0.00 }, { -0.3, 3.03, 0.80, 0.00 }, { 0, 3.36, 0.80, 0.00 }, { 0.3, 3.03, 0.80, 0.00 } },
 	legs = {},
 	gaits = {
@@ -30,7 +31,7 @@ local Mantis: any = {
 	poses = {},
 }
 local P = Mantis.poses
-Mantis.DUST = { color = Color3.fromHex("38F0C8"), color2 = Color3.fromHex("FF6AC8"), size = 0.34, life = 0.8, speed = 5, spread = 180, glow = 1, gravity = 2 } :: Make.Burst
+Mantis.DUST = { color = Color3.fromHex("A9E3FF"), color2 = Color3.new(1, 1, 1), size = 0.34, life = 0.8, speed = 5, spread = 180, glow = 1, gravity = 2 } :: Make.Burst
 
 ---------------------------------------------------------------------------
 -- Ноги и кулаки
@@ -272,6 +273,33 @@ local function tail(o: any, lay: number, rise: number, shut: number, wag: number
 	o.TailL, o.TailR = V3(0.8 * late, 0, -shut), V3(0.8 * late, 0, shut)
 end
 -- Глаза на стеблях смотрят каждый сам по себе; lock: оба на одно. side, up: куда.
+-- Седло: подушка во впадине спины, спереди лука с золотой перекладиной, за неё седок и держится.
+local RED, TRIM = Color3.fromHex("C2312B"), Color3.fromHex("FFC53D")
+local SADDLE: { { size: Vector3, at: Vector3, color: Color3, tilt: number? } } = { -- at в мерках модели
+	{ size = V3(1.25, 0.34, 1.7), at = V3(0, 3.12, 0.3), color = RED },
+	{ size = V3(1.5, 0.14, 1.9), at = V3(0, 2.95, 0.3), color = TRIM },
+	{ size = V3(1.2, 0.75, 0.24), at = V3(0, 3.5, 1.22), color = RED, tilt = 0.2 },
+	{ size = V3(0.42, 0.95, 0.34), at = V3(0, 3.65, -1.12), color = RED },
+	{ size = V3(1.7, 0.2, 0.2), at = V3(0, 4.1, -1.15), color = TRIM },
+}
+function Mantis.dress(b: any, chest: CFrame)
+	local worn = b.worn
+	if not worn then
+		worn = {}
+		b.worn = worn
+		for n, q in SADDLE do
+			worn[n] = Make.part(q.size * b.s, CF(0, -500, 0), q.color, Rig.root)
+		end
+		b.rig.model.Destroying:Once(function()
+			for _, p in worn do
+				p:Destroy()
+			end
+		end)
+	end
+	for n, q in SADDLE do
+		worn[n].CFrame = chest * CF(q.at * b.s - b.homes.Chest) * A(q.tilt or 0, 0, 0)
+	end
+end
 local function eyes(o: any, t: number, lock: number, side: number, up: number)
 	local k = 1 - lock
 	o.EyeL = V3(0.3 * k * sin(t * 1.9) + up * lock, 0.5 * k * sin(t * 1.3 + 1) + side * lock, 0.25 * k * sin(t * 1.6))
@@ -676,27 +704,20 @@ function P.trick(o: any, p: number, i: Kit.Info)
 end
 Mantis.trick = { long = LONG, sound = (BLOW - 0.05) / LONG, event = "call" }
 
-local HUES = { Color3.fromHex("8CF7E2"), Color3.fromHex("9CCBFF"), Color3.fromHex("FF9BDB"), Color3.fromHex("FFEA9A") }
+local ICE = Color3.fromHex("A9D8F5")
 local HOP: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("DDF1FF"), size = 0.45, life = 0.5, speed = 13, spread = 24, gravity = 60 }
 local PUFF: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("DDF1FF"), size = 1.1, life = 0.5, speed = 12, spread = 24, smoke = true, gravity = 6, drag = 1.5 }
-local POP: Make.Burst = { color = Color3.fromHex("38F0C8"), color2 = Color3.new(1, 1, 1), size = 0.4, life = 0.3, speed = 14, spread = 180, glow = 1, drag = 3 }
-local RAIN: Make.Burst = { color = Color3.fromHex("5CA8FF"), color2 = Color3.fromHex("FFE066"), size = 0.4, life = 1.6, speed = 15, spread = 180, glow = 1, gravity = 9, drag = 1.6 }
-local BLUSH: Make.Burst = { color = Color3.fromHex("FF6AC8"), color2 = Color3.fromHex("38F0C8"), size = 0.45, life = 1.4, speed = 11, spread = 180, glow = 1, gravity = 7, drag = 1.4 }
+local POP: Make.Burst = { color = Color3.fromHex("A9E3FF"), color2 = Color3.new(1, 1, 1), size = 0.4, life = 0.3, speed = 14, spread = 180, glow = 1, drag = 3 }
+local RAIN: Make.Burst = { color = Color3.fromHex("A9E3FF"), color2 = Color3.new(1, 1, 1), size = 0.4, life = 1.1, speed = 9, spread = 180, gravity = 22, drag = 1.6 }
+local CLOUD: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("DDF1FF"), size = 1.9, life = 0.8, speed = 6, spread = 180, smoke = true, gravity = 5, drag = 2 }
 local function wash(at: CFrame, far: number, count: number, each: number, o: Make.Burst)
 	for a = 0, count - 1 do
 		local way = (a + 0.37) / count * TAU
 		Fx.burst(at * CF(sin(way) * far, 0.3, cos(way) * far) * A(0, way, 0) * A(1.25, 0, 0), each, o)
 	end
 end
--- Глыба сложена из двенадцати осколков: после удара разлетаются они же.
-local CHIPS: { any } = {}
-for n = 1, 12 do
-	local up = 1 - 2 * (n - 0.5) / 12
-	local way = n * 2.4
-	local dir = V3(sqrt(1 - up * up) * cos(way), up, sqrt(1 - up * up) * sin(way))
-	CHIPS[n] = { dir = dir, size = V3(0.62 + 0.16 * sin(n * 5), 2 + 0.45 * sin(n * 3), 0.58), turn = CFrame.lookAt(Vector3.zero, dir) * A(-pi / 2, n, 0), spin = V3(sin(n * 7), cos(n * 4), sin(n * 2.2)) * 7 }
-end
-local RING = 10
+-- Глыба: три куба один в другом под разными углами, вместе это цельный гранёный лёд.
+local LUMP: { CFrame } = { A(0.4, 0.3, 0.2), A(1.1, 0.9, 0.5), A(0.2, 1.7, 1) }
 function Mantis.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number, tools: any)
 	local t, b = u * LONG, one.body
 	local base: CFrame = one.at
@@ -740,48 +761,19 @@ function Mantis.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number
 	-- Глыба: вылетела из снега, зависла, упала точно под кулаки.
 	local dug = V3(0, -1.6, -5.4) * z
 	local hit = AT * z
-	if t > UPPER - 0.02 and t < BLOW + 1.15 then
+	local since = t - BLOW
+	if t > UPPER - 0.02 and since < 0.1 then
 		local q = clamp((t - UPPER) / (BLOW - UPPER), 0, 1)
 		local at = dug:Lerp(hit, q) + V3(0, 4 * 7.4 * z * q * (1 - q), 0)
 		local turn = A(0.9 * sin(q * 3), q * 5, 0.4 * q)
-		local since = max(0, t - BLOW)
-		for j, c in CHIPS do
-			local p = at + turn * (c.dir * 0.62 * z)
-			local r0 = turn * c.turn
-			local size = 1
-			if since > 0 then
-				local go = (turn * c.dir + V3(0, 0.45, -0.9)) * (9 + 3 * sin(j * 5)) * z
-				local way = (1 - exp(-since * 2.2)) / 2.2
-				p = p + go * way + V3(0, -9 * since * since, 0)
-				p = V3(p.X, max(p.Y, 0.15), p.Z)
-				r0 = A(c.spin.X * since, c.spin.Y * since, c.spin.Z * since) * r0
-				size = 1 - ease((since - 0.55) / 0.55)
-			end
-			if size > 0.03 then
-				local part = tools.prop(one, `chip{j}`, c.size * z * size, base * CF(p) * r0.Rotation, HUES[1 + j % 4])
-				part.Material = Enum.Material.Neon
-				part.Transparency = 0.12
-			else
-				tools.bare(one, `chip{j}`)
-			end
+		local crush = clamp(since / 0.1, 0, 1) -- между кулаками сплющилась и вся ушла в снежную пыль
+		for j, c in LUMP do
+			local part = tools.prop(one, `lump{j}`, V3(1.7, 1.55, 1.6) * z * (1 - 0.6 * crush), base * CF(at) * turn * c, ICE)
+			part.Material = Enum.Material.Ice
 		end
 	else
-		for j = 1, #CHIPS do
-			tools.bare(one, `chip{j}`)
-		end
-	end
-	-- Волна от удара: пузырь схлопнулся, кольцо разошлось.
-	local wash2 = (t - BLOW) / 0.42
-	for j = 1, RING do
-		if wash2 >= 0 and wash2 < 1 then
-			local far = (0.9 + 6.2 * (1 - (1 - wash2) ^ 2.4)) * z
-			local a = j / RING * TAU
-			local dir = V3(cos(a), sin(a), 0)
-			local part = tools.prop(one, `ring{j}`, V3(0.34 * (1 - wash2) + 0.05, 0.2, TAU * far / RING * 0.9), base * CFrame.lookAt(hit + dir * far, hit + dir * far + V3(-sin(a), cos(a), 0)), HUES[1 + j % 4])
-			part.Material = Enum.Material.Neon
-			part.Transparency = clamp(0.1 + 0.9 * wash2, 0, 1)
-		else
-			tools.bare(one, `ring{j}`)
+		for j = 1, #LUMP do
+			tools.bare(one, `lump{j}`)
 		end
 	end
 	for j, q in JABS do
@@ -800,9 +792,9 @@ function Mantis.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number
 			Fx.shake(0.15)
 		end
 	end)
-	on(BLOW, function() -- главный миг: щелчок, и глыба стала радугой
+	on(BLOW, function() -- главный миг: щелчок, и глыба рассыпалась снегом
 		Fx.burst(base * CF(hit), 26, RAIN)
-		Fx.burst(base * CF(hit), 18, BLUSH)
+		Fx.burst(base * CF(hit), 16, CLOUD)
 		Fx.burst(base * CF(hit), 14, POP)
 		wash(base, 2.4, 12, 4, HOP)
 		tools.hear(base.Position, "crack", 1, 1)
@@ -813,7 +805,6 @@ function Mantis.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number
 		end
 	end)
 	on(CHAMP, function()
-		Fx.burst(base * CF(0, 7 * z, -1), 16, BLUSH)
 		tools.hear(base.Position, "win", 1.3, 0.35)
 	end)
 end

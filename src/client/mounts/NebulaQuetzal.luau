@@ -1,6 +1,6 @@
 --!strict
 -- Кетцаль. Звездочёт ростом с жирафа: ходит на четырёх, опираясь на сложенные крылья, и всё время поглядывает в небо. Кланяется гостю шеей до снега, и тот съезжает по ней в седло.
--- Главный миг: натыкал клювом пять звёзд, они соединились в созвездие, а он оттолкнулся руками от земли и раскрыл крылья, где такое же небо.
+-- Главный миг: натыкал клювом пять звёзд, они зажглись созвездием, а он оттолкнулся руками от земли и раскрыл крылья, где такое же небо.
 -- Как ходят птерозавры на самом деле: кисть ставится раньше стопы той же стороны, летательный палец сложен вдоль бока; скачут и взлетают толчком рук, ноги только помогают.
 -- Руки для Kit не лапы: их след и суставы считает plant. Числа в мерках модели (assets/models/nebula_quetzal.json), что значит каждое, сказано в Kit.
 local Fx = require(script.Parent.Parent.Fx)
@@ -22,7 +22,7 @@ local AIR = 0.205 -- доля круга, что стоит задняя лап�
 local Quetzal: any = {
 	height = 9.5, run = 33, nose = 5.5, zoom = 18, bounce = 15, start = 0.62, turn = 0.9, spring = 1.15, room = 9, bye = true, fidget = true, print = 0.8, track = "claw", settle = 0.24, tread = 0.24, toe = 0.6, touch = 0.05,
 	glide = { fall = 10, flap = 42, over = 14 },
-	hinge = V3(0, 3.4, 0.7), rake = 0.3, seat = V3(0, 4.45, 0.62), grip = { V3(0.42, 5.5, -0.5), V3(0.42, 5.4, -0.5) }, reins = true, upright = true, strut = 0.3, fold = 0.5, wide = 2.2, hang = V3(1.25, -1.05, -0.35), bow = 0.4, close = 0.62,
+	hinge = V3(0, 3.4, 0.7), rake = 0.3, seat = V3(0, 4.28, 0.95), grip = { V3(0.42, 5.45, -0.3), V3(0.42, 5.35, -0.3) }, reins = true, upright = true, strut = 0.3, fold = 0.5, wide = 2.2, hang = V3(1.25, -1.05, -0.35), bow = 0.4, close = 0.62,
 	pad = { { -0.3, 4.62, 0.10, 1.00 }, { 0, 4.73, 0.10, 1.00 }, { 0.3, 4.62, 0.10, 1.00 }, { -0.3, 4.46, 0.40, 1.00 }, { 0, 4.49, 0.40, 1.00 }, { 0.3, 4.46, 0.40, 1.00 }, { -0.3, 4.23, 0.70, 0.00 }, { 0, 4.30, 0.70, 0.00 }, { 0.3, 4.23, 0.70, 0.00 }, { -0.3, 3.78, 1.00, 0.00 }, { 0, 4.10, 1.00, 0.00 }, { 0.3, 3.78, 1.00, 0.00 }, { -0.3, 3.59, 1.30, 0.00 }, { 0, 3.69, 1.30, 0.00 }, { 0.3, 3.59, 1.30, 0.00 }, { -0.3, 3.37, 1.60, 0.00 }, { 0, 3.53, 1.60, 0.00 }, { 0.3, 3.37, 1.60, 0.00 } },
 	push = 1.2,
 	legs = { LegBL = { tip = 1.63, heel = 0.3 }, LegBR = { tip = 1.63, heel = 0.3 } },
@@ -308,7 +308,7 @@ function P.idle(o: any, _: number, i: Kit.Info)
 	o.pitch = -0.32 + 0.012 * breath
 	o.swell = 0.05 * (1 + breath)
 	local sky = max(0, sin(t * 0.43)) ^ 4 -- поглядел в небо
-	o.neck, o.neck2, o.nose = 0.02 + 0.03 * breath + 0.06 * sky, 0, -0.08 + 0.5 * sky
+	o.neck, o.neck2, o.nose = 0.0 + 0.02 * breath, 0, -0.02 + 0.4 * sky -- шея чуть вперёд: за ней лицо седока
 	o.look, o.tilt = 0.5 * sin(t * 0.37) + 0.14 * sin(t * 1.1), 0.1 * sin(t * 0.7)
 	o.jaw = 0.02 + 0.12 * max(0, sin(t * 0.8)) ^ 12
 	o.Crest = V3(0.05 * breath, 0, 0)
@@ -638,7 +638,7 @@ local PUSH, TOPT, DOWNT, CAUGHT, GIVE = 2.1, 2.5, 3.28, 3.62, 4.12 -- толчо
 local SOAR = { { PUSH - 0.02, 0 }, { PUSH + 0.16, 0.55 }, { TOPT, 1 }, { TOPT + 0.28, 0.93 }, { DOWNT - 0.16, 0.42 }, { DOWNT, 0 }, { 9, 0 } }
 local STAR_BEAT = { { PUSH - 0.12, 0.7 }, { PUSH + 0.04, 1 }, { PUSH + 0.22, -0.85 }, { PUSH + 0.28, -0.9 }, { PUSH + 0.46, 0.5 }, { PUSH + 0.56, 0.45 }, { PUSH + 0.76, -0.4 }, { PUSH + 0.92, 0.35 }, { PUSH + 1.06, 0.6 }, { PUSH + 1.18, 0 } }
 local NIB = V3(0, -0.3, -4.1) -- кончик клюва от кости головы
-Quetzal.DUST = { color = Color3.fromHex("8EF4FF"), color2 = Color3.fromHex("E2559B"), size = 0.36, life = 1, speed = 4, spread = 180, glow = 1, gravity = -1 } :: Make.Burst
+Quetzal.DUST = { color = Color3.fromHex("8EF4FF"), color2 = Color3.new(1, 1, 1), size = 0.36, life = 1, speed = 4, spread = 180, glow = 1, gravity = -1 } :: Make.Burst
 local function aim(t: number): (number, number, number) -- куда смотрит клюв и насколько ткнул
 	local look, nod, jab = 0, 0, 0
 	for n, at in TAP do
@@ -695,8 +695,8 @@ Quetzal.trick = { long = LONG, sound = (PUSH + 0.1) / LONG, event = "call" }
 local HOP: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("DDF1FF"), size = 0.5, life = 0.5, speed = 14, spread = 22, gravity = 60 }
 local PUFF: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("DDF1FF"), size = 1.2, life = 0.55, speed = 13, spread = 22, smoke = true, gravity = 6, drag = 1.5 }
 local GLINT: Make.Burst = { color = Color3.fromHex("FFF6D8"), color2 = Color3.fromHex("8EF4FF"), size = 0.4, life = 0.6, speed = 9, spread = 180, glow = 1, drag = 2 }
-local RAIN: Make.Burst = { color = Color3.fromHex("8EF4FF"), color2 = Color3.fromHex("E2559B"), size = 0.42, life = 1.5, speed = 6, spread = 180, glow = 1, gravity = 5, drag = 1 }
-local GOLD, BLUE = Color3.fromHex("FFF6D8"), Color3.fromHex("8EF4FF")
+local RAIN: Make.Burst = { color = Color3.fromHex("8EF4FF"), color2 = Color3.new(1, 1, 1), size = 0.42, life = 1.5, speed = 6, spread = 180, glow = 1, gravity = 5, drag = 1 }
+local GOLD = Color3.fromHex("FFF6D8")
 local function wash(at: CFrame, far: number, count: number, each: number, o: Make.Burst)
 	for a = 0, count - 1 do
 		local way = (a + 0.37) / count * TAU
@@ -738,7 +738,7 @@ function Quetzal.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: numbe
 	local look, nod, jab = aim(t)
 	local draw = hill(t, 0.06, 0.3, 1.6, 1.84)
 	local crouch = hill(t, 1.72, 1.98, PUSH - 0.04, PUSH + 0.1)
-	local free = hill(t, PUSH + 0.16, PUSH + 0.36, DOWNT - 0.3, DOWNT - 0.1) -- раскинул руки вместе с крыльями
+	local free = hill(t, PUSH + 0.16, PUSH + 0.36, DOWNT - 0.3, DOWNT - 0.1) -- рука в сторону вместе с крылом, вторая держится за шею
 	local sink = hill(t, DOWNT - 0.04, DOWNT + 0.1, DOWNT + 0.14, DOWNT + 0.42)
 	local reach = hill(t, DOWNT + 0.04, CAUGHT - 0.06, CAUGHT, CAUGHT + 0.14)
 	local hold = hill(t, CAUGHT, CAUGHT + 0.16, GIVE - 0.14, GIVE)
@@ -747,7 +747,7 @@ function Quetzal.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: numbe
 	s.lean += V3(0.05 * crouch - 0.08 * free, 0, 0.06 * look)
 	s.look += V3(0.7 * look * draw - 0.5 * side * (reach + hold), 0.3 * draw + 0.5 * nod - 0.2 * crouch + 0.25 * free + 0.5 * reach - 0.25 * hold + 0.45 * throw, 0)
 	Saddle.rest(one, s, 0.2 * hill(t, PUSH + 0.1, PUSH + 0.3, TOPT + 0.1, DOWNT - 0.2) + 0.1 * throw)
-	-- Пальцем показывает на звёзды, в полёте раскидывает руки, ловит звезду ладонью.
+	-- Пальцем показывает на звёзды, в полёте раскрывает ту же руку, ловит звезду ладонью.
 	local palm = seat + V3(0.95 * side, 2.9, -0.55) * k
 	palm = palm:Lerp(seat + V3(1.3 * side, 3, -0.45) * k, hold):Lerp(seat + V3(1.1 * side, 3.1, -0.3) * k, throw)
 	for w = -1, 1, 2 do
@@ -758,7 +758,7 @@ function Quetzal.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: numbe
 		if t > DOWNT - 0.06 then
 			p = if mine then palm else seat + V3(0.8 * w, 2.1 + 0.25 * sin(t * 15), -0.5) * k
 		end
-		local busy = max(if mine then draw else 0, free, if mine then max(reach, hold, throw) else throw)
+		local busy = max(if mine then draw else 0, if mine then free else 0, if mine then max(reach, hold, throw) else 0)
 		hands[if w < 0 then "lh" else "rh"] = { p = p, n = V3(0.35 * w, 1, 0.2), on = busy }
 	end
 	-- Звёзды висят там, где клюнул; на взмахе созвездие вырастает над зверем, потом падает одной звездой.
@@ -777,7 +777,6 @@ function Quetzal.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: numbe
 	local grow = ease((t - PUSH - 0.02) / 0.36)
 	local fall = clamp((t - DOWNT + 0.06) / (CAUGHT - DOWNT + 0.06), 0, 1)
 	local heart = mid:Lerp(V3(0, 12, -1) * z, grow)
-	local lot: { Vector3 } = {}
 	for j = 1, 5 do
 		local was = sky[j]
 		local at: CFrame? = nil
@@ -791,7 +790,6 @@ function Quetzal.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: numbe
 			if t >= CAUGHT then
 				p = palm
 			end
-			lot[j] = p
 			local since = t - TAP[j]
 			size = ease(since / 0.1) * (1 + 0.9 * exp(-since * 7)) * (0.85 + 0.15 * sin(t * 13 + 2 * j)) * (1 + 0.9 * grow * (1 - fall))
 			if t >= CAUGHT then -- в ладони одна, ярче
@@ -800,17 +798,6 @@ function Quetzal.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: numbe
 			at = base * CF(p + V3(0, if t >= CAUGHT then 0.55 * k else 0, 0)) * A(0, t * 2 + j, 0) * A(0.7, 0, 0.62)
 		end
 		star(one, j, size, at, tools)
-	end
-	for j = 1, 4 do -- линии дотягиваются от звезды к звезде
-		local a, c, key = lot[j], lot[j + 1], `line{j}`
-		local w = ease((t - (TAP[j + 1] or 0)) / 0.16) * (1 - ease(fall / 0.5))
-		if a and c and w > 0.02 then
-			local tip = a:Lerp(c, w)
-			local line = tools.prop(one, key, V3(0.1 + 0.06 * grow, 0.1 + 0.06 * grow, max(0.1, (tip - a).Magnitude)), base * CFrame.lookAt((a + tip) / 2, tip + V3(0, 0, 1e-3)), BLUE)
-			line.Material = Enum.Material.Neon
-		else
-			tools.bare(one, key)
-		end
 	end
 	on(PUSH - 0.02, function()
 		wash(base, 2, 10, 4, HOP)

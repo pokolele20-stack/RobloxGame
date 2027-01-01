@@ -828,8 +828,8 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 		own.alpha -= TURNS -- полных оборотов не видно
 	end
 end
-local GOLD: Make.Burst = { color = Color3.fromHex("FFE14A"), color2 = Color3.fromHex("FF6FE2"), size = 0.5, life = 0.9, speed = 17, spread = 75, gravity = 24 }
-local GLINT: Make.Burst = { color = Color3.fromHex("F1C8FF"), color2 = Color3.fromHex("FF6FE2"), size = 0.34, life = 0.8, speed = 4, spread = 180, glow = 1, gravity = 3 }
+local SPARK: Make.Burst = { color = Color3.fromHex("BFEBFF"), color2 = Color3.new(1, 1, 1), size = 0.5, life = 0.9, speed = 17, spread = 75, gravity = 24 }
+local GLINT: Make.Burst = { color = Color3.fromHex("BFEBFF"), color2 = Color3.new(1, 1, 1), size = 0.34, life = 0.8, speed = 4, spread = 180, glow = 1, gravity = 3 }
 local function ring(at: CFrame, far: number, count: number, each: number, o: Make.Burst)
 	for a = 0, count - 1 do
 		local way = (a + 0.37) / count * TAU
@@ -870,13 +870,12 @@ function Dragon.stunt(one: any, u: number, s: Stance.Spec, hands: any, dt: numbe
 	end
 	s.back += V3(-0.1 * point + 0.35 * duck - 0.12 * fly - 0.1 * wow + 0.4 * jolt + 0.3 * pat, -0.35 * view * point, 0.06 * wow * sin(t * 18))
 	s.look += V3(-0.9 * view * point, 0.1 * point + 0.25 * fly + 0.3 * wow - 0.25 * pat, 0.14 * wow * sin(t * 9))
-	local arms = V3(0.6, 1.5, -0.25 + 0.1 * sin(t * 16))
-	local arms2 = V3(0.6, 1.5, -0.25 - 0.1 * sin(t * 16))
+	-- В петле вниз головой держится за гриву обеими руками, руки вверх только когда кольцо встало.
 	local near, far = if view > 0 then "rh" else "lh", if view > 0 then "lh" else "rh"
 	local any: any = s
-	any[near] = any[near]:Lerp(V3(0.95, 0.35 + 0.15 * sin(t * 15), -0.9), point):Lerp(arms, fly):Lerp(V3(0.75, 1.55, -0.1), wow):Lerp(V3(0.35, -0.75 + 0.3 * abs(sin(t * 11)), -1.35), pat)
-	any[far] = any[far]:Lerp(arms2, fly):Lerp(V3(0.75, 1.55, -0.1), wow)
-	hands[near], hands[far] = { free = max(point, fly, wow, pat) }, { free = max(fly, wow) }
+	any[near] = any[near]:Lerp(V3(0.95, 0.35 + 0.15 * sin(t * 15), -0.9), point):Lerp(V3(0.75, 1.55, -0.1), wow):Lerp(V3(0.35, -0.75 + 0.3 * abs(sin(t * 11)), -1.35), pat)
+	any[far] = any[far]:Lerp(V3(0.75, 1.55, -0.1), wow)
+	hands[near], hands[far] = { free = max(point, wow, pat) }, { free = wow }
 	local _ = dt
 
 	if u < 0.03 then
@@ -911,7 +910,7 @@ function Dragon.stunt(one: any, u: number, s: Stance.Spec, hands: any, dt: numbe
 		end)
 	end
 	on(SNAP, function()
-		Fx.burst(mouth(), 16, GOLD)
+		Fx.burst(mouth(), 16, SPARK)
 		ring(base, 2, 8, 2, SPRAY)
 		tools.hear(base.Position, "tok", 0.6, 0.9)
 		if one.own then
@@ -925,7 +924,7 @@ function Dragon.stunt(one: any, u: number, s: Stance.Spec, hands: any, dt: numbe
 		end
 	end)
 	on(LET, function()
-		Fx.burst(mouth(), 22, GOLD)
+		Fx.burst(mouth(), 22, SPARK)
 		Fx.burst(mouth(), 8, CLOUD)
 		tools.hear(base.Position, "sneeze", 0.8, 0.7)
 	end)

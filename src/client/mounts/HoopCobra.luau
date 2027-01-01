@@ -187,7 +187,7 @@ local function euler(c: CFrame): Vector3
 	local x, y, z = c:ToEulerAnglesXYZ()
 	return V3(x, y, z)
 end
-local track: any, shine: any, sunburst: any = nil, nil, nil
+local track: any, shine: any = nil, nil
 local function rel(list: { [string]: CFrame }, up: string, n: string): CFrame
 	return list[up]:Inverse() * list[n]
 end
@@ -504,7 +504,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	i.own.halo = TAU * ease((t - BOOM) / 1.5) -- ровно круг и мимо смешивания поз: иначе в конце солнце раскручивалось назад
 end
 
-local GOLD: Make.Burst = { color = Color3.fromHex("FFE27A"), color2 = Color3.fromHex("28D8D0"), size = 0.8, life = 0.9, speed = 24, spread = 60, gravity = 22 }
+local SPARK: Make.Burst = { color = Color3.fromHex("BFEBFF"), color2 = Color3.new(1, 1, 1), size = 0.8, life = 0.9, speed = 24, spread = 60, gravity = 22 }
 local CLOUD: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("CFE4F7"), size = 3, life = 0.8, speed = 15, smoke = true, spread = 60, gravity = 16 }
 local CLOD: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("BBD6F0"), size = 0.7, life = 0.7, speed = 25, spread = 20, gravity = 70 }
 local SPRAY: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("DDF1FF"), size = 0.55, life = 0.5, speed = 15, spread = 14, gravity = 55 }
@@ -517,49 +517,6 @@ end
 -- Мелодия: секунда, высота.
 local TUNE = { { 0.7, 1 }, { 1.0, 1.12 }, { 1.17, 1.26 }, { 1.34, 1.12 }, { 2.6, 1.5 }, { 2.9, 1 }, { 3.07, 1.12 }, { 3.24, 1.5 } }
 local GRAVITY = 44
--- За капюшоном встаёт солнце: лучи вырастают веером, по снегу от витка уходит золотое кольцо.
-local RAYS, WEDGE = 15, 16
-local SUN = { Color3.fromHex("FFD42A"), Color3.fromHex("28D8D0"), Color3.fromHex("FFB81F") }
-function sunburst(one: any, base: CFrame, age: number, tools: any)
-	local on = age > 0.1 and age < 1.55
-	if not on then
-		if one.props.ray1 then
-			for n = 1, RAYS + WEDGE do
-				tools.bare(one, `ray{n}`)
-			end
-		end
-		return
-	end
-	local n = 0
-	local function piece(size: Vector3, cf: CFrame, hue: Color3, show: number)
-		n += 1
-		local p = one.props[`ray{n}`]
-		if not p then
-			p = Make.part(size, cf, hue, Rig.root, Enum.Material.Neon)
-			p.CastShadow = false
-			one.props[`ray{n}`] = p
-		end
-		p.Size, p.CFrame, p.Transparency = size, cf, show
-	end
-	local q = Kit.seat(one.body)
-	local hub = base * CF(q.Position + V3(0, 1.2, 0.2))
-	local gone = ease((age - 0.95) / 0.6)
-	for i = 1, RAYS do
-		local a = ((i - 0.5) / RAYS - 0.5) * rad(250) + 0.25 * age
-		local late = 0.1 + 0.014 * abs(i - (RAYS + 1) / 2) -- первым верхний, потом к краям
-		local grow = ease((age - late) / 0.24)
-		local long = (if i % 2 == 0 then 4.2 else 6.8) * grow * (1 + 0.06 * sin(age * 17 + i * 2.1))
-		local from = 3.7 + 3.5 * gone
-		piece(V3((if i % 2 == 0 then 0.34 else 0.5) * (1 - 0.6 * gone), max(0.05, long * (1 - 0.5 * gone)), 0.12), hub * A(0, 0, -a) * CF(0, from + long / 2, 0), SUN[i % 3 + 1], max(1 - grow, 0.08 + 0.92 * gone))
-	end
-	local x = clamp((age - 0.1) / 1.1, 0, 1)
-	local R = 3 + 20 * (1 - (1 - x) ^ 2.4)
-	for w = 0, WEDGE - 1 do
-		local out = A(0, (w + 0.5) / WEDGE * TAU, 0)
-		local deep = 0.5 + 2 * (1 - x)
-		piece(V3(2 * math.tan(pi / WEDGE) * 1.02 * R, 0.14, deep), base * out * CF(0, 0.12, -R + deep / 2), SUN[w % 3 + 1], 0.05 + 0.95 * ease((x - 0.3) / 0.7))
-	end
-end
 function Hoop.stunt(one: any, u: number, s: Stance.Spec, hands: any, dt: number, tools: any)
 	local t, b, base = clock(u), one.body, one.at
 	local k = one.doll.k
@@ -623,7 +580,6 @@ function Hoop.stunt(one: any, u: number, s: Stance.Spec, hands: any, dt: number,
 			s.back += V3(0.2 * hill(t, one.caught, one.caught + 0.1, one.caught + 0.13, one.caught + 0.42), 0, 0)
 		end
 	end
-	sunburst(one, base, t - BOOM, tools)
 	local n = 0
 	local function on(second: number, run: () -> ())
 		n += 1
@@ -647,7 +603,7 @@ function Hoop.stunt(one: any, u: number, s: Stance.Spec, hands: any, dt: number,
 	end)
 	on(BOOM + 0.24, function()
 		local sun = base * Kit.bone(b, "Dawn")
-		Fx.burst(CF(sun.Position), 26, GOLD)
+		Fx.burst(CF(sun.Position), 26, SPARK)
 		tools.hear(base.Position, "glass", 1.5, 0.35)
 		tools.hear(base.Position, "win", 1.25, 0.3)
 	end)
