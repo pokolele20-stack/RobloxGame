@@ -1319,7 +1319,7 @@ local function drive(dt: number)
 		if room < -0.2 and blocked((at * CF(0, 0.3, 0)).Position, -at.LookVector * (long * 0.7 + 1)) then -- сзади тоже стена
 			room = 0
 		end
-		ride.v = min(ride.v, max(-9, room * (if room < 0 then min(14, 0.8 / dt) else 5)))
+		ride.v = min(ride.v, max(-9, room * (if room < 0 then min(14, 0.8 / dt) else 6)))
 	end
 	if pinch == 2 then -- зажат с двух сторон: щель уже его, пятится
 		ride.v = min(ride.v, -4)

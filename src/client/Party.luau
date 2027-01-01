@@ -70,7 +70,7 @@ function Party.reach(pet: Member, base: number, share: number): number
 	return (base + (PetData.pets[pet.s].size - 6) * share) * PetData.grown(pet.level)
 end
 
--- Рост во дворе на десятом уровне: на него сняты мерки тел (Walk.SIZE), остальные уровни множит PetData.bulk.
+-- Рост во дворе, на который сняты мерки тел (Walk.SIZE). Уровень множит его на PetData.bulk.
 function Party.home(s: string): number
 	return Party.reach({ s = s, m = "normal", level = 10 }, 6, 0.55)
 end
