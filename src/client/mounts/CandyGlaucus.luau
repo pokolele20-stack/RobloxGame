@@ -48,6 +48,8 @@ function Glaucus.finish(o: any, b: any, dt: number)
 		end
 	end
 	local own = b.own
+	local most = 0.17 / (1.17 * b.s) -- грудь раздувается, но от тела не отходит
+	o.swell = most * math.tanh((o.swell or 0) / most)
 	-- Переворот: угол помнится; трюк оборвали, докрутится до целого, а не отмотается.
 	if b.state == "trick" then
 		own.spin = near(own.turned or 0)
