@@ -302,9 +302,10 @@ end
 -- Числа на карточке меняются на месте: пересозданная под пальцем карточка теряла нажатие.
 local tipKey, tipNumbers = "", ""
 local tipLive: ((tip: any, coins: number) -> ())? = nil
+local guided = false -- на экране карточка ведущего: синяя цель, рекорд и совет над «Стартом» спорили бы с ней
 local function showTip(data: any)
 	-- Во время обучения советует ведущий.
-	local tip = if data.settings.g_done or data.rebirths > 0 then Advice.pick(data) else nil
+	local tip = if not guided and not Hud.learning and (data.settings.g_done or data.rebirths > 0) then Advice.pick(data) else nil
 	local small = folded("f_tip")
 	local key = if tip then `{tip.id}{tip.name}{tip.pic}{tip.cost}{tip.can}{small}` else ""
 	local numbers = if tip then `{tip.now}{tip.next}{L.num(data.coins)}` else ""
@@ -320,7 +321,7 @@ local function showTip(data: any)
 		refs.tip:Destroy()
 		refs.tip = nil
 	end
-	refs.best.Visible = tip == nil
+	refs.best.Visible = tip == nil and not guided
 	refs.hintBoard.Position = UDim2.new(0.5, 0, 1, if not tip then -134 elseif small then -186 else -206)
 	if not tip then
 		return
@@ -713,10 +714,13 @@ function Hud.sign(id: string): GuiObject?
 end
 
 -- Пока открыто окно, на экране остаются только указатель и деньги.
-local guided = false -- идёт шаг обучения: синяя цель и рекорд спорили бы с ним
 function Hud.guide(on: boolean)
+	local new = guided ~= on
 	guided = on
 	Hud.quiet(quiet)
+	if new and State.data then
+		showTip(State.data)
+	end
 end
 -- «Старт»: миров открыто несколько, сначала выбрать, в какой. Один: сразу в путь. Шаг обучения о мирах показывает их и при одном.
 function Hud.race()
@@ -744,10 +748,11 @@ function Hud.quiet(on: boolean): boolean
 	refs.potions.frame.Visible = refs.who.frame.Visible and not guided
 	refs.starter.frame.Visible = refs.potions.frame.Visible and refs.starter.frame:GetAttribute("On") == true
 	local data = State.data
-	local menu = data ~= nil and data.settings.g_done == true and folded("f_menu")
+	local free = data ~= nil and data.settings.g_done == true and not Hud.learning -- обучение показывает на кнопки слева: свёрнутыми они не бывают
+	local menu = free and folded("f_menu")
 	refs.post.Visible = not menu and not (on and Ui.phone()) -- на телефоне кнопки и числа слева торчали бы из-под окна
 	refs.purse.Visible = not (on and Ui.phone() and Hud.window ~= nil)
-	refs.menu.frame.Visible = not on and data ~= nil and data.settings.g_done == true
+	refs.menu.frame.Visible = not on and free
 	refs.menu.frame.Position = UDim2.fromOffset(if menu then 16 else 238, 132)
 	refs.menuArrow.Rotation = if menu then 0 else 180
 	return was
@@ -815,6 +820,10 @@ function Hud.learn(on: boolean)
 		Hud.learning = on
 		showMarks()
 		Hud.friends()
+		Hud.quiet(quiet)
+		if State.data then
+			showTip(State.data)
+		end
 	end
 end
 function Hud.dot(name: string, on: boolean)

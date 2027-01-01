@@ -870,7 +870,7 @@ local function covered(label)
 		local o = r.o
 		local solid = if o:IsA("ImageLabel") or o:IsA("ImageButton") then o.Image ~= "" and o.ImageTransparency < 0.5 else false
 		if (solid or o.BackgroundTransparency < 0.5) and inside(mid, r) and (not r.clip or inside(mid, r.clip)) and not o:IsDescendantOf(label.Parent) then
-			return "закрыта: " .. r.screen
+			return `закрыта: {r.screen} {o.Name} {o.Parent and o.Parent.Name} {r.lo} {r.hi}`
 		end
 	end
 	return nil
@@ -1159,7 +1159,8 @@ end
 -- 1. Новый игрок: фильм, первая погоня с обучением, первый итог
 ---------------------------------------------------------------------------
 stores.LB_Best_v3 = { ["555"] = Http:JSONEncode({ v = 4321 }) }
-stores.Sled_v1 = { U_555 = Http:JSONEncode({ v = { Schema = 1, Data = { Game = { Team = { "a", "b" }, Pets = { a = { s = "frost_jerboa", m = "normal", x = 0 }, b = { s = "astral_leviathan", m = "radiant", x = 90000, g = "shadow" } } } } } }) }
+stores.Sled_v1 = stores.Sled_v1 or {} -- таблицу уже держит сервер, подменять её нельзя
+stores.Sled_v1.U_555 = Http:JSONEncode({ v = { Schema = 1, Data = { Game = { Team = { "a", "b" }, Pets = { a = { s = "frost_jerboa", m = "normal", x = 0 }, b = { s = "astral_leviathan", m = "radiant", x = 90000, g = "shadow" } } } } } })
 stores.LB_Rebirths_v1 = { ["556"] = Http:JSONEncode({ v = 7 }) }
 local function first()
 	check("фильм начался", till(function() return Intro and Intro.active end, 40))
@@ -4363,7 +4364,7 @@ end
 ---------------------------------------------------------------------------
 -- 12б. Остальные места лагеря (Client/Place): кнопка у вещи, камера, прыжок, свободное тело
 ---------------------------------------------------------------------------
--- Верхом: сел у дорожки, проехал, прыгнул, слез; сел из окна; попал в озеро, в стройку и в заезд, не слезая.
+-- Верхом: подошёл и сел, проехал, прыгнул, слез; издалека не сесть; попал в озеро, в стройку и в заезд, не слезая.
 local function mount_()
 	local Mount, Marks = C.mod("Mount"), server.require(RS.Shared.Mounts)
 	local root = player.Character.HumanoidRootPart
@@ -4391,16 +4392,29 @@ local function mount_()
 		root.Anchored = false
 		if WS.CurrentCamera.CameraType ~= Enum.CameraType.Scriptable then WS.CurrentCamera.CFrame = CFrame.lookAt(at + Vector3.new(4, 8, 14), at) end
 	end
-	local wolf = till(function() for _, r in C.mod("CampView").runners(player) do if r.pet.s == "storm_wolf" then return r end end return nil end, 20)
-	check("верхом: волк на дорожке", wolf ~= nil)
-	local spot = wolf.at.Position + wolf.at.RightVector * 9
-	spot = Vector3.new(spot.X, 3.5, spot.Z)
+	local Yard, Plots = C.mod("Yard"), server.require(RS.Shared.Plots)
+	local yard = Plots.yard(player:GetAttribute("Plot"))
+	local function beside() -- подошёл к своему зверю во дворе
+		local at = Yard.spot(uid)
+		if not at then return false end
+		local p = (yard:Inverse() * at).Position
+		stand((yard * CFrame.new(p.X + (if p.X > 0 then -6 else 6), 3.5, p.Z)).Position)
+		return true
+	end
+	check("верхом: волк во дворе", till(beside, 20) == true)
+	check("верхом: пришёл на зов", till(function() return Yard.beckon(uid) end, 12) == true)
+	local function big() -- большая кнопка «Верхом»
+		local o = layer() and layer():FindFirstChild("PetHim", true)
+		if not o or not o.Visible or not layer():FindFirstChildWhichIsA("Frame").Visible or not shows(L.t("mount_on"), "YardAsk") then return nil end
+		for _, b in { o, table.unpack(o:GetDescendants()) } do if C.made[b] then return b end end
+		return nil
+	end
 	local function ride(name) -- до седла
 		check(name .. ": сел", till(function() return phase() == "ride" end, 9), phase())
 	end
-	tap("верхом: кнопка у дорожки", till(function() stand(spot) return small() end, 8), on)
+	tap("верхом: кнопка у зверя", till(function() beside() return big() end, 16), on, 4)
 	check("верхом: пока садится, кнопки нет", till(function() return small() == nil end))
-	check("верхом: дорожка опустела", till(function() local a = Mount.away[player] return a and a.mill end, 3))
+	check("верхом: во дворе его нет", till(function() return Mount.away[player] ~= nil end, 3))
 	ride("верхом")
 	check("верхом: стоит, есть «Слезть»", till(small, 6) ~= nil)
 	-- Едет: облако физики не считает, поэтому корень ведёт сама проверка.
@@ -4427,22 +4441,16 @@ local function mount_()
 	check("верхом: прыгнул и приземлился верхом", flew and till(function() return Mount.all[player] and Mount.all[player].air == 0 end, 2) and on())
 	tap("верхом: слезть", till(small, 6), function() return not on() end, 4)
 	check("верхом: на земле", till(function() return Mount.all[player] == nil end, 5), phase())
-	check("верхом: волк вернулся на дорожку", till(function() return Mount.away[player] == nil end, 6))
+	check("верхом: волк вернулся во двор", till(function() return Mount.away[player] == nil end, 6))
 	check("верхом: прыжок и поворот вернулись", hum.AutoRotate and hum.JumpPower > 0 and hum.CameraOffset.Magnitude < 0.1, `{hum.AutoRotate} {hum.JumpPower} {hum.CameraOffset}`)
-	-- Из окна питомцев.
-	local function named_() return till(function() for _, o in C.gui.Windows:GetDescendants() do if o.Name == "Ride" then return o end end return nil end) end
-	open("pets")
-	pick(function(id) return id == uid end)
-	tap("верхом: из окна", named_(), on, 4)
-	check("верхом: окно закрылось", till(function() return title() == nil end), title())
-	ride("верхом из окна")
-	open("pets")
-	pick(function(id) return id == uid end)
-	tap("верхом: слезть из окна", named_(), function() return not on() end, 4)
-	till(function() return Mount.all[player] == nil and Mount.away[player] == nil end, 8)
-	-- Клавиша G и озеро: сперва слезает.
+	-- Издалека сервер не сажает.
+	stand((yard * CFrame.new(0, 3.5, -60)).Position)
+	Mount.press(uid)
+	check("верхом: издалека не сесть", not till(on, 2))
+	-- Озеро: сперва слезает.
 	local function mounted(name)
 		task.wait(1.2)
+		till(beside, 12)
 		Mount.press(uid)
 		ride(name)
 	end
