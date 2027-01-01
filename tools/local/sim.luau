@@ -3,7 +3,7 @@ local fs, process, serde = require("@lune/fs"), require("@lune/process"), requir
 local luau, rbx = require("@lune/luau"), require("@lune/roblox")
 local args = process.args
 local KIND, WHAT, OUT = args[1], args[2], args[3]
-local opt = {} for i = 4, #args do opt[args[i]] = true end
+local opt: any = {} for i = 4, #args do local name, v = string.match(args[i], "^(%w+)=(.+)$") opt[name or args[i]] = v or true end
 local ROOT, HERE = "src/", "tools/local/"
 local M3 = require("./math3")
 local V3, CFrame, Color3, Enum = M3.Vector3, M3.CFrame, rbx.Color3, rbx.Enum
@@ -159,7 +159,7 @@ Rig.new = function(id, _)
 	local p = make("Part", props) p.Size, p.Color, p.Transparency, p.CFrame = V3.new(q[1], q[2], q[3]), Color3.fromHex(q[4]), 0, CFrame.new(0, -500, 0)
 	return { id = id, place = function(_, at) p.CFrame = at end, set = function() end, destroy = function() p:Destroy() end, resize = function(_, k) p.Size *= k end, model = p }
 end
-Rig.static = function(_, size, at, _, parent) local m = make("Model", parent) local p = make("MeshPart", m) p.Size, p.CFrame, p.Color = V3.new(size, size, size), at, Color3.new(1, 1, 1) return m end
+Rig.static = function(id, size, at, _, parent) local k = size or 1 local m = make("Model", parent or props) m.Name = id local p = make("MeshPart", m) p.Size, p.CFrame, p.Color, p.Shape = V3.new(k, k, k), at, Color3.new(1, 1, 1), id return m end
 Rig.place, Rig.set = function(r, at) r:place(at) end, function() end
 FAKE.Party = { petRig = petRig }
 FAKE.Fx = setmetatable({ burst = function(at, n, o) table.insert(bursts, { at.X, at.Y, at.Z, n, o.size or 1, o.smoke and 1 or 0, o.color and { o.color.R, o.color.G, o.color.B } or { 1, 1, 1 } }) end, shake = function() end }, { __index = function() return function() return stub end end })
@@ -181,7 +181,8 @@ local hz = if opt.hz30 then 30 else 60
 local stick, hop, vy = V3.zero, 0, 0
 Mount.input = function() return stick end
 Mount.move = function(one, vx, vz, yaw) local p = root.Position root.CFrame = CFrame.new(p.X + vx / hz, p.Y, p.Z + vz / hz) * CFrame.Angles(0, yaw, 0) end
-Mount.source = function() if opt.dig then return nil end if opt.tail then return CFrame.new(root.Position) * CFrame.new(-1, 0, -11) * CFrame.Angles(0, 0.2, 0) end return CFrame.new(root.Position) * CFrame.Angles(0, if opt.back then 2.6 else 0.5, 0) * CFrame.new(-4.5, 0, -8) * CFrame.Angles(0, 2.3, 0) end
+local near0 = if opt.from then string.split(opt.from, ":") else { "-4.5", "-8", "2.3" } -- from=x:z:поворот, где стоял зверь
+Mount.source = function() if opt.dig then return nil end if opt.tail then return CFrame.new(root.Position) * CFrame.new(-1, 0, -11) * CFrame.Angles(0, 0.2, 0) end return CFrame.new(root.Position) * CFrame.Angles(0, if opt.back then 2.6 elseif opt.from then 0 else 0.5, 0) * CFrame.new(tonumber(near0[1]) or 0, 0, tonumber(near0[2]) or 0) * CFrame.Angles(0, tonumber(near0[3]) or 0, 0) end
 Mount.now = function() return now end
 local cam = world.CurrentCamera
 local eye = -0.35
@@ -197,6 +198,12 @@ local function legs(one, mark)
 	for _, l in b.legs do
 		local n1, n2, n3 = b.rig.nodes[l.b[1]], b.rig.nodes[l.b[2]], l.b[3] and b.rig.nodes[l.b[3]]
 		local hip, foot = n1.world.Position, n2.world * l.v2
+		if not b.look.upright then
+			local knee, calm = n2.world.Position - hip, l.v1
+			local up = (one.at * b.body).Rotation:Inverse() * knee
+			local function rise(v, len) return math.deg(math.asin(math.clamp(v / len, -1, 1))) end
+			note(mark .. ": бедро над горизонталью " .. l.name, rise(math.min(up.Y, knee.Y), up.Magnitude), math.max(20, rise(calm.Y, calm.Magnitude) + 20) + (if hip.Y - one.at.Y < 0.75 * l.h.Y or b.info.speed < 1 then 30 else 0), true)
+		end
 		if one.at.UpVector.Y > 0.9 and not l.front then note(mark .. ": пятка ниже таза", (hip.Y - foot.Y) / l.full, 0.02, false) end
 		if one.at.UpVector.Y > 0.9 then
 			local m = (n3 or n2).world
@@ -204,7 +211,10 @@ local function legs(one, mark)
 			if not (b.o and b.o.dug) then note(mark .. ": под снегом " .. l.name, one.at.Y - b.info.up - low, 0.4 * b.s, true) end -- dug: сам вылетает из снега
 			if l.mode == "on" and vy <= 0 and old[l.name] and old[l.name].mode == "on" and not l.tear and not (b.o and b.o.dug) then note(mark .. ": висит над снегом " .. l.name, (if n3 then low else math.min((m * (l.v2 - V3.new(0, l.a.Y, l.tip))).Y, (m * (l.v2 - V3.new(0, l.a.Y, -l.heel))).Y)) - one.at.Y + b.info.up, 0.1 * b.s, true) end -- второй кадр подряд считается стоящей, tear: уже отрывается
 			if l.mode == "on" and vy <= 0 and old[l.name] and old[l.name].mode == "on" and l.roll < 0.05 and old[l.name].roll < 0.05 then local p = m * V3.new(0, -l.a.Y, 0) if n3 then note(mark .. ": скользит " .. l.name, (p - old[l.name].p).Magnitude, 0.1, true) end end
-			old[l.name] = { p = m * V3.new(0, -l.a.Y, 0), mode = l.mode, roll = l.roll, r = old[l.name] and old[l.name].r }
+			local toe = if n3 then m * V3.new(0, -l.a.Y, -l.tip) else m * (l.v2 - V3.new(0, l.a.Y, l.tip))
+			local was = old[l.name]
+			if l.mode == "on" and vy <= 0 and was and was.mode == "on" and not l.tear and not (b.o and b.o.dug) then note(mark .. ": носок едет " .. l.name, V3.new(toe.X - was.toe.X, 0, toe.Z - was.toe.Z).Magnitude, 0.2 * b.s, true) end -- стоит, значит носок на месте; кадр отрыва не в счёт
+			old[l.name] = { toe = toe, p = m * V3.new(0, -l.a.Y, 0), mode = l.mode, roll = l.roll, r = old[l.name] and old[l.name].r }
 		end
 		if one.at.UpVector.Y > 0.9 then
 			local knee = n2.world.Position
@@ -242,7 +252,7 @@ local function snap(one, mark)
 		f.seat = comps(one.at * Kit.seat(b)) local g1, g2 = one.at * Kit.grip(b, -1), one.at * Kit.grip(b, 1) f.grip = { { g1.X, g1.Y, g1.Z }, { g2.X, g2.Y, g2.Z } }
 		f.ph = r3(b.phase) f.dbg = { r3(b.bob / b.s), r3(b.o.y or 0), r3(b.o.pitch or 0), r3(b.info.up / b.s) } f.state = b.state f.speed = r3(b.info.speed) f.s = b.s f.hip = one.doll.spec and { one.doll.spec.hip.X, one.doll.spec.hip.Y, one.doll.spec.hip.Z }
 		legs(one, mark)
-		f.feet = {} for _, l in b.legs do f.feet[l.name] = { l.mode, r3(l.u or 0), r3(l.q or 0), r3(l.roll), r3(one.at:PointToObjectSpace(l.p).Z), r3(one.at:PointToObjectSpace(l.ankle).Z), r3(l.ankle.Y), r3(l.lie or 0), l.way ~= nil, l.tear or false, l.lost or false } end
+		f.feet = {} for _, l in b.legs do f.feet[l.name] = { l.mode, r3(l.u or 0), r3(l.q or 0), r3(l.roll), r3(one.at:PointToObjectSpace(l.p).Z), r3(one.at:PointToObjectSpace(l.ankle).Z), r3(l.ankle.Y), r3(l.lie or 0), l.way ~= nil, l.tear or false, l.lost or false, r3((b.rig.nodes[l.b[2]].world * l.v2 - l.ankle).Magnitude), r3((b.rig.nodes[l.b[2]].world * l.v2).Y) } end
 	end
 	local torso = parts.LowerTorso or parts.Torso
 	if torso and one and one.phase == "come" then hipWas, hipV = nil, nil end

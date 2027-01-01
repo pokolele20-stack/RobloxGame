@@ -7,6 +7,11 @@ S0={}
 from PIL import ImageFont
 import glob
 FONT=ImageFont.truetype((glob.glob('/usr/share/fonts/**/DejaVuSans.ttf',recursive=True)+glob.glob('/usr/share/fonts/**/*.ttf',recursive=True))[0],10)
+KIT={} # лепные вещи трюков: сетка в долях размера и цвета граней (out/local/kit_*.json это skin.json набора от export.py)
+for path in glob.glob('out/local/kit_*.json'):
+    look=json.load(open('assets/models/'+path.split('/')[-1]))['slots']; PK=np.array([[int(h[i:i+2],16) for i in(1,3,5)] for h in look.values()],float)
+    for name,m in json.load(open(path)).items():
+        m=next(iter(m.values())); P=np.array(m['p']).reshape(-1,3); lo,hi=P.min(0),P.max(0); c=np.array(m['c'])[::3].astype(int); KIT[name]=((P-(lo+hi)/2)/(hi-lo),np.concatenate([PK[c],np.zeros((len(c),1))],1))
 def cf(a): a=np.array(a); return a[3:].reshape(3,3),a[:3]
 def main(src,view,sel,out,cols=6,w=330,zoom=1.0,mark=None):
     D=json.load(open(src)); F=D['frames']; k=D['kind']; S0['s']=next((f['s'] for f in F if f.get('s')),1); bones,names,par,ms,pal=pv.load(k)
@@ -39,7 +44,9 @@ def main(src,view,sel,out,cols=6,w=330,zoom=1.0,mark=None):
         man={'Head':(245,205,60),'LeftHand':(245,205,60),'RightHand':(200,150,20),'LeftFoot':(40,40,50),'RightFoot':(90,40,40),'Left Leg':(40,120,40),'Right Leg':(90,160,60)}
         for nm,(a,size) in f['man'].items(): box(a,size,man.get(nm,(30,90,200) if 'Torso' in nm else ((230,180,40) if 'Arm' in nm else ((60,60,80) if 'Left' in nm else (110,60,60)))))
         for a,size,col,tr,sh in f['props']: 
-            if max(size)<30: box(a,size,tuple(255*np.array(col)),sh)
+            if sh in KIT: # вещь лепного набора: настоящая сетка
+                P,c=KIT[sh]; R,t=cf(a); polys.append(((P*np.array(size))@R.T+t).reshape(-1,3,3)); cols_.append(c)
+            elif max(size)<30: box(a,size,tuple(255*np.array(col)),sh)
         T=np.concatenate(polys); C=np.concatenate(cols_)
         at=f.get('at') or S0.get('at') or f['man']['Head'][0]; S0['at']=at; R0,t0=cf(at); yaw=np.arctan2(-R0[0,2]*-1,R0[2,2]); Y=np.array([[np.cos(yaw),0,np.sin(yaw)],[0,1,0],[-np.sin(yaw),0,np.cos(yaw)]])
         H=16/zoom
