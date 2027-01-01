@@ -26,6 +26,7 @@ local Dragon: any = {
 		{ name = "walk", gait = { from = 0, rate = function(v) return 0.35 + 0.045 * v end, duty = 0.62, high = { B = 1.6 }, curl = { B = 0.7 }, off = { LegBL = 0, LegBR = 0.5 }, hit = 0.5 } },
 		{ name = "stride", gait = { from = 12, rate = function(v) return 0.9 + 0.0163 * v end, duty = 0.38, high = { B = 1.1 }, curl = { B = 0.7 }, off = { LegBL = 0, LegBR = 0.5 }, hit = 0.9 } },
 	},
+	lay = { { "Tail", "Tail2", 0.7 }, { "Tail2", "Tail3", 0.7 }, { "Tail3", "Tail4", 0.7 }, { "Tail4" } }, -- хвост ложится на снег, а не уходит в него
 	soft = { Tail = { 1.2, 0.45, 0.2 }, Tail2 = { 1.4, 0.4, 0.3 }, Tail3 = { 1.7, 0.35, 0.4 }, Tail4 = { 2, 0.32, 0.45 } },
 	poses = {},
 }
@@ -97,7 +98,26 @@ function Dragon.finish(o: any, b: any, dt: number)
 		local at = back * r1
 		local r2 = align(FORE, at:Inverse() * w[2])
 		at *= r2
-		local r3 = at:Inverse() * basis(w[3], w[4]) * SAIL
+		-- Крыло, которое идёт вниз или лежит трапом, ложится на снег: угол перепонки не проваливается.
+		local hand = basis(w[3], w[4]) * SAIL
+		local wrist = Kit.bone(b, "Wing" .. letter .. "1").Position.Y / b.s + w[1].Unit.Y * ARM.Magnitude + w[2].Unit.Y * FORE.Magnitude + (b.info.up or 0) / b.s
+		if wrist < 15 and b.rig.ground then
+			for _ = 1, 4 do
+				local deep, arm = 0, Vector3.zero
+				for _, q in b.rig.ground.low.WingL3 do
+					local v = hand * V3(q[1], q[2], q[3])
+					if 0.2 - wrist - v.Y > deep then
+						deep, arm = 0.2 - wrist - v.Y, v
+					end
+				end
+				local flat = V3(arm.X, 0, arm.Z)
+				if deep <= 0 or flat.Magnitude < 1 then
+					break
+				end
+				hand = CFrame.fromAxisAngle(flat:Cross(Vector3.yAxis).Unit, min(0.5, deep / flat.Magnitude)) * hand
+			end
+		end
+		local r3 = at:Inverse() * hand
 		for i, r in { r1, r2, r3 } do
 			local x, y, z = r:ToEulerAnglesXYZ()
 			o["Wing" .. letter .. i] = V3(x, if side < 0 then y else -y, if side < 0 then z else -z)

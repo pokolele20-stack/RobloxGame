@@ -17,6 +17,7 @@ local mix, put, both = Wings.mix, Wings.put, Wings.both
 local TAU = pi * 2
 
 local TAIL = { 1.25, 0.42, 0.22 }
+local LAST = { 1.9, 0.5, 0.1 } -- крайние перья висят ниже всех: на торможении их заносило под снег
 local PLUME = { 0.95, 0.36, 0.5 }
 local Phoenix: any = {
 	height = 9.5, run = 36, nose = 5, zoom = 17, bounce = 15, start = 0, turn = 0.95, spring = 1.15, room = 8, bye = true, fidget = true, print = 1, settle = 0.24, tread = 0.22, toe = 0.6, touch = 0.05,
@@ -29,7 +30,8 @@ local Phoenix: any = {
 		{ name = "walk", gait = { from = 0, rate = function(v) return 0.7 + 0.085 * v end, duty = 0.62, high = { B = 0.8 }, curl = { B = 0.8 }, off = { LegBL = 0, LegBR = 0.5 }, hit = 0.3 } },
 		{ name = "skim", gait = { from = 11, rate = function(v) return 1.5 + 0.026 * v end, duty = 0.27, high = { B = 0.9 }, curl = { B = 0.9 }, off = { LegBL = 0, LegBR = 0.5 }, hit = 0.55 } },
 	},
-	soft = { Tail = TAIL, Tail2 = PLUME, TailAL1 = TAIL, TailAR1 = TAIL, TailBL1 = TAIL, TailBR1 = TAIL, TailCL1 = TAIL, TailCR1 = TAIL, TailAL2 = PLUME, TailAR2 = PLUME, TailBL2 = PLUME, TailBR2 = PLUME, TailCL2 = PLUME, TailCR2 = PLUME },
+	lay = { { "Tail", "Tail2", 0.4 }, { "Tail2" }, { "TailAL1", "TailAL2", 0.3 }, { "TailAL2" }, { "TailAR1", "TailAR2", 0.3 }, { "TailAR2" }, { "TailBL1", "TailBL2", 0.3 }, { "TailBL2" }, { "TailBR1", "TailBR2", 0.3 }, { "TailBR2" }, { "TailCL1", "TailCL2", 0.3 }, { "TailCL2" }, { "TailCR1", "TailCR2", 0.3 }, { "TailCR2" } }, -- перья ложатся на снег, а не уходят в него
+	soft = { Tail = TAIL, Tail2 = PLUME, TailAL1 = TAIL, TailAR1 = TAIL, TailBL1 = TAIL, TailBR1 = TAIL, TailCL1 = TAIL, TailCR1 = TAIL, TailAL2 = PLUME, TailAR2 = PLUME, TailBL2 = PLUME, TailBR2 = PLUME, TailCL2 = LAST, TailCR2 = LAST },
 	poses = {},
 }
 local P = Phoenix.poses
@@ -198,7 +200,7 @@ end
 function Phoenix.enter(one: any, _: CFrame)
 	one.gap = max(one.gap, 1.35)
 end
-Phoenix.board = { long = 1.5, root = 0.3, free = 1.05, sat = SAT, weight = 5, pose = function(one: any, t: number): (string?, number)
+Phoenix.board = { view = 1.1, long = 1.5, root = 0.3, free = 1.05, sat = SAT, weight = 5, pose = function(one: any, t: number): (string?, number)
 	local own = one.body.own
 	own.side = one.side
 	own.low = hill(t, 0, 0.3, 0.92, 1.25)

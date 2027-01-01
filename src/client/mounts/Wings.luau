@@ -46,6 +46,28 @@ function Wings.plan(home: Wing, rest: Wing, lag: { number }?): Plan
 	end
 	return { back = back, rest = rest, lag = lag or { 0.012, 0.03, 0.055 } }
 end
+-- Крыло, опущенное ниже снега, ложится на него перьями, а не уходит вглубь. tall: высота сустава над снегом.
+local function rest(b: any, bone: string, goal: CFrame, tall: number): CFrame
+	local low = b.rig.ground and b.rig.ground.low[bone]
+	if not low or tall > 9 * b.s then
+		return goal
+	end
+	for _ = 1, 4 do
+		local deep, arm = 0, Vector3.zero
+		for _, q in low do
+			local v = goal * (V3(q[1], q[2], q[3]) * b.s)
+			if 0.12 - tall - v.Y > deep then
+				deep, arm = 0.12 - tall - v.Y, v
+			end
+		end
+		local flat = V3(arm.X, 0, arm.Z)
+		if deep <= 0 or flat.Magnitude < 0.5 * b.s then
+			break
+		end
+		goal = CFrame.fromAxisAngle(flat:Cross(Vector3.yAxis).Unit, math.min(0.5, deep / flat.Magnitude)) * goal
+	end
+	return goal
+end
 -- Зовётся из finish файла вида. wide: насколько сами крылья ещё повёрнуты вместе с грудью сверх pitch.
 function Wings.solve(plan: Plan, o: any, b: any, dt: number)
 	local chest = A((o.pitch or 0) - (o.arch or 0) / 2 + (o.chest or 0), 0, 0)
@@ -56,15 +78,25 @@ function Wings.solve(plan: Plan, o: any, b: any, dt: number)
 			w = {}
 			b.wing[letter] = w
 		end
-		local at = chest
+		local at, tall = chest, 0
 		for i, name in NAMES[letter] do
 			local to = (o[name] or plan.rest[i]).Unit
 			local now = if w[i] then w[i]:Lerp(to, 1 - exp(-dt / plan.lag[math.ceil(i / 2)])) else to
 			w[i] = now
 			if i % 2 == 0 then
 				local k = i // 2
-				local r = at:Inverse() * basis(w[i - 1], now) * plan.back[k]
-				at *= r
+				local bone = `Wing{letter}{k}`
+				local goal = basis(w[i - 1], now) * plan.back[k]
+				if k == 1 then
+					tall = Kit.bone(b, bone).Position.Y + (b.info.up or 0)
+				end
+				goal = rest(b, bone, goal, tall)
+				local child = b.homes[`Wing{letter}{k + 1}`]
+				if child then
+					tall += (goal * (child - b.homes[bone])).Y
+				end
+				local r = at:Inverse() * goal
+				at = goal
 				local x, y, z = r:ToEulerAnglesXYZ()
 				o[`Wing{letter}{k}`] = V3(x, if letter == "L" then y else -y, if letter == "L" then z else -z)
 			end
