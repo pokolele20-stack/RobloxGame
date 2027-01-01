@@ -15,7 +15,7 @@ local sin, cos, pi, max, min, abs, clamp, sqrt = math.sin, math.cos, math.pi, ma
 local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 
 local Beast: any = {
-	height = 8.9, loft = 0.2, run = 32, nose = 6, zoom = 26, bounce = 13, start = 0.3, wide = 2.9, turn = 0.95, print = 0.75, track = "claw", room = 12, spring = 1, soak = 0.5, touch = 0.05, close = 0.9, bye = true, fidget = true, bow = 0.25, off = 9,
+	toe = 0.2, peel = 0.2, height = 8.9, loft = 0.2, run = 32, nose = 6, zoom = 26, bounce = 13, start = 0.3, wide = 2.9, turn = 0.95, print = 0.75, track = "claw", room = 12, spring = 1, soak = 0.5, touch = 0.05, close = 0.9, bye = true, fidget = true, bow = 0.25, off = 9,
 	hinge = V3(0, 3.3, 1), on = "Body", seat = V3(0, 4.5, 3.85), hang = V3(1.7, -1.5, -0.2), grip = { V3(0.16, 6.4, 3) },
 	pad = { { -0.5, 4.44, 3.1, 0 }, { 0.5, 4.44, 3.1, 0 }, { 0, 4.5, 3.4, 0 }, { -0.5, 4.42, 3.6, 0 }, { 0.5, 4.42, 3.6, 0 }, { 0, 4.4, 4, 0 } },
 	lay = { { "Tail2", "Tail3", 0.5 }, { "Tail3" } },
@@ -345,7 +345,7 @@ function P.board(o: Kit.Pose, _: number, i: Kit.Info)
 	local t, side = i.own.board or 0, i.own.side or -1
 	breathe(o, i.t)
 	-- Осел на круп, хвост трапом, косится назад; принял вес, проводил взглядом, поднялся и хлопнул парусом.
-	local down = ease((t + 0.5) / 0.42) * (1 - ease((t - 1.05) / 0.5))
+	local down = ease((t + 0.34) / 0.4) * (1 - ease((t - 1.05) / 0.5)) -- не раньше, чем встали задние
 	local sag = hill(t, STEP1 - 0.03, STEP1 + 0.08, STEP1 + 0.1, STEP1 + 0.3) + 0.7 * hill(t, STEP2 - 0.03, STEP2 + 0.08, STEP2 + 0.1, STEP2 + 0.35) + 0.6 * hill(t, SAT - 0.03, SAT + 0.08, SAT + 0.1, SAT + 0.4)
 	local snap = hill(t, SAT - 0.05, SAT + 0.1, SAT + 0.15, 1.9)
 	o.y -= 0.42 * down + 0.1 * sag
