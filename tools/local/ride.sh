@@ -11,4 +11,4 @@ mkdir -p out/local
 import json,sys
 k=sys.argv[1]; d=json.load(open(f'out/models/{k}.skin.json')); n=json.load(open(f'assets/models/{k}.json'))['nodes']
 json.dump({'bones':[[b,h,n.get(b,{}).get('parent')] for b,h in d['bones'].items()]},open(f'out/local/{k}.bones.json','w'))" "$k"
-"${LUNE:-lune}" run tools/local/sim.luau "$k" "${W:-sit,idle,walk,trot,start,run,stop,turn,jump,leap,trick,down}" "out/local/$k.json" "$@"
+"${LUNE:-lune}" run tools/local/sim.luau "$k" "${W:-sit,idle,walk,trot,start,run,stop,turn,jump,leap,trick,down,go,cut}" "out/local/$k.json" "$@"
