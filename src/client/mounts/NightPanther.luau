@@ -16,14 +16,14 @@ local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
 local Beast: any = {
-	height = 8.3, run = 40, touch = 0.5, fidget = true, close = 0.72, bye = true, nose = 5.4, zoom = 17, bounce = 13, start = 0.68, spring = 1.15, bow = 0.5,
+	height = 9, run = 40, touch = 0.5, fidget = true, close = 0.84, bye = true, nose = 5.4, zoom = 18.5, bounce = 13, loft = 0.12, start = 0.68, spring = 1.15, bow = 0.5,
 	seat = V3(0, 5.85, 1.9), reins = true, grip = { V3(0.75, 7.1, 0.1), V3(0.7, 7, 0.35) }, wide = 1.7, hang = V3(1.7, -1.7, -0.2),
 	pad = { { -0.3, 6.79, 0.40, 1.00 }, { 0, 6.88, 0.40, 1.00 }, { 0.3, 6.79, 0.40, 1.00 }, { -0.3, 6.47, 0.70, 1.00 }, { 0, 6.87, 0.70, 1.00 }, { 0.3, 6.47, 0.70, 1.00 }, { -0.3, 6.32, 1.00, 1.00 }, { 0, 6.85, 1.00, 1.00 }, { 0.3, 6.32, 1.00, 1.00 }, { -0.3, 6.12, 1.30, 1.00 }, { 0, 6.29, 1.30, 1.00 }, { 0.3, 6.12, 1.30, 1.00 }, { -0.3, 5.82, 1.60, 0.00 }, { 0, 6.27, 1.60, 1.00 }, { 0.3, 5.82, 1.60, 0.00 }, { -0.3, 5.51, 1.90, 0.00 }, { 0, 5.95, 1.90, 0.00 }, { 0.3, 5.51, 1.90, 0.00 }, { -0.3, 5.64, 2.20, 0.00 }, { 0, 5.92, 2.20, 0.00 }, { 0.3, 5.64, 2.20, 0.00 }, { -0.3, 5.45, 2.50, 0.00 }, { 0, 5.81, 2.50, 0.00 }, { 0.3, 5.43, 2.50, 0.00 }, { -0.3, 5.51, 2.80, 0.00 }, { 0, 5.80, 2.80, 0.00 }, { 0.3, 5.49, 2.80, 0.00 }, { -0.3, 5.52, 3.10, 0.00 }, { 0, 5.86, 3.10, 0.00 }, { 0.3, 5.52, 3.10, 0.00 }, { -0.3, 5.45, 3.40, 0.00 }, { 0, 5.84, 3.40, 0.00 }, { 0.3, 5.45, 3.40, 0.00 } },
 	push = 1.7,
 	legs = { LegFL = { tip = 1.65, heel = 0.3 }, LegFR = { tip = 1.65, heel = 0.3 }, LegBL = { tip = 2.1, heel = -0.05 }, LegBR = { tip = 2.1, heel = -0.05 } },
 	gaits = {
 		{ name = "walk", gait = { from = 0, rate = function(v) return 0.68 + 0.068 * v end, duty = 0.64, high = { F = 0.65, B = 0.5 }, curl = { F = 0.9, B = 0.5 }, off = { LegBL = 0, LegFL = 0.22, LegBR = 0.5, LegFR = 0.72 }, hit = 0.2 } },
-		{ name = "trot", gait = { from = 11, rate = function(v) return 1.25 + 0.05 * v end, duty = 0.44, high = { F = 1, B = 0.8 }, curl = { F = 1, B = 0.65 }, off = { LegFL = 0, LegBR = 0.03, LegFR = 0.5, LegBL = 0.53 }, hit = 0.3 } },
+		{ name = "trot", gait = { from = 11, rate = function(v) return 1.25 + 0.05 * v end, duty = 0.44, high = { F = 1, B = 0.92 }, curl = { F = 1, B = 0.65 }, off = { LegFL = 0, LegBR = 0.03, LegFR = 0.5, LegBL = 0.53 }, hit = 0.3 } },
 		{ name = "gallop", gait = { from = 22, rate = function(v) return 1.72 + 0.02 * v end, duty = 0.32, high = { F = 1.3, B = 1.1 }, curl = { F = 1.3, B = 0.8 }, off = { LegBL = 0, LegBR = 0.08, LegFL = 0.46, LegFR = 0.58 }, hit = 0.5 } },
 	},
 	stride = {
