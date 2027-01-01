@@ -213,7 +213,9 @@ local function pose()
 		turn = -1.6 * exp(-7 * max(0, clock - 0.13)) * sin(max(0, clock - 0.13) * 21)
 	end
 	if top then
-		f.Position, k = UDim2.new(0.5, if over then 196 else 0, 0, 118 - y), k * 0.8 -- над окном правее его заголовка
+		-- Над окном правее его заголовка. На большом экране окно ниже и уже: карточка прижата к кресту и мельче.
+		local small = if over and not Ui.phone() then min(0.7, 494 / f.Size.X.Offset) else 0.8
+		f.Position, k = UDim2.new(0.5, if not over then 0 elseif Ui.phone() then 196 else 474 - f.Size.X.Offset * small / 2, 0, 118 - y), k * small
 	else
 		f.Position = UDim2.new(0.5, 0, 1, -122 + y)
 	end
