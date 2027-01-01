@@ -33,6 +33,7 @@ local Beast: any = {
 		Trunk1 = { 3.2, 0.6, 0.12 }, Trunk2 = { 3, 0.5, 0.16 }, Trunk3 = { 2.8, 0.45, 0.2 }, Trunk4 = { 2.8, 0.4, 0.24 },
 		EarL = { 1.9, 0.3, 0.35 }, EarR = { 1.8, 0.3, 0.35 }, Tail = { 1.6, 0.25, 0.6 },
 	},
+	lay = { { "Trunk2", "Trunk3", 1.3, -1 }, { "Trunk3", "Trunk4", 0.9, -1 }, { "Trunk4", nil, nil, -1 } }, -- хобот не уходит в снег
 	poses = {},
 }
 local P = Beast.poses
@@ -124,7 +125,7 @@ function P.amble(o: Kit.Pose, p: number, i: Kit.Info)
 	o.neck, o.nose = 0.16 - 0.34 * late, 0.08 - 0.22 * thump(p, 0.21)
 	o.look, o.tilt = -0.07 * wave(p, 0.3), -0.13 * wave(p, 0.4)
 	ears(o, 0.35 + 0.75 * thump(p, 0.24), 0)
-	trunk(o, 0.6 - 0.3 * thump(p, 0.24), 0.32 - 0.26 * thump(p, 0.32), 0.36 - 0.26 * thump(p, 0.4), 0.35, 1.2, TAU * (p + 0.1))
+	trunk(o, 0.6 - 0.3 * thump(p, 0.24), 0.32 - 0.26 * thump(p, 0.32), 0.36 - 0.26 * thump(p, 0.4), 0.35, 0.55, TAU * (p + 0.1))
 	o.Tail = V3(-0.7 + 0.35 * wave(p, 0.6, 2), 0.5 * wave(p, 0.5), 0)
 	local _ = i
 end
