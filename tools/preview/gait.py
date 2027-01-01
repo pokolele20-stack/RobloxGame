@@ -22,10 +22,10 @@ class Leg:
     def hip(z, p): f = 2 * pi * np.asarray(p)[:, None] * np.arange(1, 7); return np.concatenate([np.ones((len(f), 1)), np.cos(f), np.sin(f)], 1) @ z.fit
     def ankle(z, toe, r): c, s = np.cos(r), np.sin(r); return toe + np.stack([-c * z.tip + s * z.ay, s * z.tip + c * z.ay], 1)
     def lean(z, a, h): d = z.ik(h, a); return z.hang - np.arctan2(*(d[1] - d[0]).T[::-1]) # наклон голени-столба: плюс, когда пятка вверху
-    def stump(z, mid, h): # как Kit.stump: стопы отдельно нет, подошва перекатывается вместе со всей ногой
+    def stump(z, mid, h): # как Kit.stump: стопы отдельно нет, подошва перекатывается вместе с голенью
         r = np.zeros(len(h))
-        for _ in range(3):
-            e = np.where(r >= 0, z.tip, -z.heel) * .85; c, s = np.cos(r), np.sin(r); at = mid + np.stack([e * (1 - c) + z.ay * s, e * s + z.ay * c], 1); d = h - at; r = np.clip(np.arctan2(d[:, 0], d[:, 1]), -.5, .9)
+        for _ in range(12):
+            e = np.where(r >= 0, z.tip, -z.heel); c, s = np.cos(r), np.sin(r); at = mid + np.stack([e * (1 - c) + z.ay * s, e * s + z.ay * c], 1); r = np.clip((r + z.lean(at, h)) / 2, -.6, 1)
         return r, at
     def stance(z, c, q):
         trav = z.v * z.long * z.D; toe = np.stack([c['off'] + trav * (.5 - q), 0 * q], 1); h = z.hip(q * z.D)

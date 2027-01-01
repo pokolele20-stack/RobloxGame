@@ -117,6 +117,7 @@ function P.amble(o: Kit.Pose, p: number, i: Kit.Info)
 	local late = thump(p, 0.12)
 	vault(o, p, 0.21, 0.33, -0.12, 0.12) -- ноги столбами: вес видно по крену, голове и ушам
 	o.x, o.roll = -0.5 * wave(p, 0.26), 0.09 * wave(p, 0.26)
+	i.own.swayX, i.own.swayR = o.x, o.roll
 	o.arch = 0.02 + 0.03 * wave(p, 0.55, 2) -- круп ныряет, грудь догоняет: волна по шерсти
 	o.bend, o.z = 0.09 * wave(p, 0.05), -0.18 * wave(p, 0.4, 2)
 	o.twist = 0.13 * wave(p, 0.42)
@@ -141,11 +142,11 @@ function P.air(o: Kit.Pose, p: number, i: Kit.Info)
 	local r = i.own.rear or 0
 	rest(o, p, i)
 	if r > 0 then
-		local up = keys({ { 0, 0 }, { 0.1, -0.12 }, { 0.42, 1 }, { 0.56, 1.02, hold = true }, { 0.74, 0 }, { 1, 0 } }, r)
-		o.fFL, o.fFR = if r > 0.1 and r < 0.66 then 1 else 0, if r > 0.13 and r < 0.68 then 1 else 0
+		local up = keys({ { 0, 0 }, { 0.1, -0.12 }, { 0.42, 1 }, { 0.55, 1.02, hold = true }, { 0.78, 0 }, { 1, 0 } }, r)
+		o.fFL, o.fFR = if r > 0.1 and r < 0.69 then 1 else 0, if r > 0.13 and r < 0.71 then 1 else 0
 		local kick = sin((r - 0.3) * 30) * hill(r, 0.3, 0.38, 0.55, 0.62)
-		o.pitch, o.y, o.z = 0.58 * up, 1.3 * up - 0.25 * hill(r, 0, 0.08, 0.1, 0.2), 0.75 * up
-		o.y -= 0.35 * hill(r, 0.72, 0.8, 0.82, 1)
+		o.pitch, o.y, o.z = 0.58 * up, 1.3 * up - 0.2 * hill(r, 0, 0.09, 0.11, 0.22), 0.75 * up
+		o.y -= 0.35 * hill(r, 0.74, 0.82, 0.84, 1)
 		o.arch = -0.12 * up
 		o.FL, o.FR = V3(0, 1.1 * up, -0.9 * up + 0.7 * kick), V3(0, 1.1 * up, -0.9 * up - 0.7 * kick)
 		o.cFL, o.cFR = 0.5 * up, 0.5 * up
@@ -158,6 +159,8 @@ function P.air(o: Kit.Pose, p: number, i: Kit.Info)
 		o.FL, o.FR = keys({ { 0, V3(0, 0.6, 0) }, { 0.4, V3(0, 1.2, -1.1) }, { 1, V3(0, 0.55, -0.7) } }, u), keys({ { 0, V3(0, 0.4, 0.3) }, { 0.45, V3(0, 1, -0.7) }, { 1, V3(0, 0.45, -0.4) } }, u)
 		o.BL, o.BR = keys({ { 0, V3(0, 0, 0.7) }, { 0.5, V3(0, 0.8, 0.8) }, { 1, V3(0, 0.2, -0.3) } }, u), keys({ { 0, V3(0, 0, 0.9) }, { 0.5, V3(0, 0.6, 1.1) }, { 1, V3(0, 0.1, 0) } }, u)
 		o.pitch, o.y = keys({ { 0, 0.1 }, { 0.4, 0.08 }, { 1, -0.07 } }, u), -0.3
+		local sway = 1 - ease(u / 0.6) -- крен бега гаснет в полёте, а не на толчке
+		o.x, o.roll = (i.own.swayX or 0) * sway, (i.own.swayR or 0) * sway
 		o.neck, o.nose = 0.1, 0.08
 		trunk(o, 0.7, 0.3, 0.25, 0.3, 0.3, i.t * 6)
 		ears(o, 1 - 0.4 * u, 0)
@@ -271,7 +274,7 @@ local HIGH: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex(
 local BITS: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("BBD6F0"), size = 1, life = 1.6, speed = 33, spread = 18, gravity = 48 }
 local FALL: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("D5E8F8"), size = 1.1, life = 0.45, speed = 12, spread = 26, gravity = 40 }
 local SPLASH: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("DDF1FF"), size = 2.2, life = 0.6, speed = 8, smoke = true, spread = 80, gravity = 14 }
-local WHITE, SKIN = Color3.fromHex("F6FBFF"), Color3.fromHex("363C63")
+local SKIN = Color3.fromHex("3A4C7A") -- цвет хобота
 -- Середина хобота от кончика к голове: { кость, место в мерках модели, толщина }.
 local LINE = { { "Trunk4", V3(0, 3.2, -9.2), 0.8 }, { "Trunk4", V3(0, 2.05, -8.4), 0.95 }, { "Trunk3", V3(0, 1.95, -7.2), 1.2 }, { "Trunk2", V3(0, 3.9, -6.7), 1.5 }, { "Trunk1", V3(0, 6, -6.4), 1.85 }, { "Trunk1", V3(0, 7.4, -5.6), 1.9 } } :: { any }
 local OFF: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("D5E8F8"), size = 0.45, life = 0.7, speed = 13, spread = 90, gravity = 40 }
@@ -304,8 +307,9 @@ function Beast.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number,
 				return Kit.bone(b, l[1]) * ((l[2] - b.homes[l[1]] / b.s) * b.s)
 			end
 			local at = spot(j):Lerp(spot(j + 1), a - (j - 1))
-			local size = (LINE[j][3] + (LINE[j + 1][3] - LINE[j][3]) * (a - (j - 1))) * b.s * (1 + 0.42 * hill(w, 0, 0.12, 0.8, 1))
-			tools.prop(one, key, V3(size, size, size), base * CF(at), (b.rig.tint[1] or { Color = SKIN }).Color)
+			local size = (LINE[j][3] + (LINE[j + 1][3] - LINE[j][3]) * (a - (j - 1))) * b.s * (1 + 0.08 * hill(w, 0, 0.12, 0.8, 1))
+			local along = CF(at) * CFrame.fromMatrix(Vector3.zero, Vector3.xAxis, (spot(j + 1) - spot(j)).Unit) -- вытянуто вдоль хобота
+			tools.lump(one, key, V3(size, size * 1.9, size), base * along, (b.rig.tint[1] or { Color = SKIN }).Color)
 		else
 			tools.bare(one, key)
 		end
@@ -385,7 +389,7 @@ function Beast.wear(one: any, u: number, tools: any)
 	local function lump(key: string, from: number, off: number, size: Vector3, at: CFrame)
 		local w = ease((t - from) / 0.45) * (1 - ease((t - off) / 0.16))
 		if w > 0.02 then
-			tools.prop(one, key, size * (0.3 + 0.7 * w), at * CF(0, -0.4 * (1 - w) * size.Y, 0), WHITE)
+			tools.lump(one, key, size * (0.3 + 0.7 * w), at * CF(0, -0.4 * (1 - w) * size.Y, 0))
 		else
 			tools.bare(one, key)
 		end
@@ -411,7 +415,7 @@ function Beast.wear(one: any, u: number, tools: any)
 			local to = b.body * (V3((0.6 + 3.4 * r) * sin(a), 10.6 - 1.6 * r, 1.2 + (0.4 + 2.4 * r) * cos(a)) * b.s)
 			local at = mouth:Lerp(to, w) + V3(0, (4.5 + 5 * r) * 4 * w * (1 - w), 0)
 			local size = (0.75 + 0.75 * r) * math.min(1, 0.4 + 3 * w)
-			tools.prop(one, key, V3(size, size, size), base * CF(at) * A(a + w * 7, a, 0), WHITE)
+			tools.lump(one, key, V3(size, size, size), base * CF(at) * A(a + w * 7, a, 0))
 		else
 			tools.bare(one, key)
 		end
