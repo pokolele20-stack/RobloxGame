@@ -886,26 +886,29 @@ function Kit.place(b: Body, base: CFrame)
 			end
 		end
 	end
-	for _, part in look.lay or {} :: any do -- то же по крайним точкам меха: { кость, следующая, её толщина }. Ушедшая в снег поднимается ровно до него и ложится
-		local name: string, child: string? = part[1], part[2]
+	for _, part in look.lay or {} :: any do -- то же по крайним точкам меха: { кость, следующая, её толщина, -1 если тянется вперёд (хобот) }. Ушедшая в снег поднимается ровно до него и ложится
+		local name: string, child: string?, way: number = part[1], part[2], part[4] or 1
 		local low = b.rig.ground and b.rig.ground.low[name]
 		if low then
 			local bone = base * Kit.bone(b, name)
 			local at, lift = bone.Y - base.Y, 0
 			local function raise(to: Vector3, over: number)
-				local far = sqrt(to.Y * to.Y + to.Z * to.Z)
-				if to.Z > 0 and at + to.Y < over then
-					lift = max(lift, (asin(clamp((over - at) / far, -1, 0.95)) - atan2(to.Y, to.Z)) * min(1, 2 * to.Z / far))
+				local far, out = sqrt(to.Y * to.Y + to.Z * to.Z), to.Z * way
+				if at + to.Y < over then
+					lift = max(lift, min(1, asin(clamp((over - at) / far, -1, 0.95)) - atan2(to.Y, out)) * clamp((if way < 0 then 0.9 else 0) + (if way < 0 then 1.2 else 2) * out / far, 0, 1))
 				end
 			end
 			for _, q in low do
 				raise(base:VectorToObjectSpace((bone.Rotation :: any) * V3(q[1], q[2], q[3])) * s, 0.12)
 			end
 			if child then
-				raise(base:VectorToObjectSpace((bone.Rotation :: any) * (b.homes[child] - b.homes[name])), part[3] * s)
+				raise(base:VectorToObjectSpace((bone.Rotation :: any) * (b.homes[child] - b.homes[name])), (part[3] :: any) * s)
 			end
+			local was: number = b.own["lift" .. name] or 0
+			lift = clamp(lift, was - 14 * b.dt, was + 14 * b.dt) -- не дёргается, когда кость чиркнула по снегу
+			b.own["lift" .. name] = lift
 			if lift > 0 then
-				nodes[b.index[name]].rot *= CFrame.fromAxisAngle(bone:VectorToObjectSpace(base.RightVector), -lift)
+				nodes[b.index[name]].rot *= CFrame.fromAxisAngle(bone:VectorToObjectSpace(base.RightVector), -lift * way)
 			end
 		end
 	end
