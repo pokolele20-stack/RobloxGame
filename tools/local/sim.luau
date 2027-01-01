@@ -210,7 +210,7 @@ local function legs(one, mark)
 		if one.at.UpVector.Y > 0.9 then
 			local m = (n3 or n2).world
 			local low = math.min((m * (if n3 then V3.new(0, -l.a.Y, -l.tip) else l.v2 - V3.new(0, l.a.Y, 0))).Y, (m * (if n3 then V3.new(0, -l.a.Y, l.heel) else l.v2 - V3.new(0, l.a.Y, 0))).Y)
-			if not (b.o and b.o.dug) then note(mark .. ": под снегом " .. l.name, one.at.Y - b.info.up - low, 0.4 * b.s, true) end -- dug: сам вылетает из снега
+			if not (b.o and b.o.dug) and not (one.heave and one.heave.t < one.heave.grow + 0.22) then note(mark .. ": под снегом " .. l.name, one.at.Y - b.info.up - low, 0.4 * b.s, true) end -- dug: сам вылетает из снега
 			if l.mode == "on" and vy <= 0 and old[l.name] and old[l.name].mode == "on" and not l.tear and not (b.o and b.o.dug) then note(mark .. ": висит над снегом " .. l.name, (if n3 then low else math.min((m * (l.v2 - V3.new(0, l.a.Y, l.tip))).Y, (m * (l.v2 - V3.new(0, l.a.Y, -l.heel))).Y)) - one.at.Y + b.info.up, 0.1 * b.s, true) end -- второй кадр подряд считается стоящей, tear: уже отрывается
 			if l.mode == "on" and vy <= 0 and old[l.name] and old[l.name].mode == "on" and l.roll < 0.05 and old[l.name].roll < 0.05 then local p = m * V3.new(0, -l.a.Y, 0) if n3 then note(mark .. ": скользит " .. l.name, ((p - old[l.name].p) * V3.new(1, 0, 1)).Magnitude, 0.1, true) end end
 			local toe = if n3 then m * V3.new(0, -l.a.Y, -l.tip) else m * (l.v2 - V3.new(0, l.a.Y, l.tip))
@@ -257,7 +257,7 @@ local function snap(one, mark)
 		local b = one.body
 		f.at = comps(one.at) f.hands = one.hands f.air = one.air f.trick = one.trick
 		f.seat = comps(one.at * Kit.seat(b)) local g1, g2 = one.at * Kit.grip(b, -1), one.at * Kit.grip(b, 1) f.grip = { { g1.X, g1.Y, g1.Z }, { g2.X, g2.Y, g2.Z } }
-		f.ph = r3(b.phase) f.dbg = { r3(b.bob / b.s), r3(b.o.y or 0), r3(b.o.pitch or 0), r3(b.info.up / b.s) } f.state = b.state f.speed = r3(b.info.speed) f.s = b.s f.hip = one.doll.spec and { one.doll.spec.hip.X, one.doll.spec.hip.Y, one.doll.spec.hip.Z }
+		f.ph = r3(b.phase) f.arms = if b.own.arms then { L = b.own.arms.L and b.own.arms.L.dbg, R = b.own.arms.R and b.own.arms.R.dbg } else nil f.dbg = { r3(b.bob / b.s), r3(b.o.y or 0), r3(b.o.pitch or 0), r3(b.info.up / b.s) } f.state = b.state f.speed = r3(b.info.speed) f.s = b.s f.hip = one.doll.spec and { one.doll.spec.hip.X, one.doll.spec.hip.Y, one.doll.spec.hip.Z }
 		legs(one, mark)
 		f.feet = {} for _, l in b.legs do f.feet[l.name] = { l.mode, r3(l.u or 0), r3(l.q or 0), r3(l.roll), r3(one.at:PointToObjectSpace(l.p).Z), r3(one.at:PointToObjectSpace(l.ankle).Z), r3(l.ankle.Y), r3(l.lie or 0), l.way ~= nil, l.tear or false, l.lost or false, r3((b.rig.nodes[l.b[2]].world * l.v2 - l.ankle).Magnitude), r3((b.rig.nodes[l.b[2]].world * l.v2).Y) } end
 	end
@@ -398,11 +398,26 @@ for _, w in string.split(WHAT, ",") do
 	elseif w == "start" then stick = V3.zero run(1, "", false) stick = F run(1, "разгон", true)
 	elseif w == "run" then stick = F run(1.5, "бег", false) run(2.2, "бег", true)
 	elseif w == "stop" then stick = F run(1, "", false) stick = V3.zero run(1, "встал", true)
+	elseif w == "back" then stick = F run(2, "бег", true) stick = V3.new(1, 0, 0) run(0.7, "поворот", true) stick = -F run(0.7, "поворот", true) stick = V3.zero run(1, "встал", true) -- как в mountride: поперёк, назад, стоп
 	elseif w == "turn" then stick = F run(0.6, "", false) run(2.2, "поворот", true, function(t) stick = V3.new(math.sin(t * 2.4), 0, -math.cos(t * 2.4)) end)
-	elseif w == "jump" then stick = V3.zero run(0.8, "", false) jump() run(1.6, "прыжок", true)
+	elseif w == "jump" then stick = V3.zero run(if Mount.all[me] and Mount.all[me].body.snake then 1.8 else 0.8, "", false) jump() run(1.6, "прыжок", true)
 	elseif w == "leap" then stick = F run((tonumber(process.env.RUN) or 1.2) - 3 / 60, "", false) run(3 / 60, "прыжок с бега", true) jump() run(1.6, "прыжок с бега", true)
 	elseif w == "fly" then stick = F run(1, "", false) jump() run(0.5, "полёт", true) Mount.jump() run(2.4, "полёт", true)
-	elseif w == "trick" then stick = V3.zero run(1, "", false) local one = Mount.all[me] one.calm, one.tired, one.hits.twice = 1, 9, true run(one.look.trick.long + 0.6, "трюк", true)
+	elseif w == "trick" then stick = V3.zero run(if Mount.all[me] and Mount.all[me].body.snake then 2 else 1, "", false) local one = Mount.all[me] one.calm, one.tired, one.hits.twice = 1, 9, true run(one.look.trick.long + 0.6, "трюк", true)
+	elseif w == "morph" then -- вид с двумя телами (кобра): прыжок посреди перехода, в обе стороны
+		for _, out in { false, true } do for _, x in { 0.15, 0.5, 0.85 } do
+			local one = Mount.all[me]
+			local name = (if out then "прыжок на раскрытии " else "прыжок на складывании ") .. x
+			stick = if out then F else V3.zero run(1.8, "", false)
+			stick = if out then V3.zero else F
+			local i = 0
+			hipWas, hipV, old, worst.rot = nil, nil, {}, nil
+			while i < 90 and (if out then one.body.own.w >= 1 or one.body.own.w > 1 - x else one.body.own.w < x) do i += 1 step(name, true) end
+			jump()
+			local under = 9
+			run(2, name, true, function() if opt.debug then local q=one.body.own print(string.format("%.2f hip %.2f up %.2f w %.2f seat %.2f st %s", T, one.root.Position.Y - high + one.doll.spec.hip.Y * one.doll.k - hop, hop, q.w, Kit.seat(one.body).Y, one.body.state)) end under = math.min(under, one.root.Position.Y - high + one.doll.spec.hip.Y * one.doll.k) end)
+			note(name .. ": таз над снегом", 3.1 - under, 0, true) print(name, "таз над снегом от", under)
+		end end
 	elseif w == "down" then off((process.env.HOLD or "") ~= "")
 	elseif w == "cut" then off(true)
 	end
