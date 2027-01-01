@@ -33,6 +33,7 @@ local Shop = require(LF.Shop)
 local P = require(script.Parent.Profile)
 local Pets = require(script.Parent.Pets)
 local Quests = require(script.Parent.DailyQuests)
+local First = require(script.Parent.First)
 local Stats = require(script.Parent.Stats)
 local Fallen = require(script.Parent.Fallen)
 local Watch = require(script.Parent.Watch)
@@ -60,6 +61,7 @@ type Run = {
 	swap: number, -- сколько меток смены мест (Sim.Input.swap) можно вписать в ленту
 	away: Player?, good: number, own: Count, base: Count, -- кто рулит вместо хозяина и сколько кадров его последнего куска годится; что хозяин набрал сам до последней смены и сколько было в этот миг
 	road: { id: number, what: number }?, -- дорога с вопросом, которую проехали последней: развилка и что на ней выпало
+	crate: boolean?, -- первый свой заезд новичка: ящик привозит всегда
 	loan: ((Sim.State) -> ())?, -- сани чужие, их хозяин вышел раньше: за дорогу платит Pairs
 	asked: boolean, called: { [number]: number }, -- открывал ли игрок покупку зова; какой по счёту зов был бесплатным и каким до него был день бесплатного
 }
@@ -474,7 +476,8 @@ local function settle(player: Player, run: Run): Net.Result
 		run.loan(s) -- не свои сани: ни рекорда, ни яиц, ни заданий
 		return Net.fail("Loan")
 	end
-	if trip < SHORT then
+	-- Новичка поймали в самом начале: заезд всё равно засчитан, ящик его.
+	if trip < SHORT and not (run.crate and (s.caught or trip >= 20)) then
 		return Net.fail("NoRun")
 	end
 	rest[player] = run.started + run.time + OUT + (s.zone - s.home) * BORDER + (s.revives + 1) * CATCH
@@ -529,9 +532,16 @@ local function settle(player: Player, run: Run): Net.Result
 		Quests.report(player, "event", 1)
 	end
 
-	local box = trip >= BOX and data.Yard.Track < run.window
-	if box then
+	local first = run.crate == true and First.crate(data)
+	local far = trip >= BOX and data.Yard.Track < run.window
+	local box = first or far
+	if first then
+		First.brought(data)
+	end
+	if far then
 		data.Yard.Track = run.window
+	end
+	if box then
 		data.Yard.Box += 1
 	end
 
@@ -541,9 +551,9 @@ local function settle(player: Player, run: Run): Net.Result
 	local _, earned = Currency.Earn(player, "Coins", (Sim.road(s, distance) + s.coins * (1 + run.stats.coins) + digs(player, run)) * sky.coins / P.weather().coins, "run")
 	count(run)
 	local own = run.own
-	local far = math.min(distance, math.floor(own.far)) -- рекорд: докуда рулил сам
-	local best = far > data.Best
-	data.Best = math.max(data.Best, far)
+	local mine = math.min(distance, math.floor(own.far)) -- рекорд: докуда рулил сам
+	local best = mine > data.Best
+	data.Best = math.max(data.Best, mine)
 	data.Runs += 1
 	Stats.ride(player, trip, s.home)
 	Leaderboard.Add(player, "Week", math.min(trip, math.floor(own.trip)))
@@ -602,7 +612,7 @@ local function start(player: Player, home: number?, pal: Player?): Net.Result
 		event = if event > os.time() then event else 0, freeUsed = false, revives = 0, window = P.window(), asked = false, called = {},
 		sim = Sim.new(seed, stats, intro, done, home, open, calm, learn), gift = not (data.Settings.l_mush or data.Settings.gift),
 		next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = marks, mark = 1, dug = {}, help = table.create(Sim.TRIP, 0), aid = 0,
-		swap = 0, away = nil, good = 0, own = zero(Balance.startAt(home :: number)), base = zero(0), road = nil, loan = nil,
+		swap = 0, away = nil, good = 0, own = zero(Balance.startAt(home :: number)), base = zero(0), road = nil, loan = nil, crate = First.crate(data),
 	}
 	if pal and not intro then
 		Foe.begin(active[player].sim)
@@ -610,7 +620,7 @@ local function start(player: Player, home: number?, pal: Player?): Net.Result
 	P.trail[player] = P.window()
 	P.Away:Fire(player)
 	player:SetAttribute("Running", true)
-	return Net.ok({ seed = seed, stats = stats, intro = intro, done = done, home = home, open = open, calm = calm, learn = learn, marks = marks })
+	return Net.ok({ seed = seed, stats = stats, intro = intro, done = done, home = home, open = open, calm = calm, learn = learn, marks = marks, crate = active[player].crate })
 end
 
 Runs.start = start

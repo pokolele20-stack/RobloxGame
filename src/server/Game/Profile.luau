@@ -44,7 +44,7 @@ export type Data = {
 	Post: { F: { [string]: { n: number, t: number } }, No: number, Got: number, Day: number }, -- событие моржа: поездки с друзьями, номер яйца (-1 кончились), 1 сияющее взято, 2 яйцо йети, день, когда показали дорогу (Post)
 	Wins: number, Duels: { [string]: { number } }, -- кубки гонки вдвоём и когда за какого соперника платили
 	Learned: { [string]: number }, -- уроки препятствий: сколько раз показаны (Lesson)
-	Did: { [string]: number }, -- сколько раз делал то, что «Путь каюра» просит сделать хоть раз (Journey.EVER)
+	Did: { [string]: number }, -- сколько раз делал: цели «Пути каюра» (Journey.EVER) и шаги обучения (pet, ride, put, up, crate, aid: docs/first.md)
 	Road: number, -- докуда дошёл путь новичка в аналитике (Stats)
 	Met: { [string]: boolean }, -- кого из зверей уже гладил: полная сцена бывает один раз (Yard)
 	Help: string?, -- кого тренировали последним: ему достанется помощь, оплата которой дошла после перезахода
@@ -94,6 +94,19 @@ function P.get(player: Player): (Data?, any)
 		return nil, nil
 	end
 	return profile.Data.Game :: Data, profile
+end
+
+-- Дело сделано: по этому счёту закрываются шаги обучения (Guide) и идёт воронка (Stats).
+function P.did(player: Player, key: string)
+	local data = P.get(player)
+	if data then
+		data.Did[key] = math.min(1e6, (data.Did[key] or 0) + 1)
+		P.changed(player)
+	end
+end
+-- Проходит ли игрок обучение: не закончил, не пропустил и не начинал игру заново.
+function P.novice(data: Data): boolean
+	return data.Settings.g_done ~= true and data.Rebirths == 0
 end
 
 function P.today(): number
@@ -316,26 +329,31 @@ function P.starter(player: Player, data: Data)
 	end
 end
 
--- Кто живёт во дворе: сильнейшие из тех, кто не в упряжке и не в небе, по одному на каждую роль (Shared/Yard).
-function P.home(data: Data): string
-	local best: { [string]: any } = {}
+-- Кто живёт во дворе (Shared/Yard.home): сперва упряжка, потом сильнейшие из остальных, одинаковых не больше двух, пока есть другие.
+-- Вторым: чьё это имя во дворе.
+function P.home(data: Data): (string, { [string]: string })
+	local all: { { uid: string, pet: any, power: number } } = {}
 	local top, low = P.edge(data)
 	for uid, pet in data.Pets do
-		local role = Yard.ROLE[pet.s]
-		if role and not table.find(data.Team, uid) and not Trek.flying(data.Trek, uid) then
-			local power = Balance.pull(pet :: any, top, low)
-			if not best[role] or power > best[role].power or power == best[role].power and uid < best[role].uid then
-				best[role] = { power = power, uid = uid, pet = pet }
+		if Yard.ROLE[pet.s] and not Trek.flying(data.Trek, uid) then
+			table.insert(all, { uid = uid, pet = pet, power = Balance.pull(pet :: any, top, low) + (if table.find(data.Team, uid) then 1e30 else 0) })
+		end
+	end
+	table.sort(all, function(a: any, b: any)
+		return if a.power == b.power then a.uid < b.uid else a.power > b.power
+	end)
+	local out: { string }, names: { [string]: string }, same: { [string]: number }, taken: { [string]: boolean } = {}, {}, {}, {}
+	for pass = 1, 2 do
+		for _, one in all do
+			local pet = one.pet
+			if #out < Yard.ROSTER and not taken[one.uid] and (pass == 2 or (same[pet.s] or 0) < Yard.SAME) then
+				local name = Yard.name(one.uid)
+				taken[one.uid], names[name], same[pet.s] = true, one.uid, (same[pet.s] or 0) + 1
+				table.insert(out, `{pet.s}:{pet.m}:{PetData.level(pet.x)}:{pet.g or ""}:{name}`)
 			end
 		end
 	end
-	local out = {}
-	for _, one in best do
-		local pet = one.pet
-		table.insert(out, `{pet.s}:{pet.m}:{PetData.level(pet.x)}` .. (if pet.g then ":" .. pet.g else ""))
-	end
-	table.sort(out)
-	return table.concat(out, ",")
+	return table.concat(out, ","), names
 end
 
 -- Показ: атрибуты видят все игроки, полное состояние только владелец -----------
@@ -354,7 +372,7 @@ function P.publish(player: Player, data: Data)
 	for _, pet in P.team(player, data) do
 		table.insert(team, `{pet.s}:{pet.m}:{PetData.level(pet.x)}` .. (if pet.g then ":" .. pet.g else ""))
 	end
-	player:SetAttribute("Home", P.home(data))
+	player:SetAttribute("Home", (P.home(data)))
 	local nests = {}
 	for _, nest in data.Nests do
 		table.insert(nests, `{nest.egg}@{nest.at}`)
@@ -376,6 +394,7 @@ function P.publish(player: Player, data: Data)
 	player:SetAttribute("Curios", Trek.writeCurios(data.Trek))
 	player:SetAttribute("Decor", data.Yard.L)
 	player:SetAttribute("Box", data.Yard.Box)
+	player:SetAttribute("Crate", data.Did.crate ~= nil and data.Did.put == nil and data.Yard.Box > 0) -- первый ящик стоит во дворе на санях, пока его не открыли стройкой
 	player:SetAttribute("Sled", P.sled(player, data))
 	player:SetAttribute("Flair", P.flair(data))
 	player:SetAttribute("Rebirths", data.Rebirths)
@@ -400,7 +419,7 @@ function P.view(player: Player, data: Data): any
 		sleds = data.Sleds, sled = P.sled(player, data), pity = data.Pity, journey = data.Journey, species = P.species(data),
 		wild = if data.Wild.Window >= P.window() then data.Wild.Got else {}, sold = if data.Trade.Window >= P.window() then data.Trade.Sold else {},
 		friends = around(player), pals = P.near(player), settings = data.Settings, gifts = data.Gifts.Got,
-		offered = data.Offered == P.today(), wins = data.Wins, met = data.Met, trek = data.Trek, post = if P.post then P.post(data) else nil, purchases = if profile then profile.Data.Purchases else {},
+		offered = data.Offered == P.today(), wins = data.Wins, met = data.Met, did = data.Did, trek = data.Trek, post = if P.post then P.post(data) else nil, purchases = if profile then profile.Data.Purchases else {},
 	}
 end
 

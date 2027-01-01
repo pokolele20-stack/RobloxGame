@@ -17,7 +17,9 @@ local L = require(script.Parent.L10n)
 local DrillScene = require(script.Parent.DrillScene)
 local DrillHud = require(script.Parent.DrillHud)
 
-local Drill = {}
+local Drill = { beat = function(): number -- следующий кадр. Съёмка подставляет своё время
+	return task.wait()
+end }
 local PULL = { [Enum.KeyCode.Space] = true, [Enum.KeyCode.Return] = true, [Enum.KeyCode.ButtonA] = true }
 local SIDE = {
 	[Enum.KeyCode.A] = -1, [Enum.KeyCode.Left] = -1, [Enum.KeyCode.ButtonL1] = -1,
@@ -185,7 +187,7 @@ local function schedule(d: any)
 			d.hud:hint("sign")
 		end
 	end
-	local help = Rules.HELP[d.nextHelp]
+	local help = if Hud.learning then nil else Rules.HELP[d.nextHelp] -- новичку за Robux ничего не предлагаем
 	if help and d.t >= help.at then
 		d.nextHelp += 1
 		-- На первой тренировке учатся тянуть, а почти взрослому зверю помощь пропала бы впустую.
@@ -371,7 +373,7 @@ function Drill.start(uid: string)
 	local ok, err = pcall(function()
 		local d = begin(info, false)
 		while true do
-			local dt = math.min(task.wait(), 0.1)
+			local dt = math.min(Drill.beat(), 0.1)
 			if Env.player.Character ~= char or hum.Health <= 0 then
 				break
 			end

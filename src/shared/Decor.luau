@@ -92,14 +92,28 @@ local function touch(ax: number, az: number, aw: number, ad: number, bx: number,
 	return ax < bx + bw and bx < ax + aw and az < bz + bd and bz < az + ad
 end
 
--- Можно ли поставить. skip: номер вещи в списке, которую двигают. Ровные лежат под остальными, но не друг на друге.
-function Decor.free(list: { Thing }, t: Thing, skip: number?): boolean
+-- Задевает ли вещь место саней.
+function Decor.blocks(t: Thing, crate: Vector3?): boolean
+	if not crate then
+		return false
+	end
+	local w, d = Decor.size(t.id, t.r)
+	return touch(t.cx, t.cz, w, d, math.round((crate.X + 31.5) / 3.5) - 2, math.round(crate.Z / 3.5) - 2, 4, 4)
+end
+
+-- Место саней с ящиком у того, кто сейчас строит на этом экране (Build). Сервер передаёт его сам.
+Decor.shut = nil :: Vector3?
+-- Можно ли поставить. skip: номер вещи в списке, которую двигают. crate: место саней, false: не смотреть. Ровные лежат под остальными, но не друг на друге.
+function Decor.free(list: { Thing }, t: Thing, skip: number?, crate: (Vector3 | false)?): boolean
 	local it = Decor.items[t.id]
 	if not it then
 		return false
 	end
 	local w, d = Decor.size(t.id, t.r)
 	if t.cx < 0 or t.cz < 0 or t.cx + w > Decor.W or t.cz + d > Decor.L then
+		return false
+	end
+	if crate ~= false and Decor.blocks(t, crate or Decor.shut) then
 		return false
 	end
 	if it.kind ~= "flat" then
@@ -121,7 +135,7 @@ function Decor.free(list: { Thing }, t: Thing, skip: number?): boolean
 end
 
 -- Ближайшее годное место к желаемому. Поворот сохраняем, поворачиваем сами только если иначе не встаёт. nil: двор полон.
-function Decor.near(list: { Thing }, t: Thing, skip: number?): Thing?
+function Decor.near(list: { Thing }, t: Thing, skip: number?, crate: Vector3?): Thing?
 	for turn = 0, 1 do
 		local r = (t.r + turn) % 4
 		local w, d = Decor.size(t.id, r)
@@ -131,7 +145,7 @@ function Decor.near(list: { Thing }, t: Thing, skip: number?): Thing?
 				local far = (cx - t.cx) ^ 2 + (cz - t.cz) ^ 2
 				if far < least then
 					local try = { id = t.id, cx = cx, cz = cz, r = r }
-					if Decor.free(list, try, skip) then
+					if Decor.free(list, try, skip, crate) then
 						best, least = try, far
 					end
 				end
@@ -144,6 +158,30 @@ function Decor.near(list: { Thing }, t: Thing, skip: number?): Thing?
 	return nil
 end
 
+-- Свободный круг в шесть шагов поближе к желаемому месту: туда встают сани с ящиком. nil: двор занят весь.
+function Decor.crate(list: { Thing }, want: Vector3): Vector3?
+	local best: Vector3?, least = nil, math.huge
+	for cx = 1, Decor.W - 5 do
+		for cz = 2, Decor.L - 6 do -- у забора к нему не подойти
+			local x, z = (cx + 2) * 3.5 - 31.5, (cz + 2) * 3.5
+			local far = (x - want.X) ^ 2 + (z - want.Z) ^ 2
+			if far < least then
+				local ok = true
+				for _, t in list do
+					local w, d = Decor.size(t.id, t.r)
+					ok = ok and not touch(cx, cz, 4, 4, t.cx, t.cz, w, d)
+				end
+				for _, k in Decor.KEEP do
+					ok = ok and not touch(cx, cz, 4, 4, k[1], k[2], k[3], k[4])
+				end
+				if ok then
+					best, least = Vector3.new(x, 0, z), far
+				end
+			end
+		end
+	end
+	return best
+end
 -- Сколько таких стоит.
 function Decor.count(list: { Thing }, id: string): number
 	local n = 0
@@ -223,7 +261,7 @@ function Decor.unpack(raw: any): { Thing }
 		local id = n and byN[n]
 		if id and v and i + 3 <= #s then
 			local t = { id = id, cx = v // 4 % Decor.W, cz = v // 4 // Decor.W, r = v % 4 }
-			if Decor.free(list, t) then
+			if Decor.free(list, t, nil, false) then
 				table.insert(list, t)
 			end
 		end
