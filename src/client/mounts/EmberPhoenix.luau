@@ -136,7 +136,7 @@ function P.skim(o: Kit.Pose, p: number, i: Kit.Info)
 	o.tilt = -0.04 * wave(p, 0.14)
 	o.BL, o.BR = V3(-0.35, 0, 0.1), V3(-0.35, 0, 0.1)
 	o.jaw = 0.06
-	both(o, Wings.row(RUN, HIGH, FLAT, DOWN, p + 0.04, 0.9, 0.62 + 0.2 * dash, 0.3 + 0.2 * dash))
+	both(o, Wings.row(RUN, HIGH, FLAT, DOWN, p + 0.04, 0.95, 0.5 + 0.25 * dash, 0.24 + 0.2 * dash))
 	tail(o, -0.1 + 0.09 * wave(p, 0.5), -0.02 + 0.15 * wave(p, 0.64), 0.02 + 0.1 * dash, 0.07, TAU * p)
 end
 local TRAIL = { { 0, V3(0, -0.6, 0.9) }, { 0.15, V3(0, -0.5, 1.8) }, { 0.36, V3(0, 0.5, 2.1) }, { 0.7, V3(0, 1.0, 1.5) }, { 1.5, V3(0, 0.9, 1.7) } }

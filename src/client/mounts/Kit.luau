@@ -25,7 +25,7 @@ export type Look = {
 }
 type Leg = {
 	name: string, key: string, front: boolean, side: number, b: { number }, h: Vector3, k: Vector3, a: Vector3, up: Vector3, v1: Vector3, v2: Vector3, bend: number, gap: number, l1: number, l2: number, full: number, tip: number, heel: number,
-	off: number, drop: boolean?, mode: string, p: Vector3, yaw: number, from: Vector3, fromYaw: number, to: Vector3, toYaw: number, u: number, dur: number, lift: number, high0: number, roll: number, roll0: number, curl: number, ankle: Vector3, was: CFrame?, hip: Vector3?, clear: number, blend: number, rel: CFrame, wait: number, lost: boolean, tear: boolean?, soil: number, off0: number, way: any, q: number, left: Vector3, rise: Vector3?, tilt0: number, air: boolean?, lie: number, -- soil: высота земли под лапой, даже если сама лапа до неё не достала; lost: не дотягивается, off0: доля шага, на которой оторвалась
+	off: number, drop: boolean?, mode: string, p: Vector3, yaw: number, from: Vector3, fromYaw: number, to: Vector3, toYaw: number, u: number, dur: number, lift: number, high0: number, roll: number, roll0: number, curl: number, ankle: Vector3, was: CFrame?, hip: Vector3?, clear: number, blend: number, rel: CFrame, wait: number, lost: boolean, tear: boolean?, soil: number, off0: number, way: any, q: number, left: Vector3, rise: Vector3?, tilt0: number, air: boolean?, fresh: number?, lie: number, -- soil: высота земли под лапой, даже если сама лапа до неё не достала; lost: не дотягивается, off0: доля шага, на которой оторвалась
 }
 type Soft = { i: number, dir: Vector3, w: number, z: number, g: number, x: Vector3, v: Vector3, name: string }
 export type Body = {
@@ -729,9 +729,10 @@ function Kit.place(b: Body, base: CFrame)
 			if l.b[3] then
 				local rolled = l.roll
 				l.roll = shove(l, l.way, hip, l.yaw, l.q)
-				l.fresh = max(0, (l.fresh or 0) - b.dt)
-				if (b.own.warm or 0) > 0 or l.fresh > 0 then -- только что приземлилась посреди опоры: пятка поднимается, а не перескакивает
-					local quick = 9 * b.dt * (1 - 0.9 * l.fresh / 0.12)
+				local fresh: number = max(0, (l.fresh or 0) - b.dt)
+				l.fresh = fresh
+				if (b.own.warm or 0) > 0 or fresh > 0 then -- только что приземлилась посреди опоры: пятка поднимается, а не перескакивает
+					local quick = 9 * b.dt * (1 - 0.9 * fresh / 0.12)
 					l.roll = rolled + clamp(l.roll - rolled, -quick, quick)
 				end
 				ankle, rot = sole(l, l.p, l.yaw, l.roll)

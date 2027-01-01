@@ -109,7 +109,7 @@ function Thera.finish(o: any, b: any, dt: number)
 		local r1 = basis(elbow, way * far - elbow) * B1
 		local r2 = basis(way * far - elbow, -elbow) * B2
 		-- Кисть поворачивается не быстрее, чем умеет запястье: поза сменилась, когти описывают дугу, а не щёлкают.
-		local want = basis(claw, palm) * B3
+		local want = basis(claw :: Vector3, palm :: Vector3) * B3
 		local now: CFrame = b.arm[n + 2] or want
 		local _, turn = (now:Inverse() * want):ToAxisAngle()
 		now = now:Lerp(want, min(1 - exp(-dt / 0.03), 13 * dt / max(math.abs(turn), 1e-3)))

@@ -400,7 +400,7 @@ function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	o.n5, o.n6 = 10 + 30 * u, 100 - 40 * u
 	o.cup, o.cb = 9 + 22 * (1 - 2 * u), 31 + 8 * (1 - 2 * u)
 	o.rat = sin(i.t * 50)
-	o.sway = 0.2 * sin(u * 9)
+	o.sway = 0.18 * sin(u * TAU) * (1 - u)
 end
 -- Коврик: капюшон лежит на снегу перед витком.
 local CARPET: { [string]: number } = { n1 = 60, n2 = 95, n3 = 100, n4 = 90, n5 = 60, n6 = 70, cup = 8, cb = 0, cf = 0 }
@@ -458,12 +458,14 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local t = clock(i.own.trick or 0)
 	local dance = hill(t, 0.5, 1.0, 3.2, 3.5)
 	local beat = (t - 0.7) * TAU / BEAT
-	local press = hill(t, 3.4, 3.85, 3.9, 4.0)
-	local up = ease((t - BOOM + 0.05) / 0.28) * (1 - ease((t - 5.0) / 0.75))
-	local ring = exp(-max(0, t - BOOM - 0.2) * 4.5) * sin(max(0, t - BOOM - 0.2) * 17) * up
+	local press = hill(t, 3.4, 3.85, 3.9, 4.14)
+	local x = clamp((t - BOOM + 0.05) / 0.46, 0, 1) -- выстрел: набрал скорость за пять кадров и держит её, а не рвёт посередине
+	local shot = if x < 0.2 then 3.125 * x * x elseif x > 0.8 then 1 - 3.125 * (1 - x) ^ 2 else 0.125 + 1.25 * (x - 0.2)
+	local up = shot * (1 - ease((t - 5.0) / 0.75))
+	local ring = exp(-max(0, t - BOOM - 0.37) * 4.5) * sin(max(0, t - BOOM - 0.37) * 15) * up
 	local glad = hill(t, BOOM, BOOM + 0.2, 4.95, 5.35)
 	o.hy = o.hy * (1 - ease(t / 0.4) * (1 - ease((t - 5.4) / 0.6))) + 2.25 * hill(t, 0.15, 0.65, 3.3, 3.75) + 0.25 * dance * sin(beat)
-	o.sway = 0.5 * dance * sin(beat) + 0.22 * glad * sin((t - BOOM) * 6.5)
+	o.sway = 0.5 * dance * sin(beat) + 0.22 * glad * ease((t - BOOM - 0.3) / 0.4) * sin((t - BOOM - 0.3) * 6.5)
 	o.n5 += -20 * dance + 25 * press - 10 * glad
 	o.n6 += -8 * dance + 12 * dance * cos(beat * 2) + 25 * press - 45 * glad
 	o.n3 += 12 * press - 12 * glad
@@ -516,7 +518,7 @@ function Hoop.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number, 
 		local w: any, key = s, if side < 0 then "lf" else "rf"
 		w[key] += V3(0.25 * glad, 0.35 * glad + 0.1 * dance * max(0, sin(beat + side)), -0.2 * glad)
 	end
-	s.hip += V3(0, 0.55 * hill(t, BOOM + 0.12, BOOM + 0.3, BOOM + 0.34, BOOM + 0.62), 0)
+	s.hip += V3(0, 0.55 * hill(t, BOOM + 0.2, BOOM + 0.5, BOOM + 0.52, BOOM + 0.86), 0)
 	if u < 0.03 then
 		own.lit = 0
 	end
