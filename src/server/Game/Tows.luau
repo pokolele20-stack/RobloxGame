@@ -24,6 +24,7 @@ local Tows = {
 		return { driver }
 	end,
 	boost = function(driver: Player, kind: number) end,
+	off = function(driver: Player, on: boolean) end, -- третьего больше нет, on: уже ехали. Ставит Pairs
 	rode = nil :: ((driver: Player, tail: Player, far: number, secs: number) -> ())?, -- третий доехал. Ставит Post
 }
 local tows: { [Player]: Tow } = {} -- по каюру и по третьему
@@ -119,6 +120,7 @@ function Tows.stop(driver: Player, others: boolean?)
 			tell(tow, "Tow.Off")
 		end
 		free(tow)
+		Tows.off(driver, false)
 		Push("Pair.Off"):Fire(tow.tail)
 	end
 end
@@ -131,6 +133,7 @@ function Tows.leave(player: Player)
 	local s = Runs.sim(tow.driver)
 	tell(tow, "Tow.Off")
 	free(tow)
+	Tows.off(tow.driver, tow.on)
 	if tow.on and s then
 		pay(tow, s)
 	end

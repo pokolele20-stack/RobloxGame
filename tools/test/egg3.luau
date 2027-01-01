@@ -104,6 +104,8 @@ s = fresh() assert(step(s, { steer = 0, jump = true, nitro = false }, 1).egg_out
 s = fresh() step(s, { steer = 0, jump = true, nitro = false }, 1) assert(step(s, { steer = 0, jump = false, nitro = false, help = 6 }).egg_lost, "упустил")
 s = fresh() step(s, { steer = 0, jump = false, nitro = false, help = 5 }) assert(s.egg3.mode == "hold" and s.egg3.safe == 0, "ловить нечего: нажатие ничего не даёт")
 s = fresh() local e4 = step(s, { steer = 0, jump = false, nitro = false, help = 4 }) assert(e4.leap and e4.egg_gone and not s.egg3, "друг спрыгнул: яйца нет")
+s = fresh() s.egg3.spec.tow = true e4 = step(s, { steer = 0, jump = false, nitro = false, help = 4 }) assert(e4.leap and not e4.egg_gone and s.egg3.mode == "hold", "везёт третий: друг спрыгнул, яйцо едет")
+step(s, { steer = 0, jump = false, nitro = false, help = 9 }) assert(s.egg3, "и когда друга просто нет") step(s, { steer = 0, jump = false, nitro = false, help = 6 }) assert(not s.egg3, "третьего нет: яйца нет")
 s = fresh() s.lead = -5 s.held = 0 assert(step(s, none).caught and not s.egg3, "поймали: яйца нет")
 s = fresh() s.egg3.spec.goal = s.d + 1 s.nitro = 1 s.energy = 0 e = step(s, none, 0.1) assert(e.egg_hatch and s.nitro == 0 and s.energy > 0.3 and s.ghost > 4, "вылупление")
 local lane = s.lane step(s, { steer = 1, jump = true, nitro = true }) assert(s.lane == lane and not s.air and s.nitro == 0, "руль отдан сцене") assert(step(s, none, Egg3.FILM).egg_done and not s.egg3)

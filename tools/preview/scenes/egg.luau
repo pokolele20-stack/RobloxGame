@@ -1,6 +1,7 @@
 -- Горячее яйцо, идёт настоящий код PairView и EggRide: SCENE=egg strip.sh <что>_<мир>_<сани>[_me][_out][_right][_f24].
 -- grab: катится и подхват. carry: круг в руках. catch1..catch4: выбило и поймал одним из четырёх способов. miss: не поймал, ответ хранителя. by: проехали мимо. hatch: конец пути и вылупление. held: хранитель догнал, пока друг держит яйцо, heldair: пока оно в воздухе, heldroll: пока катится, heldgo_..._go: и после спасения.
 -- Тела обоих: _tall высокое худое, _wide низкое широкое, _r6, _motor шарниры Motor6D (обычное тело на AnimationConstraint), _hat шапка и рюкзак.
+-- _trio: втроём, яйцо у третьего на ватрушке: его глазами, _rear глазами друга, _me каюра. _out и _right: сбоку от ватрушки, _front: лицом к нему. _close: хранитель рядом, ватрушка прижата к саням. catch1 нырок, catch2 навзничь, catch3 над головой, catch4 на подошвы.
 -- _pre: ловля вместе с тем, что было до толчка. Обычно глазами друга. _me: глазами каюра. _out: камера сбоку вплотную, _right: с другого бока. _s2: яйцо с другой стороны.
 local arg = string.split("--ARG", "_")
 if not snap then local Sim = require(game.ReplicatedStorage.Shared.Sim) local old = Sim.new Sim.new = function(...) s = old(...) return s end end
@@ -58,6 +59,16 @@ local pal = person("Olaf", {}, other) pal.UserId = 22
 me.Character, me.UserId, me.DisplayName = mine, 11, "Me"
 root = mine.HumanoidRootPart
 env.players = { me, pal }
+local trio = has("trio")
+local crew = if trio then person("Mika", {}, human("3FA34D", "C68642", "2B2B4A")) else nil
+if crew then
+	crew.UserId = 33
+	table.insert(env.players, crew)
+	crew.Character.HumanoidRootPart.CFrame = CFrame.new(0, -700, 0)
+	mod("EggTow").pick = function(t) t.how = math.max(1, how) end
+end
+local Tube = mod("Tube")
+local function hero() if trio then return (Tube.rider()) end return PairView.friend() end -- кто везёт яйцо
 for _, x in arg do local n = string.match(x, "^take(%d)$") if n then mod("Halt").take = tonumber(n) end end -- _take2: какую концовку поимки показать
 other.HumanoidRootPart.CFrame = CFrame.new(0, -400, 0)
 if has("ru") then mod("L10n").ru = true end
@@ -69,38 +80,47 @@ State.set(state({ speed = math.max(9000, 2 * Zones.list[zone].need), pets = pets
 local stats = State.data.stats
 mod("Controls").device = function() return "touch" end
 -- Руль каюра: что сказано, то и нажато.
-local turn = 0
-mod("Controls").read = function() local x = turn turn = 0 return { steer = x, jump = false, duck = false, nitro = false } end
+local turn, leap = 0, false
+mod("Controls").read = function() local x, j = turn, leap turn, leap = 0, false return { steer = x, jump = j, duck = false, nitro = false } end
 local lane = if has("l1") then -1 elseif has("l3") then 1 else 0
 local shove = Vector3.zero -- насколько конечности сдвинули тело в этом кадре
 local seen = {} -- какие события яйца уже были и когда
 do local old = PairView.egg PairView.egg = function(kind, ...) seen[kind] = clock old(kind, ...) end end
 local spec
-local function begin(drive)
+local function begin(drive, tail)
 	mine.Head.Transparency = 0
 	local from = Zones.list[zone].start
 	if not spec then
 		local at = math.floor(math.max(from, 0) + stats.cruise * 3.2 + 60)
 		while how > 0 and Rules.how({ spec = { at = at }, outs = 1 }) ~= how do at += 1 end
 		local long = if what == "hatch" then 18 elseif what == "carry" then 14 else 22
-		spec = { zone = zone, lane = lane, side = if has("s2") then -1 else 1, at = at, goal = at + stats.cruise * (Rules.ROLL + long), gate = false }
+		spec = { zone = zone, lane = lane, side = if has("s2") then -1 else 1, at = at, goal = at + stats.cruise * (Rules.ROLL + long), gate = false, tow = if trio then true else nil }
 	end
-	RunView.begin(false, 5, stats, nil, nil, zone, nil, nil, nil, { drive = drive, id = 22, name = "Olaf", team = me.attrs.Team, sled = sled, egg = table.clone(spec) })
+	RunView.begin(false, 5, stats, nil, nil, zone, nil, nil, nil, { drive = drive, id = 22, name = "Olaf", team = me.attrs.Team, sled = sled, egg = table.clone(spec),
+		tow = if crew then (if tail then { id = 11, name = "Me" } else { id = 33, name = "Mika" }) else nil, rear = if tail then 33 else nil, pal = if tail then "Mika" else nil })
 	mine.Head.Transparency = 1
 	table.clear(seen)
 end
 local bared
 local function aside()
 	local x = if has("out") then -1 elseif has("right") then 1 else 0
-	local d = PairView.friend()
-	if x == 0 or not d then return end
-	local p = d.root.Position
+	local d = hero()
+	if x == 0 and not has("front") or not d then return end
+	local p = if trio then Rig.root:FindFirstChild("hill_tube2"):GetPivot().Position + V3(0, 1.8, 0) else d.root.Position
 	local f = Path3.frame(Path3.START_Z - p.Z, 0)
 	local at = CFrame.new(p) * f.Rotation
 	if what == "miss" and s.egg3 == nil then
 		local g = Guard.rig
 		cam.FieldOfView = 50
 		cam.CFrame = CFrame.lookAt((Path3.frame(Guard.d + 6, Guard.x) * CFrame.new(42 * x, 15, -12)).Position, (Path3.frame(Guard.d + 6, Guard.x) * CFrame.new(0, 13, 0)).Position)
+		return
+	end
+	if trio then
+		local side = if has("s2") then -1 else 1
+		local tall = string.find(what, "catch") ~= nil
+		local eye = if has("front") then V3((if tall then 15 else 11) * side, 2.2, -2) elseif x * side > 0 then V3(7 * x, 3, if tall then 13 else 9) else V3(4 * x, 4, if tall then -14 else -10)
+		cam.FieldOfView = 46
+		cam.CFrame = CFrame.lookAt((at * CFrame.new(eye)).Position, (at * CFrame.new(1.2 * side, if tall then 2.6 else 0.6, 0)).Position)
 		return
 	end
 	if has("near") then -- вплотную: видно ладони и скорлупу
@@ -115,13 +135,13 @@ end
 -- Пометки для замера (tools/preview/eggnum.py): где чьи части, чем друг держится, что по замыслу происходит.
 local Egg, Shell = mod("EggRide"), mod("EggShell")
 _G.Mark = function(f, ids)
-	local d, m = PairView.friend(), Egg.spy()
+	local d, m = hero(), Egg.spy()
 	if not d or not m then return end
 	local body, hold = {}, {}
 	for _, p in d.model:GetDescendants() do if p:IsA("BasePart") and ids[p] then body[p.Name] = ids[p] end end
 	for limb, st in m.c.mark.limbs or {} do if st.w >= 1 and st.step >= 1 then hold[limb] = st.key end end
 	local function flat(cf) local x = { cf:GetComponents() } for i = 1, 12 do x[i] = math.floor(x[i] * 1e4 + 0.5) / 1e4 end return x end
-	f.q = { t = clock, mode = m.mode, u = m.t, k = m.k, arc = m.arc, pop = m.pop ~= nil, body = body, hold = hold, seat = flat(m.seat or CFrame.identity), egg = flat(CFrame.new(m.at) * m.turn), road = flat(Path3.frame(s.d, 0)), v = s.v, zone = zone, shove = { shove.X, shove.Y, shove.Z }, put = m.put, goal = m.pose, nest = m.nest, legs = m.legs, drawn = { m.drawn.X, m.drawn.Y, m.drawn.Z }, bodyat = m.body }
+	f.q = { t = clock, mode = m.mode, u = m.t, k = m.k, arc = m.arc, pop = m.pop ~= nil, body = body, hold = hold, seat = flat(m.seat or CFrame.identity), egg = flat(CFrame.new(m.at) * m.turn), road = flat(Path3.frame(s.d, 0)), v = s.v, zone = zone, shove = { shove.X, shove.Y, shove.Z }, put = m.put, goal = m.pose, nest = m.nest, legs = m.legs, drawn = { m.drawn.X, m.drawn.Y, m.drawn.Z }, bodyat = if m.tow then m.tow.body else m.body, tow = trio, lead = Guard.lead }
 end
 do local Kit = mod("DiveKit") local old = Kit.limbs Kit.limbs = function(c, root) local to = old(c, root) shove = to.Position - root.Position return to end end
 -- Слой жара (Highlight) рисовальщик не знает: показываю его цветом деталей.
@@ -134,7 +154,7 @@ local function step(rec)
 	clock += dt
 	if s then
 		s.wildNext = 99 -- зверь в кадре не нужен: место яйца в игре выбирают вдали от него
-		s.lead = if what == "miss" then 44 else 58
+		s.lead = if has("close") then 34 elseif what == "miss" then 44 else if trio then 70 else 58
 		s.ghost = if s.egg3at and s.d > s.egg3at.at - 80 then 0 else 9
 		if string.find(what, "^held") and not s.caught then
 			local key = if what == "heldair" then "egg_out" elseif what == "heldroll" then "egg_roll" else "egg_got"
@@ -154,7 +174,7 @@ local function feed() while tape[i] and tape[i].t + 0.1 <= clock do if tape[i].n
 local swing = -1
 local wayTurn = if has("left") then -1 else 1
 local function drive()
-	if seen.egg_got and (how > 0 or what == "heldair") and swing < 0 and clock - seen.egg_got > 2.4 then swing = clock turn = wayTurn end
+	if seen.egg_got and (how > 0 or what == "heldair") and swing < 0 and clock - seen.egg_got > 2.4 then swing = clock turn = wayTurn if trio and how > 2 then turn, leap, swing = 0, true, 1e9 end end
 	if swing > 0 and swing < 1e8 and clock - swing > 0.45 and s.egg3 and s.egg3.mode == "hold" and s.egg3.shake > 0.2 then turn = -wayTurn swing = 1e9 end
 	if seen.egg_out and not seen.told and clock - seen.egg_out > 2.2 then seen.told = clock on["Pair.Help"](if what == "miss" then 6 else 5) end
 	if what == "by" and s.egg3 and s.egg3.mode == "roll" and s.egg3.t > 2 and not seen.away then seen.away = clock turn = 1 end
@@ -166,7 +186,8 @@ local function guest()
 		seen.fell = seen.fell or clock
 		if clock - seen.fell > 2.4 and not seen.bo then seen.bo = clock task.wait(2.2) RunView.revive() end -- каюр позвал Бо
 	end
-	if seen.egg_out and not seen.press and what ~= "miss" and clock - seen.egg_out > 1.2 then seen.press = clock PairView.throw() end
+	if seen.egg_out and not seen.press and what ~= "miss" and clock - seen.egg_out > 1.2 then seen.press = clock if trio then PairView.trip() else PairView.throw() end end
+	if trio and has("rear") and seen.egg_got and clock % 0.8 < 1 / FPS then PairView.throw() end
 	if seen.egg_hatch and not seen.pet and clock - seen.egg_hatch > 0.2 then seen.pet = clock on["Pair.Pet"]({ s = ({ "snow_markhor", "moss_shoebill", "crystal_nautilus", "sand_moloch", "candy_hippocampus", "lava_babirusa", "shroom_armadillo", "moon_moth" })[zone], m = "normal", new = true }) end
 end
 cut("go")
@@ -183,7 +204,7 @@ else
 	till(drive) go(long + 1.5, false, drive)
 	tape = wire wire = {}
 	RunView.leave() clock = 0 swing = -1
-	begin(false) go(0.2) PairView.go(1)
+	begin(false, trio and not has("rear")) go(0.2) PairView.go(1)
 	till(guest)
 	if has("late") then go(tonumber(string.match("--ARG", "late(%d+)")) or 3, false, guest) end
 	go(long, true, guest)
