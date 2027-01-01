@@ -86,6 +86,7 @@ function Moth.finish(o: any, b: any, dt: number)
 		own.lift += own.liftV * dt / n
 	end
 	local fly = clamp(own.lift, 0, 1.3)
+	own.push = (own.push or 0) + (b.info.accel - (own.push or 0)) * (1 - exp(-dt * 7))
 	-- Пока не сел, машет: в воздухе держат только крылья.
 	local zeal: number = max(o.zeal, 0.55 * clamp(1.6 * fly, 0, 1) * (1 - o.still))
 	local was: number = own.beat
@@ -216,8 +217,8 @@ end
 -- Позы
 ---------------------------------------------------------------------------
 -- Гость рядом, пока мотылёк подлетает: крыло с его стороны отведено назад и вверх, в последний миг ложится трапом (own.greet, считает Moth.call).
-local RAMP = { f = -0.52, h = -0.5, s = 0.78, hs = 0.3, p = 1.5 }
-local HIGH = { f = 0.95, h = 0.5, s = 0.75 }
+local RAMP = { f = -0.52, h = -0.5, s = 0.8, hs = 0.3, p = 1.5 }
+local HIGH = { f = 0.95, h = 0.5, s = 0.6 }
 local function greet(o: any, i: Kit.Info)
 	local g: any = (i.own :: any).greet
 	if not g then
@@ -242,7 +243,7 @@ function P.idle(o: any, _: number, i: Kit.Info)
 	o.look, o.nose, o.tilt = 0.22 * sin(t * 0.5), 0.04 * sin(t * 0.83), 0.09 * sin(t * 0.62)
 	local fan = 0.07 * sin(t * 1.15)
 	o.f, o.h = -0.3 + fan + 0.16 * warm, -0.34 + 0.8 * 0.07 * sin(t * 1.15 - 0.5) + 0.1 * warm
-	o.s, o.hs, o.p, o.hp = 0.56, 0.1, 1.32, 1.3
+	o.s, o.hs, o.p, o.hp = 0.72, 0.14, 1.32, 1.3
 	o.quiver = 0.022 * warm
 	o.fly, o.zeal, o.rate, o.tuck = 0, 0, 2.3, 0
 	o.a1, o.a2 = -0.62 + 0.03 * breath, -0.72 + 0.05 * sin(t * 1.6 - 0.9)
@@ -262,7 +263,8 @@ end
 -- Бег: летит вперёд, глубокие редкие удары. Разгоняется: корпус ниже, размах шире. Тормозит: встаёт на дыбы и ловит воздух крыльями.
 function P.gallop(o: any, _: number, i: Kit.Info)
 	local on = clamp((i.speed - 12) / 20, 0, 1)
-	local dash, brake = clamp(i.accel / 40, 0, 1), clamp(-i.accel / 40, 0, 1)
+	local push: number = (i.own :: any).push or 0 -- сглаженный разгон: у чужого всадника он дрожит от пакетов
+	local dash, brake = clamp(push / 40, 0, 1), clamp(-push / 40, 0, 1)
 	o.fly = 0.8 + 0.2 * on
 	o.zeal = 0.85 + 0.15 * on + 0.15 * dash
 	o.rate = 1.95 + 0.15 * on
@@ -313,7 +315,7 @@ P.away = P.offer
 -- Посадка: мотылёк стелет крыло трапом, игрок взбегает по нему и перекидывает ногу
 ---------------------------------------------------------------------------
 local X, Z = -4.5, -1.2 -- где стоит игрок, в мерках модели: у самого конца крыла, чуть впереди
-local TREAD = { V3(3.05, 4.75, 0), V3(1.62, 3.95, -0.05), V3(1.7, 4.3, -0.05), V3(1.7, 3.72, 0.05) } -- куда ставит ноги: ближе к концу крыла и у плеча; на сходе левая и правая
+local TREAD = { V3(2.95, 5.05, 0), V3(1.62, 3.95, -0.05), V3(1.7, 4.3, -0.05), V3(1.7, 3.72, 0.05) } -- куда ставит ноги: ближе к концу крыла и у плеча; на сходе левая и правая
 function Moth.berth(one: any): CFrame
 	local s = one.body.s
 	return (CF(-X * s * one.side, 0, Z * s) * A(0, one.side * pi / 2, 0)):Inverse()
@@ -325,7 +327,7 @@ local function tread(b: any, side: number, n: number): Vector3 -- точка в�
 end
 local function ramp(side: number, w: number): any -- w: крыло у игрока лежит трапом
 	local x = if side < 0 then "L" else "R"
-	local o: any = { f = -0.3, h = -0.34, s = 0.56, hs = 0.1, p = 1.32, look = -side * 0.75 * w, nose = -0.04 * w, roll = side * 0.05 * w, tilt = -side * 0.12 * w, perk = 0.5 * w }
+	local o: any = { f = -0.3, h = -0.34, s = 0.72, hs = 0.14, p = 1.32, look = -side * 0.75 * w, nose = -0.04 * w, roll = side * 0.05 * w, tilt = -side * 0.12 * w, perk = 0.5 * w }
 	for _, k in { "f", "h", "s", "p" } do
 		o[k .. x] = ((RAMP :: any)[k] - o[k]) * w
 	end
@@ -363,7 +365,7 @@ function Moth.call(one: any, t: number, left: number, at: Vector3): (Stance.Spec
 	local dt = clamp(t - g.t, 0, 0.1)
 	g.t = t
 	local guest: Vector3 = b.own.guest or V3(9 * one.side, 0, 0)
-	local give = ease((0.6 - left) / 0.34) -- пора стелить
+	local give = ease((0.74 - left) / 0.34) -- пора стелить
 	local close = ease((13 * b.s / 1.6 - (guest * V3(1, 0, 1)).Magnitude) / 3)
 	for n, x in { "L", "R" } do
 		local mine = ease((guest.X * (n * 2 - 3) + 1.5) / 3)
@@ -405,7 +407,7 @@ function Moth.climb(one: any, t: number): (Stance.Spec, any)
 	s.look = V3(turn * 0.2, -0.22 * hill(t, 0, 0.1, 0.42, 0.66), 0)
 	-- Ноги: правая, левая, потом правая проходит позади над спиной на другую сторону.
 	local aside = V3(0, 0, 0.5 * k)
-	local rf = step_(t, from + aside, p1 + V3(0, 0, 0.12), 0, STEP1, 1)
+	local rf = step_(t, from + aside, p1 + V3(0, 0, 0.12), 0.01, STEP1, 1.15)
 	local lf = step_(t, from - aside, p2 + V3(0, 0, -0.1), STEP1 - 0.06, STEP2, 0.7)
 	local sr, sl = ride.rf * k, V3(-ride.lf.X, ride.lf.Y, ride.lf.Z) * k
 	local seat = Kit.seat(b).Position
@@ -492,9 +494,13 @@ function Moth.slide(one: any, t: number): (Stance.Spec, any)
 	else
 		local u = clamp(t - HOP, 0, air)
 		local start = stand + V3(-0.12, -0.16, -0.12)
-		hip = start:Lerp(go, u / air) + V3(0, workspace.Gravity * 0.36 / 2 * u * (air - u), 0)
+		-- Ноги приземляются впереди таза, разгон гаснет в приседе.
+		local w = t - HOP - air
+		local way_ = 0.75 * u / air + (if w > 0 then Kit.herm({ { 0, 0, 0.75 / air }, { 0.174, 0.25, 0 }, { 1, 0.25, 0 } }, w) else 0)
+		local over = start:Lerp(go, way_)
+		hip = V3(over.X, start.Y + (go.Y - start.Y) * u / air, over.Z) + V3(0, workspace.Gravity * 0.36 / 2 * u * (air - u), 0)
 		if t > LAND then
-			hip = go + V3(0, Kit.herm({ { 0, 0, vy }, { 0.11, 0.055 * vy, 0 }, { 0.36, 0, 0 }, { 1, 0, 0 } }, t - LAND), 0)
+			hip = V3(hip.X, 0, hip.Z) + V3(0, go.Y + Kit.herm({ { 0, 0, vy }, { 0.11, 0.055 * vy, 0 }, { 0.36, 0, 0 }, { 1, 0, 0 } }, t - LAND), 0)
 		end
 	end
 	local s = Stance.of({})
