@@ -21,7 +21,7 @@ local PLUME = { 0.95, 0.36, 0.5 }
 local Phoenix: any = {
 	height = 9.5, run = 36, nose = 5, zoom = 17, bounce = 15, start = 0, turn = 0.95, spring = 1.15, room = 8, bye = true, fidget = true, print = 1, settle = 0.24, tread = 0.22, toe = 0.6, touch = 0.05,
 	glide = { fall = 10, flap = 36, over = 14 },
-	hinge = V3(0, 4.4, 0.6), rake = 0.42, seat = V3(0, 6.5, 1.8), grip = { V3(0.72, 7.55, -0.75), V3(0.72, 7.5, -0.6) }, reins = true, upright = true, strut = 0.3, wide = 2.6, hang = V3(1.25, -0.95, -0.85), bow = 0.5, close = 0.8,
+	hinge = V3(0, 4.4, 0.6), rake = 0.42, seat = V3(0, 6.5, 1.8), grip = { V3(0.72, 7.55, -0.75), V3(0.72, 7.5, -0.6) }, reins = true, upright = true, strut = 0.3, fold = 0.5, wide = 2.6, hang = V3(1.25, -0.95, -0.85), bow = 0.5, close = 0.8,
 	pad = { { -0.3, 6.99, 0.20, 1.00 }, { 0, 7.00, 0.20, 1.00 }, { 0.3, 6.99, 0.20, 1.00 }, { -0.3, 6.80, 0.50, 1.00 }, { 0, 6.90, 0.50, 1.00 }, { 0.3, 6.80, 0.50, 1.00 }, { -0.3, 6.63, 0.80, 1.00 }, { 0, 6.73, 0.80, 1.00 }, { 0.3, 6.63, 0.80, 1.00 }, { -0.3, 6.52, 1.10, 1.00 }, { 0, 6.53, 1.10, 1.00 }, { 0.3, 6.52, 1.10, 1.00 }, { -0.3, 6.36, 1.40, 1.00 }, { 0, 6.30, 1.40, 1.00 }, { 0.3, 6.36, 1.40, 1.00 }, { -0.3, 5.83, 1.70, 0.00 }, { 0, 5.88, 1.70, 0.00 }, { 0.3, 5.83, 1.70, 0.00 }, { -0.3, 5.65, 2.00, 0.00 }, { 0, 5.72, 2.00, 0.00 }, { 0.3, 5.65, 2.00, 0.00 }, { -0.3, 5.54, 2.30, 0.00 }, { 0, 5.54, 2.30, 0.00 }, { 0.3, 5.54, 2.30, 0.00 }, { -0.3, 5.45, 2.60, 0.00 }, { 0, 5.48, 2.60, 0.00 }, { 0.3, 5.45, 2.60, 0.00 } },
 	push = 1.5,
 	legs = { LegBL = { tip = 2.23, heel = 0.63 }, LegBR = { tip = 2.23, heel = 0.63 } },
@@ -120,7 +120,7 @@ end
 function P.skim(o: Kit.Pose, p: number, i: Kit.Info)
 	local on = clamp((i.speed - 9) / 20, 0, 1)
 	local float = wave(p, 0.36, 2) -- выше всего между толчками
-	o.y = -0.2 + 0.26 * float * on
+	o.y = -0.06 + 0.2 * float * on
 	o.pitch, o.roll = -0.5 - 0.13 * on + 0.04 * wave(p, 0.3, 2), 0.035 * wave(p, 0.2)
 	o.x, o.yaw = -0.12 * wave(p, 0.2), 0.04 * wave(p, 0.02)
 	o.neck, o.neck2, o.nose = -0.12 - 0.05 * wave(p, 0.34, 2), 0.16 + 0.06 * wave(p, 0.42, 2), -0.06
@@ -128,13 +128,14 @@ function P.skim(o: Kit.Pose, p: number, i: Kit.Info)
 	o.BL, o.BR = V3(-0.35, 0, 0.5), V3(-0.35, 0, 0.5)
 	o.jaw = 0.06
 	local dash = clamp(i.accel / 36, 0, 1)
-	local row = wave(p, 0.3, 2)
-	both(o, mix(RUN, beat(0.1 + 0.75 * row), 0.02 + 0.05 * on + 0.38 * dash + 0.05 * row))
+	local row = wave(p, 0.485, 2) -- взмах вниз идёт, пока лапа толкает и тело ускоряется вверх
+	o.y += 0.16 * dash
+	both(o, mix(RUN, beat(0.1 + 0.85 * row), 0.06 + 0.05 * on + 0.38 * dash + (0.05 + 0.05 * on) * row))
 	tail(o, -0.1 + 0.07 * wave(p, 0.5, 2), -0.02 + 0.12 * wave(p, 0.7, 2), 0.02 + 0.1 * dash, 0.07, TAU * p)
 end
 local TRAIL = { { 0, V3(0, -0.6, 0.9) }, { 0.15, V3(0, -0.5, 1.8) }, { 0.36, V3(0, 0.5, 2.1) }, { 0.7, V3(0, 1.0, 1.5) }, { 1.5, V3(0, 0.9, 1.7) } }
 local HEAVE = { { 0, -0.35 }, { 0.1, -0.15 }, { 0.28, 0.35 }, { 0.5, 0.08 }, { 0.78, -0.12 }, { 1.1, 0 } }
-local STROKE = { { 0, 0.95 }, { 0.09, 0.7 }, { 0.22, -0.85 }, { 0.32, -1 }, { 0.54, 0.1 }, { 0.74, 0.3 }, { 1, 0.14 } }
+local STROKE = { { 0, 0.95 }, { 0.03, 0.85 }, { 0.16, -0.85 }, { 0.25, -1 }, { 0.54, 0.1 }, { 0.74, 0.3 }, { 1, 0.14 } }
 function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	local f = i.own.flap or 0.8
 	local fall = clamp(-i.vy / 5.5, 0, 1)
@@ -316,18 +317,18 @@ function Phoenix.slide(one: any, t: number): (Stance.Spec, any)
 	local off = ease((t - 0.2) / 0.24)
 	local sway = clamp((t - 0.3) / (FEET - 0.3), 0, 1)
 	local hung = bar + V3(0.1 - 0.5 * sin(sway * pi), -2.35 - 0.1 * sin(sway * pi), 0.15) * k
-	if t > FEET - 0.04 then
+	if t > FEET - 0.05 then
 		one.letAt = one.letAt or hung
 	else
 		one.letAt = nil
 	end
 	local let: Vector3 = one.letAt or hung
 	local touch = V3(max(let.X - 0.35, X), 0, let.Z)
-	local free = clamp((t - FEET + 0.04) / 0.08, 0, 1)
+	local free = clamp((t - FEET + 0.05) / 0.1, 0, 1)
 	local hip = sit:Lerp(hung, off) + V3(0, 0.55 * hill(t, 0.06, 0.22, 0.26, 0.46), 0)
 	hip = hip:Lerp(V3(touch.X, st - 0.15, touch.Z), free)
 	local low = st - 0.15 - hip.Y -- высокий достаёт до снега раньше, чем крыло опустится
-	hip += V3(0, (low + (low * low + 0.09) ^ 0.5) / 2 * off * (1 - free), 0)
+	hip += V3(0, (low + (low * low + 0.3) ^ 0.5 - 0.1) / 2 * off * (1 - free), 0)
 	local squat = hill(t, FEET - 0.02, FEET + 0.08, FEET + 0.11, FEET + 0.34)
 	local out = ease((t - FEET - 0.04) / 0.3)
 	local z0 = Phoenix.seat.Z * b.s
@@ -380,13 +381,15 @@ local function pulse(t: number): number -- сердце под перьями б
 	end
 	return sum
 end
+-- Взлетает лапами, дальше держится на взмахах: вниз крылья идут, пока тело подбрасывает, вверх, пока оно проседает.
+local SOAR = { { -0.02, 0 }, { 0.1, 0.3 }, { 0.24, 0.86 }, { 0.38, 1 }, { 0.48, 0.94 }, { 0.6, 1 }, { 0.72, 0.99 }, { 0.88, 0.64 }, { 1, 0.17 }, { 1.05, 0 } }
 function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local t = (i.own.trick or 0) * LONG
 	P.idle(o, p, i)
 	local curl = hill(t, 0.05, SHUT, BURST - 0.1, BURST + 0.05)
 	local beatH = pulse(t) * curl
 	local wind = hill(t, BURST - 0.3, BURST - 0.08, BURST - 0.02, BURST + 0.08)
-	local fly = hill(t, BURST - 0.02, BURST + 0.34, BURST + 0.62, DOWNT)
+	local fly: number = keys(SOAR, clamp(t - BURST, -0.02, 1.05))
 	local cry = hill(t, BURST, BURST + 0.1, BURST + 0.5, BURST + 0.8)
 	local sink = hill(t, DOWNT - 0.06, DOWNT + 0.1, DOWNT + 0.14, DOWNT + 0.5)
 	local bow = hill(t, 3.62, 3.86, 4.15, 4.5) -- поклон
@@ -404,7 +407,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	o.roll += 0.1 * hatch * sin(t * 8.5)
 	o.yaw = 0.09 * hatch * sin(t * 6.1 + 1)
 	o.x += 0.12 * hatch * sin(t * 8.5 - 0.4)
-	local stroke = keys({ { BURST - 0.1, 0.9 }, { BURST + 0.1, 1 }, { BURST + 0.28, -0.7 }, { BURST + 0.52, 0.8 }, { BURST + 0.72, -0.5 }, { BURST + 0.95, 0.5 }, { DOWNT + 0.1, 0.1 }, { LONG, 0.1 } }, max(t, BURST - 0.1))
+	local stroke = keys({ { BURST - 0.1, 0.9 }, { BURST + 0.05, 1 }, { BURST + 0.2, -0.75 }, { BURST + 0.25, -0.8 }, { BURST + 0.42, 0.85 }, { BURST + 0.58, -0.55 }, { BURST + 0.76, 0.6 }, { BURST + 0.94, -0.35 }, { DOWNT + 0.15, 0.1 }, { LONG, 0.1 } }, max(t, BURST - 0.1))
 	local wide = hill(t, BURST - 0.06, BURST + 0.06, DOWNT, DOWNT + 0.45)
 	local w = mix(FOLD, SHELL, curl)
 	w = mix(w, mix(SHELL, HIGH, 0.3), 0.5 * beatH + 0.06 * hatch * (1 + sin(t * 31)))
@@ -591,8 +594,8 @@ function Phoenix.depart(q: any, dt: number, tools: any): (CFrame, string?, numbe
 	local own = b.own
 	local go = q.t - 0.55
 	if go < 0 then
-		own.side, own.free, own.ease = q.side, 1, 1
-		return q.at, if q.t > 0.3 then "land" elseif q.t < 0.12 then "lower" else nil, 0.2
+		own.side, own.free = q.side, min(1, (own.free or 0) + dt / 0.25) -- крыло доезжает на место, даже если сход оборвали
+		return q.at, if q.t > 0.36 then "land" elseif own.free < 1 then "lower" else nil, 0.18
 	end
 	if not q.flew then
 		q.flew = true
