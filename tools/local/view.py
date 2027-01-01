@@ -48,6 +48,8 @@ def main(src,view,sel,out,cols=6,w=330,zoom=1.0,mark=None):
                 P,c=KIT[sh]; R,t=cf(a); polys.append(((P*np.array(size))@R.T+t).reshape(-1,3,3)); cols_.append(c)
             elif max(size)<30: box(a,size,tuple(255*np.array(col)),sh)
         T=np.concatenate(polys); C=np.concatenate(cols_)
+        if view!='feet' and not os.environ.get('KEEPLOW'): # что под снегом, того не видно; KEEPLOW=1 показать
+            up=T[...,1].mean(1)>0; nr=int(up[:nr].sum()); T=T[up]; C=C[up]
         at=f.get('at') or S0.get('at') or f['man']['Head'][0]; S0['at']=at; R0,t0=cf(at); yaw=np.arctan2(-R0[0,2]*-1,R0[2,2]); Y=np.array([[np.cos(yaw),0,np.sin(yaw)],[0,1,0],[-np.sin(yaw),0,np.cos(yaw)]])
         H=16/zoom
         if view in('film','phone'):
