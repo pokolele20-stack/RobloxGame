@@ -309,7 +309,7 @@ for _, w in string.split(WHAT, ",") do
 	elseif w == "leap" then stick = F run(1.2 - 3 / 60, "", false) run(3 / 60, "прыжок с бега", true) jump() run(1.6, "прыжок с бега", true)
 	elseif w == "fly" then stick = F run(1, "", false) jump() run(0.5, "полёт", true) Mount.jump() run(2.4, "полёт", true)
 	elseif w == "trick" then stick = V3.zero run(1, "", false) local one = Mount.all[me] one.calm, one.tired, one.hits.twice = 1, 9, true run(one.look.trick.long + 0.6, "трюк", true)
-	elseif w == "down" then stick = V3.zero run(tonumber(process.env.WAIT) or 0.6, "перед сходом", true) me.attrs.Mount = nil local g = 0 run(0.05, "сход", true) while Mount.all[me] and g < 200 do g += 1 step("сход", true) end run(1.8, "ушёл", true)
+	elseif w == "down" then stick = V3.zero run(tonumber(process.env.WAIT) or 0.6, "перед сходом", true) me.attrs.Mount = nil local g = 0 run(0.05, "сход", true) while Mount.all[me] and g < 200 do g += 1 step("сход", true) end run(tonumber(process.env.GONE) or 1.8, "ушёл", true)
 	end
 end
 fs.writeFile(OUT, serde.encode("json", { kind = KIND, hz = hz, frames = frames }))

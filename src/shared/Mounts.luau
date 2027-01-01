@@ -1,7 +1,7 @@
 --!strict
 -- Верхом на питомце: на ком можно ездить и как записано у игрока ("Mount"). Пишет сервер (Game/Mounts), рисует клиент (Client/Mount).
 local Mounts = {}
-Mounts.KIND = { storm_wolf = "StormWolf", frost_mammoth = "FrostMammoth", frost_jerboa = "FrostJerboa", prism_ceratops = "PrismCeratops", inferno_dragon = "InfernoDragon", hoop_cobra = "HoopCobra", yeti_king = "YetiKing", grove_tortoise = "GroveTortoise", snow_markhor = "SnowMarkhor" } :: { [string]: string } -- вид и его файл в src/client/mounts
+Mounts.KIND = { storm_wolf = "StormWolf", frost_mammoth = "FrostMammoth", frost_jerboa = "FrostJerboa", prism_ceratops = "PrismCeratops", inferno_dragon = "InfernoDragon", hoop_cobra = "HoopCobra", yeti_king = "YetiKing", grove_tortoise = "GroveTortoise", leaf_pangolin = "LeafPangolin", snow_markhor = "SnowMarkhor" } :: { [string]: string } -- вид и его файл в src/client/mounts
 Mounts.DOWN = 1.4 -- дольше этого не слезает никто: сервер ждёт, прежде чем пустить на место лагеря
 Mounts.REACH = 18 -- с такого расстояния садятся на зверя, который гуляет сам
 -- Экран: чьего зверя сейчас нет ни во дворе, ни на дорожке, потому что он под седлом. mill: он из упряжки, во дворе искать не надо.
