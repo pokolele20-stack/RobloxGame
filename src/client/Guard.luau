@@ -619,7 +619,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 			roar = 1.1
 		end
 		if Guard.prey then
-			mood = "idle"
+			mood = if speed > (if mood == "run" then 5 else 9) then "run" else "idle" -- сцена везёт его к цели: идёт лапами, а не едет стоя
 		elseif roar > 0 then
 			mood = "roar"
 		else
