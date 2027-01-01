@@ -14,7 +14,7 @@ local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
 local Beast: any = {
-	height = 11.4, run = 38, soak = 0.5, loft = 0.16, fidget = true, bye = true, nose = 1.7, zoom = 21, bounce = 15, start = 0.05, room = 6, spring = 1.32, touch = 0.03, print = 0.45, bow = 0.4, stoop = 0.24, wide = 2.1,
+	height = 11.4, run = 38, soak = 0.5, loft = 0.16, fidget = true, bye = true, nose = 1.7, zoom = 21, bounce = 15, start = 0, room = 6, spring = 1.32, touch = 0.03, print = 0.45, bow = 0.4, stoop = 0.24, wide = 2.1,
 	on = "Head", hold = "Ear", seat = V3(0, 3.36, 0), grip = { V3(0.46, 3.52, -0.5), V3(0.44, 3.45, -0.48) }, hang = V3(2.2, -1.2, -0.55),
 	pad = { { -0.3, 3.29, -0.1, 0 }, { 0, 3.4, -0.1, 0 }, { 0.3, 3.29, -0.1, 0 }, { -0.3, 3.26, 0.1, 0 }, { 0, 3.38, 0.1, 0 }, { 0.3, 3.26, 0.1, 0 }, { -0.3, 3.11, 0.3, 0 }, { 0, 3.21, 0.3, 0 }, { 0.3, 3.11, 0.3, 0 } },
 	push = 1, way = -1, brush = { "Tail3", V3(0, 4.05, 1.85), 0.6 },
@@ -500,9 +500,9 @@ end
 
 -- Посадка: снег под ногами вспухает, игрок ловит равновесие; взрыв, зверь вылетает и выносит его на темени; наверху седок отрывается, приземлились, плюхнулся, схватил уши.
 local POP = 0.36
-local WAVE: { any } = { { 0, -6.6, 6.6 }, { POP, -2.91, 13.9 }, { POP + 0.087, -1.7, 13.9 } } -- темя вышло к подошвам, выпихнуло; дальше только тяжесть
-local TOP = POP + 0.087 + 13.9 / G
-local DOWN = fall(WAVE, TOP, -1.7 + 13.9 ^ 2 / (2 * G), 0.3, -0.58)
+local WAVE: { any } = { { 0, -6.6, 6.6 }, { POP, -2.91, 13.3 }, { POP + 0.087, -1.7, 13.3 } } -- темя вышло к подошвам, выпихнуло; дальше только тяжесть
+local TOP = POP + 0.087 + 13.3 / G
+local DOWN = fall(WAVE, TOP, -1.7 + 13.3 ^ 2 / (2 * G), 0.3, -0.58)
 table.insert(WAVE, { DOWN + 0.52, 0.08, 0 })
 table.insert(WAVE, { DOWN + 0.72, -0.02, 0 })
 Beast.mound = true -- бугор с прихода остаётся под ногами
@@ -555,11 +555,11 @@ function Beast.climb(one: any, t: number, tools: any): (Stance.Spec, any)
 	-- Темя догнало его: дальше он на звере. w: насколько тело уже там.
 	local low = s.hip.Y * k
 	local over = ride.hip.Y * k - low
-	local w = ease((over + 2.4) / 4.4)
+	local w = ease((over + 2.5) / 4.8)
 	if w > 0 then
 		local fly = hill(t, POP + 0.1, TOP + 0.02, TOP + 0.05, DOWN + 0.05)
 		local r = table.clone(ride)
-		local loft = 1.7 * hill(t, TOP - 0.1, TOP + 0.1, TOP + 0.12, DOWN + 0.05)
+		local loft = 1.3 * hill(t, TOP - 0.1, TOP + 0.08, TOP + 0.08, DOWN + 0.07)
 		r.hip += V3(0, loft, 0) / k
 		r.lf += V3(0.25 * fly, loft + 0.75 * fly, -0.35 * fly) / k
 		r.rf += V3(0.25 * fly, loft + 0.95 * fly, -0.1 * fly) / k
@@ -600,14 +600,14 @@ function Beast.slide(one: any, t: number): (Stance.Spec, any)
 	t *= QUICK
 	local b, k = one.body, one.doll.k
 	local ride = Saddle.sit(one)
-	local y, h = ride.hip.Y * k, Kit.seat(b).Y
+	local y, h, z = ride.hip.Y * k, Kit.seat(b).Y, ride.hip.Z * k -- сидит на темени, оно не над серединой зверя: к середине съезжает за весь толчок, а не рывком
 	local X = -(one.look.wide + 1.2)
 	local stiff = not one.doll.man.limbs.LF.b -- у R6 колена нет: садится на прямые ноги мягче, а не приседает
 	local function v(x: number, yy: number, zz: number): Vector3
 		return V3(x, yy, zz) / k
 	end
 	local S: any = {
-		hip = { { 0, ride.hip }, { 0.18, v(-0.15, y - 0.06, 0) }, { 0.36, v(-1.35, y + 0.75, 0) }, { 0.5, v(-2.45, y + 0.6, 0) }, { 0.64, v(X + 0.15, y * 0.55, 0) }, { 0.76, v(X, if stiff then 0.35 else -0.1, 0) }, { 0.88, v(X, if stiff then 0.06 else -0.95, 0) }, { 1.08, v(X, if stiff then 0 else -0.12, 0) }, { 1.25, v(X, 0, 0) } },
+		hip = { { 0, ride.hip }, { 0.18, v(ride.hip.X * k - 0.15, y - 0.06, z * 0.72) }, { 0.36, v(-1.35, y + 0.6, z * 0.3) }, { 0.5, v(-2.45, y + 0.42, z * 0.08) }, { 0.64, v(X + 0.15, y * 0.52, 0) }, { 0.76, v(X, if stiff then 0.35 else -0.1, 0) }, { 0.88, v(X, if stiff then 0.06 else -0.95, 0) }, { 1.08, v(X, if stiff then 0 else -0.12, 0) }, { 1.25, v(X, 0, 0) } },
 		lean = { { 0, ride.lean }, { 0.18, V3(-0.2, 0.5, 0) }, { 0.38, V3(-0.15, 1.4, 0) }, { 0.6, V3(0, 1.57, 0) }, { 0.76, V3(0.08, 1.57, 0) }, { 0.9, V3(0.42, 1.57, 0) }, { 1.25, V3(0, 1.57, 0) } },
 		back = { { 0, ride.back }, { 0.18, V3(0.25, 0, 0) }, { 0.45, V3(-0.12, 0, 0) }, { 0.88, V3(0.35, 0, 0) }, { 1.25, Vector3.zero } },
 		look = { { 0, ride.look }, { 0.25, V3(0.9, -0.3, 0) }, { 0.6, V3(1.57, -0.4, 0) }, { 1.05, V3(1.57, -0.1, 0) }, { 1.25, V3(1.2, 0.1, 0) } },
