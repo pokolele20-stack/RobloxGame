@@ -2463,7 +2463,11 @@ function M.view(dt: number, s: any, party: any, at: CFrame, fov: number): (CFram
 	local home = if tow then Path.frame(tow.spot.at, m.calm, Tow.RISE + 0.7 * tow.spot.high) else Path.frame(s.d - bench(party).Z, m.calm + party.hind.X, m.rise + 0.7 * s.y)
 	local eye: Vector3?, look, angle
 	if tow then
-		eye, look, angle = Tow.shot(m, home:PointToObjectSpace(m.at), Guard.lead, G, MAIN)
+		local egg = home:PointToObjectSpace(m.at)
+		if m.mode == "lost" and egg.Z > Guard.lead then
+			egg = home:PointToObjectSpace((Path.frame(Guard.d, Guard.x) * CFrame.new(0, 6, 0)).Position) -- оно уже у хранителя
+		end
+		eye, look, angle = Tow.shot(m, egg, Guard.lead, G, MAIN)
 		if m.hush and m.mode ~= "air" and m.mode ~= "catch" then
 			eye = nil -- друг прыгает на хранителя: это видно обычной камерой
 		end
@@ -2490,7 +2494,7 @@ function M.view(dt: number, s: any, party: any, at: CFrame, fov: number): (CFram
 		end
 		local want = V3(m.eye.X + (round_ - m.eye.X + pi) % (2 * pi) - pi, V2(eye.X, eye.Z).Magnitude, eye.Y)
 		-- Трогается и останавливается плавно, как оператор.
-		local w = if tow and m.mode == "lost" then 3.4 elseif m.mode == "air" then 8.5 elseif m.mode == "hold" then 4.6 else 6.5
+		local w = if tow and m.mode == "lost" then 3 elseif m.mode == "air" then 8.5 elseif m.mode == "hold" then 4.6 else 6.5
 		local n = max(1, math.ceil(dt * 120))
 		local h = dt / n
 		for _ = 1, n do
