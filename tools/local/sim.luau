@@ -7,7 +7,7 @@ local opt = {} for i = 4, #args do opt[args[i]] = true end
 local ROOT, HERE = "src/", "tools/local/"
 local M3 = require("./math3")
 local V3, CFrame, Color3, Enum = M3.Vector3, M3.CFrame, rbx.Color3, rbx.Enum
-math.randomseed(7)
+math.randomseed(tonumber(process.env.SEED) or 7)
 -- Поддельные объекты -----------------------------------------------------
 local stub: any
 local stubMT = {}
