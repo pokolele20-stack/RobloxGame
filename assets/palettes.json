@@ -5625,7 +5625,7 @@
 ],
 "id": 131045602891404
 },
-"kit_snow": {
+"kit_bloom": {"colors": ["1E7F5A", "0E4748", "46A84A", "BCE64A", "86C93A", "C4652F", "74382B", "EE9A52", "F0BE7C", "C98343", "8390AE", "515C80", "F2453F", "B4263F", "FFF4DC", "F3EFE9", "352D40", "FFB422", "DE7414", "7A5AF0", "B8A0FF", "E9D09A", "FFE27A", "7DFFB8"], "id": 89750567021038}, "kit_snow": {
 "colors": [
 "F6FAFF",
 "B3D4F6",

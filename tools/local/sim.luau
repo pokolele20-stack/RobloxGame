@@ -402,7 +402,7 @@ for _, w in string.split(WHAT, ",") do
 	elseif w == "turn" then stick = F run(0.6, "", false) run(2.2, "поворот", true, function(t) stick = V3.new(math.sin(t * 2.4), 0, -math.cos(t * 2.4)) end)
 	elseif w == "jump" then stick = V3.zero run(if Mount.all[me] and Mount.all[me].body.snake then 1.8 else 0.8, "", false) jump() run(1.6, "прыжок", true)
 	elseif w == "leap" then stick = F run((tonumber(process.env.RUN) or 1.2) - 3 / 60, "", false) run(3 / 60, "прыжок с бега", true) jump() run(1.6, "прыжок с бега", true)
-	elseif w == "fly" then stick = F run(1, "", false) jump() run(0.5, "полёт", true) Mount.jump() run(2.4, "полёт", true)
+	elseif w == "fly" then stick = F run(1, "", false) jump() run(0.5, "полёт", true) local was = FAKE.Env.player FAKE.Env.player = me Mount.jump() FAKE.Env.player = was run(2.4, "полёт", true)
 	elseif w == "trick" then stick = V3.zero run(if Mount.all[me] and Mount.all[me].body.snake then 2 else 1, "", false) local one = Mount.all[me] one.calm, one.tired, one.hits.twice = 1, 9, true run(one.look.trick.long + 0.6, "трюк", true)
 	elseif w == "morph" then -- вид с двумя телами (кобра): прыжок посреди перехода, в обе стороны
 		for _, out in { false, true } do for _, x in { 0.15, 0.5, 0.85 } do

@@ -292,10 +292,11 @@ do
 	born() sit()
 	wall(V3(400, 30, 4), CF(0, 15, -40)) -- шире, чем успеет обежать
 	local deep, back, was, s = -9, 0, 0, nil
+	local x0 = r.Position.X -- зверь мог лечь сбоку от игрока: едет оттуда
 	stick = V3(0, 0, -1)
 	run(4, function(one) s = one.body.s deep = math.max(deep, look.nose * s - (38 - (AT.Z - one.root.Position.Z))) end)
 	check("морда в стену не входит", deep < 0.7, string.format("%.2f", deep))
-	check("  и вдоль неё не едет: игрок жмёт прямо", math.abs(r.Position.X - AT.X) < 3, string.format("%.1f", r.Position.X - AT.X))
+	check("  и вдоль неё не едет: игрок жмёт прямо", math.abs(r.Position.X - x0) < 3, string.format("%.1f", r.Position.X - x0))
 	-- крутой поворот вдоль стены и обратно
 	local jump, last = 0, r.Position
 	for _, way in { V3(1, 0, 0), V3(-1, 0, 0), V3(0.7, 0, -0.7), V3(-0.7, 0, -0.7), V3(0, 0, 1), V3(0, 0, -1) } do
@@ -750,11 +751,17 @@ do
 	check("  после схода целый", pale() == 0 and Mount.veil.now == 0, string.format("%.2f", pale()))
 	for _, how in { "запрет", "смерть", "отмена" } do
 		start()
-		local most = 0
-		for _ = 1, math.max(30, (hid or 0) + 15) do look3() most = math.max(most, pale()) end -- зверь теперь подходит боком и закрывает позже
+		-- Обрывается там, где зверь просветлел в этом заходе: сторону и миг он каждый раз выбирает сам, а может и не закрыть.
+		local most, held, when = 0, nil, 0
+		for n = 1, math.ceil((look.board.long + 4) * HZ) do
+			look3()
+			most, when = math.max(most, pale()), n
+			if Mount.veil.hold > 0 and not held then held = n end
+			if most > 0.2 or held and n > held + 12 then break end
+		end
 		if how == "запрет" then me.attrs.Mount = nil elseif how == "смерть" then hum.Health = 0 me.attrs.Mount = nil else Mount.quit() end
 		for _ = 1, 4 * HZ do look3() end
-		check("  обрыв на просвечивании: " .. how, (most > 0.2 or not hid) and pale() == 0 and Mount.veil.now == 0, string.format("было %.2f, стало %.2f", most, pale()))
+		check("  обрыв на просвечивании: " .. how, (most > 0.2 or not held) and pale() == 0 and Mount.veil.now == 0, string.format("было %.2f, стало %.2f, закрыл на кадре %s (в первом заходе %s), обрыв на %d", most, pale(), tostring(held), tostring(hid), when))
 		clean("    и всё убрано")
 	end
 	Mount.source = source
