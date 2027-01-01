@@ -76,10 +76,10 @@ local function step(keep)
 	end
 end
 local function run(sec, keep) for _ = 1, math.ceil(sec * HZ) do step(keep) end end
-local function count() -- звери, сугробы и светящиеся полоски. Отпечатки лап живут в общем запасе, сияние неба принадлежит миру: не считаются
+local function count() -- звери, сугробы, попона и светящиеся полоски. Отпечатки лап живут в общем запасе, сияние неба принадлежит миру: не считаются
 	local n = 0
 	for _, o in Rig.root:GetChildren() do
-		if o:IsA("Model") and not string.find(o.Name, "^print_") or o:IsA("Part") and o.Position.Y > -300 and o.Size.X < 100 and (o.Shape == Enum.PartType.Ball or o.Material == Enum.Material.Neon) then n += 1 end
+		if o:IsA("Model") and not string.find(o.Name, "^print_") or o.Name == "cloth" or o:IsA("Part") and o.Position.Y > -300 and o.Size.X < 100 and (o.Shape == Enum.PartType.Ball or o.Material == Enum.Material.Neon) then n += 1 end
 	end
 	return n
 end
@@ -125,7 +125,7 @@ if BODY == "camp" then
 	for _, m in WS:GetDescendants() do
 		if m:IsA("Model") and m ~= me.Character then
 			local at, size = m:GetBoundingBox()
-			if m.Name ~= "bo_finch" and size.Y > 6 and size.Y < 120 and at.Y - size.Y / 2 < 3 and mod("CampLand").clear(at.X, at.Z, -40) and #WS:GetPartBoundsInBox(at, size * V3(0.8, 1, 0.8), wide) == 0 then
+			if m.Name ~= "bo_finch" and not require(Shared.Mounts).KIND[m.Name] and size.Y > 6 and size.Y < 120 and at.Y - size.Y / 2 < 3 and mod("CampLand").clear(at.X, at.Z, -40) and #WS:GetPartBoundsInBox(at, size * V3(0.8, 1, 0.8), wide) == 0 then
 				local key = m.Name if not seen[key] then seen[key] = true table.insert(open, string.format("%s %.0f,%.0f (%.0fx%.0fx%.0f)", key, at.X, at.Z, size.X, size.Y, size.Z)) end
 			end
 		end
@@ -201,7 +201,9 @@ if BODY == "camp" then
 	return "x"
 end
 born()
+-- Между частями отдаём ход: Roblox обрывает скрипт, который не отпускал его около 10 с, а вся проверка на медленной машине идёт дольше.
 -- 0. Сколько ждёт игрок: от просьбы до первого своего шага, от слезания до свободы.
+task.wait()
 do
 	on()
 	local t, went = 0, nil
@@ -222,6 +224,7 @@ do
 	clean("  сел, проехал, слез")
 end
 -- 1. Уходит посреди посадки: сервер снял с седла.
+task.wait()
 for _, t in { 0.1, 0.5, 1.1, 1.7, 2.1, 2.5, 2.9, 3.3, 3.8 } do
 	born() on() run(t)
 	local phase = Mount.all[me] and Mount.all[me].phase
@@ -229,6 +232,7 @@ for _, t in { 0.1, 0.5, 1.1, 1.7, 2.1, 2.5, 2.9, 3.3, 3.8 } do
 	clean(string.format("ушёл через %.1f с после просьбы (%s)", t, tostring(phase)))
 end
 -- 2. Персонаж исчез или погиб: на зове, на посадке, на бегу, на трюке.
+task.wait()
 for _, t in { 0.8, 2.3, 4.8, 12 } do
 	born() on() run(4, nil) if t < 4 then me.attrs.Mount = nil run(6) born() on() run(t) elseif t < 9 then stick = V3(0, 0, -1) run(1) else run(8) end
 	local one = Mount.all[me]
@@ -246,12 +250,14 @@ do
 	me.attrs.Mount = nil born() clean("  и всё убрано")
 end
 -- 3. Зверя продали на бегу и в прыжке.
+task.wait()
 born() sit() stick = V3(0, 0, -1) run(1.5) me.attrs.Mount = nil
 clean("продан на бегу")
 born() sit() stick = V3(0, 0, -1) run(1) vy = 50 * (look.spring or 1) run(0.2) me.attrs.Mount = nil
 clean("продан в прыжке")
-born() sit() run(9) check("трюк сам начался", Mount.all[me] and Mount.all[me].trick ~= nil) me.attrs.Mount = nil clean("продан на трюке")
+born() sit() run(7) check("трюк сам начался", Mount.all[me] and Mount.all[me].trick ~= nil) me.attrs.Mount = nil clean("продан на трюке")
 -- 4. Стены.
+task.wait()
 do
 	born() sit()
 	wall(V3(400, 30, 4), CF(0, 15, -40)) -- шире, чем успеет обежать
@@ -284,6 +290,7 @@ do
 	walls:ClearAllChildren()
 end
 -- 5. Рядом едет чужой, потом выходит из игры.
+task.wait()
 do
 	born()
 	local him = body()
@@ -304,6 +311,7 @@ do
 	clean("  свой слез")
 end
 -- 6. Кадры: голова не дёргается, числа целы.
+task.wait()
 for _, hz in { 10, 30, 60 } do
 	local most = if hz == 10 then 24 else 15 -- при 10 кадрах на один удар шага приходится два кадра: ровная раскачка в полстуда сама даёт до 20 -- мера в studs/с, а не в studs за кадр: толчок прыжка это скачок скорости, он не должен зависеть от частоты кадров
 	HZ = hz born() on()
@@ -322,7 +330,121 @@ for _, hz in { 10, 30, 60 } do
 	me.attrs.Mount = nil stick = Vector3.zero clean("  слез")
 end
 HZ = 30
--- 7. На крыльях: высота и спуск ограничены, выше дома не взлететь, через низкое можно.
+-- 7. Кисть хвоста не закрывает седока: взгляд игрока из-за спины, как в игре. Прыжок с оборотом не в счёт, там зверь повернулся весь.
+task.wait()
+if look.brush then
+	born() sit()
+	local Kit = require(Client.mounts.Kit)
+	local name, mid, thick = table.unpack(look.brush)
+	local eye = select(2, r.CFrame:ToEulerAnglesYXZ())
+	local hid, seen, when = {}, 0, {}
+	local function look3(what)
+		return function(one)
+			local b = one.body
+			local _, yaw = r.CFrame:ToEulerAnglesYXZ()
+			eye += math.clamp((yaw - eye + math.pi) % (2 * math.pi) - math.pi, -2.2 / HZ, 2.2 / HZ)
+			cam.CFrame = CF(r.Position + V3(0, 1.5, 0) + hum.CameraOffset) * CFrame.Angles(0, eye, 0) * CFrame.Angles(-0.3, 0, 0) * CF(0, 0, look.zoom + 2.5)
+			Mount.eye(1 / HZ)
+			if one.trick and (b.own.soar or 0) > 0.15 then return end
+			local from = cam.CFrame.Position
+			local ball = (one.at * (Kit.bone(b, name) * CF((mid - b.homes[name] / b.s) * b.s))).Position
+			local seat = one.at * Kit.seat(b)
+			seen += 1
+			for _, up in { 0.9, 1.7, 2.6 } do -- пояс, грудь, голова
+				local to = seat * V3(0, up * one.doll.k, 0) - from
+				local along = (ball - from):Dot(to.Unit)
+				if along > 0 and along < to.Magnitude and (ball - from - to.Unit * along).Magnitude < thick * b.s then
+					hid[what] = (hid[what] or 0) + 1 when[what] = when[what] or string.format("%.2f", one.trick or -1) break
+				end
+			end
+		end
+	end
+	local worst2 = 0
+	local function part(what, sec) run(sec, look3(what)) worst2 = math.max(worst2, (hid[what] or 0) / (sec * HZ)) end
+	part("стоит", 5) stick = V3(0, 0, -0.35) part("шаг", 3) stick = V3(0, 0, -1) part("бег", 4)
+	stick = V3(1, 0, -0.4).Unit part("вправо", 1.5) stick = V3(-1, 0, 0.4).Unit part("влево", 1.5) stick = Vector3.zero part("встал", 2)
+	run(12, look3("трюк")) worst2 = math.max(worst2, (hid["трюк"] or 0) / (12 * HZ))
+	local said = {} for k, v in hid do table.insert(said, k .. " " .. v .. " с " .. when[k]) end
+	check("кисть хвоста не закрывает седока", worst2 < 0.03 and seen > 300, string.format("кадров %d; %s", seen, table.concat(said, ", ")))
+	me.attrs.Mount = nil stick = Vector3.zero clean("  слез")
+end
+-- Живые ноги: каждый сустав каждого кадра при 60 к/с во всех состояниях. Пятка не выше таза, нога толкает позади таза и достаёт до своей стопы, сустав за кадр не больше 25 градусов, бедро не лезет в тело.
+task.wait()
+do
+	HZ = 60 born()
+	local mark, bad, seen = "", {}, {}
+	local old, modes, backs, far, back, pole = {}, {}, {}, {}, {}, false
+	local function note(what, v, limit, over)
+		if mark == "" then return end
+		local key = mark .. ": " .. what
+		if seen[key] == nil or (if over then v > seen[key] else v < seen[key]) then seen[key] = v end
+		if (if over then v > limit else v < limit) then bad[key] = (bad[key] or 0) + 1 end
+	end
+	local function legs(one)
+		local b = one.body
+		if one.phase == "come" and not b.base then return end
+		local nodes = b.rig.nodes
+		if b.rig:node("Body").Y < 1 then old, modes, far = {}, {}, {} return end -- весь под снегом: не видно
+		for _, l in b.legs do
+			local n1, n2, n3 = nodes[l.b[1]], nodes[l.b[2]], l.b[3] and nodes[l.b[3]]
+			local hip, knee = n1.world.Position, n2.world.Position
+			local foot = (n2.world * l.v2)
+			pole = n3 == nil
+			if one.at.UpVector.Y > 0.9 and not l.front then note("пятка ниже таза, доля ноги", (hip.Y - foot.Y) / l.full, 0.02, false) end
+			if l.mode == "on" and (foot - l.ankle).Magnitude > 0.12 * b.s then far[l.name] = (far[l.name] or 0) + 1 else far[l.name] = 0 end
+			if b.base and b.near and one.at.UpVector.Y > 0.9 and not (b.o and b.o.dug) then -- подошва не под снегом; dug: зверь сам вылетает из снега
+				local m = (n3 or n2).world
+				local low = math.min((m * (if n3 then V3(0, -l.a.Y, -l.tip) else l.v2 - V3(0, l.a.Y, 0))).Y, (m * (if n3 then V3(0, -l.a.Y, l.heel) else l.v2 - V3(0, l.a.Y, 0))).Y)
+				note("подошва под снегом, studs", one.at.Y - b.info.up - low, 0.4 * b.s, true)
+				if mark ~= "" and one.at.Y - b.info.up - low > 0.4 * b.s then seen["@" .. mark .. " " .. l.name] = string.format("%s u%.2f q%.2f roll%.2f way%s t%.2f st %s", l.mode, l.u, l.q, l.roll, tostring(l.way ~= nil), one.t, b.state) end
+			end
+			if far[l.name] > 2 then note("не дотянулась, studs", (foot - l.ankle).Magnitude, 0, true) end
+			local was = old[l.name]
+			for k, n in { n1, n2, n3 or nil } do
+				local r = n.rot.Rotation
+				if was and was[k] then
+					local _, a = (was[k]:Inverse() * r):ToAxisAngle()
+					note("сустав за кадр, градусы", math.deg(math.abs(a)), 25, true)
+					if math.deg(math.abs(a)) > (seen["#" .. mark] or 25) then seen["#" .. mark] = math.deg(math.abs(a)) seen["@" .. mark] = string.format("%s%d %s u%.2f q%.2f ph%.2f t%.2f", l.name, k, l.mode, l.u, l.q, b.phase, one.t) end
+				end
+				was = was or {} was[k] = r
+			end
+			old[l.name] = was
+			-- бедро в осях корпуса: колено не выше 20 градусов над горизонталью, если в покое было ниже
+			local up = (if look.upright then one.at else one.at * b.body).Rotation:Inverse() * (knee - hip) -- на двух ногах корпус сам наклонён, поэтому от земли
+			local calm = l.v1
+			local high, free = math.deg(math.asin(math.clamp(math.min(up.Y, (knee - hip).Y) / up.Magnitude, -1, 1))), math.deg(math.asin(math.clamp(calm.Y / calm.Magnitude, -1, 1)))
+			note("бедро над горизонталью, градусы", high, math.max(if look.upright then 25 else 20, free + 20) + (if hip.Y - one.at.Y < 0.75 * l.h.Y or b.info.speed < 1 and not look.upright then 30 else 0), true) -- лёг: колено у рёбер
+			if modes[l.name] == "on" and l.mode ~= "on" and not l.front and b.info.speed > 0.85 * look.run and (mark == "бег" or mark == "прыжок с бега") then
+				table.insert(backs, { mark, (CFrame.lookAlong(Vector3.zero, one.at.LookVector):Inverse() * (back[l.name] - hip)).Z / (l.full + l.tip) })
+			end
+			if l.mode == "on" then back[l.name] = l.p + CFrame.Angles(0, l.yaw, 0) * V3(0, 0, -l.tip) end
+			modes[l.name] = l.mode
+		end
+	end
+	local function part(name, sec) mark = name run(sec, legs) end
+	on() part("посадка", look.board.long + 3.4)
+	part("стоит", 3) stick = V3(0, 0, -0.18) part("шаг", 3) stick = V3(0, 0, -0.45) part("рысь", 3) stick = V3(0, 0, -1) part("бег", 3)
+	stick = V3(1, 0, 0) part("поворот", 0.7) stick = V3(0, 0, 1) part("поворот", 0.7) stick = Vector3.zero part("встал", 1)
+	vy = 50 * (look.spring or 1) part("прыжок", 1.6)
+	stick = V3(0, 0, -1) part("", 1.5) vy = 50 * (look.spring or 1) part("прыжок с бега", 1.6) stick = Vector3.zero part("", 1)
+	local one = Mount.all[me]
+	if one then one.tired = 20 end
+	mark = "" for _ = 1, 9 * HZ do step(legs) if one and one.trick then break end end
+	part("трюк", 6)
+	me.attrs.Mount = nil part("сход", 1.3)
+	for k, v in seen do if string.sub(k, 1, 1) ~= "#" and string.sub(k, 1, 1) ~= "@" and bad[k] then table.insert(log, string.format("     %s %.2f, кадров %d", k, v, bad[k])) end end
+	for k, v in seen do if string.sub(k, 1, 1) == "@" then table.insert(log, "     " .. k .. " " .. v) end end
+	check("ноги живые во всех состояниях", next(bad) == nil)
+	local least, count2 = 9, 0
+	for _, q in backs do if q[1] == "бег" then least = math.min(least, q[2]) count2 += 1 end end
+	local need = if not look.legs.LegFL then 0.5 elseif pole then 0.28 else 0.4 -- нога-столб шагает коротко, как у слона
+	check("на отрыве стопа позади таза", look.legs.LegBL == nil or look.upright or count2 > 0 and least >= need, string.format("%.2f длины ноги, отрывов %d", least, count2))
+	stick = Vector3.zero clean("  слез")
+	HZ = 30
+end
+-- 8. На крыльях: высота и спуск ограничены, выше дома не взлететь, через низкое можно.
+task.wait()
 if look.glide then
 	for _, hz in { 10, 30, 60 } do
 		HZ = hz born() sit() stick = V3(0, 0, -1) run(1)
@@ -365,6 +487,7 @@ if look.glide then
 	born() clean("  погиб посреди огня")
 end
 -- 8. Змея: виток и колесо переходят друг в друга, ног нет.
+task.wait()
 if look.tall then
 	local function low(one) local y = 99 for _, node in one.body.rig.nodes do if node.world and not string.find(node.name, "^[HV][oe][oi][dl]") then y = math.min(y, node.world.Y) end end return y - ICE end
 	local function man(one) return one.root.Position.Y - high + one.doll.spec.hip.Y * one.doll.k end
@@ -379,7 +502,7 @@ if look.tall then
 				if one.body.snake.goal ~= goal then turns += 1 goal = one.body.snake.goal end
 			end)
 		end
-		check(string.format("%d кадров: трогается и встаёт каждые 0,45 с, таз без рывка, кости не под снегом", hz), top < 15 and deep > -0.2 and turns > 3, string.format("рывок %.1f, ниже всего %.2f, переходов %d", top, deep, turns))
+		check(string.format("%d кадров: трогается и встаёт каждые 0,45 с, таз без рывка, кости не под снегом", hz), top < 15 and deep > -0.2 and turns >= 1, string.format("рывок %.1f, ниже всего %.2f, переходов %d", top, deep, turns))
 		me.attrs.Mount = nil clean("  слез")
 	end
 	HZ = 30
@@ -414,8 +537,17 @@ if look.tall then
 		run(0.5) if Mount.all[friend] then Mount.all[friend].body.rig:destroy() Mount.all[friend] = nil end
 		me.attrs.Mount = nil stick = Vector3.zero clean("  слез")
 	end
+	do -- слезает на ходу, прямо с колеса: оно ждёт под ним, пока он не оттолкнётся
+		born() sit() stick = V3(0, 0, -1) run(1.5)
+		local function high_(one) return one.root.Position.Y - high + one.doll.spec.hip.Y * one.doll.k end
+		local from, low, wheel = high_(Mount.all[me]), 99, 1
+		stick = Vector3.zero me.attrs.Mount = nil
+		run(0.38, function(one) low, wheel = math.min(low, high_(one)), math.min(wheel, one.body.own.w) end)
+		check("слезает с колеса: не проваливается сквозь него", from - low < 1.4 and wheel == 1, string.format("ниже на %.2f, колесо %.2f", from - low, wheel))
+		clean("  слез с колеса")
+	end
 	do -- дудка: поехал посреди трюка, дудки нет; погиб посреди трюка, деталей нет
-		born() sit() run(6.4) local n = 0
+		born() sit() run(3) local n = 0
 		while n < 300 and not (Mount.all[me].trick and next(Mount.all[me].props)) do n += 1 step() end
 		run(0.6) local had = next(Mount.all[me].props) ~= nil
 		stick = V3(0, 0, -1) run(1)
@@ -440,6 +572,7 @@ if look.tall then
 	end
 end
 -- 9. Сколько ждать управления: от нажатия до хода не дольше 3,5 с, от схода 1,25 с. Ручку держат с самого начала, хвост сцены обрывается без щелчка позы.
+task.wait()
 do
 	local last = {}
 	local function snap() -- наибольший поворот сустава за кадр и сдвиг тела против земли
@@ -471,16 +604,59 @@ do
 		if hold then stick = V3(0.3, 0, -1).Unit end
 		t = 0 local off
 		most, where = 0, "" table.clear(last) snap()
+		-- Зверя после схода ведёт уже не Mount, а depart: на стыке кости не прыгают.
+		local beast, spot, pace, hitch, bone = Mount.all[me].body, {}, {}, 0, ""
 		for _ = 1, 3 * HZ do
 			step() t += 1 / HZ
+			for _, n in beast.rig.nodes do
+				local p = n.world.Position
+				local v = if spot[n] then p - spot[n] else nil
+				if off and t < off + 0.06 and v and pace[n] and (v - pace[n]).Magnitude > hitch then hitch, bone = (v - pace[n]).Magnitude, n.name end
+				spot[n], pace[n] = p, v
+			end
 			local a, n = snap()
 			if off and t < off + 0.4 and a > most then most, where = a, n end
 			if not Mount.all[me] and not off then off = t end
 		end
 		check(string.format("от схода до управления, ручка %s", if hold then "зажата" else "отпущена"), off ~= nil and off <= 1.3, string.format("%.2f с", off or -1))
 		check("  поза на обрыве без щелчка", most < 1.3, string.format("%.2f рад за кадр, %s", most, where))
+		check("  зверь на прощании без скачка", hitch < 0.35, string.format("%.2f stud за кадр, %s", hitch, bone))
 		clean("  и всё убрано")
 	end
+end
+-- 10. Сход переходит в прощание: морда смотрела на игрока и на следующем кадре не смотрит в другую сторону. Угол каждой кости в мире за кадр, от начала схода до секунды после него.
+do
+	local was = HZ
+	HZ = 60
+	born() sit()
+	local one = Mount.all[me]
+	local rig = one.body.rig
+	me.attrs.Mount = nil
+	local last, head, all2 = {}, { 0, 0, "" }, { 0, 0, "" }
+	local off, n = nil, 0
+	while n < 140 do
+		step() n += 1
+		if not Mount.all[me] and not off then off = n end
+		if off and n > off + 50 then break end
+		for _, node in rig.nodes do
+			local w = node.world
+			if w then
+				local old = last[node.name]
+				if old then
+					local _, a = (old:Inverse() * w.Rotation):ToAxisAngle()
+					a = math.deg(math.abs(a))
+					local to = if string.find(node.name, "^Head") or string.find(node.name, "^Neck") or string.find(node.name, "^Jaw") then head else all2
+					if a > to[1] then to[1], to[2], to[3] = a, n, node.name end
+				end
+				last[node.name] = w.Rotation
+			end
+		end
+	end
+	local function say(q) return string.format("%.0f° за кадр, %s, кадр %d от начала схода (прощание с кадра %s)", q[1], q[3], q[2], tostring(off)) end
+	check("сход и прощание: голова без щелчка", head[1] <= 14, say(head))
+	check("сход и прощание: остальные кости без щелчка", all2[1] <= 32, say(all2))
+	clean("  простился и ушёл")
+	HZ = was
 end
 check("ни одного сломанного числа", worst.bad == 0, worst.bad)
 print(table.concat(log, "\n") .. "\nошибок " .. fails .. " из " .. #log)

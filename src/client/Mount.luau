@@ -44,13 +44,13 @@ local CHUNK: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex
 
 export type One = {
 	player: Player, char: Model, root: BasePart, hum: Humanoid, doll: Stance.Doll, joints: { any }, text: string?, mark: Marks.Mark?, look: any, body: Kit.Body, phase: string, t: number, w: number,
-	at: CFrame, from: CFrame, start: CFrame, goal: CFrame, shown: CFrame, side: number, up: number, vy: number, wasY: number, high: number, air: number, leap: number, landed: number, v0: number,
+	at: CFrame, from: CFrame, start: CFrame, goal: CFrame, shown: CFrame, side: number, up: number, vy: number, wasY: number, air: number, leap: number, landed: number, v0: number,
 	lean: Vector3, leanV: Vector3, gaze: number, calm: number, trick: number?, tired: number, gesture: { name: string, t: number, side: number }?, next: number, seed: number, foot0: { Vector3 }, skip: number, hits: { [string]: boolean }, gap: number, late: number, owed: number, seen: boolean, own: boolean, low: number, deep: number, crouch: number, tuck: number, drag: Vector3, dragV: Vector3, rush: number, tip: number, rear: number, force: number, odd: number, phase0: number, spot: CFrame, legs: { boolean }, step: number, mound: BasePart?, kept: { CFrame }, want: number, hands: { number }, rest: any, props: { [string]: BasePart }, -- hands: насколько рука держится, для замера
 	lift: number?, flaps: number?, sink: number?, free: number?, -- откуда прыгнул, взмахи в воздухе, скорость спуска; сколько свободно там, куда слезает
 }
 local all: { [Player]: One } = {}
 Mount.all = all
-type Stray = { player: Player, text: string, body: Kit.Body, at: CFrame, t: number, v: number, turn: number } -- turn: на сколько ещё повернуть, чтобы уйти на свободное место
+type Stray = { player: Player, text: string, body: Kit.Body, at: CFrame, t: number, v: number, turn: number, side: number, fresh: boolean } -- turn: на сколько ещё повернуть, чтобы уйти на свободное место
 local strays: { Stray } = {} -- звери, с которых слезли: уходят сами
 local dead: { [Player]: string } = {} -- эту запись уже закончили, сервер её ещё не стёр
 
@@ -163,14 +163,31 @@ end
 ---------------------------------------------------------------------------
 -- Начало и конец
 ---------------------------------------------------------------------------
-local held: { hum: Humanoid, zoom: number, jump: number, high: number }? = nil
+-- Взгляд на сошедшего: морда плавно поворачивается к нему ещё на сходе и держится в начале прощания. Kit кладёт его поверх любой позы.
+local function watch(b: Kit.Body, base: CFrame, at: Vector3, on: boolean, dt: number)
+	local own, to = b.own, base:PointToObjectSpace(at)
+	local yaw = math.atan2(-to.X, -to.Z)
+	on = on and abs(yaw) < 2.4
+	own.watched = (own.watched or 0) + ((if on then 1 else 0) - (own.watched or 0)) * (1 - math.exp(-dt * 7))
+	if on then
+		yaw = clamp(yaw, -0.75, 0.75)
+		own.watch = (own.watch or yaw) + (yaw - (own.watch or yaw)) * (1 - math.exp(-dt * 9))
+	end
+end
+local held: { hum: Humanoid, jump: number, high: number }? = nil
+-- Взгляд игрока: выше и дальше, пока он верхом. Разгоняется и встаёт плавно, за всю посадку; на сходе спускается к игроку, а отъезд держит, пока зверь не уйдёт.
+type Lens = { hum: Humanoid, root: BasePart, look: any, s: number, min: number, max: number, from: number, high: number, hv: number, far: number, fv: number, dist: number, soar: number, slip: Vector3, sv: Vector3 }
+local lens: Lens? = nil
+Mount.lens = function(): Lens?
+	return lens
+end
 local function mine(): One?
 	return all[Env.player]
 end
 Mount.mine = mine
 local function hold(one: One, still: boolean) -- still: стоит, пока садится или слезает
 	if not held then
-		held = { hum = one.hum, zoom = Env.player.CameraMinZoomDistance, jump = one.hum.JumpPower, high = one.hum.JumpHeight }
+		held = { hum = one.hum, jump = one.hum.JumpPower, high = one.hum.JumpHeight }
 	end
 	local h = held :: any
 	one.hum.AutoRotate = false
@@ -181,11 +198,8 @@ local function release()
 	local h = held
 	held = nil
 	if h then
-		if not Env.test then
-			Env.player.CameraMinZoomDistance = h.zoom
-		end
 		if h.hum.Parent then
-			h.hum.JumpPower, h.hum.JumpHeight, h.hum.CameraOffset = h.jump, h.high, Vector3.zero
+			h.hum.JumpPower, h.hum.JumpHeight = h.jump, h.high
 			if h.hum.WalkSpeed > 0 then
 				h.hum.WalkSpeed, h.hum.AutoRotate = WALK, true
 			end
@@ -193,6 +207,18 @@ local function release()
 	end
 end
 
+local function blur() -- камера снова как была до езды
+	local l = lens
+	lens = nil
+	if l then
+		if not Env.test then
+			Env.player.CameraMinZoomDistance, Env.player.CameraMaxZoomDistance = l.min, l.max
+		end
+		if l.hum.Parent then
+			l.hum.CameraOffset = Vector3.zero
+		end
+	end
+end
 -- Сколько от середины корня до низа таза: у тел с длинными ногами таз не больше обычного, по ногам его не измерить.
 local function pelvis(d: Double.Double): (number, number) -- и половина таза вперёд-назад
 	local j: any = d.joints.Root or d.joints.RootJoint
@@ -219,7 +245,7 @@ local function meet(player: Player, char: Model, text: string, m: Marks.Mark): O
 	local late = Mount.now() - m.at > 3.5 -- вошёл позже: он уже едет
 	local one: One = {
 		player = player, char = char, root = d.root, hum = hum, doll = Stance.doll(d), joints = joints, text = text, mark = m, look = body.look, body = body, phase = if late then "ride" else "come", t = 0, w = if late then 1 else 0,
-		at = CFrame.identity, from = CFrame.identity, start = CFrame.identity, goal = CFrame.identity, shown = CFrame.identity, side = -1, up = 0, vy = 0, wasY = d.root.Position.Y, high = 0, air = 0, leap = 0, landed = 9, v0 = 0,
+		at = CFrame.identity, from = CFrame.identity, start = CFrame.identity, goal = CFrame.identity, shown = CFrame.identity, side = -1, up = 0, vy = 0, wasY = d.root.Position.Y, air = 0, leap = 0, landed = 9, v0 = 0,
 		lean = Vector3.zero, leanV = Vector3.zero, gaze = 0, calm = 0, trick = nil, tired = 4, gesture = nil, next = 2, seed = math.random() * 40, foot0 = {}, skip = 0, hits = {}, gap = 1, late = 0, owed = 0, seen = true, own = player == Env.player, low = low, deep = deep, crouch = 0, tuck = 0, drag = Vector3.zero, dragV = Vector3.zero, rush = 0, tip = 0, rear = 0, force = 1, odd = 1, phase0 = 0, spot = CFrame.identity, legs = legs, step = 0, mound = nil, kept = {}, want = 0, hands = { 1, 1 }, rest = { mode = "", add = {}, left = {}, hand = {} }, props = {},
 	}
 	local floor = floorOf(one)
@@ -281,6 +307,9 @@ local function part(one: One, keep: boolean?)
 	end
 	if one.player == Env.player then
 		release()
+		if lens and not keep then -- началось другое дело: камера уже его
+			blur()
+		end
 	end
 end
 local after: string? = nil -- пересаживается: на кого сядет, когда слезет
@@ -419,6 +448,25 @@ local function heap(one: One, at: Vector3, t: number)
 end
 
 local OFF = 1.2 -- за сколько секунд от схода управление у игрока
+-- Отходит от зверя: сильнее оттолкнулся и приземлился дальше, потом два шага. Сдвиг таза и ступней прочь от зверя, studs. aside: на сколько всего; у стены меньше.
+local function aside(one: One): number
+	local look = one.look
+	local all = look.leave.aside or 0
+	return if one.free then clamp(one.free - look.wide - 1.9, 0, all) else all
+end
+local function retreat(one: One, s: Stance.Spec, t: number)
+	local all, leave = aside(one), one.look.leave
+	if all <= 0 then
+		return
+	end
+	local k = one.doll.k
+	local jump = all * 0.4 * ease((t - leave.feet + 0.34) / 0.34)
+	local u = clamp((t - leave.feet - 0.05) / (min(leave.long, OFF) - 0.03 - leave.feet - 0.05), 0, 1)
+	local go, r, l = all * 0.6, ease(u / 0.55), ease((u - 0.45) / 0.55)
+	s.hip -= V3(jump + go * ease(u), 0.16 * hill(u, 0, 0.35, 0.65, 1), 0) / k
+	s.rf += V3(-jump - go * r, 0.35 * sin(pi * r), 0) / k
+	s.lf += V3(jump + go * l, 0.35 * sin(pi * l), 0) / k
+end
 local function pushed(one: One): boolean -- игрок толкает ручку
 	return one.player == Env.player and Mount.input().Magnitude > 0.1
 end
@@ -443,19 +491,24 @@ local function rider(one: One, dt: number)
 		one.goal = berth(one, one.spot)
 		local dig = one.hits.dig
 		local u = if dig then clamp((one.t - DIG) / (one.gap - DIG), 0, 1) else min(1, one.t / one.gap)
-		local e = if dig then 1 - (1 - u) ^ 1.8 else ease(u)
 		local p, q = one.start.Position, one.goal.Position
-		local far = (q - p).Magnitude
-		local a, c = p + one.start.LookVector * far * 0.35, q - one.goal.LookVector * far * 0.45
-		local v = 1 - e
-		local at = p * v ^ 3 + a * (3 * v * v * e) + c * (3 * v * e * e) + q * e ^ 3
-		local way = (a - p) * (v * v) + (c - a) * (2 * v * e) + (q - c) * (e * e)
-		local _, y0 = one.start:ToEulerAnglesYXZ()
-		local _, y1 = one.goal:ToEulerAnglesYXZ()
-		local face = if way.Magnitude > 0.5 then math.atan2(-way.X, -way.Z) else y1
-		face = y0 + near(face - y0) * ease(u / 0.25)
-		face += near(y1 - face) * ease((u - 0.6) / 0.4)
-		local base = CF(at) * A(0, face, 0)
+		local base: CFrame
+		if dig then
+			local e, v = 1 - (1 - u) ^ 1.8, (1 - u) ^ 1.8
+			local far = (q - p).Magnitude
+			local a, c = p + one.start.LookVector * far * 0.35, q - one.goal.LookVector * far * 0.45
+			local at = p * v ^ 3 + a * (3 * v * v * e) + c * (3 * v * e * e) + q * e ^ 3
+			local way = (a - p) * (v * v) + (c - a) * (2 * v * e) + (q - c) * (e * e)
+			local _, y0 = one.start:ToEulerAnglesYXZ()
+			local _, y1 = one.goal:ToEulerAnglesYXZ()
+			local face = if way.Magnitude > 0.5 then math.atan2(-way.X, -way.Z) else y1
+			face = y0 + near(face - y0) * ease(u / 0.25)
+			face += near(y1 - face) * ease((u - 0.6) / 0.4)
+			base = CF(at) * A(0, face, 0)
+		else -- стоял рядом
+			base = Kit.way(one, u)
+		end
+		local at = base.Position
 		local want: string? = nil
 		if dig and not one.look.arrive then
 			local j = (one.t - DIG) / LEAP
@@ -483,13 +536,12 @@ local function rider(one: One, dt: number)
 		end
 		one.at = base
 		b.own.glance = 0.5 * one.side
-		Kit.move(b, dt, base, want, swift)
+		Kit.move(b, dt, base, want, swift, 0, if dig then nil else 0)
 		if left <= 0 then
-			heap(one, p, 9)
-			one.phase, one.t = "up", 0
-			one.at = one.goal
-			Saddle.shift(doll, one.goal:ToObjectSpace(floor))
-			return
+			if not one.look.mound then -- иначе бугор уже под игроком, дальше его ведёт посадка
+				heap(one, p, 9)
+			end
+			left = 0
 		end
 		if not one.hits.whistle and one.t > 0.27 then
 			one.hits.whistle = true
@@ -523,7 +575,7 @@ local function rider(one: One, dt: number)
 		end
 		one.at = base
 		local want, long = board.pose(one, t)
-		Kit.move(b, dt, base, want, long)
+		Kit.move(b, dt, base, want, long, 0, 0)
 		if t > board.sat and not one.hits.sat then
 			one.hits.sat = true
 			Kit.hit(b, board.weight * b.s)
@@ -585,7 +637,7 @@ local function rider(one: One, dt: number)
 			b.own.rear = 0
 		end
 		local want = if one.air > 0 or one.rear > 0 then "air" elseif one.landed < 0.24 and i.speed < 6 then "land" elseif one.trick then "trick" else nil
-		Kit.move(b, dt, base, want, if want == "air" then look.loft or 0.08 elseif want == "trick" then 0.4 elseif one.landed < 0.3 then (look.settle or 0.13) else 0.24, one.vy, one.up)
+		Kit.move(b, dt, base, want, if want == "air" then look.loft or 0.08 elseif want == "trick" then 0.4 elseif one.landed < 0.3 then (look.settle or 0.13) else 0.24, one.vy, if one.rear > 0 then 0 else one.up)
 		Saddle.feel(one, dt)
 		local hands: any = {}
 		spec = if look.sit then (look.sit :: any)(one, hands, dt) else Saddle.sit(one)
@@ -654,7 +706,7 @@ local function rider(one: One, dt: number)
 			local at = Kit.grip(b, side)
 			local n = V3(0.45 * side, 0.85, 0.1)
 			if h and h.p then
-				return { at = at:Lerp(h.p, h.on or 1), n = n, w = 1 }
+				return { at = at:Lerp(h.p, h.on or 1), n = if h.n then n:Lerp(h.n, h.on or 1) else n, w = 1 }
 			end
 			return { at = at, n = n, w = if h and h.free then 1 - h.free else 1 }
 		end
@@ -677,9 +729,13 @@ local function rider(one: One, dt: number)
 		one.at = one.goal
 		local leave = one.look.leave
 		local want, long = leave.pose(one, t)
-		Kit.move(b, dt, one.goal, want, long)
+		if not one.look.depart or one.look.watch then
+			watch(b, one.goal, one.root.Position, t > leave.off, dt)
+		end
+		Kit.move(b, dt, one.goal, want, long, 0, 0)
 		Saddle.feel(one, dt)
 		spec, o = one.look.slide(one, t)
+		retreat(one, spec, t)
 		if one.side > 0 then
 			spec, o.lh, o.rh = Stance.flip(spec), mirror(o.rh), mirror(o.lh)
 		end
@@ -717,6 +773,11 @@ local function rider(one: One, dt: number)
 		for i, m in one.joints do
 			m.Transform = before[i]:Lerp(m.Transform, if one.legs[i] then w * step else w)
 		end
+	end
+	if one.phase == "come" and one.t >= one.gap then -- поза зова этого кадра уже стоит: посадка начнётся с неё
+		one.phase, one.t = "up", 0
+		one.at = one.goal
+		Saddle.shift(doll, one.goal:ToObjectSpace(floor))
 	end
 	one.shown = one.at
 end
@@ -780,8 +841,14 @@ local function way(one: One): number
 	end
 	return turn
 end
+local STAY = 0.5 -- столько прощается на месте
+local function toward(s: Stray): Vector3 -- где сейчас сошедший
+	local char = s.player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	return if root then (root :: BasePart).Position else s.at * V3(0, 0, -9)
+end
 local function finish(one: One) -- игрок на земле: дальше зверь сам
-	local s: Stray = { player = one.player, text = one.text or "", body = one.body, at = one.goal, t = 0, v = 0, turn = way(one) }
+	local s: Stray = { player = one.player, text = one.text or "", body = one.body, at = one.goal, t = 0, v = 0, turn = way(one), side = one.side, fresh = true }
 	table.insert(strays, s)
 	part(one, true)
 	if one.doll.spec and one.root.Parent then
@@ -821,6 +888,67 @@ local function rarity(one: One): number
 	return if seen.Z > 14 then 12 elseif far < 120 then 1 elseif far < 220 then 2 elseif far < 330 then 3 else 6
 end
 Mount.rarity = rarity
+local function spring(x: number, v: number, to: number, w: number, dt: number): (number, number) -- без рывка с места и без перелёта
+	local e, gone = x - to, exp(-w * dt)
+	local c = (v + w * e) * dt
+	return to + (e + c) * gone, (v - w * c) * gone
+end
+-- slip: корень переставили на место схода, а камера доезжает туда сама. Сдвиг Roblox считает в осях корня.
+local function aim(l: any)
+	l.hum.CameraOffset = V3(0, l.high + l.soar, 0) + l.root.CFrame:VectorToObjectSpace(l.slip)
+end
+local function gaze(dt: number)
+	local one = mine()
+	if one and one.phase == "come" and one.t < one.gap - (one.look.early or 0.8) or Env.film then -- отходит заранее: зверь уже рядом, когда встаёт
+		one = nil
+	end
+	local l = lens
+	if one and (not l or l.hum ~= one.hum) then
+		local p = Env.player
+		local out = (Env.camera().CFrame.Position - one.root.Position - V3(0, 1.5, 0)).Magnitude
+		l = { hum = one.hum, root = one.root, look = one.look, s = one.body.s, min = if l then l.min else p.CameraMinZoomDistance, max = if l then l.max else p.CameraMaxZoomDistance, from = clamp(out, 4, 60), high = 0, hv = 0, far = 0, fv = 0, dist = out, soar = 0, slip = Vector3.zero, sv = Vector3.zero }
+		lens = l
+	end
+	if not l then
+		return
+	end
+	local small = Env.view().Y < 500 -- телефон: хвост и круп закрывали бы дорогу, поэтому выше
+	local high, far, soar, quick, rise = 0, 0, 0, 3.4, 5
+	if one then
+		l.look, l.s = one.look, one.body.s
+		if one.phase ~= "down" then
+			quick = 4.7 / ((one.look.early or 0.8) + one.look.board.long) -- отъезд растянут на всю посадку
+			rise = 5 / one.look.board.long
+		end
+		if one.phase == "up" or one.phase == "ride" then -- поднимается вместе с игроком, а не раньше
+			high = (if one.look.tall then (one.look.tall :: any)(one) else one.look.seat.Y * one.body.s) - 0.7 + (if small then 1 else 0)
+			soar = if one.trick then one.body.own.soar or 0 else 0 -- soar: зверь в трюке взлетел сам, камера провожает
+		end
+		far = 1
+	else
+		for _, s in strays do -- отъезд держится, пока зверь рядом: иначе он вставал во весь экран
+			if s.player == Env.player and (s.at.Position - l.root.Position).Magnitude < 22 then
+				far = 1
+			end
+		end
+	end
+	l.high, l.hv = spring(l.high, l.hv, high, rise, dt)
+	l.far, l.fv = spring(l.far, l.fv, far, if one then quick else 2.6, dt)
+	l.soar += (soar - l.soar) * (1 - exp(-dt * 3.2))
+	if not one and (not l.hum.Parent or l.far < 0.01 and l.high < 0.02) then
+		blur()
+		return
+	end
+	local ride = max(l.from, (l.look.zoom or 17) + (if small then 2.5 else 0.5))
+	l.dist = l.from + (ride - l.from) * l.far
+	local gone = (l.sv + l.slip * 6.5) * dt
+	l.slip, l.sv = (l.slip + gone) * exp(-6.5 * dt), (l.sv - gone * 6.5) * exp(-6.5 * dt)
+	aim(l)
+	if not Env.test then -- дальше игрок отъезжает сам; уходя, камера возвращается туда, где была
+		Env.player.CameraMinZoomDistance = min(l.dist, l.max)
+		Env.player.CameraMaxZoomDistance = if one then l.max else max(l.min, min(l.max, l.dist + 0.05))
+	end
+end
 function Mount.pose(dt: number)
 	for _, one in all do
 		if one.root.Parent then
@@ -851,10 +979,17 @@ function Mount.pose(dt: number)
 	end
 	for i = #strays, 1, -1 do
 		local s = strays[i]
+		if s.fresh then -- в этом кадре его уже двигал сход: второй раз было бы рывком
+			s.fresh = false
+			continue
+		end
 		local b, look = s.body, s.body.look
 		s.t += dt
 		if look.depart then -- уходит по-своему
 			local own: any = s
+			if look.watch then -- до скольких секунд прощания смотрит на игрока
+				watch(b, s.at, toward(s), s.t < look.watch, dt)
+			end
 			local base, want, swift, gone = (look.depart :: any)(own, dt, TOOLS)
 			b.ground = nil
 			Kit.move(b, dt, base, want, swift)
@@ -865,7 +1000,8 @@ function Mount.pose(dt: number)
 			end
 			continue
 		end
-		local go = s.t - 0.35
+		local go = s.t - STAY
+		watch(b, s.at, toward(s), go < 0.2, dt)
 		if go > 0 then
 			s.v = min(look.run * (if abs(s.turn) > 0.8 then 0.2 else 0.72), s.v + 30 * dt)
 			local curve = clamp(s.turn * 6, -4.5, 4.5) * min(1, go / 0.2) * dt
@@ -893,7 +1029,7 @@ end
 -- Управление своим
 ---------------------------------------------------------------------------
 local ride = { v = 0, w = 0, yaw = 0, shy = 0, on = false }
-local view: { cam: CFrame?, k: number, up: number, side: number, way: number, last: Vector3?, own: boolean } = { cam = nil, k = 1, up = 0, side = 0, way = 1, last = nil, own = false }
+local view: { cam: CFrame?, k: number, up: number, side: number, way: number, last: Vector3?, own: boolean, turn: number } = { turn = 0, cam = nil, k = 1, up = 0, side = 0, way = 1, last = nil, own = false }
 local function drive(dt: number)
 	if view.cam then -- обзор считает камеру от прошлого кадра: ему возвращается его собственная
 		Env.camera().CFrame, view.cam = view.cam :: CFrame, nil
@@ -975,10 +1111,15 @@ local function drive(dt: number)
 		return
 	elseif one.phase == "down" then
 		local seat = look.seat * one.body.s
-		local spot = one.goal * (if look.spot then (look.spot :: any)(one) else CF(one.side * (look.wide + 1.15), 0, seat.Z) * A(0, one.side * pi / 2, 0))
+		local spot = one.goal * CF(one.side * aside(one), 0, 0) * (if look.spot then (look.spot :: any)(one) else CF(one.side * (look.wide + 1.15), 0, seat.Z) * A(0, one.side * pi / 2, 0))
 		if one.t > look.leave.off and not one.hits.off then
 			one.hits.off = true
+			local was = root.Position
 			root.CFrame = spot + V3(0, one.doll.d.stand, 0)
+			if lens then
+				lens.slip += (was - root.Position) * FLAT
+				aim(lens)
+			end
 		end
 		if one.hits.off then
 			local _, y = spot:ToEulerAnglesYXZ()
@@ -1089,7 +1230,7 @@ local function drive(dt: number)
 		dead[one.player] = one.text or ""
 		one.side = -1
 		local spot = one.at * CF(0, 2, 0)
-		local far = look.off or look.wide + 2.6
+		local far = (look.off or look.wide + 2.6) + (look.leave.aside or 0)
 		local gap = blocked(spot.Position, -spot.RightVector * far)
 		if gap then
 			local other = blocked(spot.Position, spot.RightVector * far)
@@ -1110,11 +1251,13 @@ end
 local SIDE, LOWER = 0.72, 0.17 -- на трюке: вбок на 41 градус и ниже на 10
 function Mount.eye(dt: number)
 	local one, cam = mine(), Env.camera()
-	if not one or one.phase == "come" or Env.film or not Env.test and cam.CameraType ~= Enum.CameraType.Custom then
+	local l = lens
+	if not l or one and one.phase == "come" or Env.film or not Env.test and cam.CameraType ~= Enum.CameraType.Custom then
 		view.k, view.up, view.side, view.last = 1, 0, 0, nil
 		return
 	end
-	local focus = one.root.Position + V3(0, 1.5 + one.high - 4 * (1 - (one.look.close or 1)) * view.side, 0)
+	local look = l.look
+	local focus = l.root.Position + V3(0, 1.5 + l.high + l.soar - 4 * (1 - (look.close or 1)) * view.side, 0)
 	local out = cam.CFrame.Position - focus
 	local far = out.Magnitude
 	if far < 1 then
@@ -1124,25 +1267,38 @@ function Mount.eye(dt: number)
 	local dir = out / far
 	local right = cam.CFrame.RightVector
 	-- Трюк сзади не прочесть: камера сама отходит вбок и ниже, к концу возвращается. Игрок повернул обзор: уступает сразу и до конца трюка не лезет.
-	local u = one.phase == "ride" and one.trick or nil
-	if not u then
-		view.own = false
+	local u = one and one.phase == "ride" and one.trick or nil
+	local board = if one and one.phase == "up" then one.t / (one.look.board.long :: number) else nil
+	if not u and not board then
+		view.own, view.turn = false, 0
 	elseif view.last and cam.CFrame.LookVector:Dot(view.last) < 0.99995 then
 		view.own = true
 	end
+	if one and board and not view.own then -- пока садится, взгляд заходит за спину кратчайшим путём; игрок повернул обзор сам: не лезет
+		local now = ease(board)
+		local miss = near(math.atan2(-one.goal.LookVector.X, -one.goal.LookVector.Z) - math.atan2(dir.X, dir.Z))
+		if view.turn == 0 and abs(miss) > 2.9 then -- смотрит в морду: оба пути равны, идёт туда, где просторнее
+			miss = near(miss + 0.3 * one.side) - 0.3 * one.side
+		end
+		local k = if now >= 1 then 0 else clamp((now - view.turn) / (1 - view.turn), 0, 1)
+		view.turn = max(0.001, now)
+		local swing = A(0, miss * k, 0)
+		cam.CFrame = CF(focus) * swing * CF(-focus) * cam.CFrame
+		dir, right = swing * dir, swing * right
+	end
 	view.last = cam.CFrame.LookVector
-	if u and u < 0.05 and view.side < 0.02 then -- с какой стороны просторнее, с той и смотрит
+	if one and u and u < 0.05 and view.side < 0.02 then -- с какой стороны просторнее, с той и смотрит
 		local function room(x: number): number
 			local hit = Workspace:Spherecast(focus, 1.2, A(0, x * SIDE, 0):VectorToWorldSpace(dir) * far, params)
 			return if hit then hit.Distance else far
 		end
-		local side = one.look.way or 1 -- вид сам говорит, с какого бока его лучше видно
+		local side = look.way or 1 -- вид сам говорит, с какого бока его лучше видно
 		view.way = if room(side) >= room(-side) then side else -side
 		one.body.own.view = view.way -- с какого бока смотрит игрок: 1 справа
 	end
 	local to = if u and not view.own then hill(u, 0, 0.02, 0.86, 0.88) else 0
 	view.side += (to - view.side) * (1 - exp(-dt * (if view.own then 7 else 4)))
-	far *= 1 - (1 - (one.look.close or 1)) * view.side -- на трюке ближе: на телефоне зверь мелкий
+	far *= 1 - (1 - (look.close or 1)) * view.side -- на трюке ближе: на телефоне зверь мелкий
 	if view.side > 0.003 then
 		local turned = A(0, view.way * SIDE * view.side, 0)
 		right = turned:VectorToWorldSpace(right)
@@ -1153,7 +1309,7 @@ function Mount.eye(dt: number)
 		local hit = Workspace:Spherecast(focus, 1.2, d * far, params)
 		return if hit and not (hit.Instance:IsA("Part") and (hit.Instance :: Part).Shape == Enum.PartType.Cylinder and hit.Instance.Size.Y < 5) then max(1.5, hit.Distance - 0.3) else far -- столбы и фонари не в счёт
 	end
-	local need = min(far, one.look.nose * one.body.s + 4) -- ближе камера окажется в шерсти
+	local need = min(far, look.nose * l.s + 4) -- ближе камера окажется в шерсти
 	local best, up = free(0), 0
 	if best < need then
 		for _, u in { 0.3, 0.55, 0.8, 1.05 } do
@@ -1174,6 +1330,10 @@ function Mount.eye(dt: number)
 		local d = CFrame.fromAxisAngle(right, -view.up):VectorToWorldSpace(dir)
 		cam.CFrame = CFrame.lookAt(focus + d * far * view.k, focus)
 	end
+end
+
+Mount.base = function(): CFrame? -- где камера игрока, пока её не сдвинул Mount.eye
+	return view.cam
 end
 
 -- На крыльях (glide в файле вида): падает не быстрее fall, у земли ещё тише, второе нажатие толкает вверх, выше over от места толчка не поднимается. Отдаёт скорость по высоте или nil.
@@ -1307,20 +1467,7 @@ function Mount.update(dt: number)
 		hide(player, one.text or "")
 	end
 	invite(dt)
-	-- Камера выше и чуть дальше, без качки.
-	local one = mine()
-	if one and one.phase ~= "come" and not Env.film then
-		local seat = if one.look.tall then (one.look.tall :: any)(one) else one.look.seat.Y * one.body.s
-		local small = Env.view().Y < 500 -- телефон: хвост и круп закрывали бы дорогу, поэтому выше
-		local up = seat - 0.7 + (if small then 1 else 0)
-		local to = if one.phase == "down" then 0 else up + (if one.trick then one.body.own.soar or 0 else 0) -- soar: зверь в трюке взлетел сам, камера провожает
-		one.high += (to - one.high) * (1 - exp(-dt * 3.2))
-		one.hum.CameraOffset = V3(0, one.high, 0)
-		if not Env.test and held then
-			local zoom = (held :: any).zoom + (max((held :: any).zoom, (one.look.zoom or 17) + (if small then 2.5 else 0.5)) - (held :: any).zoom) * clamp(one.high / max(0.1, up), 0, 1)
-			Env.player.CameraMinZoomDistance = min(zoom, Env.player.CameraMaxZoomDistance)
-		end
-	end
+	Env.safe(gaze, dt)
 end
 
 function Mount.init()

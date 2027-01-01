@@ -14,14 +14,20 @@ local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
 local Beast: any = {
-	height = 11.4, run = 38, soak = 0.5, loft = 0.16, fidget = true, bye = true, nose = 1.7, zoom = 21, bounce = 15, start = 0.05, room = 6, spring = 1.32, touch = 0, print = 0.45, bow = 0.4, stoop = 0.24, wide = 2.1,
+	height = 11.4, run = 38, soak = 0.5, loft = 0.16, fidget = true, bye = true, nose = 1.7, zoom = 21, bounce = 15, start = 0.05, room = 6, spring = 1.32, touch = 0.03, print = 0.45, bow = 0.4, stoop = 0.24, wide = 2.1,
 	on = "Head", hold = "Ear", seat = V3(0, 3.36, 0), grip = { V3(0.46, 3.52, -0.5), V3(0.44, 3.45, -0.48) }, hang = V3(2.2, -1.2, -0.55),
 	pad = { { -0.3, 3.29, -0.1, 0 }, { 0, 3.4, -0.1, 0 }, { 0.3, 3.29, -0.1, 0 }, { -0.3, 3.26, 0.1, 0 }, { 0, 3.38, 0.1, 0 }, { 0.3, 3.26, 0.1, 0 }, { -0.3, 3.11, 0.3, 0 }, { 0, 3.21, 0.3, 0 }, { 0.3, 3.11, 0.3, 0 } },
-	push = 1, way = -1, brush = { "Tail3", V3(0, 4.1, 1.9), 0.45 },
+	push = 1, way = -1, brush = { "Tail3", V3(0, 4.05, 1.85), 0.6 },
 	legs = { LegBL = { tip = 1.45, heel = 0.05 }, LegBR = { tip = 1.45, heel = 0.05 } },
 	gaits = {
-		{ name = "hop", gait = { from = 0, rate = function(v) return 1.35 + 0.05 * v end, duty = 0.42, high = { F = 0, B = 0.5 }, curl = { F = 0, B = 0.7 }, off = { LegBL = 0, LegBR = 0.04 }, hit = 0.5 } },
-		{ name = "bound", gait = { from = 13, rate = function(v) return 1.5 + 0.012 * v end, duty = 0.15, high = { F = 0, B = 1.05 }, curl = { F = 0, B = 1 }, off = { LegBL = 0, LegBR = 0.03 }, hit = 0.9 } },
+		{ name = "hop", gait = { from = 0, rate = function(v) return 1.35 + 0.05 * v end, duty = 0.42, high = { F = 0, B = 0.5 }, curl = { F = 0, B = 0.7 }, off = { LegBL = 0, LegBR = 0.03 }, hit = 0.2 } },
+		{ name = "bound", gait = { from = 13, rate = function(v) return 1.37 + 0.0305 * v end, duty = 0.24, high = { F = 0, B = 1.05 }, curl = { F = 0, B = 1 }, off = { LegBL = 0, LegBR = 0.02 }, hit = 0.3 } },
+	},
+	-- Как скачет тушканчик: касается чуть впереди таза полусогнутой ногой; стопа стоит, тело проезжает над ней и оседает; нога распрямляется назад, последним отрывается палец;
+	-- в полёте догоняет, складывается под телом, пятка у основания хвоста, и раскрывается перед самой землёй. Числа сняты tools/preview/gait.py.
+	stride = {
+		hop = { B = { roll0 = 0.106, flat = 0.345, from = 0.21, sl = 0.678, ext = 0.869, swing = { { -0.1, V3(0.986, -0.403, 0.991) }, { 0, V3(0.744, -0.394, 1.41) }, { 0.236, V3(1.47, -0.535, 0.954) }, { 0.461, V3(0.877, -0.62, 0.422) }, { 0.691, V3(0.282, -0.832, -0.084) }, { 0.781, V3(0.237, -0.922, 0.0266) }, { 1, V3(0.106, -0.827, 0.686) }, { 1.1, V3(0.233, -0.434, 0.713) } } } },
+		bound = { B = { roll0 = 0.05, flat = 0.6, from = 0.2, sl = 0.00706, ext = 0.966, swing = { { -0.1, V3(0.258, -0.344, 1.43) }, { 0, V3(1.19, -0.558, 1.53) }, { 0.126, V3(1.7, -0.955, 1.21) }, { 0.488, V3(2.09, -0.92, 0.637) }, { 0.659, V3(1, -0.888, -0.266) }, { 0.749, V3(0.481, -0.984, -0.204) }, { 1, V3(0.05, -1.35, 0.135) }, { 1.1, V3(0.479, -0.437, 3.13) } } } },
 	},
 	soft = {
 		EarL1 = { 4, 0.5, 0.15 }, EarR1 = { 3.9, 0.5, 0.15 }, EarL2 = { 2.3, 0.28, 0.7 }, EarR2 = { 2.15, 0.28, 0.7 },
@@ -50,7 +56,7 @@ end
 local function rest(o: Kit.Pose, _: number, i: Kit.Info)
 	local t = i.t
 	o.x, o.roll = 0.05 * sin(t * 1.1), -0.02 * sin(t * 1.1)
-	o.y, o.arch, o.swell = -0.05 + 0.035 * sin(t * 5), 0.03 * sin(t * 5), 0.03 * sin(t * 5 + 0.6)
+	o.y, o.arch, o.swell = 0.12 + 0.035 * sin(t * 5), 0.03 * sin(t * 5), 0.03 * sin(t * 5 + 0.6)
 	-- Голова поворачивается рывками, как у грызуна; нос принюхивается очередями, челюсть ему вторит.
 	local sniff = max(0, sin(t * 1.7)) ^ 2 * sin(t * 27)
 	o.nose, o.look, o.tilt = 0.05 * sin(t * 1.3) + 0.04 * sniff, dart(t * 0.8, 0.6), dart(t * 0.8 + 0.5, 0.17)
@@ -71,7 +77,7 @@ function P.idle(o: Kit.Pose, p: number, i: Kit.Info)
 	local wash = hill(t, 3, 3.4, 4.8, 5.2)
 	local itch = hill(t, 6.3, 6.7, 7.8, 8.1)
 	local h = clamp((t - 9.3) / 0.75, 0, 1)
-	o.y += 0.3 * hark - 0.16 * wash - 0.28 * itch
+	o.y += 0.3 * hark - 0.06 * wash - 0.12 * itch
 	o.pitch = 0.2 * hark - 0.16 * wash
 	o.arch += 0.14 * wash - 0.06 * hark
 	o.neck = 0.05 * hark - 0.12 * wash
@@ -103,7 +109,7 @@ function P.idle(o: Kit.Pose, p: number, i: Kit.Info)
 		if itch > 0.5 then
 			o.fBR = 1
 		end
-		o.BR, o.cBR = V3(0.25, 0.75 + 0.12 * sin(t * 40), -0.15) * itch, 0.5 * itch
+		o.BR, o.cBR = V3(0.28, 0.22 + 0.08 * sin(t * 40), -0.05) * itch, 0.5 * itch
 	end
 	if h > 0 and h < 1 then
 		o.y += keys({ { 0, 0 }, { 0.25, -0.22 }, { 0.55, 0.5 }, { 0.85, -0.16 }, { 1, 0 } }, h)
@@ -115,18 +121,28 @@ function P.idle(o: Kit.Pose, p: number, i: Kit.Info)
 	end
 end
 
--- Высота скачка: в опоре проседает, в полёте дуга.
-local function arc(p: number, duty: number, deep: number, high: number): number
-	if p < duty then
-		return -deep * sin(pi * p / duty)
+-- Высота тела за скачок: коснулся на yd, осел до ym в доле qm опоры, оторвался на yt, в полёте поднялся ещё на high. Скорость нигде не рвётся.
+local function arc(p: number, duty: number, yd: number, ym: number, yt: number, high: number, qm: number): number
+	local a = 2 * high + math.sqrt(4 * high * (high + yt - yd))
+	local c = a + yt - yd
+	if p >= duty then
+		local w = (p - duty) / (1 - duty)
+		return yt + a * w - c * w * w
 	end
-	local u = (p - duty) / (1 - duty)
-	return high * 4 * u * (1 - u)
+	local k = duty / (1 - duty)
+	return Kit.herm({ { 0, yd, (a - 2 * c) * k }, { qm, ym, 0 }, { 1, yt, a * k } }, p / duty)
 end
+-- Нога в воздухе: щиколотка от бедра и поворот стопы (X поворот, Y и Z место), как в stride.
+local function dangle(o: any, key: string, q: Vector3)
+	o["f" .. key], o["c" .. key], o[key] = 1, q.X, V3(0, q.Y + 0.83, q.Z - 0.34)
+end
+-- Прыжок вверх: вытянутая нога с опущенным носком, поджал под себя, раскрыл к земле.
+local UPWARD = { { 0, V3(1.3, -1.45, 0.3) }, { 0.2, V3(1.45, -1.3, 0.5) }, { 0.5, V3(0.95, -0.7, 0.35) }, { 0.8, V3(0.4, -0.95, 0.15) }, { 1, V3(0.05, -1.2, 0.25) } }
 function P.hop(o: Kit.Pose, p: number, i: Kit.Info)
 	rest(o, p, i)
 	o.x, o.roll, o.look = 0, 0, 0
-	o.y = -0.05 + arc(p, 0.42, 0.2, 0.32)
+	o.y = arc(p, 0.42, 0.146, -0.12, 0.34, 0.25, 0.473)
+	o.BL, o.BR = V3(0, 0, 1.21), V3(0, 0, 1.21) -- опора под тазом и за ним, а не перед мордой
 	o.pitch, o.arch = 0.09 * wave(p, 0.5), 0.05 * wave(p, 0.15)
 	o.nose = -0.04 * wave(p, 0.55)
 	ears(o, 0.05, 0.18 + 0.28 * wave(p, 0.62), 0.08)
@@ -135,11 +151,11 @@ function P.hop(o: Kit.Pose, p: number, i: Kit.Info)
 end
 -- Большие скачки: толчок, вытянулся, подобрал ноги, вынес их вперёд. Хвост машет навстречу телу.
 function P.bound(o: Kit.Pose, p: number, i: Kit.Info)
-	o.y = -0.1 + arc((p + 0.08) % 1, 0.31, 0.42, 0.72) -- просадка длиннее опоры: скорость тела на толчке не рвётся
-	o.pitch = -0.1 + 0.2 * wave(p, 0.3)
-	o.arch = 0.03 + 0.14 * wave(p, 0.98)
+	o.pitch = -0.06 + 0.13 * wave(p, 0.3)
+	o.arch = 0.02 + 0.1 * wave(p, 0.98)
+	o.y = arc(p, 0.24, 0.59, 0.24, 0.584, 0.381, 0.37) + 0.37 * (o.pitch + o.arch / 2) -- нос вверх опускает зад: таз держит свою высоту
 	o.neck, o.nose = 0, -0.03 + 0.06 * wave(p, 0.35)
-	o.BL, o.BR = V3(0, 0, 0.5), V3(0, 0, 0.5)
+	o.BL, o.BR = V3(0, 0, 1.44), V3(0, 0, 1.44)
 	o.roll, o.tilt = 0.02 * sin(TAU * p), 0
 	ears(o, 0.16, 0.75 + 0.35 * wave(p, 0.55), 0.1)
 	paws(o, 0.45 + 0.25 * wave(p, 0.4), TAU * p)
@@ -149,11 +165,10 @@ end
 -- Прыжок: вдвое выше обычного, вниз спускается на крутящихся ушах.
 function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	local u = i.own.leap or 0.5
-	o.fBL, o.fBR = 1, 1
-	o.BL = keys({ { 0, V3(0, 0, 0.7) }, { 0.2, V3(0, 0.15, 0.9) }, { 0.5, V3(0, 0.55, 0) }, { 0.85, V3(0, 0.3, -0.45) }, { 1, V3(0, 0, -0.5) } }, u)
-	o.BR = o.BL + V3(0, 0.08 * sin(i.t * 13), 0.12 * sin(i.t * 13)) * hill(u, 0.3, 0.5, 0.8, 0.95)
-	o.cBL = keys({ { 0, 1.1 }, { 0.3, 1.2 }, { 0.6, 0.4 }, { 1, -0.15 } }, u)
-	o.cBR = o.cBL
+	local leg: Vector3 = keys(Beast.stride.bound.B.swing, u)
+	local kick = hill(u, 0.35, 0.5, 0.75, 0.9)
+	dangle(o, "BL", leg)
+	dangle(o, "BR", leg + V3(0.15 * sin(i.t * 13), 0, 0.12 * sin(i.t * 13)) * kick)
 	o.pitch = keys({ { 0, 0.24 }, { 0.4, 0.12 }, { 0.8, -0.06 }, { 1, -0.02 } }, u)
 	o.arch = keys({ { 0, -0.1 }, { 0.5, 0.06 }, { 1, 0.1 } }, u)
 	o.nose = 0.04
@@ -251,19 +266,20 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 		o.fBR = 1
 	end
 	o.BR, o.cBR = V3(0.05, 0.34 * beat, -0.1) * drum, -0.42 * beat * drum
-	if flying then
-		o.fBL, o.fBR = 1, 1
-		-- Вытянулся на толчке, поджал ноги наверху, вынес их к земле; на пропеллере перебирает ими в воздухе.
-		local rise = if t < 1.9 then (t - HOP[1][1]) / 0.48 elseif t < 2.9 then (t - HOP[2][1]) / 0.64 else clamp((t - FLY) / (TOPS - FLY), 0, 1) * 0.5
-		local legs = keys({ { 0, V3(0, 0, 0.7) }, { 0.25, V3(0, 0.1, 0.6) }, { 0.5, V3(0, 0.45, 0) }, { 0.8, V3(0, 0.15, -0.35) }, { 1, V3(0, 0, -0.1) } }, rise)
+	local first = if t < 1.9 then HOP[1] elseif t < 2.9 then HOP[2] else nil
+	local rise = if first then (t - first[1]) / (first[2] - first[1]) else clamp((t - FLY) / (TOPS - FLY), 0, 1) * 0.5
+	if flying and up > (if rise < 0.4 then 1 else 0.35) then -- на толчке стопы ещё на снегу, нога распрямляется под телом
+		local leg: Vector3 = keys(UPWARD, rise)
+		-- На пропеллере перебирает ногами, к земле вытягивает обе.
 		local spin = hill(t, TOPS - 0.1, TOPS + 0.2, DROP - 0.1, DROP + 0.05)
 		local paddle = t * 11
-		o.BL = legs:Lerp(V3(0, -0.1 + 0.16 * sin(paddle), 0.2 + 0.34 * cos(paddle)), spin):Lerp(V3(0, 0, -0.1), oops)
-		o.BR = legs:Lerp(V3(0, -0.1 - 0.16 * sin(paddle), 0.2 - 0.34 * cos(paddle)), spin):Lerp(V3(0, 0, -0.1), oops)
-		o.cBL = (1 - rise * 0.6) * (1 - oops)
-		o.cBR = o.cBL
+		local function foot(side: number): Vector3
+			return leg:Lerp(V3(1.1 + 0.3 * sin(paddle + 1.2) * side, -1.05 + 0.18 * sin(paddle) * side, 0.35 + 0.4 * cos(paddle) * side), spin):Lerp(V3(0.35, -1.3, 0.2), oops)
+		end
+		dangle(o, "BL", foot(1))
+		dangle(o, "BR", foot(-1))
 	end
-	local fly = if flying then 1 - big else 0
+	local fly = if flying then ease(up) * (1 - big) else 0
 	ears(o, 0, 0.05 + 0.5 * flat - 0.3 * oops + 0.35 * press + 0.5 * fly * cos(t * 9), 0.08 + 0.5 * flat)
 	paws(o, 0.3 * tall + 0.8 * fly + 0.9 * big, t * (3 + 9 * big))
 	if i.own.view == 1 then -- игрок смотрит справа, со стороны хвоста: на время трюка хвост уходит влево
@@ -344,13 +360,61 @@ function Beast.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number,
 	Saddle.rest(one, s, 1.7 * loose + jolt + 0.45 * fear * hill(t, DROP, DROP + 0.2, HIT - 0.05, HIT + 0.05))
 end
 
--- Приходит под снегом: бугор бежит к игроку змейкой, за ним сыплется снег.
-local TUNNEL = 1.35
+-- Ныряет дугой носом вперёд: тело крутится вокруг своей середины, она летит дугой, а под снегом уходит туда же, куда нырнула. Снег взрывается, остаётся лунка и затягивается.
+-- u: сколько прошло с толчка, ahead: скорость вперёд, gone: когда пропал и хвост. who: у кого лежат детали лунки.
+local LEAP, IN, GONE = 0.95, 0.8, 1.62 -- когда прыгнул; через сколько после этого тело вошло в снег; когда пропал и хвост
+local AHEAD, UP, DOWNWARD = 11, 17, 26 -- скорость вперёд и вверх, половина тяжести
+local SHADE, RIM = Color3.fromHex("8FAFD0"), Color3.fromHex("F6FBFF")
+local function plunge(who: any, at: CFrame, u: number, ahead: number, gone: number, tools: any): CFrame
+	local base, mid = at, 2.2 * who.body.s
+	if u > 0 then
+		local free = math.min(u, IN)
+		local drop = keys({ { IN, 0 }, { IN + 0.195 * (gone - IN), 4.6 }, { IN + 0.56 * (gone - IN), 6.6 }, { gone, 26 } }, u)
+		local tilt = keys({ { 0, 0 }, { 0.12, 0.08 }, { 0.34, -0.75 }, { 0.6, -1.75 }, { IN, -2.15 } }, u)
+		local y = mid + UP * free - DOWNWARD * free * free
+		base = at * CF(0, y - 0.92 * drop, -ahead * free - 0.3 * math.min(drop, 4)) * A(tilt, 0, 0) * CF(0, -mid, 0)
+	end
+	local hole = at * CF(0, 0, -ahead * IN - 0.6)
+	who.props = who.props or {}
+	if u > IN - 0.16 and not who.out then
+		who.out = true
+		tools.blast(hole.Position)
+		tools.puff(hole.Position + V3(0, 0.4, 0), 2)
+	end
+	if who.out then
+		local open = ease((u - IN + 0.16) / 0.14)
+		local shut = ease((u - gone - 0.05) / 0.6)
+		local w = open * (1 - shut)
+		tools.prop(who, "hole", V3(4.6 * w + 0.1, 0.24, 4.6 * w + 0.1), hole * CF(0, 0.05, 0), SHADE)
+		for n = 1, 9 do
+			local a, k = n * TAU / 9 + 0.3 * sin(n * 5), 0.8 + 0.35 * sin(n * 7.3)
+			local size = V3(1.9, 1.1 * (1 - 0.9 * shut), 1.6) * k * open
+			tools.prop(who, "rim" .. n, size, hole * A(0, a, 0) * CF(0, 0.1 - 0.35 * shut, -2.5 * (1 - 0.75 * shut)), RIM)
+		end
+		if u > gone - 0.1 and not who.shut then
+			who.shut = true
+			tools.puff(hole.Position + V3(0, 0.3, 0), 0.9)
+			tools.hear(hole.Position, "snow_shake", 0.8, 0.6)
+		end
+	end
+	return base
+end
+
+-- Приходит под снегом: стоял рядом, так ныряет там, где стоял; бугор бежит к игроку змейкой, за ним сыплется снег.
+local TUNNEL, NEAR = 1.35, 1.75 -- сколько идёт: из окна и если стоял рядом
+local QUICKER, EARLY, SUNK = 1.35, 0.6, 1.25 -- рядом ныряет быстрее прощания, с какого места и когда скрылся
+local GO = (LEAP + IN - EARLY) / QUICKER -- вошёл в снег, побежал бугор
 function Beast.enter(one: any, floor: CFrame)
 	if one.hits.dig then
 		one.start = floor * CF(11, 0, -17) * A(0, pi / 2, 0)
+		one.gap = TUNNEL
+		return
 	end
-	one.gap = TUNNEL
+	one.gap = NEAR
+	one.reach = AHEAD
+	while one.reach > 3 and ((one.start * CF(0, 0, -one.reach * IN - 0.6)).Position - floor.Position).Magnitude < 6 do -- не на игрока
+		one.reach -= 1
+	end
 end
 function Beast.berth(_: any): CFrame
 	return CF(0, 0, -0.2)
@@ -359,6 +423,23 @@ function Beast.arrive(one: any, base: CFrame, _: number, tools: any): (CFrame, s
 	local own, t = one.body.own, one.t
 	own.board = 0
 	local left = one.gap - t
+	local dive: CFrame? = nil
+	if not one.hits.dig then
+		local u = t * QUICKER + EARLY - LEAP
+		own.dive = u + LEAP
+		dive = plunge(one, one.start, u, one.reach, SUNK, tools)
+		if t < GO then
+			one.body.ground = if u > 0 then nil else one.body.ground
+			return dive :: CFrame, "dive", 0.2
+		end
+		local from = (one.start * CF(0, 0, -one.reach * IN - 0.6)).Position
+		local k = ease((t - GO) / (one.gap - GO))
+		base = CF(from:Lerp(one.goal.Position, k)) * one.goal.Rotation -- бугор бежит от лунки
+		if u > SUNK then
+			dive = nil
+		end
+		t -= GO
+	end
 	local at = (base * CF(1.5 * sin(t * 9) * hill(left, 0.05, 0.4, 1.1, 1.35), 0, 0)).Position
 	tools.mound(one, at, 0.72 * ease(t / 0.2) + 0.05 * sin(t * 40), sin(t * 46), 0.62)
 	local n = math.floor(t / 0.09)
@@ -368,6 +449,10 @@ function Beast.arrive(one: any, base: CFrame, _: number, tools: any): (CFrame, s
 		if n % 2 == 0 then
 			tools.hear(at, "snow_shake", 0.75, 0.45)
 		end
+	end
+	if dive then
+		one.body.ground = nil
+		return dive, "dive", 0.2
 	end
 	return base, "board", 0.02
 end
@@ -383,7 +468,8 @@ function Beast.call(one: any, t: number, left: number, at: Vector3): (Stance.Spe
 end
 
 -- Посадка: снег под ногами вспухает, игрок ловит равновесие; взрыв, зверь вылетает и выносит его на темени; наверху седок отрывается, приземлились, плюхнулся, схватил уши.
-local POP, TOP, DOWN = 0.36, 0.68, 0.98
+local POP, TOP, DOWN = 0.36, 0.76, 1.04
+Beast.mound = true -- бугор с прихода остаётся под ногами
 Beast.board = { long = 1.65, root = 0.5, free = 0.95, sat = DOWN + 0.05, weight = 6, pose = function(one: any, t: number): (string?, number)
 	one.body.own.board = t
 	return if t < 1.3 then "board" else nil, if t < 1.3 then 0.02 else 0.3
@@ -392,13 +478,14 @@ function P.board(o: Kit.Pose, p: number, i: Kit.Info)
 	local t = i.own.board or 0
 	rest(o, p, i)
 	o.x, o.roll, o.look, o.tilt = 0, 0, 0, 0
-	o.y = keys({ { POP - 0.05, -6.6 }, { TOP - 0.14, 0.75 }, { TOP, 1.3 }, { TOP + 0.12, 1 }, { DOWN, -0.25 }, { DOWN + 0.12, -0.62 }, { DOWN + 0.34, 0.1 }, { DOWN + 0.55, -0.04 } }, t)
+	o.y = keys({ { POP - 0.07, -6.6 }, { TOP, 1.3 }, { TOP + 0.12, 1 }, { DOWN, -0.25 }, { DOWN + 0.12, -0.62 }, { DOWN + 0.34, 0.1 }, { DOWN + 0.55, -0.04 } }, t)
 	o.pitch = keys({ { POP, 0.32 }, { TOP, 0.12 }, { DOWN, -0.05 }, { DOWN + 0.12, -0.1 }, { DOWN + 0.4, 0 } }, t)
 	if t < DOWN - 0.02 then
 		o.fBL, o.fBR = 1, 1
 	end
-	o.BL = keys({ { POP, V3(0, -0.1, 0.7) }, { TOP, V3(0, 0.25, 0.1) }, { DOWN, V3(0, 0.2, -0.1) } }, t)
-	o.BR, o.cBL, o.cBR = o.BL, keys({ { POP, 1.1 }, { TOP, 0.6 }, { DOWN, 0 } }, t), keys({ { POP, 1.1 }, { TOP, 0.6 }, { DOWN, 0 } }, t)
+	o.dug = if t < TOP then 1 else nil -- вылетает из-под снега: лапы ещё там, толкают вытянутыми
+	o.BL = keys({ { POP, V3(0, -0.5, 0.95) }, { TOP - 0.14, V3(0, -0.45, 0.85) }, { TOP + 0.06, V3(0, 0.25, 0.1) }, { DOWN, V3(0, 0.2, -0.1) } }, t)
+	o.BR, o.cBL, o.cBR = o.BL, keys({ { TOP - 0.14, 1.1 }, { TOP + 0.06, 0.7 }, { DOWN, 0 } }, t), keys({ { TOP - 0.14, 1.1 }, { TOP + 0.06, 0.7 }, { DOWN, 0 } }, t)
 	ears(o, 0.1, keys({ { POP, 1.3 }, { TOP, 0.4 }, { DOWN, -0.5 }, { DOWN + 0.15, 0.6 }, { DOWN + 0.4, 0 } }, t), 0.1 + 0.4 * hill(t, DOWN, DOWN + 0.1, DOWN + 0.2, DOWN + 0.5))
 	paws(o, 0.8 * hill(t, POP, TOP, TOP, DOWN + 0.2), t * 12)
 	o.Tail = V3(keys({ { POP, 0.5 }, { TOP, 0.1 }, { DOWN, -0.1 }, { DOWN + 0.4, 0.06 } }, t), 0.4, 0)
@@ -463,7 +550,8 @@ end
 
 -- Сход: зверь припал и опустил морду, седок съезжает по лбу, как с горки, и встаёт перед ним.
 local QUICK = 1.25 / 1.18 -- запись на 1,25 с, управление отдаётся раньше 1,2
-Beast.leave = { long = 1.18, off = 0.38, feet = 0.74, pose = function(_: any, _: number): (string?, number)
+Beast.watch = LEAP - 0.5 -- на прощании смотрит на игрока, пока не присел перед нырком
+Beast.leave = { long = 1.18, off = 0.38, feet = 0.74, aside = 3, pose = function(_: any, _: number): (string?, number)
 	return "lie", 0.3
 end }
 function Beast.spot(one: any): CFrame -- спрыгивает с бока, лицом от зверя
@@ -498,8 +586,6 @@ function Beast.slide(one: any, t: number): (Stance.Spec, any)
 end
 
 -- Уходит, 3 с: помахал ушами, отвернулся от игрока, присел и нырнул дугой носом вперёд. Снег взрывается, торчит один хвост, машет и уходит последним. Лунка затягивается.
-local LEAP, IN, GONE = 0.95, 0.8, 1.62 -- когда прыгнул; через сколько после этого тело вошло в снег; когда пропал и хвост
-local AHEAD, UP, DOWNWARD = 11, 17, 26 -- скорость вперёд и вверх, половина тяжести
 function P.dive(o: Kit.Pose, p: number, i: Kit.Info)
 	local t = i.own.dive or 0
 	rest(o, p, i)
@@ -509,10 +595,11 @@ function P.dive(o: Kit.Pose, p: number, i: Kit.Info)
 	local fly = hill(t, LEAP - 0.02, LEAP + 0.12, 9, 10)
 	local wag = hill(t, LEAP + IN - 0.1, LEAP + IN + 0.05, LEAP + GONE - 0.25, LEAP + GONE)
 	o.tilt = 0.16 * nod * sin(t * 13)
-	o.y = -0.5 * press
+	o.y = 0.1 - 0.5 * press
 	o.pitch, o.neck = -0.1 * press, -0.15 * press + 0.1 * fly
 	if t > LEAP then
 		o.fBL, o.fBR = 1, 1
+		o.dug = if t > LEAP + IN then 1 else nil
 		local back = ease((t - LEAP) / 0.2)
 		o.BL, o.BR = V3(0, 0.1 * back, 0.75 + 0.15 * back), V3(0, 0.05 * back, 0.75)
 		o.cBL, o.cBR = 1.1, 1.2
@@ -525,7 +612,6 @@ function P.dive(o: Kit.Pose, p: number, i: Kit.Info)
 	o.Tail2 = o.Tail2:Lerp(V3(1, 0.4 * wag * sin(w - 0.6), 0), fly)
 	o.Tail3 = o.Tail3:Lerp(V3(0.75, 0.55 * wag * sin(w - 1.2), 0), fly)
 end
-local SHADE, RIM = Color3.fromHex("8FAFD0"), Color3.fromHex("F6FBFF")
 function Beast.depart(s: any, dt: number, tools: any): (CFrame, string?, number, boolean)
 	local b = s.body
 	local own, t = b.own, s.t
@@ -536,37 +622,8 @@ function Beast.depart(s: any, dt: number, tools: any): (CFrame, string?, number,
 		s.at *= A(0, step, 0)
 	end
 	local base: CFrame = s.at
-	local u, mid = t - LEAP, 2.2 * b.s
-	if u > 0 then -- тело крутится вокруг своей середины, она летит дугой, а под снегом уходит туда же, куда нырнула
-		local free = math.min(u, IN)
-		local drop = keys({ { IN, 0 }, { IN + 0.16, 4.6 }, { IN + 0.46, 6.6 }, { GONE, 26 } }, u)
-		local tilt = keys({ { 0, 0 }, { 0.12, 0.08 }, { 0.34, -0.75 }, { 0.6, -1.75 }, { IN, -2.15 } }, u)
-		local y = mid + UP * free - DOWNWARD * free * free
-		base = s.at * CF(0, y - 0.92 * drop, -AHEAD * free - 0.3 * math.min(drop, 4)) * A(tilt, 0, 0) * CF(0, -mid, 0)
-	end
-	local hole: CFrame = s.at * CF(0, 0, -AHEAD * IN - 0.6)
-	s.props = s.props or {}
-	if u > IN - 0.16 and not s.out then
-		s.out = true
-		tools.blast(hole.Position)
-		tools.puff(hole.Position + V3(0, 0.4, 0), 2)
-	end
-	if s.out then
-		local open = ease((u - IN + 0.16) / 0.14)
-		local shut = ease((u - GONE - 0.05) / 0.6)
-		local w = open * (1 - shut)
-		tools.prop(s, "hole", V3(4.6 * w + 0.1, 0.24, 4.6 * w + 0.1), hole * CF(0, 0.05, 0), SHADE)
-		for n = 1, 9 do
-			local a, k = n * TAU / 9 + 0.3 * sin(n * 5), 0.8 + 0.35 * sin(n * 7.3)
-			local size = V3(1.9, 1.1 * (1 - 0.9 * shut), 1.6) * k * open
-			tools.prop(s, "rim" .. n, size, hole * A(0, a, 0) * CF(0, 0.1 - 0.35 * shut, -2.5 * (1 - 0.75 * shut)), RIM)
-		end
-		if u > GONE - 0.1 and not s.shut then
-			s.shut = true
-			tools.puff(hole.Position + V3(0, 0.3, 0), 0.9)
-			tools.hear(hole.Position, "snow_shake", 0.8, 0.6)
-		end
-	end
+	local u = t - LEAP
+	base = plunge(s, s.at, u, AHEAD, GONE, tools)
 	local gone = u > GONE + 0.75
 	if gone then
 		tools.bare(s)

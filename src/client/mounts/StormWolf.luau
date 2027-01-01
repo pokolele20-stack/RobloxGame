@@ -24,7 +24,7 @@ local function tail(o: Kit.Pose, root: number, tip: number, fan: number, sway: n
 end
 
 local Wolf: any = {
-	height = 8.2, run = 40, fidget = true, close = 0.7, bye = true, nose = 4.6, zoom = 17, bounce = 17, start = 0.72,
+	height = 8.2, touch = 0.54, run = 40, fidget = true, close = 0.7, bye = true, nose = 4.6, zoom = 17, bounce = 17, start = 0.72,
 	seat = V3(0, 5.74, 0.78), grip = { V3(0.55, 6.62, -1.02), V3(0.42, 6.53, -0.62) }, reins = true, wide = 1.25, hang = V3(1.62, -1.8, -0.1),
 	pad = { { 0, 6.81, -0.88, 1 }, { -0.3, 6.53, -0.58, 1 }, { 0, 6.65, -0.58, 1 }, { 0.3, 6.53, -0.58, 1 }, { -0.3, 6.39, -0.28, 1 }, { 0, 6.47, -0.28, 1 }, { 0.3, 6.39, -0.28, 1 }, { -0.3, 6.22, 0.02, 1 }, { 0, 6.22, 0.02, 1 }, { 0.3, 6.22, 0.02, 1 }, { -0.3, 6.01, 0.32, 1 }, { 0, 5.97, 0.32, 1 }, { 0.3, 6.01, 0.32, 1 }, { -0.3, 5.76, 0.62, 0.7 }, { 0, 5.71, 0.62, 0.7 }, { 0.3, 5.76, 0.62, 0.7 }, { -0.3, 5.72, 0.92, 0.29 }, { 0, 5.8, 0.92, 0.33 }, { 0.3, 5.72, 0.92, 0.27 }, { -0.3, 5.68, 1.22, 0.15 }, { 0, 5.75, 1.22, 0.18 }, { 0.3, 5.68, 1.22, 0.14 }, { 0, 5.71, 1.52, 0.06 }, { 0, 5.72, 1.82, 0.03 } },
 	thigh = { { "LegB", 0.73, 5.41, 1.89, 0.36 }, { "LegB", 1.02, 5.33, 2.09, 0.66 }, { "LegB", 0.82, 5.17, 1.6, 0.43 }, { "LegB", 1.22, 2.84, 1.22, 0.65, true }, { "LegB", 1.26, 2.64, 1.34, 0.63, true } },
@@ -34,6 +34,12 @@ local Wolf: any = {
 		{ name = "walk", gait = { from = 0, rate = function(v) return 0.72 + 0.075 * v end, duty = 0.6, high = { F = 0.75, B = 0.55 }, curl = { F = 0.8, B = 0.5 }, off = { LegBL = 0, LegFL = 0.25, LegBR = 0.5, LegFR = 0.75 }, hit = 0.3 } },
 		{ name = "trot", gait = { from = 10, rate = function(v) return 1.25 + 0.05 * v end, duty = 0.42, high = { F = 1.15, B = 0.85 }, curl = { F = 1.1, B = 0.7 }, off = { LegFL = 0, LegBR = 0.03, LegFR = 0.5, LegBL = 0.53 }, hit = 0.5 } },
 		{ name = "gallop", gait = { from = 21, rate = function(v) return 1.75 + 0.021 * v end, duty = 0.27, high = { F = 1.3, B = 1.1 }, curl = { F = 1.35, B = 0.8 }, off = { LegBL = 0, LegBR = 0.1, LegFL = 0.45, LegFR = 0.56 }, hit = 0.7 } },
+	},
+	-- Шаг по настоящему волку: задняя распрямляется далеко назад, передняя тянется, кисть подогнута, пока лапа не прошла под плечом. Числа сняты tools/preview/gait.py.
+	stride = {
+		walk = { B = { roll0 = 0.02, flat = 0.52, from = 0.15, sl = 0.334, ext = 0.945, swing = { { -0.1, V3(0.679, -1.09, 3.13) }, { 0, V3(1.04, -2.16, 2.73) }, { 0.243, V3(1.23, -1.51, 2.81) }, { 0.627, V3(0.707, -1.58, 1.87) }, { 0.82, V3(0.214, -1.82, 1.36) }, { 0.91, V3(-0.94, -2.48, 0.12) }, { 1, V3(0.02, -2.35, 1.14) }, { 1.1, V3(-0.94, -2.54, 0.616) } } }, F = { roll0 = 0.336, flat = 0.509, from = 0.159, sl = -0.0551, ext = 0.908, swing = { { -0.1, V3(1.37, -2.28, 1.27) }, { 0, V3(1.26, -2.7, 1.63) }, { 0.241, V3(1.54, -2.23, 1.86) }, { 0.615, V3(0.938, -2.5, 0.118) }, { 0.82, V3(0.693, -2.43, -0.422) }, { 0.91, V3(0.169, -1.81, -1.34) }, { 1, V3(0.336, -2.74, -0.852) }, { 1.1, V3(0.164, -1.72, -0.871) } } } },
+		trot = { B = { roll0 = 0.02, flat = 0.423, from = 0.153, sl = 0.226, ext = 0.921, swing = { { -0.1, V3(0.516, -1.47, 3) }, { 0, V3(0.789, -1.9, 2.81) }, { 0.09, V3(0.921, -1.63, 2.88) }, { 0.548, V3(0.867, -1.28, 2.45) }, { 0.82, V3(0.387, -1.61, 2.17) }, { 0.91, V3(-0.0708, -0.769, 2.34) }, { 1, V3(0.02, -2.34, 1.39) }, { 1.1, V3(-0.0716, -0.622, 3.13) } } }, F = { roll0 = 0.119, flat = 0.315, from = 0.346, sl = 0.139, ext = 0.964, swing = { { -0.1, V3(0.18, -1.82, 2.26) }, { 0, V3(0.839, -2.58, 2) }, { 0.323, V3(1.57, -2.2, 1.88) }, { 0.48, V3(1.35, -2.32, 1.03) }, { 0.658, V3(0.501, -2.28, 0.0349) }, { 0.91, V3(-0.536, -1.74, -1.21) }, { 1, V3(0.119, -2.8, 0.0356) }, { 1.1, V3(-0.545, -1.59, -0.421) } } } },
+		gallop = { B = { roll0 = 0.02, flat = 0.352, from = 0.15, sl = -0.0828, ext = 0.92, swing = { { -0.1, V3(-0.597, -0.982, 3.2) }, { 0, V3(0.669, -1.6, 2.98) }, { 0.09, V3(0.6, -1.42, 2.85) }, { 0.28, V3(0.6, -0.78, 2.5) }, { 0.489, V3(0.45, -0.85, 1.76) }, { 0.769, V3(-0.128, -2.07, 0.755) }, { 0.91, V3(-1.22, -2.01, -1.01) }, { 1, V3(0.02, -2.12, 0.0482) }, { 1.1, V3(-1.22, -1.6, 1.25) } } }, F = { roll0 = 0.332, flat = 0.365, from = 0.15, sl = -0.187, ext = 0.972, swing = { { -0.1, V3(-0.206, -1.3, 2.94) }, { 0, V3(0.912, -1.91, 2.68) }, { 0.135, V3(1.38, -1.62, 2.82) }, { 0.457, V3(1.36, -1.75, 1.9) }, { 0.769, V3(-0.041, -2.82, -0.356) }, { 0.91, V3(-0.633, -2.37, -2.99) }, { 1, V3(0.332, -3.27, -0.324) }, { 1.1, V3(-0.671, -1.99, -0.788) } } } },
 	},
 	soft = {
 		TailA = { 1.5, 0.35, 0.5 }, TailBL = { 1.4, 0.35, 0.5 }, TailBR = { 1.45, 0.35, 0.5 }, TailCL = { 1.3, 0.35, 0.5 }, TailCR = { 1.35, 0.35, 0.5 },
@@ -98,6 +104,7 @@ function P.walk(o: Kit.Pose, p: number, i: Kit.Info)
 	o.arch = 0.03 * wave(p, 0.4, 2)
 	o.neck, o.nose = -0.24 + 0.08 * wave(p, 0.32, 2), -0.05
 	o.look, o.jaw = -0.05 * wave(p, 0.3), 0.14
+	o.BL, o.BR, o.FL, o.FR = V3(0, 0, 2.25), V3(0, 0, 2.25), V3(0, 0, 1.5), V3(0, 0, 1.5)
 	ears(o, 0.05, 0)
 	tail(o, 0.5, 1.05, 0.1, 0.45, TAU * p)
 	local _ = i
@@ -108,6 +115,7 @@ function P.trot(o: Kit.Pose, p: number, i: Kit.Info)
 	o.bend, o.arch = 0.07 * wave(p, 0.25), 0.04 + 0.03 * wave(p, 0.4, 2)
 	o.neck, o.nose = -0.26 + 0.05 * wave(p, 0.55, 2), -0.04
 	o.jaw = 0.2
+	o.BL, o.BR, o.FL, o.FR = V3(0, 0, 2.11), V3(0, 0, 2.11), V3(0, 0, 1.69), V3(0, 0, 1.69)
 	ears(o, 0.25, 0)
 	tail(o, 0.52, 1.2, 0.1, 0.35, TAU * p)
 	local _ = i
@@ -115,12 +123,12 @@ end
 -- Галоп: собрался комом над землёй, задние вынесены вперёд; толчок, вытянулся стрелой, передние тянут.
 function P.gallop(o: Kit.Pose, p: number, i: Kit.Info)
 	local on = 0.8 + 0.2 * math.clamp((i.speed - 20) / 20, 0, 1)
-	o.y = -0.5 + on * (0.14 * wave(p, 0.93) + 0.3 * wave(p, 0.92, 2))
+	o.y = -0.42 + on * (0.12 * wave(p, 0.93) + 0.26 * wave(p, 0.92, 2))
 	o.z = -0.12 * wave(p, 0.35)
-	o.pitch = on * 0.12 * wave(p, 0.3)
-	o.arch = 0.03 + on * 0.42 * wave(p, 0.94)
+	o.pitch = on * 0.13 * wave(p, 0.3)
+	o.arch = on * 0.46 * wave(p, 0.91)
 	o.roll = 0.03 * wave(p, 0.05)
-	o.BL, o.BR, o.FL, o.FR = V3(0, 0, -0.95), V3(0, 0, -0.95), V3(0, 0, -0.35), V3(0, 0, -0.35)
+	o.BL, o.BR, o.FL, o.FR = V3(0, 0, 1.33), V3(0, 0, 1.33), V3(0, 0, 2.18), V3(0, 0, 2.18)
 	o.neck = -0.4 + 0.13 * wave(p, 0.86)
 	o.nose, o.jaw = -0.06, 0.26 + 0.08 * wave(p, 0.1)
 	ears(o, 0.75, 0.12)
@@ -158,7 +166,7 @@ end
 -- Лёг на локти, спина ниже: можно садиться. Зад опускается следом за грудью.
 function P.lie(o: Kit.Pose, _: number, i: Kit.Info)
 	local breath = sin(i.t * 2.1)
-	o.y, o.pitch, o.arch = -1.95 + 0.03 * breath, -0.05, 0.02
+	o.y, o.pitch, o.arch = -1.88 + 0.03 * breath, -0.05, 0.02
 	o.FL, o.FR = V3(0.25, 0, -1.7), V3(0.25, 0, -1.45)
 	o.BL, o.BR = V3(0.35, 0, -0.35), V3(0.35, 0, -0.2)
 	o.neck, o.nose = 0.02 + 0.03 * breath, -0.05
@@ -192,7 +200,7 @@ end
 function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local t = script((i.own.trick or 0) * LONG)
 	rest(o, p, i)
-	local sit = hill(t, 0.05, 0.8, 4.75, 5.3)
+	local sit, tuck = hill(t, 0.55, 1.3, 4.75, 5.25), hill(t, 0, 0.05, 5, 5.05) -- tuck: сначала подставляет задние под себя, потом садится; обратно шагают, когда круп уже поднялся
 	i.own.soar = -1.7 * sit -- сидит низко: камера опускается вместе с ним
 	local first, gulp, second = voices(t)
 	local draw = hill(t, 0.7, 1.28, 1.34, 1.6) + 1.15 * gulp
@@ -211,7 +219,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	o.y = o.y * calm - 1.68 * sit - 0.12 * draw + 0.06 * first + 0.2 * second + 0.045 * roll(0)
 	o.z = 0.2 * sit
 	o.pitch = o.pitch * calm + 0.7 * sit - 0.07 * draw + 0.02 * first + 0.07 * second
-	o.BL, o.BR = V3(0.5, 0, -1.5) * sit, V3(0.5, 0, -1.35) * sit
+	o.BL, o.BR = V3(0.5, 0, -1.5) * tuck, V3(0.5, 0, -1.35) * tuck
 	local lift = hill(t, 3.3, 3.55, 3.85, 4.15) -- передняя лапа поджата на верхней ноте
 	o.FL, o.FR = V3(0.05, 0, 0.3) * sit, V3(0.05, 0, 0.12) * sit + V3(0, 0.75, -0.35) * lift
 	if lift > 0.02 then
@@ -259,7 +267,7 @@ local WHITE = Color3.fromHex("F2FFFF")
 function Wolf.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number, tools: any)
 	local t, b = script(u * LONG), one.body
 	local base: CFrame = one.at
-	local rock = hill(t, 0.05, 0.5, 0.7, 1.1)
+	local rock = hill(t, 0.5, 0.95, 1.1, 1.5)
 	local first, gulp, second = voices(t - 0.1)
 	local draw = hill(t, 0.85, 1.3, 1.38, 1.6) + 1.2 * gulp
 	local cry = max(first, second)
@@ -381,7 +389,7 @@ function Wolf.climb(one: any, t: number): (Stance.Spec, any)
 end
 
 -- Сход на ту же сторону: наклон, нога назад через круп, соскользнул по боку, присел, выпрямился, похлопал.
-Wolf.leave = { long = 1.15, off = 0.35, feet = 0.65, pose = function(one: any, t: number): (string?, number)
+Wolf.leave = { long = 1.15, off = 0.35, feet = 0.65, aside = 3.2, pose = function(one: any, t: number): (string?, number)
 	one.body.own.glance = one.side * -0.6 * hill(t, 0.3, 0.7, 5, 6)
 	one.body.own.fold = 1 -- хвосты сложены и опущены: с телефона они закрывали бы половину экрана
 	return "lie", 0.4
@@ -420,7 +428,7 @@ function Wolf.slide(one: any, t: number): (Stance.Spec, any)
 	}
 	local s = Stance.play(S :: any, t, ride)
 	local o: any = { step = true }
-	o.lh = { at = Kit.grip(b, -1), n = V3(-0.45, 0.85, 0.1), w = 1 - ease((t - 0.72) / 0.3) }
+	o.lh = { at = Kit.grip(b, -1), n = V3(-0.45, 0.85, 0.1), w = 1 - ease((t - 0.44) / 0.18) }
 	local lean = hill(t, 0.08, 0.2, 0.42, 0.66)
 	o.rh = if t < 0.08 then { at = Kit.grip(b, 1), n = V3(0.45, 0.85, 0.1), w = 1 - ease(t / 0.08) } else { at = (q * V3(-0.1, 0.03, 0.5)), n = V3(-0.1, 1, 0), w = lean }
 	return s, o

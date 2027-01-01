@@ -18,7 +18,16 @@ function Saddle.rest(one: any, s: Stance.Spec, over: number?)
 	local k, stand = one.doll.k, one.doll.d.stand
 	if one.look.pad then
 		local up = Kit.touch(one.body, s.hip * k + V3(0, stand, 0), turnOf(s), one.low, one.deep)
-		s.hip += V3(0, (up + (over or 0)) / k, 0)
+		-- Опора переходит с одной грани меха на другую: сама поправка догоняет за пару кадров, иначе таз подбрасывает. Далёкий скачок это другая поза, он берётся сразу.
+		local e = one.lay
+		if not e or abs(up - e.now) > 0.7 then
+			e = { t = one.body.t, was = up, now = up }
+			one.lay = e
+		elseif e.t ~= one.body.t then
+			e.dt, e.t, e.was = one.body.t - e.t, one.body.t, e.now
+		end
+		e.now = e.was + (up - e.was) * (1 - exp(-(e.dt or 0) * 28))
+		s.hip += V3(0, (e.now + (over or 0)) / k, 0)
 	end
 end
 
@@ -220,12 +229,13 @@ end
 
 -- Проводы, секунды: повернулся (корень вертит Mount), хлопнул по боку, машет рукой над головой, смотрит вслед. to: где зверь в осях игрока.
 Saddle.BYE = 2.7
-function Saddle.bye(_: any, t: number, to: Vector3): (Stance.Spec, any)
+function Saddle.bye(one: any, t: number, to: Vector3): (Stance.Spec, any)
 	local s = Stance.of({})
 	local yaw = clamp(math.atan2(-to.X, -to.Z), -1.45, 1.45)
 	local see = hill(t, 0, 0.2, 2.2, 2.65)
-	local pat, tap = hill(t, 0.02, 0.2, 0.55, 0.75), abs(sin((t - 0.18) * 12))
-	local wag, glad = hill(t, 0.75, 1.0, 2.1, 2.5), sin(t * 9.5)
+	local by = clamp(one.look.wide + 2.6 - V3(to.X, 0, to.Z).Magnitude, 0, 1) -- отошёл: по боку уже не хлопнуть, сразу машет
+	local pat, tap = by * hill(t, 0.02, 0.2, 0.55, 0.75), abs(sin((t - 0.18) * 12))
+	local wag, glad = hill(t, 0.2 + 0.55 * by, 0.5 + 0.5 * by, 2.1, 2.5), sin(t * 9.5)
 	s.look = V3(yaw * see, (0.12 + 0.1 * wag) * see, 0.07 * wag * sin(t * 4.7))
 	s.back = V3(0.1 * pat - 0.1 * wag, 0.3 * yaw * see, 0.05 * wag * glad)
 	s.rh = s.rh:Lerp(V3(0.5 - 0.5 * yaw, 0.15 + 0.16 * tap, -1.25 + 0.12 * tap), pat):Lerp(V3(0.62 + 0.4 * glad, 1.72 - 0.1 * abs(glad), -0.25), wag)
