@@ -9,6 +9,7 @@ local Haul = require(script.Parent.Haul)
 local Act = require(script.Parent.Act)
 local Acting = require(script.Parent.Acting)
 local YardGait = require(script.Parent.YardGait)
+local Serpent = require(script.Parent.Serpent)
 local Gaze = require(script.Parent.Gaze)
 local Hunt = require(script.Parent.Hunt)
 local Reach = require(script.Parent.Reach)
@@ -1574,6 +1575,17 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			pose[name] = (pose[name] or ZERO) + V3(add[1] or 0, add[2] or 0, add[3] or 0)
 		end
 	end
+	local serpent: any = nil -- двор: кристальный дракон на ходу вытягивается из кольца
+	if act and act.soft and rig.id == "crystal_dragon" then
+		local state: any = a.serpent or Serpent.new()
+		a.serpent = state
+		local k = Serpent.step(state, legs, pose, at, speed > 1 and not act.face, tau ~= nil and tau > 0 and tau < 1, speed, dt)
+		if k > 0 then
+			serpent = state
+			lift = lift * (1 - k) + Serpent.lift(state)
+			body, twist, side = body * (1 - k), twist * (1 - k), side * (1 - k)
+		end
+	end
 
 	-- Ноги и земля. Поза ставится, потом смотрю, что ушло под землю: хвост отгибается, стопа и корпус поднимаются. Так до трёх раз за кадр.
 	local nodes = rig.nodes :: any
@@ -2017,6 +2029,16 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 					x, y, z = (arm:Inverse() * turn:Inverse() * arm * CFrame.fromEulerAnglesYXZ(three.X, three.Y, three.Z)):ToEulerAnglesYXZ()
 					pose[l.bones[3]] = V3(x, y, z)
 				end
+			end
+		end
+		if serpent and act then
+			cast.mark += 1
+			local place = at * shift
+			Serpent.lay(serpent, rig, legs, pose, place * world(rig.index.Body), place * world(rig.index.Chest), at.Y)
+			cast.mark += 1
+			lack *= 1 - serpent.k
+			for _, l in legs do
+				act.tuck[l.bones[1]] = nil
 			end
 		end
 		local again = hunt ~= nil and not a.shape and Hunt.sink(hunt, dt, pass)

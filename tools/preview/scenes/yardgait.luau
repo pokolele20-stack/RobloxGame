@@ -1,7 +1,7 @@
--- Походка зверя во дворе сбоку, каждый кадр: шаг, бег, прыжок. SCENE=yardgait strip.sh gait_<зверь>_<walk|run|leap|all>[_a<уровень>]. Путь прямой, тело ведёт настоящий YardLife.
+-- Походка зверя во дворе сбоку, каждый кадр: шаг, бег, прыжок. SCENE=yardgait strip.sh gait_<зверь>_<go|walk|run|leap|all>[_a<уровень>]. Путь прямой, тело ведёт настоящий YardLife.
 -- Вместе с записью считает по правилу «Живое тело»: пятка над тазом, опора не едет, лапа не уходит из-под тела. num тоже годится.
 local arg = "--ARG"
-local mode = string.match(arg, "_(walk)") or string.match(arg, "_(run)") or string.match(arg, "_(leap)") or "all"
+local mode = string.match(arg, "_(walk)") or string.match(arg, "_(run)") or string.match(arg, "_(leap)") or string.match(arg, "_(go)") or "all"
 local s = string.gsub(string.gsub(arg, "^gait_", ""), "_" .. mode .. ".*$", "")
 local V3, CF, FLAT = Vector3.new, CFrame.new, Vector3.new(1, 0, 1)
 local Life, Rules, Walk, Acting = mod("YardLife"), require(Shared.Yard), require(Shared.Walk), mod("Acting")
@@ -39,11 +39,16 @@ local function lens()
 	local p = pet.at.Position
 	local o = V3(0, Rules.FLOOR + pet.rig.height * 0.42 + (if mode == "leap" then high * 0.4 else 0), p.Z)
 	cam.CameraType, cam.FieldOfView = Enum.CameraType.Scriptable, 24
+	if pet.s == "crystal_dragon" and mode ~= "stand" then -- вытянутый он втрое длиннее: кадр по всему телу
+		o += V3(0, -1, 8)
+		cam.CFrame = CFrame.lookAt(o + V3(size * 4, size * 0.9, size * 0.6), o)
+		return
+	end
 	cam.CFrame = CFrame.lookAt(o + V3(size * 3.4, size * 0.25, 0), o)
 end
 local nodes = {} for _, n in pet.rig.nodes do nodes[n.name] = n end
-local from = if mode == "run" then t0 + w1 + 1.4 elseif mode == "leap" then t0 + w1 + r1 - 0.3 else t0 + 1.6
-local till = if mode == "walk" then from + 1.3 elseif mode == "run" then from + 0.9 elseif mode == "leap" then from + l1 + 0.75 else t0 + w1 + r1 + l1 + 1
+local from = if mode == "go" then t0 - 0.1 elseif mode == "run" then t0 + w1 + 1.4 elseif mode == "leap" then t0 + w1 + r1 - 0.3 else t0 + 1.6
+local till = if mode == "go" then from + 1.3 elseif mode == "walk" then from + 1.3 elseif mode == "run" then from + 0.9 elseif mode == "leap" then from + l1 + (if s == "crystal_dragon" then 1.6 else 0.75) else t0 + w1 + r1 + l1 + 1
 -- Мерки по ногам за ровный шаг и ровный бег: где лапа касается и где отрывается относительно бедра (в длинах ноги, плюс вперёд), сколько стоит, насколько прямая на толчке, едет ли опора, поднимается ли пятка выше бедра.
 local stat, BYRUN = {}, nil
 local low = pet.rig.ground and pet.rig.ground.low or {}
