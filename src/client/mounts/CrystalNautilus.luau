@@ -1,0 +1,702 @@
+--!strict
+-- Кристальный наутилус. Характер: старый ворчливый буксир; седок стоит на капюшоне, как на водном мотоцикле, и держится за кристаллы. Главный миг: подобрал щупальца и раскрутился волчком, как фигурист.
+-- Как плавают наутилусы на самом деле: раковиной вперёд. Толчок: голова рывком уходит в раковину и выдавливает воду через воронку под ней, щупальца схлопываются пучком по струе.
+-- Скольжение: голова медленно выходит, набирает воду, щупальца распускаются. Струя бьёт ниже середины тела, поэтому раковина на каждом толчке кивает, как маятник.
+-- В воде он поплавок: нагрузили, осел; отпустили, выскочил и закачался. Отсюда посадка, сход и прыжок.
+-- Числа в мерках модели; у посадки, схода и трюка в studs земли. Ось −Z это ход, морда смотрит назад: модель повёрнута на пол-оборота в finish.
+local Env = require(script.Parent.Parent.Env)
+local Fx = require(script.Parent.Parent.Fx)
+local Kit = require(script.Parent.Kit)
+local Make = require(script.Parent.Parent.Make)
+local Saddle = require(script.Parent.Saddle)
+local Sound = require(script.Parent.Parent.Sound)
+local Stance = require(script.Parent.Parent.Stance)
+local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
+local sin, cos, pi, max, min, abs, clamp, exp, sqrt = math.sin, math.cos, math.pi, math.max, math.min, math.abs, math.clamp, math.exp, math.sqrt
+local wave, hill, keys, ease, near = Kit.wave, Kit.hill, Kit.keys, Kit.ease, Kit.near
+local TAU = pi * 2
+local LONG = 4.7 -- трюк, секунды
+local HOVER, BACK = 0.46, -2.4 -- висит над снегом; раковина впереди седока
+
+local DROPS: Make.Burst = { color = Color3.fromHex("7FE0F5"), color2 = Color3.fromHex("2F9FDB"), size = 0.42, life = 0.55, speed = 30, spread = 11, drag = 1.5, gravity = 46, smoke = true }
+local SNOW: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("DDF1FF"), size = 1, life = 0.5, speed = 11, smoke = true, spread = 42, gravity = 20 }
+
+local Nautilus: any = {
+	height = 9, run = 36, soak = 0.45, nose = 5.6, zoom = 19, bounce = 9, bow = 1, turn = 1.05, room = 11, spring = 1, loft = 0.1, settle = 0.3, off = 6.4, print = 0, fidget = true, bye = true, close = 0.78,
+	seat = V3(0, 3.1, 1), grip = { V3(0.4, 4, -0.7) }, wide = 2.1, hang = V3(1, -2, 0), legs = {},
+	glide = { fall = 13, flap = 34, over = 13 },
+	gaits = { -- шаг это один толчок струёй
+		{ name = "walk", gait = { from = 0, rate = function(v) return 0.55 + 0.045 * v end, duty = 0.5, high = {}, curl = {}, hit = 0, off = {} } },
+		{ name = "gallop", gait = { from = 14, rate = function(v) return 1.05 + 0.014 * v end, duty = 0.5, high = {}, curl = {}, hit = 0, off = {} } },
+	},
+	soft = { Crest = { 5, 0.3, 0.012 } },
+	poses = {},
+}
+local P = Nautilus.poses
+
+---------------------------------------------------------------------------
+-- Голова и щупальца
+---------------------------------------------------------------------------
+-- Концы вторых звеньев, по ним меряется длина.
+local TIP: { [string]: Vector3 } = { A = V3(1.9, 1.75, -3.03), B = V3(1.3, 1.07, -3.6), C = V3(0.43, 1.84, -3.84), D = V3(1.33, 0.06, -2.53) }
+type Arm = {
+	name: string, kind: string, side: number, i: number, i2: number, j: Vector3, v1: Vector3, v2: Vector3, l1: number, l2: number, r1: Vector3, r2: Vector3, out: Vector3, seed: number,
+	d1: Vector3, d2: Vector3, s1: Vector3, s2: Vector3, k: Vector3, e: Vector3,
+}
+local function build(b: any)
+	local list: { Arm } = {}
+	for n, kind in { "A", "B", "C", "D" } do
+		for _, side in { -1, 1 } do
+			local name = kind .. (if side < 0 then "L" else "R")
+			local j, k = b.homes["Tent" .. name], b.homes["Tent" .. name .. "2"]
+			local tip = TIP[kind] * V3(side, 1, 1) * b.s
+			local v1, v2 = k - j, tip - k
+			table.insert(list, {
+				name = name, kind = kind, side = side, i = b.index["Tent" .. name], i2 = b.index["Tent" .. name .. "2"], j = j, v1 = v1, v2 = v2, l1 = v1.Magnitude, l2 = v2.Magnitude, r1 = v1.Unit, r2 = v2.Unit,
+				out = (v1 * V3(1, 1, 0)).Unit, seed = n * 1.7 + side * 0.9, d1 = v1.Unit, d2 = v2.Unit, s1 = Vector3.zero, s2 = Vector3.zero, k = k, e = tip,
+			})
+		end
+	end
+	b.fan = list
+end
+local function turnTo(from: Vector3, to: Vector3): CFrame -- кратчайший поворот одного направления в другое
+	local x = from:Cross(to)
+	local m = x.Magnitude
+	return if m < 1e-5 then CFrame.identity else CFrame.fromAxisAngle(x / m, math.atan2(m, from:Dot(to)))
+end
+-- Голова в осях земли под зверем. Насколько она ушла в раковину, дописывается один раз за кадр, поверх того, что решил Kit.
+local function head(b: any): CFrame
+	if b.fresh then
+		b.fresh = false
+		local node = b.rig.nodes[b.index.Head]
+		node.rot = CF(0, 0, (b.o.ret or 0) * b.s) * node.rot
+	end
+	return Kit.bone(b, "Head")
+end
+local function onHood(b: any, p: Vector3): Vector3
+	return head(b) * (p * b.s - b.homes.Head)
+end
+local FUNNEL, SPOUT = V3(0, 0.74, -2.05), V3(0, -0.34, -1).Unit
+local function hear(at: Vector3, name: string, pitch: number, loud: number)
+	local far = (Env.camera().CFrame.Position - at).Magnitude
+	if far < 80 then
+		Sound.play(name, pitch, loud * (1 - far / 80))
+	end
+end
+-- Струя из воронки: комья воды летят вдоль неё и тают, за ними брызги; снег, по которому она прошла, вспухает.
+local WET, GOBS = { Color3.fromHex("46BDEB"), Color3.fromHex("8FE8F8"), Color3.fromHex("D5FAFF") }, 9
+type Gob = { part: BasePart, p: Vector3, v: Vector3, t: number, size: number }
+local function spray(b: any, k: number, dt: number)
+	local base = b.base :: CFrame
+	local h: CFrame = base * head(b)
+	local at, way = h * (FUNNEL * b.s - b.homes.Head), h:VectorToWorldSpace(SPOUT)
+	if (Env.camera().CFrame.Position - at).Magnitude > 110 then
+		return
+	end
+	if not b.gobs then
+		b.gobs, b.gobAt = {}, 0
+		for n = 1, GOBS do
+			local part = Make.part(V3(0.1, 0.1, 0.1), CF(at), WET[n % 3 + 1], b.rig.model, Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+			part.CastShadow, part.Transparency = false, 1
+			table.insert(b.gobs, { part = part, p = at, v = way, t = 9, size = 1 })
+		end
+	end
+	for n = 1, 2 do
+		b.gobAt = b.gobAt % GOBS + 1
+		local g: Gob = b.gobs[b.gobAt]
+		local a = b.t * 37 + n * 2.4
+		g.p, g.t, g.size = at + way * (n * 0.5), 0, (0.75 + 0.35 * abs(sin(a))) * (0.6 + 0.4 * k)
+		g.v = b.vel * 0.35 + way * (25 + 9 * k) + V3(sin(a), cos(a * 1.3), cos(a)) * 1.7
+	end
+	Fx.burst(CFrame.lookAlong(at, way) * A(-pi / 2, 0, 0), math.ceil(4 * k), DROPS)
+	if at.Y - base.Y < 3.4 then
+		Fx.burst(CFrame.lookAlong(V3(at.X, base.Y + 0.2, at.Z) + way * V3(3, 0, 3), way * V3(1, 0, 1) + V3(0, 0.75, 0)) * A(-pi / 2, 0, 0), math.ceil(3 * k), SNOW)
+	end
+	local _ = dt
+end
+local function gobs(b: any, dt: number)
+	local floor = (b.base :: CFrame).Y
+	for _, g in b.gobs or {} :: { Gob } do
+		if g.t < 9 then
+			g.t += dt
+			local u = g.t / 0.36
+			g.v = g.v * exp(-dt * 2.6) - V3(0, 30 * dt, 0)
+			g.p += g.v * dt
+			if u >= 1 or g.p.Y < floor then
+				g.t, g.part.Transparency = 9, 1
+				continue
+			end
+			local d = g.size * (0.55 + 0.9 * u) * (1 - u * u)
+			g.part.Size, g.part.CFrame, g.part.Transparency = V3(d, d, d), CF(g.p), 0.12 + 0.3 * u
+		end
+	end
+end
+local function jet(b: any, power: number)
+	b.jet, b.jetAt, b.jetK = 0, 0, power
+	hear((b.base :: CFrame).Position, "steam", 1.25 - 0.25 * power + 0.08 * sin(b.t * 31), 0.1 + 0.22 * power)
+end
+
+local DEFAULT: { [string]: number } = { ret = 0, bun = 0, fan = 0, droop = 0, limp = 0, stir = 1, rolls = 0 } -- голова в раковину; щупальца пучком, веером, вниз, безвольно; сколько сами шевелятся; крен в осях хода
+function Nautilus.finish(o: any, b: any, dt: number)
+	for k, v in DEFAULT do
+		o[k] = o[k] or v
+	end
+	if not b.fan then
+		build(b)
+	end
+	b.ndt, b.fresh = dt, true
+	local own, i = b.own, b.info
+	-- Волчок: угол помнится, и если трюк оборвали, он докручивается до целого оборота, а не отматывается.
+	if b.state == "trick" then
+		own.spin = near(own.turned or 0)
+	else
+		own.turned = 0
+		own.spin = (own.spin or 0) * exp(-dt * 7)
+	end
+	local fast = clamp(i.speed / Nautilus.run, 0, 1)
+	local drift = clamp(b.spin[3] * 0.07, -0.25, 0.25) * fast -- корму заносит наружу
+	o.yaw = (o.yaw or 0) + pi + own.spin + drift
+	-- Kit кренит по осям модели, а она задом наперёд: крен пересчитан в ход, внутрь поворота.
+	local lean = clamp(b.spin[3] * 0.085 * fast, -0.24, 0.24)
+	o.roll = -((o.roll or 0) + 1.35 * lean) - lean
+	o.z = (o.z or 0) + BACK
+	local swirl = A(0, own.spin, 0) -- в волчке середина между раковиной и седоком
+	local off = V3(0, 0, 1.35)
+	local moved = off - swirl * off
+	o.x, o.z = (o.x or 0) + moved.X, o.z + moved.Z
+	-- Толчки на ходу.
+	local going = b.gait ~= "" and b.state == b.gait
+	if going and (b.phase < (b.was0 or 1) - 0.5 or not b.went) then
+		jet(b, if b.gait == "gallop" then 0.7 + 0.3 * fast else 0.35)
+	end
+	b.went, b.was0 = going, b.phase
+	if b.jet then
+		b.jet += dt
+		if b.jet >= b.jetAt and b.base then
+			b.jetAt += 0.045
+			b.spurt = true
+		end
+		if b.jet > 0.19 then
+			b.jet = nil
+		end
+	end
+	-- Щупальца: куда смотрит каждое звено, в осях головы. Второе опаздывает за первым.
+	local axis = V3(0, -0.1, -1).Unit
+	local n = max(1, math.ceil(dt / 0.012))
+	for _, a in b.fan :: { Arm } do
+		local t = b.t
+		local stir = o.stir * 0.16
+		local d1 = a.r1:Lerp(axis + a.out * 0.16, clamp(o.bun, 0, 1)) + a.out * (o.fan * 0.8) + V3(0, -o.droop, 0.35 * o.droop)
+		d1 += V3(sin(t * 1.3 + a.seed), cos(t * 1.1 + a.seed * 2), 0) * stir
+		local d2 = (a.r2:Lerp(axis + a.out * 0.02, clamp(o.bun, 0, 1) * 0.9) + a.out * (o.fan * 1.1) + V3(0, -1.2 * o.droop, 0.2 * o.droop)):Lerp(V3(a.side * 0.3, -0.9, -0.3), o.limp)
+		d2 += V3(sin(t * 1.3 + a.seed - 1.1), cos(t * 1.1 + a.seed * 2 - 1.1), 0) * stir * 2
+		d2 += a.out * (o.whip or 0) * (b.phase_ or 0)
+		d1, d2 = d1.Unit, d2.Unit
+		for _ = 1, n do
+			local h = dt / n
+			a.s1 += ((d1 - a.d1) * 300 - a.s1 * 21) * h
+			a.d1 += a.s1 * h
+			a.s2 += ((d2 - a.d2) * 130 - a.s2 * 11) * h
+			a.d2 += a.s2 * h
+		end
+	end
+end
+-- Где локоть: тянется к to, дуга к pole.
+local function bow(a: Arm, to: Vector3, pole: Vector3): (Vector3, Vector3)
+	local d = to - a.j
+	local far = clamp(d.Magnitude, abs(a.l1 - a.l2) + 0.25 * a.l1, (a.l1 + a.l2) * 0.99)
+	local dir = d.Unit
+	local perp = pole - dir * pole:Dot(dir)
+	perp = if perp.Magnitude > 1e-3 then perp.Unit else V3(0, 1, 0)
+	local along = (a.l1 ^ 2 - a.l2 ^ 2 + far * far) / (2 * far)
+	return a.j + dir * along + perp * sqrt(max(0, a.l1 ^ 2 - along * along)), a.j + dir * far
+end
+function Nautilus.plant(b: any, _: CFrame)
+	local nodes, own = b.rig.nodes, b.own
+	local h: CFrame = head(b) * CF(-b.homes.Head) -- точки покоя головы в осях земли
+	local back = h:Inverse()
+	for _, a in b.fan :: { Arm } do
+		local d1, d2 = a.d1.Unit, a.d2.Unit
+		local at: Vector3? = own["at" .. a.name]
+		local w: number = own["w" .. a.name] or 0
+		if at and w > 0 then -- подставляет щупальце
+			local k, e = bow(a, back * at, back:VectorToObjectSpace(V3(0, 1, 0)))
+			d1, d2 = d1:Lerp((k - a.j).Unit, w).Unit, d2:Lerp((e - k).Unit, w).Unit
+		end
+		-- В снег не уходит: ложится на него.
+		local k = h * (a.j + d1 * a.l1)
+		local low = 0.24 * b.s
+		if k.Y < low then
+			d1 = (back * V3(k.X, low, k.Z) - a.j).Unit
+			k = h * (a.j + d1 * a.l1)
+		end
+		local e = k + h:VectorToWorldSpace(d2) * a.l2
+		if e.Y < 0.5 * low then
+			d2 = (back:VectorToObjectSpace(V3(e.X, 0.5 * low, e.Z) - k)).Unit
+			e = k + h:VectorToWorldSpace(d2) * a.l2
+		end
+		a.k, a.e = k, e
+		local r1 = turnTo(a.r1, d1)
+		nodes[a.i].rot = r1
+		nodes[a.i2].rot = r1:Inverse() * turnTo(r1 * a.r2, d2) * r1
+	end
+	if b.spurt then
+		b.spurt = false
+		spray(b, b.jetK or 0.5, b.ndt)
+	end
+	gobs(b, b.ndt)
+end
+
+---------------------------------------------------------------------------
+-- Позы
+---------------------------------------------------------------------------
+local function rest(o: any, i: Kit.Info)
+	local t = i.t
+	o.y, o.pitch, o.rolls = HOVER + 0.07 * sin(t * 1.7), 0.03 * sin(t * 1.7 - 0.9), 0
+	o.roll = 0.025 * sin(t * 1.1)
+	o.ret = 0.07 + 0.07 * sin(t * 2.3) -- дышит
+	o.look = 0.22 * sin(t * 0.47) + 0.1 * sin(t * 1.13)
+	o.bun, o.fan, o.stir = 0.1, 0.12 * sin(t * 2.3 + 2.4), 1
+end
+function P.idle(o: any, _: number, i: Kit.Info)
+	rest(o, i)
+end
+-- Толчок: on во сколько раз сильнее. 0 это миг, когда голова пошла в раковину.
+local function pulse(o: any, p: number, on: number)
+	local draw = ease(p / 0.17) * (1 - ease((p - 0.24) / 0.6)) -- рывком внутрь, медленно наружу
+	o.ret = 0.42 * on * draw
+	o.z = -on * 0.42 * (sin(TAU * (p - 0.3)) + 0.17 * sin(2 * TAU * (p - 0.3))) -- быстрее всего в конце толчка, дальше вода тормозит
+	o.pitch = -0.1 - 0.16 * on + on * (0.11 * wave(p, 0.24) + 0.03 * wave(p, 0.2, 2)) -- струя ниже середины: нос вверх, потом качнуло обратно
+	o.y = HOVER + 0.08 + on * 0.1 * wave(p, 0.32)
+	o.bun = 0.45 + 0.55 * hill(p, 0.0, 0.13, 0.36, 0.92)
+	o.fan = -0.05 + on * 0.5 * hill(p, 0.42, 0.9, 0.96, 1.06) * (1 - 0) + on * 0.5 * (1 - ease(p / 0.07))
+	o.stir = 0.4
+end
+function P.walk(o: any, p: number, i: Kit.Info)
+	pulse(o, p, 0.6)
+	o.roll = 0.03 * wave(p, 0.3)
+	o.look = 0.12 * sin(i.t * 0.9)
+end
+function P.gallop(o: any, p: number, i: Kit.Info)
+	pulse(o, p, 0.85 + 0.15 * clamp((i.speed - 20) / 16, 0, 1))
+	o.look = 0.05 * sin(i.t * 1.3)
+end
+-- Прыжок: струя вниз, раковина задралась; наверху раскрыл щупальца зонтом и опускается, качаясь, как лист.
+function P.air(o: any, _: number, i: Kit.Info)
+	local f = i.own.flap or 0.8
+	local shot = 1 - ease((f - 0.12) / 0.42)
+	local calm = ease((f - 0.3) / 0.5)
+	o.y = HOVER
+	o.pitch = 0.46 * shot + calm * 0.1 * sin((f - 0.3) * 4.2)
+	o.roll = calm * 0.11 * sin((f - 0.3) * 2.9)
+	o.ret = 0.4 * ease(f / 0.1) * (1 - ease((f - 0.2) / 0.5))
+	o.bun, o.droop = 1 - calm, 0.25 * shot + 0.1 * calm
+	o.fan = 0.75 * calm
+	o.stir = 0.5
+end
+function P.land(o: any, _: number, i: Kit.Info)
+	rest(o, i)
+	o.fan, o.y = 0.35, HOVER - 0.1
+end
+P.lie = P.land
+-- Посадка и сход. own.low: лёг на снег; own.list: накренило к игроку; own.face: глядит на него; own.dip: просел под весом.
+function P.offer(o: any, _: number, i: Kit.Info)
+	rest(o, i)
+	local own = i.own
+	local side = own.side or -1
+	local low = own.low or 0
+	o.y += (-0.66 - HOVER) * low - 0.32 * (own.dip or 0)
+	o.roll = o.roll * (1 - 0.5 * low) - side * (own.list or 0)
+	o.pitch = o.pitch * (1 - 0.5 * low) + (own.heel or 0)
+	o.look = o.look * (1 - abs(own.face or 0)) + side * (own.face or 0)
+	o.nose = own.nod or 0
+	o.ret = o.ret * (1 - low) + (own.gulp or 0)
+	o.fan, o.stir = 0.15 * low + (own.glad or 0), 0.6
+end
+
+---------------------------------------------------------------------------
+-- Седок: стоит на капюшоне боком к волне, левая нога впереди
+---------------------------------------------------------------------------
+local LEFT, RIGHT = V3(0.36, 2.62, -1.12), V3(-0.36, 2.33, -1.66)
+local HORN = V3(0.44, 4.0, -0.67)
+function Nautilus.rest(b: any, side: number): Vector3
+	return Kit.bone(b, "Crest") * (V3(-HORN.X * side, HORN.Y, HORN.Z) * b.s - b.homes.Crest)
+end
+function Nautilus.chair(b: any): CFrame -- платформа под ногами
+	return CF((onHood(b, LEFT) + onHood(b, RIGHT)) / 2) * b.body.Rotation * A(0, pi, 0)
+end
+function Nautilus.tall(one: any): number
+	return (3.15 + 0.3) * one.body.s + 2.2
+end
+local function stand(one: any): Stance.Spec
+	local b, k = one.body, one.doll.k
+	local i, p = b.info, b.phase
+	local fast = ease(clamp(i.speed / Nautilus.run, 0, 1))
+	local l, r = onHood(b, LEFT), onHood(b, RIGHT)
+	local spin = b.own.spin or 0
+	local face = A(0, spin, 0)
+	local stiff = not one.doll.man.limbs.LF or not one.doll.man.limbs.LF.b -- R6: колен нет
+	local air = one.air > 0
+	local shock = if i.speed > 2 and not air then fast * wave(p, 0.14) else 0 -- рывок струи: руки натянулись, тело отстало
+	local toss = if air then 0.45 * hill(one.leap, 0.1, 0.3, 0.55, 0.95) else 0 -- на взлёте подошвы отрываются, держится руками
+	local bend = (0.16 + 0.12 * fast + 0.1 * shock + 1.1 * max(0, one.crouch) + 0.5 * one.rush - 0.25 * toss) * k
+	if stiff then
+		bend = 0.12 * k
+	end
+	local hip = (l + r) / 2 + face * V3(0.35 * one.lean.Z, 0, 0.1 + 0.16 * fast + 0.16 * shock + 0.3 * one.rush) + V3(0, toss - bend, 0)
+	local _, _, rz = Kit.seat(b):ToEulerAnglesYXZ()
+	local s: Stance.Spec = {
+		hip = hip / k,
+		lean = V3(0.1 + 0.12 * fast - 0.08 * shock + one.lean.X * 0.5 + 0.2 * one.rush, spin, one.lean.Z * 1.1 - rz * 0.35),
+		back = V3(0.1 + 0.12 * fast - 0.1 * fast * wave(p, 0.22) + one.drag.X * 0.8 + 0.6 * one.crouch, one.drag.Y, one.drag.Z * 0.7),
+		look = V3(one.gaze + spin, 0.05 + 0.12 * fast + 0.2 * one.rush, -one.drag.Z * 0.5),
+		lh = V3(0.45, -1.2, -0.9), rh = V3(0.45, -1.2, -0.9), lf = Vector3.zero, rf = Vector3.zero, lt = V3(spin + 0.15, 0, 0), rt = V3(-spin + 0.45, 0, 0), tilt = Vector3.zero,
+	}
+	local up = V3(0, toss * 0.7, 0)
+	s.lf, s.rf = V3(-(l + up).X, (l + up).Y, (l + up).Z) / k, (r + up) / k
+	return s
+end
+function Nautilus.sit(one: any, _: any, _: number): Stance.Spec
+	return stand(one)
+end
+
+---------------------------------------------------------------------------
+-- Приход, посадка, сход, уход
+---------------------------------------------------------------------------
+local X, Z = -4.3, 2.1 -- где стоит игрок: сбоку от головы
+function Nautilus.berth(one: any): CFrame
+	return A(0, -one.side * pi / 2, 0) * CF(-one.side * -X, 0, -Z)
+end
+local RISE, OUT = 1.5, 0.36
+function Nautilus.enter(one: any, _: CFrame)
+	if one.hits.dig then
+		one.gap = RISE
+	end
+end
+local function arm(b: any, side: number, kind: string, at: Vector3?, w: number) -- щупальце kind с бока side тянется к at
+	local name = kind .. (if side < 0 then "R" else "L") -- модель задом наперёд: слева по ходу её правые
+	b.own["at" .. name], b.own["w" .. name] = at, w
+end
+-- Поплавок: из-под снега вылетает выше своей воды и качается, пока не успокоится.
+function Nautilus.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame, string?, number)
+	local b, t, side = one.body, one.t, one.side
+	local own = b.own
+	own.side = side
+	local left = one.gap - t
+	local w = ease(1 - left / 0.42)
+	own.low, own.face, own.list, own.dip, own.nod, own.heel, own.gulp, own.glad = w, 0.85 * ease(1 - left / 0.6), 0.1 * w, 0, 0, 0, 0, 0
+	arm(b, side, "A", V3(side * 3.5, 0.75, Z + 0.1), ease(1 - left / 0.3))
+	if not one.hits.dig then
+		return base, if left < 0.5 then "offer" else nil, 0.3
+	end
+	base = one.goal
+	local at = base.Position
+	local m = if t < OUT then ease(t / OUT) else 1 - ease((t - OUT) / 0.3)
+	tools.mound(one, at, m, if t < OUT then m * sin(t * 46) else 0, 1.15)
+	local u = t - OUT
+	if u > 0 and not one.hits.out then
+		one.hits.out = true
+		tools.blast(at)
+		tools.hear(at, "geyser", 1.2, 0.5)
+	end
+	local y, turn = -10, 0
+	if u > 0 then
+		y = if u < 0.2 then -10 + 12.6 * (1 - (1 - u / 0.2) ^ 2) else 2.6 * exp(-3.4 * (u - 0.2)) * cos(10.5 * (u - 0.2)) * (1 - w) -- вылетел, плюхнулся, закачался
+		turn = -2.4 * side * (1 - ease(u / 0.75))
+	end
+	local _ = dt
+	return base * CF(0, y, 0) * A(0, turn, 0), if left < 0.5 then "offer" else "pop", if left < 0.5 then 0.35 else 0.05
+end
+function P.pop(o: any, _: number, i: Kit.Info)
+	rest(o, i)
+	o.pitch, o.fan, o.bun, o.droop = 0.12 * sin(i.t * 9), 0.5, 0, 0.15
+end
+
+local SIT = 0.62 -- вес встал на капюшон
+Nautilus.board = { long = 1.45, root = 0.3, free = 1.0, sat = SIT, weight = 3.2, pose = function(one: any, t: number): (string?, number)
+	local own = one.body.own
+	own.side = one.side
+	local u = max(0, t - 0.92)
+	own.low = if u > 0 then exp(-5.2 * u) * cos(6.5 * u) else 1 -- всплыл с грузом и качнулся
+	own.face = 0.85 * (1 - ease((t - 0.25) / 0.4))
+	own.list = 0.1 * (1 - ease((t - 0.55) / 0.4)) + 0.1 * hill(t, 0.28, 0.5, 0.56, 0.74) -- его кренит туда, где вес
+	own.heel = 0.1 * hill(t, SIT - 0.04, SIT + 0.12, SIT + 0.2, 1.1)
+	own.dip = hill(t, SIT - 0.03, SIT + 0.09, SIT + 0.12, SIT + 0.4)
+	own.gulp = 0.25 * hill(t, 0.86, 0.95, 1.0, 1.35)
+	if t > 0.9 and not one.hits.lift then
+		one.hits.lift = true
+		jet(one.body, 0.7)
+	end
+	return "offer", 0.2
+end }
+local function flipX(v: Vector3, side: number): Vector3
+	return if side > 0 then V3(-v.X, v.Y, v.Z) else v
+end
+local BROW = V3(1.0, 2.5, -1.28)
+-- Правая нога на щупальце, оно поднимает; левая шагает на капюшон, за ней правая; повернулся по ходу и взялся за кристаллы.
+function Nautilus.climb(one: any, t: number): (Stance.Spec, any)
+	local b, k, side = one.body, one.doll.k, one.side
+	local ride = stand(one)
+	if side > 0 then
+		ride = Stance.flip(ride)
+	end
+	local H = ride.hip * k
+	local yaw = -pi / 2
+	local turn = yaw * (1 - ease((t - 0.42) / 0.5))
+	local L1, R1 = V3(ride.lf.X * -k, ride.lf.Y * k, ride.lf.Z * k), ride.rf * k
+	local path = {
+		{ 0, V3(X, 0, Z) }, { 0.14, V3(X + 0.1, -0.3 * k, Z + 0.05) }, { 0.3, V3(X + 0.55, -0.05, Z + 0.1) }, { 0.48, V3(-2.75, 1.55, Z) }, { SIT, V3(-1.35, L1.Y + 0.05, 0.5 * (Z + H.Z)) }, { 0.8, V3(-0.4, H.Y - 0.12, H.Z) }, { 0.95, H },
+	}
+	local hip: Vector3 = keys(path, t)
+	-- Щупальце-ступенька: лежит у ног, принимает ступню, поднимает и уходит из-под неё.
+	local tread: Vector3 = keys({ { 0.24, V3(-3.55, 0.95, Z + 0.2) }, { 0.34, V3(-3.5, 0.95, Z + 0.2) }, { 0.6, V3(-2.95, 2.25, Z + 0.25) }, { 0.7, V3(-2.9, 2.3, Z + 0.25) } }, t)
+	local leave_ = ease((t - 0.7) / 0.28)
+	arm(b, side, "A", flipX(tread + V3(0.15, -0.28 - 1.1 * leave_, 0.5 * leave_), side), 1 - ease((t - 0.76) / 0.3))
+	local floor = CF(X, 0, Z) * A(0, yaw, 0)
+	local function step_(from: Vector3, to: Vector3, a: number, c: number, high: number): Vector3
+		local u = clamp((t - a) / (c - a), 0, 1)
+		return from:Lerp(to, ease(u)) + V3(0, high * sin(pi * u), 0)
+	end
+	local lf = step_(floor * V3(-0.5 * k, 0, 0), L1, 0.34, SIT, 1.0)
+	local rf = if t < 0.66 then step_(floor * V3(0.5 * k, 0, 0), tread, 0.1, 0.26, 0.35) else step_(tread, R1, 0.66, 0.88, 0.45)
+	local s = Stance.of({})
+	s.hip = hip / k
+	local push = hill(t, 0.26, 0.42, 0.5, 0.66)
+	s.lean = V3(0.16 * hill(t, 0.04, 0.2, 0.4, 0.62) + 0.1 * push, turn, 0.12 * push)
+	s.back = V3(0.3 * hill(t, 0.05, 0.2, 0.36, 0.6) + 0.1 * push, 0, 0)
+	s.look = V3(turn * (1 - 0.35 * hill(t, 0.3, 0.42, 0.6, 0.8)), -0.42 * hill(t, 0.04, 0.16, 0.5, 0.72), 0)
+	s.lf, s.rf = V3(-lf.X, lf.Y, lf.Z) / k, rf / k
+	s.lt, s.rt = V3(turn, 0.35 * hill(t, 0.3, 0.38, 0.5, 0.62), 0), V3(-turn, 0.3 * hill(t, 0.1, 0.16, 0.2, 0.26) + 0.4 * hill(t, 0.64, 0.7, 0.76, 0.86), 0)
+	s.lh = V3(0.4, -1.3, -0.8)
+	s.rh = V3(0.4, -1.5, -0.3):Lerp(V3(1.25, 0.1, -0.15), hill(t, 0.22, 0.44, 0.62, 0.84)) -- правая балансирует
+	s = Stance.mix(s, ride, ease((t - 0.82) / 0.18))
+	local brow = hill(t, 0.04, 0.2, 0.52, 0.64)
+	local o: any = { step = t < 0.3 }
+	local horn1, horn2 = ease((t - 0.66) / 0.16), ease((t - 0.8) / 0.16)
+	if horn1 > 0 then
+		o.lh = { at = flipX(Nautilus.rest(b, side * 1 < 0 and -1 or 1), side), n = V3(-0.45, 0.85, 0.1), w = horn1 }
+	elseif brow > 0 then
+		o.lh = { at = flipX(onHood(b, BROW * V3(-side, 1, 1)), side) + V3(0, 0.1, 0), n = V3(-0.5, 0.85, 0), w = brow }
+	end
+	o.rh = if horn2 > 0 then { at = flipX(Nautilus.rest(b, side < 0 and 1 or -1), side), n = V3(0.45, 0.85, 0.1), w = horn2 } else nil
+	-- Вес пришёл: колени сыграли, потом его качнуло вместе с поплавком.
+	local give = hill(t, SIT, SIT + 0.1, SIT + 0.13, SIT + 0.34) + 0.8 * hill(t, 0.96, 1.08, 1.12, 1.4)
+	s.hip -= V3(0, 0.34 * give, 0)
+	s.back += V3(0.2 * give, 0, 0)
+	s.look += V3(0, -0.1 * give, 0)
+	return s, o
+end
+
+local JUMP, LAND = 0.27, 0.66
+local GO = V3(-5, 0, 1.5)
+Nautilus.leave = { long = 1.1, off = JUMP, feet = LAND, pose = function(one: any, t: number): (string?, number)
+	local own = one.body.own
+	own.side = one.side
+	local u = max(0, t - JUMP)
+	own.low = 0.24 * ease(t / 0.16) * (if u > 0 then exp(-3.2 * u) * cos(9.5 * u) else 1) -- присел под толчок, облегчённый выскочил и качается
+	own.list = 0.12 * ease(t / 0.18) * (if u > 0 then exp(-4 * u) * cos(8 * u) else 1)
+	own.face = 0.85 * ease((t - 0.35) / 0.3)
+	own.dip, own.heel = 0, 0.05 * hill(t, 0, 0.16, 0.26, 0.5)
+	own.nod, own.gulp, own.glad = 0, 0.12 * hill(t, 0.1, 0.24, 0.3, 0.6), 0.3 * hill(t, JUMP, 0.45, 0.6, 1.0)
+	for _, name in { "AL", "AR" } do
+		own["w" .. name] = 0
+	end
+	return "offer", 0.16
+end }
+function Nautilus.spot(one: any): CFrame
+	return CF(-GO.X * one.side, 0, GO.Z) * A(0, -one.side * 0.5, 0)
+end
+-- Присел, оттолкнулся от капюшона и соскочил вбок, как с доски; приземлился на обе.
+function Nautilus.slide(one: any, t: number): (Stance.Spec, any)
+	local b, k, side = one.body, one.doll.k, one.side
+	local ride = stand(one)
+	if side > 0 then
+		ride = Stance.flip(ride)
+	end
+	local H = ride.hip * k
+	if t > 0.24 then -- капюшон ушёл из-под ног: дальше он сам
+		one.fly = one.fly or H
+		H = one.fly
+	else
+		one.fly = nil
+	end
+	local turn = 0.5 * ease((t - 0.14) / 0.42)
+	local crouch = hill(t, 0, 0.15, 0.17, 0.28)
+	local path = {
+		{ 0, H }, { 0.15, H + V3(-0.25, -0.55 * k, 0.05) }, { JUMP, H + V3(-0.95, 0.35, 0) }, { 0.4, V3(GO.X * 0.52, H.Y + 0.85, (H.Z + GO.Z) / 2) }, { 0.54, V3(GO.X * 0.8, 0.62 * H.Y + 0.3, GO.Z) }, { LAND, V3(GO.X, 0.05, GO.Z) }, { LAND + 0.1, V3(GO.X, -0.85 * k, GO.Z) }, { LAND + 0.36, V3(GO.X, 0, GO.Z) },
+	}
+	local hip: Vector3 = keys(path, t)
+	local fly = hill(t, 0.2, 0.3, 0.5, LAND)
+	local dip = hill(t, LAND - 0.03, LAND + 0.1, LAND + 0.12, LAND + 0.36)
+	local s = Stance.of({})
+	s.hip = hip / k
+	s.lean = V3(0.2 * crouch - 0.12 * fly + 0.26 * dip, turn, -0.2 * hill(t, 0.06, 0.2, 0.3, 0.5))
+	s.back = V3(0.25 * crouch - 0.1 * fly + 0.32 * dip, 0, 0)
+	s.look = V3(turn + 0.5 * hill(t, 0, 0.12, 0.3, 0.5), -0.35 * hill(t, 0.02, 0.14, 0.5, 0.75), 0)
+	local st = one.doll.d.stand
+	local spin = A(0, turn, 0)
+	local function foot(x: number, from: Vector3, a: number): Vector3
+		local tuck = hip + V3(0, st, 0) + spin * (V3(0.5 * x, -1.95, if x < 0 then -0.55 else 0.35) * k * (st / 3 / k)) -- поджаты в полёте, левая впереди
+		local down = V3(GO.X, 0, GO.Z) + A(0, 0.5, 0) * V3(0.55 * k * x, 0, if x < 0 then -0.25 else 0.2)
+		local f = from:Lerp(tuck, ease((t - a) / 0.12)):Lerp(down, ease((t - 0.5) / (LAND - 0.5)))
+		return V3(f.X * x, max(0, f.Y), f.Z) / k
+	end
+	s.lf, s.rf = foot(-1, V3(-ride.lf.X, ride.lf.Y, ride.lf.Z) * k, 0.2), foot(1, ride.rf * k, 0.25)
+	local toe = 0.45 * hill(t, 0.2, 0.3, 0.46, LAND)
+	s.lt, s.rt = V3(turn + 0.1, toe, 0), V3(-turn + 0.15, toe, 0)
+	-- Руки взлетают с толчком, на снегу ловят равновесие.
+	local wing, calm = hill(t, 0.16, 0.36, 0.5, LAND + 0.12), ease((t - LAND - 0.1) / 0.24)
+	s.lh = V3(0.4, -1.2, -0.8):Lerp(V3(1.35, 0.55, -0.2), wing):Lerp(V3(0.75, -0.7, -0.95), dip):Lerp(V3(0.4, -1.75, -0.1), calm)
+	s.rh = V3(0.4, -1.2, -0.8):Lerp(V3(1.3, 0.75, 0.1), wing):Lerp(V3(0.85, -0.6, -0.8), dip):Lerp(V3(0.4, -1.75, -0.1), calm)
+	s = Stance.mix(ride, s, ease((t - 0.02) / 0.14))
+	local o: any = { step = t > 0.3 }
+	local hold1, hold2 = 1 - ease((t - 0.1) / 0.12), 1 - ease((t - 0.16) / 0.12)
+	o.lh = if hold1 > 0 then { at = flipX(Nautilus.rest(b, if side < 0 then -1 else 1), side), n = V3(-0.45, 0.85, 0.1), w = hold1 } else nil
+	o.rh = if hold2 > 0 then { at = flipX(Nautilus.rest(b, if side < 0 then 1 else -1), side), n = V3(0.45, 0.85, 0.1), w = hold2 } else nil
+	return s, o
+end
+
+-- Уходит: качается, машет щупальцем, втягивает голову и двумя толчками уносится раковиной вперёд; третьим ныряет в снег.
+function P.away(o: any, _: number, i: Kit.Info)
+	rest(o, i)
+	local t = i.own.gone or 0
+	local side = i.own.side or -1
+	o.look = side * 0.85 * (1 - ease((t - 0.95) / 0.3))
+	local tuck = hill(t, 1.05, 1.2, 1.35, 1.6) + hill(t, 1.62, 1.74, 2.3, 2.6)
+	o.ret, o.bun, o.fan = o.ret + 0.36 * tuck, clamp(tuck, 0.1, 1), 0
+	o.y = HOVER * (1 + 0.5 * exp(-2.4 * t) * sin(9 * t))
+	o.pitch = 0.16 * hill(t, 1.05, 1.2, 1.3, 1.6)
+end
+function Nautilus.depart(q: any, dt: number, tools: any): (CFrame, string?, number, boolean)
+	local b, t = q.body, q.t
+	local own = b.own
+	local side = own.side or -1
+	own.gone = t
+	local hi = hill(t, 0.05, 0.3, 0.85, 1.05)
+	arm(b, side, "A", V3(side * (3.1 + 0.9 * sin(t * 12)), 6.4, 3.4), hi)
+	for n, at in { 1.06, 1.63 } do
+		if t > at and not q["j" .. n] then
+			q["j" .. n] = true
+			jet(b, 1)
+		end
+	end
+	if t > 1.06 then
+		local kick = (if t < 1.2 or t > 1.63 and t < 1.77 then 150 else 0) - 1.6 * q.v
+		q.v = max(0, q.v + kick * dt)
+		local curve = clamp(q.turn * 5, -3.6, 3.6) * min(1, (t - 1.06) / 0.2) * dt
+		q.turn -= curve
+		q.at = q.at * A(0, curve, 0) * CF(0, 0, -q.v * dt)
+	end
+	local dive = clamp((t - 1.85) / 0.55, 0, 1)
+	if dive > 0.34 and not q.dug then
+		q.dug = true
+		tools.puff((q.at * CF(0, 0.3, -4)).Position, 1.4)
+		tools.hear(q.at.Position, "snow_hit", 0.9, 0.5)
+	end
+	return q.at * CF(0, 1.7 * sin(pi * min(1, dive * 1.5)) - 11 * dive * dive, 0) * A(-0.95 * ease(dive * 1.3), 0, 0), "away", 0.25, dive >= 1
+end
+
+---------------------------------------------------------------------------
+-- Трюк: волчок
+---------------------------------------------------------------------------
+Nautilus.trick = { long = LONG, sound = 3.35 / LONG, event = "big" }
+local GOES, TUCK, OPEN, STOP = 0.5, 1.05, 2.05, 2.8
+-- Скорость вращения: толкнулся струёй, подобрал щупальца и ускорился сам, раскрыл и встал. Сумма ровно два оборота.
+local SPEED = { { GOES, 0 }, { 0.72, 0.42 }, { TUCK, 0.5 }, { 1.35, 1 }, { OPEN - 0.1, 1 }, { STOP, 0 } }
+local TURNS: { number } = {}
+do
+	local sum = 0
+	for n = 0, 200 do
+		TURNS[n + 1] = sum
+		sum += max(0, keys(SPEED, n / 200 * LONG))
+	end
+	for n, v in TURNS do
+		TURNS[n] = v / sum * 2 * TAU
+	end
+end
+local function turned(t: number): number
+	local x = clamp(t / LONG, 0, 1) * 200
+	local n = min(199, math.floor(x))
+	return TURNS[n + 1] + (TURNS[n + 2] - TURNS[n + 1]) * (x - n) - 0.34 * hill(t, 0.08, 0.42, 0.46, 0.8) + 0.2 * hill(t, STOP - 0.3, STOP - 0.02, STOP, STOP + 0.45)
+end
+function P.trick(o: any, _: number, i: Kit.Info)
+	rest(o, i)
+	local t = (i.own.trick or 0) * LONG
+	local wind = hill(t, 0.05, 0.4, 0.5, 0.75) -- замахнулся в другую сторону, раскрылся
+	local tuck = hill(t, TUCK - 0.05, TUCK + 0.22, OPEN - 0.05, OPEN + 0.14)
+	local brake = hill(t, OPEN, OPEN + 0.16, STOP - 0.15, STOP + 0.25)
+	local daze = hill(t, STOP - 0.1, STOP + 0.2, 3.7, 4.1)
+	local proud = hill(t, 3.3, 3.5, 3.9, 4.4)
+	o.y = HOVER - 0.34 * wind + 1.15 * hill(t, 0.55, 1.5, 2.0, 2.85) + 0.14 * daze * sin((t - STOP) * 5)
+	o.fan = 0.6 * wind + 0.5 * hill(t, 0.5, 0.62, 0.95, TUCK + 0.05) + 0.95 * brake + 0.3 * proud
+	o.bun, o.ret = tuck, o.ret + 0.5 * tuck + 0.14 * proud * abs(sin((t - 3.3) * 7))
+	o.stir = 1 - tuck
+	o.pitch = 0.1 * hill(t, 0.5, 0.7, 1.9, 2.5) + 0.13 * daze * sin((t - STOP) * 5.2 + 1.4)
+	o.roll = 0.15 * daze * sin((t - STOP) * 5.2)
+	o.limp = 0.85 * daze * (1 - proud)
+	o.look = o.look * (1 - tuck) + 0.3 * daze * sin((t - STOP) * 5.2 - 0.8)
+	o.tilt = 0.35 * daze * sin((t - STOP) * 5.2 - 0.5)
+end
+function Nautilus.stunt(one: any, u: number, s: Stance.Spec, hands: any, dt: number, tools: any)
+	local b, t = one.body, u * LONG
+	b.own.turned = turned(t)
+	local spin = near(b.own.turned)
+	local hits = one.hits
+	if t < 0.3 then
+		hits.whirl, hits.brake, hits.cheer, b.vortex = false, false, false, 0
+	end
+	if t > GOES and not hits.whirl then
+		hits.whirl = true
+		jet(b, 1)
+		tools.hear(one.at.Position, "whoosh", 0.8, 0.5)
+	end
+	if t > TUCK + 0.1 and not hits.brake then
+		hits.brake = true
+		tools.hear(one.at.Position, "whoosh", 1.3, 0.55)
+	end
+	-- Снег поднимается за ним спиралью.
+	b.vortex = (b.vortex or 0) + dt
+	if t > 0.75 and t < 2.35 and b.vortex > 0.045 then
+		b.vortex = 0
+		local w = (t - 0.75) / 1.6
+		for n = 0, 1 do
+			local a = b.own.turned * 1.25 + n * pi
+			local r = 6.2 - 2 * w
+			Fx.burst(one.at * A(0, a, 0) * CF(r, 0.4 + 6.5 * w * (0.6 + 0.4 * n), 0) * A(-1.15, 0, 0), 3, SNOW)
+		end
+	end
+	local look = hill(t, 0.05, 0.25, 0.4, 0.6)
+	local tuck = hill(t, 0.55, TUCK + 0.2, OPEN - 0.05, OPEN + 0.25)
+	local daze = hill(t, STOP - 0.15, STOP + 0.2, 3.35, 3.65)
+	local joy = hill(t, 3.5, 3.75, 4.25, 4.6)
+	local sway = (t - STOP) * 5.2
+	s.hip -= V3(0, 0.5 * tuck + 0.2 * look + 0.15 * daze - 0.12 * joy * abs(sin((t - 3.5) * 8)), 0)
+	s.lean += V3(0.18 * tuck - 0.1 * daze * cos(sway), 0, -0.2 * daze * sin(sway))
+	s.back += V3(0.3 * tuck + 0.12 * daze - 0.2 * joy, 0.3 * look, 0.24 * daze * sin(sway - 0.7))
+	s.look += V3(0.55 * look + 0.5 * daze * sin(sway - 1.2), -0.25 * tuck - 0.1 * daze * cos(sway - 1) + 0.2 * joy, 0.35 * daze * sin(sway - 1))
+	-- Остановился: одной рукой держится, другой ловит равновесие; пришёл в себя и вскинул кулак.
+	local free = max(daze, joy)
+	hands.rh = { free = free }
+	local pump = abs(sin((t - 3.5) * 8))
+	s.rh = s.rh:Lerp(V3(1.3, 0.1 + 0.35 * sin(sway), -0.3 * cos(sway)), daze):Lerp(V3(0.45, 1.55 + 0.25 * pump, -0.35), joy)
+	local _ = spin
+end
+function Nautilus.flap(one: any, tools: any) -- струя вниз: зовёт Mount на толчке и на втором нажатии
+	jet(one.body, 1.5)
+	local base: CFrame = one.at
+	local floor = V3(base.X, base.Y - one.up, base.Z)
+	if one.up < 7 then
+		for n = 0, 4 do
+			Fx.burst(CF(floor) * A(0, n * TAU / 5, 0) * CF(0, 0.2, -1.6) * A(-1.2, 0, 0), 3, SNOW)
+		end
+	end
+	tools.hear(floor, "geyser", 1.35, 0.4)
+end
+function Nautilus.thud(one: any, power: number, tools: any)
+	for n = 0, 5 do
+		Fx.burst(one.at * A(0, n * pi / 3, 0) * CF(0, 0.2, -2.4) * A(-1, 0, 0), math.ceil(3 * power), SNOW)
+	end
+	tools.hear(one.at.Position, "drip", 0.7, 0.4 * power)
+end
+
+return Nautilus :: Kit.Look

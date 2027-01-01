@@ -68,7 +68,10 @@ Mount.input = function() return stick end
 Net.Send = function(name) if name == "Mount.Off" then me.attrs.Mount = nil end end
 local cam = WS.CurrentCamera
 -- Чужой: его ведёт не этот экран. Корень приходит двадцать раз в секунду с опозданием 0,15 с и между письмами плавно догоняет, как по сети.
-local KIND = if string.find(arg, "_kraken") then "candy_kraken" elseif string.find(arg, "_dome") then "prism_ceratops" elseif string.find(arg, "_fire") then "inferno_dragon" elseif string.find(arg, "_hoop") then "hoop_cobra" elseif string.find(arg, "_mammoth") then "frost_mammoth" elseif string.find(arg, "_hare") then "frost_jerboa" else "storm_wolf"
+local SEA: { [string]: { any } } = { kraken = { "candy_kraken", 1.5, 2.2 }, nautilus = { "crystal_nautilus", 1.3, 1.2 }, narwhal = { "frost_narwhal", 1.3, 0.5 }, hippocampus = { "candy_hippocampus", 1.3, 1 }, glaucus = { "candy_glaucus", 1.2, 0 }, angler = { "toxic_angler", 1.3, 1 }, hydra = { "toxic_hydra", 1.6, 2 }, anomalocaris = { "star_anomalocaris", 1.3, 0.5 }, leviathan = { "astral_leviathan", 1.6, 1.5 } } -- вид, во сколько раз дальше камера, насколько выше целит
+local sea = nil
+for word, v in SEA do if string.find(arg, "_" .. word) then sea = v end end
+local KIND = if sea then sea[1] elseif string.find(arg, "_dome") then "prism_ceratops" elseif string.find(arg, "_fire") then "inferno_dragon" elseif string.find(arg, "_hoop") then "hoop_cobra" elseif string.find(arg, "_mammoth") then "frost_mammoth" elseif string.find(arg, "_hare") then "frost_jerboa" else "storm_wolf"
 local guest = string.find(arg, "_guest") ~= nil
 local mail, truth, sentAt = {}, nil, 0
 if guest then
@@ -90,8 +93,8 @@ local function net(dt)
 end
 local VIEW = { open = { V3(-13, 5, -13), V3(-1, 4, 0), 42 }, side = { V3(19, 5, 0), V3(0, 4.3, 0), 42 }, left = { V3(-19, 5, 0), V3(0, 4.3, 0), 42 }, legs = { V3(15, 3, 0.5), V3(0, 2.7, 0.5), 34 }, near = { V3(11, 7, 1), V3(0, 6, 0.5), 45 }, front = { V3(2.5, 6, -19), V3(0, 4.6, 0), 42 }, back = { V3(3, 10, 17), V3(0, 5, 0), 45 }, top = { V3(1, 26, 9), V3(0, 3, 0), 40 }, face = { V3(-6, 7.5, -17), V3(0, 4.6, 0), 42 }, quarter = { V3(-13, 7, -13), V3(0, 4.4, 0), 42 } }
 local see, eye, turn, last = nil, nil, nil, nil
-local big = if string.find(arg, "_kraken") then 1.5 elseif string.find(arg, "_mammoth") then 1.6 elseif string.find(arg, "_hare") then 1.6 elseif string.find(arg, "_hoop") then 1.5 else 1
-local rise = if string.find(arg, "_kraken") then 2.2 else 0 -- высоким камера целит выше
+local big = if sea then sea[2] elseif string.find(arg, "_mammoth") then 1.6 elseif string.find(arg, "_hare") then 1.6 elseif string.find(arg, "_hoop") then 1.5 else 1
+local rise = if sea then sea[3] else 0 -- высоким камера целит выше
 local view0 = nil -- камера игрока до правок Mount.eye
 local function lens(dt)
 	local one = Mount.all[me]
