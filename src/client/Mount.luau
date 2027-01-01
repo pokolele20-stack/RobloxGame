@@ -13,6 +13,7 @@ local Ask = require(script.Parent.YardAsk)
 local Double = require(script.Parent.Double)
 local Env = require(script.Parent.Env)
 local Fx = require(script.Parent.Fx)
+local Heave = require(script.Parent.mounts.Heave)
 local Hud = require(script.Parent.Hud)
 local Kit = require(script.Parent.mounts.Kit)
 local Lake = require(script.Parent.Lake)
@@ -35,7 +36,7 @@ local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local sin, cos, pi, abs, max, min, clamp, exp, sqrt = math.sin, math.cos, math.pi, math.abs, math.max, math.min, math.clamp, math.exp, math.sqrt
 local ease, near, hill = Kit.ease, Kit.near, Kit.hill
 local FLAT = V3(1, 0, 1)
-local DIG, LEAP, STEP = 0.42, 0.46, 1.9 -- сугроб вспухает, прыжок из него, шаг игрока навстречу
+local DIG, LEAP, STEP = 0.55, 0.46, 1.9 -- сугроб вспухает, прыжок из него, шаг игрока навстречу
 local WALK, FAR = 28, 150 -- шаг в лагере; дальше этого верховых не рисуем
 local SNOW: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("DDF1FF"), size = 1.1, life = 0.6, speed = 13, smoke = true, spread = 55, gravity = 22 }
 local CRUMB: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("BFE6FF"), size = 0.45, life = 0.6, speed = 19, spread = 38, gravity = 70 }
@@ -48,6 +49,7 @@ export type One = {
 	player: Player, char: Model, root: BasePart, hum: Humanoid, doll: Stance.Doll, joints: { any }, text: string?, mark: Marks.Mark?, look: any, body: Kit.Body, phase: string, t: number, w: number,
 	at: CFrame, from: CFrame, start: CFrame, goal: CFrame, shown: CFrame, side: number, up: number, vy: number, wasY: number, air: number, leap: number, landed: number, v0: number,
 	lean: Vector3, leanV: Vector3, gaze: number, calm: number, trick: number?, tired: number, gesture: { name: string, t: number, side: number }?, next: number, seed: number, foot0: { Vector3 }, skip: number, hits: { [string]: boolean }, gap: number, late: number, owed: number, seen: boolean, own: boolean, low: number, deep: number, crouch: number, tuck: number, drag: Vector3, dragV: Vector3, rush: number, tip: number, rear: number, force: number, odd: number, phase0: number, spot: CFrame, legs: { boolean }, step: number, mound: BasePart?, kept: { CFrame }, want: number, hands: { number }, rest: any, props: { [string]: BasePart }, -- hands: насколько рука держится, для замера
+	heave: any?, coat: any?, -- сугроб прихода и комья на спине (mounts/Heave)
 	lift: number?, flaps: number?, sink: number?, free: number?, -- откуда прыгнул, взмахи в воздухе, скорость спуска; сколько свободно там, куда слезает
 }
 local all: { [Player]: One } = {}
@@ -531,10 +533,15 @@ local function blast(at: Vector3) -- снег взлетает облаком и
 	hear(at, "snow_out", 0.7, 0.8)
 end
 TOOLS.mound, TOOLS.blast = mound, blast
--- Сугроб, из которого он выпрыгнет: вспухает, дрожит и разлетается.
+-- Сугроб, из которого он выпрыгнет: вспухает, трескается и лопается (mounts/Heave). Сколько рос и когда тает, дальше считает сам.
 local function heap(one: One, at: Vector3, t: number)
-	local w = if t < DIG then ease(t / DIG) else 1 - ease((t - DIG) / 0.3)
-	mound(one, at, w, if t < DIG then w * sin(t * 46) else 0, one.look.height / 8.2)
+	if t > 2 then
+		mound(one, at, 0, 0, 1)
+	elseif not one.hits.heap then
+		one.hits.heap = true
+		local k = one.look.height / 8.2
+		Heave.start(one, CF(at) * one.start.Rotation, V3(8.5, 4.6, 10.5) * k, DIG)
+	end
 end
 
 local OFF = 1.2 -- за сколько секунд от схода управление у игрока
@@ -859,6 +866,7 @@ local function rider(one: One, dt: number)
 		return g
 	end
 	Stance.put(doll, at, Stance.turnTo(doll, name, spec, dt, soft), dt, { from = from, lh = world(o.lh), rh = world(o.rh), quick = true, sunk = one.phase == "ride" or one.phase == "come" or o.step, step = o.step, air = if one.phase == "ride" then 1 else nil })
+	Heave.step(one, dt, TOOLS)
 	if one.trick and one.look.wear then -- то, что лежит на седоке: ставится по телу этого кадра
 		(one.look.wear :: any)(one, one.trick, TOOLS)
 	end
