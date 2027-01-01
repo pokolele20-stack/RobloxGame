@@ -59,7 +59,7 @@ class Leg:
         if not z.three: # столб: толстая нога стоит почти прямой, касается впереди, стопа отрывается невысоко
             mid = e[on][int(on.sum() * .25): int(on.sum() * .8)]; f += 400 * max(0, MID - mid.min()) + 100 * max(0, MID - .05 - e[on].min()) + 150 * max(0, (AHEAD if z.side < 0 else AHEAD * .6) - (toe[0, 0] - h[0, 0]) / L) + 60 * max(0, r[on].max() - .85) + 60 * max(0, -r.min() - .1)
             if FOOT: # насколько стопа, повёрнутая голенью, не совпадает с нужным перекатом
-                k = z.ik(h, a)[0]; d = a - k; m = np.abs((np.arctan2(d[:, 1], d[:, 0]) - z.calm2 + r + pi) % (2 * pi) - pi); f += FOOT * (60 * m[on].mean() + 80 * max(0, m[on].max() - .3) + 15 * m[sw].mean())
+                k = z.ik(h, a)[0]; d = a - k; m = np.abs((np.arctan2(d[:, 1], d[:, 0]) - z.calm2 + r + pi) % (2 * pi) - pi); f += FOOT * (60 * m[on].mean() + 80 * max(0, m[on].max() - .3) + 15 * m[sw].mean()); q = z.calm2 - np.arctan2(d[:, 1], d[:, 0]); low = np.maximum(0, np.sin(q) * z.tip + np.cos(q) * z.ay - a[:, 1]); f += FOOT * 100 / L * (max(0, low.max() - .12) + low.mean()) # пальцы под снегом
         if sw.sum() > 8: # вынос: лапа не чиркает, кисть передней подогнута назад, пока не прошла под плечом
             m = np.where(sw)[0]; i, j = m[int(len(m) * .3)], m[int(len(m) * .5)]
             f += 300 / L * max(0, (.04 + .1 * min(1, fast)) * L - toe[i:j + 1, 1].min()) + (0 if hind else 40 * max(0, 1.5 - r[i]) + 30 * max(0, 1.1 - r[j]) + 60 * max(0, e[j] - .74))

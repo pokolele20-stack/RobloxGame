@@ -24,7 +24,7 @@ export type Look = {
 }
 type Leg = {
 	name: string, key: string, front: boolean, side: number, b: { number }, h: Vector3, k: Vector3, a: Vector3, up: Vector3, v1: Vector3, v2: Vector3, bend: number, gap: number, l1: number, l2: number, full: number, tip: number, heel: number,
-	off: number, mode: string, p: Vector3, yaw: number, from: Vector3, fromYaw: number, to: Vector3, toYaw: number, u: number, dur: number, lift: number, high0: number, roll: number, roll0: number, curl: number, ankle: Vector3, was: CFrame?, blend: number, rel: CFrame, wait: number, lost: boolean, tear: boolean?, new: boolean?, late: number?, strut: boolean?, soil: number, off0: number, way: any, q: number, left: Vector3, rise: Vector3?, tilt0: number, lie: number, -- soil: высота земли под лапой, даже если сама лапа до неё не достала; lost: не дотягивается, off0: доля шага, на которой оторвалась, new: стоит с тех пор, как зверь ещё не шёл, late: сколько лапе осталось до своего места
+	off: number, mode: string, p: Vector3, yaw: number, from: Vector3, fromYaw: number, to: Vector3, toYaw: number, u: number, dur: number, lift: number, high0: number, roll: number, roll0: number, curl: number, ankle: Vector3, was: CFrame?, blend: number, rel: CFrame, wait: number, lost: boolean, tear: boolean?, new: boolean?, late: number?, hang: number, strut: boolean?, soil: number, off0: number, way: any, q: number, left: Vector3, rise: Vector3?, tilt0: number, lie: number, -- soil: высота земли под лапой, даже если сама лапа до неё не достала; lost: не дотягивается, off0: доля шага, на которой оторвалась, new: стоит с тех пор, как зверь ещё не шёл, late: сколько лапе осталось до своего места
 }
 type Soft = { i: number, dir: Vector3, w: number, z: number, g: number, x: Vector3, v: Vector3, name: string }
 export type Body = {
@@ -104,7 +104,7 @@ function Kit.new(rig: any, look: Look): Body
 		table.insert(legs, {
 			name = name, key = string.sub(name, 4), front = front, side = if h.X < 0 then -1 else 1, b = { index[name .. "1"], index[name .. "2"], index[name .. "3"] },
 			h = h, k = k, a = a, up = homes[if front then "Chest" else "Body"], v1 = v1, v2 = v2, bend = math.sign(gap), gap = gap, l1 = V3(0, v1.Y, v1.Z).Magnitude, l2 = V3(0, v2.Y, v2.Z).Magnitude, full = 0, tip = foot.tip * s, heel = foot.heel * s,
-			off = 0, mode = "", strut = look.strut :: any, p = Vector3.zero, yaw = 0, from = Vector3.zero, fromYaw = 0, to = Vector3.zero, toYaw = 0, u = 1, dur = 0.2, lift = 0, high0 = 0, roll = 0, roll0 = 0, curl = 0, ankle = Vector3.zero, was = nil, blend = 0, rel = CFrame.identity, wait = 0, lost = false, soil = 0, off0 = 0.5, way = nil, q = 0, left = Vector3.zero, rise = nil, tilt0 = 0, lie = 0,
+			off = 0, mode = "", hang = 0, strut = look.strut :: any, p = Vector3.zero, yaw = 0, from = Vector3.zero, fromYaw = 0, to = Vector3.zero, toYaw = 0, u = 1, dur = 0.2, lift = 0, high0 = 0, roll = 0, roll0 = 0, curl = 0, ankle = Vector3.zero, was = nil, blend = 0, rel = CFrame.identity, wait = 0, lost = false, soil = 0, off0 = 0.5, way = nil, q = 0, left = Vector3.zero, rise = nil, tilt0 = 0, lie = 0,
 		})
 		local l = legs[#legs]
 		l.full = sqrt((l.l1 + l.l2) ^ 2 + (v1.X + v2.X) ^ 2)
@@ -561,7 +561,8 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			if not l.way then
 				l.roll = l.roll0 * (1 - ease(l.u / 0.35)) + l.curl * Kit.hill(l.u, 0, 0.35, 0.45, 0.95)
 			end
-			if l.u >= 1 and (l.late or 0) < (if going then 0.5 else 0.25) * s then -- сустав не быстрее мышцы: шаг кончается, когда лапа дошла
+			l.hang = if l.u >= 1 then l.hang + dt else 0
+			if l.u >= 1 and ((l.late or 0) < (if going then 0.5 else 0.25) * s or l.hang > 0.1) then -- сустав не быстрее мышцы: шаг кончается, когда лапа дошла, но ждать недостижимого места нельзя
 				l.p, l.yaw, l.mode, l.roll, l.wait, l.soil, l.q = l.to, l.toYaw, "on", 0, 0, l.to.Y, 0
 				local power = if going and pick then pick.hit else 0.25
 				Kit.hit(b, power * 2.2 * s)

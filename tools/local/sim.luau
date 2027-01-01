@@ -226,6 +226,15 @@ local function snap(one, mark)
 	if torso and one and one.phase ~= "come" then local p = one.at:PointToObjectSpace(torso.Position) local head = one.at:PointToObjectSpace(parts.Head.Position)
 		if hipWas then note(mark .. ": таз за кадр", (p - hipWas).Magnitude, if one.phase == "ride" then 0.35 else 0.75, true) local v = p - hipWas if hipV then note(mark .. ": рывок таза", (v - hipV).Magnitude, 0.22, true) end hipV = v else hipV = nil end hipWas = p
 		local _ = head end
+	if f.at then -- кости ног для bones.py: бедро, колено, щиколотка, пятка, пальцы
+		f.legs = {}
+		for _, l in one.body.legs do
+			local function at(i, v) local p = rig.nodes[l.b[i]].world * v return { r3(p.X), r3(p.Y), r3(p.Z) } end
+			local low, V0 = if l.b[3] then 3 else 2, V3.new(0, 0, 0)
+			local a = if l.b[3] then V0 else l.v2
+			f.legs[l.name] = { mode = l.mode, j = { at(1, V0), at(2, V0), at(low, a), at(low, a + V3.new(0, -l.a.Y, l.heel)), at(low, a + V3.new(0, -l.a.Y, -l.tip)) } }
+		end
+	end
 	table.insert(frames, f)
 end
 local function step(mark, rec)
