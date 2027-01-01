@@ -27,6 +27,7 @@ local Stance = require(script.Parent.Stance)
 local State = require(script.Parent.State)
 local Turn = require(script.Parent.Turn)
 local Walk = require(script.Parent.Walk)
+local World = require(script.Parent.World)
 local Yard = require(script.Parent.Yard)
 
 local Mount = {}
@@ -125,16 +126,30 @@ end
 
 local TOOLS: any = { puff = puff, hear = hear }
 local looks: { [string]: any } = {}
-local function lookOf(s: string): any
+local STUDS = { "height", "wide", "zoom", "room", "off" } -- мерки вида в studs: растут вместе со зверем, остальное в единицах модели
+-- level: зверь этого уровня, того же роста, что и во дворе. Без уровня: как он записан в файле вида.
+local function lookOf(s: string, level: number?): any
 	looks[s] = looks[s] or (require :: any)((script.Parent :: any).mounts[Marks.KIND[s]])
-	return looks[s]
+	local tuned = looks[s]
+	if not level then
+		return tuned
+	end
+	local k = Party.saddle(s, level, tuned.height)
+	local look: any = { k = k, run = tuned.run * min(1, k) ^ 0.5 } -- ноги короче: малыш бежит медленнее тем же шагом
+	for _, key in STUDS do
+		look[key] = tuned[key] and tuned[key] * k
+	end
+	return setmetatable(look, { __index = tuned })
 end
 Mount.lookOf = lookOf
 
--- Зверь: тот же, что во дворе, в росте для езды.
+-- Зверь: тот же, что во дворе, и того же роста.
 local function beast(m: Marks.Mark): Kit.Body
-	local look = lookOf(m.s)
-	local rig = Party.petRig(m.s, m.m, Rig.core(m.s).Y, nil, m.g)
+	local look: any = lookOf(m.s, m.level)
+	local rig, ribbon = Party.petRig(m.s, m.m, Rig.core(m.s).Y, nil, m.g)
+	if ribbon then -- лента за спиной на бегу висела бы клином позади всадника
+		ribbon:Destroy()
+	end
 	Rig.resize(rig, look.height / rig.height)
 	local body = Kit.new(rig, look)
 	body.onFoot = function(name: string, at: Vector3, yaw: number, power: number)
@@ -174,7 +189,8 @@ end
 -- Идёт ли луч от from к to сквозь тело: короб от снега до седла, без хвоста и лап. Из середины тела тоже идёт.
 local function covers(b: Kit.Body, from: Vector3, to: Vector3): boolean
 	local look = b.look
-	local half = V3(0.9 * look.wide, 0.45 * look.seat.Y * b.s, 0.6 * look.nose * b.s)
+	local high = math.min(look.seat.Y * b.s, Kit.seat(b).Y) -- лёг или присел: игрок сверху уже виден
+	local half = V3(0.9 * look.wide, 0.45 * max(1, high), 0.6 * look.nose * b.s)
 	local at = (b.base :: CFrame) * CF(0, half.Y, 0)
 	local a, way = at:PointToObjectSpace(from), at:VectorToObjectSpace(to - from)
 	local one, two = (-half - a) / way, (half - a) / way
@@ -225,7 +241,7 @@ local function watch(b: Kit.Body, base: CFrame, at: Vector3, on: boolean, dt: nu
 end
 local held: { hum: Humanoid, jump: number, high: number }? = nil
 -- Взгляд игрока: выше и дальше, пока он верхом. Разгоняется и встаёт плавно, за всю посадку; на сходе спускается к игроку, а отъезд держит, пока зверь не уйдёт.
-type Lens = { hum: Humanoid, root: BasePart, look: any, s: number, min: number, max: number, from: number, high: number, hv: number, far: number, fv: number, dist: number, soar: number, slip: Vector3, sv: Vector3 }
+type Lens = { hum: Humanoid, root: BasePart, look: any, s: number, min: number, max: number, from: number, high: number, hv: number, far: number, fv: number, dist: number, soar: number, slip: Vector3, sv: Vector3, now: number?, want: number? } -- now: на сколько отъехал сам игрок, want: столько он выбрал в седле
 local lens: Lens? = nil
 Mount.lens = function(): Lens?
 	return lens
@@ -304,6 +320,11 @@ local function meet(player: Player, char: Model, text: string, m: Marks.Mark): O
 		if from and ((from.Position - floor.Position) * FLAT).Magnitude < 45 then
 			one.start = CF(from.X, floor.Y, from.Z) * from.Rotation
 			one.gap = clamp((one.start.Position - floor.Position).Magnitude / 17, 1.15, 1.7)
+			local y = Yard.all[player]
+			local pet = y and y.by[m.role]
+			if pet and pet.rig then
+				Kit.morph(one.body, pet.rig, if one.look.enter then 0.5 else nil)
+			end
 		else -- вызван из окна: справа впереди вспухает сугроб, и зверь выпрыгивает из него
 			one.start = floor * (body.look.from or CF(12.5, 0, -6.5) * A(0, pi / 2, 0))
 			one.hits.dig = true
@@ -399,6 +420,9 @@ function Mount.waiting(): boolean -- попросился, сервер ещё �
 	return os.clock() - asked < 1
 end
 function Mount.press(uid: string?)
+	if World.indoors then -- клавиши сейчас стучат по яйцу
+		return
+	end
 	local one = mine()
 	if one then
 		if one.phase == "ride" then
@@ -517,7 +541,7 @@ local OFF = 1.2 -- за сколько секунд от схода управл
 -- Отходит от зверя: сильнее оттолкнулся и приземлился дальше, потом два шага. Сдвиг таза и ступней прочь от зверя, studs. aside: на сколько всего; у стены меньше.
 local function aside(one: One): number
 	local look = one.look
-	local all = look.leave.aside or 0
+	local all = (look.leave.aside or 0) * look.k
 	return if one.free then clamp(one.free - look.wide - 1.9, 0, all) else all
 end
 local function retreat(one: One, s: Stance.Spec, t: number)
@@ -590,7 +614,7 @@ local function rider(one: One, dt: number)
 				base *= CF(0, -1.35 * one.look.height * (1 - ease((j + 0.1) / 0.42)) + 3 * (one.look.hop or 1) * max(0, sin(pi * clamp((j - 0.1) / 0.9, 0, 1))), 0)
 			elseif not one.hits.down then
 				one.hits.down = true
-				b.phase = one.look.touch or 0.43
+				b.phase = one.look.alight or one.look.touch or 0.43
 				Kit.hit(b, 11 * b.s)
 				puff(at, 1)
 				hear(at, "land", 0.8, 0.6)
@@ -976,8 +1000,8 @@ local function gaze(dt: number)
 	if one and (not l or l.hum ~= one.hum) then
 		local p = Env.player
 		local out = (Env.camera().CFrame.Position - one.root.Position - V3(0, 1.5, 0)).Magnitude
-		l = { hum = one.hum, root = one.root, look = one.look, s = one.body.s, min = if l then l.min else p.CameraMinZoomDistance, max = if l then l.max else p.CameraMaxZoomDistance, from = clamp(out, 4, 60), high = 0, hv = 0, far = 0, fv = 0, dist = out, soar = 0, slip = Vector3.zero, sv = Vector3.zero }
-		lens = l
+		local new: Lens = { hum = one.hum, root = one.root, look = one.look, s = one.body.s, min = if l then l.min else p.CameraMinZoomDistance, max = if l then l.max else p.CameraMaxZoomDistance, from = clamp(out, 4, 60), high = 0, hv = 0, far = 0, fv = 0, dist = out, soar = 0, slip = Vector3.zero, sv = Vector3.zero }
+		l, lens = new, new
 	end
 	if not l then
 		return
@@ -1010,12 +1034,17 @@ local function gaze(dt: number)
 		return
 	end
 	local ride = max(l.from, (l.look.zoom or 17) + (if small then 2.5 else 0.5))
-	l.dist = l.from + (ride - l.from) * l.far
+	local free = one ~= nil and one.phase == "ride" and l.far > 0.985 -- уже отъехала: дальше колесо и щипок у игрока
+	if free then
+		l.want = l.now or l.want
+	end
+	l.dist = l.from + ((l.want or ride) - l.from) * l.far
 	local gone = (l.sv + l.slip * 6.5) * dt
 	l.slip, l.sv = (l.slip + gone) * exp(-6.5 * dt), (l.sv - gone * 6.5) * exp(-6.5 * dt)
 	aim(l)
-	if not Env.test then -- дальше игрок отъезжает сам; уходя, камера возвращается туда, где была
-		Env.player.CameraMinZoomDistance = min(l.dist, l.max)
+	if l.max then -- в седле игрок приближает и отдаляет сам; уходя, камера возвращается туда, где была
+		local near = min(ride, max(l.look.nose * l.s + 4, 0.55 * (l.look.zoom or 17))) -- ближе камера окажется в шерсти
+		Env.player.CameraMinZoomDistance = min(if free then near else l.dist, l.max)
 		Env.player.CameraMaxZoomDistance = if one then l.max else max(l.min, min(l.max, l.dist + 0.05))
 	end
 end
@@ -1102,7 +1131,10 @@ local ride = { v = 0, w = 0, yaw = 0, shy = 0, on = false }
 local view: { cam: CFrame?, k: number, up: number, side: number, way: number, last: Vector3?, own: boolean, turn: number } = { turn = 0, cam = nil, k = 1, up = 0, side = 0, way = 1, last = nil, own = false }
 local function drive(dt: number)
 	if view.cam then -- обзор считает камеру от прошлого кадра: ему возвращается его собственная
-		Env.camera().CFrame, view.cam = view.cam :: CFrame, nil
+		if not World.indoors then -- над яйцом камера уже чужая
+			Env.camera().CFrame = view.cam :: CFrame
+		end
+		view.cam = nil
 	end
 	local one = mine()
 	local left = byes[Env.player]
@@ -1207,7 +1239,7 @@ local function drive(dt: number)
 		hold(one, false)
 	end
 	local free = one.air <= 0
-	local want = if stop then Vector3.zero else Mount.input()
+	local want = if stop or World.indoors then Vector3.zero else Mount.input() -- открывается яйцо: зверь стоит под игроком и ждёт
 	local push = min(1, want.Magnitude)
 	local top = look.run * (if push > 0.85 then 1 else push / 0.85)
 	local miss = 0
@@ -1307,7 +1339,7 @@ local function drive(dt: number)
 		dead[one.player] = one.text or ""
 		one.side = -1
 		local spot = one.at * CF(0, 2, 0)
-		local far = (look.off or look.wide + 2.6) + (look.leave.aside or 0)
+		local far = (look.off or look.wide + 2.6) + (look.leave.aside or 0) * look.k
 		local gap = blocked(spot.Position, -spot.RightVector * far)
 		if gap then
 			local other = blocked(spot.Position, spot.RightVector * far)
@@ -1421,6 +1453,10 @@ end
 
 function Mount.eye(dt: number)
 	local one, cam = mine(), Env.camera()
+	local l = lens
+	if l and not Env.film and not World.indoors and cam.CameraType == Enum.CameraType.Custom then
+		l.now = (cam.CFrame.Position - l.root.Position - V3(0, 1.5 + l.high + l.soar, 0)).Magnitude
+	end
 	turnEye(dt, one, cam)
 	unveil(if Env.film then nil else one, cam.CFrame.Position, dt)
 end
@@ -1453,7 +1489,7 @@ function Mount.fall(vy: number, dt: number): number?
 end
 local twice = 0
 function Mount.jump()
-	local one = mine()
+	local one = if World.indoors then nil else mine()
 	if one and one.phase == "ride" and one.look.glide and one.air > 0.22 and (one.flaps or 1) == 0 then
 		one.flaps = 1 -- ещё взмах, один на прыжок: исполнит Mount.fall
 	elseif one and one.phase == "ride" and one.air > 0.12 and one.air - twice > 0 then
@@ -1472,7 +1508,7 @@ local function invite(dt: number)
 	local others = Ask.shows ~= shows
 	idle = if one and one.phase == "ride" and one.body.info.speed < 1 and one.air <= 0 and not stop then idle + dt else 0
 	local taught = Hud.learning and Hud.step == 3 -- новичка ведёт обучение: у ящика он слезет сам, «Слезть» только сбила бы
-	if others or not root or not one or idle < 0.6 or taught or not Hud.free() then
+	if others or not root or not one or idle < 0.6 or taught or not Hud.free() or Env.egg then -- у готового яйца клавиша открывает его
 		if showing and not others then
 			Ask.hide()
 		end

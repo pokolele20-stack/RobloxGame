@@ -5,8 +5,6 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Marks = require(ReplicatedStorage:WaitForChild("Shared").Mounts)
 local Land = require(ReplicatedStorage:WaitForChild("Shared").Yard)
-local Plots = require(ReplicatedStorage:WaitForChild("Shared").Plots)
-local Walk = require(ReplicatedStorage:WaitForChild("Shared").Walk)
 local PetData = require(ReplicatedStorage:WaitForChild("Shared").PetData)
 local Trek = require(ReplicatedStorage:WaitForChild("Shared").Trek)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
@@ -24,6 +22,8 @@ local rides: { [Player]: Ride } = {}
 local last: { [Player]: number } = {}
 local waits: { [Player]: boolean } = {} -- просил место, пока сидел верхом: слезает
 Mounts.rides = rides
+local BACK = 0.6 -- выбрался из снеговика: столько стряхивает снег, потом зверь сам за ним возвращается
+local snowed: { [Player]: { uid: string, char: Model?, at: number? } } = {} -- слетел с седла, потому что закидали снежками
 
 local function keyOf(player: Player, uid: string): string?
 	local data = P.get(player)
@@ -32,23 +32,6 @@ local function keyOf(player: Player, uid: string): string?
 		return nil
 	end
 	return Marks.key(pet.s, pet.m, PetData.level(pet.x or 0), pet.g)
-end
--- Садится только тот, кто подошёл: зверь гуляет во дворе, и до него рукой подать.
-function Mounts.near(player: Player, uid: string): boolean
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local plot = (player:GetAttribute("Plot") :: number?) or 0
-	if not root or plot == 0 then
-		return false
-	end
-	local name, t = Land.name(uid), Land.clock(player:GetAttribute("Yard") :: string?, Places.now()).t
-	local me = Plots.yard(plot):PointToObjectSpace(root.Position)
-	for _, one in Paths.tracks(player) do
-		if one.role == name and Walk.here(one, t) then
-			local x, z = Walk.place(one, t)
-			return (Vector3.new(me.X - x, 0, me.Z - z)).Magnitude < Marks.REACH + one.body.R + 6 -- 6: на столько экран может расходиться с планом
-		end
-	end
-	return false
 end
 -- Свободен ли для езды: всё, что в лагере занимает игрока, с ездой не вместе.
 local function free(player: Player): boolean
@@ -66,7 +49,7 @@ end
 function Mounts.on(player: Player, uid: string)
 	local now = Places.now()
 	local key = keyOf(player, uid)
-	if not key or rides[player] or now - (last[player] or -9) < COOL or not Places.place(player) or not free(player) or not Mounts.near(player, uid) then
+	if not key or rides[player] or now - (last[player] or -9) < COOL or not Places.place(player) or not free(player) then -- зверя зовут и из окна питомцев, поэтому подходить к нему не надо
 		return
 	end
 	rides[player] = { uid = uid, key = key, at = now, char = player.Character }
@@ -79,9 +62,23 @@ function Mounts.on(player: Player, uid: string)
 	P.did(player, "ride")
 end
 function Mounts.tick()
+	for player, s in table.clone(snowed) do
+		if not player.Parent or rides[player] or player.Character ~= s.char then
+			snowed[player] = nil
+		elseif player:GetAttribute("Snowman") == nil then
+			s.at = s.at or Places.now() + BACK
+			if Places.now() >= s.at :: number then
+				snowed[player] = nil
+				Mounts.on(player, s.uid)
+			end
+		end
+	end
 	for player, r in table.clone(rides) do
 		local key = keyOf(player, r.uid)
 		if not player.Parent or not key or not free(player) or not Places.place(player) or player.Character ~= r.char then -- продан, слит, улетел на шаре, начался заезд, персонаж погиб
+			if player:GetAttribute("Snowman") ~= nil and player.Character == r.char then
+				snowed[player] = { uid = r.uid, char = r.char }
+			end
 			Mounts.off(player)
 		elseif key ~= r.key then -- подрос под седлом: зверь тот же
 			r.key = key
@@ -111,7 +108,7 @@ function Mounts.Init()
 	Net.Listen("Mount.On", { rate = { burst = 3, perSecond = 1 }, args = { Net.T.string(40) }, handler = Mounts.on })
 	Net.Listen("Mount.Off", { rate = { burst = 4, perSecond = 2 }, args = {}, handler = Mounts.off })
 	Players.PlayerRemoving:Connect(function(player: Player)
-		rides[player], last[player], waits[player] = nil, nil, nil
+		rides[player], last[player], waits[player], snowed[player] = nil, nil, nil, nil
 	end)
 	task.spawn(function()
 		while true do

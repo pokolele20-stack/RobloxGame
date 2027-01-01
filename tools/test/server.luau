@@ -595,7 +595,29 @@ do
 	data.Team = { big, bull } check("бык силён как сильнейший", math.abs(Balance.teamPower(P.team(player, data)) / top - 2) < 1e-6, Balance.teamPower(P.team(player, data)) / top)
 	local ram = P.runStats(player, data)
 	local small = P.addPet(data, "frost_jerboa", "normal") data.Team = { big, small } local pair = Balance.teamPower(P.team(player, data)) / top
-	data.Team = { big, small, cobra } check("кобра вдвое слабее сильнейшего", math.abs(Balance.teamPower(P.team(player, data)) / top - pair - 0.5) < 1e-6, Balance.teamPower(P.team(player, data)) / top)
+	data.Team = { big, small, cobra } check("слабый сосед кобру не ослабляет", math.abs(Balance.teamPower(P.team(player, data)) / top - pair - 1) < 1e-6, Balance.teamPower(P.team(player, data)) / top)
+	do -- обычный чуть слабее сильнейшего: кобра равна ему, но не ниже половины
+		local PetData, mid = require(RS.Shared.PetData), 0
+		for x = 0, 90000, 500 do local k = PetData.power("astral_leviathan", "normal", x) / top if k >= 0.6 and k < 0.9 then mid = x break end end
+		local other = P.addPet(data, "astral_leviathan", "normal", mid) local k = PetData.power("astral_leviathan", "normal", mid) / top
+		data.Team = { big, other, cobra } check("кобра не слабее второго сильного", k >= 0.6 and math.abs(Balance.teamPower(P.team(player, data)) / top - 1 - 2 * k) < 1e-6, k)
+		data.Pets[other] = nil
+	end
+	do -- «Взять лучших»: один сильный, звери за Robux и пятеро слабых занимают все места
+		local pets = { { s = "astral_leviathan", m = "normal", x = 90000 }, { s = "shatter_bull", m = "normal" }, { s = "hoop_cobra", m = "normal" }, { s = "phoenix", m = "normal" } }
+		for _ = 1, 5 do table.insert(pets, { s = "frost_jerboa", m = "normal" }) end
+		local bad = nil
+		for slots = 1, 10 do
+			local was = 0
+			for n = 1, #pets do
+				local best, crew = Balance.best(table.move(pets, 1, n, 1, {}) :: any, slots), {}
+				for i, at in best do crew[i] = pets[at] end
+				if #best ~= math.min(n, slots) or Balance.teamPower(crew) < was * (1 - 1e-9) then bad = `{slots} мест, {n} зверей: {#best}` end
+				was = Balance.teamPower(crew)
+			end
+		end
+		check("лучшие занимают все места, и новый зверь силу не убавляет", bad == nil, bad)
+	end
 	data.Team = { big, cobra } check("кобра не слабее слабейшего в упряжке", math.abs(Balance.teamPower(P.team(player, data)) / top - 2) < 1e-6)
 	local hoop = P.runStats(player, data)
 	do -- трицератопс-купол: на четверть сильнее сильнейшего, рядом с быком тоже, купол включает только сервер по составу упряжки

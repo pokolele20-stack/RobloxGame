@@ -482,13 +482,13 @@ function Ui.fill(w: number, h: number, always: boolean?): number
 	return if always or Ui.phone() then math.min((view.X - 24) / w, (view.Y - 12) / h) / factor() else 1
 end
 -- Окно на телефоне: ширина и высота листа в его точках, увеличение и на сколько точек экрана середина ниже середины экрана.
--- Стоит под полосой Roblox, по бокам виден лагерь. Высота листа 470, ширина до 1040: на это рассчитаны карточки.
-function Ui.room(): (number, number, number, number)
+-- Стоит под полосой Roblox, по бокам виден лагерь. Высота листа 470, ширина до 1040: на это рассчитаны карточки. wide: листу нужно шире.
+function Ui.room(wide: boolean?): (number, number, number, number)
 	local view = screen()
 	local bar = if Env.test then 58 else GuiService:GetGuiInset().Y
 	local h = view.Y - bar - 8
 	local z = math.min(h / 470, (view.X - 24) / 1000)
-	return math.min(1040, (view.X - 24) / z), h / z, z / factor(), (bar - 2) / 2 / factor()
+	return if wide then math.clamp((view.X - 60) / z, 1000, 1160) else math.min(1040, (view.X - 24) / z), h / z, z / factor(), (bar - 2) / 2 / factor()
 end
 -- Самая мелкая строка внутри увеличенного листа. Без k: как на всём экране.
 function Ui.least(k: number?)

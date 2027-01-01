@@ -2,6 +2,7 @@
 -- Верхом на питомце: на ком можно ездить и как записано у игрока ("Mount"). Пишет сервер (Game/Mounts), рисует клиент (Client/Mount).
 local Mounts = {}
 Mounts.KIND = { -- вид и его файл в src/client/mounts
+	prism_ceratops = "PrismCeratops",
 	storm_wolf = "StormWolf",
 	frost_mammoth = "FrostMammoth",
 	frost_jerboa = "FrostJerboa",
@@ -27,7 +28,6 @@ Mounts.KIND = { -- вид и его файл в src/client/mounts
 	magma_therizino = "MagmaTherizino",
 } :: { [string]: string }
 Mounts.DOWN = 1.4 -- дольше этого не слезает никто: сервер ждёт, прежде чем пустить на место лагеря
-Mounts.REACH = 18 -- с такого расстояния садятся на зверя, который гуляет сам
 -- Экран: чьего зверя сейчас нет во дворе, потому что он под седлом. role: его имя во дворе (Yard.name).
 Mounts.away = {} :: { [Player]: { role: string } }
 export type Mark = { s: string, m: string, level: number, g: string?, key: string, at: number, role: string } -- key: как питомец записан в "Team" и "Home", at: с какой секунды сервера

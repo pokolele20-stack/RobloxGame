@@ -1,6 +1,7 @@
 -- Как ломают езду верхом: настоящий Mount, тело игрока и стены. Запуск: bash tools/test/mountride.sh prism_ceratops [r6|tall|small]
 -- Уходит посреди посадки, гибнет, зверя продают на бегу, стена у носа и сбоку, чужой всадник рядом, 10, 30 и 60 кадров в секунду. После каждого случая лишних деталей в мире нет и прыжок прежний.
 local KIND, BODY = string.match("--ARG", "^([%w_]+):?(%w*)")
+local LEVEL = tonumber(string.match(BODY, "^l(%d+)")) or 10 -- вид:l20, зверь двадцатого уровня
 local V3, CF = Vector3.new, CFrame.new
 local log, fails = {}, 0
 local function check(name, cond, extra)
@@ -8,7 +9,7 @@ local function check(name, cond, extra)
 	table.insert(log, (if cond then "ok   " else "FAIL ") .. name .. (if extra ~= nil then " — " .. tostring(extra) else ""))
 end
 local Mount, Marks, Rig = mod("Mount"), require(Shared.Mounts), mod("Rig")
-local look = require(Client.mounts[Marks.KIND[KIND]])
+local look = Mount.lookOf(KIND, LEVEL)
 local now, HZ = 1000, 30
 Mount.now = function() return now end
 mod("Lake").now = Mount.now
@@ -88,7 +89,7 @@ local function count() -- звери, сугробы, попона и светя
 	end
 	return n
 end
-local function on() me.attrs.Mount = Marks.write(KIND .. ":normal:40", now) end
+local function on() me.attrs.Mount = Marks.write(`{KIND}:normal:{LEVEL}`, now) end
 local function sit() stick = Vector3.zero on() run(look.board.long + 3.4) end -- ручка отпущена: иначе посадку оборвёт и зверь уедет раньше проверки
 local empty = count()
 local function clean(name) -- всё убрано: зверя нет, лишних деталей нет, прыжок прежний, игрок на земле
@@ -122,9 +123,10 @@ if BODY == "camp" then
 	local long, tall = look.nose * one.body.s, look.height * 0.8
 	local probe = Instance.new("Part") probe.Anchored = true probe.CanCollide = false probe.CanQuery = false probe.Transparency = 1 probe.Parent = WS
 	local function within(at, size) probe.Size = size probe.CFrame = at return WS:GetPartsInPart(probe, wide) end -- по самой форме, а не по коробке вокруг неё: у стволов углы пустые
+	local function home(at) local q = require(Shared.Plots).yard(me.attrs.Plot or 1):PointToObjectSpace(at.Position) return math.abs(q.X) < 34 and q.Z > -14 and q.Z < 100 end -- в своём дворе краями задевать можно (Mount.drive)
 	local function hits(at, cut) -- что внутри короба зверя, ужатого на cut
 		local out = {}
-		for _, o in within(at * CF(0, 1.9 + (tall - 1.9) / 2, -(long - cut) / 2), V3(math.max(0.4, (look.wide - cut) * 2), tall - 1.9, long - cut)) do if o.CanCollide and o.Position.Y + o.ExtentsSize.Y / 2 > 3 then table.insert(out, o) end end
+		for _, o in within(at * CF(0, 1.9 + (tall - 1.9) / 2, -(long - cut) / 2), V3(math.max(0.4, ((if home(at) then math.min(look.wide, 2.3) else look.wide) - cut) * 2), tall - 1.9, long - cut)) do if o.CanCollide and o.Position.Y + o.ExtentsSize.Y / 2 > 3 then table.insert(out, o) end end
 		return out
 	end
 	-- что видно, а преграды нет
@@ -237,7 +239,7 @@ do
 		Mount.source = function() return CF(r.Position) * CFrame.Angles(0, select(2, r.CFrame:ToEulerAnglesYXZ()), 0) * CF(f[1], 0, f[2]) * CFrame.Angles(0, f[3], 0) end
 		on()
 		run(4, function(one)
-			if one.phase ~= "come" then return end
+			if one.phase ~= "come" or one.t < 0.1 then return end -- до 0,1 с он там, куда его поставила проверка
 			local head = r.Position + V3(0, 1.5, 0) -- сама деталь Head здесь за корнем не ходит
 			local p, q = one.body.rig:node("Chest").Position, one.body.rig:node("Head").Position
 			local way = q - p
@@ -417,6 +419,7 @@ do
 		if one.phase == "come" and not b.base then return end
 		local nodes = b.rig.nodes
 		if b.rig:node("Body").Y < 1 then old, modes, far = {}, {}, {} return end -- весь под снегом: не видно
+		if b.own.open then old, modes, far = {}, {}, {} return end -- рассыпался на куски: сустав и стопу считать не от чего
 		for _, l in b.legs do
 			local n1, n2, n3 = nodes[l.b[1]], nodes[l.b[2]], l.b[3] and nodes[l.b[3]]
 			local hip, knee = n1.world.Position, n2.world.Position
@@ -470,8 +473,10 @@ do
 	check("ноги живые во всех состояниях", next(bad) == nil)
 	local least, count2 = 9, 0
 	local each = {}
-	for _, q in backs do if q[1] == "бег" then least = math.min(least, q[2]) count2 += 1 table.insert(each, string.format("%.2f", q[2])) end end
+	local early = 0 -- первые два отрыва бега ещё разгонные, короче
+	for _, q in backs do if q[1] == "бег" and early < 2 then early += 1 elseif q[1] == "бег" then least = math.min(least, q[2]) count2 += 1 table.insert(each, string.format("%.2f", q[2])) end end
 	local need = if not look.legs.LegFL then 0.5 elseif pole then 0.28 else 0.4 -- нога-столб шагает коротко, как у слона
+	need *= 0.95 * math.min(1, look.k) ^ 0.5 -- мелкий бежит медленнее (Mount.lookOf), шаг короче
 	check("на отрыве стопа позади таза", look.legs.LegBL == nil or look.upright or count2 > 0 and least >= need, string.format("%.2f длины ноги, отрывов %d: %s", least, count2, table.concat(each, " ")))
 	stick = Vector3.zero clean("  слез")
 	HZ = 30
@@ -654,7 +659,7 @@ do
 		end
 		check(string.format("от схода до управления, ручка %s", if hold then "зажата" else "отпущена"), off ~= nil and off <= 1.3, string.format("%.2f с", off or -1))
 		check("  поза на обрыве без щелчка", most < 1.3, string.format("%.2f рад за кадр, %s", most, where))
-		check("  зверь на прощании без скачка", hitch < 0.35, string.format("%.2f stud за кадр, %s", hitch, bone))
+		check("  зверь на прощании без скачка", hitch < 0.35 * math.max(1, look.height / 10), string.format("%.2f stud за кадр, %s", hitch, bone))
 		clean("  и всё убрано")
 	end
 end

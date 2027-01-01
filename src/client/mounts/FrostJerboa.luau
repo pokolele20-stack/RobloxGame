@@ -233,8 +233,8 @@ function Beast.finish(_: Kit.Pose, b: Kit.Body, dt: number)
 	end
 end
 
--- Трюк, 6,6 с: барабанит лапой, три прыжка подряд один выше другого; в третьем закручивается, раскрывает уши пропеллером и опускается на них. own.trick от 0 до 1.
-local LONG = 6.6
+-- Трюк, 5,85 с: барабанит лапой, три прыжка подряд один выше другого; в третьем закручивается, раскрывает уши пропеллером и опускается на них. own.trick от 0 до 1.
+local LONG = 5.85
 local DRUM, STOP = 0.35, 0.98 -- барабанит
 local WAY: { any } = { { 0, 0, 0 }, { STOP, 0, 0 }, { STOP + 0.18, -0.35, 0 } }
 local O1, T1 = jump(WAY, 0.5, 1.2)
@@ -249,8 +249,8 @@ table.insert(WAY, { TOPS + 0.8, 3.1, -1.5 })
 local DROP = TOPS + 1.1 -- уши выдохлись
 table.insert(WAY, { DROP, 2.6, -1.7 })
 local HIT = fall(WAY, DROP - 1.7 / G, 2.6 + 1.7 ^ 2 / (2 * G), 0.35, -0.95)
-table.insert(WAY, { HIT + 0.32, -0.9, 0 })
-table.insert(WAY, { HIT + 0.62, 0, 0 })
+table.insert(WAY, { HIT + 0.3, -0.9, 0 })
+table.insert(WAY, { HIT + 0.66, 0, 0 })
 table.insert(WAY, { 9, 0, 0 })
 local FLY = O3
 -- Где тело, летит ли, доля текущего прыжка.
@@ -274,8 +274,8 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local big = hill(t, FLY, FLY + 0.3, DROP, HIT)
 	local oops = hill(t, DROP - 0.12, DROP + 0.04, HIT, HIT + 0.1)
 	local flat = hill(t, HIT - 0.02, HIT + 0.07, HIT + 0.2, HIT + 0.55)
-	local shake = hill(t, 5.65, 5.8, 6.2, 6.5)
-	local calm = 1 - max(tall, hill(t, STOP, STOP + 0.15, 5.4, 5.7), shake)
+	local shake = hill(t, 5.3, 5.52, 5.6, 5.84)
+	local calm = 1 - max(tall, hill(t, STOP, STOP + 0.15, 5.5, 5.8), shake)
 	o.y += 0.16 * tall + up + 0.02 * drum * sin(t * 58)
 	o.x = o.x * calm + 0.25 * big * sin((t - FLY) * 3)
 	o.pitch = 0.12 * tall - 0.12 * flat - 0.1 * press + 0.13 * hill(t, O1 - 0.1, O1, O1 + 0.05, L1) + 0.16 * hill(t, O2 - 0.1, O2, O2 + 0.08, L2) + 0.2 * hill(t, FLY - 0.12, FLY + 0.02, FLY + 0.15, TOPS) + 0.1 * big * sin(t * 3.4)
@@ -331,7 +331,7 @@ function Beast.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number,
 	local drum = hill(t, DRUM, DRUM + 0.1, STOP - 0.1, STOP)
 	local big = hill(t, FLY, FLY + 0.3, DROP, HIT)
 	-- События: удары лапой, толчки и приземления, вихрь под ним, шлепок.
-	local n = if t < DRUM then 0 elseif t < STOP then 1 + math.floor((t - DRUM) * 7) elseif t < O1 then 8 elseif t < L1 then 9 elseif t < O2 then 10 elseif t < L2 then 11 elseif t < FLY then 12 elseif t < TOPS - 0.1 then 13 elseif t < DROP then 14 + math.floor((t - TOPS + 0.1) / 0.13) elseif t < HIT then 30 elseif t < 5.7 then 31 else 32
+	local n = if t < DRUM then 0 elseif t < STOP then 1 + math.floor((t - DRUM) * 7) elseif t < O1 then 8 elseif t < L1 then 9 elseif t < O2 then 10 elseif t < L2 then 11 elseif t < FLY then 12 elseif t < TOPS - 0.1 then 13 elseif t < DROP then 14 + math.floor((t - TOPS + 0.1) / 0.13) elseif t < HIT then 30 elseif t < 5.34 then 31 else 32
 	if n > own.lit then
 		own.lit = n
 		if n < 8 then
@@ -368,7 +368,7 @@ function Beast.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number,
 	-- Седок: дрожит от барабана, подпрыгивает в каждом прыжке выше; в третьем отрывается совсем, машет руками над головой, падает обратно и хватается за уши.
 	local fear = hill(t, DROP - 0.05, DROP + 0.08, HIT, HIT + 0.15)
 	local slam = max(hill(t, HIT, HIT + 0.1, HIT + 0.16, HIT + 0.5), 0.5 * hill(t, L2, L2 + 0.14, L2 + 0.17, L2 + 0.4), 0.3 * hill(t, L1, L1 + 0.16, L1 + 0.18, L1 + 0.36))
-	local shake = hill(t, 5.7, 5.85, 6.25, 6.55)
+	local shake = hill(t, 5.34, 5.56, 5.64, 5.84)
 	local loose = hill(t, TOPS - 0.24, TOPS + 0.02, TOPS + 0.08, TOPS + 0.46)
 	local jolt = 0.15 * hill(t, O1, T1, T1, L1 + 0.05) + 0.4 * hill(t, O2, T2, T2, L2 + 0.05)
 	s.back += V3(0.03 * drum * sin(t * 58 - 1) - 0.16 * big - 0.12 * loose + 0.42 * slam, 0.12 * big * sin(t * 3), 0.04 * drum * sin(t * 47) - 0.12 * shake * sin(t * 24 - 1))

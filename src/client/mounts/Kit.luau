@@ -90,6 +90,34 @@ local function angle(v: Vector3): number
 	return atan2(v.Z, v.Y)
 end
 
+-- Зверь стоял во дворе: его поза за MELT секунд перетекает в позу под седлом, иначе в первый кадр он щёлкает.
+local MELT = 0.34
+function Kit.morph(b: any, from: any, time: number?)
+	local rots: { [string]: CFrame } = {}
+	for _, node in from.nodes do
+		rots[node.name] = node.rot
+	end
+	b.own.morph = { t = 0, long = time or MELT, rots = rots, at = from.root }
+end
+local function melt(b: any, full: any): CFrame
+	local m = b.own.morph
+	m.t += b.dt
+	local w = Kit.ease(m.t / m.long)
+	if w >= 1 then
+		b.own.morph = nil
+		return full
+	end
+	for _, node in b.rig.nodes do
+		local was = m.rots[node.name]
+		if was then
+			node.rot = was:Lerp(node.rot, w)
+		end
+	end
+	return if m.at then m.at:Lerp(full, w) else full
+end
+
+-- Кто сейчас под седлом: им передаётся дрожь земли.
+local herd: { [Body]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 function Kit.new(rig: any, look: Look): Body
 	local s, homes, index = rig.scale, {}, {}
 	for i, node in rig.nodes do
@@ -128,15 +156,29 @@ function Kit.new(rig: any, look: Look): Body
 			table.insert(soft, { i = index[node.name], name = node.name, dir = (tip or (node.home - up)).Unit, w = q[1] * TAU, z = q[2], g = q[3], x = Vector3.zero, v = Vector3.zero })
 		end
 	end
-	return {
+	local made: any = {
 		rig = rig, look = look, s = s, legs = legs, soft = soft, w = {}, o = {}, phase = 0, gait = "", duty = 0.5, t = math.random() * 30, base = nil, vel = Vector3.zero, turn = 0, yaw = 0, spin = { 0, 0, 0, 0 },
 		bob = 0, bobV = 0, kick = 0, state = "", body = CFrame.identity, chest = CFrame.identity, neck = CFrame.identity, homes = homes, index = index, info = { speed = 0, turn = 0, vy = 0, up = 0, t = 0, accel = 0, dir = 0, own = {} }, onFoot = nil, ground = nil, still = 0, tilt = 0, dt = 0, near = false, own = {},
 	}
+	herd[made] = true
+	return made
 end
 
 -- Удар о землю или толчок: тело проседает на пружине. Толчок расходится на несколько кадров, иначе спина дёргает седока.
 function Kit.hit(b: Body, power: number)
 	b.kick += power
+end
+-- Земля дрогнула: всех, кто стоит рядом под седлом, подбрасывает, ближних сильнее.
+function Kit.quake(from: Body, far: number, power: number)
+	local at = from.base
+	for b in herd do
+		if b ~= from and b.base and at and b.rig.model.Parent then
+			local near = 1 - (b.base.Position - at.Position).Magnitude / far
+			if near > 0 then
+				Kit.hit(b, power * near * b.s)
+			end
+		end
+	end
 end
 
 -- Щиколотка и поворот лапы, когда её край стоит в точке p. roll больше нуля: пятка вверх, катится через носок.
@@ -482,7 +524,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 	end
 	local ways = if going and pick and look.stride then (look.stride :: any)[high] else nil
 	for _, l in b.legs do
-		local w = if ways then ways[if l.front then "F" else "B"] else nil
+		local w = if ways and not (l.idle and l.mode == "step") then ways[if l.front then "F" else "B"] else nil -- idle: стоял с поднятой лапой и пошёл, ставит её перед собой, а не заводит назад к началу шага
 		local leapt = look.strut and want == "air" and l.mode == "step" and l.dur >= 1 and not going -- прыгнул посреди шага: лапа уходит в позу полёта сразу, а не ставится на снег, которого уже нет
 		if l.way and not w and l.mode == "step" and l.was and not leapt then -- живой шаг оборвался в воздухе: дальше обычный, оттуда, где лапа сейчас
 			local down = (sole(l, Vector3.zero, l.yaw, l.roll))
@@ -546,7 +588,16 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			l.off += shift
 			local u = (b.phase - l.off) % 1
 			if l.mode == "on" then
-				l.q = if u > 0.5 + 0.5 * b.duty then 0 else clamp(u / b.duty, 0, 1) -- коснулась чуть раньше срока: это начало опоры, а не конец
+				l.q = if u > 0.5 + 0.5 * b.duty then 0 else max(if ways and l.fresh == 0 then l.q else 0, clamp(u / b.duty, 0, 1)) -- коснулась чуть раньше срока: это начало опоры, а не конец
+			end
+			if look.firm then -- походка сменилась посреди опоры: стопа дотолкивает, а не возвращается к её началу
+				local leg: any = l
+				if l.mode == "on" then
+					l.q = max(l.q, leg.keep or 0)
+					leg.keep = l.q
+				else
+					leg.keep = nil
+				end
 			end
 			local stuck: number = if l.mode == "on" and u >= 0.96 then (l.stuck or 0) + dt else 0
 			l.stuck = stuck -- походка сменилась, и своя доля всё не наступает: не ждёт позади, а переступает
@@ -560,6 +611,10 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 				step(l, l.p, l.yaw, 1, 0.2 * s)
 				l.off0 = b.duty
 				l.idle = look.stride ~= nil and speed < 8 -- стоял с поднятой лапой и пошёл: несёт её спокойно
+				if l.idle and l.was then
+					local at = l.ankle - (sole(l, Vector3.zero, l.yaw, l.roll))
+					l.from, l.p, l.high0, l.way = V3(at.X, base.Y, at.Z), V3(at.X, base.Y, at.Z), max(0, at.Y - base.Y), nil
+				end
 				l.drop = look.strut ~= nil and u < b.duty -- по шагу ей стоять: доносит до снега, а не повисает у груди, дожидаясь своей доли
 			end
 			if l.mode == "step" then
@@ -583,7 +638,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 				end
 				l.left = b.vel * left
 				local was = l.u
-				l.u = clamp(max(v, was), 0, if slow or l.idle then was + dt / 0.22 elseif l.high0 > 0 or v >= 1 then was + dt / 0.09 else 1) -- сел с прыжка: лапа доходит, а не перескакивает
+				l.u = clamp(max(v, was), 0, if slow or l.idle then was + dt / (if l.idle then 0.3 else 0.22) elseif l.high0 > 0 or v >= 1 then was + dt / 0.09 else 1) -- сел с прыжка: лапа доходит, а не перескакивает
 				l.curl = pick.curl[if l.front then "F" else "B"] * (if slow then 0.45 else 1)
 			end
 		else
@@ -762,6 +817,8 @@ function Kit.place(b: Body, base: CFrame)
 				if (b.own.warm or 0) > 0 or fresh > 0 then -- только что приземлилась посреди опоры: пятка поднимается, а не перескакивает
 					local quick = 9 * b.dt * (1 - 0.9 * fresh / 0.12)
 					l.roll = rolled + clamp(l.roll - rolled, -quick, quick)
+				else
+					l.roll = max(l.roll, rolled - 8 * b.dt) -- пятка ложится на снег, а не падает за кадр
 				end
 				ankle, rot = sole(l, l.p, l.yaw, l.roll)
 			else
@@ -920,7 +977,7 @@ function Kit.place(b: Body, base: CFrame)
 				end
 			end
 		end
-		if look.strut and l.mode == "on" and l.was and (b.state == "air" or l.q > 0.7 and b.info.speed > 4 * s) then -- тело ушло вверх быстрее, чем нога разгибается: лапа отрывается, а не тянется за снегом
+		if (look.strut or look.firm or look.k < 0.9) and l.mode == "on" and l.was and (b.state == "air" or look.strut and l.q > 0.7 and b.info.speed > 4 * s) then -- тело ушло вверх быстрее, чем нога разгибается: лапа отрывается, а не тянется за снегом. Малыш (k < 0.9) взлетает той же силой, что и взрослый
 			local foot: Vector3 = up * (hip0 + V3(0, 0, glide) + (r1 :: any) * (l.v1 + (r2 :: any) * l.v2))
 			if b.state ~= "air" and (foot - ankle).Magnitude > 0.1 * s then -- конец опоры на бегу: следующий кадр уже шаг
 				l.p += foot - ankle
@@ -963,7 +1020,7 @@ function Kit.place(b: Body, base: CFrame)
 			end
 		end
 	end
-	for _, part in look.lay or {} :: any do -- то же по крайним точкам меха: { кость, следующая, её толщина, -1 если тянется вперёд (хобот) }. Ушедшая в снег поднимается ровно до него и ложится
+	for _, part in (if base.UpVector.Y < 0.7 then {} else look.lay or {}) :: any do -- на боку и в перевороте хвост не ложится; то же по крайним точкам меха: { кость, следующая, её толщина, -1 если тянется вперёд (хобот) }. Ушедшая в снег поднимается ровно до него и ложится
 		local name: string, child: string?, way: number = part[1], part[2], part[4] or 1
 		local low = b.rig.ground and b.rig.ground.low[name]
 		if low then
@@ -991,6 +1048,9 @@ function Kit.place(b: Body, base: CFrame)
 	end
 	if look.plant then -- у кого вместо лап щупальца: держатся за снег там, где тело стоит в этом кадре
 		(look.plant :: any)(b, full)
+	end
+	if b.own.morph then
+		full = melt(b, full)
 	end
 	b.rig:place(full)
 	if look.dress then -- что на звере надето: ставится по спине этого же кадра

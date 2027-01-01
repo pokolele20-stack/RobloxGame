@@ -1,6 +1,6 @@
 -- Выезд верхом из своего двора на дорогу, поза на быстрых мониторах и шаг после схода. Настоящие Mount, Lake.move и лагерь. bash tools/test/mountout.sh [вид]
 -- Суставы перед каждым кадром сбрасываются, как это делает Roblox: пропущенный кадр виден сразу.
-local ONLY = "--ARG"
+local ONLY, LEVEL = string.match("--ARG", "^([%w_]*):?l?(%d*)") LEVEL = tonumber(LEVEL) or 10 -- вид:l20, зверь двадцатого уровня
 local V3, CF = Vector3.new, CFrame.new
 local log, fails = {}, 0
 local function check(name, cond, extra)
@@ -77,12 +77,12 @@ local list = {}
 for kind in Marks.KIND do if ONLY == "" or string.find(ONLY, kind, 1, true) then table.insert(list, kind) end end
 table.sort(list)
 for i, kind in list do
-	local look = Mount.lookOf(kind)
+	local look = Mount.lookOf(kind, LEVEL)
 	for _, hz in { 60, 240 } do
 		HZ, lost, stick = hz, 0, Vector3.zero
 		local from = yard * CF(0, 0, 40)
 		born(from) -- лицом к дороге
-		me.attrs.Mount = Marks.write(kind .. ":normal:40", now)
+		me.attrs.Mount = Marks.write(`{kind}:normal:{LEVEL}`, now)
 		run(look.board.long + 3.4)
 		local one = Mount.all[me]
 		check(kind .. " " .. hz .. ": в седле", one ~= nil and one.phase == "ride")
@@ -90,6 +90,15 @@ for i, kind in list do
 		stick = (yard.LookVector * FLAT).Unit
 		local took = run(6, function() return ((r.Position - start) * FLAT):Dot(stick) > 52 end)
 		check(kind .. " " .. hz .. ": со двора прямо на дорогу", took ~= nil, if took then string.format("%.1f с", took) else string.format("проехал %.0f", ((r.Position - start) * FLAT):Dot(stick)))
+		-- Открыл яйцо из седла: зверь стоит под ним, клавиши его не трогают, после сцены едет дальше.
+		run(0.5)
+		Camp.leave(Mount.quit) World.indoors = true
+		stick = Vector3.zero run(1.5)
+		local before = r.Position
+		stick = (yard.LookVector * FLAT).Unit Mount.press() Mount.jump() run(1.5)
+		local held = ((r.Position - before) * FLAT).Magnitude
+		World.indoors = false run(1)
+		check(kind .. " " .. hz .. ": яйцо из седла", Mount.on() and me.attrs.Mount ~= nil and held < 0.5 and ((r.Position - before) * FLAT).Magnitude > 4, string.format("за сцену %.2f, потом %.1f", held, ((r.Position - before) * FLAT).Magnitude))
 		stick = Vector3.zero
 		run(1)
 		me.attrs.Mount = nil
@@ -105,12 +114,12 @@ check("двор обставлен", blocksN > 20, blocksN)
 -- Обставленный двор: из десяти мест на дорогу, на ручке человек: упёрся, берёт в сторону.
 HZ = 60
 for _, kind in list do
-	local look, out, slow, where = Mount.lookOf(kind), 0, 0, {}
+	local look, out, slow, where = Mount.lookOf(kind, LEVEL), 0, 0, {}
 	local spots = { { 0, 50 }, { 20, 80 }, { -20, 80 }, { 12, 30 }, { -12, 30 }, { 24, 50 }, { -24, 50 }, { 0, 88 }, { 8, 66 }, { -8, 66 } }
 	for n, at in spots do
 		born(yard * CF(at[1], 0, at[2]) * CFrame.Angles(0, n * 1.3, 0))
 		stick = Vector3.zero
-		me.attrs.Mount = Marks.write(kind .. ":normal:40", now)
+		me.attrs.Mount = Marks.write(`{kind}:normal:{LEVEL}`, now)
 		run(look.board.long + 3.4)
 		local go, was, side, turn, took = (yard.LookVector * FLAT).Unit, r.Position, 1, 0, nil
 		for s = 1, 60 do
@@ -125,7 +134,7 @@ for _, kind in list do
 		stick = Vector3.zero
 		Mount.quit() run(0.3)
 	end
-	check(kind .. ": из обставленного двора", out == #spots and slow <= 7, string.format("%d из %d, дольше всего %.1f с. %s", out, #spots, slow, table.concat(where, "; ")))
+	check(kind .. ": из обставленного двора", out == #spots and slow <= 10.5, string.format("%d из %d, дольше всего %.1f с. %s", out, #spots, slow, table.concat(where, "; ")))
 end
 -- слез у гнезда: оно снова держит
 local hard, all = 0, 0

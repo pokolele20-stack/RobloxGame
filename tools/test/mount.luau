@@ -30,9 +30,6 @@ Duels.busy = function(p) return people[p].duel or false end
 Drill.busy = function(p) return people[p].drill or false end
 Places.place = function(p) return people[p].at end
 Lake.place = function(p) return people[p].at end
-local close = true
-local real = Mounts.near
-Mounts.near = function() return close end -- во дворе тут никого: подошёл ли, проверяет своя строка ниже
 Mounts.Init()
 Places.Init()
 Lake.Init()
@@ -73,6 +70,19 @@ both("заезд", function(p) people[p].d = 10 end, function(p) people[p].d = n
 both("гонка", function(p) people[p].duel = true end, function(p) people[p].duel = false end)
 both("тренировка", function(p) people[p].drill = true end, function(p) people[p].drill = false end)
 both("снеговик", function(p) p.attrs.Snowman = clock + 99 end, function(p) p.attrs.Snowman = nil end)
+do -- закидали снежками: выбрался, и зверь сам за ним вернулся (замечание 01.01.2027)
+	local p = person(900)
+	on(p, "gold") wait(3)
+	p.attrs.Snowman = clock + 6 Mounts.tick()
+	check("снеговик: слетел с седла", p.attrs.Mount == nil)
+	wait(5) Mounts.tick() check("пока снеговик, зверь ждёт", p.attrs.Mount == nil)
+	p.attrs.Snowman = nil Mounts.tick() check("сначала стряхивает снег", p.attrs.Mount == nil)
+	wait(0.7) Mounts.tick()
+	local back = Marks.read(p.attrs.Mount)
+	check("выбрался: снова верхом на том же", back ~= nil and Mounts.rides[p].uid == "gold", p.attrs.Mount)
+	off(p) for _ = 1, 20 do wait(0.5) Mounts.tick() end
+	check("слез сам: зверь не навязывается", p.attrs.Mount == nil)
+end
 both("зверя продали", function(p) people[p].keep, people[p].data.Pets.wolf = people[p].data.Pets.wolf, nil end, function(p) people[p].data.Pets.wolf = people[p].keep end)
 both("улетел на шаре", function(p) people[p].data.Trek.Fly = { who = { "wolf" } } end, function(p) people[p].data.Trek.Fly = nil end)
 both("обучение новичка", function(p) people[p].data.Intro = false end, function(p) people[p].data.Intro = true end)
@@ -82,9 +92,7 @@ do
 	check("погиб и ожил: пешком", p.attrs.Mount == nil)
 end
 do
-	local p = person(51) close = false on(p, "wolf") check("не подошёл к зверю: не пускает", p.attrs.Mount == nil)
-	close = true clock += 2 on(p, "wolf") check("подошёл: пускает", p.attrs.Mount ~= nil)
-	p.Character = { FindFirstChild = function() return nil end } check("без тела рядом его нет", not real(p, "wolf"))
+	local p = person(51) on(p, "wolf") check("зверя во дворе нет, позвали из окна: пускает", p.attrs.Mount ~= nil)
 end
 -- Чужое и мусор.
 for name, uid in { ["нет такого зверя"] = "none", ["этот вид не под седло"] = "tiny" } do

@@ -36,7 +36,7 @@ def main(src,view,sel,out,cols=6,w=330,zoom=1.0,mark=None):
                     m=ww>0
                     if m.any(): R,t=cf(f['rig'][nm]); q[m]+=ww[m,None]*(((P[m]-np.array(bones[nm]))*s)@R.T+t)
                 T=q.reshape(-1,3,3); ci=np.array(c).reshape(-1)[::3] if len(c)==len(q) else np.array(c).reshape(-1)
-                polys.append(T); cols_.append(np.concatenate([PAL[ci.astype(int)],np.full((len(T),1),1. if key.startswith('Glow') else 0)],1))
+                polys.append(T); cols_.append(np.concatenate([PAL[ci.astype(int)],np.full((len(T),1),(1.-(f.get('core') or 0) if key in ('GlowCore','GlowVein') else 1.) if key.startswith('Glow') else 0)],1))
         nr=sum(len(t) for t in polys); al=f.get('veil') or 0 # просвечивает: слои складываются, изнанка не видна, как в игре
         def box(a,size,col,shape=''):
             R,t=cf(a); v=pv.box(t,size,R,col,shape=='Wedge')
@@ -79,11 +79,13 @@ def main(src,view,sel,out,cols=6,w=330,zoom=1.0,mark=None):
         S=T.copy(); S[...,1]=0.02; q,z=proj(S)
         for t,zz in zip(q[::2],z[::2]):
             if zz.max()<-.5: dr.polygon([tuple(p) for p in t],fill=(206,219,236))
-        q,z=proj(T); o=np.argsort(z.mean(1)); dv=ImageDraw.Draw(im,'RGBA') if al else None; face=((nn*(T.mean(1)-tc)).sum(1)<0)
+        q,z=proj(T); o=np.argsort(z.mean(1)); dv=ImageDraw.Draw(im,'RGBA') if al or f.get('core') else None; face=((nn*(T.mean(1)-tc)).sum(1)<0)
         col=np.where(C[:,3:]>0,C[:,:3]*1.05,C[:,:3]*(.55+.5*sh[:,None])).clip(0,255).astype(int)
         for i in o:
             if al and i<nr:
                 if z[i].max()<-.5 and face[i]: dv.polygon([tuple(p) for p in q[i]],fill=(*col[i],int(255*(1-al))))
+            elif 0<C[i,3]<1:
+                if z[i].max()<-.5: dv.polygon([tuple(p) for p in q[i]],fill=(*col[i],int(255*C[i,3])))
             elif z[i].max()<-.5: dr.polygon([tuple(p) for p in q[i]],fill=tuple(col[i]))
         for b in f['b'] if isinstance(f['b'],list) else []:
             q,z=proj(np.array([b[:3]]))
