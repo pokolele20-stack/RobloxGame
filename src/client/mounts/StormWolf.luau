@@ -18,7 +18,7 @@ local function tail(o: Kit.Pose, root: number, tip: number, fan: number, sway: n
 	for name, side in TAILS do
 		local lag = t - 0.7 * abs(side)
 		local w = if open then open[name] else 0
-		o[name] = V3(root + 0.1 * sway * sin(lag * 1.7) - 0.75 * w, sway * 0.3 * sin(lag) + side * fan - 0.55 * side * w, 0)
+		o[name] = V3(root + 0.1 * sway * sin(lag * 1.7) - 0.3 * w, sway * 0.3 * sin(lag) + side * fan - 0.55 * side * w, 0)
 		o[name .. "2"] = V3(tip + 0.16 * sway * sin(lag * 1.7 - 1) - 0.8 * w, sway * 0.42 * sin(lag - 0.9) + side * fan * 1.2 - 0.3 * side * w, 0)
 	end
 end
@@ -46,6 +46,7 @@ local Wolf: any = {
 		TailA2 = { 1.7, 0.3, 0.6 }, TailBL2 = { 1.6, 0.3, 0.6 }, TailBR2 = { 1.65, 0.3, 0.6 }, TailCL2 = { 1.5, 0.3, 0.6 }, TailCR2 = { 1.55, 0.3, 0.6 },
 		EarL = { 3.6, 0.35, 0.8 }, EarR = { 3.4, 0.35, 0.8 },
 	},
+	lay = { { "TailA", "TailA2", 0.85 }, { "TailA2" }, { "TailBL", "TailBL2", 0.85 }, { "TailBL2" }, { "TailBR", "TailBR2", 0.85 }, { "TailBR2" }, { "TailCL", "TailCL2", 0.85 }, { "TailCL2" }, { "TailCR", "TailCR2", 0.85 }, { "TailCR2" } }, -- сел: хвосты лежат на снегу
 	poses = {},
 }
 local P = Wolf.poses
@@ -237,7 +238,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	for name, from in OPEN do
 		open[name] = Kit.keys({ { from, 0 }, { from + 0.28, 1.2 }, { from + 0.5, 0.95 }, { 2.8, 0.95 }, { 3.15, 0.5 }, { 3.6, 1.18 }, { 4.6, 1.05 }, { 5.2, 0 } }, t) + 0.17 * max(cry, 0.4 * sit) * sin(t * 4.4 - 2.6 * from * from)
 	end
-	tail(o, 0.6 + 0.26 * sit, 1 - 0.33 * sit, 0.1 * calm, 0.5 + 0.35 * sit, i.t * 1.5 + 1.4 * sit * t, open)
+	tail(o, 0.6 - 0.56 * sit, 1 - 0.2 * sit, 0.1 * calm, 0.5 + 0.35 * sit, i.t * 1.5 + 1.4 * sit * t, open)
 	-- Отряхивается: рывок начинается с головы и уходит в хвосты.
 	local shake = shaking(t)
 	if shake > 0 then

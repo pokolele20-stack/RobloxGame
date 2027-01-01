@@ -185,7 +185,7 @@ end
 function P.lie(o: Kit.Pose, p: number, i: Kit.Info)
 	rest(o, p, i)
 	o.x, o.roll, o.look, o.tilt = 0, 0, 0, 0
-	o.y, o.pitch = -0.5, -0.12
+	o.y, o.pitch, o.swell = -0.5 + 0.045 * sin(i.t * 8), -0.12, 0.045 * sin(i.t * 8 + 0.6)
 	o.neck = -0.34
 	ears(o, 0.1, 0.9, 0.5)
 end
@@ -200,7 +200,7 @@ function Beast.finish(_: Kit.Pose, b: Kit.Body, dt: number)
 		want = 0
 	end
 	own.whirl = (own.whirl or 0) + (want - (own.whirl or 0)) * (1 - math.exp(-dt * 9))
-	own.turned = ((own.turned or 0) + dt * TAU * 5.5 * own.whirl) % TAU
+	own.turned = ((own.turned or 0) + dt * TAU * (if b.state == "trick" then 2.5 else 3.1) * own.whirl) % TAU
 	if own.whirl > 0.02 then
 		for _, q in b.soft do
 			if q.name == "EarL2" or q.name == "EarR2" then
@@ -411,10 +411,12 @@ function Beast.enter(one: any, floor: CFrame)
 		return
 	end
 	one.gap = NEAR
-	one.reach = AHEAD
-	while one.reach > 3 and ((one.start * CF(0, 0, -one.reach * IN - 0.6)).Position - floor.Position).Magnitude < 6 do -- не на игрока
-		one.reach -= 1
-	end
+	-- Ныряет к игроку, а не куда смотрел: там может стоять камера. Доворачивает в прыжке; вплотную уходит вбок, не под ноги.
+	local to = floor.Position - one.start.Position
+	local far = V3(to.X, 0, to.Z).Magnitude
+	local _, yaw = one.start:ToEulerAnglesYXZ()
+	local turn = (math.atan2(-to.X, -to.Z) + 1.5 * clamp((9 - far) / 3, 0, 1) - yaw + pi) % TAU - pi
+	one.spun, one.aim, one.reach = turn, one.start * A(0, turn, 0), clamp((far - 6.6) / IN, 3, AHEAD)
 end
 function Beast.berth(_: any): CFrame
 	return CF(0, 0, -0.2)
@@ -423,18 +425,21 @@ function Beast.arrive(one: any, base: CFrame, _: number, tools: any): (CFrame, s
 	local own, t = one.body.own, one.t
 	own.board = 0
 	local left = one.gap - t
-	local dive: CFrame? = nil
+	local dive: any = nil
 	if not one.hits.dig then
 		local u = t * QUICKER + EARLY - LEAP
 		own.dive = u + LEAP
-		dive = plunge(one, one.start, u, one.reach, SUNK, tools)
+		local mid = 2.2 * one.body.s
+		dive = plunge(one, one.aim, u, one.reach, SUNK, tools)
+		dive = dive * CF(0, mid, 0) * A(0, -one.spun * (1 - ease((t - 0.2) / 0.38)), 0) * CF(0, -mid, 0)
 		if t < GO then
 			one.body.ground = if u > 0 then nil else one.body.ground
-			return dive :: CFrame, "dive", 0.2
+			return dive, "dive", 0.2
 		end
-		local from = (one.start * CF(0, 0, -one.reach * IN - 0.6)).Position
+		local from: Vector3 = (one.aim * CF(0, 0, -one.reach * IN - 0.6)).Position
 		local k = ease((t - GO) / (one.gap - GO))
-		base = CF(from:Lerp(one.goal.Position, k)) * one.goal.Rotation -- бугор бежит от лунки
+		local to: Vector3, rot: CFrame = one.goal.Position, one.goal.Rotation
+		base = CF(from:Lerp(to, k)) * rot -- бугор бежит от лунки
 		if u > SUNK then
 			dive = nil
 		end
@@ -590,12 +595,14 @@ function P.dive(o: Kit.Pose, p: number, i: Kit.Info)
 	local t = i.own.dive or 0
 	rest(o, p, i)
 	o.x, o.roll, o.look = 0, 0, 0
-	local nod = hill(t, 0.05, 0.2, 0.5, 0.65)
+	local nod = hill(t, -0.1, 0.1, 0.5, 0.65)
+	local wait = 1 - ease((t - LEAP + 0.3) / 0.15) -- смотрит на сошедшего: часто дышит, принюхивается, дёргает то одним ухом, то другим
 	local press = hill(t, LEAP - 0.3, LEAP - 0.12, LEAP - 0.06, LEAP + 0.06)
 	local fly = hill(t, LEAP - 0.02, LEAP + 0.12, 9, 10)
 	local wag = hill(t, LEAP + IN - 0.1, LEAP + IN + 0.05, LEAP + GONE - 0.25, LEAP + GONE)
-	o.tilt = 0.16 * nod * sin(t * 13)
-	o.y = 0.1 - 0.5 * press
+	o.tilt = 0.2 * nod * sin(t * 13)
+	o.y, o.swell = 0.1 + 0.06 * wait * sin(t * 9) - 0.5 * press, 0.05 * wait * sin(t * 9 + 0.6)
+	o.nose, o.jaw = o.nose + 0.07 * wait * sin(t * 27), 0.1 * wait * max(0, sin(t * 27))
 	o.pitch, o.neck = -0.1 * press, -0.15 * press + 0.1 * fly
 	if t > LEAP then
 		o.fBL, o.fBR = 1, 1
@@ -605,6 +612,8 @@ function P.dive(o: Kit.Pose, p: number, i: Kit.Info)
 		o.cBL, o.cBR = 1.1, 1.2
 	end
 	ears(o, 0.4 * fly, 0.25 * nod * sin(t * 13) + 0.35 * press + 0.9 * fly, 0.25 * nod)
+	o.EarL2 += V3(0, 0.7 * wait * hill(t, 0.02, 0.1, 0.16, 0.3), 0)
+	o.EarR2 -= V3(0, 0.7 * wait * hill(t, 0.34, 0.42, 0.5, 0.64), 0)
 	paws(o, 1.3 * fly, t)
 	-- Хвост вытянут за телом, а когда торчит один, машет на прощание.
 	local w = t * 17
@@ -628,7 +637,7 @@ function Beast.depart(s: any, dt: number, tools: any): (CFrame, string?, number,
 	if gone then
 		tools.bare(s)
 	end
-	return base, "dive", 0.2, gone
+	return base, "dive", if t < 0.45 then 0.4 else 0.2, gone -- после схода уши поднимаются мягко
 end
 
 return Beast :: Kit.Look

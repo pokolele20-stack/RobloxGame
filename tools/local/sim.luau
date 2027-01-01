@@ -118,7 +118,7 @@ function R:part() return nil end
 function R:set() end
 function Rig.resize(self, k) self.scale *= k self.height *= k self.size *= k self.full *= k for _, n in self.nodes do n.home *= k n.offset = CFrame.new(n.offset.Position * k) end end
 local function petRig()
-	local self = setmetatable({ id = KIND, model = make("Model"), nodes = {}, index = {}, scale = 1, height = CORE.Y, size = CORE, full = V3.new(spec.size[1], spec.size[2], spec.size[3]), ground = spec.low, tint = {}, skin = nil }, R)
+	local self = setmetatable({ id = KIND, model = make("Model"), nodes = {}, index = {}, scale = 1, height = CORE.Y, size = CORE, full = V3.new(spec.size[1], spec.size[2], spec.size[3]), ground = load("shared/Ground")[KIND], tint = {}, skin = nil }, R)
 	self.model.Name = KIND self.model.PrimaryPart = make("Part") self.skin = self.model.PrimaryPart
 	local left = table.clone(data.bones) local home = {}
 	while #left > 0 do for i, b in left do if not b[3] or b[3] == "" or home[b[3]] then
@@ -248,6 +248,7 @@ local function step(mark, rec)
 	local dt = 1 / hz
 	now += dt T += dt
 	if Mount.drive then Mount.drive(dt) end
+	if T > 1 / hz then local v = cam.CFrame.LookVector eye = math.atan2(-v.X, -v.Z) end -- как в игре: камера помнит, куда её повернули (Mount.drive уже вернул ту, что была до трюка)
 	if hop > 0 or vy ~= 0 then vy -= 196.2 * dt
 		local one = Mount.all[me]
 		if one and one.look.glide then vy = Mount.fall(vy, dt) or vy end
@@ -256,6 +257,8 @@ local function step(mark, rec)
 	root.CFrame = CFrame.new(p.X, high + hop, p.Z) * root.CFrame.Rotation
 	root.AssemblyLinearVelocity = V3.new(0, vy, 0)
 	for _, m in joints do m.Transform = CFrame.identity end
+	local on = Mount.all[me]
+	if on and on.phase == "ride" and stick.Magnitude > 0 then local _, yaw = root.CFrame:ToEulerAnglesYXZ() eye += math.clamp((yaw - eye + math.pi) % (2 * math.pi) - math.pi, -2.2 * dt, 2.2 * dt) end -- на ходу идёт за поворотом
 	local l = Mount.lens and Mount.lens()
 	cam.CFrame = CFrame.new(root.Position + V3.new(0, 1.5, 0) + root.CFrame:VectorToWorldSpace(hum.CameraOffset)) * CFrame.Angles(0, eye, 0) * CFrame.Angles(-0.3, 0, 0) * CFrame.new(0, 0, if l then l.dist else 12.5)
 	Mount.pose(dt)
