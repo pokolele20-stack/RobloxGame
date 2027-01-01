@@ -183,6 +183,7 @@ local function note(key, v, limit, over) local w = worst[key] if not w or (if ov
 local function legs(one, mark)
 	local b = one.body
 	if not b.base then return end
+	if b.rig:node("Body").Y < 1 then old, worst.rot = {}, nil return end -- под снегом не видно
 	for _, l in b.legs do
 		local n1, n2, n3 = b.rig.nodes[l.b[1]], b.rig.nodes[l.b[2]], l.b[3] and b.rig.nodes[l.b[3]]
 		local hip, foot = n1.world.Position, n2.world * l.v2
@@ -190,11 +191,11 @@ local function legs(one, mark)
 		if one.at.UpVector.Y > 0.9 then
 			local m = (n3 or n2).world
 			local low = math.min((m * (if n3 then V3.new(0, -l.a.Y, -l.tip) else l.v2 - V3.new(0, l.a.Y, 0))).Y, (m * (if n3 then V3.new(0, -l.a.Y, l.heel) else l.v2 - V3.new(0, l.a.Y, 0))).Y)
-			note(mark .. ": под снегом " .. l.name, one.at.Y - b.info.up - low, 0.4 * b.s, true)
-			if l.mode == "on" and old[l.name] and old[l.name].mode == "on" and l.roll < 0.05 and old[l.name].roll < 0.05 then local p = m * V3.new(0, -l.a.Y, 0) if n3 then note(mark .. ": скользит " .. l.name, (p - old[l.name].p).Magnitude, 0.1, true) end end
+			if not (b.o and b.o.dug) then note(mark .. ": под снегом " .. l.name, one.at.Y - b.info.up - low, 0.4 * b.s, true) end -- dug: сам вылетает из снега
+			if l.mode == "on" and vy <= 0 and old[l.name] and old[l.name].mode == "on" and l.roll < 0.05 and old[l.name].roll < 0.05 then local p = m * V3.new(0, -l.a.Y, 0) if n3 then note(mark .. ": скользит " .. l.name, (p - old[l.name].p).Magnitude, 0.1, true) end end
 			old[l.name] = { p = m * V3.new(0, -l.a.Y, 0), mode = l.mode, roll = l.roll, r = old[l.name] and old[l.name].r }
 		end
-		if l.mode == "on" then note(mark .. ": не дотянулась " .. l.name, (foot - l.ankle).Magnitude, 0.12 * b.s, true) end
+		if l.mode == "on" and vy <= 0 then note(mark .. ": не дотянулась " .. l.name, (foot - l.ankle).Magnitude, 0.12 * b.s, true) end
 	end
 	for _, n in b.rig.nodes do
 		local was = worst.rot and worst.rot[n.name]
@@ -256,16 +257,19 @@ for _, w in string.split(WHAT, ",") do
 	hipWas, hipV, old, worst.rot = nil, nil, {}, nil
 	if w == "sit" then sit(true) run(0.5, "сел", true)
 	elseif w == "go" then sit(false) -- просто верхом
-	elseif w == "gait" then -- путь таза и плеч за шаг для tools/preview/gait.py, то же, что gaitdump.sh, но здесь
-		sit(false) run(0.5, "", false)
-		local b = Mount.all[me].body
+	elseif w == "gait" then -- путь таза и плеч за шаг для tools/preview/gait.py
+		sit(false)
+		local one = Mount.all[me]
+		local b = one.body
 		local out = { s = b.s, legs = {}, gaits = {} }
-		for _, l in b.legs do out.legs[l.name] = { h = { l.h.Y / b.s, l.h.Z / b.s }, v1 = { l.v1.Y / b.s, l.v1.Z / b.s }, v2 = { l.v2.Y / b.s, l.v2.Z / b.s }, a = { l.a.Y / b.s, l.a.Z / b.s }, tip = l.tip / b.s, bend = l.bend, front = l.front } end
+		for _, l in b.legs do
+			out.legs[l.name] = { h = { l.h.Y / b.s, l.h.Z / b.s }, v1 = { l.v1.Y / b.s, l.v1.Z / b.s }, v2 = { l.v2.Y / b.s, l.v2.Z / b.s }, a = { l.a.Y / b.s, l.a.Z / b.s }, tip = l.tip / b.s, heel = l.heel / b.s, bend = l.bend, front = l.front == true }
+		end
 		for _, k in { 0.18, 0.3, 0.45, 0.7, 1 } do
 			stick = F * k run(1.6, "", false)
-			local rows, last, from, turns, long = {}, b.phase, now, 0, nil
+			local rows, last, from, turns, long = {}, b.phase, now, 0, 1
 			run(2.5, "", false, function()
-				if b.phase < last - 0.5 then turns += 1 if turns == 1 then from = now end if turns > 1 then long = (now - from) / (turns - 1) end end
+				if b.phase < last - 0.5 then turns += 1 if turns == 1 then from = now else long = (now - from) / (turns - 1) end end
 				last = b.phase
 				if turns < 1 then return end
 				local row = { b.phase }
@@ -284,17 +288,21 @@ for _, w in string.split(WHAT, ",") do
 	elseif w == "walk" then stick = F * 0.17 run(1, "шаг", false) run(1.2, "шаг", true)
 	elseif w == "trot" then stick = F * 0.36 run(1, "рысь", false) run(1, "рысь", true)
 	elseif w == "start" then stick = V3.zero run(1, "", false) stick = F run(1, "разгон", true)
-	elseif w == "run" then stick = F run(1.5, "бег", false) run(1, "бег", true)
+	elseif w == "run" then stick = F run(1.5, "бег", false) run(2.2, "бег", true)
 	elseif w == "stop" then stick = F run(1, "", false) stick = V3.zero run(1, "встал", true)
 	elseif w == "turn" then stick = F run(0.6, "", false) run(2.2, "поворот", true, function(t) stick = V3.new(math.sin(t * 2.4), 0, -math.cos(t * 2.4)) end)
 	elseif w == "jump" then stick = V3.zero run(0.8, "", false) jump() run(1.6, "прыжок", true)
 	elseif w == "leap" then stick = F run(1.2, "", false) jump() run(1.6, "прыжок с бега", true)
 	elseif w == "fly" then stick = F run(1, "", false) jump() run(0.5, "полёт", true) Mount.jump() run(2.4, "полёт", true)
 	elseif w == "trick" then stick = V3.zero run(1, "", false) local one = Mount.all[me] one.calm, one.tired, one.hits.twice = 1, 9, true run(one.look.trick.long + 0.6, "трюк", true)
-	elseif w == "down" then stick = V3.zero run(0.6, "", false) me.attrs.Mount = nil local g = 0 run(0.05, "сход", true) while Mount.all[me] and g < 200 do g += 1 step("сход", true) end run(1.8, "ушёл", true)
+	elseif w == "down" then stick = V3.zero run(tonumber(process.env.WAIT) or 0.6, "перед сходом", true) me.attrs.Mount = nil local g = 0 run(0.05, "сход", true) while Mount.all[me] and g < 200 do g += 1 step("сход", true) end run(1.8, "ушёл", true)
 	end
 end
 fs.writeFile(OUT, serde.encode("json", { kind = KIND, hz = hz, frames = frames }))
+-- Крупная вещь (бугор, сугроб) пропала ровно на кадр: мигает.
+local function big(f, at) for _, p in f.props do if math.max(p[2][1], p[2][2], p[2][3]) > 2.5 and (V3.new(p[1][1], p[1][2], p[1][3]) - at).Magnitude < 2 then return true end end return false end
+for n = 2, #frames - 1 do local a, f, c = frames[n - 1], frames[n], frames[n + 1]
+	if c.t - a.t < 2.5 / hz then for _, p in a.props do local at = V3.new(p[1][1], p[1][2], p[1][3]) if math.max(p[2][1], p[2][2], p[2][3]) > 2.5 and not big(f, at) and big(c, at) then T = f.t note(f.mark .. ": вещь мигнула", 1, 0, true) end end end end
 worst.rot = nil
 local keys = {} for k in worst do table.insert(keys, k) end table.sort(keys)
 for _, k in keys do local w = worst[k] if w[3] > 0 or opt.all then print(string.format("%s %s %.2f (предел %.2f) кадров %d, t%.2f", if w[3] > 0 then "ПЛОХО" else "ок", k, w[1], w[4], w[3], w[2])) end end

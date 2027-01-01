@@ -16,15 +16,15 @@ local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
 local Cera: any = {
-	height = 9.1, run = 34, nose = 15.5, zoom = 18.5, bounce = 13, start = 0, turn = 0.72, spring = 0.86, room = 18, back = true, bye = true, fidget = true, print = 1.2, tread = 0.26,
+	height = 9.1, run = 34, nose = 15.5, zoom = 18.5, close = 0.82, bounce = 13, start = 0, turn = 0.72, spring = 0.86, room = 18, back = true, bye = true, fidget = true, print = 1.2, tread = 0.26, off = 7.3,
 	seat = V3(0, 13.4, -0.7), grip = { V3(1.07, 15.13, -2.86), V3(1.0, 14.7, -2.44) }, wide = 2.5, hang = V3(2.34, -1.2, 0.1),
 	pad = { { -0.5, 14.52, -2.10, 1.00 }, { -0.17, 14.52, -2.10, 1.00 }, { 0.17, 14.52, -2.10, 1.00 }, { 0.5, 14.52, -2.10, 1.00 }, { -0.5, 13.32, -1.83, 1.00 }, { -0.17, 13.32, -1.83, 1.00 }, { 0.17, 13.32, -1.83, 1.00 }, { 0.5, 13.32, -1.83, 1.00 }, { -0.5, 13.65, -1.56, 1.00 }, { -0.17, 13.65, -1.56, 1.00 }, { 0.17, 13.65, -1.56, 1.00 }, { 0.5, 13.65, -1.56, 1.00 }, { -0.5, 13.70, -1.29, 1.00 }, { -0.17, 13.70, -1.29, 1.00 }, { 0.17, 13.70, -1.29, 1.00 }, { 0.5, 13.70, -1.29, 1.00 }, { -0.5, 13.72, -1.02, 1.00 }, { -0.17, 13.72, -1.02, 1.00 }, { 0.17, 13.72, -1.02, 1.00 }, { 0.5, 13.72, -1.02, 1.00 }, { -0.5, 13.52, -0.75, 1.00 }, { -0.17, 13.52, -0.75, 1.00 }, { 0.17, 13.52, -0.75, 1.00 }, { 0.5, 13.52, -0.75, 1.00 }, { -0.5, 13.32, -0.48, 1.00 }, { -0.17, 13.55, -0.48, 1.00 }, { 0.17, 13.55, -0.48, 1.00 }, { 0.5, 13.32, -0.48, 1.00 }, { -0.5, 13.12, -0.21, 1.00 }, { -0.17, 13.35, -0.21, 1.00 }, { 0.17, 13.35, -0.21, 1.00 }, { 0.5, 13.12, -0.21, 1.00 }, { -0.5, 12.93, 0.06, 1.00 }, { -0.17, 12.93, 0.06, 1.00 }, { 0.17, 12.93, 0.06, 1.00 }, { 0.5, 12.93, 0.06, 1.00 }, { -0.5, 12.54, 0.33, 0.00 }, { -0.17, 12.54, 0.33, 0.00 }, { 0.17, 12.54, 0.33, 0.00 }, { 0.5, 12.54, 0.33, 0.00 }, { -0.5, 12.80, 0.60, 0.00 }, { -0.17, 12.80, 0.60, 0.00 }, { 0.17, 12.80, 0.60, 0.00 }, { 0.5, 12.80, 0.60, 0.00 }, { -0.5, 12.84, 0.87, 0.00 }, { -0.17, 12.84, 0.87, 0.00 }, { 0.17, 12.84, 0.87, 0.00 }, { 0.5, 12.84, 0.87, 0.00 }, { -0.5, 12.87, 1.14, 0.00 }, { -0.17, 13.05, 1.14, 0.00 }, { 0.17, 13.05, 1.14, 0.00 }, { 0.5, 12.87, 1.14, 0.00 }, { -0.5, 12.90, 1.41, 0.00 }, { -0.17, 13.08, 1.41, 0.00 }, { 0.17, 13.08, 1.41, 0.00 }, { 0.5, 12.90, 1.41, 0.00 }, { -0.5, 12.93, 1.68, 0.00 }, { -0.17, 12.96, 1.68, 0.00 }, { 0.17, 12.96, 1.68, 0.00 }, { 0.5, 12.93, 1.68, 0.00 }, { -0.5, 12.97, 1.95, 0.00 }, { -0.17, 12.97, 1.95, 0.00 }, { 0.17, 12.97, 1.95, 0.00 }, { 0.5, 12.97, 1.95, 0.00 }, { -0.5, 12.92, 2.22, 0.00 }, { -0.17, 12.92, 2.22, 0.00 }, { 0.17, 12.92, 2.22, 0.00 }, { 0.5, 12.92, 2.22, 0.00 } },
-	push = 3,
+	push = 3, strut = 0.48,
 	legs = { LegFL = { tip = 1.7, heel = 1.2 }, LegFR = { tip = 1.7, heel = 1.2 }, LegBL = { tip = 2.1, heel = 0.7 }, LegBR = { tip = 2.1, heel = 0.7 } },
 	gaits = {
-		{ name = "walk", gait = { from = 0, rate = function(v) return 0.32 + 0.056 * v end, duty = 0.66, high = { F = 1.3, B = 1.0 }, curl = { F = 0.7, B = 0.45 }, off = { LegBL = 0, LegFL = 0.23, LegBR = 0.5, LegFR = 0.73 }, hit = 0.5 } },
-		{ name = "trot", gait = { from = 11, rate = function(v) return 0.72 + 0.021 * v end, duty = 0.48, high = { F = 1.7, B = 1.3 }, curl = { F = 0.95, B = 0.6 }, off = { LegFL = 0, LegBR = 0.05, LegFR = 0.5, LegBL = 0.55 }, hit = 0.7 } },
-		{ name = "gallop", gait = { from = 27, rate = function(v) return 1.0 + 0.011 * v end, duty = 0.31, high = { F = 2.0, B = 1.7 }, curl = { F = 1.2, B = 0.7 }, off = { LegBL = 0, LegBR = 0.12, LegFL = 0.44, LegFR = 0.57 }, hit = 1 } },
+		{ name = "walk", gait = { from = 0, rate = function(v) return 0.34 + 0.084 * v end, duty = 0.64, high = { F = 1.3, B = 1.0 }, curl = { F = 0.7, B = 0.45 }, off = { LegBL = 0, LegFL = 0.23, LegBR = 0.5, LegFR = 0.73 }, hit = 0.5 } },
+		{ name = "trot", gait = { from = 11, rate = function(v) return 0.8 + 0.0235 * v end, duty = 0.41, high = { F = 1.7, B = 1.3 }, curl = { F = 0.95, B = 0.6 }, off = { LegFL = 0, LegBR = 0.05, LegFR = 0.5, LegBL = 0.55 }, hit = 0.7 } },
+		{ name = "gallop", gait = { from = 27, rate = function(v) return 1.08 + 0.0125 * v end, duty = 0.275, high = { F = 2.0, B = 1.7 }, curl = { F = 1.2, B = 0.7 }, off = { LegBL = 0, LegBR = 0.12, LegFL = 0.37, LegFR = 0.49 }, hit = 1 } },
 	},
 	soft = { Tail = { 1.1, 0.4, 0.25 }, Tail2 = { 1.3, 0.35, 0.35 }, Tail3 = { 1.6, 0.3, 0.45 } },
 	poses = {},
@@ -85,9 +85,9 @@ function P.idle(o: Kit.Pose, _: number, i: Kit.Info)
 	tail(o, 0.03, 0.2, t * 0.95)
 end
 function P.walk(o: Kit.Pose, p: number, i: Kit.Info)
-	o.y = -0.45 + 0.12 * wave(p, 0.1, 2)
+	o.y = -0.25 + 0.12 * wave(p, 0.1, 2)
 	o.pitch, o.roll = 0.02 * wave(p, 0.2, 2), 0.055 * wave(p, 0.02)
-	o.FL, o.FR = V3(0, 0, 1.2), V3(0, 0, 1.2)
+	o.FL, o.FR, o.BL, o.BR = V3(0, 0, 1.1), V3(0, 0, 1.1), V3(0, 0, 1.1), V3(0, 0, 1.1)
 	o.x, o.bend = -0.22 * wave(p, 0.02), 0.07 * wave(p, 0.28)
 	o.neck, o.nose = -0.34 + 0.07 * wave(p, 0.36, 2), -0.24 + 0.03 * wave(p, 0.42, 2)
 	o.look, o.tilt = -0.06 * wave(p, 0.3), 0.04 * wave(p, 0.1)
@@ -98,7 +98,7 @@ end
 function P.trot(o: Kit.Pose, p: number, i: Kit.Info)
 	o.y = -0.6 + 0.22 * wave(p, 0.42, 2)
 	o.pitch, o.roll = -0.03 + 0.055 * wave(p, 0.28, 2), 0.05 * wave(p, 0.2)
-	o.FL, o.FR = V3(0, 0, 1.6), V3(0, 0, 1.6)
+	o.FL, o.FR, o.BL, o.BR = V3(0, 0, 1.2), V3(0, 0, 1.2), V3(0, 0, 1.3), V3(0, 0, 1.3)
 	o.bend = 0.05 * wave(p, 0.25)
 	o.neck, o.nose = -0.54 + 0.09 * wave(p, 0.52, 2), -0.36 + 0.06 * wave(p, 0.6, 2)
 	o.tilt = 0.04 * wave(p, 0.3)
@@ -109,12 +109,12 @@ end
 -- Таран: задние толкают вдвоём, перёд взлетает; потом падает на обе передние, плечи ниже таза, голова с воротником ныряет, зад подбирается под брюхо.
 function P.gallop(o: Kit.Pose, p: number, i: Kit.Info)
 	local on = 0.8 + 0.2 * clamp((i.speed - 18) / 16, 0, 1)
-	o.y = -0.75 + on * (0.34 * wave(p, 0.92) + 0.16 * wave(p, 0.98, 2))
+	o.y = -0.75 + on * (0.34 * wave(p, 0.92) + 0.06 * wave(p, 0.98, 2))
 	o.z = -0.2 * wave(p, 0.35)
-	o.pitch = on * (0.2 * wave(p, 0.16) - 0.06)
-	o.arch = 0.02 + on * 0.15 * wave(p, 0.88)
+	o.pitch = on * (0.17 * wave(p, 0.16) - 0.05)
+	o.arch = 0.02 + on * 0.1 * wave(p, 0.88)
 	o.roll = 0.035 * wave(p, 0.06)
-	o.BL, o.BR, o.FL, o.FR = V3(0, 0, -0.9), V3(0, 0, -0.9), V3(0, 0, 2.6), V3(0, 0, 2.6) -- передние бьют под плечо: дальше нога не достаёт до снега
+	o.BL, o.BR, o.FL, o.FR = V3(0.6, 0, 2.9), V3(0.6, 0, 3.15), V3(-0.4, 0, 2), V3(-0.4, 0, 2) -- передние бьют под плечо, задние под таз: дальше нога не достаёт до снега и летит прямой палкой
 	o.neck = -0.6 + on * 0.2 * wave(p, 0.16)
 	o.nose = -0.42 + on * 0.16 * wave(p, 0.2)
 	o.tilt = 0.035 * wave(p, 0.12)
@@ -600,16 +600,19 @@ function Cera.climb(one: any, t: number): (Stance.Spec, any)
 	return s, o
 end
 
--- Сход: правая нога через шею, сел боком, съехал по пластинам плеча, приземлился на обе; зверь оглядывается на него.
-Cera.leave = { long = 1.3, off = 0.45, feet = 0.72, pose = function(one: any, t: number): (string?, number)
+-- Сход: правая нога через шею, сел боком, оттолкнулся от плеча и спрыгнул в двух шагах от зверя; тот оглядывается на него.
+Cera.leave = { long = 1.2, off = 0.5, feet = 0.76, pose = function(one: any, t: number): (string?, number)
 	local own = one.body.own
 	own.side = one.side
 	own.glance = -0.75 * one.side * ease((t - 0.45) / 0.4)
 	return if t < 0.95 then "kneel" else nil, if t < 0.95 then 0.32 else 0.5
 end }
-local SPOT = V3(4.1, 0, 0.1) -- где встаёт
+local SPOT = V3(6.3, 0, 0.1) -- где встаёт
+local function aside(one: any): number -- у стены ближе
+	return clamp((one.free or 99) - 1, 4.1, SPOT.X)
+end
 function Cera.spot(one: any): CFrame
-	return CF(SPOT.X * one.side, 0, SPOT.Z) * A(0, -one.side * pi / 2, 0)
+	return CF(aside(one) * one.side, 0, SPOT.Z) * A(0, -one.side * pi / 2, 0)
 end
 function Cera.slide(one: any, t: number): (Stance.Spec, any)
 	local b, k = one.body, one.doll.k
@@ -617,26 +620,29 @@ function Cera.slide(one: any, t: number): (Stance.Spec, any)
 	local ride = Saddle.sit(one)
 	local z, h = q.Z, q.Y
 	local y = ride.hip.Y * k
-	local X = -SPOT.X
+	local X = -aside(one)
 	local function v(x: number, yy: number, zz: number): Vector3
 		return V3(x, yy, zz) / k
 	end
 	local yaw = pi / 2
 	local S: { [string]: { any } } = {
-		hip = { { 0, ride.hip }, { 0.18, v(-0.1, y + 0.18, z + 0.2) }, { 0.38, v(-1.0, y - 0.15, z + 0.15) }, { 0.54, v(-2.1, y - 2.0, z + 0.1) }, { 0.72, v(X + 0.55, 0.05, SPOT.Z) }, { 0.86, v(X + 0.15, -0.85, SPOT.Z) }, { 1.06, v(X, -0.1, SPOT.Z) }, { 1.28, v(X, 0, SPOT.Z) } },
-		lean = { { 0, ride.lean }, { 0.18, V3(-0.2, 0.35, -0.08) }, { 0.38, V3(-0.38, yaw, 0) }, { 0.56, V3(-0.42, yaw, 0) }, { 0.72, V3(0.05, yaw, 0) }, { 0.86, V3(0.42, yaw, 0) }, { 1.08, V3(0.04, yaw, 0) }, { 1.28, V3(0, yaw, 0) } },
-		back = { { 0, ride.back }, { 0.2, V3(0.05, 0.25, 0) }, { 0.45, V3(0.25, 0, 0) }, { 0.72, V3(0.1, 0, 0) }, { 0.86, V3(0.4, 0, 0) }, { 1.1, V3(-0.05, 0, 0) }, { 1.28, Vector3.zero } },
+		hip = { { 0, ride.hip }, { 0.18, v(-0.1, y + 0.18, z + 0.2) }, { 0.38, v(-1.0, y - 0.15, z + 0.15) }, { 0.52, v(-2.4, y - 0.7, z + 0.1) }, { 0.76, v(X + 0.5, 0.05, SPOT.Z) }, { 0.9, v(X + 0.12, -0.9, SPOT.Z) }, { 1.08, v(X, -0.1, SPOT.Z) }, { 1.28, v(X, 0, SPOT.Z) } },
+		lean = { { 0, ride.lean }, { 0.18, V3(-0.2, 0.35, -0.08) }, { 0.38, V3(-0.38, yaw, 0) }, { 0.54, V3(-0.1, yaw, 0) }, { 0.76, V3(-0.05, yaw, 0) }, { 0.9, V3(0.42, yaw, 0) }, { 1.1, V3(0.04, yaw, 0) }, { 1.28, V3(0, yaw, 0) } },
+		back = { { 0, ride.back }, { 0.2, V3(0.05, 0.25, 0) }, { 0.45, V3(0.3, 0, 0) }, { 0.6, V3(-0.12, 0, 0) }, { 0.76, V3(0.1, 0, 0) }, { 0.9, V3(0.4, 0, 0) }, { 1.1, V3(-0.05, 0, 0) }, { 1.28, Vector3.zero } },
 		look = { { 0, ride.look }, { 0.2, V3(0.9, -0.35, 0) }, { 0.7, V3(yaw, -0.45, 0) }, { 0.95, V3(yaw, -0.2, 0) }, { 1.28, V3(yaw - 0.9, 0.2, 0) } },
-		lf = { { 0, ride.lf }, { 0.25, v(2.0, h - 1.5 * k, z + 0.1) }, { 0.45, v(3.0, h - 2.3 * k, z + 0.6) }, { 0.7, v(-X + 0.1, 0.05, SPOT.Z + 0.5) }, { 0.74, v(-X + 0.1, 0, SPOT.Z + 0.5), hold = true }, { 1.3, v(-X + 0.1, 0, SPOT.Z + 0.5) } },
-		rf = { { 0, ride.rf }, { 0.12, v(1.5, h - 0.6 * k, z - 1.0) }, { 0.24, v(0.1, h + 0.55, z - 1.65) }, { 0.36, v(-1.7, h - 0.2 * k, z - 1.2) }, { 0.5, v(-2.9, h - 2.0 * k, z - 0.5) }, { 0.72, v(X - 0.05, 0.02, SPOT.Z - 0.5) }, { 0.76, v(X - 0.05, 0, SPOT.Z - 0.5), hold = true }, { 1.3, v(X - 0.05, 0, SPOT.Z - 0.5) } },
+		lf = { { 0, ride.lf }, { 0.25, v(2.0, h - 1.5 * k, z + 0.1) }, { 0.45, v(2.9, h - 2.2 * k, z + 0.6) }, { 0.58, v(3.3, h - 2.9 * k, z + 0.6) }, { 0.74, v(-X + 0.1, 0.05, SPOT.Z + 0.5) }, { 0.78, v(-X + 0.1, 0, SPOT.Z + 0.5), hold = true }, { 1.3, v(-X + 0.1, 0, SPOT.Z + 0.5) } },
+		rf = { { 0, ride.rf }, { 0.12, v(1.5, h - 0.6 * k, z - 1.0) }, { 0.24, v(0.1, h + 0.55, z - 1.65) }, { 0.36, v(-1.7, h - 0.2 * k, z - 1.2) }, { 0.48, v(-2.9, h - 2.1 * k, z - 0.5) }, { 0.6, v(-3.5, h - 2.7 * k, z - 0.5) }, { 0.76, v(X - 0.05, 0.02, SPOT.Z - 0.5) }, { 0.8, v(X - 0.05, 0, SPOT.Z - 0.5), hold = true }, { 1.3, v(X - 0.05, 0, SPOT.Z - 0.5) } },
 		lt = { { 0, ride.lt }, { 0.4, V3(yaw, 0.5, 0) }, { 0.7, V3(yaw, 0.15, 0) }, { 1.28, V3(yaw, 0, 0) } },
 		rt = { { 0, ride.rt }, { 0.25, V3(-0.5, 0.9, 0) }, { 0.45, V3(-yaw, 0.5, 0) }, { 0.7, V3(-yaw, 0.15, 0) }, { 1.28, V3(-yaw, 0, 0) } },
 	}
 	local s = Stance.play(S :: any, t, ride)
 	local o: any = { step = true }
-	-- Левая держится за шею, пока нога летит, правая провожает по боку.
-	o.lh = { at = Kit.grip(b, -1), n = V3(-0.45, 0.85, 0.1), w = 1 - ease((t - 0.3) / 0.2) }
-	o.rh = { at = q * V3(-0.75, -0.05, 0.55), n = V3(-0.3, 0.9, 0), w = hill(t, 0.12, 0.26, 0.4, 0.58) }
+	-- Повернулся боком: левая опёрлась позади, правая, пропустив ногу, взялась за плечо спереди; обе толкают. В полёте руки врозь, на просадке вперёд.
+	o.lh = { at = Kit.grip(b, -1):Lerp(q * V3(-0.8, -0.05, 0.75), ease((t - 0.04) / 0.18)), n = V3(-0.3, 0.9, 0), w = 1 - ease((t - 0.42) / 0.14) }
+	o.rh = { at = Kit.grip(b, 1):Lerp(q * V3(-0.75, 0.1, -0.85), ease((t - 0.18) / 0.18)), n = V3(-0.3, 0.9, 0), w = 1 - ease((t - 0.44) / 0.14) }
+	local fly, dip = hill(t, 0.46, 0.58, 0.7, 0.86), hill(t, 0.76, 0.9, 0.92, 1.12)
+	s.lh = s.lh:Lerp(V3(1.3, 0.5, -0.1), fly):Lerp(V3(0.7, -0.6, -1.1), dip)
+	s.rh = s.rh:Lerp(V3(1.3, 0.5, -0.1), fly):Lerp(V3(0.7, -0.6, -1.1), dip)
 	return s, o
 end
 
@@ -646,8 +652,8 @@ function Cera.depart(q: any, dt: number, tools: any): (CFrame, string?, number, 
 	local go = q.t - 0.45
 	if go > 0 and go < 1.7 then
 		q.v = min(24, q.v + 26 * dt)
-		local curve = q.turn * 1.25 * hill(go, 0.1, 0.4, 0.8, 1.2)
-		q.at = q.at * A(0, -curve * dt, 0) * CF(0, 0, -q.v * dt)
+		local curve = Kit.veer(q, dt, 2.6, go / 0.3)
+		q.at = q.at * A(0, curve * dt, 0) * CF(0, 0, -q.v * dt)
 	elseif go >= 1.7 then
 		q.at = q.at * CF(0, 0, -q.v * dt)
 	end

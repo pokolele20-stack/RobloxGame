@@ -436,7 +436,8 @@ function Hydra.climb(one: any, t: number): (Stance.Spec, any)
 		local p = V3((0.45 + 1.15 * wide) * x, -2.5 + 1.25 * wide, 0.5 - 0.75 * wide)
 		return (pel + spin * (p * stand / 3)):Lerp(goal, done)
 	end
-	rf, lf = rf:Lerp(part(1, r0), gone), lf:Lerp(part(-1, l0), gone)
+	rf = rf:Lerp(part(1, r0), gone)
+	lf = lf:Lerp(part(-1, l0), gone)
 	s.lf, s.rf = V3(-lf.X, max(0, lf.Y), lf.Z) / k, V3(rf.X, max(0, rf.Y), rf.Z) / k
 	local toe = 0.55 * hill(t, LET - 0.06, LET + 0.06, SAT - 0.14, SAT)
 	s.lt = V3(turn, toe + 0.35 * hill(t, 0.2, 0.27, 0.36, 0.46), 0)
@@ -551,7 +552,8 @@ function Hydra.slide(one: any, t: number): (Stance.Spec, any)
 		p = p:Lerp(FLOOR + right * 0.45 * k * x, ease((t - LAND + 0.12) / 0.12))
 		return Sea.step(t, p, GO + right * 0.5 * k * x, late, late + 0.14, 0.3)
 	end
-	rf, lf = touch(rf, 1, LAND + 0.08), touch(lf, -1, LAND + 0.19)
+	rf = touch(rf, 1, LAND + 0.08)
+	lf = touch(lf, -1, LAND + 0.19)
 	s.lf, s.rf = V3(-lf.X, max(0, lf.Y), lf.Z) / k, V3(rf.X, max(0, rf.Y), rf.Z) / k
 	local toe = 0.3 * hill(t, JUMP - 0.05, JUMP + 0.04, JUMP + 0.1, LAND)
 	s.lt, s.rt = V3(yaw, toe + 0.3 * hill(t, 0.3, 0.38, 0.42, 0.5), 0), V3(-yaw, toe + 0.3 * hill(t, 0.44, 0.52, 0.56, 0.7), 0)
@@ -705,23 +707,30 @@ function Hydra.stunt(one: any, u: number, s: any, hands: any, _: number, tools: 
 	if t < L1 then
 		local goal = head(-1, L1, L2)
 		local e = flight(A0, L1, goal, 3)
-		yaw, star = RIGHT * ease(e), hill(e, 0, 0.3, 0.6, 1)
+		yaw = RIGHT * ease(e)
+		star = hill(e, 0, 0.3, 0.6, 1)
 	elseif t < L2 then
 		hip, lf, rf = head(-1, L1, L2)
-		yaw, held = RIGHT, true
+		yaw = RIGHT
+		held = true
 	elseif t < R1 then
 		local goal = head(1, R1, R2)
 		local e = flight(L2, R1, goal, 3.6)
-		yaw, pitch, tuck = RIGHT, TAU * ease((e - 0.06) / 0.84), hill(e, 0.05, 0.28, 0.66, 0.95)
+		yaw = RIGHT
+		pitch = TAU * ease((e - 0.06) / 0.84)
+		tuck = hill(e, 0.05, 0.28, 0.66, 0.95)
 	elseif t < R2 then
 		hip, lf, rf = head(1, R1, R2)
-		yaw, held = RIGHT, true
+		yaw = RIGHT
+		held = true
 		roll = 0.22 * hill(t, R1 + 0.02, R1 + 0.14, R1 + 0.18, R2 - 0.04) -- качнуло: чуть не уронила
 	elseif t < N1 then
 		local e = flight(R2, N1, ball(), 2.6)
-		yaw, star = RIGHT + (-pi - RIGHT) * ease(e), hill(e, 0, 0.3, 0.7, 1)
+		yaw = RIGHT + (-pi - RIGHT) * ease(e)
+		star = hill(e, 0, 0.3, 0.7, 1)
 	elseif t < N2 then
-		hip, held = ball(), true
+		hip = ball()
+		held = true
 		yaw = -pi
 		roll = -0.13 * sin((t - N1) * 7.5 - 0.5) * hill(t, N1 + 0.1, N1 + 0.25, N2 - 0.15, N2)
 		local right = A(0, yaw, 0) * V3(1, 0, 0)
@@ -730,7 +739,8 @@ function Hydra.stunt(one: any, u: number, s: any, hands: any, _: number, tools: 
 		rf = (nose + right * 0.25 * k):Lerp(nose + right * 1.75 * k + V3(0, 0.95 * k, 0), kick) -- на одной ноге
 	else
 		local e = flight(N2, END, s.hip * k, 3.1)
-		pitch, tuck = TAU * ease((e - 0.04) / 0.8), hill(e, 0.05, 0.28, 0.6, 0.88)
+		pitch = TAU * ease((e - 0.04) / 0.8)
+		tuck = hill(e, 0.05, 0.28, 0.6, 0.88)
 		yaw = -pi - pi * ease((e - 0.35) / 0.55)
 	end
 	if held then
@@ -753,20 +763,25 @@ function Hydra.stunt(one: any, u: number, s: any, hands: any, _: number, tools: 
 	if held then
 		local a = if t < L2 then L1 elseif t < R2 then R1 else N1
 		local w = ease((t - a + 0.02) / 0.05)
-		lf, rf = l2:Lerp(lf, w), r2:Lerp(rf, w)
+		lf = l2:Lerp(lf, w)
+		rf = r2:Lerp(rf, w)
 	else
-		lf, rf = l2, r2
+		lf = l2
+		rf = r2
 		local goals = if t < L1 then { L1, -1 } elseif t < R1 and t > L2 then { R1, 1 } else nil
 		if goals then
 			local _, l3, r3 = head(goals[2], goals[1], goals[1] + 0.4)
 			local w = ease((t - goals[1] + 0.1) / 0.1)
-			lf, rf = lf:Lerp(l3, w), rf:Lerp(r3, w)
+			lf = lf:Lerp(l3, w)
+			rf = rf:Lerp(r3, w)
 		elseif t > R2 and t < N1 then
 			local w = ease((t - N1 + 0.1) / 0.1)
-			lf, rf = lf:Lerp(nose, w), rf:Lerp(nose + A(0, yaw, 0) * V3(0.25 * k, 0, 0), w)
+			lf = lf:Lerp(nose, w)
+			rf = rf:Lerp(nose + A(0, yaw, 0) * V3(0.25 * k, 0, 0), w)
 		elseif t > N2 then
 			local w = ease((t - END + 0.15) / 0.15)
-			lf, rf = lf:Lerp(V3(-s.lf.X, s.lf.Y, s.lf.Z) * k, w), rf:Lerp(s.rf * k, w)
+			lf = lf:Lerp(V3(-s.lf.X, s.lf.Y, s.lf.Z) * k, w)
+			rf = rf:Lerp(s.rf * k, w)
 		end
 	end
 	st.lf, st.rf = V3(-lf.X, max(0, lf.Y), lf.Z) / k, V3(rf.X, max(0, rf.Y), rf.Z) / k
