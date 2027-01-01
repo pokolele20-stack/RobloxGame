@@ -154,7 +154,7 @@ function P.air(o: Kit.Pose, p: number, i: Kit.Info)
 	else
 		local u = i.own.leap or 0.5
 		o.fFL, o.fFR, o.fBL, o.fBR = 1, 1, 1, 1
-		o.FL, o.FR = keys({ { 0, V3(0, 0.6, 0) }, { 0.4, V3(0, 1.2, -1.1) }, { 1, V3(0, 0.1, -0.9) } }, u), keys({ { 0, V3(0, 0.4, 0.3) }, { 0.45, V3(0, 1, -0.7) }, { 1, V3(0, 0, -0.5) } }, u)
+		o.FL, o.FR = keys({ { 0, V3(0, 0.6, 0) }, { 0.4, V3(0, 1.2, -1.1) }, { 1, V3(0, 0.55, -0.7) } }, u), keys({ { 0, V3(0, 0.4, 0.3) }, { 0.45, V3(0, 1, -0.7) }, { 1, V3(0, 0.45, -0.4) } }, u)
 		o.BL, o.BR = keys({ { 0, V3(0, 0, 0.7) }, { 0.5, V3(0, 0.8, 0.8) }, { 1, V3(0, 0.2, -0.3) } }, u), keys({ { 0, V3(0, 0, 0.9) }, { 0.5, V3(0, 0.6, 1.1) }, { 1, V3(0, 0.1, 0) } }, u)
 		o.pitch, o.y = keys({ { 0, 0.1 }, { 0.4, 0.08 }, { 1, -0.07 } }, u), -0.3
 		o.neck, o.nose = 0.1, 0.08
@@ -429,7 +429,7 @@ end
 
 -- Посадка: встал на изгиб хобота, держится за него; мамонт приседает, поднимает и забрасывает; в воздухе разворот, плюхнулся на загривок.
 local LIFT, TOSS, SAT = 0.62, 1.2, 1.78
-Beast.board = { long = 2.35, root = 0.75, free = 1.7, sat = SAT, weight = 8, pose = function(one: any, t: number): (string?, number)
+Beast.board = { long = 2.35, root = 0.75, view = 1.45, free = 1.7, sat = SAT, weight = 8, pose = function(one: any, t: number): (string?, number)
 	one.body.own.board = t
 	one.body.own.glance = 0
 	return if t < 2 then "board" else nil, if t < 2 then 0.22 else 0.35
@@ -441,7 +441,7 @@ function P.board(o: Kit.Pose, p: number, i: Kit.Info)
 	local down = hill(t, 0, 0.25, LIFT - 0.05, LIFT + 0.2)
 	local lift = keys({ { LIFT - 0.02, 0 }, { 0.9, 0.42 }, { TOSS, 1 }, { TOSS + 0.12, 1.12 }, { 1.6, 0.7 }, { 2.1, 0 } }, t)
 	local squat = hill(t, 0.36, 0.56, 0.6, 0.85)
-	o.y += -0.45 * squat + 0.25 * hill(t, 0.8, TOSS, TOSS + 0.1, 1.6)
+	o.y += -0.45 * squat + 0.14 * hill(t, 0.8, TOSS, TOSS + 0.1, 1.6)
 	o.pitch = -0.05 * squat + 0.1 * lift
 	o.neck, o.nose = 0, 0.04 * down - 0.08 * squat + 0.18 * lift - 0.2 * hill(t, TOSS + 0.05, TOSS + 0.25, SAT, 2.1)
 	-- Сумма наклонов около нуля: изгиб остаётся ступенькой, пока хобот идёт вверх.
@@ -451,6 +451,11 @@ function P.board(o: Kit.Pose, p: number, i: Kit.Info)
 	o.Trunk4 = V3(-0.1 * down - 1.15 * lift, 0, 0)
 	ears(o, 0.35 * squat + 0.7 * lift, 0)
 	o.Tail = V3(-0.5 * lift, 0, 0)
+end
+-- Доля пути к мигу u: разгон за первую долю a, торможение за последнюю b, между ними ровно.
+local function glide(u: number, a: number, b: number): number
+	local v = 1 / (1 - a / 2 - b / 2)
+	return if u < a then v * u * u / (2 * a) elseif u > 1 - b then 1 - v * (1 - u) ^ 2 / (2 * b) else v * (u - a / 2)
 end
 function Beast.climb(one: any, t: number): (Stance.Spec, any)
 	local b, k = one.body, one.doll.k
@@ -464,15 +469,18 @@ function Beast.climb(one: any, t: number): (Stance.Spec, any)
 	-- Стоит на хоботе: стопы на изгибе, таз над ними, руки на хоботе перед ним. Лицом к мамонту: поворот пи.
 	local on = ease((t - 0.16) / 0.24)
 	local dip = hill(t, 0.36, 0.56, 0.62, 0.85)
-	local fly = math.clamp((t - TOSS) / (SAT - TOSS), 0, 1)
+	if t <= TOSS or not one.threw then
+		one.threw = math.min(t, TOSS) -- миг последнего кадра на хоботе: полёт считается от него, иначе первый кадр полёта короче и таз запинается
+	end
+	local fly = if t > TOSS then math.clamp((t - one.threw) / (SAT - one.threw), 0, 1) else 0
 	local s = Stance.of({}) :: Stance.Spec
 	local feet = V3(0, 0, y0):Lerp(step, on) + V3(0, 0.35 * hill(t, 0.1, 0.22, 0.3, 0.42), 0)
 	local hip = feet + V3(0, -0.5 * dip - 0.12 * on, 0)
 	if fly > 0 then -- бросок: по дуге через темя, на лету разворот
 		one.toss = one.toss or feet
 		local from, to = one.toss, ride.hip * k
-		local q = from:Lerp(to, fly)
-		hip = V3(q.X, q.Y + 4 * 2.1 * fly * (1 - fly), q.Z)
+		local q, u = from:Lerp(to, glide(fly, 0.3, 0.2)), glide(fly, 0, 0.2) -- вверх хобот уже разогнал, вбок разгоняет в полёте
+		hip = V3(q.X, from.Y + (to.Y - from.Y) * u + 4 * 2.5 * u * (1 - u), q.Z)
 	else
 		one.toss = feet
 	end
@@ -502,6 +510,7 @@ function Beast.climb(one: any, t: number): (Stance.Spec, any)
 	local o: any = { step = true }
 	if fly > 0.72 then -- сел: дальше обычная посадка с просадкой
 		s = Stance.mix(s, ride, ease((fly - 0.72) / 0.28))
+		s.hip = v(hip) -- таз летит по своей дуге до самого седла
 	end
 	if t >= SAT then
 		s = ride
