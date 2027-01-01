@@ -53,7 +53,8 @@ ready(real)
 me.Parent = true
 local hum, r = real:FindFirstChildOfClass("Humanoid"), real.HumanoidRootPart
 local high = if real:FindFirstChild("LeftFoot") then hum.HipHeight + r.Size.Y / 2 else 3
-r.CFrame = CFrame.new(AT.X, ICE + high, AT.Z)
+if what == "tour" then AT = V3(0, 0, -34) end
+r.CFrame = CFrame.new(AT.X, ICE + high, AT.Z) * CFrame.Angles(0, if what == "tour" then math.pi else 0, 0)
 -- Физики нет: ходит и прыгает сцена.
 local hop, vy = 0, 0
 local gait, pace = if real:FindFirstChild("LeftFoot") then Walk.measure(real) else nil, Vector3.zero
@@ -87,7 +88,7 @@ local function net(dt)
 	while mail[2] and mail[2][1] <= now do table.remove(mail, 1) end
 	if mail[2] and mail[1][1] <= now then r.CFrame = mail[1][2]:Lerp(mail[2][2], (now - mail[1][1]) / (mail[2][1] - mail[1][1])) end
 end
-local VIEW = { open = { V3(-13, 5, -13), V3(-1, 4, 0), 42 }, side = { V3(19, 5, 0), V3(0, 4.3, 0), 42 }, left = { V3(-19, 5, 0), V3(0, 4.3, 0), 42 }, near = { V3(11, 7, 1), V3(0, 6, 0.5), 45 }, front = { V3(2.5, 6, -19), V3(0, 4.6, 0), 42 }, back = { V3(3, 10, 17), V3(0, 5, 0), 45 }, top = { V3(1, 26, 9), V3(0, 3, 0), 40 }, face = { V3(-6, 7.5, -17), V3(0, 4.6, 0), 42 }, quarter = { V3(-13, 7, -13), V3(0, 4.4, 0), 42 } }
+local VIEW = { open = { V3(-13, 5, -13), V3(-1, 4, 0), 42 }, side = { V3(19, 5, 0), V3(0, 4.3, 0), 42 }, left = { V3(-19, 5, 0), V3(0, 4.3, 0), 42 }, legs = { V3(15, 3, 0.5), V3(0, 2.7, 0.5), 34 }, near = { V3(11, 7, 1), V3(0, 6, 0.5), 45 }, front = { V3(2.5, 6, -19), V3(0, 4.6, 0), 42 }, back = { V3(3, 10, 17), V3(0, 5, 0), 45 }, top = { V3(1, 26, 9), V3(0, 3, 0), 40 }, face = { V3(-6, 7.5, -17), V3(0, 4.6, 0), 42 }, quarter = { V3(-13, 7, -13), V3(0, 4.4, 0), 42 } }
 local see, eye, turn, last = nil, nil, nil, nil
 local big = if string.find(arg, "_kraken") then 1.5 elseif string.find(arg, "_mammoth") then 1.6 elseif string.find(arg, "_hare") then 1.6 elseif string.find(arg, "_hoop") then 1.5 else 1
 local rise = if string.find(arg, "_kraken") then 2.2 else 0 -- высоким камера целит выше
@@ -194,6 +195,10 @@ elseif what == "jump" then sit(false) stick = V3(0, 0, -1) run(1.4, false) run(0
 elseif what == "hop" then sit(false) run(0.3, false) run(0.1, true) jump() run(if KIND == "inferno_dragon" then 2.4 else 1.4, true)
 elseif what == "trick" then sit(false) run(5.2, false) run((if string.find(arg, "_mammoth") then 6 else 6.8), true)
 elseif what == "down" then sit(false) run(0.4, false) if guest then me.attrs.Mount = nil else mod("Mount").press() end run(if KIND == "frost_jerboa" then 5 else 3.6, true)
+elseif what == "tour" then -- по лагерю: сел, проехал, прыгнул, трюк, слез
+	sit(true)
+	run(4.6, true, function(t) local a = 0.55 * math.sin((t - 0.6) * 1.5) stick = if t < 0.3 then Vector3.zero elseif t < 0.9 then V3(0, 0, 0.36) else V3(math.sin(a), 0, math.cos(a)) end)
+	jump() run(1.4, true) stick = Vector3.zero run(0.8, true) local one = Mount.all[me] if one then one.tired = 4 end run(6.4, true) Mount.press() run(4, true)
 elseif what == "all" then
 	sit(true)
 	run(5, true, function(t) stick = if t < 0.4 then Vector3.zero elseif t < 1 then V3(0, 0, -0.3) else V3(math.clamp((t - 2.6) * 2, 0, 1), 0, -1).Unit end)
