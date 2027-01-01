@@ -949,6 +949,17 @@ local L, State, Hud, RunView, Intro, Controls
 local function client(name, id, o)
 	join(name, id, o)
 	L, State, Hud, RunView, Intro, Controls = C.mod("L10n"), C.mod("State"), C.mod("Hud"), C.mod("RunView"), C.mod("Intro"), C.mod("Controls")
+	-- В облаке Humanoid сам не ходит: во дворе к зверю его ведёт проверка, с той скоростью, которую просит игра.
+	local Lake, Yard = C.mod("Lake"), C.mod("Yard")
+	local go, last = Lake.move, 0
+	Lake.move = function(one, vx, vz, yaw)
+		go(one, vx, vz, yaw)
+		local dt = math.min(0.1, os.clock() - last)
+		last = os.clock()
+		if Yard.busy() then
+			one.root.CFrame += Vector3.new(vx, 0, vz) * dt
+		end
+	end
 end
 -- Ждёт на клиенте состояние, отправленное после вызова: то, что уже в пути, старое.
 local function sync()
@@ -4499,14 +4510,14 @@ local function mount_()
 		for _, far in { 32, 12 } do
 			cam.CameraType = Enum.CameraType.Custom
 			cam.CFrame = CFrame.lookAt(focus + Vector3.new(0, 0.4, 0.9).Unit * far, focus)
-			Mount.eye(1 / 60) Mount.pose(1 / 60)
+			Mount.eye(1 / 60) Mount.update(1 / 60)
 			check("верхом: камера остаётся на " .. far, math.abs(l.dist - far) < 0.5, l.dist)
 		end
 		cam.CFrame = was
 	end
 	-- Едет: облако физики не считает, поэтому корень ведёт сама проверка.
 	local from = root.Position
-	Mount.input = function() return Vector3.new(0, 0, -1) end
+	Mount.input = function() return yard.LookVector end -- к дороге: там не во что упереться
 	local far = 0
 	Mount.move = function(_, x, z, yaw) local p = root.Position + Vector3.new(x, 0, z) / 60 far += Vector3.new(x, 0, z).Magnitude / 60 root.CFrame = CFrame.new(p) * CFrame.Angles(0, yaw, 0) end
 	Mount.ground = function() return from.Y - 3 end
@@ -4535,7 +4546,7 @@ local function mount_()
 	task.wait(1.2)
 	open("pets")
 	pick(function(id) return id == uid end)
-	tap("верхом из окна", win(L.t("mount_on")), function() return on() and not C.gui.Windows.Enabled end, 4)
+	tap("верхом из окна", win(L.t("mount_on")), function() return on() and C.mod("Hud").window == nil end, 4)
 	check("верхом из окна: прибежал из сугроба", till(function() local one = Mount.all[player] return one ~= nil and one.hits.dig == true end, 2))
 	ride("верхом из окна")
 	local other = pet("ember_tarsier")

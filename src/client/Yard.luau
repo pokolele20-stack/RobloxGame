@@ -996,6 +996,9 @@ local function handle(dt: number)
 				local y, pet = m.yard, m.pet
 				let(m, true)
 				glad(y, pet, (root :: BasePart).Position + V3(0, 1.5, 0))
+				if Hud.learning then -- новичка шаг обучения не держит
+					Net.Send("First.Pet")
+				end
 				task.delay(Rules.time(pet.s, Rules.CLOSE) :: number, function()
 					if y.glad and not mine then
 						y.turn, y.glad = nil, false
