@@ -1386,7 +1386,7 @@ end
 -- Любой зверь, которому дали путь во дворе.
 function Life.wrap(yard: Yard, rig: Rig.Rig, track: Walk.Track): Pet
 	local act = Acting.new(yard.base * CF(0, Rules.FLOOR, 0))
-	act.soft = true
+	act.soft, act.s = true, track.s
 	act.shut = shut(track.s)
 	local muzzle: { any } = {}
 	for bone, text in Brow[track.s] or {} do
@@ -2518,6 +2518,7 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 		moved = true
 	end
 	-- Сустав лапы и крыла не проворачивается быстрее тридцати радиан в секунду: отпущенная лапа доходит за два-три кадра.
+	-- Двуногий в ровном ходу машет короткими костями быстро: отставшее бедро закидывало бы голень назад. Остальным хватает общего предела.
 	local cap = 30 * dt
 	if pet.lite then
 		table.clear(pet.bent)

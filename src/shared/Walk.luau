@@ -76,7 +76,9 @@ local SIZE: { [string]: { number } } = {
 Walk.SIZE = SIZE
 -- Морда у вещи: насколько вперёд от точки зверя выходит твёрдое (нос, клюв, бивни), когда он стоит и смотрит. Без усов, хобота, ушей и рогов.
 -- Меряет сцена yardnose у 37 видов, мелких и выросших, у вещей до и после дела.
-local SLOW: { [string]: boolean } = { grove_tortoise = true, void_tarasque = true, toxic_hydra = true, frost_mammoth = true } -- тяжёлые не скачут, а быстро идут
+local SLOW: { [string]: boolean } = { grove_tortoise = true, void_tarasque = true, toxic_hydra = true, frost_mammoth = true, moss_shoebill = true, inferno_dragon = true } -- тяжёлые не скачут, а быстро идут
+-- У этих бедро с голенью короткие, а дальше длинная стопа: ходят по ним, а не по всей ноге, иначе сустав за кадр проворачивается слишком далеко.
+local LIMB: { [string]: number } = { dune_secretary = 1.95, moss_shoebill = 2.1, snow_markhor = 2.4, sand_moloch = 2.4, candy_baku = 2.7, crystal_dragon = 2.9 }
 local NOSE: { [string]: number } = {
 	storm_wolf = 6.7, moss_shoebill = 3.5, frost_jerboa = 2.9, snow_markhor = 5.6, frost_narwhal = 12.6, frost_mammoth = 11.5,
 	leaf_pangolin = 4.7, grove_tortoise = 8.8, spirit_stag = 6.1, lava_babirusa = 7.5, candy_baku = 8.7, sun_lion = 7.1,
@@ -161,9 +163,10 @@ function Walk.body(s: string, k: number?): Body
 		R = max(R, nose)
 	end
 	-- Шаг не длиннее двух ног в секунду, на месте крупный поворачивается медленнее: иначе лапы не успевают переступать.
+	local limb = if LIMB[s] then LIMB[s] * u else 1e9
 	return {
 		front = front, nose = nose, cheek = (CHEEK[s] or 0) * u, back = back, tail = tail, w = wide, tall = tall, leg = leg, R = R, mass = mass, discs = discs,
-		speed = if leg > 0 then clamp(leg * 1.9, 5, 9) else clamp(tall, 6, 9), run = if SLOW[s] then clamp(leg * 2.9, 8, 13) elseif leg > 0 then clamp(min(tall * 2.2, leg * 4.4), 10, 17) else clamp(tall * 2.2, 13, 17),
+		speed = min(if leg > 0 then clamp(leg * 1.9, 5, 9) else clamp(tall, 6, 9), max(4.6, limb * 2.6)), run = min(max(8.5, limb * (if s == "dune_secretary" then 6 else 4.8)),  if SLOW[s] then clamp(leg * 2.9, 8, 13) elseif leg > 0 then clamp(min(tall * 2.2, leg * 4.4), 10, 17) else clamp(tall * 2.2, 13, 17)),
 		spin = clamp(16 / mass, 1.6, 3.4), whirl = clamp((if leg > 0 then 11 else 16) / mass, 1.1, 2.6), acc = clamp(46 / mass, 5, 13),
 		sink = 0.2 + 0.02 * tall, set = 0.25 + 0.02 * tall,
 	}
