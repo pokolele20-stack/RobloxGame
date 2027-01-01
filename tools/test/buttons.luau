@@ -4059,6 +4059,8 @@ local function yard()
 			root.CFrame = Plots.yard(plot) * CFrame.new(x + 6, 3, z)
 			if not YardC.busy() then WS.CurrentCamera.CFrame = CFrame.lookAt((Plots.yard(plot) * CFrame.new(x + 16, 9, z + 6)).Position, (Plots.yard(plot) * CFrame.new(x, 3, z)).Position) end
 			local o = C.gui:FindFirstChild("YardAsk") and C.gui.YardAsk:FindFirstChild("PetHim", true)
+			local small = o and C.gui.YardAsk:FindFirstChild("pet", true) -- верхом можно на любом: большая зовёт в седло, гладит маленькая
+			if small and small.Visible then o = small end
 			for _, b in if o then { o, table.unpack(o:GetDescendants()) } else {} do
 				if C.made[b] and C.gui.YardAsk:FindFirstChildWhichIsA("Frame").Visible then
 					since = since or os.clock()
@@ -4549,7 +4551,8 @@ local function mount_()
 	tap("верхом из окна", win(L.t("mount_on")), function() return on() and C.mod("Hud").window == nil end, 4)
 	check("верхом из окна: прибежал из сугроба", till(function() local one = Mount.all[player] return one ~= nil and one.hits.dig == true end, 2))
 	ride("верхом из окна")
-	local other = pet("ember_tarsier")
+	local other, file = pet("void_tarasque"), Marks.KIND.void_tarasque -- закрыт только на время этой проверки
+	for _, load in { server.require, C.require } do load(RS.Shared.Mounts).KIND.void_tarasque = nil end
 	sync()
 	open("pets")
 	pick(function(id) return id == other end)
@@ -4559,6 +4562,7 @@ local function mount_()
 	tap("верхом из окна: слезть", till(small, 6), function() return not on() end, 4)
 	check("верхом из окна: на земле", till(function() return Mount.all[player] == nil end, 5), phase())
 	data.Pets[other] = nil
+	for _, load in { server.require, C.require } do load(RS.Shared.Mounts).KIND.void_tarasque = file end
 	sync()
 	-- Озеро: сперва слезает.
 	local function mounted(name)

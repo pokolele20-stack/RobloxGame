@@ -439,7 +439,7 @@ do
 			if one.at.UpVector.Y > 0.9 and not l.front then note("пятка ниже таза, доля ноги", (hip.Y - foot.Y) / l.full, 0.02, false) end
 			if l.mode == "on" and (foot - l.ankle).Magnitude > 0.12 * b.s then far[l.name] = (far[l.name] or 0) + 1 else far[l.name] = 0 end
 			if b.base and b.near and one.at.UpVector.Y > 0.9 and not (b.o and b.o.dug) then -- подошва не под снегом; dug: зверь сам вылетает из снега
-				local m = (n3 or n2).world
+				local m = (n3 or n2).world * (if l.palm then l.palm:Inverse() else CFrame.identity) -- palm: кисть руки уложена на снег
 				local low = math.min((m * (if n3 then V3(0, -l.a.Y, -l.tip) else l.v2 - V3(0, l.a.Y, 0))).Y, (m * (if n3 then V3(0, -l.a.Y, l.heel) else l.v2 - V3(0, l.a.Y, 0))).Y)
 				note("подошва под снегом, studs", one.at.Y - b.info.up - low, 0.4 * b.s, true)
 				if mark ~= "" and one.at.Y - b.info.up - low > 0.4 * b.s then seen["@" .. mark .. " " .. l.name] = string.format("%s u%.2f q%.2f roll%.2f way%s t%.2f st %s", l.mode, l.u, l.q, l.roll, tostring(l.way ~= nil), one.t, b.state) end
@@ -460,7 +460,7 @@ do
 			local up = (if look.upright then one.at else one.at * b.body).Rotation:Inverse() * (knee - hip) -- на двух ногах корпус сам наклонён, поэтому от земли
 			local calm = l.v1
 			local high, free = math.deg(math.asin(math.clamp(math.min(up.Y, (knee - hip).Y) / up.Magnitude, -1, 1))), math.deg(math.asin(math.clamp(calm.Y / calm.Magnitude, -1, 1)))
-			note("бедро над горизонталью, градусы", high, math.max(if look.upright then 25 else 20, free + 20) + (if hip.Y - one.at.Y < 0.75 * l.h.Y or b.info.speed < 1 and not look.upright then 30 else 0), true) -- лёг: колено у рёбер
+			if not l.ball then note("бедро над горизонталью, градусы", high, math.max(if look.upright then 25 else 20, free + 20) + (if hip.Y - one.at.Y < 0.75 * l.h.Y or b.info.speed < 1 and not look.upright then 30 else 0), true) end -- лёг: колено у рёбер
 			if modes[l.name] == "on" and l.mode ~= "on" and not l.front and b.info.speed > 0.85 * look.run and (mark == "бег" or mark == "прыжок с бега") then
 				table.insert(backs, { mark, (CFrame.lookAlong(Vector3.zero, one.at.LookVector):Inverse() * (back[l.name] - hip)).Z / (l.full + l.tip) })
 			end

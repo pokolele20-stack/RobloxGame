@@ -192,6 +192,7 @@ local function r3(x) return math.round(x * 1000) / 1000 end
 local function comps(c) local o = { c:GetComponents() } for i = 1, 12 do o[i] = math.round(o[i] * 1e4) / 1e4 end return o end
 local faults, old, worst = {}, {}, {}
 local function note(key, v, limit, over) local w = worst[key] if not w or (if over then v > w[1] else v < w[1]) then worst[key] = { v, r3(T), 0 , limit } end if (if over then v > limit else v < limit) then worst[key][3] += 1 faults[key] = (faults[key] or 0) + 1 end end
+local ARMS = KIND == "ember_tarsier" -- руки у него опорные, как ноги
 local function legs(one, mark)
 	local b = one.body
 	if not b.base then return end
@@ -200,7 +201,7 @@ local function legs(one, mark)
 	for _, l in b.legs do
 		local n1, n2, n3 = b.rig.nodes[l.b[1]], b.rig.nodes[l.b[2]], l.b[3] and b.rig.nodes[l.b[3]]
 		local hip, foot = n1.world.Position, n2.world * l.v2
-		if not b.look.upright then
+		if not b.look.upright and not l.ball then -- плечо шаровое: рука поднимается, нога нет
 			local knee, calm = n2.world.Position - hip, l.v1
 			local up = (one.at * b.body).Rotation:Inverse() * knee
 			local function rise(v, len) return math.deg(math.asin(math.clamp(v / len, -1, 1))) end
@@ -208,7 +209,7 @@ local function legs(one, mark)
 		end
 		if one.at.UpVector.Y > 0.9 and not l.front then note(mark .. ": пятка ниже таза", (hip.Y - foot.Y) / l.full, 0.02, false) end
 		if one.at.UpVector.Y > 0.9 then
-			local m = (n3 or n2).world
+			local m = (n3 or n2).world * (if l.palm then l.palm:Inverse() else CFrame.identity) -- palm: кисть руки уложена на снег
 			local low = math.min((m * (if n3 then V3.new(0, -l.a.Y, -l.tip) else l.v2 - V3.new(0, l.a.Y, 0))).Y, (m * (if n3 then V3.new(0, -l.a.Y, l.heel) else l.v2 - V3.new(0, l.a.Y, 0))).Y)
 			if not (b.o and b.o.dug) and not (one.heave and one.heave.t < one.heave.grow + 0.22) then note(mark .. ": под снегом " .. l.name, one.at.Y - b.info.up - low, 0.4 * b.s, true) end -- dug: сам вылетает из снега
 			if l.mode == "on" and vy <= 0 and old[l.name] and old[l.name].mode == "on" and not l.tear and not (b.o and b.o.dug) then note(mark .. ": висит над снегом " .. l.name, (if n3 then low else math.min((m * (l.v2 - V3.new(0, l.a.Y, l.tip))).Y, (m * (l.v2 - V3.new(0, l.a.Y, -l.heel))).Y)) - one.at.Y + b.info.up, 0.1 * b.s, true) end -- второй кадр подряд считается стоящей, tear: уже отрывается
@@ -220,7 +221,7 @@ local function legs(one, mark)
 			if was and was.mode == "on" and l.mode ~= "on" and not l.front and b.info.speed > 0.85 * b.look.run and mark == "бег" and not b.look.upright then note(mark .. ": на отрыве стопа позади таза, доля ноги", was.behind, if n3 then 0.4 else 0.28, false) end -- то же правило в mountride
 			old[l.name] = { toe = toe, heel = heel, p = m * V3.new(0, -l.a.Y, 0), mode = l.mode, roll = l.roll, behind = (CFrame.lookAlong(V3.zero, one.at.LookVector):Inverse() * (l.p + CFrame.Angles(0, l.yaw, 0) * V3.new(0, 0, -l.tip) - hip)).Z / (l.full + l.tip), r = old[l.name] and old[l.name].r }
 		end
-		if one.at.UpVector.Y > 0.9 then
+		if one.at.UpVector.Y > 0.9 and not l.ball then
 			local knee = n2.world.Position
 			local up = (if b.look.upright then one.at else one.at * b.body).Rotation:Inverse() * (knee - hip)
 			local high, free = math.deg(math.asin(math.clamp(math.min(up.Y, (knee - hip).Y) / up.Magnitude, -1, 1))), math.deg(math.asin(math.clamp(l.v1.Y / l.v1.Magnitude, -1, 1)))
@@ -233,7 +234,7 @@ local function legs(one, mark)
 	for _, n in b.rig.nodes do
 		local was = worst.rot and worst.rot[n.name]
 		local r = n.rot.Rotation
-		if was then local _, a = (was:Inverse() * r):ToAxisAngle() note(mark .. ": кость/кадр " .. (if string.find(n.name, "Leg") then "ноги" else n.name), math.deg(math.abs(a)), if string.find(n.name, "Leg") then 25 else 22, true) end
+		if was then local _, a = (was:Inverse() * r):ToAxisAngle() note(mark .. ": кость/кадр " .. (if string.find(n.name, "Leg") then "ноги" else n.name), math.deg(math.abs(a)), if string.find(n.name, "Leg") or ARMS and string.find(n.name, "^Arm") then 25 else 22, true) end
 		worst.rot = worst.rot or {} worst.rot[n.name] = r
 	end
 end
