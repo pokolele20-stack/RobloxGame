@@ -12,6 +12,7 @@ for i, s in { "sun_lion", "storm_wolf", "snow_markhor", "moss_shoebill", "frost_
 	PROFILE.Pets["p" .. i] = { s = s, m = "normal", x = 100, g = nil }
 end
 task = { spawn = function(_, why) error(why, 0) end } :: any
+require("Cf")
 local Paths, Walk = require("Paths"), require("Walk")
 local START = 7e8
 local T = START
@@ -28,7 +29,7 @@ for seed = 1, 3 do
 		math.randomseed(seed)
 		T = START + seed * 5000
 		local at = { Decor = one[2], Home = one[3], Team = one[4] }
-		local me: any = { GetAttribute = function(_, name) return at[name] end }
+		local me: any = { GetAttribute = function(_, name) return at[name] end, SetAttribute = function(_, name, v) at[name] = v end, IsA = function() return false end }
 		local twice, far, who, where, slow, worst, last, old = 0, 0, "", "", 0, 0, {}, ""
 		Paths.join(me)
 		local box: any = nil

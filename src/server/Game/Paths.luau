@@ -204,7 +204,7 @@ local DOORS: { [string]: Walk.Door } = {
 	deck = { x = 0, z = Rules.TO - 35, n = Walk.DOOR.deck, wait = 1.4 },
 	nest = { x = -10, z = 10, n = Walk.DOOR.nest, wait = 1.8 },
 }
-local REST = 45 -- столько отдыхает тот, кому стало тесно
+local REST, SOONER = 45, 1 -- столько отдыхает тот, кому стало тесно. Кто сходит с общей дорожки, стоит на виду: пробует сразу снова
 local GROW = 0.15 -- вырос сильнее за один раз: прежнее место ему мало, уходит и селится заново
 local SWAP = 90 -- раз в столько секунд один свободный уступает место тому, кто ждёт
 -- Сколько зверей сразу: сервер загружен дворами, тогда меньше.
@@ -297,7 +297,7 @@ local function settle(player: Player, y: Yard, now: number, fill: boolean?)
 		if Walk.add(S, one, nil, door, now) then
 			y.back[one.role] = nil
 		else
-			y.tired[one.role] = now + REST
+			y.tired[one.role] = now + (if y.back[one.role] == "deck" then SOONER else REST)
 		end
 	end
 	for _, one in all do
@@ -316,7 +316,7 @@ local function waiting(y: Yard, now: number, off: { [string]: string }): boolean
 	end
 	for _, one in Rules.home(y.home) do
 		if y.S.crowded[one.role] then -- не нашёл себе места и ушёл: отдохнёт и попробует снова
-			y.S.crowded[one.role], y.tired[one.role] = nil, now + REST
+			y.S.crowded[one.role], y.tired[one.role] = nil, now + (if y.back[one.role] == "deck" then SOONER else REST)
 		end
 		if not off[one.role] and (y.tired[one.role] or 0) < now and not lives(y.S, one.role, now) and Walk.room(y.S, one.s, one.k) then
 			return true
@@ -485,6 +485,9 @@ local function look(player: Player, y: Yard)
 		y.new = nil
 	elseif real > y.retry then -- кому-то стало тесно и он ушёл, или кто-то отдохнул
 		y.retry = real + 4
+		for role, from in y.back do
+			y.retry = if from == "deck" and not off[role] then real + 1.5 else y.retry
+		end
 		if waiting(y, now, off) then
 			first = function()
 				settle(player, y, clock(player), true)

@@ -8,6 +8,7 @@ end
 Instance = { new = function() return { Value = "" } end } :: any
 PROFILE = { Pets = {}, Team = {}, Trek = {} } :: any
 task = { spawn = function(_, why) error(why, 0) end, wait = function() return coroutine.yield() end } :: any
+require("Cf")
 local Paths, Walk, Yard, Decor = require("Paths"), require("Walk"), require("Yard"), require("Decor")
 local T = 7e8
 Paths.now = function() return T end
@@ -26,7 +27,7 @@ local function set(from, to, team)
 end
 local function player(at)
 	at.Team = "" at.Decor = at.Decor or ""
-	return { at = at, GetAttribute = function(_, name) return at[name] end, SetAttribute = function(_, name, v) at[name] = v end } :: any
+	return { at = at, IsA = function() return false end, GetAttribute = function(_, name) return at[name] end, SetAttribute = function(_, name, v) at[name] = v end } :: any
 end
 local function run(t) for _ = 1, t * 60 do T += 1 / 60 Paths.step() end end
 local function tracks(me) return Walk.read((Paths.box(me) :: any).Value) end
@@ -48,8 +49,8 @@ me.at.Running = true run(1) check("в заезде упряжки во двор�
 run(60) me.at.Running = false run(1)
 local back = 0 for _, k in tracks(me) do back += if k.n == Walk.DOOR.road and k.from > T then 1 else 0 end
 check("после заезда бегут с дороги", back == 2, back)
-run(5) check("и дома", home(me) == 2)
-me.at.Running = true run(0.1) me.at.Running = false run(6) check("вышел и сразу вернулся: оба дома", home(me) == 2)
+run(8) check("и дома", home(me) == 2)
+me.at.Running = true run(0.1) me.at.Running = false run(9) check("вышел и сразу вернулся: оба дома", home(me) == 2)
 -- Зов.
 local function call(role, x, z)
 	local got

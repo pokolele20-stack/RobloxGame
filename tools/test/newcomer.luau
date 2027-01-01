@@ -1,18 +1,19 @@
--- Новичок без жильцов во дворе: к первой поставленной вещи сам прибегает зверь из упряжки. Там, где жильцы есть, бежит свой.
+-- К новой вещи прибегает свой: жильцы есть у каждого, вся команда живёт дома.
 -- python3 tools/test/bundle.py tools/test/newcomer.luau && luau -O2 --codegen out/test.luau
 Instance = { new = function() return { Value = "" } end } :: any
 PROFILE = { Pets = {}, Team = {}, Trek = {} } :: any
 task = { spawn = function(_, why) error(why, 0) end } :: any
+require("Cf")
 local Paths, Walk, Decor = require("Paths"), require("Walk"), require("Decor")
 local T, fails = 7e8, 0
 Paths.now = function() return T end
 local function check(name, cond, extra) if not cond then fails += 1 end print((cond and "ok   " or "FAIL ") .. name .. " | " .. tostring(extra)) end
-for level = 1, 3 do for _, home in { "", "frost_jerboa:normal:9" } do
+for level = 1, 3 do for _, home in { "frost_jerboa:normal:9" } do
 	local came, first, worst, straight = 0, 0, 0, 0
 	for seed = 1, 20 do
 		math.randomseed(seed) T += 5000
 		local at = { Decor = Decor.pack(Decor.START[level]), Home = home, Team = "storm_wolf:normal:3" }
-		local me: any = { GetAttribute = function(_, name) return at[name] end }
+		local me: any = { GetAttribute = function(_, k) return at[k] end, SetAttribute = function(_, k, v) at[k] = v end, IsA = function() return false end }
 		Paths.join(me)
 		local box: any = Paths.box(me)
 		local function run(secs, f) for _ = 1, secs * 30 do T += 1 / 30 Paths.step() if f and f() then return true end end return false end

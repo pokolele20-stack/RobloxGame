@@ -5,6 +5,7 @@ os = { clock = function() return real() * slow end, time = os.time } :: any
 Instance = { new = function() return { Value = "" } end } :: any
 PROFILE = { Pets = {}, Team = {}, Trek = {} } :: any
 task = { spawn = function(_, why) error(why, 0) end } :: any
+require("Cf")
 local Paths, Walk, Decor = require("Paths"), require("Walk"), require("Decor")
 local T, fails = 7e8, 0
 Paths.now = function() return T end
@@ -23,7 +24,7 @@ for _, k in { 1, 3, 5 } do
 			math.randomseed(seed * 31 + mode)
 			T, slow = 7e8 + seed * 5000, k
 			local at = { Decor = base, Home = "sun_lion:normal:9,moss_shoebill:normal:10,frost_jerboa:normal:10", Team = "storm_wolf:gold:40,snow_markhor:normal:20" }
-			local me: any = { GetAttribute = function(_, key) return at[key] end }
+			local me: any = { GetAttribute = function(_, k) return at[k] end, SetAttribute = function(_, k, v) at[k] = v end, IsA = function() return false end }
 			Paths.join(me)
 			local box: any = Paths.box(me)
 			run(45 + seed % 17)
