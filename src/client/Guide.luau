@@ -197,7 +197,7 @@ end
 local function pose()
 	local f = card :: ImageLabel
 	local y, turn, k = 0, 0, 1
-	local top = page ~= nil and page.over == true -- над окном: строки под ней не закрыты, выезжает сверху и уходит вверх
+	local top = page ~= nil and page.over == true -- над окном: строки и заголовок под ней не закрыты, выезжает сверху и уходит вверх
 	if mode == "in" then
 		local u = clock / 0.46
 		y = 190 * (1 - spring(u, 1.5))
@@ -211,7 +211,7 @@ local function pose()
 		turn = -1.6 * exp(-7 * max(0, clock - 0.13)) * sin(max(0, clock - 0.13) * 21)
 	end
 	if top then
-		f.Position, k = UDim2.new(0.5, 0, 0, 118 - y), k * 0.8
+		f.Position, k = UDim2.new(0.5, 150, 0, 118 - y), k * 0.8 -- правее заголовка окна
 	else
 		f.Position = UDim2.new(0.5, 0, 1, -122 + y)
 	end

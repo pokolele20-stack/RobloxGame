@@ -3133,17 +3133,19 @@ local function phone()
 	data.Runs = 5
 	data.Nests = { { egg = "egg_pine", at = os.time() + 900 } }
 	leave()
-	task.wait(2) -- прощальная запись доходит не сразу и легла бы поверх правки
-	local changed = 0
-	for name, list in stores do
-		if string.find(name, "Sled_v1", 1, true) then
-			for id, text in list do
-				local now, n = string.gsub(text, '"LastSeen":%d+', '"LastSeen":' .. os.time() - 7200)
-				list[id], changed = now, changed + n
+	local changed, left = 0, os.clock()
+	check("время ухода сдвинуто", till(function() -- прощальная запись доходит не сразу
+		for name, list in stores do
+			if string.find(name, "Sled_v1", 1, true) then
+				for id, text in list do
+					local now, n = string.gsub(text, '"LastSeen":%d+', '"LastSeen":' .. os.time() - 7200)
+					list[id], changed = now, changed + n
+				end
 			end
 		end
-	end
-	check("время ухода сдвинуто", changed > 0)
+		return changed > 0
+	end, 20))
+	table.insert(log, string.format("время записи ухода: %.1f", os.clock() - left))
 	policy.ArePaidRandomItemsRestricted = true
 	client("Newbie", 101, { locale = "ru-ru", touch = true, view = Vector2.new(844, 390) })
 	check("вернувшийся сразу в лагере", till(function() return C.gui:FindFirstChild("Camp") and C.gui.Camp:FindFirstChildWhichIsA("Frame").Visible and find(L.t("go"), C.gui.Camp) end, 20))
@@ -5293,6 +5295,10 @@ local function path_(cases)
 		step("путь: откуда ящики", "g_crates")
 		step("путь: прокачка", "g_up")
 		lap("стройка")
+		return
+	end
+	if cases == "up" then
+		reset({ "frost_jerboa", "snow_markhor" }, { Did = { crate = 1, pet = 1, ride = 1, put = 1 } })
 		again("путь: на прокачке")
 		step("путь: прокачка после входа", "g_up", 16)
 		lap("вошёл снова")
@@ -5434,6 +5440,8 @@ local ok, err = pcall(function()
 		path_()
 	elseif HALF == 23 then
 		path_(true)
+	elseif HALF == 24 then
+		path_("up")
 	elseif HALF == 15 then
 		data.Settings.g_done = true
 		sync()
