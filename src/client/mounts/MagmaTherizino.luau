@@ -13,7 +13,7 @@ local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
 local Thera: any = {
-	height = 10, run = 36, nose = 3.6, zoom = 17, bounce = 16, start = 0.59, turn = 0.95, spring = 1.1, room = 7, bye = true, fidget = true, print = 1, settle = 0.22, tread = 0.22, toe = 0.65, touch = 0.05,
+	height = 10, run = 36, nose = 3.6, zoom = 17, bounce = 16, start = 0.59, turn = 0.95, spring = 1.1, room = 7, bye = true, fidget = true, print = 1, track = "claw", settle = 0.22, tread = 0.22, toe = 0.65, touch = 0.05,
 	hinge = V3(0, 3.1, 0.6), rake = 0.2, seat = V3(0, 5.3, 0.25), grip = { V3(0.5, 6.1, -0.7), V3(0.5, 6.05, -0.6) }, reins = true, upright = true, strut = 0.3, fold = 0.5, wide = 2.9, hang = V3(1.25, -1.0, -0.7), bow = 0.5, close = 0.8,
 	pad = { { -0.3, 5.43, -0.20, 1.00 }, { 0, 5.48, -0.20, 1.00 }, { 0.3, 5.43, -0.20, 1.00 }, { -0.3, 5.37, 0.05, 1.00 }, { 0, 5.42, 0.05, 1.00 }, { 0.3, 5.37, 0.05, 1.00 }, { -0.3, 5.27, 0.30, 1.00 }, { 0, 5.32, 0.30, 1.00 }, { 0.3, 5.27, 0.30, 1.00 }, { -0.3, 4.59, 0.55, 1.00 }, { 0, 5.21, 0.55, 1.00 }, { 0.3, 4.59, 0.55, 1.00 }, { -0.3, 4.41, 0.80, 1.00 }, { 0.3, 4.41, 0.80, 1.00 }, { -0.3, 4.10, 1.05, 1.00 }, { 0.3, 4.10, 1.05, 1.00 } },
 	push = 1.3,
@@ -619,13 +619,14 @@ function Thera.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number,
 		cut += ease((t - c[1]) / 0.05)
 	end
 	local DROP = 1.78 -- с этого мига вместо глыбы фигурка
-	local flight = (t - TOSS + 0.06) / (LAND - TOSS + 0.06)
-	local high = 0.4 + 7.4 * 4 * flight * (1 - flight) * (if flight < 0.5 then 1 else 1)
+	local off = TOSS + 0.02 -- до этого мига глыбу поднимают когти, дальше летит сама с той же скорости
+	local flight = (t - off) / (LAND - off)
+	local high = 3.1 - 2.7 * flight + 29 * flight * (1 - flight)
 	if t > DIG - 0.02 and t < DROP then
 		local size = 3.5 - 0.28 * cut
 		block.Size = Vector3.one * size
-		local rise = if t < TOSS - 0.06 then -1.9 + 1.7 * ease((t - DIG) / (TOSS - 0.06 - DIG)) else high - 0.6
-		block.CFrame = spot0 * CF(0, rise + 0.3, 0) * A(4.4 * max(0, t - TOSS), 3.1 * max(0, t - TOSS), 0)
+		local rise = if t < off then -1.6 + 4.4 * clamp((t - DIG) / (off - DIG), 0, 1) ^ 2 else high - 0.3
+		block.CFrame = spot0 * CF(0, rise, 0) * A(4.4 * max(0, t - TOSS), 3.1 * max(0, t - TOSS), 0)
 	else
 		block.CFrame = GONE
 	end
