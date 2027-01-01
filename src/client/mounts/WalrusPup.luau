@@ -336,11 +336,22 @@ end }
 local KICK: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("C6DBF1"), size = 0.6, life = 0.55, speed = 14, spread = 34, gravity = 58 }
 -- Издалека выныривает из сугроба и едет на пузе, тормозит боком; стоял рядом, подходит сам.
 local DIG, FLOP = 0.4, 0.36
-function Beast.arrive(one: any, base: CFrame, _: number, tools: any): (CFrame, string?, number)
+function Beast.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame, string?, number)
 	local b, t = one.body, one.t
 	local left = one.gap - t
 	local want: string?, swift = nil, 0.18
 	b.own.side = one.side
+	local w = one.way
+	if w and abs(w.turn) > 3.6 then -- игрок сзади, у ластов: нос его не заденет, поэтому короткой стороной, а не кругом
+		w.turn -= TAU * (if w.turn > 0 then 1 else -1)
+		w.out, w.late = 0, 0
+	end
+	if not one.hits.dig then -- тяжёлый: поворачивается не быстрее 3,8 рад/с
+		local _, yaw = base:ToEulerAnglesYXZ()
+		local off = (yaw - (one.face or yaw) + pi) % TAU - pi
+		one.face = (one.face or yaw) + clamp(off, -3.8 * dt, 3.8 * dt)
+		base = CF(base.Position) * A(0, one.face, 0)
+	end
 	if one.hits.dig then
 		local p = one.start.Position
 		local w = if t < DIG then ease(t / DIG) else 1 - ease((t - DIG) / 0.3)
