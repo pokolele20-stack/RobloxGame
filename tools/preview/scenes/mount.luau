@@ -199,13 +199,13 @@ local function run(sec, record, act)
 end
 local function sit(record)
 	run(0.3, false)
-	me.attrs.Mount = require(Shared.Mounts).write(KIND .. ":normal:40", now)
+	me.attrs.Mount = require(Shared.Mounts).write(KIND .. ":normal:10", now)
 	run(if require(Client.mounts[require(Shared.Mounts).KIND[KIND]]).glide then 4.8 else 3.9, record) -- дракон дольше летит
 end
 local function jump() if hop == 0 then vy = 50 * (Mount.all[me] and Mount.all[me].look.spring or 1) end end
 if what == "sit" then sit(true)
 elseif what == "rush" then -- ручка вперёд с самого нажатия: обрыв хвоста посадки и схода, без рывка
-	stick = V3(0, 0, -1) run(0.3, false) me.attrs.Mount = require(Shared.Mounts).write(KIND .. ":normal:40", now) local told = false
+	stick = V3(0, 0, -1) run(0.3, false) me.attrs.Mount = require(Shared.Mounts).write(KIND .. ":normal:10", now) local told = false
 	run(8, true, function(t) if t > 5.5 and not told then told = true me.attrs.Mount = nil end end)
 elseif what == "push" then stick = V3(0, 0, -1) sit(true) run(0.7, true) -- жмёт вперёд с самого начала: хвост посадки обрывается
 elseif what == "idle" then sit(false) for i = 1, 14 do run(1, true) local one = Mount.all[me] if one then one.tired = 4 end end

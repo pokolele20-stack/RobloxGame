@@ -1,8 +1,9 @@
 -- Сколько зверей помещается во дворе без тесноты (docs/home.md): пустой, средний и застроенный двор, от трёх до десяти жильцов.
--- bash: python3 tools/test/bundle.py tools/test/full.luau && luau -O2 --codegen out/test.luau [-a <случаев> <жильцов> <вид двора>]
+-- bash: python3 tools/test/bundle.py tools/test/full.luau && luau -O2 --codegen out/test.luau [-a <случаев> <жильцов> <вид двора> <подробно 1> <уровень зверей, 0: разные>]
 local Decor, Walk, Yard = require("Decor"), require("Walk"), require("Yard")
 local args = { ... }
 local RUNS, ONLY, KIND, LONG = tonumber(args[1]) or 12, tonumber(args[2]), tonumber(args[3]), 150
+local PetData, LEVEL = require("PetData"), tonumber(args[5])
 local before: number? = nil
 local names = {}
 for s in Walk.SIZE do
@@ -43,7 +44,7 @@ for gi, g in GEN do
 				local s = names[r(#names)]
 				if (used[s] or 0) < 2 then
 					used[s] = (used[s] or 0) + 1
-					table.insert(want, { role = `p{#want}`, s = s, m = "normal" })
+					table.insert(want, { role = `p{#want}`, s = s, m = "normal", k = if LEVEL == 0 then PetData.bulk(s, ({ 20, 15, 12, 8, 5, 3, 1, 1 })[#want + 1]) elseif LEVEL then PetData.bulk(s, LEVEL) else nil })
 				end
 			end
 			local base = 1.79e9 + run * 1000.37
@@ -51,7 +52,7 @@ for gi, g in GEN do
 			local S = Walk.new(list, run * 31, base)
 			Walk.queue(S, want)
 			for _, one in want do
-				put += if Walk.room(S, one.s) and Walk.add(S, one) then 1 else 0
+				put += if Walk.room(S, one.s, one.k) and Walk.add(S, one) then 1 else 0
 			end
 			spent += os.clock() - c
 			local legs, acts, kept, seen = {}, {}, {}, {}
@@ -88,7 +89,7 @@ for gi, g in GEN do
 			went += S.stat.went or 0
 			tight += S.stat.wait or 0
 			pets += #kept
-			if os.getenv or args[4] then
+			if args[4] == "1" then
 				local sum, free = 0, 0
 				for _, a in kept do sum += a.body.R ^ 2 end
 				for _, d in S.F.D do free += if d > 1.5 then 1 else 0 end

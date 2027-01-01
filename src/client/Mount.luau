@@ -126,15 +126,26 @@ end
 
 local TOOLS: any = { puff = puff, hear = hear }
 local looks: { [string]: any } = {}
-local function lookOf(s: string): any
+local STUDS = { "height", "wide", "zoom", "room", "off" } -- мерки вида в studs: растут вместе со зверем, остальное в единицах модели
+-- level: зверь этого уровня, того же роста, что и во дворе. Без уровня: как он записан в файле вида.
+local function lookOf(s: string, level: number?): any
 	looks[s] = looks[s] or (require :: any)((script.Parent :: any).mounts[Marks.KIND[s]])
-	return looks[s]
+	local tuned = looks[s]
+	if not level then
+		return tuned
+	end
+	local k = Party.saddle(s, level, tuned.height)
+	local look: any = { k = k, run = tuned.run * min(1, k) ^ 0.5 } -- ноги короче: малыш бежит медленнее тем же шагом
+	for _, key in STUDS do
+		look[key] = tuned[key] and tuned[key] * k
+	end
+	return setmetatable(look, { __index = tuned })
 end
 Mount.lookOf = lookOf
 
--- Зверь: тот же, что во дворе, в росте для езды.
+-- Зверь: тот же, что во дворе, и того же роста.
 local function beast(m: Marks.Mark): Kit.Body
-	local look = lookOf(m.s)
+	local look: any = lookOf(m.s, m.level)
 	local rig, ribbon = Party.petRig(m.s, m.m, Rig.core(m.s).Y, nil, m.g)
 	if ribbon then -- лента за спиной на бегу висела бы клином позади всадника
 		ribbon:Destroy()
@@ -309,6 +320,11 @@ local function meet(player: Player, char: Model, text: string, m: Marks.Mark): O
 		if from and ((from.Position - floor.Position) * FLAT).Magnitude < 45 then
 			one.start = CF(from.X, floor.Y, from.Z) * from.Rotation
 			one.gap = clamp((one.start.Position - floor.Position).Magnitude / 17, 1.15, 1.7)
+			local y = Yard.all[player]
+			local pet = y and y.by[m.role]
+			if pet and pet.rig then
+				Kit.morph(one.body, pet.rig, if one.look.enter then 0.5 else nil)
+			end
 		else -- вызван из окна: справа впереди вспухает сугроб, и зверь выпрыгивает из него
 			one.start = floor * (body.look.from or CF(12.5, 0, -6.5) * A(0, pi / 2, 0))
 			one.hits.dig = true
@@ -525,7 +541,7 @@ local OFF = 1.2 -- за сколько секунд от схода управл
 -- Отходит от зверя: сильнее оттолкнулся и приземлился дальше, потом два шага. Сдвиг таза и ступней прочь от зверя, studs. aside: на сколько всего; у стены меньше.
 local function aside(one: One): number
 	local look = one.look
-	local all = look.leave.aside or 0
+	local all = (look.leave.aside or 0) * look.k
 	return if one.free then clamp(one.free - look.wide - 1.9, 0, all) else all
 end
 local function retreat(one: One, s: Stance.Spec, t: number)
@@ -1300,7 +1316,7 @@ local function drive(dt: number)
 		if room < -0.2 and blocked((at * CF(0, 0.3, 0)).Position, -at.LookVector * (long * 0.7 + 1)) then -- сзади тоже стена
 			room = 0
 		end
-		ride.v = min(ride.v, max(-9, room * (if room < 0 then min(14, 0.8 / dt) else 6)))
+		ride.v = min(ride.v, max(-9, room * (if room < 0 then min(14, 0.8 / dt) else 5)))
 	end
 	if pinch == 2 then -- зажат с двух сторон: щель уже его, пятится
 		ride.v = min(ride.v, -4)
@@ -1323,7 +1339,7 @@ local function drive(dt: number)
 		dead[one.player] = one.text or ""
 		one.side = -1
 		local spot = one.at * CF(0, 2, 0)
-		local far = (look.off or look.wide + 2.6) + (look.leave.aside or 0)
+		local far = (look.off or look.wide + 2.6) + (look.leave.aside or 0) * look.k
 		local gap = blocked(spot.Position, -spot.RightVector * far)
 		if gap then
 			local other = blocked(spot.Position, spot.RightVector * far)
