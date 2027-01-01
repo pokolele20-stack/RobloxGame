@@ -4517,7 +4517,7 @@ local function mount_()
 	end
 	-- Едет: облако физики не считает, поэтому корень ведёт сама проверка.
 	local from = root.Position
-	Mount.input = function() return Vector3.new(0, 0, -1) end
+	Mount.input = function() return yard.LookVector end -- к дороге: там не во что упереться
 	local far = 0
 	Mount.move = function(_, x, z, yaw) local p = root.Position + Vector3.new(x, 0, z) / 60 far += Vector3.new(x, 0, z).Magnitude / 60 root.CFrame = CFrame.new(p) * CFrame.Angles(0, yaw, 0) end
 	Mount.ground = function() return from.Y - 3 end

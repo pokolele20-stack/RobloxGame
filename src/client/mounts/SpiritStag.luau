@@ -4,6 +4,7 @@
 -- Как ходят олени на самом деле: шаг высокий, в четыре такта, голова кивает; рысь парит: ноги накрест и долгая пауза в воздухе; галоп лёгкий, задние заходят за передние, через ограду переносит себя с подобранными ногами.
 -- Рога тяжёлые: шея отдаёт под ними, когда тело дёрнулось вверх, и догоняет его потом (finish).
 -- Числа в мерках и радианах модели (assets/models/spirit_stag.json), что значит каждое, сказано в Kit.
+local Art = require(script.Parent.Parent.Art)
 local Fx = require(script.Parent.Parent.Fx)
 local Kit = require(script.Parent.Kit)
 local Make = require(script.Parent.Parent.Make)
@@ -16,15 +17,15 @@ local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
 local Beast: any = {
-	height = 8.3, run = 37, touch = 0.55, fidget = true, close = 0.72, bye = true, nose = 5.9, zoom = 16.3, bounce = 16, start = 0.7, spring = 1.1, bow = 0.5,
-	seat = V3(0, 7.98, 1.6), reins = true, grip = { V3(0.5, 9.55, -0.75), V3(0.45, 9.3, -0.45) }, wide = 1.35, hang = V3(1.45, -1.75, -0.15),
+	height = 11.3, run = 37, touch = 0.55, alight = 0.43, fidget = true, close = 0.72, bye = true, nose = 5.9, zoom = 19, bounce = 16, start = 0.7, spring = 1.35, loft = 0.16, bow = 0.5,
+	seat = V3(0, 7.98, 1.6), reins = true, grip = { V3(0.5, 9.55, -0.75), V3(0.45, 9.3, -0.45) }, wide = 1.75, hang = V3(1.75, -1.65, -0.15),
 	pad = { { -0.3, 8.33, 1, 1 }, { 0, 8.4, 1, 1 }, { 0.3, 8.33, 1, 1 }, { -0.3, 8.23, 1.3, 1 }, { 0, 8.3, 1.3, 1 }, { 0.3, 8.23, 1.3, 1 }, { -0.3, 8.07, 1.6, 0 }, { 0, 8.11, 1.6, 0 }, { 0.3, 8.07, 1.6, 0 }, { -0.3, 8.02, 1.9, 0 }, { 0, 8.06, 1.9, 0 }, { 0.3, 8.02, 1.9, 0 }, { -0.3, 7.92, 2.2, 0 }, { 0, 7.94, 2.2, 0 }, { 0.3, 7.92, 2.2, 0 } },
 	push = 1.6, track = "hoof",
 	legs = { LegFL = { tip = 0.9, heel = 0.03 }, LegFR = { tip = 0.9, heel = 0.03 }, LegBL = { tip = 1.32, heel = -0.39 }, LegBR = { tip = 1.32, heel = -0.39 } },
 	gaits = {
 		{ name = "walk", gait = { from = 0, rate = function(v) return 0.78 + 0.065 * v end, duty = 0.6, high = { F = 1.5, B = 1 }, curl = { F = 0.95, B = 0.5 }, off = { LegBL = 0, LegFL = 0.25, LegBR = 0.5, LegFR = 0.75 }, hit = 0.2 } },
 		{ name = "trot", gait = { from = 12, rate = function(v) return 1.45 + 0.046 * v end, duty = 0.4, high = { F = 2, B = 1.5 }, curl = { F = 1.2, B = 0.7 }, off = { LegFL = 0, LegBR = 0.02, LegFR = 0.5, LegBL = 0.52 }, hit = 0.3 } },
-		{ name = "gallop", gait = { from = 26, rate = function(v) return 1.65 + 0.02 * v end, duty = 0.26, high = { F = 2.1, B = 1.9 }, curl = { F = 1.3, B = 0.8 }, off = { LegBL = 0, LegBR = 0.06, LegFL = 0.42, LegFR = 0.54 }, hit = 0.5 } },
+		{ name = "gallop", gait = { from = 27, rate = function(v) return 1.65 + 0.02 * v end, duty = 0.26, high = { F = 2.1, B = 1.9 }, curl = { F = 1.3, B = 0.8 }, off = { LegBL = 0, LegBR = 0.06, LegFL = 0.42, LegFR = 0.54 }, hit = 0.5 } },
 	},
 	stride = {
 		walk = { B = { roll0 = 0.02, flat = 0.593, from = 0.151, sl = 0.292, ext = 0.951, swing = { { -0.1, V3(0.602, -1.59, 3.42) }, { 0, V3(0.748, -2.9, 2.64) }, { 0.223, V3(1.04, -2.11, 2.86) }, { 0.467, V3(0.868, -1.88, 2.21) }, { 0.815, V3(-0.0906, -2.54, 0.946) }, { 0.91, V3(-0.526, -2.14, -0.0537) }, { 1, V3(0.02, -2.79, 0.98) }, { 1.1, V3(-0.526, -2.23, 0.479) } } }, F = { roll0 = 0.02, flat = 0.256, from = 0.289, sl = 0.176, ext = 0.926, swing = { { -0.1, V3(0.667, -2.29, 2.6) }, { 0, V3(0.641, -2.92, 1.31) }, { 0.264, V3(1.48, -2.93, 1.22) }, { 0.533, V3(1.1, -2.52, 0.051) }, { 0.778, V3(0.648, -2.62, -0.304) }, { 0.91, V3(-0.0342, -2.08, -1.15) }, { 1, V3(0.02, -3.01, -1.02) }, { 1.1, V3(-0.0353, -1.97, -0.637) } } } },
@@ -143,7 +144,7 @@ function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	o.cBR = o.cBL
 	o.pitch = far * keys({ { 0, 0.24 }, { 0.3, 0.18 }, { 0.6, -0.02 }, { 0.92, -0.15 }, { 1, -0.15 } }, u) + 0.06 * (1 - far) * sin(u * 9)
 	o.arch = far * keys({ { 0, -0.08 }, { 0.4, -0.06 }, { 0.75, 0.08 }, { 1, 0.12 } }, u) + (1 - far) * 0.16 * hill(u, 0.1, 0.4, 0.7, 1)
-	o.y = far * keys({ { 0, -0.6 }, { 0.2, -0.2 }, { 1, -0.1 } }, u)
+	o.y = far * keys({ { 0, -0.6 }, { 0.2, -0.35 }, { 1, -0.1 } }, u)
 	o.neck = far * keys({ { 0, 0 }, { 0.5, -0.24 }, { 1, -0.08 } }, u)
 	o.nose = 0.06 - 0.14 * ease(u) * far
 	ears(o, 0.35 * far, 0.1 + 0.35 * sin(u * pi))
@@ -289,8 +290,8 @@ local GREEN: { { any } } = {
 }
 local BUD = Color3.fromHex("C4FF57")
 local PETAL: Make.Burst = { color = Color3.fromHex("B8A0FF"), color2 = Color3.fromHex("7A5AF0"), size = 0.5, life = 0.9, speed = 9, spread = 60, gravity = 14 }
-local LEAF: Make.Burst = { color = Color3.fromHex("BCE64A"), color2 = Color3.fromHex("46A84A"), size = 0.5, life = 0.8, speed = 8, spread = 70, gravity = 18 }
-local FALL: Make.Burst = { color = Color3.fromHex("BCE64A"), color2 = Color3.fromHex("46A84A"), size = 0.5, life = 0.75, speed = 13, spread = 35, gravity = 26 }
+local LEAF: Make.Burst = { color = Color3.fromHex("BCE64A"), color2 = Color3.fromHex("46A84A"), size = 0.85, life = 0.9, speed = 8, spread = 70, gravity = 12, tex = Art.leaf }
+local FALL: Make.Burst = { color = Color3.fromHex("BCE64A"), color2 = Color3.fromHex("46A84A"), size = 0.85, life = 0.9, speed = 13, spread = 35, gravity = 22, tex = Art.leaf }
 local SPARK: Make.Burst = { color = Color3.fromHex("F4FFC9"), color2 = BUD, size = 0.45, life = 0.5, speed = 7, spread = 80, gravity = 0 }
 local TINE = { V3(-4.6, 14.6, -2.2), V3(4.9, 14.2, -2.2), V3(-3, 13.3, -2.9), V3(3.1, 13.4, -2.9), V3(-5.6, 15.4, -2), V3(5.7, 15.2, -2), V3(-2, 12, -3.4) } -- откуда с рогов взлетают огоньки
 local PALM = V3(0.95, 2.55, -1.3) -- раскрытая ладонь седока от седла, studs
@@ -314,7 +315,7 @@ local function spring(one: any, t: number, tools: any)
 			tools.bare(one, key)
 		end
 	end
-	-- Огоньки: кружат вверх вокруг рогов; первый летит седоку на ладонь.
+	-- Светлые листки: кружат вверх вокруг рогов; первый летит седоку на ладонь.
 	local head, seat = Kit.bone(one.body, "Head"), Kit.seat(one.body)
 	for n, tine in TINE do
 		local key = "bud" .. n
@@ -338,7 +339,7 @@ local function spring(one: any, t: number, tools: any)
 			local a = n * 2.3 + 5 * u
 			at, size = from + V3(1.1 * sin(a) * u, 4.2 * u - 0.8 * u * u, 1.1 * cos(a) * u), 0.8 * hill(u, 0, 0.15, 0.55, 1)
 		end
-		tools.lump(one, key, V3(size, size, size), base * CF(at) * A(t * 3, t * 2 + n, 0), BUD)
+		tools.lump(one, key, V3(0.6 * size, 1.3 * size, 0.28 * size), base * CF(at) * A(t * 3, t * 2 + n, 0), BUD)
 	end
 end
 function Beast.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number, tools: any)
@@ -532,7 +533,7 @@ function Beast.slide(one: any, t: number): (Stance.Spec, any)
 	}
 	local s = Stance.play(S :: any, t, ride)
 	-- Висит на ветке: таз идёт за ней, а не сам по себе.
-	local hang = hill(t, 0.34, 0.5, 0.7, 0.84)
+	local hang = hill(t, 0.34, 0.5, 0.6, 0.8)
 	s.hip = s.hip:Lerp(v(g.X + 0.0, max(0, g.Y - st - 2.7 * k), g.Z + 1.3 + 4.5 * max(0, k - 1)), 0.75 * hang)
 	local o: any = { step = true }
 	local let = 1 - ease((t - 0.84) / 0.12)

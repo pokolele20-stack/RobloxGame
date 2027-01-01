@@ -482,7 +482,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 	end
 	local ways = if going and pick and look.stride then (look.stride :: any)[high] else nil
 	for _, l in b.legs do
-		local w = if ways then ways[if l.front then "F" else "B"] else nil
+		local w = if ways and not (l.idle and l.mode == "step") then ways[if l.front then "F" else "B"] else nil -- idle: стоял с поднятой лапой и пошёл, ставит её перед собой, а не заводит назад к началу шага
 		local leapt = look.strut and want == "air" and l.mode == "step" and l.dur >= 1 and not going -- прыгнул посреди шага: лапа уходит в позу полёта сразу, а не ставится на снег, которого уже нет
 		if l.way and not w and l.mode == "step" and l.was and not leapt then -- живой шаг оборвался в воздухе: дальше обычный, оттуда, где лапа сейчас
 			local down = (sole(l, Vector3.zero, l.yaw, l.roll))
@@ -546,7 +546,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			l.off += shift
 			local u = (b.phase - l.off) % 1
 			if l.mode == "on" then
-				l.q = if u > 0.5 + 0.5 * b.duty then 0 else clamp(u / b.duty, 0, 1) -- коснулась чуть раньше срока: это начало опоры, а не конец
+				l.q = if u > 0.5 + 0.5 * b.duty then 0 else max(if ways and l.fresh == 0 then l.q else 0, clamp(u / b.duty, 0, 1)) -- коснулась чуть раньше срока: это начало опоры, а не конец
 			end
 			local stuck: number = if l.mode == "on" and u >= 0.96 then (l.stuck or 0) + dt else 0
 			l.stuck = stuck -- походка сменилась, и своя доля всё не наступает: не ждёт позади, а переступает
@@ -560,6 +560,10 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 				step(l, l.p, l.yaw, 1, 0.2 * s)
 				l.off0 = b.duty
 				l.idle = look.stride ~= nil and speed < 8 -- стоял с поднятой лапой и пошёл: несёт её спокойно
+				if l.idle and l.was then
+					local at = l.ankle - (sole(l, Vector3.zero, l.yaw, l.roll))
+					l.from, l.p, l.high0, l.way = V3(at.X, base.Y, at.Z), V3(at.X, base.Y, at.Z), max(0, at.Y - base.Y), nil
+				end
 				l.drop = look.strut ~= nil and u < b.duty -- по шагу ей стоять: доносит до снега, а не повисает у груди, дожидаясь своей доли
 			end
 			if l.mode == "step" then
@@ -583,7 +587,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 				end
 				l.left = b.vel * left
 				local was = l.u
-				l.u = clamp(max(v, was), 0, if slow or l.idle then was + dt / 0.22 elseif l.high0 > 0 or v >= 1 then was + dt / 0.09 else 1) -- сел с прыжка: лапа доходит, а не перескакивает
+				l.u = clamp(max(v, was), 0, if slow or l.idle then was + dt / (if l.idle then 0.3 else 0.22) elseif l.high0 > 0 or v >= 1 then was + dt / 0.09 else 1) -- сел с прыжка: лапа доходит, а не перескакивает
 				l.curl = pick.curl[if l.front then "F" else "B"] * (if slow then 0.45 else 1)
 			end
 		else
@@ -762,6 +766,8 @@ function Kit.place(b: Body, base: CFrame)
 				if (b.own.warm or 0) > 0 or fresh > 0 then -- только что приземлилась посреди опоры: пятка поднимается, а не перескакивает
 					local quick = 9 * b.dt * (1 - 0.9 * fresh / 0.12)
 					l.roll = rolled + clamp(l.roll - rolled, -quick, quick)
+				else
+					l.roll = max(l.roll, rolled - 8 * b.dt) -- пятка ложится на снег, а не падает за кадр
 				end
 				ankle, rot = sole(l, l.p, l.yaw, l.roll)
 			else
@@ -963,7 +969,7 @@ function Kit.place(b: Body, base: CFrame)
 			end
 		end
 	end
-	for _, part in look.lay or {} :: any do -- то же по крайним точкам меха: { кость, следующая, её толщина, -1 если тянется вперёд (хобот) }. Ушедшая в снег поднимается ровно до него и ложится
+	for _, part in (if base.UpVector.Y < 0.7 then {} else look.lay or {}) :: any do -- на боку и в перевороте хвост не ложится; то же по крайним точкам меха: { кость, следующая, её толщина, -1 если тянется вперёд (хобот) }. Ушедшая в снег поднимается ровно до него и ложится
 		local name: string, child: string?, way: number = part[1], part[2], part[4] or 1
 		local low = b.rig.ground and b.rig.ground.low[name]
 		if low then
