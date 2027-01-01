@@ -436,9 +436,10 @@ function Beast.arrive(one: any, base: CFrame, _: number, tools: any): (CFrame, s
 			one.body.ground = if u > 0 then nil else one.body.ground
 			return dive, "dive", 0.2
 		end
-		local from = (one.aim * CF(0, 0, -one.reach * IN - 0.6)).Position
+		local from: Vector3 = (one.aim * CF(0, 0, -one.reach * IN - 0.6)).Position
 		local k = ease((t - GO) / (one.gap - GO))
-		base = CF(from:Lerp(one.goal.Position, k)) * one.goal.Rotation -- бугор бежит от лунки
+		local to: Vector3, rot: CFrame = one.goal.Position, one.goal.Rotation
+		base = CF(from:Lerp(to, k)) * rot -- бугор бежит от лунки
 		if u > SUNK then
 			dive = nil
 		end
