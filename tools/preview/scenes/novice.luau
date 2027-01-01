@@ -177,7 +177,7 @@ function parts.pet()
 	go(0.8) pic("stamp") go(1.7) pic("mount")
 	for i = 1, 300 do if waits() then break end one() end go(0.5) pic("ready")
 	print("сидит", waits()) Yard.ride("u2") go(1.2) pic("hop") go(2.6) pic("seat")
-	local goal = Cargo.spot(1).Position
+	local goal = Cargo.spot(PLOT).Position
 	for i = 1, 30 * 30 do
 		local way = (goal - r.Position) * V3(1, 0, 1)
 		if me.attrs.Mount == nil or way.Magnitude < 4 then break end
@@ -189,7 +189,7 @@ function parts.pet()
 	stick = Vector3.zero go(0.6) pic("off") go(2) pic("next") go(1.2) pic("build")
 end
 function parts.build()
-	if not chain then stand(Cargo.spot(1).Position + back.Unit * 9, Cargo.spot(1).Position) go(3) end
+	if not chain then stand(Cargo.spot(PLOT).Position + back.Unit * 9, Cargo.spot(PLOT).Position) go(3) end
 	pic("open")
 	Hud.build_() go(3.6) pic("take")
 	local function finger(name) local f = named(name) return f.AbsolutePosition + f.AbsoluteSize / 2 end

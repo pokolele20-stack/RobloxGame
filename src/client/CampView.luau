@@ -696,7 +696,7 @@ end
 -- Вплотную табличка закрыла бы экран, издалека она крупнее.
 local function sizes()
 	local eye = Env.camera().CFrame.Position
-	local film = Env.stage or Yard.busy() -- глажу питомца: имена над лагерем лезли бы в кадр
+	local film = Env.stage or Yard.busy() or Env.camera().CameraType == Enum.CameraType.Scriptable -- сцена или стройка: имена над лагерем лезли бы в кадр
 	for i = #names, 1, -1 do
 		local n = names[i]
 		if not n.gui.Parent then
