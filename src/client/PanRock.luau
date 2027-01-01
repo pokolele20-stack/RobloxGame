@@ -11,6 +11,7 @@ local Film = require(script.Parent.PairFilm)
 local Kit = require(script.Parent.DiveKit)
 local Ammo = require(script.Parent.Ammo)
 local Ways = require(script.Parent.PanWays)
+local Reach = require(script.Parent.PanReach)
 local Man = require(script.Parent.SnowMan)
 local Make = require(script.Parent.Make)
 local Fx = require(script.Parent.Fx)
@@ -102,7 +103,8 @@ end
 
 -- Метеорит: огонь назад, искры следом.
 local function blaze(go: Vector3, dt: number)
-	spin = CFrame.lookAt(Vector3.zero, go) * A(pi / 2, 0, 0) * A(0, clock * 5, 0)
+	local want = CFrame.lookAt(Vector3.zero, go) * A(pi / 2, 0, 0) * A(0, clock * 5, 0)
+	spin = if state == "home" then spin:Lerp(want, 1 - math.exp(-dt * 22)) else want -- отбитая разворачивается, а не щёлкает
 	if math.floor(clock / 0.05) ~= math.floor((clock - dt) / 0.05) then
 		Fx.burst(CFrame.new(at - go.Unit * 3), 3, { color = Color3.fromHex("FF8A2B"), color2 = Color3.fromHex("FFD84A"), size = 2.6, life = 0.4, speed = 8, glow = 1 })
 	end
@@ -209,8 +211,10 @@ function Rock.tick(c: any, dt: number, s: Sim.State, f: Foe.Foe?)
 	end
 	if thing and state ~= "" and state ~= "hand" then
 		local go = at - (was or at)
-		if how.back and go.Magnitude > 0.1 then
-			blaze(go, dt)
+		if how.back then
+			if go.Magnitude > 0.1 and not (c.w and c.freeze > 0) then -- на касании стоит
+				blaze(go, dt)
+			end
 		elseif state == "home" and how.flat then
 			c.flat = c.flat or spin
 			spin = c.flat:Lerp(base.Rotation * A(0, pi / 2, 0) * A(0, 0, 9 * since), ease(since / 0.18))
@@ -245,18 +249,9 @@ function Rock.meet(c: any, p: Vector3, base: CFrame)
 	c.meet = p
 	at = base * p
 end
--- Насколько глыба выступает в сторону dir от своей середины. У гранёной считаются сами грани, у круглой хватает радиуса.
+-- Насколько глыба выступает в сторону dir от своей середины: по самой модели, а не по шару вокруг неё.
 local function reach(how: Ways.Way, dir: Vector3): number
-	local th = thing :: Thing
-	if not how.square then
-		return th.r
-	end
-	local far = 0
-	for _, p in th.ammo.parts do
-		local cf: CFrame, half = spin * p.rest, p.size / 2
-		far = math.max(far, cf.Position:Dot(dir) + math.abs(cf.RightVector:Dot(dir)) * half.X + math.abs(cf.UpVector:Dot(dir)) * half.Y + math.abs(cf.LookVector:Dot(dir)) * half.Z)
-	end
-	return far
+	return Reach(how.id, spin:VectorToObjectSpace(dir)) * (thing :: Thing).size
 end
 -- Гранёная поворачивается к сковороде ближайшей гранью: касание плоскостью, а не углом.
 local function square(n: Vector3, k: number)
@@ -346,8 +341,8 @@ function Rock.tint(how: Ways.Way): ((BasePart) -> ())?
 	end
 end
 
-function Rock.where(): (Vector3, string, number)
-	return at, state, if thing then thing.size else 0
+function Rock.where(): (Vector3, string, number, CFrame)
+	return at, state, if thing then thing.size else 0, spin
 end
 -- Куда смотреть: на глыбу, а пока её нет или уже нет, на лапу и на морду.
 function Rock.look(c: any): Vector3

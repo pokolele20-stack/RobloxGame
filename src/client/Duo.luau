@@ -1,9 +1,13 @@
 --!strict
--- Окно «Вдвоём»: выходит один раз после заезда, как только игрок закрыл итог. Пять сцен настоящей игры идут разом:
--- как позвать друга и что он делает в санях. Сцены живые (DuoFilm), из тех же моделей, что в заезде.
--- Всё скачивается, собирается и прогревается заранее, пока игрок едет: окно выходит уже резким и не ждёт.
+-- «С другом веселее»: пять моментов настоящей игры, где друг помогает, во весь экран. Каждый идёт 4–6 секунд живыми моделями в самом мире (DuoFilm),
+-- рядом с лагерем его нет: сцены стоят далеко. Видно один момент, следующий достраивается, пока идёт этот, поэтому смена без ожидания.
+-- Внизу пять картинок: какой идёт сейчас, по нажатию любой. Закрыть можно сразу после первого момента.
+-- Само выходит один раз после первого заезда. Пока окно открыто, персонаж стоит, кнопок лагеря нет.
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
+local Workspace = game:GetService("Workspace")
 local Loading = require(ReplicatedFirst:WaitForChild("First"):WaitForChild("Loading"))
+local Build = require(script.Parent.Build)
+local Deal = require(script.Parent.Deal)
 local DrillHud = require(script.Parent.DrillHud)
 local DuoFilm = require(script.Parent.DuoFilm)
 local Env = require(script.Parent.Env)
@@ -12,84 +16,77 @@ local L = require(script.Parent.L10n)
 local Sound = require(script.Parent.Sound)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
-local Zones = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Zones"))
+local World = require(script.Parent.World)
 
 local Duo = {}
-local C, V2 = Ui.C, Vector2.new
-local CLIPS = { { "invite", C.blue }, { "throw", C.cyan }, { "bat", C.green }, { "swap", C.violet }, { "save", C.red } } :: { any }
-local WIDE, TALL = 1240, 634
-local HOLD = 4 -- сколько секунд окно нельзя закрыть
-local TAP, HIT = 1, 0.62 -- в первой сцене до этой секунды видна кнопка «Позвать», палец жмёт на секунде HIT
-local BUDGET = 0.0015 -- сколько секунд кадра можно тратить на сборку сцен
-local WARM = 12 -- сколько кадров сцена рисуется почти прозрачной, чтобы её картинки попали в видеопамять
+local C, V2, MID = Ui.C, Vector2.new, Vector2.new(0.5, 0.5)
+local CLIPS = { { "invite", C.blue, "sled_husky" }, { "throw", C.cyan, "yeti_king.normal" }, { "bat", C.green, "forest_leshy.normal" }, { "swap", C.violet, "crystal_dimetrodon.normal" }, { "save", C.red, "inferno_dragon.normal" } } :: { any }
+local FAR = Vector3.new(20000, 0, 20000) -- сцены стоят здесь, через GAP друг от друга
+local GAP = 3000
+local LEAST, MOST = 0.0015, 0.006 -- сколько секунд кадра можно тратить на сборку: десятая часть кадра, на медленном телефоне больше, иначе строилось бы полминуты
+local DOWN, UP = 0.16, 0.26 -- смена момента: экран закрывается и открывается
+local HIT = 0.55 -- рукавица жмёт «Позвать друга», и друг появляется
 
 local layer: Frame
-local sheet: ImageLabel? = nil
+local sheet: any = nil
 local after: (() -> ())? = nil
-local films: { [string]: any } = {} -- готовые сцены
-local slots: { [string]: Frame } = {} -- окошки карточек, куда их вставить
-local later: any, hand: Frame, ask: ImageLabel, press: UIScale
-local clock, wait, loading, ready = 0, HOLD, false, false
+local films: { [number]: any } = {}
+local loading, failed = false, false
 
-local function build(name: string, breathe: (() -> ())?)
-	local view = Ui.new("ViewportFrame", { Name = "Clip", BorderSizePixel = 0, Size = UDim2.fromScale(1, 1) })
-	Ui.new("UICorner", { CornerRadius = UDim.new(0, 14) }, view)
-	local film = DuoFilm.new(name, view, breathe)
-	film.age = 9
-	films[name] = film
+local function smooth(u: number): number
+	u = math.clamp(u, 0, 1)
+	return u * u * (3 - 2 * u)
 end
--- Сцены одна за другой: скачать, собрать по частям, прогреть на экране. Окно уже открыто: готовая сцена сразу встаёт в карточку.
-local function prepare()
-	if loading or ready then
+
+---------------------------------------------------------------------------
+-- Сборка заранее
+---------------------------------------------------------------------------
+local function make(i: number, breathe: (() -> ())?)
+	films[i] = DuoFilm.new(CLIPS[i][1], Workspace, CFrame.new(FAR + Vector3.new(GAP * (i - 1), 0, 0)), breathe)
+end
+-- Моменты один за другим: скачать и собрать по кусочкам. Первый до окна, остальные, пока оно идёт.
+local function prepare(all: boolean)
+	if loading then
 		return
 	end
-	loading = true
+	loading, failed = true, false
 	task.spawn(function()
-		local since = os.clock()
+		local since, budget = os.clock(), LEAST
 		local function breathe()
-			if os.clock() - since > BUDGET then
-				task.wait()
+			if os.clock() - since > budget then
+				budget = math.clamp(task.wait() * 0.1, LEAST, MOST)
 				since = os.clock()
 			end
 		end
-		local good = true
-		for _, clip in CLIPS do
-			local name = clip[1]
-			local art = DuoFilm.art(name)
+		for i = 1, if all then #CLIPS else 1 do
+			if films[i] then
+				continue
+			elseif all and not sheet then
+				break -- окно уже закрыли
+			end
+			local art = DuoFilm.art(CLIPS[i][1])
 			Loading.now(art, 60)
 			if not Loading.has(art) then
-				good = false
-				break -- не скачалось: окно подождёт следующего раза
+				failed = true
+				break -- не скачалось: до этого места и покажем
 			end
 			since = os.clock()
-			if not films[name] then
-				build(name, breathe)
-			end
-			local view = films[name].view
-			local plain = view.BackgroundTransparency
-			view.ImageTransparency, view.BackgroundTransparency, view.Size, view.Parent = 0.99, 1, UDim2.fromOffset(374, 208), layer
-			for i = 1, WARM do
-				films[name]:step(i / WARM * 4)
-				task.wait()
-			end
-			view.ImageTransparency, view.BackgroundTransparency, view.Size, view.Parent = 0, plain, UDim2.fromScale(1, 1), nil
-			if slots[name] then
-				films[name].age, view.Parent = 0, slots[name]
-			end
+			make(i, breathe)
 		end
-		loading, ready = false, good
-		if not sheet and State.data.settings.duo == true then
+		loading = false
+		if sheet and not all then
+			prepare(true)
+		elseif not sheet and (State.data.settings.duo == true or films[2]) then
 			Duo.drop() -- окно успели закрыть
 		end
 	end)
 end
 -- Качаем и собираем заранее, пока игрок едет.
 function Duo.load()
-	if not Env.test and State.data.settings.duo ~= true and State.data.runs >= 1 then
-		prepare()
+	if not Env.test and not films[1] and State.data.settings.duo ~= true and State.data.runs >= 1 then
+		prepare(false)
 	end
 end
-
 function Duo.drop()
 	if loading then
 		return -- достроит и уберёт сам
@@ -98,146 +95,291 @@ function Duo.drop()
 		film:destroy()
 	end
 	table.clear(films)
-	ready = false
+end
+
+---------------------------------------------------------------------------
+-- Окно
+---------------------------------------------------------------------------
+-- Камера, свет и кнопки лагеря на место. quick: игрок уже занят другим, камерой и кнопками распоряжаются там.
+local function finish(quick: boolean)
+	sheet.root:Destroy()
+	sheet = nil
+	World.stage, Env.stage = nil, false
+	Build.steer(true)
+	if not quick then
+		local cam = Env.camera()
+		cam.CameraType, cam.FieldOfView = Enum.CameraType.Custom, 70
+		Hud.show(true)
+	end
+	Duo.drop()
 end
 function Duo.close()
 	if sheet then
-		for _, film in films do
-			film.view.Parent = nil
-		end
-		sheet:Destroy()
-		sheet = nil
-		table.clear(slots)
-		Duo.drop()
-		Hud.quiet(Hud.window ~= nil)
+		finish(false)
 	end
 end
+function Duo.open(): boolean
+	return sheet ~= nil
+end
 local function leave()
-	local go = after
-	after = nil
-	Duo.close()
-	if go then
-		go()
+	if sheet and not sheet.out then
+		sheet.out = 0
+	end
+end
+-- Перейти к моменту i: сперва экран закрывается.
+local function go(i: number)
+	if sheet and not sheet.to and not sheet.out then
+		sheet.to, sheet.cover = i, 0
+	end
+end
+-- Какой следующий. Ещё не достроен: этот идёт ещё раз, а не белый экран. Не скачался: снова первый.
+local function following(i: number): number
+	local n = i % #CLIPS + 1
+	return if films[n] then n elseif failed then 1 else i
+end
+
+-- Картинка нажата. Ещё не достроена: ничего.
+function Duo.pick(i: number)
+	if films[i] then
+		go(i)
+	end
+end
+-- Позвать прямо сейчас. Друг уже здесь: сразу зов в сани или выбор, начатый заезд отменяется, иначе он уехал бы без друга.
+-- Никого нет или он вышел, пока окно открыто: приглашение Roblox. Звать нельзя совсем: кнопка просто закрывает окно.
+function Duo.ask()
+	local kind = Hud.mate and Hud.mate()
+	if Hud.friend_ and (kind == "one" or kind == "many") then
+		after = nil
+		Duo.close()
+		Hud.friend_()
+		return
+	elseif Hud.friend_ and kind then
+		Hud.friend_()
+	elseif Hud.invite then
+		Hud.invite()
+	end
+	leave()
+end
+
+local function build(): any
+	local size, view = layer.Size, Env.view()
+	local W, H = view.X * size.X.Scale, view.Y * size.Y.Scale -- в точках окна
+	local root = Ui.box(layer, UDim2.new(), UDim2.fromScale(1, 1))
+	root.Name, root.Active = "Duo", true
+	local self: any = { view = view, size = size, root = root, i = 0, t = 0, cards = {}, seen = 0, hand = nil }
+	local cell, edge = 92, 32
+	local y = H - edge - cell / 2
+	self.wide = W - 2 * edge
+	self.words = Ui.box(root, UDim2.fromOffset(edge, y - cell / 2 - 74), UDim2.fromOffset(self.wide, 60))
+	self.slide = self.words.Position
+	for i, clip in CLIPS do
+		local b = Ui.button(root, "", UDim2.fromOffset(edge + cell / 2 + (i - 1) * (cell + 12), y), UDim2.fromOffset(cell, cell), clip[2], function()
+			Duo.pick(i)
+		end, { anchor = MID })
+		b.frame.Name = "Moment" .. i
+		Ui.sticker(b.frame, clip[3], UDim2.new(0.5, 0, 0.5, -4), UDim2.fromOffset(cell * 0.82, cell * 0.82), MID)
+		-- Полоска под картинкой: сколько момента прошло.
+		local rail = Ui.new("Frame", { Name = "Rail", AnchorPoint = V2(0.5, 1), BackgroundColor3 = Ui.INK, BorderSizePixel = 0, Position = UDim2.new(0.5, 0, 1, 16), Size = UDim2.fromOffset(cell - 10, 9) }, b.frame)
+		Ui.new("UICorner", { CornerRadius = UDim.new(1, 0) }, rail)
+		local fill = Ui.new("Frame", { BackgroundColor3 = C.yellow, BorderSizePixel = 0, Position = UDim2.fromOffset(2, 2), Size = UDim2.new(0, 0, 1, -4) }, rail)
+		Ui.new("UICorner", { CornerRadius = UDim.new(1, 0) }, fill)
+		self.cards[i] = { frame = b.frame, scale = b.scale, rail = rail, fill = fill }
+	end
+	local call = Hud.mate and Hud.mate() ~= nil or Hud.invite ~= nil
+	local text, wide = L.t(if call then "duo_call" else "duo_ok"), 330
+	local big = Ui.button(root, text, UDim2.fromOffset(W - edge - wide / 2, y), UDim2.fromOffset(wide, 96), C.green, Duo.ask, { px = Ui.fitpx(text, wide - 50, 40, true), anchor = MID })
+	big.frame.Name = "Call"
+	self.call, self.calls = big, call
+	if call then
+		self.hand = DrillHud.mitten(root)
+		self.hand.ZIndex, self.hand.Visible = 6, false
+		self.palm = V2(W - edge - wide * 0.38, y + 6)
+	end
+	self.cross = Deal.close(root, UDim2.new(1, -62, 0, 62), leave)
+	self.cross.frame.Visible = false
+	self.veil = Ui.new("Frame", { Name = "Veil", BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 20 }, root)
+	-- Модели ещё качаются: на белом ждут сани, пустоты игрок не видит.
+	self.wait = Ui.sticker(self.veil, "sled_husky", UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(190, 190), MID)
+	self.wait.Visible = false
+	return self
+end
+
+-- Строка под моментом и какая картинка горит.
+local function caption(s: any)
+	s.words:ClearAllChildren()
+	local text = L.t("duo_" .. CLIPS[s.i][1])
+	Ui.title(s.words, text, UDim2.new(), Ui.fitpx(text, s.wide, 54, true))
+	for k, card in s.cards do
+		card.frame.ZIndex = if k == s.i then 3 else 2
+	end
+end
+local function begin(i: number)
+	local s = sheet
+	if films[s.i] and s.i ~= i then
+		films[s.i]:show(false)
+	end
+	films[i]:show(true)
+	s.i, s.t, s.spray, s.to, s.pop = i, 0, true, nil, 0
+	World.stage = films[i]:light()
+	caption(s)
+end
+-- Телефон повернули или растянули окно: кнопки встают заново, момент идёт дальше с того же места.
+local function relay()
+	local old = sheet
+	local s = build()
+	for _, k in { "i", "t", "pop", "seen", "to", "cover", "lift", "out", "spray" } do
+		s[k] = old[k]
+	end
+	s.cross.frame.Visible = old.cross.frame.Visible
+	s.veil.BackgroundTransparency = old.veil.BackgroundTransparency
+	old.root:Destroy()
+	sheet = s
+	if s.i > 0 then
+		caption(s)
 	end
 end
 
--- Сцены и палец на время clock.
-function Duo.step(dt: number)
-	clock += dt
-	for name, film in films do
-		if slots[name] then
-			film:step(clock)
-			if film.age < 0.3 then -- достроена при открытом окне: проступает из цвета неба
-				film.age += dt
-				film.view.ImageTransparency = math.clamp(1 - film.age / 0.3, 0, 1)
+-- done: что начать, когда окно закроют. again: игрок открыл его сам, закрыть можно сразу.
+function Duo.show(done: (() -> ())?, again: boolean?)
+	if sheet then
+		return
+	end
+	after = done
+	if Env.test then
+		for i = 1, #CLIPS do
+			if not films[i] then
+				make(i)
 			end
 		end
 	end
-	local first: any = films.invite
-	local at = if first then clock % (first.long / 30) else 0
-	ask.Visible, hand.Visible = at < TAP, at < TAP
-	-- Палец подходит снизу, жмёт, кнопка проседает и отпускает.
-	local push = math.max(0, 1 - math.abs(at - HIT) / 0.13)
-	local come = 1 - math.min(1, at / (HIT - 0.14))
-	hand.Position = UDim2.fromOffset(150 + come * 34, 42 + come * come * 60 - push * 9)
-	press.Scale = 1 - push * 0.1
-	local left = math.ceil(wait - clock)
-	later.label.Text = if left > 0 then tostring(left) else L.t("duo_later")
+	Env.stage = true
+	Hud.show(false)
+	Build.steer(false)
+	sheet = build()
+	sheet.cross.frame.Visible = again == true
+	sheet.to, sheet.cover = 1, DOWN
+	if not Env.test then
+		prepare(true)
+		Sound.play("whoosh", 0.9, 0.5)
+	end
 end
 
--- again: игрок сам открыл окно ещё раз, закрыть можно сразу.
-function Duo.show(go: (() -> ())?, again: boolean?)
-	Duo.close()
-	after, clock = go, 0
-	wait = if again then 0 else HOLD
-	Hud.quiet(true)
-	local f = Ui.sheet(layer, UDim2.fromScale(0.5, if Ui.phone() then 0.5 else 0.52), UDim2.fromOffset(WIDE, TALL), nil, C.orange, Ui.fill(WIDE, TALL, true))
-	f.Name = "Duo"
-	sheet = f
-	Ui.title(f, L.t("duo_title"), UDim2.new(0.5, 0, 0, 16), 50, V2(0.5, 0)).ZIndex = 3
-	for i, clip in CLIPS do
-		local card = Ui.panel(f, UDim2.fromOffset(22 + (i - 1) % 3 * 400, 76 + (i - 1) // 3 * 270), UDim2.fromOffset(394, 266), clip[2], nil, "card")
-		local pic = Ui.new("Frame", { BackgroundColor3 = Zones.list[DuoFilm.SETS[clip[1]].world].sky, BorderSizePixel = 0, Position = UDim2.fromOffset(10, 10), Size = UDim2.new(1, -20, 0, 208), ClipsDescendants = true }, card)
-		Ui.new("UICorner", { CornerRadius = UDim.new(0, 14) }, pic)
-		if Env.test and not films[clip[1]] then
-			build(clip[1])
-		end
-		slots[clip[1]] = pic
-		local film = films[clip[1]]
-		if film and film.view.Parent ~= layer then -- в layer она ещё прогревается и встанет сама
-			film.view.Parent = pic
-		end
-		local text = L.t("duo_" .. clip[1])
-		Ui.text(card, text, UDim2.fromOffset(14, 218), UDim2.new(1, -28, 0, 38), Ui.fitpx(text, 360, 29, true))
-		if i == 1 then
-			-- Слева вверху только горы: друг и сани видны целиком.
-			ask = Ui.panel(pic, UDim2.fromOffset(112, 38), UDim2.fromOffset(204, 58), C.blue, V2(0.5, 0.5))
-			Ui.text(ask, L.t("duo_call"), UDim2.fromOffset(10, 0), UDim2.new(1, -20, 1, -7), Ui.fitpx(L.t("duo_call"), 178, 24, true))
-			press = Ui.scale(ask, 1)
-			hand = DrillHud.mitten(pic)
-			ask.ZIndex, hand.ZIndex = 8, 9
-		end
+-- Окно на dt вперёд.
+function Duo.step(dt: number)
+	if not sheet then
+		return
+	elseif sheet.view ~= Env.view() or sheet.size ~= layer.Size then
+		relay()
 	end
-	-- Шестая клетка: позвать прямо сейчас. Друг уже здесь: сразу зов в сани или выбор, начатый заезд отменяется, иначе он уехал бы без друга.
-	-- Никого нет: приглашение Roblox. Звать нельзя совсем: кнопка просто закрывает окно.
-	local x, y = 822, 346
-	Ui.sticker(f, "sled_husky", UDim2.fromOffset(x + 197, y + 52), UDim2.fromOffset(136, 136)).Rotation = -5
-	local call = Hud.mate and Hud.mate() ~= nil or Hud.invite ~= nil
-	local big = Ui.button(f, L.t(if call then "duo_call" else "duo_ok"), UDim2.fromOffset(x, y + 100), UDim2.fromOffset(394, 96), C.green, function()
-		local kind = Hud.mate and Hud.mate()
-		if Hud.friend_ and (kind == "one" or kind == "many") then
+	local s = sheet
+	local cam = Env.camera()
+	if s.out then
+		s.out += dt
+		s.veil.BackgroundTransparency = 1 - smooth(s.out / DOWN)
+		if s.out >= DOWN then
+			local run = after
 			after = nil
-			Duo.close()
-			Hud.friend_()
+			finish(false)
+			if run then
+				run()
+			end
 			return
-		elseif Hud.friend_ and kind then
-			Hud.friend_()
-		elseif Hud.invite then
-			Hud.invite()
 		end
-		leave()
-	end, { px = Ui.fitpx(L.t("duo_call"), 340, 40, true) })
-	big.frame.Name = "Call"
-	later = Ui.button(f, "", UDim2.fromOffset(x + 97, y + 204), UDim2.fromOffset(200, 60), C.slate, function()
-		if clock >= wait then
-			leave()
+	elseif s.to then
+		s.cover += dt
+		s.veil.BackgroundTransparency = 1 - smooth(s.cover / DOWN)
+		s.wait.Visible = s.cover > 0.5
+		s.wait.Rotation = 7 * math.sin(s.cover * 4.5)
+		if s.cover >= DOWN and films[s.to] then
+			s.wait.Visible = false
+			begin(s.to)
+			s.lift = -0.08 -- под белым: модели момента встают на свои места
+		elseif s.cover >= DOWN and failed and not films[s.to] then
+			s.to = if films[1] then 1 else nil
+			if not s.to then
+				s.out = 0 -- не скачалось ничего
+			end
 		end
-	end, { px = 26 })
-	later.frame.Name = "Later"
-	if not Env.test then
-		prepare()
+	elseif s.lift then
+		s.lift += dt
+		s.veil.BackgroundTransparency = smooth(s.lift / UP)
+		if s.lift >= UP then
+			s.lift = nil
+		end
 	end
-	Duo.step(0)
-	if not Env.test then
-		Sound.play("win")
+	local film = films[s.i]
+	if not film then
+		return
+	end
+	s.t += dt
+	local eye, fov = film:step(s.t)
+	if cam.CameraType ~= Enum.CameraType.Scriptable then
+		cam.CameraType = Enum.CameraType.Scriptable -- персонаж появился заново: Roblox вернул камеру ему
+	end
+	cam.CFrame, cam.FieldOfView = eye, fov
+	film:spray(s.t, s.spray)
+	s.spray = false
+	for _, one in film:heard(s.t) do
+		Sound.play(one[1], one[2], one[3] * 0.55)
+	end
+	if s.t >= film.long - DOWN and not s.to and not s.out then
+		s.seen += 1
+		s.cross.frame.Visible = true
+		go(following(s.i))
+	end
+	-- Слова въезжают слева и встают.
+	s.pop += dt
+	local u = math.min(1, s.pop / 0.34)
+	s.words.Position = s.slide + UDim2.fromOffset(-60 * (1 - u) ^ 3, 0)
+	for k, card in s.cards do
+		local on = k == s.i
+		card.fill.Size = UDim2.new(if on then math.clamp(s.t / film.long, 0, 1) else 0, if on then -4 else 0, 1, -4)
+		card.rail.Visible = on
+		local want = if on then 1.1 else 0.9
+		card.scale.Scale += (want - card.scale.Scale) * (1 - math.exp(-dt * 14))
+	end
+	-- Первый момент начинается с этой самой кнопки: рукавица подходит снизу и жмёт, друг появляется.
+	if s.hand then
+		local first = s.i == 1 and s.seen == 0
+		local at = s.t
+		s.hand.Visible = first and at < 1.15
+		if first then
+			local push = math.max(0, 1 - math.abs(at - HIT) / 0.13)
+			local come = (1 - math.min(1, at / (HIT - 0.12))) ^ 2
+			local go_ = math.max(0, at - 0.8) / 0.35
+			s.hand.Position = UDim2.fromOffset(s.palm.X + come * 40, s.palm.Y + come * 110 - push * 10 + go_ * go_ * 120)
+			s.call.scale.Scale = 1 - push * 0.09
+		end
 	end
 end
 
 -- Пора ли: обучение пройдено, свои заезды уже были, окна ещё не видел.
 function Duo.due(): boolean
 	local data = State.data
-	return data ~= nil and (ready or Env.test) and data.settings.duo ~= true and data.runs >= 1 and (data.settings.g_done == true or data.rebirths > 0)
+	return data ~= nil and (films[1] ~= nil and not loading or Env.test) and data.settings.duo ~= true and data.runs >= 1 and (data.settings.g_done == true or data.rebirths > 0)
 end
 
 function Duo.update(dt: number)
-	if sheet and (Hud.window or not Hud.home()) then
+	if not sheet then
+		return
+	elseif Env.player:GetAttribute("Running") == true or Hud.training then
 		after = nil
-		Duo.close() -- открыли окно или уехали
-	elseif sheet then
-		Duo.step(dt)
+		finish(true) -- уже едем
+	else
+		Duo.step(math.min(dt, 0.1))
 	end
 end
 
 function Duo.init()
 	layer = Ui.screen("Duo", 6)
 	-- Итог закрыт. true: окно вышло, начатое (новый заезд) продолжится после него.
-	Hud.duo = function(go: any?): boolean
+	Hud.duo = function(done: any?): boolean
 		if not Duo.due() then
 			return false
 		end
 		State.data.settings.duo = true
 		task.spawn(Hud.ask, "Setting", "duo", true)
-		Duo.show(go)
+		Duo.show(done)
 		return true
 	end
 end
