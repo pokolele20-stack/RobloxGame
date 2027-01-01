@@ -38,7 +38,7 @@ I.__newindex = function(t, k, v)
 	rawset(t, k, v)
 end
 local function make(class, parent)
-	local t = setmetatable({ kids = {}, ClassName = class, Name = class, attrs = {}, Transparency = 0, CFrame = CFrame.identity, Size = V3.one }, I)
+	local t = setmetatable({ kids = {}, ClassName = class, Name = class, attrs = {}, Transparency = 0, CFrame = CFrame.identity, Size = V3.one, Color = Color3.new(1, 1, 1) }, I)
 	if parent then t.Parent = parent end
 	return t
 end
@@ -46,7 +46,7 @@ function I:IsA(c) return self.ClassName == c or c == "Instance" or c == "BasePar
 function I:FindFirstChild(n, deep) for _, c in self.kids do if c.Name == n then return c end if deep then local d = c:FindFirstChild(n, true) if d then return d end end end return nil end
 function I:WaitForChild(n) return self:FindFirstChild(n) end
 function I:FindFirstChildOfClass(n) for _, c in self.kids do if c.ClassName == n then return c end end return nil end
-I.FindFirstChildWhichIsA = I.FindFirstChildOfClass
+function I:FindFirstChildWhichIsA(n, deep) for _, c in self.kids do if c:IsA(n) then return c end if deep then local d = c:FindFirstChildWhichIsA(n, true) if d then return d end end end return nil end
 function I:GetChildren() return table.clone(self.kids) end
 function I:GetDescendants() local out = {} local function go(o) for _, c in o.kids do table.insert(out, c) go(c) end end go(self) return out end
 function I:GetAttribute(n) return self.attrs[n] end
@@ -158,6 +158,7 @@ Rig.new = function(id, _)
 	local p = make("Part", props) p.Size, p.Color, p.Transparency, p.CFrame = V3.new(q[1], q[2], q[3]), Color3.fromHex(q[4]), 0, CFrame.new(0, -500, 0)
 	return { id = id, place = function(_, at) p.CFrame = at end, set = function() end, destroy = function() p:Destroy() end, resize = function(_, k) p.Size *= k end, model = p }
 end
+Rig.static = function(_, size, at, _, parent) local m = make("Model", parent) local p = make("MeshPart", m) p.Size, p.CFrame, p.Color = V3.new(size, size, size), at, Color3.new(1, 1, 1) return m end
 Rig.place, Rig.set = function(r, at) r:place(at) end, function() end
 FAKE.Party = { petRig = petRig }
 FAKE.Fx = setmetatable({ burst = function(at, n, o) table.insert(bursts, { at.X, at.Y, at.Z, n, o.size or 1, o.smoke and 1 or 0, o.color and { o.color.R, o.color.G, o.color.B } or { 1, 1, 1 } }) end, shake = function() end }, { __index = function() return function() return stub end end })

@@ -299,7 +299,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 	local going = pick ~= nil and want == nil
 	if going and b.gait == "" then -- с места: первой идёт та, что отстала
 		b.phase = look.start or 0
-		b.own.warm = 0.2
+		b.own.warm = if #b.legs == 2 then 0.2 else 0 -- четвероногим рано: у волка и мамонта лапа от этого не доставала
 		if look.stride then
 			for _, l in b.legs do
 				l.off = (pick :: Gait).off[l.name]
@@ -307,7 +307,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 		end
 	end
 	b.gait = if pick then high else ""
-	b.own.warm = max(0, (b.own.warm or 0) - dt) -- только что стоял: пятка поднимается за несколько кадров, а не за один
+	b.own.warm = max(0, (b.own.warm or 0) - dt) -- двуногий только что стоял: пятка поднимается за несколько кадров, а не за один
 	b.state = want or (if pick then high else "idle")
 	local rate = 0
 	if pick then
@@ -556,7 +556,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			end
 			if l.mode == "step" then
 				local v = (u - l.off0) / (1 - l.off0)
-				if l.drop or u < l.off0 or v < l.u - 0.3 or u <= b.duty and l.u >= 0.5 then -- её доля уже началась заново или ей пора стоять: донести
+				if l.drop or u < l.off0 or v < l.u - 0.3 or #b.legs == 2 and u <= b.duty and l.u >= 0.5 then -- её доля уже началась заново или ей пора стоять: донести
 					v = 1
 				end
 				local left = max(0, 1 - v) * (1 - l.off0) / rate
