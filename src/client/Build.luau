@@ -1559,8 +1559,9 @@ function Build.open()
 	s.ids = sorted()
 	local data = State.data
 	s.lesson = if Hud.teach then { t = 0, again = not fresh() } elseif data and data.settings and not data.settings.build_done and fresh() then { t = 0 } else nil -- teach: шаг обучения игре
-	layer.Visible = true
+	layer.Visible, Env.build = true, true
 	layout()
+	Hud.hush()
 	Hud.show(false)
 	steer(false)
 	Sound.play("snow_throw", 0.8, 0.5)
@@ -1608,7 +1609,7 @@ local function restore()
 	end
 	s = nil
 	was.folder:Destroy()
-	layer.Visible = false
+	layer.Visible, Env.build = false, false
 	layer:ClearAllChildren()
 	GuiService.SelectedObject = nil
 	steer(true)

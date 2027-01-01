@@ -735,6 +735,9 @@ end
 function Hud.quiet(on: boolean): boolean
 	local was = quiet
 	quiet = on
+	if on and not was then
+		Hud.hush()
+	end
 	for _, key in { "bottom", "sky", "event", "boosts", "rate" } do
 		refs[key].Visible = not on
 	end
@@ -1403,12 +1406,13 @@ local prize: ImageLabel? = nil -- карточка награды, пока ви
 -- news: новость не сбивает ответ на нажатие, а ждёт, пока он уйдёт. Из нескольких остаётся последняя.
 local toast: ImageLabel? = nil
 local later: { any }? = nil
+local roof = 0 -- докуда верх экрана занят карточкой обучения
 local function spot(f: ImageLabel): UDim2
 	if Hud.window or over:FindFirstChildWhichIsA("ImageLabel") then
 		return UDim2.new(0.5, if Hud.window and not Ui.phone() then 88 else 0, 0.5, 300)
 	end
 	local y = taken()
-	y += if ride.Visible then 0 elseif prize and prize.Parent then 100 else 4
+	y = math.max(y + (if ride.Visible then 0 elseif prize and prize.Parent then 100 else 4), roof)
 	f:SetAttribute("Low", y + 50)
 	return UDim2.new(0.5, 0, 0, y)
 end
@@ -1426,7 +1430,7 @@ function Hud.toast(text: string, news: boolean?, color: Color3?, raw: boolean?)
 	f.Position = spot(f)
 	Ui.text(f, text, UDim2.new(), UDim2.new(1, 0, 1, -5), 24, { raw = raw })
 	Ui.tween(Ui.scale(f, if Env.test then 1 else 0.7), 0.18, { Scale = 1 })
-	task.delay(3, function()
+	Env.later(3, function()
 		if toast == f then
 			f:Destroy()
 			toast = nil
@@ -1437,6 +1441,23 @@ function Hud.toast(text: string, news: boolean?, color: Color3?, raw: boolean?)
 			end
 		end
 	end)
+end
+
+-- Открылось окно, стройка или тренировка: сообщение из лагеря легло бы на заголовок и пропадает сразу. Новость, что ждёт за ним, выйдет в свой срок, уже на свободном месте.
+function Hud.hush()
+	if toast then
+		toast.Visible = false
+		toast:SetAttribute("Low", nil)
+	end
+end
+-- Карточка обучения встала наверх или ушла оттуда: сообщение стоит под ней.
+function Hud.roof(y: number)
+	if roof ~= y then
+		roof = y
+		if toast and not Hud.window then
+			Ui.tween(toast, 0.2, { Position = spot(toast) })
+		end
+	end
 end
 
 -- Награда на карточке: картинка предмета, за что, что получено. Идут по очереди, и чем дальше очередь, тем короче висит каждая.

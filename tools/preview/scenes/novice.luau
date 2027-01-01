@@ -12,6 +12,9 @@ local V3, CF = Vector3.new, CFrame.new
 local HIM, WalkS = Rules.name("u2"), require(Shared.Walk)
 local now = 1000
 Yard.now = function() return now end Mount.now = Yard.now Windows.now = Yard.now mod("Lake").now = Yard.now
+-- Кадры идут раз в пятнадцать быстрее настоящих часов: плашка на три секунды висела бы весь путь. Здесь её срок считают кадры.
+local timers = {}
+mod("Env").later = function(sec, run) table.insert(timers, { now + sec, run }) end
 local all = walkPlan(Yard, Yard.now)
 local AT = { all = 0, start = 0, card = 0, pet = 2, build = 3, up = 4, ["end"] = 5 }
 local from = AT[part]
@@ -94,6 +97,7 @@ Drill.beat = function() beat = coroutine.running() return coroutine.yield() end
 do local real = DrillView.begin DrillView.begin = function(...) drillHud = real(...) local h, was = drillHud, drillHud.result h.result = function(e, r) e.over = true return was(e, r) end return h end end
 local function one()
 	now += 1 / 30
+	for i = #timers, 1, -1 do if now >= timers[i][1] then table.remove(timers, i)[2]() end end
 	if Hud.training then -- лагерь спит, кадр ведёт тренировка
 		local c = beat beat = nil
 		if c then task.spawn(c, 1 / 30) else task.wait() end
@@ -104,7 +108,7 @@ local function one()
 	for m in joints do m.Transform = CFrame.identity end
 	Mount.pose(1 / 30)
 	frame(1 / 30, true) Yard.tick(1 / 30) Things.update(1 / 30, true) Build.update(1 / 30) Mount.update(1 / 30) mod("Fx").update(1 / 30) Rig.flush()
-	Windows.update() Guide.update(1 / 30)
+	Windows.update() Guide.update(1 / 30) Duo.update(1 / 30)
 	for m, c0 in joints do m.C0 = c0 * m.Transform end
 	if cam.CameraType == Enum.CameraType.Custom then
 		local see = r.Position + V3(0, 1.5, 0) + hum.CameraOffset
@@ -259,7 +263,7 @@ function parts.all()
 		end
 	end
 	print(string.format("тренировка %.1f с", now - from))
-	go(0.6) pic("camp") go(1.2) pic("stamp") go(1.5) pic("moments")
+	go(0.6) pic("camp") go(1.2) pic("stamp") go(1.5) pic("moments") go(2) pic("moments") go(4) pic("moments")
 	print(string.format("%-8s %5.1f с", tostring(id), now - since), tostring(Hud.taught), data.did.put, me.attrs.Crate, no)
 end
 ;(parts[if part == "end" then "finish" else part])()

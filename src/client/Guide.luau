@@ -39,7 +39,8 @@ type Page = { id: string, text: string, pic: string, n: number?, step: boolean, 
 local layer: Frame, card: ImageLabel?, text: TextLabel, count: TextLabel, tag: ImageLabel, pic: ImageLabel, host: ImageLabel, skip: GuiObject, stamp: ImageLabel, size: UIScale, stampSize: UIScale
 local page: Page? = nil
 local queue: { Page } = {} -- фразы, которые ждут своей очереди
-local mode, clock = "in", 0 -- in: выезжает, hold: стоит, stamp: печать «сделано», out: уходит
+local mode, clock = "in", 0 -- in: выезжает, hold: стоит, stamp: печать «сделано», out: уходит, move: уходит, чтобы выехать с другого края
+local high = false -- игрок в седле: карточка наверху, снизу она закрыла бы седока
 local age = 0 -- сколько секунд страница на экране
 local life = 0
 local seenCard = false
@@ -197,13 +198,14 @@ end
 local function pose()
 	local f = card :: ImageLabel
 	local y, turn, k = 0, 0, 1
-	local top = page ~= nil and page.over == true -- над окном: строки и заголовок под ней не закрыты, выезжает сверху и уходит вверх
+	local over = page ~= nil and page.over == true
+	local top = over or high -- над окном: строки и заголовок под ней не закрыты, выезжает сверху и уходит вверх
 	if mode == "in" then
 		local u = clock / 0.46
 		y = 190 * (1 - spring(u, 1.5))
 		turn = -3.2 * exp(-4 * u) * sin(u * 7 + 1.4)
 		k = 1 + 0.05 * exp(-5 * u) * sin(u * 9)
-	elseif mode == "out" then
+	elseif mode == "out" or mode == "move" then
 		local u = clock / 0.24
 		y, turn = -14 * sin(min(1, u * 2.2) * math.pi) + 210 * u * u * u, 3 * u * u
 	elseif mode == "stamp" then
@@ -211,7 +213,7 @@ local function pose()
 		turn = -1.6 * exp(-7 * max(0, clock - 0.13)) * sin(max(0, clock - 0.13) * 21)
 	end
 	if top then
-		f.Position, k = UDim2.new(0.5, 196, 0, 118 - y), k * 0.8 -- правее заголовка окна
+		f.Position, k = UDim2.new(0.5, if over then 196 else 0, 0, 118 - y), k * 0.8 -- над окном правее его заголовка
 	else
 		f.Position = UDim2.new(0.5, 0, 1, -122 + y)
 	end
@@ -281,7 +283,9 @@ function Guide.show(id: string?, at: Vector3?, dt: number, fix: boolean?): boole
 	local free = Hud.free() and not World.indoors and not Yard.busy()
 	local now = page
 	local visible = now ~= nil and (free or now.over == true and Hud.window == "upgrades")
+	local saddle = Env.player:GetAttribute("Mount") ~= nil
 	if visible and not seenCard and now then
+		high = saddle
 		mode, clock, seenCard = "in", 0, true -- вернулась на экран: выезжает заново
 		Sound.play(if now.good then "level" else "snow_throw", if now.good then 1 else 1.5, if now.good then 0.8 else 0.35)
 	elseif not visible and seenCard then
@@ -297,12 +301,17 @@ function Guide.show(id: string?, at: Vector3?, dt: number, fix: boolean?): boole
 	local done = step ~= nil and step.done(State.data)
 	if now and (visible or mode == "out" or not now.step) then
 		age += if visible then dt else 0
-		if mode == "in" and clock >= 0.46 and visible then
+		if mode == "hold" and high ~= saddle and not now.over and visible then
+			mode, clock = "move", 0 -- сел или слез: сперва уходит за свой край
+		elseif mode == "move" and clock >= 0.24 then
+			mode, clock, high = "in", 0, saddle
+			Sound.play("snow_throw", 1.5, 0.35)
+		elseif mode == "in" and clock >= 0.46 and visible then
 			mode, clock = if now.good then "stamp" else "hold", 0
 			if now.good then
 				Sound.play("land", 1.5, 0.6)
 			end
-		elseif mode == "stamp" and not now.good and clock >= 0.92 or mode == "hold" and now.step and not done and id ~= now.id or mode ~= "out" and not now.step and (age > (now.long or 0) or now.id == "") then
+		elseif mode == "stamp" and not now.good and clock >= 0.92 or mode == "hold" and now.step and not done and id ~= now.id or mode ~= "out" and mode ~= "move" and not now.step and (age > (now.long or 0) or now.id == "") then
 			mode, clock = "out", 0
 			if now.good and Hud.window == "upgrades" then
 				Windows.close()
@@ -382,6 +391,7 @@ function Guide.show(id: string?, at: Vector3?, dt: number, fix: boolean?): boole
 			button, side = Hud.sign(now.sign), now.side or 1
 		end
 	end
+	Hud.roof(if now and visible and (high or saddle) and not now.over then 124 else 0)
 	point(if button and button.Visible then button else nil, side, dt)
 	Hud.aim = if now and ready and now.id == "g_up" then "upgrades" else nil
 	local body = Env.player.Character and Env.player.Character:FindFirstChildOfClass("Humanoid")
@@ -515,7 +525,7 @@ function Guide.update(dt: number)
 		Guide.closeNews()
 	end
 	-- Внизу карточка лежит под кнопками лагеря (1): уходя, она ныряет за «Старт». Над окном и с новостью лист выше окон (4).
-	Ask.low = if card and card.Visible and not (page and page.over) then 250 else 162 -- кнопка у зверя не ложится на карточку
+	Ask.low = if card and card.Visible and not high and not (page and page.over) then 250 else 162 -- кнопка у зверя не ложится на карточку
 	local screen = layer.Parent :: ScreenGui
 	screen.DisplayOrder = if box or page and page.over then 5 else 0
 end

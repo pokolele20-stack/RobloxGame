@@ -253,6 +253,7 @@ function Duo.show(done: (() -> ())?, again: boolean?)
 		end
 	end
 	Env.stage = true
+	Hud.hush()
 	Hud.show(false)
 	Build.steer(false)
 	sheet = build()

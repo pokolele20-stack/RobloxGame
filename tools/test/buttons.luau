@@ -369,23 +369,20 @@ local function newSide(services, client)
 			end,
 		}
 	end
-	function side.require(source)
-		local box = boxes[source]
-		if not box then
-			local text = source.Source
-			if #text > 190000 then -- таблица форм тел: кнопок в ней нет, а длиннее 200 000 знаков исходник не записать
-				return require(source)
-			end
+	local buttons = {} -- сколько кнопок в исходнике: в счёт идут только загруженные
+	function side.ready(source) -- исходник под проверку. Готовятся заранее и с паузами: все разом облако обрывает по времени
+		if not boxes[source] and #source.Source <= 190000 then -- длиннее таблица форм тел: кнопок в ней нет, а больше 200 000 знаков не записать
+			local text, count = source.Source, 0
 			if client then
 				local n
 				for _, name in { "Activated", "MouseEnter", "MouseLeave", "MouseButton1Down" } do
 					text, n = string.gsub(text, "([%w_%.]+)%." .. name .. ":Connect%(", "__t.on(%1, \"" .. name .. "\"):Connect(")
-					side.count += if name == "Activated" and source.Name ~= "Ui" then n else 0
+					count += if name == "Activated" and source.Name ~= "Ui" then n else 0
 				end
 				for _, name in { "Triggered", "MouseClick" } do
 					text = string.gsub(text, "(%b())%." .. name .. ":Connect%(", "__t.on(%1, \"" .. name .. "\"):Connect(")
 				end
-				side.count += if source.Name ~= "Ui" then select(2, string.gsub(string.gsub(text, "Ui%.sure%(", "Ui.button("), "Ui%.button%(", "")) else 0
+				count += if source.Name ~= "Ui" then select(2, string.gsub(string.gsub(text, "Ui%.sure%(", "Ui.button("), "Ui%.button%(", "")) else 0
 				if string.find(text, "%.Activated:") or string.find(text, "MouseButton1Click") then
 					check("нажатие в " .. source.Name .. " проверка не видит", false)
 				end
@@ -396,11 +393,20 @@ local function newSide(services, client)
 				text = string.gsub(text, "box%.Parent = player", "box.Parent = (player :: any).attrs")
 			end
 			desk[#desk + 1] = { on = on, side = side, script = source, require = side.require, game = if source.Name == "Net" then netGame else fake, Instance = if source.Name == "Net" then netInstance else Instance }
-			box = Instance.new("ModuleScript")
+			local box = Instance.new("ModuleScript")
 			box.Name = source.Name
 			box.Source = `local __t = _G.Buttons[{#desk}] local game, require, script, Instance = __t.game, __t.require, __t.script, __t.Instance {text}\n{if source:IsA("ModuleScript") then "" else "return 1"}`
-			boxes[source] = box
+			boxes[source], buttons[source] = box, count
 		end
+	end
+	function side.require(source)
+		side.ready(source)
+		local box = boxes[source]
+		if not box then
+			return require(source)
+		end
+		side.count += buttons[source]
+		buttons[source] = 0
 		return require(box)
 	end
 	return side
@@ -556,6 +562,18 @@ local function join(name, id, o)
 			ahead += dt * math.max(0, side.speed - 1)
 		end
 	end)
+	local spent = os.clock()
+	for _, from in { Real:GetService("ReplicatedFirst").First, RS.Shared, SP.StarterPlayerScripts.Client } do
+		for _, source in from:GetDescendants() do
+			if source:IsA("ModuleScript") then
+				C.ready(source)
+				if os.clock() - spent > 0.5 then
+					task.wait()
+					spent = os.clock()
+				end
+			end
+		end
+	end
 	C.require(Real:GetService("ReplicatedFirst").First.Start)
 	task.spawn(C.require, SP.StarterPlayerScripts.Client.Main)
 	C.mod = function(n)
@@ -5324,8 +5342,15 @@ local function path_(cases)
 		Mount.input = function() return Vector3.zero end
 		check(name .. ": на земле", till(function() return Mount.all[player] == nil end, 6), phase())
 	end
+	local function edge(y) local f = C.gui.Guide:FindFirstChild("GuideCard", true) return f and f.Visible and f.Position.Y.Scale == y end
+	local function sign() -- надпись над своим яйцом
+		for _, f in WS:GetDescendants() do
+			if f.Name == "Nests" then local g = f:FindFirstChildWhichIsA("BillboardGui", true) if g then return g end end
+		end
+		return nil
+	end
 	if not cases then
-		reset({ "frost_jerboa", "snow_markhor" })
+		reset({ "frost_jerboa", "snow_markhor" }, { Nests = { { egg = "egg_snow", at = os.time() + 3000 } } })
 		stand(0, -14)
 		step("путь: погладь", "g_pet")
 		check("путь: издалека не зовёт", not till(function() return big("yard_pet") end, 2))
@@ -5334,7 +5359,9 @@ local function path_(cases)
 		lap("погладил")
 		step("путь: верхом", "g_mount")
 		sit("путь")
+		check("путь: в седле карточка наверху", till(function() return edge(0) end, 2))
 		drive("путь")
+		check("путь: слез, карточка снова внизу", till(function() return edge(1) end, 3))
 		lap("верхом")
 		local gap = ((root.Position - yard * server.require(RS.Shared.Yard).CRATE) * Vector3.new(1, 0, 1)).Magnitude
 		check("путь: стоит в шаге от саней", gap > 5 and gap < 22, gap)
@@ -5348,10 +5375,12 @@ local function path_(cases)
 		local function named(name) local o = gui:FindFirstChild(name, true) return if o and o.Visible then o else nil end
 		tap("путь: открыть стройку", till(function() local b = C.gui.Camp:FindFirstChild("Build", true) return b and b.Visible and find(L.t("build"), C.gui.Camp) end, 4), function() return named("cross") ~= nil end)
 		till(function() return shows(L.t("bl_take"), "Build") end, 5)
+		check("путь: в стройке надписи над яйцом нет", till(function() local g = sign() return g and not g.Enabled end, 2), sign())
 		tap("путь: взять вещь", till(function() return named("box") end, 4), function() return data.Did.put ~= nil end, 4)
 		local t = till(function() return named("check") end, 4)
 		if t then tap("путь: галочка", t, function() return named("bin") == nil end) end
 		tap("путь: закрыть стройку", named("cross"), function() return named("cross") == nil end)
+		check("путь: надпись над яйцом вернулась", till(function() local g = sign() return g and g.Enabled end, 2), sign())
 		step("путь: откуда ящики", "g_crates")
 		step("путь: прокачка", "g_up")
 		lap("стройка")
@@ -5369,7 +5398,10 @@ local function path_(cases)
 		step("путь: прокачка после входа", "g_up", 16)
 		lap("вошёл снова")
 		Currency.Set(player, "Coins", 0, "test") data.Did.aid = nil sync()
+		Hud.toast("плашка из лагеря")
+		check("путь: плашка видна", shows("плашка из лагеря", "Pops") ~= nil)
 		tap("путь: открыть прокачку", Hud.sign("m_up"), function() return title() == L.t("upgrades") end)
+		check("путь: окно убрало плашку", shows("плашка из лагеря", "Pops") == nil)
 		check("путь: доплата", till(function() return Currency.Get(player, "Coins") >= 60 end, 4), Currency.Get(player, "Coins"))
 		tap("путь: купить", till(function() return Hud.leadButton end, 3), function() return (data.Did.up or 0) > 0 end, 4)
 		check("путь: окно закрылось само", till(function() return title() == nil end, 8), title())

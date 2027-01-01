@@ -47,7 +47,7 @@ local folder = Instance.new("Folder")
 folder.Name = "Camp"
 
 type Runner = { mill: Rig.Rig, base: CFrame, block: Part, row: number, faint: number, wide: number, owed: number, prompt: ProximityPrompt?, click: ClickDetector? } -- дорожка питомца этого места в упряжке. Стоит пустая: сам он живёт во дворе
-type Nest = { rig: Rig.Rig, at: CFrame, ready: number, label: TextLabel, left: number?, prompt: ProximityPrompt?, click: ClickDetector? }
+type Nest = { rig: Rig.Rig, at: CFrame, ready: number, label: TextLabel, sign: BillboardGui, left: number?, prompt: ProximityPrompt?, click: ClickDetector? }
 type Plot = { -- base: середина настила
 	key: string, team: string, built: number, members: { Party.Member }, folder: Folder, pets: { Runner },
 	eggs: string, nests: { Nest }, party: any, raced: number, number: number, base: CFrame,
@@ -653,11 +653,11 @@ local function fillNests(player: Player, plot: Plot)
 		local row = list[i]
 		if row and Eggs.eggs[row.egg] then
 			post(2.2, 9, at, f) -- яйцо: в гнездо не запрыгнуть
-			local _, label = billboard(Make.anchor(at * CFrame.new(0, 9.4, 0), f), UDim2.fromScale(7.4, 2.2), Vector3.zero)
+			local sign, label = billboard(Make.anchor(at * CFrame.new(0, 9.4, 0), f), UDim2.fromScale(7.4, 2.2), Vector3.zero)
 			if player == Env.player then
 				Hatch.warm(row.egg)
 			end
-			local nest: Nest = { rig = Rig.new(row.egg), at = at * CFrame.new(0, 1.2, 0), ready = row.at, label = label }
+			local nest: Nest = { rig = Rig.new(row.egg), at = at * CFrame.new(0, 1.2, 0), ready = row.at, label = label, sign = sign }
 			if player == Env.player then
 				local touch = Make.anchor(at * CFrame.new(0, 4.5, 0), f)
 				touch.Size, touch.CanQuery = Vector3.new(8, 9, 8), true
@@ -1263,6 +1263,7 @@ function Camp.update(dt: number, inCamp: boolean)
 					if n.prompt and n.click then
 						n.prompt.Enabled, n.click.MaxActivationDistance = ready and not opening, if ready then 90 else 0
 					end
+					n.sign.Enabled = not Env.build -- в стройке камера сверху: надпись вылезала бы из-под полки
 					local left = if ready then 0 else math.ceil(n.ready - now)
 					if left ~= n.left then
 						n.left = left
