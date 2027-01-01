@@ -1052,7 +1052,7 @@ function Hud.campUpdate(dt: number)
 	local event = (Workspace:GetAttribute("YetiEvent") :: number?) or 0
 	local on = event > now
 	local period = (Workspace:GetAttribute("YetiPeriod") :: number?) or 1200
-	refs.event.Text = if on then `{L.t("event_on")}. {L.time(event - now)}` elseif novice or period - now % period > 180 then "" else L.t("event_in", L.time(period - now % period))
+	refs.event.Text = if Hud.learning then "" elseif on then `{L.t("event_on")}. {L.time(event - now)}` elseif novice or period - now % period > 180 then "" else L.t("event_in", L.time(period - now % period))
 	refs.event.TextSize = if on then 26 else 19
 	showWho()
 end

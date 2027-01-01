@@ -493,7 +493,7 @@ if State.data.intro then
 	body().CFrame = State.landing()
 	Hud.show(true)
 	Sound.music("camp")
-	if ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > Workspace:GetServerTimeNow() then
+	if ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > Workspace:GetServerTimeNow() and State.data.settings.g_done then -- новичку рано
 		Hud.toast(L.t("event_on"))
 	end
 else

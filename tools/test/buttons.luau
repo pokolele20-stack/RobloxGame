@@ -3133,15 +3133,17 @@ local function phone()
 	data.Runs = 5
 	data.Nests = { { egg = "egg_pine", at = os.time() + 900 } }
 	leave()
-	local rows
+	task.wait(2) -- прощальная запись доходит не сразу и легла бы поверх правки
+	local changed = 0
 	for name, list in stores do
 		if string.find(name, "Sled_v1", 1, true) then
-			rows = list
+			for id, text in list do
+				local now, n = string.gsub(text, '"LastSeen":%d+', '"LastSeen":' .. os.time() - 7200)
+				list[id], changed = now, changed + n
+			end
 		end
 	end
-	for id, text in rows do
-		rows[id] = string.gsub(text, '"LastSeen":%d+', '"LastSeen":' .. os.time() - 7200)
-	end
+	check("время ухода сдвинуто", changed > 0)
 	policy.ArePaidRandomItemsRestricted = true
 	client("Newbie", 101, { locale = "ru-ru", touch = true, view = Vector2.new(844, 390) })
 	check("вернувшийся сразу в лагере", till(function() return C.gui:FindFirstChild("Camp") and C.gui.Camp:FindFirstChildWhichIsA("Frame").Visible and find(L.t("go"), C.gui.Camp) end, 20))
@@ -3153,6 +3155,12 @@ local function phone()
 				table.insert(out, o.Text)
 			end
 		end
+		for _, r in remotes.list do
+			if r.Name == "Offline" then
+				table.insert(out, `Offline {r.sent} {r.came}`)
+			end
+		end
+		table.insert(out, `free {Hud.free()} home {Hud.home()} window {Hud.window} train {Hud.training}`)
 		return table.concat(out, " | ")
 	end)()) -- сервер ждёт ответа о пропусках до шести секунд
 	-- Лист не закрыли и сразу поехали: на дорогу он не попадает.
@@ -5183,6 +5191,171 @@ local function teach_()
 end
 
 ---------------------------------------------------------------------------
+-- 12в. Путь новичка с третьего шага нажатиями, без подсказок сервера. cases: что может пойти не так.
+---------------------------------------------------------------------------
+local function path_(cases)
+	local Plots, Decor = server.require(RS.Shared.Plots), server.require(RS.Shared.Decor)
+	local Mount, Yard, Guide
+	local root, hum
+	local function body()
+		Mount, Yard, Guide = C.mod("Mount"), C.mod("Yard"), C.mod("Guide")
+		root = player.Character.HumanoidRootPart
+		hum = player.Character:FindFirstChildOfClass("Humanoid")
+		Mount.ground = function() return 0.45 end
+		Mount.input = function() return Vector3.zero end
+		Mount.move = function(_, x, z, yaw) root.CFrame = CFrame.new(root.Position + Vector3.new(x, 0, z) / 60) * CFrame.Angles(0, yaw, 0) end
+	end
+	body()
+	local yard = Plots.yard(player:GetAttribute("Plot"))
+	local function stand(x, z)
+		local at = (yard * CFrame.new(x, 3.5, z)).Position
+		root.Anchored = true
+		root.CFrame = CFrame.new(at) * yard.Rotation * CFrame.Angles(0, math.pi, 0)
+		root.Anchored = false
+		if WS.CurrentCamera.CameraType ~= Enum.CameraType.Scriptable then WS.CurrentCamera.CFrame = CFrame.lookAt((yard * CFrame.new(x, 12, z - 14)).Position, at) end
+	end
+	local function card(id) return shows(L.t(id), "Guide") ~= nil end
+	local function step(name, id, limit) return check(name, till(function() return card(id) end, limit or 12), `{hidden[L.t(id)]} {screenNow()}`) end
+	local function big(word) -- большая кнопка у зверя с этими словами
+		local layer = C.gui:FindFirstChild("YardAsk")
+		local o = layer and layer:FindFirstChild("PetHim", true)
+		if not o or not o.Visible or not layer:FindFirstChildWhichIsA("Frame").Visible or not shows(L.t(word), "YardAsk") then return nil end
+		for _, b in { o, table.unpack(o:GetDescendants()) } do if C.made[b] then return b end end
+		return nil
+	end
+	local function on() return player:GetAttribute("Mount") ~= nil end
+	local function phase() local one = Mount.all[player] return one and one.phase end
+	local began = os.clock()
+	local function lap(name) table.insert(log, string.format("время %s: %.1f", name, os.clock() - began)) began = os.clock() end
+	-- Новичок после первых двух шагов. Чего в set нет, то как в начале.
+	local function reset(list, set)
+		data.Pets, data.Team, data.Did = {}, {}, { crate = 1 }
+		for _, s in list do table.insert(data.Team, pet(s)) end
+		data.Hatched, data.Runs, data.Nests, data.Rebirths = 1, 2, {}, 0
+		data.Yard = { V = 1, L = Decor.pack(Decor.START[1]), Own = {}, Box = 1, Track = -1, Gift = true }
+		for _, t in Decor.START[1] do data.Yard.Own[t.id] = (data.Yard.Own[t.id] or 0) + 1 end
+		data.Settings.g_done, data.Settings.duo, data.Settings.build_done, data.Settings.l_drill = nil, nil, nil, nil
+		for k, v in set or {} do data[k] = v end
+		sync()
+	end
+	local function again(name) -- вышел и вошёл
+		leave()
+		client("Newbie", 101, {})
+		check(name .. ": вошёл в лагерь", till(function() return C.gui:FindFirstChild("Camp") and find(L.t("go"), C.gui.Camp) end, 20))
+		body()
+		yard = Plots.yard(player:GetAttribute("Plot"))
+	end
+	local function petted(name)
+		stand(3, 15)
+		tap(name .. ": погладить", till(function() stand(3, 15) return big("yard_pet") end, 25), function() return Yard.busy() end, 4)
+		check(name .. ": в сцене кнопок лагеря нет", till(function() return Yard.busy() and not find(L.t("go"), C.gui.Camp) end, 2), screenNow())
+		check(name .. ": отмечено", till(function() return (data.Did.pet or 0) > 0 end, 12), screenNow())
+	end
+	local function sit(name)
+		tap(name .. ": верхом", till(function() return big("mount_on") end, 16), on, 4)
+		check(name .. ": в седле", till(function() return phase() == "ride" end, 9), phase())
+	end
+	local goal = Plots.yard(player:GetAttribute("Plot")) * server.require(RS.Shared.Yard).CRATE
+	local function drive(name)
+		Mount.input = function() local way = (yard * server.require(RS.Shared.Yard).CRATE - root.Position) * Vector3.new(1, 0, 1) return if phase() == "ride" and way.Magnitude > 12 then way.Unit else Vector3.zero end
+		check(name .. ": у ящика слез сам", till(function() return not on() end, 15), phase())
+		Mount.input = function() return Vector3.zero end
+		check(name .. ": на земле", till(function() return Mount.all[player] == nil end, 6), phase())
+	end
+	if not cases then
+		reset({ "frost_jerboa", "snow_markhor" })
+		stand(0, -14)
+		step("путь: погладь", "g_pet")
+		check("путь: издалека не зовёт", not till(function() return big("yard_pet") end, 2))
+		lap("до двора")
+		petted("путь")
+		lap("погладил")
+		step("путь: верхом", "g_mount")
+		sit("путь")
+		drive("путь")
+		lap("верхом")
+		local gap = ((root.Position - yard * server.require(RS.Shared.Yard).CRATE) * Vector3.new(1, 0, 1)).Magnitude
+		check("путь: стоит в шаге от саней", gap > 5 and gap < 22, gap)
+		step("путь: строить", "g_build")
+		again("путь: на ящике")
+		check("путь: ящик ждёт", player:GetAttribute("Crate") == true)
+		step("путь: строить после входа", "g_build", 16)
+		stand(4, 50)
+		lap("вошёл снова")
+		local gui = C.gui.Build
+		local function named(name) local o = gui:FindFirstChild(name, true) return if o and o.Visible then o else nil end
+		tap("путь: открыть стройку", till(function() local b = C.gui.Camp:FindFirstChild("Build", true) return b and b.Visible and find(L.t("build"), C.gui.Camp) end, 4), function() return named("cross") ~= nil end)
+		till(function() return shows(L.t("bl_take"), "Build") end, 5)
+		tap("путь: взять вещь", till(function() return named("box") end, 4), function() return data.Did.put ~= nil end, 4)
+		local t = till(function() return named("check") end, 4)
+		if t then tap("путь: галочка", t, function() return named("bin") == nil end) end
+		tap("путь: закрыть стройку", named("cross"), function() return named("cross") == nil end)
+		step("путь: откуда ящики", "g_crates")
+		step("путь: прокачка", "g_up")
+		lap("стройка")
+		again("путь: на прокачке")
+		step("путь: прокачка после входа", "g_up", 16)
+		lap("вошёл снова")
+		Currency.Set(player, "Coins", 0, "test") data.Did.aid = nil sync()
+		tap("путь: открыть прокачку", Hud.sign("m_up"), function() return title() == L.t("upgrades") end)
+		check("путь: доплата", till(function() return Currency.Get(player, "Coins") >= 60 end, 4), Currency.Get(player, "Coins"))
+		tap("путь: купить", till(function() return Hud.leadButton end, 3), function() return (data.Did.up or 0) > 0 end, 4)
+		check("путь: окно закрылось само", till(function() return title() == nil end, 8), title())
+		step("путь: тренировка", "g_drill")
+		lap("прокачка")
+		Hud.train_(data.Team[1])
+		check("путь: тренировка идёт", till(function() return C.gui:FindFirstChild("Drill") end, 8))
+		local done = till(function() task.wait(0.34) C.mod("Drill").touch(Vector2.new(500, 400)) return find(L.t("camp"), C.gui.Drill) end, 60)
+		check("путь: итог, дорога одна", done ~= nil and find(L.t("drill_next"), C.gui.Drill) == nil, screenNow())
+		task.wait(1.2)
+		tap("путь: из тренировки", done, function() return not Hud.training end, 4)
+		lap("тренировка")
+		films("путь пройден")
+		check("путь: обучение закрыто", data.Settings.g_done == true and not Guide.active())
+		return
+	end
+	-- Зайчика продали, осталась та, на ком не ездят: шаг кончается поглаживанием.
+	reset({ "snow_markhor" })
+	petted("без езды")
+	step("без езды: сразу стройка", "g_build")
+	-- Пропуск верхом: езда не обрывается, слезает сам.
+	reset({ "frost_jerboa" }) again("пропуск верхом")
+	petted("пропуск верхом")
+	sit("пропуск верхом")
+	tap("пропуск верхом: пропустить", find(L.t("skip"), C.gui.Guide), function() return data.Settings.g_done == true and not Guide.active() end, 4)
+	check("пропуск верхом: всё ещё в седле", on() and phase() == "ride", phase())
+	tap("пропуск верхом: слезть", till(function() for _, o in C.gui.YardAsk:GetDescendants() do if C.made[o] and o.Visible and (o.Name == "ride" or o.Parent.Name == "ride") and o:FindFirstAncestorWhichIsA("Frame").Visible then return o end end return nil end, 6), function() return not on() end, 4)
+	check("пропуск верхом: окна сразу нет", not till(function() return C.gui.Duo:FindFirstChild("Duo", true) end, 2), screenNow())
+	check("пропуск верхом: ящик остался", player:GetAttribute("Crate") == true)
+	-- Персонаж погиб верхом.
+	reset({ "frost_jerboa" }) again("погиб верхом")
+	petted("погиб верхом")
+	sit("погиб верхом")
+	local real = player.Character
+	player.Character = nil
+	check("погиб верхом: зверя под ним нет", till(function() return Mount.all[player] == nil and not on() end, 5), phase())
+	player.Character = real
+	step("погиб верхом: дальше стройка", "g_build")
+	-- Ещё раз: двор полон, ящиков нет, зверь устал.
+	data.Yard.Box, data.Did = 0, { pet = 3, ride = 2, put = 4, up = 2, drill = 1, crate = 1, aid = 1 }
+	data.Settings.g_done, data.Settings.duo, data.Settings.build_done = true, true, true
+	for _, p in data.Pets do p.t = P.window() end
+	again("ещё раз")
+	Guide.again()
+	step("ещё раз: яиц нет, сразу заезд", "g_ride")
+	data.Runs += 1 sync()
+	petted("ещё раз")
+	step("ещё раз: верхом без ящика", "g_mount2")
+	data.Did.ride += 1 sync()
+	step("ещё раз: стройка", "g_build")
+	data.Did.put += 1 sync()
+	step("ещё раз: прокачка", "g_up")
+	for _, p in data.Pets do p.t = P.window() end
+	data.Did.up += 1 sync()
+	check("ещё раз: зверь устал, тренировки нет, конец", till(function() return not Guide.active() end, 12), screenNow())
+end
+
+---------------------------------------------------------------------------
 -- 13. Есть ли в коде кнопка, которую проверка не видела или не нажала
 ---------------------------------------------------------------------------
 local places, pressed, count = {}, {}, 0
@@ -5257,6 +5430,10 @@ local ok, err = pcall(function()
 		late_()
 	elseif HALF == 21 then
 		mount_()
+	elseif HALF == 22 then
+		path_()
+	elseif HALF == 23 then
+		path_(true)
 	elseif HALF == 15 then
 		data.Settings.g_done = true
 		sync()
