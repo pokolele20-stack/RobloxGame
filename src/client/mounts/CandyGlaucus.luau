@@ -602,6 +602,8 @@ function P.trick(o: any, _: number, i: Kit.Info)
 	local plop = ring(t, DROP, 14, 4)
 	o.y = -0.12 - 0.14 * load - 0.16 * plop - 0.7 * bump(t) * belly
 	o.swell = -0.1 * load + 0.14 * plop + 0.12 * bump(t) * belly
+	o.y += 0.2 * belly
+	o.perk = 2.6 * belly -- на спине рога вперёд, не в снег
 	o.pitch = 0.02 - 0.04 * load
 	o.look = 0.5 * belly * sin((t - R2) * 5)
 	o.nose = 0.1 * load + 0.14 * belly
