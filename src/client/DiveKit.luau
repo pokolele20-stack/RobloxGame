@@ -238,6 +238,12 @@ local function bones(d: any, stiff: boolean?): any
 			end
 			d.arms = out
 		end
+		for _, l in LIMBS do -- тело ещё собирается или уже разобрано: в этот кадр без рук
+			if d.knees and not d.model:FindFirstChild(l.tip) then
+				d.arms = nil
+				return nil
+			end
+		end
 		if d.knees and d.joints.Waist and d.joints.Root and d.joints.LeftElbow and d.joints.LeftWrist then
 			local out: any = { root = bone(d, "Root"), waist = bone(d, "Waist") }
 			for name, l in LIMBS do

@@ -195,6 +195,7 @@ local function showWho(force: boolean?)
 	end)
 	local key = ""
 	for _, row in rows do
+		force = force or not whoRows[row.player] -- вышел и вернулся: номер прежний, а строки уже нет
 		key ..= `{row.player.UserId}:{row.zone}:{row.player:GetAttribute("Admin")}:{row.player:GetAttribute("Wins")} `
 	end
 	-- Порядок прежний: меняются только числа, строка не пропадает из-под пальца.

@@ -167,19 +167,20 @@ end
 type TextOpt = { anchor: Vector2?, color: Color3?, align: Enum.TextXAlignment?, wrap: boolean?, over: boolean?, top: boolean?, plain: boolean?, raw: boolean? }
 -- Перевод Roblox бывает длиннее нашей строки: размер убавляется, пока строка не влезет.
 local function squeeze(label: TextLabel)
-	local full, now, last = label.TextSize, label.TextSize, Vector2.zero
+	local full, now, last, busy = label.TextSize, label.TextSize, Vector2.zero, false
 	local function fit()
-		if label.TextBounds == last or label.AbsoluteSize.X < 1 or label.TextScaled then
+		if busy or label.TextBounds == last or label.AbsoluteSize.X < 1 or label.TextScaled then
 			return
 		end
 		if label.TextSize ~= now then
 			full = label.TextSize -- размер сменила сама игра
 		end
+		busy = true -- смена размера зовёт сюда же: без отметки вызовы вкладывались один в другой до предела Roblox
 		label.TextSize = full
 		while not label.TextFits and label.TextSize > 9 do
 			label.TextSize -= 1
 		end
-		now, last = label.TextSize, label.TextBounds
+		now, last, busy = label.TextSize, label.TextBounds, false
 	end
 	label:GetPropertyChangedSignal("TextBounds"):Connect(fit)
 end

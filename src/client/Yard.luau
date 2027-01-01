@@ -53,7 +53,7 @@ type Scene = { cuddle: Cuddle.Scene, pet: Life.Pet, char: Model, parts: { any },
 type Item = {
 	base: CFrame, plot: number, player: any, folder: Folder, fresh: boolean, key: string, text: string?, tracks: { Walk.Track }, L: string?, list: { Decor.Thing }, F: Walk.Field?, pets: { Life.Pet }, by: { [string]: Life.Pet }, out: { [string]: Life.Pet }, stall: Stall.Stall?, mine: boolean, todo: { () -> () }, cue: (string, Life.Pet, number) -> (), foot: ((CFrame, string, number) -> ())?,
 	flags: { { part: BasePart, at: CFrame, seed: number } }, dig: ParticleEmitter?, digOff: number,
-	owed: number, scene: Scene?, glad: boolean, stop: { mark: string, was: string?, till: number }?, clock: Rules.Clock, turn: Vector3?, prompt: ProximityPrompt?, handle: Part?, near: string?, asks: string?, hello: boolean, guest: number?, calm: number, toy: number?, press: (() -> ())?, rush: any, -- guest: кто из других сейчас гладит
+	owed: number, over: boolean?, sleep: boolean, scene: Scene?, glad: boolean, stop: { mark: string, was: string?, till: number }?, clock: Rules.Clock, turn: Vector3?, prompt: ProximityPrompt?, handle: Part?, near: string?, asks: string?, hello: boolean, guest: number?, calm: number, toy: number?, press: (() -> ())?, rush: any, -- guest: кто из других сейчас гладит
 	deck: any, run: Life.Pet?, off: Life.Pet?, call: { role: string, t: number, cut: boolean }?, age: number, -- общая дорожка: где стоит, кто на ней или бежит к ней, кого позвал хозяин. off: только что сошёл
 }
 local yards: { [any]: Item } = {}
@@ -81,6 +81,9 @@ local WAYS: { [string]: string } = { storm_wolf = "Wolf", moss_shoebill = "Bird"
 }
 local function wayOf(s: string, n: number, k: number): Cuddle.Way -- k: во сколько раз зверь крупнее мерок
 	local name = WAYS[s]
+	if not name or n == Rules.CLOSE then -- своих сцен нет (звери за Robux) или тесно: радуется на месте, читать нечего
+		return {} :: any
+	end
 	-- 0 радуется на месте, 1 полная, 2 и дальше короткие, 8 угощение, 9 мяч.
 	local way: Cuddle.Way = if n == 1 then (require :: any)(cuddles[name]) elseif n >= Rules.TREAT then (require :: any)(cuddles[name .. (if n == Rules.BALL then "Ball" else "Treat")]) else (require :: any)(cuddles[name .. "Short"])[n - 1]
 	local fit = (require :: any)(cuddles.Fit)[name]
@@ -231,7 +234,7 @@ local function drop(y: Item)
 		y.stall = nil
 	end
 end
--- Кого показывать: у себя всех, у соседа трёх первых из тех, кто дома. Кадр телефона держится на этом.
+-- Кого показывать: у себя всех, у соседа троих: сперва кто уже на виду (из упряжки тоже), потом первых по списку. Кадр телефона держится на этом.
 local function shown(y: Item): { Walk.Track }
 	if y.player == Env.player then
 		return y.tracks
@@ -240,11 +243,16 @@ local function shown(y: Item): { Walk.Track }
 	for _, k in y.tracks do
 		by[k.role] = by[k.role] or k
 	end
-	for _, one in Rules.home(y.player:GetAttribute("Home") :: string?) do
-		if by[one.role] and #out < Rules.SEEN then
-			table.insert(out, by[one.role])
+	local home = Rules.home(y.player:GetAttribute("Home") :: string?)
+	for turn = 1, 3 do -- из упряжки; те, кто во дворе; остальные
+		for _, one in home do
+			local track, pet = by[one.role], y.by[one.role]
+			if track and (#out < Rules.SEEN or turn == 2 and not y.sleep) and turn == (if not pet then 3 elseif pet.parked then 1 else 2) then
+				table.insert(out, track)
+			end
 		end
 	end
+	y.over = #out > Rules.SEEN -- лишний на глазах не пропадёт: уберём, когда двора не видно
 	return out
 end
 -- Новый план: тем, кто есть, новые пути, новых построить, лишних убрать. Сцену не рвёт.
@@ -1441,15 +1449,15 @@ local function stable(y: Item, inCamp: boolean, dt: number, every: (Vector3, num
 	end
 	local clock = Rules.clock(y.player:GetAttribute("Yard") :: string?, Yard.now()).t
 	local seen = inCamp and every(Stall.at(y, s), 34, math.huge) > 0
-	if y.player:GetAttribute("Running") == true or not inCamp then -- снова в путь прямо из упряжки
+	local away = y.player:GetAttribute("Running") == true
+	if away and seen and not y.mine and not s.go then -- снова в путь прямо из упряжки, на своих санях
+		Stall.go(s, clock)
+	end
+	if not inCamp or away and not y.mine and not seen or s.go and s.done then
 		for i = #y.pets, 1, -1 do
-			local pet = y.pets[i]
-			if pet.parked then
-				if seen and pet.c > -1e8 then
-					depart(y, pet, i * 0.07)
-				else
-					part(y, pet)
-				end
+			if y.pets[i].parked then
+				part(y, y.pets[i])
+				y.text = nil -- кто дома, тех поселить заново
 			end
 		end
 	end
@@ -1476,21 +1484,18 @@ local function stable(y: Item, inCamp: boolean, dt: number, every: (Vector3, num
 			break
 		end
 	end
-	if roster == "" and s.c and not s.freed then
+	local leaving = away or s.go ~= nil
+	if roster == "" and s.c and not s.freed and not leaving then
 		s.freed = true
 		Stall.free(s, clock)
 	end
-	if roster == "" then
+	if roster == "" and not leaving then
 		s.age = max(s.age, 100)
-		if s.age > 103.5 then -- место во дворе нашлось не всем: остальные убегают к своим
-			for i = #y.pets, 1, -1 do
-				if y.pets[i].parked then
-					depart(y, y.pets[i], 0)
-				end
-			end
+		if s.age > 103.5 and s.over == 0 then -- место во дворе нашлось не всем: остальные увозят сани
+			Stall.go(s, clock)
 		end
 	end
-	if not inCamp or s.over > 4 and not seen or s.over > 90 then
+	if not inCamp or s.over > 4 and not seen or s.done then
 		Stall.destroy(s)
 		y.stall = nil
 	end
@@ -1707,7 +1712,7 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 	local plot = (player:GetAttribute("Plot") :: number?) or 1
 	local y: any = yards[player]
 	if y then
-		if y.sleep and (frames + plot) % 4 ~= 0 and not y.scene and not (mine and mine.yard == y) then -- в кадре его нет: проверять каждый кадр незачем
+		if y.sleep and not y.stall and (frames + plot) % 4 ~= 0 and not y.scene and not (mine and mine.yard == y) then -- в кадре его нет: проверять каждый кадр незачем
 			y.owed = min(y.owed + dt, 0.3)
 			return busy
 		elseif (frames + plot) % 12 == 0 then -- владелец открыл мир или сменил зверей: видно и через долю секунды
@@ -1744,7 +1749,7 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 	y.look = false
 	y.age += dt
 	local text = Yard.plan(player)
-	if y.text ~= text and not y.scene and inCamp then
+	if (y.text ~= text or y.over and y.sleep) and not y.scene and inCamp then
 		y.text, y.tracks = text, Walk.read(text)
 		settle(y)
 	end

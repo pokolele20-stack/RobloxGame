@@ -14,27 +14,42 @@ local Make = require(script.Parent.Make)
 local Party = require(script.Parent.Party)
 local Rig = require(script.Parent.Rig)
 local Sound = require(script.Parent.Sound)
+local Heave = require(script.Parent.mounts.Heave)
 
 local Sled = {}
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local LINE, ROAD = Kerb.LINE, Rules.FLOOR + Kerb.ROAD -- где на дороге стоит упряжка (z двора) и высота дороги
 local ROLL, TIME = 30, 1.9 -- столько сани докатываются и за сколько секунд
+local FAST, GAIN = 28, 13 -- уезжают вместе с санями: до какой скорости и как быстро её набирают
+local BEND, OVER = 8, 40 -- на ходу забирают к середине дороги: на столько и на таком пути
+local EMPTY, GROW = 2.6, 1.1 -- постромки пустые: через столько сани заносит снегом и за сколько секунд
 local DROP = 55 -- верёвка падает
 local SHAKE = Kerb.FIRST - 0.05 -- отряхивается
 Sled.TIME, Sled.SHAKE = TIME, SHAKE
 
 type Spot = { role: string, x: number, z: number, yaw: number, lane: number, row: number, pet: Life.Pet?, rope: Part, free: number?, e: Vector3, v: Vector3, loose: number, body: Walk.Body, puff: number } -- free: секунда двора, когда его отпустили. e: конец верёвки, loose: лежит ли она. puff: до какой секунды он уже пыхтел и ронял снег
 export type Stall = {
-	roster: string, dir: number, x: number, yaw: number, rig: any, tow: { number }, spots: { Spot }, lines: { Part }, block: Part, c: number?, age: number, over: number, rolled: boolean, freed: boolean?, at: (string) -> Spot?, rest: { [Part]: { Part } }, slack: { number },
+	roster: string, dir: number, x: number, yaw: number, rig: any, tow: { number }, spots: { Spot }, lines: { Part }, block: Part, c: number?, go: number?, front: number, drift: any?, done: boolean?, age: number, over: number, rolled: boolean, freed: boolean?, at: (string) -> Spot?, rest: { [Part]: { Part } }, slack: { number },
 }
 
 -- Куда уехала бы упряжка ещё: с хода сбавляет до нуля ровно на своём месте. Пока хозяин читает итог (s.c пусто), ждёт поодаль.
 local function roll(s: Stall, c: number): (number, number)
-	if not s.c then
+	if s.go then -- хозяин снова уехал: сани уходят вместе с упряжкой
+		local t, full = math.max(0, c - s.go - 0.2), FAST / GAIN
+		return GAIN * math.min(t, full) ^ 2 / 2 + FAST * math.max(0, t - full), math.min(FAST, GAIN * t)
+	elseif not s.c then
 		return -ROLL, 0
 	end
 	local left = math.clamp((s.c + TIME - c) / TIME, 0, 1)
 	return -ROLL * left * left, 2 * ROLL * left / TIME
+end
+-- Все идут по одной дуге, каждый сворачивает там же, где передний. x: место в упряжке. Возвращает сдвиг вбок и поворот.
+local function bend(s: Stall, x: number, back: number): (number, number)
+	if not s.go then
+		return 0, s.yaw
+	end
+	local u = math.clamp(((x - s.front) * s.dir + back) / OVER, 0, 1)
+	return -BEND * u * u * (3 - 2 * u), math.atan2(-s.dir, 6 * BEND * u * (1 - u) / OVER)
 end
 -- Место игрока после заезда: на дороге за упряжкой, лицом к двору.
 function Sled.stand(plot: number): CFrame
@@ -51,7 +66,7 @@ function Sled.new(y: any, roster: string): Stall?
 	local kind = (y.player:GetAttribute("Sled") :: string?) or "sled_start"
 	local rig: any = Rig.new(kind, Rig.tall(kind) * Party.SLED)
 	local yaw = -dir * math.pi / 2
-	local s: Stall = { roster = roster, dir = dir, x = -dir * 24, yaw = yaw, rig = rig, tow = Party.TOW[kind] or { 1.6, 3 }, spots = {}, lines = {}, block = nil :: any, c = nil, age = 0, over = 0, rolled = false, rest = {}, slack = {}, at = nil :: any }
+	local s: Stall = { roster = roster, dir = dir, x = -dir * 24, yaw = yaw, rig = rig, tow = Party.TOW[kind] or { 1.6, 3 }, spots = {}, lines = {}, block = nil :: any, c = nil, go = nil, front = -dir * 24, drift = nil, done = nil, age = 0, over = 0, rolled = false, rest = {}, slack = {}, at = nil :: any }
 	s.at = function(role: string): Spot?
 		return Sled.spot(s, role)
 	end
@@ -65,7 +80,7 @@ function Sled.new(y: any, roster: string): Stall?
 	-- Ряды как в заезде: крупные по одному, остальные парами, порядок дал сервер. Стоя места им нужно меньше.
 	local list: { { role: string, body: Walk.Body } } = {}
 	for role in string.gmatch(roster, "%w+") do
-		if home[role] and Rig.exists(home[role].s) then
+		if home[role] and Rig.exists(home[role].s) and (y.mine or #list < Rules.SEEN) then -- у соседа столько, сколько потом видно во дворе
 			table.insert(list, { role = role, body = Walk.body(home[role].s, home[role].k) })
 		end
 	end
@@ -80,6 +95,7 @@ function Sled.new(y: any, roster: string): Stall?
 			table.insert(s.spots, { role = one.role, x = s.x + dir * at, z = LINE + dir * lane, yaw = yaw, lane = lane, row = row, pet = nil, rope = thread(0.28, rope), free = nil, e = Vector3.zero, v = Vector3.zero, loose = 0, body = one.body, puff = -math.huge })
 		end
 		s.lines[row], s.slack[row] = thread(0.36, red), 0
+		s.front = s.x + dir * (ahead + back)
 		ahead += back + front + 1
 	end
 	if #s.spots == 0 then
@@ -99,7 +115,8 @@ function Sled.new(y: any, roster: string): Stall?
 			spot.pet, pet.parked = pet, true
 			pet.extra = function(c: number): any
 				local back, v = roll(s, c)
-				return { at = CF(spot.x + dir * back, Kerb.ROAD, spot.z) * A(0, yaw, 0), mood = if v > 7 then "run" else "idle", speed = v, tau = nil, up = 0, drag = false }
+				local side, turn = bend(s, spot.x, back)
+				return { at = CF(spot.x + dir * back, Kerb.ROAD, spot.z + side) * A(0, turn, 0), mood = if v > 7 then "run" else "idle", speed = v, tau = nil, up = 0, drag = false }
 			end
 			pet.look = 0.75
 			table.insert(y.pets, pet)
@@ -138,6 +155,70 @@ local function pass(s: Stall)
 			end
 		end
 	end
+end
+-- Уезжают все, кто ещё в постромках, и сани с ними.
+function Sled.go(s: Stall, c: number)
+	s.go = c
+	s.block.CanCollide = false
+	for _, spot in s.spots do
+		local pet = spot.pet
+		if pet and pet.parked then
+			spot.free, pet.show, pet.due = nil, nil, nil
+		end
+	end
+end
+-- Пустые сани заносит снегом: сугроб вырос, лопнул, и дорога чистая.
+local function drift(s: Stall, at: CFrame, dt: number)
+	local size = s.rig.size
+	local one = s.drift
+	if not one then
+		one = { props = {} }
+		s.drift = one
+		s.block.CanCollide = false
+		Heave.start(one, at, V3(size.X * 1.3, size.Y, size.Z * 1.08), GROW, 0.3)
+	end
+	local tools = {
+		lump = function(_, key: string, big: Vector3, spot: CFrame, color: Color3?)
+			local p: any = one.props[key]
+			if not p then
+				p = Rig.static("snowball", nil, spot, nil, Rig.root):FindFirstChildWhichIsA("BasePart", true)
+				if color then
+					p.TextureID, p.Color = "", color
+				end
+				one.props[key] = p
+			end
+			p.Size, p.CFrame = big, spot
+		end,
+		bare = function(_, key: string)
+			local p = one.props[key]
+			if p then
+				(if p.Parent:IsA("Model") then p.Parent else p):Destroy()
+				one.props[key] = nil
+			end
+		end,
+		hear = function(_, name: string, pitch: number?, loud: number)
+			local far = (workspace.CurrentCamera.CFrame.Position - at.Position).Magnitude
+			if far < 80 then
+				Sound.play(name, pitch, 0.6 * loud * (1 - far / 80))
+			end
+		end,
+	}
+	Heave.step(one, dt, tools)
+	local h = one.heave
+	local u = if h then math.min(1, h.t / h.grow) else 1
+	for _, p in s.lines do
+		p.Transparency = math.max(p.Transparency, u)
+	end
+	for _, spot in s.spots do
+		spot.rope.Transparency = math.max(spot.rope.Transparency, u)
+	end
+	for _, more in s.rest do
+		more[1].Transparency, more[2].Transparency = math.max(more[1].Transparency, u), math.max(more[2].Transparency, u)
+	end
+	if u >= 1 then
+		s.rig:place(CF(0, -500, 0))
+	end
+	s.done = h == nil
 end
 -- Отпускай: с головы упряжки, одного за другим.
 function Sled.free(s: Stall, c: number)
@@ -181,14 +262,15 @@ function Sled.step(y: any, s: Stall, dt: number, c: number, go: boolean)
 	end
 	s.age += if s.c then dt else 0
 	local back, v = roll(s, c)
-	local at = y.base * CF(s.x + s.dir * back, ROAD + 0.1, LINE) * A(0, s.yaw, 0) * A(-0.03 * math.sin(math.min(1, v / 12) * math.pi), 0, 0)
+	local side, turn = bend(s, s.x, back)
+	local at = y.base * CF(s.x + s.dir * back, ROAD + 0.1, LINE + side) * A(0, turn, 0) * A(-0.03 * math.sin(math.min(1, v / 12) * math.pi), 0, 0)
 	if v > 0 or not s.rolled then
 		s.rig:place(at)
 		if v > 5 and math.random() < dt * 24 then
 			Fx.burst(at * CF(0, 0.3, s.rig.size.Z * 0.4), 2, { color = Color3.new(1, 1, 1), size = 1, life = 0.5, speed = 6, spread = 50, smoke = true, gravity = 8 })
 		end
 	end
-	s.rolled = s.c ~= nil and v <= 0
+	s.rolled = (s.c ~= nil or s.go ~= nil) and v <= 0
 	local from = (at * CF(0, s.tow[1], -s.rig.size.Z / 2 + s.tow[2])).Position
 	local floor = (y.base * CF(0, ROAD + 0.16, 0)).Y
 	local i, tied = 1, 0
@@ -264,6 +346,11 @@ function Sled.step(y: any, s: Stall, dt: number, c: number, go: boolean)
 		end
 	end
 	s.over = if tied == 0 then s.over + dt else 0
+	if s.go then
+		s.done = back > 170
+	elseif s.over > EMPTY then
+		drift(s, at, dt)
+	end
 end
 function Sled.destroy(s: Stall)
 	s.rig:destroy()
@@ -273,6 +360,9 @@ function Sled.destroy(s: Stall)
 	end
 	for _, spot in s.spots do
 		spot.rope:Destroy()
+	end
+	for _, p in if s.drift then s.drift.props else {} do
+		(if p.Parent and p.Parent:IsA("Model") then p.Parent else p):Destroy()
 	end
 	for _, more in s.rest do
 		more[1]:Destroy()

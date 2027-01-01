@@ -20,7 +20,7 @@ State.set(state({ speed = 9e6, best = 4e6, rebirths = 4, runs = 20, hatched = 20
 me.attrs.Best, me.attrs.Rebirths, me.UserId, me.attrs.Plot = 4e6, 4, 1, 1
 local function thick() local r, list = Random.new(7), {} for _ = 1, 400 do if #list < 44 then local t = { id = Decor.order[r:NextInteger(1, #Decor.order)], cx = r:NextInteger(0, 17), cz = r:NextInteger(0, 27), r = r:NextInteger(0, 3) } if Decor.free(list, t) then table.insert(list, t) end end end return Decor.pack(list) end
 me.attrs.Decor = if DECOR == 4 then thick() else Decor.pack(Decor.START[DECOR])
-local HOMES = { "storm_wolf:normal:10,moss_shoebill:normal:10,frost_jerboa:normal:10", "sun_lion:normal:10,candy_kraken:normal:10,leaf_pangolin:normal:10", "yeti_king:normal:10,phoenix:normal:10,lava_babirusa:normal:10" }
+local HOMES = { "storm_wolf:normal:10,moss_shoebill:normal:10,frost_jerboa:normal:10", "sun_lion:normal:10,candy_kraken:normal:10,leaf_pangolin:normal:10", "yeti_king:normal:10,phoenix:normal:10,lava_babirusa:normal:10", "prism_ceratops:normal:10,shatter_bull:normal:10", "hoop_cobra:normal:10,lava_babirusa:normal:10" }
 World.init() Hud.init() Windows.init() Camp.build() Yard.init() World.zone(1)
 local r15 = game:GetService("Players"):CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
 for _, o in r15:GetDescendants() do
@@ -77,7 +77,7 @@ for h, home in HOMES do
 			if not got then continue end
 			tries += 1
 			me.attrs.Yard = y.stop.mark
-			if got[3] == Rules.CLOSE then close += 1 continue end
+			if got[3] == Rules.CLOSE then close += 1 for _ = 1, 100 do step() end Yard.quit() continue end
 			local still, hung, took, gap = 0, false, nil, 0
 			for f = 1, 240 do
 				go = V3()

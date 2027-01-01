@@ -29,6 +29,11 @@ function swing.pose(c: any, _dt: number)
 		c.first = -TILT * sin(2.6 * c.t) * 0.8
 		Roadside.sound("peep", 1.3, 0.5, c.near)
 	end
+	if c.q >= HOPS[#HOPS][1] then -- сани ползут, толчки кончились: последние два идут по кругу
+		local back = HOPS[#HOPS][1] - HOPS[#HOPS - 2][1]
+		c.q -= back
+		c.scare = c.scare and c.scare - back
+	end
 	local q = c.q
 	local far = Roadside.chase(c.d)
 	local n = 0

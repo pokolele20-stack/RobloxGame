@@ -21,6 +21,9 @@ end
 
 -- Светящиеся части хранителя, кроме глаз: глазами моргает сам Beast. dim: 1 погашены, 0 горят.
 function Stage.dim(c: any, dim: number)
+	if not c.rig then -- сцену убрали раньше, чем в неё вошёл хранитель
+		return
+	end
 	if not c.glow then
 		c.glow = {}
 		for _, p in c.rig.model:GetDescendants() do
