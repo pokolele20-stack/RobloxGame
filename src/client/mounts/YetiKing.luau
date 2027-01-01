@@ -15,13 +15,17 @@ local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
 local Beast: any = {
-	loft = 0.16, height = 8.7, run = 32, nose = 8.5, zoom = 20, bounce = 9, start = 0.55, wide = 3.4, upright = true, touch = 0.1, turn = 0.8, print = 1.1, room = 9, spring = 1.05, soak = 0.8, close = 0.8, bye = true, fidget = true, bow = 0.5, off = 10.4,
+	loft = 0.16, height = 8.7, run = 32, nose = 8.5, zoom = 20, bounce = 9, start = 0.55, wide = 3.4, upright = true, near = 0.96, touch = 0.1, turn = 0.8, print = 1.1, room = 9, spring = 1.05, soak = 0.8, close = 0.8, bye = true, fidget = true, bow = 0.5, off = 10.4,
 	hinge = V3(0, 6.4, 4.5), on = "Neck", seat = V3(0, 15.35, -3.15), hang = V3(1.35, -0.75, -1), grip = { V3(1.15, 17.5, -4.3), V3(1.05, 16.9, -4.3) },
 	pad = { { -0.73, 14.34, -4.47, 1 }, { 0, 14.58, -4.59, 1 }, { 0.73, 14.51, -4.55, 1 }, { -0.73, 14.78, -3.93, 1 }, { 0, 14.92, -3.96, 1 }, { 0.73, 14.85, -3.92, 1 }, { -0.73, 15.06, -3.26, 1 }, { 0, 15.23, -3.34, 1 }, { 0.73, 15.06, -3.26, 1 }, { -0.73, 15.48, -2.65, 1 }, { 0, 15.7, -2.77, 1 }, { 0.73, 15.48, -2.65, 1 }, { -0.73, 15.75, -1.97, 1 }, { 0, 15.98, -2.09, 1 }, { 0.73, 15.75, -1.97, 1 } },
 	legs = { LegL = { tip = 3.5, heel = 0.7 }, LegR = { tip = 3.5, heel = 0.7 } },
 	gaits = {
 		{ name = "walk", gait = { from = 0, rate = function(v) return 0.27 + 0.047 * v end, duty = 0.6, high = { F = 0, B = 0.6 }, curl = { F = 0, B = 0.5 }, off = { LegL = 0, LegR = 0.5 }, hit = 0.7 } },
 		{ name = "run", gait = { from = 16, rate = function(v) return 0.75 + 0.0128 * v end, duty = 0.275, high = { F = 0, B = 0.75 }, curl = { F = 0, B = 0.5 }, off = { LegL = 0, LegR = 0.5 }, hit = 1.2 } },
+	},
+	stride = {
+		walk = { B = { roll0 = 0.12, flat = 0.287, from = 0.164, sl = -0.354, ext = 0.922, swing = { { -0.1, V3(-0.318, -3.09, 4.17) }, { 0, V3(0.694, -2.85, 4.88) }, { 0.3, V3(0.268, -1.64, 4.92) }, { 0.439, V3(0.241, -2.6, 4.14) }, { 0.698, V3(0.0622, -4.97, 1.63) }, { 0.91, V3(-0.494, -5.55, 0.00342) }, { 1, V3(0.12, -5.28, -1.84) }, { 1.1, V3(-0.5, -5.46, 1.25) } } } },
+		run = { B = { roll0 = 0.12, flat = 0.6, from = 0.295, sl = 0.00125, ext = 0.921, swing = { { -0.1, V3(-0.382, -4.1, 4.04) }, { 0, V3(0.725, -2.98, 4.79) }, { 0.09, V3(0.618, -3.12, 4.51) }, { 0.466, V3(0.231, -2.49, 3.15) }, { 0.729, V3(-0.356, -4.45, -0.0565) }, { 0.91, V3(-1.99, -1.34, -5.8) }, { 1, V3(0.12, -5.01, -1.84) }, { 1.1, V3(-2, -0.343, -1.15) } } } },
 	},
 	soft = { CapeL = { 1.7, 0.35, 0.3 }, CapeR = { 1.6, 0.35, 0.3 }, Beard = { 2.1, 0.35, 0.3 }, ArmL1 = { 3.6, 0.7, 0.1 }, ArmR1 = { 3.6, 0.7, 0.1 }, ArmL2 = { 3.2, 0.6, 0.15 }, ArmR2 = { 3.2, 0.6, 0.15 } },
 	poses = {},
@@ -194,6 +198,7 @@ function P.walk(o: Kit.Pose, p: number, i: Kit.Info)
 	arm(o, "R", -0.02 + 0.42 * s, 0.08, 0.3 + 0.2 * wave(p, 0.12)) arm(o, "L", -0.02 - 0.42 * s, 0.08, 0.3 - 0.2 * wave(p, 0.12))
 	o.Beard, o.CapeL, o.CapeR = V3(0.1 * wave(p, 0.2, 2), 0, 0.12 * wave(p, 0.4)), V3(-0.08 + 0.1 * wave(p, 0.35), 0, 0), V3(-0.08 - 0.1 * wave(p, 0.35), 0, 0)
 	local _ = i
+	o.L, o.R = V3(0.15, 0, -1.68), V3(0.15, 0, -1.68)
 end
 -- Бег: валится вперёд, каждый толчок отрывает тушу от снега, приземление продавливает колено. Руки тяжёлые, локти согнуты, догоняют.
 function P.run(o: Kit.Pose, p: number, i: Kit.Info)
@@ -215,17 +220,18 @@ function P.run(o: Kit.Pose, p: number, i: Kit.Info)
 	end
 	o.Beard, o.CapeL, o.CapeR = V3(0.3 + 0.16 * wave(p, 0.3, 2), 0, 0.12 * wave(p, 0.4)), V3(-0.4 + 0.2 * wave(p, 0.4), 0, 0), V3(-0.4 - 0.2 * wave(p, 0.4), 0, 0)
 	local _ = i
+	o.L, o.R = V3(0.15, 0, -2.11), V3(0.15, 0, -2.11)
 end
 -- Прыжок: распрямился в толчке, в полёте поджал ноги и раскинул руки, к земле вынес стопы. own.dive: ныряет головой в снег, руки вперёд.
 function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	local u = i.own.leap or 0.5
 	local dive = i.own.dive or 0
 	stand(o, keys({ { 0, 0.55 }, { 0.35, 0.5 }, { 1, 0.38 } }, u), keys({ { 0, 0.34 }, { 0.5, 0.15 }, { 1, 0.15 } }, u))
-	local low = keys({ { 0, 6.1 }, { 0.15, 5.9 }, { 0.5, 3.9 }, { 0.85, 5.2 }, { 1, 5.3 } }, u)
+	local low = keys({ { 0, 6.1 }, { 0.15, 5.9 }, { 0.5, 3.9 }, { 0.85, 5.2 }, { 1, 5.15 } }, u)
 	local back = keys({ { 0, 1.2 }, { 0.15, 1.8 }, { 0.5, 0.3 }, { 0.85, -1.2 }, { 1, -1.1 } }, u)
 	local roll = keys({ { 0, 0.9 }, { 0.2, 1 }, { 0.6, 0.5 }, { 1, -0.1 } }, u)
 	dangle(o, "L", low, back, roll)
-	dangle(o, "R", low + 0.35 * hill(u, 0.2, 0.45, 0.6, 0.9), back + 0.9 * hill(u, 0.2, 0.45, 0.6, 0.9), roll + 0.2)
+	dangle(o, "R", low + 0.35 * hill(u, 0.2, 0.45, 0.6, 0.9), back + 0.9 * hill(u, 0.2, 0.45, 0.6, 0.9), roll + 0.2 - 0.3 * ease((u - 0.6) / 0.35))
 	local out = keys({ { 0, 0.1 }, { 0.45, 0.75 }, { 1, 0.3 } }, u)
 	local swing = keys({ { 0, 0.5 }, { 0.2, 1.2 }, { 0.6, 0.7 }, { 1, 0.55 } }, u) * (1 - dive) + 2.5 * dive
 	arm(o, "L", swing, out * (1 - dive), 0.55 * (1 - 0.7 * dive)) arm(o, "R", swing - 0.12, out * (1 - dive), 0.6 * (1 - 0.7 * dive))
