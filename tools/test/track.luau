@@ -1,6 +1,8 @@
--- Проверка трасс: каждую стену можно объехать без прыжка, предметы не лежат друг в друге. SEEDS трасс до 34 000 studs.
+-- Проверка трасс: каждую стену можно объехать без прыжка, предметы не лежат друг в друге. SEEDS трасс до конца последнего мира.
+local Z = require("Zones").list
+local WORLDS, END, DONE = #Z, Z[#Z].start + 14000, {} for i = 1, #Z do DONE[i] = i end -- все миры и конец трассы: новый мир проверяется сам
 local Track, Balance = require("Track"), require("Balance")
-local SEEDS, FAR = 60, 60000
+local SEEDS, FAR = 60, END
 local HALF, SLED = Balance.TRACK_HALF, 3.2
 local HARD = { block = true, roller = true, swing = true, pulse = true, drop = true }
 local bad = { stuck = 0, tight = 0, coin = 0, gift = 0, pair = 0, pad = 0 }
@@ -57,6 +59,7 @@ for seed = 1, SEEDS do
 end
 print(`рядов {rows}, самый короткий промежуток {math.floor(minGap * 100) / 100} с`)
 for k, v in bad do print(k, v, sample[k] or "") end
+if bad.stuck + bad.tight + bad.pair + bad.pad + bad.gift > 0 then error("ПЛОХО: трасса") end
 -- С трамплина над пропастью «вниз» не роняет сани в яму.
 do
 	local Sim = require("Sim")

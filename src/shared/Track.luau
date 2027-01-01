@@ -269,14 +269,16 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 	-- Ряды препятствий на расстоянии полутора секунд езды, к дальним мирам секунды. Отступы от краёв куска держат этот промежуток и на стыке.
 	local pace = Balance.paceAt(from)
 	local step = math.clamp(pace * (1.45 - math.min(0.4, from / 200000)), 72, 190)
-	local d = from + step * (0.3 + rand() * 0.2)
+	-- Между двумя стенами хватает времени переехать от края до края: в дальних мирах ряды иначе сходились на 0,75 с.
+	local cross = pace * 0.85
+	local d = math.max(from + step * (0.3 + rand() * 0.2), from - step * 0.33 + cross)
 	if tail then
-		d = math.max(d, tail.to + step * 0.75)
+		d = math.max(d, tail.to + math.max(step * 0.75, cross))
 	end
 	if index % 8 == 4 then
 		d = math.max(d, from - T.CHUNK + 117 + pace * 1.6) -- сюда приземляются из пропасти прошлого куска
 	end
-	local last = if piece then piece.from - step * 0.75 else math.huge -- перед большим препятствием тоже нужен разгон
+	local last = if piece then piece.from - math.max(step * 0.75, cross) else math.huge -- перед большим препятствием тоже нужен разгон
 	local border = z.start > from - T.CHUNK and z.start > 0 or Zones.indexAt(from + T.CHUNK) > zone -- у ворот мира пропасти нет: там стартуют
 	local giants = T.giantsOf(seed)
 	-- Перед великаном пропасти нет подольше: иначе сани прилетят к удару с трамплина.
