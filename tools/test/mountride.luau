@@ -624,6 +624,40 @@ do
 		clean("  и всё убрано")
 	end
 end
+-- 10. Сход переходит в прощание: морда смотрела на игрока и на следующем кадре не смотрит в другую сторону. Угол каждой кости в мире за кадр, от начала схода до секунды после него.
+do
+	local was = HZ
+	HZ = 60
+	born() sit()
+	local one = Mount.all[me]
+	local rig = one.body.rig
+	me.attrs.Mount = nil
+	local last, head, all2 = {}, { 0, 0, "" }, { 0, 0, "" }
+	local off, n = nil, 0
+	while n < 140 do
+		step() n += 1
+		if not Mount.all[me] and not off then off = n end
+		if off and n > off + 50 then break end
+		for _, node in rig.nodes do
+			local w = node.world
+			if w then
+				local old = last[node.name]
+				if old then
+					local _, a = (old:Inverse() * w.Rotation):ToAxisAngle()
+					a = math.deg(math.abs(a))
+					local to = if string.find(node.name, "^Head") or string.find(node.name, "^Neck") or string.find(node.name, "^Jaw") then head else all2
+					if a > to[1] then to[1], to[2], to[3] = a, n, node.name end
+				end
+				last[node.name] = w.Rotation
+			end
+		end
+	end
+	local function say(q) return string.format("%.0f° за кадр, %s, кадр %d от начала схода (прощание с кадра %s)", q[1], q[3], q[2], tostring(off)) end
+	check("сход и прощание: голова без щелчка", head[1] <= 14, say(head))
+	check("сход и прощание: остальные кости без щелчка", all2[1] <= 32, say(all2))
+	clean("  простился и ушёл")
+	HZ = was
+end
 check("ни одного сломанного числа", worst.bad == 0, worst.bad)
 print(table.concat(log, "\n") .. "\nошибок " .. fails .. " из " .. #log)
 return "x"

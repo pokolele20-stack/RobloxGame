@@ -173,6 +173,17 @@ end
 ---------------------------------------------------------------------------
 -- Начало и конец
 ---------------------------------------------------------------------------
+-- Взгляд на сошедшего: морда плавно поворачивается к нему ещё на сходе и держится в начале прощания. Kit кладёт его поверх любой позы.
+local function watch(b: Kit.Body, base: CFrame, at: Vector3, on: boolean, dt: number)
+	local own, to = b.own, base:PointToObjectSpace(at)
+	local yaw = math.atan2(-to.X, -to.Z)
+	on = on and abs(yaw) < 2.4
+	own.watched = (own.watched or 0) + ((if on then 1 else 0) - (own.watched or 0)) * (1 - math.exp(-dt * 7))
+	if on then
+		yaw = clamp(yaw, -0.75, 0.75)
+		own.watch = (own.watch or yaw) + (yaw - (own.watch or yaw)) * (1 - math.exp(-dt * 9))
+	end
+end
 local held: { hum: Humanoid, jump: number, high: number }? = nil
 -- Взгляд игрока: выше и дальше, пока он верхом. Разгоняется и встаёт плавно, за всю посадку; на сходе спускается к игроку, а отъезд держит, пока зверь не уйдёт.
 type Lens = { hum: Humanoid, root: BasePart, look: any, s: number, min: number, max: number, from: number, high: number, hv: number, far: number, fv: number, dist: number, soar: number, slip: Vector3, sv: Vector3 }
@@ -728,6 +739,9 @@ local function rider(one: One, dt: number)
 		one.at = one.goal
 		local leave = one.look.leave
 		local want, long = leave.pose(one, t)
+		if not one.look.depart or one.look.watch then
+			watch(b, one.goal, one.root.Position, t > leave.off, dt)
+		end
 		Kit.move(b, dt, one.goal, want, long, 0, 0)
 		Saddle.feel(one, dt)
 		spec, o = one.look.slide(one, t)
@@ -836,6 +850,12 @@ local function way(one: One): number
 		end
 	end
 	return turn
+end
+local STAY = 0.5 -- столько прощается на месте
+local function toward(s: Stray): Vector3 -- где сейчас сошедший
+	local char = s.player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	return if root then (root :: BasePart).Position else s.at * V3(0, 0, -9)
 end
 local function finish(one: One) -- игрок на земле: дальше зверь сам
 	local s: Stray = { player = one.player, text = one.text or "", body = one.body, at = one.goal, t = 0, v = 0, turn = way(one), side = one.side, fresh = true }
@@ -977,6 +997,9 @@ function Mount.pose(dt: number)
 		s.t += dt
 		if look.depart then -- уходит по-своему
 			local own: any = s
+			if look.watch then -- до скольких секунд прощания смотрит на игрока
+				watch(b, s.at, toward(s), s.t < look.watch, dt)
+			end
 			local base, want, swift, gone = (look.depart :: any)(own, dt, TOOLS)
 			b.ground = nil
 			Kit.move(b, dt, base, want, swift)
@@ -987,7 +1010,8 @@ function Mount.pose(dt: number)
 			end
 			continue
 		end
-		local go = s.t - 0.35
+		local go = s.t - STAY
+		watch(b, s.at, toward(s), go < 0.2, dt)
 		if go > 0 then
 			s.v = min(look.run * (if abs(s.turn) > 0.8 then 0.2 else 0.72), s.v + 30 * dt)
 			local curve = clamp(s.turn * 6, -4.5, 4.5) * min(1, go / 0.2) * dt

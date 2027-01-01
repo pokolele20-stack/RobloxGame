@@ -241,6 +241,7 @@ end
 local function step(l: Leg, to: Vector3, yaw: number, dur: number, lift: number)
 	l.from, l.fromYaw, l.to, l.toYaw, l.u, l.dur, l.lift, l.roll0 = l.p, l.yaw, to, yaw, 0, dur, lift, l.roll
 	l.clear = 0
+	l.rise = nil -- вынос начинается оттуда, где лапа сейчас, а не с прошлого раза
 	if l.mode == "free" then -- из воздуха: лапа идёт к земле оттуда, где была
 		l.high0 = max(0, l.ankle.Y - to.Y - l.a.Y)
 	else
@@ -339,6 +340,9 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 		for key, v in part do
 			o[key] = (o[key] or v * 0) + v * w
 		end
+	end
+	if (b.own.watched or 0) > 0.01 then -- провожает взглядом того, кто слез (Mount.watch)
+		o.look = (o.look or 0) + (b.own.watch - (o.look or 0)) * b.own.watched
 	end
 	if look.finish then -- поза сложена: файл вида дописывает кости, которые считаются из общих чисел (воротник, крылья)
 		(look.finish :: any)(o, b, dt)
@@ -475,6 +479,9 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			l.p = V3(at.X, l.to.Y, at.Z)
 			step(l, l.to, l.toYaw, 0.2, 0)
 			l.high0 = max(0, at.Y - l.to.Y)
+		end
+		if w and l.way and l.way ~= w and l.mode == "step" then -- походка сменилась, пока лапа в воздухе: доносит по той дуге, с которой оторвалась
+			w = l.way
 		end
 		if l.way ~= w and w and l.mode ~= "on" then
 			l.rise = nil
