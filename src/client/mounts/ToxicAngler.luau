@@ -556,7 +556,7 @@ function P.trick(o: any, _: number, i: Kit.Info)
 	o.r1 = 0.34 + 0.81 * take - 0.42 * out + 0.64 * whip + 0.07 * out * sin((t - UP) * 5) - 0.35 * open * out
 	o.r2 = -0.85 * take + 0.5 * out + 0.06 * out * sin((t - UP) * 5 - 0.8) + 0.1 * whip
 	o.ry = 0.12 * out * sin((t - UP) * 3.2) - 1.1 * hill(t, FREE - 0.06, FREE + 0.16, BACK - 0.14, BACK + 0.4) -- отпустил, фонарь отскочил вбок
-	o.ry += 0.3 * hill(t, 0.1, 0.36, 0.82, 1.3) -- берётся сбоку: лицо не за фонарём
+	o.ry += 0.6 * hill(t, 0.1, 0.36, 0.82, 1.3) -- берётся сбоку: лицо не за фонарём
 	o.gape = 0.02 + 0.48 * open - 0.12 * lunge + 0.12 * give + 0.1 * munch * sin(t * 15)
 	o.nose = 0.04 + 0.1 * out + 0.3 * open - 0.12 * lunge + 0.1 * hill(t, FREE, FREE + 0.15, BACK - 0.1, BACK)
 	o.pitch = 0.02 - 0.05 * open + 0.16 * lunge + 0.12 * whip - 0.03 * give
