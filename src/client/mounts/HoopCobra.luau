@@ -299,9 +299,9 @@ function Hoop.finish(o: any, b: any, dt: number)
 	end
 	o.Dawn = V3(rad(75) * W + 0.5 * o.sun * calm, 0, 0)
 	o.Halo = V3(0, pi / 2 * W, o.spin * calm)
-	o.jaw = o.jaw * calm + 0.5 * W
+	o.jaw = o.jaw * calm + 0.16 * W
 	e.flick = if e.flick <= 0 then 1.6 + 2.2 * math.random() else e.flick - dt
-	o.Tongue = V3(0.35 * sin(b.t * 34) * hill(e.flick, 0, 0.08, 0.35, 0.45) * calm + 0.9 * W, 0, 0) -- в колесе поджат: на каждом обороте он уходил под снег
+	o.Tongue = V3(0.35 * sin(b.t * 34) * hill(e.flick, 0, 0.08, 0.35, 0.45) * calm + 1.2 * W, 0, 0) -- в колесе поджат: на каждом обороте он уходил под снег
 
 	-- Наклон в поворот вокруг места, где стоит. Своё покачивание Kit здесь лишнее.
 	local info = b.info

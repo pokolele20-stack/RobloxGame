@@ -38,7 +38,7 @@ local P = Thera.poses
 type Arm = { Vector3 } -- запястье, ладонь, когти, локоть
 local S, E, W = V3(-0.885, 4.72, -0.5605), V3(-1.77, 4.071, 0.177), V3(-2.5665, 4.838, -0.649)
 local KEY = { { "handL", "palmL", "clawL", "bowL" }, { "handR", "palmR", "clawR", "bowR" } }
-local LAG = { 0.03, 0.03, 0.05, 0.05 }
+local LAG = { 0.042, 0.035, 0.05, 0.05 }
 local function basis(a: Vector3, b: Vector3): CFrame
 	a = a.Unit
 	local n = a:Cross(b).Unit
@@ -501,7 +501,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local show = hill(t, LAND - 0.04, LAND + 0.2, 2.62, 2.84)
 	local judge = hill(t, 2.56, 2.8, TAP - 0.2, TAP - 0.04) -- прищурился: чего-то не хватает
 	local poke = hill(t, TAP - 0.34, TAP - 0.02, CRACK - 0.04, CRACK + 0.14)
-	local start = hill(t, CRACK + 0.02, CRACK + 0.1, CRACK + 0.18, OOPS + 0.1)
+	local start = hill(t, CRACK + 0.02, CRACK + 0.16, CRACK + 0.2, OOPS + 0.12)
 	local shy = hill(t, OOPS - 0.06, OOPS + 0.24, LONG - 0.66, LONG - 0.12)
 	o.x, o.look, o.roll = o.x * calm + 0.16 * turn, o.look * calm, o.roll * calm + 0.05 * turn
 	o.look += 0.28 * fight * turn - 0.2 * judge * sin((t - 2.56) * 9) + shy * (0.9 * sin((t - OOPS) * 3.4))
