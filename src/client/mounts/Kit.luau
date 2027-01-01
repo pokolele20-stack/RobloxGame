@@ -1029,6 +1029,19 @@ function Kit.place(b: Body, base: CFrame)
 		if held and l.b[3] then
 			r3 = calm(nodes[l.b[3]].rot :: CFrame, r3)
 		end
+		if look.pin and held and l.b[3] and l.mode == "on" and l.lie > -0.01 then -- плюсна длинная, как у копытных: она не успела довернуться, и носок уехал бы. Носок стоит, за ней идёт щиколотка
+			local root = hip0 + V3(0, 0, glide)
+			local toe = l.p + A(0, l.yaw, 0) * V3(0, 0, -l.tip)
+			local face: CFrame = (up.Rotation * (r1 :: any) * (r2 :: any) * (r3 :: any)).Rotation
+			for n = 1, 8 do
+				ankle = toe + face * V3(0, l.a.Y, l.tip)
+				r1, r2 = limb(up:PointToObjectSpace(ankle) - root)
+				r3 = calm(nodes[l.b[3]].rot :: CFrame, (up.Rotation * r1 * r2):Inverse() * (if n < 8 then rot else face))
+				if n < 8 then
+					face = face:Lerp((up.Rotation * (r1 :: any) * (r2 :: any) * (r3 :: any)).Rotation, 0.5):Orthonormalize()
+				end
+			end
+		end
 		if (look.strut or look.stride) and b.near and not o.dug and l.lie > -0.01 then -- стопа не успела довернуться, и пальцы ушли под снег: нога поджимается ровно на столько
 			local root = hip0 + V3(0, 0, glide)
 			local foot: Vector3 = up * (root + (r1 :: any) * (l.v1 + (r2 :: any) * l.v2))
@@ -1054,10 +1067,16 @@ function Kit.place(b: Body, base: CFrame)
 		end
 		if l.mode == "on" and (l.q == 0 or not (look.strut and look.upright)) and l.was and b.state ~= "air" then
 			local foot: Vector3 = up * (hip0 + V3(0, 0, glide) + (r1 :: any) * (l.v1 + (r2 :: any) * l.v2))
-			if (foot - ankle).Magnitude > 0.1 * s then -- суставы не довели до следа
-				l.p += V3(foot.X - ankle.X, 0, foot.Z - ankle.Z)
+			local to = foot - ankle
+			if look.pin and l.b[3] and l.lie > -0.01 then -- след там, где встал носок
+				to = foot + (up.Rotation * (r1 :: any) * (r2 :: any) * (r3 :: any)).Rotation * V3(0, -l.a.Y, -l.tip) - l.p - A(0, l.yaw, 0) * V3(0, 0, -l.tip)
+			end
+			local off = to.Magnitude
+			l.fell = l.fell and not look.pin -- уже стоит: следующий кадр её не подтягивает
+			if off > 0.1 * s then -- суставы не довели до следа
+				l.p += V3(to.X, 0, to.Z)
 				ankle = foot
-				if l.q > 0.5 or l.lost then -- конец опоры: нога кончилась, носок отрывается сейчас, а не тянется к следу; следующий кадр уже шаг
+				if l.q > (if look.pin and off < 0.12 * b.s then 0.9 else 0.5) or l.lost then -- конец опоры: нога кончилась, носок отрывается сейчас, а не тянется к следу; следующий кадр уже шаг
 					l.tear = true
 				end
 			end

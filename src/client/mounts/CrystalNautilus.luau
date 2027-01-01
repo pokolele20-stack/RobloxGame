@@ -495,7 +495,7 @@ function Nautilus.arrive(one: any, base: CFrame, dt: number, tools: any): (CFram
 		turn = -2.4 * side * (1 - ease(u / 0.75))
 	end
 	local _ = dt
-	return base * CF(0, y, 0) * A(0, turn, 0), if left < 0.5 then "offer" else "pop", if left < 0.5 then 0.35 else 0.05
+	return base * CF(0, y * Sea.small(one), 0) * A(0, turn, 0), if left < 0.5 then "offer" else "pop", if left < 0.5 then 0.35 else 0.05
 end
 function P.pop(o: any, _: number, i: Kit.Info)
 	rest(o, i)
