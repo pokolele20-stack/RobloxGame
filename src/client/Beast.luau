@@ -1364,18 +1364,34 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	end
 	-- Змеиное тело: ползущий виляет вбок, летящий идёт волной; к хвосту размах растёт.
 	local flow, swing = if fast then run * TAU else t * 1.7, if fast then 0.2 else 0.09
-	if gaitName == "slither" and act and act.soft and #kind.Spine > 2 then
-		-- Двор: волна идёт назад ровно с той скоростью, с какой змея едет вперёд, поэтому тело не скользит боком по снегу.
-		local first, last = rig.nodes[kind.Spine[1].i] :: any, rig.nodes[kind.Spine[#kind.Spine].i] :: any
-		local link = max(0.05 * h, (first.home - last.home).Magnitude / (#kind.Spine - 1))
-		local pace = min(speed, 1.6 * h)
-		a.glide = (a.glide or 0) + (min(1, pace / (0.6 * h)) - (a.glide or 0)) * (1 - exp(-dt * 6))
-		a.flow = ((a.flow or t * 1.7) + dt * max(1.7 * (1 - a.glide), 0.85 * pace / link)) % (200 * pi)
-		flow, swing = a.flow, 0.09 + 0.13 * a.glide
+	local crawls = gaitName == "slither" and act ~= nil and act.soft == true and #kind.Spine > 2
+	local heads: { number } = a.heads or {}
+	if crawls then
+		-- Двор: волна идёт назад ровно с той скоростью, с какой змея едет вперёд, поэтому тело не скользит боком по снегу. Стоит: лежит змейкой, чуть дышит.
+		local list = kind.Spine
+		if not a.heads then -- куда каждое звено смотрит в покое: тело вылеплено уже изогнутым
+			local long = 0
+			for i = 1, #list - 1 do
+				local way = (rig.nodes[list[i + 1].i] :: any).home - (rig.nodes[list[i].i] :: any).home
+				heads[i] = math.atan2(way.X, way.Z)
+				long += way.Magnitude
+			end
+			heads[#list] = heads[#list - 1]
+			a.heads, a.link = heads, max(0.05 * h, long / (#list - 1))
+		end
+		a.flow = ((a.flow or seed) + dt * 0.7 * min(speed, 1.6 * h) / (0.57 * a.link)) % (200 * pi)
+		flow = a.flow
 	end
-	for _, x in kind.Spine do
+	-- Насколько звено довернуть от покоя, чтобы волна шла вокруг прямой: хвост держится за головой и в забор не уходит.
+	local function heading(i: number): number
+		local d = i - 1
+		return if d < 0 then 0 else 1.4 * min(1, (d + 2) / 3) * sin(flow - d * 0.7) + 0.05 * sin(t * 1.3 - d * 0.6) - heads[i]
+	end
+	for i, x in kind.Spine do
 		local size = swing * (0.65 + 0.12 * x.depth)
-		if gaitName == "slither" then
+		if crawls then
+			pose[x.name] = V3(0, heading(i) - heading(i - 1), 0)
+		elseif gaitName == "slither" then
 			pose[x.name] = V3(0, 1.5 * size * sin(flow - x.depth * 0.85), 0)
 		else
 			pose[x.name] = V3(size * sin(flow - x.depth * 0.75), 0.6 * size * sin(flow * 0.5 - x.depth * 0.6 + seed), 0)
