@@ -1242,12 +1242,14 @@ local function offerToy(y: Item, toy: Toy, pet: Life.Pet)
 	end
 	toy.busy = true
 	Sound.play("near", 1.5, 0.3)
+	local role = pet.role
 	task.spawn(function()
 		if waits(pet) or Yard.beckon(uid) then
 			local till = os.clock() + 14
-			while y.by[pet.role] == pet and os.clock() < till and not waits(pet) do
+			while y.by[role] and os.clock() < till and not waits(y.by[role]) do
 				task.wait()
 			end
+			pet = y.by[role] or pet -- вырос на бегу: это уже новое тело
 			local root = Env.player.Character and Env.player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root and y.by[pet.role] == pet and waits(pet) and Hud.free() and ((root.Position - pet.at.Position) * V3(1, 0, 1)).Magnitude < Rules.REACH + 10 then
 				Yard.pet(y.player, pet.role, toy.n)
