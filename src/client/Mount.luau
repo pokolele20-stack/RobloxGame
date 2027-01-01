@@ -292,15 +292,29 @@ local function prop(one: One, key: string, size: Vector3, at: CFrame, color: Col
 	p.Size, p.CFrame = size, at
 	return p
 end
+-- Гранёный ком, как снежок двора. color: другой цвет вместо снега.
+local function lump(one: One, key: string, size: Vector3, at: CFrame, color: Color3?): BasePart
+	local p = one.props[key]
+	if not p then
+		p = Rig.static("snowball", 1, at, nil, Rig.root):FindFirstChildWhichIsA("BasePart", true) :: BasePart
+		if color then
+			(p :: any).TextureID = ""
+			p.Color = color
+		end
+		one.props[key] = p
+	end
+	p.Size, p.CFrame = size, at
+	return p
+end
 local function strip(one: One, key: string?)
 	for k, p in one.props do
 		if not key or k == key then
-			p:Destroy()
+			(if p.Parent and p.Parent.Name == "snowball" then p.Parent else p):Destroy()
 			one.props[k] = nil
 		end
 	end
 end
-TOOLS.prop, TOOLS.bare = prop, strip
+TOOLS.prop, TOOLS.lump, TOOLS.bare = prop, lump, strip
 
 -- Всё сразу: заезд уже начинается, персонаж погиб или ушёл далеко.
 local function part(one: One, keep: boolean?)
