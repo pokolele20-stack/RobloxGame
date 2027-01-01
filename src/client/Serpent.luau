@@ -14,11 +14,11 @@ local WAVE = { 0.15, 0.5, 0.95, 1.05, 0.85, 0.4, 0.2, 0.6, 1 }
 local LOW = 0.135 -- насколько грудь опускается к снегу, доля роста
 local PAIR: { [string]: number } = { LegFL = 0, LegFR = 0.07, LegBL = 0.5, LegBR = 0.57 }
 
-type Foot = { toe: Vector3?, from: Vector3?, on: boolean }
-export type State = { k: number, p: number, way: number, past: { { number } }, pos: Vector3?, feet: { [string]: Foot }, free: { [string]: Vector3 }, rate: number, duty: number, S: number, speed: number, neck: number, air: boolean }
+type Foot = { toe: Vector3?, from: Vector3?, on: boolean, cut: number?, was: number?, tilt: number?, now: number?, last: number?, rest: number?, goal: Vector3? } -- cut: доля круга, на которой лапа ушла раньше срока, потому что дальше не достаёт
+export type State = { k: number, p: number, way: number, past: { { number } }, pos: Vector3?, feet: { [string]: Foot }, free: { [string]: Vector3 }, rate: number, duty: number, S: number, speed: number, neck: number, air: boolean, dt: number }
 
 function Serpent.new(): State
-	return { k = 0, p = 0, way = 0, past = {}, pos = nil, feet = {}, free = {}, rate = 1, duty = 0.4, S = 4, speed = 0, neck = 0, air = false }
+	return { k = 0, p = 0, way = 0, past = {}, pos = nil, feet = {}, free = {}, rate = 1, duty = 0.4, S = 4, speed = 0, neck = 0, air = false, dt = 0 }
 end
 
 local function ease(x: number): number
@@ -76,6 +76,10 @@ function Serpent.step(s: State, legs: { any }, pose: { [string]: Vector3 }, at: 
 		for _, name in l.bones do
 			s.free[name] = pose[name] or ZERO
 		end
+	end
+	s.dt = dt
+	for _, f in s.feet do
+		f.last = f.now
 	end
 	s.neck += (fast - s.neck) * (1 - math.exp(-dt * 4))
 	local stretch = 0.8 * ease(s.k) * s.neck -- на бегу шея вытянута вперёд, голова смотрит на дорогу, а не в небо
@@ -178,13 +182,19 @@ function Serpent.lay(s: State, rig: any, legs: { any }, pose: { [string]: Vector
 		local f: Foot = s.feet[l.name] or { on = false } :: Foot
 		s.feet[l.name] = f
 		local q = (s.p - PAIR[l.name]) % 1
-		local held = q < s.duty and not s.air
-		local under = V3(hip.X, high, hip.Z) + out * 0.35
-		local reach = s.S * 0.8
+		if q < (f.was or 0) then
+			f.cut = nil -- новый круг
+		end
+		f.was = q
+		local cut = min(f.cut or s.duty, s.duty)
+		local held = q < cut and not s.air
+		local under = V3(hip.X, high, hip.Z) + out * (if hind then 1 else 0.35)
+		local reach = s.S * (if hind then 0.75 else 0.8)
 		local tilt, spot
 		if held then
 			if not f.on then
-				f.on = true
+				f.on, f.goal = true, nil
+				f.rest = if k > 0.95 then (under - body.Position):Dot(ahead) else nil -- разгон не в счёт: волна ещё не набрала размах
 				f.toe = f.toe or under + ahead * reach
 				f.toe = V3((f.toe :: Vector3).X, high, (f.toe :: Vector3).Z)
 			end
@@ -192,17 +202,31 @@ function Serpent.lay(s: State, rig: any, legs: { any }, pose: { [string]: Vector
 			tilt = -0.75 * ease((q / s.duty - 0.45) / 0.55)
 			f.from = spot
 		else
-			local u = if s.air then 0.45 else (q - s.duty) / (1 - s.duty)
+			local u = if s.air then 0.45 else (q - cut) / (1 - cut)
 			local left = if s.air then 0 else (1 - q) / s.rate
-			local goal = under + ahead * (s.speed * left + reach)
+			-- Ставит туда, куда нога достаёт: дальше лапа после касания поехала бы за телом.
+			local l = (two.home - one.home).Magnitude + (three.home - two.home).Magnitude
+			local sole = stand * toe
+			local most = max(0.2, (0.95 * l) ^ 2 - (hip.Y - high + sole.Y) ^ 2) ^ 0.5
+			local far = most + sole:Dot(ahead)
+			-- Спина складывается и тянется, таз то догоняет грудь, то стоит: место касания считается от всего тела,
+			-- с тем отставанием таза, какое было при прошлом касании. Иначе лапа у самой земли едет вместе с тазом.
+			local now = (under - body.Position):Dot(ahead)
+			local goal = under + ahead * (s.speed * left + min(reach, far) + clamp((f.rest or now) - now, -2, 2))
 			local from = f.from or under - ahead * reach
-			local glide = 0.35 * u + 0.65 * ease(u)
+			local slow = clamp((u - 0.08) / (if hind then 0.7 else 0.8), 0, 1) -- сперва отрывается, потом несётся; доносится и только тогда опускается
+			if slow >= 1 and not s.air then -- над самой землёй место уже выбрано и больше не сдвигается
+				goal = f.goal or goal
+				f.goal = goal
+			end
+			local glide = 0.3 * slow + 0.7 * ease(slow)
 			spot = from:Lerp(goal, glide)
 			if s.air then
 				spot = under + ahead * (if hind then -2.6 else 2.4)
 			end
-			spot += V3(0, (if hind then 1.5 else 1.3) * sin(pi * min(1, u * 1.05)) * (if s.air then 1.6 else 1), 0)
-			tilt = -0.75 * (1 - ease(u / 0.3)) - (if hind then 0.35 else 0.9) * sin(pi * clamp(u / 0.75, 0, 1)) + 0.15 * sin(pi * clamp((u - 0.6) / 0.4, 0, 1))
+			spot += V3(0, (if hind then 1.1 else 1.3) * sin(pi * u ^ 0.52) * (if s.air then 1.6 else 1), 0)
+			tilt = if hind then (f.tilt or -0.75) * (1 - ease((u - 0.25) / 0.6)) -- после толчка носок ещё висит, стопа раскрывается только к касанию
+				else (f.tilt or -0.75) * (1 - ease(u / 0.3)) - 0.9 * sin(pi * clamp(u / 0.75, 0, 1)) + 0.15 * sin(pi * clamp((u - 0.6) / 0.4, 0, 1))
 			f.toe, f.on = spot, false
 		end
 		-- Два звена до щиколотки.
@@ -210,10 +234,32 @@ function Serpent.lay(s: State, rig: any, legs: { any }, pose: { [string]: Vector
 		local l1, l2 = a.Magnitude, b.Magnitude
 		local foot = stand * own * CFrame.Angles(tilt, 0, 0) * own:Inverse()
 		local ankle = spot - foot * toe
-		if hind then -- щиколотка держится ниже таза: дошла до него, и колено вывернется, а лапа ляжет на спину
-			local top = hip.Y - 0.5 * (l1 + l2)
+		local full = (l1 + l2) * 0.985
+		if held and q > 0.3 * s.duty then -- отстала: пятка поднимается, пока нога достаёт, а дальше лапа отрывается, не волочится
+			if (ankle - hip).Magnitude > full then
+				local low, high = min(tilt, -1.2), tilt
+				for _ = 1, 7 do
+					tilt = (low + high) / 2
+					foot = stand * own * CFrame.Angles(tilt, 0, 0) * own:Inverse()
+					ankle = spot - foot * toe
+					if (ankle - hip).Magnitude > full then
+						high = tilt
+					else
+						low = tilt
+					end
+				end
+			end
+			if (ankle - hip).Magnitude > full * (if hind then 0.93 else 1.03) then
+				f.cut = q
+			end
+		end
+		if held then
+			f.tilt = tilt
+		end
+		if hind and not held then -- щиколотка держится ниже таза: дошла до него, и колено вывернется, а лапа ляжет на спину
+			local top = hip.Y - 0.15 * (l1 + l2)
 			if ankle.Y > top then -- сначала ниже выносит лапу, потом подбирает пальцы
-				spot -= V3(0, clamp(ankle.Y - top, 0, max(0, spot.Y - high - 0.7 * sin(pi * clamp((q - s.duty) / (1 - s.duty), 0, 1)))), 0)
+				spot -= V3(0, clamp(ankle.Y - top, 0, max(0, spot.Y - high - 0.7 * sin(pi * clamp((q - cut) / (1 - cut), 0, 1) ^ 0.52))), 0)
 				ankle = spot - foot * toe
 				for _ = 1, 8 do
 					if ankle.Y <= top or tilt > 0.9 then
@@ -225,6 +271,12 @@ function Serpent.lay(s: State, rig: any, legs: { any }, pose: { [string]: Vector
 				end
 			end
 		end
+		if f.last and math.abs(tilt - f.last) > 9 * s.dt then -- стопа доворачивается, а не щёлкает
+			tilt = clamp(tilt, f.last - 9 * s.dt, f.last + 9 * s.dt)
+			foot = stand * own * CFrame.Angles(tilt, 0, 0) * own:Inverse()
+			ankle = spot - foot * toe
+		end
+		f.now = tilt
 		local line = a + b
 		local span = ankle - hip
 		local d = clamp(span.Magnitude, math.abs(l1 - l2) + 0.1, (l1 + l2) * 0.985)

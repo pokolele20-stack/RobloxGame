@@ -1764,7 +1764,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			end
 			local walks = if act and act.cycle and l.down and l.bones[3] ~= "" then act.legs[l.name] else nil
 			if walks and (walks.on or walks.u) then -- двор, ровный ход: наклон стопы задан кругом шага, а пятка поднимается ещё, пока ноге не хватает длины
-				lean = max(f.Z, -l.steep)
+				lean = max(f.Z, if (act :: any).cycle.body == "bird" and not walks.on then -1.4 else -l.steep)
 				if walks.on then
 					local hip = shift * (world(l.parent) * (l.h - (if l.parent then nodes[l.parent].home else Vector3.zero)))
 					local x = l.a.X + ((act :: any).aside[l.name] or 0) - hip.X
@@ -1776,7 +1776,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 						return up * up + back * back > full
 					end
 					local low, high = -lean, max(-lean, min(1.05, l.steep))
-					if far(low) then
+					if far(low) and ((act :: any).cycle.body ~= "bird" or lean < 0) then -- птица только что встала: нога дотянется, пока тело садится, на носок рано
 						for _ = 1, 6 do
 							local r = (low + high) / 2
 							if far(r) then
@@ -1824,7 +1824,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			local reach = l.a.Z + f.Y * l.len
 			local x = (if hunt and not act then side else l.a.X) * across + reach * along
 			local sole = l.up + (if act then act.under[l.name] or 0 else 0) -- опора под этой лапой выше или ниже тела
-			local spot = Vector3.new(side, max(min(f.X * l.len, l.room + 2 * lax * l.len + (if walks and (act :: any).cycle.body == "hop" then max(0, o.lift * h) else 0)) + (if hunt then rise else knuckle) + earth(x, x), rise + earth(x - l.half, x + l.half)) + sole, reach + l.a.Y * sin(lean) + roll)
+			local spot = Vector3.new(side, max(min(f.X * l.len, l.room + 2 * lax * l.len + (if not walks then 0 elseif (act :: any).cycle.body == "hop" then max(0, o.lift * h) elseif (act :: any).cycle.body == "bird" then l.a.Y * (1 - cos(lean)) else 0)) + (if hunt then rise else knuckle) + earth(x, x), rise + earth(x - l.half, x + l.half)) + sole, reach + l.a.Y * sin(lean) + roll)
 			local toward = if act and act.soft and l.down and not hunt then act.twist[l.name] or 0 else 0
 			if toward ~= 0 then -- ступня катится туда, куда смотрит сама, а не куда успело повернуться тело
 				local far = spot.Z - reach

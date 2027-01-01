@@ -2519,7 +2519,7 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 	end
 	-- Сустав лапы и крыла не проворачивается быстрее тридцати радиан в секунду: отпущенная лапа доходит за два-три кадра.
 	-- Двуногий в ровном ходу машет короткими костями быстро: отставшее бедро закидывало бы голень назад. Остальным хватает общего предела.
-	local cap = (if act.cycle and act.cycle.body == "biped" and not pet.from then 60 else 30) * dt
+	local cap = 30 * dt
 	if pet.lite then
 		table.clear(pet.bent)
 	end

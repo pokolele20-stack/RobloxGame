@@ -166,7 +166,7 @@ function Walk.body(s: string, k: number?): Body
 	local limb = if LIMB[s] then LIMB[s] * u else 1e9
 	return {
 		front = front, nose = nose, cheek = (CHEEK[s] or 0) * u, back = back, tail = tail, w = wide, tall = tall, leg = leg, R = R, mass = mass, discs = discs,
-		speed = min(if leg > 0 then clamp(leg * 1.9, 5, 9) else clamp(tall, 6, 9), max(4.6, limb * 2.6)), run = min(max(8.5, limb * 4.8),  if SLOW[s] then clamp(leg * 2.9, 8, 13) elseif leg > 0 then clamp(min(tall * 2.2, leg * 4.4), 10, 17) else clamp(tall * 2.2, 13, 17)),
+		speed = min(if leg > 0 then clamp(leg * 1.9, 5, 9) else clamp(tall, 6, 9), max(4.6, limb * 2.6)), run = min(max(8.5, limb * (if s == "dune_secretary" then 6 else 4.8)),  if SLOW[s] then clamp(leg * 2.9, 8, 13) elseif leg > 0 then clamp(min(tall * 2.2, leg * 4.4), 10, 17) else clamp(tall * 2.2, 13, 17)),
 		spin = clamp(16 / mass, 1.6, 3.4), whirl = clamp((if leg > 0 then 11 else 16) / mass, 1.1, 2.6), acc = clamp(46 / mass, 5, 13),
 		sink = 0.2 + 0.02 * tall, set = 0.25 + 0.02 * tall,
 	}

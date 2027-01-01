@@ -80,7 +80,8 @@ for f = 1, math.ceil(till * HZ) do
 			if on and not o.was and o.z then table.insert(o.touch, z) end
 			if not on and o.was then table.insert(o.off, o.z) table.insert(o.straight, o.reach) end
 			if string.find(arg, "_slip") and firm and on and o.was and math.min(tip or 1e9, math.abs(joint.Z - o.jz)) > 0.15 then print(string.format("  едет %.3f %s %s %.2f | бедро-стопа %.2f цель %.2f комната %.2f наклон %.2f высота %.2f дип %.2f поднят %.2f прямизна %.2f", t + k / 60, part, l.name, math.min(tip or 1e9, math.abs(joint.Z - o.jz)), z, (hip.world.Position.Z - g.p.Z) / l.len, l.room / l.len, l.lean or 0, h, pet.rig.anim.dip or 0, pet.rig.anim.raise or 0, (joint - hip.world.Position).Magnitude / (l.l1 + l.l2))) end
-			if firm and on and o.was then o.slip = math.max(o.slip, math.min(tip or 1e9, math.abs(joint.Z - o.jz))) o.slips = (o.slips or 0) + (if math.min(tip or 1e9, math.abs(joint.Z - o.jz)) > 0.08 then 1 else 0) end
+			-- Ни одна точка стопы не у снега: это зазор, а не скольжение. Считается отдельно, чтобы одно не пряталось за другим.
+			if firm and on and o.was and not tip and h > 0.06 then o.gap = math.max(o.gap or 0, h) o.gaps = (o.gaps or 0) + 1 elseif firm and on and o.was then o.slip = math.max(o.slip, math.min(tip or 1e9, math.abs(joint.Z - o.jz))) o.slips = (o.slips or 0) + (if math.min(tip or 1e9, math.abs(joint.Z - o.jz)) > 0.08 then 1 else 0) end
 			o.was, o.z, o.jz, o.reach = on, z, joint.Z, (joint - hip.world.Position).Magnitude / math.max(0.01, l.l1 and l.l1 + l.l2 or l.len)
 		end
 	end
@@ -115,7 +116,7 @@ print(string.format("  рывков больше 50°: %.1f на тысячу", 
 local keys = {} for k in stat do table.insert(keys, k) end table.sort(keys)
 for _, k in keys do
 	local o = stat[k]
-	print(string.format("  %s %-5s касание %5.2f отрыв %5.2f опора %3.0f%% прямизна %.2f юз %.2f (%d) пятка/бедро %5.2f подъём %.2f кругов %d | стойка %.2f", o.part, o.l.name, mid(o.touch), mid(o.off), o.on / o.n * 100, mid(o.straight), o.slip, o.slips or 0, o.over, o.high, #o.off, (o.l.h.Z - o.l.a.Z) / o.l.len))
+	print(string.format("  %s %-5s касание %5.2f отрыв %5.2f опора %3.0f%% прямизна %.2f юз %.2f (%d) пятка/бедро %5.2f подъём %.2f кругов %d | стойка %.2f | зазор %.2f (%d)", o.part, o.l.name, mid(o.touch), mid(o.off), o.on / o.n * 100, mid(o.straight), o.slip, o.slips or 0, o.over, o.high, #o.off, (o.l.h.Z - o.l.a.Z) / o.l.len, o.gap or 0, o.gaps or 0))
 end
 if REC then return tapeOut() end
 return "[]"
