@@ -1,6 +1,6 @@
 --!strict
--- Бык-осколок. Характер: родео. Одной рукой держится за гриву, вторая над головой ловит равновесие. Главный миг: третий взбрык, фарфор на быке лопается, черепки висят вокруг обоих и по одному щёлкают обратно.
--- Садятся по его же черепкам: два висячих осколка ложатся ступенями, игрок взбегает по ним. Слезают с его помощью: бык поддаёт крупом, и седок слетает на ноги.
+-- Бык-осколок. Характер: таран. Одной рукой держится за гриву, вторая над головой ловит равновесие. Главный миг: бык пятится, из снега встаёт глыба, он разгоняется и разбивает её лбом. Сам зверь всегда целый, пластины панциря только щёлкают.
+-- Садятся по снегу: из сугроба встают две ступени, игрок взбегает по ним. Слезают с его помощью: бык поддаёт крупом, и седок слетает на ноги.
 -- Тяжёлый галоп настоящего быка (доли круга): задняя 0, вторая задняя 0,12, передняя 0,42, ведущая передняя 0,54; нога на земле около трети круга, в воздухе один раз, собравшись, 0,86..1. Спина почти не гнётся: качается весь,
 --   плечи выше всего на толчке задних (0,3), ниже всего на передних (0,75). Голова не держит горизонт, а тяжело кивает: вниз, когда грудь падает на передние. Шаг и рысь коровьи: задняя ступает почти в след передней, на рыси диагональ.
 -- Числа в мерках модели (assets/models/shatter_bull.json), что значит каждое, сказано в Kit.
@@ -16,7 +16,7 @@ local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
 local Bull: any = {
-	height = 13, run = 36, nose = 13.3, zoom = 23.5, close = 0.8, bounce = 13, start = 0.72, turn = 0.64, spring = 0.9, room = 20, bye = true, fidget = true, print = 1.15, track = "hoof",
+	height = 13, run = 36, nose = 13.3, zoom = 23.5, close = 0.8, swing = 1.1, bounce = 13, start = 0.72, turn = 0.64, spring = 0.9, room = 20, bye = true, fidget = true, print = 1.15, track = "hoof",
 	lay = { { "TailA", "TailA2", 0.3 }, { "TailA2" }, { "TailBL", "TailBL2", 0.3 }, { "TailBL2" }, { "TailBR", "TailBR2", 0.3 }, { "TailBR2" }, { "TailCL" }, { "TailCR" } }, -- кисть хвоста ложится на снег, а не уходит в него
 	tread = 0.27, early = 0.8, touch = 0.66,
 	seat = V3(0, 11.65, 3.9), grip = { V3(0.55, 14.7, 1.3), V3(0.5, 14, 1.7) }, wide = 3.3, hang = V3(2.5, -1.15, -0.35),
@@ -177,9 +177,6 @@ function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	o.cBL = keys({ { 0, 0.5 }, { 0.2, 0.9 }, { 0.34, 0.8 }, { 0.56, 1 + 0.7 * k }, { 0.68, 0.9 + 0.6 * k }, { 0.88, 0.4 }, { 1, 0 } }, u)
 	o.cBR = o.cBL
 	o.pitch = keys({ { 0, 0.11 - fast * 0.13 }, { 0.2, 0.17 - fast * 0.13 }, { 0.56, -0.34 * k }, { 0.72, -0.3 * k }, { 1, -0.05 } }, u)
-	if u >= 0.5 and not i.own.hop then -- уходит в снег с разбега: круп почти не вскидывает
-		o.pitch *= 0.5
-	end
 	o.y = keys({ { 0, -0.62 + fast * 0.5 }, { 0.2, -0.4 + fast * 0.2 }, { 0.6, 0 }, { 1, -0.2 } }, u)
 	o.neck, o.nose = keys({ { 0, -0.05 }, { 0.3, -0.25 }, { 0.6, -0.5 }, { 1, -0.35 } }, u), keys({ { 0, 0 }, { 0.3, -0.1 }, { 0.6, -0.35 }, { 1, -0.15 } }, u)
 	o.jaw = 0.2
@@ -213,51 +210,8 @@ function P.lie(o: Kit.Pose, p: number, i: Kit.Info)
 end
 
 ---------------------------------------------------------------------------
--- Осколки. Вся туша из отдельных кусков, между ними тянутся нити синего света: куски могут разойтись и сойтись, а спина с седоком (Body и Chest) всегда на месте.
+-- Осколки. Туша всегда целая: на ходу приоткрываются только пластины панциря, а четыре висячих черепка служат ступенями.
 ---------------------------------------------------------------------------
-type Piece = { name: string, dir: Vector3, spin: Vector3, back: number, snap: number, i: number }
-local HIT = 1.42 -- врезался
-local DOWN = 3.06 -- собранные ноги встали на снег
-local PIECES: { Piece } = {}
-local PIECE: { [string]: Piece } = {}
--- Куда кусок отходит от своего места в прыжке и как поворачивается; back: в какой доле прыжка уже на месте; snap: в какую секунду трюка щёлкает обратно.
-local function piece(name: string, dir: Vector3, spin: Vector3, back: number, snap: number)
-	local q = { name = name, dir = dir, spin = spin, back = back, snap = snap, i = #PIECES }
-	table.insert(PIECES, q)
-	PIECE[name] = q
-end
-local function pair(name: string, tail: string, dir: Vector3, spin: Vector3, back: number, left: number, right: number)
-	piece(name .. "L" .. tail, dir * V3(-1, 1, 1), spin * V3(1, -1, -1), back, left)
-	piece(name .. "R" .. tail, dir, spin, back + 0.02, right)
-end
-piece("Head", V3(0, 2.6, -4.2), V3(0.45, 0.2, 0.25), 0.84, 3.86)
-pair("LegF", "1", V3(1.7, -0.2, -1.5), V3(-0.3, 0.3, 0.5), 0.8, 2.74, 2.46)
-pair("ShHump", "", V3(3.6, 1.6, -1.2), V3(-0.5, 0.9, -1.1), 0.96, 3.36, 3.45)
-pair("LegB", "2", V3(2.3, -1.2, 2.3), V3(0.5, 0.5, 0.6), 0.9, 2.36, 2.64)
-piece("ShHump", V3(0, 4, -2.2), V3(-0.9, 0.35, 0.25), 0.98, 3.54)
-pair("FloatB", "", V3(1.8, 0.6, 1.6), V3(0, 1.4, 0), 1, 3.9, 3.94)
-pair("LegF", "3", V3(3, -2.8, -2.6), V3(0.8, -0.3, 0.7), 0.84, 2.84, 2.56)
-piece("Neck", V3(0, 1, -1.7), V3(0.15, 0.1, -0.1), 0.82, 3.22)
-pair("LegB", "1", V3(1.6, 0, 1.3), V3(0.3, -0.3, 0.4), 0.88, 2.31, 2.59)
-pair("ManeD", "", V3(3, 1.6, -2.2), V3(-0.6, 0.5, -0.9), 0.94, 3.62, 3.65)
-piece("Tail", V3(0, 1.2, 2.6), V3(-0.3, 0.3, 0.2), 0.95, 3.27)
-pair("LegF", "2", V3(2.5, -1.4, -2.1), V3(-0.6, 0.5, -0.6), 0.82, 2.79, 2.51)
-pair("ShRump", "", V3(3.1, 0.9, 2.2), V3(0.6, -0.9, -0.9), 0.97, 3.18, 3.27)
-piece("ManeA", V3(0, 4.4, -2.6), V3(-0.9, 0.3, 0.4), 0.97, 3.68)
-pair("LegB", "3", V3(2.8, -2.6, 2.9), V3(-0.8, 0.4, -0.5), 0.92, 2.41, 2.69)
-pair("FloatA", "", V3(1.6, 1.4, -1), V3(0, -1.4, 0), 1, 3.92, 3.96)
-piece("ManeB", V3(0, 4.2, -0.8), V3(-0.7, -0.4, -0.4), 0.98, 3.58)
-piece("Jaw", V3(0, 1, -5.2), V3(0.35, -0.2, 0.3), 0.85, 3.8)
--- Середина и размах куска от его кости, в мерках модели (правые зеркальны): по ним летящий кусок обходит седока.
-local BULK: { [string]: { any } } = {
-	Head = { V3(0, 1.5, -1.6), 7 }, Jaw = { V3(0, -0.2, -0.7), 2.6 }, Neck = { V3(0, 1.9, -2.2), 3.3 }, ManeA = { V3(0, 3.6, 1), 4.4 }, ManeB = { V3(0, 4.6, 2.1), 5.4 }, ManeDL = { V3(-1.7, -1.5, 1.1), 3.7 },
-	ShHump = { V3(0, 0.3, 0.5), 3.5 }, ShHumpL = { V3(-0.3, 0.9, 0.3), 3.8 }, ShRumpL = { V3(-0.1, -0.7, 1.3), 2.9 }, FloatAL = { V3(-1.4, 1.7, 0), 3.8 }, FloatBL = { V3(-0.9, 0.8, 2.1), 3.6 },
-	LegFL1 = { V3(-0.3, -0.6, 0.2), 2.6 }, LegFL2 = { V3(0.4, -1.1, 0.1), 1.9 }, LegFL3 = { V3(0, -0.8, -0.4), 1.7 }, LegBL1 = { V3(-0.2, -0.7, -0.3), 2.9 }, LegBL2 = { V3(0.7, -0.2, 0.8), 2.3 }, LegBL3 = { V3(0, -1.5, -0.5), 2.1 },
-}
-for name, q in table.clone(BULK) do
-	local twin = string.gsub(name, "L(%d?)$", "R%1")
-	BULK[twin] = if twin == name then q else { q[1] * V3(-1, 1, 1), q[2] }
-end
 -- Кого из кусков открывает волна на галопе: у холки первой, у крупа последней. Круп открывается назад: рядом колени седока.
 local PLATES: { { any } } = {
 	{ "ShHump", V3(0, 1.5, -1.1), V3(-0.45, 0, 0), 0.3 },
@@ -319,128 +273,13 @@ local function fade(b: any, dt: number)
 	end
 end
 
--- Насколько кусок сейчас не на своём месте.
-local function loose(q: Piece, b: any, trick: number): number
-	if trick > 0 then
-		if trick < HIT then
-			return 0
-		end
-		local back = clamp((trick - q.snap + 0.2) / 0.2, 0, 1)
-		return (1 - exp(-(trick - HIT) * 15)) * (1 - back * back)
-	end
-	local u = b.own.leap or 0
-	local open = ease((u - 0.24 - 0.0035 * q.i) / 0.17)
-	local back = clamp((u - q.back + 0.2) / 0.2, 0, 1)
-	return open * (1 - back * back)
-end
--- Трюк: сперва веер впереди, потом карусель вокруг седока. Место в осях земли под быком, studs.
-local function drift(q: Piece, t: number, seat: Vector3, home: Vector3): Vector3
-	if q.name == "Tail" then -- хвост пышный и закрыл бы седока: только отходит от крупа
-		return home + V3(0, 0.3, 1.5)
-	end
-	local u = (q.i / (#PIECES - 1)) * 2 - 1
-	local a, far = u * 1.62, 1 + 0.14 * ease((t - HIT) / 0.9)
-	local fan = seat + V3(sin(a) * 12 * far, (cos(a) * 9.4 + 0.8) * far - 1.2, -6.8 + 2.7 * abs(u))
-	local lane = q.i % 3
-	local turn = TAU * q.i / #PIECES + 2.1 * (t - HIT)
-	local ring = seat + V3(sin(turn) * (10 + 0.9 * lane), 1 - 3.6 * cos(turn) + 0.9 * (lane - 1) + 0.4 * sin(t * 3 + q.i), cos(turn) * (9.5 + 0.9 * lane)) -- кольцо наклонено: за спиной седока осколки идут низом и его не закрывают
-	local p = fan:Lerp(ring, ease((t - HIT - 0.45) / 0.6))
-	if q.name == "Head" or q.name == "Jaw" then -- последняя: висит над пустой шеей и примеряется
-		p = p:Lerp(home + V3(0.5 * sin(t * 3), 3 + 0.35 * sin(t * 5), -0.6), ease((t - 2.55) / 0.55))
-	end
-	return p
-end
-local function scatter(b: any, trick: number)
-	local own, nodes, s = b.own, b.rig.nodes, b.s
-	if b.state ~= "air" then
-		own.hop = false
-	elseif (own.leap or 0) < 0.4 then -- настоящий прыжок виден с начала; нырок в снег, когда его отпустили, начинается с середины
-		own.hop = true
-	end
-	local on = trick > HIT and trick < 4.1 or own.hop
-	local live = b.loose
-	if not live then
-		live = {}
-		b.loose = live
-	end
-	local any = false
-	for _, q in PIECES do
-		local k = live[q.name] or 0
-		k = if on then loose(q, b, trick) else max(0, k - b.dt / 0.07)
-		live[q.name] = k
-		any = any or k > 0.002
-	end
-	-- Пока разошёлся, свет внутри прозрачнее: седок и куски видны сквозь него.
-	local thin = 0
-	if any then
-		local most = 0
-		for name, k in live do
-			most = max(most, if string.sub(name, 1, 5) == "Float" then 0 else k)
-		end
-		thin = 0.9 * ease(most / 0.6)
-	end
-	if thin ~= (own.thin or 0) then
-		own.thin = thin
-		for _, name in { "GlowCore", "GlowVein" } do -- обе сетки тянутся между кусками
-			local core = b.rig.model and b.rig.model:FindFirstChild(name, true)
-			if core then
-				core.Transparency = thin
-			end
-		end
-	end
-	own.open = any
-	if not any then
-		return
-	end
-	local kept: { [number]: CFrame } = {}
-	b.kept = kept -- как легла бы кость, не разойдись куски: от этого считается следующий кадр
-	local seat = (b.body * CF(b.look.seat * s)).Position
-	local home: { CFrame }, world: { CFrame } = {}, {}
-	for i, node in nodes do
-		local up = node.parent
-		local hole = if up then CF(node.home - nodes[up].home) else CF(node.home)
-		local h: CFrame = (if up then home[up] else b.body) * hole * node.rot
-		home[i] = h
-		local q = PIECE[node.name]
-		local k = if q then live[node.name] else 0
-		if q and k > 0.002 then
-			local at: Vector3, spin: Vector3 = nil :: any, q.spin
-			if trick > 0 then
-				at = drift(q, trick, seat, h.Position)
-				spin = q.spin * (1 + 1.3 * (trick - HIT))
-				if q.name == "Head" or q.name == "Jaw" then
-					spin = spin:Lerp(V3(0.1, 0.5 * sin(trick * 4), 0), ease((trick - 2.55) / 0.55))
-				end
-			else
-				at = h.Position + b.body:VectorToWorldSpace(q.dir * s)
-			end
-			local w = h:Lerp(CF(at) * h.Rotation * A(spin.X, spin.Y, spin.Z), k)
-			local bulk = BULK[q.name]
-			if trick > 0 and bulk then -- седока облетает, чаще поверх головы; дома вплотную к нему быть можно
-				local middle = seat + V3(0, 1.4, 0)
-				local off = w * (bulk[1] * s) - middle
-				local need = bulk[2] * s + 2.3
-				need = need + (min(need, (h * (bulk[1] * s) - middle).Magnitude) - need) * (1 - k)
-				local gap = off.Magnitude
-				if gap < need then
-					w += (off + V3(0, 3 * (1 - gap / need), 0)).Unit * need - off
-				end
-			end
-			world[i] = w
-		elseif up and not q then -- своего места нет (пряди хвоста): летит с тем, на ком растёт
-			world[i] = world[up] * hole * node.rot
-		else
-			world[i] = h
-		end
-		kept[i] = node.rot
-		node.rot = ((if up then world[up] else b.body) * hole):Inverse() * world[i]
-	end
-end
-
+local LONG = 3.9
+local BACK = 5 -- на сколько отходит для разбега, studs: удар приходится туда, где стоял
+local HIT = 2.3 -- врезался
+local SHUT = { 0.62, 0.74, 0.86, 0.98, 1.1 } -- через сколько после удара захлопнулась каждая пластина
 function Bull.plant(b: any, _: CFrame)
 	local s, dt, own, nodes = b.s, b.dt, b.own, b.rig.nodes
 	local t = b.t
-	local trick = if b.state == "trick" then (own.trick or 0) * Bull.trick.long else 0
 	own.rattle = (own.rattle or 0) * exp(-dt * 13)
 	local live: { [string]: any } = b.bits
 	if not live then
@@ -457,9 +296,13 @@ function Bull.plant(b: any, _: CFrame)
 	nodes[b.index.Body].rot = CF(0, -7 * sunk * s, 0)
 	-- Панцирь: звякает от каждого копыта, на галопе расходится и смыкается волной от холки к крупу, и под ним светит.
 	local wide = ease(b.w.gallop or 0)
+	local clap = if b.state == "trick" then (own.trick or 0) * LONG - HIT else 0
 	for k, q in PLATES do
 		local w = (0.5 + 0.5 * wave(b.phase, q[4])) ^ 2.5 * wide
 		local pop = if k == 1 then own.pop or 0 else 0
+		if clap > 0 then -- удар тарана распахнул все разом
+			pop = hill(clap, 0, 0.06, SHUT[k] - 0.11, SHUT[k])
+		end
 		local gap = 1.15 * w + 0.13 * own.rattle + 1.1 * pop
 		local turn: Vector3 = q[3] * (w + 0.09 * own.rattle * sin(t * 50 + k) + pop)
 		nodes[b.index[q[1]]].rot = CF(q[2] * gap * s) * A(turn.X, turn.Y, turn.Z)
@@ -489,7 +332,6 @@ function Bull.plant(b: any, _: CFrame)
 		end
 		nodes[b.index[name]].rot = (upper * CF(hole)):Inverse() * hover
 	end
-	scatter(b, trick)
 	if b.marks then
 		fade(b, dt)
 	end
@@ -549,69 +391,53 @@ function Bull.thud(one: any, power: number, tools: any)
 end
 
 ---------------------------------------------------------------------------
--- Трюк: таран. Роет, разгоняется в два маха, бьёт снежную глыбу, разлетается сам и собирается вокруг седока кусок за куском
+-- Трюк: таран. Пятится, а впереди вспухает снежная глыба; роет, бросается на неё в два маха и разносит. Панцирь от удара распахивается и захлопывается по пластине
 ---------------------------------------------------------------------------
-local LONG = 4.9
-local REACH = 7 -- сколько пробегает до удара, studs
-local PUSH, LIFT = 0.96, 0.84 -- оторвал задние, передние
--- Где туша вдоль дороги, studs: осел назад, ударил, отлетел и плавно вернулся.
-local SHIFT = { { 0, 0 }, { 0.5, 0.35 }, { 0.74, 1.25 }, { 0.84, 0.9 }, { 0.96, -0.8 }, { 1.2, -4 }, { HIT, -REACH, hold = true }, { HIT + 0.12, -REACH + 0.5 }, { 1.95, -4.4 }, { 2.75, 0, hold = true }, { LONG, 0 } }
-local HOPS = { { 0.84, 0 }, { 1.0, 0.45 }, { 1.13, 0.1 }, { 1.24, 0.05 }, { 1.36, 0.5 }, { HIT, 0.45 }, { HIT + 0.3, 1.5 }, { 1.95, 1.75 }, { 2.35, 1.35 }, { 2.75, 1.1, hold = true }, { DOWN, 0, hold = true } }
-local LEAN = { { 0, 0 }, { 0.5, -0.05 }, { 0.76, 0.06 }, { 0.94, 0.17 }, { 1.1, -0.05 }, { 1.2, -0.1 }, { 1.34, 0.12 }, { HIT, 0.02 }, { HIT + 0.1, -0.24 }, { HIT + 0.4, 0.12 }, { 2.2, -0.05 }, { 2.75, 0.03 }, { DOWN, 0 } }
-local BOW = { { 0, 0 }, { 0.3, -0.45 }, { 0.72, -0.5 }, { 0.92, 0.05 }, { 1.1, -0.25 }, { 1.26, -0.62 }, { HIT, -0.72 }, { HIT + 0.2, -0.1 }, { 2, 0 }, { 3.9, 0 }, { 4.0, -0.3 }, { 4.25, 0.3 }, { 4.55, 0.24 }, { LONG, 0 } }
+-- Где туша вдоль дороги, studs: назад шагом, осел, бросок, упёрся.
+local SHIFT = { { 0.1, 0 }, { 0.4, 1 }, { 0.68, 2.6 }, { 0.96, 4.2 }, { 1.24, BACK }, { 1.66, BACK + 0.45 }, { 1.78, BACK }, { 2, 2.9 }, { 2.16, 1.3 }, { HIT, -0.3, hold = true }, { HIT + 0.14, 0.45 }, { HIT + 0.5, 0, hold = true } }
+local HOPS = { { 1.74, 0 }, { 1.9, 0.5 }, { 2.03, 0.1 }, { 2.12, 0.08 }, { 2.21, 0.45 }, { HIT, 0.15 }, { HIT + 0.1, 0, hold = true } }
+local LEAN = { { 0, 0 }, { 0.3, -0.02 }, { 1.24, 0.01 }, { 1.64, 0.06 }, { 1.84, 0.17 }, { 2, -0.04 }, { 2.1, -0.09 }, { 2.22, 0.12 }, { HIT, 0.02 }, { HIT + 0.09, -0.17 }, { HIT + 0.36, 0.1 }, { HIT + 0.62, -0.02 }, { HIT + 0.85, 0 } }
+local BOW = { { 0, 0 }, { 0.25, 0.14 }, { 0.9, -0.15 }, { 1.3, -0.5 }, { 1.68, -0.54 }, { 1.84, 0.05 }, { 2.02, -0.25 }, { 2.16, -0.62 }, { HIT, -0.74 }, { HIT + 0.16, -0.4 }, { HIT + 0.42, 0.34 }, { HIT + 0.8, 0.12 }, { 3.2, -0.2 }, { 3.42, 0.3 }, { 3.68, 0.22 }, { LONG, 0 } }
 function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local t = (i.own.trick or 0) * LONG
 	rest(o, p, i)
-	local calm = 1 - hill(t, 0, 0.3, 4.4, LONG)
-	local float = hill(t, HIT + 0.1, HIT + 0.5, 2.6, DOWN)
-	local sink = hill(t, DOWN - 0.03, DOWN + 0.09, DOWN + 0.12, DOWN + 0.5)
-	local gather = hill(t, 0.5, 0.74, 0.78, 0.94) + 0.5 * hill(t, 1.08, 1.18, 1.2, 1.32)
-	o.x, o.roll, o.look, o.tilt = o.x * calm, o.roll * calm, o.look * calm, o.tilt * calm
-	i.own.soar = 0.35 * (keys(HOPS, t) :: number)
-	o.y += -0.95 * gather - 1.2 * sink
+	local calm = 1 - hill(t, 0, 0.3, LONG - 0.5, LONG)
+	local gather = hill(t, 1.5, 1.68, 1.72, 1.86) + 0.5 * hill(t, 2.02, 2.1, 2.12, 2.22)
+	local sink = hill(t, HIT, HIT + 0.1, HIT + 0.14, HIT + 0.45)
+	local step = hill(t, 0.1, 0.3, 1.05, 1.24)
+	o.x, o.roll, o.look, o.tilt = o.x * calm + 0.22 * step * sin((t - 0.14) * 5.6), o.roll * calm - 0.035 * step * sin((t - 0.14) * 5.6), o.look * calm, o.tilt * calm
+	o.y += -0.85 * gather - 0.6 * sink - 0.1 * step
 	o.pitch += keys(LEAN, t)
-	o.roll += 0.07 * sin(t * 2.6) * float
-	o.yaw = 0.1 * sin(t * 2.1 + 1) * float
 	o.neck += keys(BOW, t)
 	o.nose += 0.75 * (keys(BOW, t) :: number)
-	o.arch = 0.1 * gather - 0.06 * hill(t, 0.84, 0.98, 1.02, 1.14) - 0.05 * hill(t, 1.24, 1.36, HIT, HIT + 0.1)
-	o.tilt += 0.24 * hill(t, 3.98, 4.06, 4.3, 4.5) * sin((t - 3.98) * 19) -- встряхнул головой: держится ли
-	o.jaw = 0.05 + 0.4 * hill(t, 4.18, 4.3, 4.5, 4.75)
+	o.arch = 0.1 * gather - 0.06 * hill(t, 1.74, 1.88, 1.92, 2.04) - 0.05 * hill(t, 2.14, 2.22, HIT, HIT + 0.1)
+	o.tilt += 0.24 * hill(t, 3.06, 3.14, 3.34, 3.52) * sin((t - 3.06) * 19) -- встряхнул головой: стоит ли панцирь
+	o.jaw = 0.05 + 0.4 * hill(t, 3.3, 3.42, 3.6, 3.8)
 	o.swell = 0.3 * gather
-	mane(o, 0.35 + 0.65 * hill(t, 0.84, 1, HIT, HIT + 0.3), 0.14, i.t * 7)
-	tail(o, 1.1 - 0.7 * hill(t, 0.8, 1, HIT, HIT + 0.3) - 0.3 * hill(t, 3.9, 4.2, 4.5, 4.85), 1, 0.7, 0.35, i.t * 2.4)
-	if sink > 0 then
-		o.FL, o.FR = V3(0.3, 0, -0.7) * sink, V3(0.3, 0, -0.7) * sink
-	end
+	mane(o, 0.35 * calm + 0.65 * hill(t, 1.74, 1.9, HIT, HIT + 0.3), 0.14, i.t * 7)
+	tail(o, 1.1 - 0.7 * hill(t, 1.7, 1.9, HIT, HIT + 0.35) - 0.3 * hill(t, 3.1, 3.4, 3.6, 3.85), 1, 0.7, 0.35, i.t * 2.4)
 end
--- Копыта на разбеге стоят на снегу там, куда встали, а туша проходит над ними. Шаги: с какой секунды стоит, до какой, насколько продвинулся, studs.
+-- Копыта стоят на снегу там, куда встали, а туша проходит над ними. Пятится накрест, как все тяжёлые: задняя с чужой передней. Шаги: с какой секунды стоит, до какой, насколько позади дома.
 local WALK: { [string]: { { number } } } = {
-	LegFL = { { -1, LIFT + 0.03, 0 }, { 1.06, 1.25, -4.1 } },
-	LegFR = { { -1, LIFT, 0 }, { 1.1, 1.29, -4.5 } },
-	LegBL = { { -1, PUSH, 0 }, { 1.15, 1.36, -4.9 } },
-	LegBR = { { -1, PUSH + 0.03, 0 }, { 1.19, 1.38, -5.3 } },
+	LegBR = { { -1, 0.14, 0 }, { 0.38, 0.7, 2.4 }, { 0.94, 1.84, BACK }, { 2.07, 2.19, 1.7 }, { 2.38, 9, 0 } },
+	LegFL = { { -1, 0.18, 0 }, { 0.42, 0.74, 2.4 }, { 0.98, 1.75, BACK }, { 1.99, 2.11, 2.3 }, { 2.27, 9, 0 } },
+	LegBL = { { -1, 0.42, 0 }, { 0.66, 0.98, 4.1 }, { 1.2, 1.87, BACK }, { 2.1, 2.22, 1.5 }, { 2.41, 9, 0 } },
+	LegFR = { { -1, 0.46, 0 }, { 0.7, 1.02, 4.1 }, { 1.24, 1.78, BACK }, { 2.02, 2.14, 2.1 }, { 2.29, 9, 0 } },
 }
 function Bull.finish(o: any, b: any, dt: number)
 	local own, s = b.own, b.s
-	if b.kept then
-		for n, rot in b.kept do
-			b.rig.nodes[n].rot = rot
-		end
-		b.kept = nil
-	end
 	local on = b.state == "trick"
 	local t = (own.trick or 0) * LONG
 	-- Оборвали посреди трюка: доезжает на место сам, без рывка.
 	own.slide = if on then keys(SHIFT, t) else (own.slide or 0) - clamp(own.slide or 0, -14 * dt, 14 * dt)
-	own.float = if on then (if t < DOWN then keys(HOPS, t) else 0) else max(0, (own.float or 0) - 9 * dt)
+	own.float = if on then keys(HOPS, t) else max(0, (own.float or 0) - 9 * dt)
 	own.pop = max(if b.state == "idle" then hill((b.t + 3.5) % 13, 0.1, 0.36, 0.8, 1.06) else 0, (own.pop or 0) - 5 * dt) -- позвали посреди щелчка: закрывается, а не пропадает
 	if not on and own.slide == 0 and own.float <= 0 then
-		own.soar = 0
 		return
 	end
 	o.z = (o.z or 0) + own.slide / s
 	o.y = (o.y or 0) + own.float / s
-	if not on or t < 0.05 or t > DOWN - 0.03 then
+	if not on or t < 0.05 or t > HIT + 0.5 then
 		return
 	end
 	local hinge = b.homes.Chest
@@ -620,10 +446,6 @@ function Bull.finish(o: any, b: any, dt: number)
 	local paw = if (own.view or 1) > 0 then "LegFR" else "LegFL"
 	for _, l in b.legs do
 		local p: Vector3, lift, curl = nil :: any, 0, 0
-		if t > HIT then -- ноги висят под тушей, как стояли: их всё равно разнесло
-			o["f" .. l.key], o[l.key], o["c" .. l.key] = 1, V3(0, 0.25 * hill(t, HIT, HIT + 0.2, 2.5, DOWN - 0.05), 0), 0
-			continue
-		end
 		local list = WALK[l.name]
 		local spot = V3(l.a.X, 0, l.a.Z)
 		for n, w in list do
@@ -631,23 +453,17 @@ function Bull.finish(o: any, b: any, dt: number)
 				local before = list[n - 1]
 				if not before or t >= w[1] then
 					p = spot + V3(0, 0, w[3])
-				else -- вынос между следами
+				else -- вынос между следами: в броске подбирает высоко, пятясь едва отрывает
 					local v = (t - before[2]) / (w[1] - before[2])
+					local high = if t > 1.7 then 1 else 0.55
 					p = (spot + V3(0, 0, before[3])):Lerp(spot + V3(0, 0, w[3]), ease(v))
-					lift, curl = (if l.front then 1.05 else 0.8) * sin(pi * v) ^ 0.8, (if l.front then 1.2 else 1) * sin(pi * v)
+					lift, curl = (if l.front then 1.25 else 0.9) * high * sin(pi * v) ^ 0.8, (if l.front then 1.3 else 1) * high * sin(pi * v)
 				end
 				break
 			end
 		end
-		if not p then -- последний мах: до удара не касается. Передние подобраны, задние распрямились в толчке
-			local last = list[#list]
-			local v = ease((t - last[2]) / 0.16)
-			local held = body * (l.a + (if l.front then V3(0, 2.1, -0.4) else V3(0, 0.6, 2.6)) * s) - V3(0, l.a.Y, 0)
-			p = (spot + V3(0, 0, last[3])):Lerp(held, v)
-			curl = (if l.front then 1.3 else 0.9) * v
-		end
-		if l.name == paw and t < 0.62 then -- роет: вынес, врезал, выгреб под себя
-			local w, k = (t - 0.1) * TAU / 0.25, hill(t, 0.06, 0.14, 0.5, 0.6)
+		if l.name == paw and t > 1.24 and t < 1.76 then -- роет: вынес, врезал, выгреб под себя
+			local w, k = (t - 1.26) * TAU / 0.25, hill(t, 1.24, 1.32, 1.64, 1.74)
 			p += V3(0, 0, -0.25 - 0.45 * cos(w)) * k
 			lift, curl = (0.1 + 0.4 * max(0, sin(w))) * k, (0.2 + 0.5 * max(0, sin(w))) * k
 		end
@@ -666,36 +482,33 @@ local WALL: { { any } } = {
 	{ V3(-1.4, 3.3, 0.1), V3(3, 2.8, 2.7), 0.1 }, { V3(1.5, 3.4, 0.2), V3(2.9, 2.7, 2.6), 0.13 }, { V3(0.1, 5, 0.2), V3(2.3, 2.2, 2.1), 0.17 },
 }
 local PALE: { Color3 } = { Color3.fromHex("FFFFFF"), Color3.fromHex("DCEBFB"), Color3.fromHex("C4DCF6") }
-local BLOCK = -REACH - 6.1
+local BLOCK, RISE = -6.4, 0.5 -- где встаёт и с какой секунды: он к этому мигу уже отступил
 function Bull.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number, tools: any)
 	local t, b = u * LONG, one.body
 	local base: CFrame = one.at
 	local late = t - 0.05 -- тело седока опаздывает за быком
-	local run = hill(late, 0.82, 1, HIT, HIT + 0.08)
-	local jolt, recoil = hill(late, HIT, HIT + 0.09, HIT + 0.14, HIT + 0.38), hill(late, HIT + 0.16, HIT + 0.42, HIT + 0.55, 2.3)
-	local float = hill(t, HIT + 0.4, HIT + 0.8, 2.7, DOWN - 0.05)
-	local sink = hill(t, DOWN + 0.02, DOWN + 0.13, DOWN + 0.17, DOWN + 0.5)
-	local glad = hill(t, 4, 4.25, 4.55, LONG - 0.04)
-	local view = b.own.view or 1
-	s.back += V3(0.12 * hill(t, 0.1, 0.4, 0.7, 0.9) + 0.36 * run + 0.42 * jolt - 0.34 * recoil + 0.5 * sink - 0.12 * glad, 0.22 * float * sin(t * 1.9), 0.1 * float * sin(t * 2.6 + 1))
-	s.lean += V3(0.16 * run + 0.2 * jolt - 0.16 * recoil, 0, 0)
-	-- Смотрит на глыбу; потом водит головой за осколками; последней провожает голову быка.
-	s.look += V3(0.95 * float * sin((t - HIT) * 2.4) * view, -0.1 * run + 0.25 * recoil + 0.28 * float - 0.3 * sink + 0.3 * hill(t, 3.3, 3.5, 3.7, 3.9) + 0.25 * glad, 0.08 * float * sin(t * 3))
-	for side = -1, 1, 2 do -- на ударе ноги уносит вперёд, в воздухе болтаются свободно
+	local run = hill(late, 1.74, 1.9, HIT, HIT + 0.08)
+	local jolt, recoil = hill(late, HIT, HIT + 0.09, HIT + 0.14, HIT + 0.38), hill(late, HIT + 0.16, HIT + 0.42, HIT + 0.55, HIT + 0.95)
+	local glad = hill(t, 3, 3.25, 3.6, LONG - 0.04)
+	local wary = hill(t, 0.4, 0.8, 1.6, 1.85) -- глыба растёт: подаётся вперёд, не сводя с неё глаз
+	s.back += V3(-0.1 * hill(t, 0.1, 0.35, 0.9, 1.2) + 0.16 * wary + 0.36 * run + 0.42 * jolt - 0.34 * recoil - 0.12 * glad, 0, 0)
+	s.lean += V3(0.06 * wary + 0.16 * run + 0.2 * jolt - 0.16 * recoil, 0, 0)
+	s.look += V3(0, 0.12 * wary - 0.1 * run + 0.25 * recoil + 0.25 * glad, 0)
+	for side = -1, 1, 2 do -- на ударе ноги уносит вперёд
 		local w, key = s :: any, if side < 0 then "lf" else "rf"
-		w[key] += V3(0.08 * float, 0.1 * recoil, 0.3 * run - 0.5 * jolt - 0.32 * recoil + 0.14 * float * sin(t * 3.4 + side))
+		w[key] += V3(0, 0.1 * recoil, 0.3 * run - 0.5 * jolt - 0.32 * recoil)
 	end
-	-- Правая: на разбеге над головой, на карусели ладонью ведёт по осколкам, в конце машет.
-	local up, feel = hill(t, 0.6, 0.86, HIT - 0.04, HIT + 0.1), hill(t, HIT + 0.35, HIT + 0.7, 2.75, 3)
-	hands.rh = { free = max(up, feel, glad) }
-	s.rh = s.rh:Lerp(V3(0.5, 1.75, 0.25 - 0.3 * run), up):Lerp(V3(1.35, 0.35 + 0.22 * sin(t * 3.1), -0.55 - 0.3 * sin(t * 2)), feel):Lerp(V3(0.55 + 0.3 * sin(t * 11), 1.85, -0.15 + 0.3 * cos(t * 11)), glad)
+	-- Правая: на разбеге над головой, в конце машет.
+	local up = hill(t, 1.5, 1.8, HIT - 0.04, HIT + 0.1)
+	hands.rh = { free = max(up, glad) }
+	s.rh = s.rh:Lerp(V3(0.5, 1.75, 0.25 - 0.3 * run), up):Lerp(V3(0.55 + 0.3 * sin(t * 11), 1.85, -0.15 + 0.3 * cos(t * 11)), glad)
 	Saddle.rest(one, s, 0.18 * jolt)
 	-- Глыба.
 	for n, q in WALL do
 		local key = "block" .. n
-		local start: number = 0.14 + q[3]
+		local start: number = RISE + 2 * q[3]
 		if t > start and t < HIT + 0.95 then
-			local grow = ease((t - start) / 0.3)
+			local grow = ease((t - start) / 0.36)
 			local at: Vector3 = q[1]
 			local p = V3(at.X + 0.06 * sin(t * 60 + n) * (1 - grow), at.Y * grow - 1.6 * (1 - grow), BLOCK + at.Z)
 			local k, turn = 1, n * 1.3
@@ -726,75 +539,59 @@ function Bull.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number, 
 			run2()
 		end
 	end
-	local hoof = base * CF(0.6 * view, 0, -1.5)
-	on(0.16, function()
-		snort(b, base)
-		Sound.voice(b.rig.id, "puff", base.Position, 1)
+	local hoof = base * CF(0.6 * (b.own.view or 1), 0, BACK - 1.5)
+	on(RISE, function()
 		Fx.burst(base * CF(0, 0.3, BLOCK), 12, CLOUD)
 		tools.hear(base.Position, "bo_fall", 1.5, 0.3)
 	end)
-	on(0.3, function()
+	on(1.3, function()
+		snort(b, base * CF(0, 0, BACK))
+		Sound.voice(b.rig.id, "puff", base.Position, 1)
+	end)
+	on(1.42, function()
 		crack(b, hoof.Position, b.yaw, 3, tools)
 		Fx.burst(hoof * A(0.9, 0, 0), 9, CLOD)
 		tools.hear(base.Position, "land", 0.8, 0.3)
 	end)
-	on(0.55, function()
+	on(1.67, function()
 		crack(b, hoof.Position, b.yaw, 4.6, tools)
 		Fx.burst(hoof * A(0.9, 0, 0), 12, CLOD)
 		tools.hear(base.Position, "land", 0.7, 0.45)
 		b.own.rattle = 1.4
 	end)
-	on(PUSH, function()
-		ring(base * CF(0, 0, 2), 1.4, 6, 4, CLOD)
-		crack(b, (base * CF(0, 0, 2)).Position, b.yaw, 5, tools)
+	on(1.84, function()
+		ring(base * CF(0, 0, BACK + 2), 1.4, 6, 4, CLOD)
+		crack(b, (base * CF(0, 0, BACK + 2)).Position, b.yaw, 5, tools)
 		tools.hear(base.Position, "land", 0.6, 0.6)
 	end)
-	on(1.08, function()
+	on(2, function()
 		Kit.hit(b, 4 * b.s)
 		b.own.rattle = 1.6
-		crack(b, (base * CF(0, 0, -5.4)).Position, b.yaw, 5, tools)
-		ring(base * CF(0, 0, -5.4), 1.2, 6, 3, CLOD)
+		crack(b, (base * CF(0, 0, 1.4)).Position, b.yaw, 5, tools)
+		ring(base * CF(0, 0, 1.4), 1.2, 6, 3, CLOD)
 		tools.hear(base.Position, "land", 0.65, 0.6)
 	end)
 	on(HIT, function()
 		local front = base * CF(0, 2.6, BLOCK + 1.2)
+		Kit.hit(b, 6 * b.s)
 		Fx.burst(front, 30, CLOD)
 		Fx.burst(front * A(-pi / 2, 0, 0), 16, CLOUD)
-		Fx.burst(front, 40, CHIP)
-		Fx.burst(front * CF(0, 0, 3), 36, GLEAM)
+		Fx.burst(front * CF(0, 0, 3), 24, GLEAM)
 		crack(b, (base * CF(0, 0, BLOCK + 2)).Position, b.yaw, 13, tools)
 		tools.hear(base.Position, "bo_fall", 0.8, 1)
-		tools.hear(base.Position, "glass", 0.75, 1)
+		tools.hear(base.Position, "glass", 0.75, 0.7)
 		if one.own then
 			Fx.shake(0.9)
 		end
 	end)
-	for k, q in PIECES do -- щёлк, щёлк, щёлк: каждый выше прежнего
-		local _ = k
-		local at = q.snap
-		if t >= at and t - at < 0.3 and (list.clack or {})[q.name] ~= list.round then
-			list.clack = list.clack or {}
-			list.clack[q.name] = list.round
-			local last = q.name == "Head"
-			Fx.burst(base * Kit.bone(b, q.name), if last then 18 else 6, DING)
-			Kit.hit(b, (if last then 3 else 1) * b.s)
-			if last or q.i % 2 == 0 then
-				tools.hear(base.Position, "tok", 0.8 + 0.55 * (at - 2.3), if last then 1 else 0.7)
-			end
-		end
+	for k, late2 in SHUT do -- щёлк, щёлк, щёлк: каждый выше прежнего
+		on(HIT + late2, function()
+			b.own.rattle = 0.5
+			Fx.burst(base * Kit.bone(b, PLATES[k][1]), 6, DING)
+			tools.hear(base.Position, "tok", 0.9 + 0.14 * k, if k == #SHUT then 1 else 0.7)
+		end)
 	end
-	on(DOWN, function()
-		Kit.hit(b, 6 * b.s)
-		b.own.rattle = 1.5
-		crack(b, base.Position, b.yaw, 9, tools)
-		ring(base, 3, 8, 4, CLOD)
-		tools.hear(base.Position, "bo_fall", 1, 0.7)
-		if one.own then
-			Fx.shake(0.5)
-		end
-	end)
-	on(4.22, function()
-		list.round = (list.round or 0) + 1
+	on(3.5, function()
 		snort(b, base)
 		Sound.voice(b.rig.id, "call", base.Position, 0.9)
 	end)
@@ -833,15 +630,15 @@ function Bull.sit(one: any, hands: any, dt: number): Stance.Spec
 end
 
 ---------------------------------------------------------------------------
--- Посадка: осколки слетаются ступенью под каждую ногу и звенят, последний подкидывает в седло
+-- Посадка: бык приседает, и из снега одна за другой выпирают глыбы, ступенька под каждую ногу. Последняя подкидывает в седло
 ---------------------------------------------------------------------------
 local START = V3(-9, 0, 6.7) -- где стоит игрок, в осях быка
--- Чья пластина, где верх, поворот, когда наступил, какой дугой прилетает и улетает: мимо ног и седока. Поворот такой, чтобы кроха при пластине висела в стороне от игрока.
+-- Где верх ступени, когда наступил, когда нога ушла.
 local RUNG: { { any } } = {
-	{ "FloatBL", V3(-6.7, 1.6, 5.2), 1.2, 0.2, V3(2.1, 0.4, -1.4), V3(-0.6, 0, 0.9) },
-	{ "FloatAL", V3(-5.35, 3.2, 3.7), 1.4, 0.42, V3(1.4, -0.6, -2.3), V3(-1.7, 0, -0.9) },
-	{ "FloatAR", V3(-4.2, 4.7, 1.4), -2.5, 0.64, V3(-0.9, -2.3, -4.8), V3(-0.9, 0.9, -4.3) },
-	{ "FloatBR", V3(-3.8, 6.1, 4.1), 0.4, 0.79, V3(0.4, 0.3, 4.2), V3(-0.7, 1.3, 4.8) },
+	{ V3(-6.7, 1.6, 5.2), 0.2, 0.46 },
+	{ V3(-5.35, 3.2, 3.7), 0.42, 0.69 },
+	{ V3(-4.2, 4.7, 1.4), 0.64, 0.94 },
+	{ V3(-3.8, 6.1, 4.1), 0.79, 1 },
 }
 local SEAT = 1.14 -- в счёте ключей, а на деле дольше: спина высоко, ступени выше
 local SAT = 1.34
@@ -851,25 +648,31 @@ end
 local function springy(t: number): number -- ступень просела под весом и отпружинила
 	return if t <= 0 then 0 else 0.24 * exp(-t * 6) * sin(min(t * 13, 40))
 end
--- Верх ступени в этот миг: прилетает снизу, проседает, а последняя подбрасывает.
+-- Верх ступени в этот миг: просела под весом, а последняя подбрасывает.
 local function rung(n: number, t: number): Vector3
 	local q = RUNG[n]
-	local p: Vector3 = q[2]
+	local p: Vector3 = q[1]
 	if n == 4 then
-		return p + V3(0.15, 1.5, -0.15) * ease((t - q[4]) / 0.13)
+		return p + V3(0.15, 1.5, -0.15) * ease((t - q[2]) / 0.13)
 	end
-	return p - V3(0, springy(t - q[4]), 0)
+	return p - V3(0, springy(t - q[2]), 0)
 end
 local KNEEL = 1.7 -- насколько присел под седока
-local function decks(own: any, t: number)
-	local set: { [string]: Deck } = {}
+local function stairs(one: any, t: number, tools: any) -- столб с плоской шапкой: вырос, подержал, осыпался
 	for n, q in RUNG do
-		local come = clamp(if n == 4 then (t - q[4] + 0.3) / 0.27 else (t - q[4] + 0.44) / 0.32, 0, 1) -- последняя поспевает под самую ногу
-		local go = clamp((t - SEAT - 0.1 - 0.07 * n) / 0.45, 0, 1)
-		local low = 1.2 * ease((t - q[4] - 0.25) / 0.3) -- ступенька за спиной уходит вниз: путь домой над ней занят ногами
-		set[q[1]] = { at = CF(rung(n, t) - V3(0.5 * low, low, 0)) * A(0, q[3], 0), w = come * (1 - go), way = (if t < SEAT then q[5] else q[6]) :: Vector3 }
+		local up = ease((t - q[2] + 0.24) / 0.2) * (1 - ease((t - q[3]) / 0.18))
+		local body, cap = "stair" .. n, "step" .. n
+		if up > 0.01 then
+			local top = rung(n, t)
+			local high = top.Y + 1
+			local at = one.at * CF(top.X, top.Y - (1 - up) * (top.Y + 0.8), top.Z) * A(0, 0.9 * n, 0)
+			tools.lump(one, body, V3(2 + 0.12 * high, high * 1.15, 2 + 0.12 * high), at * CF(0, -0.35 - high / 2, 0), PALE[2])
+			tools.lump(one, cap, V3(2.5, 0.8, 2.3), at * CF(0, -0.36, 0), PALE[1])
+		elseif t > q[3] then
+			tools.bare(one, body)
+			tools.bare(one, cap)
+		end
 	end
-	own.deck, own.fresh = set, true
 end
 function Bull.berth(one: any): CFrame
 	one.body.own.sunk = if one.phase == "come" and one.hits.dig then 1 - ease((one.t - 0.44) / 0.22) else 0 -- лежит под снегом целиком, рога и черепки прижаты
@@ -877,11 +680,10 @@ function Bull.berth(one: any): CFrame
 end
 function Bull.call(one: any, t: number, left: number, at: Vector3): (Stance.Spec, any)
 	local own = one.body.own
-	decks(own, clock(-left))
-	own.heave, own.duck, own.bow, own.aloft = 0, KNEEL, 1, 0
+	own.heave, own.duck, own.bow, own.aloft = 0, KNEEL, 1, 2.6 * ease(1 - left / 0.6) -- висячие осколки уходят вверх, с дороги
 	local s, how = Saddle.call(one, t, left, at)
 	local see = ease(1 - left / 0.5)
-	s.look += V3(0, -0.3 * see, 0) -- черепок лёг под ноги: смотрит на него
+	s.look += V3(0, -0.3 * see, 0) -- смотрит под ноги: там сейчас вспухнет снег
 	s.back += V3(0.1 * see, 0, 0)
 	how.reach = 0
 	return s, how
@@ -892,19 +694,23 @@ Bull.board = { long = 2.1, view = 1, root = 0.7, free = 1.38, sat = SAT, weight 
 	own.glance = one.side * 0.3 * hill(t, 0, 0.2, 0.8, 1.1)
 	own.bow = 1 - ease((t - 0.85) / 0.35) -- голова опущена: рога не заслоняют игрока, потом вскидывает
 	own.heave, own.duck = 0, KNEEL - (KNEEL - 0.4) * ease((t - 0.84) / 0.3) -- поднимается навстречу седоку и подхватывает его
-	decks(own, t)
+	own.aloft = 2.6 * (1 - ease((t - SEAT) / 0.5))
 	for n, q in RUNG do
-		if t > q[4] and not one.hits["rung" .. n] then
+		if t > q[2] - 0.2 and not one.hits["rise" .. n] then
+			one.hits["rise" .. n] = true
+			Fx.burst(one.at * CF(q[1] * V3(1, 0, 1)), 8, CLOD)
+		end
+		if t > q[2] and not one.hits["rung" .. n] then
 			one.hits["rung" .. n] = true
-			own.rattle = 0.5
-			Fx.burst(one.at * CF(rung(n, t)), 6, DING)
-			Sound.play("tok", 0.85 + 0.16 * n, if one.own then 0.75 else 0.25)
+			Fx.burst(one.at * CF(rung(n, t)), 5, HOP)
+			Sound.play("step", 0.9 + 0.08 * n, if one.own then 0.9 else 0.3)
 		end
 	end
 	return if t < SEAT + 0.03 then "lie" else nil, if t < SEAT + 0.03 then 0.3 else 0.36
 end }
-function Bull.climb(one: any, t: number): (Stance.Spec, any)
+function Bull.climb(one: any, t: number, tools: any): (Stance.Spec, any)
 	t = clock(t)
+	stairs(one, t, tools)
 	local b, k = one.body, one.doll.k
 	local q = Kit.seat(b)
 	local ride = Saddle.sit(one)
