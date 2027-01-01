@@ -433,9 +433,9 @@ function Tow.shot(m: any, egg: Vector3, lead: number, g: number, main: number): 
 		local k = if m.mode == "air" then ease((m.arc - 0.6) / 0.36) else 1
 		local far, near = eye(cs, 0.66 + beside, 13.5, 2.6), eye(cs, 0.74 + 0.6 * beside, 10.5, 2.8)
 		local wide = 13.5
-		local high = math.atan(((if m.mode == "air" and m.arc < 0.5 then 2.5 + g * main * main / 8 else max(egg.Y, 3)) + 1.8 - far.Y) / wide)
+		local high = math.atan(((if m.mode == "air" and m.arc < 0.5 then 2.5 + g * main * main / 8 else max(egg.Y, 3)) + 3 - far.Y) / wide)
 		local low = math.atan((-2.4 - far.Y) / wide)
-		local open = clamp(math.deg(high - low) + 5, 48, 76)
+		local open = clamp(math.deg(high - low) + 5, 48, 80)
 		local spot = Tow.spotOf(t, m.side)
 		local world = A(0, t.spot.turn, 0) * spot
 		local back = if m.mode == "catch" then ease((m.t - 0.55) / 0.6) else 0
