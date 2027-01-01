@@ -53,8 +53,8 @@ end
 -- hA hL hR: куда сдвинута голова от своего места (у боковых x наружу); tA tL tR: голова вверх, наружу (средняя влево), набок к плечу; jA jL jR: пасть. eA eL eR: куда выгнута шея.
 -- hold: насколько головы держатся на месте, пока тело скачет. tu tl tk: хвосты вниз, волна, боковые к середине; fa: веера лежат назад. ty: средний хвост влево, dl dr: боковой хвост вниз, al ar: боковой хвост влево.
 local ZERO = Vector3.zero
-local DEFAULT: { [string]: any } = { hA = ZERO, hL = ZERO, hR = ZERO, tA = ZERO, tL = ZERO, tR = ZERO, jA = 0, jL = 0, jR = 0, eA = V3(0, -0.35, -1), eL = V3(1, 0, -0.5), eR = V3(1, 0, -0.5), hold = 0.5, tu = 0, ty = 0, tk = 0, fa = 1, stiff = 1, sway = 0, flow = 0, dl = 0, dr = 0, al = 0, ar = 0, fl = 0, fr = 0 }
-local HEADS = { { key = "A", bone = "A", side = 0, w = 2.5, z = 0.62 }, { key = "L", bone = "BL", side = -1, w = 3.1, z = 0.52 }, { key = "R", bone = "BR", side = 1, w = 2.8, z = 0.55 } }
+local DEFAULT: { [string]: any } = { hA = ZERO, hL = ZERO, hR = ZERO, tA = ZERO, tL = ZERO, tR = ZERO, jA = 0, jL = 0, jR = 0, eA = V3(0, -0.35, -1), eL = V3(1, 0, -0.5), eR = V3(1, 0, -0.5), hold = 0.5, tu = 0, ty = 0, tk = 0, fa = 1, stiff = 1, sway = 0, flow = 0, dl = 0, dr = 0, al = 0, ar = 0, fl = 0, fr = 0, coil = 0 }
+local HEADS = { { key = "A", bone = "A", side = 0, w = 2.5, z = 0.62, late = 4.5 }, { key = "L", bone = "BL", side = -1, w = 3.1, z = 0.52, late = 8 }, { key = "R", bone = "BR", side = 1, w = 2.8, z = 0.55, late = 6 } } -- late: как скоро шея повторяет изгиб хребта
 local KEYS: { string } = { "x", "y", "z", "pitch", "roll", "yaw", "arch", "bend", "swell", "FL", "FR", "BL", "BR" }
 for k in DEFAULT do
 	table.insert(KEYS, k)
@@ -146,6 +146,10 @@ function Hydra.plant(b: any, _: CFrame?)
 			end
 			e.r += e.rv * h
 		end
+		-- Хребет вьётся, а шея это гасит: до головы доходит меньше половины и позже, у каждой по-своему.
+		local coil = o.coil
+		e.c = (e.c or coil) + (coil - (e.c or coil)) * (1 - exp(-dt * q.late))
+		local flat = CF(mid) * A(0, e.c - coil, 0) * (flat - mid)
 		local j1 = homes[n1] - origin
 		local goal = flat * (homes[hd] - origin + e.p * s) + lag
 		local d = chest:PointToObjectSpace(goal) - j1
@@ -206,28 +210,35 @@ function P.idle(o: any, _: number, i: Kit.Info)
 	o.tA += V3(-0.45, 0, 0.12) * hush
 	o.hA += V3(0, -0.5, -0.5) * hush
 end
+-- Ползёт, как варан: в миг, когда левая передняя и правая задняя встали на снег, хребет выгнут вправо (плечо и бедро вынесены вперёд), к концу толчка уже влево. Хвосты продолжают ту же волну и опаздывают.
+local function coil(o: any, p: number, far: number, tail: number)
+	o.bend = -far * wave(p, 0.03)
+	o.yaw = 0.05 * far * wave(p, 0.2)
+	o.coil = o.yaw + 0.6 * o.bend
+	o.sway, o.flow = tail, TAU * (p + 0.18)
+end
 function P.walk(o: any, p: number, i: Kit.Info)
 	o.FL, o.FR, o.BL, o.BR = V3(0, 0, 3.1), V3(0, 0, 3.1), V3(0, 0, 3.62), V3(0, 0, 3.62)
 	o.y = -0.3 + 0.1 * wave(p, 0.1, 2)
 	o.pitch, o.roll, o.x = 0.016 * wave(p, 0.2, 2), 0.045 * wave(p, 0.02), -0.16 * wave(p, 0.02)
-	o.bend = 0.06 * wave(p, 0.28)
+	coil(o, p - 0.24, 0.21, 0.17)
 	o.hA, o.tA = V3(0.25 * wave(p, 0.3), -1.8 + 0.16 * wave(p, 0.36, 2), -2.1 - 0.25 * wave(p, 0.36, 2)), V3(-0.14 + 0.04 * wave(p, 0.45, 2), 0.05 * wave(p, 0.3), 0)
 	o.hL, o.tL = V3(0, -0.9 + 0.2 * wave(p, 0.45, 2), -0.7 - 0.3 * wave(p, 0.55)), V3(-0.08, 0.15 + 0.1 * wave(p, 0.2), 0.06 * wave(p, 0))
 	o.hR, o.tR = V3(0.1, -1.7 + 0.2 * wave(p, 0.55, 2), -0.8 - 0.3 * wave(p, 0.1)), V3(-0.15, 0.25 + 0.08 * wave(p, 0.7), 0.06 * wave(p, 0.5))
 	o.jA, o.jL, o.jR = 0.04, 0.08, 0.03
-	o.tu, o.tk, o.fa, o.sway, o.flow = -0.02, 0.9, 1.1, 0.13, TAU * p
+	o.tu, o.tk, o.fa = -0.02, 0.9, 1.1
 	local _ = i
 end
 function P.trot(o: any, p: number, i: Kit.Info)
 	o.FL, o.FR, o.BL, o.BR = V3(0, 0, 2.7), V3(0, 0, 2.7), V3(0, 0, 3.72), V3(0, 0, 3.72)
 	o.y = -0.4 + 0.2 * wave(p, 0.46, 2)
 	o.pitch, o.roll = -0.01 + 0.03 * wave(p, 0.3, 2), 0.035 * wave(p, 0.2)
-	o.bend = 0.04 * wave(p, 0.25)
+	coil(o, p, 0.25, 0.19)
 	o.hA, o.tA = V3(0, -2.4 + 0.2 * wave(p, 0.56, 2), -2.6 - 0.2 * wave(p, 0.5, 2)), V3(-0.2 + 0.05 * wave(p, 0.6, 2), 0, 0.02 * wave(p, 0.3))
 	o.hL, o.tL = V3(-0.5, -1.3 + 0.3 * wave(p, 0.64, 2), -1.3), V3(-0.1 + 0.06 * wave(p, 0.7, 2), 0.05, 0.08 * wave(p, 0.1))
 	o.hR, o.tR = V3(-0.3, -2.0 + 0.3 * wave(p, 0.72, 2), -1.3), V3(-0.14 + 0.06 * wave(p, 0.8, 2), 0.12, 0.08 * wave(p, 0.6))
 	o.jA, o.jL, o.jR = 0.06, 0.12, 0.05
-	o.tu, o.tk, o.fa, o.sway, o.flow = -0.1, 1.05, 1.25, 0.1, TAU * p
+	o.tu, o.tk, o.fa = -0.1, 1.05, 1.25
 	local _ = i
 end
 -- Полный ход: три морды вытянуты клином вперёд, средняя ниже всех, корона легла; пара оттолкнулась, миг в воздухе, другая пара приняла вес.
@@ -236,14 +247,15 @@ function P.charge(o: any, p: number, i: Kit.Info)
 	local on = 0.8 + 0.2 * clamp((i.speed - 18) / 14, 0, 1)
 	local hop = wave(p, 0.44, 2) -- выше всего между парами
 	o.y = -0.5 + 0.3 * on * hop
-	o.pitch = -0.03 + 0.045 * on * wave(p, 0.24, 2)
-	o.arch = 0.035 * on * wave(p, 0.02, 2)
-	o.roll, o.bend = 0.03 * wave(p, 0.18), 0.045 * wave(p, 0.25)
+	o.pitch = -0.03 + 0.055 * on * wave(p, 0.24, 2)
+	o.arch = 0.06 * on * wave(p, 0.02, 2)
+	o.roll = 0.05 * wave(p, 0.2)
+	coil(o, p, 0.27 * on, 0.19)
 	o.hA, o.tA = V3(0, -3.2 + 0.2 * wave(p, 0.58, 2), -3.6 - 0.25 * wave(p, 0.5, 2)), V3(-0.34 + 0.05 * wave(p, 0.62, 2), 0, 0.03 * wave(p, 0.3))
 	o.hL, o.tL = V3(-0.9, -1.9 + 0.36 * wave(p, 0.66, 2), -2.0 - 0.3 * wave(p, 0.5)), V3(-0.12 + 0.08 * wave(p, 0.72, 2), -0.05, 0.09 * wave(p, 0.1))
 	o.hR, o.tR = V3(-0.8, -2.4 + 0.36 * wave(p, 0.74, 2), -2.0 - 0.3 * wave(p, 0)), V3(-0.14 + 0.08 * wave(p, 0.8, 2), 0, 0.09 * wave(p, 0.6))
 	o.jA, o.jL, o.jR = 0.1, 0.2 + 0.08 * wave(p, 0.7, 2), 0.1
-	o.tu, o.tk, o.fa, o.sway, o.flow = -0.2 + 0.05 * wave(p, 0.6, 2), 1.2, 1.35, 0.08, TAU * p
+	o.tu, o.tk, o.fa = -0.2 + 0.05 * wave(p, 0.6, 2), 1.2, 1.35
 	o.hold = 0.65
 end
 local TUCK = { { 0, V3(0, 0.5, 0.8) }, { 0.2, V3(0, 1.5, 0.9) }, { 0.5, V3(0, 1.4, -0.2) }, { 0.78, V3(0, 0.35, -1.0) }, { 1, V3(0, 0, -0.7) } }
@@ -282,6 +294,20 @@ P.away = P.offer
 ---------------------------------------------------------------------------
 -- Седок: верхом на шляпке гриба
 ---------------------------------------------------------------------------
+-- Таз вьётся вместе с хребтом, плечи повторяют за ним позже, голова смотрит вперёд.
+function Hydra.sit(one: any, _: any, dt: number): Stance.Spec
+	local s: any = Saddle.sit(one)
+	local o = one.body.o
+	local now: number = if o then (o.coil or 0) - (o.bend or 0) else 0 -- куда повёрнут таз зверя
+	local e: any = one.wind or { a = 0, c = 0 }
+	one.wind = e
+	e.a += (now - e.a) * (1 - exp(-dt * 16))
+	e.c += (e.a - e.c) * (1 - exp(-dt * 12))
+	s.lean += V3(0, e.a, -0.5 * (e.a - e.c))
+	s.back += V3(0, -1.2 * (e.a - e.c), 1.9 * e.c)
+	s.look += V3(-0.4 * e.c, 0, -1.4 * e.c)
+	return s
+end
 local NOSE = 0.47 -- боковые морды и так смотрят чуть наружу
 local HOME = V3(-5, 9.69, -3.14) -- сустав левой головы
 local S = Hydra.height / 13.52
@@ -372,20 +398,21 @@ function Hydra.arrive(one: any, base: CFrame, _: number, tools: any): (CFrame, s
 	return base, if left < 0.42 then "offer" else nil, 0.3
 end
 
-local ON, LIFT, LET, SAT = 0.54, 0.58, 1.08, 1.44 -- обеими ногами на лбу; шея пошла вверх; оттолкнулся от рогов; сел
+local ON, LIFT, LET, SAT = 0.47, 0.46, 0.96, 1.32 -- обеими ногами на лбу; шея пошла вверх; оттолкнулся от рогов; сел
 local UP = V3(-3.9, 9.7, -0.9)
-Hydra.board = { long = 1.8, root = 0.42, free = 1.38, sat = SAT, weight = 5, pose = function(one: any, t: number): (string?, number)
+Hydra.board = { long = 1.68, root = 0.42, free = 1.26, sat = SAT, weight = 5, pose = function(one: any, t: number): (string?, number)
 	local side, clock = one.side, one.body.t
 	local n, f = letter(side), letter(-side)
 	local w = invite(side, clock)
 	local up = ease((t - LIFT) / 0.48)
-	local dip, toss = hill(t, 0.24, LIFT, LIFT + 0.03, LIFT + 0.2), hill(t, LET - 0.16, LET + 0.03, LET + 0.07, LET + 0.42)
+	local brace = hill(t, 0.06, 0.28, 0.31, LIFT) -- подставил лоб под ногу, просел под весом и тут же понёс вверх
+	local dip, toss = hill(t, 0.26, LIFT, LIFT + 0.02, LIFT + 0.2), hill(t, LET - 0.16, LET + 0.03, LET + 0.07, LET + 0.42)
 	local back = ease((t - LET - 0.1) / 0.46)
 	local give = hill(t, SAT - 0.02, SAT + 0.11, SAT + 0.14, SAT + 0.4)
 	w.y = LOW + 0.95 * up - 0.1 * dip - 0.12 * give
 	w.roll = -side * (0.05 + 0.04 * dip + 0.07 * hill(t, LIFT, LIFT + 0.2, LET - 0.06, LET + 0.2)) -- груз на длинной шее тянет тело набок
 	w.pitch = -0.02 + 0.03 * up
-	local at = DOWN:Lerp(UP, up) + V3(-1.5, 0, -0.7) * sin(pi * up) + V3(0, -0.36 * dip + 1.5 * toss, 0)
+	local at = DOWN:Lerp(UP, up) + V3(-1.5, 0, -0.7) * sin(pi * up) + V3(0, 0.45 * brace - 0.36 * dip + 1.5 * toss, 0)
 	at = at:Lerp(V3(-5.2, 9.9, -1.6), back)
 	w["h" .. n] = to(at, w.y)
 	w["t" .. n] = V3(-0.12 + 0.1 * up - 0.2 * toss * (1 - back), FACE - NOSE + 0.82 * up + 0.45 * back, 0.1 * back)
@@ -416,14 +443,14 @@ function Hydra.climb(one: any, t: number): (Stance.Spec, any)
 	local across = V3(cos(face0), 0, -sin(face0)) -- вправо от игрока
 	local a, c = at(V3(-STAND.X, STAND.Y, STAND.Z)), at(STAND) -- правая и левая ступни на лбу
 	local snout = at(V3(-0.2, 0.42, -2.4))
-	local r1 = Sea.step(t, P0 + across * 0.5 * k, snout, 0.02, 0.25, 0.5)
-	local rf = Sea.step(t, r1, a, 0.37, ON, 0.45)
-	local lf = Sea.step(t, P0 - across * 0.5 * k, c, 0.2, 0.46, 0.7)
+	local r1 = Sea.step(t, P0 + across * 0.5 * k, snout, 0.02, 0.22, 0.5)
+	local rf = Sea.step(t, r1, a, 0.31, ON, 0.45)
+	local lf = Sea.step(t, P0 - across * 0.5 * k, c, 0.17, 0.4, 0.7)
 	local hip: Vector3
-	local dip = hill(t, 0.46, LIFT + 0.04, LIFT + 0.12, LET - 0.12)
+	local dip = hill(t, 0.36, LIFT + 0.05, LIFT + 0.1, LET - 0.12)
 	local spring = ease((t - LET + 0.2) / 0.18) -- разгибается вместе с броском головы
 	if t < LET then
-		local up = ease((t - 0.1) / 0.48)
+		local up = ease((t - 0.08) / 0.42)
 		local deck = (a + c) / 2 + out * 0.62 * k * (1 - 0.6 * spring) + V3(0, (-0.85 - 0.4 * dip + 0.7 * spring) * k, 0)
 		hip = P0:Lerp(deck, up) + V3(0, -0.3 * k * sin(pi * up), 0)
 		hip = Sea.soft(one, "deck", t, hip, if t < ON then 60 else 34)
@@ -438,7 +465,7 @@ function Hydra.climb(one: any, t: number): (Stance.Spec, any)
 	s.hip = hip / k
 	local air = hill(t, LET - 0.02, LET + 0.12, SAT - 0.14, SAT)
 	local turn = yaw * (1 - ease((t - LET - 0.02) / 0.3)) -- доворачивается над седлом
-	local bent = hill(t, 0.12, 0.44, LET - 0.16, LET)
+	local bent = hill(t, 0.1, 0.38, LET - 0.16, LET)
 	s.lean = V3(0.2 * bent + 0.5 * air + 0.14 * hill(t, 0, 0.1, 0.2, 0.34), turn, 0.1 * air)
 	s.back = V3(0.15 * bent + 0.2 * dip + 0.15 * air, 0, 0)
 	s.look = V3(0, -0.35 * bent + 0.5 * hill(t, LIFT, LIFT + 0.16, LET - 0.2, LET), 0)
@@ -455,9 +482,9 @@ function Hydra.climb(one: any, t: number): (Stance.Spec, any)
 	lf = lf:Lerp(part(-1, l0), gone)
 	s.lf, s.rf = V3(-lf.X, max(0, lf.Y), lf.Z) / k, V3(rf.X, max(0, rf.Y), rf.Z) / k
 	local toe = 0.55 * hill(t, LET - 0.06, LET + 0.06, SAT - 0.14, SAT)
-	s.lt = V3(turn, toe + 0.35 * hill(t, 0.2, 0.27, 0.36, 0.46), 0)
-	s.rt = V3(-turn, toe + 0.35 * max(hill(t, 0.02, 0.08, 0.16, 0.25), hill(t, 0.42, 0.47, 0.53, ON)), 0)
-	local reach, fling = hill(t, 0.1, 0.34, LET, LET + 0.1), hill(t, LET + 0.04, LET + 0.16, SAT - 0.14, SAT)
+	s.lt = V3(turn, toe + 0.35 * hill(t, 0.17, 0.24, 0.31, 0.4), 0)
+	s.rt = V3(-turn, toe + 0.35 * max(hill(t, 0.02, 0.08, 0.14, 0.22), hill(t, 0.32, 0.37, 0.42, ON)), 0)
+	local reach, fling = hill(t, 0.1, 0.3, LET, LET + 0.1), hill(t, LET + 0.04, LET + 0.16, SAT - 0.14, SAT)
 	for _, x in { "lh", "rh" } do
 		(s :: any)[x] = V3(0.35, -1.75, -0.1):Lerp(V3(0.45, -1, -1.2), reach):Lerp(V3(1.5, 0.35, -0.3), fling)
 	end
@@ -466,7 +493,7 @@ function Hydra.climb(one: any, t: number): (Stance.Spec, any)
 	s.back += V3(0.3 * give, 0, 0)
 	s.look += V3(0.55 * hill(t, SAT + 0.06, SAT + 0.18, SAT + 0.24, SAT + 0.4), -0.15 * give, 0) -- глянул на голову, что подвезла
 	local o: any = { step = t < LET }
-	local horn = ease((t - 0.3) / 0.16) * (1 - ease((t - LET - 0.03) / 0.06))
+	local horn = ease((t - 0.24) / 0.15) * (1 - ease((t - LET - 0.03) / 0.06))
 	local hold = ease((t - SAT + 0.06) / 0.14)
 	if hold > 0 then
 		o.lh = { at = flip(Kit.grip(b, if side < 0 then -1 else 1), side), n = V3(-0.45, 0.85, 0.1), w = hold }
