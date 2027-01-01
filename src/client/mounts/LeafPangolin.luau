@@ -452,6 +452,7 @@ end
 function Beast.slide(one: any, t: number): (Stance.Spec, any)
 	t *= QUICK
 	local b, k = one.body, one.doll.k
+	b.own.heap = false
 	Beast.plant(b)
 	local ride = Beast.sit(one)
 	local stand, low = one.doll.d.stand, one.low
@@ -484,18 +485,19 @@ function Beast.slide(one: any, t: number): (Stance.Spec, any)
 end
 
 ---------------------------------------------------------------------------
--- Трюк «прыжок в листья», 4,8 с: косится на седока; хвостом намётывает перед собой кучу; приседает и виляет задом; ныряет в неё с головой; вынырнул, отряхнулся, отскочил назад, седок снимает с макушки лист.
+-- Трюк «прыжок в листья», 4,8 с: косится на седока; хвостом намётывает перед собой кучу себе по грудь; приседает и виляет задом; ныряет в неё носом, торчит один веер и виляет; рывком вверх, листья столбом, отряхнулся, отскочил назад, седок снимает с макушки лист.
 ---------------------------------------------------------------------------
 local LONG = 4.8
 local SWEEP = { 0.5, 0.88, 1.26 } -- взмахи
-local LEAP, HIT, POP, BACK, HOME = 2.05, 2.56, 2.98, 3.86, 4.24 -- прыгнул, в куче, вынырнул, отскок, встал
-local FAR = -2.3 -- куда улетает тело, мерки модели
+local LEAP, HIT, POP, BACK, HOME = 2.02, 2.54, 2.98, 3.84, 4.26 -- прыгнул, в куче, вынырнул, отскок, встал
+local FAR = -2.9 -- куда улетает тело, мерки модели
 function P.trick(o: Kit.Pose, _: number, i: Kit.Info)
 	local t, way = (i.own.trick or 0) * LONG, -(i.own.view or 1)
 	breathe(o, i.t)
 	local plot, sweep = hill(t, 0, 0.16, 0.3, 0.45), hill(t, 0.26, 0.42, 1.36, 1.6)
 	local aim, fly = hill(t, 1.46, 1.66, LEAP - 0.06, LEAP + 0.08), hill(t, LEAP, LEAP + 0.12, HIT - 0.12, HIT)
-	local deep, dive = hill(t, HIT - 0.24, HIT + 0.1, BACK - 0.16, BACK), hill(t, HIT - 0.08, HIT + 0.04, POP - 0.08, POP + 0.12)
+	local deep, dive = hill(t, HIT - 0.3, HIT + 0.1, BACK - 0.16, BACK), hill(t, HIT - 0.08, HIT + 0.04, POP - 0.08, POP + 0.12)
+	local under = hill(t, HIT - 0.06, HIT + 0.22, POP - 0.06, POP + 0.14) -- в куче по пояс седоку
 	local shake, hop = hill(t, 3.3, 3.42, 3.66, 3.8), hill(t, BACK, BACK + 0.1, HOME - 0.1, HOME)
 	local calm = 1 - max(plot, sweep, aim, fly, deep, hop)
 	o.x, o.roll, o.look, o.tilt = o.x * calm, o.roll * calm, o.look * calm, o.tilt * calm
@@ -504,22 +506,22 @@ function P.trick(o: Kit.Pose, _: number, i: Kit.Info)
 	local butt = aim * sin(t * 23)
 	o.look += 0.95 * way * plot + 0.4 * sweep * wag - 0.9 * way * hill(t, 3.02, 3.16, 3.22, 3.36)
 	o.tilt += 0.2 * way * plot
-	o.y += -0.1 * sweep - 0.3 * aim - 0.62 * deep + 0.2 * (deep - dive) * deep - 0.3 * hill(t, HOME - 0.02, HOME + 0.07, HOME + 0.1, HOME + 0.34) - 0.2 * hill(t, BACK - 0.22, BACK - 0.08, BACK - 0.05, BACK + 0.04)
-	o.y += 0.86 * sin(pi * clamp((t - LEAP) / (HIT - LEAP), 0, 1)) + 0.55 * sin(pi * clamp((t - BACK) / (HOME - BACK), 0, 1))
+	o.y += -0.1 * sweep - 0.3 * aim - 0.35 * deep - 0.5 * under - 0.3 * hill(t, HOME - 0.02, HOME + 0.07, HOME + 0.1, HOME + 0.34) - 0.2 * hill(t, BACK - 0.22, BACK - 0.08, BACK - 0.05, BACK + 0.04)
+	o.y += 0.8 * sin(pi * clamp((t - LEAP) / (HIT - LEAP), 0, 1)) + 0.55 * sin(pi * clamp((t - BACK) / (HOME - BACK), 0, 1))
 	o.z = FAR * (clamp((t - LEAP) / (HIT - LEAP), 0, 1) - ease((t - BACK) / (HOME - BACK)))
-	o.pitch += -0.16 * aim - 0.1 * sweep - 0.1 * deep + keys({ { LEAP - 0.08, 0 }, { LEAP + 0.15, 0.3 }, { HIT - 0.12, -0.5 }, { HIT + 0.04, -0.34 }, { POP, 0 } }, t) + 0.14 * hop
+	o.pitch += -0.16 * aim - 0.1 * sweep - 0.1 * deep + keys({ { LEAP - 0.08, 0 }, { LEAP + 0.15, 0.3 }, { HIT - 0.1, -0.5 }, { HIT + 0.08, -0.6 }, { POP - 0.07, -0.56 }, { POP + 0.14, 0.24 }, { POP + 0.34, 0 } }, t) + 0.035 * under * sin(t * 15) + 0.14 * hop
 	o.bend, o.twist = 0.16 * wag + 0.1 * butt, 0.07 * shake * sin(t * 29 - 0.6)
 	o.x += 0.1 * butt - 0.08 * wag
 	o.roll += -0.05 * butt + 0.07 * shake * sin(t * 29)
-	o.neck = 0.25 * aim - 0.4 * dive + 0.2 * (deep - dive) * deep
-	o.nose += 0.1 * plot + 0.1 * aim - 0.35 * dive + 0.2 * hill(t, POP, POP + 0.12, 3.2, 3.35)
+	o.neck = 0.25 * aim - 0.25 * dive + 0.2 * (deep - dive) * deep
+	o.nose += 0.1 * plot + 0.1 * aim - 0.3 * dive + 0.2 * hill(t, POP, POP + 0.12, 3.2, 3.35)
 	o.tilt += 0.2 * shake * sin(t * 29 + 0.7)
 	o.jaw += 0.3 * hill(t, POP, POP + 0.12, 3.25, 3.4) + 0.12 * aim
 	paws(o, 0.45 * aim + 0.5 * fly + 0.3 * deep, sweep * sin(t * 15) + aim * sin(t * 23))
 	-- Хвост метёт по снегу; дальше лежит с дальнего от камеры бока, чтобы не закрыть ни седока, ни кучу: дрожит на вилянии, в куче торчит флажком.
-	o.Tail = o.Tail:Lerp(V3(0.02, 1.15 * wag, 0), sweep):Lerp(V3(-0.3, 0.8 * way + 0.3 * butt, 0), aim):Lerp(V3(-0.35, 0.5 * way, 0), fly):Lerp(V3(-0.5, 0.95 * way + 0.15 * sin(t * 15), 0), deep):Lerp(V3(-0.2, 0, 0), hop)
-	o.Tail2 = o.Tail2:Lerp(V3(0.4, 0.75 * wag, 0), sweep):Lerp(V3(0.1, 0.3 * way + 0.3 * aim * sin(t * 23 - 0.8), 0), aim):Lerp(V3(0.1, 0, 0), fly):Lerp(V3(-0.1, 0.25 * way + 0.25 * sin(t * 15 - 0.8), 0), deep):Lerp(V3(0.2, 0, 0), hop)
-	o.Tail3 = o.Tail3:Lerp(V3(0.55, 0.5 * wag, 0), sweep):Lerp(V3(0.9, 0.35 * aim * sin(t * 23 - 1.6), 0), aim):Lerp(V3(1.4, 0, 0), fly):Lerp(V3(0.95, 0.3 * sin(t * 15 - 1.6), 0), deep):Lerp(V3(1.3, 0, 0), hop)
+	o.Tail = o.Tail:Lerp(V3(0.02, 1.15 * wag, 0), sweep):Lerp(V3(-0.3, 0.8 * way + 0.3 * butt, 0), aim):Lerp(V3(-0.35, 0.5 * way, 0), fly):Lerp(V3(-0.5 + 0.6 * under, 0.95 * way * (1 - 0.55 * under) + (0.15 + 0.15 * under) * sin(t * 15), 0), deep):Lerp(V3(-0.2, 0, 0), hop)
+	o.Tail2 = o.Tail2:Lerp(V3(0.4, 0.75 * wag, 0), sweep):Lerp(V3(0.1, 0.3 * way + 0.3 * aim * sin(t * 23 - 0.8), 0), aim):Lerp(V3(0.1, 0, 0), fly):Lerp(V3(-0.1 - 0.1 * under, 0.25 * way + (0.25 + 0.1 * under) * sin(t * 15 - 0.8), 0), deep):Lerp(V3(0.2, 0, 0), hop)
+	o.Tail3 = o.Tail3:Lerp(V3(0.55, 0.5 * wag, 0), sweep):Lerp(V3(0.9, 0.35 * aim * sin(t * 23 - 1.6), 0), aim):Lerp(V3(1.4, 0, 0), fly):Lerp(V3(0.95 - 0.45 * under, (0.3 + 0.2 * under) * sin(t * 15 - 1.6), 0), deep):Lerp(V3(1.3, 0, 0), hop)
 	-- Ноги: стоят там, где тело; в прыжках вытянулись назад, поджались и вышли вперёд.
 	o.BL, o.BR = V3(0, 0, o.z), V3(0, 0, o.z)
 	local function legs(u: number, up: number)
@@ -537,58 +539,84 @@ end
 Beast.trick = { long = LONG, sound = (POP + 0.05) / LONG, event = "big" }
 
 local FLOOD: Make.Burst = { color = LEAF[1], color2 = LEAF[4], size = 0.7, life = 1.3, speed = 17, spread = 42, gravity = 26, drag = 1.4 }
-local PILE = -5.6 -- где куча, studs перед зверем
--- Где лист: n по порядку, летит из-под веера дугой в кучу, потом её разносит прыжком.
-local HEAP: { any } = { { V3(0, 0.1, 0), V3(6.4, 3.6, 5.6), 6 }, { V3(-1.9, 0.1, 0.9), V3(4.2, 2.7, 4), 1 }, { V3(1.9, 0, 0.5), V3(4.4, 2.5, 3.8), 1 }, { V3(0.5, 0.2, -1.7), V3(4.6, 2.5, 3.6), 6 }, { V3(-0.5, 1, 0.3), V3(3.6, 2.6, 3.2), 2 } }
+local GUSH: Make.Burst = { color = LEAF[1], color2 = LEAF[2], size = 0.75, life = 1.3, speed = 27, spread = 20, gravity = 36, drag = 0.7 }
+local PILE = -6.2 -- где куча перед зверем, studs; высотой она ему по грудь
+local HUE = { Color3.fromHex("2F9A4C"), Color3.fromHex("7CCB45"), Color3.fromHex("DDA136") }
+local HEAP: { any } = { { V3(0, 0.95, 0), V3(5.9, 6.1, 5.5), 1 }, { V3(-1.9, 0.5, 0.7), V3(4.3, 4.3, 4.1), 2 }, { V3(1.9, 0.45, 0.5), V3(4.4, 4, 4), 2 }, { V3(0.4, 0.4, -1.8), V3(4.6, 4.1, 3.9), 1 }, { V3(-0.2, 0.3, 1.7), V3(4.4, 3.4, 3.4), 3 } }
+local function crest(x: number, z: number): number -- верх кучи в этой точке
+	local top = 0
+	for _, q in HEAP do
+		local c: Vector3, d: Vector3 = q[1], q[2] / 2
+		top = max(top, c.Y + d.Y * math.sqrt(max(0, 1 - ((x - c.X) / d.X) ^ 2 - ((z - c.Z) / d.Z) ^ 2)) * (if abs(x - c.X) < d.X then 1 else 0))
+	end
+	return top
+end
+-- Листья лежат черепицей по самой куче: шесть наверху, девять поясом, девять по кромке. Каждый второй крупный.
+local TILE: { any } = {}
+local laid = { 0, 0, 0 }
+for n = 1, 24 do
+	local ring = if n % 8 < 2 then 1 elseif n % 8 < 5 then 2 else 3
+	laid[ring] += 1
+	local a = laid[ring] * ({ 2.1, 1.4, 1.4 })[ring] + 0.35 * ring -- через одного по кругу
+	local out = V3(cos(a), 0, sin(a))
+	local r = ({ 0.75, 1.9, 0 })[ring]
+	if ring == 3 then
+		r = 2.4
+		while r < 4.6 and crest(out.X * r, out.Z * r) > 1.1 do
+			r += 0.1
+		end
+	end
+	local p = out * r
+	local y = crest(p.X, p.Z)
+	TILE[n] = { V3(p.X, max(0.25, y) + 0.12, p.Z), clamp(math.atan2(crest(p.X - out.X * 0.5, p.Z - out.Z * 0.5) - crest(p.X + out.X * 0.3, p.Z + out.Z * 0.3), 0.8), 0, 1), a }
+end
+-- Где лист: n по порядку, летит из-под веера дугой в кучу, потом рывок зверя выносит его столбом вверх.
 local function leaves(one: any, t: number, tools: any, way: number)
 	local base: CFrame = one.at
-	local heap = 0
+	local heap = keys({ { 0.86, 0 }, { 1.04, 0.45 }, { 1.24, 0.45 }, { 1.42, 0.78 }, { 1.62, 0.78 }, { 1.84, 1 } }, t)
+	local push, gone, melt = ease((t - HIT + 0.1) / 0.16), ease((t - POP) / 0.16), ease((t - 4.05) / 0.6)
+	local rustle = 0.05 * push * (1 - gone) + 0.03 * hill(t, 3.3, 3.4, 3.66, 3.8)
+	local wide, tall = 1 + 0.14 * push + 0.12 * gone, heap * (1 - 0.1 * push) * (1 - 0.52 * gone) * (1 - 0.6 * melt)
 	for w, at0 in SWEEP do
 		local side = -way * (if w == 2 then -1 else 1)
 		for m = 1, 8 do
 			local n = (w - 1) * 8 + m
 			local r1, r2, r3 = sin(n * 12.99) * 0.5 + 0.5, sin(n * 78.2) * 0.5 + 0.5, sin(n * 37.7) * 0.5 + 0.5
-			local go = at0 + 0.016 * m
-			local u = clamp((t - go) / (0.42 + 0.14 * r1), 0, 1)
+			local u = clamp((t - at0 - 0.016 * m) / (0.42 + 0.14 * r1), 0, 1)
 			if u > 0 then
-				if u >= 1 then
-					heap = max(heap, n / 24)
-				end
 				local from = V3(side * (3 + 1.6 * r2), 0.5, 3.4 - r3)
-				local a = n * 2.4
-				local to = V3(2.6 * r1 * cos(a), 0.9 + 1.9 * (1 - r1), PILE + 2.3 * r1 * sin(a))
+				local tile = TILE[n]
+				local a = tile[3]
+				local to = V3(tile[1].X * wide, tile[1].Y * tall + rustle * 4 * sin(t * 23 + n), tile[1].Z * wide + PILE)
 				local p = from:Lerp(to, u) + V3(side * 1.4 * sin(pi * u), (3.2 + 2.2 * r3) * 4 * u * (1 - u), 0)
-				local turn = A(n + 7 * u, n * 2, 5 * u * (r2 - 0.3))
-				local big = 1
-				local v = t - HIT
-				if v > 0 then -- взрыв: вверх и в стороны, ложится на снег и тает
-					local out = V3(cos(a), 0, sin(a)) * (4 + 7 * r2)
-					local up = 11 + 9 * r3
+				local lie = A(0, -tile[3], 0) * A(0, 0, -tile[2]) * A(0.25 * (r1 - 0.5), 0.9 * (r2 - 0.5), 0)
+				local turn = (A(n + 7 * u, n * 2, 5 * u * (r2 - 0.3))):Lerp(lie, ease((u - 0.55) / 0.45))
+				local big = if m % 2 == 1 then 1.45 + 0.35 * r3 else 0.9 + 0.3 * r3
+				local v = t - POP - 0.02 - 0.03 * r1
+				if v > 0 then -- столб: вверх выше седока, оттуда осыпается на снег и тает
+					local up = 17 + 9 * r3
 					local fall = min(v, (up + math.sqrt(up * up + 2 * 34 * p.Y)) / 34)
-					local glide = (1 - math.exp(-fall * 1.6)) / 1.6
-					p += V3(out.X * glide, up * fall - 17 * fall * fall, out.Z * glide)
+					local glide = (1 - math.exp(-fall * 1.1)) / 1.1 * (1.2 + 3.6 * r2)
+					p += V3(cos(a) * glide, up * fall - 17 * fall * fall, sin(a) * glide)
 					p = V3(p.X, max(0.12, p.Y), p.Z)
-					turn = A(n + 7 + 9 * fall, n * 2 + 2 * fall, 0):Lerp(A(0.1 * sin(n), n * 2, 0.1 * cos(n)), ease(v / 1.2 - 0.25))
-					big = 1 - ease((t - 4.25 - 0.3 * r1) / 0.25)
+					turn = (lie * A(8 * fall * (r1 - 0.3), 3 * fall, 9 * fall * (r2 - 0.5))):Lerp(A(0.1 * sin(n), n * 2, 0.1 * cos(n)), ease((v - 1) / 0.35))
+					big *= 1 - ease((t - 4.35 - 0.3 * r1) / 0.25)
 				end
 				if big > 0.02 then
-					tools.thing(one, "leaf" .. n, "ask2_leaf", V3(2.2, 0.34, 1.33) * (0.75 + 0.4 * r3) * big, base * CF(p) * turn, LEAF[n % 6 + 1])
+					tools.thing(one, "leaf" .. n, "ask2_leaf", V3(2.2, 0.34, 1.33) * big, base * CF(p) * turn, HUE[n % 3 + 1])
 				else
 					tools.bare(one, "leaf" .. n)
 				end
 			end
 		end
 	end
-	heap = ease(heap * 1.1)
 	if heap > 0.01 then
-		local squash, melt = ease((t - HIT + 0.02) / 0.12), ease((t - 4.05) / 0.6)
 		for n, q in HEAP do
 			local ground: Vector3, size: Vector3 = q[1], q[2]
 			local w = (0.25 + 0.75 * heap) * (1 - melt)
-			local spread = V3(1 + 0.3 * squash, heap * (1 - 0.42 * squash) * (1 - 0.6 * melt), 1 + 0.3 * squash)
-			local bump = 0.1 * hill(t, POP - 0.1, POP, POP + 0.05, POP + 0.3) + 0.06 * hill(t, 3.3, 3.4, 3.66, 3.8) * sin(t * 29 + n)
+			local bump = 1 + rustle * sin(t * 23 + n * 1.7)
 			if melt < 0.99 then
-				tools.lump(one, "heap" .. n, size * spread * w * (1 + bump), base * CF(ground * V3(1 + 0.5 * squash, heap * (1 - 0.5 * squash), 1 + 0.5 * squash) + V3(0, -0.5 * melt, PILE)) * A(0, n * 1.3, 0), LEAF[q[3]])
+				tools.lump(one, "heap" .. n, V3(size.X * wide, size.Y * tall, size.Z * wide) * w * bump, base * CF(ground * V3(wide, tall, wide) + V3(0, -0.5 * melt, PILE)) * A(0, n * 1.3, 0), HUE[q[3]])
 			else
 				tools.bare(one, "heap" .. n)
 			end
@@ -602,6 +630,7 @@ function Beast.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number,
 	if u < 0.03 then
 		own.lit = 0
 	end
+	own.heap = t > HIT - 0.1 and t < BACK + 0.1
 	own.soar = 1.1 * hill(t, LEAP, LEAP + 0.2, HIT - 0.1, HIT + 0.2)
 	leaves(one, t, tools, way)
 	-- 1 3 5 взмахи, 2 4 6 горсть легла, 7 толчок, 8 плюх, 9 вынырнул, 10…15 отряхивается, 16 отскочил, 17 встал.
@@ -615,20 +644,23 @@ function Beast.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number,
 			Fx.burst(p * A(0.7, 0, 0), 6, KICK)
 			tools.hear(p.Position, "snow_shake", 1.05 + 0.12 * n, 0.8)
 		elseif n == 7 then
-			tools.puff(base.Position, 1.2)
+			Fx.burst(base * CF(0, 0.3, 0.6) * A(0.7, pi, 0), 12, KICK)
 			tools.hear(base.Position, "jump", 0.95, 0.8)
 		elseif n == 8 then
 			local p = base * CF(0, 1.4, PILE)
 			for k = 0, 7 do
-				Fx.burst(p * A(0, k * TAU / 8, 0) * CF(0, 0, -1.5) * A(-0.35, 0, 0), 6, FLOOD)
+				Fx.burst(p * A(0, k * TAU / 8, 0) * CF(0, 0, -2) * A(-0.5, 0, 0), 4, FLOOD)
 			end
-			tools.puff(p.Position, 1.4)
 			tools.hear(p.Position, "land", 0.85, 0.9)
 			tools.hear(p.Position, "snow_shake", 0.75, 1)
 			Kit.hit(b, 4 * b.s)
 		elseif n == 9 then
-			Fx.burst(base * CF(0, 3, PILE - 1), 16, FLOOD)
-			tools.hear(base.Position, "snow_shake", 1.4, 0.7)
+			for k = 0, 3 do
+				Fx.burst(base * CF(0, 2.5, PILE) * A(0, k * TAU / 4, 0) * CF(0, 0, -1.2) * A(pi / 2 - 0.12, 0, 0), 9, GUSH)
+			end
+			tools.hear(base.Position, "snow_shake", 0.9, 1)
+			tools.hear(base.Position, "jump", 0.8, 0.7)
+			Kit.hit(b, -3 * b.s)
 		elseif n < 15 then
 			Fx.burst(base * CF(0, 3.4, PILE + 1) * A(0, n * 2.4, 0) * A(-0.5, 0, 0), 5, SHED)
 			if n % 2 == 0 then
@@ -659,15 +691,15 @@ function Beast.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number,
 		hands.rh = { free = free }
 		s.rh = s.rh:Lerp(V3(0.9, 1.25, -0.4), air):Lerp(V3(-0.15, 0.85, -0.85), hide):Lerp(keys({ { HOME - 0.06, V3(0.35, 0.9, -0.6) }, { HOME + 0.14, V3(-0.1, 1.72, -0.35) }, { HOME + 0.24, V3(-0.1, 1.74, -0.3) }, { HOME + 0.4, V3(1.2, 1.2, -0.5) }, { LONG, V3(0.9, 0.4, -0.6) } }, t), take)
 	end
-	Saddle.rest(one, s, 0.5 * air + 0.25 * hill(t, BACK, BACK + 0.14, HOME - 0.12, HOME))
+	Saddle.rest(one, s, HIGH_SEAT + 0.5 * air + 0.25 * hill(t, BACK, BACK + 0.14, HOME - 0.12, HOME))
 	local head = one.char:FindFirstChild("Head") :: BasePart?
-	if head and t > HIT and t < HOME + 0.62 then -- лист на макушке
+	if head and t > POP and t < HOME + 0.62 then -- лист на макушке
 		local top: CFrame = one.doll.man.head * CF(0.1, head.Size.Y * 0.5 + 0.14, 0) * A(0.15, 0.6, 0.2)
 		local v = t - HOME - 0.24
 		if v > 0 then -- смахнул
 			top = CF(top.Position + base:VectorToWorldSpace(V3(5 * v, 3.5 * v - 12 * v * v, -1.5 * v))) * A(6 * v, 4 * v, 0)
 		end
-		tools.thing(one, "hat", "ask2_leaf", V3(1.9, 0.3, 1.15) * min(1, (t - HIT) * 9), top, LEAF[5])
+		tools.thing(one, "hat", "ask2_leaf", V3(1.9, 0.3, 1.15) * min(1, (t - POP) * 9), top, LEAF[5])
 	else
 		tools.bare(one, "hat")
 	end
@@ -678,6 +710,10 @@ end
 ---------------------------------------------------------------------------
 function Beast.footfall(b: Kit.Body, _: string, where: Vector3, _: number, tools: any)
 	local fast = clamp(b.info.speed / b.look.run, 0, 1)
+	if b.own.heap then -- стоит в листьях: шуршит, снега под лапой нет
+		Fx.burst(CF(where + V3(0, 0.5, 0)), 2, SHED)
+		return
+	end
 	tools.puff(where + V3(0, 0.15, 0), 0.18 + 0.25 * fast)
 	if fast > 0.4 then
 		Fx.burst(CF(where + V3(0, 0.2, 0)) * (b.base :: CFrame).Rotation * A(0.6, 0, 0), 2 + math.floor(3 * fast), KICK)
