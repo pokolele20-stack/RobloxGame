@@ -170,7 +170,7 @@ _G.Mark = function(f)
 	local function put(p) return { r3(p.X * 10) / 10, math.floor(p.Y * 1000) / 1000, math.floor(p.Z * 1000) / 1000 } end
 	for _, l in b.legs do
 		local edge = if l.roll >= 0 then -l.tip else l.heel
-		local tip = b.rig.nodes[l.b[3] or l.b[2]].world * (if l.b[3] then V3(0, -l.a.Y, edge) else l.v2 - V3(0, l.a.Y, 0)) -- по настоящей кости, а не по расчёту
+		local tip = b.rig.nodes[l.b[3] or l.b[2]].world * (if l.palm then l.palm:Inverse() else CFrame.identity) * (if l.b[3] then V3(0, -l.a.Y, edge) else l.v2 - V3(0, l.a.Y, 0)) -- по настоящей кости, а не по расчёту
 		list[l.name] = { if l.tear then "off" else l.mode, 0, 0, 0, math.floor(l.roll * 100) / 100, math.floor(tip.X * 1000) / 1000, math.floor(tip.Y * 1000) / 1000, math.floor(tip.Z * 1000) / 1000 }
 	end
 	for _, l in b.armList or {} do -- щупальца: сустав, которым стоит на снегу
