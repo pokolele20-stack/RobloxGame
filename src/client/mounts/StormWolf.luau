@@ -166,7 +166,7 @@ end
 -- Лёг на локти, спина ниже: можно садиться. Зад опускается следом за грудью.
 function P.lie(o: Kit.Pose, _: number, i: Kit.Info)
 	local breath = sin(i.t * 2.1)
-	o.y, o.pitch, o.arch = -1.95 + 0.03 * breath, -0.05, 0.02
+	o.y, o.pitch, o.arch = -1.88 + 0.03 * breath, -0.05, 0.02
 	o.FL, o.FR = V3(0.25, 0, -1.7), V3(0.25, 0, -1.45)
 	o.BL, o.BR = V3(0.35, 0, -0.35), V3(0.35, 0, -0.2)
 	o.neck, o.nose = 0.02 + 0.03 * breath, -0.05
