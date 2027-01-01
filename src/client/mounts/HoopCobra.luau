@@ -467,7 +467,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local dance = hill(t, 0.5, 1.0, 3.2, 3.5)
 	local beat = (t - 0.7) * TAU / BEAT
 	local press = hill(t, 3.4, 3.85, 3.9, 4.14)
-	local x = clamp((t - BOOM + 0.05) / 0.5, 0, 1) -- выстрел: набрал скорость за пять кадров и держит её, а не рвёт посередине
+	local x = clamp((t - BOOM + 0.05) / 0.53, 0, 1) -- выстрел: набрал скорость за пять кадров и держит её, а не рвёт посередине
 	local shot = if x < 0.2 then 3.125 * x * x elseif x > 0.8 then 1 - 3.125 * (1 - x) ^ 2 else 0.125 + 1.25 * (x - 0.2)
 	local up = shot * (1 - ease((t - 5.2) / 0.75))
 	local ring = exp(-max(0, t - BOOM - 0.37) * 4.5) * sin(max(0, t - BOOM - 0.37) * 15) * up
@@ -992,14 +992,14 @@ function Hoop.climb(one: any, t: number): (Stance.Spec, any)
 	return s, o
 end
 
-local FLY, LAND = 0.44, 0.98
+local HIGH, FLY, LAND = 0.28, 0.44, 0.98 -- с высокого колеса отталкивается раньше: падать дольше, и снег не бьёт
 Hoop.leave = { long = 1.2, off = 0.5, feet = LAND, pose = function(one: any, t: number): (string?, number)
 	local own = one.body.own
 	own.off, own.side = t, one.side
 	if not own.perch then -- слезает прямо с колеса: оно ждёт, пока он оттолкнётся, и разворачивается уже под пустым местом
 		own.perch = if (own.w or 0) > 0.5 then 1 else 0
 	end
-	own.hold = if own.perch == 1 and t < FLY + 0.03 then 1 else nil
+	own.hold = if own.perch == 1 and t < HIGH + 0.12 then 1 else nil
 	own.bend = clamp((t - 1.0) / 0.35, 0, 1) -- поклон дальше ведёт depart с того же места
 	own.nod = ease(own.bend)
 	return if t < 0.9 then "flick" else "bow", if t < 0.9 then 0.1 else 0.4
@@ -1015,46 +1015,48 @@ end
 function Hoop.slide(one: any, t: number): (Stance.Spec, any)
 	local k = one.doll.k
 	local perch = one.body.own.perch == 1
-	local ride: Stance.Spec = if t < FLY or not one.perched then Hoop.sit(one, nil, t - (one.slid or t)) else one.perched
+	local off = if perch then HIGH else FLY
+	local ride: Stance.Spec = if t < off or not one.perched then Hoop.sit(one, nil, t - (one.slid or t)) else one.perched
 	one.perched, one.slid = ride, t
 	local s = table.clone(ride)
 	local to = V3(-aside(one), 0, SPOT.Z)
 	local yaw = -pi / 2
-	if t < FLY or not one.off0 then
+	if t < off or not one.off0 then
 		one.off0 = ride.hip * k
 		local w = ease(t / 0.25)
 		s.back += V3(0.18 * w, 0, 0)
 		s.lean += V3(0.1 * w, 0, 0)
 		if perch then
-			s.hip -= V3(0, 0.75 * hill(t, 0.12, 0.34, 0.35, FLY), 0)
+			s.hip -= V3(0, 0.75 * hill(t, 0.03, 0.18, 0.19, off), 0)
 		end
 	end
 	local o: any = { step = true }
-	if t < FLY and perch then
+	if t < off and perch then
 		return s, o
-	elseif t < FLY then
-		local w = 1 - ease((t - FLY + 0.1) / 0.1)
+	elseif t < off then
+		local w = 1 - ease((t - off + 0.1) / 0.1)
 		o.lh, o.rh = { at = Hoop.rest(one.body, -1), n = V3(-0.45, 0.85, 0.1), w = w }, { at = Hoop.rest(one.body, 1), n = V3(0.45, 0.85, 0.1), w = w }
 		return s, o
 	end
-	local u = clamp((t - FLY) / (LAND - FLY), 0, 1)
+	local u = clamp((t - off) / (LAND - off), 0, 1)
 	local from: Vector3 = one.off0
-	local p = from:Lerp(to, if perch then (u - 0.1 * (1 - exp(-u / 0.1))) / 0.9 else u) -- с колеса вбок разгоняется за три кадра, а с шеи его уже несёт взмах
-	local arc = if perch then 2.2 else 5.4
-	p = V3(p.X, from.Y + (to.Y - from.Y) * u * u + arc * u * (1 - u), p.Z)
+	local push = (u - 0.1 * (1 - exp(-u / 0.1))) / 0.9
+	local p = from:Lerp(to, if perch then push else u) -- с колеса вбок разгоняется за три кадра, а с шеи его уже несёт взмах
+	local arc = if perch then 1.7 else 5.4
+	p = V3(p.X, from.Y + (to.Y - from.Y) * u * u + arc * ((if perch then u else push) - u * u), p.Z) -- и вверх с шеи толкается тоже не одним кадром
 	local fell = max(0, t - LAND) / 0.095
 	local dip = if fell < 0.736 then fell * exp(1) * (1 - fell / 2 / 0.736) else 1.0 * ease(1 - (fell - 0.736) / 3.2) -- колени принимают с той скоростью, с какой упал
 	local tuck = hill(u, 0.08, 0.35, 0.55, 0.88)
 	local flip = TAU * ease((u - 0.04) / 0.88)
 	local turn = yaw * ease(u / 0.7)
-	local hard = (2 * max(0, from.Y - to.Y) + arc) / (LAND - FLY) -- с какой скоростью коснулся снега
+	local hard = (2 * max(0, from.Y - to.Y) + arc) / (LAND - off) -- с какой скоростью коснулся снега
 	local knees = one.doll.d.knees
 	if not knees then -- R6: ноги не гнутся, поэтому скорость гасит раньше, широко расставив их, и досаживается на снег
 		local h = if t < LAND then p.Y - to.Y else -hard * (t - LAND)
 		p = V3(p.X, to.Y + (h + math.sqrt(h * h + 1.4)) / 2 * (1 - ease((t - LAND - 0.05) / 0.2)), p.Z)
 	end
-	local drift = V3(to.X - from.X, 0, to.Z - from.Z) / (LAND - FLY) / 0.9 * 0.095 * fell * exp(-fell) -- тело ещё несёт вбок
-	s.hip = (p + drift) / k - V3(0, if knees then min(1.25, hard * 0.095 / math.exp(1) / k) * dip else 0, 0)
+	local drift = V3(to.X - from.X, 0, to.Z - from.Z) / (LAND - off) / 0.9 * 0.095 * fell * exp(-fell) -- тело ещё несёт вбок
+	s.hip = (p + drift) / k - V3(0, if knees then min(1.5, hard * 0.095 / math.exp(1) / k) * dip else 0, 0)
 	local rest = 1 - ease(u / 0.3) -- поза, в которой сидел, тает в полёте, а не пропадает на толчке
 	s.lean = (ride.lean + V3(0.1, 0, 0)) * rest + V3(0.3 * dip - flip, turn, 0)
 	s.back = (ride.back + V3(0.18, 0, 0)) * rest + V3(0.55 * tuck + 0.3 * dip - 0.12 * ease((t - LAND - 0.12) / 0.2), 0, 0)
