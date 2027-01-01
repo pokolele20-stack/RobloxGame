@@ -448,7 +448,7 @@ local function flying(one: One, dt: number, base: CFrame): CFrame -- высот�
 				hear(base.Position, "jump", 0.8, 0.5)
 			end
 		end
-	elseif up < 0.35 and vy < 4 then
+	elseif up < (if one.look.glide and vy < -1 then 0.1 else 0.35) and vy < 4 then -- на крыльях спускается тихо: до снега доходит сам, а не проваливается на последней пяди
 		one.air, one.landed = 0, 0
 		one.body.phase = one.look.touch or 0.43
 		Kit.hit(one.body, clamp(-one.vy, 0, 90) * 0.2 * (one.look.soak or 1) * one.body.s) -- soak: сколько удара гасят ноги
@@ -610,7 +610,9 @@ local function rider(one: One, dt: number)
 			base, want, swift = (one.look.arrive :: any)(one, base, dt, TOOLS)
 		end
 		one.at = base
-		b.own.glance = 0.5 * one.side
+		if not one.look.arrive then -- свой приход сам решает, куда смотрит зверь
+			b.own.glance = 0.5 * one.side
+		end
 		Kit.move(b, dt, base, want, swift, 0, if dig then nil else 0)
 		if left <= 0 then
 			if not one.look.mound then -- иначе бугор уже под игроком, дальше его ведёт посадка
@@ -805,7 +807,7 @@ local function rider(one: One, dt: number)
 		local leave = one.look.leave
 		local want, long = leave.pose(one, t)
 		if not one.look.depart or one.look.watch then
-			watch(b, one.goal, one.root.Position, t > leave.off, dt)
+			watch(b, one.goal, one.root.Position, t > (leave.watch or leave.off), dt) -- leave.watch: седок ещё стоит на самой голове, поворачивать её рано
 		end
 		Kit.move(b, dt, one.goal, want, long, 0, 0)
 		Saddle.feel(one, dt)

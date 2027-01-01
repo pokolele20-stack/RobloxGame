@@ -9,7 +9,7 @@ import glob
 FONT=ImageFont.truetype((glob.glob('/usr/share/fonts/**/DejaVuSans.ttf',recursive=True)+glob.glob('/usr/share/fonts/**/*.ttf',recursive=True))[0],10)
 def cf(a): a=np.array(a); return a[3:].reshape(3,3),a[:3]
 def main(src,view,sel,out,cols=6,w=330,zoom=1.0,mark=None):
-    D=json.load(open(src)); F=D['frames']; k=D['kind']; bones,names,par,ms,pal=pv.load(k)
+    D=json.load(open(src)); F=D['frames']; k=D['kind']; S0['s']=next((f['s'] for f in F if f.get('s')),1); bones,names,par,ms,pal=pv.load(k)
     if ':' in sel: a,b,c=(sel.split(':')+['1'])[:3]; sel=list(range(int(a or 0),min(int(b or len(F)),len(F)),int(c)))
     else: sel=[int(x) for x in sel.split(',')]
     S0['s']=next((f['s'] for f in F if f.get('s')),1)

@@ -492,13 +492,12 @@ if look.glide then
 	run(3.4, function(one) far = AT.Z - one.root.Position.Z if not up and far > 60 - 17 - look.nose * one.body.s then up = true vy = 50 * look.spring end end)
 	check("через забор в 3,4 перелетает", far > 64, string.format("%.1f", far))
 	walls:ClearAllChildren() me.attrs.Mount = nil clean("  слез за забором")
-	if string.find("--ARG", "inferno_dragon", 1, true) then
-	-- Трюк с огнём: сняли посреди пламени, лужа и уголь убраны.
+	-- Трюк: сняли посреди него, всё, что он выпустил, убрано. У дракона это пламя: лужа и уголь.
 	born() sit() run(9.6) local lit = Mount.all[me] and Mount.all[me].body.own.burn ~= nil me.attrs.Mount = nil
-	check("огонь пошёл", lit) clean("  слез посреди огня")
+	if KIND == "inferno_dragon" then check("огонь пошёл", lit) end
+	clean("  слез посреди трюка")
 	born() sit() run(9.6) me.attrs.Mount = nil me.Character:Destroy() me.Character = nil step() step()
-	born() clean("  погиб посреди огня")
-	end
+	born() clean("  погиб посреди трюка")
 end
 -- 8. Змея: виток и колесо переходят друг в друга, ног нет.
 task.wait()
@@ -647,10 +646,14 @@ do
 	local rig = one.body.rig
 	me.attrs.Mount = nil
 	local last, head, all2 = {}, { 0, 0, "" }, { 0, 0, "" }
-	local off, n = nil, 0
+	local off, n, twist = nil, 0, 999
 	while n < 140 do
 		step() n += 1
 		if not Mount.all[me] and not off then off = n end
+		if not off and one.doll.spec then -- куда нарисован седок и куда смотрит его корень: в конце схода это одно и то же, иначе он перевернётся за несколько кадров
+			local _, a = (one.goal.Rotation * CFrame.Angles(0, one.doll.spec.lean.Y * (if one.side < 0 then 1 else -1), 0)):ToObjectSpace(one.root.CFrame.Rotation):ToEulerAnglesYXZ()
+			twist = math.deg(math.abs(a))
+		end
 		if off and n > off + 50 then break end
 		for _, node in rig.nodes do
 			local w = node.world
@@ -669,6 +672,7 @@ do
 	local function say(q) return string.format("%.0f° за кадр, %s, кадр %d от начала схода (прощание с кадра %s)", q[1], q[3], q[2], tostring(off)) end
 	check("сход и прощание: голова без щелчка", head[1] <= 14, say(head))
 	check("сход и прощание: остальные кости без щелчка", all2[1] <= 32, say(all2))
+	check("сошёл лицом туда, куда смотрит корень: не перевернётся рывком", twist <= 20, string.format("%.0f°", twist))
 	clean("  простился и ушёл")
 	HZ = was
 end
