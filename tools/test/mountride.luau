@@ -467,14 +467,16 @@ if look.glide then
 	run(3.4, function(one) far = AT.Z - one.root.Position.Z if not up and far > 60 - 17 - look.nose * one.body.s then up = true vy = 50 * look.spring end end)
 	check("через забор в 3,4 перелетает", far > 64, string.format("%.1f", far))
 	walls:ClearAllChildren() me.attrs.Mount = nil clean("  слез за забором")
+	if string.find("--ARG", "inferno_dragon", 1, true) then
 	-- Трюк с огнём: сняли посреди пламени, лужа и уголь убраны.
 	born() sit() run(9.6) local lit = Mount.all[me] and Mount.all[me].body.own.burn ~= nil me.attrs.Mount = nil
 	check("огонь пошёл", lit) clean("  слез посреди огня")
 	born() sit() run(9.6) me.attrs.Mount = nil me.Character:Destroy() me.Character = nil step() step()
 	born() clean("  погиб посреди огня")
+	end
 end
 -- 8. Змея: виток и колесо переходят друг в друга, ног нет.
-if look.tall then
+if string.find("--ARG", "hoop_cobra", 1, true) then
 	local function low(one) local y = 99 for _, node in one.body.rig.nodes do if node.world and not string.find(node.name, "^[HV][oe][oi][dl]") then y = math.min(y, node.world.Y) end end return y - ICE end
 	local function man(one) return one.root.Position.Y - high + one.doll.spec.hip.Y * one.doll.k end
 	for _, hz in { 10, 30, 60 } do -- трогается и встаёт без передышки

@@ -1,0 +1,84 @@
+--!strict
+-- Водяные под седлом: общее для тех, кто плывёт по снегу без лап (нарвал, удильщик, слизень, левиафан). Здесь только счёт: как мягко догнать, как вылететь из сугроба, как уплыть. Чем кто гребёт и как сажает, решает файл вида.
+local Env = require(script.Parent.Parent.Env)
+local Kit = require(script.Parent.Kit)
+local Sound = require(script.Parent.Parent.Sound)
+local Sea = {}
+local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
+local sin, pi, max, min, clamp, exp = math.sin, math.pi, math.max, math.min, math.clamp, math.exp
+local ease = Kit.ease
+
+function Sea.flip(v: Vector3, side: number): Vector3 -- место слева от зверя для того, кто садится справа
+	return if side > 0 then V3(-v.X, v.Y, v.Z) else v
+end
+function Sea.step(t: number, from: Vector3, to: Vector3, a: number, c: number, high: number): Vector3 -- стопа переносится с a до c секунды
+	local u = clamp((t - a) / (c - a), 0, 1)
+	return from:Lerp(to, ease(u)) + V3(0, high * sin(pi * u), 0)
+end
+-- Число догоняет цель и само помнит, где было: сколько раз за кадр ни спроси, сдвинется один раз. Походка пропала, а седок выпрямился плавно.
+function Sea.soft(one: any, key: string, t: number, goal: Vector3, rate: number): Vector3
+	local all: { [string]: any } = one.soft_ or {}
+	one.soft_ = all
+	local e = all[key]
+	if not e then
+		e = { t = t, was = goal, now = goal, dt = 0 }
+		all[key] = e
+	elseif e.t ~= t then
+		e.dt, e.t, e.was = clamp(t - e.t, 0, 0.2), t, e.now
+	end
+	local now = (e.was :: Vector3):Lerp(goal, 1 - exp(-e.dt * rate))
+	e.now = now
+	return now
+end
+-- Цепь костей на пружинах: каждая тянется к своему углу (вниз, вбок, набок), кончик отстаёт. list: { кость, частота, затухание }.
+type Link = { i: number, w: number, z: number, x: Vector3, v: Vector3 }
+function Sea.chain(b: any, list: { any }): { Link }
+	local out: { Link } = {}
+	for _, q in list do
+		table.insert(out, { i = b.index[q[1]], w = q[2] * pi * 2, z = q[3], x = Vector3.zero, v = Vector3.zero })
+	end
+	return out
+end
+function Sea.bend(b: any, l: Link, goal: Vector3, dt: number)
+	local n = max(1, math.ceil(dt / 0.01))
+	local h = dt / n
+	for _ = 1, n do
+		l.v += (l.w * l.w * (goal - l.x) - 2 * l.z * l.w * l.v) * h
+		l.x += l.v * h
+	end
+	b.rig.nodes[l.i].rot = A(0, l.x.Y, 0) * A(l.x.X, 0, l.x.Z)
+end
+-- Из-под снега: бугор дрожит, потом зверь вылетает, плюхается и закачивается. Отдаёт высоту и сколько секунд он уже снаружи.
+function Sea.rise(one: any, t: number, tools: any, out: number, deep: number, over: number, size: number): (number, number)
+	local at = one.goal.Position
+	tools.mound(one, at, if t < out then ease(t / out) else 1 - ease((t - out) / 0.3), if t < out then ease(t / out) * sin(t * 46) else 0, size)
+	local u = t - out
+	if u <= 0 then
+		return -deep, u
+	end
+	if not one.hits.out then
+		one.hits.out = true
+		tools.blast(at)
+	end
+	local up = 0.26
+	return if u < up then -deep + (deep + over) * (1 - (1 - u / up) ^ 2) else over * (1 - min(1, (u - up) / 0.24) ^ 2), u
+end
+-- Уплывает: с go секунды разгоняется и сворачивает на q.turn, с dive ныряет за long секунд. Отдаёт место, долю нырка и «пропал».
+function Sea.leave(q: any, dt: number, go: number, speed: number, dive: number, long: number): (CFrame, number, boolean)
+	local t = q.t
+	if t > go then
+		q.v += (speed - q.v) * (1 - exp(-dt * 3.2))
+		local curve = clamp(q.turn * 4, -2.6, 2.6) * min(1, (t - go) / 0.3) * dt
+		q.turn -= curve
+		q.at = q.at * A(0, curve, 0) * CF(0, 0, -q.v * dt)
+	end
+	local w = clamp((t - dive) / long, 0, 1)
+	return q.at, w, w >= 1
+end
+function Sea.hear(at: Vector3, name: string, pitch: number, loud: number)
+	local far = (Env.camera().CFrame.Position - at).Magnitude
+	if far < 80 then
+		Sound.play(name, pitch, loud * (1 - far / 80))
+	end
+end
+return Sea
