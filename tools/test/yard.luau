@@ -96,6 +96,20 @@ local run = when("chief", 1010, false)
 pass(30) set(run - 0.5) x, z = to("chief", run, 5) pet(b, 1, "chief", 1, x, z, 1, run) check("на бегу можно", #sent == 3 and math.abs(now().stop - run) < 0.01) table.remove(sent)
 pass(30) set(two) a.attrs.Yard = Rules.hold(a.attrs.Yard, two, "h") x, z = to("chief", two, 8) pet(b, 1, "chief", 1, x, z, 1, two) check("во время встречи можно", #sent == 3) table.remove(sent)
 pass(30) set(two) a.attrs.Yard = Rules.hold(a.attrs.Yard, two, "") pet(b, 1, "chief", 1, x, z, 1, two) check("пока гладит другой, нельзя", #sent == 2) set(two) people[b].data.Met = {} pet(b, 1, "chief", 1, x, z, 1, two) table.remove(sent)
+do -- зов через Net: ответ обязан быть Result, иначе экран получает ошибку
+	local real, asked = Paths.beckon, nil
+	Paths.beckon = function(_, role, x, z) asked = { role, x, z } return true end
+	people[a].data.Pets = { wolf1 = { s = "storm_wolf", m = "normal", x = 0 } }
+	set(two) people[a].at = (Plots.yard(1) * CFrame.new(3, 3, 20)).Position
+	local call = calls["Yard.Beckon"].handler
+	local yes, no = call(a, "wolf1"), call(a, "чужой")
+	check("зов: ответ по правилам Net, зверь побежал", type(yes) == "table" and yes.ok == true and yes.data == true, asked and asked[1])
+	check("зов: имя зверя и место игрока", asked and asked[1] == Rules.name("wolf1") and math.abs(asked[2] - 3) < 0.1 and math.abs(asked[3] - 20) < 0.1)
+	check("зов чужого: ответ есть, но нет", type(no) == "table" and no.ok == true and no.data == false)
+	people[a].at = (Plots.yard(1) * CFrame.new(3, 3, 200)).Position
+	check("издалека не зовут", call(a, "wolf1").data == false)
+	Paths.beckon = real
+end
 -- Знакомство и уход посреди сцены
 pass(30)
 check("досмотрел до конца: знакомы", people[b].data.Met.storm_wolf == true)
