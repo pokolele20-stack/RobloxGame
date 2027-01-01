@@ -194,6 +194,7 @@ local function note(key, v, limit, over) local w = worst[key] if not w or (if ov
 local function legs(one, mark)
 	local b = one.body
 	if not b.base then return end
+	if b.own.open then old, worst.rot = {}, nil return end -- рассыпался на куски: сустав, стопа и кость считать не от чего
 	if b.rig:node("Body").Y < 1 then old, worst.rot = {}, nil return end -- под снегом не видно
 	for _, l in b.legs do
 		local n1, n2, n3 = b.rig.nodes[l.b[1]], b.rig.nodes[l.b[2]], l.b[3] and b.rig.nodes[l.b[3]]
@@ -215,7 +216,8 @@ local function legs(one, mark)
 			local heel = if n3 then m * V3.new(0, -l.a.Y, l.heel) else m * (l.v2 - V3.new(0, l.a.Y, -l.heel))
 			local was = old[l.name]
 			if l.mode == "on" and vy <= 0 and was and was.mode == "on" and not l.tear and not (b.o and b.o.dug) then note(mark .. ": носок едет " .. l.name, (if l.roll + was.roll > 0 then V3.new(toe.X - was.toe.X, 0, toe.Z - was.toe.Z) else V3.new(heel.X - was.heel.X, 0, heel.Z - was.heel.Z)).Magnitude, 0.2 * b.s, true) end -- стоит, значит край, на котором катится стопа, на месте; кадр отрыва не в счёт
-			old[l.name] = { toe = toe, heel = heel, p = m * V3.new(0, -l.a.Y, 0), mode = l.mode, roll = l.roll, r = old[l.name] and old[l.name].r }
+			if was and was.mode == "on" and l.mode ~= "on" and not l.front and b.info.speed > 0.85 * b.look.run and mark == "бег" and not b.look.upright then note(mark .. ": на отрыве стопа позади таза, доля ноги", was.behind, if n3 then 0.4 else 0.28, false) end -- то же правило в mountride
+			old[l.name] = { toe = toe, heel = heel, p = m * V3.new(0, -l.a.Y, 0), mode = l.mode, roll = l.roll, behind = (CFrame.lookAlong(V3.zero, one.at.LookVector):Inverse() * (l.p + CFrame.Angles(0, l.yaw, 0) * V3.new(0, 0, -l.tip) - hip)).Z / (l.full + l.tip), r = old[l.name] and old[l.name].r }
 		end
 		if one.at.UpVector.Y > 0.9 then
 			local knee = n2.world.Position
@@ -248,6 +250,7 @@ local function snap(one, mark)
 	f.man = {} for n, p in parts do if n ~= "HumanoidRootPart" then f.man[n] = { comps(p.CFrame), { p.Size.X, p.Size.Y, p.Size.Z } } end end
 	f.props = {} for _, p in props:GetDescendants() do if p:IsA("BasePart") and p.Color and p.Transparency < 0.98 and p.CFrame.Y > -50 and p.Size.Magnitude > 0.1 then table.insert(f.props, { comps(p.CFrame), { p.Size.X, p.Size.Y, p.Size.Z }, { p.Color.R, p.Color.G, p.Color.B }, r3(p.Transparency), if p.ClassName == "WedgePart" then "Wedge" else tostring(p.Shape or "") }) end end
 	f.cam = comps(cam.CFrame)
+	f.core = one and one.body.own.thin or 0
 	f.veil = if Mount.veil and rig and Mount.veil.rig == rig then r3(Mount.veil.now) else 0
 	if one and one.body.base and one.body.rig.stood then
 		local b = one.body
@@ -379,7 +382,7 @@ for _, w in string.split(WHAT, ",") do
 	elseif w == "stop" then stick = F run(1, "", false) stick = V3.zero run(1, "встал", true)
 	elseif w == "turn" then stick = F run(0.6, "", false) run(2.2, "поворот", true, function(t) stick = V3.new(math.sin(t * 2.4), 0, -math.cos(t * 2.4)) end)
 	elseif w == "jump" then stick = V3.zero run(if Mount.all[me] and Mount.all[me].body.snake then 1.8 else 0.8, "", false) jump() run(1.6, "прыжок", true)
-	elseif w == "leap" then stick = F run(1.2 - 3 / 60, "", false) run(3 / 60, "прыжок с бега", true) jump() run(1.6, "прыжок с бега", true)
+	elseif w == "leap" then stick = F run((tonumber(process.env.RUN) or 1.2) - 3 / 60, "", false) run(3 / 60, "прыжок с бега", true) jump() run(1.6, "прыжок с бега", true)
 	elseif w == "fly" then stick = F run(1, "", false) jump() run(0.5, "полёт", true) Mount.jump() run(2.4, "полёт", true)
 	elseif w == "trick" then stick = V3.zero run(if Mount.all[me] and Mount.all[me].body.snake then 2 else 1, "", false) local one = Mount.all[me] one.calm, one.tired, one.hits.twice = 1, 9, true run(one.look.trick.long + 0.6, "трюк", true)
 	elseif w == "morph" then -- вид с двумя телами (кобра): прыжок посреди перехода, в обе стороны

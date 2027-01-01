@@ -290,7 +290,7 @@ local LAG = 0.13
 local function jerk(t: number): (number, number, number)
 	local wind, heave, side = 0, 0, 0
 	for n, at in DIG do
-		local w, h = hill(t, at - 0.22, at - 0.07, at - 0.04, at + 0.04), hill(t, at - 0.05, at + 0.06, at + 0.1, at + 0.25) * (if n == 3 then 1.15 else 1)
+		local w, h = hill(t, at - 0.22, at - 0.07, at - 0.04, at + 0.04), hill(t, at - 0.05, at + 0.06, at + 0.1, at + 0.25) * (if n == 3 then 1.08 else 1)
 		wind, heave, side = wind + w, heave + h, side + h * (if n % 2 == 1 then 1 else -1)
 	end
 	return wind, heave, side

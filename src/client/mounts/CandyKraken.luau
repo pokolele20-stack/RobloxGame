@@ -595,6 +595,7 @@ function Kraken.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame,
 	end
 	local up = ease((t - 0.34) / 0.62)
 	local deep = -13.5 * (1 - up) + 0.9 * hill(t, 0.75, 0.98, 1.0, 1.28)
+	deep += Sea.hidden(t, 0.34, 3)
 	own.floor, own.rise = at.Y, t
 	if t > 0.95 and not one.hits.cry then
 		one.hits.cry = true

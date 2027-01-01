@@ -202,12 +202,12 @@ function Hoop.finish(o: any, b: any, dt: number)
 	-- Катилась и встала: раскрывается не сразу, иначе от дрожащей ручки мигала бы между витком и колесом.
 	e.goal = if want or e.goal == 1 and not own.perch and b.state == "idle" and e.calm < 0.35 then 1 else 0
 	if not b.snake then
-		b.snake, e.w = e, e.goal
+		b.snake, e.w = e, if b.own.morph then 0 else e.goal -- из двора: лежала змейкой, сворачивается на ходу
 	end
 	own.rolling = e.goal
 	own.peek = (own.peek or 0) + ((own.peeks or 0) - (own.peek or 0)) * (1 - exp(-dt * 9)) -- чесание оборвалось: голова отворачивается, а не щёлкает
 	local was = e.w
-	e.w = clamp(e.w + clamp(e.goal - e.w, -dt / (if own.perch == 1 then 0.8 else 0.46), dt / (if own.nod then 0.6 else 0.5)), 0, 1) -- прощается: сворачивается спокойнее, шея не щёлкает
+	e.w = clamp(e.w + clamp(e.goal - e.w, -dt / (if own.perch == 1 then 0.8 else 0.49), dt / (if own.nod then 0.8 else 0.5)), 0, 1) -- прощается: сворачивается спокойнее, шея не щёлкает
 	if was == 0 and e.w > 0 then
 		e.ph, e.spin = PARK, 0
 	end
@@ -582,6 +582,9 @@ function Hoop.stunt(one: any, u: number, s: Stance.Spec, hands: any, dt: number,
 	else
 		local f = one.fly
 		local real = max(dt, 1e-3)
+		if t > BOOM + 0.42 and not f.kick then -- на самом ходу шеи отталкивается сам
+			f.kick, f.v = true, max(f.v, 20)
+		end
 		f.v -= GRAVITY * real
 		f.y += f.v * real
 		if f.y <= seat or f.done then
