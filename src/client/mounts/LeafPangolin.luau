@@ -175,15 +175,16 @@ end
 -- Веер под игроком
 ---------------------------------------------------------------------------
 -- Хвост кладут вбок, общее lay поднимает только лежащий сзади: здесь кость поворачивается от снега в ту сторону, куда провалился лист.
-local BEDS = { { "Tail", "Tail2", 0.4 }, { "Tail2", "Tail3", 0.3 }, { "Tail3" } }
+local BEDS: { any } = { { "Tail", "Tail2", 0.4 }, { "Tail2", "Tail3", 0.3 }, { "Tail3" } }
 function Beast.plant(b: any, _: CFrame?)
 	local ground = b.rig.ground
 	if b.gripped or not ground then
 		return
 	end
 	local s, snow = b.s, 0.05 * b.s - (b.info.up or 0)
+	local w = if b.freed then ease((b.t - b.freed - 0.2) / 0.3) else 1 -- раскрывается из клубка: сперва хвост выходит из-под брюха
 	for _, bed in BEDS do
-		local name: string, child: string? = bed[1], bed[2]
+		local name: string, child: string?, thick: number? = bed[1], bed[2], bed[3]
 		local node, list = b.rig.nodes[b.index[name]], ground.low[name]
 		for _ = 1, if child then 2 else 5 do
 			local bone = Kit.bone(b, name)
@@ -204,12 +205,12 @@ function Beast.plant(b: any, _: CFrame?)
 				check(V3(q[1], q[2], q[3]), snow)
 			end
 			if child then
-				check((b.homes[child] - b.homes[name]) / s, snow + (bed[3] :: any) * s)
+				check((b.homes[child] - b.homes[name]) / s, snow + (thick or 0) * s)
 			end
 			if not axis then
 				break
 			end
-			node.rot *= CFrame.fromAxisAngle(bone:VectorToObjectSpace(axis), best)
+			node.rot *= CFrame.fromAxisAngle(bone:VectorToObjectSpace(axis), best * w)
 		end
 	end
 end
@@ -249,7 +250,7 @@ function Beast.berth(one: any): CFrame
 end
 local DOWN = { V3(-0.26, -1.21, 0.04), V3(1.02, -0.62, 0.23), V3(0.66, 0.09, -0.1) }
 local BOARD = {
-	{ 0, DOWN[1], DOWN[2], DOWN[3] }, { LIFT, DOWN[1], DOWN[2], DOWN[3] }, { 0.74, V3(-0.45, -0.62, 0), V3(0.5, -0.5, 0), V3(1.15, 0, 0.05) },
+	{ -0.24, V3(0.1, -1.5, 0), V3(0.6, -1.2, 0), V3(2.4, 0, 0) }, { -0.04, DOWN[1], DOWN[2], DOWN[3] }, { LIFT, DOWN[1], DOWN[2], DOWN[3] }, { 0.74, V3(-0.45, -0.62, 0), V3(0.5, -0.5, 0), V3(1.15, 0, 0.05) },
 	{ SLIDE, V3(-1.1, -0.06, 0), V3(0, 0, 0), V3(1.72, 0, 0) }, { 1.26, V3(-1.15, 0, 0), V3(0.02, 0, 0), V3(1.8, 0, 0) },
 	{ 1.5, V3(-0.5, 0, 0), V3(0.3, 0, 0), V3(1.35, 0, 0), rest = true }, { 1.95, REST[1], REST[2], REST[3], rest = true },
 }
@@ -261,7 +262,13 @@ function P.board(o: Kit.Pose, _: number, i: Kit.Info)
 	local heave, carry, sag = hill(t, LIFT - 0.16, LIFT, LIFT + 0.04, LIFT + 0.24), hill(t, LIFT, LIFT + 0.24, 1.2, SAT + 0.1), hill(t, SAT - 0.02, SAT + 0.1, SAT + 0.14, SAT + 0.42)
 	o.look = -side * keys({ { 0, 0.95 }, { 0.5, 1 }, { 0.85, 0.75 }, { 1.2, 0.1 }, { 1.5, 0 } }, t)
 	o.tilt = -side * keys({ { 0, 0.16 }, { 0.5, 0.2 }, { 1.2, 0 } }, t)
-	o.y += -0.13 * heave + 0.04 * carry - 0.14 * sag
+	o.y += 0.5 * hill(t, -0.42, -0.3, -0.18, 0.02) + 0.1 * (1 - ease(t / 0.3)) - 0.13 * heave + 0.04 * carry - 0.14 * sag -- последний шаг делает на высоких ногах
+	if t < -0.14 then -- из клубка: ноги раскрываются вниз и встают
+		local w = ease((t + 0.42) / 0.26)
+		o.fBL, o.fBR, o.cBL, o.cBR = 1, 1, 0.9 * (1 - w), 0.9 * (1 - w)
+		o.BL = V3(-0.1 * (1 - w), 0.72 - (0.72 + o.y) * w, 0.05)
+		o.BR = o.BL
+	end
 	o.pitch += 0.03 * heave - 0.16 * carry + 0.05 * sag
 	o.x = -side * 0.1 * hill(t, LIFT - 0.1, LIFT + 0.1, 0.74, SLIDE) -- вес веера тянет вбок, таз уходит в другую сторону
 	o.roll = side * 0.06 * hill(t, LIFT - 0.1, LIFT + 0.1, 0.74, SLIDE)
@@ -283,7 +290,7 @@ end
 -- В клубке хвост держится мышцами: вращение его не раскидывает.
 local function grip(b: any, held: boolean)
 	if b.gripped ~= held then
-		b.gripped = held
+		b.gripped, b.freed = held, b.t
 		for _, q in b.soft do
 			q.g = if held then 0 else Beast.soft[q.name][3]
 		end
@@ -296,8 +303,16 @@ function Beast.arrive(one: any, base: CFrame, _: number, tools: any): (CFrame, s
 	b.own.side = one.side
 	grip(b, one.hits.dig and left > LAID)
 	if left < LAID then
-		b.own.board = 0
-		want, swift = "board", LAID
+		b.own.board = if one.hits.dig then -left else 0
+		want, swift = "board", if one.hits.dig then 0.2 else LAID
+		if one.hits.dig and left < 0.2 and not one.hits.sweep then -- веер проходит под боком и черпает снег
+			one.hits.sweep = true
+			local p = base * CF(one.side * 3, 0.3, -1)
+			Fx.burst(p * A(0, -one.side * 0.9, 0) * A(0.5, 0, 0), 12, KICK)
+			Fx.burst(p * A(0.6, 0, 0), 5, SHED)
+			tools.puff(p.Position, 0.8)
+			tools.hear(p.Position, "snow_shake", 1.2, 0.5)
+		end
 	elseif one.hits.dig then
 		local p = one.start.Position
 		local w = if t < DIG then ease(t / DIG) else 1 - ease((t - DIG) / 0.3)
@@ -489,9 +504,9 @@ function P.trick(o: Kit.Pose, _: number, i: Kit.Info)
 	o.tilt += 0.2 * shake * sin(t * 29 + 0.7)
 	o.jaw += 0.3 * hill(t, POP, POP + 0.12, 3.25, 3.4) + 0.12 * aim
 	paws(o, 0.45 * aim + 0.5 * fly + 0.3 * deep, sweep * sin(t * 15) + aim * sin(t * 23))
-	-- Хвост метёт по снегу; на вилянии торчит вверх и дрожит; в куче веер наружу, как флажок.
-	o.Tail = o.Tail:Lerp(V3(0.02, 1.15 * wag, 0), sweep):Lerp(V3(-0.75, 0.35 * butt, 0), aim):Lerp(V3(-0.35, 0, 0), fly):Lerp(V3(-0.85, 0.2 * sin(t * 15), 0), deep):Lerp(V3(-0.2, 0, 0), hop)
-	o.Tail2 = o.Tail2:Lerp(V3(0.4, 0.75 * wag, 0), sweep):Lerp(V3(0, 0.3 * aim * sin(t * 23 - 0.8), 0), aim):Lerp(V3(0.1, 0, 0), fly):Lerp(V3(0, 0.25 * sin(t * 15 - 0.8), 0), deep):Lerp(V3(0.2, 0, 0), hop)
+	-- Хвост метёт по снегу; дальше лежит с дальнего от камеры бока, чтобы не закрыть ни седока, ни кучу: дрожит на вилянии, в куче торчит флажком.
+	o.Tail = o.Tail:Lerp(V3(0.02, 1.15 * wag, 0), sweep):Lerp(V3(-0.3, 0.8 * way + 0.3 * butt, 0), aim):Lerp(V3(-0.35, 0.5 * way, 0), fly):Lerp(V3(-0.5, 0.95 * way + 0.15 * sin(t * 15), 0), deep):Lerp(V3(-0.2, 0, 0), hop)
+	o.Tail2 = o.Tail2:Lerp(V3(0.4, 0.75 * wag, 0), sweep):Lerp(V3(0.1, 0.3 * way + 0.3 * aim * sin(t * 23 - 0.8), 0), aim):Lerp(V3(0.1, 0, 0), fly):Lerp(V3(-0.1, 0.25 * way + 0.25 * sin(t * 15 - 0.8), 0), deep):Lerp(V3(0.2, 0, 0), hop)
 	o.Tail3 = o.Tail3:Lerp(V3(0.55, 0.5 * wag, 0), sweep):Lerp(V3(0.9, 0.35 * aim * sin(t * 23 - 1.6), 0), aim):Lerp(V3(1.4, 0, 0), fly):Lerp(V3(0.95, 0.3 * sin(t * 15 - 1.6), 0), deep):Lerp(V3(1.3, 0, 0), hop)
 	-- Ноги: стоят там, где тело; в прыжках вытянулись назад, поджались и вышли вперёд.
 	o.BL, o.BR = V3(0, 0, o.z), V3(0, 0, o.z)
@@ -512,21 +527,20 @@ Beast.trick = { long = LONG, sound = (POP + 0.05) / LONG, event = "big" }
 local FLOOD: Make.Burst = { color = LEAF[1], color2 = LEAF[4], size = 0.7, life = 1.3, speed = 17, spread = 42, gravity = 26, drag = 1.4 }
 local PILE = -5.6 -- где куча, studs перед зверем
 -- Где лист: n по порядку, летит из-под веера дугой в кучу, потом её разносит прыжком.
-local HEAP: { any } = { { V3(0, 0.1, 0), V3(6.4, 3.6, 5.6), 6 }, { V3(-1.9, 0.1, 0.9), V3(4.2, 2.7, 4), 2 }, { V3(1.9, 0, 0.5), V3(4.4, 2.5, 3.8), 4 }, { V3(0.5, 0.2, -1.7), V3(4.6, 2.5, 3.6), 1 }, { V3(-0.5, 1, 0.3), V3(3.6, 2.6, 3.2), 5 } }
+local HEAP: { any } = { { V3(0, 0.1, 0), V3(6.4, 3.6, 5.6), 6 }, { V3(-1.9, 0.1, 0.9), V3(4.2, 2.7, 4), 1 }, { V3(1.9, 0, 0.5), V3(4.4, 2.5, 3.8), 1 }, { V3(0.5, 0.2, -1.7), V3(4.6, 2.5, 3.6), 6 }, { V3(-0.5, 1, 0.3), V3(3.6, 2.6, 3.2), 2 } }
 local function leaves(one: any, t: number, tools: any, way: number)
 	local base: CFrame = one.at
-	local s = one.body.s
 	local heap = 0
 	for w, at0 in SWEEP do
 		local side = -way * (if w == 2 then -1 else 1)
-		for m = 1, 6 do
-			local n = (w - 1) * 6 + m
+		for m = 1, 8 do
+			local n = (w - 1) * 8 + m
 			local r1, r2, r3 = sin(n * 12.99) * 0.5 + 0.5, sin(n * 78.2) * 0.5 + 0.5, sin(n * 37.7) * 0.5 + 0.5
-			local go = at0 + 0.02 * m
+			local go = at0 + 0.016 * m
 			local u = clamp((t - go) / (0.42 + 0.14 * r1), 0, 1)
 			if u > 0 then
 				if u >= 1 then
-					heap = max(heap, n / 18)
+					heap = max(heap, n / 24)
 				end
 				local from = V3(side * (3 + 1.6 * r2), 0.5, 3.4 - r3)
 				local a = n * 2.4
@@ -546,7 +560,7 @@ local function leaves(one: any, t: number, tools: any, way: number)
 					big = 1 - ease((t - 4.25 - 0.3 * r1) / 0.25)
 				end
 				if big > 0.02 then
-					tools.lump(one, "leaf" .. n, V3(1.35, 0.3, 0.85) * (0.8 + 0.5 * r3) * big, base * CF(p) * turn, LEAF[n % 6 + 1])
+					tools.thing(one, "leaf" .. n, "ask2_leaf", V3(2.2, 0.34, 1.33) * (0.75 + 0.4 * r3) * big, base * CF(p) * turn, LEAF[n % 6 + 1])
 				else
 					tools.bare(one, "leaf" .. n)
 				end
@@ -568,7 +582,6 @@ local function leaves(one: any, t: number, tools: any, way: number)
 			end
 		end
 	end
-	local _ = s
 end
 function Beast.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number, tools: any)
 	local t, b = u * LONG, one.body
@@ -635,15 +648,14 @@ function Beast.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number,
 		s.rh = s.rh:Lerp(V3(0.9, 1.25, -0.4), air):Lerp(V3(-0.15, 0.85, -0.85), hide):Lerp(keys({ { HOME - 0.06, V3(0.35, 0.9, -0.6) }, { HOME + 0.14, V3(-0.1, 1.72, -0.35) }, { HOME + 0.24, V3(-0.1, 1.74, -0.3) }, { HOME + 0.4, V3(1.2, 1.2, -0.5) }, { LONG, V3(0.9, 0.4, -0.6) } }, t), take)
 	end
 	Saddle.rest(one, s, 0.5 * air + 0.25 * hill(t, BACK, BACK + 0.14, HOME - 0.12, HOME))
-	local head = one.char and one.char:FindFirstChild("Head")
+	local head = one.char:FindFirstChild("Head") :: BasePart?
 	if head and t > HIT and t < HOME + 0.62 then -- лист на макушке
-		local top: CFrame = head.CFrame * CF(0.1, 0.62 * one.doll.k, 0) * A(0.15, 0.6, 0.2)
+		local top: CFrame = one.doll.man.head * CF(0.1, head.Size.Y * 0.5 + 0.14, 0) * A(0.15, 0.6, 0.2)
 		local v = t - HOME - 0.24
 		if v > 0 then -- смахнул
-			own.leafX = own.leafX or 0
 			top = CF(top.Position + base:VectorToWorldSpace(V3(5 * v, 3.5 * v - 12 * v * v, -1.5 * v))) * A(6 * v, 4 * v, 0)
 		end
-		tools.lump(one, "hat", V3(1.3, 0.26, 0.85) * min(1, (t - HIT) * 9), top, LEAF[5])
+		tools.thing(one, "hat", "ask2_leaf", V3(1.9, 0.3, 1.15) * min(1, (t - HIT) * 9), top, LEAF[5])
 	else
 		tools.bare(one, "hat")
 	end
