@@ -36,7 +36,7 @@ local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local sin, cos, pi, abs, max, min, clamp, exp, sqrt = math.sin, math.cos, math.pi, math.abs, math.max, math.min, math.clamp, math.exp, math.sqrt
 local ease, near, hill = Kit.ease, Kit.near, Kit.hill
 local FLAT = V3(1, 0, 1)
-local DIG, LEAP, STEP = 0.55, 0.46, 1.9 -- сугроб вспухает, прыжок из него, шаг игрока навстречу
+local DIG, LEAP, STEP = 0.42, 0.46, 1.9 -- сугроб вспухает, прыжок из него, шаг игрока навстречу
 local WALK, FAR = 28, 150 -- шаг в лагере; дальше этого верховых не рисуем
 local SNOW: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("DDF1FF"), size = 1.1, life = 0.6, speed = 13, smoke = true, spread = 55, gravity = 22 }
 local CRUMB: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("BFE6FF"), size = 0.45, life = 0.6, speed = 19, spread = 38, gravity = 70 }
@@ -618,7 +618,7 @@ local function rider(one: One, dt: number)
 			if j < 1 then
 				b.own.leap = clamp(0.12 + 0.88 * j, 0, 1)
 				want = "air"
-				base *= CF(0, -one.look.height * (1.35 * (1 - ease((j + 0.1) / 0.42)) + 0.9 * (1 - ease((j + 0.4) / 0.35))) + 3 * (one.look.hop or 1) * max(0, sin(pi * clamp((j - 0.1) / 0.9, 0, 1))), 0)
+				base *= CF(0, -one.look.height * (1.35 * (1 - ease((j + 0.1) / 0.42)) + 0.9 * (1 - ease((j + 0.33) / 0.3))) + 3 * (one.look.hop or 1) * max(0, sin(pi * clamp((j - 0.1) / 0.9, 0, 1))), 0)
 			elseif not one.hits.down then
 				one.hits.down = true
 				b.phase = one.look.alight or one.look.touch or 0.43
