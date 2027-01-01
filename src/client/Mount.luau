@@ -847,10 +847,11 @@ local function rider(one: One, dt: number)
 		local function grip(side: number, h: any): any
 			local at = Kit.grip(b, side)
 			local n = V3(0.45 * side, 0.85, 0.1)
+			local pole = if look.elbow then look.elbow * V3(side, 1, 1) else nil -- куда смотрит локоть: между крыльями прижат
 			if h and h.p then
-				return { at = at:Lerp(h.p, h.on or 1), n = if h.n then n:Lerp(h.n, h.on or 1) else n, w = 1 }
+				return { at = at:Lerp(h.p, h.on or 1), n = if h.n then n:Lerp(h.n, h.on or 1) else n, w = 1, pole = pole }
 			end
-			return { at = at, n = n, w = if h and h.free then 1 - h.free else 1 }
+			return { at = at, n = n, pole = pole, w = if h and h.free then 1 - h.free else 1 }
 		end
 		o.lh, o.rh = grip(-1, hands.lh), grip(1, hands.rh)
 		for x, h in { o.lh, o.rh } do -- рука возвращается на загривок не прыжком
