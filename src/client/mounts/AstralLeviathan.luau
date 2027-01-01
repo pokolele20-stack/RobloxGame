@@ -26,7 +26,7 @@ local TOP, BACK = 2.74, 0.5 -- макушка планеты, где сидят:
 local LIFT = V3(0, 1.5, 0.8) -- висит над кораллами спины
 local LOW = -3.5 -- живот в ладони от снега
 local Whale: any = {
-	height = 11, run = 36, soak = 0.5, nose = 8.5, zoom = 23, bounce = 9, bow = 0.5, stoop = 0.02, turn = 1.0, room = 13, spring = 1.15, loft = 0.14, settle = 0.24, off = 10, print = 0, fidget = true, bye = true, close = 0.8, touch = 0.5,
+	height = 11, run = 36, soak = 0.5, nose = 8.5, zoom = 23, bounce = 9, bow = 0.5, stoop = 0.02, turn = 1.0, room = 13, spring = 1.15, loft = 0.14, settle = 0.24, off = 10, print = 0, fidget = true, bye = true, close = 0.88, touch = 0.5,
 	seat = V3(0, 18.4 + LOW, 3.3), on = "Planet", grip = { V3(0.9, 17, 0) }, wide = 3.2, hang = V3(1.5, -1.7, -0.5), legs = {},
 	gaits = { -- шаг это один мах хвоста вверх и вниз
 		{ name = "walk", gait = { from = 0, rate = function(v) return 0.45 + 0.035 * v end, duty = 0.5, high = {}, curl = {}, hit = 0, off = {} } },
@@ -594,15 +594,24 @@ end
 ---------------------------------------------------------------------------
 Whale.trick = { long = LONG, sound = 0.3, event = "big" }
 local T0, T1, BLOW, SLAP, DONE = 0.46, 2.5, 2.92, 3.76, 4.58 -- сорвалась с места; вернулась; кольцо рассыпалось; хвостом об снег; успокоился
-local R = V3(8.8, 14.4, 9.6) -- полуоси орбиты: вбок, вперёд за морду, назад
+local R = V3(10, 7.5, 17) -- орбита: вбок, над рогами, вперёд за морду
 local function angle(t: number): number -- сколько прошла, 0..2π
 	local u = clamp((t - T0) / (T1 - T0), 0, 1)
 	return 2 * pi * (0.55 * u + 0.45 * ease(u))
 end
+local function course(own: any): number -- улетает в сторону от камеры: 1 влево
+	return if (own.view or 1) > 0 then 1 else -1
+end
+local function over(a: number): number -- назад летит не мимо камеры, а поверху, над рогами
+	return ease((a / pi - 1) / 0.45) * (1 - ease((a / pi - 1.5) / 0.5))
+end
+local function wide(a: number): number
+	return 1 - 0.8 * ease((a / pi - 0.7) / 0.6)
+end
 function P.trick(o: any, _: number, i: Kit.Info)
 	rest(o, i)
 	local t = (i.own.trick or 0) * LONG
-	local a = angle(t)
+	local a, to = angle(t), course(i.own)
 	local wind = hill(t, 0.02, 0.32, 0.38, T0 + 0.12)
 	local flick = hill(t, 0.34, T0 + 0.06, T0 + 0.1, T0 + 0.5)
 	local fly = ease((t - T0) / 0.2) * (1 - ease((t - T1 + 0.25) / 0.3))
@@ -612,15 +621,15 @@ function P.trick(o: any, _: number, i: Kit.Info)
 	o.y = LOW - 0.7 * wind + 0.5 * flick + 0.25 * fly - 0.55 * catch + 1.5 * proud - 0.5 * slap
 	o.pitch = 0.1 * wind - 0.1 * flick - 0.05 * catch + 0.24 * proud - 0.07 * slap
 	-- Провожает её взглядом и кренится навстречу.
-	o.look = fly * 1.0 * sin(a) * (if a > pi * 1.5 or a < pi / 2 then 0.6 else 1)
-	o.tilt = 0.12 * fly * sin(a) + 0.08 * proud * sin(t * 4)
-	o.roll = -0.14 * fly * sin(a - 0.3)
+	o.look = to * fly * wide(a) * sin(a) * (if a > pi * 1.5 or a < pi / 2 then 0.6 else 1)
+	o.tilt = to * 0.12 * fly * wide(a) * sin(a) + 0.08 * proud * sin(t * 4)
+	o.roll = to * -0.14 * fly * sin(a - 0.3)
 	o.nose = 0.1 * wind + 0.08 * fly * max(0, -cos(a)) + 0.06 * proud
 	o.jaw = 0.06 + 0.16 * fly + 0.32 * proud
 	o.swell = 0.3 * hill(t, T1, BLOW - 0.1, BLOW, BLOW + 0.3)
-	o.Tail = V3(-0.1 * wind + 0.24 * flick - 0.2 * lash + 0.24 * slap, 0.14 * fly * sin(a), 0)
-	o.Tail2 = V3(0.1 - 0.3 * wind + 0.4 * flick + 0.05 * sin(t * 3) * proud - 0.34 * lash + 0.3 * slap, 0.16 * fly * sin(a - 0.3), 0)
-	o.Tail3 = V3(0.16 - 0.4 * wind + 0.5 * flick - 0.42 * lash + 0.3 * slap, 0.18 * fly * sin(a - 0.6), 0)
+	o.Tail = V3(-0.1 * wind + 0.24 * flick - 0.2 * lash + 0.24 * slap, to * 0.14 * fly * sin(a), 0)
+	o.Tail2 = V3(0.1 - 0.3 * wind + 0.4 * flick + 0.05 * sin(t * 3) * proud - 0.34 * lash + 0.3 * slap, to * 0.16 * fly * sin(a - 0.3), 0)
+	o.Tail3 = V3(0.16 - 0.4 * wind + 0.5 * flick - 0.42 * lash + 0.3 * slap, to * 0.18 * fly * sin(a - 0.6), 0)
 	fluke(o, -0.25 * wind + 0.4 * flick - 0.35 * lash + 0.3 * slap, 0.15 * proud)
 	local beat = sin(t * 4.2)
 	fin(o, "A1", -0.22 + 0.3 * wind - 0.55 * flick - 0.32 * fly + 0.34 * proud + 0.1 * proud * beat, 0.12 + 0.1 * fly)
@@ -637,20 +646,19 @@ function Whale.stunt(one: any, u: number, s: any, hands: any, _: number, tools: 
 	end
 	local base: CFrame = one.at
 	local home: Vector3 = b.body * (b.homes.Planet + LIFT * b.s)
-	local a = angle(t)
+	local a, to = angle(t), course(own)
 	local wind = hill(t, 0.02, 0.32, 0.38, T0 + 0.1)
 	local fly = ease((t - T0 + 0.06) / 0.1) * (1 - ease((t - T1) / 0.16))
 	-- Орбита наклонена: спереди проходит ниже морды седока не закрывая, сзади выше хвоста. Начинается и кончается над спиной.
 	local open = ease((t - T0) / 0.42) * (1 - ease((t - T1 + 0.42) / 0.42))
-	local path = V3(-R.X * sin(a), -2.6 * (1 - cos(a)) / 2 + 1.2 * sin(pi * clamp((t - T0) / 0.4, 0, 1)), R.Z * cos(a) - (R.Y - R.Z) * min(0, cos(a)) ^ 2)
-	local size = Sea.small(one) -- у малыша камера ближе: орбита уже, а сзади ещё короче, чтобы седок не прошёл сквозь камеру
-	path = V3(path.X, path.Y, path.Z * (1 - 0.9 * (1 - size) * max(0, cos(a)))) * min(1, size)
+	local front, size = ((1 - cos(a)) / 2) ^ 1.35, min(1, Sea.small(one))
+	local path = V3(-to * R.X * wide(a) * sin(a), 2.6 * sin(pi * clamp((t - T0) / 0.6, 0, 1)) ^ 2 - 2.6 * front + R.Y * over(a), -R.Z * front) * size
 	local at = home + V3(path.X, path.Y, path.Z) * open - V3(0, 0.25, 0) * wind
 	own.way = if fly > 0 or wind > 0 then { at = at, w = max(fly, 0.4 * wind) } else nil
 	local yaw = near(-max(0, a - pi / 2) * (1 - ease((a - 1.5 * pi) / (pi / 2))) - 2 * pi * ease((a - 1.5 * pi) / (pi / 2)))
 	yaw += 0.9 * hill(t, T0, T0 + 0.18, T0 + 0.24, T0 + 0.5)
-	own.yaw = near(yaw)
-	own.tilt = V3(-0.1 * fly, 0, 0.34 * open)
+	own.yaw = to * near(yaw)
+	own.tilt = V3(-0.1 * fly, 0, to * 0.34 * open * ease((t - 0.75) / 0.4))
 	own.ring = 0
 	if t > T0 and not hits.zoom then
 		hits.zoom = true
@@ -690,9 +698,15 @@ function Whale.stunt(one: any, u: number, s: any, hands: any, _: number, tools: 
 	s.back += V3(0.3 * bump, 0, 0)
 	s.look += V3(0.25 * out, -0.12 * wind + 0.12 * out + 0.2 * proud, 0)
 	local pump = abs(sin((t - BLOW) * 7))
-	hands.lh = { free = max(out, proud) }
-	hands.rh = { free = proud }
-	s.lh = s.lh:Lerp(V3(1.3, 0.5 + 0.1 * sin(t * 11), -0.1), out):Lerp(V3(0.6, 1.4 + 0.3 * pump, -0.1), proud)
+	hands.lh = { free = max(if to > 0 then out else 0, proud) }
+	hands.rh = { free = max(if to > 0 then 0 else out, proud) }
+	local wave = V3(1.3, 0.5 + 0.1 * sin(t * 11), -0.1) -- машет рукой, что снаружи круга
+	if to > 0 then
+		s.lh = s.lh:Lerp(wave, out)
+	else
+		s.rh = s.rh:Lerp(wave, out)
+	end
+	s.lh = s.lh:Lerp(V3(0.6, 1.4 + 0.3 * pump, -0.1), proud)
 	s.rh = s.rh:Lerp(V3(0.6, 1.4 + 0.3 * pump, -0.1), proud)
 	local _ = k
 end
