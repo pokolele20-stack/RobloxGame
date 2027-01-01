@@ -125,6 +125,39 @@ end
 function Wings.beat(up: Wing, flat: Wing, down: Wing, v: number): Wing
 	return if v > 0 then Wings.mix(flat, up, v) else Wings.mix(flat, down, -v)
 end
+-- Разбег большой птицы: один взмах на круг, то есть на каждый второй толчок. 1 крыло вверху, -1 внизу; вниз 0,4 круга, вверх 0,6.
+function Wings.stroke(p: number): number
+	local q = p % 1
+	return if q < 0.4 then cos(math.pi * q / 0.4) else -cos(math.pi * (q - 0.4) / 0.6)
+end
+-- Крыло в этом взмахе: плечо ведёт, локоть и кисть запаздывают (late, доли круга), вверх идёт сложенным (shut), вниз раскрытым (open). rest: как лежит на бегу.
+function Wings.row(rest: Wing, up: Wing, flat: Wing, down: Wing, p: number, size: number, open: number, shut: number, late: { number }?): Wing
+	local out = {}
+	for i = 1, 6 do
+		local q = (p - (late or { 0, 0.05, 0.1 })[math.ceil(i / 2)]) % 1
+		local v = size * Wings.stroke(q)
+		local fall = if q < 0.4 then math.sin(math.pi * q / 0.4) else -math.sin(math.pi * (q - 0.4) / 0.6)
+		local u = shut + (open - shut) * (0.5 + 0.5 * fall)
+		local to = if v > 0 then flat[i]:Lerp(up[i], v) else flat[i]:Lerp(down[i], -v)
+		out[i] = rest[i]:Lerp(to, u)
+	end
+	return out
+end
+-- Высота тела на бегу с полётом: нога приняла, просела и вытолкнула, дальше обе в воздухе. Первая лапа касается на 0, вторая на 0,5; one и two: высота полёта после каждой.
+function Wings.bound(p: number, duty: number, one: number, two: number): number
+	local q = p % 1
+	local high, before = one, two
+	if q >= 0.5 then
+		q, high, before = q - 0.5, two, one
+	end
+	local air = 0.5 - duty
+	if q >= duty then
+		local f = (q - duty) / air
+		return 4 * high * f * (1 - f)
+	end
+	local u, k = q / duty, 4 * duty / air
+	return k * (-before * (u * u * u - 2 * u * u + u) + high * (u * u * u - u * u))
+end
 -- Кость крыла в осях зверя. along: сколько studs от её начала к следующей.
 function Wings.bone(b: any, side: number, i: number): CFrame
 	return Kit.bone(b, `Wing{if side < 0 then "L" else "R"}{i}`)

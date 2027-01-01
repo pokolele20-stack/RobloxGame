@@ -276,7 +276,7 @@ function P.fly(o: Kit.Pose, _: number, i: Kit.Info)
 	o.pitch = -0.86 + 0.62 * flare + 0.05 * sin(TAU * p)
 	o.y = -0.5 * cos(TAU * (p - 0.12))
 	wings(o, beat(v + 0.12))
-	o.neck, o.nose, o.look = 0.12 - 0.15 * flare, -0.12 - 0.3 * flare, own.watch or 0
+	o.neck, o.nose, o.look = 0.12 - 0.15 * flare, -0.12 - 0.3 * flare, own.glance or 0
 	o.jaw = 0.1 + 0.35 * (own.cry or 0)
 	for _, key in { "BL", "BR" } do
 		local late = if key == "BL" then 0 else 0.3
@@ -679,7 +679,7 @@ function Dragon.arrive(one: any, _: CFrame, dt: number, tools: any): (CFrame, st
 	own.flare = flare
 	own.beat = ((own.beat or 0) + dt * (0.95 + 1.35 * flare)) % 1
 	own.cry = hill(t, 0.3, 0.45, 0.75, 0.95)
-	own.watch = -0.35 * one.side * (1 - flare)
+	own.glance = -0.35 * one.side * (1 - flare)
 	local at = g * CF(swing, high, far)
 	local before = g * CF(22 * (left + 0.02) ^ 2, 36 * (left + 0.02) ^ 1.45, 54 * (left + 0.02) ^ 1.7)
 	local way = at.Position - before.Position
@@ -906,7 +906,7 @@ function Dragon.depart(q: any, dt: number, tools: any): (CFrame, string?, number
 	local b = q.body
 	local own = b.own
 	local go = q.t - 0.75
-	own.watch, own.cry, own.sag = -0.4 * q.side * hill(go, 0.3, 0.6, 1, 1.4), hill(go, 0.5, 0.65, 1, 1.2), 0
+	own.glance, own.cry, own.sag = -0.4 * q.side * hill(go, 0.3, 0.6, 1, 1.4), hill(go, 0.5, 0.65, 1, 1.2), 0
 	if go < 0 then
 		own.side, own.glance = q.side, -0.6 * q.side
 		return q.at, if q.t < 0.2 then "ramp" elseif q.t > 0.45 then "land" else nil, 0.24

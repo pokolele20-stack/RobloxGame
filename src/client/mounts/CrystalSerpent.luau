@@ -466,8 +466,8 @@ function P.offer(o: Kit.Pose, p: number, i: Kit.Info)
 	o.cp += 0.22 * low - 0.1 * lift
 	o.np += 0.1 * low
 	o.hp += 0.05 * low + 0.1 * lift
-	o.ly = o.ly * calm - side * (1.25 * own.watch) -- смотрит через плечо
-	o.lt = o.lt * calm + side * 0.2 * own.watch
+	o.ly = o.ly * calm - side * (1.25 * own.glance) -- смотрит через плечо
+	o.lt = o.lt * calm + side * 0.2 * own.glance
 	o.hold = 9
 	o.t1 = V3(side * 0.1 * low, -0.12 + 0.12 * low - 0.3 * lift, 0)
 	o.t2 = V3(0.5 - 0.5 * low + side * 0.05 * low, -0.42 + 0.42 * low - 0.35 * lift, 0)
@@ -481,7 +481,7 @@ Dragon.board = { long = 1.45, root = 0.3, free = 1.1, sat = SAT, weight = 8, pos
 	own.low = hill(t, 0, 0.26, BOTH + 0.02, TOSS - 0.06)
 	own.up = hill(t, BOTH + 0.04, TOSS, TOSS + 0.02, SAT + 0.04)
 	own.sink = hill(t, SAT - 0.02, SAT + 0.1, SAT + 0.12, SAT + 0.3)
-	own.watch = hill(t, 0.02, 0.28, TOSS - 0.1, SAT)
+	own.glance = hill(t, 0.02, 0.28, TOSS - 0.1, SAT)
 	return "offer", 0.12
 end }
 function Dragon.climb(one: any, t: number, tools: any): (Stance.Spec, any)
@@ -574,8 +574,8 @@ function P.chute(o: Kit.Pose, p: number, i: Kit.Info)
 	end
 	o.hold = 4 + 14 * hill(own.off or 0, 0, 0.1, 0.7, 1.15)
 	o.h += 0.25 * w + 0.3 * (own.kick or 0)
-	o.ly = o.ly * (1 - w) - side * 1.35 * (own.watch or 0)
-	o.lt = o.lt * (1 - w) + side * 0.22 * (own.watch or 0)
+	o.ly = o.ly * (1 - w) - side * 1.35 * (own.glance or 0)
+	o.lt = o.lt * (1 - w) + side * 0.22 * (own.glance or 0)
 	o.cp += 0.08 * w - 0.35 * (own.nod or 0)
 	o.np -= 0.3 * (own.nod or 0)
 	o.hp -= 0.3 * (own.nod or 0)
@@ -587,7 +587,7 @@ Dragon.leave = { long = 1.2, off = PUSH, feet = FEET, pose = function(one: any, 
 	own.slope = ease(t / 0.3)
 	own.pull = 0.8 * ease((t - EDGE - 0.03) / 0.45)
 	own.kick = hill(t, EDGE - 0.06, EDGE + 0.1, EDGE + 0.14, EDGE + 0.4)
-	own.watch = ease((t - 0.16) / 0.3)
+	own.glance = ease((t - 0.16) / 0.3)
 	own.nod = 0
 	return "chute", 0.1
 end }
@@ -699,7 +699,7 @@ function Dragon.depart(q: any, dt: number, tools: any): (CFrame, string?, number
 	own.slope = max(0, (own.slope or 0) - dt / 0.5)
 	own.pull = min(0.8, (own.pull or 0) + 2.2 * dt) -- игрок ушёл раньше конца: горка доезжает сама
 	own.nod = hill(q.t, 0.02, 0.26, 0.34, 0.66)
-	own.watch = max(0, (own.watch or 0) - (if q.t > 0.4 then dt / 0.3 else 0))
+	own.glance = max(0, (own.glance or 0) - (if q.t > 0.4 then dt / 0.3 else 0))
 	own.leap = 0.5
 	if go <= 0 then
 		return q.at, "chute", 0.1, false
