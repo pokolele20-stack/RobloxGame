@@ -32,6 +32,7 @@ local Skills = require(script.Parent.Skills)
 local Advice = require(script.Parent.Advice)
 local Goods = require(script.Parent.Goods)
 local Packs = require(Shared:WaitForChild("Packs"))
+local Mounts = require(Shared:WaitForChild("Mounts"))
 local Market = require(script.Parent.Market)
 
 local Windows = {}
@@ -112,11 +113,11 @@ local function lazy(list: ScrollingFrame, high: number, rows: { Row })
 	end)
 end
 -- Сетка карточек одного размера. make ставит карточку на место at.
-local function grid(list: ScrollingFrame, wide: number, high: number, cell: Vector2, gap: number, count: number, make: (i: number, at: UDim2) -> ())
+local function grid(list: ScrollingFrame, wide: number, high: number, cell: Vector2, gap: number, count: number, make: (i: number, at: UDim2) -> (), lead: number?) -- lead: сколько места сверху занято другим
 	local cols = math.max(1, math.floor((wide - 12 + gap) / (cell.X + gap) + 0.01))
 	local rows: { Row } = {}
 	for first = 1, count, cols do
-		local y = #rows * (cell.Y + gap)
+		local y = (lead or 0) + #rows * (cell.Y + gap)
 		table.insert(rows, { y = y, h = cell.Y, make = function()
 			for i = first, math.min(first + cols - 1, count) do
 				make(i, UDim2.fromOffset((i - first) * (cell.X + gap), y))
@@ -420,8 +421,9 @@ local function details(b: Frame, data: any)
 			ask("Pets.Delete", { uid })
 		end })
 	end
-	-- У того, кто устал или вырос, под словом сказано.
-	local go = Ui.button(side, L.t(if on then "train" else "equip"), UDim2.new(0.5, 0, 0, goY), UDim2.new(1, -28, 0, if big then 54 elseif #acts > 2 then 64 else 86), if ready or not on then C.green else C.off, if on then train else toggle, { anchor = MID, px = if #acts > 2 or not ready or big then 28 else 34 })
+	-- Рядом вторая: позвать его и сесть верхом, где бы он ни гулял. У того, кто устал или вырос, под словом сказано.
+	local goH = if big then 54 elseif #acts > 2 then 64 else 86
+	local go = Ui.button(side, L.t(if on then "train" else "equip"), UDim2.fromOffset(14, goY), UDim2.new(0.58, -17, 0, goH), if ready or not on then C.green else C.off, if on then train else toggle, { px = 26 })
 	if on and not ready then
 		go.label.Size = UDim2.new(1, -28, 0.5, 4)
 		local rest = Ui.text(go.label.Parent, L.t("drill_adult"), UDim2.fromScale(0, 0.5), UDim2.new(1, 0, 0.5, -2), if big then 18 else 21)
@@ -433,6 +435,14 @@ local function details(b: Frame, data: any)
 			resting()
 		end
 	end
+	local tame = Mounts.KIND[pet.s] ~= nil
+	Ui.button(side, L.t("mount_on"), UDim2.new(1, -14, 0, goY), UDim2.new(0.42, -17, 0, goH), if tame then C.violet else C.off, function()
+		if not tame then
+			Hud.toast(L.t("mount_soon"))
+		elseif Hud.ride then
+			Hud.ride(uid)
+		end
+	end, { anchor = V2(1, 0), px = 26 }).frame.Name = "Ride"
 	for i, act in acts do
 		local alone = i == #acts and i % 2 == 1
 		local at = UDim2.new(if i % 2 == 1 then 0 else 0.5, if i % 2 == 1 then 14 else 4, 0, if #acts > 2 then 354 + (i - 1) // 2 * 56 else 380)
@@ -458,6 +468,7 @@ local function details(b: Frame, data: any)
 	end
 end
 
+local TEAM_ROW = 5
 function builders.pets(b: Frame, data: any)
 	local uids: { string } = {}
 	for uid: any in data.pets do
@@ -496,15 +507,17 @@ function builders.pets(b: Frame, data: any)
 	table.insert(parts, tostring(data.slots))
 	local key = table.concat(parts, ",")
 	local same = kept and kept.key == key
-	-- Сверху команда: сколько мест, столько и плиток. Под ней запас, отдельным списком.
-	local mates, room, slotH = #data.team, W - wide - 12, if big then 88 else 104
-	local below = 54 + slotH + 10 -- где строка запаса
+	-- Сверху команда: сколько мест, столько и плиток, по пять в ряд. Под ней запас. Листаются вместе: плиткам не надо ужиматься.
+	local mates, room = #data.team, W - wide - 12
+	local slotH = if big then 108 else 116
+	local crewH = math.ceil(data.slots / TEAM_ROW) * (slotH + 10)
+	local lead = crewH + 62 -- где начинаются плитки запаса
 	if not same then
 		if kept then
 			kept.list:Destroy()
-			kept.strip:Destroy()
 		end
-		kept = { key = key, uids = uids, cards = {}, look = {}, list = Ui.scroll(b, UDim2.fromOffset(0, below + 50), UDim2.new(1, -wide - 12, 1, -below - 50)), strip = Ui.box(b, UDim2.fromOffset(0, 54), UDim2.fromOffset(room, slotH)) }
+		local list = Ui.scroll(b, UDim2.fromOffset(0, 46), UDim2.new(1, -wide - 12, 1, -46))
+		kept = { key = key, uids = uids, cards = {}, look = {}, list = list, strip = Ui.box(list, UDim2.new(), UDim2.fromOffset(room - 12, crewH)) }
 		kept.list.Name, kept.strip.Name = "List", "Strip"
 	end
 	local list = kept.list
@@ -518,17 +531,17 @@ function builders.pets(b: Frame, data: any)
 		Ui.least()
 	end
 	-- В ряду четверо.
-	local cell, high = if big then (room - 12 - 30) / 4 else 124, if big then 118 else 138
+	local cell, high = (room - 12 - 30) / 4, if big then 130 else 148
 	-- Строка и кнопки, они прижаты к правому краю.
-	local x, y = room - 12, 0
+	local x, on = room - 12, b
 	local function top(text: string, width: number, color: Color3, act: () -> ()): Ui.Button
-		local made = Ui.button(b, text, UDim2.fromOffset(x, y), UDim2.fromOffset(width, 48), color, act, { anchor = V2(1, 0), px = Ui.fitpx(text, width - 16, 23, true) })
+		local made = Ui.button(on, text, UDim2.fromOffset(x, 0), UDim2.fromOffset(width, 48), color, act, { anchor = V2(1, 0), px = Ui.fitpx(text, width - 16, 23, true) })
 		made.label.Position, made.label.Size = UDim2.fromOffset(6, 0), UDim2.new(1, -12, 1, 0)
 		x -= width + 6
 		return made
 	end
 	local function say(line: string)
-		Ui.text(b, line, UDim2.fromOffset(4, y), UDim2.fromOffset(x - 8, 46), Ui.fitpx(line, x - 8, 27, true), { align = LEFT })
+		Ui.text(on, line, UDim2.fromOffset(4, 0), UDim2.fromOffset(x - 8, 46), Ui.fitpx(line, x - 8, 27, true), { align = LEFT })
 	end
 	-- Зелёная, пока упряжку можно собрать сильнее.
 	local crew, all = {}, {}
@@ -542,11 +555,15 @@ function builders.pets(b: Frame, data: any)
 	for i, at in Balance.best(all, data.slots) do
 		better[i] = all[at]
 	end
-	top(L.t("best_team"), 156, if Balance.teamPower(better) > Balance.teamPower(crew) * 1.0001 then C.green else C.off, function()
+	top(L.t("best_team"), 156, if #better > #crew or Balance.teamPower(better) > Balance.teamPower(crew) * 1.0001 then C.green else C.off, function()
 		ask("Team.Best")
 	end)
 	say(L.t("in_harness", mates, data.slots))
-	x, y = room - 12, below
+	if kept.mid then
+		kept.mid:Destroy()
+	end
+	x, on = room - 12, Ui.box(list, UDim2.fromOffset(0, crewH + 2), UDim2.fromOffset(room - 12, 50))
+	kept.mid = on
 	if picking then
 		top(L.t("back"), 142, C.slate, function()
 			picking, going = nil, false
@@ -606,9 +623,9 @@ function builders.pets(b: Frame, data: any)
 				Ui.tag(f, text, UDim2.new(0.5, 0, 0, 4), Ui.fitpx(text, w - 28, 17, true), Ui.TIER[pet.g], MIDDLE, -3)
 			end
 		end
-		local step = math.min(118, (room - 12 + 6) / data.slots)
+		local step = (room - 12 + 6) / TEAM_ROW
 		for i = 1, data.slots do
-			local at = UDim2.fromOffset((i - 1) * step, 0)
+			local at = UDim2.fromOffset((i - 1) % TEAM_ROW * step, (i - 1) // TEAM_ROW * (slotH + 10))
 			if i <= mates then
 				put(kept.strip, i, at, step - 6, slotH)
 			else -- пустое место зовёт сильнейшего из запаса, а если никого нет, к яйцам
@@ -624,11 +641,14 @@ function builders.pets(b: Frame, data: any)
 			end
 		end
 		if #uids == mates then
-			Ui.text(list, L.t("spare_none"), UDim2.fromOffset(8, 14), UDim2.new(1, -20, 0, 64), 25, { color = Ui.DIM })
+			Ui.text(list, L.t("spare_none"), UDim2.fromOffset(8, lead), UDim2.new(1, -20, 0, 64), 25, { color = Ui.DIM })
 		end
-		grid(list, room, H - below - 50, V2(cell, high), 10, #uids - mates, function(i: number, at: UDim2)
+		grid(list, room, H - 46, V2(cell, high), 10, #uids - mates, function(i: number, at: UDim2)
 			put(list, mates + i, at, cell, high)
-		end)
+		end, lead)
+		if #uids == mates then
+			Ui.long(list, lead + 84)
+		end
 		kept.run = timers[#timers]
 	end
 	table.insert(timers, resting)
@@ -1933,7 +1953,7 @@ function Windows.rebuild()
 	end
 	table.clear(timers)
 	for _, o in body:GetChildren() do
-		if not kept or o ~= kept.list and o ~= kept.strip then
+		if not kept or o ~= kept.list then
 			o:Destroy()
 		end
 	end
@@ -1990,12 +2010,16 @@ local function build(name: string)
 	local w, h, down = 930, 600, 0
 	zoom = 1
 	if big then
-		w, h, zoom, down = Ui.room()
+		w, h, zoom, down = Ui.room(name == "pets")
 	elseif small then
 		w, h, zoom = small.X, small.Y, math.min(1.6, Ui.fill(small.X, small.Y + 58))
 	end
+	if name == "pets" and not big then -- плитки зверей крупнее: окно шире, пока справа от кнопок лагеря есть место
+		local view = Env.view()
+		w = math.clamp(math.max(1180, view.X * 720 / view.Y) - 270, 930, 1000)
+	end
 	W, H = w - (if big then 44 else 56), h - (if big then 110 else 122)
-	local f = Ui.sheet(layer, if big or small and Ui.phone() then UDim2.new(0.5, 0, 0.5, if small then 14 else down) else UDim2.new(0.5, if small then 0 else 88, 0.5, 26), UDim2.fromOffset(w, h), sign.color, sign.body, zoom)
+	local f = Ui.sheet(layer, if big or small and Ui.phone() then UDim2.new(0.5, 0, 0.5, if small then 14 else down) else UDim2.new(0.5, if small then 0 elseif w > 930 then 104 else 88, 0.5, 26), UDim2.fromOffset(w, h), sign.color, sign.body, zoom)
 	local px = if big then 108 else 144
 	if TAB[name] then
 		Ui.sticker(f, TAB[name], UDim2.fromOffset(if big then 58 else 70, if big then 38 else 24), UDim2.fromOffset(px, px)).Rotation = -6

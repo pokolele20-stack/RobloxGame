@@ -800,13 +800,13 @@ function Hatch.show(result: any)
 	end
 	Hatch.play(function(): any
 		return Hatch.begin(result)
-	end)
+	end, true)
 end
 
-function Hatch.leave() end -- закрывает дела лагеря (карусель, котёл, зверь), ставит Main
+function Hatch.leave(_ride: boolean?) end -- закрывает дела лагеря (карусель, котёл, зверь), ставит Main. ride: верхом остаётся в седле
 
 -- make строит сцену. Сцены идут по одной, после последней камера, интерфейс и свет возвращаются.
-function Hatch.play(make: () -> any)
+function Hatch.play(make: () -> any, ride: boolean?)
 	table.insert(queue, make)
 	if busy then
 		return
@@ -815,7 +815,7 @@ function Hatch.play(make: () -> any)
 	while not Hud.home() or Hud.training do
 		task.wait(0.2) -- ответ сервера пришёл уже в заезде или в тренировке: сцена подождёт возвращения
 	end
-	Hatch.leave()
+	Hatch.leave(ride)
 	-- Остальной интерфейс прячется: он закрыл бы сцену, а сообщение сервера выдало бы зверя раньше времени.
 	local was = Hud.quiet(true)
 	local hidden = {}

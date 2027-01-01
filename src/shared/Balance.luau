@@ -157,13 +157,20 @@ B.PITY = { { rarity = 4, every = 80 }, { rarity = 3, every = 15 }, { rarity = 2,
 B.TREAT_XP = 900
 
 export type Mate = { s: string, m: string, x: number?, g: string? }
+local WEAK = 0.5 -- обычный слабее этой доли от сильнейшего в счёт не идёт: иначе он, встав на пустое место, убавил бы силу неразлучному и всей упряжке
 -- Сильнейший и слабейший обычный зверь упряжки. Неразлучные (PetData.bond) меряются по ним, а друг друга не раздувают.
 function B.edge(team: { Mate }): (number, number)
-	local top, low = 1, 0
+	local top, low, own = 1, 0, {}
 	for _, pet in team do
 		if not PetData.bond(pet.s, pet.m) then
 			local power = PetData.power(pet.s, pet.m, pet.x, pet.g)
-			top, low = math.max(top, power), if low == 0 then power else math.min(low, power)
+			top = math.max(top, power)
+			table.insert(own, power)
+		end
+	end
+	for _, power in own do
+		if power >= top * WEAK then
+			low = if low == 0 then power else math.min(low, power)
 		end
 	end
 	return top, low
@@ -185,7 +192,7 @@ function B.teamPower(team: { Mate }): number
 end
 
 -- Сильнейшая упряжка на n мест, номера в pets. Неразлучным нужен рядом хоть один сильный обычный, поэтому перебирается, сколько обычных взять.
--- При равной силе едет больше неразлучных.
+-- При равной силе места занимают все, а из равных по числу едет больше неразлучных.
 function B.best(pets: { Mate }, n: number): { number }
 	local plain: { number }, bonds: { number }, own: { number } = {}, {}, {}
 	for i, pet in pets do
@@ -195,9 +202,10 @@ function B.best(pets: { Mate }, n: number): { number }
 	table.sort(plain, function(a, b)
 		return if own[a] == own[b] then a < b else own[a] > own[b]
 	end)
-	local best: { number }, most = {}, -1
+	local best: { number }, most, low = {}, -1, 0
 	for k = 0, math.min(n, #plain) do
-		local top, low = if k > 0 then math.max(1, own[plain[1]]) else 1, if k > 0 then own[plain[k]] else 0
+		local top = if k > 0 then math.max(1, own[plain[1]]) else 1
+		low = if k > 0 and own[plain[k]] >= top * WEAK then own[plain[k]] else low
 		local gives: { [number]: number } = {}
 		for _, i in bonds do
 			gives[i] = B.pull(pets[i], top, low)
@@ -215,7 +223,7 @@ function B.best(pets: { Mate }, n: number): { number }
 			sum += own[plain[i]]
 			table.insert(took, plain[i])
 		end
-		if sum > most * (1 + 1e-9) then
+		if sum > most * (1 + 1e-9) or sum > most * (1 - 1e-9) and #took > #best then
 			best, most = took, sum
 		end
 	end

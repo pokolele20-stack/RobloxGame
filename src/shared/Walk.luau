@@ -550,7 +550,7 @@ end
 -- Дорога среди вещей
 ---------------------------------------------------------------------------
 type Goal = { k: number, sx: number, sz: number, yaw: number?, t: Decor.Thing?, lx: number, lz: number, act: string, trip: { Point }?, whole: boolean?, more: { Goal }? } -- trip: куда сцена его уводит, whole: она здесь влезает, more: другие места у той же вещи, если к этому не пройти
-type Flood = { cost: { number }, prev: { number } }
+export type Flood = { cost: { number }, prev: { number } }
 local WAY, PRICE = { 1, -1, W, -W, W + 1, W - 1, 1 - W, -W - 1 }, { 10, 10, 10, 10, 14, 14, 14, 14 }
 local RING = 40
 local rings: { { { number } } } = {} -- свободные: поток бывает прерван на полпути, кольца у каждого свои
@@ -636,6 +636,7 @@ local function clear(F: Field, ax: number, az: number, bx: number, bz: number, r
 		t += max(d, 0.2)
 	end
 end
+Walk.clear = clear
 -- Ломаная от точки к точке по потоку, спрямлённая.
 local function trace(F: Field, flood: Flood, to: number, rho: number): { Point }
 	local raw, k = {}, to
@@ -669,6 +670,7 @@ local function trace(F: Field, flood: Flood, to: number, rho: number): { Point }
 	end
 	return list
 end
+Walk.trace = trace
 
 -- Кусок пути до записи: { t, x, z, yaw, v }, время от нуля. now: прыгает сразу, без приседа.
 type Part = { how: string, list: { Point }, up: number, soar: boolean, now: boolean? }
