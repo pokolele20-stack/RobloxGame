@@ -36,9 +36,9 @@ for _, q in list do have[q.id] = (have[q.id] or 0) + 1 end
 answers.Setting = function(key, on) data.settings[key] = on return { ok = true } end
 local field, r = Plots.yard(PLOT), nil
 local function tick_() return Rules.clock(me.attrs.Yard, now).t end
-answers["Yard.Beckon"] = function(uid)
+answers["Yard.Beckon"] = function(uid, yaw)
 	local y, p, l = all[me], field:PointToObjectSpace(r.Position), field:VectorToObjectSpace(r.CFrame.LookVector)
-	local went = y ~= nil and WalkS.beckon(y.S, Rules.name(uid), p.X, p.Z, math.atan2(l.X, l.Z), Rules.WAIT, tick_())
+	local went = y ~= nil and WalkS.beckon(y.S, Rules.name(uid), p.X, p.Z, yaw or math.atan2(l.X, l.Z), Rules.WAIT, tick_())
 	if went then y.fresh = true end
 	print(string.format("зов %s в %.1f", tostring(went), now))
 	return { ok = true, data = went }
@@ -161,7 +161,12 @@ function parts.pet()
 	local function near() local at = pet.at.Position stand(at + back.Unit * 6, at) end
 	local function waits() local a = WalkS.doing(pet.track, pet.c) return a and a.act == "wait" end
 	for i = 1, 30 * 14 do one() if i % 45 == 20 and not waits() and (not chain or no < 8) then pic("come") end if waits() and i > 60 then break end end
-	go(0.6) print("сидит", waits()) pic("call")
+	local function side_() -- на сколько градусов зверь в стороне от взгляда игрока и от взгляда камеры, и далеко ли
+		local w = (pet.at.Position - r.Position) * V3(1, 0, 1)
+		local function off(v) v = (v * V3(1, 0, 1)).Unit return math.floor(math.deg(math.acos(math.clamp(v:Dot(w.Unit), -1, 1)))) end
+		return string.format("от взгляда %d, от камеры %d, далеко %.1f", off(r.CFrame.LookVector), off(-back), w.Magnitude)
+	end
+	go(0.6) print("сидит", waits(), side_()) pic("call")
 	got = nil Yard.pet(me, pet.role)
 	local y = Yard.all[me]
 	if got then me.attrs.Yard = y.stop.mark end
@@ -176,7 +181,7 @@ function parts.pet()
 	go(0.5) pic("petted")
 	go(0.8) pic("stamp") go(1.7) pic("mount")
 	for i = 1, 300 do if waits() then break end one() end go(0.5) pic("ready")
-	print("сидит", waits()) Yard.ride("u2") go(1.2) pic("hop") go(2.6) pic("seat")
+	print("сидит", waits(), side_()) Yard.ride("u2") go(1.2) pic("hop") go(2.6) pic("seat")
 	local goal = Cargo.spot(PLOT).Position
 	for i = 1, 30 * 30 do
 		local way = (goal - r.Position) * V3(1, 0, 1)

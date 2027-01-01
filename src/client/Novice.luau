@@ -126,8 +126,16 @@ local function within(): boolean
 	return math.abs(at.X) < Land.HALF - 3 and at.Z > 6 and at.Z < Land.TO - 4
 end
 local asked = false
-local function call(uid: string, n: number) -- зверь бросает игру, бежит к хозяину, садится и ждёт 25 секунд
+local was, still, inside = V3(), 0, 0 -- где игрок стоял кадр назад, сколько стоит и сколько он уже во дворе
+local function call(uid: string, n: number, dt: number) -- зверь бросает игру, бежит к хозяину, садится и ждёт 25 секунд
 	local at, root = spot(uid), Env.player.Character and Env.player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	-- На ходу не зовёт: зверь сел бы там, откуда игрок уже ушёл. Не останавливается три секунды: зовёт и так.
+	local here = if root then root.Position * V3(1, 0, 1) else was
+	still = if (here - was).Magnitude > 3 * dt then 0 else still + dt
+	was, inside = here, if within() then inside + dt else 0
+	if still < 0.25 and inside < 3 then
+		return
+	end
 	-- Погладил: зовёт снова, зверь рядом и садится сразу, теперь под седока.
 	if asked or not at or not root or os.clock() - called < n or Yard.busy() or riding() or not within() then
 		return
@@ -226,7 +234,7 @@ function Novice.update(id: string?, free: boolean, dt: number)
 				lonely += dt
 			end
 			if lonely == 0 or lonely > 1 then
-				call(uid, 25.5)
+				call(uid, 25.5, dt)
 			end
 		end
 	else
