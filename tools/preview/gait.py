@@ -1,10 +1,11 @@
 """Живой шаг для look.stride: подбирает опору, толчок и вынос ноги к настоящему пути таза зверя.
    bash tools/preview/gaitdump.sh <вид>; python3 tools/preview/gait.py <вид> <секунд на ногу> [походка ...]
    Печатает stride и сдвиг опоры для файла вида и рисует out/gait_<вид>.png: каждый кадр при 60 к/с. Оси: x вперёд, y вверх, мерки модели."""
-import json, sys, random, time, numpy as np
+import json, os, sys, random, time, numpy as np
 from math import pi, atan2
 from multiprocessing import Pool
 N = 120
+MID, AHEAD = float(os.environ.get('MID', .95)), float(os.environ.get('AHEAD', .2)) # столб: насколько прямая нога в середине опоры и насколько впереди таза касается (доли ноги); низкой черепахе MID=.86 AHEAD=.34
 def ease(u): u = np.clip(u, 0, 1); return u * u * (3 - 2 * u)
 def herm1(a, sa, b, sb, v): return a * (2 * v**3 - 3 * v * v + 1) + sa * (v**3 - 2 * v * v + v) + b * (3 * v * v - 2 * v**3) + sb * (v**3 - v * v)
 def keys(T, V, u): # как Kit.keys: наклон по соседям, крайние отрезки не нужны
@@ -56,7 +57,7 @@ class Leg:
         f += 150 * max(0, np.where(z.side > 0, up, up).max() - .1) + 60 * max(0, e[sw][len(e[sw]) // 3: 3 * len(e[sw]) // 4].min() - .78)
         f += 60 * max(0, .74 - e[0]) + 200 * max(0, r.max() - 2.3) + 200 * max(0, -r.min() - .5) + 120 / L * max(0, (toe[sw][:, 1].max() - .42 * L)) + 40 * abs(min(0, toe[0, 0] - h[0, 0] - .05 * L)) / L
         if not z.three: # столб: толстая нога стоит почти прямой, касается впереди, стопа отрывается невысоко
-            mid = e[on][int(on.sum() * .25): int(on.sum() * .8)]; f += 400 * max(0, .95 - mid.min()) + 100 * max(0, .9 - e[on].min()) + 150 * max(0, .2 - (toe[0, 0] - h[0, 0]) / L) + 60 * max(0, r[on].max() - .85) + 60 * max(0, -r.min() - .1)
+            mid = e[on][int(on.sum() * .25): int(on.sum() * .8)]; f += 400 * max(0, MID - mid.min()) + 100 * max(0, MID - .05 - e[on].min()) + 150 * max(0, AHEAD - (toe[0, 0] - h[0, 0]) / L) + 60 * max(0, r[on].max() - .85) + 60 * max(0, -r.min() - .1)
         if sw.sum() > 8: # вынос: лапа не чиркает, кисть передней подогнута назад, пока не прошла под плечом
             m = np.where(sw)[0]; i, j = m[int(len(m) * .3)], m[int(len(m) * .5)]
             f += 300 / L * max(0, (.04 + .1 * min(1, fast)) * L - toe[i:j + 1, 1].min()) + (0 if hind else 40 * max(0, 1.5 - r[i]) + 30 * max(0, 1.1 - r[j]) + 60 * max(0, e[j] - .74))
