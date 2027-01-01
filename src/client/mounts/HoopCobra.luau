@@ -206,7 +206,7 @@ function Hoop.finish(o: any, b: any, dt: number)
 	end
 	own.rolling = e.goal
 	local was = e.w
-	e.w = clamp(e.w + clamp(e.goal - e.w, -dt / 0.46, dt / (if own.nod then 0.55 else 0.42)), 0, 1) -- прощается: сворачивается спокойнее, шея не щёлкает
+	e.w = clamp(e.w + clamp(e.goal - e.w, -dt / 0.46, dt / (if own.nod then 0.6 else 0.42)), 0, 1) -- прощается: сворачивается спокойнее, шея не щёлкает
 	if was == 0 and e.w > 0 then
 		e.ph = PARK
 	end
@@ -271,7 +271,7 @@ function Hoop.finish(o: any, b: any, dt: number)
 		for n, p in spot do
 			low = min(low, p.Y - (if n == "Spine10" or n == "Head" then 1.2 else 2.4) * s)
 		end
-		at += V3(0, max(0, -low), 0)
+		at += V3(0, max(0, -low - (b.info.up or 0)), 0) -- в прыжке виток растянут до земли под ней
 	end
 	-- Лепестки: чашей под седоком или спицами.
 	local flap = o.rip

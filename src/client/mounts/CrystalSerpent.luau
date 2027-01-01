@@ -55,7 +55,7 @@ local function slerp(a: Vector3, b: Vector3, u: number): Vector3
 	end
 	return CFrame.fromAxisAngle(axis.Unit, math.acos(clamp(a:Dot(b), -1, 1)) * u) * a
 end
-type Foot = { r: { CFrame }?,  p: Vector3, from: Vector3, yaw: number, yaw0: number, u: number }
+type Foot = { r: { CFrame }, p: Vector3, from: Vector3, yaw: number, yaw0: number, u: number }
 type Snake = { back: { [string]: CFrame }, dir: { [string]: Vector3 }, long: { number }, far: { number }, all: number, p: { Vector3 }, d: { Vector3 }, u: { Vector3 }, out: { Vector3 }, roll: { number }, ring: number, at: Vector3?, stand: number, foot: { Foot }, r: { CFrame }, seen: number, wave: number, fall: number, hit: number, high: number, spray: number, side: number }
 local function build(b: any): Snake
 	local H = b.homes
@@ -106,7 +106,7 @@ local function limb(v1: Vector3, v2: Vector3, goal: Vector3, n: Vector3): (CFram
 end
 
 local LEGS = { { "LegBL", -1 }, { "LegBR", 1 } }
-local splash: any = nil
+local splash: (any, Snake, number, number) -> ()
 function Dragon.finish(o: any, b: any, dt: number)
 	local e: Snake = b.snake or build(b)
 	b.snake = e
@@ -269,7 +269,7 @@ function Dragon.finish(o: any, b: any, dt: number)
 	-- Задние лапы: стоят в снегу, в полёте гребут и тянутся следом.
 	local body = rot.Spine7
 	local line = body * e.back.Spine7:Inverse() -- вправо, вверх, назад
-	local still = if info.speed < 3 and floor > -1e8 and (info.up or 0) < 0.6 and arc < 0.3 and W < 0.6 then 1 else 0
+	local still = if (own.slope or 0) < 0.2 and info.speed < 3 and floor > -1e8 and (info.up or 0) < 0.6 and arc < 0.3 and W < 0.6 then 1 else 0
 	e.stand += clamp(still - e.stand, -dt / 0.26, dt / 0.24)
 	local stand = ease(e.stand)
 	local _, yaw = base:ToEulerAnglesYXZ()
@@ -287,7 +287,7 @@ function Dragon.finish(o: any, b: any, dt: number)
 		local under = base * (hip + line * V3(0.9 * side * s, 0, -0.35 * s))
 		local spread = V3(under.X, floor, under.Z)
 		if not foot then
-			foot = { p = spread, from = spread, yaw = yaw + face, yaw0 = yaw + face, u = 1 }
+			foot = { p = spread, from = spread, yaw = yaw + face, yaw0 = yaw + face, u = 1, r = {} }
 			e.foot[j] = foot
 		end
 		if stand < 0.05 then
@@ -310,11 +310,11 @@ function Dragon.finish(o: any, b: any, dt: number)
 		-- Сустав не быстрее мышцы.
 		local now = { body:Inverse() * r1, r2, (r1 * r2):Inverse() * toes }
 		local old = foot.r
-		if old then
+		if old[1] then
 			for m, r in now do
 				local _, a = (old[m]:Inverse() * r):ToAxisAngle()
-				if abs(a) > 14 * dt then
-					now[m] = old[m]:Lerp(r, 14 * dt / abs(a))
+				if abs(a) > 10.5 * dt then
+					now[m] = old[m]:Lerp(r, 10.5 * dt / abs(a))
 				end
 			end
 		end
@@ -688,6 +688,7 @@ function Dragon.depart(q: any, dt: number, tools: any): (CFrame, string?, number
 	local go = q.t - 0.62
 	own.off = (own.off or 0) + dt
 	own.slope = max(0, (own.slope or 0) - dt / 0.5)
+	own.pull = min(0.8, (own.pull or 0) + 2.2 * dt) -- игрок ушёл раньше конца: горка доезжает сама
 	own.nod = hill(q.t, 0.02, 0.26, 0.34, 0.66)
 	own.watch = max(0, (own.watch or 0) - (if q.t > 0.4 then dt / 0.3 else 0))
 	own.leap = 0.5
@@ -900,7 +901,8 @@ function splash(b: any, e: Snake, floor: number, dt: number)
 	e.side = e.side % 3 + 1
 	local p = e.p[e.side * 2 + 1]
 	if p.Y < floor + 4 * b.s then
-		b.onFoot("Belly", V3(p.X, floor, p.Z), 0, clamp(b.info.speed / Dragon.run, 0.2, 1))
+		local foot: any = b.onFoot
+		foot("Belly", V3(p.X, floor, p.Z), 0, clamp(b.info.speed / Dragon.run, 0.2, 1))
 	end
 end
 function Dragon.footfall(b: any, _: string, at: Vector3, power: number, tools: any)

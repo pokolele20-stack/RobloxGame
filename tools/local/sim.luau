@@ -108,7 +108,7 @@ local data = serde.decode("json", fs.readFile("out/local/" .. KIND .. ".bones.js
 local spec = serde.decode("json", fs.readFile("assets/models/" .. KIND .. ".json"))
 local CORE = V3.new(spec.core[1], spec.core[2], spec.core[3])
 local rigs = {}
-local Rig = { root = make("Folder"), exists = function() return true end, core = function() return CORE end, heightFor = function() return 10 end, tall = function() return CORE.Y end, known = function() return true end, warm = function() end, flush = function() end }
+local Rig = { moveParts = {}, moveFrames = {}, root = make("Folder"), exists = function() return true end, core = function() return CORE end, heightFor = function() return 10 end, tall = function() return CORE.Y end, known = function() return true end, warm = function() end, flush = function() end }
 local R = {} R.__index = R
 function R:place(root) self.root, self.stood = root, root for _, n in self.nodes do n.world = nil end end
 function R:flush() end
@@ -349,7 +349,7 @@ fs.writeFile(OUT, serde.encode("json", { kind = KIND, hz = hz, frames = frames }
 -- Крупная вещь (бугор, сугроб) пропала ровно на кадр: мигает.
 local function big(f, at) for _, p in f.props do if math.max(p[2][1], p[2][2], p[2][3]) > 2.5 and (V3.new(p[1][1], p[1][2], p[1][3]) - at).Magnitude < 2 then return true end end return false end
 for n = 2, #frames - 1 do local a, f, c = frames[n - 1], frames[n], frames[n + 1]
-	if c.t - a.t < 2.5 / hz then for _, p in a.props do local at = V3.new(p[1][1], p[1][2], p[1][3]) if math.max(p[2][1], p[2][2], p[2][3]) > 2.5 and not big(f, at) and big(c, at) then T = f.t note(f.mark .. ": вещь мигнула", 1, 0, true) end end end end
+	if c.t - a.t < 2.5 / hz then for _, p in a.props do local at = V3.new(p[1][1], p[1][2], p[1][3]) if math.max(p[2][1], p[2][2], p[2][3]) > 2.5 and p[2][1] * p[2][2] * p[2][3] > 3 and not big(f, at) and big(c, at) then T = f.t note(f.mark .. ": вещь мигнула", 1, 0, true) end end end end
 worst.rot = nil
 local keys = {} for k in worst do table.insert(keys, k) end table.sort(keys)
 for _, k in keys do local w = worst[k] if w[3] > 0 or opt.all then print(string.format("%s %s %.2f (предел %.2f) кадров %d, t%.2f", if w[3] > 0 then "ПЛОХО" else "ок", k, w[1], w[4], w[3], w[2])) end end

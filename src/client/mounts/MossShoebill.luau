@@ -299,7 +299,7 @@ function P.tray(o: Kit.Pose, p: number, i: Kit.Info)
 	o.Tail = V3(-0.25 * k * down, 0, 0)
 	both(o, mix(FOLD, FLAT, 0.05 + 0.2 * down * k))
 end
-Shoebill.leave = { long = 1.2, off = 0.36, feet = FEET, pose = function(one: any, t: number): (string?, number)
+Shoebill.leave = { long = 1.2, off = 0.36, watch = OFFT, feet = FEET, pose = function(one: any, t: number): (string?, number)
 	local own = one.body.own
 	own.side = one.side
 	own.ease = ease(t / 0.26)
