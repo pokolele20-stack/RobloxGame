@@ -7,7 +7,7 @@ local opt = {} for i = 4, #args do opt[args[i]] = true end
 local ROOT, HERE = "src/", "tools/local/"
 local M3 = require("./math3")
 local V3, CFrame, Color3, Enum = M3.Vector3, M3.CFrame, rbx.Color3, rbx.Enum
-math.randomseed(7)
+math.randomseed(tonumber(process.env.SEED) or 7)
 -- Поддельные объекты -----------------------------------------------------
 local stub: any
 local stubMT = {}
@@ -46,7 +46,7 @@ function I:IsA(c) return self.ClassName == c or c == "Instance" or c == "BasePar
 function I:FindFirstChild(n, deep) for _, c in self.kids do if c.Name == n then return c end if deep then local d = c:FindFirstChild(n, true) if d then return d end end end return nil end
 function I:WaitForChild(n) return self:FindFirstChild(n) end
 function I:FindFirstChildOfClass(n) for _, c in self.kids do if c.ClassName == n then return c end end return nil end
-function I:FindFirstChildWhichIsA(n, deep) for _, c in self.kids do if c:IsA(n) then return c end if deep then local d = c:FindFirstChildWhichIsA(n, true) if d then return d end end end return nil end
+function I:FindFirstChildWhichIsA(c, deep) for _, d in (if deep then self:GetDescendants() else self.kids) do if d:IsA(c) then return d end end return nil end
 function I:GetChildren() return table.clone(self.kids) end
 function I:GetDescendants() local out = {} local function go(o) for _, c in o.kids do table.insert(out, c) go(c) end end go(self) return out end
 function I:GetAttribute(n) return self.attrs[n] end
@@ -117,6 +117,7 @@ function R:node(name) return self.nodes[self.index[name]].world end
 function R:part() return nil end
 function R:set() end
 function Rig.resize(self, k) self.scale *= k self.height *= k self.size *= k self.full *= k for _, n in self.nodes do n.home *= k n.offset = CFrame.new(n.offset.Position * k) end end
+function Rig.static(id, _, at, _, parent) local m = make("Model") m.Name = id local p = make("Part", m) p.Name = "Part" p.CFrame = at p.Color = Color3.new(0.95, 0.98, 1) m.Parent = parent return m end
 local function petRig()
 	local self = setmetatable({ id = KIND, model = make("Model"), nodes = {}, index = {}, scale = 1, height = CORE.Y, size = CORE, full = V3.new(spec.size[1], spec.size[2], spec.size[3]), ground = load("shared/Ground")[KIND], tint = {}, skin = nil }, R)
 	self.model.Name = KIND self.model.PrimaryPart = make("Part") self.skin = self.model.PrimaryPart
@@ -232,8 +233,9 @@ local function snap(one, mark)
 	end
 	solve()
 	f.man = {} for n, p in parts do if n ~= "HumanoidRootPart" then f.man[n] = { comps(p.CFrame), { p.Size.X, p.Size.Y, p.Size.Z } } end end
-	f.props = {} for _, p in props.kids do if p.Transparency < 0.98 and p.CFrame.Y > -50 and p.Size.Magnitude > 0.1 then table.insert(f.props, { comps(p.CFrame), { p.Size.X, p.Size.Y, p.Size.Z }, { p.Color.R, p.Color.G, p.Color.B }, r3(p.Transparency), if p.ClassName == "WedgePart" then "Wedge" else tostring(p.Shape or "") }) end end
+	f.props = {} for _, p in props:GetDescendants() do if p:IsA("BasePart") and p.Color and p.Transparency < 0.98 and p.CFrame.Y > -50 and p.Size.Magnitude > 0.1 then table.insert(f.props, { comps(p.CFrame), { p.Size.X, p.Size.Y, p.Size.Z }, { p.Color.R, p.Color.G, p.Color.B }, r3(p.Transparency), if p.ClassName == "WedgePart" then "Wedge" else tostring(p.Shape or "") }) end end
 	f.cam = comps(cam.CFrame)
+	f.veil = if Mount.veil and rig and Mount.veil.rig == rig then r3(Mount.veil.now) else 0
 	if one and one.body.base and one.body.rig.stood then
 		local b = one.body
 		f.at = comps(one.at) f.hands = one.hands f.air = one.air f.trick = one.trick
@@ -247,6 +249,15 @@ local function snap(one, mark)
 	if torso and one and one.phase ~= "come" then local p = one.at:PointToObjectSpace(torso.Position) local head = one.at:PointToObjectSpace(parts.Head.Position)
 		if hipWas then note(mark .. ": таз за кадр", (p - hipWas).Magnitude, if one.phase == "ride" then 0.35 else 0.75, true) local v = p - hipWas if hipV then note(mark .. ": рывок таза", (v - hipV).Magnitude, 0.22, true) end hipV = v else hipV = nil end hipWas = p
 		local _ = head end
+	if f.at then -- кости ног для bones.py: бедро, колено, щиколотка, пятка, пальцы
+		f.legs = {}
+		for _, l in one.body.legs do
+			local function at(i, v) local p = rig.nodes[l.b[i]].world * v return { r3(p.X), r3(p.Y), r3(p.Z) } end
+			local low, V0 = if l.b[3] then 3 else 2, V3.new(0, 0, 0)
+			local a = if l.b[3] then V0 else l.v2
+			f.legs[l.name] = { way = l.way ~= nil, roll = r3(l.roll), q = r3(l.q), tilt0 = r3(l.tilt0), p = { r3(one.at:PointToObjectSpace(l.p).Y), r3(one.at:PointToObjectSpace(l.p).Z) }, mode = l.mode, j = { at(1, V0), at(2, V0), at(low, a), at(low, a + V3.new(0, -l.a.Y, l.heel)), at(low, a + V3.new(0, -l.a.Y, -l.tip)) } }
+		end
+	end
 	local chest = parts.UpperTorso or parts.Torso -- туловище игрока, и на сходе, и после него: не разворачивается рывком
 	if chest and mark ~= "" and mark ~= "трюк" then
 		if chestWas and T - chestT < 1.5 / hz then local _, a = (chestWas:Inverse() * chest.CFrame.Rotation):ToAxisAngle() note(mark .. ": туловище игрока за кадр", math.deg(math.abs(a)) * hz / 60, 24, true) end
@@ -344,6 +355,7 @@ for _, w in string.split(WHAT, ",") do
 		end
 		fs.writeFile("out/gait_" .. KIND .. ".json", serde.encode("json", out))
 	elseif w == "idle" then stick = V3.zero run(2, "стоит", true)
+	elseif w == "creep" then stick = F * 0.18 run(3, "тронулся", true)
 	elseif w == "walk" then stick = F * 0.17 run(1, "шаг", false) run(1.2, "шаг", true)
 	elseif w == "trot" then stick = F * 0.36 run(1, "рысь", false) run(1, "рысь", true)
 	elseif w == "start" then stick = V3.zero run(1, "", false) stick = F run(1, "разгон", true)
@@ -351,10 +363,10 @@ for _, w in string.split(WHAT, ",") do
 	elseif w == "stop" then stick = F run(1, "", false) stick = V3.zero run(1, "встал", true)
 	elseif w == "turn" then stick = F run(0.6, "", false) run(2.2, "поворот", true, function(t) stick = V3.new(math.sin(t * 2.4), 0, -math.cos(t * 2.4)) end)
 	elseif w == "jump" then stick = V3.zero run(0.8, "", false) jump() run(1.6, "прыжок", true)
-	elseif w == "leap" then stick = F run(1.2, "", false) jump() run(1.6, "прыжок с бега", true)
+	elseif w == "leap" then stick = F run(1.2 - 3 / 60, "", false) run(3 / 60, "прыжок с бега", true) jump() run(1.6, "прыжок с бега", true)
 	elseif w == "fly" then stick = F run(1, "", false) jump() run(0.5, "полёт", true) Mount.jump() run(2.4, "полёт", true)
 	elseif w == "trick" then stick = V3.zero run(1, "", false) local one = Mount.all[me] one.calm, one.tired, one.hits.twice = 1, 9, true run(one.look.trick.long + 0.6, "трюк", true)
-	elseif w == "down" then off(false)
+	elseif w == "down" then off((process.env.HOLD or "") ~= "")
 	elseif w == "cut" then off(true)
 	end
 end
