@@ -1501,8 +1501,24 @@ local function turnEye(dt: number, one: One?, cam: Camera)
 	end
 	local function free(up: number): number
 		local d = CFrame.fromAxisAngle(right, -up):VectorToWorldSpace(dir)
-		local hit = Workspace:Spherecast(focus, 1.2, d * far, params)
-		return if hit and not (hit.Instance:IsA("Part") and (hit.Instance :: Part).Shape == Enum.PartType.Cylinder and hit.Instance.Size.Y < 5) then max(1.5, hit.Distance - 0.3) else far -- столбы и фонари не в счёт
+		local room, skip = far, false
+		for _ = 1, 4 do
+			local hit = Workspace:Spherecast(focus, 1.2, d * far, params)
+			if not hit then
+				break
+			end
+			local o = hit.Instance
+			if not (o:IsA("Part") and (o :: Part).Shape == Enum.PartType.Cylinder and o.Size.Y < 5) then
+				room = max(1.5, hit.Distance - 0.3)
+				break
+			end
+			skip = true
+			params:AddToFilter(o) -- столбы и фонари не в счёт, но то, что за ними, в счёт
+		end
+		if skip then
+			params.FilterDescendantsInstances = men()
+		end
+		return room
 	end
 	local need = min(far, look.nose * l.s + 4) -- ближе камера окажется в шерсти
 	local best, up = free(0), 0
