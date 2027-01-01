@@ -29,6 +29,9 @@ Duels.busy = function(p) return people[p].duel or false end
 Drill.busy = function(p) return people[p].drill or false end
 Places.place = function(p) return people[p].at end
 Lake.place = function(p) return people[p].at end
+local close = true
+local real = Mounts.near
+Mounts.near = function() return close end -- во дворе тут никого: подошёл ли, проверяет своя строка ниже
 Mounts.Init()
 Places.Init()
 Lake.Init()
@@ -76,6 +79,11 @@ both("нет персонажа", function(p) people[p].at = nil end, function(p
 do
 	local p = person(50) on(p, "wolf") p.Character = {} Mounts.tick()
 	check("погиб и ожил: пешком", p.attrs.Mount == nil)
+end
+do
+	local p = person(51) close = false on(p, "wolf") check("не подошёл к зверю: не пускает", p.attrs.Mount == nil)
+	close = true clock += 2 on(p, "wolf") check("подошёл: пускает", p.attrs.Mount ~= nil)
+	p.Character = { FindFirstChild = function() return nil end } check("без тела рядом его нет", not real(p, "wolf"))
 end
 -- Чужое и мусор.
 for name, uid in { ["нет такого зверя"] = "none", ["этот вид не под седло"] = "tiny" } do

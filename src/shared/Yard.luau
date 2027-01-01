@@ -36,6 +36,17 @@ end
 Yard.RISE = 1.5 -- гость ушёл посреди сцены: столько зверь ещё встаёт
 Yard.TURN = 2.6 -- до него зверь поворачивается к гостю, а гость подходит
 
+-- Место под сани с ящиком: круг в шесть шагов закрыт для зверей и стройки, пока у хозяина есть атрибут "Crate" (true или своё место, Decor.crate).
+Yard.CRATE = Vector3.new(10.5, 0, 73.5)
+function Yard.crate(mark: any): Vector3?
+	return if typeof(mark) == "Vector3" then mark elseif mark then Yard.CRATE else nil
+end
+Yard.WAIT = 25 -- столько зверь сидит перед хозяином и ждёт ласки
+
+-- Миска и мяч у входа, в полосе, которую стройка не занимает. Из миски звери едят сами, к обеим хозяин зовёт зверя одной кнопкой.
+Yard.BOWL, Yard.TOY = Vector3.new(-5.4, 0, 4.4), Vector3.new(5.4, 0, 4.4)
+Yard.HAND = 7 -- с такого расстояния до них достаёт рука
+
 -- Ступень двора: новичок, обжитой, богатый. Растёт от открытых миров и перерождений.
 function Yard.level(worlds: number, stars: number): number
 	return if worlds >= 6 or stars >= 3 then 3 elseif worlds >= 3 or stars >= 1 then 2 else 1
@@ -79,17 +90,35 @@ function Yard.go(stop: number, now: number): string
 	return string.format("%.3f~%.3f", now - stop + Yard.EASE, stop)
 end
 
--- "вид:мутация:уровень:ступень" -> { роль, вид... }, не больше одного на роль.
-function Yard.home(text: string?): { { role: string, s: string, m: string, g: string? } }
-	local out, taken = {}, {}
-	for s, m, g in string.gmatch(text or "", "([%w_]+):(%w+):%d+:?(%a*)") do
-		local role = Yard.ROLE[s :: string]
-		if role and not taken[role] then
-			taken[role] = true
-			table.insert(out, { role = role, s = s :: string, m = m :: string, g = if g ~= "" then g :: string else nil })
+-- Кто живёт во дворе (атрибут Home): "вид:мутация:уровень:ступень:имя" через запятую, сильные первыми.
+-- role: имя зверя во дворе, до 12 букв и цифр, у каждого своё (Yard.name). Без имени он зовётся по характеру: chief, chief2...
+export type One = { role: string, s: string, m: string, g: string? }
+Yard.LEAST = 6 -- а столько, когда сервер загружен
+Yard.MANY, Yard.SAME = 8, 2 -- сколько живёт сразу, если влезут (Walk.room), и сколько из них одного вида
+Yard.ROSTER = 14 -- сколько записано в Home: кому места не хватило, выходит на смену
+Yard.SEEN = 3 -- сколько видно у соседа
+function Yard.home(text: string?): { One }
+	local out: { One }, taken: { [string]: boolean } = {}, {}
+	for row in string.gmatch(text or "", "[^,]+") do
+		local s, m, g, id = string.match(row, "^([%w_]+):(%w+):%d+:?(%a*):?(%w*)$")
+		local kind = Yard.ROLE[(s or "") :: string]
+		if not kind then
+			continue
 		end
+		local role = if id ~= "" then id :: string else kind
+		local n = 1
+		while taken[role] do
+			n += 1
+			role = `{kind}{n}`
+		end
+		taken[role] = true
+		table.insert(out, { role = role, s = s :: string, m = m :: string, g = if g ~= "" then g :: string else nil })
 	end
 	return out
+end
+-- Имя зверя во дворе по его номеру в сохранении.
+function Yard.name(uid: string): string
+	return "p" .. string.sub(string.gsub(uid, "%W", ""), 1, 9)
 end
 
 return Yard

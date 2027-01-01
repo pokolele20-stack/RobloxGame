@@ -9,7 +9,6 @@ local Marks = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Mou
 local PetData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PetData"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Ask = require(script.Parent.YardAsk)
-local Camp = require(script.Parent.CampView)
 local Double = require(script.Parent.Double)
 local Env = require(script.Parent.Env)
 local Fx = require(script.Parent.Fx)
@@ -63,20 +62,11 @@ Mount.input = function(): Vector3
 	return Lake.input()
 end
 Mount.move = Lake.move
--- Где этот зверь стоял: дорожка или двор.
+-- Где этот зверь стоял во дворе.
 Mount.source = function(player: Player, m: Marks.Mark): CFrame?
-	for _, r in Camp.runners(player) do
-		if Marks.key(r.pet.s, r.pet.m, r.pet.level, r.pet.g) == m.key then
-			return r.at
-		end
-	end
 	local y = Yard.all[player]
-	for _, pet in if y then y.pets else {} do
-		if pet.role ~= "visit" and pet.s == m.s and pet.m == m.m and pet.g == (m.g or "") and pet.c > -1e8 then
-			return pet.at
-		end
-	end
-	return nil
+	local pet = y and y.by[m.role]
+	return if pet and pet.c > -1e8 then pet.at else nil
 end
 local params = RaycastParams.new()
 params.RespectCanCollide = true
@@ -1218,9 +1208,8 @@ function Mount.jump()
 	end
 end
 
--- Кнопка у зверя на дорожке и в седле, пока стоит. У зверя во дворе её показывает Yard, у вещей лагеря Place: они важнее.
+-- Одна кнопка «Слезть» в седле, пока стоит, на том же месте и на той же клавише, что «Верхом». «Верхом» у зверя показывает Yard, у вещей лагеря кнопки Place: они важнее.
 local shows, showing, idle = 0, false, 0
-local RIDE: { Ask.More } = { { id = "ride", pic = "ride", say = "mount_on", act = function() end } }
 local LEAVE: { Ask.More } = { { id = "ride", pic = "ride_off", say = "mount_off", act = function()
 	Mount.press()
 end } }
@@ -1229,16 +1218,7 @@ local function invite(dt: number)
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local others = Ask.shows ~= shows
 	idle = if one and one.phase == "ride" and one.body.info.speed < 1 and one.air <= 0 and not stop then idle + dt else 0
-	local best, far = nil, 13
-	if root and not one and State.data and State.data.intro and not Mount.waiting() and Hud.free() and Hud.home() and Env.player:GetAttribute("Running") ~= true and Env.player:GetAttribute("Place") == nil and Env.player:GetAttribute("Lake") == nil then
-		for _, r in Camp.runners(Env.player) do
-			local gap = ((r.at.Position - root.Position) * FLAT).Magnitude - r.long * 0.5
-			if Marks.KIND[r.pet.s] and gap < far then
-				best, far = r, gap
-			end
-		end
-	end
-	if others or not root or not (best or idle > 0.6 and Hud.free()) then
+	if others or not root or not one or idle < 0.6 or not Hud.free() then
 		if showing and not others then
 			Ask.hide()
 		end
@@ -1246,30 +1226,15 @@ local function invite(dt: number)
 		return
 	end
 	showing = true
-	if best then
-		local pet = best.pet
-		RIDE[1].act = function()
-			local data = State.data
-			for _, uid in data.team do
-				local mine = data.pets[uid]
-				if mine and mine.s == pet.s and mine.m == pet.m and mine.g == pet.g and PetData.level(mine.x or 0) == pet.level then
-					Mount.press(uid)
-					return
-				end
-			end
-		end
-		Ask.show(pet.s, best.at, best.height, best.long, root.Position, dt, nil, nil, RIDE)
-	elseif one then
-		Ask.show(one.body.rig.id, one.at, one.look.height * 0.7, one.look.height * 0.5, root.Position, dt, nil, nil, LEAVE)
-	end
+	Ask.show(one.body.rig.id, one.at, one.look.height * 0.7, one.look.height * 0.5, root.Position, dt, nil, nil, LEAVE)
 	shows = Ask.shows
 end
 
 -- Пока на нём едут или он убегает, другого такого же ни во дворе, ни на дорожке нет.
-local function hide(player: Player, text: string, was: any)
+local function hide(player: Player, text: string)
 	local m = Marks.read(text)
 	if m then
-		Marks.away[player] = if was and was.key == m.key then was else { key = m.key, s = m.s, m = m.m, g = m.g, mill = nil }
+		Marks.away[player] = { role = m.role }
 	end
 end
 ---------------------------------------------------------------------------
@@ -1334,13 +1299,12 @@ function Mount.update(dt: number)
 			Kit.place(s.body, s.body.base :: CFrame)
 		end
 	end
-	local was = table.clone(Marks.away)
 	table.clear(Marks.away)
 	for _, s in strays do
-		hide(s.player, s.text, was[s.player])
+		hide(s.player, s.text)
 	end
 	for player, one in all do
-		hide(player, one.text or "", was[player])
+		hide(player, one.text or "")
 	end
 	invite(dt)
 	-- Камера выше и чуть дальше, без качки.
@@ -1360,7 +1324,9 @@ function Mount.update(dt: number)
 end
 
 function Mount.init()
-	Hud.ride_ = Mount.press
+	Yard.ride = function(uid: string)
+		Mount.press(uid)
+	end
 	local under = Snow.under
 	Snow.under = function(dt: number)
 		if under then

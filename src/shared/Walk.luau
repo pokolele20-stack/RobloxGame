@@ -6,6 +6,7 @@
 -- Зверь встаёт только там, откуда сможет уйти, и отрезок принимается, если за всё его время никто никого не задел.
 local Decor = require(script.Parent.Decor)
 local Reach = require(script.Parent.Reach)
+local Yard = require(script.Parent.Yard)
 local Walk = {}
 
 local abs, min, max, sqrt, floor, ceil, sin, cos, atan2, pi, clamp = math.abs, math.min, math.max, math.sqrt, math.floor, math.ceil, math.sin, math.cos, math.atan2, math.pi, math.clamp
@@ -95,7 +96,7 @@ local CHEEK: { [string]: number } = {
 	prism_mantis = 0.5, candy_glaucus = 0.5, candy_hippocampus = 0.5, candy_kraken = 0.6, crystal_dragon = 1.4, astral_leviathan = 0.5,
 	star_anomalocaris = 0.5, walrus_pup = 1.4,
 }
-Walk.ACTS = { "look", "meet", "push", "climb", "enter", "pass", "step", "eat", "warm", "lie", "sniff", "peek", "sit", "listen", "scratch", "gone" }
+Walk.ACTS = { "look", "meet", "push", "climb", "enter", "pass", "step", "eat", "warm", "lie", "sniff", "peek", "sit", "listen", "scratch", "gone", "wait", "bowl" } -- wait: сидит перед хозяином и ждёт ласки
 local GROUP: { [string]: string } = { food = "eat", light = "warm", rest = "lie", nature = "sniff", fence = "peek", home = "sit", pretty = "listen", play = "scratch" }
 local KIND: { [string]: string } = { roll = "push", top = "climb", inside = "enter", under = "pass", flat = "step" }
 -- Что зверь делает у вещи.
@@ -190,8 +191,13 @@ Walk.spot, Walk.cell = spot, cell
 
 -- Твёрдые части вещей. По ровным ходят, под аркой проходят между опорами.
 Walk.rest = function() end -- сервер отдаёт здесь кадр: одно решение бывает длиннее отведённого
-function Walk.boxes(list: { Decor.Thing }): { Box }
+local BOWL = Yard.BOWL
+Walk.CRATE = 5.4 -- полстороны места под ящик на санях: круг в шесть шагов с запасом на тело
+function Walk.boxes(list: { Decor.Thing }, crate: Vector3?): { Box }
 	local out: { Box } = {}
+	if crate then -- не вещь: t у него нет
+		table.insert(out, { x = crate.X, z = crate.Z, hx = Walk.CRATE, hz = Walk.CRATE, h = 6, t = nil, i = 0 })
+	end
 	for i, t in list do
 		local it = Decor.items[t.id]
 		if it.kind == "flat" then
@@ -240,6 +246,14 @@ function Walk.field(boxes: { Box }): Field
 		end
 	end
 	return { D = D, boxes = boxes, bucket = bucket, known = {} }
+end
+-- Весь двор: вещи, миска с мячом у входа и место саней с ящиком.
+function Walk.land(list: { Decor.Thing }, crate: Vector3?): Field
+	local boxes = Walk.boxes(list, crate)
+	for _, at in { Yard.BOWL, Yard.TOY } do
+		table.insert(boxes, { x = at.X, z = at.Z, hx = 1, hz = 1, h = 1.5, t = nil, i = 0 })
+	end
+	return Walk.field(boxes)
 end
 local function near(F: Field, x: number, z: number): { Box }
 	return F.bucket[clamp(z // B, 0, BH - 1) * BW + clamp((x + 31.5) // B, 0, BW - 1) + 1]
@@ -374,6 +388,9 @@ end
 -- Зверь: роль:вид:мутация:ступень:номер:рост: с какой секунды, поза, потом подряд отрезки и дела, у каждого своя буква:
 -- w r b идёт, бежит, пятится (начало, сколько точек через 0,15 с, точки; заглавная: оборван на ходу), l L прыжок (начало, длится, высота, куда), a дело.
 ---------------------------------------------------------------------------
+Walk.ease = 0 -- от 0 до 1: сервер не успевает считать (Paths), звери отдыхают дольше, а не стоят без плана
+local REST = { "lie", "sit", "listen", "scratch" } -- спокойные дела на месте
+local LEAD = 0.35 -- за столько новый план доходит до экранов. S.lag: и столько ещё занятый сервер его считает
 local ABC = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_"
 local CODE: { [number]: number } = {}
 for i = 1, 64 do
@@ -868,7 +885,7 @@ end
 ---------------------------------------------------------------------------
 export type Pet = Track & {
 	next: number, last: { string }, fail: number, stuck: number?, trail: { Point }?, qx: number, qz: number, -- q: куда от вещи пятиться
-	guest: { till: number, seen: number }?, away: boolean?, far: number?, rim: number?, chance: number, -- chance: доля пробежек среди прогулок
+	guest: { till: number, seen: number }?, away: boolean?, swap: boolean?, ate: number?, far: number?, rim: number?, chance: number, -- chance: доля пробежек среди прогулок
 	camp: { number }?, been: { Point }, -- откуда прыгал в последние разы: туда же не возвращается
 }
 export type State = { lag: number?, due: number?,
@@ -876,6 +893,9 @@ export type State = { lag: number?, due: number?,
 	meetAt: number, meet: { x: number, z: number, till: number, slots: { [Pet]: boolean } }?,
 	went: { [string]: number }, born: number, -- вещь -> когда к ней в последний раз шли
 	show: Decor.Thing?, -- новая вещь, к которой жильцов не нашлось: гость идёт к ней первой
+	host: { a: Pet, x: number, z: number, yaw: number, long: number }?, -- кого позвал хозяин и где он стоит
+	fed: number?, -- когда кто-то ел из миски
+	crate: Vector3?, -- в круге ящик на санях: ни ходить, ни строить
 	fresh: Decor.Thing?, eager: Pet?, stat: { [string]: number }, crowded: { [string]: boolean },
 }
 local function touch(b1: Body, x1: number, z1: number, w1: number, b2: Body, x2: number, z2: number, w2: number, room: number): boolean
@@ -1112,6 +1132,12 @@ local function meets(S: State, a: Pet, legs: { Leg }, hop: boolean?, at: { numbe
 		if wide and clash(guise(tmp, tl), tx, tz, tw, guise(o, ul), ux, uz, uw) then
 			free = legs[#legs] and legs[#legs].b or 0
 		end
+		local quick = 36 -- два бегуна сближаются не быстрее, прыгуны быстрее
+		for _, list in { legs, o.legs } do
+			for _, l in list do
+				quick = if l.how == "leap" and l.b > first then 60 else quick
+			end
+		end
 		while true do
 			local x, z, w, y, fly, l1 = Walk.place(tmp, t)
 			local x2, z2, w2, y2, fly2, l2 = Walk.place(o, t)
@@ -1129,7 +1155,7 @@ local function meets(S: State, a: Pet, legs: { Leg }, hop: boolean?, at: { numbe
 			if gap < 0 then
 				Walk.rest()
 			end
-			t = min(stop, if l1 or l2 or fly or fly2 then t + clamp(gap / 60, if fly or fly2 then 0.03 else 0.08, 2) else max(t + 0.01, min(starts(tmp, t), starts(o, t)))) -- быстрее два прыгуна не сойдутся
+			t = min(stop, if l1 or l2 or fly or fly2 then t + clamp(gap / quick, if fly or fly2 then 0.03 else 0.08, 2) else max(t + 0.01, min(starts(tmp, t), starts(o, t)))) -- быстрее два прыгуна не сойдутся
 		end
 	end
 	return false
@@ -1184,15 +1210,15 @@ local function approach(F: Field, b: Body, o: Box, a: number, need: number, act:
 	if face * o.hz < side * o.hx then
 		side, face = face, side
 	end
-	local at = e + b.nose + (if act == "meet" then extra else (b.cheek * side + extra) / face) -- наискось к стене щека ближе носа
+	local at = e + b.nose + (if act == "meet" or act == "wait" then extra else (b.cheek * side + extra) / face) -- наискось к стене щека ближе носа
 	local sx, sz = ox + ux * at, oz + uz * at
-	if pad(b, sx, sz) or not fits(F, b, sx, sz, a) then -- смотрит на вещь: ось назад совпадает с лучом
+	if act ~= "bowl" and pad(b, sx, sz) or not fits(F, b, sx, sz, a) then -- смотрит на вещь: ось назад совпадает с лучом
 		return nil
 	end
 	for back = 1, 10 do
 		local k = cell(ox + ux * (at + back), oz + uz * (at + back))
 		local x, z = spot(k)
-		if F.D[k] >= need and not pad(b, x, z) then
+		if F.D[k] >= need and (act == "bowl" or not pad(b, x, z)) then
 			local len = sqrt((x - sx) ^ 2 + (z - sz) ^ 2)
 			local yaw = atan2(x - sx, z - sz)
 			if len > 0.3 and abs(wrap(yaw - a)) < 0.4 then
@@ -1227,9 +1253,9 @@ function Walk.sides(t: Decor.Thing, side: number): ({ number }, { number })
 	end
 	return list, flat
 end
-function Walk.new(list: { Decor.Thing }, seed: number, t: number): State
+function Walk.new(list: { Decor.Thing }, seed: number, t: number, crate: Vector3?): State
 	local r = Walk.rng(seed)
-	return { F = Walk.field(Walk.boxes(list)), list = list, pets = {}, r = r, t = t, meetAt = t + 14 + r() * 10, meet = nil, fresh = nil, eager = nil, stat = {}, crowded = {}, went = {}, born = t - 40 }
+	return { F = Walk.land(list, crate), list = list, host = nil, fed = nil :: number?, crate = crate, pets = {}, r = r, t = t, meetAt = t + 14 + r() * 10, meet = nil, fresh = nil, eager = nil, stat = {}, crowded = {}, went = {}, born = t - 40 }
 end
 local function count(S: State, name: string)
 	S.stat[name] = (S.stat[name] or 0) + 1
@@ -1310,7 +1336,7 @@ local function nest(S: State, a: Pet, x: number, z: number, from: number, yaw0: 
 	return nil, 0, 0
 end
 -- Куски пути по порядку становятся отрезками. nil: задевает вещь.
-local function build(S: State, a: Pet, parts: { Part }, t: number): { Leg }?
+local function build(S: State, a: Pet, parts: { Part }, t: number, rim: boolean?): ({ Leg }?, boolean?) -- rim: сперва смотрит, не вынесет ли хвост за забор. Вторым: вынесет
 	local legs: { Leg } = {}
 	t = tick(t)
 	for _, p in parts do
@@ -1322,15 +1348,18 @@ local function build(S: State, a: Pet, parts: { Part }, t: number): { Leg }?
 			t = tick(t + tick(e[1]) + a.body.set)
 		elseif #p.list > 1 then
 			local l = bake(p, t)
+			if rim and not inside(a, { l }) then
+				return nil, true
+			end
 			if hits(S.F, a.body, l) then
 				count(S, "rub")
-				return nil
+				return nil, false
 			end
 			table.insert(legs, l)
 			t = l.b
 		end
 	end
-	return if #legs > 0 then legs else nil
+	return if #legs > 0 then legs else nil, false
 end
 local function commit(a: Pet, legs: { Leg }, x: number, z: number, since: number, trail: { Point }?): boolean
 	for _, l in legs do
@@ -1669,6 +1698,9 @@ local function homes(S: State, a: { s: string, k: number, body: Body }): ({ numb
 	local all: { { number } } = {} -- у каждой вещи точки, с которых к ней подходят
 	for _, o in F.boxes do
 		local t = o.t :: Decor.Thing
+		if not t then
+			continue
+		end
 		local act, spots = Walk.act(t.id), {}
 		if act == "step" then
 			continue
@@ -1734,9 +1766,30 @@ function Walk.queue(S: State, list: { any })
 	end)
 end
 
--- Поселить зверя. Крупных селят первыми. false: места нет. at: где он стоял раньше.
-function Walk.add(S: State, one: { role: string, s: string, m: string, g: string? }, at: { number }?): boolean
-	for i = #S.pets, 1, -1 do -- на роль один путь: пока прежний не ушёл, новый не селится
+-- Хватит ли места ещё и ему: крупный занимает больше. Дальше этой доли двора звери стоят друг у друга на дороге (tools/test/full.luau).
+Walk.SHARE = 0.3
+function Walk.room(S: State, s: string): boolean
+	local F: any = S.F
+	if not F.open then
+		local n = 0
+		for _, d in S.F.D do
+			n += if d > 1.5 then 1 else 0
+		end
+		F.open = n
+	end
+	local sum = Walk.body(s).R ^ 2
+	for _, a in S.pets do
+		sum += if a.away or a.guest then 0 else a.body.R ^ 2
+	end
+	return #S.pets == 0 or sum <= Walk.SHARE * F.open
+end
+-- Поселить зверя. role: его имя во дворе, у каждого своё (Yard.home). Крупных селят первыми. false: места нет. at: где он стоял раньше.
+local CHANCE: { [string]: number } = { imp = 0.85, chief = 0.45, guard = 0.15 } -- доля пробежек среди прогулок
+-- door: приходит сам: селится поближе к { x, z } и встаёт там через door.wait секунд, n говорит экранам, откуда он придёт (Walk.DOOR).
+Walk.DOOR = { road = 1, deck = 2, nest = 3 }
+export type Door = { x: number, z: number, wait: number, n: number }
+function Walk.add(S: State, one: { role: string, s: string, m: string, g: string? }, at: { number }?, door: Door?, now: number?): boolean
+	for i = #S.pets, 1, -1 do -- на зверя один путь: пока прежний не ушёл, новый не селится
 		local o = S.pets[i]
 		if o.role == one.role then
 			if not o.away or o.acts[#o.acts].a > S.t - 3 then
@@ -1748,11 +1801,26 @@ function Walk.add(S: State, one: { role: string, s: string, m: string, g: string
 	local r = S.r
 	local a: Pet = {
 		role = one.role, s = one.s, m = one.m, g = one.g or "", n = 0, k = 1, body = Walk.body(one.s), legs = {}, acts = {}, x = 0, z = 0, w = 0, from = S.t, cur = nil,
-		next = S.t + 1 + r() * 4, last = {}, fail = 0, stuck = nil, trail = nil, qx = 0, qz = 0, guest = nil, away = nil, been = {}, chance = if one.role == "imp" then 0.85 elseif one.role == "chief" then 0.45 else 0.15,
+		next = S.t + 1 + r() * 4, last = {}, fail = 0, stuck = nil, trail = nil, qx = 0, qz = 0, guest = nil, away = nil, been = {}, chance = CHANCE[Yard.ROLE[one.s]] or 0.15,
 	}
 	local k, yaw = nil :: number?, 0
 	local near = if at then {} else homes(S, a)
-	for try = 1, if near[1] then 12 else 0 do
+	if door and now then
+		local t = tick(now + LEAD + (S.lag or 0))
+		a.n, a.from = door.n, tick(t + door.wait)
+		a.next = a.from + 0.8 + r()
+		for try = 0, 5 do
+			k, yaw = nest(S, a, door.x, door.z, try * 7, if door.z < 50 then pi else 0, t)
+			if not k or near[k] == nil or near[k] < math.huge or try == 5 then
+				break
+			end
+		end
+		if not k then
+			S.crowded[a.role] = true
+			return false
+		end
+	end
+	for try = 1, if near[1] and not k then 12 else 0 do
 		local x0, z0 = r(40) - 20, r(56) + 16
 		k, yaw = nest(S, a, x0, z0, 0, r() * 6, S.t)
 		if k and near[k] < math.huge and (S.F.D[k] >= a.body.R + GAP or try > 8) then -- сперва там, где и повернётся
@@ -1764,7 +1832,7 @@ function Walk.add(S: State, one: { role: string, s: string, m: string, g: string
 		k, yaw = nest(S, a, if at then at[1] else r(40) - 20, if at then at[2] else r(56) + 16, 0, if at then at[3] else r() * 6, S.t)
 	end
 	if not k then
-		S.crowded[a.s] = true
+		S.crowded[a.role] = true
 		return false
 	end
 	local x, z = spot(k)
@@ -1810,6 +1878,9 @@ local function choices(S: State, a: Pet, need: number, cost: { number }, F: Fiel
 	end
 	for _, o in F.boxes do
 		local t = o.t :: Decor.Thing
+		if not t then
+			continue
+		end
 		local seen = table.find(a.last, `{t.cx},{t.cz}`)
 		local fan = Decor.items[t.id].fan == a.s
 		if if fresh then t == fresh else not seen or fan and seen > 1 then
@@ -1826,9 +1897,10 @@ local function choices(S: State, a: Pet, need: number, cost: { number }, F: Fiel
 			table.insert(pool, { { x = (t.cx + w / 2) * 3.5 - 31.5, z = (t.cz + d / 2) * 3.5, hx = 0, hz = 0, h = 0, t = t, i = i } :: Box, k })
 		end
 	end
+	local many = if #S.pets > 4 and not fresh then 3 else 5 -- в полном дворе выбирает из меньшего: до дальних всё равно редко доходит
 	for _ = 1, 20 do
 		Walk.rest()
-		if #goals + #later >= 5 or #pool == 0 then
+		if #goals + #later >= many or #pool == 0 then
 			break
 		end
 		local at, n = r() * whole, 1
@@ -1863,7 +1935,7 @@ local function choices(S: State, a: Pet, need: number, cost: { number }, F: Fiel
 						table.insert(goals, g)
 					elseif g.whole and apiece(S, a, g, S.t + way0) then
 						table.insert(good, g)
-						if #good == 4 then
+						if #good == many - 1 then
 							break
 						end
 					elseif Decor.items[t.id].fan ~= a.s and roomy(F, Reach.of(a.s, "stand", a.k), g.sx, g.sz, g.yaw or 0, t, 0, -0.4) and not spoils(S, a, g.sx, g.sz, g.yaw or 0, t) then
@@ -1893,15 +1965,45 @@ local function choices(S: State, a: Pet, need: number, cost: { number }, F: Fiel
 	end
 	table.move(later, 1, #later, #goals + 1, goals) -- где сцена не влезает, туда после прочих, если там недавно были
 	-- Просто погулять: сперва на просторе, потом где поместится.
+	-- Сперва туда, где никто не стоит ни на месте, ни на прямой: в полном дворе наугад дорога почти всегда занята.
+	local others: { { number } } = {}
+	for _, o in S.pets do
+		if o ~= a and not o.away then
+			local x, z = last(o)
+			table.insert(others, { x, z, b.R + o.body.R + ROOM, b.w + o.body.R + ROOM })
+		end
+	end
+	local function open(x: number, z: number): boolean
+		local dx, dz = x - a.qx, z - a.qz
+		local long = dx * dx + dz * dz
+		for _, o in others do
+			local ox, oz = o[1] - a.qx, o[2] - a.qz
+			local u = clamp((ox * dx + oz * dz) / long, 0, 1)
+			if (o[1] - x) ^ 2 + (o[2] - z) ^ 2 < o[3] ^ 2 or (ox - dx * u) ^ 2 + (oz - dz * u) ^ 2 < o[4] ^ 2 and ox * ox + oz * oz > o[4] ^ 2 then
+				return false
+			end
+		end
+		return true
+	end
+	if S.t - (S.fed or -1e9) > 25 and S.t - (a.ate or -1e9) > 90 and r() < 0.35 then -- проголодался: к миске у входа, по одному
+		local bowl: Box = { x = BOWL.X, z = BOWL.Z, hx = 1, hz = 1, h = 1, t = nil, i = 0 }
+		for i = 0, 4 do
+			local g = approach(F, b, bowl, (if i % 2 == 0 then 1 else -1) * ((i + 1) // 2) * pi / 8, need, "bowl", 0.35)
+			if g and cost[g.k] < math.huge and not taken(S, a, g) then
+				table.insert(goals, 1, g)
+				break
+			end
+		end
+	end
 	for pass = 1, 2 do
-		for _ = 1, 40 do
+		for try = 1, 90 do
 			if #goals >= 5 + pass * 2 then
 				break
 			end
 			local k = r(N)
 			if cost[k] < math.huge and F.D[k] >= (if pass == 1 then b.R + GAP else need) then
 				local x, z = spot(k)
-				if (x - a.qx) ^ 2 + (z - a.qz) ^ 2 > 36 and z < 94 and not pad(b, x, z) then
+				if (x - a.qx) ^ 2 + (z - a.qz) ^ 2 > 36 and z < 94 and not pad(b, x, z) and (try > 70 or open(x, z)) then
 					table.insert(goals, { k = k, sx = x, sz = z, yaw = nil, t = nil, lx = x * 0.4, lz = z - 14, act = "look" })
 				end
 			end
@@ -2013,8 +2115,8 @@ local function decide(S: State, a: Pet): boolean
 			end
 			local parts = table.clone(before)
 			table.insert(parts, p)
-			local legs = build(S, a, parts, S.t)
-			if legs and not inside(a, legs) then
+			local legs, rim = build(S, a, parts, S.t, #parts == 1)
+			if rim or legs and not inside(a, legs) then
 				count(S, "rim")
 				return not around and g.k ~= from and go(g, soon, true)
 			end
@@ -2054,6 +2156,37 @@ local function decide(S: State, a: Pet): boolean
 		return false
 	end
 
+	local host = S.host
+	if host and host.a == a then -- позвал хозяин: бежит и садится перед ним, лучше прямо, а не сбоку
+		local center: Box = { x = host.x, z = host.z, hx = 0.1, hz = 0.1, h = 0, t = nil, i = 0 }
+		-- Прибегает с той стороны, откуда бежал, чтобы не крутиться на месте, но лучше на глаза, а не за спину.
+		local mine = atan2(a.qx - host.x, a.qz - host.z)
+		local order: { number } = {}
+		for i = 0, 15 do
+			order[i + 1] = i * pi / 8
+		end
+		local function cost(w: number): number
+			return abs(wrap(w - mine)) + 0.7 * max(0, abs(wrap(w - host.yaw)) - 0.9)
+		end
+		table.sort(order, function(p, q)
+			return cost(p) < cost(q)
+		end)
+		for far = 0, 3 do -- вплотную тесно: сядет чуть дальше
+			for _, w in order do
+				local g = approach(F, b, center, w, rhos[3], "wait", 3.4 + 2.5 * far)
+				if g then
+					table.insert(goals, g)
+				end
+			end
+		end
+		for _, g in goals do
+			if tries < 20 and go(g, true) then
+				doing(S, a, "wait", host.long, host.x, host.z)
+				return true
+			end
+		end
+		return false
+	end
 	local home = a.guest
 	local meet = S.meet
 	if meet and S.t > meet.till - 3 then
@@ -2103,6 +2236,12 @@ local function decide(S: State, a: Pet): boolean
 		-- не меньше 5,4 с: на меньшем сроке сцены не проверены и обрываются (tools/lab)
 		doing(S, a, g.act, if home then max(Decor.items[t.id].long or 0, 5.4 + r()) elseif Decor.items[t.id].fan == a.s then 8.6 + r() * 1.6 else max(Decor.items[t.id].long or 0, 5.4 + r() * 1.2), g.lx, g.lz, t, g)
 		count(S, if g.whole then "went" else "poor")
+		if #S.pets > 4 and not home and S.eager ~= a and r() < 0.5 + 0.5 * Walk.ease then -- наигрался и отдыхает рядом: в полном дворе бегают по очереди
+			local x, z, w = last(a)
+			if not pad(b, x, z) and roomy(F, Reach.of(a.s, "stand", a.k), x, z, w, nil, 0, -1.6) then
+				doing(S, a, REST[r(#REST)], 5 + r() * 4 + 7 * Walk.ease, x - sin(w) * 12, z - cos(w) * 12)
+			end
+		end
 		if home then
 			home.seen += 1
 		end
@@ -2171,8 +2310,16 @@ local function decide(S: State, a: Pet): boolean
 			if tries < 7 and (g.k ~= from or g.yaw) and go(g, S.eager == a and g.t == S.fresh) then
 				if g.t then
 					visit(g)
+				elseif g.act == "bowl" then
+					S.fed, a.ate = S.t, S.t
+					doing(S, a, "bowl", 5.5 + r() * 2, g.lx, g.lz)
 				else
-					doing(S, a, "look", 2 + r() * 1.5, g.lx, g.lz)
+					local x, z, w = last(a)
+					if #S.pets > 4 and S.eager ~= a and roomy(F, Reach.of(a.s, "stand", a.k), x, z, w, nil, 0, -1.6) then -- зверей много: гуляют по очереди, остальные заняты собой
+						doing(S, a, REST[r(#REST)], 6 + r() * 4 + 7 * Walk.ease, x - sin(w) * 12, z - cos(w) * 12)
+					else
+						doing(S, a, "look", 2 + r() * 1.5, g.lx, g.lz)
+					end
 				end
 				return true
 			end
@@ -2370,7 +2517,6 @@ local function leave(S: State, a: Pet, most: number, hurry: boolean?, skip: { [B
 	a.away, a.next = true, math.huge
 	return true
 end
-local REST = { "lie", "sit", "listen", "scratch" }
 -- Одно решение, если кому-то пора раньше till. false: все заняты дальше.
 function Walk.step(S: State, till: number): boolean
 	local a: Pet? = nil
@@ -2383,6 +2529,9 @@ function Walk.step(S: State, till: number): boolean
 		return false
 	end
 	S.t = max(S.t, a.next)
+	if a.swap and leave(S, a, 24) then
+		return true
+	end
 	local home = a.guest
 	if home then
 		local x, z = last(a)
@@ -2422,7 +2571,7 @@ function Walk.step(S: State, till: number): boolean
 	local x, z = last(a)
 	local out = not home and S.t - settled(a, x, z) > 30 -- места ему тут нет: уходит, как только сосед пропустит
 	if out and leave(S, a, 40) then
-		S.crowded[a.s] = true
+		S.crowded[a.role] = true
 		count(S, "gone")
 		return true
 	end
@@ -2435,7 +2584,7 @@ function Walk.step(S: State, till: number): boolean
 		count(S, "rest")
 		return true
 	end
-	a.next = S.t + (if out then 0.8 else min(1.6, 0.3 + 0.4 * a.fail)) + S.r() * 0.6
+	a.next = S.t + (if out then 0.8 else min(1.6, 0.3 + 0.4 * a.fail)) * (if #S.pets > 4 then 1.5 else 1) + S.r() * 0.6
 	return true
 end
 
@@ -2511,7 +2660,6 @@ local function forget(S: State, at: number)
 end
 
 -- Хозяин поставил, убрал или передвинул вещи. now: секунда двора, раньше неё план не меняется. true: план изменился.
-local LEAD = 0.35 -- за столько новый план доходит до экранов. S.lag: и столько ещё занятый сервер его считает
 Walk.undo = forget -- решённое позже этой секунды забыть: считали слишком долго
 -- Запомнить двор как есть. Вернёт то, чем его вернуть. S.due: с какой секунды последняя правка меняет план.
 function Walk.save(S: State): () -> ()
@@ -2545,7 +2693,7 @@ function Walk.save(S: State): () -> ()
 		S.pets = pets
 	end
 end
-function Walk.edit(S: State, list: { Decor.Thing }, now: number, clock: (() -> number)?): boolean -- clock: который час, когда поле уже посчитано
+function Walk.edit(S: State, list: { Decor.Thing }, now: number, clock: (() -> number)?, crate: Vector3?): boolean -- clock: который час, когда поле уже посчитано
 	local function key(t: Decor.Thing): string
 		return `{t.id},{t.cx},{t.cz},{t.r}`
 	end
@@ -2564,9 +2712,10 @@ function Walk.edit(S: State, list: { Decor.Thing }, now: number, clock: (() -> n
 	for _, t in S.list do
 		lost[`{t.cx},{t.cz}`] = cells[`{t.cx},{t.cz}`] ~= t.id
 	end
-	local boxes = Walk.boxes(added)
+	local boxes = Walk.boxes(added, if crate ~= S.crate then crate else nil)
+	S.crate = crate
 	local only = Walk.field(boxes) -- двор, где стоит одно новое
-	S.list, S.F = list, Walk.field(Walk.boxes(list))
+	S.list, S.F = list, Walk.land(list, crate)
 	table.clear(S.crowded)
 	local at = tick((if clock then clock() else now) + LEAD + (S.lag or 0))
 	-- С какой секунды план задет: кто-то идёт или стоит там, где теперь вещь, или шёл к той, которой нет.
@@ -2674,7 +2823,7 @@ function Walk.edit(S: State, list: { Decor.Thing }, now: number, clock: (() -> n
 			doing(S, a, "look", 1.6 + S.r(), boxes[1].x, boxes[1].z)
 		else
 			S.t = t
-			S.crowded[a.s] = true
+			S.crowded[a.role] = true
 			count(S, "gone")
 			if not leave(S, a, 90, true, skip) then
 				table.insert(a.acts, { act = "gone", a = t, b = t + 60, cx = -1, cz = -1, x = 0, z = 60, since = 0 })
@@ -2732,6 +2881,125 @@ function Walk.call(S: State, t: Decor.Thing, now: number): boolean
 	end
 	S.t, S.fresh, S.eager = at, nil, nil
 	return went
+end
+-- Идёт, а позвали: плавно встаёт на своей же дороге там, где сможет повернуться. Вернёт, как всё отменить.
+local function halt(S: State, a: Pet, at: number): (() -> ())?
+	local l = a.legs[#a.legs]
+	if not l or l.how == "leap" or l.open or l.b < at + 1.4 then
+		return nil
+	end
+	local slow = ceil(0.8 / DT) -- столько шагов записи тормозит
+	local many = #l.x - 2
+	local first = max(1, ceil((at - l.a) / DT - 1e-4))
+	for n = first, many - slow // 2 - 2 do
+		local x, z = along(l, l.a + (n + slow / 2) * DT)
+		if z < Walk.FROM or z > 90 or S.F.D[cell(x, z)] < a.body.R + GAP then
+			continue
+		end
+		local was = table.clone(l)
+		local qx0, qz0, trail = a.qx, a.qz, a.trail
+		local xs, zs, ws = {}, {}, {}
+		for i = 1, n + 1 do
+			xs[i], zs[i], ws[i] = l.x[i], l.z[i], l.w[i]
+		end
+		for j = 1, slow do
+			local u = j / slow
+			local px, pz, pw = along(was, l.a + (n + slow * (u - u * u / 2)) * DT)
+			table.insert(xs, qx(px))
+			table.insert(zs, qz(pz))
+			table.insert(ws, qw(pw))
+		end
+		local e = #xs
+		table.insert(xs, xs[e])
+		table.insert(zs, zs[e])
+		table.insert(ws, ws[e])
+		l.x, l.z, l.w = xs, zs, ws
+		l.b = l.a + (#xs - 1) * DT
+		l.qx, l.qz, l.trail = xs[e], zs[e], nil
+		a.qx, a.qz, a.trail, a.cur = xs[e], zs[e], nil, nil
+		return function()
+			for k in l :: any do
+				(l :: any)[k] = nil
+			end
+			for k, v in was :: any do
+				(l :: any)[k] = v
+			end
+			a.qx, a.qz, a.trail, a.cur = qx0, qz0, trail, nil
+		end
+	end
+	return nil
+end
+-- Хозяин зовёт: бросает своё, бежит к нему и сидит перед ним long секунд. x, z, yaw: где хозяин и куда смотрит. true: побежал.
+function Walk.beckon(S: State, role: string, x: number, z: number, yaw: number, long: number, now: number): boolean
+	local at = tick(now + LEAD + (S.lag or 0))
+	local a: Pet? = nil
+	for _, o in S.pets do
+		a = if o.role == role and not o.guest and not o.away then o else a
+	end
+	if not a or a.from > at then
+		return false
+	end
+	S.due = at
+	forget(S, at)
+	local undo = halt(S, a, at)
+	local l, act = a.legs[#a.legs], a.acts[#a.acts]
+	if undo and act and act.a >= (l :: Leg).b then -- шёл к вещи: уже не дойдёт
+		a.acts[#a.acts] = nil
+		local cut, back = act, undo
+		undo = function()
+			back()
+			table.insert((a :: Pet).acts, cut)
+		end
+		act = a.acts[#a.acts]
+	end
+	local next, long0 = a.next, if act then act.b else 0
+	a.next = max(at, if l then l.b + (if l.how == "leap" then a.body.set else 0) else at)
+	if act and act.b > a.next then
+		act.b = max(act.a + TICK, tick(a.next))
+	end
+	S.meetAt = max(S.meetAt, at + 20)
+	S.t, S.eager = a.next, a
+	S.host = { a = a, x = clamp(x, -Walk.SIDE, Walk.SIDE), z = clamp(z, Walk.FROM + 2, 82), yaw = yaw, long = long }
+	local legs, acts = #a.legs, #a.acts
+	local went = decide(S, a)
+	if not went then -- тесно: согласен пройти впритирку
+		a.fail = max(a.fail, 3)
+		went = decide(S, a)
+		a.fail = if went then a.fail else 0
+	end
+	for i = legs + 1, #a.legs do
+		a.legs[i].since = at
+	end
+	for i = acts + 1, #a.acts do
+		a.acts[i].since = at
+	end
+	if not went then
+		a.next = next
+		if undo then
+			undo()
+		end
+		if act and act.b < long0 then
+			act.b = long0
+		end
+	end
+	S.t, S.eager, S.host = at, nil, nil
+	return went
+end
+-- Дождался ласки: сидеть больше незачем, идёт играть.
+function Walk.heard(S: State, role: string, now: number): boolean
+	local at = tick(now + LEAD + (S.lag or 0))
+	for _, a in S.pets do
+		for _, act in if a.role == role then a.acts else {} do
+			if act.act == "wait" and act.b > at and act.a < at then
+				S.due = at
+				act.b = at -- сперва срок, потом план: следующее дело начнётся сразу
+				forget(S, at)
+				a.next = at
+				return true
+			end
+		end
+	end
+	return false
 end
 -- Состав двора меняется с этой секунды: остальные решают дальше заново.
 function Walk.again(S: State, now: number)

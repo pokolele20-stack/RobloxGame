@@ -456,16 +456,14 @@ local function survey(t: Thing, i: number?, from: number?)
 	end
 	s.about = about
 	s.survey = coroutine.create(function()
-		local boxes = Walk.boxes(now)
-		Kit.breathe()
-		local F = Walk.field(boxes)
+		local F = Walk.land(now, Decor.shut)
 		local own = berth(F, t)
 		local pads, shut = { own or tight(t) }, {}
 		if i then
 			local at, was: any = Decor.at(t).Position, nil
 			for _, o in others do
 				if (Decor.at(o).Position - at).Magnitude < CLOSE and not berth(F, o) then
-					was = was or Walk.field(Walk.boxes(others))
+					was = was or Walk.land(others, Decor.shut)
 					if berth(was, o) then -- без новой вещи место было
 						table.insert(pads, tight(o))
 						table.insert(shut, o)
@@ -1664,6 +1662,7 @@ local function descend(dt: number)
 end
 
 function Build.update(dt: number)
+	Decor.shut = Yards.crate(Env.player:GetAttribute("Crate"))
 	if led and not s and #queue == 0 and (Env.player:GetAttribute("Decor") == Decor.pack(list) or os.clock() > ledTill) then
 		led = false
 		YardDecor.mine(nil)

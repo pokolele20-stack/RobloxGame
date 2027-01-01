@@ -25,6 +25,7 @@ mods['Trips'] = (root/'src/server/Game/Trips.luau').read_text().replace('game:Ge
 mods['Paths'] = re.sub(r'require\(Shared\.(\w+)\)', r'require("\1")', paths).replace('require(script.Parent.Profile)', '{ get = function(): any return PROFILE end }').replace('require(script.Parent.Trips)', 'require("Trips")').replace('[Player]', '[any]').replace('player: Player', 'player: any')
 out = ['local __m, __c = {}, {}',
  'local Color3 = { fromHex = function(h) return h end, new = function() return 0 end }',
+ 'if not Vector3 then Vector3 = { new = function(x, y, z) return { X = x, Y = y, Z = z } end } end',
  'local script = { Parent = setmetatable({}, { __index = function(_, k) return k end }) }',
  'local function require(n) if __c[n] == nil then __c[n] = __m[n]() end return __c[n] end']
 for name, src in mods.items():

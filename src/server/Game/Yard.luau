@@ -30,7 +30,7 @@ local Yard = {
 }
 local HELLO = 6 -- столько двор встречает хозяина после заезда
 local hands: { [Player]: number } = {} -- до какого времени рука занята
-type Touch = { owner: Player, clock: number, from: number, time: number, s: string, met: boolean } -- clock: секунда, на которой стоит двор, met: поглаживание, а не игра
+type Touch = { owner: Player, clock: number, from: number, time: number, s: string, hand: boolean, met: boolean } -- clock: секунда, на которой стоит двор, met: поглаживание, а не игра
 local touches: { [Player]: Touch } = {} -- кто кого сейчас гладит
 local turns: { [Player]: number } = {} -- номер остановки двора: старая не должна отпустить новую
 
@@ -105,8 +105,9 @@ local function pet(player: Player, id: number, role: string, n: number, x: numbe
 	local time = (if n == Rules.CLOSE then 0 else Rules.TURN) + long + math.max(0, clock - c.t)
 	hands[player] = now + time
 	stop(owner, clock, time + 0.4, false, n >= Rules.TREAT)
-	local touch: Touch = { owner = owner, clock = clock, from = now, time = time, s = who, met = n > 0 and n < Rules.TREAT }
+	local touch: Touch = { owner = owner, clock = clock, from = now, time = time, s = who, hand = n > 0 and n < Rules.TREAT, met = n == 1 } -- met: полная сцена, она бывает один раз
 	touches[player] = touch
+	Paths.heard(owner, role)
 	Yard.delay(time, function()
 		if touches[player] == touch then
 			touches[player] = nil
@@ -116,6 +117,22 @@ local function pet(player: Player, id: number, role: string, n: number, x: numbe
 		end
 	end)
 	Push("Yard.Petted"):FireAll({ by = player.UserId, owner = id, role = role, n = n, s = who, x = x, z = z, yaw = yaw % (2 * math.pi) })
+end
+-- Хозяин зовёт своего зверя. Ответ: побежал ли.
+local function beckon(player: Player, uid: string): boolean
+	local at = Yard.place(player)
+	local data = P.get(player)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not at or not data or not data.Pets[uid] or plotOf(player) == 0 or player:GetAttribute("Running") == true or Rules.clock(mark(player), Yard.now()).held then
+		return false
+	end
+	local here = Plots.yard(plotOf(player))
+	local me = here:PointToObjectSpace(at)
+	if math.abs(me.X) > Rules.HALF + 30 or me.Z < -45 or me.Z > Rules.TO + 20 then
+		return false -- далеко от своего двора
+	end
+	local look = if root then here:VectorToObjectSpace(root.CFrame.LookVector) else Vector3.new(0, 0, 1)
+	return Paths.beckon(player, Rules.name(uid), me.X, me.Z, math.atan2(look.X, look.Z))
 end
 -- Гость пошёл дальше посреди сцены: зверь встаёт, и двор живёт снова.
 local function leave(player: Player)
@@ -131,7 +148,7 @@ local function leave(player: Player)
 	if touch.owner.Parent then
 		-- С угощением и мячом зверь может быть далеко от места: доигрывает своё и только потом свободен.
 		local gone = now - touch.from
-		stop(touch.owner, touch.clock, if touch.met or gone < Rules.TURN then Rules.RISE else math.clamp(touch.time - gone, Rules.RISE, 4), false, not touch.met)
+		stop(touch.owner, touch.clock, if touch.hand or gone < Rules.TURN then Rules.RISE else math.clamp(touch.time - gone, Rules.RISE, 4), false, not touch.hand)
 		Push("Yard.Left"):FireAll({ by = player.UserId, owner = touch.owner.UserId })
 	end
 end
@@ -151,6 +168,7 @@ function Yard.Init()
 	local num = T.number(-200, 200)
 	Net.Listen("Yard.Pet", { rate = { burst = 3, perSecond = 1 }, args = { T.integer(0, 2 ^ 53), T.string(12), T.integer(0, 9), num, num, num, T.number(-1e12, 1e12) }, handler = pet })
 	Net.Listen("Yard.Leave", { rate = { burst = 3, perSecond = 1 }, args = {}, handler = leave })
+	Net.Handle("Yard.Beckon", { rate = { burst = 4, perSecond = 1 }, args = { T.string(40) }, handler = beckon })
 	Push("Yard.Petted")
 	Push("Yard.Left")
 	Players.PlayerAdded:Connect(watch)

@@ -1,6 +1,6 @@
 --!strict
--- Кнопка «Погладить» во дворе: наша наклейка вместо серой плашки Roblox. Клавишу и геймпад слушает ProximityPrompt, сам он ничего не рисует.
--- Под ней до трёх маленьких: угостить, мяч и верхом. Их клавиши слушает этот файл. Маленькие бывают и без большой: у дорожки «Верхом», в седле «Слезть».
+-- Кнопка у зверя, у вещей лагеря и у озера: наша наклейка вместо серой плашки Roblox. Клавишу и геймпад большой слушает ProximityPrompt, сам он ничего не рисует.
+-- Рядом с ней бывает одна маленькая: у своего зверя «Погладить» при большой «Верхом». Её клавишу слушает этот файл.
 -- Стоит под зверем или сбоку: не ложится на игрока, на морду и на кнопки экрана.
 local UserInputService = game:GetService("UserInputService")
 local Controls = require(script.Parent.Controls)
@@ -11,18 +11,18 @@ local Ui = require(script.Parent.Ui)
 local Ask = {}
 local V2, V3 = Vector2.new, Vector3.new
 local max, min, abs = math.max, math.min, math.abs
-local HIGH, PX = 46, 24
+local HIGH, PX = 52, 26
 local BIG = 1.35 -- под палец крупнее
 -- Сколько занято кнопками по краям, в точках экрана 720.
 local LEFT, RIGHT, TOP, BOTTOM = 232, 392, 236, 162
 local layer: Frame, box: Frame, main: Frame, chip: Ui.Button, icon: ImageLabel, cap: ImageLabel, key: TextLabel, pop: UIScale
 local press: (() -> ())? = nil
 export type More = { id: string, pic: string, act: () -> (), say: string? } -- say: подпись, без неё одна наклейка
--- Маленькие: наклейка, цвет, клавиши.
-local SIDE, GAP, CAPTION = 60, 8, 22
+-- Маленькая: цвет и клавиши.
+local SIDE, GAP, CAPTION = 52, 8, 22
 local MORE: { [string]: any } = {
-	treat = { color = Ui.C.orange, key = Enum.KeyCode.R, pad = Enum.KeyCode.DPadUp, hint = "R" }, ball = { color = Ui.C.violet, key = Enum.KeyCode.T, pad = Enum.KeyCode.DPadRight, hint = "T" },
-	ride = { color = Ui.C.blue, key = Enum.KeyCode.G, pad = Enum.KeyCode.DPadLeft, hint = "G" },
+	pet = { color = Ui.C.orange, key = Enum.KeyCode.R, pad = Enum.KeyCode.DPadUp, hint = "R" },
+	ride = { color = Ui.C.blue, key = Enum.KeyCode.E, pad = Enum.KeyCode.ButtonX, hint = "E" }, -- без большой: слезть
 }
 local small: { [string]: { frame: GuiObject, cap: ImageLabel, pic: ImageLabel?, act: (() -> ())?, label: TextLabel } } = {}
 local line = "" -- какие из них сейчас видны
@@ -91,26 +91,26 @@ local function dress(species: string, say: string, more: { More }, alone: boolea
 	if icon then
 		icon:Destroy()
 	end
-	icon = Ui.sticker(main, if say == "yard_pet" then species .. ".normal" else species, UDim2.new(0, -6, 0.5, -4), UDim2.fromOffset(52, 52), V2(0, 0.5))
+	icon = Ui.sticker(main, if say == "yard_pet" then species .. ".normal" else species, UDim2.new(0, -6, 0.5, -4), UDim2.fromOffset(56, 56), V2(0, 0.5))
 	icon.Visible, cap.Visible = device == "touch", device ~= "touch"
 	key.Text = if device == "pad" then "X" else "E"
 	size = if device == "touch" then BIG else 1
-	local long = Ui.wide(text, PX) + 74
-	-- Большая сверху, маленькие рядом под ней.
+	local long = Ui.wide(text, PX) + 78
+	-- Большая слева, маленькая рядом.
 	local row = -GAP
 	local widths: { number } = {}
 	for i, m in more do
 		widths[i] = if m.say then Ui.wide(L.t(m.say), CAPTION) + SIDE + 12 else SIDE
 		row += widths[i] + GAP
 	end
-	local full, high = if alone then row else max(long, row), if alone then SIDE else HIGH + (if row > 0 then GAP + SIDE else 0)
+	local full, high = if alone then row elseif row > 0 then long + GAP + row else long, if alone then SIDE else HIGH
 	wide, tall = full * size, high * size
 	box.Size = UDim2.fromOffset(full, high)
-	main.Size, main.Position = UDim2.fromOffset(long, HIGH), UDim2.fromScale(0.5, 0)
+	main.Size, main.Position = UDim2.fromOffset(long, HIGH), UDim2.fromOffset(long / 2, 0)
 	for _, one in small do
 		one.frame.Visible, one.cap.Visible = false, device == "keys"
 	end
-	local x = -row / 2
+	local x = if alone then 0 else long + GAP
 	for i, m in more do
 		local one = small[m.id]
 		local b = one.frame
@@ -121,11 +121,11 @@ local function dress(species: string, say: string, more: { More }, alone: boolea
 		one.label.Text = if m.say then L.t(m.say) else ""
 		one.label.TextSize = CAPTION
 		b.Size = UDim2.fromOffset(widths[i], SIDE)
-		b.Visible, b.Position = true, UDim2.new(0.5, x + widths[i] / 2, 1, -SIDE / 2)
+		b.Visible, b.Position = true, UDim2.new(0, x + widths[i] / 2, 0.5, 0)
 		x += widths[i] + GAP
 	end
 	chip.label.Text, chip.label.TextXAlignment = text, Enum.TextXAlignment.Left
-	chip.label.Position, chip.label.Size = UDim2.fromOffset(48, 0), UDim2.new(1, -52, 1, 0)
+	chip.label.Position, chip.label.Size = UDim2.fromOffset(51, 0), UDim2.new(1, -54, 1, 0)
 end
 
 -- Прямоугольник на экране: середина и половины сторон.
