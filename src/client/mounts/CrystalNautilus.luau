@@ -26,7 +26,7 @@ local CLOD: Make.Burst = { color = Color3.fromHex("7DBCE2"), color2 = Color3.fro
 local SNOW: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("DDF1FF"), size = 1, life = 0.5, speed = 11, smoke = true, spread = 42, gravity = 20 }
 
 local Nautilus: any = {
-	height = 9, run = 36, soak = 0.45, nose = 5.6, zoom = 22, bounce = 9, bow = 1, turn = 1.05, room = 11, spring = 1.1, loft = 0.12, settle = 0.3, off = 7.6, print = 0, fidget = true, bye = true, close = 0.78,
+	height = 9, run = 36, soak = 0.45, nose = 5.6, zoom = 22, bounce = 9, bow = 1, turn = 1.05, room = 11, spring = 1.1, loft = 0.2, settle = 0.3, off = 7.6, print = 0, fidget = true, bye = true, close = 0.78,
 	seat = V3(0, 3.1, 1), grip = { V3(0.4, 4, -0.7) }, wide = 2.1, hang = V3(1, -2, 0), legs = {},
 	glide = { fall = 13, flap = 36, over = 13 },
 	gaits = { -- шаг это один толчок струёй
@@ -62,6 +62,12 @@ local function build(b: any)
 		end
 	end
 	b.fan = list
+	local bones: { number } = {}
+	for _, a in list do
+		table.insert(bones, a.i)
+		table.insert(bones, a.i2)
+	end
+	b.fanBones = bones
 end
 local function turnTo(from: Vector3, to: Vector3): CFrame -- кратчайший поворот одного направления в другое
 	local x = from:Cross(to)
@@ -280,6 +286,7 @@ function Nautilus.plant(b: any, _: CFrame)
 		nodes[a.i].rot = r1
 		nodes[a.i2].rot = r1:Inverse() * turnTo(r1 * a.r2, d2) * r1
 	end
+	Sea.calm(b, b.fanBones, 17)
 	if b.spurt then
 		b.spurt = false
 		spray(b, b.jetK or 0.5, b.ndt)
@@ -386,7 +393,7 @@ local function stand(one: any): Stance.Spec
 	local stiff = not one.doll.man.limbs.LF or not one.doll.man.limbs.LF.b -- R6: колен нет
 	local air = one.air > 0
 	-- Рывок струи: руки натянулись, тело отстало; присел на толчке, выпрямился на скольжении. В прыжке и на месте гаснет, а не пропадает за кадр.
-	local go = Sea.soft(one, "jet", b.t, if i.speed > 2 and not air then V3(fast * wave(p, 0.14), (0.35 + 0.65 * fast) * keys(SQUAT, p), 0) else Vector3.zero, 20)
+	local go = Sea.soft(one, "jet", b.t, if i.speed > 2 and not air then V3(fast * wave(p, 0.14), (0.35 + 0.65 * fast) * keys(SQUAT, p), 0) else Vector3.zero, if air then 10 else 20)
 	local shock, squat = go.X, go.Y
 	local toss = if air then 0.45 * hill(one.leap, 0.1, 0.3, 0.55, 0.95) else 0 -- на взлёте подошвы отрываются, держится руками
 	local bend = (0.16 + 0.04 * fast + 0.5 * squat + 1.1 * max(0, one.crouch) + 0.5 * one.rush - 0.25 * toss) * k

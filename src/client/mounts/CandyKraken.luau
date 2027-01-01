@@ -8,6 +8,7 @@ local Fx = require(script.Parent.Parent.Fx)
 local Kit = require(script.Parent.Kit)
 local Make = require(script.Parent.Parent.Make)
 local Saddle = require(script.Parent.Saddle)
+local Sea = require(script.Parent.Sea)
 local Stance = require(script.Parent.Parent.Stance)
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local sin, cos, pi, max, min, abs, clamp, exp, sqrt, atan2 = math.sin, math.cos, math.pi, math.max, math.min, math.abs, math.clamp, math.exp, math.sqrt, math.atan2
@@ -82,6 +83,13 @@ local function build(b: any): any
 		end
 	end
 	b.arms, b.armList = arms, list
+	local bones: { number } = {}
+	for _, a in list do
+		for _, i in a.i do
+			table.insert(bones, i)
+		end
+	end
+	b.armBones = bones
 	return arms
 end
 local function gaitOf(name: string): Kit.Gait?
@@ -334,6 +342,9 @@ function Kraken.plant(b: any, full: CFrame)
 		nodes[a.i[1]].rot, nodes[a.i[2]].rot = w1, w1:Inverse() * w2
 		local world = frame(full:VectorToWorldSpace(look.Unit), full:VectorToWorldSpace(rib)) * frame(V3(0.1 * side, 1, 0).Unit, V3(-side, 0, 0.2)):Inverse()
 		nodes[a.i[3]].rot = curl(b, a, full, w2, world, if w > 0.6 then 30 else 13 + 7 * (b.racing or 0))
+	end
+	if b.armBones then
+		Sea.calm(b, b.armBones, 20)
 	end
 end
 

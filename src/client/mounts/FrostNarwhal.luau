@@ -23,7 +23,7 @@ local FLAKE: Make.Burst = { color = Color3.fromHex("A5DBF5"), color2 = Color3.fr
 local BLOW: Make.Burst = { color = Color3.fromHex("8ED1F2"), color2 = Color3.fromHex("DDF3FC"), size = 0.9, life = 0.6, speed = 21, smoke = true, glow = 0, spread = 9, gravity = 44 }
 
 local Narwhal: any = {
-	height = 9, run = 38, soak = 0.55, nose = 11, zoom = 22, bounce = 11, bow = 0.5, turn = 0.9, room = 19, spring = 1.05, loft = 0.1, settle = 0.24, off = 7.2, print = 0, fidget = true, bye = true, close = 0.8, touch = 0.9,
+	height = 9, run = 38, soak = 0.55, nose = 11, zoom = 22, bounce = 11, bow = 0.5, turn = 0.9, room = 19, spring = 1.05, loft = 0.18, settle = 0.24, off = 7.2, print = 0, fidget = true, bye = true, close = 0.8, touch = 0.9,
 	seat = V3(0, 5.08, -0.35), grip = { V3(0.62, 4.98, -1.75), V3(0.62, 4.96, -1.5) }, reins = true, wide = 2.4, hang = V3(2.05, -1.35, -0.75), legs = {},
 	pad = { { 0, 5.32, -1.1, 1 }, { 0, 5.21, -0.6, 0.9 }, { 0, 5.28, -0.2, 0.7 }, { 0, 4.8, 0.3, 0.4 }, { 0, 5.3, 0.78, 0.2 }, { 0.5, 4.7, -0.8, 1 }, { -0.5, 4.7, -0.8, 1 }, { 0.5, 4.9, -0.3, 0.8 }, { -0.5, 4.9, -0.3, 0.8 }, { 0.5, 4.5, 0.3, 0.4 }, { -0.5, 4.5, 0.3, 0.4 } },
 	gaits = { -- шаг это один полный взмах хвоста
@@ -289,16 +289,17 @@ function Narwhal.climb(one: any, t: number): (Stance.Spec, any)
 	if t < LET then
 		local walk = ease((t - 0.02) / (ON - 0.02))
 		hip = V3(X, 0, Z):Lerp(deck, walk) - V3(0, 0.12 * sin(pi * walk) + 0.62 * k * coil, 0)
-		local was, h = one.fly or hip, t - (one.flyT or t)
+		local was: Vector3, h = one.fly or hip, t - (one.flyT or t)
 		if h > 0.001 then
-			one.flyV = (one.flyV or Vector3.zero):Lerp((hip - was) / h, min(1, h * 24))
+			one.flyV = ((one.flyV or Vector3.zero) :: Vector3):Lerp((hip - was) / h, min(1, h * 24))
 		end
 		one.fly, one.flyT = hip, t
 	else
-		local u = clamp((t - LET) / (SAT - LET), 0, 1)
+		local off = one.flyT or LET
+		local u = clamp((t - off) / (SAT - off), 0, 1)
 		local from = (one.fly or hip) :: Vector3
 		-- Улетает с той скоростью, что дала лопасть, и падает в седло сверху.
-		local long, v = SAT - LET, (one.flyV or Vector3.zero) :: Vector3
+		local long, v = SAT - off, (one.flyV or Vector3.zero) :: Vector3
 		v = V3(clamp(v.X, -6, 14), clamp(v.Y, 14, 20), clamp(v.Z, -26, -12))
 		local u2, u3 = u * u, u * u * u
 		hip = from * (2 * u3 - 3 * u2 + 1) + v * long * (u3 - 2 * u2 + u) + H * (3 * u2 - 2 * u3) + V3(0, -15, -12) * long * (u3 - u2)

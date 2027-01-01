@@ -48,6 +48,27 @@ function Sea.bend(b: any, l: Link, goal: Vector3, dt: number)
 	end
 	b.rig.nodes[l.i].rot = A(0, l.x.Y, 0) * A(l.x.X, 0, l.x.Z)
 end
+-- Кость не перескакивает: за секунду поворачивается не больше чем на rate радиан. Щупальце, которому резко сменили место, доходит до него дугой.
+function Sea.calm(b: any, list: { number }, rate: number)
+	local m: any = b.calm_
+	if not m then
+		m = { t = b.t, now = {}, was = {}, dt = 0 }
+		b.calm_ = m
+	elseif m.t ~= b.t then
+		m.was, m.now, m.dt, m.t = m.now, {}, clamp(b.t - m.t, 0, 0.1), b.t
+	end
+	for _, i in list do
+		local node = b.rig.nodes[i]
+		local was: CFrame?, now: CFrame = m.was[i], node.rot.Rotation
+		if was then
+			local _, turn = (was:Inverse() * now):ToAxisAngle()
+			if math.abs(turn) > rate * m.dt then
+				node.rot = was:Lerp(now, rate * m.dt / math.abs(turn))
+			end
+		end
+		m.now[i] = node.rot.Rotation
+	end
+end
 -- Из-под снега: бугор дрожит, потом зверь вылетает, плюхается и закачивается. Отдаёт высоту и сколько секунд он уже снаружи.
 function Sea.rise(one: any, t: number, tools: any, out: number, deep: number, over: number, size: number): (number, number)
 	local at = one.goal.Position
