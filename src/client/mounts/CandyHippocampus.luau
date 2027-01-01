@@ -657,7 +657,7 @@ function P.trick(o: any, _: number, i: Kit.Info)
 	o.t2 += -0.1 * squat + tall * (0.2 - 0.2 * press)
 	o.t3 += -0.16 * squat + tall * (0.75 - 0.4 * press + 0.2 * off)
 	o.t4 += -0.16 * squat + tall * (0.7 - 0.35 * press + 0.2 * off)
-	o.t5 += (-1.5 + 0.35 * press - 0.35 * off) * tall + 0.2 * sway
+	o.t5 += (-3.05 + 0.35 * press - 0.35 * off) * min(1, 1.35 * tall) + 0.2 * sway
 	o.ty = 0.12 * sway
 	local box = tall * hill(t, SHOT + 0.2, SHOT + 0.45, FALL - 0.2, FALL)
 	local q = t * 13
