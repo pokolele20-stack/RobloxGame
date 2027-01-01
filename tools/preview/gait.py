@@ -1,6 +1,6 @@
 """Живой шаг для look.stride: подбирает опору, толчок и вынос ноги к настоящему пути таза зверя.
-   bash tools/preview/gaitdump.sh <вид>; python3 tools/preview/gait.py <вид> <походка> <B|F> [назад=0.45] [секунд=60] [доля опоры]
-   Печатает строку для файла вида и рисует out/gait_<вид>_<походка>_<нога>.png: каждый кадр при 60 к/с. Оси: x вперёд, y вверх, мерки модели."""
+   bash tools/preview/gaitdump.sh <вид>; python3 tools/preview/gait.py <вид> <секунд на ногу> [походка ...]
+   Печатает stride и сдвиг опоры для файла вида и рисует out/gait_<вид>.png: каждый кадр при 60 к/с. Оси: x вперёд, y вверх, мерки модели."""
 import json, sys, random, time, numpy as np
 from math import pi, atan2
 from multiprocessing import Pool
@@ -55,6 +55,9 @@ class Leg:
         f += 120 / z.full * max(0, .22 * z.full - (h[:, 1] - a[:, 1]).min()) + 400 / L * max(0, .012 * L - toe[sw][2:-2, 1].min() if sw.sum() > 6 else 0) + 120 * max(0, .5 - e.min())
         f += 150 * max(0, np.where(z.side > 0, up, up).max() - .1) + 60 * max(0, e[sw][len(e[sw]) // 3: 3 * len(e[sw]) // 4].min() - .78)
         f += 60 * max(0, .74 - e[0]) + 200 * max(0, r.max() - 2.3) + 200 * max(0, -r.min() - .5) + 120 / L * max(0, (toe[sw][:, 1].max() - .42 * L)) + 40 * abs(min(0, toe[0, 0] - h[0, 0] - .05 * L)) / L
+        if sw.sum() > 8: # вынос: лапа не чиркает, кисть передней подогнута назад, пока не прошла под плечом
+            m = np.where(sw)[0]; i, j = m[int(len(m) * .3)], m[int(len(m) * .5)]
+            f += 300 / L * max(0, .05 * L - toe[i:j + 1, 1].min()) + (0 if hind else 40 * max(0, 1.5 - r[i]) + 30 * max(0, 1.1 - r[j]) + 60 * max(0, e[j] - .74))
         return f
 def start(z, back):
     c = dict(off=-.2 * z.L + z.hip(np.array([z.D / 2]))[0, 0], roll0=.1, flat=.4, ext=.94, sl=.2, **{'from': .3}); return z.seed(c)
@@ -87,10 +90,17 @@ def draw(z, c, path):
         ox, oy = (i % C) * W + W // 2 - S * h[i, 0], (i // C) * 150 + 140; P = lambda q: (ox + q[0] * S, oy - q[1] * S); cx = (i % C) * W
         d.line([cx + 4, oy, cx + W - 4, oy], fill='#aaa'); d.line([P(h[i]), P(k[i])], fill='blue', width=4); d.line([P(k[i]), P(a2[i])], fill='#39c', width=4); d.line([P(a[i]), P(toe[i])], fill='red', width=4); d.text((cx + 3, (i // C) * 150 + 2), '%d e%.2f%s' % (i, e[i], ' *' if on[i] else ''), fill='black')
     im.save(path)
-if __name__ == '__main__':
-    kind, gait, leg = sys.argv[1:4]; back = float(sys.argv[4]) if len(sys.argv) > 4 else .45; sec = float(sys.argv[5]) if len(sys.argv) > 5 else 60; duty = float(sys.argv[6]) if len(sys.argv) > 6 else None
-    with Pool(3) as q: best = sorted(q.map(job, [(kind, gait, leg, back, sec, duty, s) for s in (1, 2, 3)]), key=lambda x: x[0])
-    f, c, n = best[0]; z = Leg(kind, gait, leg); z.D = duty or z.D; p, on, h, a, r, toe, th, e, R = z.rates(c); end = np.where(on)[0][-1]; z.cyc(c)
-    print('# цена', [round(b[0], 1) for b in best], 'проб', n, 'сустав/кадр', R.max(1).round(0), 'на отрыве: длина %.2f, стопа позади %.2f; касание: длина %.2f, стопа впереди %.2f; пятка ниже таза %.2f' % (e[end], (h[end, 0] - toe[end, 0]) / z.L, e[0], (toe[0, 0] - h[0, 0]) / z.L, (h[:, 1] - a[:, 1]).min() / z.full))
-    print('%s = { roll0 = %.3g, flat = %.3g, from = %.3g, sl = %.3g, ext = %.3g, swing = { %s } }, -- duty %.3g, o.%s.Z = %.3g' % (leg, c['roll0'], c['flat'], c['from'], c['sl'], c['ext'], ', '.join('{ %.3g, V3(%.3g, %.3g, %.3g) }' % (t, s[0], s[2], -s[1]) for t, s in zip(z.T, z.S)), z.D, leg, -z.az + z.tip - c['off']))
-    json.dump(c, open('out/gait_%s_%s_%s.json' % (kind, gait, leg), 'w')); draw(z, c, 'out/gait_%s_%s_%s.png' % (kind, gait, leg))
+def line(z, c): return '{ roll0 = %.3g, flat = %.3g, from = %.3g, sl = %.3g, ext = %.3g, swing = { %s } }' % (c['roll0'], c['flat'], c['from'], c['sl'], c['ext'], ', '.join('{ %.3g, V3(%.3g, %.3g, %.3g) }' % (t, v[0], v[2], -v[1]) for t, v in zip(z.T, z.S)))
+if __name__ == '__main__': # gait.py <вид> <секунд на ногу> [походка ...]
+    from PIL import Image
+    kind, sec = sys.argv[1], float(sys.argv[2]); d = json.load(open('out/gait_%s.json' % kind)); names = list(dict.fromkeys(g['name'] for g in d['gaits'])); names = sys.argv[3:] or names
+    feet = [x for x in 'BF' if any(n[3] == x for n in d['legs'])]; todo = [(g, l) for g in names for l in feet]; ims = []; table = {}
+    with Pool(4) as q: got = q.map(job, [(kind, g, l, .5 if l == 'B' else .35, sec, None, s) for g, l in todo for s in (1, 2)], chunksize=1)
+    for n, (g, l) in enumerate(todo):
+        f, c, _ = min(got[2 * n: 2 * n + 2], key=lambda x: x[0]); z = Leg(kind, g, l); p, on, h, a, r, toe, th, e, R = z.rates(c); end = np.where(on)[0][-1]; z.cyc(c); path = 'out/gait_%s_%s_%s' % (kind, g, l)
+        print('# %s %s цена %.1f, сустав за кадр %s, отрыв: длина %.2f, позади %.2f; касание: длина %.2f, впереди %.2f; пятка ниже таза %.2f; duty %.3g; o.%s*.Z = %.3g' % (g, l, f, R.max(1).round(0), e[end], (h[end, 0] - toe[end, 0]) / z.L, e[0], (toe[0, 0] - h[0, 0]) / z.L, (h[:, 1] - a[:, 1]).min() / z.full, z.D, l, -z.az + z.tip - c['off']))
+        table.setdefault(g, []).append('%s = %s' % (l, line(z, c))); json.dump(c, open(path + '.json', 'w')); draw(z, c, path + '.png'); ims.append(Image.open(path + '.png'))
+    print('\n'.join('\t\t%s = { %s },' % (g, ', '.join(t)) for g, t in table.items()))
+    o = Image.new('RGB', (max(i.width for i in ims), sum(i.height + 8 for i in ims))); y = 0
+    for i in ims: o.paste(i, (0, y)); y += i.height + 8
+    o.save('out/gait_%s.png' % kind)
