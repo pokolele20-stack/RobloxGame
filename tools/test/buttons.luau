@@ -5316,6 +5316,12 @@ local function path_(cases)
 		return
 	end
 	if cases == "up" then
+		reset({}, { Did = {}, Runs = 1, Hatched = 0, Nests = { { egg = "egg_snow", at = os.time() - 5 } } })
+		again("путь: на яйце")
+		step("путь: яйцо после входа", "g_nest", 16)
+		reset({ "frost_jerboa" }, { Did = {}, Runs = 1 })
+		again("путь: на заезде")
+		step("путь: заезд после входа", "g_ride", 16)
 		reset({ "frost_jerboa", "snow_markhor" }, { Did = { crate = 1, pet = 1, ride = 1, put = 1 } })
 		again("путь: на прокачке")
 		step("путь: прокачка после входа", "g_up", 16)
@@ -5326,6 +5332,8 @@ local function path_(cases)
 		tap("путь: купить", till(function() return Hud.leadButton end, 3), function() return (data.Did.up or 0) > 0 end, 4)
 		check("путь: окно закрылось само", till(function() return title() == nil end, 8), title())
 		step("путь: тренировка", "g_drill")
+		again("путь: на тренировке")
+		step("путь: тренировка после входа", "g_drill", 16)
 		lap("прокачка")
 		for _, side in { C, server } do side.require(RS.Shared.Drill).TIME = 8 end
 		task.spawn(Hud.train_, data.Team[1]) -- возвращается только после итога
