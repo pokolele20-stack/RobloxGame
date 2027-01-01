@@ -49,6 +49,27 @@ function Sea.bend(b: any, l: Link, goal: Vector3, dt: number)
 	b.rig.nodes[l.i].rot = A(0, l.x.Y, 0) * A(l.x.X, 0, l.x.Z)
 end
 -- Кость не перескакивает: за секунду поворачивается не больше чем на rate радиан. Щупальце, которому резко сменили место, доходит до него дугой.
+-- Прыжок игрока в трюке: настоящая тяжесть, та же, что у прыжка зверя. Присел, вытолкнулся ровным усилием, полетел по дуге, погасил удар ногами.
+Sea.PUSH = 0.055 -- столько секунд длится толчок и столько же гасится удар
+function Sea.arc(from: Vector3, to: Vector3, p: number, long: number): (Vector3, number) -- где он через p секунд полёта длиной long, и какая доля полёта прошла
+	p = clamp(p, 0, long)
+	return from:Lerp(to, p / long) + V3(0, workspace.Gravity / 2 * p * (long - p), 0), p / long
+end
+function Sea.kick(from: number, to: number, long: number): number -- скорость отрыва вверх; с обратным знаком drop скорость удара
+	return (to - from) / long + workspace.Gravity * long / 2
+end
+function Sea.squat(p: number, q: number, hit: number, go: number): number -- насколько присел: p секунд как приземлился, q осталось до отрыва, hit и go скорости
+	p, q = max(0, p), max(0, q)
+	local deep = max(hit, go) * Sea.PUSH / 2
+	local a, c = if hit > 0 then 2 * deep / hit else 0, if go > 0 then 2 * deep / go else 0
+	if q < c then
+		return deep * (1 - ((c - q) / c) ^ 2)
+	elseif p < a then
+		return deep * (1 - ((a - p) / a) ^ 2)
+	end
+	local span = max(0, p + q - a - c)
+	return deep - min(span * 2, 0.5) * deep * sin(pi * clamp((p - a) / max(1e-3, span), 0, 1)) ^ 2
+end
 function Sea.calm(b: any, list: { number }, rate: number)
 	local m: any = b.calm_
 	if not m then

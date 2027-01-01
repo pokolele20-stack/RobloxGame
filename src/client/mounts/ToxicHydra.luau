@@ -14,7 +14,7 @@ local sin, cos, pi, max, min, abs, clamp, exp, sqrt = math.sin, math.cos, math.p
 local wave, hill, keys, ease, near = Kit.wave, Kit.hill, Kit.keys, Kit.ease, Kit.near
 local flip = Sea.flip
 local TAU = pi * 2
-local LONG = 4.9 -- трюк, секунды
+local LONG = 4.5 -- трюк, секунды
 
 local SPRAY: Make.Burst = { color = Color3.fromHex("8FC9EA"), color2 = Color3.fromHex("D3ECF9"), size = 1.3, life = 0.55, speed = 14, smoke = true, glow = 0, spread = 26, drag = 1.5, gravity = 28 }
 local CLOD: Make.Burst = { color = Color3.fromHex("8CC6E8"), color2 = Color3.fromHex("CDE9F8"), size = 0.5, life = 0.65, speed = 20, smoke = true, glow = 0, spread = 28, gravity = 66 }
@@ -646,7 +646,7 @@ end
 ---------------------------------------------------------------------------
 Hydra.trick = { long = LONG, sound = 0.3, event = "big" }
 -- подбросил гриб; поймала левая; бросила; поймала правая; бросила; поймала средняя на нос; бросила; сел
-local A0, L1, L2, R1, R2, N1, N2, END = 0.56, 1.12, 1.5, 2.12, 2.52, 3.08, 3.8, 4.34
+local A0, L1, L2, R1, R2, N1, N2, END = 0.56, 1, 1.38, 1.9, 2.28, 2.72, 3.42, 3.92
 function P.trick(o: any, _: number, i: Kit.Info)
 	rest(o, i)
 	local t = (i.own.trick or 0) * LONG
@@ -712,54 +712,54 @@ function Hydra.stunt(one: any, u: number, s: any, hands: any, _: number, tools: 
 			end
 		end
 	end
+	-- Где стоит на голове: таз и две ступни. Ноги гасят удар и толкают с той тяжестью, что у всех в игре.
+	local G = workspace.Gravity
+	local function head(side: number, when: number, out: number): (Vector3, Vector3, Vector3)
+		local r, l = crown(b, side, V3(-STAND.X, STAND.Y + 0.22, STAND.Z)), crown(b, side, STAND + V3(0, 0.22, 0)) -- между шипами воротника, не в них
+		if r.Z > l.Z then -- смотрит вправо: правая ступня сзади
+			r, l = l, r
+		end
+		local low = if side < 0 then Sea.squat(t - when, out - t, G * (L1 - A0) / 2, G * (R1 - L2) / 2) else Sea.squat(t - when, out - t, G * (R1 - L2) / 2, G * (N1 - R2) / 2)
+		return (r + l) / 2 - V3(0, 0.25 * k + low, 0), l, r
+	end
+	local nose = tip(b, V3(0, 0.05, -3.95))
+	local function ball(): Vector3
+		return nose - V3(0, 0.12 * k + Sea.squat(t - N1, N2 - t, G * (N1 - R2) / 2, G * (END - N2) / 2 - 8), 0)
+	end
 	local gather = hill(t, 0.06, 0.4, 0.46, A0 + 0.1)
 	if t < A0 or t > END then
+		if t > A0 - Sea.PUSH and t < A0 then -- встал рывком, грибы подбросили
+			local from = s.hip.Y * k
+			local go = Sea.kick(from + 2, head(-1, L1, L2).Y, L1 - A0)
+			s.hip += V3(0, go * (t - A0 + Sea.PUSH) ^ 2 / (2 * Sea.PUSH) / k, 0)
+		end
 		s.back += V3(0.35 * gather, 0, 0)
 		s.look += V3(0, 0.4 * hill(t, 0, 0.2, 0.3, A0), 0)
 		one.fly, one.flyT, one.flyV = s.hip * k, t, nil
 		local give = hill(t, END - 0.02, END + 0.1, END + 0.14, END + 0.4)
 		s.back += V3(0.34 * give, 0, 0)
 		if t > END then
-			local sit = (t - END) / 0.055
-			s.hip -= V3(0, 0.24 * sit * exp(1 - sit), 0) -- плюхнулся: шляпка гриба прогнулась
+			local p = t - END
+			s.hip -= V3(0, (if p < 0.07 then 1 - (1 - p / 0.07) ^ 2 else 1 - ease((p - 0.07) / 0.24)) * 1.35 / k, 0) -- плюхнулся: шляпка гриба прогнулась
 		end
 		if t > END then
 			hands.lh, hands.rh = { free = 1 - ease((t - END) / 0.16) }, { free = 1 - ease((t - END) / 0.16) }
 		end
 		return
 	end
-	local function sag(from: number): number -- принял вес: просел сразу, с той скоростью, с какой прилетел
-		local p = max(0, t - from) / 0.06
-		return 0.3 * p * exp(1 - p)
-	end
-	-- Где стоит на голове: таз и две ступни.
-	local function head(side: number, when: number, out: number): (Vector3, Vector3, Vector3)
-		local r, l = crown(b, side, V3(-STAND.X, STAND.Y, STAND.Z)), crown(b, side, STAND)
-		if r.Z > l.Z then -- смотрит вправо: правая ступня сзади
-			r, l = l, r
-		end
-		local low = 1.15 * hill(t, when - 0.01, when + 0.13, when + 0.16, when + 0.34) + 0.5 * hill(t, out - 0.22, out - 0.12, out - 0.1, out) + 0.25 + sag(when)
-		return (r + l) / 2 - V3(0, low * k, 0), l, r
-	end
-	local nose = tip(b, V3(0, 0.05, -3.95))
-	local function ball(): Vector3
-		local low = 0.9 * hill(t, N1 - 0.01, N1 + 0.13, N1 + 0.16, N1 + 0.36) + 0.6 * hill(t, N2 - 0.22, N2 - 0.12, N2 - 0.1, N2) + 0.12 + sag(N1)
-		return nose - V3(0, low * k, 0)
-	end
 	local hip: Vector3, lf: Vector3, rf: Vector3 = ZERO, ZERO, ZERO
 	local pitch: number, yaw: number, roll: number = 0, 0, 0
 	local tuck: number, star: number, held = 0, 0, false
 	local RIGHT = -1.35
-	local function flight(a: number, c: number, goal: Vector3, high: number): number
+	local function flight(a: number, c: number, goal: Vector3): number
 		a = min(a, one.flyT or a) -- с последнего кадра на голове: без остановки в воздухе
-		local p, v = max(0, t - a), if a <= A0 then 0.3 else 0.75 -- толчок: разгоняется 0,08 с, а не срывается за кадр
-		local e = clamp((if p < 0.08 then v * p + (1 - v) * p * p / 0.16 else p - 0.04 * (1 - v)) / (c - a - 0.04 * (1 - v)), 0, 1)
-		hip = (one.fly :: Vector3):Lerp(goal, e) + V3(0, high * 4 * e * (1 - e), 0)
+		local e
+		hip, e = Sea.arc(one.fly, goal, t - a, c - a)
 		return e
 	end
 	if t < L1 then
 		local goal = head(-1, L1, L2)
-		local e = flight(A0, L1, goal, 3)
+		local e = flight(A0, L1, goal)
 		yaw = RIGHT * ease(e)
 		star = hill(e, 0, 0.3, 0.6, 1)
 	elseif t < L2 then
@@ -768,7 +768,7 @@ function Hydra.stunt(one: any, u: number, s: any, hands: any, _: number, tools: 
 		held = true
 	elseif t < R1 then
 		local goal = head(1, R1, R2)
-		local e = flight(L2, R1, goal, 3.6)
+		local e = flight(L2, R1, goal)
 		yaw = RIGHT
 		pitch = TAU * ease((e - 0.06) / 0.84)
 		tuck = hill(e, 0.05, 0.28, 0.66, 0.95)
@@ -778,7 +778,7 @@ function Hydra.stunt(one: any, u: number, s: any, hands: any, _: number, tools: 
 		held = true
 		roll = 0.22 * hill(t, R1 + 0.02, R1 + 0.14, R1 + 0.18, R2 - 0.04) -- качнуло: чуть не уронила
 	elseif t < N1 then
-		local e = flight(R2, N1, ball(), 2.6)
+		local e = flight(R2, N1, ball())
 		yaw = RIGHT + (-pi - RIGHT) * ease(e)
 		star = hill(e, 0, 0.3, 0.7, 1)
 	elseif t < N2 then
@@ -791,7 +791,7 @@ function Hydra.stunt(one: any, u: number, s: any, hands: any, _: number, tools: 
 		lf = nose
 		rf = (nose + right * 0.25 * k):Lerp(nose + right * 1.75 * k + V3(0, 0.95 * k, 0), kick) -- на одной ноге
 	else
-		local e = flight(N2, END, s.hip * k, 2.3)
+		local e = flight(N2, END, s.hip * k)
 		pitch = TAU * ease((e - 0.04) / 0.8)
 		tuck = hill(e, 0.05, 0.28, 0.6, 0.88)
 		yaw = -pi - pi * ease((e - 0.35) / 0.55)
