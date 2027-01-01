@@ -728,9 +728,10 @@ function Yard.pet(player: any, role: string, n: number?)
 	Yard.way = way
 	y.turn, y.glad = (base * CF(0, 0, -12)).Position, false
 	local cam = Env.camera()
-	mine = { yard = y, pet = pet, t = 0, late = max(LATE + 1.3, stop - clock.t + Rules.TURN + 0.6), base = base, way = way, n = which, close = false, calm = false, fov = cam.FieldOfView, out = nil, scene = nil, last = nil, speed = nil, there = false, wide = if which >= Rules.TREAT then wide(y, pet, way, base, root.Position) else nil, ride = 0, long = RIDE, push = 0, hid = which == 1 or which >= Rules.TREAT or Yard.brief }
+	local hid = which == 1 or which >= Rules.TREAT or Yard.brief
+	mine = { yard = y, pet = pet, t = 0, late = max(LATE + 1.3, stop - clock.t + Rules.TURN + 0.6), base = base, way = way, n = which, close = false, calm = false, fov = cam.FieldOfView, out = nil, scene = nil, last = nil, speed = nil, there = false, wide = if which >= Rules.TREAT then wide(y, pet, way, base, root.Position) else nil, ride = 0, long = RIDE, push = 0, hid = hid }
 	y.near, y.hello = role, false
-	if mine.hid then
+	if hid then
 		Hud.show(false) -- короткая сцена кнопок не прячет, только в обучении
 	end
 	cam.CameraType = Enum.CameraType.Scriptable
