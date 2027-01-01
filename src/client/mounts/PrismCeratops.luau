@@ -721,13 +721,13 @@ local FRONT = 9.9 * BIG -- от середины зверя до игрока, �
 function Cera.berth(_: any): CFrame
 	return CF(0, 0, -FRONT) * A(0, pi, 0)
 end
-local BURST, STOP = 0.72, 1.1 -- бугор лопнул, встал на ноги
+local BURST, STOP = 0.6, 0.98 -- бугор лопнул, встал на ноги
 function Cera.enter(one: any, _: CFrame)
 	if one.hits.dig then
-		one.gap = 1.86
+		one.gap = 1.74
 		local list = {}
 		for i, q in { V3(1.5, 12.9, 0.2), V3(-1.7, 12.6, 1.4), V3(0.5, 13.1, 3), V3(-0.6, 12.6, 5), V3(2.1, 12.2, 3.6), V3(-2.3, 12, 4.4) } do
-			list[i] = { bone = "Chest", at = q - one.body.homes.Chest / one.body.s, big = 1.7 - 0.13 * i, off = 1.24 + 0.055 * i }
+			list[i] = { bone = "Chest", at = q - one.body.homes.Chest / one.body.s, big = 1.7 - 0.13 * i, off = 1.12 + 0.055 * i }
 		end
 		Heave.coat(one, list)
 	else
@@ -783,8 +783,8 @@ function Cera.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame, s
 		own.flash, own.shine = 0, 0.9
 		tools.hear(g.Position, "whip", 0.8, 0.8)
 	end
-	own.shake = 0.13 * hill(t, 1.22, 1.32, 1.5, 1.74) * sin((t - 1.22) * 34)
-	return at, if up < 1 then "swim" elseif t < 1.42 then "idle" else "bow", if up < 1 then 0.05 elseif t < 1.42 then 0.2 else 0.34
+	own.shake = 0.13 * hill(t, 1.1, 1.2, 1.38, 1.62) * sin((t - 1.1) * 34)
+	return at, if up < 1 then "swim" elseif t < 1.3 then "idle" else "bow", if up < 1 then 0.05 elseif t < 1.3 then 0.2 else 0.34
 end
 -- Место хвата на роге: 0,62 его длины.
 local function horn(b: any, side: number): Vector3
@@ -795,16 +795,16 @@ function Cera.call(one: any, t: number, left: number, at: Vector3): (Stance.Spec
 	local s, how = Saddle.call(one, min(t, 0.7), 9, at)
 	local reach = ease(1 - left / 0.34)
 	if one.hits.dig then
-		local wary, hide = hill(t, 0.5, 0.66, 0.72, 0.9), hill(t, BURST - 0.03, BURST + 0.1, 1.06, 1.3)
-		local awe = hill(t, 1.1, 1.3, 1.5, 1.8)
+		local wary, hide = hill(t, 0.4, 0.55, 0.6, 0.78), hill(t, BURST - 0.03, BURST + 0.1, 0.94, 1.18)
+		local awe = hill(t, 0.98, 1.18, 1.38, 1.68)
 		local k = one.doll.k
 		s.back += V3(-0.1 * wary - 0.26 * hide - 0.12 * awe + 0.22 * reach, 0.3 * hide, 0.1 * hide)
 		s.lean += V3(-0.1 * hide, 0, 0)
 		s.look += V3(-0.45 * hide, -0.12 * wary - 0.3 * hide + 0.45 * awe, 0.12 * hide)
 		-- Отшатнулся: таз ушёл назад, правая нога отступила и вернулась.
 		s.hip += V3(0, -0.16 * hide, 0.5 * hide + 0.12 * wary) / k
-		local step = ease((t - BURST) / 0.16) - ease((t - 1.3) / 0.2)
-		s.rf += V3(0.1 * step, 0.35 * (hill(t, BURST, BURST + 0.07, BURST + 0.09, BURST + 0.16) + hill(t, 1.3, 1.39, 1.41, 1.5)), 1.05 * step) / k
+		local step = ease((t - BURST) / 0.16) - ease((t - 1.18) / 0.2)
+		s.rf += V3(0.1 * step, 0.35 * (hill(t, BURST, BURST + 0.07, BURST + 0.09, BURST + 0.16) + hill(t, 1.18, 1.27, 1.29, 1.38)), 1.05 * step) / k
 		s.rh = s.rh:Lerp(V3(-0.15, 0.42, -0.78), hide):Lerp(V3(0.75, -0.7, -0.6), awe) -- предплечьем закрыл лицо
 		s.lh = s.lh:Lerp(V3(0.95, -0.35, -0.55), hide):Lerp(V3(0.75, -0.7, -0.6), awe)
 	else
