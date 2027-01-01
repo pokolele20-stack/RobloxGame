@@ -235,7 +235,7 @@ local function snap(one, mark)
 			local function at(i, v) local p = rig.nodes[l.b[i]].world * v return { r3(p.X), r3(p.Y), r3(p.Z) } end
 			local low, V0 = if l.b[3] then 3 else 2, V3.new(0, 0, 0)
 			local a = if l.b[3] then V0 else l.v2
-			f.legs[l.name] = { mode = l.mode, j = { at(1, V0), at(2, V0), at(low, a), at(low, a + V3.new(0, -l.a.Y, l.heel)), at(low, a + V3.new(0, -l.a.Y, -l.tip)) } }
+			f.legs[l.name] = { way = l.way ~= nil, roll = r3(l.roll), q = r3(l.q), tilt0 = r3(l.tilt0), p = { r3(one.at:PointToObjectSpace(l.p).Y), r3(one.at:PointToObjectSpace(l.p).Z) }, mode = l.mode, j = { at(1, V0), at(2, V0), at(low, a), at(low, a + V3.new(0, -l.a.Y, l.heel)), at(low, a + V3.new(0, -l.a.Y, -l.tip)) } }
 		end
 	end
 	table.insert(frames, f)
