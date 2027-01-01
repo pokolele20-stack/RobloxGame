@@ -46,7 +46,7 @@ function I:IsA(c) return self.ClassName == c or c == "Instance" or c == "BasePar
 function I:FindFirstChild(n, deep) for _, c in self.kids do if c.Name == n then return c end if deep then local d = c:FindFirstChild(n, true) if d then return d end end end return nil end
 function I:WaitForChild(n) return self:FindFirstChild(n) end
 function I:FindFirstChildOfClass(n) for _, c in self.kids do if c.ClassName == n then return c end end return nil end
-I.FindFirstChildWhichIsA = I.FindFirstChildOfClass
+function I:FindFirstChildWhichIsA(c, deep) for _, d in (if deep then self:GetDescendants() else self.kids) do if d:IsA(c) then return d end end return nil end
 function I:GetChildren() return table.clone(self.kids) end
 function I:GetDescendants() local out = {} local function go(o) for _, c in o.kids do table.insert(out, c) go(c) end end go(self) return out end
 function I:GetAttribute(n) return self.attrs[n] end
@@ -109,6 +109,7 @@ local spec = serde.decode("json", fs.readFile("assets/models/" .. KIND .. ".json
 local CORE = V3.new(spec.core[1], spec.core[2], spec.core[3])
 local rigs = {}
 local Rig = { root = make("Folder"), exists = function() return true end, core = function() return CORE end, heightFor = function() return 10 end, tall = function() return CORE.Y end, known = function() return true end, warm = function() end, flush = function() end }
+function Rig.static(name, _, at, _, parent) local m = make("Model", parent) m.Name = name local p = make("Part", m) p.CFrame = at p.Size = V3.one return m end -- tools.lump
 local R = {} R.__index = R
 function R:place(root) self.root, self.stood = root, root for _, n in self.nodes do n.world = nil end end
 function R:flush() end
@@ -213,7 +214,7 @@ local function snap(one, mark)
 	end
 	solve()
 	f.man = {} for n, p in parts do if n ~= "HumanoidRootPart" then f.man[n] = { comps(p.CFrame), { p.Size.X, p.Size.Y, p.Size.Z } } end end
-	f.props = {} for _, p in props.kids do if p.Transparency < 0.98 and p.CFrame.Y > -50 and p.Size.Magnitude > 0.1 then table.insert(f.props, { comps(p.CFrame), { p.Size.X, p.Size.Y, p.Size.Z }, { p.Color.R, p.Color.G, p.Color.B }, r3(p.Transparency), tostring(p.Shape or "") }) end end
+	f.props = {} for _, p in props:GetDescendants() do if p:IsA("BasePart") and p.Color and p.Transparency < 0.98 and p.CFrame.Y > -50 and p.Size.Magnitude > 0.1 then table.insert(f.props, { comps(p.CFrame), { p.Size.X, p.Size.Y, p.Size.Z }, { p.Color.R, p.Color.G, p.Color.B }, r3(p.Transparency), tostring(p.Shape or "") }) end end
 	f.cam = comps(cam.CFrame)
 	if one and one.body.base and one.body.rig.stood then
 		local b = one.body

@@ -21,7 +21,7 @@ local Beast: any = {
 	legs = { LegL = { tip = 3.5, heel = 0.7 }, LegR = { tip = 3.5, heel = 0.7 } },
 	gaits = {
 		{ name = "walk", gait = { from = 0, rate = function(v) return 0.27 + 0.047 * v end, duty = 0.6, high = { F = 0, B = 0.6 }, curl = { F = 0, B = 0.5 }, off = { LegL = 0, LegR = 0.5 }, hit = 0.7 } },
-		{ name = "run", gait = { from = 16, rate = function(v) return 0.75 + 0.0128 * v end, duty = 0.275, high = { F = 0, B = 0.78 }, curl = { F = 0, B = 0.7 }, off = { LegL = 0, LegR = 0.5 }, hit = 1.2 } },
+		{ name = "run", gait = { from = 16, rate = function(v) return 0.75 + 0.0128 * v end, duty = 0.275, high = { F = 0, B = 0.75 }, curl = { F = 0, B = 0.5 }, off = { LegL = 0, LegR = 0.5 }, hit = 1.2 } },
 	},
 	soft = { CapeL = { 1.7, 0.35, 0.3 }, CapeR = { 1.6, 0.35, 0.3 }, Beard = { 2.1, 0.35, 0.3 }, ArmL1 = { 3.6, 0.7, 0.1 }, ArmR1 = { 3.6, 0.7, 0.1 }, ArmL2 = { 3.2, 0.6, 0.15 }, ArmR2 = { 3.2, 0.6, 0.15 } },
 	poses = {},
@@ -307,8 +307,8 @@ local function act(one: any)
 	local land = still("land") * hill(one.landed, -0.05, 0.05, 0.2, 0.4)
 	fist(b, "L", 2.9, -3.3, land) fist(b, "R", 2.9, -3.3, land)
 	w = still("trick")
-	if w > 0 and one.trick then
-		t = one.trick * LONG
+	if w > 0 and own.trick then -- трюк оборвали: руки гаснут вместе с позой
+		t = own.trick * LONG
 		local way = own.view or 1
 		for k, side in { "L", "R" } do
 			local x = if k == 1 then -1 else 1
@@ -337,13 +337,16 @@ function Beast.five(one: any, way: number): Vector3 -- где встречают
 	local k = one.doll.k
 	return q.Position + V3((1 + 2 * k) * way, 3.15 * k, -0.35)
 end
-function Beast.sit(one: any, _: any, dt: number): Stance.Spec
+local function busy(one: any) -- руки доигрывают начатое: и в седле, и на сходе
 	local own = one.body.own
 	if own.board and own.board < 2.45 then -- игрок уже едет, король ещё опускает руку
-		own.board += dt
+		own.board += one.body.dt
 		own.serve(one, 1)
 	end
 	act(one)
+end
+function Beast.sit(one: any): Stance.Spec
+	busy(one)
 	return Saddle.sit(one)
 end
 
@@ -636,6 +639,7 @@ function Beast.slide(one: any, t: number): (Stance.Spec, any)
 	t *= QUICK
 	local b, k = one.body, one.doll.k
 	local side = if one.side < 0 then "L" else "R"
+	busy(one)
 	prop(b, side, t) -- игрок спрыгнул: кулак идёт от него, к своему бедру
 	local ride = Saddle.sit(one)
 	local function at(u: number): Vector3 -- всё считается для левого бока
