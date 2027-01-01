@@ -1,10 +1,11 @@
 --!strict
--- Трицератопс-купол. Плывёт под снегом, наружу один воротник; встаёт перед игроком, подставляет рога и кивком забрасывает его к себе на спину.
--- Бег носорожий, тяжёлый: голова вниз, воротник сложен вперёд вокруг рогов, как остриё, и не закрывает дорогу. В покое он раскрыт.
+-- Трицератопс-купол. Выламывается из сугроба перед игроком, последним раскрывает воротник, отряхивается, подставляет рога и кивком забрасывает его к себе на спину.
+-- Бег носорожий, тяжёлый: шея опущена, морда и рога смотрят вперёд, воротник всегда стоит над шеей веером и отклонён назад. На бегу его сдувает сильнее, у стоящего он круче.
 -- Характер верхом: живая скала с радугой вместо щита. Каждый шаг слышно телом: плечо проседает под опорой, голова кивает следом, лучи воротника догоняют.
--- Прыжок: присел, оттолкнулся задними, сел на передние, потом на задние. Главный миг трюка: встал во весь рост, ударил передними, и от ног по снегу расходится купол света, а седока подбросило.
+-- Прыжок: присел, оттолкнулся задними, сел на передние, потом на задние. Главный миг трюка: встал во весь рост, ударил передними, и от ног по снегу расходится купол света. Седок всё время в седле: держится, подскочил, плюхнулся обратно и вскинул руку.
 -- Числа в мерках модели (assets/models/prism_ceratops.json), что значит каждое, сказано в Kit.
 local Fx = require(script.Parent.Parent.Fx)
+local Heave = require(script.Parent.Heave)
 local Kit = require(script.Parent.Kit)
 local Make = require(script.Parent.Parent.Make)
 local Rig = require(script.Parent.Parent.Rig)
@@ -19,9 +20,9 @@ local TAU = pi * 2
 local TALL = 14.6 -- самый большой из верховых: холка выше мамонта, корпус шире и длиннее
 local BIG = TALL / 9.1 -- числа в studs подобраны на высоте 9,1
 local Cera: any = {
-	height = TALL, run = 34, nose = 15.5, zoom = 29, close = 0.9, bounce = 12, start = 0, turn = 0.66, spring = 0.82, room = 28, back = true, bye = true, fidget = true, print = 1.2, tread = 0.3, off = 9.9,
-	seat = V3(0, 13.4, -0.7), grip = { V3(1.07, 15.13, -2.86), V3(1.0, 14.7, -2.44) }, wide = 2.5 * BIG, hang = V3(2.5, -1.15, -0.1),
-	pad = { { -0.5, 14.52, -2.10, 1.00 }, { -0.17, 14.52, -2.10, 1.00 }, { 0.17, 14.52, -2.10, 1.00 }, { 0.5, 14.52, -2.10, 1.00 }, { -0.5, 13.32, -1.83, 1.00 }, { -0.17, 13.32, -1.83, 1.00 }, { 0.17, 13.32, -1.83, 1.00 }, { 0.5, 13.32, -1.83, 1.00 }, { -0.5, 13.65, -1.56, 1.00 }, { -0.17, 13.65, -1.56, 1.00 }, { 0.17, 13.65, -1.56, 1.00 }, { 0.5, 13.65, -1.56, 1.00 }, { -0.5, 13.70, -1.29, 1.00 }, { -0.17, 13.70, -1.29, 1.00 }, { 0.17, 13.70, -1.29, 1.00 }, { 0.5, 13.70, -1.29, 1.00 }, { -0.5, 13.72, -1.02, 1.00 }, { -0.17, 13.72, -1.02, 1.00 }, { 0.17, 13.72, -1.02, 1.00 }, { 0.5, 13.72, -1.02, 1.00 }, { -0.5, 13.52, -0.75, 1.00 }, { -0.17, 13.52, -0.75, 1.00 }, { 0.17, 13.52, -0.75, 1.00 }, { 0.5, 13.52, -0.75, 1.00 }, { -0.5, 13.32, -0.48, 1.00 }, { -0.17, 13.55, -0.48, 1.00 }, { 0.17, 13.55, -0.48, 1.00 }, { 0.5, 13.32, -0.48, 1.00 }, { -0.5, 13.12, -0.21, 1.00 }, { -0.17, 13.35, -0.21, 1.00 }, { 0.17, 13.35, -0.21, 1.00 }, { 0.5, 13.12, -0.21, 1.00 }, { -0.5, 12.93, 0.06, 1.00 }, { -0.17, 12.93, 0.06, 1.00 }, { 0.17, 12.93, 0.06, 1.00 }, { 0.5, 12.93, 0.06, 1.00 }, { -0.5, 12.54, 0.33, 0.00 }, { -0.17, 12.54, 0.33, 0.00 }, { 0.17, 12.54, 0.33, 0.00 }, { 0.5, 12.54, 0.33, 0.00 }, { -0.5, 12.80, 0.60, 0.00 }, { -0.17, 12.80, 0.60, 0.00 }, { 0.17, 12.80, 0.60, 0.00 }, { 0.5, 12.80, 0.60, 0.00 }, { -0.5, 12.84, 0.87, 0.00 }, { -0.17, 12.84, 0.87, 0.00 }, { 0.17, 12.84, 0.87, 0.00 }, { 0.5, 12.84, 0.87, 0.00 }, { -0.5, 12.87, 1.14, 0.00 }, { -0.17, 13.05, 1.14, 0.00 }, { 0.17, 13.05, 1.14, 0.00 }, { 0.5, 12.87, 1.14, 0.00 }, { -0.5, 12.90, 1.41, 0.00 }, { -0.17, 13.08, 1.41, 0.00 }, { 0.17, 13.08, 1.41, 0.00 }, { 0.5, 12.90, 1.41, 0.00 }, { -0.5, 12.93, 1.68, 0.00 }, { -0.17, 12.96, 1.68, 0.00 }, { 0.17, 12.96, 1.68, 0.00 }, { 0.5, 12.93, 1.68, 0.00 }, { -0.5, 12.97, 1.95, 0.00 }, { -0.17, 12.97, 1.95, 0.00 }, { 0.17, 12.97, 1.95, 0.00 }, { 0.5, 12.97, 1.95, 0.00 }, { -0.5, 12.92, 2.22, 0.00 }, { -0.17, 12.92, 2.22, 0.00 }, { 0.17, 12.92, 2.22, 0.00 }, { 0.5, 12.92, 2.22, 0.00 } },
+	height = TALL, run = 34, nose = 15.5, zoom = 29, close = 0.9, bounce = 12, start = 0, turn = 0.66, spring = 0.82, room = 28, back = true, bye = true, fidget = true, print = 1.2, tread = 0.3, off = 9.9, early = 1.5,
+	seat = V3(0, 13.65, -0.5), grip = { V3(1.16, 15.5, -2.3), V3(1.12, 15.25, -2.2) }, wide = 2.5 * BIG, hang = V3(2.45, -1.15, 0.15),
+	pad = { { -0.5, 14.52, -2.10, 1.00 }, { -0.17, 14.52, -2.10, 1.00 }, { 0.17, 14.52, -2.10, 1.00 }, { 0.5, 14.52, -2.10, 1.00 }, { -0.5, 13.32, -1.83, 1.00 }, { -0.17, 13.32, -1.83, 1.00 }, { 0.17, 13.32, -1.83, 1.00 }, { 0.5, 13.32, -1.83, 1.00 }, { -0.5, 13.86, -1.56, 1.00 }, { -0.17, 13.86, -1.56, 1.00 }, { 0.17, 13.86, -1.56, 1.00 }, { 0.5, 13.86, -1.56, 1.00 }, { -0.5, 13.86, -1.29, 1.00 }, { -0.17, 13.86, -1.29, 1.00 }, { 0.17, 13.86, -1.29, 1.00 }, { 0.5, 13.86, -1.29, 1.00 }, { -0.5, 13.86, -1.02, 1.00 }, { -0.17, 13.86, -1.02, 1.00 }, { 0.17, 13.86, -1.02, 1.00 }, { 0.5, 13.86, -1.02, 1.00 }, { -0.5, 13.86, -0.75, 1.00 }, { -0.17, 13.86, -0.75, 1.00 }, { 0.17, 13.86, -0.75, 1.00 }, { 0.5, 13.86, -0.75, 1.00 }, { -0.5, 13.86, -0.48, 1.00 }, { -0.17, 13.86, -0.48, 1.00 }, { 0.17, 13.86, -0.48, 1.00 }, { 0.5, 13.86, -0.48, 1.00 }, { -0.5, 13.86, -0.21, 1.00 }, { -0.17, 13.86, -0.21, 1.00 }, { 0.17, 13.86, -0.21, 1.00 }, { 0.5, 13.86, -0.21, 1.00 }, { -0.5, 13.86, 0.06, 1.00 }, { -0.17, 13.86, 0.06, 1.00 }, { 0.17, 13.86, 0.06, 1.00 }, { 0.5, 13.86, 0.06, 1.00 }, { -0.5, 13.86, 0.33, 1.00 }, { -0.17, 13.86, 0.33, 1.00 }, { 0.17, 13.86, 0.33, 1.00 }, { 0.5, 13.86, 0.33, 1.00 }, { -0.5, 12.80, 0.60, 0.00 }, { -0.17, 12.80, 0.60, 0.00 }, { 0.17, 12.80, 0.60, 0.00 }, { 0.5, 12.80, 0.60, 0.00 }, { -0.5, 12.84, 0.87, 0.00 }, { -0.17, 12.84, 0.87, 0.00 }, { 0.17, 12.84, 0.87, 0.00 }, { 0.5, 12.84, 0.87, 0.00 }, { -0.5, 12.87, 1.14, 0.00 }, { -0.17, 13.05, 1.14, 0.00 }, { 0.17, 13.05, 1.14, 0.00 }, { 0.5, 12.87, 1.14, 0.00 }, { -0.5, 12.90, 1.41, 0.00 }, { -0.17, 13.08, 1.41, 0.00 }, { 0.17, 13.08, 1.41, 0.00 }, { 0.5, 12.90, 1.41, 0.00 }, { -0.5, 12.93, 1.68, 0.00 }, { -0.17, 12.96, 1.68, 0.00 }, { 0.17, 12.96, 1.68, 0.00 }, { 0.5, 12.93, 1.68, 0.00 }, { -0.5, 12.97, 1.95, 0.00 }, { -0.17, 12.97, 1.95, 0.00 }, { 0.17, 12.97, 1.95, 0.00 }, { 0.5, 12.97, 1.95, 0.00 }, { -0.5, 12.92, 2.22, 0.00 }, { -0.17, 12.92, 2.22, 0.00 }, { 0.17, 12.92, 2.22, 0.00 }, { 0.5, 12.92, 2.22, 0.00 } },
 	push = 3, loft = 0.28, near = 0.94, firm = true, touch = 0.55, settle = 0.16,
 	legs = { LegFL = { tip = 1.7, heel = 1.2 }, LegFR = { tip = 1.7, heel = 1.2 }, LegBL = { tip = 2.1, heel = 0.7 }, LegBR = { tip = 2.1, heel = 0.7 } },
 	gaits = {
@@ -40,7 +41,7 @@ local Cera: any = {
 }
 local P = Cera.poses
 
--- Воротник: тринадцать лучей. open 1 раскрыт, 0 сложен вперёд вокруг рогов; flare отводит назад; ripple пускает волну от верхнего луча к нижним.
+-- Воротник: тринадцать лучей. back: на сколько он отклонён назад от вертикали мира, куда бы ни кивнула голова; cone: сколько из этого каждый луч берёт сам, как чаша; press: прижат к шее, 1 лежит на ней; ripple пускает волну от верхнего луча к нижним.
 local RAY: { { name: string, axis: Vector3, i: number, side: number } } = {}
 for i, letter in { "A", "B", "C", "D", "E", "F", "G" } do
 	for _, side in if i == 1 then { 0 } else { -1, 1 } do
@@ -49,6 +50,7 @@ for i, letter in { "A", "B", "C", "D", "E", "F", "G" } do
 		Cera.soft[RAY[#RAY].name] = { 3.2, 0.38, 0.12 }
 	end
 end
+local REST, BACK, CONE = 0.096, 0.42, 0.2 -- верхний луч в покое модели отклонён на столько, обычный наклон и доля чаши, радианы
 local TIP = { V3(0, 10.36, 0.99), V3(3.31, 9.54, 0.79), V3(6.06, 7.75, 0.24), V3(7.95, 5.27, -0.57), V3(8.83, 2.41, -1.51), V3(8.64, -0.48, -2.46), V3(7.46, -3.05, -3.3) } -- кончик луча от его кости
 local HUES = { "FF3B55", "FF8A1F", "FFD21F", "4FD63A", "16C9B0", "2F8DFF", "8A3DFF" }
 local lights: any, skid: any = nil, nil
@@ -69,7 +71,7 @@ function Cera.finish(o: any, b: any, dt: number)
 	local e, own = live(b), b.own
 	local sat = own.sat or 0 -- седок упал в седло: спина проседает с его скоростью, а не останавливает его
 	if sat > 0 then
-		o.y = (o.y or 0) - 24 / b.s * sat * exp(-sat / 0.075)
+		o.y = (o.y or 0) - 31 / b.s * sat * exp(-sat / 0.088)
 	end
 	local speed: number = b.info.speed
 	local heavy = 0.45 + 0.55 * clamp(speed / Cera.run, 0, 1)
@@ -107,7 +109,7 @@ function Cera.finish(o: any, b: any, dt: number)
 		add("y", -(0.75 * fore + 0.85 * hind) * pow)
 		add("pitch", (-0.075 * fore + 0.06 * hind) * pow)
 		add("neck", -0.2 * nod * pow)
-		add("open", 0.5 * hill(l, 0.04, 0.2, 0.3, 0.8) * pow)
+		o.back = (o.back or BACK) + (0.28 * hill(l, 0, 0.06, 0.08, 0.24) - 0.2 * hill(l, 0.1, 0.24, 0.3, 0.8)) * pow -- лучи доезжают вниз позже головы, потом их выбрасывает вверх
 		if was < 0.11 and l >= 0.11 and e.heavy then
 			local heavy: any = e.heavy
 			heavy()
@@ -122,20 +124,29 @@ function Cera.finish(o: any, b: any, dt: number)
 		end
 	end
 	e.fan += dt
-	add("open", 0.42 * hill(e.fan, 0, 0.3, 0.75, 1.6))
-	local open = min(1, o.open or 1)
-	local fold = 1.32 * (1 - open) - 0.4 * (o.flare or 0)
+	o.back = (o.back or BACK) - 0.24 * hill(e.fan, 0, 0.3, 0.75, 1.6)
+	-- Кивнула голова, и воротник отклоняется назад на столько же: вперёд он не ложится никогда.
+	local arch = o.arch or 0
+	local bx = b.tilt + (o.pitch or 0) - arch / 2 + (o.chest or 0)
+	local nod = (o.nose or 0) + 0.15 * (0.65 * bx + (o.neck or 0))
+	local turn = nod - (e.nod or nod) -- сам кивок лучи отдают сразу, пружине достаётся только хвостик: иначе на рывке головы они отстали бы на полкруга
+	e.nod = nod
+	local cone, press = o.cone or CONE, max(o.press or 0, own.press or 0)
+	local lay = clamp((o.back or BACK) - REST - nod - cone, -0.25, 1.5)
 	local swing = clamp(b.spin[1] * 0.2, -0.42, 0.42)
 	local t = b.t
 	for k, q in RAY do
 		local bow = sin(math.rad(18.5) * q.i)
-		local goal = fold + (o.ripple or 0) * sin(o.flow - 0.75 * q.i) - q.side * swing * bow
-		if (own.duck or 0) > 0 then
-			goal += (own.duck or 0) * max(0, 1 - q.i / 3)
+		local hug = lay * cos(math.rad(18.5) * q.i) + cone
+		local goal = -(hug + (1.25 - hug) * press) + (o.ripple or 0) * sin(o.flow - 0.75 * q.i) - q.side * swing * bow
+		if (own.duck or 0) ~= 0 then
+			goal -= (own.duck or 0) * max(0, 1 - q.i / 3)
 		end
 		-- Верхний луч идёт первым, нижние по очереди за ним, каждый с отмашкой.
 		local aim = (e.aim[k] or goal) + (goal - (e.aim[k] or goal)) * (1 - exp(-dt / (0.015 + 0.03 * q.i)))
+		aim += 0.9 * turn * cos(math.rad(18.5) * q.i) * (1 - press)
 		e.aim[k] = aim
+		e.ray[k] = (e.ray[k] or aim) + 0.85 * turn * cos(math.rad(18.5) * q.i) * (1 - press)
 		local x: number, v: number, w = e.ray[k] or aim, e.v[k] or 0, 24 - 1.7 * q.i
 		local n = max(1, math.ceil(dt / 0.012))
 		for _ = 1, n do
@@ -175,11 +186,12 @@ function P.idle(o: Kit.Pose, _: number, i: Kit.Info)
 	o.arch, o.pitch = 0.012 * breath, 0.01 * sin(t * 0.7)
 	o.swell = 0.05 * (1 + breath)
 	local glance = sin(t * 0.49) + 0.55 * sin(t * 1.13 + 2)
-	local aside = clamp(1.6 * sin(t * 0.31 + 0.6), -1, 1) -- подолгу держит голову вбок и ниже, иначе воротник закрывал бы седока
-	o.neck = -0.52 + 0.04 * breath + 0.07 * sin(t * 0.41)
-	o.nose, o.look, o.tilt = -0.3 + 0.06 * sin(t * 0.63 + 1), 0.36 * aside + 0.1 * glance, 0.1 * aside + 0.05 * sin(t * 0.8)
+	local aside = clamp(1.6 * sin(t * 0.31 + 0.6), -1, 1) -- подолгу держит голову вбок: виден профиль, рога и веер
+	o.neck = -0.2 + 0.04 * breath + 0.06 * sin(t * 0.41)
+	o.nose, o.look, o.tilt = -0.05 + 0.05 * sin(t * 0.63 + 1), 0.36 * aside + 0.1 * glance, 0.1 * aside + 0.05 * sin(t * 0.8)
 	o.jaw = 0.05 + 0.05 * max(0, sin(t * 0.9)) ^ 4
-	o.open, o.ripple, o.flow = 0.48, 0.16 * max(0, sin(t * 0.52)) ^ 6, t * 7 -- не до конца: из-за раскрытого не видно седока
+	o.back, o.cone = 0.4 + 0.035 * sin(t * 1.45 - 0.6), 0.16 + 0.03 * breath -- дышит вместе с грудью, чуть позже неё
+	o.ripple, o.flow = 0.12 * max(0, sin(t * 0.52)) ^ 6, t * 7
 	tail(o, 0.03, 0.2, t * 0.95)
 end
 function P.walk(o: Kit.Pose, p: number, i: Kit.Info)
@@ -187,9 +199,10 @@ function P.walk(o: Kit.Pose, p: number, i: Kit.Info)
 	o.pitch, o.roll = 0.02 * wave(p, 0.2, 2), -0.04 * wave(p, 0.97)
 	o.BL, o.BR, o.FL, o.FR = V3(0.4, 0, 2.38), V3(0.4, 0, 2.38), V3(0, 0, 2.45), V3(0, 0, 2.45)
 	o.x, o.bend = 0.2 * wave(p, 0.94), 0.07 * wave(p, 0.28) -- тело переходит над той стороной, что держит
-	o.neck, o.nose = -0.34 + 0.07 * wave(p, 0.36, 2), -0.24 + 0.03 * wave(p, 0.42, 2)
+	o.neck, o.nose = -0.26 + 0.07 * wave(p, 0.36, 2), -0.06 + 0.035 * wave(p, 0.42, 2)
 	o.look, o.tilt = -0.06 * wave(p, 0.3), 0.04 * wave(p, 0.1)
-	o.jaw, o.open, o.ripple, o.flow = 0.05, 0.62, 0.05, TAU * p * 2
+	o.jaw, o.ripple, o.flow = 0.05, 0.03, TAU * p * 2
+	o.back, o.cone = 0.44 + 0.05 * wave(p, 0.5, 2), 0.18 -- лучи опаздывают за кивком
 	tail(o, 0.08, 0.2, TAU * p)
 	local _ = i
 end
@@ -198,9 +211,10 @@ function P.trot(o: Kit.Pose, p: number, i: Kit.Info)
 	o.pitch, o.roll = -0.03 + 0.055 * wave(p, 0.28, 2), 0.05 * wave(p, 0.2)
 	o.BL, o.BR, o.FL, o.FR = V3(0.4, 0, 1.65), V3(0.4, 0, 1.65), V3(0, 0, 2.07), V3(0, 0, 2.07)
 	o.bend = 0.05 * wave(p, 0.25)
-	o.neck, o.nose = -0.54 + 0.09 * wave(p, 0.52, 2), -0.36 + 0.06 * wave(p, 0.6, 2)
+	o.neck, o.nose = -0.38 + 0.09 * wave(p, 0.52, 2), -0.09 + 0.05 * wave(p, 0.6, 2)
 	o.tilt = 0.04 * wave(p, 0.3)
-	o.jaw, o.open, o.ripple, o.flow = 0.08, 0.28, 0.05, TAU * p * 2
+	o.jaw, o.ripple, o.flow = 0.08, 0.04, TAU * p * 2
+	o.back, o.cone = 0.53 + 0.06 * wave(p, 0.72, 2), 0.24 + 0.05 * wave(p, 0.8, 2)
 	tail(o, 0.16, 0.16, TAU * p)
 	local _ = i
 end
@@ -213,10 +227,11 @@ function P.gallop(o: Kit.Pose, p: number, i: Kit.Info)
 	o.arch = 0.02 + on * 0.1 * wave(p, 0.88)
 	o.roll = 0.035 * wave(p, 0.06)
 	o.BL, o.BR, o.FL, o.FR = V3(0.85, 0, 1.62), V3(0.85, 0, 1.62), V3(-0.3, 0, 2.46), V3(-0.3, 0, 2.46) -- задняя проходит снаружи передней
-	o.neck = -0.6 + on * 0.2 * wave(p, 0.16)
-	o.nose = -0.42 + on * 0.16 * wave(p, 0.2)
+	o.neck = -0.46 + on * 0.17 * wave(p, 0.16)
+	o.nose = -0.12 + on * 0.11 * wave(p, 0.22)
 	o.tilt = 0.035 * wave(p, 0.12)
-	o.jaw, o.open, o.ripple, o.flow = 0.12, 0.05 + 0.05 * wave(p, 0.72), 0.06, TAU * p
+	o.jaw, o.ripple, o.flow = 0.12, 0.05, TAU * p
+	o.back, o.cone = 0.64 + 0.08 * on * wave(p, 0.42), 0.34 + 0.06 * on * wave(p, 0.5) -- ветер сдувает назад, на взлёте груди лучи ложатся, на ударе передних встают
 	tail(o, 0.24 + 0.16 * wave(p, 0.6), 0.09, TAU * p)
 end
 
@@ -236,39 +251,49 @@ function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	o.z = keys({ { 0, 0 }, { 0.3, -0.85 }, { 0.75, 0 }, { 1, 0 } }, u) -- подаётся вперёд, иначе от наклона седока откидывало бы назад
 	o.arch = keys({ { 0, 0.1 }, { 0.2, -0.05 }, { 0.5, 0.09 }, { 1, 0.02 } }, u)
 	o.y = keys({ { 0, -1 }, { 0.2, -1.4 }, { 0.55, -0.1 }, { 1, 0 } }, u)
-	o.neck, o.nose = keys({ { 0, -0.5 }, { 0.2, -0.12 }, { 0.5, -0.35 }, { 1, -0.62 } }, u), keys({ { 0, -0.35 }, { 0.2, -0.05 }, { 0.5, -0.3 }, { 1, -0.5 } }, u)
+	o.neck, o.nose = keys({ { 0, -0.45 }, { 0.2, -0.05 }, { 0.5, -0.22 }, { 1, -0.42 } }, u), keys({ { 0, -0.12 }, { 0.2, 0.08 }, { 0.5, -0.04 }, { 1, -0.16 } }, u)
 	-- Хвост и воротник опаздывают: на взлёте тянутся вниз, наверху ещё догоняют, к земле их вздувает.
-	o.jaw, o.open, o.ripple, o.flow = 0.2, keys({ { 0, 0.04 }, { 0.35, 0.12 }, { 0.8, 0.62 }, { 1, 0.8 } }, u), 0, 0
+	o.jaw, o.ripple, o.flow = 0.2, 0.05, i.t * 9
+	o.back, o.cone = keys({ { 0, 0.55 }, { 0.3, 0.72 }, { 0.6, 0.5 }, { 1, 0.36 } }, u), keys({ { 0, 0.3 }, { 0.3, 0.42 }, { 0.7, 0.1 }, { 1, 0.02 } }, u) -- на взлёте прижало, к земле раскрыло парашютом
 	tail(o, keys({ { 0, 0.1 }, { 0.3, -0.24 }, { 0.75, 0.42 }, { 1, 0.6 } }, u), 0.05, i.t * 4)
 end
 function P.land(o: Kit.Pose, p: number, i: Kit.Info)
 	P.idle(o, p, i)
 	o.FL, o.FR, o.BL, o.BR = V3(0.3, 0, -0.7), V3(0.3, 0, -0.7), V3(0.3, 0, 0), V3(0.3, 0, 0)
-	o.neck -= 0.25
-	o.open = 0.8
+	o.neck -= 0.2
+	o.back = 0.36
 	tail(o, -0.1, 0.1, i.t)
 end
--- Под снегом: наружу один воротник.
+-- Под снегом: сжался в ком, воротник прижат к шее. own.rise: 0 лежит, 1 стоит; выходит грудью и рогами вверх, зад вытягивает последним.
 function P.swim(o: Kit.Pose, p: number, i: Kit.Info)
 	P.air(o, p, i)
 	local up = i.own.rise or 0
-	o.FL, o.FR, o.BL, o.BR = V3(0, 1, 0.5), V3(0, 1, -0.5), V3(0, 1, 0.4), V3(0, 1, -0.4)
-	o.y, o.pitch = 0, 0.32 * sin(pi * up)
-	o.neck, o.nose, o.look = -0.1 - 0.5 * up, -0.1 - 0.5 * up, 0.16 * sin(i.t * 7) * (1 - up)
-	o.open, o.ripple, o.flow = 1, 0.16 * (1 - up), i.t * 11
+	local out = hill(up, 0.05, 0.4, 0.5, 1)
+	local tuck = 1 - ease((up - 0.45) / 0.5)
+	o.FL, o.FR, o.BL, o.BR = V3(0, 2.4 * tuck, -0.8 * out), V3(0, 2.4 * tuck, -0.8 * out), V3(0, 1.6 * tuck, 0.6 * tuck), V3(0, 1.6 * tuck, 0.6 * tuck)
+	o.y, o.z, o.arch, o.pitch = 0, 0, 0, 0.5 * out
+	o.neck, o.nose, o.look = -0.75 + 0.95 * out, -0.55 + 0.6 * out, 0
+	o.press, o.ripple, o.flow = 1, 0, 0
+	o.jaw = 0.45 * out
 	o.fFL, o.fFR, o.fBL, o.fBR = 0.58, 0.58, 0.58, 0.58 -- встают на снег раньше, чем тело осядет
+	local curl = 0.8 * (1 - ease((up - 0.6) / 0.35))
+	o.cFL, o.cFR, o.cBL, o.cBR = curl, curl, curl, curl
 	o.dug = if up < 1 then 1 else nil -- ноги ещё в снегу, выталкивают
+	tail(o, 0.62 - 0.3 * ease((up - 0.5) / 0.5), 0.05, i.t * 4) -- хвост подвёрнут на спину, иначе резал бы снег за бугром
 end
 -- Наклонился: рога лежат у груди игрока. own.nod: 1 ниже и туже, own.toss: 1 вскинул. Два числа, а не одно со знаком: иначе на переходе через ноль рога срываются с места за один кадр.
 function P.bow(o: Kit.Pose, _: number, i: Kit.Info)
 	local down, up = i.own.nod or 0, i.own.toss or 0
 	local breath = sin(i.t * 1.6)
-	o.y, o.pitch = -1.35 - 0.6 * down + 1.1 * up + 0.05 * breath, -0.12 - 0.05 * down + 0.2 * up
+	o.y, o.pitch = -2.85 - 0.4 * down + 2.5 * up + 0.05 * breath, -0.22 - 0.04 * down + 0.3 * up -- припал на передние: до рогов дотянуться, а морда всё равно вперёд
+	o.roll = i.own.shake or 0
 	o.z = 0.5 * down - 0.6 * up
-	o.FL, o.FR, o.BL, o.BR = V3(0.35, 0, -0.9), V3(0.35, 0, -0.9), V3(0.2, 0, 0), V3(0.2, 0, 0)
-	o.neck = -0.85 - 0.15 * down + 1.15 * up + 0.02 * breath
-	o.nose = -1.0 - 0.1 * down + 1.5 * up
-	o.jaw, o.open, o.flare, o.ripple, o.flow = 0.05 + 0.3 * up, 1, 0.75 + 0.35 * down, 0.03, i.t * 5 -- отведён назад, иначе накрыл бы игрока
+	o.FL, o.FR, o.BL, o.BR = V3(0.6, 0, -1.6), V3(0.6, 0, -1.6), V3(0.3, 0, 0), V3(0.3, 0, 0)
+	o.neck = -0.8 - 0.1 * down + 1.1 * up + 0.02 * breath
+	o.nose = -0.6 - 0.05 * down + 1.1 * up
+	o.twist = -0.6 * (i.own.shake or 0)
+	o.jaw, o.ripple, o.flow = 0.05 + 0.3 * up, 0.03, i.t * 5
+	o.back, o.cone = 0.66, 0.12
 	tail(o, 0.1 + 0.25 * down - 0.1 * up, 0.12, i.t * 1.4)
 end
 -- Припал на передние и подставил бок: можно съехать по пластинам плеча.
@@ -277,8 +302,8 @@ function P.kneel(o: Kit.Pose, _: number, i: Kit.Info)
 	local side = i.own.side or -1
 	o.y, o.pitch, o.roll, o.x = -2.9 + 0.05 * breath, -0.12, -0.15 * side, 0.3 * side
 	o.FL, o.FR, o.BL, o.BR = V3(0.6, 0, -1.7), V3(0.6, 0, -1.7), V3(0.5, 0, 0.3), V3(0.5, 0, 0.3)
-	o.neck, o.nose, o.look = -0.45, -0.35, i.own.glance or 0
-	o.open, o.ripple, o.flow = 0.7, 0.04, i.t * 5
+	o.neck, o.nose, o.look = -0.25, -0.12, i.own.glance or 0
+	o.back, o.ripple, o.flow = 0.4, 0.04, i.t * 5
 	tail(o, 0.14, 0.12, i.t * 1.4)
 end
 -- Прощается: смотрит на игрока, медленно кланяется рогами, воротник раскрыт.
@@ -287,16 +312,53 @@ function P.bid(o: Kit.Pose, p: number, i: Kit.Info)
 	local nod = i.own.nod or 0
 	o.y -= 0.9 * nod
 	o.pitch = -0.05 * nod
-	o.neck, o.nose, o.look, o.tilt = -0.42 - 0.38 * nod, -0.3 - 0.45 * nod, i.own.glance or 0, 0.1 * nod
-	o.open, o.flare, o.ripple = 0.9, 0.3 * nod, 0.03
+	o.neck, o.nose, o.look, o.tilt = -0.25 - 0.45 * nod, -0.08 - 0.5 * nod, i.own.glance or 0, 0.1 * nod
+	o.back, o.ripple = 0.4, 0.03
+end
+
+-- Седло: подушка на ровной пластине за шеей, сзади золотая лука.
+local SADDLE = {
+	{ size = V3(1.75, 0.5, 2), at = V3(0, 13.62, -0.6), color = Color3.fromHex("5A2E9E") },
+	{ size = V3(1.95, 0.16, 2.2), at = V3(0, 13.42, -0.58), color = Color3.fromHex("FFC53D") },
+	{ size = V3(1.6, 0.62, 0.34), at = V3(0, 13.86, 0.46), color = Color3.fromHex("FFC53D") },
+}
+-- За что держится: два аметиста растут из пластины перед седлом, наклонены к седоку, кисти обхватывают их посередине.
+local KNOB = { size = V3(1.8, 3, 1.8), at = V3(1.02, 15.5, -2.62) }
+function Cera.dress(b: any, chest: CFrame)
+	local worn = b.worn
+	if not worn then
+		worn = {}
+		b.worn = worn
+		for n = 1, 2 do
+			local p = Rig.static("res_crystal", nil, CF(0, -500, 0), nil, Rig.root):FindFirstChildWhichIsA("BasePart", true) :: BasePart
+			p.Size, p.CastShadow = KNOB.size * b.s, false
+			worn[n] = p
+		end
+		for n, q in SADDLE do
+			worn[n + 2] = Make.part(q.size * b.s, CF(0, -500, 0), q.color, Rig.root)
+		end
+		b.rig.model.Destroying:Once(function()
+			for _, p in worn do
+				(if p.Parent and p.Parent:IsA("Model") then p.Parent else p):Destroy()
+			end
+		end)
+	end
+	local home = CF(-b.homes.Chest)
+	for n, q in SADDLE do
+		worn[n + 2].CFrame = chest * home * CF(q.at * b.s)
+	end
+	for n = 1, 2 do
+		local side = if n == 1 then -1 else 1
+		worn[n].CFrame = chest * home * CF(V3(KNOB.at.X * side, KNOB.at.Y, KNOB.at.Z) * b.s) * A(0.28, 0, -0.16 * side) * A(0, if n == 1 then 2.2 else -2.2, 0)
+	end
 end
 
 ---------------------------------------------------------------------------
 -- Трюк
 ---------------------------------------------------------------------------
 local LONG = 4.6
-local UP, SLAM = 0.62, 1.96 -- уже на дыбах, удар передними
-local REAR = { { 0, 0 }, { 0.12, -0.05 }, { UP, 0.84 }, { 0.76, 0.95 }, { 1.14, 0.8 }, { 1.52, 1.1 }, { 1.62, 1.06 }, { SLAM, -0.13 }, { 2.24, 0.03 }, { 2.6, 0 } }
+local UP, SLAM = 0.62, 2.02 -- уже на дыбах, удар передними
+local REAR = { { 0, 0 }, { 0.12, -0.05 }, { UP, 0.84 }, { 0.76, 0.95 }, { 1.1, 0.8 }, { 1.36, 0.98 }, { 1.48, 0.95 }, { SLAM, -0.13 }, { SLAM + 0.28, 0.03 }, { SLAM + 0.64, 0 } }
 function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local own = i.own
 	local t = (own.trick or 0) * LONG
@@ -327,10 +389,11 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 		o.cFL, o.cFR = (1 + 0.4 * sin(kick)) * up, (1 - 0.4 * sin(kick)) * up
 	end
 	o.jaw = 0.06 + 0.5 * hill(t, 0.3, 0.46, 1.5, 1.72) + 0.06 * high * sin(t * 31)
-	o.open = 0.6 - 0.5 * wind + 0.4 * max(high, hill(t, SLAM, SLAM + 0.06, 3.9, 4.55))
-	o.flare = 1.1 * high - 0.3 * hit
+	local slap = hill(t, SLAM - 0.04, SLAM + 0.05, SLAM + 0.07, SLAM + 0.3) -- удар: веер хлещет вперёд и тут же отскакивает
+	o.back = 0.4 + 0.35 * wind + 0.12 * high - 0.62 * slap - 0.16 * proud
+	o.cone = 0.16 - 0.1 * proud + 0.06 * high
 	-- На дыбах по воротнику ходит волна, после удара лучи отбрасывает по очереди сверху вниз.
-	o.ripple = 0.1 * high + 0.34 * hill(t, SLAM, SLAM + 0.08, SLAM + 0.5, SLAM + 1.4)
+	o.ripple = 0.1 * high + 0.2 * hill(t, SLAM, SLAM + 0.08, SLAM + 0.5, SLAM + 1.4)
 	o.flow = if t < SLAM then t * 11 else (t - SLAM) * 13 + pi / 2
 	o.swell = 0.4 * wind + 0.15 * high
 	own.charge = if t < SLAM then clamp((t - 0.34) / 1.2, 0, 1) * (1 - ease((t - SLAM + 0.1) / 0.1)) else 0 -- лучи разгораются снизу вверх, пока он стоит
@@ -570,13 +633,13 @@ local function dome(one: any, at: CFrame, age: number, tools: any)
 	end
 end
 
-local OFFSEAT, LANDS, DOWN = 1.4, 2.58, 3.95 -- сорвало с седла, приземлился на ноги, садится
+local LANDS = SLAM + 0.5 -- упал обратно в седло
 function Cera.stunt(one: any, u: number, s: Stance.Spec, hands: any, dt: number, tools: any)
 	local t, b = u * LONG, one.body
-	local k, st = one.doll.k, one.doll.d.stand
+	local k = one.doll.k
 	local base: CFrame = one.at
 	local q = Kit.seat(b)
-	local wind, high = hill(t, 0, 0.12, 0.14, 0.3), hill(t, 0.18, UP, OFFSEAT, OFFSEAT + 0.2)
+	local wind, high = hill(t, 0, 0.12, 0.14, 0.3), hill(t, 0.18, UP, SLAM - 0.3, SLAM - 0.02)
 	-- На дыбах: прижался к шее, висит на руках, ноги сползают к хвосту.
 	local slip = high * (0.8 + 0.2 * sin(t * 5.2 - 0.9))
 	s.back += V3(0.35 * wind + 0.3 * high, 0, 0.1 * high * sin(t * 5.2 - 0.5))
@@ -587,54 +650,23 @@ function Cera.stunt(one: any, u: number, s: Stance.Spec, hands: any, dt: number,
 		local w, key = s :: any, if side < 0 then "lf" else "rf"
 		w[key] += V3(-0.15 * high, -0.25 * high, 1.15 * high + 0.25 * high * sin(t * 9 + side))
 	end
-	local sit = s.hip * k + V3(0, st, 0)
-	if t < OFFSEAT then -- запоминает, с какой скоростью его несла спина
-		if one.loose and t > one.looseAt then
-			one.fling = (sit - one.loose) / (t - one.looseAt)
-		end
-		one.loose, one.looseAt = sit, t
-	elseif t < DOWN + 0.45 and one.loose then
-		-- Зверь рухнул вниз, а он завис в воздухе, взлетел ещё выше и встал на спину в полный рост.
-		local top = sit - V3(0, one.low or 0.6, 0) -- поверхность спины
-		local stand = top + V3(0, st, 0)
-		local from: Vector3, go: Vector3 = one.loose, one.fling or Vector3.zero
-		local long = LANDS - one.looseAt
-		local v = clamp((t - one.looseAt) / long, 0, 1)
-		local late = max(0, t - LANDS)
-		local squat = hill(t, LANDS - 0.02, LANDS + 0.1, LANDS + 0.14, LANDS + 0.5)
-		local down = ease((t - DOWN) / 0.42)
-		local vy = clamp(go.Y, 7, 13) -- с какой скоростью его поднимала спина, с такой и улетел
-		local g = 2 * (vy * long - (stand.Y - from.Y)) / (long * long)
-		local x = v * long
-		local flat = V3(1, 0, 1)
-		local air = from + (stand - from) * flat * ease(v) + go * flat * long * v * (1 - v) ^ 2 + V3(0, vy * x - g * x * x / 2, 0)
-		local hip = if t < LANDS then air else stand - V3(0, 0.62 * k * squat, 0)
-		if late > 0 then -- колени гасят ту же скорость, с какой он падал
-			hip += V3(0, (vy - g * long) * late * exp(-late / 0.05), 0)
-		end
-		hip = hip:Lerp(sit, down)
-		local fly = hill(t, OFFSEAT, OFFSEAT + 0.14, LANDS - 0.16, LANDS + 0.02)
-		local up = hill(t, LANDS - 0.02, LANDS + 0.2, DOWN - 0.05, DOWN + 0.25)
-		local sway = sin(t * 4.1)
-		local keep = ease((t - OFFSEAT) / 0.16) * (1 - down)
-		s.hip = (hip - V3(0, st, 0)) / k
-		s.lean = s.lean:Lerp(V3(0.1 * fly - 0.05 * up + 0.1 * squat, 0, 0.05 * up * sway), keep)
-		s.back = s.back:Lerp(V3(-0.2 * fly + 0.35 * squat - 0.1 * up, 0, -0.06 * up * sway), keep)
-		s.look = s.look:Lerp(V3(0.3 * up * sin(t * 2.2), -0.25 * fly + 0.28 * up, 0), keep)
-		for side = -1, 1, 2 do
-			local w, key, toe = s :: any, if side < 0 then "lf" else "rf", if side < 0 then "lt" else "rt"
-			local seat: Vector3 = w[key]
-			local tuck = hip + V3(0.55 * side, -1.75 + 0.3 * sin(t * 13 + side * 1.4), 0.25 * side * sin(t * 11)) * k -- в воздухе перебирает ногами
-			local plant = top + V3(0.62 * side * k, 0.02, (if side > 0 then -0.5 else 0.45) * k)
-			local p = tuck:Lerp(plant, ease((t - LANDS + 0.2) / 0.2))
-			local want = V3(p.X * side, p.Y, p.Z) / k
-			w[key] = seat:Lerp(want, keep)
-			w[toe] = (w[toe] :: Vector3):Lerp(V3(0.25, 0.25 * fly, 0), keep)
-		end
-		hands.lh, hands.rh = { free = keep }, { free = keep }
-		s.lh = s.lh:Lerp(V3(1.05, 0.5 + 0.35 * sin(t * 14), -0.1), fly):Lerp(V3(0.95, -0.45 + 0.12 * sway, -0.2), up)
-		s.rh = s.rh:Lerp(V3(1.05, 0.5 - 0.35 * sin(t * 14), -0.1), fly):Lerp(V3(0.5 + 0.2 * sin(t * 7), 2.05 - 0.12 * cos(t * 14), -0.1), up) -- рука вверх
+	-- Зверь рухнул, седок на миг завис; от удара подскочил, не разжимая рук, плюхнулся в седло, просел, выпрямился и вскинул кулак сидя.
+	local float = hill(t, SLAM - 0.4, SLAM - 0.06, SLAM - 0.02, SLAM + 0.24)
+	local pop = hill(t, SLAM + 0.12, SLAM + 0.27, SLAM + 0.3, LANDS)
+	local squat = hill(t, LANDS - 0.02, LANDS + 0.1, LANDS + 0.14, LANDS + 0.5)
+	local proud = hill(t, LANDS + 0.4, LANDS + 0.75, 3.85, 4.3)
+	local fist = hill(t, LANDS + 0.5, LANDS + 0.72, 3.75, 4.1)
+	local air = 0.84 * float + 0.85 * pop
+	s.hip += V3(0, (air - 0.12 * squat) / k, 0)
+	s.lean += V3(-0.1 * float + 0.12 * pop + 0.08 * squat, 0, 0)
+	s.back += V3(0.18 * pop + 0.3 * squat - 0.14 * proud, -0.16 * fist, 0.05 * proud * sin(t * 6.3))
+	s.look += V3(0.22 * proud * sin(t * 3.1), -0.3 * pop - 0.2 * squat + 0.26 * proud, 0)
+	for side = -1, 1, 2 do -- колени разлетаются и снова сжимают бока
+		local w, key = s :: any, if side < 0 then "lf" else "rf"
+		w[key] += V3(0.35 * pop + 0.1 * float, (-0.55 * air + 0.5 * pop) / k, 0.35 * pop + 0.2 * float)
 	end
+	hands.rh = { free = fist }
+	s.rh = s.rh:Lerp(V3(0.45 + 0.1 * sin(t * 8.5), 1.75 + 0.14 * sin(t * 17), -0.25), fist)
 	local list = b.own
 	if u < 0.02 then
 		list.lit, one.dome = 0, nil
@@ -685,20 +717,28 @@ end
 ---------------------------------------------------------------------------
 -- Приход, посадка, сход, уход
 ---------------------------------------------------------------------------
+local HEAP = 6.5 -- бугор позади места, где он встанет: морда и рога помещаются под ним
 local FRONT = 9.9 * BIG -- от середины зверя до игрока, который держится за рога
 function Cera.berth(_: any): CFrame
 	return CF(0, 0, -FRONT) * A(0, pi, 0)
 end
-local RISE, STOP = 1.12, 1.5 -- начал подниматься, встал на ноги
+local BURST, STOP = 0.72, 1.1 -- бугор лопнул, встал на ноги
 function Cera.enter(one: any, _: CFrame)
 	if one.hits.dig then
-		one.gap = 1.72
+		one.gap = 1.86
+		local list = {}
+		for i, q in { V3(1.5, 12.9, 0.2), V3(-1.7, 12.6, 1.4), V3(0.5, 13.1, 3), V3(-0.6, 12.6, 5), V3(2.1, 12.2, 3.6), V3(-2.3, 12, 4.4) } do
+			list[i] = { bone = "Chest", at = q - one.body.homes.Chest / one.body.s, big = 1.7 - 0.13 * i, off = 1.24 + 0.055 * i }
+		end
+		Heave.coat(one, list)
 	else
 		one.gap = max(one.gap, 1.5)
 	end
 end
 function Cera.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame, string?, number)
 	local b, t = one.body, one.t
+	local own = b.own
+	own.nod, own.toss = 0, 0
 	if not one.hits.dig then -- пришёл своим ходом
 		local left = one.gap - t
 		if left < 0.3 and not one.hits.skid and b.info.speed > 5 then
@@ -707,67 +747,73 @@ function Cera.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame, s
 			tools.puff((base * CF(0, 0.3, -3)).Position, 0.8)
 			tools.hear(base.Position, "snow_kick", 0.6, 0.7)
 		end
-		b.own.nod, b.own.toss = 0, 0
 		return base, if left < 0.12 then "bow" else nil, 0.3
 	end
+	-- Одним рывком: лежал под бугром, бугор лопнул, зверь вышел грудью вверх, пролетел вперёд и ударил в снег всеми ногами.
 	local g: CFrame = one.goal
-	local u = clamp((t - 0.12) / (RISE - 0.12), 0, 1)
-	local far = 27 * (1 - u) ^ 1.7
-	local up = clamp((t - RISE) / (STOP - RISE), 0, 1)
-	b.own.rise = up
-	local deep = (-11.2 + 1.5 * ease(t / 0.5)) * BIG
-	local e = 1 - (1 - up) ^ 2.2
-	local at = g * CF(0.9 * sin(t * 5.2) * (1 - u), deep * (1 - e) + 1.5 * sin(pi * clamp(up * 1.05, 0, 1)) * up, far)
-	-- Борозда: перед воротником вспухает снег, за ним сыплется.
-	one.furrow = (one.furrow or 0) + dt
-	local wake = ease(t / 0.3) * (1 - ease(up / 0.25))
-	if up < 0.35 then -- горб снега, который он толкает перед собой; вынырнул, и горб осел
-		local left = 1 - ease(up / 0.35)
-		tools.lump(one, "mound", V3(8.4 + 0.5 * sin(t * 23), (2.9 * wake + 0.1) * left + 0.05, 11), g * CF(0.9 * sin(t * 5.2) * (1 - u), -0.35 + 0.12 * sin(t * 31) - 0.3 * (1 - left), far - 3.4))
-	else
-		tools.bare(one, "mound")
+	if not one.hits.heap then
+		one.hits.heap = true
+		Heave.start(one, g * CF(0, 0, HEAP * b.s), V3(8.6, 4.6, 13.5) * BIG * b.s, BURST, 0.6)
+	elseif one.heave and t < BURST then -- игрок ещё поворачивается: бугор там же, где встанет зверь
+		one.heave.at = g * CF(0, 0, HEAP * b.s)
 	end
-	if up <= 0 and one.furrow > 0.055 then
-		one.furrow = 0
-		local fin = g * CF(0.9 * sin(t * 5.2) * (1 - u), 0, far - 3)
-		Fx.burst(fin * CF(0, 0.1, -1), 4, CLOD)
-		Fx.burst(fin * CF(1.6, 0.1, 0.5), 2, CLOUD)
-		Fx.burst(fin * CF(-1.6, 0.1, 0.5), 2, CLOUD)
-		if not one.hits.hum then
-			one.hits.hum = true
-			tools.hear(fin.Position, "bo_push", 0.7, 0.8)
+	local up = clamp((t - BURST + 0.02) / (STOP - BURST + 0.02), 0, 1)
+	own.rise = up
+	local e = 1 - (1 - up) ^ 2.6
+	local hop = 2.6 * sin(pi * clamp((up - 0.25) / 0.75, 0, 1)) * b.s
+	local deep = (-25 + 6.5 * ease(t / BURST)) * b.s + (if t < BURST then 0.09 * sin(t * 61) else 0)
+	local at = g * CF(0, deep * (1 - e) + hop * (1 - 0.3 * up), HEAP * b.s * (1 - up * up * (3 - 2 * up)))
+	if up > 0.3 and not one.hits.out then
+		one.hits.out = true
+		Sound.voice(b.rig.id, "call", at.Position, 0.95)
+	end
+	if t > STOP + 0.03 and not one.hits.down then
+		one.hits.down = true
+		Kit.hit(b, 9 * b.s)
+		ring(g, 5, 9, 3, CLOD)
+		ring(g * CF(0, 0, -4 * b.s), 3, 6, 3, CLOUD)
+		tools.hear(g.Position, "bo_fall", 0.8, 0.9)
+		if one.own then
+			Fx.shake(0.5)
 		end
 	end
-	if up > 0.12 and not one.hits.out then
-		one.hits.out = true
-		Fx.burst(g * CF(0, 1, -3), 20, CLOUD)
-		Fx.burst(g * CF(0, 1, 1), 16, CLOUD)
-		Fx.burst(g * CF(0, 1.5, -4), 26, CHUNK)
-		tools.hear(g.Position, "snow_out", 0.55, 1)
-		Sound.voice(b.rig.id, "call", g.Position, 0.9)
+	-- Главный миг: воротник раскрылся веером, по лучам пробежал свет. Потом отряхнулся.
+	own.press = 1 - ease((t - STOP + 0.08) / 0.16)
+	if t > STOP and not one.hits.fan then
+		one.hits.fan = true
+		own.flash, own.shine = 0, 0.9
+		tools.hear(g.Position, "whip", 0.8, 0.8)
 	end
-	if up >= 1 and not one.hits.down then
-		one.hits.down = true
-		Kit.hit(b, 8 * b.s)
-		ring(g, 4.6, 8, 3, HOP)
-		tools.puff(g.Position, 1)
-		tools.hear(g.Position, "bo_fall", 1, 0.7)
-	end
-	b.own.nod, b.own.toss = 0, 0
-	return at, if up < 1 then "swim" else "bow", if up < 1 then 0.08 else 0.2
+	own.shake = 0.13 * hill(t, 1.22, 1.32, 1.5, 1.74) * sin((t - 1.22) * 34)
+	return at, if up < 1 then "swim" elseif t < 1.42 then "idle" else "bow", if up < 1 then 0.05 elseif t < 1.42 then 0.2 else 0.34
 end
 -- Место хвата на роге: 0,62 его длины.
 local function horn(b: any, side: number): Vector3
 	return Kit.bone(b, "Head") * (V3(3.15 * side, 20.1, -13.1) * b.s - b.homes.Head)
 end
--- Свистнул, увидел плавник, попятился, протянул обе руки к рогам.
+-- Свистнул, снег впереди вспух: попятился, на разлёте закрылся рукой и отвернул лицо, потом поднял голову на раскрытый воротник и протянул обе руки к рогам.
 function Cera.call(one: any, t: number, left: number, at: Vector3): (Stance.Spec, any)
 	local s, how = Saddle.call(one, min(t, 0.7), 9, at)
-	local awe = hill(t, 0.75, 0.95, 1.3, 1.6)
-	local reach = ease(1 - left / 0.4)
-	s.back += V3(-0.22 * awe + 0.22 * reach, 0, 0)
-	s.look += V3(0, 0.2 * awe, 0)
-	s.lh, s.rh = s.lh:Lerp(V3(0.75, -0.7, -0.75), awe), s.rh:Lerp(V3(0.75, -0.7, -0.75), awe)
+	local reach = ease(1 - left / 0.34)
+	if one.hits.dig then
+		local wary, hide = hill(t, 0.5, 0.66, 0.72, 0.9), hill(t, BURST - 0.03, BURST + 0.1, 1.06, 1.3)
+		local awe = hill(t, 1.1, 1.3, 1.5, 1.8)
+		local k = one.doll.k
+		s.back += V3(-0.1 * wary - 0.26 * hide - 0.12 * awe + 0.22 * reach, 0.3 * hide, 0.1 * hide)
+		s.lean += V3(-0.1 * hide, 0, 0)
+		s.look += V3(-0.45 * hide, -0.12 * wary - 0.3 * hide + 0.45 * awe, 0.12 * hide)
+		-- Отшатнулся: таз ушёл назад, правая нога отступила и вернулась.
+		s.hip += V3(0, -0.16 * hide, 0.5 * hide + 0.12 * wary) / k
+		local step = ease((t - BURST) / 0.16) - ease((t - 1.3) / 0.2)
+		s.rf += V3(0.1 * step, 0.35 * (hill(t, BURST, BURST + 0.07, BURST + 0.09, BURST + 0.16) + hill(t, 1.3, 1.39, 1.41, 1.5)), 1.05 * step) / k
+		s.rh = s.rh:Lerp(V3(-0.15, 0.42, -0.78), hide):Lerp(V3(0.75, -0.7, -0.6), awe) -- предплечьем закрыл лицо
+		s.lh = s.lh:Lerp(V3(0.95, -0.35, -0.55), hide):Lerp(V3(0.75, -0.7, -0.6), awe)
+	else
+		local awe = hill(t, 0.75, 0.95, 1.3, 1.6)
+		s.back += V3(-0.22 * awe + 0.22 * reach, 0, 0)
+		s.look += V3(0, 0.2 * awe, 0)
+		s.lh, s.rh = s.lh:Lerp(V3(0.75, -0.7, -0.75), awe), s.rh:Lerp(V3(0.75, -0.7, -0.75), awe)
+	end
 	how.reach = 0.75 * reach
 	how.at, how.at2 = horn(one.body, -one.side), horn(one.body, one.side)
 	return s, how
@@ -778,10 +824,11 @@ local THROW, FREE, SAT = 0.44, 0.97, 1.64
 Cera.board = { view = 2.1, long = 2.2, root = 0.52, free = 1.58, sat = SAT, weight = 11, pose = function(one: any, t: number): (string?, number)
 	local own = one.body.own
 	own.nod = hill(t, 0.12, 0.32, THROW, THROW + 0.34)
-	own.duck = -0.5 * hill(t, 0.96, 1.08, 1.14, 1.3) -- он летит над воротником: верхние лучи пригнулись
+	own.press, own.shake = 0, 0
+	own.duck = -0.16 * hill(t, 1.1, 1.36, 1.5, 1.72) -- он летит над воротником: верхние лучи пригнулись
 	own.sat = if t < 2 then max(0, t - SAT) else 0
 	own.toss = keys({ { 0, 0 }, { THROW, 0, hold = true }, { 0.62, 0.09 }, { FREE, 0.62 }, { 1.03, 0.69 }, { 1.11, 0.4 }, { 1.22, 0.08 }, { 1.35, 0 } }, t)
-	return if t < 1.3 then "bow" else nil, if t < 1.3 then 0.2 else 0.5
+	return if t < 1.52 then "bow" else nil, if t < 1.52 then 0.2 else 0.5
 end }
 local function way(one: any): number -- через какое плечо разворачивается: с той же стороны, с какой подошёл
 	if one.t < 0.1 and not one.hits.way then
@@ -830,7 +877,7 @@ function Cera.climb(one: any, t: number): (Stance.Spec, any)
 		local go = (sit - p) * V3(1, 0, 1)
 		hip = p + go * (1.1 * v - 0.1 * v ^ 8) + V3(0, vy * u - g * u * u / 2, (clamp(v0.Z, -14, 18) - 1.1 * go.Z / long) * long * v * (1 - v) ^ 2)
 	else
-		hip = sit - V3(0, max(0, (one.drop or 28) - 29) * (t - SAT) * exp(-(t - SAT) / 0.07), 0)
+		hip = sit - V3(0, max(0, (one.drop or 28) - 26) * (t - SAT) * exp(-(t - SAT) / 0.075), 0)
 	end
 	local fly = hill(t, FREE - 0.08, FREE + 0.08, SAT - 0.16, SAT + 0.02)
 	local spin = ease((t - FREE - 0.1) / 0.5)
@@ -845,11 +892,11 @@ function Cera.climb(one: any, t: number): (Stance.Spec, any)
 	-- Ноги: стоят, пружинят, болтаются позади, поджаты над воротником, раскрываются к седлу.
 	local c, q = cos(yaw), sin(yaw)
 	local function foot(side: number, from: Vector3, to: Vector3): Vector3 -- в осях, которыми он повёрнут, от таза
-		local lag, tuck = hill(t, THROW + 0.02, FREE - 0.06, FREE, FREE + 0.2), hill(t, FREE + 0.02, FREE + 0.24, SAT - 0.34, SAT - 0.02)
+		local lag, tuck = hill(t, THROW + 0.02, FREE - 0.06, FREE, FREE + 0.2), hill(t, FREE + 0.02, FREE + 0.24, SAT - 0.19, SAT)
 		local f = V3((0.5 + 0.55 * tuck) * side, -2.05 + 0.25 * lag + 0.75 * tuck, 1.1 * lag - 0.35 * tuck) * k
 		local p = hip + V3(f.X * c + f.Z * q, f.Y, -f.X * q + f.Z * c)
 		p = from:Lerp(p, ease((t - THROW + 0.02) / 0.17))
-		p = p:Lerp(to, ease((t - SAT + 0.18) / 0.22))
+		p = p:Lerp(to, ease((t - SAT + 0.13) / 0.18))
 		return V3(p.X * side, p.Y, p.Z) / k
 	end
 	local stepIn = hill(t, 0.05, 0.2, 9, 10) -- шагнул в упор
