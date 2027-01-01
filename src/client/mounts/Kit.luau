@@ -30,7 +30,7 @@ type Leg = {
 type Soft = { i: number, dir: Vector3, w: number, z: number, g: number, x: Vector3, v: Vector3, name: string }
 export type Body = {
 	rig: any, look: Look, s: number, legs: { Leg }, soft: { Soft }, w: { [string]: number }, o: Pose, phase: number, gait: string, duty: number, t: number, base: CFrame?, vel: Vector3, turn: number, yaw: number, spin: { number },
-	bob: number, bobV: number, kick: number, state: string, body: CFrame, chest: CFrame, neck: CFrame, homes: { [string]: Vector3 }, index: { [string]: number }, info: Info, onFoot: ((string, Vector3, number, number) -> ())?, ground: ((Vector3) -> number)?, still: number, tilt: number, dt: number, near: boolean, own: { [string]: number },
+	bob: number, bobV: number, kick: number, state: string, body: CFrame, loose: CFrame?, chest: CFrame, neck: CFrame, homes: { [string]: Vector3 }, index: { [string]: number }, info: Info, onFoot: ((string, Vector3, number, number) -> ())?, ground: ((Vector3) -> number)?, still: number, tilt: number, dt: number, near: boolean, own: { [string]: number },
 }
 
 local function ease(u: number): number
@@ -480,6 +480,9 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 	b.tilt += (tilt - b.tilt) * (1 - exp(-dt * 7))
 	-- spin: закрутка всего тела вокруг отвеса. yaw идёт после наклона, и у лежащего корпуса (pitch) крутил бы вокруг спины.
 	b.body = CF(get("x") * s, get("y") * s + b.bob, get("z") * s) * CF(hinge) * A(0, get("spin"), 0) * A(b.tilt, 0, 0) * A(get("pitch") + arch / 2 - b.bob * 0.04, get("yaw") - bend * 0.4, roll) * CF(-hinge)
+	if (look :: any).level then
+		b.loose = CF(get("x") * s, get("y") * s + b.bob, get("z") * s) * CF(hinge) * A(0, get("spin") + get("yaw"), 0) * CF(-hinge)
+	end
 	local nodes = b.rig.nodes
 	local chest = A(-arch + get("chest"), bend, get("twist") - roll * 0.25)
 	b.chest = b.body * CF(b.homes.Chest + V3(0, 1, -0.6) * get("swell") * s) * chest
@@ -538,6 +541,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 
 	-- Лапы ---------------------------------------------------------------------
 	local full = base * b.body
+	local gimbal = if b.loose then base * b.loose else full -- level: поднятая лапа описана от отвеса, а не от лежащего корпуса
 	local chestAt = base * b.chest
 	local function twirl(t: number): number -- насколько повернётся к тому мигу
 		return if look.upright then clamp(b.turn * t, -0.55, 0.55) else b.turn * t
@@ -579,6 +583,8 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			l.q = 0 -- доносит к себе: запас высоты от бега ей не нужен, иначе колено уходит к груди
 			if look.upright then
 				l.curl = min(l.curl, 0.32)
+			elseif look.level then -- приседает низко: пятка с беговой высоты ушла бы выше таза
+				l.curl = min(l.curl, look.peel)
 			end
 		end
 		if w and l.way and l.way ~= w and l.mode == "step" then -- походка сменилась, пока лапа в воздухе: доносит по той дуге, с которой оторвалась
@@ -622,7 +628,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 		if free > 0.5 then -- держит тело: прыжок, поднятая лапа
 			local hold = l.mode == "on" and want == "air" and not l.front and info.up < push and info.vy > 0
 			if l.mode ~= "free" and not hold then
-				l.rel, l.blend, l.mode = full:Inverse() * (l.was or full), 1, "free"
+				l.rel, l.blend, l.mode = gimbal:Inverse() * (l.was or full), 1, "free"
 			end
 			if l.mode == "free" then
 				l.blend = max(0, l.blend - dt / 0.13)
@@ -800,6 +806,7 @@ end
 function Kit.place(b: Body, base: CFrame)
 	local nodes, look = b.rig.nodes, b.look
 	local full = base * b.body
+	local gimbal = if b.loose then base * b.loose else full -- level: поднятая лапа описана от отвеса, а не от лежащего корпуса
 	local chest = base * b.chest
 	local s, o = b.s, b.o :: { [string]: any }
 	for _, l in b.legs do
@@ -817,13 +824,13 @@ function Kit.place(b: Body, base: CFrame)
 		if l.mode == "free" then
 			local off = (o[l.key] or Vector3.zero) :: Vector3
 			local curl: number = o["c" .. l.key] or 0
-			local to = full * CF(l.a + V3(off.X * l.side, off.Y, off.Z) * s) * A(0, o["t" .. l.key] or 0, 0) * A(-curl, 0, 0) :: CFrame
+			local to = gimbal * CF(l.a + V3(off.X * l.side, off.Y, off.Z) * s) * A(0, o["t" .. l.key] or 0, 0) * A(-curl, 0, 0) :: CFrame
 			local wrist: Vector3? = o["s" .. l.key] -- кисть руки: наклон, разворот наружу, ладонь внутрь
 			if wrist then
 				to *= A(wrist.X, wrist.Y * l.side, -wrist.Z * l.side)
 			end
 			if l.blend > 0 then
-				to = to:Lerp(full * l.rel, ease(l.blend))
+				to = to:Lerp(gimbal * l.rel, ease(l.blend))
 			end
 			local _, face = base:ToEulerAnglesYXZ()
 			ankle, rot = to.Position, to.Rotation
@@ -880,7 +887,7 @@ function Kit.place(b: Body, base: CFrame)
 				rot = A(0, l.yaw, 0) * A(-l.roll, 0, 0)
 			end
 			ankle, rot = settle(l, l.p, hip, ankle, rot, b.dt)
-			l.lost = (ankle - hip).Magnitude > l.full
+			l.lost = (ankle - hip).Magnitude > l.full or look.level == true and l.q > 0.2 and b.info.speed < 0.6 * look.run and not l.front and hip.Y - ankle.Y < 0.16 * l.full -- level: корпус уже низко, дальше нога не тянется, а переступает
 			l.rise = nil
 		else
 			local high = 0
@@ -1062,7 +1069,7 @@ function Kit.place(b: Body, base: CFrame)
 				ankle, l.tear = foot, true
 			elseif (foot - ankle).Magnitude > 0.1 * s then
 				local now: CFrame = CF(foot) * (up.Rotation * (r1 :: any) * (r2 :: any) * r3.Rotation * unpalm)
-				ankle, rot, l.mode, l.rel, l.blend = foot, now.Rotation, "free", full:Inverse() * now, 1
+				ankle, rot, l.mode, l.rel, l.blend = foot, now.Rotation, "free", gimbal:Inverse() * now, 1
 			end
 		end
 		if l.mode == "on" and (l.q == 0 or not (look.strut and look.upright)) and l.was and b.state ~= "air" then

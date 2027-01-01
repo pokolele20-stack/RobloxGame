@@ -24,11 +24,11 @@ local function hand(bone: string): any
 end
 local Imp: any = {
 	height = 10.6, run = 36, nose = 2.3, zoom = 18, bounce = 21, turn = 1, spring = 1.22, room = 8, bye = true, fidget = true, print = 0.4, track = "claw", settle = 0.22, loft = 0.12, touch = 0.05,
-	hinge = V3(0, 1.41, 0.53), rake = -LIE, seat = V3(0, 1.702, 1.367), bow = 0.35, stoop = 0.08, wide = 2.6, hang = V3(2.1, -0.45, -0.6), toe = 0.25, peel = 0.3, firm = true, near = 0.95,
+	hinge = V3(0, 1.41, 0.53), level = true, rake = -LIE, seat = V3(0, 1.702, 1.367), bow = 0.35, stoop = 0.08, wide = 2.6, hang = V3(2.1, -0.45, -0.6), toe = 0.12, peel = 0.12, firm = true, near = 0.95,
 	pad = { { -0.3, 1.929, 1.118, 0.15 }, { 0, 1.975, 1.183, 0.15 }, { 0.3, 1.929, 1.118, 0.15 }, { -0.3, 1.813, 1.213, 0.15 }, { 0, 1.847, 1.262, 0.15 }, { 0.3, 1.813, 1.213, 0.15 }, { -0.3, 1.708, 1.325, 0.15 }, { 0, 1.725, 1.349, 0.15 }, { 0.3, 1.708, 1.325, 0.15 }, { -0.3, 1.592, 1.42, 0.15 }, { 0, 1.603, 1.437, 0.15 }, { 0.3, 1.592, 1.42, 0.15 } },
 	legs = { LegFL = hand("ArmL"), LegFR = hand("ArmR"), LegBL = { tip = 1.9, heel = 0.05 }, LegBR = { tip = 1.9, heel = 0.05 } },
 	gaits = {
-		{ name = "creep", gait = { from = 0, rate = function(v) return 0.75 + 0.17 * v end, duty = 0.58, high = { F = 0.5, B = 0.45 }, curl = { F = 0.5, B = 0.5 }, off = { LegFL = 0.25, LegFR = 0.75, LegBL = 0, LegBR = 0.5 }, hit = 0.1 } },
+		{ name = "creep", gait = { from = 0, rate = function(v) return 0.75 + 0.17 * v end, duty = 0.58, high = { F = 0.4, B = 0.15 }, curl = { F = 0.5, B = 0.5 }, off = { LegFL = 0.25, LegFR = 0.75, LegBL = 0, LegBR = 0.5 }, hit = 0.1 } },
 		{ name = "bound", gait = { from = 9, rate = function(v) return 1.6 + 0.023 * v end, duty = 0.33, high = { F = 0.8, B = 0.9 }, curl = { F = 0.8, B = 1 }, off = { LegFL = 0, LegFR = 0.07, LegBL = 0.38, LegBR = 0.41 }, hit = 0.25 } },
 	},
 	stride = {
@@ -78,20 +78,6 @@ end
 local function ears(o: any, back: number, out: number) -- назад и врозь
 	o.EarL, o.EarR = V3(back, 0, out), V3(back, 0, -out)
 end
--- Поднятые руки и ноги описаны от земли, а Kit ждёт их в осях корпуса, который лежит: переводит. Зовётся последним в позе.
-local AT = { F = HAND.at, B = V3(-0.88, 0.5332, 0.792) }
-local function loose(o: any)
-	local turn = A(-o.pitch, 0, 0)
-	for _, key in { "FL", "FR", "BL", "BR" } do
-		if o["f" .. key] == 1 then
-			local rest: Vector3 = AT[string.sub(key, 1, 1)]
-			local off: Vector3 = o[key] or Vector3.zero
-			local to = turn * (V3(0, rest.Y + off.Y, rest.Z + off.Z) - Imp.hinge)
-			o[key] = V3(off.X, to.Y + Imp.hinge.Y - rest.Y, to.Z + Imp.hinge.Z - rest.Z)
-			o["c" .. key] = (o["c" .. key] or 0) + o.pitch
-		end
-	end
-end
 -- Рывками из одного положения в другое: держит, потом быстро переводит.
 local function dart(t: number, size: number): number
 	local n = math.floor(t)
@@ -101,7 +87,7 @@ end
 local function rest(o: any, i: Kit.Info)
 	local t = i.t
 	o.pitch, o.roll, o.yaw = LIE + 0.02 * sin(t * 1.9), 0.02 * sin(t * 1.1), 0
-	o.x, o.y, o.z = 0.05 * sin(t * 1.1), 0.1 + 0.03 * sin(t * 3.8), 0
+	o.x, o.y, o.z = 0.05 * sin(t * 1.1), 0.1 + 0.03 * sin(t * 3.8) , 0
 	o.arch, o.swell, o.bend = 0.02 * sin(t * 3.8), 0.035 * sin(t * 3.8 + 0.6), 0
 	o.look, o.nose, o.tilt = dart(t * 0.62, 0.6), 0.04 * sin(t * 1.3) + dart(t * 0.62 + 0.4, 0.07), dart(t * 0.62 + 0.3, 0.2)
 	o.jaw = 0
@@ -138,7 +124,6 @@ function P.idle(o: any, _: number, i: Kit.Info)
 	o.x += 0.09 * wig * sin(t * 15)
 	o.roll += 0.05 * wig * sin(t * 15 + 0.5)
 	o.y -= 0.1 * wig
-	loose(o)
 end
 function P.creep(o: any, p: number, i: Kit.Info)
 	rest(o, i)
@@ -161,7 +146,7 @@ function P.bound(o: any, p: number, i: Kit.Info)
 	o.z = 0.06 * wave(p, 0.3)
 	o.roll, o.x, o.yaw, o.bend, o.look, o.jaw, o.swell = 0.015 * sin(TAU * p), 0, 0, 0, 0, 0, 0
 	o.nose, o.tilt = 0.05 * wave(p, 0.8), 0.02 * sin(TAU * p)
-	o.BL, o.BR = V3(0.1, 0, 2.2), V3(0.1, 0, 2.2)
+	o.BL, o.BR = V3(0.1, 0, 2.35), V3(0.1, 0, 2.35)
 	o.FL, o.FR = V3(0, 0, 1.72), V3(0, 0, 1.72)
 	ears(o, 0.42 + 0.16 * wave(p, 0.95), 0.12)
 	tail(o, 0.12 + 0.3 * wave(p, 0.5), 0.55, 0.3 + 0.5 * wave(p, 0.68), i.t)
@@ -181,12 +166,11 @@ function P.air(o: any, _: number, i: Kit.Info)
 		local flap = 0.1 * sin(t * 14 + side) * open
 		o["F" .. key] = keys({ { 0, V3(-0.1, 1.5, -0.6) }, { 0.45, V3(0.6, 1.25, -0.35) }, { 1, V3(0, 0.35, -0.5) } }, u) + V3(0, flap, 0)
 		o["s" .. "F" .. key] = V3(0.35, 0.3, 0) * open + V3(0.25, 0, 0)
-		o["B" .. key] = keys({ { 0, V3(0, 0.1, 1.5) }, { 0.45, V3(0.35, 0.5, 1.05) }, { 0.8, V3(0.1, 0.4, 0.3) }, { 1, V3(0.1, 0.05, 0.3) } }, u) + V3(0, -flap, 0)
+		o["B" .. key] = keys({ { 0, V3(0, 0.1, 1.5) }, { 0.45, V3(0.35, 0.38, 1.05) }, { 0.8, V3(0.1, 0.4, 0.3) }, { 1, V3(0.1, 0.05, 0.3) } }, u) + V3(0, -flap, 0)
 		o["cB" .. key] = keys({ { 0, 1.2 }, { 0.5, 0.85 }, { 0.85, 0.15 }, { 1, 0 } }, u)
 	end
 	ears(o, 0.3 - 0.5 * open, 0.25 * open)
 	tail(o, 0.35 * open, 0.5, 0.6, t)
-	loose(o)
 end
 function P.land(o: any, _: number, i: Kit.Info)
 	rest(o, i)
@@ -199,6 +183,9 @@ end
 ---------------------------------------------------------------------------
 -- Посадка: взял под мышки, поднял к глазам, рассмотрел, перекинул через голову и поднырнул
 ---------------------------------------------------------------------------
+local function toss(u: number): number -- руки разгоняются и отпускают седока на ровном ходу
+	return if u < 0.4 then u * u / 0.64 else (2 * u - 0.4) / 1.6
+end
 local GRAB, UP, DIP, LET, SAT = 0.34, 0.6, 0.82, 1.06, 1.82
 local PHI = 0.95 -- насколько игрок сбоку от морды
 local FAR = 2.68 -- от таза зверя до игрока в руках
@@ -242,7 +229,6 @@ local function hold(o: any, i: Kit.Info)
 end
 function P.hold(o: any, _: number, i: Kit.Info)
 	hold(o, i)
-	loose(o)
 end
 Imp.board = { long = 2.1, view = 1.5, root = 0.3, free = 1.82, sat = SAT, weight = 5, pose = function(one: any, t: number): (string?, number)
 	local own, s = one.body.own, one.body.s
@@ -254,7 +240,7 @@ Imp.board = { long = 2.1, view = 1.5, root = 0.3, free = 1.82, sat = SAT, weight
 	own.clasp = ease((t - GRAB + 0.1) / 0.14) * (1 - ease((t - LET + 0.02) / 0.08))
 	own.load = hill(t, DIP - 0.16, DIP, DIP + 0.02, DIP + 0.18)
 	own.lift = ease((t - GRAB) / (UP - GRAB)) - 0.2 * own.load
-	own.fling = if t < LET then clamp((t - DIP) / (LET - DIP), 0, 1) ^ 2 else 1 - ease((t - LET - 0.04) / 0.3)
+	own.fling = if t < LET then toss(clamp((t - DIP) / (LET - DIP), 0, 1)) else 1 - ease((t - LET - 0.04) / 0.3)
 	own.catch = hill(t, SAT - 0.4, SAT - 0.08, SAT - 0.06, SAT + 0.2) -- приподнялась навстречу и просела вместе с ним
 	own.hands = if t > 0.03 and t < LET + 0.24 then 1 else 0
 	return if t < SAT + 0.06 then "hold" else nil, if t < 0.1 then 0.12 else 0.2
@@ -286,6 +272,10 @@ function Imp.climb(one: any, t: number, tools: any): (Stance.Spec, any)
 	-- Стоял, подхватили, висит в ладонях, улетел.
 	local got = ease((t - GRAB + 0.04) / 0.14)
 	local hip = (start + V3(0, st - 0.1 * hill(t, GRAB - 0.14, GRAB - 0.02, GRAB, GRAB + 0.12), 0)):Lerp(held, got)
+	if t < LET and got > 0 then -- ладони ещё ниже: стоит, пока не поднимут, и отрывается плавно
+		local low = st - 0.1
+		hip = V3(hip.X, low + 0.3 * math.log(1 + math.exp(min(30, (hip.Y - low) / 0.3))), hip.Z):Lerp(hip, 1 - got)
+	end
 	local fly = if t < LET then 0 else clamp((t - (one.hipT or LET)) / (SAT - (one.hipT or LET)), 0, 1)
 	if t < LET then
 		if one.hipAt and t > one.hipT then
@@ -382,7 +372,6 @@ function P.slip(o: any, _: number, i: Kit.Info)
 	o.FL, o.FR = V3(-0.1, 1.15, 0.1), V3(-0.1, 1.15, 0.1) -- руки поджаты к груди
 	o.sFL, o.sFR = V3(-0.5, 0, 0.5), V3(-0.5, 0, 0.5)
 	tail(o, 0.25, -side * 1.05, 0.4, i.t)
-	loose(o)
 end
 function Imp.spot(one: any): CFrame
 	local s = one.body.s
@@ -491,7 +480,7 @@ function P.trick(o: any, _: number, i: Kit.Info)
 	o.EarR += V3(0, 0.4 * shake * sin(t * 26 - 1.2), 0)
 	tail(o, 0.1 + 0.35 * wig + 0.5 * open - 0.1 * squash, 0.75 * (1 - 0.5 * open) + 0.35 * wig * sin(t * 13), 0.5 + 0.5 * wig + 0.4 * shake * sin(t * 15), t)
 	if t > CROUCH and t < OUT then -- толкает до самых пальцев, руки уже в небе
-		o.rBL = 0.75 * ease((t - CROUCH) / (OUT - CROUCH))
+		o.rBL = 0.75 * ease((t - CROUCH) / (OUT - CROUCH)) ^ 2
 		o.rBR = o.rBL
 	end
 	if t > CROUCH + 0.03 and t < HIT then
@@ -505,14 +494,13 @@ function P.trick(o: any, _: number, i: Kit.Info)
 		local flap = 0.14 * sin(t * 15 + w) * open
 		o["F" .. key] = V3(0, 0.3, -0.1):Lerp(V3(-0.15, 1.7, -0.55), ease((t - CROUCH - 0.03) / 0.16)):Lerp(V3(0.75, 1.35 + flap, -0.3), open):Lerp(V3(0, 0.15, -0.35), ease((u - 0.72) / 0.28))
 		o["sF" .. key] = V3(0.5, 0.3, 0) * open + V3(0.2, 0, 0) * fly
-		o["B" .. key] = keys({ { 0, V3(0, -0.4, 0.95) }, { 0.3, V3(0.3, 0.45, 1.15) }, { 0.55, V3(0.5, 0.5, 0.8) }, { 0.85, V3(0.1, 0.35, 0.05) }, { 1, V3(0.1, 0, 0) } }, u) + V3(0, -flap, 0)
+		o["B" .. key] = keys({ { 0, V3(0, -0.4, 0.95) }, { 0.3, V3(0.3, 0.45, 1.15) }, { 0.55, V3(0.5, 0.38, 0.8) }, { 0.85, V3(0.1, 0.35, 0.05) }, { 1, V3(0.1, 0, 0) } }, u) + V3(0, -flap, 0)
 		o["cB" .. key] = keys({ { 0, 1.25 }, { 0.5, 0.8 }, { 0.85, 0.15 }, { 1, 0 } }, u)
 		if fly == 0 then
 			o["B" .. key], o["cB" .. key] = V3(0.1, 0, 0.28), 0
 		end
 	end
 	o.swell = o.swell * calm + 0.06 * wig
-	loose(o)
 end
 Imp.trick = { long = LONG, sound = (OUT - 0.03) / LONG, event = "big", high = HIGH }
 function Imp.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number, tools: any)
@@ -602,8 +590,24 @@ function Imp.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number, t
 		tools.hear(base.Position, "snow_shake", 1.2, 0.5)
 	end)
 end
-function Imp.finish(_: any, b: any, dt: number)
+function Imp.finish(o: any, b: any, dt: number)
 	local own = b.own
+	-- Поворачивается на месте привстав: сложенной ноге иначе некуда деть колено.
+	local rise = if b.state == "idle" or b.state == "creep" then 0.72 * ease(abs(b.turn) / 1.1) * clamp(1.6 - b.info.speed / 6, 0, 1) else 0
+	own.rise = (own.rise or 0) + (rise - (own.rise or 0)) * (1 - exp(-dt * 13))
+	o.y = (o.y or 0) + own.rise
+	-- Простился: голова отворачивается от седока с разгона, а не срывается.
+	if b.state == "slip" then
+		own.eyesV = if own.eyes then (o.look - own.eyes) / max(dt, 1e-3) else 0
+		own.eyes, own.after = o.look, 1.3
+	elseif (own.after or 0) > 0 then
+		own.after -= dt
+		own.eyesV += (36 * (o.look - own.eyes) - 12 * own.eyesV) * min(dt, 0.05)
+		own.eyes += own.eyesV * min(dt, 0.05)
+		o.look += (own.eyes - o.look) * clamp(own.after / 0.4, 0, 1)
+	else
+		own.eyes = nil
+	end
 	own.calm = clamp((own.calm or 0) + (if b.state == "idle" then dt else -3 * dt), 0, 0.8)
 end
 
