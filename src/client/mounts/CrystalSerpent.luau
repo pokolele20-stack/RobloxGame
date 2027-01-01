@@ -572,7 +572,7 @@ function P.chute(o: Kit.Pose, p: number, i: Kit.Info)
 	for n = 1, 9 do
 		o["t" .. n] = (was[n] :: Vector3):Lerp(o["t" .. n], w * (if n > 1 then 1 - (own.pull or 0) else 1)) -- pull: седок слетел, горка отъезжает назад, от него
 	end
-	o.hold = 4 + 14 * hill(own.off or 0, 0, 0.1, 0.7, 1.15)
+	o.hold = 4 + 26 * hill(own.off or 0, 0, 0.1, 0.7, 1.15)
 	o.h += 0.25 * w + 0.3 * (own.kick or 0)
 	o.ly = o.ly * (1 - w) - side * 1.35 * (own.glance or 0)
 	o.lt = o.lt * (1 - w) + side * 0.22 * (own.glance or 0)
