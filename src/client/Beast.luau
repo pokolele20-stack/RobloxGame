@@ -833,6 +833,11 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		end
 		if plan then
 			YardGait.sway(plan.body, w, o)
+			if gaitName == "hop" then
+				local up, tip = YardGait.hop(plan, p)
+				o.lift, o.pitch = up / h, tip
+				o.neck, o.head = -tip * 0.5, -tip * 0.5
+			end
 		end
 		o.jaw += -0.16 - 0.1 * max(0, sin(w + 0.5))
 		o.ears += -0.32
@@ -1798,7 +1803,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			local reach = l.a.Z + f.Y * l.len
 			local x = (if hunt and not act then side else l.a.X) * across + reach * along
 			local sole = l.up + (if act then act.under[l.name] or 0 else 0) -- опора под этой лапой выше или ниже тела
-			local spot = Vector3.new(side, max(min(f.X * l.len, l.room + 2 * lax * l.len) + (if hunt then rise else knuckle) + earth(x, x), rise + earth(x - l.half, x + l.half)) + sole, reach + l.a.Y * sin(lean) + roll)
+			local spot = Vector3.new(side, max(min(f.X * l.len, l.room + 2 * lax * l.len + (if walks and (act :: any).cycle.body == "hop" then max(0, o.lift * h) else 0)) + (if hunt then rise else knuckle) + earth(x, x), rise + earth(x - l.half, x + l.half)) + sole, reach + l.a.Y * sin(lean) + roll)
 			local toward = if act and act.soft and l.down and not hunt then act.twist[l.name] or 0 else 0
 			if toward ~= 0 then -- ступня катится туда, куда смотрит сама, а не куда успело повернуться тело
 				local far = spot.Z - reach

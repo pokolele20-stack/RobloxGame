@@ -519,6 +519,15 @@ function Acting.gait(a: State, rig: any, b: any, fast: boolean, speed: number, d
 	end
 	local plan = YardGait.plan(a.s or "", if SURE[natural] then natural elseif fast then "biped" else "walk", fast, speed, len, h, reach)
 	a.cycle = plan
+	if plan.body == "hop" then
+		local spare = 1e9
+		for _, l in legs do
+			if l.down then
+				spare = min(spare, (l.l1 + l.l2) * 0.95 - (l.h.Y - l.a.Y))
+			end
+		end
+		YardGait.spring(plan, speed, h, max(0, spare))
+	end
 	for _, l in legs do -- с шага на бег порядок ног меняется плавно
 		if l.down then
 			local to = plan.off[l.name] or 0
@@ -866,7 +875,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			end
 			if cycle and a.vel.Magnitude > 0.1 then -- на ходу лапа работает под своим бедром: касается впереди него, отрывается позади
 				goal = later(left) * V3(home.X, 0, l.h.Z)
-				local touch = clamp(cycle.S * (if l.front then 0.5 elseif l.bones[3] == "" then 0.48 elseif cycle.run then 0.32 else 0.42), cycle.S - (s.behind or 1e9), s.ahead or 1e9)
+				local touch = clamp(cycle.S * (if l.front then 0.5 elseif l.bones[3] == "" then 0.48 elseif cycle.body == "hop" then 0.27 elseif cycle.run then 0.32 else 0.42), cycle.S - (s.behind or 1e9), s.ahead or 1e9)
 				lead = a.vel.Unit * touch
 			end
 			goal += lead
@@ -885,10 +894,17 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			if cycle then -- оторвался носком, сложил ногу, пронёс под телом, раскрыл её к касанию
 				-- key[3] здесь наклон самой стопы: Beast берёт его как есть.
 				local most = if l.bones[3] == "" then 0 else min((if cycle.run then 1 else 0.85) * (1 - 0.62 * l.high), l.steep, asin(clamp((l.room - 0.1 * l.len) / max(0.01, l.toe), 0.1, 0.9)))
+				if cycle.body == "hop" then
+					most = min(0.75, l.steep)
+				end
 				local toe0 = s.toe0 or 0
 				local tilt = if u < 0.35 then toe0 + (-most - toe0) * ease(u / 0.35) else -most * (1 - ease((u - 0.35) / 0.6))
 				key[3] = tilt
+				if cycle.body == "hop" then -- в полёте лапы висят под телом и чуть подобраны
+					key[1] = (max(0, (YardGait.hop(cycle, cycle.duty + (1 - cycle.duty) * u)) - cycle.tall) * 0.75 + 0.06 * l.len * sin(pi * u) + max(0, l.toe * sin(-tilt))) / l.len
+				else
 				key[1] = s.lift * (if l.bones[3] == "" then 1.5 * sin(pi * u ^ 0.7) else sin(pi * u ^ 0.85)) * (if l.front then 1.1 else 1 - 0.4 * l.high) + max(0, l.toe * sin(-tilt)) / l.len
+				end
 			end
 			a.aside[l.name] = q.X - l.a.X
 			a.twist[l.name] = clamp((s.yaw - yaw + pi) % TAU - pi, -0.9, 0.9) * (1 - ease(u)) -- ступня доворачивается за шаг, а не за кадр
@@ -914,7 +930,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 			end
 			key[1], key[2], key[3] = 0, back, if a.soft and l.bones[3] == "" then 0 else -clamp((back - 0.3) * 1.5, 0, 0.85) -- отставшая лапа поднимается на носок
 			if cycle and l.bones[3] ~= "" then
-				key[3] = -(0.2 - 0.1 * l.high) * ease((turn(l) / cycle.duty - 0.55) / 0.45) -- сам сустав поднимет пятку ещё, если ноге не хватает длины (Beast)
+				key[3] = -(if cycle.body == "hop" then 0.3 else 0.2 - 0.1 * l.high) * ease((turn(l) / cycle.duty - 0.55) / 0.45) -- сам сустав поднимет пятку ещё, если ноге не хватает длины (Beast)
 			end
 			a.aside[l.name] = q.X - l.a.X
 			a.twist[l.name] = clamp((s.yaw - yaw + pi) % TAU - pi, -0.9, 0.9)
@@ -963,7 +979,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 		end
 	end
 	if a.soft then
-		deep = if cycle then max(deep, SINK * h) else deep -- на ходу таз чуть ниже и держит высоту
+		deep = if cycle and cycle.body ~= "hop" then max(deep, SINK * h) else deep -- на ходу таз чуть ниже и держит высоту
 		a.sag = (a.sag or 0) + (min(deep, max(0, room), SAG * h) - (a.sag or 0)) * (1 - exp(-dt * 26))
 		o.lift -= a.sag / h
 	end

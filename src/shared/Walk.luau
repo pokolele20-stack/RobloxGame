@@ -76,7 +76,7 @@ local SIZE: { [string]: { number } } = {
 Walk.SIZE = SIZE
 -- Морда у вещи: насколько вперёд от точки зверя выходит твёрдое (нос, клюв, бивни), когда он стоит и смотрит. Без усов, хобота, ушей и рогов.
 -- Меряет сцена yardnose у 37 видов, мелких и выросших, у вещей до и после дела.
-local SLOW: { [string]: boolean } = { grove_tortoise = true, void_tarasque = true, toxic_hydra = true, frost_mammoth = true } -- тяжёлые не скачут, а быстро идут
+local SLOW: { [string]: boolean } = { grove_tortoise = true, void_tarasque = true, toxic_hydra = true, frost_mammoth = true, moss_shoebill = true, inferno_dragon = true } -- тяжёлые не скачут, а быстро идут
 local NOSE: { [string]: number } = {
 	storm_wolf = 6.7, moss_shoebill = 3.5, frost_jerboa = 2.9, snow_markhor = 5.6, frost_narwhal = 12.6, frost_mammoth = 11.5,
 	leaf_pangolin = 4.7, grove_tortoise = 8.8, spirit_stag = 6.1, lava_babirusa = 7.5, candy_baku = 8.7, sun_lion = 7.1,

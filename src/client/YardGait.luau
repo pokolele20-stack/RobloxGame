@@ -24,7 +24,7 @@ local SEAT: { [string]: Seat } = {
 	storm_wolf = { h = 8.2, walk = { 0.72, 0.075, 0.6 }, run = { 1.75, 0.021, 0.27 } },
 	frost_mammoth = { h = 12.2, walk = { 0.55, 0.11, 0.62 }, run = { 0.95, 0.06, 0.42 } },
 }
-local PACE: { [string]: { number } } = { gallop = { 1.85, 0.021 }, trot = { 1.45, 0.055 }, biped = { 1.3, 0.05 }, walk = { 0.8, 0.075 }, amble = { 1.05, 0.06 }, ape = { 1, 0.05 }, hop = { 1.45, 0.05 } }
+local PACE: { [string]: { number } } = { gallop = { 1.85, 0.021 }, trot = { 1.45, 0.055 }, biped = { 1.15, 0.05 }, walk = { 0.8, 0.075 }, amble = { 1.05, 0.06 }, ape = { 1, 0.05 }, hop = { 0.9, 0.03 } }
 local BODY: { [string]: string } = { amble = "walk" } -- чьим бегом качается тело
 local DUTY = { walk = 0.64, amble = 0.46, trot = 0.44, gallop = 0.34, biped = 0.42, hop = 0.42, ape = 0.5 } :: { [string]: number }
 
@@ -32,7 +32,7 @@ function Gait.feet(s: string): boolean -- летучий, который во д
 	return RUN[s] ~= nil
 end
 
-export type Plan = { rate: number, duty: number, S: number, off: Order, body: string, high: number, run: boolean }
+export type Plan = { rate: number, duty: number, S: number, off: Order, body: string, high: number, run: boolean, up: number, give: number, tall: number } -- up, give, tall: прыгун: высота полёта, насколько приседает в опоре, на сколько нога разогнута к толчку
 
 -- speed: скорость зверя, len: длина ноги, reach: сколько таз успевает проехать над стоящей лапой.
 function Gait.plan(s: string, natural: string, fast: boolean, speed: number, len: number, height: number, reach: number): Plan
@@ -55,8 +55,27 @@ function Gait.plan(s: string, natural: string, fast: boolean, speed: number, len
 	S = clamp(S, 0.3 * len, reach)
 	return {
 		rate = clamp(speed * duty / max(S, 0.1), 0.2, 3.4), duty = duty, S = S, off = order, body = BODY[kind] or kind, run = fast,
+		up = 0, give = 0, tall = 0,
 		high = if kind == "gallop" then 0.42 elseif kind == "trot" or kind == "biped" then 0.34 elseif fast then 0.24 else 0.2,
 	}
+end
+
+-- Прыгун: сел на обе задние, присел, разогнулся и полетел по дуге. Высота из времени полёта, присед из того, чтобы скорость тела на отрыве не прыгала. spare: на сколько нога ещё может разогнуться.
+function Gait.spring(plan: Plan, speed: number, height: number, spare: number)
+	local T = (1 - plan.duty) / plan.rate
+	plan.up = clamp(110 * T * T / 8 * clamp(0.45 + speed / 22, 0.5, 1), 0.04 * height, 0.24 * height)
+	plan.give = 4 * plan.up * plan.duty / (math.pi * (1 - plan.duty))
+	plan.tall = min(0.85 * spare, plan.give + 0.09 * height)
+	plan.give = min(plan.give, plan.tall + 0.06 * height)
+end
+-- Доля круга p: высота тела и наклон.
+function Gait.hop(plan: Plan, p: number): (number, number)
+	local d = plan.duty
+	if p < d then
+		return plan.tall - plan.give * math.sin(math.pi * p / d), -0.1 * math.cos(math.pi * p / d)
+	end
+	local f = (p - d) / (1 - d)
+	return plan.tall + 4 * plan.up * f * (1 - f), 0.1 * math.cos(math.pi * f)
 end
 
 -- Тело на бегу: таз ниже всего посреди опоры, к толчку поднимается вместе с разогнутой ногой. Общая поза (Beast) опускала его к самому отрыву, и нога складывалась вместо толчка.

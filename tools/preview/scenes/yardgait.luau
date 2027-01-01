@@ -39,7 +39,7 @@ local function lens()
 	local p = pet.at.Position
 	local o = V3(0, Rules.FLOOR + pet.rig.height * 0.42 + (if mode == "leap" then high * 0.4 else 0), p.Z)
 	cam.CameraType, cam.FieldOfView = Enum.CameraType.Scriptable, 24
-	cam.CFrame = CFrame.lookAt(o + V3(size * 3, size * 0.25, 0), o)
+	cam.CFrame = CFrame.lookAt(o + V3(size * 3.4, size * 0.25, 0), o)
 end
 local nodes = {} for _, n in pet.rig.nodes do nodes[n.name] = n end
 local from = if mode == "run" then t0 + w1 + 1.4 elseif mode == "leap" then t0 + w1 + r1 - 0.3 else t0 + 1.6
