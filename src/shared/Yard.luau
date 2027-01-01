@@ -1,6 +1,7 @@
 --!strict
 -- Двор игрока у дороги: кто в нём живёт, сколько длится поглаживание и который час. Где в эту секунду чей питомец, знает Walk.
 -- Точки в системе двора (Plots.yard): -Z смотрит на дорогу, z от 0 у дороги до 98 у настила. Земля ровная.
+local PetData = require(script.Parent.PetData)
 local Yard = {}
 
 Yard.HALF, Yard.TO = 31.5, 133
@@ -94,7 +95,7 @@ end
 
 -- Кто живёт во дворе (атрибут Home): "вид:мутация:уровень:ступень:имя" через запятую, сильные первыми.
 -- role: имя зверя во дворе, до 12 букв и цифр, у каждого своё (Yard.name). Без имени он зовётся по характеру: chief, chief2...
-export type One = { role: string, s: string, m: string, g: string? }
+export type One = { role: string, s: string, m: string, g: string?, k: number? } -- k: во сколько раз крупнее мерок двора (PetData.bulk)
 Yard.LEAST = 6 -- а столько, когда сервер загружен
 Yard.MANY, Yard.SAME = 8, 2 -- сколько живёт сразу, если влезут (Walk.room), и сколько из них одного вида
 Yard.ROSTER = 14 -- сколько записано в Home: кому места не хватило, выходит на смену
@@ -102,7 +103,7 @@ Yard.SEEN = 3 -- сколько видно у соседа
 function Yard.home(text: string?): { One }
 	local out: { One }, taken: { [string]: boolean } = {}, {}
 	for row in string.gmatch(text or "", "[^,]+") do
-		local s, m, g, id = string.match(row, "^([%w_]+):(%w+):%d+:?(%a*):?(%w*)$")
+		local s, m, level, g, id = string.match(row, "^([%w_]+):(%w+):(%d+):?(%a*):?(%w*)$")
 		local kind = Yard.ROLE[(s or "") :: string]
 		if not kind then
 			continue
@@ -114,7 +115,7 @@ function Yard.home(text: string?): { One }
 			role = `{kind}{n}`
 		end
 		taken[role] = true
-		table.insert(out, { role = role, s = s :: string, m = m :: string, g = if g ~= "" then g :: string else nil })
+		table.insert(out, { role = role, s = s :: string, m = m :: string, g = if g ~= "" then g :: string else nil, k = PetData.bulk(s :: string, tonumber(level) or 1) })
 	end
 	return out
 end

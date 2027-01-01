@@ -1404,7 +1404,7 @@ type Tuck = { x: number, v: number, goal: number, chains: { { number } } } -- x:
 export type Pet = {
 	role: string, kind: string, s: string, m: string, g: string, part: Part, rig: Rig.Rig, act: Acting.State, track: Walk.Track, c: number, at: CFrame, busy: boolean, -- kind: чей день, c: секунда двора, до которой он дожил
 	extra: ((number) -> Acting.Place?)?, land: ((x: number, z: number) -> number)?, ride: any, due: Walk.Track?, -- дорога во двор и из него, на дорожку и обратно (YardDoor). land: где там какая земля, ride: весь этот бег, due: его место уже известно, а постромки ещё держат
-	parked: boolean?, gone: boolean?, shift: number?, look: number?, show: { any }?, since: number?, till: number?, -- parked: стоит в упряжке у двора, gone: убегает в заезд (оба живут по своим часам: shift). look: как крепко смотрит на хозяина, show: что делает в пути, off от since. till: когда добежит
+	size: number, parked: boolean?, gone: boolean?, shift: number?, look: number?, show: { any }?, since: number?, till: number?, -- size: во сколько раз крупнее мерок двора построен. parked: стоит в упряжке у двора, gone: убегает в заезд (оба живут по своим часам: shift). look: как крепко смотрит на хозяина, show: что делает в пути, off от since. till: когда добежит
 	folds: { [string]: Vector3 }?, off: Vector3, turn: number, last: Vector3?, runs: boolean, age: number, doing: Doing?, done: number?, drop: Drop?, floor: ((x: number, z: number) -> number)?, rise: number, pull: number, air: boolean, -- done: начало дела, которое уже не играть. drop: спрыгивает с вещи, floor: пока опора под ним она. rise: скорость вверх. off, turn: насколько он ещё не догнал исправленный план
 	rest: { t: number, raw: { [string]: Vector3 }?, aims: { any }, grip: { [string]: { any } }?, close: number }?, go: Vector3, -- rest: что осталось от оборванной сцены, гаснет за REST секунд. go: скорость тела
 	tuck: Tuck?, ahead: Ahead?, slip: { v: Vector3, t: number, drag: boolean, jump: boolean }?, -- slip: погладили на бегу или на скольжении, докатывается
@@ -1428,7 +1428,10 @@ local BOUND: { [string]: { [string]: number } } = {
 	imp = { duty = 0.34 },
 }
 function Life.new(yard: Yard, track: Walk.Track): Pet
-	local rig = Party.petRig(track.s, track.m, Party.reach({ s = track.s, m = track.m, level = 10 }, 6, 0.55), nil, if track.g ~= "" then track.g else nil)
+	local rig, ribbon = Party.petRig(track.s, track.m, Party.home(track.s) * track.k, nil, if track.g ~= "" then track.g else nil)
+	if ribbon then -- на бегу по двору лента висит клином
+		ribbon:Destroy()
+	end
 	local pet = Life.wrap(yard, rig, track)
 	-- Двор тесный, бегут не во всю силу: волк перебирает чаще, мелкий дольше висит в прыжке.
 	local body: any = rig.anim.b or Beast.ready(rig)
@@ -1525,7 +1528,7 @@ function Life.wrap(yard: Yard, rig: Rig.Rig, track: Walk.Track): Pet
 	end
 	local kind = Rules.ROLE[track.s] or "chief"
 	local pet: Pet = {
-		role = track.role, kind = kind, s = track.s, m = track.m, g = track.g, part = PART[track.s] or PART[kind], rig = rig, act = act, track = track, c = -math.huge, at = CFrame.identity, busy = false,
+		role = track.role, kind = kind, s = track.s, m = track.m, g = track.g, part = PART[track.s] or PART[kind], rig = rig, act = act, size = track.k, track = track, c = -math.huge, at = CFrame.identity, busy = false,
 		extra = nil, off = Vector3.zero, turn = 0, last = nil, runs = false, age = 0, doing = nil, done = nil, drop = nil, floor = nil, rise = 0, pull = G, air = false, hold = nil, gaze = nil, rest = nil, go = Vector3.zero, owed = 0, from = nil, low = nil, melt = 0, soft = 0.45, limb = limb, bent = {}, lite = nil, ahead = nil,
 	}
 	local print = if track.role ~= "visit" then kind elseif rig.gait == "biped" or rig.gait == "bird" then "guard" elseif rig.gait == "hop" then "imp" else "chief" -- чей след

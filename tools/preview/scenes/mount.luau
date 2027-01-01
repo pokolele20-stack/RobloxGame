@@ -57,6 +57,7 @@ if what == "tour" then AT = V3(0, 0, -34) end
 r.CFrame = CFrame.new(AT.X, ICE + high, AT.Z) * CFrame.Angles(0, if what == "tour" then math.pi else 0, 0)
 -- Физики нет: ходит и прыгает сцена.
 local hop, vy = 0, 0
+local aloft = false
 local gait, pace = if real:FindFirstChild("LeftFoot") then Walk.measure(real) else nil, Vector3.zero
 Mount.move = function(one, vx, vz, yaw)
 	local p = one.root.Position
@@ -136,7 +137,10 @@ local function step(dt)
 	local on = Mount.all[me]
 	if gait and (not on or on.phase == "come") then -- пока не в седле, ноги ведёт походка, как в игре
 		if not on then pace = Vector3.zero end
+		if aloft then gait.g, aloft = Gait.new(gait.body, gait.g.clock), false end -- после седла походка с чистого листа, как в Walk: иначе стопа тянется к следу до посадки
 		for _ = 1, 2 do Walk.put(gait.parts, Gait.step(gait.g, dt / 2, r.CFrame + pace * dt, pace, ICE, nil), 1) end
+	elseif on then
+		aloft = true
 	end
 	Mount.pose(dt)
 	World.update(dt)
@@ -195,13 +199,13 @@ local function run(sec, record, act)
 end
 local function sit(record)
 	run(0.3, false)
-	me.attrs.Mount = require(Shared.Mounts).write(KIND .. ":normal:40", now)
+	me.attrs.Mount = require(Shared.Mounts).write(KIND .. ":normal:10", now)
 	run(if require(Client.mounts[require(Shared.Mounts).KIND[KIND]]).glide then 4.8 else 3.9, record) -- дракон дольше летит
 end
 local function jump() if hop == 0 then vy = 50 * (Mount.all[me] and Mount.all[me].look.spring or 1) end end
 if what == "sit" then sit(true)
 elseif what == "rush" then -- ручка вперёд с самого нажатия: обрыв хвоста посадки и схода, без рывка
-	stick = V3(0, 0, -1) run(0.3, false) me.attrs.Mount = require(Shared.Mounts).write(KIND .. ":normal:40", now) local told = false
+	stick = V3(0, 0, -1) run(0.3, false) me.attrs.Mount = require(Shared.Mounts).write(KIND .. ":normal:10", now) local told = false
 	run(8, true, function(t) if t > 5.5 and not told then told = true me.attrs.Mount = nil end end)
 elseif what == "push" then stick = V3(0, 0, -1) sit(true) run(0.7, true) -- жмёт вперёд с самого начала: хвост посадки обрывается
 elseif what == "idle" then sit(false) for i = 1, 14 do run(1, true) local one = Mount.all[me] if one then one.tired = 4 end end

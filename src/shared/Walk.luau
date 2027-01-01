@@ -132,8 +132,13 @@ end
 ---------------------------------------------------------------------------
 -- Тело и двор
 ---------------------------------------------------------------------------
+-- k: во сколько раз он крупнее десятого уровня. Великан считается уже себя: боком заденет вещь, зато во дворе уживаются 4–6 зверей, а не двое.
+local TIGHT = 1.1
 function Walk.body(s: string, k: number?): Body
 	local d, u = SIZE[s] or SIZE.storm_wolf, k or 1
+	if u > TIGHT then
+		u = TIGHT + 0.4 * (u - TIGHT)
+	end
 	local front, back, tail, wide, tall, leg = d[1] * u, d[2] * u, d[3] * u, d[4] * u, d[5] * u, d[6] * u
 	local discs: { { number } } = {}
 	local a, c = wide - front, back - wide -- вдоль оси, вперёд отрицательное
@@ -1801,8 +1806,8 @@ end
 function Walk.queue(S: State, list: { any })
 	local rank: { [any]: number } = {}
 	for _, one in list do
-		local _, most = homes(S, { s = one.s, k = 1, body = Walk.body(one.s) })
-		rank[one] = Walk.body(one.s).R + if most > 0 then 100 else 0
+		local _, most = homes(S, { s = one.s, k = one.k or 1, body = Walk.body(one.s, one.k) })
+		rank[one] = Walk.body(one.s, one.k).R + if most > 0 then 100 else 0
 	end
 	table.sort(list, function(p, q)
 		return rank[p] > rank[q]
@@ -1811,7 +1816,7 @@ end
 
 -- Хватит ли места ещё и ему: крупный занимает больше. Дальше этой доли двора звери стоят друг у друга на дороге (tools/test/full.luau).
 Walk.SHARE = 0.3
-function Walk.room(S: State, s: string): boolean
+function Walk.room(S: State, s: string, k: number?): boolean
 	local F: any = S.F
 	if not F.open then
 		local n = 0
@@ -1820,7 +1825,7 @@ function Walk.room(S: State, s: string): boolean
 		end
 		F.open = n
 	end
-	local sum = Walk.body(s).R ^ 2
+	local sum = Walk.body(s, k).R ^ 2
 	for _, a in S.pets do
 		sum += if a.away or a.guest then 0 else a.body.R ^ 2
 	end
@@ -1831,7 +1836,7 @@ local CHANCE: { [string]: number } = { imp = 0.85, chief = 0.45, guard = 0.15 } 
 -- door: приходит сам: селится поближе к { x, z } и встаёт там через door.wait секунд (reach: столько бежать до места, когда оно найдено, hold: раньше никуда не уходит, за ним ещё бегут), n говорит экранам, откуда он придёт (Walk.DOOR).
 Walk.DOOR = { road = 1, deck = 2, nest = 3 }
 export type Door = { x: number, z: number, wait: number, n: number, reach: ((Body, number, number) -> number)?, hold: number? }
-function Walk.add(S: State, one: { role: string, s: string, m: string, g: string? }, at: { number }?, door: Door?, now: number?): boolean
+function Walk.add(S: State, one: { role: string, s: string, m: string, g: string?, k: number? }, at: { number }?, door: Door?, now: number?): boolean
 	for i = #S.pets, 1, -1 do -- на зверя один путь: пока прежний не ушёл, новый не селится
 		local o = S.pets[i]
 		if o.role == one.role then
@@ -1843,7 +1848,7 @@ function Walk.add(S: State, one: { role: string, s: string, m: string, g: string
 	end
 	local r = S.r
 	local a: Pet = {
-		role = one.role, s = one.s, m = one.m, g = one.g or "", n = 0, k = 1, body = Walk.body(one.s), legs = {}, acts = {}, x = 0, z = 0, w = 0, from = S.t, cur = nil,
+		role = one.role, s = one.s, m = one.m, g = one.g or "", n = 0, k = one.k or 1, body = Walk.body(one.s, one.k), legs = {}, acts = {}, x = 0, z = 0, w = 0, from = S.t, cur = nil,
 		next = S.t + 1 + r() * 4, last = {}, fail = 0, stuck = nil, trail = nil, qx = 0, qz = 0, guest = nil, away = nil, been = {}, chance = CHANCE[Yard.ROLE[one.s]] or 0.15,
 	}
 	local k, yaw = nil :: number?, 0

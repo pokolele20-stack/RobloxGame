@@ -76,13 +76,13 @@ local WAYS: { [string]: string } = { storm_wolf = "Wolf", moss_shoebill = "Bird"
 	sand_moloch = "Moloch", crystal_dimetrodon = "Dimetrodon", void_tarasque = "Tarasque", magma_therizino = "Therizino", dune_secretary = "Secretary",
 	shroom_armadillo = "Armadillo", phoenix = "Phoenix", nebula_quetzal = "Quetzal", inferno_dragon = "Inferno", toxic_hydra = "Hydra", toxic_angler = "Angler", moon_moth = "Moth", crystal_nautilus = "Nautilus", prism_mantis = "Mantis", candy_glaucus = "Glaucus", candy_hippocampus = "Seahorse", candy_kraken = "Kraken", crystal_dragon = "Dragon", astral_leviathan = "Leviathan", star_anomalocaris = "Star", walrus_pup = "Walrus",
 }
-local function wayOf(s: string, n: number): Cuddle.Way
+local function wayOf(s: string, n: number, k: number): Cuddle.Way -- k: во сколько раз зверь крупнее мерок
 	local name = WAYS[s]
 	-- 0 радуется на месте, 1 полная, 2 и дальше короткие, 8 угощение, 9 мяч.
 	local way: Cuddle.Way = if n == 1 then (require :: any)(cuddles[name]) elseif n >= Rules.TREAT then (require :: any)(cuddles[name .. (if n == Rules.BALL then "Ball" else "Treat")]) else (require :: any)(cuddles[name .. "Short"])[n - 1]
 	local fit = (require :: any)(cuddles.Fit)[name]
 	way.fit = if fit and fit[n] and fit[n][1] then fit[n] else nil
-	return way
+	return Cuddle.sized(way, k)
 end
 local played: { [string]: number } = {}
 local function pick(s: string): number
@@ -265,9 +265,9 @@ local function settle(y: Item)
 		end
 		local spot = if pet and pet.parked then Stall.spot(y.stall, track.role) else nil
 		if pet and spot and pet.s == track.s and pet.m == track.m and pet.g == track.g then -- из упряжки домой
-			pet.due = track -- побежит, когда до него дойдёт очередь (stable)
+			pet.due = track -- побежит, когда до него дойдёт очередь (stable). Вырос за заезд: прибежит прежним, вырастет уже дома
 			stay[pet] = true
-		elseif pet and pet.s == track.s and pet.m == track.m and pet.g == track.g then
+		elseif pet and pet.s == track.s and pet.m == track.m and pet.g == track.g and (pet.size == track.k or pet.parked) then
 			Life.plan(pet, track)
 			stay[pet] = true
 		elseif Rig.exists(track.s) then
@@ -842,29 +842,30 @@ function Yard.pet(player: any, role: string, n: number?)
 	end
 	local which = n or pick(pet.s)
 	local road = roads(y, pet, root.Position, stop)
-	local way: Cuddle.Way, base: CFrame?, last = wayOf(pet.s, which), nil, 0
+	local way: Cuddle.Way, base: CFrame?, last = wayOf(pet.s, which, pet.track.k), nil, 0
 	for i = 0, if n then 0 else #Rules.TIME[pet.s] - (if which == 1 then 1 else 2) do -- не влезла эта сцена, влезет другая короткая
 		local try = if i == 0 then which else (which - 2 + i) % (#Rules.TIME[pet.s] - 1) + 2
 		if not road then
 			break
 		end
 		local fit
-		fit, way, last = choose(y, pet, wayOf(pet.s, try), root.Position, stop, road)
+		fit, way, last = choose(y, pet, wayOf(pet.s, try, pet.track.k), root.Position, stop, road)
 		if fit then
 			base, which = fit, try
 			break
 		end
+	end
+	if n and not base then -- мячу или угощению тут тесно: двор не трогаем, offerToy сам выберет другую сцену
+		return
 	end
 	local here, yaw = Life.spot(pet, stop)
 	local was = player:GetAttribute("Yard") :: string?
 	y.stop = { mark = Rules.hold(was, stop, ""), was = was, till = os.clock() + LATE + 1 }
 	Sound.play("near", 1.5, 0.3)
 	if not base then
-		if not n then
-			mine = { yard = y, pet = pet, t = 0, late = LATE + 1.3, base = y.base * CF(here), way = way, n = Rules.CLOSE, close = true, calm = false, fov = 70, out = nil, scene = nil, last = nil, speed = nil, there = false, wide = nil, ride = 0, long = RIDE, push = 0, hid = false, path = {}, still = 0, at = root.Position, again = false }
-			glad(y, pet, root.Position + V3(0, 1.5, 0))
-			Net.Send("Yard.Pet", player.UserId, role, Rules.CLOSE, here.X, here.Z, yaw, stop)
-		end
+		mine = { yard = y, pet = pet, t = 0, late = LATE + 1.3, base = y.base * CF(here), way = way, n = Rules.CLOSE, close = true, calm = false, fov = 70, out = nil, scene = nil, last = nil, speed = nil, there = false, wide = nil, ride = 0, long = RIDE, push = 0, hid = false, path = {}, still = 0, at = root.Position, again = false }
+		glad(y, pet, root.Position + V3(0, 1.5, 0))
+		Net.Send("Yard.Pet", player.UserId, role, Rules.CLOSE, here.X, here.Z, yaw, stop)
 		return
 	end
 	Life.call(pet)
@@ -1050,6 +1051,9 @@ local function handle(dt: number)
 				local y, pet = m.yard, m.pet
 				let(m, true)
 				glad(y, pet, (root :: BasePart).Position + V3(0, 1.5, 0))
+				if Hud.learning then -- новичка шаг обучения не держит
+					Net.Send("First.Pet")
+				end
 				task.delay(Rules.time(pet.s, Rules.CLOSE) :: number, function()
 					if y.glad and not mine then
 						y.turn, y.glad = nil, false
@@ -1124,7 +1128,7 @@ local function seen(info: any)
 	Life.call(pet)
 	y.guest = info.by
 	local till = os.clock() + LATE + 1.6 -- двор мог ещё доигрывать шаг
-	local way = wayOf(pet.s, info.n)
+	local way = wayOf(pet.s, info.n, pet.track.k)
 	local function here(): boolean -- гость ещё идёт к месту своими ногами
 		local char: any = (guest :: any).Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -1190,7 +1194,7 @@ local function room(y: Item, pet: Life.Pet, n: number, dt: number): boolean
 	local now = os.clock()
 	local one = rooms[key]
 	if not one or now - one.at > 0.33 then
-		local way = wayOf(pet.s, n)
+		local way = wayOf(pet.s, n, pet.track.k)
 		local ok = fits(y, pet, way)
 		if not one or now - one.at > 1.5 then
 			one = { at = now, ok = ok, since = now }
@@ -1293,12 +1297,14 @@ local function offerToy(y: Item, toy: Toy, pet: Life.Pet)
 	end
 	toy.busy = true
 	Sound.play("near", 1.5, 0.3)
+	local role = pet.role
 	task.spawn(function()
 		if waits(pet) or Yard.beckon(uid) then
 			local till = os.clock() + 14
-			while y.by[pet.role] == pet and os.clock() < till and not waits(pet) do
+			while y.by[role] and os.clock() < till and not waits(y.by[role]) do
 				task.wait()
 			end
+			pet = y.by[role] or pet -- вырос на бегу: это уже новое тело
 			local root = Env.player.Character and Env.player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root and y.by[pet.role] == pet and waits(pet) and Hud.free() and ((root.Position - pet.at.Position) * V3(1, 0, 1)).Magnitude < Rules.REACH + 10 then
 				Yard.pet(y.player, pet.role, toy.n)

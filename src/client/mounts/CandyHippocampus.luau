@@ -399,7 +399,7 @@ function Horse.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame, 
 		return base, if left < 0.45 then "offer" else nil, 0.25
 	end
 	base = one.goal
-	local y, u = Sea.rise(one, t, tools, OUT, 11, 2.4, 1.05)
+	local y, u = Sea.rise(one, t, tools, OUT, 11, 2.4, 1.05, 1.8)
 	local x = if one.side < 0 then "l" else "r"
 	local up = 1 - ease((u - 0.5) / 0.4)
 	b.own.near = x

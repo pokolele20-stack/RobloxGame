@@ -87,7 +87,7 @@ function Paths.park(player: Player)
 	local data = P.get(player)
 	local live: { [string]: Walk.Body }, list: { string } = {}, {}
 	for _, one in Rules.home((player:GetAttribute("Home") :: string?) or "") do
-		live[one.role] = Walk.body(one.s)
+		live[one.role] = Walk.body(one.s, one.k)
 	end
 	for _, uid in if data then data.Team else {} do
 		local role = Rules.name(uid)
@@ -110,7 +110,7 @@ function Paths.free(player: Player)
 		if y then
 			local body: { [string]: Walk.Body }, list = {}, {}
 			for _, one in Rules.home((player:GetAttribute("Home") :: string?) or "") do
-				body[one.role] = Walk.body(one.s)
+				body[one.role] = Walk.body(one.s, one.k)
 			end
 			for role in string.gmatch((player:GetAttribute("Parked") :: string?) or "", "%w+") do
 				if body[role] then
@@ -157,6 +157,7 @@ local DOORS: { [string]: Walk.Door } = {
 	nest = { x = -10, z = 10, n = Walk.DOOR.nest, wait = 1.8 },
 }
 local REST = 45 -- столько отдыхает тот, кому стало тесно
+local GROW = 0.15 -- вырос сильнее за один раз: прежнее место ему мало, уходит и селится заново
 local SWAP = 90 -- раз в столько секунд один свободный уступает место тому, кто ждёт
 -- Сколько зверей сразу: сервер загружен дворами, тогда меньше.
 local function most(): number
@@ -176,7 +177,11 @@ local function settle(player: Player, y: Yard, now: number, fill: boolean?)
 	for i = #S.pets, 1, -1 do
 		local a = S.pets[i]
 		local one: any = names[a.role]
-		if not a.guest and not (one and one.s == a.s and one.m == a.m and (one.g or "") == a.g) then
+		local same = one and one.s == a.s and one.m == a.m and (one.g or "") == a.g
+		if same and one.k ~= a.k and math.abs(one.k / a.k - 1) < GROW then -- получил уровень: растёт там, где стоит
+			a.k, a.body = one.k, Walk.body(a.s, one.k)
+		end
+		if not a.guest and not (same and one.k == a.k) then
 			if off[a.role] then
 				y.back[a.role] = off[a.role]
 			end
@@ -212,10 +217,10 @@ local function settle(player: Player, y: Yard, now: number, fill: boolean?)
 		end)
 	end
 	for _, one in want do
-		if many < most() and not lives(S, one.role, now) and (y.tired[one.role] or 0) < now and Walk.room(S, one.s) then
+		if many < most() and not lives(S, one.role, now) and (y.tired[one.role] or 0) < now and Walk.room(S, one.s, one.k) then
 			table.insert(come, one)
 			many += 1
-			local plug: any = { role = one.role, body = Walk.body(one.s) } -- место за ним, пока считаются остальные
+			local plug: any = { role = one.role, body = Walk.body(one.s, one.k) } -- место за ним, пока считаются остальные
 			table.insert(S.pets, plug)
 		end
 	end
@@ -232,7 +237,7 @@ local function settle(player: Player, y: Yard, now: number, fill: boolean?)
 			door = table.clone(door)
 			local turn = if y.back[one.role] == "sled" then table.find(y.line, one.role) else nil
 			if turn then
-				door.x, door.z = Kerb.seat(turn, #y.line, Walk.body(one.s))
+				door.x, door.z = Kerb.seat(turn, #y.line, Walk.body(one.s, one.k))
 				door.hold = Kerb.calm(#y.line)
 			end
 			local kind, wait = door.n, if turn then 0 else late
@@ -265,7 +270,7 @@ local function waiting(y: Yard, now: number, off: { [string]: string }): boolean
 		if y.S.crowded[one.role] then -- не нашёл себе места и ушёл: отдохнёт и попробует снова
 			y.S.crowded[one.role], y.tired[one.role] = nil, now + REST
 		end
-		if not off[one.role] and (y.tired[one.role] or 0) < now and not lives(y.S, one.role, now) and Walk.room(y.S, one.s) then
+		if not off[one.role] and (y.tired[one.role] or 0) < now and not lives(y.S, one.role, now) and Walk.room(y.S, one.s, one.k) then
 			return true
 		end
 	end

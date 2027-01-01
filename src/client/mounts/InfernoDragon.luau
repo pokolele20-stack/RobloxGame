@@ -93,6 +93,9 @@ local SAIL = basis(V3(-8.9, 9.5, 4), V3(-5, -13.9, 10.8)):Inverse()
 local LAG = { 0.012, 0.03, 0.05, 0.065 } -- кончик крыла опаздывает за плечом
 local blaze: any = nil
 function Dragon.finish(o: any, b: any, dt: number)
+	if b.own.high then -- слетает с неба: высоту над снегом знает только приход, по ней лапы встают на снег, а не уходят под него
+		b.near, b.info.up = true, b.own.high
+	end
 	local spin = clamp(b.spin[1] * 0.16, -0.5, 0.5)
 	local side = (o.look or 0) + spin
 	o.neck = (o.neck or 0) - 0.32 * min(abs(side), 0.42) * clamp(((o.neck or 0) - 0.1) / 0.08, 0, 1)
@@ -280,6 +283,7 @@ function P.land(o: Kit.Pose, p: number, i: Kit.Info)
 	wings(o, mix(FOLD, beat(0.45), 0.55))
 	o.BL, o.BR = V3(0.3, 0, 0), V3(0.3, 0, 0)
 end
+local STOOD = V3(0.5, 0, 0.2) -- где стоят лапы, пока крыло лежит трапом
 -- В небе: приход и уход. own.beat: фаза взмаха, own.flare: 1 стоит дыбом на крыльях и тормозит.
 function P.fly(o: Kit.Pose, _: number, i: Kit.Info)
 	local own = i.own
@@ -290,9 +294,12 @@ function P.fly(o: Kit.Pose, _: number, i: Kit.Info)
 	wings(o, beat(v + 0.12))
 	o.neck, o.nose, o.look = 0.12 - 0.15 * flare, -0.12 - 0.3 * flare, own.glance or 0
 	o.jaw = 0.1 + 0.35 * (own.cry or 0)
+	-- Тормозит лапами вперёд, а у снега ставит их туда, где им стоять: тело ещё доезжает, лапы уже на месте.
+	local touch = if own.high then 1 - ease(((own.high :: any) - 0.7) / 2.2) else 0
 	for _, key in { "BL", "BR" } do
 		local late = if key == "BL" then 0 else 0.3
-		paw(o, key, o.pitch :: number, V3(0, 1.4, 3) * (1 - flare) + V3(0, 0.3, -2 + late) * flare, 0.95 * (1 - flare) + 0.25 * flare)
+		local down = V3(0, 0.3, -2 + late):Lerp(STOOD - V3(0, 0, own.far or 0), touch)
+		paw(o, key, o.pitch :: number, V3(0, 1.4, 3) * (1 - flare) + down * flare, 0.95 * (1 - flare) + 0.25 * flare * (1 - touch))
 	end
 	tail(o, 0.1 - 0.3 * flare, 0.9 - 0.3 * flare, 0.08, i.t * 2.4)
 end
@@ -301,7 +308,11 @@ function P.ramp(o: Kit.Pose, _: number, i: Kit.Info)
 	local side, breath = i.own.side or -1, sin(i.t * 1.5)
 	local sag = V3(0, -0.55 * (i.own.sag or 0), 0)
 	o.y, o.pitch, o.roll = -2.6 + 0.05 * breath, -0.72, -0.05 * side
-	o.BL, o.BR = V3(0.5, 0, 0.2), V3(0.5, 0, 0.2)
+	o.BL, o.BR = STOOD, STOOD
+	if i.own.high then -- только что с неба: лапы стоят, пока тело садится
+		paw(o, "BL", o.pitch :: number, STOOD, 0)
+		paw(o, "BR", o.pitch :: number, STOOD, 0)
+	end
 	o.neck, o.nose, o.look = 0.3, -0.2, (i.own.glance or 0)
 	o.jaw = 0.04
 	wing(o, side, { RAMP[1] + sag, RAMP[2] - sag * 0.6, RAMP[3], RAMP[4] })
@@ -662,6 +673,7 @@ function Dragon.arrive(one: any, _: CFrame, dt: number, tools: any): (CFrame, st
 	local g: CFrame = one.goal
 	local own = b.own
 	own.side, own.sag = one.side, 0
+	own.high, own.far = if one.hits.dig then 0 else nil, 0
 	if not one.hits.dig then
 		local left = one.gap - LAY - t
 		own.glance = -0.5 * one.side * ease(1 - left / 0.4)
@@ -696,6 +708,7 @@ function Dragon.arrive(one: any, _: CFrame, dt: number, tools: any): (CFrame, st
 	local before = g * CF(22 * (left + 0.02) ^ 2, 36 * (left + 0.02) ^ 1.45, 54 * (left + 0.02) ^ 1.7)
 	local way = at.Position - before.Position
 	local yaw = math.atan2(-way.X, -way.Z)
+	own.high, own.far = at.Y - g.Y, far
 	local _, y1 = g:ToEulerAnglesYXZ()
 	local miss = Kit.near(yaw - y1)
 	if not one.hits.cry and t > 0.35 then
@@ -752,6 +765,7 @@ Dragon.board = { long = 1.78, root = 0.27, free = 1.3, sat = SAT / PACE, weight 
 	for _, q in STEPS do
 		sag += hill(t, q[2] - 0.03, q[2] + 0.05, q[2] + 0.06, q[2] + 0.2)
 	end
+	own.high = nil
 	own.side, own.sag = one.side, sag
 	own.glance = -0.5 * one.side * (1 - ease((t - 1.1) / 0.4))
 	return if t < 1.72 then "ramp" else nil, if t < 1.72 then 0.2 else 0.5
@@ -936,6 +950,7 @@ function Dragon.depart(q: any, dt: number, tools: any): (CFrame, string?, number
 			end
 		end
 	end
+	own.high = nil
 	own.beat = if go < dt then 0.05 else (own.beat + dt * (1.75 - 0.6 * ease(go / 2))) % 1
 	own.flare = 0.75 * (1 - ease(go / 0.7))
 	q.v = min(74, q.v + (18 + 14 * go) * dt)

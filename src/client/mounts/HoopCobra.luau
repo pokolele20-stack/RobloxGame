@@ -17,9 +17,9 @@ local hill, keys, ease = Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
 local Hoop: any = {
-	height = 9.3, run = 31, nose = 12.6, zoom = 19, close = 0.76, bounce = 15, turn = 0.95, room = 13, bye = true, print = 0, settle = 0.2, off = 8.8,
+	height = 13, run = 31, nose = 12.6, zoom = 25, close = 0.76, bounce = 15, turn = 0.95, room = 17, bye = true, print = 0, settle = 0.2, off = 11.2,
 	hinge = Vector3.zero, on = "Neck2",
-	seat = V3(0, 16.4, 0.5), grip = { V3(3, 16, 0) }, wide = 1.9, hang = V3(1.6, -1, 0),
+	seat = V3(0, 16.4, 0.5), grip = { V3(3, 16, 0) }, wide = 2.5, hang = V3(1.6, -1, 0),
 	pad = { { 0, 14.6, 1.05, 1 }, { 0, 15.2, 1.05, 1 }, { 0, 16, 0.45, 1 }, { 0, 17, 0.4, 1 }, { 0.6, 14.5, 0.5, 1 }, { -0.6, 14.5, 0.5, 1 }, { 0.6, 15.5, 0.5, 1 }, { -0.6, 15.5, 0.5, 1 }, { 0.6, 16.7, 0.35, 1 }, { -0.6, 16.7, 0.35, 1 } },
 	legs = {}, soft = {},
 	gaits = { { name = "roll", gait = { from = 3.2, rate = function(v) return 0.05 * v end, duty = 0.5, high = {}, curl = {}, off = {}, hit = 0 } } },
@@ -131,7 +131,7 @@ end
 
 -- Виток. n1…n6: наклон вперёд от отвеса (градусы): тело, грудь, шея, капюшон, верх шеи, морда. yaw: шея поворачивает вокруг отвеса, sway: качается вбок, hy: голова смотрит вбок.
 -- lift: на сколько тело поднято, виток под ним растянут пружиной; by: тело ниже или выше без пружины; rho: радиус витка; a0: виток отстал при повороте; rat: погремушка дрожит.
-local DEFAULT: { [string]: number } = { n1 = -8, n2 = 5, n3 = 30, n4 = 82, n5 = 22, n6 = 95, yaw = 0, sway = 0, hy = 0, lift = 0, by = 0, bz = 5.4, rho = 5.4, a0 = 0, rat = 0, cup = 7, cb = 31, cf = -22, rip = 0, sun = 0, spin = 0, jaw = 0.05, wheel = 0, roll = 0 }
+local DEFAULT: { [string]: number } = { n1 = -8, n2 = 5, n3 = 30, n4 = 82, n5 = 22, n6 = 95, yaw = 0, sway = 0, hy = 0, lift = 0, by = 0, bz = 5.4, rho = 5.4, a0 = 0, rat = 0, cup = 7, cb = 31, cf = -22, rip = 0, sun = 0, jaw = 0.05, wheel = 0, roll = 0 }
 local function coil(e: Snake, o: any, s: number): ({ [string]: CFrame }, Vector3)
 	local w: { [string]: CFrame } = {}
 	local function way(a: number): (Vector3, Vector3)
@@ -205,8 +205,9 @@ function Hoop.finish(o: any, b: any, dt: number)
 		b.snake, e.w = e, if b.own.morph then 0 else e.goal -- из двора: лежала змейкой, сворачивается на ходу
 	end
 	own.rolling = e.goal
+	own.peek = (own.peek or 0) + ((own.peeks or 0) - (own.peek or 0)) * (1 - exp(-dt * 9)) -- чесание оборвалось: голова отворачивается, а не щёлкает
 	local was = e.w
-	e.w = clamp(e.w + clamp(e.goal - e.w, -dt / 0.46, dt / (if own.nod then 0.6 else 0.42)), 0, 1) -- прощается: сворачивается спокойнее, шея не щёлкает
+	e.w = clamp(e.w + clamp(e.goal - e.w, -dt / (if own.perch == 1 then 0.8 else 0.49), dt / (if own.nod then 0.8 else 0.5)), 0, 1) -- прощается: сворачивается спокойнее, шея не щёлкает
 	if was == 0 and e.w > 0 then
 		e.ph, e.spin = PARK, 0
 	end
@@ -233,7 +234,7 @@ function Hoop.finish(o: any, b: any, dt: number)
 
 	-- Сел с прыжка: виток дожимается, как пружина, а не встаёт.
 	if (b.info.up or 0) > 0.05 then
-		e.fall, e.hit = clamp(-(b.info.vy or 0), 0, 14), 0
+		e.fall, e.hit = clamp(-(b.info.vy or 0), 0, 12.5), 0
 	elseif e.hit < 1 then
 		e.hit += dt
 		o.by -= e.fall / s * e.hit * exp(-e.hit / 0.1)
@@ -293,12 +294,18 @@ function Hoop.finish(o: any, b: any, dt: number)
 		local r: CFrame? = nil
 		if W < 1 then
 			local lift = rad(o.cup + o.cb * q.k + o.cf * (1 - q.k)) + flap * sin(b.t * 5.2 - 2.4 * q.k + (if q.side < 0 then 0.5 else 0)) + 0.035 * sin(b.t * 1.7 - 3 * q.k)
+			if W > 0 then -- на переходе капюшон сложен зонтиком под шею: раскрытым он проходил сквозь седока
+				lift -= 0.8 * sin(pi * W)
+			end
 			r = CFrame.fromAxisAngle(V3(q.rest.Y, -q.rest.X, 0).Unit, lift)
 		end
 		o[q.name] = euler(if r and W > 0 then r:Lerp(e.spokes[i], W) else r or e.spokes[i])
 	end
 	o.Dawn = V3(rad(75) * W + 0.5 * o.sun * calm, 0, 0)
-	o.Halo = V3(0, pi / 2 * W, o.spin * calm)
+	if own.halo and b.state ~= "trick" then
+		own.halo = (own.halo + Kit.near(-own.halo) * (1 - exp(-dt * 6))) % TAU
+	end
+	o.Halo = V3(0, pi / 2 * W, (own.halo or 0) * calm)
 	o.jaw = o.jaw * calm + 0.16 * W
 	e.flick = if e.flick <= 0 then 1.6 + 2.2 * math.random() else e.flick - dt
 	o.Tongue = V3(0.35 * sin(b.t * 34) * hill(e.flick, 0, 0.08, 0.35, 0.45) * calm + 1.2 * W, 0, 0) -- в колесе поджат: на каждом обороте он уходил под снег
@@ -323,7 +330,7 @@ local CHAIR = CF(0, 16.25, 1.2) * A(0.1, 0, 0)
 function Hoop.chair(b: any): CFrame
 	local s, w = b.s, b.own.w or 0
 	local still = CF(CHAIR.Position * s) * CHAIR.Rotation
-	if w >= 0.25 or not b.snake then
+	if w >= 0.35 or not b.snake then
 		return still
 	end
 	local bone = Kit.bone(b, "Neck2")
@@ -331,7 +338,7 @@ function Hoop.chair(b: any): CFrame
 	local go = V3(f.X, 0.4 * f.Y, f.Z).Unit
 	local right = go:Cross(up).Unit
 	local now = CFrame.fromMatrix(bone * (Hoop.seat * s - b.homes.Neck2), right, right:Cross(go))
-	return if w > 0 then now:Lerp(still, w * 4) else now
+	return if w > 0 then now:Lerp(still, ease(w / 0.35)) else now
 end
 -- Подлокотник: лепесток сбоку от седока.
 local ARM = V3(0.917, -0.304, -0.258).Unit
@@ -382,7 +389,7 @@ function P.land(o: Kit.Pose, p: number, i: Kit.Info)
 		return
 	end
 	P.idle(o, p, i)
-	o.by, o.cup, o.n3, o.n6 = -0.6, 24, 42, 80
+	o.by, o.cup, o.n3, o.n6 = -0.4, 24, 42, 98
 end
 -- Прыжок. Колесом: вытягивается на толчке, сжимается наверху. С места: виток растягивается, хвост стоит на снегу, пока достаёт.
 function P.air(o: Kit.Pose, _: number, i: Kit.Info)
@@ -390,10 +397,10 @@ function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	local u = i.own.leap or 0.5
 	if i.own.rolling ~= 0 or i.own.fresh then
 		o.wheel = 1
-		o.sq = keys({ { 0, 0.02 }, { 0.12, 0.17 }, { 0.42, -0.06 }, { 0.7, -0.1 }, { 0.92, 0.12 }, { 1, 0.08 } }, u)
+		o.sq = keys({ { 0, 0.02 }, { 0.12, 0.17 }, { 0.42, -0.06 }, { 0.7, -0.03 }, { 1, 0 } }, u)
 		return
 	end
-	local high = min((i.up or 0) / 0.32, 13)
+	local high = min((i.up or 0) / 0.45, 11)
 	o.lift, o.by = high, -high
 	o.rho = 5.4 - 0.06 * high -- у витка радиус почти не меняется: кончик хвоста иначе раскручивался у земли на полоборота
 	o.n1, o.n2, o.n3, o.n4 = -8 + 8 * (1 - u), 0, 22, 80
@@ -403,7 +410,7 @@ function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	o.sway = 0.18 * sin(u * TAU) * (1 - u)
 end
 -- Коврик: капюшон лежит на снегу перед витком.
-local CARPET: { [string]: number } = { n1 = 60, n2 = 95, n3 = 100, n4 = 90, n5 = 60, n6 = 70, cup = 8, cb = 0, cf = 0 }
+local CARPET: { [string]: number } = { n1 = 60, n2 = 95, n3 = 100, n4 = 90, n5 = 60, n6 = 70, cup = 8, cb = 0, cf = 0, by = -0.7 }
 function P.carpet(o: Kit.Pose, _: number, i: Kit.Info)
 	throne(o)
 	for k, v in CARPET do
@@ -428,6 +435,7 @@ function P.flick(o: Kit.Pose, p: number, i: Kit.Info)
 	local t, side = i.own.off or 0, i.own.side or -1
 	local back, whip = hill(t, 0, 0.22, 0.22, 0.42), hill(t, 0.22, 0.6, 0.62, 1.1) -- отпускает на самом ходу шеи, а не когда она уже встала
 	o.sway = 0.4 * side * back - 0.8 * side * whip
+	o.hy = o.hy * (1 - ease(t / 0.3)) + 0.8 * side * ease(t / 0.3) * (1 - ease((t - 0.8) / 0.3)) -- морду отводит с его дороги
 	o.by = -1.2 * back
 	o.n1, o.n3, o.n4 = o.n1 - 8 * back, o.n3 - 10 * back + 14 * whip, o.n4 - 20 * back
 	o.cup += 18 * back - 30 * whip
@@ -439,7 +447,7 @@ function P.bow(o: Kit.Pose, p: number, i: Kit.Info)
 	local w, side = i.own.nod or 0, i.own.side or -1
 	o.yaw = -0.75 * side
 	o.n2, o.n3, o.n4, o.n5, o.n6 = 5 + 22 * w, 30 + 28 * w, 75 + 25 * w, 25 + 65 * w, 95 + 25 * w
-	o.cup, o.cb, o.cf = 12 - 45 * w, 10, 0
+	o.cup, o.cb, o.cf = -25 - 20 * w, 10, 0
 	o.hy = 0.15 * side
 end
 
@@ -459,7 +467,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local dance = hill(t, 0.5, 1.0, 3.2, 3.5)
 	local beat = (t - 0.7) * TAU / BEAT
 	local press = hill(t, 3.4, 3.85, 3.9, 4.14)
-	local x = clamp((t - BOOM + 0.05) / 0.46, 0, 1) -- выстрел: набрал скорость за пять кадров и держит её, а не рвёт посередине
+	local x = clamp((t - BOOM + 0.05) / 0.5, 0, 1) -- выстрел: набрал скорость за пять кадров и держит её, а не рвёт посередине
 	local shot = if x < 0.2 then 3.125 * x * x elseif x > 0.8 then 1 - 3.125 * (1 - x) ^ 2 else 0.125 + 1.25 * (x - 0.2)
 	local up = shot * (1 - ease((t - 5.0) / 0.75))
 	local ring = exp(-max(0, t - BOOM - 0.37) * 4.5) * sin(max(0, t - BOOM - 0.37) * 15) * up
@@ -472,7 +480,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	o.n4 += 6 * press - 4 * glad
 	o.n1 += 4 * dance * sin(beat * 2)
 	o.by = -1.1 * press + 0.25 * dance * cos(beat * 2)
-	o.lift = 11.5 * up + 2.2 * ring
+	o.lift = 6.8 * up + 1.4 * ring
 	o.rho = 5.4 + 0.5 * press - 1.6 * up
 	o.a0 = -1.1 * up + 0.2 * dance * sin(beat - 0.7)
 	o.cup += 40 * press - 6 * glad + 8 * dance * sin(beat)
@@ -482,7 +490,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	o.rat = sin(t * 46) * max(0.7 * dance * max(0, sin(beat * 2)), glad)
 	o.jaw = 0.05 + 0.55 * glad + 0.1 * dance
 	o.sun = glad
-	o.spin = 7 * ease((t - BOOM) / 1.5)
+	i.own.halo = TAU * ease((t - BOOM) / 1.5) -- ровно круг и мимо смешивания поз: иначе в конце солнце раскручивалось назад
 end
 
 local GOLD: Make.Burst = { color = Color3.fromHex("FFE27A"), color2 = Color3.fromHex("28D8D0"), size = 0.8, life = 0.9, speed = 24, spread = 60, gravity = 22 }
@@ -698,7 +706,7 @@ local function chair(one: any, hands: any?): Stance.Spec
 		one.lounge = { at = t, name = LOUNGE[one.nth][1], long = LOUNGE[one.nth][2] }
 		g = one.lounge
 	end
-	b.own.peek = 0
+	b.own.peeks = 0
 	if g then
 		local u = (t - g.at) / g.long
 		if u >= 1 then
@@ -720,7 +728,7 @@ local function chair(one: any, hands: any?): Stance.Spec
 				s.rh = s.rh:Lerp(V3(-0.25, 0.75, -0.95), on)
 				hands.rh = { free = on }
 			elseif g.name == "scratch" then
-				b.own.peek = on
+				b.own.peeks = on
 				s.back += V3(0.24, 0.1, 0) * on
 				s.look += V3(0.1, -0.05 + 0.05 * sin(t * 12), 0.12) * on
 				s.rh = s.rh:Lerp(V3(0.1 + 0.12 * sin(t * 13), 0.05 + 0.1 * cos(t * 13), -1.75), on)
@@ -753,13 +761,14 @@ local function stand(one: any, dt: number): Stance.Spec
 	one.run = ((one.run or 0) + v * dt * (if one.air > 0 then 0.55 else 1) / (REACH * k / DUTY)) % 1
 	local fast = clamp(info.speed / Hoop.run, 0, 1)
 	local go = ease(info.speed / 5)
-	local air = if one.air > 0 then hill(one.leap, 0.02, 0.35, 0.55, 0.98) else 0
-	local dip = 0.42 * hill(one.landed, 0, 0.1, 0.14, 0.42)
+	local air = if one.air > 0 then hill(one.leap, 0, 0.5, 0.55, 0.98) else 0
+	local fell = one.landed / 0.1
+	local dip = 0.46 / max(1, k) * fell * exp(1 - fell)
 	local t = b.t
 	-- Высота: ровнее, чем край колеса, иначе его трясло бы на каждой чешуе.
 	local mid = (top(0.5) + top(0) + top(-0.5)) / 3
 	one.deck = if one.deck and (b.own.w or 0) > 0.02 then one.deck + (mid - one.deck) * (1 - exp(-dt * 16)) else mid
-	local bounce = 0.09 * go * abs(sin(one.run * TAU))
+	local bounce = 0.09 * go * abs(sin(one.run * TAU)) * (1 - air)
 	local hop = 1.25 * air
 	local wob = 0.5 + 0.5 * sin(t * 1.1)
 	local tip = (0.09 * sin(t * 2.7) + 0.05 * sin(t * 4.3 + 1)) * (0.5 + 0.5 * wob) -- ловит равновесие
@@ -818,8 +827,9 @@ function Hoop.sit(one: any, hands: any?, dt: number?): Stance.Spec
 	end
 	local s = Stance.mix(chair(one, nil), on, ease(w))
 	-- Перелёт: виток подбросил, под ним сложилось колесо; обратно спрыгивает в раскрытый капюшон.
+	local fold = one.body.snake.goal > 0
 	local fly = sin(pi * w)
-	s.hip += V3(0, (if one.body.snake.goal > 0 then 0.7 else 0.8) * fly, 0)
+	s.hip += V3(0, (if fold then 0.9 / one.doll.k ^ 2 else 0.8) * fly * ease(w / 0.15), 0)
 	s.lh, s.rh = s.lh:Lerp(V3(1.1, 1.3, -0.2), 0.8 * fly), s.rh:Lerp(V3(1.1, 1.3, -0.2), 0.8 * fly)
 	s.lf += V3(0.15, 0.9, 0) * fly
 	s.rf += V3(0.15, 0.7, 0.3) * fly
@@ -829,7 +839,7 @@ end
 ---------------------------------------------------------------------------
 -- Приход, посадка, сход, уход
 ---------------------------------------------------------------------------
-local BESIDE, AHEAD = 4.3, -2.6 -- где стоит игрок: сбоку от коврика
+local BESIDE, AHEAD = 5.7, -3.6 -- где стоит игрок: сбоку от коврика
 function Hoop.berth(one: any): CFrame
 	return A(0, -one.side * pi / 2, 0) * CF(-one.side * BESIDE, 0, -AHEAD)
 end
@@ -862,7 +872,7 @@ function Hoop.climb(one: any, t: number): (Stance.Spec, any)
 	local b, k = one.body, one.doll.k
 	local ride = chair(one, nil)
 	local q = Kit.seat(b)
-	local deck = min(q.Y, 2) -- высота ковра
+	local deck = min(q.Y - 0.55, 2.35) -- высота ковра
 	local z = AHEAD
 	local X = -BESIDE
 	local function v(x: number, y: number, zz: number): Vector3
@@ -870,13 +880,13 @@ function Hoop.climb(one: any, t: number): (Stance.Spec, any)
 	end
 	local yaw = -pi / 2
 	local S: { [string]: { any } } = {
-		hip = { { 0, v(X, 0, z) }, { 0.24, v(X + 0.1, -0.3, z) }, { 0.46, v(X + 0.9, 0.35, z) }, { 0.66, v(X + 2.4, deck + 0.25, z + 0.1) }, { 0.84, v(-0.25, deck + 0.12, z + 0.2) } },
+		hip = { { 0, v(X, 0, z) }, { 0.24, v(X + 0.1, -0.3, z) }, { 0.46, v(0.79 * X, 0.35, z) }, { 0.66, v(0.44 * X, deck + 0.25, z + 0.1) }, { 0.84, v(-0.25, deck + 0.12, z + 0.2) } },
 		lean = { { 0, V3(0, yaw, 0) }, { 0.24, V3(0.22, yaw, 0) }, { 0.46, V3(0.25, yaw, 0) }, { 0.64, V3(0.12, yaw * 0.85, 0) }, { 0.86, V3(0.1, 0, 0) } },
 		back = { { 0, Vector3.zero }, { 0.24, V3(0.25, 0, 0) }, { 0.5, V3(0.1, -0.2, 0) }, { 0.7, V3(0, 0.25, 0) }, { 0.86, V3(0.2, 0, 0) } },
 		look = { { 0, V3(yaw, -0.1, 0) }, { 0.24, V3(yaw, -0.45, 0) }, { 0.55, V3(yaw, -0.3, 0) }, { 0.86, V3(0, 0, 0) } },
 		-- лицом к ковру: левая нога ближе к голове змеи, правая к витку
-		lf = { { 0, v(-X, 0, z - 0.5) }, { 0.28, v(-X, 0, z - 0.5), hold = true }, { 0.4, v(-X - 1.0, 0.95, z - 0.45) }, { 0.5, v(-X - 1.9, deck * 0.8, z - 0.4), hold = true }, { 0.68, v(-X - 1.9, deck * 0.8, z - 0.4), hold = true }, { 0.78, v(1.2, deck + 0.6, z - 0.3) }, { 0.9, v(0.6, deck, z - 0.5) } },
-		rf = { { 0, v(X, 0, z + 0.5) }, { 0.46, v(X, 0, z + 0.5), hold = true }, { 0.57, v(X + 1.8, deck + 0.7, z + 0.5) }, { 0.7, v(-0.2, deck, z + 0.35), hold = true }, { 0.84, v(0.5, deck + 0.05, z) }, { 0.92, v(0.55, deck, z - 0.3) } },
+		lf = { { 0, v(-X, 0, z - 0.5) }, { 0.28, v(-X, 0, z - 0.5), hold = true }, { 0.4, v(-0.77 * X, 0.95, z - 0.45) }, { 0.5, v(-0.56 * X, deck * 0.8, z - 0.4), hold = true }, { 0.68, v(-0.56 * X, deck * 0.8, z - 0.4), hold = true }, { 0.78, v(1.2, deck + 0.6, z - 0.3) }, { 0.9, v(0.6, deck, z - 0.5) } },
+		rf = { { 0, v(X, 0, z + 0.5) }, { 0.46, v(X, 0, z + 0.5), hold = true }, { 0.57, v(0.58 * X, deck + 0.7, z + 0.5) }, { 0.7, v(-0.2, deck, z + 0.35), hold = true }, { 0.84, v(0.5, deck + 0.05, z) }, { 0.92, v(0.55, deck, z - 0.3) } },
 		lt = { { 0, V3(-yaw * -1, 0, 0) }, { 0.55, V3(yaw, 0, 0) }, { 0.86, V3(0.2, 0, 0) } },
 		rt = { { 0, V3(-yaw, 0, 0) }, { 0.44, V3(-yaw, 0.5, 0) }, { 0.6, V3(-yaw, 0.1, 0) }, { 0.86, V3(0.2, 0, 0) } },
 	}
@@ -898,7 +908,7 @@ function Hoop.climb(one: any, t: number): (Stance.Spec, any)
 	return s, o
 end
 
-local FLY, LAND = 0.42, 0.98
+local FLY, LAND = 0.44, 0.98
 Hoop.leave = { long = 1.2, off = 0.5, feet = LAND, pose = function(one: any, t: number): (string?, number)
 	local own = one.body.own
 	own.off, own.side = t, one.side
@@ -908,11 +918,11 @@ Hoop.leave = { long = 1.2, off = 0.5, feet = LAND, pose = function(one: any, t: 
 	own.hold = if own.perch == 1 and t < FLY + 0.03 then 1 else nil
 	own.bend = clamp((t - 1.0) / 0.35, 0, 1) -- поклон дальше ведёт depart с того же места
 	own.nod = ease(own.bend)
-	return if t < 0.8 then "flick" else "bow", if t < 0.8 then 0.1 else 0.4
+	return if t < 0.9 then "flick" else "bow", if t < 0.9 then 0.1 else 0.4
 end }
-local SPOT = V3(7.8, 0, -0.4) -- два-три шага от змеи: капюшон и виток его не накрывают
+local SPOT = V3(10.2, 0, -0.5) -- два-три шага от змеи: капюшон и виток его не накрывают
 local function aside(one: any): number -- у стены ближе
-	return clamp((one.free or 99) - 1, 5.2, SPOT.X)
+	return clamp((one.free or 99) - 1, 6.6, SPOT.X)
 end
 function Hoop.spot(one: any): CFrame
 	return CF(aside(one) * one.side, 0, SPOT.Z) * A(0, one.side * pi / 2, 0)
@@ -945,13 +955,22 @@ function Hoop.slide(one: any, t: number): (Stance.Spec, any)
 	end
 	local u = clamp((t - FLY) / (LAND - FLY), 0, 1)
 	local from: Vector3 = one.off0
-	local p = from:Lerp(to, u)
-	p = V3(p.X, from.Y + (to.Y - from.Y) * u * u + 4.6 * u * (1 - u), p.Z)
-	local dip = hill(t, LAND - 0.02, LAND + 0.09, LAND + 0.12, LAND + 0.32)
+	local p = from:Lerp(to, if perch then (u - 0.1 * (1 - exp(-u / 0.1))) / 0.9 else u) -- с колеса вбок разгоняется за три кадра, а с шеи его уже несёт взмах
+	local arc = if perch then 2.2 else 5.4
+	p = V3(p.X, from.Y + (to.Y - from.Y) * u * u + arc * u * (1 - u), p.Z)
+	local fell = max(0, t - LAND) / 0.095
+	local dip = if fell < 0.736 then fell * exp(1) * (1 - fell / 2 / 0.736) else 1.0 * ease(1 - (fell - 0.736) / 3.2) -- колени принимают с той скоростью, с какой упал
 	local tuck = hill(u, 0.08, 0.35, 0.55, 0.88)
 	local flip = TAU * ease((u - 0.04) / 0.88)
 	local turn = yaw * ease(u / 0.7)
-	s.hip = p / k - V3(0, 0.8 * dip, 0)
+	local hard = (2 * max(0, from.Y - to.Y) + arc) / (LAND - FLY) -- с какой скоростью коснулся снега
+	local knees = one.doll.d.knees
+	if not knees then -- R6: ноги не гнутся, поэтому скорость гасит раньше, широко расставив их, и досаживается на снег
+		local h = if t < LAND then p.Y - to.Y else -hard * (t - LAND)
+		p = V3(p.X, to.Y + (h + math.sqrt(h * h + 1.4)) / 2 * (1 - ease((t - LAND - 0.05) / 0.2)), p.Z)
+	end
+	local drift = V3(to.X - from.X, 0, to.Z - from.Z) / (LAND - FLY) / 0.9 * 0.095 * fell * exp(-fell) -- тело ещё несёт вбок
+	s.hip = (p + drift) / k - V3(0, if knees then min(1.25, hard * 0.095 / math.exp(1) / k) * dip else 0, 0)
 	local rest = 1 - ease(u / 0.3) -- поза, в которой сидел, тает в полёте, а не пропадает на толчке
 	s.lean = (ride.lean + V3(0.1, 0, 0)) * rest + V3(0.3 * dip - flip, turn, 0)
 	s.back = (ride.back + V3(0.18, 0, 0)) * rest + V3(0.55 * tuck + 0.3 * dip - 0.12 * ease((t - LAND - 0.12) / 0.2), 0, 0)

@@ -66,7 +66,7 @@ function Sled.new(y: any, roster: string): Stall?
 	local list: { { role: string, body: Walk.Body } } = {}
 	for role in string.gmatch(roster, "%w+") do
 		if home[role] and Rig.exists(home[role].s) then
-			table.insert(list, { role = role, body = Walk.body(home[role].s) })
+			table.insert(list, { role = role, body = Walk.body(home[role].s, home[role].k) })
 		end
 	end
 	local ahead: number = rig.size.Z / 2 + 2.5
@@ -90,7 +90,7 @@ function Sled.new(y: any, roster: string): Stall?
 	s.block.Transparency, s.block.CanCollide, s.block.CanQuery = 1, true, false
 	for n, spot in s.spots do
 		local one = home[spot.role]
-		local track: Walk.Track = { role = spot.role, s = one.s, m = one.m, g = one.g or "", n = 0, k = 1, body = Walk.body(one.s), legs = {}, acts = {}, x = spot.x, z = spot.z, w = yaw, from = -math.huge }
+		local track: Walk.Track = { role = spot.role, s = one.s, m = one.m, g = one.g or "", n = 0, k = one.k or 1, body = Walk.body(one.s, one.k), legs = {}, acts = {}, x = spot.x, z = spot.z, w = yaw, from = -math.huge }
 		local function build()
 			if y.stall ~= s or y.by[spot.role] then
 				return
