@@ -109,7 +109,7 @@ function P.idle(o: Kit.Pose, p: number, i: Kit.Info)
 		if itch > 0.5 then
 			o.fBR = 1
 		end
-		o.BR, o.cBR = V3(0.28, 0.42 + 0.1 * sin(t * 40), -0.05) * itch, 0.5 * itch
+		o.BR, o.cBR = V3(0.28, 0.22 + 0.08 * sin(t * 40), -0.05) * itch, 0.5 * itch
 	end
 	if h > 0 and h < 1 then
 		o.y += keys({ { 0, 0 }, { 0.25, -0.22 }, { 0.55, 0.5 }, { 0.85, -0.16 }, { 1, 0 } }, h)
@@ -155,7 +155,7 @@ function P.bound(o: Kit.Pose, p: number, i: Kit.Info)
 	o.arch = 0.02 + 0.1 * wave(p, 0.98)
 	o.y = arc(p, 0.24, 0.59, 0.24, 0.584, 0.381, 0.37) + 0.37 * (o.pitch + o.arch / 2) -- нос вверх опускает зад: таз держит свою высоту
 	o.neck, o.nose = 0, -0.03 + 0.06 * wave(p, 0.35)
-	o.BL, o.BR = V3(0, 0, 1.335), V3(0, 0, 1.335)
+	o.BL, o.BR = V3(0, 0, 1.44), V3(0, 0, 1.44)
 	o.roll, o.tilt = 0.02 * sin(TAU * p), 0
 	ears(o, 0.16, 0.75 + 0.35 * wave(p, 0.55), 0.1)
 	paws(o, 0.45 + 0.25 * wave(p, 0.4), TAU * p)

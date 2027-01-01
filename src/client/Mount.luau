@@ -859,7 +859,7 @@ local function spring(x: number, v: number, to: number, w: number, dt: number): 
 end
 local function gaze(dt: number)
 	local one = mine()
-	if one and one.phase == "come" or Env.film then
+	if one and one.phase == "come" and one.t < one.gap - 0.8 or Env.film then -- отходит заранее: зверь уже рядом, когда встаёт
 		one = nil
 	end
 	local l = lens
@@ -879,7 +879,7 @@ local function gaze(dt: number)
 		if one.phase ~= "down" then
 			high = (if one.look.tall then (one.look.tall :: any)(one) else one.look.seat.Y * one.body.s) - 0.7 + (if small then 1 else 0)
 			soar = if one.trick then one.body.own.soar or 0 else 0 -- soar: зверь в трюке взлетел сам, камера провожает
-			quick = if one.phase == "up" then 4.2 / (one.look.board.long :: number) else 4
+			quick = if one.phase == "ride" then 4 else 2.9
 		end
 		far = 1
 	else
