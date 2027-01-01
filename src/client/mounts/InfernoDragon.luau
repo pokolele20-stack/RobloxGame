@@ -24,7 +24,7 @@ local Dragon: any = {
 	legs = { LegBL = { tip = 6.05, heel = 1.25 }, LegBR = { tip = 6.05, heel = 1.25 } },
 	gaits = {
 		{ name = "walk", gait = { from = 0, rate = function(v) return 0.35 + 0.045 * v end, duty = 0.62, high = { B = 1.6 }, curl = { B = 0.7 }, off = { LegBL = 0, LegBR = 0.5 }, hit = 0.5 } },
-		{ name = "stride", gait = { from = 12, rate = function(v) return 0.9 + 0.0163 * v end, duty = 0.35, high = { B = 1.1 }, curl = { B = 0.7 }, off = { LegBL = 0, LegBR = 0.5 }, hit = 0.9 } },
+		{ name = "stride", gait = { from = 12, rate = function(v) return 0.9 + 0.0163 * v end, duty = 0.38, high = { B = 1.1 }, curl = { B = 0.7 }, off = { LegBL = 0, LegBR = 0.5 }, hit = 0.9 } },
 	},
 	soft = { Tail = { 1.2, 0.45, 0.2 }, Tail2 = { 1.4, 0.4, 0.3 }, Tail3 = { 1.7, 0.35, 0.4 }, Tail4 = { 2, 0.32, 0.45 } },
 	poses = {},
@@ -194,7 +194,7 @@ function P.stride(o: Kit.Pose, p: number, i: Kit.Info)
 	o.x, o.yaw = -0.28 * wave(p, 0.2), 0.05 * wave(p, 0.02)
 	o.neck, o.nose = 0.1 - 0.07 * wave(p, 0.36, 2), -0.14 + 0.03 * wave(p, 0.44, 2)
 	o.tilt = -0.04 * wave(p, 0.24)
-	o.BL, o.BR = V3(-0.7, 0, 0.8), V3(-0.7, 0, 0.8)
+	o.BL, o.BR = V3(-0.7, 0, 1.7), V3(-0.7, 0, 1.7)
 	o.jaw = 0.1 + 0.05 * wave(p, 0.4, 2)
 	-- Крылья прижаты: вздрагивают на каждый удар, на разгоне расправляются и гребут, на ровном ходу ложатся назад.
 	local dash, hit = clamp(i.accel / 38, 0, 1), jolt(p)
