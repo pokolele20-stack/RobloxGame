@@ -389,7 +389,7 @@ function Wolf.climb(one: any, t: number): (Stance.Spec, any)
 end
 
 -- Сход на ту же сторону: наклон, нога назад через круп, соскользнул по боку, присел, выпрямился, похлопал.
-Wolf.leave = { long = 1.15, off = 0.35, feet = 0.65, pose = function(one: any, t: number): (string?, number)
+Wolf.leave = { long = 1.15, off = 0.35, feet = 0.65, aside = 3.2, pose = function(one: any, t: number): (string?, number)
 	one.body.own.glance = one.side * -0.6 * hill(t, 0.3, 0.7, 5, 6)
 	one.body.own.fold = 1 -- хвосты сложены и опущены: с телефона они закрывали бы половину экрана
 	return "lie", 0.4
@@ -428,7 +428,7 @@ function Wolf.slide(one: any, t: number): (Stance.Spec, any)
 	}
 	local s = Stance.play(S :: any, t, ride)
 	local o: any = { step = true }
-	o.lh = { at = Kit.grip(b, -1), n = V3(-0.45, 0.85, 0.1), w = 1 - ease((t - 0.72) / 0.3) }
+	o.lh = { at = Kit.grip(b, -1), n = V3(-0.45, 0.85, 0.1), w = 1 - ease((t - 0.44) / 0.18) }
 	local lean = hill(t, 0.08, 0.2, 0.42, 0.66)
 	o.rh = if t < 0.08 then { at = Kit.grip(b, 1), n = V3(0.45, 0.85, 0.1), w = 1 - ease(t / 0.08) } else { at = (q * V3(-0.1, 0.03, 0.5)), n = V3(-0.1, 1, 0), w = lean }
 	return s, o

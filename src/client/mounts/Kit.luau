@@ -655,7 +655,7 @@ function Kit.place(b: Body, base: CFrame)
 			if l.blend > 0 then
 				to = to:Lerp(full * l.rel, ease(l.blend))
 			end
-			ankle, rot = if b.near then above(l, to.Position, to.Rotation, base.Y - b.info.up) else to.Position, to.Rotation
+			ankle, rot = if b.near and not o.dug then above(l, to.Position, to.Rotation, base.Y - b.info.up) else to.Position, to.Rotation
 			local _, face = base:ToEulerAnglesYXZ()
 			l.p, l.yaw, l.roll = V3(ankle.X, base.Y, ankle.Z), face, clamp(curl, 0, 0.8)
 		elseif l.way and l.mode == "step" then -- живой вынос: догнал тело, сложился под ним, раскрылся к земле
