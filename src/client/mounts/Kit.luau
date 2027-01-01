@@ -601,7 +601,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 					local p, face = spot(l, brisk)
 					if (p - l.p).Magnitude > 0.05 * s or abs(near(face - l.yaw)) > 0.05 then
 						step(l, p, face, brisk, (look.toe or 0.45) * s)
-						l.curl = 0.5
+						l.curl = look.peel or 0.5 -- у длинной стопы меньше: пятка поднимает колено выше бедра
 					end
 				end
 			end
