@@ -909,7 +909,7 @@ export type State = { lag: number?, due: number?,
 	meetAt: number, meet: { x: number, z: number, till: number, slots: { [Pet]: boolean } }?,
 	went: { [string]: number }, born: number, -- вещь -> когда к ней в последний раз шли
 	show: Decor.Thing?, -- новая вещь, к которой жильцов не нашлось: гость идёт к ней первой
-	host: { a: Pet, x: number, z: number, yaw: number, long: number, front: boolean? }?, -- кого позвал хозяин и где он стоит
+	host: { a: Pet, x: number, z: number, yaw: number, long: number, front: boolean?, act: string? }?, -- кого позвал хозяин и где он стоит
 	fed: number?, -- когда кто-то ел из миски
 	crate: Vector3?, -- в круге ящик на санях: ни ходить, ни строить
 	fresh: Decor.Thing?, eager: Pet?, stat: { [string]: number }, crowded: { [string]: boolean },
@@ -2256,7 +2256,7 @@ local function decide(S: State, a: Pet): boolean
 				tries, patience = 0, if wait == 0 then 1 else 4
 				for _, g in goals do
 					if tries < 20 and go(g, true) then
-						doing(S, a, "wait", host.long, host.x, host.z)
+						doing(S, a, host.act or "wait", host.long, host.x, host.z)
 						a.facing = host.yaw
 						return true
 					end
@@ -2561,7 +2561,35 @@ local function decide(S: State, a: Pet): boolean
 end
 
 -- Уходит со двора прыжком через заднюю ограду. hurry: прямо сейчас, что бы ни мешало.
+-- Издалека сперва добегает до ограды: прыжок через весь двор похож на полёт.
+local RUNUP = 40
 local function leave(S: State, a: Pet, most: number, hurry: boolean?, skip: { [Box]: boolean }?): boolean
+	local _, deep = last(a)
+	if not hurry and LONG - deep > RUNUP then
+		local x = clamp(a.qx * 0.3, -6, 6)
+		S.host = { a = a, x = x, z = LONG - 16, yaw = 0, long = 0.4, act = "look" }
+		local went = decide(S, a)
+		S.host = nil
+		if went then
+			return true
+		end
+		local px, pz, pw = last(a) -- дороги нет: прыжками, каждый не дальше, чем зверь прыгает через вещи
+		local k, yaw = nest(S, a, px * 0.6, min(pz + 24, LONG - 16), 0, pi, S.t)
+		local nx, nz = 0, 0
+		if k then
+			nx, nz = spot(k)
+		end
+		if k and nz > pz + 8 and (nx - px) ^ 2 + (nz - pz) ^ 2 < RUNUP ^ 2 then
+			local leap = leapTo(S, a, px, pz, pw, nx, nz, most, yaw)
+			local legs = if leap then build(S, a, { leap }, S.t) else nil
+			if legs and not meets(S, a, legs, true) then
+				commit(a, legs, nx, nz, S.t)
+				doing(S, a, "look", 0.8 + S.r(), 0, LONG)
+				return true
+			end
+		end
+		return false
+	end
 	local parts, x0, z0, w0 = start(S, a)
 	if hurry or a.fail % 2 == 0 then -- прямо с места: отступить от вещи может мешать сосед
 		parts = {}
@@ -2894,13 +2922,19 @@ function Walk.edit(S: State, list: { Decor.Thing }, now: number, clock: (() -> n
 		end
 		local x, z, w = last(a)
 		local least, done = 0, false
-		for _ = 1, 24 do
+		for try = 1, if LONG - z > RUNUP then 48 else 24 do
+			if try == 25 then -- низко не перепрыгнуть, а до ограды далеко: ближние места ещё раз, прыжком повыше
+				least = 0
+			end
 			local k, yaw, d = nest(S, a, x, z, least, w, t)
-			if not k then
-				break
+			if not k or try > 24 and d > RUNUP + 10 then
+				if try > 24 then
+					break
+				end
+				continue
 			end
 			local nx, nz = spot(k)
-			local leap = leapTo(S, a, x, z, w, nx, nz, 18, yaw, skip)
+			local leap = leapTo(S, a, x, z, w, nx, nz, if try > 24 then 44 else 18, yaw, skip)
 			if leap then
 				leap.now = true
 				local legs = build(S, a, { leap }, t)
