@@ -18,7 +18,16 @@ function Saddle.rest(one: any, s: Stance.Spec, over: number?)
 	local k, stand = one.doll.k, one.doll.d.stand
 	if one.look.pad then
 		local up = Kit.touch(one.body, s.hip * k + V3(0, stand, 0), turnOf(s), one.low, one.deep)
-		s.hip += V3(0, (up + (over or 0)) / k, 0)
+		-- Опора переходит с одной грани меха на другую: сама поправка догоняет за пару кадров, иначе таз подбрасывает. Далёкий скачок это другая поза, он берётся сразу.
+		local e = one.lay
+		if not e or abs(up - e.now) > 0.7 then
+			e = { t = one.body.t, was = up, now = up }
+			one.lay = e
+		elseif e.t ~= one.body.t then
+			e.dt, e.t, e.was = one.body.t - e.t, one.body.t, e.now
+		end
+		e.now = e.was + (up - e.was) * (1 - exp(-(e.dt or 0) * 28))
+		s.hip += V3(0, (e.now + (over or 0)) / k, 0)
 	end
 end
 

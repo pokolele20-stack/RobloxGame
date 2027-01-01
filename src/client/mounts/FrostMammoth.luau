@@ -83,7 +83,7 @@ end
 -- Удар: резко вниз под нагрузкой и медленно вверх. at: доля круга, где ступила первая нога, вторая через половину.
 local function thump(p: number, at: number): number
 	local u = (p * 2 - at * 2) % 1
-	return if u < 0.38 then ease(u / 0.38) else 1 - ease((u - 0.38) / 0.62)
+	return if u < 0.46 then ease(u / 0.46) else 1 - ease((u - 0.46) / 0.54)
 end
 function P.walk(o: Kit.Pose, p: number, i: Kit.Info)
 	local hit, late = thump(p, 0.02), thump(p, 0.12)
@@ -100,8 +100,8 @@ function P.walk(o: Kit.Pose, p: number, i: Kit.Info)
 end
 -- Разогнался: на каждый удар туша оседает и валится вбок, голова кивает следом, хобот поджат и догоняет, уши парусом.
 function P.amble(o: Kit.Pose, p: number, i: Kit.Info)
-	local hit, late = thump(p, 0.03), thump(p, 0.13)
-	o.y = -0.1 - 0.84 * hit
+	local hit, late = thump(p, 0.01), thump(p, 0.12)
+	o.y = -0.1 - 0.8 * hit
 	o.x, o.roll = -0.5 * wave(p, 0.26), 0.17 * wave(p, 0.26)
 	o.pitch, o.arch = -0.03 + 0.085 * wave(p, 0.3, 2), 0.03 + 0.075 * wave(p, 0.55, 2) -- круп ныряет, грудь догоняет: волна по шерсти
 	o.bend, o.z = 0.09 * wave(p, 0.05), -0.18 * wave(p, 0.4, 2)

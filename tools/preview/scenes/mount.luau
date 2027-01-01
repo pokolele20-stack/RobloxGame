@@ -53,7 +53,8 @@ ready(real)
 me.Parent = true
 local hum, r = real:FindFirstChildOfClass("Humanoid"), real.HumanoidRootPart
 local high = if real:FindFirstChild("LeftFoot") then hum.HipHeight + r.Size.Y / 2 else 3
-r.CFrame = CFrame.new(AT.X, ICE + high, AT.Z)
+if what == "tour" then AT = V3(0, 0, -34) end
+r.CFrame = CFrame.new(AT.X, ICE + high, AT.Z) * CFrame.Angles(0, if what == "tour" then math.pi else 0, 0)
 -- Физики нет: ходит и прыгает сцена.
 local hop, vy = 0, 0
 local gait, pace = if real:FindFirstChild("LeftFoot") then Walk.measure(real) else nil, Vector3.zero
@@ -190,6 +191,10 @@ elseif what == "jump" then sit(false) stick = V3(0, 0, -1) run(1.4, false) run(0
 elseif what == "hop" then sit(false) run(0.3, false) run(0.1, true) jump() run(if KIND == "inferno_dragon" then 2.4 else 1.4, true)
 elseif what == "trick" then sit(false) run(5.2, false) run((if string.find(arg, "_mammoth") then 6 else 6.8), true)
 elseif what == "down" then sit(false) run(0.4, false) if guest then me.attrs.Mount = nil else mod("Mount").press() end run(if KIND == "frost_jerboa" then 5 else 3.6, true)
+elseif what == "tour" then -- по лагерю: сел, проехал, прыгнул, трюк, слез
+	sit(true)
+	run(4.6, true, function(t) local a = 0.55 * math.sin((t - 0.6) * 1.5) stick = if t < 0.3 then Vector3.zero elseif t < 0.9 then V3(0, 0, 0.36) else V3(math.sin(a), 0, math.cos(a)) end)
+	jump() run(1.4, true) stick = Vector3.zero run(0.8, true) local one = Mount.all[me] if one then one.tired = 4 end run(6.4, true) Mount.press() run(4, true)
 elseif what == "all" then
 	sit(true)
 	run(5, true, function(t) stick = if t < 0.4 then Vector3.zero elseif t < 1 then V3(0, 0, -0.3) else V3(math.clamp((t - 2.6) * 2, 0, 1), 0, -1).Unit end)

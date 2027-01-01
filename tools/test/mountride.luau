@@ -322,7 +322,44 @@ for _, hz in { 10, 30, 60 } do
 	me.attrs.Mount = nil stick = Vector3.zero clean("  слез")
 end
 HZ = 30
--- 7. На крыльях: высота и спуск ограничены, выше дома не взлететь, через низкое можно.
+-- 7. Кисть хвоста не закрывает седока: взгляд игрока из-за спины, как в игре. Прыжок с оборотом не в счёт, там зверь повернулся весь.
+if look.brush then
+	born() sit()
+	local Kit = require(Client.mounts.Kit)
+	local name, mid, thick = table.unpack(look.brush)
+	local eye = select(2, r.CFrame:ToEulerAnglesYXZ())
+	local hid, seen, when = {}, 0, {}
+	local function look3(what)
+		return function(one)
+			local b = one.body
+			local _, yaw = r.CFrame:ToEulerAnglesYXZ()
+			eye += math.clamp((yaw - eye + math.pi) % (2 * math.pi) - math.pi, -2.2 / HZ, 2.2 / HZ)
+			cam.CFrame = CF(r.Position + V3(0, 1.5, 0) + hum.CameraOffset) * CFrame.Angles(0, eye, 0) * CFrame.Angles(-0.3, 0, 0) * CF(0, 0, look.zoom + 2.5)
+			Mount.eye(1 / HZ)
+			if one.trick and (b.own.soar or 0) > 0.15 then return end
+			local from = cam.CFrame.Position
+			local ball = (one.at * (Kit.bone(b, name) * CF((mid - b.homes[name] / b.s) * b.s))).Position
+			local seat = one.at * Kit.seat(b)
+			seen += 1
+			for _, up in { 0.9, 1.7, 2.6 } do -- пояс, грудь, голова
+				local to = seat * V3(0, up * one.doll.k, 0) - from
+				local along = (ball - from):Dot(to.Unit)
+				if along > 0 and along < to.Magnitude and (ball - from - to.Unit * along).Magnitude < thick * b.s then
+					hid[what] = (hid[what] or 0) + 1 when[what] = when[what] or string.format("%.2f", one.trick or -1) break
+				end
+			end
+		end
+	end
+	local worst2 = 0
+	local function part(what, sec) run(sec, look3(what)) worst2 = math.max(worst2, (hid[what] or 0) / (sec * HZ)) end
+	part("стоит", 5) stick = V3(0, 0, -0.35) part("шаг", 3) stick = V3(0, 0, -1) part("бег", 4)
+	stick = V3(1, 0, -0.4).Unit part("вправо", 1.5) stick = V3(-1, 0, 0.4).Unit part("влево", 1.5) stick = Vector3.zero part("встал", 2)
+	run(12, look3("трюк")) worst2 = math.max(worst2, (hid["трюк"] or 0) / (12 * HZ))
+	local said = {} for k, v in hid do table.insert(said, k .. " " .. v .. " с " .. when[k]) end
+	check("кисть хвоста не закрывает седока", worst2 < 0.03 and seen > 300, string.format("кадров %d; %s", seen, table.concat(said, ", ")))
+	me.attrs.Mount = nil stick = Vector3.zero clean("  слез")
+end
+-- 8. На крыльях: высота и спуск ограничены, выше дома не взлететь, через низкое можно.
 if look.glide then
 	for _, hz in { 10, 30, 60 } do
 		HZ = hz born() sit() stick = V3(0, 0, -1) run(1)
