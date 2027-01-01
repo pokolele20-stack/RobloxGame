@@ -697,9 +697,12 @@ function Kit.place(b: Body, base: CFrame)
 		if l.was and most > 0 and l.b[3] then
 			r3 = calm(nodes[l.b[3]].rot :: CFrame, r3)
 		end
-		if look.strut and l.mode == "on" and b.state == "air" and l.was then -- тело ушло вверх быстрее, чем нога разгибается: лапа отрывается, а не тянется за снегом
+		if look.strut and l.mode == "on" and l.was and (b.state == "air" or l.q > 0.7 and b.info.speed > 4 * s) then -- тело ушло вверх быстрее, чем нога разгибается: лапа отрывается, а не тянется за снегом
 			local foot: Vector3 = up * (hip0 + V3(0, 0, glide) + (r1 :: any) * (l.v1 + (r2 :: any) * l.v2))
-			if (foot - ankle).Magnitude > 0.1 * s then
+			if b.state ~= "air" and (foot - ankle).Magnitude > 0.1 * s then -- конец опоры на бегу: следующий кадр уже шаг
+				l.p += foot - ankle
+				ankle, l.tear = foot, true
+			elseif (foot - ankle).Magnitude > 0.1 * s then
 				local now: CFrame = CF(foot) * (up.Rotation * (r1 :: any) * (r2 :: any) * r3.Rotation)
 				ankle, rot, l.mode, l.rel, l.blend = foot, now.Rotation, "free", full:Inverse() * now, 1
 			end
