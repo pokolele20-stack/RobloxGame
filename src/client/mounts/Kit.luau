@@ -90,6 +90,8 @@ local function angle(v: Vector3): number
 	return atan2(v.Z, v.Y)
 end
 
+-- Кто сейчас под седлом: им передаётся дрожь земли.
+local herd: { [Body]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 function Kit.new(rig: any, look: Look): Body
 	local s, homes, index = rig.scale, {}, {}
 	for i, node in rig.nodes do
@@ -128,15 +130,29 @@ function Kit.new(rig: any, look: Look): Body
 			table.insert(soft, { i = index[node.name], name = node.name, dir = (tip or (node.home - up)).Unit, w = q[1] * TAU, z = q[2], g = q[3], x = Vector3.zero, v = Vector3.zero })
 		end
 	end
-	return {
+	local made: any = {
 		rig = rig, look = look, s = s, legs = legs, soft = soft, w = {}, o = {}, phase = 0, gait = "", duty = 0.5, t = math.random() * 30, base = nil, vel = Vector3.zero, turn = 0, yaw = 0, spin = { 0, 0, 0, 0 },
 		bob = 0, bobV = 0, kick = 0, state = "", body = CFrame.identity, chest = CFrame.identity, neck = CFrame.identity, homes = homes, index = index, info = { speed = 0, turn = 0, vy = 0, up = 0, t = 0, accel = 0, dir = 0, own = {} }, onFoot = nil, ground = nil, still = 0, tilt = 0, dt = 0, near = false, own = {},
 	}
+	herd[made] = true
+	return made
 end
 
 -- Удар о землю или толчок: тело проседает на пружине. Толчок расходится на несколько кадров, иначе спина дёргает седока.
 function Kit.hit(b: Body, power: number)
 	b.kick += power
+end
+-- Земля дрогнула: всех, кто стоит рядом под седлом, подбрасывает, ближних сильнее.
+function Kit.quake(from: Body, far: number, power: number)
+	local at = from.base
+	for b in herd do
+		if b ~= from and b.base and at and b.rig.model.Parent then
+			local near = 1 - (b.base.Position - at.Position).Magnitude / far
+			if near > 0 then
+				Kit.hit(b, power * near * b.s)
+			end
+		end
+	end
 end
 
 -- Щиколотка и поворот лапы, когда её край стоит в точке p. roll больше нуля: пятка вверх, катится через носок.
