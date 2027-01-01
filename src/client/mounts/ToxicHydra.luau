@@ -794,6 +794,9 @@ function Hydra.stunt(one: any, u: number, s: any, hands: any, _: number, tools: 
 	local arms = V3(1.45, 0.25, -0.2):Lerp(V3(0.5, -0.9, -1), tuck):Lerp(V3(1.2, 1.25, 0), max(star, proud))
 	st.lh, st.rh = arms + V3(0, sway * (1 - tuck), 0), arms - V3(0, sway * (1 - tuck), 0)
 	local m = Stance.mix(table.clone(s), st, ease((t - A0) / 0.14) * (1 - ease((t - END + 0.08) / 0.08)))
+	if t > N2 then
+		m.hip = st.hip -- полёт и так кончается в седле: к концу его не подгоняет
+	end
 	for key, v in m :: any do
 		s[key] = v
 	end

@@ -678,7 +678,7 @@ function Nautilus.depart(q: any, dt: number, tools: any): (CFrame, string?, numb
 		arm(b, side, kind, if free < 1 then at else nil, 1 - free)
 	end
 	local hi = hill(t, 0.05, 0.3, 0.85, 1.05)
-	arm(b, side, "A", (own.bye.A :: Vector3):Lerp(V3(side * (3.1 + 0.9 * sin(t * 12)), 6.4, 3.4), free), max(hi, 1 - free))
+	arm(b, side, "A", (own.bye.A :: Vector3):Lerp(V3(side * (3.1 + 0.9 * sin(t * 12)), 6.4, 3.4), free), 1 - free * (1 - hi))
 	for n, at in { 1.06, 1.63 } do
 		if t > at and not q["j" .. n] then
 			q["j" .. n] = true

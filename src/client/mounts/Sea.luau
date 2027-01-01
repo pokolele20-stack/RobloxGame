@@ -142,7 +142,7 @@ function Sea.lie(b: any, list: { { any } }, drop: number?) -- drop: как бы�
 			local out = to.X * d.X + to.Z * d.Z
 			local far = sqrt(out * out + to.Y * to.Y)
 			if bone.Y + to.Y < over and out > 0.2 * far then
-				lift = max(lift, math.asin(clamp((over - bone.Y) / far, -1, 0.95)) - math.atan2(to.Y, out))
+				lift = max(lift, (math.asin(clamp((over - bone.Y) / far, -1, 0.95)) - math.atan2(to.Y, out)) * clamp((out / far - 0.2) / 0.5, 0, 1)) -- крутую кость подъём не спасёт: без щелчка
 			end
 		end
 		local far: Vector3 = Vector3.zero

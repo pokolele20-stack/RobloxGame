@@ -363,7 +363,7 @@ function Kraken.plant(b: any, full: CFrame)
 			goal = goal:Lerp(a.j + mirror(V3(0.8, 0.45, -0.4), side) * 0.85 * (a.l1 + a.l2), part * (1 - w))
 		end
 		local before = a.loc
-		a.loc, pull.v = chase(a.loc, pull.v, goal, if w > 0.6 then 120 else pull.w, dt)
+		a.loc, pull.v = chase(a.loc, pull.v, goal, if w > 0.6 then 30 + 90 * ease((w - 0.6) / 0.38) else pull.w, dt)
 		if w > 0.6 and dt > 0 then
 			pull.v = (a.loc - before) / dt -- вела цель: дальше с той же скоростью
 		end
@@ -760,9 +760,9 @@ function Kraken.slide(one: any, t: number): (Stance.Spec, any)
 		seat = under(one, keys(path, 0.3) :: Vector3) + V3(-2.4 * (1 - ease(t / 0.2)), 0.2 - 0.2 * ease((t - 0.2) / 0.1), 0)
 	elseif t > DROP then
 		local w = ease((t - 0.84) / 0.22)
-		seat = under(one, V3(X - 1.1, low + 0.1, Z)) + V3(4.5 * ease((t - 0.94) / 0.24), 0.35 * hill(t, DROP, 0.8, 0.82, 0.9) + 1.6 * w * w, -4.6 * w)
+		seat = under(one, V3(X - 1.1, low + 0.1, Z)) + V3(4.5 * ease((t - 0.94) / 0.24), 0.35 * hill(t, DROP, 0.8, 0.82, 0.9) + 1.6 * w * w * k, -4.6 * w * k)
 	end
-	pan(b, one.side, seat, turn, ease(t / 0.14) * (1 - ease((t - 0.94) / 0.24)))
+	pan(b, one.side, seat, turn, ease(t / 0.24) * (1 - ease((t - 0.94) / 0.24)))
 	s = Stance.mix(ride, s, ease((t - 0.05) / 0.12))
 	local o: any = { step = true }
 	local take, horn = hill(t, 0.18, 0.28, 0.7, 0.78), 1 - ease((t - 0.06) / 0.09)

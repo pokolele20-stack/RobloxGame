@@ -490,7 +490,7 @@ if look.glide then
 end
 -- 8. Змея: виток и колесо переходят друг в друга, ног нет.
 task.wait()
-if look.tall then
+if KIND == "hoop_cobra" then
 	local function low(one) local y = 99 for _, node in one.body.rig.nodes do if node.world and not string.find(node.name, "^[HV][oe][oi][dl]") then y = math.min(y, node.world.Y) end end return y - ICE end
 	local function man(one) return one.root.Position.Y - high + one.doll.spec.hip.Y * one.doll.k end
 	for _, hz in { 10, 30, 60 } do -- трогается и встаёт без передышки
