@@ -15,7 +15,7 @@ local sin, cos, pi, max, min, abs, clamp, sqrt = math.sin, math.cos, math.pi, ma
 local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 
 local Beast: any = {
-	toe = 0.2, peel = 0.2, height = 8.9, loft = 0.2, run = 32, nose = 6, zoom = 26, bounce = 13, start = 0.3, wide = 2.9, turn = 0.95, print = 0.75, track = "claw", room = 12, spring = 1, soak = 0.5, touch = 0.05, close = 0.9, bye = true, fidget = true, bow = 0.25, off = 9,
+	firm = true, toe = 0.2, peel = 0.2, height = 8.9, loft = 0.2, run = 32, nose = 6, zoom = 26, bounce = 13, start = 0.3, wide = 2.9, turn = 0.95, print = 0.75, track = "claw", room = 12, spring = 1, soak = 0.5, touch = 0.05, close = 0.9, bye = true, fidget = true, bow = 0.25, off = 9,
 	hinge = V3(0, 3.3, 1), on = "Body", seat = V3(0, 4.5, 3.85), hang = V3(1.7, -1.5, -0.2), grip = { V3(0.16, 6.4, 3) },
 	pad = { { -0.5, 4.44, 3.1, 0 }, { 0.5, 4.44, 3.1, 0 }, { 0, 4.5, 3.4, 0 }, { -0.5, 4.42, 3.6, 0 }, { 0.5, 4.42, 3.6, 0 }, { 0, 4.4, 4, 0 } },
 	lay = { { "Tail2", "Tail3", 0.5 }, { "Tail3" } },
