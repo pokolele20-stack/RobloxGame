@@ -257,7 +257,7 @@ local function snap(one, mark)
 		local b = one.body
 		f.at = comps(one.at) f.hands = one.hands f.air = one.air f.trick = one.trick
 		f.seat = comps(one.at * Kit.seat(b)) local g1, g2 = one.at * Kit.grip(b, -1), one.at * Kit.grip(b, 1) f.grip = { { g1.X, g1.Y, g1.Z }, { g2.X, g2.Y, g2.Z } }
-		f.ph = r3(b.phase) f.dbg = { r3(b.bob / b.s), r3(b.o.y or 0), r3(b.o.pitch or 0), r3(b.info.up / b.s) } f.state = b.state f.speed = r3(b.info.speed) f.s = b.s f.hip = one.doll.spec and { one.doll.spec.hip.X, one.doll.spec.hip.Y, one.doll.spec.hip.Z }
+		f.ph = r3(b.phase) f.arms = if b.own.arms then { L = b.own.arms.L and b.own.arms.L.dbg, R = b.own.arms.R and b.own.arms.R.dbg } else nil f.dbg = { r3(b.bob / b.s), r3(b.o.y or 0), r3(b.o.pitch or 0), r3(b.info.up / b.s) } f.state = b.state f.speed = r3(b.info.speed) f.s = b.s f.hip = one.doll.spec and { one.doll.spec.hip.X, one.doll.spec.hip.Y, one.doll.spec.hip.Z }
 		legs(one, mark)
 		f.feet = {} for _, l in b.legs do f.feet[l.name] = { l.mode, r3(l.u or 0), r3(l.q or 0), r3(l.roll), r3(one.at:PointToObjectSpace(l.p).Z), r3(one.at:PointToObjectSpace(l.ankle).Z), r3(l.ankle.Y), r3(l.lie or 0), l.way ~= nil, l.tear or false, l.lost or false, r3((b.rig.nodes[l.b[2]].world * l.v2 - l.ankle).Magnitude), r3((b.rig.nodes[l.b[2]].world * l.v2).Y) } end
 	end

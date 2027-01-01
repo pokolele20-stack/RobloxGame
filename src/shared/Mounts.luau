@@ -21,6 +21,7 @@ Mounts.KIND = { -- вид и его файл в src/client/mounts
 	lava_babirusa = "LavaBabirusa",
 	phoenix = "EmberPhoenix",
 	moss_shoebill = "MossShoebill",
+	nebula_quetzal = "NebulaQuetzal",
 	dune_secretary = "DuneSecretary",
 	crystal_dragon = "CrystalSerpent",
 	magma_therizino = "MagmaTherizino",
