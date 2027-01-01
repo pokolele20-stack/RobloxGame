@@ -167,7 +167,7 @@ function P.trick(o: Kit.Pose, _: number, i: Kit.Info)
 	o.Tail2 = V3(0, 0.35, 0):Lerp(HIGH[2]:Lerp(OVER[2], lag):Lerp(DROP[2], doze), raised)
 	o.Tail3 = V3(0, 0.45, 0):Lerp(HIGH[3]:Lerp(OVER[3], tip):Lerp(DROP[3], doze) + V3(0.3 * (lag - tip), 0, 0), raised)
 	if fix > 0.001 then
-		o.fFR, o.FR, o.cFR = ease(fix * 4), paw(fix, 3.05) + V3(0.25 * fix, 0.16 * pat, 0), 0.3 * fix
+		o.fFR, o.FR, o.cFR = ease(fix * 4), paw(fix, 2.95) + V3(0.25 * fix, 0.16 * pat, 0), 0.3 * fix
 	end
 end
 Beast.trick = { long = LONG, sound = 0.19, event = "soft" }
