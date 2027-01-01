@@ -219,7 +219,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	o.arch = o.arch * calm + 0.1 * sit + 0.1 * draw - 0.13 * first - 0.2 * second + 0.045 * roll(0)
 	o.y = o.y * calm - 1.68 * sit - 0.12 * draw + 0.06 * first + 0.2 * second + 0.045 * roll(0)
 	o.z = 0.2 * sit
-	o.pitch = o.pitch * calm + 0.7 * sit - 0.07 * draw + 0.02 * first + 0.07 * second
+	o.pitch = o.pitch * calm + 0.66 * sit - 0.07 * draw + 0.02 * first + 0.07 * second
 	o.BL, o.BR = V3(0.5, 0, -1.5) * tuck, V3(0.5, 0, -1.35) * tuck
 	local lift = hill(t, 3.3, 3.55, 3.85, 4.15) -- передняя лапа поджата на верхней ноте
 	o.FL, o.FR = V3(0.05, 0, 0.3) * sit, V3(0.05, 0, 0.12) * sit + V3(0, 0.75, -0.35) * lift
