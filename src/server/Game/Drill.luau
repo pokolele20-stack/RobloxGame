@@ -162,7 +162,7 @@ function Drill.Init()
 			finish(player) -- прошлая оборвалась на полпути: её метры не пропадают
 			closed[player] = nil
 			local seed, now = random:NextInteger(1, 1e6), os.clock()
-			active[player] = { uid = uid, boards = Rules.boards(seed), started = now, runs = data.Runs, rest = pet.t, last = now + RUN, pulls = 0, seen = 0, streak = 0, meters = 0 }
+			active[player] = { uid = uid, boards = Rules.boards(seed), started = now, runs = data.Runs, rest = pet.t, last = now + RUN / 2, pulls = 0, seen = 0, streak = 0, meters = 0 }
 			pet.t = P.window()
 			data.Help = uid
 			Paths.out(player, "drill", uid) -- пока тренируется, во дворе его нет

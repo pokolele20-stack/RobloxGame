@@ -99,8 +99,8 @@ check("место занято: встала рядом", r.ok and last and last
 r = ask(a, { op = "buy", id = "nest", rev = 2 }) check("купил без места: на полке", r.ok and #stands(da) == 9 and r.data.own.nest == 2 and r.data.box == 7)
 r = ask(a, { op = "put", id = "nest", cx = 5, cz = 9, r = 0, rev = 3 }) check("поставить на занятое нельзя", r.code == "NoPlace" and r.data.rev == 3, r.code)
 r = ask(a, { op = "put", id = "nest", cx = 7, cz = 0, r = 0, rev = 3 }) check("на входе нельзя", r.code == "NoPlace")
-r = ask(a, { op = "put", id = "nest", cx = 7, cz = 24, r = 0, rev = 3 }) check("на площадке гостя нельзя", r.code == "NoPlace")
-r = ask(a, { op = "put", id = "nest", cx = 16, cz = 20, r = 0, rev = 3 }) check("за оградой нельзя", r.code == "NoPlace")
+r = ask(a, { op = "put", id = "nest", cx = 7, cz = 35, r = 0, rev = 3 }) check("на площадке гостя нельзя", r.code == "NoPlace")
+r = ask(a, { op = "put", id = "nest", cx = 16, cz = 37, r = 0, rev = 3 }) check("за оградой нельзя", r.code == "NoPlace")
 r = ask(a, { op = "put", id = "nest", cx = 8, cz = 14, r = 2, rev = 3 }) check("поставил с полки", r.ok and #stands(da) == 10 and r.data.box == 7 and r.data.rev == 4)
 r = ask(a, { op = "put", id = "nest", cx = 8, cz = 18, r = 2, rev = 4 }) check("второй раз ту же не поставить", r.code == "NoItem")
 r = ask(a, { op = "move", i = 10, cx = 9, cz = 15, r = 3, rev = 4 }) last = stands(da)[10]

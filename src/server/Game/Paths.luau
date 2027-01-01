@@ -97,8 +97,8 @@ local WARM, LONG, FEW, NEAR = { 70, 130 }, { 19, 29 }, 3, 42 -- LONG: вмест
 local function warm(player: Player, y: Yard, now: number)
 	local list = outs[player]
 	local busy = player:GetAttribute("Running") == true or parks[player] ~= nil or list ~= nil and (list.drill ~= nil)
-	local char = player.Character
-	local root = char and char.PrimaryPart
+	local char = if player:IsA("Player") then player.Character else nil
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local plot = (player:GetAttribute("Plot") :: number?) or 1
 	local near = root ~= nil and (root.Position - (Plots.yard(plot) * CFrame.new(Plots.side(plot) * 8, 0, Rules.TO + 18)).Position).Magnitude < NEAR
 	if list and list.jog then
@@ -119,7 +119,7 @@ local function warm(player: Player, y: Yard, now: number)
 		local data = P.get(player)
 		if data and #y.S.pets >= FEW and #free > 0 then
 			local role = free[math.random(#free)]
-			for uid in data.Pets do
+			for uid in data.Pets or {} do
 				if Rules.name(uid) == role then
 					y.jogAt, y.jogTill = now, now + math.random(LONG[1], LONG[2])
 					Paths.out(player, "jog", uid)
