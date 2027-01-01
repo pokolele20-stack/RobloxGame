@@ -86,6 +86,9 @@ local function wayOf(s: string, n: number): Cuddle.Way
 end
 local played: { [string]: number } = {}
 local function pick(s: string): number
+	if #Rules.TIME[s] == 0 then
+		return Rules.CLOSE -- своих сцен у вида ещё нет: радуется на месте
+	end
 	local data = State.data
 	if not Yard.brief and not (data and data.met and data.met[s]) then
 		return 1

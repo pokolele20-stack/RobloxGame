@@ -148,6 +148,8 @@ function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 		local u = max(0, f - late)
 		local hang: Vector3 = keys(TRAIL, min(u, 1.5)) + V3(0, 0.1 * sin(i.t * 2.7 + late * 9), 0.15 * sin(i.t * 2.1 + late * 12)) * ease((u - 0.7) / 0.4)
 		local low = V3(0, 0.12 - min(0.7, 1.0 * max(0, i.up)), -0.15 + 3 * late + dig)
+		local q = i.t * 9 + (if key == "L" then 0 else pi) -- перед снегом перебирает лапами: следующий шаг уже начат
+		low += V3(0, 0.5 + 0.5 * sin(q), 0.95 * cos(q)) * clamp(i.speed / Shoebill.run, 0, 1) * ease(i.up / 1.1)
 		paw(o, key, o.pitch :: number, hang:Lerp(low, open), 1.0 * (1 - open) - 0.25 * open * clamp(i.up / 1.5, 0, 1))
 	end
 end
@@ -395,39 +397,51 @@ end
 ---------------------------------------------------------------------------
 -- Трюк: рыбалка без лунки
 ---------------------------------------------------------------------------
-local LONG = 4.8
-local AIM, HIT, PULL, CATCH, GIVE, GULP = 0.6, 1.2, 1.82, 2.62, 3.56, 3.95 -- прицел, удар, вытащил, поймал седок, кинул, проглотил
+local LONG = 3.92
+local AIM, HIT, PULL, CATCH, GIVE, GULP = 0.3, 0.8, 1.42, 2.05, 3.01, 3.39 -- прицел, удар, вытащил, поймал седок, кинул, проглотил
+-- Седок дразнит: рыба над головой ходит вправо и влево, клюв тянется за ней и не успевает. late: на сколько секунд отстаёт тот, кто следит.
+local function lure(t: number, late: number): number
+	t -= late
+	return sin((t - CATCH - 0.1) * 8.6) * hill(t, CATCH + 0.08, CATCH + 0.26, GIVE - 0.2, GIVE - 0.02)
+end
 function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local t = (i.own.trick or 0) * LONG
 	P.idle(o, p, i)
-	local calm = 1 - hill(t, 0, 0.14, LONG - 0.5, LONG - 0.1)
-	local peer = hill(t, 0.02, 0.16, AIM - 0.06, AIM + 0.08) -- одним глазом, другим глазом
-	local aim = hill(t, AIM - 0.1, AIM + 0.2, HIT - 0.1, HIT)
+	local calm = 1 - hill(t, 0, 0.14, LONG - 0.35, LONG - 0.05)
+	local peer = hill(t, 0.01, 0.1, AIM - 0.04, AIM + 0.1) -- одним глазом, другим глазом
+	local aim = hill(t, AIM - 0.1, AIM + 0.16, HIT - 0.1, HIT)
 	local cock = hill(t, HIT - 0.16, HIT - 0.04, HIT - 0.03, HIT + 0.04) -- отвёл голову
-	local hit = hill(t, HIT - 0.25, HIT + 0.08, PULL - 0.18, PULL + 0.16)
+	local hit = hill(t, HIT - 0.25, HIT + 0.08, PULL - 0.18, PULL + 0.2)
 	local dig = hill(t, HIT + 0.14, HIT + 0.24, PULL - 0.18, PULL - 0.06)
-	local yank = hill(t, PULL - 0.1, PULL + 0.1, PULL + 0.2, PULL + 0.5)
-	local watch = hill(t, PULL + 0.2, PULL + 0.36, CATCH - 0.05, CATCH + 0.15)
-	local clap = hill(t, CATCH + 0.06, CATCH + 0.2, GIVE - 0.32, GIVE - 0.14) -- трещит клювом
+	local yank = hill(t, PULL - 0.1, PULL + 0.13, PULL + 0.2, PULL + 0.5)
+	local watch = hill(t, PULL + 0.14, PULL + 0.28, CATCH - 0.02, CATCH + 0.14)
+	local arc = sin(pi * clamp((t - PULL - 0.14) / (CATCH - PULL - 0.1), 0, 1)) -- рыба летит вверх и вниз, клюв за ней
+	local clap = hill(t, CATCH + 0.02, CATCH + 0.16, GIVE - 0.28, GIVE - 0.12) -- тянется за рыбой и щёлкает клювом
+	local bait, drag = lure(t, 0.11), lure(t, 0.19) -- голова отстаёт от рыбы, тело от головы
 	local beg = hill(t, GIVE - 0.2, GIVE, GULP - 0.05, GULP + 0.05)
-	local gulp = hill(t, GULP - 0.02, GULP + 0.06, GULP + 0.3, GULP + 0.55)
+	local gulp = hill(t, GULP - 0.02, GULP + 0.07, GULP + 0.14, GULP + 0.32) -- голова вверх, рыба прошла по горлу
+	local down = hill(t, GULP + 0.1, GULP + 0.2, GULP + 0.24, GULP + 0.42)
+	local ruffle = hill(t, GULP + 0.14, GULP + 0.2, GULP + 0.3, GULP + 0.5) * sin(t * 44) -- встряхнулся
 	local quiver = sin(t * 47) * aim
-	o.x, o.look = o.x * calm, o.look * calm + 0.32 * peer * sin((t - 0.05) * 11) - 0.1 * watch
-	o.tilt = o.tilt * calm + 0.55 * peer * keys({ { 0, 0 }, { 0.16, 1 }, { 0.3, 1 }, { 0.4, -1 }, { 0.56, -1 }, { 0.7, 0 } }, min(t, 0.7)) + 0.2 * dig * sin(t * 31)
-	o.y += -0.4 * aim - 0.75 * hit + 0.25 * yank + 0.1 * dig * sin(t * 31) - 0.3 * gulp
+	o.x, o.look = o.x * calm, o.look * calm + 0.32 * peer * sin(t * 17) - 0.1 * watch - 0.62 * bait
+	o.tilt = o.tilt * calm + 0.55 * peer * keys({ { 0, 0 }, { 0.1, 1 }, { 0.17, 1 }, { 0.27, -1 }, { 0.34, -1 }, { 0.46, 0 } }, min(t, 0.46)) + 0.2 * dig * sin(t * 31) - 0.3 * bait + 0.12 * ruffle
+	o.y += -0.4 * aim - 0.75 * hit + 0.25 * yank + 0.1 * dig * sin(t * 31) + 0.12 * gulp - 0.34 * down
+	o.x += 0.42 * drag
 	o.z = 0.35 * aim - 0.5 * hit + 0.1 * yank
-	o.pitch += 0.06 * peer - 0.1 * aim + 0.18 * cock - 0.72 * hit + 0.28 * yank + 0.16 * clap + 0.1 * beg - 0.05 * gulp
-	o.roll += 0.07 * dig * sin(t * 31 + 0.6)
-	o.yaw = 0.1 * dig * sin(t * 15.5)
-	o.neck = o.neck * calm + -0.1 * peer + 0.3 * aim + 0.35 * cock - 0.75 * hit + 0.5 * yank + 0.3 * watch + 0.45 * clap + 0.35 * beg + 0.2 * gulp
-	o.nose = o.nose * calm - 0.25 * peer - 0.45 * aim - 0.05 * cock - 0.5 * hit + 0.75 * yank + 0.45 * watch + 0.5 * clap + 0.65 * beg + 0.55 * gulp
+	o.pitch += 0.06 * peer - 0.1 * aim + 0.18 * cock - 0.72 * hit + 0.28 * yank + 0.16 * clap + 0.1 * beg + 0.1 * gulp - 0.12 * down
+	o.roll += 0.07 * dig * sin(t * 31 + 0.6) - 0.09 * drag + 0.05 * ruffle
+	o.yaw = 0.1 * dig * sin(t * 15.5) - 0.16 * drag
+	o.neck = o.neck * calm + -0.1 * peer + 0.3 * aim + 0.35 * cock - 0.75 * hit + 0.5 * yank + (0.1 + 0.35 * arc) * watch + (0.45 + 0.12 * math.abs(bait)) * clap + 0.35 * beg + 0.3 * gulp - 0.2 * down
+	o.nose = o.nose * calm - 0.25 * peer - 0.45 * aim - 0.05 * cock - 0.5 * hit + 0.75 * yank + (0.1 + 0.6 * arc) * watch + 0.5 * clap + 0.65 * beg + 0.5 * gulp - 0.15 * down
 	o.jaw = 0.02 + 0.3 * hill(t, HIT - 0.1, HIT - 0.02, HIT, HIT + 0.06) + 0.24 * clap * (0.5 + 0.5 * sin(t * 58)) + 0.5 * beg + 0.3 * hill(t, PULL + 0.06, PULL + 0.12, PULL + 0.2, PULL + 0.4)
-	o.swell += 0.25 * gulp + 0.1 * clap
-	o.Crest = V3(0.4 * peer - 0.45 * aim + 0.02 * quiver + 0.5 * yank + 0.45 * clap + 0.1 * clap * sin(t * 29), 0, 0.2 * dig * sin(t * 31 + 1))
-	o.Tail = V3(0.3 * aim - 0.6 * hit + 0.3 * dig * sin(t * 31) + 0.1 * clap * sin(t * 29), 0.3 * dig * sin(t * 15), 0)
-	local spread = 0.13 * aim + 0.03 * quiver + 0.62 * hit + 0.8 * yank + 0.3 * clap + 0.1 * gulp
-	local flap = 0.35 * hit + 0.5 * dig * sin(t * 20) - 0.5 * yank + 0.25 * clap * sin(t * 14)
-	both(o, mix(FOLD, beat(flap), min(1, spread)))
+	o.swell += 0.3 * down + 0.1 * clap
+	o.Crest = V3(0.4 * peer - 0.45 * aim + 0.02 * quiver + 0.5 * yank + 0.45 * clap + 0.1 * clap * sin(t * 29) + 0.55 * down + 0.2 * ruffle, 0, 0.2 * dig * sin(t * 31 + 1) + 0.3 * drag + 0.25 * ruffle)
+	o.Tail = V3(0.3 * aim - 0.6 * hit + 0.3 * dig * sin(t * 31) + 0.1 * clap * sin(t * 29) + 0.15 * down, 0.3 * dig * sin(t * 15) - 0.3 * drag + 0.35 * ruffle, 0)
+	local spread = 0.13 * aim + 0.03 * quiver + 0.62 * hit + 0.8 * yank + 0.3 * clap + 0.1 * gulp + 0.5 * down
+	local flap = 0.35 * hit + 0.5 * dig * sin(t * 20) - 0.5 * yank + 0.25 * clap * sin(t * 14) + 0.3 * down + 0.35 * ruffle
+	for side = -1, 1, 2 do -- тянется за рыбой: крыло с той стороны поджато, другое раскрыто, чтобы не упасть
+		put(o, side, mix(FOLD, beat(flap + 0.25 * side * drag), clamp(spread - 0.3 * side * drag * clap, 0, 1)))
+	end
 end
 Shoebill.trick = { long = LONG, sound = (CATCH + 0.1) / LONG, event = "call" }
 
@@ -459,27 +473,30 @@ function Shoebill.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: numb
 	local base: CFrame = one.at
 	local k: number = one.doll.k
 	local seat = Kit.seat(b).Position
-	local peer = hill(t, 0.1, 0.28, AIM, AIM + 0.2)
-	local hush = hill(t, AIM, AIM + 0.2, HIT - 0.12, HIT - 0.02)
+	local peer = hill(t, 0.04, 0.16, AIM, AIM + 0.16)
+	local hush = hill(t, AIM, AIM + 0.16, HIT - 0.12, HIT - 0.02)
 	local jolt = hill(t, HIT - 0.02, HIT + 0.1, HIT + 0.3, PULL - 0.06)
 	local back = hill(t, PULL - 0.08, PULL + 0.06, PULL + 0.14, PULL + 0.34)
 	local reach = hill(t, PULL + 0.22, PULL + 0.46, CATCH, CATCH + 0.12)
 	local proud = hill(t, CATCH, CATCH + 0.12, GIVE - 0.14, GIVE + 0.02)
 	local throw = hill(t, GIVE - 0.14, GIVE - 0.02, GIVE + 0.06, GIVE + 0.24)
-	local laugh = hill(t, GULP, GULP + 0.14, GULP + 0.4, GULP + 0.66)
-	s.back += V3(0.2 * peer + 0.3 * hush + 0.32 * jolt + 0.05 * jolt * sin(t * 31) - 0.35 * back - 0.16 * reach - 0.1 * proud + 0.25 * throw - 0.1 * laugh, 0.3 * peer * sin(t * 6), 0.06 * jolt * sin(t * 31 + 0.5) + 0.1 * proud * sin(t * 12))
-	s.look += V3(0.4 * peer * sin(t * 7), -0.15 * peer - 0.1 * hush + 0.75 * reach + 0.35 * proud - 0.1 * throw, 0.2 * peer * sin(t * 11))
-	-- Ладони ловят рыбу над головой.
-	local high = V3(0.3, 1.75, -0.45)
-	s.lh = s.lh:Lerp(high, max(reach, proud)):Lerp(V3(0.35, 0.7, -1.4), throw):Lerp(V3(-0.05, -0.9, -0.8), laugh)
-	s.rh = s.rh:Lerp(high, max(reach, proud)):Lerp(V3(0.35, 0.7, -1.4), throw):Lerp(V3(-0.05, -0.9, -0.8), laugh)
-	local free = max(reach, proud, throw, laugh)
-	hands.lh, hands.rh = { free = free }, { free = free }
+	local laugh = hill(t, GULP, GULP + 0.12, GULP + 0.26, GULP + 0.48)
+	local lead, sway = lure(t, 0), lure(t, 0.07)
+	s.back += V3(0.2 * peer + 0.3 * hush + 0.32 * jolt + 0.05 * jolt * sin(t * 31) - 0.35 * back - 0.16 * reach - 0.1 * proud + 0.25 * throw - 0.1 * laugh, 0.3 * peer * sin(t * 6), 0.06 * jolt * sin(t * 31 + 0.5) + 0.05 * proud * sin(t * 12) + 0.24 * sway)
+	s.lean += V3(0, 0, 0.1 * sway)
+	s.look += V3(0.4 * peer * sin(t * 7), -0.15 * peer - 0.1 * hush + 0.75 * reach + 0.35 * proud - 0.1 * throw, 0.2 * peer * sin(t * 11) + 0.2 * sway)
+	-- Ладони ловят рыбу над головой, водят ею, бросают.
+	local palms = seat + V3(1.15 * lead, 3.1 - 0.2 * math.abs(lead) + 0.05 * sin(t * 40), -0.5) * k
+	local busy = max(reach, proud, throw, laugh)
+	for side = -1, 1, 2 do
+		local p = palms + V3(0.4 * side, -0.12 - 0.14 * lead * side, 0) * k
+		p = p:Lerp(seat + V3(0.38 * side, 2.35, -1.75) * k, throw):Lerp(seat + V3(0.24 * side, 1.15 + 0.12 * sin(t * 26), -0.85) * k, laugh)
+		hands[if side < 0 then "lh" else "rh"] = { p = p, n = V3(0.35 * side, 1, 0.2), on = busy }
+	end
 	Saddle.rest(one, s, 0.14 * jolt + 0.25 * back + 0.16 * proud * math.abs(sin(t * 9)))
 	-- Рыба: в клюве, в воздухе, в руках, снова в воздухе.
 	local head = Kit.bone(b, "Head")
 	local nib = (head * CF(NIB * b.s)).Position
-	local palms = seat + V3(0, (2.75 + 0.35 + 0.05 * sin(t * 40)) * k, -0.5 * k)
 	local f = trout(b)
 	local at: CFrame? = nil
 	local wag = sin(t * 38)
@@ -488,9 +505,9 @@ function Shoebill.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: numb
 	elseif t > PULL + 0.1 and t <= CATCH then
 		local v = (t - PULL - 0.1) / (CATCH - PULL - 0.1)
 		one.trout = one.trout or nib
-		at = CF((one.trout :: Vector3):Lerp(palms, v) + V3(0, 4.2 * 4 * v * (1 - v), 0)) * A(v * 9.5, 1.2 * v, 0) * A(0, 0.35 * wag, 0)
+		at = CF((one.trout :: Vector3):Lerp(palms, v) + V3(0, 3.6 * 4 * v * (1 - v), 0)) * A(v * 9.5, 1.2 * v, 0) * A(0, 0.35 * wag, 0)
 	elseif t > CATCH and t <= GIVE then
-		at = CF(palms) * A(0, pi / 2, 0) * A(0, 0.3 * wag * hill(t, CATCH, CATCH + 0.05, CATCH + 0.5, GIVE), 0.12 * wag)
+		at = CF(palms) * A(0, pi / 2, 0) * A(0, 0.3 * wag * hill(t, CATCH, CATCH + 0.05, CATCH + 0.5, GIVE), 0.12 * wag - 0.35 * lead)
 	elseif t > GIVE and t <= GULP + 0.06 then
 		local v = (t - GIVE) / (GULP - GIVE + 0.06)
 		local mouth = (head * CF(V3(0, -0.35, -1.2) * b.s)).Position
@@ -513,10 +530,10 @@ function Shoebill.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: numb
 		end
 	end
 	local hole = base * CF(nib.X, 0.1, nib.Z)
-	on(0.16, function()
+	on(0.1, function()
 		tools.hear(base.Position, "tok", 1.3, 0.3)
 	end)
-	on(0.4, function()
+	on(0.27, function()
 		tools.hear(base.Position, "tok", 1.5, 0.3)
 	end)
 	on(HIT + 0.02, function()

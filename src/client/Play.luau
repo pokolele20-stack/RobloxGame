@@ -112,7 +112,7 @@ end
 Play.count = { 0, 0, 0 }
 Play.KNOWN = { chief = 671, guard = 671, imp = 669 } -- с этим зерном tools/lab мерил ход сцен для плана
 function Play.act(info: Info): Scene?
-	local build = if info.thing then SCENES[info.thing.id] else nil
+	local build = if info.thing and (info.pet :: any).s ~= "hoop_cobra" then SCENES[info.thing.id] else nil -- кобре своих игр у вещей пока нет: подползает и рассматривает
 	if not build or info.long < 3.4 then -- за три секунды сцену не сыграть
 		return nil
 	end

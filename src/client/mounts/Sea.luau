@@ -85,10 +85,10 @@ function Sea.rise(one: any, t: number, tools: any, out: number, deep: number, ov
 	return if u < up then -deep + (deep + over) * (1 - (1 - u / up) ^ 2) else over * (1 - min(1, (u - up) / 0.24) ^ 2), u
 end
 -- Уплывает: с go секунды разгоняется и сворачивает на q.turn, с dive ныряет за long секунд. Отдаёт место, долю нырка и «пропал».
-function Sea.leave(q: any, dt: number, go: number, speed: number, dive: number, long: number): (CFrame, number, boolean)
+function Sea.leave(q: any, dt: number, go: number, speed: number, dive: number, long: number, rate: number?): (CFrame, number, boolean) -- rate: как резво берёт с места
 	local t = q.t
 	if t > go then
-		q.v += (speed - q.v) * (1 - exp(-dt * 3.2))
+		q.v += (speed - q.v) * (1 - exp(-dt * (rate or 3.2)))
 		local curve = clamp(q.turn * 4, -2.6, 2.6) * min(1, (t - go) / 0.3) * dt
 		q.turn -= curve
 		q.at = q.at * A(0, curve, 0) * CF(0, 0, -q.v * dt)

@@ -1363,10 +1363,35 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		pose[x.name] = V3(wind + o.tail / (1 + x.depth) + tw * (0.7 + 0.4 * x.depth) * sin(tr - lag), tw * (0.8 + 0.5 * x.depth) * sin(t * (if fast then 4.6 else 1.1) - lag + seed), 0)
 	end
 	-- Змеиное тело: ползущий виляет вбок, летящий идёт волной; к хвосту размах растёт.
-	local flow = if fast then run * TAU else t * 1.7
-	for _, x in kind.Spine do
-		local size = (if fast then 0.2 else 0.09) * (0.65 + 0.12 * x.depth)
-		if gaitName == "slither" then
+	local flow, swing = if fast then run * TAU else t * 1.7, if fast then 0.2 else 0.09
+	local crawls = gaitName == "slither" and act ~= nil and act.soft == true and #kind.Spine > 2
+	local heads: { number } = a.heads or {}
+	if crawls then
+		-- Двор: волна идёт назад ровно с той скоростью, с какой змея едет вперёд, поэтому тело не скользит боком по снегу. Стоит: лежит змейкой, чуть дышит.
+		local list = kind.Spine
+		if not a.heads then -- куда каждое звено смотрит в покое: тело вылеплено уже изогнутым
+			local long = 0
+			for i = 1, #list - 1 do
+				local way = (rig.nodes[list[i + 1].i] :: any).home - (rig.nodes[list[i].i] :: any).home
+				heads[i] = math.atan2(way.X, way.Z)
+				long += way.Magnitude
+			end
+			heads[#list] = heads[#list - 1]
+			a.heads, a.link = heads, max(0.05 * h, long / (#list - 1))
+		end
+		a.flow = ((a.flow or seed) + dt * 0.7 * min(speed, 1.6 * h) / (0.57 * a.link)) % (200 * pi)
+		flow = a.flow
+	end
+	-- Насколько звено довернуть от покоя, чтобы волна шла вокруг прямой: хвост держится за головой и в забор не уходит.
+	local function heading(i: number): number
+		local d = i - 1
+		return if d < 0 then 0 else 1.4 * min(1, (d + 2) / 3) * sin(flow - d * 0.7) + 0.05 * sin(t * 1.3 - d * 0.6) - heads[i]
+	end
+	for i, x in kind.Spine do
+		local size = swing * (0.65 + 0.12 * x.depth)
+		if crawls then
+			pose[x.name] = V3(0, heading(i) - heading(i - 1), 0)
+		elseif gaitName == "slither" then
 			pose[x.name] = V3(0, 1.5 * size * sin(flow - x.depth * 0.85), 0)
 		else
 			pose[x.name] = V3(size * sin(flow - x.depth * 0.75), 0.6 * size * sin(flow * 0.5 - x.depth * 0.6 + seed), 0)
@@ -2166,6 +2191,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				end
 				need = if pass > 1 then 0 elseif g.bend then g.fix * relax * g.far elseif leg then leg.up * relax else (a.raise or 0) * relax
 			end
+			local rough = low >= need -- высота взята с запасом, по размаху кости, а не по точкам
 			if low < need then -- высоко поднятую кость по точкам не считаю
 				low = 1e9
 				if mixed then
@@ -2233,6 +2259,8 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			elseif soft and g.face and led then
 				g.raw = nil -- голову ведёт касание: без упреждения
 				dip = max(dip, (-low - 0.03 * h) / g.reach)
+			elseif soft and g.face and rough then
+				g.raw, g.ahead = nil, 0 -- до снега далеко: по запасу упреждать нельзя, рога и воротник кивали сами собой
 			elseif soft and g.face then
 				if pass == 1 and dt > 0 then -- голова ещё опускается: поднимаю заранее, пока до снега десятая секунды
 					local raw = low - nod * max(0.25 * g.reach, -bone:VectorToWorldSpace(tip).Z)

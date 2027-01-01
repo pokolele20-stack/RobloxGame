@@ -58,7 +58,7 @@ end
 -- Где локоть и конец второго звена: тянется к to, дуга к pole.
 local function bow(a: Arm, to: Vector3, pole: Vector3): (Vector3, Vector3, Vector3)
 	local d = to - a.j
-	local far = clamp(d.Magnitude, abs(a.l1 - a.l2) + 0.25 * a.l1, (a.l1 + a.l2) * 0.992)
+	local far = clamp(d.Magnitude, abs(a.l1 - a.l2) + 0.25 * a.l1, (a.l1 + a.l2) * 0.965)
 	local dir = d.Unit
 	local perp = pole - dir * pole:Dot(dir)
 	perp = if perp.Magnitude > 1e-3 then perp.Unit else dir:Cross(V3(0, 0, 1)).Unit
@@ -243,6 +243,10 @@ local function chase(x: Vector3, v: Vector3, goal: Vector3, w: number, dt: numbe
 	local c = v + d * w
 	return goal + (d + c * dt) * e, (v - c * w * dt) * e
 end
+local function tame(was: CFrame, now: CFrame, most: number): CFrame
+	local _, turn = (was:Inverse() * now):ToAxisAngle()
+	return if abs(turn) > most then was:Lerp(now, most / abs(turn)) else now
+end
 local function curl(b: any, a: Arm, full: CFrame, bone2: CFrame, goal: CFrame, fast: number): CFrame -- завиток догоняет, поэтому на махе отстаёт, как плеть
 	local tip = a.tip or goal
 	tip = tip:Lerp(goal, 1 - exp(-(b.tdt or 0) * fast))
@@ -308,6 +312,10 @@ function Kraken.plant(b: any, full: CFrame)
 		end
 		local w1 = frame((k - a.j).Unit, perp) * a.f1
 		local w2 = frame((e - k).Unit, perp) * a.f2
+		if a.mode ~= "on" and a.w1 then -- на махе звено не поворачивается быстрее живого
+			w1, w2 = tame(a.w1, w1, 16 * dt), tame(a.w2, w2, 16 * dt)
+		end
+		a.w1, a.w2 = w1, w2
 		nodes[a.i[1]].rot, nodes[a.i[2]].rot = w1, w1:Inverse() * w2
 		-- Завиток: на снегу лежит, как лёг; на махе волочится за щупальцем.
 		local goal, fast
@@ -721,10 +729,10 @@ end
 -- Щупальце подставляет завиток сбоку; седок перескакивает на него, съезжает дугой вниз, у снега завиток пружинит, и седок спрыгивает.
 local function away(seat: Vector3, t: number, k: number): Vector3 -- куда завиток уходит из-под седока
 	local w = ease((t - 0.84) / 0.36)
-	return seat + V3(4.5 * ease((t - 0.94) / 0.4), 0.35 * hill(t, DROP, 0.8, 0.82, 0.9) + 1.6 * w * w * k, -4.6 * w * (1 + k) / 2)
+	return seat + V3(4.5 * ease((t - 0.94) / 0.5), 0.35 * hill(t, DROP, 0.8, 0.82, 0.9) + 1.6 * w * w * k, -4.6 * w * (1 + k) / 2)
 end
 local function loose(t: number): number
-	return 1 - ease((t - 0.94) / 0.9)
+	return 1 - ease((t - 1.02) / 1)
 end
 function Kraken.slide(one: any, t: number): (Stance.Spec, any)
 	local b, k = one.body, one.doll.k
@@ -810,7 +818,7 @@ function Kraken.depart(q: any, dt: number, tools: any): (CFrame, string?, number
 	local side = if b.own.side then b.own.side else -1
 	b.own.off, b.own.floor = t, q.at.Y
 	local tail = (b.own :: any).tail
-	if tail and tail.t + t < 1.84 then
+	if tail and tail.t + t < 2.02 then
 		pan(b, side, away(tail.seat, tail.t + t, tail.k), tail.turn, loose(tail.t + t))
 	else
 		hold(b, side, nil, 0, nil)

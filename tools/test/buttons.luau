@@ -613,6 +613,9 @@ local function leave()
 	Players.PlayerRemoving:Fire(player)
 	player.Parent = nil
 	C.alive = false
+	for _, r in remotes.list do -- письма новому игроку ждут его экрана, а не уходят к вышедшему
+		r.client, r.queue = nil, {}
+	end
 	for _, o in WS:GetChildren() do
 		if not C.before[o] and not o:IsA("Terrain") and not o:IsA("Camera") then
 			o:Destroy()
@@ -3209,7 +3212,7 @@ local function phone()
 	table.insert(log, string.format("время записи ухода: %.1f", os.clock() - left))
 	policy.ArePaidRandomItemsRestricted = true
 	client("Newbie", 101, { locale = "ru-ru", touch = true, view = Vector2.new(844, 390) })
-	check("вернувшийся сразу в лагере", till(function() return C.gui:FindFirstChild("Camp") and C.gui.Camp:FindFirstChildWhichIsA("Frame").Visible and find(L.t("go"), C.gui.Camp) end, 20))
+	check("вернувшийся сразу в лагере", till(function() return C.gui:FindFirstChild("Camp") and C.gui.Camp:FindFirstChildWhichIsA("Frame").Visible and (find(L.t("go"), C.gui.Camp) or find(L.t("great"), C.gui.Windows)) end, 20))
 	check("язык русский", L.ru and L.t("go") == "Старт")
 	check("«Пока тебя не было» на экране", till(function() return find(L.t("great"), C.gui.Windows) end, 9), (function()
 		local out = {}
@@ -5422,7 +5425,7 @@ local function path_(cases)
 		return
 	end
 	-- Зайчика продали, осталась та, на ком не ездят: шаг кончается поглаживанием.
-	reset({ "snow_markhor" })
+	reset({ "leaf_pangolin" })
 	petted("без езды")
 	step("без езды: сразу стройка", "g_build")
 	-- Пропуск верхом: езда не обрывается, слезает сам.

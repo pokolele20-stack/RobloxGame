@@ -60,7 +60,7 @@ end
 function Bird.finish(o: any, b: any, dt: number)
 	Wings.solve(PLAN, o, b, dt)
 end
--- Хохолок: back назад, open раскрыт веером.
+-- Хохолок: back назад, open раскрыт веером. Верхом он поднят: прижатый, он колол седока в лицо.
 local function fan(o: any, back: number, open: number)
 	o.Crest = V3(back, 0, 0)
 	o.CrestL, o.CrestR = V3(back * 0.9, 0, 0.5 * open), V3(back * 0.9, 0, -0.5 * open)
@@ -99,7 +99,7 @@ function P.idle(o: Kit.Pose, _: number, i: Kit.Info)
 	o.neck, o.nose = 0.06 + 0.02 * breath + 0.05 * peek(t, 1.1, 7), 0.02 + 0.06 * peek(t, 1.5, 2)
 	o.look, o.tilt = 0.6 * peek(t, 1.3, 0), 0.25 * peek(t, 1.9, 5)
 	o.jaw = 0.02
-	fan(o, 0.1 + 0.04 * breath, 0.25 + 0.5 * max(0, sin(t * 0.7)) ^ 8)
+	fan(o, -0.95 + 0.04 * breath, 0.25 + 0.5 * max(0, sin(t * 0.7)) ^ 8)
 	plumes(o, 0.1, 0.05 * sin(t * 0.8), 0.06, t * 1.6, 0.05)
 	both(o, spread(FLAT, 0.02 + 0.01 * breath))
 end
@@ -112,7 +112,7 @@ function P.strut(o: Kit.Pose, p: number, i: Kit.Info)
 	o.neck, o.nose = 0.02 + 0.11 * nod, 0.03 - 0.09 * nod
 	o.look, o.tilt = -0.07 * wave(p, 0.08), -0.04 * wave(p, 0.3)
 	o.jaw = 0.02
-	fan(o, 0.12 - 0.1 * wave(p, 0.32, 2), 0.35 + 0.2 * wave(p, 0.44, 2))
+	fan(o, -0.85 - 0.1 * wave(p, 0.32, 2), 0.35 + 0.2 * wave(p, 0.44, 2))
 	plumes(o, 0.14, 0.1 * wave(p, 0.5), 0.07, TAU * p, 0.07)
 	put(o, -1, spread(FLAT, 0.04 + 0.03 * wave(p, 0.35)))
 	put(o, 1, spread(FLAT, 0.04 - 0.03 * wave(p, 0.35)))
@@ -130,7 +130,7 @@ function P.race(o: Kit.Pose, p: number, i: Kit.Info)
 	o.L, o.R = V3(-0.08, 0, 0), V3(-0.08, 0, 0)
 	o.jaw = 0.05 + 0.04 * wave(p, 0.5, 2)
 	local dash = clamp(i.accel / 36, 0, 1)
-	fan(o, 0.3 + 0.25 * on + 0.1 * wave(p, 0.6, 2), 0.3 - 0.1 * wave(p, 0.6, 2))
+	fan(o, -0.7 - 0.55 * on + 0.1 * wave(p, 0.6, 2), 0.3 - 0.1 * wave(p, 0.6, 2))
 	plumes(o, 0.28 + 0.1 * wave(p, 0.5, 2), 0.1 * wave(p, 0.5), 0.05, TAU * 2 * p, 0.1)
 	for side = -1, 1, 2 do
 		local pump = 0.1 * wave(p, if side < 0 then 0.3 else 0.8) -- крыло против ноги, как руки у бегуна
@@ -149,7 +149,7 @@ function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	both(o, spread(beat(keys(SPAN, u)), keys({ { 0, 0.2 }, { 0.2, 0.9 }, { 0.6, 0.95 }, { 0.9, 1 }, { 1, 0.9 } }, u)))
 	o.neck, o.nose = keys({ { 0, 0.15 }, { 0.3, 0 }, { 0.8, -0.2 }, { 1, -0.25 } }, u), keys({ { 0, 0.1 }, { 0.5, 0.05 }, { 1, 0 } }, u)
 	o.jaw = 0.04 + 0.3 * hill(u, 0.02, 0.12, 0.3, 0.5)
-	fan(o, keys({ { 0, 0.3 }, { 0.4, 0.2 }, { 0.8, -0.15 }, { 1, -0.2 } }, u), keys({ { 0, 0.2 }, { 0.5, 0.5 }, { 1, 1 } }, u))
+	fan(o, keys({ { 0, -1.05 }, { 0.4, -1 }, { 0.8, -1.2 }, { 1, -1.15 } }, u), keys({ { 0, 0.2 }, { 0.5, 0.5 }, { 1, 1 } }, u))
 	plumes(o, keys({ { 0, -0.3 }, { 0.4, 0.1 }, { 0.8, 0.5 }, { 1, 0.6 } }, u), 0, 0.12 + 0.12 * u, i.t * 5, 0.05)
 	paw(o, "L", keys(KICK, u), keys(TOES, u))
 	paw(o, "R", keys(KICK, max(0, u - 0.05)), keys(TOES, max(0, u - 0.05)))
@@ -159,14 +159,14 @@ function P.land(o: Kit.Pose, p: number, i: Kit.Info)
 	o.y -= 0.2
 	o.pitch -= 0.06
 	o.neck -= 0.15
-	fan(o, 0, 1)
+	fan(o, -0.8, 1)
 	both(o, spread(beat(0.4), 0.7))
 end
 
 ---------------------------------------------------------------------------
 -- Посадка: лапа вместо лифта
 ---------------------------------------------------------------------------
-local STEP = V3(0.75, 0.38, 0.45) -- куда ставит лапу: в сторону, над снегом, вперёд
+local STEP = V3(0.95, 0.38, 0.5) -- куда ставит лапу: в сторону, над снегом, вперёд
 local ON, TOP, SAT = 0.4, 0.84, 1.18 -- гость встал на лапу, лапа наверху, сел
 -- Точка на кости, как если бы всё шло с левого бока. p: в мерках модели от начала кости.
 local function spot(b: any, side: number, bone: string, p: Vector3): Vector3
@@ -188,7 +188,7 @@ function P.lift(o: Kit.Pose, p: number, i: Kit.Info)
 	o.look -= side * (0.95 - 0.7 * up) * give -- смотрит, куда гость ставит ногу
 	o.neck += (-0.3 + 0.4 * up) * give
 	o.nose += (-0.25 + 0.3 * up) * give
-	fan(o, 0.1 - 0.15 * give, 0.4 + 0.6 * max(give * (1 - up), stamp))
+	fan(o, -0.7 - 0.15 * give, 0.4 + 0.6 * max(give * (1 - up), stamp))
 	both(o, spread(FLAT, 0.03 + 0.1 * give * up))
 	put(o, -side, spread(FLAT, 0.03 + 0.22 * give)) -- дальнее крыло держит равновесие
 	if own.held then
@@ -216,18 +216,18 @@ function Bird.climb(one: any, t: number, tools: any): (Stance.Spec, any)
 	local toe = perch(b, one.side)
 	-- Левая нога встала на лапу, правая толкнулась, и лапа поехала вверх.
 	local lean = ease((t - 0.16) / (ON - 0.1))
-	local stand = toe + V3(-0.18, st - 0.12 * k * hill(t, ON, ON + 0.16, TOP - 0.2, TOP), 0.28 * k)
+	local stand = toe + V3(-0.5 * k, st - 0.12 * k * hill(t, ON, ON + 0.16, TOP - 0.2, TOP), 0.28 * k)
 	local push = ease((t - ON + 0.1) / 0.24)
 	local hip = (start + V3(0.25 * lean, st - 0.18 * hill(t, 0.2, 0.34, ON - 0.02, ON + 0.1), -0.1 * lean)):Lerp(stand, push)
 	local v = clamp((t - TOP + 0.08) / (SAT - TOP + 0.08), 0, 1)
-	hip = hip:Lerp(sit, ease(v)) + V3(0, 0.75 * hill(v, 0, 0.45, 0.55, 1), 0)
+	hip = hip:Lerp(sit, ease((v - 0.12) / 0.88)) + V3(0, 1.15 * hill(v, 0, 0.42, 0.5, 1), 0)
 	local yaw = -pi / 2 * (1 - ease((v - 0.1) / 0.8))
 	local settle = ease((t - SAT + 0.1) / 0.28)
 	local ride1 = hill(t, ON, ON + 0.2, TOP - 0.1, TOP + 0.05)
 	local thump = hill(t, TOP + 0.34, TOP + 0.4, TOP + 0.44, TOP + 0.6)
 	s.hip = (hip - V3(0, st, 0)) / k
-	s.lean = V3(0.3 * hill(t, 0.16, 0.34, ON + 0.05, TOP) + 0.45 * hill(v, 0.02, 0.3, 0.5, 0.95), yaw, 0.06 * ride1 * sin(t * 9)):Lerp(ride.lean, settle)
-	s.back = V3(0.12 * hill(t, 0.1, 0.3, ON, ON + 0.2) - 0.06 * ride1 + 0.3 * hill(v, 0.1, 0.35, 0.6, 1), 0, 0):Lerp(ride.back, settle) + V3(0.22 * thump, 0, 0)
+	s.lean = V3(-0.04 * hill(t, 0.16, 0.34, ON + 0.05, TOP) + 0.3 * hill(v, 0.02, 0.3, 0.5, 0.95), yaw, 0.06 * ride1 * sin(t * 9)):Lerp(ride.lean, settle)
+	s.back = V3(-0.04 * hill(t, 0.1, 0.3, ON, ON + 0.2) - 0.06 * ride1 + 0.3 * hill(v, 0.1, 0.35, 0.6, 1), 0, 0):Lerp(ride.back, settle) + V3(0.22 * thump, 0, 0)
 	s.look = V3(yaw * 0.9 + 0.7 * hill(t, 0.04, 0.16, 0.24, 0.36) * -1 + pi / 2 * 0.2, -0.45 * hill(t, 0.1, 0.24, ON, ON + 0.12) + 0.22 * ride1, 0):Lerp(ride.look, settle)
 	for side = -1, 1, 2 do
 		local any: any = s
@@ -292,7 +292,7 @@ function P.vault(o: Kit.Pose, p: number, i: Kit.Info)
 	o.neck += -0.14 * low + 0.1 * kick + 0.08 * snap
 	o.look -= side * (0.85 * own.glance)
 	o.nose += -0.15 * own.glance
-	fan(o, 0.1 + 0.2 * low - 0.2 * snap, 0.3 + 0.9 * snap)
+	fan(o, -1 + 0.2 * low - 0.2 * snap, 0.3 + 0.9 * snap)
 	both(o, spread(FLAT, 0.03 + 0.2 * kick))
 	put(o, -side, spread(FLAT, 0.03 + 0.3 * kick))
 	if own.held then
@@ -445,7 +445,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	o.nose = o.nose * calm - 0.35 * spy - 0.3 * drum - 0.12 * shake - 0.1 * air - 0.1 * sink + 0.1 * proud - 0.1 * aim - 0.25 * tap + 0.1 * bask
 	o.jaw = 0.02 + 0.35 * hill(t, SLAM - 0.04, SLAM + 0.04, SLAM + 0.2, SLAM + 0.4) + 0.25 * bask * max(0, sin(t * 13))
 	local open = 0.9 * spy + drum * (0.5 + 0.5 * shake) + 1.2 * max(sink, proud) + 0.5 * air + 0.9 * bask
-	fan(o, 0.1 - 0.25 * spy - 0.1 * drum + 0.3 * air - 0.35 * sink - 0.1 * proud + 0.3 * tap, 0.2 + open)
+	fan(o, -0.2 - 0.25 * spy - 0.1 * drum + 0.3 * air - 0.35 * sink - 0.1 * proud + 0.3 * tap, 0.2 + open)
 	plumes(o, 0.1 + 0.2 * drum - 0.25 * hill(t, JUMP, JUMP + 0.12, JUMP + 0.2, JUMP + 0.4) + 0.5 * hill(t, JUMP + 0.28, SLAM, SLAM + 0.05, SLAM + 0.5) + 0.25 * bask, 0.1 * lean, 0.08 + 0.2 * max(sink, proud), t * 7, 0.06 + 0.05 * drum)
 	local stroke = keys({ { 0, 0.3 }, { JUMP - 0.14, 0.7 }, { JUMP, 0.95 }, { JUMP + 0.2, -0.6 }, { JUMP + 0.34, 0.1 }, { SLAM - 0.16, 0.8 }, { SLAM + 0.16, -0.15 }, { SLAM + 0.4, 0.3 }, { TAP, 0.2 }, { TAP + 0.3, 0.55 }, { LONG, 0.2 } }, t)
 	local wide = min(1, 0.16 * spy + 0.34 * drum + 0.06 * shake + 0.7 * coil * (1 - air) + 0.95 * max(air, hill(t, SLAM - 0.3, SLAM - 0.2, SLAM + 0.06, SLAM + 0.46)) + 0.4 * proud + 0.16 * tap + 0.5 * bask)

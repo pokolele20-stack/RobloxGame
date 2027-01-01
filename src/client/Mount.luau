@@ -181,7 +181,7 @@ local function covers(b: Kit.Body, from: Vector3, to: Vector3): boolean
 	return max(low.X, low.Y, low.Z, 0) <= min(high.X, high.Y, high.Z, 1)
 end
 local function unveil(one: any, eye: Vector3, dt: number)
-	local b: Kit.Body? = if one and one.phase ~= "ride" then one.body else nil
+	local b: Kit.Body? = if one and one.phase ~= "ride" and not (one.phase == "up" and one.look.mound) then one.body else nil -- mound: вылетает из-под ног, игрок сразу сверху, прятать зверя в его главный миг незачем
 	if b and b.base and b.rig ~= veil.rig then
 		if veil.rig then
 			tint(0)
@@ -600,6 +600,7 @@ local function rider(one: One, dt: number)
 			base, want, swift = (one.look.arrive :: any)(one, base, dt, TOOLS)
 		end
 		one.at = base
+		b.own.guest = base:PointToObjectSpace(from.Position) -- где от зверя стоит игрок: вид уберёт с дороги голову, руку или крыло
 		if not one.look.arrive then -- свой приход сам решает, куда смотрит зверь
 			b.own.glance = 0.5 * one.side
 		end
@@ -844,6 +845,7 @@ local function rider(one: One, dt: number)
 	if one.phase == "come" and one.t >= one.gap then -- поза зова этого кадра уже стоит: посадка начнётся с неё
 		one.phase, one.t = "up", 0
 		one.at = one.goal
+		b.own.guest = nil
 		Saddle.shift(doll, one.goal:ToObjectSpace(floor))
 	end
 	one.shown = one.at
