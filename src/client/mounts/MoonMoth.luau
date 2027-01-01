@@ -91,22 +91,26 @@ function Moth.finish(o: any, b: any, dt: number)
 	local zeal: number = max(o.zeal, 0.55 * clamp(1.6 * fly, 0, 1) * (1 - o.still))
 	local was: number = own.beat
 	local boost: number = own.boost or 0
+	local soft = 1 -- частый взмах качает тело меньше: за короткий удар оно не успевает сдвинуться
 	if zeal < 0.04 then
 		own.beat = 0
 	else
 		local quick = if boost > 0.5 and was % 1 > DOWN then 7 else o.rate / (b.s / 1.594) ^ 0.5 + 0.9 * boost -- позвали взмахнуть посреди подъёма: крыло добирает верх сразу
 		own.beat = was + quick * dt
+		soft = min(1, (o.rate / quick) ^ 2)
 	end
 	own.boost = boost * exp(-dt * 4.5)
+	own.bob = (own.bob or 1) + (soft - (own.bob or 1)) * (1 - exp(-dt * (if soft < (own.bob or 1) then 30 else 5)))
+	local bob: number = zeal * own.bob
 	local p: number = own.beat % 1
 	b.phase = p
 	local amp = zeal * (0.72 + 0.3 * boost)
 	local s = stroke(p)
 	local push = cos(TAU * (p - 0.25)) -- 1 посреди удара вниз: там тело разгоняется сильнее всего, поэтому там же оно ниже всего
-	o.y = (o.y or 0) + PERCH + (CRUISE - PERCH) * fly - 0.36 * zeal * push
-	o.z = (o.z or 0) + 0.15 * zeal * push
-	o.pitch = (o.pitch or 0) + 0.055 * zeal * cos(TAU * (p - 0.5))
-	o.nose = (o.nose or 0) - 0.05 * zeal * cos(TAU * (p - 0.55))
+	o.y = (o.y or 0) + PERCH + (CRUISE - PERCH) * fly - 0.36 * bob * push
+	o.z = (o.z or 0) + 0.15 * bob * push
+	o.pitch = (o.pitch or 0) + 0.055 * bob * cos(TAU * (p - 0.5))
+	o.nose = (o.nose or 0) - 0.05 * bob * cos(TAU * (p - 0.55))
 	local feather = 0.24 * zeal * sin(TAU * p) -- вниз передним краем вниз, вверх торцом
 	local shiver = o.quiver * sin(b.t * 41)
 	for _, q in w do
@@ -587,7 +591,7 @@ local LONG = 4.6
 local SIT, JUMP, TOP, CATCH, SNOW, GULP = 1.72, 2.08, 2.62, 2.66, 3.78, 4.16 -- фонарик ушёл вверх, прыгнул, наверху, поймал, сел, проглотил свет
 Moth.trick = { long = LONG, sound = CATCH / LONG, event = "big" }
 -- Конец удочки: покачал влево, вправо, влево и дёрнул вверх. В studs от середины зверя.
-local SWAY = { { 0.5, 0.4 }, { 0.84, -2.7 }, { 1.2, 2.7 }, { 1.5, -2.1 }, { SIT, 0.3 } }
+local SWAY = { { 0.46, 0.6 }, { 0.82, -3.6 }, { 1.2, 4 }, { 1.52, -3 }, { SIT + 0.02, 0.4 } } -- шире и выше головы седока: с камеры игры он не закрывает огонёк
 local function bait(t: number): number
 	return keys(SWAY, t)
 end
@@ -604,12 +608,12 @@ function P.trick(o: any, p: number, i: Kit.Info)
 	-- Глаз не сводит с огонька: сперва усики, потом голова, за ней корпус.
 	local see = hill(t, 0.3, 0.55, 1.78, 1.95)
 	local head, body = bait(t - 0.09), bait(t - 0.2)
-	o.look += -0.3 * head * see
-	o.yaw = -0.045 * body * see
-	o.roll += -0.05 * body * see
-	o.x = 0.1 * body * see
-	o.tilt += 0.07 * body * see
-	o.nose += 0.08 * see
+	o.look += -0.21 * head * see
+	o.yaw = -0.033 * body * see
+	o.roll += -0.036 * body * see
+	o.x = 0.07 * body * see
+	o.tilt += 0.05 * body * see
+	o.nose += 0.16 * see
 	local itch = hill(t, 0.7, 1.5, SIT, SIT + 0.1)
 	o.quiver = 0.05 * itch
 	o.perk = hill(t, 0.25, 0.45, 2.7, 3.1) + 0.5 * hill(t, GULP, GULP + 0.14, GULP + 0.2, LONG)
@@ -667,14 +671,14 @@ function Moth.stunt(one: any, u: number, s: Stance.Spec, hands: any, dt: number,
 	local k: number = one.doll.k
 	local seat = Kit.seat(b).Position
 	local shoulder = seat + V3(0, 2.3 * k, 0)
-	local hand = shoulder + V3(1.15 + 0.12 * x, -0.1, -1.35) * k
+	local hand = shoulder + V3(1.15 + 0.09 * x, 0.15, -1.3) * k
 	hand = hand:Lerp(shoulder + V3(0.95, 1.25, -0.75) * k, yank):Lerp(shoulder + V3(1.15, 0.35, -1.3) * k, drop)
 	hand = (shoulder + V3(1.1, 0.5, 0.75) * k):Lerp(hand, out):Lerp(shoulder + V3(1.1, 0.5, 0.75) * k, away)
-	local aim = V3(x, 2.1 * big + 3.9 * big, -7.4 * big) + V3(0, rise, 0)
-	aim = aim:Lerp(V3(0.5, 12.5 * big + rise, -4.2 * big), yank):Lerp(V3(0.3, 6.6 * big + rise, -5.6 * big), drop)
+	local aim = V3(x * 1.1, 10.4 * big, -6.4 * big) + V3(0, rise, 0)
+	aim = aim:Lerp(V3(0.5, 14 * big + rise, -3.4 * big), yank):Lerp(V3(0.3, 6.6 * big + rise, -5.6 * big), drop)
 	local dir = (aim - hand).Unit
 	dir = V3(0.25, 0.9, 0.5).Unit:Lerp(dir, ease((t - 0.16) / 0.34)):Lerp(V3(0.25, 0.9, 0.5).Unit, away).Unit
-	local long = 5.4 * big * show
+	local long = 6.2 * big * show
 	local tip = hand + dir * long
 	-- Фонарик висит на нитке и догоняет её конец.
 	local string_ = 1.25 * big
@@ -691,6 +695,7 @@ function Moth.stunt(one: any, u: number, s: Stance.Spec, hands: any, dt: number,
 	if t < CATCH then
 		local hang = lamp - tip
 		lamp = tip + hang.Unit * clamp(hang.Magnitude, 0.01, string_ * 1.15)
+		lamp = V3(lamp.X, min(lamp.Y, tip.Y - 0.45 * string_ * show), lamp.Z) -- над концом удочки не взлетает
 	end
 	one.lamp, one.lampV = lamp, v
 	lamp = lamp:Lerp(mouth, held)
@@ -754,8 +759,8 @@ function Moth.stunt(one: any, u: number, s: Stance.Spec, hands: any, dt: number,
 	local sit = hill(t, SNOW - 0.03, SNOW + 0.09, SNOW + 0.12, SNOW + 0.45)
 	local fun = hill(t, 3.92, 4.08, 4.3, LONG - 0.05)
 	local tease = hill(t, 0.4, 0.6, SIT, SIT + 0.15)
-	s.back += V3(0.12 * tease - 0.22 * yank * (1 - drop) + 0.3 * jolt - 0.3 * hill(t, JUMP + 0.24, TOP, 2.74, 3.1) + 0.3 * sit - 0.12 * fun, -0.07 * x * tease, 0.05 * x * tease)
-	s.look += V3(-0.12 * x * tease, -0.1 * tease + 0.55 * yank * (1 - drop) + 0.15 * wow - 0.2 * sit + 0.1 * fun * sin(t * 15), 0)
+	s.back += V3(0.12 * tease - 0.22 * yank * (1 - drop) + 0.3 * jolt - 0.3 * hill(t, JUMP + 0.24, TOP, 2.74, 3.1) + 0.3 * sit - 0.12 * fun, -0.05 * x * tease, 0.035 * x * tease)
+	s.look += V3(-0.09 * x * tease, 0.12 * tease + 0.55 * yank * (1 - drop) + 0.15 * wow - 0.2 * sit + 0.1 * fun * sin(t * 15), 0)
 	s.hip += V3(0, 0.12 * hill(t, TOP - 0.08, TOP + 0.1, TOP + 0.18, 2.95), 0)
 	local pat = abs(sin((t - 3.92) * 11)) * fun
 	hands.rh = if hold > 0 then { p = hand, on = hold } else { free = fun }
