@@ -740,11 +740,17 @@ do
 	check("  после схода целый", pale() == 0 and Mount.veil.now == 0, string.format("%.2f", pale()))
 	for _, how in { "запрет", "смерть", "отмена" } do
 		start()
-		local most = 0
-		for _ = 1, math.max(30, (hid or 0) + 15) do look3() most = math.max(most, pale()) end -- зверь теперь подходит боком и закрывает позже
+		-- Обрывается там, где зверь просветлел в этом заходе: сторону и миг он каждый раз выбирает сам, а может и не закрыть.
+		local most, held, when = 0, nil, 0
+		for n = 1, math.ceil((look.board.long + 4) * HZ) do
+			look3()
+			most, when = math.max(most, pale()), n
+			if Mount.veil.hold > 0 and not held then held = n end
+			if most > 0.2 or held and n > held + 12 then break end
+		end
 		if how == "запрет" then me.attrs.Mount = nil elseif how == "смерть" then hum.Health = 0 me.attrs.Mount = nil else Mount.quit() end
 		for _ = 1, 4 * HZ do look3() end
-		check("  обрыв на просвечивании: " .. how, (most > 0.2 or not hid) and pale() == 0 and Mount.veil.now == 0, string.format("было %.2f, стало %.2f", most, pale()))
+		check("  обрыв на просвечивании: " .. how, (most > 0.2 or not held) and pale() == 0 and Mount.veil.now == 0, string.format("было %.2f, стало %.2f, закрыл на кадре %s (в первом заходе %s), обрыв на %d", most, pale(), tostring(held), tostring(hid), when))
 		clean("    и всё убрано")
 	end
 	Mount.source = source
