@@ -104,9 +104,12 @@ local function blocked(from: Vector3, way: Vector3): number? -- сколько �
 	return if hit and hit.Normal.Y < 0.6 then hit.Distance else nil
 end
 -- То же коробом: size.Z вдоль пути. Короб не видит того, во что упёрся с самого начала, поэтому рядом всегда идёт луч.
-local function boxed(at: CFrame, size: Vector3, way: Vector3): number?
+local function boxed(at: CFrame, size: Vector3, way: Vector3): (number?, BasePart?) -- и во что
 	local hit = Workspace:Blockcast(at, size, way, params)
-	return if hit and hit.Normal.Y < 0.6 then hit.Distance else nil
+	if hit and hit.Normal.Y < 0.6 then
+		return hit.Distance, hit.Instance
+	end
+	return nil, nil
 end
 local function less(a: number?, b: number?): number?
 	return if a and b then min(a, b) else a or b
@@ -1366,7 +1369,7 @@ local function drive(dt: number)
 	end
 	local mid, tall = V3(0, (low + high) / 2, 0), high - low
 	local reach = long + ride.v * 0.22 + 2.5
-	local ahead = boxed(at + mid, V3(half * 2, tall, 0.4), at.LookVector * reach)
+	local ahead, post = boxed(at + mid, V3(half * 2, tall, 0.4), at.LookVector * reach)
 	for _, x in { -0.8, 0, 0.8 } do
 		ahead = less(ahead, blocked((at * CF(x * half, 0.3, 0)).Position, at.LookVector * reach))
 	end
@@ -1406,7 +1409,12 @@ local function drive(dt: number)
 	if tight > 0 and shy == 0 then -- стена прямо перед носом: смотрит туда, где просторнее
 		local l = blocked((at * CF(0, 0.3, 0)).Position, (at * A(0, 0.7, 0)).LookVector * (long + 6)) or 99
 		local r = blocked((at * CF(0, 0.3, 0)).Position, (at * A(0, -0.7, 0)).LookVector * (long + 6)) or 99
-		shy = if abs(l - r) < 0.5 then (if ride.shy < 0 then -1 else 1) elseif l > r then 1 else -1
+		if abs(l - r) < 0.5 then -- столб: уходит от его середины, а если она против носа, то в прежнюю сторону
+			local x = if post then at:PointToObjectSpace(post.Position).X else 0
+			shy = if abs(x) > 0.1 then math.sign(x) elseif ride.shy < 0 then -1 else 1
+		else
+			shy = if l > r then 1 else -1
+		end
 	end
 	-- Обходит только то, у чего рядом пусто: перед стеной луч вбок тоже упирается, и зверь просто стоит.
 	local pass = 0

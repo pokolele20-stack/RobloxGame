@@ -24,6 +24,10 @@ Mounts.KIND = { -- вид и его файл в src/client/mounts
 	frost_narwhal = "FrostNarwhal",
 	candy_hippocampus = "CandyHippocampus",
 	toxic_angler = "ToxicAngler",
+	candy_glaucus = "CandyGlaucus",
+	toxic_hydra = "ToxicHydra",
+	star_anomalocaris = "StarAnomalocaris",
+	astral_leviathan = "AstralLeviathan",
 	shatter_bull = "ShatterBull",
 	lava_babirusa = "LavaBabirusa",
 	phoenix = "EmberPhoenix",
@@ -33,6 +37,7 @@ Mounts.KIND = { -- вид и его файл в src/client/mounts
 	dune_secretary = "DuneSecretary",
 	crystal_dragon = "CrystalSerpent",
 	magma_therizino = "MagmaTherizino",
+	celestial_qilin = "CelestialQilin",
 } :: { [string]: string }
 Mounts.DOWN = 1.4 -- дольше этого не слезает никто: сервер ждёт, прежде чем пустить на место лагеря
 -- Экран: чьего зверя сейчас нет во дворе, потому что он под седлом. role: его имя во дворе (Yard.name).
