@@ -4402,7 +4402,15 @@ local function mount_()
 		return true
 	end
 	check("верхом: волк во дворе", till(beside, 20) == true)
-	check("верхом: пришёл на зов", till(function() return Yard.beckon(uid) end, 12) == true)
+	local function call() -- позвал, как обучение: не чаще раза в три секунды
+		for _ = 1, 5 do
+			beside()
+			if Yard.beckon(uid) then return true end
+			task.wait(3)
+		end
+		return false
+	end
+	check("верхом: пришёл на зов", call())
 	local function big() -- большая кнопка «Верхом»
 		local o = layer() and layer():FindFirstChild("PetHim", true)
 		if not o or not o.Visible or not layer():FindFirstChildWhichIsA("Frame").Visible or not shows(L.t("mount_on"), "YardAsk") then return nil end
@@ -4451,7 +4459,8 @@ local function mount_()
 	local function mounted(name)
 		task.wait(1.2)
 		till(beside, 12)
-		Mount.press(uid)
+		call()
+		tap(name .. ": кнопка", till(function() beside() return big() end, 16), on, 4)
 		ride(name)
 	end
 	mounted("озеро верхом")
@@ -5317,9 +5326,10 @@ local function path_(cases)
 		check("путь: окно закрылось само", till(function() return title() == nil end, 8), title())
 		step("путь: тренировка", "g_drill")
 		lap("прокачка")
-		Hud.train_(data.Team[1])
+		for _, side in { C, server } do side.require(RS.Shared.Drill).TIME = 8 end
+		task.spawn(Hud.train_, data.Team[1]) -- возвращается только после итога
 		check("путь: тренировка идёт", till(function() return C.gui:FindFirstChild("Drill") end, 8))
-		local done = till(function() task.wait(0.34) C.mod("Drill").touch(Vector2.new(500, 400)) return find(L.t("camp"), C.gui.Drill) end, 60)
+		local done = till(function() task.wait(0.34) key(Enum.KeyCode.Space) return find(L.t("camp"), C.gui.Drill) end, 40)
 		check("путь: итог, дорога одна", done ~= nil and find(L.t("drill_next"), C.gui.Drill) == nil, screenNow())
 		task.wait(1.2)
 		tap("путь: из тренировки", done, function() return not Hud.training end, 4)

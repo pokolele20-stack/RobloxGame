@@ -196,7 +196,7 @@ end
 -- Раз в кадр. id: шаг на карточке, free: игрок свободен в лагере
 ---------------------------------------------------------------------------
 local stroked = 0 -- сколько секунд идёт поглаживание
-local helped = false
+local helped, unpaid = 0, 9 -- сколько раз просил доплату и секунд с последней просьбы
 local parked = false
 function Novice.update(id: string?, free: boolean, dt: number)
 	-- Погладил: сцена дошла хотя бы до середины и кончилась.
@@ -250,11 +250,14 @@ function Novice.update(id: string?, free: boolean, dt: number)
 		Hud.teach = false
 	end
 	if id == "g_up" then
-		if not helped then -- монет может не хватать: сервер один раз доплачивает
-			helped = true
+		local deal = Novice.deal(data)
+		-- Монет может не хватать, в том числе потратил их уже на этом шаге: сервер один раз доплачивает.
+		unpaid += dt
+		if helped < 4 and unpaid > 3 and not (deal and deal.can) then
+			helped += 1
+			unpaid = 0
 			Net.Send("First.Aid")
 		end
-		local deal = Novice.deal(data)
 		Hud.lead = deal and deal.id
 		glance = if Novice.again and Hud.window == "upgrades" and deal and not deal.can then glance + dt else 0
 	elseif Hud.lead then
@@ -265,7 +268,7 @@ end
 -- Ещё раз с начала: сделанное раньше не считается.
 function Novice.restart(data: any)
 	Novice.was = { hatched = data.hatched, runs = data.runs - 1, drills = drilled(data), did = table.clone(data.did or {}) }
-	Novice.again, glance, rode, buddy, helped = true, 0, 0, nil, false
+	Novice.again, glance, rode, buddy, helped, unpaid = true, 0, 0, nil, 0, 9
 	Hud.taught = false
 end
 

@@ -3,6 +3,7 @@
 -- Части: start (яйцо, заезд, итог), pet (погладить, верхом к ящику), build (стройка), up (прокачка), end (тренировка, окно), card (переход карточки, каждый второй кадр).
 local arg = string.split("--ARG", ":")
 local ru, part, pc = arg[1] == "ru", arg[2] or "start", arg[3] == "pc"
+local PLOT = tonumber(arg[4] or "") or 1 -- novice:ru:all:phone:2 другая сторона посёлка
 env.view = if pc then Vector2.new(1280, 720) else Vector2.new(844, 390)
 mod("L10n").locale = if ru then "ru-ru" else "en-us" mod("L10n").pick({})
 if not pc then mod("Controls").device = function() return "touch" end end
@@ -25,7 +26,7 @@ if from >= 2 then data.did.crate = 1 end
 State.set(data)
 me.FindFirstChild = function() end
 me.UserId, me.Parent = 1, true
-me.attrs.Plot, me.attrs.Home, me.attrs.Running = 1, if from == 0 then nil else "frost_jerboa:normal:1::" .. HIM .. ",snow_markhor:normal:1::" .. Rules.name("u1"), false
+me.attrs.Plot, me.attrs.Home, me.attrs.Running = PLOT, if from == 0 then nil else "frost_jerboa:normal:1::" .. HIM .. ",snow_markhor:normal:1::" .. Rules.name("u1"), false
 me.attrs.Decor, me.attrs.Box, me.attrs.Crate = Decor.pack(Decor.START[1]), if from == 2 or from == 3 then 1 else 0, if from == 2 or from == 3 then true else nil
 local function push() local a = me.attrs a.Coins, a.Speed = data.coins, data.speed State.set(data) end
 local function did(key) data.did[key] = (data.did[key] or 0) + 1 push() end
@@ -33,7 +34,7 @@ local function did(key) data.did[key] = (data.did[key] or 0) + 1 push() end
 local have, list, rev = {}, Decor.unpack(me.attrs.Decor), 0
 for _, q in list do have[q.id] = (have[q.id] or 0) + 1 end
 answers.Setting = function(key, on) data.settings[key] = on return { ok = true } end
-local field, r = Plots.yard(1), nil
+local field, r = Plots.yard(PLOT), nil
 local function tick_() return Rules.clock(me.attrs.Yard, now).t end
 answers["Yard.Beckon"] = function(uid)
 	local y, p, l = all[me], field:PointToObjectSpace(r.Position), field:VectorToObjectSpace(r.CFrame.LookVector)
@@ -83,7 +84,7 @@ Mount.move = function(_, vx, vz, yaw) r.CFrame = CF(r.Position + V3(vx, 0, vz) /
 local acts = {} do local real = Ui.button Ui.button = function(p, text, pos, size, color, act, o) local b = real(p, text, pos, size, color, act, o) table.insert(acts, { b, act }) return b end end
 Hud.init() Windows.init() Camp.build() Guide.init() Duo.init() Things.init() Yard.init() Build.init() Mount.init()
 World.zone(1)
-local cam, base = WS.CurrentCamera, Plots.yard(1)
+local cam, base = WS.CurrentCamera, Plots.yard(PLOT)
 cam.CameraType, cam.FieldOfView = Enum.CameraType.Custom, 70
 local back, film, frames = V3(0, 0, 1), false, 0
 local plain = shot
@@ -133,15 +134,15 @@ local function walk(to, near)
 end
 local parts, chain = {}, part == "all"
 function parts.card() -- печать и смена шага
-	stand(State.campSpawn().Position, Plots.nest(1, 1).Position)
-	back = (r.Position - Plots.nest(1, 1).Position) * V3(1, 0, 1)
+	stand(State.campSpawn().Position, Plots.nest(PLOT, 1).Position)
+	back = (r.Position - Plots.nest(PLOT, 1).Position) * V3(1, 0, 1)
 	go(2)
 	data.hatched, data.nests = 1, {} push()
 	for i = 1, 26 do one() one() pic("s", "gui") end
 end
 function parts.start()
-	stand(State.campSpawn().Position, Plots.nest(1, 1).Position)
-	back = (r.Position - Plots.nest(1, 1).Position) * V3(1, 0, 1)
+	stand(State.campSpawn().Position, Plots.nest(PLOT, 1).Position)
+	back = (r.Position - Plots.nest(PLOT, 1).Position) * V3(1, 0, 1)
 	go(2.5) pic("egg")
 	parts.hatch()
 end
@@ -220,9 +221,9 @@ function parts.all()
 	local step = Guide.show
 	local place
 	Guide.show = function(what, at, ...) place = at if what ~= id then print(string.format("%-8s %5.1f с", tostring(id), now - since), tostring(Hud.taught), data.did.put, me.attrs.Crate, no) id, since = what, now end return step(what, at, ...) end
-	stand(State.campSpawn().Position, Plots.nest(1, 1).Position)
-	back = (r.Position - Plots.nest(1, 1).Position) * V3(1, 0, 1)
-	go(1.5) pic("egg") walk(Plots.nest(1, 1).Position, 9) go(0.4)
+	stand(State.campSpawn().Position, Plots.nest(PLOT, 1).Position)
+	back = (r.Position - Plots.nest(PLOT, 1).Position) * V3(1, 0, 1)
+	go(1.5) pic("egg") walk(Plots.nest(PLOT, 1).Position, 9) go(0.4)
 	parts.hatch()
 	me.attrs.Home = "frost_jerboa:normal:1::" .. HIM .. ",snow_markhor:normal:1::" .. Rules.name("u1")
 	back = r.Position - gate

@@ -211,7 +211,7 @@ local function pose()
 		turn = -1.6 * exp(-7 * max(0, clock - 0.13)) * sin(max(0, clock - 0.13) * 21)
 	end
 	if top then
-		f.Position, k = UDim2.new(0.5, 150, 0, 118 - y), k * 0.8 -- правее заголовка окна
+		f.Position, k = UDim2.new(0.5, 196, 0, 118 - y), k * 0.8 -- правее заголовка окна
 	else
 		f.Position = UDim2.new(0.5, 0, 1, -122 + y)
 	end
