@@ -180,6 +180,9 @@ local function begin(r: any, launch: any)
 				Windows.close()
 				Hud.closeResult()
 				Camp.far(false)
+				if Yard.parked() then
+					RunView.ready()
+				end
 				RunView.begin(false, r.data.seed, r.data.stats, r.data.done, nil, r.data.home, r.data.open, r.data.calm, r.data.marks, nil, r.data.learn)
 			end)
 		else
@@ -189,6 +192,7 @@ local function begin(r: any, launch: any)
 		end
 	else
 		stay(launch) -- сервер не ответил
+		Yard.dash(false)
 		Hud.toast(L.t("failed"))
 	end
 end
@@ -201,6 +205,7 @@ local function startRun(world: number?)
 	Hud.world = world
 	Camp.leave()
 	Snow.leave()
+	Yard.dash(true)
 	local r = Net.Request("Run.Start", world)
 	while World.indoors do
 		task.wait() -- яйцо открыли перед самым стартом: сначала досмотреть
@@ -216,6 +221,7 @@ Net.On("Pair.Start", function(info: any)
 	Duel.clear()
 	Camp.leave()
 	Snow.leave()
+	Yard.dash(true)
 	Hud.show(false)
 	local r = info.run
 	if info.drive then

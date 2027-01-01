@@ -32,7 +32,7 @@ type Yard = {
 	new: string?, newAt: number, edited: number, due: number, wrote: number, -- wrote: сколько длится сама запись плана. due: с какой секунды план уже другой, а экраны этого ещё не знают
 	 retry: number, crate: Vector3?, gone: string, -- gone: кого сейчас нет дома, списком
 	seen: { [string]: boolean }?, back: { [string]: string }, tired: { [string]: number }, left: { [string]: number }, swapAt: number, -- seen: кто здесь уже жил, back: откуда вернётся, tired: до какой секунды отдыхает тот, кому не нашлось места
-	call: { role: string, x: number, z: number, yaw: number, done: boolean?, try: number, at: number }?, heard: string?,
+	call: { role: string, x: number, z: number, yaw: number, done: boolean?, try: number, at: number }?, heard: string?, line: { string }, -- line: кто за кем стоял в упряжке у двора
 }
 local yards: { [Player]: Yard } = {}
 
@@ -79,10 +79,52 @@ function Paths.out(player: Player, why: string, uid: string?)
 	outs[player] = list
 	list[why] = uid :: any
 end
+-- Вернулись с заезда: упряжка стоит у двора в постромках, пока хозяин смотрит итог (клиент: YardSled). Домой по его слову, а промолчал, так через PARK секунд.
+local PARK = 14
+local parks: { [Player]: number } = {}
+function Paths.park(player: Player)
+	local data = P.get(player)
+	local live: { [string]: number }, list: { string } = {}, {}
+	for _, one in Rules.home((player:GetAttribute("Home") :: string?) or "") do
+		live[one.role] = Walk.body(one.s).tall
+	end
+	for _, uid in if data then data.Team else {} do
+		local role = Rules.name(uid)
+		if live[role] then
+			table.insert(list, role)
+		end
+	end
+	table.sort(list, function(a, b) -- в этом порядке стоят от саней, в этом и отпускают: первый из пары с той стороны, где двор
+		return if live[a] ~= live[b] then live[a] > live[b] else a < b
+	end)
+	if #list > 0 then
+		parks[player] = Paths.now() + PARK
+		player:SetAttribute("Parked", table.concat(list, ","))
+	end
+end
+function Paths.free(player: Player)
+	if parks[player] then
+		parks[player] = nil
+		local y = yards[player]
+		if y then
+			y.line = {}
+			for role in string.gmatch((player:GetAttribute("Parked") :: string?) or "", "%w+") do
+				table.insert(y.line, role)
+			end
+		end
+		player:SetAttribute("Parked", nil)
+	end
+end
 local function gone(player: Player): { [string]: string } -- и откуда вернётся: с тренировки через настил, остальные с дороги
 	local out: { [string]: string } = {}
 	for why, uid in outs[player] or {} do
 		out[Rules.name(uid)] = if why == "drill" then "deck" else "road"
+	end
+	if parks[player] and (Paths.now() > parks[player] or player:GetAttribute("Running") == true) then
+		Paths.free(player)
+	end
+	for role in string.gmatch(if parks[player] then (player:GetAttribute("Parked") :: string?) or "" else "", "%w+") do
+		out[role] = "sled"
 	end
 	if player:GetAttribute("Running") == true then
 		local data = P.get(player)
@@ -103,6 +145,7 @@ end
 -- Откуда зверь приходит: с дороги, с настила (дождался места) или от гнёзд (только появился).
 local DOORS: { [string]: Walk.Door } = {
 	road = { x = 6, z = 12, n = Walk.DOOR.road, wait = 3.2 },
+	sled = { x = 6, z = 12, n = Walk.DOOR.road, wait = 2.9 }, -- из упряжки: отпустят, отряхнётся, добежит
 	deck = { x = 0, z = 78, n = Walk.DOOR.deck, wait = 1.6 },
 	nest = { x = -10, z = 10, n = Walk.DOOR.nest, wait = 1.8 },
 }
@@ -180,7 +223,8 @@ local function settle(player: Player, y: Yard, now: number, fill: boolean?)
 		local door = if first or fill == nil then nil elseif y.back[one.role] then DOORS[y.back[one.role]] elseif seen[one.role] then DOORS.deck else DOORS.nest
 		if door then
 			door = table.clone(door)
-			door.wait += late
+			local turn = if y.back[one.role] == "sled" then table.find(y.line, one.role) else nil
+			door.wait += if turn then (turn - 1) * 0.5 else late
 			late += 0.45
 		end
 		if Walk.add(S, one, nil, door, now) then
@@ -484,12 +528,12 @@ function Paths.join(player: Player)
 	yards[player] = {
 		S = Walk.new(Decor.unpack(L), math.random(1, 1e6), now, crate), L = L, crate = crate, gone = "", home = "", box = box, goal = nil :: number?, hurry = false, job = nil :: thread?,
 		new = nil :: string?, newAt = 0, edited = 0, due = math.huge, wrote = 0, retry = 0,
-		seen = nil :: { [string]: boolean }?, back = {}, tired = {}, left = {}, swapAt = now + SWAP, call = nil :: any, heard = nil :: string?,
+		seen = nil :: { [string]: boolean }?, back = {}, tired = {}, left = {}, swapAt = now + SWAP, call = nil :: any, heard = nil :: string?, line = {} :: { string },
 	}
 	box.Parent = player
 end
 function Paths.leave(player: Player)
-	yards[player], outs[player] = nil, nil
+	yards[player], outs[player], parks[player] = nil, nil, nil
 end
 function Paths.Init()
 	Players.PlayerAdded:Connect(Paths.join)

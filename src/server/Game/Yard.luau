@@ -154,7 +154,17 @@ local function leave(player: Player)
 end
 
 local function watch(player: Player)
+	local own = true -- ехал на своих санях: только тогда упряжка вернулась вместе с ним
+	player:GetAttributeChangedSignal("Rides"):Connect(function()
+		own = own and player:GetAttribute("Rides") == nil
+	end)
 	player:GetAttributeChangedSignal("Running"):Connect(function()
+		if player:GetAttribute("Running") == true then
+			own = player:GetAttribute("Rides") == nil
+			Paths.free(player)
+		elseif own and plotOf(player) > 0 then
+			Paths.park(player)
+		end
 		if player:GetAttribute("Running") ~= true and plotOf(player) > 0 then
 			local c = Rules.clock(mark(player), Yard.now())
 			if not c.held then
@@ -168,6 +178,7 @@ function Yard.Init()
 	local num = T.number(-200, 200)
 	Net.Listen("Yard.Pet", { rate = { burst = 3, perSecond = 1 }, args = { T.integer(0, 2 ^ 53), T.string(12), T.integer(0, 9), num, num, num, T.number(-1e12, 1e12) }, handler = pet })
 	Net.Listen("Yard.Leave", { rate = { burst = 3, perSecond = 1 }, args = {}, handler = leave })
+	Net.Listen("Yard.Free", { rate = { burst = 2, perSecond = 0.5 }, args = {}, handler = Paths.free }) -- итог заезда закрыт: упряжка бежит домой
 	Net.Handle("Yard.Beckon", { rate = { burst = 4, perSecond = 1 }, args = { T.string(40), T.optional(T.number(-4, 4)) }, handler = function(player: Player, uid: string, eyes: number?)
 		return Net.ok(beckon(player, uid, eyes))
 	end })

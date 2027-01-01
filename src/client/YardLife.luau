@@ -1289,6 +1289,7 @@ type Tuck = { x: number, v: number, goal: number, chains: { { number } } } -- x:
 export type Pet = {
 	role: string, kind: string, s: string, m: string, g: string, part: Part, rig: Rig.Rig, act: Acting.State, track: Walk.Track, c: number, at: CFrame, busy: boolean, -- kind: чей день, c: секунда двора, до которой он дожил
 	extra: ((number) -> Acting.Place?)?, -- прыжок с дорожки и обратно
+	parked: boolean?, gone: boolean?, shift: number?, look: number?, show: { any }?, since: number?, till: number?, -- parked: стоит в упряжке у двора, gone: убегает в заезд (оба живут по своим часам: shift). look: как крепко смотрит на хозяина, show: что делает в пути, off от since. till: когда добежит
 	folds: { [string]: Vector3 }?, off: Vector3, turn: number, last: Vector3?, runs: boolean, age: number, doing: Doing?, done: number?, drop: Drop?, floor: ((x: number, z: number) -> number)?, rise: number, pull: number, air: boolean, -- done: начало дела, которое уже не играть. drop: спрыгивает с вещи, floor: пока опора под ним она. rise: скорость вверх. off, turn: насколько он ещё не догнал исправленный план
 	rest: { t: number, raw: { [string]: Vector3 }?, aims: { any }, grip: { [string]: { any } }?, close: number }?, go: Vector3, -- rest: что осталось от оборванной сцены, гаснет за REST секунд. go: скорость тела
 	tuck: Tuck?, ahead: Ahead?, slip: { v: Vector3, t: number, drag: boolean, jump: boolean }?, -- slip: погладили на бегу или на скольжении, докатывается
@@ -1414,7 +1415,7 @@ function Life.wrap(yard: Yard, rig: Rig.Rig, track: Walk.Track): Pet
 	}
 	local print = if track.role ~= "visit" then kind elseif rig.gait == "biped" or rig.gait == "bird" then "guard" elseif rig.gait == "hop" then "imp" else "chief" -- чей след
 	act.onFoot = function(name: string, p: Vector3)
-		if pet.warm then
+		if pet.warm or p.Z < 0 then -- на дороге следы не дворовые
 			return
 		end
 		if yard.foot and not (name == "LegFL" or name == "LegFR") then -- задняя ступает в след передней
@@ -2318,6 +2319,12 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 		act.free = false
 		place = where(pet, pet.c)
 	end
+	if pet.show and not hold then
+		pet.since = pet.since or pet.c
+		for _, m in pet.show do
+			table.insert(moves, { name = m.name, at = pet.since + m.off, time = m.time, k = m.k, dir = m.dir })
+		end
+	end
 	if pet.drop then
 		local fly = pet.drop.fly
 		local on = pet.drop.on
@@ -2441,6 +2448,8 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: Rules.Clock, eye: Ve
 	local goal, k = nil :: Vector3?, 0
 	if hold and not hold.out then
 		goal, k = eye, 0.95
+	elseif pet.look and not hold then
+		goal, k = eye, pet.look
 	elseif not hold and doing then
 		local see
 		for _, l in doing.scene.look or {} do

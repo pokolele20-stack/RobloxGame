@@ -60,6 +60,17 @@ if others then
 	local names = { N = "frost_narwhal", M = "frost_mammoth", K = "snow_markhor", P = "leaf_pangolin", T = "grove_tortoise", S = "spirit_stag", J = "frost_jerboa", W = "storm_wolf", B = "moss_shoebill", L = "sun_lion", D = "night_panther", Q = "celestial_qilin", A = "dune_ammit", U = "candy_baku", Y = "yeti_king", R = "lava_babirusa", E = "ember_tarsier", O = "sand_moloch", I = "crystal_dimetrodon", V = "void_tarasque", H = "magma_therizino", C = "dune_secretary", Z = "shroom_armadillo", X = "phoenix", G = "nebula_quetzal", F = "inferno_dragon", ["1"] = "toxic_hydra", ["2"] = "astral_leviathan", ["3"] = "prism_mantis", ["4"] = "star_anomalocaris", ["5"] = "crystal_nautilus", ["6"] = "candy_glaucus", ["7"] = "candy_hippocampus", ["8"] = "candy_kraken", ["9"] = "toxic_angler", ["0"] = "moon_moth", a = "crystal_dragon" }
 	me.attrs.Home = string.gsub(others, "%w", function(c) return names[c] .. ":normal:10," end)
 end
+local road = view == "back" or view == "dash" -- back_<eye|side>: упряжка вернулась и бежит домой, dash_: срывается из двора в заезд. _gWKJ: кто в упряжке, _n2: чей крупный план, _p2: план участка
+if road then
+	local letter = string.match(arg, "_g(%u%w*)") or "WKJLT"
+	local names = { N = "frost_narwhal", M = "frost_mammoth", K = "snow_markhor", P = "leaf_pangolin", T = "grove_tortoise", S = "spirit_stag", J = "frost_jerboa", W = "storm_wolf", B = "moss_shoebill", L = "sun_lion", D = "crystal_dragon", Y = "yeti_king", R = "dune_secretary", F = "phoenix", H = "toxic_hydra", V = "void_tarasque", C = "crystal_nautilus" }
+	local list, home, crew = {}, {}, {}
+	for c in string.gmatch(letter, ".") do list[#list + 1] = names[c] .. ":normal:20" end
+	pets, t = team(list)
+	for _, u in t do home[#home + 1] = `{pets[u].s}:normal:10::{Rules.name(u)}` crew[#crew + 1] = Rules.name(u) end
+	State.set(state({ speed = 9e6, best = BEST, rebirths = REB, pets = pets, team = t, tread = 4, runs = 20, hatched = 20, sled = "sled_husky", settings = { mill = true } }))
+	me.attrs.Home, me.attrs.Team, me.attrs.Sled, _G.Crew = table.concat(home, ","), table.concat(list, ","), "sled_husky", crew
+end
 me.UserId = 1
 local function thick() local r, list = Random.new(seed), {} for _ = 1, 400 do if #list < 40 then local t = { id = Decor.order[r:NextInteger(1, #Decor.order)], cx = r:NextInteger(0, 17), cz = r:NextInteger(0, 27), r = r:NextInteger(0, 3) } if Decor.free(list, t) then table.insert(list, t) end end end return Decor.pack(list) end
 me.attrs.Decor = if field == 0 then "" elseif field == 4 then thick() else Decor.pack(Decor.START[field])
@@ -75,6 +86,26 @@ local VIEW = { far = { V3(6, 15, -42), V3(-2, 5, 52), 60 }, eye = { V3(1.5, 6.5,
 local ready = false
 local function lens()
 	if view == "pet" and ready then return end
+	if road then
+		local y = Yard.all[me]
+		local pet = y and (y.by[_G.Crew[tonumber(string.match(arg, "_n(%d)") or "") or 1]] or _G.Him)
+		_G.Him = pet or _G.Him
+		cam.CameraType = Enum.CameraType.Scriptable
+		if one == "side" and pet and pet.c > -1e8 then
+			local p, h = base:PointToObjectSpace(pet.at.Position), math.max(pet.rig.height, pet.rig.size.Z)
+			_G.Eye = if _G.Eye then _G.Eye:Lerp(p, 0.22) else p
+			local r = base:VectorToObjectSpace(pet.at.RightVector) * (if string.find(arg, "_left") then -1 else 1)
+			_G.Side = if _G.Side then _G.Side:Lerp(r, 0.07) else r
+			local o = _G.Eye + V3(0, 0.45 * pet.rig.height - 0.2 * p.Y, 0)
+			cam.CFrame, cam.FieldOfView = base * CFrame.lookAt(o + (_G.Side :: Vector3).Unit * 2 * h + V3(0, 0.25 * h, 0), o), 45
+		elseif view == "dash" then
+			cam.CFrame, cam.FieldOfView = base * CFrame.lookAt(V3(14, 11, -24), V3(-2, 3, 30)), 70
+		else
+			local at = real:GetPivot()
+			cam.CFrame, cam.FieldOfView = CFrame.lookAt(at * V3(0, 7, 15), at * V3(0, 1, -12)), 70
+		end
+		return
+	end
 	local v = VIEW[view] or VIEW.wide
 	local guest = Yard.all[me] and Yard.all[me].by.visit
 	if view == "chase" and guest then -- камера сбоку от гостя из упряжки
@@ -110,7 +141,7 @@ local function step(dt)
 end
 lens()
 do -- дальнего в кадре не видно, а запись перебирает всё на каждом кадре
-	local mid = (base * CFrame.new(0, 0, 40)).Position
+	local mid = (base * CFrame.new(0, 0, if road then 0 else 40)).Position
 	Camp.update(1 / 30, true)
 	for _, p in Rig.root:GetDescendants() do
 		if p:IsA("BasePart") and p.Anchored and ((p.Position - mid) * V3(1, 0, 1)).Magnitude - math.max(p.Size.X, p.Size.Z) / 2 > 75 and not p:FindFirstAncestor("Yards") and not (p:FindFirstAncestorWhichIsA("Model") and p:FindFirstAncestorWhichIsA("Model"):GetAttribute("Skin")) then p:Destroy() end
@@ -132,6 +163,30 @@ _G.Mark = function(f)
 	f.p.man = parts
 end
 local STEP = 1 / hz
+if road then
+	local WalkS, y = require(Shared.Walk), plans[me]
+	local sec = tonumber(string.match(arg, "_l(%d+)") or "") or 7
+	if view == "back" then
+		y.S.pets = {} y.fresh = true
+		for _ = 1, 6 do step(1 / 30) end
+		me.attrs.Parked = table.concat(_G.Crew, ",")
+		real:PivotTo(if one == "side" then base * CFrame.new(-60, 3, -40) else Yard.stand())
+		for i = 1, hz * sec do
+			if i == math.floor(hz * 2.2) then
+				me.attrs.Parked = nil
+				for k, one in Rules.home(me.attrs.Home) do WalkS.add(y.S, one, nil, { x = 6, z = 12, n = WalkS.DOOR.road, wait = 2.9 + 0.5 * (k - 1) }, now) end
+				y.fresh = true
+			end
+			step(STEP) snap()
+		end
+	else
+		Yard.dash(true)
+		local was = os.clock()
+		for i = 1, hz * sec do task.wait() step(STEP) snap() end
+		for _, pet in Yard.all[me].pets do print(pet.s, pet.gone, pet.till and pet.till - pet.c) end
+	end
+	return tapeOut()
+end
 if view == "call" then
 	local WalkS, y, pet = require(Shared.Walk), plans[me], Yard.all[me].pets[1]
 	local hand = V3(tonumber(string.match(arg, "_x(%-?%d+)") or "") or 3, 0, tonumber(string.match(arg, "_z(%d+)") or "") or 14)

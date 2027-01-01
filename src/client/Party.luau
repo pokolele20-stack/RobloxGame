@@ -98,6 +98,8 @@ local function tie(rope: Part, a: Vector3, b: Vector3, thick: number)
 	table.insert(Rig.moveFrames, CFrame.lookAt(a + gap / 2, b))
 end
 
+Party.tie, Party.SLED, Party.TOW = tie, SLED, TOW
+
 local MID: { [string]: Vector3 } = {}
 -- Середина груди внутри зверя. Без замера берётся середина тела.
 local function chest(rig: Rig.Rig): CFrame
@@ -116,6 +118,7 @@ local function chest(rig: Rig.Rig): CFrame
 	end
 	return rig:node(ring[1]) * CFrame.new(mid :: Vector3 * rig.scale)
 end
+Party.chest = chest
 
 -- flair: ключ набора (shared/Packs), из которого цветной след за полозьями.
 -- kit: упряжка гонки вдвоём, у обоих одна и та же. paint: цвет постромок и флажка, по нему видно, чьи сани, reach: рост зверей.
@@ -417,6 +420,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		vx = 0
 	end
 	self.wasX = x
+	self.call = (self.call or 0) + dt
 	-- Крен и нос на пружинах: сани ложатся в поворот, выравниваются с перелётом, задирают нос на разгоне и клюют им при ударе.
 	self.noseV += math.clamp(v - self.wasV, -40, 40) * 0.075
 	self.wasV = v
@@ -626,9 +630,14 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 				Trace.stamp(p.rig)
 			end
 		end
-		anim.crouch = self.cower * 0.7
+		local fear = self.cower
+		if p.join then -- добежал, и только потом оборачивается
+			local u = math.clamp((self.call - p.join.at) / 0.45, 0, 1)
+			fear *= u * u * (3 - 2 * u)
+		end
+		anim.crouch = fear * 0.7
 		-- У края дороги лапы встают на бордюр. Повёрнутый зверь достаёт до него и длиной.
-		local turn = self.cower * (if p.lane > 0 then 2.5 else -2.5) + p.lean + (p.veer or 0)
+		local turn = fear * (if p.lane > 0 then 2.5 else -2.5) + p.lean + (p.veer or 0)
 		anim.face = turn
 		anim.road = if math.abs(px) + p.body.half + p.rig.size.Z * 0.5 * math.abs(math.sin(turn)) > Balance.TRACK_HALF - 1 + over then px else nil
 		if jolt then
@@ -646,6 +655,10 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 			end)
 		end
 		local petAt = Path.frame(ahead, px, up + (p.lift or 0)) * CFrame.Angles(0, turn, 0) -- lift: в сцене натянутая постромка приподняла зверя
+		local pace: number? = nil
+		if p.join then
+			petAt, pace = self:arrive(p, petAt, d, px)
+		end
 		if p.nod then -- скачет дугами: на взлёте задирает нос, на спуске ныряет
 			petAt *= CFrame.Angles(p.nod, 0, 0)
 		end
@@ -674,7 +687,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 				relic:before(bones or dt, p.speed or v)
 				p.push, p.lift = relic.push, relic.lift
 			end
-			Animator.step(p.rig, bones or dt, petAt, p.mood or mood, p.speed or v)
+			Animator.step(p.rig, bones or dt, petAt, if pace then "run" else p.mood or mood, pace or p.speed or v)
 			if relic then
 				relic:after(bones or dt, petAt, p.speed or v)
 			end
@@ -685,6 +698,19 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 			p.hook = petAt:ToObjectSpace(chest(p.rig))
 		end
 		p.neck = (petAt * p.hook).Position
+		local join = p.join
+		if join then -- петля лежит на снегу, а добежал, так она взлетает ему на грудь
+			local u = math.clamp((self.call - join.at + 0.06) / 0.2, 0, 1)
+			if u > 0 and not join.on then
+				join.on = true
+				if self.loud then
+					Sound.play("lane", 1.25 + 0.1 * p.row, 0.5)
+				end
+			end
+			local low = Path.frame(d + p.ahead + 1, px, 0.2).Position
+			p.neck = low:Lerp(p.neck, u * u * (3 - 2 * u)) + Vector3.yAxis * 1.3 * math.sin(math.pi * u)
+			p.join = if self.call > join.at + 0.45 then nil else join
+		end
 		if p.trail then
 			Fx.short(p.trail, p.tail + 1, v)
 		end
@@ -745,6 +771,31 @@ function Party.bind(self: any)
 		from = knot
 		i += if pair then 2 else 1
 	end
+end
+
+-- Старт из двора: упряжка вбегает в кадр из-за саней и на ходу встаёт в постромки, передние первыми. last: к этой секунде стоят все.
+local PACE, SOFT = 40, 0.15 -- скорость и насколько плавно тормозит
+function Party.gather(self: any, last: number)
+	self.call = 0
+	local rows = #self.lines
+	for i, p in self.pets do
+		local way = if p.lane ~= 0 then math.sign(p.lane) elseif p.row % 2 == 0 then -1 else 1
+		p.join = { at = last * (1 - 0.48 * (p.row - 1) / math.max(rows - 1, 1)) - (if p.lane > 0 then 0.09 else 0), out = way * (self.sled.size.X / 2 + p.body.half + 1.6), on = false }
+	end
+end
+function Party.arrive(self: any, p: any, at: CFrame, d: number, px: number): (CFrame, number?)
+	local left = p.join.at - self.call
+	if left <= 0 then
+		return at, nil
+	end
+	local far = PACE * (left - SOFT * (1 - math.exp(-left / SOFT)))
+	local merge = math.max(11, p.ahead - self.sled.size.Z / 2) -- отсюда сворачивает к своему месту
+	local function side(back: number): number
+		local u = math.clamp(back / merge, 0, 1)
+		return px + (p.join.out - px) * u * u * (3 - 2 * u)
+	end
+	local lean = math.atan((side(far) - side(far + 0.4)) / 0.4)
+	return Path.frame(d + p.ahead - far, side(far), 0) * CFrame.Angles(0, -lean, 0), PACE * (1 - math.exp(-left / SOFT))
 end
 
 -- Сцена сама ведёт зверя: ставит его и помнит, где у него грудь.

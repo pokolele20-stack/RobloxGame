@@ -34,6 +34,7 @@ local Gate = require(script.Parent.Gate)
 local GateFilm = require(script.Parent.GateFilm)
 local Giants = require(script.Parent.Giants)
 local World = require(script.Parent.World)
+local Yard = require(script.Parent.Yard)
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
 local SnowTrail = require(script.Parent.SnowTrail)
@@ -267,6 +268,11 @@ local function updateWild(dt: number, s: Sim.State)
 end
 
 -- crew: готовая упряжка из фильма. Её звери бегут дальше с того же шага, и на стыке не надо строить новых.
+local ready = false -- упряжка так и стояла в постромках: второй заезд подряд, сбегаться некому
+function RunView.ready()
+	ready = true
+end
+local TURN = 1.55 -- когда камера начинает возвращаться за сани
 function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, done: { number }?, crew: any, home: number?, open: number?, calm: boolean?, marks: { any }?, pair: PairView.Info?, learn: { [string]: number }?)
 	-- home: из какого мира едем, open: последний открытый, calm: великаны новичка не трогают. learn: чего игрок (или каюр, если это пассажир) ещё не знает.
 	-- pair: сани на двоих. У пассажира упряжка и дорога чужие.
@@ -329,6 +335,10 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	if not guest then
 		SnowTrail.begin(marks, pair ~= nil)
 	end
+	if not pair and not intro and not ready then
+		(party :: any):gather(TURN - 0.1)
+	end
+	ready = false
 	if pair then
 		(party :: any):update(0, s.d, s.x, 0, 0, 0, "idle")
 		PairView.begin(pair, s, party)
@@ -584,8 +594,12 @@ local function home()
 		stop()
 		local root = character()
 		if root then
-			root.CFrame = State.landing()
+			local stand = if State.near then nil else Yard.stand() -- упряжка ждёт у двора: игрок за ней, и видно и её, и двор
+			root.CFrame = stand or State.landing()
 			root.AssemblyLinearVelocity = Vector3.zero
+			if stand then
+				Env.camera().CFrame = CFrame.lookAt(stand * Vector3.new(0, 7, 15), stand * Vector3.new(0, 1, -12))
+			end
 		end
 	end)
 end
@@ -1106,7 +1120,6 @@ local function swing(u: number, x: number, behind: Spot, ahead: Spot): (Spot, Sp
 	return pos, look
 end
 
-local TURN = 1.55 -- когда камера начинает возвращаться за сани
 local BACK = 0.8
 
 -- Рекорд хозяина саней: по нему решается, впервые ли этот мир.

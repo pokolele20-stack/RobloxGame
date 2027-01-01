@@ -200,6 +200,30 @@ do
 	me:SetAttribute("Home", "frost_jerboa:normal:10") run(3) local n = 0 for _, k in read() do n += if k.role ~= "visit" then 1 else 0 end check("жильцы ушли в упряжку", n == 1, n)
 	Paths.leave(me)
 end
+-- Дорога двор, сани, двор: кто в упряжке, в плане не живёт; вернулись, стоят у двора (Parked), по слову хозяина или сами через 14 с идут домой.
+do
+	local me, T = Instance.new("Folder"), 6e8
+	Paths.now = function() return T end
+	local a, b, c = Rules.name("wolf-1"), Rules.name("mark-2"), Rules.name("lion-3")
+	local one, two, three = `storm_wolf:normal:40:normal:{a}`, `snow_markhor:normal:20:normal:{b}`, `sun_lion:normal:9:normal:{c}`
+	people[me] = { at = Vector3.zero, data = { Intro = true, Settings = {}, Met = {}, Team = { "wolf-1", "mark-2" } } }
+	me:SetAttribute("Decor", Decor.pack(Decor.START[2])) me:SetAttribute("Home", `{one},{two},{three}`)
+	Paths.join(me)
+	local frames = 0
+	local function run(secs) for _ = 1, secs * 60 do T += 1 / 60 frames += 1 Paths.step() if frames % 15 == 0 then task.wait() end end end
+	local function here() local out = {} for _, k in Walk.read(me.Walk.Value) do if k.till == nil or k.till > T then out[k.role] = true end end return out end
+	local function parked() return me:GetAttribute("Parked") end
+	run(4) local h = here() check("дома трое", h[a] and h[b] and h[c], me.Walk.Value:len())
+	me:SetAttribute("Running", true) run(3) h = here() check("в заезде упряжки дома нет", not h[a] and not h[b] and h[c])
+	me:SetAttribute("Running", false) Paths.park(me) check("вернулись: упряжка у двора", parked() and string.find(parked(), a) and string.find(parked(), b) and not string.find(parked(), c), parked())
+	run(2) h = here() check("пока стоит в постромках, в плане её нет", not h[a] and not h[b])
+	me:SetAttribute("Running", true) Paths.free(me) run(2) check("второй заезд подряд снимает отметку", parked() == nil, parked())
+	run(2) me:SetAttribute("Running", false) Paths.park(me) run(1) Paths.free(me) run(3) h = here() check("отпустили: идут домой", parked() == nil and h[a] and h[b], parked())
+	run(8) me:SetAttribute("Running", true) run(2) me:SetAttribute("Running", false) Paths.park(me) run(13) check("молчит: стоят до 14 с", parked() ~= nil) run(5) h = here() check("а потом сами домой", parked() == nil and h[a] and h[b], parked())
+	run(8) me:SetAttribute("Running", true) run(2) me:SetAttribute("Home", `{two},{three}`) me:SetAttribute("Running", false) Paths.park(me) check("проданный в упряжке не стоит", parked() == b, parked())
+	Paths.leave(me) Paths.free(me) check("вышел из игры: без ошибок", true)
+	me:SetAttribute("Parked", nil) people[me].data.Team = {} Paths.join(me) Paths.park(me) check("пустая упряжка: отметки нет", parked() == nil) Paths.leave(me)
+end
 check("ступень двора растёт", Rules.level(1, 0) == 1 and Rules.level(2, 0) == 1 and Rules.level(3, 0) == 2 and Rules.level(1, 1) == 2 and Rules.level(6, 0) == 3 and Rules.level(1, 3) == 3)
 print(table.concat(log, "\n")) print("провалов " .. fails)
 return fails

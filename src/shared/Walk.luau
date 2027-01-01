@@ -667,6 +667,75 @@ local function trace(F: Field, flood: Flood, to: number, rho: number): { Point }
 	return list
 end
 
+-- Дорога из двора к дороге: ломаная до места, откуда прыгать. Чем ближе к ограде подойдёт, тем короче прыжок,
+-- но обходить ради этого полдвора не станет. Застроено наглухо: прыгает с места на место,
+-- у такой точки третье число. nil: сойти некуда.
+function Walk.exit(F: Field, b: Body, x: number, z: number): { Point }?
+	local to, spare = Walk.FROM + b.R + 0.8, Walk.SIDE - b.R - 1
+	if z <= to + 1 then
+		return { { x, z } }
+	end
+	local aim = clamp(x, -spare, spare)
+	if clear(F, x, z, aim, to, b.R) then
+		return { { x, z }, { aim, to } }
+	end
+	local from, least = nil :: number?, 64
+	for k = 1, N do
+		if F.D[k] >= b.R then
+			local px, pz = spot(k)
+			local d = (px - x) ^ 2 + (pz - z) ^ 2
+			if d < least then
+				from, least = k, d
+			end
+		end
+	end
+	if not from then
+		return nil
+	end
+	local way: { Point } = { { x, z } }
+	local hop = least >= 1.5 -- стоит на вещи: сперва слезет
+	for _ = 1, 6 do
+		local flood = Walk.flood(F, from :: number, b.R)
+		local best, low = from :: number, math.huge
+		for k = 1, N do
+			local c = flood.cost[k]
+			if c < math.huge then
+				local px, pz = spot(k)
+				local score = c * STEP / PRICE[1] + max(0, pz - to) * 2.5 + abs(px - x) * 0.1
+				if score < low then
+					best, low = k, score
+				end
+			end
+		end
+		for i, p in trace(F, flood, best, b.R) do
+			if i == 1 then
+				p[3] = if hop then 1 else nil :: any
+			end
+			table.insert(way, p)
+		end
+		local ax, az = spot(best)
+		if az - to < 14 then
+			break
+		end
+		local next: number? = nil
+		low = math.huge
+		for k = 1, N do
+			if F.D[k] >= b.R + 0.3 and flood.cost[k] == math.huge then
+				local px, pz = spot(k)
+				local d = sqrt((px - ax) ^ 2 + (pz - az) ^ 2)
+				if d < 38 and pz < az - 4 and pz + d * 0.3 < low then
+					next, low = k, pz + d * 0.3
+				end
+			end
+		end
+		if not next then
+			break
+		end
+		from, hop = next, true
+	end
+	return way
+end
+
 -- Кусок пути до записи: { t, x, z, yaw, v }, время от нуля. now: прыгает сразу, без приседа.
 type Part = { how: string, list: { Point }, up: number, soar: boolean, now: boolean? }
 local function part(how: string, x: number, z: number, w: number): Part

@@ -31,6 +31,7 @@ local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 local Ask = require(script.Parent.YardAsk)
 local Door = require(script.Parent.YardDoor)
+local Stall = require(script.Parent.YardSled)
 local Wide = require(script.Parent.YardWide)
 
 local Yard = {
@@ -48,7 +49,7 @@ folder.Name = "Yards"
 
 type Scene = { cuddle: Cuddle.Scene, pet: Life.Pet, char: Model, parts: { any }, mine: boolean, double: Double.Double?, live: Double.Double?, soft: number } -- double: пока игрок в сцене. live: с позы живого персонажа дублёр начинает, soft: сколько уже перетекает
 type Item = {
-	base: CFrame, plot: number, player: any, folder: Folder, fresh: boolean, key: string, text: string?, tracks: { Walk.Track }, L: string?, list: { Decor.Thing }, F: Walk.Field?, pets: { Life.Pet }, by: { [string]: Life.Pet }, todo: { () -> () }, cue: (string, Life.Pet, number) -> (), foot: ((CFrame, string, number) -> ())?,
+	base: CFrame, plot: number, player: any, folder: Folder, fresh: boolean, key: string, text: string?, tracks: { Walk.Track }, L: string?, list: { Decor.Thing }, F: Walk.Field?, pets: { Life.Pet }, by: { [string]: Life.Pet }, out: { [string]: Life.Pet }, stall: Stall.Stall?, mine: boolean, todo: { () -> () }, cue: (string, Life.Pet, number) -> (), foot: ((CFrame, string, number) -> ())?,
 	flags: { { part: BasePart, at: CFrame, seed: number } }, dig: ParticleEmitter?, digOff: number,
 	owed: number, scene: Scene?, glad: boolean, stop: { mark: string, was: string?, till: number }?, clock: Rules.Clock, turn: Vector3?, prompt: ProximityPrompt?, handle: Part?, near: string?, asks: string?, hello: boolean, guest: number?, calm: number, toy: number?, press: (() -> ())?, -- guest: кто из других сейчас гладит
 }
@@ -180,8 +181,19 @@ local function cue(y: Item, name: string, pet: Life.Pet, k: number)
 	end
 end
 
+-- Убегает в заезд: для двора его уже нет, на экране ещё бежит.
+local function depart(y: Item, pet: Life.Pet, wait: number)
+	Door.leave(y, pet, wait, Yard.now())
+	y.out[pet.role] = pet
+	if y.by[pet.role] == pet then
+		y.by[pet.role] = nil :: any
+	end
+end
 local function part(y: Item, pet: Life.Pet) -- жилец ушёл из двора
 	Life.over(pet)
+	if y.out[pet.role] == pet then
+		y.out[pet.role] = nil :: any
+	end
 	table.remove(y.pets, table.find(y.pets, pet))
 	if y.by[pet.role] == pet then
 		y.by[pet.role] = nil :: any
@@ -192,7 +204,11 @@ local function drop(y: Item)
 	while y.pets[1] do
 		part(y, y.pets[1])
 	end
-	y.by = {}
+	y.by, y.out = {}, {}
+	if y.stall then
+		Stall.destroy(y.stall)
+		y.stall = nil
+	end
 end
 -- Кого показывать: у себя всех, у соседа трёх первых из тех, кто дома. Кадр телефона держится на этом.
 local function shown(y: Item): { Walk.Track }
@@ -221,7 +237,27 @@ local function settle(y: Item)
 		end
 		taken[track.role] = true
 		local pet = y.by[track.role]
-		if pet and pet.s == track.s and pet.m == track.m and pet.g == track.g then
+		local out = y.out[track.role]
+		if out then
+			if y.player == Env.player then -- я нажал «Старт», а двор ещё не знает
+				out.track = track
+				continue
+			end
+			part(y, out)
+		end
+		local spot = if pet and pet.parked then Stall.spot(y.stall, track.role) else nil
+		if pet and spot and pet.s == track.s and pet.m == track.m and pet.g == track.g then -- из упряжки домой
+			local now = Rules.clock(y.player:GetAttribute("Yard") :: string?, Yard.now()).t
+			pet.parked, pet.shift, pet.track, pet.c = nil, nil, track, now
+			if track.n == Walk.DOOR.road and track.from > now then
+				Door.enter(y, pet, track, spot)
+			else -- план пришёл поздно: добегает до своего места
+				spot.free = now
+				pet.show, pet.look = nil, nil
+				Door.back(pet, now)
+			end
+			stay[pet] = true
+		elseif pet and pet.s == track.s and pet.m == track.m and pet.g == track.g then
 			Life.plan(pet, track)
 			stay[pet] = true
 		elseif Rig.exists(track.s) then
@@ -231,6 +267,9 @@ local function settle(y: Item)
 				end
 				if y.by[track.role] then
 					part(y, y.by[track.role])
+				end
+				if y.out[track.role] then
+					return
 				end
 				local new = Life.new(y :: any, track)
 				table.insert(y.pets, new)
@@ -242,14 +281,20 @@ local function settle(y: Item)
 			end)
 		end
 	end
+	local away, n = y.player:GetAttribute("Running") == true, 0 -- уехал: упряжка бежит к саням
 	for i = #y.pets, 1, -1 do
 		local pet = y.pets[i]
 		local next = stay[pet] -- или на его место уже строят другого
 		for _, track in list do
 			next = next or track.role == pet.role
 		end
-		if not next then
-			part(y, pet)
+		if not next and not pet.gone and not pet.parked then
+			if away and pet.c > -1e8 and not pet.busy and not pet.extra then
+				depart(y, pet, n * 0.07)
+				n += 1
+			else
+				part(y, pet)
+			end
 		end
 	end
 end
@@ -1232,7 +1277,108 @@ local function offer(y: Item, me: Vector3?, held: boolean, dt: number)
 	end
 end
 
+local sent = false -- «отпускай» уже ушло на сервер
 -- every: раз в сколько кадров считать то, что стоит там-то (CampView). busy: на этом кадре уже что-то строили.
+-- Упряжка у двора: пришла с заезда, стоит, отпущена, сани уехали.
+local function stable(y: Item, inCamp: boolean, dt: number, every: (Vector3, number, number) -> number)
+	local roster = (y.player:GetAttribute("Parked") :: string?) or ""
+	local s = y.stall
+	if not s then
+		if roster ~= "" and inCamp and y.player:GetAttribute("Running") ~= true and (y.mine or every((y.base * CF(0, 4, -24)).Position, 40, 200) > 0) and not y.scene then
+			for role, pet in y.out do
+				part(y, pet)
+			end
+			y.stall = Stall.new(y, roster)
+			for _, pet in y.pets do
+				if pet.parked and pet.c < -1e8 then
+					pet.shift = Rules.clock(y.player:GetAttribute("Yard") :: string?, Yard.now()).t - Yard.now()
+				end
+			end
+			sent = if y.mine then false else sent
+		end
+		return
+	end
+	local clock = Rules.clock(y.player:GetAttribute("Yard") :: string?, Yard.now()).t
+	local seen = inCamp and every(Stall.at(y, s), 34, math.huge) > 0
+	if y.player:GetAttribute("Running") == true or not inCamp then -- снова в путь прямо из упряжки
+		for i = #y.pets, 1, -1 do
+			local pet = y.pets[i]
+			if pet.parked then
+				if seen and pet.c > -1e8 then
+					depart(y, pet, i * 0.07)
+				else
+					part(y, pet)
+				end
+			end
+		end
+	end
+	for _, pet in y.pets do
+		if pet.parked and not pet.shift then
+			pet.shift = clock - Yard.now()
+		end
+	end
+	Stall.step(y, s, dt, clock)
+	if y.mine and not sent and s.age > 1.6 and Hud.free() and roster ~= "" then -- итог закрыт: можно отпускать
+		sent = true
+		Net.Send("Yard.Free")
+	end
+	if roster == "" then
+		s.age = max(s.age, 100)
+		if s.age > 103.5 then -- место во дворе нашлось не всем: остальные убегают к своим
+			for i = #y.pets, 1, -1 do
+				if y.pets[i].parked then
+					depart(y, y.pets[i], 0)
+				end
+			end
+		end
+	end
+	if not inCamp or s.over > 4 and not seen or s.over > 90 then
+		Stall.destroy(s)
+		y.stall = nil
+	end
+end
+-- «Старт» нажат: упряжка срывается с места, не дожидаясь сервера. false: не поехали, все по местам.
+function Yard.dash(on: boolean)
+	local y = yards[Env.player]
+	if not y or y.scene then
+		return
+	elseif not on then
+		for role, pet in y.out do
+			y.out[role], y.by[role] = nil :: any, pet
+			Door.back(pet, Rules.clock(y.player:GetAttribute("Yard") :: string?, Yard.now()).t)
+		end
+		return
+	end
+	local list: { Life.Pet } = {}
+	local data, eye = State.data, Env.camera().CFrame.Position
+	for _, uid in if data then data.team else {} do
+		local pet = y.by[Rules.name(uid)]
+		if pet and pet.c > -1e8 and not pet.busy and not pet.extra and not saddled(Env.player, pet) then
+			table.insert(list, pet)
+		end
+	end
+	table.sort(list, function(a: Life.Pet, b: Life.Pet): boolean
+		return (a.at.Position - eye).Magnitude < (b.at.Position - eye).Magnitude
+	end)
+	for i, pet in list do -- дорога каждому ищется в своём кадре
+		task.delay((i - 1) * 0.045, function()
+			if yards[Env.player] == y and y.by[pet.role] == pet and not pet.busy and not pet.extra then
+				depart(y, pet, 0.05)
+			end
+		end)
+	end
+end
+-- Упряжка только что вернулась и ещё стоит в постромках.
+function Yard.parked(): boolean
+	local y = yards[Env.player]
+	return y ~= nil and y.stall ~= nil and y.stall.over == 0
+end
+-- Куда ставить игрока после заезда, если его упряжка ждёт у двора.
+function Yard.stand(): CFrame?
+	local plot = Env.player:GetAttribute("Plot") :: number?
+	return if plot and ((Env.player:GetAttribute("Parked") :: string?) or "") ~= "" then Stall.stand(plot) else nil
+end
+
 function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, frames: number, every: (Vector3, number, number) -> number, busy: boolean): boolean
 	local plot = (player:GetAttribute("Plot") :: number?) or 1
 	local y: any = yards[player]
@@ -1258,7 +1404,7 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 		local f = Instance.new("Folder")
 		f.Name, f.Parent = "Yard_" .. player.Name, folder
 		y = {
-			base = base, plot = plot, player = player, folder = f, key = key, text = nil, tracks = {}, L = nil, list = {}, F = nil, pets = {}, by = {}, todo = {}, cue = nil :: any, foot = nil, flags = {}, dig = nil, digOff = 0,
+			base = base, plot = plot, player = player, folder = f, key = key, text = nil, tracks = {}, L = nil, list = {}, F = nil, pets = {}, by = {}, out = {}, stall = nil, mine = player == Env.player, todo = {}, cue = nil :: any, foot = nil, flags = {}, dig = nil, digOff = 0,
 			owed = 0, fresh = false, look = true, sleep = false, scene = nil, stop = nil, clock = nil :: any, glad = false, turn = nil, prompt = nil, handle = nil, near = nil, asks = nil :: string?, hello = false, guest = nil, calm = 0, toy = nil :: number?, press = nil :: (() -> ())?,
 		}
 		y.cue = function(name: string, pet: Life.Pet, k: number)
@@ -1281,12 +1427,17 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 		busy = true
 		(table.remove(y.todo, 1) :: () -> ())()
 	end
+	stable(y, inCamp, dt, every)
 	local clock = clockOf(y)
 	local held = clock.held
 	y.clock = clock
 	for i = #y.pets, 1, -1 do -- кому стало тесно, тот ушёл через ограду
 		local pet = y.pets[i]
-		if pet.c > -1e8 and not pet.busy and not Walk.here(pet.track, clock.t) and clock.t >= pet.track.from then
+		if pet.gone then
+			if not inCamp or pet.c > (pet.till or 0) or pet.age > 1 and every(pet.at.Position, pet.rig.height * 2, math.huge) == 0 and (y.mine or pet.c > (pet.till or 0) - 4) then
+				part(y, pet)
+			end
+		elseif pet.c > -1e8 and not pet.busy and not pet.extra and not Walk.here(pet.track, clock.t) and clock.t >= pet.track.from then
 			part(y, pet)
 		end
 	end
@@ -1345,6 +1496,7 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 		end
 		-- Сцена и тот, кого зовут, без очереди. Кому рано, у того тело всё равно едет плавно.
 		local late = seen and not s and not y.turn and not pet.hold and not Turn.due(pet.owed + dt, far, held or pet.act.vel.Magnitude < 0.5)
+		local clock: Rules.Clock = if pet.shift then { t = Yard.now() + pet.shift :: number, rate = 1, held = false, flag = "", stop = nil } else clock -- в упряжке и по дороге к ней двор ему не указ
 		if pet.c > -1e8 and pet.owed <= 0.5 and seen and late then
 			pet.owed += dt
 			Life.glide(pet, clock)
