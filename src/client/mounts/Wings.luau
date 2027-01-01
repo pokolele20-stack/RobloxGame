@@ -68,6 +68,7 @@ local function rest(b: any, bone: string, goal: CFrame, tall: number): CFrame
 	end
 	return goal
 end
+Wings.rest = rest
 -- Зовётся из finish файла вида. wide: насколько сами крылья ещё повёрнуты вместе с грудью сверх pitch.
 function Wings.solve(plan: Plan, o: any, b: any, dt: number)
 	local chest = A((o.pitch or 0) - (o.arch or 0) / 2 + (o.chest or 0), 0, 0)

@@ -21,7 +21,7 @@ local AIR = 0.175 -- доля круга, что стоит одна лапа: �
 local Shoebill: any = {
 	height = 9.7, run = 34, nose = 4.5, zoom = 16, bounce = 16, start = 0.61, turn = 0.95, spring = 1.05, room = 7, bye = true, fidget = true, print = 1, track = "claw", settle = 0.24, tread = 0.24, toe = 0.6, touch = 0.05,
 	glide = { fall = 13, flap = 46, over = 11 },
-	hinge = V3(0, 4.0, 0.6), rake = 0.5, seat = V3(0, 5.1, 1.35), grip = { V3(0.62, 6.25, 0.3), V3(0.62, 6.2, 0.35) }, reins = true, upright = true, strut = 0.3, fold = 0.55, wide = 2.1, hang = V3(1.2, -1.0, -0.8), bow = 0.5, close = 0.8,
+	hinge = V3(0, 4.0, 0.6), rake = 0.5, seat = V3(0, 5.1, 1.35), grip = { V3(0.62, 6.25, 0.3), V3(0.62, 6.2, 0.35) }, reins = true, upright = true, strut = 0.3, fold = 0.55, wide = 2.1, hang = V3(1.2, -1.0, -0.8), bow = 0.15, stoop = -0.1, close = 0.8,
 	pad = { { -0.3, 5.74, 0.70, 1.00 }, { 0, 5.66, 0.70, 1.00 }, { 0.3, 5.74, 0.70, 1.00 }, { -0.3, 5.45, 0.95, 1.00 }, { 0, 5.35, 0.95, 1.00 }, { 0.3, 5.45, 0.95, 1.00 }, { -0.3, 4.86, 1.20, 1.00 }, { 0, 5.05, 1.20, 1.00 }, { 0.3, 4.86, 1.20, 1.00 }, { -0.3, 4.52, 1.45, 0.00 }, { 0, 4.57, 1.45, 0.00 }, { 0.3, 4.52, 1.45, 0.00 }, { -0.3, 4.37, 1.70, 0.00 }, { 0, 4.37, 1.70, 0.00 }, { 0.3, 4.37, 1.70, 0.00 }, { -0.3, 3.81, 1.95, 0.00 }, { 0, 4.05, 1.95, 0.00 }, { 0.3, 3.81, 1.95, 0.00 } },
 	push = 1.3,
 	legs = { LegL = { tip = 2.07, heel = 0.79 }, LegR = { tip = 2.07, heel = 0.79 } },
@@ -32,7 +32,7 @@ local Shoebill: any = {
 	-- Как ходит тяжёлая цапля: лапа касается впереди таза, тело проезжает, толкают пальцы; щиколотка идёт вперёд первой, пальцы волочатся за ней и раскрываются перед самой землёй.
 	stride = {
 		stalk = { B = { roll0 = -0.08, flat = 0.3, from = 0.45, sl = 0.1, ext = 0.97, swing = { { -0.1, V3(0.6, -1.75, 0.85) }, { 0, V3(0.8, -1.65, 0.90) }, { 0.2, V3(1.25, -1.20, 0.85) }, { 0.38, V3(1.15, -0.95, 0.50) }, { 0.56, V3(0.6, -0.9, -0.05) }, { 0.7, V3(0.1, -1.05, -0.5) }, { 0.86, V3(-0.1, -1.4, -0.88) }, { 1, V3(-0.08, -1.65, -0.85) }, { 1.1, V3(-0.08, -1.75, -0.7) } } } },
-		dash = { B = { roll0 = 0.01, flat = 0.2, from = 0.3, sl = 0, ext = 0.86, swing = { { -0.1, V3(0.8, -1.50, 1.30) }, { 0, V3(1, -1.30, 1.55) }, { 0.16, V3(1.35, -1.05, 1.15) }, { 0.34, V3(1.2, -0.98, 0.55) }, { 0.49, V3(0.66, -0.96, 0.08) }, { 0.63, V3(0.1, -1.08, -0.38) }, { 0.8, V3(-0.1, -1.33, -0.88) }, { 0.93, V3(-0.03, -1.6, -0.98) }, { 1, V3(0.01, -1.75, -0.82) }, { 1.1, V3(0.01, -1.85, -0.5) } } } },
+		dash = { B = { roll0 = 0.01, flat = 0.2, from = 0.3, sl = 0, ext = 0.86, swing = { { -0.1, V3(0.8, -1.50, 1.30) }, { 0, V3(1, -1.30, 1.55) }, { 0.16, V3(1.35, -1.05, 1.15) }, { 0.34, V3(1.08, -1.0, 0.55) }, { 0.49, V3(0.46, -1.02, 0.08) }, { 0.63, V3(0.1, -1.08, -0.38) }, { 0.8, V3(-0.1, -1.33, -0.88) }, { 0.93, V3(-0.03, -1.6, -0.98) }, { 1, V3(0.01, -1.75, -0.82) }, { 1.1, V3(0.01, -1.85, -0.5) } } } },
 	},
 	soft = { Crest = LEAF, Tail = { 2.2, 0.45, 0.25 } },
 	poses = {},
@@ -54,6 +54,11 @@ local function beat(v: number): Wing
 	return Wings.beat(HIGH, FLAT, DOWN, v)
 end
 function Shoebill.finish(o: any, b: any, dt: number)
+	-- Седок сидит вплотную за шеей: шея чуть вперёд, хохолок торчит назад и вверх, а не лежит у него на лице.
+	local brake = clamp(-b.info.accel * 0.005, 0, 0.14)
+	o.neck, o.nose = (o.neck or 0) - 0.1 - brake, (o.nose or 0) + 0.1 + brake
+	local crest: Vector3 = o.Crest or Vector3.zero
+	o.Crest = V3((if crest.X > 0 then 0.35 * crest.X else crest.X) - 0.5, crest.Y, crest.Z)
 	Wings.solve(PLAN, o, b, dt)
 end
 -- Смотрит, как китоглав: голова стоит, потом вдруг уже повёрнута. step: сколько держит взгляд.
@@ -169,17 +174,17 @@ local function bill(b: any, side: number, p: Vector3): Vector3
 	local q = (Kit.bone(b, "Head") * CF(p * b.s)).Position
 	return V3(-side * q.X, q.Y, q.Z)
 end
-local NIB = V3(0, -0.95, -2.55) -- кончик клюва, которым держит
-local TRAY = V3(0, 0.02, -1.5) -- верх клюва, где сидят
-local PINCH, FLICK, SAT = 0.42, 0.92, 1.26 -- взял за шиворот, подкинул, сел
+local NIB = V3(0, -1.45, -2.8) -- кончик клюва, которым держит
+local TRAY = V3(0, 0.02, -2.0) -- верх клюва, где сидят
+local PINCH, FLICK, SAT = 0.42, 0.92, 1.33 -- взял за шиворот, подкинул, сел
 function P.pick(o: Kit.Pose, p: number, i: Kit.Info)
 	local own = i.own
 	local side = own.side or -1
 	local low: number, lift: number, fling: number = own.low or 0, own.lift or 0, own.fling or 0
 	P.idle(o, p, i)
 	local calm = 1 - low
-	o.x, o.roll = o.x * calm + side * 0.35 * low, o.roll * calm + side * (-0.1 + 0.16 * lift) * low
-	o.y += (-0.45 + 0.55 * lift) * low
+	o.x, o.roll = o.x * calm - side * 0.2 * low, o.roll * calm + side * (-0.1 + 0.16 * lift) * low
+	o.y += (-0.05 + 0.15 * lift) * low
 	o.pitch += (-0.12 + 0.26 * lift) * low
 	o.yaw = -0.5 * side * low * (1 - 0.3 * lift)
 	o.look = o.look * calm - side * low * (1.1 + 0.15 * lift - 0.75 * fling)
@@ -187,7 +192,7 @@ function P.pick(o: Kit.Pose, p: number, i: Kit.Info)
 	o.nose = o.nose * calm + low * (0.02 + 0.85 * lift + 0.3 * fling)
 	o.tilt = o.tilt * calm
 	o.jaw = 0.02 + 0.34 * (own.gape or 0)
-	o.Crest = V3(0.4 * low, 0, 0)
+	o.Crest = V3(-0.9 * lift * low, 0, 0) -- хохолок вперёд: седок летит над ним
 	o.Tail = V3(-0.3 * lift * low, 0, 0)
 	both(o, mix(FOLD, FLAT, 0.04 + 0.22 * lift * low))
 end
@@ -213,18 +218,19 @@ function Shoebill.climb(one: any, t: number, tools: any): (Stance.Spec, any)
 	local face = -pi / 2 + pi * about
 	local nib = bill(b, one.side, NIB)
 	local out = V3(-sin(face), 0, -cos(face))
-	local collar = nib - V3(0, 1.62, 0) * k + out * 0.55 * k -- таз, когда воротник в клюве
+	local collar = nib - V3(0, 1.62, 0) * k + out * 0.95 * k -- таз, когда воротник в клюве
 	local on = ease((t - PINCH + 0.12) / 0.22)
 	local hip = (start + V3(0, st - 0.1 * hill(t, 0.02, 0.14, 0.2, 0.32), 0)):Lerp(collar, on)
 	local v = clamp((t - FLICK) / (SAT - FLICK), 0, 1)
 	if v > 0 then
 		if not one.tossAt then -- летит с той скоростью, с какой клюв его отпустил
-			one.tossAt, one.tossV = hip, one.swayV or Vector3.zero
+			one.tossAt, one.tossV, one.tossT = one.swayAt or hip, one.swayV or Vector3.zero, if one.swayAt then one.swayT else t -- с прошлого кадра: в этом клюв уже тормозит
 		end
+		v = clamp((t - one.tossT) / (SAT - one.tossT), 0, 1)
 		local from: Vector3, go: Vector3 = one.tossAt, one.tossV
-		local long = SAT - FLICK
+		local long = SAT - one.tossT
 		local h1 = v * v * (3 - 2 * v)
-		hip = from:Lerp(sit, h1) + go * long * v * (1 - v) * (1 - v) + V3(0, 1.5 * 16 * (v * (1 - v)) ^ 2, 0)
+		hip = from:Lerp(sit, h1) + go * long * v * (1 - v) * (1 - v) + V3(-0.7, 2.3, 0.7) * (16 * (v * (1 - v)) ^ 2) -- дугой мимо головы, а не сквозь неё
 	else
 		if one.swayAt and t > one.swayT then
 			one.swayV = (hip - one.swayAt) / (t - one.swayT)
@@ -283,7 +289,7 @@ end
 ---------------------------------------------------------------------------
 -- Сход: пересел на клюв, как на поднос, и его опустили
 ---------------------------------------------------------------------------
-local ON, OFFT, FEET = 0.36, 0.7, 0.88 -- сел на клюв, поднос внизу, ноги на снегу
+local ON, OFFT, FEET = 0.42, 0.72, 0.88 -- сел на клюв, поднос внизу, ноги на снегу
 function P.tray(o: Kit.Pose, p: number, i: Kit.Info)
 	local own = i.own
 	local side = own.side or -1
@@ -299,7 +305,7 @@ function P.tray(o: Kit.Pose, p: number, i: Kit.Info)
 	o.neck = o.neck * (1 - k) + (0.25 - 0.75 * down) * k
 	o.nose = o.nose * (1 - k) + (0.42 + 0.25 * down - 0.75 * (own.tip or 0)) * k
 	o.tilt, o.jaw = o.tilt * (1 - k), 0.02
-	o.Crest = V3(0.3 * k, 0, 0)
+	o.Crest = V3(-0.9 * k, 0, 0)
 	o.Tail = V3(-0.25 * k * down, 0, 0)
 	both(o, mix(FOLD, FLAT, 0.05 + 0.2 * down * k))
 end
@@ -329,9 +335,9 @@ function Shoebill.slide(one: any, t: number): (Stance.Spec, any)
 	local dir = (nose - seat) * V3(1, 0, 1)
 	local way = if dir.Magnitude > 0.1 then dir.Unit else V3(-1, 0, 0)
 	local toYaw = math.atan2(-way.X, -way.Z)
-	local u = clamp((t - 0.12) / (ON - 0.12), 0, 1)
+	local u = clamp((t - 0.03) / (ON - 0.03), 0, 1)
 	local lap = seat + V3(0, one.low + 0.04, 0)
-	local hip = sit:Lerp(lap, ease(u)) + V3(0, 0.95 * hill(u, 0, 0.45, 0.5, 1), 0)
+	local hip = sit:Lerp(lap, ease(u)) + V3(-1.0, 1.9, 1.1) * (16 * (u * (1 - u)) ^ 2)
 	-- Поднос наклонился: съезжает с кончика.
 	local slip = clamp((t - OFFT + 0.06) / (FEET - OFFT + 0.06), 0, 1)
 	if slip <= 0 then
@@ -342,18 +348,18 @@ function Shoebill.slide(one: any, t: number): (Stance.Spec, any)
 		one.slipTo = one.slipTo or (nose + way * 0.9) * V3(1, 0, 1)
 		local to = one.slipTo + V3(0, st - 0.25, 0)
 		local late = max(0, t - FEET)
-		hip = from:Lerp(to, slip * (0.55 + 0.45 * slip)) + (to - from) * (1.45 / (FEET - OFFT + 0.06)) * late * exp(-late / 0.04) -- ноги гасят падение, а не встают колом
+		hip = from:Lerp(to, slip * (0.55 + 0.45 * slip)) + (way * 1.1 + V3(-way.Z, 0, way.X) * 0.8) * (16 * (slip * (1 - slip)) ^ 2) + (to - from) * (1.45 / (FEET - OFFT + 0.06)) * late * exp(-late / 0.07) -- ноги гасят падение, а не встают колом
 	end
 	if not one.doll.d.knees and slip > 0 then -- прямые ноги не пружинят: последнюю пядь гасит сам
 		local low = st - 0.02 - hip.Y
-		hip += V3(0, (low + math.sqrt(low * low + 0.3)) / 2 * ease(slip * 4), 0)
+		hip += V3(0, (low + math.sqrt(low * low + 1.3)) / 2 * ease(slip * 4), 0)
 	end
 	local touch: Vector3 = one.slipTo or V3(X + 1, 0, 0)
 	if t < 0.05 then
 		one.slipTo = nil
 	end
-	local squat = hill(t, FEET - 0.04, FEET + 0.07, FEET + 0.1, FEET + 0.32)
-	local away = ease((t - FEET - 0.02) / 0.28)
+	local squat = hill(t, FEET - 0.05, FEET + 0.08, FEET + 0.1, FEET + 0.32)
+	local away = ease((t - FEET - 0.05) / 0.28)
 	hip = hip:Lerp(V3(X, st, 0), away) + V3(0, -0.45 * squat * k, 0)
 	local turned = ease((t - 0.08) / 0.3)
 	local yaw: number = toYaw * turned * (1 - away) + pi / 2 * away
@@ -431,7 +437,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	o.pitch += 0.06 * peer - 0.1 * aim + 0.18 * cock - 0.72 * hit + 0.28 * yank + 0.16 * clap + 0.1 * beg + 0.1 * gulp - 0.12 * down
 	o.roll += 0.07 * dig * sin(t * 31 + 0.6) - 0.09 * drag + 0.05 * ruffle
 	o.yaw = 0.1 * dig * sin(t * 15.5) - 0.16 * drag
-	o.neck = o.neck * calm + -0.1 * peer + 0.3 * aim + 0.35 * cock - 0.75 * hit + 0.5 * yank + (0.1 + 0.35 * arc) * watch + (0.45 + 0.12 * math.abs(bait)) * clap + 0.35 * beg + 0.3 * gulp - 0.2 * down
+	o.neck = o.neck * calm + -0.1 * peer + 0.3 * aim + 0.35 * cock - 0.75 * hit + 0.3 * yank + (0.05 + 0.1 * arc) * watch + (0.16 + 0.12 * math.abs(bait)) * clap + 0.08 * beg + 0.06 * gulp - 0.2 * down
 	o.nose = o.nose * calm - 0.25 * peer - 0.45 * aim - 0.05 * cock - 0.5 * hit + 0.75 * yank + (0.1 + 0.6 * arc) * watch + 0.5 * clap + 0.65 * beg + 0.5 * gulp - 0.15 * down
 	o.jaw = 0.02 + 0.3 * hill(t, HIT - 0.1, HIT - 0.02, HIT, HIT + 0.06) + 0.24 * clap * (0.5 + 0.5 * sin(t * 58)) + 0.5 * beg + 0.3 * hill(t, PULL + 0.06, PULL + 0.12, PULL + 0.2, PULL + 0.4)
 	o.swell += 0.3 * down + 0.1 * clap

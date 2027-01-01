@@ -431,7 +431,10 @@ function Bull.finish(o: any, b: any, dt: number)
 	-- Оборвали посреди трюка: доезжает на место сам, без рывка.
 	own.slide = if on then keys(SHIFT, t) else (own.slide or 0) - clamp(own.slide or 0, -14 * dt, 14 * dt)
 	own.float = if on then keys(HOPS, t) else max(0, (own.float or 0) - 9 * dt)
-	own.pop = max(if b.state == "idle" then hill((b.t + 3.5) % 13, 0.1, 0.36, 0.8, 1.06) else 0, (own.pop or 0) - 5 * dt) -- позвали посреди щелчка: закрывается, а не пропадает
+	-- Щёлкает пластиной раз в 13 с, пока стоит. Встал посреди щелчка (так кончался сход) пропускает его: иначе пластина распахнулась бы за кадр.
+	local click = (b.t + 3.5) % 13
+	own.click = b.state == "idle" and (own.click or click < 0.1 or click > 1.06)
+	own.pop = max(if own.click then hill(click, 0.1, 0.36, 0.8, 1.06) else 0, (own.pop or 0) - 5 * dt) -- позвали посреди щелчка: закрывается, а не пропадает
 	if not on and own.slide == 0 and own.float <= 0 then
 		return
 	end

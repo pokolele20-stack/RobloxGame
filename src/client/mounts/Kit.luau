@@ -90,6 +90,12 @@ local function angle(v: Vector3): number
 	return atan2(v.Z, v.Y)
 end
 
+-- Поворот копится от кадра к кадру: оси выравниваются, иначе ошибка растёт; у полного разворота оси нет (NaN), тогда сразу новое место.
+function Kit.turn(was: CFrame, now: CFrame, w: number): CFrame
+	local r = was:Lerp(now, w):Orthonormalize()
+	return if r.LookVector.X ~= r.LookVector.X then now else r
+end
+
 -- Зверь стоял во дворе: его поза за MELT секунд перетекает в позу под седлом, иначе в первый кадр он щёлкает.
 local MELT = 0.34
 function Kit.morph(b: any, from: any, time: number?)
@@ -110,7 +116,7 @@ local function melt(b: any, full: any): CFrame
 	for _, node in b.rig.nodes do
 		local was = m.rots[node.name]
 		if was then
-			node.rot = was:Lerp(node.rot, w)
+			node.rot = Kit.turn(was, node.rot, w)
 		end
 	end
 	return if m.at then m.at:Lerp(full, w) else full
@@ -532,6 +538,10 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			l.p = V3(at.X, l.to.Y, at.Z)
 			step(l, l.to, l.toYaw, 0.2, 0)
 			l.high0 = max(0, at.Y - l.to.Y)
+			l.q = 0 -- доносит к себе: запас высоты от бега ей не нужен, иначе колено уходит к груди
+			if look.upright then
+				l.curl = min(l.curl, 0.32)
+			end
 		end
 		if w and l.way and l.way ~= w and l.mode == "step" then -- походка сменилась, пока лапа в воздухе: доносит по той дуге, с которой оторвалась
 			w = l.way
@@ -721,7 +731,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			end
 			if l.u >= 1 then
 				l.p, l.yaw, l.mode, l.roll, l.wait, l.soil, l.q = l.to, l.toYaw, "on", 0, 0, l.to.Y, 0
-				l.fell = true
+				l.fell = l.way ~= nil -- шагом встала: при разгоне её не переставлять
 				l.heel0 = nil
 				local w = if ways and l.way then ways[if l.front then "F" else "B"] else nil
 				if w and l.way ~= w then -- встала: опора и следующий вынос уже по нынешней походке, иначе на бегу остаётся нога от шага
@@ -903,7 +913,7 @@ function Kit.place(b: Body, base: CFrame)
 		local most = 25.5 * b.dt
 		local function calm(was: CFrame, now: CFrame): any
 			local _, turn = (was.Rotation:Inverse() * now):ToAxisAngle()
-			return if abs(turn) > most then was.Rotation:Lerp(now, most / abs(turn)):Orthonormalize() else now -- догоняет много кадров подряд: без выравнивания ошибка копится
+			return if abs(turn) > most then Kit.turn(was.Rotation, now, most / abs(turn)) else now
 		end
 		local w1, w2 = nodes[l.b[1]].rot :: CFrame, nodes[l.b[2]].rot :: CFrame
 		local held = l.was and most > 0
