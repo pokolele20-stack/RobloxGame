@@ -16,8 +16,8 @@ local Sound = require(script.Parent.Sound)
 local CF, A, V3, hex = CFrame.new, CFrame.Angles, Vector3.new, Color3.fromHex
 local CELL, FLOOR = Decor.CELL, 0.45
 local SKY, G, LIFT = 26, 210, 3.2 -- откуда падает новая, тяжесть, насколько приподнята взятая
-local NEAR, FAR = 130, 420 -- ближе вещи живые и видна мелочь, дальше только крупное, ещё дальше пусто
-local TALL = 6 -- крупное
+local NEAR, MID, FAR = 130, 230, 420 -- ближе видно всё, дальше то, что выше LOW: чужой двор не должен казаться пустым; на телефоне за MID только крупное
+local LOW, TALL = 2.5, 5.5
 local WHITE, FLAT = Color3.new(1, 1, 1), V3(1, 0, 1)
 
 type Piece = { part: BasePart, rel: CFrame, size: Vector3, was: Vector3, node: string, sent: { own: CFrame, w: Vector3, k: Vector3, at: CFrame }? } -- sent: где часть стояла в прошлый кадр сцены
@@ -560,8 +560,9 @@ function YardDecor.update(dt: number, camp: boolean)
 			set(y, Decor.unpack(L), far < NEAR and #y.items > 0)
 			y.L = L
 		end
+		local least = if far < NEAR then 0 elseif far < MID or Env.view().Y >= 500 then LOW else TALL
 		local function seen(it: Item): boolean
-			return far < NEAR or far < FAR and Decor.items[it.t.id].h >= TALL
+			return far < FAR and Decor.items[it.t.id].h >= least
 		end
 		y.look -= dt
 		local look = y.look <= 0

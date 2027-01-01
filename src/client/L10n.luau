@@ -164,6 +164,7 @@ local TEXT: { [string]: { string } } = {
 	yard_toss = { "Play ball", "Мяч" },
 	mount_on = { "Ride", "Верхом" },
 	mount_off = { "Get off", "Слезть" },
+	mount_soon = { "You can't ride this pet yet", "На нём пока не покататься" },
 	lake_hand = { "Hold hands", "За руки" },
 	lake_fish = { "Fish", "Рыбачить" },
 	doze_tickle = { "Tickle", "Пощекотать" },

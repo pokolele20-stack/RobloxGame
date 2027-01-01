@@ -949,6 +949,17 @@ local L, State, Hud, RunView, Intro, Controls
 local function client(name, id, o)
 	join(name, id, o)
 	L, State, Hud, RunView, Intro, Controls = C.mod("L10n"), C.mod("State"), C.mod("Hud"), C.mod("RunView"), C.mod("Intro"), C.mod("Controls")
+	-- В облаке Humanoid сам не ходит: во дворе к зверю его ведёт проверка, с той скоростью, которую просит игра.
+	local Lake, Yard = C.mod("Lake"), C.mod("Yard")
+	local go, last = Lake.move, 0
+	Lake.move = function(one, vx, vz, yaw)
+		go(one, vx, vz, yaw)
+		local dt = math.min(0.1, os.clock() - last)
+		last = os.clock()
+		if Yard.busy() then
+			one.root.CFrame += Vector3.new(vx, 0, vz) * dt
+		end
+	end
 end
 -- Ждёт на клиенте состояние, отправленное после вызова: то, что уже в пути, старое.
 local function sync()
@@ -4489,6 +4500,21 @@ local function mount_()
 	check("верхом: во дворе его нет", till(function() return Mount.away[player] ~= nil end, 3))
 	ride("верхом")
 	check("верхом: стоит, есть «Слезть»", till(small, 6) ~= nil)
+	-- Колесо мыши: ближе и дальше, и обратно не отбрасывает.
+	do
+		local cam, was = WS.CurrentCamera, WS.CurrentCamera.CFrame
+		local l = Mount.lens()
+		till(function() return player.CameraMinZoomDistance < l.dist - 3 end, 4)
+		check("верхом: можно приблизить и отдалить", player.CameraMinZoomDistance < l.dist - 3 and player.CameraMaxZoomDistance > l.dist + 10, `{player.CameraMinZoomDistance} {l.dist} {player.CameraMaxZoomDistance}`)
+		local focus = root.Position + Vector3.new(0, 1.5 + l.high, 0)
+		for _, far in { 32, 12 } do
+			cam.CameraType = Enum.CameraType.Custom
+			cam.CFrame = CFrame.lookAt(focus + Vector3.new(0, 0.4, 0.9).Unit * far, focus)
+			Mount.eye(1 / 60) Mount.update(1 / 60)
+			check("верхом: камера остаётся на " .. far, math.abs(l.dist - far) < 0.5, l.dist)
+		end
+		cam.CFrame = was
+	end
 	-- Едет: облако физики не считает, поэтому корень ведёт сама проверка.
 	local from = root.Position
 	Mount.input = function() return Vector3.new(0, 0, -1) end
@@ -4515,10 +4541,25 @@ local function mount_()
 	check("верхом: на земле", till(function() return Mount.all[player] == nil end, 5), phase())
 	check("верхом: волк вернулся во двор", till(function() return Mount.away[player] == nil end, 6))
 	check("верхом: прыжок и поворот вернулись", hum.AutoRotate and hum.JumpPower > 0 and hum.CameraOffset.Magnitude < 0.1, `{hum.AutoRotate} {hum.JumpPower} {hum.CameraOffset}`)
-	-- Издалека сервер не сажает.
+	-- Из окна: зверя нет рядом и даже во дворе, он выпрыгивает из сугроба у ног.
 	stand((yard * CFrame.new(0, 3.5, -60)).Position)
-	Mount.press(uid)
-	check("верхом: издалека не сесть", not till(on, 2))
+	task.wait(1.2)
+	open("pets")
+	pick(function(id) return id == uid end)
+	tap("верхом из окна", win(L.t("mount_on")), function() return on() and C.mod("Hud").window == nil end, 4)
+	check("верхом из окна: прибежал из сугроба", till(function() local one = Mount.all[player] return one ~= nil and one.hits.dig == true end, 2))
+	ride("верхом из окна")
+	local other = pet("ember_tarsier")
+	sync()
+	open("pets")
+	pick(function(id) return id == other end)
+	tap("верхом из окна: на этом пока нельзя", win(L.t("mount_soon")) or win(L.t("mount_on")), said(L.t("mount_soon")))
+	check("верхом из окна: остался на своём", on() and phase() == "ride")
+	C.mod("Windows").close()
+	tap("верхом из окна: слезть", till(small, 6), function() return not on() end, 4)
+	check("верхом из окна: на земле", till(function() return Mount.all[player] == nil end, 5), phase())
+	data.Pets[other] = nil
+	sync()
 	-- Озеро: сперва слезает.
 	local function mounted(name)
 		task.wait(1.2)

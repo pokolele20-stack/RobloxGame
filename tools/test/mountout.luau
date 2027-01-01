@@ -90,6 +90,15 @@ for i, kind in list do
 		stick = (yard.LookVector * FLAT).Unit
 		local took = run(6, function() return ((r.Position - start) * FLAT):Dot(stick) > 52 end)
 		check(kind .. " " .. hz .. ": со двора прямо на дорогу", took ~= nil, if took then string.format("%.1f с", took) else string.format("проехал %.0f", ((r.Position - start) * FLAT):Dot(stick)))
+		-- Открыл яйцо из седла: зверь стоит под ним, клавиши его не трогают, после сцены едет дальше.
+		run(0.5)
+		Camp.leave(Mount.quit) World.indoors = true
+		stick = Vector3.zero run(1.5)
+		local before = r.Position
+		stick = (yard.LookVector * FLAT).Unit Mount.press() Mount.jump() run(1.5)
+		local held = ((r.Position - before) * FLAT).Magnitude
+		World.indoors = false run(1)
+		check(kind .. " " .. hz .. ": яйцо из седла", Mount.on() and me.attrs.Mount ~= nil and held < 0.5 and ((r.Position - before) * FLAT).Magnitude > 4, string.format("за сцену %.2f, потом %.1f", held, ((r.Position - before) * FLAT).Magnitude))
 		stick = Vector3.zero
 		run(1)
 		me.attrs.Mount = nil
