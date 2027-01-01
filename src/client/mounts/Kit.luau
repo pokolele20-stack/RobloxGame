@@ -94,6 +94,7 @@ function Kit.new(rig: any, look: Look): Body
 	for i, node in rig.nodes do
 		homes[node.name], index[node.name] = node.home, i
 	end
+	homes.Chest = homes.Chest or homes.Body -- у кракена и наутилуса груди отдельно нет
 	local legs: { Leg } = {}
 	for name, foot in look.legs do
 		local h, k = homes[name .. "1"], homes[name .. "2"]
@@ -363,7 +364,11 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 	local nodes = b.rig.nodes
 	local chest = A(-arch + get("chest"), bend, get("twist") - roll * 0.25)
 	b.chest = b.body * CF(b.homes.Chest + V3(0, 1, -0.6) * get("swell") * s) * chest
-	nodes[b.index.Chest].rot = CF(0, get("swell") * s, -0.6 * get("swell") * s) * chest -- swell: набрал воздуха
+	if b.index.Chest then
+		nodes[b.index.Chest].rot = CF(0, get("swell") * s, -0.6 * get("swell") * s) * chest -- swell: набрал воздуха
+	else
+		b.chest = b.body * CF(b.homes.Body)
+	end
 	-- Шея ведёт, голова держит горизонт.
 	local bx = select(1, b.chest:ToEulerAnglesYXZ())
 	local side = get("look") * (1 - abs(b.own.shy or 0)) + 0.9 * (b.own.shy or 0) + clamp(spin[1] * 0.16, -0.5, 0.5) -- shy: отворачивается от стены
@@ -766,6 +771,9 @@ function Kit.place(b: Body, base: CFrame)
 				end
 			end
 		end
+	end
+	if look.plant then -- у кого вместо лап щупальца: держатся за снег там, где тело стоит в этом кадре
+		(look.plant :: any)(b, full)
 	end
 	b.rig:place(full)
 	if look.dress then -- что на звере надето: ставится по спине этого же кадра
