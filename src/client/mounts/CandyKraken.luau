@@ -20,8 +20,8 @@ local CLOD: Make.Burst = { color = Color3.new(1, 1, 1), color2 = Color3.fromHex(
 
 local Kraken: any = {
 	height = 11.4, run = 36, soak = 0.7, nose = 8.6, zoom = 21, bounce = 12, start = 0.6, bow = 0.6, turn = 0.92, room = 13, spring = 1.05, loft = 0.12, settle = 0.2, off = 7, print = 0, fidget = true, bye = true, close = 0.74,
-	seat = V3(0, 13.55, 0.65), on = "Mantle", grip = { V3(1.3, 14, -1.8) }, wide = 3.3, hang = V3(2.2, -0.6, 0), legs = {},
-	pad = { { 0, 13.3, 0, 0 }, { 0, 13.45, 0.5, 0 }, { 0, 13.55, 1, 0 }, { 0, 13.55, 1.5, 0 }, { 0, 13.5, 2, 0 }, { 0.5, 13.5, 1, 0 }, { -0.5, 13.5, 1, 0 }, { 0.5, 13.5, 1.6, 0 }, { -0.5, 13.5, 1.6, 0 } },
+	seat = V3(0, 13.72, 0.65), on = "Mantle", grip = { V3(1.3, 14, -1.8) }, wide = 3.3, hang = V3(2.5, -0.5, 0), legs = {},
+	pad = { { 0, 13.47, 0, 0 }, { 0, 13.62, 0.5, 0 }, { 0, 13.72, 1, 0 }, { 0, 13.72, 1.5, 0 }, { 0, 13.67, 2, 0 }, { 0.5, 13.67, 1, 0 }, { -0.5, 13.67, 1, 0 }, { 0.5, 13.67, 1.6, 0 }, { -0.5, 13.67, 1.6, 0 } },
 	-- off: доля шага, на которой щупальце встаёт. На шаге задние толкают чаще остальных, поровну не делится ничего.
 	gaits = {
 		{ name = "walk", gait = { from = 0, rate = function(v) return 0.36 + 0.05 * v end, duty = 0.66, high = {}, curl = {}, hit = 0.3, off = { AL = 0, DR = 0.14, CL = 0.36, AR = 0.52, DL = 0.65, CR = 0.86 } } },
@@ -325,15 +325,15 @@ function Kraken.plant(b: any, full: CFrame)
 				rib = rib:Lerp(flat.Rotation * edge, w)
 			end
 		end
-		a.loc = a.loc:Lerp(goal, 1 - exp(-dt * (if w > 0.6 then 60 else 9)))
+		a.loc = a.loc:Lerp(goal, 1 - exp(-dt * (if w > 0.6 then 60 else 9 + 31 * (b.racing or 0))))
 		local wob = V3(0, 0.25 * s * sin(b.t * 1.7 + side), 0.25 * s * sin(b.t * 1.1 + 2 * side)) * (1 - w)
-		a.pole = a.pole:Lerp(b.o["p" .. x] or V3(0.8, -0.7, 0.1), 1 - exp(-dt * (if w > 0.6 then 22 else 7)))
+		a.pole = a.pole:Lerp(b.o["p" .. x] or V3(0.8, -0.7, 0.1), 1 - exp(-dt * (if w > 0.6 then 22 else 7 + 15 * (b.racing or 0))))
 		local k, e, perp = bow(a, a.loc + wob, mirror(a.pole, side))
 		local w1 = frame((k - a.j).Unit, -perp) * a.f1
 		local w2 = frame((e - k).Unit, -perp) * a.f2
 		nodes[a.i[1]].rot, nodes[a.i[2]].rot = w1, w1:Inverse() * w2
 		local world = frame(full:VectorToWorldSpace(look.Unit), full:VectorToWorldSpace(rib)) * frame(V3(0.1 * side, 1, 0).Unit, V3(-side, 0, 0.2)):Inverse()
-		nodes[a.i[3]].rot = curl(b, a, full, w2, world, if w > 0.6 then 30 else 13)
+		nodes[a.i[3]].rot = curl(b, a, full, w2, world, if w > 0.6 then 30 else 13 + 7 * (b.racing or 0))
 	end
 end
 
@@ -400,10 +400,13 @@ function P.gallop(o: any, p: number, i: Kit.Info)
 	o.jaw = 0.22 + 0.12 * wave(p, 0.55)
 	o.beard = 0.35 + 0.15 * wave(p, 0.7)
 	fins(o, 0.75 + 0.35 * wave(p, 0.78), 0.1 * wave(p, 0.2))
-	-- Поднятая пара летит вымпелами: тело нырнуло, концы ещё наверху.
-	o.hL, o.hR = V3(4.3 + 0.7 * wave(p, 0.3), 9 + 2.1 * wave(p, 0.12), 7.6 + 0.6 * wave(p, 0.9)), V3(4.3 + 0.7 * wave(p, 0.35), 9 + 2.1 * wave(p, 0.17), 7.6 + 0.6 * wave(p, 0.95))
-	o.cL, o.cR = V3(0.2, 0.35 + 0.95 * wave(p, 0.36), 1), V3(0.2, 0.35 + 0.95 * wave(p, 0.41), 1)
-	o.pL, o.pR = V3(0.9, 0.1, -0.2), V3(0.9, 0.1, -0.2)
+	-- Поднятая пара гребёт вместе с остальными, только воздух: вынесла вперёд, хлестнула вдоль бока назад, понизу; возвращается поверху. Кончик опаздывает.
+	for _, side in { -1, 1 } do
+		local x, q = if side < 0 then "L" else "R", p + 0.03 * side
+		o["h" .. x] = V3(6.6 + 0.9 * on * wave(q, 0.18), 8.6 + 3.3 * on * wave(q, 0.72), 1.2 + 6.4 * on * wave(q, 0.46) + 0.9 * wave(q, 0.1, 2))
+		o["c" .. x] = V3(0.45, 0.25 - 0.85 * on * wave(q, 0.5), 0.15 + 1.05 * on * wave(q, 0.62))
+		o["p" .. x] = V3(0.85, 0.35 + 0.5 * wave(q, 0.72), 0.25 * wave(q, 0.95))
+	end
 	o.rip, o.cr = 0.3, 1
 	o.aA = V3(0, 0, 1.5) -- чужая длина не берётся: дальше передние не достанут
 end
@@ -651,7 +654,7 @@ function Kraken.climb(one: any, t: number): (Stance.Spec, any)
 	return s, o
 end
 
-local DROP, LAND = 0.74, 0.88 -- завиток донёс до снега; обе ноги на снегу
+local DROP, LAND, FAR = 0.74, 0.88, 8.3 -- завиток донёс до снега; обе ноги на снегу
 Kraken.leave = { long = 1.2, off = 0.3, feet = LAND, pose = function(one: any, t: number): (string?, number)
 	local own = one.body.own
 	own.side = one.side
@@ -663,14 +666,14 @@ Kraken.leave = { long = 1.2, off = 0.3, feet = LAND, pose = function(one: any, t
 	return "offer", 0.2
 end }
 function Kraken.spot(one: any): CFrame
-	return CF(BESIDE * one.side, 0, AHEAD) * A(0, one.side * pi / 2, 0)
+	return CF(FAR * one.side, 0, AHEAD) * A(0, one.side * pi / 2, 0)
 end
 -- Щупальце подставляет завиток сбоку; седок перескакивает на него, съезжает дугой вниз, у снега завиток пружинит, и седок спрыгивает.
 function Kraken.slide(one: any, t: number): (Stance.Spec, any)
 	local b, k = one.body, one.doll.k
 	local ride = Kraken.sit(one, nil)
 	local H = ride.hip * k
-	local X, Z = -BESIDE, AHEAD
+	local X, Z = -FAR, AHEAD
 	local st = one.doll.d.stand
 	local low = max(-0.95 * k, 0.75 - under(one, Vector3.zero).Y)
 	local path = {
@@ -707,7 +710,7 @@ function Kraken.slide(one: any, t: number): (Stance.Spec, any)
 		seat = under(one, keys(path, 0.3) :: Vector3) + V3(-2.4 * (1 - ease(t / 0.2)), 0.2 - 0.2 * ease((t - 0.2) / 0.1), 0)
 	elseif t > DROP then
 		local w = ease((t - 0.84) / 0.22)
-		seat = under(one, V3(X - 1.1, low + 0.1, Z)) + V3(0.1 * w, 0.35 * hill(t, DROP, 0.8, 0.82, 0.9) + 2.2 * w * w, -3.4 * w)
+		seat = under(one, V3(X - 1.1, low + 0.1, Z)) + V3(4.5 * ease((t - 0.94) / 0.24), 0.35 * hill(t, DROP, 0.8, 0.82, 0.9) + 1.6 * w * w, -4.6 * w)
 	end
 	pan(b, one.side, seat, turn, ease(t / 0.14) * (1 - ease((t - 0.98) / 0.22)))
 	s = Stance.mix(ride, s, ease((t - 0.05) / 0.12))
@@ -773,26 +776,29 @@ end
 -- Трюк: коронация
 ---------------------------------------------------------------------------
 Kraken.trick = { long = LONG, sound = 2.15 / LONG, event = "big" }
-local TAKE, TOP, CROWN, BACK, HOME = 0.5, 1.0, 1.5, 3.7, 4.25
+local TAKE, TOP, CROWN, BACK, HOME = 0.42, 0.95, 1.45, 3.7, 4.25
+local BEAT = TAU / 0.62 -- такт веселья
 function P.trick(o: any, _: number, i: Kit.Info)
 	rest(o, i)
 	local t = (i.own.trick or 0) * LONG
 	local far = if (i.own.view or 1) > 0 then -1 else 1 -- корону несёт дальняя от камеры рука
-	local dip = hill(t, 0.05, 0.35, 0.45, 0.8)
+	local dip = hill(t, 0, 0.24, 0.36, 0.72) -- замах с первого кадра: осел, руки врозь, косится вверх на седока
 	local tall = hill(t, 0.6, 1.1, 1.35, 1.7)
 	local cheer = hill(t, 2.0, 2.3, 3.4, 3.75)
-	o.y = -0.9 * dip + 1.7 * tall - 0.5 * hill(t, CROWN, CROWN + 0.12, CROWN + 0.16, CROWN + 0.5) + 0.35 * cheer * abs(sin((t - 2) * TAU / 0.62 / 2))
-	o.pitch = 0.05 * tall - 0.05 * dip
-	o.nose = 0.25 * tall + 0.2 * cheer
-	o.look = o.look * (1 - max(tall, cheer))
+	o.y = o.y * (1 - dip) - 2 * dip + 1.7 * tall - 0.5 * hill(t, CROWN, CROWN + 0.12, CROWN + 0.16, CROWN + 0.5) + 0.75 * cheer * abs(sin((t - 2) * BEAT / 2))
+	o.pitch = 0.05 * tall - 0.09 * dip + 0.03 * cheer * sin((t - 2) * BEAT)
+	o.nose = 0.3 * dip + 0.25 * tall + (0.2 + 0.07 * sin((t - 2) * BEAT - 0.9)) * cheer
+	o.look = o.look * (1 - max(tall, cheer, dip)) + 0.2 * cheer * sin((t - 2) * BEAT / 2 + 0.6)
+	o.roll = o.roll + 0.14 * dip * far + 0.085 * cheer * sin((t - 2) * BEAT / 2)
+	o.x = 0.5 * cheer * sin((t - 2) * BEAT / 2 - 0.25)
 	o.jaw = 0.12 + 0.75 * hill(t, 2.1, 2.3, 3.0, 3.3)
 	o.beard = -0.5 * hill(t, 2.1, 2.3, 3.0, 3.3)
-	o.Mantle = V3(0.06 * tall + 0.05 * cheer, 0, 0.05 * cheer * sin((t - 2) * TAU / 0.62))
+	o.Mantle = V3(0.1 * dip + 0.06 * tall + cheer * (0.05 + 0.05 * sin((t - 2) * BEAT - 0.7)), 0, -0.1 * cheer * sin((t - 2) * BEAT / 2 - 0.7)) -- купол опаздывает за телом
 	fins(o, 0.3 * tall - 0.45 * cheer, 0.3 * cheer + 0.12 * cheer * sin(t * 20))
 	local a, z = if far < 0 then "L" else "R", if far < 0 then "R" else "L"
-	o["h" .. z] = V3(7, 9.6, 1.2):Lerp(V3(5.6 + 1.7 * sin(t * 10), 15.2, 0.4), cheer)
-	o["c" .. z] = V3(0.5, 0.8, -0.35):Lerp(V3(0.5 * sin(t * 10 - 0.8), 1, 0), cheer)
-	o["h" .. a] = V3(7, 9.6, 1.2):Lerp(V3(5.6 - 1.7 * sin(t * 10), 15.2, 0.4), cheer)
+	o["h" .. z] = V3(7, 9.6, 1.2):Lerp(V3(9.4, 11.5, -1), dip):Lerp(V3(6 + 3.2 * sin((t - 2) * BEAT / 2), 15 + 1.6 * cos((t - 2) * BEAT), 0.4), cheer)
+	o["c" .. z] = V3(0.5, 0.8, -0.35):Lerp(V3(0.9 * sin((t - 2) * BEAT / 2 - 0.9), 1, 0), cheer)
+	o["h" .. a] = V3(7, 9.6, 1.2):Lerp(V3(6 - 3.2 * sin((t - 2) * BEAT / 2), 15 + 1.6 * cos((t - 2) * BEAT), 0.4), cheer)
 	-- Бьёт по снегу боковыми, по очереди: салют.
 	for n, side in { "CL", "CR", "CL", "CR" } do
 		local at = 2.05 + 0.31 * n
@@ -816,7 +822,8 @@ local function crowned(one: any, t: number): CFrame?
 	local home = base * Kit.bone(b, "Mantle") * CF(b.homes.Crown - b.homes.Mantle) * CF(V3(0, -0.41, -3.47) * s) * A(-1.22, 0, 0)
 	local head = one.char:FindFirstChild("Head") :: BasePart?
 	local slip = hill(t, CROWN + 0.06, CROWN + 0.2, CROWN + 0.55, CROWN + 0.75) -- велика: съехала на глаза, он поправил
-	local on = man.head * CF(0, (if head then head.Size.Y * 0.5 else 0.6) + 0.12 * s - 0.5 * k * slip, -0.12 * slip * k) * A(-0.346 - 0.3 * slip, 0, 0.12 * slip)
+	local again = hill(t, 2.72, 2.95, 3.12, 3.34) -- распрыгались: поехала набок, придержал другой рукой
+	local on = man.head * CF(0, (if head then head.Size.Y * 0.5 else 0.6) + 0.12 * s - (0.5 * slip + 0.18 * again) * k, -0.12 * slip * k) * A(-0.346 - 0.3 * slip, 0, 0.12 * slip - 0.34 * again)
 	local top = base * CF(0, home.Position.Y - base.Y + 5.4 * s, -1.4 * s) * A(-0.2, 0, 0)
 	if t < TOP then
 		local u = ease((t - TAKE) / (TOP - TAKE))
@@ -847,23 +854,24 @@ function Kraken.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number
 	local c: CFrame? = crowned(one, clamp(t, TAKE + 0.001, HOME))
 	if c then
 		local rim = one.at:PointToObjectSpace(c * (V3(2.3 * far, 0.7, 0.3) * b.s))
-		local w = max(hill(t, 0.12, TAKE - 0.02, CROWN + 0.08, CROWN + 0.4), hill(t, BACK - 0.35, BACK - 0.03, HOME, HOME + 0.35))
+		local w = max(hill(t, 0.04, TAKE - 0.04, CROWN + 0.08, CROWN + 0.4), hill(t, BACK - 0.35, BACK - 0.03, HOME, HOME + 0.35))
 		hold(b, far, rim, w, V3(-0.8 * far, 0.5, 0))
 	end
-	local see = hill(t, 0.3, 0.6, CROWN - 0.1, CROWN)
+	local see = hill(t, 0.14, 0.4, CROWN - 0.1, CROWN)
 	local slip = hill(t, CROWN + 0.02, CROWN + 0.14, CROWN + 0.5, CROWN + 0.7)
 	local fix = hill(t, CROWN + 0.22, CROWN + 0.42, CROWN + 0.62, CROWN + 0.85)
 	local king = hill(t, 2.15, 2.45, BACK - 0.35, BACK - 0.1)
 	local bow_ = hill(t, BACK - 0.2, BACK, HOME - 0.1, HOME + 0.2)
 	local sink = hill(t, CROWN - 0.02, CROWN + 0.07, CROWN + 0.1, CROWN + 0.35)
-	local free = hill(t, 0.3, 0.5, BACK + 0.1, HOME + 0.25)
+	local catch = hill(t, 2.82, 3.06, 3.2, 3.42)
+	local free = hill(t, 0.16, 0.34, BACK + 0.1, HOME + 0.25)
 	hands.lh, hands.rh = { free = free }, { free = free }
 	s.back += V3(-0.16 * see + 0.22 * sink - 0.2 * king + 0.2 * bow_, 0.12 * king * sin(t * 2.4), 0.06 * king * sin(t * 4.8))
-	s.look += V3(0, 0.55 * see - 0.3 * sink + 0.12 * king - 0.2 * bow_, 0.12 * slip)
+	s.look += V3(0, 0.55 * see - 0.3 * sink + 0.12 * king - 0.2 * bow_, 0.12 * slip + 0.2 * catch)
 	-- ладони вверх под корону, поправил её правой, левую в бок, машет народу
 	local lap = V3(0.45, -1.1, -0.9)
 	local under_ = V3(0.35, 0.5, -0.8)
-	s.lh = s.lh:Lerp(lap:Lerp(under_, see):Lerp(V3(1.05, -0.95, 0.1), king), free)
+	s.lh = s.lh:Lerp(lap:Lerp(under_, see):Lerp(V3(1.05, -0.95, 0.1), king):Lerp(V3(0.3, 1.15, -0.5), catch), free)
 	s.rh = s.rh:Lerp(lap:Lerp(under_, see):Lerp(V3(0.3, 1.15, -0.55), fix):Lerp(V3(0.85 + 0.3 * sin(t * 7), 1.55, -0.2), king), free)
 	if t > CROWN and not one.hits.pop then
 		one.hits.pop = true
