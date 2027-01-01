@@ -58,10 +58,10 @@ function Imp.plant(b: any, _: CFrame)
 	local face = A(0, (o.spin or 0) + (o.yaw or 0) + clamp(side, -2.75, 2.75), 0) * A((o.nose or 0) + b.tilt, 0, (o.tilt or 0))
 	nodes[b.index.Head].rot = trunk.Rotation:Inverse() * face
 end
--- Сидят не на морде, а за ней: держится за огненные вихры на затылке.
-local TUFT = V3(0.62, 3.75, 0.86)
+-- Сидят не на морде, а за ней: держится за огненные вихры на затылке. Низ кисти ложится на 0,2 ниже и дальше назад, чем цель: вихор с кончиком в (0,8 3,89 0,85), у короткой руки средний (0,31 3,67 0,82).
+local TUFT = V3(0.73, 4.04, 0.58)
 function Imp.rest(b: any, side: number): Vector3
-	local h = TUFT:Lerp(V3(0.5, 3.45, 0.9), b.own.short or 0)
+	local h = TUFT:Lerp(V3(0.37, 3.68, 0.74), b.own.short or 0)
 	return Kit.bone(b, "Head") * ((V3(h.X * side, h.Y, h.Z) - b.homes.Head / b.s) * b.s)
 end
 
@@ -89,7 +89,7 @@ local function rest(o: any, i: Kit.Info)
 	o.pitch, o.roll, o.yaw = LIE + 0.02 * sin(t * 1.9), 0.02 * sin(t * 1.1), 0
 	o.x, o.y, o.z = 0.05 * sin(t * 1.1), 0.1 + 0.03 * sin(t * 3.8) , 0
 	o.arch, o.swell, o.bend = 0.02 * sin(t * 3.8), 0.035 * sin(t * 3.8 + 0.6), 0
-	o.look, o.nose, o.tilt = dart(t * 0.62, 0.6), 0.04 * sin(t * 1.3) + dart(t * 0.62 + 0.4, 0.07), dart(t * 0.62 + 0.3, 0.2)
+	o.look, o.nose, o.tilt = dart(t * 0.62, 0.38), 0.04 * sin(t * 1.3) + dart(t * 0.62 + 0.4, 0.07), dart(t * 0.62 + 0.3, 0.2)
 	o.jaw = 0
 	o.BL, o.BR = V3(0.1, 0, 0.28), V3(0.1, 0, 0.28)
 	o.FL, o.FR = V3(0, 0, 0), V3(0, 0, 0)
@@ -156,7 +156,7 @@ function P.air(o: any, _: number, i: Kit.Info)
 	local u, t = i.own.leap or 0.5, i.t
 	rest(o, i)
 	local open = hill(u, 0.15, 0.4, 0.6, 0.9)
-	o.pitch = LIE + keys({ { 0, 0.28 }, { 0.35, 0.15 }, { 0.75, -0.06 }, { 1, 0 } }, u)
+	o.pitch = LIE + keys({ { 0, 0.22 }, { 0.35, 0.14 }, { 0.75, -0.06 }, { 1, 0 } }, u)
 	o.arch = keys({ { 0, -0.06 }, { 0.5, 0.02 }, { 1, 0.1 } }, u)
 	o.y, o.x, o.roll, o.look, o.tilt = 0.3, 0, 0, 0, 0.05 * sin(t * 5)
 	o.nose = keys({ { 0, 0.18 }, { 0.5, 0.02 }, { 1, -0.08 } }, u)
@@ -246,11 +246,14 @@ Imp.board = { long = 2.1, view = 1.5, root = 0.3, free = 1.82, sat = SAT, weight
 	return if t < SAT + 0.06 then "hold" else nil, if t < 0.1 then 0.12 else 0.2
 end }
 -- Где стоит игрок, когда зверь смотрит вперёд: перед мордой и сбоку, лицом к нему.
-local function stood(s: number): (Vector3, number)
-	return V3(-sin(PHI) * FAR, 0, Imp.hinge.Z - cos(PHI) * FAR) * s, PHI - pi
+local function aside(k: number): Vector3 -- рослый отступает: его голова вровень с мордой
+	return V3(-sin(PHI), 0, -cos(PHI)) * 1.3 * max(0, k - 1)
+end
+local function stood(s: number, k: number): (Vector3, number)
+	return V3(-sin(PHI) * FAR, 0, Imp.hinge.Z - cos(PHI) * FAR) * s + aside(k), PHI - pi
 end
 function Imp.berth(one: any): CFrame
-	local p, yaw = stood(one.body.s)
+	local p, yaw = stood(one.body.s, one.doll.k)
 	return (CF(port(one.side, p)) * A(0, if one.side > 0 then -yaw else yaw, 0)):Inverse()
 end
 local function palms(one: any): (Vector3, Vector3) -- ладони зверя, с той стороны, где игрок
@@ -265,9 +268,9 @@ function Imp.climb(one: any, t: number, tools: any): (Stance.Spec, any)
 	local ride = Saddle.sit(one)
 	local spec = table.clone(ride)
 	local o: any = { step = true }
-	local start, face = stood(s)
+	local start, face = stood(s, k)
 	local l, r = palms(one)
-	local held = (l + r) / 2 - V3(0, 0.62 * k, 0)
+	local held = (l + r) / 2 - V3(0, 0.62 * k, 0) + 0.75 * aside(k)
 	local sit = ride.hip * k + V3(0, st, 0)
 	-- Стоял, подхватили, висит в ладонях, улетел.
 	local got = ease((t - GRAB + 0.04) / 0.14)
@@ -286,7 +289,7 @@ function Imp.climb(one: any, t: number, tools: any): (Stance.Spec, any)
 		local h = SAT - (one.hipT or LET)
 		local v: Vector3, p: Vector3 = one.hipV or Vector3.zero, one.hipAt or hip
 		v = V3(clamp(v.X, -4, 8), clamp(v.Y, 14, 25), clamp(v.Z, -4, 10))
-		local spring = 0.75 * (1 - clamp((t - SAT) / 0.075, 0, 1)) ^ 2 -- последние полстада принимают согнутые ноги
+		local spring = 0.75 * (1 - clamp((t - SAT) / 0.1, 0, 1)) ^ 2 -- последние полстада принимают согнутые ноги
 		hip = p + v * h * fly + (sit + V3(0, spring, 0) - p - v * h) * fly * fly -- летит с той скоростью, с какой отпустили, и попадает в седло
 	end
 	local yaw = face * (1 - ease((t - LET + 0.06) / 0.42))
@@ -540,7 +543,8 @@ function Imp.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number, t
 	s.back += V3(-0.3 * gasp - 0.08 * stare + 0.14 * poke - 0.1 * laugh + 0.32 * hug - 0.24 * cheer + 0.42 * slam, 0.2 * poke, 0.04 * laugh * sin(t * 22) + 0.06 * wig * sin(t * 21 - 1) + 0.07 * shake * sin(t * 26 - 1))
 	local pass = hill(abs(b.o.look or 0), 0.5, 1.2, 1.9, 2.5) * stare
 	s.back += V3(-0.3 * pass, 0, 0)
-	s.lean += V3(-0.32 * pass - 0.1 * gasp + 0.1 * hug - 0.06 * cheer, 0, 0)
+	s.hip += round * V3(0, 0, (if one.doll.d.knees then 0.12 else 0.4) * pass) -- отодвигается, пока морда идёт мимо
+	s.lean += V3((if one.doll.d.knees then -0.34 else -0.62) * pass - 0.1 * gasp + 0.1 * hug - 0.06 * cheer, 0, 0)
 	s.look += V3(0.15 * cheer * sin(t * 5), 0.12 * stare + 0.18 * laugh + 0.3 * cheer - 0.25 * slam - 0.1 * hug, -0.1 * stare * sin((t - BACK) * 8))
 	Saddle.rest(one, s, 0.5 * hill(f, 0.3, 0.5, 0.6, 0.95))
 	-- Руки: отпустил вихры, пока морда смотрит на него; щёлкнул по носу; наверху обе в небо.
