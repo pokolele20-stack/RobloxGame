@@ -192,6 +192,11 @@ function Dragon.finish(o: any, b: any, dt: number)
 			e.d[i], e.u[i] = e.d[i] or base:VectorToWorldSpace(e.dir[n]), base:VectorToWorldSpace(BACK[i].Unit)
 		end
 	end
+	-- Прыгнул: спина под седоком поднимается вместе с грудью, вытягивается один хвост.
+	local rise = (J.Y - (e.at or J).Y) * (1 - arc)
+	for i, k in { 1, 0.85, 0.5, 0.2 } do
+		e.p[i] += V3(0, rise * k, 0)
+	end
 	e.at = J
 	local floor = if own.under then -1e9 else base.Y - (info.up or 0)
 	if J.Y < floor + 0.3 * s then -- вылезает из сугроба
@@ -772,13 +777,13 @@ end
 ---------------------------------------------------------------------------
 -- Трюк: догнал свой хвост
 ---------------------------------------------------------------------------
-local LONG = 4.15
-local FLICK, GO, SNAP, LET, FLAT = 0.78, 1.02, 2.13, 3.24, 3.7 -- хвост ускользнул, прыгнул, поймал, отпустил, тело легло
+local LONG = 4.8
+local FLICK, GO, SNAP, LET, FLAT = 0.64, 0.86, 2.36, 3.96, 4.38 -- хвост ускользнул, прыгнул, поймал, отпустил, тело легло
 local TURNS = 2 * TAU
 local TEASE = { { 0.3, -0.1 }, { 0.85, -0.25 }, { 1.5, -0.1 }, { 2.05, 0.05 }, { 2.6, 0.1 }, { 3.0, 0.2 }, { 3.1, 0.2 }, { 2.9, 0.1 }, { 2.5, 0.6 } }
 Dragon.trick = { long = LONG, sound = 0.02, event = "call" }
 -- Угол груди на петле: разогнался, к укусу притормозил, а с хвостом в пасти катится колесом ещё круг и плавно встаёт.
-local ROLL = { { GO, 0, 0 }, { GO + 0.3, 1.1, 7.5 }, { SNAP - 0.35, 4.53, 7.5 }, { SNAP, TAU, 2.5 }, { SNAP + 0.3, TAU + 1.5, 7.5 }, { LET - 0.36, 2 * TAU - 1.35, 7.5 }, { LET + 0.02, 2 * TAU, 0 } }
+local ROLL = { { GO, 0, 0 }, { GO + 0.26, 0.58, 4.4 }, { SNAP - 0.26, TAU - 1.0, 4.4 }, { SNAP, TAU, 2.9 }, { SNAP + 0.26, TAU + 0.98, 4.4 }, { LET - 0.32, 2 * TAU - 0.75, 4.4 }, { LET + 0.02, 2 * TAU, 0 } }
 local function swirl(t: number): number
 	return if t <= GO then 0 elseif t >= LET + 0.02 then TURNS else Kit.herm(ROLL, t)
 end
