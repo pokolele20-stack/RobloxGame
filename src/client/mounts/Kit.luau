@@ -241,7 +241,7 @@ end
 
 local function step(l: Leg, to: Vector3, yaw: number, dur: number, lift: number)
 	l.from, l.fromYaw, l.to, l.toYaw, l.u, l.dur, l.lift, l.roll0 = l.p, l.yaw, to, yaw, 0, dur, lift, l.roll
-	l.clear = 0
+	l.clear, l.rise = 0, nil -- rise остался бы от прошлого бега, и лапа прыгнула бы на первом шаге
 	if l.mode == "free" then -- из воздуха: лапа идёт к земле оттуда, где была
 		l.high0 = max(0, l.ankle.Y - to.Y - l.a.Y)
 	else
@@ -299,6 +299,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 	local going = pick ~= nil and want == nil
 	if going and b.gait == "" then -- с места: первой идёт та, что отстала
 		b.phase = look.start or 0
+		b.own.warm = 0.2
 		if look.stride then
 			for _, l in b.legs do
 				l.off = (pick :: Gait).off[l.name]
@@ -306,6 +307,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 		end
 	end
 	b.gait = if pick then high else ""
+	b.own.warm = max(0, (b.own.warm or 0) - dt) -- только что стоял: пятка поднимается за несколько кадров, а не за один
 	b.state = want or (if pick then high else "idle")
 	local rate = 0
 	if pick then
@@ -703,7 +705,11 @@ function Kit.place(b: Body, base: CFrame)
 			ankle = above(l, ankle, rot, l.to.Y)
 		elseif l.way and l.mode == "on" then
 			if l.b[3] then
+				local rolled = l.roll
 				l.roll = shove(l, l.way, hip, l.yaw, l.q)
+				if (b.own.warm or 0) > 0 then
+					l.roll = rolled + clamp(l.roll - rolled, -11 * b.dt, 11 * b.dt)
+				end
 				ankle, rot = sole(l, l.p, l.yaw, l.roll)
 			else
 				ankle, l.roll = stump(l, l.p, l.yaw, hip)
