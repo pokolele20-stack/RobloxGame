@@ -515,6 +515,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 				local roll = if l.b[3] then 0 else -asin(clamp(b.rig.nodes[l.b[2]].world.LookVector.Y, -1, 1)) -- столб касается краем, как наклонён
 				local at = l.ankle - (sole(l, Vector3.zero, l.yaw, roll))
 				l.p, l.mode, l.roll, l.wait, l.soil, l.off = V3(at.X, base.Y - info.up, at.Z), "on", roll, 0, base.Y - info.up, pick.off[l.name]
+				l.fresh = 0.12
 			end
 		end
 		if leapt or look.strut and want == "air" and l.mode == "free" then -- и остаётся в ней, пока поза полёта набирает силу
@@ -559,7 +560,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 				l.to, l.toYaw = spot(l, if look.stride then min(0.45, left + 0.5 * b.duty / rate) else left + 0.5 * b.duty / rate) -- встаёт, поворачиваясь: дальше полусекунды не загадывает
 				if look.strut and l.hip then -- касание не дальше, чем достаёт нога: иначе лапа стоит, отрывается и снова тянется, дрожа в воздухе
 					local at = later(left)
-					local rel, hy = at:PointToObjectSpace(l.to), l.hip.Y - l.a.Y - (l.to.Y - base.Y)
+					local rel, hy = at:PointToObjectSpace(l.to), l.hip.Y - get("fall") * s - l.a.Y - (l.to.Y - base.Y)
 					local far = l.hip.Z - sqrt(max(0.01, (0.94 * l.full) ^ 2 - hy * hy - (rel.X - l.hip.X) ^ 2))
 					if rel.Z < far then
 						l.to = at * V3(rel.X, rel.Y, far)
@@ -708,7 +709,7 @@ function Kit.place(b: Body, base: CFrame)
 			local down, _ = sole(l, l.to - l.left, l.toYaw, w.roll0)
 			local near2 = ease((l.u - 0.6) / 0.4)
 			local off = (o[l.key] or Vector3.zero) :: Vector3
-			local at = (hip + face * V3(l.a.X - l.h.X + off.X * l.side * s, q.Y * s, q.Z * s)):Lerp(down, near2)
+			local at = (hip + face * V3(l.a.X - l.h.X + off.X * l.side * s, q.Y * s, q.Z * s)):Lerp(down + V3(0, (o.fall or 0) * s, 0), near2) -- fall: тело ещё летит вниз, и лапа идёт к снегу вместе с ним, а не тянется прямой
 			local roll = q.X + (w.roll0 - q.X) * near2
 			if not l.rise then -- начинает оттуда, где лапа сейчас
 				l.rise, l.tilt0, l.q = l.ankle - at, l.roll - roll, l.u
@@ -725,8 +726,10 @@ function Kit.place(b: Body, base: CFrame)
 			if l.b[3] then
 				local rolled = l.roll
 				l.roll = shove(l, l.way, hip, l.yaw, l.q)
-				if (b.own.warm or 0) > 0 then
-					l.roll = rolled + clamp(l.roll - rolled, -9 * b.dt, 9 * b.dt)
+				l.fresh = max(0, (l.fresh or 0) - b.dt)
+				if (b.own.warm or 0) > 0 or l.fresh > 0 then -- только что приземлилась посреди опоры: пятка поднимается, а не перескакивает
+					local quick = 9 * b.dt * (1 - 0.9 * l.fresh / 0.12)
+					l.roll = rolled + clamp(l.roll - rolled, -quick, quick)
 				end
 				ankle, rot = sole(l, l.p, l.yaw, l.roll)
 			else
