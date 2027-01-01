@@ -119,6 +119,8 @@ local function melt(b: any, full: any): CFrame
 	return if m.at then m.at:Lerp(full, w) else full
 end
 
+-- Кто сейчас под седлом: им передаётся дрожь земли.
+local herd: { [Body]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 function Kit.new(rig: any, look: Look): Body
 	local s, homes, index = rig.scale, {}, {}
 	for i, node in rig.nodes do
@@ -978,7 +980,7 @@ function Kit.place(b: Body, base: CFrame)
 				end
 			end
 		end
-		if (look.strut or look.firm) and l.mode == "on" and l.was and (b.state == "air" or look.strut and l.q > 0.7 and b.info.speed > 4 * s) then -- тело ушло вверх быстрее, чем нога разгибается: лапа отрывается, а не тянется за снегом
+		if (look.strut or look.firm or look.k < 0.9) and l.mode == "on" and l.was and (b.state == "air" or look.strut and l.q > 0.7 and b.info.speed > 4 * s) then -- тело ушло вверх быстрее, чем нога разгибается: лапа отрывается, а не тянется за снегом. Малыш (k < 0.9) взлетает той же силой, что и взрослый
 			local foot: Vector3 = up * (hip0 + V3(0, 0, glide) + (r1 :: any) * (l.v1 + (r2 :: any) * l.v2))
 			if b.state ~= "air" and (foot - ankle).Magnitude > 0.1 * s then -- конец опоры на бегу: следующий кадр уже шаг
 				l.p += foot - ankle

@@ -126,7 +126,7 @@ local function settle(player: Player, y: Yard, now: number, fill: boolean?)
 	for i = #S.pets, 1, -1 do
 		local a = S.pets[i]
 		local one: any = names[a.role]
-		if not a.guest and not (one and one.s == a.s and one.m == a.m and (one.g or "") == a.g) then
+		if not a.guest and not (one and one.s == a.s and one.m == a.m and (one.g or "") == a.g and one.k == a.k) then
 			if off[a.role] then
 				y.back[a.role] = off[a.role]
 			end

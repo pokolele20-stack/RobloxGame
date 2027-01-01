@@ -224,7 +224,7 @@ local function settle(y: Item)
 		end
 		taken[track.role] = true
 		local pet = y.by[track.role]
-		if pet and pet.s == track.s and pet.m == track.m and pet.g == track.g then
+		if pet and pet.s == track.s and pet.m == track.m and pet.g == track.g and pet.track.k == track.k then
 			Life.plan(pet, track)
 			stay[pet] = true
 		elseif Rig.exists(track.s) then

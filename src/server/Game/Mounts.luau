@@ -22,6 +22,8 @@ local rides: { [Player]: Ride } = {}
 local last: { [Player]: number } = {}
 local waits: { [Player]: boolean } = {} -- просил место, пока сидел верхом: слезает
 Mounts.rides = rides
+local BACK = 0.6 -- выбрался из снеговика: столько стряхивает снег, потом зверь сам за ним возвращается
+local snowed: { [Player]: { uid: string, char: Model?, at: number? } } = {} -- слетел с седла, потому что закидали снежками
 
 local function keyOf(player: Player, uid: string): string?
 	local data = P.get(player)
@@ -60,9 +62,23 @@ function Mounts.on(player: Player, uid: string)
 	P.did(player, "ride")
 end
 function Mounts.tick()
+	for player, s in table.clone(snowed) do
+		if not player.Parent or rides[player] or player.Character ~= s.char then
+			snowed[player] = nil
+		elseif player:GetAttribute("Snowman") == nil then
+			s.at = s.at or Places.now() + BACK
+			if Places.now() >= s.at :: number then
+				snowed[player] = nil
+				Mounts.on(player, s.uid)
+			end
+		end
+	end
 	for player, r in table.clone(rides) do
 		local key = keyOf(player, r.uid)
 		if not player.Parent or not key or not free(player) or not Places.place(player) or player.Character ~= r.char then -- продан, слит, улетел на шаре, начался заезд, персонаж погиб
+			if player:GetAttribute("Snowman") ~= nil and player.Character == r.char then
+				snowed[player] = { uid = r.uid, char = r.char }
+			end
 			Mounts.off(player)
 		elseif key ~= r.key then -- подрос под седлом: зверь тот же
 			r.key = key
@@ -92,7 +108,7 @@ function Mounts.Init()
 	Net.Listen("Mount.On", { rate = { burst = 3, perSecond = 1 }, args = { Net.T.string(40) }, handler = Mounts.on })
 	Net.Listen("Mount.Off", { rate = { burst = 4, perSecond = 2 }, args = {}, handler = Mounts.off })
 	Players.PlayerRemoving:Connect(function(player: Player)
-		rides[player], last[player], waits[player] = nil, nil, nil
+		rides[player], last[player], waits[player], snowed[player] = nil, nil, nil, nil
 	end)
 	task.spawn(function()
 		while true do
