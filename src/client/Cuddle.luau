@@ -168,6 +168,38 @@ local function prepare(way: Way)
 	end)
 end
 
+-- Та же сцена для зверя крупнее мерок: игрок стоит дальше ровно на столько, на сколько зверь вырос. К мелкому он тянется сам (human).
+local grown: { [Way]: { [number]: Way } } = {}
+function Cuddle.sized(way: Way, k: number): Way
+	if k <= 1.01 then
+		return way
+	end
+	prepare(way)
+	local list = grown[way] or {}
+	grown[way] = list
+	local big = list[k]
+	if not big then
+		local function out(x: number, z: number): (number, number)
+			local far = math.sqrt(x * x + z * z)
+			local more = if far > 1.6 then 1 + (k - 1) * (far - 1.6) / far else 1
+			return x * more, z * more
+		end
+		big = table.clone(way)
+		big.man = table.clone(way.man)
+		big.man.at = {}
+		for i, key in way.man.at do
+			local new = table.clone(key)
+			new[2], new[4] = out(key[2], key[4])
+			big.man.at[i] = new
+		end
+		local x, z = out(way.spot.X, way.spot.Y)
+		big.spot = V3(x, z, way.spot.Z)
+		ready[big], list[k] = true, big
+	end
+	big.fit = way.fit
+	return big
+end
+
 -- Между ключами точка идёт одной кривой: у промежуточных не тормозит, у крайних встаёт. Все четыре точки берутся там, где они сейчас.
 local function along(t: number, keys: { Key }, place: (Key) -> Vector3, early: number?): (Vector3, Key, Key, number) -- early: из воздуха лапа приходит на снег раньше срока, сустав успевает доехать
 	local n = #keys
