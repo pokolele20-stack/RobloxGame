@@ -594,7 +594,10 @@ function Phoenix.depart(q: any, dt: number, tools: any): (CFrame, string?, numbe
 	local own = b.own
 	local go = q.t - 0.55
 	if go < 0 then
-		own.side, own.free = q.side, min(1, (own.free or 0) + dt / 0.25) -- крыло доезжает на место, даже если сход оборвали
+		-- Крыло доезжает на место, даже если сход оборвали: разгоняется и встаёт плавно.
+		local free: number = own.free or 0
+		q.pace = min((q.pace or 0) + 32 * dt, 9 * (1 - free) + 0.4)
+		own.side, own.free = q.side, min(1, free + q.pace * dt)
 		return q.at, if q.t > 0.36 then "land" elseif own.free < 1 then "lower" else nil, 0.18
 	end
 	if not q.flew then
