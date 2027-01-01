@@ -94,7 +94,7 @@ function Thera.finish(o: any, b: any, dt: number)
 			b.arm[n] = w
 		end
 		for i, name in key do
-			local to = o[name] or PRIM[i]
+			local to: Vector3 = o[name] or PRIM[i]
 			if shy > 0 and (n == 1) == (guest.X < 0) then
 				to = to:Lerp(TUCK[i], shy)
 			end

@@ -484,7 +484,7 @@ Shrimp.leave = { long = 1.18, off = OFF, feet = DOWN, pose = function(one: any, 
 	end
 	w["Eye" .. x] = V3(-0.6, side * 0.3, side * 0.7) * hill(t, 0.05, 0.24, 0.5, 0.8) -- убрала глаз с его дороги
 	b.own.put, b.own.part = w, side
-	b.own.claw = { side = side, w = ease(t / 0.26) * (1 - ease((t - 1.0) / 0.3)), to = lift(side, t) }
+	b.own.claw = { side = side, w = ease(t / 0.26) * (1 - ease((t - 1.0) / 0.3)), to = lift(side, t), t = t }
 	return "offer", 0.12
 end }
 function Shrimp.spot(one: any): CFrame
@@ -532,16 +532,23 @@ function Shrimp.slide(one: any, t: number): (Stance.Spec, any)
 		local tuck = pel + spin * (V3(0.4 * x, -2.2, -0.5) * k)
 		local out = from:Lerp(tuck, ease((t - a) / (c - a))) + V3(0, over * sin(pi * clamp((t - a) / (c - a), 0, 1)), 0)
 		out = out:Lerp(at + spin * V3(0.38 * k * x, 0, 0), ease((t - CATCH + 0.12) / 0.12))
-		out = Sea.step(t, out, V3(GO.X, 0, GO.Z) + A(0, TURN, 0) * V3(0.5 * k * x, 0, 0), late, late + 0.18, 0.35)
+		out = Sea.step(t, out, V3(GO.X, 0, GO.Z) + A(0, TURN, 0) * V3(0.5 * k * x, 0, 0), late, late + 0.18, 0.75)
 		return V3(out.X * x, max(0, out.Y), out.Z) / k
 	end
-	s.lf, s.rf = leg(-1, l0, 0.1, 0.3, 0, DOWN), leg(1, r0, 0.0, 0.26, 2.1, DOWN + 0.15)
+	s.lf, s.rf = leg(-1, l0, 0.1, 0.3, 0, DOWN - 0.02), leg(1, r0, 0.0, 0.26, 2.1, DOWN + 0.07)
 	local toe = 0.3 * hill(t, 0.2, 0.3, 0.34, CATCH)
 	s.lt, s.rt = V3(turn, toe, 0), V3(-turn, toe, 0)
 	local calm = ease((t - DOWN) / 0.3)
+	-- Едет стоя на хватальце: ловит равновесие руками и коленями.
+	local sway = ease((t - CATCH) / 0.08) * (1 - ease((t - DOWN + 0.04) / 0.2)) * sin((t - CATCH) * 13)
+	s.back += V3(0, 0, 0.2 * sway)
+	s.lean += V3(0, 0, -0.09 * sway)
+	s.look += V3(0, 0, -0.14 * sway)
 	local wide = max(fly, hill(t, CATCH - 0.1, CATCH + 0.05, 0.7, 0.95))
 	s.lh = V3(0.6, -1.3, 0.2):Lerp(V3(1.35, 0.35, -0.2), wide):Lerp(V3(0.35, -1.9, 0), calm)
 	s.rh = V3(0.6, -1.3, 0.2):Lerp(V3(1.35, 0.2, -0.25), wide):Lerp(V3(0.35, -1.9, 0), calm)
+	s.lh += V3(0.1, 0.5, 0) * sway
+	s.rh += V3(-0.1, -0.5, 0) * sway
 	s = Stance.mix(ride, s, ease(t / 0.14))
 	local o: any = { step = t > CATCH - 0.03 }
 	local h1, h2 = 1 - ease((t - 0.16) / 0.1), 1 - ease((t - 0.05) / 0.1)
@@ -559,7 +566,9 @@ function Shrimp.depart(q: any, dt: number, tools: any): (CFrame, string?, number
 	local side: number = b.own.part or -1
 	b.own.bye = t
 	q.claw = q.claw or b.own.claw
-	b.own.claw = if q.claw and t < 0.3 then { side = side, w = q.claw.w * (1 - ease(t / 0.3)), to = q.claw.to } else nil
+	-- Хваталец уходит тем же движением, каким начал на сходе: сход могли оборвать в любой миг.
+	local past = if q.claw then (q.claw.t or 1.18) + t else 9
+	b.own.claw = if past < 1.3 then { side = side, w = 1 - ease((past - 1.0) / 0.3), to = lift(side, past) } else nil
 	local x = if side < 0 then "L" else "R"
 	local up = hill(t, 0.1, 0.36, 1.0, 1.22)
 	local at, w, gone = Sea.leave(q, dt, 1.15, 26, 1.8, 0.75)

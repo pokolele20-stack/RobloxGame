@@ -65,10 +65,11 @@ function Glaucus.finish(o: any, b: any, dt: number)
 	local wag = clamp(b.spin[4] * 0.1, -0.3, 0.3)
 	-- Свёрнут он по земле: каждая кость поворачивает вокруг отвеса, а не вокруг соседки, иначе калачик встал бы дыбом.
 	local curve = own.curve or 1
+	own.ring = (own.ring or o.curl) + clamp(o.curl - (own.ring or o.curl), -2.4 * dt, 2.4 * dt) -- длинный хвост сворачивается не спеша
 	local past, pitch = CFrame.identity, 0
 	for n, l in tail do
 		pitch += o["t" .. n]
-		local now = A(0, (o.ty - wag) * 0.3 * n + curve * o.curl * CURL[n], 0) * A(pitch, 0, 0)
+		local now = A(0, (o.ty - wag) * 0.3 * n + curve * own.ring * CURL[n], 0) * A(pitch, 0, 0)
 		local x, y, z = (past:Inverse() * now):ToEulerAnglesYXZ()
 		Sea.bend(b, l, V3(x, y, z), dt)
 		past = now
@@ -448,13 +449,15 @@ end
 -- Сход: перекинул ногу, слизень присел и желейным боком сдул его вбок; на прощание машет рукой
 ---------------------------------------------------------------------------
 local OFF, LAND = 0.34, 0.72
-local GO, TURN = V3(-6.4, 0, 0.3), 1.0
+local GO, TURN = V3(-7.3, 0, 0.3), 1.0
 Glaucus.leave = { long = 1.16, off = OFF, feet = LAND, pose = function(one: any, t: number): (string?, number)
 	local side = one.side
 	local w = open(side, ease(t / 0.2) * (1 - ease((t - 0.7) / 0.35)))
 	local load = hill(t, 0.06, 0.22, 0.25, OFF)
 	local x = if side < 0 then "L" else "R"
 	w["C" .. x], w["c" .. x] = BACK * ease(t / 0.2), BACK2 * ease(t / 0.2) -- здесь встанет игрок: средний плавник отведён и держится так до самого ухода
+	local past = ease((t - 0.45) / 0.3) -- передняя рука уже тянется вперёд: рядом приземляется игрок
+	w["A" .. x], w["a" .. x] = ((w["A" .. x] or Vector3.zero) :: Vector3) + V3(-0.45, -0.35, 0) * past, ((w["a" .. x] or Vector3.zero) :: Vector3) + V3(-0.25, -0.1, 0) * past
 	w.y += -0.16 * load + 0.24 * ring(t, 0.28, 12, 4)
 	w.swell = -0.12 * load + 0.16 * ring(t, 0.28, 13, 4)
 	w.roll = -side * (0.16 * load - 0.16 * hill(t, 0.27, OFF + 0.04, OFF + 0.1, 0.8)) -- поддал боком
@@ -544,8 +547,10 @@ function Glaucus.depart(q: any, dt: number, tools: any): (CFrame, string?, numbe
 	put.look, put.tilt, put.nose = -side * 0.8 * (1 - go), side * 0.2 * up, 0.1 * up
 	put.roll = -side * 0.14 * up
 	put.jaw = 0.1 + 0.25 * up
-	put["A" .. x] = V3(-0.1, -0.85 + 0.16 * sin(t * 13), 0) * up
-	put["a" .. x] = V3(0, -0.3 + 0.4 * sin(t * 13 - 0.9), 0) * up
+	-- Машет игроку; потом эта рука гребёт не сразу: держит её кверху, пока не отплыл.
+	local clear = ease((t - 0.95) / 0.2) * (1 - ease((t - 1.5) / 0.3))
+	put["A" .. x] = V3(-0.55, -0.9 + 0.16 * sin(t * 13), 0) * up + V3(-0.55 - ((put.A or Vector3.zero) :: Vector3).X * go, -0.75, 0) * clear * (1 - up)
+	put["a" .. x] = V3(-0.2, -0.35 + 0.4 * sin(t * 13 - 0.9), 0) * up
 	put.pitch = (put.pitch or 0) * go - 0.95 * ease((w - 0.12) / 0.45)
 	b.own.put = put
 	b.own.rein = 0
