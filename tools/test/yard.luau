@@ -98,13 +98,15 @@ pass(30) set(two) a.attrs.Yard = Rules.hold(a.attrs.Yard, two, "h") x, z = to("c
 pass(30) set(two) a.attrs.Yard = Rules.hold(a.attrs.Yard, two, "") pet(b, 1, "chief", 1, x, z, 1, two) check("пока гладит другой, нельзя", #sent == 2) set(two) people[b].data.Met = {} pet(b, 1, "chief", 1, x, z, 1, two) table.remove(sent)
 do -- зов через Net: ответ обязан быть Result, иначе экран получает ошибку
 	local real, asked = Paths.beckon, nil
-	Paths.beckon = function(_, role, x, z) asked = { role, x, z } return true end
+	Paths.beckon = function(_, role, x, z, yaw) asked = { role, x, z, yaw } return true end
 	people[a].data.Pets = { wolf1 = { s = "storm_wolf", m = "normal", x = 0 } }
 	set(two) people[a].at = (Plots.yard(1) * CFrame.new(3, 3, 20)).Position
 	local call = calls["Yard.Beckon"].handler
 	local yes, no = call(a, "wolf1"), call(a, "чужой")
 	check("зов: ответ по правилам Net, зверь побежал", type(yes) == "table" and yes.ok == true and yes.data == true, asked and asked[1])
 	check("зов: имя зверя и место игрока", asked and asked[1] == Rules.name("wolf1") and math.abs(asked[2] - 3) < 0.1 and math.abs(asked[3] - 20) < 0.1)
+	call(a, "wolf1", 2.5) check("зов: садится там, куда смотрит камера", asked and asked[4] == 2.5)
+	call(a, "wolf1") check("зов без камеры: по взгляду тела", asked and type(asked[4]) == "number" and asked[4] ~= 2.5)
 	check("зов чужого: ответ есть, но нет", type(no) == "table" and no.ok == true and no.data == false)
 	people[a].at = (Plots.yard(1) * CFrame.new(3, 3, 200)).Position
 	check("издалека не зовут", call(a, "wolf1").data == false)
