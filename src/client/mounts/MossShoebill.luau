@@ -104,7 +104,7 @@ end
 -- Бег: корпус стрелой, клюв вперёд, крылья летят фалдами, лапы машут широко и толкаются до конца.
 function P.dash(o: Kit.Pose, p: number, i: Kit.Info)
 	local on = clamp((i.speed - 9) / 18, 0, 1)
-	local hop = Wings.bound(p, AIR, 0.44, 0.32) * (0.35 + 0.65 * on)
+	local hop = Wings.bound(p, AIR, 0.36, 0.28) * (0.35 + 0.65 * on)
 	o.y, o.fall = 0.08 + hop, max(0, hop)
 	o.pitch, o.roll = -0.56 - 0.1 * on + 0.04 * wave(p, 0.16) + 0.03 * wave(p, 0.3, 2), 0.05 * wave(p, 0.15)
 	o.x, o.yaw = -0.14 * wave(p, 0.24), 0.07 * wave(p, 0.02)

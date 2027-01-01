@@ -609,7 +609,7 @@ function Phoenix.depart(q: any, dt: number, tools: any): (CFrame, string?, numbe
 		local free: number = own.free or 0
 		q.pace = min((q.pace or 0) + 32 * dt, 9 * (1 - free) + 0.4)
 		own.side, own.free = q.side, min(1, free + q.pace * dt)
-		return q.at, if q.t > 0.36 then "land" elseif own.free < 1 then "lower" else nil, 0.18
+		return q.at, if q.t > 0.36 then "land" else "lower", 0.18
 	end
 	if not q.flew then
 		q.flew = true

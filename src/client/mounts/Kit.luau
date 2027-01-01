@@ -545,7 +545,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			l.stuck = stuck -- походка сменилась, и своя доля всё не наступает: не ждёт позади, а переступает
 			if l.mode == "on" and (u > b.duty and u < 0.96 or l.lost and u > 0.08 or torn or stuck > 0.05) then -- оторванная на бегу идёт дальше, а не висит
 				l.off0 = min(u, b.duty)
-				step(l, l.p, l.yaw, 1, pick.high[if l.front then "F" else "B"] * s)
+				step(l, l.p, l.yaw, if stuck > 0.05 then 0.9 else 1, pick.high[if l.front then "F" else "B"] * s)
 				if look.strut and look.upright then -- шаг из-под себя ниже, чем шаг с вынесенной назад ногой: иначе колено уходит к груди
 					l.lift *= 0.35 + 0.65 * clamp((base:PointToObjectSpace(l.p).Z - l.a.Z) / (0.45 * l.full), 0, 1)
 				end
