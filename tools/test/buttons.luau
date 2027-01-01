@@ -4573,13 +4573,28 @@ local function mount_()
 	net("Lake.Hand")
 	check("озеро верхом: слез", till(function() return not on() end, 3))
 	till(function() return Mount.all[player] == nil end, 5)
-	-- Стройка: зверь пропадает сразу.
+	-- Стройка: зверь стоит под игроком и ждёт (замечание 01.01.2027).
 	mounted("стройка верхом")
+	local spot = root.Position
 	C.mod("Build").open()
-	check("стройка верхом: без зверя", till(function() return Mount.all[player] == nil and not on() end, 3), phase())
-	check("стройка верхом: управление вернулось", hum.CameraOffset.Magnitude < 0.1)
+	Mount.input = function() return yard.LookVector end
+	task.wait(2)
+	check("стройка верхом: зверь под игроком", on() and phase() == "ride", phase())
+	check("стройка верхом: стоит на месте", ((root.Position - spot) * Vector3.new(1, 0, 1)).Magnitude < 1, (root.Position - spot).Magnitude)
+	check("стройка верхом: «Слезть» не мешает", small() == nil)
+	Mount.input = function() return Vector3.zero end
 	C.mod("Build").close()
 	till(function() return C.mod("Hud").free() end, 4)
+	check("стройка верхом: закрыл, сидит дальше", on() and phase() == "ride", phase())
+	check("стройка верхом: «Слезть» вернулась", till(small, 6) ~= nil)
+	-- В окне у своего зверя «Слезть»: слез, и второй не прибегает.
+	open("pets")
+	pick(function(id) return id == uid end)
+	check("верхом из окна: у своего «Слезть»", win(L.t("mount_on")) == nil)
+	tap("верхом из окна: слез", win(L.t("mount_off")), function() return not on() end, 5)
+	C.mod("Windows").close()
+	local again = till(function() return on() end, 5)
+	check("верхом из окна: второй не прибежал", not again and Mount.all[player] == nil)
 	-- Зверя продали под седлом.
 	mounted("продан под седлом")
 	local kept = data.Pets[uid]

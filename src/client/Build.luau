@@ -1526,6 +1526,7 @@ local function steer(on: boolean) -- ноги и стик: пока строят
 	GuiService.TouchControlsEnabled = on
 end
 Build.steer = steer
+Build.stays = nil :: (() -> ())? -- что стройка не прерывает: зверь под игроком стоит и ждёт
 
 function Build.open()
 	local plot, root = Env.player:GetAttribute("Plot") :: number?, body()
@@ -1533,7 +1534,7 @@ function Build.open()
 		return
 	end
 	out = nil
-	Camp.leave()
+	Camp.leave(Build.stays)
 	local base = Plots.yard(plot)
 	if ((base * CF(0, 0, 49)).Position - root.Position).Magnitude > 100 then
 		root.CFrame = State.campSpawn() -- строить позвали издалека: сразу у своего двора
@@ -1547,7 +1548,7 @@ function Build.open()
 	local folder = Instance.new("Folder")
 	folder.Name, folder.Parent = "Build", Rig.root
 	s = {
-		base = base, t = 0, from = cam.CFrame, fov = cam.FieldOfView, back = nil, zoomed = math.clamp((cam.CFrame.Position - cam.Focus.Position).Magnitude, 8, 20),
+		base = base, t = 0, from = cam.CFrame, fov = cam.FieldOfView, back = nil, zoomed = math.clamp((cam.CFrame.Position - cam.Focus.Position).Magnitude, 8, 40),
 		zoom = 1, fz = 49, fx = 0, char = Env.player.Character, folder = folder, lines = {}, cells = {}, pads = {}, laid = {}, shut = false, rocking = {}, flights = {}, meter = {}, goal = Decor.bonus(list), now = Decor.bonus(list), idle = 9, home = Yards.home(Env.player:GetAttribute("Home") :: string?),
 		steps = {}, turns = {}, way = 1, swallow = 0, start = Decor.pack(list), ids = {}, wide = Env.view().X >= Env.view().Y,
 	}

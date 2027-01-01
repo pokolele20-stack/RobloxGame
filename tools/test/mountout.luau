@@ -1,6 +1,6 @@
 -- Выезд верхом из своего двора на дорогу, поза на быстрых мониторах и шаг после схода. Настоящие Mount, Lake.move и лагерь. bash tools/test/mountout.sh [вид]
 -- Суставы перед каждым кадром сбрасываются, как это делает Roblox: пропущенный кадр виден сразу.
-local ONLY, LEVEL = string.match("--ARG", "^([%w_]*):?l?(%d*)") LEVEL = tonumber(LEVEL) or 10 -- вид:l20, зверь двадцатого уровня
+local ONLY, LEVEL = string.match("--ARG", "^([%w_,]*):?l?(%d*)") LEVEL = tonumber(LEVEL) or 10 -- вид:l20, зверь двадцатого уровня
 local V3, CF = Vector3.new, CFrame.new
 local log, fails = {}, 0
 local function check(name, cond, extra)
@@ -99,12 +99,34 @@ for i, kind in list do
 		local held = ((r.Position - before) * FLAT).Magnitude
 		World.indoors = false run(1)
 		check(kind .. " " .. hz .. ": яйцо из седла", Mount.on() and me.attrs.Mount ~= nil and held < 0.5 and ((r.Position - before) * FLAT).Magnitude > 4, string.format("за сцену %.2f, потом %.1f", held, ((r.Position - before) * FLAT).Magnitude))
+		-- Стройка из седла: зверь ждёт, как над яйцом.
+		mod("Env").build = true
+		stick = Vector3.zero run(1.5)
+		local stood = r.Position
+		stick = (yard.LookVector * FLAT).Unit Mount.jump() run(1)
+		check(kind .. " " .. hz .. ": стройка из седла", Mount.on() and ((r.Position - stood) * FLAT).Magnitude < 0.5)
+		mod("Env").build = false
 		stick = Vector3.zero
 		run(1)
 		me.attrs.Mount = nil
 		run(6)
 		check(kind .. " " .. hz .. ": ни кадра без позы", lost == 0, lost)
 		check(kind .. " " .. hz .. ": слез и может идти", Mount.all[me] == nil and hum.WalkSpeed == 28 and hum.AutoRotate, string.format("шаг %.1f", hum.WalkSpeed))
+		-- Слепили снеговика, пока садился: стоит, а не бегает снеговиком (замечание 01.01.2027).
+		for _, when in { 0.5, look.board.long * 0.5 + 0.9 } do
+			me.attrs.Mount = Marks.write(`{kind}:normal:{LEVEL}`, now)
+			run(when)
+			me.attrs.Snowman = now + 3
+			run(0.2)
+			me.attrs.Mount = nil
+			stick = (yard.LookVector * FLAT).Unit
+			local was, ran = r.Position, 0
+			run(2, function() ran = math.max(ran, hum.WalkSpeed) return false end)
+			check(string.format("%s %d: снеговик на %.1f с посадки стоит", kind, hz, when), Mount.all[me] == nil and hum.WalkSpeed == 0 and ran == 0 and ((r.Position - was) * FLAT).Magnitude < 0.5, string.format("шаг %.1f", ran))
+			stick = Vector3.zero
+			me.attrs.Snowman = nil hum.WalkSpeed, hum.JumpPower, hum.AutoRotate = 28, 50, true
+			run(2)
+		end
 	end
 end
 for _ = 1, 200 do mod("YardDecor").update(0.05, true) end

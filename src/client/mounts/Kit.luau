@@ -1132,10 +1132,11 @@ function Kit.way(one: any, u: number): CFrame
 	if u < w.walk then
 		local k = u / w.walk
 		local e = ease(k) * 0.4 + 0.6 * k
-		return CF(p:Lerp(w.p, e)) * A(0, y0 + (w.y - y0) * ease(k / 0.5), 0)
+		return CF(p:Lerp(w.p, e)) * A(0, y0 + (w.y - y0) * ease(k / clamp(abs(w.y - y0) * 0.35 / (w.walk * one.gap), 0.5, 1)), 0)
 	end
-	local at, yaw = sidle(w, q, (u - w.walk) / (1 - w.walk))
-	return CF(at) * A(0, yaw, 0)
+	local v = (u - w.walk) / (1 - w.walk)
+	local at, yaw = sidle(w, q, v)
+	return CF(at) * A(0, yaw + near(y1 - w.y - w.turn) * ease(v), 0) -- игрок довернулся иначе, чем ждали: зверь подстраивается по пути, а не в последнем кадре
 end
 
 -- Седло и загривок относительно земли под зверем.

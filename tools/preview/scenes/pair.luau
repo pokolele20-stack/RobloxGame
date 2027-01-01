@@ -2,7 +2,7 @@
 -- hop: друг сам прыгает на хранителя, его глазами, с _me глазами каюра. bail_<мир>_<сани>[_two|_near|_guest]: каюр спрыгивает: один, с другом, хранитель рядом, глазами друга.
 -- Ещё в имени: _side, _right, _near, _top это камера сбоку, с другого бока, вплотную к другу и сверху; _f24, _f60 столько шагов в секунду.
 -- foe_<мир>_<сани>_<face|wide|miss|late>[_me]: хранитель кидает глыбу, друг отбивает точно, вбок, рано и никак. Ещё _side, _right сбоку, _near вплотную.
--- trio_<мир>_<сани>_<me|rear|tail>_<start|ride|bump|chase|catch|bo|hill|gone|trip|miss>[_side|_close]: третий на ватрушке глазами каюра, друга сзади и его самого. Монеты ловит сам, bump: налетает на препятствия.
+-- trio_<мир>_<сани>_<me|rear|tail>_<start|ride|bump|chase|catch|bo|hill|gone|trip|miss|leap>[_side|_close]: третий на ватрушке глазами каюра, друга сзади и его самого. Монеты ловит сам, bump: налетает на препятствия.
 -- turn_<мир>_<сани>_<good|late>[_left][_num][_side|_top|_near|_back]: крутой поворот с двумя друзьями. good: нажал вовремя, late: проспал. _left: первый изгиб влево, _phone: экран телефона.
 -- ask_<мир>_<сани>_<heap|egg|woe>[_left][_side|_near|_face|_low|_top][_a2]: дорога с вопросом: гора монет, счастливое яйцо, пух. _a2: запись со второй секунды после въезда.
 -- _tall, _low, _old (R6), _anim (AnimationConstraint), _gear (шляпа и рюкзак): тело обоих.
@@ -949,6 +949,11 @@ else
 			begin(drive, tail) hold = if how == "chase" then 70 else lead
 			go(before, false, each)
 			if how == "trip" or how == "miss" then hunt(rec, tail) return end
+			if how == "leap" then -- друг прыгает на хранителя, пока никто не пойман
+				if not table.find(arg, "far") then go(4, false, function(q) each() hold = lead - (lead - 30) * math.min(1, q / 2) end) end -- far: хранитель ещё далеко
+				go(0.4, rec, each) print("прыжок", RunView.hop()) go(6, rec, each)
+				return
+			end
 			if how == "chase" then go(1, rec, function(q) each() hold = 70 - 48 * math.min(1, q) end) end
 			if how == "catch" or how == "bo" then
 				for k = 1, 900 do each() if s.caught or s.lead < 6 and zone == 1 then break end step() if k % 12 == 0 then task.wait() end end

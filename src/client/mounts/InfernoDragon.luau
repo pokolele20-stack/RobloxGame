@@ -20,8 +20,8 @@ local AIR = 0.25 -- доля круга, что стоит одна лапа: о
 local Dragon: any = {
 	height = 12, run = 36, nose = 13.5, zoom = 21, bounce = 14, start = 0, turn = 0.8, spring = 1.15, room = 13, off = 9.6, bye = true, fidget = true, print = 1.1, settle = 0.26, tread = 0.26, quick = 0.19, toe = 1.1, touch = 0.05,
 	glide = { fall = 12, flap = 36, over = 14 }, -- как быстро спускается, как сильно толкает второй взмах, выше чего от места толчка не поднимется
-	hinge = V3(0, 6.5, 1.8), rake = 0.64, seat = V3(0, 11.6, 1.32), grip = { V3(0.8, 12.4, 0.05), V3(0.8, 12.32, 0.22) }, upright = true, strut = 0.2, thick = { 1.3, 1.1, 1 }, wide = 3, hang = V3(1.75, -1.1, -0.75), bow = 0.1, stoop = -0.1,
-	pad = { { 0.45, 11.25, 1, 1 }, { -0.45, 11.25, 1, 1 }, { 0.45, 10.7, 1.35, 1 }, { -0.45, 10.7, 1.35, 1 }, { 0.45, 12.39, 0.00, 1 }, { 0.75, 12.33, 0.00, 1 }, { -0.45, 12.39, 0.00, 1 }, { -0.75, 12.33, 0.00, 1 }, { 0.45, 12.30, 0.30, 1 }, { 0.75, 12.32, 0.30, 1 }, { -0.45, 12.30, 0.30, 1 }, { -0.75, 12.32, 0.30, 1 }, { 0.45, 11.65, 0.60, 1 }, { 0.75, 11.66, 0.60, 1 }, { -0.45, 11.65, 0.60, 1 }, { -0.75, 11.66, 0.60, 1 }, { 0.45, 10.57, 0.90, 1 }, { 0.75, 10.51, 0.90, 1 }, { -0.45, 10.57, 0.90, 1 }, { -0.75, 10.51, 0.90, 1 }, { 0.45, 10.10, 1.20, 1 }, { 0.75, 9.96, 1.20, 1 }, { -0.45, 10.10, 1.20, 1 }, { -0.75, 9.96, 1.20, 1 }, { 0.45, 9.78, 1.50, 1 }, { 0.75, 9.61, 1.50, 1 }, { -0.45, 9.78, 1.50, 1 }, { -0.75, 9.61, 1.50, 1 }, { 0.45, 9.33, 1.80, 1 }, { 0.75, 9.17, 1.80, 1 }, { -0.45, 9.33, 1.80, 1 }, { -0.75, 9.17, 1.80, 1 }, { 0.45, 8.70, 2.10, 1 }, { 0.75, 8.42, 2.10, 1 }, { -0.45, 8.70, 2.10, 1 }, { -0.75, 8.42, 2.10, 1 } },
+	hinge = V3(0, 6.5, 1.8), rake = 0.64, seat = V3(0, 10.5, 2.88), grip = { V3(0.65, 12.13, 2.87), V3(0.65, 12.08, 2.97) }, upright = true, strut = 0.2, thick = { 1.3, 1.1, 1 }, wide = 3, hang = V3(2.2, -1.05, -0.7), elbow = V3(-0.2, -1, 0.3), bow = 0.15, stoop = 0,
+	pad = { { -0.45, 10.05, 3.42, 1 }, { 0, 10.05, 3.42, 1 }, { 0.45, 10.05, 3.42, 1 }, { -0.45, 10.28, 3.15, 1 }, { 0, 10.28, 3.15, 1 }, { 0.45, 10.28, 3.15, 1 }, { -0.45, 10.50, 2.88, 1 }, { 0, 10.50, 2.88, 1 }, { 0.45, 10.50, 2.88, 1 }, { -0.45, 10.72, 2.61, 1 }, { 0, 10.72, 2.61, 1 }, { 0.45, 10.72, 2.61, 1 }, { -0.45, 10.95, 2.34, 1 }, { 0, 10.95, 2.34, 1 }, { 0.45, 10.95, 2.34, 1 } }, -- верх подушки SADDLE
 	push = 2.4,
 	legs = { LegBL = { tip = 6.05, heel = 1.25 }, LegBR = { tip = 6.05, heel = 1.25 } },
 	gaits = {
@@ -96,8 +96,6 @@ function Dragon.finish(o: any, b: any, dt: number)
 	if b.own.high then -- слетает с неба: высоту над снегом знает только приход, по ней лапы встают на снег, а не уходят под него
 		b.near, b.info.up = true, b.own.high
 	end
-	local brake = clamp(-b.info.accel * 0.004, 0, 0.1) -- пламя на шее не лежит на лице седока
-	o.neck, o.nose = (o.neck or 0) - 0.1 - brake, (o.nose or 0) + 0.1 + brake
 	local spin = clamp(b.spin[1] * 0.16, -0.5, 0.5)
 	local side = (o.look or 0) + spin
 	o.neck = (o.neck or 0) - 0.32 * min(abs(side), 0.42) * clamp(((o.neck or 0) - 0.1) / 0.08, 0, 1)
@@ -510,16 +508,17 @@ blaze = function(b: any, dt: number)
 	end
 end
 
--- Попона: подушка вдоль спины, спинка за седоком и валик перед ним закрывают зубцы гребня. Надета с самого прилёта и улетает с ним.
--- Место и размер в мерках модели, поворот от груди.
+-- Седло ровно под седоком: подушка, высокая задняя лука, передняя с золотой перекладиной, за неё он и держится. Надето с самого прилёта и улетает вместе со зверем.
 local CLOTH, TRIM = Color3.fromHex("A3262A"), Color3.fromHex("FFA62E")
 local LEVEL = CFrame.lookAt(Vector3.zero, V3(0, 0.64, -0.77)) -- вперёд вдоль спины, какой она бывает под седоком
-local SADDLE: { { size: Vector3, at: Vector3, color: Color3 } } = {
-	{ size = V3(1.9, 1.3, 3), at = V3(0, 9.35, 2.69), color = CLOTH },
-	{ size = V3(2.2, 0.4, 4.2), at = V3(0, 9.35, 2.4), color = TRIM },
-	{ size = V3(2, 1.4, 0.95), at = V3(0, 10.71, 2.46), color = CLOTH },
-	{ size = V3(2.2, 0.22, 0.55), at = V3(0, 11.45, 2.74), color = TRIM },
-	{ size = V3(0.95, 1.2, 1.8), at = V3(0, 13.26, -0.05), color = CLOTH },
+local SADDLE: { { size: Vector3, at: Vector3, color: Color3, tilt: number? } } = { -- at: вбок, вверх от сиденья, назад
+	{ size = V3(1.9, 0.8, 2.6), at = V3(0, -0.4, 0), color = CLOTH },
+	{ size = V3(2.3, 0.22, 3), at = V3(0, -0.85, 0), color = TRIM },
+	{ size = V3(2.7, 0.9, 3.3), at = V3(0, -1.35, 0.1), color = CLOTH },
+	{ size = V3(2.3, 1.7, 0.4), at = V3(0, 0.4, 1.42), color = CLOTH, tilt = 0.2 },
+	{ size = V3(2.5, 0.28, 0.55), at = V3(0, 1.3, 1.62), color = TRIM, tilt = 0.2 },
+	{ size = V3(0.9, 2, 0.7), at = V3(0, 0.3, -1.45), color = CLOTH, tilt = 0.15 },
+	{ size = V3(2.1, 0.3, 0.3), at = V3(0, 1.15, -1.2), color = TRIM },
 }
 function Dragon.dress(b: any, chest: CFrame)
 	local worn = b.worn
@@ -537,9 +536,9 @@ function Dragon.dress(b: any, chest: CFrame)
 			end
 		end)
 	end
-	local home = CF(-b.homes.Chest)
+	local at = chest * CF(Dragon.seat * b.s - b.homes.Chest) * LEVEL
 	for i, q in SADDLE do
-		worn[i].CFrame = chest * home * CF(q.at * b.s) * LEVEL
+		worn[i].CFrame = at * CF(q.at * b.s) * A(q.tilt or 0, 0, 0)
 	end
 end
 
@@ -790,14 +789,14 @@ function Dragon.climb(one: any, t: number, tools: any): (Stance.Spec, any)
 	local hip = track(b, -1, u, START) + V3(-0.3 * rock, st - 0.16 * run - 0.2 * bounce - 0.3 * rock - 0.4 * hill(t, HOP0 - 0.14, HOP0 - 0.03, HOP0, HOP0 + 0.1), 0)
 	if t > HOP0 then
 		local v = clamp((t - HOP0) / (SAT - HOP0), 0, 1)
-		hip = hip:Lerp(sit, v) + V3(0, 1.35 * 4 * v * (1 - v), 0)
+		hip = hip:Lerp(sit, v) + V3(0, 1.22 * 4 * v * (1 - v), 0)
 	end
 	local turn = ease((t - HOP0 + 0.08) / 0.38)
 	local yaw = -pi / 2 * (1 - turn)
 	local settle = ease((t - SAT + 0.05) / 0.3)
 	s.hip = (hip - V3(0, st, 0)) / k
 	s.lean = V3(0.34 * run - 0.1 * rock + 0.12 * bounce * (1 - turn), yaw, 0.2 * hill(t, HOP0, HOP0 + 0.15, HOP0 + 0.2, SAT)):Lerp(ride.lean, settle)
-	s.back = V3(0.16 * run + 0.1 * rock + 0.4 * hill(t, SAT - 0.02, SAT + 0.08, SAT + 0.1, SAT + 0.36), 0.22 * run * sin((t - 0.36) / 0.155 * pi), 0):Lerp(ride.back, ease((t - SAT - 0.1) / 0.3))
+	s.back = V3(0.16 * run + 0.1 * rock + 0.26 * hill(t, SAT - 0.02, SAT + 0.08, SAT + 0.1, SAT + 0.36), 0.22 * run * sin((t - 0.36) / 0.155 * pi), 0):Lerp(ride.back, ease((t - SAT - 0.1) / 0.3))
 	s.look = V3(yaw + 0.5 * hill(t, 0.6, 0.9, 1.1, 1.4), -0.32 * run + 0.1, 0):Lerp(ride.look, settle)
 	local c, q = cos(yaw), sin(yaw)
 	local function step(side: number): (Vector3, number)
@@ -888,7 +887,9 @@ function Dragon.slide(one: any, t: number): (Stance.Spec, any)
 	local ground = track(b, side, max(0, u), foot0)
 	local up = ease((t - 0.82) / 0.24)
 	local hip = ground + V3(0, 0.62 + (st - 0.62) * up - 0.45 * hill(t, 0.94, 1.02, 1.05, 1.24), 0)
-	hip = sit:Lerp(hip, ease((t - 0.08) / 0.34)) + V3(0, 0.3 * hill(t, 0.04, 0.18, 0.2, 0.4), 0)
+	-- Сперва вбок из седла, вперёд к плечу потом: гребень шеи остаётся перед ним.
+	local aside = sit:Lerp(hip, ease((t - 0.05) / 0.3))
+	hip = V3(aside.X, aside.Y, sit.Z + (hip.Z - sit.Z) * ease((t - 0.2) / 0.5)) + V3(0, 0.45 * hill(t, 0.04, 0.18, 0.2, 0.4) + 0.5 * hill(t, 0.2, 0.36, 0.5, 0.72), 0)
 	hip = hip:Lerp(last + V3(0, st, 0), ease((t - 0.98) / 0.34))
 	s.hip = (hip - V3(0, st, 0)) / k
 	local ride0 = 1 - ease(t / 0.24)
@@ -959,7 +960,7 @@ function Dragon.depart(q: any, dt: number, tools: any): (CFrame, string?, number
 	q.rise = min(30, (q.rise or 15) + 9 * dt) * (if go < 0.12 then 0.8 else 1)
 	local curve = Kit.veer(q, dt, 1.7, (go - 0.1) / 0.5) -- вираж в сторону от игрока
 	q.at = q.at * A(0, curve * dt, 0) * CF(-q.side * 9 * dt * (1 - ease((go - 0.5) / 0.5)), 0, -q.v * dt) + V3(0, q.rise * dt, 0)
-	return q.at * A(0, 0, 0.55 * curve + 0.2 * q.side * hill(go, 0, 0.15, 0.5, 0.9)), "fly", if go < 0.2 then 0.1 else 0.3, go > 4.6
+	return q.at * A(0, 0, 0.55 * curve + 0.2 * q.side * hill(go, 0, 0.15, 0.5, 0.9)), "fly", if go < 0.2 then 0.13 else 0.3, go > 4.6
 end
 
 return Dragon :: Kit.Look

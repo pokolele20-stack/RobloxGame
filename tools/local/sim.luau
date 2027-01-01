@@ -210,7 +210,7 @@ local function legs(one, mark)
 		if one.at.UpVector.Y > 0.9 then
 			local m = (n3 or n2).world
 			local low = math.min((m * (if n3 then V3.new(0, -l.a.Y, -l.tip) else l.v2 - V3.new(0, l.a.Y, 0))).Y, (m * (if n3 then V3.new(0, -l.a.Y, l.heel) else l.v2 - V3.new(0, l.a.Y, 0))).Y)
-			if not (b.o and b.o.dug) then note(mark .. ": под снегом " .. l.name, one.at.Y - b.info.up - low, 0.4 * b.s, true) end -- dug: сам вылетает из снега
+			if not (b.o and b.o.dug) and not (one.heave and one.heave.t < one.heave.grow + 0.22) then note(mark .. ": под снегом " .. l.name, one.at.Y - b.info.up - low, 0.4 * b.s, true) end -- dug: сам вылетает из снега
 			if l.mode == "on" and vy <= 0 and old[l.name] and old[l.name].mode == "on" and not l.tear and not (b.o and b.o.dug) then note(mark .. ": висит над снегом " .. l.name, (if n3 then low else math.min((m * (l.v2 - V3.new(0, l.a.Y, l.tip))).Y, (m * (l.v2 - V3.new(0, l.a.Y, -l.heel))).Y)) - one.at.Y + b.info.up, 0.1 * b.s, true) end -- второй кадр подряд считается стоящей, tear: уже отрывается
 			if l.mode == "on" and vy <= 0 and old[l.name] and old[l.name].mode == "on" and l.roll < 0.05 and old[l.name].roll < 0.05 then local p = m * V3.new(0, -l.a.Y, 0) if n3 then note(mark .. ": скользит " .. l.name, ((p - old[l.name].p) * V3.new(1, 0, 1)).Magnitude, 0.1, true) end end
 			local toe = if n3 then m * V3.new(0, -l.a.Y, -l.tip) else m * (l.v2 - V3.new(0, l.a.Y, l.tip))
@@ -285,9 +285,25 @@ local function snap(one, mark)
 	else chestWas = nil end
 	table.insert(frames, f)
 end
+-- net: зверя видно с чужого экрана. Место хозяина приходит 20 раз в секунду, неровно, и Roblox дотягивает между пакетами.
+local net, mail, netAt = { real = nil, a = nil, b = nil, at = 0, long = 0.05 }, 0, math.random
+local function relay(dt)
+	local real = root.CFrame
+	net.real = real
+	mail -= dt
+	if not net.b then net.a, net.b = real, real end
+	local shown = net.a:Lerp(net.b, math.min(1, (T - net.at) / net.long))
+	if mail <= 0 then
+		net.a, net.b, net.at, net.long = shown, real * CFrame.new(0, 0.03 * (netAt() - 0.5), 0), T, 0.05 + 0.02 * netAt()
+		mail = 0.04 + 0.02 * netAt()
+	end
+	root.CFrame = shown
+end
+local him = make("Player")
 local function step(mark, rec)
 	local dt = 1 / hz
 	now += dt T += dt
+	if net.real then root.CFrame = net.real FAKE.Env.player = me end
 	if Mount.drive then Mount.drive(dt) end
 	if T > 1 / hz then local v = cam.CFrame.LookVector eye = math.atan2(-v.X, -v.Z) end -- как в игре: камера помнит, куда её повернули (Mount.drive уже вернул ту, что была до трюка)
 	if hop > 0 or vy ~= 0 then vy -= 196.2 * dt
@@ -302,6 +318,7 @@ local function step(mark, rec)
 	if on and on.phase == "ride" and stick.Magnitude > 0 then local _, yaw = root.CFrame:ToEulerAnglesYXZ() eye += math.clamp((yaw - eye + math.pi) % (2 * math.pi) - math.pi, -2.2 * dt, 2.2 * dt) end -- на ходу идёт за поворотом
 	local l = Mount.lens and Mount.lens()
 	cam.CFrame = CFrame.new(root.Position + V3.new(0, 1.5, 0) + root.CFrame:VectorToWorldSpace(hum.CameraOffset)) * CFrame.Angles(0, eye, 0) * CFrame.Angles(-0.3, 0, 0) * CFrame.new(0, 0, if l then l.dist else 12.5)
+	if opt.net then relay(dt) FAKE.Env.player = him end
 	Mount.pose(dt)
 	Mount.update(dt)
 	if Mount.eye then Mount.eye(dt) end
