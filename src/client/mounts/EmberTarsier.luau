@@ -156,7 +156,7 @@ function P.air(o: any, _: number, i: Kit.Info)
 	local u, t = i.own.leap or 0.5, i.t
 	rest(o, i)
 	local open = hill(u, 0.15, 0.4, 0.6, 0.9)
-	o.pitch = LIE + keys({ { 0, 0.34 }, { 0.35, 0.16 }, { 0.75, -0.06 }, { 1, 0 } }, u)
+	o.pitch = LIE + keys({ { 0, 0.28 }, { 0.35, 0.15 }, { 0.75, -0.06 }, { 1, 0 } }, u)
 	o.arch = keys({ { 0, -0.06 }, { 0.5, 0.02 }, { 1, 0.1 } }, u)
 	o.y, o.x, o.roll, o.look, o.tilt = 0.3, 0, 0, 0, 0.05 * sin(t * 5)
 	o.nose = keys({ { 0, 0.18 }, { 0.5, 0.02 }, { 1, -0.08 } }, u)
@@ -478,7 +478,8 @@ function P.trick(o: any, _: number, i: Kit.Info)
 	ears(o, -0.5 * pass + 0.35 * flinch + 0.25 * wig + 0.3 * hill(t, OUT, OUT + 0.1, OUT + 0.2, TOP) - 0.35 * open + 0.45 * squash, 0.1 - 0.25 * stare + 0.35 * open - pass)
 	o.EarL += V3(0, 0.4 * shake * sin(t * 26 - 1.2), 0)
 	o.EarR += V3(0, 0.4 * shake * sin(t * 26 - 1.2), 0)
-	tail(o, 0.1 + 0.35 * wig + 0.5 * open - 0.1 * squash, 0.75 * (1 - 0.5 * open) + 0.35 * wig * sin(t * 13), 0.5 + 0.5 * wig + 0.4 * shake * sin(t * 15), t)
+	-- side: хвост на дальней от камеры стороне, огонь не закрывает седока.
+	tail(o, 0.1 + 0.35 * wig + 0.5 * open - 0.1 * squash, side * (0.9 * (1 - 0.5 * open) + 0.35 * wig * sin(t * 13)), 0.5 + 0.5 * wig + 0.4 * shake * sin(t * 15), t)
 	if t > CROUCH and t < OUT then -- толкает до самых пальцев, руки уже в небе
 		o.rBL = 0.75 * ease((t - CROUCH) / (OUT - CROUCH)) ^ 2
 		o.rBR = o.rBL
@@ -608,6 +609,8 @@ function Imp.finish(o: any, b: any, dt: number)
 	else
 		own.eyes = nil
 	end
+	local t = (own.trick or 0) * LONG -- камера поднимается за прыжком и опускается вместе с ним
+	own.soar = if b.state == "trick" and t > CROUCH and t < HIT - 0.28 then 0.85 * HIGH * b.s else 0
 	own.calm = clamp((own.calm or 0) + (if b.state == "idle" then dt else -3 * dt), 0, 0.8)
 end
 
