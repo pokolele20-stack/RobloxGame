@@ -378,19 +378,19 @@ function Hydra.arrive(one: any, base: CFrame, _: number, tools: any): (CFrame, s
 	if one.hits.dig then
 		local p = one.start.Position
 		local j = (t - DIG) / LEAP
-		tools.mound(one, p, if t < DIG then ease(t / DIG) else 1 - ease((t - DIG) / 0.3), if t < DIG then ease(t / DIG) * sin(t * 46) else 0, Hydra.height / 8.2)
+		tools.mound(one, p, if t < DIG then ease(t / DIG) else 1 - ease((t - DIG) / 0.3), if t < DIG then ease(t / DIG) * sin(t * 46) else 0, one.look.height / 8.2)
 		if j > 0 and not one.hits.out then
 			one.hits.out = true
 			tools.blast(p)
 		end
-		b.own.rising = j < 0.4
+		b.own.rising = j < 0.8
 		if j < 1 then
 			b.own.leap = clamp(0.12 + 0.88 * j, 0, 1)
-			return base * CF(0, -1.35 * Hydra.height * (1 - ease((j + 0.1) / 0.42)) + 3 * max(0, sin(pi * clamp((j - 0.1) / 0.9, 0, 1))), 0), "air", 0.05
+			return base * CF(0, -1.35 * one.look.height * (1 - ease((j + 0.1) / 0.42)) + 3.3 * max(0, sin(pi * clamp((j - 0.1) / 0.9, 0, 1))), 0), "air", 0.05
 		elseif not one.hits.down then
 			one.hits.down = true
 			b.phase = 0.43
-			Kit.hit(b, 11 * b.s)
+			Kit.hit(b, (10 - 4.5 * clamp((1 - b.s) * 4, 0, 1)) * b.s)
 			for _, x in { -1.6, 1.6 } do
 				Fx.burst(base * CF(x, 0.2, -1.8) * A(-0.6, 0, 0), 8, SPRAY)
 			end

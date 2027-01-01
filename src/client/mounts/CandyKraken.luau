@@ -388,7 +388,7 @@ function Kraken.plant(b: any, full: CFrame)
 		nodes[a.i[3]].rot = curl(b, a, full, w2, world, if w > 0.6 then 30 else 13 + 7 * (b.racing or 0))
 	end
 	if b.armBones then
-		Sea.calm(b, b.armBones, 20)
+		Sea.calm(b, b.armBones, 20 - 2.4 * clamp((1 - s) * 4, 0, 1))
 	end
 	Sea.lie(b, LIE)
 end
@@ -591,7 +591,7 @@ function Kraken.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame,
 	local at = one.goal.Position
 	base = one.goal
 	local w = if t < 0.4 then ease(t / 0.4) else 1 - ease((t - 0.45) / 0.3)
-	tools.mound(one, at, w, if t < 0.4 then w * sin(t * 46) else 0, 1.35)
+	tools.mound(one, at, w, if t < 0.4 then w * sin(t * 46) else 0, 1.35 * Sea.small(one))
 	if t > 0.36 and not one.hits.out then
 		one.hits.out = true
 		tools.blast(at)
@@ -605,7 +605,7 @@ function Kraken.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame,
 		tools.hear(at, "splat", 0.6, 0.5)
 	end
 	local _ = dt
-	return base * CF(0, deep, 0) * A(0.12 * hill(t, 0.6, 0.8, 0.9, 1.2), 0, 0), if left > 0.5 then "burst" else "offer", if left > 0.5 then 0.05 else 0.35
+	return base * CF(0, deep * Sea.small(one), 0) * A(0.12 * hill(t, 0.6, 0.8, 0.9, 1.2), 0, 0), if left > 0.5 then "burst" else "offer", if left > 0.5 then 0.05 else 0.35
 end
 function P.burst(o: any, _: number, i: Kit.Info)
 	rest(o, i)
