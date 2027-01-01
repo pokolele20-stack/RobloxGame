@@ -10,6 +10,12 @@ local FOOD, EDGE = 1.15, 1.15 -- высота корма и полширины �
 -- Кому шеи не хватает: на сколько studs ниже присесть (замерено: tools/lab, двор 14 с этим видом).
 local DEEP: { [string]: number } = { spirit_stag = 1.3, moon_moth = 1.6, crystal_dragon = 1, frost_jerboa = 0.4, ember_tarsier = 0.5, candy_kraken = 0.6, sun_lion = 0.4, shroom_armadillo = 0.3 }
 local HORN: { [string]: boolean } = { shatter_bull = true, prism_ceratops = true } -- рога впереди морды: ест с ближнего края, иначе они над гнёздами у дороги
+-- Кобра ест со сложенным капюшоном: иначе на опущенной шее он накрывает голову зонтом. Куда лепесток смотрит в покое (правый).
+local HOOD: { [string]: Vector3 } = {
+	HoodA = V3(0.467, 0.877, -0.118), HoodB = V3(0.809, 0.573, -0.13), HoodC = V3(0.972, 0.147, -0.182), HoodD = V3(0.917, -0.304, -0.258), HoodE = V3(0.649, -0.67, -0.36),
+	VeilA = V3(0.396, 0.918, -0.014), VeilB = V3(0.727, 0.685, -0.039), VeilC = V3(0.937, 0.339, -0.087), VeilD = V3(0.985, -0.08, -0.152), VeilE = V3(0.837, -0.495, -0.233),
+}
+local NAPE = V3(0.4, -0.9, 0.05).Unit -- вдоль загривка к спине
 local BITE = 11 -- радиан в секунду жуёт
 
 return function(info: any): any
@@ -70,6 +76,23 @@ return function(info: any): any
 	end
 	if low > 0.05 then
 		k:pose(t, a, stop, stop + 0.5, { lift = -low / k.h, pitch = if (DEEP[k.s] or 0) >= 1 then -0.16 else 0 })
+	end
+	if k.s == "hoop_cobra" then
+		local turns: { [string]: Vector3 } = {}
+		for name, rest in HOOD do
+			for side, x in { L = -1, R = 1 } :: { [string]: number } do
+				local from, to = rest.Unit * V3(x, 1, 1), NAPE * V3(x, 1, 1)
+				turns[name .. side] = from:Cross(to).Unit * math.acos(clamp(from:Dot(to), -1, 1))
+			end
+		end
+		k:raw(function(now: number, out: { [string]: Vector3 })
+			local shut = Kit.hill(now, t - 0.3, a, stop, stop + 0.6)
+			if shut > 0.001 then
+				for name, turn in turns do
+					out[name] = V3(CFrame.fromAxisAngle(turn.Unit, turn.Magnitude * shut):ToEulerAnglesYXZ())
+				end
+			end
+		end)
 	end
 	k:look(t, "", 0)
 	k:move("yard_wag", a + 0.3, stop - a - 0.3, 0.45)
