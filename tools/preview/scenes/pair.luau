@@ -141,7 +141,7 @@ local row = if table.find(arg, "laneL") then -1 elseif table.find(arg, "laneR") 
 local tidy = table.find(arg, "tidy") ~= nil -- дорога чистая: запись для окна «Вдвоём» (tools/ui/duotape.py). Дорога прямая, на горке остаётся только высота самой горки
 if tidy then
 	local Track = require(Shared.Track)
-	Path3.curve = function(d, plain) return 0, if what == "swap" then select(2, Track.curve(d, plain)) - select(2, Track.curve(d, true)) else 0 end
+	Path3.curve = function(d, plain) return 0, if what == "swap" then select(2, Track.curve(d, plain)) - select(2, Track.curve(d, true)) else 0, d end
 end
 local function step(rec)
 	local dt = 1 / FPS
