@@ -525,7 +525,7 @@ end
 
 -- Сход: мамонт опускается на передние, седок перекидывает ногу и съезжает по лопатке спиной к ней.
 local QUICK = 1.35 / 1.18 -- сход записан на 1,35 с, а управление отдаётся раньше 1,2: всё движение идёт быстрее
-Beast.leave = { long = 1.18, off = 0.4, feet = 0.8, pose = function(one: any, t: number): (string?, number)
+Beast.leave = { long = 1.18, off = 0.4, feet = 0.8, aside = 3, pose = function(one: any, t: number): (string?, number)
 	one.body.own.glance = one.side * -0.35 * hill(t, 0.3, 0.7, 5, 6)
 	return "lie", 0.42
 end }
