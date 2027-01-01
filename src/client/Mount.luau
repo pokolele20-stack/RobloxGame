@@ -614,6 +614,9 @@ local function rider(one: One, dt: number)
 			b.own.glance = 0.5 * one.side
 		end
 		Kit.move(b, dt, base, want, swift, 0, if dig then nil else 0)
+		if dig and want == "air" and one.t < DIG + 0.32 * LEAP then -- ещё вылетает из сугроба: лапы в снегу и должны быть
+			b.o.dug = true
+		end
 		if left <= 0 then
 			if not one.look.mound then -- иначе бугор уже под игроком, дальше его ведёт посадка
 				heap(one, p, 9)
