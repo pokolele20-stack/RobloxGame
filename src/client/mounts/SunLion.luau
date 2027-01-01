@@ -15,7 +15,7 @@ local wave, hill, keys, ease = Kit.wave, Kit.hill, Kit.keys, Kit.ease
 local TAU = pi * 2
 
 local Beast: any = {
-	height = 8.7, run = 37, touch = 0.55, fidget = true, close = 0.72, bye = true, nose = 5.5, zoom = 18.5, bounce = 14, loft = 0.11, start = 0.72, spring = 0.95, bow = 0.55,
+	height = 11.3, run = 37, touch = 0.55, fidget = true, close = 0.72, bye = true, nose = 5.5, zoom = 22, bounce = 14, loft = 0.13, start = 0.72, spring = 0.95, bow = 0.55,
 	seat = V3(0, 7.5, 2.5), reins = true, grip = { V3(2.7, 9.3, 0.55), V3(2.5, 9.3, 0.3) }, wide = 1.9, hang = V3(1.85, -1.75, -0.2),
 	pad = { { -0.3, 7.97, 1.00, 1.00 }, { 0, 7.99, 1.00, 1.00 }, { 0.3, 7.97, 1.00, 1.00 }, { -0.3, 7.84, 1.30, 1.00 }, { 0, 7.86, 1.30, 1.00 }, { 0.3, 7.84, 1.30, 1.00 }, { -0.3, 7.66, 1.60, 1.00 }, { 0, 7.78, 1.60, 0.00 }, { 0.3, 7.66, 1.60, 1.00 }, { -0.3, 7.55, 1.90, 1.00 }, { 0, 7.80, 1.90, 0.00 }, { 0.3, 7.55, 1.90, 1.00 }, { -0.3, 7.43, 2.20, 1.00 }, { 0, 7.73, 2.20, 0.00 }, { 0.3, 7.43, 2.20, 1.00 }, { -0.3, 7.33, 2.50, 0.00 }, { 0, 7.68, 2.50, 0.00 }, { 0.3, 7.33, 2.50, 0.00 }, { -0.3, 7.32, 2.80, 0.00 }, { 0, 7.64, 2.80, 0.00 }, { 0.3, 7.32, 2.80, 0.00 }, { -0.3, 7.28, 3.10, 0.00 }, { 0, 7.66, 3.10, 0.00 }, { 0.3, 7.28, 3.10, 0.00 }, { -0.3, 7.28, 3.40, 0.00 }, { 0, 7.67, 3.40, 0.00 }, { 0.3, 7.28, 3.40, 0.00 }, { -0.3, 7.30, 3.70, 0.00 }, { 0, 7.58, 3.70, 0.00 }, { 0.3, 7.30, 3.70, 0.00 }, { -0.3, 7.31, 4.00, 0.00 }, { 0, 7.62, 4.00, 0.00 }, { 0.3, 7.31, 4.00, 0.00 } },
 	push = 1.8,
@@ -23,7 +23,7 @@ local Beast: any = {
 	gaits = {
 		{ name = "walk", gait = { from = 0, rate = function(v) return 0.7 + 0.07 * v end, duty = 0.62, high = { F = 0.7, B = 0.5 }, curl = { F = 0.8, B = 0.45 }, off = { LegBL = 0, LegFL = 0.23, LegBR = 0.5, LegFR = 0.73 }, hit = 0.35 } },
 		{ name = "trot", gait = { from = 11, rate = function(v) return 1.25 + 0.05 * v end, duty = 0.44, high = { F = 1.05, B = 0.8 }, curl = { F = 1, B = 0.65 }, off = { LegFL = 0, LegBR = 0.03, LegFR = 0.5, LegBL = 0.53 }, hit = 0.5 } },
-		{ name = "gallop", gait = { from = 22, rate = function(v) return 1.68 + 0.02 * v end, duty = 0.32, high = { F = 1.3, B = 1.1 }, curl = { F = 1.3, B = 0.8 }, off = { LegBL = 0, LegBR = 0.09, LegFL = 0.45, LegFR = 0.57 }, hit = 0.8 } },
+		{ name = "gallop", gait = { from = 23.5, rate = function(v) return 1.68 + 0.02 * v end, duty = 0.32, high = { F = 1.3, B = 1.1 }, curl = { F = 1.3, B = 0.8 }, off = { LegBL = 0, LegBR = 0.09, LegFL = 0.45, LegFR = 0.57 }, hit = 0.8 } },
 	},
 	stride = {
 		walk = { B = { roll0 = 0.218, flat = 0.6, from = 0.158, sl = 0.34, ext = 0.92, swing = { { -0.1, V3(0.627, -1.92, 3.49) }, { 0, V3(0.407, -2.52, 3.63) }, { 0.141, V3(0.779, -1.69, 3.65) }, { 0.474, V3(0.918, -1.41, 2.14) }, { 0.785, V3(0.153, -2.38, 0.831) }, { 0.91, V3(-0.385, -2.13, -0.448) }, { 1, V3(0.218, -2.61, 0.000117) }, { 1.1, V3(-0.387, -2.2, 0.0591) } } }, F = { roll0 = 0.22, flat = 0.528, from = 0.15, sl = 0.124, ext = 0.92, swing = { { -0.1, V3(1.03, -2.24, 2.6) }, { 0, V3(1.2, -3.16, 2.32) }, { 0.333, V3(1.61, -2.32, 2.53) }, { 0.423, V3(1.5, -2.39, 2.17) }, { 0.662, V3(0.688, -3.05, 0.756) }, { 0.91, V3(-0.22, -2.61, -1.13) }, { 1, V3(0.22, -3.48, -0.0822) }, { 1.1, V3(-0.222, -2.52, -0.672) } } } },
@@ -134,7 +134,7 @@ function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	o.cBR = o.cBL
 	o.pitch = keys({ { 0, 0.24 }, { 0.3, 0.2 }, { 0.6, -0.04 }, { 0.9, -0.18 }, { 1, -0.18 } }, u)
 	o.arch = keys({ { 0, -0.1 }, { 0.4, -0.16 }, { 0.75, 0.1 }, { 1, 0.24 } }, u)
-	o.y = keys({ { 0, -0.5 }, { 0.16, -0.39 }, { 0.4, 0.1 }, { 1, -0.1 } }, u)
+	o.y = keys({ { 0, -0.5 }, { 0.19, -0.38 }, { 0.46, 0.06 }, { 1, -0.1 } }, u)
 	o.neck, o.nose, o.jaw = keys({ { 0, -0.15 }, { 0.5, -0.4 }, { 1, -0.2 } }, u), keys({ { 0, 0.1 }, { 0.6, -0.12 }, { 1, -0.05 } }, u), 0.35
 	ears(o, 0.6, 0.12)
 	tail(o, keys({ { 0, 0.35 }, { 0.5, 0 }, { 1, -0.15 } }, u), 1, 0.1, i.t * 6) -- к земле хвост идёт вверх: держит равновесие
@@ -170,7 +170,7 @@ end
 
 -- Трюк. own.trick от 0 до 1. Заметил свой хвост, прицелился, виляя крупом; круг влево за ним, хвост переметнулся, круг обратно и бросок: накрыл лапами пустое место. Замер, огляделся, не видел ли кто. Встал по-царски и зарычал.
 local LONG = 5
-local AIM, GO, TURN, BACK, DIVE, RISE, ROAR, CALM = 0.42, 0.95, 1.95, 2.2, 2.86, 3.24, 3.86, 4.62
+local AIM, GO, TURN, BACK, DIVE, RISE, ROAR, CALM = 0.42, 0.9, 1.92, 2.14, 2.98, 3.35, 3.93, 4.64
 local HOP, LEAP = (TURN - GO) / 4, (DIVE - BACK) / 3 -- четыре скачка на круг, обратно три
 local function face(t: number): number -- куда развёрнут: круг влево и обратно
 	return TAU * (keys({ { GO - 0.05, 0 }, { GO + 0.14, 0.09 }, { TURN - 0.16, 0.93 }, { TURN + 0.04, 1 }, { TURN + 0.1, 1 } }, t) - keys({ { BACK - 0.05, 0 }, { BACK + 0.12, 0.1 }, { DIVE - 0.1, 0.94 }, { DIVE + 0.06, 1 }, { DIVE + 0.1, 1 } }, t))
@@ -205,7 +205,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local left, right = hill(t, GO - 0.05, GO + 0.1, TURN - 0.1, TURN + 0.06), hill(t, BACK - 0.05, BACK + 0.08, DIVE - 0.1, DIVE + 0.04)
 	local dive = hill(t, DIVE - 0.14, DIVE + 0.02, RISE - 0.06, RISE + 0.26)
 	local peek = hill(t, DIVE + 0.1, DIVE + 0.2, RISE - 0.1, RISE + 0.12) -- глаза по сторонам
-	local draw, roar = hill(t, RISE + 0.12, ROAR - 0.1, ROAR - 0.03, ROAR + 0.12), hill(t, ROAR - 0.03, ROAR + 0.12, CALM - 0.12, CALM + 0.2)
+	local draw, roar = hill(t, RISE + 0.12, ROAR - 0.1, ROAR - 0.05, ROAR + 0.14), hill(t, ROAR - 0.05, ROAR + 0.14, CALM - 0.12, CALM + 0.2)
 	local burst = hill(t, ROAR - 0.02, ROAR + 0.1, ROAR + 0.14, ROAR + 0.42) -- первый удар голоса сильнее остального
 	local proud = hill(t, RISE, ROAR - 0.1, CALM, LONG - 0.04)
 	local spin = left - right
