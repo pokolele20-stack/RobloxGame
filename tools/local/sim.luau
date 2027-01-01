@@ -378,10 +378,24 @@ for _, w in string.split(WHAT, ",") do
 	elseif w == "run" then stick = F run(1.5, "бег", false) run(2.2, "бег", true)
 	elseif w == "stop" then stick = F run(1, "", false) stick = V3.zero run(1, "встал", true)
 	elseif w == "turn" then stick = F run(0.6, "", false) run(2.2, "поворот", true, function(t) stick = V3.new(math.sin(t * 2.4), 0, -math.cos(t * 2.4)) end)
-	elseif w == "jump" then stick = V3.zero run(0.8, "", false) jump() run(1.6, "прыжок", true)
+	elseif w == "jump" then stick = V3.zero run(if Mount.all[me] and Mount.all[me].body.snake then 1.8 else 0.8, "", false) jump() run(1.6, "прыжок", true)
 	elseif w == "leap" then stick = F run(1.2 - 3 / 60, "", false) run(3 / 60, "прыжок с бега", true) jump() run(1.6, "прыжок с бега", true)
 	elseif w == "fly" then stick = F run(1, "", false) jump() run(0.5, "полёт", true) Mount.jump() run(2.4, "полёт", true)
-	elseif w == "trick" then stick = V3.zero run(1, "", false) local one = Mount.all[me] one.calm, one.tired, one.hits.twice = 1, 9, true run(one.look.trick.long + 0.6, "трюк", true)
+	elseif w == "trick" then stick = V3.zero run(if Mount.all[me] and Mount.all[me].body.snake then 2 else 1, "", false) local one = Mount.all[me] one.calm, one.tired, one.hits.twice = 1, 9, true run(one.look.trick.long + 0.6, "трюк", true)
+	elseif w == "morph" then -- вид с двумя телами (кобра): прыжок посреди перехода, в обе стороны
+		for _, out in { false, true } do for _, x in { 0.15, 0.5, 0.85 } do
+			local one = Mount.all[me]
+			local name = (if out then "прыжок на раскрытии " else "прыжок на складывании ") .. x
+			stick = if out then F else V3.zero run(1.8, "", false)
+			stick = if out then V3.zero else F
+			local i = 0
+			hipWas, hipV, old, worst.rot = nil, nil, {}, nil
+			while i < 90 and (if out then one.body.own.w >= 1 or one.body.own.w > 1 - x else one.body.own.w < x) do i += 1 step(name, true) end
+			jump()
+			local under = 9
+			run(2, name, true, function() if opt.debug then local q=one.body.own print(string.format("%.2f hip %.2f up %.2f w %.2f seat %.2f st %s", T, one.root.Position.Y - high + one.doll.spec.hip.Y * one.doll.k - hop, hop, q.w, Kit.seat(one.body).Y, one.body.state)) end under = math.min(under, one.root.Position.Y - high + one.doll.spec.hip.Y * one.doll.k) end)
+			note(name .. ": таз над снегом", 3.1 - under, 0, true) print(name, "таз над снегом от", under)
+		end end
 	elseif w == "down" then off((process.env.HOLD or "") ~= "")
 	elseif w == "cut" then off(true)
 	end
