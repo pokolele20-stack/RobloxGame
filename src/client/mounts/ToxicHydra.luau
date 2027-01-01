@@ -565,7 +565,7 @@ function Hydra.slide(one: any, t: number): (Stance.Spec, any)
 	else
 		local left = one.flyT or JUMP
 		local v: Vector3 = one.flyV or ZERO
-		v = V3(clamp(v.X, -13, -4), clamp(v.Y, 2, 7), clamp(v.Z, -13, -4))
+		v = V3(clamp(v.X, -13, -4), clamp(v.Y, 2, 11), clamp(v.Z, -13, -4))
 		hip = herm(one.fly or H, v, FLOOR, face * 7 + V3(0, if knees then -17 else -4, 0), LAND - left, clamp((t - left) / (LAND - left), 0, 1))
 		if t > LAND then
 			local w = t - LAND
