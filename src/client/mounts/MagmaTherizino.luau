@@ -420,6 +420,8 @@ function Thera.slide(one: any, t: number): (Stance.Spec, any)
 	local ring = V3(pole.X, 0, pole.Z) + V3(cos(phi), 0, sin(phi)) * r
 	local hang = ring + V3(0, y0 + (floor - y0) * fall, 0)
 	local hip = sit:Lerp(hang, ease(u)) + V3(0, 1.25 * k * sin(pi * u), 0)
+	local sag = max(0, t - CATCH) / 0.06 -- высокому до снега ехать почти некуда: повис на руках и просел, а не встал как вкопанный
+	hip -= V3(0, 0.3 * k * sag * exp(1 - sag) * clamp(1.4 - (y0 - floor), 0, 1), 0)
 	local late = max(0, t - FEET)
 	local squat = hill(t, FEET - 0.03, FEET + 0.07, FEET + 0.09, FEET + 0.3)
 	local away = ease((t - FEET - 0.04) / 0.28)
