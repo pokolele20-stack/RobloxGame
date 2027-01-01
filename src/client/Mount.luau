@@ -175,7 +175,7 @@ end
 ---------------------------------------------------------------------------
 local held: { hum: Humanoid, jump: number, high: number }? = nil
 -- Взгляд игрока: выше и дальше, пока он верхом. Разгоняется и встаёт плавно, за всю посадку; на сходе спускается к игроку, а отъезд держит, пока зверь не уйдёт.
-type Lens = { hum: Humanoid, root: BasePart, look: any, s: number, min: number, max: number, from: number, high: number, hv: number, far: number, fv: number, dist: number, soar: number }
+type Lens = { hum: Humanoid, root: BasePart, look: any, s: number, min: number, max: number, from: number, high: number, hv: number, far: number, fv: number, dist: number, soar: number, slip: Vector3, sv: Vector3 }
 local lens: Lens? = nil
 Mount.lens = function(): Lens?
 	return lens
@@ -856,6 +856,10 @@ local function spring(x: number, v: number, to: number, w: number, dt: number): 
 	local c = (v + w * e) * dt
 	return to + (e + c) * gone, (v - w * c) * gone
 end
+-- slip: корень переставили на место схода, а камера доезжает туда сама. Сдвиг Roblox считает в осях корня.
+local function aim(l: any)
+	l.hum.CameraOffset = V3(0, l.high + l.soar, 0) + l.root.CFrame:VectorToObjectSpace(l.slip)
+end
 local function gaze(dt: number)
 	local one = mine()
 	if one and one.phase == "come" or Env.film then
@@ -865,7 +869,7 @@ local function gaze(dt: number)
 	if one and (not l or l.hum ~= one.hum) then
 		local p = Env.player
 		local out = (Env.camera().CFrame.Position - one.root.Position - V3(0, 1.5, 0)).Magnitude
-		l = { hum = one.hum, root = one.root, look = one.look, s = one.body.s, min = if l then l.min else p.CameraMinZoomDistance, max = if l then l.max else p.CameraMaxZoomDistance, from = clamp(out, 4, 60), high = 0, hv = 0, far = 0, fv = 0, dist = out, soar = 0 }
+		l = { hum = one.hum, root = one.root, look = one.look, s = one.body.s, min = if l then l.min else p.CameraMinZoomDistance, max = if l then l.max else p.CameraMaxZoomDistance, from = clamp(out, 4, 60), high = 0, hv = 0, far = 0, fv = 0, dist = out, soar = 0, slip = Vector3.zero, sv = Vector3.zero }
 		lens = l
 	end
 	if not l then
@@ -897,7 +901,9 @@ local function gaze(dt: number)
 	end
 	local ride = max(l.from, (l.look.zoom or 17) + (if small then 2.5 else 0.5))
 	l.dist = l.from + (ride - l.from) * l.far
-	l.hum.CameraOffset = V3(0, l.high + l.soar, 0)
+	local gone = (l.sv + l.slip * 6.5) * dt
+	l.slip, l.sv = (l.slip + gone) * exp(-6.5 * dt), (l.sv - gone * 6.5) * exp(-6.5 * dt)
+	aim(l)
 	if not Env.test then -- дальше игрок отъезжает сам; уходя, камера возвращается туда, где была
 		Env.player.CameraMinZoomDistance = min(l.dist, l.max)
 		Env.player.CameraMaxZoomDistance = if one then l.max else max(l.min, min(l.max, l.dist + 0.05))
@@ -1060,7 +1066,12 @@ local function drive(dt: number)
 		local spot = one.goal * (if look.spot then (look.spot :: any)(one) else CF(one.side * (look.wide + 1.15), 0, seat.Z) * A(0, one.side * pi / 2, 0))
 		if one.t > look.leave.off and not one.hits.off then
 			one.hits.off = true
+			local was = root.Position
 			root.CFrame = spot + V3(0, one.doll.d.stand, 0)
+			if lens then
+				lens.slip += (was - root.Position) * FLAT
+				aim(lens)
+			end
 		end
 		if one.hits.off then
 			local _, y = spot:ToEulerAnglesYXZ()
