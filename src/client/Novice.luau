@@ -5,6 +5,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Mounts = require(Shared:WaitForChild("Mounts"))
+local Plots = require(Shared:WaitForChild("Plots"))
+local Land = require(Shared:WaitForChild("Yard"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local Advice = require(script.Parent.Advice)
 local Cargo = require(script.Parent.Cargo)
@@ -112,11 +114,22 @@ function Novice.buddy(data: any): string?
 	end
 	return buddy
 end
+-- Игрок уже во дворе. У гнёзд и на дороге тесно: зверя туда не зовут, стрелка ведёт в калитку.
+local DOOR = V3(3, 0, 15)
+local function within(): boolean
+	local root = Env.player.Character and Env.player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local plot = Env.player:GetAttribute("Plot") :: number?
+	if not root or not plot then
+		return false
+	end
+	local at = Plots.yard(plot):PointToObjectSpace(root.Position)
+	return math.abs(at.X) < Land.HALF - 3 and at.Z > 6 and at.Z < Land.TO - 4
+end
 local asked = false
 local function call(uid: string, n: number) -- зверь бросает игру, бежит к хозяину, садится и ждёт 25 секунд
 	local at, root = spot(uid), Env.player.Character and Env.player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	-- Погладил: зовёт снова, зверь рядом и садится сразу, теперь под седока.
-	if asked or not at or not root or os.clock() - called < n or Yard.busy() or riding() then
+	if asked or not at or not root or os.clock() - called < n or Yard.busy() or riding() or not within() then
 		return
 	end
 	asked = true
@@ -155,6 +168,10 @@ function Novice.place(id: string, data: any): (Vector3?, boolean)
 	if id == "g_pet" or id == "g_mount" and not riding() then
 		local uid = Novice.buddy(data)
 		if uid and not Yard.busy() then
+			if id == "g_pet" and not within() then
+				local plot = Env.player:GetAttribute("Plot") :: number?
+				return plot and Plots.yard(plot) * (DOOR + V3(0, 6, 0)), true
+			end
 			local at, high = spot(uid)
 			return at and at + V3(0, high + 2.5, 0), false
 		end

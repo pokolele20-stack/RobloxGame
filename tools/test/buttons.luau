@@ -3146,7 +3146,15 @@ local function phone()
 	client("Newbie", 101, { locale = "ru-ru", touch = true, view = Vector2.new(844, 390) })
 	check("вернувшийся сразу в лагере", till(function() return C.gui:FindFirstChild("Camp") and C.gui.Camp:FindFirstChildWhichIsA("Frame").Visible and find(L.t("go"), C.gui.Camp) end, 20))
 	check("язык русский", L.ru and L.t("go") == "Старт")
-	check("«Пока тебя не было» на экране", till(function() return find(L.t("great"), C.gui.Windows) end, 9)) -- сервер ждёт ответа о пропусках до шести секунд
+	check("«Пока тебя не было» на экране", till(function() return find(L.t("great"), C.gui.Windows) end, 9), (function()
+		local out = {}
+		for _, o in C.gui:GetDescendants() do
+			if o:IsA("TextLabel") and o.Text ~= "" and o.Parent and (o:FindFirstAncestor("Windows") or o:FindFirstAncestor("Duo") or o:FindFirstAncestor("Guide") or o:FindFirstAncestor("Over")) then
+				table.insert(out, o.Text)
+			end
+		end
+		return table.concat(out, " | ")
+	end)()) -- сервер ждёт ответа о пропусках до шести секунд
 	-- Лист не закрыли и сразу поехали: на дорогу он не попадает.
 	check("под листом нет «Старт»", not go())
 	C.sim = nil

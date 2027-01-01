@@ -122,6 +122,15 @@ local gate = (base * CF(4, 0, 6)).Position
 local deep = (base * CF(0, 0, 50)).Position
 back = base:VectorToWorldSpace(V3(0.25, 0, -1))
 
+-- Идёт пешком, как игрок: 16 шагов в секунду, камера сзади.
+local function walk(to, near)
+	for _ = 1, 30 * 20 do
+		local way = (to - r.Position) * V3(1, 0, 1)
+		if way.Magnitude < (near or 3) then break end
+		back = back:Lerp(-way.Unit, 0.05)
+		stand(r.Position + way.Unit * math.min(way.Magnitude, 16 / 30), to) one()
+	end
+end
 local parts, chain = {}, part == "all"
 function parts.card() -- печать и смена шага
 	stand(State.campSpawn().Position, Plots.nest(1, 1).Position)
@@ -137,7 +146,7 @@ function parts.start()
 	parts.hatch()
 end
 function parts.hatch()
-	data.hatched, data.nests = 1, {} data.pets.u1 = { s = "snow_markhor", m = "normal", x = 0 } data.team = { "u1" } push()
+	data.hatched, data.nests = 1, {} data.pets.u1 = { s = "snow_markhor", m = "normal", x = 0 } data.team = { "u1" } me.attrs.Team = "snow_markhor:normal:1" push()
 	go(0.5) pic("done") go(2) pic("ride")
 	data.runs = 2 data.did.crate = 1 me.attrs.Crate, me.attrs.Box = true, 1 push()
 	Hud.result({ coins = 86, eggs = { "egg_snow" }, distance = 1240, best = true, wild = {}, lost = 0, box = true }, { d = 1240, zone = 1 }) go(0.5) pic("result")
@@ -145,6 +154,8 @@ function parts.hatch()
 end
 function parts.pet()
 	if not chain then stand(gate, deep) go(3) end
+	for _ = 1, 300 do if Yard.all[me] and Yard.all[me].by[HIM] then break end one() end
+	if chain then go(1.2) pic('arrow') walk((base * CF(3, 0, -4)).Position, 2) walk((base * CF(3, 0, 15)).Position, 2) end
 	local pet = Yard.all[me].by[HIM]
 	local function near() local at = pet.at.Position stand(at + back.Unit * 6, at) end
 	local function waits() local a = WalkS.doing(pet.track, pet.c) return a and a.act == "wait" end
@@ -166,7 +177,7 @@ function parts.pet()
 	for i = 1, 300 do if waits() then break end one() end go(0.5) pic("ready")
 	print("сидит", waits()) Yard.ride("u2") go(1.2) pic("hop") go(2.6) pic("seat")
 	local goal = Cargo.spot(1).Position
-	for i = 1, 30 * 12 do
+	for i = 1, 30 * 30 do
 		local way = (goal - r.Position) * V3(1, 0, 1)
 		if me.attrs.Mount == nil or way.Magnitude < 4 then break end
 		stick = if Mount.all[me] and Mount.all[me].phase == "ride" and way.Magnitude > 16 then way.Unit else Vector3.zero
@@ -204,20 +215,11 @@ function parts.finish()
 	did("drill") go(0.7) pic("stamp") go(0.6) pic("moments")
 end
 
--- Идёт пешком, как игрок: 16 шагов в секунду, камера сзади.
-local function walk(to, near)
-	for _ = 1, 30 * 20 do
-		local way = (to - r.Position) * V3(1, 0, 1)
-		if way.Magnitude < (near or 3) then break end
-		back = back:Lerp(-way.Unit, 0.05)
-		stand(r.Position + way.Unit * math.min(way.Magnitude, 16 / 30), to) one()
-	end
-end
 function parts.all()
 	local id, since = nil, now
 	local step = Guide.show
 	local place
-	Guide.show = function(what, at, ...) place = at if what ~= id then print(string.format("%-8s %5.1f с", tostring(id), now - since)) id, since = what, now end return step(what, at, ...) end
+	Guide.show = function(what, at, ...) place = at if what ~= id then print(string.format("%-8s %5.1f с", tostring(id), now - since), tostring(Hud.taught), data.did.put, me.attrs.Crate, no) id, since = what, now end return step(what, at, ...) end
 	stand(State.campSpawn().Position, Plots.nest(1, 1).Position)
 	back = (r.Position - Plots.nest(1, 1).Position) * V3(1, 0, 1)
 	go(1.5) pic("egg") walk(Plots.nest(1, 1).Position, 9) go(0.4)
@@ -252,7 +254,7 @@ function parts.all()
 	end
 	print(string.format("тренировка %.1f с", now - from))
 	go(0.6) pic("camp") go(1.2) pic("stamp") go(1.5) pic("moments")
-	print(string.format("%-8s %5.1f с", tostring(id), now - since))
+	print(string.format("%-8s %5.1f с", tostring(id), now - since), tostring(Hud.taught), data.did.put, me.attrs.Crate, no)
 end
 ;(parts[if part == "end" then "finish" else part])()
 return zipped()

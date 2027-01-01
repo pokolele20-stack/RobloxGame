@@ -17,6 +17,7 @@ local Windows = require(script.Parent.Windows)
 local Sound = require(script.Parent.Sound)
 local World = require(script.Parent.World)
 local Yard = require(script.Parent.Yard) :: any
+local Ask = require(script.Parent.YardAsk) :: any
 
 local Guide = {}
 local C, V2, V3 = Ui.C, Vector2.new, Vector3.new
@@ -514,6 +515,7 @@ function Guide.update(dt: number)
 		Guide.closeNews()
 	end
 	-- Внизу карточка лежит под кнопками лагеря (1): уходя, она ныряет за «Старт». Над окном и с новостью лист выше окон (4).
+	Ask.low = if card and card.Visible and not (page and page.over) then 250 else 162 -- кнопка у зверя не ложится на карточку
 	local screen = layer.Parent :: ScreenGui
 	screen.DisplayOrder = if box or page and page.over then 5 else 0
 end
