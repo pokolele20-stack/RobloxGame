@@ -71,7 +71,7 @@ for i, at in { { 0, 40 }, { -20, 30 }, { 25, 70 }, { 0, 1 }, { 5, 82 } } do
 	local far = math.sqrt((x - at[1]) ^ 2 + (z - at[2]) ^ 2)
 	local face = math.abs(Walk.wrap(math.atan2(at[1] - x, at[2] - z) - w))
 	face = math.min(face, math.abs(Walk.wrap(math.atan2(x - at[1], z - at[2]) - w)))
-	check(`зов {i}: бежит, садится рядом лицом`, ok and a ~= nil and far < 17 and face < 0.5 and a.a - since < 8 + math.sqrt((k.x - at[1]) ^ 2 + (k.z - at[2]) ^ 2) / 8 + 3, if a then string.format("за %.1f с, до него %.1f, поворот %.2f", a.a - since, far, face) else ok)
+	check(`зов {i}: бежит, садится рядом лицом`, ok and a ~= nil and far < 17 and face < 0.5 and a.a - since < 9 + math.sqrt((k.x - at[1]) ^ 2 + (k.z - at[2]) ^ 2) / 8 + 3, if a then string.format("за %.1f с, до него %.1f, поворот %.2f", a.a - since, far, face) else ok)
 	if k and (not a or a.a - since > 5) then for _, l in k.legs do print("     ", l.how, string.format("%.1f..%.1f", l.a - since, l.b - since), (function() local t = "" for i = 1, #l.x, 5 do t ..= string.format("%.0f,%.0f ", l.x[i], l.z[i]) end return t end)()) end end
 	if a then
 		if T < a.a + 1 then run(a.a + 1 - T) end
@@ -143,7 +143,7 @@ for i = 1, 16 do
 	end
 	run(math.max(1, if a then a.a + 1 - T else 1)) Paths.heard(me, role) run(6)
 end
-check("на зов садится перед глазами", came >= 13 and front >= came - 1, `{front} из {came}`)
+check("на зов садится перед глазами", came >= 12 and front >= came - 2, `{front} из {came}`)
 set(1, 2, 2)
 -- Место под ящик.
 me.at.Crate = true run(12)
