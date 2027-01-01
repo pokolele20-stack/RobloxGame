@@ -27,9 +27,9 @@ local Bull: any = {
 	},
 	-- Шаг по настоящему быку: пясть коротка, копыто отрывается последним, на выносе нога складывается под брюхо. Числа сняты tools/preview/gait.py.
 	stride = {
-		gallop = { B = { roll0 = 0.02, flat = 0.6, from = 0.241, sl = 0.009, ext = 0.924, swing = { { -0.1, V3(-0.203, -1.52, 5.08) }, { 0, V3(0.795, -2.74, 4.58) }, { 0.091, V3(0.906, -2.82, 4.33) }, { 0.529, V3(0.954, -2.9, 2.73) }, { 0.82, V3(0.115, -3.33, 0.41) }, { 0.91, V3(-2.39, -1.58, -4.9) }, { 1, V3(0.02, -4.29, -0.869) }, { 1.1, V3(-2.39, -0.729, -1.34) } } }, F = { roll0 = 0.02, flat = 0.25, from = 0.272, sl = -0.0883, ext = 0.936, swing = { { -0.1, V3(-1.07, -3.73, 3.02) }, { 0, V3(0.623, -3.88, 3.92) }, { 0.377, V3(1.54, -3.76, 3.32) }, { 0.605, V3(0.703, -3.86, 1.4) }, { 0.812, V3(0.361, -4.52, 1.68) }, { 0.91, V3(-0.284, -4.66, 1.41) }, { 1, V3(0.02, -5.15, -1.64) }, { 1.1, V3(-0.288, -4.45, 4.6) } } } },
-		trot = { B = { roll0 = 0.02, flat = 0.455, from = 0.15, sl = 0.00603, ext = 0.92, swing = { { -0.1, V3(0.403, -2.99, 3.77) }, { 0, V3(0.688, -4.03, 3.46) }, { 0.27, V3(1.16, -3.24, 3.35) }, { 0.58, V3(1.15, -2.81, 2.5) }, { 0.82, V3(0.577, -3.32, 1.73) }, { 0.91, V3(-0.507, -3.48, -0.228) }, { 1, V3(0.02, -4.47, 1.02) }, { 1.1, V3(-0.507, -3.17, 0.967) } } }, F = { roll0 = 0.331, flat = 0.592, from = 0.15, sl = -0.186, ext = 0.924, swing = { { -0.1, V3(0.452, -4.24, 2.95) }, { 0, V3(0.817, -4.88, 2.42) }, { 0.236, V3(1.48, -4.65, 2.25) }, { 0.479, V3(1.77, -4.19, 1.41) }, { 0.661, V3(1.16, -4.16, 0.124) }, { 0.91, V3(0.495, -3.2, -1.07) }, { 1, V3(0.331, -4.79, -1.01) }, { 1.1, V3(0.488, -2.83, 0.0808) } } } },
-		walk = { B = { roll0 = 0.0202, flat = 0.376, from = 0.15, sl = 0.179, ext = 0.92, swing = { { -0.1, V3(0.736, -3.21, 3.7) }, { 0, V3(0.732, -4.02, 3.47) }, { 0.223, V3(0.977, -3.14, 3.75) }, { 0.641, V3(0.831, -2.94, 2.36) }, { 0.82, V3(0.524, -3.22, 1.83) }, { 0.91, V3(-0.298, -3.65, 0.192) }, { 1, V3(0.0202, -4.41, 0.851) }, { 1.1, V3(-0.299, -3.67, 0.777) } } }, F = { roll0 = 0.375, flat = 0.561, from = 0.168, sl = 0.139, ext = 0.932, swing = { { -0.1, V3(1.38, -4.12, 2.44) }, { 0, V3(1.09, -5.03, 2.47) }, { 0.287, V3(1.5, -4.11, 3.18) }, { 0.455, V3(1.22, -3.73, 2.57) }, { 0.638, V3(0.543, -3.94, 0.696) }, { 0.91, V3(0.0201, -3.96, -0.489) }, { 1, V3(0.375, -5.01, -0.895) }, { 1.1, V3(0.0163, -3.91, 0.0518) } } } },
+		gallop = { B = { roll0 = 0.02, flat = 0.6, from = 0.241, sl = 0.009, ext = 0.924, swing = { { -0.1, V3(-0.203, -1.52, 5.08) }, { 0, V3(0.795, -2.74, 4.58) }, { 0.091, V3(0.906, -2.82, 4.33) }, { 0.529, V3(0.954, -2.9, 2.73) }, { 0.82, V3(0.115, -3.33, 0.41) }, { 0.91, V3(-0.6, -1.58, -4.9) }, { 1, V3(0.02, -4.29, -0.869) }, { 1.1, V3(-0.6, -0.729, -1.34) } } }, F = { roll0 = 0.02, flat = 0.25, from = 0.272, sl = -0.0883, ext = 0.936, swing = { { -0.1, V3(-1.07, -3.73, 3.02) }, { 0, V3(0.623, -3.88, 3.92) }, { 0.377, V3(1.54, -3.76, 3.32) }, { 0.605, V3(0.703, -3.86, 1.4) }, { 0.812, V3(0.361, -4.52, 1.68) }, { 0.91, V3(-0.284, -4.66, 1.41) }, { 1, V3(0.02, -5.15, -1.64) }, { 1.1, V3(-0.288, -4.45, 4.6) } } } },
+		trot = { B = { roll0 = 0.02, flat = 0.455, from = 0.15, sl = 0.00603, ext = 0.92, swing = { { -0.1, V3(0.403, -2.99, 3.77) }, { 0, V3(0.688, -4.03, 3.46) }, { 0.27, V3(1.16, -3.24, 3.35) }, { 0.58, V3(1.15, -2.81, 2.5) }, { 0.82, V3(0.6, -3.32, 1.73) }, { 0.91, V3(0.3, -3.48, -0.228) }, { 1, V3(0.02, -4.47, 1.02) }, { 1.1, V3(-0.2, -3.17, 0.967) } } }, F = { roll0 = 0.331, flat = 0.592, from = 0.15, sl = -0.186, ext = 0.924, swing = { { -0.1, V3(0.452, -4.24, 2.95) }, { 0, V3(0.817, -4.88, 2.42) }, { 0.236, V3(1.4, -4.65, 2.25) }, { 0.479, V3(1.55, -4.19, 1.41) }, { 0.661, V3(1.1, -4.16, 0.124) }, { 0.91, V3(0.495, -3.2, -1.07) }, { 1, V3(0.331, -4.79, -1.01) }, { 1.1, V3(0.488, -2.83, 0.0808) } } } },
+		walk = { B = { roll0 = 0.0202, flat = 0.376, from = 0.15, sl = 0.179, ext = 0.92, swing = { { -0.1, V3(0.736, -3.21, 3.7) }, { 0, V3(0.732, -4.02, 3.47) }, { 0.223, V3(0.977, -3.14, 3.75) }, { 0.641, V3(0.831, -2.94, 2.36) }, { 0.82, V3(0.524, -3.22, 1.83) }, { 0.91, V3(0.1, -3.65, 0.192) }, { 1, V3(0.0202, -4.41, 0.851) }, { 1.1, V3(-0.1, -3.67, 0.777) } } }, F = { roll0 = 0.375, flat = 0.561, from = 0.168, sl = 0.139, ext = 0.932, swing = { { -0.1, V3(1.38, -4.12, 2.44) }, { 0, V3(1.09, -5.03, 2.47) }, { 0.287, V3(1.4, -4.11, 3.18) }, { 0.455, V3(1.12, -3.73, 2.57) }, { 0.638, V3(0.72, -3.94, 0.696) }, { 0.91, V3(0.25, -3.96, -0.489) }, { 1, V3(0.375, -5.01, -0.895) }, { 1.1, V3(0.0163, -3.91, 0.0518) } } } },
 	},
 	soft = {
 		ManeA = { 2.6, 0.32, 0.25 }, ManeB = { 2.3, 0.32, 0.3 }, ManeC = { 2, 0.34, 0.3 }, ManeDL = { 2.2, 0.35, 0.35 }, ManeDR = { 2.1, 0.35, 0.35 },
@@ -196,8 +196,8 @@ function P.lie(o: Kit.Pose, p: number, i: Kit.Info)
 	o.pitch = -0.05 * duck - 0.27 * heave
 	o.FL, o.FR, o.BL, o.BR = V3(0.2, 0, -0.5), V3(0.2, 0, -0.5), V3(0.2, 0, 0), V3(0.2, 0, 0)
 	o.look, o.tilt = i.own.glance or 0, -0.1 * (i.own.glance or 0)
-	o.neck -= 0.06 * duck + 0.2 * heave
-	o.nose -= 0.14 * heave
+	o.neck -= 0.06 * duck + 0.2 * heave + 0.42 * (i.own.bow or 0)
+	o.nose -= 0.14 * heave + 0.38 * (i.own.bow or 0)
 	if heave > 0.12 then
 		o.fBL, o.fBR = 1, 1
 		o.BL, o.BR = V3(0, 1.5, 1.5) * heave, V3(0, 1.3, 1.2) * heave
@@ -222,7 +222,7 @@ local BITS: { Bit } = {
 	{ name = "FloatBL", up = "Chest", dir = V3(-0.7, 0.3, 0.9), far = 4.4, spin = V3(0, -TAU, 0), back = 3.86, hang = true },
 	{ name = "FloatBR", up = "Chest", dir = V3(0.7, 0.3, 0.9), far = 4.4, spin = V3(0, TAU, 0), back = 3.94, hang = true },
 }
-local ASIDE = V3(0.4, -0.6, 4.6) -- нижние осколки висят у крупа, а не перед седоком
+local ASIDE, AHEAD = V3(0.8, -3.4, 5), V3(0.3, 0.8, -3.4) -- нижние осколки висят у крупа, верхние у гривы: седок между ними виден сбоку
 local SNAP = 0.17 -- столько летит обратно
 -- Осколок плашмя: середина пластины, её лицо и длинная сторона в осях кости. Так он становится ступенью.
 local function flat(middle: Vector3, face: Vector3, long: Vector3): CFrame
@@ -248,6 +248,14 @@ function Bull.plant(b: any, _: CFrame)
 		live = {}
 		b.bits = live
 	end
+	local sunk = own.sunk or 0
+	if sunk > 0.001 then
+		for name, x in { Neck = -0.7, ManeC = -0.9, Tail = -0.5 } do
+			local n = nodes[b.index[name]]
+			n.rot = n.rot * A(x * sunk, 0, 0)
+		end
+	end
+	nodes[b.index.Body].rot = CF(0, -7 * sunk * s, 0)
 	local upper = { Body = b.body * CF(b.homes.Body), Chest = b.chest }
 	for k, q in BITS do
 		local e: any = live[k]
@@ -268,9 +276,10 @@ function Bull.plant(b: any, _: CFrame)
 			e.turn = 0
 		end
 		local gap = q.far * e.out + (if q.hang then 0 else 0.13 * own.rattle)
-		local home = b.homes[q.name] - b.homes[q.up] + (if q.up == "Chest" and q.hang and k > 7 then ASIDE * V3(if k == 8 then -s else s, s, s) else Vector3.zero)
+		local hole = b.homes[q.name] - b.homes[q.up]
+		local home = hole + (if q.hang then (if k > 7 then ASIDE else AHEAD) * V3(if k % 2 == 0 then -s else s, s, s) else Vector3.zero)
 		local spin = q.spin * e.turn
-		local own0: CFrame = CF(q.dir * gap * s) * A(spin.X, spin.Y, spin.Z)
+		local own0: CFrame = CF(q.dir * gap * s - V3(0, if q.hang then 6 * sunk * s else 0, 0)) * A(spin.X, spin.Y, spin.Z)
 		local node = nodes[b.index[q.name]]
 		if q.hang then
 			-- Висит сам по себе: за быком поспевает с опозданием и покачивается.
@@ -289,7 +298,7 @@ function Bull.plant(b: any, _: CFrame)
 				local target = lying * (CF(m.Position * s) * m.Rotation):Inverse()
 				hover = hover:Lerp(target, ease(to)) + V3(-0.9 * sin(pi * ease(to)), 0, 0)
 			end
-			node.rot = (upper[q.up] * CF(home)):Inverse() * hover
+			node.rot = (upper[q.up] * CF(hole)):Inverse() * hover
 		else
 			node.rot = own0
 		end
@@ -401,7 +410,8 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	kick(o, (u2 - 0.34) / 0.64, 1)
 	kick(o, (t - THREE - 0.1) / (LAND + 0.12 - THREE - 0.1), 1.08)
 	mane(o, 0.3 + 0.7 * fore - 0.5 * hind, 0.12, i.t * 7)
-	tail(o, 1.1 - 0.9 * hind - 0.35 * proud - 0.2 * gather, 1, 0.7 - 0.5 * r3, 0.35, i.t * 2.4)
+	tail(o, 1.1 - 0.3 * hind - 0.35 * proud - 0.2 * gather, 1, 0.7, 0.35, i.t * 2.4)
+	o.Tail += V3(0, -0.95 * hind * (i.own.view or 1), 0) -- камера сзади сбоку: хвост хлещет в дальнюю от неё сторону, мимо копыт и седока
 end
 Bull.trick = { long = LONG, sound = (THREE + 0.12) / LONG, event = "big" }
 
@@ -551,13 +561,14 @@ end
 -- Посадка: по двум черепкам, как по ступеням
 ---------------------------------------------------------------------------
 local START = V3(-5.35, 0, 3.75) -- где стоит игрок, в осях быка
-function Bull.berth(_: any): CFrame
+function Bull.berth(one: any): CFrame
+	one.body.own.sunk = if one.phase == "come" and one.hits.dig then 1 - ease((one.t - 0.44) / 0.22) else 0 -- лежит под снегом целиком, рога и черепки прижаты
 	return (CF(START) * A(0, -pi / 2 + 0.25, 0)):Inverse()
 end
 function Bull.call(one: any, t: number, left: number, at: Vector3): (Stance.Spec, any)
 	local own = one.body.own
 	own.deckFloatBL, own.deckFloatAL = 1 - clamp((left + 0.02) / 0.42, 0, 1), 1 - clamp((left + 0.12) / 0.42, 0, 1)
-	own.dipFloatBL, own.dipFloatAL, own.heave, own.duck = 0, 0, 0, 1
+	own.dipFloatBL, own.dipFloatAL, own.heave, own.duck, own.bow = 0, 0, 0, 1, 1
 	local s, how = Saddle.call(one, t, left, at)
 	local see = ease(1 - left / 0.5)
 	s.look += V3(0, -0.3 * see, 0) -- черепок лёг под ноги: смотрит на него
@@ -572,7 +583,8 @@ local function springy(t: number): number -- ступень просела по�
 end
 Bull.board = { long = 1.5, root = 0.52, free = 1, sat = SAT, weight = 10, pose = function(one: any, t: number): (string?, number)
 	local own = one.body.own
-	own.glance = one.side * -0.55 * hill(t, 0, 0.2, 0.7, 1)
+	own.glance = one.side * 0.3 * hill(t, 0, 0.2, 0.7, 1)
+	own.bow = 1 - ease((t - 0.7) / 0.35) -- голова опущена: рога не заслоняют игрока, потом вскидывает
 	own.deckFloatBL, own.deckFloatAL = 1 - clamp((t - 0.52) / 0.4, 0, 1), max(own.deckFloatAL or 0, clamp(t / 0.1, 0, 1)) * (1 - clamp((t - 0.82) / 0.4, 0, 1))
 	own.dipFloatBL, own.dipFloatAL = springy(t - FIRST), springy(t - SECOND) + 0.2 * hill(t, 0.56, 0.66, 0.68, 0.8)
 	own.heave, own.duck = 0, 1
@@ -634,6 +646,7 @@ Bull.leave = { long = 1.18, off = 0.5, feet = FEET, aside = 2.4, pose = function
 	local own = one.body.own
 	own.duck = hill(t, 0, 0.16, 0.18, 0.34) * 0.8 + 0.45 * hill(t, 0.5, 0.7, 0.9, 1.3)
 	own.heave = hill(t, 0.17, OFF, OFF + 0.05, 0.64)
+	own.bow = 0
 	own.glance = -0.9 * one.side * ease((t - 0.55) / 0.4)
 	if t > 0.6 and not one.hits.stomp then
 		one.hits.stomp = true
