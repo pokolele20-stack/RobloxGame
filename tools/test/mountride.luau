@@ -295,6 +295,7 @@ do
 	stick = V3(0, 0, -1)
 	run(4, function(one) s = one.body.s deep = math.max(deep, look.nose * s - (38 - (AT.Z - one.root.Position.Z))) end)
 	check("морда в стену не входит", deep < 0.7, string.format("%.2f", deep))
+	check("  и вдоль неё не едет: игрок жмёт прямо", math.abs(r.Position.X - AT.X) < 3, string.format("%.1f", r.Position.X - AT.X))
 	-- крутой поворот вдоль стены и обратно
 	local jump, last = 0, r.Position
 	for _, way in { V3(1, 0, 0), V3(-1, 0, 0), V3(0.7, 0, -0.7), V3(-0.7, 0, -0.7), V3(0, 0, 1), V3(0, 0, -1) } do
@@ -303,6 +304,15 @@ do
 	end
 	check("крутой поворот у стены: корень не в стене и без скачка", back < 1.2 and jump < look.run * 1.25 / HZ + 0.15, string.format("%.2f, шаг %.2f", back, jump))
 	me.attrs.Mount = nil clean("  слез у стены")
+	-- Столб точно на пути и чуть сбоку: игрок жмёт только вперёд, зверь обходит его сам (выезд трицератопса из двора, 01.01.2027).
+	for _, off in { 0, 1.5, -2.5 } do
+		walls:ClearAllChildren() wall(V3(2, 30, 2), CF(off, 15, -45))
+		born() sit() stick = V3(0, 0, -1)
+		local took = nil
+		run(6, function() if not took and AT.Z - r.Position.Z > 60 + look.nose then took = true end end)
+		check(string.format("столб на %.1f обходит сам", off), took, string.format("проехал %.1f", AT.Z - r.Position.Z))
+		me.attrs.Mount = nil run(6)
+	end
 	walls:ClearAllChildren()
 	-- дом с углом: проход шире корня, уже зверя
 	born() sit() wall(V3(20, 20, 20), CF(-14, 10, -30)) wall(V3(20, 20, 20), CF(14, 10, -30))
