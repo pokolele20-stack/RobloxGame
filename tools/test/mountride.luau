@@ -201,7 +201,9 @@ if BODY == "camp" then
 	return "x"
 end
 born()
+-- Между частями отдаём ход: Roblox обрывает скрипт, который не отпускал его около 10 с, а вся проверка на медленной машине идёт дольше.
 -- 0. Сколько ждёт игрок: от просьбы до первого своего шага, от слезания до свободы.
+task.wait()
 do
 	on()
 	local t, went = 0, nil
@@ -222,6 +224,7 @@ do
 	clean("  сел, проехал, слез")
 end
 -- 1. Уходит посреди посадки: сервер снял с седла.
+task.wait()
 for _, t in { 0.1, 0.5, 1.1, 1.7, 2.1, 2.5, 2.9, 3.3, 3.8 } do
 	born() on() run(t)
 	local phase = Mount.all[me] and Mount.all[me].phase
@@ -229,6 +232,7 @@ for _, t in { 0.1, 0.5, 1.1, 1.7, 2.1, 2.5, 2.9, 3.3, 3.8 } do
 	clean(string.format("ушёл через %.1f с после просьбы (%s)", t, tostring(phase)))
 end
 -- 2. Персонаж исчез или погиб: на зове, на посадке, на бегу, на трюке.
+task.wait()
 for _, t in { 0.8, 2.3, 4.8, 12 } do
 	born() on() run(4, nil) if t < 4 then me.attrs.Mount = nil run(6) born() on() run(t) elseif t < 9 then stick = V3(0, 0, -1) run(1) else run(8) end
 	local one = Mount.all[me]
@@ -246,12 +250,14 @@ do
 	me.attrs.Mount = nil born() clean("  и всё убрано")
 end
 -- 3. Зверя продали на бегу и в прыжке.
+task.wait()
 born() sit() stick = V3(0, 0, -1) run(1.5) me.attrs.Mount = nil
 clean("продан на бегу")
 born() sit() stick = V3(0, 0, -1) run(1) vy = 50 * (look.spring or 1) run(0.2) me.attrs.Mount = nil
 clean("продан в прыжке")
 born() sit() run(7) check("трюк сам начался", Mount.all[me] and Mount.all[me].trick ~= nil) me.attrs.Mount = nil clean("продан на трюке")
 -- 4. Стены.
+task.wait()
 do
 	born() sit()
 	wall(V3(400, 30, 4), CF(0, 15, -40)) -- шире, чем успеет обежать
@@ -284,6 +290,7 @@ do
 	walls:ClearAllChildren()
 end
 -- 5. Рядом едет чужой, потом выходит из игры.
+task.wait()
 do
 	born()
 	local him = body()
@@ -304,6 +311,7 @@ do
 	clean("  свой слез")
 end
 -- 6. Кадры: голова не дёргается, числа целы.
+task.wait()
 for _, hz in { 10, 30, 60 } do
 	local most = if hz == 10 then 24 else 15 -- при 10 кадрах на один удар шага приходится два кадра: ровная раскачка в полстуда сама даёт до 20 -- мера в studs/с, а не в studs за кадр: толчок прыжка это скачок скорости, он не должен зависеть от частоты кадров
 	HZ = hz born() on()
@@ -323,6 +331,7 @@ for _, hz in { 10, 30, 60 } do
 end
 HZ = 30
 -- 7. Кисть хвоста не закрывает седока: взгляд игрока из-за спины, как в игре. Прыжок с оборотом не в счёт, там зверь повернулся весь.
+task.wait()
 if look.brush then
 	born() sit()
 	local Kit = require(Client.mounts.Kit)
@@ -360,6 +369,7 @@ if look.brush then
 	me.attrs.Mount = nil stick = Vector3.zero clean("  слез")
 end
 -- Живые ноги: каждый сустав каждого кадра при 60 к/с во всех состояниях. Пятка не выше таза, нога толкает позади таза и достаёт до своей стопы, сустав за кадр не больше 25 градусов, бедро не лезет в тело.
+task.wait()
 do
 	HZ = 60 born()
 	local mark, bad, seen = "", {}, {}
@@ -426,6 +436,7 @@ do
 	HZ = 30
 end
 -- 8. На крыльях: высота и спуск ограничены, выше дома не взлететь, через низкое можно.
+task.wait()
 if look.glide then
 	for _, hz in { 10, 30, 60 } do
 		HZ = hz born() sit() stick = V3(0, 0, -1) run(1)
@@ -468,6 +479,7 @@ if look.glide then
 	born() clean("  погиб посреди огня")
 end
 -- 8. Змея: виток и колесо переходят друг в друга, ног нет.
+task.wait()
 if look.tall then
 	local function low(one) local y = 99 for _, node in one.body.rig.nodes do if node.world and not string.find(node.name, "^[HV][oe][oi][dl]") then y = math.min(y, node.world.Y) end end return y - ICE end
 	local function man(one) return one.root.Position.Y - high + one.doll.spec.hip.Y * one.doll.k end
@@ -552,6 +564,7 @@ if look.tall then
 	end
 end
 -- 9. Сколько ждать управления: от нажатия до хода не дольше 3,5 с, от схода 1,25 с. Ручку держат с самого начала, хвост сцены обрывается без щелчка позы.
+task.wait()
 do
 	local last = {}
 	local function snap() -- наибольший поворот сустава за кадр и сдвиг тела против земли
