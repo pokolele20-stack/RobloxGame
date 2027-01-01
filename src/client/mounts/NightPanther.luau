@@ -157,19 +157,16 @@ function P.land(o: Kit.Pose, p: number, i: Kit.Info)
 	tails(o, 0.2, 0.8, 0.35, 0.14, i.t * 3)
 end
 
--- Хвост-подножка, углы подобраны так, чтобы петля легла на снег у ноги игрока (LOOP) и подняла его вровень со спиной (LIFT); для правого хвоста зеркально.
-local LOOP = { V3(0.49, -0.63, 0.93), V3(-0.42, -0.63, 0.76), V3(-0.28, -0.18, 0.19) }
-local LIFT = { V3(0, -0.38, 0.3), V3(-1.47, -0.68, -0.06), V3(0.05, 0.03, -0.03) }
--- Принимает седока: own.loop подставила хвост, own.hoist подняла его, own.watch смотрит на игрока, own.stretch потягивается на сходе. Всё от 0 до 1, ведут посадка и сход.
+-- Принимает седока: own.load вес игрока на бедре, own.watch смотрит на игрока, own.stretch потягивается на сходе, own.aside убрала хвосты от игрока (finish). Всё от 0 до 1, ведут посадка и сход.
 function P.lie(o: Kit.Pose, _: number, i: Kit.Info)
 	local own, side = i.own, i.own.near or -1
 	local breath = sin(i.t * 1.5)
-	local loop, hoist, watch, stretch = own.loop or 0, own.hoist or 0, own.watch or 0, own.stretch or 0
+	local load, watch, stretch = own.load or 0, own.watch or 0, own.stretch or 0
 	local low = 1 - stretch
-	o.y = (-1.95 + 0.04 * breath) * low - 1.5 * stretch + 0.12 * hoist
+	o.y = (-1.95 + 0.04 * breath) * low - 1.5 * stretch - 0.06 * load
 	o.z = 0.55 * stretch
 	o.pitch, o.arch = -0.03 * low - 0.3 * stretch, 0.03 * low - 0.2 * stretch
-	o.roll = side * (0.05 * loop - 0.07 * hoist)
+	o.roll = side * 0.05 * load
 	o.FL, o.FR = V3(0.15, 0, -1.3) * low + V3(0.2, 0, -2.1) * stretch, V3(0.15, 0, -1.05) * low + V3(0.2, 0, -1.9) * stretch
 	o.BL, o.BR = V3(0.45, 0, -0.45) * low + V3(0.2, 0, 0.2) * stretch, V3(0.45, 0, -0.25) * low + V3(0.2, 0, 0.35) * stretch
 	o.neck = -0.1 + 0.03 * breath + 0.12 * watch + 0.3 * stretch + 0.14 * (own.yawn or 0)
@@ -185,11 +182,6 @@ function P.lie(o: Kit.Pose, _: number, i: Kit.Info)
 	o.arch -= 0.09 * pull
 	o.neck += 0.16 * pull
 	tails(o, 0.34 - 0.5 * stretch - 0.22 * pull, 0.9 - 0.5 * stretch + 0.5 * pull, 0.4 + 0.35 * pull, 0.1 + 0.2 * stretch, i.t * (1.6 + 2.4 * stretch))
-	local key = if side < 0 then "TailL" else "TailR"
-	local put, flip = max(loop, hoist), V3(1, -side, -side)
-	for n = 1, 3 do
-		o[key .. n] = (o[key .. n] :: Vector3):Lerp(LOOP[n]:Lerp(LIFT[n], hoist) * flip, put)
-	end
 end
 -- Трюк. own.trick от 0 до 1. Увидела в небе осколок луны, припала, прыгнула на него, с него выше, и под лапами сгустился месяц; он качает её, как гамак. Он рассыпается звёздами, пантера падает на четыре лапы и делает вид, что так и было задумано.
 local LONG = 5
@@ -262,9 +254,21 @@ end
 Beast.trick = { long = LONG, sound = (OFF2 - 0.05) / LONG, event = "soft", high = MOON - 0.7 }
 
 -- Лапы в трюке: стоят на снегу, на осколке, на месяце; между ними поджаты к телу. Места в осях земли переводятся в оси тела.
+local NEAR, FAR = { 0.75, 0.3, 0.1 }, { 0.3, 0.1, 0 } -- насколько отвести хвост у игрока и дальний, по звеньям
 local TUCK = { V3(0, 1.5, -0.9), V3(0, 1.1, -0.4) } -- передние и задние в полёте, сдвиг от места лапы стоя
-function Beast.finish(o: any, b: Kit.Body, _: number)
+function Beast.finish(o: any, b: Kit.Body, dt: number)
 	local own, s = b.own, b.s
+	own.off = (own.off or 0) + ((own.aside or 0) - (own.off or 0)) * (1 - math.exp(-dt * 8))
+	if own.off > 0.01 then -- игрок рядом: оба хвоста уходят на другую сторону и назад и машут там
+		local away = -(own.near or -1)
+		for n, side in { "L", "R" } do
+			local near = (if n == 1 then -1 else 1) ~= away
+			for k, turn in (if near then NEAR else FAR) do
+				local key = "Tail" .. side .. k
+				o[key] = (o[key] or V3()) + V3(0, turn * away, 0) * own.off
+			end
+		end
+	end
 	local t: number = own.steps or 0
 	if b.state ~= "trick" then
 		own.steps, t = 0, 0
@@ -387,25 +391,25 @@ function Beast.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number,
 	end)
 end
 
--- Посадка. Пантера лежит и смотрит через плечо; ближний хвост ложится петлёй у ноги игрока. Он встаёт на петлю левой ногой, хвост поднимает его вровень со спиной, игрок перекидывает ногу и садится, хвост соскальзывает.
+-- Посадка. Пантера лежит и смотрит через плечо; хвосты убирает на другую сторону. Он хватается за гриву, встаёт левой ногой на согнутое заднее бедро, перекидывает правую и садится.
 local SAT = 1.36
-local STAND = 3.3 -- где стоит игрок вдоль зверя, studs: у крупа, против петли хвоста
+local STAND = 2.3 -- где стоит игрок вдоль зверя, studs: против заднего бедра
 local function bedside(one: any): number
-	return one.look.wide + 2.5 + 0.5 * max(0, one.doll.k - 1)
+	return one.look.wide + 2.1 + 0.5 * max(0, one.doll.k - 1)
 end
 function Beast.berth(one: any): CFrame
 	return A(0, -one.side * pi / 2, 0) * CF(-one.side * bedside(one), 0, -STAND)
 end
 local function manners(one: any)
 	local own = one.body.own
-	own.near, own.loop, own.hoist, own.watch, own.stretch, own.yawn, own.pull = one.side, 0, 0, 0, 0, 0, 0
+	own.near, own.aside, own.load, own.watch, own.stretch, own.yawn, own.pull = one.side, 1, 0, 0, 0, 0, 0
 	return own
 end
 Beast.board = { long = 1.85, root = 0.7, free = 1.46, sat = SAT, weight = 7, pose = function(one: any, t: number): (string?, number)
 	local own = manners(one)
 	own.watch = 1 - ease((t - 0.55) / 0.35)
-	own.loop = ease((t + 0.05) / 0.3) * (1 - ease((t - 1.12) / 0.3))
-	own.hoist = ease((t - 0.42) / 0.5) * (1 - ease((t - 1.12) / 0.3))
+	own.load = hill(t, 0.5, 0.66, 0.92, 1.1)
+	own.aside = 1 - ease((t - 1.5) / 0.3)
 	return if t < SAT + 0.04 then "lie" else nil, if t < SAT then 0.3 else 0.42
 end }
 local RUFF = { V3(-1.3, 6.9, -0.2), V3(-0.75, 6.75, 0.9) } -- за что держится: левая за гриву на плече, правая за холку; мерки модели
@@ -415,10 +419,11 @@ local function ruff(one: any, n: number): Vector3 -- в осях зверя, X �
 	local p = Kit.bone(b, "Chest") * (RUFF[n] * (if left then V3(1, 1, 1) else V3(-1, 1, 1)) * b.s - b.homes.Chest)
 	return V3(if left then p.X else -p.X, p.Y, p.Z)
 end
-local function loop(one: any): Vector3 -- петля хвоста под ступнёй
-	local b = one.body
-	local p = Kit.bone(b, if one.side < 0 then "TailL3" else "TailR3").Position
-	return V3(-abs(p.X), p.Y + 0.34 * b.s, p.Z)
+local function thigh(one: any): Vector3 -- бедро лежащей, на которое ступает
+	local b, left = one.body, one.side < 0
+	local key = if left then "LegBL1" else "LegBR1"
+	local p = Kit.bone(b, key) * (V3(2.1 * one.side, 3.68, 2.2) * b.s - b.homes[key])
+	return V3(-abs(p.X), p.Y, p.Z)
 end
 type Trip = { [string]: { any } }
 function Beast.climb(one: any, t: number): (Stance.Spec, any)
@@ -428,18 +433,18 @@ function Beast.climb(one: any, t: number): (Stance.Spec, any)
 	local z, h = q.Z, q.Y
 	local y = ride.hip.Y * k
 	local X, Z = -bedside(one), STAND
-	local r, g, g2 = loop(one), ruff(one, 1), ruff(one, 2)
+	local r, g, g2 = thigh(one), ruff(one, 1), ruff(one, 2)
 	local function v(x: number, yy: number, zz: number): Vector3
 		return V3(x, yy, zz) / k
 	end
-	local up = r.Y - 0.1 * k -- на хвосте стоит почти прямо
+	local up = r.Y - 0.25 * k -- на бедре стоит, чуть согнув колено
 	local S: Trip = {
-		hip = { { 0, v(X, 0, Z) }, { 0.2, v(X + 0.15, -0.06, Z) }, { 0.38, v(X + 0.25, -0.25, Z), hold = true }, { 0.56, v(r.X - 0.1, up - 0.15, r.Z - 0.1) }, { 0.78, v(r.X + 0.15, up, r.Z - 0.15) }, { 0.94, v(r.X * 0.72, max(up, y + 0.15) + 0.2, (r.Z + z) / 2) }, { 1.1, v(r.X * 0.3, y + 0.6, z + 0.35) }, { 1.22, v(0, y + 0.35, z + 0.08) }, { SAT, v(0, y, z), hold = true }, { 1.56, ride.hip } },
+		hip = { { 0, v(X, 0, Z) }, { 0.2, v(X + 0.2, -0.05, Z) }, { 0.4, v(X + 0.35, -0.45, Z), hold = true }, { 0.58, v((X + r.X) / 2, max(0.2, up * 0.45), (Z + r.Z) / 2) }, { 0.78, v(r.X * 0.9, up, r.Z) }, { 0.94, v(r.X * 0.62, max(up, y + 0.15) + 0.25, (r.Z + z) / 2) }, { 1.1, v(r.X * 0.26, y + 0.6, z + 0.35) }, { 1.22, v(0, y + 0.35, z + 0.08) }, { SAT, v(0, y, z), hold = true }, { 1.56, ride.hip } },
 		lean = { { 0, V3(0, -1.57, 0) }, { 0.3, V3(0.08, -1.3, 0) }, { 0.56, V3(0.1, -1, 0) }, { 0.8, V3(0.12, -0.75, 0) }, { 1, V3(0.3, -0.35, 0.1) }, { 1.18, V3(0.18, 0, 0) }, { SAT, V3(-0.02, 0, 0) }, { 1.56, ride.lean } },
 		back = { { 0, V3(0.1, 0, 0) }, { 0.4, V3(0.2, 0, 0) }, { 0.6, V3(0, 0, 0) }, { 0.95, V3(0.14, 0.08, 0) }, { 1.18, V3(0.02, 0, 0) }, { 1.46, V3(0.4, 0, 0), hold = true }, { 1.66, V3(-0.1, 0, 0) }, { 1.85, ride.back } },
 		look = { { 0, V3(-1.1, -0.2, 0) }, { 0.3, V3(-1.35, -0.45, 0) }, { 0.62, V3(-0.7, 0.05, 0) }, { 0.95, V3(-0.2, -0.1, 0) }, { SAT, V3(0, -0.28, 0) }, { 1.6, V3(0, 0.12, 0) }, { 1.85, ride.look } },
-		lf = { { 0, v(-X + 0.05, 0, Z - 0.45) }, { 0.12, v(-X + 0.05, 0, Z - 0.45) }, { 0.28, v(-(X + r.X) / 2, max(0.5, r.Y + 0.35), (Z + r.Z) / 2 - 0.2) }, { 0.4, v(-r.X, r.Y, r.Z), hold = true }, { 1.02, v(-r.X, r.Y, r.Z), hold = true }, { 1.16, v(ride.lf.X * k + 0.4, h - 1.2 * k, z + 0.35) }, { 1.3, v(ride.lf.X * k + 0.25, h - 1.7 * k, z - 0.1) }, { 1.54, ride.lf } },
-		rf = { { 0, v(X - 0.05, 0, Z + 0.45), hold = true }, { 0.4, v(X - 0.05, 0, Z + 0.45), hold = true }, { 0.56, v(r.X - 0.15, r.Y * 0.6, r.Z + 0.75) }, { 0.76, v(r.X + 0.1, up + 0.5, r.Z + 0.95) }, { 0.92, v(-1.5, h + 0.55, z + 2.3) }, { 1.06, v(0.5, h + 0.95, z + 1.95) }, { 1.18, v(1.75, h + 0.1, z + 0.95) }, { 1.29, v(ride.rf.X * k + 0.35, h - 1.3 * k, z + 0.1) }, { 1.4, v(ride.rf.X * k + 0.25, h - 1.7 * k, z - 0.2) }, { 1.58, ride.rf } },
+		lf = { { 0, v(-X + 0.05, 0, Z - 0.45) }, { 0.1, v(-X + 0.05, 0, Z - 0.45) }, { 0.18, v(-X - 0.15, 0.25, Z - 0.45) }, { 0.27, v(-X - 0.3, 0, Z - 0.4), hold = true }, { 0.4, v(-X - 0.3, 0, Z - 0.4) }, { 0.5, v(-(X + r.X) / 2 + 0.1, r.Y * 0.75 + 0.3, r.Z - 0.1) }, { 0.6, v(-r.X, r.Y, r.Z), hold = true }, { 1, v(-r.X, r.Y, r.Z), hold = true }, { 1.16, v(ride.lf.X * k + 0.4, h - 1.2 * k, z + 0.35) }, { 1.3, v(ride.lf.X * k + 0.25, h - 1.7 * k, z - 0.1) }, { 1.54, ride.lf } },
+		rf = { { 0, v(X - 0.05, 0, Z + 0.45), hold = true }, { 0.54, v(X - 0.05, 0, Z + 0.45), hold = true }, { 0.68, v(X - 0.2, r.Y * 0.5, r.Z + 1) }, { 0.8, v(r.X - 0.1, h * 0.85, r.Z + 1.5) }, { 0.92, v(-1.5, h + 0.55, z + 2.3) }, { 1.06, v(0.5, h + 0.95, z + 1.95) }, { 1.18, v(1.75, h + 0.1, z + 0.95) }, { 1.29, v(ride.rf.X * k + 0.35, h - 1.3 * k, z + 0.1) }, { 1.4, v(ride.rf.X * k + 0.25, h - 1.7 * k, z - 0.2) }, { 1.58, ride.rf } },
 		lt = { { 0, V3(-1.57, 0, 0) }, { 0.3, V3(-1.2, 0.1, 0) }, { 0.8, V3(-0.8, 0.15, 0) }, { 1.1, V3(-0.2, 0.4, 0) }, { 1.4, ride.lt } },
 		rt = { { 0, V3(1.57, 0, 0) }, { 0.4, V3(1.2, 0, 0) }, { 0.76, V3(0.8, 0.8, 0) }, { 1.05, V3(0.3, 0.9, 0) }, { 1.4, ride.rt } },
 		lh = { { 0, V3(0.3, -1.3, -0.5) }, { 0.3, V3(0.3, 0.1, -1.1) }, { 1.1, V3(0.4, 0.1, -1.2) }, { SAT, ride.lh } },
@@ -463,18 +468,18 @@ function Beast.climb(one: any, t: number): (Stance.Spec, any)
 	return s, o
 end
 
--- Сход с потягушки: пантера припадает на передние и зевает, круп вверх; седок перекидывает ногу назад, ступает ей на плечо и сбегает на снег вперёд, рядом с её головой.
-local EXIT, TURN = -1.2, 0.55
+-- Сход с потягушки: пантера припадает на передние и зевает, круп вверх; седок перекидывает ногу назад, ступает ей на плечо и сбегает на снег сбоку от её головы.
+local EXIT, TURN = -0.1, 0.55
 Beast.leave = { long = 1.2, off = 0.4, feet = 0.8, aside = 2.4, pose = function(one: any, t: number): (string?, number)
 	local own = manners(one)
 	own.stretch = ease(t / 0.45) * (1 - 0.4 * ease((t - 1) / 0.4))
 	own.yawn = hill(t, 0.3, 0.7, 0.85, 1.2)
 	own.pull = hill(t, 0.42, 0.86, 0.88, 1.3)
-	own.watch = 0.7 * ease((t - 0.95) / 0.35)
+	own.watch = 0.7 * ease((t - 0.95) / 0.35) - 0.4 * hill(t, 0.15, 0.42, 0.8, 1.05) -- пока он слезает мимо морды, отворачивается, потом провожает взглядом
 	return "lie", 0.34
 end }
 function Beast.spot(one: any): CFrame
-	return CF(one.side * (one.look.wide + 1.7), 0, EXIT) * A(0, -one.side * TURN, 0)
+	return CF(one.side * (one.look.wide + 2), 0, EXIT) * A(0, -one.side * TURN, 0)
 end
 local function shoulder(one: any): Vector3 -- плечо, на которое ступает
 	local b = one.body
@@ -487,7 +492,7 @@ function Beast.slide(one: any, t: number): (Stance.Spec, any)
 	local ride = Saddle.sit(one)
 	local z, h = q.Z, q.Y
 	local y = ride.hip.Y * k
-	local X, Z = -(one.look.wide + 1.7), EXIT
+	local X, Z = -(one.look.wide + 2), EXIT
 	local r = shoulder(one)
 	local function v(x: number, yy: number, zz: number): Vector3
 		return V3(x, yy, zz) / k
@@ -498,7 +503,7 @@ function Beast.slide(one: any, t: number): (Stance.Spec, any)
 		return v((X + x * c + zz * e) * out, lift, Z - x * e + zz * c)
 	end
 	local S: Trip = {
-		hip = { { 0, ride.hip }, { 0.16, v(0, y + 0.12, z - 0.1) }, { 0.32, v(-0.45, y + 0.7, z - 0.7) }, { 0.48, v(r.X + 0.1, max(y + 0.3, r.Y + 0.1), r.Z + 0.35) }, { 0.64, v(X + 0.6, max(0.6, r.Y * 0.55), Z + 0.35) }, { 0.8, v(X + 0.1, -0.05, Z + 0.05) }, { 0.92, v(X, -0.5, Z) }, { 1.1, v(X, 0, Z) }, { 1.2, v(X, 0, Z) } },
+		hip = { { 0, ride.hip }, { 0.16, v(0, y + 0.12, z - 0.1) }, { 0.32, v(-0.9, y + 0.85, z - 0.45) }, { 0.48, v(r.X - 0.1, max(y + 0.45, r.Y + 0.25), r.Z + 0.6) }, { 0.64, v(X + 0.6, max(0.6, r.Y * 0.55), Z + 0.35) }, { 0.8, v(X + 0.1, -0.05, Z + 0.05) }, { 0.92, v(X, -0.5, Z) }, { 1.1, v(X, 0, Z) }, { 1.2, v(X, 0, Z) } },
 		lean = { { 0, ride.lean }, { 0.18, V3(0.15, 0.05, 0) }, { 0.36, V3(0.35, 0.25, 0) }, { 0.55, V3(0.1, 0.5, 0) }, { 0.8, V3(0, TURN, 0) }, { 0.92, V3(0.26, TURN, 0) }, { 1.2, V3(0, TURN, 0) } },
 		back = { { 0, ride.back }, { 0.3, V3(0.12, 0, 0) }, { 0.55, V3(-0.02, 0, 0) }, { 0.8, V3(0.05, 0, 0) }, { 0.93, V3(0.3, 0, 0) }, { 1.2, V3(0, 0, 0) } },
 		look = { { 0, ride.look }, { 0.25, V3(0.35, -0.35, 0) }, { 0.5, V3(0.5, -0.45, 0) }, { 0.85, V3(0.5, -0.3, 0) }, { 1.05, V3(0.1, 0, 0) }, { 1.2, V3(0.1, 0, 0) } },
