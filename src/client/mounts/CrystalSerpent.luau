@@ -15,7 +15,7 @@ local UPWARD = V3(0, 1, 0)
 
 local WAVE = 36 -- длина волны вдоль тела
 local Dragon: any = {
-	height = 9.1, run = 42, nose = 9, zoom = 19, close = 1, bounce = 13, turn = 0.9, spring = 1.05, room = 9, bye = true, print = 0, settle = 0.25, fidget = true, loft = 0.12,
+	height = 12, run = 42, nose = 9, zoom = 19, close = 1, bounce = 13, turn = 0.9, spring = 1.05, room = 9, bye = true, print = 0, settle = 0.25, fidget = true, loft = 0.12,
 	glide = { fall = 12, flap = 46, over = 12 }, -- плывёт и по воздуху: опускается тихо, второе нажатие это ещё один гребок всем телом
 	hinge = Vector3.zero, on = "Spine2", seat = V3(0, 6.4, 0.9), grip = { V3(0.55, 0, 0) }, wide = 2, hang = V3(1.25, -1.15, -0.55), bow = 0.8,
 	pad = { { -0.99, 4.40, 0.22 }, { -1.29, 3.88, 0.18 }, { -1.71, 3.50, -0.16 }, { -1.36, 4.59, 0.50 }, { -1.65, 4.05, 0.48 }, { -2.04, 3.64, 0.21 }, { -1.75, 4.79, 0.75 }, { -1.99, 4.19, 0.84 }, { -2.33, 3.72, 0.69 }, { -2.10, 4.95, 1.07 }, { -2.32, 4.33, 1.21 }, { -2.66, 3.85, 1.08 } },
@@ -631,9 +631,9 @@ Dragon.leave = { long = 1.2, off = PUSH, feet = FEET, pose = function(one: any, 
 	own.nod = 0
 	return "chute", 0.1
 end }
-local SPOT = V3(7.3, 0, 0.9)
+local SPOT = V3(9.4, 0, 1.6)
 local function aside(one: any): number
-	return clamp((one.free or 99) - 1, 4.6, SPOT.X)
+	return clamp((one.free or 99) - 1, 5.6, SPOT.X)
 end
 function Dragon.spot(one: any): CFrame
 	return CF(aside(one) * one.side, 0, SPOT.Z) * A(0, -one.side * pi / 2, 0)
@@ -672,7 +672,7 @@ function Dragon.slide(one: any, t: number, tools: any): (Stance.Spec, any)
 		local long = FEET - EDGE
 		local w = clamp((t - EDGE) / long, 0, 1)
 		local stop = V3(X + 0.75, st - 0.25, SPOT.Z)
-		hip = from:Lerp(stop, w) + V3(0, 1.1 * w * (1 - w), 0)
+		hip = from:Lerp(stop, w) + V3(0, 1.1 * w * (1 - w), 0) + (one.fling * long - (stop - from) - V3(0, 1.1, 0)) * w * (1 - w) ^ 2 -- с края сходит с той скоростью, с какой ехал
 		local late = max(0, t - FEET)
 		hip += (stop - from) / long * V3(1, 0, 1) * late * exp(-late / 0.06)
 		hip = hip:Lerp(goal, ease((t - FEET - 0.04) / 0.24))
@@ -777,13 +777,13 @@ end
 ---------------------------------------------------------------------------
 -- Трюк: догнал свой хвост
 ---------------------------------------------------------------------------
-local LONG = 4.8
-local FLICK, GO, SNAP, LET, FLAT = 0.64, 0.86, 2.36, 3.96, 4.38 -- хвост ускользнул, прыгнул, поймал, отпустил, тело легло
-local TURNS = 2 * TAU
+local LONG = 5
+local FLICK, GO, SNAP, LET, FLAT = 0.64, 0.86, 3.3, 4.16, 4.58 -- хвост ускользнул, прыгнул, поймал, отпустил, тело легло
+local TURNS = TAU
 local TEASE = { { 0.3, -0.1 }, { 0.85, -0.25 }, { 1.5, -0.1 }, { 2.05, 0.05 }, { 2.6, 0.1 }, { 3.0, 0.2 }, { 3.1, 0.2 }, { 2.9, 0.1 }, { 2.5, 0.6 } }
 Dragon.trick = { long = LONG, sound = 0.02, event = "call" }
--- Угол груди на петле: разогнался, к укусу притормозил, а с хвостом в пасти катится колесом ещё круг и плавно встаёт.
-local ROLL = { { GO, 0, 0 }, { GO + 0.26, 0.58, 4.4 }, { SNAP - 0.26, TAU - 1.0, 4.4 }, { SNAP, TAU, 2.9 }, { SNAP + 0.26, TAU + 0.98, 4.4 }, { LET - 0.32, 2 * TAU - 0.75, 4.4 }, { LET + 0.02, 2 * TAU, 0 } }
+-- Угол груди на петле: разогнался, к укусу притормозил, а с хвостом в пасти замкнутое кольцо прокатилось чуть дальше и качнулось назад, как люлька.
+local ROLL = { { GO, 0, 0 }, { GO + 0.4, 0.6, 2.9 }, { SNAP - 0.34, TAU - 0.78, 2.9 }, { SNAP, TAU, 1.7 }, { SNAP + 0.3, TAU + 0.27, 0 }, { SNAP + 0.62, TAU - 0.07, -0.3 }, { LET + 0.02, TAU, 0 } }
 local function swirl(t: number): number
 	return if t <= GO then 0 elseif t >= LET + 0.02 then TURNS else Kit.herm(ROLL, t)
 end
@@ -904,8 +904,8 @@ function Dragon.stunt(one: any, u: number, s: Stance.Spec, hands: any, dt: numbe
 		ring(base, 1.4, 6, 2, CLOUD)
 		tools.hear(base.Position, "jump", 0.7, 0.9)
 	end)
-	for j = 1, 3 do -- каждые пол-оборота искры с гривы
-		on(GO + 0.3 * j, function()
+	for j = 1, 3 do -- искры с гривы на ходу
+		on(GO + 0.55 * j, function()
 			Fx.burst(mouth(), 9, GLINT)
 			tools.hear(base.Position, "whoosh", 0.9 + 0.12 * j, 0.45)
 		end)
