@@ -257,8 +257,16 @@ local function put(side: number, w: number, t: number): any -- повернул 
 	local x = if side < 0 then "L" else "R"
 	local o: any = { y = LOW - 0.5 * w, pitch = 0, roll = side * 0.07 * w, look = -side * 0.8 * w, tilt = side * 0.1 * w, nose = -0.04 * w, jaw = 0.05 + 0.06 * w }
 	local m = -side
-	o["FinA" .. x .. "1"] = V3(0, -0.3 * m, -0.5 * m) * w + V3(0, 0.12 * m, 0.22 * m) * (1 - w)
-	o["FinA" .. x .. "2"] = V3(0, 0.1 * m, (-0.35 + 0.05 * sin(t * 2)) * m) * w
+	-- Ждёт живым: бока ходят, поднятое крыло покачивается, хвост водит по снегу.
+	local breath, late = sin(t * 2.4), sin(t * 2.4 - 1)
+	o.y += 0.14 * breath * w
+	o.pitch += 0.018 * late * w
+	o.jaw += 0.07 * max(0, late) * w
+	o.nose += 0.04 * late * w
+	o.swell = 0.16 * breath * w
+	o.Tail, o.Tail2, o.Tail3 = V3(0.05 * breath, 0.1 * sin(t * 1.9), 0), V3(0.1 + 0.07 * late, 0.14 * sin(t * 1.9 - 0.7), 0), V3(0.16 + 0.1 * sin(t * 2.4 - 1.8), 0.18 * sin(t * 1.9 - 1.4), 0)
+	o["FinA" .. x .. "1"] = V3(0, -0.3 * m, (-0.5 + 0.06 * breath) * m) * w + V3(0, 0.12 * m, 0.22 * m) * (1 - w)
+	o["FinA" .. x .. "2"] = V3(0, 0.1 * m, (-0.35 + 0.14 * late) * m) * w
 	o["FinB" .. x .. "1"] = V3(0, (0.25 - 1.3 * w) * m, (-0.42 - 0.1 * w) * m)
 	o["FinB" .. x .. "2"] = V3(0, (0.1 - 0.35 * w) * m, -0.2 * m)
 	return o
@@ -282,7 +290,7 @@ function Whale.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame, 
 	local b, t = one.body, one.t
 	local left = one.gap - t
 	local _ = dt
-	b.own.put = put(one.side, ease(1 - left / 0.5), t)
+	b.own.put = put(one.side, ease(1 - left / 0.5), b.t)
 	local come = ease(1 - left / 0.62)
 	-- Поднимается со спины, выходит вбок за крыло и опускается к руке.
 	local home: Vector3 = b.body * (b.homes.Planet + LIFT * b.s)
@@ -330,7 +338,7 @@ end
 Whale.board = { long = 1.76, root = 0.5, free = 1.4, sat = SAT, weight = 3, pose = function(one: any, t: number): (string?, number)
 	local side, b = one.side, one.body
 	local done = ease((t - 1.1) / 0.45)
-	local w = put(side, 1 - done, t)
+	local w = put(side, 1 - done, b.t)
 	-- Ближнее крыло бьёт вниз и отправляет планету вверх.
 	local wing = "FinA" .. (if side < 0 then "L" else "R")
 	local pump, m = hill(t, UP0 - 0.06, 0.94, 1.0, 1.55), -side
@@ -425,7 +433,7 @@ local GO, TURN = V3(-10.9, 0, 0.7), 0.55
 local SET = V3(-7.8, REST, 2.6)
 Whale.leave = { long = 1.18, off = 0.3, feet = LAND, pose = function(one: any, t: number): (string?, number)
 	local side, b = one.side, one.body
-	local w = put(side, ease(t / 0.3), t)
+	local w = put(side, ease(t / 0.3), b.t)
 	w.y += -0.25 * hill(t, 0, 0.12, 0.14, 0.34) + 0.35 * hill(t, 0.14, 0.34, 0.4, 0.8) -- груз ушёл: всплыл
 	w.look = -side * 0.7 * ease(t / 0.35)
 	b.own.put, b.own.part = w, side

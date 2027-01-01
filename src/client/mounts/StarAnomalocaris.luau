@@ -532,10 +532,10 @@ function Shrimp.slide(one: any, t: number): (Stance.Spec, any)
 		local tuck = pel + spin * (V3(0.4 * x, -2.2, -0.5) * k)
 		local out = from:Lerp(tuck, ease((t - a) / (c - a))) + V3(0, over * sin(pi * clamp((t - a) / (c - a), 0, 1)), 0)
 		out = out:Lerp(at + spin * V3(0.38 * k * x, 0, 0), ease((t - CATCH + 0.12) / 0.12))
-		out = Sea.step(t, out, V3(GO.X, 0, GO.Z) + A(0, TURN, 0) * V3(0.5 * k * x, 0, 0), late, late + 0.18, 0.35)
+		out = Sea.step(t, out, V3(GO.X, 0, GO.Z) + A(0, TURN, 0) * V3(0.5 * k * x, 0, 0), late, late + 0.18, 0.75)
 		return V3(out.X * x, max(0, out.Y), out.Z) / k
 	end
-	s.lf, s.rf = leg(-1, l0, 0.1, 0.3, 0, DOWN), leg(1, r0, 0.0, 0.26, 2.1, DOWN + 0.15)
+	s.lf, s.rf = leg(-1, l0, 0.1, 0.3, 0, DOWN - 0.02), leg(1, r0, 0.0, 0.26, 2.1, DOWN + 0.07)
 	local toe = 0.3 * hill(t, 0.2, 0.3, 0.34, CATCH)
 	s.lt, s.rt = V3(turn, toe, 0), V3(-turn, toe, 0)
 	local calm = ease((t - DOWN) / 0.3)
