@@ -373,7 +373,7 @@ task.wait()
 do
 	HZ = 60 born()
 	local mark, bad, seen = "", {}, {}
-	local old, modes, backs, far, back = {}, {}, {}, {}, {}
+	local old, modes, backs, far, back, pole = {}, {}, {}, {}, {}, false
 	local function note(what, v, limit, over)
 		if mark == "" then return end
 		local key = mark .. ": " .. what
@@ -384,13 +384,15 @@ do
 		local b = one.body
 		if one.phase == "come" and not b.base then return end
 		local nodes = b.rig.nodes
+		if b.rig:node("Body").Y < 1 then old, modes, far = {}, {}, {} return end -- весь под снегом: не видно
 		for _, l in b.legs do
 			local n1, n2, n3 = nodes[l.b[1]], nodes[l.b[2]], l.b[3] and nodes[l.b[3]]
 			local hip, knee = n1.world.Position, n2.world.Position
 			local foot = (n2.world * l.v2)
+			pole = n3 == nil
 			if one.at.UpVector.Y > 0.9 and not l.front then note("пятка ниже таза, доля ноги", (hip.Y - foot.Y) / l.full, 0.02, false) end
 			if l.mode == "on" and (foot - l.ankle).Magnitude > 0.12 * b.s then far[l.name] = (far[l.name] or 0) + 1 else far[l.name] = 0 end
-			if b.base and b.near and one.at.UpVector.Y > 0.9 then -- подошва не под снегом
+			if b.base and b.near and one.at.UpVector.Y > 0.9 and not (b.o and b.o.dug) then -- подошва не под снегом; dug: зверь сам вылетает из снега
 				local m = (n3 or n2).world
 				local low = math.min((m * (if n3 then V3(0, -l.a.Y, -l.tip) else l.v2 - V3(0, l.a.Y, 0))).Y, (m * (if n3 then V3(0, -l.a.Y, l.heel) else l.v2 - V3(0, l.a.Y, 0))).Y)
 				note("подошва под снегом, studs", one.at.Y - b.info.up - low, 0.4 * b.s, true)
@@ -436,7 +438,7 @@ do
 	check("ноги живые во всех состояниях", next(bad) == nil)
 	local least, count2 = 9, 0
 	for _, q in backs do if q[1] == "бег" then least = math.min(least, q[2]) count2 += 1 end end
-	local need = if look.legs.LegFL then 0.4 else 0.5
+	local need = if not look.legs.LegFL then 0.5 elseif pole then 0.28 else 0.4 -- нога-столб шагает коротко, как у слона
 	check("на отрыве стопа позади таза", look.legs.LegBL == nil or look.upright or count2 > 0 and least >= need, string.format("%.2f длины ноги, отрывов %d", least, count2))
 	stick = Vector3.zero clean("  слез")
 	HZ = 30

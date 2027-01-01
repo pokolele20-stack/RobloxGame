@@ -32,12 +32,12 @@ def main(src,view,sel,out,cols=6,w=330,zoom=1.0,mark=None):
                 T=q.reshape(-1,3,3); ci=np.array(c).reshape(-1)[::3] if len(c)==len(q) else np.array(c).reshape(-1)
                 polys.append(T); cols_.append(np.concatenate([PAL[ci.astype(int)],np.full((len(T),1),1. if key.startswith('Glow') else 0)],1))
         def box(a,size,col,shape=''):
-            R,t=cf(a); v=pv.box(t,size,R,col)
+            R,t=cf(a); v=pv.box(t,size,R,col,shape=='Wedge')
             for quad,_ in v: polys.append(np.array([[quad[0],quad[1],quad[2]],[quad[0],quad[2],quad[3]]])); cols_.append(np.array([[*col,0]]*2,float))
         man={'Head':(245,205,60),'LeftHand':(245,205,60),'RightHand':(200,150,20),'LeftFoot':(40,40,50),'RightFoot':(90,40,40),'Left Leg':(40,120,40),'Right Leg':(90,160,60)}
         for nm,(a,size) in f['man'].items(): box(a,size,man.get(nm,(30,90,200) if 'Torso' in nm else ((230,180,40) if 'Arm' in nm else ((60,60,80) if 'Left' in nm else (110,60,60)))))
         for a,size,col,tr,sh in f['props']: 
-            if max(size)<30: box(a,size,tuple(255*np.array(col)))
+            if max(size)<30: box(a,size,tuple(255*np.array(col)),sh)
         T=np.concatenate(polys); C=np.concatenate(cols_)
         at=f.get('at') or S0.get('at') or f['man']['Head'][0]; S0['at']=at; R0,t0=cf(at); yaw=np.arctan2(-R0[0,2]*-1,R0[2,2]); Y=np.array([[np.cos(yaw),0,np.sin(yaw)],[0,1,0],[-np.sin(yaw),0,np.cos(yaw)]])
         H=16/zoom

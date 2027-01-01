@@ -179,7 +179,7 @@ function P.lift(o: Kit.Pose, p: number, i: Kit.Info)
 	o.x, o.look, o.tilt, o.roll = o.x * calm - side * 0.42 * give, o.look * calm, o.tilt * calm, o.roll * calm + side * 0.05 * give
 	o.y += (-0.5 + 0.42 * up) * give - 0.25 * stamp
 	o.pitch += -0.06 * give
-	o.look += side * (0.95 - 0.7 * up) * give
+	o.look -= side * (0.95 - 0.7 * up) * give -- смотрит, куда гость ставит ногу
 	o.neck += (-0.3 + 0.4 * up) * give
 	o.nose += (-0.25 + 0.3 * up) * give
 	fan(o, 0.1 - 0.15 * give, 0.4 + 0.6 * max(give * (1 - up), stamp))
@@ -273,7 +273,7 @@ end
 ---------------------------------------------------------------------------
 -- Сход: опорный прыжок с шеи, и оба щёлкают каблуками
 ---------------------------------------------------------------------------
-local PUSH, FEET = 0.2, 0.68
+local PUSH, FEET = 0.2, 0.72
 function P.vault(o: Kit.Pose, p: number, i: Kit.Info)
 	local own = i.own
 	local side = own.side or -1
@@ -284,7 +284,7 @@ function P.vault(o: Kit.Pose, p: number, i: Kit.Info)
 	o.y += -0.45 * low + 0.16 * kick - 0.12 * snap
 	o.pitch += 0.05 * low - 0.05 * kick
 	o.neck += -0.14 * low + 0.1 * kick + 0.08 * snap
-	o.look += side * (0.85 * own.watch)
+	o.look -= side * (0.85 * own.watch)
 	o.nose += -0.15 * own.watch
 	fan(o, 0.1 + 0.2 * low - 0.2 * snap, 0.3 + 0.9 * snap)
 	both(o, spread(FLAT, 0.03 + 0.2 * kick))
@@ -293,7 +293,7 @@ function P.vault(o: Kit.Pose, p: number, i: Kit.Info)
 		paw(o, if side < 0 then "R" else "L", V3(0.05, 0.65, -0.08) * own.knee, 0.35 * own.knee)
 	end
 end
-Bird.leave = { long = 1.16, off = PUSH + 0.04, feet = FEET, pose = function(one: any, t: number): (string?, number)
+Bird.leave = { long = 1.19, off = PUSH + 0.04, feet = FEET, pose = function(one: any, t: number): (string?, number)
 	local own = one.body.own
 	own.side = one.side
 	own.low = hill(t, 0, 0.13, 0.15, PUSH + 0.1)
@@ -324,7 +324,7 @@ function Bird.slide(one: any, t: number, tools: any): (Stance.Spec, any)
 	end
 	local from: Vector3 = one.hopAt or sit
 	local rise = from.Y - goal.Y
-	local peak = 1.25 * k
+	local peak = 1.1 * k
 	-- Бросок: скорости такие, чтобы на вершине таз был на peak выше седла.
 	local g = 2 * (math.sqrt(peak) + math.sqrt(max(0.1, peak + rise))) ^ 2 / (long * long)
 	local vy = math.sqrt(2 * g * peak)
@@ -336,7 +336,7 @@ function Bird.slide(one: any, t: number, tools: any): (Stance.Spec, any)
 		local w = min(x, long)
 		hip = V3(from.X + (goal.X - from.X) * u, from.Y + 0.12 + vy * w - g * w * w / 2, from.Z + (goal.Z - from.Z) * u)
 		local late = max(0, x - long)
-		hip += V3((goal.X - from.X) / long, vy - g * long, 0) * late * exp(-late / 0.045)
+		hip += V3((goal.X - from.X) / long, vy - g * long, 0) * late * exp(-late / 0.068)
 	end
 	local squat = hill(t, FEET, FEET + 0.09, FEET + 0.1, FEET + 0.26)
 	local away = ease((t - FEET - 0.03) / 0.22)
@@ -397,8 +397,8 @@ end
 local LONG = 4.7
 local BEATS = { { 0.62, "L" }, { 0.92, "R" }, { 1.14, "L" }, { 1.32, "R" }, { 1.47, "L" } } -- дробь всё чаще
 local JUMP, SLAM, TAP = 1.84, 2.42, 3.34 -- оторвалась, ударила, ткнула клювом
-local SHARDS = { 0, -0.32, 0.32, -0.64, 0.64, -0.96, 0.96 } -- наклон осколков веера, от середины к краям
-local FLY = { { 0, 0 }, { 0.08, 0.3 }, { 0.16, 0.62 }, { 0.3, 1 }, { 0.42, 0.78 }, { 0.5, 0.42 }, { 0.58, 0 } }
+local SHARDS = { 0, -0.36, 0.36, -0.72, 0.72, -1.06, 1.06 } -- наклон осколков веера, от середины к краям
+local FLY = { { 0, 0 }, { 0.08, 0.27 }, { 0.16, 0.57 }, { 0.3, 0.97 }, { 0.42, 0.78 }, { 0.5, 0.42 }, { 0.58, 0 } }
 function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local t = (i.own.trick or 0) * LONG
 	P.idle(o, p, i)
@@ -414,7 +414,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local tap = hill(t, TAP - 0.1, TAP, TAP + 0.03, TAP + 0.22)
 	local bask = hill(t, TAP + 0.16, TAP + 0.36, LONG - 0.55, LONG - 0.2)
 	local bump, lean, shake = 0, 0, 0
-	local up = { L = 0, R = 0 }
+	local up: { [string]: number } = { L = 0, R = 0 }
 	for n, hit in BEATS do
 		local at, key = hit[1] :: number, hit[2] :: string
 		local wind = if n == 1 then 0.2 else 0.15
@@ -436,17 +436,17 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local open = 0.9 * spy + drum * (0.5 + 0.5 * shake) + 1.2 * max(sink, proud) + 0.5 * air + 0.9 * bask
 	fan(o, 0.1 - 0.25 * spy - 0.1 * drum + 0.3 * air - 0.35 * sink - 0.1 * proud + 0.3 * tap, 0.2 + open)
 	plumes(o, 0.1 + 0.2 * drum - 0.25 * hill(t, JUMP, JUMP + 0.12, JUMP + 0.2, JUMP + 0.4) + 0.5 * hill(t, JUMP + 0.28, SLAM, SLAM + 0.05, SLAM + 0.5) + 0.25 * bask, 0.1 * lean, 0.08 + 0.2 * max(sink, proud), t * 7, 0.06 + 0.05 * drum)
-	local stroke = keys({ { 0, 0.3 }, { JUMP - 0.14, 0.7 }, { JUMP, 0.95 }, { JUMP + 0.2, -0.6 }, { JUMP + 0.34, 0.1 }, { SLAM - 0.14, 0.85 }, { SLAM + 0.1, -0.2 }, { SLAM + 0.4, 0.3 }, { TAP, 0.2 }, { TAP + 0.3, 0.55 }, { LONG, 0.2 } }, t)
-	local wide = min(1, 0.16 * spy + 0.34 * drum + 0.06 * shake + 0.7 * coil + 0.95 * air + 0.75 * sink + 0.4 * proud + 0.16 * tap + 0.5 * bask)
+	local stroke = keys({ { 0, 0.3 }, { JUMP - 0.14, 0.7 }, { JUMP, 0.95 }, { JUMP + 0.2, -0.6 }, { JUMP + 0.34, 0.1 }, { SLAM - 0.16, 0.8 }, { SLAM + 0.16, -0.15 }, { SLAM + 0.4, 0.3 }, { TAP, 0.2 }, { TAP + 0.3, 0.55 }, { LONG, 0.2 } }, t)
+	local wide = min(1, 0.16 * spy + 0.34 * drum + 0.06 * shake + 0.7 * coil * (1 - air) + 0.95 * max(air, hill(t, SLAM - 0.3, SLAM - 0.2, SLAM + 0.06, SLAM + 0.46)) + 0.4 * proud + 0.16 * tap + 0.5 * bask)
 	both(o, spread(beat(stroke), wide))
 	for _, key in { "L", "R" } do
 		local side = if key == "L" then 1 else -1
 		if air > 0.1 and t < SLAM - 0.02 then
 			local u = (t - JUMP) / (SLAM - JUMP)
 			paw(o, key, V3(0, 1.8 * fly + keys({ { 0, 0 }, { 0.2, -0.3 }, { 0.5, 0.15 }, { 0.8, -0.1 }, { 1, 0 } }, u), keys({ { 0, 0.05 }, { 0.2, 0.3 }, { 0.55, 0 }, { 1, -0.15 } }, u) + 0.06 * side), keys({ { 0, 0.2 }, { 0.2, 0.9 }, { 0.5, 0.5 }, { 0.85, -0.1 }, { 1, 0 } }, u))
-		elseif (up :: any)[key] > 0.02 then
-			local h: number = (up :: any)[key]
-			paw(o, key, V3(0.05, 0.8 * h, -0.05 * h), 0.55 * h)
+		elseif up[key] > 0.02 then
+			local h: number = up[key]
+			paw(o, key, V3(0.05, 0.74 * h, -0.02 * h), 0.55 * h)
 		end
 	end
 end
@@ -466,7 +466,7 @@ end
 
 -- Осколок веера: лезвие с острым концом и самоцветом, как перо её хохолка. Собирается один раз на зверя.
 local GONE = CF(0, -300, 0)
-type Shard = { parts: { Part }, rest: { CFrame }, long: number }
+type Shard = { parts: { BasePart }, rest: { CFrame }, long: number }
 local ICE, EDGE, GEM = Color3.fromHex("9ADCF7"), Color3.fromHex("DDF6FF"), Color3.fromHex("3BF0E6")
 local function shards(b: any): { Shard }
 	local list: { Shard }? = b.shards
@@ -475,22 +475,25 @@ local function shards(b: any): { Shard }
 	end
 	local made: { Shard } = {}
 	for n = 1, #SHARDS do
-		local long = if n == 1 then 5.2 elseif n <= 3 then 4.8 elseif n <= 5 then 4.2 else 3.5
-		local wide = 1.0
+		local long = if n == 1 then 11.6 elseif n <= 3 then 11 elseif n <= 5 then 9.8 else 8.2 -- выше хохолка и шире крыльев: видно из-за её спины
+		local wide = 2.1
 		local parts, rest = {}, {}
 		local function add(size: Vector3, at: CFrame, color: Color3, material: Enum.Material?, wedge: boolean?)
-			local part = Make.part(size, GONE, color, b.rig.model.Parent :: Instance, material)
-			if wedge then
-				part.Shape = Enum.PartType.Wedge
-			end
+			local part: BasePart = if wedge then Make.wedge(size, GONE, color, b.rig.model.Parent :: Instance) else Make.part(size, GONE, color, b.rig.model.Parent :: Instance, material)
 			part.CastShadow = false
 			table.insert(parts, part)
 			table.insert(rest, at)
 		end
-		add(V3(0.34, long - 1, wide * 0.72), CF(0, (long - 1) / 2, 0) * A(0, pi / 2, 0), ICE)
-		add(V3(0.3, 1.1, wide / 2), CF(-wide / 4, long - 0.45, 0) * A(0, pi / 2, 0) * A(0, pi, 0), EDGE, nil, true)
-		add(V3(0.3, 1.1, wide / 2), CF(wide / 4, long - 0.45, 0) * A(0, pi / 2, 0), EDGE, nil, true)
-		add(V3(0.42, 0.42, 0.44), CF(0, long - 1.35, 0) * A(0, 0, pi / 4), GEM, Enum.Material.Neon)
+		-- Черешок, лезвие, которое к верху шире, острый конец; самоцвет там же, где у её пера.
+		local neck, blade, point = long * 0.42, long * 0.38, long * 0.2
+		add(V3(0.34, neck, wide * 0.34), CF(0, neck / 2, 0) * A(0, pi / 2, 0), ICE)
+		add(V3(0.42, blade, wide * 0.5), CF(0, neck + blade / 2, 0) * A(0, pi / 2, 0), ICE)
+		for side = -1, 1, 2 do
+			local turn = A(0, -side * pi / 2, 0)
+			add(V3(0.36, blade, wide * 0.25), CF(side * wide * 0.375, neck + blade / 2, 0) * turn * A(pi, pi, 0), EDGE, nil, true)
+			add(V3(0.36, point, wide / 2), CF(side * wide / 4, neck + blade + point / 2, 0) * turn, EDGE, nil, true)
+		end
+		add(V3(0.62, 0.95, 0.95), CF(0, neck + blade * 0.86, 0) * A(0, pi / 2, 0) * A(pi / 4, 0, 0), GEM, Enum.Material.Neon)
 		made[n] = { parts = parts, rest = rest, long = long }
 	end
 	b.shards = made
@@ -536,7 +539,7 @@ function Bird.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number, 
 	Saddle.rest(one, s, 0.2 * hill(t, JUMP + 0.14, JUMP + 0.3, JUMP + 0.36, SLAM) + 0.1 * bump)
 	-- Веер.
 	local list = shards(b)
-	local heart = base * CF(0, 0, -5.4)
+	local heart = base * CF(0, 0, -6.6)
 	for n, shard in list do
 		local late = 0.035 * math.floor(n / 2)
 		local rise = t - SLAM - 0.03 - late
@@ -548,7 +551,7 @@ function Bird.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number, 
 			local x = min(1, rise / 0.15)
 			local out = (1 - (1 - x) ^ 3) + 0.12 * sin(min(rise, 0.5) * 22) * exp(-rise * 9)
 			local ring = 0.03 * sin(t * 60 + n) * hill(t, TAP - 0.01, TAP, done, done + 0.1)
-			plant(shard, heart * A(-0.12, 0, 0) * A(0, 0, -SHARDS[n] * (0.55 + 0.45 * x) + ring) * CF(0, 0.9 - shard.long * (1 - out) - 0.5, 0.05 * n))
+			plant(shard, heart * A(-0.12, 0, 0) * A(0, 0, -SHARDS[n] * (0.55 + 0.45 * x) + ring) * CF(0, 0.4 - shard.long * (1 - out), 0.07 * n))
 		end
 	end
 	local own = b.own
@@ -593,8 +596,9 @@ function Bird.stunt(one: any, u: number, s: Stance.Spec, hands: any, _: number, 
 		on(TAP + 0.02 + 0.085 * (j - 1), function()
 			local shard = list[j]
 			local at = heart * A(-0.12, 0, 0) * A(0, 0, -SHARDS[j]) * CF(0, shard.long * 0.55, 0)
-			Fx.burst(at, 9, CHIP)
-			Fx.burst(at * CF(0, 1.2, 0), 5, GLINT)
+			Fx.burst(at * CF(0, 1.6, 0), 10, CHIP)
+			Fx.burst(at * CF(0, -1.6, 0), 6, CHIP)
+			Fx.burst(at * CF(0, 2.4, 0), 5, GLINT)
 			tools.hear(at.Position, "glass", 0.8 * 2 ^ (({ 0, 2, 4, 7, 9, 12, 16 })[j] / 12), 0.5)
 		end)
 	end

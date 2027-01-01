@@ -18,7 +18,7 @@ stubMT.__call = function() return stub end
 stubMT.__len = function() return 0 end
 stubMT.__iter = function() return function() return nil end end
 local I = {}
-local PARTS = { Part = true, MeshPart = true, BasePart = true }
+local PARTS = { Part = true, WedgePart = true, MeshPart = true, BasePart = true }
 I.__index = function(t, k)
 	local m = I[k] if m ~= nil then return m end
 	local kids = rawget(t, "kids")
@@ -161,7 +161,7 @@ end
 Rig.place, Rig.set = function(r, at) r:place(at) end, function() end
 FAKE.Party = { petRig = petRig }
 FAKE.Fx = setmetatable({ burst = function(at, n, o) table.insert(bursts, { at.X, at.Y, at.Z, n, o.size or 1, o.smoke and 1 or 0, o.color and { o.color.R, o.color.G, o.color.B } or { 1, 1, 1 } }) end, shake = function() end }, { __index = function() return function() return stub end end })
-FAKE.Make = setmetatable({ part = function(size, at, color, parent, material, shape) local p = make("Part") p.Size, p.CFrame, p.Color, p.Material, p.Shape = size, at, color, material, shape p.Parent = parent or props return p end, soft = function() return { Enabled = true } end }, { __index = function() return function() return stub end end })
+FAKE.Make = setmetatable({ part = function(size, at, color, parent, material, shape) local p = make("Part") p.Size, p.CFrame, p.Color, p.Material, p.Shape = size, at, color, material, shape p.Parent = parent or props return p end, wedge = function(size, at, color, parent) local p = make("WedgePart") p.Size, p.CFrame, p.Color = size, at, color p.Parent = parent or props return p end, soft = function() return { Enabled = true } end }, { __index = function() return function() return stub end end })
 for _, n in { "Net", "YardAsk", "Hud", "YardLand", "Snow", "State", "Turn", "PetData", "L10n" } do FAKE[n] = stub end
 local sounds = {}
 FAKE.Sound = setmetatable({ play = function(n) table.insert(sounds, n) end, voice = function(id, n) table.insert(sounds, "голос " .. n) end }, { __index = function() return function() return stub end end })
@@ -191,6 +191,7 @@ local function note(key, v, limit, over) local w = worst[key] if not w or (if ov
 local function legs(one, mark)
 	local b = one.body
 	if not b.base then return end
+	if b.rig:node("Body").Y < 1 then old, worst.rot = {}, nil return end -- под снегом не видно
 	for _, l in b.legs do
 		local n1, n2, n3 = b.rig.nodes[l.b[1]], b.rig.nodes[l.b[2]], l.b[3] and b.rig.nodes[l.b[3]]
 		local hip, foot = n1.world.Position, n2.world * l.v2
@@ -198,8 +199,8 @@ local function legs(one, mark)
 		if one.at.UpVector.Y > 0.9 then
 			local m = (n3 or n2).world
 			local low = math.min((m * (if n3 then V3.new(0, -l.a.Y, -l.tip) else l.v2 - V3.new(0, l.a.Y, 0))).Y, (m * (if n3 then V3.new(0, -l.a.Y, l.heel) else l.v2 - V3.new(0, l.a.Y, 0))).Y)
-			note(mark .. ": под снегом " .. l.name, one.at.Y - b.info.up - low, 0.4 * b.s, true)
-			if l.mode == "on" and old[l.name] and old[l.name].mode == "on" and l.roll < 0.05 and old[l.name].roll < 0.05 then local p = m * V3.new(0, -l.a.Y, 0) if n3 then note(mark .. ": скользит " .. l.name, (p - old[l.name].p).Magnitude, 0.1, true) end end
+			if not (b.o and b.o.dug) then note(mark .. ": под снегом " .. l.name, one.at.Y - b.info.up - low, 0.4 * b.s, true) end -- dug: сам вылетает из снега
+			if l.mode == "on" and vy <= 0 and old[l.name] and old[l.name].mode == "on" and l.roll < 0.05 and old[l.name].roll < 0.05 then local p = m * V3.new(0, -l.a.Y, 0) if n3 then note(mark .. ": скользит " .. l.name, (p - old[l.name].p).Magnitude, 0.1, true) end end
 			old[l.name] = { p = m * V3.new(0, -l.a.Y, 0), mode = l.mode, roll = l.roll, r = old[l.name] and old[l.name].r }
 		end
 		if one.at.UpVector.Y > 0.9 then
@@ -208,7 +209,7 @@ local function legs(one, mark)
 			local high, free = math.deg(math.asin(math.clamp(math.min(up.Y, (knee - hip).Y) / up.Magnitude, -1, 1))), math.deg(math.asin(math.clamp(l.v1.Y / l.v1.Magnitude, -1, 1)))
 			note(mark .. ": бедро над горизонталью", high, math.max(if b.look.upright then 25 else 20, free + 20) + (if hip.Y - one.at.Y < 0.75 * l.h.Y or b.info.speed < 1 and not b.look.upright then 30 else 0), true)
 		end
-		if l.mode == "on" then note(mark .. ": не дотянулась " .. l.name, (foot - l.ankle).Magnitude, 0.12 * b.s, true) end
+		if l.mode == "on" and vy <= 0 then note(mark .. ": не дотянулась " .. l.name, (foot - l.ankle).Magnitude, 0.12 * b.s, true) end
 	end
 	for _, n in b.rig.nodes do
 		local was = worst.rot and worst.rot[n.name]
@@ -226,7 +227,7 @@ local function snap(one, mark)
 	end
 	solve()
 	f.man = {} for n, p in parts do if n ~= "HumanoidRootPart" then f.man[n] = { comps(p.CFrame), { p.Size.X, p.Size.Y, p.Size.Z } } end end
-	f.props = {} for _, p in props.kids do if p.Transparency < 0.98 and p.CFrame.Y > -50 and p.Size.Magnitude > 0.1 then table.insert(f.props, { comps(p.CFrame), { p.Size.X, p.Size.Y, p.Size.Z }, { p.Color.R, p.Color.G, p.Color.B }, r3(p.Transparency), tostring(p.Shape or "") }) end end
+	f.props = {} for _, p in props.kids do if p.Transparency < 0.98 and p.CFrame.Y > -50 and p.Size.Magnitude > 0.1 then table.insert(f.props, { comps(p.CFrame), { p.Size.X, p.Size.Y, p.Size.Z }, { p.Color.R, p.Color.G, p.Color.B }, r3(p.Transparency), if p.ClassName == "WedgePart" then "Wedge" else tostring(p.Shape or "") }) end end
 	f.cam = comps(cam.CFrame)
 	if one and one.body.base and one.body.rig.stood then
 		local b = one.body
@@ -290,6 +291,33 @@ for _, w in string.split(WHAT, ",") do
 	hipWas, hipV, old, worst.rot = nil, nil, {}, nil
 	if w == "sit" then sit(true) run(0.5, "сел", true)
 	elseif w == "go" then sit(false) -- просто верхом
+	elseif w == "gait" then -- путь таза и плеч за шаг для tools/preview/gait.py
+		sit(false)
+		local one = Mount.all[me]
+		local b = one.body
+		local out = { s = b.s, legs = {}, gaits = {} }
+		for _, l in b.legs do
+			out.legs[l.name] = { h = { l.h.Y / b.s, l.h.Z / b.s }, v1 = { l.v1.Y / b.s, l.v1.Z / b.s }, v2 = { l.v2.Y / b.s, l.v2.Z / b.s }, a = { l.a.Y / b.s, l.a.Z / b.s }, tip = l.tip / b.s, heel = l.heel / b.s, bend = l.bend, front = l.front == true }
+		end
+		for _, k in { 0.18, 0.3, 0.45, 0.7, 1 } do
+			stick = F * k run(1.6, "", false)
+			local rows, last, from, turns, long = {}, b.phase, now, 0, 1
+			run(2.5, "", false, function()
+				if b.phase < last - 0.5 then turns += 1 if turns == 1 then from = now else long = (now - from) / (turns - 1) end end
+				last = b.phase
+				if turns < 1 then return end
+				local row = { b.phase }
+				for _, l in b.legs do
+					local hip = (if l.front then b.chest else b.body * CFrame.new(l.up)) * (l.h - l.up)
+					table.insert(row, hip.Y / b.s) table.insert(row, hip.Z / b.s)
+				end
+				table.insert(rows, row)
+			end)
+			local off, names = {}, {}
+			for i, l in b.legs do off[l.name] = l.off names[i] = l.name end
+			table.insert(out.gaits, { name = b.gait, k = k, v = b.info.speed / b.s, long = long, duty = b.duty, off = off, names = names, rows = rows })
+		end
+		fs.writeFile("out/gait_" .. KIND .. ".json", serde.encode("json", out))
 	elseif w == "idle" then stick = V3.zero run(2, "стоит", true)
 	elseif w == "walk" then stick = F * 0.17 run(1, "шаг", false) run(1.2, "шаг", true)
 	elseif w == "trot" then stick = F * 0.36 run(1, "рысь", false) run(1, "рысь", true)

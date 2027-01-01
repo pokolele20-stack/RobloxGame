@@ -447,6 +447,25 @@ local function heap(one: One, at: Vector3, t: number)
 end
 
 local OFF = 1.2 -- за сколько секунд от схода управление у игрока
+-- Отходит от зверя: сильнее оттолкнулся и приземлился дальше, потом два шага. Сдвиг таза и ступней прочь от зверя, studs. aside: на сколько всего; у стены меньше.
+local function aside(one: One): number
+	local look = one.look
+	local all = look.leave.aside or 0
+	return if one.free then clamp(one.free - look.wide - 1.9, 0, all) else all
+end
+local function retreat(one: One, s: Stance.Spec, t: number)
+	local all, leave = aside(one), one.look.leave
+	if all <= 0 then
+		return
+	end
+	local k = one.doll.k
+	local jump = all * 0.4 * ease((t - leave.feet + 0.34) / 0.34)
+	local u = clamp((t - leave.feet - 0.05) / (min(leave.long, OFF) - 0.03 - leave.feet - 0.05), 0, 1)
+	local go, r, l = all * 0.6, ease(u / 0.55), ease((u - 0.45) / 0.55)
+	s.hip -= V3(jump + go * ease(u), 0.16 * hill(u, 0, 0.35, 0.65, 1), 0) / k
+	s.rf += V3(-jump - go * r, 0.35 * sin(pi * r), 0) / k
+	s.lf += V3(jump + go * l, 0.35 * sin(pi * l), 0) / k
+end
 local function pushed(one: One): boolean -- игрок толкает ручку
 	return one.player == Env.player and Mount.input().Magnitude > 0.1
 end
@@ -710,6 +729,7 @@ local function rider(one: One, dt: number)
 		Kit.move(b, dt, one.goal, want, long, 0, 0)
 		Saddle.feel(one, dt)
 		spec, o = one.look.slide(one, t)
+		retreat(one, spec, t)
 		if one.side > 0 then
 			spec, o.lh, o.rh = Stance.flip(spec), mirror(o.rh), mirror(o.lh)
 		end
@@ -1075,7 +1095,7 @@ local function drive(dt: number)
 		return
 	elseif one.phase == "down" then
 		local seat = look.seat * one.body.s
-		local spot = one.goal * (if look.spot then (look.spot :: any)(one) else CF(one.side * (look.wide + 1.15), 0, seat.Z) * A(0, one.side * pi / 2, 0))
+		local spot = one.goal * CF(one.side * aside(one), 0, 0) * (if look.spot then (look.spot :: any)(one) else CF(one.side * (look.wide + 1.15), 0, seat.Z) * A(0, one.side * pi / 2, 0))
 		if one.t > look.leave.off and not one.hits.off then
 			one.hits.off = true
 			local was = root.Position
@@ -1194,7 +1214,7 @@ local function drive(dt: number)
 		dead[one.player] = one.text or ""
 		one.side = -1
 		local spot = one.at * CF(0, 2, 0)
-		local far = look.off or look.wide + 2.6
+		local far = (look.off or look.wide + 2.6) + (look.leave.aside or 0)
 		local gap = blocked(spot.Position, -spot.RightVector * far)
 		if gap then
 			local other = blocked(spot.Position, spot.RightVector * far)
