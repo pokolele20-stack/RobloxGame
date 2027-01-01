@@ -506,7 +506,7 @@ local function serve(one: any, w: number)
 	put(b, "L", at, turn, V3(-1, -0.45, 0.35), w * (1 - ease((t - SAT - 0.1) / 0.55)))
 	fist(b, "R", 3.1, -3.4, w * (1 - ease((t - LIFT - 0.02) / 0.24)))
 end
-Beast.board = { long = 1.88, root = 0.5, free = 1.68, sat = SAT, weight = 4, pose = function(one: any, t: number): (string?, number)
+Beast.board = { long = 1.88, root = 0.5, view = 1.5, free = 1.68, sat = SAT, weight = 4, pose = function(one: any, t: number): (string?, number)
 	one.body.own.board, one.body.own.serve = t, serve
 	return if t < 2.05 then "board" else nil, if t < 2.05 then KNEEL else 0.35
 end }
