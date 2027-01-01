@@ -365,12 +365,12 @@ function Camp.build()
 		post(1, 11, lamp, site)
 		Make.support("lantern", lamp, 1, site)
 		for side = -1, 1, 2 do
-			firm(Make.part(Vector3.new(63, 0.7, 1.6), base * CFrame.new(0, 0.1, 49 + side * 48), WOOD, site))
-			firm(Make.part(Vector3.new(1.6, 0.7, 98), base * CFrame.new(side * 30.7, 0.1, 49), WOOD, site))
+			firm(Make.part(Vector3.new(63, 0.7, 1.6), base * CFrame.new(0, 0.1, Plots.LONG / 2 + side * (Plots.LONG / 2 - 1)), WOOD, site))
+			firm(Make.part(Vector3.new(1.6, 0.7, Plots.LONG), base * CFrame.new(side * 30.7, 0.1, Plots.LONG / 2), WOOD, site))
 		end
 		for k = 1, 7 do
 			local id = TREES[1 + math.floor(rand() * #TREES)]
-			local at = base * CFrame.new(-24 + (k - 1) % 4 * 14 + rand() * 6, 0, (if k > 4 then 16 else 58) + rand() * 24)
+			local at = base * CFrame.new(-24 + (k - 1) % 4 * 14 + rand() * 6, 0, (if k > 4 then 16 else 70) + rand() * (if k > 4 then 34 else 44))
 			local size, turn = 0.6 + rand() * 0.4, rand() * 6.28
 			if (at.Position - CampBo.AT.Position).Magnitude > 75 then -- перед Бо пусто: ёлка закрывала бы его от того, кто подошёл
 				tree(id, size, CFrame.new(at.Position) * CFrame.Angles(0, turn, 0), site)
@@ -730,9 +730,9 @@ local function makePlot(player: Player, key: string, old: { Runner }?): Plot
 		local top = firm(Make.part(Vector3.new(wide - 2, 1, long - 2), at * CFrame.new(0, high - 0.5, 0), c(DECK[tread]), f))
 		TrackView.studs(top, top.Color)
 	end
-	deck(72, 70, 0.8, base)
+	deck(72, Plots.END - Plots.BACK, 0.8, base)
 	-- Прямой проход от дороги к настилу и помост под гнёздами.
-	deck(9.4, 105.6, 0.5, frame * CFrame.new(-side * Plots.AISLE, 0, 12.2))
+	deck(9.4, Plots.BACK + 40.6, 0.5, frame * CFrame.new(-side * Plots.AISLE, 0, (Plots.BACK - 40.6) / 2))
 	local many = (player:GetAttribute("NestSlots") :: number?) or 3
 	deck(10.5 * many - 1.5, 7.6, 0.8, Plots.nest(number, (many + 1) / 2) * CFrame.new(0, -0.8, 0))
 	fillPets(player, plot, tread, own and not old)

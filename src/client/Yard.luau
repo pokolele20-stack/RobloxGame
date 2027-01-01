@@ -324,7 +324,7 @@ local function turned(yaw: number, v: Vector3): Vector3
 end
 
 -- Что попадёт за головы. Доску с именем на столбах сцена убирает из кадра сама (board), прочие столбы режут кадр, логово, огонь и ёлки его украшают: x, полуширина, z.
-local UGLY = { V3(-30.3, 1.2, 97), V3(30.3, 1.2, 97), V3(-29.5, 1, 3), V3(29.5, 1, 3) }
+local UGLY = { V3(-30.3, 1.2, Rules.TO - 1), V3(30.3, 1.2, Rules.TO - 1), V3(-29.5, 1, 3), V3(29.5, 1, 3) }
 -- Насколько плох или хорош фон у взгляда: ближе двенадцати за головой столбам и забору не место.
 local function backdrop(y: Item, eye: Vector3, see: Vector3, fov: number): number
 	local way = ((see - eye) * V3(1, 0, 1)).Unit

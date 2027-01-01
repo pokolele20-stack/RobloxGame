@@ -3,6 +3,7 @@
 -- Спереди двор закрывают гнёзда. Мимо них открыт проём, а когда гнёзд шесть, проходят между ними по помосту или сбоку: ограда начинается в 14 от дороги.
 -- Всё в координатах двора: z вглубь, дорога в минусе. Высоты от утоптанного снега.
 local Walk = require(script.Parent.Walk)
+local Yard = require(script.Parent.Yard)
 
 local Kerb = {}
 local abs, max, min, sqrt, atan2, clamp = math.abs, math.max, math.min, math.sqrt, math.atan2, math.clamp
@@ -23,7 +24,7 @@ end
 function Kerb.land(side: number, slots: number, F: Walk.Field?): (number, number) -> number -- F: и верх невысоких вещей, кто через них лезет
 	local e = edge(slots)
 	return function(x: number, z: number): number
-		if z >= 98 and abs(x) < SIDE then
+		if z >= Yard.TO and abs(x) < SIDE then
 			return DECK
 		elseif z >= 0 and abs(x) < SIDE + 0.5 then
 			if F then
@@ -52,7 +53,7 @@ export type Point = { number } -- x, z
 -- Сетка от дороги до дальнего забора: сколько от каждого места до ближайшей вещи, гнезда или ограды.
 export type Ground = { D: { number }, T: { number } } -- T: то же до высоких вещей: через них не перелезть
 local STEP, X0, Z0 = 1.5, -43.5, -13.5
-local W, H = 59, 76
+local W, H = 59, math.ceil((Yard.TO + 1 - Z0) / STEP) + 1
 local CAP, DEAR, WALL, RING = 13, 140, 300, 420
 Kerb.CLIMB = 4.5 -- вещь не выше этого зажатый зверь переступает, опираясь на неё
 local function spot(k: number): (number, number)
@@ -99,9 +100,9 @@ function Kerb.ground(side: number, slots: number, F: Walk.Field): Ground
 		end
 	end
 	for way = -1, 1, 2 do
-		put(if way > 0 then 30.2 else -32, if way > 0 then 32 else -30.2, 14, 98)
-		put(if way > 0 then 42 else -60, if way > 0 then 60 else -42, Kerb.NEAR, 98)
-		put(if way > 0 then 8 else -32, if way > 0 then 32 else -8, 95.8, 98) -- посередине калитка на настил
+		put(if way > 0 then 30.2 else -32, if way > 0 then 32 else -30.2, 14, Yard.TO)
+		put(if way > 0 then 42 else -60, if way > 0 then 60 else -42, Kerb.NEAR, Yard.TO)
+		put(if way > 0 then 8 else -32, if way > 0 then 32 else -8, Yard.TO - 2.2, Yard.TO) -- посередине калитка на настил
 	end
 	known[F][key] = { D = D, T = T }
 	return known[F][key]

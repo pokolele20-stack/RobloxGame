@@ -1,6 +1,6 @@
 --!strict
 -- Земля двора: ровное поле с оградой трёх ступеней (новичок, обжитой, богатый), живые флажки, следы лап, которые заметает.
--- Поле и ограда каждой ступени одна модель (tools/sculpt/kit_yard.py). Вещи ставит YardDecor.
+-- Поле и ограда каждой ступени одна модель (tools/sculpt/kit_court.py). Вещи ставит YardDecor.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rules = require(Shared:WaitForChild("Yard"))
@@ -22,6 +22,7 @@ local function wall(size: Vector3, at: CFrame, parent: Instance)
 	p.Transparency, p.CanCollide, p.CastShadow = 1, true, false
 end
 
+local LONG = Rules.TO
 -- Твёрдых вещей у самой земли нет, их знает YardDecor.
 function Land.solid(_: any): { { number } }
 	return {}
@@ -35,9 +36,9 @@ function Land.build(y: any, worlds: number, stars: number)
 		table.insert(y.todo, fn)
 	end
 	add(function()
-		local ground = Make.part(V3(63, 0.83, 98), base * CF(0, -0.035, 49), SNOW, f)
+		local ground = Make.part(V3(63, 0.83, LONG), base * CF(0, -0.035, LONG / 2), SNOW, f)
 		ground.CanCollide = true
-		for _, part in Rig.static(`court_{level}`, nil, base, nil, f):GetChildren() do
+		for _, part in Rig.static(`lawn_{level}`, nil, base, nil, f):GetChildren() do
 			if part:IsA("BasePart") then
 				part.CastShadow = false
 			end
@@ -45,9 +46,9 @@ function Land.build(y: any, worlds: number, stars: number)
 	end)
 	add(function() -- забор: стоит чуть внутри, чтобы не взбирались на сугробы
 		for side = -1, 1, 2 do
-			wall(V3(2.4, 6, 84), base * CF(side * 30.4, 3, 56), f)
-			wall(V3(1.6, 20, 1.6), base * CF(side * 30.3, 10, 97), f)
-			wall(V3(23.5, 6, 2.4), base * CF(side * 19.75, 3, 96.8), f) -- посередине калитка на настил
+			wall(V3(2.4, 6, LONG - 14), base * CF(side * 30.4, 3, LONG / 2 + 7), f)
+			wall(V3(1.6, 20, 1.6), base * CF(side * 30.3, 10, LONG - 1), f)
+			wall(V3(23.5, 6, 2.4), base * CF(side * 19.75, 3, LONG - 1.2), f) -- посередине калитка на настил
 		end
 		local spray = Make.emitter(Make.anchor(base * CF(0, 1, 36), f), { color = Color3.new(1, 1, 1), color2 = c("DCEBFA"), size = 0.75, life = 0.7, speed = 17, gravity = 42, spread = 20, rate = 46 })
 		spray.Enabled = false
@@ -55,11 +56,11 @@ function Land.build(y: any, worlds: number, stars: number)
 	end)
 	add(function() -- по флажку на каждый открытый мир, по золотому шару на перерождение
 		for i = 1, min(stars, 5) do
-			Make.part(V3(1.5, 1.5, 1.5), base * CF(-30.3, 18.6 + i * 1.35, 97), c("FFC94A"), f, nil, Enum.PartType.Ball).CastShadow = false
+			Make.part(V3(1.5, 1.5, 1.5), base * CF(-30.3, 18.6 + i * 1.35, LONG - 1), c("FFC94A"), f, nil, Enum.PartType.Ball).CastShadow = false
 		end
 		for i = 1, worlds do
 			local u = (i - 0.5) / worlds
-			local at = base * CF(-30.3 + 60.6 * u, 17 - 16.8 * u * (1 - u), 97)
+			local at = base * CF(-30.3 + 60.6 * u, 17 - 16.8 * u * (1 - u), LONG - 1)
 			local cloth = Make.part(V3(2.6, 3.2, 0.16), at, Zones.list[i].edge, f)
 			cloth.CastShadow = false
 			table.insert(y.flags, { part = cloth, at = at, seed = i * 1.7 })

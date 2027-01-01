@@ -553,7 +553,7 @@ function YardDecor.update(dt: number, camp: boolean)
 			end
 		end
 		local mine = own ~= nil and player == Env.player
-		local far = (eye - (base * CF(0, 0, 49)).Position).Magnitude
+		local far = (eye - (base * CF(0, 0, Plots.LONG / 2)).Position).Magnitude
 		y.loud = if mine then 1 else math.clamp(1 - far / NEAR, 0, 1)
 		local L = player:GetAttribute("Decor") :: string?
 		if not mine and L ~= y.L then
