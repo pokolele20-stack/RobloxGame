@@ -174,7 +174,8 @@ end
 -- Идёт ли луч от from к to сквозь тело: короб от снега до седла, без хвоста и лап. Из середины тела тоже идёт.
 local function covers(b: Kit.Body, from: Vector3, to: Vector3): boolean
 	local look = b.look
-	local half = V3(0.9 * look.wide, 0.45 * look.seat.Y * b.s, 0.6 * look.nose * b.s)
+	local high = math.min(look.seat.Y * b.s, Kit.seat(b).Y) -- лёг или присел: игрок сверху уже виден
+	local half = V3(0.9 * look.wide, 0.45 * max(1, high), 0.6 * look.nose * b.s)
 	local at = (b.base :: CFrame) * CF(0, half.Y, 0)
 	local a, way = at:PointToObjectSpace(from), at:VectorToObjectSpace(to - from)
 	local one, two = (-half - a) / way, (half - a) / way
