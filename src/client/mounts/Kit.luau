@@ -546,7 +546,7 @@ function Kit.move(b: Body, dt: number, base: CFrame, want: string?, soft: number
 			l.off += shift
 			local u = (b.phase - l.off) % 1
 			if l.mode == "on" then
-				l.q = if u > 0.5 + 0.5 * b.duty then 0 else clamp(u / b.duty, 0, 1) -- коснулась чуть раньше срока: это начало опоры, а не конец
+				l.q = if u > 0.5 + 0.5 * b.duty then 0 else max(if ways and l.fresh == 0 then l.q else 0, clamp(u / b.duty, 0, 1)) -- коснулась чуть раньше срока: это начало опоры, а не конец
 			end
 			local stuck: number = if l.mode == "on" and u >= 0.96 then (l.stuck or 0) + dt else 0
 			l.stuck = stuck -- походка сменилась, и своя доля всё не наступает: не ждёт позади, а переступает
@@ -766,6 +766,8 @@ function Kit.place(b: Body, base: CFrame)
 				if (b.own.warm or 0) > 0 or fresh > 0 then -- только что приземлилась посреди опоры: пятка поднимается, а не перескакивает
 					local quick = 9 * b.dt * (1 - 0.9 * fresh / 0.12)
 					l.roll = rolled + clamp(l.roll - rolled, -quick, quick)
+				else
+					l.roll = max(l.roll, rolled - 8 * b.dt) -- пятка ложится на снег, а не падает за кадр
 				end
 				ankle, rot = sole(l, l.p, l.yaw, l.roll)
 			else
