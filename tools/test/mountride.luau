@@ -417,6 +417,7 @@ do
 		if one.phase == "come" and not b.base then return end
 		local nodes = b.rig.nodes
 		if b.rig:node("Body").Y < 1 then old, modes, far = {}, {}, {} return end -- весь под снегом: не видно
+		if b.own.open then old, modes, far = {}, {}, {} return end -- рассыпался на куски: сустав и стопу считать не от чего
 		for _, l in b.legs do
 			local n1, n2, n3 = nodes[l.b[1]], nodes[l.b[2]], l.b[3] and nodes[l.b[3]]
 			local hip, knee = n1.world.Position, n2.world.Position
