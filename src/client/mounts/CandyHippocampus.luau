@@ -432,6 +432,7 @@ Horse.board = { long = 1.5, root = 0.34, free = 0.95, sat = SAT, weight = 4.5, p
 	w.t2, w.t3 = -0.25 * ring, -0.12 * ring
 	w.wu = -0.28 + 0.3 * hill(t, SAT - 0.02, SAT + 0.1, SAT + 0.16, SAT + 0.45)
 	w.nose = (w.nose or 0) + 0.18 * hill(t, SAT, SAT + 0.1, SAT + 0.2, SAT + 0.5)
+	w[if side < 0 then "ur" else "ul"], w[if side < 0 then "br" else "bl"] = -0.4 * hill(t, 0.74, 0.86, 0.95, 1.25), 0 -- дальнее крыло опустил: над ним проходит рука
 	w.hold = 1
 	one.body.own.put = w
 	return "offer", 0.1
@@ -485,14 +486,14 @@ function Horse.climb(one: any, t: number): (Stance.Spec, any)
 	s.lh, s.rh = V3(0.35, -1.4, -0.7), V3(0.4, -1.5, -0.6)
 	s = Stance.mix(s, ride, ease((t - SAT + 0.12) / 0.18))
 	local give = hill(t, SAT - 0.02, SAT + 0.09, SAT + 0.12, SAT + 0.36)
-	s.back += V3(0.3 * give, 0, 0)
+	s.back += V3(0.08 * give, 0, 0)
 	s.look += V3(0, -0.2 * give, 0)
 	local o: any = { step = t < 0.3 }
 	local one_, two = ease((t - 0.06) / 0.16), ease((t - SAT + 0.02) / 0.14)
 	o.lh = { at = flip(Kit.grip(b, if side < 0 then -1 else 1), side), n = V3(-0.5, 0.5, 0.5), w = one_ }
 	local push = hill(t, 0.16, 0.3, 0.6, 0.74) -- правая толкается от спины
 	if push > two then
-		o.rh = { at = flip((b.body * (V3(-side * 0.1, 4.2, 0.55) * b.s)), side), n = V3(0, 1, 0), w = push }
+		o.rh = { at = flip((b.body * (V3(side * 0.42, 4.5, 0.75) * b.s)), side), n = V3(0, 1, 0), w = push }
 	elseif two > 0 then
 		o.rh = { at = flip(Kit.grip(b, if side < 0 then 1 else -1), side), n = V3(0.5, 0.5, 0.5), w = two }
 	end
@@ -515,6 +516,7 @@ Horse.leave = { long = 1.12, off = OFF - 0.04, feet = LAND, pose = function(one:
 	w.pitch = -0.16 - 0.08 * sink + 0.06 * hill(t, 0.3, 0.44, 0.5, 0.8)
 	w.roll = -side * (0.1 * sink - 0.07 * hill(t, 0.36, 0.5, 0.56, 0.9))
 	w.look = -side * 0.9 * ease((t - 0.3) / 0.35)
+	w.n2, w.neck = 0.14 * up, -0.3 * up - 0.22 * (1 - up) -- отвёл шею от лица седока
 	w.hold = 1
 	local _ = near_
 	one.body.own.put, one.body.own.part = w, side
@@ -535,7 +537,7 @@ function Horse.slide(one: any, t: number): (Stance.Spec, any)
 	end
 	H = one.fly or H
 	local swing = ease(t / 0.3)
-	local P0 = H + V3(-0.9, 0.75, 0.35) * ease(t / OFF)
+	local P0 = H + V3(-0.9, 0.75, 0.7) * ease(t / OFF)
 	local hip: Vector3
 	if t < OFF then
 		hip = P0
@@ -555,7 +557,7 @@ function Horse.slide(one: any, t: number): (Stance.Spec, any)
 	local s = Stance.of({})
 	s.hip = hip / k
 	local lift = hill(t, 0.02, 0.2, 0.32, 0.5)
-	s.lean = V3(0.5 * lift + 0.22 * hill(t, LAND - 0.02, LAND + 0.1, LAND + 0.12, LAND + 0.32), turn, 0.12 * lift)
+	s.lean = V3(0.06 * lift + 0.22 * hill(t, LAND - 0.02, LAND + 0.1, LAND + 0.12, LAND + 0.32), turn, 0.12 * lift)
 	s.back = V3(0.15 * lift + 0.25 * hill(t, LAND - 0.02, LAND + 0.1, LAND + 0.12, LAND + 0.32), 0, 0)
 	s.look = V3(0.2 * hill(t, 0.3, 0.45, 0.6, 0.75), -0.25 * hill(t, 0.34, 0.46, 0.6, 0.76), 0)
 	local r0: Vector3, l0: Vector3 = ride.rf, ride.lf
@@ -598,7 +600,7 @@ function Horse.depart(q: any, dt: number, tools: any): (CFrame, string?, number,
 	b.own.put = {
 		y = -0.25 + 0.5 * up - 0.3 * hill(t, 1.05, 1.22, 1.26, 1.36), pitch = -0.16 + 0.55 * up - 0.1 * go - 0.9 * ease((w - 0.15) / 0.4), neck = -0.22 + 0.1 * up, look = -side * 0.7 * (1 - go), roll = 0,
 		hL = V3(0, -1.2 + 0.6 * up * sin(t * 15), -1.5 - 0.4 * up * cos(t * 15)), hR = V3(0, -1.2 - 0.6 * up * sin(t * 15), -1.5 + 0.4 * up * cos(t * 15)),
-		wu = 0.35 * up * sin(t * 13) - 0.4 * go * sin((t - 1.3) * 14), wb = 0.35 - 0.3 * up, hold = (1 - go) * (1 - w), t1 = 0.5 * sin((t - 1.3) * 14) * go, t2 = -0.3 * go, jaw = 0.25 * up, nose = 0.12 + 0.2 * up,
+		wu = 0.35 * up * sin(t * 13) - 0.4 * go * sin((t - 1.3) * 14), wb = 0.35 - 0.3 * up, hold = (1 - go) * (1 - w), [if side < 0 then "ul" else "ur"] = 0.7 * (1 - go), [if side < 0 then "bl" else "br"] = -0.75 * (1 - go), t1 = 0.5 * sin((t - 1.3) * 14) * go, t2 = -0.3 * go, jaw = 0.25 * up, nose = 0.12 + 0.2 * up,
 	}
 	if w > 0.25 and not q.dug then
 		q.dug = true

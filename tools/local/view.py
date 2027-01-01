@@ -11,6 +11,7 @@ def main(src,view,sel,out,cols=6,w=330,zoom=1.0,mark=None):
     D=json.load(open(src)); F=D['frames']; k=D['kind']; bones,names,par,ms,pal=pv.load(k)
     if ':' in sel: a,b,c=(sel.split(':')+['1'])[:3]; sel=list(range(int(a or 0),min(int(b or len(F)),len(F)),int(c)))
     else: sel=[int(x) for x in sel.split(',')]
+    S0['s']=next((f['s'] for f in F if f.get('s')),1)
     idx=[]
     for key,P,c,b,wt in ms:
         wt=wt/wt.sum(1)[:,None]; idx.append([(nm,np.where(b==i,wt,0).sum(1)) for i,nm in enumerate(names)])
@@ -44,7 +45,7 @@ def main(src,view,sel,out,cols=6,w=330,zoom=1.0,mark=None):
             Rc,tc=cf(f['cam']); fov=70; asp=844/390 if view=='phone' else 16/9
         else:
             d={'side':(1,0.12,0),'left':(-1,0.12,0),'front':(0,.1,-1),'back':(0,.1,1),'top':(0,1,.01),'34':(-1,.5,-1),'43':(1,.5,1),'34b':(-1,.45,1),'feet':(-.8,.22,-1)}[view]; d=np.array(d,float); d/=np.linalg.norm(d)
-            t1=np.array([t0[0],0,t0[2]]) if view!='w' else t0
+            t1=np.array([t0[0],float(__import__('os').environ.get('FOLLOW',0))*max(0,f['man']['Head'][0][1]-9),t0[2]])
             if view=='feet': # сход: игрок в середине кадра, его ступни и снег под ними видны целиком
                 tor=f['man'].get('UpperTorso') or f['man']['Torso']; t1=(t1+np.array([tor[0][0],0,tor[0][2]]))/2-np.array([0,H*.05,0])
             mid=t1+np.array([0,H*.42,0]); z=Y@d; x=np.cross((0,1,0),z); x/=np.linalg.norm(x); y=np.cross(z,x); Rc=np.stack([x,y,z],1); fov=22; tc=mid+z*(H/2/np.tan(np.radians(fov/2))); asp=1

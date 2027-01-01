@@ -19,7 +19,7 @@ local SPRAY: Make.Burst = { color = Color3.fromHex("8FC9EA"), color2 = Color3.fr
 local JELLY: Make.Burst = { color = Color3.fromHex("F06BB2"), color2 = Color3.fromHex("59D6A8"), size = 0.5, life = 0.8, speed = 17, smoke = true, glow = 0, spread = 50, gravity = 46 }
 
 local Glaucus: any = {
-	height = 9.8, run = 36, soak = 0.5, nose = 6, zoom = 19, bounce = 12, bow = 0.55, stoop = 0.1, turn = 1.05, room = 11, spring = 1.15, loft = 0.16, settle = 0.24, off = 7.2, print = 0, fidget = true, bye = true, close = 0.75, touch = 0.9,
+	height = 9.8, run = 36, soak = 0.5, nose = 6, zoom = 21.5, bounce = 12, bow = 0.55, stoop = 0.1, turn = 1.05, room = 11, spring = 1.15, loft = 0.16, settle = 0.24, off = 7.2, print = 0, fidget = true, bye = true, close = 0.75, touch = 0.9,
 	seat = V3(0, 1.34, 0.2), grip = { V3(0.73, 3.2, -2.4) }, wide = 2.6, hang = V3(1.25, -1.5, -0.85), legs = {},
 	pad = { { 0, 1.36, 0.18, 0.5 }, { 0, 1.3, 0, 0.6 }, { 0, 1.28, 0.38, 0.3 }, { 0, 1.34, 0.56, 0 }, { 0.25, 1.24, 0, 0.6 }, { -0.25, 1.24, 0, 0.6 }, { 0.25, 1.21, 0.3, 0.4 }, { -0.25, 1.21, 0.3, 0.4 } },
 	gaits = { -- шаг это гребок всех трёх пар
@@ -208,6 +208,7 @@ function P.gallop(o: any, p: number, i: Kit.Info)
 	o.ty = 0.15 * sin(i.t * 1.7)
 end
 -- Прыжок: хлопнул всеми руками вниз, взлетел, растопырился и планирует, приземлился блином.
+local BACK, BACK2 = V3(0.85, 0.05, 0), V3(0.45, 0, 0) -- средний плавник отведён к хвосту: рядом игрок
 function P.air(o: any, _: number, i: Kit.Info)
 	local u = i.own.leap or 0.5
 	local clap, glide = 1 - ease(u / 0.28), ease((u - 0.2) / 0.3)
@@ -221,6 +222,10 @@ function P.air(o: any, _: number, i: Kit.Info)
 	o.D, o.d = V3(0.3, 0.6 * clap - 0.3 * glide, 0), V3(0.2, 0, 0)
 	o.t1, o.t2, o.t3, o.t4 = 0.25 - 0.3 * u, 1.0 - 0.3 * u, 1.2 - 0.5 * u, -0.3 - 0.5 * u
 	o.jaw = 0.1 + 0.2 * glide
+	local x = i.own.aside
+	if x then -- вылетает рядом с игроком
+		o["C" .. x], o["c" .. x] = BACK, BACK2
+	end
 end
 function P.land(o: any, _: number, i: Kit.Info)
 	rest(o, i)
@@ -244,7 +249,7 @@ function Glaucus.rest(b: any, side: number): Vector3
 	return Kit.bone(b, name) * (V3(KNOB.X * side, KNOB.Y, KNOB.Z) * b.s - b.homes[name])
 end
 function Glaucus.sit(one: any, _: any, _: number): Stance.Spec
-	one.body.own.rein = 1
+	one.body.own.rein, one.body.own.aside = 1, nil
 	return Saddle.sit(one)
 end
 
@@ -291,6 +296,9 @@ function Glaucus.arrive(one: any, base: CFrame, dt: number, tools: any): (CFrame
 		flop(b, base, 1, tools)
 	end
 	local _ = dt
+	local x = if one.side < 0 then "L" else "R"
+	b.own.put["C" .. x], b.own.put["c" .. x] = BACK, BACK2 -- игрок уже рядом
+	b.own.aside = x
 	return base * CF(0, y, 0) * A(tip, 0, 0), if u > 0.48 then "offer" else "air", if u > 0.48 then 0.22 else 0.05
 end
 
@@ -412,6 +420,8 @@ Glaucus.leave = { long = 1.16, off = OFF, feet = LAND, pose = function(one: any,
 	local side = one.side
 	local w = open(side, ease(t / 0.2) * (1 - ease((t - 0.7) / 0.35)))
 	local load = hill(t, 0.06, 0.22, 0.25, OFF)
+	local x = if side < 0 then "L" else "R"
+	w["C" .. x], w["c" .. x] = BACK * ease(t / 0.2), BACK2 * ease(t / 0.2) -- здесь встанет игрок: средний плавник отведён и держится так до самого ухода
 	w.y += -0.16 * load + 0.24 * ring(t, 0.28, 12, 4)
 	w.swell = -0.12 * load + 0.16 * ring(t, 0.28, 13, 4)
 	w.roll = -side * (0.16 * load - 0.16 * hill(t, 0.27, OFF + 0.04, OFF + 0.1, 0.8)) -- поддал боком
@@ -495,6 +505,8 @@ function Glaucus.depart(q: any, dt: number, tools: any): (CFrame, string?, numbe
 	local go = ease((t - 1.15) / 0.2)
 	local put: any = {}
 	swim(put, ((t - 1.15) * 1.35) % 1, go)
+	local by = 1 - ease((t - 1.55) / 0.35)
+	put["C" .. x], put["c" .. x] = (BACK - (put.C or Vector3.zero) * go) * by, (BACK2 - (put.c or Vector3.zero) * go) * by
 	put.y = -0.12 * (1 - go) + 0.35 * go
 	put.look, put.tilt, put.nose = -side * 0.8 * (1 - go), side * 0.2 * up, 0.1 * up
 	put.roll = -side * 0.14 * up

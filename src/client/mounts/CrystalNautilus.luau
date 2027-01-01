@@ -387,6 +387,23 @@ local function toes(b: any, n: number): number -- носок вниз
 	local f = onHood(b, SOLE[n][2]) - onHood(b, SOLE[n][1])
 	return -math.atan2(f.Y, V3(f.X, 0, f.Z).Magnitude)
 end
+local EDGE = { V3(0, 3.2, -0.94), V3(0, 3.8, -1.2), V3(0, 4.4, -1.02), V3(0, 5, -0.42), V3(0, 5.6, -0.42) } -- передний край гребня
+local function clear(one: any, s: Stance.Spec, spin: number) -- грудь не входит в кристаллы: таз и плечи отходят назад ровно на столько
+	local b, k = one.body, one.doll.k
+	local bone, home = Kit.bone(b, "Crest"), b.homes.Crest
+	local p = s.hip * k + V3(0, one.doll.d.stand, 0)
+	local deep, over = (0.55 + 0.4 * abs(sin(spin))) * k, 0
+	for _, q in EDGE do
+		local c = bone * (q * b.s - home)
+		local h = (c.Y - p.Y) / k
+		if h > -0.5 and h < 3 then
+			over = max(over, c.Z + deep - p.Z + h * k * sin(s.lean.X) + max(0, h - 0.4) * k * sin(s.back.X))
+		end
+	end
+	over = math.log(1 + math.exp(9 * (over - 0.15))) / 9
+	s.hip += V3(0, 0, 0.7 * over / k)
+	s.lean -= V3(0.22 * over / k, 0, 0)
+end
 local function stand(one: any): Stance.Spec
 	local b, k = one.body, one.doll.k
 	local i, p = b.info, b.phase
@@ -416,6 +433,7 @@ local function stand(one: any): Stance.Spec
 	}
 	local up = V3(0, toss * 0.7, 0)
 	s.lf, s.rf = V3(-(l + up).X, (l + up).Y, (l + up).Z) / k, (r + up) / k
+	clear(one, s, spin)
 	return s
 end
 function Nautilus.sit(one: any, _: any, _: number): Stance.Spec
