@@ -135,7 +135,10 @@ Mount.lookOf = lookOf
 -- Зверь: тот же, что во дворе, в росте для езды.
 local function beast(m: Marks.Mark): Kit.Body
 	local look = lookOf(m.s)
-	local rig = Party.petRig(m.s, m.m, Rig.core(m.s).Y, nil, m.g)
+	local rig, ribbon = Party.petRig(m.s, m.m, Rig.core(m.s).Y, nil, m.g)
+	if ribbon then -- лента за спиной на бегу висела бы клином позади всадника
+		ribbon:Destroy()
+	end
 	Rig.resize(rig, look.height / rig.height)
 	local body = Kit.new(rig, look)
 	body.onFoot = function(name: string, at: Vector3, yaw: number, power: number)
@@ -175,7 +178,8 @@ end
 -- Идёт ли луч от from к to сквозь тело: короб от снега до седла, без хвоста и лап. Из середины тела тоже идёт.
 local function covers(b: Kit.Body, from: Vector3, to: Vector3): boolean
 	local look = b.look
-	local half = V3(0.9 * look.wide, 0.45 * look.seat.Y * b.s, 0.6 * look.nose * b.s)
+	local high = math.min(look.seat.Y * b.s, Kit.seat(b).Y) -- лёг или присел: игрок сверху уже виден
+	local half = V3(0.9 * look.wide, 0.45 * max(1, high), 0.6 * look.nose * b.s)
 	local at = (b.base :: CFrame) * CF(0, half.Y, 0)
 	local a, way = at:PointToObjectSpace(from), at:VectorToObjectSpace(to - from)
 	local one, two = (-half - a) / way, (half - a) / way
@@ -594,7 +598,7 @@ local function rider(one: One, dt: number)
 				base *= CF(0, -1.35 * one.look.height * (1 - ease((j + 0.1) / 0.42)) + 3 * (one.look.hop or 1) * max(0, sin(pi * clamp((j - 0.1) / 0.9, 0, 1))), 0)
 			elseif not one.hits.down then
 				one.hits.down = true
-				b.phase = one.look.touch or 0.43
+				b.phase = one.look.alight or one.look.touch or 0.43
 				Kit.hit(b, 11 * b.s)
 				puff(at, 1)
 				hear(at, "land", 0.8, 0.6)

@@ -24,8 +24,8 @@ local function tail(o: Kit.Pose, root: number, tip: number, fan: number, sway: n
 end
 
 local Wolf: any = {
-	height = 8.2, touch = 0.54, run = 40, fidget = true, close = 0.7, bye = true, nose = 4.6, zoom = 17, bounce = 17, start = 0.72,
-	seat = V3(0, 5.74, 0.78), grip = { V3(0.55, 6.62, -1.02), V3(0.42, 6.53, -0.62) }, reins = true, wide = 1.25, hang = V3(1.62, -1.8, -0.1),
+	height = 13, touch = 0.54, run = 40, fidget = true, close = 0.82, bye = true, nose = 4.6, zoom = 21, bounce = 17, loft = 0.15, start = 0.72,
+	seat = V3(0, 5.74, 1.05), grip = { V3(0.55, 6.62, -1.02), V3(0.42, 6.53, -0.62) }, reins = true, wide = 2.8, hang = V3(2.4, -1.35, -0.1),
 	pad = { { 0, 6.81, -0.88, 1 }, { -0.3, 6.53, -0.58, 1 }, { 0, 6.65, -0.58, 1 }, { 0.3, 6.53, -0.58, 1 }, { -0.3, 6.39, -0.28, 1 }, { 0, 6.47, -0.28, 1 }, { 0.3, 6.39, -0.28, 1 }, { -0.3, 6.22, 0.02, 1 }, { 0, 6.22, 0.02, 1 }, { 0.3, 6.22, 0.02, 1 }, { -0.3, 6.01, 0.32, 1 }, { 0, 5.97, 0.32, 1 }, { 0.3, 6.01, 0.32, 1 }, { -0.3, 5.76, 0.62, 0.7 }, { 0, 5.71, 0.62, 0.7 }, { 0.3, 5.76, 0.62, 0.7 }, { -0.3, 5.72, 0.92, 0.29 }, { 0, 5.8, 0.92, 0.33 }, { 0.3, 5.72, 0.92, 0.27 }, { -0.3, 5.68, 1.22, 0.15 }, { 0, 5.75, 1.22, 0.18 }, { 0.3, 5.68, 1.22, 0.14 }, { 0, 5.71, 1.52, 0.06 }, { 0, 5.72, 1.82, 0.03 } },
 	thigh = { { "LegB", 0.73, 5.41, 1.89, 0.36 }, { "LegB", 1.02, 5.33, 2.09, 0.66 }, { "LegB", 0.82, 5.17, 1.6, 0.43 }, { "LegB", 1.22, 2.84, 1.22, 0.65, true }, { "LegB", 1.26, 2.64, 1.34, 0.63, true } },
 	push = 2.2, -- до этой высоты задние ещё толкаются от земли
@@ -150,7 +150,7 @@ function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	o.cBR = o.cBL
 	o.pitch = keys({ { 0, 0.26 }, { 0.3, 0.2 }, { 0.6, -0.04 }, { 0.9, -0.2 }, { 1, -0.2 } }, u)
 	o.arch = keys({ { 0, -0.12 }, { 0.4, -0.2 }, { 0.75, 0.12 }, { 1, 0.26 } }, u)
-	o.y = keys({ { 0, -0.9 }, { 0.16, -0.7 }, { 0.4, 0.1 }, { 1, -0.1 } }, u)
+	o.y = keys({ { 0, -0.3 }, { 0.16, -0.25 }, { 0.4, 0.1 }, { 1, -0.1 } }, u)
 	o.neck, o.nose, o.jaw = keys({ { 0, -0.1 }, { 0.5, -0.45 }, { 1, -0.2 } }, u), keys({ { 0, 0.1 }, { 0.6, -0.2 }, { 1, -0.1 } }, u), 0.3
 	ears(o, 0.85, 0.15)
 	tail(o, keys({ { 0, 0.5 }, { 0.5, 0.45 }, { 1, 0.35 } }, u), keys({ { 0, 1.2 }, { 1, 1 } }, u), 0, 0.1, i.t * 6)
@@ -167,9 +167,9 @@ end
 -- Лёг на локти, спина ниже: можно садиться. Зад опускается следом за грудью.
 function P.lie(o: Kit.Pose, _: number, i: Kit.Info)
 	local breath = sin(i.t * 2.1)
-	o.y, o.pitch, o.arch = -1.88 + 0.03 * breath, -0.05, 0.02
+	o.y, o.pitch, o.arch = -2.75 * (i.own.sink or 1) + 0.03 * breath, -0.05, 0.02
 	o.FL, o.FR = V3(0.25, 0, -1.7), V3(0.25, 0, -1.45)
-	o.BL, o.BR = V3(0.35, 0, -0.35), V3(0.35, 0, -0.2)
+	o.BL, o.BR = V3(0.45, 0, 0.1), V3(0.45, 0, 0.25)
 	o.neck, o.nose = 0.02 + 0.03 * breath, -0.05
 	o.look = i.own.glance or 0 -- косится на того, кто садится
 	o.jaw = 0.1
@@ -350,13 +350,32 @@ end
 
 -- Посадка слева. Обе руки на звере, глубокий присед, толчок левой, нога и таз дугой через круп, плюхнулся; волк просел и встал.
 -- pose: чем занят зверь; root..free: когда корень игрока уезжает под седло; sat: когда сел.
-Wolf.board = { long = 1.78, root = 0.62, free = 1.32, sat = 1.2, weight = 9, pose = function(one: any, t: number): (string?, number)
-	one.body.own.glance = one.side * -0.85 * hill(t, 0, 0.25, 0.85, 1.2)
-	return if t < 1.36 then "lie" else nil, if t < 1.36 then 0.34 else 0.42
+local WAIT = 0.24 -- спина выше головы игрока: сначала волк ложится на брюхо, потом игрок берётся за гриву
+Wolf.board = { long = 1.78 + WAIT, root = 0.62 + WAIT, free = 1.32 + WAIT, sat = 1.2 + WAIT, weight = 9, pose = function(one: any, t: number): (string?, number)
+	local b = one.body
+	b.own.glance = one.side * -0.85 * hill(t, 0, 0.25, 0.85, 1.2)
+	local lag = 0 -- передняя лапа ещё позади плеча: грудь ждёт, пока она шагнёт вперёд
+	for _, l in b.legs do
+		if l.front then
+			lag = max(lag, math.clamp((one.at:PointToObjectSpace(l.p).Z - l.a.Z * b.s) / b.s * 0.5 + 0.6, 0, 1))
+		end
+	end
+	b.own.sink = 1 - 0.75 * lag * (1 - ease((t - 0.3) / 0.25))
+	return if t < 1.36 + WAIT then "lie" else nil, if t < 1.36 + WAIT then 0.3 else 0.42
 end }
+local function flank(one: any, side: number): Vector3 -- бок перед игроком: до гривы стоящего волка он не достаёт
+	return V3(1.85 * side, 4.1, Kit.seat(one.body).Z - 0.35)
+end
+function Wolf.call(one: any, t: number, left: number, at: Vector3): (Stance.Spec, any)
+	local s, how = Saddle.call(one, t, left, at)
+	how.at = flank(one, one.side)
+	return s, how
+end
 type Trip = { [string]: { any } }
 function Wolf.climb(one: any, t: number): (Stance.Spec, any)
 	local b, k, st = one.body, one.doll.k, one.doll.d.stand
+	local early = t
+	t -= WAIT
 	local q = Kit.seat(b)
 	local ride = Saddle.sit(one)
 	local z, h = q.Z, q.Y -- седло
@@ -366,12 +385,12 @@ function Wolf.climb(one: any, t: number): (Stance.Spec, any)
 		return V3(x, yy, zz) / k
 	end
 	local S: Trip = {
-		hip = { { 0, v(X, 0, z) }, { 0.2, v(X + 0.3, -0.1, z) }, { 0.44, v(X + 0.32, -0.95, z + 0.05), hold = true }, { 0.62, v(X + 0.5, y * 0.3 + 0.2, z - 0.1) }, { 0.8, v(X * 0.62, y + 0.45, z - 0.35) }, { 0.96, v(X * 0.24, y + 0.85, z - 0.42) }, { 1.1, v(0, y + 0.55, z - 0.15) }, { 1.22, v(0, y, z), hold = true }, { 1.4, ride.hip } },
+		hip = { { 0, v(X, 0, z) }, { 0.2, v(X + 0.3, -0.1, z) }, { 0.44, v(X + 0.32, -0.95, z - 0.3), hold = true }, { 0.62, v(X + 0.5, y * 0.34 + 0.2, z - 0.4) }, { 0.8, v(X * 0.62, y + 0.45, z - 0.35) }, { 0.96, v(X * 0.24, y + 0.85, z - 0.42) }, { 1.1, v(0, y + 0.55, z - 0.15) }, { 1.22, v(0, y, z), hold = true }, { 1.4, ride.hip } },
 		lean = { { 0, V3(0, -1.57, 0) }, { 0.24, V3(0.12, -1.45, 0) }, { 0.44, V3(0.42, -1.3, 0), hold = true }, { 0.64, V3(0.5, -1.0, 0.1) }, { 0.82, V3(0.88, -0.6, 0.2) }, { 0.98, V3(0.85, -0.2, 0.1) }, { 1.12, V3(0.35, 0, 0) }, { 1.24, V3(0.02, 0, 0) }, { 1.42, ride.lean } },
 		back = { { 0, V3(0.1, 0, 0) }, { 0.44, V3(0.38, 0.1, 0), hold = true }, { 0.66, V3(0.05, 0.1, 0) }, { 0.95, V3(0.2, 0.12, 0) }, { 1.16, V3(0.05, 0, 0) }, { 1.3, V3(0.52, 0, 0), hold = true }, { 1.52, V3(-0.12, 0, 0) }, { 1.78, ride.back } },
 		look = { { 0, V3(-1.57, -0.1, 0) }, { 0.44, V3(-1.1, -0.1, 0) }, { 0.8, V3(-0.4, -0.5, 0) }, { 1.24, V3(0, -0.45, 0) }, { 1.5, V3(0, 0.1, 0) }, { 1.78, ride.look } },
 		lf = { { 0, v(-X + 0.05, 0, z - 0.5) }, { 0.06, v(-X + 0.02, 0.05, z - 0.5) }, { 0.15, v(-X - 0.2, 0.26, z - 0.36) }, { 0.24, v(-X - 0.34, 0, z - 0.25), hold = true }, { 0.6, v(-X - 0.34, 0, z - 0.25), hold = true }, { 0.74, v(-X - 0.36, h * 0.2, z + 0.1) }, { 0.95, v(-X - 0.42, h * 0.36, z + 0.45) }, { 1.12, v(ride.lf.X * k + 0.15, h - 1.6 * k, z + 0.2) }, { 1.26, v(ride.lf.X * k + 0.3, h - 1.75 * k, z - 0.25) }, { 1.45, ride.lf } },
-		rf = { { 0, v(X - 0.05, 0, z + 0.5), hold = true }, { 0.16, v(X - 0.05, 0, z + 0.5) }, { 0.28, v(X - 0.2, 0.3, z + 0.9) }, { 0.38, v(X - 0.15, 0, z + 1.15), hold = true }, { 0.5, v(X - 0.1, 0.05, z + 1.25) }, { 0.64, v(X - 0.1, h * 0.5, z + 2) }, { 0.8, v(X * 0.6, h + 0.75, z + 2.3) }, { 0.94, v(0.3, h + 1.15, z + 2) }, { 1.07, v(1.65, h + 0.45, z + 1.2) }, { 1.2, v(ride.rf.X * k + 0.35, h - 1.2 * k, z + 0.1) }, { 1.3, v(ride.rf.X * k + 0.25, h - 1.75 * k, z - 0.25) }, { 1.45, ride.rf } },
+		rf = { { 0, v(X - 0.05, 0, z + 0.5), hold = true }, { 0.16, v(X - 0.05, 0, z + 0.5) }, { 0.28, v(X - 0.45, 0.3, z + 0.4) }, { 0.38, v(X - 0.45, 0, z + 0.45), hold = true }, { 0.5, v(X - 0.45, 0.05, z + 0.5) }, { 0.64, v(X - 0.45, h * 0.6, z + 0.8) }, { 0.8, v(X * 0.66, h + 1, z + 1.5) }, { 0.94, v(0.3, h + 1.35, z + 1.7) }, { 1.07, v(1.65, h + 0.45, z + 1.2) }, { 1.2, v(ride.rf.X * k + 0.35, h - 1.2 * k, z + 0.1) }, { 1.3, v(ride.rf.X * k + 0.25, h - 1.75 * k, z - 0.25) }, { 1.45, ride.rf } },
 		lt = { { 0, V3(-1.57, 0, 0) }, { 0.44, V3(-1.35, 0.1, 0) }, { 0.62, V3(-1.25, 0.95, 0) }, { 0.95, V3(-0.5, 0.8, 0) }, { 1.3, ride.lt } },
 		rt = { { 0, V3(1.57, 0, 0) }, { 0.3, V3(1.4, 0.4, 0) }, { 0.45, V3(1.4, 0.3, 0) }, { 0.64, V3(1.2, 1, 0) }, { 0.95, V3(0.6, 0.9, 0) }, { 1.3, ride.rt } },
 	}
@@ -382,7 +401,7 @@ function Wolf.climb(one: any, t: number): (Stance.Spec, any)
 		s.hip += V3(0, if t > 1.22 then low else max(0, low), 0) / k
 	end
 	local o: any = { step = true }
-	o.lh = { at = Kit.grip(b, -1), n = V3(-0.45, 0.85, 0.1), w = 0.92 + 0.08 * ease(t / 0.2) }
+	o.lh = { at = flank(one, -1):Lerp(Kit.grip(b, -1), ease((early - 0.16) / 0.3)), n = V3(-0.45, 0.85, 0.1), w = 0.92 + 0.08 * ease(early / 0.4) }
 	-- Правая: на спину за седлом, на неё опирается, пока таз летит; потом тоже за загривок.
 	local prop, grab = hill(t, 0.12, 0.34, 0.92, 1.06), ease((t - 1.06) / 0.2)
 	o.rh = if grab > 0 then { at = Kit.grip(b, 1), n = V3(0.45, 0.85, 0.1), w = max(grab, 0.001) } else { at = q * V3(0.1, 0.05, 0.75), n = V3(0, 1, 0), w = prop }

@@ -9,12 +9,13 @@ if want==['all']: want=list(dict.fromkeys(f['mark'] for f in F))
 HEAD=len(sys.argv)>3
 L=[]
 for key,P,c,b,wt in ms:
-    wt=wt/wt.sum(1)[:,None]; L.append((P,[(i,np.where(b==i,wt,0).sum(1)) for i in range(len(names))],b[np.arange(len(b)),wt.argmax(1)].astype(int)))
+    wt=wt/wt.sum(1)[:,None]; L.append((key,P,[(i,np.where(b==i,wt,0).sum(1)) for i in range(len(names))],b[np.arange(len(b)),wt.argmax(1)].astype(int)))
 res={}; s=None
 for n,f in enumerate(F):
     s=f.get('s') or s
     if 'rig' not in f or f['mark'] not in want: continue
-    for P,wl,own in L:
+    for key,P,wl,own in L:
+        if key in ('GlowCore','GlowVein') and f.get('core',0)>.3: continue # растянутый свет почти прозрачен
         q=np.zeros_like(P)
         for i,ww in wl:
             m=ww>0

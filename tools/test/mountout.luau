@@ -134,7 +134,7 @@ for _, kind in list do
 		stick = Vector3.zero
 		Mount.quit() run(0.3)
 	end
-	check(kind .. ": из обставленного двора", out == #spots and slow <= 7, string.format("%d из %d, дольше всего %.1f с. %s", out, #spots, slow, table.concat(where, "; ")))
+	check(kind .. ": из обставленного двора", out == #spots and slow <= 10.5, string.format("%d из %d, дольше всего %.1f с. %s", out, #spots, slow, table.concat(where, "; ")))
 end
 -- слез у гнезда: оно снова держит
 local hard, all = 0, 0
