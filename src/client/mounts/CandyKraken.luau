@@ -380,7 +380,16 @@ function Kraken.plant(b: any, full: CFrame)
 		end
 		local wob = V3(0, 0.25 * s * sin(b.t * 1.7 + side), 0.25 * s * sin(b.t * 1.1 + 2 * side)) * (1 - w)
 		a.pole, pull.pv = chase(a.pole, pull.pv, b.o["p" .. x] or V3(0.8, -0.7, 0.1), if w > 0.6 then 30 else min(pull.w, 14 + 30 * (b.racing or 0)), dt)
-		local k, e, perp = bow(a, above(b, full, a.loc + wob, if w > 0.6 or (b.own.rise or 9) < 0.75 then -99 else 1.1 * s), mirror(a.pole, side))
+		local hand: Vector3 = a.loc + wob
+		if w < 1 and (b.own.rise or 9) >= 0.75 then
+			hand = hand:Lerp(above(b, full, hand, 1.1 * s), ease((1 - w) / 0.9)) -- отпускает плавно: конец у снега не подскакивает
+		end
+		local slack = hand - a.j
+		local r, full_ = slack.Magnitude / (a.l1 + a.l2), 0.86
+		if w < 1 and r > full_ then -- отпускает вытянутой: локоть сгибается плавно, а не выщёлкивает
+			hand = a.j + slack * (1 + ((full_ + 0.1 * (1 - exp((full_ - r) / 0.1))) / r - 1) * ease((1 - w) / 0.14))
+		end
+		local k, e, perp = bow(a, hand, mirror(a.pole, side))
 		local w1 = frame((k - a.j).Unit, -perp) * a.f1
 		local w2 = frame((e - k).Unit, -perp) * a.f2
 		nodes[a.i[1]].rot, nodes[a.i[2]].rot = w1, w1:Inverse() * w2
