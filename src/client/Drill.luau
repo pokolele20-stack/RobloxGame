@@ -17,7 +17,9 @@ local L = require(script.Parent.L10n)
 local DrillScene = require(script.Parent.DrillScene)
 local DrillHud = require(script.Parent.DrillHud)
 
-local Drill = {}
+local Drill = { beat = function(): number -- следующий кадр. Съёмка подставляет своё время
+	return task.wait()
+end }
 local PULL = { [Enum.KeyCode.Space] = true, [Enum.KeyCode.Return] = true, [Enum.KeyCode.ButtonA] = true }
 local SIDE = {
 	[Enum.KeyCode.A] = -1, [Enum.KeyCode.Left] = -1, [Enum.KeyCode.ButtonL1] = -1,
@@ -371,7 +373,7 @@ function Drill.start(uid: string)
 	local ok, err = pcall(function()
 		local d = begin(info, false)
 		while true do
-			local dt = math.min(task.wait(), 0.1)
+			local dt = math.min(Drill.beat(), 0.1)
 			if Env.player.Character ~= char or hum.Health <= 0 then
 				break
 			end

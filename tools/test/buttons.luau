@@ -5219,7 +5219,7 @@ local ok, err = pcall(function()
 	elseif HALF == 14 then
 		bodies_()
 	elseif HALF == 5 then
-		data.Settings.g_done = true -- обучение в лагере пройдено: без этого кнопка зелий спрятана
+		data.Settings.g_done, data.Settings.duo = true, true -- обучение пройдено: без этого кнопка зелий спрятана, а окно «Вдвоём» выходит первым
 		sync()
 		shop()
 		slow()

@@ -696,6 +696,7 @@ end
 -- Вплотную табличка закрыла бы экран, издалека она крупнее.
 local function sizes()
 	local eye = Env.camera().CFrame.Position
+	local film = Env.stage or Yard.busy() -- глажу питомца: имена над лагерем лезли бы в кадр
 	for i = #names, 1, -1 do
 		local n = names[i]
 		if not n.gui.Parent then
@@ -703,7 +704,7 @@ local function sizes()
 			continue
 		end
 		local d = (n.at - eye).Magnitude
-		n.gui.Enabled = d > 14 and d < n.far and not Env.stage
+		n.gui.Enabled = d > 14 and d < n.far and not film
 		if n.gui.Enabled then
 			local k = math.clamp(d / 90, 1, 2)
 			n.gui.Size = UDim2.fromScale(20 * k, 6.4 * k)
