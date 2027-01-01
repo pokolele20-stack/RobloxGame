@@ -162,10 +162,10 @@ local function settle(player: Player, y: Yard, now: number, fill: boolean?)
 		end)
 	end
 	for _, one in want do
-		if many < most() and not lives(S, one.role, now) and (y.tired[one.role] or 0) < now and Walk.room(S, one.s) then
+		if many < most() and not lives(S, one.role, now) and (y.tired[one.role] or 0) < now and Walk.room(S, one.s, one.k) then
 			table.insert(come, one)
 			many += 1
-			local plug: any = { role = one.role, body = Walk.body(one.s) } -- место за ним, пока считаются остальные
+			local plug: any = { role = one.role, body = Walk.body(one.s, one.k) } -- место за ним, пока считаются остальные
 			table.insert(S.pets, plug)
 		end
 	end
@@ -207,7 +207,7 @@ local function waiting(y: Yard, now: number, off: { [string]: string }): boolean
 		if y.S.crowded[one.role] then -- не нашёл себе места и ушёл: отдохнёт и попробует снова
 			y.S.crowded[one.role], y.tired[one.role] = nil, now + REST
 		end
-		if not off[one.role] and (y.tired[one.role] or 0) < now and not lives(y.S, one.role, now) and Walk.room(y.S, one.s) then
+		if not off[one.role] and (y.tired[one.role] or 0) < now and not lives(y.S, one.role, now) and Walk.room(y.S, one.s, one.k) then
 			return true
 		end
 	end

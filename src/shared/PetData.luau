@@ -163,6 +163,12 @@ end
 function M.grown(level: number): number
 	return 0.7 + 0.6 * (level - 1) / (M.MAX_LEVEL - 1)
 end
+-- Во сколько раз зверь в лагере крупнее обычного десятого уровня, на который сняты мерки двора. Одно число и во дворе, и под седлом.
+-- Купленные за Robux крупнее остальных: кобра на 20 %, бык на 30, трицератопс на 50 (владелец, 01.01.2027).
+local BIG = { storm_wolf = 1.15, phoenix = 1.15, hoop_cobra = 1.2, shatter_bull = 1.3, prism_ceratops = 1.5 } :: { [string]: number }
+function M.bulk(s: string, level: number): number
+	return math.round((BIG[s] or 1) * M.grown(level) / M.grown(10) * 1000) / 1000
+end
 
 -- Куплен за Robux или получен на ивенте: второй раз его не взять, поэтому сброс прогресса его не забирает.
 function M.dear(pet: { s: string, m: string }): boolean

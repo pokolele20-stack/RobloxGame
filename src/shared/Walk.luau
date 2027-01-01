@@ -1767,8 +1767,8 @@ end
 function Walk.queue(S: State, list: { any })
 	local rank: { [any]: number } = {}
 	for _, one in list do
-		local _, most = homes(S, { s = one.s, k = 1, body = Walk.body(one.s) })
-		rank[one] = Walk.body(one.s).R + if most > 0 then 100 else 0
+		local _, most = homes(S, { s = one.s, k = one.k or 1, body = Walk.body(one.s, one.k) })
+		rank[one] = Walk.body(one.s, one.k).R + if most > 0 then 100 else 0
 	end
 	table.sort(list, function(p, q)
 		return rank[p] > rank[q]
@@ -1777,7 +1777,7 @@ end
 
 -- Хватит ли места ещё и ему: крупный занимает больше. Дальше этой доли двора звери стоят друг у друга на дороге (tools/test/full.luau).
 Walk.SHARE = 0.3
-function Walk.room(S: State, s: string): boolean
+function Walk.room(S: State, s: string, k: number?): boolean
 	local F: any = S.F
 	if not F.open then
 		local n = 0
@@ -1786,7 +1786,7 @@ function Walk.room(S: State, s: string): boolean
 		end
 		F.open = n
 	end
-	local sum = Walk.body(s).R ^ 2
+	local sum = Walk.body(s, k).R ^ 2
 	for _, a in S.pets do
 		sum += if a.away or a.guest then 0 else a.body.R ^ 2
 	end
@@ -1797,7 +1797,7 @@ local CHANCE: { [string]: number } = { imp = 0.85, chief = 0.45, guard = 0.15 } 
 -- door: приходит сам: селится поближе к { x, z } и встаёт там через door.wait секунд, n говорит экранам, откуда он придёт (Walk.DOOR).
 Walk.DOOR = { road = 1, deck = 2, nest = 3 }
 export type Door = { x: number, z: number, wait: number, n: number }
-function Walk.add(S: State, one: { role: string, s: string, m: string, g: string? }, at: { number }?, door: Door?, now: number?): boolean
+function Walk.add(S: State, one: { role: string, s: string, m: string, g: string?, k: number? }, at: { number }?, door: Door?, now: number?): boolean
 	for i = #S.pets, 1, -1 do -- на зверя один путь: пока прежний не ушёл, новый не селится
 		local o = S.pets[i]
 		if o.role == one.role then
@@ -1809,7 +1809,7 @@ function Walk.add(S: State, one: { role: string, s: string, m: string, g: string
 	end
 	local r = S.r
 	local a: Pet = {
-		role = one.role, s = one.s, m = one.m, g = one.g or "", n = 0, k = 1, body = Walk.body(one.s), legs = {}, acts = {}, x = 0, z = 0, w = 0, from = S.t, cur = nil,
+		role = one.role, s = one.s, m = one.m, g = one.g or "", n = 0, k = one.k or 1, body = Walk.body(one.s, one.k), legs = {}, acts = {}, x = 0, z = 0, w = 0, from = S.t, cur = nil,
 		next = S.t + 1 + r() * 4, last = {}, fail = 0, stuck = nil, trail = nil, qx = 0, qz = 0, guest = nil, away = nil, been = {}, chance = CHANCE[Yard.ROLE[one.s]] or 0.15,
 	}
 	local k, yaw = nil :: number?, 0
