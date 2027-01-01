@@ -14,13 +14,13 @@ local TAU = pi * 2
 
 local Thera: any = {
 	height = 10, run = 36, nose = 3.6, zoom = 17, bounce = 16, start = 0.59, turn = 0.95, spring = 1.1, room = 7, bye = true, fidget = true, print = 1, track = "claw", settle = 0.22, tread = 0.22, toe = 0.65, touch = 0.05,
-	hinge = V3(0, 3.1, 0.6), rake = 0.2, seat = V3(0, 5.3, 0.25), grip = { V3(0.5, 6.1, -0.7), V3(0.5, 6.05, -0.6) }, reins = true, upright = true, strut = 0.3, fold = 0.5, wide = 2.9, hang = V3(1.25, -1.0, -0.7), bow = 0.5, close = 0.8,
+	hinge = V3(0, 3.1, 0.6), rake = 0.2, seat = V3(0, 5.2, 0.48), grip = { V3(0.5, 6.1, -0.7), V3(0.5, 6.05, -0.6) }, reins = true, upright = true, strut = 0.3, near = 0.86, fold = 0.5, wide = 2.9, hang = V3(1.25, -1.0, -0.85), bow = 0.1, stoop = -0.14, close = 0.8,
 	pad = { { -0.3, 5.43, -0.20, 1.00 }, { 0, 5.48, -0.20, 1.00 }, { 0.3, 5.43, -0.20, 1.00 }, { -0.3, 5.37, 0.05, 1.00 }, { 0, 5.42, 0.05, 1.00 }, { 0.3, 5.37, 0.05, 1.00 }, { -0.3, 5.27, 0.30, 1.00 }, { 0, 5.32, 0.30, 1.00 }, { 0.3, 5.27, 0.30, 1.00 }, { -0.3, 4.59, 0.55, 1.00 }, { 0, 5.21, 0.55, 1.00 }, { 0.3, 4.59, 0.55, 1.00 }, { -0.3, 4.41, 0.80, 1.00 }, { 0.3, 4.41, 0.80, 1.00 }, { -0.3, 4.10, 1.05, 1.00 }, { 0.3, 4.10, 1.05, 1.00 } },
 	push = 1.3,
 	legs = { LegL = { tip = 1.62, heel = 0.09 }, LegR = { tip = 1.62, heel = 0.09 } },
 	gaits = {
 		{ name = "mince", gait = { from = 0, rate = function(v) return 0.6 + 0.075 * v end, duty = 0.6, high = { B = 0.7 }, curl = { B = 0.9 }, off = { LegL = 0, LegR = 0.5 }, hit = 0.45 } },
-		{ name = "haste", gait = { from = 10, rate = function(v) return 1.5 + 0.03 * v end, duty = 0.225, high = { B = 0.6 }, curl = { B = 1 }, off = { LegL = 0, LegR = 0.5 }, hit = 0.85 } },
+		{ name = "haste", gait = { from = 10, rate = function(v) return 1.5 + 0.03 * v end, duty = 0.21, high = { B = 0.6 }, curl = { B = 1 }, off = { LegL = 0, LegR = 0.5 }, hit = 0.85 } },
 	},
 	-- Как бегут двуногие ящеры: лапа касается под телом, тело проезжает над ней, толкают пальцы; колено идёт вперёд первым, плюсна отстаёт и раскрывается перед самой землёй.
 	stride = {
@@ -66,6 +66,7 @@ local PRIM: Arm = { V3(-1.95, 4.15, -0.95), V3(0.05, 0.15, -1), V3(0, -0.96, -0.
 local DRY: Arm = { V3(-1.9, 4.5, -1.1), V3(0.05, 0.5, -1), V3(0, -0.75, -0.66), V3(-0.8, -0.3, 1) } -- на бегу несёт их перед собой
 local ADMIRE: Arm = { V3(-2.1, 4.9, -1.5), V3(-0.2, 0.55, -0.8), V3(0.1, 0.8, -0.55), V3(-0.5, -1, 0.3) } -- когти вверх, к глазам
 local FLING: Arm = { V3(-2.6, 5.1, -0.3), V3(-0.9, 0.3, -0.35), V3(-0.5, 0.2, 0.8), V3(-0.6, -0.5, 1) } -- отвёл в стороны
+local TUCK: Arm = { V3(-1.5, 4.5, -0.55), V3(0.6, 0.3, -0.7), V3(0.75, 0.55, -0.45), V3(-0.9, -0.5, 0.4) } -- когти поперёк груди: рядом человек
 local function mirror(cf: CFrame): CFrame
 	local x, y, z = cf:ToEulerAnglesXYZ()
 	return CF(-cf.X, cf.Y, cf.Z) * A(x, -y, -z)
@@ -74,6 +75,7 @@ function Thera.finish(o: any, b: any, dt: number)
 	local function get(key: string): number
 		return o[key] or 0
 	end
+	o.neck, o.nose = get("neck") - 0.14 - clamp(-b.info.accel * 0.005, 0, 0.16), get("nose") + 0.14 + clamp(-b.info.accel * 0.005, 0, 0.16) -- шея вперёд: грива на затылке не должна лежать у седока на лице
 	-- Грудь там, где её сейчас поставит Kit.
 	local fast = clamp(b.info.speed / Thera.run, 0, 1)
 	local spin = clamp(b.spin[3] * 0.085 * fast, -0.24, 0.24)
@@ -82,6 +84,8 @@ function Thera.finish(o: any, b: any, dt: number)
 	local home = b.homes.Chest / b.s
 	local chest = CF(get("x"), get("y") + b.bob / b.s, get("z")) * CF(hinge) * A(get("pitch") + arch / 2 - b.bob * 0.04, get("yaw") - bend * 0.4, roll) * CF(-hinge) * CF(home) * A(-arch + get("chest"), bend, get("twist") - roll * 0.25) * CF(-home)
 	b.arm = b.arm or {}
+	local guest: Vector3 = b.own.guest or Vector3.zero -- подходит к игроку: ближнюю руку прижал, чтобы не задеть
+	local shy = if b.own.guest then ease((7 - Vector3.new(guest.X, 0, guest.Z + 3).Magnitude) / 3) else 0
 	for n, key in KEY do
 		local side = if n == 1 then "L" else "R"
 		local w = b.arm[n]
@@ -90,7 +94,10 @@ function Thera.finish(o: any, b: any, dt: number)
 			b.arm[n] = w
 		end
 		for i, name in key do
-			local to = o[name] or PRIM[i]
+			local to: Vector3 = o[name] or PRIM[i]
+			if shy > 0 and (n == 1) == (guest.X < 0) then
+				to = to:Lerp(TUCK[i], shy)
+			end
 			w[i] = if w[i] then w[i]:Lerp(to, 1 - exp(-dt / LAG[i])) else to
 		end
 		local hand: Vector3, palm: Vector3, claw: Vector3, bow: Vector3 = w[1], w[2], w[3], w[4]
@@ -112,7 +119,7 @@ function Thera.finish(o: any, b: any, dt: number)
 		local want = basis(claw :: Vector3, palm :: Vector3) * B3
 		local now: CFrame = b.arm[n + 2] or want
 		local _, turn = (now:Inverse() * want):ToAxisAngle()
-		now = now:Lerp(want, min(1 - exp(-dt / 0.03), 13 * dt / max(math.abs(turn), 1e-3)))
+		now = now:Lerp(want, min(1 - exp(-dt / 0.03), 11.5 * dt / max(math.abs(turn), 1e-3)))
 		b.arm[n + 2] = now
 		local r3 = now
 		for i, r in { r1, r1:Inverse() * r2, r2:Inverse() * r3 } do
@@ -157,7 +164,7 @@ function P.idle(o: Kit.Pose, _: number, i: Kit.Info)
 	o.pitch = 0.02 + 0.012 * breath
 	o.swell = 0.05 * (1 + breath)
 	local look, blow = vain(t)
-	o.neck, o.nose = 0.03 + 0.025 * breath - 0.1 * look, 0.02 + 0.05 * peek(t, 1.7, 2) * (1 - look) - 0.12 * look
+	o.neck, o.nose = 0.02 + 0.025 * breath - 0.1 * look, 0.02 + 0.05 * peek(t, 1.7, 2) * (1 - look) - 0.12 * look
 	o.look, o.tilt = 0.6 * peek(t, 1.9, 0) * (1 - look) + 0.42 * look, 0.22 * peek(t, 2.6, 5) * (1 - look) + 0.16 * look * sin(t * 2.3)
 	o.jaw = 0.02 + 0.2 * blow
 	o.Crest = V3(0.05 * breath + 0.2 * blow, 0, 0)
@@ -193,14 +200,14 @@ end
 function P.haste(o: Kit.Pose, p: number, i: Kit.Info)
 	local on = clamp((i.speed - 9) / 18, 0, 1)
 	o.y = 0.16 + 0.13 * wave(p, 0.44, 2)
-	o.pitch, o.roll = -0.16 - 0.16 * on + 0.035 * wave(p, 0.1, 2), 0.05 * wave(p, 0.24)
+	o.pitch, o.roll = -0.16 - 0.10 * on + 0.035 * wave(p, 0.1, 2), 0.05 * wave(p, 0.24)
 	o.x, o.yaw = -0.13 * wave(p, 0.24), 0.07 * wave(p, 0.02)
-	o.neck, o.nose = -0.16 * on - 0.06 * wave(p, 0.28, 2), 0.14 * on + 0.05 * wave(p, 0.4, 2)
+	o.neck, o.nose = -0.38 * on - 0.06 * wave(p, 0.28, 2), 0.28 * on + 0.05 * wave(p, 0.4, 2)
 	o.look, o.tilt = -0.05 * wave(p, 0.04), -0.05 * wave(p, 0.26)
 	o.L, o.R = V3(-0.05, 0, 0.1), V3(-0.05, 0, 0.1)
 	o.jaw = 0.06 + 0.05 * wave(p, 0.5, 2)
 	local dash = clamp(i.accel / 36, 0, 1)
-	o.Crest = V3(0.3 * on + 0.16 * wave(p, 0.6, 2), 0, 0.1 * wave(p, 0.5))
+	o.Crest = V3(-0.25 * on + 0.16 * wave(p, 0.6, 2), 0, 0.1 * wave(p, 0.5))
 	tail(o, 0.14 + 0.1 * on, 0.18 * wave(p, 0.5), TAU * 2 * p, 0.12)
 	for side = -1, 1, 2 do
 		local swing = wave(p, if side < 0 then 0.3 else 0.8)
@@ -217,9 +224,9 @@ function P.air(o: Kit.Pose, _: number, i: Kit.Info)
 	local u = i.own.leap or 0.5
 	o.pitch = keys({ { 0, 0.02 }, { 0.3, -0.1 }, { 0.7, -0.12 }, { 1, -0.02 } }, u)
 	o.y = keys({ { 0, -0.2 }, { 0.2, 0.12 }, { 0.6, 0 }, { 1, 0 } }, u)
-	o.neck, o.nose = keys({ { 0, 0.15 }, { 0.3, 0 }, { 0.8, -0.16 }, { 1, -0.2 } }, u), keys({ { 0, 0.1 }, { 0.5, 0.04 }, { 1, 0 } }, u)
+	o.neck, o.nose = keys({ { 0, -0.1 }, { 0.3, -0.1 }, { 0.8, -0.16 }, { 1, -0.2 } }, u), keys({ { 0, 0.15 }, { 0.5, 0.04 }, { 1, 0 } }, u)
 	o.jaw = 0.04 + 0.35 * hill(u, 0.02, 0.12, 0.3, 0.5)
-	o.Crest = V3(keys({ { 0, 0.4 }, { 0.4, 0.1 }, { 0.9, -0.4 }, { 1, -0.45 } }, u), 0, 0)
+	o.Crest = V3(keys({ { 0, 0 }, { 0.4, -0.15 }, { 0.9, -0.4 }, { 1, -0.45 } }, u), 0, 0)
 	tail(o, keys({ { 0, -0.25 }, { 0.4, 0.1 }, { 0.8, 0.4 }, { 1, 0.45 } }, u), 0, i.t * 5, 0.05)
 	arms(o, blend(PRIM, FLING, keys({ { 0, 0.1 }, { 0.22, 0.85 }, { 0.5, 0.7 }, { 0.8, 0.45 }, { 1, 0.3 } }, u)))
 	paw(o, "L", keys(KICK, u), keys(TOES, u))
@@ -401,8 +408,8 @@ function Thera.slide(one: any, t: number): (Stance.Spec, any)
 	local top, low = claw(b, side, V3(-2.0, -0.5, -0.3)), claw(b, side, V3(-1.85, -2.3, -0.33))
 	local u = clamp((t - 0.06) / (CATCH - 0.06), 0, 1) -- прыжок к шесту
 	local d = clamp((t - CATCH) / (FEET - CATCH), 0, 1)
-	local phi = pi * (0.22 + 0.78 * (d * (1.35 - 0.35 * d)))
-	local r = (0.95 + 0.25 * sin(pi * d)) * k
+	local phi = pi * (0.6 + 0.4 * (d * (1.35 - 0.35 * d)))
+	local r = (1.3 + 0.1 * sin(pi * d)) * k
 	local floor = st + 0.02
 	local fall = d * d * (1.4 - 0.4 * d)
 	local y0 = top.Y - 1.05 * k
@@ -412,11 +419,11 @@ function Thera.slide(one: any, t: number): (Stance.Spec, any)
 	local pole: Vector3 = one.poleAt or V3(top.X, y0, top.Z)
 	local ring = V3(pole.X, 0, pole.Z) + V3(cos(phi), 0, sin(phi)) * r
 	local hang = ring + V3(0, y0 + (floor - y0) * fall, 0)
-	local hip = sit:Lerp(hang, ease(u)) + V3(0, 0.7 * k * sin(pi * u), 0)
+	local hip = sit:Lerp(hang, ease(u)) + V3(0, 1.25 * k * sin(pi * u), 0)
 	local late = max(0, t - FEET)
 	local squat = hill(t, FEET - 0.03, FEET + 0.07, FEET + 0.09, FEET + 0.3)
 	local away = ease((t - FEET - 0.04) / 0.28)
-	local land = V3(pole.X - 0.95 * k, st, pole.Z)
+	local land = V3(pole.X - 1.3 * k, st, pole.Z)
 	if late > 0 then
 		hip = land:Lerp(V3(X, st, 0), away) + V3(0, (floor - y0) * 1.6 / (FEET - CATCH) * late * exp(-late / 0.045), 0)
 	end
@@ -513,7 +520,7 @@ function P.trick(o: Kit.Pose, p: number, i: Kit.Info)
 	local aim = hill(t, 0.2, DIG, OOPS, LONG - 0.6) -- повёрнут к фигурке, она стоит сбоку
 	o.yaw = 0.16 * turn - 0.24 * view * aim
 	o.look -= 0.14 * view * aim
-	o.neck = o.neck * calm + 0.1 * flash + 0.02 * dig + 0.16 * heave - 0.12 * fight + 0.18 * show - 0.3 * judge - 0.24 * poke + 0.22 * start - 0.1 * shy
+	o.neck = o.neck * calm - 0.04 * flash - 0.05 * dig + 0.02 * heave - 0.16 * fight + 0.02 * show - 0.3 * judge - 0.24 * poke + 0.06 * start - 0.1 * shy
 	o.nose = o.nose * calm - 0.2 * dig + 0.3 * heave + 0.12 * fight + 0.1 * show - 0.12 * judge - 0.2 * poke + 0.1 * start + 0.12 * shy
 	o.jaw = 0.02 + 0.25 * flash + 0.3 * hill(t, TOSS - 0.06, TOSS + 0.04, TOSS + 0.1, TOSS + 0.3) + 0.3 * show * (0.5 + 0.5 * sin(t * 11)) + 0.5 * start + 0.12 * shy * max(0, sin(t * 7))
 	o.Crest = V3(0.3 * flash + 0.3 * dig - 0.3 * heave + 0.16 * fight * sin(t * 26) - 0.25 * show + 0.35 * judge - 0.5 * start + 0.35 * shy, 0, 0.14 * turn)

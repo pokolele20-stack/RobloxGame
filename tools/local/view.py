@@ -57,9 +57,15 @@ def main(src,view,sel,out,cols=6,w=330,zoom=1.0,mark=None):
             t1=np.array([t0[0],float(__import__('os').environ.get('FOLLOW',0))*max(0,f['man']['Head'][0][1]-9),t0[2]])
             if view=='feet': # сход: игрок в середине кадра, его ступни и снег под ними видны целиком
                 tor=f['man'].get('UpperTorso') or f['man']['Torso']; t1=(t1+np.array([tor[0][0],0,tor[0][2]]))/2-np.array([0,H*.05,0])
+<<<<<<< HEAD
             mid=t1+np.array([0,H*.42,0])
             if os.environ.get('FOCUS'): tor=f['man'].get('LowerTorso') or f['man']['Torso']; mid=np.array(tor[0][:3],float) # FOCUS=1: седок крупно
             z=Y@d; x=np.cross((0,1,0),z); x/=np.linalg.norm(x); y=np.cross(z,x); Rc=np.stack([x,y,z],1); fov=22; tc=mid+z*(H/2/np.tan(np.radians(fov/2))); asp=1
+=======
+            mid=t1+np.array([0,H*.42,0]); z=Y@d
+            if __import__('os').environ.get('RIDER'): mid=np.array((f['man'].get('LowerTorso') or f['man']['Torso'])[0][:3]) # RIDER=1: седок в середине кадра, видно, как лежат ноги
+            x=np.cross((0,1,0),z); x/=np.linalg.norm(x); y=np.cross(z,x); Rc=np.stack([x,y,z],1); fov=22; tc=mid+z*(H/2/np.tan(np.radians(fov/2))); asp=1
+>>>>>>> mounts_all
         h=int(w/asp); im=Image.new('RGB',(w,h),(196,216,238)); dr=ImageDraw.Draw(im)
         fl=h/2/np.tan(np.radians(fov/2))
         def proj(P): q=(P-tc)@Rc; z=np.minimum(-.3,q[...,2]); return np.stack([w/2-q[...,0]/z*fl,h/2+q[...,1]/z*fl],-1),q[...,2]

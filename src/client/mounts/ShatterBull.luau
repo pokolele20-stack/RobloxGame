@@ -239,7 +239,7 @@ local STEP: { [string]: CFrame } = {
 -- Ступени слева от быка, studs: где середина, насколько повёрнута, верх пластины над серединой. way: в какую сторону дугой летит на место: задняя между быком и игроком, иначе шла сквозь него.
 local DECK: { [string]: { at: Vector3, yaw: number, top: number, way: number } } = {
 	FloatBL = { at = V3(-3.95, 1.5, 3.1), yaw = 0.35, top = 0.24, way = 1.3 },
-	FloatAL = { at = V3(-2.9, 3.35, 2.3), yaw = 0.15, top = 0.33, way = -0.9 },
+	FloatAL = { at = V3(-2.9, 3.35, 1.1), yaw = pi - 0.4, top = 0.33, way = -0.9 },
 }
 function Bull.plant(b: any, _: CFrame)
 	local s, dt, own, nodes = b.s, b.dt, b.own, b.rig.nodes
@@ -286,7 +286,7 @@ function Bull.plant(b: any, _: CFrame)
 		local node = nodes[b.index[q.name]]
 		if q.hang then
 			-- Висит сам по себе: за быком поспевает с опозданием и покачивается.
-			own0 = CF(0, 0.3 * s * sin(t * 1.3 + 1.7 * k), 0) * own0 * A(0.07 * sin(t * 0.9 + k), 0.06 * sin(t * 0.7 + 2 * k), 0.07 * sin(t * 1.1 + 3 * k))
+			own0 = CF(0, 0.3 * s * sin(t * 1.3 + 1.7 * k) + (own.aloft or 0), 0) * own0 * A(0.07 * sin(t * 0.9 + k), 0.06 * sin(t * 0.7 + 2 * k), 0.07 * sin(t * 1.1 + 3 * k))
 			local hover = upper[q.up] * CF(home) * own0
 			local p = hover.Position
 			local held: Vector3 = if e.at then e.at:Lerp(p, 1 - exp(-dt * 13)) else p
@@ -573,6 +573,7 @@ function Bull.call(one: any, t: number, left: number, at: Vector3): (Stance.Spec
 	own.deckFloatBL, own.deckFloatAL = 1 - clamp((left + 0.02) / 0.42, 0, 1), 1 - clamp((left + 0.12) / 0.42, 0, 1)
 	own.dipFloatBL, own.dipFloatAL, own.heave, own.duck, own.bow = 0, 0, 0, 1, 1
 	own.hideFloatAL = 1
+	own.aloft = 0
 	local s, how = Saddle.call(one, t, left, at)
 	local see = ease(1 - left / 0.5)
 	s.look += V3(0, -0.3 * see, 0) -- черепок лёг под ноги: смотрит на него
@@ -623,7 +624,7 @@ function Bull.climb(one: any, t: number): (Stance.Spec, any)
 		look = { { 0, V3(yaw, -0.35, 0) }, { 0.2, V3(yaw + 0.1, -0.35, 0) }, { 0.45, V3(-0.9, -0.2, 0) }, { 0.75, V3(-0.3, -0.35, 0) }, { SAT + 0.06, V3(0, -0.35, 0) }, { SAT + 0.3, V3(0, 0.2, 0) }, { 1.5, ride.look } },
 		-- Правая на первую ступень, с неё толчок; левая на вторую, на ней весь вес; правая дугой через круп.
 		rf = { { 0, v(X + 0.13, 0, Z + 0.5) }, { 0.1, v(X + 0.55, 0.9, Z + 0.15) }, { FIRST, v(low.X - 0.05, low.Y, low.Z + 0.1), hold = true }, { 0.45, v(low.X - 0.05, low.Y, low.Z + 0.1), hold = true }, { 0.55, v(low.X + 0.2, low.Y + 0.75, low.Z + 0.8) }, { 0.68, v(-2.2, h + 0.2, z + 1.9) }, { 0.79, v(-0.6, h + 1.15, z + 1.95) }, { 0.9, v(1.5, h + 0.45, z + 1.15) }, { 1, v(ride.rf.X * k + 0.3, h - 1.25 * k, z + 0.1) }, { 1.2, ride.rf } },
-		lf = { { 0, v(-X + 0.13, 0, Z - 0.5), hold = true }, { 0.2, v(-X + 0.13, 0, Z - 0.5), hold = true }, { 0.32, v(-low.X + 0.1, low.Y + 0.9, low.Z - 0.35) }, { SECOND, v(-top.X + 0.05, top.Y, top.Z - 0.05), hold = true }, { 0.7, v(-top.X + 0.05, top.Y, top.Z - 0.05), hold = true }, { 0.84, v(ride.lf.X * k + 0.45, h - 2 * k, z - 0.1) }, { 1, v(ride.lf.X * k + 0.3, h - 1.7 * k, z - 0.2) }, { 1.2, ride.lf } },
+		lf = { { 0, v(-X + 0.13, 0, Z - 0.5), hold = true }, { 0.2, v(-X + 0.13, 0, Z - 0.5), hold = true }, { 0.27, v(-X - 0.3, 1.2, Z - 1.5) }, { 0.35, v(-low.X + 0.1, low.Y + 1.2, low.Z - 1.5) }, { SECOND, v(-top.X + 0.05, top.Y, top.Z - 0.05), hold = true }, { 0.7, v(-top.X + 0.05, top.Y, top.Z - 0.05), hold = true }, { 0.84, v(ride.lf.X * k + 0.45, h - 2 * k, z - 0.1) }, { 1, v(ride.lf.X * k + 0.3, h - 1.7 * k, z - 0.2) }, { 1.2, ride.lf } },
 		lt = { { 0, V3(yaw, 0, 0) }, { 0.2, V3(yaw, 0.3, 0) }, { 0.34, V3(yaw, 0.1, 0) }, { SECOND, V3(-1, 0, 0) }, { 0.6, V3(-0.8, 0.05, 0) }, { 0.72, V3(-0.6, 0.7, 0) }, { 1.2, ride.lt } },
 		rt = { { 0, V3(-yaw, 0, 0) }, { FIRST, V3(1.2, 0, 0) }, { 0.36, V3(1.1, 0.05, 0) }, { 0.47, V3(1, 0.6, 0) }, { 0.75, V3(0.6, 0.9, 0) }, { 1.2, ride.rt } },
 		lh = { { 0, V3(0.4, -1.5, -0.3) }, { 0.14, V3(0.6, -1.2, 0.5) }, { 0.3, V3(0.3, -0.5, -1.1) }, { 1.5, ride.lh } },
@@ -653,6 +654,7 @@ Bull.leave = { long = 1.18, off = 0.5, feet = FEET, aside = 2.4, pose = function
 	own.heave = hill(t, 0.17, OFF, OFF + 0.05, 0.64)
 	own.bow = 0
 	own.glance = -0.9 * one.side * ease((t - 0.55) / 0.4)
+	own.aloft = 2.6 * ease((t - 0.5) / 0.6) -- черепки всплывают выше игрока: уходит, не задев его
 	if t > 0.6 and not one.hits.stomp then
 		one.hits.stomp = true
 		own.rattle = 1.6
