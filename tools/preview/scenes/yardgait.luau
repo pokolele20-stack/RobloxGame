@@ -78,6 +78,7 @@ for f = 1, math.ceil(till * HZ) do
 			o.over = math.max(o.over, (joint.Y - hip.world.Position.Y) / l.len)
 			if on and not o.was and o.z then table.insert(o.touch, z) end
 			if not on and o.was then table.insert(o.off, o.z) table.insert(o.straight, o.reach) end
+			if string.find(arg, "_slip") and firm and on and o.was and math.min(tip or 1e9, math.abs(joint.Z - o.jz)) > 0.15 then print(string.format("  едет %.3f %s %s %.2f | бедро-стопа %.2f цель %.2f комната %.2f наклон %.2f высота %.2f дип %.2f поднят %.2f прямизна %.2f", t + k / 60, part, l.name, math.min(tip or 1e9, math.abs(joint.Z - o.jz)), z, (hip.world.Position.Z - g.p.Z) / l.len, l.room / l.len, l.lean or 0, h, pet.rig.anim.dip or 0, pet.rig.anim.raise or 0, (joint - hip.world.Position).Magnitude / (l.l1 + l.l2))) end
 			if firm and on and o.was then o.slip = math.max(o.slip, math.min(tip or 1e9, math.abs(joint.Z - o.jz))) o.slips = (o.slips or 0) + (if math.min(tip or 1e9, math.abs(joint.Z - o.jz)) > 0.08 then 1 else 0) end
 			o.was, o.z, o.jz, o.reach = on, z, joint.Z, (joint - hip.world.Position).Magnitude / math.max(0.01, l.l1 and l.l1 + l.l2 or l.len)
 		end

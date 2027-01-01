@@ -490,7 +490,7 @@ function Acting.gait(a: State, rig: any, b: any, fast: boolean, speed: number, d
 	local was = a.cycle
 	a.cycle = nil
 	local low = if was then 1 else 1.5
-	if speed < low or a.drag or anim.tau or a.close and a.close < 0.97 or b.many or not fast and abs(anim.turn or 0) > (if was then 2.4 else 1.8) then
+	if speed < low or a.drag or anim.tau and anim.tau >= 0 or a.close and a.close < 0.97 or b.many or not fast and abs(anim.turn or 0) > (if was then 2.4 else 1.8) then
 		return nil
 	elseif fast and not SURE[natural] and not YardGait.feet(a.s or "") then -- летит или ползёт
 		return nil
@@ -662,7 +662,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 	local close = a.close or 1
 	local middle = if count[1] > 0 and count[2] > 0 then (ends[1] / count[1] + ends[2] / count[2]) / 2 else 0
 	local grip = a.grip
-	local cycle = if tau then nil else a.cycle
+	local cycle = if tau and tau >= 0 then nil else a.cycle -- перед прыжком с разбега бежит до самого толчка
 	local function turn(l: any): number -- где лапа в своём круге: до duty стоит, дальше выносится
 		return ((anim.phase :: number) - (a.off[l.name] or 0)) % 1
 	end
