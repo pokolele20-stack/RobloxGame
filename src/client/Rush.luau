@@ -262,6 +262,8 @@ local function step(dt: number, s: Sim.State, lead: number): any
 			turn = if way.axis == "x" then A(-a, 0, 0) else A(0, 0, a * f.sign)
 		end
 		up = (up :: number) + way.high * f.high * 4 * clamp(u, 0, 1) * (1 - clamp(u, 0, 1))
+	elseif q < TRIP and f.air > 0 then -- упал из прыжка и уже на дороге: дуга этого прыжка его больше не поднимает
+		up = 0
 	end
 	-- Удары о дорогу: лёг, ещё раз на каждом обороте, и дальше борозда.
 	if once(f, "trip", 0) then

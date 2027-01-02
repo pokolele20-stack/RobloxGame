@@ -68,6 +68,7 @@ local fix = Vector3.zero -- сдвиг тела, при котором лапа 
 local from, fromX = 0, 0
 local vx = 0 -- скорость поперёк дороги: зверь такого роста разгоняется вбок и тормозит, а не прыгает к цели
 local wasOff = 2 -- фаза прыжка с горки в прошлом кадре
+local held, slip = nil :: number?, 0 -- высота тела в конце падения и сколько до своей ему осталось
 local sway, swayV = 0, 0 -- на какой он стороне сейчас: от -1 до 1, между ними переходит дугой
 local crossing = false
 local wish = 0 -- сколько секунд подряд сани держатся на его стороне
@@ -292,6 +293,7 @@ function Guard.spawn(index: number, big: number, lead: number?, open: boolean?)
 	vx, sway, swayV, wish, crossing = 0, 0, 0, 0, false
 	fix = Vector3.zero
 	hop = Leap.new()
+	held, slip = nil, 0
 	gate = if open then { d = math.huge, top = 0, half = 0 } elseif index == 1 then START else { d = z.start, top = GATE.top, half = GATE.half }
 	lastD, pace = nil, 0
 	if lead then
@@ -475,6 +477,11 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 		impact(Path.frame(d, Guard.x, 1), 2.6 * math.clamp(1 - Guard.lead / 110, 0.2, 1))
 		Sound.play("smash", 0.5, math.clamp(1 - Guard.lead / 110, 0.2, 1))
 	end
+	if held then -- поднялся после падения посреди чужой дуги: догоняет её, а не оказывается на ней
+		slip, held = held - up, nil
+	end
+	slip *= math.exp(-6 * dt)
+	up += slip
 	Guard.high = up
 	Leap.pose(rig.anim, hop, up)
 	-- С горки прыгает следом за санями, выше и тяжелее их.
@@ -649,6 +656,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	-- Смотрит на того, кого ловит: на каюра, а когда камера у пассажира, на пассажира. Пока чихает и стирает снежок, не до него.
 	rig.anim.gaze = { at = Guard.prey or Path.frame(s.d + (if Guard.center then -5 else 0), s.x, s.y + 6).Position, k = (if u < 0 then 0 else 0.95) * (1 - 0.7 * (rig.anim.busy or 0)) }
 	Animator.step(rig, dt, at, mood, speed)
+	held = if own then own.up else nil
 	if own and own.turn then -- кувырок поверх позы: сама она считается стоя
 		local mid = at * CFrame.new(0, own.mid, 0)
 		rig:place(mid * own.turn * mid:ToObjectSpace(rig.root :: CFrame))
