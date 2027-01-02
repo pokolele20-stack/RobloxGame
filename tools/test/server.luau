@@ -42,6 +42,7 @@ Receipts.Init(Config.Receipts)
 require(LF.Shop).Init(Config.Shop)
 local paid = {} -- какие пропуска «куплены»: настоящие читаются только у настоящего игрока
 require(LF.Shop).OwnsPass = function(_, key) return paid[key] == true end
+require(G.Trial).Init()
 Config.Leaderboard.boards.Best.source = function() return 0 end
 Config.Leaderboard.boards.Rebirths.source = function() return 0 end
 require(G.Tops).Init(Config.Leaderboard)
@@ -1490,6 +1491,43 @@ do -- админ: чужому отказ на всё, админу каждая
 		P.starter(target, his)
 		check("полный сброс: игра продолжается", P.rate(target, his) > 0 and #his.Team > 0, P.rate(target, his))
 		leave() check("полный сброс: второй выход ничего не стирает", P.petCount(his) >= 1 and #his.Team > 0)
+		do -- админ проходит игру новичком: своя игра лежит внутри сохранения
+			local own, all2 = profile, profile.Data
+			local function make() local out = {} for name, f in slices do out[name] = f() end return out end
+			local Json = function(x) return game:GetService("HttpService"):JSONDecode(json(x)) end
+			local was = json(all2)
+			check("новичком: только сам админ", go({ "reset", "novice", 0, "" }, 7).code == "Bad")
+			table.clear(kicked)
+			local write, put = Admin.write, nil -- у обоих игроков проверки один номер: копию не мешаем с его копиями
+			Admin.write = function(_, change) put = change(nil) return true end
+			r = go({ "reset", "novice", 0, "" }, 1) check("новичком: принято, игрок выходит, повтор отбит", r.ok and #kicked == 1 and go({ "reset", "novice", 0, "" }, 1).code == "Busy", r.code)
+			Admin.write = write check("новичком: копия снята", put and #json(put[1].Data) == #was)
+			all2.Game.Speed += 777 -- доехал, пока выходил
+			local late = copy(all2)
+			PlayerData.Releasing:Fire(player, own)
+			check("новичком: в записи только своя игра внутри", all2.Game == nil and all2.Trial.Go == true and all2.Trial.Data.Game.Speed == late.Game.Speed, was)
+			local rec = PlayerData.prepare({ Schema = 1, Data = Json(all2), Meta = { Receipts = {} } }, 1, {}, make)
+			local fresh = rec.Data
+			check("новичком: новая игра пустая", fresh.Game.Intro == false and fresh.Game.Runs == 0 and next(fresh.Game.Pets) == nil and next(fresh.Inventory.Stacks) == nil and next(fresh.Purchases) == nil and fresh.Trial.Go == false)
+			check("новичком: сохранение проходит проверку и пишется", #Save.check(fresh) == 0 and PlayerData.findUnsavable(fresh) == nil, tostring(PlayerData.findUnsavable(fresh)))
+			own.Data = fresh
+			player:SetAttribute("Admin", nil) paid.Vip = true
+			local Shop = require(LF.Shop)
+			check("пропуск до пробы виден", Shop.OwnsPass(player, "Vip"))
+			PlayerData.Loaded:Fire(player, own) Admin.enter(player)
+			check("новичком: метка стоит", player:GetAttribute("Trial") == true and player:GetAttribute("Pass_Vip") == false)
+			check("новичком: кнопок админа нет, пропусков нет, покупка ждёт", player:GetAttribute("Admin") == nil and not Shop.OwnsPass(player, "Vip") and PlayerData.ProcessPurchaseAsync(player, { Id = "x" }, function() error("выдано") end) == "failed")
+			local W = require(G.Welcome)
+			local keep, book = W.write, { N = 7, O = {} }
+			W.write = function(change) book = change(book) or book return true end
+			local n1 = W.reserve("проба", true) local n2 = W.reserve("проба", true)
+			check("новичком: чужого места в двухстах не занимает", n1 == 8 and n2 == 8 and book.N == 7 and next(book.O) == nil, tostring(n1)) W.write = keep
+			P.starter(player, fresh.Game) fresh.Game.Speed = 55
+			local back = PlayerData.prepare({ Schema = 1, Data = Json(fresh), Meta = { Receipts = {} } }, 1, {}, make)
+			check("новичком: следующий вход вернул свою игру целиком", back.Data.Trial == nil and json(back.Data.Game.Pets) == json(late.Game.Pets) and back.Data.Game.Speed == late.Game.Speed and json(back.Data.Currency) == json(late.Currency) and json(back.Data.Inventory) == json(late.Inventory))
+			player:SetAttribute("Trial", nil) player:SetAttribute("Admin", true)
+			use(back.Data) paid.Vip = nil
+		end
 		-- возврат
 		his.Post.No, his.Calls, his.Pets[id(9)] = 7, 1, { s = paidOne, m = "normal", x = 0 } all.Watch.Taught, all.Purchases.Vip = true, 1
 		r = go({ "copies", "", 0, "" }) check("копия видна: рекорд, перерождения, питомцы", r.ok and #r.data == 1 and r.data[1].best == 9000 and r.data[1].rebirths == 4 and r.data[1].pets == 5, r.code)

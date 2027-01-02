@@ -634,7 +634,14 @@ local function person(b: Frame, player: Player)
 			target = nil
 			Windows.rebuild()
 		end)
-		if player ~= Env.player then
+		if player == Env.player then
+			act(L.t("admin_novice"), C.green, function()
+				sure = { title = L.t("admin_novice_ask"), lines = { L.t("admin_novice_text") }, go = L.t("admin_novice_go"), act = function()
+					send("reset", "novice")
+				end }
+				Windows.rebuild()
+			end)
+		else
 			act(L.t("duel_ask"), C.violet, function()
 				if AdminPanel.race then
 					AdminPanel.race(player)

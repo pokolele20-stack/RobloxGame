@@ -33,13 +33,17 @@ local Welcome = {
 local wait_: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any -- до какой секунды не спрашивать
 
 -- Номер игрока: прежний, если уже записан, новый, пока есть, 0, когда кончились. nil: хранилище не ответило.
-function Welcome.reserve(id: string): number?
+-- dry: админ проходит игру новичком, в список он не пишется и чужого места не занимает.
+function Welcome.reserve(id: string, dry: boolean?): number?
 	local got: number? = nil
 	local ok = Welcome.write(function(was: any): any
 		got = nil
 		local all = was or { N = 0, O = {} }
 		assert(type(all) == "table" and type(all.N) == "number" and type(all.O) == "table", "список новичков испорчен") -- с пустого раздали бы вторые двести
-		if all.O[id] or all.N >= COUNT then
+		if dry then
+			got = if all.N >= COUNT then 0 else all.N + 1
+			return nil
+		elseif all.O[id] or all.N >= COUNT then
 			got = all.O[id] or 0
 			return nil
 		end
@@ -58,7 +62,7 @@ function Welcome.give(player: Player)
 		return
 	end
 	wait_[player] = os.clock() + AGAIN
-	local no = Welcome.reserve(tostring(player.UserId))
+	local no = Welcome.reserve(tostring(player.UserId), player:GetAttribute("Trial") == true)
 	if not no or P.get(player) ~= data or data.Early ~= -1 then
 		return -- не ответило или игрок вышел: спросим снова, номер останется за ним
 	elseif no == 0 then

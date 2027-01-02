@@ -125,7 +125,7 @@ end
 -- Собрал пять по три: номер бронируется сразу, где бы игрок ни был. Дойти до моржа можно потом.
 local function book_(player: Player)
 	local data = P.get(player)
-	if not data or data.Post.Got ~= 0 or data.Post.No ~= 0 or asking[player] or not Rules.full(data.Post.F) then
+	if not data or player:GetAttribute("Trial") or data.Post.Got ~= 0 or data.Post.No ~= 0 or asking[player] or not Rules.full(data.Post.F) then
 		return
 	end
 	asking[player] = true

@@ -29,6 +29,7 @@ local Events = require(script.Parent.Events)
 local Watch = require(script.Parent.Watch)
 local Reset = require(script.Parent.Reset)
 local Tops = require(script.Parent.Tops)
+local Trial = require(script.Parent.Trial)
 local Push = require(script.Parent.Push)
 
 local T = Net.T
@@ -264,17 +265,17 @@ local ACT: { [string]: Act } = {
 			speed = data.Speed, coins = Currency.Get(target, "Coins") or 0, rebirths = data.Rebirths, off = Tops.off(target.UserId),
 		})
 	end,
-	-- id: что сбросить (Reset.PARTS). Полный сброс сначала кладёт копию и без неё не начинается.
+	-- id: что сбросить (Reset.PARTS). Полный сброс сначала кладёт копию и без неё не начинается. «novice»: админ сам проходит игру новичком (Trial).
 	reset = function(player, target, part)
 		local data, profile = P.get(target)
 		if not data then
 			return Net.fail("NotReady")
-		elseif leaving[target] or not table.find(Reset.PARTS, part) then
+		elseif leaving[target] or not (table.find(Reset.PARTS, part) or part == "novice" and target == player and not Trial.on(player)) then
 			return Net.fail(if leaving[target] then "Busy" else "Bad")
-		elseif part ~= "all" and Admin.busy(target) then
+		elseif part ~= "all" and part ~= "novice" and Admin.busy(target) then
 			return Net.fail("Busy")
 		end
-		if part == "all" then
+		if part == "all" or part == "novice" then
 			leaving[target] = function() end -- второе нажатие, пока копия пишется, получит Busy
 			local copy: Copy = { At = os.time(), Data = PlayerData.deepCopy(profile.Data) }
 			local ok = Admin.write(target.UserId, function(was: any): any
@@ -286,6 +287,12 @@ local ACT: { [string]: Act } = {
 			if not ok or not P.get(target) then -- вышел, пока писали: его сохранение уже закрыто и осталось прежним
 				leaving[target] = nil
 				return Net.fail(if ok then "Gone" else "Unknown")
+			end
+			if part == "novice" then
+				leaving[target] = Trial.start
+				log(player, target, "проходит игру новичком")
+				Watch.kick(target, "Join again: you start as a new player. Your own game is safe.\nTo get it back, leave and join once more.\n\nЗайди снова: начнёшь как новичок. Твоя игра цела.\nЧтобы вернуть её, выйди и зайди ещё раз.")
+				return Net.ok()
 			end
 			leaving[target] = Reset.wipe
 			log(player, target, "сброс всего")
@@ -386,8 +393,11 @@ end
 function Admin.enter(player: Player)
 	if Admin.owner(player) then
 		admins[player] = true
-		player:SetAttribute("Admin", true)
 		local profile = PlayerData.WaitForProfile(player, 60)
+		-- Проходит игру новичком: ни метки, ни кнопок, ни плашки о входе.
+		if not profile or not profile.Data.Trial then
+			player:SetAttribute("Admin", true)
+		end
 		if profile then
 			Watch.forget(player, profile) -- что успел набрать раньше, уходит из общих таблиц
 		end

@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Zones = require(ReplicatedStorage:WaitForChild("Shared").Zones)
 local P = require(script.Parent.Profile)
+local Trial = require(script.Parent.Trial)
 
 local Stats = {}
 
@@ -65,6 +66,9 @@ Stats.ROAD = {
 
 -- Событие не дошло: игре это не мешает.
 local function log(method: string, player: Player, ...: any)
+	if Trial.on(player) then
+		return
+	end
 	pcall((AnalyticsService :: any)[method], AnalyticsService, player, ...)
 end
 

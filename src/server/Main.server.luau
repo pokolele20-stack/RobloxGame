@@ -13,6 +13,7 @@ game:GetService("Workspace"):SetAttribute("Models", #ReplicatedStorage:WaitForCh
 
 local PlayerData = require(LF.PlayerData)
 PlayerData.Configure(Config.PlayerData)
+require(Game.Trial).Init() -- раньше Watch: своя игра админа возвращается до проверки сохранения
 local Watch = require(Game.Watch)
 Watch.Init()
 require(LF.Policy).Init()

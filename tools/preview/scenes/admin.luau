@@ -83,4 +83,6 @@ answers["Leaderboard.Get"] = {}
 for i, n in { "NordicFox", "Pavel_2014", "sledqueen", "Игрок" } do table.insert(answers["Leaderboard.Get"], { rank = i, userId = if i == 4 then 1 else i + 40, displayName = n, value = 41250 - i * 2310 }) end
 Windows.open("top") look("top")
 tap("Cut", 2) look("topcut")
+-- Сам админ: пройти игру новичком
+Panel.open(me, "pets") look("me") tap(L.t("admin_novice")) look("novice")
 return done()
