@@ -589,7 +589,7 @@ local function euler(c: CFrame): Vector3
 end
 -- Возвращает повороты бедра и голени, то, как теперь стоит голень, и на сколько щиколотка осталась ниже, чем просили.
 -- free: это рука, её можно поднять над плечом.
-function Hunt.solve(s: Hunter?, l: any, base: CFrame, home: Vector3, aim: Vector3, free: boolean?, firm: boolean?, held: any): (Vector3, Vector3, CFrame, number)
+function Hunt.solve(s: Hunter?, l: any, base: CFrame, home: Vector3, aim: Vector3, free: boolean?, firm: boolean?, held: any, up: Vector3?): (Vector3, Vector3, CFrame, number)
 	local d = base:PointToObjectSpace(aim) + home - l.h
 	-- Щиколотка не проходит вплотную к бедру: рядом с ним нога крутилась бы волчком.
 	local low, asked = -d.Y - l.down1, d.Y
@@ -620,6 +620,10 @@ function Hunt.solve(s: Hunter?, l: any, base: CFrame, home: Vector3, aim: Vector
 	end
 	local pole = swing(l.way, way, l.pole)
 	pole = (pole - way * pole:Dot(way)).Unit
+	if up then -- локоть кверху: предплечье и манжета не под дорогой
+		local high = base:VectorToObjectSpace(up)
+		pole = (pole + high - way * high:Dot(way)).Unit
+	end
 	if held then
 		-- Рука над головой: там локоть по правилу покоя крутится волчком. Он едет за прошлым кадром и возвращается к правилу постепенно.
 		if held[5] then

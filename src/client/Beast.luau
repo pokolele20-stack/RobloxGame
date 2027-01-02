@@ -573,7 +573,7 @@ local function grab(clasp: any, l: any, at: CFrame, shift: CFrame, hush: { [stri
 		held = {}
 	end
 	l.held = held
-	local r1, r2, shank = Hunt.solve(nil, l, world(l.parent), if l.parent then NODES[l.parent].home else ZERO, want.Position, clasp.free, clasp.firm, held)
+	local r1, r2, shank = Hunt.solve(nil, l, world(l.parent), if l.parent then NODES[l.parent].home else ZERO, want.Position, clasp.free, clasp.firm, held, if clasp.up then (at * shift):VectorToObjectSpace(clasp.up) else nil)
 	local r3 = Hunt.ankle(shank, want.Rotation, held)
 	for i, r in { r1, r2, r3 } do
 		pose[l.bones[i]] = Hunt.blend(pose[l.bones[i]] or ZERO, r, clasp.k, held, i)

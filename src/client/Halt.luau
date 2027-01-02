@@ -757,16 +757,19 @@ function Halt.hold(h: any, dt: number, t: number, d: number, x: number, party: a
 	local chest = if rig.index.Chest then body * CF(rig.nodes[rig.index.Chest].home - pelvis) * bend else body
 	if kit.arms then
 		local arms, legs = (kit.arms :: any)(h, t, n, chest), kit.legs(h, t, n, body)
+		local up = base.UpVector * 4 * ease((t - TOUCH + 0.26) / 0.3)
 		anim.clasp = {
-		[-1] = { at = arms[1], k = 1, fist = 0, free = true, firm = true }, [1] = { at = arms[2], k = 1, fist = 0, free = true, firm = true },
+			[-1] = { at = arms[1], k = 1, fist = 0, free = true, firm = true, up = up }, [1] = { at = arms[2], k = 1, fist = 0, free = true, firm = true, up = up },
 			LegL = { at = legs[1], k = 1, fist = 0, free = true, firm = true }, LegR = { at = legs[2], k = 1, fist = 0, free = true, firm = true },
 		}
-		local tuck = (if h.two then 0.4 * grab else 0) + 0.8 * hill(t, 0.3, 0.42, 0.53, 0.62)
-		if tuck > 0 and rig.index.Beard then -- борода прижата к груди: под ней сидит друг, а на приземлении под ней дорога
+		if h.two and rig.index.Beard then -- борода прижата к груди: под ней сидит друг
 			anim.shape = function(pose: any)
-				pose.Beard = (pose.Beard or Vector3.zero) - V3(tuck, 0, 0)
+				pose.Beard = (pose.Beard or Vector3.zero) - V3(0.4 * grab, 0, 0)
 			end
 		end
+		-- На приземлении под бородой дорога, на рывках под накидкой. Не через shape: она меняет весь счёт тела, и на границе оно дёргалось.
+		local hem = { -(if h.two then 0.7 else 0.45) * hill(t, 0.6, 0.78, 1.3, 1.7), 0, 0 }
+		anim.extra = { Beard = { -0.8 * hill(t, 0.3, 0.42, 0.53, 0.62), 0, 0 }, CapeL = hem, CapeR = hem }
 	else
 		anim.clasp, h.tuck = {}, h.tuck or {}
 		local limbs: { [any]: CFrame }, held: { [any]: CFrame } = {}, {}
@@ -814,7 +817,7 @@ function Halt.hold(h: any, dt: number, t: number, d: number, x: number, party: a
 		end
 	end
 	-- Дальше хранителя может вести другая сцена: ничего своего на нём не оставляет.
-	anim.strike, anim.clasp, anim.ease, anim.tweak = nil, nil, nil, own
+	anim.strike, anim.clasp, anim.ease, anim.tweak, anim.extra = nil, nil, nil, own, nil
 	if h.v and h.was < t then
 		if kit.fight then
 			plough(h, t, h.was)
