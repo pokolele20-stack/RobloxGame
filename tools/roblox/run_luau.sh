@@ -6,7 +6,7 @@
 # Место не сохраняется: всё, что скрипт создал в игре, исчезает после задачи. Ассеты, созданные через AssetService, остаются.
 set -euo pipefail
 . "$(dirname "$0")/common.sh"
-body=$(mktemp)
+body=$(mktemp); trap 'rm -f "$body"' EXIT
 python3 -c 'import json,sys; r = open(sys.argv[3], encoding="utf-8").read(); json.dump({"script": open(sys.argv[1], encoding="utf-8").read().replace("--RACER", "local Racer = (function()\n" + r + "\nend)()")}, open(sys.argv[2], "w"))' "$1" "$body" "$(dirname "$0")/../test/racer.luau"
 # Слишком частые задачи Roblox отклоняет: ждём и пробуем снова.
 for _ in $(seq 1 40); do

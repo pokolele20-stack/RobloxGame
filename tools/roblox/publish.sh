@@ -6,7 +6,8 @@ set -euo pipefail
 . "$(dirname "$0")/common.sh"
 # Проверка Luau на типовые ошибки Roblox; при ошибке публикация не идёт.
 [ -f vendor/lihfolk-v2/hooks/scripts/lihfolk-check.sh ] && sh vendor/lihfolk-v2/hooks/scripts/lihfolk-check.sh --scan src
-out=$(mktemp -d)/place.rbxl
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT # сборка весит 7 МБ, без уборки за две недели набралось 25 ГБ
+out=$tmp/place.rbxl
 rojo build default.project.json -o "$out"
 kind=Published
 [ "${1:-}" = draft ] && kind=Saved
