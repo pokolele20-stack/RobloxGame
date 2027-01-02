@@ -58,7 +58,7 @@ local PairView = { active = false, drive = false, tail = false, mine = false, lo
 export type Info = { run: any, drive: boolean, id: number, name: string, team: string?, sled: string?, egg: any, tow: { id: number, name: string }?, rear: number?, pal: string? } -- tow: третий. rear и pal приходят ему самому: кто сидит в санях сзади
 
 type Prey = { rig: Rig.Rig }
-type Shot = { thing: Ammo.Thing, spec: Ammo.Spec, from: Vector3, off: Vector3, wild: boolean, kind: number, t: number, time: number, spin: Vector3, v: Vector3?, last: Vector3, spot: Vector3? } -- spot: куда целился, от места хранителя на дороге
+type Shot = { thing: Ammo.Thing, spec: Ammo.Spec, from: Vector3, off: Vector3, wild: boolean, kind: number, t: number, time: number, spin: Vector3, v: Vector3?, last: Vector3, spot: Vector3?, mark: number? } -- spot: куда целился, от места хранителя на дороге. mark: в какую мишень
 type Splat = { part: BasePart, rig: Rig.Rig, node: string, rel: CFrame, size: Vector3, t: number, life: number }
 type Bit = { part: BasePart, rig: Rig.Rig, at: Vector3, v: Vector3, t: number, life: number, size: number, cloud: boolean, form: Vector3? } -- form: плоская щепка, а не комок
 type Hurt = { kind: number, t: number, dir: number }
@@ -72,7 +72,7 @@ local cues: { number } = {} -- попадания, которые ещё не в
 local shots: { Shot }, splats: { Splat } = {}, {}
 local bits: { Bit } = {}
 local hurts: { [any]: { Hurt } } = {}
-local toss: { t: number, x: number, y: number, kind: number, off: Vector3, wild: boolean, gone: boolean }? = nil
+local toss: { t: number, x: number, y: number, kind: number, off: Vector3, wild: boolean, gone: boolean, mark: number? }? = nil
 local ready = 0 -- через сколько можно кидать
 local score = 0 -- сколько из попаданий мои: за них платят другу
 local landed, streak = 0, 0 -- сколько раз попали в хранителя и сколько мишеней подряд: третья сбивает
@@ -286,54 +286,54 @@ local function heart(rig: Rig.Rig): CFrame
 end
 -- Головы у хранителя бывает три.
 local HEADS = { "Head", "HeadA", "HeadBL", "HeadBR" }
--- Что на луче: 0 мимо, 1 тело, 2 мишень. И где вошёл.
-local function trace(rig: Rig.Rig, eye: Vector3, dir: Vector3, soft: number): (number, Vector3?)
+-- Что на луче: 0 мимо, 1 тело, 2 мишень. Где вошёл и номер мишени.
+local function trace(rig: Rig.Rig, eye: Vector3, dir: Vector3, soft: number): (number, Vector3?, number?)
 	local core = heart(rig)
-	local mark, r = Rush.mark(rig, core.Position)
+	local mark, r, _, i = Rush.mark(rig, core.Position)
 	local hit = mark and pierce(eye, dir, CFrame.new(mark), Vector3.one * r * soft)
 	if hit then
-		return 2, hit
+		return 2, hit, i
 	end
 	local grow = soft * (1 + math.max(0, (core.Position - eye).Magnitude - 70) / 160) -- вдали круг щедрее: зверь там мельче прицела
 	for _, name in HEADS do
 		if rig:has(name) then
 			hit = pierce(eye, dir, CFrame.new(rig:node(name).Position), Vector3.one * rig.height * 0.16 * grow)
 			if hit then
-				return 1, hit
+				return 1, hit, nil
 			end
 		end
 	end
 	hit = pierce(eye, dir, CFrame.new(core.Position) * core.Rotation, V3(math.min(rig.size.X, rig.height * 1.1) * 0.46, rig.height * 0.5, math.min(rig.size.Z * 0.42, rig.height * 0.32)) * grow)
-	return if hit then 1 else 0, hit
+	return if hit then 1 else 0, hit, nil
 end
 local function soft(): number
 	return if Controls.device() == "keys" then 1 else 1.3 -- пальцем и стиком целиться труднее
 end
 -- Во что попал бы бросок в эту точку экрана прямо сейчас: 0 мимо, 1 тело, 2 мишень, 3 дикий зверь. И место удара от середины зверя.
-local function pick(p: Vector2, prey: Prey?): (number, Vector3, boolean)
+local function pick(p: Vector2, prey: Prey?): (number, Vector3, boolean, number?)
 	local cam, view = Env.camera(), Env.view()
 	local f = view.Y / 2 / math.tan(math.rad(cam.FieldOfView / 2))
 	local eye = cam.CFrame.Position
 	local dir = cam.CFrame:VectorToWorldSpace(V3(p.X - view.X / 2, view.Y / 2 - p.Y, -f)).Unit
 	local rig = if prey then prey.rig else Guard.rig
 	if not rig then
-		return 0, dir * 60, prey ~= nil
+		return 0, dir * 60, prey ~= nil, nil
 	end
 	local core = heart(rig)
 	if prey then
 		local hit = pierce(eye, dir, core, rig.size * 0.62 * soft())
 		if hit then
-			return 3, hit - core.Position, true
+			return 3, hit - core.Position, true, nil
 		end
 	else
-		local kind, hit = trace(rig, eye, dir, soft())
+		local kind, hit, mark = trace(rig, eye, dir, soft())
 		if hit then
-			return kind, hit - core.Position, false
+			return kind, hit - core.Position, false, mark
 		end
 	end
 	-- Мимо: снежок пролетит на той же глубине.
 	local t = (core.Position - eye):Dot(cam.CFrame.LookVector) / math.max(0.2, dir:Dot(cam.CFrame.LookVector))
-	return 0, eye + dir * math.max(20, t) - core.Position, prey ~= nil
+	return 0, eye + dir * math.max(20, t) - core.Position, prey ~= nil, nil
 end
 
 ---------------------------------------------------------------------------
@@ -382,7 +382,11 @@ function PairView.thrown(kind: number, x: number, y: number)
 		local rig = target(wild)
 		if rig then
 			local side = Path.frame(if wild then 0 else Guard.d).RightVector
-			toss = { t = 0, x = x, y = y, kind = if kind == 4 then 0 else kind, off = side * x * rig.height + V3(0, y * rig.height, 0), wild = wild, gone = false }
+			-- В мишень: x её номер. Место каюр берёт на своём звере, иначе голова и грудь не различаются.
+			local mark = if kind == 2 then clamp(math.round(x), 1, 4) else nil
+			local core = heart(rig).Position
+			local off = if mark then Rush.place(rig, core, mark) - core else side * x * rig.height + V3(0, y * rig.height, 0)
+			toss = { t = 0, x = x, y = y, kind = if kind == 4 then 0 else kind, off = off, wild = wild, gone = false, mark = mark }
 			Sound.play("snow_throw", 1, 0.5)
 		end
 	end
@@ -402,12 +406,16 @@ local function release(t: any, hand: Vector3)
 	Ammo.put(thing, CFrame.new(hand), 1)
 	full = 0
 	if not PairView.drive then
-		local kind, spot, wild = pick(aim or Env.view() / 2, prey)
-		t.kind, t.off, t.wild = kind, spot, wild
+		local kind, spot, wild, mark = pick(aim or Env.view() / 2, prey)
+		t.kind, t.off, t.wild, t.mark = kind, spot, wild, mark
 		rig = target(wild)
 		if rig then
 			local side = Path.frame(Guard.d).RightVector
-			Net.Send("Pair.Throw", if wild then (if kind == 3 then 3 else 4) else kind, clamp(spot:Dot(side) / rig.height, -4, 4), clamp(spot.Y / rig.height, -4, 4))
+			if mark then
+				Net.Send("Pair.Throw", kind, mark, 0)
+			else
+				Net.Send("Pair.Throw", if wild then (if kind == 3 then 3 else 4) else kind, clamp(spot:Dot(side) / rig.height, -4, 4), clamp(spot.Y / rig.height, -4, 4))
+			end
 		end
 	end
 	local to = if rig then heart(rig).Position + t.off else hand + t.off
@@ -417,7 +425,7 @@ local function release(t: any, hand: Vector3)
 	end
 	-- В хранителя летит туда, где он был в миг броска: сам не доворачивает.
 	local aimed = if rig and not t.wild and not PairView.drive then Path.frame(Guard.d):PointToObjectSpace(to) else nil
-	table.insert(shots, { spot = aimed, thing = thing, spec = spec, from = hand, off = t.off, wild = t.wild, kind = t.kind, t = 0, time = if t.wild then Rules.flight((to - hand).Magnitude) else Rules.toss((to - hand).Magnitude), spin = V3(math.random() * 14, math.random() * 14, 0), v = nil, last = hand })
+	table.insert(shots, { spot = aimed, thing = thing, spec = spec, from = hand, off = t.off, wild = t.wild, kind = t.kind, mark = t.mark, t = 0, time = if t.wild then Rules.flight((to - hand).Magnitude) else Rules.toss((to - hand).Magnitude), spin = V3(math.random() * 14, math.random() * 14, 0), v = nil, last = hand })
 end
 
 ---------------------------------------------------------------------------
@@ -585,7 +593,7 @@ local third: (string) -> ()
 local function strike(s: Shot, rig: Rig.Rig, p: Vector3)
 	local out = (s.from - p).Unit
 	local head = s.kind == 2
-	local onHead = head and (s.wild or (rig:node(s.spec.head).Position - p).Magnitude < rig.height * 0.3)
+	local onHead = head and (s.wild or s.mark == Rush.HEAD)
 	-- Вдали удар крупнее: снег должен быть виден поверх шкуры в полроста сарая.
 	local near = 1 + clamp((s.from - p).Magnitude / 45, 0, 2)
 	splash(s.spec, rig, p + out, out, (if head then 1.05 else 0.9) * near * clamp(rig.height / 24, 0.3, 1), if head then 11 else 8)
@@ -641,15 +649,16 @@ local function fly(dt: number)
 			table.remove(shots, i)
 			continue
 		else
-			local to = if s.spot then Path.frame(Guard.d) * s.spot elseif s.kind == 2 and s.wild then (rig:node(s.spec.head) * CFrame.new(s.spec.nose * rig.scale)).Position else heart(rig).Position + s.off
+			local to = if s.spot then Path.frame(Guard.d) * s.spot elseif s.kind == 2 and s.wild then (rig:node(s.spec.head) * CFrame.new(s.spec.nose * rig.scale)).Position elseif s.mark then (Rush.place(rig, heart(rig).Position, s.mark)) else heart(rig).Position + s.off
 			local v = math.min(1, u)
 			p = s.from:Lerp(to, v) + V3(0, 4 * (1 + s.time * 3) * v * (1 - v), 0)
 			if u >= 1 then
 				if s.spot then -- долетел: что там сейчас, в то и попал
 					local way = to - s.from
-					local kind, hit = trace(rig, s.from, way.Unit, soft())
+					local kind, hit, mark = trace(rig, s.from, way.Unit, soft())
 					local deep = hit and (hit - s.from).Magnitude - way.Magnitude
 					s.kind = if deep and math.abs(deep) < 0.5 * rig.height then kind else 0
+					s.mark = mark
 					if hit and s.kind > 0 then
 						p, s.off = hit, hit - heart(rig).Position
 					end

@@ -114,21 +114,23 @@ end
 ---------------------------------------------------------------------------
 -- Мишень
 ---------------------------------------------------------------------------
-local function place(rig: Rig.Rig, heart: Vector3): (Vector3, string)
-	for _, name in SPOTS[spot] do
+Rush.HEAD = 1 -- номер мишени на голове
+-- Место мишени номер i на этом звере. По номеру её находят и друг, и каюр.
+function Rush.place(rig: Rig.Rig, heart: Vector3, i: number): (Vector3, string)
+	for _, name in SPOTS[i] do
 		if name ~= "" and rig:has(name) then
 			return rig:node(name).Position, name
 		end
 	end
 	return heart, "Body"
 end
--- Где сейчас мишень, какого она размера и к чему приклеена. nil: её не видно.
-function Rush.mark(rig: Rig.Rig, heart: Vector3): (Vector3?, number, string)
+-- Где сейчас мишень, какого она размера, к чему приклеена и её номер. nil: её не видно.
+function Rush.mark(rig: Rig.Rig, heart: Vector3): (Vector3?, number, string, number)
 	if wait > 0 or fall or blow or live and live.t > Foe.STOP then
-		return nil, 0, ""
+		return nil, 0, "", 0
 	end
-	local at, name = place(rig, heart)
-	return at, rig.height * 0.13, name
+	local at, name = Rush.place(rig, heart, spot)
+	return at, rig.height * 0.13, name, spot
 end
 -- Попал: мишень лопается и садится в другое место.
 function Rush.struck(): boolean
