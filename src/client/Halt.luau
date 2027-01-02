@@ -327,6 +327,19 @@ local function floor(h: any, x: number, z: number): number
 	local at_ = a.Position:Lerp(b.Position, u) + a.RightVector:Lerp(b.RightVector, u) * (h.x + x)
 	return (at_ - h.base.Position):Dot(h.base.UpVector)
 end
+-- Лапа в воздухе держится за тело, а оно летит низко: подошва не опускается под дорогу. pad: полширины, носок вперёд и пятка назад от щиколотки, в единицах модели.
+-- Поджатая распрямляется плавно, а не за кадр.
+local function above(h: any, name: string, spot: CFrame, pad: { number }, dt: number): CFrame
+	local K, ankle, low = h.K, h.rig.nodes[h.rig.index[name .. "3"]].home.Y, -(h.tuck[name] or 0) * exp(-14 * dt)
+	for side = -1, 1, 2 do
+		for _, z in { -pad[2], pad[3] } do
+			local q = h.base:PointToObjectSpace((spot * CF(side * pad[1] * K, -ankle, z * K)).Position)
+			low = min(low, q.Y - floor(h, q.X, q.Z))
+		end
+	end
+	h.tuck[name] = -low
+	return spot - h.base.UpVector * low
+end
 local function lay(h: any, x: number, y: number, z: number): CFrame
 	return CF((h.base * CF(x, 0, z)).Position) * h.base.Rotation + V3(0, floor(h, x, z) + y + 0.14, 0) -- плиты дороги плоские, на выпуклом месте торчат
 end
@@ -748,15 +761,24 @@ function Halt.hold(h: any, dt: number, t: number, d: number, x: number, party: a
 		[-1] = { at = arms[1], k = 1, fist = 0, free = true, firm = true }, [1] = { at = arms[2], k = 1, fist = 0, free = true, firm = true },
 			LegL = { at = legs[1], k = 1, fist = 0, free = true, firm = true }, LegR = { at = legs[2], k = 1, fist = 0, free = true, firm = true },
 		}
-		if h.two and rig.index.Beard then -- борода прижата к груди: под ней сидит друг
+		local tuck = (if h.two then 0.4 * grab else 0) + 0.8 * hill(t, 0.3, 0.42, 0.53, 0.62)
+		if tuck > 0 and rig.index.Beard then -- борода прижата к груди: под ней сидит друг, а на приземлении под ней дорога
 			anim.shape = function(pose: any)
-				pose.Beard = (pose.Beard or Vector3.zero) - V3(0.4 * grab, 0, 0)
+				pose.Beard = (pose.Beard or Vector3.zero) - V3(tuck, 0, 0)
 			end
 		end
 	else
-		anim.clasp = {}
-		local limbs: { [any]: CFrame } = if kit.limbs then (kit.limbs :: any)(h, t, n, body) else {}
+		anim.clasp, h.tuck = {}, h.tuck or {}
+		local limbs: { [any]: CFrame }, held: { [any]: CFrame } = {}, {}
+		if kit.limbs then
+			limbs, held = (kit.limbs :: any)(h, t, n, body)
+		end
 		for name, spot in limbs do
+			if held[name] then
+				h.tuck[name] = false -- встала: дальше высоту держит сама сцена
+			elseif kit.pad and h.tuck[name] ~= false then
+				spot = above(h, name, spot, kit.pad, dt)
+			end
 			anim.clasp[name] = { at = spot, k = 1, fist = 0, free = true, firm = true }
 		end
 		h.first = h.first or table.clone(anim.b.pose) -- как был согнут на бегу

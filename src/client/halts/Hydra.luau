@@ -194,7 +194,7 @@ return function(T: any): any
 	end
 
 	local way = {
-		back = 6, zoom = 1.15, fight = { drag = 0.25, sit = 0.25, nose = 0.12, turn = 0.35, sled = 0.6 }, takes = #TAKE, deep = Color3.fromHex("1F4A2A"),
+		back = 6, zoom = 1.15, pad = { 1.6, 3, 0.75 }, fight = { drag = 0.25, sit = 0.25, nose = 0.12, turn = 0.35, sled = 0.6 }, takes = #TAKE, deep = Color3.fromHex("1F4A2A"),
 		spine = {} :: any,
 		grain = { { "Wedge", V3(1, 0.8, 1.2), "5B7A3A" }, { "CornerWedge", V3(1, 1, 1), "8FE04A", true }, { "CornerWedge", V3(1.1, 0.9, 1.1), "3F5A34" }, { "Wedge", V3(0.9, 0.9, 1.1), "7A5BA8" }, { "Ball", V3(0.7, 0.7, 0.7), "B6F24A", true } } :: any,
 		eye = { { 0, 35, 8, 6 }, { 0.2, 41, 7, 6 }, { TOUCH, 39, 8, 6 }, { 0.66, 35, 9.5, 5 }, { 0.95, 32, 9.5, 6 }, { STOP - 0.05, 24, 9.5, 10 }, { STOP + 0.4, 19, 11, 14 }, { STOP + 1, 17, 13.5, 17 } },
@@ -372,6 +372,7 @@ return function(T: any): any
 				local rel = base:PointToObjectSpace(root) / K
 				local y, z = at({ { 0, -1.5, 6 }, { 0.14, 1.5, 6 }, { 0.28, -3, 6 }, { 0.42, 2.5, 6 }, { hit - 0.12, 5, 4.5 }, { hit, 0, 6 } }, t)
 				local air = V3(rel.X + side * 4.4 + 0.8 * sin(t * 12 + side), rel.Y + y, rel.Z + z)
+				air = V3(air.X, max(air.Y, T.floor(h, air.X * K, air.Z * K) / K + 1.6), air.Z)
 				local wag = 0.9 * sin(live * 1.5 + side * 1.3) * ease((t - STOP - 0.3) / 0.6)
 				local x, far = rel.X + side * 4 + wag, rel.Z + (if side == 0 then 6 else 5.6)
 				local tap = 1.4 * hill((live + 1.7 * side) % 4.3, 3.2, 3.6, 3.65, 3.8) * ease((t - STOP - 1.2) / 0.3)

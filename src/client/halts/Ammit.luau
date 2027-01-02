@@ -175,7 +175,7 @@ return function(T: any): any
 	end
 
 	local way = {
-		back = 5, zoom = 1, fight = { drag = 0.35, sit = 0.25, nose = 0.02, turn = 0.35, sled = 0.8 }, takes = #TAKE, deep = hex("A8743A"),
+		back = 5, zoom = 1, pad = { 1, 1.5, 0.4 }, fight = { drag = 0.35, sit = 0.25, nose = 0.02, turn = 0.35, sled = 0.8 }, takes = #TAKE, deep = hex("A8743A"),
 		spine = {} :: any,
 		bare = true, -- вал перед носом не нужен: там волна
 		grain = { { "Wedge", V3(1, 0.7, 1.2), "E8C27A" }, { "Ball", V3(0.8, 0.8, 0.8), "F2D79A" }, { "CornerWedge", V3(1, 0.8, 1), "C99B55" }, { "Cylinder", V3(0.22, 0.9, 0.9), "FFD24A" }, { "Block", V3(0.9, 0.5, 0.6), "D8A85C" } } :: any,

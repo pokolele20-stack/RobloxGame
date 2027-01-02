@@ -165,7 +165,7 @@ return function(T: any): any
 	end
 
 	local way = {
-		back = 4, quick = 34, fight = { drag = 1.6, sit = 0.8, nose = 0.16, turn = 0.6, sled = 1 }, takes = #TAKE, deep = Color3.fromHex("1A1024"), glow = Color3.fromHex("FF7A1F"), zoom = 1,
+		back = 4, quick = 34, pad = { 2.2, 6, 1.25 }, fight = { drag = 1.6, sit = 0.8, nose = 0.16, turn = 0.6, sled = 1 }, takes = #TAKE, deep = Color3.fromHex("1A1024"), glow = Color3.fromHex("FF7A1F"), zoom = 1,
 		grain = { { "Wedge", V3(1, 0.9, 1.2), "3A3348" }, { "CornerWedge", V3(1.1, 1.1, 1.1), "5A4A5E" }, { "Block", V3(0.6, 0.6, 0.6), "FF7A1F", true }, { "Wedge", V3(1.1, 0.7, 1.1), "4A3B52" }, { "CornerWedge", V3(0.8, 1, 0.8), "FFB52E", true } } :: any,
 		-- Крылья широкие и высоко: камера дальше всех, к концу ныряет под морду.
 		eye = { { 0, 36, 8, 4 }, { 0.17, 43, 8, 1 }, { 0.34, 43, 8.5, 3 }, { 0.5, 41, 9, 5 }, { 0.68, 37, 9.5, 6 }, { 0.95, 34, 9.5, 7 }, { STOP - 0.05, 25, 9, 11 }, { STOP + 0.45, 20, 9.5, 16 }, { STOP + 1, 17.5, 10.5, 19 } },

@@ -99,7 +99,7 @@ return function(T: any): any
 			local on = hill(q, 0.95, 1.15, 2.1, 2.45)
 			local chew = max(0, sin((q - 1.1) * 21)) * hill(q, 1.1, 1.2, 1.5, 1.56)
 			local yuck, spit = hill(q, 1.5, 1.6, 1.68, 1.76), hill(q, 1.72, 1.79, 1.86, 2.05)
-			n.want = { on, head(V3(m * (2 + 1.5 * yuck), seat.Y + 5 + 1.2 * yuck - 1 * spit, stern + 9.5), V3(m * (0.2 + 0.3 * spit), -0.3 + 0.45 * yuck - 0.25 * spit, -1), V3(0.5 * yuck * m, 1, 0.2)) }
+			n.want = { on, head(V3(m * (2 + 1.5 * yuck), seat.Y + 5 + 1.2 * yuck + 0.8 * spit, stern + 9.5), V3(m * (0.2 + 0.3 * spit), -0.3 + 0.45 * yuck - 0.25 * spit, -1), V3(0.5 * yuck * m, 1, 0.2)) }
 			n.maw -= 0.3 * chew + 0.2 * yuck + 0.75 * spit
 			n.twist += 0.5 * sin(q * 38) * hill(q, 1.52, 1.56, 1.66, 1.7)
 			n.spit = spit
@@ -153,7 +153,7 @@ return function(T: any): any
 	end
 
 	local way = {
-		back = 6, zoom = 1, fight = { drag = 0.5, sit = 0.35, nose = 0.12, turn = 0.5, sled = 0.5 }, takes = #TAKE, deep = Color3.fromHex("5B3FA8"), glow = Color3.fromHex("9A6BFF"),
+		back = 6, zoom = 1, pad = { 1.05, 1.9, 0.35 }, fight = { drag = 0.5, sit = 0.35, nose = 0.12, turn = 0.5, sled = 0.5 }, takes = #TAKE, deep = Color3.fromHex("5B3FA8"), glow = Color3.fromHex("9A6BFF"),
 		spine = { bite = SPINE } :: any,
 		grain = { { "Wedge", V3(0.7, 1.7, 0.7), "B58CFF" }, { "CornerWedge", V3(0.8, 1.5, 0.8), "7FE3FF", true }, { "Wedge", V3(1, 0.9, 1.2), "8F6BFF" }, { "CornerWedge", V3(1, 1.2, 1), "D9C6FF" }, { "Wedge", V3(0.6, 1.5, 0.6), "C9A2FF", true } } :: any,
 		-- Зверь длинный и под парусом: камера дальше, сани правее середины.

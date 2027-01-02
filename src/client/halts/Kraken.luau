@@ -275,7 +275,9 @@ return function(T: any): any
 				else
 					x, y, z = at({ { 0, 3.5, -2.6, 5 }, { 0.14, 3.2, -2.8, 6.5 }, { 0.32, 4.2, -2.4, 7.4 }, { 0.6, 4.6, 1.6, 7.2 }, { 1, 4, 2, 7 } }, t)
 				end
-				local air = bend(root + base:VectorToWorldSpace(V3(x * side, y, z) * K), base:VectorToWorldSpace(V3(side, 0.35, 0.3)), base:VectorToWorldSpace(V3(side * 0.6, 0.7, if kind == "D" then 0.8 else 0.2)), base:VectorToWorldSpace(if kind == "B" then V3(-side * 0.4, -0.5, -1) else V3(0, -0.8, -0.8)))
+				local fly = base:PointToObjectSpace(root) + V3(x * side, y, z) * K
+				fly = V3(fly.X, max(fly.Y, T.floor(h, fly.X, fly.Z) + 1.6 * K), fly.Z)
+				local air = bend(base * fly, base:VectorToWorldSpace(V3(side, 0.35, 0.3)), base:VectorToWorldSpace(V3(side * 0.6, 0.7, if kind == "D" then 0.8 else 0.2)), base:VectorToWorldSpace(if kind == "B" then V3(-side * 0.4, -0.5, -1) else V3(0, -0.8, -0.8)))
 				-- Цель
 				local goal
 				if id == "BN" or id == "BF" then
@@ -289,7 +291,7 @@ return function(T: any): any
 				elseif id == "AF" then
 					local spot = V3(-side * 1.2, 3.4, stern)
 					grip = (sled * CF(spot)).Position
-					goal = bend((sled * CF(spot + V3(0, 0, deck - 0.4 * n.squeeze))).Position, sled:VectorToWorldSpace(V3(side, -0.35, 0.75)), sled:VectorToWorldSpace(V3(-side, 0.4 + 0.12 * sin(live * 2.6), -0.35)), sled:VectorToWorldSpace(V3(0, -0.1, -1)))
+					goal = bend((sled * CF(spot + V3(0, 0, deck - 0.4 * n.squeeze))).Position, sled:VectorToWorldSpace(V3(side * 0.7, -0.35, -0.7)), sled:VectorToWorldSpace(V3(-side, 0.4 + 0.12 * sin(live * 2.6), -0.35)), sled:VectorToWorldSpace(V3(0, -0.1, -1)))
 				else
 					road = true
 					-- Присоска прилипла, дорога уносит её назад, чпок, снова вперёд.
@@ -306,7 +308,7 @@ return function(T: any): any
 					local y = T.floor(h, side * px, z) + deck + 0.2 * K + hop + 0.9 * K * step
 					grip = (base * CF(side * px, y - deck, z)).Position
 					local curl = 0.35 + 0.3 * sin(live * 1.7 + i) * ease((t - STOP) / 0.6) + 0.3 * slip * go
-					goal = bend((base * CF(side * px, y, z)).Position, base:VectorToWorldSpace(V3(side, -0.7, 0)), base:VectorToWorldSpace(V3(side * SPAN[kind][3], curl, SPAN[kind][4])), base:VectorToWorldSpace(V3(0, -1, 0)))
+					goal = bend((base * CF(side * px, y, z)).Position, base:VectorToWorldSpace(V3(side, 0.2, 0)), base:VectorToWorldSpace(V3(side * SPAN[kind][3], curl, SPAN[kind][4])), base:VectorToWorldSpace(V3(0, -1, 0)))
 				end
 				local b = if u >= 1 then goal else bend(air.p:Lerp(goal.p, u), air.pole:Lerp(goal.pole, u), air.tip:Lerp(goal.tip, u), air.face:Lerp(goal.face, u))
 				local w = n.want[id]
