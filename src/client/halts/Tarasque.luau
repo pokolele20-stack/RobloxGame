@@ -128,7 +128,7 @@ return function(T: any): any
 			local peek = hill(q, 0.95, 1.12, 1.7, 1.8) -- выглядывает сверху
 			n.neck += 0.4 * peek
 			n.p += V3(0, 0.7, 0.6) * peek
-			n.p += V3(0, -1.2, 2) * hide
+			n.p += V3(0, -0.55, 2) * hide
 			n.ears -= 0.8 * hide
 			n.gaze *= 1 - 0.8 * ease((q - 0.25) / 0.1) * (1 - ease((q - 1) / 0.2))
 			n.r += V3(0, 0, 0.015 * sin(q * 43)) * hide
@@ -196,6 +196,7 @@ return function(T: any): any
 		h.wrist = h.wrist or 4
 		n.sun, n.hide, n.march, n.weigh, n.sneeze, n.sigh = 1.2, 0, 0, 0, false, false
 		n.p, n.r = v3(P, t) * V3(m, 1, 1), v3(R, t) * V3(1, m, m)
+		n.p += V3(0, 0.38 * hill(t, 0.38, 0.48, 0.53, 0.66) + (if h.two then 0.55 * ease((t - 0.64) / 0.26) else 0) + (if h.two then 0.25 else 0.45) * hill(t, 1.36, 1.46, 1.53, 1.66), 0) -- сел на лапы и прижал корму: плечи над дорогой
 		n.chest = V3((at(C, t)), 0.5 * n.r.Y, 0)
 		n.neck, n.head, n.jaw = at(F, t)
 		n.neck += (if h.two then 0.24 else 0.04) * hill(t, 0.5, 0.63, 0.76, 0.92) -- друга подбросило под самую челюсть
